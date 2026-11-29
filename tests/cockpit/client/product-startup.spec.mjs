@@ -53,7 +53,9 @@ test('BUG-451 buildStartResearchOptions：使用 vendor DraftInitializationOptio
 // 负例留证 2026-11-27：BUG-459——从 ResearchHub 返回对话时会话右栏尚未完成重挂，直接调 openResource 会抛
 // `sidebarRight: no session surface is mounted` 并被静默吞掉；且已收起的右栏必须确保展开。
 // 红配方：删除 startup.ts openResourceWhenMounted 或移除重试 / toggleExpanded 逻辑 → 本例红。
-test('BUG-459 openResourceWhenMounted：等待会话右栏重挂后打开资源，并在收起时展开右栏', async () => {
+test('BUG-459 openResourceWhenMounted：等待会话右栏重挂后打开资源，并在收起时展开右栏', (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] })
+  t.after(() => t.mock.timers.reset())
   let attempts = 0
   let expanded = false
   const opened = []
@@ -71,7 +73,7 @@ test('BUG-459 openResourceWhenMounted：等待会话右栏重挂后打开资源�
     'dsh-resource://file/session/s1/archive/drt_a/final/readable-v1.md',
     { intervalMs: 5, maxAttempts: 20, onError: () => { errors += 1 } },
   )
-  await new Promise((r) => setTimeout(r, 80))
+  for (let i = 0; i < 4; i += 1) t.mock.timers.tick(5)
   cancel()
   assert.deepEqual(opened, ['dsh-resource://file/session/s1/archive/drt_a/final/readable-v1.md'])
   assert.equal(expanded, true, '原本收起的右栏必须被展开')
@@ -90,14 +92,16 @@ test('BUG-459 openResourceWhenMounted：等待会话右栏重挂后打开资源�
     { intervalMs: 5, maxAttempts: 10 },
   )
   cancelImmediate()
-  await new Promise((r) => setTimeout(r, 30))
+  t.mock.timers.tick(30)
   assert.equal(postCancelAttempts, 1, '取消后不得继续调度后台重试')
 })
 
 // 负例留证 2026-11-28：BUG-471——当前会话 A 仍挂载在右栏时跨会话打开会话 B 的终稿/状态页，
 // 旧 openResourceWhenMounted 不核对 expectedSessionId 会直接把资源错开在会话 A；openMember 丢弃 parentSessionId。
 // 红配方：去掉 expectedSessionId 校验或 openTabWhenMounted / buildMemberSessionTarget → 本例红。
-test('BUG-471 openResourceWhenMounted / openTabWhenMounted / buildMemberSessionTarget：等待目标会话挂载不串台且成员地址携带 parentSessionId', async () => {
+test('BUG-471 openResourceWhenMounted / openTabWhenMounted / buildMemberSessionTarget：等待目标会话挂载不串台且成员地址携带 parentSessionId', (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] })
+  t.after(() => t.mock.timers.reset())
   let mountedSession = 'sessionA'
   const listeners = new Set()
   let expanded = false
@@ -134,7 +138,7 @@ test('BUG-471 openResourceWhenMounted / openTabWhenMounted / buildMemberSessionT
     mountedSession = 'sessionB'
     for (const fn of listeners) fn()
   }, 15)
-  await new Promise((r) => setTimeout(r, 60))
+  t.mock.timers.tick(20)
   cancelRes()
   cancelTab()
 
@@ -150,7 +154,7 @@ test('BUG-471 openResourceWhenMounted / openTabWhenMounted / buildMemberSessionT
     maxAttempts: 2,
     onError: (e) => { timeoutErr = e },
   })
-  await new Promise((r) => setTimeout(r, 40))
+  t.mock.timers.tick(20)
   cancelMiss()
   assert.ok(timeoutErr !== null, '超时未命中目标会话应触发 onError')
   assert.equal(openedTabs.length, 1, '超时绝不得在错误会话上打开页签')
