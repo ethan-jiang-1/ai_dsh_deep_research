@@ -2,7 +2,7 @@
 // product-boot.entry — T3 首启面：真 launcher + 真 Web + 浏览器，证明 Host 注册 → 首屏
 // blank Lead Session（cwd = 工作区）→ 首屏元素。
 //
-// 前置：同 install-shape.entry（真 dsh/pnpm/团队层 registry/缓存）+ Playwright chromium。
+// 前置：真 dsh/pnpm/团队层 registry/缓存（同 lifecycle.entry）+ Playwright chromium。
 // 缺前置 exit 2；断言失败 exit 1；全绿 exit 0。
 //
 // 用法：node checks/smoke/product-boot.entry.mjs

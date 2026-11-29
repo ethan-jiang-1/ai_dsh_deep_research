@@ -183,7 +183,7 @@ test('R4 终稿三栏宽表折行规则与窄侧栏工具栏收敛', async () =>
 // 负例留证 2026-11-28：BUG-472——ResearchFinalTab 切换 fullscreen 会卸载旧 bodyRef DOM 并挂新节点，
 // 但 CitationHoverLayer 依赖 ref 对象身份不变导致监听留在旧 DOM 失效；窄全屏（<960px）点击引用写进 display:none 栏。
 // 红配方：把 containerEl 改回 containerRef 或 studioActive 改回裸 isFullscreen → 本例红。
-test('BUG-472 ResearchFinalTab：切换全屏后悬停溯源仍生效，且窄全屏(<960px)点引用走分屏并保留目录开关', async () => {
+test('BUG-472 ResearchFinalTab：切换全屏后悬停溯源仍生效，且窄全屏(<960px)点引用走分屏并保留目录开关', async (t) => {
   const run = makeMaliciousRunSource({ tree: structuredClone(STUDIO_BUNDLE) })
   const openedResources = []
   const makeProps = (fullscreen) => ({
@@ -208,13 +208,23 @@ test('BUG-472 ResearchFinalTab：切换全屏后悬停溯源仍生效，且窄�
   const { container, rerender } = render(createElement(ResearchFinalTab, makeProps(false)))
   await flushUi(act)
 
+  const tickHover = async (el) => {
+    t.mock.timers.enable({ apis: ['setTimeout'] })
+    try {
+      fireEvent.pointerOver(el, { bubbles: true })
+      await act(async () => { t.mock.timers.tick(200); await Promise.resolve() })
+    } finally {
+      t.mock.timers.reset()
+    }
+    await flushUi(act)
+  }
+
   // 非全屏 → 切全屏 → 切回非全屏，每次切换后悬停引用均应弹出预览卡
   rerender(createElement(ResearchFinalTab, makeProps(true)))
   await flushUi(act)
   const fsBtn = container.querySelector('button[title*="evidence/e1.md"]')
   assert.ok(fsBtn !== null, '全屏后应渲染行内证据引用按钮')
-  fireEvent.pointerOver(fsBtn, { bubbles: true })
-  await act(async () => { await new Promise((r) => setTimeout(r, 200)) })
+  await tickHover(fsBtn)
   assert.ok(document.querySelector('[data-testid="citation-hover-card"]') !== null, '切全屏后悬停引用必须仍能弹出预览卡')
 
   // 切回非全屏后悬停引用仍应正常弹出预览卡（验证旧 studioBody 卸载后重新绑定新 sidebar bodyEl）
@@ -223,8 +233,7 @@ test('BUG-472 ResearchFinalTab：切换全屏后悬停溯源仍生效，且窄�
   assert.equal(document.querySelector('[data-testid="citation-hover-card"]'), null, '容器切换应清理旧悬停卡')
   const backBtn = container.querySelector('button[title*="evidence/e1.md"]')
   assert.ok(backBtn !== null)
-  fireEvent.pointerOver(backBtn, { bubbles: true })
-  await act(async () => { await new Promise((r) => setTimeout(r, 200)) })
+  await tickHover(backBtn)
   assert.ok(document.querySelector('[data-testid="citation-hover-card"]') !== null, '退出全屏回右栏后悬停引用必须仍能弹出预览卡')
 
   // 窄全屏（模拟容器宽 640px）：回退侧栏模式，工具栏显示目录开关，点引用走 openResource 而非写入隐藏对照栏

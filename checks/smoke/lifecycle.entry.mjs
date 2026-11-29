@@ -1,13 +1,13 @@
 #!/usr/bin/env node
-// lifecycle.entry — L2：发布物 → 安装 → 组合 → 显示面 → 卸载 的整条生命周期。
+// lifecycle.entry — L2：发布物 → 安装 → 组合 → 显示面 → 数据面零写入/防泄漏 → 卸载保留 的整条生命周期。
 //
-// 与 install-shape.entry 的分工：那条证"CLI 装包分支 + 团队层"的用户路径；本条证**发布面与显示面**：
+// 与 release.entry / cold-start.entry 的分工：本条证**发布面、显示面与 T5 数据面真 IO**（已吸收原 data.entry）：
 //   ① `_dist/market.json` 过 DSH 自己的 `parseMarketIndex`，且版本/兼容范围与包清单一致
 //   ② tarball 带 locale/icon、不带 sourcemap（DSH 包约定）
 //   ③ 干净 profile 装 tarball → dump 出本包 10 个 entry id、无 `entry "…" not found`
 //   ④ 真启动打印 token URL、无 `did not activate` / `ERR_MODULE_NOT_FOUND`
-//   ⑤ 运行期用 `readPluginMeta` 读四个 specifier：中英标题/描述/图标真的解析得出来
-//   ⑥ `dsh plugin remove` 后 roster 回到 base + web-app
+//   ⑤ 运行期用 `readPluginMeta` 读四个 specifier：中英标题/描述/图标真的解析得出来 + T5 包目录零写入与假 token 零泄漏
+//   ⑥ `dsh plugin remove` 后 roster 回到 base + web-app，且工作区用户文件完整保留
 //
 // 干净室默认（BUG-235）：vendor 钉版 dsh（不经 PATH/全局安装），`dsh --version ∈ engines.dsh`；
 // 显式 `--global-dsh` 才用 PATH 上的全局 dsh（会失去版本合同保证，只作对照）。
@@ -15,7 +15,8 @@
 // `node tools/release/export-dist.mjs`）。缺任一 = exit 2（未跑 ≠ 通过）；断言失败 = exit 1。
 // 用法：node checks/smoke/lifecycle.entry.mjs
 import { spawn, spawnSync } from 'node:child_process'
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { createHash } from 'node:crypto'
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join, relative, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -98,9 +99,43 @@ const home = mkdtempSync(join(tmpdir(), 'dsh-lifecycle-'))
 const probeDir = mkdtempSync(join(tmpdir(), 'dsh-lifecycle-probe-'))
 const probeOut = join(probeDir, 'out.json')
 const probeWorkspace = join(probeDir, 'workspace')
+const userLibFile = join(probeWorkspace, 'method-library.md')
+const FAKE_KEY = 'sk-lifecycle-FAKE-DO-NOT-USE-7f3c9a'
 mkdirSync(probeWorkspace, { recursive: true })
+writeFileSync(userLibFile, '# lifecycle user library\n')
 const env = scrubbedEnv({ DSH_HOME: home, LIFECYCLE_PROBE_OUT: probeOut, LIFECYCLE_PROBE_BASE: join(home, 'profiles', PROFILE, 'package.json'), LIFECYCLE_PROBE_WORKSPACE: probeWorkspace })
 const run = (args, timeout = 180_000) => spawnSync(dsh, args, { encoding: 'utf8', env, cwd: ROOT, timeout })
+
+const sha256 = (data) => createHash('sha256').update(data).digest('hex')
+function treeHash(dir) {
+  const rows = []
+  const walk = (cur) => {
+    for (const ent of readdirSync(cur, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name))) {
+      const full = join(cur, ent.name)
+      if (ent.isDirectory()) walk(full)
+      else if (ent.isFile()) rows.push(`${relative(dir, full)}\0${sha256(readFileSync(full))}`)
+    }
+  }
+  walk(dir)
+  return sha256(rows.join('\n'))
+}
+function findKeyLeaks(dir, needle) {
+  const hits = []
+  const walk = (cur) => {
+    for (const ent of readdirSync(cur, { withFileTypes: true })) {
+      const full = join(cur, ent.name)
+      if (ent.isDirectory()) { if (ent.name !== 'node_modules' && ent.name !== '.git') walk(full) }
+      else if (ent.isFile() && statSync(full).size < 2_000_000) {
+        try {
+          const text = readFileSync(full, 'utf8')
+          if (!text.includes('\0') && text.includes(needle)) hits.push(relative(dir, full))
+        } catch { /* ignore unreadable */ }
+      }
+    }
+  }
+  walk(dir)
+  return hits
+}
 
 // 探针包：只读 —— 在 apply 里调 DSH 的 readPluginMeta 读四个 specifier 的显示面，结果落文件。
 function writeProbe() {
@@ -221,7 +256,10 @@ try {
   check('③ 未装团队层：dump 无 ui-agent-team（可选层缺席不阻断本包）', !dumpText.includes('ui-agent-team'), '团队层未装却出现 ui-agent-team 行——可选层归属/组合漂移')
   check('③ dump 无 entry not found', !/patch: entry ".*" not found/.test(`${dumpText}${dump.stderr ?? ''}`), tail(dump))
 
-  const child = spawn(dsh, ['--profile', PROFILE, '--no-open', '--port', '0'], { env, cwd: ROOT, stdio: ['ignore', 'pipe', 'pipe'] })
+  const installedPack = join(home, 'profiles', PROFILE, 'node_modules', 'dsh-deep-research-pack')
+  const treeBefore = treeHash(installedPack)
+  const webEnv = { ...env, DEEPSEEK_API_KEY: FAKE_KEY, DEEP_RESEARCH_WORKSPACE: probeWorkspace }
+  const child = spawn(dsh, ['--profile', PROFILE, '--no-open', '--port', '0'], { env: webEnv, cwd: ROOT, stdio: ['ignore', 'pipe', 'pipe'] })
   let output = ''
   // setEncoding：管道 chunk 可落在多字节字符中间，不先解码会撕成 U+FFFD（判据匹配假红）。
   child.stdout.setEncoding('utf8')
@@ -266,7 +304,13 @@ try {
   try { child.kill('SIGTERM') } catch {}
   await new Promise((r) => { child.once('exit', r); setTimeout(r, 5000) })
 
-  // ⑥ 卸载：roster 回到 base + web-app；profile 目录保留。
+  // ⑤b T5 数据面真 IO（吸收自原 data.entry）：包目录零写入 + 假 token 零泄漏。
+  const treeAfter = treeHash(installedPack)
+  check('⑤b 包目录启动前后零写入（treeHash 不变）', treeBefore === treeAfter, `${treeBefore.slice(0, 8)} → ${treeAfter.slice(0, 8)}`)
+  const keyLeaks = [...findKeyLeaks(home, FAKE_KEY), ...(output.includes(FAKE_KEY) ? ['stdout/stderr'] : [])]
+  check('⑤c 假 token 不泄漏到 stdout/stderr 或 home 文本文件', keyLeaks.length === 0, keyLeaks.slice(0, 3).join('、'))
+
+  // ⑥ 卸载：roster 回到 base + web-app；工作区用户文件保留。
   const remove = run(['plugin', '--profile', PROFILE, 'remove', 'dsh-deep-research-pack'])
   check('⑥ remove 成功', remove.status === 0, tail(remove))
   const manifest = JSON.parse(readFileSync(join(home, 'profiles', PROFILE, 'package.json'), 'utf8'))
@@ -275,6 +319,7 @@ try {
     !bundles.includes('dsh-deep-research-pack') && bundles.includes('@deepseek-ai/dsh-base') && bundles.includes('@deepseek-ai/dsh-web-app'),
     JSON.stringify(bundles))
   check('⑥ dependency 已移除', manifest?.dependencies?.['dsh-deep-research-pack'] === undefined, JSON.stringify(manifest?.dependencies ?? {}))
+  check('⑥ 卸载后工作区用户文件保留', readFileSync(userLibFile, 'utf8') === '# lifecycle user library\n')
 } finally {
   rmSync(home, { recursive: true, force: true })
   rmSync(probeDir, { recursive: true, force: true })

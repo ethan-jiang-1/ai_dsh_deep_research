@@ -21,9 +21,9 @@ const requiredSlow = required.filter(([, e]) => e.cost === 'slow')
 const nightly = entries.filter(([, e]) => e.tier === 'nightly')
 const slow = entries.filter(([, e]) => e.cost === 'slow')
 
-// 2026-11-29 D60 瘦身第一轮：退役 install-shape / user-env / profile-concurrency 三支重叠/全局-dsh slow 入口，
-// slow ratchet 从 15 收紧到 12（只降不升）。
-const CAP = { required: 3, requiredSlow: 3, nightly: 13, slow: 12 }
+// 2026-11-29 D60 瘦身：第一轮退役 install-shape / user-env / profile-concurrency（15→12）；
+// 第三轮把 data.entry T5 断言并入 nightly lifecycle.entry 后退役（12→11，只降不升）。
+const CAP = { required: 3, requiredSlow: 3, nightly: 13, slow: 11 }
 
 test('慢资产预算 ratchet：required / nightly / slow 分档不超上限', () => {
   const issues = smokeSurfaceIssues(SMOKE)

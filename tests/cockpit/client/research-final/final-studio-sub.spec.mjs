@@ -19,7 +19,7 @@ afterEach(() => {
 // 负例留证 2026-11-28：BUG-472——CitationHoverLayer 滚动不收起、点击 onOpenSplit 不收起、docKey 切换不收起、
 // 卡片高度硬编码 210 导致高卡贴底压住原链接或溢出视口，且缺少 role="region" 与键盘焦点续留。
 // 红配方：去掉 scroll/onOpenSplit 收起或把 useLayoutEffect 实测改回硬编码 210 → 本例红。
-test('BUG-472 CitationHoverLayer：滚动/分屏打开/切文档即时收起，高卡贴底向上翻转不遮挡链接且支持焦点续留', async () => {
+test('BUG-472 CitationHoverLayer：滚动/分屏打开/切文档即时收起，高卡贴底向上翻转不遮挡链接且支持焦点续留', async (t) => {
   const summary = {
     cardName: 'e1.md',
     title: '长摘录证据卡',
@@ -59,9 +59,19 @@ test('BUG-472 CitationHoverLayer：滚动/分屏打开/切文档即时收起，�
       t: tZh,
     })
 
+    const tickTimers = async (trigger, ms = 200) => {
+      t.mock.timers.enable({ apis: ['setTimeout'] })
+      try {
+        trigger()
+        await act(async () => { t.mock.timers.tick(ms); await Promise.resolve() })
+      } finally {
+        t.mock.timers.reset()
+      }
+      await flushUi(act)
+    }
+
     const { rerender } = render(makeLayer('final/v1.md'))
-    fireEvent.pointerOver(citeBtn, { bubbles: true })
-    await act(async () => { await new Promise((r) => setTimeout(r, 200)) })
+    await tickTimers(() => fireEvent.pointerOver(citeBtn, { bubbles: true }), 200)
 
     const card = document.querySelector('[data-testid="citation-hover-card"]')
     assert.ok(card !== null, '悬停后应弹出预览卡')
@@ -70,25 +80,24 @@ test('BUG-472 CitationHoverLayer：滚动/分屏打开/切文档即时收起，�
     assert.ok(topPx + 320 <= 620, `高卡片底边(${topPx + 320})不得压住触发链接顶部(620)`)
     assert.ok(topPx >= 12, `高卡片顶边(${topPx})不得超出视口上边距`)
 
-    fireEvent.focusOut(citeBtn, { bubbles: true })
     const splitBtn = card.querySelector('[data-testid="citation-hover-open-split"]')
     assert.ok(splitBtn !== null)
-    fireEvent.focus(splitBtn)
-    await act(async () => { await new Promise((r) => setTimeout(r, 180)) })
+    await tickTimers(() => {
+      fireEvent.focusOut(citeBtn, { bubbles: true })
+      fireEvent.focus(splitBtn)
+    }, 180)
     assert.ok(document.querySelector('[data-testid="citation-hover-card"]') !== null, '焦点移入卡片后不应自动关闭')
 
     fireEvent.click(splitBtn)
     assert.deepEqual(openedSplit, ['evidence/e1.md'])
     assert.equal(document.querySelector('[data-testid="citation-hover-card"]'), null, '点击 onOpenSplit 后卡片必须立即收起')
 
-    fireEvent.pointerOver(citeBtn, { bubbles: true })
-    await act(async () => { await new Promise((r) => setTimeout(r, 200)) })
+    await tickTimers(() => fireEvent.pointerOver(citeBtn, { bubbles: true }), 200)
     assert.ok(document.querySelector('[data-testid="citation-hover-card"]') !== null)
     fireEvent.scroll(host)
     assert.equal(document.querySelector('[data-testid="citation-hover-card"]'), null, '滚动正文容器必须立即收起卡片')
 
-    fireEvent.pointerOver(citeBtn, { bubbles: true })
-    await act(async () => { await new Promise((r) => setTimeout(r, 200)) })
+    await tickTimers(() => fireEvent.pointerOver(citeBtn, { bubbles: true }), 200)
     assert.ok(document.querySelector('[data-testid="citation-hover-card"]') !== null)
     rerender(makeLayer('final/readable-v1.md'))
     await flushUi(act)

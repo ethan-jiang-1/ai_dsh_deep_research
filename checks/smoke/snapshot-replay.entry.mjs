@@ -1,36 +1,9 @@
 #!/usr/bin/env node
-// checks/smoke/snapshot-replay.entry.mjs — keyless 回放冒烟（keyless-snapshot 四件套之四）。
-// 场景集 = snapshots/replay/ 下含 snapshot.json 的全部目录（发现判据 =
-// lib/replay-scene.discoverReplayFaces；`--face <name>` 定向单集，缺省发现全部逐场景跑——
-// case 集与场景声明的 roleFace 精确对账（缺省 = 研究四角色））——每场景独立 boot + 回放，A/B 层按 roleFace；
-// C 渲染金标准只在声明了 renderExpected 的场景跑（渲染面与角色无绑定，逐角色金标准是重复证据
-// ——RFC test-asset-completion 输掉的方案 3）。
-//
-// 每场景三层判据（本脚本钉的，逐层独立报告）：
-//   A 回放通路：录制的会话流在**零真模型调用**下完整回放——回合结束后最终 assistant 文本
-//     = 录制流的收尾文本（canned 响应逐条回放的直接证据：活模型不可能逐字复现）。只认
-//     **本次 boot 之后新写**的会话日志（mtime 过滤 + 新者先——否则第二跑起会命中上一跑的
-//     旧日志假绿）。
-//   B 组装请求 diff：回放会话持久化日志的 persona（`system/message`）与 `request/header`
-//     全序列（config provider/model + 工具 schema），以及四处 `user/message` 注入（工作区
-//     指令 / skill 目录 / 运行时上下文 / 时钟序列）逐条对录制基线比对——这些**模型可见文本**变化在此红
-//     （机制边界：canned 响应本身不随 persona 变化，A 层抓不到——这正是本层存在的理由）。
-//     定向归一化只覆盖源机制确实挥发的身份（GUI 端口、构建戳、工作区路径），实现 =
-//     checks/lib/shared/replay-request.mjs（逐条判据：persona/headers/agent-instructions/
-//     skill-catalog/runtime-context/time-context）。
-//   C 渲染金标准（场景声明了 renderExpected 的场景，如 lead）：Playwright 读对话流研究语义卡
-//     （web_search 卡标题）与「研究状态」页签人性化活动行（🔍/💬），与场景声明的期望文件
-//     逐字比对。窄带：只钉录制流驱动的确定性面；不钉工具结果体/时间戳/bundle 渐进面（依赖
-//     工作区态，非录制流）。`--update-expected` 从真实回放渲染重写金标准——只许重写金标准，
-//     不许放宽比对或归一化凑绿（fix fixtures, not normalizers）。
-//
-// 录制：新角色或重录用 `node --import tsx/esm tools/record/record-role-fixture.mjs --role <r>`
-// （with-key 一次，之后 keyless 永久回放；录制品人审后入库，并在场景声明登记 source 身份）。
-//
+// checks/smoke/snapshot-replay.entry.mjs — keyless 场景回放冒烟（发现式：`snapshots/replay/*/snapshot.json`）。
+// 三层判据：A 回放收尾文本逐字命中（零真模型）；B 组装请求 diff（persona / request/header / 四处 user/message 注入，
+// 归一化正本 = checks/lib/shared/replay-request.mjs）；C 渲染金标准（声明 renderExpected 的场景走 Playwright）。
+// 录制：`node --import tsx/esm tools/record/record-role-fixture.mjs --role <r>`。
 // 用法：source tools/env.sh && node checks/smoke/snapshot-replay.entry.mjs [--port <free>] [--read-only] [--layers a,b,c] [--update-expected --why <载体>] [--scenario <id>] [--face <name>]
-//   --scenario <id> 在每个选中场景集内都必须在场（缺席即 fail-loud exit 2，不静默缩场景）。
-// 红证（实录）：改 fixture 内一条 assistant 文本 → A 红；改 fixture persona/注入文本或工具 schema
-//   一词 → 对应 B 条红；改 fixture 一条 web_search 查询词 → C 红；各自还原 → 绿。
 import { execSync } from 'node:child_process';
 import { writeFileSync, existsSync, readFileSync, mkdtempSync, statSync } from 'node:fs';
 import { join, resolve, dirname } from 'node:path';

@@ -11,6 +11,17 @@
     "sunset": "当 client-hitl 的 HITL 代答覆盖发送/排队两路径时退役",
     "lane": "entry"
   },
+  "channel-start-fixture.support.mjs": {
+    "tier": "dev-only",
+    "reason": "channel-start.e2e 的隔离夹具归档构造支援件，无独立 CI 入口",
+    "cost": "fast",
+    "uniqueClaim": "channel-start.e2e 隔离夹具归档与外部适配器脚本构造",
+    "oracle": [
+      "none: 支援件；行为断言归 channel-start.e2e 主壳"
+    ],
+    "sunset": "channel-start.e2e 退役时随主壳清理",
+    "lane": "support"
+  },
   "channel-start.e2e.mjs": {
     "tier": "dev-only",
     "reason": "启动 owner/入口/锁变更时必须本地实跑；nightly 已达硬上限，不扩默认频率，交付证据另记正控及两项变异",
@@ -111,17 +122,6 @@
     "lane": "entry",
     "job": "deploy"
   },
-  "data.entry.mjs": {
-    "tier": "dev-only",
-    "reason": "需 tarball + 真 web；L2 数据面手工档",
-    "cost": "slow",
-    "uniqueClaim": "真 web 数据面：包目录零写入/假 token 不泄漏/卸载保留用户文件",
-    "oracle": [
-      "tests/pack/contract/data-plane-invariants.spec.mjs"
-    ],
-    "sunset": "当 data-plane-invariants 能覆盖真 IO 时退役",
-    "lane": "entry"
-  },
   "doctor.e2e.mjs": {
     "tier": "nightly",
     "job": "deploy",
@@ -181,9 +181,10 @@
     "tier": "nightly",
     "job": "deploy",
     "cost": "medium",
-    "uniqueClaim": "钉版 dsh（∈ engines.dsh）上装 tarball：market/显示面 + readPluginMeta + remove 回落",
+    "uniqueClaim": "钉版 dsh（∈ engines.dsh）上装 tarball：market/显示面 + readPluginMeta + T5 包目录零写入/假 token 零泄漏 + remove 回落且保留工作区用户文件",
     "oracle": [
-      "tests/checks/harness/clean-room-policy.test.mjs"
+      "tests/checks/harness/clean-room-policy.test.mjs",
+      "tests/pack/contract/data-plane-invariants.spec.mjs"
     ],
     "sunset": "当发布面退役或与 release.entry 合并时",
     "lane": "entry"
@@ -280,6 +281,18 @@
     "sunset": "当 A/B 进 CI 且 C 降里程碑时退役",
     "lane": "entry",
     "job": "snapshot-replay"
+  },
+  "stream-fault.e2e.mjs": {
+    "tier": "dev-only",
+    "reason": "W5 DSH llm-mock-server 协议级 SSE 故障回归（零外网本地 loopback）；因传递引入 node:http/fetch 不入 tests/ 回归层，流故障/换 pin 时随跑（~0.4s）",
+    "cost": "fast",
+    "uniqueClaim": "真实 DSH llm-mock-server × LlmDeepSeek × llm-retry × AgentLoop：malformed_event/malformed_json/rate_limit/server_error 重试与 streamFailureOf / provider-errors 双向对账",
+    "oracle": [
+      "tests/run/shared/stream-failure.spec.mjs",
+      "tests/run/analyze/provider-errors.spec.mjs"
+    ],
+    "sunset": "当 DSH 上游提供零 socket 协议流故障回放器并被 tests/ 直接消费时下沉退役",
+    "lane": "e2e"
   },
   "team-preflight.e2e.mjs": {
     "tier": "dev-only",

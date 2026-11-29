@@ -3575,6 +3575,11 @@
       "from": "checks/smoke/client-load-final.support.mjs",
       "to": "checks/smoke/client-load.entry.mjs",
       "reason": "2026-11-29 D60 第二轮瘦身：终稿逻辑/坏回执下沉至 cockpit-truth-matrix.spec 与 remote-stream-cockpit.spec，真 CSS 滚动口与全屏精读台并入薄 client-load.entry"
+    },
+    {
+      "from": "checks/smoke/data.entry.mjs",
+      "to": "checks/smoke/lifecycle.entry.mjs",
+      "reason": "2026-11-29 D60 第三轮收官：T5 包目录零写入/假 token 零泄漏/卸载保留用户文件并入 nightly lifecycle.entry，退役重复 slow data.entry"
     }
   ]
 }
