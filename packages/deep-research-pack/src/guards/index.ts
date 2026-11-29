@@ -17,8 +17,10 @@ import {
   inspectWrittenArtifact,
   isCriticRestrictedTarget,
   isCriticRole,
+  isMethodEditorRestrictedTarget,
   normalizeGuardPath,
   validatePresentGuard,
+  validateTeamToolGuard,
   type GuardDiskIo,
 } from './policy.ts'
 
@@ -91,17 +93,35 @@ function sessionCwdOf(ctx: Context, exec: Readonly<ToolExecution>): string | und
   return undefined
 }
 
-function callerIsCritic(ctx: Context, exec: Readonly<ToolExecution>): boolean {
+function callerIdentity(ctx: Context, exec: Readonly<ToolExecution>): {
+  readonly preset?: string | null
+  readonly teamMemberName?: string
+  readonly teamMemberRole?: string
+} {
   const agent = exec.agent
-  if (agent === undefined) return false
+  if (agent === undefined) return {}
   const presets = ctx.get('agentPresets' as never) as AgentPresetsLike | undefined
   const proj = ctx.get('sessionProjections' as never) as SessionProjectionsLike | undefined
   const team = ctx.get('agentTeams' as never) as AgentTeamLike | undefined
-  const preset = presets?.composedPreset?.(agent.ctx) ?? (proj?.stateOf?.(agent.session, 'agentPreset') as string | null | undefined)
-  const memberName = team?.tryMembership?.(agent)?.name
-  return isCriticRole({
+  const headerPreset = (agent.session?.header as { agentPreset?: unknown } | undefined)?.agentPreset
+  const preset = presets?.composedPreset?.(agent.ctx)
+    ?? (proj?.stateOf?.(agent.session, 'agentPreset') as string | null | undefined)
+    ?? (typeof headerPreset === 'string' ? headerPreset : undefined)
+  const membership = team?.tryMembership?.(agent)
+  return {
     ...(preset === undefined ? {} : { preset }),
-    ...(memberName === undefined ? {} : { teamMemberName: memberName }),
+    ...(membership?.name === undefined ? {} : { teamMemberName: membership.name }),
+    ...(membership?.role === undefined ? {} : { teamMemberRole: membership.role }),
+  }
+}
+
+function callerIsCritic(ctx: Context, exec: Readonly<ToolExecution>): boolean {
+  const agent = exec.agent
+  if (agent === undefined) return false
+  const id = callerIdentity(ctx, exec)
+  return isCriticRole({
+    ...(id.preset === undefined ? {} : { preset: id.preset }),
+    ...(id.teamMemberName === undefined ? {} : { teamMemberName: id.teamMemberName }),
     loadedSkills: loadedSkillsOfSession(agent.session),
   })
 }
@@ -125,9 +145,20 @@ export function apply(ctx: Context, deps: { io?: GuardDiskIo } = {}): void {
 
   ctx.effect(() => {
     const disposeGuard = tools.guard((exec) => {
+      const id = callerIdentity(ctx, exec)
+      const teamBlock = validateTeamToolGuard({
+        toolName: exec.name,
+        ...(id.preset === undefined ? {} : { preset: id.preset }),
+        ...(id.teamMemberRole === undefined ? {} : { teamMemberRole: id.teamMemberRole }),
+      })
+      if (teamBlock !== null) return teamBlock
+
       const cwd = sessionCwdOf(ctx, exec)
       if (exec.name === 'write' || exec.name === 'edit') {
         const target = normalizeGuardPath((exec.arguments as Record<string, unknown> | undefined)?.file_path, cwd)
+        if (target !== null && id.preset === 'method-editor' && isMethodEditorRestrictedTarget(target, cwd)) {
+          return '[guard:method-editor-readonly] Method Editor 仅维护研究方法库，禁止写入任何 drt_<slug>/ 研究 bundle 文件。'
+        }
         if (target !== null && callerIsCritic(ctx, exec) && isCriticRestrictedTarget(target, cwd)) {
           return '[guard:critic-readonly] Critic / claim-verdict 角色对 final.md、final/* 与 evidence/*.md 仅只读；请将核查结果写入 review.md / review/readiness.json 或直接输出 JSON 裁决，禁止修改证据或终稿。'
         }

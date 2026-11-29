@@ -9,7 +9,7 @@
 # 离线：团队层需 registry（或预装）、Playwright MCP 需 npx 首次拉取；本脚本不伪装离线可用。
 #
 # 用法：bash tools/build/bootstrap.sh [--check]
-# --check 只预检、不安装/不构建（仍会确保隔离 home 与 hooks 配置）。
+# --check 严格只读预检：不安装、不构建、不创建目录、不改写 git config。
 # 退出码：0 就绪 / 1 缺件（--check 时列出）/ 2 用法错误
 set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
@@ -93,9 +93,25 @@ else
 fi
 
 # ⑤ 数据面隔离 + 凭据/端口工具
-# shellcheck source=/dev/null
-source "$ROOT/tools/env.sh" >/dev/null
-echo "ok   DSH_HOME=${DSH_HOME}（DSH_DEV_HOME=${DSH_DEV_HOME:-未设，默认仓内 runtime/harness-home}）"
+if [ "$MODE" = check ]; then
+  _check_home="${DSH_DEV_HOME:-$ROOT/runtime/harness-home}"
+  if [ -d "$_check_home" ]; then
+    ok "隔离 DSH_HOME 目录在场（${_check_home}）"
+  else
+    would "mkdir -p ${_check_home}（或运行 source tools/env.sh 创建隔离 DSH_HOME）"
+  fi
+  _hooks_path="$(git -C "$ROOT" config --get core.hooksPath 2>/dev/null || true)"
+  if [ "$_hooks_path" = "tools/hooks" ]; then
+    ok "core.hooksPath=tools/hooks（pre-commit 门禁已生效）"
+  else
+    would "source tools/env.sh（当前 core.hooksPath=${_hooks_path:-未设}，期望 tools/hooks）"
+  fi
+  DSH_HOME="$_check_home"
+else
+  # shellcheck source=/dev/null
+  source "$ROOT/tools/env.sh" >/dev/null
+  echo "ok   DSH_HOME=${DSH_HOME}（DSH_DEV_HOME=${DSH_DEV_HOME:-未设，默认仓内 runtime/harness-home}）"
+fi
 if [ -f "$DSH_HOME/.credentials.yaml" ] || [ -n "${DEEPSEEK_API_KEY:-}" ]; then
   ok "模型凭据在场（真模型 run 可用；boot 本身 keyless）"
 else

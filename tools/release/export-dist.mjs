@@ -4,10 +4,10 @@
 //   ① 手册是**生成物**不是手写物——版本/日期/条目数在导出时注入，手册与旁边的 tarball 不能漂移；
 //   ② 打包步骤 = release.entry 每轮证明的同一条 `npm pack`（cache 钉进仓库 gitignored 区，
 //      工具态纪律：npm 不碰 ~/.npm）；inventory 在导出的产物本体上重申发布边界；
-//   ③ 手册正文每一步都走 install-shape.entry 验证过的路径（profile init → plugin add → 真启动），
+//   ③ 手册正文每一步都走 lifecycle.entry / release.entry 验证过的路径（profile init → plugin add → 真启动），
 //      是被证明过的顺序，不是设想；
-//   ④ _dist/ 是导出目的地，不是源——tarball gitignored，手册是唯一 tracked 例外
-//      （verify 门禁 dist-manual-version 钉版本一致：版本动 → 必须同 diff 重导出）。
+//   ④ _dist/ 是导出目的地，不是源——tarball gitignored，安装手册与 market.json 是仅有的 tracked 例外
+//      （verify 门禁 dist-manual-version / market-index 钉版本一致：版本动 → 必须同 diff 重导出）。
 // 导出不是发布：不动版本、不跑自带门禁之外的面、不发布任何东西——打包的是当下工作树的 pack；
 // 市场索引（_dist/market.json）与 tarball/手册同源同版本，供 Plugins → Discover 添加。
 //

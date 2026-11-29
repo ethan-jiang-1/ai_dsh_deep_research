@@ -56,17 +56,38 @@ test('嵌套沙箱：runtime context 追加脚本层不可用提示（真 Cordis
     delete process.env.DSH_SANDBOX_UNAVAILABLE
     const f1 = ctx.plugin({ apply }, { packRoot: '/fixture/pack', manual: '# Manual\n' })
     await f1.await()
-    assert.equal(contexts.get('research:manual')?.includes('脚本层沙箱不可用'), false)
+    const raw1 = contexts.get('research:manual')
+    const text1 = typeof raw1 === 'function' ? raw1({ agent: { session: { header: { agentPreset: 'lead' } } } }) : raw1
+    assert.equal(text1?.includes('脚本层沙箱不可用'), false)
     await f1.dispose()
 
     process.env.DSH_SANDBOX_UNAVAILABLE = '1'
     const f2 = ctx.plugin({ apply }, { packRoot: '/fixture/pack', manual: '# Manual\n' })
     await f2.await()
-    assert.equal(contexts.get('research:manual')?.includes('脚本层沙箱不可用'), true)
+    const raw = contexts.get('research:manual')
+    const rendered = typeof raw === 'function' ? raw({ agent: { session: { header: { agentPreset: 'lead' } } } }) : raw
+    assert.equal(rendered?.includes('脚本层沙箱不可用'), true)
     await f2.dispose()
   } finally {
     if (previous === undefined) delete process.env.DSH_SANDBOX_UNAVAILABLE
     else process.env.DSH_SANDBOX_UNAVAILABLE = previous
+    await ctx.fiber.dispose()
+  }
+})
+
+test('content.apply：按 preset 过滤研究手册（method-editor 不注入 17 KB 手册，研究角色照常注入）', async () => {
+  const { ctx, contexts } = mountContentHarness()
+  try {
+    const fork = ctx.plugin({ apply }, { packRoot: '/fixture/pack', manual: '# Research manual\n' })
+    await fork.await()
+    const entry = contexts.get('research:manual')
+    assert.equal(typeof entry, 'function', 'research:manual 应使用动态回调按 preset 过滤')
+    assert.equal(entry({ agent: { session: { header: { agentPreset: 'method-editor' } } } }), '', 'method-editor 不做研究，不应注入研究手册')
+    assert.equal(entry({ agent: { session: { header: { agentPreset: 'lead' } } } }), '# Research manual\n')
+    assert.equal(entry({ agent: { session: { header: { agentPreset: 'critic' } } } }), '# Research manual\n')
+    assert.equal(entry({}), '# Research manual\n', '无 agent 信息时默认保留手册（向后兼容）')
+    await fork.dispose()
+  } finally {
     await ctx.fiber.dispose()
   }
 })

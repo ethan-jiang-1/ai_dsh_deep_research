@@ -6,9 +6,9 @@
  * 结果 text 是 code-like（`ok revision=4 …` / `error stale revision=5`），面板映射为本地化
  * 文案；命令本身不做 prose。
  */
-import { existsSync, lstatSync, readFileSync, renameSync, rmSync, statSync, unlinkSync, writeFileSync } from 'node:fs'
-import { dirname, isAbsolute, join } from 'node:path'
-import { withMethodLibraryLock } from '../method-library-io.ts'
+import { existsSync, lstatSync, readFileSync, realpathSync, statSync, unlinkSync } from 'node:fs'
+import { dirname, isAbsolute, join, sep } from 'node:path'
+import { withWorkspaceFileLock, writeWorkspaceFileAtomic } from '../method-library-io.ts'
 import {
   DEFAULTS_AXES, DEFAULTS_FILE, DEFAULTS_SCHEMA,
   emptyDefaults, mergeDefaults, parseDefaults, sanitizePatch, serializeDefaults, unsetDefaults,
@@ -64,13 +64,18 @@ function cwdOf(input: RunDefaultsCommandInput): { cwd: string; target: string } 
   return { cwd, target: join(cwd, DEFAULTS_FILE) }
 }
 
-/** target 存在时拒绝 symlink / 目录；读也走这里（防读穿到 workspace 外）。 */
+/** target 存在时拒绝 symlink / 目录 / 非普通文件 / hardlink / realpath 越界；读也走这里（防读穿到 workspace 外）。 */
 function safeTarget(target: string): CommandResultLike | null {
   if (!existsSync(target)) return null
   try {
     const info = lstatSync(target)
     if (info.isSymbolicLink()) return failure('error unsafe symlink')
     if (info.isDirectory()) return failure('error unsafe directory')
+    if (!info.isFile()) return failure('error unsafe not-file')
+    if (info.nlink > 1) return failure('error unsafe hardlink')
+    const base = realpathSync(dirname(target))
+    const real = realpathSync(target)
+    if (real !== base && !real.startsWith(`${base}${sep}`)) return failure('error unsafe outside-workspace')
     return null
   } catch (error) {
     return failure(`error io ${(error as Error).message}`)
@@ -95,12 +100,9 @@ function isFailure(value: unknown): value is CommandResultLike {
 }
 
 function writeValue(target: string, value: DefaultsValue): CommandResultLike {
-  const temp = `${target}.${process.pid}.${Date.now()}.tmp`
   try {
-    writeFileSync(temp, serializeDefaults(value), 'utf8')
-    renameSync(temp, target)
+    writeWorkspaceFileAtomic(dirname(target), DEFAULTS_FILE, serializeDefaults(value), { createDir: false })
   } catch (error) {
-    try { rmSync(temp, { force: true }) } catch { /* @silent-catch: 清临时文件失败不盖住主错误 */ }
     return failure(`error io ${(error as Error).message}`)
   }
   // 写后回读：文件事实优先，不信内存值。
@@ -127,11 +129,13 @@ function revisionToken(rest: string): { revision?: number; error?: CommandResult
   return revision === undefined ? {} : { revision }
 }
 
-/** 跨进程串行化设置写入（与 BUG-132 的 expectedRevision 组成原子 CAS）。 */
+const DEFAULTS_LOCK_FILE = '.research-defaults.lock'
+
+/** 跨进程串行化设置写入（独立锁 `.research-defaults.lock`，与 expectedRevision 组成原子 CAS）。 */
 function withDefaultsLock(cwd: string, fn: () => CommandResultLike): CommandResultLike {
   // 并发写者短等锁：拿到锁后重读 revision，返回 stale（而不是把锁竞争当业务错误）。
   for (let attempt = 0; attempt < 6; attempt += 1) {
-    try { return withMethodLibraryLock(cwd, fn) } catch (error) {
+    try { return withWorkspaceFileLock(cwd, DEFAULTS_LOCK_FILE, '项目默认', fn) } catch (error) {
       if (attempt === 5) return failure(`error lock ${(error as Error).message}`)
       Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 30)
     }

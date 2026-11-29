@@ -1,6 +1,7 @@
 # 毕业正文改写门禁（implemented 零计划体残留扫描）——已交付
 
 > 状态：implemented
+> 归档：2026-11-29
 
 2026-09-27 立项并交付。定位：roadmap-graduation-drift 事故（复盘冻结在 `archived/`）的近亲防护——
 队列指针半边（queue-pointer-live）已随 D20 队列退役；**正文改写**这半边（"只改路径不改正文 = 未来计划

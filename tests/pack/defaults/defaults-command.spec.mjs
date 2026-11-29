@@ -6,7 +6,7 @@
 // 红证：把 stale 比较翻成恒等、删 safeTarget 的 symlink 检查、或让 unset 不升 revision → 红。
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
+import { existsSync, linkSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { runDefaultsCommand } from '../../../packages/deep-research-pack/src/defaults/command.ts'
@@ -209,4 +209,29 @@ test('BUG-133 set 未知子键：返回 invalid 且不写文件', () => {
   assert.equal(r.kind, 'error')
   assert.match(r.text, /output\.audiance/)
   assert.equal(readFileSync(join(root, DEFAULTS_FILE), 'utf8'), before)
+})
+
+test('写盘加固：拒绝 hardlink、独立 .research-defaults.lock 不被方法库锁阻塞、写盘权限 0600', () => {
+  const cwd = workspace()
+  const external = join(workspace(), 'linked.json')
+  writeFileSync(external, JSON.stringify({ schema: 1, revision: 1, effort: 'quick' }))
+  linkSync(external, join(cwd, DEFAULTS_FILE))
+  assert.equal(run(cwd, 'show').text, 'error unsafe hardlink')
+  assert.equal(run(cwd, 'set {"patch":{"effort":"deep"}}').text, 'error unsafe hardlink')
+
+  // 持有 .method-library.lock 时不阻塞 research-defaults.json 写入
+  const clean = workspace()
+  writeFileSync(join(clean, '.method-library.lock'), JSON.stringify({ pid: process.pid, token: 'other', at: new Date().toISOString() }))
+  const ok = run(clean, 'set {"patch":{"effort":"deep"}}')
+  assert.equal(ok.kind, 'success', ok.text)
+  if (process.platform !== 'win32') {
+    assert.equal(statSync(join(clean, DEFAULTS_FILE)).mode & 0o777, 0o600, 'research-defaults.json 应为 0600 权限')
+  }
+
+  // .research-defaults.lock 冲突时报错指明项目默认锁而非方法库
+  writeFileSync(join(clean, '.research-defaults.lock'), JSON.stringify({ pid: process.pid, token: 'held', at: new Date().toISOString() }))
+  const locked = run(clean, 'set {"patch":{"effort":"standard"}}')
+  assert.equal(locked.kind, 'error')
+  assert.match(locked.text, /项目默认/)
+  assert.doesNotMatch(locked.text, /方法库/)
 })

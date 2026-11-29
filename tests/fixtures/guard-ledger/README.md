@@ -2,7 +2,7 @@
 
 > 组宪章：本组是 D55 的**上升闸**——每张入账缺陷卡必须登记：
 > 机制、`guard` 路径、`oracleType`、状态与红配方（或 `deferred` 的 `reason` + `trigger`），并与 [asset-ledger](../asset-ledger/README.md) 双向对账。
-> 消费 = [guard-ledger.test.mjs](../../checks/guard-ledger.test.mjs)。
+> 消费 = [guard-ledger.test.mjs](../../checks/test-infra/guard-ledger.test.mjs)。
 
 ## 为什么
 

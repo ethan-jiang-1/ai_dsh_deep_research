@@ -218,12 +218,8 @@ jobs:
       - name: Model experience meter (real Loader, keyless)
         run: node checks/smoke/model-experience.e2e.mjs
 
-      # L1 真挂载（无模型）：roster + 逐角色 session/create + skills 隔离 + boot 页模块表行。
-      # 用 vendor 源码基线（bootWeb 起自本仓），无需全局 dsh；DSH_HOME 由 env.sh 隔离。
-      - name: L1 preset smoke (real mount, keyless)
-        run: source tools/env.sh && DSH_SMOKE_REAL=1 node checks/smoke/preset.e2e.mjs
-
       # L2 发布/安装/卸载：export-dist 出 tarball + market，vendor CLI 作 dsh（无需全局安装）。
+      # （L1 preset.e2e 已升格进 push ci.yml typecheck job，不再在 nightly 重复执行）
       - name: Export dist (L2 tarball + market)
         run: node tools/release/export-dist.mjs
 

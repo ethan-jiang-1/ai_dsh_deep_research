@@ -56,7 +56,7 @@ dsh --profile deep-research --from-default-profile web --dump-default-config
 
 不要在已存在的 profile 上执行它：它会替换依赖与用户 patch。下一步把当前本地 tarball 装进该 profile。
 
-**3. 怎么装（当前）。** 0.3.8 以本地 tarball 交付；npm/Plugins 页路径为 **staged**（尚未发布 npm）。
+**3. 怎么装（当前）。** 0.3.9 以本地 tarball 交付；npm/Plugins 页路径为 **staged**（尚未发布 npm）。
 把 tarball 装进 profile：
 
 ```sh
@@ -69,7 +69,7 @@ dsh plugin --profile deep-research add file:/path/to/dsh-deep-research-pack-<ver
 安装手册；本节只是包级摘要。
 
 **4. CLI 安装（包名形式，发布后；也用于 Web 自动化或离线）。** `dsh plugin --profile` 转发给 pnpm；
-0.3.8 当前安装走第 3 步的本地 tarball，下面的包名形式在 npm 发布后以及 Web 自动化/离线时使用。
+0.3.9 当前安装走第 3 步的本地 tarball，下面的包名形式在 npm 发布后以及 Web 自动化/离线时使用。
 npm/源码版 `dsh` 拒绝 `desktop` profile；Desktop 应用自有的载体可以管理它，但第三方说明应
 停留在显式的非 `desktop` profile 上：
 
@@ -137,7 +137,7 @@ dsh --profile deep-research --no-open --port 0
 
 ### 升级与回退
 
-0.3.8 升级用新版本的 tarball 重走第 3 步；npm 发布后也可用 Plugins 页更新或包名形式。
+0.3.9 升级用新版本的 tarball 重走第 3 步；npm 发布后也可用 Plugins 页更新或包名形式。
 然后在组合包成员关系变化时**重启该 profile**。仅配置的修改在启用 HMR
 时可以热重载。DSH 没有命令级回退：回退就是重装旧的确切版本，且旧包必须满足正在运行的 DSH 的
 `engines.dsh`。工作区数据不会回退。
@@ -177,7 +177,7 @@ dsh plugin --profile deep-research remove @deepseek-ai/dsh-experimental-agent-te
 | `deep-research` profile 组合 + 团队层 | 用户 / DSH | profile manifest | profile 初始化 + plugin add | `$DSH_HOME/profiles/deep-research/` | profile | DSH、用户 | DSH、插件命令 | 重建 profile | 用户删除；卸载本包会保留 |
 | Deep Research 设置（工作区、上次会话） | 本包 / 用户 | 文件 | 启动行、用户 | `$DSH_HOME/deep-research/settings.json` | home | 启动行、doctor、用户 | 启动行、用户 | 重选工作区 | 删除目录；卸载本包会保留 |
 | 浏览器工作区提示 | 浏览器 | DSH Workspace registry | client | `localStorage['dsh.deep-research.workspaceId.v1']` | 设备/源 | client | client | 重选工作区 | 清除站点数据 |
-| 诊断残迹（设置备份 + 方法库锁） | 本包 / 用户 | 文件 | 启动行、Method Editor 工具 | `$DSH_HOME/deep-research/settings.json.corrupt`、`<workspace>/.method-library.lock` | home / 工作区 | doctor、工具 | 启动行、工具 | 重建 / 每次写重建 | 随被保护的数据一起删 |
+| 诊断残迹（设置备份 + 工作区写锁） | 本包 / 用户 | 文件 | 启动行、Method Editor 工具、`/research-defaults` | `$DSH_HOME/deep-research/settings.json.corrupt`、`<workspace>/.method-library.lock`、`<workspace>/.research-defaults.lock` | home / 工作区 | doctor、工具 | 启动行、工具 | 重建 / 每次写重建 | 随被保护的数据一起删 |
 | 方法库 | 用户 | 文件 | 用户、Lead、Method Editor | `<workspace>/method-library.md` | 工作区 | 用户、模型 | 用户、Lead、Method Editor 工具 | 否（用户数据） | 用户删除；卸载本包会保留 |
 | 项目研究默认 | 用户 | 文件 | 用户、面板 | `<workspace>/research-defaults.json` | 工作区 | 模型（注入）、面板 | 面板经 `/research-defaults` host command | 否（用户数据） | 删文件即恢复自动；卸载本包会保留 |
 | run bundle | 用户 | 文件 + journal | 角色 | `<workspace>/drt_<slug>/`, `archive/`, `_abandoned/` | 工作区 + slug | 模型、用户 | 角色、ops | 否 | 用户删除；无自动 GC |
@@ -231,7 +231,7 @@ client 行。团队可视化行（`ui-agent-team`）归团队机制层，不在�
 
 #### 模型看到什么
 
-只有 Method Editor Agent 能看到 `method_library_upsert`、`method_library_set_default` 与 `method_library_remove`。每个页面操作都是一条以 `【方法库操作】` 开头的持久用户消息，携带一个 `operationId`、动作与目标名，保存操作还带条目的 SHA-256；保存工具另收到 `operationHash` 与 `defaultAction`，默认/删除工具只收到各自的 action/name。响应给出简短文本加给 client 的 `presentationMeta`。默认标记不属于 `method-draft`；只有显式页面操作能改变它。
+只有 Method Editor Agent 能看到 `method_library_upsert`、`method_library_set_default` 与 `method_library_remove`，且因其不参与研究执行，Host 内容行会跳过注入研究手册（`research:manual`）。每个页面操作都是一条以 `【方法库操作】` 开头的持久用户消息，携带一个 `operationId`、动作与目标名，保存操作还带条目的 SHA-256；保存工具另收到 `operationHash` 与 `defaultAction`，默认/删除工具只收到各自的 action/name。响应给出简短文本加给 client 的 `presentationMeta`。默认标记不属于 `method-draft`；只有显式页面操作能改变它。
 
 #### Token 影响
 

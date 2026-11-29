@@ -49,20 +49,18 @@ interface CommandsLike {
   register(definition: CommandDefinitionLike): (() => void) | void
 }
 
-/** 同一个坏文件只记一次 warn（prompt assembly 每步都会跑）。 */
-let lastDiagnostic = ''
-
-function warnOnce(ctx: Context, reason: string): void {
-  if (reason === lastDiagnostic) return
-  lastDiagnostic = reason
-  ctx.logger.warn(`deep-research: 项目默认不可用（${reason}）；本次不注入`)
-}
-
 /**
  * Host 行 body。
  * @param ctx - Host context。
  */
 export function apply(ctx: Context): void {
+  /** 同一个坏文件只记一次 warn（作用域绑定本次挂载，避免跨重载共享模块静态状态）。 */
+  let lastDiagnostic = ''
+  const warnOnce = (reason: string): void => {
+    if (reason === lastDiagnostic) return
+    lastDiagnostic = reason
+    ctx.logger.warn(`deep-research: 项目默认不可用（${reason}）；本次不注入`)
+  }
   const systemPrompt = (ctx as unknown as { systemPrompt?: SystemPromptLike }).systemPrompt
   if (systemPrompt === undefined) {
     ctx.logger.warn('deep-research: systemPrompt 不在组合中；跳过项目默认注入')
@@ -77,7 +75,7 @@ export function apply(ctx: Context): void {
           const cwd = (context as { agent?: AgentLike }).agent?.session?.header?.cwd
           if (cwd === undefined || cwd.trim() === '') return ''
           const section = defaultsSectionFor(cwd)
-          if (section.readError !== undefined) warnOnce(ctx, section.readError)
+          if (section.readError !== undefined) warnOnce(section.readError)
           return section.text
         },
       })

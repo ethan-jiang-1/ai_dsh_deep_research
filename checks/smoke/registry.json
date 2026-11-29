@@ -224,8 +224,8 @@
     "lane": "e2e"
   },
   "preset.e2e.mjs": {
-    "tier": "nightly",
-    "job": "deploy",
+    "tier": "ci",
+    "job": "typecheck",
     "cost": "medium",
     "uniqueClaim": "L1 真挂载：roster + 逐角色会话 + skills 隔离 + boot 页模块表行",
     "oracle": [

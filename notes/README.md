@@ -36,7 +36,7 @@
 
 `notes/` 整体是时间维度，内部按**生命周期**分（vendor `.agents/notes/` 同构，且目录名
 自带时态）——按时间分目录必然长出"烂尾层"（company D10 教义，见
-[00-index §文档地图](../docs/00-index.md)）。**目录名 = 状态**：不熟悉本仓的人扫一眼
+[docs/README §文档地图](../docs/README.md)）。**目录名 = 状态**：不熟悉本仓的人扫一眼
 `proposed / implemented / archived / rejected` 就知道每条记忆处在哪个时态，不必读规则全文
 （vendor 教学页原话："目录本身就是流程"）。
 
@@ -75,18 +75,18 @@
 **不收**：探针抓到的文档漂移（卫生整治，归 `implemented/`）；未到达“不该到达的地方”的普通
 bug（修在 `implemented/` 的验证节）。
 
-新增防线落 [evaluation](../docs/evaluation.md)（门禁）或由发起方登记复发观察才算闭环；
+新增防线落 [testing.md](../docs/testing.md)（门禁）或由发起方登记复发观察才算闭环；
 notes 不维护发起方的观察清单。防复发的现行入口 = `reviewing-a-delivery` / `reproducing-a-failure` 技能与
 triggers；事故原文只作证据。
 
 ## proposed → implemented 的执行纪律（门牌）
 
-从 RFC 到毕业不是"写完再补证据"——**判据可检验化先行、红绿循环推进、真证据才毕业**。流程正本（一个家，不在此复述）= [guides/60 §0 验收门](../docs/guides/60-dev-loop.md)：验收判据逐条绑定检查方式（机械门禁 / 契约测试 / 对账命令 / 人工判据四型），能机械的先立红（判据在实现前必须能失败）；实施期按红→实现→绿循环；收尾逐条对账——**未验项不得写 implemented**，被阻断的检查如实写「阻断 + 原因」。决策登记 = [00-index D23](../docs/00-index.md)；首个完整闭环 = [项目可驾驭性 Phase 1](implemented/2026-10-05-project-navigability-phase1.md)。外部同源参照（同日同定调的姊妹仓落地形态）= `ai_dsh_assitant` notes/README §二之三（钉版登记见 [external-materials.md](../docs/external-materials.md)）。
+从 RFC 到毕业不是"写完再补证据"——**判据可检验化先行、红绿循环推进、真证据才毕业**。流程正本（一个家，不在此复述）= [dev-loop §0 验收门](../docs/guides/dev-loop.md)：验收判据逐条绑定检查方式（机械门禁 / 契约测试 / 对账命令 / 人工判据四型），能机械的先立红（判据在实现前必须能失败）；实施期按红→实现→绿循环；收尾逐条对账——**未验项不得写 implemented**，被阻断的检查如实写「阻断 + 原因」。决策登记 = [docs/README D23](../docs/README.md)；首个完整闭环 = [项目可驾驭性 Phase 1](implemented/2026-10-05-project-navigability-phase1.md)。外部同源参照（同日同定调的姊妹仓落地形态）= `ai_dsh_assitant` notes/README §二之三（钉版登记见 [reference/external.md](../docs/reference/external.md)）。
 
 ## 决定覆盖与取代检查（DSH SDLC reference 01 吸纳，2026-09-24）
 
 来源：DSH 官方 SDLC 参考 `_dsh_plugin_agent_ready_development/sdlc-reference/01-agent-note-lifecycle.md`
-（外部语料不随仓；钉版身份与吸收落点 = [external-materials](../docs/external-materials.md)；
+（外部语料不随仓；钉版身份与吸收落点 = [reference/external.md](../docs/reference/external.md)；
 点状吸纳不推翻——本仓既有规则不变，下列为增量；吸纳 Note =
 [2026-09-24-note-lifecycle-absorption](implemented/2026-09-24-note-lifecycle-absorption.md)）。
 
@@ -101,7 +101,7 @@ triggers；事故原文只作证据。
     旧 implemented Note 才可删除。
 - **毕业 = 正文改写**：计划体 → 已交付事实体（删未来时态/迁移计划；guides/60 §4 骨架即
   改写目标）——只改路径不改正文 = 未来计划伪装成当前事实。载体分工（规则/Skill/门禁/Note
-  各回答什么）见 [discipline-map §载体分工](../docs/discipline-map.md#载体分工)。
+  各回答什么）见 [discipline-matrix §载体分工](../docs/reference/discipline-matrix.md#载体分工)。
 - 互链只用相对 Markdown 链接（`md-links` + `md-anchors` 门禁可检），不用裸文字或编号；
   文件名日期 = 主题**首提日期**（不是实现/归档日期）。
 - **遗留形态 grandfather 条款**：note-format 门禁生效前无法对齐骨架的既有 Note，标注固定

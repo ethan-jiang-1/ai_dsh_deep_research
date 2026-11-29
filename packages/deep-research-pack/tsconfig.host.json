@@ -1,4 +1,4 @@
-// Host 编译面：src/index.ts（观察面宿主位空壳，D18）+ src/fetch-fallback/（抓取回退 provider，D31）。
+// Host 编译面：src/{index,content,startup,defaults,fetch-fallback,guards,method-library-tool,method-library-io} + host/shared src/lib。
 // 与 client 面分叶的原因：两面各自拉不同的 Context 类型增强，单程序两者不可兼得
 // （company 2026-09-25 实证；vendor「双编译面」形态，范本 = experimental/inspector）。
 {

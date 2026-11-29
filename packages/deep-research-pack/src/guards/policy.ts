@@ -84,6 +84,41 @@ export function isCriticRestrictedTarget(pathStr: string, cwd?: string): boolean
   return /(?:^|\/)(?:final\.md|final\/[^/]+|evidence\/[^/]+)$/.test(norm)
 }
 
+const TEAM_LEAD_ONLY_TOOLS = new Set(['spawn_teammate', 'wait_agent'])
+const TEAMMATE_FORBIDDEN_TOOLS = new Set(['spawn_teammate', 'ask_user_question', 'create_goal', 'present'])
+
+/**
+ * 校验 Team 编排与角色写边界（从纯散文劝说下沉为单调硬守卫）：
+ * - Teammate（`teamMemberRole === 'teammate'`）：允许 `team_task_*` 协作，禁止 `spawn_teammate` / `ask_user_question` / `create_goal` / `present`；
+ * - 独立非 Lead preset（`critic` / `scout` / `analyst` / `method-editor` / `research-worker` / `research-wave`）：禁止 `spawn_teammate` / `wait_agent` / `team_task_*`。
+ */
+export function validateTeamToolGuard(input: {
+  readonly toolName: string
+  readonly preset?: string | null
+  readonly teamMemberRole?: string | null
+}): string | null {
+  if (input.teamMemberRole === 'teammate') {
+    if (TEAMMATE_FORBIDDEN_TOOLS.has(input.toolName)) {
+      return `[guard:teammate-boundary] Teammate 禁止调用 ${input.toolName}（组队、人机问答、目标管理与交付仅归 Lead）。`
+    }
+    return null
+  }
+  const preset = typeof input.preset === 'string' ? input.preset.trim() : ''
+  if (preset !== '' && preset !== 'lead') {
+    if (TEAM_LEAD_ONLY_TOOLS.has(input.toolName) || input.toolName.startsWith('team_task_')) {
+      return `[guard:team-channel] 角色 ${preset} 不是 Team Lead，禁止调用组队/任务板工具 ${input.toolName}。`
+    }
+  }
+  return null
+}
+
+/** Method Editor 禁止直接写入任何 `drt_<slug>/` 研究 bundle 路径。 */
+export function isMethodEditorRestrictedTarget(pathStr: string, cwd?: string): boolean {
+  const norm = normalizeGuardPath(pathStr, cwd)
+  if (norm === null || isRepoScaffoldPath(norm, cwd)) return false
+  return DRT_BUNDLE_RE.test(norm)
+}
+
 function extractPresentPaths(args: Record<string, unknown> | undefined, cwd?: string): string[] {
   const out: string[] = []
   if (args === undefined) return out

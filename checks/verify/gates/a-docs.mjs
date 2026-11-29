@@ -129,10 +129,11 @@ export function runA() {
               if (!existsSync(join(ROOT, res.final))) {
                 fail(gate, `${rel}: 链接经账本落到不存在的 ${res.final}（旧路径 ${relTarget}）`); continue;
               }
-              // 账本只服务冻结层：活文档指旧路径必须就地改指新位置（否则旧根名在活面长期存在；
+              // 账本只服务冻结/历史层：活文档与目录宪章（含 notes/README.md、_backlog 活跃区、
+              // tests/fixtures README）指旧路径必须就地改指新位置（否则旧根名在活面长期存在；
               // doc-paths 的退役根守卫看不见 markdown 链接目标）。
-              if (!/^(notes\/|_backlog\/|vendor\/|tests\/fixtures\/|snapshots\/replay\/)/.test(rel)) {
-                fail(gate, `${rel}: 活文档链接依赖搬家账本 → ${relTarget}（现行 = ${res.final}）——活面必须直接指新路径；账本只服务冻结层`);
+              if (!/^(notes\/(?:archived|implemented|rejected)\/|_backlog\/_archived\/|vendor\/|snapshots\/replay\/)/.test(rel)) {
+                fail(gate, `${rel}: 活文档链接依赖搬家账本 → ${relTarget}（现行 = ${res.final}）——活面必须直接指新路径；账本只服务历史/归档层`);
                 continue;
               }
               redirected++; continue;

@@ -95,7 +95,7 @@ async function createRuntimeHarness(cwd) {
   await ctx.plugin(SystemPrompt, {})
   await ctx.plugin(ToolRuntime)
 
-  const counts = { write: 0, edit: 0, present: 0 }
+  const counts = { write: 0, edit: 0, present: 0, spawn_teammate: 0, team_task_update: 0, wait_agent: 0 }
   ctx.tools.register(defineTool({
     name: 'write',
     description: 'write file',
@@ -172,6 +172,22 @@ async function createRuntimeHarness(cwd) {
     },
   }))
 
+  for (const teamTool of ['spawn_teammate', 'team_task_update', 'wait_agent']) {
+    ctx.tools.register(defineTool({
+      name: teamTool,
+      description: teamTool,
+      parameters: {},
+      output: {
+        schema: { type: 'string' },
+        render: (_args, value) => [{ type: 'text', text: String(value) }],
+      },
+      async execute() {
+        counts[teamTool] += 1
+        return `ok:${teamTool}`
+      },
+    }))
+  }
+
   const presetMap = new WeakMap()
   const memberMap = new WeakMap()
   const projState = new WeakMap()
@@ -184,7 +200,7 @@ async function createRuntimeHarness(cwd) {
   const fiber = ctx.plugin({ name: guardsPluginName, inject: [...inject], apply })
   await fiber.await()
 
-  function makeAgent(id, { preset, teamMemberName, loadedSkill } = {}) {
+  function makeAgent(id, { preset, teamMemberName, teamRole, loadedSkill } = {}) {
     const session = Session.create(SessionId(id), [], {
       version: SESSION_FORMAT_VERSION,
       id: SessionId(id),
@@ -211,8 +227,8 @@ async function createRuntimeHarness(cwd) {
       projState.set(session, preset)
     }
     const agent = { id: SessionId(id), ctx: agentCtx, session }
-    if (teamMemberName !== undefined) {
-      memberMap.set(agent, { name: teamMemberName, role: teamMemberName })
+    if (teamMemberName !== undefined || teamRole !== undefined) {
+      memberMap.set(agent, { name: teamMemberName ?? id, role: teamRole ?? teamMemberName })
     }
     return agent
   }
@@ -464,6 +480,47 @@ test('guards ④：HMR fiber.dispose() 彻底撤回 guard 与 post-execute 钩�
     assert.equal(afterRemount.isError, true)
     assert.match(afterRemount.error?.message ?? '', /\[guard:present-prereq\]/)
     await remount.dispose()
+  } finally {
+    await ctx.fiber.dispose()
+  }
+})
+
+test('guards ⑤：非 Lead 角色禁用 Team 编排工具；Teammate 禁再建队但可更新任务板；Method Editor 禁写 drt_*', async () => {
+  const cwd = makeWorkspace()
+  const { ctx, counts, makeAgent, runTool } = await createRuntimeHarness(cwd)
+  try {
+    const lead = makeAgent('a-lead', { preset: 'lead', teamRole: 'lead' })
+    const critic = makeAgent('a-critic', { preset: 'critic' })
+    const editor = makeAgent('a-editor', { preset: 'method-editor' })
+    const teammate = makeAgent('a-mate', { preset: 'lead', teamMemberName: 'analyst-1', teamRole: 'teammate' })
+
+    // Lead 允许调用全部 Team 编排工具
+    assert.equal((await runTool('spawn_teammate', {}, lead)).isError, false)
+    assert.equal((await runTool('wait_agent', {}, lead)).isError, false)
+    assert.equal((await runTool('team_task_update', {}, lead)).isError, false)
+    assert.equal(counts.spawn_teammate, 1)
+
+    // 独立非 Lead preset 禁止调用 spawn_teammate / wait_agent / team_task_*
+    for (const toolName of ['spawn_teammate', 'wait_agent', 'team_task_update']) {
+      const r1 = await runTool(toolName, {}, critic)
+      assert.equal(r1.isError, true, `critic 调用 ${toolName} 应被拦截`)
+      assert.match(r1.error?.message ?? '', /\[guard:team-channel\]/)
+      const r2 = await runTool(toolName, {}, editor)
+      assert.equal(r2.isError, true, `method-editor 调用 ${toolName} 应被拦截`)
+      assert.match(r2.error?.message ?? '', /\[guard:team-channel\]/)
+    }
+
+    // Teammate 禁止再次 spawn_teammate，但允许 team_task_update
+    const mateSpawn = await runTool('spawn_teammate', {}, teammate)
+    assert.equal(mateSpawn.isError, true)
+    assert.match(mateSpawn.error?.message ?? '', /\[guard:teammate-boundary\]/)
+    const mateTask = await runTool('team_task_update', {}, teammate)
+    assert.equal(mateTask.isError, false, 'teammate 更新任务板应放行')
+
+    // Method Editor 禁止写入 drt_* bundle
+    const editorWrite = await runTool('write', { file_path: 'drt_demo/run.md', content: 'x' }, editor)
+    assert.equal(editorWrite.isError, true)
+    assert.match(editorWrite.error?.message ?? '', /\[guard:method-editor-readonly\]/)
   } finally {
     await ctx.fiber.dispose()
   }

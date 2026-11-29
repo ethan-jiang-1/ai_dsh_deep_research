@@ -2,7 +2,7 @@
 
 > 状态：implemented
 
-> 历史注记：版本事实已由 [交接缺口收口](2026-11-11-handoff-gap-closure.md) 更新到 0.3.1；安装形态与 staged 结论不变。
+> 历史注记：版本事实已迁至现行发布合同 [docs/contracts/release.md](../../docs/contracts/release.md)；安装形态与 staged 结论不变。
 
 ## 决定
 

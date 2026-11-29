@@ -155,9 +155,14 @@ test('settings 权限与并发原子写：settings.json 与 .corrupt 均为 0600
     assert.equal(res.ok, false)
     assert.equal(res.reason, 'corrupt')
     const corruptFile = `${settingsFile}.corrupt`
+    assert.equal(readFileSync(settingsFile, 'utf8'), '{bad-json', '纯读 readSettings 不得改写或删除原设置文件')
+    assert.equal(readdirSync(settingsDir).includes('settings.json.corrupt'), false, '纯读 readSettings 不得产生 .corrupt 写副作用')
+
+    writeSettings({ workspace: dir, sessionId: 's-3' }, env)
     if (process.platform !== 'win32') {
-      assert.equal(statSync(corruptFile).mode & 0o777, 0o600, 'settings.json.corrupt 备份必须限制为 0600 权限')
+      assert.equal(statSync(corruptFile).mode & 0o777, 0o600, 'writeSettings 隔离坏文件后 settings.json.corrupt 备份必须限制为 0600 权限')
     }
+    assert.equal(readFileSync(corruptFile, 'utf8'), '{bad-json')
   } finally { cleanup(home); cleanup(dir) }
 })
 

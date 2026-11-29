@@ -78,11 +78,16 @@ const stringOrUndefined = (value: unknown): string | undefined =>
   typeof value === 'string' && value.trim() !== '' ? value : undefined
 
 /**
- * 读产品设置。缺失/损坏都是可恢复状态，不抛。
+ * 读产品设置。缺失/损坏都是可恢复状态，不抛；默认纯只读（不产生写/删副作用），
+ * 仅在显式 `quarantineCorrupt: true`（如写路径覆盖前）备份 `.corrupt` 并移除坏文件。
  * @param env - 进程环境。
+ * @param options - 读选项。
  * @returns 读结果。
  */
-export function readSettings(env: NodeJS.ProcessEnv = process.env): SettingsRead {
+export function readSettings(
+  env: NodeJS.ProcessEnv = process.env,
+  options: { readonly quarantineCorrupt?: boolean } = {},
+): SettingsRead {
   const path = settingsPath(env)
   if (!existsSync(path)) return { ok: false, reason: 'missing', detail: path }
   let raw: string
@@ -95,11 +100,13 @@ export function readSettings(env: NodeJS.ProcessEnv = process.env): SettingsRead
   try {
     parsed = JSON.parse(raw)
   } catch {
-    // 坏文件先留证据再让调用方按"未设置"处理；不静默覆盖用户内容。
-    try {
-      writeRestrictedFile(`${path}.corrupt`, raw)
-      rmSync(path, { force: true })
-    } catch { /* @silent-catch: 备份失败不阻断读取方 */ }
+    if (options.quarantineCorrupt === true) {
+      // 坏文件先留证据再让写入方覆写；不静默覆盖用户内容。
+      try {
+        writeRestrictedFile(`${path}.corrupt`, raw)
+        rmSync(path, { force: true })
+      } catch { /* @silent-catch: 备份失败不阻断调用方 */ }
+    }
     return { ok: false, reason: 'corrupt', detail: path }
   }
   if (parsed === null || typeof parsed !== 'object') return { ok: false, reason: 'corrupt', detail: path }
@@ -130,7 +137,7 @@ export function readSettings(env: NodeJS.ProcessEnv = process.env): SettingsRead
  */
 export function writeSettings(patch: SettingsPatch, env: NodeJS.ProcessEnv = process.env): ProductSettings {
   const path = settingsPath(env)
-  const current = readSettings(env)
+  const current = readSettings(env, { quarantineCorrupt: true })
   const base: ProductSettings = current.ok ? current.value : { schemaVersion: SETTINGS_SCHEMA }
   const workspace = patch.workspace ?? base.workspace
   const sessionId = patch.sessionId ?? base.sessionId

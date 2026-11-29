@@ -107,7 +107,11 @@ async function main(): Promise<void> {
     assert(manualTokens > 0, 'manual.md token estimate must be positive')
     const manualMarker = manual.split('\n')[0]
     for (const r of allRoles) {
-      assert(r.requestJson.includes(manualMarker), `${r.role} first request did not actually inject the research manual (D40)`)
+      if (r.role === 'method-editor') {
+        assert(!r.requestJson.includes(manualMarker), `${r.role} first request must not inject the 17 KB research manual`)
+      } else {
+        assert(r.requestJson.includes(manualMarker), `${r.role} first request did not actually inject the research manual (D40)`)
+      }
     }
     const lead = allRoles.find((r) => r.role === 'lead')
     assert(lead !== undefined, 'lead role missing from presets/')

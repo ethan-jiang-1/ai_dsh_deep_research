@@ -1,6 +1,7 @@
 # Note：notes 纪律补借 P0——树形、归档元数据、拒绝条重启条件与归档校准 skill
 
 > 状态：implemented
+> 归档：2026-11-29
 
 > 出处：[落地卡](../../_backlog/_archived/settled_issues/2026-11-14-notes-discipline-hardening.md) ·
 > 研究 = [notes 工程纪律补借](../../_backlog/_archived/research/notes-discipline-borrow/2026-11-13-notes-discipline-borrow.md) ·

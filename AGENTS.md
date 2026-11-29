@@ -1,6 +1,6 @@
 # AGENTS.md — 仓库入口与常驻指令
 
-DSH Deep Research 插件：唯一自写包 [`packages/deep-research-pack`](packages/deep-research-pack/AGENTS.md) 提供 4 个研究角色 preset（Lead / Scout / Analyst / Critic）+ Method Editor（[D37](docs/decisions.md#d37)），协作主通道 = DSH 原生 Agent Teams。
+DSH Deep Research 插件：唯一自写包 [`packages/deep-research-pack`](packages/deep-research-pack/AGENTS.md) 提供 4 个研究角色 preset（Lead / Scout / Analyst / Critic）+ Method Editor（[D37](docs/decisions.md#d37)）+ 2 个 worker profile（`research-worker` / `research-wave`），协作主通道 = DSH 原生 Agent Teams。
 本包是 DSH bundle 插件（运行环境 = 用户自建 custom profile `deep-research`，[D41](docs/decisions.md#d41)），方法论内核映射自 codex Deep Research harness（[methodology-mapping.md](docs/contracts/methodology-mapping.md)）。
 
 ## 入口链（唯一正本——其余文件只指回本节）
@@ -22,7 +22,7 @@ DSH Deep Research 插件：唯一自写包 [`packages/deep-research-pack`](packa
 | 路径 | 职责与直达入口 |
 |---|---|
 | [`README.md`](README.md) · [`CONTRIBUTING.md`](CONTRIBUTING.md) | 人类门面与开源贡献指南（完整安装合同 = [`_dist/安装手册.md`](_dist/安装手册.md)） |
-| [`packages/deep-research-pack/`](packages/deep-research-pack/AGENTS.md) | 唯一自写包：`presets/` + `content/`（随包只读研究手册与 run 模板，[D40](docs/decisions.md#d40)）+ `cordis.patch.yml` + `src/{content,startup,defaults,fetch-fallback,client,lib}/`（驾驶舱正本 = [client-ui.md](docs/contracts/client-ui.md)）+ `scripts/doctor.mjs`（只读） |
+| [`packages/deep-research-pack/`](packages/deep-research-pack/AGENTS.md) | 唯一自写包：`presets/` + `workers/` + `content/`（随包只读研究手册与 run 模板，[D40](docs/decisions.md#d40)）+ `cordis.patch.yml` + `src/{content,startup,defaults,fetch-fallback,guards,client,lib,method-library-tool.ts}`（驾驶舱正本 = [client-ui.md](docs/contracts/client-ui.md)）+ `scripts/doctor.mjs`（只读） |
 | [`docs/`](docs/README.md) | 现行架构与合同（最大 2 层、零数字前缀）：顶层 6 锚点（`README` / `AGENTS` / `architecture` / `decisions` / `testing` / `policy`）+ `contracts/` + `guides/` + `reference/`（含 3 份 `.generated.md` 自动参考） |
 | [`notes/`](notes/AGENTS.md) | 开发记忆与决策理由：`proposed/`（需评审 RFC）→ `implemented/`（活决定）→ `archived/`（冻结，含事故复盘）；`rejected/`（否决+重启条件） |
 | [`_backlog/`](_backlog/AGENTS.md) | 问题澄清与证据池：`issues/`、`bugs/`、`research/`、`methods/`、[`triggers.md`](_backlog/triggers.md)、`_archived/`（手册 = [_backlog/README.md](_backlog/README.md)） |
@@ -34,7 +34,7 @@ DSH Deep Research 插件：唯一自写包 [`packages/deep-research-pack`](packa
 | [`snapshots/`](snapshots/README.md) | 场景证据层：录制会话与 `snapshot.json`（消费 = `snapshot-replay.entry`） |
 | `research-workspace/` | dev 工作区实例（角色会话 cwd；用户工作区 = 任意目录）：`method-library.md`、`drt_<slug>/`、`archive/`、`_abandoned/`、`drafts/` |
 | `vendor/dsh/` | pinned submodule（tag `dsh-v0.2.1-rc.5` @ `b830ec950f`，**只读铁律**；机制唯一权威） |
-| `runtime/` · `_dist/` | `runtime/`（gitignored 运行态：`harness-home/` + `smoke-workspace/`）；`_dist/`（tracked [`安装手册.md`](_dist/安装手册.md) + gitignored tgz） |
+| `runtime/` · `_dist/` | `runtime/`（gitignored 运行态：`harness-home/` + `smoke-workspace/`）；`_dist/`（tracked [`安装手册.md`](_dist/安装手册.md) 与 `market.json` + gitignored tgz） |
 
 子树 `AGENTS.md` 六份（`docs/` · `checks/` · `notes/` · `packages/deep-research-pack/` · `tests/` · `_backlog/`）只放该子树专属指令。搜索限定 `packages/`、`tests/`、`checks/`、`docs/`，不扫 `vendor/`、`runtime/`、`packages/*/lib/`。
 

@@ -1,7 +1,7 @@
 # asset-ledger/ · 测试资产组合账
 
-> 组宪章：`ledger.json` 由 [tools/record-asset-ledger.mjs](../../../tools/record-asset-ledger.mjs) 生成，
-> 消费 = [asset-ledger.test.mjs](../../checks/asset-ledger.test.mjs) 与 [guard-ledger.test.mjs](../../checks/guard-ledger.test.mjs)（双向对账，漂移或矛盾 = 红）。
+> 组宪章：`ledger.json` 由 [tools/record/record-asset-ledger.mjs](../../../tools/record/record-asset-ledger.mjs) 生成，
+> 消费 = [asset-ledger.test.mjs](../../checks/test-infra/asset-ledger.test.mjs) 与 [guard-ledger.test.mjs](../../checks/test-infra/guard-ledger.test.mjs)（双向对账，漂移或矛盾 = 红）。
 
 ## 口径
 
@@ -20,4 +20,4 @@
 
 ## 冻结
 
-增删测试、改头注或改 import 结构 → 重跑 `node tools/record-asset-ledger.mjs`；`--check` 只比对不写。禁止手改 JSON 凑绿。
+增删测试、改头注或改 import 结构 → 重跑 `node tools/record/record-asset-ledger.mjs`；`--check` 只比对不写。禁止手改 JSON 凑绿。

@@ -14,8 +14,18 @@ export const SEMVER = /^\d+\.\d+\.\d+$/
 
 const problem = (code, message) => ({ code, message })
 
-/** 版本面：root 镜像 pack；HEAD 的 exact tag（若有）必须同名、annotated。 */
-export function evaluateRelease({ rootVersion, packVersion, headTag = null, headTagType = null }) {
+/**
+ * 版本面：root 镜像 pack；HEAD 的 exact tag（若有）必须同名、annotated；同名 tag 若已存在于历史 commit（≠ HEAD）即红。
+ * @param {{ rootVersion: unknown, packVersion: unknown, headTag?: string | null, headTagType?: string | null, existingTagCommit?: string | null, headCommit?: string | null }} input
+ */
+export function evaluateRelease({
+  rootVersion,
+  packVersion,
+  headTag = null,
+  headTagType = null,
+  existingTagCommit = null,
+  headCommit = null,
+}) {
   const problems = []
   if (typeof rootVersion !== 'string' || !SEMVER.test(rootVersion)) {
     problems.push(problem('release-root-version-invalid', `root package.json version 不是三段 semver：${JSON.stringify(rootVersion)}`))
@@ -35,6 +45,15 @@ export function evaluateRelease({ rootVersion, packVersion, headTag = null, head
     if (headTagType !== 'tag') {
       problems.push(problem('release-head-tag-not-annotated', `tag ${headTag} 是 ${String(headTagType)}，不是 annotated tag（发布 tag 必须 git tag -a）`))
     }
+  } else if (
+    typeof existingTagCommit === 'string'
+    && typeof headCommit === 'string'
+    && existingTagCommit !== headCommit
+  ) {
+    problems.push(problem(
+      'release-version-tag-already-used',
+      `版本 ${String(packVersion)} 的 tag 已指向历史 commit ${existingTagCommit.slice(0, 7)}（≠ HEAD ${headCommit.slice(0, 7)}）——已打 tag 的版本号不得复用，请先升版再打包或移交`,
+    ))
   }
   return problems
 }

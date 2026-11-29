@@ -54,7 +54,21 @@ function main(argv = process.argv.slice(2)) {
   const headTagType = headTag === null
     ? null
     : git(['cat-file', '-t', `refs/tags/${headTag}`]).stdout.trim()
-  const releaseProblems = evaluateRelease({ rootVersion, packVersion, headTag, headTagType })
+  const headRes = git(['rev-parse', 'HEAD'])
+  const headCommitEarly = headRes.status === 0 ? headRes.stdout.trim() : null
+  const packTagRef = typeof packVersion === 'string' ? `refs/tags/${packVersion}` : null
+  const packTagExists = packTagRef !== null && git(['rev-parse', '--verify', '--quiet', packTagRef]).status === 0
+  const existingTagCommit = packTagExists
+    ? git(['rev-parse', `${packVersion}^{commit}`]).stdout.trim()
+    : null
+  const releaseProblems = evaluateRelease({
+    rootVersion,
+    packVersion,
+    headTag,
+    headTagType,
+    existingTagCommit,
+    headCommit: headCommitEarly,
+  })
 
   if (!handoff) {
     if (releaseProblems.length > 0) {

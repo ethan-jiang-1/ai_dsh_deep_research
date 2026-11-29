@@ -68,3 +68,32 @@ test('release：root/pack 漂移、HEAD tag 同名与 annotated 各自点名', (
   assert.ok(problemCodes(evaluateRelease({ rootVersion: '0.3.5', packVersion: '0.3.5', headTag: '0.3.5', headTagType: 'commit' })).includes('release-head-tag-not-annotated'))
   assert.ok(problemCodes(evaluateRelease({ rootVersion: '0.3', packVersion: '0.3' })).includes('release-root-version-invalid'))
 })
+
+test('release：同名 tag 已存在于历史 commit（≠ HEAD）时默认模式即报红，防同版本号双制品', () => {
+  assert.ok(
+    problemCodes(evaluateRelease({
+      rootVersion: '0.3.8',
+      packVersion: '0.3.8',
+      headTag: null,
+      headTagType: null,
+      existingTagCommit: COMMIT_A,
+      headCommit: COMMIT_B,
+    })).includes('release-version-tag-already-used'),
+  )
+  assert.deepEqual(evaluateRelease({
+    rootVersion: '0.3.9',
+    packVersion: '0.3.9',
+    headTag: null,
+    headTagType: null,
+    existingTagCommit: null,
+    headCommit: COMMIT_B,
+  }), [])
+  assert.deepEqual(evaluateRelease({
+    rootVersion: '0.3.8',
+    packVersion: '0.3.8',
+    headTag: '0.3.8',
+    headTagType: 'tag',
+    existingTagCommit: COMMIT_A,
+    headCommit: COMMIT_A,
+  }), [])
+})

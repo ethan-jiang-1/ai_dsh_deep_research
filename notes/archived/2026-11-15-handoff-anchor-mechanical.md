@@ -1,4 +1,5 @@
 > 状态：implemented
+> 归档：2026-11-29
 
 # 移交锚机械化：`dist-freshness` 门禁、tag 时点检查与 0.3.6 发布
 

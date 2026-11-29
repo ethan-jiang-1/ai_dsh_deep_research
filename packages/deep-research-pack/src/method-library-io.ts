@@ -18,22 +18,27 @@ const LOCK_FILE = '.method-library.lock'
 const LOCK_STALE_MS = 30_000
 const LOCK_LIVE_SUSPECT_MS = 10 * 60_000
 
-/** 安全目标：拒绝 symlink/非普通文件；realpath 必须在 cwd 内。 */
-export function safeMethodLibraryPath(cwd: string): string {
-  mkdirSync(cwd, { recursive: true })
-  const path = join(cwd, LIBRARY_FILE)
+/** 安全目标：拒绝 symlink/非普通文件/hardlink；realpath 必须在 cwd 内。 */
+export function safeWorkspaceFilePath(cwd: string, fileName: string, options: { createDir?: boolean } = {}): string {
+  if (options.createDir !== false) mkdirSync(cwd, { recursive: true })
+  const path = join(cwd, fileName)
   let st
   try { st = lstatSync(path) } catch (error) {
     if ((error as NodeJS.ErrnoException).code === 'ENOENT') return path
     throw error
   }
-  if (st.isSymbolicLink()) throw new Error(`${LIBRARY_FILE} 是 symlink，拒绝读写（工作区文件必须是普通文件）`)
-  if (!st.isFile()) throw new Error(`${LIBRARY_FILE} 不是普通文件，拒绝读写`)
-  if (st.nlink > 1) throw new Error(`${LIBRARY_FILE} 是 hardlink（nlink=${st.nlink}），拒绝读写——方法库必须是工作区独立文件`)
+  if (st.isSymbolicLink()) throw new Error(`${fileName} 是 symlink，拒绝读写（工作区文件必须是普通文件）`)
+  if (!st.isFile()) throw new Error(`${fileName} 不是普通文件，拒绝读写`)
+  if (st.nlink > 1) throw new Error(`${fileName} 是 hardlink（nlink=${st.nlink}），拒绝读写——工作区文件必须是独立文件`)
   const base = realpathSync(cwd)
   const real = realpathSync(path)
-  if (real !== base && !real.startsWith(`${base}${sep}`)) throw new Error(`${LIBRARY_FILE} 解析到工作区外，拒绝读写`)
+  if (real !== base && !real.startsWith(`${base}${sep}`)) throw new Error(`${fileName} 解析到工作区外，拒绝读写`)
   return path
+}
+
+/** 安全目标：拒绝 symlink/非普通文件；realpath 必须在 cwd 内。 */
+export function safeMethodLibraryPath(cwd: string): string {
+  return safeWorkspaceFilePath(cwd, LIBRARY_FILE, { createDir: true })
 }
 
 /** 读库（missing = 空库）；目标不安全时抛错。 */
@@ -47,9 +52,9 @@ export function readLibraryFile(cwd: string): string {
   }
 }
 
-/** 同目录原子写：temp（wx）→ fsync → rename；失败清理 temp，旧文件保持完整。 */
-export function writeLibraryFileAtomic(cwd: string, text: string): void {
-  const path = safeMethodLibraryPath(cwd)
+/** 同目录原子写（通用工作区文件）：temp（wx 0600）→ fsync → rename；失败清理 temp，旧文件保持完整。 */
+export function writeWorkspaceFileAtomic(cwd: string, fileName: string, text: string, options: { createDir?: boolean } = {}): void {
+  const path = safeWorkspaceFilePath(cwd, fileName, options)
   const temp = join(dirname(path), `.${basename(path)}.tmp-${process.pid}-${randomUUID()}`)
   let fd
   try {
@@ -70,6 +75,11 @@ export function writeLibraryFileAtomic(cwd: string, text: string): void {
   }
 }
 
+/** 同目录原子写：temp（wx）→ fsync → rename；失败清理 temp，旧文件保持完整。 */
+export function writeLibraryFileAtomic(cwd: string, text: string): void {
+  writeWorkspaceFileAtomic(cwd, LIBRARY_FILE, text, { createDir: true })
+}
+
 /** 锁属主存活：ESRCH = 死；EPERM = 活（无权限也视为活，不接管）。 */
 function pidAlive(pid: number): boolean {
   try { process.kill(pid, 0); return true } catch (error) { return (error as NodeJS.ErrnoException).code === 'EPERM' }
@@ -81,10 +91,10 @@ function lockOwnerOf(lock: string): LockOwner | null {
   try { return JSON.parse(readFileSync(lock, 'utf8')) as LockOwner } catch { return null }
 }
 
-/** 跨进程写锁：token 属主 + pid 存活；只有「死 pid 且超龄」或坏锁超龄才接管（BUG-114/126）。 */
-export function withMethodLibraryLock<T>(cwd: string, fn: () => T): T {
+/** 跨进程写锁（通用工作区锁）：token 属主 + pid 存活；只有「死 pid 且超龄」或坏锁超龄才接管。 */
+export function withWorkspaceFileLock<T>(cwd: string, lockFile: string, label: string, fn: () => T): T {
   mkdirSync(cwd, { recursive: true })
-  const lock = join(cwd, LOCK_FILE)
+  const lock = join(cwd, lockFile)
   const token = randomUUID()
   const acquire = (retry: boolean): boolean => {
     try {
@@ -100,24 +110,29 @@ export function withMethodLibraryLock<T>(cwd: string, fn: () => T): T {
       // 活 pid：不自动接管（长写/暂停不是死亡），但给出可恢复的明确错误（BUG-130）。
       if (pid !== null && pidAlive(pid)) {
         if (age > LOCK_LIVE_SUSPECT_MS) {
-          throw new Error(`方法库锁疑似陈旧：pid ${pid} 存活但锁龄 ${Math.round(age / 60_000)} 分钟（锁文件 ${lock}）——确认没有其它写入后删除该文件再重试`)
+          throw new Error(`${label}锁疑似陈旧：pid ${pid} 存活但锁龄 ${Math.round(age / 60_000)} 分钟（锁文件 ${lock}）——确认没有其它写入后删除该文件再重试`)
         }
-        throw new Error(`另一个方法库写入正在进行（pid ${pid}；锁文件 ${lock}）——请稍后重试；确认没有其它写入后可删除该锁文件`)
+        throw new Error(`另一个${label}写入正在进行（pid ${pid}；锁文件 ${lock}）——请稍后重试；确认没有其它写入后可删除该锁文件`)
       }
       if (retry && (pid === null ? age > LOCK_STALE_MS : true)) {
         rmSync(lock, { force: true })
         return acquire(false)
       }
-      throw new Error('另一个方法库写入正在进行，请稍后重试（未写入）')
+      throw new Error(`另一个${label}写入正在进行，请稍后重试（未写入）`)
     }
   }
-  if (!acquire(true)) throw new Error('无法获取方法库写锁')
+  if (!acquire(true)) throw new Error(`无法获取${label}写锁`)
   try {
     return fn()
   } finally {
     // 只删自己的锁：陈旧接管后旧 owner 的 finally 不得删新 owner 的锁（BUG-114）。
     if (lockOwnerOf(lock)?.token === token) rmSync(lock, { force: true })
   }
+}
+
+/** 跨进程写锁：token 属主 + pid 存活；只有「死 pid 且超龄」或坏锁超龄才接管（BUG-114/126）。 */
+export function withMethodLibraryLock<T>(cwd: string, fn: () => T): T {
+  return withWorkspaceFileLock(cwd, LOCK_FILE, '方法库', fn)
 }
 
 /** 读-改-写一体：锁内读、改、原子写、回读；next === before 时不写。 */

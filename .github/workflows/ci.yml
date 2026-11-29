@@ -111,6 +111,12 @@ jobs:
       - name: Typecheck (pack dual halves + scripts)
         run: pnpm typecheck
 
+      - name: Build pack (for L1 preset mount smoke)
+        run: pnpm build
+
+      - name: L1 preset smoke (real mount, keyless)
+        run: source tools/env.sh && DSH_SMOKE_REAL=1 node checks/smoke/preset.e2e.mjs
+
   all-checks-passed:
     name: all checks passed
     # 书签式聚合：branch protection 只认这一条；任何 needed job 的 failure/cancelled/skipped 都判红

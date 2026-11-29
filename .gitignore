@@ -41,9 +41,9 @@ _cache/
 # 测试/探针临时目录（历史事故形态 = tests/.tmp-evidence-audit 曾被误提交；
 # verify secrets-untracked 对已 tracked 的同形态文件另有一道断言）
 .tmp*/
-# dist 导出目的地（ai_dsh_architect 同款导出合同）：tarball 是导出产物不进库；安装手册是
-# 唯一 tracked 例外——tracked 生成物（生成器 = checks/dist/export-dist.mjs；verify 门禁
-# dist-manual-version 钉它与 pack 版本一致，版本动 → 同 diff 重导出）
+# dist 导出目的地（ai_dsh_architect 同款导出合同）：tarball 是导出产物不进库；安装手册与
+# market.json 是仅有的 tracked 生成物（生成器 = tools/release/export-dist.mjs；verify 门禁
+# dist-manual-version / market-index 钉它们与 pack 版本一致，版本动 → 同 diff 重导出）
 _dist/*
 !_dist/安装手册.md
 !_dist/market.json

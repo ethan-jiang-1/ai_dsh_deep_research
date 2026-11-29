@@ -43,6 +43,6 @@ launcher/scaffold，没有自定义安装器**。包级当前合同在 [README.m
 
 - 包 README 拥有**包级**合同（安装形态摘要/验证/配置/升级/卸载/数据/兼容）；用户逐步安装合同的 owner = 手册源（tools/release/product-manual.md），本 README 只留摘要与首装顺序（readme-shape + install-copies 校验）；行为/架构细节 = docs/contracts/ 与 docs/architecture.md，发布 = docs/contracts/release.md；README 或发布集改变同 diff 更新；
 - 启动/部署面（`src/startup`、`src/content`、`src/defaults`、`scripts/doctor.mjs`、`$DSH_HOME/deep-research/settings.json`）改动要跑
-  `install-shape.entry` + `product-boot.entry` + `release.entry`（L2 安装/首启形状）；
+  `lifecycle.entry` + `product-boot.entry` + `release.entry`（L2 安装/首启形状）；
 - **已知限制与延后工作**：放固定节 `## Known Limitations and Deferred Work`（中文名：已知限制与延后工作）。
 - **硬边界优先于散文（R1）**：工具流水线约束（Critic/`claim-verdict` 只读终稿与证据、`present` 前置盘面检查、写后格式纠偏）随 `src/guards/` 注册到 DSH `ctx.tools.guard` 与 'tools/post-execute' 事件（只追加 `additionalContexts`，绝不篡改 `tool/result` 审计真相），复用 `src/lib/` 同源正本；Judge / Critic 提示词禁止宽严倾向性偏置（如"宁可误报也不放过"）；禁止在同一 preset 上挂载后再靠散文口头禁用工具（Lead 不挂 `tool-web` 与非 Lead 技能目录）。

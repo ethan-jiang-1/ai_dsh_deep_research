@@ -60,7 +60,7 @@ Do not run it on an existing profile: it replaces dependencies and the user patc
 installs the current local tarball into that profile (npm/Plugins are staged); the full
 install/upgrade/uninstall sequence is owned by the installation manual.
 
-**3. How to install (current).** 0.3.8 is delivered as a local tarball; the npm/Plugins page path is
+**3. How to install (current).** 0.3.9 is delivered as a local tarball; the npm/Plugins page path is
 **staged** (no npm publication yet). Install the tarball into the profile:
 
 ```sh
@@ -72,7 +72,7 @@ manages the application-owned `desktop` profile; that is an interoperability for
 `deep-research` custom profile. This package is developed and verified against the Web surface.
 
 **4. CLI installation (package-name form, post-publish; also Web automation or offline).**
-`dsh plugin --profile` forwards to pnpm. For 0.3.8 the current install is the local tarball in
+`dsh plugin --profile` forwards to pnpm. For 0.3.9 the current install is the local tarball in
 step 2; the package-name form below applies after npm publication and to Web automation/offline.
 npm/source `dsh` refuses the `desktop` profile; the
 Desktop application's own carrier can manage it, but third-party instructions should stay on
@@ -144,7 +144,7 @@ left-sidebar live badges (Host `researchRun` projection), header pill, intent-fi
 
 ### Upgrade and rollback
 
-For 0.3.8, update by installing the new tarball (the same command as step 2, pointing at the
+For 0.3.9, update by installing the new tarball (the same command as step 2, pointing at the
 new file); after npm publication the Plugins page Update or the package-name form also work.
 Then **restart the profile** when bundle membership changes.
 Configuration-only edits can hot-reload when HMR is enabled. DSH has no command-level rollback:
@@ -188,7 +188,7 @@ them into one label.
 | `deep-research` profile composition + team layer | User / DSH | Profile manifest | Profile init + plugin add | `$DSH_HOME/profiles/deep-research/` | Profile | DSH, user | DSH, plugin commands | Recreate profile | User deletes; package removal keeps it |
 | Deep Research settings (workspace, last session) | Package / user | File | Startup row, user | `$DSH_HOME/deep-research/settings.json` | Home | Startup row, doctor, user | Startup row, user | Re-select workspace | Delete directory; package removal keeps it |
 | Browser workspace hint | Browser | DSH Workspace registry | Client | `localStorage['dsh.deep-research.workspaceId.v1']` | Device/origin | Client | Client | Re-select workspace | Clear site data |
-| Diagnostic residue (settings backup + method-library lock) | Package / user | File | Startup row, Method Editor tools | `$DSH_HOME/deep-research/settings.json.corrupt`, `<workspace>/.method-library.lock` | Home / workspace | Doctor, tools | Startup row, tools | Re-created | Delete with the data it guards |
+| Diagnostic residue (settings backup + workspace write locks) | Package / user | File | Startup row, Method Editor tools, `/research-defaults` | `$DSH_HOME/deep-research/settings.json.corrupt`, `<workspace>/.method-library.lock`, `<workspace>/.research-defaults.lock` | Home / workspace | Doctor, tools | Startup row, tools | Re-created | Delete with the data it guards |
 | Method library | User | File | User, Lead, Method Editor | `<workspace>/method-library.md` | Workspace | User, model | User, Lead, Method Editor tools | No (user data) | User deletes; package removal keeps it |
 | Project research defaults | User | File | User, panel | `<workspace>/research-defaults.json` | Workspace | Model (injected), panel | Panel via `/research-defaults` host command | No (user data) | Delete file; package removal keeps it |
 | Run bundle | User | Files + journal | Roles | `<workspace>/drt_<slug>/`, `archive/`, `_abandoned/` | Workspace + slug | Model, user | Roles, ops | No | User deletes; no automatic GC |
@@ -243,7 +243,7 @@ non-role worker row; `presets/<role>/skills/` holds the role's methodology skill
 
 #### What the model sees
 
-Only the Method Editor Agent sees `method_library_upsert`, `method_library_set_default`, and `method_library_remove`. Each page action is a durable user message beginning `【方法库操作】` carrying one `operationId`, action, target name, and (for saves) the entry SHA-256; the save tool also receives `operationHash` and `defaultAction`, the default/remove tools only their action/name. Results give short text plus `presentationMeta` for the Client. The default marker is not part of `method-draft`; only explicit page actions change it.
+Only the Method Editor Agent sees `method_library_upsert`, `method_library_set_default`, and `method_library_remove`, and it skips injecting the 17 KB research manual (`research:manual`) because it never runs research workflows. Each page action is a durable user message beginning `【方法库操作】` carrying one `operationId`, action, target name, and (for saves) the entry SHA-256; the save tool also receives `operationHash` and `defaultAction`, the default/remove tools only their action/name. Results give short text plus `presentationMeta` for the Client. The default marker is not part of `method-draft`; only explicit page actions change it.
 
 #### Token effect
 

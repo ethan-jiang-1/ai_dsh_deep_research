@@ -35,8 +35,45 @@ interface SystemPromptLike {
     name: string
     order: number
     interpolate?: boolean
-    text: string
+    text: string | ((context: unknown) => string)
   }): (() => void) | undefined
+}
+
+interface AgentLike {
+  readonly ctx?: Context
+  readonly session?: {
+    readonly header?: { readonly agentPreset?: string }
+  }
+}
+
+interface AgentPresetsLike {
+  composedPreset?(ctx: Context): string | undefined
+}
+
+interface SessionProjectionsLike {
+  stateOf?(session: unknown, key: string): unknown
+}
+
+/** 不做研究、不读 run bundle 的角色无需注入 17 KB 研究手册。 */
+const MANUAL_EXCLUDED_PRESETS: ReadonlySet<string> = new Set(['method-editor'])
+
+/** 判断某 preset 是否需要注入研究手册（未知/缺失 preset 保持向后兼容默认注入）。 */
+export function shouldInjectManual(preset: string | null | undefined): boolean {
+  if (typeof preset !== 'string' || preset.trim() === '') return true
+  return !MANUAL_EXCLUDED_PRESETS.has(preset.trim())
+}
+
+function resolveAssemblyPreset(ctx: Context, assembleContext: unknown): string | undefined {
+  const agent = (assembleContext as { agent?: AgentLike } | undefined)?.agent
+  if (agent === undefined) return undefined
+  const get = (ctx as unknown as { get?(name: string): unknown }).get
+  const presets = typeof get === 'function' ? (get.call(ctx, 'agentPresets') as AgentPresetsLike | undefined) : undefined
+  const proj = typeof get === 'function' ? (get.call(ctx, 'sessionProjections') as SessionProjectionsLike | undefined) : undefined
+  const fromComposed = agent.ctx !== undefined ? presets?.composedPreset?.(agent.ctx) : undefined
+  if (typeof fromComposed === 'string' && fromComposed !== '') return fromComposed
+  const fromProj = agent.session !== undefined ? proj?.stateOf?.(agent.session, 'agentPreset') : undefined
+  if (typeof fromProj === 'string' && fromProj !== '') return fromProj
+  return agent.session?.header?.agentPreset
 }
 
 /** 嵌套沙箱的运行时提示（BUG-349）：脚本层不可用时明确告诉模型不要承诺 workflow 扇出。 */
@@ -73,7 +110,7 @@ export function apply(ctx: Context, input: { packRoot?: string; manual?: string 
       // 外部贡献用固定数值；getContextOrder 只接受 first-party 名单。
       order: 205,
       interpolate: true,
-      text: manual,
+      text: (assembleContext) => (shouldInjectManual(resolveAssemblyPreset(ctx, assembleContext)) ? manual : ''),
     })
     return () => {
       if (typeof disposeContext === 'function') disposeContext()
