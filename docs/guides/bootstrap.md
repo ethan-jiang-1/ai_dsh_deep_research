@@ -33,7 +33,7 @@ pnpm typecheck && pnpm lint               # 验证 pack 双半 TS 类型与脚�
 
 ## 3. 配置模型凭据与启动研究通道（按需）
 
-L0 / L1（`preset.e2e`）/ L2（`release.entry`、`install-shape.entry`、`product-boot.entry`）均无需模型凭据；L4-lite 与真实研究 run 需要 `DEEPSEEK_API_KEY`（与 web 搜索共用同一把钥匙，[D9](../decisions.md#d9)）：
+L0 / L1（`preset.e2e`）/ L2（`release.entry`、`lifecycle.entry`、`product-boot.entry`）均无需模型凭据；L4-lite 与真实研究 run 需要 `DEEPSEEK_API_KEY`（与 web 搜索共用同一把钥匙，[D9](../decisions.md#d9)）：
 
 1. 在 `runtime/harness-home/.credentials.yaml` 配置 `DEEPSEEK_API_KEY`（gitignored，永不提交）。
 2. 启动开发通道并验收浏览器面：

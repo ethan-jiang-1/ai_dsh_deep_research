@@ -52,9 +52,8 @@ jobs:
       - name: Lint (oxlint)
         run: source tools/env.sh && pnpm lint
 
-      - name: Typecheck scripts (keyless checkJs)
-        run: npx tsc -p tsconfig.scripts.json --noEmit
-
+      # tsconfig.scripts.json 全量 checkJs 已由 pnpm test（tests/checks/repo/scripts-typecheck.test.mjs）执行，
+      # 不在此重复起一遍 tsc 进程（省 ~10s 重复编译）。
       - name: Test (keyless regression)
         run: source tools/env.sh && pnpm test
 

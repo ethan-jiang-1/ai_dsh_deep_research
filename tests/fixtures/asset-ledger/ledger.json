@@ -813,6 +813,16 @@
       "sunset": "随被测模块删除"
     },
     {
+      "path": "tests/cockpit/client/method-library/method-library-hooks.spec.mjs",
+      "domain": "cockpit",
+      "lane": "spec",
+      "class": "unit-pure",
+      "cost": "fast-inproc",
+      "uniqueClaim": "method-library-hooks.spec.mjs — 方法库三大 Hook（useLibraryData / useDraftState / useOperationQueue）直接行为回归。",
+      "oracleType": "canonical",
+      "sunset": "随被测模块删除"
+    },
+    {
       "path": "tests/cockpit/client/method-library/method-library-model.spec.mjs",
       "domain": "cockpit",
       "lane": "spec",
@@ -1950,6 +1960,16 @@
       "cost": "fast-inproc",
       "uniqueClaim": "credentials-status — preflight 的“研究就绪”不能把空凭据文件当有 key，也不能漏掉 DSH 支持的",
       "oracleType": "external",
+      "sunset": "随被测模块删除"
+    },
+    {
+      "path": "tests/pack/scripts/doctor-core.spec.mjs",
+      "domain": "pack",
+      "lane": "spec",
+      "class": "unit-pure",
+      "cost": "fast-inproc",
+      "uniqueClaim": "doctor-core.spec.mjs — dsh-deep-research-doctor 纯判据核全矩阵回归（毫秒级直测，替 doctor.e2e 补齐直测 oracle）。",
+      "oracleType": "canonical",
       "sunset": "随被测模块删除"
     },
     {

@@ -19,6 +19,7 @@ import { Context } from '../../../vendor/dsh/vendor/cordis/src/index.ts'
 import { LocaleRuntime } from '../../../vendor/dsh/packages/client/locale/src/client/index.ts'
 import { SlotRegistry } from '../../../vendor/dsh/packages/client/ui-renderer/src/client/index.ts'
 import { SidebarRightTabRegistry } from '../../../vendor/dsh/packages/client/ui-sidebar-right/src/client/tab-registry.ts'
+import { RemoteMock, ok as remoteOk, openStream } from '../../../vendor/dsh/packages/test-support/remote-mock/src/index.ts'
 import { apply, inject } from '../../../packages/deep-research-pack/src/client/index.ts'
 import {
   METHOD_COACH_CHAT, METHOD_COACH_PORTAL, METHOD_COACH_PORTAL_ID,
@@ -456,4 +457,49 @@ test('browser-plugin ⑥：LocaleRuntime 实时切换 zh ↔ en 与 styles.ts �
   assert.equal(document.documentElement.hasAttribute('data-dsh-deep-research'), true)
   extra3()
   assert.equal(document.documentElement.hasAttribute('data-dsh-deep-research'), false)
+})
+
+test('browser-plugin ⑦：DSH 原生 RemoteMock（W4）驱动活流 session/follow 推帧、断连与 assertNoUnmatched', async () => {
+  // 证明本仓客户端测试可直接复用 vendor/dsh/packages/test-support/remote-mock（零 Vitest runner、零真 Web 宿主）
+  // 驱动一元 RPC + 活流推帧（deliverables/presented）+ 断流故障，并由 assertNoUnmatched() 拦截漏配端点。
+  const mock = RemoteMock.create()
+  mock.unary('workspaceFiles/read', remoteOk({ content: '# 研究主题\n\nLive stream test\n', truncated: false, totalLines: 3 }))
+  mock.stream('session/follow', openStream([
+    { kind: 'history', events: [{ type: 'session/header', seq: 1, time: 1790522600000, data: {} }] },
+  ]))
+
+  const readRes = await mock.remote.workspaceFiles.read('s-live', 'drt_live/question.md')
+  assert.equal(readRes.ok, true)
+  assert.match(readRes.value.content, /Live stream test/)
+
+  const ac = new AbortController()
+  const stream = mock.open('session/follow', [{ sessionId: 's-live' }], ac.signal)
+  const received = []
+  const reader = (async () => {
+    try {
+      for await (const frame of stream) received.push(frame)
+    } catch (err) {
+      received.push({ kind: 'error', message: String(err?.message ?? err) })
+    }
+  })()
+
+  await mock.streams.opened('session/follow', 1)
+  mock.streams.push('session/follow', {
+    kind: 'event',
+    event: {
+      type: 'deliverables/presented',
+      seq: 2,
+      time: 1790522650000,
+      data: { turn: 1, callId: 'c-1', files: [{ path: 'drt_live/final/v1.md' }] },
+    },
+  })
+  await mock.streams.drained('session/follow')
+  mock.streams.fail('session/follow', new Error('sse dropped'))
+  await reader
+
+  assert.equal(received[0]?.kind, 'history')
+  assert.equal(received[1]?.event?.type, 'deliverables/presented')
+  assert.equal(received[2]?.kind, 'error')
+  assert.match(received[2]?.message ?? '', /sse dropped/)
+  mock.assertNoUnmatched()
 })

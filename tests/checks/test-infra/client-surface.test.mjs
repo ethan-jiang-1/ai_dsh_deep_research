@@ -27,9 +27,6 @@ const CLIENT_SMOKE_ONLY = {
   'locales/en': '字典内部件：经 locales.ts 间接覆盖，键集由 client-locale 契约对账',
   'locales/en-fold': '字典折算内部件：经 locales.ts 间接覆盖，键集由 client-locale 契约对账',
   'locales/zh-fold': '字典折算内部件：经 locales.ts 间接覆盖，键集由 client-locale 契约对账',
-  'method-library/useDraftState': 'React hook：需要 DOM/React harness；当前由 client-load 真浏览器覆盖',
-  'method-library/useLibraryData': 'React hook：需要 DOM/React harness；当前由 client-load 真浏览器覆盖',
-  'method-library/useOperationQueue': 'React hook：需要 DOM/React harness；当前由 client-load 真浏览器覆盖',
   'useContainerWidth': 'React ResizeObserver DOM hook：经 ResearchFinalTab / ResearchGraphTab / MethodLibraryView 窄容器测试与真浏览器覆盖',
 }
 

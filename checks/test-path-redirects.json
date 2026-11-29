@@ -2,6 +2,26 @@
   "comment": "搬家路径重定向登记簿（2026-11-15 test-source-mirror）。md-links 对缺失目标先查本簿；条目必须 from 已不在盘上、to 在盘上且被 git 跟踪，否则门禁红。冻结层不改写：旧链接靠本簿解析。",
   "redirects": [
     {
+      "from": "checks/smoke/secret-scan.e2e.mjs",
+      "to": "tests/run/shared/secret-scan.spec.mjs",
+      "reason": "2026-11-29 D60 瘦身：范围/豁免/不回显判据抽入 checks/lib/shared/secret-scan.mjs 并由毫秒级单测全覆盖"
+    },
+    {
+      "from": "checks/smoke/install-shape.entry.mjs",
+      "to": "checks/smoke/release.entry.mjs",
+      "reason": "2026-11-29 D60 瘦身：解除与 release.entry 的循环 sunset，安装形状由 cold-start/lifecycle/release 覆盖"
+    },
+    {
+      "from": "checks/smoke/user-env.entry.mjs",
+      "to": "checks/smoke/lifecycle.entry.mjs",
+      "reason": "2026-11-29 D60 瘦身：退役硬编码全局 dsh 的 dev-only 入口，安装/卸载保持由钉版 lifecycle.entry 与 data.entry 覆盖"
+    },
+    {
+      "from": "checks/smoke/profile-concurrency.entry.mjs",
+      "to": "checks/smoke/lifecycle.entry.mjs",
+      "reason": "2026-11-29 D60 瘦身：退役硬编码全局 dsh 且测上游 CLI 并发的 dev-only 入口"
+    },
+    {
       "from": "checks/smoke/cockpit-truth.entry.mjs",
       "to": "tests/cockpit/client/cockpit-truth-matrix.spec.mjs",
       "reason": "2026-11-29 E2E 瘦身下沉：S1–S5 迁入毫秒级 DSH LocaleRuntime + React 故障矩阵（commit 必跑）"

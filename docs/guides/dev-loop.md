@@ -85,12 +85,11 @@
 | L2 安装 | 包结构/release 相关改动 | `source tools/env.sh && node checks/smoke/release.entry.mjs`（pack→干净 profile→plugin add→安装域冒烟；无模型调用，安装验收使用 `--install-only`，默认 doctor 仍检查凭据；未 source 自拒） |
 | L2 冷启动 | 独立环境/bootstrap 改动 | `source tools/env.sh && node checks/smoke/cold-start.entry.mjs`（独立 home/profile/端口/state；MCP 关闭；团队层需 registry/缓存） |
 | L2 发布面/显示面 | 清单字段、locale/icon、市场索引、安装文档取向 | `node checks/smoke/lifecycle.entry.mjs`（market.json 过 DSH 校验器 → 装 tarball → 本包行 dump → 真启动 → `readPluginMeta` 四行显示面 → remove 回落；缺 `_dist` 产物 exit 2） |
-| L2 安装形状 | profile/安装形状/工作区相关改动 | `node checks/smoke/install-shape.entry.mjs`（原样执行手册的 CLI 装包分支：profile init → plugin add → 真启动；断言 roster 三状态、无 `did not activate`；缺前置 exit 2） |
 | L2 首启 | startup/client 恢复/首屏/StartCard 改动 | `node checks/smoke/product-boot.entry.mjs`（纯 `dsh --profile deep-research` + 真 Web + 浏览器；工作区会话、首屏、目录按钮；无模型；缺前置 exit 2） |
 | L3 领域 | 方法论/preset 内容改动 | 映射表审查（contracts/methodology-mapping.md 对账）+ `node --import tsx/esm --test tests/checks/analyze/evaluation-contract.test.mjs` |
 | L4 交付 | 里程碑级 | `source tools/env.sh && node checks/smoke/l4-lite.e2e.mjs`（真模型档：需 `DEEPSEEK_API_KEY`，未 source 自拒）/ 完整 run（授权范围） |
 
-**source 口径**：fresh clone 首次跑 L0 前先 `source tools/env.sh`（激活 pre-commit；此后幂等）。表中标 source 的命令必须 source；`lifecycle.entry` / `install-shape.entry` / `product-boot.entry` 自行设定 home、不依赖 source；`checks/run-gates/` 的 `evidence-audit` / `run-accept` 与 `probes/analyze/` 的 `plan-card-stats` / `provider-error-stats` 需要 source（见命令块注记）。
+**source 口径**：fresh clone 首次跑 L0 前先 `source tools/env.sh`（激活 pre-commit；此后幂等）。表中标 source 的命令必须 source；`lifecycle.entry` / `product-boot.entry` 自行设定 home、不依赖 source；`checks/run-gates/` 的 `evidence-audit` / `run-accept` 与 `probes/analyze/` 的 `plan-card-stats` / `provider-error-stats` 需要 source（见命令块注记）。
 
 判据与负面判据（什么算"框架不合理"）见 [testing.md](../testing.md)——面与面不互抵。
 

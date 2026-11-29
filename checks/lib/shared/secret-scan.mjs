@@ -52,6 +52,78 @@ export function scanSecrets(entries) {
   return out.sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : a.line - b.line))
 }
 
+import { existsSync, readFileSync, readdirSync } from 'node:fs'
+import { join } from 'node:path'
+
+const DELIVERABLE_FILES = ['final.md', 'acceptance.md', 'delivered.json', 'manifest.json', 'audit.md', 'node-gate.md']
+const PROCESS_FILES = ['run.md', 'question.md', 'topics.md', 'plan.md', 'leads.md', 'findings.md', 'review.md', 'journal.md']
+
+/**
+ * 按范围枚举 run bundle 待扫描相对路径（默认只扫交付物面，all=true 才加过程件与 evidence/provenance）。
+ * @param {string} bundleRoot
+ * @param {{ all?: boolean }} [opts]
+ * @returns {string[]}
+ */
+export function collectSecretScanFiles(bundleRoot, { all = false } = {}) {
+  const files = []
+  const add = (rel) => { if (existsSync(join(bundleRoot, rel))) files.push(rel) }
+  for (const rel of DELIVERABLE_FILES) add(rel)
+  if (existsSync(join(bundleRoot, 'final'))) {
+    for (const name of readdirSync(join(bundleRoot, 'final')).filter((n) => n.endsWith('.md')).sort()) {
+      files.push(`final/${name}`)
+    }
+  }
+  if (all) {
+    for (const rel of PROCESS_FILES) add(rel)
+    for (const sub of ['evidence', 'provenance']) {
+      if (!existsSync(join(bundleRoot, sub))) continue
+      for (const name of readdirSync(join(bundleRoot, sub)).sort()) files.push(`${sub}/${name}`)
+    }
+  }
+  return files
+}
+
+/**
+ * 端到端扫描判据核（CLI 壳与进程内单测共享同一范围/豁免/退出码语义）。
+ * @param {string} bundleRoot
+ * @param {{ all?: boolean, allowLegacy?: boolean }} [opts]
+ * @returns {{ exitCode: 0 | 1 | 2, fileCount: number, findings: Array<{path: string, kind: string, line: number}>, lines: string[], summary: string }}
+ */
+export function evaluateSecretScan(bundleRoot, { all = false, allowLegacy = false } = {}) {
+  if (!existsSync(bundleRoot)) {
+    return { exitCode: 2, fileCount: 0, findings: [], lines: [], summary: `secret-scan: bundle 不存在：${bundleRoot}` }
+  }
+  const files = collectSecretScanFiles(bundleRoot, { all })
+  const entries = files.map((rel) => ({ path: rel, text: readFileSync(join(bundleRoot, rel), 'utf8') }))
+  const findings = scanSecrets(entries)
+  const lines = findings.map((f) => formatSecretFinding(f))
+  if (findings.length === 0) {
+    return {
+      exitCode: 0,
+      fileCount: entries.length,
+      findings,
+      lines,
+      summary: `secret-scan: 干净（${String(entries.length)} 个文件${all ? '，含证据' : '，交付物面'}）`,
+    }
+  }
+  if (allowLegacy) {
+    return {
+      exitCode: 0,
+      fileCount: entries.length,
+      findings,
+      lines,
+      summary: `secret-scan: ${String(findings.length)} 处（旧 bundle 显式豁免，只报告）`,
+    }
+  }
+  return {
+    exitCode: 1,
+    fileCount: entries.length,
+    findings,
+    lines,
+    summary: `secret-scan: ${String(findings.length)} 处高置信凭据——交付前删除/换成引用（${all ? '含证据' : '可用 --all 扫证据'}）`,
+  }
+}
+
 /** 人类可读的一行（绝不带命中原文）。 */
 export function formatSecretFinding(finding) {
   return `${finding.path}:${String(finding.line)}  ${finding.kind}（高置信凭据形态；值已隐去）`

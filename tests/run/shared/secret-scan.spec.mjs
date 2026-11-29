@@ -3,7 +3,10 @@
 //   把报告结构改成回显命中原文 → 「不回显秘密」测红。
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { findSecrets, scanSecrets } from '../../../checks/lib/shared/secret-scan.mjs'
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { collectSecretScanFiles, evaluateSecretScan, findSecrets, scanSecrets } from '../../../checks/lib/shared/secret-scan.mjs'
 
 test('findSecrets：sk-/ghp_/AKIA/PRIVATE KEY/Bearer 命中，prose 与短串不命中', () => {
   const text = [
@@ -37,4 +40,33 @@ test('scanSecrets：逐文件汇总，干净文件零 finding', () => {
   assert.equal(found.length, 1)
   assert.equal(found[0].path, 'audit.md')
   assert.equal(found[0].kind, 'aws-access-key')
+})
+
+test('evaluateSecretScan（下沉自 secret-scan.e2e）：默认只扫交付物、--all 扫证据不回显、--allow-legacy 豁免、缺目录 exit 2', (t) => {
+  const dir = mkdtempSync(join(tmpdir(), 'secret-scan-scope-'))
+  t.after(() => rmSync(dir, { recursive: true, force: true }))
+  const bundle = join(dir, 'drt_x')
+  mkdirSync(join(bundle, 'final'), { recursive: true })
+  mkdirSync(join(bundle, 'evidence'), { recursive: true })
+  const KEY = 'AKIA' + 'IOSFODNN7EXAMPLE'
+  writeFileSync(join(bundle, 'final', 'v1.md'), '# v1\nclean\n')
+  writeFileSync(join(bundle, 'evidence', 'leak.md'), `# E\n${KEY}\n`)
+
+  assert.deepEqual(collectSecretScanFiles(bundle, { all: false }), ['final/v1.md'])
+  assert.deepEqual(collectSecretScanFiles(bundle, { all: true }), ['final/v1.md', 'evidence/leak.md'])
+
+  const delivered = evaluateSecretScan(bundle, { all: false, allowLegacy: false })
+  assert.equal(delivered.exitCode, 0, '默认只扫交付物：evidence 命中不红')
+
+  const all = evaluateSecretScan(bundle, { all: true, allowLegacy: false })
+  assert.equal(all.exitCode, 1, '--all 扫证据：命中红')
+  assert.equal(all.lines.join('\n').includes(KEY), false, '扫描输出不回显命中原文')
+  assert.equal(all.summary.includes(KEY), false)
+
+  const legacy = evaluateSecretScan(bundle, { all: true, allowLegacy: true })
+  assert.equal(legacy.exitCode, 0, '--allow-legacy 只报告不判红')
+  assert.equal(legacy.findings.length, 1)
+
+  const missing = evaluateSecretScan(join(dir, 'nonexistent'))
+  assert.equal(missing.exitCode, 2, 'bundle 不存在 exit 2')
 })

@@ -53,7 +53,7 @@
 - **定义**：插件以用户实际获得的方式可用——`npm pack` 产物完整，装进**干净 profile** 成功，起会话可用，client 半在场。
 - **最小真检查族**（命令正本 = [guides/dev-loop.md §2](./guides/dev-loop.md)）：
   - **发布面/显示面**：`node checks/smoke/lifecycle.entry.mjs`（`market.json` 校验 → 装 tarball → dump → 真启动 → `readPluginMeta` 中英元数据 → `remove` 回落）；
-  - **安装与首启（[D40](./decisions.md#d40)）**：`install-shape.entry.mjs` + `product-boot.entry.mjs` + `release.entry.mjs`（`npm pack` → 重建 profile → `plugin add` → doctor `--install-only` → 安装域会话断言）；
+  - **安装与首启（[D40](./decisions.md#d40)）**：`release.entry.mjs`（`npm pack` → 重建 profile → `plugin add` → doctor `--install-only` → 安装域会话断言）+ `product-boot.entry.mjs`；
   - **冷启动与诊断**：`cold-start.entry.mjs`（独立 home/profile/端口/state 到浏览器面 GREEN）+ `doctor.e2e.mjs`。
 - **通过判据**：pack 清单与 `files` 一致、安装零缺失警告、roster 三态正确、首屏可达、`lib/client.js` 在场、端口释放无残留。**何时跑**：包结构、startup/client 恢复、release 改动及里程碑必跑。
 
@@ -89,7 +89,7 @@
 |---|---|
 | L0 | `node checks/verify/verify.mjs` + `pnpm test`（均 0/1；无 2 态） |
 | L1 | `preset.e2e`（缺环境 exit 2） |
-| L2 | `lifecycle.entry` / `release.entry` / `install-shape.entry` / `product-boot.entry` / `cold-start.entry` / `doctor.e2e`（缺前置 exit 2） |
+| L2 | `lifecycle.entry` / `release.entry` / `product-boot.entry` / `cold-start.entry` / `doctor.e2e`（缺前置 exit 2） |
 | L3 | `pnpm test` 的 `methodology-mapping` + `evaluation-contract`（0/1） |
 | L4 | 机器 ①②⑤⑥ 审计脚本退出码；③④ 人工走查记录在场即"已跑"，缺席即"未跑" |
 
@@ -174,7 +174,7 @@
 | `tests/vendor/*.vendor.spec.mjs` | vendor 源契约 | `pnpm test:vendor` |
 | `*.support.mjs` | 支援件 | 不进车道 |
 
-- **CI 分层与数量 ratchet**：`pnpm test` = spec + checks（秒级，pre-commit/CI push 必跑，0 条 smoke）；慢车道 `tier` = `ci` / `nightly` / `dev-only`（`smoke-registry` 对账 `ci.yml`/`nightly.yml`）；`smoke-cost-budget` 守 required ≤3、required slow ≤3、nightly ≤12、slow 总数 ≤15；全 SKIP 时 runner exit 2；`gates.e2e` 支持 `--gate` / `--case` 局部跑与 4 并发。
+- **CI 分层与数量 ratchet**：`pnpm test` = spec + checks（秒级，pre-commit/CI push 必跑，0 条 smoke）；慢车道 `tier` = `ci` / `nightly` / `dev-only`（`smoke-registry` 对账 `ci.yml`/`nightly.yml`）；`smoke-cost-budget` 守 required ≤3、required slow ≤3、nightly ≤13、slow 总数 ≤12（只降不升）；全 SKIP 时 runner exit 2；`gates.e2e` 支持 `--gate` / `--case` 局部跑与 4 并发。
 - **反模式**：为历史 BUG 逐张补实例测试而不落类级守卫；在端到端发现问题后把回归留在慢速 E2E（端到端只是发现雷达，非真正依赖 CSS 几何/真浏览器连线/干净室安装的缺陷一律下沉至进程内 spec 或 DSH 原语装配测试）；用 E2E/真模型测纯逻辑；用 `.only`/`.todo`/`.skip` 或改断言/加 retry/sleep/改 normalizer 凑绿；用「文件在场/点击计数/自报成功」当内容证明；新资产无 `uniqueClaim`/`oracle`/`sunset`。
 
 ### 2.4 E2E 发现雷达与 DSH 原语下沉宪章（D60）
@@ -189,18 +189,19 @@
 4. **下沉即退役（零快慢双留）**：慢速 smoke 的 `uniqueClaim` 一旦被 `tests/` 进程内资产完整吸收，**同 diff 删除旧慢脚本**，在 [test-path-redirects.json](../checks/test-path-redirects.json) 登记搬家路径并重指 `guard-ledger`（归档缺陷卡的 `guard.path` 经重定向账本解析存活，无需篡改历史归档卡）。
 5. **反弱化与反目标掩盖**：严禁用 `.skip` / `.only` / `.todo`（`test-lanes` 机械封禁）、放宽断言、加固定 sleep/retry 或仅凭「能走通/截图看着像」（Goal-Oriented Masking）制造假绿；探索与回归必须覆盖「正常主路径 × 伴随工件故障」的交叉态。
 
-#### DSH 原生测试武器库（4 类现成武器，已在 `pnpm-workspace.yaml` 内，零新依赖）
+#### DSH 原生测试武器库（5 类现成武器，覆盖 `vendor/dsh/packages/test-support/` 全家桶，零新依赖）
 
 <a id="dsh-native-test-weapons"></a>
 
-本包是 DSH 插件，**不要重复造测试框架或手写影子契约**；新增测试资产或把 E2E 探索发现下沉时，直接选用以下 4 类 `vendor/dsh` 现成武器（实测零 `layering` 违规）：
+本包是 DSH 插件，**不要重复造测试框架或手写影子契约**；新增测试资产或把 E2E 探索发现下沉时，直接选用以下 5 类 `vendor/dsh` 现成武器（实测零 `layering` 违规）：
 
 | # | DSH 武器与真实源码入口（`vendor/dsh/`） | 专抓什么缺陷类 | 本仓活范本与量级 | 已验证避坑 / 边界 |
 |---|---|---|---|---|
-| **W1** | **Client 生产原语直挂**（对标上游 `ui-plan` / `client-ui-agent-team` 的 `browser-plugin.client.spec.ts`）：`vendor/cordis/src/index.ts`（`Context`）· `packages/client/ui-renderer/src/client/index.ts`（`SlotRegistry`）· `packages/client/locale/src/client/index.ts`（`LocaleRuntime`）· `packages/client/ui-sidebar-right/src/client/tab-registry.ts`（`SidebarRightTabRegistry`） | 客户端插件装配、HMR `fiber.dispose()` 泄漏、Cordis 依赖服务重载（`ctx` vs `scoped` 误传）、`slots.inject` 槽位坍塌与重声明、双语实时切换、样式 refcount、React 页签故障/交叉真值矩阵 | [browser-plugin.spec.mjs](../tests/cockpit/client/browser-plugin.spec.mjs)（~70 ms）· [cockpit-truth-matrix.spec.mjs](../tests/cockpit/client/cockpit-truth-matrix.spec.mjs)（~450 ms） | **勿整包 import `packages/test-support/client-runtime`**：在 pack `tsconfig.client.json` 下会拉入仓根未安装的 `@deepseek-ai/dsh-web-app`；直引这 4 个生产原语即可零新依赖跑进 `pnpm test:spec` |
+| **W1** | **Client 生产原语直挂**（对标上游 `ui-plan` / `client-ui-agent-team` 的 `browser-plugin.client.spec.ts`）：`vendor/cordis/src/index.ts`（`Context`）· `packages/client/ui-renderer/src/client/index.ts`（`SlotRegistry`）· `packages/client/locale/src/client/index.ts`（`LocaleRuntime`）· `packages/client/ui-sidebar-right/src/client/tab-registry.ts`（`SidebarRightTabRegistry`） | 客户端插件装配、HMR `fiber.dispose()` 泄漏、Cordis 依赖服务重载（`ctx` vs `scoped` 误传）、`slots.inject` 槽位坍塌与重声明、双语实时切换、样式 refcount、React 页签/Hook 故障矩阵 | [browser-plugin.spec.mjs](../tests/cockpit/client/browser-plugin.spec.mjs)（~70 ms）· [cockpit-truth-matrix.spec.mjs](../tests/cockpit/client/cockpit-truth-matrix.spec.mjs)（~450 ms）· [method-library-hooks.spec.mjs](../tests/cockpit/client/method-library/method-library-hooks.spec.mjs)（~150 ms） | **勿整包 import `packages/test-support/client-runtime`**：在 pack `tsconfig.client.json` 下会拉入仓根未安装的 `@deepseek-ai/dsh-web-app`；直引这 4 个生产原语即可零新依赖跑进 `pnpm test:spec` |
 | **W2** | **Host 生产原语与投影注册表直挂**：`vendor/cordis/src/index.ts`（`Context`）· `packages/session/session-projection/src/index.ts`（`SessionProjectionRegistry`） | Host 半插件注册、headless 缺服务安全降级、`init → reduce → view` 状态机、`stateSchema`/`viewSchema` 校验、HMR 卸载重挂、畸形事件 fail-closed fuzz | [host-projection-plugin.spec.mjs](../tests/pack/contract/host-projection-plugin.spec.mjs)（~5 ms） | 无需 `vendor-build`；`dispose()` 后须验服务注销且二次挂载状态干净 |
 | **W3** | **Bundle / Loader / Schema 真实组合契约**（`pnpm test:vendor` 源映射车道）：上游 `applyEntryPatches` / `entryListSchema` / `unwrapExports` 与设置表单 schema | `cordis.patch.yml` override 静默落空（如上游改 entry id）、出厂开关漂移、`export default` / `inject` 形状坏掉、设置页字段泄漏 | [bundle-composition.vendor.spec.mjs](../tests/vendor/bundle-composition.vendor.spec.mjs) · [export-shape.vendor.spec.mjs](../tests/vendor/export-shape.vendor.spec.mjs) · [config-volatile.vendor.spec.mjs](../tests/vendor/config-volatile.vendor.spec.mjs)（合计 ~150 ms） | 走根 `tsconfig.json` 源码映射，fresh clone 无需 `vendor-build`；换 pin 时首批重跑 |
-| **W4** | **确定性 Agent-Loop Fake Provider + Web-Lane 浏览器卫生**：`packages/test-support/agent-loop-testkit`（脚本化 provider / `SessionManager` 驱动真 tool loop）+ 上游 Web-Lane `pageerror` 纪律（`vendor/dsh/.agents/notes/implemented/testing/2026-07-24-web-gui-browser-e2e-lane.zh.md`） | Host Tool 调用契约、Prompt/Skill 首请求组装与 token 计价、多轮工具编排（零网络无 key 替代真模型慢 E2E）；薄浏览器入口的未捕获运行时异常 | [method-library-tool.e2e.mjs](../checks/smoke/method-library-tool.e2e.mjs) · [model-experience.e2e.mjs](../checks/smoke/model-experience.e2e.mjs) · [test-lanes.test.mjs](../tests/checks/shared/test-lanes.test.mjs)（`pageerror` 门） | 新 Host Tool / 多轮编排行为优先用确定性 mock/fake provider；凡启 Chromium 的 `*.entry.mjs` 一律强制挂 `.on('pageerror', ...)` |
+| **W4** | **Client RPC 与活流脚本化 Mock（`dsh-remote-mock`）**：`packages/test-support/remote-mock/src/index.ts`（`RemoteMock` / `ok` / `openStream` / `streams.push` / `streams.fail` / `assertNoUnmatched`） | 无 Host 进程驱动真实客户端 `ctx.remote` 一元调用与活流 `session/follow`（如 `deliverables/presented` 活流推送、断连重连、未登记端点漏配拦截） | [browser-plugin.spec.mjs](../tests/cockpit/client/browser-plugin.spec.mjs)（用例 ⑦，零 Vitest runner 直跑 `node:test`） | 不依赖 DOM/React/Node/dsh-web-app；比手写 async generator 更贴近真实 Gateway wire 与流排水控制 |
+| **W5** | **无密钥 Model/Loader 故障与回放工具 + Web-Lane 卫生**：`packages/test-support/agent-loop-testkit`（脚本化 provider 跑真 tool loop）· `packages/test-support/llm-mock-server`（`startMockLlmServer` 20+ 协议级 SSE 故障：`partial_disconnect`/`stall`/`malformed_json`/`rate_limit`/`tool_call_success`）· `packages/test-support/loader-smoke`（`runLoaderSmoke`/`runFixtureTurn`）· `packages/test-support/llm-replay` + 上游 Web-Lane `pageerror` 纪律（`vendor/dsh/.agents/notes/implemented/testing/2026-07-24-web-gui-browser-e2e-lane.zh.md`） | Host Tool 契约、Prompt/Skill 首请求组装计价、上游流断开/畸形恢复与「上游模型流连续异常」观察面（零 key 替代真模型慢 E2E）；薄浏览器入口未捕获异常 | [method-library-tool.e2e.mjs](../checks/smoke/method-library-tool.e2e.mjs) · [model-experience.e2e.mjs](../checks/smoke/model-experience.e2e.mjs) · [test-lanes.test.mjs](../tests/checks/shared/test-lanes.test.mjs)（`pageerror` 门） | 注意 `packages/test-support/session-snapshot` 顶层入口引入 vitest，仅作上游设计参考；其余 4 个均可在 `checks/smoke/*.e2e.mjs` 无密钥直用；凡启 Chromium 的 `*.entry.mjs` 强制挂 `.on('pageerror', ...)` |
 
 ---
 

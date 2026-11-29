@@ -21,9 +21,9 @@ const requiredSlow = required.filter(([, e]) => e.cost === 'slow')
 const nightly = entries.filter(([, e]) => e.tier === 'nightly')
 const slow = entries.filter(([, e]) => e.cost === 'slow')
 
-// 2026-11-19 BUG-314：cold-start（仓外 home + tarball）从 dev-only 升 nightly，nightly 12→13；
-// D54：clean-room 是发布前唯一完整安装证据，新增替代 = release.entry 的干净室档（未合并）。
-const CAP = { required: 3, requiredSlow: 3, nightly: 13, slow: 15 }
+// 2026-11-29 D60 瘦身第一轮：退役 install-shape / user-env / profile-concurrency 三支重叠/全局-dsh slow 入口，
+// slow ratchet 从 15 收紧到 12（只降不升）。
+const CAP = { required: 3, requiredSlow: 3, nightly: 13, slow: 12 }
 
 test('慢资产预算 ratchet：required / nightly / slow 分档不超上限', () => {
   const issues = smokeSurfaceIssues(SMOKE)

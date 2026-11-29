@@ -25,6 +25,9 @@ import {
   profileBundles, profileDirectory, readProfileManifest,
 } from './lib/profile-read.mjs'
 import { installedTeamVersion, TEAM_LAYER } from './lib/team-layer.mjs'
+import {
+  evaluateDumpConfig, evaluateSettingsJson, expectedPackRowsOf, missingInstalledFiles,
+} from './lib/doctor-core.mjs'
 
 const PACK = resolve(fileURLToPath(new URL('..', import.meta.url)))
 const pkg = JSON.parse(readFileSync(join(PACK, 'package.json'), 'utf8'))
@@ -101,25 +104,7 @@ if (manifest === null) {
   // 半装/旧装：profile 认了本包，但安装副本缺 patch/client 产物时 roster 会空或驾驶舱白屏。
   const installedRoot = join(profileDir, 'node_modules', PACK_NAME)
   if (installed !== null && existsSync(installedRoot)) {
-    const bundlePatches = (pkg.dsh?.bundle?.patch ?? []).map((p) => p.replace(/^\.\//, ''))
-    const runtimeJs = Object.values(pkg.exports ?? {})
-      .map((spec) => (typeof spec === 'string' ? spec : spec?.default))
-      .filter((t) => typeof t === 'string' && /^\.\/lib\/[^/]+\.js$/.test(t))
-      .map((t) => t.slice(2))
-    const localeFiles = Object.values(pkg.exports ?? {})
-      .filter((spec) => typeof spec === 'string' && /^\.\/locale[^/]*\/\*\.json$/.test(spec))
-      .flatMap((spec) => {
-        const dir = spec.slice(2).replace(/\/\*\.json$/, '')
-        return [`${dir}/en.json`, `${dir}/zh.json`]
-      })
-    const required = [...new Set([
-      ...bundlePatches,
-      ...runtimeJs,
-      ...localeFiles,
-      'content/manual.md',
-      'icon.svg',
-    ])]
-    const missing = required.filter((p) => !existsSync(join(installedRoot, p)))
+    const { required, missing } = missingInstalledFiles(installedRoot, pkg)
     record(missing.length === 0, '安装副本完整性', missing.length === 0 ? `${required.length} 件在场` : `缺 ${missing.join(', ')}；重装本包`)
   }
 }
@@ -132,26 +117,21 @@ if (manifest !== null && existsSync(join(profileDir, 'cordis.yml'))) {
   if (bin === null) {
     warn('挂载行', 'PATH 上找不到 dsh 可执行文件——跳过 --dump-config 对账（未验证 ≠ 通过）')
   } else {
-    const patchText = readFileSync(join(PACK, 'cordis.patch.yml'), 'utf8')
-    const expected = [...patchText.matchAll(/name:\s*'?(dsh-deep-research-pack[^'\s]*)'?/g)].map((m) => m[1])
+    const expected = expectedPackRowsOf(readFileSync(join(PACK, 'cordis.patch.yml'), 'utf8'))
     const child = spawnSync(bin, ['--profile', profile, '--dump-config'], {
       encoding: 'utf8',
       timeout: 30_000,
       env: { PATH: process.env.PATH ?? '', HOME: process.env.HOME ?? '', DSH_HOME: home, LANG: process.env.LANG ?? 'en_US.UTF-8' },
     })
-    const out = child.stdout ?? ''
-    const err = child.stderr ?? ''
-    if (child.error !== undefined) {
-      warn('挂载行', `--dump-config 未跑成（${child.error.message}）——未验证 ≠ 通过`)
-    } else if (child.status !== 0) {
-      record(false, '挂载行', `dsh --dump-config 退出 ${String(child.status)}：${(err || out).trim().split('\n').slice(-2).join(' / ')}`)
-    } else {
-      const missing = expected.filter((name) => !new RegExp(`^\\s*name:\\s*'?${name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}'?\\s*$`, 'm').test(out))
-      const patchError = /patch: entry .* not found|did not activate/.test(err)
-      if (patchError) record(false, '挂载行', `dump 报 patch/激活错误：${err.trim().split('\n').slice(-2).join(' / ')}——按 id 查 profile patch 层`)
-      else if (expected.length === 0) record(false, '挂载行', 'pack 的 cordis.patch.yml 解析不出任何本包行名——判据失去语料（防空）')
-      else record(missing.length === 0, '挂载行', missing.length === 0 ? `${expected.length} 个本包行在 effective config` : `effective config 缺 ${missing.join(', ')}——安装副本与 profile patch 不匹配，重装本包`)
-    }
+    const dumpVerdict = evaluateDumpConfig({
+      status: child.status,
+      errorMessage: child.error !== undefined ? child.error.message : null,
+      stdout: child.stdout ?? '',
+      stderr: child.stderr ?? '',
+      expectedRows: expected,
+    })
+    if (dumpVerdict.level === 'warn') warn('挂载行', dumpVerdict.detail)
+    else record(dumpVerdict.level === 'ok', '挂载行', dumpVerdict.detail)
   }
 }
 
@@ -160,10 +140,10 @@ let settingsWorkspace = null
 const settingsPath = join(home, 'deep-research', 'settings.json')
 if (existsSync(settingsPath)) {
   try {
-    const parsed = JSON.parse(readFileSync(settingsPath, 'utf8'))
-    if (parsed?.schemaVersion !== 2) warn('deep-research 设置文件', `${settingsPath} schemaVersion=${String(parsed?.schemaVersion)}（期望 2）`)
-    else if (typeof parsed.workspace === 'string') settingsWorkspace = parsed.workspace
-    else warn('deep-research 设置文件', 'schema 2 但没有 workspace——首屏 onboarding 会询问')
+    const raw = readFileSync(settingsPath, 'utf8')
+    const verdict = evaluateSettingsJson(raw, settingsPath)
+    settingsWorkspace = verdict.workspace
+    if (verdict.warning !== null) warn('deep-research 设置文件', verdict.warning)
   } catch (error) {
     warn('deep-research 设置文件', `${settingsPath} 不可读/坏 JSON：${error instanceof Error ? error.message : String(error)}`)
   }

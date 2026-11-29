@@ -17,7 +17,7 @@
 | 回答 HITL | Web GUI 选项卡（Web 面）；代理代答 = `tools/channel/hitl-answer.mjs`（开发面） | 是 | 浏览器；代答需真挂起在场 | 本页 §3 | 卡未弹 → `watch-run` 看挂起谓词 |
 | 查看 run 状态与交付 | `<workspace>/drt_<slug>/` 文件事实（dev 实例 = `research-workspace/drt_<slug>/`；仪表盘只是投影） | 只读 | keyless | [NODES](../../packages/deep-research-pack/presets/lead/skills/nodes-contract/SKILL.md) | 交付不明 → `node-gate` 门②③ |
 | 验证挂载（插件真挂载） | `source tools/env.sh && DSH_SMOKE_REAL=1 node checks/smoke/preset.e2e.mjs` | 否 | keyless 真挂载 | [dev-loop §2](./dev-loop.md) | 红 → preset 源 + `render-overlay` 后复跑 |
-| 验证安装 | `source tools/env.sh && node checks/smoke/install-shape.entry.mjs`（手册 CLI 装包分支）/ `release.entry`（安装域） | 是（测试 home/profile） | keyless（`--install-only` 跳凭据） | [dev-loop §2](./dev-loop.md) | 红 → pack 发布集对账 |
+| 验证安装 | `node checks/smoke/lifecycle.entry.mjs`（发布面/安装卸载）/ `source tools/env.sh && node checks/smoke/release.entry.mjs`（干净室安装域） | 是（测试 home/profile） | keyless（`--install-only` 跳凭据） | [dev-loop §2](./dev-loop.md) | 红 → pack 发布集对账 |
 | 验证首启（安装面） | `node checks/smoke/product-boot.entry.mjs`（真 Web + 浏览器，无模型） | 是（测试 home/workspace） | keyless + 浏览器 | [dev-loop §2](./dev-loop.md) | 红 → startup/StartCard/client 恢复 |
 | 查漂移（镜像一致性） | boot-run 漂移门（启动即查，不静默用旧镜像）；复用通道时 `run-driver up/probe` 先跑 `boot-run --drift-only`（漂移 = NOT-RUN） | 否 | keyless | boot-run 输出 + run-driver verdict | 红 → 按失败消息同步或重建镜像 |
 | 复现/验证一个机制（不是整链） | [probes/](../../probes/README.md) + [probe-playbook](./probe-playbook.md) | 证据默认写 `runtime/` | 真模型档/连已起 GUI/仪器 | [探针索引](../../probes/INDEX.generated.md) | 红/缺件 → 头注「何时跑」与指南 §5 |
@@ -42,7 +42,7 @@
   **尽量与用户安装同形**：CLI 建 profile → `dsh plugin --profile deep-research add file:<tgz>` →
   `dsh --profile deep-research`。dev-only 差异只许是 [tools/README 的 parity 表](../../tools/README.md)
   登记过的那几项（MCP Playwright overlay / 观测 / 端口 / 源码 runtime）；要更严格地"当用户"验，
-  走安装形态冒烟（`install-shape.entry` / `product-boot.entry` / `release.entry`）；
+  走安装形态冒烟（`lifecycle.entry` / `product-boot.entry` / `release.entry`）；
 - **启动次序（DSH 原生顺序，dev 通道不得重排）**：① 建 profile（CLI，仅首次；已有 profile **不要**
   重复 `--from-default-profile`，那是破坏性替换）→ ② `dsh plugin --profile deep-research add …` 写
   roster（bundle membership 变更**必须重启**才生效）→ ③ `dsh --profile deep-research` 起 web
@@ -390,7 +390,7 @@ flowchart TD
 | 方法库保存失败 | [method-library 单测](../../tests/cockpit/lib/method-library/method-library-operation-state.spec.mjs) + [method-library-tool.e2e](../../checks/smoke/method-library-tool.e2e.mjs) | 回执三态；`useOperationQueue` |
 | 交付门红 | [node-gate-delivery 测试](../../tests/run/gates/node-gate-delivery.spec.mjs) + [node-gate](../../checks/run-gates/node-gate.mjs) | 门 A/C 判据与 `present` 见证 |
 | 证据链红 | [evidence-audit 测试](../../tests/run/gates/evidence-audit.spec.mjs) + [evidence-audit](../../checks/run-gates/evidence-audit.mjs) | `source_url` / 摘录 / 引用链 |
-| 安装 / 首启坏 | CI [lifecycle.entry](../../checks/smoke/lifecycle.entry.mjs)；本地 [product-boot.entry](../../checks/smoke/product-boot.entry.mjs) / [install-shape.entry](../../checks/smoke/install-shape.entry.mjs) | market/tarball 形状；首屏工作区 |
+| 安装 / 首启坏 | CI [lifecycle.entry](../../checks/smoke/lifecycle.entry.mjs)；本地 [product-boot.entry](../../checks/smoke/product-boot.entry.mjs) / [release.entry](../../checks/smoke/release.entry.mjs) | market/tarball 形状；首屏工作区 |
 | 模型不按纪律/角色回话 | [discipline-probe](../../probes/behavior/discipline-probe.mjs)（真模型档） | 对应纪律合同/persona；先看头注「何时跑」 |
 | Lead 不知道偏好库/条目 | [method-library-probe](../../probes/behavior/method-library-probe.mjs)（真模型档） | 偏好库播种/手册指路；BUG-042 |
 | 驾驶舱页签/点击/发送坏 | [cdp-probe](../../probes/browser/cdp-probe.mjs)；`--ask` 判据 = 会话日志落盘 | 驾驶舱装配；按会话档决定是否调模型 |

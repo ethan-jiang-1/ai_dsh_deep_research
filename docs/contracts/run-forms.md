@@ -153,10 +153,8 @@ node tools/channel/run-driver.mjs up --bootstrap # 准备 + 起通道 + 浏览�
 
 证据档位、命令与选择规则 = [guides/dev-loop.md §2](../guides/dev-loop.md)（唯一 owner，本页不复述）。本合同的增量证据：
 
-- `install-shape.entry`：原样执行手册的 CLI 装包分支（profile init → plugin add → 真启动）；断言
-  roster 三状态、无 `did not activate`、首屏可达。
+- `cold-start.entry` / `release.entry`：仓外干净 home + 钉版 DSH + tarball → 真启动 / 安装域挂载。
 - `product-boot.entry`：纯 `dsh --profile deep-research` + 真 Web + 浏览器；工作区会话、首屏、目录按钮。
-- `release.entry`：tarball → 干净 profile → 真启动。
 - `lifecycle.entry`：staged market 索引（plugins 空）→ tarball → dump → 真启动 → `readPluginMeta` → remove 回落。
 - `data.entry`：`$DSH_HOME` 只写 deep-research 设置文件；无 storage domain / 新 session event。
 - `checks/smoke/handoff.e2e.mjs`：源码移交包边界 + HANDOFF 接收指令（CI keyless job）。

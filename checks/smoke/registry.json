@@ -147,9 +147,9 @@
     "cost": "medium",
     "uniqueClaim": "doctor 只读判据：缺 pack/engines 不匹配/坏设置/不写 profile",
     "oracle": [
-      "none: doctor 判据仍在脚本内，抽纯核未做"
+      "tests/pack/scripts/doctor-core.spec.mjs"
     ],
-    "sunset": "doctor 判据抽到 checks/lib 并直测后退役",
+    "sunset": "当 doctor CLI 壳与纯核判据完全等价且发布面由 lifecycle.entry 覆盖时退役",
     "lane": "e2e"
   },
   "fetch-fallback.e2e.mjs": {
@@ -184,17 +184,6 @@
     ],
     "sunset": "当移交面退役或并入 dist 导出时",
     "lane": "e2e"
-  },
-  "install-shape.entry.mjs": {
-    "tier": "dev-only",
-    "reason": "需全局 dsh/pnpm + registry；L2 安装手工档",
-    "cost": "slow",
-    "uniqueClaim": "手册 CLI 装包分支 + roster 三态 + 无 did not activate",
-    "oracle": [
-      "none: 全局 dsh 安装传输面"
-    ],
-    "sunset": "并入 release.entry 后退役",
-    "lane": "entry"
   },
   "l4-lite.e2e.mjs": {
     "tier": "dev-only",
@@ -275,17 +264,6 @@
     "sunset": "当 client-load 首启相位覆盖时退役",
     "lane": "entry"
   },
-  "profile-concurrency.entry.mjs": {
-    "tier": "dev-only",
-    "reason": "需全局 dsh + tarball；并发安装手工档",
-    "cost": "slow",
-    "uniqueClaim": "并发 plugin add/remove：至少一个成功、dump 可解析、无残留",
-    "oracle": [
-      "none: 并发安装是传输面，无独立判据核"
-    ],
-    "sunset": "当并发安装面退役或由 profile CAS 覆盖时",
-    "lane": "entry"
-  },
   "release.entry.mjs": {
     "tier": "dev-only",
     "reason": "干净室 L2 安装档（--dev-home 回退仓内）；需真宿主子进程",
@@ -294,7 +272,7 @@
     "oracle": [
       "tests/checks/harness/clean-room-policy.test.mjs"
     ],
-    "sunset": "与 install-shape 合并后退役",
+    "sunset": "与 cold-start.entry / lifecycle.entry 合并为统一干净室 L2 入口后退役",
     "lane": "entry"
   },
   "run-accept.e2e.mjs": {
@@ -307,17 +285,6 @@
       "tests/run/gates/run-receipt.spec.mjs"
     ],
     "sunset": "当 run-accept 核心有完整直测时退役",
-    "lane": "e2e"
-  },
-  "secret-scan.e2e.mjs": {
-    "tier": "dev-only",
-    "reason": "交付物秘密扫描边界；随 run 验收手工跑",
-    "cost": "medium",
-    "uniqueClaim": "CLI 扫描范围边界：默认不扫 evidence/--all 才扫/不回显",
-    "oracle": [
-      "tests/run/shared/secret-scan.spec.mjs"
-    ],
-    "sunset": "当 secret-scan 范围由纯函数覆盖时退役",
     "lane": "e2e"
   },
   "snapshot-replay.entry.mjs": {
@@ -343,17 +310,6 @@
     ],
     "sunset": "当 team 行为由快照/探针覆盖时退役",
     "lane": "e2e"
-  },
-  "user-env.entry.mjs": {
-    "tier": "dev-only",
-    "reason": "已有 bundle + 用户 overlay；安装共存手工档",
-    "cost": "slow",
-    "uniqueClaim": "已有 bundle + 用户 overlay + session/凭据/workspace 共存",
-    "oracle": [
-      "none: 安装共存是传输面，无独立判据核"
-    ],
-    "sunset": "当共存安装面退役或由 install-shape 覆盖时",
-    "lane": "entry"
   },
   "workspace-isolation.entry.mjs": {
     "tier": "dev-only",

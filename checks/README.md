@@ -41,17 +41,13 @@
 | preset.e2e.mjs | L1 真挂载：boot 页模块表行（client 半 served）、roster、逐角色建会话、skills 隔离 | keyless（`DSH_SMOKE_REAL=1` 起真 DSH，无模型） |
 | release.entry.mjs | L2 干净室安装：`_dist` 发布 tarball（manifest 已剥离 devDeps）→ 仓外 home + 钉版 DSH 建 web profile → plugin add → manifest/安装域 client 半断言 → 安装域冒烟 → 端口释放；`--dev-home` 回退仓内 home | keyless（`_dist` 产物 + vendor/dsh；`--install-only` 跳凭据） |
 | lifecycle.entry.mjs | L2 发布面/显示面（默认钉版 DSH，`--global-dsh` 仅对照；版本必须 ∈ engines.dsh）：staged market.json 过 DSH 校验器（plugins 空 + staged 文案）→ 装 tarball → 本包行 dump（未装团队层时无 `ui-agent-team`）→ 真启动无降级 → 装起后 `content.apply` 真注册 `research_pack_root`/`research:manual`、`startup.apply` 真登记工作区、`defaults.apply` 真注册 context/命令，均返回 disposer → `readPluginMeta` 读出五个 specifier 的中英标题/图标 → remove 后 roster 回落；tarball 旧于 pack 源/构建 = exit 2（BUG-174，`--allow-stale` 显式覆盖） | keyless（真 dsh/pnpm + `_dist` 产物；缺前置/产物陈旧 exit 2） |
-| install-shape.entry.mjs | L2 安装形状：原样执行手册的 CLI 装包分支（profile init → `dsh plugin --profile … add` pack+team → 真启动）；断言 roster 三状态、无 `did not activate`、首屏可达 | keyless（真 dsh/pnpm + 团队层 registry/缓存；缺前置 exit 2） |
 | product-boot.entry.mjs | L2 首启：纯 `dsh --profile deep-research` + Web + 浏览器；Host 注册工作区、blank Lead Session `cwd` = 工作区、首屏/目录按钮/Lead/composer | keyless（需浏览器 + 团队层；缺前置 exit 2） |
 | cold-start.entry.mjs | L2 干净室冷启动：仓外 mkdtemp home + 钉版 DSH（`--version ∈ engines.dsh`）+ `_dist` tarball 真实安装 → web 启动横幅 + token 换 cookie；依赖解析不落仓根 node_modules（浏览器面归 client-load） | keyless（`_dist` 产物与 vendor/dsh 在位；`--global-dsh` 仅对照） |
-| doctor.e2e.mjs | doctor 只读判据：fake anchor 齐全绿 / 缺行依赖红 / base-only profile 红 / 缺 pack 红 / 空凭据 warn / 坏设置 warn；不安装、不写 profile | keyless（仓库外临时 home + fake anchor/profile；无 dsh/网络） |
+| doctor.e2e.mjs | doctor 只读判据：fake anchor 齐全绿 / 缺行依赖红 / base-only profile 红 / 缺 pack 红 / 空凭据 warn / 坏设置 warn；不安装、不写 profile（纯核 = `doctor-core.spec.mjs`） | keyless（仓库外临时 home + fake anchor/profile；无 dsh/网络） |
 | handoff.e2e.mjs | `export-handoff` 产物边界与接收指令：必备源在场、HANDOFF 含 `git init`/fetch/reset/submodule update、无运行态/凭据/run 数据/依赖/.git/导出包 | keyless（git archive HEAD；临时 out；CI keyless 档） |
 | run-accept.e2e.mjs | run-accept 全链（合成 bundle+会话日志，真 CLI）：绝对 present 归一、连续两次幂等、bundle 外 present 红不写、final 含 sk- 红不写、`--repair`、`--no-write` 真只读、未知参数 exit 2、整数契约（schema/created → manifest 记版本与日期、repair 保 schema 快照、schema-scan CLI 认新契约） 后绿 | keyless |
-| secret-scan.e2e.mjs | 交付物秘密扫描的范围边界：默认不扫 evidence、`--all` 才扫、`--allow-legacy` 只报告、输出不回显值（纯函数正反例归 tests） | keyless |
 | data.entry.mjs | T5 数据面切片：包目录零写入、假 token 不泄漏、卸载后 workspace 用户文件 + session 日志保留 | keyless（真 web 启动、无模型调用；tarball 需先 export-dist） |
 | pack.e2e.mjs | T0 tarball 形状：入口/patch/preset/content/doctor 在场、exports 可解析、client 模块表（require ↔ `dsh.client.inject` ↔ peers）、无安装脚本/凭据；手册 sha256、两次 npm pack 同 sha、无 symlink/setuid 条目（在场时）；**发布面自足：顶层 = 允许集、`lib/types` = `exports.types`、随包文本（含构建产物）零 dev 引用、README 用户段零开发命令** | keyless（`npm pack --dry-run --json`；需 lib 已构建——构建产物断言住这里，keyless 回归保持 fresh-clone 可跑） |
-| user-env.entry.mjs | 已有 bundle + 用户 overlay + session/凭据/workspace 的安装/卸载共存 | keyless（全局 dsh + 本地 tarball） |
-| profile-concurrency.entry.mjs | 两个 `dsh plugin add` + 两个 `remove` 同 profile 并发：至少一个成功、dump 可解析、最终无本包；不留双 bundle/坏 profile | keyless（全局 dsh + tarball） |
 | workspace-isolation.entry.mjs | B4 双实例：两套 home/profile/port/state/workspace 各起通道、各建会话；会话组绑定自己的 W、home/session 互斥、marker 互不可见 | keyless（真 web，不调模型；更慢，约两套 cold start） |
 | client-load.entry.mjs | 观察面真浏览器装配、页签与渐进面对账（`--seed <dir\|name>` = 从 tests/fixtures/client-load-home 自建 home，CI/干净机器用；磁盘参考选择 = client-load-reference.support.mjs；「研究配置」摘要相位 = client-load-config.support.mjs；终稿端到端相位 = client-load-final.support.mjs；主界面「方法库」相位断言 A′ 两列、详情进入访谈、表单检查与显式来源选择，零模型 prompt；失败留现场（png/html/console/meta + `disconnects` 计数），无窗口内交付目标 = exit 2 SKIP；主机不健康 = exit 2 NOT-RUN（预检；失败时连接死亡同判，判据 = lib/host-health；诊断逃生口 `DSH_CLIENT_LOAD_ALLOW_UNHEALTHY=1` 人工强制跑，失败仍 NOT-RUN） | keyless（浏览器） |
 | cockpit-locale.entry.mjs | 观察面英文真实 CSS 截断几何验证（S30，BUG-380）：主 tab 完整可读无 `scrollWidth > clientWidth` 截断；S29 单数计数及原 S1–S28 事实矩阵已下沉至 `tests/cockpit/client/cockpit-truth-matrix.spec.mjs` | keyless（真浏览器 + en locale overlay；先 `pnpm build`，构建过期 = exit 2） |
@@ -74,9 +70,8 @@
 | 失败面 | 资产 | 前置 |
 |---|---|---|
 | 包内容/导出/安装脚本/手册 sha | `pack.e2e`、`package-contract.spec`、`export-dist` | 需 lib；手册/tarball 在场 |
-| 已有用户环境（别的 bundle + overlay + session/凭据/workspace） | `user-env.entry` | 全局 dsh + tarball |
 | 双实例 W/H 隔离 | `workspace-isolation.entry` | 真 web；约两套 cold start |
-| 数据面零写入/secret/session 保留 | `data.entry` | 真 web + tarball |
+| 数据面零写入/secret/session 保留 | `data.entry`、`lifecycle.entry` | 真 web + tarball |
 
 ## run-gates/（run bundle 机械门与审计）
 
@@ -142,7 +137,7 @@
 | lib/analyze/stream-diagnostics-core.mjs | stream-diagnostics、stream-diagnostics.spec | 模型活动会话筛选（活动事件预筛后再按日志 mtime 取最近 N）+ 尝试时间线投影（assistant/message 计成功、assistant/attempt 计失败/无落面，终态三判 alive-or-idle/recovered/dead） |
 | lib/shared/run-state.mjs | bundle-sessions、cdp-ask.entry、hitl-answer、run-kickoff、run-state.spec、session-events、session-replay、watch-run | run 操作面状态谓词 |
 | lib/gates/run-source-node.mjs | evidence-audit、node-gate、run-context-node.spec、schema-scan | node:fs 的 RunSource 适配器：list/read/version；ENOENT → missing，其余 → unreadable；行窗口与 eof 语义对齐 vendor workspaceFiles |
-| lib/shared/env.mjs | clean-room、cdp-ask.entry、client-hitl.entry、client-load.entry、cockpit-locale.entry、data.entry、defaults-probe、discipline-probe、wave-execution-probe、doctor.e2e、entry-chain-probe、env-credentials.spec、install-shape.entry、l4-lite.e2e、lifecycle.entry、method-library-probe、pack.e2e、preset.e2e、product-boot.entry、profile-concurrency.entry、record-role-fixture、release.entry、rerun-triage-probe、run-accept.e2e、session-replay、snapshot-replay.entry、team-preflight.e2e、user-env.entry、workspace-isolation.entry | 子进程环境清洗（scrubbedEnv/withModelKey）与真模型档前置（requireCredentials/credentialsPresent——凭据卫生） |
+| lib/shared/env.mjs | clean-room、cdp-ask.entry、client-hitl.entry、client-load.entry、cockpit-locale.entry、data.entry、defaults-probe、discipline-probe、wave-execution-probe、doctor.e2e、entry-chain-probe、env-credentials.spec、l4-lite.e2e、lifecycle.entry、method-library-probe、pack.e2e、preset.e2e、product-boot.entry、record-role-fixture、release.entry、rerun-triage-probe、run-accept.e2e、session-replay、snapshot-replay.entry、team-preflight.e2e、workspace-isolation.entry | 子进程环境清洗（scrubbedEnv/withModelKey）与真模型档前置（requireCredentials/credentialsPresent——凭据卫生） |
 | lib/harness/playwright.mjs | client-hitl.entry、client-load.entry、cockpit-locale.entry、hitl-answer、product-boot.entry、session-replay、snapshot-replay.entry | Playwright 启停支撑 |
 | lib/harness/browser-cache.mjs | playwright、browser-cache.spec | 浏览器缓存目录判据（macOS/Linux/Windows 三态 + `PLAYWRIGHT_BROWSERS_PATH` 覆盖） |
 | lib/harness/host-health.mjs | client-load.entry、host-health.spec | 真浏览器冒烟的主机健康判据（freeMB / load-per-CPU）：预检与失败归因都把环境红归为 NOT-RUN（exit 2），不伪装产品红 |

@@ -120,7 +120,7 @@ pnpm test
 Install/first-screen checks (real install / browser; no model calls):
 
 ```sh
-node checks/smoke/install-shape.entry.mjs
+node checks/smoke/lifecycle.entry.mjs
 node checks/smoke/product-boot.entry.mjs
 ```
 

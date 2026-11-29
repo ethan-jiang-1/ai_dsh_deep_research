@@ -127,11 +127,11 @@ test('BUG-401 watchCoach 先 reject：清排队超时与 sending，30s 后不得
 // 负例留证 2026-11-28：BUG-480——未点「开始访谈」前修改表单，900ms 防抖静默发送 sendCoach；
 // 写盘期间也未阻断 manualEditPrompt；启动访谈返回 uncertain 时错误把 operationUnknown 写进顶部回执。
 // 红配方：去掉 manualEditPrompt 副作用里的 interviewStarted/sending 门禁或恢复 startInterview 写 operationUnknown。
-test('BUG-480 未启动访谈手改表单 >1000ms 零 sendCoach；访谈 uncertain 失败不写 operationUnknown 且可重试；保存期间不发 manualEditPrompt', async () => {
+test('BUG-480 未启动访谈手改表单 >1000ms 零 sendCoach；访谈 uncertain 失败不写 operationUnknown 且可重试；保存期间不发 manualEditPrompt', async (t) => {
   const sent = []
   let interviewAttempt = 0
   let holdSave = null
-  const { container, fireEvent, cleanup, act, waitFor, t } = await mountView({
+  const { container, fireEvent, cleanup, act, waitFor, t: tr } = await mountView({
     readLibrary: async () => ({ kind: 'ok', text: LIBRARY, path: 'method-library.md' }),
     ensureCoach: async () => ({ id: 'coach-480', reference: { ready: Promise.resolve(), release: () => {} } }),
     watchCoach: async (_id, signal, _onEvent, onReady) => {
@@ -151,43 +151,52 @@ test('BUG-480 未启动访谈手改表单 >1000ms 零 sendCoach；访谈 uncerta
   try {
     await waitFor(() => { if (!container.textContent?.includes('Alpha')) throw new Error('wait') })
     fireEvent.click(container.querySelector('[data-method-new]'))
-    await waitFor(() => { if (buttonWithText(container, t('startFromScratch')) === undefined) throw new Error('wait source') })
-    fireEvent.click(buttonWithText(container, t('startFromScratch')))
+    await waitFor(() => { if (buttonWithText(container, tr('startFromScratch')) === undefined) throw new Error('wait source') })
+    fireEvent.click(buttonWithText(container, tr('startFromScratch')))
     await waitFor(() => { if (container.querySelector('[data-method-coach-start]') === null) throw new Error('wait coach') })
 
-    // 未点开始访谈，切到检查表单并编辑名称与四字段，等待 1050ms：sendCoach 必须 0 次！
-    fireEvent.click(buttonWithText(container, t('formCheck')))
+    // 未点开始访谈，切到检查表单并编辑名称与四字段，用假时钟推进 1050ms：sendCoach 必须 0 次！
+    fireEvent.click(buttonWithText(container, tr('formCheck')))
     await waitFor(() => { if (container.querySelector('[data-field="name"] input') === null) throw new Error('wait form') })
+    t.mock.timers.enable({ apis: ['setTimeout'] })
     fireEvent.change(container.querySelector('[data-field="name"] input'), { target: { value: 'Beta' } })
     for (const key of ['source', 'verify', 'report', 'limit']) {
       fireEvent.change(container.querySelector(`[data-field="${key}"] textarea`), { target: { value: `val-${key}` } })
     }
-    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 1050)) })
+    await act(async () => { t.mock.timers.tick(1050); await Promise.resolve() })
+    t.mock.timers.reset()
+    await flushUi(act)
     assert.equal(sent.length, 0, `未启动访谈时修改表单不得静默发送 sendCoach（实发 ${sent.length} 次）`)
 
     // 切回访谈点开始访谈：第 1 次 uncertain 失败，不得写 operationUnknown 且按钮可重试；第 2 次成功。
-    fireEvent.click(buttonWithText(container, t('interview')))
+    fireEvent.click(buttonWithText(container, tr('interview')))
     const startBtn = () => container.querySelector('[data-method-coach-start]')
     fireEvent.click(startBtn())
     await waitFor(() => { if (!container.textContent?.includes('blip')) throw new Error('wait blip') })
     assert.equal(startBtn().disabled, false, '访谈启动 uncertain 失败后按钮必须保持可重试')
-    assert.doesNotMatch(container.textContent ?? '', new RegExp(t('operationUnknown').slice(0, 8)), '不得展示写盘 operationUnknown')
+    assert.doesNotMatch(container.textContent ?? '', new RegExp(tr('operationUnknown').slice(0, 8)), '不得展示写盘 operationUnknown')
 
     fireEvent.click(startBtn())
-    await waitFor(() => { if (startBtn().textContent !== t('interviewStarted')) throw new Error('wait started') })
+    await waitFor(() => { if (startBtn().textContent !== tr('interviewStarted')) throw new Error('wait started') })
     const sentAfterStart = sent.length
 
-    // 访谈开始后改表单，在 900ms 内立刻点保存：保存中不得夹带 manualEditPrompt！
-    fireEvent.click(buttonWithText(container, t('formCheck')))
+    // 访谈开始后改表单，在 900ms 内立刻点保存：假时钟推进 1050ms，保存中不得夹带 manualEditPrompt！
+    fireEvent.click(buttonWithText(container, tr('formCheck')))
     await waitFor(() => { if (container.querySelector('[data-field="source"] textarea') === null) throw new Error('wait form2') })
+    t.mock.timers.enable({ apis: ['setTimeout'] })
     fireEvent.change(container.querySelector('[data-field="source"] textarea'), { target: { value: 'updated-source' } })
-    fireEvent.click(buttonWithText(container, t('save')))
-    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 1050)) })
+    fireEvent.click(buttonWithText(container, tr('save')))
+    // 先放行 save() 内的 pre-write readLibrary + hash 微任务进入 sending=true，再推进 1050ms 防抖窗
+    for (let i = 0; i < 6; i += 1) await act(async () => { await Promise.resolve() })
+    await act(async () => { t.mock.timers.tick(1050); await Promise.resolve() })
+    t.mock.timers.reset()
+    await flushUi(act)
     const extraSent = sent.slice(sentAfterStart)
     const spuriousManual = extraSent.filter((msg) => !msg.includes('method_library_upsert'))
     assert.deepEqual(spuriousManual, [], '写盘期间不得发送 manualEditPrompt')
     holdSave?.({ ok: false, detail: 'cleanup' })
   } finally {
+    t.mock.timers.reset()
     cleanup()
   }
 })
