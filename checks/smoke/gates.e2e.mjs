@@ -150,7 +150,7 @@ function createPool(dirs) {
 
 function runVerify(dir) {
   // 异步 spawn + 有界并发：案例彼此独立（各自独占一份 fixture）。
-  return new Promise((resolve) => {
+  return new Promise((done) => {
     const child = spawn(process.execPath, [join(dir, VERIFY_REL)], { cwd: dir, stdio: ['ignore', 'pipe', 'pipe'] });
     let out = '';
     // UTF-8 边界：管道 chunk 会落在多字节字符中间——不 setEncoding 时 `String(chunk)` 把汉字撕成
@@ -161,7 +161,7 @@ function runVerify(dir) {
     child.stderr.setEncoding('utf8');
     child.stdout.on('data', (chunk) => { out += chunk; });
     child.stderr.on('data', (chunk) => { out += chunk; });
-    child.on('close', (status) => resolve({ status, out }));
+    child.on('close', (status) => done({ status, out }));
   });
 }
 

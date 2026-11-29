@@ -44,14 +44,17 @@ import { fileURLToPath } from 'node:url';
 import { presetRoles } from '../../checks/lib/shared/roles.mjs';
 import { assertVendorArtifacts, ARTIFACT_REMEDY } from '../../checks/lib/harness/vendor-artifacts.mjs';
 import { cleanupBootedProbe, prepareProbePort } from '../../checks/lib/harness/port-reclaim.mjs';
+import { digestEvalParts, finalizeProbeRunSummary, parseProbeRunOptions, resolvePackGitSha, runMultiTrialProbe } from '../../checks/lib/probes/probe-runs.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
-const OVERLAY = join(ROOT, 'tools', 'record', 'research.overlay.yml');
 const arg = (name, fallback) => {
   const i = process.argv.indexOf(`--${name}`);
   return i === -1 ? fallback : process.argv[i + 1];
 };
 let PORT = Number(arg('port', '3104'));
+let runOpts;
+try { runOpts = parseProbeRunOptions(process.argv); }
+catch (err) { console.error(`discipline-probe: ${err.message}`); process.exit(2); }
 const BOOT_TIMEOUT_MS = 120_000;
 const TURN_TIMEOUT_MS = 120_000;
 const POLL_MS = 3_000;
@@ -158,42 +161,60 @@ if (ACTIVE.length === 0) {
 
 const SMOKE_CWD = ROOT; // 仓根：场景指令要 read 技能正本（packages/ 相对路径可达；同 entry-chain-probe）
 const ARCHIVE = join(ROOT, 'runtime', 'smoke-workspace', 'discipline-probe-last.md');
-const failures = [];
-const archive = [`# discipline-probe 留档（${new Date().toISOString()}）——机械断言只证结构不证语义，全文供人工复核`, ''];
-const check = (label, fn) => fn().then(
-  (line) => {
-    console.log(`  PASS ${label}`);
-    archive.push(`## ${label}`, '', '```', String(line).slice(0, 4000), '```', '');
-  },
-  (error) => { failures.push(`${label}: ${error.message}`); console.log(`  FAIL ${label}: ${error.message}`); },
-);
+const OVERLAY = join(ROOT, 'tools', 'record', 'research.overlay.yml');
 
-PORT = await prepareProbePort(PORT, { label: 'discipline-probe' });
-const booted = await boot();
-const { token } = booted;
-try {
-  const base = `http://127.0.0.1:${String(PORT)}`;
-  const cookie = await authenticate(base, token);
-  for (const s of ACTIVE) {
-    await check(`${s.id}（${s.title}）`, async () => {
-      const created = await rpc(base, cookie, 'session/create', { request: { cwd: SMOKE_CWD, agentPreset: s.role } });
-      const sessionId = created?.id ?? created?.sessionId;
-      if (typeof sessionId !== 'string') throw new Error('无会话 id');
-      await rpc(base, cookie, 'session/prompt', {
-        request: { requestId: randomUUID(), sessionId, mode: 'queue', content: [{ type: 'text', text: s.text }] },
+async function runSingleTrial(runIndex) {
+  const failures = [];
+  const archive = [`# discipline-probe 留档（run ${runIndex} @ ${new Date().toISOString()}）——机械断言只证结构不证语义，全文供人工复核`, ''];
+  const check = (label, fn) => fn().then(
+    (line) => {
+      console.log(`  [run ${runIndex}] PASS ${label}`);
+      archive.push(`## ${label}`, '', '```', String(line).slice(0, 4000), '```', '');
+    },
+    (error) => { failures.push(`${label}: ${error.message}`); console.log(`  [run ${runIndex}] FAIL ${label}: ${error.message}`); },
+  );
+
+  PORT = await prepareProbePort(PORT, { label: `discipline-probe#r${runIndex}` });
+  const booted = await boot();
+  const { token } = booted;
+  try {
+    const base = `http://127.0.0.1:${String(PORT)}`;
+    const cookie = await authenticate(base, token);
+    for (const s of ACTIVE) {
+      await check(`${s.id}（${s.title}）`, async () => {
+        const created = await rpc(base, cookie, 'session/create', { request: { cwd: SMOKE_CWD, agentPreset: s.role } });
+        const sessionId = created?.id ?? created?.sessionId;
+        if (typeof sessionId !== 'string') throw new Error('无会话 id');
+        await rpc(base, cookie, 'session/prompt', {
+          request: { requestId: randomUUID(), sessionId, mode: 'queue', content: [{ type: 'text', text: s.text }] },
+        });
+        return waitFor(sessionId, `${s.id} 行为标记`, (line) =>
+          line.includes('"assistant/message"') && s.assert(line));
       });
-      return waitFor(sessionId, `${s.id} 行为标记`, (line) =>
-        line.includes('"assistant/message"') && s.assert(line));
-    });
+    }
+  } finally {
+    await cleanupBootedProbe(booted, PORT);
   }
-} finally {
-  // 端口自持有（BUG-136）：整组 SIGKILL + 按端口收割孤儿。
-  await cleanupBootedProbe(booted, PORT);
+  mkdirSync(dirname(ARCHIVE), { recursive: true });
+  writeFileSync(ARCHIVE, archive.join('\n'));
+  return { pass: failures.length === 0, failures };
 }
 
-mkdirSync(dirname(ARCHIVE), { recursive: true });
-writeFileSync(ARCHIVE, archive.join('\n'));
-console.log(failures.length === 0
-  ? `\ndiscipline-probe: ALL PASS（${ACTIVE.length} 场景行为标记：${ACTIVE.map((s) => s.id).join(' / ')}；留档 ${ARCHIVE}）`
-  : `\ndiscipline-probe: ${failures.length} FAILURE(S)\n${failures.join('\n')}\n（留档 ${ARCHIVE}）`);
-process.exit(failures.length === 0 ? 0 : 1);
+const summary = await runMultiTrialProbe({
+  probeName: 'discipline-probe',
+  runs: runOpts.runs,
+  triplet: {
+    model_snapshot_id: process.env.DEEPSEEK_MODEL ?? 'deepseek-official',
+    pack_git_sha: resolvePackGitSha(ROOT),
+    eval_set_sha: digestEvalParts(ACTIVE.map((s) => `${s.id}:${s.text}`)),
+  },
+  executeTrial: runSingleTrial,
+});
+finalizeProbeRunSummary(summary, {
+  ...runOpts,
+  defaultJsonPath: join(ROOT, 'runtime', 'smoke-workspace', 'discipline-probe-runs.json'),
+});
+console.log(summary.allPassed
+  ? `\ndiscipline-probe: ALL PASS（${ACTIVE.length} 场景 × ${summary.n} runs；留档 ${ARCHIVE}）`
+  : `\ndiscipline-probe: ${summary.n - summary.c}/${summary.n} RUN FAILURE(S)（留档 ${ARCHIVE}）`);
+process.exit(summary.allPassed ? 0 : 1);

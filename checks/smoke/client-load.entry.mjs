@@ -387,7 +387,7 @@ try {
                 const scroller = root === null || root === undefined
                   ? null
                   : [...root.children].find((c) => getComputedStyle(c).overflowY === 'auto')
-                if (scroller == null) return { ok: false, why: 'no scroller' }
+                if (scroller === null || scroller === undefined) return { ok: false, why: 'no scroller' }
                 const overflows = scroller.scrollHeight > scroller.clientHeight + 4
                 scroller.scrollTop = 200
                 return { ok: overflows && scroller.scrollTop > 0, why: `sh=${scroller.scrollHeight} ch=${scroller.clientHeight} top=${scroller.scrollTop}` }
@@ -520,7 +520,7 @@ try {
 }
 
 const connectionDeath = httpFailures.some((f) => f.status === 'failed' && /ERR_CONNECTION_REFUSED|ERR_INCOMPLETE_CHUNKED_ENCODING/.test(String(f.error ?? '')))
-const pageLost = (() => { try { return page !== null && /^chrome-error:/.test(page.url()) } catch { return false } })()
+const pageLost = (() => { try { return page !== null && page.url().startsWith('chrome-error:') } catch { return false } })()
 const hostNotRun = isHostUnhealthyVerdict({ hasFailures: failures.length > 0, hostHealth: lastHostHealth, connectionDeath, pageLost })
 
 if (failures.length === 0) {

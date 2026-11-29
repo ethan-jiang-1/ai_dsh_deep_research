@@ -227,7 +227,7 @@ export function depthsOfText(text) {
   const tokens = [...new Set([...span.matchAll(/L[0-3]/gi)].map((match) => match[0].toUpperCase()))]
   if (tokens.length === 0) return null
   if (tokens.length === 1) return new Set(tokens)
-  if (tokens.length === 2 && !/[\/、,，]/.test(span) && /[–-]/.test(span)) {
+  if (tokens.length === 2 && !/[/、,，]/.test(span) && /[–-]/.test(span)) {
     const [start, end] = tokens.map((token) => DEPTHS.indexOf(token)).sort((a, b) => a - b)
     return new Set(DEPTHS.slice(start, end + 1))
   }

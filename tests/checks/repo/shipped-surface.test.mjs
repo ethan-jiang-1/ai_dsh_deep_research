@@ -120,6 +120,8 @@ test('dev 引用判据的边界：前缀归一、裸根、反斜杠、开发实�
   assert.deepEqual(refs('release notes/registry 与 changelog 不是路径'), [])
   assert.deepEqual(refs('见 https://example.com/docs/contracts/data-model.md 与 https://github.com/x/y/blob/master/_dist/manual.md'), [],
     '绝对 URL 是外部导航，不按包内路径判')
+  assert.deepEqual(refs("ctx.on('tools/post-execute', cb)"), [], 'DSH 工具事件名不是仓内 tools/ 路径')
+  assert.equal(refs('see tools/release/export-dist.mjs')[0], 'tools/release/export-dist.mjs')
   assert.equal(refs('正本 = docs/contracts/data-model.md')[0], 'docs/contracts/data-model.md')
 })
 
@@ -133,7 +135,7 @@ test('单一事实源派生：runtimeJsPathsOf / packSpecifiersOf / insertedRowI
   const jsPaths = runtimeJsPathsOf(pkg)
   assert.deepEqual(jsPaths, [
     'lib/client.js', 'lib/content.js', 'lib/defaults.js', 'lib/fetch-fallback.js',
-    'lib/index.js', 'lib/method-library-tool.js', 'lib/startup.js',
+    'lib/guards.js', 'lib/index.js', 'lib/method-library-tool.js', 'lib/startup.js',
   ])
   const yamlTexts = (pkg.dsh?.bundle?.patch ?? []).map((rel) => readFileSync(join(PACK, rel), 'utf8'))
   const specs = packSpecifiersOf(yamlTexts)
@@ -142,18 +144,19 @@ test('单一事实源派生：runtimeJsPathsOf / packSpecifiersOf / insertedRowI
     'dsh-deep-research-pack/content',
     'dsh-deep-research-pack/defaults',
     'dsh-deep-research-pack/fetch-fallback',
+    'dsh-deep-research-pack/guards',
     'dsh-deep-research-pack/method-library-tool',
     'dsh-deep-research-pack/startup',
   ])
   const targets = displayMetaTargetsOf(specs, pkg)
-  assert.equal(targets.length, 6)
+  assert.equal(targets.length, 7)
   for (const t of targets) {
     assert.ok(pkg.files.includes(t.filesGlob), `files 缺 ${t.filesGlob}`)
     assert.ok(Object.hasOwn(pkg.exports, t.localeKey), `exports 缺 ${t.localeKey}`)
     assert.ok(Object.hasOwn(pkg.exports, t.iconKey), `exports 缺 ${t.iconKey}`)
   }
   const inserted = insertedRowIdsOf(yamlTexts)
-  assert.equal(inserted.length, 13, `预期 13 条新增行（5 preset + 2 worker + 6 bundle insert），实得 ${inserted.join(', ')}`)
+  assert.equal(inserted.length, 14, `预期 14 条新增行（5 preset + 2 worker + 7 bundle insert），实得 ${inserted.join(', ')}`)
   for (const id of ['preset-lead', 'preset-method-editor', 'preset-research-worker', 'preset-research-wave', 'research-defaults']) {
     assert.ok(inserted.includes(id), `insertedRowIdsOf 缺 ${id}`)
   }

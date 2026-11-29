@@ -59,6 +59,9 @@
     "lib/types/content/index.d.ts",
     "lib/types/startup/index.d.ts",
     "lib/types/defaults/index.d.ts",
+    "lib/types/guards/index.d.ts",
+    "lib/types/guards/policy.d.ts",
+    "locale-guards/**",
     "icon.svg",
     "scripts/**"
   ],
@@ -175,7 +178,13 @@
       "default": "./lib/defaults.js"
     },
     "./defaults/icon": "./icon.svg",
-    "./defaults/locale/*.json": "./locale-defaults/*.json"
+    "./defaults/locale/*.json": "./locale-defaults/*.json",
+    "./guards": {
+      "types": "./lib/types/guards/index.d.ts",
+      "default": "./lib/guards.js"
+    },
+    "./guards/icon": "./icon.svg",
+    "./guards/locale/*.json": "./locale-guards/*.json"
   },
   "scripts": {
     "build": "node -e \"require('node:fs').rmSync('lib', { recursive: true, force: true })\" && tsc -b . && tsdown",

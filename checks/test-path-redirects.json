@@ -3580,6 +3580,16 @@
       "from": "checks/smoke/data.entry.mjs",
       "to": "checks/smoke/lifecycle.entry.mjs",
       "reason": "2026-11-29 D60 第三轮收官：T5 包目录零写入/假 token 零泄漏/卸载保留用户文件并入 nightly lifecycle.entry，退役重复 slow data.entry"
+    },
+    {
+      "from": "tests/checks/repo/smoke-identifiers.test.mjs",
+      "to": "tests/checks/repo/scripts-typecheck.test.mjs",
+      "reason": "2026-11-29 R4 减法合并：复用同一 TS Compiler 解析 closures，将 BUG-051 smoke 未声明标识符守卫并入 scripts-typecheck.test.mjs"
+    },
+    {
+      "from": "tests/checks/repo/release-copies.test.mjs",
+      "to": "tests/checks/repo/install-copies.test.mjs",
+      "reason": "2026-11-29 R4 减法合并：消除对相同 5 份安装文档的双重读盘，合并发布版本口径校验进 install-copies.test.mjs"
     }
   ]
 }

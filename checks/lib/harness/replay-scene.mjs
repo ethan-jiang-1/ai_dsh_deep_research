@@ -115,10 +115,13 @@ export function loadReplayScene(sceneDir, roles, { only } = {}) {
   const ids = manifest.cases.map((item) => item?.id);
   if (new Set(ids).size !== ids.length) fail('duplicate case id');
   if (ids.length !== roleFace.length || ids.some((id) => !roleFace.includes(id))) fail('cases must match roleFace exactly');
+  if (!manifest.cases.some((item) => item?.renderExpected !== undefined)) {
+    fail('cases must include at least one renderExpected golden file')
+  }
   const cases = manifest.cases.map((item) => {
     if (item.preset !== item.id) fail(`case ${item.id} preset must match its role`);
     text(item.fixture, `case ${item.id} fixture`);
-    if (item.id === 'lead' || item.renderExpected !== undefined) text(item.renderExpected, `case ${item.id} renderExpected`);
+    if (item.renderExpected !== undefined) text(item.renderExpected, `case ${item.id} renderExpected`);
     if (!item.source || typeof item.source !== 'object' || Array.isArray(item.source)) fail(`case ${item.id} source must contain recording provenance`);
     for (const [field, kind] of [['codeAnchor', 'hex'], ['vendor', 'hex'], ['recordedAt', 'date'], ['recording', 'text']]) {
       if (kind === 'text') text(item.source[field], `case ${item.id} source.${field}`);

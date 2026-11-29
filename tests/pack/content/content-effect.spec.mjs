@@ -1,66 +1,72 @@
-// content-effect.spec.mjs — 内容注入行把注册挂进 ctx.effect（2026-11-03 审计 D7-3）。
-//
-// 背景：`src/content` 的 apply 直接调用 `systemPrompt.variable()` / `context()`，返回值被丢弃——
-// vendor 合同「registrations are effects」要求注册可随 fiber/HMR 回收；否则重复 apply 会重复
-// 注入同一段 runtime context，且 `--dump-config` 之外没有回收面。
-import { test } from 'node:test';
-import assert from 'node:assert/strict';
-import { apply } from '../../../packages/deep-research-pack/src/content/index.ts';
+// content-effect.spec.mjs — 内容注入行挂载真实 DSH Cordis Context（D60 / R4 从手写 fake ctx 升级为真原语）。
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { Context } from '../../../vendor/dsh/vendor/cordis/src/index.ts'
+import { apply } from '../../../packages/deep-research-pack/src/content/index.ts'
 
-test('content.apply：variable/context 注册经 ctx.effect 挂载，返回 disposer', () => {
-  const calls = [];
-  const disposers = [];
-  const ctx = {
-    effect(fn) {
-      calls.push('effect');
-      const dispose = fn();
-      if (typeof dispose === 'function') disposers.push(dispose);
-      return dispose;
+function mountContentHarness() {
+  const ctx = new Context()
+  const vars = new Map()
+  const contexts = new Map()
+  const events = []
+  ctx.provide('logger', { warn: () => {}, info: () => {} })
+  ctx.provide('systemPrompt', {
+    variable(name, fn) {
+      vars.set(name, fn)
+      events.push(`add:var:${name}`)
+      return () => {
+        vars.delete(name)
+        events.push(`dispose:var:${name}`)
+      }
     },
-    logger: { warn() {}, info() {} },
-    systemPrompt: {
-      variable(name) {
-        calls.push(`variable:${name}`);
-        return () => calls.push(`dispose:variable:${name}`);
-      },
-      context(input) {
-        calls.push(`context:${input.name}`);
-        return () => calls.push(`dispose:${input.name}`);
-      },
+    context(input) {
+      contexts.set(input.name, input.text)
+      events.push(`add:ctx:${input.name}`)
+      return () => {
+        contexts.delete(input.name)
+        events.push(`dispose:ctx:${input.name}`)
+      }
     },
-  };
-  apply(ctx, { packRoot: '/fixture/pack', manual: '# Research manual\n' });
-  assert.ok(calls.includes('effect'), 'apply 没有走 ctx.effect——注册不可回收');
-  assert.ok(calls.includes('variable:research_pack_root'), 'variable 未注册');
-  assert.ok(calls.includes('context:research:manual'), 'manual context 未注册');
-  assert.equal(disposers.length, 1, '注册的 disposer 未交给 effect 作用域');
-  disposers[0]();
-  assert.ok(calls.includes('dispose:research:manual'), 'context disposer 未接通');
-  assert.ok(calls.includes('dispose:variable:research_pack_root'), 'variable disposer 未接通——HMR 重名注册会抛');
-});
+  })
+  return { ctx, vars, contexts, events }
+}
 
-// 负例留证 2026-11-21：BUG-349——嵌套沙箱时 runtime context 必须明确写「脚本层不可用」；
-// 非嵌套保持原文（不误伤正常环境）。反证：删掉 capabilityNote 接线 → 本例如期红。
-test('嵌套沙箱：runtime context 追加脚本层不可用提示', () => {
-  const contextTexts = []
-  const ctx = {
-    effect(fn) { return fn() },
-    logger: { warn() {}, info() {} },
-    systemPrompt: {
-      variable() { return () => {} },
-      context(input) { contextTexts.push(input.text); return () => {} },
-    },
+test('content.apply：真实 Cordis fiber.dispose() 完整回收 variable 与 context（HMR 零泄漏）', async () => {
+  const { ctx, vars, contexts, events } = mountContentHarness()
+  try {
+    const fork = ctx.plugin({ apply }, { packRoot: '/fixture/pack', manual: '# Research manual\n' })
+    await fork.await()
+    assert.equal(vars.has('research_pack_root'), true, 'variable 未挂载')
+    assert.equal(contexts.has('research:manual'), true, 'manual context 未挂载')
+
+    await fork.dispose()
+    assert.equal(vars.size, 0, 'dispose 后 variable 残留——HMR 重载会冲突')
+    assert.equal(contexts.size, 0, 'dispose 后 context 残留——HMR 会重复注入')
+    assert.ok(events.includes('dispose:var:research_pack_root'))
+    assert.ok(events.includes('dispose:ctx:research:manual'))
+  } finally {
+    await ctx.fiber.dispose()
   }
+})
+
+test('嵌套沙箱：runtime context 追加脚本层不可用提示（真 Cordis fiber 对比）', async () => {
+  const { ctx, contexts } = mountContentHarness()
   const previous = process.env.DSH_SANDBOX_UNAVAILABLE
   try {
     delete process.env.DSH_SANDBOX_UNAVAILABLE
-    apply(ctx, { packRoot: '/fixture/pack', manual: '# Manual\n' })
-    assert.equal(contextTexts[0].includes('脚本层沙箱不可用'), false, '非嵌套环境不得出现降级提示')
+    const f1 = ctx.plugin({ apply }, { packRoot: '/fixture/pack', manual: '# Manual\n' })
+    await f1.await()
+    assert.equal(contexts.get('research:manual')?.includes('脚本层沙箱不可用'), false)
+    await f1.dispose()
+
     process.env.DSH_SANDBOX_UNAVAILABLE = '1'
-    apply(ctx, { packRoot: '/fixture/pack', manual: '# Manual\n' })
-    assert.equal(contextTexts[1].includes('脚本层沙箱不可用'), true, '嵌套环境必须显式提示')
+    const f2 = ctx.plugin({ apply }, { packRoot: '/fixture/pack', manual: '# Manual\n' })
+    await f2.await()
+    assert.equal(contexts.get('research:manual')?.includes('脚本层沙箱不可用'), true)
+    await f2.dispose()
   } finally {
     if (previous === undefined) delete process.env.DSH_SANDBOX_UNAVAILABLE
     else process.env.DSH_SANDBOX_UNAVAILABLE = previous
+    await ctx.fiber.dispose()
   }
 })

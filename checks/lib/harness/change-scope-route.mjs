@@ -1,0 +1,238 @@
+// change-scope-route.mjs — pre-commit 按暂存改动面路由 verify 门禁与 node:test 最小覆盖集合（灵感来自 vendor/dsh/scripts/change-scope.ts）。
+// 目标：本地常规提交压到 <15s（跳过两项数十秒级的全仓 TS Compiler 扫描：scripts-typecheck（含 BUG-051 smoke 标识符检查）/ semantic-guardrails，
+// 这些全量重检与 tsc 类型检查由 Push CI 兜底），同时绝不绕过安全/卫生/暂存配对守卫。
+
+export const ALWAYS_VERIFY_GATES = [
+  'secrets-untracked',
+  'host-paths',
+  'no-wide-suppress',
+  'staged-change-pairing',
+  'hooks-active',
+  'test-placement',
+  'guard-red-record',
+];
+
+const DOC_GATES = [
+  'md-utf8-newline',
+  'md-links',
+  'md-anchors',
+  'doc-paths',
+  'doc-drefs',
+  'archived-note-pointer',
+  'count-free',
+  'doc-now-only',
+  'doc-budgets',
+  'surface-claims',
+  'docs-reference-fresh',
+  'entry-chain',
+  'call-surface',
+];
+
+const NOTE_GATES = [
+  'note-tree',
+  'note-format',
+  'note-status',
+  'note-graduation-rewrite',
+  'dev-skill-format',
+  'proposed-pointer-live',
+];
+
+const PACK_GATES = [
+  'preset-structure',
+  'pack-bundle-compat',
+  'client-half',
+  'row-deps',
+  'pack-contract-sync',
+  'role-list-sync',
+  'client-keys',
+  'client-effect-wrap',
+  'pack-lint',
+  'client-tokens',
+  'cockpit-doc-registry',
+  'run-context-single-source',
+  'pack-manifest',
+  'market-index',
+  'readme-shape',
+  'release-vocab',
+  'content-shape',
+  'overlay-fresh',
+  'release-version',
+  'dist-manual-version',
+];
+
+const REPO_TOOL_GATES = [
+  'pack-lint',
+  'repo-conventions',
+  'probe-registry',
+  'gate-ledger-sync',
+  'dev-parity',
+  'port-exclusive',
+  'call-surface',
+  'docs-reference-fresh',
+];
+
+/** 重型全仓 ts.createProgram 守卫（单件 26–42s），留给全量 pnpm test 与 Push CI。 */
+export const HEAVY_TYPECHECKER_TESTS = new Set([
+  'tests/checks/repo/scripts-typecheck.test.mjs',
+  'tests/checks/repo/semantic-guardrails.test.mjs',
+]);
+
+const BASE_SANITY_TESTS = [
+  'tests/checks/repo/wide-suppress.test.mjs',
+  'tests/checks/test-infra/run-silent-core.test.mjs',
+  'tests/checks/harness/change-scope-route.test.mjs',
+];
+
+/** @type {ReadonlyArray<readonly [string, readonly string[]]>} */
+const FIXTURE_ROUTE_MAP = [
+  ['tests/fixtures/escape-ledger/', ['tests/checks/repo/escape-ledger.test.mjs']],
+  ['tests/fixtures/agent-eval/', ['tests/run/probes/agent-eval.spec.mjs', 'tests/run/analyze/first-attempt.spec.mjs']],
+  ['tests/fixtures/critic-calibration/', ['tests/run/probes/judge-calibration.spec.mjs']],
+  ['tests/fixtures/asset-ledger/', ['tests/checks/test-infra/asset-ledger.test.mjs']],
+  ['tests/fixtures/guard-ledger/', ['tests/checks/test-infra/guard-ledger.test.mjs']],
+  ['tests/fixtures/shipped/', ['tests/checks/repo/shipped-surface.test.mjs', 'tests/pack/contract/package-contract.spec.mjs']],
+  ['tests/fixtures/skill-golden/', ['tests/checks/shared/skill-golden.test.mjs']],
+];
+
+/**
+ * 依据 staged 路径列表规划本地 pre-commit 的最小完备门禁与测试集。
+ * @param {string[]} stagedFiles
+ * @param {{ existingFiles?: Set<string> }} [opts]
+ */
+export function routePreCommitScope(stagedFiles, opts = {}) {
+  const existing = opts.existingFiles ?? null;
+  const files = stagedFiles.map((f) => f.trim().replaceAll('\\', '/')).filter(Boolean);
+  const gates = new Set(ALWAYS_VERIFY_GATES);
+  const tests = new Set();
+
+  let hasDoc = false;
+  let hasNoteOrSkill = false;
+  let hasBacklog = false;
+  let hasPack = false;
+  let hasPackClient = false;
+  let hasPackContent = false;
+  let hasPackCode = false;
+  let hasPackGuards = false;
+  let hasChecksOrTools = false;
+  let hasCiOrRoot = false;
+  let hasWriteBoundary = false;
+  let hasTests = false;
+
+  for (const f of files) {
+    if (f.endsWith('.md')) hasDoc = true;
+    if (f.startsWith('docs/')) hasDoc = true;
+    if (f.startsWith('notes/') || f.startsWith('.agents/skills/')) { hasDoc = true; hasNoteOrSkill = true; }
+    if (f.startsWith('_backlog/')) { hasDoc = true; hasBacklog = true; }
+    if (
+      f === 'tools/hooks/pre-commit'
+      || f === 'tools/hooks/write-boundary-check.mjs'
+      || f === 'checks/lib/harness/write-boundary.mjs'
+    ) {
+      hasWriteBoundary = true;
+    }
+    if (f.startsWith('packages/deep-research-pack/')) {
+      hasPack = true;
+      if (f.startsWith('packages/deep-research-pack/src/client/')) hasPackClient = true;
+      else if (f.startsWith('packages/deep-research-pack/src/guards/')) hasPackGuards = true;
+      else if (f.startsWith('packages/deep-research-pack/presets/') || f.startsWith('packages/deep-research-pack/content/')) hasPackContent = true;
+      else hasPackCode = true;
+    }
+    if (f.startsWith('checks/') || f.startsWith('tools/') || f.startsWith('probes/')) {
+      hasChecksOrTools = true;
+    }
+    if (f.startsWith('.github/') || f === 'package.json' || f === '.oxlintrc.json' || /^tsconfig.*\.json$/.test(f)) {
+      hasCiOrRoot = true;
+    }
+    if (f.startsWith('tests/fixtures/')) {
+      for (const [prefix, mapped] of FIXTURE_ROUTE_MAP) {
+        if (f.startsWith(prefix)) {
+          for (const t of mapped) tests.add(t);
+        }
+      }
+    }
+    if (f.startsWith('tests/') && /\.(?:spec|test)\.mjs$/.test(f)) {
+      hasTests = true;
+      if (!HEAVY_TYPECHECKER_TESTS.has(f) && (!existing || existing.has(f))) {
+        tests.add(f);
+      }
+    }
+  }
+
+  if (hasDoc) {
+    for (const g of DOC_GATES) gates.add(g);
+    tests.add('tests/checks/repo/docs-consistency.test.mjs');
+    tests.add('tests/checks/repo/navigability-contract.test.mjs');
+    tests.add('tests/checks/repo/docs-reference.test.mjs');
+  }
+  if (hasNoteOrSkill) {
+    for (const g of NOTE_GATES) gates.add(g);
+    tests.add('tests/checks/repo/note-scan.test.mjs');
+  }
+  if (hasBacklog) {
+    gates.add('backlog-liveness');
+    tests.add('tests/checks/repo/backlog-liveness.test.mjs');
+  }
+  if (hasPack) {
+    for (const g of PACK_GATES) gates.add(g);
+    if (hasPackClient) {
+      tests.add('tests/cockpit/client/*.spec.mjs');
+      tests.add('tests/checks/test-infra/client-surface.test.mjs');
+      tests.add('tests/checks/repo/client-file-size.test.mjs');
+    }
+    if (hasPackContent) {
+      tests.add('tests/pack/content/*.spec.mjs');
+      tests.add('tests/contracts/methodology-mapping.spec.mjs');
+    }
+    if (hasPackGuards) {
+      tests.add('tests/pack/contract/*.spec.mjs');
+      tests.add('tests/pack/guards/*.spec.mjs');
+    }
+    if (hasPackCode) {
+      tests.add('tests/cockpit/lib/**/*.spec.mjs');
+      tests.add('tests/pack/contract/*.spec.mjs');
+      tests.add('tests/pack/startup/*.spec.mjs');
+      tests.add('tests/pack/defaults/*.spec.mjs');
+      tests.add('tests/pack/fetch-fallback/*.spec.mjs');
+    }
+  }
+  if (hasChecksOrTools) {
+    for (const g of REPO_TOOL_GATES) gates.add(g);
+    tests.add('tests/checks/repo/wide-suppress.test.mjs');
+    tests.add('tests/checks/test-infra/run-silent-core.test.mjs');
+    tests.add('tests/checks/harness/change-scope-route.test.mjs');
+    tests.add('tests/checks/harness/verify-gates.test.mjs');
+    tests.add('tests/checks/repo/script-file-size.test.mjs');
+    tests.add('tests/checks/repo/navigability-contract.test.mjs');
+  }
+  if (hasCiOrRoot) {
+    for (const g of DOC_GATES) gates.add(g);
+    gates.add('pack-lint');
+    gates.add('gate-ledger-sync');
+    gates.add('pin-agreement');
+    tests.add('tests/checks/test-infra/ci-workflow.test.mjs');
+    tests.add('tests/checks/test-infra/ci-jobs.test.mjs');
+    tests.add('tests/checks/repo/docs-reference.test.mjs');
+  }
+  if (hasWriteBoundary) {
+    tests.add('tests/checks/harness/write-boundary.test.mjs');
+  }
+  if (hasTests) {
+    tests.add('tests/checks/repo/test-placement.test.mjs');
+  }
+
+  const needBaseSanity = tests.size === 0 || hasChecksOrTools;
+  if (needBaseSanity) {
+    for (const base of BASE_SANITY_TESTS) tests.add(base);
+  }
+
+  const mode = files.length === 0
+    ? 'empty'
+    : (hasDoc && !hasPack && !hasChecksOrTools && !hasCiOrRoot && !hasTests ? 'docs-only' : 'scoped');
+
+  return {
+    mode,
+    stagedCount: files.length,
+    verifyGates: [...gates],
+    testPatterns: [...tests],
+  };
+}

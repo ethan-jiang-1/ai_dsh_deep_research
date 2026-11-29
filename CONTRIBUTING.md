@@ -16,7 +16,7 @@ in this repository uses the isolated `deep-research` profile, `research-workspac
 
 ## Development charter
 
-Three principles govern product and mechanism choices (user-set 2026-09-27):
+Four principles govern extension and mechanism choices:
 
 1. **Follow DSH, do not invent.** The pinned `vendor/dsh` source is the mechanism authority
    (read-only). Prefer an existing DSH carrier; a self-built mechanism needs evidence that no
@@ -27,6 +27,11 @@ Three principles govern product and mechanism choices (user-set 2026-09-27):
 3. **Layered review.** Mechanical gates, provenance audits, predicate probes, and adversarial
    self-review are done autonomously; only non-delegable judgments (human experience, direction
    trade-offs) go to the user at stage boundaries. Review is the last resort, not a routine step.
+4. **Evaluation-driven & asset metabolism (`Stress-test & Strip`).** Back non-deterministic behavior
+   changes with multi-trial `pass^k`, zero collateral damage (`Mb = 0`), Judge calibration metrics,
+   and denominator-backed escape rates; on every model or vendor pin bump, prune redundant static
+   guards and migrate low-leverage `self-referential` specs alongside runtime hard boundaries (see
+   [`docs/testing.md §2.5`](./docs/testing.md#agent-eval-and-metabolism-charter)).
 
 ## Prerequisites
 
@@ -115,7 +120,7 @@ pnpm verify
 pnpm test
 ```
 
-`pnpm test:vendor` 是 vendor 源码契约的补充检查（fresh clone 可跑，不计入最小集）。`pnpm typecheck` 需要 vendor 构建产物（`bash tools/build/vendor-build.sh`，CI deploy job 跑），不属于 fresh clone 的 keyless 最小集。
+`pnpm test:vendor` 是 vendor 源码契约的补充检查（fresh clone 可跑，不计入最小集）。`pnpm typecheck` 依赖 vendor 构建产物（`bash tools/build/vendor-build.sh`，Push CI 的 `typecheck` job 与 deploy job 均会执行），不属于 fresh clone 的无构建最小集。
 
 Install/first-screen checks (real install / browser; no model calls):
 

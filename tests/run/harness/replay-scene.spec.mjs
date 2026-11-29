@@ -295,15 +295,15 @@ test('discoverReplayFaces：空根 / 根缺席 / symlink 场景集 → fail-loud
   assert.throws(() => discoverReplayFaces(join(root, 'absent-root')), /cannot read/i);
 });
 
-// 负例留证 2026-11-18：BUG-291 / BUG-294——C 渲染是场景级：lead case 必须有 renderExpected，
-// 其余角色不强制（逐角色 C 是重复证据）。删 lead 的 renderExpected → 本用例红。
-test('research-face：C 渲染金标准是场景级（lead 必须有，其余不强制）', () => {
+// 负例留证 2026-11-18：BUG-291 / BUG-294——C 渲染是场景级（至少 1 个角色承载 renderExpected，
+// R1 起 Lead 卸除 tool-web 后由 scout 承担 web_search 渲染金标准，其余角色不强制）。删全部 renderExpected → loadReplayScene 红。
+test('research-face：C 渲染金标准是场景级（至少一个角色承载 renderExpected，当前为 scout）', () => {
   const loaded = loadReplayScene(join(ROOT, 'snapshots', 'replay', 'research-face'), presetRoles(ROOT));
-  const lead = loaded.cases.find((item) => item.id === 'lead');
-  assert.ok(lead.renderExpected !== null, 'lead 必须有 renderExpected（场景级 C 的载体）');
-  for (const item of loaded.cases) {
-    if (item.id !== 'lead' && item.renderExpected !== null) {
-      assert.ok(item.renderExpected.endsWith('.md'), `${item.id} 若声明 C 必须是 md`);
-    }
+  const rendered = loaded.cases.filter((item) => item.renderExpected !== null);
+  assert.ok(rendered.length >= 1, 'research-face 必须至少有一个 renderExpected（场景级 C 的载体）');
+  const scout = loaded.cases.find((item) => item.id === 'scout');
+  assert.ok(scout.renderExpected !== null, 'scout 须持有 renderExpected（Lead 在 R1 已卸除 tool-web）');
+  for (const item of rendered) {
+    assert.ok(item.renderExpected.endsWith('.md'), `${item.id} 若声明 C 必须是 md`);
   }
 })

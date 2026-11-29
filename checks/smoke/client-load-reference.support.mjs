@@ -45,10 +45,10 @@ export function prepareClientLoadReference({ root, sessionsRoot, sessionGroup })
   let scanned = 0
   for (const { logPath, m, sessionId } of readdirSync(join(sessionsRoot, sessionGroup))
     .map((d) => {
-      const logPath = resolveSessionLog(join(sessionsRoot, sessionGroup, d))
-      let m = 0
-      try { if (logPath) m = statSync(logPath).mtimeMs } catch { /* 缺席日志不作为候选 */ }
-      return { logPath, m, sessionId: d }
+      const entryLogPath = resolveSessionLog(join(sessionsRoot, sessionGroup, d))
+      let mtime = 0
+      try { if (entryLogPath) mtime = statSync(entryLogPath).mtimeMs } catch { /* 缺席日志不作为候选 */ }
+      return { logPath: entryLogPath, m: mtime, sessionId: d }
     })
     .sort((a, b) => b.m - a.m)) {
     if (m === 0 || logPath === null) continue

@@ -212,8 +212,8 @@
     },
     {
       "id": "BUG-051",
-      "mechanism": "smoke 顶层标识符经 TypeScript 语义绑定器校验（防未声明变量）",
-      "guard": "tests/checks/repo/smoke-identifiers.test.mjs",
+      "mechanism": "smoke 顶层标识符经 TypeScript 语义绑定器校验（防未声明变量，R4 并入 scripts-typecheck.test.mjs）",
+      "guard": "tests/checks/repo/scripts-typecheck.test.mjs",
       "oracleType": "external",
       "status": "closed",
       "redRecipe": "在任一 smoke 写未声明标识符 → TS2304 诊断红"

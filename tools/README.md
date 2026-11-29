@@ -17,6 +17,7 @@
 | [`record/`](record/README.md) | act | fixture/oracle/资产账录制，overlay 与测试索引生成 |
 | [`release/`](release/README.md) | act | tarball/手册/市场索引导出、源码移交包 |
 | [`clean/`](clean/README.md) | act | 运行区保留期清理（默认 dry-run） |
+| `test/` | 非面（管道件） | 静默测试背压包装（`run-silent`）与 `pre-commit` 暂存改动面路由（`pre-commit-scope`） |
 | [`hooks/`](hooks/README.md) | judge（例外） | pre-commit 红灯拦 commit |
 | 根级 | 非面 | `env.sh` 配置入口（sourced） |
 
@@ -63,7 +64,7 @@
 | release/export-dist.mjs | pack → `_dist/` 安装包、安装手册与 staged 市场索引（tarball/手册同版本；market 为 0 条目） |
 | release/market.mjs | 生成 `_dist/market.json`（DSH 插件市场 format 1），先过 `parseMarketIndex` 再落盘；`--check` 只校验 |
 | release/export-handoff.mjs | HEAD 的 tracked 源 → `_dist/` 干净移交包（不含运行态/凭据/run 数据/依赖）；submodule 需对方 init |
-| release/product-manual.md | 安装手册源（数据，非面；`export-dist` 消费，正文由 `dist-manual-fresh` 对账） |
+| release/product-manual.md | 安装手册源（数据，非面；`export-dist` 消费，版本与正文由 `dist-manual-version` 对账） |
 
 ## clean/（运行区清理）
 
@@ -75,7 +76,15 @@
 
 | 件 | 职责 |
 |---|---|
-| hooks/pre-commit | 提交门禁：whitespace + verify + keyless tests 红灯拦 commit（fail-loud）；`tools/env.sh` 幂等挂载 `core.hooksPath tools/hooks` |
+| hooks/pre-commit | 提交门禁（`set -euo pipefail`）：`git diff --cached --check` + `hooks/write-boundary-check.mjs` + 暂存改动面路由（`test/pre-commit-scope.mjs`）跑 `--only` 门禁与静默测试（`test/run-silent.mjs`；`PRE_COMMIT_FULL=1` 可强制全量）；`tools/env.sh` 幂等挂载 `core.hooksPath tools/hooks` |
+| hooks/write-boundary-check.mjs | `hooks/pre-commit` 的暂存区写边界检查薄壳（delegate → `checks/lib/harness/write-boundary.mjs`）：拦截 `vendor/dsh/` 脏改、`notes/archived/` 冻结史改写、凭据文件及 `.claude/` / `CLAUDE.md` |
+
+## test/（非面测试管道件）
+
+| 件 | 职责 |
+|---|---|
+| test/run-silent.mjs | 测试输出背压包装（`pnpm test:silent`）：全绿单行汇总、失败全量倾倒并写 `runtime/smoke-workspace/run-silent.last.log`；解析 `executed_tests > 0` 与 `skipped == 0`，拦 0 用例空跑与过滤零命中 |
+| test/pre-commit-scope.mjs | 消费 `checks/lib/harness/change-scope-route.mjs` 解析暂存区路径并展开对应测试文件清单，供 `hooks/pre-commit` 把日常 commit 控制在 `<15s` 量级 |
 
 ## 根级配置（非面）
 

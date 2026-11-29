@@ -1,0 +1,470 @@
+// guards-effect.spec.mjs — DSH 原生 ToolRuntime 进程内合同：ctx.tools.guard 单调守卫 + tools/post-execute 写后修法 + HMR dispose。
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { Context } from '../../../vendor/dsh/vendor/cordis/src/index.ts'
+import SystemPrompt from '../../../vendor/dsh/packages/core/system-prompt/src/index.ts'
+import ToolRuntime, { defineTool } from '../../../vendor/dsh/packages/core/tools/src/index.ts'
+import { SESSION_FORMAT_VERSION, Session, SessionId } from '../../../vendor/dsh/packages/core/session/src/index.ts'
+import { createMessage, ToolCallId } from '../../../vendor/dsh/packages/llm/llm/src/index.ts'
+import { apply, inject, name as guardsPluginName } from '../../../packages/deep-research-pack/src/guards/index.ts'
+
+const dirs = []
+test.after(() => {
+  for (const dir of dirs) rmSync(dir, { recursive: true, force: true })
+})
+
+function makeWorkspace() {
+  const dir = mkdtempSync(join(tmpdir(), 'dr-guards-effect-'))
+  dirs.push(dir)
+  return dir
+}
+
+const VALID_EVIDENCE = [
+  '---',
+  'source_url: https://example.com/spec',
+  'retrieved_at: 2026-11-29',
+  'quality: A',
+  'found_by: scout',
+  'supports: [C1]',
+  'source_tier: primary',
+  'publisher: ExampleOrg',
+  'lens: primary_evidence',
+  '---',
+  '',
+  '## 原文摘录',
+  '> Original technical specification excerpt with concrete measurement.',
+  '',
+  '## 解读',
+  'This primary document confirms C1 under the tested configuration.',
+  '',
+].join('\n')
+
+function seedValidBundle(cwd, slug = 'drt_demo', {
+  quickFactual = false,
+  readinessStatus = 'PASS',
+  hitl2 = true,
+  withReader = true,
+  reviewText,
+  rawReadinessJson,
+} = {}) {
+  const bundle = join(cwd, slug)
+  mkdirSync(join(bundle, 'final'), { recursive: true })
+  mkdirSync(join(bundle, 'evidence'), { recursive: true })
+  mkdirSync(join(bundle, 'review'), { recursive: true })
+
+  const qLines = [
+    '# Research Question',
+    quickFactual ? '- 研究类型: quick_factual' : '- 研究类型: comparison',
+    '',
+    '## Decisions',
+    ...(hitl2 ? ['- HITL2: 用户拍板通过，允许交付'] : ['- HITL1: 范围锁定']),
+    '',
+  ]
+  writeFileSync(join(bundle, 'question.md'), qLines.join('\n'))
+  writeFileSync(join(bundle, 'final', 'v1.md'), '# Final Report\n\nVerified claim [来源: evidence/e1.md].\n')
+  if (withReader) {
+    writeFileSync(join(bundle, 'final', 'readable-v1.md'), '# Readable Final\n\nSummary.\n')
+  }
+  if (!quickFactual) {
+    const effStatus = readinessStatus ?? 'PASS'
+    writeFileSync(join(bundle, 'review.md'), reviewText ?? `# Review\n\nreadiness: ${effStatus}\n`)
+    if (rawReadinessJson !== undefined) {
+      writeFileSync(join(bundle, 'review', 'readiness.json'), rawReadinessJson)
+    } else if (readinessStatus !== null) {
+      writeFileSync(join(bundle, 'review', 'readiness.json'), JSON.stringify({
+        version: 2,
+        readiness: readinessStatus,
+        counts: {
+          critical: 0,
+          major: readinessStatus === 'FAIL' ? 1 : 0,
+          minor: 0,
+          unverified: 0,
+          rechecked_urls: 0,
+        },
+      }))
+    }
+  }
+  return bundle
+}
+
+async function createRuntimeHarness(cwd) {
+  const ctx = new Context()
+  await ctx.plugin(SystemPrompt, {})
+  await ctx.plugin(ToolRuntime)
+
+  const counts = { write: 0, edit: 0, present: 0 }
+  ctx.tools.register(defineTool({
+    name: 'write',
+    description: 'write file',
+    parameters: {
+      file_path: { type: 'string', required: true },
+      content: { type: 'string', required: true },
+    },
+    output: {
+      schema: {
+        type: 'object',
+        additionalProperties: false,
+        properties: {
+          path: { type: 'string', required: true },
+          after: { type: 'string', required: true },
+        },
+      },
+      render: (_args, value) => [{ type: 'text', text: `wrote:${value.path}` }],
+    },
+    async execute(args) {
+      counts.write += 1
+      return { path: args.file_path, after: args.content }
+    },
+  }))
+
+  ctx.tools.register(defineTool({
+    name: 'edit',
+    description: 'edit file',
+    parameters: {
+      file_path: { type: 'string', required: true },
+      old_string: { type: 'string', required: true },
+      new_string: { type: 'string', required: true },
+    },
+    output: {
+      schema: {
+        type: 'object',
+        additionalProperties: false,
+        properties: {
+          path: { type: 'string', required: true },
+          after: { type: 'string', required: true },
+        },
+      },
+      render: (_args, value) => [{ type: 'text', text: `edited:${value.path}` }],
+    },
+    async execute(args) {
+      counts.edit += 1
+      return { path: args.file_path, after: args.new_string }
+    },
+  }))
+
+  ctx.tools.register(defineTool({
+    name: 'present',
+    description: 'present deliverables',
+    parameters: {
+      files: {
+        type: 'array',
+        required: true,
+        items: {
+          type: 'object',
+          additionalProperties: false,
+          properties: {
+            path: { type: 'string', required: true },
+            description: { type: 'string' },
+          },
+        },
+      },
+    },
+    output: {
+      schema: { type: 'string' },
+      render: (_args, value) => [{ type: 'text', text: String(value) }],
+    },
+    async execute() {
+      counts.present += 1
+      return 'presented'
+    },
+  }))
+
+  const presetMap = new WeakMap()
+  const memberMap = new WeakMap()
+  const projState = new WeakMap()
+
+  ctx.provide('workingDirectory', { get: () => cwd })
+  ctx.provide('agentPresets', { composedPreset: (agentCtx) => presetMap.get(agentCtx) })
+  ctx.provide('agentTeams', { tryMembership: (agent) => memberMap.get(agent) })
+  ctx.provide('sessionProjections', { stateOf: (session, key) => (key === 'agentPreset' ? projState.get(session) : undefined) })
+
+  const fiber = ctx.plugin({ name: guardsPluginName, inject: [...inject], apply })
+  await fiber.await()
+
+  function makeAgent(id, { preset, teamMemberName, loadedSkill } = {}) {
+    const session = Session.create(SessionId(id), [], {
+      version: SESSION_FORMAT_VERSION,
+      id: SessionId(id),
+      createdAt: Date.now(),
+      cwd,
+      isSeeded: false,
+    })
+    if (loadedSkill) {
+      const msg = createMessage({
+        role: 'assistant',
+        content: [{
+          type: 'tool-call',
+          id: ToolCallId('call-skill-1'),
+          name: 'skill',
+          arguments: JSON.stringify({ name: loadedSkill }),
+        }],
+        source: { kind: 'model', provider: 'mock', model: 'mock-model' },
+      })
+      session.append('assistant/message', { turn: 1, step: 1, message: msg, stream: [] }, { surfaceOp: 'append' })
+    }
+    const agentCtx = new Context()
+    if (preset !== undefined) {
+      presetMap.set(agentCtx, preset)
+      projState.set(session, preset)
+    }
+    const agent = { id: SessionId(id), ctx: agentCtx, session }
+    if (teamMemberName !== undefined) {
+      memberMap.set(agent, { name: teamMemberName, role: teamMemberName })
+    }
+    return agent
+  }
+
+  async function runTool(toolName, args, agent) {
+    return ctx.tools.execute({
+      signal: new AbortController().signal,
+      callId: ToolCallId(`call-${toolName}-${Math.random().toString(36).slice(2)}`),
+      name: toolName,
+      arguments: args,
+      ...(agent === undefined ? {} : { agent }),
+    })
+  }
+
+  return { ctx, fiber, counts, makeAgent, runTool }
+}
+
+test('guards ①：Critic / claim-verdict 单调守卫阻断写 final 与 evidence，放行 review 与其他角色', async () => {
+  const cwd = makeWorkspace()
+  const { ctx, counts, makeAgent, runTool } = await createRuntimeHarness(cwd)
+  try {
+    const criticPreset = makeAgent('a-critic-preset', { preset: 'critic' })
+    const criticMember = makeAgent('a-critic-member', { preset: 'lead', teamMemberName: 'critic' })
+    const claimVerdictSession = makeAgent('a-claim-skill', { preset: 'analyst', loadedSkill: 'claim-verdict' })
+    const analystAgent = makeAgent('a-analyst', { preset: 'analyst' })
+
+    const r1 = await runTool('write', { file_path: 'drt_demo/final.md', content: 'tamper' }, criticPreset)
+    assert.equal(r1.isError, true)
+    assert.match(r1.error?.message ?? '', /\[guard:critic-readonly\]/)
+
+    const r2 = await runTool('edit', { file_path: 'drt_demo/final/v1.md', old_string: 'a', new_string: 'b' }, criticMember)
+    assert.equal(r2.isError, true)
+    assert.match(r2.error?.message ?? '', /\[guard:critic-readonly\]/)
+
+    const r3 = await runTool('write', { file_path: 'drt_demo/evidence/e1.md', content: VALID_EVIDENCE }, claimVerdictSession)
+    assert.equal(r3.isError, true)
+    assert.match(r3.error?.message ?? '', /\[guard:critic-readonly\]/)
+    assert.equal(counts.write, 0, 'blocked writes must short-circuit before tool body')
+    assert.equal(counts.edit, 0, 'blocked edits must short-circuit before tool body')
+
+    // Critic 可写 review.md 与 review/readiness.json
+    const reviewOk = await runTool('write', { file_path: 'drt_demo/review.md', content: '# Review\n' }, criticPreset)
+    assert.equal(reviewOk.isError, false)
+    const readinessOk = await runTool('write', { file_path: 'drt_demo/review/readiness.json', content: '{"readiness":"PASS"}' }, criticPreset)
+    assert.equal(readinessOk.isError, false)
+
+    // Analyst 可写 final.md 与 evidence/e1.md
+    const analystOk = await runTool('write', { file_path: 'drt_demo/final.md', content: '# Draft' }, analystAgent)
+    assert.equal(analystOk.isError, false)
+    assert.equal(counts.write, 3)
+
+    // 非 bundle 模板/文档目录不被误伤
+    const docOk = await runTool('write', { file_path: 'content/templates/run/evidence-entry.md', content: '# tmpl' }, criticPreset)
+    assert.equal(docOk.isError, false)
+
+    // .. 路径穿越、//./ 规范化、critic_1 成员名、adversarial-review skill 与祖先含 packages/docs 目录不得绕过
+    const traversalBlocked = await runTool('write', { file_path: 'drt_demo/evidence/../final.md', content: 'tamper' }, criticPreset)
+    assert.equal(traversalBlocked.isError, true, '.. traversal must not fail open')
+    assert.match(traversalBlocked.error?.message ?? '', /\[guard:critic-readonly\]/)
+
+    const dotSlashBlocked = await runTool('edit', { file_path: 'drt_demo/final//./v1.md', old_string: 'a', new_string: 'b' }, makeAgent('a-c1', { preset: 'lead', teamMemberName: 'critic_1' }))
+    assert.equal(dotSlashBlocked.isError, true, 'critic_1 + //./ path must be blocked')
+
+    const advSkillBlocked = await runTool('write', { file_path: 'drt_demo/evidence/e9.md', content: VALID_EVIDENCE }, makeAgent('a-adv', { preset: 'analyst', loadedSkill: 'adversarial-review' }))
+    assert.equal(advSkillBlocked.isError, true, 'adversarial-review skill holder must respect critic readonly')
+
+    const ancestorPkgBlocked = await runTool('write', { file_path: '/Users/alice/packages/my-work/drt_demo/final.md', content: 'tamper' }, criticPreset)
+    assert.equal(ancestorPkgBlocked.isError, true, 'workspace under /packages/ ancestor must not disable guard')
+  } finally {
+    await ctx.fiber.dispose()
+  }
+})
+
+test('guards ②：present 前置单调守卫核验 final/vN + readable-vN + PASS readiness + HITL2（含 quick_factual 豁免）', async () => {
+  const cwd = makeWorkspace()
+  const { ctx, counts, makeAgent, runTool } = await createRuntimeHarness(cwd)
+  try {
+    const lead = makeAgent('a-lead', { preset: 'lead' })
+
+    // 1) 直呈 final.md 被拒
+    seedValidBundle(cwd, 'drt_block_final')
+    const pFinal = await runTool('present', { files: [{ path: 'drt_block_final/final.md' }] }, lead)
+    assert.equal(pFinal.isError, true)
+    assert.match(pFinal.error?.message ?? '', /\[guard:present-prereq\].*final\.md/)
+
+    // 2) 缺 readable-v1 参或不在盘被拒
+    const pMissingReader = await runTool('present', { files: [{ path: 'drt_block_final/final/v1.md' }] }, lead)
+    assert.equal(pMissingReader.isError, true)
+    assert.match(pMissingReader.error?.message ?? '', /readable-v1\.md/)
+
+    // 3) 缺 HITL2 记录被拒
+    seedValidBundle(cwd, 'drt_no_hitl2', { hitl2: false })
+    const pNoHitl2 = await runTool('present', {
+      files: [{ path: 'drt_no_hitl2/final/readable-v1.md' }, { path: 'drt_no_hitl2/final/v1.md' }],
+    }, lead)
+    assert.equal(pNoHitl2.isError, true)
+    assert.match(pNoHitl2.error?.message ?? '', /HITL2/)
+
+    // 4) readiness 缺 / FAIL 被拒
+    seedValidBundle(cwd, 'drt_fail_ready', { readinessStatus: 'FAIL' })
+    const pFailReady = await runTool('present', {
+      files: [{ path: 'drt_fail_ready/final/readable-v1.md' }, { path: 'drt_fail_ready/final/v1.md' }],
+    }, lead)
+    assert.equal(pFailReady.isError, true)
+    assert.match(pFailReady.error?.message ?? '', /PASS/)
+
+    // 4b) malformed v1/fake readiness.json schema (fail-closed) 被拒
+    seedValidBundle(cwd, 'drt_bad_schema', { rawReadinessJson: JSON.stringify({ readiness: 'PASS', blockers: [] }) })
+    const pBadSchema = await runTool('present', {
+      files: [{ path: 'drt_bad_schema/final/readable-v1.md' }, { path: 'drt_bad_schema/final/v1.md' }],
+    }, lead)
+    assert.equal(pBadSchema.isError, true)
+    assert.match(pBadSchema.error?.message ?? '', /readiness\.json|PASS/)
+
+    // 5) 完备 standard bundle 放行
+    seedValidBundle(cwd, 'drt_ok')
+    const pOk = await runTool('present', {
+      files: [{ path: 'drt_ok/final/readable-v1.md' }, { path: 'drt_ok/final/v1.md' }],
+    }, lead)
+    assert.equal(pOk.isError, false)
+    assert.equal(counts.present, 1)
+
+    // 6) quick_factual 豁免 readable 与 review/readiness.json，仅需 final/v1 + HITL2
+    seedValidBundle(cwd, 'drt_qf', { quickFactual: true, withReader: false })
+    const pQuick = await runTool('present', {
+      files: [{ path: 'drt_qf/final/v1.md' }],
+    }, lead)
+    assert.equal(pQuick.isError, false)
+    assert.equal(counts.present, 2)
+
+    // 7) 非研究产物不受约束
+    const pOther = await runTool('present', { files: [{ path: 'notes/misc.md' }] }, lead)
+    assert.equal(pOther.isError, false)
+    assert.equal(counts.present, 3)
+
+    // 8) .. 穿越到 final.md 与跨 bundle 夹带未过审 bundle 均须被拦
+    const pTraversal = await runTool('present', { files: [{ path: 'drt_block_final/evidence/../final.md' }] }, lead)
+    assert.equal(pTraversal.isError, true, 'present must normalize .. paths before checking final.md')
+
+    const pMultiBundleSmuggle = await runTool('present', {
+      files: [
+        { path: 'drt_ok/final/readable-v1.md' },
+        { path: 'drt_ok/final/v1.md' },
+        { path: 'drt_no_hitl2/final/readable-v1.md' },
+        { path: 'drt_no_hitl2/final/v1.md' },
+      ],
+    }, lead)
+    assert.equal(pMultiBundleSmuggle.isError, true, 'multi-bundle present must validate every bundle, not only anchor')
+  } finally {
+    await ctx.fiber.dispose()
+  }
+})
+
+test('guards ③：tools/post-execute 仅对写偏 artifact 追加 additionalContexts，不篡改 tool/result', async () => {
+  const cwd = makeWorkspace()
+  const { ctx, makeAgent, runTool } = await createRuntimeHarness(cwd)
+  try {
+    const scout = makeAgent('a-scout', { preset: 'scout' })
+    const analyst = makeAgent('a-analyst', { preset: 'analyst' })
+
+    // 1) 缺字段 evidence/*.md -> isError false, value 保留, additionalContexts 含精确缺失项
+    const badEv = await runTool('write', {
+      file_path: 'drt_demo/evidence/e1-bad.md',
+      content: '---\nsource_url: https://example.com\n---\n\nJust prose.\n',
+    }, scout)
+    assert.equal(badEv.isError, false)
+    assert.equal(badEv.value?.path, 'drt_demo/evidence/e1-bad.md')
+    assert.equal(badEv.additionalContexts?.length, 1)
+    assert.match(badEv.additionalContexts?.[0]?.content?.[0]?.text ?? '', /\[guard:evidence-format\].*lens/)
+
+    // 2) 合规 8 字段证据卡 -> 无 additionalContexts
+    const goodEv = await runTool('write', {
+      file_path: 'drt_demo/evidence/e2-good.md',
+      content: VALID_EVIDENCE,
+    }, scout)
+    assert.equal(goodEv.isError, false)
+    assert.equal(goodEv.additionalContexts, undefined)
+
+    // 3) leads.md 状态词漂移 -> [guard:leads-format]
+    const badLeads = await runTool('write', {
+      file_path: 'drt_demo/leads.md',
+      content: '## Lead 1\n- 状态: 建议深挖\n',
+    }, scout)
+    assert.equal(badLeads.additionalContexts?.length, 1)
+    assert.match(badLeads.additionalContexts?.[0]?.content?.[0]?.text ?? '', /\[guard:leads-format\].*建议深挖/)
+
+    // 4) edit findings.md shorthand -> [guard:findings-format]
+    const badFindings = await runTool('edit', {
+      file_path: 'drt_demo/findings.md',
+      old_string: 'old',
+      new_string: '## F1: Claim\n- gap: supported\n- 支撑证据: e1\n',
+    }, analyst)
+    assert.equal(badFindings.isError, false)
+    assert.equal(badFindings.additionalContexts?.length, 1)
+    assert.match(badFindings.additionalContexts?.[0]?.content?.[0]?.text ?? '', /\[guard:findings-format\]/)
+
+    // 5) malformed review/claims.json -> [guard:claims-schema]
+    const badClaims = await runTool('write', {
+      file_path: 'drt_demo/review/claims.json',
+      content: '{not-valid-json',
+    }, analyst)
+    assert.equal(badClaims.additionalContexts?.length, 1)
+    assert.match(badClaims.additionalContexts?.[0]?.content?.[0]?.text ?? '', /\[guard:claims-schema\]/)
+
+    // 6) content/templates/ 写模板零误报；但祖先含 packages/docs 路径下的 drt_* bundle 仍触发写后修法
+    const tmpl = await runTool('write', {
+      file_path: 'content/templates/run/leads.md',
+      content: '# template\n',
+    }, analyst)
+    assert.equal(tmpl.additionalContexts, undefined)
+
+    const pkgAncestorEv = await runTool('write', {
+      file_path: '/Users/alice/packages/my-work/drt_demo/evidence/e3-bad.md',
+      content: '# incomplete\n',
+    }, scout)
+    assert.equal(pkgAncestorEv.additionalContexts?.length, 1, 'drt_* under /packages/ ancestor must still receive post-execute remediation')
+    assert.match(pkgAncestorEv.additionalContexts?.[0]?.content?.[0]?.text ?? '', /\[guard:evidence-format\]/)
+  } finally {
+    await ctx.fiber.dispose()
+  }
+})
+
+test('guards ④：HMR fiber.dispose() 彻底撤回 guard 与 post-execute 钩子，重挂无残留', async () => {
+  const cwd = makeWorkspace()
+  const { ctx, fiber, counts, makeAgent, runTool } = await createRuntimeHarness(cwd)
+  try {
+    seedValidBundle(cwd, 'drt_hmr')
+    const lead = makeAgent('a-hmr', { preset: 'lead' })
+
+    const before = await runTool('present', { files: [{ path: 'drt_hmr/final.md' }] }, lead)
+    assert.equal(before.isError, true)
+    assert.equal(counts.present, 0)
+
+    await fiber.dispose()
+
+    const afterDisposePresent = await runTool('present', { files: [{ path: 'drt_hmr/final.md' }] }, lead)
+    assert.equal(afterDisposePresent.isError, false)
+    assert.equal(counts.present, 1)
+
+    const afterDisposeWrite = await runTool('write', {
+      file_path: 'drt_hmr/evidence/e1.md',
+      content: '# broken',
+    }, lead)
+    assert.equal(afterDisposeWrite.additionalContexts, undefined)
+
+    const remount = ctx.plugin({ name: guardsPluginName, inject: [...inject], apply })
+    await remount.await()
+    const afterRemount = await runTool('present', { files: [{ path: 'drt_hmr/final.md' }] }, lead)
+    assert.equal(afterRemount.isError, true)
+    assert.match(afterRemount.error?.message ?? '', /\[guard:present-prereq\]/)
+    await remount.dispose()
+  } finally {
+    await ctx.fiber.dispose()
+  }
+})

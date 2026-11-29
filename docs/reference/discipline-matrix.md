@@ -113,7 +113,7 @@ vendor 的事故复盘住在 **`docs/postmortem/`**（编号条目 + `README.md`
 | 形态 | DSH 例子 | 本仓实例 | 机器边界 |
 |---|---|---|---|
 | 手写维护 | AGENTS、docs、README、活动 Note、Skills | 全部 `docs/`、`notes/`、`AGENTS.md`、presets、skills | 结构受门禁（预算/格式/链接），内容人写 |
-| 生成 + freshness 门禁 | tool/config/persistence catalog、module-graph | `tools/record/research.overlay.yml`（`overlay-fresh`）+ `_dist/安装手册.md`（`dist-manual-fresh` / `dist-manual-version`）+ `docs/reference/{package-catalog,cockpit-registry,gates-ledger}.generated.md`（`docs-reference-fresh`） | 改源不重生成即红（门禁机械对账） |
+| 生成 + freshness 门禁 | tool/config/persistence catalog、module-graph | `tools/record/research.overlay.yml`（`overlay-fresh`）+ `_dist/安装手册.md`（`dist-manual-version`）+ `docs/reference/{package-catalog,cockpit-registry,gates-ledger}.generated.md`（`docs-reference-fresh`） | 改源不重生成即红（门禁机械对账） |
 | 混合（生成区嵌手写页） | subsystem 页的 cordis-surface 区、type-equiv 块 | `packages/deep-research-pack/presets/<role>.patch.yml`（手写）↔ `tools/record/research.overlay.yml`（渲染生成）+ profile 镜像（同事实的第二落点）——由 `boot-run.sh` 漂移检测承担 freshness | 漂移即 fail-loud |
 | 录制（机器写、人审、封存不改） | snapshots/、archived Note、persistence releases | run bundle（`research-workspace/drt_*` 在飞 + `archive/` 已交付）——gitignored 运行区，事实由 bundle 文件承载 | 不进 L0（运行区不扫）；完整性归 run 内 critic + 观察面谓词 |
 | 投影（canonical 源的抛弃型派生物） | `website/.generated/`（vendor 站点产物，不入库） | `runtime/smoke-workspace/dashboard.html`（canonical = 会话日志 + bundle 文件） | 随时可重建；永不手改、永不入库 |
@@ -188,7 +188,7 @@ vendor 根部其余结构面的处置（二轮逐项登记，避免"没抄=遗�
 
 | vendor 文件/目录 | 本仓处置 |
 |---|---|
-| `.claude/skills` symlink | **采纳**：`.claude/skills -> ../.agents/skills`（Claude 系 harness 发现同一批开发技能）；门禁 `claude-symlink` 覆盖两条 symlink |
+| `.claude/skills` symlink 与 root `CLAUDE.md` | 不适用：本仓完全没有 Claude Code 参与开发，禁止保留 `.claude/` 目录与 `CLAUDE.md`（开发技能正本 = `.agents/skills/`，入口 = `AGENTS.md`）；引入条件 = 正式接入 Claude 系开发工具时 |
 | `docs/glossary.md` | 已具备：`docs/reference/glossary.md`（一个概念一个 canonical term，含 DSH↔本仓对照） |
 | `docs/development.md` · `docs/testing.md` · `docs/architecture.md` · `docs/cookbook/` · `docs/subsystems/` | 已具备（16 文件核心骨架对齐）：`guides/dev-loop.md` · `testing.md` · `architecture.md` · `guides/{bootstrap,run-ops,plugin-authoring}.md` · `contracts/` |
 | `docs/i18n/` · `docs/user/` · `website/` | 不适用：单语、无对外产品文档站与站点投影 |

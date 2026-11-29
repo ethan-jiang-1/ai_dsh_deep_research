@@ -257,7 +257,7 @@ export function listScenes(roots = SCENE_ROOTS) {
     try {
       for (const d of readdirSync(root.dir)) {
         try {
-          if (root.kind === 'drt' && !/^drt_/.test(d)) continue;
+          if (root.kind === 'drt' && !d.startsWith('drt_')) continue;
           const p = join(root.dir, d);
           if (!statSync(p).isDirectory()) continue;
           scenes.push({ dir: p, slug: d, kind: root.kind, label: root.label, mtimeMs: statSync(p).mtimeMs });

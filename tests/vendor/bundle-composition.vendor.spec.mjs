@@ -24,6 +24,8 @@ import { createRequire } from 'node:module'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { applyEntryPatches, entryListSchema } from '../../vendor/dsh/vendor/include/src/index.ts'
+import { resolveProfiles } from '../../vendor/dsh/packages/llm/llm-pi-ai/src/config.ts'
+import { buildPiAiJudgeOverlay } from '../../checks/lib/probes/judge-calibration.mjs'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..')
 const PACK = join(ROOT, 'packages', 'deep-research-pack')
@@ -116,4 +118,38 @@ test('② 出厂面契约：该藏的出厂入口 disabled，该留的出厂面�
   assert.deepEqual(missing, [], `这些出厂面在组合树里缺席：${missing.join(', ')}——上游删行或层序变了`)
   const wronglyOff = SURFACE_REQUIRED.filter((id) => row(id).disabled === true)
   assert.deepEqual(wronglyOff, [], `这些出厂面被关掉了：${wronglyOff.join(', ')}——收窄收过头，研究界面被掏空`)
+})
+
+test('③ 异源评委路由（@deepseek-ai/dsh-llm-pi-ai）：叠加后零跳过且通过 llm-pi-ai 真实 resolveProfiles 校验', () => {
+  const { tree } = composeLayers()
+  const overlayYml = buildPiAiJudgeOverlay({
+    provider: 'openrouter',
+    model: 'anthropic/claude-sonnet-4.5',
+    apiKeyEnv: 'OPENROUTER_API_KEY',
+  })
+  const parsedOverlay = yaml.load(overlayYml, { schema: entryListSchema })
+  const skipped = []
+  const composed = applyEntryPatches(tree, parsedOverlay, (msg, ...rest) => skipped.push([msg, ...rest].join(' ')))
+  assert.deepEqual(skipped, [], `pi-ai judge overlay 不得有任何落空 patch：${skipped.join('; ')}`)
+
+  const piAiRow = composed.find((e) => e.id === 'llm-pi-ai')
+  const defaultModelRow = composed.find((e) => e.id === 'agent-default-model')
+  assert.equal(defaultModelRow?.config?.provider, 'openrouter')
+  assert.equal(defaultModelRow?.config?.model, 'anthropic/claude-sonnet-4.5')
+
+  const resolved = resolveProfiles(piAiRow?.config?.providers, 'strict')
+  const openrouter = resolved.get('openrouter')
+  assert.ok(openrouter, 'openrouter provider 必须通过 dsh-llm-pi-ai resolveProfiles strict 校验')
+  assert.equal(openrouter.apiKeyEnv, 'OPENROUTER_API_KEY')
+  assert.ok(openrouter.piProvider?.getModels()?.some((m) => m.id === 'anthropic/claude-sonnet-4.5'))
+
+  // 负控：未注册在 catalog 且缺 api/baseURL 的自造 route 必须 fail-closed 报错
+  const badOverlay = yaml.load(buildPiAiJudgeOverlay({
+    provider: 'acme-unregistered-judge',
+    model: 'missing-model',
+    apiKeyEnv: 'OPENROUTER_API_KEY',
+  }), { schema: entryListSchema })
+  const badTree = applyEntryPatches(tree, badOverlay, () => {})
+  const badRow = badTree.find((e) => e.id === 'llm-pi-ai')
+  assert.throws(() => resolveProfiles(badRow?.config?.providers, 'strict'), /api|baseURL|catalog|protocol/i)
 })

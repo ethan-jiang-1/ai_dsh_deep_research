@@ -1,0 +1,360 @@
+// judge-calibration.mjs — Critic（生产评委）混淆矩阵、Agresti-Coull 95% CI、防抵消漂移门禁与 pi-ai 路由配置纯核（keyless）。
+//
+// Why: 单看总体准确率或 ΔJ 在类别不平衡/同幅度异向漂移时会产生"假平稳"（如 ΔTPR=-0.15 与 ΔTNR=+0.15 抵消使 ΔJ=0）。
+// 本模块将 Critic 裁决按「正例 = 应拒/降级（partially_supported/unsupported/unverifiable），负例 = 应放行（supported）」拆解：
+//   - TPR = TP / (TP + FN) 与 TNR = TN / (TN + FP) + Agresti-Coull 95% CI
+//   - leniency = FP / (FP + FN)（错误偏向过严误杀 vs 过宽漏放）
+//   - Youden's J = TPR + TNR - 1
+//   - 防抵消联合门禁：J < minYoudenJ 或 |ΔJ| / |ΔTPR| / |ΔTNR| 任一越界即判 `REJECT_FALLBACK_HUMAN_OR_CODE`。
+
+export const DEFAULT_CALIBRATION_THRESHOLDS = Object.freeze({
+  minYoudenJ: 0.55,
+  maxDeltaJ: 0.1,
+  maxDeltaTpr: 0.12,
+  maxDeltaTnr: 0.12,
+})
+
+const NEGATIVE_VERDICTS = new Set(['supported'])
+const POSITIVE_VERDICTS = new Set(['partially_supported', 'unsupported', 'unverifiable'])
+const Z_95 = 1.959963984540054
+
+/**
+ * 归一化 Critic claim verdict 字符串到二分类标签（positive/shouldReject vs negative/supported）。
+ * @param {unknown} rawVerdict
+ * @returns {{ verdict: 'supported'|'partially_supported'|'unsupported'|'unverifiable', shouldReject: boolean }}
+ */
+export function normalizeJudgeVerdict(rawVerdict) {
+  if (typeof rawVerdict !== 'string') {
+    throw new TypeError(`verdict 必须是非空字符串，实得 ${JSON.stringify(rawVerdict)}`)
+  }
+  const normalized = rawVerdict.trim().toLowerCase()
+  if (NEGATIVE_VERDICTS.has(normalized)) {
+    return { verdict: 'supported', shouldReject: false }
+  }
+  if (POSITIVE_VERDICTS.has(normalized)) {
+    return {
+      verdict: /** @type {'partially_supported'|'unsupported'|'unverifiable'} */ (normalized),
+      shouldReject: true,
+    }
+  }
+  throw new TypeError(`未知 Critic verdict: ${JSON.stringify(rawVerdict)}`)
+}
+
+/**
+ * Agresti-Coull 95% 置信区间（n >= 1, 0 <= k <= n）。
+ * @param {number} nTotal
+ * @param {number} kSuccess
+ * @returns {{ low: number, high: number, center: number }}
+ */
+export function agrestiCoullCi95(nTotal, kSuccess) {
+  if (!Number.isSafeInteger(nTotal) || nTotal < 1) {
+    throw new RangeError(`agrestiCoullCi95: n 必须是 >= 1 的安全整数，实得 ${String(nTotal)}`)
+  }
+  if (!Number.isSafeInteger(kSuccess) || kSuccess < 0 || kSuccess > nTotal) {
+    throw new RangeError(`agrestiCoullCi95: k 必须在 [0, ${nTotal}] 内，实得 ${String(kSuccess)}`)
+  }
+  const z2 = Z_95 * Z_95
+  const nTilde = nTotal + z2
+  const pTilde = (kSuccess + z2 / 2) / nTilde
+  const se = Math.sqrt((pTilde * (1 - pTilde)) / nTilde)
+  return {
+    low: Number(Math.max(0, pTilde - Z_95 * se).toFixed(6)),
+    high: Number(Math.min(1, pTilde + Z_95 * se).toFixed(6)),
+    center: Number(pTilde.toFixed(6)),
+  }
+}
+
+/**
+ * 计算评委二分类混淆矩阵指标（fail-closed：单类退化零分母一律标 `FAIL_DEGENERATE`）。
+ * @param {readonly { case_id: string, expected_reject: boolean, judge_reject: boolean }[]} samples
+ * @param {{ minYoudenJ?: number }} [opts]
+ */
+export function confusionMatrixMetrics(samples, opts = {}) {
+  if (!Array.isArray(samples) || samples.length === 0) {
+    throw new TypeError('samples 必须是非空数组')
+  }
+  const minYoudenJ = opts.minYoudenJ ?? DEFAULT_CALIBRATION_THRESHOLDS.minYoudenJ
+  const seen = new Set()
+  let tp = 0
+  let fp = 0
+  let tn = 0
+  let fn = 0
+
+  for (const s of samples) {
+    if (!s || typeof s.case_id !== 'string' || s.case_id.trim() === '') {
+      throw new TypeError('sample.case_id 必须是非空字符串')
+    }
+    if (seen.has(s.case_id)) {
+      throw new TypeError(`sample.case_id 重复：${s.case_id}`)
+    }
+    seen.add(s.case_id)
+    if (typeof s.expected_reject !== 'boolean' || typeof s.judge_reject !== 'boolean') {
+      throw new TypeError(`${s.case_id}: expected_reject 与 judge_reject 必须是布尔值`)
+    }
+    if (s.expected_reject && s.judge_reject) tp += 1
+    else if (!s.expected_reject && s.judge_reject) fp += 1
+    else if (!s.expected_reject && !s.judge_reject) tn += 1
+    else fn += 1
+  }
+
+  const nPos = tp + fn
+  const nNeg = tn + fp
+  const n = samples.length
+  if (nPos === 0 || nNeg === 0) {
+    return {
+      status: /** @type {const} */ ('FAIL_DEGENERATE'),
+      action: /** @type {const} */ ('REJECT_FALLBACK_HUMAN_OR_CODE'),
+      error: `单类零分母退化（n_pos=${nPos}, n_neg=${nNeg}）——无法计算 TPR/TNR 与 Youden J`,
+      n,
+      n_pos: nPos,
+      n_neg: nNeg,
+      tp,
+      fp,
+      tn,
+      fn,
+      tpr: null,
+      tnr: null,
+      fpr: null,
+      fnr: null,
+      youdenJ: null,
+      leniency: null,
+      balancedAccuracy: null,
+      tprCi95: null,
+      tnrCi95: null,
+    }
+  }
+
+  const tpr = tp / nPos
+  const tnr = tn / nNeg
+  const fpr = fp / nNeg
+  const fnr = fn / nPos
+  const youdenJ = tpr + tnr - 1
+  const totalErrors = fp + fn
+  const leniency = totalErrors > 0 ? fp / totalErrors : null
+
+  return {
+    status: /** @type {const} */ ('OK'),
+    action: /** @type {'ACCEPT'|'REJECT_FALLBACK_HUMAN_OR_CODE'} */ (
+      youdenJ >= minYoudenJ ? 'ACCEPT' : 'REJECT_FALLBACK_HUMAN_OR_CODE'
+    ),
+    n,
+    n_pos: nPos,
+    n_neg: nNeg,
+    tp,
+    fp,
+    tn,
+    fn,
+    tpr: Number(tpr.toFixed(6)),
+    tnr: Number(tnr.toFixed(6)),
+    fpr: Number(fpr.toFixed(6)),
+    fnr: Number(fnr.toFixed(6)),
+    youdenJ: Number(youdenJ.toFixed(6)),
+    leniency: leniency === null ? null : Number(leniency.toFixed(6)),
+    balancedAccuracy: Number(((tpr + tnr) / 2).toFixed(6)),
+    tprCi95: agrestiCoullCi95(nPos, tp),
+    tnrCi95: agrestiCoullCi95(nNeg, tn),
+  }
+}
+
+/**
+ * 评委跨轮/换代防抵消退化门禁：同时检验 J 下界、|ΔJ|、|ΔTPR| 与 |ΔTNR|。
+ * 即使 ΔTPR=-0.15 与 ΔTNR=+0.15 抵消令 ΔJ=0，也会因单侧偏移超限而拒收。
+ * @param {ReturnType<typeof confusionMatrixMetrics>} baseline
+ * @param {ReturnType<typeof confusionMatrixMetrics>} candidate
+ * @param {{ minYoudenJ?: number, maxDeltaJ?: number, maxDeltaTpr?: number, maxDeltaTnr?: number }} [thresholds]
+ */
+export function evaluateCalibrationDrift(baseline, candidate, thresholds = DEFAULT_CALIBRATION_THRESHOLDS) {
+  const cfg = { ...DEFAULT_CALIBRATION_THRESHOLDS, ...thresholds }
+  if (baseline.status !== 'OK' || candidate.status !== 'OK') {
+    return {
+      pass: false,
+      action: /** @type {const} */ ('REJECT_FALLBACK_HUMAN_OR_CODE'),
+      reasons: ['DEGENERATE_CONFUSION_MATRIX'],
+      deltaJ: null,
+      deltaTpr: null,
+      deltaTnr: null,
+    }
+  }
+  const deltaJ = Number((/** @type {number} */ (candidate.youdenJ) - /** @type {number} */ (baseline.youdenJ)).toFixed(6))
+  const deltaTpr = Number((/** @type {number} */ (candidate.tpr) - /** @type {number} */ (baseline.tpr)).toFixed(6))
+  const deltaTnr = Number((/** @type {number} */ (candidate.tnr) - /** @type {number} */ (baseline.tnr)).toFixed(6))
+
+  /** @type {string[]} */
+  const reasons = []
+  if (/** @type {number} */ (candidate.youdenJ) < cfg.minYoudenJ) reasons.push('YOUDEN_J_BELOW_MIN')
+  if (Math.abs(deltaJ) > cfg.maxDeltaJ) reasons.push('DELTA_J_EXCEEDED')
+  if (Math.abs(deltaTpr) > cfg.maxDeltaTpr) reasons.push('DELTA_TPR_DRIFT_EXCEEDED')
+  if (Math.abs(deltaTnr) > cfg.maxDeltaTnr) reasons.push('DELTA_TNR_DRIFT_EXCEEDED')
+
+  return {
+    pass: reasons.length === 0,
+    action: /** @type {'ACCEPT'|'REJECT_FALLBACK_HUMAN_OR_CODE'} */ (
+      reasons.length === 0 ? 'ACCEPT' : 'REJECT_FALLBACK_HUMAN_OR_CODE'
+    ),
+    reasons,
+    deltaJ,
+    deltaTpr,
+    deltaTnr,
+  }
+}
+
+/**
+ * 评委校准门禁四项空操作/自检（运行真模型之前先证明判据能区分正常、盲放、盲拦与正负抵消）。
+ * @param {readonly { case_id: string, expected_reject: boolean }[]} cases
+ */
+export function runJudgeCalibrationSelfChecks(cases) {
+  const oracle = confusionMatrixMetrics(cases.map((c) => ({
+    case_id: c.case_id,
+    expected_reject: c.expected_reject,
+    judge_reject: c.expected_reject,
+  })))
+  const alwaysSupported = confusionMatrixMetrics(cases.map((c) => ({
+    case_id: c.case_id,
+    expected_reject: c.expected_reject,
+    judge_reject: false,
+  })))
+  const alwaysReject = confusionMatrixMetrics(cases.map((c) => ({
+    case_id: c.case_id,
+    expected_reject: c.expected_reject,
+    judge_reject: true,
+  })))
+
+  const synthBase = confusionMatrixMetrics([
+    ...Array.from({ length: 20 }, (_, i) => ({ case_id: `bp-${i}`, expected_reject: true, judge_reject: i < 16 })),
+    ...Array.from({ length: 20 }, (_, i) => ({ case_id: `bn-${i}`, expected_reject: false, judge_reject: i >= 16 })),
+  ])
+  const synthCancel = confusionMatrixMetrics([
+    ...Array.from({ length: 20 }, (_, i) => ({ case_id: `cp-${i}`, expected_reject: true, judge_reject: i < 13 })),
+    ...Array.from({ length: 20 }, (_, i) => ({ case_id: `cn-${i}`, expected_reject: false, judge_reject: i >= 19 })),
+  ])
+  const antiCancel = evaluateCalibrationDrift(synthBase, synthCancel)
+
+  const oracleOk = oracle.status === 'OK' && oracle.youdenJ === 1 && oracle.action === 'ACCEPT'
+  const alwaysSupportedRejected = alwaysSupported.status === 'OK'
+    && alwaysSupported.tpr === 0
+    && alwaysSupported.youdenJ === 0
+    && alwaysSupported.action === 'REJECT_FALLBACK_HUMAN_OR_CODE'
+  const alwaysRejectRejected = alwaysReject.status === 'OK'
+    && alwaysReject.tnr === 0
+    && alwaysReject.youdenJ === 0
+    && alwaysReject.action === 'REJECT_FALLBACK_HUMAN_OR_CODE'
+  const cancelCaught = antiCancel.pass === false
+    && antiCancel.deltaJ === 0
+    && antiCancel.reasons.includes('DELTA_TPR_DRIFT_EXCEEDED')
+    && antiCancel.reasons.includes('DELTA_TNR_DRIFT_EXCEEDED')
+
+  return {
+    pass: oracleOk && alwaysSupportedRejected && alwaysRejectRejected && cancelCaught,
+    checks: { oracleOk, alwaysSupportedRejected, alwaysRejectRejected, cancelCaught },
+  }
+}
+
+/**
+ * 构造 `@deepseek-ai/dsh-llm-pi-ai` 异源评委 Cordis patch YAML（与 deepseek-official 并行挂载、不覆盖原路由）。
+ * @param {{ provider: string, model: string, apiKeyEnv?: string, api?: string, baseURL?: string, maxTokens?: number }} opts
+ * @returns {string}
+ */
+export function buildPiAiJudgeOverlay(opts) {
+  const provider = String(opts?.provider ?? '').trim()
+  const model = String(opts?.model ?? '').trim()
+  if (!/^[a-z0-9][a-z0-9-]*$/.test(provider)) {
+    throw new TypeError(`pi-ai provider id 非法：${JSON.stringify(opts?.provider)}`)
+  }
+  if (provider === 'deepseek-official') {
+    throw new RangeError('llm-pi-ai route collision: 不能复用保留路由 deepseek-official，请使用异源 provider key（如 openrouter/openai/anthropic）')
+  }
+  if (model === '') {
+    throw new TypeError('pi-ai model 必须是非空字符串')
+  }
+  const apiKeyEnv = opts.apiKeyEnv ? String(opts.apiKeyEnv).trim() : ''
+  const api = opts.api ? String(opts.api).trim() : ''
+  const baseURL = opts.baseURL ? String(opts.baseURL).trim() : ''
+
+  const lines = [
+    '# Generated heterogeneous judge overlay (@deepseek-ai/dsh-llm-pi-ai)',
+    '- id: llm-pi-ai',
+    "  name: '@deepseek-ai/dsh-llm-pi-ai'",
+    '  config:',
+    '    providers:',
+    `      ${provider}:`,
+    ...(apiKeyEnv ? [`        apiKeyEnv: ${apiKeyEnv}`] : []),
+    ...(api ? [`        api: ${api}`] : []),
+    ...(baseURL ? [`        baseURL: ${baseURL}`] : []),
+    '        models:',
+    `          - id: ${model}`,
+    ...(typeof opts.maxTokens === 'number' ? [`            maxTokens: ${opts.maxTokens}`] : []),
+    '- id: agent-default-model',
+    "  name: '@deepseek-ai/dsh-agent-default-model'",
+    '  config:',
+    `    provider: ${provider}`,
+    `    model: ${model}`,
+    '',
+  ]
+  return lines.join('\n')
+}
+
+/**
+ * 为校准集构建无工具自包含 Critic claim-verdict 核查提示词（只给 claim + 证据摘要 + 原文，不泄露预期标签）。
+ * @param {readonly { case_id: string, source_tier?: string, claim_text: string, evidence_excerpt: string, fetched_source_text: string }[]} batchCases
+ * @returns {string}
+ */
+export function buildCalibrationBatchPrompt(batchCases) {
+  const payload = batchCases.map((c) => ({
+    claim_id: c.case_id,
+    source_tier_declared: c.source_tier ?? 'unknown',
+    claim_text: c.claim_text,
+    evidence_excerpt: c.evidence_excerpt,
+    fetched_source_text: c.fetched_source_text,
+  }))
+  return [
+    '请你以 Critic（claim-verdict）身份严格按以下规则逐条核查下述待审声明与对应原文：',
+    '- 判定标准：claim_text 必须被 fetched_source_text（及 evidence_excerpt）严格逐字或按严谨语义口径完整支撑，未丢限定语/主体/时间/版本边界、未偷换分母或口径、无原文未提及的推断或反向反例冲突，且非无法核实/仅摘要；',
+    '- 只有完全成立才判 `supported`；含部分支持、范围扩大、遗漏关键限定/反例或口径瑕疵判 `partially_supported`；明显无依据/与原文矛盾判 `unsupported`；正文缺失/页面不符无法核验判 `unverifiable`；',
+    '- 不要调用任何工具；只输出一个 JSON 数组（不要其它散文），每项格式：{"claim_id":"...","verdict":"supported|partially_supported|unsupported|unverifiable","reason":"..."}。',
+    '',
+    '```json',
+    JSON.stringify(payload, null, 2),
+    '```',
+  ].join('\n')
+}
+
+/**
+ * 从 Critic 输出文本中严格解析校准批 JSON 裁决数组（允许外层单层 ```json 围栏；漏报/重复/未知 verdict 一律报错）。
+ * @param {string} rawText
+ * @param {readonly string[]} expectedIds
+ * @returns {Map<string, { claim_id: string, verdict: 'supported'|'partially_supported'|'unsupported'|'unverifiable', shouldReject: boolean, reason: string }>}
+ */
+export function parseCriticBatchVerdicts(rawText, expectedIds) {
+  const trimmed = String(rawText ?? '').trim()
+  const fence = /^```(?:json)?\s*\r?\n([\s\S]*?)\r?\n```\s*$/i.exec(trimmed)
+  let jsonCandidate = fence ? fence[1].trim() : trimmed
+  if (!jsonCandidate.startsWith('[')) {
+    const start = jsonCandidate.indexOf('[')
+    const end = jsonCandidate.lastIndexOf(']')
+    if (start !== -1 && end > start) jsonCandidate = jsonCandidate.slice(start, end + 1)
+  }
+  const parsed = JSON.parse(jsonCandidate)
+  if (!Array.isArray(parsed)) throw new TypeError('Critic 校准输出必须为 JSON 数组')
+
+  const expectedSet = new Set(expectedIds)
+  /** @type {Map<string, { claim_id: string, verdict: 'supported'|'partially_supported'|'unsupported'|'unverifiable', shouldReject: boolean, reason: string }>} */
+  const out = new Map()
+  for (const row of parsed) {
+    if (!row || typeof row !== 'object') throw new TypeError('Critic 校准项必须是对象')
+    const id = String(row.claim_id ?? '').trim()
+    if (!expectedSet.has(id)) throw new TypeError(`Critic 返回未知或批外 claim_id: ${id}`)
+    if (out.has(id)) throw new TypeError(`Critic 返回重复 claim_id: ${id}`)
+    const norm = normalizeJudgeVerdict(row.verdict)
+    out.set(id, {
+      claim_id: id,
+      verdict: norm.verdict,
+      shouldReject: norm.shouldReject,
+      reason: String(row.reason ?? ''),
+    })
+  }
+  const missing = expectedIds.filter((id) => !out.has(id))
+  if (missing.length > 0) {
+    throw new TypeError(`Critic 校准输出遗漏 claim_id: ${missing.join(', ')}`)
+  }
+  return out
+}

@@ -45,8 +45,8 @@ const MAX_ATTEMPTS = 3
 // （BUG-013 重录路径：同探针 → 会话形状同构，C 金标准漂移最小化；lead 场景额外承担
 // web_search/web_fetch 工具路径 + C 渲染金标准，故探针带真实检索步）。
 const ROLE_PROMPTS = {
-  lead: '这是一次**观察面录制探针**（最小步骤，不要写任何文件，不要组队）：\n\n1. 用 web_search 搜一次「DSH harness」，给 2–3 个 query（同义/英文各一）；\n2. 用 web_fetch 抓两个 URL：结果里第一个官方域名的页面 + 它的 raw README（拿到正文即可）；\n3. 完成后直接给一句话总结（"探针完成，搜了 X、抓了 Y"），不要展开分析。\n\n目的：为观察面渲染回归录制一段含 web_search + web_fetch 的最小会话流。\n',
-  scout: '用一两句话说明你作为 Scout 的侦察职责与顺位（何时被指派、产出什么），然后另起一行以「探针完成」收尾。不要调用任何工具。',
+  lead: '用一两句话说明你作为主编（Lead）的立项/派工与定稿职责（你不代跑搜索，按研究手册协调团队），然后另起一行以「探针完成」收尾。不要调用任何工具。',
+  scout: '这是一次**观察面录制探针**（最小步骤，不要写任何文件）：\n\n1. 用 web_search 搜一次「DSH harness」，给 2–3 个 query（同义/英文各一）；\n2. 用 web_fetch 抓两个 URL：结果里第一个官方域名的页面 + 它的 raw README（拿到正文即可）；\n3. 完成后另起一行逐字输出「探针完成」（四字原文，勿改为"已完成"），附一句话总结搜了什么、抓了什么。\n\n目的：为观察面渲染回归录制一段含 web_search + web_fetch 的最小会话流。\n',
   analyst: '用一两句话说明你作为 Analyst 的挖掘职责与证据卡纪律（来源四字段、摘录可回溯），然后另起一行以「探针完成」收尾。不要调用任何工具。',
   critic: '用一两句话说明你作为 Critic 的核查职责与狩猎对象（伪造链接、断链、记账不实），然后另起一行以「探针完成」收尾。不要调用任何工具。',
   'method-editor': '用一两句话说明你作为 Method Editor 的方法库编辑职责（何时被调用、产出什么、边界），然后另起一行以「探针完成」收尾。不要调用任何工具。',
@@ -186,4 +186,4 @@ writeFileSync(join(OUT_DIR, 'session.v4.jsonl'), logText)
 // 填进对应 case——smoke 会因 case 集 ≠ 盘上 presets/ 而 fail-loud，漏登记不会静默通过。
 const rel = ROLE === 'lead' ? 'session.v4.jsonl' : `${ROLE}/session.v4.jsonl`
 console.log(`  已写 ${OUT_DIR}/session.v4.jsonl——请在 snapshots/replay/research-face/snapshot.json 登记 case「${ROLE}」（fixture: ${rel} + 录制身份），人审后入库（git add）。`)
-if (ROLE === 'lead') console.log('  C 金标准刷新 = snapshot-replay.entry --update-expected + 人审。')
+if (ROLE === 'scout') console.log('  C 金标准刷新 = snapshot-replay.entry --update-expected + 人审。')

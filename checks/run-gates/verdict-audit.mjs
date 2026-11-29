@@ -171,8 +171,8 @@ if (isMain(import.meta.url)) {
   /** @type {Record<string, { preset: string | null, depth: number | null, parentSession: string | null, assistantTexts: string[], toolNames: string[] }>} */
   const sessions = {}
   for (const item of roundTexts) {
-    const parsed = parseVerdicts(item.text)
-    for (const batch of parsed.value?.batches ?? []) {
+    const verdictParsed = parseVerdicts(item.text)
+    for (const batch of verdictParsed.value?.batches ?? []) {
       if (sessions[batch.session] !== undefined) continue
       const facts = sessionFacts(sessionsRoot, batch.session)
       if (facts !== undefined) sessions[batch.session] = facts

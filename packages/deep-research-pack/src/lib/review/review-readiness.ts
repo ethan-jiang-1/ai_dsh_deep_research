@@ -416,3 +416,61 @@ export function reviewVerdictOf(reading: ReadinessReading, states: ReviewVerdict
   if (typeof reading.pass !== 'boolean') return 'unconfirmed'
   return reading.pass ? 'pass' : 'fail'
 }
+
+/**
+ * §Decisions 节解析：返回该节全部非空行（到下一个 `## ` 或文件尾）。
+ * 门禁 `node-gate` 与运行态守卫 `guards` 共用单一正本。
+ * @param questionText - `question.md` 原文。
+ * @returns `## Decisions` 节内的非空行数组。
+ */
+export function decisionsLines(questionText: string): string[] {
+  const out: string[] = []
+  let inSec = false
+  for (const line of questionText.split('\n')) {
+    if (/^##\s/.test(line)) {
+      inSec = /^##\s*Decisions/.test(line)
+      continue
+    }
+    if (inSec && line.trim().length > 0) out.push(line)
+  }
+  return out
+}
+
+/**
+ * 判断一行 `§Decisions` 是否是 HITL2 拍板记录行（字面 `HITL2` 或 `交付审阅` + `代理模拟/hitl-answer`）。
+ * @param line - `§Decisions` 单行文本。
+ * @returns 是否为 HITL2 记录行。
+ */
+export function isHitl2Mention(line: string): boolean {
+  return /HITL2/i.test(line) || (/交付审阅/.test(line) && /代理模拟|hitl-answer/.test(line))
+}
+
+/**
+ * 从 `question.md` 解析研究类型（`quick_factual` vs `other`）；
+ * 优先读 HITL1 Snapshot 的 `- 研究类型:` 字段或 `## 研究类型` 节，缺省时排除否定句后再查子串。
+ * @param questionText - `question.md` 原文。
+ * @returns `'quick_factual' | 'other' | null`（空文本返回 null）。
+ */
+export function runTypeFromQuestionText(questionText: string | null | undefined): 'quick_factual' | 'other' | null {
+  if (typeof questionText !== 'string' || questionText.trim() === '') return null
+  const quickValue = (value: string) => /^(?:quick_factual|快速事实核查)/.test(
+    value.replace(/\*\*|__|`/g, '').trim(),
+  )
+  const lines = questionText.split('\n')
+  for (const line of lines) {
+    const field = /^\s*[-*]?\s*研究类型\s*[:：]\s*(.+)$/.exec(line)
+    if (field?.[1] !== undefined) return quickValue(field[1]) ? 'quick_factual' : 'other'
+  }
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i]
+    if (line === undefined || !/^#{1,6}\s*研究类型\s*$/.test(line)) continue
+    for (let j = i + 1; j < lines.length; j++) {
+      const value = lines[j]?.trim() ?? ''
+      if (value === '' || value.startsWith('#')) break
+      return quickValue(value) ? 'quick_factual' : 'other'
+    }
+  }
+  return /quick_factual|快速事实核查/.test(questionText.replace(/不是\s*快速事实核查|非\s*快速事实核查/g, ''))
+    ? 'quick_factual'
+    : 'other'
+}

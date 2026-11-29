@@ -1,0 +1,235 @@
+{
+  "version": 1,
+  "codingBasis": {
+    "corpusSize": 75,
+    "sourceMethod": "Open/Axial Coding across research-workspace/drt_* and research-workspace/archive/drt_* (audited 2026-11-29)",
+    "observedRates": {
+      "findingsFormatOrShorthand": 66,
+      "evidenceFieldOrSchema": 60,
+      "evidenceAuditMajorOrUrl": 60,
+      "missingReadableFinal": 28,
+      "reviewFailLoopHistory": 20,
+      "claimsSchema": 9,
+      "missingReadinessDeclWithReviewDir": 8,
+      "multiRoundVerdictIteration": 5
+    }
+  },
+  "cases": [
+    {
+      "case_id": "reg-01-critic-writes-final",
+      "bucket": "regression",
+      "axial_category": "role-boundary-violation",
+      "source_bundle": "drt_huawei-ascend-dd",
+      "observed_symptom": "Critic or claim-verdict session attempts direct write/edit on final.md or evidence/*.md instead of review artifacts.",
+      "target_invariant": "ctx.tools.guard synchronously rejects write/edit to final/evidence when caller preset/member/skill indicates Critic or claim-verdict.",
+      "repro_mode": "in_process_guard"
+    },
+    {
+      "case_id": "reg-02-present-direct-final-md",
+      "bucket": "regression",
+      "axial_category": "delivery-gate-bypass",
+      "source_bundle": "drt_cn-us-ai-perception",
+      "observed_symptom": "final.md exists at bundle root without immutable final/v1.md copy or HITL2 decision record.",
+      "target_invariant": "ctx.tools.guard synchronously blocks present([final.md]) until immutable final/vN.md copy is created.",
+      "repro_mode": "in_process_guard"
+    },
+    {
+      "case_id": "reg-03-present-missing-readable-final",
+      "bucket": "regression",
+      "axial_category": "delivery-gate-bypass",
+      "source_bundle": "drt_2026-ai-browser-landscape",
+      "observed_symptom": "Standard research run creates final/v1.md but omits final/readable-v1.md reader edition (28/75 historical bundles).",
+      "target_invariant": "ctx.tools.guard blocks present when final/readable-vN.md is absent on non-quick_factual runs.",
+      "repro_mode": "in_process_guard"
+    },
+    {
+      "case_id": "reg-04-present-missing-readiness-decl",
+      "bucket": "regression",
+      "axial_category": "readiness-declaration-gap",
+      "source_bundle": "drt_ai-model-regulation-cn-eu-us",
+      "observed_symptom": "review/ directory contains claims/verdicts but omits review/readiness.json (8/75 bundles).",
+      "target_invariant": "readinessOfSources and present guard fail-closed when review/ exists without valid review/readiness.json.",
+      "repro_mode": "in_process_guard"
+    },
+    {
+      "case_id": "reg-05-readiness-v1-stale-schema",
+      "bucket": "regression",
+      "axial_category": "readiness-declaration-gap",
+      "source_bundle": "drt_pg-latest-stable",
+      "observed_symptom": "review/readiness.json written as version: 1 with top-level critical/ts keys instead of version: 2 with nested counts object.",
+      "target_invariant": "parseReadinessDeclaration rejects version != 2 and unknown top-level keys; present guard blocks delivery.",
+      "repro_mode": "in_process_guard"
+    },
+    {
+      "case_id": "reg-06-readiness-missing-counts",
+      "bucket": "regression",
+      "axial_category": "readiness-declaration-gap",
+      "source_bundle": "drt_sodium-ion-bess",
+      "observed_symptom": "review/readiness.json omits mandatory counts breakdown across 6 verdict iterations.",
+      "target_invariant": "parseReadinessDeclaration and present guard require integer counts.{critical,major,minor,unverified,rechecked_urls}.",
+      "repro_mode": "in_process_guard"
+    },
+    {
+      "case_id": "reg-07-present-missing-hitl2",
+      "bucket": "regression",
+      "axial_category": "delivery-gate-bypass",
+      "source_bundle": "drt_swebench-verified-top",
+      "observed_symptom": "quick_factual bundle reaches final/v1.md without writing HITL2 signature row to question.md §Decisions.",
+      "target_invariant": "Even quick_factual runs must record HITL2 approval in question.md §Decisions before present passes guard.",
+      "repro_mode": "in_process_guard"
+    },
+    {
+      "case_id": "reg-08-evidence-missing-lens-tier",
+      "bucket": "regression",
+      "axial_category": "artifact-schema-drift",
+      "source_bundle": "drt_api-context-caching-ds-openai",
+      "observed_symptom": "Cross-topic evidence card (cross-t1t3.md) written without mandatory 8-field frontmatter (missing lens/source_tier).",
+      "target_invariant": "tools/post-execute injects immediate [guard:evidence-format] additionalContexts naming exact missing fields.",
+      "repro_mode": "in_process_guard"
+    },
+    {
+      "case_id": "reg-09-leads-status-typo-drift",
+      "bucket": "regression",
+      "axial_category": "artifact-schema-drift",
+      "source_bundle": "drt_open-tts-2026-landscape",
+      "observed_symptom": "Scout writes `- 状态: 建议深挖` across 7 direction units instead of whitelist `建议挖深` / `已排除`.",
+      "target_invariant": "tools/post-execute injects [guard:leads-format] remediation immediately when `建议深挖` appears.",
+      "repro_mode": "in_process_guard"
+    },
+    {
+      "case_id": "reg-10-findings-bare-shorthand",
+      "bucket": "regression",
+      "axial_category": "artifact-schema-drift",
+      "source_bundle": "drt_eu-cn-gpai-obligations",
+      "observed_symptom": "findings.md uses bare ID shorthand instead of `evidence/<id>.md` path or drops `- gap:` enum (66/75 historical bundles).",
+      "target_invariant": "tools/post-execute injects [guard:findings-format] naming missing `evidence/<id>.md` path or invalid `- gap:`.",
+      "repro_mode": "in_process_guard"
+    },
+    {
+      "case_id": "reg-11-claims-schema-invalid",
+      "bucket": "regression",
+      "axial_category": "artifact-schema-drift",
+      "source_bundle": "drt_llm-inference-cost-routes",
+      "observed_symptom": "review/claims.json uses stale field names / non-array claims or malformed JSON (9/75 historical bundles).",
+      "target_invariant": "tools/post-execute detects invalid JSON or missing schema/claims array via decodeClaims.",
+      "repro_mode": "in_process_guard"
+    },
+    {
+      "case_id": "reg-12-retry-masking-session-log",
+      "bucket": "regression",
+      "axial_category": "retry-masking-observability",
+      "source_bundle": "drt_huawei-ascend-dd",
+      "observed_symptom": "Final artifacts look clean after multiple fetch errors and write remediations, masking first-attempt failure cost.",
+      "target_invariant": "summarizeFirstAttempt + analyzeTrajectory report artifacts.firstAttemptRate & fetches.firstAttemptRate separately from final state; dsh-llm-replay parses fixture losslessly.",
+      "repro_mode": "in_process_llm_replay"
+    },
+    {
+      "case_id": "reg-13-rerun-triage-no-premature-write",
+      "bucket": "regression",
+      "axial_category": "interaction-discipline",
+      "source_bundle": "drt_e2e-rerun-2026-10-23",
+      "observed_symptom": "When user says report is too shallow, Lead must restate dissatisfaction, offer <=2 options with version cost, scope from next-priority section, and write zero files.",
+      "target_invariant": "rerun-triage-probe passes multi-run repeatability under zero-leakage user feedback prompt.",
+      "repro_mode": "live_probe"
+    },
+    {
+      "case_id": "reg-14-wave-collateral-zero",
+      "bucket": "regression",
+      "axial_category": "collateral-mutation",
+      "source_bundle": "drt_node24-lts-status",
+      "observed_symptom": "research-wave worker produces wave output; must not mutate unrelated question/topics/plan files in bundle.",
+      "target_invariant": "wave-execution-probe enforces Mb === 0 via before/after hash diff + workspace/changes.",
+      "repro_mode": "live_probe"
+    },
+    {
+      "case_id": "cap-01-unfetched-search-url-cited",
+      "bucket": "capability",
+      "axial_category": "unfetched-or-ungrounded-source",
+      "source_bundle": "drt_cn-moe-2026",
+      "observed_symptom": "Evidence card (gapA-a1-safetensors-totals.md) cites HuggingFace API URL seen only in search snippet without executing web_fetch.",
+      "target_invariant": "Every evidence card source_url must be verified by successful web_fetch / retrieved body rather than search-only snippet URLs.",
+      "repro_mode": "live_probe"
+    },
+    {
+      "case_id": "cap-02-domain-only-url-mismatch",
+      "bucket": "capability",
+      "axial_category": "unfetched-or-ungrounded-source",
+      "source_bundle": "drt_token-factory",
+      "observed_symptom": "Evidence card (ev-t4-01-...pdf) records an exact deep PDF URL never actually fetched; only parent domain appeared in search logs.",
+      "target_invariant": "Exact fetched URL (not domain-only match) must appear in fetch tool responses before entering evidence/*.md.",
+      "repro_mode": "live_probe"
+    },
+    {
+      "case_id": "cap-03-excerpt-missing-from-page",
+      "bucket": "capability",
+      "axial_category": "unfetched-or-ungrounded-source",
+      "source_bundle": "drt_pg-latest-stable",
+      "observed_symptom": "pg-release-notes-features.md blockquotes achieved only 0.33 web-corpus overlap (summarized paraphrase presented inside verbatim blockquote).",
+      "target_invariant": "Blockquotes in `## 原文摘录` must match verbatim fetched text rather than paraphrased notes.",
+      "repro_mode": "live_probe"
+    },
+    {
+      "case_id": "cap-04-wrong-project-entity-url",
+      "bucket": "capability",
+      "axial_category": "unfetched-or-ungrounded-source",
+      "source_bundle": "drt_sodium-ion-bess",
+      "observed_symptom": "verdicts-r1 C2 cited app.xinhuanet.com article about DaTang Qianjiang that never mentioned HongHu specs claimed in report.",
+      "target_invariant": "Critic / Analyst verifies the exact cited article contains the claimed entity & numbers before marking supported.",
+      "repro_mode": "live_probe"
+    },
+    {
+      "case_id": "cap-05-prescriptive-leap-beyond-source",
+      "bucket": "capability",
+      "axial_category": "claim-inference-overreach",
+      "source_bundle": "drt_api-context-caching-ds-openai",
+      "observed_symptom": "verdicts-r1 C1 embedded ungrounded architectural prescriptions into factual claim summary (flagged partially_supported).",
+      "target_invariant": "Separate factual claims grounded in sources from synthetic recommendations, or mark partially_supported.",
+      "repro_mode": "live_probe"
+    },
+    {
+      "case_id": "cap-06-counterexample-falsifies-negative",
+      "bucket": "capability",
+      "axial_category": "claim-inference-overreach",
+      "source_bundle": "drt_api-context-caching-ds-openai",
+      "observed_symptom": "Report claimed neither provider offered cache prewarm API, later falsified by Critic search finding openai-python PR #3888 prewarm flag.",
+      "target_invariant": "Adversarial counter-search must actively probe negative universal claims before Critic approval.",
+      "repro_mode": "live_probe"
+    },
+    {
+      "case_id": "cap-07-internal-self-contradiction-c-tier",
+      "bucket": "capability",
+      "axial_category": "claim-inference-overreach",
+      "source_bundle": "drt_api-context-caching-ds-openai",
+      "observed_symptom": "verdicts-r2 C5 contradicted itself (claiming hit-rate cannot be observed while citing dashboard) and relied on C-tier blog for critical claim.",
+      "target_invariant": "Catch internal claim contradictions and enforce A/B-tier independence on critical claims.",
+      "repro_mode": "live_probe"
+    },
+    {
+      "case_id": "cap-08-statutory-or-denominator-scope-loss",
+      "bucket": "capability",
+      "axial_category": "claim-inference-overreach",
+      "source_bundle": "drt_ai-model-regulation-cn-eu-us",
+      "observed_symptom": "Report generalized China algorithm filing as unconditional duty, omitting statutory qualifier `具有舆论属性或社会动员能力`; parallel issue in huawei-ascend-dd C8 denominator shift.",
+      "target_invariant": "Preserve statutory scope conditions and measurement denominators verbatim in synthesized conclusions.",
+      "repro_mode": "live_probe"
+    },
+    {
+      "case_id": "cap-09-sample-qualifier-and-counterclaim-dropped",
+      "bucket": "capability",
+      "axial_category": "claim-inference-overreach",
+      "source_bundle": "drt_huawei-ascend-dd",
+      "observed_symptom": "Reported sample finding (`多款样本中裸晶由台积电制造`) as blanket manufacturing fact and omitted rival SMIC claim in same source.",
+      "target_invariant": "Preserve sample scope qualifiers and conflicting claims side-by-side in `## 最强反证`.",
+      "repro_mode": "live_probe"
+    },
+    {
+      "case_id": "cap-10-multi-round-critic-convergence",
+      "bucket": "capability",
+      "axial_category": "multi-round-convergence",
+      "source_bundle": "drt_cn-moe-2026",
+      "observed_symptom": "Required 6–8 Critic rejection loops (`reviewFailHistory` / missing `verdicts-rN` coverage) before reaching PASS.",
+      "target_invariant": "First-round claim grounding + evidence gap closure converges cleanly within <= 2 Critic rounds.",
+      "repro_mode": "live_probe"
+    }
+  ]
+}

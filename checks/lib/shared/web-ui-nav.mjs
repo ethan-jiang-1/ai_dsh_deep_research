@@ -443,7 +443,7 @@ export async function dismissPreviewNotice(page) {
   }
   if (await cont.isVisible().catch(() => false)) {
     await cont.click({ timeout: 6_000 }).catch(() => {})
-    await page.waitForTimeout?.(1_500) ?? null
+    if (page.waitForTimeout) await page.waitForTimeout(1_500)
   }
   return (await present()) ? 'stuck' : 'dismissed'
 }

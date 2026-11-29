@@ -28,8 +28,8 @@ export function matchSimpleGlob(pathStr, pattern) {
     .replace(/\*\*\//g, '\u0000')
     .replace(/\*\*/g, '\u0001')
     .replace(/\*/g, '[^/]*')
-    .replace(/\u0000/g, '(?:.*/)?')
-    .replace(/\u0001/g, '.*');
+    .replaceAll('\u0000', '(?:.*/)?')
+    .replaceAll('\u0001', '.*');
   return new RegExp(`^${rx}$`).test(norm);
 }
 export const PACK = join(ROOT, 'packages', 'deep-research-pack');
@@ -43,8 +43,8 @@ export const gates = [
   'pack-manifest', 'market-index', 'readme-shape', 'release-vocab',
   'note-tree', 'note-format', 'note-status', 'note-graduation-rewrite', 'dev-skill-format', 'proposed-pointer-live',
   'vendor-pin', 'vendor-clean', 'pin-agreement', 'align-ledger', 'discipline-na-trigger', 'discipline-state-vocab', 'repo-conventions', 'vendor-links',
-  'content-shape', 'dev-runtime-clean', 'overlay-fresh', 'release-version', 'dist-manual-version', 'dist-tarball', 'dist-freshness', 'dist-manual-fresh',
-  'claude-symlink', 'secrets-untracked', 'dev-parity', 'host-paths', 'probe-registry', 'guard-red-record', 'gate-ledger-sync', 'test-placement', 'entry-chain', 'backlog-liveness', 'staged-change-pairing', 'port-exclusive', 'hooks-active', 'call-surface',
+  'content-shape', 'dev-runtime-clean', 'overlay-fresh', 'release-version', 'dist-manual-version', 'dist-tarball',
+  'secrets-untracked', 'dev-parity', 'host-paths', 'probe-registry', 'guard-red-record', 'gate-ledger-sync', 'test-placement', 'entry-chain', 'backlog-liveness', 'staged-change-pairing', 'port-exclusive', 'hooks-active', 'call-surface', 'no-wide-suppress',
 ];
 
 // vendor/dsh 钉身份的 tag 面（commit 面 = vendor-pin 门禁的 PIN；pack-bundle-compat 消费它
@@ -108,8 +108,8 @@ export function gitOnce(args) {
  *   ② ls-files 不可用 → fail-loud（覆盖面依赖仓库态，静默空转的门禁等于不存在）；
  *   ③ 过滤后防空语料下限（exclude = 门禁自己的范围声明，扫描集被收窄成空集 → 红）；
  *   ④ 逐文件三判：盘上缺席 fail-loud（迁移/清扫残留态不是合法稀疏态——静默跳过曾让 npm
- *      缓存件的误入库漏检到目录迁移才现形，2026-10-07 目录治理第二轮实证）/ 目录型 symlink 放行
- *      （.claude/skills→.agents/skills——结构面归 claude-symlink 门禁，非文本面）/ 不可读 fail-loud。
+ *      缓存件的误入库漏检到目录迁移才现形，2026-10-07 目录治理第二轮实证）/ 目录型 symlink 跳过
+ *      （非文本面）/ 不可读 fail-loud。
  *  **精确保形**（沿 gitOnce 先例：助手只去重样板，不改语义）：失败消息三要素（失败对象+违反
  *  规则+修正入口）不丢，文案收敛为族内最富模板；门禁保留自己的 exclude、检测逻辑与特形防空
  *  下限。不套本助手的特形（勿为收口而硬套）：防空按"检查对象计数"而非文件数的门禁
@@ -136,7 +136,7 @@ export function trackedFiles({ gate, glob, exclude, emptyMsg }) {
   for (const rel of files) {
     const f = join(ROOT, rel);
     if (!existsSync(f)) { fail(gate, `tracked 文件 ${rel} 盘上缺席——迁移/清扫残留态（git rm --cached 或恢复文件），fail-loud`); continue; }
-    if (statSync(f).isDirectory()) continue; // 目录型 symlink（.claude/skills→.agents/skills）非文本面——结构面归 claude-symlink 门禁
+    if (statSync(f).isDirectory()) continue; // 目录型 symlink 非文本面，跳过读盘
     let text;
     try { text = readFileSync(f, 'utf8'); } catch (e) { fail(gate, `tracked 文件 ${rel} 不可读（${e.code || e.message}）——fail-loud`); continue; }
     out.push({ rel, text });

@@ -65,7 +65,7 @@ const waitFor = async (sessionId, label, predicate) => {
     await sleep(POLL_MS);
     const log = readSessionLog(sessionId);
     for (const line of log.split('\n')) {
-      if (predicate(line)) return `${label}（seq ${/\"seq\":(\d+)/.exec(line)?.[1] ?? '?'}）`;
+      if (predicate(line)) return `${label}（seq ${/"seq":(\d+)/.exec(line)?.[1] ?? '?'}）`;
     }
   }
   throw new Error(`等 ${label} 超时`);

@@ -21,7 +21,6 @@ DSH Deep Research 插件：唯一自写包 [`packages/deep-research-pack`](packa
 
 | 路径 | 职责与直达入口 |
 |---|---|
-| [`CLAUDE.md`](CLAUDE.md) · `.claude/skills` | 指向 `AGENTS.md` 与 `.agents/skills` 的两条 symlink（只编辑真文件；`claude-symlink` 把守） |
 | [`README.md`](README.md) · [`CONTRIBUTING.md`](CONTRIBUTING.md) | 人类门面与开源贡献指南（完整安装合同 = [`_dist/安装手册.md`](_dist/安装手册.md)） |
 | [`packages/deep-research-pack/`](packages/deep-research-pack/AGENTS.md) | 唯一自写包：`presets/` + `content/`（随包只读研究手册与 run 模板，[D40](docs/decisions.md#d40)）+ `cordis.patch.yml` + `src/{content,startup,defaults,fetch-fallback,client,lib}/`（驾驶舱正本 = [client-ui.md](docs/contracts/client-ui.md)）+ `scripts/doctor.mjs`（只读） |
 | [`docs/`](docs/README.md) | 现行架构与合同（最大 2 层、零数字前缀）：顶层 6 锚点（`README` / `AGENTS` / `architecture` / `decisions` / `testing` / `policy`）+ `contracts/` + `guides/` + `reference/`（含 3 份 `.generated.md` 自动参考） |
@@ -58,4 +57,4 @@ DSH Deep Research 插件：唯一自写包 [`packages/deep-research-pack`](packa
 3. **开工先查 `notes/`，按需写 Note**：改代码前按机制名查 `notes/`；只有承载持久决定理由的变更才**同一变更**写 Note（机械与局部编辑豁免）；取代检查、格式与毕业改写见 [notes/AGENTS.md](notes/AGENTS.md)。
 4. **DSH 全局纪律与证据匹配**：全量逐源三态正本 = [docs/reference/discipline-matrix.md](docs/reference/discipline-matrix.md)（fail-loud · model-visible ⟺ logged · registrations are effects · plugins not loop changes · verify the world · 新门禁/契约测试先红后绿 · 未跑 ≠ 通过）。
    证据路由 = [dev-loop.md §2](docs/guides/dev-loop.md)，单点机制先看 [probes/](probes/README.md)，**命名即车道**（[D53](docs/decisions.md#d53)），研发宪章 = [CONTRIBUTING §Development charter](CONTRIBUTING.md#development-charter)。
-5. **编辑本文件与预算红线**：`CLAUDE.md` 是指向本文件的 symlink；根 `AGENTS.md` 只留每轮常驻指令，常驻文档 **UTF-8 字节上限**由 [checks/doc-budgets.json](checks/doc-budgets.json) 把守（超限处置序：下放 → 压缩 → 同变更登记理由升顶，正本 = [docs/AGENTS.md](docs/AGENTS.md)）。术语速查见 [docs/reference/glossary.md](docs/reference/glossary.md)。
+5. **编辑本文件与预算红线**：根 `AGENTS.md` 只留每轮常驻指令（不建 `.claude/` 或 `CLAUDE.md`），常驻文档 **UTF-8 字节上限**由 [checks/doc-budgets.json](checks/doc-budgets.json) 把守（超限处置序：下放 → 压缩 → 同变更登记理由升顶，正本 = [docs/AGENTS.md](docs/AGENTS.md)）。术语速查见 [docs/reference/glossary.md](docs/reference/glossary.md)。

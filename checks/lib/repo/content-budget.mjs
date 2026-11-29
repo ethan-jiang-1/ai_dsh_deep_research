@@ -9,20 +9,16 @@ export const T0_HARD_MAX_CHARS = 12_288;
 export const T0_MAX_BYTES = 18_000;
 export const T0_MAX_TOKENS = 2_650;
 
-// Lead persona 是另一条每请求常驻面：YAML 解析口径 5,760 字符（原始缩进块 6,067），
-// 预算 6,500 = 原始口径 + ~7% 余量。合计守（T0 + persona）防止两面互相挪用——
-// 当前解析口径 9,993 + 5,760 = 15,753，预算 16,500（原始口径 16,058）。
-export const LEAD_PERSONA_MAX_CHARS = 6_500;
-export const RESIDENT_TOTAL_MAX_CHARS = 16_500;
+// Lead persona 与 T0 合计预算（2026-11-29 R1 瘦身后实测：
+//   lead persona 4,551 B / 2,705 chars / 681 tok；T0 16,997 B / 9,993 chars / 2,503 tok；
+//   合计 21,548 B / 12,698 chars / 3,184 tok——硬顶收紧至明显低于 R1 前基线 27,747 B）。
+export const LEAD_PERSONA_MAX_CHARS = 3_200;
+export const RESIDENT_TOTAL_MAX_CHARS = 13_600;
 
-// 常驻面的真实 payload 与固定密度估计（2026-11-13 实测；2026-11-28 扩至全量 5 角色）：
-//   lead persona 10,750 B / 1,444 tok；T0 16,997 B / 2,503 tok；
-//   合计 27,747 B / 3,947 tok。byte 是硬 payload；token 是 DSH
-//   fixed-density 估计（CHARS_PER_TOKEN=4 + BLOCK_OVERHEAD=4；CJK 会低估）。
-export const LEAD_PERSONA_MAX_BYTES = 11_500;
-export const RESIDENT_TOTAL_MAX_BYTES = 29_000;
-export const LEAD_PERSONA_MAX_TOKENS = 1_550;
-export const RESIDENT_TOTAL_MAX_TOKENS = 4_150;
+export const LEAD_PERSONA_MAX_BYTES = 5_500;
+export const RESIDENT_TOTAL_MAX_BYTES = 23_500;
+export const LEAD_PERSONA_MAX_TOKENS = 850;
+export const RESIDENT_TOTAL_MAX_TOKENS = 3_500;
 
 /** 盘上全部 5 个角色 preset 的独立 persona 预算（新增第 6 角色未登记即红，禁止无界膨胀）。 */
 export const ROLE_PERSONA_BUDGETS = Object.freeze({

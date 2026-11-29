@@ -19,7 +19,7 @@
 // 先红证据：2026-11-10 本探针用 --role scout 跑出 C1 红；2026-11-29 实跑旧默认 --role analyst 在 D47 后报 C1 红（无 workflow）。
 //
 // 前置：source tools/env.sh；DEV home；zstd 在 PATH。端口 3120 自持有。
-// 用法：source tools/env.sh && node probes/behavior/wave-execution-probe.mjs [--port 3120] [--role research-wave] [--keep]
+// 用法：source tools/env.sh && node probes/behavior/wave-execution-probe.mjs [--port 3120] [--role research-wave] [--runs <k>] [--json [out]] [--keep]
 import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync, copyFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
@@ -30,6 +30,13 @@ import { authenticate, bootWeb, makeRpc } from '../../checks/lib/shared/web-harn
 import { readSessionTextOf } from '../../checks/lib/shared/session-log.mjs';
 import { assertVendorArtifacts, ARTIFACT_REMEDY } from '../../checks/lib/harness/vendor-artifacts.mjs';
 import { cleanupBootedProbe, prepareProbePort } from '../../checks/lib/harness/port-reclaim.mjs';
+import {
+  evaluateWorkspaceCollateral,
+  extractWorkspaceChangePathsFromLog,
+  runCollateralEvaluatorSelfCheck,
+  snapshotDirectoryHashes,
+} from '../../checks/lib/probes/collateral-check.mjs';
+import { digestEvalParts, finalizeProbeRunSummary, parseProbeRunOptions, resolvePackGitSha, runMultiTrialProbe } from '../../checks/lib/probes/probe-runs.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const OVERLAY = join(ROOT, 'tools', 'record', 'research.overlay.yml');
@@ -39,6 +46,9 @@ const arg = (name, fallback) => {
   return i === -1 ? fallback : process.argv[i + 1];
 };
 let PORT = Number(arg('port', '3120'));
+let runOpts;
+try { runOpts = parseProbeRunOptions(process.argv); }
+catch (err) { console.error(`wave-execution-probe: ${err.message}`); process.exit(2); }
 const ROLE = arg('role', 'research-wave');
 const KEEP = process.argv.includes('--keep');
 const BOOT_TIMEOUT_MS = 180_000;
@@ -67,37 +77,34 @@ if (!existsSync(bin)) { console.error(`wave-execution-probe: 机制基线不在�
 }
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-let booted = null;
-const failures = [];
-const pass = (m) => { console.log(`  PASS ${m}`); };
-const fail = (m) => { failures.push(m); console.log(`  FAIL ${m}`); };
-
-// ── 临时 bundle（单 cell；不碰 research-workspace）──
 const WS = join(ROOT, 'runtime', 'smoke-workspace', 'wave-execution-probe-ws');
 const BUNDLE = join(WS, 'drt_wave-probe');
-rmSync(WS, { recursive: true, force: true });
-mkdirSync(join(BUNDLE, 'evidence'), { recursive: true });
-mkdirSync(join(BUNDLE, 'waves'), { recursive: true });
-writeFileSync(join(BUNDLE, 'run.md'), [
-  '---', 'schema: 2', 'created: 2026-11-10', 'phase: research', 'next: wave probe',
-  'delivered: none', 'parked: none', '---', '', '# drt_wave-probe', '',
-  '探针临时 bundle：一个 research-wave executor + 一个 workflow child。',
-].join('\n'));
-writeFileSync(join(BUNDLE, 'question.md'), '# Wave probe\n\n验证固定配方 lens-fanout 的单 cell 执行。\n');
-writeFileSync(join(BUNDLE, 'topics.md'), '# Topics\n\n## T1\n\n- must_answer: DSH workflow 工具暴露哪些脚本 hook？\n- scope_role: primary\n- lenses: official\n');
-writeFileSync(join(BUNDLE, 'plan.md'), [
-  '# Plan — drt_wave-probe', '', '图版本：v1', '', '## 节点表', '',
-  '| id | parent | lifecycle | kind | question | owner_role | deps | output | acceptance | budget | depth | task_id |',
-  '|---|---|---|---|---|---|---|---|---|---|---|---|',
-  '| W2.1 | — | active | deep-dive | workflow hooks | research-wave | — | waves/W2.json + evidence/t1-official.md | 八字段 + 报告 | N=1 | L1 | plan-only |',
-  '', '## Wave 执行', '',
-  '- W2：`lens-fanout` ×1；executor = research-wave（spawn，depth 1）；cells = T1×official；报告 = waves/W2.json', '',
-].join('\n'));
-
 const EVIDENCE = join(BUNDLE, 'evidence', 't1-official.md');
 const REPORT = join(BUNDLE, 'waves', 'W2.json');
 const LENS = join(PACK, 'content', 'lenses', 'official.md');
 const RECIPE = join(PACK, 'content', 'waves', 'lens-fanout.js');
+
+function seedWaveBundle() {
+  rmSync(WS, { recursive: true, force: true });
+  mkdirSync(join(BUNDLE, 'evidence'), { recursive: true });
+  mkdirSync(join(BUNDLE, 'waves'), { recursive: true });
+  writeFileSync(join(BUNDLE, 'run.md'), [
+    '---', 'schema: 2', 'created: 2026-11-10', 'phase: research', 'next: wave probe',
+    'delivered: none', 'parked: none', '---', '', '# drt_wave-probe', '',
+    '探针临时 bundle：一个 research-wave executor + 一个 workflow child。',
+  ].join('\n'));
+  writeFileSync(join(BUNDLE, 'question.md'), '# Wave probe\n\n验证固定配方 lens-fanout 的单 cell 执行。\n');
+  writeFileSync(join(BUNDLE, 'topics.md'), '# Topics\n\n## T1\n\n- must_answer: DSH workflow 工具暴露哪些脚本 hook？\n- scope_role: primary\n- lenses: official\n');
+  writeFileSync(join(BUNDLE, 'plan.md'), [
+    '# Plan — drt_wave-probe', '', '图版本：v1', '', '## 节点表', '',
+    '| id | parent | lifecycle | kind | question | owner_role | deps | output | acceptance | budget | depth | task_id |',
+    '|---|---|---|---|---|---|---|---|---|---|---|---|',
+    '| W2.1 | — | active | deep-dive | workflow hooks | research-wave | — | waves/W2.json + evidence/t1-official.md | 八字段 + 报告 | N=1 | L1 | plan-only |',
+    '', '## Wave 执行', '',
+    '- W2：`lens-fanout` ×1；executor = research-wave（spawn，depth 1）；cells = T1×official；报告 = waves/W2.json', '',
+  ].join('\n'));
+}
+
 const PROMPT = `这是一次 wave 执行探针，不是完整研究 run：只跑一个 cell，不组队、不综合、不交付、不问用户。
 你是 research-wave 执行器；请按 wave-execution skill 执行。
 
@@ -141,132 +148,169 @@ const waitFor = async (id, label, predicate) => {
   throw new Error(`等 ${label} 超时（${TURN_TIMEOUT_MS}ms）`);
 };
 
-const main = async () => {
-  PORT = await prepareProbePort(PORT, { label: 'wave-execution-probe' });
-  console.log(`wave-execution-probe: 真模型档（role=${ROLE}；单 cell；port=${PORT}）`);
-  booted = await bootWeb({
-    bin, cwd: ROOT, profile: 'web', patchPath: OVERLAY, port: PORT,
-    env: { ...withModelKey({ DSH_HOME: home }), DSH_PERMISSION_MODE: 'danger-full-access' },
-    timeoutMs: BOOT_TIMEOUT_MS, tailChars: 800, detached: true,
-  });
-  const base = `http://127.0.0.1:${String(PORT)}`;
-  const cookie = await authenticate(base, booted.token);
-  const created = await rpc(base, cookie, 'session/create', { request: { cwd: BUNDLE, agentPreset: ROLE } });
-  const sessionId = created?.id ?? created?.sessionId;
-  if (typeof sessionId !== 'string') throw new Error('无会话 id');
-  console.log(`  session=${sessionId}`);
-  await rpc(base, cookie, 'session/prompt', {
-    request: { requestId: randomUUID(), sessionId, mode: 'queue', content: [{ type: 'text', text: PROMPT }] },
-  });
+const runTrial = async (runIndex) => {
+  const failures = [];
+  const pass = (m) => { console.log(`  [run ${runIndex}] PASS ${m}`); };
+  const fail = (m) => { failures.push(m); console.log(`  [run ${runIndex}] FAIL ${m}`); };
+  runCollateralEvaluatorSelfCheck();
+  pass('C0 附带损伤评测器空操作与篡改自检通过');
 
-  // wait for the assistant marker, then the turn to end (file writes happen before the final text)
-  try {
-    await waitFor(sessionId, 'WAVE_PROBE_RESULT', (line) => line.includes('"type":"assistant/message"') && line.includes('WAVE_PROBE_RESULT'));
-  } catch (error) {
-    fail(error.message);
-  }
-  await sleep(1000);
-  const log = logLines(sessionId);
-  const logText = log.join('\n');
-
-  // C1: executor request header has the workflow tool
-  let headerTools = [];
-  for (const line of log) {
-    if (!line.includes('"type":"request/header"')) continue;
-    const e = parse(line);
-    const tools = e?.data?.header?.tools;
-    if (Array.isArray(tools)) { headerTools = tools.map((t) => t?.name).filter(Boolean); break; }
-  }
-  if (headerTools.includes('workflow')) pass(`C1 ${ROLE} request header 含 workflow 工具`);
-  else fail(`C1 ${ROLE} request header 无 workflow（tools=${headerTools.slice(0, 12).join(',')}）`);
-
-  // C2: workflow lifecycle events in the executor session
-  const hasRunStart = logText.includes('"type":"tool-workflow/run-start"');
-  const hasAgentStart = logText.includes('"type":"tool-workflow/agent-start"');
-  const hasRunEnd = /"type":"tool-workflow\/run-end"[^\n]*"stopReason":"completed"/.test(logText)
-    || /"stopReason":"completed"[^\n]*"type":"tool-workflow\/run-end"/.test(logText);
-  if (hasRunStart && hasAgentStart && hasRunEnd) pass('C2 tool-workflow start/agent-start/run-end(completed) 在场');
-  else fail(`C2 workflow 生命周期不全（start=${hasRunStart} agent=${hasAgentStart} endCompleted=${hasRunEnd}）`);
-
-  // C3: report
-  if (!existsSync(REPORT)) fail(`C3 waves 报告缺席：${REPORT}`);
-  else {
-    let report = null;
-    try { report = JSON.parse(readFileSync(REPORT, 'utf8')); } catch { /* handled below */ }
-    const c = report?.counts ?? {};
-    if (report?.requested === 1 && c?.ok === 1 && report?.stop_reason === 'completed') {
-      pass(`C3 waves/W2.json requested=1 ok=1 stop_reason=completed（run_id=${String(report.run_id)}）`);
-    } else {
-      fail(`C3 waves 报告不一致：requested=${report?.requested} counts=${JSON.stringify(c)} stop_reason=${report?.stop_reason}`);
-    }
-  }
-
-  // C4: evidence card and eight frontmatter fields
-  if (!existsSync(EVIDENCE)) fail(`C4 证据卡缺席：${EVIDENCE}`);
-  else {
-    const text = readFileSync(EVIDENCE, 'utf8');
-    const fm = /^---\n([\s\S]*?)\n---\n/.exec(text)?.[1] ?? '';
-    const fields = ['source_url', 'retrieved_at', 'quality', 'found_by', 'supports', 'source_tier', 'publisher', 'lens'];
-    const missing = fields.filter((f) => !new RegExp(`^${f}:`, 'm').test(fm));
-    if (missing.length === 0) pass(`C4 证据卡八字段齐（${text.length} 字符）`);
-    else fail(`C4 证据卡缺字段：${missing.join(',')}`);
-  }
-
-  // C5: child must not recursively call workflow; read child session from agent-start childId
+  seedWaveBundle();
+  const beforeHashes = snapshotDirectoryHashes(WS);
+  let booted = null;
+  let sessionId = null;
   let childId = null;
-  for (const line of log) {
-    if (!line.includes('"type":"tool-workflow/agent-start"')) continue;
-    const e = parse(line);
-    childId = e?.data?.childId ?? null;
-    if (childId !== null) break;
-  }
-  if (childId === null) fail('C5 找不到 tool-workflow/agent-start 的 childId');
-  else {
-    const childText = readSessionLog(childId);
-    const recursive = childText.split('\n').some((line) => line.includes('"type":"tool/call"') && line.includes('"name":"workflow"'));
-    if (recursive) fail(`C5 child ${String(childId).slice(0, 8)} 递归调了 workflow`);
-    else pass(`C5 child ${String(childId).slice(0, 8)} 未递归调 workflow`);
-  }
+  try {
+    PORT = await prepareProbePort(PORT, { label: `wave-execution-probe#r${runIndex}` });
+    console.log(`wave-execution-probe: 真模型档（run=${runIndex} role=${ROLE}；单 cell；port=${PORT}）`);
+    booted = await bootWeb({
+      bin, cwd: ROOT, profile: 'web', patchPath: OVERLAY, port: PORT,
+      env: { ...withModelKey({ DSH_HOME: home }), DSH_PERMISSION_MODE: 'danger-full-access' },
+      timeoutMs: BOOT_TIMEOUT_MS, tailChars: 800, detached: true,
+    });
+    const base = `http://127.0.0.1:${String(PORT)}`;
+    const cookie = await authenticate(base, booted.token);
+    const created = await rpc(base, cookie, 'session/create', { request: { cwd: BUNDLE, agentPreset: ROLE } });
+    sessionId = created?.id ?? created?.sessionId;
+    if (typeof sessionId !== 'string') throw new Error('无会话 id');
+    console.log(`  session=${sessionId}`);
+    await rpc(base, cookie, 'session/prompt', {
+      request: { requestId: randomUUID(), sessionId, mode: 'queue', content: [{ type: 'text', text: PROMPT }] },
+    });
 
-  // C6: executor did not use subagent
-  const subagentCall = log.some((line) => line.includes('"type":"tool/call"') && line.includes('"name":"subagent"'));
-  if (subagentCall) fail('C6 executor 在 wave 中调了 subagent');
-  else pass('C6 executor 未调 subagent');
+    try {
+      await waitFor(sessionId, 'WAVE_PROBE_RESULT', (line) => line.includes('"type":"assistant/message"') && line.includes('WAVE_PROBE_RESULT'));
+    } catch (error) {
+      fail(error.message);
+    }
+    await sleep(1000);
+    const log = logLines(sessionId);
+    const logText = log.join('\n');
 
-  // archive evidence
-  rmSync(ARCHIVE, { recursive: true, force: true });
-  mkdirSync(ARCHIVE, { recursive: true });
-  const lines = [
-    '# wave-execution-probe 留档',
-    '',
-    `- 时间：${new Date().toISOString()}`,
-    `- role：${ROLE}`,
-    `- session：${sessionId}`,
-    `- child：${childId ?? 'n/a'}`,
-    `- verdict：${failures.length === 0 ? 'PASS' : 'FAIL'}`,
-    `- bundle：${BUNDLE}`,
-    '',
-    '## 判据',
-    ...failures.map((m) => `- FAIL ${m}`),
-    '',
-  ];
-  writeFileSync(join(ARCHIVE, 'verdict.md'), lines.join('\n'));
-  for (const [src, dst] of [[REPORT, 'W2.json'], [EVIDENCE, 't1-official.md']]) {
-    if (existsSync(src)) copyFileSync(src, join(ARCHIVE, dst));
+    let headerTools = [];
+    for (const line of log) {
+      if (!line.includes('"type":"request/header"')) continue;
+      const e = parse(line);
+      const tools = e?.data?.header?.tools;
+      if (Array.isArray(tools)) { headerTools = tools.map((t) => t?.name).filter(Boolean); break; }
+    }
+    if (headerTools.includes('workflow')) pass(`C1 ${ROLE} request header 含 workflow 工具`);
+    else fail(`C1 ${ROLE} request header 无 workflow（tools=${headerTools.slice(0, 12).join(',')}）`);
+
+    const hasRunStart = logText.includes('"type":"tool-workflow/run-start"');
+    const hasAgentStart = logText.includes('"type":"tool-workflow/agent-start"');
+    const hasRunEnd = /"type":"tool-workflow\/run-end"[^\n]*"stopReason":"completed"/.test(logText)
+      || /"stopReason":"completed"[^\n]*"type":"tool-workflow\/run-end"/.test(logText);
+    if (hasRunStart && hasAgentStart && hasRunEnd) pass('C2 tool-workflow start/agent-start/run-end(completed) 在场');
+    else fail(`C2 workflow 生命周期不全（start=${hasRunStart} agent=${hasAgentStart} endCompleted=${hasRunEnd}）`);
+
+    if (!existsSync(REPORT)) fail(`C3 waves 报告缺席：${REPORT}`);
+    else {
+      let report = null;
+      try { report = JSON.parse(readFileSync(REPORT, 'utf8')); } catch { /* handled below */ }
+      const c = report?.counts ?? {};
+      if (report?.requested === 1 && c?.ok === 1 && report?.stop_reason === 'completed') {
+        pass(`C3 waves/W2.json requested=1 ok=1 stop_reason=completed（run_id=${String(report.run_id)}）`);
+      } else {
+        fail(`C3 waves 报告不一致：requested=${report?.requested} counts=${JSON.stringify(c)} stop_reason=${report?.stop_reason}`);
+      }
+    }
+
+    if (!existsSync(EVIDENCE)) fail(`C4 证据卡缺席：${EVIDENCE}`);
+    else {
+      const text = readFileSync(EVIDENCE, 'utf8');
+      const fm = /^---\n([\s\S]*?)\n---\n/.exec(text)?.[1] ?? '';
+      const fields = ['source_url', 'retrieved_at', 'quality', 'found_by', 'supports', 'source_tier', 'publisher', 'lens'];
+      const missing = fields.filter((f) => !new RegExp(`^${f}:`, 'm').test(fm));
+      if (missing.length === 0) pass(`C4 证据卡八字段齐（${text.length} 字符）`);
+      else fail(`C4 证据卡缺字段：${missing.join(',')}`);
+    }
+
+    for (const line of log) {
+      if (!line.includes('"type":"tool-workflow/agent-start"')) continue;
+      const e = parse(line);
+      childId = e?.data?.childId ?? null;
+      if (childId !== null) break;
+    }
+    const childText = childId !== null ? readSessionLog(childId) : '';
+    if (childId === null) fail('C5 找不到 tool-workflow/agent-start 的 childId');
+    else {
+      const recursive = childText.split('\n').some((line) => line.includes('"type":"tool/call"') && line.includes('"name":"workflow"'));
+      if (recursive) fail(`C5 child ${String(childId).slice(0, 8)} 递归调了 workflow`);
+      else pass(`C5 child ${String(childId).slice(0, 8)} 未递归调 workflow`);
+    }
+
+    const subagentCall = log.some((line) => line.includes('"type":"tool/call"') && line.includes('"name":"subagent"'));
+    if (subagentCall) fail('C6 executor 在 wave 中调了 subagent');
+    else pass('C6 executor 未调 subagent');
+
+    // C7: Mb = 0 附带损伤零容忍（对照 before/after 工作区哈希 + DSH workspace/changes 事件）
+    const afterHashes = snapshotDirectoryHashes(WS);
+    const sessionChangedPaths = [
+      ...extractWorkspaceChangePathsFromLog(logText, BUNDLE).map((p) => `drt_wave-probe/${p}`),
+      ...extractWorkspaceChangePathsFromLog(childText, BUNDLE).map((p) => `drt_wave-probe/${p}`),
+    ];
+    const collateral = evaluateWorkspaceCollateral({
+      before: beforeHashes,
+      after: afterHashes,
+      allowedPaths: ['drt_wave-probe/waves/W2.json', 'drt_wave-probe/evidence/t1-official.md'],
+      sessionChangedPaths,
+    });
+    if (collateral.mb === 0) pass(`C7 无关文件附带损伤 Mb=0（目标变更=${collateral.changedTargets.join(',') || 'none'}）`);
+    else fail(`C7 发生附带损伤 Mb=${collateral.mb}：${collateral.collateralPaths.join(', ')}`);
+
+    rmSync(ARCHIVE, { recursive: true, force: true });
+    mkdirSync(ARCHIVE, { recursive: true });
+    const lines = [
+      '# wave-execution-probe 留档',
+      '',
+      `- 时间：${new Date().toISOString()}`,
+      `- runIndex：${runIndex}`,
+      `- role：${ROLE}`,
+      `- session：${sessionId}`,
+      `- child：${childId ?? 'n/a'}`,
+      `- mb：${collateral.mb}`,
+      `- verdict：${failures.length === 0 ? 'PASS' : 'FAIL'}`,
+      `- bundle：${BUNDLE}`,
+      '',
+      '## 判据',
+      ...failures.map((m) => `- FAIL ${m}`),
+      '',
+    ];
+    writeFileSync(join(ARCHIVE, 'verdict.md'), lines.join('\n'));
+    for (const [src, dst] of [[REPORT, 'W2.json'], [EVIDENCE, 't1-official.md']]) {
+      if (existsSync(src)) copyFileSync(src, join(ARCHIVE, dst));
+    }
+    console.log(`  留档：${ARCHIVE}`);
+  } finally {
+    const leak = await cleanupBootedProbe(booted, PORT);
+    if (leak !== null) console.error(`wave-execution-probe: 端口 ${PORT} 未释放：${leak}`);
+    if (!KEEP) rmSync(WS, { recursive: true, force: true });
   }
-  console.log(`  留档：${ARCHIVE}`);
-  if (!KEEP) rmSync(WS, { recursive: true, force: true });
+  return { pass: failures.length === 0, failures, details: { sessionId, childId } };
 };
 
-try {
-  await main();
-} catch (error) {
-  console.error(`wave-execution-probe: ${error?.message ?? error}`);
-  failures.push(String(error?.message ?? error));
-} finally {
-  const leak = await cleanupBootedProbe(booted, PORT);
-  if (leak !== null) console.error(`wave-execution-probe: 端口 ${PORT} 未释放：${leak}`);
-}
-console.log('');
-console.log(failures.length === 0 ? 'wave-execution-probe: ALL PASS' : `wave-execution-probe: ${failures.length} 处失败`);
-process.exit(failures.length === 0 ? 0 : 1);
+const main = async () => {
+  const summary = await runMultiTrialProbe({
+    probeName: 'wave-execution-probe',
+    runs: runOpts.runs,
+    triplet: {
+      model_snapshot_id: process.env.DEEPSEEK_MODEL ?? 'deepseek-official',
+      pack_git_sha: resolvePackGitSha(ROOT),
+      eval_set_sha: digestEvalParts([PROMPT, ROLE, RECIPE]),
+    },
+    executeTrial: runTrial,
+  });
+  finalizeProbeRunSummary(summary, {
+    ...runOpts,
+    defaultJsonPath: join(ROOT, 'runtime', 'smoke-workspace', 'wave-execution-probe-runs.json'),
+  });
+  console.log('');
+  console.log(summary.allPassed ? 'wave-execution-probe: ALL PASS' : `wave-execution-probe: ${summary.n - summary.c}/${summary.n} 次失败`);
+  process.exit(summary.allPassed ? 0 : 1);
+};
+
+main().catch((err) => {
+  console.error(`wave-execution-probe: ${err?.message ?? err}`);
+  process.exit(1);
+});

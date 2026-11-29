@@ -11,12 +11,13 @@
 | `pnpm test` | keyless（默认回归） | 聚合跑 `pnpm test:spec && pnpm test:checks`（pre-commit 与 CI keyless 必跑） |
 | `pnpm test:spec` | keyless（进程内） | 跑 `tests/{run,cockpit,pack,contracts}/**/*.spec.mjs` 行为与契约 spec |
 | `pnpm test:checks` | keyless（进程内） | 跑 `tests/checks/*/*.test.mjs` 门禁自身与仓库守卫测试 |
+| `pnpm test:silent` | keyless（进程内） | 跑静默背压测试包装（`tools/test/run-silent.mjs`：绿灯单行汇总、失败倾倒完整日志并写盘、强判 `executed_tests > 0` 且 `skipped == 0`） |
 | `pnpm test:vendor` | keyless（fresh clone 可跑） | 跑 `tests/vendor/*.vendor.spec.mjs` vendor 源码组合层与导出契约 |
 | `pnpm test:coverage` | keyless（观察面） | 以 `test:spec` 同一 TSX 配置运行 `--experimental-test-coverage` 覆盖率采样 |
 | `pnpm test:e2e` | 慢车道（真进程，经 `checks/test/run-lane.mjs e2e`） | 按 `checks/smoke/registry.json` 跑 `*.e2e.mjs`（默认 `ci ∪ nightly`；`--all` 含 dev-only） |
 | `pnpm test:entry` | 慢车道（真浏览器/profile/tarball） | 按 `checks/smoke/registry.json` 跑 `*.entry.mjs`（支持 `--only <substr>`、`--list`） |
 | `pnpm build` | 需 vendor 构建产物 | 构建 `packages/deep-research-pack` 双半产物（`tsc -b . && tsdown` → `lib/`） |
-| `pnpm lint` | keyless | 对 `packages/deep-research-pack/src` 运行 standalone `oxlint` 静态规则检查 |
+| `pnpm lint` | keyless | 运行 `oxlint --report-unused-disable-directives-severity=error` 扫描 pack `src/`、`checks/` 与 `tools/` |
 | `pnpm typecheck` | pack 半需 vendor 构建产物 | 运行 `tsc -b packages/deep-research-pack` + `tsc -p tsconfig.scripts.json`（含脚本 `checkJs`） |
 | `pnpm release:check` | keyless（只读） | 发布/移交锚检查（`node checks/release/release-check.mjs`；支持 `--handoff` / `--receiver`） |
 | `pnpm dsh` | 需 vendor 构建产物 | 直接从钉版 `vendor/dsh` 源码运行机制基线 CLI（等价 `tools/env.sh` 的 `dsh` 函数） |

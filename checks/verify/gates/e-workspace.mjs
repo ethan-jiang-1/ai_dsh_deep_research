@@ -7,7 +7,7 @@ import { readFileSync, readdirSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { ROOT, PACK, fail, note, walk } from '../context.mjs';
+import { ROOT, PACK, fail, note } from '../context.mjs';
 import { T0_HARD_MAX_CHARS } from '../../lib/repo/content-budget.mjs';
 import { artifactFreshness, packInputRoots } from '../../lib/shared/artifact-freshness.mjs';
 
@@ -57,7 +57,7 @@ export function runE() {
       const p = join(dir, ent.name);
       const r = rel === '' ? ent.name : `${rel}/${ent.name}`;
       if (ent.isDirectory()) {
-        if (ent.name === 'harness-home' || ent.name === 'sessions' || /^drt_/.test(ent.name)) forbidden.push(`tools/${r}`);
+        if (ent.name === 'harness-home' || ent.name === 'sessions' || ent.name.startsWith('drt_')) forbidden.push(`tools/${r}`);
         walk(p, r);
       } else if (ent.name === '.credentials' + '.yaml') forbidden.push(`tools/${r}`);
     }
@@ -105,17 +105,18 @@ export function runE() {
   }
 }
 
-// ── dist-manual-version（dist 导出合同：_dist/安装手册.md 表头版本 = pack 版本且指名当前 tarball）──
-//    精神源自外部参考仓分发合同：生成器 = tools/release/export-dist.mjs，版本 bump 须同 diff 重导出；
-//    导出目的地 = _dist/（tarball gitignored）。──
+// ── dist-manual-version（dist 导出合同：_dist/安装手册.md 表头版本/tarball 与正文一致性，原 dist-manual-fresh 已并入）──
+//    生成器 = tools/release/export-dist.mjs，版本 bump 或改手册源须同 diff 重导出；导出目的地 = _dist/（tarball gitignored）。──
 {
   const gate = 'dist-manual-version';
   const manualPath = join(ROOT, '_dist', '安装手册.md');
+  const sourcePath = join(ROOT, 'tools', 'release', 'product-manual.md');
   if (!existsSync(manualPath)) {
     fail(gate, '_dist/安装手册.md 缺席——tracked 生成物必须在库（跑 `node tools/release/export-dist.mjs` 导出）');
   } else {
     const manual = readFileSync(manualPath, 'utf8');
-    const packVersion = JSON.parse(readFileSync(join(PACK, 'package.json'), 'utf8')).version;
+    const pack = JSON.parse(readFileSync(join(PACK, 'package.json'), 'utf8'));
+    const packVersion = pack.version;
     const head = manual.split('\n').slice(0, 10).join('\n');
     const m = head.match(/\|\s*版本\s*\|\s*(\S+)\s*\|/);
     if (!m) {
@@ -127,22 +128,31 @@ export function runE() {
     if (!t || t[1] !== `dsh-deep-research-pack-${packVersion}.tgz`) {
       fail(gate, `_dist/安装手册.md: 表头未指名当前 tarball dsh-deep-research-pack-${packVersion}.tgz——手册与旁边的产物漂移，重导出`);
     }
+    if (existsSync(sourcePath)) {
+      const marker = '## 一、';
+      const expectedBody = readFileSync(sourcePath, 'utf8').slice(readFileSync(sourcePath, 'utf8').indexOf(marker))
+        .replaceAll('{{version}}', packVersion)
+        .replaceAll('{{tarballName}}', `dsh-deep-research-pack-${packVersion}.tgz`)
+        .replaceAll('{{dshEngine}}', pack.engines?.dsh ?? '');
+      if (expectedBody !== manual.slice(manual.indexOf(marker))) {
+        fail(gate, '源手册正文与 _dist/安装手册.md 不一致——改源后跑 node tools/release/export-dist.mjs');
+      }
+    }
   }
 }
 
-// ── dist-tarball（发布制品与 tracked 手册/源包同源；tarball gitignored，缺席时明确 note）──
-// 依据：2026-11-11 接手诊断——_dist tgz 与 HEAD 源漂移（旧 0.3.0 无 protocol.json）却全绿；
-// dist-manual-version 只查手册表头，不查制品本体。存在 _dist/dsh-deep-research-pack-<version>.tgz 时：
+// ── dist-tarball（发布制品与 tracked 手册/源包同源及构建指纹新鲜度，原 dist-freshness 已并入；tarball gitignored，缺席时明确 note）──
+// 依据：2026-11-11 / 2026-11-15 接手诊断。存在 _dist/dsh-deep-research-pack-<version>.tgz 时：
 //   ① 手册 sha256 = 制品 sha256；② 制品 package.json version = pack version；
-//   ③ dsh.bundle.patch 每个目标在包内；④ content/templates/run/ 源文件逐件在包内。
+//   ③ dsh.bundle.patch 与 lib exports、templates 在包内；④ pack lib/ 在场时通过 build-manifest 对齐 artifactFreshness。
 // 缺席（clean clone / 源码 handoff）→ note，不静默；发布前跑 export-dist。
-// 反证：临时改手册 sha 行 → 本门禁红；还原 → 绿（一次性红录住 Note）。
 {
   const gate = 'dist-tarball';
   const pack = JSON.parse(readFileSync(join(PACK, 'package.json'), 'utf8'));
   const tarball = join(ROOT, '_dist', `dsh-deep-research-pack-${pack.version}.tgz`);
+  const manifestPath = join(ROOT, '_dist', 'build-manifest.json');
   if (!existsSync(tarball)) {
-    note(gate, `_dist/dsh-deep-research-pack-${pack.version}.tgz 缺席（源码 handoff）——制品 sha/内容检查跳过；发布前跑 node tools/release/export-dist.mjs`);
+    note(gate, `_dist/dsh-deep-research-pack-${pack.version}.tgz 缺席（clean clone / 源码 handoff）——制品 sha/内容与源指纹检查跳过；发布/移交前跑 node tools/release/export-dist.mjs`);
   } else {
     const manualPath = join(ROOT, '_dist', '安装手册.md');
     if (!existsSync(manualPath)) {
@@ -166,8 +176,6 @@ export function runE() {
         fail(gate, `tarball 内 package.json version = ${String(packedVersion)} ≠ pack ${pack.version}——重导出`);
       }
       const targets = (pack.dsh?.bundle?.patch ?? []).map((p) => `package/${String(p).replace(/^\.\//, '')}`);
-      // ⑤ exports 的 lib 入口逐件在制品内（2026-11-25 接手诊断：files 含 lib/*.js，但没有人断言
-      //    宿主真正 import 的那几个入口都进了包；缺一个 = 装上的包在启动时 ERR_MODULE_NOT_FOUND）。
       const libEntries = Object.values(pack.exports ?? {})
         .map((value) => (typeof value === 'object' && value !== null ? value.default : value))
         .filter((value) => typeof value === 'string' && value.startsWith('./lib/'))
@@ -181,32 +189,15 @@ export function runE() {
       const missing = [...targets, ...libEntries, ...templates].filter((p) => !entries.has(p));
       if (missing.length > 0) fail(gate, `tarball 缺源包条目：${missing.slice(0, 6).join('、')}${missing.length > 6 ? '…' : ''}——重导出（制品与 HEAD 源漂移）`);
     }
-  }
-}
-
-// ── dist-freshness（交接锚的机械半：当前版本制品必须由当前 pack 源生成）──
-// 依据：2026-11-15 接手诊断——`release-check --handoff` 红（tag≠HEAD + 制品源指纹不匹配），
-// 而 dist-tarball / release-version 各自都绿：它们只证「手册↔制品」与「版本↔版本」自洽，
-// 不证「制品↔当前源」。本门禁把 release-check 的 artifactFresh 半边常驻化；tag=HEAD 仍归
-// release-check（发布/移交时点；CI 不假定 tag 在场）。
-// 三态：tarball 缺席（clean clone/源码 handoff）→ note；tarball 在场但 pack lib/ 缺席
-// （接收方把 sender 三件放进未构建的 clone）→ note（源指纹不可重算，由 sender 的 --handoff
-// 负责）；两者都在场 → 严格对指纹，不符即红。lib 在场而 manifest 缺席 = 无法证明 → 红。
-{
-  const gate = 'dist-freshness';
-  const pack = JSON.parse(readFileSync(join(PACK, 'package.json'), 'utf8'));
-  const tarball = join(ROOT, '_dist', `dsh-deep-research-pack-${pack.version}.tgz`);
-  const manifestPath = join(ROOT, '_dist', 'build-manifest.json');
-  if (!existsSync(tarball)) {
-    note(gate, `_dist/dsh-deep-research-pack-${pack.version}.tgz 缺席（clean clone / 源码 handoff）——源指纹检查跳过；发布/移交前跑 node tools/release/export-dist.mjs`);
-  } else if (!existsSync(join(PACK, 'lib'))) {
-    note(gate, `_dist/dsh-deep-research-pack-${pack.version}.tgz 在场但 pack lib/ 缺席（接收方/未构建形态）——源指纹不可重算；源指纹以发送方 release-check --handoff 为准，接收方用 --receiver 对账`);
-  } else if (!existsSync(manifestPath)) {
-    fail(gate, `_dist/dsh-deep-research-pack-${pack.version}.tgz 与 pack lib/ 在场，但缺 _dist/build-manifest.json——无法证明制品↔源同源；跑 node tools/release/export-dist.mjs 重导出`);
-  } else {
-    const freshness = artifactFreshness(tarball, packInputRoots(PACK), { manifestPath });
-    if (!freshness.fresh) {
-      fail(gate, `_dist/dsh-deep-research-pack-${pack.version}.tgz 不是由当前 pack 源生成（${freshness.mode}: ${freshness.reason}）——发送方跑 node tools/release/export-dist.mjs 重建；接收方对账用 node checks/release/release-check.mjs --receiver`);
+    if (!existsSync(join(PACK, 'lib'))) {
+      note(gate, `_dist/dsh-deep-research-pack-${pack.version}.tgz 在场但 pack lib/ 缺席（接收方/未构建形态）——源指纹以发送方 release-check --handoff 为准，接收方用 --receiver 对账`);
+    } else if (!existsSync(manifestPath)) {
+      fail(gate, `_dist/dsh-deep-research-pack-${pack.version}.tgz 与 pack lib/ 在场，但缺 _dist/build-manifest.json——无法证明制品↔源同源；跑 node tools/release/export-dist.mjs 重导出`);
+    } else {
+      const freshness = artifactFreshness(tarball, packInputRoots(PACK), { manifestPath });
+      if (!freshness.fresh) {
+        fail(gate, `_dist/dsh-deep-research-pack-${pack.version}.tgz 不是由当前 pack 源生成（${freshness.mode}: ${freshness.reason}）——发送方跑 node tools/release/export-dist.mjs 重建；接收方对账用 node checks/release/release-check.mjs --receiver`);
+      }
     }
   }
 }

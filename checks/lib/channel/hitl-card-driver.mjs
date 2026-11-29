@@ -86,7 +86,7 @@ export function operateOnTargetCard({ targetSessionId, expectedCardKey, action =
       submitFound: finals.length === 1,
       submitDisabled: finals.length !== 1 || !!finals[0].disabled,
       advanceFound: advances.length >= 1,
-      advanceDisabled: advances.length === 0 || advances.every((b) => b.disabled),
+      advanceDisabled: advances.every((b) => b.disabled),
       textFieldAvailable: fields.length === 1,
       textValue: fields.length === 1 ? String(fields[0].value ?? '') : null,
     }
@@ -117,7 +117,7 @@ export function operateOnTargetCard({ targetSessionId, expectedCardKey, action =
       submitDisabled: submits.length === 1 && !!submits[0].disabled,
       ...(() => {
         const adv = [...card.querySelectorAll('button')].filter((b) => /^(Next|继续|下一题|Skip|跳过)$/i.test((b.textContent ?? '').trim()))
-        return { advanceFound: adv.length >= 1, advanceDisabled: adv.length === 0 || adv.every((b) => b.disabled) }
+        return { advanceFound: adv.length >= 1, advanceDisabled: adv.every((b) => b.disabled) }
       })(),
       textFieldAvailable: [...card.querySelectorAll('textarea, input[type="text"]')].filter(visible).length === 1,
       textValue: null,

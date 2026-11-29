@@ -1,13 +1,11 @@
-// runtime-clean-core 回归：白名单/保留期/安全边界。
-//
-// 为什么有它：运行区清理的最大风险不是“没删”，是“删错”（活跃 dev home、run bundle、
-// symlink 指向的仓外文件）。本测试把“哪些路径永不候选”和“整棵子树都过保留期才删”钉成
-// 可失败事实；CLI 壳只做 I/O 与显式 --yes。
-//
+// runtime-clean-core 回归：白名单/保留期/安全边界 + 真实临时目录树与 symlink 验证（R4 升级为 structured）。
 // 反证：把 classifyRuntimePath 的 standalone 正则放宽到任意顶层名 → “未知顶层目录”用例红；
 // 把 cutoff 比较改成 <= → “恰在 cutoff 当天”用例红；还原后绿。
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
+import { lstatSync, mkdtempSync, rmSync, statSync, symlinkSync, utimesSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { classifyRuntimePath, planRuntimeCleanup } from '../../../checks/lib/channel/runtime-clean-core.mjs'
 
 const DAY = 86_400_000
@@ -31,9 +29,9 @@ test('classifyRuntimePath：只认白名单容器/实验根，永不认 harness-
   assert.equal(classifyRuntimePath('smoke-workspace/.gitkeep'), null, '点文件（目录占位）不是清理目标')
   assert.equal(classifyRuntimePath('../escape'), null)
   assert.equal(classifyRuntimePath('/tmp/escape'), null)
-});
+})
 
-test('planRuntimeCleanup：整棵子树过期才删；新子树、symlink、未知根保留', () => {
+test('planRuntimeCleanup：整棵子树过期才删；新子树、symlink、未知根保留；临界当天保留', () => {
   const entries = [
     { relPath: 'field-sim', sizeBytes: 39 * 1024 * 1024, newestMtimeMs: old(30) },
     { relPath: 'probe-save', sizeBytes: 36 * 1024 * 1024, newestMtimeMs: old(20) },
@@ -53,20 +51,39 @@ test('planRuntimeCleanup：整棵子树过期才删；新子树、symlink、未�
   assert.equal(kept.get('unknown-dir'), 'not-allowlisted')
   assert.equal(kept.get('smoke-workspace/linked'), 'symlink')
   assert.equal(kept.get('probe-odd'), 'unknown-mtime')
-});
 
-test('planRuntimeCleanup：恰在 cutoff 当天保留（只有严格早于才删）', () => {
   const cutoff = NOW - 14 * DAY
-  const plan = planRuntimeCleanup([
+  const eq = planRuntimeCleanup([
     { relPath: 'field-sim', sizeBytes: 1, newestMtimeMs: cutoff },
     { relPath: 'field-sim2', sizeBytes: 1, newestMtimeMs: cutoff - 1 },
   ], { now: NOW, olderThanDays: 14 })
-  assert.deepEqual(plan.remove.map((entry) => entry.relPath), ['field-sim2'])
-});
+  assert.deepEqual(eq.remove.map((entry) => entry.relPath), ['field-sim2'])
+})
 
-test('planRuntimeCleanup：空输入合法；非法参数 fail-loud', () => {
+test('planRuntimeCleanup：真实临时 filesystem（symlink + utimes 回拨 mtime）保护软链与未到期树；非法参数 fail-loud', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'runtime-clean-spec-'))
+  try {
+    const oldFile = join(dir, 'old-file.log')
+    const linkTarget = join(dir, 'outside.txt')
+    const sym = join(dir, 'sym')
+    writeFileSync(oldFile, 'stale')
+    writeFileSync(linkTarget, 'keep')
+    symlinkSync(linkTarget, sym)
+    const thirtyDaysAgo = new Date(NOW - 30 * DAY)
+    utimesSync(oldFile, thirtyDaysAgo, thirtyDaysAgo)
+
+    const entries = [
+      { relPath: 'field-sim', sizeBytes: statSync(oldFile).size, newestMtimeMs: statSync(oldFile).mtimeMs },
+      { relPath: 'smoke-workspace/linked', sizeBytes: 0, newestMtimeMs: statSync(oldFile).mtimeMs, symlink: lstatSync(sym).isSymbolicLink() },
+    ]
+    const fsPlan = planRuntimeCleanup(entries, { now: NOW, olderThanDays: 14 })
+    assert.deepEqual(fsPlan.remove.map((e) => e.relPath), ['field-sim'])
+    assert.equal(fsPlan.keep.find((e) => e.relPath === 'smoke-workspace/linked')?.reason, 'symlink')
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
   assert.deepEqual(planRuntimeCleanup([], { now: NOW }).remove, [])
   assert.throws(() => planRuntimeCleanup(null), /entries 必须是数组/)
   assert.throws(() => planRuntimeCleanup([], { now: Number.NaN }), /now 必须是有限数/)
   assert.throws(() => planRuntimeCleanup([], { olderThanDays: -1 }), /olderThanDays/)
-});
+})

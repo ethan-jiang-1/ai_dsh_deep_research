@@ -404,11 +404,12 @@
     },
     {
       "source": ".claude/",
-      "owns": ".claude/skills 是指向 ../.agents/skills 的 symlink：在 Claude 系 harness 的发现路径暴露同一批开发技能，不复制正文。",
-      "verdict": "adopted",
-      "landing": [
-        ".claude/skills",
-        "checks/verify/verify.mjs"
+      "owns": "上游 Claude Code 技能暴露目录（.claude/skills）；本仓仅使用 DSH 与 Antigravity，不设 Claude Code 配置面。",
+      "verdict": "na",
+      "reason": "本仓完全没有 Claude Code 参与开发，不建 .claude/ 目录与根目录 CLAUDE.md（由 secrets-untracked 与 pre-commit 写边界守卫禁入）；开发技能唯一正本在 .agents/skills/。",
+      "liveness": [
+        { "absent": ".claude" },
+        { "absent": "CLAUDE.md" }
       ]
     },
     {

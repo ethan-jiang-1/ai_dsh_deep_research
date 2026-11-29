@@ -78,7 +78,7 @@ export function classifyHostHealth(metrics, thresholds = {}) {
  * @param {{ hasFailures: boolean, hostHealth: { unhealthy?: boolean } | null, connectionDeath: boolean, pageLost: boolean }} input
  * @returns {boolean}
  */
-export function isHostUnhealthyVerdict({ hasFailures, hostHealth, connectionDeath, pageLost }) {
+export function isHostUnhealthyVerdict({ hasFailures, hostHealth, connectionDeath: _connectionDeath, pageLost: _pageLost }) {
   // 主机不健康 + 断言失败即判 NOT-RUN（不再要求连接死亡）；健康主机的断言红仍是产品红（BUG-152）。
   return hasFailures === true && hostHealth?.unhealthy === true
 }

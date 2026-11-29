@@ -8,11 +8,12 @@
 | owner | 模块 | 测试 |
 |---|---|---|
 | analyze | `checks/lib/analyze/bundle-sessions` | `tests/run/analyze/bundle-sessions.spec.mjs` |
+| analyze | `checks/lib/analyze/first-attempt` | `tests/run/analyze/first-attempt.spec.mjs`<br>`tests/run/probes/agent-eval.spec.mjs` |
 | analyze | `checks/lib/analyze/provider-errors` | `tests/run/analyze/provider-errors.spec.mjs` |
 | analyze | `checks/lib/analyze/run-dashboard-core` | `tests/checks/analyze/evaluation-contract.test.mjs`<br>`tests/run/analyze/run-dashboard.spec.mjs` |
 | analyze | `checks/lib/analyze/run-dashboard-html` | `tests/run/analyze/run-dashboard.spec.mjs` |
 | analyze | `checks/lib/analyze/run-inventory-core` | `tests/run/analyze/run-inventory.spec.mjs` |
-| analyze | `checks/lib/analyze/run-trajectory-core` | `tests/run/analyze/run-trajectory.spec.mjs` |
+| analyze | `checks/lib/analyze/run-trajectory-core` | `tests/run/analyze/first-attempt.spec.mjs`<br>`tests/run/analyze/run-trajectory.spec.mjs` |
 | analyze | `checks/lib/analyze/scene-pack` | `tests/run/analyze/scene-pack.spec.mjs` |
 | analyze | `checks/lib/analyze/session-events-core` | `tests/run/analyze/session-events.spec.mjs` |
 | analyze | `checks/lib/analyze/session-replay` | `tests/run/analyze/session-replay.spec.mjs` |
@@ -45,6 +46,7 @@
 | gates | `checks/lib/gates/strategy-core` | `tests/run/gates/strategy-core.spec.mjs` |
 | gates | `checks/lib/gates/verdict-audit-core` | `tests/contracts/skill-parser-contract.spec.mjs`<br>`tests/run/gates/text-encoding-equivalence.spec.mjs`<br>`tests/run/gates/verdict-audit-fixture.spec.mjs`<br>`tests/run/gates/verdict-audit.spec.mjs` |
 | harness | `checks/lib/harness/browser-cache` | `tests/run/harness/browser-cache.spec.mjs` |
+| harness | `checks/lib/harness/change-scope-route` | `tests/checks/harness/change-scope-route.test.mjs` |
 | harness | `checks/lib/harness/clean-room` | — |
 | harness | `checks/lib/harness/clean-room-policy` | `tests/checks/harness/clean-room-policy.test.mjs` |
 | harness | `checks/lib/harness/client-load-select` | `tests/run/harness/client-load-select.spec.mjs` |
@@ -62,8 +64,13 @@
 | harness | `checks/lib/harness/run-lock` | `tests/run/harness/run-lock.spec.mjs` |
 | harness | `checks/lib/harness/snapshot-mode` | `tests/checks/harness/snapshot-readonly.test.mjs` |
 | harness | `checks/lib/harness/vendor-artifacts` | `tests/run/harness/vendor-artifacts.spec.mjs` |
+| harness | `checks/lib/harness/write-boundary` | `tests/checks/harness/write-boundary.test.mjs` |
+| probes | `checks/lib/probes/collateral-check` | `tests/run/probes/eval-stats.spec.mjs` |
 | probes | `checks/lib/probes/direct-authorization-boundary` | `tests/run/probes/entry-chain-probe.spec.mjs` |
+| probes | `checks/lib/probes/eval-stats` | `tests/run/probes/agent-eval.spec.mjs`<br>`tests/run/probes/eval-stats.spec.mjs` |
+| probes | `checks/lib/probes/judge-calibration` | `tests/run/probes/judge-calibration.spec.mjs`<br>`tests/vendor/bundle-composition.vendor.spec.mjs` |
 | probes | `checks/lib/probes/llm-stream-tee-core` | `tests/run/probes/llm-stream-tee-core.spec.mjs` |
+| probes | `checks/lib/probes/probe-runs` | `tests/run/probes/eval-stats.spec.mjs` |
 | probes | `checks/lib/probes/probe-send-target` | `tests/run/probes/probe-send-target.spec.mjs` |
 | repo | `checks/lib/repo/backlog-liveness` | `tests/checks/repo/backlog-liveness.test.mjs` |
 | repo | `checks/lib/repo/content-budget` | `tests/pack/contract/content-disclosure.spec.mjs` |
@@ -71,6 +78,7 @@
 | repo | `checks/lib/repo/doc-prose-paths` | `tests/checks/repo/doc-prose-paths.test.mjs` |
 | repo | `checks/lib/repo/doc-surface` | `tests/checks/shared/doc-surface-shapes.test.mjs` |
 | repo | `checks/lib/repo/docs-reference` | `tests/checks/repo/docs-reference.test.mjs` |
+| repo | `checks/lib/repo/escape-ledger` | `tests/checks/repo/escape-ledger.test.mjs` |
 | repo | `checks/lib/repo/fix-evidence` | `tests/checks/repo/fix-evidence.test.mjs` |
 | repo | `checks/lib/repo/note-scan` | `tests/checks/shared/note-scan.test.mjs`<br>`tests/contracts/markdown-mask-conformance.spec.mjs` |
 | repo | `checks/lib/repo/pack-deps` | `tests/checks/repo/pack-deps.test.mjs`<br>`tests/pack/contract/package-contract.spec.mjs` |
@@ -81,6 +89,7 @@
 | repo | `checks/lib/repo/smoke-lane` | `tests/checks/repo/smoke-lane.test.mjs`<br>`tests/checks/shared/cli-exit-contract.test.mjs` |
 | repo | `checks/lib/repo/staged-change-pairing` | `tests/checks/repo/staged-change-pairing.test.mjs` |
 | repo | `checks/lib/repo/test-placement` | `tests/checks/repo/test-placement.test.mjs`<br>`tests/checks/shared/pack-mirror.test.mjs`<br>`tests/checks/shared/test-lanes.test.mjs`<br>`tests/checks/shared/test-owner-mirror.test.mjs` |
+| repo | `checks/lib/repo/wide-suppress` | `tests/checks/repo/wide-suppress.test.mjs` |
 | shared | `checks/lib/shared/artifact-freshness` | `tests/checks/shared/artifact-freshness.test.mjs` |
 | shared | `checks/lib/shared/boot-port` | `tests/run/harness/port-reclaim.spec.mjs` |
 | shared | `checks/lib/shared/cdp-driver` | — |
@@ -117,10 +126,11 @@
 | test-infra | `checks/lib/test-infra/ci-workflow` | `tests/checks/test-infra/ci-jobs.test.mjs`<br>`tests/checks/test-infra/ci-workflow-oracle.test.mjs`<br>`tests/checks/test-infra/ci-workflow.test.mjs`<br>`tests/checks/test-infra/model-workflow.test.mjs`<br>`tests/checks/test-infra/smoke-registry.test.mjs` |
 | test-infra | `checks/lib/test-infra/keyless-imports` | `tests/checks/shared/boot-timer.test.mjs`<br>`tests/checks/shared/pack-mirror.test.mjs`<br>`tests/checks/shared/test-lanes.test.mjs`<br>`tests/checks/shared/test-owner-mirror.test.mjs`<br>`tests/checks/test-infra/client-surface.test.mjs`<br>`tests/checks/test-infra/layering.test.mjs`<br>`tests/checks/test-infra/smoke-imports.test.mjs`<br>`tests/checks/test-infra/test-index.test.mjs`<br>`tests/checks/test-infra/test-surface.test.mjs` |
 | test-infra | `checks/lib/test-infra/method-presets` | `tests/cockpit/lib/method-library/library-fold.spec.mjs`<br>`tests/cockpit/lib/shared/method-presets.spec.mjs` |
+| test-infra | `checks/lib/test-infra/run-silent-core` | `tests/checks/test-infra/run-silent-core.test.mjs` |
 | test-infra | `checks/lib/test-infra/selftest-library` | `tests/cockpit/lib/method-library/library-fold.spec.mjs` |
 | test-infra | `checks/lib/test-infra/smoke-assets` | `tests/checks/test-infra/smoke-assets.test.mjs`<br>`tests/checks/test-infra/smoke-cost-budget.test.mjs`<br>`tests/checks/test-infra/smoke-oracle-surface.test.mjs`<br>`tests/checks/test-infra/smoke-registry.test.mjs` |
 | test-infra | `checks/lib/test-infra/test-index` | `tests/checks/shared/pack-mirror.test.mjs`<br>`tests/checks/shared/test-owner-mirror.test.mjs`<br>`tests/checks/test-infra/test-index.test.mjs`<br>`tests/checks/test-infra/test-surface.test.mjs` |
-| test-infra | `checks/lib/test-infra/workspace-parsers` | `tests/checks/shared/note-scan.test.mjs`<br>`tests/checks/test-infra/workspace-parsers.test.mjs`<br>`tests/cockpit/lib/plan/plan-mdast.spec.mjs`<br>`tests/cockpit/lib/shared/markdown-mask-diff.spec.mjs`<br>`tests/contracts/markdown-mask-conformance.spec.mjs`<br>`tests/contracts/skill-parser-contract.spec.mjs`<br>`tests/contracts/verdict-conformance.spec.mjs`<br>`tests/run/harness/replay-fixtures.spec.mjs` |
+| test-infra | `checks/lib/test-infra/workspace-parsers` | `tests/checks/shared/note-scan.test.mjs`<br>`tests/checks/test-infra/workspace-parsers.test.mjs`<br>`tests/cockpit/lib/plan/plan-mdast.spec.mjs`<br>`tests/cockpit/lib/shared/markdown-mask-diff.spec.mjs`<br>`tests/cockpit/lib/shared/text-fold.spec.mjs`<br>`tests/contracts/markdown-mask-conformance.spec.mjs`<br>`tests/contracts/skill-parser-contract.spec.mjs`<br>`tests/contracts/verdict-conformance.spec.mjs`<br>`tests/run/harness/replay-fixtures.spec.mjs` |
 
 ## pack src/lib（产品面）
 
@@ -149,8 +159,8 @@
 | plan | `plan/plan-diff` | `tests/cockpit/lib/plan/plan-diff.spec.mjs`<br>`tests/cockpit/lib/plan/plan-mdast.spec.mjs`<br>`tests/cockpit/shared/i18n.spec.mjs` |
 | plan | `plan/plan-graph` | `tests/cockpit/lib/plan/plan-graph.spec.mjs`<br>`tests/cockpit/shared/i18n.spec.mjs` |
 | plan | `plan/plan-index` | `tests/cockpit/lib/plan/graph-model.spec.mjs`<br>`tests/cockpit/lib/plan/plan-diff.spec.mjs`<br>`tests/cockpit/lib/plan/plan-index.spec.mjs`<br>`tests/cockpit/lib/plan/plan-mdast.spec.mjs`<br>`tests/cockpit/lib/run/showcase-fixture.spec.mjs`<br>`tests/cockpit/shared/i18n.spec.mjs`<br>`tests/contracts/skill-parser-contract.spec.mjs` |
-| review | `review/review-readiness` | `tests/contracts/markdown-mask-conformance.spec.mjs`<br>`tests/contracts/skill-parser-contract.spec.mjs`<br>`tests/contracts/verdict-conformance.spec.mjs`<br>`tests/run/gates/readiness-declaration.spec.mjs`<br>`tests/run/gates/review-readiness-property.spec.mjs`<br>`tests/run/gates/review-readiness.spec.mjs`<br>`tests/run/gates/run-context.spec.mjs`<br>`tests/run/gates/text-encoding-equivalence.spec.mjs`<br>`tests/run/harness/run-accept-fixture.spec.mjs` |
-| run | `run/artifact-content` | `tests/cockpit/lib/run/artifact-content.spec.mjs`<br>`tests/cockpit/lib/run/run-property.spec.mjs` |
+| review | `review/review-readiness` | `tests/contracts/markdown-mask-conformance.spec.mjs`<br>`tests/contracts/skill-parser-contract.spec.mjs`<br>`tests/contracts/verdict-conformance.spec.mjs`<br>`tests/run/gates/readiness-declaration.spec.mjs`<br>`tests/run/gates/review-readiness-property.spec.mjs`<br>`tests/run/gates/review-readiness.spec.mjs`<br>`tests/run/gates/run-context.spec.mjs`<br>`tests/run/gates/text-encoding-equivalence.spec.mjs`<br>`tests/run/harness/run-accept-fixture.spec.mjs`<br>`tests/run/probes/agent-eval.spec.mjs` |
+| run | `run/artifact-content` | `tests/cockpit/lib/run/artifact-content.spec.mjs`<br>`tests/cockpit/lib/run/run-property.spec.mjs`<br>`tests/run/shared/run-fold.spec.mjs` |
 | run | `run/artifact-read` | `tests/cockpit/lib/run/artifact-read.spec.mjs` |
 | run | `run/binding-trust` | `tests/run/gates/binding-trust.spec.mjs` |
 | run | `run/brief-fold` | `tests/cockpit/lib/run/brief-fold.spec.mjs`<br>`tests/cockpit/lib/run/run-property.spec.mjs`<br>`tests/cockpit/shared/i18n.spec.mjs` |
@@ -172,7 +182,7 @@
 | shared | `shared/error-detail` | `tests/cockpit/lib/shared/error-detail.spec.mjs` |
 | shared | `shared/i18n` | `tests/cockpit/client/builtin-display.spec.mjs`<br>`tests/cockpit/lib/events/research-references.spec.mjs`<br>`tests/cockpit/shared/i18n.spec.mjs` |
 | shared | `shared/markdown-mask` | `tests/cockpit/lib/shared/markdown-mask-diff.spec.mjs`<br>`tests/contracts/markdown-mask-conformance.spec.mjs` |
-| shared | `shared/text-fold` | `tests/cockpit/lib/shared/text-fold.spec.mjs` |
+| shared | `shared/text-fold` | `tests/cockpit/lib/run/artifact-content.spec.mjs`<br>`tests/cockpit/lib/shared/text-fold.spec.mjs` |
 | workspace | `workspace/research-defaults` | `tests/cockpit/lib/method-library/library-fold.spec.mjs`<br>`tests/cockpit/lib/workspace/research-defaults-property.spec.mjs`<br>`tests/cockpit/shared/client-pure-logic.spec.mjs`<br>`tests/cockpit/shared/defaults-ui.spec.mjs`<br>`tests/pack/defaults/defaults-command.spec.mjs`<br>`tests/pack/defaults/defaults-effect.spec.mjs`<br>`tests/pack/defaults/research-defaults.spec.mjs` |
 | workspace | `workspace/runs-catalog` | `tests/cockpit/lib/workspace/runs-catalog.spec.mjs` |
 | workspace | `workspace/start-card` | `tests/cockpit/lib/workspace/start-card.spec.mjs` |

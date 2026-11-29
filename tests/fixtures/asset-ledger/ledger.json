@@ -33,6 +33,16 @@
       "sunset": "随门禁/台账合同退役"
     },
     {
+      "path": "tests/checks/harness/change-scope-route.test.mjs",
+      "domain": "checks",
+      "lane": "checks",
+      "class": "check-gate",
+      "cost": "fast-inproc",
+      "uniqueClaim": "change-scope-route.test.mjs — 验证 pre-commit 改动面路由器覆盖安全不变量、gates 台账一致性与分域窄跑。",
+      "oracleType": "canonical",
+      "sunset": "随门禁/台账合同退役"
+    },
+    {
       "path": "tests/checks/harness/clean-room-policy.test.mjs",
       "domain": "checks",
       "lane": "checks",
@@ -58,8 +68,8 @@
       "lane": "checks",
       "class": "check-gate",
       "cost": "fast-inproc",
-      "uniqueClaim": "role-picker.test.mjs — 角色选择器判据（BUG-292 / 295）。",
-      "oracleType": "self-referential",
+      "uniqueClaim": "role-picker.test.mjs — 角色选择器判据对照真实 presets/ 清单（BUG-292 / 295，R4 升级为 canonical）。",
+      "oracleType": "canonical",
       "sunset": "随门禁/台账合同退役"
     },
     {
@@ -80,6 +90,16 @@
       "cost": "fast-inproc",
       "uniqueClaim": "verify-gates.spec.mjs — 门禁自测面的静态契约",
       "oracleType": "canonical",
+      "sunset": "随门禁/台账合同退役"
+    },
+    {
+      "path": "tests/checks/harness/write-boundary.test.mjs",
+      "domain": "checks",
+      "lane": "checks",
+      "class": "check-gate",
+      "cost": "fast-inproc",
+      "uniqueClaim": "write-boundary.test.mjs — 原生 Git pre-commit 写边界守卫单测（无 .claude/ 依赖，先红后绿）。",
+      "oracleType": "self-referential",
       "sunset": "随门禁/台账合同退役"
     },
     {
@@ -118,7 +138,7 @@
       "lane": "checks",
       "class": "check-gate",
       "cost": "fast-inproc",
-      "uniqueClaim": "client-file-size.spec.mjs — 驾驶舱 client 单文件行数上限（2026-11-03 审计 D2 的机械守卫）。",
+      "uniqueClaim": "client-file-size.test.mjs — 驾驶舱 client 单文件行数受控预算（对齐 script-file-size 例外表形态）。",
       "oracleType": "canonical",
       "sunset": "随门禁/台账合同退役"
     },
@@ -148,8 +168,8 @@
       "lane": "checks",
       "class": "check-gate",
       "cost": "fast-inproc",
-      "uniqueClaim": "doc-counts.test.mjs — count-free 名词闭集的正/负样本（BUG-214 类级）。",
-      "oracleType": "self-referential",
+      "uniqueClaim": "doc-counts.test.mjs — count-free 名词闭集的正/负样本 + 真实文档对照（BUG-214 类级）。",
+      "oracleType": "canonical",
       "sunset": "随门禁/台账合同退役"
     },
     {
@@ -183,6 +203,16 @@
       "sunset": "随门禁/台账合同退役"
     },
     {
+      "path": "tests/checks/repo/escape-ledger.test.mjs",
+      "domain": "checks",
+      "lane": "checks",
+      "class": "check-gate",
+      "cost": "fast-inproc",
+      "uniqueClaim": "escape-ledger — 带分母的月度逃逸率台账校验与渲染核（R4）。",
+      "oracleType": "canonical",
+      "sunset": "随门禁/台账合同退役"
+    },
+    {
       "path": "tests/checks/repo/fix-evidence.test.mjs",
       "domain": "checks",
       "lane": "checks",
@@ -208,7 +238,7 @@
       "lane": "checks",
       "class": "check-gate",
       "cost": "fast-inproc",
-      "uniqueClaim": "install-copies — live install docs keep the canonical order and never install the",
+      "uniqueClaim": "install-copies — live install & release docs keep canonical order, zero @latest, and current pack version only.",
       "oracleType": "canonical",
       "sunset": "随门禁/台账合同退役"
     },
@@ -278,8 +308,8 @@
       "lane": "checks",
       "class": "check-gate",
       "cost": "fast-inproc",
-      "uniqueClaim": "redirect-ledger 契约（2026-11-17 维护层对齐）：账本 append-only 后必须能走链。",
-      "oracleType": "self-referential",
+      "uniqueClaim": "redirect-ledger 契约（2026-11-17 维护层对齐；R4 升级为真实账本对账 + canonical）：账本 append-only 后必须能走链。",
+      "oracleType": "canonical",
       "sunset": "随门禁/台账合同退役"
     },
     {
@@ -290,16 +320,6 @@
       "cost": "fast-inproc",
       "uniqueClaim": "release-anchor — 发布/移交锚的变异矩阵。",
       "oracleType": "self-referential",
-      "sunset": "随门禁/台账合同退役"
-    },
-    {
-      "path": "tests/checks/repo/release-copies.test.mjs",
-      "domain": "checks",
-      "lane": "checks",
-      "class": "check-gate",
-      "cost": "fast-inproc",
-      "uniqueClaim": "release-copies — live install docs must name the current pack version only.",
-      "oracleType": "canonical",
       "sunset": "随门禁/台账合同退役"
     },
     {
@@ -353,16 +373,6 @@
       "sunset": "随门禁/台账合同退役"
     },
     {
-      "path": "tests/checks/repo/smoke-identifiers.test.mjs",
-      "domain": "checks",
-      "lane": "checks",
-      "class": "check-gate",
-      "cost": "fast-inproc",
-      "uniqueClaim": "本测试用 TypeScript 的 allowJs/checkJs 语义诊断，TS2304/TS2552（找不到名字）即红。",
-      "oracleType": "external",
-      "sunset": "随门禁/台账合同退役"
-    },
-    {
       "path": "tests/checks/repo/smoke-lane.test.mjs",
       "domain": "checks",
       "lane": "checks",
@@ -390,6 +400,16 @@
       "cost": "fast-inproc",
       "uniqueClaim": "tests/ 落点闭集的纯函数负控（BUG-191：全集 − 已知子集 = 空）。",
       "oracleType": "self-referential",
+      "sunset": "随门禁/台账合同退役"
+    },
+    {
+      "path": "tests/checks/repo/wide-suppress.test.mjs",
+      "domain": "checks",
+      "lane": "checks",
+      "class": "check-gate",
+      "cost": "fast-inproc",
+      "uniqueClaim": "wide-suppress.test.mjs — 静态抑制扫描核的负例/正例矩阵测试与真仓对照。",
+      "oracleType": "canonical",
       "sunset": "随门禁/台账合同退役"
     },
     {
@@ -603,6 +623,16 @@
       "sunset": "随门禁/台账合同退役"
     },
     {
+      "path": "tests/checks/test-infra/run-silent-core.test.mjs",
+      "domain": "checks",
+      "lane": "checks",
+      "class": "check-gate",
+      "cost": "fast-inproc",
+      "uniqueClaim": "run-silent-core.test.mjs — 验证 run-silent 防空跑、防跳过与真实 TAP/Spec 计数解析。",
+      "oracleType": "self-referential",
+      "sunset": "随门禁/台账合同退役"
+    },
+    {
       "path": "tests/checks/test-infra/smoke-assets.test.mjs",
       "domain": "checks",
       "lane": "checks",
@@ -748,8 +778,8 @@
       "lane": "spec",
       "class": "unit-pure",
       "cost": "fast-inproc",
-      "uniqueClaim": "delivery-watch.spec.mjs — 交付监听：live present → 打开终稿（去重/在屏）（2026-11-03 P4 拆分）。",
-      "oracleType": "self-referential",
+      "uniqueClaim": "delivery-watch.spec.mjs — 交付监听：live present → 打开终稿（R4 升级为 structured AbortController + structuredClone 流控）。",
+      "oracleType": "structured",
       "sunset": "随被测模块删除"
     },
     {
@@ -1358,8 +1388,8 @@
       "lane": "spec",
       "class": "unit-pure",
       "cost": "fast-inproc",
-      "uniqueClaim": "artifact-content 回归 — G25「非空 ≠ 有实质内容」/ G26 evidence sentinel（keyless 纯函数）。",
-      "oracleType": "self-referential",
+      "uniqueClaim": "artifact-content 回归 — G25/G26 内容谓词与 BOM/CRLF 归一 PBT（R4 升级为 canonical）。",
+      "oracleType": "canonical",
       "sunset": "随被测模块删除"
     },
     {
@@ -1408,8 +1438,8 @@
       "lane": "spec",
       "class": "unit-pure",
       "cost": "fast-inproc",
-      "uniqueClaim": "evidence-card 回归 — 证据卡地址认领谓词、URL 清洗与正文/Question List 解析。",
-      "oracleType": "self-referential",
+      "uniqueClaim": "evidence-card 回归 — 证据卡地址认领、URL 安全过滤、Question List 裁剪与外部 yaml 对账（R4 升级为 external）。",
+      "oracleType": "external",
       "sunset": "随被测模块删除"
     },
     {
@@ -1508,8 +1538,8 @@
       "lane": "spec",
       "class": "unit-pure",
       "cost": "fast-inproc",
-      "uniqueClaim": "errorDetailOf 的失败详情折算（BUG-410）：任何拒绝值都要交出可读原因，不许退化成 undefined。",
-      "oracleType": "self-referential",
+      "uniqueClaim": "errorDetailOf 失败详情折算（BUG-410；R4 升级为真实 Node OS ENOENT/JSON 拒绝结构测试）。",
+      "oracleType": "structured",
       "sunset": "随被测模块删除"
     },
     {
@@ -1538,8 +1568,8 @@
       "lane": "spec",
       "class": "unit-pure",
       "cost": "fast-inproc",
-      "uniqueClaim": "text-fold 回归 — pack 折算文本口径的共享缝直接钉（keyless 纯函数）。",
-      "oracleType": "self-referential",
+      "uniqueClaim": "text-fold 回归 — pack 折算文本与 BOM/换行契约对照 mdast-util-from-markdown 与 PBT（R4 升级为 external）。",
+      "oracleType": "external",
       "sunset": "随被测模块删除"
     },
     {
@@ -1698,7 +1728,7 @@
       "lane": "spec",
       "class": "unit-pure",
       "cost": "fast-inproc",
-      "uniqueClaim": "content-effect.spec.mjs — 内容注入行把注册挂进 ctx.effect（2026-11-03 审计 D7-3）。",
+      "uniqueClaim": "content-effect.spec.mjs — 内容注入行挂载真实 DSH Cordis Context（D60 / R4 从手写 fake ctx 升级为真原语）。",
       "oracleType": "self-referential",
       "sunset": "随被测模块删除"
     },
@@ -1963,6 +1993,16 @@
       "sunset": "随被测模块删除"
     },
     {
+      "path": "tests/pack/guards/guards-effect.spec.mjs",
+      "domain": "pack",
+      "lane": "spec",
+      "class": "unit-pure",
+      "cost": "fast-inproc",
+      "uniqueClaim": "guards-effect.spec.mjs — DSH 原生 ToolRuntime 进程内合同：ctx.tools.guard 单调守卫 + tools/post-execute 写后修法 + HMR dispose。",
+      "oracleType": "structured",
+      "sunset": "随被测模块删除"
+    },
+    {
       "path": "tests/pack/scripts/credentials-status.spec.mjs",
       "domain": "pack",
       "lane": "spec",
@@ -1988,7 +2028,7 @@
       "lane": "spec",
       "class": "unit-pure",
       "cost": "fast-inproc",
-      "uniqueClaim": "dsh-home 解析件 — pack 的 scaffold/preflight 与 DSH 本体必须把同一个 DSH_HOME 解析到同一目录。",
+      "uniqueClaim": "dsh-home 解析件 — pack 的 scaffold/preflight 与 DSH 上游 util/home-paths 差分契约（R4）。",
       "oracleType": "self-referential",
       "sunset": "随被测模块删除"
     },
@@ -2018,8 +2058,8 @@
       "lane": "spec",
       "class": "unit-pure",
       "cost": "fast-inproc",
-      "uniqueClaim": "version-range 子集回归 — pack engines.dsh 的宽范围判定；反证：把 < / ^ / || 分支写反 → 红。",
-      "oracleType": "self-referential",
+      "uniqueClaim": "version-range 子集回归 — pack engines.dsh 对照真实 vendor/dsh 版本与 semver PBT（R4 升级为 canonical）。",
+      "oracleType": "canonical",
       "sunset": "随被测模块删除"
     },
     {
@@ -2050,6 +2090,16 @@
       "cost": "fast-inproc",
       "uniqueClaim": "bundle-sessions：run bundle → 见证会话反查（keyless；临时 sessions 树，纯 fs）。",
       "oracleType": "structured",
+      "sunset": "随被测模块删除"
+    },
+    {
+      "path": "tests/run/analyze/first-attempt.spec.mjs",
+      "domain": "run",
+      "lane": "spec",
+      "class": "unit-pure",
+      "cost": "fast-inproc",
+      "uniqueClaim": "first-attempt.spec.mjs — 穿透 Retry-Masking 的首次尝试指标与 dsh-session-stats 口径回归。",
+      "oracleType": "canonical",
       "sunset": "随被测模块删除"
     },
     {
@@ -2258,8 +2308,8 @@
       "lane": "spec",
       "class": "unit-pure",
       "cost": "fast-inproc",
-      "uniqueClaim": "runtime-clean-core 回归：白名单/保留期/安全边界。",
-      "oracleType": "self-referential",
+      "uniqueClaim": "runtime-clean-core 回归：白名单/保留期/安全边界 + 真实临时目录树与 symlink 验证（R4 升级为 structured）。",
+      "oracleType": "structured",
       "sunset": "随被测模块删除"
     },
     {
@@ -2733,6 +2783,16 @@
       "sunset": "随被测模块删除"
     },
     {
+      "path": "tests/run/probes/agent-eval.spec.mjs",
+      "domain": "run",
+      "lane": "spec",
+      "class": "unit-pure",
+      "cost": "fast-inproc",
+      "uniqueClaim": "agent-eval.spec.mjs — 基于 75 场历史 drt_* run 沉淀的 24 题 Agent 真实失效集校验与确定性接缝复现（含 dsh-llm-replay + ToolRuntime）。",
+      "oracleType": "canonical",
+      "sunset": "随被测模块删除"
+    },
+    {
       "path": "tests/run/probes/entry-chain-probe.spec.mjs",
       "domain": "run",
       "lane": "spec",
@@ -2740,6 +2800,26 @@
       "cost": "fast-inproc",
       "uniqueClaim": "entry-chain-probe 词面判据回归 — direct-authorization-boundary 的授权边界判定（按授权范围",
       "oracleType": "self-referential",
+      "sunset": "随被测模块删除"
+    },
+    {
+      "path": "tests/run/probes/eval-stats.spec.mjs",
+      "domain": "run",
+      "lane": "spec",
+      "class": "unit-pure",
+      "cost": "fast-inproc",
+      "uniqueClaim": "eval-stats.spec.mjs — Agent 评测无偏统计、单实例条件 NFR、Mb 附带损伤与探针零泄题回归。",
+      "oracleType": "canonical",
+      "sunset": "随被测模块删除"
+    },
+    {
+      "path": "tests/run/probes/judge-calibration.spec.mjs",
+      "domain": "run",
+      "lane": "spec",
+      "class": "unit-pure",
+      "cost": "fast-inproc",
+      "uniqueClaim": "judge-calibration.spec.mjs — Critic 生产评委校准核（TPR/TNR/leniency/Youden J + ΔJ/ΔTPR/ΔTNR 防抵消门禁 + dsh-llm-pi-ai 路由配置）回归。",
+      "oracleType": "canonical",
       "sunset": "随被测模块删除"
     },
     {
@@ -2808,8 +2888,8 @@
       "lane": "spec",
       "class": "unit-pure",
       "cost": "fast-inproc",
-      "uniqueClaim": "frontmatter 拆分契约（keyless 纯函数）——`checks/lib/shared/frontmatter.mjs` 的直测。",
-      "oracleType": "self-referential",
+      "uniqueClaim": "frontmatter 拆分契约——`checks/lib/shared/frontmatter.mjs` 对照外部 yaml 解析器与 PBT 差分（R4 升级为 external）。",
+      "oracleType": "external",
       "sunset": "随被测模块删除"
     },
     {
@@ -2818,8 +2898,8 @@
       "lane": "spec",
       "class": "unit-pure",
       "cost": "fast-inproc",
-      "uniqueClaim": "journal-wire 回归 — journal wire 入参/正文解析共享核（keyless 纯函数）。",
-      "oracleType": "self-referential",
+      "uniqueClaim": "journal-wire 回归 — journal wire 入参/正文解析共享核（R4 升级为 structured + fixtures/events + PBT）。",
+      "oracleType": "structured",
       "sunset": "随被测模块删除"
     },
     {
@@ -2868,8 +2948,8 @@
       "lane": "spec",
       "class": "unit-pure",
       "cost": "fast-inproc",
-      "uniqueClaim": "run-fold 回归 — 观察面共享步骤条与回边版本折算（keyless 纯函数）。",
-      "oracleType": "self-referential",
+      "uniqueClaim": "run-fold 回归 — 观察面共享步骤条与回边版本折算 + PBT 状态机单调性质（R4 升级为 canonical）。",
+      "oracleType": "canonical",
       "sunset": "随被测模块删除"
     },
     {

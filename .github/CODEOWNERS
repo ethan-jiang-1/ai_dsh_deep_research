@@ -1,0 +1,23 @@
+# Core architecture, contract, and verification boundaries
+* @ethan-jiang-1
+
+# Constitution & decision owners
+/AGENTS.md @ethan-jiang-1
+/docs/decisions.md @ethan-jiang-1
+/docs/testing.md @ethan-jiang-1
+/docs/policy.md @ethan-jiang-1
+/CONTRIBUTING.md @ethan-jiang-1
+
+# Runtime DSH guard & product package core
+/packages/deep-research-pack/package.json @ethan-jiang-1
+/packages/deep-research-pack/src/guards/ @ethan-jiang-1
+/packages/deep-research-pack/presets/ @ethan-jiang-1
+/packages/deep-research-pack/content/ @ethan-jiang-1
+
+# Mechanical verification, evaluation corpora & hooks
+/checks/verify/ @ethan-jiang-1
+/checks/lib/probes/ @ethan-jiang-1
+/tests/fixtures/agent-eval/ @ethan-jiang-1
+/tests/fixtures/critic-calibration/ @ethan-jiang-1
+/tests/fixtures/escape-ledger/ @ethan-jiang-1
+/tools/hooks/ @ethan-jiang-1

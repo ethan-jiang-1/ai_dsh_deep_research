@@ -49,7 +49,7 @@ export function runA() {
   }
 }
 
-// ── md-links（所有 tracked .md 的相对链接必须可解析且目标被 git 跟踪；git ls-files 驱动——基础整治 C10）──
+// ── md-links（除 notes/archived/*.md 冻结历史出链外，其余 tracked .md 的相对链接必须可解析且目标被 git 跟踪；git ls-files 驱动——基础整治 C10）──
 // 原版只扫具名目录（docs/notes/…），根目录其余 tracked .md 逃检——本单子文件初稿 31 条死链
 // 同刻全绿即实证。覆盖面 = tracked 集合（未 staged 的新文件扫不到——pre-commit 在 staged 后兜住）；反引号仓内路径归 doc-paths 门禁（2026-11-03）。
 // BUG-016 加宽（2026-10-07）：链接目标**盘上存在但未被 git 跟踪**同样红——旧判据查盘上
@@ -108,6 +108,7 @@ export function runA() {
       return false;
     };
     for (const rel of r.stdout.split('\n').filter(Boolean)) {
+      if (rel.startsWith('notes/archived/') && rel !== 'notes/archived/README.md') continue; // 冻结归档免扫出链（README 宪章除外；入链仍归 archived-note-pointer）
       const f = join(ROOT, rel);
       if (!existsSync(f)) continue; // 稀疏态防御
       const text = readFileSync(f, 'utf8');
@@ -145,7 +146,7 @@ export function runA() {
   }
 }
 
-// ── md-anchors（相对链接的 #fragment 必须在目标文件里真的存在——
+// ── md-anchors（除 notes/archived/*.md 冻结历史出链外，其余相对链接的 #fragment 必须在目标文件里真的存在——
 //    《_agent_ready_development》语料 verify.mjs 吸纳：它校验"内部链接与锚点"，
 //    本仓 md-links 只管文件存在，锚点漂移（标题改名后片段失效）是它的盲区。
 //    slug 规则照抄 GitHub：小写、去非 [字母/数字/_/空格/-]、空格→'-'、重复加 -N；
@@ -191,6 +192,7 @@ export function runA() {
   if (r.status !== 0) fail(gate, 'git ls-files 不可用——覆盖面依赖仓库态，fail-loud');
   else {
     for (const rel of r.stdout.split('\n').filter(Boolean)) {
+      if (rel.startsWith('notes/archived/') && rel !== 'notes/archived/README.md') continue; // 冻结归档免扫出链（README 宪章除外）
       const f = join(ROOT, rel);
       if (!existsSync(f)) continue;
       const text = readFileSync(f, 'utf8');
@@ -300,8 +302,6 @@ export function runA() {
   const gate = 'doc-drefs';
   const files = liveMdFiles(gate);
   if (files) {
-    const decisions = readFileSync(join(ROOT, 'docs', 'decisions.md'), 'utf8');
-    const anchors = new Set([...decisions.matchAll(/<a id="(d\d+)"><\/a>/g)].map((m) => m[1]));
     let checked = 0;
     for (const { rel, text } of files) {
       const lines = text.split('\n');

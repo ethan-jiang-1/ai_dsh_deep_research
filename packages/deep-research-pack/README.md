@@ -43,7 +43,7 @@ installer.
 user's named assembly, not something this package ships. After installation the profile's
 `dsh.profile.bundles` contains `dsh-deep-research-pack`, and the bundle inserts
 `preset-{lead,scout,analyst,critic,method-editor}`, `preset-{research-worker,research-wave}`,
-`research-content`, `research-defaults`, `research-client`, `research-startup`, `research-fetch-fallback`, and
+`research-content`, `research-defaults`, `research-guards`, `research-client`, `research-startup`, `research-fetch-fallback`, and
 `tool-present`. The team UI row
 (`ui-agent-team`) comes from the team-mechanics layer, installed separately in the same profile;
 this bundle does not insert it.

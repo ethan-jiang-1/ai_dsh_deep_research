@@ -30,6 +30,7 @@ const REAL_MODEL = [
   'probes/behavior/defaults-probe.mjs',
   'probes/behavior/rerun-triage-probe.mjs',
   'probes/behavior/wave-execution-probe.mjs',
+  'probes/behavior/critic-calibration-probe.mjs',
 ];
 
 // 收集 checks/ 各组入口（每组一层；lib/ 除外）+ probes/ 各域入口（递归），

@@ -5,8 +5,8 @@ import { spawnSync } from 'node:child_process';
 import { ROOT, PACK, fail, note } from '../context.mjs';
 
 /**
- * ── pack-lint（oxlint correctness + react-hooks + no-shadow + eqeqeq —— 停损边界只扫 pack src）──
- * 反证：在 pack src 任意文件写 shadowed 变量或删 hook 依赖 → `pnpm lint` / `pnpm verify --only=pack-lint` 红；
+ * ── pack-lint（oxlint correctness + react-hooks + no-shadow + eqeqeq + unused-disable 严格报错，覆 pack src + checks + tools）──
+ * 反证：在 pack src / checks / tools 任意文件写 shadowed 变量、删 hook 依赖或留无用禁用指令 → `pnpm lint` / `pnpm verify --only=pack-lint` 红；
  * 删去 .oxlintrc.json → gates.e2e `pack-lint-missing-config` 必红。node_modules 缺席时记 note（gates.e2e 副本不含 node_modules）。
  */
 export function runPackLint() {
@@ -21,7 +21,12 @@ export function runPackLint() {
     note(gate, 'node_modules/oxlint 缺席（未装依赖或隔离副本）——跳过 live lint');
     return;
   }
-  const r = spawnSync(process.execPath, [oxlintBin, join(PACK, 'src')], { cwd: ROOT, encoding: 'utf8' });
+  const targets = [join(PACK, 'src'), join(ROOT, 'checks'), join(ROOT, 'tools')];
+  const r = spawnSync(
+    process.execPath,
+    [oxlintBin, '--report-unused-disable-directives-severity=error', ...targets],
+    { cwd: ROOT, encoding: 'utf8' },
+  );
   if (r.status !== 0) {
     const detail = `${r.stdout ?? ''}\n${r.stderr ?? ''}`.trim().split('\n').slice(0, 12).join('\n');
     fail(gate, `oxlint 检查失败（exit ${String(r.status)}）：\n${detail}`);

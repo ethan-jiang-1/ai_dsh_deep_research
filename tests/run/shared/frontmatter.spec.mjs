@@ -1,14 +1,8 @@
-// frontmatter 拆分契约（keyless 纯函数）——`checks/lib/shared/frontmatter.mjs` 的直测。
-//
-// 为什么补（2026-10-27 卫生轮 维度5）：本件是 run-dashboard-core 与 evidence-audit-core 的共同
-// 依赖（两个 core 各持逐字副本的历史已在 2026-10-16 收敛），但 52 个 checks/lib 模块里它属于
-// 唯一被两个消费者间接覆盖、自己**零直测**的纯件——头注的四条契约（首个 `---` 块 / 单行标量 /
-// 重复键后者覆盖 / 无 frontmatter 返回 null）此前没有一条断言。纯件的契约不钉在纯件上，
-// 下一次"帮它加点宽容"就会从两个消费者的失败里才被发现。
-// 与消费方语义的边界：本件只拆不判（缺失返回 `fm: null`，"契约不符"怎么处理归调用方），
-// 故这里的断言也只覆盖拆分形态，不覆盖"该不该判红"。
+// frontmatter 拆分契约——`checks/lib/shared/frontmatter.mjs` 对照外部 yaml 解析器与 PBT 差分（R4 升级为 external）。
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
+import yaml from 'yaml'
+import fc from 'fast-check'
 import { splitFrontmatter } from '../../../checks/lib/shared/frontmatter.mjs'
 
 test('基本形态：首个 --- 块拆成扁平映射，body 保留其后全文', () => {
@@ -17,7 +11,7 @@ test('基本形态：首个 --- 块拆成扁平映射，body 保留其后全文'
   assert.equal(body, '\n# 标题\n正文\n', 'body = 收尾 --- 之后的全部内容（含其后的空行）')
 })
 
-test('无 frontmatter：fm=null 且 body 原样返回（调用方按 null 走自己的契约分支）', () => {
+test('无 frontmatter：fm=null 且 body 原样返回', () => {
   const text = '# 只有正文\n---\n不是头部的分隔线\n'
   const { fm, body } = splitFrontmatter(text)
   assert.equal(fm, null, '首行不是 --- 就不算 frontmatter（不许中途截取）')
@@ -31,31 +25,39 @@ test('重复键后者覆盖（键值表不是多值容器）', () => {
 
 test('只认单行标量：列表项/缩进子行/注释行被忽略，但"裸键"按空串值收下', () => {
   const { fm } = splitFrontmatter('---\nvalid: v\n- 列表项\nnested:\n  child: c\n  \n# 注释\n---\nbody\n')
-  // 实测形态（本测试即为契约记录）：缩进子行与 # 注释不匹配（正则锚 ^ 且不跳空白），
-  // 但 `nested:` 本身是合法的 key: value 行 → 以空串值收下。调用方若要区分"有值/无值"，
-  // 用值是否为空判断，不要用键是否在场。
   assert.deepEqual(fm, { valid: 'v', nested: '' })
 })
 
-test('CRLF 行尾同样可拆（Windows 保存的 run 文件）', () => {
-  const { fm, body } = splitFrontmatter('---\r\nslug: drt_win\r\n---\r\nbody\r\n')
-  assert.deepEqual(fm, { slug: 'drt_win' })
-  assert.equal(body, 'body\r\n')
+test('CRLF / 只有开界 / 空头块边界保持兼容', () => {
+  const { fm: crlfFm, body: crlfBody } = splitFrontmatter('---\r\nslug: drt_win\r\n---\r\nbody\r\n')
+  assert.deepEqual(crlfFm, { slug: 'drt_win' })
+  assert.equal(crlfBody, 'body\r\n')
+
+  const openOnly = '---\nslug: drt_x\n没有收尾分隔线\n'
+  assert.deepEqual(splitFrontmatter(openOnly), { fm: null, body: openOnly })
+
+  const emptyBlock = '---\n---\nbody\n'
+  assert.deepEqual(splitFrontmatter(emptyBlock), { fm: null, body: emptyBlock })
 })
 
-test('只有开界没有闭界：不拆（避免把整篇正文吃成头部）', () => {
-  const text = '---\nslug: drt_x\n没有收尾分隔线\n'
-  const { fm, body } = splitFrontmatter(text)
-  assert.equal(fm, null)
-  assert.equal(body, text)
-})
-
-test('空头块：当前按"无 frontmatter"处理（fm=null、body 原样）——已记录的边界', () => {
-  // 判据 = 拆分正则要求闭界前至少一个换行（`([\\s\\S]*?)\\r?\\n---`），`---\n---\n` 不满足，
-  // 于是整篇按无头块处理。消费方看到 null = "没有 frontmatter"，与"空对象"不可分辨。
-  // 本轮不改行为（改它会同时改变两个 core 的契约分支），把它写成契约记录，防止下次误读。
-  const text = '---\n---\nbody\n'
-  const { fm, body } = splitFrontmatter(text)
-  assert.equal(fm, null)
-  assert.equal(body, text)
+test('PBT + yaml 外部解析器差分：单行标量键/值集合在 splitFrontmatter 与 yaml.parse 间同值', () => {
+  const keyArb = fc.stringMatching(/^[a-z][a-z0-9_]{1,10}$/)
+  // 非纯数字/非布尔字面量：splitFrontmatter 只收字符串，与 yaml 字符串标量语义精确一致
+  const valArb = fc.stringMatching(/^[A-Za-z][A-Za-z0-9_-]{3,12}$/)
+  fc.assert(
+    fc.property(
+      fc.uniqueArray(fc.tuple(keyArb, valArb), { minLength: 1, maxLength: 6, selector: ([k]) => k }),
+      fc.constantFrom('\n', '\r\n'),
+      fc.stringMatching(/^[#A-Za-z0-9 \n]{0,40}$/),
+      (pairs, nl, bodyText) => {
+        const block = pairs.map(([k, v]) => `${k}: ${v}`).join(nl)
+        const doc = `---${nl}${block}${nl}---${nl}${bodyText}`
+        const { fm, body } = splitFrontmatter(doc)
+        const ref = yaml.parse(block.replaceAll('\r\n', '\n'))
+        assert.deepEqual(fm, ref)
+        assert.equal(body, bodyText)
+      },
+    ),
+    { numRuns: 50 },
+  )
 })

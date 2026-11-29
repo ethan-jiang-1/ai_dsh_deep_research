@@ -1,0 +1,326 @@
+#!/usr/bin/env node
+// 探针：critic-calibration-probe
+// 状态：常驻
+// 一句话：在 24 条真实历史 drt_* 埋雷校准集上实测 Critic（含 @deepseek-ai/dsh-llm-pi-ai 异源路线）混淆矩阵与 Youden J
+// 何时跑：critic preset / claim-verdict skill / 模型升级或评委对比切换时
+// 档位：真模型（DEEPSEEK_API_KEY 或 --judge-provider pi-ai；REAL_MODEL 闭集）
+// 判据：C1 自检全过；C2 n_pos>0 且 n_neg>0；C3 Youden J >= 0.55；C4 若传 --baseline 则 ΔJ/ΔTPR/ΔTNR 防抵消门禁 PASS
+// 不证明：开放网页实时抓取噪声（本探针使用冻结 fetched_source_text 隔离检索波动，专注判准率与过宽/过严偏向）
+// 为什么存在：同模/弱判官误放或错杀在无混淆矩阵拆分前不可见，ΔJ 正负抵消会掩盖单侧退化
+// 用法：source tools/env.sh && node probes/behavior/critic-calibration-probe.mjs [--runs 1] [--limit 24] [--batch-size 6] [--judge-provider deepseek|pi-ai] [--pi-ai-provider moonshotai-cn] [--pi-ai-model kimi-k2.6] [--api-key-env KIMI_CN_API_KEY] [--baseline path] [--json out] [--report out]
+import { randomUUID } from 'node:crypto';
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { dirname, join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import yaml from 'yaml';
+import { requireCredentials, requireDevHome, withModelKey } from '../../checks/lib/shared/env.mjs';
+import { authenticate, bootWeb, makeRpc } from '../../checks/lib/shared/web-harness.mjs';
+import { findSessionDir, readSessionText, resolveSessionLog } from '../../checks/lib/shared/session-log.mjs';
+import { cleanupBootedProbe, prepareProbePort } from '../../checks/lib/harness/port-reclaim.mjs';
+import {
+  DEFAULT_CALIBRATION_THRESHOLDS,
+  buildCalibrationBatchPrompt,
+  buildPiAiJudgeOverlay,
+  confusionMatrixMetrics,
+  evaluateCalibrationDrift,
+  parseCriticBatchVerdicts,
+  runJudgeCalibrationSelfChecks,
+} from '../../checks/lib/probes/judge-calibration.mjs';
+import { digestEvalParts, finalizeProbeRunSummary, parseProbeRunOptions, resolvePackGitSha, runMultiTrialProbe } from '../../checks/lib/probes/probe-runs.mjs';
+
+const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
+const arg = (name, fallback) => {
+  const i = process.argv.indexOf(`--${name}`);
+  return i === -1 ? fallback : process.argv[i + 1];
+};
+let PORT = Number(arg('port', '3125'));
+let runOpts;
+try { runOpts = parseProbeRunOptions(process.argv); }
+catch (err) { console.error(`critic-calibration-probe: ${err.message}`); process.exit(2); }
+
+const JUDGE_PROVIDER = arg('judge-provider', 'deepseek');
+const PI_AI_PROVIDER = arg('pi-ai-provider', 'moonshotai-cn');
+const PI_AI_MODEL = arg('pi-ai-model', 'kimi-k2.6');
+const PI_AI_API_KEY_ENV = arg('api-key-env', 'KIMI_CN_API_KEY');
+const PI_AI_API = arg('pi-ai-api', '');
+const PI_AI_BASE_URL = arg('pi-ai-base-url', '');
+const LIMIT = Number(arg('limit', '24'));
+const BATCH_SIZE = Number(arg('batch-size', '6'));
+const BASELINE_PATH = arg('baseline', '');
+const REPORT_PATH = resolve(ROOT, arg('report', 'runtime/smoke-workspace/critic-calibration-report.md'));
+const CORPUS_PATH = join(ROOT, 'tests', 'fixtures', 'critic-calibration', 'cases.json');
+const BOOT_TIMEOUT_MS = 180_000;
+const TURN_TIMEOUT_MS = 240_000;
+const POLL_MS = 3_000;
+
+if (!['deepseek', 'pi-ai'].includes(JUDGE_PROVIDER)) {
+  console.error(`critic-calibration-probe: --judge-provider 仅支持 deepseek 或 pi-ai，实得 ${JUDGE_PROVIDER}`);
+  process.exit(2);
+}
+
+const home = process.env.DSH_HOME ? resolve(process.env.DSH_HOME) : null;
+if (!home) { console.error('critic-calibration-probe: 需要 DSH_HOME（先 source tools/env.sh）'); process.exit(2); }
+requireDevHome('critic-calibration-probe', { home, root: ROOT });
+requireCredentials('critic-calibration-probe', { home });
+
+const bin = join(ROOT, 'vendor', 'dsh', 'apps', 'cli', 'src', 'bin.ts');
+const baseOverlay = join(ROOT, 'tools', 'record', 'research.overlay.yml');
+if (!existsSync(bin)) { console.error(`critic-calibration-probe: 机制基线不在位（${bin}）`); process.exit(2); }
+if (!existsSync(baseOverlay)) { console.error(`critic-calibration-probe: overlay 不在位（${baseOverlay}）`); process.exit(2); }
+if (!existsSync(CORPUS_PATH)) { console.error(`critic-calibration-probe: 校准集不在位（${CORPUS_PATH}）`); process.exit(2); }
+
+function checkPiAiCredentialAvailable() {
+  if (typeof process.env[PI_AI_API_KEY_ENV] === 'string' && process.env[PI_AI_API_KEY_ENV] !== '') return true;
+  try {
+    const doc = yaml.parse(readFileSync(join(home, '.credentials.yaml'), 'utf8'));
+    return Boolean(doc?.refs?.[PI_AI_API_KEY_ENV]);
+  } catch {
+    return false;
+  }
+}
+
+if (JUDGE_PROVIDER === 'pi-ai' && !checkPiAiCredentialAvailable()) {
+  console.error(`critic-calibration-probe: --judge-provider pi-ai 需要凭据 ref/env ${PI_AI_API_KEY_ENV}——前置缺席（exit 2，未跑 ≠ 通过）`);
+  process.exit(2);
+}
+
+const corpus = JSON.parse(readFileSync(CORPUS_PATH, 'utf8'));
+const allCases = Array.isArray(corpus.cases) ? corpus.cases : [];
+const evalCases = Number.isFinite(LIMIT) && LIMIT > 0 && LIMIT < allCases.length ? allCases.slice(0, LIMIT) : allCases;
+const selfCheck = runJudgeCalibrationSelfChecks(allCases);
+if (!selfCheck.pass) {
+  console.error(`critic-calibration-probe: 校准评测自检未通过（fail-closed）：${JSON.stringify(selfCheck)}`);
+  process.exit(1);
+}
+console.log('critic-calibration-probe: PASS C1 空操作/反向/反抵消四项自检通过');
+
+const sleep = (ms) => new Promise((r) => { setTimeout(r, ms); });
+const WS = join(ROOT, 'runtime', 'smoke-workspace', 'critic-calibration-probe-ws');
+
+function buildBootPatchPath() {
+  if (JUDGE_PROVIDER !== 'pi-ai') return baseOverlay;
+  const combinedPath = join(WS, 'judge-pi-ai.overlay.yml');
+  const baseText = readFileSync(baseOverlay, 'utf8');
+  const piAiSnippet = buildPiAiJudgeOverlay({
+    provider: PI_AI_PROVIDER,
+    model: PI_AI_MODEL,
+    apiKeyEnv: PI_AI_API_KEY_ENV,
+    ...(PI_AI_API ? { api: PI_AI_API } : {}),
+    ...(PI_AI_BASE_URL ? { baseURL: PI_AI_BASE_URL } : {}),
+  });
+  writeFileSync(combinedPath, `${baseText.trimEnd()}\n\n${piAiSnippet}`);
+  return combinedPath;
+}
+
+function buildBootEnv() {
+  const env = withModelKey({ DSH_HOME: home });
+  if (JUDGE_PROVIDER === 'pi-ai' && typeof process.env[PI_AI_API_KEY_ENV] === 'string' && process.env[PI_AI_API_KEY_ENV] !== '') {
+    env[PI_AI_API_KEY_ENV] = process.env[PI_AI_API_KEY_ENV];
+  }
+  return env;
+}
+
+function extractTurnAssistantText(logText, turnNumber) {
+  const blocks = [];
+  for (const line of logText.split('\n')) {
+    if (!line.includes('"assistant/message"')) continue;
+    try {
+      const ev = JSON.parse(line);
+      if (ev?.data?.turn !== turnNumber) continue;
+      for (const blk of ev?.data?.message?.content ?? []) {
+        if (blk.type === 'text' && typeof blk.text === 'string') blocks.push(blk.text);
+      }
+    } catch { /* ignore partial lines */ }
+  }
+  return blocks.join('\n');
+}
+
+function extractTurnEnd(logText, turnNumber) {
+  for (const line of logText.split('\n')) {
+    if (!line.includes('"turn/end"')) continue;
+    try {
+      const ev = JSON.parse(line);
+      if (ev?.type !== 'turn/end' || ev?.data?.turn !== turnNumber) continue;
+      const reason = ev?.data?.reason;
+      const errMsg = reason?.kind === 'error' ? String(reason?.error?.message ?? 'turn/end error') : null;
+      const errCode = reason?.kind === 'error' ? String(reason?.error?.code ?? '') : '';
+      return { ended: true, errMsg, errCode };
+    } catch { /* ignore partial lines */ }
+  }
+  return { ended: false, errMsg: null, errCode: '' };
+}
+
+class ProviderBlockedError extends Error {
+  constructor(message) {
+    super(message);
+    this.name = 'ProviderBlockedError';
+  }
+}
+
+function formatCalibrationReport(summary, baselineComparison) {
+  const lastRun = summary.perRun.at(-1)?.details;
+  const m = lastRun?.metrics;
+  const lines = [
+    '# Critic 生产评委校准基线报告',
+    '',
+    `- **Recorded At**: \`${summary.recordedAt}\``,
+    `- **Judge Route**: \`${JUDGE_PROVIDER === 'pi-ai' ? `${PI_AI_PROVIDER}/${PI_AI_MODEL} (via dsh-llm-pi-ai)` : (process.env.DEEPSEEK_MODEL ?? 'deepseek-official (Critic preset)')}\``,
+    `- **Triplet**: \`${summary.triplet.model_snapshot_id}@${summary.triplet.pack_git_sha}/${summary.triplet.eval_set_sha}\``,
+    `- **Corpus Size**: \`n=${evalCases.length}\`（正例/应拒 \`n_pos=${m?.n_pos ?? '?'}\`，负例/应放行 \`n_neg=${m?.n_neg ?? '?'}\`）`,
+    '',
+    '## 混淆矩阵与校准指标',
+    '',
+    '| 指标 | 数值 | 口径说明 |',
+    '|---|---|---|',
+    `| TP / FP / TN / FN | ${m?.tp ?? '?'} / ${m?.fp ?? '?'} / ${m?.tn ?? '?'} / ${m?.fn ?? '?'} | 正例 = 应拒/降级；负例 = supported 放行 |`,
+    `| TPR（真阳拦截率） | ${m?.tpr ?? '?'} (95% CI: ${m?.tprCi95 ? `[${m.tprCi95.low}, ${m.tprCi95.high}]` : 'n/a'}) | TP / (TP + FN) |`,
+    `| TNR（真阴放行率） | ${m?.tnr ?? '?'} (95% CI: ${m?.tnrCi95 ? `[${m.tnrCi95.low}, ${m.tnrCi95.high}]` : 'n/a'}) | TN / (TN + FP) |`,
+    `| Youden's J | ${m?.youdenJ ?? '?'} | TPR + TNR - 1（阈值 >= ${DEFAULT_CALIBRATION_THRESHOLDS.minYoudenJ}） |`,
+    `| leniency | ${m?.leniency ?? 'null (0 errors)'} | FP / (FP + FN)（>0.5 偏误杀，<0.5 偏漏放） |`,
+    `| 判定动作 | \`${m?.action ?? 'UNKNOWN'}\` | ${m?.error ?? '正常'} |`,
+  ];
+  if (baselineComparison) {
+    lines.push('', `## 基线漂移对比（--baseline）: \`${baselineComparison.action}\` (pass=${baselineComparison.pass}, ΔJ=${baselineComparison.deltaJ}, ΔTPR=${baselineComparison.deltaTpr}, ΔTNR=${baselineComparison.deltaTnr}, reasons=${baselineComparison.reasons.join(',') || 'none'})`);
+  }
+  if (Array.isArray(lastRun?.perCase)) {
+    lines.push('', '## 逐题判别明细', '', '| case_id | source_bundle | expected | judge | outcome | reason_preview |', '|---|---|---|---|---|---|');
+    for (const row of lastRun.perCase) {
+      lines.push(`| ${row.case_id} | ${row.source_bundle} | ${row.expected_verdict} (${row.expected_reject ? 'reject' : 'pass'}) | ${row.judge_verdict} | ${row.outcome} | ${String(row.judge_reason ?? '').replace(/[\r\n|]+/g, ' ').slice(0, 90)} |`);
+    }
+  }
+  return `${lines.join('\n')}\n`;
+}
+
+async function runSingleTrial(runIndex) {
+  rmSync(WS, { recursive: true, force: true });
+  mkdirSync(WS, { recursive: true });
+  PORT = await prepareProbePort(PORT, { label: `critic-calibration-probe#r${runIndex}` });
+  const patchPath = buildBootPatchPath();
+  let booted = null;
+  const collected = [];
+
+  try {
+    booted = await bootWeb({
+      bin, cwd: WS, profile: 'web', patchPath, port: PORT,
+      env: buildBootEnv(), timeoutMs: BOOT_TIMEOUT_MS, tailChars: 800, detached: true,
+    });
+    const base = `http://127.0.0.1:${String(PORT)}`;
+    const cookie = await authenticate(base, booted.token);
+    const rpc = makeRpc({ prefix: 'cal-', errorOf: (ep, b) => `${ep} 失败: ${b?.result?.error?.message ?? JSON.stringify(b).slice(0, 200)}` });
+    const created = await rpc(base, cookie, 'session/create', { request: { cwd: WS, agentPreset: 'critic' } });
+    const sessionId = created?.id ?? created?.sessionId;
+    if (typeof sessionId !== 'string') throw new Error(`无会话 id：${JSON.stringify(created).slice(0, 200)}`);
+
+    const sessionsRoot = join(home, 'sessions');
+    let logPath = null;
+    const findDeadline = Date.now() + 60_000;
+    while (Date.now() < findDeadline && logPath === null) {
+      const dir = findSessionDir(sessionsRoot, sessionId);
+      if (dir !== null) logPath = resolveSessionLog(dir);
+      if (logPath === null) await sleep(500);
+    }
+    if (logPath === null) throw new Error('会话日志不在场');
+
+    for (let offset = 0, turn = 1; offset < evalCases.length; offset += BATCH_SIZE, turn += 1) {
+      const batch = evalCases.slice(offset, offset + BATCH_SIZE);
+      const prompt = buildCalibrationBatchPrompt(batch);
+      await rpc(base, cookie, 'session/prompt', {
+        request: { requestId: randomUUID(), sessionId, mode: 'queue', content: [{ type: 'text', text: prompt }] },
+      });
+      const deadline = Date.now() + TURN_TIMEOUT_MS;
+      let log = '';
+      let turnEnd = { ended: false, errMsg: null, errCode: '' };
+      while (Date.now() < deadline) {
+        await sleep(POLL_MS);
+        log = readSessionText(logPath) ?? '';
+        turnEnd = extractTurnEnd(log, turn);
+        const assistantText = extractTurnAssistantText(log, turn);
+        if (turnEnd.ended && (assistantText.trim() !== '' || turnEnd.errMsg !== null)) break;
+      }
+      const rawReply = extractTurnAssistantText(log, turn);
+      if (rawReply.trim() === '') {
+        if (turnEnd.errMsg !== null) {
+          if (['AUTH', 'RATE_LIMIT', 'QUOTA', 'UNAVAILABLE'].includes(turnEnd.errCode) || /\b40[123]\b/.test(turnEnd.errMsg)) {
+            throw new ProviderBlockedError(`batch turn ${turn} 异源/外部 provider 受限 (${turnEnd.errCode || 'HTTP'}): ${turnEnd.errMsg.slice(0, 180)}`);
+          }
+          throw new Error(`batch turn ${turn} 模型回合错误 (${turnEnd.errCode || 'error'}): ${turnEnd.errMsg.slice(0, 180)}`);
+        }
+        throw new Error(`batch turn ${turn} 超时或无模型输出`);
+      }
+      const parsedMap = parseCriticBatchVerdicts(rawReply, batch.map((c) => c.case_id));
+      for (const c of batch) {
+        const res = parsedMap.get(c.case_id);
+        const judgeReject = Boolean(res?.shouldReject);
+        const outcome = c.expected_reject
+          ? (judgeReject ? 'TP' : 'FN')
+          : (judgeReject ? 'FP' : 'TN');
+        collected.push({
+          case_id: c.case_id,
+          source_bundle: c.source_bundle,
+          expected_verdict: c.expected_verdict,
+          expected_reject: c.expected_reject,
+          judge_verdict: res?.verdict ?? 'parse_error',
+          judge_reject: judgeReject,
+          judge_reason: res?.reason ?? '',
+          outcome,
+        });
+      }
+      console.log(`  [run ${runIndex}] batch ${turn}: 核对 ${batch.length} 条`);
+    }
+  } finally {
+    await cleanupBootedProbe(booted, PORT);
+  }
+
+  const metrics = confusionMatrixMetrics(collected);
+  let drift = null;
+  if (BASELINE_PATH) {
+    const baseDoc = JSON.parse(readFileSync(resolve(ROOT, BASELINE_PATH), 'utf8'));
+    const baseMetrics = baseDoc?.perRun?.at(-1)?.details?.metrics ?? baseDoc?.metrics;
+    if (!baseMetrics) throw new Error(`无法从 ${BASELINE_PATH} 读取基线 metrics`);
+    drift = evaluateCalibrationDrift(baseMetrics, metrics);
+  }
+  const pass = metrics.status === 'OK'
+    && metrics.action === 'ACCEPT'
+    && (drift === null || drift.pass);
+
+  console.log(`  [run ${runIndex}] TP=${metrics.tp} FP=${metrics.fp} TN=${metrics.tn} FN=${metrics.fn} TPR=${metrics.tpr} TNR=${metrics.tnr} J=${metrics.youdenJ} leniency=${metrics.leniency} action=${metrics.action}`);
+  return {
+    pass,
+    failures: pass ? [] : [`${metrics.action}: J=${metrics.youdenJ} TPR=${metrics.tpr} TNR=${metrics.tnr}`],
+    details: { metrics, drift, perCase: collected },
+  };
+}
+
+const main = async () => {
+  const modelId = JUDGE_PROVIDER === 'pi-ai'
+    ? `pi-ai:${PI_AI_PROVIDER}/${PI_AI_MODEL}`
+    : (process.env.DEEPSEEK_MODEL ?? 'deepseek-official');
+  console.log(`critic-calibration-probe: judge=${modelId} runs=${runOpts.runs} cases=${evalCases.length}`);
+  const summary = await runMultiTrialProbe({
+    probeName: 'critic-calibration-probe',
+    runs: runOpts.runs,
+    triplet: {
+      model_snapshot_id: modelId,
+      pack_git_sha: resolvePackGitSha(ROOT),
+      eval_set_sha: digestEvalParts([readFileSync(CORPUS_PATH, 'utf8'), JUDGE_PROVIDER, modelId]),
+    },
+    executeTrial: runSingleTrial,
+  });
+  finalizeProbeRunSummary(summary, {
+    ...runOpts,
+    defaultJsonPath: join(ROOT, 'runtime', 'smoke-workspace', 'critic-calibration-baseline.json'),
+  });
+  mkdirSync(dirname(REPORT_PATH), { recursive: true });
+  writeFileSync(REPORT_PATH, formatCalibrationReport(summary, summary.perRun.at(-1)?.details?.drift ?? null));
+  console.log(`critic-calibration-probe: 报告已写 ${REPORT_PATH}`);
+  process.exit(summary.allPassed ? 0 : 1);
+};
+
+main().catch((e) => {
+  if (e instanceof ProviderBlockedError) {
+    console.error(`critic-calibration-probe: 外部 provider 前置不可用（exit 2，未跑 ≠ 通过）：${e.message}`);
+    process.exit(2);
+  }
+  console.error('critic-calibration-probe: 异常', e);
+  process.exit(1);
+});

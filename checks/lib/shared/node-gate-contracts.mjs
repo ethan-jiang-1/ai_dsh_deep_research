@@ -2,7 +2,7 @@
 import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { contractEpochOf, deliveryDate, runSchemaOf } from '../gates/schema-scan-core.mjs'
-import { readinessOfSources, terminalVerdictLine } from '../../../packages/deep-research-pack/src/lib/review/review-readiness.ts'
+import { decisionsLines, readinessOfSources, terminalVerdictLine } from '../../../packages/deep-research-pack/src/lib/review/review-readiness.ts'
 
 /** 门 L 契约日（2026-10-03 = RFC wave0-leads-polish 落地日；此前交付的 bundle 不追溯）。 */
 export const LEADS_CONTRACT_DATE = '2026-10-03'
@@ -139,13 +139,4 @@ export function auditCriticalCount(text, expectedBundleName) {
   return { valid: false, reason: 'audit.md 不是可识别的结构化 Evidence Audit 报告' }
 }
 
-/** §Decisions 节解析：返回该节全部非空行（到下一个 `## ` 或文件尾）。 */
-export function decisionsLines(questionText) {
-  const out = []
-  let inSec = false
-  for (const line of questionText.split('\n')) {
-    if (/^##\s/.test(line)) { inSec = /^##\s*Decisions/.test(line); continue }
-    if (inSec && line.trim().length > 0) out.push(line)
-  }
-  return out
-}
+export { decisionsLines }

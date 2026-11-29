@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "深研运行态守卫",
+    "description": "在 DSH 工具流水线强制 Critic 只读边界、present 交付前置条件与写后格式即时纠偏。"
+  }
+}

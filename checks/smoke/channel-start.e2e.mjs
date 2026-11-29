@@ -97,8 +97,8 @@ async function exited(record, label, timeoutMs = 15_000) {
   if (record.error) throw record.error
   return record.result.code
 }
-function owners(instance) {
-  return [instance.home, instance.state].map(root => {
+function owners(inst) {
+  return [inst.home, inst.state].map(root => {
     const dir = join(root, 'channel-start.lock')
     if (!existsSync(dir)) return null
     const files = readdirSync(dir).filter(name => /^owner-.*\.json$/.test(name))
@@ -106,14 +106,14 @@ function owners(instance) {
     return JSON.parse(readFileSync(join(dir, files[0]), 'utf8'))
   })
 }
-function assertOwned(instance) {
-  const current = owners(instance)
+function assertOwned(inst) {
+  const current = owners(inst)
   assert(current.every(Boolean), 'home and state both have owners')
   assert.equal(current[0].pid, current[1].pid, 'one supervisor owns both resources')
   assert(live(current[0].pid), 'owner supervisor is live')
   return current[0].pid
 }
-async function instance(name, { home, state, ready = true, fail = false } = {}) {
+async function instance(name, { home, state, ready: allowReady = true, fail = false } = {}) {
   const area = join(archive, 'cases', name)
   home ??= join(area, 'home')
   state ??= join(area, 'state')
@@ -131,7 +131,7 @@ async function instance(name, { home, state, ready = true, fail = false } = {}) 
     dsh: { profile: { bundles: ['dsh-deep-research-pack', '@deepseek-ai/dsh-experimental-agent-team-profile'] } },
   }))
   put(join(profile, 'cordis.patch.yml'), '[]\n')
-  if (ready) put(join(fixture, 'allow-ready'), '')
+  if (allowReady) put(join(fixture, 'allow-ready'), '')
   const env = { ...process.env }
   for (const key of Object.keys(env)) {
     if (key.startsWith('GIT_') || key.startsWith('DSH_') || key.startsWith('DEEP_RESEARCH_') || /API_KEY|TOKEN|SECRET|PASSWORD/i.test(key)) delete env[key]

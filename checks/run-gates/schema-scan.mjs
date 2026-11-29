@@ -22,7 +22,6 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..')
 if (isMain(import.meta.url)) {
   const args = process.argv.slice(2).filter((a) => !a.startsWith('--'))
   const wsRoot = workspaceRoot({ argv: process.argv.slice(2), env: process.env, defaultRoot: join(ROOT, 'research-workspace') }).root
-  const archive = join(wsRoot, 'archive')
   let dirs
   if (args.length > 0) {
     dirs = args.map((a) => resolve(a))

@@ -1,0 +1,337 @@
+/**
+ * guards/policy.ts — 深研运行态工具流水线的纯判据核心（keyless 可直测，零 DSH 运行时依赖）。
+ *
+ * 复用 `../lib/` 同源共享纯函数正本，绝不抄第二份契约：
+ *   - 审查终局：readinessOfSources / decisionsLines / isHitl2Mention / runTypeFromQuestionText（review-readiness.ts）
+ *   - 证据卡八字段：parseEvidenceMeta / isEvidenceCardName / hasBodyText（evidence-matrix.ts / artifact-content.ts）
+ *   - claim 表结构：decodeClaims（claims-verdicts.ts）
+ *   - 终稿版本文法：finalPathOf / bundleDirOf / finalVersionOf / readableVersionOf（final-target.ts）
+ */
+import { isAbsolute, dirname, join, posix, relative, resolve } from 'node:path'
+import { hasBodyText, isEvidenceCardName } from '../lib/run/artifact-content.ts'
+import { decodeClaims } from '../lib/run/claims-verdicts.ts'
+import { parseEvidenceMeta } from '../lib/run/evidence-matrix.ts'
+import { bundleDirOf, finalPathOf, finalVersionOf, readableVersionOf } from '../lib/run/final-target.ts'
+import {
+  decisionsLines,
+  isHitl2Mention,
+  readinessOfSources,
+  runTypeFromQuestionText,
+} from '../lib/review/review-readiness.ts'
+
+export interface GuardDiskIo {
+  existsSync(path: string): boolean
+  readTextSync(path: string): string | null
+}
+
+const GAP_ENUM = new Set(['supported', 'needs_search', 'contradicted', 'insufficient'])
+const EVIDENCE_RE = /(?:^|\/)evidence\/([^/]+\.md)$/
+const LEADS_RE = /(?:^|\/)leads\.md$/
+const FINDINGS_RE = /(?:^|\/)findings\.md$/
+const CLAIMS_RE = /(?:^|\/)review\/claims\.json$/
+const TEMPLATE_DIR_RE = /(?:^|\/)content\/templates\//
+const REPO_SCAFFOLD_REL_RE = /^(?:docs|notes|tests|packages)\//
+const DRT_BUNDLE_RE = /(?:^|\/)drt_[\w.-]+\//
+
+/**
+ * 词法归一守卫路径：展开 `//`、`/./` 与 `foo/../bar`；
+ * 当仍带前导 `..` 时若有 `cwd` 则解析到绝对路径，绝不因包含 `..` 静默返回 null 放行。
+ */
+export function normalizeGuardPath(raw: unknown, cwd?: string): string | null {
+  if (typeof raw !== 'string') return null
+  const slash = raw.trim().replaceAll('\\', '/')
+  if (slash === '') return null
+  const collapsed = posix.normalize(slash).replace(/^(?:\.\/)+/, '').replace(/\/+$/, '')
+  if (collapsed === '' || collapsed === '.') return null
+  if ((collapsed === '..' || collapsed.startsWith('../')) && typeof cwd === 'string' && cwd.trim() !== '') {
+    return posix.normalize(resolve(cwd, slash).replaceAll('\\', '/')).replace(/\/+$/, '')
+  }
+  return collapsed
+}
+
+function isRepoScaffoldPath(norm: string, cwd?: string): boolean {
+  if (TEMPLATE_DIR_RE.test(norm)) return true
+  if (DRT_BUNDLE_RE.test(norm)) return false
+  let rel = norm
+  if (typeof cwd === 'string' && cwd.trim() !== '' && isAbsolute(norm)) {
+    const cwdNorm = posix.normalize(resolve(cwd).replaceAll('\\', '/')).replace(/\/+$/, '')
+    const computed = relative(cwdNorm, norm).replaceAll('\\', '/')
+    if (computed !== '' && !computed.startsWith('..') && !isAbsolute(computed)) {
+      rel = computed
+    }
+  }
+  return REPO_SCAFFOLD_REL_RE.test(rel)
+}
+
+export function isCriticRole(input: {
+  readonly preset?: string | null
+  readonly teamMemberName?: string | null
+  readonly loadedSkills?: readonly string[]
+}): boolean {
+  if (input.preset === 'critic') return true
+  if (
+    typeof input.teamMemberName === 'string'
+    && /(?:^|[\s_-])critic(?:[\s_-]|\d|$)/i.test(input.teamMemberName)
+  ) {
+    return true
+  }
+  return Boolean(input.loadedSkills?.some((s) => s === 'claim-verdict' || s === 'adversarial-review'))
+}
+
+export function isCriticRestrictedTarget(pathStr: string, cwd?: string): boolean {
+  const norm = normalizeGuardPath(pathStr, cwd)
+  if (norm === null || isRepoScaffoldPath(norm, cwd)) return false
+  return /(?:^|\/)(?:final\.md|final\/[^/]+|evidence\/[^/]+)$/.test(norm)
+}
+
+function extractPresentPaths(args: Record<string, unknown> | undefined, cwd?: string): string[] {
+  const out: string[] = []
+  if (args === undefined) return out
+  const push = (v: unknown) => {
+    const p = normalizeGuardPath(v, cwd)
+    if (p !== null) out.push(p)
+  }
+  if (Array.isArray(args.files)) {
+    for (const item of args.files) {
+      if (typeof item === 'string') push(item)
+      else if (item !== null && typeof item === 'object') {
+        const rec = item as Record<string, unknown>
+        push(rec.path ?? rec.file ?? rec.file_path ?? rec.filePath)
+      }
+    }
+  }
+  push(args.path ?? args.file ?? args.file_path ?? args.filePath)
+  return out
+}
+
+function resolveBundleAbs(cwd: string | undefined, pathStr: string): string | null {
+  const abs = isAbsolute(pathStr) ? posix.normalize(pathStr) : resolve(cwd ?? '.', pathStr).replaceAll('\\', '/')
+  const match = /^(.+\/drt_[\w.-]+)(?:\/|$)/.exec(abs)
+  if (match?.[1] !== undefined) return match[1]
+  if (/\/final(?:\/|$)/.test(abs)) {
+    const idx = abs.lastIndexOf('/final')
+    return idx > 0 ? abs.slice(0, idx) : null
+  }
+  return dirname(abs)
+}
+
+function basenameOf(pathStr: string): string {
+  const idx = pathStr.lastIndexOf('/')
+  return idx === -1 ? pathStr : pathStr.slice(idx + 1)
+}
+
+function validateSingleBundlePresent(input: {
+  readonly bundleAbs: string
+  readonly finalVersions: number[]
+  readonly readerVersions: number[]
+  readonly io: GuardDiskIo
+}): string | null {
+  if (!input.io.existsSync(input.bundleAbs)) {
+    return `[guard:present-prereq] 无法定位在盘的 drt_<slug> bundle 目录（${input.bundleAbs}）；请确认交付副本路径处于当前研究工作区 bundle 内。`
+  }
+
+  const versionNumber = Math.max(...input.finalVersions)
+  const qPath = join(input.bundleAbs, 'question.md')
+  const qText = input.io.existsSync(qPath) ? input.io.readTextSync(qPath) : null
+  const isQuick = runTypeFromQuestionText(qText) === 'quick_factual'
+  const missing: string[] = []
+
+  const finalCopyPath = join(input.bundleAbs, 'final', `v${versionNumber}.md`)
+  if (!input.io.existsSync(finalCopyPath)) {
+    missing.push(`final/v${versionNumber}.md 不在盘`)
+  }
+
+  if (!isQuick) {
+    if (!input.readerVersions.includes(versionNumber)) {
+      missing.push(`present 参数缺读者版 final/readable-v${versionNumber}.md（须置首位）`)
+    }
+    const readerCopyPath = join(input.bundleAbs, 'final', `readable-v${versionNumber}.md`)
+    if (!input.io.existsSync(readerCopyPath)) {
+      missing.push(`final/readable-v${versionNumber}.md 不在盘`)
+    }
+    const reviewPath = join(input.bundleAbs, 'review.md')
+    const readinessPath = join(input.bundleAbs, 'review', 'readiness.json')
+    const hasReviewDir = input.io.existsSync(join(input.bundleAbs, 'review'))
+    const reviewText = input.io.existsSync(reviewPath) ? input.io.readTextSync(reviewPath) : ''
+    const declText = input.io.existsSync(readinessPath) ? input.io.readTextSync(readinessPath) : null
+    if (!input.io.existsSync(readinessPath)) {
+      missing.push('review/readiness.json 缺失（须 Critic 写入 readiness: "PASS"）')
+    } else {
+      const reading = readinessOfSources({ reviewText, declarationText: declText, hasReviewDir: hasReviewDir || declText !== null })
+      if (reading.pass !== true) {
+        missing.push(`Critic 审查未通过 PASS（${reading.detail ?? reading.source}）`)
+      }
+    }
+  }
+
+  if (qText === null) {
+    missing.push('question.md 缺失')
+  } else {
+    const hasHitl2 = decisionsLines(qText).some((line) => isHitl2Mention(line))
+    if (!hasHitl2) {
+      missing.push('question.md §Decisions 缺 HITL2 拍板记录行（须先完成 HITL2 审阅确认并回写记账）')
+    }
+  }
+
+  if (missing.length === 0) return null
+  return `[guard:present-prereq] 交付前置未满足，拒绝 present：${missing.join('；')}。请逐项补齐后再调 present。`
+}
+
+/**
+ * `present` 工具的同步单调前置守卫：
+ * 凡声明对象指向研究终稿 / `drt_*` bundle，逐个核验涉及的每个 bundle：
+ *   ① 不得直接 present 工作稿 `final.md`；必须 present `final/vN.md`（非 quick_factual 须带 `final/readable-vN.md`）；
+ *   ② 对应副本真实在盘；
+ *   ③ 非 quick_factual 须 `review/readiness.json` + `review.md` 终局均为 PASS；
+ *   ④ `question.md §Decisions` 须已有 HITL2 拍板记录行。
+ */
+export function validatePresentGuard(input: {
+  readonly args: Record<string, unknown> | undefined
+  readonly cwd?: string
+  readonly io: GuardDiskIo
+}): string | null {
+  const paths = extractPresentPaths(input.args, input.cwd)
+  if (paths.length === 0) return null
+
+  const targets = paths.filter((p) => finalPathOf(p) !== null || /(?:^|\/)(?:drt_[\w.-]+\/|final\.md$|final\/)/.test(p))
+  if (targets.length === 0) return null
+
+  if (targets.some((p) => /(?:^|\/)final\.md$/.test(p))) {
+    return '[guard:present-prereq] 禁止直接 present 工作稿 final.md；请先完成 Critic 审查 PASS 与 HITL2 拍板，将终稿忠实复制为 final/vN.md 与 final/readable-vN.md 后一并 present（读者版第一）。'
+  }
+
+  const byBundle = new Map<string, { finalVersions: number[]; readerVersions: number[] }>()
+  for (const p of targets) {
+    const normFinal = finalPathOf(p)
+    const canonicalRel = normFinal === null ? null : bundleDirOf(normFinal)
+    const bundleAbs = canonicalRel !== null && !isAbsolute(p) && input.cwd !== undefined
+      ? resolve(input.cwd, canonicalRel).replaceAll('\\', '/')
+      : resolveBundleAbs(input.cwd, p)
+    const key = bundleAbs ?? '<unresolved>'
+    let entry = byBundle.get(key)
+    if (entry === undefined) {
+      entry = { finalVersions: [], readerVersions: [] }
+      byBundle.set(key, entry)
+    }
+    const base = basenameOf(p)
+    if (!/(?:^|\/)final\/[^/]+$/.test(p)) continue
+    const fv = finalVersionOf(base)
+    if (fv !== null) entry.finalVersions.push(fv)
+    const rv = readableVersionOf(base)
+    if (rv !== null) entry.readerVersions.push(rv)
+  }
+
+  for (const [bundleAbs, entry] of byBundle.entries()) {
+    if (bundleAbs === '<unresolved>') {
+      return '[guard:present-prereq] 无法定位在盘的 drt_<slug> bundle 目录；请确认交付副本路径处于当前研究工作区 bundle 内。'
+    }
+    if (entry.finalVersions.length === 0) {
+      return '[guard:present-prereq] 研究交付 present 必须包含不可变副本 final/vN.md（如 drt_<slug>/final/v1.md）。'
+    }
+    const err = validateSingleBundlePresent({
+      bundleAbs,
+      finalVersions: entry.finalVersions,
+      readerVersions: entry.readerVersions,
+      io: input.io,
+    })
+    if (err !== null) return err
+  }
+  return null
+}
+
+/**
+ * 写后（post-execute hook）格式即时纠偏检查（只产 `additionalContexts`，不阻断或篡改工具结果）。
+ */
+export function inspectWrittenArtifact(pathStr: string, content: string, cwd?: string): string | null {
+  const norm = normalizeGuardPath(pathStr, cwd)
+  if (norm === null || isRepoScaffoldPath(norm, cwd)) return null
+
+  const evMatch = EVIDENCE_RE.exec(norm)
+  if (evMatch?.[1] !== undefined && isEvidenceCardName(evMatch[1])) {
+    const filename = evMatch[1]
+    const meta = parseEvidenceMeta(filename, content)
+    const problems: string[] = []
+    if (meta === null) {
+      problems.push('缺少 YAML frontmatter 头部')
+    } else {
+      if (meta.sourceUrl === null) problems.push('source_url')
+      if (meta.retrievedAt === null) problems.push('retrieved_at')
+      if (meta.quality === 'unknown') problems.push('quality(A-D)')
+      if (meta.foundBy === null) problems.push('found_by')
+      if (meta.supports.length === 0) problems.push('supports')
+      if (meta.sourceTier === 'unknown') problems.push('source_tier(primary|secondary|tertiary|weak)')
+      if (meta.publisher === null) problems.push('publisher')
+      if (meta.lens === null) problems.push('lens')
+    }
+    if (!/^#{2,3}\s*原文摘录/m.test(content)) problems.push('「## 原文摘录」小节')
+    if (!/^#{2,3}\s*解读/m.test(content)) problems.push('「## 解读」小节')
+    if (!hasBodyText(content)) problems.push('实质正文内容')
+    if (problems.length > 0) {
+      return `[guard:evidence-format] 刚写入的 ${filename} 不符合八字段证据卡契约，缺项：${problems.join('、')}。请立即按 content/templates/run/evidence-entry.md 用 edit 补齐，避免后续 Critic/审计退回。`
+    }
+    return null
+  }
+
+  if (LEADS_RE.test(norm)) {
+    const lines = content.split(/\r?\n/)
+    const hasHeading = lines.some((l) => /^#{2,3}\s+/.test(l))
+    const problems: string[] = []
+    if (!hasHeading) problems.push('缺 ## / ### 方向单元标题')
+    if (/^\s*-\s*状态[:：]\s*\*{0,2}建议深挖/m.test(content)) {
+      problems.push('状态词漂移为「建议深挖」（白名单词必须是「建议挖深」或「已排除（原因）」）')
+    } else if (!/^\s*-\s*状态[:：]\s*\*{0,2}(?:建议挖深|已排除)/m.test(content)) {
+      problems.push('缺合法 `- 状态: 建议挖深 | 已排除（原因）` 行')
+    }
+    if (/^\s*-\s*状态[:：]\s*\*{0,2}建议挖深/m.test(content)) {
+      if (!/^\s*-\s*支持来源[:：]/m.test(content)) problems.push('缺 `- 支持来源:`（须带 A–D 分级）')
+      if (!/^\s*-\s*关键线索[:：]/m.test(content)) problems.push('缺 `- 关键线索:`')
+      if (!/^\s*-\s*建议\s*owner[:：]/m.test(content)) problems.push('缺 `- 建议 owner:`')
+    }
+    if (problems.length > 0) {
+      return `[guard:leads-format] leads.md 结构存在偏离：${problems.join('；')}。请立即按 content/templates/run/leads.md 用 edit 修正。`
+    }
+    return null
+  }
+
+  if (FINDINGS_RE.test(norm)) {
+    const problems: string[] = []
+    if (!/^#{2,3}\s+F\d+\s*[:：]/m.test(content)) problems.push('缺 `## F<n>:` 结论小节头')
+    const gapMatches = [...content.matchAll(/^\s*-\s*gap\s*[:：]\s*(\S+)/gm)]
+      .map((m) => m[1])
+      .filter((g): g is string => g !== undefined)
+    if (gapMatches.length === 0) problems.push('缺 `- gap:` 字段')
+    else if (gapMatches.some((g) => !GAP_ENUM.has(g))) {
+      problems.push('`- gap:` 仅允许 supported | needs_search | contradicted | insufficient')
+    }
+    if (!/^\s*-\s*支撑证据\s*[:：].*evidence\/[^\s/]+\.md/m.test(content)) {
+      problems.push('`- 支撑证据:` 必须写完整 `evidence/<id>.md` 路径（禁止 bare shorthand）')
+    }
+    if (problems.length > 0) {
+      return `[guard:findings-format] findings.md 格式不符合契约：${problems.join('；')}。请立即按 content/templates/run/findings.md 用 edit 修正。`
+    }
+    return null
+  }
+
+  if (CLAIMS_RE.test(norm)) {
+    let parsed: unknown
+    try {
+      parsed = JSON.parse(content.charCodeAt(0) === 0xfeff ? content.slice(1) : content)
+    } catch {
+      return '[guard:claims-schema] review/claims.json 不是合法 JSON；请按 content/templates/run/claims.json 重写合法 JSON 对象。'
+    }
+    const decoded = decodeClaims(parsed)
+    if (!decoded.ok) {
+      return `[guard:claims-schema] review/claims.json 校验失败（${decoded.detail}）；请按 content/templates/run/claims.json 补齐字段。`
+    }
+    if (decoded.value.version !== 2 || decoded.value.finalRef === null || decoded.value.claims.length === 0) {
+      return '[guard:claims-schema] review/claims.json 须设 version=2、整数 finalRef 且 claims 数组非空。'
+    }
+    const noEvidence = decoded.value.claims.filter((c) => c.evidence.length === 0).map((c) => c.id)
+    if (noEvidence.length > 0) {
+      return `[guard:claims-schema] review/claims.json 中 ${noEvidence.join(', ')} 缺 evidence/*.md 引用路径；请补齐后再派发 Critic。`
+    }
+    return null
+  }
+
+  return null
+}

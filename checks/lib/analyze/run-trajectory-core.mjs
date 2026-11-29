@@ -1,4 +1,5 @@
 // checks/lib/analyze/run-trajectory-core.mjs — 多角色研究轨迹体检纯核（keyless，零 IO）。
+import { summarizeFirstAttempt } from './first-attempt.mjs'
 //
 // 从 Lead 根会话 + 全部子会话（teammate / subagent）的事件流还原整棵角色树、汇总成本/步数/技能，
 // 并检出深研域 5 类非确定性反模式（Diagnostic Smells）；同时支持按时间窗关联原生 web.log 的
@@ -15,6 +16,7 @@
  *   slug?: string,
  *   evidenceCount?: number | null,
  *   verdictCounts?: { supported: number, partially_supported: number, unsupported: number, unverifiable: number, total: number } | null,
+ *   r1VerdictCounts?: { supported: number, partially_supported: number, unsupported: number, unverifiable: number, total: number } | null,
  * }} TrajectoryBundleFacts
  *
  * @typedef {{
@@ -470,11 +472,13 @@ export function analyzeTrajectory(input) {
   const webLogLines = webLogStatus === 'ok'
     ? sliceDeepResearchWebLog(input.webLog?.text ?? '', { startMs: root?.createdAt, endMs: root?.lastEventAt })
     : []
+  const firstAttempt = summarizeFirstAttempt({ sessions: input.sessions, bundleFacts: input.bundleFacts ?? null })
 
   return {
     rootSessionId: input.rootSessionId,
     slug: input.bundleFacts?.slug ?? null,
     totals: { ...totals, cacheHitRate, wallClockMs: root?.wallClockMs ?? 0 },
+    firstAttempt,
     sessions: summaries,
     smells,
     webLog: { status: webLogStatus, lines: webLogLines },
@@ -492,6 +496,11 @@ export function formatTrajectoryReport(report) {
   lines.push(`run-trajectory: ${title}`)
   lines.push(
     `总账: 会话 ${report.totals.sessions}（缺 ${report.totals.missing}） · 步数 ${report.totals.steps} · 工具 ${report.totals.toolCalls}（错 ${report.totals.toolErrors}） · 墙钟 ${Math.round(report.totals.wallClockMs / 1000)}s · in=${report.totals.inTok} out=${report.totals.outTok} cacheHit=${(report.totals.cacheHitRate * 100).toFixed(1)}% maxCtx=${report.totals.maxContext}`,
+  )
+  const fa = report.firstAttempt
+  const pct = (v) => (v === null ? 'n/a' : `${(v * 100).toFixed(1)}%`)
+  lines.push(
+    `First-Attempt: 产物一次成型 ${fa.artifacts.firstAttemptOk}/${fa.artifacts.total}(${pct(fa.artifacts.firstAttemptRate)}, guard纠偏=${fa.artifacts.guardRemediations}) · 抓取首访 ${fa.fetches.firstAttemptOk}/${fa.fetches.totalUrls}(${pct(fa.fetches.firstAttemptRate)} → 终态 ${pct(fa.fetches.finalRate)})${fa.criticVerdicts ? ` · Critic r1=${pct(fa.criticVerdicts.r1SupportedRate)} → 终态 ${pct(fa.criticVerdicts.finalSupportedRate)}` : ''}`,
   )
   lines.push('')
   lines.push('角色树:')

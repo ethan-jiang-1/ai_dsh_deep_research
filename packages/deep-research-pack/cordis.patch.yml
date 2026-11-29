@@ -130,3 +130,6 @@
     #    未配置工作区时不登记、不建会话，询问归首屏。不写 patch/storage domain/浏览器存储。──
     - id: research-startup
       name: 'dsh-deep-research-pack/startup'
+    # ── 深研运行态工具硬边界（R1）：单调守卫锁 Critic 只读与 present 交付前置，写后即时注入修法反馈。──
+    - id: research-guards
+      name: 'dsh-deep-research-pack/guards'

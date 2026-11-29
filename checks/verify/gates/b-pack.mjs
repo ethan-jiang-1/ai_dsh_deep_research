@@ -77,7 +77,7 @@ export function runB() {
       // 2026-11-28 扩至 workers/：非角色 worker profile 同理，盘上每个 .patch.yml 都必须进 dsh.bundle.patch）：
       for (const [subDir, dirAbs] of [['presets', PRESETS], ['workers', join(PACK, 'workers')]]) {
         if (!existsSync(dirAbs)) continue;
-        const onDisk = readdirSync(dirAbs).filter((f) => /\.patch\.yml$/.test(f)).map((f) => `./${subDir}/${f}`);
+        const onDisk = readdirSync(dirAbs).filter((f) => f.endsWith('.patch.yml')).map((f) => `./${subDir}/${f}`);
         if (onDisk.length === 0) fail(gate, `防空语料：${subDir}/ 下零个 .patch.yml`);
         for (const rel1 of onDisk) {
           if (!list.includes(rel1)) fail(gate, `${subDir}/${rel1.replace(`./${subDir}/`, '')} 在盘上但未登记进 dsh.bundle.patch——新增 ${subDir} 漏登记 = 绿而坏`);
@@ -196,7 +196,7 @@ export function runB() {
         const hits = roleNames.filter((n) => tokenOf(n).test(line));
         if (hits.length >= 3) fail(gate, `${relative(ROOT, f)}: 角色清单硬编码（单行 ${hits.length} 个角色名：${hits.join(', ')}）——清单事实源 = 盘上 presets/，JS 用 checks/lib/shared/roles.mjs、bash 用目录枚举`);
       }
-      for (const m of text.matchAll(/\[[^\[\]]*\]/gs)) {
+      for (const m of text.matchAll(/\[[^[\]]*\]/gs)) {
         const hits = roleNames.filter((n) => new RegExp(`['"\`]${n}['"\`]`).test(m[0]));
         if (hits.length >= 3) fail(gate, `${relative(ROOT, f)}: 角色清单硬编码（[...] 数组块含 ${hits.length} 个角色名：${hits.join(', ')}）——清单事实源 = 盘上 presets/，JS 用 checks/lib/shared/roles.mjs`);
       }
@@ -362,7 +362,7 @@ runPackLint();
     for (const required of ['icon.svg', ...new Set(metaTargets.map((t) => t.filesGlob))]) {
       if (!files.includes(required)) fail(gate, `files 缺 ${required}——显示元数据不会进 tarball（修正入口 = packages/deep-research-pack/package.json 的 files）`);
     }
-    const forbidden = files.filter((f) => !f.startsWith('!') && (/\.map$/.test(f) || /^src\//.test(f)));
+    const forbidden = files.filter((f) => !f.startsWith('!') && (f.endsWith('.map') || f.startsWith('src/')));
     if (forbidden.length > 0) fail(gate, `files 放进构建中间产物：${forbidden.join(', ')}（DSH 包约定不发布 src 与 maps）`);
     const iconPath = join(PACK, pkg.icon ?? 'icon.svg');
     if (!existsSync(iconPath)) fail(gate, `icon 指向的文件不存在：${pkg.icon ?? '（缺 icon 字段）'}`);
@@ -516,26 +516,6 @@ runPackLint();
     readFileSync(path, 'utf8').split('\n').forEach((line, i) => {
       if (banned.test(line) && !line.includes('term-policy: allow')) fail(gate, `${rel}:${i + 1} 复活退役词：${line.trim().slice(0, 80)}`);
     });
-  }
-}
-
-// ── dist-manual-fresh（源手册与 _dist 生成物正文一致）──
-// 依据：安装手册是 tracked 生成物；表头版本由 dist-manual-version 管，本门禁管正文漂移。
-// 反证：向 _dist/安装手册.md 正文追加一行 → 红；重导出 → 绿。
-{
-  const gate = 'dist-manual-fresh';
-  const sourcePath = join(ROOT, 'tools', 'release', 'product-manual.md');
-  const generatedPath = join(ROOT, '_dist', '安装手册.md');
-  if (!existsSync(generatedPath)) fail(gate, '_dist/安装手册.md 缺席——先 node tools/release/export-dist.mjs');
-  else {
-    const marker = '## 一、';
-    const pkg = JSON.parse(readFileSync(join(PACK, 'package.json'), 'utf8'));
-    const a = readFileSync(sourcePath, 'utf8').slice(readFileSync(sourcePath, 'utf8').indexOf(marker))
-      .replaceAll('{{version}}', pkg.version)
-      .replaceAll('{{tarballName}}', `dsh-deep-research-pack-${pkg.version}.tgz`)
-      .replaceAll('{{dshEngine}}', pkg.engines?.dsh ?? '');
-    const g = readFileSync(generatedPath, 'utf8');
-    if (a !== g.slice(g.indexOf(marker))) fail(gate, '源手册正文与 _dist/安装手册.md 不一致——改源后跑 node tools/release/export-dist.mjs');
   }
 }
 }

@@ -51,7 +51,6 @@ _dist/*
 .vscode/
 .idea/
 .cursor/
-.claude/settings.local.json
 *.local
 *.swp
 *.swo

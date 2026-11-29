@@ -71,9 +71,9 @@ export const cleanupBootedProbe = (booted, port) => reapBootedWeb(booted, port, 
 
 /** 取一个空闲端口（bind 0 后关闭；失败 null）。并行入口各自持有，避免固定端口互撞（BUG-315–317）。 */
 export async function pickFreePort() {
-  const { createServer } = await import('node:net')
+  const { createServer: openServer } = await import('node:net')
   return new Promise((resolve) => {
-    const server = createServer()
+    const server = openServer()
     server.once('error', () => resolve(null))
     server.listen(0, '127.0.0.1', () => {
       const address = server.address()

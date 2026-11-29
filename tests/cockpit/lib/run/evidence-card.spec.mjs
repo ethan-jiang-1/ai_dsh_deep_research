@@ -1,6 +1,10 @@
-// evidence-card 回归 — 证据卡地址认领谓词、URL 清洗与正文/Question List 解析。
+// evidence-card 回归 — 证据卡地址认领、URL 安全过滤、Question List 裁剪与外部 yaml 对账（R4 升级为 external）。
+// 负例留证 2026-11-27：BUG-447——parseEvidenceCard 保留正文里的 `## Question List` 小节，
+// 导致 ResearchEvidenceTab 在正文与 .questionsBox 渲染两份重复的勾选列表。
+// 红配方：移除 parseEvidenceCard 对 Question List 原节的剥离 → bodyMarkdown 仍含 Question List 红。
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
+import yaml from 'yaml'
 import {
   evidenceAddressOf, isEvidenceAddress, parseEvidenceAddress, parseEvidenceCard, safeExternalUrl,
 } from '../../../../packages/deep-research-pack/src/lib/run/evidence-card.ts'
@@ -18,39 +22,40 @@ test('isEvidenceAddress / evidenceAddressOf：三位置合法证据卡认领，d
   assert.equal(parseEvidenceAddress(`${a1}?view=raw#quote`)?.cardName, 'e1.md')
 })
 
-test('parseEvidenceCard + safeExternalUrl：解析 metadata 与 Question List 勾选态', () => {
-  const card = parseEvidenceCard('e1.md', `---
-source_url: https://example.com/report
-retrieved_at: 2026-11-26
-quality: A
-found_by: scout
-supports: T1
-lens: official
-source_tier: primary
-publisher: example.com
----
-
-# 官方声明
-
-## 原文摘录
-> 2026 年发布。
-
-## Question List（本 topic）
-- [x] 发布时间？
-- [ ] 定价细节？
-`)
+test('parseEvidenceCard + safeExternalUrl：外部 yaml 对齐 metadata + 协议白名单拒危险 scheme', () => {
+  const fmText = [
+    'source_url: https://example.com/report',
+    'retrieved_at: "2026-11-26"',
+    'quality: A',
+    'found_by: scout',
+    'supports: T1',
+    'lens: official',
+    'source_tier: primary',
+    'publisher: example.com',
+  ].join('\n')
+  const card = parseEvidenceCard('e1.md', `---\n${fmText}\n---\n\n# 官方声明\n\n## 原文摘录\n> 2026 年发布。\n\n## Question List（本 topic）\n- [x] 发布时间？\n- [ ] 定价细节？\n`)
+  const ref = yaml.parse(fmText)
   assert.equal(card.title, '官方声明')
-  assert.equal(card.meta?.quality, 'A')
-  assert.equal(card.questions.length, 2)
-  assert.deepEqual(card.questions[0], { checked: true, text: '发布时间？' })
-  assert.deepEqual(card.questions[1], { checked: false, text: '定价细节？' })
-  assert.equal(safeExternalUrl('https://example.com/a'), 'https://example.com/a')
-  assert.equal(safeExternalUrl('javascript:alert(1)'), null)
+  assert.equal(card.meta?.sourceUrl, ref.source_url)
+  assert.equal(card.meta?.retrievedAt, ref.retrieved_at)
+  assert.equal(card.meta?.quality, ref.quality)
+  assert.equal(card.meta?.foundBy, ref.found_by)
+  assert.deepEqual(card.meta?.supports, [ref.supports])
+  assert.equal(card.meta?.lens, ref.lens)
+  assert.equal(card.meta?.sourceTier, ref.source_tier)
+  assert.equal(card.meta?.publisher, ref.publisher)
+  assert.deepEqual(card.questions, [
+    { checked: true, text: '发布时间？' },
+    { checked: false, text: '定价细节？' },
+  ])
+  for (const good of ['https://example.com/a', 'http://localhost:8080/p']) {
+    assert.equal(safeExternalUrl(good), good)
+  }
+  for (const bad of ['javascript:alert(1)', 'data:text/html,<script>', 'vbscript:msgbox(1)', 'file:///etc/passwd']) {
+    assert.equal(safeExternalUrl(bad), null, `危险协议 ${bad} 必须被拒`)
+  }
 })
 
-// 负例留证 2026-11-27：BUG-447——parseEvidenceCard 保留正文里的 `## Question List` 小节，
-// 导致 ResearchEvidenceTab 在正文与 .questionsBox 渲染两份重复的勾选列表。
-// 红配方：移除 parseEvidenceCard 对 Question List 原节的剥离 → bodyMarkdown 仍含 Question List 红。
 test('BUG-447 parseEvidenceCard：提取结构化 questions 后从 bodyMarkdown 裁剪原 Question List 节，保留前后文', () => {
   const card = parseEvidenceCard('e2.md', `---
 source_url: https://example.com/doc

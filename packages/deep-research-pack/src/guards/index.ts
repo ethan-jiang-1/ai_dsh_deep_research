@@ -1,0 +1,183 @@
+/**
+ * guards — 深研工具流水线硬边界插件（DSH 原生 `ctx.tools.guard` + `'tools/post-execute'`）。
+ *
+ * 将过去纯散文劝说迁入 DSH 不可翻盘单调守卫与写后即时修法：
+ *   1. `ctx.tools.guard`（同步单调）：拦 Critic / `claim-verdict` 越权改写 final/evidence，
+ *      以及在 `final/vN` / `final/readable-vN` / `review/readiness.json (PASS)` / `§Decisions` 齐备前调用 `present`；
+ *   2. post-execute 钩子（仅追加 `additionalContexts`，不篡改 `tool/result` 审计真相）：
+ *      对写出的 `evidence/*.md`、`leads.md`、`findings.md`、`review/claims.json` 当步注入精准修法提示。
+ */
+import { existsSync, readFileSync } from 'node:fs'
+import { randomUUID } from 'node:crypto'
+import { resolve } from 'node:path'
+import type { Context } from '@deepseek-ai/cordis'
+import type { Session, UserMessage } from '@deepseek-ai/dsh-session'
+import type { PostToolDecision, ToolExecution, ToolExecutionResult } from '@deepseek-ai/dsh-tools'
+import {
+  inspectWrittenArtifact,
+  isCriticRestrictedTarget,
+  isCriticRole,
+  normalizeGuardPath,
+  validatePresentGuard,
+  type GuardDiskIo,
+} from './policy.ts'
+
+export const name = 'deep-research-guards'
+
+export const inject: readonly string[] = ['tools']
+
+interface ToolRuntimeLike {
+  guard(fn: (exec: Readonly<ToolExecution>) => string | undefined): () => void
+}
+
+interface WorkingDirectoryLike {
+  get?(session: Session): string
+}
+
+interface AgentPresetsLike {
+  composedPreset?(ctx: Context): string | undefined
+}
+
+interface SessionProjectionsLike {
+  stateOf?(session: Session, key: string): unknown
+}
+
+interface AgentTeamLike {
+  tryMembership?(agent: unknown): { name?: string; role?: string } | undefined
+}
+
+const NODE_DISK_IO: GuardDiskIo = {
+  existsSync,
+  readTextSync(path: string): string | null {
+    try {
+      return readFileSync(path, 'utf8')
+    } catch {
+      return null
+    }
+  },
+}
+
+function loadedSkillsOfSession(session: Session | undefined): string[] {
+  if (session === undefined || typeof session.deriveMessages !== 'function') return []
+  const names: string[] = []
+  for (const msg of session.deriveMessages()) {
+    if (msg.role === 'user') {
+      const src = msg.source as { kind?: unknown; name?: unknown } | undefined
+      if (src?.kind === 'skill-invocation' && typeof src.name === 'string' && src.name.trim() !== '') {
+        names.push(src.name.trim())
+      }
+      continue
+    }
+    if (msg.role !== 'assistant') continue
+    for (const block of msg.content) {
+      if (block.type !== 'tool-call' || block.name !== 'skill') continue
+      let args: Record<string, unknown> | undefined
+      try { args = JSON.parse(block.arguments) as Record<string, unknown> } catch { args = undefined }
+      const skillName = args?.name
+      if (typeof skillName === 'string' && skillName.trim() !== '') names.push(skillName.trim())
+    }
+  }
+  return names
+}
+
+function sessionCwdOf(ctx: Context, exec: Readonly<ToolExecution>): string | undefined {
+  const wd = ctx.get('workingDirectory' as never) as WorkingDirectoryLike | undefined
+  if (exec.agent !== undefined) {
+    const syncDir = wd?.get?.(exec.agent.session)
+    if (typeof syncDir === 'string' && syncDir !== '') return syncDir
+    const headerCwd = (exec.agent.session?.header as { cwd?: unknown } | undefined)?.cwd
+    if (typeof headerCwd === 'string' && headerCwd !== '') return headerCwd
+  }
+  return undefined
+}
+
+function callerIsCritic(ctx: Context, exec: Readonly<ToolExecution>): boolean {
+  const agent = exec.agent
+  if (agent === undefined) return false
+  const presets = ctx.get('agentPresets' as never) as AgentPresetsLike | undefined
+  const proj = ctx.get('sessionProjections' as never) as SessionProjectionsLike | undefined
+  const team = ctx.get('agentTeams' as never) as AgentTeamLike | undefined
+  const preset = presets?.composedPreset?.(agent.ctx) ?? (proj?.stateOf?.(agent.session, 'agentPreset') as string | null | undefined)
+  const memberName = team?.tryMembership?.(agent)?.name
+  return isCriticRole({
+    ...(preset === undefined ? {} : { preset }),
+    ...(memberName === undefined ? {} : { teamMemberName: memberName }),
+    loadedSkills: loadedSkillsOfSession(agent.session),
+  })
+}
+
+function makeRemediationContext(text: string): UserMessage {
+  return {
+    id: randomUUID() as unknown as UserMessage['id'],
+    role: 'user',
+    content: [{ type: 'text', text }],
+    source: { kind: 'user' },
+  }
+}
+
+export function apply(ctx: Context, deps: { io?: GuardDiskIo } = {}): void {
+  const io = deps.io ?? NODE_DISK_IO
+  const tools = (ctx as unknown as { tools?: ToolRuntimeLike }).tools
+  if (tools === undefined) {
+    ctx.logger.warn('deep-research-guards: ctx.tools 不在组合中；跳过运行态工具守卫注册')
+    return
+  }
+
+  ctx.effect(() => {
+    const disposeGuard = tools.guard((exec) => {
+      const cwd = sessionCwdOf(ctx, exec)
+      if (exec.name === 'write' || exec.name === 'edit') {
+        const target = normalizeGuardPath((exec.arguments as Record<string, unknown> | undefined)?.file_path, cwd)
+        if (target !== null && callerIsCritic(ctx, exec) && isCriticRestrictedTarget(target, cwd)) {
+          return '[guard:critic-readonly] Critic / claim-verdict 角色对 final.md、final/* 与 evidence/*.md 仅只读；请将核查结果写入 review.md / review/readiness.json 或直接输出 JSON 裁决，禁止修改证据或终稿。'
+        }
+      }
+      if (exec.name === 'present') {
+        return validatePresentGuard({
+          args: exec.arguments as Record<string, unknown> | undefined,
+          ...(cwd === undefined ? {} : { cwd }),
+          io,
+        }) ?? undefined
+      }
+      return undefined
+    })
+
+    const disposePost = ctx.on(
+      'tools/post-execute' as never,
+      (async (exec: Readonly<ToolExecution>, result: Readonly<ToolExecutionResult>, next: () => Promise<PostToolDecision>): Promise<PostToolDecision> => {
+        const downstream = await next()
+        if (result.isError || downstream.kind === 'block') return downstream
+        if (exec.name !== 'write' && exec.name !== 'edit') return downstream
+        const cwd = sessionCwdOf(ctx, exec)
+        const args = exec.arguments as Record<string, unknown> | undefined
+        const target = normalizeGuardPath(args?.file_path, cwd)
+        if (target === null) return downstream
+
+        const valueAfter = (result.value as { after?: unknown } | undefined)?.after
+        let written: string | null = typeof valueAfter === 'string'
+          ? valueAfter
+          : typeof args?.content === 'string'
+            ? args.content
+            : null
+        if (written === null && exec.name === 'edit') {
+          const abs = target.startsWith('/') ? target : resolve(cwd ?? '.', target)
+          written = io.readTextSync(abs)
+        }
+        if (written === null) return downstream
+
+        const notice = inspectWrittenArtifact(target, written, cwd)
+        if (notice === null) return downstream
+        const extra = makeRemediationContext(notice)
+        return {
+          ...downstream,
+          additionalContexts: [extra, ...(downstream.additionalContexts ?? [])],
+        }
+      }) as never,
+    )
+
+    return () => {
+      if (typeof disposePost === 'function') disposePost()
+      if (typeof disposeGuard === 'function') disposeGuard()
+    }
+  }, 'deep-research-guards: monotonic guards and post-execute remediation')
+}

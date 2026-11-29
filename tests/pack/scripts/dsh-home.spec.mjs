@@ -1,14 +1,19 @@
-// dsh-home 解析件 — pack 的 scaffold/preflight 与 DSH 本体必须把同一个 DSH_HOME 解析到同一目录。
-// 反证：把空白/空串当普通相对路径、或漏掉 ~ 展开 → 本文件红。
+// dsh-home 解析件 — pack 的 scaffold/preflight 与 DSH 上游 util/home-paths 差分契约（R4）。
+// 反证：把空白/空串当普通相对路径、或漏掉 ~ 展开 → 与上游 resolveDshHome 差分即红。
 //
-// 判据来源（独立事实源，不是抄实现）：vendor/dsh/packages/util/home-paths/src/index.ts 的
+// 判据来源（真实 DSH 权威差分）：vendor/dsh/packages/util/home-paths/src/index.ts 的
 // resolveDshHome / expandHomePath：全空白视为未设置，~ / ~/ / ~\ 展开，其余原样 resolve。
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { resolve } from 'node:path'
+import fc from 'fast-check'
 import { expandHomePath, resolveDshHome } from '../../../packages/deep-research-pack/scripts/lib/dsh-home.mjs'
+import {
+  expandHomePath as vendorExpandHomePath,
+  resolveDshHome as vendorResolveDshHome,
+} from '../../../vendor/dsh/packages/util/home-paths/src/index.ts'
 
-const HOME = '/tmp/dsh-home-fixture' // 纯字符串锚；不依赖测试机真实 home
+const HOME = '/tmp/dsh-home-fixture'
 
 test('expandHomePath：~ / ~/ / ~\\ 展开，其他原样', () => {
   assert.equal(expandHomePath('~', HOME), HOME)
@@ -31,11 +36,29 @@ test('resolveDshHome：~ 展开与绝对路径', () => {
   assert.equal(resolveDshHome({ DSH_HOME: '/var/dsh-home' }, HOME), '/var/dsh-home')
 })
 
-test('resolveDshHome：相对路径按 cwd 解析（与 DSH 的 resolve 一致）', () => {
+test('resolveDshHome：相对路径与空白边界与上游 DSH util/home-paths 差分一致（PBT）', () => {
   assert.equal(resolveDshHome({ DSH_HOME: 'relative-home' }, HOME), resolve(process.cwd(), 'relative-home'))
-})
-
-test('resolveDshHome：只有全空白才视为未设置；首尾空格不裁剪（与 DSH 一致）', () => {
-  // DSH 的判据是 env.DSH_HOME.trim().length > 0；非空值原样交给 expandHomePath/resolve。
   assert.equal(resolveDshHome({ DSH_HOME: ' ~/custom' }, HOME), resolve(process.cwd(), ' ~/custom'))
+
+  const realHome = vendorResolveDshHome(undefined, {})
+  const realRoot = vendorExpandHomePath('~')
+  assert.equal(resolveDshHome({}, realRoot), realHome)
+
+  const pathArb = fc.oneof(
+    fc.constant(undefined),
+    fc.constant(''),
+    fc.constant('   '),
+    fc.constant('~'),
+    fc.constant('~/dsh-sub'),
+    fc.constant('~\\win-sub'),
+    fc.constant(' ~/lead-space'),
+    fc.stringMatching(/^[a-z0-9_-]{1,12}(\/[a-z0-9_-]{1,8})?$/),
+  )
+  fc.assert(
+    fc.property(pathArb, (val) => {
+      const env = val === undefined ? {} : { DSH_HOME: val }
+      assert.equal(resolveDshHome(env, realRoot), vendorResolveDshHome(undefined, env))
+    }),
+    { numRuns: 60 },
+  )
 })

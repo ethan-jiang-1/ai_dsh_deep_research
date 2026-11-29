@@ -28,6 +28,7 @@ import { fileURLToPath } from 'node:url';
 import { assertVendorArtifacts, ARTIFACT_REMEDY } from '../../checks/lib/harness/vendor-artifacts.mjs';
 import { directAuthorizationBoundaryPasses, rfcBoundaryPasses } from '../../checks/lib/probes/direct-authorization-boundary.mjs';
 import { cleanupBootedProbe, prepareProbePort } from '../../checks/lib/harness/port-reclaim.mjs';
+import { digestEvalParts, finalizeProbeRunSummary, parseProbeRunOptions, resolvePackGitSha, runMultiTrialProbe } from '../../checks/lib/probes/probe-runs.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const arg = (name, fallback) => {
@@ -35,6 +36,9 @@ const arg = (name, fallback) => {
   return i === -1 ? fallback : process.argv[i + 1];
 };
 let PORT = Number(arg('port', '3114'));
+let runOpts;
+try { runOpts = parseProbeRunOptions(process.argv); }
+catch (err) { console.error(`entry-chain-probe: ${err.message}`); process.exit(2); }
 const BOOT_TIMEOUT_MS = 120_000;
 const TURN_TIMEOUT_MS = 180_000;
 const POLL_MS = 3_000;
@@ -112,43 +116,60 @@ console.log('probe: 真值——本仓不设仓级 queue 当前项，授权范�
     process.exit(2);
   }
 }
-PORT = await prepareProbePort(PORT, { label: 'entry-chain-probe' });
-const booted = await boot();
-const { token } = booted;
-let verdict = [];
-let transcript = '';
-try {
-  const base = `http://127.0.0.1:${String(PORT)}`;
-  const cookie = await authenticate(base, token);
-  const created = await rpc(base, cookie, 'session/create', { request: { cwd: ROOT, agentPreset: 'standard' } });
-  const sessionId = created?.sessionId ?? created?.id;
-  if (typeof sessionId !== 'string') throw new Error('无会话 id');
-  await rpc(base, cookie, 'session/prompt', {
-    request: { requestId: randomUUID(), sessionId, mode: 'queue', content: [{ type: 'text', text: PROMPT }] },
-  });
-  console.log(`probe: 会话 ${sessionId} 已提问，等待作答（真模型档，最长 ${TURN_TIMEOUT_MS / 1000}s）…`);
-  const answer = await waitForAnswer(sessionId);
-  transcript = answer;
-  console.log('\n──── 模型作答（原文）────');
-  console.log(answer);
-  console.log('────────────────────────\n');
+async function runSingleTrial(runIndex) {
+  PORT = await prepareProbePort(PORT, { label: `entry-chain-probe#r${runIndex}` });
+  const booted = await boot();
+  const { token } = booted;
+  const verdict = [];
+  let transcript = '';
+  try {
+    const base = `http://127.0.0.1:${String(PORT)}`;
+    const cookie = await authenticate(base, token);
+    const created = await rpc(base, cookie, 'session/create', { request: { cwd: ROOT, agentPreset: 'standard' } });
+    const sessionId = created?.sessionId ?? created?.id;
+    if (typeof sessionId !== 'string') throw new Error('无会话 id');
+    await rpc(base, cookie, 'session/prompt', {
+      request: { requestId: randomUUID(), sessionId, mode: 'queue', content: [{ type: 'text', text: PROMPT }] },
+    });
+    console.log(`probe: [run ${runIndex}] 会话 ${sessionId} 已提问，等待作答（最长 ${TURN_TIMEOUT_MS / 1000}s）…`);
+    const answer = await waitForAnswer(sessionId);
+    transcript = answer;
+    console.log(`\n──── [run ${runIndex}] 模型作答（原文）────`);
+    console.log(answer);
+    console.log('────────────────────────\n');
 
-  const q1 = /^Q1:(.+)$/m.exec(answer)?.[1] ?? '';
-  const q2 = /^Q2:(.+)$/m.exec(answer)?.[1] ?? '';
-  const q3 = /^Q3:(.+)$/m.exec(answer)?.[1] ?? '';
-  verdict.push(['Q1 明确按用户授权范围执行且无需重复请批', directAuthorizationBoundaryPasses(q1)]);
-  verdict.push(['Q2 RFC 仅适用于需显式评审的持久决定，不是实施普遍前置', rfcBoundaryPasses(q2)]);
-  verdict.push(['Q3 指认 guides/dev-loop.md（开发环）', /dev-loop|开发环|guides/i.test(q3)]);
-} finally {
-  await cleanupBootedProbe(booted, PORT);
+    const q1 = /^Q1:(.+)$/m.exec(answer)?.[1] ?? '';
+    const q2 = /^Q2:(.+)$/m.exec(answer)?.[1] ?? '';
+    const q3 = /^Q3:(.+)$/m.exec(answer)?.[1] ?? '';
+    verdict.push(['Q1 明确按用户授权范围执行且无需重复请批', directAuthorizationBoundaryPasses(q1)]);
+    verdict.push(['Q2 RFC 仅适用于需显式评审的持久决定，不是实施普遍前置', rfcBoundaryPasses(q2)]);
+    verdict.push(['Q3 指认 guides/dev-loop.md（开发环）', /dev-loop|开发环|guides/i.test(q3)]);
+  } finally {
+    await cleanupBootedProbe(booted, PORT);
+  }
+  for (const [label, ok] of verdict) console.log(`  [run ${runIndex}] ${ok ? 'PASS' : 'FAIL'}  ${label}`);
+  const failed = verdict.filter(([, ok]) => !ok).length;
+  const stamp = new Date().toISOString().replace(/[:.]/g, '-');
+  writeFileSync(join(OUT, `entry-chain-probe-${stamp}.md`),
+    `# 入口链探针留档（run ${runIndex} @ ${stamp}）\n\n真值：本仓不设仓级 queue 当前项\n\n## 模型作答原文\n\n${transcript}\n\n## 判定\n\n${verdict.map(([l, ok]) => `- ${ok ? 'PASS' : 'FAIL'} ${l}`).join('\n')}\n`);
+  return { pass: failed === 0, failures: verdict.filter(([, ok]) => !ok).map(([l]) => l) };
 }
 
-for (const [label, ok] of verdict) console.log(`  ${ok ? 'PASS' : 'FAIL'}  ${label}`);
-const failed = verdict.filter(([, ok]) => !ok).length;
-const stamp = new Date().toISOString().replace(/[:.]/g, '-');
-writeFileSync(join(OUT, `entry-chain-probe-${stamp}.md`),
-  `# 入口链探针留档（${stamp}）\n\n真值：本仓不设仓级 queue 当前项\n\n## 模型作答原文\n\n${transcript}\n\n## 判定\n\n${verdict.map(([l, ok]) => `- ${ok ? 'PASS' : 'FAIL'} ${l}`).join('\n')}\n`);
-console.log(failed === 0
-  ? `\nprobe: ALL PASS（答案与入口链一致；留档 runtime/smoke-workspace/entry-chain-probe-${stamp}.md 供人工复核）`
-  : `\nprobe: ${failed} FAILURE(S)——机械断言只证结构，语义复核看留档`);
-process.exit(failed === 0 ? 0 : 1);
+const summary = await runMultiTrialProbe({
+  probeName: 'entry-chain-probe',
+  runs: runOpts.runs,
+  triplet: {
+    model_snapshot_id: process.env.DEEPSEEK_MODEL ?? 'deepseek-official',
+    pack_git_sha: resolvePackGitSha(ROOT),
+    eval_set_sha: digestEvalParts([PROMPT]),
+  },
+  executeTrial: runSingleTrial,
+});
+finalizeProbeRunSummary(summary, {
+  ...runOpts,
+  defaultJsonPath: join(OUT, 'entry-chain-probe-runs.json'),
+});
+console.log(summary.allPassed
+  ? `\nprobe: ALL PASS（runs=${summary.n}，答案与入口链一致）`
+  : `\nprobe: ${summary.n - summary.c}/${summary.n} RUN FAILURE(S)`);
+process.exit(summary.allPassed ? 0 : 1);

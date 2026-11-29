@@ -51,7 +51,11 @@ export function normalizeRef(raw) {
   return String(raw).replace(/\\/g, '/').replace(/^(?:\.{1,2}\/)+/, '').replace(/^\/+/, '')
 }
 
+/** DSH Cordis 运行期工具事件名（形式为 `tools/*` 但不是仓内文件路径）。 */
+const DSH_TOOL_EVENT_TOKENS = new Set(['tools/pre-execute', 'tools/execute', 'tools/post-execute', 'tools/result'])
+
 const tokenIsDevRef = (token) => {
+  if (DSH_TOOL_EVENT_TOKENS.has(token)) return false
   const [root, ...restParts] = token.split('/')
   const rest = restParts.join('/')
   if (root === 'research-workspace') return true
@@ -155,7 +159,7 @@ const resolveTypeSpecifier = (fromRel, spec, exists) => {
   const base = posix.normalize(posix.join(posix.dirname(fromRel), spec))
   const candidates = [base]
   if (/\.tsx?$/.test(base)) candidates.push(base.replace(/\.tsx?$/, '.d.ts'))
-  if (/\.js$/.test(base)) candidates.push(base.replace(/\.js$/, '.d.ts'))
+  if (base.endsWith('.js')) candidates.push(base.replace(/\.js$/, '.d.ts'))
   candidates.push(`${base}.d.ts`, `${base}/index.d.ts`)
   return candidates.find((candidate) => exists(candidate))
 }
@@ -195,7 +199,7 @@ export function filesAllowlistIssues(pkg, { typeClosure } = {}) {
   const positives = files.filter((entry) => typeof entry === 'string' && !entry.startsWith('!'))
   const issues = []
   for (const entry of positives) {
-    if (entry === 'lib/**' || /^lib\/types\/\*\*/.test(entry) || /^lib\/types\/\*/.test(entry)) {
+    if (entry === 'lib/**' || entry.startsWith('lib/types/**') || entry.startsWith('lib/types/*')) {
       issues.push(`files 的「${entry}」是广模式——公开类型面必须逐文件列出（发布清单 = exports.types 可达闭包的反投影）`)
     }
   }
@@ -231,7 +235,7 @@ export function typeSetIssues(actualPaths, expectedPaths) {
 export const ALLOWED_TOP_LEVEL = Object.freeze([
   'LICENSE', 'README.md', 'README.zh.md', 'package.json', 'icon.svg', 'cordis.patch.yml',
   'content', 'presets', 'workers', 'scripts', 'lib',
-  'locale', 'locale-content', 'locale-startup', 'locale-fetch-fallback', 'locale-method-library', 'locale-defaults',
+  'locale', 'locale-content', 'locale-startup', 'locale-fetch-fallback', 'locale-method-library', 'locale-defaults', 'locale-guards',
 ])
 
 /** 顶层条目允许集判据（多/少都不静默：少由 pack.e2e 的必需件断言兜）。 */
@@ -273,7 +277,7 @@ export function insertedRowIdsOf(yamlTexts) {
     let inInsert = false
     for (const line of lines) {
       if (/^- insert:\s*$/.test(line)) { inInsert = true; continue }
-      if (/^- /.test(line)) { inInsert = false; continue }
+      if (line.startsWith('- ')) { inInsert = false; continue }
       if (!inInsert) continue
       const m = /^ {4}- id:\s*([a-z0-9-]+)\s*$/.exec(line)
       if (m !== null && !seen.has(m[1])) {

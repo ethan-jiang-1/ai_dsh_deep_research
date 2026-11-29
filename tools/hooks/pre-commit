@@ -1,16 +1,54 @@
 #!/usr/bin/env bash
-# tools/hooks/pre-commit — 提交门禁：verify + keyless tests 红灯即拦 commit（fail-loud）。
-# 依据：guides/dev-loop.md §4（收尾必跑）+ agent-friendly-polish Note 教训 4（红 commit 509a04b
-# 溜进历史的实证——提交链必须挂在验证退出码上，不能靠 agent 记得）。
-# 启用：source tools/env.sh（幂等 git config core.hooksPath tools/hooks）或手动同款命令。
-# 应急绕过：git commit --no-verify（须在 commit message 说明跳过的面与理由）。
-# 测试输出重定向进 runtime/smoke-workspace/（gitignored 工具态区——纪律：工具状态不落 /tmp）。
-set -u
+# pre-commit hook（由 tools/env.sh 配进 core.hooksPath）：
+# set -euo pipefail + 暂存面改动路由（<15s；全量重型 AST/TypeChecker 留 CI；PRE_COMMIT_FULL=1 可强制全量）。
+# 应急跳过（git commit --no-verify）必须在 commit message 说明理由与补跑时机。
+
+set -euo pipefail
 cd "$(git rev-parse --show-toplevel)" || { echo "pre-commit: 不在 git 仓库内？" >&2; exit 1; }
-# whitespace 门禁（vendor lefthook 的 whitespace 作业吸纳）：尾随空白/冲突标记/CRLF 在暂存面即拦。
+
+# 1) whitespace / 冲突标记 / CRLF + 只读/冻结/凭据写边界在暂存面即拦。
 git diff --cached --check || { echo "pre-commit: 暂存面有空白/冲突标记问题（git diff --cached --check）——修完再提" >&2; exit 1; }
-node checks/verify/verify.mjs || { echo; echo "pre-commit: verify 红灯——commit 已拦（修完再提；应急 --no-verify 须在 message 说明）" >&2; exit 1; }
-# 与 package.json 的 test 聚合同源（spec + checks；别在钩子里复制 glob——命名迁移会漂）
+node tools/hooks/write-boundary-check.mjs || { echo "pre-commit: 触发仓库写边界守卫——commit 已拦" >&2; exit 1; }
+
+mkdir -p runtime/smoke-workspace
 out="runtime/smoke-workspace/pre-commit-test.out"
-pnpm test >"$out" 2>&1 || { tail -25 "$out" >&2; echo "pre-commit: tests 红灯——commit 已拦（详情如上；应急 --no-verify 须在 message 说明）" >&2; exit 1; }
-echo "pre-commit: verify + tests 绿"
+
+if [ "${PRE_COMMIT_FULL:-0}" = "1" ]; then
+  node checks/verify/verify.mjs || { echo >&2; echo "pre-commit: verify 红灯——commit 已拦（应急 --no-verify 须在 message 说明）" >&2; exit 1; }
+  node tools/test/run-silent.mjs --label="pre-commit(full)" --log="$out" || {
+    echo "pre-commit: full tests 红灯——commit 已拦（详情见 $out）" >&2
+    exit 1
+  }
+  echo "pre-commit(full): verify + tests 绿"
+  exit 0
+fi
+
+# 2) 按暂存改动面路由最小完备门禁与测试集（macOS bash 3.2 兼容循环解析）。
+mode="scoped"
+gates=""
+tests=()
+while IFS= read -r line; do
+  case "$line" in
+    MODE=*) mode="${line#MODE=}" ;;
+    GATES=*) gates="${line#GATES=}" ;;
+    TEST=*) tests+=("${line#TEST=}") ;;
+  esac
+done < <(node tools/test/pre-commit-scope.mjs)
+
+if [ -z "$gates" ] || [ "${#tests[@]}" -eq 0 ]; then
+  echo "pre-commit: change-scope 路由器未返回门禁或测试用例——fail-loud 中止" >&2
+  exit 1
+fi
+
+node checks/verify/verify.mjs --only="$gates" || {
+  echo >&2
+  echo "pre-commit($mode): verify(--only) 红灯——commit 已拦（修完再提；应急 --no-verify 须在 message 说明）" >&2
+  exit 1
+}
+
+node tools/test/run-silent.mjs --label="pre-commit($mode)" --log="$out" "${tests[@]}" || {
+  echo "pre-commit($mode): scoped tests 红灯——commit 已拦（详情见 $out）" >&2
+  exit 1
+}
+
+echo "pre-commit($mode): 改动面门禁 + 静默测试全绿"

@@ -1,0 +1,87 @@
+// write-boundary.mjs — Git pre-commit 写边界裁决纯核（无 .claude/ 依赖）。
+//
+// 消费方：tools/hooks/write-boundary-check.mjs（pre-commit 调用）+ tests/checks/harness/write-boundary.test.mjs。
+// 守卫范围：vendor/dsh 只读铁律、notes/archived 历史冻结、凭据/密钥防入库、禁建 .claude/ 与 CLAUDE.md。
+
+const SECRET_PATTERNS = [
+  /\.credentials\.ya?ml$/i,
+  /(?:^|\/)\.env(?:\..+)?$/i,
+  /(?:^|\/)\.envrc$/,
+  /\.(?:pem|key)$/i,
+]
+const CLAUDE_PATH_RE = /(?:^|\/)\.claude(?:\/|$)|(?:^|\/)CLAUDE(?:\.local)?\.md$/
+const ARCHIVED_NOTE_RE = /^notes\/archived\/\d{4}-\d{2}-\d{2}-.+\.md$/
+
+/**
+ * 解析 `git diff --cached --name-status -M` 输出。
+ * @param {string} stdout
+ * @returns {Array<{ status: string, path: string, oldPath?: string }>}
+ */
+export function parseNameStatusOutput(stdout) {
+  const out = []
+  for (const rawLine of String(stdout ?? '').split('\n')) {
+    const line = rawLine.trim()
+    if (!line) continue
+    const cols = line.split('\t')
+    const rawStatus = cols[0] ?? ''
+    const status = rawStatus[0] ?? ''
+    if ((status === 'R' || status === 'C') && cols.length >= 3) {
+      out.push({ status, oldPath: cols[1], path: cols[2] })
+    } else if (cols[1]) {
+      out.push({ status, path: cols[1] })
+    }
+  }
+  return out
+}
+
+/**
+ * 评估暂存改动面是否越过仓库只读/冻结/凭据写边界。
+ * @param {{
+ *   stagedEntries: Array<{ status: string, path: string, oldPath?: string }>,
+ *   vendorDirty?: string,
+ *   allowVendorPinBump?: boolean,
+ *   allowArchivedEdit?: boolean,
+ * }} input
+ * @returns {{ ok: boolean, reasons: string[] }}
+ */
+export function evaluateStagedWriteBoundary(input) {
+  const reasons = []
+  const staged = input.stagedEntries ?? []
+  const vendorDirty = String(input.vendorDirty ?? '').trim()
+  const allowVendor = Boolean(input.allowVendorPinBump)
+  const allowArchived = Boolean(input.allowArchivedEdit)
+
+  if (vendorDirty !== '' && !allowVendor) {
+    reasons.push(`vendor/dsh 存在未提交改动（只读铁律）：${vendorDirty.split('\n')[0]}`)
+  }
+
+  for (const item of staged) {
+    const rel = String(item.path ?? '').replaceAll('\\', '/')
+    if (!rel) continue
+
+    if (rel === 'vendor/dsh' || rel.startsWith('vendor/dsh/')) {
+      if (!allowVendor) {
+        reasons.push(`禁止未经 ALLOW_VENDOR_PIN_BUMP=1 暂存 vendor/dsh 改动：${rel}（请先确认走 bumping-vendor-pin 流程）`)
+      }
+      continue
+    }
+
+    if (item.status !== 'D' && CLAUDE_PATH_RE.test(rel)) {
+      reasons.push(`本仓不使用 Claude Code，禁止提交 .claude/ 或 CLAUDE.md：${rel}`)
+    }
+
+    if (item.status !== 'D' && !rel.endsWith('.env.example') && SECRET_PATTERNS.some((re) => re.test(rel))) {
+      reasons.push(`禁止提交凭据/私钥或 .env 敏感文件：${rel}（开发凭据仅放 runtime/harness-home/.credentials.yaml）`)
+    }
+
+    if (!allowArchived && ARCHIVED_NOTE_RE.test(rel)) {
+      const validArchiveMove = (item.status === 'R' || item.status === 'A')
+        && (!item.oldPath || /^(?:notes\/implemented|notes\/proposed)\//.test(item.oldPath))
+      if (item.status === 'M' || item.status === 'D' || !validArchiveMove) {
+        reasons.push(`notes/archived/ 为冻结历史记忆，禁止修改或删除已有归档 Note：${rel}（修订结论请新开 implemented Note；确需纠偏加 ALLOW_ARCHIVED_EDIT=1）`)
+      }
+    }
+  }
+
+  return { ok: reasons.length === 0, reasons }
+}

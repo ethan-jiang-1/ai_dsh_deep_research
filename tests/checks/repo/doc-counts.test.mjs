@@ -1,17 +1,25 @@
-// doc-counts.test.mjs — count-free 名词闭集的正/负样本（BUG-214 类级）。
+// doc-counts.test.mjs — count-free 名词闭集的正/负样本 + 真实文档对照（BUG-214 类级）。
 //
 // 负例留证 2026-11-17：BUG-214——把 `案例` 从 COUNT_NOUNS 删掉 → 本文件「案例/注入案例」用例红；
 // 还原 → 绿。门禁侧红证 = gates.e2e `count-free-case-noun`（注入「N 个注入案例」到 live 文档）。
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import { dirname, join } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { COUNT_NOUNS, countFraudTokens } from '../../../checks/lib/repo/doc-counts.mjs'
 
+const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..')
 const matches = (text) => countFraudTokens(text).map((token) => token.match)
 
-test('名词闭集：资产计数名词在场且长词优先（案例/注入案例）', () => {
+test('名词闭集：资产计数名词在场且长词优先（案例/注入案例），现行宪法文档零硬计数', () => {
   assert.ok(COUNT_NOUNS.includes('案例'), '案例是增长最快的资产计数，不得缺席')
   assert.ok(COUNT_NOUNS.includes('注入案例'), '长名词先于短名词')
   assert.ok(COUNT_NOUNS.length >= 5, '防空语料：词表过短 = 判据面被收窄')
+  for (const rel of ['docs/testing.md', 'docs/policy.md', 'docs/decisions.md']) {
+    const tokens = countFraudTokens(readFileSync(join(ROOT, rel), 'utf8'))
+    assert.deepEqual(tokens, [], `${rel} 出现违规硬计数: ${JSON.stringify(tokens)}`)
+  }
 })
 
 test('硬计数被判出：数字 +（可选量词）+ 名词', () => {

@@ -227,6 +227,21 @@ export async function apply() {
       defaults.apply(fakeCtx)
       out.defaults = { calls, disposers: disposers.length }
     } catch (error) { out.defaults = { error: String(error) } }
+    try {
+      const guardsEntry = requireFromProfile.resolve('dsh-deep-research-pack/guards')
+      const guards = await import(pathToFileURL(guardsEntry).href)
+      const calls = []
+      const disposers = []
+      const fakeCtx = {
+        effect(fn) { const dispose = fn(); if (typeof dispose === 'function') disposers.push(dispose); return dispose },
+        logger: { info() {}, warn() {} },
+        tools: { guard(fn) { calls.push('guard:' + typeof fn); return () => {} } },
+        on(ev, fn) { calls.push('on:' + String(ev) + ':' + typeof fn); return () => {} },
+      }
+      guards.apply(fakeCtx)
+      for (const dispose of disposers) dispose()
+      out.guards = { calls, disposers: disposers.length }
+    } catch (error) { out.guards = { error: String(error) } }
   } catch (error) { out.fatal = String(error) }
   writeFileSync(process.env.LIFECYCLE_PROBE_OUT, JSON.stringify(out, null, 2))
 }
@@ -300,6 +315,10 @@ try {
     const defaultsOk = Array.isArray(defaults.calls) && defaults.calls.includes('context:research:defaults') &&
       defaults.calls.includes('command:research-defaults') && Number(defaults.disposers) >= 1
     check('⑤ 装起后 defaults.apply 真注册 context/命令且返回 disposer', defaultsOk, String(JSON.stringify(defaults)).slice(0, 400))
+    const guards = result.guards ?? {}
+    const guardsOk = Array.isArray(guards.calls) && guards.calls.includes('guard:function') &&
+      guards.calls.includes('on:tools/post-execute:function') && Number(guards.disposers) >= 1
+    check('⑤ 装起后 guards.apply 真注册 guard/post-execute 且返回 disposer', guardsOk, String(JSON.stringify(guards)).slice(0, 400))
   }
   try { child.kill('SIGTERM') } catch {}
   await new Promise((r) => { child.once('exit', r); setTimeout(r, 5000) })

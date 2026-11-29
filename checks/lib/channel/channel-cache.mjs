@@ -196,7 +196,7 @@ export function probeIdentityOf({ profile, bootstrap = false, workspace = '', mc
  * @param {{ packFingerprint: string, runtime?: string, devShell?: string, probeSource?: string, profile?: string, bootstrap?: boolean, workspace?: string, mcp?: string, expectFace?: string | null, requireData?: boolean }} input
  */
 export function probeCacheKeyOf({
-  packFingerprint,
+  packFingerprint: packFp,
   runtime,
   devShell,
   probeSource,
@@ -208,7 +208,7 @@ export function probeCacheKeyOf({
   requireData = false,
 }) {
   const identity = probeIdentityOf({ profile, bootstrap, workspace, mcp })
-  return `${probeCacheKey({ packFingerprint, runtime, extra: `${devShell}:${probeSource}:${identity}` })}|${expectFace ?? ''}|${requireData ? '1' : '0'}`
+  return `${probeCacheKey({ packFingerprint: packFp, runtime, extra: `${devShell}:${probeSource}:${identity}` })}|${expectFace ?? ''}|${requireData ? '1' : '0'}`
 }
 
 /** 原子写 JSON（BUG-319）：同目录临时文件 + rename，读方不会看到半文件。 */

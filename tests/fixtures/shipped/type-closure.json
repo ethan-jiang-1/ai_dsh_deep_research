@@ -6,6 +6,7 @@
     "lib/types/content/index.d.ts",
     "lib/types/defaults/index.d.ts",
     "lib/types/fetch-fallback/index.d.ts",
+    "lib/types/guards/index.d.ts",
     "lib/types/index.d.ts",
     "lib/types/method-library-tool.d.ts",
     "lib/types/startup/index.d.ts"
@@ -19,6 +20,8 @@
     "lib/types/defaults/index.d.ts",
     "lib/types/fetch-fallback/config.d.ts",
     "lib/types/fetch-fallback/index.d.ts",
+    "lib/types/guards/index.d.ts",
+    "lib/types/guards/policy.d.ts",
     "lib/types/index.d.ts",
     "lib/types/method-library-tool.d.ts",
     "lib/types/startup/index.d.ts"

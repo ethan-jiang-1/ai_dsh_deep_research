@@ -7,8 +7,8 @@
 | 门禁 | 域 / 实现 | 断言摘要（源自门禁头注） | 自测覆盖（`gates.e2e` CASES / NO_CASE） |
 |---|---|---|---|
 | `md-utf8-newline` | `checks/verify/gates/a-docs.mjs` | 所有 tracked .md 严格 UTF-8、恰一个结尾换行；git | `md-utf8-newline-nonascii-path` |
-| `md-links` | `checks/verify/gates/a-docs.mjs` | 所有 tracked .md 的相对链接必须可解析且目标被 git 跟踪；git ls-files 驱动——基础整治 C10 | `md-links-dead`、`md-links-untracked`、`md-links-redirect-stale`、`md-links-redirect-dangling` 等 |
-| `md-anchors` | `checks/verify/gates/a-docs.mjs` | 相对链接的 #fragment 必须在目标文件里真的存在—— | `md-anchors-missing`、`md-anchors-nonascii-path` |
+| `md-links` | `checks/verify/gates/a-docs.mjs` | 除 notes/archived/*.md 冻结历史出链外，其余 tracked .md 的相对链接必须可解析且目标被 git 跟踪；git ls-files 驱动——基础整治 C10 | `md-links-dead`、`md-links-untracked`、`md-links-redirect-stale`、`md-links-redirect-dangling` 等 |
+| `md-anchors` | `checks/verify/gates/a-docs.mjs` | 除 notes/archived/*.md 冻结历史出链外，其余相对链接的 #fragment 必须在目标文件里真的存在—— | `md-anchors-missing`、`md-anchors-nonascii-path` |
 | `doc-paths` | `checks/verify/gates/a-docs.mjs` | live 文档里的仓内路径必须存在——2026-11-03 七维卫生审计 D1-2 | `doc-paths-dangling`、`doc-paths-prose-dangling`、`doc-paths-retired-root`、`doc-paths-retired-label` 等 |
 | `doc-drefs` | `checks/verify/gates/a-docs.mjs` | D 号引用必须落到 decisions 锚点——2026-11-03 七维卫生审计 D1/D4 | `doc-drefs-misdirected` |
 | `archived-note-pointer` | `checks/verify/gates/a-docs.mjs` | 归档判定的可复核面——notes-stocktake 体检 | `archived-pointer-unregistered`、`archived-pointer-stale-entry` |
@@ -25,7 +25,7 @@
 | `role-list-sync` | `checks/verify/gates/b-pack.mjs` | 角色清单单一事实源 = 盘上 presets/；代码里出现角色清单字面量 → 红 | `role-list-sync-roster-literal` |
 | `client-keys` | `checks/verify/gates/b-pack.mjs` | 观察面 client 的 keyed 字面量单一正本——company 坑 1： | `client-keys-nested-client-key-literal`、`client-keys-nested-spaced-client-key`、`client-keys-symlink-module-key-literal` |
 | `client-effect-wrap` | `checks/verify/gates/b-pack.mjs` | 驾驶舱 slot/页签/活标题注册全量包 scoped.effect—— | `client-effect-wrap-bare-register` |
-| `pack-lint` | `checks/verify/gates/b-pack-lint.mjs` | oxlint correctness + react-hooks + no-shadow + eqeqeq —— 停损边界只扫 pack src | `pack-lint-missing-config` |
+| `pack-lint` | `checks/verify/gates/b-pack-lint.mjs` | oxlint correctness + react-hooks + no-shadow + eqeqeq + unused-disable 严格报错，覆 pack src + checks + tools | `pack-lint-missing-config` |
 | `client-tokens` | `checks/verify/gates/b-pack-tokens.mjs` | 禁止裸 hex 颜色、幽灵 --dsh-* 变量与未声明的 --dsw-* 变量 | `client-tokens-raw-hex`、`client-tokens-phantom-dsh-var` |
 | `cockpit-doc-registry` | `checks/verify/gates/b-pack.mjs` | 驾驶舱模块注册表 docs/reference/cockpit-registry.generated.md 完整性与新鲜度 | `cockpit-doc-registry-unregistered-module`、`cockpit-doc-registry-unregistered-nested-client-module`、`cockpit-doc-registry-duplicate-basename`、`cockpit-doc-registry-unregistered-nested-lib-module` 等 |
 | `run-context-single-source` | `checks/verify/gates/b-pack.mjs` | 三操作桶的发现实现只有 run-context 一份 | `run-context-single-source-client-chain` |
@@ -51,12 +51,9 @@
 | `dev-runtime-clean` | `checks/verify/gates/e-workspace.mjs` | tools/ 只住源码驱动；运行态必须住 runtime/ 或研究工作区 | `dev-runtime-clean-stray` |
 | `overlay-fresh` | `checks/verify/gates/e-workspace.mjs` | 源码域 overlay 是**生成物**——由 tools/record/render-overlay.mjs 从 pack | `overlay-fresh-stale-byte` |
 | `release-version` | `checks/verify/gates/e-workspace.mjs` | 发布版本单一源：root 镜像 pack；tag 一致性由 release-check 在发布前查 | `release-version-drift` |
-| `dist-manual-version` | `checks/verify/gates/e-workspace.mjs` | dist 导出合同：_dist/安装手册.md 表头版本 = pack 版本且指名当前 tarball | `dist-manual-version-drift` |
-| `dist-tarball` | `checks/verify/gates/e-workspace.mjs` | 发布制品与 tracked 手册/源包同源；tarball gitignored，缺席时明确 note | NO_CASE：断言对象 = gitignored _dist 制品；gates.e2e 副本不含 tarball，注入 sha 漂移会落缺席 note 分支 |
-| `dist-freshness` | `checks/verify/gates/e-workspace.mjs` | 交接锚的机械半：当前版本制品必须由当前 pack 源生成 | NO_CASE：断言对象 = gitignored _dist 制品与其 build-manifest；gates.e2e 副本不含 tarball，注入必然落缺席 note… |
-| `dist-manual-fresh` | `checks/verify/gates/b-pack.mjs` | 源手册与 _dist 生成物正文一致 | `dist-manual-fresh-body` |
-| `claude-symlink` | `checks/verify/gates/f-repo.mjs` | CLAUDE.md 必须是指向 AGENTS.md 的 symlink | `claude-symlink-regular-file` |
-| `secrets-untracked` | `checks/verify/gates/f-repo.mjs` | tracked 清单零敏感/残留物；gitignore 不作用于已跟踪文件 | `secrets-untracked-log-leak`、`secrets-untracked-tmp-dir-leak`、`secrets-untracked-underscore-tmp-leak`、`secrets-untracked-pack-lib-leak` 等 |
+| `dist-manual-version` | `checks/verify/gates/e-workspace.mjs` | dist 导出合同：_dist/安装手册.md 表头版本/tarball 与正文一致性，原 dist-manual-fresh 已并入 | `dist-manual-version-drift`、`dist-manual-fresh-body` |
+| `dist-tarball` | `checks/verify/gates/e-workspace.mjs` | 发布制品与 tracked 手册/源包同源及构建指纹新鲜度，原 dist-freshness 已并入；tarball gitignored，缺席时明确 note | NO_CASE：断言对象 = gitignored _dist 制品与 build-manifest（含原 dist-freshness 合并校验）；gates.e2e 副本… |
+| `secrets-untracked` | `checks/verify/gates/f-repo.mjs` | tracked 清单零敏感/残留物 + 禁建 .claude/ / CLAUDE.md；gitignore 不作用于已跟踪文件 | `secrets-untracked-claude-leak`、`secrets-untracked-log-leak`、`secrets-untracked-tmp-dir-leak`、`secrets-untracked-underscore-tmp-leak` 等 |
 | `dev-parity` | `checks/verify/gates/f-repo.mjs` | dev 通道 = 用户路径的同机制子集，差异有界且登记 | `dev-parity-driver-profile`、`dev-parity-body-profile`、`dev-parity-body-runtime-version`、`dev-parity-body-deleted-version-field` 等 |
 | `host-paths` | `checks/verify/gates/f-repo.mjs` | live 面零本机绝对 home 路径——跨环境纪律 | `host-paths-home-leak` |
 | `probe-registry` | `checks/verify/gates/f-repo.mjs` | 根 probes/ 的头注与索引保鲜——状态/触发/索引字节一致 | `probe-registry-missing-header` |
@@ -69,3 +66,4 @@
 | `port-exclusive` | `checks/verify/gates/f-repo.mjs` | 冒烟/探针端口独占——checks/AGENTS「端口与临时路径自持有」 | `port-exclusive-double-claim` |
 | `hooks-active` | `checks/verify/gates/f-repo.mjs` | pre-commit 激活态；审计 P3 件⑥）。判据：git config | NO_CASE：断言对象 = 本机 git config core.hooksPath（副本 git init 后本就未设） |
 | `call-surface` | `checks/verify/gates/f-repo.mjs` | agent 调用面——2026-11-17）：文档命令 / 探针头注 / CI run 里的仓内路径 | `call-surface-fenced-command`、`call-surface-probe-header`、`call-surface-ci-run`、`call-surface-env-prefix` 等 |
+| `no-wide-suppress` | `checks/verify/gates/f-repo.mjs` | 零文件级/宽抑制注释：禁 /* eslint-disable / /* oxlint-disable / @ts-nocheck / @ts-ignore —— R0 | `no-wide-suppress-lint`、`no-wide-suppress-ts` |

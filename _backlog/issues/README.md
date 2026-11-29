@@ -6,7 +6,6 @@
 
 | 卡 | 状态 | 一句话 |
 |---|---|---|
-| （当前无活跃 issue） | — | — |
 
 已结卡见 [_archived/settled_issues](../_archived/settled_issues/README.md)。
 

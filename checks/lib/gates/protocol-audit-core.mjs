@@ -439,7 +439,7 @@ export function checkFinalSections(protocol, finalText) {
     else missing.push({ section, expected })
   }
   const unmatchedCjk = rawHeadings.filter((h, i) => !matchedIdx.has(i) && /[\u4e00-\u9fff]/.test(h)).length
-  const unmappedSlugs = new Set(missing.map((m) => m.section).filter((s) => !(s in FINAL_SECTION_OF) && /^[\x00-\x7f]+$/.test(s)))
+  const unmappedSlugs = new Set(missing.map((m) => m.section).filter((s) => !(s in FINAL_SECTION_OF) && s.length > 0 && [...s].every((ch) => ch.charCodeAt(0) <= 0x7f)))
   const canDowngrade = unmappedSlugs.size > 0 && unmatchedCjk >= unmappedSlugs.size
   return missing.map(({ section, expected }) => (canDowngrade && unmappedSlugs.has(section)
     ? warn('final-sections-unmapped', `final 为中文标题，自定义英文 slug「${section}」无法机械映射，交由 critic 核验 Protocol 兑现（新 run 请直接写交付语言 H2 节名）`)

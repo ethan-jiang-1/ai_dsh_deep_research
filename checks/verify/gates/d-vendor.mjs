@@ -261,7 +261,7 @@ export function runD() {
   else {
     const lines = readFileSync(mapPath, 'utf8').split('\n');
     // 表格数据行：以 | 开头、非分隔行、非表头
-    const rows = lines.filter((l) => /^\|/.test(l) && !/^\|[\s\-:|]+\|$/.test(l) && !/^\|\s*DSH 做法/.test(l));
+    const rows = lines.filter((l) => l.startsWith('|') && !/^\|[\s\-:|]+\|$/.test(l) && !/^\|\s*DSH 做法/.test(l));
     if (rows.length === 0) fail(gate, 'docs/reference/discipline-matrix.md 未解析出任何表格数据行——表格改版或解析正则失效（防空语料）');
     let naCount = 0;
     const missing = [];
@@ -315,13 +315,13 @@ export function runD() {
     // 逐表扫描：遇表头行 + 下一行是分隔行 = 一张表
     for (let i = 0; i < lines.length - 1; i++) {
       const header = lines[i];
-      if (!/^\|/.test(header) || !/^\|[\s\-:|]+\|$/.test(lines[i + 1])) continue;
+      if (!header.startsWith('|') || !/^\|[\s\-:|]+\|$/.test(lines[i + 1])) continue;
       const headCols = header.split('|').slice(1, -1).map((c) => c.trim());
       const stateIdx = headCols.findIndex((c) => c.includes('状态'));
       if (stateIdx === -1) continue;
       tablesWithState++;
       // 走该表的数据行直到出表
-      for (let j = i + 2; j < lines.length && /^\|/.test(lines[j]); j++) {
+      for (let j = i + 2; j < lines.length && lines[j].startsWith('|'); j++) {
         const cols = lines[j].split('|').slice(1, -1).map((c) => c.trim());
         if (cols.length <= stateIdx) continue;
         const state = cols[stateIdx].replace(/\*\*/g, '').trim();

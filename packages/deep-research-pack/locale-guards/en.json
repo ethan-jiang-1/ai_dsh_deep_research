@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Research Runtime Guards",
+    "description": "Enforces read-only Critic boundaries, deliverable prerequisites on present, and post-write format remediation."
+  }
+}

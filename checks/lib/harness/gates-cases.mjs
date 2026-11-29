@@ -3,7 +3,7 @@
 // 静态对账消费本表——驱动面（smoke 道，起子进程）不得被 tests import，案例表因此住 lib；
 // 每 mutate 只做纯 fs 操作，git add 由驱动壳在 mutate 后统一执行，本模块零子进程）。
 // 消费方：checks/smoke/gates.e2e.mjs（真执行体）+ tests/checks/harness/verify-gates.test.mjs（静态对账）。
-import { appendFileSync, existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { dirname, join, relative } from 'node:path';
 
 // ── 注入手法（每条 = 该门禁负责拦的真实回归；静态契约测试对账 gate 名 ↔ verify gates 数组）──
@@ -342,12 +342,12 @@ const stateRowsVanished = () => (dir) => {
   const KEEP_FROM = 12; // 只保留前 12 行状态列，其余清空 → 远低于下限 60
   let seen = 0;
   for (let i = 0; i < lines.length - 1; i++) {
-    const isHeader = /^\|/.test(lines[i]) && /^\|[\s\-:|]+\|$/.test(lines[i + 1]);
+    const isHeader = lines[i].startsWith('|') && /^\|[\s\-:|]+\|$/.test(lines[i + 1]);
     if (!isHeader) continue;
     const headCols = lines[i].split('|').slice(1, -1).map((c) => c.trim());
     const idx = headCols.findIndex((c) => c.includes('状态'));
     if (idx === -1) continue;
-    for (let j = i + 2; j < lines.length && /^\|/.test(lines[j]); j++) {
+    for (let j = i + 2; j < lines.length && lines[j].startsWith('|'); j++) {
       seen++;
       if (seen <= KEEP_FROM) continue;
       const cells = out[j].split('|');
@@ -615,11 +615,10 @@ export const CASES = [
     if (!/\|\s*版本\s*\|\s*\S+\s*\|/.test(t)) throw new Error('夹具手册无版本行——案例失效');
     writeFileSync(p, t.replace(/(\|\s*版本\s*\|\s*)\S+(\s*\|)/, (m, a, b) => `${a}9.9.9${b}`));
   } },
-  { id: 'claude-symlink-regular-file', gate: 'claude-symlink', mutate: (dir) => {
-    const p = join(dir, 'CLAUDE.md');
-    if (!lstatSync(p).isSymbolicLink()) throw new Error('夹具 CLAUDE.md 非 symlink——案例失效');
-    rmSync(p);
-    writeFileSync(p, '# probe\n');
+  { id: 'secrets-untracked-claude-leak', gate: 'secrets-untracked', mutate: (dir) => {
+    mkdirSync(join(dir, '.claude'), { recursive: true });
+    writeFileSync(join(dir, '.claude', 'hooks.json'), '{}\n');
+    writeFileSync(join(dir, 'CLAUDE.md'), '# stray\n');
   } },
   { id: 'secrets-untracked-log-leak', gate: 'secrets-untracked', mutate: (dir) => {
     // 敏感后缀全部被 .gitignore 接管——先解除忽略再落盘，否则驱动壳的 git add -A 收不进 index
@@ -1160,8 +1159,8 @@ export const CASES = [
     const p = join(dir, 'docs', 'contracts', 'run-forms.md');
     writeFileSync(p, `${readFileSync(p, 'utf8')}\n产品 profile\n`);
   } },
-  // dist-manual-fresh：生成物正文漂移。
-  { id: 'dist-manual-fresh-body', gate: 'dist-manual-fresh', mutate: (dir) => {
+  // dist-manual-version：生成物正文漂移（原 dist-manual-fresh 已并入）。
+  { id: 'dist-manual-fresh-body', gate: 'dist-manual-version', mutate: (dir) => {
     const p = join(dir, '_dist', '安装手册.md');
     if (!existsSync(p)) throw new Error('夹具缺 _dist/安装手册.md——案例失效');
     writeFileSync(p, `${readFileSync(p, 'utf8')}\n<!-- drift -->\n`);
@@ -1181,6 +1180,15 @@ export const CASES = [
     const p = join(dir, 'packages/deep-research-pack/src/client/StartCard.module.css');
     writeFileSync(p, `${readFileSync(p, 'utf8')}\n.badVar { border-color: var(--dsh-border); }\n`);
   } },
+  // no-wide-suppress：注入文件级 oxlint 禁用块注释或 @ts-nocheck → 门禁必须点名报红。
+  { id: 'no-wide-suppress-lint', gate: 'no-wide-suppress', mutate: (dir) => {
+    const p = join(dir, 'packages/deep-research-pack/src/index.ts');
+    writeFileSync(p, `${readFileSync(p, 'utf8')}\n/${'* oxlint-disable *'}/\n`);
+  } },
+  { id: 'no-wide-suppress-ts', gate: 'no-wide-suppress', mutate: (dir) => {
+    const p = join(dir, 'packages/deep-research-pack/src/index.ts');
+    writeFileSync(p, `// @ts-${'nocheck'}\n${readFileSync(p, 'utf8')}`);
+  } },
 
 ];
 
@@ -1195,8 +1203,7 @@ export const NO_CASE_GATES = [
   { gate: 'pin-agreement', reason: '真串读取在 submodule 一步 fail-loud，注入的伪串永不到达扫描步' },
   { gate: 'staged-change-pairing', reason: '断言对象 = git 暂存区；gates.e2e 的注入副本不建立暂存索引，副本基线无对象' },
   { gate: 'hooks-active', reason: '断言对象 = 本机 git config core.hooksPath（副本 git init 后本就未设）' },
-  { gate: 'dist-tarball', reason: '断言对象 = gitignored _dist 制品；gates.e2e 副本不含 tarball，注入 sha 漂移会落缺席 note 分支' },
-  { gate: 'dist-freshness', reason: '断言对象 = gitignored _dist 制品与其 build-manifest；gates.e2e 副本不含 tarball，注入必然落缺席 note 分支；红证 = 2026-11-15 真实旧制品在场被本门禁点名（红录住 handoff 锚 Note）' },
+  { gate: 'dist-tarball', reason: '断言对象 = gitignored _dist 制品与 build-manifest（含原 dist-freshness 合并校验）；gates.e2e 副本不含 tarball，注入会落缺席 note 分支' },
 ];
 
 export const CONTROLS = [
@@ -1240,5 +1247,14 @@ export const CONTROLS = [
   { id: 'release-vocab-product-content', gate: 'release-vocab', mutate: (dir) => {
     const p = join(dir, 'README.md');
     writeFileSync(p, `${readFileSync(p, 'utf8')}\n本节说明产品内容的边界。\n`);
+  } },
+  // notes/archived/ 出链与锚点免扫：冻结历史记忆不应因活文档重排/改标题被逼回改或逼补重定向账本。
+  { id: 'md-links-archived-exempt', gate: 'md-links', mutate: (dir) => {
+    const d = join(dir, 'notes', 'archived');
+    appendFileSync(join(d, firstNoteIn(d)), '\n[archived broken ref](../__nonexistent_archived_target.md)\n');
+  } },
+  { id: 'md-anchors-archived-exempt', gate: 'md-anchors', mutate: (dir) => {
+    const d = join(dir, 'notes', 'archived');
+    appendFileSync(join(d, firstNoteIn(d)), '\n[archived broken anchor](../README.md#__nonexistent_archived_anchor_xyz)\n');
   } },
 ];

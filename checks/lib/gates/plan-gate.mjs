@@ -95,7 +95,7 @@ export function planGate(bundleDir, planDate) {
         if (snapText === text) issues.push(`plan/v${n - 1}.md 与当前 plan.md 完全相同——快照必须是旧版（BUG-305）`)
         // BUG-328：不同文本但解码事实相同 = 快照不是旧图。事实 = 节点 id/验收/预算/lifecycle/kind。
         else if (snap !== null) {
-          const factsOf = (index) => JSON.stringify(index.nodes
+          const factsOf = (idx) => JSON.stringify(idx.nodes
             .map((node) => [node.id, node.acceptance ?? '', node.cells.budget.value ?? '', node.lifecycle ?? 'active', node.kind ?? ''])
             .sort((a, b) => String(a[0]).localeCompare(String(b[0]))))
           if (factsOf(snap) === factsOf(index)) issues.push(`plan/v${n - 1}.md 与当前图的节点/验收/预算无差异——快照必须是旧图（BUG-328）`)
@@ -111,13 +111,13 @@ export function planGate(bundleDir, planDate) {
   else {
     const lines = linesOf(remaining).map((line) => line.trim()).filter((line) => line !== '')
     const cellsOf = (line) => line.replace(/^\||\|$/g, '').split('|').map((cell) => cell.trim())
-    const headerLine = lines.find((line) => /^\|/.test(line)) ?? ''
+    const headerLine = lines.find((line) => line.startsWith('|')) ?? ''
     const headerCells = headerLine === '' ? [] : cellsOf(headerLine).map((cell) => cell.toLowerCase())
     if (headerCells.length !== 2 || headerCells[0] !== 'task_id' || headerCells[1] !== 'state') {
       issues.push('「## 剩余工作」必须是两列表格：| task_id | state |（owner/next 从节点表/deps 派生，不再手写）')
     } else {
       const rows = lines.slice(lines.indexOf(headerLine) + 1)
-        .filter((line) => /^\|/.test(line))
+        .filter((line) => line.startsWith('|'))
         .map(cellsOf)
         .filter((cells) => cells.length >= 2 && !cells.every((cell) => /^:?-{3,}:?$/.test(cell)))
       if (rows.length === 0 && index.nodes.some(isActivePlanNode)) issues.push('「## 剩余工作」表为空但图里仍有 active 节点（BUG-303）')

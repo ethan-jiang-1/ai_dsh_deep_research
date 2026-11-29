@@ -7,13 +7,13 @@
 
 /** 返回剥离 devDependencies 的副本（不改入参）；其余字段顺序保持不变。 */
 export function stripDevDependencies(manifest) {
-  const { devDependencies, ...rest } = manifest
+  const { devDependencies: _devDependencies, ...rest } = manifest
   return rest
 }
 
 /** 删除发布 manifest 的 scripts（BUG-249）：build/prepack 是开发命令，安装/发布不需要。 */
 export function stripScripts(manifest) {
-  const { scripts, ...rest } = manifest
+  const { scripts: _scripts, ...rest } = manifest
   return rest
 }
 

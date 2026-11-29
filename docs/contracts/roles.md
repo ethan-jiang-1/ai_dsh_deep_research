@@ -42,8 +42,9 @@ preset 只在**根会话**（直接以该角色开新会话）时生效；**dept
 
 它们**不计入** `presets/` 角色清单，也不进 run 生命周期的角色 owner 表；路由矩阵住
 `team-assembly`：一次性角色工作走 `subagent(agent_preset=…)`，多轮协作留 Team，同质 wave 用
-`research-wave`。角色 skill 目录进 Lead + worker 的 `customSkillDirs`，teammate/worker 用 `skill`
-加载方法论；Lead 仍只发起 HITL。
+`research-wave`。Lead 只挂 `presets/lead/skills` 且不挂 `tool-web`；角色 skill 目录留在各自 preset
+与 worker profile（`research-worker` / `research-wave`）中，subagent/worker 直接用 `skill` 加载，Team
+teammate 通过 `read` 读取 `presets/<role>/skills/*/SKILL.md` 或经 `subagent` 委派执行；Lead 仍只发起 HITL。
 
 ## 1. persona 要素（每角色 prefix 必含）
 

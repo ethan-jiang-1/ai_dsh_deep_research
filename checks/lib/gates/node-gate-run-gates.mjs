@@ -16,9 +16,6 @@ export function leadsGate(bundleDir, leadsDate) {
   if (!existsSync(leadsPath)) {
     return { status: 'N/A', detail: 'leads.md 不在场——门 L 无对象（在场级违约归 schema-scan，不越界双判）' }
   }
-  const qText = existsSync(join(bundleDir, 'question.md'))
-    ? readFileSync(join(bundleDir, 'question.md'), 'utf8')
-    : ''
   if (runType(bundleDir) === 'quick_factual') {
     return { status: 'N/A', detail: 'quick_factual 编制豁免——不设侦察编制，门 L 无对象（条件件，与 schema-scan 同语义）' }
   }
@@ -67,14 +64,14 @@ export function leadsGate(bundleDir, leadsDate) {
     const sv = statusM === null ? null : statusM[1].trim().replace(/\*\*/g, '')
     // topic 引用：标题 + owner 行都算（mcp-server 生态场实证两处出现）
     if (ownerM && /^\s*-\s*建议\s*owner/i.test(ownerM[0])) {
-      const digProbe = sv !== null && /^建议挖深/.test(sv)
+      const digProbe = sv !== null && sv.startsWith('建议挖深')
       if (digProbe) for (const m of (s.heading + ' ' + ownerM[0]).matchAll(/T\d+/g)) covered.add(m[0])
     }
     if (sv === null) {
       problems.push(`「${title}」缺「- 状态:」行（修正 = 按 templates/run/leads.md 补状态行）`)
       continue
     }
-    if (/^建议挖深/.test(sv)) {
+    if (sv.startsWith('建议挖深')) {
       dig++
       const srcIdx = s.body.findIndex((line) => /^\s*-\s*支持来源[:：]/.test(line))
       let srcBlock = ''
@@ -102,7 +99,7 @@ export function leadsGate(bundleDir, leadsDate) {
       if (!ownerM) {
         problems.push(`「${title}」建议挖深但缺「- 建议 owner:」行（修正 = 补 owner 与对应 topic）`)
       }
-    } else if (/^已排除/.test(sv)) {
+    } else if (sv.startsWith('已排除')) {
       excluded++
       const reason = sv.replace(/^已排除/, '').replace(/^\s*[：:（(]\s*/, '').trim()
       if (reason.length === 0) {

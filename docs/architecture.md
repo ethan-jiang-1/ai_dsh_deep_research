@@ -51,7 +51,7 @@ vendor/dsh/                    pinned submodule（只读铁律；tag 与钉 comm
 
 ## 4. 工具面（四研究角色共同基座 + 差异；方法编辑见 D37）
 
-- **共同基座**：`tool-fs` / `tool-fs-search` / `tool-skill` / `tool-todo` / **`tool-web`**（模型面行随 preset，`fetch: true`、`searchTimeoutMs`、`fetchTimeoutMs: 45000` 为抓取两腿兜底，正本见 preset 源与 [D9](./decisions.md#d9)）。
+- **工具底座与角色差异**：全角色共持 `tool-fs` / `tool-fs-search` / `tool-skill` / `tool-todo`；**`tool-web`** 随非 Lead 研究角色（Scout/Analyst/Critic）与 workers 挂载（Lead 刻意不挂，不代跑搜索；`fetch: true`、`searchTimeoutMs`、`fetchTimeoutMs: 45000` 为抓取两腿兜底，正本见 preset 源与 [D9](./decisions.md#d9)）。
 - **检索底座与 provider 选择**：web providers 归 dsh-base 的 host 面出厂行，不进本包 bundle；bundle 的 `- id: web` 替换行固定搜索为 `deepseek-search-api`、抓取为本包回退 provider `deepseek-fallback-fetch`（先本地 http，取不到再走 Fetch API，[D30](./decisions.md#d30) / [D31](./decisions.md#d31)）。Search/Fetch API 与 chat 共用 `DEEPSEEK_API_KEY`。
 - **lead 独有**：`tool-ask-user`（HITL 两点交互唯一持有人）+ `tool-present`（成品声明权）。
 - **lead / scout / analyst**：`tool-subagent`（`maxDepth: 2` + `allowedAgentPresets` 见 §3）。

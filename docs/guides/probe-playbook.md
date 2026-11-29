@@ -135,6 +135,21 @@ probes/
 退出码：`0` 全绿 / `1` 断言红 / `2` 前置缺席（未跑）。`SKIP ≠ PASS`；未跑 ≠ 通过。
 重试只许在真模型/浏览器等外部边界，且带理由；确定性检查加重试 = 掩盖竞态。
 
+### 5.1 多轮试验统计与三元组防退化口径（`--runs`）
+
+真模型行为探针支持 `--runs <k>` 与 `--json <path>`（共享框架见
+[probe-runs.mjs](../../checks/lib/probes/probe-runs.mjs)、
+[eval-stats.mjs](../../checks/lib/probes/eval-stats.mjs)）：
+
+1. **多轮而非单跑结论**：真模型回归判定建议 `--runs 3` 以上；框架按真实试验结果（`trials`）计算无偏组合 `pass@k` 与 `pass^k`（U-statistic 闭式）及 Wilson `95%` 置信区间，**禁止用布尔假冒数值（`bool` 注入算术）或省略方差**。
+2. **版本三元组锁定**：每份评测汇总必须写明可比基线三元组 `(model_snapshot_id, pack_git_sha, eval_set_sha)`；任一字段缺失 fail-closed，三元组任一项变化时不跨版混算均值。
+3. **条件负翻转率（NFR）锁分母**：前后版本对比调用 `computeConditionalNfr` 时，只允许按 `case_id` 对齐并锁定**旧版通过题集基数 `M_old`** 作分母；`M_old = 0` 或 `case_id` 失配一律 fail-closed，绝不扩大分母稀释退化率。
+4. **附带损伤 `Mb = 0` 与一次成型拆解**：含写/工具链探针（如 `wave-execution-probe`）调用
+   [collateral-check.mjs](../../checks/lib/probes/collateral-check.mjs) 校验目标外工作区文件未遭意外修改或删损（结合 `dsh-workspace-changes` 日志对账，要求 `Mb = 0` 且通过正/负自检）；
+   [first-attempt.mjs](../../checks/lib/analyze/first-attempt.mjs) 在轨迹投影中把「首次一次成型」与「guard 拦截后重写 / URL 重试才绿」拆列，防止重修掩盖真实一次通过率。
+5. **行为样本基线**：开放式/主轴编码沉淀的脱敏多类失效题集与 `dsh-llm-replay` 回归录屏维护于
+   [agent-eval 语料](../../tests/fixtures/agent-eval/cases.json)（与 `rerun-triage-probe` 一样严禁题干泄漏判定细则或加分关键词；题库结构由 `agent-eval.spec.mjs` 校验）。
+
 ## 6. 生命周期
 
 - `状态：常驻` = 现在仍应该跑；触发见 `何时跑`。
@@ -156,6 +171,7 @@ probes/
 | 项目研究默认（D50） | `defaults-probe` | 真模型；默认块可发现性/回读 |
 | wave 执行链 | `wave-execution-probe` | 真模型；lens-fanout 单 cell 链 |
 | 不满转接 | `rerun-triage-probe` | 真模型；五条行为 |
+| Critic 核查校准（TPR/TNR/异源） | `critic-calibration-probe` | 真模型；埋雷校准集 + `--baseline` 防抵消 |
 | 驾驶舱交互/页签/发送 | `cdp-probe` | 连已起 GUI；`--ask` 按会话档 |
 | run 现场（状态/会话/交付投影） | `analyze/` 域（watch-run / session-events / run-dashboard / bundle-sessions …） | 只读取证，不判裁决；索引看域分组 |
 | LLM 流取证 | `llm-stream-tee` | 仪器；不判 PASS/FAIL |

@@ -1,0 +1,85 @@
+// write-boundary.test.mjs — 原生 Git pre-commit 写边界守卫单测（无 .claude/ 依赖，先红后绿）。
+//
+// 反证：未实现 checks/lib/harness/write-boundary.mjs 前运行本文件必红（ERR_MODULE_NOT_FOUND）；
+// 若放开 dirty vendor/dsh、notes/archived 历史改写、凭据文件或 .claude/CLAUDE.md 入库 → 本文件红。
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { evaluateStagedWriteBoundary, parseNameStatusOutput } from '../../../checks/lib/harness/write-boundary.mjs'
+
+test('write-boundary 拦截 vendor/dsh 脏修改、历史归档 Note 篡改、凭据与 .claude/CLAUDE.md 入库', () => {
+  const dirtyVendor = evaluateStagedWriteBoundary({
+    stagedEntries: [{ status: 'M', path: 'docs/policy.md' }],
+    vendorDirty: ' M packages/core/tools/src/index.ts',
+  })
+  assert.equal(dirtyVendor.ok, false)
+  assert.match(dirtyVendor.reasons.join('\n'), /vendor\/dsh/)
+
+  const stagedVendorBump = evaluateStagedWriteBoundary({
+    stagedEntries: [{ status: 'M', path: 'vendor/dsh' }],
+    vendorDirty: '',
+  })
+  assert.equal(stagedVendorBump.ok, false)
+  assert.match(stagedVendorBump.reasons.join('\n'), /vendor\/dsh/)
+
+  const modifyArchived = evaluateStagedWriteBoundary({
+    stagedEntries: [{ status: 'M', path: 'notes/archived/2026-10-07-runtime-scripts-layout.md' }],
+    vendorDirty: '',
+  })
+  assert.equal(modifyArchived.ok, false)
+  assert.match(modifyArchived.reasons.join('\n'), /notes\/archived/)
+
+  const deleteArchived = evaluateStagedWriteBoundary({
+    stagedEntries: [{ status: 'D', path: 'notes/archived/2026-10-07-runtime-scripts-layout.md' }],
+    vendorDirty: '',
+  })
+  assert.equal(deleteArchived.ok, false)
+
+  const secretStage = evaluateStagedWriteBoundary({
+    stagedEntries: [
+      { status: 'A', path: '.env.production' },
+      { status: 'A', path: 'secret.credentials.yml' },
+      { status: 'A', path: 'deploy.pem' },
+    ],
+    vendorDirty: '',
+  })
+  assert.equal(secretStage.ok, false)
+  assert.equal(secretStage.reasons.length, 3)
+  assert.match(secretStage.reasons.join('\n'), /credentials|\.env/i)
+
+  const claudeArtifacts = evaluateStagedWriteBoundary({
+    stagedEntries: [
+      { status: 'A', path: '.claude/hooks.json' },
+      { status: 'A', path: 'CLAUDE.md' },
+    ],
+    vendorDirty: '',
+  })
+  assert.equal(claudeArtifacts.ok, false)
+  assert.match(claudeArtifacts.reasons.join('\n'), /\.claude/)
+  assert.match(claudeArtifacts.reasons.join('\n'), /CLAUDE\.md/)
+})
+
+test('write-boundary 放行正常研发改动、合法归档迁移与 .env.example；parseNameStatusOutput 解析重命名', () => {
+  const parsed = parseNameStatusOutput([
+    'R100\tnotes/implemented/2026-10-01-foo.md\tnotes/archived/2026-10-01-foo.md',
+    'M\tnotes/archived/README.md',
+    'A\t.env.example',
+    'M\tpackages/deep-research-pack/src/guards/policy.ts',
+  ].join('\n'))
+
+  assert.equal(parsed.length, 4)
+  assert.deepEqual(parsed[0], {
+    status: 'R',
+    oldPath: 'notes/implemented/2026-10-01-foo.md',
+    path: 'notes/archived/2026-10-01-foo.md',
+  })
+
+  const ok = evaluateStagedWriteBoundary({ stagedEntries: parsed, vendorDirty: '' })
+  assert.equal(ok.ok, true, `合法变更不应被拦：${ok.reasons.join('；')}`)
+
+  const allowedBump = evaluateStagedWriteBoundary({
+    stagedEntries: [{ status: 'M', path: 'vendor/dsh' }],
+    vendorDirty: '',
+    allowVendorPinBump: true,
+  })
+  assert.equal(allowedBump.ok, true)
+})

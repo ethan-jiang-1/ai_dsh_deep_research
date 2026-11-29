@@ -1,0 +1,82 @@
+// change-scope-route.test.mjs — 验证 pre-commit 改动面路由器覆盖安全不变量、gates 台账一致性与分域窄跑。
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { existsSync, readFileSync } from 'node:fs';
+import { dirname, join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import {
+  ALWAYS_VERIFY_GATES,
+  HEAVY_TYPECHECKER_TESTS,
+  routePreCommitScope,
+} from '../../../checks/lib/harness/change-scope-route.mjs';
+
+const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../../..');
+
+test('change-scope-route: 路由器声明的所有 verify 门禁均真实登记于 gates 台账且测试文件存在', () => {
+  const ledgerText = readFileSync(join(ROOT, 'docs', 'reference', 'gates-ledger.generated.md'), 'utf8');
+  const gateSet = new Set(
+    [...ledgerText.matchAll(/^\|\s*`([^`]+)`\s*\|/gm)].map((m) => m[1]),
+  );
+  assert.ok(gateSet.size >= 50, 'gates-ledger.generated.md 解析到的门禁数过少');
+  const scenarios = [
+    ['docs/policy.md'],
+    ['packages/deep-research-pack/src/client/index.ts'],
+    ['packages/deep-research-pack/presets/lead.patch.yml'],
+    ['checks/verify/gates/f-repo.mjs'],
+    ['package.json'],
+  ];
+  for (const staged of scenarios) {
+    const plan = routePreCommitScope(staged);
+    for (const g of plan.verifyGates) {
+      assert.ok(gateSet.has(g), `${staged.join(',')} 路由到未登记门禁 ${g}`);
+    }
+    for (const pat of plan.testPatterns) {
+      if (!pat.includes('*')) {
+        assert.ok(existsSync(join(ROOT, pat)), `${staged.join(',')} 路由到不存在测试路径 ${pat}`);
+      }
+    }
+  }
+});
+
+test('change-scope-route: 任何改动面均保留必跑安全门，纯文档改动仅触发文档域与文档测试', () => {
+  const plan = routePreCommitScope(['docs/policy.md', 'docs/guides/dev-loop.md']);
+  assert.equal(plan.mode, 'docs-only');
+  for (const gate of ALWAYS_VERIFY_GATES) {
+    assert.ok(plan.verifyGates.includes(gate), `缺少核心安全门：${gate}`);
+  }
+  assert.ok(plan.verifyGates.includes('md-links'));
+  assert.ok(!plan.verifyGates.includes('client-tokens'), '纯文档改动不应拉起 client CSS tokens');
+  assert.ok(plan.testPatterns.includes('tests/checks/repo/docs-consistency.test.mjs'));
+  assert.ok(!plan.testPatterns.some((p) => HEAVY_TYPECHECKER_TESTS.has(p)), '本地 pre-commit 不应直接拉起重型 TS Compiler');
+});
+
+test('change-scope-route: checks/tools 改动带回门禁与脚本守卫，跳过重型全仓 AST 扫描', () => {
+  const plan = routePreCommitScope(['checks/verify/gates/f-repo.mjs', 'tests/checks/repo/scripts-typecheck.test.mjs']);
+  assert.equal(plan.mode, 'scoped');
+  assert.ok(plan.verifyGates.includes('gate-ledger-sync'));
+  assert.ok(plan.verifyGates.includes('pack-lint'));
+  assert.ok(plan.testPatterns.includes('tests/checks/harness/verify-gates.test.mjs'));
+  assert.ok(!plan.testPatterns.includes('tests/checks/repo/scripts-typecheck.test.mjs'));
+});
+
+test('change-scope-route: 空暂存区或未知路径回退仍保有完整 BASE_SANITY_TESTS，且 write-boundary 与 fixtures 精准路由', () => {
+  for (const input of [[], ['unknown-unrouted-asset.bin']]) {
+    const plan = routePreCommitScope(input);
+    assert.ok(plan.testPatterns.includes('tests/checks/repo/wide-suppress.test.mjs'));
+    assert.ok(plan.testPatterns.includes('tests/checks/test-infra/run-silent-core.test.mjs'));
+    assert.ok(plan.testPatterns.includes('tests/checks/harness/change-scope-route.test.mjs'));
+    assert.ok(plan.verifyGates.includes('no-wide-suppress'));
+    assert.ok(plan.verifyGates.includes('secrets-untracked'));
+  }
+  const emptyPlan = routePreCommitScope([]);
+  assert.equal(emptyPlan.mode, 'empty');
+
+  const hookPlan = routePreCommitScope(['tools/hooks/write-boundary-check.mjs']);
+  assert.ok(hookPlan.testPatterns.includes('tests/checks/harness/write-boundary.test.mjs'));
+
+  const ledgerPlan = routePreCommitScope(['tests/fixtures/escape-ledger/ledger.json']);
+  assert.ok(ledgerPlan.testPatterns.includes('tests/checks/repo/escape-ledger.test.mjs'));
+
+  const evalPlan = routePreCommitScope(['tests/fixtures/agent-eval/cases.json']);
+  assert.ok(evalPlan.testPatterns.includes('tests/run/probes/agent-eval.spec.mjs'));
+});

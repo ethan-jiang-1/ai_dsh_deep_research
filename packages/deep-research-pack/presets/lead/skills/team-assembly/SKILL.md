@@ -74,7 +74,7 @@ preset）也没有 `send_message`。因此：
   `ask_user_question` / `create_goal` / `present` / `spawn_teammate`；`subagent` 只在任务
   明确要求时用；需要拍板写 gap 回 Lead。critic/analyst teammate 看得到这些工具，但它们是
   Lead 的交互面，不是角色权限；
-- 每份派发（spawn prompt 与任务板 description 同标准）写全**五件**——任务板没有 reviewed/evidence 字段，验收约定不会被 service 自动解释，只认描述文本：①读哪些文件（question.md/topics.md/leads.md）；②产出什么文件；③验收判据；④怎么验证（可执行检查：evidence frontmatter 齐全、final 引用链真实、口径字段在场）；⑤**方法论装载**（见下节——teammate 继承 Lead 的技能目录，可用 `skill` 加载角色方法论；有 lens 时含 lens id + 全文路径 + 三条动作）；
+- 每份派发（spawn prompt 与任务板 description 同标准）写全**五件**——任务板没有 reviewed/evidence 字段，验收约定不会被 service 自动解释，只认描述文本：①读哪些文件（question.md/topics.md/leads.md）；②产出什么文件；③验收判据；④怎么验证（可执行检查：evidence frontmatter 齐全、final 引用链真实、口径字段在场）；⑤**方法论装载**（见下节——subagent worker 用 `skill` 加载角色方法论；Team teammate 继承 Lead 技能目录后按 `read` 直接读目标角色 `SKILL.md`；有 lens 时含 lens id + 全文路径 + 三条动作）；
 - 每份派发点名本次方法关键动作：从 question.md「研究方法（本次实际采用）」节摘该角色相关的调查要求写进任务（scout→信息源策略、analyst→检验策略、critic→核查点）——方法名不替代五件任何一件，fresh 队员靠这条拿到自己的做法；
 - 任务完不成时派发里带修订动作（缺口的处理路径：定向补搜 / 降级标 gap / 上报重派），收"完成"只认文件事实与验证结果，不认 teammate 自报；
 - critic 在草稿成型后才进场（提前进场没有可审对象，浪费一轮）。
@@ -82,9 +82,9 @@ preset）也没有 `send_message`。因此：
   turn 里算 `sha256`；analyst 只写非 hash 元数据。hash 由 ops/Lead 在 run 后补，或走显式窄工具；
   缺 hash = UNATTESTED，不是伪造。不要把 `workflow` 当计算器——它不是通用 JS 沙箱。
 
-## 方法论装载（派发第五件，D47 更新）
+## 方法论装载（派发第五件，Lead 瘦身 + Worker 保配）
 
-Lead 现在挂 `lead + scout + analyst + critic` 四个技能目录（D47）；teammate composeFrom Lead，所以队友的技能目录里**也能看到角色技能**。每份 spawn prompt 首段令队友**开工先 `skill` 加载自己的方法论**（name = 下表）；`skill` 解析失败再 fallback `read` 文件路径（文件就在与你同安装位的 pack 里，fs 工具可读）：
+Lead 自身只挂载 `presets/lead/skills`；独立派出的 `subagent(agent_preset=scout|analyst|critic|research-worker|research-wave)` 挂载对应角色技能目录，可在新会话里直接用 `skill` 加载；Team teammate 因 `composeFrom` 继承 Lead，技能 catalog 里只有 Lead 技能，故每份 Team spawn prompt 首段令队友**按工具直接 `read` 对应角色 `SKILL.md`**（或把独立研究/检索步骤委托给 `subagent(agent_preset=...)`）：
 
 - scout → `presets/scout/skills/lead-mapping/SKILL.md`（搜索纪律 / 质量分级 / leads.md 格式 / 定稿三对账）
 - analyst → `presets/analyst/skills/evidence-extraction/SKILL.md`（question-list 工作流 / 证据文件格式 / 交叉验证与反例）

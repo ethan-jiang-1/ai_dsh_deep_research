@@ -20,10 +20,11 @@
 | [unconsumed-evidence.mjs](analyze/unconsumed-evidence.mjs) | bundle 的 evidence/ 未进 findings.md 的差集投影（收尾核验入口） | keyless（纯读盘） | 收活前核验证据是否被消费 | 常驻 |
 | [watch-run.mjs](analyze/watch-run.mjs) | run 盯场：谓词化状态判定（HITL-PENDING / RUN-SETTLED；超时自报） | keyless（只读会话日志；先 source tools/env.sh 更稳） | run 挂起/等 HITL/落定不明；要盯某会话状态时 | 常驻 |
 
-## behavior/（6 支）
+## behavior/（7 支）
 
 | 探针 | 一句话 | 档位 | 何时跑 | 状态 |
 |---|---|---|---|---|
+| [critic-calibration-probe.mjs](behavior/critic-calibration-probe.mjs) | 在 24 条真实历史 drt_* 埋雷校准集上实测 Critic（含 @deepseek-ai/dsh-llm-pi-ai 异源路线）混淆矩阵与 Youden J | 真模型（DEEPSEEK_API_KEY 或 --judge-provider pi-ai；REAL_MODEL 闭集） | critic preset / claim-verdict skill / 模型升级或评委对比切换时 | 常驻 |
 | [defaults-probe.mjs](behavior/defaults-probe.mjs) | seeded 项目默认进入 HITL1 首推、auto 不冒充默认、三问不变、语言不冒充项目默认 | 真模型（DEEPSEEK_API_KEY；REAL_MODEL 闭集） | `research:defaults` context / `research-brief` / HITL1 合同改动；D50 回归 | 常驻 |
 | [discipline-probe.mjs](behavior/discipline-probe.mjs) | 五场景纪律在真模型下按合同触发（A2/B1/收活两态/计划确认卡） | 真模型（DEEPSEEK_API_KEY；REAL_MODEL 闭集） | 纪律合同/persona/skill 文本改动；收活判据变更；snapshot 重录后 | 常驻 |
 | [entry-chain-probe.mjs](behavior/entry-chain-probe.mjs) | 入口链三问（授权范围/RFC 条件/开发环路径）真模型可召回 | 真模型（DEEPSEEK_API_KEY；REAL_MODEL 闭集） | 改根/子树 AGENTS 或入口链；入口链导航合同变更；纯文档卫生轮 | 常驻 |

@@ -23,6 +23,7 @@ import { basename, join } from 'node:path'
 import { hasFinalVersion } from '../shared/final-version.mjs'
 import { localDateStr } from '../shared/local-date.mjs'
 import { stripEvidenceVerbatimQuotes } from '../shared/path-hygiene.mjs'
+import { runTypeFromQuestionText } from '../../../packages/deep-research-pack/src/lib/review/review-readiness.ts'
 
 const CONTRACT_DATE = '2026-09-29'
 /** 当前 run bundle 契约版本（run.md 的 `schema:`，整数；模板写、门禁按整数分档）。
@@ -116,26 +117,7 @@ export function journalFutureDate(bundleDir, today) {
  *  真实 run 实测：drt_cn-open-vs-us-closed-agentic 被门C 误豁免）。 */
 export function runType(bundleDir) {
   const q = read(join(bundleDir, 'question.md'))
-  if (!q) return null
-  const quickValue = (value) => /^(?:quick_factual|快速事实核查)/.test(
-    value.replace(/\*\*|__|`/g, '').trim(),
-  )
-  const lines = q.split('\n')
-  for (const line of lines) {
-    const field = /^\s*[-*]?\s*研究类型\s*[:：]\s*(.+)$/.exec(line)
-    if (field !== null) return quickValue(field[1]) ? 'quick_factual' : 'other'
-  }
-  for (let i = 0; i < lines.length; i++) {
-    if (!/^#{1,6}\s*研究类型\s*$/.test(lines[i])) continue
-    for (let j = i + 1; j < lines.length; j++) {
-      const value = lines[j].trim()
-      if (value === '' || value.startsWith('#')) break
-      return quickValue(value) ? 'quick_factual' : 'other'
-    }
-  }
-  return /quick_factual|快速事实核查/.test(q.replace(/不是\s*快速事实核查|非\s*快速事实核查/g, ''))
-    ? 'quick_factual'
-    : 'other'
+  return runTypeFromQuestionText(q)
 }
 
 /** journal 补偿把关记账（条件件缺席时谁承担核查——宽松匹配，缺 = WARN 提示人工核）。 */
@@ -158,7 +140,7 @@ const INSTRUCTION_FILES = new Set(['AGENTS.md', 'CLAUDE.md', 'AGENTS.local.md', 
 /** 可执行脚本后缀（RFC §7：bundle 是数据区，不放程序）。 */
 const SCRIPT_FILE_RE = /\.(?:sh|bash|zsh|py|rb|pl|mjs|cjs|js|ts)(?:~)?$/i
 /** 绝对路径族（不只 /Users/：换机/换 home 即断源；`/media/` 仅匹配真实两段挂载 `/media/<user>/<dev>`，不误杀 `/media/1575` 网页相对链接，BUG-483）。 */
-const ABS_PATH_RE = /(?:^|[\s(`"'\[])(?:\/(?:Users|home|tmp|private|var|Volumes|opt|mnt|root)\/|\/media\/[A-Za-z_][A-Za-z0-9_.-]*\/[^/\s)`"']+|[A-Za-z]:\\|~\/)/
+const ABS_PATH_RE = /(?:^|[\s(`"'[])(?:\/(?:Users|home|tmp|private|var|Volumes|opt|mnt|root)\/|\/media\/[A-Za-z_][A-Za-z0-9_.-]*\/[^/\s)`"']+|[A-Za-z]:\\|~\/)/
 /** D28 顶层白名单（RFC §11；新 run 只许这些条目，未登记 = 核心违约）。 */
 export const TOP_LEVEL_ALLOWED = new Set([
   'run.md', 'question.md', 'topics.md', 'plan.md', 'leads.md', 'findings.md', 'review.md', 'final.md', 'journal.md',

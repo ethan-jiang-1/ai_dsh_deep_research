@@ -45,8 +45,7 @@
   （用户数据，无版本史；pack 侧只有格式正本）
 - 依赖/构建：`node_modules/`、`.pnpm-store/`、`packages/deep-research-pack/lib/`、`*.tgz`
 - 临时/缓存/日志：`*.log`、`*.tmp`、`.tmp*/`、`_tmp/`、`_cache/`、`coverage/`
-- OS/编辑器/本机：`.DS_Store`、`Thumbs.db`、`Desktop.ini`、`.idea/`、`.vscode/`、`.cursor/`、
-  `*.local`、`.claude/settings.local.json`、`*.swp`
+- OS/编辑器/本机：`.DS_Store`、`Thumbs.db`、`Desktop.ini`、`.idea/`、`.vscode/`、`.cursor/`、`*.local`、`*.swp`（且本仓不用 Claude Code，禁建 `.claude/` 或 `CLAUDE.md`）
 - 本机参考仓与绝对路径：`/Users/<name>/...`、`/home/<name>/...`、`C:\Users\<name>\...`
   （`notes/`、`_backlog/`、`snapshots/`、`tests/fixtures/` 中的历史证据已冻结，见下）
 
@@ -82,7 +81,7 @@
 - `secrets-untracked`：tracked 清单零凭据/依赖/日志/临时目录/构建中间产物。
 - `host-paths`：live 文档/源码/随包内容零绝对 home 路径（历史 `notes/`、`_backlog/`、
   `snapshots/`、`tests/fixtures/` 豁免）。
-- `overlay-fresh` / `dist-manual-fresh` / `dist-manual-version`：tracked 生成物不漂移。
+- `overlay-fresh` / `dist-manual-version`：tracked 生成物不漂移。
 - 干净 clone / CI：`pnpm verify` + `pnpm test` keyless；平台差异走运行时判断，不写死环境。
 - 例外：确实必须 tracked 的本机/生成内容 → 同 diff 写 Note，说明消费者、生成器、门禁与
   跨环境替代方案；没有这些就不进。

@@ -222,13 +222,6 @@ for (const { face, scene } of SCENES) {
   const cleanup = () => {
     try { process.kill(-child.pid, 'SIGKILL') } catch { child.kill('SIGKILL') }
   };
-  // 释放到静默（checks/AGENTS 纪律）：kill 后等子进程真退出再开下一场景——不等会让上一场景的
-  // 监听/启动资源与下一场景的 boot 交叠（实测：横幅超时与 "Plugins waiting for services" 假红）。
-  const childExited = () => new Promise((resolve) => {
-    if (childGone) return resolve(true);
-    const timer = setTimeout(() => resolve(false), 15_000);
-    child.once('exit', () => { clearTimeout(timer); resolve(true); });
-  });
   let replayLogText = null;
   try {
     const { token } = booted;
@@ -458,10 +451,10 @@ for (const { face, scene } of SCENES) {
             // 活动流异步到齐（会话 follow/history）：固定 sleep 在负载下会漏抓末行 → 金标准假红
             // （实测同一输入两次运行一次 2 行一次 1 行）。等待显式稳定态：连续两次采样一致且非空；
             // 20s 死线后按当时实得捕获，C5 仍以逐字比对判红（等待不放宽断言）。
-            const deadline = Date.now() + 20000;
+            const panelDeadline = Date.now() + 20000;
             let previous = null;
             let stableSamples = 0;
-            while (Date.now() < deadline) {
+            while (Date.now() < panelDeadline) {
               paneRows = await collectPaneRows();
               const signature = paneRows.join('\n');
               if (signature !== '' && signature === previous) {

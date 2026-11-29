@@ -50,6 +50,17 @@ function readBundleFacts(bundleDir) {
     : null
   const reviewDir = join(bundleDir, 'review')
   let verdictCounts = null
+  let r1VerdictCounts = null
+  const tally = (entries) => {
+    const c = { supported: 0, partially_supported: 0, unsupported: 0, unverifiable: 0, total: entries.length }
+    for (const v of entries) {
+      if (v === 'supported') c.supported += 1
+      else if (v === 'partially_supported') c.partially_supported += 1
+      else if (v === 'unsupported') c.unsupported += 1
+      else c.unverifiable += 1
+    }
+    return c
+  }
   if (existsSync(reviewDir)) {
     const files = readdirSync(reviewDir)
       .filter((f) => /^verdicts-r\d+\.json$/.test(f))
@@ -59,24 +70,21 @@ function readBundleFacts(bundleDir) {
       for (const f of files) {
         try {
           const doc = JSON.parse(readFileSync(join(reviewDir, f), 'utf8'))
+          const roundList = []
           for (const v of Array.isArray(doc?.verdicts) ? doc.verdicts : []) {
-            if (typeof v?.claim_id === 'string') merged.set(v.claim_id, String(v.verdict ?? ''))
+            if (typeof v?.claim_id === 'string') {
+              const label = String(v.verdict ?? '')
+              merged.set(v.claim_id, label)
+              roundList.push(label)
+            }
           }
+          if (/^verdicts-r1\.json$/.test(f) && roundList.length > 0) r1VerdictCounts = tally(roundList)
         } catch { /* unreadable verdict file ignored in show mode */ }
       }
-      if (merged.size > 0) {
-        const counts = { supported: 0, partially_supported: 0, unsupported: 0, unverifiable: 0, total: merged.size }
-        for (const v of merged.values()) {
-          if (v === 'supported') counts.supported += 1
-          else if (v === 'partially_supported') counts.partially_supported += 1
-          else if (v === 'unsupported') counts.unsupported += 1
-          else counts.unverifiable += 1
-        }
-        verdictCounts = counts
-      }
+      if (merged.size > 0) verdictCounts = tally([...merged.values()])
     }
   }
-  return { slug: basename(bundleDir), evidenceCount, verdictCounts }
+  return { slug: basename(bundleDir), evidenceCount, verdictCounts, r1VerdictCounts }
 }
 
 /** 扫描本地目录或原生 `/export` 解压目录内的所有会话日志。 */
@@ -132,7 +140,7 @@ if (isDirMode) {
     process.exit(2)
   }
   const maybeDir = resolve(positional)
-  if (existsSync(maybeDir) && statSync(maybeDir).isDirectory() && /^drt_/.test(basename(maybeDir))) {
+  if (existsSync(maybeDir) && statSync(maybeDir).isDirectory() && basename(maybeDir).startsWith('drt_')) {
     bundleDir = maybeDir
     const cachePath = join(
       process.env.DSH_RUN_STATE_DIR ?? join(ROOT, 'runtime', 'smoke-workspace'),
@@ -152,7 +160,7 @@ if (isDirMode) {
     const byId = new Map(candidateLogs.map((c) => [normalizeSessionId(c.sessionId), c]))
     // 选无 parentSession 的 Lead 根会话（优先 presented > 0 且 session-* 前缀）
     const ordered = [...bound.sessions].sort((a, b) =>
-      (b.presented - a.presented) || (Number(/^session-/.test(b.sessionId)) - Number(/^session-/.test(a.sessionId))))
+      (b.presented - a.presented) || (Number(b.sessionId.startsWith('session-')) - Number(a.sessionId.startsWith('session-'))))
     for (const s of ordered) {
       const entry = byId.get(normalizeSessionId(s.sessionId))
       if (!entry) continue

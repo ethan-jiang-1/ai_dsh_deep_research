@@ -65,6 +65,7 @@
 | <a id="d58"></a>D58 | **根名统一 = checks / probes / tools**（三仓承诺方向的本仓落地）：先纯化后统一；tests = oracle、配置 = 非面 | [policy](./policy.md) · [Note](../notes/implemented/2026-11-16-surface-root-unification.md) |
 | <a id="d59"></a>D59 | **文档架构对齐 DSH 16 文件核心骨架**：零数字前缀、最大 2 层、UTF-8 字节预算、3 份生成参考物与根 AGENTS 1 跳直链 | [docs/README](./README.md) · [docs/AGENTS](./AGENTS.md) · [Note](../notes/implemented/2026-11-27-docs-standard-alignment.md) |
 | <a id="d60"></a>D60 | **E2E 只作发现雷达，回归优先 DSH 原语下沉**：插件/UI 挂生产原语进程内测；薄装配外不留慢 E2E，下沉即退役 | [testing §2.4](./testing.md#e2e-radar-charter) · [Note](../notes/implemented/2026-11-29-e2e-as-radar-dsh-native-assets.md) |
+| <a id="d61"></a>D61 | **Agent 评测、Judge 校准与规则代谢**：DSH 运行态硬边界、pass^k/Critic 校准、逃逸率台账与定期减法同流 | [testing §2.5](./testing.md#agent-eval-and-metabolism-charter) · [Note](../notes/implemented/2026-11-29-agent-eval-and-harness-evolution.md) |
 
 ## 已退役
 

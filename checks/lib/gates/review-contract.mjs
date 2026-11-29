@@ -133,7 +133,7 @@ export function coverageIssues(bundleDir) {
   const header = rows[0]
   const lensCols = header.map((h, i) => ({ h, i })).filter(({ h }) => !/^topic$/i.test(h)).map(({ i }) => i)
   const issues = []
-  for (const [id, topic] of lensTopics) {
+  for (const [id] of lensTopics) {
     const row = rows.slice(1).find((cells) => topicIdOf(cells[0]) === id)
     if (row === undefined) { issues.push(`覆盖表缺 topic ${id} 的行`); continue }
     for (const i of lensCols) {

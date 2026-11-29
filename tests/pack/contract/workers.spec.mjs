@@ -57,11 +57,13 @@ test('worker 薄工具面：无 Team/goal/ask/present/subagent；workflow 只在
   }
 });
 
-test('worker 技能目录：worker/wave 能加载角色方法论；Lead 也能（D47）', () => {
+test('worker 技能目录：worker/wave 保留角色方法论；Lead 仅留 presets/lead/skills（R1 瘦身）', () => {
   const lead = loadPreset('lead');
   const leadDirs = rowById(lead.rows, 'skill-filesystem')?.config?.customSkillDirs ?? [];
-  for (const role of RESEARCH_ROLES) {
-    assert.ok(leadDirs.some((dir) => String(dir).includes(`presets/${role}/skills`)), `Lead 缺 ${role} skill 目录`);
+  assert.ok(leadDirs.some((dir) => String(dir).includes('presets/lead/skills')), 'Lead 缺 presets/lead/skills');
+  for (const role of RESEARCH_ROLES.filter((id) => id !== 'lead')) {
+    assert.equal(leadDirs.some((dir) => String(dir).includes(`presets/${role}/skills`)), false,
+      `Lead 不应常驻挂载 ${role} skill 目录（按 subagent/read 按需加载）`);
   }
   const workerDirs = rowById(loadWorker('research-worker').rows, 'skill-filesystem')?.config?.customSkillDirs ?? [];
   for (const role of RESEARCH_ROLES.filter((id) => id !== 'lead')) {

@@ -125,9 +125,12 @@
 
 | 层 | 何时 | 跑什么 | 量级 |
 |---|---|---|---|
-| 日常 commit | 每次 commit（pre-commit hook） | `git diff --check` + `pnpm verify` + `pnpm test` | ~1min（本机实测） |
+| 日常 commit | 每次 commit（pre-commit hook） | `git diff --cached --check` + `tools/test/pre-commit-scope.mjs` 按暂存改动面路由 `verify.mjs --only` 与 `tools/test/run-silent.mjs`（`executed_tests > 0` / `skipped == 0`）；`PRE_COMMIT_FULL=1` 可强制全量 | `<15s`（日常窄路由） |
+| Push CI | 每次 push / PR（`.github/workflows/ci.yml`） | 全量 `pnpm verify` + `pnpm lint` + `pnpm test` + `pnpm test:vendor` + `pnpm typecheck` | 分钟级 |
 | 日常改门禁 | 动了 `checks/verify/gates/**`、`context.mjs`、`gates-cases.mjs` | `node checks/smoke/gates.e2e.mjs --gate=<改的门禁>`（只跑该门禁的案例；`--case` 可再收窄） | 十几秒 |
 | 发布 / nightly | 发布候选、nightly CI | 全量门禁自测 + 干净室入口（pack.e2e / cold-start / lifecycle / release）+ `release-check` | 分钟级，可接受 |
+
+静默输出包装入口为 `pnpm test:silent`（`tools/test/run-silent.mjs`）：全绿仅打印含实测 `executed_tests` 的单行摘要，失败则把完整日志写入 `runtime/smoke-workspace/run-silent.last.log` 并回显错误详情；过滤零命中（含 Node 空文件包装）或存在 `skipped` 用例时一律判红。
 
 - **日常不跑发布档**：不跑全量 `gates.e2e`、不跑 `*.entry.mjs`、不为一次 commit 等 CI；重档不是"更彻底的自审"，
   是证据面换档——日常证"改动面没破"，发布证"全量面仍绿"。
@@ -227,7 +230,7 @@ fresh clone 一次性准备（submodule / `pnpm install` / `source tools/env.sh`
 - **双 home + 裸 `dsh` 拦截**：`source tools/env.sh` 将 `DSH_HOME` 重定向到 `runtime/harness-home/` 并拦截全局 `dsh` 指向本仓 `vendor/dsh` 源码。
 - **换 pin 后先构建**：`bash tools/build/vendor-build.sh --clean`（全流程 = [bumping-vendor-pin 技能](../../.agents/skills/bumping-vendor-pin/SKILL.md) §2/§4）。
 - **run 通道**：`node tools/channel/run-driver.mjs up`（底层 = `bash tools/channel/boot-run.sh`），用法见 [run-ops.md](./run-ops.md)。
-- **提交门禁**：`source tools/env.sh` 幂等启用 `tools/hooks/pre-commit`（verify + tests 红灯即拦 commit，教训见 [agent-friendly-polish Note 教训 4](../../notes/archived/2026-09-24-agent-friendly-polish.md)）；应急 `--no-verify` 须在 commit message 说明跳过的面与理由。
+- **提交门禁**：`source tools/env.sh` 幂等启用 `tools/hooks/pre-commit`（`set -euo pipefail` + 暂存面改动路由与静默背压，红灯或 `executed_tests == 0` 即拦 commit，`PRE_COMMIT_FULL=1` 可跑全量，教训见 [agent-friendly-polish Note 教训 4](../../notes/archived/2026-09-24-agent-friendly-polish.md)）；应急 `--no-verify` 须在 commit message 说明跳过的面与理由。
 
 ## 4. 收尾程序（同 diff，五件）
 

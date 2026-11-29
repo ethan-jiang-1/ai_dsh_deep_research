@@ -78,7 +78,7 @@ export async function boundedMap(items, limit, fn) {
   if (!Number.isSafeInteger(limit) || limit < 1) {
     throw new RangeError(`并发上限必须是正整数（收到 ${String(limit)}）`)
   }
-  const results = new Array(items.length)
+  const results = Array.from({ length: items.length })
   let next = 0
   const workers = Array.from({ length: Math.min(limit, items.length) }, async () => {
     while (true) {

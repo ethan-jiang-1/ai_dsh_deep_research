@@ -99,13 +99,13 @@ export function cleanPath(raw) {
 
 /** 退役根名（`scripts/` `dev/` `probes/run/`）——判红与提示是同一处。 */
 export function isRetiredRoot(path) {
-  return /^(?:dev|scripts)\//.test(path) || /^probes\/run\//.test(path)
+  return /^(?:dev|scripts)\//.test(path) || path.startsWith('probes/run/')
 }
 
 export function retiredRootHint(path) {
-  if (/^scripts\//.test(path)) return 'checks/'
-  if (/^dev\//.test(path)) return 'tools/'
-  if (/^probes\/run\//.test(path)) return 'probes/analyze/'
+  if (path.startsWith('scripts/')) return 'checks/'
+  if (path.startsWith('dev/')) return 'tools/'
+  if (path.startsWith('probes/run/')) return 'probes/analyze/'
   return ''
 }
 

@@ -42,6 +42,9 @@
 | `./defaults` | `./lib/defaults.js` | `./lib/types/defaults/index.d.ts` |
 | `./defaults/icon` | `./icon.svg` | — |
 | `./defaults/locale/*.json` | `./locale-defaults/*.json` | — |
+| `./guards` | `./lib/guards.js` | `./lib/types/guards/index.d.ts` |
+| `./guards/icon` | `./icon.svg` | — |
+| `./guards/locale/*.json` | `./locale-guards/*.json` | — |
 
 ## Bundle Patch 声明
 
@@ -61,7 +64,7 @@
 | 操作 | 行 ID |
 |---|---|
 | 替换 / 关闭（`- id:`） | `ui-trajectory`、`ui-sidebar-terminal`、`ui-schedule`、`entry-customization`、`ui-plugin-manager`、`locale`、`agent-preset-registry`、`session-query-sqlite`、`llm-deepseek`、`web` |
-| 新增（`- insert:`） | `research-fetch-fallback`、`tool-present`、`research-content`、`research-defaults`、`research-client`、`research-startup` |
+| 新增（`- insert:`） | `research-fetch-fallback`、`tool-present`、`research-content`、`research-defaults`、`research-client`、`research-startup`、`research-guards` |
 
 ## 角色预设与 Worker Profiles
 
@@ -69,7 +72,7 @@
 |---|---|---|---|---|
 | preset | `analyst` | Deep Research Analyst | `dsh-tool-fs`、`dsh-tool-fs-search`、`dsh-tool-skill`、`dsh-tool-subagent`、`dsh-tool-todo`、`dsh-tool-web` | `evidence-extraction`、`wave-execution` |
 | preset | `critic` | Deep Research Critic | `dsh-tool-fs`、`dsh-tool-fs-search`、`dsh-tool-session-query`、`dsh-tool-skill`、`dsh-tool-todo`、`dsh-tool-web` | `adversarial-review`、`claim-verdict` |
-| preset | `lead` | Deep Research Lead | `dsh-tool-ask-user`、`dsh-tool-fs`、`dsh-tool-fs-search`、`dsh-tool-goal`、`dsh-tool-present`、`dsh-tool-session-query`、`dsh-tool-skill`、`dsh-tool-subagent`、`dsh-tool-todo`、`dsh-tool-web` | `nodes-contract`、`question-patterns`、`reader-final`、`rerun-triage`、`research-brief`、`research-planning`、`synthesis`、`team-assembly` |
+| preset | `lead` | Deep Research Lead | `dsh-tool-ask-user`、`dsh-tool-fs`、`dsh-tool-fs-search`、`dsh-tool-goal`、`dsh-tool-present`、`dsh-tool-session-query`、`dsh-tool-skill`、`dsh-tool-subagent`、`dsh-tool-todo` | `nodes-contract`、`question-patterns`、`reader-final`、`rerun-triage`、`research-brief`、`research-planning`、`synthesis`、`team-assembly` |
 | preset | `method-editor` | Method Editor | `dsh-tool-ask-user`、`dsh-tool-skill`、`dsh-deep-research-pack/method-library-tool` | `method-from-run`、`method-interview` |
 | preset | `scout` | Deep Research Scout | `dsh-tool-fs`、`dsh-tool-fs-search`、`dsh-tool-skill`、`dsh-tool-subagent`、`dsh-tool-todo`、`dsh-tool-web` | `lead-mapping` |
 | worker | `research-wave` | Research Wave Executor | `dsh-tool-fs`、`dsh-tool-fs-search`、`dsh-tool-skill`、`dsh-tool-todo`、`dsh-tool-web`、`dsh-tool-workflow` | 按 brief 跨角色加载 |

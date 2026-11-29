@@ -458,26 +458,6 @@
     },
     {
       "source": "_backlog/triggers.md",
-      "target": "notes/archived/2026-10-13-verify-domain-regroup.md",
-      "reason": "2026-11-10 归档批次路径重定向：2026-10-13-verify-domain-regroup 由 notes/implemented/ 移入冻结层，该处引用是归档卡/研究材料的既有出处链（判据与证据仍可复核），登记为历史指针"
-    },
-    {
-      "source": "_backlog/triggers.md",
-      "target": "notes/archived/2026-10-20-test-asset-reassessment.md",
-      "reason": "2026-11-10 归档批次路径重定向：2026-10-20-test-asset-reassessment 由 notes/implemented/ 移入冻结层，该处引用是归档卡/研究材料的既有出处链（判据与证据仍可复核），登记为历史指针"
-    },
-    {
-      "source": "_backlog/triggers.md",
-      "target": "notes/archived/2026-10-20-tests-domain-layout.md",
-      "reason": "2026-11-10 归档批次路径重定向：2026-10-20-tests-domain-layout 由 notes/implemented/ 移入冻结层，该处引用是归档卡/研究材料的既有出处链（判据与证据仍可复核），登记为历史指针"
-    },
-    {
-      "source": "_backlog/triggers.md",
-      "target": "notes/archived/2026-10-27-hygiene-round2-feedback-truth.md",
-      "reason": "2026-11-10 归档批次路径重定向：2026-10-27-hygiene-round2-feedback-truth 由 notes/implemented/ 移入冻结层，该处引用是归档卡/研究材料的既有出处链（判据与证据仍可复核），登记为历史指针"
-    },
-    {
-      "source": "_backlog/triggers.md",
       "target": "notes/archived/2026-10-28-hygiene-round3-feedback-truth.md",
       "reason": "2026-11-10 归档批次路径重定向：2026-10-28-hygiene-round3-feedback-truth 由 notes/implemented/ 移入冻结层，该处引用是归档卡/研究材料的既有出处链（判据与证据仍可复核），登记为历史指针"
     },
@@ -485,11 +465,6 @@
       "source": "_backlog/triggers.md",
       "target": "notes/archived/2026-11-01-plugin-as-product.md",
       "reason": "2026-11-10 归档批次（第二批）路径重定向：2026-11-01-plugin-as-product 已移入冻结层，此处为既有出处链（实现记录/门禁红证/历史叙事），登记为历史指针"
-    },
-    {
-      "source": "_backlog/triggers.md",
-      "target": "notes/archived/2026-11-03-seven-dimension-hygiene-round.md",
-      "reason": "2026-11-10 归档批次路径重定向：2026-11-03-seven-dimension-hygiene-round 由 notes/implemented/ 移入冻结层，该处引用是归档卡/研究材料的既有出处链（判据与证据仍可复核），登记为历史指针"
     },
     {
       "source": ".agents/skills/bumping-vendor-pin/SKILL.md",
@@ -855,11 +830,6 @@
       "source": "_backlog/_archived/settled_issues/2026-11-13-test-strategy-institutionalization.md",
       "target": "notes/archived/2026-11-13-exploratory-bug-wave-postmortem.md",
       "reason": "W3-2 复盘交付指针：本卡执行记录引用本次 79 张探索 BUG 的复盘；归档件为冻结证据，卡为活跃消费者"
-    },
-    {
-      "source": "_backlog/triggers.md",
-      "target": "notes/archived/2026-11-13-e2e-021rc2-retirement.md",
-      "reason": "W3-5 资产退役：活触发条件引用退役 Note；归档件为冻结证据，trigger 为活跃消费者"
     },
     {
       "source": "_backlog/_archived/settled_issues/2026-11-13-test-strategy-institutionalization.md",

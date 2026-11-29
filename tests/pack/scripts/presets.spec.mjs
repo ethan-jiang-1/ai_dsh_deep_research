@@ -116,8 +116,12 @@ test('bundle patch 固定检索底座：web 替换行 = deepseek-search-api 搜�
   //   删 fetchProvider 行 / 改回 deepseek-official → 同一断言红（判别力，不是恒真）。
 });
 
-test('每个研究 preset 的 tool-web 行带 base config（fetch + 60s 搜索 / 45s 抓取预算）', () => {
-  for (const r of RESEARCH_ROLES) {
+test('执行/研究角色 preset 的 tool-web 行带 base config；Lead 禁挂 tool-web、Critic 去偏向化（R1）', () => {
+  const leadYml = readFileSync(join(PRESETS, 'lead.patch.yml'), 'utf8');
+  assert.doesNotMatch(leadYml, /- id: tool-web|@deepseek-ai\/dsh-tool-web/, 'Lead 禁止挂载再口头禁用的 tool-web');
+  const criticYml = readFileSync(join(PRESETS, 'critic.patch.yml'), 'utf8');
+  assert.doesNotMatch(criticYml, /宁可误报也不放过|宁可错杀也不放过|宁可误报/, 'Critic persona 禁止"宁可误报也不放过"式 Judge 偏向政策');
+  for (const r of RESEARCH_ROLES.filter((role) => role !== 'lead')) {
     const yml = readFileSync(join(PRESETS, `${r}.patch.yml`), 'utf8');
     const m = yml.match(/- id: tool-web\n\s*name: '@deepseek-ai\/dsh-tool-web'\n\s*config:\n\s*fetch: true\n\s*searchTimeoutMs: 60000\n\s*fetchTimeoutMs: 45000/);
     assert.ok(m, `${r}: tool-web 行缺 base config（fetch: true / searchTimeoutMs: 60000 / fetchTimeoutMs: 45000——回退两腿预算 28s 必须落在工具预算内）`);

@@ -12,7 +12,7 @@ export const CHECK_OWNERS = ['analyze', 'channel', 'harness', 'repo', 'shared', 
 export const COCKPIT_PARTS = ['lib', 'client', 'shared']
 export const COCKPIT_LIB_DOMAINS = ['run', 'plan', 'events', 'method-library', 'review', 'workspace', 'shared']
 export const CLIENT_SUBS = ['defaults', 'locales', 'method-library', 'research-config', 'research-final', 'research-graph', 'research-status']
-export const PACK_SURFACES = ['contract', 'scripts', 'content', 'startup', 'defaults', 'fetch-fallback']
+export const PACK_SURFACES = ['contract', 'scripts', 'content', 'startup', 'defaults', 'fetch-fallback', 'guards']
 
 /** tests/ 下会被默认回归发现的测试文件（fixtures 另属夹具，不在本判据）。 */
 export function isTestFile(rel) {

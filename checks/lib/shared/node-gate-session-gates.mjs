@@ -9,6 +9,7 @@ import { epochDateOf, toDateStr } from '../gates/schema-scan-core.mjs'
 import { slugInArgs } from '../../../packages/deep-research-pack/src/lib/run/bundle-bind.ts'
 import { askKindOf } from '../../../packages/deep-research-pack/src/lib/events/hitl-fold.ts'
 import { bareBundleSlugOf, bundleDirOf, finalPathOf, finalVersionOf, readableVersionOf } from '../../../packages/deep-research-pack/src/lib/run/final-target.ts'
+import { isHitl2Mention } from '../../../packages/deep-research-pack/src/lib/review/review-readiness.ts'
 import { argsObjectOf } from '../../../packages/deep-research-pack/src/lib/events/journal-wire.ts'
 
 /** 纯日志 reader：.jsonl 直读；.zstd 报线索后按空语料继续（''，判据偏红方向——红必须带线索）。
@@ -431,7 +432,7 @@ function planCardNote(planCards, planCardOver) {
  * 且带「代理模拟」标记）。决策由门③ 的事件链判（D51），记录行只要求在场。
  * @param {string} line
  */
-export const isHitl2Mention = (line) => /HITL2/i.test(line) || (/交付审阅/.test(line) && /代理模拟|hitl-answer/.test(line))
+export { isHitl2Mention }
 
 /**
  * 门③：final/ 版本记账在场 → §Decisions 须含 HITL2 拍板行（从 gateBundle 内联提函数——
@@ -520,8 +521,7 @@ export function presentGate(bundleDir, sessionsRoot, hitl2Rows, readLog = emptyO
     if (versioned.length === 0) {
       return { status: 'RED', detail: 'deliverables/presented 在场，但未指向在场的 final/vN（present 指 final.md 或版本账缺席——不可变快照不成立）' }
     }
-    // 版本配对（D51）：present 必须指向**最新**版本账；v2 在场而只 present v1 = 新版本没有交付见证。
-    // 不再读 §Decisions 行里的 vN（散文不是判据）。
+    // 版本配对（D51）：present 必须指向最新版本账；v2 在场而只 present v1 = 新版本未交付（不读 §Decisions 散文）。
     const newest = Math.max(...finalVersionsIn(join(bundleDir, 'final')))
     const newestPresent = versioned.filter((e) => e.version === newest)
     if (newestPresent.length === 0) {
@@ -536,9 +536,7 @@ export function presentGate(bundleDir, sessionsRoot, hitl2Rows, readLog = emptyO
     }
     // present 的原始路径是绝对路径（vendor 语义）；bundle 外 = 不可移交，拒收且不回显本机路径。
     const label = portableBundlePath(hit.path, bundleDir)
-    if (label === null) {
-      return { status: 'RED', detail: 'deliverables/presented 指向 bundle 外——交付副本必须在 bundle 内（不可移交；先把文件放进 final/ 再 present）' }
-    }
+    if (label === null) return { status: 'RED', detail: 'deliverables/presented 指向 bundle 外——交付副本必须在 bundle 内（不可移交；先把文件放进 final/ 再 present）' }
     return { status: 'PASS', detail: `deliverables/presented 指向 ${label}（callId ${hit.callId ?? '—'}）——绑定会话 + 不可变快照` }
   }
   const inLog = presentInLogs(sessionsRoot, slug, readLog, bundleDir)

@@ -163,7 +163,7 @@ test('tests/pack：根层零平铺；surface 目录的 spec 必须 import 同名
   const SRC = join(PACK, 'src')
   const flat = readdirSync(BASE).filter((n) => n.endsWith('.spec.mjs'))
   assert.deepEqual(flat, [], `tests/pack 根仍平铺 spec：${flat.join(', ')}`)
-  const surfaces = ['content', 'startup', 'defaults', 'fetch-fallback']
+  const surfaces = ['content', 'startup', 'defaults', 'fetch-fallback', 'guards']
   for (const surface of surfaces) {
     const files = readdirSync(join(BASE, surface)).filter((n) => n.endsWith('.spec.mjs'))
     assert.ok(files.length > 0, `tests/pack/${surface}/ 为空`)

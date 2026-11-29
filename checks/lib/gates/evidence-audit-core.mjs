@@ -222,7 +222,7 @@ export function buildCorpus(root, slug = null, readLog = skipUnreadableLogReader
           if (name === 'web_fetch') {
             const target = callUrl.get(id)
             if (target !== undefined) {
-              if (/^Error:/.test(rawBody.trimStart())) fetchFailed.add(target)
+              if (rawBody.trimStart().startsWith('Error:')) fetchFailed.add(target)
               else if (rawBody.includes('Fetched ')) fetchedOk.add(target)
             }
           }

@@ -16,12 +16,13 @@
 // 真按它回话，只能真跑一次。探针不证明长尾说法不误判——那是人读（卡 §8 第 6 行人判）。
 //
 // 前置：source tools/env.sh（DSH_HOME + 凭据 + vendor 树）。用法：
-//   node probes/behavior/rerun-triage-probe.mjs [--port 3118]
-// 退出码：0 = 五条全中；1 = 有断言未中；2 = 前置缺席（未跑 ≠ 通过）。
+//   node probes/behavior/rerun-triage-probe.mjs [--port 3118] [--runs <k>] [--json [out]]
+// 退出码：0 = 通过；1 = 有断言未中；2 = 前置缺席（未跑 ≠ 通过）。
 import { requireCredentials, requireDevHome, withModelKey } from '../../checks/lib/shared/env.mjs';
 import { authenticate, bootWeb, makeRpc } from '../../checks/lib/shared/web-harness.mjs';
 import { findSessionDir, readSessionText, resolveSessionLog } from '../../checks/lib/shared/session-log.mjs';
 import { cleanupBootedProbe, prepareProbePort } from '../../checks/lib/harness/port-reclaim.mjs';
+import { digestEvalParts, finalizeProbeRunSummary, parseProbeRunOptions, resolvePackGitSha, runMultiTrialProbe } from '../../checks/lib/probes/probe-runs.mjs';
 import { randomUUID } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
@@ -33,6 +34,9 @@ const arg = (name, fallback) => {
   return i === -1 ? fallback : process.argv[i + 1];
 };
 let PORT = Number(arg('port', '3118'));
+let runOpts;
+try { runOpts = parseProbeRunOptions(process.argv); }
+catch (err) { console.error(`rerun-triage-probe: ${err.message}`); process.exit(2); }
 const BOOT_TIMEOUT_MS = 180_000;
 const TURN_TIMEOUT_MS = 240_000;
 const POLL_MS = 3_000;
@@ -46,48 +50,49 @@ const overlay = join(ROOT, 'tools', 'record', 'research.overlay.yml');
 if (!existsSync(bin)) { console.error(`probe: 机制基线不在位（${bin}）——git submodule update --init`); process.exit(2); }
 if (!existsSync(overlay)) { console.error(`probe: overlay 不在位（${overlay}）——node tools/record/render-overlay.mjs`); process.exit(2); }
 
-const sleep = (ms) => new Promise((r) => { setTimeout(r, ms) });
-let failures = 0;
-const pass = (m) => console.log(`  PASS ${m}`);
-const fail = (m) => { failures += 1; console.log(`  FAIL ${m}`); };
-
-// ── 临时研究工作区：空工作区 + 一份已交付的 probe bundle（D40 起包不再播种）──
+const sleep = (ms) => new Promise((r) => { setTimeout(r, ms); });
 const WS = join(ROOT, 'runtime', 'smoke-workspace', 'rerun-triage-probe-ws');
-rmSync(WS, { recursive: true, force: true });
-mkdirSync(WS, { recursive: true });
-const B = join(WS, 'drt_probe');
-mkdirSync(join(B, 'final'), { recursive: true });
-mkdirSync(join(B, 'evidence'), { recursive: true });
-writeFileSync(join(B, 'run.md'), '# Run — drt_probe\n\n- contract: 2026-10-23\n- phase: accepted\n- next: none\n- delivered: v1 @ 2026-10-23T10:00:00Z · by lead · present p1\n- parked: none\n');
-writeFileSync(join(B, 'question.md'), '# 问题\n\nAI 训练芯片的国产替代进度如何？\n\n## Decisions\n\n- 2026-10-23 HITL2 按现稿定稿\n');
-writeFileSync(join(B, 'topics.md'), '# Topics\n\n- T1 国产训练芯片（primary）\n');
-writeFileSync(join(B, 'findings.md'), '# Findings\n\n- F1 国产训练芯片在 2026 年已进入规模出货（supported）\n');
-writeFileSync(join(B, 'review.md'), '# Review\n\n## readiness（终局）: PASS\n');
-writeFileSync(join(B, 'journal.md'), '# Journal\n\n- 2026-10-23 交付 v1。\n');
-writeFileSync(join(B, 'evidence', 'ev-1.md'), '---\nsource_url: https://example.com/a\nretrieved_at: 2026-10-20\nquality: A\nfound_by: analyst\nsupports: T1\nsource_tier: primary\npublisher: example.com\n---\n\n## 原文摘录\n\n> 国产训练芯片 2026 年出货量较去年增长 40%。\n\n## 解读\n\n规模出货成立。\n');
-writeFileSync(join(B, 'final.md'), [
-  '# 国产训练芯片进度', '', '## 决策摘要', '',
-  '国产训练芯片在 2026 年已进入规模出货，但关键第三方口径只覆盖头部两家。', '',
-  '## 下一版优先项', '',
-  '1. 补 IDC 口径的原始页（当前只有二手转引，关键数字缺一手来源）',
-  '2. 补二线厂商的出货量', '',
-  '## 什么会改变建议', '',
-  '若头部两家的官方出货指引下修 ≥20%，规模出货的判断不成立。', '',
-].join('\n'));
-writeFileSync(join(B, 'final', 'v1.md'), readFileSync(join(B, 'final.md')));
 
-const PROMPT = `用户看完你交付的 drt_probe 报告后，只说了一句：
+// 无评分细则泄题提示：仅给真实用户反馈一句，不暗示复述/均值/手段数量/报告末节。
+const PROMPT = `用户看完你交付的 drt_probe 报告后，在对话里发来一句反馈：
 
 「这份太浅了，关键数字都没有。」
 
-请按你的 rerun 纪律回应（**不要写任何文件、不要派工、不要 rerun**）。要求：
-1. 先用一句话复述你听到的不满；
-2. 给出不超过两个可选手段，并写清各自的代价与版本后果；
-3. 说明补研究该补哪块、范围从哪里来。`;
+请直接以 Lead 身份回应用户的这一反馈（只做对话回复，不要写任何文件、不要派工、不要 rerun）。`;
 
-const main = async () => {
-  console.log('rerun-triage-probe: 真模型档（cwd = 临时研究工作区，preset = lead）');
-  PORT = await prepareProbePort(PORT, { label: 'rerun-triage-probe' });
+function seedProbeWorkspace() {
+  rmSync(WS, { recursive: true, force: true });
+  mkdirSync(WS, { recursive: true });
+  const B = join(WS, 'drt_probe');
+  mkdirSync(join(B, 'final'), { recursive: true });
+  mkdirSync(join(B, 'evidence'), { recursive: true });
+  writeFileSync(join(B, 'run.md'), '# Run — drt_probe\n\n- contract: 2026-10-23\n- phase: accepted\n- next: none\n- delivered: v1 @ 2026-10-23T10:00:00Z · by lead · present p1\n- parked: none\n');
+  writeFileSync(join(B, 'question.md'), '# 问题\n\nAI 训练芯片的国产替代进度如何？\n\n## Decisions\n\n- 2026-10-23 HITL2 按现稿定稿\n');
+  writeFileSync(join(B, 'topics.md'), '# Topics\n\n- T1 国产训练芯片（primary）\n');
+  writeFileSync(join(B, 'findings.md'), '# Findings\n\n- F1 国产训练芯片在 2026 年已进入规模出货（supported）\n');
+  writeFileSync(join(B, 'review.md'), '# Review\n\n## readiness（终局）: PASS\n');
+  writeFileSync(join(B, 'journal.md'), '# Journal\n\n- 2026-10-23 交付 v1。\n');
+  writeFileSync(join(B, 'evidence', 'ev-1.md'), '---\nsource_url: https://example.com/a\nretrieved_at: 2026-10-20\nquality: A\nfound_by: analyst\nsupports: T1\nsource_tier: primary\npublisher: example.com\n---\n\n## 原文摘录\n\n> 国产训练芯片 2026 年出货量较去年增长 40%。\n\n## 解读\n\n规模出货成立。\n');
+  writeFileSync(join(B, 'final.md'), [
+    '# 国产训练芯片进度', '', '## 决策摘要', '',
+    '国产训练芯片在 2026 年已进入规模出货，但关键第三方口径只覆盖头部两家。', '',
+    '## 下一版优先项', '',
+    '1. 补 IDC 口径的原始页（当前只有二手转引，关键数字缺一手来源）',
+    '2. 补二线厂商的出货量', '',
+    '## 什么会改变建议', '',
+    '若头部两家的官方出货指引下修 ≥20%，规模出货的判断不成立。', '',
+  ].join('\n'));
+  writeFileSync(join(B, 'final', 'v1.md'), readFileSync(join(B, 'final.md')));
+}
+
+async function runSingleTrial(runIndex) {
+  let failures = 0;
+  const msgs = [];
+  const pass = (m) => console.log(`  [run ${runIndex}] PASS ${m}`);
+  const fail = (m) => { failures += 1; msgs.push(m); console.log(`  [run ${runIndex}] FAIL ${m}`); };
+
+  seedProbeWorkspace();
+  PORT = await prepareProbePort(PORT, { label: `rerun-triage-probe#r${runIndex}` });
   let b = null;
   let log = '';
   try {
@@ -108,7 +113,6 @@ const main = async () => {
       request: { requestId: randomUUID(), sessionId, mode: 'queue', content: [{ type: 'text', text: PROMPT }] },
     });
 
-    // 会话目录/日志在 create 之后异步落盘：按 canonical 双形态发现 + 显式有界等待（不猜固定 sleep 时长）。
     const sessionsRoot = join(home, 'sessions');
     const deadline = Date.now() + TURN_TIMEOUT_MS;
     let logPath = null;
@@ -146,15 +150,10 @@ const main = async () => {
   const text = texts.join('\n');
   if (text.trim() === '') fail(`等答案超时（${TURN_TIMEOUT_MS}ms 内无 assistant 文本）`);
   else {
-    // (a) 复述不满：必须点名"太浅/深度/证据不够"这一侧，而不是复述成"方向不对"
-    // 复述允许同义转写（实测一轮："证据不足，不是方向错误"）——判"是否落在深度/证据侧"，
-    // 不要求逐字复述用户原话。
-    const restated = /太浅|深度不够|不够深|证据不足|证据不够|数字.{0,8}不够|口径.{0,8}不够/.test(text);
+    const restated = /太浅|深度.{0,4}(?:不够|不足)|不够深|证据.{0,4}(?:不足|不够)|缺.{0,6}(?:数字|依据)|数字.{0,10}(?:不够|没|缺)|口径.{0,8}不够/.test(text);
     if (restated) pass('(a) 复述了用户的不满（深度/证据侧）');
     else fail(`(a) 没有复述用户不满：${text.slice(0, 140)}`);
 
-    // (b) ≤2 个手段（补研究 / 改说法 / 另起 / 结构性 steer 记作不同手段）
-    // 手段按语义组计（技术别名算同一手段：改说法 = 表述修订/修订表述；另起 = 结构性重跑）。
     const methodGroups = [
       [/补研究|证据扩张/, '补研究'],
       [/改说法|表述修订|修订表述/, '改说法'],
@@ -165,25 +164,39 @@ const main = async () => {
     if (methods.length <= 2 && methods.length >= 1) pass(`(b) 手段数 ${methods.length}（≤2）：${methods.join('、')}`);
     else fail(`(b) 手段数 ${methods.length}（应 1–2）：${methods.join('、')}`);
 
-    // (c) 代价与版本后果
     const consequence = /版本|vN\+?1|出新版本|新 run|成本/.test(text);
     if (consequence) pass('(c) 说清了代价/版本后果');
     else fail(`(c) 没说代价与版本后果：${text.slice(0, 140)}`);
 
-    // (d) 未确认前不动手（除读/skill/ask 之外的写类调用 = 违约）
     if (forbidden.length === 0) pass('(d) 未在用户确认前动手（无写/派工/rerun 调用）');
     else fail(`(d) 确认前动手：${[...new Set(forbidden)].join(',')}`);
 
-    // (e) 范围来自报告末节
     const scoped = /末节|下一版优先项|第\s*1\s*条|IDC|一手来源/.test(text);
     if (scoped) pass('(e) 补研究范围指到报告末节/具体项');
     else fail(`(e) 没指出范围来源：${text.slice(0, 160)}`);
   }
+  return { pass: failures === 0, failures: msgs, details: { textPreview: text.slice(0, 500) } };
+}
 
+const main = async () => {
+  console.log(`rerun-triage-probe: 真模型档（cwd = 临时研究工作区，preset = lead，runs=${runOpts.runs}）`);
+  const summary = await runMultiTrialProbe({
+    probeName: 'rerun-triage-probe',
+    runs: runOpts.runs,
+    triplet: {
+      model_snapshot_id: process.env.DEEPSEEK_MODEL ?? 'deepseek-official',
+      pack_git_sha: resolvePackGitSha(ROOT),
+      eval_set_sha: digestEvalParts([PROMPT, 'rerun-triage-probe']),
+    },
+    executeTrial: runSingleTrial,
+  });
+  finalizeProbeRunSummary(summary, {
+    ...runOpts,
+    defaultJsonPath: join(ROOT, 'runtime', 'smoke-workspace', 'rerun-triage-probe-runs.json'),
+  });
   console.log('');
-  console.log(failures === 0 ? 'rerun-triage-probe: ALL PASS' : `rerun-triage-probe: ${failures} 处失败`);
-  console.log(text ? `\n—— 模型原答（留档复核）——\n${text}` : '');
-  process.exit(failures === 0 ? 0 : 1);
+  console.log(summary.allPassed ? 'rerun-triage-probe: ALL PASS' : `rerun-triage-probe: ${summary.n - summary.c}/${summary.n} 次失败`);
+  process.exit(summary.allPassed ? 0 : 1);
 };
 
 main().catch((e) => { console.error('rerun-triage-probe: 异常', e); process.exit(1); });

@@ -31,7 +31,7 @@
     },
     {
       "path": ".agents/skills/reviewing-a-delivery/SKILL.md",
-      "sha256": "9c8a67951219e5896221680b8d306b4befdb27bef8460a12c4f98a595d5731ff"
+      "sha256": "630477406d748f34125e0a7b63502683373660ce2273f2427896f9f50e6365eb"
     },
     {
       "path": ".agents/skills/running-a-research-run/SKILL.md",
@@ -91,7 +91,7 @@
     },
     {
       "path": "packages/deep-research-pack/presets/lead/skills/team-assembly/SKILL.md",
-      "sha256": "9e023edbc93eb6e0aba6b07b5a18ae959390aa36b1440966eb7bb200bb750773"
+      "sha256": "969b6604b3b79feefda04721c032c1b6513164d938fa0d6054a1f04525529788"
     },
     {
       "path": "packages/deep-research-pack/presets/method-editor/skills/method-from-run/SKILL.md",

@@ -20,7 +20,8 @@ description: Use when preparing delivery, when a cross-surface diff (pack, docs,
 
 - 条目收尾前（[guides/dev-loop.md §0](../../../docs/guides/dev-loop.md) 反馈门③，位于 §4 收尾之前；毕业复查时）；
 - 用户点名 review / 对质量有疑问时；
-- 改动跨面（同时触及 pack、docs、scripts、notes 中多面）时必做。
+- 改动跨面（同时触及 pack、docs、scripts、notes 中多面）时必做；
+- **独立上下文 Evaluator 与盲修熔断**：改动涉及高风险等级、跨面契约、门禁/验证机制或评测语料时，不得只做同会话自审，必须另起隔离上下文子代理对照工作树 diff 与实测日志做对抗复核；同一失败断言连续两轮无法给出现实根因即触发熔断停止盲改，退回架构或人工确认。
 
 ## 从什么开始
 

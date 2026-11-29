@@ -24,11 +24,11 @@
 - **正文永不修改**：不重排版、不更新事实、不补链接、不删除。
 - 搬移时唯一的机械编辑 = 在 `> 状态：implemented` 行下插一行 `> 归档：<日期>`。
 - **不检修档案的出链**；活跃文本指向此层的链接在搬移时重定向，或登记为历史指针
-  （[scripts/archived-note-pointers.json](../../scripts/archived-note-pointers.json)）。
+  （[checks/archived-note-pointers.json](../../checks/archived-note-pointers.json)）。
   边界：搬移当时因路径变更产生的出链重定向（仅改相对路径、不动任何内容）属于归档变更
   本身，不算检修；此后冻结。
-  已知限制：`md-links` 仍扫 archived 的 tracked `.md`；目标移位导致红时，按
-  [writing-a-gate](../../.agents/skills/writing-a-gate/SKILL.md) 走门禁侧处置，不回改档案。
+  `md-links` 与 `md-anchors` 已免扫 `notes/archived/*.md` 出链（本页 `README.md` 目录宪章除外），
+  不因活面重排或改标题逼改冻结历史；活面指向本层的入链仍由 `archived-note-pointer` 把守。
 - 复活 = 写**新** Note 引用快照，档案本体不动。
 
 ## 阅读契约

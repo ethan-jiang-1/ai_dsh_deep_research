@@ -160,7 +160,7 @@ if (prompt) {
  */
 async function closingRowForPending(sid) {
   try {
-    const { readSessionEvents, resolveSessionLog, researchWorkspaceGroup } = await import('../../checks/lib/shared/session-log.mjs')
+    const { readSessionEvents, researchWorkspaceGroup } = await import('../../checks/lib/shared/session-log.mjs')
     const { foldHitlPending } = await import('../../packages/deep-research-pack/src/lib/events/hitl-fold.ts')
     const { parseAskQuestions } = await import('../../checks/lib/channel/ask-drive.mjs')
     const { isDeliveryReviewCard } = await import('../../checks/lib/channel/ask-drive.mjs')

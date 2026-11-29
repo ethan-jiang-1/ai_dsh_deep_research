@@ -18,7 +18,7 @@ import { authenticate, bootWeb, makeRpc } from '../lib/shared/web-harness.mjs';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { join, resolve, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { presetRoles, researchRoles, workerPresets } from '../lib/shared/roles.mjs';
+import { presetRoles, workerPresets } from '../lib/shared/roles.mjs';
 import { reclaimPort } from '../lib/harness/port-reclaim.mjs';
 import { assertVendorArtifacts, ARTIFACT_REMEDY } from '../lib/harness/vendor-artifacts.mjs';
 
@@ -28,7 +28,6 @@ const PRESETS = join(PACK, 'presets');
 // 角色清单事实源 = 盘上 presets/ 目录（§3.2；硬编码清单被 verify role-list-sync 咬）
 const ROLES = presetRoles(ROOT);
 const WORKERS = workerPresets(ROOT);
-const RESEARCH_ROLES = researchRoles(ROOT);
 const OVERLAY = join(ROOT, 'tools', 'record', 'research.overlay.yml');
 
 const arg = (name, fallback) => {
@@ -102,8 +101,8 @@ step(existsSync(bin), `env: 机制基线源码在位（${bin}）`, '检查 DSH_S
 const roleSkills = (role) => readdirSync(join(PRESETS, role, 'skills'), { withFileTypes: true })
   .filter((e) => e.isDirectory()).map((e) => e.name).sort();
 const unionSkills = (roles) => [...new Set(roles.flatMap((role) => roleSkills(role)))].sort();
-// D47：Lead 是协调面，挂全部研究角色的技能目录；teammate composeFrom Lead 后可用 skill 加载角色方法论。
-const LEAD_SKILLS = unionSkills(RESEARCH_ROLES);
+// Lead 在 R1 瘦身后只挂载自身技能目录（roles via subagent/worker 按需加载）。
+const LEAD_SKILLS = roleSkills('lead');
 // worker profile 的技能目录从 worker patch 的 customSkillDirs 现取，避免在脚本里再抄一份角色清单。
 const workerSkillRoles = (id) => {
   const raw = readFileSync(join(PACK, 'workers', `${id}.patch.yml`), 'utf8');
@@ -195,13 +194,11 @@ try {
     });
   }
 
-  // ③ skills：Lead 挂角色技能目录（D47 协调面）；研究角色保持硬隔离；worker 挂自己的角色技能子集。
+  // ③ skills：研究角色各自只看见自己的 skills；worker 挂自己的角色技能子集。
   for (const id of [...ROLES, ...WORKERS]) {
-    const label = id === 'lead'
-      ? 'Lead 看见 lead+角色 skills（D47 协调面）'
-      : WORKERS.includes(id)
-        ? `${id} 看见角色 skills（D47 worker）`
-        : `${id} 只看见自己的 skills`;
+    const label = WORKERS.includes(id)
+      ? `${id} 看见角色 skills（D47 worker）`
+      : `${id} 只看见自己的 skills`;
     await check(label, async () => {
       const sessionId = sessionIds.get(id);
       if (sessionId === undefined) throw new Error('没有会话 id（上一步未通过）');

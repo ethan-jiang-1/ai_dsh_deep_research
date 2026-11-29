@@ -80,6 +80,7 @@
 | [reference/cockpit-registry.generated.md](./reference/cockpit-registry.generated.md) | 驾驶舱注册表（生成）：`src/{client,lib}/` 模块清单 |
 | [reference/gates-ledger.generated.md](./reference/gates-ledger.generated.md) | 门禁台账（生成）：L0 门禁域归属、摘要与覆盖 |
 | [reference/discipline-matrix.md](./reference/discipline-matrix.md) | 纪律全量矩阵：逐源三态表与重审清单 |
+| [reference/escape-rate-ledger.md](./reference/escape-rate-ledger.md) | 月度逃逸率台账（带提交分母与归因） |
 | [reference/external.md](./reference/external.md) | 外部材料：仓外参考仓钉版与吸收落点 |
 | [reference/alignment-ledger.json](./reference/alignment-ledger.json) | 对齐台账（机读）：`vendor/dsh` 源面逐项对账 |
 | [_backlog/](../_backlog/README.md) · [snapshots/](../snapshots/README.md) | 探索池与场景回放金样 |

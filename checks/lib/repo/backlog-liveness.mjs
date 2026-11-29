@@ -26,7 +26,7 @@ function metadata(text) {
   for (const line of block.split('\n')) {
     if (!line.trim() || /^\s*#/.test(line)) continue;
     const m = /^([A-Za-z][\w-]*):[ \t]*(.*?)[ \t]*$/.exec(line);
-    if (!m || fields.has(m[1]) || /^[|>{\[]/.test(m[2])) return { error: 'frontmatter must be a unique flat scalar mapping' };
+    if (!m || fields.has(m[1]) || /^[|>{[]/.test(m[2])) return { error: 'frontmatter must be a unique flat scalar mapping' };
     const value = m[2];
     if (/^["']/.test(value) && (value.length < 2 || value.at(-1) !== value[0])) return { error: 'unclosed scalar quote' };
     fields.set(m[1], value.replace(/^(["'])([\s\S]*)\1$/, '$2'));

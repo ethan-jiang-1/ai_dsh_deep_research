@@ -26,7 +26,6 @@ import { join } from 'node:path';
 import { PACK, loadPreset, loadWorker, presetRoles, rowById, skillsOf, workerPresets } from '../preset-helpers.mjs';
 
 const ROLES = presetRoles();
-const RESEARCH_ROLES = ROLES.filter((role) => role !== 'method-editor');
 const WORKER_IDS = workerPresets();
 const ROLE_SET = new Set([...ROLES, ...WORKER_IDS]);
 const MANUAL = readFileSync(join(PACK, 'content', 'manual.md'), 'utf8');
@@ -38,17 +37,15 @@ const WORKER_PERSONAS = workerPresets().map((id) => ({
 const escapeRegExp = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const mentioned = (text, name) => new RegExp(`\\b${escapeRegExp(name)}\\b`).test(text);
 
-test('每个 preset 恰有一条 skill-filesystem；Lead 例外可装角色技能目录（D47）', () => {
+test('每个 preset 恰有一条 skill-filesystem，且只挂载本角色 presets/<role>/skills', () => {
   for (const role of ROLES) {
     const preset = loadPreset(role);
     const rows = preset.rows.filter((row) => row.id === 'skill-filesystem');
     assert.equal(rows.length, 1, `${role}: skill-filesystem 行必须恰有一条（当前 ${rows.length}）`);
     const dirs = rows[0]?.config?.customSkillDirs;
-    assert.ok(Array.isArray(dirs) && dirs.length >= 1, `${role}: customSkillDirs 必须至少有一个目录`);
+    assert.ok(Array.isArray(dirs) && dirs.length === 1, `${role}: customSkillDirs 必须只保留本角色目录`);
     const roots = [...new Set(dirs.flatMap((d) => [...String(d).matchAll(/presets\/[a-z0-9-]+\/skills/g)].map((match) => match[0])))].sort();
-    const expected = role === 'lead'
-      ? RESEARCH_ROLES.map((r) => `presets/${r}/skills`).sort()
-      : [`presets/${role}/skills`];
+    const expected = [`presets/${role}/skills`];
     assert.deepEqual(roots, expected,
       `${role}: skill 根不符合合同（实际：${roots.join(', ') || '（无）'}）`);
   }

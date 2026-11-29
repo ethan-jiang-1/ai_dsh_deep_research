@@ -3,7 +3,7 @@
 // 从 2026-10-27 卫生轮前的单文件 verify.mjs 原样切出（判据与文案逐字未改）；共享助手住
 // ../context.mjs。改本域门禁只需读本文件——域切分 = docs/testing.md §L0 表的 A–F 分组。
 
-import { readFileSync, readdirSync, existsSync, lstatSync, readlinkSync } from 'node:fs';
+import { readFileSync, readdirSync, existsSync, readlinkSync } from 'node:fs';
 import { join, relative, sep, dirname } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { backlogLivenessProblems } from '../../lib/repo/backlog-liveness.mjs';
@@ -11,26 +11,12 @@ import { parseStagedChanges, stagedChangePairingProblems } from '../../lib/repo/
 import { isTestFile, placementIssues } from '../../lib/repo/test-placement.mjs';
 import { commandPathsAnywhere, scanCiCommands, scanDocument } from '../../lib/repo/doc-surface.mjs';
 import { gatesLedgerProblems } from '../../lib/repo/docs-reference.mjs';
+import { WIDE_SUPPRESS_EXT_RE, scanWideSuppressions } from '../../lib/repo/wide-suppress.mjs';
 import { missingProbeFields, renderProbeIndex, scanProbeEntries } from '../../lib/shared/probe-index.mjs';
 import { ROOT, gates, fail, note, walk, gitOnce, trackedFiles } from '../context.mjs';
 
 export function runF() {
-// ── claude-symlink（CLAUDE.md 必须是指向 AGENTS.md 的 symlink）──
-{
-  const gate = 'claude-symlink';
-  // 两条 symlink（vendor 同构）：根 CLAUDE.md → AGENTS.md；.claude/skills → ../.agents/skills
-  // （后者让 Claude 系 harness 发现与 DSH 同一批开发技能——上游 .claude/ 只此一件）。
-  const pairs = [['CLAUDE.md', 'AGENTS.md'], [join('.claude', 'skills'), join('..', '.agents', 'skills')]];
-  if (!existsSync(join(ROOT, 'AGENTS.md'))) fail(gate, 'AGENTS.md 不存在');
-  for (const [rel, want] of pairs) {
-    const p = join(ROOT, rel);
-    if (!existsSync(p)) { fail(gate, `${rel} 不存在（应为 → ${want} 的 symlink）`); continue; }
-    if (!lstatSync(p).isSymbolicLink()) { fail(gate, `${rel} 不是 symlink（应为 → ${want}）`); continue; }
-    if (readlinkSync(p) !== want) fail(gate, `${rel} 指向 ${readlinkSync(p)}（应为 ${want}）`);
-  }
-}
-
-// ── secrets-untracked（tracked 清单零敏感/残留物；gitignore 不作用于已跟踪文件）──
+// ── secrets-untracked（tracked 清单零敏感/残留物 + 禁建 .claude/ / CLAUDE.md；gitignore 不作用于已跟踪文件）──
 {
   const gate = 'secrets-untracked';
   const r = gitOnce(['ls-files']);
@@ -46,18 +32,19 @@ export function runF() {
       || /(^|\/)node_modules\//.test(f)
       || /(^|\/)\.pnpm-store\//.test(f)
       || /(^|\/)\.(vscode|idea|cursor)\//.test(f)
-      || /(^|\/)\.claude\/settings\.local\.json$/.test(f)
+      || /(^|\/)\.claude(\/|$)/.test(f)
+      || /(^|\/)CLAUDE(?:\.local)?\.md$/.test(f)
       || /(^|\/)\.tmp[^/]*\//.test(f)
       || /(^|\/)_tmp\//.test(f)
       || /(^|\/)coverage\//.test(f)
       || /(^|\/)\.cache\//.test(f)
       || /(^|\/)(Thumbs\.db|Desktop\.ini)$/.test(f)
       || /\.(swp|swo)$/.test(f)
-      || /\.local$/.test(f)
-      || /^packages\/deep-research-pack\/lib\//.test(f)
-      || /\.tgz$/.test(f)
+      || f.endsWith('.local')
+      || f.startsWith('packages/deep-research-pack/lib/')
+      || f.endsWith('.tgz')
       || /\.log$/i.test(f)
-      || /\.DS_Store$/.test(f));
+      || f.endsWith('.DS_Store'));
     for (const f of bad) fail(gate, `敏感/残留物已被 tracked：${f}（gitignore 管不住已跟踪文件，须 git rm --cached）`);
   }
 }
@@ -357,7 +344,7 @@ export function runF() {
   for (const k of Object.keys(env)) if (k.startsWith('GIT_')) delete env[k];
   const r = spawnSync('git', ['config', 'core.hooksPath'], { cwd: ROOT, encoding: 'utf8', env });
   const v = (r.stdout || '').trim().replace(/\/+$/, '');
-  if (r.status !== 0 || !v || !/tools\/hooks$/.test(v.replace(/\\/g, '/')))
+  if (r.status !== 0 || !v || !v.replace(/\\/g, '/').endsWith('tools/hooks'))
     fail(gate, `pre-commit 门禁未激活（core.hooksPath = ${v || '未设置'}）——本仓提交纪律 = 红灯拦 commit，未激活 = 裸奔；修正 = source tools/env.sh（幂等 git config core.hooksPath tools/hooks）`);
 }
 // ── dev-parity（dev 通道 = 用户路径的同机制子集，差异有界且登记）──
@@ -473,5 +460,29 @@ export function runF() {
     }
   }
   if (ci < 15) fail(gate, `防空语料：只解析到 ${ci} 条 CI run 路径（过少 = 扫描面被收窄）`);
+}
+
+// ── no-wide-suppress（零文件级/宽抑制注释：禁 /* eslint-disable / /* oxlint-disable / @ts-nocheck / @ts-ignore —— R0）──
+// 为什么：文件级禁用或无规则抑制会悄无声息废掉整页静检；极少数必须豁免场景只允许具名规则的 next-line/line 注释。
+// 核心 = checks/lib/repo/wide-suppress.mjs（仅扫真实 JS/TS 词法注释，不误咬字符串/正则）；防空语料 = 零源文件即红。
+{
+  const gate = 'no-wide-suppress';
+  const files = trackedFiles({
+    gate,
+    exclude: (f) => !WIDE_SUPPRESS_EXT_RE.test(f)
+      || f.startsWith('vendor/')
+      || f.startsWith('tests/fixtures/')
+      || f.startsWith('snapshots/')
+      || f.startsWith('research-workspace/')
+      || f.startsWith('packages/deep-research-pack/lib/'),
+    emptyMsg: '防空语料：no-wide-suppress 未扫到任何 JS/TS 源文件——覆盖面失效',
+  });
+  if (files) {
+    for (const { rel, text } of files) {
+      for (const hit of scanWideSuppressions(text)) {
+        fail(gate, `${rel}:${hit.line} 发现宽抑制注释（${hit.reason}）——修复问题或改用带原因的具名规则单行抑制`);
+      }
+    }
+  }
 }
 }

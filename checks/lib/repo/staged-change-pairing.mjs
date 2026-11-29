@@ -98,7 +98,7 @@ export function stagedChangePairingProblems({ staged, read, exists, readHead }) 
     return []
   }
   const hasPriorLandedInHead = (entry) => {
-    if (!/^R/.test(entry.status) || entry.paths.length < 2 || readHead === undefined) return false
+    if (!entry.status.startsWith('R') || entry.paths.length < 2 || readHead === undefined) return false
     const prev = entry.paths[0]
     if (prev === undefined || !/^_backlog\/bugs\/BUG-\d{3}-.+\.md$/.test(prev)) return false
     const headText = readHead(prev)

@@ -29,13 +29,13 @@
 - **定义**：仓库结构、文件卫生、preset 声明完整性、vendor 铁律与静态契约等机械可查的不变量。
 - **最小真检查（fresh clone 可跑）**：`pnpm verify`（= `node checks/verify/verify.mjs`，含 `pack-lint`）+ `pnpm test`（默认回归，含 `.mjs` `checkJs` 与领域语义扫描）——两件均 keyless、无 vendor 构建产物。
 - **加跑面**：
-  - `pnpm lint`（standalone oxlint 检查 pack `src/`）与 `pnpm test:vendor`（vendor 源码契约，fresh clone 可跑）；
-  - `pnpm typecheck`（pack 双半类型面 + `tsconfig.scripts.json` 脚本域；pack 半需要 vendor 构建产物）；
+  - `pnpm lint`（standalone oxlint 检查 pack `src/`、`checks/` 与 `tools/`，并严禁无用禁用指令）、`pnpm test:silent`（单行绿灯与防空跑包装）与 `pnpm test:vendor`（vendor 源码契约，fresh clone 可跑）；
+  - `pnpm typecheck`（pack 双半类型面 + `tsconfig.scripts.json` 脚本域；pack 半需要 vendor 构建产物，Push CI 与 nightly 均执行）；
   - 改门禁时可 `--only=<gate[,gate]>` 并跑 `node checks/smoke/gates.e2e.mjs --gate=<name>`（收尾仍须全量）；
   - 改驾驶舱（client 面，[D18](./decisions.md#d18)）默认回归由 `pnpm test` 内的 DSH 生产原语装配层（`browser-plugin.spec.mjs` 挂真 `Context`/`SlotRegistry`/`LocaleRuntime`/`SidebarRightTabRegistry` 验 HMR-safety 与服务重载；`cockpit-truth-matrix.spec.mjs` 覆 S1–S29 + 交付态坏回执矩阵）秒级覆盖；真浏览器薄装配层加跑 `node --import tsx/esm checks/smoke/client-load.entry.mjs`（CI 加 `--seed tests/fixtures/client-load-home`；失败留 `runtime/smoke-workspace/client-load-*`；无交付目标 = exit 2 SKIP，主机不健康 = exit 2 NOT-RUN，未跑 ≠ 通过；所有浏览器入口均须接入 DSH `pageerror` 零异常守卫，由 `test-lanes` 把守），改英文主 tab 宽度布局再跑 `cockpit-locale.entry`（路由正本 = [guides/dev-loop.md §2](./guides/dev-loop.md)）。
 - **门禁自动台账与反证口径**：全量门禁与自测覆盖自动生成于 [reference/gates-ledger.generated.md](./reference/gates-ledger.generated.md)（由 `gate-ledger-sync` 对账）。常驻反证 = [gates-cases.mjs](../checks/lib/harness/gates-cases.mjs) 的 `CASES`；结构性不适门禁列于 `NO_CASE_GATES`，由 `tests/checks/harness/verify-gates.test.mjs` 反向对账。
 - **契约回归索引（`pnpm test` 守卫族，全量映射见 [tests/INDEX.generated.md](../tests/INDEX.generated.md)）**：
-  - **文档与台账**：`decisions-now`、`docs-consistency`、`docs-reference`、`navigability-contract`、`readme-manual-commands`、`release-copies`、`install-copies`；
+  - **文档与台账**：`decisions-now`、`docs-consistency`、`docs-reference`、`navigability-contract`、`readme-manual-commands`、`install-copies`；
   - **run 与数据面**：`run-bundle-charter`、`schema-scan`、`verdict-audit`、`findings-contract`、`review-contract`、`protocol-core`、`data-plane-invariants`；
   - **pack 与内容**：`content-injection`、`template-contract`、`content-disclosure`、`presets-wiring`、`content-coverage`、`role-consumer-matrix`、`host-projection-plugin`、`bundle-composition.vendor`、`skill-parser-contract`；
   - **驾驶舱与客户端**：`client-surface`、`client-file-size`、`client-effect-return`、`no-unused-code`、`browser-plugin`、`cockpit-truth-matrix`、`tabs-fault-matrix`、`run-property`、`plan-mdast`；
@@ -188,6 +188,18 @@
 3. **薄装配边界（慢资产唯一准入理由）**：`checks/smoke/*.entry.mjs` / `*.e2e.mjs` 只保留**进程内绝对不可观测**的三类物理边界：① 真实浏览器 CSS 几何布局与字体排版（如 `scrollWidth > clientWidth`）；② 真实构建产物 externals/打包连线与真实 HTTP/SSE/RPC 进程装配；③ 真实干净室安装（tarball / profile / CLI）与真模型行为。所有启 Chromium 的入口必须接入 DSH `pageerror` 零异常守卫（由 `test-lanes` 机械把守）。
 4. **下沉即退役（零快慢双留）**：慢速 smoke 的 `uniqueClaim` 一旦被 `tests/` 进程内资产完整吸收，**同 diff 删除旧慢脚本**，在 [test-path-redirects.json](../checks/test-path-redirects.json) 登记搬家路径并重指 `guard-ledger`（归档缺陷卡的 `guard.path` 经重定向账本解析存活，无需篡改历史归档卡）。
 5. **反弱化与反目标掩盖**：严禁用 `.skip` / `.only` / `.todo`（`test-lanes` 机械封禁）、放宽断言、加固定 sleep/retry 或仅凭「能走通/截图看着像」（Goal-Oriented Masking）制造假绿；探索与回归必须覆盖「正常主路径 × 伴随工件故障」的交叉态。
+
+### 2.5 Agent 本体评测、Judge 校准与规则代谢宪章（D61）
+
+<a id="agent-eval-and-metabolism-charter"></a>
+
+面向模型能力边界演进与控制面防膨胀（对应 [D61](./decisions.md#d61) · [评估指标 Note](../notes/implemented/2026-11-29-agent-eval-and-harness-evolution.md)），除 L0–L4 分层外追加五条常驻铁律：
+
+1. **DSH 工具流水线硬边界优先于散文**：强约束（角色越权写禁区、`present` 交付前置、写后结构纠偏）优先随 npm 包落在 DSH `ctx.tools.guard` / 'tools/post-execute'（[`packages/deep-research-pack/src/guards/`](../packages/deep-research-pack/src/guards/index.ts)），并经 Git [`tools/hooks/pre-commit`](../tools/hooks/pre-commit) 写边界守卫与 [`.github/CODEOWNERS`](../.github/CODEOWNERS) 兜底；每落一条硬边界，同 diff 清理对应重复散文与矛盾工具挂载。
+2. **多轮统计、`Mb = 0` 与首试穿透**：发版/换代档的行为探针以 `--runs` 输出无偏 `pass@k` / `pass^k` 与版本三元组（`model_snapshot_id` + `pack_git_sha` + `eval_set_sha`）；多角色执行探针必须显式断言无关文件零附带损伤（`Mb = 0`）；轨迹诊断并列拆报 `first-attempt` 成功率，穿透 Retry-Masking。
+3. **Judge 校准与防抵消漂移**：生产 Critic 不在提示词挂载误报偏好；对照 [埋雷校准集](../tests/fixtures/critic-calibration/README.md) 与 [judge-calibration](../checks/lib/probes/judge-calibration.mjs) 拆报 `TPR`、`TNR`、`leniency` 与 `Youden J`，联合门控 `|ΔJ|` / `|ΔTPR|` / `|ΔTNR|`，堵住双侧反向抵消。
+4. **独立上下文复核与连续两次盲修熔断**：触及跨面架构、验证入口、宪章或评测语料时，交付审查须由[独立上下文子代理](../.agents/skills/reviewing-a-delivery/SKILL.md)执行；同一断言连续两轮未取得清晰根因归因即触发盲修熔断，停手复核架构而不是继续碰运气试错。
+5. **周期减法代谢与带分母逃逸率**：定期按 DSH `dsh-find-simplifications` 对 `self-referential` 用例与冗余静态检查执行减法代谢（详情归 [guide/dev-loop](./guides/dev-loop.md) 与 [逃逸率台账](./reference/escape-rate-ledger.md)）；任何缺陷复盘或长期趋势统计必须显式列出窗口提交/运行分母，严禁只报绝对故障计数。
 
 #### DSH 原生测试武器库（5 类现成武器，覆盖 `vendor/dsh/packages/test-support/` 全家桶，零新依赖）
 

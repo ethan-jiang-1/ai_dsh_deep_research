@@ -53,7 +53,7 @@ export function strategyOf(input) {
       },
       replan: version > 1 ? 'back-edge' : 'fixed',
     },
-    gates: { ...(protocol.gates ?? {}) },
+    gates: { ...protocol.gates },
     budget: {
       nodesMax: protocol.effort?.nodes_max ?? null,
       cellsMax: protocol.effort?.cells_max ?? null,

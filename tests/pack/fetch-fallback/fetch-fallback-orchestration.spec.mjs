@@ -197,12 +197,14 @@ test('单源对账：provider id / 行名 / 预算在 YAML 与代码间一致（
   assert.ok(Number.isFinite(total) && Number.isFinite(local), '回退行必须有可解析的两腿预算');
   assert.ok(local < total, '本地腿预算必须小于总预算');
 
-  for (const role of researchRoles(ROOT)) {
+  for (const role of researchRoles(ROOT).filter((r) => r !== 'lead')) {
     const preset = readFileSync(join(PACK, 'presets', `${role}.patch.yml`), 'utf8');
     const toolBudget = Number(/fetchTimeoutMs:\s*(\d+)/.exec(preset)?.[1]);
     assert.ok(Number.isFinite(toolBudget), `${role}: tool-web 缺 fetchTimeoutMs`);
     assert.ok(toolBudget > total, `${role}: 工具预算 ${toolBudget} 必须大于回退两腿总预算 ${total}`);
   }
+  const leadPreset = readFileSync(join(PACK, 'presets', 'lead.patch.yml'), 'utf8');
+  assert.doesNotMatch(leadPreset, /- id: tool-web/, 'Lead 刻意不挂 tool-web（不代跑搜索）');
 });
 
 test('原生运行留痕：剥除 URL query/userinfo，覆盖回退成功/跳过/双腿失败分支', async () => {
