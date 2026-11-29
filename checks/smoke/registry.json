@@ -45,28 +45,6 @@
     "sunset": "当 client-load 能造活挂起且 hitl-provenance 覆盖 UI 面时退役",
     "lane": "entry"
   },
-  "client-load-config.support.mjs": {
-    "tier": "dev-only",
-    "reason": "client-load 的研究配置相位支援件，无独立 CI 入口",
-    "cost": "medium",
-    "uniqueClaim": "client-load 研究配置相位支援件（无独立 CI 入口）",
-    "oracle": [
-      "none: 支援件；相位断言在 client-load 主壳，无独立判据核"
-    ],
-    "sunset": "并入 client-load 主模块后退役",
-    "lane": "support"
-  },
-  "client-load-final.support.mjs": {
-    "tier": "dev-only",
-    "reason": "client-load 的终稿相位支援件，无独立 CI 入口",
-    "cost": "medium",
-    "uniqueClaim": "client-load 终稿相位支援件（无独立 CI 入口）",
-    "oracle": [
-      "none: 支援件；终稿相位断言在 client-load 主壳，无独立判据核"
-    ],
-    "sunset": "并入 client-load 主模块后退役",
-    "lane": "support"
-  },
   "client-load-reference.support.mjs": {
     "tier": "dev-only",
     "reason": "client-load 的磁盘参考选择支援件，无独立 CI 入口",
@@ -92,12 +70,15 @@
   "client-load.entry.mjs": {
     "tier": "nightly",
     "cost": "slow",
-    "uniqueClaim": "真浏览器驾驶舱装配/页签/渐进面/磁盘真值对账",
+    "uniqueClaim": "驾驶舱真浏览器薄装配冒烟：lib/client.js 实载、角色选择器、Host 投影标、真 CSS 轨道/滚动口/480px 窄屏几何、/research-defaults 写盘往返与零 pageerror",
     "oracle": [
+      "tests/cockpit/client/browser-plugin.spec.mjs",
+      "tests/cockpit/client/cockpit-truth-matrix.spec.mjs",
+      "tests/cockpit/client/remote-stream-cockpit.spec.mjs",
       "tests/run/harness/client-load-select.spec.mjs",
       "tests/run/harness/host-health.spec.mjs"
     ],
-    "sunset": "当 snapshot/preset 的 keyless 档能覆盖装配面时退役",
+    "sunset": "当 DSH 提供真浏览器组件几何测试层并覆盖 lib/client.js 装配时退役",
     "lane": "entry",
     "args": [
       "--seed",

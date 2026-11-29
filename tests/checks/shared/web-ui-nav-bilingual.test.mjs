@@ -85,7 +85,7 @@ test('client-load 主件与全部 support 件的 chrome locator 不得单语（B
   const files = readdirSync(SMOKE_DIR)
     .filter((name) => /^client-load(?:\.entry|-.*\.support)\.mjs$/.test(name))
     .sort()
-  assert.ok(files.length >= 5, '防空语料：client-load 主件+support 件少于 5 个')
+  assert.ok(files.length >= 3, '防空语料：client-load 主件+support 件少于 3 个')
   const offenders = []
   for (const file of files) {
     offenders.push(...collectMonolingualLocators(file, readFileSync(join(SMOKE_DIR, file), 'utf8')))

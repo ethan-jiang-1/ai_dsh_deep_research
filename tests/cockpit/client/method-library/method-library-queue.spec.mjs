@@ -186,8 +186,12 @@ test('BUG-480 未启动访谈手改表单 >1000ms 零 sendCoach；访谈 uncerta
     t.mock.timers.enable({ apis: ['setTimeout'] })
     fireEvent.change(container.querySelector('[data-field="source"] textarea'), { target: { value: 'updated-source' } })
     fireEvent.click(buttonWithText(container, tr('save')))
-    // 先放行 save() 内的 pre-write readLibrary + hash 微任务进入 sending=true，再推进 1050ms 防抖窗
-    for (let i = 0; i < 6; i += 1) await act(async () => { await Promise.resolve() })
+    // 等 save() 内的 pre-write readLibrary + SHA-256 真进入 sendCoach（holdSave 就位 → sending=true），
+    // 用 setImmediate 让出事件循环而不动被 mock 的 setTimeout，再推进 1050ms 防抖窗。
+    for (let i = 0; i < 100 && holdSave === null; i += 1) {
+      await act(async () => { await new Promise((resolve) => setImmediate(resolve)) })
+    }
+    assert.ok(holdSave !== null, 'save() 必须已进入 sendCoach 写盘挂起态')
     await act(async () => { t.mock.timers.tick(1050); await Promise.resolve() })
     t.mock.timers.reset()
     await flushUi(act)

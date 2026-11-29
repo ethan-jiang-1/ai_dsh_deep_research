@@ -3565,6 +3565,16 @@
       "from": "packages/deep-research-pack/src/client/research-config/LegacyManagementPane.tsx",
       "to": "packages/deep-research-pack/src/client/ResearchConfigTab.tsx",
       "reason": "2026-11-28 R0 收口：退役 COMPACT=false 旧四区管理回滚分支，管理入口统一收敛至全局 ResearchHubPanel"
+    },
+    {
+      "from": "checks/smoke/client-load-config.support.mjs",
+      "to": "checks/smoke/client-load.entry.mjs",
+      "reason": "2026-11-29 D60 第二轮瘦身：client-load.entry 瘦身为 ≤550 行薄装配冒烟，配置与项目默认真写盘往返并入主入口，逻辑归进程内 spec"
+    },
+    {
+      "from": "checks/smoke/client-load-final.support.mjs",
+      "to": "checks/smoke/client-load.entry.mjs",
+      "reason": "2026-11-29 D60 第二轮瘦身：终稿逻辑/坏回执下沉至 cockpit-truth-matrix.spec 与 remote-stream-cockpit.spec，真 CSS 滚动口与全屏精读台并入薄 client-load.entry"
     }
   ]
 }
