@@ -11,7 +11,13 @@
 //   ③空表守卫删除（防空语料）→ 用例「空按钮表」红。
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { pickSendTarget, SEND_LABELS, STOP_LABELS } from '../../../checks/lib/probes/probe-send-target.mjs';
+import {
+  IDLE_SEND_LABELS,
+  INFLIGHT_SEND_LABELS,
+  pickSendTarget,
+  SEND_LABELS,
+  STOP_LABELS,
+} from '../../../checks/lib/probes/probe-send-target.mjs';
 
 const b = (label, y) => ({ label, y });
 
@@ -75,4 +81,11 @@ test('composerY 读不到（null）→ 退化为全页候选（不因读数失�
   const r = pickSendTarget({ buttons: [b('Send message', 785)], composerY: null });
   assert.equal(r.picked, 'Send message');
   assert.equal(r.reason, 'picked');
+});
+
+test('空闲/在飞子集双语划分：IDLE_SEND_LABELS + INFLIGHT_SEND_LABELS 无重叠且覆盖 SEND_LABELS', () => {
+  assert.deepEqual([...IDLE_SEND_LABELS, ...INFLIGHT_SEND_LABELS], SEND_LABELS);
+  assert.equal(new Set(SEND_LABELS).size, SEND_LABELS.length);
+  assert.equal(IDLE_SEND_LABELS.includes('发送消息'), true);
+  assert.equal(INFLIGHT_SEND_LABELS.includes('排队发送'), true);
 });

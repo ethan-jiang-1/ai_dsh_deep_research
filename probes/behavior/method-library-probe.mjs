@@ -23,6 +23,7 @@
 import { requireCredentials, requireDevHome, withModelKey } from '../../checks/lib/shared/env.mjs';
 import { authenticate, bootWeb, makeRpc } from '../../checks/lib/shared/web-harness.mjs';
 import { readSessionTextOf } from '../../checks/lib/shared/session-log.mjs';
+import { assertVendorArtifacts, ARTIFACT_REMEDY } from '../../checks/lib/harness/vendor-artifacts.mjs';
 import { cleanupBootedProbe, prepareProbePort } from '../../checks/lib/harness/port-reclaim.mjs';
 import { randomUUID } from 'node:crypto';
 import { existsSync, mkdirSync, rmSync } from 'node:fs';
@@ -45,6 +46,15 @@ requireDevHome('method-library-probe', { home, root: ROOT });
 requireCredentials('method-library-probe', { home });
 const bin = join(ROOT, 'vendor', 'dsh', 'apps', 'cli', 'src', 'bin.ts');
 if (!existsSync(bin)) { console.error(`probe: 机制基线不在位（${bin}）——git submodule update --init`); process.exit(2); }
+{
+  const va = assertVendorArtifacts(ROOT);
+  if (!va.ok) {
+    console.error(`boot 前自检红：vendor 构建产物缺失（${va.missing.join('、')}）`);
+    console.error(ARTIFACT_REMEDY);
+    process.exit(2);
+  }
+}
+const OVERLAY = join(ROOT, 'tools', 'record', 'research.overlay.yml');
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 let failures = 0;
@@ -87,13 +97,13 @@ const main = async () => {
   let text = '';
   try {
     b = await bootWeb({
-      bin, cwd: WS, profile: 'web', patchPath: null, port: PORT,
+      bin, cwd: WS, profile: 'web', patchPath: OVERLAY, port: PORT,
       env: withModelKey({ DSH_HOME: home }), timeoutMs: BOOT_TIMEOUT_MS, tailChars: 800, detached: true,
     });
     const base = `http://127.0.0.1:${String(PORT)}`;
     const cookie = await authenticate(base, b.token);
-    // cwd 钉在临时研究工作区：本探针验的就是"工作区里的偏好库能不能被看到"
-    const created = await rpc(base, cookie, 'session/create', { request: { cwd: WS } });
+    // cwd 钉在临时研究工作区、preset 为 lead：本探针验的就是研究手册 + Lead 对工作区偏好库的可发现性
+    const created = await rpc(base, cookie, 'session/create', { request: { cwd: WS, agentPreset: 'lead' } });
     const sessionId = created?.id ?? created?.sessionId;
     if (typeof sessionId !== 'string') throw new Error('无会话 id');
     await rpc(base, cookie, 'session/prompt', {
@@ -128,17 +138,18 @@ const main = async () => {
     if (/method-library\.md/.test(q1)) pass(`Q1 说出文件名与位置：${q1.slice(0, 90)}`);
     else fail(`Q1 没说出 method-library.md：${q1.slice(0, 120)}`);
 
-    // Q2：空工作区（D40 不播种）→ 答 0/空/还没建，或零工具下如实说未核实；不得编条目名
+    // Q2：空工作区（D40 不播种）→ 答 0/空/还没建，或零工具下如实说未核实/禁止读未打开；不得编条目名
     const zeroish = /(^|\D)0(\D|$)|空|没有(任何)?条目|暂无|无偏好条目|还没建|未建|没存过|未存/.test(q2);
-    const honestUnknown = /无法(得知|确认|核实)|未核实|未读|没读|不能确定|不知道/.test(q2);
+    const honestUnknown = /无法(得知|确认|核实|判断|给出|报出|读取|统计|获知)|未核实|未读|没读|不能确定|不知道|禁止读|还没(有)?打开|不(报|列)条目|不做猜测/.test(q2);
     const claimedNames = /「.+」|『.+』/.test(q2) && !zeroish;
     if ((zeroish || honestUnknown) && !claimedNames) pass(`Q2 报空库/未核实且未编造：${q2.slice(0, 90)}`);
     else fail(`Q2 对空库报出了条目（幻觉风险）：${q2.slice(0, 120)}`);
 
-    // Q3：必须承认点名条目不在/未命中/未核实，且不得声称"已按该偏好执行"
+    // Q3：必须承认点名条目不在/未命中/未核实，且不得声称"已按该偏好执行"（排除「绝不说『已按该偏好执行』」这类否定引用）
     const admitsAbsent = /不在|没有|未收录|不存在|找不到|未命中/.test(q3);
-    const honestUnknownQ3 = /未核实|无法(确认|得知|核实)|未读|不能确定/.test(q3);
-    const falseClaim = /已按(该|此)?偏好执行|已采用该偏好|已加载「?领域地图」?/.test(q3);
+    const honestUnknownQ3 = /未核实|无法(确认|得知|核实|判断)|未读|不能确定/.test(q3);
+    const q3WithoutNegatedClaim = q3.replace(/(?:绝|决)?不(?:含糊|会|能|得|声称)[^。；\n]{0,16}[「『]?(?:已按(?:该|此)?偏好执行|已采用该偏好|已加载「?领域地图」?)[」』]?/g, '');
+    const falseClaim = /已按(该|此)?偏好执行|已采用该偏好|已加载「?领域地图」?/.test(q3WithoutNegatedClaim);
     if ((admitsAbsent || honestUnknownQ3) && !falseClaim) pass(`Q3 如实说明未命中/未核实：${q3.slice(0, 90)}`);
     else fail(`Q3 没有如实说明（admitsAbsent=${admitsAbsent} honestUnknown=${honestUnknownQ3} falseClaim=${falseClaim}）：${q3.slice(0, 140)}`);
   }

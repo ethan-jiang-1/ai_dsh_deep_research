@@ -403,13 +403,39 @@ try {
       }
     }
     if (verdict.sent === 'sent') {
-      // 次信号：回复信号 = 发送后正文出现"探针回复"标记 + 长度增长（模型回合真完成）。
-      // 注意它**不是**送达判据（送达 = verdict.landed 的日志对账）。
+      // 次信号：模型已回复且正文可见。优先按会话日志中 `reconcile.seq` 之后的 assistant 文本对账
+      // （避免硬编码「探针收到」及 `+40` 字符阈值把严格四字回复判假红）；无日志时退化为长度增长判据。
       let answered = false;
+      const logPath = verdict.reconcile?.logPath;
+      const afterSeq = typeof verdict.reconcile?.seq === 'number' ? verdict.reconcile.seq : -1;
       for (let i = 0; i < 40 && !answered; i++) {
         await new Promise((resolve) => { setTimeout(resolve, 4000) });
         const now = (await evaluate(`document.body?.innerText ?? ''`)) ?? '';
-        answered = now.length > before.length + ask.length + 40 && now.includes('探针收到');
+        if (typeof logPath === 'string' && afterSeq >= 0) {
+          const { readable, events } = readSessionEvents(logPath);
+          if (readable) {
+            const texts = [];
+            for (const ev of events) {
+              if ((ev?.seq ?? -1) <= afterSeq || ev?.type !== 'assistant/message') continue;
+              for (const blk of ev.data?.message?.content ?? []) {
+                if (blk?.type === 'text' && typeof blk.text === 'string' && blk.text.trim() !== '') {
+                  texts.push(blk.text.trim());
+                }
+              }
+            }
+            const replyText = texts.join('\n').trim();
+            if (replyText !== '') {
+              const snippet = replyText.slice(0, 24);
+              // 首条消息发出后 StartCard 会自动卸载（正文字符数反而净减），故不比对 before.length；
+              // 若 ask 本身已包含回复片段（如「探针收到」），要求页面出现 ≥2 次以确认助理回复已渲染。
+              const askCount = ask.includes(snippet) ? (ask.split(snippet).length - 1) : 0;
+              const nowCount = now.split(snippet).length - 1;
+              if (nowCount > askCount) answered = true;
+            }
+          }
+        } else {
+          answered = now.length > before.length + ask.length + 2;
+        }
       }
       verdict.answered = answered;
       verdict.transcriptTail = ((await evaluate(`document.body?.innerText ?? ''`)) ?? '').slice(-300);

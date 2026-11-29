@@ -214,7 +214,8 @@ export function openTabWhenMounted(
 ): () => void {
   const openOpts = opts?.params !== undefined ? { params: opts.params } : undefined
   return whenSessionMounted(sidebarRight, () => {
-    const openTab = sidebarRight.openTab as ((k: string, o?: { readonly params?: Record<string, unknown> }) => void) | undefined
-    openTab?.(kind, openOpts)
+    // 必须保留 sidebarRight 作为方法调用接收者：DSH SidebarRightController.openTab 内部访问 this.require()，
+    // 拆离成裸函数引用会导致 this === undefined 抛 TypeError 并吞掉所有自动展开/页签跳转。
+    sidebarRight.openTab?.(kind as never, openOpts as never)
   }, opts)
 }

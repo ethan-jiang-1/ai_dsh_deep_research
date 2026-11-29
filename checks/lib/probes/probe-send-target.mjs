@@ -10,11 +10,14 @@
 //
 // 分工：**页面只读 DOM 与执行点击**，判定（选谁 / 拒点）住这里。
 
+/** 空闲态提交标签（双语：Send message / 发送消息）。 */
+export const IDLE_SEND_LABELS = ['Send message', '发送消息'];
+
+/** 在飞态提交标签（双语：Queue / Steer）。 */
+export const INFLIGHT_SEND_LABELS = ['Queue message', 'Steer message', '排队发送', '插话发送'];
+
 /** send 家族（可安全点击的提交标签）——与 vendor locales 的 `input.send*` 三态 × 双语对齐。 */
-export const SEND_LABELS = [
-  'Send message', 'Queue message', 'Steer message',
-  '发送消息', '排队发送', '插话发送',
-];
+export const SEND_LABELS = [...IDLE_SEND_LABELS, ...INFLIGHT_SEND_LABELS];
 
 /** stop 家族（**绝不可点**：同一位置在主按钮为停止态时出现，点了会掐断在飞 turn）。 */
 export const STOP_LABELS = ['Stop generating', '停止生成'];

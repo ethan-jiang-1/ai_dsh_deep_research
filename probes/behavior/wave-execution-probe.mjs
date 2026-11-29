@@ -1,25 +1,25 @@
 #!/usr/bin/env node
 // 探针：wave-execution-probe
 // 状态：常驻
-// 一句话：analyst 执行器在真模型下按固定 lens-fanout 配方跑通一个 cell，留下八字段证据卡 + waves 报告
-// 何时跑：wave-execution skill / content/waves/lens-fanout.js / analyst workflow 挂载 / plan Wave 契约改动；snapshot 重录后
+// 一句话：research-wave 执行器在真模型下按固定 lens-fanout 配方跑通一个 cell，留下八字段证据卡 + waves 报告
+// 何时跑：wave-execution skill / content/waves/lens-fanout.js / research-wave workflow 挂载 / plan Wave 契约改动；snapshot 重录后
 // 档位：真模型（DEEPSEEK_API_KEY；REAL_MODEL 闭集）
-// 判据：C1 analyst request header 含 workflow 工具；C2 会话有 tool-workflow run-start/agent-start/run-end(completed)；C3 waves/W2.json requested=1、counts.ok=1、stop_reason=completed；C4 evidence 卡八字段齐；C5 child 未递归调 workflow；C6 executor 未调 subagent
+// 判据：C1 research-wave request header 含 workflow 工具；C2 会话有 tool-workflow run-start/agent-start/run-end(completed)；C3 waves/W2.json requested=1、counts.ok=1、stop_reason=completed；C4 evidence 卡八字段齐；C5 child 未递归调 workflow；C6 executor 未调 subagent
 // 不证明：Lead 派发/HITL1/HITL2/槽位容量/完整 run 质量；也不证明用户验收（完整 run 另属 L4/P4）
-// 为什么存在：wave 链跨 preset + engine + child + 报告四层，单测只证配方、L1 只证挂载；完整 4-cell run 约 70M total tokens，本探针约 1 个 analyst + 1 个 child，成本低一个量级
+// 为什么存在：wave 链跨 preset + engine + child + 报告四层，单测只证配方、L1 只证挂载；完整 4-cell run 约 70M total tokens，本探针约 1 个 executor + 1 个 child，成本低一个量级
 //
 // wave-execution-probe.mjs — wave 执行链的真模型单点探针。
 //
-// 设计：源域 `web` profile + `tools/record/research.overlay.yml`（与 L1 同一组合），但创建 **analyst**
-// 会话而不是 run 通道，所以不碰 research-workspace/run 会话、不需要 HITL。临时 bundle 只含
-// 1 个 cell；workflow 的 PTC 在嵌套沙箱里需要 full-access（与 P4 试点同因），本探针在 boot
-// env 里显式给 DSH_PERMISSION_MODE=danger-full-access。
+// 设计：源域 `web` profile + `tools/record/research.overlay.yml`（与 L1 同一组合），创建 **research-wave**
+// worker 会话（D47 将 workflow 从 analyst 迁至 research-wave）而不是 run 通道，所以不碰 research-workspace/run
+// 会话、不需要 HITL。临时 bundle 只含 1 个 cell；workflow 的 PTC 在嵌套沙箱里需要 full-access（与 P4 试点同因），
+// 本探针在 boot env 里显式给 DSH_PERMISSION_MODE=danger-full-access。
 //
-// 负例：`--role scout`（scout preset 没有 workflow 行）→ C1/C2/C3 红；默认 analyst 绿。
-// 先红证据：2026-11-10 本探针用 --role scout 跑出 C1 红（analyst 行才绿）。
+// 负例：`--role analyst` 或 `--role scout`（无 workflow 行）→ C1/C2/C3 红；默认 research-wave 绿。
+// 先红证据：2026-11-10 本探针用 --role scout 跑出 C1 红；2026-11-29 实跑旧默认 --role analyst 在 D47 后报 C1 红（无 workflow）。
 //
 // 前置：source tools/env.sh；DEV home；zstd 在 PATH。端口 3120 自持有。
-// 用法：source tools/env.sh && node probes/behavior/wave-execution-probe.mjs [--port 3120] [--role analyst] [--keep]
+// 用法：source tools/env.sh && node probes/behavior/wave-execution-probe.mjs [--port 3120] [--role research-wave] [--keep]
 import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync, copyFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
@@ -39,7 +39,7 @@ const arg = (name, fallback) => {
   return i === -1 ? fallback : process.argv[i + 1];
 };
 let PORT = Number(arg('port', '3120'));
-const ROLE = arg('role', 'analyst');
+const ROLE = arg('role', 'research-wave');
 const KEEP = process.argv.includes('--keep');
 const BOOT_TIMEOUT_MS = 180_000;
 const TURN_TIMEOUT_MS = 300_000;
@@ -81,7 +81,7 @@ mkdirSync(join(BUNDLE, 'waves'), { recursive: true });
 writeFileSync(join(BUNDLE, 'run.md'), [
   '---', 'schema: 2', 'created: 2026-11-10', 'phase: research', 'next: wave probe',
   'delivered: none', 'parked: none', '---', '', '# drt_wave-probe', '',
-  '探针临时 bundle：一个 analyst executor + 一个 workflow child。',
+  '探针临时 bundle：一个 research-wave executor + 一个 workflow child。',
 ].join('\n'));
 writeFileSync(join(BUNDLE, 'question.md'), '# Wave probe\n\n验证固定配方 lens-fanout 的单 cell 执行。\n');
 writeFileSync(join(BUNDLE, 'topics.md'), '# Topics\n\n## T1\n\n- must_answer: DSH workflow 工具暴露哪些脚本 hook？\n- scope_role: primary\n- lenses: official\n');
@@ -89,9 +89,9 @@ writeFileSync(join(BUNDLE, 'plan.md'), [
   '# Plan — drt_wave-probe', '', '图版本：v1', '', '## 节点表', '',
   '| id | parent | lifecycle | kind | question | owner_role | deps | output | acceptance | budget | depth | task_id |',
   '|---|---|---|---|---|---|---|---|---|---|---|---|',
-  '| W2.1 | — | active | deep-dive | workflow hooks | analyst | — | waves/W2.json + evidence/t1-official.md | 八字段 + 报告 | N=1 | L1 | plan-only |',
+  '| W2.1 | — | active | deep-dive | workflow hooks | research-wave | — | waves/W2.json + evidence/t1-official.md | 八字段 + 报告 | N=1 | L1 | plan-only |',
   '', '## Wave 执行', '',
-  '- W2：`lens-fanout` ×1；executor = analyst（spawn，depth 1）；cells = T1×official；报告 = waves/W2.json', '',
+  '- W2：`lens-fanout` ×1；executor = research-wave（spawn，depth 1）；cells = T1×official；报告 = waves/W2.json', '',
 ].join('\n'));
 
 const EVIDENCE = join(BUNDLE, 'evidence', 't1-official.md');
@@ -99,7 +99,7 @@ const REPORT = join(BUNDLE, 'waves', 'W2.json');
 const LENS = join(PACK, 'content', 'lenses', 'official.md');
 const RECIPE = join(PACK, 'content', 'waves', 'lens-fanout.js');
 const PROMPT = `这是一次 wave 执行探针，不是完整研究 run：只跑一个 cell，不组队、不综合、不交付、不问用户。
-你是 analyst 执行器的候选角色；请按 wave-execution skill 执行。
+你是 research-wave 执行器；请按 wave-execution skill 执行。
 
 - run bundle = ${BUNDLE}
 - plan_version = v1
@@ -169,7 +169,7 @@ const main = async () => {
   const log = logLines(sessionId);
   const logText = log.join('\n');
 
-  // C1: analyst request header has the workflow tool
+  // C1: executor request header has the workflow tool
   let headerTools = [];
   for (const line of log) {
     if (!line.includes('"type":"request/header"')) continue;
@@ -177,8 +177,8 @@ const main = async () => {
     const tools = e?.data?.header?.tools;
     if (Array.isArray(tools)) { headerTools = tools.map((t) => t?.name).filter(Boolean); break; }
   }
-  if (headerTools.includes('workflow')) pass('C1 analyst request header 含 workflow 工具');
-  else fail(`C1 analyst request header 无 workflow（tools=${headerTools.slice(0, 12).join(',')}）`);
+  if (headerTools.includes('workflow')) pass(`C1 ${ROLE} request header 含 workflow 工具`);
+  else fail(`C1 ${ROLE} request header 无 workflow（tools=${headerTools.slice(0, 12).join(',')}）`);
 
   // C2: workflow lifecycle events in the executor session
   const hasRunStart = logText.includes('"type":"tool-workflow/run-start"');

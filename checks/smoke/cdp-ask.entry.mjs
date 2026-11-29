@@ -28,6 +28,7 @@ import { randomUUID } from 'node:crypto';
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { IDLE_SEND_LABELS, INFLIGHT_SEND_LABELS } from '../lib/probes/probe-send-target.mjs';
 import { requireCredentials, scrubbedEnv } from '../lib/shared/env.mjs';
 import { assertVendorArtifacts, ARTIFACT_REMEDY } from '../lib/harness/vendor-artifacts.mjs';
 import { runStateOf } from '../lib/shared/run-state.mjs';
@@ -155,7 +156,8 @@ try {
   console.log('=== 阶段①（空闲态）verdict 节选 ===');
   console.log(JSON.stringify({ sent: A.verdict?.sent, sentBy: A.verdict?.sentBy, landed: A.verdict?.landed, answered: A.verdict?.answered, reconcile: A.verdict?.reconcile, failed: A.verdict?.failed }, null, 1));
   check('① probe 退出码 0', A.code === 0);
-  check('① sentBy = Send message（空闲态标签）', A.verdict?.sentBy === 'Send message');
+  check('① sentBy ∈ 空闲态 send 家族（Send message / 发送消息）',
+    typeof A.verdict?.sentBy === 'string' && IDLE_SEND_LABELS.includes(A.verdict.sentBy));
   check('① landed = true（journal 对账命中）', A.verdict?.landed === true);
   check('① 对账打在本会话日志上（自动探测 id 与建会话一致）', A.verdict?.reconcile?.sessionId === sessionId);
   check('① logPath 指向本会话', typeof A.verdict?.reconcile?.logPath === 'string' && A.verdict.reconcile.logPath.includes(sessionId));
@@ -203,8 +205,8 @@ try {
   const B = phase3NotRun ? null : await runProbe('第二条（排队注入）：请只回复「探针收到」四个字，不要做任何其他事。');
   if (!phase3NotRun) console.log('=== 阶段③（在飞态）verdict 节选 ===');
   if (!phase3NotRun) console.log(JSON.stringify({ sent: B.verdict?.sent, sentBy: B.verdict?.sentBy, landed: B.verdict?.landed, answered: B.verdict?.answered, reconcile: B.verdict?.reconcile, failed: B.verdict?.failed }, null, 1));
-  if (!phase3NotRun) check('③ sentBy ∈ 在飞态 send 家族（Queue message / Steer message）——旧探针在此构造性零命中',
-    typeof B.verdict?.sentBy === 'string' && ['Queue message', 'Steer message'].includes(B.verdict.sentBy));
+  if (!phase3NotRun) check('③ sentBy ∈ 在飞态 send 家族（Queue / Steer × 双语）——旧探针在此构造性零命中',
+    typeof B.verdict?.sentBy === 'string' && INFLIGHT_SEND_LABELS.includes(B.verdict.sentBy));
   if (!phase3NotRun) check('③ 对账目标 = 本会话（自动探测拿到的是本会话 id）', B.verdict?.reconcile?.sessionId === sessionId);
   // ③ 的落盘**不作硬判据**：排队消息由服务端在 turn 取用时才写日志，时机可能远超探针的 18s 轮询窗
   // （实测同代码两次跑一次 landed 一次 not-landed）。"发出并落盘"这条链已由阶段①（空闲态）硬证；

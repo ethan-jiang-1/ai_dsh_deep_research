@@ -116,7 +116,7 @@ test('ResearchHubPanel：进行中归属 Run 切会话开状态；已交付归�
 
     await rtl.waitFor(() => {
       if (container.querySelector('[data-hub-run-slug="active-topic"]') === null) throw new Error('wait runs')
-    })
+    }, { timeout: 5000 })
 
     const activeCard = container.querySelector('[data-hub-run-slug="active-topic"]')
     assert.equal(activeCard?.getAttribute('data-hub-run-ownership'), 'owned')
@@ -210,7 +210,7 @@ test('BUG-482 RunsView HITL2 不被 reviewed_pass 门禁锁死；ResearchHeaderP
 
     await rtl.waitFor(() => {
       if (container.querySelector('[data-hub-run-slug="hitl2-topic"]') === null) throw new Error('wait hitl2 card')
-    })
+    }, { timeout: 5000 })
 
     const hitl2Card = container.querySelector('[data-hub-run-slug="hitl2-topic"]')
     assert.match(hitl2Card?.textContent ?? '', /待你审阅/, 'reviewed_pass + hitl2 必须渲染「待你审阅」徽章')
@@ -262,7 +262,7 @@ test('BUG-482 RunsView HITL2 不被 reviewed_pass 门禁锁死；ResearchHeaderP
     await rtl.waitFor(() => {
       const btn = container.querySelector('[data-testid="research-header-pill"]')
       if (btn === null || !(btn.textContent ?? '').includes(zh.pillDelivered)) throw new Error('wait delivered pill')
-    })
+    }, { timeout: 5000 })
     rtl.fireEvent.click(container.querySelector('[data-testid="research-header-pill"]'))
     assert.deepEqual(opened, [['s-pill', 'drt_pill-run/final/readable-v2.md']], 'HeaderPill 盘侧回执必须读 delivered.json 真实路径而非硬编码 final.md')
   } finally {

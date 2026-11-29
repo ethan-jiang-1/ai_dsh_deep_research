@@ -194,3 +194,48 @@ test('BUG-479 pickStartWorkspaceId 与 buildStartResearchOptions：优先当前�
   assert.equal(pickStartWorkspaceId(items, undefined, 'w-old'), 'w-old')
   assert.equal(buildStartResearchOptions('透镜提示')?.whenDraftExists, 'append')
 })
+
+// 负例留证 2026-11-29：client-hitl ⑤e/⑤f 实抓——DSH `SidebarRightController` 是 ES6 class，
+// `openTab` / `openResource` / `isExpanded` / `toggleExpanded` 内部均调用 `this.require()`。
+// `openTabWhenMounted` 此前把 `const openTab = sidebarRight.openTab` 拆离宿主后调用，
+// 导致真实宿主下 `this === undefined` 抛出 `TypeError: Cannot read properties of undefined (reading 'require')`，
+// 每次 HITL 挂起自动展开及页签跳转全静默失败。
+// 红配方：把 `startup.ts` 的 `sidebarRight.openTab?.(...)` 改回 `const openTab = sidebarRight.openTab; openTab?.(...)` → 本例红。
+test('SidebarRightController class receiver：openTabWhenMounted / openResourceWhenMounted 不得拆离 this 上下文', () => {
+  class ClassSidebarRightController {
+    #expanded = false
+    opened = []
+    #require() { return { sessionId: 's1' } }
+    openResource(addr) {
+      this.#require()
+      this.opened.push(['resource', addr])
+      this.#expanded = true
+    }
+    openTab(kind, opts) {
+      this.#require()
+      this.opened.push(['tab', kind, opts])
+      this.#expanded = true
+    }
+    isExpanded() {
+      this.#require()
+      return this.#expanded
+    }
+    toggleExpanded() {
+      this.#require()
+      this.#expanded = !this.#expanded
+    }
+  }
+
+  const host = new ClassSidebarRightController()
+  const errors = []
+  const cancelTab = openTabWhenMounted(host, 'research-status', { onError: (e) => errors.push(e) })
+  cancelTab()
+  assert.equal(errors.length, 0, `openTab 不得因拆离 this 抛错：${String(errors[0] ?? '')}`)
+  assert.deepEqual(host.opened, [['tab', 'research-status', undefined]])
+  assert.equal(host.isExpanded(), true)
+
+  const cancelRes = openResourceWhenMounted(host, 'dsh-resource://file/session/s1/drt_a/final.md', { onError: (e) => errors.push(e) })
+  cancelRes()
+  assert.equal(errors.length, 0)
+  assert.deepEqual(host.opened[1], ['resource', 'dsh-resource://file/session/s1/drt_a/final.md'])
+})
