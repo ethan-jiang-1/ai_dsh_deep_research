@@ -564,8 +564,10 @@ async function setupProbeSession() {
   // 不依赖 Playwright 默认 en-US。
   page = await browser.newPage({ locale: SMOKE_LOCALE })
   consoleErrors = []
+  const pageErrors = []
   httpFailures = []
   const urls = []
+  page.on('pageerror', (err) => { pageErrors.push(String(err)) })
   page.on('response', (r) => {
     urls.push(r.url())
     if (r.status() >= 400) noteHttpFailure({ status: r.status(), url: r.url(), step: lastStep })
@@ -583,6 +585,7 @@ async function setupProbeSession() {
   await page.waitForFunction(() => /New Session|新会话/.test(document.body?.innerText ?? ''), null, { timeout: RENDER_TIMEOUT_MS }).catch(() => {})
   const bodyText = await page.evaluate(() => document.body?.innerText ?? '')
   step(!bodyText.includes('Failed to load plugins'), '页面无 "Failed to load plugins" 横幅')
+  step(pageErrors.length === 0, '页面无未捕获 pageerror', pageErrors.slice(0, 2).join(' | ').slice(0, 200))
 
   // ② console 无 loader entry 失败
   await sleep(2_000)

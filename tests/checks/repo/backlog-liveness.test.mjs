@@ -358,4 +358,14 @@ test('D55 补强：活跃 修复落地 卡禁借旧 opened 日期走散文绕过
   mkdirSync(join(f.repo, 'tests', 'checks'), { recursive: true });
   writeFileSync(join(f.repo, 'tests', 'checks', 'deleted.test.mjs'), "test('alive', () => {})\n");
   assert.deepEqual(f.check(), []);
+
+  // 归档卡守卫经 test-path-redirects.json 合法迁移到新落点且新落点在盘存活 → 放行；新落点缺失 → 仍红。
+  rmSync(join(f.repo, 'tests', 'checks', 'deleted.test.mjs'));
+  mkdirSync(join(f.repo, 'checks'), { recursive: true });
+  writeFileSync(join(f.repo, 'checks', 'test-path-redirects.json'), JSON.stringify({
+    redirects: [{ from: 'tests/checks/deleted.test.mjs', to: 'tests/checks/moved.test.mjs' }],
+  }));
+  assert.ok(f.check().some((p) => p.includes('deleted.test.mjs')), '重定向终点不在盘上时仍必须红');
+  writeFileSync(join(f.repo, 'tests', 'checks', 'moved.test.mjs'), "test('moved', () => {})\n");
+  assert.deepEqual(f.check(), []);
 });

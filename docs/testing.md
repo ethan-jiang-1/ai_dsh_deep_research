@@ -2,7 +2,7 @@
 
 > 性质：**合同**（评估怎么判、改动配什么证据、检查落哪一层；只写 now）。改评估标准本身 = 一个 D 号决策，进 `notes/`，不悄悄改；时变状态不住本文件。
 > L0 全量门禁逐条台账 = [reference/gates-ledger.generated.md](./reference/gates-ledger.generated.md)（自动生成）；全量命令字典 = [reference/commands.md](./reference/commands.md)。
-> 制度依据 = [三环四账五关 Note](../notes/implemented/2026-11-13-test-strategy-operating-model.md) · [制度化交付 Note](../notes/implemented/2026-11-13-test-strategy-institutionalization.md) · [守卫契约加固 Note](../notes/implemented/2026-11-16-guard-contract-hardening.md)；命名车道 = [D53](./decisions.md#d53)。
+> 制度依据 = [三环四账五关 Note](../notes/implemented/2026-11-13-test-strategy-operating-model.md) · [制度化交付 Note](../notes/implemented/2026-11-13-test-strategy-institutionalization.md) · [守卫契约加固 Note](../notes/implemented/2026-11-16-guard-contract-hardening.md) · [E2E 发现雷达与 DSH 原语下沉 Note](../notes/implemented/2026-11-29-e2e-as-radar-dsh-native-assets.md)；命名车道 = [D53](./decisions.md#d53)，下沉宪章 = [D60](./decisions.md#d60)。
 
 ## 0. 一句话与权威血缘
 
@@ -32,14 +32,13 @@
   - `pnpm lint`（standalone oxlint 检查 pack `src/`）与 `pnpm test:vendor`（vendor 源码契约，fresh clone 可跑）；
   - `pnpm typecheck`（pack 双半类型面 + `tsconfig.scripts.json` 脚本域；pack 半需要 vendor 构建产物）；
   - 改门禁时可 `--only=<gate[,gate]>` 并跑 `node checks/smoke/gates.e2e.mjs --gate=<name>`（收尾仍须全量）；
-  - 改驾驶舱（client 面，[D18](./decisions.md#d18)）加跑 `node --import tsx/esm checks/smoke/client-load.entry.mjs`（CI 加 `--seed tests/fixtures/client-load-home`；失败留 `runtime/smoke-workspace/client-load-*`；无交付目标 = exit 2 SKIP，主机不健康 = exit 2 NOT-RUN，未跑 ≠ 通过）；
-    事实/终稿目标改动加跑 `cockpit-truth*.entry` 与 `cockpit-locale.entry`（路由正本 = [guides/dev-loop.md §2](./guides/dev-loop.md)）。
+  - 改驾驶舱（client 面，[D18](./decisions.md#d18)）默认回归由 `pnpm test` 内的 DSH 生产原语装配层（`browser-plugin.spec.mjs` 挂真 `Context`/`SlotRegistry`/`LocaleRuntime`/`SidebarRightTabRegistry` 验 HMR-safety 与服务重载；`cockpit-truth-matrix.spec.mjs` 覆 S1–S29 + 交付态坏回执矩阵）秒级覆盖；真浏览器薄装配层加跑 `node --import tsx/esm checks/smoke/client-load.entry.mjs`（CI 加 `--seed tests/fixtures/client-load-home`；失败留 `runtime/smoke-workspace/client-load-*`；无交付目标 = exit 2 SKIP，主机不健康 = exit 2 NOT-RUN，未跑 ≠ 通过；所有浏览器入口均须接入 DSH `pageerror` 零异常守卫，由 `test-lanes` 把守），改英文主 tab 宽度布局再跑 `cockpit-locale.entry`（路由正本 = [guides/dev-loop.md §2](./guides/dev-loop.md)）。
 - **门禁自动台账与反证口径**：全量门禁与自测覆盖自动生成于 [reference/gates-ledger.generated.md](./reference/gates-ledger.generated.md)（由 `gate-ledger-sync` 对账）。常驻反证 = [gates-cases.mjs](../checks/lib/harness/gates-cases.mjs) 的 `CASES`；结构性不适门禁列于 `NO_CASE_GATES`，由 `tests/checks/harness/verify-gates.test.mjs` 反向对账。
 - **契约回归索引（`pnpm test` 守卫族，全量映射见 [tests/INDEX.generated.md](../tests/INDEX.generated.md)）**：
   - **文档与台账**：`decisions-now`、`docs-consistency`、`docs-reference`、`navigability-contract`、`readme-manual-commands`、`release-copies`、`install-copies`；
   - **run 与数据面**：`run-bundle-charter`、`schema-scan`、`verdict-audit`、`findings-contract`、`review-contract`、`protocol-core`、`data-plane-invariants`；
-  - **pack 与内容**：`content-injection`、`template-contract`、`content-disclosure`、`presets-wiring`、`content-coverage`、`role-consumer-matrix`、`bundle-composition.vendor`、`skill-parser-contract`；
-  - **驾驶舱与客户端**：`client-surface`、`client-file-size`、`client-effect-return`、`no-unused-code`、`tabs-fault-matrix`、`run-property`、`plan-mdast`；
+  - **pack 与内容**：`content-injection`、`template-contract`、`content-disclosure`、`presets-wiring`、`content-coverage`、`role-consumer-matrix`、`host-projection-plugin`、`bundle-composition.vendor`、`skill-parser-contract`；
+  - **驾驶舱与客户端**：`client-surface`、`client-file-size`、`client-effect-return`、`no-unused-code`、`browser-plugin`、`cockpit-truth-matrix`、`tabs-fault-matrix`、`run-property`、`plan-mdast`；
   - **车道、静态防线与发布**：`test-lanes`、`smoke-oracle-surface`、`smoke-cost-budget`、`ci-workflow`、`shipped-surface`、`release-anchor`、`scripts-typecheck`、`semantic-guardrails`。
 - **通过判据**：全绿；门禁自动台账与 `tests/` 守卫完整同步。**何时跑**：每轮 goal 续驶必跑。
 
@@ -176,7 +175,32 @@
 | `*.support.mjs` | 支援件 | 不进车道 |
 
 - **CI 分层与数量 ratchet**：`pnpm test` = spec + checks（秒级，pre-commit/CI push 必跑，0 条 smoke）；慢车道 `tier` = `ci` / `nightly` / `dev-only`（`smoke-registry` 对账 `ci.yml`/`nightly.yml`）；`smoke-cost-budget` 守 required ≤3、required slow ≤3、nightly ≤12、slow 总数 ≤15；全 SKIP 时 runner exit 2；`gates.e2e` 支持 `--gate` / `--case` 局部跑与 4 并发。
-- **反模式**：为历史 BUG 逐张补实例测试而不落类级守卫；用 E2E/真模型测纯逻辑；加 retry/sleep/改 normalizer 凑绿；用「文件在场/点击计数/自报成功」当内容证明；新资产无 `uniqueClaim`/`oracle`/`sunset`。
+- **反模式**：为历史 BUG 逐张补实例测试而不落类级守卫；在端到端发现问题后把回归留在慢速 E2E（端到端只是发现雷达，非真正依赖 CSS 几何/真浏览器连线/干净室安装的缺陷一律下沉至进程内 spec 或 DSH 原语装配测试）；用 E2E/真模型测纯逻辑；用 `.only`/`.todo`/`.skip` 或改断言/加 retry/sleep/改 normalizer 凑绿；用「文件在场/点击计数/自报成功」当内容证明；新资产无 `uniqueClaim`/`oracle`/`sunset`。
+
+### 2.4 E2E 发现雷达与 DSH 原语下沉宪章（D60）
+
+<a id="e2e-radar-charter"></a>
+
+后续迭代凡新增、重构或治理测试资产，一律遵循以下五条宪章条款（依据 = [D60](./decisions.md#d60) · [决定 Note](../notes/implemented/2026-11-29-e2e-as-radar-dsh-native-assets.md)）：
+
+1. **发现 ≠ 停留（E2E 是雷达，不是回归终点）**：允许用真浏览器、真进程或真模型探索未知交叉盲区；但一旦抓到缺陷，**必须下沉**成毫秒/秒级进程内回归资产，严禁把纯逻辑、状态折算、故障映射或插件生命周期缺陷留在分钟级 E2E。
+2. **DSH 生产原语优先于自造壳**：凡涉及插件挂载、槽位注入、双语字典、右栏页签、事件投影、HMR 卸载与 Cordis 服务重载，优先直接挂载 `vendor/dsh` 生产原语（`Context` / `SlotRegistry` / `LocaleRuntime` / `SidebarRightTabRegistry` / `SessionProjectionRegistry`）在 `pnpm test` 进程内直测，不手抄影子契约，也不默认升档真浏览器。
+3. **薄装配边界（慢资产唯一准入理由）**：`checks/smoke/*.entry.mjs` / `*.e2e.mjs` 只保留**进程内绝对不可观测**的三类物理边界：① 真实浏览器 CSS 几何布局与字体排版（如 `scrollWidth > clientWidth`）；② 真实构建产物 externals/打包连线与真实 HTTP/SSE/RPC 进程装配；③ 真实干净室安装（tarball / profile / CLI）与真模型行为。所有启 Chromium 的入口必须接入 DSH `pageerror` 零异常守卫（由 `test-lanes` 机械把守）。
+4. **下沉即退役（零快慢双留）**：慢速 smoke 的 `uniqueClaim` 一旦被 `tests/` 进程内资产完整吸收，**同 diff 删除旧慢脚本**，在 [test-path-redirects.json](../checks/test-path-redirects.json) 登记搬家路径并重指 `guard-ledger`（归档缺陷卡的 `guard.path` 经重定向账本解析存活，无需篡改历史归档卡）。
+5. **反弱化与反目标掩盖**：严禁用 `.skip` / `.only` / `.todo`（`test-lanes` 机械封禁）、放宽断言、加固定 sleep/retry 或仅凭「能走通/截图看着像」（Goal-Oriented Masking）制造假绿；探索与回归必须覆盖「正常主路径 × 伴随工件故障」的交叉态。
+
+#### DSH 原生测试武器库（4 类现成武器，已在 `pnpm-workspace.yaml` 内，零新依赖）
+
+<a id="dsh-native-test-weapons"></a>
+
+本包是 DSH 插件，**不要重复造测试框架或手写影子契约**；新增测试资产或把 E2E 探索发现下沉时，直接选用以下 4 类 `vendor/dsh` 现成武器（实测零 `layering` 违规）：
+
+| # | DSH 武器与真实源码入口（`vendor/dsh/`） | 专抓什么缺陷类 | 本仓活范本与量级 | 已验证避坑 / 边界 |
+|---|---|---|---|---|
+| **W1** | **Client 生产原语直挂**（对标上游 `ui-plan` / `client-ui-agent-team` 的 `browser-plugin.client.spec.ts`）：`vendor/cordis/src/index.ts`（`Context`）· `packages/client/ui-renderer/src/client/index.ts`（`SlotRegistry`）· `packages/client/locale/src/client/index.ts`（`LocaleRuntime`）· `packages/client/ui-sidebar-right/src/client/tab-registry.ts`（`SidebarRightTabRegistry`） | 客户端插件装配、HMR `fiber.dispose()` 泄漏、Cordis 依赖服务重载（`ctx` vs `scoped` 误传）、`slots.inject` 槽位坍塌与重声明、双语实时切换、样式 refcount、React 页签故障/交叉真值矩阵 | [browser-plugin.spec.mjs](../tests/cockpit/client/browser-plugin.spec.mjs)（~70 ms）· [cockpit-truth-matrix.spec.mjs](../tests/cockpit/client/cockpit-truth-matrix.spec.mjs)（~450 ms） | **勿整包 import `packages/test-support/client-runtime`**：在 pack `tsconfig.client.json` 下会拉入仓根未安装的 `@deepseek-ai/dsh-web-app`；直引这 4 个生产原语即可零新依赖跑进 `pnpm test:spec` |
+| **W2** | **Host 生产原语与投影注册表直挂**：`vendor/cordis/src/index.ts`（`Context`）· `packages/session/session-projection/src/index.ts`（`SessionProjectionRegistry`） | Host 半插件注册、headless 缺服务安全降级、`init → reduce → view` 状态机、`stateSchema`/`viewSchema` 校验、HMR 卸载重挂、畸形事件 fail-closed fuzz | [host-projection-plugin.spec.mjs](../tests/pack/contract/host-projection-plugin.spec.mjs)（~5 ms） | 无需 `vendor-build`；`dispose()` 后须验服务注销且二次挂载状态干净 |
+| **W3** | **Bundle / Loader / Schema 真实组合契约**（`pnpm test:vendor` 源映射车道）：上游 `applyEntryPatches` / `entryListSchema` / `unwrapExports` 与设置表单 schema | `cordis.patch.yml` override 静默落空（如上游改 entry id）、出厂开关漂移、`export default` / `inject` 形状坏掉、设置页字段泄漏 | [bundle-composition.vendor.spec.mjs](../tests/vendor/bundle-composition.vendor.spec.mjs) · [export-shape.vendor.spec.mjs](../tests/vendor/export-shape.vendor.spec.mjs) · [config-volatile.vendor.spec.mjs](../tests/vendor/config-volatile.vendor.spec.mjs)（合计 ~150 ms） | 走根 `tsconfig.json` 源码映射，fresh clone 无需 `vendor-build`；换 pin 时首批重跑 |
+| **W4** | **确定性 Agent-Loop Fake Provider + Web-Lane 浏览器卫生**：`packages/test-support/agent-loop-testkit`（脚本化 provider / `SessionManager` 驱动真 tool loop）+ 上游 Web-Lane `pageerror` 纪律（`vendor/dsh/.agents/notes/implemented/testing/2026-07-24-web-gui-browser-e2e-lane.zh.md`） | Host Tool 调用契约、Prompt/Skill 首请求组装与 token 计价、多轮工具编排（零网络无 key 替代真模型慢 E2E）；薄浏览器入口的未捕获运行时异常 | [method-library-tool.e2e.mjs](../checks/smoke/method-library-tool.e2e.mjs) · [model-experience.e2e.mjs](../checks/smoke/model-experience.e2e.mjs) · [test-lanes.test.mjs](../tests/checks/shared/test-lanes.test.mjs)（`pageerror` 门） | 新 Host Tool / 多轮编排行为优先用确定性 mock/fake provider；凡启 Chromium 的 `*.entry.mjs` 一律强制挂 `.on('pageerror', ...)` |
 
 ---
 

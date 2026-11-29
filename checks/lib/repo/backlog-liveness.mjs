@@ -4,6 +4,7 @@
 import { existsSync, lstatSync, readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fixEvidenceProblems, fixGuardOf } from './fix-evidence.mjs';
+import { indexRedirects, resolveRedirect } from './redirect-ledger.mjs';
 
 const CARD_STATES = {
   issues: ['推敲中', '待落地', '等人拍板'], bugs: ['排查中', '修复就绪', '修复落地', '等人拍板'],
@@ -115,6 +116,25 @@ export function backlogLivenessProblems(backlogRoot, trackedFiles) {
   /** @type {string[]} */
   const problems = [];
   const tracked = new Set(trackedFiles);
+  const repoRoot = resolve(backlogRoot, '..');
+  const redirectLedgerPath = join(repoRoot, 'checks', 'test-path-redirects.json');
+  /** @type {Map<string, string>} */
+  let redirectMap = new Map();
+  if (existsSync(redirectLedgerPath)) {
+    try {
+      const parsed = JSON.parse(readFileSync(redirectLedgerPath, 'utf8'));
+      const indexed = indexRedirects(Array.isArray(parsed?.redirects) ? parsed.redirects : []);
+      redirectMap = indexed.map;
+    } catch {
+      // 损坏账本由 md-links/redirect-ledger 门禁单独判红，此处退回空表（fail-closed）
+    }
+  }
+  const guardExists = (guardPath) => {
+    if (existsSync(resolve(repoRoot, guardPath))) return true;
+    const redirected = resolveRedirect(redirectMap, guardPath);
+    if (redirected.depth === 0 || redirected.cycle || redirected.tooDeep) return false;
+    return existsSync(resolve(repoRoot, redirected.final));
+  };
   const read = (rel) => readFileSync(join(backlogRoot, rel), 'utf8');
   const usable = (rel) => {
     const path = join(backlogRoot, rel);
@@ -237,7 +257,7 @@ export function backlogLivenessProblems(backlogRoot, trackedFiles) {
         if (shelf === '_archived/fixed_bugs') {
           for (const problem of fixEvidenceProblems(text, { allowLegacyProse: true })) problems.push(`${loc} ${problem}`);
           const guard = fixGuardOf(text);
-          if (guard !== null && typeof guard.path === 'string' && !existsSync(resolve(backlogRoot, '..', guard.path))) {
+          if (guard !== null && typeof guard.path === 'string' && !guardExists(guard.path)) {
             problems.push(`${loc} 已归档修复卡的 guard.path 已被删或移位（${guard.path}）——永久守卫必须在盘存活`);
           }
         }

@@ -1,0 +1,459 @@
+// browser-plugin.spec.mjs — 基于 DSH 生产 SlotRegistry / LocaleRuntime / SidebarRightTabRegistry / Cordis Context 的浏览器插件装配与 HMR-safety 回归。
+//
+// 范本：vendor/dsh/packages/client/ui-plan/tests/browser-plugin.client.spec.ts & client-ui-agent-team/tests/browser-plugin.client.spec.ts。
+// 证明面（毫秒级、零浏览器、零手写假槽）：
+//   ① `src/client/index.ts`（13 注入服务 + 19+ 槽位 + 5 右栏页签 + 3 样式表 + 词典 + 命令/触发器/快捷键 + 回合定义）全量挂载；
+//   ② DSH 强制 HMR-safety：`fiber.dispose()` 后全部槽位、页签、词典、样式标签与 `<html data-dsh-deep-research>` 归零；
+//   ③ Cordis 服务重载（单服务 dispose + 重提供）：`registerResearchCommands/Triggers/Shortcuts` 随 `scoped` 同步卸载与重挂，零重复注册与悬挂闭包；
+//   ④ 宿主槽位坍塌再重声明（`slots.inject` 合同）：槽位自动撤回并洁净重挂；
+//   ⑤ 真实 `inject()` 工厂与导航闭包（`openHubTab` / `startResearch` / `defaultsStore.execute` / 快捷键守卫）；
+//   ⑥ `LocaleRuntime` 实时切换 `zh ↔ en` 联动页签标题、工作台标签与 `styles.ts` 引用计数。
+//
+// 红证（2026-11-29 实录，先红后绿）：
+//   - 暴露真实缺陷：`src/client/index.ts:414,431,432` 向 `registerResearchCommands/Triggers/Shortcuts` 传外层 `ctx` 而非 `scoped`，
+//     导致上游任一依赖服务重载时三组注册不卸载并重复挂载（Test 3 报红）；改为传 `scoped` 后转绿。
+import { afterEach, test } from 'node:test'
+import assert from 'node:assert/strict'
+import { installClientDom } from '../client-dom-helpers.mjs'
+import { Context } from '../../../vendor/dsh/vendor/cordis/src/index.ts'
+import { LocaleRuntime } from '../../../vendor/dsh/packages/client/locale/src/client/index.ts'
+import { SlotRegistry } from '../../../vendor/dsh/packages/client/ui-renderer/src/client/index.ts'
+import { SidebarRightTabRegistry } from '../../../vendor/dsh/packages/client/ui-sidebar-right/src/client/tab-registry.ts'
+import { apply, inject } from '../../../packages/deep-research-pack/src/client/index.ts'
+import {
+  METHOD_COACH_CHAT, METHOD_COACH_PORTAL, METHOD_COACH_PORTAL_ID,
+  METHOD_LIBRARY_DEFAULT, METHOD_LIBRARY_REMOVE, METHOD_LIBRARY_TOOL,
+  RESEARCH_BRAND_MARK_SLOT, RESEARCH_BRAND_NAME_SLOT,
+  RESEARCH_CMD_DEFAULTS, RESEARCH_CMD_HUB, RESEARCH_CMD_LENS, RESEARCH_CMD_METHOD,
+  RESEARCH_CONFIG_TAB_KEY, RESEARCH_CONFIG_TAB_KIND, RESEARCH_DEFAULTS_BUTTON_ID, RESEARCH_DEFAULTS_SLOT,
+  RESEARCH_EVIDENCE_KIND, RESEARCH_EVIDENCE_TAB_KEY, RESEARCH_FINAL_KIND, RESEARCH_FINAL_TAB_KEY,
+  RESEARCH_GRAPH_TAB_KEY, RESEARCH_GRAPH_TAB_KIND,
+  RESEARCH_HEADER_PILL_ID, RESEARCH_HEADER_PILL_SLOT,
+  RESEARCH_HERO_BRAND_MARK_SLOT, RESEARCH_HERO_OPTIONS_ID, RESEARCH_HERO_OPTIONS_SLOT,
+  RESEARCH_HUB_MAIN_SLOT, RESEARCH_HUB_PANEL_ID, RESEARCH_HUB_PANEL_SLOT,
+  RESEARCH_PANE_SLOT, RESEARCH_SESSION_MENU_ITEM_SLOT, RESEARCH_SESSION_MENU_OPEN_FINAL_ID,
+  RESEARCH_SESSION_ROW_HOVER_ID, RESEARCH_SESSION_ROW_HOVER_SLOT,
+  RESEARCH_SESSION_ROW_LEADING_ID, RESEARCH_SESSION_ROW_LEADING_SLOT,
+  RESEARCH_SHORTCUT_GRAPH, RESEARCH_SHORTCUT_HUB, RESEARCH_SHORTCUT_STATUS,
+  RESEARCH_START_DOCK_SLOT, RESEARCH_STATUS_TAB_KIND, RESEARCH_TAB_KEY, RESEARCH_TAB_MENU_HUB_ID, RESEARCH_TAB_MENU_ITEM_SLOT,
+  RESEARCH_TITLE_SLOT, RESEARCH_TOOL_KEYS, RESEARCH_TOOLVIEW_SLOT,
+  RESEARCH_TRIGGER_SOURCE, RESEARCH_TURN_TAIL_ID, RESEARCH_TURN_TAIL_SLOT,
+  RESEARCH_USER_TEXT_NODE_KEY, RESEARCH_USER_TEXT_NODE_SLOT,
+} from '../../../packages/deep-research-pack/src/client/keys.ts'
+import {
+  installMethodCoachPortalStyles,
+  installMethodLibrarySelectionStyles,
+  installQuestionCardNarrowFix,
+} from '../../../packages/deep-research-pack/src/client/styles.ts'
+
+const dom = installClientDom()
+if (typeof globalThis.localStorage === 'undefined') {
+  Object.defineProperty(globalThis, 'localStorage', { configurable: true, writable: true, value: dom.window.localStorage })
+}
+
+const HOST_SLOT_CHILDREN = {
+  [RESEARCH_BRAND_MARK_SLOT]: { kind: 'single', scope: 'global' },
+  [RESEARCH_BRAND_NAME_SLOT]: { kind: 'single', scope: 'global' },
+  [RESEARCH_HERO_BRAND_MARK_SLOT]: { kind: 'single', scope: 'session' },
+  [RESEARCH_START_DOCK_SLOT]: { kind: 'list', scope: 'session' },
+  [RESEARCH_DEFAULTS_SLOT]: { kind: 'list', scope: 'session' },
+  [RESEARCH_HERO_OPTIONS_SLOT]: { kind: 'list', scope: 'session' },
+  [RESEARCH_SESSION_ROW_LEADING_SLOT]: { kind: 'list', scope: 'session' },
+  [RESEARCH_SESSION_ROW_HOVER_SLOT]: { kind: 'list', scope: 'session' },
+  [RESEARCH_SESSION_MENU_ITEM_SLOT]: { kind: 'list', scope: 'session' },
+  [RESEARCH_PANE_SLOT]: { kind: 'keyed', scope: 'session' },
+  [RESEARCH_TITLE_SLOT]: { kind: 'keyed', scope: 'session' },
+  [RESEARCH_TAB_MENU_ITEM_SLOT]: { kind: 'list', scope: 'session' },
+  [RESEARCH_HUB_PANEL_SLOT]: { kind: 'list', scope: 'global' },
+  [RESEARCH_HUB_MAIN_SLOT]: { kind: 'keyed', scope: 'global' },
+  [METHOD_COACH_PORTAL]: { kind: 'list', scope: 'global' },
+  [RESEARCH_TOOLVIEW_SLOT]: { kind: 'keyed', scope: 'session' },
+  [RESEARCH_USER_TEXT_NODE_SLOT]: { kind: 'keyed', scope: 'session' },
+  [RESEARCH_HEADER_PILL_SLOT]: { kind: 'list', scope: 'session' },
+  [RESEARCH_TURN_TAIL_SLOT]: { kind: 'list', scope: 'session' },
+}
+
+const activeContexts = []
+afterEach(async () => {
+  localStorage.clear()
+  while (activeContexts.length > 0) {
+    const ctx = activeContexts.pop()
+    await ctx.fiber.dispose().catch(() => {})
+  }
+  for (const el of document.head.querySelectorAll('style[data-dsh-deep-research]')) el.remove()
+  document.documentElement.removeAttribute('data-dsh-deep-research')
+})
+
+function makeSnapshot(initial) {
+  let current = initial
+  const listeners = new Set()
+  return {
+    getSnapshot: () => current,
+    subscribe: (fn) => {
+      listeners.add(fn)
+      return () => { listeners.delete(fn) }
+    },
+    set(next) {
+      current = next
+      for (const fn of listeners) fn()
+    },
+  }
+}
+
+async function createBench({
+  workspaces = [{ workspaceId: 'ws-1', title: 'research-workspace', path: '/tmp/research-workspace', sessionIds: ['s-lead'] }],
+  mountedSession = 's-lead',
+  sessionCwds = { 's-lead': '/tmp/research-workspace' },
+  commandResult = { ok: true, value: { result: { kind: 'success', text: '{"revision":1}' } } },
+  mountBareApply = false,
+} = {}) {
+  const ctx = new Context()
+  activeContexts.push(ctx)
+
+  const locale = new LocaleRuntime(ctx)
+  ctx.provide('locale', locale)
+  await ctx.plugin(SlotRegistry).await()
+  const slots = ctx.get('slots')
+  const declareRoot = () => slots.register({ name: 'root', children: HOST_SLOT_CHILDREN }, () => null)
+  let collapseRoot = declareRoot()
+
+  const tabs = new SidebarRightTabRegistry(ctx)
+  ctx.provide('sidebarRightTabs', tabs)
+
+  const mounted = makeSnapshot(mountedSession)
+  const openedTabs = []
+  const openedResources = []
+  let rightExpanded = false
+  let fullscreenToggled = 0
+  ctx.provide('sidebarRight', {
+    mounted,
+    isExpanded: () => rightExpanded,
+    toggleExpanded: () => { rightExpanded = !rightExpanded },
+    openTab: (kind, opts) => { openedTabs.push({ kind, opts }) },
+    openResource: (addr) => { openedResources.push(addr) },
+    toggleFullscreen: () => { fullscreenToggled += 1 },
+  })
+
+  const selectedPanels = []
+  const layoutService = {
+    selectPanel: (id) => { selectedPanels.push(id) },
+  }
+  let layoutFiber = ctx.plugin({ apply(c) { c.provide('layout', layoutService) } })
+  await layoutFiber.await()
+
+  const startedSessions = []
+  const openedSessions = []
+  ctx.provide('uiWorkspace', {
+    startSession: (wsId, opts) => { startedSessions.push({ wsId, opts }) },
+    openSession: (target) => { openedSessions.push(target) },
+    openDirectoryPicker: async () => null,
+  })
+
+  const wsList = makeSnapshot({ phase: 'ready', items: workspaces })
+  ctx.provide('workspaces', { list: wsList, create: async () => ({ workspaceId: 'ws-created' }) })
+
+  const byId = Object.fromEntries(Object.entries(sessionCwds).map(([sessionId, cwd]) => [sessionId, { cwd, title: 'Session' }]))
+  const sessionsList = makeSnapshot({ phase: 'ready', byId })
+  ctx.provide('sessions', {
+    list: sessionsList,
+    binding: (id) => (sessionCwds[id] === undefined ? undefined : { session: { getSnapshot: () => ({ cwd: sessionCwds[id] }) } }),
+  })
+
+  const userTextRules = new Map()
+  const convEventDefs = new Map()
+  ctx.provide('uiConversation', {
+    userText: {
+      register: (rule) => {
+        userTextRules.set(rule.id, rule)
+        return () => { userTextRules.delete(rule.id) }
+      },
+    },
+    events: {
+      register: (def) => {
+        convEventDefs.set(def.kind ?? def.id ?? 'research-turn', def)
+        return () => { convEventDefs.delete(def.kind ?? def.id ?? 'research-turn') }
+      },
+    },
+  })
+
+  const renamedSessions = []
+  const remoteSession = {
+    follow: () => ({ async *[Symbol.asyncIterator]() {} }),
+    prompt: async () => ({ ok: true, value: {} }),
+    rename: async (input) => { renamedSessions.push(input); return { ok: true, value: {} } },
+  }
+  const workspaceFiles = {
+    list: async () => ({ ok: true, value: { entries: [] } }),
+    read: async () => ({ ok: false, error: { code: 'workspace-file/not-found' } }),
+    stat: async () => ({ ok: false, error: { code: 'workspace-file/not-found' } }),
+  }
+  const executedCommands = []
+  let nextCommandResult = commandResult
+  const remoteCommands = {
+    execute: async (sessionId, line, args) => {
+      executedCommands.push({ sessionId, line, args })
+      return nextCommandResult
+    },
+  }
+  ctx.provide('remote', { session: remoteSession, workspaceFiles, commands: remoteCommands })
+  ctx.provide('remote.session', remoteSession)
+  ctx.provide('remote.workspaceFiles', workspaceFiles)
+  ctx.provide('remote.commands', remoteCommands)
+
+  // 可选协作服务：commandUi / inputTrigger / shortcuts（记录活跃列表与注册次数，用于证明重载不泄漏）
+  const activeDecorators = []
+  const activeCommands = []
+  let commandRegisterCount = 0
+  ctx.provide('commandUi', {
+    decorate: (entry) => {
+      commandRegisterCount += 1
+      activeDecorators.push(entry)
+      return () => {
+        const idx = activeDecorators.indexOf(entry)
+        if (idx !== -1) activeDecorators.splice(idx, 1)
+      }
+    },
+    register: (entry) => {
+      commandRegisterCount += 1
+      activeCommands.push(entry)
+      return () => {
+        const idx = activeCommands.indexOf(entry)
+        if (idx !== -1) activeCommands.splice(idx, 1)
+      }
+    },
+  })
+
+  const activeTriggers = []
+  ctx.provide('inputTriggers', {
+    registerSource: (source) => {
+      activeTriggers.push(source)
+      return () => {
+        const idx = activeTriggers.indexOf(source)
+        if (idx !== -1) activeTriggers.splice(idx, 1)
+      }
+    },
+  })
+
+  const activeShortcuts = []
+  ctx.provide('shortcuts', {
+    register: (entry) => {
+      activeShortcuts.push(entry)
+      return () => {
+        const idx = activeShortcuts.indexOf(entry)
+        if (idx !== -1) activeShortcuts.splice(idx, 1)
+      }
+    },
+  })
+
+  const fiber = mountBareApply ? ctx.plugin(apply) : ctx.plugin({ inject: [...inject], apply })
+  await fiber.await()
+  await Promise.resolve()
+  await Promise.resolve()
+
+  return {
+    ctx, fiber, slots, locale, tabs, mounted,
+    openedTabs, openedResources, selectedPanels, startedSessions, openedSessions,
+    renamedSessions, executedCommands, userTextRules, convEventDefs,
+    activeDecorators, activeCommands, activeTriggers, activeShortcuts,
+    getCommandRegisterCount: () => commandRegisterCount,
+    getFullscreenToggled: () => fullscreenToggled,
+    setCommandResult: (r) => { nextCommandResult = r },
+    collapseRoot: () => { collapseRoot() },
+    redeclareRoot: () => { collapseRoot = declareRoot() },
+    dropLayout: async () => {
+      await layoutFiber.dispose()
+      await Promise.resolve()
+    },
+    restoreLayout: async () => {
+      layoutFiber = ctx.plugin({ apply(c) { c.provide('layout', layoutService) } })
+      await layoutFiber.await()
+      await Promise.resolve()
+      await Promise.resolve()
+    },
+    reloadLayout: async () => {
+      await layoutFiber.dispose()
+      layoutFiber = ctx.plugin({ apply(c) { c.provide('layout', layoutService) } })
+      await layoutFiber.await()
+      await Promise.resolve()
+      await Promise.resolve()
+    },
+  }
+}
+
+test('browser-plugin ①：在真实 DSH SlotRegistry / LocaleRuntime / SidebarRightTabRegistry 上全量挂载全部贡献', async () => {
+  const b = await createBench()
+
+  // 1) 13 个注入声明完整
+  assert.equal(inject.length, 13)
+  assert.ok(inject.includes('slots') && inject.includes('sidebarRightTabs') && inject.includes('locale'))
+
+  // 2) 5 个右栏页签类型注册在真实 SidebarRightTabRegistry 上
+  for (const kind of [RESEARCH_STATUS_TAB_KIND, RESEARCH_CONFIG_TAB_KIND, RESEARCH_GRAPH_TAB_KIND, RESEARCH_FINAL_KIND, RESEARCH_EVIDENCE_KIND]) {
+    assert.ok(b.tabs.get(kind), `缺失右栏页签类型: ${kind}`)
+  }
+
+  // 3) 全部槽位注册在真实 SlotRegistry 上
+  assert.equal(b.slots.entries(RESEARCH_BRAND_MARK_SLOT).length, 1)
+  assert.equal(b.slots.entries(RESEARCH_BRAND_NAME_SLOT).length, 1)
+  assert.equal(b.slots.entries(RESEARCH_HERO_BRAND_MARK_SLOT).length, 1)
+  assert.equal(b.slots.entries(RESEARCH_DEFAULTS_SLOT).filter((e) => e.options?.id === RESEARCH_DEFAULTS_BUTTON_ID).length, 1)
+  assert.equal(b.slots.entries(RESEARCH_START_DOCK_SLOT).length, 1)
+  assert.equal(b.slots.entries(RESEARCH_HERO_OPTIONS_SLOT).filter((e) => e.options?.id === RESEARCH_HERO_OPTIONS_ID).length, 1)
+  assert.equal(b.slots.entries(RESEARCH_SESSION_ROW_LEADING_SLOT).filter((e) => e.options?.id === RESEARCH_SESSION_ROW_LEADING_ID).length, 1)
+  assert.equal(b.slots.entries(RESEARCH_SESSION_ROW_HOVER_SLOT).filter((e) => e.options?.id === RESEARCH_SESSION_ROW_HOVER_ID).length, 1)
+  assert.equal(b.slots.entries(RESEARCH_SESSION_MENU_ITEM_SLOT).filter((e) => e.options?.id === RESEARCH_SESSION_MENU_OPEN_FINAL_ID).length, 1)
+
+  const paneKeys = b.slots.entries(RESEARCH_PANE_SLOT).map((e) => e.options?.key).sort()
+  assert.deepEqual(paneKeys, [
+    RESEARCH_CONFIG_TAB_KEY, RESEARCH_EVIDENCE_TAB_KEY, RESEARCH_FINAL_TAB_KEY, RESEARCH_GRAPH_TAB_KEY, RESEARCH_TAB_KEY,
+  ].sort())
+  assert.equal(b.slots.entries(RESEARCH_TITLE_SLOT).filter((e) => e.options?.key === RESEARCH_TAB_KEY).length, 1)
+  assert.equal(b.slots.entries(RESEARCH_HUB_PANEL_SLOT).filter((e) => e.options?.id === RESEARCH_HUB_PANEL_ID).length, 1)
+  assert.equal(b.slots.entries(RESEARCH_HUB_MAIN_SLOT).filter((e) => e.options?.key === RESEARCH_HUB_PANEL_ID).length, 1)
+  assert.equal(b.slots.entries(RESEARCH_TAB_MENU_ITEM_SLOT).filter((e) => e.options?.id === RESEARCH_TAB_MENU_HUB_ID).length, 1)
+  assert.equal(b.slots.entries(METHOD_COACH_PORTAL).filter((e) => e.options?.id === METHOD_COACH_PORTAL_ID).length, 1)
+  assert.equal(b.slots.entries(METHOD_COACH_CHAT).length, 1, 'MethodCoachPortal 声明的子槽 method.coach.chat 应被 CoachChat 占满')
+
+  const toolviewKeys = b.slots.entries(RESEARCH_TOOLVIEW_SLOT).map((e) => e.options?.key).sort()
+  assert.deepEqual(toolviewKeys, [
+    METHOD_LIBRARY_DEFAULT, METHOD_LIBRARY_REMOVE, METHOD_LIBRARY_TOOL, ...RESEARCH_TOOL_KEYS,
+  ].sort())
+
+  assert.equal(b.slots.entries(RESEARCH_USER_TEXT_NODE_SLOT).filter((e) => e.options?.key === RESEARCH_USER_TEXT_NODE_KEY).length, 1)
+  assert.equal(b.slots.entries(RESEARCH_HEADER_PILL_SLOT).filter((e) => e.options?.id === RESEARCH_HEADER_PILL_ID).length, 1)
+  assert.equal(b.slots.entries(RESEARCH_TURN_TAIL_SLOT).filter((e) => e.options?.id === RESEARCH_TURN_TAIL_ID).length, 1)
+
+  // 4) userText / conversation events / 命令 / 触发器 / 快捷键 / 样式表
+  assert.ok(b.userTextRules.has(RESEARCH_USER_TEXT_NODE_KEY))
+  assert.equal(b.convEventDefs.size, 1)
+  assert.deepEqual(b.activeDecorators.map((d) => d.name), [RESEARCH_CMD_DEFAULTS])
+  assert.deepEqual(b.activeCommands.map((c) => c.name).sort(), [RESEARCH_CMD_HUB, RESEARCH_CMD_LENS, RESEARCH_CMD_METHOD].sort())
+  assert.deepEqual(b.activeTriggers.map((s) => s.id ?? s.name), [RESEARCH_TRIGGER_SOURCE])
+  assert.deepEqual(b.activeShortcuts.map((s) => s.id).sort(), [RESEARCH_SHORTCUT_GRAPH, RESEARCH_SHORTCUT_HUB, RESEARCH_SHORTCUT_STATUS].sort())
+  assert.equal(document.head.querySelectorAll('style[data-dsh-deep-research]').length, 3)
+  assert.equal(document.documentElement.hasAttribute('data-dsh-deep-research'), true)
+})
+
+test('browser-plugin ②：DSH HMR-safety — fiber.dispose() 彻底撤回全部槽位、页签、词典、样式、命令与快捷键', async () => {
+  const b = await createBench()
+  await b.fiber.dispose()
+
+  for (const slotName of Object.keys(HOST_SLOT_CHILDREN)) {
+    assert.equal(b.slots.entries(slotName).length, 0, `dispose 后槽位残留: ${slotName}`)
+  }
+  assert.equal(b.slots.entries(METHOD_COACH_CHAT).length, 0)
+  for (const kind of [RESEARCH_STATUS_TAB_KIND, RESEARCH_CONFIG_TAB_KIND, RESEARCH_GRAPH_TAB_KIND, RESEARCH_FINAL_KIND, RESEARCH_EVIDENCE_KIND]) {
+    assert.equal(b.tabs.get(kind), undefined, `dispose 后右栏页签残留: ${kind}`)
+  }
+  assert.equal(b.userTextRules.size, 0)
+  assert.equal(b.convEventDefs.size, 0)
+  assert.equal(b.activeDecorators.length, 0, 'dispose 后 commandUi.decorate 残留')
+  assert.equal(b.activeCommands.length, 0, 'dispose 后 commandUi.register 残留')
+  assert.equal(b.activeTriggers.length, 0, 'dispose 后 inputTrigger 残留')
+  assert.equal(b.activeShortcuts.length, 0, 'dispose 后 shortcuts 残留')
+  assert.equal(document.head.querySelectorAll('style[data-dsh-deep-research]').length, 0, 'dispose 后 <style> 残留')
+  assert.equal(document.documentElement.hasAttribute('data-dsh-deep-research'), false, 'dispose 后 <html> marker 残留')
+  // 词典撤回后回落为原始 key
+  assert.equal(b.locale.bind('deepResearchPack')('tabStatus'), 'tabStatus')
+})
+
+test('browser-plugin ③：Cordis 依赖服务重载（含内层 scoped 销毁重建）不得泄漏或重复注册 commands/triggers/shortcuts', async () => {
+  // 直接测 apply 内部的 ctx.inject([...], scoped) 边界：外层 ctx 存活、内层 scoped 随依赖服务卸载与重挂
+  const b = await createBench({ mountBareApply: true })
+  assert.equal(b.activeDecorators.length, 1)
+  assert.equal(b.activeCommands.length, 3)
+  assert.equal(b.activeTriggers.length, 1)
+  assert.equal(b.activeShortcuts.length, 3)
+
+  await b.dropLayout()
+  assert.equal(b.activeDecorators.length, 0, '依赖服务下线时 commandUi.decorate 必须随 scoped 同步撤回')
+  assert.equal(b.activeCommands.length, 0, '依赖服务下线时 commandUi.register 必须随 scoped 同步撤回')
+  assert.equal(b.activeTriggers.length, 0, '依赖服务下线时 inputTriggers 必须随 scoped 同步撤回')
+  assert.equal(b.activeShortcuts.length, 0, '依赖服务下线时 shortcuts 必须随 scoped 同步撤回')
+
+  await b.restoreLayout()
+  assert.equal(b.activeDecorators.length, 1, 'layout 重载后 commandUi.decorate 必须仍为 1（不可叠加重复）')
+  assert.equal(b.activeCommands.length, 3, 'layout 重载后 commandUi.register 必须仍为 3（不可叠加重复）')
+  assert.equal(b.activeTriggers.length, 1, 'layout 重载后 inputTriggers 必须仍为 1（不可叠加重复）')
+  assert.equal(b.activeShortcuts.length, 3, 'layout 重载后 shortcuts 必须仍为 3（不可叠加重复）')
+  assert.equal(document.head.querySelectorAll('style[data-dsh-deep-research]').length, 3, '重载后 <style> 不可叠加')
+})
+
+test('browser-plugin ④：宿主槽位坍塌与重声明（slots.inject 合同）自动撤回并洁净重挂', async () => {
+  const b = await createBench()
+  assert.equal(b.slots.entries(RESEARCH_PANE_SLOT).length, 5)
+  assert.equal(b.slots.entries(RESEARCH_HEADER_PILL_SLOT).length, 1)
+
+  b.collapseRoot()
+  assert.equal(b.slots.entries(RESEARCH_PANE_SLOT).length, 0)
+  assert.equal(b.slots.entries(RESEARCH_HEADER_PILL_SLOT).length, 0)
+
+  b.redeclareRoot()
+  await Promise.resolve()
+  assert.equal(b.slots.entries(RESEARCH_PANE_SLOT).length, 5, '宿主槽位重声明后 5 个右栏页签应自动重挂')
+  assert.equal(b.slots.entries(RESEARCH_HEADER_PILL_SLOT).length, 1, '宿主槽位重声明后顶栏胶囊应自动重挂')
+  assert.equal(b.slots.entries(RESEARCH_HUB_MAIN_SLOT).length, 1, '宿主槽位重声明后工作台主面板应自动重挂')
+})
+
+test('browser-plugin ⑤：真实 inject() 工厂与导航/默认写盘/快捷键守卫接线', async () => {
+  const b = await createBench()
+
+  // ResearchHubPanel 注入面：openHubTab 切换主面板并通知 requestedTab；startResearch 切回对话并传 prompt（非 initialPrompt）
+  const hubEntry = b.slots.entries(RESEARCH_HUB_MAIN_SLOT).find((e) => e.options?.key === RESEARCH_HUB_PANEL_ID)
+  const hubInjected = hubEntry.inject()
+  const heroEntry = b.slots.entries(RESEARCH_HERO_OPTIONS_SLOT).find((e) => e.options?.id === RESEARCH_HERO_OPTIONS_ID)
+  let notified = 0
+  const unsub = hubInjected.requestedTab.subscribe(() => { notified += 1 })
+  heroEntry.inject().openHubTab('methods')
+  assert.equal(hubInjected.requestedTab.get(), 'methods')
+  assert.equal(notified, 1)
+  assert.equal(b.selectedPanels.at(-1), RESEARCH_HUB_PANEL_ID)
+  unsub()
+
+  hubInjected.startResearch('比较三家向量数据库')
+  assert.equal(b.selectedPanels.at(-1), null, 'startResearch 必须先切回对话')
+  assert.equal(b.startedSessions.length, 1)
+  assert.equal(b.startedSessions[0].wsId, 'ws-1')
+  assert.equal(b.startedSessions[0].opts.prompt, '比较三家向量数据库')
+  assert.equal('initialPrompt' in b.startedSessions[0].opts, false)
+
+  // DefaultsButton 注入面：openConfig 打开配置页签；命令返回 ok:true 但 value:undefined 须显性报错不崩溃
+  const defaultsEntry = b.slots.entries(RESEARCH_DEFAULTS_SLOT).find((e) => e.options?.id === RESEARCH_DEFAULTS_BUTTON_ID)
+  const defaultsInjected = defaultsEntry.inject('s-lead')
+  defaultsInjected.openConfig()
+  assert.equal(b.openedTabs.at(-1)?.kind, 'research-config')
+
+  await defaultsInjected.store.refresh('s-lead')
+  b.setCommandResult({ ok: true, value: undefined })
+  await defaultsInjected.store.setPatch('s-lead', { effort: 'deep' })
+  assert.equal(defaultsInjected.store.getSnapshot('s-lead').outcome?.kind, 'error')
+
+  // 快捷键守卫：无活跃会话时 status/graph 阻塞，hub 仍放行
+  const statusShortcut = b.activeShortcuts.find((s) => s.id === RESEARCH_SHORTCUT_STATUS)
+  const hubShortcut = b.activeShortcuts.find((s) => s.id === RESEARCH_SHORTCUT_HUB)
+  assert.equal(statusShortcut.resolve().status, 'handled')
+  b.mounted.set(undefined)
+  assert.equal(statusShortcut.resolve().status, 'blocked')
+  assert.equal(hubShortcut.resolve().status, 'handled')
+})
+
+test('browser-plugin ⑥：LocaleRuntime 实时切换 zh ↔ en 与 styles.ts 引用计数隔离', async () => {
+  const b = await createBench()
+  b.locale.setLocale('zh')
+  assert.equal(b.tabs.get(RESEARCH_STATUS_TAB_KIND).title(), '研究状态')
+  b.locale.setLocale('en')
+  assert.equal(b.tabs.get(RESEARCH_STATUS_TAB_KIND).title(), 'Research Status')
+  assert.equal(b.slots.entries(RESEARCH_HUB_PANEL_SLOT)[0].options.label(), 'Research Hub')
+
+  // 额外挂载一份样式后释放原 fiber：refcount > 0 时 <html data-dsh-deep-research> 仍在，全释后移除
+  const extra1 = installQuestionCardNarrowFix()
+  const extra2 = installMethodCoachPortalStyles()
+  const extra3 = installMethodLibrarySelectionStyles()
+  await b.fiber.dispose()
+  assert.equal(document.documentElement.hasAttribute('data-dsh-deep-research'), true)
+  extra1()
+  extra2()
+  assert.equal(document.documentElement.hasAttribute('data-dsh-deep-research'), true)
+  extra3()
+  assert.equal(document.documentElement.hasAttribute('data-dsh-deep-research'), false)
+})

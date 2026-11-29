@@ -2,15 +2,13 @@
 // cockpit-locale.entry.mjs — 观察面「英文计数/导航」二场景（BUG-379/380，keyless 真浏览器）。
 // 批 Note = notes/implemented/2026-11-23-observation-substance.md（2026-11-23 收口；en singular/nav）。
 //
-// 与 cockpit-truth / cockpit-artifact-truth 同 seed、同边界；本入口只测 en（boot-level locale overlay）：
-//   S29 en 单数 evidence；S30 en 主 tab 完整可读（短标签/不截断）。
-//   zh 内容实质场景在 cockpit-truth-substance.entry.mjs（S23–S28）。
-// 每场景断言「该出现的出现 + 不该出现的不出现」；状态/终稿/配置/图谱先要求可达。
+// 本入口专守 en（boot-level locale overlay）真浏览器几何面：
+//   S29 en 单数 evidence（及原 S1–S28 事实矩阵）已下沉至 tests/cockpit/client/cockpit-truth-matrix.spec.mjs；
+//   S30 en 主 tab 真实 CSS 宽度/截断（scrollWidth ≤ clientWidth）仍由本真浏览器入口把守。
 //
-// 契约：exit 0 = 八场景全绿；1 = 断言红；2 = 前置缺席（未 build / 无浏览器 / 无端口）。
+// 契约：exit 0 = 全部通过且零 pageerror；1 = 断言红；2 = 前置缺席（未 build / 无浏览器 / 无端口）。
 // 运行：`node --import tsx/esm checks/smoke/cockpit-locale.entry.mjs`（先 pnpm build）。
-// 边界：只读观察面；seed 工件在运行区生成，chmod/空文件/文件改写/会话日志在 finally 还原。
-// 注：helpers 与 cockpit-artifact-truth.entry 同源；第三入口已出现，下批可抽 cockpit-truth.support。
+// 边界：只读观察面；seed 工件在运行区生成，退出在 finally 还原。
 import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { materializeSeedHome, resolveSeedFixture } from './client-load-seed.support.mjs'
@@ -126,12 +124,15 @@ async function dismissOnboarding(page, budget = 12) {
 
 async function freshPage(browser, base, token) {
   const context = await browser.newContext({ locale: SMOKE_LOCALE, viewport: { width: 1600, height: 1000 } })
+  const pageErrors = []
   context.on('page', (p) => {
+    p.on('pageerror', (err) => { pageErrors.push(String(err)) })
     p.on('response', (r) => {
       if (r.status() >= 400) console.log(`  note  HTTP ${String(r.status())} ${r.url().replace(/token=[^&]+/, 'token=REDACTED').slice(0, 160)}`)
     })
   })
   const page = await context.newPage()
+  page._pageErrors = pageErrors
   await page.goto(`${base}/?token=${token}`, { waitUntil: 'domcontentloaded', timeout: 30_000 })
   await page.waitForTimeout(3_000)
   await dismissPreviewNotice(page)
@@ -242,6 +243,7 @@ async function main() {
         const full = data.some((x) => /^(Method library|Method Library|Methods|方法库)$/i.test(x.text))
         const clipped = data.some((x) => x.clientWidth > 0 && x.scrollWidth > x.clientWidth + 1 && /hidden|clip/.test(x.overflow + x.textOverflow))
         check('S30 en 工作台 Methods tab 完整可读', full && !clipped, JSON.stringify(data.slice(0, 3)))
+        check('S30 无未捕获 pageerror', page._pageErrors.length === 0, page._pageErrors.join(' | ').slice(0, 200))
       } finally { await page.context().close().catch(() => {}) }
     }
   } finally {

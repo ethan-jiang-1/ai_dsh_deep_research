@@ -411,7 +411,7 @@ export function apply(ctx: ClientContext): void {
       inject: () => ({ openEvidence, openGraph: revealGraphTab }),
     }, ResearchRefChip)), 'deep-research-pack: user-text research ref chip')
 
-    registerResearchCommands(ctx, {
+    registerResearchCommands(scoped, {
       t, defaultsStore, openHubTab,
       readLibrary: async (sessionId, signal) => {
         const res = await readLibrary(sessionId, 'method-library.md', signal)
@@ -428,8 +428,8 @@ export function apply(ctx: ClientContext): void {
         await scoped.remote.commands.execute(sessionId, line, []),
       ),
     })
-    registerResearchTriggers(ctx, { t, runSource, openEvidence, openGraph: revealGraphTab })
-    registerResearchShortcuts(ctx, {
+    registerResearchTriggers(scoped, { t, runSource, openEvidence, openGraph: revealGraphTab })
+    registerResearchShortcuts(scoped, {
       t, openStatus: () => { revealStatusTab() }, openGraph: () => { revealGraphTab() }, openHub: () => { openHubTab('runs') },
       hasActiveSession: () => scoped.sidebarRight.mounted.getSnapshot() !== undefined,
     })

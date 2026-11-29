@@ -241,3 +241,23 @@ test('BUG-476 / BUG-482 SelectMenu 与 defaults.module.css：布局类挂外层 
   assert.match(cssText, /@container\s*\(max-width:\s*720px\)\s*\{\s*\.compactGrid\b/, '.compactGrid 必须走 @container (max-width: 720px)')
   assert.doesNotMatch(cssText, /@media\s*\(max-width:\s*920px\)/, '.compactGrid 不得再使用 @media (max-width: 920px)')
 })
+
+test('DefaultsPanel 损坏 research-defaults.json 真实性：非法 JSON 必须显性展示错误/问题，不得静默折叠成正常自动态', async () => {
+  const rtl = await loadRtl()
+  const store = createDefaultsStore({
+    readText: async () => '{bad json',
+    listDir: async () => [{ type: 'file', name: 'research-defaults.json' }],
+    readLibrary: async () => ({ kind: 'absent', path: 'method-library.md' }),
+    execute: async () => ({ ok: true, value: { result: { kind: 'success', text: '{}' } } }),
+  })
+  const { container } = rtl.render(createElement(DefaultsPanel, { sessionId: 's-bad-defaults', store, t }))
+  try {
+    await rtl.waitFor(() => {
+      if (!/JSON|解析|损坏|格式|问题|错误|无效/i.test(container.textContent ?? '')) throw new Error('wait bad json notice')
+    })
+    assert.match(container.textContent ?? '', /JSON|解析|损坏|格式|问题|错误|无效/i, '损坏的 research-defaults.json 必须向用户显性展示错误/问题')
+  } finally {
+    rtl.cleanup()
+    store.dispose()
+  }
+})

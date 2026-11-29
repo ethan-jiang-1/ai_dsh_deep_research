@@ -80,7 +80,7 @@ AGENTS.md §命令速查）：
 |---|---|---|
 | ① 导出形态守卫 | `src/index.ts` / `src/client/index.ts`：named exports（`inject` / `apply`）在场、无 `export default`、`inject` 为字符串数组 | `tests/pack/contract/export-shape.spec.mjs`（keyless 秒级） |
 | ② 行为 / 谓词 | `src/lib/` 每个折算谓词有正例 + 错误路径用例，同 diff 交付 | `tests/<domain>/*.spec.mjs` |
-| ③ 注册生命周期 | slot / 页签 / 活标题注册全量包 `scoped.effect(...)`——dispose 即撤销贡献，零裸注册 | verify 门禁 `client-effect-wrap` |
+| ③ 注册生命周期与原语装配 | 静态全量包 `scoped.effect(...)` + **DSH 生产原语进程内直挂**（`Context`/`SlotRegistry`/`LocaleRuntime`/`SidebarRightTabRegistry`/`SessionProjectionRegistry` 验 HMR `fiber.dispose()` 与依赖服务重载，详见 [DSH 原生测试武器库](../testing.md#dsh-native-test-weapons)） | verify 门禁 `client-effect-wrap` + [browser-plugin.spec.mjs](../../tests/cockpit/client/browser-plugin.spec.mjs) / [host-projection-plugin.spec.mjs](../../tests/pack/contract/host-projection-plugin.spec.mjs) |
 | ④ 真挂载 | pack 构建产物经真 DSH web 装载（真入口路径；挂载失败只有真会话抓得到） | `client-load.entry`（真浏览器断言清单） |
 | ⑤ 组装面 | persona、全部 request/header 与四处 user/message 注入（工作区指令 / skill 目录 / 运行时上下文 / 时钟序列）走 snapshot-replay B 层（组装请求 diff）；用户可见面走 C 层渲染金标准 | `snapshot-replay.entry` + 场景声明 [snapshots/replay/research-face/snapshot.json](../../snapshots/replay/research-face/snapshot.json) |
 

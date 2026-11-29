@@ -1680,160 +1680,160 @@
     {
       "id": "BUG-356",
       "mechanism": "终稿页签按地址目标版本读正文；版本账最高号不得覆盖已交付目标",
-      "guard": "checks/smoke/cockpit-truth.entry.mjs",
-      "oracleType": "external",
+      "guard": "tests/cockpit/client/cockpit-truth-matrix.spec.mjs",
+      "oracleType": "canonical",
       "status": "closed",
       "redRecipe": "把 finalTargetOf 的 pinned 分支改回 latestRunVersion → S1 夹具显示 v2、exit 1"
     },
     {
       "id": "BUG-357",
       "mechanism": "已交付 × 审查 FAIL 合法共存：brief-fold 交付后文案不再复用交付前「报告不交付」政策",
-      "guard": "checks/smoke/cockpit-truth.entry.mjs",
-      "oracleType": "external",
+      "guard": "tests/cockpit/client/cockpit-truth-matrix.spec.mjs",
+      "oracleType": "canonical",
       "status": "closed",
       "redRecipe": "删掉 delivered+reviewFail 分支 → S2 夹具再次出现「报告不交付」、exit 1"
     },
     {
       "id": "BUG-358",
       "mechanism": "bundle 读取失败进 reads 三态；显式失败 + 重试，不落「研究推进中」",
-      "guard": "checks/smoke/cockpit-truth.entry.mjs",
-      "oracleType": "external",
+      "guard": "tests/cockpit/client/cockpit-truth-matrix.spec.mjs",
+      "oracleType": "canonical",
       "status": "closed",
       "redRecipe": "把 !opened.ok 分支改回只 setFace(null) → S3 夹具再次出现「研究推进中」、exit 1"
     },
     {
       "id": "BUG-359",
       "mechanism": "review 读取失败 ≠ absent；步骤条 unknown，不拿 hasFile 给 ✓ 审查",
-      "guard": "checks/smoke/cockpit-truth.entry.mjs",
-      "oracleType": "external",
+      "guard": "tests/cockpit/client/cockpit-truth-matrix.spec.mjs",
+      "oracleType": "canonical",
       "status": "closed",
       "redRecipe": "把 review read.ok=false 改回 reviewText=null/absent 且 review=hasFile → S4 夹具出现 ✓ 审查、exit 1"
     },
     {
       "id": "BUG-360",
       "mechanism": "evidence list 失败 ≠ 0；三态计数 + unknown 步，不显示「证据 0 份」",
-      "guard": "checks/smoke/cockpit-truth.entry.mjs",
-      "oracleType": "external",
+      "guard": "tests/cockpit/client/cockpit-truth-matrix.spec.mjs",
+      "oracleType": "canonical",
       "status": "closed",
       "redRecipe": "把 list !ok 分支改回 0 → S5 夹具再次出现「证据 0 份」+ 全绿、exit 1"
     },
     {
       "id": "BUG-361",
       "mechanism": "question 读失败独立失败态 + 重试，不折成「尚未定稿」；立项步只认有效正文",
-      "guard": "checks/smoke/cockpit-artifact-truth.entry.mjs",
-      "oracleType": "external",
+      "guard": "tests/cockpit/client/cockpit-truth-matrix.spec.mjs",
+      "oracleType": "canonical",
       "status": "closed",
       "redRecipe": "把 question 读失败改回 questionText=null + hasFile 判立项 → S6 夹具红"
     },
     {
       "id": "BUG-362",
       "mechanism": "回执读失败/畸形 ≠ 没有回执；receiptState 五态，只有 ok 出交付",
-      "guard": "checks/smoke/cockpit-artifact-truth.entry.mjs",
-      "oracleType": "external",
+      "guard": "tests/cockpit/client/cockpit-truth-matrix.spec.mjs",
+      "oracleType": "canonical",
       "status": "closed",
       "redRecipe": "把 receipt ok=false/JSON 坏改回 receiptValue=null → S7 夹具出现「交付未见证」"
     },
     {
       "id": "BUG-363",
       "mechanism": "readiness 声明缺席/坏 → reviewVerdict unconfirmed；不拿 prose PASS 给 ✓ 审查",
-      "guard": "checks/smoke/cockpit-artifact-truth.entry.mjs",
-      "oracleType": "external",
+      "guard": "tests/cockpit/client/cockpit-truth-matrix.spec.mjs",
+      "oracleType": "canonical",
       "status": "closed",
       "redRecipe": "只认 declaration/prose、missing 折 null → S8/S9 夹具出现 ✓ 审查"
     },
     {
       "id": "BUG-364",
       "mechanism": "空读者版不显示空白；回退审计版 + 可见提示",
-      "guard": "checks/smoke/cockpit-artifact-truth.entry.mjs",
-      "oracleType": "external",
+      "guard": "tests/cockpit/client/cockpit-truth-matrix.spec.mjs",
+      "oracleType": "canonical",
       "status": "closed",
       "redRecipe": "把 hasReader 改回 readerText !== null → S10 夹具显示空白读者版"
     },
     {
       "id": "BUG-365",
       "mechanism": "空终稿正文落空态；有 reader 则 reader + 提示，不渲染空白",
-      "guard": "checks/smoke/cockpit-artifact-truth.entry.mjs",
-      "oracleType": "external",
+      "guard": "tests/cockpit/client/cockpit-truth-matrix.spec.mjs",
+      "oracleType": "canonical",
       "status": "closed",
       "redRecipe": "把正文空判定改回 text !== null → S11 夹具显示空白正文"
     },
     {
       "id": "BUG-366",
       "mechanism": "空 review.md = unconfirmed；步骤只认终局判定，不给 ✓ 审查",
-      "guard": "checks/smoke/cockpit-artifact-truth.entry.mjs",
-      "oracleType": "external",
+      "guard": "tests/cockpit/client/cockpit-truth-matrix.spec.mjs",
+      "oracleType": "canonical",
       "status": "closed",
       "redRecipe": "把 reviewState==='ok' 改回只看 read 成功 → S12 夹具出现 ✓ 审查"
     },
     {
       "id": "BUG-367",
       "mechanism": "空 question.md = empty；不显示「尚未定稿」+✓ 立项，立项步只认有效正文",
-      "guard": "checks/smoke/cockpit-artifact-truth.entry.mjs",
-      "oracleType": "external",
+      "guard": "tests/cockpit/client/cockpit-truth-matrix.spec.mjs",
+      "oracleType": "canonical",
       "status": "closed",
       "redRecipe": "把空正文当 ok + hasFile 判立项 → S13 夹具出现「尚未定稿」+✓ 立项"
     },
     {
       "id": "BUG-368",
       "mechanism": "读者版读失败不静默降级；回退审计版 + 失败提示 + 重试",
-      "guard": "checks/smoke/cockpit-artifact-truth.entry.mjs",
-      "oracleType": "external",
+      "guard": "tests/cockpit/client/cockpit-truth-matrix.spec.mjs",
+      "oracleType": "canonical",
       "status": "closed",
       "redRecipe": "把 reader.ok=false 改回 readerText=null → S14 夹具无提示"
     },
     {
       "id": "BUG-369",
       "mechanism": "readiness mismatch/ambiguous 不只折 unconfirmed；状态/终稿共用 conflict 文案，不误报「声明缺失」",
-      "guard": "checks/smoke/cockpit-truth-residuals.entry.mjs",
-      "oracleType": "external",
+      "guard": "tests/cockpit/client/cockpit-truth-matrix.spec.mjs",
+      "oracleType": "canonical",
       "status": "closed",
       "redRecipe": "把 reviewVerdictOf 的 mismatch 分支删掉（回落 unconfirmed）→ S15 状态页再出现「声明缺失」"
     },
     {
       "id": "BUG-370",
       "mechanism": "空 plan/vN 快照独立 empty 态；非空零节点 → invalid，不画空面板",
-      "guard": "checks/smoke/cockpit-truth-residuals.entry.mjs",
-      "oracleType": "external",
+      "guard": "tests/cockpit/client/cockpit-truth-matrix.spec.mjs",
+      "oracleType": "canonical",
       "status": "closed",
       "redRecipe": "把空正文改回 planIndex('') + ready → S22 再出现空面板"
     },
     {
       "id": "BUG-371",
       "mechanism": "stale watcher 盯当前显示件（reader/audit/draft），不是固定 audit",
-      "guard": "checks/smoke/cockpit-truth-residuals.entry.mjs",
-      "oracleType": "external",
+      "guard": "tests/cockpit/client/cockpit-truth-matrix.spec.mjs",
+      "oracleType": "canonical",
       "status": "closed",
       "redRecipe": "watchTargetOf 恒返回 audit → S17 reader 更新不再出现 stale 提示"
     },
     {
       "id": "BUG-372",
       "mechanism": "config adoption question 四态；读失败/空 → 读取失败/为空，不显示「不在/被移走」",
-      "guard": "checks/smoke/cockpit-truth-residuals.entry.mjs",
-      "oracleType": "external",
+      "guard": "tests/cockpit/client/cockpit-truth-matrix.spec.mjs",
+      "oracleType": "canonical",
       "status": "closed",
       "redRecipe": "把 adoption 的 !ok 折回 text=null + hasFile → S20 再显示「question.md 不在」"
     },
     {
       "id": "BUG-373",
       "mechanism": "final/ list 失败进 StatusReads.final；状态页 warning + 不无条件 v1 已交付",
-      "guard": "checks/smoke/cockpit-truth-residuals.entry.mjs",
-      "oracleType": "external",
+      "guard": "tests/cockpit/client/cockpit-truth-matrix.spec.mjs",
+      "oracleType": "canonical",
       "status": "closed",
       "redRecipe": "把 finalDir list 失败折回 finalFileNames=[] → S18 再出现无条件「已交付」"
     },
     {
       "id": "BUG-374",
       "mechanism": "终稿页签消费共享 reviewVerdict；review 空/读失败/声明缺 → 审查未定 + 重试，不静默",
-      "guard": "checks/smoke/cockpit-truth-residuals.entry.mjs",
-      "oracleType": "external",
+      "guard": "tests/cockpit/client/cockpit-truth-matrix.spec.mjs",
+      "oracleType": "canonical",
       "status": "closed",
       "redRecipe": "把 final 的 pass=null 改回静默正常 → S16 终稿再次无审查提示"
     },
     {
       "id": "BUG-375",
       "mechanism": "plan 读失败/空进 StatusReads.plan；状态页 warning + 版本面「计划版本未知」",
-      "guard": "checks/smoke/cockpit-truth-residuals.entry.mjs",
-      "oracleType": "external",
+      "guard": "tests/cockpit/client/cockpit-truth-matrix.spec.mjs",
+      "oracleType": "canonical",
       "status": "closed",
       "redRecipe": "把 planText=null 折回无 plan 轴/无展示 → S19 再次无提示"
     },
@@ -1848,24 +1848,24 @@
     {
       "id": "BUG-377",
       "mechanism": "evidence/_failed.md 是失败登记 sentinel，不计入证据卡数/挖掘完成",
-      "guard": "checks/smoke/cockpit-truth-substance.entry.mjs",
-      "oracleType": "external",
+      "guard": "tests/cockpit/client/cockpit-truth-matrix.spec.mjs",
+      "oracleType": "canonical",
       "status": "closed",
       "redRecipe": "把 _failed.md 加回 evidenceCount → S27 再次显示 1 份 + ✓ 挖掘"
     },
     {
       "id": "BUG-378",
       "mechanism": "0 字节/frontmatter-only 证据卡不计入有效证据；空卡 → 挖掘 unknown",
-      "guard": "checks/smoke/cockpit-truth-substance.entry.mjs",
-      "oracleType": "external",
+      "guard": "tests/cockpit/client/cockpit-truth-matrix.spec.mjs",
+      "oracleType": "canonical",
       "status": "closed",
       "redRecipe": "按后缀计数不看正文 → S28 再次把空卡算 1 份"
     },
     {
       "id": "BUG-379",
       "mechanism": "en 计数 countText：1 单数、0/≥2 复数；zh 不变",
-      "guard": "checks/smoke/cockpit-locale.entry.mjs",
-      "oracleType": "external",
+      "guard": "tests/cockpit/client/cockpit-truth-matrix.spec.mjs",
+      "oracleType": "canonical",
       "status": "closed",
       "redRecipe": "把 countText 改回固定复数键 → S29 再出现 1 evidence files"
     },
@@ -1880,32 +1880,32 @@
     {
       "id": "BUG-381",
       "mechanism": "空 findings 正文 → 综合不 done；hasBodyText 进 unknown",
-      "guard": "checks/smoke/cockpit-truth-substance.entry.mjs",
-      "oracleType": "external",
+      "guard": "tests/cockpit/client/cockpit-truth-matrix.spec.mjs",
+      "oracleType": "canonical",
       "status": "closed",
       "redRecipe": "把 findings 改回 view.hasFile 且不设 unknown → S23 再次 ✓ 综合"
     },
     {
       "id": "BUG-382",
       "mechanism": "空 leads 正文 → 侦察不 done；hasBodyText 进 unknown",
-      "guard": "checks/smoke/cockpit-truth-substance.entry.mjs",
-      "oracleType": "external",
+      "guard": "tests/cockpit/client/cockpit-truth-matrix.spec.mjs",
+      "oracleType": "canonical",
       "status": "closed",
       "redRecipe": "把 leads 改回 view.hasFile 且不设 unknown → S24 再次 ✓ 侦察"
     },
     {
       "id": "BUG-383",
       "mechanism": "标题-only question 无正文 → 立项不 done；questionIssue=body-empty",
-      "guard": "checks/smoke/cockpit-truth-substance.entry.mjs",
-      "oracleType": "external",
+      "guard": "tests/cockpit/client/cockpit-truth-matrix.spec.mjs",
+      "oracleType": "canonical",
       "status": "closed",
       "redRecipe": "把 hasQuestion 改回 state==='ok' → S25 再次 ✓ 立项 + 尚未确认"
     },
     {
       "id": "BUG-384",
       "mechanism": "plan.md nonEmpty:true；空 plan → 状态页计划为空/版本未知",
-      "guard": "checks/smoke/cockpit-truth-substance.entry.mjs",
-      "oracleType": "external",
+      "guard": "tests/cockpit/client/cockpit-truth-matrix.spec.mjs",
+      "oracleType": "canonical",
       "status": "closed",
       "redRecipe": "把 plan policy 改回 nonEmpty:false 且无 empty 分支 → S26 再次无提示"
     },

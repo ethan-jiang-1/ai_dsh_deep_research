@@ -27,10 +27,9 @@ description: Use when regression is green but the new behavior's input space is 
 `git diff --stat <上一探索锚点>..HEAD` → 按**机制**归组（不是按文件）→ 每条机制一个候选面。
 优先级 ≈ 近期改动量 × 合同/散文密度 × 现有证据薄度 ÷ 证据成本。上一锚点 = 最近探索卡/发布 tag。
 
-### E2 最低可观察层
+### E2 最低可观察层（端到端是发现雷达，不是回归终点）
 
-纯函数 → L0 门禁/契约 → L1 真挂载 → 回放 → 探针 → L4。**默认往下走**：能在纯函数层证伪的命题，
-不许用探针/L4 回答；到最低层无发现 → 记「关闭假设」，不升级。
+纯函数 → DSH 生产原语进程内装配（`Context` / `SlotRegistry` / `LocaleRuntime` / `SidebarRightTabRegistry` / `SessionProjectionRegistry`）→ L0 门禁/契约 → L1 真挂载 → 回放 → 探针 → L4。**默认往下走**：允许先用真实端到端/真浏览器作「发现雷达」扫盲区，但**绝不把探索发现留在慢速 E2E 回归里**——凡不依赖真实 CSS 几何布局、真浏览器 SSE/渲染管线或干净室安装的缺陷，一律下沉成毫秒/秒级进程内 spec；到最低层无发现 → 记「关闭假设」，不升级。
 
 ### E3 四条无规格 oracle
 
@@ -39,6 +38,7 @@ description: Use when regression is green but the new behavior's input space is 
 3. **回放差分**：直接跑 `snapshot-replay.entry --layers a,b`；diff 说明改动进了哪个模型可见面。
 4. **后验取证**：既有会话/bundle 是免费样本（`session-events`、`stream-diagnostics`、
    `run-inventory`、`unconsumed-evidence`）；只记计数/分布，不下单场结论。
+5. **交互态交叉与零异常底线（防 Goal-Oriented Masking）**：不要只看「流程能否走通/截图看着像」，必须交叉叠加「正常主路径状态 × 伴随工件故障」（如已呈现交付 × 坏回执）并同步检查 `pageerror` / console error，防目标导向探索或截图判据掩盖中间错误与状态矛盾。
 
 ### E4 探针加速（三条，不是「更小的 E2E」）
 
@@ -69,7 +69,7 @@ ID｜假设（要杀死的命题）｜最低可观察层｜oracle 与变异/场�
 按冻结的分类口径区分新类、旧类保障迁移遗漏、明确域外与误报，再作上表分诊；旧类遗漏先追[性质继承](../../../_backlog/methods/class-level-guards.md#01-旧性质随变更继承)，不靠改类名扩域续轮。
 
 **毕业判据**：每轮结束更新失败类账本（类 → 案例 → 守卫 → 缺口）；发现只落 bug 卡不落守卫 =
-未完成。类级守卫方法见 [class-level-guards](../../../_backlog/methods/class-level-guards.md)。
+未完成。毕业下沉优先按 [DSH 原生测试武器库](../../../docs/testing.md#dsh-native-test-weapons)（W1 Client 生产原语直挂 / W2 Host 投影注册表 / W3 Bundle·Loader 源契约 / W4 Fake Provider·Web-Lane `pageerror`）选最低层载体，**禁止把探索发现留在新的慢速 E2E 回归里**；旧慢脚本被吸收后同 diff 退役（[D60](../../../docs/decisions.md#d60)）。类级守卫方法见 [class-level-guards](../../../_backlog/methods/class-level-guards.md)。
 
 ## 3. 预算与停止
 

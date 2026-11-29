@@ -105,75 +105,17 @@
     ],
     "job": "client-load"
   },
-  "cockpit-truth.entry.mjs": {
-    "tier": "dev-only",
-    "reason": "真浏览器 + 五场景文件突变（chmod/移走/加 v2）；主机负载敏感，先阶段验收/手动跑，稳定后再议 nightly",
-    "cost": "medium",
-    "uniqueClaim": "观察面事实真实性五场景：交付地址版本优先、目标缺失失败态、交付×审查不互斥、bundle/review/evidence 读失败不折成进度/absent/0",
-    "oracle": [
-      "tests/run/gates/final-target.spec.mjs",
-      "tests/cockpit/lib/run/brief-fold.spec.mjs",
-      "tests/run/shared/run-fold.spec.mjs"
-    ],
-    "sunset": "当 client-load 相位吸收五场景，或纯函数矩阵 + DOM 快照能覆盖用户可见结果时退役",
-    "lane": "entry"
-  },
-  "cockpit-artifact-truth.entry.mjs": {
-    "tier": "dev-only",
-    "reason": "真浏览器 + 九场景文件突变（chmod/空文件/会话日志）；主机负载敏感，先阶段验收/手动跑，稳定后再议 nightly",
-    "cost": "medium",
-    "uniqueClaim": "观察面工件真实性九场景：question/receipt/readiness 读失败，空 reader/body/review/question，读者版读失败回退可见",
-    "oracle": [
-      "tests/cockpit/lib/run/artifact-read.spec.mjs",
-      "tests/run/gates/final-target.spec.mjs",
-      "tests/cockpit/lib/run/brief-fold.spec.mjs",
-      "tests/run/shared/run-fold.spec.mjs"
-    ],
-    "sunset": "当 cockpit-truth 或 client-load 相位吸收九场景，或纯函数矩阵 + DOM 快照覆盖用户可见结果时退役",
-    "lane": "entry"
-  },
-  "cockpit-truth-residuals.entry.mjs": {
-    "tier": "dev-only",
-    "reason": "真浏览器 + 八场景文件突变（chmod/空快照/改写 reader/默认值）；主机负载敏感，先阶段验收/手动跑，稳定后再议 nightly",
-    "cost": "medium",
-    "uniqueClaim": "观察面残余跨面事实八场景：review 冲突/读失败，reader stale，final 目录/plan/config question 读失败，defaults mixed 键合法值，空 plan 快照",
-    "oracle": [
-      "tests/run/gates/review-readiness.spec.mjs",
-      "tests/run/gates/final-target.spec.mjs",
-      "tests/cockpit/lib/events/status-feed.spec.mjs",
-      "tests/cockpit/lib/run/brief-fold.spec.mjs",
-      "tests/cockpit/lib/method-library/method-of-question.spec.mjs",
-      "tests/cockpit/client/research-graph/graph-notices.spec.mjs",
-      "tests/pack/defaults/research-defaults.spec.mjs"
-    ],
-    "sunset": "当 cockpit-truth/cockpit-artifact-truth 相位吸收八场景，或纯函数矩阵 + DOM 快照覆盖用户可见结果时退役",
-    "lane": "entry"
-  },
-  "cockpit-truth-substance.entry.mjs": {
-    "tier": "dev-only",
-    "reason": "真浏览器 + 六场景文件突变（空 findings/leads/question/plan/证据卡）；主机负载敏感，先阶段验收/手动跑，稳定后再议 nightly",
-    "cost": "medium",
-    "uniqueClaim": "观察面内容实质六场景：空 findings/leads、标题-only question、空 plan、失败登记/空证据卡 → 步骤/证据不假绿",
-    "oracle": [
-      "tests/cockpit/lib/run/artifact-content.spec.mjs",
-      "tests/run/shared/run-fold.spec.mjs",
-      "tests/cockpit/lib/events/status-feed.spec.mjs",
-      "tests/cockpit/lib/run/brief-fold.spec.mjs",
-      "tests/cockpit/lib/run/artifact-read.spec.mjs"
-    ],
-    "sunset": "当 cockpit-truth/client-load 吸收内容实质场景，或纯函数矩阵 + DOM 快照覆盖时退役",
-    "lane": "entry"
-  },
   "cockpit-locale.entry.mjs": {
     "tier": "dev-only",
-    "reason": "en locale overlay + 真浏览器；主机负载敏感，先阶段验收/手动跑，稳定后再议 nightly",
+    "reason": "en locale overlay + 真浏览器；专守 S30 真实 CSS 宽度/截断几何断言（S29 单数计数已下沉至 cockpit-truth-matrix.spec.mjs）",
     "cost": "medium",
-    "uniqueClaim": "观察面英文二场景：1 evidence file 单数；主 tab 完整可读（短标签/无截断）",
+    "uniqueClaim": "观察面英文真实浏览器几何断言：主 tab 完整可读（scrollWidth ≤ clientWidth，jsdom 无法度量）+ 零 pageerror",
     "oracle": [
       "tests/cockpit/shared/i18n.spec.mjs",
-      "tests/cockpit/client/locales/client-locale.spec.mjs"
+      "tests/cockpit/client/locales/client-locale.spec.mjs",
+      "tests/cockpit/client/cockpit-truth-matrix.spec.mjs"
     ],
-    "sunset": "当 client-load 吸收 en 装配面，或 locale 矩阵 + DOM 宽度断言覆盖时退役",
+    "sunset": "当 client-load 吸收 en 装配面，或引入轻量真浏览器组件几何断言时退役",
     "lane": "entry"
   },
   "cold-start.entry.mjs": {

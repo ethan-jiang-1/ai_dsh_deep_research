@@ -304,7 +304,7 @@ export function ResearchStatusTab(props: ResearchStatusTabProps): ReactNode {
               <button type="button" onClick={retry} className={css.retryLink}>{props.t('retry')}</button>
             </span>
           )}
-          {delivery !== null && (
+          {delivery !== null && receiptIssue === null && (
             <span className={css.delivered} data-testid="status-delivered-badge">
               <StateDot state="done" size={8} />
               {' '}

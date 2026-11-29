@@ -338,6 +338,8 @@ for (const { face, scene } of SCENES) {
       const browser = await launchChromium(chromium);
       try {
         const page = await browser.newPage({ locale: SMOKE_LOCALE });
+        const pageErrors = [];
+        page.on('pageerror', (err) => { pageErrors.push(String(err)); });
         await page.goto(`${base}/?token=${token}`, { waitUntil: 'domcontentloaded' });
         await page.waitForFunction(() => (document.body?.innerText ?? '').includes('New Session'), null, { timeout: RENDER_TIMEOUT_MS }).catch(() => {});
         const cont = page.getByRole('button', { name: /continue/i }).first();
@@ -448,6 +450,7 @@ for (const { face, scene } of SCENES) {
               .map((el) => `${(el.getAttribute('data-chat-call-id') ?? '').slice(0, 14)}:${(el.textContent ?? '').trim().slice(0, 40)}`));
           step(cardList.length > 0, `[${face}/${sc.id}] C1 对话流研究语义卡提取非空（防空语料——空提取 = 假绿）`,
             `${cardList.length} 卡；chat 调用锚 ${anchors.length} 个${anchors.length > 0 ? `：${anchors.slice(0, 4).join(' / ')}` : ''}`);
+          step(pageErrors.length === 0, `[${face}/${sc.id}] 页面无未捕获 pageerror`, pageErrors.slice(0, 2).join(' | ').slice(0, 200));
           // 「研究状态」页签：展开右栏 + 点 guide 胶囊（client-load.entry 同款配方）
           const expand = page.getByRole('button', { name: /Open right sidebar|打开右侧边栏/i });
           if (await expand.count() > 0) await expand.first().click({ timeout: 8000 }).catch(() => {});

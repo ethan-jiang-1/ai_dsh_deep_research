@@ -683,6 +683,16 @@
       "sunset": "随门禁/台账合同退役"
     },
     {
+      "path": "tests/cockpit/client/browser-plugin.spec.mjs",
+      "domain": "cockpit",
+      "lane": "spec",
+      "class": "unit-pure",
+      "cost": "fast-inproc",
+      "uniqueClaim": "browser-plugin.spec.mjs — 基于 DSH 生产 SlotRegistry / LocaleRuntime / SidebarRightTabRegistry / Cordis Context 的浏览器插件装配与 HMR-safety 回归。",
+      "oracleType": "canonical",
+      "sunset": "随被测模块删除"
+    },
+    {
       "path": "tests/cockpit/client/builtin-display.spec.mjs",
       "domain": "cockpit",
       "lane": "spec",
@@ -699,6 +709,16 @@
       "class": "unit-pure",
       "cost": "fast-inproc",
       "uniqueClaim": "coach-sessions.spec.mjs — 方法编辑会话默认标题随 locale 迁移（BUG-069）。",
+      "oracleType": "canonical",
+      "sunset": "随被测模块删除"
+    },
+    {
+      "path": "tests/cockpit/client/cockpit-truth-matrix.spec.mjs",
+      "domain": "cockpit",
+      "lane": "spec",
+      "class": "unit-pure",
+      "cost": "fast-inproc",
+      "uniqueClaim": "cockpit-truth-matrix.spec.mjs — 驾驶舱观察面真实性全矩阵（下沉自 4 支慢速 dev-only 真浏览器入口 S1–S28 + S29 + 交付态坏回执交叉矩阵）。",
       "oracleType": "canonical",
       "sunset": "随被测模块删除"
     },
@@ -1719,6 +1739,16 @@
       "class": "unit-pure",
       "cost": "fast-inproc",
       "uniqueClaim": "宿主兼容裁决 — 用 vendor 的真实决策函数证明 pack 的 engines.dsh 会被拒绝/放行，",
+      "oracleType": "canonical",
+      "sunset": "随被测模块删除"
+    },
+    {
+      "path": "tests/pack/contract/host-projection-plugin.spec.mjs",
+      "domain": "pack",
+      "lane": "spec",
+      "class": "unit-pure",
+      "cost": "fast-inproc",
+      "uniqueClaim": "host-projection-plugin.spec.mjs — 基于 DSH 生产 Cordis Context + SessionProjectionRegistry 的 Host 半插件契约与 HMR-safety。",
       "oracleType": "canonical",
       "sunset": "随被测模块删除"
     },

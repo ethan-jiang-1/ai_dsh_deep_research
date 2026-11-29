@@ -99,8 +99,15 @@ test('③ 后缀：没有 checks 外的 *.test.mjs，没有 tests 内的 *.e2e.m
   assert.deepEqual(orphans, [], '孤儿支援件：没有被任何测试 import，也不会被默认 glob 选中——删掉或接上 consumer')
 })
 
-test('④ 可见性：默认回归零 skip（skip 是空缺，不是通过）', () => {
-  const markers = [/\.skip\s*\(/, /skipIf\s*\(/, /\{\s*skip\s*:/]
+test('④ 可见性：默认回归零 skip/only/todo（RE-03 防放水：跳过/聚焦/待办均不是通过）', () => {
+  const markers = [
+    /\.skip\s*\(/,
+    /skipIf\s*\(/,
+    /\{\s*skip\s*:/,
+    /\b(?:test|it|describe)\.only\s*\(/,
+    /\b(?:test|it|describe)\.todo\s*\(/,
+    /\b(?:test|it|describe)\s*\([^)]*,\s*\{\s*(?:only|todo)\s*:/,
+  ]
   const hits = []
   for (const file of TEST_FILES) {
     if (file === SELF) continue
@@ -109,5 +116,24 @@ test('④ 可见性：默认回归零 skip（skip 是空缺，不是通过）', 
       if (pattern.test(src)) hits.push(`${relative(ROOT, file)} → ${pattern}`)
     }
   }
-  assert.deepEqual(hits, [], '默认回归不允许 skip；确需跳过时先在 CLIENT/网关登记理由并让 skip 在汇总里可见')
+  assert.deepEqual(hits, [], '默认回归不允许 skip/only/todo；聚焦或跳过会静默缩减回归面')
+})
+
+test('⑤ DSH Web 车道卫生：所有启动 Chromium 的 checks/smoke/*.entry.mjs 必须监听 pageerror', () => {
+  const smokeDir = join(ROOT, 'checks', 'smoke')
+  const entries = readdirSync(smokeDir).filter((n) => n.endsWith('.entry.mjs')).sort()
+  const browserEntries = []
+  const missing = []
+  for (const name of entries) {
+    const src = readFileSync(join(smokeDir, name), 'utf8')
+    if (!/\blaunchChromium\b/.test(src)) continue
+    browserEntries.push(name)
+    if (!/\.on\(\s*['"]pageerror['"]/.test(src)) missing.push(name)
+  }
+  assert.ok(browserEntries.length >= 3, `防空语料：Chromium 入口过少（${browserEntries.length}）`)
+  assert.deepEqual(
+    missing,
+    [],
+    `以下真浏览器入口未监听 pageerror（DSH 2026-07-24 web-gui-browser-e2e-lane 纪律：未捕获异常不得被绿灯吞掉）：${missing.join(', ')}`,
+  )
 })

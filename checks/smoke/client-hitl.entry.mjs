@@ -156,6 +156,8 @@ try {
   const chromium = await loadChromium(ROOT)
   const browser = await launchChromium(chromium)
   const page = await browser.newPage({ locale: SMOKE_LOCALE, viewport: { width: 1600, height: 1000 } })
+  const pageErrors = []
+  page.on('pageerror', (err) => { pageErrors.push(String(err)) })
   const settle = async () => {
     await page.waitForFunction(() => (document.body?.innerText ?? '').includes('New Session'), null, { timeout: 60_000 }).catch(() => {})
     await sleep(3_000)
@@ -185,6 +187,7 @@ try {
   const capsule = page.getByRole('button', { name: TAB_TEXT.status }).first()
   const capOk = await capsule.isVisible({ timeout: 12_000 }).catch(() => false)
   step(capOk, '「研究状态」guide 胶囊在场')
+  step(pageErrors.length === 0, '页面无未捕获 pageerror', pageErrors.slice(0, 2).join(' | ').slice(0, 200))
   if (capOk) {
     await capsule.click({ timeout: 5_000 }).catch(() => {})
     let titleFlipped = false
