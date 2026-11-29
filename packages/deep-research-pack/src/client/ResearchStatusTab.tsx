@@ -359,7 +359,7 @@ export function ResearchStatusTab(props: ResearchStatusTabProps): ReactNode {
           >
             <div className={css.activityRows}>
               {rows.map((r, i) => (
-                <div key={i} className={css.activityRow} data-activity-row="">
+                <div key={i} className={css.activityRow} data-activity-row="" data-activity-icon={r.icon}>
                   <span className={css.activityGlyph} aria-hidden="true">{renderActivityGlyph(r.icon)}</span>
                   <span className={css.activityText}>{r.text}</span>
                 </div>

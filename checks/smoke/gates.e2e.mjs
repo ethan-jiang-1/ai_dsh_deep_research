@@ -68,10 +68,22 @@ function buildFixture(dir) {
   if (ls.status !== 0) throw new Error(`git ls-files 失败：${String(ls.stderr).slice(0, 200)}`);
   const files = [...new Set([...ls.stdout.split('\0').filter(Boolean), 'checks/lib/repo/backlog-liveness.mjs'])];
   if (files.length < 50) throw new Error(`tracked 清单异常少（${files.length}）——fixture 建立中止`);
+  const gitlinks = [];
   for (const f of files) {
     const src = join(ROOT, f);
     const st = lstatSync(src);
-    if (st.isDirectory()) continue; // submodule gitlink（vendor/dsh）——副本不需要其内容，vendor 类门禁在 fixture 内按缺席处理
+    if (st.isDirectory()) {
+      // submodule gitlink（vendor/dsh）：保留空挂载目录与 160000 索引条目（等价未 init 的 fresh clone），
+      // 既让 md-links 的存在性与 tracked 判定对齐真实仓库，又保持无内容以供 vendor 类门禁按缺席处理。
+      const entry = git(ROOT, ['ls-files', '-s', '--', f]);
+      const match = /^160000\s+([0-9a-f]{40})\s+/m.exec(entry.stdout ?? '');
+      if (entry.status !== 0 || match === null) {
+        throw new Error(`fixture 读取 gitlink ${f} 索引失败：${entry.stderr || entry.stdout}`);
+      }
+      mkdirSync(join(dir, f), { recursive: true });
+      gitlinks.push({ path: f, sha: match[1] });
+      continue;
+    }
     const dst = join(dir, f);
     mkdirSync(dirname(dst), { recursive: true });
     if (st.isSymbolicLink()) symlinkSync(readlinkSync(src), dst); // symlink 原样保真（CLAUDE.md → AGENTS.md 等）
@@ -82,12 +94,16 @@ function buildFixture(dir) {
   // "运行区链接目标补拷"临时对冲随之移除）。
   const r1 = git(dir, ['init', '-q']);
   const r2 = git(dir, ['add', '-A']);
+  for (const { path, sha } of gitlinks) {
+    const r = git(dir, ['update-index', '--add', '--cacheinfo', `160000,${sha},${path}`]);
+    if (r.status !== 0) throw new Error(`fixture 注册 gitlink ${path} 失败：${r.stderr}`);
+  }
   // 复用前提：HEAD 必须存在（见头注「为什么必须 commit」）——身份只用于本副本，不入任何制品。
   const r3 = git(dir, ['-c', 'user.email=gates.e2e@invalid', '-c', 'user.name=gates.e2e', 'commit', '-qm', 'fixture']);
   if (r1.status !== 0 || r2.status !== 0 || r3.status !== 0) {
     throw new Error(`fixture git init/add/commit 失败：${r1.stderr || r2.stderr || r3.stderr}`);
   }
-  return dir;
+  return { dir, gitlinkPaths: gitlinks.map((g) => g.path) };
 }
 
 const cloneFixture = (base, dir) => { cpSync(base, dir, { recursive: true, verbatimSymlinks: true }); return dir; };
@@ -95,7 +111,11 @@ const cloneFixture = (base, dir) => { cpSync(base, dir, { recursive: true, verba
 /** 案例前复位：把上一条案例的注入（改文件 / 新文件 / 删除）精确还原。不干净 = fail-loud。
  *  必须异步：复位是三次整树 git 扫描，同步调用会和旧版 clone 一样阻塞事件循环、把并发压成串行
  *  （2026-11-18 实测：同步版全量比异步版慢 2×）。 */
-async function resetFixture(dir) {
+async function resetFixture(dir, gitlinkPaths) {
+  for (const link of gitlinkPaths) {
+    rmSync(join(dir, link), { recursive: true, force: true });
+    mkdirSync(join(dir, link), { recursive: true });
+  }
   const r1 = await gitAsync(dir, ['reset', '--hard', '-q']);
   const r2 = await gitAsync(dir, ['clean', '-fdxq']);
   const st = await gitAsync(dir, ['status', '--porcelain']);
@@ -192,7 +212,10 @@ async function main() {
 
     const failures = [];
     work = mkdtempSync(join(tmpdir(), 'gates.e2e-'));
-    const fixtures = [buildFixture(join(work, 'base'))];
+    const base = buildFixture(join(work, 'base'));
+    const gitlinkPaths = base.gitlinkPaths;
+    const addArgs = gitlinkPaths.length > 0 ? ['add', '-A', '--', '.', ...gitlinkPaths.map((g) => `:!${g}`)] : ['add', '-A'];
+    const fixtures = [base.dir];
     const poolSize = Math.max(1, Math.min(JOBS, cases.length + controls.length + 1));
     for (let i = 1; i < poolSize; i += 1) fixtures.push(cloneFixture(fixtures[0], join(work, `w${i}`)));
     const pool = createPool(fixtures);
@@ -228,9 +251,9 @@ async function main() {
     const controlResults = await boundedMap(controls, JOBS, async ({ id, gate, mutate }) => {
       const dir = await pool.acquire();
       try {
-        await resetFixture(dir);
+        await resetFixture(dir, gitlinkPaths);
         mutate(dir);
-        const added = await gitAsync(dir, ['add', '-A']); // tracked-only 门禁要看见注入的新文件（gitignored 探针天然不入）
+        const added = await gitAsync(dir, addArgs); // tracked-only 门禁要看见注入的新文件（gitignored 探针天然不入）
         if (added.status !== 0) { snapshot(dir, `control-${id}`); return `${id}: git add 失败（${added.err.slice(0, 200)}）`; }
         const { status, out } = await runVerify(dir);
         const failed = !/verify: 全绿|处失败/.test(out) || !gateVerdict(out, 'PASS', gate);
@@ -246,9 +269,9 @@ async function main() {
     const caseResults = await boundedMap(cases, JOBS, async ({ id, gate, mutate, expect }) => {
       const dir = await pool.acquire();
       try {
-        await resetFixture(dir);
+        await resetFixture(dir, gitlinkPaths);
         mutate(dir);
-        const added = await gitAsync(dir, ['add', '-A']); // 同上：mutate 的新文件统一入 tracked 集（案例 mutate 本身是纯 fs）
+        const added = await gitAsync(dir, addArgs); // 同上：mutate 的新文件统一入 tracked 集（案例 mutate 本身是纯 fs）
         if (added.status !== 0) { snapshot(dir, `case-${id}`); return `${id}：git add 失败（${added.err.slice(0, 200)}）`; }
         const { status, out } = await runVerify(dir);
         let failure = null;

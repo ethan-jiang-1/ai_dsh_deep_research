@@ -60,6 +60,7 @@ const envFor = (inst) => scrubbedEnv({
   DSH_RUN_PORT: String(inst.port),
   DSH_RUN_STATE_DIR: inst.state,
   DSH_RUN_WORKSPACE: inst.ws,
+  DSH_ALLOW_STALE_PROFILE: '1',
   MCP_PLAYWRIGHT: '0',
 })
 
@@ -72,7 +73,7 @@ try {
     mkdirSync(inst.ws, { recursive: true })
     writeFileSync(join(inst.ws, `only-${inst.id}.txt`), `workspace-${inst.id}\n`)
 
-    const driver = spawnSync(process.execPath, [join(ROOT, 'tools', 'channel', 'run-driver.mjs'), 'up', '--bootstrap'], {
+    const driver = spawnSync(process.execPath, [join(ROOT, 'tools', 'channel', 'run-driver.mjs'), 'up', '--bootstrap', '--allow-stale-profile'], {
       cwd: ROOT, encoding: 'utf8', env: envFor(inst), timeout: 300_000,
     })
     const verdictPath = join(inst.state, 'run-driver-verdict.json')

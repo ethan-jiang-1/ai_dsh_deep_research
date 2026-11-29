@@ -41,12 +41,12 @@ for (const [label, file] of [
   ['scene-capture 无参', 'probes/analyze/scene-capture.mjs'],
   ['session-replay 无参', 'probes/analyze/session-replay.mjs'],
 ]) run(`${label}（usage 邻接）`, [file], { expect: 2 })
-run('run-lane 无匹配（未跑）', ['checks/test/run-lane.mjs', 'entry', '--only', 'cold-start'],
+run('run-lane 无匹配（未跑）', ['checks/test/run-lane.mjs', 'entry', '--only', 'workspace-isolation'],
   { expect: 2, check: (out) => (out.includes('--all') && out.includes('--list') ? null : '无匹配消息缺 --all 修正入口') })
 
 const noHome = { ...process.env }
 delete noHome.DSH_HOME
-run('run-lane 全 SKIP（未跑 ≠ 通过）', ['checks/test/run-lane.mjs', 'entry', '--all', '--only', 'cold-start'],
+run('run-lane 全 SKIP（未跑 ≠ 通过）', ['checks/test/run-lane.mjs', 'entry', '--all', '--only', 'workspace-isolation'],
   { env: noHome, expect: 2, check: (out) => (/PASS 0 \/ FAIL 0 \/ SKIP 1/.test(out) ? null : '汇总行与退出码不同源（期望 PASS 0 / FAIL 0 / SKIP 1）') })
 
 if (failures.length > 0) {

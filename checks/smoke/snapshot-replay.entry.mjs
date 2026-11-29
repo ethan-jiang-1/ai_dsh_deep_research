@@ -441,15 +441,14 @@ for (const { face, scene } of SCENES) {
             return `可见按钮：${buttons.join(' | ')}；role=tab=${JSON.stringify(tabs)}；guide 容器=${guide ? '在场' : '缺席'}；正文：${(document.body?.innerText ?? '').replace(/\n+/g, ' ⏎ ').slice(0, 300)}`;
           });
           const collectPaneRows = () => page.evaluate(() => {
-            // DOM 行走提取活动行（textContent 不受折叠态/innerText 块级化影响——实测：活动行
-            // flex 块级化把 icon 与文本拆成两行，行过滤法抓不到文本）
+            // UX v2 活动行改用矢量 SVG 图标（textContent 为空）+ data-activity-row / data-activity-icon 锚点；
+            // 读 data-activity-icon 保留语义图标（🔍/👥/💬/📦）并与文本 span 拼接，对齐渲染金标准。
             const rows = [];
-            for (const div of document.querySelectorAll('div')) {
-              const spans = Array.from(div.children).filter((el) => el.tagName === 'SPAN');
-              if (spans.length !== 2) continue;
-              const a = (spans[0].textContent ?? '').trim();
-              const b = (spans[1].textContent ?? '').trim();
-              if (a === '🔍' || a === '👥' || a === '💬' || a === '📦') rows.push(`${a} ${b}`);
+            for (const row of document.querySelectorAll('[data-activity-row]')) {
+              const icon = (row.getAttribute('data-activity-icon') ?? '').trim();
+              const spans = Array.from(row.children).filter((el) => el.tagName === 'SPAN');
+              const text = (spans[spans.length - 1]?.textContent ?? '').trim();
+              if (text !== '') rows.push(icon !== '' ? `${icon} ${text}` : text);
             }
             return rows;
           });
