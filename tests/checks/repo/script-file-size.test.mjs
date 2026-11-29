@@ -13,6 +13,7 @@ const ROOTS = ['checks', 'tools', 'probes'].map((r) => join(ROOT, r))
 const CAP = 550
 const EXCEPTIONS = {
   'checks/lib/harness/gates-cases.mjs': '门禁注入案例表（数据表，不是控制流）',
+  'tools/channel/run-driver.mjs': '驱动壳：up/probe/url 三条子命令 + 漂移门 + 在飞守卫 + 停/重建/重启序列都在一处收敛（分片会让 spawn 面与退出码语义分散；拆分候选见 Note 的"输掉的方案"）',
 }
 
 const walk = (dir) => readdirSync(dir).flatMap((name) => {

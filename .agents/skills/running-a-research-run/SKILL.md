@@ -27,10 +27,12 @@ run 的操作面是**文件 + 会话通道**，不是代码。启动器、观察
   退回 tsx 源码 ≈13s），仍是同一条 `dsh --profile` 启动面；`up` 对同一 pack 源 + 同一 runtime 构建的最近
   GREEN 在 30 分钟内复用（**冷启动也命中，≈10s**；命中前做 HTTP 就绪检查；`--force-probe` 强制真验），
   缓存只存 GREEN（正本 = guides/run-ops.md §0）。
-  **冷启动按三分支走**（正本 = guides/run-ops.md §0）：通道活 + 镜像一致 → 复用（缓存 ≈1s / 首验 ≈15s）；活 + 漂移 →
-  `up` exit 2，确认无在飞 run 后一条命令 `kill $(lsof -t -iTCP:3083 -sTCP:LISTEN) ; rm -rf
-  runtime/harness-home/profiles/deep-research ; node tools/channel/run-driver.mjs up`（≈2–3 min，不是卡死）；
-  通道死 → 直接 `up`。**exit 1 的红先看 checks 与最近 verdict 历史**，再用人话判据（preset 四角色 +
+  **冷启动按三分支走**（正本 = guides/run-ops.md §0）：通道活 + 镜像一致 → 复用（缓存 ≈1s / 首验 ≈15s）；
+  host 漂移（活/死都一样）→ `up` **自愈**：在飞守卫（5 分钟内写过且回合未收口）放行就自己停通道
+  （SIGTERM → 等进程退出与所有权交还 → 超时才 SIGKILL）、重建 profile 镜像、同一条启动面同端口重起，
+  交新 URL（≈2–3 min，不是卡死）；守卫指出在写回合 → 照它打印的一条 `up --rebuild` 放行；
+  client/文档漂移不重启（`--sync-mirror` 热载）。**不要手搓 kill + rm -rf**——那是命令还没做完的时代。
+  **exit 0 的唯一交付物 = 呈交块里的 URL（含 token）原样交给用户**，不是"起好了"；**exit 1 的红先看 checks 与最近 verdict 历史**，再用人话判据（preset 四角色 +
   右栏「研究状态」页签）复核插件——先分清是探针判据还是插件没挂上，再动手；
   环境不变式：隔离 dev home（`DSH_DEV_HOME` 可换，绝不用日用 `~/.dsh`）+ 与用户安装同形的载入路径
   （CLI 建 profile → `plugin add file:<tgz>` → `dsh --profile`；差异以 tools/README parity 表为准）；

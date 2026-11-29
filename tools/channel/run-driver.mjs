@@ -7,10 +7,18 @@
 // （tools/channel/run-kickoff.mjs 头注同款教训）。本入口把该序固化成可复跑的一步。
 //
 // 子命令：
-//   up    [--port <p>] [--no-probe] [--require-data]  起通道（或复用已在飞的）+ 验浏览器面 + 打印呈交块
+//   up    [--port <p>] [--no-probe] [--require-data] [--rebuild]  起通道（或复用/自愈重建）+ 验浏览器面 + 打印呈交块
 //   probe [--port <p>] [--expect-face <文本>] [--require-data]   对**已在飞**的通道只做浏览器面验证
 //   --require-data：要求驾驶舱已绑定 run bundle（新会话默认未绑定；未绑定在 verdict 里是显式字段）
+//   --rebuild：host 漂移自愈的在飞守卫不放行时，显式放行重建（会截断在写回合的日志尾部，BUG-007）
 //   url                               打印当前通道 URL（不启动、不验面）
+//
+// host 漂移自愈（2026-11-30）：镜像漂移分两类，恢复动作不同——client/文档漂移就地原子同步
+// 热载（BUG-435）；host 漂移必须停通道重建镜像（host 代码 boot 时装载并缓存，与 vendor/dsh
+// `scripts/dev-web.ts` 同一口径）。重建序 = 停 → 等进程退出与所有权交还 → 重建镜像 → 同一条
+// 启动面同端口再起（vendor/dsh `apps/web/tests/server-restart.e2e.ts` 同款：SIGTERM → 等退出 →
+// 超时才 SIGKILL）。停之前先跑在飞守卫（checks/lib/channel/rebuild-guard.mjs）：有正在写的回合
+// 就拒绝并给出这条命令本身，不再让人去散文里拼恢复步骤。
 //
 // 判据（= guides/run-ops.md §0 呈交纪律的机械化）：exit 0 = 可呈交（镜像一致 + 宿主侧 + 浏览器面全绿）、
 // 1 = 红了（不得呈交，按 verdict.failed 修）、2 = 未跑（前置缺席，如镜像漂移/未取证 / 无通道）。
@@ -29,12 +37,13 @@
 // 故 `up` 以**托管后台 job** 形态起 boot-run，本驱动的 probe 阶段独立取证。
 import { fork, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { copyFileSync, existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve as resolvePath } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { isMain } from '../../checks/lib/shared/cli-entry.mjs';
 import { guiUrlFromWebLog, probeFailureVerdict, runDriverVerdict, bootGraphFromHtml, expectedArtifactRev, artifactServedVerdict } from '../../checks/lib/channel/run-channel.mjs';
 import { profileGuardDecision } from '../../checks/lib/channel/profile-guard.mjs';
+import { inFlightBlockersOf, rebuildDecision } from '../../checks/lib/channel/rebuild-guard.mjs';
 import { clientArtifactRel } from '../../checks/lib/channel/mirror-sync.mjs';
 import { collectPackEntries, packFingerprint, probeCacheHit, probeCacheKeyOf, probeSourceFingerprint, writeJsonAtomic } from '../../checks/lib/channel/channel-cache.mjs';
 import { authenticate } from '../../checks/lib/shared/web-harness.mjs';
@@ -183,6 +192,70 @@ async function startOwnedChannel({ port, profile }) {
       ok: false, reason: `启动未交接即退出（${code ?? signal}）；日志 ${BOOT_LOG}`, exit: 1,
     }));
   });
+}
+
+// ── 自愈重建（host 侧漂移）：停 → 重建镜像 → 同一条启动面同端口再起 ──────────────
+
+const sleep = (ms) => new Promise((done) => setTimeout(done, ms));
+
+/** supervisor 的启动所有权锁（home 级 + state 级）。子进程组静默后才释放；锁在 = 所有权未交还。 */
+const channelLockPaths = () => [join(DEV_HOME, 'channel-start.lock'), join(STATE_DIR, 'channel-start.lock')];
+
+async function waitFor(predicate, timeoutMs, stepMs = 250) {
+  const deadline = Date.now() + timeoutMs;
+  while (Date.now() < deadline) {
+    if (predicate()) return true;
+    await sleep(stepMs);
+  }
+  return predicate();
+}
+
+/**
+ * 停本仓通道并等到"端口无人监听 + 所有权锁已释放"。
+ * 口径 = vendor/dsh 的重启测试（apps/web/tests/server-restart.e2e.ts）：SIGTERM → 等进程退出 →
+ * 超时才 SIGKILL；CLI 侧优雅关闭上限 5s（apps/cli/src/process-shutdown.ts），10s 足够宽裕。
+ * 等退出而不是只等端口：优雅关闭会 flush 日志并让 supervisor 交还锁（BUG-007 的尾部风险面）。
+ * @param {number} port
+ * @returns {Promise<{ ok: boolean, detail: string }>}
+ */
+async function stopChannelForRebuild(port) {
+  const pids = listenPids(String(port));
+  if (pids.length === 0) return { ok: true, detail: '端口无监听（无需停）' };
+  for (const pid of pids) { try { process.kill(Number(pid), 'SIGTERM'); } catch { /* 已退出 */ } }
+  let free = await waitFor(() => listenPids(String(port)).length === 0, 10_000);
+  if (!free) {
+    for (const pid of pids) { try { process.kill(Number(pid), 'SIGKILL'); } catch { /* 已退出 */ } }
+    free = await waitFor(() => listenPids(String(port)).length === 0, 5_000);
+  }
+  if (!free) return { ok: false, detail: `端口 ${port} 停不下来（pid ${pids.join(',')}）——核实后手工停，再重跑 up` };
+  const unlocked = await waitFor(() => channelLockPaths().every((path) => !existsSync(path)), 15_000);
+  if (!unlocked) {
+    return {
+      ok: false,
+      detail: `supervisor 所有权锁未释放（${channelLockPaths().filter((path) => existsSync(path)).join(', ')}）——离线恢复见 guides/run-ops.md §0.1`,
+    };
+  }
+  return { ok: true, detail: `已停 pid ${pids.join(',')}（SIGTERM）` };
+}
+
+/**
+ * 自愈：重建 profile 镜像后经同一条启动面再起（不直起 dsh，漂移门照跑）。
+ * @param {{ port: number, profile: string }} opts
+ * @returns {Promise<{ ok: true, url: string } | { ok: false, reason: string, exit: number }>}
+ */
+async function rebuildChannelFromDrift({ port, profile }) {
+  const stopped = await stopChannelForRebuild(port);
+  if (!stopped.ok) return { ok: false, reason: `自愈重建中止：${stopped.detail}`, exit: 2 };
+  const profileDir = join(DEV_HOME, 'profiles', profile);
+  console.log(`run-driver: 自愈重建——${stopped.detail}；重建 profile 镜像 ${profile}（host 漂移必须重启，vendor/dsh dev-web 同口径）…`);
+  try {
+    rmSync(profileDir, { recursive: true, force: true });
+  } catch (error) {
+    return { ok: false, reason: `删除 profile 镜像失败（${profileDir}）：${error?.message ?? error}`, exit: 2 };
+  }
+  const started = await startOwnedChannel({ port: String(port), profile });
+  if (!started.ok) return { ok: false, reason: started.reason, exit: started.exit };
+  return { ok: true, url: started.url };
 }
 
 // ── 浏览器面验证（子进程 = probes/browser/cdp-probe.mjs，真值的唯一实现）──────────
@@ -372,7 +445,7 @@ if (sub === 'probe') {
 }
 
 if (isCli && sub !== 'up') {
-  console.error('run-driver: 用法 node tools/channel/run-driver.mjs up [--port <p>] [--profile <p>] [--bootstrap] [--no-probe] [--force-probe] [--require-data] | probe [--port <p>] [--expect-face <文本>] [--require-data] | url');
+  console.error('run-driver: 用法 node tools/channel/run-driver.mjs up [--port <p>] [--profile <p>] [--bootstrap] [--no-probe] [--force-probe] [--require-data] [--rebuild] | probe [--port <p>] [--expect-face <文本>] [--require-data] | url');
   process.exit(2);
 }
 
@@ -383,11 +456,43 @@ const wantPortArg = arg('--port', DEFAULT_PORT);
 const parsedPort = parsePort(wantPortArg);
 if (!parsedPort.ok) { console.error(`run-driver: --port ${parsedPort.error}`); process.exit(2); }
 const wantPort = String(parsedPort.port);
-const wantProfile = arg('--profile', DEFAULT_PROFILE);
+const wantProfile = arg('--profile', DEFAULT_PROFILE) ?? DEFAULT_PROFILE;
 const noProbe = has('--no-probe');
 const forceProbe = has('--force-probe');
 const expectFace = arg('--expect-face', undefined);
 const requireData = has('--require-data');
+const rebuildRequested = has('--rebuild');
+
+/**
+ * 漂移自愈：在飞守卫放行 → 停 + 重建镜像 + 同一条启动面同端口重跑；不放行 → 打印可直接复制的放行命令。
+ * 两个入口共用：复用分支（通道活着）与冷启动分支（通道死了但镜像还是旧的）。
+ * @param {string} port
+ * @returns {Promise<{ ok: true, url: string } | { ok: false, blocked: boolean }>}
+ */
+async function selfHealDrift(port) {
+  const blockers = inFlightBlockersOf({ sessionsRoot: join(DEV_HOME, 'sessions') });
+  const decision = rebuildDecision(blockers, { force: rebuildRequested });
+  if (!decision.allowed) {
+    console.error('run-driver: 自愈重建被在飞回合挡住（停通道会截断它们的日志尾部，BUG-007）：');
+    for (const blocker of blockers.slice(0, 5)) {
+      const ageS = Math.round((Date.now() - blocker.mtimeMs) / 1000);
+      console.error(`           · ${blocker.sessionId}（${blocker.group}；${ageS}s 前写过；${blocker.reason}）`);
+    }
+    if (blockers.length > 5) console.error(`           · …共 ${blockers.length} 个`);
+    console.error('           确认放弃这些回合并放行这一条：node tools/channel/run-driver.mjs up --rebuild');
+    return { ok: false, blocked: true };
+  }
+  if (decision.reason === 'forced') {
+    const named = blockers.slice(0, 3).map((blocker) => blocker.sessionId).join(', ');
+    console.log(`run-driver: --rebuild 显式放行（${blockers.length} 个在写回合的日志尾部会被截断${named === '' ? '' : `：${named}`}）`);
+  }
+  const rebuilt = await rebuildChannelFromDrift({ port: Number(port), profile: wantProfile });
+  if (!rebuilt.ok) {
+    console.error(`run-driver: ${rebuilt.reason}`);
+    return { ok: false, blocked: false };
+  }
+  return { ok: true, url: rebuilt.url };
+}
 
 let state = channelState();
 let drift = null;
@@ -398,7 +503,7 @@ if (state.alive) {
   drift = mirrorDrift();
   if (!drift.clean) {
     // BUG-435 快路径：纯 client/文档漂移 → 原子同步 + client-hmr 热载（不重启、不换 token）。
-    // host 漂移由 --sync-mirror 拒绝（运行进程 boot 时缓存 host 代码）→ 回退重建处方。
+    // host 漂移由 --sync-mirror 拒绝（运行进程 boot 时缓存 host 代码）→ 走自愈重建。
     console.log('run-driver: 镜像漂移——尝试 --sync-mirror 原子同步（client/文档漂移免重启；host 漂移会被拒绝）…');
     const sync = syncMirror();
     if (sync.ok) {
@@ -410,14 +515,19 @@ if (state.alive) {
     }
   }
   if (!drift.clean) {
-    const v = runDriverVerdict({ probe: {}, expectFace, drift });
-    const payload = { url: state.url, port: state.port, ...v, driftDetail: drift.detail };
-    const saved = persistVerdict('up', payload);
-    console.error(`run-driver: NOT-RUN——通道镜像漂移/未取证（${saved.dir}）；当前页面不是当前代码。`);
-    console.error('           纯 client/文档漂移 up 已尝试原子同步；仍红 = host 侧漂移或同步失败——确认没有在飞 run 需要保活，');
-    console.error('           停通道并重建镜像（guides/run-ops.md §0.1：rm -rf profile 后重跑 boot-run），然后重跑 up。');
-    console.log(JSON.stringify(payload, null, 2));
-    process.exit(2);
+    const healed = await selfHealDrift(String(state.port));
+    if (!healed.ok) {
+      const v = runDriverVerdict({ probe: {}, expectFace, drift });
+      const payload = { url: state.url, port: state.port, ...v, driftDetail: drift.detail, rebuild: healed.blocked ? 'in-flight' : 'failed' };
+      const saved = persistVerdict('up', payload);
+      console.error(`run-driver: NOT-RUN——通道镜像漂移，自愈未完成（${saved.dir}）；当前页面不是当前代码。`);
+      console.log(JSON.stringify(payload, null, 2));
+      process.exit(2);
+    }
+    state = { url: healed.url, port: portOf(healed.url), pids: [], listening: true, alive: true };
+    drift = { clean: true, detail: 'host 漂移自愈重建后 boot 漂移门绿（重建时已验）' };
+    syncedThisRun = false;
+    console.log(`run-driver: 自愈完成——镜像 = 当前 pack 源（端口 ${state.port}）`);
   }
 } else {
   if (wantBootstrap) {
@@ -436,17 +546,38 @@ if (state.alive) {
     console.error(`           换端口：node tools/channel/run-driver.mjs up --port <空闲端口>；或确认后停掉占用者`);
     process.exit(1);
   }
-  console.log(`run-driver: 起通道（bash tools/channel/boot-run.sh，端口 ${port}；日志 ${BOOT_LOG}）…`);
-  const started = await startOwnedChannel({ port, profile: wantProfile });
-  if (!started.ok) {
-    console.error(`run-driver: ${started.reason}`);
-    process.exit(started.exit);
+  // 通道死了但镜像可能是旧的（上次 boot 后 pack 改过）：同一道漂移门先过，
+  // 别让 boot 在深处红——那里只给处方，不给一条能跑的命令。
+  const profileDir = join(DEV_HOME, 'profiles', wantProfile);
+  if (existsSync(profileDir) && !mirrorDrift().clean) {
+    console.log('run-driver: profile 镜像 ≠ 当前 pack 源（通道已死，镜像仍是旧的）——先自愈重建…');
+    const healed = await selfHealDrift(port);
+    if (!healed.ok) {
+      const stale = { clean: false, detail: '通道已死 + 镜像漂移（自愈未完成）' };
+      const v = runDriverVerdict({ probe: {}, expectFace, drift: stale });
+      const payload = { url: null, port: Number(port), ...v, driftDetail: stale.detail };
+      const saved = persistVerdict('up', payload);
+      console.error(`run-driver: NOT-RUN——镜像漂移，自愈未完成（${saved.dir}）`);
+      console.log(JSON.stringify(payload, null, 2));
+      process.exit(2);
+    }
+    state = { url: healed.url, port: portOf(healed.url), pids: [], listening: true, alive: true };
+    drift = { clean: true, detail: 'host 漂移自愈重建后 boot 漂移门绿（重建时已验）' };
+    console.log(`run-driver: 自愈完成（端口 ${state.port}）`);
   }
-  // Only the current supervisor's private READY+handoff can establish this generation.
-  state = { url: started.url, port: portOf(started.url), pids: [], listening: true, alive: true };
-  console.log(`run-driver: 横幅已出（端口 ${state.port}）`);
-  // 刚起的通道已经过 boot-run 的漂移门（红则起不来）——此处只记录取证结果。
-  drift = { clean: true, detail: 'boot-run 漂移门绿（起通道时已验）' };
+  if (!state.alive) {
+    console.log(`run-driver: 起通道（bash tools/channel/boot-run.sh，端口 ${port}；日志 ${BOOT_LOG}）…`);
+    const started = await startOwnedChannel({ port, profile: wantProfile });
+    if (!started.ok) {
+      console.error(`run-driver: ${started.reason}`);
+      process.exit(started.exit);
+    }
+    // Only the current supervisor's private READY+handoff can establish this generation.
+    state = { url: started.url, port: portOf(started.url), pids: [], listening: true, alive: true };
+    console.log(`run-driver: 横幅已出（端口 ${state.port}）`);
+    // 刚起的通道已经过 boot-run 的漂移门（红则起不来）——此处只记录取证结果。
+    drift = { clean: true, detail: 'boot-run 漂移门绿（起通道时已验）' };
+  }
 }
 
 if (noProbe) {

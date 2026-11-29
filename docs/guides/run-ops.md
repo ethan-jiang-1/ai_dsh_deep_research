@@ -64,10 +64,12 @@
   - 通道活 + 镜像漂移 → 分两类：**纯 client 产物/非运行时文档漂移**（改驾驶舱源码重建 lib 的日常形态）：
     `up` 自动 `--sync-mirror` 原子同步 + 热载就绪检查后验面，不重启、不换 token，旧 URL 与已打开页面继续有效
     （vendor client-hmr stat-poll 热载，页面自动更新）；**host 侧运行时漂移**（lib host 半/presets/content/yml 等）：
-    `up` 判 exit 2——运行进程 boot 时缓存 host 代码，同步盘上文件不更新加载面；确认在飞 run 的处置后停止所属
-    supervisor，核实相关进程全部停止，再离线核对实际 home/profile 路径并重建镜像，随后重跑 `up`；
+    `up` 自愈——运行进程 boot 时缓存 host 代码，就地同步不更新加载面，故走"停在飞守卫 → 停通道 →
+    重建 profile 镜像 → 同一条启动面同端口重起 → 交新 URL"（守卫 = `checks/lib/channel/rebuild-guard.mjs`：
+    5 分钟内写过且回合未收口的会话；停序 = SIGTERM → 等进程退出与所有权交还 → 超时才 SIGKILL，
+    与 vendor/dsh 的重启测试同款）。守卫指出在写回合时 exit 2，并打印一条 `up --rebuild` 放行命令；
     停止与异常残留的边界见 §0.1；
-  - 通道死 → 无锁残留时直接 `up`（它 fork 同一个 supervisor）；锁残留须先按 §0.1 离线恢复。
+  - 通道死 → 镜像旧也先过同一道漂移门再自愈（别让 boot 在深处红）；无锁残留时直接 `up`（它 fork 同一个 supervisor）；锁残留须先按 §0.1 离线恢复。
     **别手起 `dsh --profile deep-research`**，那会绕漂移门与 ownership；
 - **运行时与验证缓存（加速的事实边界）**：boot-run 默认用 **vendor 构建产物** `lib/bin.js` 启动
   （同一 pin 源码编译，≈3s；`DSH_RUN_RUNTIME=source` 退回 tsx 源码 ≈13s）——仍是同一条

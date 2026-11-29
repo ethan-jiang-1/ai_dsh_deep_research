@@ -48,6 +48,8 @@ DSH Deep Research 插件：唯一自写包 [`packages/deep-research-pack`](packa
 | 类型与静态检查 | `pnpm typecheck && pnpm lint && pnpm release:check` | `typecheck` 需 vendor 产物；`lint` 跑 oxlint；`release:check` 验版本/tag 一致性 |
 | 启动研究 run 通道 | `node tools/channel/run-driver.mjs up` | 自 `source`；固定次序 profile → `plugin add` → `dsh --profile` → 工作区；勿手起 `dsh`（操作 = [run-ops.md](docs/guides/run-ops.md)） |
 
+**意图鉴别**：「启动/起一下/给我看看这个插件」= 上表那一行（本仓研究通道，一条命令出 URL，host 漂移自愈），不是 harness 的插件装卸面（`plugin_manager` / Cordis 插件技能管的是当前 profile 的插件条）；加载细节 = [running-a-research-run](.agents/skills/running-a-research-run/SKILL.md) §1。
+
 ## 硬红线（只读、隔离、密钥、Notes 与纪律）
 
 <a id="dsh-源码机制权威在哪"></a>

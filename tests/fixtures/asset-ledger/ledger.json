@@ -23,6 +23,16 @@
       "sunset": "随门禁/台账合同退役"
     },
     {
+      "path": "tests/checks/channel/rebuild-guard.test.mjs",
+      "domain": "checks",
+      "lane": "checks",
+      "class": "check-gate",
+      "cost": "fast-inproc",
+      "uniqueClaim": "自愈重建的在飞守卫（run-driver up 的 host 漂移自愈面）——keyless 纯 fs。",
+      "oracleType": "structured",
+      "sunset": "随门禁/台账合同退役"
+    },
+    {
       "path": "tests/checks/channel/start-lock.test.mjs",
       "domain": "checks",
       "lane": "checks",
@@ -3010,6 +3020,16 @@
       "cost": "fast-inproc",
       "uniqueClaim": "tool-card 回归 — 研究语义卡标题折算（keyless；wire 权威形状 = queries 数组，录制流实证）。",
       "oracleType": "canonical",
+      "sunset": "随被测模块删除"
+    },
+    {
+      "path": "tests/run/shared/turn-shape.spec.mjs",
+      "domain": "run",
+      "lane": "spec",
+      "class": "unit-pure",
+      "cost": "fast-inproc",
+      "uniqueClaim": "turn-shape 直测：回合形状谓词的唯一正本（run-state 与 rebuild-guard 共用）。",
+      "oracleType": "self-referential",
       "sunset": "随被测模块删除"
     },
     {

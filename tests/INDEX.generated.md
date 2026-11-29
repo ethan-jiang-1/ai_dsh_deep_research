@@ -25,6 +25,7 @@
 | channel | `checks/lib/channel/inject-reconcile` | `tests/run/channel/inject-reconcile.spec.mjs` |
 | channel | `checks/lib/channel/mirror-sync` | `tests/run/channel/mirror-sync.spec.mjs` |
 | channel | `checks/lib/channel/profile-guard` | `tests/checks/channel/profile-guard.test.mjs` |
+| channel | `checks/lib/channel/rebuild-guard` | `tests/checks/channel/rebuild-guard.test.mjs` |
 | channel | `checks/lib/channel/run-channel` | `tests/run/channel/run-driver-contract.spec.mjs` |
 | channel | `checks/lib/channel/runtime-clean-core` | `tests/run/channel/runtime-clean.spec.mjs` |
 | channel | `checks/lib/channel/start-lock` | `tests/checks/channel/start-lock.test.mjs` |
@@ -117,6 +118,7 @@
 | shared | `checks/lib/shared/session-log` | `tests/run/gates/verdict-audit-fixture.spec.mjs`<br>`tests/run/shared/run-state.spec.mjs`<br>`tests/run/shared/session-log.spec.mjs` |
 | shared | `checks/lib/shared/skill-golden` | `tests/checks/shared/skill-golden.test.mjs` |
 | shared | `checks/lib/shared/startup-hint` | `tests/run/channel/startup-hint.spec.mjs` |
+| shared | `checks/lib/shared/turn-shape` | `tests/run/shared/turn-shape.spec.mjs` |
 | shared | `checks/lib/shared/web-banner` | `tests/checks/shared/boot-timer.test.mjs` |
 | shared | `checks/lib/shared/web-harness` | — |
 | shared | `checks/lib/shared/web-ui-nav` | `tests/checks/shared/web-ui-nav-bilingual.test.mjs`<br>`tests/cockpit/lib/method-library/library-fold.spec.mjs`<br>`tests/run/probes/web-ui-nav.spec.mjs` |

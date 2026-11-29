@@ -21,8 +21,12 @@ import { sessionBindingOf } from '../../../packages/deep-research-pack/src/lib/r
 import { runHealthOf } from '../../../packages/deep-research-pack/src/lib/run/health.ts'
 import { bundleCandidates } from '../../../packages/deep-research-pack/src/lib/run/run-context.ts'
 import { readSessionEvents } from './session-log.mjs'
+import { turnOpenOf } from './turn-shape.mjs'
 
 export { readSessionEvents }
+// 回合形状谓词住在零依赖的 turn-shape.mjs：run-driver（无 tsx）也要用它，
+// 放在本模块会把 pack .ts 拖进它的 import 闭包。这里原样再导出，消费者不变。
+export { turnOpenOf }
 
 /**
  * 形状化工具调用计数——grep 假阳性的反义：只认 `tool/call` 事件的 `data.name`，
@@ -36,13 +40,6 @@ export function toolCallCount(events, name) {
 /** HITL 挂起态（谓词正本 = pack hitl-fold：尾部回合事件形状，session/* 元数据跳过）。 */
 export function hitlPendingOf(events) {
   return foldHitlPending(events)
-}
-
-/** 回合是否仍开着（turn/start 多于 turn/end——run 还在跑）。 */
-export function turnOpenOf(events) {
-  const starts = events.filter((j) => j?.type === 'turn/start').length
-  const ends = events.filter((j) => j?.type === 'turn/end').length
-  return starts > ends
 }
 
 /**
