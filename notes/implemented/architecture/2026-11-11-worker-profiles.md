@@ -77,7 +77,9 @@ Status: implemented
 ## Related
 
 >
-- D45 的 “analyst 作 executor” 由 D47 改为 `research-wave` worker；D45 的`lens-fanout` 固定配方不变。
+
+> D45 的 “analyst 作 executor” 由 D47 改为 `research-wave` worker；D45 的
+> `lens-fanout` 固定配方不变。
 
 ## Consequences
 

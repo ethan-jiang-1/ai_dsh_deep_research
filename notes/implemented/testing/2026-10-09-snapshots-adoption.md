@@ -94,7 +94,8 @@ Status: implemented
 部分取代 [keyless-snapshot-lane](../../archived/testing/2026-09-24-keyless-snapshot-lane.md)（回放通道选型与三层判据现由
 [snapshots/README](../../../snapshots/README.md) 与 [snapshot-replay.entry 头注](../../../checks/smoke/snapshot-replay.entry.mjs)
 承接；本文取代其 "声明住 `snapshot.yml`、`tests/fixtures/` 落点" 的部分；历史出处见归档快照）。
-- 比对侧「定向归一化三处身份」与「A 层只认哨兵」两处现行结论已由 [snapshots 对齐 vendor session-snapshot](./2026-11-30-snapshots-vendor-alignment.md) 取代（fixture 成为归一化不动点、句式正则退役；A·spine 脊柱 + A·world 终态世界树补上「输入即输出」）；现行入口 = [snapshots/README](../../../snapshots/README.md)。
+
+> 比对侧「定向归一化三处身份」与「A 层只认哨兵」两处现行结论已由 [snapshots 对齐 vendor session-snapshot](./2026-11-30-snapshots-vendor-alignment.md) 取代（fixture 成为归一化不动点、句式正则退役；A·spine 脊柱 + A·world 终态世界树补上「输入即输出」）；现行入口 = [snapshots/README](../../../snapshots/README.md)。
 
 ## Consequences
 

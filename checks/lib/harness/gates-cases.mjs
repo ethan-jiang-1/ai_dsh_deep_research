@@ -27,8 +27,6 @@ const stripFirstStatusLine = (dir) => {
  *  门禁须仍判红（语义倒置：明说缺席反而满足"要有证据节"，2026-10-08 二轮自审抓获）。 */
 
 /** 在指定目录里找首篇非 README 的 Note（按键名排序，保证案例确定性）。 */
-const firstNoteIn = (dir, suffix = '.md') => readdirSync(dir)
-  .filter((f) => f.endsWith(suffix) && f !== 'README.md').sort()[0];
 
 /** class 轴落地后 Note 住三层：递归取某生命周期的全部 Note（绝对路径，排序稳定）。 */
 const notesOfLifecycle = (dir, lifecycle) => {
@@ -631,9 +629,9 @@ export const CASES = [
     const p = join(dir, 'checks', 'archived-note-pointers.json');
     const book = JSON.parse(readFileSync(p, 'utf8'));
     // 按 (source, target) 定位而非下标——首条目将来被清掉/移位时案例语义不漂（对抗自审 S4）
-    const entry = book.pointers.find((e) => e.source === 'docs/decisions.md'
+    const entry = book.pointers.find((e) => e.source === 'docs/contracts/client-ui.md'
       && e.target === 'notes/archived/feature/2026-09-24-ui-observability-surfaces.md');
-    if (!entry) throw new Error('登记簿找不到定位条目（00-index → ui-observability-surfaces）——案例失效');
+    if (!entry) throw new Error('登记簿找不到定位条目（client-ui §7 → ui-observability-surfaces）——案例失效');
     entry.target = 'notes/archived/2099-01-01-nonexistent-probe.md';
     writeFileSync(p, `${JSON.stringify(book, null, 2)}\n`);
   } },
@@ -1218,12 +1216,12 @@ export const CONTROLS = [
     writeFileSync(p, `${readFileSync(p, 'utf8')}\n本节说明产品内容的边界。\n`);
   } },
   // notes/archived/ 出链与锚点免扫：冻结历史记忆不应因活文档重排/改标题被逼回改或逼补重定向账本。
+  // class 轴落地后冻结件住 `notes/archived/<class>/`，目录根下是宪章：取篇必须走 lifecycle walker，
+  // 否则注入会落到 `AGENTS.md`（宪章不免扫）→ 对照假红（2026-11-30 全量 gates.e2e 实测）。
   { id: 'md-links-archived-exempt', gate: 'md-links', mutate: (dir) => {
-    const d = join(dir, 'notes', 'archived');
-    appendFileSync(join(d, firstNoteIn(d)), '\n[archived broken ref](../__nonexistent_archived_target.md)\n');
+    appendFileSync(firstNoteOfLifecycle(dir, 'archived'), '\n[archived broken ref](../__nonexistent_archived_target.md)\n');
   } },
   { id: 'md-anchors-archived-exempt', gate: 'md-anchors', mutate: (dir) => {
-    const d = join(dir, 'notes', 'archived');
-    appendFileSync(join(d, firstNoteIn(d)), '\n[archived broken anchor](../README.md#__nonexistent_archived_anchor_xyz)\n');
+    appendFileSync(firstNoteOfLifecycle(dir, 'archived'), '\n[archived broken anchor](../AGENTS.md#__nonexistent_archived_anchor_xyz)\n');
   } },
 ];

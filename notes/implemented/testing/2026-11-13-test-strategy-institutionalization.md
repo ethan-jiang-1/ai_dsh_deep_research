@@ -62,7 +62,7 @@ dev-only；客户端 36/59 文件无直测；慢资产无账本；交付无证�
 - 159 普查是 60 全文 + 99 关键节，不是逐行全文；分类计数按普查页口径。
 - 用户验收尚未进行；本 Note 是交付记录，不是验收结论。
 
-## Consequences
+## 环境状态
 
 本机 macOS / Node 22.23.1 / pnpm 11.7.0；`decisions.md` 32,725 bytes（硬顶 32,768）；CI 聚合与
 with-key 工作流是静态契约，真实 GitHub 绿灯需外部运行。
@@ -74,3 +74,20 @@ with-key 工作流是静态契约，真实 GitHub 绿灯需外部运行。
 > 命名决定 = [D53](../../../docs/decisions.md#d53) + [命名 Note](./2026-11-13-test-naming-lanes.md)；
 > 操作手册 = [guides/67](../../../docs/testing.md)；
 > 失败类账本 = [普查](../../../_backlog/_archived/research/dsh-test-strategy/2026-11-13-failure-class-census.md)
+
+## Consequences
+
+- **代价 = 制度面自己成了要长期维护的资产**：三环四账五关升为 D54、`guides/67` 是唯一操作手册、
+  `exploratory-verification` 技能承载 E1–E6，制度/命名/证据/机械把守一起变成常驻件；换来的是
+  「发现→归类→类级守卫→账本→复盘」有执行面——类级守卫（方法库 heading 40 格、run-lock 状态矩阵、
+  role 消费者矩阵、CI `skipped=failure` 聚合）落在机械面，79 张卡的同形复发有账。
+- **代价 = 慢档与带 key 面只能靠外部执行补齐**：C 层 UI 不在 CI（需 Chromium）、`test:entry` 全量未跑、
+  `model-smoke.yml` 未真实运行（缺 `DEEPSEEK_API_KEY` 会 exit 2）、0.2.1-rc.2 → rc.5 真实升级未重跑；
+  换来的是 keyless 面能全绿并分列（spec 1341 / 0、checks 102 / 0、vendor 4 / 0、`pnpm verify` 全绿），
+  未跑项记 NOT-RUN 而不是写成通过。
+- **代价 = 门禁自测要背并行调度**：`gates.e2e` 108 案例从串行 248s 改成有界并行 86s（2.9×，案例全跑），
+  调度与并发边界进了这套自测的维护面；换来的是同一批 108 案例仍全跑，重档自测不再按分钟级等。
+- **代价 = 普查口径是抽样，不是逐行全文**：159 普查 = 60 全文 + 99 关键节，分类计数按普查页口径，
+  不能外推成逐行证据；换来的是失败类有可追溯底账，79 张探索 BUG 的五节复盘能冻结在 `notes/archived/`。
+- **代价 = 制度与命名各吃掉一段台账硬顶**：`decisions.md` 到 32,725 bytes（硬顶 32,768），下一个 D 号
+  要先搬 Note 压缩旧行；换来的是 D54 / D53 有编号入口，并由 `decisions-now` 判红（命名/角色面先红后绿）。

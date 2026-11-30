@@ -72,7 +72,9 @@ Status: implemented
 ## Related
 
 >
-- 续 [model-visible-semantics](./2026-11-18-model-visible-semantics.md) 的字段消费者；上一批的决定仍现行，本批把“消费者存在但只做浅检”的剩余补齐。
+
+> 续 [model-visible-semantics](./2026-11-18-model-visible-semantics.md) 的字段消费者；
+> 上一批的决定仍现行，本批把“消费者存在但只做浅检”的剩余补齐。
 
 ## Consequences
 

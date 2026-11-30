@@ -47,7 +47,7 @@
 | [`_backlog/triggers.md`](../_backlog/triggers.md) | [_backlog/README](../_backlog/README.md) | 工作中可直接观察到的重议条件 | 仅当遗漏会导致重犯，且触发能在正常工作中遇到 | 条件到场后按新决定重进；否则由 owner 保留结论 |
 | [`notes/proposed/`](../notes/proposed/) RFC | [notes/AGENTS](../notes/AGENTS.md) | 需要显式评审的持久决定提案 | 该决定需在实现前持久化并评审；不是所有工作都需要 | 经批准实施后正文改写并迁 `implemented/`；否决则入 `rejected/` |
 | [`notes/implemented/`](../notes/implemented/) | [notes/README](../notes/README.md) | 已交付决定理由及验证 | 持久决定理由不能由代码、测试或现有文档说明 | 不再指导未来变更时冻结归档至 `archived/` |
-| [`notes/archived/`](../notes/archived/AGENTS.md) 冻结层 | [notes/archived/README](../notes/archived/AGENTS.md) | 已冻结历史记忆 | 仅作历史上下文，不再指导未来决策 | **免扫出链**（`md-links` / `md-anchors` 跳过目录内单篇出链）；活面入链由 `archived-note-pointer` 与 `checks/archived-note-pointers.json` 把守；`_backlog/triggers.md` 与已停用触发项按减法代谢纪律定期清理 |
+| [`notes/archived/`](../notes/archived/AGENTS.md) 冻结层 | [notes/archived/AGENTS](../notes/archived/AGENTS.md) | 已冻结历史记忆 | 仅作历史上下文，不再指导未来决策 | **免扫出链**（`md-links` / `md-anchors` 跳过目录内单篇出链）；活面入链由 `archived-note-pointer` 与 `checks/archived-note-pointers.json` 把守；`_backlog/triggers.md` 与已停用触发项按减法代谢纪律定期清理 |
 | `notes/rejected/` | [notes/README](../notes/README.md) | 有防复犯价值的否决决定 | 需要保留的否决理由 | 复活通过新 Note 引用旧篇；历史保持不变 |
 | 事故复盘（冻结在 `notes/archived/`） | [notes/README §事故复盘](../notes/README.md) | 事故叙事唯一入口：症状 / 为什么没早发现 / 根因 / 修复 / 新增防线 | 达到“bug 到达了不该到达的地方”；已结案 | 防线落 [testing.md](./testing.md) / `triggers.md` 后冻结进 `archived/` |
 | 代码 `TODO` / degraded 观察项 | 所属代码文件 | 局部实现缺口 | 具体、局部且不需要跨轮问题分析 | 修复后移除 |

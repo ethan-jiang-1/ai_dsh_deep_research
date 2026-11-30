@@ -28,6 +28,20 @@ Status: implemented
 - `node scripts/verify/verify.mjs` → 全绿（`content-shape` 用硬顶常量）。
 - `pnpm test` → 全绿（navigability 的 lib 表消费列对账包含 `content-budget`）。
 
-## Consequences
+## 环境状态
 
 macOS；Node 22.23.1；pnpm 11.7.0。工作树改动未提交、未 push。
+
+## Consequences
+
+- **代价 = 触发余量只剩 4 字符**：manual 9,996 对触发 10,000，下一次编辑就会吃掉这 4 字符余量；换来的是
+  10,000 的「该下放了」从口号变成可执行触发（`tests/pack/content-disclosure.spec.mjs` 把守），
+  而 12,288 硬顶仍留 2,292 余量给紧急修补。
+- **代价 = 两个数字 + 两个消费者**：常量只住 `scripts/lib/content-budget.mjs`，测试与门禁各自 import；
+  换来的是改一处不再漂移（此前测试与门禁各写一份数字就是这次的 gap），navigability 的 lib 表消费列
+  把 `content-budget` 记进对账。
+- **代价 = 文档旧读数被删**：`docs/design/70` 的 12,038 / 12,288 旧读数删除、`docs/evaluation.md` 的
+  `content-shape` 行改写为两档；换来的是台账只剩一个当前读数，诊断前的双数字歧义不再有第二个落点。
+- **代价 = 读的人要分清自己撞的是哪一档**：下放触发与失控硬顶是两级合同，红的意义不同；换来的是
+  统一到任一个数都会造成的两种失效被避开——只留 10,000 时硬顶余量不可达（首刀后只剩 4 字符，
+  任何编辑直接红），只留 12,288 时下放触发没有执行面。

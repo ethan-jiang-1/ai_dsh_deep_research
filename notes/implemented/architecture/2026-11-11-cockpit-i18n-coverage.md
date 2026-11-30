@@ -31,6 +31,26 @@ Status: implemented
 - `node --import tsx/esm scripts/smoke/client-load.entry.mjs --seed tests/fixtures/client-load-home --port 3114` → ALL PASS（观察面 / 方法库新建-编辑-窄屏全链 / 研究配置 / 图谱 / 终稿；浏览器档钉 `zh-CN`（BUG-059），英文面由静态 en 渲染 + 数据面 en 断言 + 源码扫描覆盖）。
 - CJK 扫描守卫反证：首跑即红出 client 组件与宿主文件的中文字面量（随后按模型面/数据面登记 allowlist）；`cjk-source.spec.mjs` 自检对合成源码断言「JSX 文本/字符串字面量红、`i18n-ignore` 豁免、`console.*` 不咬」。
 
-## Consequences
+## 环境状态
 
 macOS；Node 22.23.1；pnpm 11.7.0；Playwright 浏览器来自本仓 devDependencies。
+
+## Consequences
+
+- **代价 = 英语面没有真浏览器档**：浏览器档钉 `zh-CN`（BUG-059），英文面由静态 en 渲染 + 数据面 en 断言 +
+  源码扫描覆盖，真浏览器里的英文渲染不在验证里；换来的是 UI 与数据面零 CJK 有四层守卫
+  （`locales.spec.mjs` / `i18n.spec.mjs` / `cjk-source.test.mjs` / `client-locale.spec.mjs`），
+  且 `client-load.entry` 仍 ALL PASS。
+- **代价 = 折层函数的 `t` 仍是可选参数**：UI 漏传只能由守卫面兜（静态渲染 + en 折层断言），类型上咬不住；
+  换来的是 100+ 个测试与 scripts 调用点零改动，dashboard / 冒烟 / keyless 测试保持中文优先
+  （延续 2026-11-03 的口径）。
+- **代价 = 模型面与 UI 面拆成独立模块**：prompt 段搬进 `coach-prompts.ts` / `operation-prompts.ts`，
+  同一批文件多两处归属；换来的是组件本体能被 `cjk-source` 扫描咬住，不必用整文件 allowlist
+  掩盖未来新增的 UI 硬编码。
+- **代价 = 字典分 chrome / 数据面两层并靠 zh 拥键**：`en` 由
+  `Record<DeepResearchPackLocaleKey, string>` 约束、`locales.ts` 只再导出，新增键要同时落 zh / en /
+  zh-fold / en-fold；换来的是 521 键越过 client 单文件 500 行上限的问题被拆开，漏译与占位符不一致
+  由 `locales.spec.mjs` 逐键判红。
+- **代价 = 首次扫描会把存量一次红出来**：`cjk-source` 首跑即红出 client 组件与宿主文件的中文字面量，
+  必须按模型面/数据面/格式面逐文件登记理由；换来的是口径可判——注释不算、`console.*` 参数不算、
+  孤立数据键用同行 `i18n-ignore:` 标注，自检对合成源码两向断言（JSX 文本/字符串字面量红、豁免生效）。

@@ -1,6 +1,6 @@
 # Agent Note: 否决：给 evidence frontmatter 加 caliber 字段并机械断言
 
-Status: rejected — margin ≠ threshold：实测前别上 gate（口径纪律定案时用户批准的范围 =
+Status: rejected — margin ≠ threshold：实测前别上 gate（口径纪律定案时用户批准的范围 = 纪律文本先行；基础整治 §3.4 用户拍板从 data-caliber RFC 迁出独立成篇）。
 
 ## Problem
 
@@ -36,4 +36,4 @@ Status: rejected — margin ≠ threshold：实测前别上 gate（口径纪律�
 
 ## Related
 
-> 纪律文本先行；基础整治 §3.4 用户拍板从 data-caliber RFC 迁出独立成篇）。
+> 纪律文本先行；基础整治 §3.4 用户拍板从 data-caliber RFC 迁出独立成篇。

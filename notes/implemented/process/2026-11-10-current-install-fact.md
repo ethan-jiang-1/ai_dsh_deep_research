@@ -28,10 +28,26 @@ D40/D41 行尾加“0.3.0 当前安装事实 = D42”指针，不修改原决定
 - `node scripts/smoke/lifecycle.entry.mjs` / `install-shape.entry.mjs` / `doctor.e2e.mjs` → ALL PASS。
 - 真安装：干净 home `plugin add file:_dist/dsh-deep-research-pack-0.3.0.tgz` → 启动打印 `dsh web:` URL；remove 后 profile bundles 回 base + web-app，无本包行。
 
-## Consequences
+## 环境状态
 
 macOS 已验；`client-load.entry` 在 2026-11-10 低内存主机上的复跑由 [lib/host-health](../../../checks/lib/harness/host-health.mjs) 归类为 NOT-RUN（exit 2），健康主机复跑仍待；未跑 ≠ 通过。
 
 ## Related
 
-- 版本事实已迁至现行发布合同 [docs/contracts/release.md](../../../docs/contracts/release.md)；安装形态与 staged 结论不变。
+> 版本事实已迁至现行发布合同 [docs/contracts/release.md](../../../docs/contracts/release.md)；安装形态与 staged 结论不变。
+
+## Consequences
+
+- **代价 = 台账里同时住着两个时态的安装事实**：D40/D41 的 2026-11-01/02 决定语境保留，0.3.0 当前事实
+  另立 D42，读者要按行尾指针分辨「当时为什么这样定」与「现在能装什么」；换来的是 D40/D41 不变成
+  事后修订，「当时为什么这样定」的证据还在（改写安装句、删 Plugins 页句两条路都被否）。
+- **代价 = 台账不再复制装/卸/验证命令**：命令的 owner 只有 `_dist/安装手册.md`，台账只留指针；换来的是
+  命令不会在台账里再漂一份，手册的形状与预算由门禁咬住（`pnpm verify` 52 道门禁全绿，含
+  `readme-shape` 顺序断言、`content-shape` 手册预算、`pack-bundle-compat` engines 副本同步）。
+- **代价 = 「可安装物」只有本地 tarball 这一条路**：npm 包名 / Plugins 页 / Discover 都未发布（staged），
+  读者容易把 staged 当已发布；换来的是当前形态可被真安装证实——干净 home
+  `plugin add file:_dist/dsh-deep-research-pack-0.3.0.tgz` → 启动打印 `dsh web:` URL，remove 后
+  profile bundles 回 base + web-app、无本包行。
+- **代价 = 真安装与低内存主机上的复跑要分开记**：`client-load.entry` 在 2026-11-10 低内存主机上被
+  `host-health` 归类为 NOT-RUN（exit 2），健康主机复跑仍未做；换来的是「未跑 ≠ 通过」在台账里可见，
+  而不是把 exit 2 记成绿。

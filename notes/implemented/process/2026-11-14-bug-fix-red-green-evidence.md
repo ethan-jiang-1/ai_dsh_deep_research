@@ -58,7 +58,8 @@ Status: implemented
 ## Related
 
 > 2026-11-14 ｜ 决定载体：bug 修复流程（`_backlog/AGENTS.md` 的修复证据条）
-- 2026-11-14 的散文 `改动/红证/绿证` 契约已由结构化 `json fix-evidence` 取代（现行 = [bugs/README §修复落地](../../../_backlog/bugs/README.md)；决定 = [issue 2026-11-14-verification-oracle](../../../_backlog/_archived/settled_issues/2026-11-14-verification-oracle.md)）；本页保留当时的判据形状与理由。
+
+> 2026-11-14 的散文 `改动/红证/绿证` 契约已由结构化 `json fix-evidence` 取代（现行 = [bugs/README §修复落地](../../../_backlog/bugs/README.md)；决定 = [issue 2026-11-14-verification-oracle](../../../_backlog/_archived/settled_issues/2026-11-14-verification-oracle.md)）；本页保留当时的判据形状与理由。
 
 ## Consequences
 

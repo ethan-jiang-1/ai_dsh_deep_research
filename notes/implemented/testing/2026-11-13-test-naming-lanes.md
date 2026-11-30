@@ -55,10 +55,33 @@ Status: implemented
   其余（checks 嵌套、registry 错 lane、孤儿支援件）由契约代码覆盖，未逐一手工注入。
 - 未跑：`test:e2e` / `test:entry` 的全量实跑（需要 dev home/浏览器/安装前置；命令与选择面已验）。
 
-## Consequences
+## 环境状态
 
 本机 macOS / Node 22.23.1 / pnpm 11.7.0；正式 CI 的 `snapshot-replay` job 仍按 `entry` 资产单独跑
 A/B（`--read-only --layers a,b`），不走 `test:entry` 的全量车道。
 
 ## Related
-- checks 车道由「`tests/checks/*.test.mjs` 平铺」改为 `tests/checks/<owner>/` owner 镜像（2026-11-18，[checks owner 镜像](./2026-11-18-tests-checks-owner-mirror.md)）；后缀/车道判据不变。关联：[D53](../../../docs/decisions.md#d53)；[测试策略制度化程序卡](../../../_backlog/_archived/settled_issues/2026-11-13-test-strategy-institutionalization.md)（W0-10）；DSH `.spec.ts` / `.e2e.ts` 约定 = [test-strategy 语料](../../../docs/reference/external.md)；测试栈 = D26（node:test，不迁 vitest）
+
+> checks 车道由「`tests/checks/*.test.mjs` 平铺」改为 `tests/checks/<owner>/` owner 镜像
+> （2026-11-18，[checks owner 镜像](./2026-11-18-tests-checks-owner-mirror.md)）；后缀/车道判据不变。
+> 关联：[D53](../../../docs/decisions.md#d53)；[测试策略制度化程序卡](../../../_backlog/_archived/settled_issues/2026-11-13-test-strategy-institutionalization.md)（W0-10）；
+> DSH `.spec.ts` / `.e2e.ts` 约定 = [test-strategy 语料](../../../docs/reference/external.md)；
+> 测试栈 = D26（node:test，不迁 vitest）
+
+## Consequences
+
+- **代价 = 一次性全量改名，不留 grandfather**：`preset-smoke.mjs` / `client-load-config.mjs` /
+  `entry-chain-probe.mjs` 这类旧名一律判红，本次把所有资产一次迁完（「只改新文件、旧名 grandfather」被否）；
+  换来的是只有一份词表——`tests/foo.test.mjs` 旧后缀红、`tests/root-lane.spec.mjs` 域红，错后缀不再被
+  某个大 glob 静默吸进默认回归。
+- **代价 = 慢车道要显式跑、且由 registry 选**：`test:e2e` / `test:entry` 不进默认 `pnpm test`，
+  `scripts/test/run-lane.mjs` 读 registry 的 `lane`/`tier`，默认只跑 `tier: ci`、`--all` 才带 dev-only；
+  换来的是 pre-commit 只聚合 spec + checks（1335 + 96 全绿），浏览器/安装/模型档不拖垮每次提交。
+- **代价 = `entry` 车道与发布 CI 各有一张选择面**：正式 CI 的 `snapshot-replay` job 仍按 `entry` 资产
+  单独跑 A/B（`--read-only --layers a,b`），不走 `test:entry` 全量，读 CI 的人要同时看两处；换来的是
+  后缀与命令的一一对应不变（`test-lanes` 钉 spec 四域 + checks 平铺 + 无旧 `.test`/`.e2e`/`.entry`）。
+- **代价 = 空间穷尽靠三条契约维持**：`test-lanes` 钉后缀与域、`smoke-registry` 钉 smoke 后缀 ↔ registry
+  `lane`、`smoke-oracle` 钉账本字段，新增资产不登记即红（`scripts/smoke/bad-name.mjs` → registry 红）；
+  换来的是「只看文件名就知道前置」，不必再查文档映射表。
+- **代价 = 支援件没有车道可归**：`*.support.mjs` 不进任何车道，只能靠后缀读出「这不是测试」；换来的是
+  像 smoke 其实是支援件的那类件（`client-load-config`）不再被误读，也不会被慢车道吸走。

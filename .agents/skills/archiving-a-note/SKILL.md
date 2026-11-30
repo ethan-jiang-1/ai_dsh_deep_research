@@ -34,7 +34,7 @@ description: Use when archiving, deleting, merging, or auditing Agent Notes in t
 | 处置 | 判据 | 边界 |
 |---|---|---|
 | **原地更新** | 决定仍有效，只是路径/名称/默认值漂移 | 只改事实，不改决定；不追加变更史 |
-| **历史注记 + 互链** | 结论被推翻，但仍会被搜到 / 被 docs 引用 | 头部加 `> 历史注记：…；现行看哪`，与新 owner 互链 |
+| **部分取代：留活跃 + 互链** | 结论只被局部推翻，仍有现在时事实在指导工作 | 两篇互链、更新仍有效的事实；**没有第三态**（`> 历史注记：` 已随 2026-11-30 对齐退役，不要再写） |
 | **合并到 owner** | 同一决定多个 owner / 重复记账 | 新 owner 吸收旧篇全部独有的理由、输掉的方案、验证、环境状态后才删旧 |
 | **删除** | 纯机械 / 小 UI 记录；或完整取代后无独有内容 | 先于"保留/归档"判定；本地 bug fix、性能、新能力不因实现小而删 |
 | **归档** | 完整交付、理由不再指导未来、但仍有历史价值 | 冻结后正文不再改；`rejected/` 与 `proposed/` **永不归档**——过时提案驳回，否决条只在还能防重犯时保留 |
@@ -65,14 +65,17 @@ description: Use when archiving, deleting, merging, or auditing Agent Notes in t
 
 ## 一次归档的最小动作
 
-1. `git mv`（或等价移动）整篇到 `notes/archived/<原文件名>`；**不改文件名的日期**
-   （日期 = 主题首提日，不是归档日）；
-2. 唯一正文编辑 = 在 `> 状态：<值>` 下插一行 `> 归档：YYYY-MM-DD`（与状态行三行内；
-   允许空引用行）；正文其余零改动；
+1. `git mv`（或等价移动）整篇到 `notes/archived/<class>/<原文件名>`（class 与实现时同类；
+   **不改文件名的日期**——日期 = 主题首提日，不是归档日）；
+2. 唯一正文编辑 = 把头部改成冻结元数据：第 3 行 `Status: implemented`，第 4 行
+   `Archived: YYYY-MM-DD`（合法日历、不早于文件名日期）；`> 状态：` / `> 归档：` banner 不再使用；
+   正文其余零改动；
 3. 活面入链：改指现行权威，或按 `archived-note-pointer` 登记为历史指针（带理由）；
-4. 跑 `pnpm verify`，先看 `md-links` / `archived-note-pointer` / `note-format` 红，
+4. 重录封印：`node tools/record/record-archive-seal.mjs --write`（新增/移动冻结件的唯一合法入口；
+   此后任何字节改动都会被 `note-seal` 判红）；
+5. 跑 `pnpm verify`，先看 `md-links` / `archived-note-pointer` / `note-format` / `note-seal` 红，
    修到绿——本仓两批归档都是"红→绿"推进的；
-5. 不在冻结件里检修出链，不把归档件当现行权威引用。
+6. 不在冻结件里检修出链，不把归档件当现行权威引用。
 
 ## 报告（没有对账就不算完成）
 
@@ -86,9 +89,9 @@ description: Use when archiving, deleting, merging, or auditing Agent Notes in t
 
 ## 已知边界
 
-- 归档判断本身**不可机械判定**；机械面只保证形状、元数据与入链可见性
-  （`note-tree` / `note-format` / `archived-note-pointer`）。
-- 冻结层出链当前**仍被**链接门禁扫描；因此仓库级改名可能逼你改冻结件。遇到时按
-  `notes/archived/AGENTS.md` 的边界与交付自审处理，不要擅自检修历史——是否把出链排除出
-  链接门禁是 P1 的独立决定（研究 = `_backlog/_archived/research/notes-discipline-borrow/`）。
+- 归档判断本身**不可机械判定**；机械面只保证形状、元数据、封印与入链可见性
+  （`note-tree` / `note-format` / `note-seal` / `archived-note-pointer`）。
+- 冻结层出链**已排除**在链接门禁之外（`md-links` / `md-anchors` 跳过目录内单篇出链），且整层由
+  `notes/archived/manifest.json` 的 sha256 封印把守：改名与重排不得逼你改冻结件，写盘即 `note-seal` 红。
+  新增归档件走本技能第 4 步重录封印。
 - 本技能不替代用户对"删/留"的业务判断；技术证据归 agent，业务验收归用户。

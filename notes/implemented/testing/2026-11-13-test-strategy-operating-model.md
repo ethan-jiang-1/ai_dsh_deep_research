@@ -51,7 +51,7 @@ Status: implemented
 - 未证明：W2-3 消费者全矩阵（已落 role 窄矩阵）、W2-6/7 全族假绿 oracle/变异证明、W3-5 资产退役（已完成）、
   W0-6 hook/DOM 行为面；`test:e2e`/`test:entry` 全量未跑。
 
-## Consequences
+## 环境状态
 
 本机 macOS / Node 22.23.1 / pnpm 11.7.0；D54 台账行 32,725 bytes（硬顶 32,768）——下一次新增 D 号
 必须先按「搬 Note」压缩旧行，不能抬顶。CI 的 `all-checks-passed` 与 `model-smoke` 是静态契约 +
@@ -63,3 +63,22 @@ Status: implemented
 > 程序卡 = [测试策略制度化](../../../_backlog/_archived/settled_issues/2026-11-13-test-strategy-institutionalization.md)；
 > 失败类账本 = [普查](../../../_backlog/_archived/research/dsh-test-strategy/2026-11-13-failure-class-census.md)；
 > 命名车道 = [D53](../../../docs/decisions.md#d53)
+
+## Consequences
+
+- **代价 = 每次修复都要落类级守卫或显式登记「不可机械化」**：只补实例测试不再算够（「逐 BUG 补测试」被否），
+  一次修复的收尾从「加一条测试」变成「归失败类 + 找类级位置 + 进账本」；换来的是失败类有 owner——
+  159 例普查、17 条复发链、41 张「修了未沉淀」已入账，同类变体不必等下一个接手的人再修一次。
+- **代价 = 慢车道与发现环不进默认回归**：浏览器/安装/模型档留在装配环，探索 charter 与变异矩阵留在发现环，
+  都不进 `pnpm test`（「所有测试塞进一个 `pnpm test`」被否）；换来的是 pre-commit 只跑 spec + checks
+  （1339 + 101 全绿），慢资产不拖垮每次提交。
+- **代价 = 五关与 smoke 账目要持续维护**：准入/变更类/必需/退役/复盘每关都要有人判，registry 每条的
+  `cost`/`uniqueClaim`/`oracle`/`sunset` 四字段与 `lane` 要随资产改；换来的是「唯一证明面 + 判据核 +
+  退役条件」可对账，`test-lanes` / `smoke-registry` / `smoke-oracle-surface` / `ci-jobs` /
+  `model-workflow` 把错后缀、错 lane、缺字段机械判红。
+- **代价 = 未证明的余量被显式留在账上**：W2-3 只落了 role 窄矩阵、W2-6/7 的全族假绿 oracle 与变异证明未做、
+  W0-6 的 hook/DOM 行为面未覆盖，`test:e2e`/`test:entry` 全量未跑；换来的是这些缺口写在「未证明」里，
+  不被 spec 全绿冒充成已证明。
+- **代价 = 制度条文吃掉台账硬顶的余量**：D54 行使 `decisions.md` 到 32,725 bytes（硬顶 32,768），
+  下一个 D 号必须先搬 Note 压缩旧行、不能抬顶；换来的是制度与命名各有编号入口（D54 / D53），
+  且由 `decisions-now` 判红。

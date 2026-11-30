@@ -71,7 +71,9 @@ Status: implemented
 ## Related
 
 >
-- 增补 [runtime-deps-install-boundary](./2026-11-17-runtime-deps-install-boundary.md) 与[move-residuals-ii](./2026-11-18-move-residuals-ii.md) 的发布面判据；前两批的路径/安装面仍现行。
+
+> 增补 [runtime-deps-install-boundary](./2026-11-17-runtime-deps-install-boundary.md) 与
+> [move-residuals-ii](./2026-11-18-move-residuals-ii.md) 的发布面判据；前两批的路径/安装面仍现行。
 
 ## Consequences
 

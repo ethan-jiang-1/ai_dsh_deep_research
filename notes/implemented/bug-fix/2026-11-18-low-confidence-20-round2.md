@@ -66,7 +66,9 @@ Status: implemented
 
 >
 > 前批决定仍现行。
-- 续 [low-confidence-20](./2026-11-18-low-confidence-20.md) 的 plan/覆盖/缓存面；前批决定仍现行。
+
+> 续 [low-confidence-20](./2026-11-18-low-confidence-20.md) 的 plan/覆盖/缓存面；
+> 前批决定仍现行。
 
 ## Consequences
 

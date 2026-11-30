@@ -85,7 +85,7 @@ Status: implemented
 - `node probes/_index.mjs --check` 一致（19 支；新域 `run/` 11 支）。
 - 收尾用仓内真 `dev/hooks/pre-commit`（verify + tests）跑绿后提交，未用 `--no-verify`。
 
-## Consequences
+## 环境状态
 
 - 未改 `packages/deep-research-pack/` 的任何源、内容或模型可见文本；未改任何 exit code 判定分支。
 - 命令路径变化（docs / CI / smoke / dev shell）是本次唯一对外可感变化；冻结层正文未改写，
@@ -93,4 +93,33 @@ Status: implemented
 - `_dist/` 生成物无 diff；`runtime/` 只被 dry-run 读过。
 
 ## Related
-- 纯化轮中间态（`probes/run/`、`dev/release/`）；根名统一后的现行落点看 [surface-root-unification](./2026-11-16-surface-root-unification.md) 与 [guides/68](../../../docs/policy.md)。关联：[D57](../../../docs/decisions.md#d57)；合同 = [guides/68](../../../docs/policy.md)；门户 = [probes/README](../../../probes/README.md) · [scripts/README](../../../checks/README.md) ·[dev/README](../../../tools/README.md)；根布局 = [AGENTS.md](../../../AGENTS.md)；来源 = 2026-11-16 三仓维护面分类法研究（作者本地 `ai_dsh_company` 的`_backlog/research/maintenance-surface-taxonomy/`；本仓组级分类经独立盲审复核）。
+
+> 纯化轮中间态（`probes/run/`、`dev/release/`）；根名统一后的现行落点看 [surface-root-unification](./2026-11-16-surface-root-unification.md) 与 [guides/68](../../../docs/policy.md)。
+> 关联：[D57](../../../docs/decisions.md#d57)；合同 = [guides/68](../../../docs/policy.md)；
+> 门户 = [probes/README](../../../probes/README.md) · [scripts/README](../../../checks/README.md) ·
+> [dev/README](../../../tools/README.md)；根布局 = [AGENTS.md](../../../AGENTS.md)；
+> 来源 = 2026-11-16 三仓维护面分类法研究（作者本地 `ai_dsh_company` 的
+> `_backlog/research/maintenance-surface-taxonomy/`；本仓组级分类经独立盲审复核）。
+
+## Consequences
+
+- **代价 = 11 件搬家 + 全量引用同步**：docs、AGENTS 布局、三处门户 README、`.agents/skills`、
+  `runtime/README`、`dev/boot-run.sh` / `run-driver.mjs`、smoke 与 b-pack/e-workspace 门禁、gates-cases
+  夹具、tests 与 CI 都要跟着改，且首跑真红过三处（`doc-paths` / `navigability-contract` /
+  `smoke-imports` 的静态 import）；换来的是目录名与动词一致（`scripts/run-ops/` 消失，show 归
+  `probes/run/`、验收件归 `scripts/run-gates/`），且搬家零行为改动——每个搬走的 CLI 退出码语义不变
+  （无参 = 2 用法、`dev/release/market --check` = 0）。
+- **代价 = 冻结层不改写，旧路径改由 redirects 登记簿解析**：`notes/`、`_backlog/` 正文一字不动，
+  18 条新增 redirect 成为长期维护面；换来的是冻结证据不被搬家污染，旧链接仍可解析（`_dist/` 生成物
+  无内容 diff，手册源搬家后导出器输出一致）。
+- **代价 = 目录名这次不改，读者仍要学面表**：`scripts/` 与 `dev/` 保留原名——改名要动全量 tracked
+  文件的外部引用（含冻结归档区）、`scripts/AGENTS.md` 的目录注入面、旧链重定向与 `dev/env.sh` 的
+  `core.hooksPath`；换来的是面刚拆完的这个 diff 只改「家」不改「门牌」，一次 diff 不同时动两件事。
+- **代价 = 面声明不由门禁生成**：新增或搬动入口的人要在 `docs/guides/68` §5 登记，`probe-registry`
+  只按目录扫、不看面，面判对与否仍靠人写与例外表；换来的是判据可判——按名字判面（`run-ops` →
+  operate）非法、同一件两面非法、组表与例外表冲突以例外表为准，且 `probe-registry` 19 支、
+  `docs-consistency`、`navigability` 的 scripts/dev 索引全覆盖全绿。
+- **代价 = 「会红」不再能当裁决**：探针给 PASS/FAIL 但没人据此放行或退回，judge 面只由「红被
+  hook/CI/验收消费」定义，show 件的红因此不 gate 任何事；换来的是 show 与 judge 的边界可陈述
+  （`probes/run/watch-run` 的 exit 1 是超时、`unconsumed-evidence` 的 exit 0 是结论，都不是裁决），
+  新增入口按「产物 > 失败语义 > 名字」的判定序归位。

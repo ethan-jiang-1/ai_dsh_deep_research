@@ -43,6 +43,23 @@ D40 已退役的 `workspace/seed.json` 不再出现。
 - `node scripts/verify/verify.mjs` → 全绿。
 - `pnpm test` → 全绿（含 navigability 的 lib 表消费列对账）。
 
-## Consequences
+## 环境状态
 
 macOS；Node 22.23.1；pnpm 11.7.0；全局 DSH 0.2.1-rc.5。工作树改动未提交、未 push。
+
+## Consequences
+
+- **代价 = 接收方要按 tar 里有没有 `.git` 走两条路径**：origin 已有该 HEAD 时
+  `git clone --recurse-submodules`，只有 tar 时 `git init` →
+  `git update-index --add --cacheinfo 160000,<submodule-sha>,vendor/dsh` →
+  `git submodule update --init --recursive`，本地 file URL 覆盖 submodule 还需
+  `protocol.file.allow=always`；换来的是 tar 不带 `.git` 也不再让接收方第一步就失败（路径 B 本地实跑：
+  `vendor/dsh` 到 `b830ec95`，`HANDOFF.md` 保留）。
+- **代价 = 清单与边界判据变成共享常量**：`REQUIRED_ENTRIES` 与边界规则由 `export-handoff.mjs` 与
+  `handoff.e2e` 同一组常量 import，改一处两边一起变；换来的是脚本与 smoke 不再互相确认旧契约
+  （上次就是这样腐的），D40 已退役的 `workspace/seed.json` 不再出现。
+- **代价 = `handoff.e2e` 从 dev-only 升进 CI**：registry 升为 `ci/keyless`、`.github/workflows/ci.yml`
+  的 keyless job 真跑它，CI 多一段产物导出与边界断言；换来的是产物腐化会被 CI 咬住，而不是仓内仍显示「绿」。
+- **代价 = 边界判据变细、要两向自检**：`runtime/` 与 `research-workspace/` 只禁 `sessions` / `drt_*` 形态，
+  不再是按目录名整片判运行数据；换来的是 `tests/fixtures` 里的同名样本与 `runtime` 的 tracked 骨架
+  （README / `.gitkeep`）不再被误判，`handoff.e2e` 的边界判据两向自检在场。
