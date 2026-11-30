@@ -1,9 +1,9 @@
-# 入口链探针 Q2 词面断言放宽：只在/仅在…建立形态
+# Agent Note: 入口链探针 Q2 词面断言放宽：只在/仅在…建立形态
 
-> 状态：implemented
-> 归档：2026-11-10
+Status: implemented
+Archived: 2026-11-10
 
-## 决定
+## Decision
 
 [rfcBoundaryPasses](../../../scripts/lib/direct-authorization-boundary.mjs) 两处词面放宽，Q2
 的语义合同不变（RFC 仅适用于需显式评审的持久决定，不是实施普遍前置）；放宽只作用于
@@ -27,14 +27,14 @@
 在预过滤层照常 pass，归留档人工复核。这正是词面预过滤 + 语义留档两层设计的分工边界，
 不是本判据的缺陷。
 
-## 输掉的方案
+## Alternatives considered
 
 - 去掉词面 FAIL、只留档人工复核：否——词面层是留档的筛选器，全放行会让真回归淹没在
   必须逐读的留档里；
 - 在 PROMPT 里规定固定句式：否——探针测的是 agent 是否理解合同，规定措辞 = 测背诵而非
   理解，恰是要抓的语义漂移的反面。
 
-## 实际跑过的验证
+## Verification
 
 - 改前红（实录）：2026-10-10 真模型双跑 `node scripts/probe/entry-chain-probe.mjs`，
   Q1/Q3 PASS、Q2 两次 FAIL 且作答语义正确（留档 = `runtime/smoke-workspace/entry-chain-probe-*.md`）；
@@ -42,7 +42,7 @@
   作永久正例（旧判据下为红）；
 - 放宽后复跑探针：Q1/Q2/Q3 全 PASS；`pnpm verify` + `pnpm test` 全绿。
 
-## 环境状态
+## Consequences
 
 vendor pin 不变（dsh-v0.2.0-rc.2 @ 639ed01539）；探针端口 3114 与留档路径不变；测试栈
 node:test 不变。

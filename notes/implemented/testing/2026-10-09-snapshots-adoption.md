@@ -1,17 +1,12 @@
-# snapshots 场景证据层落地：research-face 整组迁入 + 组装请求比对面补齐
+# Agent Note: snapshots 场景证据层落地：research-face 整组迁入 + 组装请求比对面补齐
 
-> 状态：implemented
-> 历史注记：比对侧「定向归一化三处身份」与「A 层只认哨兵」两处现行结论已由 [snapshots 对齐 vendor session-snapshot](./2026-11-30-snapshots-vendor-alignment.md) 取代（fixture 成为归一化不动点、句式正则退役；A·spine 脊柱 + A·world 终态世界树补上「输入即输出」）；现行入口 = [snapshots/README](../../../snapshots/README.md)。
+Status: implemented
 
-出处 = 推敲卡 [2026-10-09-snapshots-adoption](../../../_backlog/_archived/settled_issues/2026-10-09-snapshots-adoption.md)（§推荐候选 + §关闭条件）
-与来源分析 [_backlog/research/company-snapshots/2026-10-09-company-snapshots-analysis.md](../../../_backlog/_archived/research/company-snapshots/2026-10-09-company-snapshots-analysis.md)。
-缺陷判决与实测 = [BUG-018](../../../_backlog/_archived/fixed_bugs/BUG-018-snapshot-replay-advertised-coverage.md) +
-[recorded-session 义务标定](../../archived/testing/2026-10-08-recorded-session-obligation.md)。
-部分取代 [keyless-snapshot-lane](../../archived/testing/2026-09-24-keyless-snapshot-lane.md)（回放通道选型与三层判据现由
-[snapshots/README](../../../snapshots/README.md) 与 [snapshot-replay.entry 头注](../../../checks/smoke/snapshot-replay.entry.mjs)
-承接；本文取代其 "声明住 `snapshot.yml`、`tests/fixtures/` 落点" 的部分；历史出处见归档快照）。
+## Problem
 
-## 决定
+四角色组装面回放原先只靠单点 `systemTextOf` 比对，声明覆盖大于实际覆盖：`agent-instructions` 这类注入面在基线里换掉也不报红，BUG-018 记录的静默盲区正是这一形态。场景声明住在 `snapshot.yml`、录制语料另按 `tests/fixtures/snapshot-` 落点，manifest 与声明各说一份身份，迁移一步就多一个漂移源。旧基线因此既能自称完整场景、又对不上当前手册，回放绿并不说明装配面真的被比过。本决定把场景证据收进仓根 `snapshots/`、由 `snapshot.json` 单一驱动，并让每条注入各自可红。
+
+## Decision
 
 **建立仓根 `snapshots/` 场景证据层，并把四角色组装面回放整组迁入 `snapshots/replay/research-face/`**
 （分类、保存边界与证据边界正本 = [snapshots/README.md](../../../snapshots/README.md)）。
@@ -42,7 +37,7 @@
   是历史证据身份，都不是本仓钉声明；豁免随迁移丢失即把迁移本身变成误报源。
 - **探针与视觉分类延后**：只在出现持久消费者时建立，不预建空桶；研究 run 归档仍住 `research-workspace/`。
 
-## 输掉的方案
+## Alternatives considered
 
 - **只建 `snapshots/` 目录或复制 company 五桶**：没有对应消费者，等于第二份状态与治理负担；探针/视觉/归档
   桶留待真实消费者。
@@ -57,7 +52,7 @@
 - **给比对面加路径型义务门禁**（"改某文件强制重录"）：标定实测假阳率高，已在
   [recorded-session 义务标定](../../archived/testing/2026-10-08-recorded-session-obligation.md) 否决；本轮的机械面是"比对面自身"。
 
-## 实际跑过的验证
+## Verification
 
 - **先红（证明新判据真咬）**：迁移后仅换消费者、未补比对面时跑全量回放 → 四角色 `agent-instructions` 全红
   （旧基线手册与当前手册差异），persona/headers/skill-catalog/runtime-context 绿——正是 BUG-018 记录的
@@ -89,3 +84,22 @@
 - 回放证明的是固定转录下的装配/循环/日志与已声明效果，**不**证明真实模型会遵守新 persona/skill；后者归
   真模型档证据。
 - 场景不进默认 `pnpm test` 与 pre-commit 链：义务靠开发环任务型路由表与重录程序，不是机械门。
+
+## Related
+
+出处 = 推敲卡 [2026-10-09-snapshots-adoption](../../../_backlog/_archived/settled_issues/2026-10-09-snapshots-adoption.md)（§推荐候选 + §关闭条件）
+与来源分析 [_backlog/research/company-snapshots/2026-10-09-company-snapshots-analysis.md](../../../_backlog/_archived/research/company-snapshots/2026-10-09-company-snapshots-analysis.md)。
+缺陷判决与实测 = [BUG-018](../../../_backlog/_archived/fixed_bugs/BUG-018-snapshot-replay-advertised-coverage.md) +
+[recorded-session 义务标定](../../archived/testing/2026-10-08-recorded-session-obligation.md)。
+部分取代 [keyless-snapshot-lane](../../archived/testing/2026-09-24-keyless-snapshot-lane.md)（回放通道选型与三层判据现由
+[snapshots/README](../../../snapshots/README.md) 与 [snapshot-replay.entry 头注](../../../checks/smoke/snapshot-replay.entry.mjs)
+承接；本文取代其 "声明住 `snapshot.yml`、`tests/fixtures/` 落点" 的部分；历史出处见归档快照）。
+- 比对侧「定向归一化三处身份」与「A 层只认哨兵」两处现行结论已由 [snapshots 对齐 vendor session-snapshot](./2026-11-30-snapshots-vendor-alignment.md) 取代（fixture 成为归一化不动点、句式正则退役；A·spine 脊柱 + A·world 终态世界树补上「输入即输出」）；现行入口 = [snapshots/README](../../../snapshots/README.md)。
+
+## Consequences
+
+- **代价 = 一次四角色真模型重录**：旧 canned 基线不能与新注入正文拼用，重录是唯一与 `recording: live` 声明一致的路径；换来的是 `request/header` 逐字全等取代 `retired-tools` 容忍语义，退役工具必须随基线更新，不再有「旧场景照回放」的静默通道。
+- **代价 = 比对集不可为省事缩减**：judge 集由 consumer 固定为全集，声明只能确认不能缩减，改一条注入就要面对整组判据；换来的是 `unjudgedInjectionKinds` 与 `unexpectedInjectionKinds` 两个方向都响，重录不会静默吸收新注入种类。
+- **代价 = 证据搬家的豁免面要跟着搬**：`pin-agreement` 的录制语料豁免收拢到 `snapshots/replay/` 与 `tests/fixtures/run-state/`，漏带就把迁移本身变成误报源；换来的是 `snapshots/` 其余文件仍受检。
+- **残留风险**：回放只证明固定转录下的装配/循环/日志与已声明效果，不证明真实模型会遵守新 persona/skill，后者归真模型档证据；C0a 工作区选择态的恢复点击路径没有被单独强制复现，失效时 C0a 红并附工作区状态诊断，失败方向安全。
+- **残留风险**：场景不进默认 `pnpm test` 与 pre-commit 链，义务靠开发环任务型路由表与重录程序而不是机械门；C 层渲染金标准只在声明了 `renderExpected` 的场景跑，重写仍须 `--update-expected` + 人审。

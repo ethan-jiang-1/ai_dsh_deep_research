@@ -1,13 +1,12 @@
-# wave1 挖掘打磨——未取得纪律与事中调度编典（pipeline-polish 面③）
+# Agent Note: wave1 挖掘打磨——未取得纪律与事中调度编典（pipeline-polish 面③）
 
-> 状态：implemented
->
-> 归档：2026-10-20（pipeline-polish 面③已落地，挖掘纪律现由 skills/手册承载）
+Status: implemented
+Archived: 2026-10-20
 
 出处：[pipeline-polish 卡](../../../_backlog/_archived/settled_issues/2026-09-28-pipeline-polish.md) 面③（主序
 ⑤→②→③→④ 第三棒；面⑤②已毕业 2026-10-03）。
 
-## 决定
+## Decision
 
 1. **synthesis skill 补「未取得 ≠ 没有」判据**（gap 补搜节延伸）：拿不到的项，报告里只能落
    「未取得/无法判定」（写明试过的渠道），**禁止转写成「没有/不提供」**——取证可达性不对称
@@ -26,7 +25,7 @@
 4. **零门禁新增**：两处失败都被 lead/critic 事中抓住（在-run owner 已在），判据内容级机械
    查不出（防假牙齿——实测前数值门禁是假牙齿的同源纪律）。
 
-## 输掉的方案
+## Alternatives considered
 
 - **evidence 覆盖门**（primary topic 零证据卡 → RED，node-gate row 4）：单例实证
   （cn-llm-deep-research T1 层级零证据、T2/T3/T4 depends_on 全指向它），findings gap 纪律
@@ -36,7 +35,7 @@
 - **补搜轮次放宽**（两轮/动态）：4 场实证无一第二轮——维持现状；
 - **spawn 矩阵/手册改动**：无规模实证缺口，手册预算不动。
 
-## 验证
+## Verification
 
 - **L0**：verify 34 门全绿 + tests 133/0。
 - **L1**：preset-smoke 四角色真挂载 ALL PASS。

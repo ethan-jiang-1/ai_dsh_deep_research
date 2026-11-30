@@ -1,14 +1,14 @@
-# 插件即产品：独立启动 profile、用户工作区与 run bundle 归属
+# Agent Note: 插件即产品：独立启动 profile、用户工作区与 run bundle 归属
 
-> 状态：implemented
-> 归档：2026-11-10
+Status: implemented
+Archived: 2026-11-10
 
 > 历史注记：D38/D39 的 launcher 与“可选启动器”已由 [D40](../../../docs/decisions.md#d40) 删除（入口翻回专用 custom profile）；本页含 launcher/部署 bin 的段落按 D40 后的合同读，现行 = [D40](../../../docs/decisions.md#d40) + [guides/65](../../../docs/guides/65-run-forms.md)。
 
 > 来源：[插件即产品决策卡](../../../_backlog/_archived/settled_issues/2026-11-01-plugin-as-product.md)、[落地计划](../../../_backlog/_archived/research/plugin-as-product/2026-11-01-landing-plan.md)。
 > 当前合同 = [guides/65](../../../docs/guides/65-run-forms.md)、[pack README](../../../packages/deep-research-pack/README.md)、[`_dist/安装手册.md`](../../../_dist/安装手册.md)；决策 = [D38](../../../docs/decisions.md#d38)、[D39](../../../docs/decisions.md#d39)。
 
-## 决定
+## Decision
 
 - **产品形态 = DSH 插件（bundle）+ 可选启动器 + Host 工作区注册（D38/D39）。** 包仍是 bundle；
   主分发 = `dsh plugin --profile web add`（或专用 profile）→ 安装副本 scaffold 铺种子/团队层 →
@@ -29,7 +29,7 @@
   DSH peers；profile 安装仍从安装锚解析）；无 install hooks。`dsh-deep-research` bin 只作可选便利。
   `_dist/安装手册.md` 由 `scripts/dist/export-dist.mjs` 从 `scripts/dist/product-manual.md` 生成。
 
-## 输掉的方案
+## Alternatives considered
 
 - **包内放 profile 模板 / 手写 profile 目录**：DSH 无第三方 profile 模板扩展点；手写 `package.json` 能通过
   `existsSync` 但没有锁、没有 pnpm workspace/node_modules 契约，属代码巧合。
@@ -40,7 +40,7 @@
 - **工作区手册只读注入**：`agent-instructions` 只从 cwd 链发现文件；另做 loader 属另一方案。种子是部署副本。
 - **独立 launcher 包**：更干净但违反 D1；单包 + optional peers 已被 spike 证实可行。
 
-## 实际跑过的验证
+## Verification
 
 - **打包 spike**：不加 optional peers 时 `npm install --dry-run` 直接 `ERESOLVE`（registry rc.5 与包 rc.2 ranges
   混合）；加 `peerDependenciesMeta.optional` 后只装 1 个包；真实 `npm i -g --prefix` 下 preflight/scaffold bins

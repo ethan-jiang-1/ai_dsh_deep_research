@@ -1,12 +1,12 @@
-# 终稿页签与交付判据：一轮被真实 run 纠正的决定
+# Agent Note: 终稿页签与交付判据：一轮被真实 run 纠正的决定
 
-> 状态：implemented
-> 归档：2026-11-10
+Status: implemented
+Archived: 2026-11-10
 
 卡 = [2026-10-19-final-tab-in-sidebar](../../../_backlog/_archived/settled_issues/2026-10-19-final-tab-in-sidebar.md)；
 构成正本 = [docs/design/40-research-cockpit.md](../../../docs/design/40-research-cockpit.md)。
 
-## 决定
+## Decision
 
 ### 1. 终稿是"交付那一刻出现的一页"，不是常驻空页签
 
@@ -45,7 +45,7 @@ DSH 打开会话即把焦点放进 composer。把"焦点在输入框"当成"正�
 （`finalCandidates`：`present` 记录的是交付当时的位置，bundle 归档后即失效——首个端到端断言
 就撞上这个）。
 
-## 输掉的方案
+## Alternatives considered
 
 - **交付前占位的空页签**：提前许愿 + 每会话占一个页签位，且必须写一段"还没到交付"来解释自己；
 - **独立页签种类（slug 参数）**：同一份终稿会有两个视图，地址身份也不再唯一；
@@ -55,7 +55,7 @@ DSH 打开会话即把焦点放进 composer。把"焦点在输入框"当成"正�
 - **用 `final/` 版本目录当交付信号**：见决定 4，实测会被模型提前写；
 - **guide 胶囊**：常驻胶囊在还没交付时是空手承诺。
 
-## 实际跑过的验证
+## Verification
 
 - **keyless**：`tests/run/final-target.test.mjs` 11 条（认领范围 / 交付折叠 / 读面定表 / 三位置回退 /
   自动打开判据 / 草稿让路）；反证三次实跑（放宽 `canOpen` → 范围红；去掉焦点保护 → 判据红；

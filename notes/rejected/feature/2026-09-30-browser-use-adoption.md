@@ -1,12 +1,16 @@
-# browser-use 实验插件族的采纳（搁置进池）
+# Agent Note: browser-use 实验插件族的采纳（搁置进池）
 
-> 状态：rejected
+Status: rejected — 搁置不采纳：三实现全在 experimental、合同随时变，dsh 出厂可选 bundle 也不含该族，团队每 agent 起 MCP 子进程成本高，而缺口已被绕行策略对冲大半
 
-归宿：本 Note 拥有否决理由、重启条件与采纳 recipe；采纳目录扫描见 [plugin-shelf-adoption](../../archived/feature/2026-09-30-plugin-shelf-adoption.md)；调研全文 = 评估子代理报告
-（2026-09-30，vendor `dsh-v0.2.0-rc.2` 源码 + 15 场归档 run 的 grep 实证），本 Note 存蒸馏
-结论、重启判据与采纳 recipe。
+## Problem
 
-## 决定
+15 场归档 run 中 13 场命中 JS 渲染/SPA 证据失败，残余硬缺口是无静态出口的消费端 SPA 定价页与 JS 榜单，browser-use 三 provider 看似能补这个洞。但三个实现全在 experimental、合同随时变、无支持承诺，dsh 出厂 `OPTIONAL_BUNDLES` 也不含该族；`mountSessionMcp` 在每个 agent/created 起 MCP 子进程并 awaited，团队 4 角色加一次性 worker 都要付 spawn 延迟与 ~20+ 工具定义的 token 成本。若现在按 profile 层采纳，experimental 合同税与团队形态成本会落在缺口已被绕行策略对冲大半的现状上。本决定搁置不采纳，并留下重启判据与采纳 recipe。
+
+## Proposal
+
+采纳 browser-use 三 provider 全家，作为浏览器通道补 JS 渲染 / SPA 证据缺口的手段。
+
+## Decision
 
 **搁置不采纳（browser-use 三 provider 全家）**。缺口真实且高频，但搁置理由在成熟度与团队
 形态侧，不在缺口真实性侧：
@@ -31,7 +35,7 @@
    agent-team-profile 先例）；playwright-mcp 无 key；Chromium 可复用本仓
    scripts/lib/playwright.mjs 的 ms-playwright 缓存。
 
-## 输掉的方案
+## Alternatives considered
 
 - **现在采纳（profile 层挂 playwright-mcp）**：否决——experimental 合同税 + 团队形态
   成本，在缺口已被绕行策略对冲大半的现状下不划算；
@@ -59,3 +63,9 @@ profile 组合追加两行（seam 在前）：`@deepseek-ai/dsh-browser-use` +
 headless: true、executablePath 指向本仓 ms-playwright Chromium）；安装走
 `dev/boot-run.sh` 重建分支追加 `dsh plugin add`（版本与 pin 锁步）；外部依赖净增为零；
 每次 pin bump 重验工具目录与 config 字段。
+
+## Related
+
+归宿：本 Note 拥有否决理由、重启条件与采纳 recipe；采纳目录扫描见 [plugin-shelf-adoption](../../archived/feature/2026-09-30-plugin-shelf-adoption.md)；调研全文 = 评估子代理报告
+（2026-09-30，vendor `dsh-v0.2.0-rc.2` 源码 + 15 场归档 run 的 grep 实证），本 Note 存蒸馏
+结论、重启判据与采纳 recipe。

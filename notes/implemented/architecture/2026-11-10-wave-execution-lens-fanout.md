@@ -1,8 +1,15 @@
-> 状态：implemented
+# Agent Note: Wave 执行：analyst 承载的 lens-fanout（D45）
 
-# Wave 执行：analyst 承载的 lens-fanout（D45）
+Status: implemented
 
-## 决定
+## Problem
+
+同质 deep-dive 取证是研究 run 里最重复的一层：topic × lens 的取证 cell 若靠人工逐个派发，角色方法、证据字段与对账都要靠 brief 重带，规模一上来就不可控。
+两个备选都不划算——新增独立 `wave-runner` preset 要付 D2 角色数、roster/UI、l4-lite PROMPTS 与 snapshot 角色集的连锁成本，child 还得不到 analyst 的 evidence-extraction 方法；挂到 Lead 上则 child 是 Lead 克隆，带 ask/present/goal 并丢掉 analyst 方法，HITL 语义最脏。
+约束是把这一层脚本化时必须留住隔离与对账：child 写八字段证据、executor 对账写 `waves/<wave>.json`、HITL 仍是两点、`team + 1 executor + N child ≤ 8` 的容量不能破。
+本决定因此只脚本化 `lens-fanout`，把它做成 analyst 挂 `workflow-ptc` + `tool-workflow` 的固定配方，scan、claim 级验证、综合、审查与交付都不脚本化。
+
+## Decision
 
 把同质 deep-dive 取证层做成 **analyst 承载的固定 workflow 配方**，而不是新增角色、主编排器或第二个调度器：
 
@@ -24,7 +31,7 @@
 - **探针**：`probes/behavior/wave-execution-probe.mjs`（单 analyst + 单 child；六判据；红对照
   `--role scout`）——改配方/挂载/skill 时跑它，不跑全量 run。
 
-## 输掉的方案
+## Alternatives considered
 
 - **A：独立 `wave-runner` preset**：child 没有 analyst evidence-extraction，方法要靠 brief 重带；
   还撞 D2 角色数、roster/UI、l4-lite PROMPTS、snapshot 角色集。B 的 schema 税可测，A 只作 fallback。
@@ -38,7 +45,7 @@
   开放回合已解决，不需要新机制。
 - **为 pilot 抬高 `maxActiveSubagents`**：产品面变更；先缩 team/N。
 
-## 实际跑过的验证
+## Verification
 
 **keyless / L0**
 
@@ -98,7 +105,7 @@
 - **claim-verdict 修复是操作侧重做**：旧 r1 转录与 claims 不同步；新 r1 由当前 claims 的
   critic child 原文重建，旧件存档；语义审仍归 critic/用户。
 
-## 环境状态
+## Consequences
 
 - pack：`content/waves/lens-fanout.js`、analyst workflow group、`wave-execution` skill、
   Lead `research-planning`/`team-assembly`/`research-brief`、plan 模板 `## Wave 执行`、

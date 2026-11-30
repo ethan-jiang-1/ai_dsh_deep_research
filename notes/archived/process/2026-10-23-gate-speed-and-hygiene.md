@@ -1,7 +1,8 @@
-# 门禁提速、凭据前置与冷启动复测（已落地）
+# Agent Note: 门禁提速、凭据前置与冷启动复测（已落地）
 
-> 状态：implemented
-> 归档：2026-11-10
+Status: implemented
+Archived: 2026-11-10
+
 >
 > 首提 2026-10-23 ｜ 相关 [run context Note](../../implemented/architecture/2026-10-23-run-context.md) ·
 > [registry 否决](../../rejected/process/2026-10-23-gate-registry.md) ｜
@@ -9,7 +10,7 @@
 > [design/50](../../../docs/design/50-agent-loop-and-state.md) ｜
 > 门禁 [verify.mjs](../../../scripts/verify/verify.mjs) · [gates-smoke](../../../scripts/smoke/gates.e2e.mjs)
 
-## 决定
+## Decision
 
 - **verify 只扫该扫的面**：`role-list-sync` 走 `walkMany(scripts/tests/dev)`；`align-ledger` 的
   `globAbsent` 用惰性全树。一次 verify 不再在 import 时扫 11.9 万文件（含 7 千运行区文件）。
@@ -34,7 +35,7 @@
   [rejected Note](../../rejected/process/2026-10-23-gate-registry.md)——43 条门禁/1712 行安全网的大爆炸重构风险
   不对称，真正的全树成本已在 P2 消掉。
 
-## 输掉的方案
+## Alternatives considered
 
 - **把两个 `readLog` 哨兵合成一个结果类型**：默认 reader 只服务测试，真实壳覆盖；合并会改
   “空语料继续”与“跳过文件”的失败方向，且没有实害证据。改名已消除误读。
@@ -47,7 +48,7 @@
 - **给终稿页签补组件级测试**：本仓没有 React 渲染测试栈；终端页行为由 keyless 纯核用例 +
   `client-load-smoke` 真浏览器覆盖，新增测试栈是另一笔投入。
 
-## 实际跑过的验证
+## Verification
 
 - `pnpm verify` **44 门禁全绿**（含新 `run-context-single-source`）；`pnpm test` **745 pass /
   0 fail**；`pnpm typecheck` 通过；pack 双半 `pnpm build` 通过。

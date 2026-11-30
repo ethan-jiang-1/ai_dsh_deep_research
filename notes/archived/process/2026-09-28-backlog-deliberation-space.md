@@ -1,7 +1,7 @@
-# backlog-deliberation-space：`_backlog/` 推敲空间立层 + 规划面单一化（D19/D20）——已交付
+# Agent Note: backlog-deliberation-space：`_backlog/` 推敲空间立层 + 规划面单一化（D19/D20）——已交付
 
-> 状态：implemented
-> 归档：2026-11-10
+Status: implemented
+Archived: 2026-11-10
 
 > 历史注记（2026-10-30）：plans/ + `queue.md` + `plans-liveness` / `queue-pointer-live` /
 > entry-chain 锚 = 2026-09-28 当轮形态，已由 D11/D19/D20 与 `_backlog/issues/` 形态取代；
@@ -13,7 +13,7 @@
 入口，队列并入 `_backlog/`。取代检查：无同决定 owner（`research/` 2026-09-27 清并是不同
 决定——完结调研的归宿，非未裁决思考的家）。
 
-## 决定
+## Decision
 
 1. **根目录 `_backlog/` = 推敲空间（D19）**：plans/（推敲卡，设计/分析/调研）+ bugs/
    （缺陷卡）+ `_done/`（归档：_closed_plans/ + _fixed_bugs/），六份 README 规矩手册自
@@ -54,7 +54,7 @@
 10. **不借清单（负知识，住 `_backlog/README.md`）**：todos/ 桶、独立 roadmap 文件、
     `_suspended_*`、`_reference/`、复盘卡、deerflow 三道一致性门禁——各带理由，有压力再借。
 
-## 输掉的方案
+## Alternatives considered
 
 - **保留 roadmap 双层（本仓初版倾向，用户同日裁断否决）**：论据（推敲与次序互补、门禁网
   挂载其上、借鉴源同日保留 ROADMAP）全部成立并随首张推敲卡永久归档
@@ -70,7 +70,7 @@
 - **照搬 deerflow 全套**（todos/、_suspended、_reference 三桶 + 三道一致性门禁）：本仓已有
   对应家 = 第二事实家；门禁预铺违反"有压力再借"升格判据。
 
-## 实际跑过的验证
+## Verification
 
 - **plans-liveness 反证（红→还原→绿）**：① 无状态行卡（`2026-09-28-probe-card.md` staged 注入）
   → 红「无『状态：…毕业门判断 = <值>』户口行」；② 补状态行 → PASS；③ 错名卡
@@ -86,7 +86,7 @@
 - **未跑项**：`entry-chain-probe`（真模型档，无凭据）——真值抽取已改锚 queue.md 且 parked
   分支在位，语义版人工复核随下次真模型档窗口补。
 
-## 环境状态
+## Consequences
 
 - 规划面 = [_backlog/](../../../_backlog/README.md)：queue.md（次序半区，parked 态落地）+
   plans/（推敲半区，空态）+ bugs/ + _done/；roadmap.md 已 `git rm`（历史在 git）。

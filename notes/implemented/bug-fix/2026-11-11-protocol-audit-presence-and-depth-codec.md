@@ -1,10 +1,14 @@
-# Protocol 审计：输入表示的单一正本 + 出席感知检查
+# Agent Note: Protocol 审计：输入表示的单一正本 + 出席感知检查
 
-> 状态：implemented
->
-> 关联：[BUG-048](../../../_backlog/_archived/fixed_bugs/BUG-048-protocol-depth-projection-first-pair-only.md) · [BUG-049](../../../_backlog/_archived/fixed_bugs/BUG-049-protocol-projection-lines-absent-silent.md) · [BUG-050](../../../_backlog/_archived/fixed_bugs/BUG-050-strategy-channel-absent-and-workflow-null-workers.md) · [BUG-052](../../../_backlog/_archived/fixed_bugs/BUG-052-protocol-epoch-day-granularity-retro-red.md) · [BUG-053](../../../_backlog/_archived/fixed_bugs/BUG-053-plan-header-claims-first-match-anywhere.md) · [BUG-054](../../../_backlog/_archived/fixed_bugs/BUG-054-cells-cap-count-only-canonical-bullet.md) · [BUG-056](../../../_backlog/_archived/fixed_bugs/BUG-056-protocol-projection-unreadable-values-silent.md) · [BUG-058](../../../_backlog/_archived/fixed_bugs/BUG-058-plan-cycle-has-no-mechanical-check.md) · [Protocol 层（D46）](../architecture/2026-11-11-preference-protocol-layer.md) · [Strategy 投影（D48）](../architecture/2026-11-11-strategy-projection.md)
+Status: implemented
 
-## 决定
+## Problem
+
+Protocol 审计的输入表示此前没有单一正本：深度集合由生成器与检查器各自拼串与拆串，plan 的「头」有两份定义，lens 行有两份解析，§Protocol 的行缺席直接当「无事」。
+
+这一形状带来一串静默放行：非连续深度写成区间会被读成闭区间、看起来像声明但读不出上限的行计成 0（0 永远不大于 cap，预算闸门因此失效）、有环的 plan 图因 `waveCountOf === null` 被当「无对象」跳过、同日早于契约落地时刻交付的 bundle 分不出是否适用新契约。若不做这次收口，这些缺口会继续以「门禁绿」的形态存在，契约断代也只能靠日期一刀切。
+
+## Decision
 
 - 深度集合只有一份文本编解码（`depthsTextOf` / `depthsOfText`，住 [`scripts/lib/protocol-core.mjs`](../../../checks/lib/gates/protocol-core.mjs)）：连续集合写端点区间 `L1–L3`，非连续写显式集合 `L0 / L2`，单值原样。生成器（`projectionOf`）与检查器（`checkProjectionDetails`）共用同一对函数，不再各自拼串/拆串。
 - 解码规则：单 token = 单值；恰两个 token 以 `–`/`-` 连接 = 闭区间（模板端点写法）；三 token 生成器写法 `L1–L2–L3` 与显式集合 `L0 / L2` = token 集合。非连续集合写成区间 `L0–L2` 会按区间读成 `{L0,L1,L2}` → 红：歧义按 fail-loud 处理，不静默猜。
@@ -17,7 +21,7 @@
 - 契约断代除日期外认交付事实：`PROTOCOL_CONTRACT_AT`（D46 提交时刻 2026-11-11T10:01:02+08:00）+ `delivered.json.acceptedAt`；同日早于落地时刻交付 = legacy（不追溯适用新契约），无回执可依 → 按日期口径从严（BUG-052）。
 - `checkPlanRef` 对空 `planText` 仍返回 `[]`，代码注释写明由 schema-scan 的交付件在场门兜底。
 
-## 输掉的方案
+## Alternatives considered
 
 - **只改生成器写端点**（`depths[0]–depths.at(-1)`）：非连续深度无法表达；单深度仍落在旧正则之外，根因不除。
 - **缺席直接 red**：契约日前 / 手写不全的 v1 bundle 会整片变红，超出本次授权；v1 走 warning，收紧留到 v2。
@@ -30,7 +34,7 @@
 - **把 §Protocol 投入数字要求为严格相等**：会把「投影写得更紧」（生产 `drt_cn-us-ai-perception` ≤10/8 vs JSON 14/12）判红；上限语义只拦「投影高于设计」的假声明。
 - **给 `lenses` 变体统一成模板写法再跑**：修夹具不修判据，模型下次漂移仍静默。
 
-## 实际跑过的验证
+## Verification
 
 - 先红：`tests/run/protocol-core.spec.mjs` 新增 BUG-048/049/050/052/053/054 六例；修复前该文件 3 fail（048/049/050）+ 新用例断言级红；修复后 30/30 pass（含 BUG-056/058）。`tests/cockpit/plan-index.spec.mjs` 增 cycle 用例（`cycle` 在、`wave-prefix` 不在）。`tests/run/strategy-core.spec.mjs` 新增 BUG-054 变体例，6/6 pass。
 - 全量：`pnpm test` 1184 pass / 0 fail（新增用例后总数以最终跑为准）；`pnpm verify` 全绿。
@@ -40,3 +44,15 @@
 ## 残余风险
 
 - 数字文法仍是窄带：只认「数字 + 可选 ≤/顶层 + 节点/nodes」与「数字 + cells/格」；更自由的散文（如「大约十二个节点」）会落 `projection-number-unparseable` 红而不是被解析。
+
+## Related
+
+>
+> 关联：[BUG-048](../../../_backlog/_archived/fixed_bugs/BUG-048-protocol-depth-projection-first-pair-only.md) · [BUG-049](../../../_backlog/_archived/fixed_bugs/BUG-049-protocol-projection-lines-absent-silent.md) · [BUG-050](../../../_backlog/_archived/fixed_bugs/BUG-050-strategy-channel-absent-and-workflow-null-workers.md) · [BUG-052](../../../_backlog/_archived/fixed_bugs/BUG-052-protocol-epoch-day-granularity-retro-red.md) · [BUG-053](../../../_backlog/_archived/fixed_bugs/BUG-053-plan-header-claims-first-match-anywhere.md) · [BUG-054](../../../_backlog/_archived/fixed_bugs/BUG-054-cells-cap-count-only-canonical-bullet.md) · [BUG-056](../../../_backlog/_archived/fixed_bugs/BUG-056-protocol-projection-unreadable-values-silent.md) · [BUG-058](../../../_backlog/_archived/fixed_bugs/BUG-058-plan-cycle-has-no-mechanical-check.md) · [Protocol 层（D46）](../architecture/2026-11-11-preference-protocol-layer.md) · [Strategy 投影（D48）](../architecture/2026-11-11-strategy-projection.md)
+
+## Consequences
+
+- **单一正本买到，歧义改为 fail-loud**：`depthsTextOf` / `depthsOfText` 一对函数由生成器与检查器共用，代价是非连续集合写成区间 `L0–L2` 会按区间读成 `{L0,L1,L2}` 而判红——不再静默猜。
+- **出席感知买到，v1 旧 bundle 让出严格性**：§Protocol 三行改为「缺席 = warning，行在但值漂移 = red」，代价是契约日前或手写不全的 v1 bundle 不整片变红，收紧留到 v2；换来的是新增缺席检查不误伤历史交付。
+- **上限语义买到，严格相等被放弃**：投影高于 JSON 才判假声明，代价是「投影写得更紧」（生产 `drt_cn-us-ai-perception` ≤10/8 vs JSON 14/12）要单独区别对待。
+- **残余风险**：数字文法仍是窄带，只认「数字 + 可选 ≤/顶层 + 节点/nodes」与「数字 + cells/格」，更自由的散文（如「大约十二个节点」）会落 `projection-number-unparseable` 红而不是被解析（见「残余风险」）。

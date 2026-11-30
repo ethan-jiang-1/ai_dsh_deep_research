@@ -1,11 +1,15 @@
-# 插件生命周期合规：只写 DSH 读的东西，发布物带显示面与市场条目
+# Agent Note: 插件生命周期合规：只写 DSH 读的东西，发布物带显示面与市场条目
 
-> 状态：implemented
+Status: implemented
 
-> 来源：[插件生命周期合规卡](../../../_backlog/_archived/settled_issues/2026-11-01-plugin-lifecycle-conformance.md)、[合规矩阵](../../../_backlog/_archived/research/plugin-lifecycle/2026-11-01-conformance-matrix.md)、[实验记录](../../../_backlog/_archived/research/plugin-lifecycle/2026-11-01-experiments.md)、[合同摘录](../../../_backlog/_archived/research/plugin-lifecycle/2026-11-01-dsh-lifecycle-contract.md)。
-> 当前合同 = [pack README](../../../packages/deep-research-pack/README.md)、[安装手册](../../../_dist/安装手册.md)、[guides/64](../../../docs/contracts/release.md)。
+## Problem
 
-## 决定
+发布物曾带着 DSH 根本不读的东西：`dsh.compatibility.dshReleases` 全仓无消费者、只被我们自己的导出脚本读；显示面也没有按 DSH 的读法提供，而子路径插件不读 `package.json`，只能在自己的 specifier 上导出 locale / icon。
+这类自造字段与自造显示标题会让「装完之后 Plugins 页长什么样」与我们的声明脱钩：多一个自造字段就多一处与 `engines.dsh` 打架的真相。
+约束是只写 DSH 真正读的东西，且发布物要能被真实的索引校验器接受，而不是我们自己写一份 market 索引就算数。
+本决定因此把版本合同收成一个 `engines.dsh`、按 DSH 的读法提供显示面、让发布物 = tarball + 手册 + 市场索引三件，并把装包入口改回 Plugins 页。
+
+## Decision
 
 - **版本合同只有一个字段**：`engines.dsh`。删掉 `dsh.compatibility.dshReleases`（DSH 全仓无消费者，只被我们自己的导出脚本读）；门禁与测试改判 `engines.dsh` 覆盖当前 vendor tag，并新增 `pack-manifest` 拦任何 DSH 不读的 `dsh.*` 键。已测基线（rc.2/rc.3）留在测试里，不写进清单。
 - **显示面按 DSH 的读法提供**：包根 `locale/{en,zh}.json` + `icon.svg`；三个子路径行（`/content` `/startup` `/fetch-fallback`）各自导出 `<subpath>/locale/*.json` 与 `<subpath>/icon`——子路径插件不读 `package.json`，只能在自己的 specifier 上导出。文案单一来源：Plugins 页与市场条目都从 locale 取，不在脚本里另写字面量。
@@ -14,7 +18,7 @@
 - **配置层补一个真开关**：`research-fetch-fallback` 的 `enabled` 标 `.volatile()`（每次调用现取，Settings 页可见、改后即时生效）；其余字段需要重建 provider 闭包，保持普通配置。工作区优先级补机械判据（env > 设置文件，且 env 来源不回写设置）。
 - **保留 `dsh-deep-research-doctor` 的 bin**：它是只读诊断，安装后在 profile 的 `node_modules/.bin` 落一个命令——这是有意的、已在手册写明；不引入 launcher/scaffold。
 
-## 输掉的方案
+## Alternatives considered
 
 - **保留 `dsh.compatibility` 并在 README 里解释它是"兼容矩阵镜像"**：解释不能让它被读；多一个自造字段就多一处与 `engines.dsh` 打架的真相。删掉，基线搬进测试。
 - **丢掉 `bin` 用 `node …/doctor.mjs`**：少一个副作用，但用户/排障脚本要记长路径；doctor 是只读入口，保留更实用，代价（`.bin` 一行）写进手册。
@@ -23,7 +27,7 @@
 - **把工作区设置迁到 profile patch（`Config.volatile`）**：要迁移旧 `settings.json` + 处理多 profile 共享语义，收益不抵风险；保留自有 store，补优先级与迁移边界。
 - **在 Host 侧自造显示标题**：DSH 的显示面只认 locale/icon 导出，自造等于再发明一套。
 
-## 实际跑过的验证
+## Verification
 
 - **显示面（T）**：探针 bundle 在 scratch profile 里调 DSH 的 `readPluginMeta`，四个 specifier 都拿到 `{en, zh}` 标题/描述与 `data:image/svg+xml` 图标，无 error。
 - **市场（T）**：`parseMarketIndex` 通过；静态服务 + `pluginMarket.search` 返回条目（title/描述/图标/defaultVersion/`install.spec`/`compatibility.compatible: true`），`entry` 命中。
@@ -39,3 +43,16 @@
 - **公网 npm 发布尚未发生**：机制已在本地 registry 证透，公开包名 `dsh-deep-research-pack` 仍为空位；发布需账号/2FA（命令与顺序 = [guides/64](../../../docs/contracts/release.md)）。发布前 `_dist/market.json` 指向的版本在公网不存在。
 - **浏览器截图未取**：Plugins 页/发现页的视觉呈现按 `readPluginMeta` 与市场服务的返回值判读（T 到数据层，未到像素层）。
 - **团队层的 npm `latest` 不是当前版本线**：文档已改；若用户绕过文档用 `@latest`，仍会装到旧 alpha。
+
+## Related
+
+> 来源：[插件生命周期合规卡](../../../_backlog/_archived/settled_issues/2026-11-01-plugin-lifecycle-conformance.md)、[合规矩阵](../../../_backlog/_archived/research/plugin-lifecycle/2026-11-01-conformance-matrix.md)、[实验记录](../../../_backlog/_archived/research/plugin-lifecycle/2026-11-01-experiments.md)、[合同摘录](../../../_backlog/_archived/research/plugin-lifecycle/2026-11-01-dsh-lifecycle-contract.md)。
+> 当前合同 = [pack README](../../../packages/deep-research-pack/README.md)、[安装手册](../../../_dist/安装手册.md)、[guides/64](../../../docs/contracts/release.md)。
+
+## Consequences
+
+- **所得**：版本合同只剩 `engines.dsh`，门禁与测试改为判它覆盖当前 vendor tag，`pack-manifest` 拦任何 DSH 不读的 `dsh.*` 键——自造字段从发布物里消失。
+- **所得**：显示面按 DSH 的读法提供（包根 `locale/{en,zh}.json` + `icon.svg`，三个子路径行各自导出 locale / icon），文案单一来源，Plugins 页与市场条目都从 locale 取。
+- **所得**：发布物从「一个 tarball」变成 tarball + 手册 + 市场索引三件，`parseMarketIndex` 在落盘前先过 DSH 校验器；registry 端到端（本地 Verdaccio publish → `npm view` → 全新 scratch home 安装成功）证透了机制。
+- **代价**：多出 `scripts/dist/market.mjs` 与 `pack-manifest` / `market-index` / `readme-shape` 三项门禁的维护面；`publishTimestamp` 只能取该包目录最后一次提交时间（`SOURCE_DATE_EPOCH` 可覆盖），排序语义依赖提交历史。
+- **残余风险**（正本仍住 `## 残余风险`）：公网 npm 发布尚未发生（发布前 `_dist/market.json` 指向的版本在公网不存在）；界面只到数据层、未到像素层；团队层的 npm `latest` 不是当前版本线，绕过文档用 `@latest` 仍会装到旧 alpha。

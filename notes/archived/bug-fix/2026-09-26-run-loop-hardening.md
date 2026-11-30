@@ -1,13 +1,13 @@
-# 跑 run 时暴露并修掉的环路缺陷（两场真实 run 的副产品）
+# Agent Note: 跑 run 时暴露并修掉的环路缺陷（两场真实 run 的副产品）
 
-> 状态：implemented
-> 归档：2026-09-27
+Status: implemented
+Archived: 2026-09-27
 
 来源：用户 2026-09-26 指令"你跑一下看看是否整个环路有问题……你就是好好打磨就行"。为验证整条环路，
 实跑两场真实深度研究（`drt_cn-llm-deep-research` / `drt_cn-llm-infra`）。**环路本身暴露了六处缺陷**
 （其中两处会让工具给出误导性结论），逐条诊断并修；两场 run 均交付完成。
 
-## 决定
+## Decision
 
 1. **HITL 必须有 headless 代答路径**——`ask_user_question` 走 `ctx.userQuestions` 的 answerer
    waterfall，而全仓唯一的 answerer 是连着 web 的浏览器客户端（vendor 实测：CLI/host 侧没有
@@ -34,7 +34,7 @@
    会在卡片已渲染时**替人提交默认选项**（现限定在 `[class*="_mask_"]` 内点）；点开会话后卡片不是
    立刻就有（现轮询等渲染，最长 40s）。
 
-## 输掉的方案
+## Alternatives considered
 
 - **给 `evidence-audit` 加"忽略 ~/.dsh"的软跳过**：否决——静默跳过与静默用错 home 同类；要
   fail-loud，让调用者显式选（`--sessions`）。
@@ -55,7 +55,7 @@
   不做 Markdown 链接——链到运行区会让新 clone 的 md-links 红）。**结论：不建台账；要留档 = 把报告
   拷出仓，那是用户的动作、不是仓的机制。**
 
-## 实际跑过的验证
+## Verification
 
 - 两场 run 端到端交付：HITL1 → 组队 → 取证 → 综合 → critic 复核（均 FAIL→闭合）→ HITL2 → `present`
   → `final.md` + `final/<版本>`。两场 HITL 均由 `dev/hitl-answer.mjs` 代理模拟，已在两个 bundle 的
@@ -73,7 +73,7 @@
 - `node scripts/verify.mjs` 全绿；`pnpm test` 55/55（新增"同域派生路径 → MAJOR 而非伪造"一测）。
 - 仪表盘投影：`dev/smoke-workspace/dashboard-drt_cn-llm-{deep-research,infra}.html`。
 
-## 环境状态
+## Consequences
 
 - 两场 run 的交付物在 `research-workspace/drt_cn-llm-deep-research/` 与 `drt_cn-llm-infra/`
   （运行区，gitignored）；各含 `final.md` + `final/v1.md`、`review.md`、`audit.md`、26/46 张证据卡。

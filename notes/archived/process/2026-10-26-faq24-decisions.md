@@ -1,13 +1,13 @@
-# FAQ 24 对齐决策：rc.2 开发基线 + rc.2/rc.3 已测安装面
+# Agent Note: FAQ 24 对齐决策：rc.2 开发基线 + rc.2/rc.3 已测安装面
 
-> 状态：implemented
-> 归档：2026-11-10
+Status: implemented
+Archived: 2026-11-10
 
 > 历史注记：本文的 “FAQ 26” 指旧数据面语料；现行 26 = `26_harness-release`，对齐见 [D41](../../../docs/decisions.md#d41)。
 
 > 来源：用户 2026-10-26「按长期正确性推进 FAQ 24 对齐」；合同 = [guides/65](../../../docs/guides/65-run-forms.md)；FAQ 24 = `deepseek-harness/_faq_on_digested/24_plugin-publish-and-agent-data-planes`（外部材料，不随仓）。
 
-## 决定
+## Decision
 
 - **开发基线继续 pin `dsh-v0.2.1-rc.2`，但插件声明并验证 rc.2/rc.3 两个安装面。** `engines.dsh` = `>=0.2.1-rc.2 <0.3.0-0`（`-0` 显式排除 0.3 预发布）；`dsh.compatibility.dshReleases` = `0.2.1-rc.2` + `0.2.1-rc.3`，只作已测基线镜像，宿主权威仍是 `engines.dsh`。
 - **不立即升 vendor pin 到 rc.3。** rc.3 的 vendor 干净构建在本仓双层安装下未通过：`packages/llm/llm-pi-ai/src/catalog.ts` TS1360（`supportsMidConvoEffort` 缺失）与 `apps/web/tests` 的 vitest 4.1.12/4.1.11 TS2345；强行升 pin 会把插件交付和 vendor 构建债混在一起。重议触发 = 根/vendor 双层安装合并为单层安装，或 rc.3 构建在同环境干净通过。
@@ -15,7 +15,7 @@
 - **分发渠道明确为 npm（发布后）/ tarball / 本地目录。** Git 安装需要自包含 `prepare`，本包未提供；market index 不在范围。二者不在本交付里假装支持。
 - **`dsh.compatibility` 不作为权威**：它是已测基线镜像，preflight / release-smoke / gate 都以 `engines.dsh` 判定；移除该字段留到下一次元数据清理，不作为短期“兼容门”。
 
-## 输掉的方案
+## Alternatives considered
 
 - **立即升 vendor pin 到 rc.3**：能让 dev 基线与 FAQ 同步，但当前构建红在两层依赖解析（非本插件代码）；先修单层安装再升，避免把 pin bump 变成掩盖构建债。
 - **精确 `0.2.1-rc.2`**：钉死用户安装，违背“尽量宽泛”；已由范围替代。
@@ -23,7 +23,7 @@
 - **补 Git `prepare` / market index**：扩大交付面但无对应测试与发布流程，暂不做。
 - **把 P/H/W 当排他分区**：会漏 session/host state/cache/credentials 与 `~/.agents`；改用 6+2 正本。
 
-## 实际跑过的验证
+## Verification
 
 - `pnpm verify` 全绿；`pnpm test` 789 pass / 0 fail（rc.2 vendor pin）。
 - `release-smoke` ALL PASS；`cold-start-smoke` GREEN；`client-load-smoke` ALL PASS。

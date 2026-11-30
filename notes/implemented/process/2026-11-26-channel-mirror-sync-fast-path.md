@@ -1,8 +1,12 @@
-# 通道镜像漂移的恢复快路径：client 产物标记同步 + 热载就绪判据
+# Agent Note: 通道镜像漂移的恢复快路径：client 产物标记同步 + 热载就绪判据
 
-> 状态：implemented
+Status: implemented
 
-## 决定
+## Problem
+
+通道镜像漂移此前的处方是停 supervisor、`rm -rf profile` 再冷重建：报告例约 2–3 分钟，每次换新 token 会让旧 URL 与已打开页面作废，在飞 run 的会话日志尾部还会丢（BUG-007）。host 运行时文件与 client 产物都要写盘，但前者在 boot 时装载并缓存于进程，同步盘上文件并不会更新加载面——混在一起做就是假修。若不定下按产物类分桶的恢复快路径与热载就绪判据，下一次仍会用门禁的绿冒充页面的绿。
+
+## Decision
 
 - **漂移恢复按产物类分桶，只有能热载的那类走快路径**。`boot-run.sh --sync-mirror` 用与漂移门
   同一份发布清单比对，把漂移文件分成 client 产物 / 非运行时文档 / host 运行时，前两桶逐文件
@@ -21,7 +25,7 @@
 - **快路径失败一律回到原处方**：`up` 打印同步结果与拒绝原因后仍走 NOT-RUN，报错文本改成
   「先 `--sync-mirror`，host 漂移才停通道重建」——报错文本承诺的路径现在盘上真有一条。
 
-## 输掉的方案
+## Alternatives considered
 
 - **发现漂移就自动重启通道**：在飞 run 的会话日志尾部会丢（BUG-007），且每次新 token 让旧 URL
   与已打开页面作废——这正是本卡要消掉的税。
@@ -34,7 +38,7 @@
 - **只查「镜像 stat = 源 stat」当作热载证据**：那是镜像侧事实，不是运行进程侧事实；必须读回
   boot graph 的 rev。
 
-## 实际跑过的验证
+## Verification
 
 - **机制证明（隔离 home/state/端口，真进程）**：污染镜像 client 产物 → 1.2s 内运行进程 served
   bytes 随盘更新、`rev` 变化、web pid 与 token 不变；原子恢复后 served bytes 回到源、漂移门复验
@@ -55,7 +59,7 @@
 - **顺带修掉一处存量红**：`channel-start.e2e` 的复制清单漏了 BUG-349 引入的
   `sandbox-capability.mjs`（以及 `port.mjs`），该 e2e 在本轮之前就已经因模块缺席而红。
 
-## 环境状态
+## Consequences
 
 - 报告例的恢复代价从「停 supervisor + `rm -rf profile` + 冷重建 ≈2–3 min + 换 token」变为
   「`up` 自动同步 + 热载就绪 ≈2.6s（含真探针 15s）」，且**旧 URL 与已打开页面继续有效**。

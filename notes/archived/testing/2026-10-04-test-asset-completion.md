@@ -1,10 +1,9 @@
-# 测试资产补全——四角色组装面 / 部署 bin 契约 / BUG-003 修复
+# Agent Note: 测试资产补全——四角色组装面 / 部署 bin 契约 / BUG-003 修复
 
-> 状态：implemented
->
-> 归档：2026-10-20（测试资产缺口已由后续 tests 分域与现行契约补全，本 Note 无未来决策价值）
+Status: implemented
+Archived: 2026-10-20
 
-## 决定
+## Decision
 
 按证据缺口盘点（方法承袭 [test-strategy 采纳 Note](../../implemented/testing/2026-10-04-test-strategy-adoption.md)），
 补齐三处测试资产；载体全部沿用既有机制（node:test / 场景化回放冒烟 / lib 折算层），零新框架。
@@ -28,7 +27,7 @@
    标准归属 lead 场景。`--scenario <id>` 单场景跑（红证定向/迭代用）。模型可见面的 keyless
    信号从 lead 单角色扩到全部角色。
 
-## 输掉的方案
+## Alternatives considered
 
 1. **preflight/scaffold 运行时冒烟**（新增 smoke 起 fake workspace 跑 bin）：运行时路径已由
    L2 真实覆盖，再建是第二条真入口证据——静态契约 + L2 分工已闭合该面。
@@ -40,7 +39,7 @@
 4. **不补的资产（盘点结论，防重开讼）**：watch-run 谓词（已走 `lib/run-state` 折算并被
    run-state 测试覆盖）、evidence-audit 更多分支（现有用例已密）、性能/bench 面（无规模压力）。
 
-## 实际跑过的验证
+## Verification
 
 - L0：`pnpm verify` 全绿；`pnpm test` pass 150 / fail 0（原 145 + deploy-bin 新增 5）。
 - 反证实录（注入回归 → 红 → 还原 → 绿）：
@@ -69,7 +68,7 @@
 L2 安装验收使用 `--install-only`，默认 preflight 仍检查凭据；run-state 日志读取使用原生解码并在坏帧时 fail-soft。
 这组边界不改变本篇已交付的角色回放、部署形状断言与 BUG-003 修复。
 
-## 环境状态
+## Consequences
 
 - with-key 消耗：录制助手实跑四次（首轮 scout 因缺 mkdir 失败一次，修后三角色各一小回合
   成功）——一次性成本，此后全场景 keyless。

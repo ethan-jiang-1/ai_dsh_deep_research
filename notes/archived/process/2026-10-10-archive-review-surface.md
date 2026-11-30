@@ -1,13 +1,13 @@
-# 归档判定复核面落地 + stocktake 边界个案裁定
+# Agent Note: 归档判定复核面落地 + stocktake 边界个案裁定
 
-> 状态：implemented
-> 归档：2026-11-10
+Status: implemented
+Archived: 2026-11-10
 
 出处 = [notes-stocktake 体检](../../../_backlog/_archived/research/notes-stocktake/2026-10-08-notes-stocktake.md) §下一步候选 1
 （"给归档判定补一层可复核面——推荐先做"）与候选 3（两篇边界个案待裁定，前提 = 候选 1 落地）；
 用户 2026-10-10 指令「把剩下要做的都做了吧」。
 
-## 决定
+## Decision
 
 **归档判定补三层可复核面：① 新 L0 门禁 `archived-note-pointer`——活面（`notes/archived/`
 之外的 tracked .md）以 Markdown 链接引用 `notes/archived/<具名 Note>`，必须在
@@ -31,7 +31,7 @@
     入链重定向（guides/61 ×1、[stocktake Note](./2026-10-08-notes-stocktake.md) ×2、
     [体检材料（已归档）](../../../_backlog/_archived/research/notes-stocktake/2026-10-08-notes-stocktake.md) ×2）仅改相对路径。
 
-## 输掉的方案
+## Alternatives considered
 
 - **全面禁令（活面→archived 链接一律红）**：实测语料 18 处链接中，design/40 §7"历史指针"节、
   00-index 外部材料表（行内标注"已归档/冻结"）、README 索引导航都是**合法历史指针**——
@@ -46,7 +46,7 @@
 - **登记簿空判红（防空语料过度延伸）**：登记簿清零 = 活面彻底解除引用，是合法终态；
   防空语料由语料臂（archived 空 → 红）与活面扫描集臂承担。
 
-## 实际跑过的验证
+## Verification
 
 - **反证①（未登记链接）**：README.md 追加一行指向 ui-observability-surfaces 快照
   （`notes/archived/2026-09-24-ui-observability-surfaces.md`）的 Markdown 链接 →
@@ -61,7 +61,7 @@
   （文本匹配漏 5 对 `../archived/` 形态，登记簿因此以解析法为准）；归档两案后 +5 对 = 20 条。
 - **L0**：`pnpm verify` 全绿（含新门禁）+ `pnpm test` 322/322。
 
-## 环境状态
+## Consequences
 
 - 登记簿 24 条（docs/ ×10、notes/implemented ×9、_backlog ×4〔research 材料 ×2 + settled 卡
   重定向 ×2〕、pack README ×1——按 (源,目标) 对计数）。口径沿革：存量 15 + 归档裁定新增 5

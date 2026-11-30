@@ -1,7 +1,7 @@
-# RFC：M2 铺垫 P2——team 机制迷你预检
+# Agent Note: RFC：M2 铺垫 P2——team 机制迷你预检
 
-> 状态：implemented
-> 归档：2026-09-27
+Status: implemented
+Archived: 2026-09-27
 
 归宿：roadmap 队列行已 销账（▶ 移交「首个完整研究 run」）；Q2 机制半边答案已登记 00-index。授权 = 用户睡前 指令（自主推进至完成，"当做我们的 goal，完成前不打扰"——呈批门由该指令替代，计划落 本 RFC 正文）。依据：队列行 + l4-lite 形状（标记法 + 会话日志即真相）+ P1 毕业（run 通道 = research profile 安装域）+ 机制预读（下节，全部 vendor 源码亲读）。毕业记录在文末。
 
@@ -20,7 +20,7 @@
 - team 工具名（vendor 实证）：spawn_teammate / send_message / list_agents /
   wait_agent / interrupt_agent。
 
-## 问题
+## Problem
 
 首个完整 run 的第一步 = lead 组队。这一步从未真跑过；Q2（成员会话拿到谁的组合）与
 D18（team 语境 worker 可用性）都是未知数。雷区若在 run 中途爆炸最贵——用个位数模型
@@ -44,7 +44,7 @@ D18（team 语境 worker 可用性）都是未知数。雷区若在 run 中途�
      线索 → 打印事实结论（预读预期 = 无角色 preset；实证结果回填 Q2 机制半边）。
 - 红证说明：真模型档不做注入反证（成本纪律）；失败诊断直接打印相关日志尾部。
 
-## 输掉的方案
+## Alternatives considered
 
 - **直接开 run（队列 item 2）让 Q2/D18 在真研究里爆**：雷区最贵的暴露方式，正是本
   条目存在的理由；

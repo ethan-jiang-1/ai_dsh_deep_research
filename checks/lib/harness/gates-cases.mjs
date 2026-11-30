@@ -10,13 +10,10 @@ import { dirname, join, relative } from 'node:path';
 
 const appendTo = (rel, text) => (dir) => appendFileSync(join(dir, rel), text);
 
-const stripFirstStatusLine = (dirRel) => (dir) => {
-  const d = join(dir, dirRel);
-  const target = readdirSync(d).filter((f) => f.endsWith('.md') && f !== 'README.md').sort()
-    .find((f) => readFileSync(join(d, f), 'utf8').includes('> 状态：'));
-  if (target === undefined) throw new Error(`找不到含状态行的文件：${dirRel}`);
-  const p = join(d, target);
-  writeFileSync(p, readFileSync(p, 'utf8').split('\n').filter((l) => !l.startsWith('> 状态：')).join('\n'));
+const stripFirstStatusLine = (dir) => {
+  const target = notesOfLifecycle(dir, 'implemented')[0];
+  if (target === undefined) throw new Error('找不到含状态行的文件：notes/implemented/');
+  writeFileSync(target, readFileSync(target, 'utf8').split('\n').filter((l) => !l.startsWith('Status:')).join('\n'));
 };
 
 /** 证据节缺席注入（2026-10-08 补宽 note-format 的"## 实际跑过的验证"断言）：
@@ -24,20 +21,6 @@ const stripFirstStatusLine = (dirRel) => (dir) => {
  *  改成中性词 `## 附注`——模拟"这篇 Note 根本没有验证节"。
  *  必须一次改全部：词表含 验证/检查/验收/实录/记录/实证/探针/全绿/复验/证据，只改一个标题
  *  若该文还有别的证据节则仍是绿的（实测教训：首版只改首个匹配 → 门禁照绿，案例空转）。 */
-const stripVerificationSection = (dirRel) => (dir) => {
-  const d = join(dir, dirRel);
-  const WORD = /^##(?!#)\s*[^\n]*(验证|检查|验收|实录|记录|实证|探针|全绿|复验|证据)/m;
-  const target = readdirSync(d).filter((f) => f.endsWith('.md') && f !== 'README.md').sort()
-    .find((f) => {
-      const t = readFileSync(join(d, f), 'utf8');
-      return !t.includes('<!-- grandfather:') && WORD.test(t);
-    });
-  if (!target) throw new Error('找不到可注入的 implemented Note（无含证据节的非 grandfather 篇）');
-  const p = join(d, target);
-  const out = readFileSync(p, 'utf8').split('\n')
-    .map((l) => (WORD.test(l) ? '## 附注' : l)).join('\n');
-  writeFileSync(p, out);
-};
 
 /** 证据节注入（**否定式标题**形态）：把真实证据节标题换成"## 未验证的猜测"
  *  ——文字游戏：标题里"验证"二字在场，但它声明的是**没有验证**。
@@ -47,38 +30,46 @@ const stripVerificationSection = (dirRel) => (dir) => {
 const firstNoteIn = (dir, suffix = '.md') => readdirSync(dir)
   .filter((f) => f.endsWith(suffix) && f !== 'README.md').sort()[0];
 
+/** class 轴落地后 Note 住三层：递归取某生命周期的全部 Note（绝对路径，排序稳定）。 */
+const notesOfLifecycle = (dir, lifecycle) => {
+  const out = [];
+  const walk = (d) => {
+    for (const e of readdirSync(d, { withFileTypes: true })) {
+      const p = join(d, e.name);
+      if (e.isDirectory()) walk(p);
+      else if (e.name.endsWith('.md') && e.name !== 'AGENTS.md' && e.name !== 'README.md') out.push(p);
+    }
+  };
+  walk(join(dir, 'notes', lifecycle));
+  return out.sort();
+};
+const firstNoteOfLifecycle = (dir, lifecycle) => {
+  const all = notesOfLifecycle(dir, lifecycle);
+  if (all.length === 0) throw new Error(`note case: notes/${lifecycle}/ 下没有 Note`);
+  return all[0];
+};
+
 /** 状态行重复注入（2026-11-14 note-format 状态面）：在首篇 implemented Note 的**头七行内**
  *  再插一条状态行——正文末尾的重复按 BUG-165 的合同是引用，不算状态；案例必须注入头部才咬得住唯一性。 */
 const duplicateStatusLine = (dir) => {
-  const d = join(dir, 'notes', 'implemented');
-  const p = join(d, firstNoteIn(d));
+  const p = firstNoteOfLifecycle(dir, 'implemented');
   const lines = readFileSync(p, 'utf8').split('\n');
-  const at = lines.findIndex((l) => l.startsWith('> 状态：'));
-  if (at === -1) throw new Error('注入目标缺状态行');
-  lines.splice(at + 1, 0, '> 状态：rejected');
+  const at = lines.findIndex((l) => l.startsWith('Status:'));
+  if (at === -1) throw new Error('注入目标缺 Status 行');
+  lines.splice(at + 1, 0, 'Status: rejected');
   writeFileSync(p, lines.join('\n'));
 };
 
 /** 归档行缺席注入：删掉首篇冻结件的 `> 归档：` 行（冻结件何时入层失去唯一记录）。 */
-const stripArchiveLine = (dir) => {
-  const d = join(dir, 'notes', 'archived');
-  const p = join(d, firstNoteIn(d));
-  writeFileSync(p, readFileSync(p, 'utf8').split('\n').filter((l) => !l.startsWith('> 归档：')).join('\n'));
-};
 
 /** 归档日期非法/过早注入：把首篇冻结件的归档日期改成给定值（保留理由后缀）。 */
-const rewriteArchiveDate = (date) => (dir) => {
-  const d = join(dir, 'notes', 'archived');
-  const p = join(d, firstNoteIn(d));
-  writeFileSync(p, readFileSync(p, 'utf8').replace(/^> 归档：\s*\d{4}-\d{2}-\d{2}/m, `> 归档：${date}`));
-};
 
 /** 拒绝条重启条件缺席注入：把首篇 rejected Note 里含 复活条件/重启/重新引入 的 h2 改成中性标题。 */
-const stripRejectedRevival = (dir) => {
-  const d = join(dir, 'notes', 'rejected');
-  const p = join(d, firstNoteIn(d));
+/** rejected 的必需节缺席注入：把 `## Proposal` 改成中性标题（上游 rejected 骨架 = Problem + Proposal）。 */
+const stripRejectedProposal = (dir) => {
+  const p = firstNoteOfLifecycle(dir, 'rejected');
   writeFileSync(p, readFileSync(p, 'utf8').split('\n')
-    .map((l) => (/^##(?!#).*(复活条件|重启|重新引入)/.test(l) ? '## 附注' : l)).join('\n'));
+    .map((l) => (/^##\s+Proposal\s*$/.test(l) ? '## 附注' : l)).join('\n'));
 };
 
 /** 树形注入：在 notes/implemented 下建嵌套目录（Note 对格式/毕业扫描不可见）。 */
@@ -109,62 +100,21 @@ const hiddenNoteFile = (dir) => writeFileSync(join(dir, 'notes', 'implemented', 
   '# probe\n\n> 状态：implemented\n\n## 决定\nx\n\n## 输掉的方案\ny\n\n## 验证\nz\n');
 
 /** 证据注入：所有真证据 h2 改中性，末尾补一个**围栏内**的 `## 验证`（围栏里的引文不算证据）。 */
-const fencedVerificationOnly = (dir) => {
-  const d = join(dir, 'notes', 'implemented');
-  const WORD = /^##(?!#)\s*[^\n]*(验证|检查|验收|实录|记录|实证|探针|全绿|复验|证据)/m;
-  const target = readdirSync(d).filter((f) => f.endsWith('.md') && f !== 'README.md').sort()
-    .find((f) => {
-      const t = readFileSync(join(d, f), 'utf8');
-      return !t.includes('<!-- grandfather:') && WORD.test(t);
-    });
-  if (!target) throw new Error('找不到可注入的 implemented Note（无含证据节的非 grandfather 篇）');
-  const p = join(d, target);
-  const out = readFileSync(p, 'utf8').split('\n')
-    .map((l) => (WORD.test(l) ? '## 附注' : l)).join('\n');
-  writeFileSync(p, `${out}\n\n\`\`\`markdown\n## 验证\n围栏里的示例不是本 Note 的证据节。\n\`\`\`\n`);
-};
 
 /** 状态行控制：头七行内插入**围栏里**的引用状态行——引用不是状态，门禁须 PASS（BUG-175）。 */
 const fencedQuotedStatus = (dir) => {
-  const d = join(dir, 'notes', 'implemented');
-  const p = join(d, firstNoteIn(d));
+  const p = firstNoteOfLifecycle(dir, 'implemented');
   const lines = readFileSync(p, 'utf8').split('\n');
-  const at = lines.findIndex((l) => l.startsWith('> 状态：'));
-  if (at === -1) throw new Error('注入目标缺状态行');
-  lines.splice(at + 1, 0, '', '```markdown', '> 状态：proposed', '```');
+  const at = lines.findIndex((l) => l.startsWith('Status:'));
+  if (at === -1) throw new Error('注入目标缺 Status 行');
+  lines.splice(at + 1, 0, '', '```markdown', 'Status: proposed', '```');
   writeFileSync(p, lines.join('\n'));
 };
 
-/** 证据控制：真实证据 h2 + 一条否定式 h2 并存——否定节不应否决整篇（BUG-165/175）。 */
-const negatedPlusRealEvidence = (dir) => {
-  const d = join(dir, 'notes', 'implemented');
-  const WORD = /^##(?!#)\s*[^\n]*(验证|检查|验收|实录|记录|实证|探针|全绿|复验|证据)/m;
-  const target = readdirSync(d).filter((f) => f.endsWith('.md') && f !== 'README.md').sort()
-    .find((f) => {
-      const t = readFileSync(join(d, f), 'utf8');
-      return !t.includes('<!-- grandfather:') && WORD.test(t);
-    });
-  if (!target) throw new Error('找不到可注入的 implemented Note（无含证据节的非 grandfather 篇）');
-  appendFileSync(join(d, target), '\n## 未验证的猜测\n\n这只是猜想，不构成证据。\n');
-};
 
 /** 点文件控制：`.DS_Store` 这类非 Note 点文件仍被忽略（不得误杀）。 */
 const dotStoreIgnored = (dir) => writeFileSync(join(dir, 'notes', 'implemented', '.DS_Store'), 'not a note\n');
 
-const negateVerificationSection = (dirRel) => (dir) => {
-  const d = join(dir, dirRel);
-  const WORD = /^##(?!#)\s*[^\n]*(验证|检查|验收|实录|记录|实证|探针|全绿|复验|证据)/m;
-  const target = readdirSync(d).filter((f) => f.endsWith('.md') && f !== 'README.md').sort()
-    .find((f) => {
-      const t = readFileSync(join(d, f), 'utf8');
-      return !t.includes('<!-- grandfather:') && WORD.test(t);
-    });
-  if (!target) throw new Error('找不到可注入的 implemented Note（无含证据节的非 grandfather 篇）');
-  const p = join(d, target);
-  const out = readFileSync(p, 'utf8').split('\n')
-    .map((l) => (WORD.test(l) ? '## 未验证的猜测' : l)).join('\n');
-  writeFileSync(p, out);
-};
 
 const ISSUE_NAME = '2099-01-01-probe.md';
 const ISSUE_TEXT = '---\nstatus: 推敲中\nopened: 2099-01-01\n---\n\n# Probe\n> 状态：推敲中｜结论倾向：未定｜可关闭：否\n';
@@ -577,13 +527,12 @@ export const CASES = [
   //    本组全部为"注入后目标门禁必须点名报红"；对照组证明零注入时这些门禁在副本内 PASS。──
   { id: 'pack-contract-sync-runs-path', gate: 'pack-contract-sync', mutate: appendTo(join('packages', 'deep-research-pack', 'README.md'), '\n旧契约探针：runs/<slug>/\n') },
   { id: 'client-effect-wrap-bare-register', gate: 'client-effect-wrap', mutate: appendTo(join('packages', 'deep-research-pack', 'src', 'client', 'index.ts'), '\nsidebarRightTabs.register(\'probe-tab\', {})\n') },
-  { id: 'note-status-readme-missing', gate: 'note-status', mutate: (dir) => rmSync(join(dir, 'notes', 'implemented', 'README.md')) },
+  { id: 'note-status-charter-missing', gate: 'note-status', mutate: (dir) => rmSync(join(dir, 'notes', 'implemented', 'AGENTS.md')) },
   { id: 'note-graduation-plan-heading', gate: 'note-graduation-rewrite', mutate: (dir) => {
-    const d = join(dir, 'notes', 'implemented');
-    const target = readdirSync(d).filter((f) => f.endsWith('.md') && f !== 'README.md').sort()
-      .find((f) => !readFileSync(join(d, f), 'utf8').includes('<!-- grandfather:'));
+    const target = notesOfLifecycle(dir, 'implemented')
+      .find((p) => !readFileSync(p, 'utf8').includes('<!-- grandfather:'));
     if (!target) throw new Error('找不到非 grandfather 的 implemented Note——案例失效');
-    appendFileSync(join(d, target), '\n## 验收\n');
+    appendFileSync(target, '\n## 验收\n');
   } },
   { id: 'dev-skill-format-name-mismatch', gate: 'dev-skill-format', mutate: (dir) => {
     const p = join(dir, '.agents', 'skills', 'writing-a-gate', 'SKILL.md');
@@ -688,10 +637,7 @@ export const CASES = [
     entry.target = 'notes/archived/2099-01-01-nonexistent-probe.md';
     writeFileSync(p, `${JSON.stringify(book, null, 2)}\n`);
   } },
-  { id: 'note-format-no-status', gate: 'note-format', mutate: stripFirstStatusLine(join('notes', 'implemented')) },
-  { id: 'note-format-no-verification', gate: 'note-format', mutate: stripVerificationSection(join('notes', 'implemented')) },
-  { id: 'note-format-negated-verification', gate: 'note-format', mutate: negateVerificationSection(join('notes', 'implemented')) },
-  { id: 'note-format-fenced-evidence', gate: 'note-format', mutate: fencedVerificationOnly },
+  { id: 'note-format-no-status', gate: 'note-format', mutate: stripFirstStatusLine },
   // note-tree（2026-11-14 树形闭集）：四形态各一条——嵌套目录 / 未知生命周期层 / 无日期文件名 / INDEX.md。
   { id: 'note-tree-nested-dir', gate: 'note-tree', mutate: nestedNote },
   { id: 'note-tree-hidden-dir', gate: 'note-tree', mutate: hiddenNestedNote },
@@ -702,10 +648,29 @@ export const CASES = [
   { id: 'note-tree-index-file', gate: 'note-tree', mutate: (dir) => writeFileSync(join(dir, 'notes', 'INDEX.md'), '# index\n') },
   // note-format 状态/归档元数据（2026-11-14 S2）：状态行重复 / 归档行缺席 / 日期非法 / 日期过早 / 拒绝条无重启节。
   { id: 'note-format-duplicate-status', gate: 'note-format', mutate: duplicateStatusLine },
-  { id: 'note-format-archive-line-missing', gate: 'note-format', mutate: stripArchiveLine },
-  { id: 'note-format-archive-date-invalid', gate: 'note-format', mutate: rewriteArchiveDate('2099-13-40') },
-  { id: 'note-format-archive-date-early', gate: 'note-format', mutate: rewriteArchiveDate('2000-01-01') },
-  { id: 'note-format-rejected-no-revival', gate: 'note-format', mutate: stripRejectedRevival },
+  { id: 'note-format-rejected-no-proposal', gate: 'note-format', mutate: stripRejectedProposal },
+  // note-format 对齐上游合同（2026-11-30）：首节必须是 Problem / 提案期标题禁入 implemented /
+  // 头部机器 token 精确。三条各证一个新断言确实会咬。
+  { id: 'note-format-first-section-not-problem', gate: 'note-format', mutate: (dir) => {
+    const p = firstNoteOfLifecycle(dir, 'implemented');
+    writeFileSync(p, readFileSync(p, 'utf8').replace(/^## Problem\s*$/m, '## 附注'));
+  } },
+  { id: 'note-format-banned-proposal-heading', gate: 'note-format', mutate: (dir) => {
+    appendFileSync(firstNoteOfLifecycle(dir, 'implemented'), '\n## Proposal\n\n探针\n');
+  } },
+  { id: 'note-format-header-token-missing', gate: 'note-format', mutate: (dir) => {
+    const p = firstNoteOfLifecycle(dir, 'implemented');
+    const lines = readFileSync(p, 'utf8').split('\n');
+    lines[0] = lines[0].replace(/^# Agent Note: /, '# ');
+    writeFileSync(p, lines.join('\n'));
+  } },
+  // note-seal（2026-11-30 冻结封印）：任何字节改动与清单缺席都必须红。
+  { id: 'note-seal-tamper', gate: 'note-seal', mutate: (dir) => {
+    appendFileSync(firstNoteOfLifecycle(dir, 'archived'), '\n篡改探针\n');
+  } },
+  { id: 'note-seal-manifest-missing', gate: 'note-seal', mutate: (dir) => {
+    rmSync(join(dir, 'notes', 'archived', 'manifest.json'));
+  } },
   { id: 'entry-chain-member-missing', gate: 'entry-chain', mutate: (dir) => {
     rmSync(join(dir, 'docs', 'policy.md'));
   } },
@@ -829,12 +794,10 @@ export const CASES = [
   } },
   // S2d：状态行规范形（全角冒号/裸值/无装饰）；archived 冻结件 grandfather。
   { id: 'note-format-noncanonical-status', gate: 'note-format', mutate: (dir) => {
-    const d = join(dir, 'notes', 'implemented');
-    const target = readdirSync(d).filter((f) => f.endsWith('.md') && f !== 'README.md')
-      .find((f) => readFileSync(join(d, f), 'utf8').includes('> 状态：'));
-    if (!target) throw new Error('找不到带规范状态行的活跃 Note——案例失效');
-    const p = join(d, target);
-    writeFileSync(p, readFileSync(p, 'utf8').replace('> 状态：', '> **状态**：'));
+    const p = firstNoteOfLifecycle(dir, 'implemented');
+    const lines = readFileSync(p, 'utf8').split('\n');
+    lines[2] = '**Status:** implemented';
+    writeFileSync(p, lines.join('\n'));
   } },
   // D52 / D55：判据测试（*conformance.test.mjs 与 *conformance.spec.mjs）即使标题不带 BUG 号，也必须给红配方。
   { id: 'guard-red-record-conformance-no-block', gate: 'guard-red-record', mutate: (dir) => {
@@ -1249,7 +1212,6 @@ export const CONTROLS = [
   { id: 'cockpit-doc-registry-ignore-node-modules-and-directory-symlink', gate: 'cockpit-doc-registry', mutate: addIgnoredClientPaths() },
   // BUG-175 正向控制：围栏里的引用状态行不夺权；真实证据 + 否定节并存仍合格；非 .md 点文件仍忽略。
   { id: 'note-format-quoted-status', gate: 'note-format', mutate: fencedQuotedStatus },
-  { id: 'note-format-negated-plus-real', gate: 'note-format', mutate: negatedPlusRealEvidence },
   { id: 'note-tree-dot-store', gate: 'note-tree', mutate: dotStoreIgnored },
   { id: 'release-vocab-product-content', gate: 'release-vocab', mutate: (dir) => {
     const p = join(dir, 'README.md');

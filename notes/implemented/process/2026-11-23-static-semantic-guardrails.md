@@ -1,10 +1,16 @@
-> 状态：implemented
+# Agent Note: 静态与语义防线补齐：checkJs · oxlint · TS TypeChecker 领域规则
 
-# 静态与语义防线补齐：checkJs · oxlint · TS TypeChecker 领域规则
+Status: implemented
 
-> 2026-11-23 ｜ 决定载体：[tsconfig.scripts.json](../../../tsconfig.scripts.json) · [.oxlintrc.json](../../../.oxlintrc.json) · [pack-lint](../../../checks/verify/gates/b-pack.mjs) · [scripts-typecheck](../../../tests/checks/repo/scripts-typecheck.test.mjs) · [semantic-guardrails](../../../tests/checks/repo/semantic-guardrails.test.mjs)
+## Problem
 
-## 决定
+`.mjs` 脚本域此前不在任何类型面里，pack 源码也没有 lint 与类型级语义检查：干跑一次就抓到 446 条类型诊断、31 条 lint 报错，以及 37 处语义违规（`RunView.hasFile` 4、封闭联合非穷举 3、无理由 `catch` 15、未配对 `AbortController` 15）。
+
+这些不是风格债：`checks/run-gates/protocol-audit.mjs` 缺 `finalVersionsIn` 导入会让仅有 `final/vN.md` 的 bundle 直接 `ReferenceError`，`checks/lib/shared/web-banner.mjs` 的无分号 `settle(...)` 紧接 JSDoc 类型断言会解析成对返回值做函数调用而崩溃。
+
+约束有两条：CI 的 `keyless` 作业不执行 `vendor-build.sh`，缺 `vendor/dsh` 编译态 `.d.ts`，`oxlint-tsgolint` 在 fresh clone 会失真或拖长日常环；`.mjs` 全量开 `noImplicitAny` 会产生 2,145 条形参隐式 any 噪音，反把真实缺陷埋掉。若不补齐这三道防线，下一次同类缺陷仍只能靠端到端或人工发现。
+
+## Decision
 
 在 L0 与 CI `keyless` 车道补齐三道低误报静态/语义防线，并同步修复干跑暴露的真实缺陷：
 
@@ -35,13 +41,13 @@
 - **旧形态**：`smoke-identifiers.test.mjs` 只查 `checks/smoke/` 的 TS2304/2552 保留；`useStatusFeed` / `final-tab-patterns` 等散文/字符串正由类型检查接管结构约束，同时保留业务行为回归。
 - **反证**：4 类真实基线红证 + 4 组虚拟 TypeChecker 源码变异子测 + `gates.e2e --gate=pack-lint` 配置缺失注入案例。
 
-## 输掉的方案
+## Alternatives considered
 
 - **对 `.mjs` 开启 `noImplicitAny: true`**：全量产生 2,145 条形参隐式 `any` 噪音，迫使非核心脚本补写海量 JSDoc 注释且掩盖真实缺陷；采用 `strictNullChecks: true + noImplicitAny: false` 专打真 bug。
 - **一步扫全仓所有 `tests/` + 全部 `checks/smoke/*.mjs`**：停损先锁定高价值执行/门禁 4 域（`checks/lib|run-gates|verify` + `tools/channel`），避免无关测试辅助脚本存量改造淹没主防线；后续扩域只需增补 `tsconfig.scripts.json` `include`。
 - **在 CI `keyless` 引入 `oxlint-tsgolint`**：`keyless` 不编 `vendor/dsh`，开启 `typeAware` 在 fresh clone 会因缺失 `lib/types` 失真或需拉长 CI 链路；`oxlint` 专注无类型快速语法/Hook 规则（~100–200ms），类型语义交给 `semantic-guardrails.test.mjs`。
 
-## 实际跑过的验证
+## Verification
 
 - **修复前基线红证**：
   - `./node_modules/.bin/tsc -p tsconfig.scripts.json --pretty false` → exit `2`，报 **446 条诊断**（含 `checks/run-gates/protocol-audit.mjs` 缺 `finalVersionsIn` 与 `checks/lib/shared/web-banner.mjs` ASI 缺陷）。
@@ -56,3 +62,14 @@
   - `node checks/smoke/gates.e2e.mjs --gate=pack-lint` → exit `0`（`pack-lint-missing-config` 注入红→绿）。
   - `pnpm test` → `test:spec` **1497/1497 PASS** + `test:checks` **269/269 PASS**（含 `scripts-typecheck.test.mjs` 与 `semantic-guardrails.test.mjs`）。
   - **未完成项（环境依赖）**：`source tools/env.sh && node --import tsx/esm checks/smoke/client-load.entry.mjs --seed tests/fixtures/client-load-home` → exit `1`（本机未编出 `node-addon-require-builtin/.../require_builtin.node`，触发 `web-banner.mjs:52` 干净报出启动退出；真浏览器装配待 `vendor-build` / CI `nightly` 执行）。
+
+## Related
+
+> 2026-11-23 ｜ 决定载体：[tsconfig.scripts.json](../../../tsconfig.scripts.json) · [.oxlintrc.json](../../../.oxlintrc.json) · [pack-lint](../../../checks/verify/gates/b-pack.mjs) · [scripts-typecheck](../../../tests/checks/repo/scripts-typecheck.test.mjs) · [semantic-guardrails](../../../tests/checks/repo/semantic-guardrails.test.mjs)
+
+## Consequences
+
+- **三道防线买到，停损面留着**：类型面只纳管 `checks/lib` / `checks/run-gates` / `checks/verify` / `tools/channel` 四域，代价是 `tests/` 与 `checks/smoke/*.mjs` 等存量仍在面外，扩域要改 `tsconfig.scripts.json` 的 `include`；换来的是主防线不被测试辅助脚本的存量改造淹没。
+- **类型语义买到，CI 不引 tsgolint**：`.oxlintrc.json` 保持 `typeAware: false`，代价是类型语义规则只能在本仓自持的 `src/client` / `src/lib` 程序上由 `semantic-guardrails` 承担；换来的是 `keyless` 不依赖 `vendor-build.sh`，fresh clone 不因缺 `lib/types` 失真。
+- **真缺陷顺带修掉，迁移成本明确**：`RunView.read` / `hasFile` 只允许 `artifact-read.ts` 直呼（经 `Symbol` 身份与别名追踪），代价是 3 处 `view.hasFile('final.md')` 与 `view.hasFile('question.md')` 要迁到 `readArtifact` + 正文谓词。
+- **残余风险**：`checks/smoke/client-load.entry.mjs --seed tests/fixtures/client-load-home` 本机未编出 `require_builtin.node`，由 `web-banner.mjs:52` 干净报出启动退出（exit 1），真浏览器装配待 `vendor-build` 或 CI `nightly`；未跑 ≠ 通过。

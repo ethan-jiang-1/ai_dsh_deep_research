@@ -1,11 +1,11 @@
-# RFC：vendor 构建产物自检（换 pin 后的第一道护栏）
+# Agent Note: RFC：vendor 构建产物自检（换 pin 后的第一道护栏）
 
-> 状态：implemented
-> 归档：2026-11-10
+Status: implemented
+Archived: 2026-11-10
 
 归宿：roadmap §队列「vendor 构建产物自检」（2026-09-25 马拉松条目 1，已毕业离队）。
 
-## 决定
+## Decision
 
 0.1.7 起启动依赖 vendor 构建产物，缺失时报错**隐晦**（实测两类：`typert-loader: N
 contributors failed to register` / `client-modules: client bundle not found`、`client-hmr 缺
@@ -30,7 +30,7 @@ RFC 讨论的拍板）。护栏 = 共享模块 `scripts/lib/vendor-artifacts.mjs
   （构造样本住 fixtures/；初版运行时临时树方案废弃）。
 - 顺手修 boot-run 头部陈旧示例注释（0.1.5-rc.2 → 0.1.7-rc.2）。
 
-## 实际跑过的验证
+## Verification
 
 | 层 | 结果 |
 |---|---|
@@ -40,7 +40,7 @@ RFC 讨论的拍板）。护栏 = 共享模块 `scripts/lib/vendor-artifacts.mjs
 | keyless tests | 5/5 绿（含新 clone 边界形态：vendor 整缺席不崩、全量代表产物报缺） |
 | 全链 | 24 门禁 + 28 tests 全绿 |
 
-## 输掉的方案
+## Alternatives considered
 
 - **verify.mjs 全量门禁**：否决——L0 门禁会开始依赖构建产物存在，新 clone / CI 上未构建
   时全红，信号噪音化；boot 面检在"真正需要产物"的时刻拦，报错即 remedy；

@@ -1,16 +1,16 @@
-# RFC：entry-chain-probe——入口链探针脚本化
+# Agent Note: RFC：entry-chain-probe——入口链探针脚本化
 
-> 状态：implemented
-> 归档：2026-09-27
+Status: implemented
+Archived: 2026-09-27
 
 归宿：roadmap §队列「entry-chain-probe」（已离队）· 语义版已人工两跑（2026-09-24 定向 + 定点回归，见 implemented Note）——本条目 = 脚本化 + 制度化 ✓
 
-## 决定
+## Decision
 
 本条目同日立项、同日实施毕业：脚本 `scripts/entry-chain-probe.mjs`（真模型档）+ 制度化
 （guides/60 §4 第 4 步 + AGENTS 命令表/密钥档位/布局树）。
 
-## 问题
+## Problem
 
 入口链（AGENTS → 00-index → roadmap ▶ → 活跃 RFC → guides/60）是全仓唯一开工路径，
 其语义漂移只能靠真模型 fresh-context 阅读抓——人工跑靠记忆执行会漂；company 探针的
@@ -25,7 +25,7 @@
    输出留档人工复核）；
 3. 节奏制度化：每 feature 条目收尾跑（guides/60 §4 第 4 步的机械可选形态）。
 
-## 输掉的方案
+## Alternatives considered
 
 - **keyless 断言版**（否——入口链问题本质是语义阅读理解；结构面已有 entry-chain
   门禁覆盖，语义面 regex 无牙）；

@@ -1,13 +1,13 @@
-# cockpit-flow-face：研究流程与参与点在驾驶舱的显性化 + 自跑探索环——已交付
+# Agent Note: cockpit-flow-face：研究流程与参与点在驾驶舱的显性化 + 自跑探索环——已交付
 
-> 状态：implemented
-> 归档：2026-10-24
+Status: implemented
+Archived: 2026-10-24
 
 归宿：roadmap §队列「cockpit-flow-face」（2026-09-28 用户直派并当日交付，已离队）。
 取代检查：[observability-gui](../../implemented/feature/2026-09-24-observability-gui.md)（留活跃）拥有挂起显性化
 机制——本条未改其机制，只扩表达面，不取代。
 
-## 决定
+## Decision
 
 用户定调（2026-09-28）：单线直通诊断——九场 run 全部代理模拟（真人档 0）+ 参与点只在
 挂起瞬间可见，界面上看起来"少了 HITL1/2 与 rerun"。修法 = **参与点画成常驻地图而不是
@@ -52,7 +52,7 @@
 4. 文档同 diff：design/40（构成表六区/折算表/分层纪律/验证面/边界）+ pack README
    （套件自述/观察面用法/已知限制）。
 
-## 输掉的方案
+## Alternatives considered
 
 - **只加横幅文字不动轨道**：参与点仍是惊喜弹窗，地图缺失——拒；
 - **UI 显示"谁答的（真人/代理）"**：journal 无法区分答题人，question.md §Decisions 才是
@@ -68,7 +68,7 @@
   （m2-run-mechanics 运行流程总览），不是文件清单——用户指出"不遵循我们定义的流程"后
   同日修正，步序断言（单测 + load-smoke）随同改写。
 
-## 验证
+## Verification
 
 - **单测**：hitl-fold（混合折算：文件事实 passed / 尾窗 pending / 契约外第三锚）、
   bundle-bind（写强读弱 + boundBy 暴露）、activity-fold（wait_agent 行 + markdown 剥除）

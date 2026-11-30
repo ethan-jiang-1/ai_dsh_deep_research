@@ -1,12 +1,13 @@
-# tests/ 分域：目录映射源代码（2026-10-20 用户指令）
+# Agent Note: tests/ 分域：目录映射源代码（2026-10-20 用户指令）
 
-> 状态：implemented
-> 归档：2026-11-10
+Status: implemented
+Archived: 2026-11-10
+
 >
 > 取代：[2026-10-20 测试资产重估](./2026-10-20-test-asset-reassessment.md) 的「维持单目录平铺」决定
 > （同日用户指令改判；重估过程保留在该页，本页为现行合同）。
 
-## 决定
+## Decision
 
 `tests/` 按**被测面**分四个域 + fixtures；目录映射源代码，agent 由源文件即可猜测试位置：
 
@@ -25,7 +26,7 @@ pre-commit 同命令；`fixtures/`、`_tmp/` 除外）。域内文件名 = 被�
 同步收口：`layering` 扫描递归化并在测试命令钉上改递归 glob；`navigability` 的 fixture consumer
 扫描递归化；`guard-red-record` 递归扫描；文档/笔记/归档卡的测试链接全部改到新路径。
 
-## 输掉的方案
+## Alternatives considered
 
 - **维持单目录平铺**（2026-10-20 上午重估结论）：48+ 文件时"`ls tests` 一屏"的便利已抵不过
   按源文件找测试的映射成本；用户明确要求分域，故改判。
@@ -35,7 +36,7 @@ pre-commit 同命令；`fixtures/`、`_tmp/` 除外）。域内文件名 = 被�
 - **按测试类型分 unit/contract/e2e**：类型词不回答"改这个源文件该看哪"，且 keyless 档同一条
   `pnpm test` 已统一；类型维度留在测试标题与文档，不占目录。
 
-## 实际跑过的验证
+## Verification
 
 - 51 个测试文件 `git mv` 入四域；`pnpm test` 570/570 全绿（递归 glob 选中，fixtures 不在内）。
 - 路径改写反证：改域后首跑 75 红（HERE/ROOT/import 深度/夹具路径），逐条修正后全绿——不是

@@ -1,20 +1,12 @@
-# 研究方法配置——方法预设、单次快照与工作区用户方法库
+# Agent Note: 研究方法配置——方法预设、单次快照与工作区用户方法库
 
-> 状态：implemented
+Status: implemented
 
-> 历史注记（2026-10-30）：长期复用写入在 2026-10-28 后扩为 Method Editor 经窄 host 工具写库
-> （D25 修订）；Lead 仍按手册维护同名库。方法预设 / 单次快照 / 判型映射的决定不变。
+## Problem
 
-出处 = 推敲卡三卡簇（用户 2026-10-12 授权实施）：
-[总卡](../../../_backlog/_archived/settled_issues/2026-10-12-research-preference-templates.md)（总体边界与预设模型）·
-[单次卡](../../../_backlog/_archived/settled_issues/2026-10-12-research-method-run-lifecycle.md)（单次选择/执行/恢复）·
-[长期卡](../../../_backlog/_archived/settled_issues/2026-10-12-research-method-profile-management.md)（长期管理，未实施）；
-统一依据 = [综合研究](../../../_backlog/_archived/research/research-preferences/2026-10-12-research-preferences.md)。机制基座 =
-[计划确认闸门 Note](./2026-10-07-plan-review-gate.md)——HITL1 两段卡结构与豁免规则由其拥有，
-[HITL1 业务决策简报 Note](../../archived/feature/2026-10-11-hitl1-business-brief.md) 拥有第四问触发机制；本篇只记
-「方法」这一新增维度的决定理由。
+研究方法这一维度此前没有落点：方法（怎样调查、核验、综合）与研究类型、深度/篇幅三条轴互不替代，但既没有快照面，也没有选择入口，更没有谁能核查报告是否真的照方法做了。加第四个 HITL 问会带来双菜单与重复选择风险——用户已在三问卡上选过类型，再问一遍等于用问卡疲劳换信息增益；独立 `method.md` 或新节点则是「一处事实两个家」，还要动 NODES 的同步面。若不做这次决定，方法只能停在 persona 的散文里：没有可恢复的合同、派发不带方法动作，critic 也没有可判的承诺核查面。本决定把方法的快照、选择、映射、长期复用与核查一次落定，且不动既有三问卡纪律。
 
-## 决定
+## Decision
 
 方法 = **调查路径指导**（怎样调查、核验、综合），与研究类型（什么形态的问题）、深度/篇幅
 （投入多少）三轴互不替代。首版四预设：**事实核查 / 领域地图 / 主张核查 / 方案比较**（2026-10-18 显式化期扩为五条，+ 时间线与信号；见 [研究配置面板显式化](./2026-10-18-research-config-explicitness.md)）。
@@ -43,7 +35,7 @@
    不符 → MAJOR；判不了 → 显式 `UNVERIFIED` 按未决对待（同 MAJOR 阻塞 PASS）——**不因方法
    名放行，也不凭方法名追加未被要求的新动作**；quick_factual 轻量模式仅核查自动采用事实在场。
 
-## 输掉的方案
+## Alternatives considered
 
 - **Settings 管理页 / profile 级默认**：写 UI/host 业务代码需显式重议 **D7/D18 架构边界**
   （本仓架构宪章流程），未获用户裁定前不实施——重议条件 = 用户明确要求图形化管理或跨工作区
@@ -61,7 +53,7 @@
 - **Cockpit 方法摘要**：只读观察增强，核心闭环优先——列 stretch，核心验收后再做（走 lib 折算
   纯函数 + 状态页一行，仅读 bundle）。
 
-## 实际跑过的验证
+## Verification
 
 - **L0**：`pnpm verify` 全绿（19 项含 overlay-fresh / pack-workspace-fresh / doc-budgets）；
   `pnpm test` **405/405**（含方法节相关契约钉）；
@@ -77,7 +69,7 @@
   路径 · 方法库保存路径（代理模拟未发起保存请求，写入分支未被真跑）· Cockpit 方法摘要
   （已延后）· UX 可理解性真人测试（以完整文案 + 任务走查记录代替，**未经真人验证**如实标注）。
 
-## 环境状态
+## Consequences
 
 改动面六处实现 = research-brief skill（四预设内容/映射/确认落格/用户方法库协议）+ lead.patch
 persona（立项读库/计划卡方法行）+ question.md 模板（方法节 + Snapshot 行）+ NODES 立项行 +
@@ -86,3 +78,17 @@ team-assembly 派发点名方法动作 + critic 方法承诺核查节（4 节新
 sync-pack-workspace / render-overlay，两门禁把守）。运行中 web 进程缓存 boot 时文本——下次
 boot run 通道时新 persona/skill 自然生效。三卡状态翻转 推敲中→**等人拍板**（实施完成待
 review）；长期卡记为最小形态已实施、Settings 路径保持活跃待裁定。
+
+## Related
+
+> 历史注记（2026-10-30）：长期复用写入在 2026-10-28 后扩为 Method Editor 经窄 host 工具写库
+> （D25 修订）；Lead 仍按手册维护同名库。方法预设 / 单次快照 / 判型映射的决定不变。
+
+出处 = 推敲卡三卡簇（用户 2026-10-12 授权实施）：
+[总卡](../../../_backlog/_archived/settled_issues/2026-10-12-research-preference-templates.md)（总体边界与预设模型）·
+[单次卡](../../../_backlog/_archived/settled_issues/2026-10-12-research-method-run-lifecycle.md)（单次选择/执行/恢复）·
+[长期卡](../../../_backlog/_archived/settled_issues/2026-10-12-research-method-profile-management.md)（长期管理，未实施）；
+统一依据 = [综合研究](../../../_backlog/_archived/research/research-preferences/2026-10-12-research-preferences.md)。机制基座 =
+[计划确认闸门 Note](./2026-10-07-plan-review-gate.md)——HITL1 两段卡结构与豁免规则由其拥有，
+[HITL1 业务决策简报 Note](../../archived/feature/2026-10-11-hitl1-business-brief.md) 拥有第四问触发机制；本篇只记
+「方法」这一新增维度的决定理由。

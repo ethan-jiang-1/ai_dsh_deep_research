@@ -1,12 +1,12 @@
-# 评分整改：把四个 B 档抬到 A-
+# Agent Note: 评分整改：把四个 B 档抬到 A-
 
-> 状态：implemented
-> 归档：2026-11-10
+Status: implemented
+Archived: 2026-11-10
 
 六维评分后按 Phase A→E 整改低于 A- 的四个维度（② 代码层次 / ③ 验收结构 / ⑤ 测试资产 /
 ⑥ 反馈通路）。本 Note 记承载持久决定理由的部分；逐项证据住各 commit 与本文"实际跑过的验证"。
 
-## 决定
+## Decision
 
 - **验收面必须可执行，而不是"写着机器断言"**。evaluation §L4 原写"机器断言四条"，实际 ③④
   没有任何载体——等于最外一面永远"通过"。现在 L4 写成表、逐条标**机器 / 人工走查**：① 绑
@@ -27,7 +27,7 @@
 - **失败现场要能先分流**：client-load 的 `meta.json` 增加 `disconnects` 计数（WebSocket closed /
   Remote stream / ERR_NETWORK_IO_SUSPENDED），并在 stderr 提示"先分流流抖动与产品红"。不改判据。
 
-## 输掉的方案
+## Alternatives considered
 
 - **给 L3/L4 造新门禁**：会与既有契约测试重复，且门禁数增长本身有成本；拆成 keyless 契约测试
   （`methodology-mapping` + `evaluation-contract` 扩项）更贴"证据住在被证明的对象旁边"。
@@ -38,7 +38,7 @@
 - **给反查加并行 zstd 解码**：能再快，但要引入并发池与错误聚合；先做"少解压 + 不重复解压"，
   实测重复调用已 0.09s。
 
-## 实际跑过的验证
+## Verification
 
 - **A（L3）**：新契约首跑即红两条——① 映射表里四个生命周期环节用的是 codex 阶段名、没有中文环节名；
   ② `lead/team-assembly` 盘上有、映射表从没登记过。补环节名 + 补"组队（本仓扩展）"行 → 绿。
@@ -105,7 +105,7 @@
   只查完整路径在正本出现过——索引漂了没人发现。新契约逐行核对索引点名的文件名在盘上存在；
   负例留证 = 把 `ResearchStatusTab.tsx` 改成 `ResearchStatusPane.tsx` → 红。
 
-## 环境状态
+## Consequences
 
 - 缓存落 `runtime/smoke-workspace/bundle-sessions-cache.json`（gitignored）；`CACHE_VERSION` 在
   判据形态变化时手动 +1（写坏/超版本一律按空缓存处理，不阻塞反查）。

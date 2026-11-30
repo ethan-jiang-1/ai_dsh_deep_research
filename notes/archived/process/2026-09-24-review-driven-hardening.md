@@ -1,7 +1,7 @@
-# 基石加固轮：review 漂移修补 + 提交门禁 + 入口链/预算门禁（用户 steer，非队列条目）
+# Agent Note: 基石加固轮：review 漂移修补 + 提交门禁 + 入口链/预算门禁（用户 steer，非队列条目）
 
-> 状态：implemented
-> 归档：2026-11-10
+Status: implemented
+Archived: 2026-11-10
 
 > 历史注记（2026-10-30）：本篇是 2026-09-24 基石加固轮记录；`entry-budget` 现名 `doc-budgets`，
 > `research/` 已于 2026-09-27 清并，roadmap ▶ 队列已由 D20 退役。现行门禁与入口链见
@@ -47,7 +47,7 @@
    应急 `--no-verify` 须 commit message 说明。教训实证 = agent-friendly-polish 教训 4
    （红 commit 509a04b：管道吃 exit code 让红灯溜进历史）。
 
-## 输掉的方案
+## Alternatives considered
 
 - **roadmap 队列行 ≤3 行机械化**：预实现扫描发现 6/8 条目 4–6 行超标——头注"每行 ≤3 行"
   （D12 行文）与现实漂移，此前两轮探针均未抓到（新发现，见遗留 2）。不擅自压缩（内容
@@ -61,7 +61,7 @@
 - **语义探针全量提前**：真模型"现在"问答的题库需要 run 实测派生（队列 #7 既有判断
   成立）；本轮只落时间无关的机械投影（entry-chain 门禁）。
 
-## 实际跑过的验证
+## Verification
 
 - 基线（改动前）：verify 11 门禁 + 20 tests 全绿（review 轮亲跑复现）；
 - A/B/C 各 commit 前：verify + tests 全绿，且三个 commit 均经 pre-commit 钩子真实把关
@@ -78,7 +78,7 @@
 - 入口链探针（语义版，docs/AGENTS 改动必跑——guides/60 §4）：零上下文 subagent 只读
   走链（禁脚本/git/改文件），7/7 时不变问答通过，要点见下节。
 
-## 环境状态
+## Consequences
 
 - 纯 docs/门禁/钩子层改动，未动 preset 与包内容 → 按面选择表（60 §2）不触发 L1/L2/L3
   加跑；

@@ -1,9 +1,9 @@
-# 会话目录发现收进 canonical session-log
+# Agent Note: 会话目录发现收进 canonical session-log
 
-> 状态：implemented
-> 归档：2026-11-10
+Status: implemented
+Archived: 2026-11-10
 
-## 决定
+## Decision
 
 `sessionDirOf` 的双形态目录发现（`session-<id>` 优先，其次裸 `<id>`；组按 `readdirSync` 序首匹配）
 收进 [scripts/lib/session-log.mjs](../../../scripts/lib/session-log.mjs) 的 `findSessionDir` /
@@ -28,7 +28,7 @@
 顺手删除 `entry-chain-probe.mjs` 里已不再调用的 `decompressLog` 与 `node:zlib` 导入
 （上一轮迁移后留下的死码）。
 
-## 输掉的方案
+## Alternatives considered
 
 - **保持六份本地副本**：旧决定可以维持，但第 6 份的漂移证明“逐份复制”不会自我约束；
   下次再加一个探针又会复制一份。
@@ -39,7 +39,7 @@
 - **新建一个独立 lib 模块**：单函数缝不值得新增模块；`session-log` 已经是日志定位的 owner。
 - **每个消费方保留本地包装、只共享底层扫描**：仍会留下六种注释/边界差异，正是要消灭的漂移面。
 
-## 实际跑过的验证
+## Verification
 
 - 先加 `tests/run/session-log.test.mjs` 两态（形态优先、缺件），实现前 import 红：
   `SyntaxError: ... does not provide an export named 'findSessionDir'`；实现后 5/5 绿。
@@ -51,7 +51,7 @@
   import 替换；目录发现由 `session-log.test.mjs` 直测覆盖，日志选择/解压仍走原 canonical。
   未跑 ≠ 通过，提交时按此分列。
 
-## 环境状态
+## Consequences
 
 - 新增两个 canonical 导出：`findSessionDir(sessionsRoot, sessionId)`、`readSessionTextOf(sessionsRoot, sessionId)`；
 - `scripts/README.md` 的 `session-log` 行同步说明；消费者名单无需新增（六处均已在列）；

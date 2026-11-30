@@ -1,9 +1,9 @@
-# 回合落定判据收成一处：哨兵只认 assistant 文本 + `turn/end` 显式态
+# Agent Note: 回合落定判据收成一处：哨兵只认 assistant 文本 + `turn/end` 显式态
 
-> 状态：implemented
-> 归档：2026-11-10
+Status: implemented
+Archived: 2026-11-10
 
-## 决定
+## Decision
 
 「canned 回放回合是否走完」的判据从两处各写一份、且消费侧写得比录制侧弱，收成**一处正本 + 两个消费方**：
 
@@ -18,7 +18,7 @@
 4. **消费方**：`scripts/smoke/snapshot-replay-smoke.mjs`（A 层回合落定）与 `dev/record-role-fixture.mjs`
    （录制收尾）共用本正本——两份抄写消灭，判据不会再单边漂移。
 
-## 输掉的方案
+## Alternatives considered
 
 - **修 C 层 / 加宽 BUG-027 的 C0b 就绪谓词**（BUG-030 建档时的假设）：**证伪**——C0b 在失败场照常工作，
   缺的那行不是"没等到"，是**回合根本没产生那条消息**（A 层提前放行 → B/C 在回合在飞时执行 → 场景收尾 kill 掉 web，
@@ -29,7 +29,7 @@
 - **A 层只认哨兵、不加 `turn/end`**：哨兵落在末条 assistant 文本时回合"基本"结束，但"基本"是推断；
   显式态能顺带把死回合（无 `turn/end` 或非 completed）判成红，而不是靠下游超时暴露。
 
-## 实际跑过的验证
+## Verification
 
 - **单元级（keyless，确定性）**：`tests/run/replay-request.test.mjs` 新增三例（哨兵只在 prompt 回显 → 不算落定；
   在 assistant 文本 → 落定；`turn/end` 缺席/非 completed → 未结束）。**先红**（模块不提供该导出）→ 实现 → 44/44 绿。
@@ -40,7 +40,7 @@
 - **不静默收窄**：B/C 层断言与渲染金标准 `ui.expected.md` **零改动**（比对器未动，只改"何时放行"）。
 - **L0**：`pnpm verify` 全绿、`pnpm test` **471/471**。
 
-## 环境状态
+## Consequences
 
 只动 keyless 面（一个 lib 加三个纯函数 + 冒烟 A 层判据 + 录制器改消费共享件 + 契约测试 + 本 Note）；
 无 pack 行为改动、无凭据面、无真模型调用。缺陷卡 = [BUG-030](../../../_backlog/_archived/fixed_bugs/BUG-030-snapshot-replay-c5-activity-row-flicker-recurrence.md)。

@@ -1,11 +1,11 @@
-> 状态：implemented
-> 归档：2026-11-10
+# Agent Note: dist 导出（tarball + 安装手册 → `_dist/`）
+
+Status: implemented
+Archived: 2026-11-10
 
 > 历史注记：导出物从两件扩到三件（tarball + 安装手册 + 市场索引）；市场条目与显示元数据的现行决定看 [插件生命周期合规](../../implemented/process/2026-11-01-plugin-lifecycle-conformance.md)。
 
-# dist 导出（tarball + 安装手册 → `_dist/`）
-
-## 决定
+## Decision
 
 pack 的对外交付通道 = 一条命令导出自包含 tarball + 中文安装手册：
 
@@ -30,7 +30,7 @@ node scripts/dist/export-dist.mjs
    导出不是发布：不动版本、不发 registry；pack 已 `private: false`（2026-10-25 开源发布，
    见 [open-source-launch](../../implemented/process/2026-10-25-open-source-launch.md)），npm 发布动作归维护者账号。
 
-## 输掉的方案
+## Alternatives considered
 
 - **手工拼手册 + 手动 `npm pack`**：正是参考仓立此合同前要治的病——手册与产物各改各的，
   步骤靠记忆，无门禁可拦。
@@ -39,7 +39,7 @@ node scripts/dist/export-dist.mjs
 - **门禁只查版本号、顺带查 tarball 文件名**：表头版本对而文件名指错（改名/版本半截 bump）
   是同一"手册漂移"病的另一形态，同一位正本（表头）可机械对账，一并钉住。
 
-## 验证
+## Verification
 
 - 首跑导出全绿：`npm pack` 产 `dsh-deep-research-pack-0.1.0.tgz`，inventory 68 条目
   （preset 行 4、skill 6、模板 6），手册写入。

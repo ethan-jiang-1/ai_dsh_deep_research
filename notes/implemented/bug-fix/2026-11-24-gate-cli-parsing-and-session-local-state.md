@@ -1,12 +1,12 @@
-# 门禁 CLI 解析与会话本地瞬态（BUG-404…411）：位置参数、唯一正本、代次与「未知不冒充方向」
+# Agent Note: 门禁 CLI 解析与会话本地瞬态（BUG-404…411）：位置参数、唯一正本、代次与「未知不冒充方向」
 
-> 状态：implemented
->
-> 批索引/证据 = 逐卡 `json fix-evidence`（归档池 `_backlog/_archived/fixed_bugs/`）；
-> 本 Note 记决定理由、输掉的方案、实际验证与未证边界。
-> 前置批 = [2026-11-23 读失败与异步收尾](./2026-11-23-observation-read-failure-and-async-closeout.md)。
+Status: implemented
 
-## 决定
+## Problem
+
+门禁壳各自手写位置参数过滤：两个壳用 `argv.find((a) => !a.startsWith('--') && a !== sessionsRoot)`，而 `sessionsRoot` 是 `resolve()` 后的绝对路径、raw argv 多为相对路径，比较永不相等 → 会话目录被当成 bundle 审，门 R 明明 RED 却 exit 0 假绿。门禁读结构字段时也有读错路径的：`plan-gate` 读 `node.budget`（`PlanNode` 上不存在，真路径是 `node.cells.budget.value`），预算维度恒为空，只调 budget 的合法重写被判「无差异」RED；`acceptance-check` 另有一份 LF-only frontmatter 影子正则，CRLF 证据卡被整卡判缺字段。观察面同批还留着硬编码 `view: 'reader'`、错调整库 `reload()`、「未知冒充具体值」与把读不到折成默认值的形态。这些缺陷的共同点是同一事实存在第二份解释，不把「唯一正本」「按代次作废」「未知不冒充方向」写成决定，修一处会在下一处复述。
+
+## Decision
 
 1. **CLI 位置参数与带值选项必须由同一份解析器分离**（BUG-406）。`checks/lib/shared/cli-entry.mjs`
    新增 `cliArgsOf(argv, { valueFlags })`：`--sessions` 消费下一个 token 作值，值不进 positional；
@@ -46,7 +46,7 @@
    `defaultAction` 改成 `set | clear | null`，`null` 用新增中性键 `toolDefaultRunning`
    （zh/en）——运行窗口不再把 set 说成「正在清除默认偏好」。
 
-## 输掉的方案
+## Alternatives considered
 
 - **给两个壳补 `argv[i - 1] !== '--sessions'`（verdict-audit 的旧写法）**：仍无法处理
   「`--sessions` 值恰好是另一个 flag」「缺值」「值带空格」；三份手写filter 会继续漂移。
@@ -63,7 +63,7 @@
 - **工具卡未知 action 时默认 `set`**：只是把 BUG-411 的方向反过来，仍是冒充；中性文案是唯一
   不撒谎的选项。
 
-## 实际跑过的验证
+## Verification
 
 - **红→绿**（逐卡 `json fix-evidence` 记实跑命令与退出码）：404/408/409/410/411 住
   `tests/cockpit/client/{tabs-fault-matrix,start-card,method-library/method-library-tool-card}.spec.mjs`；
@@ -88,3 +88,18 @@
   空格形式）；新增写法时先扩解析器并补负控，不要在壳里再写第三份过滤。
 - **工具卡的容错字段提取只取字符串字段**：数组/对象字段（如 `queries`）仍走 `parseArgsObject`；
   若将来有卡片需要在流式期展示数组首项，需另加带类型的提取器。
+
+## Related
+
+>
+> 批索引/证据 = 逐卡 `json fix-evidence`（归档池 `_backlog/_archived/fixed_bugs/`）；
+> 本 Note 记决定理由、输掉的方案、实际验证与未证边界。
+> 前置批 = [2026-11-23 读失败与异步收尾](./2026-11-23-observation-read-failure-and-async-closeout.md)。
+
+## Consequences
+
+- **代价 = 三个门禁壳统一接入 `cliArgsOf`**：`--sessions` 消费下一个 token 作值，缺值/被下一选项顶掉 = 结构化错误、壳 exit 2；换来的是不再有「缺值退回默认 sessions 根」这类悄悄审错 home 的假 PASS。
+- **代价 = 门禁字段读取只认声明过的路径**：`plan-gate` 改读 `node.cells.budget.value` 并与同文件字段门同源；换来的是只调 budget 的合法重写不再被误判 RED。
+- **代价 = frontmatter 解析收成一份正本**：`acceptance-check` 复用 `splitFrontmatter`（`\r?\n` 兼容），不保留自己的影子正则；换来的是 CRLF 证据卡不再整卡判缺字段，真缺字段仍 FAIL（负控在守卫里）。
+- **代价 = 会话本地瞬态与在途请求按代次治理**：`choosing` / `chooseError` 随 `[sessionId]` 复位，目录选择请求带 token；`errorDetailOf` 对未知值给显式 fallback，工具卡未知 action 用中性文案；换来的是切会话后旧 promise 不再写状态、非 Error 拒绝值不再渲染成字面量 `undefined`、运行窗口不再把 set 说成「正在清除默认偏好」。
+- **残留风险**：浏览器真机未跑（NOT-RUN ≠ pass），404/408/409/410/411 的行为证据是 JSDOM + RTL，观感与真实目录选择器仍在 `client-load.entry` 档；`cliArgsOf` 只支持「带值选项」一种形态（`--flag=value` 暂不识别），工具卡的容错字段提取只取字符串字段——详见 `## 未证边界（留给触发）`。

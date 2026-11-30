@@ -1,11 +1,12 @@
-# 决策台账纯路由化：一处事实一个家（D56）
+# Agent Note: 决策台账纯路由化：一处事实一个家（D56）
 
-> 状态：implemented
-> 关联：[D56](../../../docs/decisions.md#d56)；[docs/AGENTS.md](../../../docs/AGENTS.md)；
-> [决策台账](../../../docs/decisions.md)；[judgment-design](../../../_backlog/methods/judgment-design.md)；
-> 跨仓建议来源 = `ai_dsh_company` 的 2026-11-14 deep-research decisions proposal（作者本地材料，吸收结果见本 Note）。
+Status: implemented
 
-## 决定
+## Problem
+
+`docs/decisions.md` 此前同时承担三层职责：现行合同、路由台账与「为什么 / 输掉了什么」的理由。依据列出现 220–260 字的行，整表涨到 32,734 B，撞上「决策台账 20KB 收敛」的触发条件；而理由一旦写进台账，就与各领域 Note 形成双份事实——改一处、另一处漂移。台账还挂着 `0.3.4` 安装横幅，把版本同步也背在身上。若不做纯路由化（每行 ≤100 可见字结论 + ≤120 可见字路由列 + 活载体链接），台账会继续膨胀，机制名检索会落到迁移 Note 而不是该机制的领域家。
+
+## Decision
 
 三层各有一个家，每个事实只住一处：
 
@@ -30,7 +31,7 @@
 - 旧形态：以 `split(' | ')` 切列、`n <= 54` 硬编码；已转为转义感知三列解析与动态 `1..max`，不留兼容分支。
 - 反证：同文件 6 组变异（a–f）逐个红；真台账在旧文本上红（见下）。
 
-## 输掉的方案
+## Alternatives considered
 
 | 方案 | 为什么输 |
 |---|---|
@@ -40,14 +41,20 @@
 | 字节硬顶压到 12KB | 路由链接的相对路径本身占体积（50 余行×平均 3 条路径）；12KB 要靠删 Note 链接才能达成，反而削弱路由。取 16KB，并由单格字数上限控制增长 |
 | 不立 D 号，只改测试 | 规则无法一跳引用；与 D13 / D53–D55 同级立 D56 |
 
-## 实际跑过的验证
+## Verification
 
 - 红：判据与变异矩阵先于台账压缩落地。旧台账（32,734 B）上 `node --test tests/checks/decisions-now.test.mjs` = 1 个真仓用例红（超硬顶、含引用块横幅、末号 55 <56、D2 决定列 329 字、D3 283 字、D4 126 字……），6 组合成变异用例绿（说明判据咬得住）。
 - 绿：台账重写后 约 14.5 KB（32,734 B → 见 `wc -c docs/decisions.md`，压缩约 55%），全部 56 行通过；路由列 / 决定列上限与活载体要求逐行满足。
 - `pnpm verify` 全绿；`pnpm test` 退出 0（含 asset-ledger 重录后对账、layering 禁子进程——台账「已跟踪」以入库边界近似，不调 git）。
 - `entry-chain-probe`（AGENTS.md 被触及时的真模型探针）**未运行**：zsh 下 `dev/env.sh` 解析出的 DSH_HOME 不是开发 home，探针 exit 2；降级为语义自审，不记为 verified。
 
-## 环境状态
+## Consequences
 
 - 未改 `packages/deep-research-pack/` 任何运行态文件（手册、preset、模型可见文本零变化，回放夹具不受影响）。
 - 未改任何 `notes/archived/*` 与 `_backlog/_archived/*` 正文；仅新增已结卡与 `archived-note-pointers.json` 的 D27 指针。
+
+## Related
+
+> 关联：[D56](../../../docs/decisions.md#d56)；[docs/AGENTS.md](../../../docs/AGENTS.md)；
+> [决策台账](../../../docs/decisions.md)；[judgment-design](../../../_backlog/methods/judgment-design.md)；
+> 跨仓建议来源 = `ai_dsh_company` 的 2026-11-14 deep-research decisions proposal（作者本地材料，吸收结果见本 Note）。

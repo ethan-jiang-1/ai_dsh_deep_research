@@ -1,14 +1,14 @@
-# 审查回边超界处置显式化（oss-dr 候选 A2 落地）
+# Agent Note: 审查回边超界处置显式化（oss-dr 候选 A2 落地）
 
-> 状态：implemented
-> 归档：2026-11-10
+Status: implemented
+Archived: 2026-11-10
 
 出处 = [_done/_closed_plans/2026-10-06-oss-dr-lessons.md](../../../_backlog/_archived/settled_issues/2026-10-06-oss-dr-lessons.md)
 候选 A2（用户 ongoing goal 2026-10-06 点名提前激活）；反面参照原文 =
 [_done/_reference/oss-dr-mining/2026-10-06-oss-dr-arch-mining.md](../../../_backlog/_archived/research/oss-dr-mining/2026-10-06-oss-dr-arch-mining.md) §1c
 （gpt-researcher 两条回边有界但超界 fail-open 强 accept）。
 
-## 决定
+## Decision
 
 审查回边（critic FAIL → 修复 → 复审）的"上限 + 超界处置 + 降级记录"三要素显式化，三处同 diff：
 
@@ -33,7 +33,7 @@ draft 双向失同步反复再现，critic 自述"本可省掉第三、四轮"�
 假牙齿（writing-a-gate 第 1 步判据：非固定条件可判，不造门）；上限靠 skill 纪律 + 超界
 升级的人工可见性把守。
 
-## 输掉的方案
+## Alternatives considered
 
 - **机械门禁判复审轮数**：散文事实机械化 = 假门禁（判据会随 journal 写法漂移）；
 - **超界放行带注**（gpt-researcher fail-open 同款）：与 fail-loud 纪律反向——静默放行正是
@@ -45,7 +45,7 @@ draft 双向失同步反复再现，critic 自述"本可省掉第三、四轮"�
   静默纪律）；类推拍板先于标定 = 本 Note 应记的流程教训（floor 教训"先标定后立门"的参数版）；
 - **补研究重入也设机械上限**：重入由用户拍板触发，机制上限 = 代替用户做次序决定。
 
-## 验证
+## Verification
 
 - `pnpm verify` 全绿（含 pack-workspace-fresh 种子重同步后对账）；
 - **真模型档**：`l4-lite-smoke` ALL PASS（四角色 assistant 响应 + scout web_search 工具

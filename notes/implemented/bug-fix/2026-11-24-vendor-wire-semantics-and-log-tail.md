@@ -1,12 +1,15 @@
-# vendor wire 语义与日志尾帧（BUG-431…434）：未知不是失败、同一签名同判、尾部坏不是整份坏
+# Agent Note: vendor wire 语义与日志尾帧（BUG-431…434）：未知不是失败、同一签名同判、尾部坏不是整份坏
 
-> 状态：implemented
->
-> 批索引/证据 = 逐卡 `json fix-evidence`（归档池 `_backlog/_archived/fixed_bugs/`）；
-> 本 Note 记决定理由、输掉的方案、实际验证与未证边界。
-> 前置批 = [2026-11-24 回执/判型/topics 单一正本](./2026-11-24-single-source-receipt-signature-topics.md)。
+Status: implemented
 
-## 决定
+## Problem
+
+四张卡（BUG-431…434）暴露的共性是 wire 语义被想当然：中断被写死成 `'interrupted'`（那是 `turn/end.reason` 的 cause 名，不是 error code），HITL 判型靠 arguments 里的中文「研究类型」正则，终稿族路径用第二套正则，会话日志则把尾部截断当成「整份不可读」。
+这些误判不是显示瑕疵：把「结果未知」渲染成失败会误导重试决策，门① 漏掉结构化 id 卡会在真会话里放过 HITL，日志尾坏被判死会让崩溃现场的挂起状态不可见。
+约束是 vendor 只读、pack 不能 import host 侧包的值（本件住 client 面，会进浏览器 bundle），所以修正只能靠字面量 + 源码漂移锁，以及复用 pack 正本而不是再写一套词法。
+本决定因此逐条按 vendor 的真实 wire 语义收口：中断按 `TOOL_OUTCOME_UNKNOWN` / `TOOL_NOT_STARTED` 判、判型只走 `askKindOf`、终稿族复用 `finalPathOf` 等正本、日志解码分完好 / 尾部截断 / 中间损坏三态。
+
+## Decision
 
 1. **中断语义按 vendor 的真实 wire 码判**（BUG-431）。`cardStateOf` 认
    `TOOL_OUTCOME_UNKNOWN` / `TOOL_NOT_STARTED`（vendor `repair.ts` 的 `openTurnClosers` 合成
@@ -37,7 +40,7 @@
    `readSessionEvents` 暴露 `truncatedTail`（不改 `readable` 语义），`runStateOf` 把它外露；
    `hitl-answer`/门①②③ 因此在前缀事件上照常判 pending。
 
-## 输掉的方案
+## Alternatives considered
 
 - **在 pack 里 `import { TOOL_OUTCOME_UNKNOWN } from '@deepseek-ai/dsh-session'`**：本件是 client 面
   （faces.json），host 侧包的值进浏览器 bundle 有实打实的运行时风险；改为字面量 + 源码漂移锁，
@@ -55,7 +58,7 @@
 - **只按 content-size 判损坏**：截断帧吞掉后续字节后可能刚好解出声明长度；补「载荷必须以换行收尾」
   这条 JSONL 契约才可靠。
 
-## 实际跑过的验证
+## Verification
 
 - **红→绿**（逐卡 `json fix-evidence`）：431 住 `tests/run/shared/tool-card.spec.mjs` + 工具卡渲染
   用例；432/433 住 `tests/run/gates/node-gate-session.spec.mjs`；434 住
@@ -83,3 +86,18 @@
   （run-state 已外露；GUI 文案待真机确认观感）。
 - **`askKindOf` 的结构化 id 集合**固定为 `research_type` / `hitl2_delivery`；新增 HITL 卡型需同时
   扩该函数与本批三处消费点，不在各门禁里另写签名。
+
+## Related
+
+>
+> 批索引/证据 = 逐卡 `json fix-evidence`（归档池 `_backlog/_archived/fixed_bugs/`）；
+> 本 Note 记决定理由、输掉的方案、实际验证与未证边界。
+> 前置批 = [2026-11-24 回执/判型/topics 单一正本](./2026-11-24-single-source-receipt-signature-topics.md)。
+
+## Consequences
+
+- **所得**：中断语义按 vendor 真实 wire 码判（`TOOL_OUTCOME_UNKNOWN` / `TOOL_NOT_STARTED` → `stopped`），两张工具卡渲染「结果未知（可重试）」而不是失败，重试决策不再被误导。
+- **所得**：一个 wire 签名只有一个判型入口——门① 改用 `askKindOf(args) === 'hitl1'`，与门③、观察面同源，英文题面与结构化 id 卡同样覆盖。
+- **所得**：终稿族路径词法复用 pack 正本（`finalPathOf` / `bundleDirOf` / `finalVersionOf` / `readableVersionOf`），只 present 读者版的交付不再被判「present 缺席」。
+- **所得**：日志三态（完好 / 尾部截断 / 中间损坏）分开后，尾部截断的日志 `readable:true` + `truncatedTail:true`，`hitl-answer` 与门①②③ 在前缀事件上照常判 pending。
+- **代价与残余风险**（正本仍住 `## 未证边界`）：中间损坏的判据是启发式（vendor 日志无外部校验和）、`readable` 语义变宽后未逐个审计消费方、浏览器真机未跑（`client-load.entry` 被主机健康预检拒绝），`askKindOf` 的结构化 id 集合固定为两张卡型。

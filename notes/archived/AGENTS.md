@@ -22,7 +22,7 @@
 ## 冻结纪律
 
 - **正文永不修改**：不重排版、不更新事实、不补链接、不删除。
-- 搬移时唯一的机械编辑 = 在 `> 状态：implemented` 行下插一行 `> 归档：<日期>`。
+- 搬移时唯一的机械编辑 = 在 `Status: implemented` 行下插一行 `Archived: <YYYY-MM-DD>`（头部四行 + 该行由 `note-seal` 与 `note-format` 的归档元数据条款把守）。
 - **不检修档案的出链**；活跃文本指向此层的链接在搬移时重定向，或登记为历史指针
   （[checks/archived-note-pointers.json](../../checks/archived-note-pointers.json)）。
   边界：搬移当时因路径变更产生的出链重定向（仅改相对路径、不动任何内容）属于归档变更

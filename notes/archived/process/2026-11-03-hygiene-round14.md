@@ -1,9 +1,9 @@
-# 第 14 轮七维复核：评级与真相复位
+# Agent Note: 第 14 轮七维复核：评级与真相复位
 
-> 状态：implemented
-> 归档：2026-11-10
+Status: implemented
+Archived: 2026-11-10
 
-## 决定
+## Decision
 
 - **评级**：① A−、② B、③ B、④ B、⑤ A−、⑥ B、⑦ B。口径：A− = 无 P1、仅余 P2；B = 仍有会误导 agent 或让反馈失真的 P1。上一轮“七维全 A”不成立。
 - **L0 最小集 = `pnpm verify` + `pnpm test`**（fresh clone 可跑）；`pnpm test:vendor` 与 `pnpm typecheck` 是加跑面——前者 keyless，后者需要 vendor 构建产物。入口文档统一 source-first：fresh clone 首次跑 L0 前先 `source dev/env.sh`，因为 `hooks-active` 门禁要求 pre-commit 已激活。
@@ -28,7 +28,7 @@
 - **第 7 轮 ⑦ 深挖：兼容范围收窄**：`engines.dsh` 原声明 `<0.3.0-0`，但 global `0.2.1-rc.5` 的 `product-boot-smoke` 首屏 StartCard 三项失败（session/workspace 正常）；范围收窄为 `>=0.2.1-rc.2 <=0.2.1-rc.3`。`version-range` / `host-compat` / `presets` 测试钉住 rc.5 被拒；`lifecycle-smoke` 在 rc.5 上 install/display/remove 曾 ALL PASS，但首屏失败 = 不声明支持。`method-library-tool` 显示面加入 lifecycle 断言，rc.2 支持带 ALL PASS。
 - **发布形态定调（用户 2026-11-03）：本地 tarball**：0.3.0 不发布 npm；`_dist/market.json` 改为 staged 空索引（`plugins: []` + staged 文案），手动/README/00-index/65/62 的默认安装入口改为 `file:` tarball；Plugins 页/Discover/npm 是发布后路径。`market-index` 门禁与 `lifecycle-smoke` 改判 staged；`readme-shape` 增 staged/本地 tarball 断言。⑦ 按本地交付形态 = A−；npm 发布是未启用的未来路径，不再是阻塞。
 
-## 输掉的方案
+## Alternatives considered
 
 - **继续维护“七维全 A”**：与实测冲突，下一轮会在错误基线上做决策。
 - **把 L0 扩成四件“均 keyless、秒级”**：typecheck 需要 vendor 构建，fresh clone 跑不了，会把“done”变成两套口径。
@@ -38,7 +38,7 @@
 - **把团队层写进 peerDependencies**：团队层是 profile 里的 bundle，不是本包 import 的 Node peer；写 peer 会误导安装语义。保留 doctor 的 `profile 含团队层` 硬失败 + 手册“完整多角色研究必需”。
 - **env 来源只写 sessionId 不写 workspace**：跨工作区复用 sessionId 不安全（controller 的可复用判定按 cwd）；记录 last-used workspace 才能只在同一工作区复用。
 
-## 实际跑过的验证
+## Verification
 
 - `pnpm verify`：52/52 PASS（含本 Note 与 Phase 0 文档变更后的复跑）。
 - `pnpm test`：1029/1029 PASS；`pnpm test:vendor`：3/3 PASS；`pnpm typecheck`：exit 0。

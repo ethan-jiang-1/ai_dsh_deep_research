@@ -1,12 +1,12 @@
-# RFC：研究交互设计（DSH 界面交互 × 研究生命周期）
+# Agent Note: RFC：研究交互设计（DSH 界面交互 × 研究生命周期）
 
-> 状态：implemented
-> 归档：2026-09-27
+Status: implemented
+Archived: 2026-09-27
 
 归宿：roadmap §队列「研究交互设计」（feature；用户 2026-09-25 点名："我们之所以用 DSH，还有
 一个优点是它有很好的界面交互，适合我们这个项目的界面交互……我们需要啊"）。
 
-## 问题
+## Problem
 
 DSH 的界面交互能力是选它的核心理由之一，但本项目只用了一小条（「研究状态」观察页签）。
 研究生命周期的**交互时刻**——立项问询、中途决策、审阅拍板、交付——从未作为 GUI 体验被
@@ -24,7 +24,7 @@ DSH 的界面交互能力是选它的核心理由之一，但本项目只用了�
 | 观察流 | 「研究状态」页签（已交付：journal 流 + 活标题） | ✓ |
 | 研究语义工具卡 | `tool.call.toolview` 槽（company TeamToolCard 先例） | 无 → S2 |
 
-## 决定
+## Decision
 
 研究生命周期的交互时刻全部落到 DSH **现成交互面**（零自建面板）：HITL1/2 用
 ask_user_question 的结构化选项卡（一次多问 + options + 推荐位），工具卡用 toolview 槽的
@@ -47,7 +47,7 @@ ask_user_question 的结构化选项卡（一次多问 + options + 推荐位）�
   收窄后读）。
 - **S3 文档同步**：手册交互纪律节 + guides/61 HITL1 卡片形态。
 
-## 实际跑过的验证
+## Verification
 
 | 面 | 结果 |
 |---|---|
@@ -74,7 +74,7 @@ ask_user_question 的结构化选项卡（一次多问 + options + 推荐位）�
 - **S3 验证收口**：真模型档一次 ask 卡实测（脚本代理答题并标注"代理模拟"）；client-hitl-smoke
   的浏览器观察点若随侧栏语义破解则升级为断言；真人 HITL 的最终体验验收归「研究类型覆盖」。
 
-## 输掉的方案
+## Alternatives considered
 
 - **自建审批/问询面板**：否决——`user-questions` 面板与问题卡是现成的（plugins not loop
   changes；自建即重复 DSH 载体）；

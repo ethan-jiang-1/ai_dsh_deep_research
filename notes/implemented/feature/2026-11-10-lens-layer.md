@@ -1,8 +1,12 @@
-> 状态：implemented
+# Agent Note: 研究视角层（lens）落成 pack 数据层
 
-# 研究视角层（lens）落成 pack 数据层
+Status: implemented
 
-## 决定
+## Problem
+
+「同一道题从哪些证据面挖」此前没有承载物：方法预设管 run 级立场与报告骨架，管不到面级来源/验证/高限/盲区；按视角加 persona 会绑工具面与编制，加第五个研究角色会推翻 D2 角色清单，把 lens 塞进 plan schema 又会牵动 `plan-index` / `plan-graph` / 门禁 / 驾驶舱连锁。全套注入 manual 则是每次会话常驻 token 税（8 条 × 25–40 行）。没有一层独立的数据层，视角要么被当成角色，要么根本不被记录、覆盖缺口无从发现——pilot 里 critic 正是靠覆盖表才抓出「综合阶段越界使用未声明面」的 C1。本决定把 lens 做成可选、可配对、可检查覆盖的数据层（D43）：九字段、八个出厂视角、HITL1 默认集与 review 的 `topic × lens` 覆盖表。
+
+## Decision
 
 把「同一道题从哪些证据面挖」做成可选、可配对、可检查覆盖的**数据层**（D43）：
 
@@ -27,7 +31,7 @@
   面级来源/验证/高限/盲区；冲突时用户 > 方法预设 > lens。method-library 保持四字段，**不做
   lens 同名覆盖**；单场自定义面写 `topics.md` 的 `custom:<名>`，不建第二目录。
 
-## 输掉的方案
+## Alternatives considered
 
 完整备选与否决（八个）住在 [issue §方案与取舍](../../../_backlog/_archived/settled_issues/2026-11-10-lens-layer.md)；
 最相关的否决：
@@ -43,7 +47,7 @@
 - **≥N 源/域当覆盖**：可打卡注水；STORM 的 99.83→54.36 是结果不是判据。
 - **直接替换五种方法预设**：公共行为变更太大；先并存、按证据再合并。
 
-## 实际跑过的验证
+## Verification
 
 **目录与回归**
 
@@ -103,3 +107,10 @@
 **环境状态**：pack 源 + `tests/pack/lenses.spec.mjs` + analyst fixture/snapshot 身份 +
 `dev/research.overlay.yml` + D43/AGENTS/pack README/design30 同变更；run 通道镜像已重建
 （`release.entry` 安装域绿）；pilot bundle 在 `research-workspace/` 根，报告未交付。
+
+## Consequences
+
+- **代价 = 新增一层数据与契约**：八条出厂 lens 的九字段、evidence frontmatter 的单值 `lens`、findings 的 `lenses` / `lens_gaps`、review 的 `topic × lens` 覆盖表都要人写；换来的是覆盖缺口可见（静默空格 = MAJOR + readiness FAIL），且 lens 不绑工具面/编制/硬隔离。
+- **代价 = v1 不加机械覆盖门**：覆盖是语义判断，机械只能查表在场、查不出「面真的挖过」；换来的是不在 v1 把语义判断伪装成可机械判定，薄处由 critic 用覆盖表抓（pilot 已抓出 C1）。
+- **代价 = 选择与记账多一层**：HITL1 按题型给默认集（默认 2、上限 4，P1 可单 `official`），计划确认卡默认不写、偏离才写一个短词；换来的是完整集落 `question.md` 与 `topics.md`，per-topic 子集与 cells ≤12 有出处，不靠人记。
+- **残留风险**：workflow/subagent 通道未单跑，读不到文件时的内联 fallback 只在合同里、未实测；200 字计划卡与追加视角是真实预算冲突（pilot 卡 193 字且偏离未上卡）；驾驶舱覆盖矩阵未接，v1 覆盖表仍由 critic/Lead 手填；方法预设与 lens 的合并没有做——详见 `## 残余风险与后续` 与文末环境状态。

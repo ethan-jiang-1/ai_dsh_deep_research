@@ -1,7 +1,7 @@
-# run 操作面自诊断（谓词化状态判定 + 盯场件转正）——已交付
+# Agent Note: run 操作面自诊断（谓词化状态判定 + 盯场件转正）——已交付
 
-> 状态：implemented
-> 归档：2026-11-10
+Status: implemented
+Archived: 2026-11-10
 
 > 历史注记（2026-10-30）：D28 修订后，`bundleStateOf` / `runStateOf` 只把位置用于**发现**，
 > 状态从内容判；原文“位置=状态”是 2026-09-27 当时的语义。现行状态模型见
@@ -11,7 +11,7 @@
 基本要求，别拽着人**。立案证据 = 同日真人档收尾（第 12 场代理模拟 run）操作实录的三次真故障，
 全部由代理自诊断闭环、零拽人。
 
-## 决定
+## Decision
 
 1. **`scripts/lib/run-state.mjs`——盘侧状态谓词模块**（操作面状态判定的唯一实现家）：
    - `readSessionEvents`：zstd 多帧日志读取器（.jsonl 直读分支供夹具/测试，测试路径零子进程）；
@@ -36,7 +36,7 @@
 5. pin-agreement 录制夹具豁免扩 `tests/fixtures/run-state/`（snapshot- 先例同由：录制会话数据
    里的版本字样是实录不是钉声明——本次 pre-commit 咬住 lead 的 grep 研究参数即红证）。
 
-## 输掉的方案
+## Alternatives considered
 
 - **grep 字符串判定**：形状盲 + 假阳性实录，弃；
 - **拽人调试**：违背研发宪章（自主优先，REVIEW 最后手段），用户指令明示，弃；
@@ -58,7 +58,7 @@
 - 立案实录的三故障全部被本交付覆盖：grep 假阳性 → 谓词 + 前置自拒；--session 空串 → 缺省
   语义；watcher 路径错 → 转正件带用法自检（exit 2 fail-loud）。
 
-## 环境状态
+## Consequences
 
 - watch-run 与 hitl-answer 均需 `node --import tsx/esm`（import pack .ts 谓词源）；
 - 谓词测试走 .jsonl 直读分支（layering：测试路径零子进程）；zstd 分支由操作侧实战覆盖；

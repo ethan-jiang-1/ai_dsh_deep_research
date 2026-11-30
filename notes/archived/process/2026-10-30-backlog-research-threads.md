@@ -1,7 +1,7 @@
-# backlog research：以研究题（名头）为单位，题名页承载消费者与产出的卡
+# Agent Note: backlog research：以研究题（名头）为单位，题名页承载消费者与产出的卡
 
-> 状态：implemented
-> 归档：2026-11-10
+Status: implemented
+Archived: 2026-11-10
 
 > 历史注记：2026-11-02 起研究题名页加阶段 `status`（调研中/已定性），材料仍不设 status；位置仍表达活跃/归档——见 [backlog 五段流水线](./2026-11-02-backlog-pipeline.md)。
 
@@ -10,7 +10,7 @@
 > 规则正文 = [_backlog/research/README.md](../../../_backlog/research/README.md) 与
 > [_backlog/_archived/research/README.md](../../../_backlog/_archived/research/README.md)；本篇只记为什么。
 
-## 决定
+## Decision
 
 1. **单位 = 研究题（名头）**：一个研究题 = 一个目录 `<slug>/` + 一张题名页 `README.md`；活跃在
    `_backlog/research/`，归档在 `_backlog/_archived/research/`；归档时整目录 `git mv`，slug 不变。
@@ -26,7 +26,7 @@
 5. **迁移存量**：14 个平铺文件并成 9 个题名目录；11 个既有目录补题名页（含原 `oss-dr-mining`
    题名页漏记的 `2026-10-06-oss-dr-followups.md`）。归档索引从 60+ 行逐文件表改为 20 行题名表。
 
-## 输掉的方案
+## Alternatives considered
 
 - **只在索引里加「名头」列 / 题头，不建题名目录**：回溯时仍要在 60+ 行里找；研究 → 卡的链仍散在
   多个文件行；归档搬迁仍按文件决策。名头会退化成表格里的一列文字。
@@ -41,7 +41,7 @@
 - **归档时拆开材料、只搬被引用的文件**：会让一个研究题跨活跃 / 归档两处，题名页的「材料清单」出现
   两个家；整目录搬迁才能保住 slug 与研究题身份。
 
-## 实际跑过的验证
+## Verification
 
 - **真树红→绿**：改门禁后先在真树跑 `pnpm verify`——`backlog-liveness` 报 28 处（14 个平铺文件 +
   10 个缺题名页目录 + `oss-dr-mining` 缺三行 / 缺 followups）；完成迁移与题名页后 `pnpm verify` 全绿。
@@ -54,7 +54,7 @@
 - **人工抽链**：`2026-10-29-method-library-workbench-redesign.md` → `method-library-cocreation/README.md`
   → 9 篇材料与 `ux/`；`2026-10-11-executive-research-ux/README.md` → 三张产出的卡；两者反向链均在场。
 
-## 环境状态
+## Consequences
 
 无运行态变化；只有 `_backlog/` 研究与归档结构、`backlog-liveness` 门禁、测试案例与入口文档的改动。
 取代检查：现有 backlog 方法 Note（2026-10-09 吸收 / 2026-10-24 notes seam）未拥有「研究题归档单位」

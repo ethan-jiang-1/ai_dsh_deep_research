@@ -1,7 +1,7 @@
-# 基石降噪清扫（用户 steer，非队列条目）
+# Agent Note: 基石降噪清扫（用户 steer，非队列条目）
 
-> 状态：implemented
-> 归档：2026-11-10
+Status: implemented
+Archived: 2026-11-10
 
 > 指令边界：只扫基础层——应用内容（proposed/ 全部 RFC、roadmap 队列条目、run 通道、
 > research-workspace）一律不动；过期/过时/无意义可丢弃的尽量丢弃，信噪比优先。
@@ -65,7 +65,7 @@ kickoff-chip.md（run-mechanics RFC 暂停点的活引用）、pre-commit-test.o
 | evaluation §0 血缘与权威表 | 合同的权威锚；AGENTS 纪律表自称首版子集（将整表替换），合同层不能依赖临时子集 |
 | roadmap 队列/搁置池/proposed RFC | 用户指令明确不动（应用层） |
 
-## 输掉的方案
+## Alternatives considered
 
 - **secrets-untracked 扩"dev/smoke-workspace tracked 集合 = {.gitkeep}"专规**：本轮
   实证 tap 全部从未被 tracked（首查误读 glob 全量输出为 git ls-files，git rm 的
@@ -76,7 +76,7 @@ kickoff-chip.md（run-mechanics RFC 暂停点的活引用）、pre-commit-test.o
 - **进一步压缩 evaluation/00-index**：合同按需密度已到（负面判据/台账/待定表各承载
   不同职责），再压 = 伤信号。
 
-## 实际跑过的验证
+## Verification
 
 - 基线（改动前）：verify 13 门禁 + 20 tests 绿；
 - 欠账清偿红绿（guides/60 §6，注入→红→还原→绿，全部亲跑）：四形态各红一次（见
@@ -84,7 +84,7 @@ kickoff-chip.md（run-mechanics RFC 暂停点的活引用）、pre-commit-test.o
 - A（amend 修残留计数笔误 22→31）/B 两 commit 均经 pre-commit 钩子把关；
 - 最终提交前：verify 13 门禁 + 20 tests 全绿亲跑。
 
-## 环境状态
+## Consequences
 
 - 纯 docs/门禁/残留物层，未动 preset 与包内容 → 不触发 L1/L2/L3 加跑；
 - 本轮改动面不含 AGENTS.md 与 guides/60 → 入口链探针按节奏未跑（guides/60 §4），

@@ -1,22 +1,14 @@
-# 研究配置页签（管理中继面）——偏好库的只读投影与指令中继
+# Agent Note: 研究配置页签（管理中继面）——偏好库的只读投影与指令中继
 
-> 状态：implemented
+Status: implemented
 
-> 历史注记（2026-10-30）：2026-10-21 起管理块迁入主界面「方法库」tab，右栏只留摘要面
-> （本次研究 + 换一条 + 方法库入口）；2026-10-28/29 起方法库写入扩为 Method Editor 经窄 host 工具。
-> 本文的「四区面板 + 写路径唯一 = Lead」是 2026-10-12/10-18 快照；现行构成见
-> [design/40 §2.6–2.7](../../../docs/contracts/client-ui.md)。
+## Problem
 
-出处 = [长期管理卡](../../../_backlog/_archived/settled_issues/2026-10-12-research-method-profile-management.md) 期 1
-（用户 2026-10-12 拍板「做期 1：显示 + 一键指令」）；架构依据 = 00-index **D25**（D7/D18 有界
-扩展）；详细 UX 推敲（Modal 详情 / 分区编辑 / 四字段库格式）= [1.5 卡](../../../_backlog/_archived/settled_issues/2026-10-12-research-preference-detail-ux.md)
-（**同一变更一并交付**：四字段格式 + Modal 详情/分区编辑/基于内置新建）；驾驶舱构成正本 = [design/40](../../../docs/contracts/client-ui.md)；
-同族先例 = [驾驶舱 home Note](../../archived/process/2026-09-28-cockpit-home.md)。
+偏好库此前只存在于工作区 `method-library.md` 与 lead 的 research-brief skill 预设表里，用户在面板上既看不到内置偏好，也没有「用于本次 / 设为默认 / 编辑 / 删除」的入口。若让面板直写库文件，写路径就移出 agent——变更不再模型可见、不留会话日志、与 run 事实分裂；而不做这件事，用户只能自己去读 `method-library.md` 并手写指令。卡面还曾取 `sections.source`（信息源策略句），专门写给用户的那句短话只进模型面、面板从不显示。用户 2026-10-12 拍板「做期 1：显示 + 一键指令」，边界限定在 D7/D18 的显示与指令生成之内。
 
-## 决定
+## Decision
 > 2026-10-18 扩展：内置偏好扩为五条（+ 时间线与信号），本 Note 正文的「四偏好/四条」是当时快照；
 > 现行以 [研究配置面板显式化](./2026-10-18-research-config-explicitness.md) 为准。
-
 
 1. **右栏新增「研究配置」页签**（与「研究状态」并列，同槽第二 key）——内置四偏好只读 +
    「我的偏好库」实时投影（读工作区 `method-library.md`，与磁盘对账）+ 管理操作（用于本次 /
@@ -38,7 +30,7 @@
 6. **边界显性化**：本变更只在 D7/D18 内加「显示 + 指令生成」；**期 2（面板直写库文件 /
    Settings 持久化）未拍板**，动工前需独立方案评审 + 用户再次拍板。
 
-## 输掉的方案
+## Alternatives considered
 
 - **面板直写 `method-library.md`（期 2 路径）**：写路径移出 agent → 变更不再模型可见、不留
   会话日志、与 run 事实分裂；且需 D7/D18 再扩边 + 独立评审——不在期 1 授权内；
@@ -49,7 +41,7 @@
 - **在面板内把四预设文本当正本复制**：preference 内容唯一家 = skill 预设表，面板只投影
   （否则改名/增删漂移）；同理**不做** GUI 拖拽排序 / 导入导出 / 跨设备（超期 1 范围）。
 
-## 实际跑过的验证
+## Verification
 
 - **vendor 契约核对（verify the world）**：读 `vendor/dsh` 契约确证新调用形状与
   `SessionPromptRequest`（`{requestId, sessionId, mode:'queue'|'steer', content}`）一致、
@@ -89,7 +81,7 @@
   两向注入反证各看红一次（改 skill 该列 / 改客户端该字段）→ 还原绿；客户端重建 +
   `client-load.entry` **ALL PASS**（内置四条在场、详情四分区在场）；L0 全绿（475/475）。
 
-## 环境状态
+## Consequences
 
 `lib/`（`client.js` 等）是 gitignored 构建产物——**必须 `pnpm build` 后浏览器冒烟才测到真代码**
 （本轮 `src` 新于 `lib` 时先重建，否则冒烟测的是旧产物 = 静默假绿）。
@@ -107,3 +99,16 @@
   **2026-10-18 更新**：该漂移面已被锁——四分区/名称/一句话三方对钉之外，显示标签、推荐映射、
   六条底线、两个入口逐字、领域示范四字段全部纳入同钉，冒烟内置名单改为从 skill 表解析派生；
   见 [研究配置面板显式化 Note](./2026-10-18-research-config-explicitness.md)。
+
+## Related
+
+> 历史注记（2026-10-30）：2026-10-21 起管理块迁入主界面「方法库」tab，右栏只留摘要面
+> （本次研究 + 换一条 + 方法库入口）；2026-10-28/29 起方法库写入扩为 Method Editor 经窄 host 工具。
+> 本文的「四区面板 + 写路径唯一 = Lead」是 2026-10-12/10-18 快照；现行构成见
+> [design/40 §2.6–2.7](../../../docs/contracts/client-ui.md)。
+
+出处 = [长期管理卡](../../../_backlog/_archived/settled_issues/2026-10-12-research-method-profile-management.md) 期 1
+（用户 2026-10-12 拍板「做期 1：显示 + 一键指令」）；架构依据 = 00-index **D25**（D7/D18 有界
+扩展）；详细 UX 推敲（Modal 详情 / 分区编辑 / 四字段库格式）= [1.5 卡](../../../_backlog/_archived/settled_issues/2026-10-12-research-preference-detail-ux.md)
+（**同一变更一并交付**：四字段格式 + Modal 详情/分区编辑/基于内置新建）；驾驶舱构成正本 = [design/40](../../../docs/contracts/client-ui.md)；
+同族先例 = [驾驶舱 home Note](../../archived/process/2026-09-28-cockpit-home.md)。

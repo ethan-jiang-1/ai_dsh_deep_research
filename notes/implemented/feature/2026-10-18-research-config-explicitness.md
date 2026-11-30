@@ -1,21 +1,12 @@
-# 研究配置面板显式化（子卡①）与打法清单/映射（子卡②）——四区结构、五态如实、回执三态、同钉面扩张
+# Agent Note: 研究配置面板显式化（子卡①）与打法清单/映射（子卡②）——四区结构、五态如实、回执三态、同钉面扩张
 
-> 状态：implemented
+Status: implemented
 
-> 历史注记（2026-10-30）：四区管理块已于 2026-10-21 迁入主界面「方法库」tab（右栏只留摘要）；
-> 五态、回执三态、同钉面仍是现行判据。现行构成见
-> [design/40 §2.6–2.7](../../../docs/contracts/client-ui.md)。
+## Problem
 
-出处 = [研究配置总卡](../../../_backlog/_archived/settled_issues/2026-10-18-research-method-config-ux.md) +
-[子卡① 面板显式化](../../../_backlog/_archived/settled_issues/2026-10-18-research-config-panel-explicitness.md) +
-[子卡② 打法清单与判型映射](../../../_backlog/_archived/settled_issues/2026-10-18-research-method-preset-mapping.md)（2026-10-18
-用户拍板：R8 取"看与改为主"、R3a P8 直接改、R3b P6 先 run 级覆写、R6 领域示范取投研向先核实、
-标签向库格式统一、U16 映射表住 research-brief skill）。前身（期 1 + 1.5）=
-[研究配置页签 Note](./2026-10-12-research-config-tab.md)（本 Note **扩展**它：D25「面板不直写文件」
-不变）。构成正本 = [design/40 §2](../../../docs/contracts/client-ui.md)；核实材料 =
-[外部先例与分行业草案](../../../_backlog/_archived/research/method-config-ux/2026-10-18-method-config-ux-external.md)。
+研究配置面板此前缺少「看与改」的主职责与四区结构：卡片只做「用这条」，用户原始质疑「这条具体怎么干活／改了生效没有」无法回答；判不了的状态容易回落成默认打法名，回执只有「已发送」而没有落盘对账。若继续把面板做成一次性动作面，看/改更难找，用户也仍分不清「Lead 已回话」和「改动已落盘」。本决定把面板主职责定为看与改、四区结构、五态如实与回执三态各自独立的信号源。
 
-## 决定
+## Decision
 
 1. **面板主职责 = 「看与改」**（R8）：卡片点击进详情（看它怎么干活／改它），「选」只留明确入口
    （⋯ 菜单与详情底部的「用于本次研究」、无 run 时置顶区的指路）。理由：用户原始质疑是
@@ -43,7 +34,7 @@
    critic 的方法审查行（新增内置打法须同 diff 补一行）；冒烟的内置名单**从 skill 表解析派生**
    （删掉第四份手写副本）。
 
-## 输掉的方案
+## Alternatives considered
 
 - **面板"选为主"**（卡片常驻「用这条」）：把面板变成一次性动作面，看/改更难找（R8 的另一侧）；
 - **库格式向面板靠**（改 skill 的库格式与 lib 解析前缀）：存量库条目读不出来，要迁移且伤数据；
@@ -59,7 +50,7 @@
 - **P6「证伪优先」本轮进内置**：四字段是未经模型验证的 prompt 文本，且 P5/P6/P7 共享同一条
   override——留 run 级覆写 ＋ A/B 后再定（其逐字文案留在子卡②）。
 
-## 实际跑过的验证
+## Verification
 
 - **L0**：`pnpm verify` 全绿；`pnpm test` **514/514**（新增 `method-of-question` 10 例、
   `receipt-fold` 7 例、显示名一致性、推荐映射/六条底线/两入口同钉、领域示范同钉）；
@@ -111,9 +102,24 @@
   （`drt_ai-coding-sec-practices` 停在 HITL2）占用，重启会终局化其挂起回合，故未重启也未跑；
   子卡② 的关闭条件之一（A/B 记录）因此未达。
 
-## 环境状态
+## Consequences
 
 - **通道持旧文本**：3083 的 run 通道缓存 boot 时的 skill 文本，本轮的模型面改动对新会话才生效——
   跑 A/B 或真实 run 前须重启通道，勿拿旧进程验新文案；
 - 面板改动需 `packages/deep-research-pack` 重建（`lib/client.js` 是构建产物），否则冒烟与真 GUI
   测的都是旧半。
+
+## Related
+
+> 历史注记（2026-10-30）：四区管理块已于 2026-10-21 迁入主界面「方法库」tab（右栏只留摘要）；
+> 五态、回执三态、同钉面仍是现行判据。现行构成见
+> [design/40 §2.6–2.7](../../../docs/contracts/client-ui.md)。
+
+出处 = [研究配置总卡](../../../_backlog/_archived/settled_issues/2026-10-18-research-method-config-ux.md) +
+[子卡① 面板显式化](../../../_backlog/_archived/settled_issues/2026-10-18-research-config-panel-explicitness.md) +
+[子卡② 打法清单与判型映射](../../../_backlog/_archived/settled_issues/2026-10-18-research-method-preset-mapping.md)（2026-10-18
+用户拍板：R8 取"看与改为主"、R3a P8 直接改、R3b P6 先 run 级覆写、R6 领域示范取投研向先核实、
+标签向库格式统一、U16 映射表住 research-brief skill）。前身（期 1 + 1.5）=
+[研究配置页签 Note](./2026-10-12-research-config-tab.md)（本 Note **扩展**它：D25「面板不直写文件」
+不变）。构成正本 = [design/40 §2](../../../docs/contracts/client-ui.md)；核实材料 =
+[外部先例与分行业草案](../../../_backlog/_archived/research/method-config-ux/2026-10-18-method-config-ux-external.md)。

@@ -1,13 +1,13 @@
-# 第三场 run（快速事实核查）+ 证据契约收紧的首个执行场检验
+# Agent Note: 第三场 run（快速事实核查）+ 证据契约收紧的首个执行场检验
 
-> 状态：implemented
-> 归档：2026-09-27
+Status: implemented
+Archived: 2026-09-27
 
 来源：用户 2026-09-26 拍板组合「一A + 二A + 三A」——①证据契约四条全收；②契约落地后跑第三型
 （快速事实核查，HITL1 三型里唯一未实战的一型，兼验最薄路径）；③scout 方法论等三场数据齐再定。
 本 Note 记录前两件的交付与检验结论（第③件的建议见文末，提交用户拍板）。
 
-## 决定
+## Decision
 
 ### 一、证据契约收紧（判据正本 = 研究手册 §证据文件契约，analyst skill 同步）
 
@@ -65,14 +65,14 @@ deepseek-v4-pro / 模型版本 …"每格一行）——第 3 条被遵守；引
    只查数字转写与出处）——留给下一场真人档或用户拍板。
 2. lead 的日期漂移依旧（写 2026-10-05，系统日期 2026-09-26），不改写交付物，如实记档。
 
-## 输掉的方案
+## Alternatives considered
 
 - **给 quick_factual 强制组 critic**：本轮否决——薄路径的价值就在"不装轮子"；先观察机械审计
   是否足够（本场结论：足够，0 CRITICAL + 2 MAJOR 零星），证据不足时不加编制。
 - **把三场 run bundle 入库当检验证据**：否决——运行区契约是盘上（D17），证据数字记进本 Note。
 - **顺手改 scout 方法论**：否决——用户拍板"等三场数据"，本轮只出建议不擅改 preset。
 
-## 实际跑过的验证
+## Verification
 
 - L0：`node scripts/verify.mjs` 全绿（31 门禁）；`pnpm test` 56/56；
 - L1 真挂载：`DSH_SMOKE_REAL=1 node scripts/preset-smoke.mjs` **ALL PASS**（4 preset）；
@@ -82,7 +82,7 @@ deepseek-v4-pro / 模型版本 …"每格一行）——第 3 条被遵守；引
   final 链 45/45 · CRITICAL 0；
 - 判据④：新 lead 会话只凭 bundle 答出四问 + 发现 v1.md 过期状态字段。
 
-## 环境状态
+## Consequences
 
 - 三个已交付 bundle 在 `research-workspace/`（运行区）：`drt_cn-llm-deep-research`（claim_verification）·
   `drt_cn-llm-infra`（exploratory_map）· `drt_deepseek-api-pricing`（quick_factual）——

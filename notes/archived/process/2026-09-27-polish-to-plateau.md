@@ -1,7 +1,7 @@
-# 八场 run 打磨至平台期：契约收紧 → 规模期修复 → 门禁机制定稿（验收包裹）
+# Agent Note: 八场 run 打磨至平台期：契约收紧 → 规模期修复 → 门禁机制定稿（验收包裹）
 
-> 状态：implemented
-> 归档：2026-11-10
+Status: implemented
+Archived: 2026-11-10
 
 > 历史注记（2026-10-30）：2026-09-27 八场 run 平台期复盘；后续 run 形态与交付判据见
 > [guides/61](../../../docs/guides/61-run-playbook.md)、[guides/65](../../../docs/guides/65-run-forms.md)；
@@ -11,7 +11,7 @@
 再往下很难做，再借助我看一看"。本 Note 是那个"看一看"的包裹：八场 run 的总表、修掉了什么、
 平台期判定的依据与残余限制、只剩你能做的事。
 
-## 决定
+## Decision
 
 八场 run 全部交付（四深度 + 四快核），以同一审计逐场实测驱动契约收紧与机制修复，直至连续深度 run 全绿且无新缺陷类别——**宣布平台期**。总表：
 
@@ -96,14 +96,14 @@ final 位置正确、链 201/201、CRITICAL 0，仅 source_url 残留 2 张（**
    每条关键结论可点回 evidence；
 3. 想看过程：八个仪表盘在 `runtime/smoke-workspace/dashboard-drt_*.html`。
 
-## 实际跑过的验证
+## Verification
 
 - 工作树干净，**L0 全绿（31 门禁）**、**tests 58/58**、**L1 / L4-lite ALL PASS**——均在最后一轮
   pack 改动之后实跑（命令与档位见 [guides/60 §2](../../../docs/guides/60-dev-loop.md)）；
 - 八场 run 的逐场实测结论 = 本文件 §平台期判定（第七场 57 卡：日期 0 错、链 201/201、CRITICAL 0；
   第八场全部为 0）；会话内审计的边界（第八场实测否决）= 本文件 §输掉的方案 第 4 条。
 
-## 环境状态
+## Consequences
 
 - run 通道 3081（当时端口；token 在 `runtime/smoke-workspace/web.log`，8h 保险丝）；八场 bundle 全在盘上；
 - 「真人档验收」当时是队列条目（队列已由 D20 退役）；它的四项判据里，机械可断言部分已由八场间接覆盖，剩下的

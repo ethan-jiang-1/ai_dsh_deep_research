@@ -1,12 +1,12 @@
-# 部署工程：pack 自包含 + 部署工具 + 信息架构定案
+# Agent Note: 部署工程：pack 自包含 + 部署工具 + 信息架构定案
 
-> 状态：implemented
-> 归档：2026-11-10
+Status: implemented
+Archived: 2026-11-10
 
 > 部分取代：[部署真伪与工作区隔离](../../implemented/process/2026-10-26-deploy-truth-and-isolation.md)（preflight 的 peer 解析锚改为 DSH 安装本体）。
 > 历史注记：第 1/2 条的 workspace 种子与 `sync-pack-workspace`、第 3 条 scaffold/preflight 已由 [D40](../../../docs/decisions.md#d40) 删除（内容改由 `content/` 注入，无种子、无自定义安装器）；现行 = [D40](../../../docs/decisions.md#d40) + [guides/65](../../../docs/guides/65-run-forms.md)。
 
-## 决定
+## Decision
 
 插件"做完"不等于"能装"。本变更把交付面补齐，并把部署知识按三层分家写进各自的 home：
 
@@ -42,7 +42,7 @@
 - 上游权威 = `vendor/dsh/docs/user/develop/basic/publish.md`（bundle 是分发单位、profile 是
   启动环境、二者互斥）——guides/62 词汇表与部署节都指它，不自造同义词。
 
-## 验证
+## Verification
 
 | 面 | 结果 |
 |---|---|
@@ -51,7 +51,7 @@
 | scaffold | `--dry-run` 预演正确（7 文件 + 团队层命令，不落盘） |
 | L2 | `release-smoke` ALL PASS（新发布集真装一次） |
 
-## 输掉的方案
+## Alternatives considered
 
 - **手册做成 skill**：否决——它是跨角色共享纪律，skills 按角色硬隔离（要复制四份，且
   "手册是会话 cwd 内容"这一 DSH 语义被绕过）；

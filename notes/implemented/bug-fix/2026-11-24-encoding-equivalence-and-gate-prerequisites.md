@@ -1,12 +1,15 @@
-# 编码等价与门禁判据前提（BUG-412…423）：同一文本的等价书写必须同判、判据前提为空必须红
+# Agent Note: 编码等价与门禁判据前提（BUG-412…423）：同一文本的等价书写必须同判、判据前提为空必须红
 
-> 状态：implemented
->
-> 批索引/证据 = 逐卡 `json fix-evidence`（归档池 `_backlog/_archived/fixed_bugs/`）；
-> 本 Note 记决定理由、输掉的方案、实际验证与未证边界。
-> 前置批 = [2026-11-24 门禁 CLI 解析与会话本地瞬态](./2026-11-24-gate-cli-parsing-and-session-local-state.md)。
+Status: implemented
 
-## 决定
+## Problem
+
+同一份契约文本换一种等价书写就会被判成两回事：CRLF 的行尾 `\r` 让任何以 `$` 收尾的逐行正则失配，UTF-8 BOM 让 `^##` / `^---` 整条失配，而各处解析器各自 `split('\n')`。
+第二类缺陷更隐蔽——判据前提为空时门禁会静默放行：`scope_role` 缺失让覆盖门变成 0/0 空门，`gap: supported` 却零支撑证据，plan 节点表缺 `deps` / `parent` 列被当成「全列皆空」。
+这些不是显示误差：假红会让人去改本来正确的工件，假绿会让「图无环 / 无悬空」的结论与验证过的事不一致。
+约束是修在唯一入口而不是各消费方（解析器还被门禁核、驾驶舱与测试直调），且旧 bundle 由断代 / 在场级判据分流、不回扫历史归档；本决定因此统一 `linesOf` / `stripBom` 与 JSON 的 BOM 剥离，并把三条空前提判据改成 RED。
+
+## Decision
 
 1. **契约文本的行切分只有一个正本**（BUG-412/413/414/417/420）。pack
    `src/lib/shared/text-fold.ts` 新增 `stripBom(text)` 与 `linesOf(text)`：先剥 UTF-8 BOM，再按
@@ -44,7 +47,7 @@
    已耗时塞进 `legBudget`，API 腿被重复扣一个 `localTimeout`——本地越慢，回退预算越少，正是
    回退最该救的场景。
 
-## 输掉的方案
+## Alternatives considered
 
 - **给每个失配正则补 `m` 旗标**：治不了根因——逐行循环里 `m` 不改变「行尾带 `\r` 时 `$` 不匹配」
   的事实；`linesOf` 是唯一能同时覆盖 `$`、`^` 与 BOM 的入口。
@@ -59,7 +62,7 @@
 - **在 `runtime-clean` 保留 UTC 切片并把它算作「机器时间戳」**：清理清单是给人看的（「清理哪些
   日期之前的产物」），凌晨窗口差一天会让人算错；机器比较用的 `cutoff` 仍保持 UTC ISO。
 
-## 实际跑过的验证
+## Verification
 
 - **红→绿**（逐卡 `json fix-evidence`）：编码批 412/413/414/415/417/420 共用矩阵守卫
   `tests/run/gates/text-encoding-equivalence.spec.mjs`（LF / CRLF / BOM / BOM+CRLF 四变体，
@@ -83,3 +86,18 @@
   契约文本里未见过；若出现需扩 `linesOf` 并补矩阵变体，不要在 gate 里特判。
 - **`scope_role` 必填只对「topics.md 在场」生效**：旧 bundle（契约前自由体）由断代/在场级判据
   分流，本批未回扫历史归档；真复跑旧场时若 RED，先看断代而不是改字段。
+
+## Related
+
+>
+> 批索引/证据 = 逐卡 `json fix-evidence`（归档池 `_backlog/_archived/fixed_bugs/`）；
+> 本 Note 记决定理由、输掉的方案、实际验证与未证边界。
+> 前置批 = [2026-11-24 门禁 CLI 解析与会话本地瞬态](./2026-11-24-gate-cli-parsing-and-session-local-state.md)。
+
+## Consequences
+
+- **所得**：行切分只有一个正本（`stripBom` + `linesOf`：先剥 BOM，再按 `\r\n|\r|\n` 切、行内不留 `\r`），所有吃 run 工件的逐行解析器改用它，CRLF / BOM 的等价书写与 LF 同判。
+- **所得**：BOM 在解析入口剥离（`splitFrontmatter` 自剥、`foldLibrary` 走 `linesOf`、JSON 工件同办），不再由各消费方补——顺带把「编码差异被报成声明非法 / 回执损坏」的错误提示方向纠正过来。
+- **所得**：判据前提为空必须红——`scope_role` 缺失 = RED、`gap: supported` 零证据 = RED、plan 缺 `deps` / `parent` 列 = RED，门的结论不再建立在空集上。
+- **代价**：这是一次跨解析器的批量替换（findings-core / node-gate-run-gates / evidence-audit-core / plan-gate / library-fold 等），语义变更还要随同 diff 改断言（`library-fold.spec` 的 `## x\r- …` 从「不产生条目」改为「产生 1 条」）。
+- **残余风险**（正本仍住 `## 未证边界`）：`linesOf` 的换行闭集只有 LF/CRLF/CR（U+2028 / U+2029 不在内）；`scope_role` 必填只对 `topics.md` 在场生效；浏览器真机未跑（`client-load.entry` 被主机健康预检拒绝，load/cpu 2.92 > 1.5）。

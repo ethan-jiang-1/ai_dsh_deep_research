@@ -1,13 +1,13 @@
-# 马拉松二号复盘：证据可靠性 + 研究交互 + 观察面补全（2026-09-25）
+# Agent Note: 马拉松二号复盘：证据可靠性 + 研究交互 + 观察面补全（2026-09-25）
 
-> 状态：implemented
-> 归档：2026-09-27
+Status: implemented
+Archived: 2026-09-27
 
 归宿：goal「静默自主长程马拉松二号」复盘；三个队列条目各自毕业 Note 在案
 （[evidence-reliability](../feature/2026-09-25-evidence-reliability.md) · [research-interaction](../feature/2026-09-25-research-interaction.md) ·
 [observability-completion](../feature/2026-09-25-observability-completion.md)）——本 Note 只做马拉松级汇总。
 
-## 决定
+## Decision
 
 8 小时静默自主按队列次序执行条目 1→3（4/5 需用户触发，搁置池不动）。**三件全部毕业**
 （条目 3 部分交付如实记档），全程 pre-commit 绿、7 个提交（含两次被格式门禁拦下修正再提）。

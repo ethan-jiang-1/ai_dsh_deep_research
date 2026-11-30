@@ -1,11 +1,12 @@
-# 维护层对齐：四目录整理与搬家安全（2026-11-17）
+# Agent Note: 维护层对齐：四目录整理与搬家安全（2026-11-17）
 
-> 状态：implemented
-> 关联：[D57](../../../docs/decisions.md#d57) / [D58](../../../docs/decisions.md#d58)；合同 = [guides/68](../../../docs/policy.md)；
-> 前序 = [surface-root-unification](./2026-11-16-surface-root-unification.md)；门户 = [checks](../../../checks/README.md) ·
-> [probes](../../../probes/README.md) · [tools](../../../tools/README.md)。
+Status: implemented
 
-## 决定
+## Problem
+
+搬家之后的调用面是本仓的真实风险：调用者不是编译器而是模型，路径写错不会在构建期报错，而是让文档围栏里的命令、探针头注与 CI `run:` 静默指向不存在的目标。库归属上，设第五根换来的是名字好看，代价是 92 个模块的 import、测试与账本全仓最大一次 churn；而 `checks/lib` 的子组仍复用旧三分法的目录名，回答不了「谁在用」。`checks/test-path-redirects.json` 是 append-only 的，若没有链式解析，冻结层的历史链接会在每次搬家后悬空；合同桶改名则会连带包内文档与注释，迫使已发布版本 repack 出同版本不同工件。若先 `git mv` 再补门禁，这一轮就只是一次盲搬。
+
+## Decision
 
 1. **库归属：`checks/lib` = 维护层公共库，不设第五根。** 三根（checks/probes/tools）是 D58 的对外承诺；
    把 92 个模块搬到新根换来的是名字好看，代价是全仓最大一次 churn。子组按**消费者域**重切：
@@ -27,7 +28,7 @@
    延后到下一次 pack 版本变更（见 triggers）。
 6. **冻结。** 本轮后不再整组搬目录；新增/单件移动照常。事实源 = 各根 README + guides/68；本 Note 只记理由。
 
-## 输掉的方案
+## Alternatives considered
 
 - **设第五根 `lib/`**：破坏三根承诺，且 92 模块的 import/测试/账本迁移是全仓最大一次 churn，收益只是命名。
 - **把 lib 复制进各消费者**：双源；`test-owner-mirror` 与 lib 消费列会同时失真（前序 Note 已否）。
@@ -41,7 +42,7 @@
   并在提交前做“路径-only”反向归一化比对。
 - **保留 `checks/dist` 历史名**：与根 `_dist` 撞义；本轮有 `call-surface` 兜底 CI 引用，改名成本才可接受。
 
-## 实际跑过的验证
+## Verification
 
 | 面 | 证据 | 结果 |
 |---|---|---|
@@ -63,3 +64,16 @@
 - 合同桶改名与 `client-load.entry`（1366 行）拆分已登记 [triggers](../../../_backlog/triggers.md)，有可观察重议条件。
 - `call-surface` 只认命令词开头/头注内的路径；模板字符串与变量拼接段仍不在车道内（与 `smoke-child-paths` 同边界）。
 - 账本链式解析让历史条目永久有效，但 `from` 唯一性由门禁保证；如果未来出现同名 `from` 的清理需求，需先删旧条目再登记。
+
+## Related
+
+> 关联：[D57](../../../docs/decisions.md#d57) / [D58](../../../docs/decisions.md#d58)；合同 = [guides/68](../../../docs/policy.md)；
+> 前序 = [surface-root-unification](./2026-11-16-surface-root-unification.md)；门户 = [checks](../../../checks/README.md) ·
+> [probes](../../../probes/README.md) · [tools](../../../tools/README.md)。
+
+## Consequences
+
+- **代价 = 39 个移动文件与 21 个 spec 的搬家成本**：18 个迁移 lib、40 条账本追加（旧条目零重写）、307 条冻结层链接走链式解析；全仓路径引用只能按 manifest + 精确 token 替换（实测 `sed` 会咬到 `packages/` 注释与 `tests/contracts` 路径）。
+- **所得 = 搬家从盲搬变成可判的动作**：`call-surface` / `generated-artifacts` / `test-placement` / `doc-paths` 四门先于移动落地，39/39 移动文件反向归一化后与 HEAD 逐字一致。
+- **代价 = 命名缺陷被写死而不是改掉**：`tests/pack/contract/`（包级）与 `tests/contracts/`（产品级）的二分规则写死不改名——改名会拖进包内文档与注释，迫使已发布的 0.3.6 repack 出同版本不同工件。
+- **残余与重议条件不在此复述**：`review-readiness` 注释仍指旧 `checks/lib/ops` 路径（随下一次 pack 版本变更修）、`call-surface` 只认命令词开头与头注内的路径、账本 `from` 唯一性由门禁保证——见 §残余风险。

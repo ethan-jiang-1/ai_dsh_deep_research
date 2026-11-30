@@ -34,8 +34,9 @@
 | `readme-shape` | `checks/verify/gates/b-pack.mjs` | 文档合同：DSH package-bundle + 安装手册默认路径 | `readme-shape-user-section-dev-command`、`readme-shape-no-frontmatter`、`readme-shape-no-profile-bootstrap`、`readme-shape-profile-after-plugins` 等 |
 | `release-vocab` | `checks/verify/gates/b-pack.mjs` | 现行合同文档不复活退役词 | `release-vocab-retired-term`、`release-vocab-product-embedded`、`release-vocab-docs-moved` |
 | `note-tree` | `checks/verify/gates/c-notes.mjs` | Agent Note 树形闭集 / class / 深度 / 文件名——对齐 vendor scripts/agent-note-tree.ts，2026-11-30 | `note-tree-nested-dir`、`note-tree-hidden-dir`、`note-tree-hidden-note-file`、`note-tree-unknown-lifecycle` 等 |
-| `note-format` | `checks/verify/gates/c-notes.mjs` | notes/ 决定记录骨架与状态行——DSH SDLC reference 01 | `note-format-no-status`、`note-format-no-verification`、`note-format-negated-verification`、`note-format-fenced-evidence` 等 |
-| `note-status` | `checks/verify/gates/c-notes.mjs` | notes/ 的时态与状态面——2026-09-25 用户诉求落地： | `note-status-readme-missing` |
+| `note-format` | `checks/verify/gates/c-notes.mjs` | Agent Note 文件格式——对齐 vendor scripts/verify-agent-note-format.ts，2026-11-30 | `note-format-no-status`、`note-format-duplicate-status`、`note-format-rejected-no-proposal`、`note-format-first-section-not-problem` 等 |
+| `note-status` | `checks/verify/gates/c-notes.mjs` | notes/ 的时态与状态面——2026-09-25 用户诉求落地： | `note-status-charter-missing` |
+| `note-seal` | `checks/verify/gates/c-notes.mjs` | 冻结层封印——对齐 vendor scripts/verify-archived-agent-notes.ts，2026-11-30 | `note-seal-tamper`、`note-seal-manifest-missing` |
 | `note-graduation-rewrite` | `checks/verify/gates/c-notes.mjs` | implemented 活跃 Note 零计划体残留——"毕业 = 正文改写" | `note-graduation-plan-heading` |
 | `dev-skill-format` | `checks/verify/gates/c-notes.mjs` | .agents/skills/ 开发技能的形状——vendor .agents/skills/ | `dev-skill-format-name-mismatch` |
 | `proposed-pointer-live` | `checks/verify/gates/c-notes.mjs` | live 文件里指向 notes/proposed/<x>.md 的具体指针必须存在 | `proposed-pointer-dangling` |

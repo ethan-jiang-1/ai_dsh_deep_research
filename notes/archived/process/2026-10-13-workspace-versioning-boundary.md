@@ -1,11 +1,11 @@
-# 研究工作区的版本控制边界：仓库正本 vs 安装方种子
+# Agent Note: 研究工作区的版本控制边界：仓库正本 vs 安装方种子
 
-> 状态：implemented
-> 归档：2026-11-04
+Status: implemented
+Archived: 2026-11-04
 
 > 历史注记：workspace 种子与 `dev/sync-pack-workspace.mjs` 已由 D40 删除；现行安装形态看 [guides/65](../../../docs/guides/65-run-forms.md)。
 
-## 决定
+## Decision
 
 **一、研究工作区的"跟踪面"分两层，不共用一份规则。**
 
@@ -48,7 +48,7 @@ clone 后这些文件根本不在工作树里，`md-links` 立刻报"链接目�
 清单断言、门禁 `workspace-versioning`（含"包内不得出现 `.gitignore`"与"scaffold 会改名"两条）。
 种子内容由 `pack-workspace-fresh` 保证与正本一致。
 
-## 输掉的方案
+## Alternatives considered
 
 - **一条 `research-workspace/` 整体忽略 + 逐条 `!` 放行资产**：否决——正本一旦被忽略，
   `sync-pack-workspace.mjs` 与 `pack-workspace-fresh` 的正本方向就失效（readFileSync 仍能跑，
@@ -66,7 +66,7 @@ clone 后这些文件根本不在工作树里，`md-links` 立刻报"链接目�
 - **`sync-pack-workspace` 的孤儿扫描继续只认 `.md`**：否决——点文件种子会成为免检区，
   漏登记不报红（静默漏发）；改为全扩展名扫描后，`workspace/` 下任何未登记文件都在 check 时报红。
 
-## 实际跑过的验证
+## Verification
 
 | 面 | 命令 / 方式 | 结果 |
 |---|---|---|

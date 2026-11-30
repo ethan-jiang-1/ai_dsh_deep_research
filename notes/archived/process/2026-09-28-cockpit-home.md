@@ -1,11 +1,11 @@
-# cockpit-home：驾驶舱当前事实单一正本（design/40）+ 入口重定向 + 历史清场——已交付
+# Agent Note: cockpit-home：驾驶舱当前事实单一正本（design/40）+ 入口重定向 + 历史清场——已交付
 
-> 状态：implemented
-> 归档：2026-10-24
+Status: implemented
+Archived: 2026-10-24
 
 归宿：roadmap §队列「cockpit-home」（2026-09-28 用户取题并当日交付，已离队）。
 
-## 问题
+## Problem
 
 用户定调（2026-09-28）："Agent first——他一进来就快速能找到，那我们就做对了；历史上的演变
 我压根儿不在乎。"立项前的反面实证（同 session 消化复盘）：回答"驾驶舱怎么回事"需穿约
@@ -13,7 +13,7 @@
 中间层是指针链不是摘要链（D18 → cockpit-naming → observability-gui → 琢磨稿，每层不承载
 内容，"每层可停"不成立）；"现在为真"散在 pack README / guides/60/62 / 代码头注四处。
 
-## 决定
+## Decision
 
 三步同 diff 交付（全部循现有机制——docs 只写 now、一个事实一个家、notes 已有 archived
 生命周期——补课而非改弦更张）：
@@ -44,7 +44,7 @@ client-load-smoke 注释 + guides/61 + 00-index 两行）。
 **代码注释最小改动原则**：只动 `src/client/index.ts` 头注；其余代码/测试/脚本注释里的
 RFC 名字引用（"RFC right-pane-ux-debt"等）保留——名字语义仍真，循名可检索到 archived。
 
-## 输掉的方案
+## Alternatives considered
 
 - 全貌进 pack README、不建新页：README 是随包发布的安装合同，不是仓内设计正本——拒；
 - 扩 design/10 而非新页：全仓架构页与子系统页层级错位——拒；
@@ -65,7 +65,7 @@ RFC 名字引用（"RFC right-pane-ux-debt"等）保留——名字语义仍真�
 | 触达 | 三入口人工核对 | 根 AGENTS 布局行 / 00-index 术语映射行 / 00-index D18 行各 ≤1 跳到 design/40；单页六问（是什么/构成/通道/怎么改/验证/边界）全覆盖 |
 | 链路清扫 | grep 四篇旧路径 | 活区零残留（NO-STALE-REFS） |
 
-## 环境状态
+## Consequences
 
 - 今后"驾驶舱"的当前事实查 [design/40](../../../docs/design/40-research-cockpit.md)——入口：
   根 AGENTS 布局行 / 00-index（文档地图 · D18 · 术语映射）/ guides 60/62 / pack README

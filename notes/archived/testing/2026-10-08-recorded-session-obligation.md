@@ -1,7 +1,7 @@
-# recorded-session 义务标定：零机械面 + smoke 广告了它不覆盖的三处注入
+# Agent Note: recorded-session 义务标定：零机械面 + smoke 广告了它不覆盖的三处注入
 
-> 状态：implemented
-> 归档：2026-11-10
+Status: implemented
+Archived: 2026-11-10
 
 > 历史注记（2026-10-30）：本篇标定的“三处注入未被 B 层覆盖”缺口已于 2026-10-09 由
 > [snapshots-adoption](../../implemented/testing/2026-10-09-snapshots-adoption.md) 修复——B 层现比四处 `user/message` 注入
@@ -11,7 +11,7 @@
 （§候选与取舍 第二档 C11 + §毕业门"缺什么证据才能判"）。标定报告全文 =
 [_backlog/research/recorded-session-obligation/2026-10-08-model-visible-calibration.md](../../../_backlog/_archived/research/recorded-session-obligation/2026-10-08-model-visible-calibration.md)。
 
-## 决定
+## Decision
 
 **对参考卷 `12 §2` 的 recorded-session 义务做假阳率标定，结论 = 不够格按路径立门禁。**
 本 Note 承载**判决与判据形状建议**；逐次判定与实测数据住 report。
@@ -97,7 +97,7 @@ persona 正文、工具 schema、工作区手册。）
 本 Note 与报告均已修正。**登记此错的意义**：它与本轮标定想治的病是同一个——
 **声明的能力可以远超实际执行的能力**，而首版自己就犯了一次。
 
-## 输掉的方案
+## Alternatives considered
 
 - **直接立门禁**：RFC 已标"易假阳"，而标定实测假阳率 **75%**——`guides/60 §0` 明写
   "数值未标定的门禁是假牙齿"。**当初的顾虑被数据证实**，直接立会得到噪音门禁。
@@ -115,7 +115,7 @@ persona 正文、工具 schema、工作区手册。）
 - **在本 RFC 里把门禁写了**：RFC 判据 5/6 明写范围纪律。`git diff --stat scripts/verify/`
   为空即证未越界。
 
-## 实际跑过的验证
+## Verification
 
 - **判据 1（逐次判定无遗漏）**：**如实登记偏离**——RFC 要求"近 10 次变更"，
   但实测**近 10 次里 0 次命中 model-visible 面**（那 10 次是 SDLC 吸纳线的文档与门禁工作），
@@ -151,7 +151,7 @@ persona 正文、工具 schema、工作区手册。）
   （本轮只验了 [10] 工作区手册）。其"B 层不覆盖"依据是同一条源码事实
   （都是 `user/message`，而 `systemTextOf` 只收 `system/message`），判定同型但未逐个实测。
 
-## 环境状态
+## Consequences
 
 - 队列条目毕业：RFC 迁入本目录并改写为事实体；`_backlog/queue.md` 该行删除。
 - **队列就此清空** → `queue.md` 回 parked 态（`（队列空——待用户取题）`），

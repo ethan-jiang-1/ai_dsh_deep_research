@@ -1,8 +1,12 @@
-# 2026-11-27 · 第二轮驾驶舱 UX/UI 深度盲区 7 项修复与 BUG-435/二阶段归档支持（BUG-435, BUG-451…457）
+# Agent Note: 2026-11-27 · 第二轮驾驶舱 UX/UI 深度盲区 7 项修复与 BUG-435/二阶段归档支持（BUG-435, BUG-451…457）
 
-> 状态：implemented
+Status: implemented
 
-## 决定
+## Problem
+
+第二轮驾驶舱 UX/UI 深度盲区核查提出 7 张缺陷卡：`index.ts` 手写影子 `initialPrompt` 字段让「以此透镜发起研究」静默丢掉透镜提示词，`DefaultsPanel` 的「方法库 ›」是无事件的 `<span>` 伪链接，`FinalToc` 保留 linkified 链接致目录露 URL 且滚动失配，「换一条」的 `<Menu>` 在 720p 下被裁切，纯文本 locale 词条带原始 `**...**` 星号，`methodNameIssue` 放行前导 `#` 与换行，`TrackRail` 把 `▲` 固定 `left: 3px` 脱离重入节点。同一轮还缺一条门禁能力：前序提交已 `修复落地`、后续提交只做 `已修` 归档的卡，会被 `staged-change-pairing` 当成配对缺失拦红，BUG-435 因此无法干净归档。若不在根因处逐项修并补上二阶段归档判据，这些缺陷会继续以「看起来能用」的形态留在驾驶舱，而机械门禁会把正确的归档顺序判成违规。
+
+## Decision
 
 对第二轮驾驶舱 UX/UI 深度盲区核查提出的 7 张缺陷卡（BUG-451…457）按真实上游契约与组件边界逐一在根因处修复，并补齐「前序提交先 `修复落地`、后续提交仅做卡片 `已修` 归档」的门禁缺口以干净归档 BUG-435：
 
@@ -30,13 +34,13 @@
 | BUG-456 | `methodNameIssue` 放行前导 `#`/换行且摘要条在名称非法时拼出空后缀「还需补齐：」 | [BUG-456](../../../_backlog/_archived/fixed_bugs/BUG-456-method-summary-shows-empty-incomplete-fields-on-name-issue.md) | `tests/cockpit/client/method-library/method-library-views.spec.mjs` |
 | BUG-457 | `TrackRail` 将复盘箭头 `▲` 固定 `left: 3px`，脱离重入节点 `evidence` 且折行错指 | [BUG-457](../../../_backlog/_archived/fixed_bugs/BUG-457-track-rail-rerun-arrow-misaligned-from-reentry-step.md) | `tests/cockpit/client/research-status/protocol-radar.spec.mjs` |
 
-## 输掉的方案
+## Alternatives considered
 
 - **在 `FinalToc` 直接用未 `linkify` 的原始 Markdown 切片替代 `stripMarkdownInline`**：若标题本身写有合法 Markdown 外链（如 `## [参考文档](https://...)`），跳过 `linkify` 仍会裸露链接语法；用 `stripMarkdownInline` 统一按可见文本解包同时覆盖用户外链与 `evidence/` 自动链接两类情况。
 - **靠 JS 计算 `evidence` 节点偏移像素定位 `.rerunArrow`**：在窄屏折行、`ResizeObserver` 抖动或字体尺度变化时像素坐标易短暂失真；直接在重入节点内随行渲染 `↺` 徽标与 `data-step-reentry="true"` 绑定，不依赖固定宽度或折行位置。
 - **对 `BUG-435` 放宽 `staged-change-pairing` 对所有纯 `bugs -> fixed_bugs` 重命名的检查**：直接免检会让未落地的卡趁机空翻 `已修`；仅允许在 `HEAD` 中已写有 `status: 修复落地`、合法 `fix-evidence` 且改动文件全在盘上的前序卡走二阶段归档。
 
-## 实际跑过的验证
+## Verification
 
 - 构建、类型与交付物生成：`pnpm build`（exit 0）、`pnpm typecheck`（exit 0）、`node tools/release/export-dist.mjs`（exit 0）、`record-asset-ledger.mjs`（278 项资产）与 `render-test-index.mjs`（exit 0）。
 - 真浏览器逐项回归（Chromium 临时验证脚本 `verify-451-457.mjs` 跑后已清理）：**9/9 PASS**（exit 0），实测覆盖 `BUG-457`（1280×720 与 480×800 均无 `▲` 且 `挖掘↺` + `data-step-reentry="true"`）、`BUG-453`（目录去 URL 且 `afterCiteScroll=562 > 0`）、`BUG-455`、`BUG-454`（`top=496, bottom=708 <= 720`）、`BUG-452`（ConfigTab 与 Hub Lenses 均为 `<button>` 且直达 Hub 方法库）、`BUG-456`（含括号与前导 `#` 均禁用保存且给出精确原因）、`BUG-451`（composer 草稿预填非空透镜提示词）。
@@ -45,3 +49,10 @@
   - `node --import tsx/esm checks/smoke/cockpit-truth-substance.entry.mjs`：**19/19 PASS**（exit 0）。
 - 活通道探针：`zsh -c 'source tools/env.sh && node tools/channel/run-driver.mjs up --force-probe'` 返回 `NOT-RUN`（exit 2）：既有运行中通道（端口 3083，pid 75341）检测到 `BUG-456` 触发重建的 host 侧共享块（`lib/defaults.js`、`lib/method-library-io-jUEV3GCi.js`、`lib/method-library-tool.js`）发生漂移，BUG-435 host 漂移拒绝防护正确拦截未强行覆写运行中宿主（按 `guides/61 §0.1` 需停通道后重建 profile，本次未中断外部运行中通道）。
 - L0 门禁与无密钥全量测试：`zsh -c 'source tools/env.sh && pnpm verify && pnpm test'` → exit 0（`verify` 全门禁绿，`test:spec` 1680/1680 PASS，`test:checks` 276/276 PASS）。
+
+## Consequences
+
+- **代价 = 七张卡在根因处逐项改**：`startup.ts` / `index.ts` 的草案契约、`DefaultsPanel` 的伪链接、`FinalToc` 的 Markdown 剥离、`<Menu>` 的 portal 与限高、四个 locale 词条、`library-fold.ts` 的名称诊断与 `TrackRail` 的重入徽标各自改动，构建/类型/交付物重导出同 diff 完成；换来的是透镜提示词与面板导航不再静默失效（`buildStartResearchOptions(prompt)` 替换手写影子 `initialPrompt`、「方法库 ›」改为可聚焦 `<button type="button">` 且无跳转回调时不渲染伪链接）。
+- **代价 = 门禁要在 HEAD 上再读一遍卡**：`staged-change-pairing` 新增可选 `readHead` 注入（`f-repo.mjs` 传 `git show HEAD:<rel>`）；换来的是二阶段归档有判据而不是免检——只在 `HEAD` 版卡已 `status: 修复落地`、带合法 `fix-evidence` 且 `_backlog/` 外改动文件全在盘上时放行纯重命名归档，仍在 `等人拍板` 或改动文件缺失的卡照旧红灯。
+- **代价 = 真浏览器逐项回归要自建脚本**：Chromium 临时验证脚本 `verify-451-457.mjs` 跑后清理；换来的是 9/9 PASS 的实测覆盖（1280×720 与 480×800 均无 `▲`、`afterCiteScroll=562 > 0`、`Menu` 的 `top=496, bottom=708 <= 720`）与重叠冒烟 28/28、19/19 全绿。
+- **残留风险**：活通道本轮未验——`run-driver up --force-probe` 返回 `NOT-RUN`（exit 2），运行中通道（端口 3083）检测到 `BUG-456` 触发重建的 host 侧共享块发生漂移，BUG-435 的 host 漂移拒绝防护正确拦截、未强行覆写运行中宿主，按指南需停通道后重建 profile，本次未中断外部运行中通道。

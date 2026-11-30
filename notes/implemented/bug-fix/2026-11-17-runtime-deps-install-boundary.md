@@ -1,9 +1,12 @@
-# 运行时依赖与安装边界（批 I：BUG-229…239）
+# Agent Note: 运行时依赖与安装边界（批 I：BUG-229…239）
 
-> 状态：implemented
-> 历史注记：安装边界；干净室解析基/pack-deps 反向与动态面/manifest scripts 由 [move-residuals-ii](./2026-11-18-move-residuals-ii.md) 增补，其余决定仍现行。
+Status: implemented
 
-## 决定
+## Problem
+
+发布物的依赖闭包、公开类型面与安装边界此前没有单一账：peer 集合混进死依赖 `zod`，React 是打包还是 peer 没有定论；219 把公开类型面收成「7 个入口集」是错的，`client/index.d.ts` 与 `fetch-fallback/index.d.ts` 各带相对 import，真实闭包是 11 个文件。干净室测试此前走 run-driver，把「安装测试」变回「仓内通道测试」；旧 profile 镜像残留，非默认 profile 还能直起。若继续这样，消费方 `tsc --noEmit` 会报 TS2307，发布物会带 devDependencies 与 workspace 协议。本决定把依赖闭包、类型可达闭包与干净室矩阵都收成机械判据。
+
+## Decision
 
 1. **发布物依赖闭包 = 声明的唯一账**（BUG-229 / 232 / 238）。新增 `checks/lib/repo/pack-deps.mjs`：
    正向（`lib/*.js` 的非相对 require + 发布 `.d.ts` 的 external import ⊆ `peerDependencies`）、
@@ -34,7 +37,7 @@
    exit 2（判据与文案收口到 `checks/lib/channel/profile-guard.mjs`，keyless 测试共判），
    显式 `--allow-stale-profile` 才放行。
 
-## 输掉的方案
+## Alternatives considered
 
 1. **把 pack 的 devDependencies 移到根 workspace**：需要动 lockfile 与依赖提升，构建/类型解析风险
    大于收益；staging 剥离让源 manifest 与发布 manifest 各守其职。
@@ -46,7 +49,7 @@
 5. **声明打包器（把 7 个入口压成自包含 d.ts）**：需要新增构建依赖，本轮不引入；可达闭包是
    零依赖的正确不变式，若将来要压成单文件再开卡。
 
-## 实际跑过的验证
+## Verification
 
 - `pnpm verify` 全绿（含 `pack-manifest`/`readme-shape`/`dist-*`/`guard-red-record`/`gate-ledger-sync`）。
 - `pnpm test` 全绿（新增 `pack-deps` / `publish-manifest` / `clean-room-policy` / `profile-guard`
@@ -79,3 +82,14 @@
 - **cold-start 不再覆盖浏览器面**：由 `client-load.entry` 承接；`release.entry --dev-home` 与
   `lifecycle.entry --global-dsh` 仍是对照模式（会失去干净室/版本保证，需显式选择）。
 - 本轮未改运行期代码路径（除 `run-driver` 的 profile 守卫）；L1/L4 未重跑，真模型面未变化。
+
+## Consequences
+
+- **代价：三面判据各自新增模块与夹具。** `pack-deps.mjs`（正向/反向/版本三面）、type-closure 夹具（11 个文件）与 `clean-room.mjs` + `clean-room-policy.mjs` 都要同 diff 维护，`pack.e2e` 在真 tarball 清单上跑三面。
+- **换到：发布物与消费者类型面都被钉住。** tarball 86 条目、类型集合 = 11 文件闭包、manifest 零 devDependencies/workspace、发布物依赖闭包 = peers；解包后 NodeNext `tsc --noEmit` 的 `TS2307 './locales.ts' / './config.ts'` 修复后消除。
+- **换到：干净室与旧 profile 变成 fail-loud。** `cold-start.entry` 改为仓外 home + 钉版 dsh + `_dist` tarball，`NODE_PATH` 泄漏时红（证明判据会咬）；`run-driver` 的 `up`/`probe` 在 `DSH_RUN_PROFILE` 非默认时 exit 2，显式 `--allow-stale-profile` 才放行。
+- **残余风险：夜间与边界判据仍未真跑。** `nightly.yml` 的真实执行要等下一次夜间/手动触发；`@deepseek-ai/dsh-*` peer 的「死 peer」不可判（行以 id 引用），只有范围受正面约束；类型闭包夹具需在 build 后重生成，fresh clone 只比对夹具与 `files`；cold-start 不再覆盖浏览器面，`release.entry --dev-home` 与 `lifecycle.entry --global-dsh` 会失去干净室/版本保证；L1/L4 未重跑。
+
+## Related
+
+- 安装边界；干净室解析基/pack-deps 反向与动态面/manifest scripts 由 [move-residuals-ii](./2026-11-18-move-residuals-ii.md) 增补，其余决定仍现行。

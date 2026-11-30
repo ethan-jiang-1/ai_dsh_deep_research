@@ -1,10 +1,12 @@
-# tests/checks 按 checks/lib owner 镜像（门禁车道分目录）
+# Agent Note: tests/checks 按 checks/lib owner 镜像（门禁车道分目录）
 
-> 状态：implemented
-> 关联：[owner 轴 Note](./2026-11-15-test-source-mirror.md)（本轮补完其被划掉的一角）；[D53](../../../docs/decisions.md#d53)；
-> [tests/AGENTS](../../../tests/AGENTS.md)；[triggers](../../../_backlog/triggers.md) tests/ 分域行。
+Status: implemented
 
-## 决定
+## Problem
+
+`tests/checks/` 此前是平铺的 61 个 `.test.mjs`，一屏之内看不出某个 test 属于哪个 owner；而 `tests/run/` 早已按 6 个 owner 目录镜像，两条测试车道的落点长期不对称。落点没有机械可判的规则，新 test 该住哪里只能靠人判断，`checks/lib` 的 owner 与测试目录之间不存在可推导的对应；而 `checks/{verify,smoke,run-gates,release,test}` 是入口与车道不是源码树，入口目录零 import 边，把 test 塞进这些目录会让多数仓库级合同与测试基础设施的 test 无家可归。若继续只补文档、保持平铺，agent 的第一跳仍不可见，目录映射也不产生可导航性。本决定把 `tests/checks/` 改为 `tests/checks/<owner>/`，用「直接 import 的 `checks/lib` owner」这条机械规则钉住落点，并让门禁同时咬住未知 owner、根层平铺、错深度与错依赖。
+
+## Decision
 
 1. **`tests/checks/` 由平铺改为 `tests/checks/<owner>/`**：owner ∈ `analyze` `channel` `harness` `repo`
    `shared` `test-infra`，与 `checks/lib/<owner>/` 同名。`gates`/`probes` 的回归仍住 `tests/run/`
@@ -22,7 +24,7 @@
    入口/车道，不是源码树（研究实测：入口目录零 import 边）；`checks/lib` 才是被测试 import 的模块树。
    把 test 塞进 `verify/` `smoke/` 等目录会让 60 个文件里的大多数（repo 合同、test-infra）无家可归。
 
-## 输掉的方案
+## Alternatives considered
 
 - **镜像 `checks/` 顶层子目录**（`tests/checks/{verify,smoke,run-gates,release}/`）：否决。多数
   test 的主语是仓库级合同（docs/notes/backlog/release/CI）或测试基础设施，不归属任何入口目录；
@@ -36,7 +38,7 @@
 - **让 `tests/checks` 继续平铺、只加生成索引**：否决。索引已经在（`tests/INDEX.generated.md`），
   但目录仍是一屏 61 个文件，agent 的第一跳不可见。
 
-## 实际跑过的验证
+## Verification
 
 - 迁移量：61 个 `.test.mjs` `git mv` 入 6 个 owner 目录；57 处 `../../checks/` import 改
   `../../../`；41 处 ROOT 深度 +1、1 处 `new URL` 深度 +1；61 条重定向；guard-ledger 与 37 个 `_backlog` 卡的
@@ -61,3 +63,15 @@
   `test-placement` / `test-lanes` 会先红。
 - 重议触发：`tests/checks` 超过 80 个 test，或 「机制名 → 首跳」检索仍失败，或 owner 门禁误报率
   超过 10%。
+
+## Related
+
+> 关联：[owner 轴 Note](./2026-11-15-test-source-mirror.md)（本轮补完其被划掉的一角）；[D53](../../../docs/decisions.md#d53)；
+> [tests/AGENTS](../../../tests/AGENTS.md)；[triggers](../../../_backlog/triggers.md) tests/ 分域行。
+
+## Consequences
+
+- **代价 = 一次 61 文件的整搬家与三本账同步**：61 个 `.test.mjs` 进 6 个 owner 目录、57 处 `../../checks/` import 改写、61 条重定向入账，`guard-ledger` 与 37 个 `_backlog` 卡的 `guard.path`、asset-ledger（227 assets）与索引一并重生成。
+- **所得 = 落点可机械推导**：一个 test 直接 import 的 `checks/lib` owner 唯一即落该目录，2+ owner 进 `shared/`，零 `checks/lib` import 进 `repo/`；根层零平铺、只许一层 owner，未知 owner / 错深度 / 错依赖都由三处门禁同时咬住。
+- **代价 = 门禁与发现面必须一起改**：`test-lanes`、`test-placement`、`test-owner-mirror` 与 `pnpm test:checks` 的发现面（`tests/checks/*/*.test.mjs`）是同一次改动的四个落点，改一半就红；`gates`/`probes` 的回归仍住 `tests/run/`，门禁车道不复制它们。
+- **残余不在此复述**：`repo/` 是零 import 合同的默认桶（28 件）、`analyze/` 与 `channel/` 各 1 件单件目录，owner 镜像的税只在整组搬家时收——重估条件与 owner 漂移后的重跑命令见 §残余风险与重议条件。

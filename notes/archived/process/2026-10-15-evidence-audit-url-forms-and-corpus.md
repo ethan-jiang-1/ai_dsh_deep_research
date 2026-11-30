@@ -1,9 +1,9 @@
-# evidence-audit：溯源语料扩到取回路径、URL 抽取扩到真实承载形态
+# Agent Note: evidence-audit：溯源语料扩到取回路径、URL 抽取扩到真实承载形态
 
-> 状态：implemented
-> 归档：2026-11-10
+Status: implemented
+Archived: 2026-11-10
 
-## 决定
+## Decision
 
 `evidence-audit` 的两面各放宽一格——**放宽的是"读得出"，不是"放得过"**（三档判据与阈值零变化）：
 
@@ -21,7 +21,7 @@
 4. **措辞限定"本 run"**：CRITICAL 与"仅域名"档文案写明"本 run 语料窗内"。跨 run 语料窗是**有意设计**
    （窗外会话不得作证），说"任何 web 工具事件"会把"别的 run 搜到过"读成"哪儿都没有"。
 
-## 输掉的方案
+## Alternatives considered
 
 - **整串 `decodeURIComponent(payload)`**：真实 HTML payload 含孤立 `%`，抛错被 try/catch 吞掉后**静默退化**
   成原串 → 0 命中（本轮先踩到的坑，见缺陷卡 §修法可行性预验证）。逐序列解码把坏序列隔离在原样、好序列照常解出。
@@ -31,7 +31,7 @@
 - **取向 (b)：明确排除非 web 工具、报告如实标注"本工具不核验"**：假"伪造"标签能消，但真取回仍进不了
   任何档位——与该档位"防伪造"的判据目的反向（用户 2026-10-16 拍板取 (a)）。
 
-## 实际跑过的验证
+## Verification
 
 - **契约测试先红后绿**：[tests/run/evidence-audit.test.mjs](../../../tests/run/evidence-audit.spec.mjs) 新增三条
   （形态正例四形态 / 档位边界负例 / 措辞限定），实现前 3 条红 → 实现后 **16/16 绿**。
@@ -47,7 +47,7 @@
   （判定成立，措辞已限定"本 run"）；`drt_geometry-coaching` 维持 1 条（占位串 `https://…`，属证据质量问题）。
 - **L0**：`pnpm verify` 全绿、`pnpm test` 464/464 绿。
 
-## 环境状态
+## Consequences
 
 只动 keyless 审计面（判据核 + 驱动壳头注 + 契约测试 + 本 Note）：无 pack 公共行为改动、无门禁阈值变化、
 不新增凭据面；未跑真模型档（不需要）。

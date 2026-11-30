@@ -1,9 +1,9 @@
-# 资产退役：e2e-021rc2.entry（升级端到端）
+# Agent Note: 资产退役：e2e-021rc2.entry（升级端到端）
 
-> 状态：implemented
-> 归档：2026-11-13
+Status: implemented
+Archived: 2026-11-13
 
-## 决定
+## Decision
 
 退役 `scripts/smoke/e2e-021rc2.entry.mjs`（319 行，dev-only，无 CI）。退役前把其唯一的
 **角色 picker 连续相邻**断言迁入 `client-load.entry` 并实跑绿；其余状态/配置页签真数据、
@@ -17,13 +17,13 @@
   （CI job `client-load`）在干净 home 上同时验证 picker、状态/配置/终稿页签与插件零故障。
 - 退役不是删除证据：替代断言在 required CI 路径上，且比 dev-only 手动档更常跑。
 
-## 输掉的方案
+## Alternatives considered
 
 - **保留双档**：picker 断言重复，两个浏览器档继续分叉维护；不采纳。
 - **只删文件、不迁 picker**：角色顺序回归失去可见证据；不采纳。
 - **把升级路径改成 keyless 单测**：升级是真实 profile/真实 web 装配，单测看不见；不假装覆盖。
 
-## 实际跑过的验证
+## Verification
 
 - `client-load.entry --seed tests/fixtures/client-load-home --port 3118`：角色 picker
   `四个角色=4 连续=true`，序列含四个 Deep Research + Method Editor；整档 **ALL PASS**。

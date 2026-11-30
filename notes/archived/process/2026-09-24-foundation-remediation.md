@@ -1,7 +1,7 @@
-# 基础整治(foundation-remediation)——交接单全条目闭档
+# Agent Note: 基础整治(foundation-remediation)——交接单全条目闭档
 
-> 状态：implemented
-> 归档：2026-09-27
+Status: implemented
+Archived: 2026-09-27
 
 > 状态:implemented(2026-09-24)· 依据:《基础整治交接单.md》(临时工单,任务完成即删,
 > 本文即其全部内容的归宿)· 提交链:7c32541 → df2569a → 4104b44 → f0402dc →
@@ -22,7 +22,7 @@
 | §3.4/§3.5(用户拍板) | rejected/ 首条独立成篇;postmortem/ 留(空态诚实) | d9cf1ee |
 | §3.7 D 号扫描 | D2 更新(§3.2 同轮)/D7 边界澄清/evaluation 时变措辞去态/D17-D18 系 company 号无漂移 | d9cf1ee |
 
-## 决定
+## Decision
 
 1. **角色清单的事实源 = 盘上 `presets/` 目录**(§3.2):JS 消费点 import
    `scripts/lib/roles.mjs`,bash 用 glob 枚举;tests 数量哨兵(≠4 即红)把"加角色 =
@@ -61,7 +61,7 @@
   bundles 两行的逻辑漂移风险低——已知复述,登记在此。
 - **交接单自身不入 git**:临时工单,内容全部落进 docs/notes(本文对照表),原文件删除。
 
-## 实际跑过的验证
+## Verification
 
 - L0:`node scripts/verify.mjs` 9→11 门禁(每轮 commit 前亲跑,exit 0);`node --test
   tests/*.test.mjs` 18→20 项,全绿。
@@ -88,7 +88,7 @@
 2. **md-links 假安全感(历史,交接单实证)**:具名目录白名单版对根目录其余 tracked .md
    完全失明,31 条死链同刻全绿——"门禁在但盖不到该防的地方"比没有门禁更危险。C10 已修。
 
-## 环境状态
+## Consequences
 
 - 工作树:仅存《基础整治交接单.md》(未 tracked,随本文闭档删除);HEAD = 本文终 commit。
 - dev 环境:research profile 在位(boot-run 枚举校验 fail=0);无残留 web/watcher 进程

@@ -1,11 +1,11 @@
-# 七维复评（第 13 轮；结论已被第 14 轮复核推翻）
+# Agent Note: 七维复评（第 13 轮；结论已被第 14 轮复核推翻）
 
-> 状态：implemented
-> 归档：2026-11-04
+Status: implemented
+Archived: 2026-11-04
 
 > 历史注记：本轮的 ②/④ 证据与“七维全 A”结论已被 2026-11-03 第 14 轮复核推翻（② 的 node-gate 数字是测试文件、④ 的 15 篇实为 31 篇、`page.html` 无盘上证据）；现行评级看 [第 14 轮复核](./2026-11-03-hygiene-round14.md)。
 
-## 决定
+## Decision
 
 **复评口径**：A = 该维度无 P0/P1，且反馈可机械复核；B = 仍有会误导 agent 或让反馈失真的 P1。
 按本轮前后的机械证据重打分（不按 commit 数或工作量）：
@@ -29,13 +29,13 @@
 2. **启动空会话**：登记为产品行为（首屏 mint blank Lead 会话）；触发 = 同一工作区出现 ≥3 个空会话
    或用户要求“开回上次那场”时再实现复用（[_backlog/triggers.md](../../../_backlog/triggers.md)）。
 
-## 输掉的方案
+## Alternatives considered
 
 - **按 commit/测试数升 A**：会掩盖 D7 的 170 处中文与全局样式；复评只认可复核证据。
 - **把 locale 继续标“不适用”**：与“已有 zh/en 字典 + 对外 npm 分发”的事实不符；已改“带证据适配”。
 - **为升 A 把 170 处文案一次性硬翻**：没有产品需求证据，且会引入新的模型可见文本漂移；先拍板再动。
 
-## 实际跑过的验证
+## Verification
 
 - CI：run [41597205775](https://github.com/ethan-jiang-1/ai_dsh_deep_research/actions/runs/41597205775)（`247ec68`）三 job 全绿——第 **17** 次连续全绿；deploy 覆盖 L0 + L1 真挂载 + L2 安装/显示/卸载。
   样式作用域与 locale 决定后的 client-load 在本地 seed 跑 **ALL PASS**（含方法库与窄列断言）。

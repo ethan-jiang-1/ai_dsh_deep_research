@@ -1,16 +1,12 @@
-# 场景证据层对齐 vendor session-snapshot：不动点 / 输入即输出 / 独立世界 oracle
+# Agent Note: 场景证据层对齐 vendor session-snapshot：不动点 / 输入即输出 / 独立世界 oracle
 
-> 状态：implemented
+Status: implemented
 
-出处 = 用户指令「跑到 vendor/dsh 挖掘 snapshots 的意义，把它安排恰当，长远做对」；承接同日的
-[快照请求面 pin](./2026-11-30-snapshot-request-pins.md)（pin 只改 fixture 的**存储形状**，本 Note 把其余全部
-易变值也收进同一投影，并补上 vendor 三律里本仓缺的两律）。机制权威 = vendor
-`snapshots/AGENTS.md`（`vendor/dsh/snapshots/AGENTS.md`） + `dsh-session-snapshot` README`（`vendor/dsh/packages/test-support/session-snapshot/README.md`）
-+ 两份 note（`corpus`（`vendor/dsh/.agents/notes/implemented/testing/2026-08-24-session-log-snapshot-corpus.md`） ·
-`envelope projection`（`vendor/dsh/.agents/notes/archived/testing/2026-08-18-session-snapshot-envelope-projection.md`））。
-消费侧正本 = [snapshots/README](../../../snapshots/README.md)（§归一化不动点 / §终态世界树 / §维护）；D 号 = [D63](../../../docs/decisions.md#d63)。
+## Problem
 
-## 决定
+场景证据层此前只对齐了 vendor 五条不变量里的 `{{system}}`/`{{tools}}` pin：fixture 仍带着 `seq`/`time` 包络、随机 uuid 与录制机绝对路径，靠 B 层五条句式正则在比对时擦掉——句式一变正则就静默失配，插一个事件后面所有行都要重编号。A 层只认「哨兵落进 assistant 文本 + `turn/end completed`」，掉了 `tool/call`、`step/end` 缺席、`turn/end` 换 reason 都不会红。世界树一侧则在重新发明 vendor 已有的 `workspace.final: true` + `workspace.expected/`（连名字都一样），`digest`/`files` 与树本身是双份事实会漂。若不对齐这三处，回放证据会持续假绿，且 persona/工具表每变一次就得花 Key 重录。
+
+## Decision
 
 **① fixture 是归一化不动点（vendor：「Fix fixtures, not normalizers」）。**
 
@@ -62,7 +58,7 @@
   拒写、只能重录。该跑次 `B·persona` 红是预期信号（exit 1 照报），人审 `git diff` 后提交。
 - 边界：skill 目录 / 工作区手册 / 新工具调用住在 fixture **正文**或改变脚本本身，仍须重录。
 
-## 输掉的方案
+## Alternatives considered
 
 - **直接 `import` vendor 的 `dsh-session-snapshot`**：它 "imports vitest and is therefore available only inside a vitest run"，
   本仓是 `node:test`，进不来。重写 manifest / pin 那几百行是被迫的；但 `identity.ts` / `normalize.ts` 的**规则**可以移植（MIT）。
@@ -82,7 +78,7 @@
 - **refresh 跑次 exit 0（把 B 红吞掉）**：红是驱动 refresh 的信号，吞掉它等于「refresh 不看 diff」——vendor 明令禁止。
   现状：exit 1 照报 + `refresh 侧车已回写` 行说明已写 + 人审 diff + 无 flag 复跑全绿。
 
-## 实际跑过的验证
+## Verification
 
 全部 2026-11-30 本机实跑；`source tools/env.sh` 后。
 
@@ -111,3 +107,20 @@
 残余风险与未做：多代保留 / 迁移覆盖未立（硬钉 `sessionFormat === 4`；换 pin 到 v5 时要么全量重录要么立多代——
 登记在 snapshots/README §已知限制）；`agent-instructions` 面在有 `AGENTS.md` 的隔离 cwd 下尚未有真实场景；
 C 层在隔离 cwd 下的 UI 工作区行按 basename 定位，本轮未带 Chromium 复验。
+
+## Related
+
+出处 = 用户指令「跑到 vendor/dsh 挖掘 snapshots 的意义，把它安排恰当，长远做对」；承接同日的
+[快照请求面 pin](./2026-11-30-snapshot-request-pins.md)（pin 只改 fixture 的**存储形状**，本 Note 把其余全部
+易变值也收进同一投影，并补上 vendor 三律里本仓缺的两律）。机制权威 = vendor
+`snapshots/AGENTS.md`（`vendor/dsh/snapshots/AGENTS.md`） + `dsh-session-snapshot` README`（`vendor/dsh/packages/test-support/session-snapshot/README.md`）
++ 两份 note（`corpus`（`vendor/dsh/.agents/notes/implemented/testing/2026-08-24-session-log-snapshot-corpus.md`） ·
+`envelope projection`（`vendor/dsh/.agents/notes/archived/testing/2026-08-18-session-snapshot-envelope-projection.md`））。
+消费侧正本 = [snapshots/README](../../../snapshots/README.md)（§归一化不动点 / §终态世界树 / §维护）；D 号 = [D63](../../../docs/decisions.md#d63)。
+
+## Consequences
+
+- **代价 = B 层的开销从五条句式正则换成一套投影与守卫**：剥 `seq`/`time`、header `id`/`createdAt`/`cwd`、uuid 身份令牌与位置根全部收进 `replay-project.mjs`，fixture 一旦不是投影不动点即红，5 份既有 fixture 只能走 `tools/record/migrate-replay-fixtures.mjs` 原地迁移、不能手改；换来的是 B 层零正则跑出全场景 25/25 PASS，句式变化不再静默失配，插一个事件不再让后面所有行重编号。
+- **代价 = persona/工具表变更仍要一次 keyless refresh 加人审**：`--refresh-sidecars --why` 只回写两份侧车，该跑次 `B·persona` 红要照报 exit 1，用 exit 0 吞掉红就等于「refresh 不看 diff」；换来的是不再花 Key 重录，fixture 正文与录制身份不动，且 `restore→pin` 必须逐字节等于 fixture 才允许回写。
+- **代价 = workspace 金标准另立一条命令**：`--update-expected`（ui 金标准）不碰 `workspace.expected/`，重写只走显式 `--update-workspace-expected --why`，`staged-change-pairing` 对增/改/删都对账 `lastRewrite.why`；换来的是世界是独立 oracle，一个会顺手改写世界的 bug 不会静默变成新基线。
+- **残留风险**：多代保留/迁移覆盖未立，硬钉 `sessionFormat === 4`，换 pin 到 v5 时要么全量重录要么立多代（登记在 snapshots/README §已知限制）；`agent-instructions` 面在有 `AGENTS.md` 的隔离 cwd 下尚无真实场景；C 层隔离 cwd 的 UI 工作区行按 basename 定位，本轮未带 Chromium 复验。

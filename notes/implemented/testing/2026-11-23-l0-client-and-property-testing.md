@@ -1,10 +1,12 @@
-> 状态：implemented
+# Agent Note: L0 客户端行为测试底座、恶意 RunSource 故障矩阵与 PBT 寻虫接入
 
-# L0 客户端行为测试底座、恶意 RunSource 故障矩阵与 PBT 寻虫接入
+Status: implemented
 
-> 2026-11-23 ｜ 决定载体：[client-dom-helpers](../../../tests/cockpit/client-dom-helpers.mjs) · [tabs-fault-matrix](../../../tests/cockpit/client/tabs-fault-matrix.spec.mjs) · [status-feed-behavior](../../../tests/cockpit/client/research-status/status-feed-behavior.spec.mjs) · [graph-feed-behavior](../../../tests/cockpit/client/research-graph/graph-feed-behavior.spec.mjs) · [config-feed-behavior](../../../tests/cockpit/client/research-config/config-feed-behavior.spec.mjs) · [markdown-mask](../../../packages/deep-research-pack/src/lib/shared/markdown-mask.ts) · [run-property](../../../tests/cockpit/lib/run/run-property.spec.mjs) · [plan-mdast](../../../tests/cockpit/lib/plan/plan-mdast.spec.mjs) · [markdown-mask-diff](../../../tests/cockpit/lib/shared/markdown-mask-diff.spec.mjs) · [research-defaults-property](../../../tests/cockpit/lib/workspace/research-defaults-property.spec.mjs) · [review-readiness-property](../../../tests/run/gates/review-readiness-property.spec.mjs)
+## Problem
 
-## 决定
+三大 Hook 与四个页签的时序、竞态与故障行为在 L0 没有行为面：客户端只能静态渲染空态，`package.json` 的 `test:spec` CLI 又被 `layering` 门禁整串锁死，不能加 `--loader` 或换另一套 runner，慢 IO 竞态、定时重扫、重试与故障态只能等真浏览器冒烟兜。纯折算与 Markdown 解析面同样缺高密度输入：手写用例想不全，`markdown-mask` 的容器嵌套缺陷正是随机差分才暴露的。缺一层进程内 DOM/ESM 底座与 PBT、差分测试，四页签的「零伪造交付」与 Hook 的取消、重试语义就没有回归证据，分支覆盖停在 8%–10% 量级。按 issue 的停损设定把 `numRuns` 压在 40–100，是为了让这条链路留在 ~15s 量级。
+
+## Decision
 
 在不改动 `package.json` `test:spec` CLI 签名（由 `layering` 门禁严格锁死）的前提下，于 L0 `keyless` 回归车道落地三块客户端行为与高密度寻虫设施：
 
@@ -28,12 +30,12 @@
 - **旧形态**：`renderToStaticMarkup` 空态静态渲染（[research-tabs.spec.mjs](../../../tests/cockpit/client/research-tabs.spec.mjs)）保留作最小 SSR 壳回归；`CLIENT_SMOKE_ONLY` 仅保留 `method-library` 四个 Hook 与类型/风格文件；后续状态机纯 Reducer 抽干承接见 [结构治本 Note](../architecture/2026-11-23-state-machine-and-contract-architecture.md)。
 - **反证**：`markdown-mask` 真实 `mdast` 反例先红后绿；对 `useStatusFeed.ts` 注入退化变异（去掉 `if (next.pending && !prevPending.current)` 守卫使 `revealStatusTab` 每次重复触发）触发 `status-feed-behavior.spec.mjs` 红（`2 !== 1`，exit `1`）。
 
-## 输掉的方案
+## Alternatives considered
 
 - **修改 `package.json test:spec` 添加 `--loader`/`--import` CSS hook 或改用 Vitest**：`tests/checks/test-infra/layering.test.mjs` 精确锁定 `test:spec` 与 `test:coverage` CLI 字符串，引入两套 runner 也会分裂日常验证链路；改为共享 `tests/cockpit/client-dom-helpers.mjs` 进程内调用 `node:module register()`，保持零 CLI 改动且 `test:coverage` 与日常车道同源。
 - **无上限提高 `fast-check numRuns`**：按 Issue 停损设定 `numRuns` 为 `40–100`，在保证 ~15s 日常链路的前提下稳定触发跨容器 CommonMark 反例与结构不变量。
 
-## 实际跑过的验证
+## Verification
 
 - **修复前实测基线与红证**：
   - `pnpm test:coverage` 基线（实施前）：`useStatusFeed.ts` 行 `56.28%`、`useConfigFeed.ts` 行 `58.04%` / 函数 `66.67%`、`useGraphFeed.ts` 函数 `33.33%`、`ResearchStatusTab.tsx` 分支 `8.00%`、`ResearchGraphTab.tsx` 分支 `10.34%`、`ResearchFinalTab.tsx` / `ResearchConfigTab.tsx` 未接入 L0 覆盖。
@@ -42,3 +44,14 @@
   - `pnpm verify`：**PASS**（全项绿，含 `guard-red-record`、`pack-mirror`、`client-surface`、`dist-freshness`）。
   - `pnpm test`：`test:spec` **1522/1522 PASS**（`8.30s`），`test:checks` **269/269 PASS**（`20.94s`）。
   - `pnpm test:coverage`（实施后）：`useStatusFeed.ts` 行 `99.52%`（分支 `87.26%` / 函数 `91.18%`）、`useGraphFeed.ts` 行 `99.10%`（分支 `84.29%` / 函数 `90.48%`）、`useConfigFeed.ts` 行 `99.55%`（分支 `76.56%` / 函数 `95.45%`）、`useMemberActivity.ts` 行 `96.55%`（函数 `100.00%`）、`ResearchStatusTab.tsx` 行 `86.03%` / 分支 `88.62%`、`ResearchGraphTab.tsx` 行 `87.34%` / 分支 `62.30%`、`ResearchFinalTab.tsx` 行 `93.38%` / 函数 `92.00%`、`ResearchConfigTab.tsx` 行 `55.56%` / 分支 `34.29%`、`markdown-mask.ts` 行 `99.69%` / 分支 `97.37%`。
+
+## Related
+
+> 2026-11-23 ｜ 决定载体：[client-dom-helpers](../../../tests/cockpit/client-dom-helpers.mjs) · [tabs-fault-matrix](../../../tests/cockpit/client/tabs-fault-matrix.spec.mjs) · [status-feed-behavior](../../../tests/cockpit/client/research-status/status-feed-behavior.spec.mjs) · [graph-feed-behavior](../../../tests/cockpit/client/research-graph/graph-feed-behavior.spec.mjs) · [config-feed-behavior](../../../tests/cockpit/client/research-config/config-feed-behavior.spec.mjs) · [markdown-mask](../../../packages/deep-research-pack/src/lib/shared/markdown-mask.ts) · [run-property](../../../tests/cockpit/lib/run/run-property.spec.mjs) · [plan-mdast](../../../tests/cockpit/lib/plan/plan-mdast.spec.mjs) · [markdown-mask-diff](../../../tests/cockpit/lib/shared/markdown-mask-diff.spec.mjs) · [research-defaults-property](../../../tests/cockpit/lib/workspace/research-defaults-property.spec.mjs) · [review-readiness-property](../../../tests/run/gates/review-readiness-property.spec.mjs)
+
+## Consequences
+
+- **代价：不改 `test:spec` CLI、不加第二套 runner**——底座靠 `client-dom-helpers.mjs` 进程内 `node:module register()` 装幂等 `.css` stub；所得是日常验证链与 `test:coverage` 同源，`layering` 锁定面零改动。
+- **代价：PBT 只给固定小样本预算（`numRuns` 40–100）**——不追求穷举；所得是 `pnpm verify + test` 仍在 ~15s 量级，同时稳定触发跨容器 CommonMark 反例与结构不变量。
+- **代价：JSDOM 与 `.css` stub 是进程内替身**——不等于真浏览器；所得是四页签 `artifacts × 7 类故障` 矩阵与三大 Hook 行为能在 L0 直测。
+- **残余风险：`CLIENT_SMOKE_ONLY` 仍保留 `method-library` 四个 Hook 与类型/风格文件**，状态机纯 Reducer 抽干由另篇承接；真浏览器面仍归冒烟入口。

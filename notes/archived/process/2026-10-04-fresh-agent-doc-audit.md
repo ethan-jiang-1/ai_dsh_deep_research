@@ -1,9 +1,9 @@
-# fresh agent 清晰度与信噪比审计——修复落地
+# Agent Note: fresh agent 清晰度与信噪比审计——修复落地
 
-> 状态：implemented
-> 归档：2026-11-10
+Status: implemented
+Archived: 2026-11-10
 
-## 决定
+## Decision
 
 > **部分取代关系**（互链义务，见 [notes/AGENTS.md §取代检查](../../AGENTS.md)）：
 > 本条是 fresh-agent 信息架构审计的**次轮**（深水区文档 + 盘面机械对账）；
@@ -20,7 +20,7 @@
 - **黄项**：62 两处仓外裸引用补登记指针（真实位置在仓外，登记处 = 00-index §外部研究材料）；62 证据义务表补 `source dev/env.sh` 前置（否则脚本自拒 exit 2）；手册 node-gate「交付判据两门」改实况（门②③ + 门L + 门④，正本指 NODES 头部）；NODES 补门编号图例；手册目录约定 archive/ 段重排（drt_ 子件不再视觉挂在 archive/ 之下）。
 - **D18 一号两义**：复核为合规（company D18 带仓前缀，符合 00-index 裁定）——不改文档，残留代价仅 grep 混杂。
 
-## 输掉的方案
+## Alternatives considered
 
 - 布局全量枚举补齐 22 条：顶格预算必升顶，且全量清单已两次腐烂（本次对账 + 基础整治 C7 先例）——中道（重项 + 总指针）同收导航收益。
 - `gate-ledger-sync` 断言文本抽查机械化：门禁断言是散文，无便宜判据可对账——文本漂移靠「每门禁改动同 diff 改台账」纪律 + 本次 ③ 修复收口。
@@ -30,7 +30,7 @@
 - `intents.md` 迁 `notes/archived/` 而非删除：冻结层语义是「不再指导当前工作的已交付决定」，而立项宪章的活性语义已全数在 D 号台账与 §立项来历——归档只留副本；删除 + git 历史留全文更干净（用户裁定「剔除」）。
 - 暂缓项（61 §0 段落墙重排、手册事故叙事迁 notes、evaluation 反证列瘦身）：均改模型可见注入面或大段重写，keyless 只证结构不证行为——与契约句修复混在同一 diff 会放大行为变更面；归宿与触发见环境状态节。
 
-## 实际跑过的验证
+## Verification
 
 - `pnpm verify` 全绿（分批守门：红修复批 / 门禁扩围批 / 收尾批各跑一次）；
 - `pnpm test` keyless 回归 154/0；
@@ -40,7 +40,7 @@
 - 红项终扫 grep 全空（误导标签 / `final/` 当前版形态 / 「源 = overlay」/ YYMMDD 活动面 / 过期 pin / 硬编码 peer 计数）；
 - 未跑面（如实分列）：L1 真挂载 / L2 安装 / L4-lite——本条目零 preset、零 pack 结构改动（纯文档 + verify.mjs 门禁扩围 + 卫生），按 guides/60 §2 任务型路由表不属必跑面。
 
-## 环境状态
+## Consequences
 
 - 判断材料与逐条证据（含复核状态标签、卡质量审查轮两处改判实录）= 推敲卡 [2026-10-04-fresh-agent-doc-audit](../../../_backlog/_archived/settled_issues/2026-10-04-fresh-agent-doc-audit.md)（已毕业归档，位置即状态）。
 - 暂缓项与触发：61 §0 段落墙重排、手册事故叙事迁 notes、evaluation 反证列瘦身——触发条件 = 下一场 run 验收前后或用户点名；届时以推敲卡起步。

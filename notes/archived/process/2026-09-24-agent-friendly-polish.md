@@ -1,7 +1,7 @@
-# Agent 友好性整治轮记录（2026-09-24，入口链探针驱动）
+# Agent Note: Agent 友好性整治轮记录（2026-09-24，入口链探针驱动）
 
-> 状态：implemented
-> 归档：2026-11-10
+Status: implemented
+Archived: 2026-11-10
 
 > 触发：用户指令"第一次提交之后不断打磨迭代，确保框架没有任何问题；要满足对 Agent 友好"。
 > 方法：全新上下文入口链探针（fresh subagent 只读 AGENTS → 00-index → roadmap → evaluation

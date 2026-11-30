@@ -1,13 +1,13 @@
-# 毕业正文改写门禁（implemented 零计划体残留扫描）——已交付
+# Agent Note: 毕业正文改写门禁（implemented 零计划体残留扫描）——已交付
 
-> 状态：implemented
-> 归档：2026-11-29
+Status: implemented
+Archived: 2026-11-29
 
 2026-09-27 立项并交付。定位：roadmap-graduation-drift 事故（复盘冻结在 `archived/`）的近亲防护——
 队列指针半边（queue-pointer-live）已随 D20 队列退役；**正文改写**这半边（"只改路径不改正文 = 未来计划
 伪装成当前事实"）由本门禁保留机械面。
 
-## 决定
+## Decision
 
 L0 门禁 `note-graduation-rewrite`（`scripts/verify/gates/c-notes.mjs` + `docs/evaluation.md` §L0
 登记，`gate-ledger-sync` 对账）：
@@ -22,7 +22,7 @@ L0 门禁 `note-graduation-rewrite`（`scripts/verify/gates/c-notes.mjs` + `docs
 - **失败信息**：文件 + 行号 + 命中标记 + 修正入口（[notes/AGENTS §毕业与命名](../../AGENTS.md) +
   [guides/60 §4](../../../docs/guides/60-dev-loop.md)）四件齐。
 
-## 输掉的方案
+## Alternatives considered
 
 - **全量中文未来时态语义判断**（"将/将要/计划"宽匹配）：误报灾难（"将 X 映射到 Y"类陈述句
   海量合法命中），弃——判据宁窄勿宽，漏报由毕业 skill 语义兜底；
@@ -49,7 +49,7 @@ L0 门禁 `note-graduation-rewrite`（`scripts/verify/gates/c-notes.mjs` + `docs
   （一处一个家，Note 与 evaluation.md 只引用不复制）；
 - **L0**：`pnpm verify` 全绿（`gate-ledger-sync` 对账绿）· `pnpm test` 66/66。
 
-## 环境状态
+## Consequences
 
 - 门禁只证**计划体强标记**零残留；语义性改写质量（验收节内容是否真闭账、未来时态散文）仍由
   graduating-a-queue-item skill 与人眼抽查承担——窄判据是设计决定（宽匹配误报灾难见上）；

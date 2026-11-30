@@ -1,7 +1,7 @@
-# RFC：M2 run 可视化——观察面与只读仪表盘（"做整个搜索"看得见）
+# Agent Note: RFC：M2 run 可视化——观察面与只读仪表盘（"做整个搜索"看得见）
 
-> 状态：implemented
-> 归档：2026-09-27
+Status: implemented
+Archived: 2026-09-27
 
 2026-09-24 · 归宿：roadmap ▶「首个完整研究 run」 起因：用户定案——"肯定要视觉化做整个搜索"，且必须在 run 前想清楚（事前设计， 不在 run 中途发明）。
 
@@ -10,7 +10,7 @@
 第 ③ 件（落地序见 roadmap 队列行）：前置 = ① m2-plan-shape（仪表盘解析的文件形状
 由模板定义）；与 ② 无依赖；④ run-mechanics 的 run 依赖本件（run 期间要有观察面）。
 
-## 问题
+## Problem
 
 两点交互 + 静默自律 ⟹ run 期间（可能很长）用户没有任何进度可见性——不允许角色
 汇报（汇报即破坏纪律），也不该让用户干等 final。**可见性必须住文件投影**：run 的
@@ -49,7 +49,7 @@
   6. journal 尾部 ~15 条（各角色进展 feed）；
   7. 文件统计：evidence/drafts 计数、最后修改时间。
 
-## 输掉的方案
+## Alternatives considered
 
 - **client 插件皮肤（品牌化 slots）**：搁置池维持（核心研究流未稳，company 到 R5
   才做皮肤；复活条件不变 = run 通过 + demo 需求）——本仪表盘是它的**需求发现

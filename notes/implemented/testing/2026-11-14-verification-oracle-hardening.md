@@ -1,9 +1,12 @@
-# D55 验证层 Oracle 独立化收口：单一真源、外部 AST 解析与双账闭环
+# Agent Note: D55 验证层 Oracle 独立化收口：单一真源、外部 AST 解析与双账闭环
 
-> 状态：implemented
-> 关联：[D55](../../../docs/decisions.md#d55)；程序卡 = [补强卡](../../../_backlog/_archived/settled_issues/2026-11-14-verification-oracle-hardening.md)（前序 = [初版卡](../../../_backlog/_archived/settled_issues/2026-11-14-verification-oracle.md)）；取证 = [d55-oracle-gap-audit](../../../_backlog/_archived/research/d55-oracle-gap-audit/README.md)
+Status: implemented
 
-## 决定
+## Problem
+
+D55 要求验证层的判据独立于作者手写、自指的心智模型，而当时的门禁恰恰是「自己写一版遮罩或解析器，再用一版录制快照跟它自己对账」：Markdown 块级遮罩有两套手写副本，静态 `markdown-oracle` 只能钉住录制者想到的输入，初版 36 例全绿仍漏掉行内反引号 `<!--`、块引用与列表容器退出等 5 类 CommonMark 邻接语法。CI 工作流的 YAML 与 bash 控制流是开放语法，靠手写缩进解析器与正则猜 `isKnownFailure` 永远存在未枚举死角。资产账的手工 `OVERRIDES` 字典初版刚落地即与 `guard-ledger` 产生十余处 `oracleType` 矛盾，还漏标已用 TS AST 的守卫。不把判据换成外部 AST 真值、写入侧规范门与 AST 自动推导，这些漂移只会以「两账各自绿、合起来错」的形态复发，验证层退回自证。
+
+## Decision
 
 本篇完整吸收并取代初版 Note（已归档冻结），把 D55「验证层判据独立于作者手写自指心智模型」落实为五项机制合同：
 
@@ -39,7 +42,7 @@
 - **旧形态退场**：删除 `note-scan.mjs` 与 `review-readiness.ts` 旧遮罩副本、删除 `dev/record-markdown-oracle.mjs` 与静态 `markdown-oracle`、删除 `ci-workflow.mjs` 与 `ci-jobs.test.mjs` 手写 YAML 解析器、删除 `asset-ledger.mjs` 的 `OVERRIDES` 字典；仅盘上既有无 JSON 块的历史归档旧卡按显式集合冻结 grandfather。
 - **反证**：各分片均在对应测试中常驻负例注入（`markdown-mask-conformance.spec.mjs` 五类边界矩阵、`ci-workflow-oracle.test.mjs` 短路/取反/行内 `on:`、`fix-evidence.test.mjs` Unicode 重复键与活跃卡拦截、`staged-change-pairing.test.mjs` 借无关测试拦截、`asset-ledger.test.mjs` 伪 `external` 拦截、`guard-ledger.test.mjs` 跨账失配拦截、`replay-fixtures.spec.mjs` 内容篡改拦截）。
 
-## 输掉的方案
+## Alternatives considered
 
 - **维持两套手写 Markdown 遮罩靠静态录制 JSON 对账**：静态快照只能钉住录制者想到的输入；初版 36 例全绿下仍漏掉行内反引号 `<!--`、块引用/列表容器退出等 5 类 CommonMark 邻接语法。合并为单一纯 TS 实现并在测试进程内直跑 `mdast` 既保住插件包零运行时依赖，又消除双实现漂移。
 - **继续升级手写缩进 YAML / bash 解析器**：GitHub Actions YAML 与 bash 控制流是开放语法，靠正则猜 `isKnownFailure` 永远存在未枚举死角；改用真实 `yaml` AST 配合写入侧受控 `run:` 语法门把复杂度挡在门外。
@@ -47,7 +50,7 @@
 - **手工维护 `asset-ledger` 的 `OVERRIDES` 字典**：初版刚落地即与 `guard-ledger` 产生十余处 `oracleType` 矛盾，且漏标已用 TS AST 的守卫；改为 AST 自动推导后两账天然同源。
 - **仅重跑真机重录而不补 keyless 快照 B 层内容对账**：每次改 `manual.md` 或 persona 若只能等重型浏览器/回放车道才能发现漂移，反馈环过慢；`replay-fixtures.spec.mjs` 秒级拦截内容失配，真机 `snapshot-replay.entry` 负责完整 A/B 装配回放。
 
-## 实际跑过的验证
+## Verification
 
 - **L0 门禁与类型构建**：`pnpm typecheck`、`pnpm build`、`node scripts/dist/export-dist.mjs`、`pnpm verify` 全绿（含 `guard-red-record`、`staged-change-pairing`、`backlog-liveness`、`archived-note-pointer`、`count-free`、`decisions-now`）。
 - **Keyless 全量回归**：`pnpm test`（`test:spec` + `test:checks`）全绿；`node dev/record-ci-oracle.mjs --check` 与 `node dev/record-asset-ledger.mjs --check` 零漂移。
@@ -57,3 +60,14 @@
   - 重建开发 profile 后实跑 `source dev/env.sh && node scripts/smoke/snapshot-replay.entry.mjs --layers a,b` 五角色（`lead` / `scout` / `analyst` / `critic` / `method-editor`）全部 PASS。
 - **显式未覆盖 / 后续迁移面**：`asset-ledger` 中识别出的单模块内联样例测试（`self-referential`）保留为显式可见的组合迁移面，按 [_backlog/triggers.md](../../../_backlog/triggers.md) 在对应失败类复发或周期复核时迁移；真模型档 `l4-lite` 未随本轮纯验证层改造触发。
 - **post-tag 归档（2026-11-15）**：D55 返工卡 `_backlog/_archived/settled_issues/2026-11-14-verification-oracle-hardening.md` 与本 Note 同变更归档（post-tag archiving batch）；卡状态已结。
+
+## Related
+
+> 关联：[D55](../../../docs/decisions.md#d55)；程序卡 = [补强卡](../../../_backlog/_archived/settled_issues/2026-11-14-verification-oracle-hardening.md)（前序 = [初版卡](../../../_backlog/_archived/settled_issues/2026-11-14-verification-oracle.md)）；取证 = [d55-oracle-gap-audit](../../../_backlog/_archived/research/d55-oracle-gap-audit/README.md)
+
+## Consequences
+
+- **代价：解析库只驻根 workspace `devDependencies`**——`mdast` / `yaml` 不进插件包运行时依赖，生产包只含零依赖的 `markdown-mask.ts`；所得是测试期能拿到外部 AST 真值，插件包保持轻量。
+- **代价：块级遮罩收敛为一份纯状态机实现**——三处读者（`review-readiness.ts` / `note-scan.mjs` / `fix-evidence.mjs`）统一消费它，静态 oracle 与录制脚本退场；所得是双实现漂移的根源消失。
+- **代价：门禁改为行为/AST 守卫 + 双账自动推导**——删掉手工 `OVERRIDES` 后账目可信度压在 AST 推导上；所得是两张账同源，不再靠人肉标 `oracleType`。
+- **残余风险：`asset-ledger` 识别出的单模块内联样例测试（`self-referential`）保留为显式可见的组合迁移面**，按 `_backlog/triggers.md` 在失败类复发或周期复核时迁移；真模型档 `l4-lite` 未随本轮纯验证层改造触发。

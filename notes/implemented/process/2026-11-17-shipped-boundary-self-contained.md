@@ -1,8 +1,12 @@
-# 发布面自足（批 H：BUG-219…228）
+# Agent Note: 发布面自足（批 H：BUG-219…228）
 
-> 状态：implemented
+Status: implemented
 
-## 决定
+## Problem
+
+发布面当时既不「自足」也不可证伪：`files` 用 `lib/**` 全带，把 104 个内部 `.d.ts` 一并发出去，而 `exports.types` 只有 7 个入口——多发的部分没有任何消费者可达；随包源码文本里直接写着 `tests/…`/`checks/…`/`_backlog/…` 这类开发路径，README 的用户段也混着开发命令。状态合同的模型可见文本指向开发仓的 `docs/design/50…`，而该文件不随包交付；给 manifest 与 README 各写一份手写规则又必然漂移。若不做这次收口，tarball 里既有消费者拿不到的面，也有消费者读不到的指令，而「发布面自足」只能靠人眼看。
+
+## Decision
 
 1. **发布面自足 = 两条可证伪判据，一个正本模块**（BUG-227）。`checks/lib/repo/shipped-surface.mjs`
    同时提供「文本」与「集合」两类判据：随包文本零 dev 引用；`files` = `exports.types` 的反投影、
@@ -29,7 +33,7 @@
    只认真实子目录（`docs/design/` 是，`release notes/` 不是）；开发实例名 `research-workspace/`
    独立判红（用户工作区是任意目录，BUG-223）。
 
-## 输掉的方案
+## Alternatives considered
 
 1. **构建时剥注释**：批量、快，但丢掉开发线索且要确认 sourcemap/公开类型文档不依赖；隐性副作用
    比显式的「源码即发布文本」更难守。用户拍板改源注释。
@@ -42,7 +46,7 @@
 5. **对 `notes/` / `docs/` 采用「出现即红」**：会把 `release notes/registry` 这类自然语言误判成路径；
    歧义根按真实子目录表判，边界写在模块头注。
 
-## 实际跑过的验证
+## Verification
 
 - `pnpm verify` 全绿（含 `readme-shape` 新增的用户段断言与 `shipped-surface` 资产）。
 - `pnpm test` 全绿（新增 `tests/checks/shipped-surface.test.mjs`：随包源码文本、README 用户段、
@@ -73,3 +77,10 @@
 - 本轮未改运行期代码路径；改动面 = 源码注释 / 用户与模型可见文案 / 发布清单 / 类型面。L2（lifecycle.entry）
   已在新 tarball 上复核；**L1 真挂载与 L4 未跑**：三个 skill 的文案会进模型上下文，快照 B 未重录
   （下一轮模型可见变更窗口按 snapshot-playbook 重录）。
+
+## Consequences
+
+- **代价 = 开发线索从源码里消失**：注释修在源注释而不是构建期剥离，`tests/…`/`checks/…`/`_backlog/…` 改成行为/契约描述，测试归属改由 `tests/INDEX` 与资产账承担。
+- **所得 = 发布面收窄且有可达闭包证明**：tarball 条目 186 → 82、`lib/types/**/*.d.ts` 111 → 7，7 个 `exports.types` 入口的 `.d.ts` 无相对 import。
+- **代价 = 真产物扫描只能住 smoke 道**：规则住纯函数、keyless 测试扫 `src/**`，真 tarball 清单与构建产物文本由 `pack.e2e` 在夜间档跑（layering 禁回归层子进程）。
+- **残余不在此复述**：nightly 侧未真跑、歧义根的直接文件边界会误报、只扫文本扩展名、source map 不进包、L1 真挂载与 L4 未跑且快照 B 未重录——见 §残余风险。

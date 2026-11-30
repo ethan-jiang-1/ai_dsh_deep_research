@@ -1,10 +1,12 @@
-# Strategy 投影 + HITL1 typed 输入（O1）
+# Agent Note: Strategy 投影 + HITL1 typed 输入（O1）
 
-> 状态：implemented
->
-> 关联：[issue 卡](../../../_backlog/_archived/settled_issues/2026-11-11-strategy-projection.md) · [D48](../../../docs/decisions.md#d48) · [研究题](../../../_backlog/_archived/research/strategy-abstraction/README.md) · [Protocol 层（D46）](./2026-11-11-preference-protocol-layer.md)
+Status: implemented
 
-## 决定
+## Problem
+
+三层转换（用户意图 → Protocol → Strategy → DSH 原语）此前没有显式化：只测量不解决转换，投影漂移与 0/63 采用都只是被记下来的真问题；预算自由文本被旧正则静默跳过（fail-open），通道、worker 与预算 cap 也不在对账面上。若把 Strategy 另立为 canonical 文件，会落第二份真相；若继续只记账，投影漂移会继续留在 run 里而不被拦。本决定把 Strategy 定为派生视图、不落 `strategy.json`，并让 `protocol-audit` 对通道枚举、worker profile 与预算 cap 做 fail-loud 对账。
+
+## Decision
 
 - 三层转换显式化：用户意图 → Protocol（canonical，D46）→ Strategy（派生 K/O/G/B）→ DSH 原语。Strategy 是**派生视图**，不新增 canonical 文件（不落 `strategy.json`）；出现独立审阅需求再讨论 canonical 化。
 - `strategyOf({protocol, planText, topicsText})`（[`scripts/lib/strategy-core.mjs`](../../../checks/lib/gates/strategy-core.mjs)）：K = method id/kind/source/output/lenses；O = channel（team/spawn/workflow）+ worker（research-worker/research-wave/角色）+ roles + topology（nodes/cells/waves/depths）+ replan（plan 版本 >1 = back-edge）；G = protocol.gates；B = nodes_max/cells_max/waves_max/allowed_depths。只读这三件 canonical 文件，不读会话/驾驶舱，不调模型。
@@ -13,7 +15,7 @@
 - HITL1 三问扩成 typed：Q2 = 深度与篇幅 + output shape（quick_answer/full_report/one_page_memo/comparison_table/timeline/landscape_map）；Q3 = 时间口径与语言 + source families（official/academic/regulatory/practitioner/web/local）+ authority/recency。**不新增第四问**；卡仍 5 维 ≤200 字；`research-brief` 明写「题面暗示也发选项让用户点一次」。
 - M0 前置：run 前「选方法（发给 Lead）」入口（U1）；库多行压单行保真（`flattenSectionValue`）+ 编辑态名称只读、改名 = 另存（U3）。
 
-## 输掉的方案
+## Alternatives considered
 
 - **O0（只测量）**：0/63 采用与投影漂移是真问题，但只记账不解决转换。
 - **O2（策略优先 UI / 命名策略目录）**：先证明用户会用 source/output/effort，再决定是否把库变成策略目录；过早做会把「偏好越多越伤事实」做成现实。
@@ -23,7 +25,7 @@
 - **独立 `strategy-audit`**：M3 增量约 30 行，留在 protocol-audit；超 150 行再拆。
 - **预算自由文本**：pilot 实测「6 节点 / 11 cells」被旧正则静默跳过（fail-open）→ 改 fail-loud；宽容模型常见单位写法后仍对账 cap。
 
-## 实际跑过的验证
+## Verification
 
 - **L0**：`pnpm verify` 全绿；`pnpm test` **1178 pass / 0 fail**；`pnpm typecheck` 通过（M0–M3 记录）。
 - **M1**：`tests/run/strategy-core.spec.mjs` 6 例（null / quick spawn / team / back-edge / wave / lenses）；红证 = `channelOf` 永远返回 `spawn` → Team 例红，恢复绿。
@@ -45,3 +47,15 @@
 - **策略行仍由模型手写**：gate 对账 prose，worker 角色名自由文本只做存在性判断；`strategyOf` 的 channel 推断依赖 plan 文本关键词，策略行缺失时退化为关键词推断（warning 而非硬拦）。
 - **StartCard 文案**（`startStep1`）仍写三问短名，未点出 output/source；非阻塞。
 - **3 场 pilot 均为 dev 通道 + 代理 HITL**，用户面行为（真人点卡）未由真用户走一遍。
+
+## Related
+
+>
+> 关联：[issue 卡](../../../_backlog/_archived/settled_issues/2026-11-11-strategy-projection.md) · [D48](../../../docs/decisions.md#d48) · [研究题](../../../_backlog/_archived/research/strategy-abstraction/README.md) · [Protocol 层（D46）](./2026-11-11-preference-protocol-layer.md)
+
+## Consequences
+
+- **代价：投影只做对账、不做 canonical 化。** Strategy 是派生视图（K/O/G/B 由 protocol/plan/topics 拼出），gate 只对账不落 `strategy.json`；代价是策略行仍由模型手写，`strategyOf` 的 channel 推断依赖 plan 文本关键词，策略行缺失时退化为关键词推断（warning 而非硬拦）。
+- **换到：预算与投影改为 fail-loud。** 预算自由文本被旧正则静默跳过（fail-open）的路径改成 `strategy-budget-unparseable` 红，缺字段给 warning，声明 workflow 无 Wave 拓扑也判红。
+- **换到：HITL1 的 typed 输入不靠第四问扩张。** Q2/Q3 折进既有三问、卡仍 5 维 ≤200 字，source/output 以短标签上卡，`research-brief` 明写「题面暗示也发选项让用户点一次」。
+- **残余风险：推荐与判据之间仍有缝。** landscape pilot 实测「标准档」推荐下规划了 12 cells（标准档上限 8），靠 `effort-contract` 抓红后 v2 修订，cells 预算仍未上卡；两场 deep pilot 因 D44 claims/verdicts 形状被 `verdict-audit` 阻断，本卡未改、`run-accept` 不绿如实记录；3 场 pilot 均为 dev 通道 + 代理 HITL，真人点卡未走过。

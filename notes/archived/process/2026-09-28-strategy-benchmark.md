@@ -1,7 +1,7 @@
-# 专业 DR 策略层对标——预算分配/迭代深度/终止条件（pipeline-polish 面①）
+# Agent Note: 专业 DR 策略层对标——预算分配/迭代深度/终止条件（pipeline-polish 面①）
 
-> 状态：implemented
-> 归档：2026-11-10
+Status: implemented
+Archived: 2026-11-10
 
 > 历史注记（2026-10-30）：2026-09 策略对标研究；现行预算/深度/终止条件见 run 模板与
 > [guides/61](../../../docs/guides/61-run-playbook.md)；文中“下一场真 run”已发生。判断材料保留。
@@ -10,7 +10,7 @@
 待立卡面；研究型——产出判断材料非机制）。对标材料 = [reference/
 2026-10-03-strategy-benchmark-sources](../../../_backlog/_archived/research/strategy-benchmark/2026-10-03-strategy-benchmark-sources.md)。
 
-## 决定
+## Decision
 
 **三轴对账结论**（源仓 research_style_params / Anthropic 工程自述 / 本仓现行逐项对照，材料
 见 reference）：
@@ -36,7 +36,7 @@
 2025 供应链）与 cpu-gap 改派案例同型——面③事中调度判据获双源验证；"模型升级 > 预算翻倍"
 与既有"随 vendor 换 tag 重校"纪律同向。
 
-## 输掉的方案
+## Alternatives considered
 
 - **直接采纳改机制**：研究条目不开工机制；外部做法未经本仓实证（dispatch-distillation
   同教训：形状取决于本仓差异长什么样）；
@@ -44,7 +44,7 @@
   拒取（直连/代理+UA 均拒），产品级预算数字本次缺一手核实、如实记档不用；
 - **产出直接进 docs/**：判断材料住 reference/ 随卡毕业，docs 只写 now。
 
-## 验证
+## Verification
 
 - 双源一手核实：源仓 shared-profile.md 本地直读（research_style_params 12 参数全录）；
   Anthropic 工程博 HTTP 200 直取（167KB，token 经济/扩缩规则/并行化/90.2% 数字全提取）；

@@ -1,12 +1,12 @@
-# RFC：观察面补全（B-full 余项：步骤条 / 矩阵 / review 渐进）
+# Agent Note: RFC：观察面补全（B-full 余项：步骤条 / 矩阵 / review 渐进）
 
-> 状态：implemented
-> 归档：2026-09-27
+Status: implemented
+Archived: 2026-09-27
 
 归宿：roadmap §队列「观察面补全」（2026-09-25 马拉松二号条目 3，已毕业离队）（feature；[observability-gui 毕业记录](../../implemented/feature/2026-09-24-observability-gui.md)
 的未完成部分单独立项——原条目按时间盒毕业时如实记录的余项）。
 
-## 决定
+## Decision
 
 run-dashboard 的纯折算移植为共享 TS（单一正本），页签补渐进面（步骤条/矩阵骨架）。
 
@@ -30,7 +30,7 @@ run-dashboard 的纯折算移植为共享 TS（单一正本），页签补渐进
 [bundle-face-wiring](../bug-fix/2026-09-26-bundle-face-wiring.md)；`client-load-smoke` 的渐进面断言已从
 观察点升级为硬断言（步骤条七步 / 证据 31 份 / ✅ 已交付 / 问题行），13 断言 ALL PASS。
 
-## 实际跑过的验证
+## Verification
 
 | 面 | 结果 |
 |---|---|
@@ -38,7 +38,7 @@ run-dashboard 的纯折算移植为共享 TS（单一正本），页签补渐进
 | client-load-smoke | ALL PASS 8/8（渐进面挂载断言 + journal 326 事件） |
 | L0 | 25 门禁 + 49 tests 全绿 |
 
-## 问题
+## Problem
 
 「研究状态」页签当前只有 journal 流 + HITL 横幅；B-full 计划的**流程步骤条、topic×evidence
 矩阵、review readiness** 未做（时间盒边界，当时如实记档）。数据通道与折算范本都已验证
@@ -55,7 +55,7 @@ parseTopics/parseEvidenceDir/parseFindings/parseReview/topicEvidenceMatrix）。
   数据 = `remote.workspaceFiles` 读 run bundle 文件（范本同上）；
 - **client-load-smoke 扩断言**：页签在既有会话上呈现步骤条与矩阵（真数据）。
 
-## 输掉的方案
+## Alternatives considered
 
 - **让 run-dashboard 的 HTML 仪表盘代替页签**：已否决——GUI 内可见性是独立需求（首场
   run 实证：仪表盘在浏览器另开一页）；

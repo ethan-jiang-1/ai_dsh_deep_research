@@ -1,13 +1,12 @@
-# 快照请求面 pin：工具 schema / persona 正文搬进可读侧车（团队通路的 keyless 回放 = 不做）
+# Agent Note: 快照请求面 pin：工具 schema / persona 正文搬进可读侧车（团队通路的 keyless 回放 = 不做）
 
-> 状态：implemented
+Status: implemented
 
-出处 = 推敲卡 [2026-11-30-team-replay-and-fixture-sidecar](../../../_backlog/_archived/settled_issues/2026-11-30-team-replay-and-fixture-sidecar.md)
-（Q1 = 团队回放用什么键 / Q2 = 令牌化改谁）；承接 [DSH 测试策略 gap 收口](./2026-11-30-dsh-test-strategy-gap-closure.md) 的 R4 两项。
-格式与判据的消费侧正本 = [snapshots/README](../../../snapshots/README.md) §请求面 pin；Q1 的重议条件 = [_backlog/triggers.md](../../../_backlog/triggers.md)。
-场景证据层本身的选型理由仍在 [snapshots 落地](./2026-10-09-snapshots-adoption.md)（本 Note 不改它，只改 fixture 的存储形状）。
+## Problem
 
-## 决定
+快照 fixture 的请求面此前把工具表与 persona 正文内联在事件流里，persona 单行 9 KB，B 层逐字全等的 diff 用肉眼无法审，评审只能相信「回放绿了」。约束有两条：fixture 必须仍是 vendor `llm-replay` 直接可吃的投影件，比对面不许削减；重录一次要烧真模型窗口并把 `codeAnchor` 重新钉一遍，不能把令牌化变成重录的理由。同时卡片假设的团队通路 keyless 回放，在真实派发形态下不成立：teammate 与 `subagent` 子会话在盘上同形，回放侧只能靠 first-call 序绑定脚本，而实测同一 step 会连发多个 teammate。没有这次收口，可审性只能靠人肉比对 9 KB 单行，团队回放则会以一条产品不走的顺序派发探针冒充本包的判断。
+
+## Decision
 
 **① 快照 fixture 的请求面改为 "令牌 + 可读侧车"（Q2 = 现在做，已落地）。**
 
@@ -46,7 +45,7 @@
   [team-preflight](../../../checks/smoke/team-preflight.e2e.mjs) 承担。Team 机制行本身归 vendor
   `agent-team-profile` 层，本包 `cordis.patch.yml` 明确不声明。
 
-## 输掉的方案
+## Alternatives considered
 
 - **重录全部 5 份再令牌化**（卡片原文的假设）：令牌化不产生新信息，只会多烧一次真模型窗口并把
   `codeAnchor` 重新钉一遍；派生 + 反证（fixture 与侧车互为规范派生）已能证明同代。
@@ -78,7 +77,7 @@
   合法路径——`case.pins` 在任何 case 上消失都会让该用例红。
 - **边界**：本判据只证形状/同代/无孤儿与"还原无损"，**不**证侧车内容可信（见 §环境状态）。
 
-## 实际跑过的验证
+## Verification
 
 1. `pnpm verify` 全绿（含 `md-links` / `backlog-liveness` / `staged-change-pairing`）。
 2. `pnpm test` 全绿：spec 车道 1848 / checks 车道 312（新增 [replay-pins.spec](../../../tests/run/harness/replay-pins.spec.mjs) 6 例 + 场景声明 pin 形状 1 例）。
@@ -93,9 +92,16 @@
    `A 回放通路` 仍 PASS、`B·headers` FAIL（点名首个差异 @484）→ 还原后复绿。证明"还原后逐字比"没有变松。
 8. **C 渲染层同批实跑**（`--layers a,b,c`，真 Chromium）：scout 的 C0–C5 全 PASS（6/6 调用锚挂载、1 卡 · 2 行与 `ui.expected.md` 逐字一致；只读档未重写金标准）。未跑：无——A/B/C 三层均实跑。
 
-## 环境状态
+## Consequences
 
 - 体量：fixture 388 KB → 273 KB（−30%），侧车 +150 KB，合计 424 KB（+9%）。pin 换的是**可审性**，不是体积
   ——compact JSON 变 pretty-print 必然多出空白。
 - Q1 的证据取自 dev home 的会话日志（`runtime/harness-home/sessions/`，gitignored、非长期证据）；重查方法 =
   按 `parentSession` 找 child、按 `tool/call.name === "spawn_teammate"` 统计同 step 派发数（卡上有实测数字）。
+
+## Related
+
+出处 = 推敲卡 [2026-11-30-team-replay-and-fixture-sidecar](../../../_backlog/_archived/settled_issues/2026-11-30-team-replay-and-fixture-sidecar.md)
+（Q1 = 团队回放用什么键 / Q2 = 令牌化改谁）；承接 [DSH 测试策略 gap 收口](./2026-11-30-dsh-test-strategy-gap-closure.md) 的 R4 两项。
+格式与判据的消费侧正本 = [snapshots/README](../../../snapshots/README.md) §请求面 pin；Q1 的重议条件 = [_backlog/triggers.md](../../../_backlog/triggers.md)。
+场景证据层本身的选型理由仍在 [snapshots 落地](./2026-10-09-snapshots-adoption.md)（本 Note 不改它，只改 fixture 的存储形状）。

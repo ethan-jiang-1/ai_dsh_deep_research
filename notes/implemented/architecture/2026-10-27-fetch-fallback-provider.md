@@ -1,13 +1,12 @@
-# 抓取回退 provider：本地失败 → DeepSeek Fetch API（D31）
+# Agent Note: 抓取回退 provider：本地失败 → DeepSeek Fetch API（D31）
 
-> 状态：implemented
+Status: implemented
 
-> 来源：用户 2026-10-27 指令（"本地 fetch 失败的话，就用 DeepSeek fetch……尽量内化固化到
-> 插件里"）+ [价值抽样](../../../_backlog/_archived/research/retrieval-backend/2026-10-27-provider-audit.md) §9。
-> **部分取代** [search-fallback 结论](./2026-09-27-search-fallback-seam.md)：该文"pack 层做不了
-> 回退"对 **search** 仍成立；fetch 侧改由本包自己的 provider 实现，不依赖 seam 的选择语义。
+## Problem
 
-## 决定
+`ctx.web` 是单 provider 语义，vendor 明文写着「No automatic retry or provider fallback occurs」，配置只能二选一：要么全本地、要么全 DeepSeek Fetch API，本地抓取失败时没有任何回退。实测里本地一旦 `WEB_REDIRECT_BLOCKED` 或传输错误就整次抓取作废，而 11 个 URL 的价值抽样中有 2 例本可被 API 救回。用户要求「本地 fetch 失败的话，就用 DeepSeek fetch」并尽量内化到插件里；若不注册自己的 provider，这个组合在包内无处落地——改 vendor 触只读铁律，改 UI 开关只能切到「全 API」，没有「本地优先、失败才 API」。
+
+## Decision
 
 - 新增 host 侧插件 `src/fetch-fallback/` → 构建产物 `lib/fetch-fallback.js`，注册 fetch
   provider `deepseek-fallback-fetch`；bundle 行 `research-fetch-fallback` 携带 config；
@@ -31,7 +30,7 @@
   "No automatic retry or provider fallback occurs"；配置只能二选一，改 vendor 的选择语义又
   触只读铁律。注册一个自己的 provider 是唯一在包内完成的路径（D7 第二处有界例外）。
 
-## 输掉的方案
+## Alternatives considered
 
 - **config-only**：seam 没有 fallback 字段；两个 provider 只能选一个，选谁都是全有/全无。
 - **UI 开关（Use the new Web Search API）**：成对切 search + fetch，且只切到"全 API"，没有
@@ -45,7 +44,7 @@
   收益只覆盖"无 key 但有账号登录"的 GUI 用户。等出现该类用户的真实需求再做。
 - **用 DeepSeek Fetch API 作唯一抓取**：转义内容 + 7/7 主流站点 404 + 5–15s（D30 audit）。
 
-## 实际跑过的验证
+## Verification
 
 - 构建：`pnpm --dir packages/deep-research-pack build` → `lib/fetch-fallback.js`（约 11 kB）。
 - 组合：`dsh --profile web --patch dev/research.overlay.yml --dump-config` →
@@ -70,3 +69,17 @@
 - 账号 token 不覆盖；4xx 不救；回退正文带标记、状态码恒 200、最终 URL 不可见。
 - 两腿预算固定 28s（config 可调）；慢站回退会占满预算，工具层 45s 兜底。
 - 回退请求计入 Search/Fetch 计费（$0.75 / 1,000 次成功请求，2026-11-01 起）。
+
+## Related
+
+> 来源：用户 2026-10-27 指令（"本地 fetch 失败的话，就用 DeepSeek fetch……尽量内化固化到
+> 插件里"）+ [价值抽样](../../../_backlog/_archived/research/retrieval-backend/2026-10-27-provider-audit.md) §9。
+> **部分取代** [search-fallback 结论](./2026-09-27-search-fallback-seam.md)：该文"pack 层做不了
+> 回退"对 **search** 仍成立；fetch 侧改由本包自己的 provider 实现，不依赖 seam 的选择语义。
+
+## Consequences
+
+- **代价 = 多一层 provider 与两腿预算**：新增 host 侧 `src/fetch-fallback/`（纯判据 `policy.ts`、两腿编排 `orchestrate.ts`、凭据解析 `credentials.ts`，vendor 接线只在 `index.ts`），两腿预算默认 28s、preset `fetchTimeoutMs: 45000` 兜住工具调用预算，慢站回退会占满预算；换来的是本地失败不再直接放弃——11 个 URL 的抽样里 2 例被回退救回（跨源重定向与传输错误）。
+- **代价 = 安全边界必须逐条写死**：`WEB_BLOCKED_URL` / `WEB_INVALID_URL` / `WEB_ABORTED` 绝不回退，4xx 不救（实测 403/404 换 API 仍 404，白花一次请求与 5–15s）；换来的是内网 / 非法 URL 不外送、用户取消不重发，安全反证实测 `web_fetch http://127.0.0.1:8080/` 原错直出、无回退标记。
+- **代价 = 回退成功的形态被拉平**：状态码恒 200、最终 URL 不可见，只能靠正文首行 `> 回退：本地抓取失败（…），以下内容经 DeepSeek Fetch API 取得。` 让模型分辨内容不是本地取的；换来的是两腿失败与成功在同一工具面上可读，不必给模型面加字段。
+- **残留风险**：账号登录 token 本轮不覆盖（vendor 的 account 解析未从包入口导出）；每次尝试都要解析 `apiKeyEnv`（credentials 服务优先、环境变量兜底），取不到即不回退并标 `fallback unavailable`；回退请求计入 Search/Fetch 计费（$0.75 / 1,000 次成功请求，2026-11-01 起）。

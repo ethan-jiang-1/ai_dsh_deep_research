@@ -1,13 +1,14 @@
-# 动态研究 DAG：A0 组合（已落地）
+# Agent Note: 动态研究 DAG：A0 组合（已落地）
 
-> 状态：implemented
-> 归档：2026-11-10
+Status: implemented
+Archived: 2026-11-10
+
 >
 > 首提：2026-10-21 ｜ 用户 2026-10-21 批准“按 A0 组合走，全力推进” ｜
 > 伞卡（已结）：[_backlog/_archived/settled_issues/2026-10-21-dynamic-research-dag.md](../../../_backlog/_archived/settled_issues/2026-10-21-dynamic-research-dag.md)
 > ｜ 决策 review：[_backlog/_archived/research/dynamic-research-dag/2026-10-21-combination-review.md](../../../_backlog/_archived/research/dynamic-research-dag/2026-10-21-combination-review.md)
 
-## 决定
+## Decision
 
 **A0 组合 = 全部 DSH 原生、零外部插件/零第二套 store。** 当前事实：
 
@@ -37,7 +38,7 @@
 - **不引**：workflow 主编排、外部 DAG runtime/任务板插件、第二套 store/queue/ledger、nested Team、
   自动派发 daemon、MVP 阶段的 plan-gate。
 
-## 输掉的方案
+## Alternatives considered
 
 - **workflow 当主编排器**：子代继承 Lead 组合、无 Team 板/durable 图/中途 HITL；与角色隔离和文件
   事实链冲突。只适合同质叶级 fan-out，A0 不用。
@@ -50,7 +51,7 @@
 - **用 UI 开关做 Search-only**：开关成对切 search+fetch；A0 用 profile `- id: web` 覆盖。
 - **nested Team / 数值 floor / 图谱直接改 Team 板**：vendor 不支持 / 本仓已否决 / 绕过 Lead 权威。
 
-## 实际跑过的验证
+## Verification
 
 - `pnpm verify`：全绿（含 `cockpit-doc-registry`、`client-keys`、`pack-workspace-fresh`、
   `backlog-liveness`、`proposed-pointer-live`）。

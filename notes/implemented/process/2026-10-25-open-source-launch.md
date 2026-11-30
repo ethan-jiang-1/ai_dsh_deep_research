@@ -1,11 +1,12 @@
-# 开源发布面：许可证、包边界、自包含种子与历史卫生
+# Agent Note: 开源发布面：许可证、包边界、自包含种子与历史卫生
 
-> 状态：implemented
+Status: implemented
 
-> 来源：用户 2026-10-25 指令——这个插件最终要开源出去、用户会安装、其他人要继续开发；
-> 要求“不惜一切代价把它做对”，并先扫描仓库里不该进 git 的内容。
+## Problem
 
-## 决定
+插件要开源给外部安装与继续开发，而仓里此前没有许可证与发布边界：包发布集把构建中间产物也算进 tarball，随包文档用仓库内相对链接，离开仓库就不可达；历史里还留着非敏感的 tarball 与 `.tmp` 测试残渣。若不先做许可证、包边界、自包含种子与历史卫生，用户装到的包会膨胀且带开发面，对外门面也立不住。本决定用 MIT + npm 优先/tarball 兜底、发布集白名单、随包文档改 GitHub 绝对 URL，并保留历史只做前向防复发。
+
+## Decision
 
 - **许可证 = MIT**（与 vendor DSH 的 MIT 对齐），版权行 = `Copyright (c) 2026 The ai_dsh_deep_research authors`。
   根目录与 pack 各一份 [LICENSE](../../../LICENSE)；两处 `package.json` 补 `license` / `repository` /
@@ -34,7 +35,7 @@
   [.gitignore](../../../.gitignore) 加 `.tmp*/`，`secrets-untracked` 扩 `.tmp*` / `_tmp` / pack `lib/`
   模式，并在 [gates-cases](../../../checks/lib/harness/gates-cases.mjs) 加注入案例。
 
-## 输掉的方案
+## Alternatives considered
 
 - **私有 / 内部保留**：插件只服务本团队、不对外分发，可回避许可证与发布义务；用户 2026-10-25
   明确要开源给外部安装与继续开发，私有与目标冲突。MIT 与 vendor 同族，兼容性成本最低。
@@ -54,7 +55,7 @@
 - **保留 `/Users/...` 绝对路径作为可点击来源链接**：私有参考仓公开不可达，`md-links` 也会拦；
   改成代码文本 + 公开读者提示，保留 commit 身份供复核。
 
-## 实际跑过的验证
+## Verification
 
 - `pnpm verify`：全绿（44 条门禁，含 md-links / align-ledger / pack-workspace-fresh）。
 - `pnpm test`：769 pass / 0 fail。
@@ -79,3 +80,15 @@
 
 未跑项：`npm publish` 未执行（需要维护者账号与 2FA）；`snapshot-replay.entry` 为 keyless 回放，
 不证明新录制的真实模型回复本身符合 persona。
+
+## Related
+
+> 来源：用户 2026-10-25 指令——这个插件最终要开源出去、用户会安装、其他人要继续开发；
+> 要求“不惜一切代价把它做对”，并先扫描仓库里不该进 git 的内容。
+
+## Consequences
+
+- **代价：公开历史保留两处非敏感污染。** 0.1.0 tarball（12,422 B）与 `tests/.tmp-evidence-audit/`（6 files、2,089 B）留在历史里；不做 `git filter-repo`，因为改写要重写 611 个 commit、tag `0.0.1`、snapshot 的 `codeAnchor` 与 notes 里的 SHA 引用，收益仅 14.5 KB，还会抹掉「犯错 → 修复」的审计轨迹。
+- **换到：发布包瘦身且边界可机械判。** `files` 排除 `lib/types/**/*.js` 与 map 后 179 → 72 files、1.7 MB → 1.1 MB unpacked、496 KB → 340 KB tarball，`export-dist` 的 inventory 增加「构建中间产物不得进包」断言。
+- **换到：随包文档自包含。** pack README 指向仓库 `docs/`、`notes/`、`_backlog/` 的相对链接改为 GitHub 绝对 URL，`NODES.md` 与 lead skills 改「开发仓（不随包）」表述，模型可见文本变更按 `snapshots/README` 重录四角色。
+- **残余风险：发布动作与 persona 证据仍未闭合。** `npm publish` 未执行（需要维护者账号与 2FA）；`snapshot-replay.entry` 为 keyless 回放，不证明新录制的真实模型回复本身符合 persona；完整 Issue/PR 治理（weighted approval / stacked PR / release lane）只留触发条件。

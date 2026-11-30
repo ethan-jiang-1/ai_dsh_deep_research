@@ -1,8 +1,12 @@
-# 2026-11-27 · 驾驶舱 UX/UI 全量核查 15 项缺陷批修复（BUG-436…450）
+# Agent Note: 2026-11-27 · 驾驶舱 UX/UI 全量核查 15 项缺陷批修复（BUG-436…450）
 
-> 状态：implemented
+Status: implemented
 
-## 决定
+## Problem
+
+2026-11-27 的 UX/UI 全量核查留下 15 张未决缺陷卡（BUG-436…450），覆盖工具与浏览器回归基建、数据读面五态诚实性、功能交互与双语布局三簇。若逐张零散修，根因相同的缺陷会以邻接变体复发；而 `EOF_NAME` 漏列 canonical 工件、`claims`/`verdicts` 只读根目录、`ProtocolCard` 与 `EvidenceTab` 把 absent/empty/unreadable/invalid 并成一句，都会让驾驶舱与门禁读错盘上事实。本决定按真边界与根因聚类一次性收口，并逐卡落回归守卫。
+
+## Decision
 
 对 2026-11-27 UX/UI 核查发现的 15 张未决缺陷卡（BUG-436…450；BUG-435 已在前期 `16ddd7c6` 修复落地并保留未动）按真边界与根因聚类一次性收口：
 
@@ -39,13 +43,13 @@
 | BUG-449 | `QualityRadar` 英文单数域名仍输出 `1 domains` | [BUG-449](../../../_backlog/_archived/fixed_bugs/BUG-449-english-quality-radar-prints-1-domains-plural.md) | `tests/cockpit/client/research-status/protocol-radar.spec.mjs` |
 | BUG-450 | `tools/env.sh` 仅用 `BASH_SOURCE[0]` 不兼容 `zsh` | [BUG-450](../../../_backlog/_archived/fixed_bugs/BUG-450-env-sh-bash-source-breaks-under-zsh.md) | `tests/run/channel/env-credentials.spec.mjs` |
 
-## 输掉的方案
+## Alternatives considered
 
 - **在 `FinalToc` 用 `document.getElementById` 全局扫描定位标题**：同一页面分屏或多个 Tab 并存时全局 id 会跨容器碰撞；改用 `ResearchFinalTab` 自持的 `bodyRef` 局限在当前终稿滚动容器中按同下标/文本匹配。
 - **在 `ResearchEvidenceTab` 用 DOM 隐藏替代正文裁剪**：仅用 CSS 隐藏 `Question List` 会耦合 markdown 渲染内部 DOM 结构且影响文本拷贝；在 `evidence-card.ts` 折算层完成裁剪兼顾 JSDOM、Markdown 导读和纯函数测试。
 - **手写颜色覆盖 `HoverCard` CSS token 解决 Light 模式黑底**：容易随 vendor 暗亮 token 改版漂移；直接传 vendor 原生 `inline` prop 切到 `.media` 表面与宿主同源一致。
 
-## 实际跑过的验证
+## Verification
 
 - 构建与类型检查：`pnpm build`（exit 0）、`pnpm typecheck`（exit 0）、`node tools/release/export-dist.mjs`（exit 0，刷新 `_dist/dsh-deep-research-pack-0.3.7.tgz` 与 `_dist/安装手册.md`）。
 - L0 结构门禁与单元测试：`zsh -c 'source tools/env.sh && pnpm verify && pnpm test'` → exit 0（`verify: 全绿`，`test:spec: 1670/1670 PASS`，`test:checks: 273/273 PASS`）。
@@ -58,3 +62,10 @@
   - `client-load.entry.mjs --seed tests/fixtures/client-load-home`：exit 2 `NOT-RUN`（宿主机负载守卫 `load 28.24 / free 6489MB / 10 CPU: load/cpu 2.82 > 1.5`）。
 - 活开发通道自检：`node tools/channel/run-driver.mjs up --force-probe`（端口 3083）→ 自动同步 `lib/client.js` 与 locales `.d.ts` 后 exit 0 `GREEN`（`statusPaneOpen=true`、`consoleProblems=0`、`exceptions=0`，验证 BUG-441）。
 - 定向真实浏览器交互与故障注入验证（Chromium，Light/Dark、zh/en）：12/12 PASS（覆盖 58 行 `protocol.json`、`review/claims.json` + `review/verdicts-r1.json` 四值裁决与 `证据不足: 1`、分屏不重叠、`HoverCard` 浅色 `.media` 表面、单次交付去重里程碑、契约 `empty` vs `invalid` 分离、`FinalToc` 点击滚动、`Hub RunsView/LensesView` 搜索框全宽、`证据卡` 本地化标签与 `Question List` 去重、快速切会话零 `workspaceFiles` 取消错误、`en` 雷达单数 `1 domain`）。
+
+## Consequences
+
+- **代价：15 张卡按三簇合并修复，改动跨工具链、库层与客户端。** `tools/env.sh` 补 `BASH_SOURCE`/`ZSH`/`$0` 三段根路径解析，`run-context.ts` 的 `EOF_NAME` 补齐 6 个 canonical 工件，`claims-verdicts.ts` 改读 `review/` 规范目录并认四值裁决，`SelectMenu`/`FinalToc`/`HoverCard`/Hub 搜索框等交互面逐项收口。
+- **换到：每张卡都有同 diff 的回归守卫。** 表格逐卡给出根因一句话、归档卡与守卫文件；L0 实测 `test:spec` 1670/1670、`test:checks` 273/273，真实浏览器定向验证 12/12 PASS。
+- **换到：vendor 侧不可改的噪音被裁掉。** `Sidebar Session opening failed ... is released` 来自只读 `vendor/dsh` 的 `SidebarSessionView.dispose`，按仓规不私改；`workspace-files` 与 `useStatusFeed` 识别 `gateway/cancelled` 与已中止 signal 后静默退场，其余故障保留 `console.error`。
+- **残余风险：整仓浏览器冒烟仍有未跑面。** `client-load.entry.mjs --seed tests/fixtures/client-load-home` 因宿主机负载守卫返回 exit 2 `NOT-RUN`（load 28.24 / free 6489MB / 10 CPU，load/cpu 2.82 > 1.5）；活通道自检走 `run-driver up --force-probe`（3083）GREEN。

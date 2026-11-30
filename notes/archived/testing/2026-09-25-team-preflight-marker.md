@@ -1,11 +1,11 @@
-# RFC：team-preflight 末标记加固（已知脆点收口）
+# Agent Note: RFC：team-preflight 末标记加固（已知脆点收口）
 
-> 状态：implemented
-> 归档：2026-09-27
+Status: implemented
+Archived: 2026-09-27
 
 归宿：roadmap §队列「team-preflight 末标记加固」（2026-09-25 马拉松条目 2，已毕业离队）。
 
-## 决定
+## Decision
 
 `team-preflight-smoke` 的 lead 断言**判据改锚**：被测对象 = 机制完成——回合落定
 （`waitForQuiescence` 锚定，日志行数连续轮询不变）+ 机制断言集（spawn_teammate ×2 /
@@ -28,7 +28,7 @@ list_agents / one-shot subagent 探针 / 成员响应，**全部保持不变**�
 日志留档 `dev/smoke-workspace/team-preflight-reruns/run{1,2,3}-2026-09-25.log`（gitignored
 运行区）。全链：24 门禁 + 28 tests 全绿。
 
-## 输掉的方案
+## Alternatives considered
 
 - **加大等待超时**：否决——抖动源是"模型不吐"而非"吐得慢"，等更久只掩盖；
 - **重试到绿**：否决——把抖动洗成绿灯 = 掩盖真信号（verify the world 教义反面）；

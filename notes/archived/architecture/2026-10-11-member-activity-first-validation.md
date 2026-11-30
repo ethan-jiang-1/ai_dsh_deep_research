@@ -1,9 +1,9 @@
-# member-activity 首验（2026-10-11）：subagent follow 必须走持久父地址
+# Agent Note: member-activity 首验（2026-10-11）：subagent follow 必须走持久父地址
 
-> 状态：implemented
-> 归档：2026-11-10
+Status: implemented
+Archived: 2026-11-10
 
-## 决定
+## Decision
 
 ⑦ 区队员动作流的多路 follow，目标形态 = `FollowTarget`（普通会话 id ∪ subagent 持久父地址
 `{kind:'subagent', parentSessionId, childSessionId, mode:'unknown'}`）。队员（teammate）会话
@@ -23,7 +23,7 @@ research.overlay.yml 只带 client 面）——smoke 运行时生成"overlay + a
 （journal 重读 + 文件现扫），UI 侧存在 30s bundle 面刷新周期 + 被动跟读 host 的日志尾部追平延迟
 （被跟会话在别的 host 上活跃时）——复核环 = reload 再水化（有界两轮），仍不一致才判红。
 
-## 输掉的方案
+## Alternatives considered
 
 - **纯 sessionId follow**（通道材料原推荐形态）：被 host 守卫结构性拒绝——不是接线错误而是寻址
   形态错误，三队员流全灭实证（console 三条 `RemoteError`）。
@@ -34,7 +34,7 @@ research.overlay.yml 只带 client 面）——smoke 运行时生成"overlay + a
 - **boot 前快照作期望**（旧形态）：对在飞 run 必然过期（首验红：UI 4 份证据 vs 快照 2 份）——期望
   必须现扫，快照只供前置判空与非时敏字段。
 
-## 实际跑过的验证
+## Verification
 
 真实 run `research-workspace/archive/drt_mcp-security-landscape`（四编制：scout + analyst×2 +
 critic 后置）首验全绿：

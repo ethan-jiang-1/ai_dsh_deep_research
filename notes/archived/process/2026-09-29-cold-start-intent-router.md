@@ -1,7 +1,7 @@
-# cold-start intent router：入口按"用它 / 改它"分流 + 部署主路径硬修（用户直派）
+# Agent Note: cold-start intent router：入口按"用它 / 改它"分流 + 部署主路径硬修（用户直派）
 
-> 状态：implemented
-> 归档：2026-11-10
+Status: implemented
+Archived: 2026-11-10
 
 归宿：用户直派（2026-09-29，不在队列）。取代检查：
 [entry-chain-fresh-agent-audit](./2026-09-24-entry-chain-fresh-agent-audit.md)（留活跃）拥有
@@ -34,7 +34,7 @@
      `dev/smoke-workspace/web.log` 的 token URL 是 `http://127.0.0.1:3083/…`、3083 有 LISTEN
      （pid 84609），**在飞通道确实在 3083**。
 
-## 决定
+## Decision
 
 1. **入口按意图分流（D21）**：路由正本 = [00-index §先分流](../../../docs/00-index.md)（说法 → owner →
    **单个**首个动作）；根 `AGENTS.md §入口链` 与 `README §Start Here` 各一行指针；入口链 1–4 步
@@ -62,7 +62,7 @@
    [scripts/doc-budgets.json](../../../scripts/doc-budgets.json) 的 `_raises`（分流句是每轮在场的判据，
    下放不了）。
 
-## 输掉的方案
+## Alternatives considered
 
 - **只加 FAQ / 不动入口链**：探针证明缺的不是"答案"而是"说法的路由"；FAQ 会长成第二份文档地图
   （双家必腐，本仓已有 README 漂移先例）。
@@ -75,7 +75,7 @@
 - **更新旧的 entry-chain-fresh-agent-audit（而非新建）**：它是那一轮的记录（内容含已由 D20 退役的
   roadmap.md），本轮决定属新增类；按取代检查第三条，双方保留互链。
 
-## 验证
+## Verification
 
 - **首轮探针 ×4**（零上下文、只读）：4/4 需反问 + 上列缺陷清单。
 - **二轮探针 ×3**（同法，读改后文档）：三人**都在第 1 个文件**（00-index §先分流）拿到唯一入口命令，
@@ -96,7 +96,7 @@
   `app-boot/src/profile.ts:203`、`apps/cli/src/profile-boot.ts:101-131`、CLI 参考
   `--from-default-profile` 节（"不会读取本地同名 profile，不会复制其依赖或 patch"）。
 
-## 环境状态
+## Consequences
 
 - 本轮未改模型可见文本（persona / skill 正文 / 研究手册零改动），行为面无变化；
 - **有一场 run 在飞**：`research-workspace/drt_mcp-server-ecosystem/`——2026-09-29 14:36 仍在写

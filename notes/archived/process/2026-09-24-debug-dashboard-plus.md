@@ -1,16 +1,16 @@
-# RFC：debug-dashboard-plus——仪表盘多场可见 + 流程感知 + HITL 等待横幅 + boot-run 瑕疵收尾
+# Agent Note: RFC：debug-dashboard-plus——仪表盘多场可见 + 流程感知 + HITL 等待横幅 + boot-run 瑕疵收尾
 
-> 状态：implemented
-> 归档：2026-09-27
+Status: implemented
+Archived: 2026-09-27
 
 归宿：roadmap §队列「debug-dashboard-plus」（已离队）· 设计依据： [ui-observability-surfaces §3.1/§7](../feature/2026-09-24-ui-observability-surfaces.md) + 2026-09-24 run 错位事故（run 在旧通道跑了 40 分钟，观察面零感知——需求即时性实证）
 
-## 决定
+## Decision
 
 本条目同日立项、同日实施毕业——决定正文 = 下方方案五点（全部已交付），
 验证与现场证据 = 文末实施记录。
 
-## 问题
+## Problem
 
 - 仪表盘只认 research-workspace 的 drt_*（--latest 单场）；ad-hoc 场
   （dev/harness-home/runs/*）完全裸奔——今天 CPU run 全程不可见；
@@ -35,7 +35,7 @@
    （pack 源 yml/md 逐文件 hash vs profile 镜像对应文件，不符 → fail-loud：提示重建
    或同步后再 boot）。
 
-## 输掉的方案
+## Alternatives considered
 
 - 右栏 GUI 页签承接（否——那是「观察面 GUI 化」条目的活；本件坚持 keyless 只读
   投影、零 client 代码）；

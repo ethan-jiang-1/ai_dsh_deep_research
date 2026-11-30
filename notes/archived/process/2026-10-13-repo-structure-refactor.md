@@ -1,9 +1,9 @@
-# 全仓结构重构（代码体检落地）：单一正本收敛 + 判据核下沉 + 入口瘦身
+# Agent Note: 全仓结构重构（代码体检落地）：单一正本收敛 + 判据核下沉 + 入口瘦身
 
-> 状态：implemented
-> 归档：2026-11-10
+Status: implemented
+Archived: 2026-11-10
 
-## 决定
+## Decision
 
 用户委托的全仓代码体检（结构/臃肿/SOLID 三问）落地为八个阶段的结构重构，硬约束 =
 **零行为变化**（每阶段前后跑同一验证链，任何红即回滚）。形态：
@@ -40,7 +40,7 @@
   `client-load-reference.mjs`；缺组 exit 2、expectedFace 取值点、刷新读、全部浏览器断言顺序仍归
   `client-load-smoke.mjs`。
 
-## 输掉的方案
+## Alternatives considered
 
 - **verify.mjs 拆 `gates/<name>.mjs` 每门禁一模块**：合同 churn（scripts/AGENTS、README、
   writing-a-gate 技能、tests 对账面四处）不抵收益——详见
@@ -59,7 +59,7 @@
 - **单消费方助手进 lib**（awaitAppReady/openGuideCapsule）：单一使用者不成缝——留在
   client-load-smoke 本地，lib 只收真共享件（避免假设缝）；同理，历史窗口折算仍邻接其唯一断言消费点。
 
-## 实际跑过的验证
+## Verification
 
 - **基线（动手前）**：并发会话收口 BUG-025/026 提交后（1ab1849），五链全绿存档——verify
   41 门 / test 424 / gates-smoke 37 注入 / client-load-smoke / snapshot-replay。
@@ -86,7 +86,7 @@
   `client-hitl-smoke`（未改 reveal/session-switch 路径）与真模型 `team-preflight-smoke`；本次
   `client-load-smoke` 的实际会话没有 teammate 正例，队员订阅非空路径由原 effect 逐句搬移与 pack build 覆盖，未声称 live 正例已验证。
 
-## 环境状态
+## Consequences
 
 Node 22.23.1（钉版）；重构期间与另一会话并行（其 BUG-025/026 收尾先提交，本弧基于其全绿
 基线开工，用户拍板等其提交后动工）；pack 构建产物 lib/ 已随 src 同步重建（gitignored 本地件）。

@@ -1,12 +1,12 @@
-> 状态：implemented
-> 归档：2026-11-29
+# Agent Note: 接手缺口清零：单一事实源、行契约与可达诊断
 
-# 接手缺口清零：单一事实源、行契约与可达诊断
+Status: implemented
+Archived: 2026-11-29
 
 2026-11-25 的 L2 接手诊断（13 维）把黄/红缺口逐条列出；本轮按诊断顺序把它们收口。目标不是
 「加文档提醒」，而是让每类漂移都有一个机械判据；判据本身必须先见过红。
 
-## 决定
+## Decision
 
 - **版本带的事实源 = `package.json`，人类副本由门禁钉住**。中文包 README 已加入
   `pack-bundle-compat` 的副本表（exact 比对）——此前它停在 rc.3 并断言「rc.5 首屏冒烟失败」，
@@ -36,7 +36,7 @@
 - **快照新鲜度有主**：`snapshots/README.md` 指定 owner 与 stale 判据（`source` 身份不覆盖当前 pack
   → 重录或登记 `staleWhy` + 触发条件；`ui.expected` 重写必须带 `why`）。
 
-## 输掉的方案
+## Alternatives considered
 
 - **把 `engines.dsh` 收敛成只剩 `package.json` 一处**：用户是在 README 的安装前置里做版本决策的；
   删掉人类副本等于把事实藏进清单文件。保留多副本 + exact 门禁，代价是升版本时要改多处——但门禁
@@ -53,7 +53,7 @@
   是新 patch 版本（`0.3.7`），`0.3.6` 留在原位。版本号本身是发布语义，但「同名版本两份内容」是
   机械风险，拆开它不需要等发布——npm publish 仍未执行。
 
-## 实际跑过的验证
+## Verification
 
 - `node checks/verify/verify.mjs`：全绿（重建 `_dist` 后；`dist-freshness` 曾因源变更红，重导出转绿）。
 - `pnpm test`：全绿（含新增的两条契约断言）。

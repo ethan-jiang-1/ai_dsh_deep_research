@@ -1,20 +1,8 @@
-# run bundle 宪章——独立、可删、可续（已落地）
+# Agent Note: run bundle 宪章——独立、可删、可续（已落地）
 
-> 状态：implemented
+Status: implemented
 
-> 落地 2026-10-23 ｜ 锚点卡 = [_backlog/_archived/settled_issues/2026-10-23-run-bundle-agent-state-and-read-chain.md](../../../_backlog/_archived/settled_issues/2026-10-23-run-bundle-agent-state-and-read-chain.md)
-> ｜ 证据 = [_backlog/_archived/research/run-bundle-charter/](../../../_backlog/_archived/research/run-bundle-charter)（历史决定、实物偏差、续跑行为、红队）
-> ｜ 影响面 = D17 位置语义、研究手册、guides/61、run 门禁、驾驶舱、模板、`run-accept`
->
-> 2026-10-23 用户拍板：**单位 A**（一任务一 bundle，rerun 版本在内；独立是 bundle 之间）；
-> **C-lite**（`provenance/` + `manifest.json` + `delivered.json`；批准仍外部事件链）。第 3 件（删除边界）待定。
->
-> 历史注记（2026-10-30）：契约纪元已由 [D33](../../../docs/decisions.md#d33) 改为 `schema: 2` + `created`；
-> 现行读序 / 交付 / 终稿族见 [design/50](../../../docs/contracts/data-model.md)、
-> [NODES](../../../packages/deep-research-pack/presets/lead/skills/nodes-contract/SKILL.md)、[data-plane-hardening](./2026-10-28-data-plane-hardening.md)。
-> 本页 §未决 #3 的“现状 = 日期”是 2026-10-23 快照。
-
-## 问题
+## Problem
 
 run bundle 已经是研究事实的载体：53 个 bundle、2,078 张证据卡、核心 6 件在归档里 46/46 稳定（review 45/46、node-gate 44/46）。
 但**状态**没有唯一家，长期靠四个外部信号拼：**位置**（根/archive/_abandoned）、**mtime**、
@@ -33,7 +21,7 @@ payload 含 slug 即 PASS（前缀 slug 也过）；空语料/复制改 mtime �
 真相是 262MB session corpus。**bundle 不能自证批准/交付。** 宪章要做的，是把这些局部规则收回到
 **一组不变量 + 五类状态分层**，并给未来变更一个判断程序。
 
-## 决定
+## Decision
 
 ### 0. 地位
 
@@ -321,7 +309,6 @@ drt_<slug>/
 manifest 时机）= 锚点卡 [§7.2](../../../_backlog/_archived/settled_issues/2026-10-23-run-bundle-agent-state-and-read-chain.md)；
 这些由实现方定，不占用户裁定。
 
-
 ## 边界与不承诺
 
 - **自包含 = 数据，不是程序。** bundle 单独拿走能回答"研究到哪、下一步是什么"，但"怎么续"仍由
@@ -341,7 +328,7 @@ manifest 时机）= 锚点卡 [§7.2](../../../_backlog/_archived/settled_issues
 - **不承诺零成本。** 状态头/契约戳/回执是每次 run 的少量写入；换掉的是位置猜测、mtime 断代、
   日志丢失后的无法判定。
 
-## 输掉的方案
+## Alternatives considered
 
 - **每步一个子目录**：轴错（产物身份 × topic × owner，不是 step）；plan 会重写（eu-us 在飞
   v1→v6、+ W3.2–W3.6 五个节点）；跨节点读靠扁平 `evidence/`（3,610 次读 vs plan 35 次）；
@@ -357,7 +344,7 @@ manifest 时机）= 锚点卡 [§7.2](../../../_backlog/_archived/settled_issues
   若在场必须一致"；是否再加一个机器可读的「剩余工作」小节 = 用户 Q3（锚点卡 §12）。
 - **一次性重写 53 个 bundle**：run bundle 是交付记录，不改历史；按 epoch 分代，新 run 新规则。
 
-## 实际跑过的验证
+## Verification
 
 2026-10-23 落地时逐期记录（命令 + 结果；未跑项分列）：
 
@@ -394,7 +381,6 @@ manifest 时机）= 锚点卡 [§7.2](../../../_backlog/_archived/settled_issues
   仅活动行一句话变化）；`preset.e2e` 预检绿。
 - **未跑**：L2 安装验收（本轮不是发布轮）。正式 lead 盲测的仪器缺口保留在锚点卡 §16。
 
-
 ## 未决（实施后仍需收口；用户裁定项见锚点卡 §12）
 
 > 1/2/10 已定；3/4/6/7/9 属实现方定（默认本地单用户信任模型，记录在 RFC/Note，不上呈）；
@@ -423,3 +409,24 @@ manifest 时机）= 锚点卡 [§7.2](../../../_backlog/_archived/settled_issues
 - [32 个恢复/状态探针的行为证据](../../../_backlog/_archived/research/run-bundle-charter/2026-10-23-resume-behavior.md)
 - [红队：批准/present 可伪造、审计依赖语料、next 无字段](../../../_backlog/_archived/research/run-bundle-charter/2026-10-23-red-team.md)
 - 锚点卡：[run bundle 宪章卡](../../../_backlog/_archived/settled_issues/2026-10-23-run-bundle-agent-state-and-read-chain.md)
+
+## Consequences
+
+- **代价 = 每次 run 多几次写入**：状态头 / `contract` 戳 / `delivered.json` 回执要在创建、阶段转换与交付时落盘，宪章自己写明「不承诺零成本」；换来的是状态从内容读、位置只作操作桶，三位置回退、五张契约日期表与 `_abandoned` 手写登记收回到 I1 / I2 / I5 一组不变量。
+- **代价 = 交付见证必须落在 bundle 之外**：批准 = bundle 回执 + 外部事件 + 事件链，门②/③ 必须精确匹配 slug、`callId` 与事件顺序，前缀 slug 与单行文本都不算；换来的是 bundle 不能自证批准/交付，语料缺席只判 `UNATTESTED`，交付后被改即红。
+- **代价 = 旧 bundle 不追溯改写**：53 个旧 bundle 留在旧 epoch 按旧规则解释，R6 列出的历史偏差不修、不建卡、不追改；换来的是「为单个事故加规则」必须先映射到一条不变量（I9），映射不上的一律按 bug 修而不进宪章。
+- **残留风险**：不承诺擦除（session log / attestation / 临时备份与共享库派生条目可能保留，彻底删除走显式 purge），也不承诺执行现场接上（goal/任务板/队友/在飞 HITL 丢了就重问/重建）；manifest 生成时机、leads 分片形态等实现选择仍留给实现方。
+
+## Related
+
+> 落地 2026-10-23 ｜ 锚点卡 = [_backlog/_archived/settled_issues/2026-10-23-run-bundle-agent-state-and-read-chain.md](../../../_backlog/_archived/settled_issues/2026-10-23-run-bundle-agent-state-and-read-chain.md)
+> ｜ 证据 = [_backlog/_archived/research/run-bundle-charter/](../../../_backlog/_archived/research/run-bundle-charter)（历史决定、实物偏差、续跑行为、红队）
+> ｜ 影响面 = D17 位置语义、研究手册、guides/61、run 门禁、驾驶舱、模板、`run-accept`
+>
+> 2026-10-23 用户拍板：**单位 A**（一任务一 bundle，rerun 版本在内；独立是 bundle 之间）；
+> **C-lite**（`provenance/` + `manifest.json` + `delivered.json`；批准仍外部事件链）。第 3 件（删除边界）待定。
+>
+> 历史注记（2026-10-30）：契约纪元已由 [D33](../../../docs/decisions.md#d33) 改为 `schema: 2` + `created`；
+> 现行读序 / 交付 / 终稿族见 [design/50](../../../docs/contracts/data-model.md)、
+> [NODES](../../../packages/deep-research-pack/presets/lead/skills/nodes-contract/SKILL.md)、[data-plane-hardening](./2026-10-28-data-plane-hardening.md)。
+> 本页 §未决 #3 的“现状 = 日期”是 2026-10-23 快照。

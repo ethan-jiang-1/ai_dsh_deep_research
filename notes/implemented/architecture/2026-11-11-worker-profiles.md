@@ -1,11 +1,12 @@
-> 状态：implemented
->
-> 历史注记：D45 的 “analyst 作 executor” 由 D47 改为 `research-wave` worker；D45 的
-> `lens-fanout` 固定配方不变。
+# Agent Note: Worker profiles：把 bounded 角色执行移出 Lead 克隆（D47）
 
-# Worker profiles：把 bounded 角色执行移出 Lead 克隆（D47）
+Status: implemented
 
-## 决定
+## Problem
+
+省略 `agent_preset` 的 subagent 会落成 Lead 克隆，于是 scout/analyst/claim 这类一次性取证会带上 Lead 的 Team / goal / ask-user / present / subagent 全套工具面与角色人格。`workflow` 此前对所有 analyst 可见，`c91d1525` 的 SHA 计算误用就是这样发生的；Team 与 subagent 的选择也只能靠文本约定。若不加两个壁薄的 worker profile，bounded 角色执行就没有默认落点，G3/G4 仍靠散文，深度预算与工具面继续靠人记。
+
+## Decision
 
 新增两个**非研究角色**的 worker profile，住 `packages/deep-research-pack/workers/`：
 
@@ -30,7 +31,7 @@
 - **研究角色仍是 4 个**（D2）；`workers/` 不计入 `presets/` 角色清单。D47 登记在
   [decisions](../../../docs/decisions.md#d47)。
 
-## 输掉的方案
+## Alternatives considered
 
 - **只做合同纠偏、不加 worker**：G3/G4 仍靠文本；`workflow` 在所有 analyst 上可见，
   `c91d1525` 的 SHA 计算误用还会发生。不选。
@@ -42,7 +43,7 @@
 - **第六个 preset 藏起来**：DSH 无 hidden 标志；选择器会显示。接受并命名清楚，不造
   client 过滤层。
 
-## 实际跑过的验证
+## Verification
 
 - `node dev/render-overlay.mjs`：overlay 含 workers；`overlay-fresh` 绿。
 - `DSH_SMOKE_REAL=1 node scripts/smoke/preset.e2e.mjs`：5 角色 + 2 worker 真挂载
@@ -72,3 +73,15 @@
 - `c91d1525` 的 SHA 误用根因是 provenance 合同；由
   [provenance-hash-contract](../../../_backlog/_archived/settled_issues/2026-11-11-provenance-hash-contract.md)
   修，worker 只是把 workflow 从普通 analyst 上拿走。
+
+## Related
+
+>
+- D45 的 “analyst 作 executor” 由 D47 改为 `research-wave` worker；D45 的`lens-fanout` 固定配方不变。
+
+## Consequences
+
+- **代价 = 选择器里多了两个非研究条目**：`research-worker` 与 `research-wave` 住 `workers/`、不计入 `presets/` 的四个研究角色，DSH 没有 hidden 标志，两者会出现在用户选择器里；换来的是省略 `agent_preset` 不再落 Lead 克隆，bounded 角色执行有了默认落点。
+- **代价 = workflow 的可见面收窄到一条 worker 行**：`workflow` 从 `analyst.patch.yml` 移除，只有 `research-wave` 带 workflow engine/tool（4/8 caps、无后台），`wave-execution` skill 与 `research-planning` §5.6 / `team-assembly` 的 executor 都要同 diff 改写；换来的是 L4 真会话里 analyst 无 `workflow`，`c91d1525` 的 SHA 误用工具面已消除。
+- **代价 = 角色 skill 的挂载面变宽**：Lead 的 `customSkillDirs` 加 scout/analyst/critic 技能目录，worker/wave 也挂角色技能目录；换来的是 teammate composeFrom Lead 后可用 `skill` 加载角色方法论，raw `read` 只作 fallback。
+- **残留风险**：`present` 是 host 层工具、worker 仍看得到，preset 无法移除；workflow child 继承薄 executor 仍缺真模型 `request/header` 证据（本轮未跑 wave pilot）；SHA 误用的根因是 provenance 合同，由 provenance-hash-contract 修，worker 只是把 workflow 从普通 analyst 上拿走。

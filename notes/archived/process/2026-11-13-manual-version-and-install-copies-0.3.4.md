@@ -1,9 +1,9 @@
-# 手册版本与安装副本收口：0.3.4
+# Agent Note: 手册版本与安装副本收口：0.3.4
 
-> 状态：implemented
-> 归档：2026-11-29
+Status: implemented
+Archived: 2026-11-29
 
-## 决定
+## Decision
 
 0.3.3 的安装手册第八节升级示例仍硬编码 `0.3.2`，而 `release-copies` 只扫 README/pack README/decisions/guides，没扫手册源与生成物——版本头是 0.3.3，升级示例却停在 0.3.2。0.3.4 把手册源改成 `<new-version>` 占位，并把 `scripts/dist/product-manual.md` 与 `_dist/安装手册.md` 纳入 `release-copies` 扫描；同 diff 新增 `install-copies`：live 安装文档必须保持 profile bootstrap → pack add → team layer 的顺序，且团队层不得用 `@latest`。
 
@@ -13,7 +13,7 @@
 
 版本升 **0.3.4**，annotated tag 指向本变更 commit；0.3.3 制品不重发。
 
-## 输掉的方案
+## Alternatives considered
 
 - **只修生成手册**：`export-dist` 会从仍带 `0.3.2` 的源重新生成，下一次导出复发；源必须改成占位。
 - **只修手册、不加扫描**：同一类“头对、例子旧”还能出现在任何 live 文档；`release-copies` 扩到手册源/生成物才是机械把手。
@@ -21,7 +21,7 @@
 - **清掉进程但不改 NOT-RUN 文案**：下一次接手仍要自己猜是哪个 server 占着 load；`HOST_HEALTH_HINT` 把 repo 进程与非 repo 负载分开给命令。
 - **把正常门 NOT-RUN 写成绿**：环境 U 保留；强制档只证明断言面，不冒充正常门。
 
-## 实际跑过的验证
+## Verification
 
 - `release-copies` 红证：把手册源/生成物纳入扫描后，`scripts/dist/product-manual.md` 的 `0.3.2` 立即红（tarball 名 + 旧版本两测）；改成 `<new-version>` 并重导出 0.3.4 后 3/3 绿。
 - `install-copies` 红证：把 root README 的团队层命令改成 `@latest` → 红；还原 → 绿。
@@ -32,6 +32,6 @@
 - `node scripts/dist/release-check.mjs` → 打 tag 前/后结果见交付报告；tag 后必须 `version=0.3.4 tag=0.3.4（annotated）`。
 - `handoff.e2e` 在 0.3.4 HEAD/tag 上跑 → ALL PASS（源码移交不含 runtime/凭据/run 数据，HANDOFF 接收命令齐全）。
 
-## 环境状态
+## Consequences
 
 macOS；Node 22.23.1；pnpm 11.7.0；全局 DSH 0.2.1-rc.5。0.3.4 tarball 本地生成；annotated tag `0.3.4` 本地创建，未 push、未 npm publish。client-load 正常门在当前主机因非 repo 负载（92 node / 20 Chrome，load 28.74）仍为环境 NOT-RUN；强制档断言绿，hint 已给出分诊入口。

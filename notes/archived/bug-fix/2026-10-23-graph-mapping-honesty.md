@@ -1,13 +1,14 @@
-# 图谱映射诚实：plan↔Team 五态与覆盖率（已落地）
+# Agent Note: 图谱映射诚实：plan↔Team 五态与覆盖率（已落地）
 
-> 状态：implemented
-> 归档：2026-11-10
+Status: implemented
+Archived: 2026-11-10
+
 >
 > 首提 2026-10-23 ｜ 缺陷卡 [BUG-043](../../../_backlog/_archived/fixed_bugs/BUG-043-graph-unmapped-task-shows-unexecuted.md)（已修）
 > ｜ 设计合同 [design/40 §2](../../../docs/design/40-research-cockpit.md)（构成与折算层表）｜
 > 夹具 [plan-mapping](../../../tests/fixtures/plan-mapping) ｜ 测试 [graph-model.test.mjs](../../../tests/cockpit/graph-model.spec.mjs)
 
-## 决定
+## Decision
 
 **观察面不允许把“数据缺失”说成“执行状态”。** plan↔Team 映射折算从
 `ResearchGraphTab` 内联搬到 `src/lib/graph-model.ts`，词表五态：
@@ -27,7 +28,7 @@
 `planNodeOf` 兼容语义（不动）、`research-planning` §4 与 `synthesis` 的交付收口文案（逐行回填
 `task_id` 或显式 `plan-only`，不留空；不自动建 task）、`client-load-smoke` 的覆盖率行断言。
 
-## 输掉的方案
+## Alternatives considered
 
 - **保留 `未执行` 兜底，只加警告**：兜底本身就是错误陈述，警告救不回第一眼。
 - **覆盖率拿 Team 任务数当分母**：原实现 `mappedCount = taskByPlanId.size` 与「Team M 任务」并排，
@@ -43,7 +44,7 @@
   会话；覆盖率只有观察面一处在算。
 - **自动建 task / 迁移旧 plan**：观察面只暴露缺口，Lead 在对话里修。
 
-## 实际跑过的验证
+## Verification
 
 - 基线：`pnpm verify` 全绿、`pnpm test` 628 pass / 0 fail。
 - **红**：新测试在 `graph-model.ts` 不存在时 import 失败（1 文件 / 1 fail）；实现后 11 条全绿。
@@ -57,7 +58,7 @@
   逐节点「状态未知（未映射 task_id）」、覆盖率「已映射 0 · 未映射 5」，全程无「未执行」
   （`runtime/scenes/e2e-v2-graph-live.png`）。此前 dev home 确无此现场，空分支才先靠夹具。
 
-## 环境状态
+## Consequences
 
 - 旧 bundle 不迁移：`task_id` 空的 plan 显示状态未知（夹具 + 受控 E2E run 两类现场）。
 - `drt_gha-ubuntu-latest` 是 `plan-only` 的真实样本；它的 plan 同时是 flat W 旧命名（另案）。

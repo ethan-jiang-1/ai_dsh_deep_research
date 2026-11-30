@@ -1,24 +1,24 @@
-# 三场部署模拟：第二机、冷 store 离线、下一版迁移
+# Agent Note: 三场部署模拟：第二机、冷 store 离线、下一版迁移
 
-> 状态：implemented
-> 归档：2026-11-10
+Status: implemented
+Archived: 2026-11-10
 
 > 来源：用户 2026-10-26「第二机真人走查、冷 store 离线、真实下一版迁移」。模拟产物住 `runtime/field-sim*/`（gitignored，不随仓）；代码/合同修订随本 Note。
 
-## 决定
+## Decision
 
 - **第二机走查以安装手册为准，不要求先有模型 key。** 安装/启动可达即可用 `--install-only` 验安装形状；研究就绪另要求 key。手册补此说明，并把团队层说明改为按安装锚（`--install-anchor` / PATH `dsh`）解析（[deploy-truth](../../implemented/process/2026-10-26-deploy-truth-and-isolation.md)）。
 - **冷 store 离线只承诺 pack tarball 可装，不承诺整条 scaffold 链零前置。** 团队层需预置或缓存，且 pnpm registry metadata/cache 必须保留；只预装 node_modules 不够。手册与 guides/65 写明 `ERR_PNPM_NO_OFFLINE_META` 边界。
 - **下一版迁移必须防降级覆盖。** 工作区记录版本高于 pack 种子时，`--check` 报“记录比 pack 新”，`--upgrade` 拒绝；只有显式 `--force` 才降级。`scaffold-smoke` 增反证段。
 
-## 输掉的方案
+## Alternatives considered
 
 - **把无 key 时的 scaffold 红当安装失败**：它只是研究就绪检查；会让第二机用户误以为装坏了。改为文档引导 `--install-only`。
 - **把“团队层 node_modules 已预装”当离线完成**：清空 pnpm metadata 后 `plugin add` 仍会 `ERR_PNPM_NO_OFFLINE_META`；这不是文件在不在的问题，是包管理器要重解析 direct dependency。
 - **回滚时让旧版 `--upgrade` 自动覆盖新种子**：实测会丢 0.1.3 的 NODES 新内容；改为拒绝 + 显式 `--force`。
 - **把同机隔离 home 称为“第二台物理机”**：不真实；Note 边界如实标注 macOS 同机模拟。
 
-## 实际跑过的验证
+## Verification
 
 ### 1. 第二机真人走查
 

@@ -1,8 +1,8 @@
-# DSH 插件开发语料（二代）吸收审计与落地
+# Agent Note: DSH 插件开发语料（二代）吸收审计与落地
 
-> 状态：implemented
+Status: implemented
 
-## 问题（背景）
+## Problem
 
 用户定调（2026-10-07）：本仓作为 DSH 插件仓，开发历史呈现"驾驭无力"——每次需要用户驱动才动得了、
 产出质量缺乏保障感、流程有缺口、测试资产方位一度不明；自诊 = 对 DSH 原生流程没有吃透。用户指定
@@ -17,7 +17,7 @@ sdlc-reference 01–11、repo-harness 01–09、`_coverage` 两篇）+ 语料 ve
 discipline-map + project-map + guides/60–62 + tests·scripts·notes 三份子树 AGENTS + 一代吸纳 Note
 （`2026-09-25-agent-ready-absorption`）。一代语料已三轮吸纳，本审计只认二代增量。
 
-## 决定
+## Decision
 
 ### 审计结论（三态）
 
@@ -67,7 +67,7 @@ discipline-map + project-map + guides/60–62 + tests·scripts·notes 三份子�
   已立缺陷卡（修复方向两候选在卡内），顺手修 `_done/README` 的 Next BUG ID stale（取号
   BUG-016，指针改指 BUG-017）。
 
-## 输掉的方案
+## Alternatives considered
 
 - **为本仓再造一套三卷语料结构**：已有 discipline-map / evaluation / project-map 三张对照面各自
   拥有同类事实，第二套叙述必然漂移。改为增量行进既有表。
@@ -83,7 +83,7 @@ discipline-map + project-map + guides/60–62 + tests·scripts·notes 三份子�
 - **门禁自测执行体放 tests/**（原方案）：layering 门禁禁默认回归 spawn（tests/AGENTS 分层合同），
   tests/ 只放静态契约钉子，执行体归 smoke 道——实施中发现并修正，理由在案。
 
-## 验证
+## Verification
 
 - **验收判据逐条对账**（全绿）：
   1. 技能 A：`pnpm verify` 全绿（dev-skill-format 覆盖）；正文与语料 sdlc-06 的映射 = 阻塞判据
@@ -107,7 +107,7 @@ discipline-map + project-map + guides/60–62 + tests·scripts·notes 三份子�
 - **未跑项分列**：L1/L2 未跑（改动面不含 pack 发布集与 preset 内容，两面对本次 diff 不适用）；
   语料 SVG 未逐张读（归属页已读，图服务正文）。
 
-## 环境状态
+## Consequences
 
 - 新增：`.agents/skills/reviewing-a-delivery/SKILL.md`、`scripts/smoke/gates.e2e.mjs`、
   `tests/checks/verify-gates.test.mjs`、`_backlog/bugs/BUG-016-fresh-clone-mdlinks-runtime-links.md`。

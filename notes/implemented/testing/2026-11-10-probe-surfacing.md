@@ -1,15 +1,12 @@
-# 探针凸显化：根 `probes/`、生成索引与头注门（已落地）
+# Agent Note: 探针凸显化：根 `probes/`、生成索引与头注门（已落地）
 
-> 状态：implemented
->
-> 首提 2026-11-10 ｜ 卡 [探针凸显化](../../../_backlog/_archived/settled_issues/2026-11-10-probe-surfacing.md)（已结，用户验收 2026-11-10） ｜
-> 研究 [probe-surfacing](../../../_backlog/_archived/research/probe-surfacing/README.md) ｜
-> 指南 [guides/66](../../../docs/guides/probe-playbook.md) ｜
-> 目录 [probes/](../../../probes/README.md) ｜ 索引 [INDEX.generated.md](../../../probes/INDEX.generated.md) ｜
-> 门禁 [`probe-registry`](../../../checks/verify/gates/f-repo.mjs) ｜
-> 技能 [using-a-probe](../../../.agents/skills/using-a-probe/SKILL.md)
+Status: implemented
 
-## 决定
+## Problem
+
+探针住在 `scripts/probe/`，只是「检查逻辑里的一个子目录」，agent 不会把它当调试第一入口；用户要求探针必须在仓库根部，且一进来就知道它在哪，不要靠人记。六支资产没有头注协议与生成索引，新增探针漏登记没有门禁能咬住，手写 README 表必漂。无参实跑四支行为探针时，ambient `DSH_HOME=~/.dsh` 让它们 boot 平台 home 后以 exit 1 崩，违反本仓「未 source 自拒 exit 2」的约定。不把可见性、索引保鲜与 dev home 自拒一起定下来，探针就仍是被藏在检查逻辑里的一次性脚本。
+
+## Decision
 
 **探针从 `scripts/probe/` 迁到根 `probes/`，并配「头注 → 生成索引 → 字节级门」的保鲜链与
 任务路由/技能回忆层。** 用户 2026-11-10 定调：方向可以、探针必须在仓库根部（像 company 的
@@ -44,7 +41,7 @@ home 后以 exit 1 崩——违反「未 source 自拒 exit 2」。加 `isDevHom
 （`env.mjs`）：只认 `runtime/harness-home` 或 `DSH_DEV_HOME` 隔离实例；ambient 平台 home → exit 2
 自拒，不 boot。直测 = `tests/run/env-credentials.spec.mjs`。
 
-## 输掉的方案
+## Alternatives considered
 
 - **只加指南、目录继续住 `scripts/probe/`**：改动最小，但用户明确要根目录的可见性；探针仍是
   「检查逻辑里的一个子目录」，agent 不会把它当调试第一入口。否决。
@@ -58,7 +55,7 @@ home 后以 exit 1 崩——违反「未 source 自拒 exit 2」。加 `isDevHom
 - **把 `判据` / `不证明` 的语义交给门禁**：语义不可机械判定；只要求字段在场，内容归评审。
 - **真模型探针进 CI**：成本与凭据不成立；靠 `何时跑` 头注与人工触发。
 
-## 实际跑过的验证
+## Verification
 
 - `pnpm verify`：全绿（含 `probe-registry`、`gate-ledger-sync`、`md-links`、`doc-budgets`；
   根 `AGENTS.md` 140/140 行）。
@@ -94,3 +91,21 @@ home 后以 exit 1 崩——违反「未 source 自拒 exit 2」。加 `isDevHom
   `method-library-probe` 的 Q2/Q3 在零工具下接受「未核实」诚实态，只拦编造条目与假称已执行。
 - **用户验收**：2026-11-10「可以，不错，我们探针已经开始用起来了」；卡与研究题同日归档。
 - **未跑**：完整研究 run。
+
+## Related
+
+>
+> 首提 2026-11-10 ｜ 卡 [探针凸显化](../../../_backlog/_archived/settled_issues/2026-11-10-probe-surfacing.md)（已结，用户验收 2026-11-10） ｜
+> 研究 [probe-surfacing](../../../_backlog/_archived/research/probe-surfacing/README.md) ｜
+> 指南 [guides/66](../../../docs/guides/probe-playbook.md) ｜
+> 目录 [probes/](../../../probes/README.md) ｜ 索引 [INDEX.generated.md](../../../probes/INDEX.generated.md) ｜
+> 门禁 [`probe-registry`](../../../checks/verify/gates/f-repo.mjs) ｜
+> 技能 [using-a-probe](../../../.agents/skills/using-a-probe/SKILL.md)
+
+## Consequences
+
+- **代价 = 搬家之外还要全量接线**：`git mv` 之后要同步 `smoke-contract`、`navigability`、`layering`、`port-exclusive`、`host-paths`、`no-unused-code` 的扫描/豁免面；换来的是根 `probes/` 与 `INDEX.generated.md` 由 `probe-registry` 字节级守住，零探针即红。
+- **代价 = 六字段头注是新增写作负担**：每支探针前 16 行必有 `状态` / `一句话` / `何时跑` / `档位` / `判据` / `不证明`；换来的是生成索引有唯一事实源，README 只做指针，手写清单不会再漂。
+- **代价 = 分域先于规模**：六支就分 `behavior` / `browser` / `stream`，没有等到 ≥8 支；换来的是域 = 共享 harness + 证据来源 + 失败模式，新域按 harness 增而不是按 unit/integration 分。
+- **残留风险**：真模型探针不进 CI，靠 `何时跑` 头注与人工触发；`判据` / `不证明` 的语义归评审，门禁只判字段在场。
+- **残留风险**：完整研究 run 未跑，本次证据只覆盖各支探针的单点实跑（入口链、rerun 转接、方法库、纪律、CDP、流取证），不等于 run 全链已验。

@@ -1,11 +1,11 @@
-# backlog → notes：结论去向与质量责任（issue-to-note 重写）
+# Agent Note: backlog → notes：结论去向与质量责任（issue-to-note 重写）
 
-> 状态：implemented
-> 归档：2026-11-10
+Status: implemented
+Archived: 2026-11-10
 
 首提 2026-10-24 ｜ 用户 2026-10-24 批准按推荐方案落地 ｜ 前身 = [2026-10-09 方法论吸收](../../implemented/process/2026-10-09-backlog-methodology-absorption.md) + [2026-10-12 制度显性化](../../implemented/process/2026-10-12-backlog-process-borrow.md)（部分取代：只改“下游申请/接收方”这一段，其余决定维持）
 
-## 决定
+## Decision
 
 1. **文件名保留 `issue-to-note`。** 曾改为 `conclusion-disposition`，用户判断新名更抽象、反而增加理解成本，遂回退；旧名作为历史标识保留，方法标题与 `whenToUse` 明确“不是每张 issue 都成为 note”。
 2. **一卡一主去向。** 一张卡只记一个主结论的去向；子结论拆子卡，或写进目标载体的“未决/后续”节，不在一张卡上堆多个 `去向`。
@@ -19,7 +19,7 @@
 
 方法正本 = [_backlog/methods/issue-to-note.md](../../../_backlog/methods/issue-to-note.md)；地图 = [design/60 §二](../../../docs/design/60-intent-carriers.md)；收件规则 = [notes/AGENTS](../../AGENTS.md)；关闭规则 = [_backlog/README](../../../_backlog/README.md)。
 
-## 输掉的方案
+## Alternatives considered
 
 - **改名 `conclusion-disposition`**：用户反馈新名更抽象、认知成本更高；名字不是语义修复的必需品，保留旧名 + 正文澄清更划算。
 - **保留“提交申请 → 接收方 → 回执”模型**：本仓没有收件箱，D20 也不设第二队列；申请只有发送方卡上的自证，收件方无义务响应。改为一行 `去向` + 载体准入。
@@ -30,7 +30,7 @@
 - **保留旧名但不改正文**：旧正文把“申请/接收方”当动作，读起来仍像生产线；本次重写正文，名字只作历史标识。
 - **现在加 `去向` 门禁**：没有真实漏失，先观察 2–4 张新卡；有漏失再按 `writing-a-gate` 加结构检查（只查值域与目标存在，不判判断质量）。
 
-## 实际跑过的验证
+## Verification
 
 - **纸面原型（不提交，`runtime/backlog-notes-paper.md`）**：六个真实场景——实施绑定（reader-final）、决定型（retire-roadmap）、`none`（egress）、混合主+子项（research-method-config）、`deferred` 无活触发器（hitl2）、`proposed` 后毕业（dynamic DAG）——全部唯一落进五值表；暴露并固定“一卡一主去向”“deferred 三级 owner”“目标搬家同步入链”三条规则。
 - **`pnpm verify`**：全绿（含 `md-links`、`md-anchors`、`doc-budgets`、`note-format`、`note-status`、`backlog-liveness`、`entry-chain`）。首轮 `md-anchors` 因中文锚点不可解析红，改为文件链接后绿。
@@ -40,6 +40,6 @@
 - **预算**：根 `AGENTS.md` 137/140、`_backlog/AGENTS.md` 44/48、`notes/AGENTS.md` 46/50，均未升顶；方法 70 → 81 行，增量全部是质量责任与转换契约。
 - **历史面**：`git status` 只有 16 个 live 文档改动；归档卡、历史 Note 正文未改。
 
-## 环境状态
+## Consequences
 
 纯文档/方法改动，无产品代码、无新门禁、无角色/preset 变更。`issue-to-note` 文件名保留，内容改为结论去向程序；`notes/AGENTS` 新增收件规则；`design/60` 地图改为“两种模式 + 五个去向”。观察窗已满足：2026-10-24 后新卡均带 `去向` 行（含当前活跃的 2026-10-29 方法库卡），无漏失 → **不立门禁**（`backlog-liveness` 保持现状）。

@@ -1,12 +1,14 @@
-# backlog 制度显性化借鉴（loop_advisor）：入口两张票、缺陷修复通道、状态生命周期、agent 门牌
+# Agent Note: backlog 制度显性化借鉴（loop_advisor）：入口两张票、缺陷修复通道、状态生命周期、agent 门牌
 
-> 状态：implemented
+Status: implemented
 
-> 后续：[结论去向与质量责任重写](../../archived/process/2026-10-24-backlog-notes-seam.md)（部分取代“下游处理申请/接收方”段；入口两张票、缺陷通道、状态生命周期维持）。
+## Problem
 
-来源 = `ai_dsh_loop_advisor/_backlog/`（外部材料参考仓快照，非 vendor pin；钉版 `b43be87`，登记 = [00-index §外部研究材料](../../../docs/README.md)），源卡 = 该仓 `issues/2026-10-12-backlog-process-made-explicit.md`（owner 已批准并落地的铁本：手册 + `_backlog/AGENTS.md` 门牌 + 两轨翻转表）。借鉴卡 = [_backlog settled issue](../../../_backlog/_archived/settled_issues/2026-10-12-backlog-process-borrow.md)（含本仓缺口实测审计与验收对账）；决定登记 = [D24](../../../docs/README.md)。
+本仓 `_backlog` 的制度长期是「在做未成文」：入口收件要什么、缺陷修复怎么自授权、状态生命周期归谁、归档卡怎么豁免，全靠人记得，frontmatter 与状态行之间也没有可判的镜像关系。
 
-## 决定
+外部材料参考仓已经把同一套制度落成铁本（手册 + `_backlog/AGENTS.md` 门牌 + 两轨翻转表），并且是在真实使用里拧出来的形状；本仓的缺口实测审计也已对账。若不把这些制度显性化成成文法、并在既有 `backlog-liveness` 类内收紧，新枚举在旧门禁眼里会是红的，镜像漂移与倾向头越界也没有机械判据，制度只会在下一次换人时重新口传。
+
+## Decision
 
 把本仓 `_backlog` 的制度从「在做未成文」补成成文法。三态表：
 
@@ -30,7 +32,7 @@
 
 取代关系：[2026-10-09 backlog 方法论吸收 Note](./2026-10-09-backlog-methodology-absorption.md) 建立制度骨架（D19/D20），本篇在其上补显性化层——骨架决定全部维持，互链不取代。
 
-## 输掉的方案
+## Alternatives considered
 
 - **文档先行、门禁后补**：用户裁定全套一轮——新枚举在旧门禁眼里是红的，形状先拧巴一轮；「格式先行无门禁」正是借鉴源要修的病。
 - **只立卡不动文档**（借鉴源当时的形态）：本仓用户直接授权落地，推敲轮没有要等的增量信息。
@@ -39,7 +41,7 @@
 - **保留「活跃」作 bugs 枚举**：与手册自己的「活跃区」词汇相撞（对方同款理由）；零活跃卡时点切换免迁移。
 - **镜像互查覆盖归档卡**：归档卡状态行是「原值 + 追加结论」的历史形态，互查会强迫重写历史正文——违反「位置即状态、正文不重写」铁律；门禁对归档卡豁免。
 
-## 实际跑过的验证
+## Verification
 
 2026-10-12 门禁收紧反证（注入真实回归 → `node scripts/verify/verify.mjs` 点名红 → 还原 → 绿；探针经 `git add` 入 tracked 面——门禁覆盖面 = git ls-files 驱动）：
 
@@ -53,6 +55,12 @@
 
 全量收尾（2026-10-12）：`pnpm verify` 全绿；`pnpm test` 全绿；`node scripts/smoke/gates.e2e.mjs` 全绿（对照组零注入全 PASS + 注入案例均被点名报红）。
 
-## 环境状态
+## Consequences
 
 `_backlog/` 制度面 = 入口手册（两张票/缺陷通道/生命周期法则）+ 两轨 README（翻转表）+ `_backlog/AGENTS.md` 门牌（doc-budgets 登记 48 行）；门禁 backlog-liveness 在既有类内收紧（枚举/镜像/倾向头），acceptance-presence 族 under-pressure。借鉴源钉版 `b43be87`（[00-index §外部研究材料](../../../docs/README.md)）；上游再前进时按钉版纪律复核。
+
+## Related
+
+> 后续：[结论去向与质量责任重写](../../archived/process/2026-10-24-backlog-notes-seam.md)（部分取代“下游处理申请/接收方”段；入口两张票、缺陷通道、状态生命周期维持）。
+
+来源 = `ai_dsh_loop_advisor/_backlog/`（外部材料参考仓快照，非 vendor pin；钉版 `b43be87`，登记 = [00-index §外部研究材料](../../../docs/README.md)），源卡 = 该仓 `issues/2026-10-12-backlog-process-made-explicit.md`（owner 已批准并落地的铁本：手册 + `_backlog/AGENTS.md` 门牌 + 两轨翻转表）。借鉴卡 = [_backlog settled issue](../../../_backlog/_archived/settled_issues/2026-10-12-backlog-process-borrow.md)（含本仓缺口实测审计与验收对账）；决定登记 = [D24](../../../docs/README.md)。

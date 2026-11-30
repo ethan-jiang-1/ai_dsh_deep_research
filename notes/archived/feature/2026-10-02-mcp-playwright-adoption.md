@@ -1,14 +1,14 @@
-# mcp-client 通道采纳：本地 Playwright MCP（scoped pilot）
+# Agent Note: mcp-client 通道采纳：本地 Playwright MCP（scoped pilot）
 
-> 状态：implemented
-> 归档：2026-11-10
+Status: implemented
+Archived: 2026-11-10
 
 归宿：用户直派（mcp-client 推敲卡
 [261002](../../../_backlog/_archived/settled_issues/2026-10-02-mcp-client-adoption.md)
 两轮呈批毕业——2026-10-02：Firecrawl 价格问询后拍板本地 Playwright MCP）。机制四未知数源码结论
 与候选对比材料 = 毕业卡全文（内容不重写，本 Note 只存决定、淘汰理由与验证）。
 
-## 决定
+## Decision
 
 **采纳 `@deepseek-ai/dsh-mcp-client` + 本地 `@playwright/mcp`（stdio）作为研究通道的 SPA 证据
 兜底通道，形态 = 常驻**（2026-10-03 用户拍板；pilot 终版结论见下）：`bash dev/boot-run.sh`
@@ -30,7 +30,7 @@ OSWorld 2.x 榜）→ scout 通道抓取实测 → 记录 token 面（工具 sch
 覆盖结论 → 按结果定常驻（常驻则钉 `@playwright/mcp` 版本、按需加 headless 参数、评估
 PLAYWRIGHT_BROWSERS_PATH 指向本仓 ms-playwright 缓存）或拆。
 
-## 输掉的方案
+## Alternatives considered
 
 - **Firecrawl remote MCP**（能力最对口：单发渲染抓取 + markdown 输出 + 工具面小）：被 D22 交付
   约束否决——账号 + API key + 按量订阅（免费档历史为一次性 ~500 credit，记忆数字未核实）；

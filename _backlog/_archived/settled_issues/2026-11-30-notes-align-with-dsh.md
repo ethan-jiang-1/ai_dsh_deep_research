@@ -1,13 +1,14 @@
 ---
-status: 待落地
+status: 已结
 opened: 2026-11-30
 ---
 
 # 落地：notes 制度与 DSH 完全对齐（class 轴 / 机器 token / 骨架 / 封印 / 账本收口）
 
-> 立卡：2026-11-30 ｜ 状态：待落地 ｜ 类型：Task ｜ 结论倾向：现在做（用户已拍板） ｜ 可关闭：否
+> 立卡：2026-11-30 ｜ 状态：已结 ｜ 类型：Task ｜ 结论倾向：现在做（用户已拍板） ｜ 可关闭：是
 
-> 去向：implemented — `notes/implemented/process/2026-11-30-notes-align-with-dsh.md`（交付时写）
+> 去向：implemented — [交付 Note](../../../notes/implemented/process/2026-11-30-notes-align-with-dsh.md)
+> 审查：通过 — 门禁红/绿证与 diff 逐条对账（见 Note §Verification）
 
 **问题与期望结果：** 本仓 `notes/` 制度长期走"有意的偏离"路线（无 class 层、`> 状态：` 私有状态行、
 搬家账本对活层的豁免、冻结层无封印、`历史注记` 第三态）。用户 2026-11-30 裁定：**不再走独立路径，
@@ -37,6 +38,19 @@ append-only、制度写进**宪章**（`notes/README.md` + 每层 `AGENTS.md`）
 
 **下一步：** 按上述序落阶段二；每阶段以 `pnpm verify` + `pnpm test` 绿收尾，交付时本卡归档并在
 `notes/implemented/process/` 写交付 Note（本卡即该 Note 的过程账）。
+
+## 阶段二 · 进行中（2026-11-30 同日）
+
+- 机械层：155 篇活跃 Note 的头部改为 `# Agent Note:` + 空行 + `Status:` + 空行；`决定→Decision`、
+  `输掉的方案→Alternatives considered`、`实际跑过的验证→Verification`、`环境状态→Consequences`；
+  `> 状态：` banner 退场。脚本带**无损断言**（除 banner 与 H1 外每行原样保序），155/155 通过。
+- 语义层：144 篇 `## Problem` 为空、104 篇缺 `## Consequences`、7 篇 rejected 缺一行理由、
+  6 篇缺 `## Alternatives considered`（走前格式精确注释）——分包交 7 个子代理，判据 = 只用本篇既有内容、
+  禁发明事实/路径/数字。
+- 门禁：`note-format` 已重写为上游合同（四行头 + 首节 Problem + 必需节 + 禁提案期标题 + 前格式豁免 +
+  退役 banner 禁令）；当前红 122 处，正是语义层的待修面。
+- 待收尾：19 条 `> 历史注记：` banner 折进 `## Related` 一条（token 退场、指针信息保留）；
+  之后 `pnpm verify` + `pnpm test` + 宪章回填。
 
 ## 已知与未决
 

@@ -1,13 +1,13 @@
-# 右栏观察面 UX 欠账修复（挂起信号显性化 + 状态页签会话绑定）——已交付
+# Agent Note: 右栏观察面 UX 欠账修复（挂起信号显性化 + 状态页签会话绑定）——已交付
 
-> 状态：implemented
-> 归档：2026-09-28
+Status: implemented
+Archived: 2026-09-28
 
 2026-09-28 用户定调立项并当日交付：**右栏页签体系（可加可关可组合）是观察/信号面的唯一
 正位**——左侧发起的视图落进固定 panel 不可组合，不是这些面的家；修法 = 顺着右栏机制增强，
 不搬家。两条欠账（观察面走查记档的目验输入之二、三）全闭环。
 
-## 决定
+## Decision
 
 1. **状态页签会话绑定（欠账②）**：渐进面只显示**本会话自己的** run bundle——
    - `src/lib/bundle-bind.ts`（纯函数 + 8 条 keyless 断言）：journal `tool/call` 参数路径里的
@@ -30,7 +30,7 @@
      闭合 → 二次触发挂起 → 断言右栏**自动展开** + 横幅在场；会话选择改**新鲜会话**（旧会话
      复用撞跨进程写锁——"active write handle" 连拒三跑实录）。
 
-## 输掉的方案
+## Alternatives considered
 
 - **挪左侧会话栏/主对话区**：用户定调否决——左侧视图落固定 panel 不可组合，弃；
 - **对话头角落槽（conversation.session.header.corner）挂隐形观察者**：vendor 槽运行时实测
@@ -52,7 +52,7 @@
   + ⑤f 横幅在场；
 - L0：`pnpm verify` 全绿 · `pnpm test` 83/83（+8）。
 
-## 环境状态
+## Consequences
 
 - client-load-smoke / hitl-answer / watch-run 均为 `node --import tsx/esm` 形态（命令正本已同步）；
 - client-hitl-smoke ⑤ 段答卡 = hitl-answer 子进程（代理模拟，如实标注）；

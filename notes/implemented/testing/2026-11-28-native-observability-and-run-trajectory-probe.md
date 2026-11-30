@@ -1,10 +1,12 @@
-# 继承 DSH 原生可观测能力与多角色研究轨迹诊断探针
+# Agent Note: 继承 DSH 原生可观测能力与多角色研究轨迹诊断探针
 
-> 状态：implemented
+Status: implemented
 
-相关背景：归档问题卡 [2026-11-28-runtime-logging-and-run-trajectory-probe](../../../_backlog/_archived/settled_issues/2026-11-28-runtime-logging-and-run-trajectory-probe.md) · 前序探针治理 [probe-surfacing](./2026-11-10-probe-surfacing.md) · 实证复盘 [run-fidelity-and-gate-accuracy-fixes](../bug-fix/2026-11-28-run-fidelity-and-gate-accuracy-fixes.md)。
+## Problem
 
-## 决定
+问题不在 DSH 缺可观测能力，而在本包的宿主热路径与运行诊断面没有接上它：抓取回退、默认值写盘与方法库写库的失败事件没有单行留痕，多角色 run 的成本、步数、缓存命中与非确定性异常只能靠人肉翻会话日志。约束是不能自造第二套日志系统、不能给发布包新增运行时依赖，也不能把开发者 Smells 推给面向研究读者的驾驶舱。缺一层从原生 `subagent/catalog` / `team/member` 事件还原 Lead→子会话树、并检出深研域 Smells 的只读体检件，故障只能靠猜，超时与回退会被当成调用方取消，同一场 run 的抖动与真缺陷分不开，下一次真模型 run 还要重付同样的排查成本。
+
+## Decision
 
 完全继承 DSH 原生可观测底座（`ctx.logger` / `inspector-profile` / `/export` / `subagent/catalog` & `team/member` 事件），按「宿主原生留痕 + 深研域多角色轨迹体检 + 原生优先排障路由」三件套落地，不自造第二套日志系统、不新增运行时依赖：
 
@@ -18,7 +20,7 @@
 3. **诊断路由文档**：
    - 在 [`docs/guides/probe-playbook.md`](../../../docs/guides/probe-playbook.md) §2.1 与 [`docs/guides/run-ops.md`](../../../docs/guides/run-ops.md) §9 补齐「症状 → DSH 原生能力（`$STATE_DIR/web.log` / 按需本地 `inspector-profile` / `/export`）→ 本仓 `probes/analyze/`」查表。
 
-## 输掉的方案
+## Alternatives considered
 
 - **自造 `rotating-log.ts` 与私有 `research-host-events.jsonl`**：在 DSH 已有 `ctx.logger` + `$STATE_DIR/web.log` + 会话日志导出链路之外制造第二事实源与额外轮转维护成本，违反不重复造轮子原则。
 - **在 `deep-research-pack` 业务包引入 `@deepseek-ai/dsh-experimental-inspector` 依赖或影子类型**：把实验态调试工具耦合进发布包依赖面；改为需要深度网络抓包或 Cordis 树检查时由开发者在本地按需启用官方 `inspector-profile`。
@@ -33,7 +35,7 @@
 - **旧形态**：兼容既有 `drt_*` bundle 与 v4 会话日志，零迁移成本。
 - **反证**：宿主三模块单测覆盖成功/失败/跳过分支及 URL query/userinfo 脱敏；轨迹纯核单测覆盖干净负控、全部 5 类 Smells 正控、`missing-child`、原生子会话提取抗网页随机 UUID 干扰与 `web.log` 时间窗切片；真实档案与局部 `--dir` 实跑验证端到端检出。
 
-## 实际跑过的验证
+## Verification
 
 - **构建与发布面**：`pnpm build && node tools/release/export-dist.mjs` → `export-dist: 全绿`（`dsh-deep-research-pack-0.3.8.tgz` 88 条目，无新增 peer/dependency）。
 - **静态检查与全仓门禁**：
@@ -48,3 +50,14 @@
   - `source tools/env.sh && node probes/analyze/run-trajectory.mjs research-workspace/drt_huawei-ascend-dd` → exit 0，完整还原 8 会话（Lead + 7 子会话，351 步，601 工具调用，cacheHit=98.0%），自动检出 20 条 Smells（Lead 未载 `synthesis`、4 处 ~10s `WEB_ABORTED`、3 处 HTTP 200 GBK `\ufffd` 乱码、PDF 与跨源重定向、`task-8/9/10` 未闭合、同 step 并发 `subagent`、`wait_agent` `no-active-peer`、`journal.md`/`readiness.json` 写冲突、终交付 48 vs 49 与 8/3 vs 7/3 计数失真）；
   - `leadSessionId` 直跑 → exit 0（8 会话）；局部单会话 `--dir` 实跑 → exit 0 且显式产出 7 条 `missing-child` 告警；缺席 `--web-log` → 标 `web-log: absent`；无参数或不存在目录 → exit 2（fail-loud）。
 - **未跑项（显式声明）**：未起真模型实网 run 验证实时 `$STATE_DIR/web.log` 输出与 `inspector-profile` GUI 挂载（留待下一次真模型 run 自然验证；宿主日志接线由单测与 `pnpm build` 覆盖，不冒充已跑真模型）。
+
+## Related
+
+相关背景：归档问题卡 [2026-11-28-runtime-logging-and-run-trajectory-probe](../../../_backlog/_archived/settled_issues/2026-11-28-runtime-logging-and-run-trajectory-probe.md) · 前序探针治理 [probe-surfacing](./2026-11-10-probe-surfacing.md) · 实证复盘 [run-fidelity-and-gate-accuracy-fixes](../bug-fix/2026-11-28-run-fidelity-and-gate-accuracy-fixes.md)。
+
+## Consequences
+
+- **代价：只做留痕与体检，不做采集基建**——三处宿主热路径统一走 DSH 原生 `ctx.logger`，日志落 `$STATE_DIR/web.log`，轮转与保留不归本包；所得是零新依赖、URL 全脱敏，且原生 `/export` 与 `inspector-profile` 直接可用。
+- **代价：`probes/analyze/` 只是只读 CLI / JSON 出口，不参与交付放行**——所得是它能离线吃原生 `/export` 解压目录（`--dir`），交付裁决仍归 `checks/run-gates/`。
+- **代价：Smells 是启发式读数，检出 20 条不等于 20 个缺陷**——所得是 5 类深研域 Smell 加 `missing-child` 把成本、步数、缓存、技能账与写冲突摆进同一份摘要。
+- **残余风险：真模型实网 run 的实时 `web.log` 输出与 `inspector-profile` GUI 挂载未跑**，宿主日志接线只由单测与 `pnpm build` 覆盖；目标目录或子会话缺席时按 exit 2 / `missing-child` / `web-log: absent` fail-loud，不会冒充完整轨迹。

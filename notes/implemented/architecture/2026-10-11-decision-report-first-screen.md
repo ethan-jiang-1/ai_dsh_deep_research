@@ -1,13 +1,12 @@
-# 报告首屏决策摘要——final.md 结构与审查合同
+# Agent Note: 报告首屏决策摘要——final.md 结构与审查合同
 
-> 状态：implemented
+Status: implemented
 
-出处 = 推敲卡 [2026-10-11-executive-research-decision-report](../../../_backlog/_archived/settled_issues/2026-10-11-executive-research-decision-report.md)
-（用户 2026-10-11 直派落地；设计依据 = 研究稿
-[2026-10-11-executive-research-ux](../../../_backlog/_archived/research/2026-10-11-executive-research-ux/index.md)
-P0 候选③「结论可信度可判断」）。
+## Problem
 
-## 决定
+`final.md` 原先按「TL;DR + 主体论述 + 反例与争议 + 证据缺口 + 来源清单」组织，首屏是方法视角，业务读者先读到论述而不是答案。研究稿 P0 判据「先作决定，再按需审计」与「结论可信度可判断」，旧结构不满足；把首屏强行压成唯一推荐又会把决策疲劳的解法押在格式上，证据不足的题被逼着站队，而研究稿明说「目前不能判断」必须是合法产出。独立决策摘要文件则是「一处事实两个家」——`final.md` 已是唯一权威副本。若不动首屏结构与审查面，格式逼出的唯一推荐与无依据建议只能靠读者自审，没有审查线也接不住。本决定把 `final.md` 重构为决策摘要首屏先行，并让 adversarial-review 新增首屏核查线。
+
+## Decision
 
 `final.md`（run 根当前版）从「TL;DR + 主体论述 + 反例与争议 + 证据缺口 + 来源清单」重构为
 **决策摘要首屏先行**：
@@ -27,7 +26,7 @@ P0 候选③「结论可信度可判断」）。
    「研究怎么跑」§3 · [样例集](../../../research-workspace/drafts/2026-10-11-decision-report-samples.md)
    （四组虚构样例 + 刻意反例）；契约钉 = `tests/pack/presets.spec.mjs`「报告首屏决策摘要」。
 
-## 输掉的方案
+## Alternatives considered
 
 - **保留 TL;DR 旧五段、只加一段摘要**：首屏仍是方法视角，业务读者先读到论述而不是答案
   ——研究稿 P0 判据「先作决定，再按需审计」不满足；
@@ -38,7 +37,7 @@ P0 候选③「结论可信度可判断」）。
 - **自由文本反馈协议**（`[ACCEPTED]` 标记）：[hitl-feedback-protocol 否决](../../rejected/feature/2026-10-06-hitl-feedback-protocol.md)
   同款——契约测试带禁词断言。
 
-## 实际跑过的验证
+## Verification
 
 - 立红：`tests/pack/presets.spec.mjs` 新断言先红（「final.md 模板缺首屏节：决策摘要」实录）→
   实现转绿（focused 12/12）；
@@ -54,8 +53,15 @@ P0 候选③「结论可信度可判断」）。
   judgment pending）；L2 未跑（部署面未动，路由非必跑）；真实 run 的首屏行为观察挂账
   随下一场标准型 run 核验。
 
-## 环境状态
+## Consequences
 
 skill 正文不进组装请求——本变更零 fixture 重录；运行中 web 进程缓存 boot 时文本，下次
 boot run 通道时新 skill 自然生效；模板镜像与 overlay 为同步/重生成产物
 （`pack-workspace-fresh` / `overlay-fresh` 绿）。
+
+## Related
+
+出处 = 推敲卡 [2026-10-11-executive-research-decision-report](../../../_backlog/_archived/settled_issues/2026-10-11-executive-research-decision-report.md)
+（用户 2026-10-11 直派落地；设计依据 = 研究稿
+[2026-10-11-executive-research-ux](../../../_backlog/_archived/research/2026-10-11-executive-research-ux/index.md)
+P0 候选③「结论可信度可判断」）。

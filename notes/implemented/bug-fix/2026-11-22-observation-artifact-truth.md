@@ -1,11 +1,12 @@
-# 观察面工件真实性（BUG-361…368）：五态、读取点收口与可见回退
+# Agent Note: 观察面工件真实性（BUG-361…368）：五态、读取点收口与可见回退
 
-> 状态：implemented
->
-> 批索引与决定账 = [修复程序卡](../../../_backlog/_archived/settled_issues/2026-11-22-observation-artifact-truth-program.md)。
-> 本 Note 只记决定理由、输掉的方案、实际验证与未证边界；逐卡证据在卡内 `json fix-evidence`。
+Status: implemented
 
-## 决定
+## Problem
+
+观察面此前把「工件在但空」「工件缺席」「读取失败」「内容非法」折成同几种状态：`brief-fold` 只有第三态，终稿页签只判 `read.ok`，question、审查、回执与终稿各自折平读取点，于是空正文可以渲染成空白、坏 JSON 可以冒充缺席、旧 install-only 回执可以冒充交付。逐卡补字符串与分支也修不动根因——终稿三卡共享 `ResearchFinalTab`、状态五卡共享 `useStatusFeed`，按号修会二次改同一路径，第三批之后仍会从第五个读取点漏。若不做这次读取点收口，空/缺席/读失败/非法的用户措辞与修复动作就始终分不开，「重试」可能无效，也可能把空当未做。本决定把文本工件读取收进唯一入口，并把五态、事实清单与终稿回退矩阵一次补齐。
+
+## Decision
 
 1. **工件读取五态**：`lib/run/artifact-read.ts` 定义 `ArtifactState = ok | absent | unreadable | empty |
    invalid`，带 `ARTIFACT_POLICY`（文本/JSON、是否必须非空）与 `readArtifact` 唯一 `view.read` 入口。
@@ -30,7 +31,7 @@
    G20 同一类第三次出现后先闭合清单/入口。守卫拆两条浏览器入口（旧五场景 + 新九场景），
    不申请 550 行 CAP 例外。
 
-## 输掉的方案
+## Alternatives considered
 
 - **继续在 `brief-fold` 里加第三态**：终稿页签不消费它，状态与终稿各造一套；第三批之后仍会从第五个
   读取点漏。改为共用 `artifact-read`。
@@ -49,7 +50,7 @@
   `artifact-read.spec` / `brief-fold.spec` / `run-fold.spec` 已覆盖同一 owner；并入避免新文件、
   index、asset-ledger、guard-ledger 的重复机械面。偏差记录在程序卡与卡内 guard 链接。
 
-## 实际跑过的验证
+## Verification
 
 - **机械**：`pnpm verify` 全绿；`pnpm test` 全绿（266 checks + 全量 spec）；`pnpm typecheck` exit 0；
   `pnpm build` exit 0；`export-dist` 重建后 verify 绿。
@@ -93,3 +94,16 @@
 - `final.md` 通用地址的「当前工作稿 vs 最新版本」回退语义保持既有合同；本批不改。
 - 本批新增 `artifact-read.ts` 与五态；后续新增文本工件必须进 `ARTIFACT_POLICY`，否则
   `readArtifact` 返回 invalid（fail-loud，不猜）。
+
+## Related
+
+>
+> 批索引与决定账 = [修复程序卡](../../../_backlog/_archived/settled_issues/2026-11-22-observation-artifact-truth-program.md)。
+> 本 Note 只记决定理由、输掉的方案、实际验证与未证边界；逐卡证据在卡内 `json fix-evidence`。
+
+## Consequences
+
+- **代价 = 新增读取入口与必填登记**：文本工件读取全部走 `readArtifact`，新增读取点必须进 `ARTIFACT_POLICY` + 测试 + 浏览器场景，否则 `readArtifact` 返回 invalid（fail-loud，不猜）。
+- **代价 = 浏览器守卫拆成两条入口**：旧五场景 + 新九场景，不申请 550 行 CAP 例外；两条均为 dev-only，未进 CI/nightly。
+- **所得 = 被折平的事实分开**：五态让「空」「缺席」「读失败」「非法」各走各的措辞与重试，终稿回退必须有可见提示，已交付 + unconfirmed 不得显示审查通过。
+- **残余不在此复述**：`cockpit-artifact-truth.entry.mjs` 为 dev-only、en 浏览器装配面未跑、`final/` list、`plan.md` 与终稿 `review.md` 读失败判 `none`——见 §残余与未证边界。

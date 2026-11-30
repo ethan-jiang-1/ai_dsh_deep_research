@@ -1,7 +1,7 @@
-# RFC：vendor 升 pin 重校（`dsh-v0.1.5-rc.2` → `dsh-v0.1.7-rc.2`）
+# Agent Note: RFC：vendor 升 pin 重校（`dsh-v0.1.5-rc.2` → `dsh-v0.1.7-rc.2`）
 
-> 状态：implemented
-> 归档：2026-10-24
+Status: implemented
+Archived: 2026-10-24
 
 > 本轮（0.1.5→0.1.7）建立的升 pin 固定动作与复核结论由后续轮次增量修订：0.2.0 轮见
 > [020rc2 升 pin Note](./2026-09-30-vendor-pin-bump-020rc2.md)（新增 vendor 内部 node_modules
@@ -11,7 +11,7 @@
 [discipline-map §重审触发路径](../../../docs/discipline-map.md) + 用户指令（DSH 上游有最新 RC，
 同步并确认既有工作无重大问题）。
 
-## 决定
+## Decision
 
 **升 pin 到上游最新 RC 并按其重审机制逐条重校**——不是"只换 commit"：pin 换到
 `dsh-v0.1.7-rc.2` @ `477b4f4205`，同时迁移 0.1.7 的 preset 重设计（`@deepseek-ai/dsh-agent-presets`
@@ -78,7 +78,7 @@
 - 全仓 grep 旧 tag/commit 零残留（历史记录中的"当时 pin"字样除外，须显式标注）；
 - 复核结论记录在案并交用户验收。
 
-## 输掉的方案
+## Alternatives considered
 
 - **只换 commit、不动引用与台账**：门禁会红且台账失去"换 pin 即触发"的意义——触发器本来
   就是为了逼出这份工作；

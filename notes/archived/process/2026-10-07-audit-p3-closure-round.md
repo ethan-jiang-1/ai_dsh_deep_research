@@ -1,15 +1,15 @@
-# 审计 P3 收尾轮（门禁小加固与清单对账打包）
+# Agent Note: 审计 P3 收尾轮（门禁小加固与清单对账打包）
 
-> 状态：implemented
-> 归档：2026-11-10
+Status: implemented
+Archived: 2026-11-10
 
-## 问题（背景）
+## Problem
 
 全仓 DSH-native 审计（2026-10-07）的 P3 级发现中，有一批"值得做但不紧急"的机械加固与清单
 对账项——单件都小，凑一轮卫生批次做掉，避免散落遗忘。P1/P2 已在当轮修复（审计批次一），
 本条目只收 P3 的条目化残部。
 
-## 决定
+## Decision
 
 十件全部落地（2026-10-08，分批 A→B→C 经呈批批准），逐件对账：
 
@@ -26,7 +26,7 @@
 | 9 | 选卡面收窄 | `runStateOf` 暴露会话头 `agentPreset` + `leadHitlCandidate` 谓词；hitl-answer 扫描只认 lead 挂起、watch-run 非 lead 盯场显性提示 | 契约测试先红（字段/谓词未实现）→ 绿；队友挂起夹具（teammate-pending）为永久反证 |
 | 10 | 换 pin 技能化 | `.agents/skills/bumping-vendor-pin/SKILL.md`（两轮实操教训固化：--clean 铁律 / build-time externals 漂移 / 全档面含 client-load-smoke） | dev-skill-format 绿；落盘即被 harness 技能目录发现（机制实证） |
 
-## 输掉的方案
+## Alternatives considered
 
 - **逐件立独立队列条目**：十件小事拆十条目 = 队列噪声；打包一轮，逐件独立验收。
 - **本轮（批次一）顺手全做**：批次一已含约二十件；再塞十件会把"当场修"变大轮，违反窄切片。
@@ -36,7 +36,7 @@
   过滤解耦且语义更严。真实 bundle 实测窗内 10/1079——污染面与语料面双收，I/O 成本如实分列
   （解压后才能判窗，未优化）。
 
-## 验证
+## Verification
 
 - **收尾（2026-10-08）**：`pnpm verify` 全绿 + `pnpm test` 252/252 + gates-smoke 全绿
   （对照组零注入 PASS + 7 注入案例点名报红）。
@@ -48,7 +48,7 @@
 - **分列**：client-load-smoke 2 FAIL 环境性（stash A/B 对拍在案——旧客户端同型两红）；
   L1/L2/L4-lite 未跑——改动面无 preset/persona/发布集行（路由行 L0 档），非"通过"。
 
-## 环境状态
+## Consequences
 
 - 新增：门禁 `port-exclusive` / `hooks-active`（verify gates 数组 + evaluation §L0 台账行）、
   `tests/run/hitl-signature-contract.test.mjs`、`tests/fixtures/run-state/teammate-pending.jsonl`、

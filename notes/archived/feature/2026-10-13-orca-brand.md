@@ -1,9 +1,9 @@
-# 研究通道品牌 = 虎鲸 Orca（mark + name 双槽）
+# Agent Note: 研究通道品牌 = 虎鲸 Orca（mark + name 双槽）
 
-> 状态：implemented
-> 归档：2026-11-10
+Status: implemented
+Archived: 2026-11-10
 
-## 决定
+## Decision
 
 - 本 run 通道的品牌名 = **Orca**，品牌标 = 虎鲸剪影；落地 =
   [BrandMark.tsx](../../../packages/deep-research-pack/src/client/BrandMark.tsx)（`OrcaMark` + `OrcaName`）
@@ -18,7 +18,7 @@
 - 构成正本行 = [design/40 品牌行](../../../docs/design/40-research-cockpit.md)；
   [pack README 已知限制行](../../../packages/deep-research-pack/README.md) 同 diff 更新。
 
-## 输掉的方案
+## Alternatives considered
 
 - **渡鸦（Corvus）**：2026-10-12 曾定调并落地 `RavenMark`（只占 mark 槽）；本轮用户在五候选前
   改拍 Orca，RavenMark 同 diff 移除。留档理由：命名可重讼，输掉的备选必须留档防三讼
@@ -30,7 +30,7 @@
 - **Fennec（耳廓狐）**：大耳最上镜、机敏萌系；输在叙事弱于声呐/团队，且曾是 Firefox 移动版代号。
 - **只换标不占 name 槽**：保留 "DSH · Local BUILD" 文字；被否——用户明确要求文字与 icon 一起换。
 
-## 实际跑过的验证
+## Verification
 
 - 真浏览器面（cdp-probe 裸 CDP）：`--expect-face 'Orca'` 与 `--expect-no-leak 'Local BUILD'`
   双断言绿，console 零错误零异常（2026-10-13，profile 镜像按 boot-run 处方重建后的通道上实测）。

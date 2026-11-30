@@ -1,19 +1,15 @@
-# rerun 不满转接层——用户说法 ↔ 我们的手段（已落地）
+# Agent Note: rerun 不满转接层——用户说法 ↔ 我们的手段（已落地）
 
-> 状态：implemented
+Status: implemented
 
-> 落地 2026-10-23 ｜ 锚点卡 = [_backlog/issues/2026-10-23-rerun-dissatisfaction-triage.md](../../../_backlog/_archived/settled_issues/2026-10-23-rerun-dissatisfaction-triage.md)
-> ｜ 前身：[rerun 版本面](./2026-10-23-rerun-version-face.md)（说清"有几版/交的是哪版"）· [D17 三形态](../../../docs/decisions.md)
-> ｜ 影响面：lead persona、synthesis skill、新 rerun-triage skill、final 模板、研究手册、驾驶舱两处渲染
-
-## 问题
+## Problem
 
 用户对交付不满时说的是人话（太浅 / 方向不对 / 太长 / 不信来源），系统只会回自己的三种词
 （定稿 / 补研究 / 修订表述）。中间缺一层**转接**：用户说法 → 诉求类别 → 可用手段（产出 / 代价 /
 什么不变）→ 一句能直接说的话。七块既有半成品各覆盖一角：D17 定语义不翻译、图例只复述后果、
 HITL2 卡没有"你为什么不满意"的入口、结构性重跑不在卡上、交付后无入口。
 
-## 决定
+## Decision
 
 1. **L1 词表住新 skill**（`presets/lead/skills/rerun-triage`）：七类说法逐行给出手段 / 产出代价 /
    不变项，外加五条对话纪律（先复述再分类、至多两个手段 + 一句"不用重跑"、范围只从报告来、
@@ -33,7 +29,7 @@ HITL2 卡没有"你为什么不满意"的入口、结构性重跑不在卡上、
    门②要求 `final/vN` 冲突）——改为"忠实复制为 final/vN 再 present"；HITL2 判型签名新增
    `定稿（按现稿交付）`，旧措辞 `按现稿定稿` 保留为历史别名（旧会话尾窗仍判成交付审阅）。
 
-## 输掉的方案
+## Alternatives considered
 
 - **观察面加 rerun 按钮**：D18 只读；rerun 是发起人向 Lead 的对话动作。
 - **自然语言分类器 / 关键词路由**：抱怨说法长尾，机械分类必然误判；分类住模型。
@@ -42,7 +38,7 @@ HITL2 卡没有"你为什么不满意"的入口、结构性重跑不在卡上、
   由 Lead 在用户说"方向不对"时提出（sibling 预检 + 同意）。
 - **另建"不满意工单"或第二套状态**：报告末节 + §Decisions 已是事实源。
 
-## 实际跑过的验证
+## Verification
 
 - **红先**：新契约测试 6/7 先红（三处同源 / 选项后果 / persona final/vN / 模板末节 / 技能在场 /
   两组件共用常量），实现后 10/10 绿；`hitl-fold` 判型新增测试（新措辞 → 交付审阅 pending，
@@ -69,3 +65,16 @@ HITL2 卡没有"你为什么不满意"的入口、结构性重跑不在卡上、
 - 观察面只读：折叠块只给话术，不按钮化 rerun；用户照抄发给 Lead 才触发。
 - 报告末节是"下一版候选"，不是承诺；写不进就标"未取得"。
 - 旧 bundle 不迁移、不补末节；结构性重跑不改 HITL1。
+
+## Consequences
+
+- **代价 = 多一个新 skill 与两处 persona 指针**：`rerun-triage` 要有独立 description 才能按需加载，交付前/后都可能触发；换来的是用户七类说法逐行有手段 / 产出代价 / 不变项，Lead 先复述再分类、至多两个手段 + 一句「不用重跑」。
+- **代价 = HITL2 仍是三个选项且字数更紧**：题干末尾只给「太浅 / 方向不对 / 太长」三个词而不新增问题，结构化重跑不进第四选项；换来的是停靠点不增（仍 HITL1/HITL2 两点），摘要 + 选项后果守 ≤200 字。
+- **代价 = 观察面只读、不按钮化**：`src/lib/rerun-triage.ts` 三行文案常量由状态页 ⑤ 与终稿页脚共用，折叠块只给可复制话术；换来的是 D18 只读不被破，rerun 仍是发起人向 Lead 的对话动作，不自动分类、不自动 rerun。
+- **残留风险**：词表是模型侧程序不是机械路由，机械面只钉三处文本同源与出口文案单一正本，长尾说法是否误判只有真模型单次探针（五条全中），不冒充统计；旧 bundle 不迁移、不补末节，末节写不进就标「未取得」。
+
+## Related
+
+> 落地 2026-10-23 ｜ 锚点卡 = [_backlog/issues/2026-10-23-rerun-dissatisfaction-triage.md](../../../_backlog/_archived/settled_issues/2026-10-23-rerun-dissatisfaction-triage.md)
+> ｜ 前身：[rerun 版本面](./2026-10-23-rerun-version-face.md)（说清"有几版/交的是哪版"）· [D17 三形态](../../../docs/decisions.md)
+> ｜ 影响面：lead persona、synthesis skill、新 rerun-triage skill、final 模板、研究手册、驾驶舱两处渲染

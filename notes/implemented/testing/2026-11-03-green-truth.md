@@ -1,8 +1,12 @@
-# 绿说真话：数据面显式、遮罩可见性、诊断下一步
+# Agent Note: 绿说真话：数据面显式、遮罩可见性、诊断下一步
 
-> 状态：implemented
+Status: implemented
 
-## 决定
+## Problem
+
+当时的 GREEN 不可信：10/10 份 verdict 的 `statusPaneText` 全是「本会话未绑定 run bundle」，页面开了就冒充驾驶舱数据面通了；遮罩关闭后节点仍留在 DOM，按「DOM 在场」判会把已关闭的提示报成 stuck，本地 seed 已实测出这种假报；`bundle-sessions` 的下一步给 slug 而不是 session-id，照抄即 exit 2，诊断第一步自带坏命令。漂移门还曾因为改一行 README 把整条通道判 NOT-RUN、逼人 `rm -rf profile` 重建。这些都不是观感问题：agent 只读红绿，提示不改变呈交判断，假绿与假红同样会把下一轮带偏。
+
+## Decision
 
 - **run-driver verdict 增 `dataFace`**：`bound | unbound | unknown`，来自状态页文本。新会话未绑定是
   正常态，`up` 默认仍绿，但**呈交块必须写明**（`浏览器面：GREEN（数据面：unbound）`）；`--require-data`
@@ -33,7 +37,7 @@
   → 照抄即 exit 2（诊断第一步自带坏命令）。同轮加**状态摘要**：反查后直接打印
   `events/readable/hitlPending/runSettled` 一行（runStateOf 同一谓词），诊断不必再手拼两跳。
 
-## 输掉的方案
+## Alternatives considered
 
 - **unbound 一律判红**：`up` 面对新会话时永远红，等于把正常态当故障；正确做法是把数据面作为
   **显式字段**，由调用方用 `--require-data` 选择强度。
@@ -41,7 +45,7 @@
 - **按 DOM 在场判遮罩**：隐藏模态造成假红，反过来逼人忽略该判据；可见性才是"人会不会被挡"。
 - **新造 `run-status` 聚合命令**：本轮先修坏提示与显式字段；聚合入口待下一轮（避免同一轮改太多面）。
 
-## 实际跑过的验证
+## Verification
 
 - `tests/run/run-driver-contract.spec.mjs`：6/6 绿；新增 unbound/bound/`--require-data` 三态断言
   （unbound 默认绿 + dataFace 显式；require-data 时 unbound 红且 checks=7）。
@@ -59,3 +63,11 @@
 - `pnpm test` / `pnpm test:vendor` / `pnpm verify` 全绿（本变更的收尾轮）。
 - CI run 41561543486（`ce1e917`）三 job 全绿；方法库 tool smoke 进 deploy 的尝试在 CI 红于
   `system.node` 缺席（native 产物），按"未跑 ≠ 通过"撤回该步并登记 trigger，证据留在开发档。
+
+## Consequences
+
+- **代价 = verdict 与呈交块多一个显式字段**：`dataFace` 取 `bound | unbound | unknown`，`up` 默认仍绿，只有 `--require-data` 才把 unbound/unknown 升成硬检查 `data-face`；换来的是新会话未绑定不再冒充数据面通了，调用方可以自己选强度。
+- **代价 = 遮罩判据只认可见性**：`PREVIEW_NOTICE_PROBE_JS` 与 `dismissPreviewNotice` 都要算 `getBoundingClientRect` / `getComputedStyle`，client-load 的 stuck 还会重试一次后转红；换来的是隐藏模态不再假红，也不再靠「后续点击会暴露」这条已被 2026-10-27 事故推翻的假设。
+- **代价 = 漂移门放过非运行时文件**：README/LICENSE 只逐条提示、不判红；换来的是页面行为仍由 `lib/` / presets / content / locale / cordis.patch.yml 逐文件严格比对，改一行 README 不再把整条通道判死。
+- **代价 = 诊断现场多留文件**：每份 verdict 多一份 `page.html`（实测活通道快照 595 KB），并新增 `client-load-latest.json` 指针；换来的是「哪里没渲染」「最近一次是红是绿」不用再靠截图与 `ls -t` 猜。
+- **残留风险**：本轮先用显式字段与坏提示修，`run-status` 聚合入口留到下一轮；方法库 tool smoke 进 deploy 的尝试在 CI 红于 `system.node` 缺席（native 产物），已按「未跑 ≠ 通过」撤回并登记 trigger。

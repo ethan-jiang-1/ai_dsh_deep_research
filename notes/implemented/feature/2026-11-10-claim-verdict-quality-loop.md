@@ -1,8 +1,12 @@
-# claim 级独立复核：typed verdict + 机械覆盖门
+# Agent Note: claim 级独立复核：typed verdict + 机械覆盖门
 
-> 状态：implemented
+Status: implemented
 
-## 决定
+## Problem
+
+交付判据此前只是 `review.md` 里一段 `readiness: PASS` prose：看不出哪条 claim 被核过、依据是什么，也无法机检。critic 的裁决既没有 typed 值域，也没有「`raw` 与 child 正文逐字一致」的校验，Lead 改写 `raw`/`reason` 与覆盖缺口都不会被拦。P4 真 run 的中段门禁当场抓到 claim text 非 final 逐字、`raw` 被改写丢 C4、json 围栏导致误红与 r2 只覆盖 10/14 critical 四件事。若不做 claim 级独立复核与机械覆盖门，readiness 仍是一句可自证的散文，交付缺口只能靠人读。
+
+## Decision
 
 交付判据从「review.md 的一段 `readiness: PASS` prose」升级为 **claim 级、typed、可机检**的记录：
 
@@ -26,7 +30,7 @@
 哈希只在门禁报告里算、文件里不接受模型自报哈希。理由：claims 是 final 版级事实源，round 属于裁决侧；
 模型没有 bash，哈希归门禁才不假。此偏差由模板键集测试与 core 解析面钉死，卡验收 4 的「§5 全表」按此口径读。
 
-## 输掉的方案
+## Alternatives considered
 
 - **新只读 `verifier` preset**：代价 = 推翻 D2 + 新 D 号 + preset.e2e/roster/团队表全链；v1 复用 critic +
   `verifier-wrote` 事后审计，等试点证明「任务形状管不住写盘」再上。
@@ -40,7 +44,7 @@
 - **放宽最新一轮覆盖成「旧轮充数」**：v1 保持严格最新一轮；P4 的 r2 delta 缺口由 Lead 补一批 child 解决，
   而不是让 r1 旧裁决静默充数。
 
-## 实际跑过的验证
+## Verification
 
 ### P0 keyless（2026-11-10，commit 7e77d24）
 
@@ -115,3 +119,10 @@
 - **独立性只到 L2**：同模异上下文；本仓无第二家 provider 凭据，L3 不做，不许写「第二双眼睛」。
 - **typed 输出仍是 prompt-only**：P3/P4 都真出了 JSON，但 `subagent` 仍不暴露 `outputSchema`；长尾/弱模型需探针复测。
 - **epoch 与 quick_factual**：2026-11-11 前的 bundle 与 quick_factual 仍豁免；要「交付后复算」再加收据扩展。
+
+## Consequences
+
+- **代价 = 每个交付 run 多出四件工件**：`review/claims.json`、`review/verdicts-r<N>.json`、`review.md` 覆盖表与 `review/verdict-audit-r<N>.md` 都在 bundle 内，Lead 要逐字抄 claim 与 child 正文、按 3–5 条/批多轮派工；换来的是交付判据从散文变成 claim 级 typed 记录，四值闭集、`raw` 重解析、child preset/depth/只读都由 `verdict-audit` 机检。
+- **代价 = 缺口会把 run 打回重做**：HITL2 摘要必须带三行数字，critical 有 `unverifiable`/`unsupported` 时 readiness 只能 FAIL（可交付但标缺口）；换来的是 P4 真 run 的中段门禁当场抓到 claim text 非 final 逐字、Lead 改写 `raw`/`reason` 并丢 C4、json 围栏导致 `JSON.parse(raw)` 误红与 r2 只覆盖 10/14 critical 四件事。
+- **代价 = 门禁只证「表内每条都真、都被核过」**：claim 表是否完整、quote 是否真支持 claim、source tier 配不配仍只能语义判，「每 claim 一 child」成本 ×N、「一次全量」注意力稀释，最终取 3–5 条/批；换来的是机械能证的部分不再靠人读散文，`--write` 落报告、默认只读并接入 `run-accept` 预检。
+- **残留风险**：critic child 的只读是 soft 的（`subagent` 仍暴露 fs 写能力），靠任务形状 + `verifier-wrote` 事后核；同轮补批的 duplicate 裁决按并集判覆盖并告警；团队角色隔离仍是名义的；独立性只到 L2（同模异上下文），`subagent` 仍不暴露 `outputSchema`。

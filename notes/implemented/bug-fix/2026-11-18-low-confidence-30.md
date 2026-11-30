@@ -1,12 +1,12 @@
-# 低置信区第 8 轮：plan 门剩余/方法库 N/A/缓存身份/并发与端口（批 N：BUG-300…319）
+# Agent Note: 低置信区第 8 轮：plan 门剩余/方法库 N/A/缓存身份/并发与端口（批 N：BUG-300…319）
 
-> 状态：implemented
-> 历史注记：本篇第 8 项的启动互斥实现被[预防性质量首批](../process/2026-11-20-preventive-quality-pilot.md)部分取代；当前启动所有权与生命周期看新篇，本篇其余决定仍按原记录。
->
-> 历史注记：续 [low-confidence-20-round2](./2026-11-18-low-confidence-20-round2.md)；
-> 前批决定仍现行，本批把“实机才发虚”的剩余收紧。
+Status: implemented
 
-## 决定
+## Problem
+
+批 300–319 的共同形状是「实机才发虚」：`plan.md` 的 active 节点字段可空、`- 无` 能与 active 节点共存、声明了 library 却找不到 `method-library.md` 也不红；覆盖表只数 evidence 文件，看不出同一卡多 lens 与质量差异；threshold 拿全量证据判，背景/方法卡低质会假红。启动侧两个入口各自持锁、并发争夺固定端口，probe 身份不含 `MCP_PLAYWRIGHT`，缓存写入不是原子的，`collectPackEntries` 也不收 symlink。若不在这些位置收紧，红绿判断就依赖运行现场是否恰好被触发，缺陷要等到实机才暴露。
+
+## Decision
 
 1. **plan active 节点字段必填**（300–302）：`owner_role`、`kind`、`task_id` 缺一即红；
    `task_id` 无 Team 映射写 `—`（模板同步），`plan-only` 只允许出现在 `## Wave 执行` 层。
@@ -30,7 +30,7 @@
 11. **pack 指纹含 symlink**（318）：`collectPackEntries` 收录 symlink（link 目标 + 目标内容
     sha256）；**probe 缓存原子写**（319）：临时文件 + rename。
 
-## 输掉的方案
+## Alternatives considered
 
 - **plan task_id 可空**：Team 映射缺失会让派工与图脱节；用 `—` 显式表示“无映射”，
   不用空白省略。
@@ -42,7 +42,7 @@
 - **cold-start 继续 dev-only**：唯一仓外安装组合不进 nightly = 最容易坏的路径无持续证据；
   用 +1 nightly 预算换。
 
-## 实际跑过的验证
+## Verification
 
 - `pnpm verify` / `pnpm test` 全绿；`pack.e2e` 86 条目；`cold-start` 动态端口 GREEN（本机）。
 - 红证回放：plan 300–306 各自红；307 缺库红；308 MCP 身份红；309/310 锁红；311 A/B 分档红；
@@ -64,3 +64,17 @@
   无 symlink，属防御。
 - **319 原子写只保证单文件替换**：不处理跨进程 last-writer-wins；缓存语义按 key 覆盖，可接受。
 - L1/L4 未跑；无真实模型调用。
+
+## Related
+
+>
+- 本篇第 8 项的启动互斥实现被[预防性质量首批](../process/2026-11-20-preventive-quality-pilot.md)部分取代；当前启动所有权与生命周期看新篇，本篇其余决定仍按原记录。历史注记：续 [low-confidence-20-round2](./2026-11-18-low-confidence-20-round2.md)；前批决定仍现行，本批把“实机才发虚”的剩余收紧。
+- 本篇第 8 项的启动互斥实现被[预防性质量首批](../process/2026-11-20-preventive-quality-pilot.md)部分取代；当前启动所有权与生命周期看新篇，本篇其余决定仍按原记录。历史注记：续 [low-confidence-20-round2](./2026-11-18-low-confidence-20-round2.md)；前批决定仍现行，本批把“实机才发虚”的剩余收紧。
+
+## Consequences
+
+- **代价 = 十一条收紧各自都要一条红证回放**：plan 300–306、307 缺库、308 MCP 身份、309/310 锁、311 A/B 分档、312 critical 作用域、313 噪声计数、314 nightly 13>12、315–317 固定端口静态契约、318 symlink 指纹、319 原子写残留，每条都要先红一次再还原；换来的是「实机才发虚」的位置不再靠现场巧合暴露。
+- **代价 = plan 与图的对账变严**：`owner_role` / `kind` / `task_id` 缺一即红、`- 无` 与 active 节点共存红、Wave 声明层必须有 `W<n>.x` 节点、v>1 前版快照必须可解析且版本相符；换来的是 plan 与图不再各说各话，旧 plan 按新模板写 `—`/`plan-only`。
+- **代价 = 启动与端口多一套所有权协议**：`run-driver up` 用原子 mkdir 锁 + `owner.json` + stale 回收，`boot-run.sh` 用同一 `boot-run.lock` 文案 fail-loud，cold-start/snapshot/client-load 缺省用 `pickFreePort()`；换来的是并发不再竞争端口/状态根，显式 `--port` / env 仍可覆盖。
+- **代价 = nightly 预算多花一格**：cold-start 进 nightly（registry tier `nightly`，cap 12→13）；换来的是唯一仓外安装组合在 CI 里的持续证据——clean-room 是发布前唯一完整安装证据。
+- **残留风险**：plan 快照内容仍无外部锚（只能证明「不是当前版且可解析」）；314 只在 workflow 层，本机未跑 nightly；315–317 的动态端口是代码级保证，并发实测留给 nightly/手动；318 循环 symlink 读取失败时 sha 为空；319 不处理跨进程 last-writer-wins。

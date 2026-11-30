@@ -1,12 +1,13 @@
-# 六维卫生轮·三：让"绿"说真话（镜像门 / 端口生命周期 / 覆盖契约）
+# Agent Note: 六维卫生轮·三：让"绿"说真话（镜像门 / 端口生命周期 / 覆盖契约）
 
-> 状态：implemented
-> 归档：2026-11-10
+Status: implemented
+Archived: 2026-11-10
+
 >
 > 用户 2026-10-28 六维复审（持续跟进）的落地轮。前两轮把结构、验收与测试面抬到 A-；
 > 本轮处理"反馈通路说的是不是当前事实"——三条实测假绿/互相踩踏，以及三处账本与结构债。
 
-## 决定
+## Decision
 
 - **复用已在飞的通道必须先证明镜像 = 当前 pack 源**。`run-driver up/probe` 原先只看
   `web.log` 横幅 + 端口监听，复用分支完全跳过 boot-run 的漂移门；2026-10-28 实测通道
@@ -52,7 +53,7 @@
   "机制名检索失败"——单看文件数不再是重估理由（登记 = [_backlog/triggers.md](../../../_backlog/triggers.md)
   的 tests 行）。
 
-## 输掉的方案
+## Alternatives considered
 
 - **漂移只打警告、仍给绿**：警告不改变呈交判断；agent 读的是红绿与 exit code。2026-10-27
   遮罩事故已经证明"只提示不拦绿"会被后续复跑抹掉。
@@ -62,7 +63,7 @@
   pack 发布集逐文件 diff，直接复用同一道门。
 - **不带锁直接 reclaim 端口**：两路 client-load 会互相杀 web，症状看起来像产品红（本次实测）。
 
-## 实际跑过的验证
+## Verification
 
 - **镜像门两态**：旧页面通道上 `run-driver probe` exit 2 / NOT-RUN，`channel-mirror` 点名
   "漂移 23 个文件"（含 `README.md`、`lib/client.js`、`lib/client.js.map`），现场落
@@ -95,7 +96,7 @@
 - **重启后终验**：client-load 全量 ALL PASS（exit 0；3109 收尾无监听、锁释放）；
   `pnpm verify` / `pnpm test`（929 例）/ `pnpm typecheck` 绿；`run-dashboard --latest` 正常出 HTML。
 
-## 环境状态
+## Consequences
 
 - 3083 已于 2026-10-28 03:58 更新到当前 pack 镜像并重启；URL = `http://127.0.0.1:3083/`
   （token 见 `web.log` 当次横幅）。镜像同步只覆盖 pack 发布集，不动 sessions/credentials/

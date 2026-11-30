@@ -1,8 +1,12 @@
-# 2026-11-15 · handoff 锚：0.3.4 tag 与 `_dist` 身份分裂收口
+# Agent Note: 2026-11-15 · handoff 锚：0.3.4 tag 与 `_dist` 身份分裂收口
 
-> 状态：implemented
+Status: implemented
 
-## 决定
+## Problem
+
+0.3.4 的 handoff 身份分裂：annotated tag（`ec652a30`，manual sha `f41a6b…`）与 HEAD 上 2026-11-14 重建的同版本 `_dist`（manual sha `eed98…`）同版本号、不同 commit，旧 tag 与新 `_dist` 从未配对。单独看默认 `release-check` 是绿的（HEAD 未打 tag），在 0.3.4 树上跑 `--handoff` 才红出 `handoff-tag-not-head` 与 `handoff-worktree-dirty`——正是「两个绿各自绿、配对红」的形态。约束是已发布的 annotated tag 不能移动（guides/64 禁止），也不能把 HEAD 的 `_dist` 附在 0.3.4 上。没有「handoff 的单位 = annotated tag + 同 commit 的 `_dist` 三件」这条定义与 `--handoff`/`--receiver` 判据，同一版本号可以持续指向两份制品，接收方无从分辨手里哪一份才是发布物。
+
+## Decision
 
 - 0.3.4 的 annotated tag（`ec652a30`，manual sha `f41a6b…`）保持不动；HEAD 上由 2026-11-14 重建的 0.3.4 `_dist`（manual sha `eed98…`）不再作为 handoff 制品。两者同版本号但不同 commit，旧 tag 不与新 `_dist` 配对。
 - 发布 0.3.5：root 与 pack 两处 `version` 同改，`node scripts/dist/export-dist.mjs` 重出 tarball/manual/market/build-manifest，commit 后打 annotated `0.3.5`。handoff 的单位 = 「annotated tag = HEAD + 同 commit 的 `_dist` 三件（tarball/手册/build-manifest）」，不是版本号。
@@ -13,7 +17,7 @@
 - [`docs/00-index.md`](../../../docs/README.md) 的 “pack README 不复制用户步骤” 改为 “包级安装摘要与首装顺序（`readme-shape` + `install-copies` 校验）”：两道门禁本就要求这些步骤，原措辞把 owner 写反了。
 - 版本副本仍由既有 `release-copies` 守（live 安装文档只写当前版本）；pack README 的版本字面量是当前版本信号，不是本次要删除的缺陷。本次把 live 文档的 0.3.4 全部升到 0.3.5。
 
-## 输掉的方案
+## Alternatives considered
 
 - **移动/重打 0.3.4**：它是 annotated tag，且可能已随本地 tarball 交付；guides/64 禁止移动已发布 tag。放弃。
 - **保留 0.3.4 并附 HEAD 的 `_dist`**：即原事故；在 `git checkout 0.3.4` 上 manual sha（`f41a6b…`）与新 tarball（`eed98…`）对不上，`dist-tarball`/`dist-manual-fresh` 会红。放弃。
@@ -22,7 +26,7 @@
 - **只改测试 helper 的 require 路径 / 往 vendor 树补 `node_modules`**：前者绕开“与 Loader 同源解析器”的意图，后者改只读 vendor 且不可复现；root `devDependencies` 声明 `js-yaml@4.3.2` 是唯一可复现的修法。
 - **让 receiver 也跑 `--handoff`**：clean clone 没有 `lib/`，源指纹必然不匹配（假红）；`--receiver` 把“接收物对齐”和“发送方源指纹”分家。放弃让一个模式兼做两件事。
 
-## 实际跑过的验证
+## Verification
 
 - **红（真实事故形态）**：0.3.4 树上 `node scripts/dist/release-check.mjs --handoff` → FAIL `[handoff-tag-not-head]`（tag `ec652a30` vs HEAD `3bc5b715`）+ `[handoff-worktree-dirty]`；默认 `release-check` 仍 OK（HEAD 未打 tag）。这正是“两个绿各自绿、配对红”的形态。
 - `node --test tests/checks/release-anchor.test.mjs` → 变异矩阵全绿。
@@ -40,3 +44,11 @@
 - tag 0.3.5 后 `node scripts/dist/release-check.mjs --handoff` → OK（tag=HEAD、工作树干净、manual sha = tarball sha、artifact fresh）。
 - **未跑**：full workspace cold-store `pnpm install`（clean clone 用 warm store；cold `install-shape` 已 O）、DSH rc.4 / Linux / Windows / Desktop / 实际 CI；记 U，不写成绿。
 - 0.3.5 tag 在交付前重指向含本条 post-tag 证据的 commit（未 push；0.3.4 未动）。
+
+## Consequences
+
+- **代价：发布 0.3.5 要 root 与 pack 两处 `version` 同改，并重出 tarball / 手册 / market / build-manifest**——0.3.4 tag 保持不动；所得是 handoff 的单位从「版本号」变成「annotated tag = HEAD + 同 commit 的 `_dist`」。
+- **代价：`--handoff` 不做常驻 L0 门禁**——它只属于发布/移交步骤；所得是开发树「旧 tag + 新 HEAD」不再每轮假红。
+- **代价：`--receiver` 跳过源指纹**——clean clone 无 `lib/`；所得是接收物对齐与发送方源指纹分家，不再让一个模式兼做两件事。
+- **代价：clean clone 要在 root `devDependencies` 声明 `js-yaml@4.3.2`**——此前靠 vendor 的 `createRequire` hoisting 解析；所得是 frozen install 可复现，7 个 pack/contract 测试不再报 `Cannot find module`。
+- **残余风险：未跑 full workspace cold-store 安装、DSH rc.4 / Linux / Windows / Desktop 与实际 CI**，记 U 不写成绿；0.3.4 未动、0.3.5 tag 在交付前重指向含 post-tag 证据的 commit（未 push）。

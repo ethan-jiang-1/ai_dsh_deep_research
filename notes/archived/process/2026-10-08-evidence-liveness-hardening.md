@@ -1,13 +1,13 @@
-# 依据层的活性硬化——`na` 理由会腐烂，证据节原来没人看
+# Agent Note: 依据层的活性硬化——`na` 理由会腐烂，证据节原来没人看
 
-> 状态：implemented
-> 归档：2026-11-10
+Status: implemented
+Archived: 2026-11-10
 
 出处 = 推敲卡 [2026-10-08-sdlc-reference-absorption](../../../_backlog/_archived/settled_issues/2026-10-08-sdlc-reference-absorption.md)
 （SDLC reference 全量对表 + 二轮复核）。用户 2026-10-08 指令「能修的修，能补的补」，
 判断材料全文住卡（§二轮复核 + §落地记录）。
 
-## 决定
+## Decision
 
 **根因判断**：`不适用 + 一个当时为真的理由` = 永久免检区。`align-ledger` 原实现自认
 "只判存在性，不判语义对错"，于是登记行一旦写下即无人再看——**依据静默腐烂比任何单条
@@ -58,7 +58,7 @@ client UI/样式面已存在、capability seam 已自建），门禁全绿。
 `adopted`/`adapted` 或改写落点，其中 `discipline-map` 源 4 那行**在同文件内自相矛盾**
 （源 2 已记 snapshot-replay 三层判据为"带证据适配"，源 9 却仍写"无 session 快照测试面"）。
 
-## 输掉的方案
+## Alternatives considered
 
 - **`na` 理由不做活性断言，改挂季度人工复审**：人被记性打败是这 10 处陈旧的成因本身，
   再加一条"记得定期看"等于把同一个失败模式再复制一遍。机械判据能覆盖的 24 条全部机械判。
@@ -77,7 +77,7 @@ client UI/样式面已存在、capability seam 已自建），门禁全绿。
   先有一份"70 篇按三结局分类"的存量体检做输入**，否则成本估算全是猜。留给卡上 §毕业门
   裁定，不夹带。
 
-## 实际跑过的验证
+## Verification
 
 **第二轮（对抗自审后的修正）——首版有真缺陷，实证如下：**
 

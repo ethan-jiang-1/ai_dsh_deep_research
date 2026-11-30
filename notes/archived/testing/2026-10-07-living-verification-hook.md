@@ -1,8 +1,7 @@
-# 活体验证挂账——A2 + 收活纪律 E2E 证据收口（drt_open-llm-inference-engine-landscape）
+# Agent Note: 活体验证挂账——A2 + 收活纪律 E2E 证据收口（drt_open-llm-inference-engine-landscape）
 
-> 状态：implemented
->
-> 归档：2026-10-20（单场 run 的活体验证挂账已随交付收口，无未来决策价值）
+Status: implemented
+Archived: 2026-10-20
 
 出处 = 本文件（由 proposed/ 改写迁入）；载体 run =
 research-workspace/archive/drt_open-llm-inference-engine-landscape（2026-10-07 交付归档，
@@ -32,7 +31,7 @@ research-workspace/archive/drt_open-llm-inference-engine-landscape（2026-10-07 
 - HITL2 由用户明示委托操作侧判断（原话："你其实已经很清楚我们是怎么回事儿了"）——委托事实
   记入该 run journal，与 HITL1（用户逐题拍板、操作侧转交）区分记账。
 
-## 验证
+## Verification
 
 - node-gate：门①②③L R 全 PASS、门④ N/A（v1 无扩张）；evidence-audit：CRITICAL 0 / MAJOR 16
   如实入 audit.md；watch-run：RUN-SETTLED（present=1，980 事件）；判据④：新开 lead 会话只凭

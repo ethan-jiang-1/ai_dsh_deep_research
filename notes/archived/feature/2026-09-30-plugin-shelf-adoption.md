@@ -1,7 +1,7 @@
-# 0.2.0 插件货架适配（deep-research pack 对 DSH 出厂插件的分层采纳）
+# Agent Note: 0.2.0 插件货架适配（deep-research pack 对 DSH 出厂插件的分层采纳）
 
-> 状态：implemented
-> 归档：2026-11-10
+Status: implemented
+Archived: 2026-11-10
 
 归宿：用户直派（2026-09-30：「我们要充分利用它们……合适我们场景的插件」，语料 =
 `/Users/bowhead/deepseek-harness/_digested/plugin-inventory/`——基线与本仓 pin 同为
@@ -9,7 +9,7 @@
 600s（修正语义下重批——超时 pending 不落定）；②分层按序推进 + auto-review / workflow /
 browser-use 三项调研提前。
 
-## 决定
+## Decision
 
 **对 DSH 0.2.0 出厂插件货架（316 包 / 92 服务 / 30 工具包）逐项收口，采纳三项、其余八项
 全部带理由与归宿记档——零「待定」离场。** 逐项收口表：
@@ -61,7 +61,7 @@ session-query 五件 + goal 三件；ask schema 含 timed `timeout` 参数；per
 | fixture 录制 | 真模型 lead 会话 ×3 代（v2/v3/v4，同款探针提示词，36 事件/代） |
 | 入口链探针 | 毕业时跑（队列回 parked，四问对真值） |
 
-## 输掉的方案
+## Alternatives considered
 
 - **全面采纳（把 base/web 暴露的工具行都塞进 preset）**：否决——preset scoping 是有意设计
   （scout 无 ask-user、critic 无 subagent 皆然）；工具面膨胀稀释模型注意力，「充分利用」≠
@@ -80,7 +80,7 @@ session-query 五件 + goal 三件；ask schema 含 timed `timeout` 参数；per
 - **观察面新页签全量接入研究驾驶舱**：驾驶舱最小面设计（D18 正本 = design/40）；非研究
   语义的页签（ui-jobs / ui-workflow-run 等）随对应工具采纳与否走，不单独接。
 
-## 环境状态
+## Consequences
 
 - 采纳后 lead 工具面 = 30 工具（基线 22 + session-query 5 + goal 3）；critic = 27（+
   session-query 5）；scout/analyst 不变（22）；

@@ -1,13 +1,13 @@
-# Note 存量体检：72 篇按三结局判定 → 结论是归档判据本身不可靠
+# Agent Note: Note 存量体检：72 篇按三结局判定 → 结论是归档判据本身不可靠
 
-> 状态：implemented
-> 归档：2026-11-10
+Status: implemented
+Archived: 2026-11-10
 
 出处 = 推敲卡 [2026-10-08-sdlc-reference-absorption](../../../_backlog/_archived/settled_issues/2026-10-08-sdlc-reference-absorption.md)
 （§候选与取舍 第二档 C19 + §毕业门 ②"建议先做一次 notes 存量体检"）。体验报告全文 =
 [_backlog/_archived/research/notes-stocktake/2026-10-08-notes-stocktake.md](../../../_backlog/_archived/research/notes-stocktake/2026-10-08-notes-stocktake.md)。
 
-## 决定
+## Decision
 
 **履行本仓自己登记的重估义务，并对 72 篇逐篇做三结局判定。**
 本 Note 承载的是**判决本身**（结论 + 由此产生的纪律），逐篇理由与三轮实验数据住 report。
@@ -59,7 +59,7 @@
 [archived/README](../README.md)"边界个案用判断并留档"，
 **两篇列为待裁定，不在本轮归档**——判据本身不可靠时批量归档，就是用坏尺子量生产线。
 
-## 输掉的方案
+## Alternatives considered
 
 - **直接落 class 层**：阈值破了是事实，但"破了就按参考卷六 class 分"是未验证推断——
   参考卷 `01 §2` 的闭集是为**另一个仓库的形态**设计的；实测本仓 61 家族，按哪条轴分都没有
@@ -79,7 +79,7 @@
   门禁），须独立立卡。本 Note 只给"哪些篇该合并"的输入——实测：候选 4 对，**0 完整取代、
   3 部分取代、1 distinct**，其中 **2 对缺互链**（真缺陷，见 §验证）。
 
-## 实际跑过的验证
+## Verification
 
 - **判据 1（逐篇判定无遗漏）**：72 篇全部有判定。宽口径一次覆盖 72/72；严格口径解析
   47/59 + 12 篇由两个子代理补齐（其中 6 篇口径被该代理事后自我收紧，已按收紧后记录）。
@@ -109,7 +109,7 @@
   **这是"计数写进文档必然腐烂"的又一实例**——与本轮 C17 修的 `evaluation.md` 计数陈旧
   同型。判据 1/2 因此以**实测值**为对账基准，不以 RFC 里的数字为准。
 
-## 环境状态
+## Consequences
 
 - 队列条目毕业：RFC 迁入本目录并改写为事实体；`_backlog/queue.md` 该行删除，
   **▶ 移交"意图载体总图页"**。

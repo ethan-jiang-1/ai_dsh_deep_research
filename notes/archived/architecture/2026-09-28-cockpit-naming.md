@@ -1,13 +1,13 @@
-# 研究驾驶舱（Research Cockpit）命名显性化——已定名并钉面
+# Agent Note: 研究驾驶舱（Research Cockpit）命名显性化——已定名并钉面
 
-> 状态：implemented
-> 归档：2026-09-28
+Status: implemented
+Archived: 2026-09-28
 
 2026-09-28 用户拍板并当日钉面："这个东西我们应该起名……今后用这个名字来沟通，甚至你代码里头
 也叫这个"。命名类决定从此显性化留档（本 Note = 该命名的决定正本：名字、理由、输掉的备选、
 钉面清单）。
 
-## 决定
+## Decision
 
 **套件名 = 研究驾驶舱（Research Cockpit）**。命名分层从此固定：
 
@@ -27,7 +27,7 @@
 （新行：驾驶舱 → 载体 `src/client/` + `src/lib/`）+ pack **README**（首段套件自述 + 构成表行）+
 `src/client/index.ts` **入口头注**（前门身份）+ 根 **AGENTS 布局行**（一句话级）。
 
-## 输掉的方案
+## Alternatives considered
 
 - **研究面板（Research Panel）**：平淡、无隐喻，弃；
 - **观察台**：不如驾驶舱贴交互哲学（cockpit = 看仪表 + 关键时刻接手，恰是静默自主 + HITL
@@ -42,7 +42,7 @@
 - entry-chain 探针 ALL PASS（真值正确抽取"▶ 当前 = 研究驾驶舱命名显性化"——链上名字可寻）；
 - pack 重建（`pnpm build`）绿。
 
-## 环境状态
+## Consequences
 
 - **沟通词汇**：今后"驾驶舱"一词即指本套件（改驾驶舱 = 改 `src/client/` + 联动 `pnpm build` →
   client-load-smoke，走 60 §2 路由表的观察面 client 面行）；

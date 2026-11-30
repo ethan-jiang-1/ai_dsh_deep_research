@@ -1,13 +1,13 @@
-# 马拉松三号复盘：研究状态界面 + HITL2 实测 + 生态研究（2026-09-25）
+# Agent Note: 马拉松三号复盘：研究状态界面 + HITL2 实测 + 生态研究（2026-09-25）
 
-> 状态：implemented
-> 归档：2026-09-27
+Status: implemented
+Archived: 2026-09-27
 
 归宿：goal「静默自主长程马拉松三号」复盘；条目各自毕业 Note / 报告在案
 （[research-status-ui](./2026-09-25-research-status-ui.md) · [research-interaction §验证表含 HITL2 补验](./2026-09-25-research-interaction.md) ·
 [dsh-plugin-ecosystem 调研报告](../../implemented/process/2026-09-25-dsh-plugin-ecosystem.md)）。
 
-## 决定
+## Decision
 
 4 小时静默自主按队列次序执行条目 1→3（UI 优先——用户指令"先别搞逻辑了，先把界面弄对"；
 步步为营——每步验证绿后提交）。**三件全部毕业**，8 个提交。

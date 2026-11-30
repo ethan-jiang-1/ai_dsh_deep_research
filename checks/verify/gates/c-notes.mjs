@@ -6,8 +6,9 @@
 import { readFileSync, readdirSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { ROOT, fail, note, trackedFiles } from '../context.mjs';
-import { h2Titles, maskFencedCode, statusLines } from '../../lib/repo/note-scan.mjs';
+import { maskFencedCode } from '../../lib/repo/note-scan.mjs';
 import { NOTE_ARCHIVE, NOTE_CLASSES, NOTE_LIFECYCLES, walkNoteTree } from '../../lib/repo/note-tree.mjs';
+import { sealProblems } from '../../../tools/record/record-archive-seal.mjs';
 
 export function runC() {
 // ── note-tree（Agent Note 树形闭集 / class / 深度 / 文件名——对齐 vendor scripts/agent-note-tree.ts，2026-11-30）──
@@ -28,148 +29,112 @@ export function runC() {
   }
 }
 
-// ── note-format（notes/ 决定记录骨架与状态行——DSH SDLC reference 01
-//    点状吸纳："没记击败了什么的决定会重开讼"；遗留形态走 grandfather 条款不追改）──
-//
-// 2026-11-14 补状态面（卡 = 2026-11-14-notes-discipline-hardening，S2）：
-//   ① 状态行唯一且住头七行（vendor `verify-agent-note-format.ts` 的 line-3 唯一性同款）；
-//   ② archived 元数据：`> 状态：implemented` + `> 归档：<日期>`（唯一、状态后三行内、合法日历、
-//      不早于文件名日期）——冻结件只读元数据，**不查骨架**（快照不追改）；
-//   ③ rejected 必须有重启/复活条件节——这一层的价值是"什么时候可以重提"。
+// ── note-format（Agent Note 文件格式——对齐 vendor scripts/verify-agent-note-format.ts，2026-11-30）──
+// 合同正本 = notes/README.md §文件格式；本门禁逐条照抄上游判据：
+//   ① 头部四行精确：`# Agent Note: <标题>` / 空 / `Status: <状态>` / 空，状态与生命周期互验且全文件唯一；
+//   ② 首节必须是 `## Problem`（动机写到自己能独立成立）；
+//   ③ 生命周期必需节：proposed = Proposal/Acceptance criteria/Risks；implemented = Decision/Consequences；
+//      rejected = Proposal；
+//   ④ implemented 禁提案期标题（Proposal/Plan/Migration plan/Acceptance criteria 及其中文等价）；
+//   ⑤ 每篇必带 `## Alternatives considered`——**没记击败了什么的决定会重开讼**；格式改造前（本仓 =
+//      2026-11-30）且确实无法重建替代方案的历史件，用上游同一行精确注释替代，且该注释只对前格式件有效。
+// 退役形态：`> 状态：` banner 是 2026-11-30 前的私有 token，活跃层出现即红（冻结层保留原形状）。
 {
   const gate = 'note-format';
-  const GRANDFATHER = /<!-- grandfather:/;
-  // 递归取本生命周期的全部 Note（含 class 层；结构合法性归 note-tree，本门禁只判内容面）。
-  // `rel` 已是 notes/<lifecycle>/<class>/<file>.md 形态，失败文案直接用它，不再拼前缀。
-  const walker = walkNoteTree(join(ROOT, 'notes'));
-  const each = (lifecycle, fn) => {
-    for (const item of walker.notes) {
-      if (item.lifecycle !== lifecycle) continue;
-      fn(item.rel, readFileSync(item.abs, 'utf8'));
-    }
+  const FORMAT_ADOPTED = '2026-11-30';
+  const GRANDFATHER = '<!-- agent-note-format: alternatives-not-recorded (pre-format Agent Note) -->';
+  const STATUS = {
+    proposed: /^Status: proposed$/,
+    implemented: /^Status: implemented$/,
+    rejected: /^Status: rejected — .+$/,
   };
-  // 状态行 = 头七行内的唯一一条 `> 状态：`；fenced code 里的引用行不算状态（BUG-165/175）。
-  // 先 mask 围栏再取值：引文即使在头七行内也不得冒充第二条状态。
-  /** @returns {{ ok: false, why: string } | { ok: true, value: string, line: number, lines: string[] }} */
-  const statusOf = (text, { strict = true } = {}) => {
+  const REQUIRED = {
+    proposed: ['## Proposal', '## Acceptance criteria', '## Risks'],
+    implemented: ['## Decision', '## Consequences'],
+    rejected: ['## Proposal'],
+  };
+  const BANNED_IMPLEMENTED = /^## (?:Proposal\b|Plan\b|Migration plan\b|Acceptance criteria\b|方案\s*$|计划\s*$|迁移计划\s*$|验收标准\s*$)/i;
+  const { notes } = walkNoteTree(join(ROOT, 'notes'));
+  for (const item of notes) {
+    if (item.lifecycle === NOTE_ARCHIVE) continue; // 冻结层保留封印时形状，不追改
+    const rel = item.rel;
+    const text = readFileSync(item.abs, 'utf8');
     const lines = text.split('\n');
-    const found = statusLines(text);
-    if (found.length === 0) return { ok: false, why: '缺状态行' };
-    if (found.length > 1) {
-      return { ok: false, why: `状态行必须唯一（围栏外发现 ${found.length} 条，行 ${found.map((item) => item.line).join('/')}）——正文引文不算状态` };
+    // 只剥围栏，不剥 HTML 注释：豁免注释本身就是一条注释，maskFencedCode 会把整行置空，
+    // 用它判 `prose.includes(GRANDFATHER)` 会恒不命中（实测 BUG：豁免面成了死代码）。
+    const prose = [];
+    let inFence = false;
+    for (const line of lines) {
+      if (line.startsWith('```')) { inFence = !inFence; continue; }
+      if (!inFence) prose.push(line);
     }
-    const item = found[0];
-    if (item.line > 7) return { ok: false, why: `状态行须在头七行（当前第 ${item.line} 行）——头部是状态面` };
-    if (strict && !/^> 状态：[a-z]+(?:\s+——?\s+.+)?$/.test(lines[item.line - 1] ?? '')) {
-      return { ok: false, why: '状态行须为规范形 `> 状态：<裸值>`（全角冒号；无加粗/反引号/HTML；不带日期/括号）' };
+    if (!/^# Agent Note: \S/.test(lines[0] ?? '')) fail(gate, `${rel}: 第 1 行须为 \`# Agent Note: <标题>\``);
+    if ((lines[1] ?? '') !== '') fail(gate, `${rel}: 第 2 行须为空行`);
+    const grammar = STATUS[item.lifecycle];
+    if (grammar !== undefined && !grammar.test(lines[2] ?? '')) {
+      fail(gate, `${rel}: 第 3 行须匹配 ${item.lifecycle} 的状态语法（${String(grammar)}）`);
     }
-    return { ok: true, value: String(item.value ?? ''), line: item.line - 1, lines };
-  };
-  const validDate = (y, m, d) => {
-    const dt = new Date(Date.UTC(y, m - 1, d));
-    return dt.getUTCFullYear() === y && dt.getUTCMonth() === m - 1 && dt.getUTCDate() === d;
-  };
-  // proposed/：RFC 状态行（与目录互验）+ 输掉的方案在场
-  each('proposed', (ent, text) => {
-    const st = statusOf(text);
-    if (!st.ok) fail(gate, `${ent}: ${st.why}`);
-    else if (!/^(proposed|approved|superseded)$/.test(st.value))
-      fail(gate, `${ent}: 状态行须为裸值（> 状态：proposed|approved|superseded；不带日期/括号——上游 Status 行同构）`);
-    if (!/输掉的方案/.test(text))
-      fail(gate, `${ent}: 缺"输掉的方案"——没记击败了什么的决定会重开讼`);
-  });
-  // implemented/：骨架在场（决定 + 输掉的方案）；grandfather 条款豁免门禁生效前的遗留形态
-  // 2026-10-08 补宽：加"实际跑过的验证"节断言。动因 = 复核实测该节零校验，而 notes/README.md
-  // 与 testing.md 都宣称它是骨架四节之一（文档声明严于门禁 = 缺口）。实测 70 篇里有 25 篇
-  // 的验证内容存在但落在**自造标题**下（## 实际跑过的检查 / ## 验收怎么闭的（逐条）/
-  // ## L1 挂载面（…）…）——正是"当前事实 vs 变更史"漂移的入口。词表取实测变体 + 日期后缀容忍，
-  // 既咬住"根本没有验证节"，又不为格式洁癖逼人重命名历史标题。
-  // 注意：**不能用 `\b` 收尾**——CJK 不是 \w，`验证\b` 在"## 验证"行尾无边界可依，恒不匹配
-  // （实测教训：首版带 \b 导致 40 篇误红，其中 39 篇其实有 `## 验证`）。
-  // 词表按**实测全量标题**归纳（`grep '^## ' notes/implemented/*.md`），不按想象列举：
-  // 本仓证据节的真实命名族 = 验证/检查/验收/实录/记录/实证/探针/全绿/结果/复验…
-  // （如 `## 验收判据` `## 阶段一实录` `## 构建打通 + 双通道全绿` `## 证据（fresh-agent 探针…）`）。
-  // 判定语义 = 该节标题**声称此处有证据**，而非强求统一命名——苛求命名会制造格式洁癖式假红。
-  // 证据节判定词表（2026-10-08 增设）。
-  // `^##(?!#)`：**必须恰好是 h2**——`^##` 在 /m 下也会匹配 `###`/`####`（二轮自审抓获，
-  // 当前潜伏：71 篇命中者全走真 `##`，唯一无 h2 的那篇带 grandfather 注释）。
-  // 词表按**实测标题族**归纳，容忍历史命名变体（验证/检查/验收/实录/记录/实证/探针/
-  // 全绿/复验/证据）——不逼统一命名，否则 25 篇有效历史命名被误杀。
-  // 否定式标题按**标题**排除（BUG-165）：`## 未验证的猜测` / `## 无验证` / `## 待验证`
-  // 是声明缺席，不算证据节；但同一篇里另有一条非否定证据 h2 时整篇仍合格——旧实现对全文
-  // `VERIFY_NEGATED.test(text)`，任意否定标题会把合法证据节一起判掉。
-  const EVIDENCE_WORD = '验证|检查|验收|实录|记录|实证|探针|全绿|复验|证据';
-  const EVIDENCE_HEADING = new RegExp(EVIDENCE_WORD);
-  const NEGATED_HEADING = new RegExp(`(未|无|待|免|非|不|尚未)(?:${EVIDENCE_WORD})`);
-  // 证据节按 h2 判定；围栏里的 `## 验证` 是引文，不是本节证据（BUG-165/175）。
-  const hasPositiveEvidence = (text) => h2Titles(text)
-    .map((item) => item.title)
-    .some((title) => EVIDENCE_HEADING.test(title) && !NEGATED_HEADING.test(title));
-  each('implemented', (ent, text) => {
-    const g = GRANDFATHER.test(text);
-    const st = statusOf(text);
-    if (!st.ok) fail(gate, `${ent}: ${st.why}`);
-    else if (st.value !== 'implemented')
-      fail(gate, `${ent}: 状态行须为裸值 implemented（当前 ${JSON.stringify(st.value)}——目录↔状态互验）`);
-    if (!/^## 决定/m.test(text) && !g)
-      fail(gate, `${ent}: 缺"## 决定"节（遗留形态须标 grandfather 注释，见 notes/README.md）`);
-    if (!/^## 输掉的方案/m.test(text) && !g)
-      fail(gate, `${ent}: 缺"## 输掉的方案"节（遗留形态须标 grandfather 注释，见 notes/README.md）`);
-    if (!hasPositiveEvidence(text) && !g)
-      fail(gate, `${ent}: 缺"实际跑过的验证"节——无证据的"完成"不算完成（否定式标题如"## 未验证的猜测"不算证据节；至少一条非否定证据 h2 才算；词表见 note-format 实现注释；遗留形态标 grandfather）`);
-    // ── 本断言的**已知边界**（如实登记，不假装它更强）──────────────────────────────
-    // 这是**在场检查**，不是**内容检查**：`## 证据待补` / `## 验证计划（未执行）` 这类空洞
-    // 或自认未执行的标题同样会通过（对抗测试实证）。机械面在这里能保证的只有"作者被逼到
-    // 必须为此开一节"——**证据是否真实充分仍是语义判断**，归 `reviewing-a-delivery` 与
-    // L4 人工判据，不归本门禁。收紧到关键词须出现"跑/测/通过"等执行动词会引入另一类假阳
-    // （合法历史命名被误杀），收益不抵代价（同 §词表按实测标题族归纳 的取舍）。
-    // 与上游对齐：DSH testing policy 明确不声称一切语义规则都可机械化。
-  });
-  // rejected/：否决状态行（提案体保留，结论在状态行）+ 重启/复活条件节
-  each('rejected', (ent, text) => {
-    const st = statusOf(text);
-    if (!st.ok) fail(gate, `${ent}: ${st.why}`);
-    else if (!/^rejected(\s*—\s*.+)?$/.test(st.value))
-      fail(gate, `${ent}: 状态行须为裸值 rejected（一行理由用 —— 附在状态行后）`);
-    if (!/^##(?!#)[^\n]*(复活条件|重启|重新引入)/m.test(text))
-      fail(gate, `${ent}: 缺"重启/复活条件"节——这一层的价值是"什么时候可以重提"（标题须含 复活条件|重启|重新引入）`);
-  });
-  // archived/：冻结件只读元数据（状态 + 归档行 + 日期），不查骨架（快照不追改）。
-  // 12 篇历史件的状态行与归档行之间有空引用行 `>`——允许三行内，不逼重排。
-  {
-    for (const item of walker.notes) {
+    if ((lines[3] ?? '') !== '') fail(gate, `${rel}: 第 4 行须为空行`);
+    const statusIdx = prose.flatMap((line, i) => (line.startsWith('Status:') ? [i] : []));
+    if (statusIdx.length !== 1 || statusIdx[0] !== 2) {
+      fail(gate, `${rel}: \`Status:\` 行必须是文件里唯一一条且恰在第 3 行（发现 ${statusIdx.length} 条，行 ${statusIdx.map((i) => i + 1).join('/') || '无'}）`);
+    }
+    if (prose.some((line) => /^>\s*状态[：:]/.test(line))) {
+      fail(gate, `${rel}: 退役的 \`> 状态：\` banner——活跃层状态只住第 3 行 \`Status:\`（冻结层不追改）`);
+    }
+    const h2s = prose.filter((line) => line.startsWith('## ')).map((line) => line.trimEnd());
+    if (h2s[0] !== '## Problem') {
+      fail(gate, `${rel}: 首节必须是 \`## Problem\`（当前 ${JSON.stringify(h2s[0] ?? '<无>')}）`);
+    }
+    for (const required of REQUIRED[item.lifecycle] ?? []) {
+      if (!h2s.includes(required)) fail(gate, `${rel}: 缺必需节 \`${required}\``);
+    }
+    if (item.lifecycle === 'implemented') {
+      for (const h2 of h2s.filter((h) => BANNED_IMPLEMENTED.test(h))) {
+        fail(gate, `${rel}: \`${h2}\` 是提案期标题——implemented 只陈述现在是什么（折进 Decision/Consequences/Testing）`);
+      }
+    }
+    const hasSection = h2s.includes('## Alternatives considered');
+    const hasGrandfather = prose.includes(GRANDFATHER);
+    if (hasSection && hasGrandfather) fail(gate, `${rel}: 同时有 \`## Alternatives considered\` 与豁免注释——删掉注释`);
+    if (!hasSection && !hasGrandfather) {
+      fail(gate, `${rel}: 缺 \`## Alternatives considered\`（确实无法从记录重建的历史件，用精确注释 ${GRANDFATHER} 替代）`);
+    }
+    if (hasGrandfather && item.date >= FORMAT_ADOPTED) {
+      fail(gate, `${rel}: 豁免注释只对 ${FORMAT_ADOPTED} 之前的 Note 有效（本篇 ${item.date}）`);
+    }
+  }
+}
+
+// ── note-seal（冻结层封印——对齐 vendor scripts/verify-archived-agent-notes.ts，2026-11-30）──
+// 判据 = `notes/archived/manifest.json` 的 sha256 清单：逐篇复算，**任何字节改动**、缺清单、
+// 清单条目失存（删除/改名）一律红。封印的唯一写入面 = `tools/record/record-archive-seal.mjs --write`
+// （归档动作 = 搬文件 + 插 `Archived:` 行 + 重录一次，之后冻结）。
+// 另查归档元数据：第 3 行 `Status: implemented`、第 4 行 `Archived: YYYY-MM-DD`、合法日历、
+// 不早于文件名日期——这是"何时入层"的唯一记录，也是封印的身份锚。
+{
+  const gate = 'note-seal';
+  const problems = sealProblems(ROOT);
+  if (problems.length === 0) {
+    const { notes } = walkNoteTree(join(ROOT, 'notes'));
+    for (const item of notes) {
       if (item.lifecycle !== NOTE_ARCHIVE) continue;
-      const rel = item.rel;
-      const text = readFileSync(item.abs, 'utf8');
-      const st = statusOf(text, { strict: false });
-      if (!st.ok) { fail(gate, `${rel}: ${st.why}`); continue; }
-      if (st.value !== 'implemented') {
-        fail(gate, `${rel}: 冻结件状态行须为 implemented（位置是 archived，状态不改成 archived）`);
-        continue;
-      }
-      const archiveIdx = st.lines.flatMap((l, i) => (l.startsWith('> 归档：') ? [i] : []));
-      if (archiveIdx.length !== 1) {
-        fail(gate, `${rel}: 归档行必须唯一（> 归档：<YYYY-MM-DD>；发现 ${archiveIdx.length} 条）——何时入层只有这一处记录`);
-        continue;
-      }
-      const ai = archiveIdx[0];
-      if (ai <= st.line || ai > st.line + 3) {
-        fail(gate, `${rel}: 归档行须紧接状态行（三行内；允许空引用行）——当前状态行 ${st.line + 1}、归档行 ${ai + 1}`);
-        continue;
-      }
-      const m = /^> 归档：\s*(\d{4})-(\d{2})-(\d{2})/.exec(st.lines[ai] ?? '');
-      if (!m) { fail(gate, `${rel}: 归档行须以 > 归档：YYYY-MM-DD 开头（理由可附在日期后）`); continue; }
+      const lines = readFileSync(item.abs, 'utf8').split('\n');
+      if ((lines[2] ?? '') !== 'Status: implemented') { problems.push(`${item.rel}: 第 3 行须为 \`Status: implemented\``); continue; }
+      const m = /^Archived:\s*(\d{4})-(\d{2})-(\d{2})/.exec(lines[3] ?? '');
+      if (!m) { problems.push(`${item.rel}: 第 4 行须为 \`Archived: YYYY-MM-DD\``); continue; }
       const [y, mo, d] = [Number(m[1]), Number(m[2]), Number(m[3])];
-      if (!validDate(y, mo, d)) { fail(gate, `${rel}: 归档日期不是合法日历日（${m[1]}-${m[2]}-${m[3]}）`); continue; }
-      const fname = item.rel.split('/').pop() ?? '';
-      const fd = /^(\d{4})-(\d{2})-(\d{2})-/.exec(fname);
-      if (fd) {
-        const [fy, fm, fday] = [Number(fd[1]), Number(fd[2]), Number(fd[3])];
-        if (y < fy || (y === fy && (mo < fm || (mo === fm && d < fday))))
-          fail(gate, `${rel}: 归档日期 ${m[1]}-${m[2]}-${m[3]} 早于文件名日期 ${fname.slice(0, 10)}——归档不能早于主题首提`);
+      const dt = new Date(Date.UTC(y, mo - 1, d));
+      if (dt.getUTCFullYear() !== y || dt.getUTCMonth() !== mo - 1 || dt.getUTCDate() !== d) {
+        problems.push(`${item.rel}: 归档日期不是合法日历日（${m[1]}-${m[2]}-${m[3]}）`); continue;
+      }
+      if (item.date > `${m[1]}-${m[2]}-${m[3]}`) {
+        problems.push(`${item.rel}: 归档日期 ${m[1]}-${m[2]}-${m[3]} 早于文件名日期 ${item.date}——归档不能早于主题首提`);
       }
     }
   }
+  for (const problem of problems) fail(gate, problem);
+  if (problems.length === 0) note(gate, '冻结层封印一致（sha256 清单 + 归档元数据）');
 }
 
 // ── note-status（notes/ 的时态与状态面——2026-09-25 用户诉求落地：

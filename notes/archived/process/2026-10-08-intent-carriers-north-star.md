@@ -1,12 +1,12 @@
-# 意图载体总图页（`09-intake` 等价物）：载体衔接的单一入口
+# Agent Note: 意图载体总图页（`09-intake` 等价物）：载体衔接的单一入口
 
-> 状态：implemented
-> 归档：2026-11-10
+Status: implemented
+Archived: 2026-11-10
 
 出处 = 推敲卡 [2026-10-08-sdlc-reference-absorption](../../../_backlog/_archived/settled_issues/2026-10-08-sdlc-reference-absorption.md)
 （§候选与取舍 第一档 C2 + §逐面 gap 表 B 面）。判断材料全文住卡。
 
-## 决定
+## Decision
 
 新建 [docs/design/60-intent-carriers.md](../../../docs/design/60-intent-carriers.md)，
 并在 [00-index 文档地图](../../../docs/00-index.md) 建行——本仓的意图载体总图。
@@ -36,7 +36,7 @@
 | 载体清单 | 单一 intake 页 | 10 类（含本仓特有的推敲场三件 plans/bugs/reference） |
 | 需求来源 | Issue | 用户直派 + 推敲卡已结双入口 |
 
-## 输掉的方案
+## Alternatives considered
 
 - **把总图写进根 `AGENTS.md`**：根文件是"每轮常驻指令"，受 `doc-budgets` 硬上限（140 行）；
   总图是**按需查阅**的地图，不是每轮在场判据。写进去必然重走"下放 > 压缩 > 升顶"处置序，
@@ -52,7 +52,7 @@
 - **把 `docs/00-index.md` 的 D 号台账当总图**：D 号记的是**已作出的决定**（历史），
   载体总图记的是**意图从哪进、从哪出**（当前结构）——两者是不同事实。
 
-## 实际跑过的验证
+## Verification
 
 - **判据 1（列出全部实际载体，逐个有 owner / 进门 / 出场）**：**人工判据**——与
   `_backlog/README §目录`、`notes/README` 时态表、`ls -d _backlog/*/` 与 `ls -d notes/*/`
@@ -80,7 +80,7 @@
   任务型路由表证据档 = L0，四道文档门禁即其机械面（`md-links`/`md-anchors`/`doc-now-only`/
   `doc-budgets`），均已跑且全绿。
 
-## 环境状态
+## Consequences
 
 - 队列条目毕业：RFC 迁入本目录并改写为事实体；`_backlog/queue.md` 该行删除，
   **▶ 移交"recorded-session 义务标定"**（本轮队列最后一条）。**后续（2026-10-09）**：

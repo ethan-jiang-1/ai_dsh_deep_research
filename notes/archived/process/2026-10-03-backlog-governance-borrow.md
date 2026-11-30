@@ -1,7 +1,7 @@
-# _backlog 治理二轮借鉴（loop_advisor 2026-10-03 版：主干框架 / reference 区 / 暂停池 / 索引对账）
+# Agent Note: _backlog 治理二轮借鉴（loop_advisor 2026-10-03 版：主干框架 / reference 区 / 暂停池 / 索引对账）
 
-> 状态：implemented
-> 归档：2026-10-24
+Status: implemented
+Archived: 2026-10-24
 
 归宿：用户直派（2026-10-03：「治理规矩还是要从 ai_dsh_loop_advisor/_backlog 学习来整理整理
 我们的 _backlog/……尽量借鉴吧，因为整个结构多少都是一样的」）。借鉴源 = `ai_dsh_loop_advisor/
@@ -10,7 +10,7 @@ _backlog` 全树通读（其 README 自记 lineage：trunk 框架 / reference �
 `reference/`、`_done/_suspended_{plans,bugs}/`、`_done/_reference/` 四个新池 +
 plans/bugs README 对齐（措辞见宪章各节）+ plans-liveness 门禁扩展（索引交叉对账）。
 
-## 决定
+## Decision
 
 **采纳五件**（全部按本仓结构改写，非原样照搬）：
 
@@ -42,7 +42,7 @@ notes/proposed + goal 机制）——与本仓 D20/入口链第 3 步冲突，qu
 （"第二个搁置池" / "notes/archived 已覆盖"）均未区分本轮 loop_advisor 细化的语义边界
 （未裁决暂停 vs 已裁决搁置；留存型参考 vs 服务活跃卡的资料），翻案理由逐条入表。
 
-## 输掉的方案
+## Alternatives considered
 
 - **全盘照搬（连"无队列"模型一起）**：否决——queue.md 是入口链第 3 步的 ▶ 唯一指针
   （D20 用户裁决），搬掉 = 推翻规划面单一化；主干框架已按本仓结构改写（queue 留作次序
@@ -61,7 +61,7 @@ notes/proposed + goal 机制）——与本仓 D20/入口链第 3 步冲突，qu
 | L0 | verify 全绿（plans-liveness 扩展后）+ tests 122/0 |
 | 开关两向 | 暂停池/资料区为空池合法态（0 文件无断言）；md-links 覆盖反方向 |
 
-## 环境状态
+## Consequences
 
 - `_backlog/` 新结构 = README（宪章）+ queue.md（次序半区）+ plans/ + bugs/ + reference/
   （活跃三面）+ _done/（closed_plans / suspended_plans / fixed_bugs / suspended_bugs /

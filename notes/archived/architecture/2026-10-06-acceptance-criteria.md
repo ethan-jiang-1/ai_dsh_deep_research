@@ -1,7 +1,7 @@
-# subagent 收活 acceptance_criteria 纪律（DeerFlow 四件套唯一有落点成分）落地
+# Agent Note: subagent 收活 acceptance_criteria 纪律（DeerFlow 四件套唯一有落点成分）落地
 
-> 状态：implemented
-> 归档：2026-11-10
+Status: implemented
+Archived: 2026-11-10
 
 出处 = [_done/_closed_plans/2026-10-06-oss-dr-lessons.md](../../../_backlog/_archived/settled_issues/2026-10-06-oss-dr-lessons.md)
 （用户 ongoing goal 2026-10-06 点名提前激活，A2 毕业后同 goal 顺带推进）；下钻依据 =
@@ -9,7 +9,7 @@
 （DeerFlow 5 PR 逐个下钻：acceptance_criteria = 父侧 1,396 行纯函数零 LLM 核查 + UNVERIFIED
 永不静默放行）。
 
-## 决定
+## Decision
 
 收活侧纪律显式化，两处同 diff（纪律级，不立机械门）：
 
@@ -26,7 +26,7 @@
 词汇取自 DeerFlow（checked/holds/UNVERIFIED 分层、禁用 verified/passed 的诚实口径——本仓
 采纳第三态与"判不了要说明"两点）。
 
-## 输掉的方案
+## Alternatives considered
 
 - **机械门禁判收活**：委派判据是每任务动态的散文清单，机械判 = 会漂移的假牙齿（同 A2
   取舍）；bundle 级机械面已有 node-gate/evidence-audit 把守，委派级留纪律；
@@ -36,7 +36,7 @@
 - **只改 NODES 不改 skill**：收活的执行者是 lead，skill 才是开工时读的操作文本——合同与
   操作面分离会让纪律停在纸面。
 
-## 验证
+## Verification
 
 - `pnpm verify` 全绿（含 pack-workspace-fresh 种子重同步对账）；
 - **真模型档**：`l4-lite-smoke` ALL PASS（四角色 assistant 响应 + scout web_search 工具

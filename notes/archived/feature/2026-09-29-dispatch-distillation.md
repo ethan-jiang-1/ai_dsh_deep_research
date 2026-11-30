@@ -1,10 +1,11 @@
-# 判型模式库 v1 与增长机制（dispatch-distillation）
+# Agent Note: 判型模式库 v1 与增长机制（dispatch-distillation）
 
-> 状态：implemented
-> 归档：2026-11-10
+Status: implemented
+Archived: 2026-11-10
+
 > 源卡：[2026-09-29-dispatch-distillation](../../../_backlog/_archived/settled_issues/2026-09-29-dispatch-distillation.md)（2026-09-29 立卡→当日毕业，用户三轮定调：强模型思考直接沉淀、典型场景起步、增长机制是命门、漏的靠模型能力兜底）；外部调研过程稿 = `research-workspace/drafts/self-growing-pattern-library-research.md` 与 `research-workspace/drafts/2026-09-29-hitl1-intake-routing-survey.md`（已随本变更入库如同目录先例，一手来源核实、URL 内联可复核）
 
-## 决定
+## Decision
 
 - **两层结构**：判型知识住模式库 `research-workspace/question-patterns.md`（首批 8 条、
   六段固定骨架〔识别特征/思考路径/分派结论/陷阱/困惑信号/澄清问法〕；种子 = 三分法
@@ -27,7 +28,7 @@
   （What-If/Alternative Futures）不预载——无语料复现无真实成本，过不了自家晋升门槛，
   留给增长协议自然长出。
 
-## 输掉的方案
+## Alternatives considered
 
 - **A/B 对照前置采证**（前版方案，44 次判定 diff 实验）——被方向重塑取代：直接蒸馏 +
   后置验效果更直接；
@@ -39,14 +40,14 @@
 - **收割起脚本/门禁**——起薄：guides/61 一行 inline grep，变重再升格；
 - **Gemini 计划审阅式澄清**——违反两点交互纪律，不采纳。
 
-## 实际跑过的验证
+## Verification
 
 - `pnpm verify` 全绿（种子对账 pack-workspace-fresh、手册预算压缩至 120 行内、链接/锚点/
   台账全过）——初版落地与调研折入各跑一轮；
 - `l4-lite-smoke` 真模型档 **ALL PASS ×2**（四角色真挂载 + 真模型响应 + scout 真实
   web_search 调用）——模型可见面变更（skill + persona）的证据义务，两轮各验一次。
 
-## 环境状态
+## Consequences
 
 - 模型可见面变更两处已过真模型档；库/手册/guides 属按需读面；
 - 实战检验场 = 后续真 run：journal 判型落痕开始记效用账，首个未命中候选按晋升门槛走

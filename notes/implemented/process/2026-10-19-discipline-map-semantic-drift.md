@@ -1,11 +1,12 @@
-# discipline-map 语义漂移：9 行裁决 + 三态值域机检 + 两笔遗留的归宿
+# Agent Note: discipline-map 语义漂移：9 行裁决 + 三态值域机检 + 两笔遗留的归宿
 
-> 状态：implemented
+Status: implemented
 
-归宿：`docs/discipline-map.md` 全表语义重校（9 行）→ 新增 L0 门禁 `discipline-state-vocab`；
-两笔遗留（`owns` 截断、语料基线漂移）各有明确归宿。卡 = [_backlog/_archived/settled_issues/2026-10-19-discipline-map-semantic-drift.md](../../../_backlog/_archived/settled_issues/2026-10-19-discipline-map-semantic-drift.md)。
+## Problem
 
-## 决定
+`docs/discipline-map.md` 表头明写「每行三态」，但实测状态列出现值域外写法（`已具备`、`前两件已具备`）——`已具备` 暗示无需重校，`带证据适配` 要求每次换 pin 重验，写成前者等于悄悄给该行签免检，而本表价值恰恰是「换 pin 后逐行重校」。表内还有 9 行归类/措辞失真、46 条 `owns` 被硬截断在 139–140 字符、语料自报基线与本仓 pin 不一致三笔遗留。既有的 `discipline-na-trigger` 只管「不适用」行的触发条件，管不到值域越界；若不补 `discipline-state-vocab` 与逐行重校，免检会继续静默发生，而丢掉的原文也无法凭空补回。
+
+## Decision
 
 ### 1. 9 行失真：只有一条值得补门禁，但不是卡上猜的那条
 
@@ -51,7 +52,7 @@
 "语义修正"范围。重议条件入 `triggers.md`：① 下次 pin bump 时必须重跑；② 出现「语料结论与本仓现状
 冲突」的实例时立即重跑。
 
-## 输掉的方案
+## Alternatives considered
 
 - **给源 3 #3 补"禁 commit id"门禁**：会误伤 Note 里合法的历史记述（"commit abc123 修了 X"），
   而窄化到"只禁指针式引用"需要判语境——假门禁不如无门禁。
@@ -76,3 +77,15 @@
 防空语料案例首版（改表头）在门禁**部分破损时仍然绿**，因为两道守卫同时成立，案例无法归因。
 发现方式不是看它绿，而是**主动把门禁改坏看它会不会咬人**。这条已写进 `gates-cases.mjs` 该函数的
 注释，防止后人重新踩。
+
+## Related
+
+归宿：`docs/discipline-map.md` 全表语义重校（9 行）→ 新增 L0 门禁 `discipline-state-vocab`；
+两笔遗留（`owns` 截断、语料基线漂移）各有明确归宿。卡 = [_backlog/_archived/settled_issues/2026-10-19-discipline-map-semantic-drift.md](../../../_backlog/_archived/settled_issues/2026-10-19-discipline-map-semantic-drift.md)。
+
+## Consequences
+
+- **代价 = 门禁判据要按表头定位而不是按列序**：本文档并存 10 张三列状态表与 2 张两列处置表（`| vendor 文件/目录 | 本仓处置 |`），后者第二列出现「已具备」属正常记述，首版按固定列序判会把处置表误红；换来的是 `discipline-state-vocab` 首次运行即抓出 2 行 `已具备`（`证据匹配面`、`六误区清单`），`gates.e2e` 49 个注入案例均被点名报红。
+- **代价 = `owns` 的丢失被如实登记而不是补回**：46 条加 `ownsTruncated: true` + 顶部 `_ownsTruncation` 说明「措辞一律读 `vendor/dsh/<source>` 原文」，已丢的原文随此不可逆；换来的是不收窄也不放宽字段长度——放宽只保今后、救不回已丢的，而自由文本无论如何仍会随上游漂。
+- **代价 = 语料基线漂移本轮不重跑**：`_digested/test-strategy/` 自报 `639ed01539` 与本仓 pin `687f282e86` 不一致，如实登记进 `triggers.md`；换来的是本卡 diff 的审阅面不被独立工作量（重读两个 commit 之间的 upstream 差异）撑爆，重议条件是下次 pin bump 或出现「语料结论与本仓现状冲突」的实例。
+- **残留风险**：`gates.e2e` 的防空语料案例首版（改表头）在门禁部分破损时仍然绿，因为两道守卫同时成立、案例分不清归因；改成「清空 75% 状态列」后归因才唯一，这条教训只落在 `gates-cases.mjs` 的注释里，靠人读。

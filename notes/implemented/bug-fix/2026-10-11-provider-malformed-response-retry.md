@@ -1,12 +1,12 @@
-# 上游流畸形事件并入有界重试（`MALFORMED_RESPONSE`）
+# Agent Note: 上游流畸形事件并入有界重试（`MALFORMED_RESPONSE`）
 
-> 状态：implemented
+Status: implemented
 
-> 历史注记（2026-10-30）：2026-10-13 复盘把根因改判为上游 CDN/链路（Brotli 丢响应头），
-> BUG-022 已归档；本重试配置保留为第二道缓解。见
-> [事故复盘快照](../../archived/bug-fix/2026-10-13-llm-stream-malformed-storm.md)。
+## Problem
 
-## 决定
+`llm-retry` 的 `normal` 模式只重试 `retryPolicy.retryableCodes` 里的码，出厂集是 `[EMPTY_RESPONSE, RATE_LIMIT, SERVER, TIMEOUT, TRANSPORT]`——`MALFORMED_RESPONSE` 不在内，于是上游一次畸形流事件就终结整个回合、不重试。要缓解的不是单次失败而是 run 停摆：一轮回合被终结 → lead 不动 → 一个 wave 的产出可能全废（实测队员集体失效、evidence 5 卡在盘而 findings 未写）。实测 3 天内 `TRANSPORT` 终局 2 次 vs `MALFORMED_RESPONSE` 终局 44 次，与机制一致。若不把该码并入有界重试，「一次畸形 = 一次停摆」就会持续复现，而改 vendor 触只读铁律、写进用户设置又只是每用户旋钮而非本包的运行要求。
+
+## Decision
 
 在 pack 的 bundle 层（`packages/deep-research-pack/cordis.patch.yml`）**按 id 替换** base 的
 `llm-deepseek` 行，把 `MALFORMED_RESPONSE` 并入 `retryPolicy.retryableCodes`（`mode: normal`、
@@ -31,7 +31,7 @@
   `peerDependencies`（`row-deps` 门禁），平白扩大兼容面。
 - **不占模型可见面**：改的是 host 侧 provider 配置，persona/preset/skill 一律不动（无 fixture 影响）。
 
-## 输掉的方案
+## Alternatives considered
 
 - **改 vendor**：只读铁律（`vendor-pin`/`vendor-clean` 把守），且上游 seam 随换 tag 重估——修在那里会被覆盖。
 - **`mode: always`（无界重试）**：上游持续畸形时会把"故障"变成"卡死"；有界重试的失败信息更值钱
@@ -44,7 +44,7 @@
 - **顺带把 `EMPTY_RESPONSE` 之外的码也全量重试**：越界的重试会掩盖真实故障类别（如鉴权、请求非法），
   只并这一个已实测的畸形码。
 
-## 实际跑过的验证
+## Verification
 
 - **组合正证据（最强的一条）**：
   `dsh --profile web --patch dev/research.overlay.yml --dump-config` → 组合树里 `llm-deepseek` 行带
@@ -61,3 +61,16 @@
 
 判据与分母 = [BUG-022](../../../_backlog/_archived/fixed_bugs/BUG-022-provider-stream-malformed-turn-kill.md)（活卡，复发时由
 `scripts/run-ops/provider-error-stats.mjs` 重算）。
+
+## Related
+
+> 历史注记（2026-10-30）：2026-10-13 复盘把根因改判为上游 CDN/链路（Brotli 丢响应头），
+> BUG-022 已归档；本重试配置保留为第二道缓解。见
+> [事故复盘快照](../../archived/bug-fix/2026-10-13-llm-stream-malformed-storm.md)。
+
+## Consequences
+
+- **代价 = 重试只能做本地缓解**：按 id 替换 base 的 `llm-deepseek` 行（`mode: normal`、`maxRetries: 5`，退避参数不写 = 出厂 500ms→10s、jitter 0.1），不写 `name` 字段以免把 provider 包拉进 `peerDependencies`、平白扩大兼容面；换来的是不改 vendor、不动 persona/preset/skill（无 fixture 影响），`dump-config` 可验该码已在组合树且 `name` 未变（命中既有行替换，非误建新行）。
+- **代价 = 失败要等六次尝试**：出厂集 `[EMPTY_RESPONSE, RATE_LIMIT, SERVER, TIMEOUT, TRANSPORT]` 里没有 `MALFORMED_RESPONSE`，并入后「一次畸形 = 一次停摆」变成「一次畸形 = 最多六次尝试」；换来的是 run 不再因一次畸形流事件停摆（实测 3 天内该码终局 44 次 vs `TRANSPORT` 2 次），且重试尽仍畸形是明确的病征而不是沉默。
+- **代价 = 只并这一个码**：不用 `mode: always`、不并 `EMPTY_RESPONSE` 之外的其他码，因为无界重试会把「故障」变成「卡死」、越界重试会掩盖鉴权与请求非法等真实故障类别；换来的是有界重试的失败信息仍然值钱，`maxRetries` 也不靠堆次数赌成功率。
+- **残留风险**：没有现场证据证明畸形流真的被重试——可证的到此为止（重试判据 = vendor 源码 + 策略已进组合）；改动随下一次通道启动生效，本次未重启通道，线上通道仍是旧组合；根因（2026-10-13 复盘改判的上游 CDN/链路）仍在上游。

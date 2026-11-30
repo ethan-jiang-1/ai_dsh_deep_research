@@ -1,11 +1,12 @@
-# 缺陷积压修复（BUG-320…350 中的 20 张活跃卡）
+# Agent Note: 缺陷积压修复（BUG-320…350 中的 20 张活跃卡）
 
-> 状态：implemented
->
-> 批索引与决定账 = [修复程序卡](../../../_backlog/_archived/settled_issues/2026-11-21-bug-stack-repair-program.md)。
-> 本 Note 只记决定理由、输掉的方案、实际验证与未证边界；逐卡证据在卡内 `json fix-evidence`。
+Status: implemented
 
-## 决定
+## Problem
+
+缺陷积压的原状态是：旧形状与 canonical 形状并存，门禁在六批（260→350）里反复放宽判据却没有收敛——每轮只是追认另一种写法，旧 `claims.json`、`readiness.json`、一行式 findings 与手写回执继续被接受。于是「一份产物」有多个真相：模型可见样例与 parser 判据不同源，裁决既能住 `claims.json` 也能住 `verdicts-rN.json`，剩余工作的 owner/next 靠手写而不从节点表与 `deps` 派生。若继续按 BUG 号逐张修，会先撞上 11 张已被取代的幽灵卡；若为了转绿手改两场旧 bundle，就是改证据迁就门禁。本决定只认 canonical 形状、不为旧产物加 second reader，并让每卡都有自己的红证。
+
+## Decision
 
 1. **不做旧产物兼容（用户 2026-11-21 裁定）**：判据只认 canonical 形状；旧 `claims.json`/`readiness.json`/
    一行式 findings/手写回执/旧 plan 剩余工作一律按非法处理，不为它们放宽门或加 second reader。
@@ -29,7 +30,7 @@
 6. **红先绿后 + 每卡一案**：每卡同边界红证（注入回归/回退旧实现实跑 exit 1）+ 绿证 + 永久 guard；
    共享守卫不替代单卡证据，卡内 `fix-evidence` 的 `exit` 为 oracle。
 
-## 输掉的方案
+## Alternatives considered
 
 - **双轨/兼容（v1 计划的推荐）**：让门禁同时接受旧形状。输在：过去六批（260→350）反复放宽判据没有收敛，
   每轮只是追认另一种写法；且旧形状本身与模板/技能不一致，保留它们等于保留"第二真相"。
@@ -41,7 +42,7 @@
 - **为 348 直接加静默告警（只看 quietMs）**：正常长回合误报；必须叠加"最后一回合有错误"。
 - **345 接受 install-only 回执**：lead 手写机器事实就是根因；收紧到工具形状，旧形状保持未见证。
 
-## 实际跑过的验证
+## Verification
 
 - 批次收口：`pnpm verify` 全绿；`pnpm test` **1457 spec + 266 checks 全绿（零 skip）**；`pnpm typecheck` 与 `pnpm build` 全绿。
 - 真进程：`node checks/smoke/channel-start.e2e.mjs` **13 项全绿**（含 `ps unreadable` 与继承管道保锁负控）；
@@ -147,3 +148,17 @@
   回退可见一次补齐；八卡证据与决定 = [观察面工件真实性 Note](./2026-11-22-observation-artifact-truth.md)。
 - 同一观察面第三次复发后的流程修正：G19 读取点收口（源级零裸 `view.read`）、G20「先闭合清单与
   机械入口，再做卡片修复」；浏览器九场景入口 = `checks/smoke/cockpit-artifact-truth.entry.mjs`。
+
+## Related
+
+>
+> 批索引与决定账 = [修复程序卡](../../../_backlog/_archived/settled_issues/2026-11-21-bug-stack-repair-program.md)。
+> 本 Note 只记决定理由、输掉的方案、实际验证与未证边界；逐卡证据在卡内 `json fix-evidence`。
+
+## Consequences
+
+- **代价 = 两场旧 run 被降级**：`drt_pg-latest-stable` 与 `drt_sodium-ion-bess` 在新判据下保持红，`readiness/claims/findings/plan` 不迁移，只作修复前诊断夹具。
+- **代价 = 11 张卡迁暂停池、不为它们制造修复证据**：8 张被新启动所有权取代、2 张实现已入树而最终反控未跑、1 张为获批合同取向，另有 330 已由 BUG-313 修复。
+- **所得 = 一份产物一份正本**：parser/schema 判据、模型可见样例与 `contract-fixture` 测试三者同源，裁决只住 `verdicts-rN.json`，剩余工作的 owner/next 从节点表与 `deps` 派生；每卡有同边界红证 + 绿证 + 永久 guard。
+- **所得 = 流程门先咬自己的批次**：`backlog-liveness` 新增「`修复就绪` 必须带同边界可复现命令，或 `复现状态：未复现` + 读法协议」，先在本批 6 张空复现薄卡上取红，再落绿。
+- **残余不在此复述**：新 canonical 的模型遵守只有下一次自然 P5 run 能证明、348 的横幅在打开会话时曾不可达（351）、345 窗口残差与旧 run B 的卡外红不为它们放宽门——见 §残余与未证边界。

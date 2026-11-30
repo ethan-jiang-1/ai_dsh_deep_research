@@ -1,7 +1,7 @@
-# 事故复盘：五轮探索 79 张 BUG 与缺失的类级守卫
+# Agent Note: 事故复盘：五轮探索 79 张 BUG 与缺失的类级守卫
 
-> 状态：implemented
-> 归档：2026-11-13
+Status: implemented
+Archived: 2026-11-13
 
 ## 现象
 

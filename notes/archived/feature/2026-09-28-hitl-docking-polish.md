@@ -1,13 +1,12 @@
-# HITL 停靠点打磨首棒——拍板记账与交付序列（pipeline-polish 面⑤）
+# Agent Note: HITL 停靠点打磨首棒——拍板记账与交付序列（pipeline-polish 面⑤）
 
-> 状态：implemented
->
-> 归档：2026-10-10（notes-stocktake 边界个案 A 裁定：操作内容已由 docs/guides/61 §0 开跑全文承接〔2026-10-08 体检核实〕，残余出处指针按 archived-note-pointer 登记制显式化——裁定记录 = `notes/archived/2026-10-10-archive-review-surface.md`）
+Status: implemented
+Archived: 2026-10-10
 
 出处：[pipeline-polish 卡](../../../_backlog/_archived/settled_issues/2026-09-28-pipeline-polish.md) 2026-10-03 基座
 适配复查后面⑤首棒（主序 ⑤→②→③→④ 第一棒，2026-10-03 用户拍板开工）。
 
-## 决定
+## Decision
 
 1. **lead persona「审阅（HITL2）」行**补**拍板即回写记账**：用户拍板后（无论哪支）第一动作 =
    拍板行追加进 question.md 的 Decisions 节（append-only、最新在上，写明拍板内容与版本
@@ -23,7 +22,7 @@
 5. **hitl2-scope-round 试点预案不入模型可见面**：触发条件未发生（搁置池行照旧），预案正本
    留 [_done 卡](../../../_backlog/_archived/settled_issues/2026-09-28-hitl2-scope-round.md)。
 
-## 输掉的方案
+## Alternatives considered
 
 - **只靠 node-gate 门③事后抓红**（原状）：已实证能抓（G8 #③）但每次走操作侧补齐——把关
   成本落在操作侧而非判据进模型，救场计数下不去；
@@ -31,7 +30,7 @@
 - **脚本代 lead 补拍板行**：伪造记账源头，违反 model-visible ⟺ logged 与"完成只认文件事实"
   ——记账必须出自 lead 本手。
 
-## 验证
+## Verification
 
 - **L0**：verify 34 门全绿 + tests 122/0（判据未变，无测试翻新面）。
 - **L1**：preset-smoke 四角色真挂载 ALL PASS（keyless，skills 硬隔离断言随跑）。

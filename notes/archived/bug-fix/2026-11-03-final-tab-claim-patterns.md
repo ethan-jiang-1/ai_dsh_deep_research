@@ -1,9 +1,9 @@
-# 终稿页签认领 glob 修复：basename 匹配 + canOpen 收窄
+# Agent Note: 终稿页签认领 glob 修复：basename 匹配 + canOpen 收窄
 
-> 状态：implemented
-> 归档：2026-11-10
+Status: implemented
+Archived: 2026-11-10
 
-## 决定
+## Decision
 
 - **「终稿」页签的认领 pattern 只写 basename**：`final.md` / `v*.md` / `readable*.md`；
   精确性全部由 `canOpen: isFinalAddress`（终稿族：根 / `archive/` / `_abandoned/` + `final/vN` +
@@ -13,7 +13,7 @@
   `picomatch(..., { basename: true })` 编译——它拿地址 basename 去匹配，带分隔符的 glob
   永不命中。
 
-## 输掉的方案
+## Alternatives considered
 
 - **保留 `**/final/v*.md` / `final/v*.md` 等带分隔符写法**：vendor 按 basename 编译，`/` 在
   basename 里不存在，静默永不命中；不是"更宽的匹配"，是零匹配。
@@ -24,7 +24,7 @@
   没有 pattern 就不进候选，canOpen 不会被调用。
 - **让 vendor 改 basename 语义**：vendor 是 pinned submodule，机制权威；本包按它的合同写。
 
-## 实际跑过的验证
+## Verification
 
 - **红**（修前，rebuilt client）：`client-load-smoke` 5 FAILURE——交付门点开页签标题是 `v1.md`
   （tabs 含 `v1.md` 不含 `终稿`）、终稿页脚折叠块/版本切换/静音条/滚动口全缺。debug 行证明

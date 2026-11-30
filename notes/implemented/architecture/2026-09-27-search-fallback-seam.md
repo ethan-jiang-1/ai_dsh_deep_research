@@ -1,17 +1,12 @@
-# 搜索降级在 pack 层不可行：web seam 是单 provider 语义（vendor 设计如此）
+# Agent Note: 搜索降级在 pack 层不可行：web seam 是单 provider 语义（vendor 设计如此）
 
-> 状态：implemented
+Status: implemented
 
-> 2026-10-27 更新：**fetch** 侧已由本包自己的 provider 实现（本地失败 → DeepSeek Fetch API；
-> [D31 Note](./2026-10-27-fetch-fallback-provider.md)）。本文对 **search** 的结论不变：seam 仍是
-> 单 provider 语义、无隐藏优先级链；搜索不做降级链。
+## Problem
 
-来源：两场 run（第五/七）命中 web_search 上游间歇故障（scout 4 调 0 成、lead 3 调 1 成），agent
-降级为直接 `web_fetch` 打已知域名并显式披露盲区——run 仍完成。用户宪章第 2 条"借鉴成熟 DSH 插件"
-的第一个实战对象即生态里做多引擎路由的 `dsh-web-search-pro`（70★）。本 Note 记录 seam 探查结论：
-**pack 层做不了搜索降级链，这是 vendor 的有意设计**；替代路径有两条（换 provider / 靠 agent 韧性）。
+两场 run（第五/七）命中 web_search 上游间歇故障：scout 4 调 0 成、lead 3 调 1 成，agent 只能降级为直接 `web_fetch` 打已知域名并显式披露盲区。此前设想的搜索降级链在 pack 层并不可行：vendor 的 web 服务是单 provider 语义，`available()` 判的是可用性不是健康度，配置多个 provider 也不会让坏端点自动让位。若不把这条 seam 事实记下来，下一次仍会有人试图在包内写多引擎回退，绕过 vendor 明文拒绝的隐藏优先级链。
 
-## 决定
+## Decision
 
 **不在 pack 层实现搜索降级/多引擎回退。** seam 事实（vendor `dsh-v0.1.7-rc.2`）：
 
@@ -31,7 +26,7 @@
    当时只记 D18）：**写一个自定义 provider 插件（TS 代码）会破坏 pack 形态**——该形式论证已被
    D31 的有界例外部分推翻；**search 侧结论不变**：不做多引擎回退，seam 仍是单 provider 语义。
 
-## 输掉的方案
+## Alternatives considered
 
 - **pack 内实现多引擎回退 provider**：否决——需要 pack 携带可执行 TS 代码，破坏"配置为主 +
   D18 例外（当时唯一；D31 后为两处）"的包形态；且 vendor 明文拒绝隐藏优先级链，绕过它等于在别人体系里埋暗行为。
@@ -41,7 +36,7 @@
   一个 API key 即可换源；但那是"换引擎"不是"降级"（失去 DeepSeek 集成），且引入新凭据依赖，
   须用户拍板，本仓不擅自换。
 
-## 验证
+## Verification
 
 - vendor 源码核对：`packages/web/web/src/index.ts`（WebRuntimeConfig + 选择语义注释）、
   `packages/bundle/base/cordis.patch.yml` L473–489（web 服务与三 provider 行）、
@@ -49,8 +44,19 @@
 - 实跑证据：第五/七场 run 的 scout/lead 会话日志（web_search 失败形态 = 执行期结构化错误；
   agent 降级 = 直接 web_fetch + 显式披露，两场 run 均带残完成）。
 
-## 环境状态
+## Consequences
 
 - 两场故障为上游 DeepSeek 检索端点间歇性返回非 JSON 正文（时间窗内 agent 重试 5+ 次全败），
   非仓内缺陷；l4-lite 冒烟在邻近时间窗内 web_search 通过。
 - 若用户未来想换引擎：注册行 + `$EXA_API_KEY`（或 `$PERPLEXITY_API_KEY`）即可，属运营动作。
+
+## Related
+
+> 2026-10-27 更新：**fetch** 侧已由本包自己的 provider 实现（本地失败 → DeepSeek Fetch API；
+> [D31 Note](./2026-10-27-fetch-fallback-provider.md)）。本文对 **search** 的结论不变：seam 仍是
+> 单 provider 语义、无隐藏优先级链；搜索不做降级链。
+
+来源：两场 run（第五/七）命中 web_search 上游间歇故障（scout 4 调 0 成、lead 3 调 1 成），agent
+降级为直接 `web_fetch` 打已知域名并显式披露盲区——run 仍完成。用户宪章第 2 条"借鉴成熟 DSH 插件"
+的第一个实战对象即生态里做多引擎路由的 `dsh-web-search-pro`（70★）。本 Note 记录 seam 探查结论：
+**pack 层做不了搜索降级链，这是 vendor 的有意设计**；替代路径有两条（换 provider / 靠 agent 韧性）。

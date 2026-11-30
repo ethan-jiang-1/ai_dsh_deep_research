@@ -1,11 +1,16 @@
-# workflow 工具在研究管道的采纳（否决）
+# Agent Note: workflow 工具在研究管道的采纳（否决）
 
-> 状态：rejected
+Status: rejected — 内核为角色协作而非管道编排，one-shot 裸子代理倒转通道分层且 HITL 结构性无落点
 
-归宿：本 Note 拥有否决理由与重启条件；采纳目录扫描见 [plugin-shelf-adoption](../../archived/feature/2026-09-30-plugin-shelf-adoption.md)；调研全文 = 辨析子代理报告
-（2026-09-30，vendor `dsh-v0.2.0-rc.2` 源码逐行核对），本 Note 存蒸馏结论与重启条件。
+## Problem
 
-## 决定
+方法论内核是角色协作不是管道编排（design/20 §0 用户定案「多角色 + agent team」，design/30 §2 把 codex 的确定性管道面整体弃用）。`workflow` 的 `agent()` 走 `subagents.start` one-shot 裸子代理（选项无 preset/persona），正是 D3 划给「单点快捷查证」、D16 被 agent-team-profile 层机械强制 one-shot 的载体；用它跑主通道等于倒转通道分层。前台运行还原子占死父回合，HITL1/HITL2 这两个方法论明文「原生」的停点在 workflow 里结构性无落点；归档 run 里的高价值行为（动态拆编制、critic 四～五轮对抗并撤回自身判定、跨天 owner 回执、append-only 血统）workflow 都表达不了。若采纳，工具自述的「仅当用户显式要求 workflow 或大规模多代理编排时使用」也会被写进 preset 常规研究流。
+
+## Proposal
+
+在研究管道（含 rerun 环节）采纳 `workflow`（tool-workflow / workflow-ptc），用确定性管道编排替代 scout→analyst→critic→lead 的角色协作。
+
+## Decision
 
 **否决在研究管道（含 rerun 环节）采纳 `workflow`（tool-workflow / workflow-ptc）。** 依据三层：
 
@@ -28,7 +33,7 @@
 工具自带的使用纪律也独立支持否决：其 system prompt 指南明文"仅当用户显式要求 workflow
 或大规模多代理编排时使用"（tool-workflow README）——写进 preset 常规研究流违反工具自述。
 
-## 输掉的方案
+## Alternatives considered
 
 - **窄用（rerun 固定循环）**：否决——rerun 入口是判断（HITL2 拍板 + lead 的 gap 四态），
   补搜内容全是现场判断；固定循环表达不了。
@@ -55,3 +60,8 @@
 
 附带事实：`workflow` 三包不在本仓 pack 的 bundle/preset 任何行中，本否决不产生行变更；
 语义上更近"固定新代理循环"的 `tool-ralph` 出厂默认禁用，同样不在采纳面。
+
+## Related
+
+归宿：本 Note 拥有否决理由与重启条件；采纳目录扫描见 [plugin-shelf-adoption](../../archived/feature/2026-09-30-plugin-shelf-adoption.md)；调研全文 = 辨析子代理报告
+（2026-09-30，vendor `dsh-v0.2.0-rc.2` 源码逐行核对），本 Note 存蒸馏结论与重启条件。

@@ -1,8 +1,7 @@
-# RFC：M2 口径纪律——"数据至上"的通用化（analyst/critic/证据契约增补）
+# Agent Note: RFC：M2 口径纪律——"数据至上"的通用化（analyst/critic/证据契约增补）
 
-> 状态：implemented
->
-> 归档：2026-10-20（M2 口径纪律已落入研究手册与角色 skills；本 Note 为当时 RFC 依据，无未来决策价值）
+Status: implemented
+Archived: 2026-10-20
 
 2026-09-24 · 归宿：roadmap ▶「首个完整研究 run」 依据：源头仓亲读实证——真实 run 的 rerun 修订记录反复出现且被用户明示的原则： "数据至上（真正用数据证明，不靠纸面规格）"、每条性能数据必带口径标签（模型版本/ 精度/并发/上下文/卡数/来源 URL）、**单源链要破**（A 档也要同口径第二源）、挖不到的 如实写"换渠道再攻未果"并收窄结论、dead holes 显式不投。
 
@@ -11,7 +10,7 @@
 第 ② 件（落地序见 roadmap 队列行）：与 plan-shape 无相互依赖（不同文件面：本件动
 skill ×2 + evidence 模板 + 手册证据契约节），排在其后只为评审连续性。
 
-## 问题
+## Problem
 
 上述纪律在源头是**领域特定的措辞**（芯片性能），但模式通用：**关键事实类结论的质量
 = 数据口径完整性 × 来源独立性**。我们的现有载体（A–D 分级、≥2 独立来源交叉验证、
@@ -35,7 +34,7 @@ skill ×2 + evidence 模板 + 手册证据契约节），排在其后只为评�
    - 单源关键数字未标"单源——待破"→ MAJOR。
 4. **手册证据契约节补一句**：口径要求是所有角色可判的最小契约（与 frontmatter 同级）。
 
-## 输掉的方案
+## Alternatives considered
 
 - **frontmatter 加 caliber 字段并机械断言**：否——独立成篇迁
   [rejected/2026-09-24-frontmatter-caliber-gate](../../rejected/process/2026-09-24-frontmatter-caliber-gate.md)

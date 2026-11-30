@@ -1,10 +1,12 @@
-# 判据不猜，投影不编
+# Agent Note: 判据不猜，投影不编
 
-> 状态：implemented
-> 关联：[D51](../../../docs/decisions.md#d51)；合同 = [evaluation §判据形状](../../../docs/testing.md#verdict-shape)；
-> 迁移清单与顺序 = [判据形状迁移](../../../_backlog/_archived/settled_issues/2026-11-13-verdict-shape-migration.md)
+Status: implemented
 
-## 决定
+## Problem
+
+机器判据此前的对象是自然语言，而输入空间由模型每次生成：readiness 终局判定走了 046 → 074 → 141 → 150，HITL2 拍板行走了 075 → 140 → 144/146 → 149 → 156，每轮都是扩关键词表或加窄正则，下一句自然措辞再开一张卡。实测双向都漏——代理记账行 `HITL2 交付审阅 代理模拟：待用户点头` 被当成拍板（fail-open），用户真拍板「行」/`LGTM` 反而被判 false（误杀），裸 `本轮 readiness: PASS` 单独一行会被语境关键词路由采纳。同一函数里还挂着三套互不一致的 pending 正则，正是双份事实漂移的形态。若不改判「存在互斥候选或无法唯一判定即给红」，这条词表路线没有收敛点。
+
+## Decision
 
 机器判据（门禁、审计、交付决定）不得用关键词表或装饰启发式在多种读法里挑一个「最像的」。存在互斥候选、
 或无法唯一判定，判据给红，并给出可执行的改法；投影层（驾驶舱、仪表盘、回放）读不出，显式写
@@ -39,7 +41,7 @@ BUG-150 的卡自己写明：「词表路线必然漏同义措辞」。
 「歧义按 fail-loud 处理，不静默猜」，此后不再复发（[Protocol 审计的单一正本](../bug-fix/2026-11-11-protocol-audit-presence-and-depth-codec.md)）。
 逐实例补词表止不住，抽共用件 + 歧义即红止得住。
 
-## 输掉的方案
+## Alternatives considered
 
 - **继续扩词表**：修得快、假红少，但没有收敛点；每轮都要再买一次同样的债。
 - **只补例子测试**：红先只证「这一个例子」，测试集会持续变厚而类不关。
@@ -49,7 +51,7 @@ BUG-150 的卡自己写明：「词表路线必然漏同义措辞」。
   永久养在判据里。
 - **造一条 grep 门禁禁止关键词表**：可判的是行为，不是措辞；grep 不出「有没有在猜」，造出来是假门禁。
 
-## 实际跑过的验证
+## Verification
 
 - **readiness 三态（改前探针）**（`terminalVerdictLine`，tsx 直跑）：同行旧引用 + 随后裸写 FAIL → FAIL（074/150 形态已过）；
   `本轮 readiness: PASS；本轮 readiness: FAIL` → `null`（互斥已 fail-closed）；`本轮 readiness: PASS` 单独一行
@@ -103,9 +105,14 @@ BUG-150 的卡自己写明：「词表路线必然漏同义措辞」。
 
 结论：交付判定路径上没有「在多种读法里挑一个」的残留；剩余容忍项都落在闭集字段、旧形态回退或投影层。
 
-## 环境状态
+## Consequences
 
 本 Note 只承载决定与证据。两张迁移卡均已归档（[I](../../../_backlog/_archived/settled_issues/2026-11-13-verdict-shape-migration.md) ·
 [II](../../../_backlog/_archived/settled_issues/2026-11-13-prose-surfaces-migration.md)）；机械把守 = `tests/contracts/`
 的不变量测试 + 面级测试，不另立文档。已知残余：驾驶舱状态页的 readiness 显示仍读 review.md（投影层，
 不是交付判据；门禁读声明件）。
+
+## Related
+
+> 关联：[D51](../../../docs/decisions.md#d51)；合同 = [evaluation §判据形状](../../../docs/testing.md#verdict-shape)；
+> 迁移清单与顺序 = [判据形状迁移](../../../_backlog/_archived/settled_issues/2026-11-13-verdict-shape-migration.md)

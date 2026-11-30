@@ -1,8 +1,12 @@
-# 命名空间搬家残差修复（批 G：BUG-209…218）
+# Agent Note: 命名空间搬家残差修复（批 G：BUG-209…218）
 
-> 状态：implemented
+Status: implemented
 
-## 决定
+## Problem
+
+命名空间搬家之后留下的残差不是几个路径写错，而是判据面一直窄于承诺面：文档里的可读路径与命令由各门禁各写正则，同机制已复发六次（160/172/192/193/198/204/206 之后又是 210/211）。旧豁免「同句讨论退役即放行」让 `gates.e2e` 的退役根注入自我豁免——注入行自己就写着「退役根探针」；计数名词词表窄于承诺，换个名词就静默逃检；退出码散在各脚本的 usage 分支里，全 SKIP 与真失败分不开。若继续按形态逐条补正则，补完仍没有「形态清单是否覆盖承诺」的机械事实。本决定把形态、命令、名词、退出码与 CI 频率都收成唯一正本并对账。
+
+## Decision
 
 1. **文档可读面 = 一个枚举器 + 一张形态台账**（BUG-210/211/214）。`checks/lib/repo/doc-surface.mjs`
    是唯一正本：把「agent 能读到一条路径/命令」的写法折成 token 流（反引号 / 散文 / 表格 /
@@ -36,7 +40,7 @@
    必须存在（死路径只会让命中资产静默掉档，同一张表重算永远自洽）；`tests/` 非测试模块闭集扩到
    `.ts/.tsx/.js` 且必须带 `-helpers.<ext>`，其它扩展名兜底红（闭集按文件角色，不按扩展名列表）。
 
-## 输掉的方案
+## Alternatives considered
 
 1. **按形态逐条补正则**（BUG-210 卡上的原始修法）：env 前缀、`./`、sudo、`&&`、heredoc、`>-` 各加一条
    分支。这正是同机制前六次的失败路径——补完仍没有「形态清单是否覆盖承诺」的机械事实。选台账 + 归一器。
@@ -49,7 +53,7 @@
 5. **从 helper 头注自动推导分类表**（BUG-209 follow-up）：先把「双份事实」收口为存在性守卫；
    自动推导是更大的设计变更，不在本轮。
 
-## 实际跑过的验证
+## Verification
 
 - `pnpm verify` 全绿（含新增的 doc-surface / doc-counts / cli-exit 资产；`gate-ledger-sync` /
   `backlog-liveness` / `guard-red-record` / `staged-change-pairing` 同绿）。
@@ -76,3 +80,10 @@
 - **required 档当前为 0**：预算的 required cap（≤3）是给未来的 push 面留的口，第一条 required 资产
   出现时需重估该上限。
 - 本轮未改产品代码（pack 源 / client / preset），L1/L2/L4 未重跑；证据面 = L0 门禁与 keyless 回归。
+
+## Consequences
+
+- **代价 = 一个枚举器 + 一张形态台账取代各门禁的正则**：`SHAPES` / `COMMAND_FORMS` / `ASSERTION_CASES` 与 `gates.e2e` 案例双向对账，形态被删、案例被删或偷偷加案例不登记形态都红。
+- **代价 = CI 频率拆两档**：11 条原 `ci` 冒烟改 `nightly`、`cli-exit` 进 nightly，`smoke-registry` 要对两份工作流分别断言，`smoke-cost-budget` 同时管 required / required slow / nightly / slow 总数四档。
+- **所得 = 判据面与承诺面对齐**：退役根只有尾斜杠裸目录名与 vendor/包内 shorthand 放行（不再有「同句讨论退役即放行」的自我豁免），计数名词闭集入表，退出码由 `EXIT` / `usageError` / `verdictOf` 唯一出口。
+- **残余不在此复述**：nightly 侧未真跑、非 shell 围栏与无扩展名散文路径不判存在性、`--require=` 只在命令上下文抓、required 档当前为 0——见 §残余风险。

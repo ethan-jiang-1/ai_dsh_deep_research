@@ -1,9 +1,9 @@
-# 门L 判据升格——从字面形态到交接不变量
+# Agent Note: 门L 判据升格——从字面形态到交接不变量
 
-> 状态：implemented
-> 归档：2026-11-10
+Status: implemented
+Archived: 2026-11-10
 
-## 决定
+## Decision
 
 门L（node-gate 的 leads 交接门）判据从**字面形态**（h2 `## 方向:` 节计数）升格为**交接
 不变量**（判据来源 = [leads-topic-shape 推敲卡毕业判断](../../../_backlog/_archived/settled_issues/2026-10-04-leads-topic-shape.md)，三场验收 run 实物 + 用户批准）：
@@ -22,7 +22,7 @@
 实物反证（升格直接动机，三例反转）：第六场 browser（`### 方向:` ×11、四字段全齐）是旧
 判据**假阳性**；第五场 coding-agent 与第七场 video（四字段行全零）是**真违约**。
 
-## 输掉的方案
+## Alternatives considered
 
 1. **维持字面判据 + 要求 scout 重写正确形态**：把正确形态磨回字面 = 把证据磨到跟判据
    吻合（fix fixtures, not normalizers 的门禁版）；
@@ -30,7 +30,7 @@
 3. **数值标定前置**：门L 是结构检查（字段在场性）非数值阈值，不依赖分布标定——防假
    牙齿教训约束数值门，此处以三例实物反证替代。
 
-## 实际跑过的验证
+## Verification
 
 - L0：`pnpm verify` 全绿；`pnpm test` pass 154 / fail 0（原 150 + 门L v3 三形态契约
   夹具新增 4 用例：h3 方向轴 PASS〔假阳性回归钉〕/ 实体轴字段齐 PASS〔轴自由钉〕/
@@ -47,7 +47,7 @@
   （scout B1 字数在 skill 改动前后不变），B 层钉的是 persona/frontmatter/工具 schema；
   路由表"改 persona/skill"行的适用边界已同 diff 补注（guides/60）。
 
-## 环境状态
+## Consequences
 
 - with-key 消耗：L4-lite 一轮（真模型档，四角色各一回合）；
 - 未跑项（如实分列，均非本条目改动面）：L2 release-smoke（无部署面改动）；entry-chain

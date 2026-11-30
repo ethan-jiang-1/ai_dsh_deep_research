@@ -1,7 +1,7 @@
-# web-tool-rows 实证（毕业自 proposed/，2026-09-24）
+# Agent Note: web-tool-rows 实证（毕业自 proposed/，2026-09-24）
 
-> 状态：implemented
-> 归档：2026-11-10
+Status: implemented
+Archived: 2026-11-10
 
 > 历史注记（2026-10-30）：2026-10-27 起 bundle 已有 `web` 替换行（DeepSeek Search API）与抓取
 > 回退 provider（D30/D31）；研究 preset 另带 `fetchTimeoutMs: 45000`。本文的“providers 不进

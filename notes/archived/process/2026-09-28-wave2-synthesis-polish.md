@@ -1,13 +1,12 @@
-# wave2 综合打磨——版本记账门④（pipeline-polish 面④）
+# Agent Note: wave2 综合打磨——版本记账门④（pipeline-polish 面④）
 
-> 状态：implemented
->
-> 归档：2026-10-20（pipeline-polish 面④已落地，版本记账门现由 NODES/node-gate 承载）
+Status: implemented
+Archived: 2026-10-20
 
 出处：[pipeline-polish 卡](../../../_backlog/_archived/settled_issues/2026-09-28-pipeline-polish.md) 面④（主序
 ⑤→②→③→④ 第四棒；面⑤②③已毕业 2026-10-03）。
 
-## 决定
+## Decision
 
 1. **node-gate 新增门④（版本记账门）**：final/ 存在 vN（n≥2）→ ① §Decisions 须含提及 vN
    的行（版本落盘须有对应拍板/立项/追认记账——selfhosted-ai-gateway〔v2 立项行 + v2 收工
@@ -23,14 +22,14 @@
    实证不动。
 4. **本棒零模型可见面改动**（scripts + NODES 契约面 only）。
 
-## 输掉的方案
+## Alternatives considered
 
 - **同行 /HITL2.*vN/ 匹配**：过拟合三样本格式（selfhosted 的立项行与收工行分离，均含 v2
   即已记账）——vN 行存在即记账在案，HITL2 全局判据由门③承担；
 - **polish 原位机械化**：无 before-state 可比，机械查不出（如实不装）；
 - **门④放 schema-scan**：在场级/判据级分层已定，版本记账是判据级（node-gate 领地）。
 
-## 验证
+## Verification
 
 - **先红后绿**：6 个新形态夹具（健康双证齐 / 缺 §Decisions v2 行 / 缺 v1.md 登记 / 仅 v1
   N/A / 断代 / 隔离性）实现前 6 红后全绿；tests 140/0（+7 含门 L 断代补充断言）。

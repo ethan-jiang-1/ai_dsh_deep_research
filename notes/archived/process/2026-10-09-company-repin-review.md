@@ -1,7 +1,7 @@
-# company 钉版复核：3cfa8f1 → 59551f2 逐条重审 + handbook-budget 吸收
+# Agent Note: company 钉版复核：3cfa8f1 → 59551f2 逐条重审 + handbook-budget 吸收
 
-> 状态：implemented
-> 归档：2026-11-10
+Status: implemented
+Archived: 2026-11-10
 
 出处 = 用户指令「沿着推荐顺序一步一步推进」（2026-10-09）——仓库盘点发现 `ai_dsh_company`
 钉版 `3cfa8f1` 落后实际 HEAD（复核时点 = `59551f2`；company 活跃开发中，其工作树脏区仅为
@@ -10,7 +10,7 @@
 一律 `git show 59551f2:<path>` 读固定 commit（免疫其后续提交）；vendor/dsh 侧直接读本仓
 submodule（company 的 vendor 指针已升到与本仓相同的 `639ed015` = dsh-v0.2.0-rc.2）。
 
-## 决定
+## Decision
 
 **重钉 company @ `59551f2`，五簇立论结论无一被推翻；落地一项高价值吸收（handbook-budget 门禁），
 修正四处描述性失真，新登记一条机制边界，其余候选登记待用户定优先级。**
@@ -112,7 +112,7 @@ README 证据边界同句。**无需返工**；其 06/07（bug 复现 playbook�
 - `_agent_ready_development` 老路径已不存在（一代语料，2026-09-25 已吸收，二代语料已取代）；
 - vendor/dsh 上游无新 tag（`git ls-remote` 核对，最高仍为 `dsh-v0.2.0-rc.2`）——本轮无需升 pin。
 
-## 输掉的方案
+## Alternatives considered
 
 - **跟进 company 的 scripts/→checks/probes/tools 目录重组**：纯结构模仿，无消费者；本仓
   分组布局已有职责索引与门禁把守。
@@ -125,7 +125,7 @@ README 证据边界同句。**无需返工**；其 06/07（bug 复现 playbook�
 - **对 ai_dsh_assitant 170 提交做同轮全面复核**：超出本轮授权范围；其钉版表记录的是吸收时
   版本，登记待复核即可。
 
-## 实际跑过的验证
+## Verification
 
 - **复核可复核性**：三路子任务全程只读、company 侧固定 commit 读取，报告逐行带文件行号与
   commit 锚点；本侧对 vendor 同 pin 关键断言（tool-agent-team README known limitation、

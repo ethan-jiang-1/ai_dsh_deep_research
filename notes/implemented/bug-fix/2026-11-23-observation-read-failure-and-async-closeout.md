@@ -1,13 +1,12 @@
-# 观察面读失败、解析宽容与异步收尾（BUG-385…403）：读不到 ≠ 没有、放宽容错、失败出口必须解锁
+# Agent Note: 观察面读失败、解析宽容与异步收尾（BUG-385…403）：读不到 ≠ 没有、放宽容错、失败出口必须解锁
 
-> 状态：implemented
->
-> 批索引/证据 = 逐卡 `json fix-evidence`（归档池 `_backlog/_archived/fixed_bugs/`）；
-> 本 Note 记决定理由、输掉的方案、实际验证与未证边界。
-> 前置批 = [观察面残余](./2026-11-23-observation-residuals.md) 与
-> [内容实质](./2026-11-23-observation-substance.md)。
+Status: implemented
 
-## 决定
+## Problem
+
+观察面把「读不到」与「没有」混着用：`artifact-read` 把 `truncated` 判成 `unreadable`，而 40/80 行窗会把真实长度的合法工件截断，canonical 研究工件因此被读成「读失败」；`final/` 目录读失败被当成空目录，会把工作稿伪装成当前终稿并静默隐藏同版读者版；失败态又不够原子，残留正文绕过主失败屏，只在长报告底部留一行小字。异步面同样缺代际：轮询不绑发起时的会话，切会话后旧请求仍会回写；方法库写队列有 7 处预检早退各自收尾，失败出口不统一。解析器、门禁与工具回执各带一份影子事实源，重复键、显式 undefined 与请求参数都会在两份 grammar 之间走样。这些形态不一起收口，观察面会继续在「读不到」时说「没有」。
+
+## Decision
 
 1. **读策略按工件语义分档，不按「默认 40 行」一刀切**（BUG-385）。`run-context.readPolicyOf`
    把 canonical 研究工件扩到 `eof`：`question.md` / `leads.md` / `findings.md` / `evidence/*.md` /
@@ -74,7 +73,7 @@
     的 `verify-deps-before-run`，导致非 TTY 下 `pnpm <script>` 触发 install 并中断；设置改由
     workspace 文件承载（`.npmrc` 保留为历史记录）。
 
-## 输掉的方案
+## Alternatives considered
 
 - **给 40 行窗加「够不够」的判断**：没有可信长度来源（`read` 返回的 lines 已截断），只能猜。
   按工件语义分档才是可解释的判据。
@@ -93,7 +92,7 @@
 - **在 `evaluateBundle` 里保留 `methodLibraryEntry = null` 默认值**：解构默认值无法区分「没传」
   与「传了 undefined」；用 `hasOwnProperty` 按属性在场性区分，调用方几乎不需要改。
 
-## 实际跑过的验证
+## Verification
 
 - **红→绿**（逐卡在 `json fix-evidence` 记实跑命令与退出码；下表为审批时重跑汇总）：
   - `tests/run/gates/run-context.spec.mjs`（385）、`tests/cockpit/client/tabs-fault-matrix.spec.mjs`
@@ -125,3 +124,19 @@
   设计内行为，未做自适应退避。
 - `pnpm store` 仍可能落在全局默认（`.npmrc` 的 `store-dir` 对 pnpm 11 已失效）；本批只修
   `verify-deps-before-run`，store 迁移留给独立触发（会影响 node_modules 重建）。
+
+## Related
+
+>
+> 批索引/证据 = 逐卡 `json fix-evidence`（归档池 `_backlog/_archived/fixed_bugs/`）；
+> 本 Note 记决定理由、输掉的方案、实际验证与未证边界。
+> 前置批 = [观察面残余](./2026-11-23-observation-residuals.md) 与
+> [内容实质](./2026-11-23-observation-substance.md)。
+
+## Consequences
+
+- **代价 = 读策略按工件语义分档**：canonical 工件读到 `eof`，`plan.md` / `plan/vN.md` 仍 800 行，其余 40 行；换来的是不再「默认 40 行」一刀切把合法长工件变成读失败，到 eof 的翻页仍有 64 页上限与 `truncated` 负控。
+- **代价 = 失败态必须原子且分支独立**：`ResearchFinalTab` 的失败出口收成 `failLoad(key)` 清正文再置失败，`final/` 目录读失败与工作稿 `finalBodyIssue` 各自成态；换来的是残留正文不能绕过主失败屏，「读不到终稿目录」不会被伪装成空目录。
+- **代价 = 异步流程要绑会话代际**：`useConfigFeed.send` 绑 `AbortController` + `stillMine()` 且归属判据不比较 `epoch.seq`，方法库写队列的统一收尾走 `failOperation(detail)`；换来的是切会话立即 abort、失败出口一定解锁，30s 后不再覆写明确错误。
+- **代价 = 解析与回执收成同一事实源**：`method-of-question`、`review-readiness`、`run-dashboard-core`、`protocol-audit` 共用 `foldLibrary` 口径，工具回执改用 `requestedName` / `args.name`；换来的是重复键、`\uXXXX`、显式 undefined 与 null 不再各自解释。
+- **残留风险**：浏览器真机未跑成（NOT-RUN ≠ pass）——主机健康预检拒绝、`node-addon-require-builtin` 原生产物缺席，观感仍需在能起 dev web 的环境复核；`useConfigFeed.send` 仍是固定 20×3s 轮询上限，`pnpm store` 迁移未做——详见 `## 未证边界（留给触发）`。

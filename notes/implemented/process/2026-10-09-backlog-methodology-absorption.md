@@ -1,12 +1,12 @@
-# Backlog 方法论吸收：问题澄清不是实施前置
+# Agent Note: Backlog 方法论吸收：问题澄清不是实施前置
 
-> 状态：implemented
+Status: implemented
 
-> 后续：[结论去向与质量责任重写](../../archived/process/2026-10-24-backlog-notes-seam.md)（部分取代“下游处理申请/接收方”段；其余决定维持）。
+## Problem
 
-来源 = `ai_dsh_assitant/_backlog/` reference repository snapshot，commit `ce649dbcdb4c908f7fc3de0d564554b5aa8880ab`；版本作为外部参考，不是 DSH vendor pin。当前合同见 [D19/D20](../../../docs/README.md) 与 [_backlog 意图载体总图](../../../docs/policy.md)。
+来源仓的 backlog 精神是问题澄清、事实查证、方法按需选择与证据归属，本仓在吸纳时却容易把「问题已想清楚」与「工作已授权」混成一道门：issue 等同 implementation plan、必须毕业成 RFC + queue 行，再让 queue 当所有工作的唯一入口或排序索引。用户 2026-10-09 判定这套机制「把问题复杂化了」，要求彻底退役仓级 `queue.md`，而不是改成可选、空置或另一张清单。不把这条边界钉住，问题澄清与实施授权会继续被混同，`notes/proposed/` 也会因为「工作复杂」被自动填成 RFC，复杂实施拆步时还会去找一个并不存在的仓级顺序 owner。本决定把 backlog 定为问题与证据空间：issue 卡可止于结论、拒绝、延后或下游处理申请，提交申请不等同于 RFC、实施或验收。
 
-## 决定
+## Decision
 
 默认吸纳来源仓的 backlog 精神：以问题澄清、事实查证、方法按需选择和证据归属为核心；工作大小按独立判断依赖和可验收结果控制。Backlog 是问题与证据空间，不是普遍实施前置、优先级机制或授权来源。issue 卡可止于结论、拒绝、延后或下游处理申请；提交申请不等同于 RFC、实施或验收。
 
@@ -16,7 +16,7 @@
 
 制度骨架之上的显性化扩展（入口两张票、缺陷修复通道含「修复就绪」P1/P2 自授权例外、双轨状态生命周期、`_backlog/AGENTS.md` 门牌）= [借鉴 Note](./2026-10-12-backlog-process-borrow.md)（[D24](../../../docs/README.md)）；本篇决定全部维持。
 
-## 输掉的方案
+## Alternatives considered
 
 - **把每张 issue 等同 implementation plan，并要求全部 issue 毕业成 RFC + queue 行**：会把来源仓的问题澄清职责重新变成必经审批/实施通道，混淆问题已想清楚与工作已授权。
 - **把 queue 作为所有工作的唯一入口或授权依据，或保留为可选排序索引**：前者混淆授权与问题澄清；后者仍维持用户明确判定为复杂化的机制。本轮裁决完整退役仓级 queue，不另建清单。
@@ -26,7 +26,7 @@
 
 queue 搁置池中的结论不再由索引维护，按决定本身回到现有 owner：workflow adoption → [rejected Note](../../rejected/architecture/2026-09-30-workflow-adoption.md)；browser-use adoption → [rejected Note](../../rejected/feature/2026-09-30-browser-use-adoption.md)；UI skin → [rejected Note](../../rejected/feature/2026-09-24-ui-skin.md)；专职 synthesizer → [rejected Note](../../rejected/architecture/2026-09-24-synthesizer-role.md)；floor gate → [rejected Note](../../rejected/process/2026-09-24-floor-gates.md)；LICENSE → [开源发布 Note](./2026-10-25-open-source-launch.md)；frontmatter caliber → [rejected Note](../../rejected/process/2026-09-24-frontmatter-caliber-gate.md)；per-topic floor 数据 → [strategy benchmark Note](../../archived/process/2026-09-28-strategy-benchmark.md) 与其 research 数据；HITL2 条件范围轮 → [_backlog settled issue](../../../_backlog/_archived/settled_issues/2026-09-28-hitl2-scope-round.md)。重启条件留在各 owner 内，不复制成新清单。
 
-## 实际跑过的验证
+## Verification
 
 2026-10-09 queue 退役验证：
 
@@ -36,6 +36,12 @@ queue 搁置池中的结论不再由索引维护，按决定本身回到现有 o
 - `source dev/env.sh && node scripts/probe/entry-chain-probe.mjs`：真模型档 Q1–Q3 全通过；原始会话留在 gitignored `runtime/smoke-workspace/`。
 - 历史吸收验证记录在旧提交中，不作为本次结果。
 
-## 环境状态
+## Consequences
 
 queue 机制及 `graduating-a-queue-item` 技能已退役。D11/D20 与当前入口、门禁、探针及测试同步移除队列依赖；具体历史裁决留在其 `notes/rejected/` owner，研究数据留在研究报告与索引。
+
+## Related
+
+> 后续：[结论去向与质量责任重写](../../archived/process/2026-10-24-backlog-notes-seam.md)（部分取代“下游处理申请/接收方”段；其余决定维持）。
+
+来源 = `ai_dsh_assitant/_backlog/` reference repository snapshot，commit `ce649dbcdb4c908f7fc3de0d564554b5aa8880ab`；版本作为外部参考，不是 DSH vendor pin。当前合同见 [D19/D20](../../../docs/README.md) 与 [_backlog 意图载体总图](../../../docs/policy.md)。

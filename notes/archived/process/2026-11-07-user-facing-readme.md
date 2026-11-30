@@ -1,12 +1,12 @@
-> 状态：implemented
-> 归档：2026-11-10
+# Agent Note: 使用者面向的 README 与安装手册
 
-# 使用者面向的 README 与安装手册
+Status: implemented
+Archived: 2026-11-10
 
 > 来源：[README/安装手册使用者面向卡](../../../_backlog/_archived/settled_issues/2026-11-07-user-facing-readme-and-install-guide.md)（2026-11-07 用户授权落地）。
 > 当前合同 = [README](../../../README.md)、[product-manual](../../../scripts/dist/product-manual.md)（生成 [_dist/安装手册.md](../../../_dist/安装手册.md)）、[CONTRIBUTING](../../../CONTRIBUTING.md)；决定 = [D38](../../../docs/decisions.md#d38) / [D41](../../../docs/decisions.md#d41)。
 
-## 决定
+## Decision
 
 - **读者三分，不新开文件**：使用者读 README 与安装手册；贡献者读 CONTRIBUTING；Agent 读 AGENTS；机制与决策读 `docs/`。README 的开发者内容收成「更多」里一行路由——CONTRIBUTING 已承载开发前置/验证/通道，再开 `DEVELOPMENT.md` 会成为第三个开发入口（触发新建的条件：CONTRIBUTING 超过约 180 行，或需要面向外部贡献者的架构讲解）。
 - **README = 产品页（73 行）**：一句话结果 → 4 条「你会得到」→ 3 步 quickstart + 装好的标志 → 第一次研究走查 → 产物目录 → 4 条 FAQ → 一行开发者路由。首屏不出现 `bundle`/`preset`/`roster`/`patch`/`launcher`/D 号等内部词；`profile` 只作命令参数出现并跟一句人话。
@@ -15,7 +15,7 @@
 - **防漂移**：新增契约测试——README 代码块里的每条 `dsh` 行必须逐字出现在 `_dist/安装手册.md`；防空下限 = 3 条；比对对象是用户实际拿到的那份生成物（源模板含 `{{tarballName}}` 占位，不可直接比）。[run-driver-contract](../../../tests/run/run-driver-contract.spec.mjs) 的「开发首动作 = run-driver」断言随内容迁到 CONTRIBUTING。
 - **pack README 二期**：303 行双语同构 + 数据卡 + 发布合同，本轮不动；触发 = npm 发布或下一轮文档收口。
 
-## 输掉的方案
+## Alternatives considered
 
 - **README 只做导航（现状加强版）**：用户仍要跳一次，GitHub 首屏仍是内部工程。
 - **新建 `docs/user-guide.md` 让 README 指过去**：多一跳，首屏第一眼仍是开发页。
@@ -23,7 +23,7 @@
 - **只改文案不改结构**：手册 §三/§四 的选择矩阵仍在第一条命令之前，结构问题不解决。
 - **把手册 A/B/D 挪进附录、tarball 段排第一**：这是 issue 原计划，但与 [D41](../../../docs/decisions.md#d41)「安装手册 = 十一段骨架」及 `readme-shape` 门禁的顺序断言冲突；改 D 号属于阶段边界，本轮不擅动，改为十一段内做用户路径优先 + 显式跳转。触发重议 = 用户拍板改 D41 + 门禁。
 
-## 实际跑过的验证
+## Verification
 
 - **机械层**（2026-11-07）：`pnpm verify` 全绿（含 `readme-shape`、`dist-manual-fresh`、`dist-manual-version`、`backlog-liveness`、`md-links`、`doc-budgets`）；`pnpm test` 1045/1045。
 - **安装命令**：`node scripts/smoke/install-shape-smoke.mjs` ALL PASS——① profile 初始化（web 模板）② `dsh plugin add` 本包 + 团队层（roster 三态正确）③ 真启动出 token URL、无 `did not activate`。新增的 `$DSH_VER` 团队层派生与 smoke 的 `dsh --version` 派生同源。

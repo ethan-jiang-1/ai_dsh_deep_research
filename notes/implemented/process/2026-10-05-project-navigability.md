@@ -1,14 +1,14 @@
-# 目录与入口治理
+# Agent Note: 目录与入口治理
 
-> 状态：implemented
+Status: implemented
 
-## 问题
+## Problem
 
 项目同时包含运行入口、门禁、确定性回归、浏览器与回放证据、真模型验收和研究 bundle。职责分散在开发驱动、检查脚本、产品包、运行数据与指南中，接手者需要先判断入口、证据档位和事实 owner。
 
 本条目确认三处实现缺口：默认回归经导入模块间接触发外部解压进程；L2 安装形状与研究凭据检查共用 verdict；HTML 仪表盘的日志选择、HITL 状态和步骤投影与驾驶舱存在分叉。
 
-## 决定
+## Decision
 
 > **部分取代关系**（互链义务，见 [notes/AGENTS.md §取代检查](../../AGENTS.md)）：
 > 本 Note 确立概念分层；
@@ -35,7 +35,7 @@
 
 [run-dashboard](../../../probes/analyze/run-dashboard.mjs) 的公开适配器修复 [BUG-012](../../../_backlog/_archived/fixed_bugs/BUG-012-dashboard-state-divergence.md)，通过 `resolveSessionLog`、`readSessionEvents`、共享 `foldHitlPending` 和共享 `deriveSteps` 取得 canonical 日志、HITL 状态和步骤事实，同时保留 dashboard 的 `deriveStep`、`detectHitlWait`、`buildModel`、`renderHtml` 与 `decompressSessionLog` 公开适配器。它继续只读、fail-soft，并保留自身的内容统计与文件计数投影；观察面不是交付判定。
 
-## 输掉的方案
+## Alternatives considered
 
 ### 立即拆分 scripts/runtime、debug、test
 
@@ -49,7 +49,7 @@ L2 不调用模型，要求凭据会把安装结构证据与生产研究前置�
 
 静态顶层扫描无法证明导入执行路径；真模型端到端成本高、定位粗，也不能替代 native reader、部署 CLI 和观察投影的局部契约测试。两者分别保留在适合的证据档位。
 
-## 验证
+## Verification
 
 - `pnpm test`：194 passed，0 failed。
 - `pnpm exec node --import tsx/esm --test tests/run/run-state.spec.mjs tests/run/run-dashboard.spec.mjs tests/run/hitl-fold.spec.mjs`：50 passed，0 failed。
@@ -69,3 +69,11 @@ L2 不调用模型，要求凭据会把安装结构证据与生产研究前置�
 ## 收口边界
 
 用户决定暂缓后续 BUG 修复、优先完成目录治理 goal。BUG-010/011/012 的已完成修复保留，BUG-013 作为活跃缺陷单独登记；回放 B1 红不扩大本条目修复范围。RFC 正文改为交付事实，队列条目离队，缺陷修复后续按用户选择推进。
+
+## Consequences
+
+- **导航分层买到，物理目录原样**：本次只确立概念分组（`verification` / `run-ops` / `distribution`）与项目地图，代价是路径没有变短——拆分目录要稳定 owner、独立命令入口、独立生命周期与路径/发现范围/门禁的机械反证，本次审计没有同时满足这些条件的迁移对象。
+- **默认回归不再间接触发外部进程**：`session-log` 成为 canonical 日志选择与读取接口，按 v4/v3 代际选择物理日志并校验连续 Zstandard 帧边界，代价是坏帧、截断尾帧与坏 JSONL 行一律判「整份日志不可读」；换来的是 194 项默认回归零子进程调用，且注入被吞掉的 `execSync` 后能退出 1。
+- **安装与研究就绪分层买到，凭据检查让出位置**：`--install-only` 明确不宣称研究就绪，代价是 L2 不再验证 provider 是否可用（伪造凭据文件只能掩盖合同错位）；换来的是安装形状证据不被生产研究前置条件污染。
+- **观察面事实适配买到，观察面仍不是交付判定**：`run-dashboard` 改为共用 `resolveSessionLog` / `readSessionEvents` / `foldHitlPending` / `deriveSteps`，代价是 dashboard 与驾驶舱仍各持一份投影；换来的是 HITL 状态与步骤事实不再分叉，且 dashboard 保持只读 fail-soft。
+- **残余**：源码域独立 L1、完整研究质量验收与 L4-lite 未跑；`snapshot-replay.entry` 的 Lead B1 persona 红记为 BUG-013，未放宽比较器或重写金标准，且不扩大本条目的修复范围（见「收口边界」）。

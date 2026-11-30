@@ -1,8 +1,12 @@
-> 状态：implemented
+# Agent Note: HITL2 改为开放回合：goal 不再 pause/resume
 
-# HITL2 改为开放回合：goal 不再 pause/resume
+Status: implemented
 
-## 决定
+## Problem
+
+旧 persona 让 Lead 在 HITL2 的 ask 前 `pause`、答后 `resume`，但两半都非法：`pause` 与 `resume` 都要求当前 root turn 里有直接人工消息，而 HITL2 常由 teammate/subagent 完成通知或 goal 轮触发；即使 pause 成功，模型再 `resume` 也会被 `GOAL_TOOL_RESUME_PAUSED` 拒绝。结果是 HITL2 后 goal 停在 paused、自动续轮失效，旧指令是一句假指令。本决定把 HITL2 改为开放回合：goal 创建后保持 active，`ask_user_question` 显式传 `timeout: -1`，不再用 pause/resume 挡 ask。
+
+## Decision
 
 Lead 的 goal 生命周期改成「创建后保持 active，直到交付 complete」，**不再用 pause/resume
 挡 ask**：
@@ -22,7 +26,7 @@ Lead 的 goal 生命周期改成「创建后保持 active，直到交付 complet
 
 参数名是 `timeout`；旧写法 `wait: -1` 不存在于本 pin 的 timed 工具 schema。
 
-## 输掉的方案
+## Alternatives considered
 
 - **保留「ask 前 pause、答后 resume」**：两半都非法（pause 需要直接人工 turn；resume durable
   paused 只归用户）。旧 persona 因此是一句假指令，HITL2 后 goal 会停在 paused、自动续轮失效。
@@ -41,7 +45,7 @@ Lead 的 goal 生命周期改成「创建后保持 active，直到交付 complet
 来源卡：[workflow wave 执行器](../../../_backlog/_archived/settled_issues/2026-11-10-workflow-wave-executor.md)；
 研究依据：[channel-policy v2](../../../_backlog/_archived/research/orchestration-primitives/2026-11-10-channel-policy.md) §4/§7。
 
-## 实际跑过的验证
+## Verification
 
 - **红先**：新增/改写的 `tests/pack/presets.spec.mjs`「lead persona 钉 ask 硬约束」在旧
   persona 上红（17 pass / 1 fail：缺分档句、缺 `timeout: -1`、旧 `update_goal action=pause`
@@ -72,7 +76,7 @@ Lead 的 goal 生命周期改成「创建后保持 active，直到交付 complet
 - **pause 工具仍在**：pack 只是不再 instruct；模型若自发 pause 仍会成功（在有直接人工 turn
   时），之后只能由用户 resume。这是 DSH 的权限分割，不是本仓可改的。
 
-## 环境状态
+## Consequences
 
 - 改：`packages/deep-research-pack/presets/lead.patch.yml`、`tests/pack/presets.spec.mjs`、
   `docs/guides/61-run-playbook.md`、`dev/research.overlay.yml`（生成物）。

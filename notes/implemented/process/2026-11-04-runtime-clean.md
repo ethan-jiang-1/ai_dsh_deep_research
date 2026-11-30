@@ -1,8 +1,14 @@
-# 运行区清理：dry-run + 白名单
+# Agent Note: 运行区清理：dry-run + 白名单
 
-> 状态：implemented
+Status: implemented
 
-## 决定
+## Problem
+
+`runtime/` 是 gitignored 运行态，既没有索引义务也没有自动 GC，2026-11-04 盘点已经有 697M，只会继续长。清理的实际风险不在多占几 G，而在误删：一条 `-mtime +14 -exec rm -rf` 配方就能删掉活跃目录或 symlink 指向的仓外文件，按目录自身 mtime 判保留期又会删掉「目录旧、里面刚写了文件」的现场，`scenes` 这类抓取当时的运行证据删掉就没有第二份。
+
+若不立一个默认 dry-run、范围收窄成白名单、保留期按子树最新 mtime 判定的唯一清理入口，清理就只能靠人临场判断，误删的代价由下一次排障承担。
+
+## Decision
 
 `runtime/` 是 gitignored 运行态，没有索引义务，也没有自动 GC；2026-11-04 盘点 697M。
 新增 [runtime-clean](../../../tools/clean/runtime-clean.mjs) 作为唯一清理入口：
@@ -19,7 +25,7 @@
 
 `scenes` 不在工具范围：场景包是抓取当时的运行证据，需要清理时人工处理，不给工具加未验证分支。
 
-## 输掉的方案
+## Alternatives considered
 
 - **在 `runtime/README` 写一条 `find ... -mtime +14 -exec rm -rf` 配方**：一条命令就能误删活跃
   目录或 symlink 指向的仓外文件；清理工具必须有 dry-run 和逐条复核。
@@ -32,7 +38,7 @@
 - **跟随 symlink 统计/删除**：`field-sim*` 等实验目录含 symlink；跟随会把仓外目标卷进来，
   删除链接也有歧义。整项保留，交人工判断。
 
-## 实际跑过的验证
+## Verification
 
 - `tests/run/runtime-clean.spec.mjs`：4/4 绿（白名单/穿越/symlink/未知 mtime/子树过期/边界当天/
   空输入/非法参数）。
@@ -47,7 +53,7 @@
   [`_backlog/triggers.md`](../../../_backlog/triggers.md) 的清理触发同 diff。
 - **未跑**：`scenes` 的删除（工具明确不覆盖，人工处理）；无未验证 flag 留在壳里。
 
-## 环境状态
+## Consequences
 
 - 新脚本 = `scripts/run-ops/runtime-clean.mjs`（keyless）；纯判据 = `scripts/lib/runtime-clean-core.mjs`；
 - 触发条件 = `du -sh runtime` > 1GB，或 `smoke-workspace` 下目录 > 30，或磁盘压力持续；

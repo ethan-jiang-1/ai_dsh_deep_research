@@ -1,11 +1,12 @@
-# 低置信区第 7 轮：plan 门/覆盖金标准/缓存身份（批 M：BUG-280…299）
+# Agent Note: 低置信区第 7 轮：plan 门/覆盖金标准/缓存身份（批 M：BUG-280…299）
 
-> 状态：implemented
->
-> 历史注记：续 [low-confidence-20](./2026-11-18-low-confidence-20.md) 的 plan/覆盖/缓存面；
-> 前批决定仍现行。
+Status: implemented
 
-## 决定
+## Problem
+
+批 M 的问题（`BUG-280`…`299`）都属「门禁看起来在管、实际留了后门」：plan.md 在场但节点表空或畸形可过、`critical_exemption` 填 `x` 也算理由、`critic: light` 没有独立语义，review 覆盖表无法逐格核。资产面同样有洞：方法库缺文件被当红会假红，skill 金标准不覆盖 `.agents/skills`，C 渲染被逐角色重复，role picker 漏掉 Method Editor。probe 缓存键只认 size/mtime，`touch` 回填或检出保留时间就会假命中。不按「按执行图正本从严 + 理由格式 + 每格可核 + 内容哈希」逐项收口，plan 会以空声明过门、评审会以零 critical 开后门，跨机与跨检出的缓存身份失真会让 probe 报假绿。
+
+## Decision
 
 1. **plan-gate 按执行图正本从严**（280–285）。plan.md 在场但节点表空/畸形 → 红；`图版本：vN`
    必填，v>1 前版快照必须非空、可解析且版本相符；active 节点 `question/output/acceptance/
@@ -30,7 +31,7 @@
 9. **probe 缓存键 = pack 内容 + runtime + dev 外壳 + 驱动闭包 + profile/bootstrap/workspace**
    （296–299）；`packFingerprint` 改用文件 sha256（内容哈希），同 size/mtime 的内容替换也失效。
 
-## 输掉的方案
+## Alternatives considered
 
 - **plan.md 在场但空表当 N/A**：执行图正本是“在场即声明”，0 节点不能算通过；畸形表更不能。
 - **逐角色 C 金标准**：渲染面与角色无绑定，逐角色复制只会得到重复证据与假红（见 snapshots/README）。
@@ -39,7 +40,7 @@
 - **pack 指纹继续 size/mtime**：touch 回填/检出保留时间会假命中；内容哈希只多一次读。
 - **client-load 逐角色渲染断言**：与 C 重复，且浏览器成本高；role picker + C 分工。
 
-## 实际跑过的验证
+## Verification
 
 - `pnpm verify` / `pnpm test` 全绿；`pack.e2e` 86 条目；skill 金标准 26 份（随包 + `.agents`）。
 - 红证回放：plan 门 280–285 各自红；286 critical_exemption 格式红；287 claim 政策红；
@@ -60,3 +61,16 @@
   library 但文件不在候选路径不会红（只核找到的库）。
 - **长度/缓存**：pack 内容哈希增加一次全量读；probe 键含 workspace 绝对路径，跨机不复用（预期）。
 - nightly / L1 / L4 未触发；无真实模型调用。
+
+## Related
+
+>
+> 前批决定仍现行。
+- 续 [low-confidence-20](./2026-11-18-low-confidence-20.md) 的 plan/覆盖/缓存面；前批决定仍现行。
+
+## Consequences
+
+- **代价：plan 门按「在场即声明」从严**——`图版本：vN` 必填、active 节点五字段必填、`task_id` 重复红、Wave 层节点 `task_id=plan-only`、`## 剩余工作` 必须有条目；所得是执行图正本真正在盘上，plan 模板与门同正本。
+- **代价：`critic: light` 要求 `review/claims.json` 在场但跳过 verdict-audit**，跳过 claim 验证仍必须有 `approval_basis`；所得是 `full/claims/none` 三态语义分开，不再用一个字段兼做两件事。
+- **代价：probe 缓存键扩到 pack 内容 + runtime + dev 外壳 + 驱动闭包 + profile/bootstrap/workspace，`packFingerprint` 改用文件 sha256**——多一次全量读、键含 workspace 绝对路径，跨机不复用；所得是 `touch` 回填与同 size/mtime 的内容替换都不再假命中。
+- **残余风险：见 §残余风险**——291/294 仍是设计收口，要逐角色 C 需另一次真实录制；client-load 本轮没在本机真跑，只改断言与纯判据；review 卡数对账只按 evidence 文件计数，卡内质量（A/B 数）仍未逐格核；旧 plan 无 `图版本` / `## 剩余工作` 会红；`DEEP_RESEARCH_WORKSPACE` 未设且 bundle 在非工作区布局时按 N/A。

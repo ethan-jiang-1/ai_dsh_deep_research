@@ -1,12 +1,12 @@
-# 研究驾驶舱二期 UX/UI 深水区重塑与 DSH 标杆示范工程（R0–R4）
+# Agent Note: 研究驾驶舱二期 UX/UI 深水区重塑与 DSH 标杆示范工程（R0–R4）
 
-> 状态：implemented
->
-> 前序基线：[2026-11-26-cockpit-ux-ui-native-upgrade](./2026-11-26-cockpit-ux-ui-native-upgrade.md)（第一轮 M1–M7 工程底座；本篇在零改 `vendor/dsh/` 前提下收口反范式补丁并补齐五大标志性体验瞬间与示范体系）
-> 需求来源：[2026-11-28-cockpit-ux-v2-and-dsh-showcase](../../../_backlog/_archived/settled_issues/2026-11-28-cockpit-ux-v2-and-dsh-showcase.md)（调研：[cockpit-ux-v2](../../../_backlog/_archived/research/cockpit-ux-v2/README.md) · 上游反馈账本：[dsh-upstream-feedback](../../../_backlog/_archived/research/cockpit-ux-v2/2026-11-28-dsh-upstream-feedback.md) · 原型：[prototype-north-star.html](../../../_backlog/_archived/research/cockpit-ux-v2/prototype-north-star.html)）
-> 现行合同：[docs/contracts/client-ui.md](../../../docs/contracts/client-ui.md) · [docs/guides/dsh-showcase.md](../../../docs/guides/dsh-showcase.md)
+Status: implemented
 
-## 决定
+## Problem
+
+驾驶舱一期留下的反范式补丁与死分支仍在：`conversation.view` 重复「方法库」tab、`installCoachComposerStyles` 的全局 `:has(...)` 输入框隐藏、`ResearchConfigTab` 不可达分支与 `LegacyManagementPane.tsx`；若按行订阅 `remote.session.follow` 会形成 N+1 WebSocket 订阅风暴，跨会话还会串台。若带着这些继续做二期，标杆示范工程会保留反范式 hack，学术级终稿阅读与意图首屏也无处安放。本决定在零改 `vendor/dsh/` 的前提下按 R0–R4 收口：Host 单源投影、三层阶段聚焦驾驶舱、全屏三栏精读与 3 分钟零 Key 示范。
+
+## Decision
 
 在严格守住 `vendor/dsh/` 只读红线（`dsh-v0.2.1-rc.5` @ `b830ec950f`）、零宿主 DOM/CSS hack、[D17](../../../docs/decisions.md#d17) 与 [D18](../../../docs/decisions.md#d18) 只读观察边界的前提下，按 **R0 → R1 → R2 → R3 → R4** 五轮完成研究驾驶舱二期 UX/UI 升级与 DSH「Everything is a Plugin」标杆示范工程：
 
@@ -32,7 +32,7 @@
 - **旧形态退场**：`conversation.view` 重复方法库 tab、`installCoachComposerStyles` `:has(...)` 隐藏补丁、`ResearchConfigTab` `COMPACT=false` 死分支、`LegacyManagementPane.tsx`、状态页常驻五问绿框/重复三种改法/emoji 拼接及终稿双控制条均已同变更删除。
 - **反证**：`research-projection` 状态转移与重放幂等测试、Hub 会话归属防串台负例、`start-card` 回访/冷启动矩阵、终稿 Studio/悬停/宽表与图谱 `@` 引用单测、`client-load.entry` 与四套 `cockpit-truth*.entry` 真浏览器端到端守卫。
 
-## 输掉的方案
+## Alternatives considered
 
 - **修改 `vendor/dsh/` 或针对宿主壳 DOM 写 CSS 隐藏/点击 hack**：破坏只读基线与上游升级可继承性，明确否决；10 项平台边界（U1–U10）一律采用可逆降级并沉淀至上游反馈账本。
 - **保留 `conversation.view` 第二方法库入口与 `:has(...)` 隐藏补丁**：作为标杆示范工程不可保留反范式 hack，统一收敛至全局 Hub + `shell.overlay` Portal。
@@ -41,7 +41,7 @@
 - **把 `schedule-bundle` / `browser-use` 等外围扩展硬塞进默认包**：违背 [D22](../../../docs/decisions.md#d22) 零外部服务依赖原则，改为在 `docs/guides/dsh-showcase.md` 示范 profile 层零改代码叠加。
 - **把 R4 对照原型精修拆成零散 bug 卡**：落差源于对同一设计意图的系统性视觉与交互收口，归口同实施卡 R4 一次闭环更利于证据与交付统一。
 
-## 实际跑过的验证
+## Verification
 
 以下全部基于最终交付构建（提交 `55d8fa92` → `8a1eb76a`，`vendor/dsh/` 零变更）实跑通过：
 
@@ -66,3 +66,17 @@
 
 - 10 项 DSH 平台边界与上游提案（U1–U10）已沉淀于归档账本 [2026-11-28-dsh-upstream-feedback.md](../../../_backlog/_archived/research/cockpit-ux-v2/2026-11-28-dsh-upstream-feedback.md)，并在 [_backlog/triggers.md](../../../_backlog/triggers.md) 登记「下次 `bumping-vendor-pin` 升级基线时逐条复核 U1–U10，优先切换上游原生 Seam 并拆除本仓降级层」。
 - 同步从 `_backlog/triggers.md` 清理已由 R0 彻底退役的 `COMPACT=false` 回滚分支触发行。
+
+## Related
+
+>
+> 前序基线：[2026-11-26-cockpit-ux-ui-native-upgrade](./2026-11-26-cockpit-ux-ui-native-upgrade.md)（第一轮 M1–M7 工程底座；本篇在零改 `vendor/dsh/` 前提下收口反范式补丁并补齐五大标志性体验瞬间与示范体系）
+> 需求来源：[2026-11-28-cockpit-ux-v2-and-dsh-showcase](../../../_backlog/_archived/settled_issues/2026-11-28-cockpit-ux-v2-and-dsh-showcase.md)（调研：[cockpit-ux-v2](../../../_backlog/_archived/research/cockpit-ux-v2/README.md) · 上游反馈账本：[dsh-upstream-feedback](../../../_backlog/_archived/research/cockpit-ux-v2/2026-11-28-dsh-upstream-feedback.md) · 原型：[prototype-north-star.html](../../../_backlog/_archived/research/cockpit-ux-v2/prototype-north-star.html)）
+> 现行合同：[docs/contracts/client-ui.md](../../../docs/contracts/client-ui.md) · [docs/guides/dsh-showcase.md](../../../docs/guides/dsh-showcase.md)
+
+## Consequences
+
+- **代价：二期把一期留下的反范式债当期还掉。** 退役 `conversation.view` 重复方法库 tab、删 `installCoachComposerStyles` 全局 `:has(...)` 补丁、清死分支与 `LegacyManagementPane.tsx`，旧入口与旧样式都不再保留。
+- **换到：会话态势与工件读面各只有一个权威来源。** Host `sessionProjections` 单源增量折叠（零额外写盘、零 N+1 按行 `follow`），工件细节只经 `readArtifact(..., { decoder })` 的 `ArtifactState` 五态；Hub 按 `slug` + 工作区精确反查会话，孤立 `drt_*` 目录诚实标只读归档，根治跨会话串台。
+- **换到：浏览器面被多套门禁钉住。** `client-load.entry` ALL PASS（覆盖左栏投影、阶段聚焦、终稿全屏三栏与悬停溯源、`/lens`、方法库与全局工作台），`product-boot.entry` 15/15 GREEN，`cockpit-locale.entry` 3/3 PASS，四套 `cockpit-truth*` 真值契约 4/4 ALL PASS，R4 多视口 16 张实拍 13/13 几何与交互断言 PASS。
+- **残余风险：外部模型档与上游边界仍开着（见上节「环境状态与后续触发」）。** `client-hitl.entry.mjs` 与 `l4-lite.e2e.mjs` 本轮 keyless 未运行；10 项 DSH 平台边界（U1–U10）以可逆降级沉淀到上游反馈账本，待下次 `bumping-vendor-pin` 逐条复核。

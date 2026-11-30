@@ -1,10 +1,12 @@
-> 状态：implemented
+# Agent Note: 结构治本：判别联合收紧、Skill↔Parser 双向扫描与状态机抽干
 
-# 结构治本：判别联合收紧、Skill↔Parser 双向扫描与状态机抽干
+Status: implemented
 
-> 2026-11-23 ｜ 决定载体：[artifact-read](../../../packages/deep-research-pack/src/lib/run/artifact-read.ts) · [brief-fold](../../../packages/deep-research-pack/src/lib/run/brief-fold.ts) · [run-fold](../../../packages/deep-research-pack/src/lib/run/run-fold.ts) · [final-target](../../../packages/deep-research-pack/src/lib/run/final-target.ts) · [status-state](../../../packages/deep-research-pack/src/client/research-status/status-state.ts) · [graph-state](../../../packages/deep-research-pack/src/client/research-graph/graph-state.ts) · [plan-gate](../../../checks/lib/gates/plan-gate.mjs) · [skill-parser-contract](../../../tests/contracts/skill-parser-contract.spec.mjs) · [semantic-guardrails](../../../tests/checks/repo/semantic-guardrails.test.mjs) · [design/40 §5.1](../../../docs/contracts/client-ui.md#defensive-redlines) · [discipline-map](../../../docs/reference/discipline-matrix.md)
+## Problem
 
-## 决定
+文本工件的 `.json` 字段是 `unknown`，读取方可以绕过解码直接消费；`RunView` 上还留着裸 `read('plan.md')` 的逃逸名额，`BriefInputs` 用互斥布尔并存来表达状态，`StepSignal` / `EvidenceSignal` 也没有穷举收口——这些形态让非法状态在类型层面可表示，坏输入只在运行时才暴露。skill/模板与解析器、门禁之间没有双向扫描，多节点 `Wave 执行` 层共用 `task_id = plan-only` 与 `plan-gate` 的重号判定冲突，只有把样例真送进解析器才会现形。状态迁移散在 Hook 内部，告警区块是多段重复的 JSX，改一处状态要同时追多个入口。没有这层收敛，非法状态仍可在类型层面表示，契约冲突仍要靠人读 skill 与门禁代码才发现，静态防线与 L0 行为测试只能兜住已写下的用例。
+
+## Decision
 
 在 [Issue 1](../../../_backlog/_archived/settled_issues/2026-11-23-static-semantic-guardrails.md) 与 [Issue 2](../../../_backlog/_archived/settled_issues/2026-11-23-l0-client-and-property-testing.md) 提供的静态防线与 L0 行为测试保护下，完成三层结构性收敛并内化上游防御模式：
 
@@ -30,12 +32,12 @@
 - **旧形态**：删掉 `BriefInputs` 冗余平铺布尔与 `TextArtifactResult.json`，清零 `LEGACY_RUNVIEW_CALLS` 旧逃逸名额，不保留平行旧接口。
 - **反证**：[semantic-guardrails.test.mjs](../../../tests/checks/repo/semantic-guardrails.test.mjs) 新增编译器负控子测在内存中构造成员缺失与无 decoder 四例验证 `tsc` 真实报红；[skill-parser-contract.spec.mjs](../../../tests/contracts/skill-parser-contract.spec.mjs) 与 [plan-gate.spec.mjs](../../../tests/run/gates/plan-gate.spec.mjs) 验证样本缺失与多节点 `plan-only` 边界。
 
-## 输掉的方案
+## Alternatives considered
 
 - **另建一份独立冗长的五卷防御式文档副本**：脱离仓内自动化检查的人肉清单易随代码演化失真，改为把可机械化条目直接接进 `tsc` + `semantic-guardrails` + `skill-parser-contract`，[design/40 §5.1](../../../docs/contracts/client-ui.md#defensive-redlines) 只保留紧凑对照表。
 - **对 `useConfigFeed.ts` 机械套用 Reducer**：按 Issue 停损原则拒绝为线性 RPC 轮询流程制造无收益的 Reducer 样板代码。
 
-## 实际跑过的验证
+## Verification
 
 - **先红后绿证据**：
   - `skill-parser-contract.spec.mjs` 初跑直接抓出 [plan-gate.mjs](../../../checks/lib/gates/plan-gate.mjs) 对多节点 `Wave 执行` 层共用 `task_id = plan-only` 误报 `BUG-283` 重号的真实契约冲突（修复前 `exit 1`，补豁免与回归用例后全绿）。
@@ -46,3 +48,14 @@
   - `pnpm verify`：**PASS**（全项绿，含 `md-links`、`md-anchors`、`align-ledger`、`discipline-state-vocab`、`discipline-na-trigger`、`cockpit-doc-registry`、`pack-lint`、`dist-freshness`、`staged-change-pairing`）。
   - `pnpm test`：`test:spec` 与 `test:checks` 全量 **PASS**（包含 Issue 2 全部 Hook+JSDOM 行为测试与恶意 `RunSource` 故障矩阵、五组 PBT/差分、`status-state.spec.mjs`、`graph-state.spec.mjs`、`skill-parser-contract.spec.mjs`、`semantic-guardrails.test.mjs`）。
   - **独立浏览器真入口环境边界说明**：尝试运行 `node checks/smoke/cockpit-truth.entry.mjs` 时返回 `exit 2`（未跑：当前本机工作区缺少 `node-addon-require-builtin` 编译产物 `napi-v9-darwin-arm64/require_builtin.node`，DSH web 子进程无法拉起），如实记为未跑（不作通过宣称），由 JSDOM+RTL 进程内行为与故障矩阵全量验证状态迁移与 UI 渲染等效性。
+
+## Related
+
+> 2026-11-23 ｜ 决定载体：[artifact-read](../../../packages/deep-research-pack/src/lib/run/artifact-read.ts) · [brief-fold](../../../packages/deep-research-pack/src/lib/run/brief-fold.ts) · [run-fold](../../../packages/deep-research-pack/src/lib/run/run-fold.ts) · [final-target](../../../packages/deep-research-pack/src/lib/run/final-target.ts) · [status-state](../../../packages/deep-research-pack/src/client/research-status/status-state.ts) · [graph-state](../../../packages/deep-research-pack/src/client/research-graph/graph-state.ts) · [plan-gate](../../../checks/lib/gates/plan-gate.mjs) · [skill-parser-contract](../../../tests/contracts/skill-parser-contract.spec.mjs) · [semantic-guardrails](../../../tests/checks/repo/semantic-guardrails.test.mjs) · [design/40 §5.1](../../../docs/contracts/client-ui.md#defensive-redlines) · [discipline-map](../../../docs/reference/discipline-matrix.md)
+
+## Consequences
+
+- **代价 = 边界解码成为强制**：请求 `delivered.json` 或 `review/readiness.json` 却缺 `decoder` 直接 `JsonDecoderRequiredError` fail-closed，文本工件不再能顺带读 `.json`；换来的是 JSON 工件类型只有 `readArtifact` 边界一个权威。
+- **代价 = 判别联合收紧后不保留平行旧接口**：`BriefInputs` 的冗余平铺布尔、`TextArtifactResult.json` 与 `LEGACY_RUNVIEW_CALLS` 旧逃逸名额全部清零/删除；换来的是互斥布尔并存空间消失，`assertNever` 能穷举。
+- **代价 = 拒绝为 `useConfigFeed.ts` 制造 Reducer 样板**：它仍是 `sendInstruction` 后串行 20×3s 对账的线性异步流程，核心判定留在 `receiptOf` / `libraryDiff` / `foldMethodAdoption`；换来的是不消除缺陷类的机械拆分被停损挡住，理由留证在本篇。
+- **残留风险**：独立浏览器真入口 `cockpit-truth.entry.mjs` 未跑（本机缺 `node-addon-require-builtin` 的 `napi-v9-darwin-arm64/require_builtin.node`，DSH web 子进程拉不起），状态迁移与 UI 渲染的等效性由 JSDOM+RTL 行为测试与故障矩阵证明，如实记为未跑而不作通过宣称。

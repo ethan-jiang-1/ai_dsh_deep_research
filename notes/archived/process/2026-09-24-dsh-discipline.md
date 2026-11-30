@@ -1,15 +1,15 @@
-# RFC：dsh-discipline 全量枚举——纪律表从子集到全量
+# Agent Note: RFC：dsh-discipline 全量枚举——纪律表从子集到全量
 
-> 状态：implemented
-> 归档：2026-09-27
+Status: implemented
+Archived: 2026-09-27
 
 归宿：roadmap §队列「dsh-discipline 全量枚举」（已离队）· 前置：「vendor-submodule-and-pnpm-dsh」✓（同日毕业）
 
-## 决定
+## Decision
 
 本条目同日立项、同日实施毕业——全量正本 = [docs/discipline-map.md](../../../docs/discipline-map.md)。
 
-## 问题
+## Problem
 
 AGENTS.md 纪律表是首版枚举子集（仅三个来源：vendor docs/testing.md、company 纪律表、
 company inround 研究）——**"你无法继承你从没清点过的东西"**：未清点的纪律不构成约束，
@@ -21,7 +21,7 @@ vendor 逐源枚举（根 AGENTS.md / docs/AGENTS.md / docs/testing.md / .agents
 全树 / postmortem），每行三态：**DSH 做法 → 本仓落点 → 状态**（照搬 / 带证据适配 /
 不适用+理由）；替换 AGENTS.md 首版子集表；源头清单照 company 五件套研究 §六之 1。
 
-## 输掉的方案
+## Alternatives considered
 
 - **照单全收**（否——不适用的必须带理由，否则表会烂成清单墙）；
 - **维持子集**（否——子集来源清单本身没清点过，正是本条目要修的病）。

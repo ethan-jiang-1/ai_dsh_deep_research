@@ -1,11 +1,12 @@
-# 运行形态合同：A+B、P/H/W 与冷启动
+# Agent Note: 运行形态合同：A+B、P/H/W 与冷启动
 
-> 状态：implemented
+Status: implemented
 
-> 来源：[运行形态合同](../../../_backlog/_archived/settled_issues/2026-10-25-run-form-contract.md)、[分发合同](../../../_backlog/_archived/settled_issues/2026-10-25-distribution-contract.md)、[数据边界](../../../_backlog/_archived/settled_issues/2026-10-25-runtime-data-boundary.md)、[冷启动](../../../_backlog/_archived/settled_issues/2026-10-25-standalone-cold-start.md)。
-> 当前合同 = [guides/65](../../../docs/contracts/run-forms.md)。
+## Problem
 
-## 决定
+运行形态此前没有成文合同：整目录复制会把凭据/会话/run 数据一起带走，把 pack 目录当主运行形态等于在 DSH 外再包一个安装器，共享 checkout/home 会让不同人的状态混在一起。兼容性只靠 peer 范围、不写 `engines.dsh`，种子只做快照不做版本，旧工作区要么永远落后、要么被 `--force` 覆盖用户编辑。若不定下 A+B 主形态与 P/H/W 三分，分发与移交会在这些边界上反复漂移。
+
+## Decision
 
 - **运行形态 = A 为主 + B 作为可安装门槛，C 不做。** A = 独立 `DSH_HOME` + profile + workspace；B = pack 目录在构建后可 `dsh plugin add file:<目录>`（profile 记绝对路径，移动即断链）；C = `cp -r` 工作树，会带凭据/会话/run 数据，改由 M3 移交（源码 `export-handoff` / 插件 `export-dist` / run bundle 单独）。
 - **按 per-user 分发 + bundle 移交设计。** 同机多实例用 `DSH_DEV_HOME`、`DSH_RUN_PROFILE`、`DSH_RUN_PORT`、`DSH_RUN_STATE_DIR` 区分；不把共享 checkout/共享 home 作为支持面。
@@ -15,7 +16,7 @@
 - **独立启动 = bootstrap + 参数化。** `dev/bootstrap.sh` 串起 submodule/install/vendor 构建/env/凭据检查；`run-driver up --bootstrap` 起通道；`cold-start.entry` 用独立 home/profile/端口/state 到浏览器面 GREEN。
 - **不新增 D 号。** 本决定未改变 D17（harness/run bundle）、D18（驾驶舱例外）、D21（启动分流）的边界；若后续改变这些边界，另立 D。
 
-## 输掉的方案
+## Alternatives considered
 
 - **C 整目录复制**：最省事，但把凭据/会话/run 数据一起带走，和分离目标冲突；改为显式 handoff。
 - **B 作为主运行形态**：pack 目录自启动要自包含构建、profile 初始化、数据根、端口/进程管理，等于在 DSH 外再包安装器；故 B 只作可安装门槛。
@@ -25,7 +26,7 @@
 - **全部运行态强制移出源码树**：会打断现有 `source dev/env.sh` 与 run 通道；采用“默认仓内 + 可指仓外 + 干净移交”。
 - **不做校验和/离线矩阵**：tarball 与手册会漂移，离线前置靠猜；改为导出时计算 sha256 并写矩阵。
 
-## 实际跑过的验证
+## Verification
 
 - `pnpm verify` 全绿；`pnpm test` 779 pass / 0 fail。
 - `node scripts/smoke/gates.e2e.mjs` 全绿（含 `pack-bundle-compat-engines-drift`、`dev-runtime-clean-stray`、`workspace-versioning-seed-gitignore-missing` 注入案例）；`seed-core` 测试做过 branch-swap 红/还原绿的反证。
@@ -42,3 +43,15 @@
 - 团队层与 Playwright MCP 仍有网络前置（registry/npx 或预置）；手册已写离线矩阵。
 - 旧 run bundle（契约前）含本机绝对路径，不追改；新 run 的路径规则由研究手册与移交流程约束。
 - `engines.dsh` 当前为区间 `>=0.2.1-rc.2 <0.3.0-0`（2026-10-26 改区间，见 [FAQ24 决策](../../archived/process/2026-10-26-faq24-decisions.md)）；换 pin 时同 diff 改 `dsh.compatibility.dshReleases` 与 `engines.dsh`，门禁会拦漂移。
+
+## Related
+
+> 来源：[运行形态合同](../../../_backlog/_archived/settled_issues/2026-10-25-run-form-contract.md)、[分发合同](../../../_backlog/_archived/settled_issues/2026-10-25-distribution-contract.md)、[数据边界](../../../_backlog/_archived/settled_issues/2026-10-25-runtime-data-boundary.md)、[冷启动](../../../_backlog/_archived/settled_issues/2026-10-25-standalone-cold-start.md)。
+> 当前合同 = [guides/65](../../../docs/contracts/run-forms.md)。
+
+## Consequences
+
+- **代价：多形态并存意味着判据也分家。** A 为主、B 只作可安装门槛、C 不做；B 的自启动要自包含构建、profile 初始化与端口/进程管理，故只用来验「可安装」，per-user 分发靠 `DSH_DEV_HOME`/`DSH_RUN_PROFILE`/`DSH_RUN_PORT`/`DSH_RUN_STATE_DIR` 区分，不把共享 checkout/home 当支持面。
+- **换到：移交不带运行态。** P/H/W 三分后 pack 只读、`$DSH_HOME` 不随源或包移交、研究工作区归用户；`export-handoff` 实跑 1102 条目、2.4 MiB，无运行态/凭据/run 数据/依赖/导出包。
+- **换到：兼容性与种子从散文变成机械面。** 宿主字段 `engines.dsh` 为单一权威、`dshReleases` 只作人读矩阵并由门禁对账；种子记录版本 + sha256，`--upgrade` 只覆盖未改文件、改过的写 `.seed-new`、`--force` 不覆盖 `method-library.md`。
+- **残余风险：未验平台与历史 bundle 仍在边界外。** 团队层与 Playwright MCP 仍有网络前置；旧 run bundle（契约前）含本机绝对路径、不追改；`engines.dsh` 为区间 `>=0.2.1-rc.2 <0.3.0-0`，换 pin 时须同 diff 改 `dshReleases` 与区间，门禁会拦漂移；Windows、npm publish、Linux 独立 CI 冷启动未跑。

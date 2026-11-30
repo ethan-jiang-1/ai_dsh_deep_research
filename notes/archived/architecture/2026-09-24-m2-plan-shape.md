@@ -1,8 +1,7 @@
-# RFC：M2 计划形状升级——把 rb_plan 的范围纪律与修订记录吸收进模板
+# Agent Note: RFC：M2 计划形状升级——把 rb_plan 的范围纪律与修订记录吸收进模板
 
-> 状态：implemented
->
-> 归档：2026-10-20（run 模板形状已定型并由 templates/NODES 承载；本 Note 为当时 RFC 依据）
+Status: implemented
+Archived: 2026-10-20
 
 2026-09-24 · 归宿：roadmap ▶「首个完整研究 run」 依据：源头仓亲读实证——`dpt_rb_glm-5-3-deepseek-v4-domestic-chips/rb_plan.md`（真实 run 的计划书实物）对照本仓 `research-workspace/templates/run/`。
 
@@ -10,7 +9,7 @@
 
 第 ① 件（落地序见 roadmap 队列行）：无前置；run-mechanics 的流程图与验收引用本件产物。
 
-## 问题
+## Problem
 
 源头计划书里三块真功夫，我们的模板没有载体：
 
@@ -38,7 +37,7 @@
    （原定 `runs/<slug>-v2/` 新目录，D17 修订 = 同 bundle final/ 版本演进——见 run-bundle
    Note），**记录形状对齐源头**。
 
-## 输掉的方案
+## Alternatives considered
 
 - **照搬 rb_* 控制文件全套**（rb_status/rb_queue/rb_trace）：否——那是无状态会话的崩溃
   恢复机制；DSH 会话日志即真相（映射表 §2 已弃用，维持）。

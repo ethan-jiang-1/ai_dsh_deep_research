@@ -1,14 +1,14 @@
-# final.md 标题重复机械门禁（node-gate 门R）——oss-dr 借鉴 A1 落地
+# Agent Note: final.md 标题重复机械门禁（node-gate 门R）——oss-dr 借鉴 A1 落地
 
-> 状态：implemented
-> 归档：2026-11-10
+Status: implemented
+Archived: 2026-11-10
 
 出处 = [_done/_closed_plans/2026-10-06-oss-dr-lessons.md](../../../_backlog/_archived/settled_issues/2026-10-06-oss-dr-lessons.md)
 候选 A1（用户 2026-10-06 点名提前激活，走完取题→实施→验收→毕业闭环）；机制出处 =
 local-deep-research `HeadingRepetitionGuard`（事故 #6452，材料 =
 [_done/_reference/oss-dr-mining/2026-10-06-oss-dr-arch-mining.md](../../../_backlog/_archived/research/oss-dr-mining/2026-10-06-oss-dr-arch-mining.md) §3c）。
 
-## 决定
+## Decision
 
 node-gate 新增**门R（标题重复退化门）**：run 根 `final.md`（当前版）中 verbatim 标题行
 （`#{1,6}` 前缀、去尾白后整行比对）同一标题出现 **≥4 次 → RED**；断代契约日 = **2026-10-06**（`HEADING_CONTRACT_DATE`），此前交付的 bundle
@@ -27,7 +27,7 @@ PRE-CONTRACT 如实报告不计红（门L/门④ 断代成例同构）。
   是零参数的 verbatim 计数（无标定面）；红灯成本 = 收口去重，误报面近零；用户点名提前
   即复活条件已满足。
 
-## 输掉的方案
+## Alternatives considered
 
 - **schema-scan 在场级断言**（候选 A1 原表述）：全量归档扫描会追溯红历史 bundle，需另造
   per-check 断代机制——node-gate 已有成例，成本更低语义更准；
@@ -37,7 +37,7 @@ PRE-CONTRACT 如实报告不计红（门L/门④ 断代成例同构）。
 - **只借 LDR 代码**：其守的是流式输出截断（runtime 面），本仓交付物是 final.md 文件——
   只借判据（verbatim ≥4）与"局限诚实声明"文风，不借实现。
 
-## 验证
+## Verification
 
 - 反证先红后绿：`tests/run/node-gate.test.mjs` 门R 六断言（RED / ×3 边界 PASS / 合规 PASS /
   PRE-CONTRACT 断代 / N/A 无对象 / 隔离不连坐）+ 夹具 `fixture-heading-{degenerate,healthy}`；

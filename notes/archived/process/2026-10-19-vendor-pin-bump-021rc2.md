@@ -1,17 +1,17 @@
-# vendor pin 升到 dsh-v0.2.1-rc.2——兼容性重校与四处「从没被走到」的缺陷
+# Agent Note: vendor pin 升到 dsh-v0.2.1-rc.2——兼容性重校与四处「从没被走到」的缺陷
 
-> 状态：implemented
-> 归档：2026-11-10
+Status: implemented
+Archived: 2026-11-10
 
 归宿：`vendor/dsh` submodule pin 换代（`dsh-v0.2.0-rc.2` → `dsh-v0.2.1-rc.2`）；插件兼容性 = 已实证
 
-## 决定
+## Decision
 
 `vendor/dsh` 从 `639ed01`（`dsh-v0.2.0-rc.2`）升到 `687f282e86`（`dsh-v0.2.1-rc.2`），
 pack 的 18 个 peerDeps 与 `dsh.compatibility.dshReleases` 同步到 `^0.2.1-rc.2` / `dsh-v0.2.1-rc.2`。
 **兼容性结论 = 兼容**，证据见下「验证证据」全档（含真模型端到端 run）。
 
-## 问题
+## Problem
 
 换 pin 是一次跨面换代：身份写四处、版本镜像散布 docs/scripts/tests、构建链依赖上游的
 workspace 布局假设。0.2.1 恰好改动了后者——**包级 `tsdown.config.ts` 会替换根 workspace 布局**，
@@ -80,7 +80,7 @@ names …」的间接引用，具体 checkout 路径与 GUI 端口落在 runtime
 两处都是「代码在、路径没走过」，所以既没被测试咬到也没被冒烟咬到——这类缺陷只有真端到端能暴露，
 这也正是用户要求「最后一定要上端到端测试」的实证价值。
 
-## 实际跑过的验证
+## Verification
 
 | 档 | 结果 |
 |---|---|
@@ -237,7 +237,7 @@ names …」的间接引用，具体 checkout 路径与 GUI 端口落在 runtime
 抛出的 Error 文本；再用 `entries()` / `guide()` 在**根 ctx** 上取样（`scoped` 上取会抛
 `cannot get required service ... in inactive context`——这条报错本身就是"作用域已失活"的铁证）。
 
-## 输掉的方案
+## Alternatives considered
 
 - **「把四个角色塞进一个分组/子菜单」**：先想过按 kind 或分组标签收拢，但 vendor 的 preset
   注册面（`@deepseek-ai/dsh-agent-preset` 行）**只有 `order`** 这一个排序杠杆，没有分组字段

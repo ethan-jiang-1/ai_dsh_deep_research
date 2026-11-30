@@ -1,13 +1,12 @@
-# 节点拓扑演进程序——改轨道六处同步技能（pipeline-polish 面⑦）
+# Agent Note: 节点拓扑演进程序——改轨道六处同步技能（pipeline-polish 面⑦）
 
-> 状态：implemented
->
-> 归档：2026-10-10（notes-stocktake 边界个案 B 裁定：六处同步清单 + 四条已知坑已由 changing-node-topology SKILL 全文承接〔2026-10-08 体检核实〕，活面零引用——裁定记录 = `notes/archived/2026-10-10-archive-review-surface.md`）
+Status: implemented
+Archived: 2026-10-10
 
 出处：[pipeline-polish 卡](../../../_backlog/_archived/settled_issues/2026-09-28-pipeline-polish.md) 面⑦（收尾
 棒；主序 ⑤②③④ 已毕业 2026-10-03）。
 
-## 决定
+## Decision
 
 1. **新开发技能 `changing-node-topology`**（`.agents/skills/`，model-invoked——改轨道任务
    以队列条目到达，代理须自主发现程序，与 writing-a-gate/adding-a-research-role 同理由）：
@@ -24,7 +23,7 @@
 3. **零机制新增**：dev-skill-format 门禁已把守技能形状；清单是过程 checklist 非恒真事实，
    不起 verify 门禁。
 
-## 输掉的方案
+## Alternatives considered
 
 - **程序写进 NODES.md**：NODES 进模型可见面（agent-instructions 注入角色会话），开发程序
   是开发侧工作记忆——读者不同，混入 = 角色会话吃进开发噪音；
@@ -33,7 +32,7 @@
 - **同步清单起 verify 门禁**：文件存在 ≠ 同步做对——机械门查不出"漏改"，checklist 的价值
   在过程不在断言（防空语料门禁的适用对象是扫描面）。
 
-## 验证
+## Verification
 
 - **dev-skill-format 门禁过**（frontmatter name = 目录名；description 以 "Use " 开头携带
   触发分支 + 反向分支路由到 writing-a-gate）；

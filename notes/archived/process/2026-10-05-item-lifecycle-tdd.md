@@ -1,13 +1,13 @@
-# 条目级验收 TDD 化（proposed → implemented 流程纪律）
+# Agent Note: 条目级验收 TDD 化（proposed → implemented 流程纪律）
 
-> 状态：implemented
-> 归档：2026-11-10
+Status: implemented
+Archived: 2026-11-10
 
-## 问题
+## Problem
 
 队列条目从 notes/proposed/ 推进到 implemented/ 的过程缺少强制的"先测后做"环节：RFC 验收判据可以是散文，实施可以不预先定义检查方式就动手，收尾可以声称完成而没有判据逐条对账的证据。仓级机械门禁（verify / tests）只覆盖结构与回归面，覆盖不到条目自己的验收——门禁全绿与"条目验收满足"是两个命题。
 
-## 决定
+## Decision
 
 用户定调（2026-10-05）：条目推进遵循 TDD 式手段——先考虑怎么测，实现后看测试满足了吗，反复做对；全程要证据，不随性发挥。落点（判据四型 = 机械门禁 / 契约测试 / 对账命令 / 人工判据）：
 
@@ -19,7 +19,7 @@
 
 2026-10-05 同日强化（对齐姊妹仓 `ai_dsh_assitant` notes/README §二之三——同日同定调的独立落地，钉版 = [00-index §外部研究材料](../../../docs/00-index.md)）：验收门补四条硬边界——①验收写不出可执行检查 = 提案未成熟，回推敲不进实施；②改断言迁就实现不是修法（不许放宽/归一化凑绿，断言只在行为/合同真实变化时同 diff 改）；③未验项不得写 implemented，阻断如实写「阻断 + 原因」；④随性发挥复发 →「implemented 必带真跑命令」升为机械门禁（负例夹具同 diff），无复发不预铺。[notes/README](../../README.md) 增「proposed → implemented 的执行纪律」门牌节（指针至 guides/60 §0 与本 Note——一个事实一个家，不复制正文）。
 
-## 输掉的方案
+## Alternatives considered
 
 ### 只在当前条目执行、不改流程文档
 
@@ -33,7 +33,7 @@
 
 冷启动走查、语义不重述等判据本质是判断；强 mechanize 会产生假牙齿（[floor 门禁教训](../../rejected/process/2026-09-24-floor-gates.md)、[evidence caliber 教训](../../rejected/process/2026-09-24-frontmatter-caliber-gate.md) 同源）。人工判据型要求记录走查证据，不要求伪装成机械断言。
 
-## 验证
+## Verification
 
 - `pnpm verify`：全绿（本变更同 diff 实跑；新增链接经 md-links / md-anchors 实检）。
 - `pnpm test`：194 passed，0 failed。

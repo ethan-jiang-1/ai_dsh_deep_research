@@ -1,16 +1,14 @@
-# RFC：观察面 GUI 化（client-face-bootstrapping + run-status-tab）
+# Agent Note: RFC：观察面 GUI 化（client-face-bootstrapping + run-status-tab）
 
-> 状态：implemented
+Status: implemented
 
-> 历史注记（2026-10-30）：本页是驾驶舱 Stage 0–3 的 RFC 毕业记录；“未完成部分”（步骤条 /
-> 矩阵 / review 渐进 / 工具卡）已由 [observability-completion](../../archived/feature/2026-09-25-observability-completion.md)
-> 等后续交付。现行构成 = [design/40](../../../docs/contracts/client-ui.md)；
-> 本页因 `client-keys` 门禁红证出处仍留活跃（见 design/40 §7）。
+## Problem
 
-归宿：roadmap §队列「观察面 GUI 化」（2026-09-25 马拉松条目 3，已毕业离队）；
-真人 HITL run 验收**延期给队列条目「研究类型覆盖」**（见文末互指）。
+观察面要在驾驶舱里 GUI 化：右栏需要一个「研究状态」页签，把 journal 流与 HITL 挂起显形；但 D7 的边界不允许 pack 随便扩面，所以这次交付必须是有界例外——只放 `src/client/` 源与一件双半 tsdown 产物 `lib/client.js`，用途限定研究观察/调试。
 
-## 决定
+约束还在构建链本身：host 与 client 的 Context 类型增强冲突单程序不可兼得，tsconfig 必须分叶；exports 三出口、`dsh.client` 与 cordis.patch 的 `research-client` 行三件套必须对齐。若不做这次毕业，journal 流与 HITL 挂起就没有默认可见的页面；做而不按有界例外，则等于整体放开 D7，把最小口子变成任意扩面。
+
+## Decision
 
 按 RFC 两段三步交付观察面 client 面（**D18 = D7 的第一处有界例外**：pack 获准 `src/client/` 源 +
 双半 tsdown 产物 `lib/client.js`，构建产物只此一件，用途限定研究观察/调试）：
@@ -60,7 +58,7 @@
 - **浏览器端到端活标题翻转**：观察点待真人 run 目验（受会话列表工作区归组 + 成员行同文本
   的自动化定位阻隔；fold 单测 + 盘侧实证 + 页签挂载三证在案）。
 
-## 输掉的方案
+## Alternatives considered
 
 - **整体放开 D7**（不限观察面用途）：否决——教义演进留最小口子，皮肤/品牌面仍在搁置池；
 - **host `@Remote` 读模型起步**：押后——起步走 `remote.session.follow` 零 host 面改动；
@@ -74,3 +72,20 @@
 
 一场真人 HITL 全流程 run：页签/活标题/横幅可用、矩阵与 review 状态与 run bundle 一致。
 未跑不阻塞本次毕业——用户带题时由该条目一并收口（互指已建）。
+
+## Related
+
+> 历史注记（2026-10-30）：本页是驾驶舱 Stage 0–3 的 RFC 毕业记录；“未完成部分”（步骤条 /
+> 矩阵 / review 渐进 / 工具卡）已由 [observability-completion](../../archived/feature/2026-09-25-observability-completion.md)
+> 等后续交付。现行构成 = [design/40](../../../docs/contracts/client-ui.md)；
+> 本页因 `client-keys` 门禁红证出处仍留活跃（见 design/40 §7）。
+
+归宿：roadmap §队列「观察面 GUI 化」（2026-09-25 马拉松条目 3，已毕业离队）；
+真人 HITL run 验收**延期给队列条目「研究类型覆盖」**（见文末互指）。
+
+## Consequences
+
+- **有界例外买到，构建面变复杂**：只开 `src/client/` 源与一件 `lib/client.js` 产物，代价是 tsconfig 分叶与三件套对齐（exports 三出口 ↔ `dsh.client` ↔ cordis.patch 的 `research-client` 行）；换来的是 D7 仍是默认边界，皮肤与品牌面仍留在搁置池。
+- **首次真浏览器加载就还了升 pin 的债**：一加载就抓到 205 个包 host 半缺失（clientBundle 助手静默外置）与前端壳 stale，代价是 `vendor-build.sh` 固化 ⑦ host 半补建 ⑧ 前端壳重建两步；换来的是主线 Web UI 复活。
+- **活标题买到，端到端目验仍是观察点**：共享折算 `src/lib/hitl-fold.ts` + keyless 7 断言 + 盘侧谓词（真模型真实调 ask 且挂起）三证在案，代价是浏览器端到端活标题翻转受会话列表工作区归组与成员行同文本的自动化定位阻隔。
+- **时间盒换来的优先级**：步骤条 / 矩阵 / review 渐进与 C 工具卡未做，代价是 B-full 计划项留空、真人 HITL run 验收延期给「研究类型覆盖」条目；换来的是用户点名的活标题与 journal 流先落地，数据面已通。

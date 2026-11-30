@@ -1,9 +1,9 @@
-# 研究状态页签渐进面接通（根因链与修复）
+# Agent Note: 研究状态页签渐进面接通（根因链与修复）
 
-> 状态：implemented
-> 归档：2026-09-28
+Status: implemented
+Archived: 2026-09-28
 
-## 决定
+## Decision
 
 渐进面（步骤条/证据计数/交付状态/研究问题行）的数据面 = **会话工作区根的 `workspaceFiles` 读取**
 （`list('.')` → 最新 `drt_*` → 文件在场性 → `run-fold.deriveSteps`）。诊断结论：该面此前"空"
@@ -43,7 +43,7 @@ skill 跑完。修好工作区注册后，新会话实测 `手册注入? true`�
   / 问题行），并保留活动流断言（既有会话路径）。13 断言 ALL PASS；
 - 首场 run 的 bundle 成为断言真值来源（步骤条"交付"current、证据 31 份）。
 
-## 输掉的方案
+## Alternatives considered
 
 - **让页签读工作区外路径**：不可行——`confine` 是安全边界（工作区外一律拒），不该绕过；
 - **把 bundle 挪进会话工作区**（复制一份到 harness-home）：否决——run bundle 是交付记录，

@@ -1,13 +1,13 @@
-# Note：harness / run bundle 分离（D17）——"题目出 RFC"的分层纠偏与 drt_ 目录契约
+# Agent Note: Note：harness / run bundle 分离（D17）——"题目出 RFC"的分层纠偏与 drt_ 目录契约
 
-> 状态：implemented
-> 归档：2026-11-10
+Status: implemented
+Archived: 2026-11-10
 
 > 2026-09-24 · 用户 steer（非队列条目，先例 d5a9113）· 互链：加固探针 Note 遗留 1（本 Note
 > 销账）· 正本落点：design/10 §1 第一性分层 + 00-index D17 / 术语映射 + 研究手册 §分层铁律
 > + 手册 §目录约定（drt_ 契约）
 
-## 决定
+## Decision
 
 1. **`研究报告 = harness(bundle)`**——harness（pack + 手册 + templates + docs/notes）只读、
    零 per-run 状态、run 期间零写入；演进只走开发环、只由 run 复盘证据驱动；harness 内
@@ -31,7 +31,7 @@ journal.md + 会话日志承担血统）；per-bundle BUNDLE_ENTRY/BUNDLE_MAP（
 手册 agent-instructions 注入使 per-bundle 地图冗余）；dpt_archived 归档区（bundle 本就不进
 git，暂无归档需求）。
 
-## 输掉的方案
+## Alternatives considered
 
 - **往 RFC 加"换题注记"销加固探针遗留 1**（本修正的原计划）：否——题目决策与换题记录都
   是实例层记账，写进框架文档 = 分层错误上加错误；正解 = 删题目，不是注记题目。
@@ -47,7 +47,7 @@ git，暂无归档需求）。
   DSH"bundle 行"（cordis.patch.yml 配置行）撞车。定名 run bundle，两词连用禁缩写，
   消歧规则进术语映射。
 
-## 实际跑过的验证
+## Verification
 
 - `node scripts/verify.mjs`：13 门禁全绿（workspace-contract 契约改动：runs/ 静态目录检查
   移除——门禁登记表同 diff 更新；无新门禁，无新反证义务）。
@@ -62,7 +62,7 @@ git，暂无归档需求）。
 - pack-contract-sync 门禁（D17 事故 2 新增）：真实红（7 文件 13 处 runs/ 逐文件点名）→
   同 commit 修复 → 绿；终态 14 门禁 + 20 tests 全绿。
 
-## 环境状态
+## Consequences
 
 - run 通道已重启：web 3081 + 仪表盘（--root research-workspace 扫描 drt_*/）；CPU 题面已
   kickoff（session-d29822ed），HITL1 三问挂起待用户答——lead 会话创建于 persona 修复前，

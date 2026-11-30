@@ -1,7 +1,7 @@
-# keyless 录制快照面（输出快照级回归）——已交付
+# Agent Note: keyless 录制快照面（输出快照级回归）——已交付
 
-> 状态：implemented
-> 归档：2026-10-24
+Status: implemented
+Archived: 2026-10-24
 
 > 部分取代（2026-10-09）：本文拥有回放通道选型（keyless、禁真 LLM、插 llm-replay）与三层判据的
 > 立项理由；"场景声明住 `snapshot.yml`、夹具落 `tests/fixtures/`"的部分已由
@@ -11,7 +11,7 @@
 2026-09-24 立项（当日搁置）、2026-09-27 复活（频率条件实质到达：单日 6+ 次模型可见文本变更
 各耗真模型档验证）并交付。先例 = vendor `snapshots/web/web-search-round/`。
 
-## 决定
+## Decision
 
 **窄带钉法**：只钉研究工具面（spawn_teammate / web_search / team_task_* / ask_user_question /
 present）的会话流 + 观察面渲染，不整代快照。四件套（形状照 vendor 先例）：
@@ -50,7 +50,7 @@ present）的会话流 + 观察面渲染，不整代快照。四件套（形状�
   活动行从未出行（连单测也用假形状与错代码互证）。已修 `tool-card.ts` + `activity-fold.ts`
   + 单测改真实形状 + 补 tool-card 测试欠账；client 面重建后冒烟实证卡标题带查询词。
 
-## 输掉的方案
+## Alternatives considered
 
 - **E1 时随解析依赖引入**：E1 事故本身（`cannot resolve active package`）——快照二包只作
   devDependency 解析物，绝不进 runtime 依赖（vendor-links 门禁把守）；
@@ -77,7 +77,7 @@ present）的会话流 + 观察面渲染，不整代快照。四件套（形状�
 - **L0**：`pnpm verify` 全绿（含 vendor-links = 依赖面零污染）· `pnpm test` 66/66（+8：
   tool-card 真实形状断言与 activity-fold queries 形态）。
 
-## 环境状态
+## Consequences
 
 - 冒烟端口 3103（preset-smoke 3099 / l4-lite 3101 各自独占）；run 通道 3081 已随 profile 重建
   复活（token 在 `dev/smoke-workspace/web.log`）；

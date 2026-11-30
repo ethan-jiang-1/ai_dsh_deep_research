@@ -1,11 +1,11 @@
-# release-smoke 五件套补齐：L2 安装面的 client 半断言与进程卫生
+# Agent Note: release-smoke 五件套补齐：L2 安装面的 client 半断言与进程卫生
 
-> 状态：implemented
-> 归档：2026-11-10
+Status: implemented
+Archived: 2026-11-10
 
 同轮关闭的推敲卡：[_backlog/_archived/settled_issues/2026-10-09-release-smoke-hardening.md](../../../_backlog/_archived/settled_issues/2026-10-09-release-smoke-hardening.md)（探查实录与形态拍板记录在卡上）。
 
-## 决定
+## Decision
 
 对照 company@59551f2 逐行差异表补齐 L2 安装面的五处缺口（出处 = [company 钉版复核 Note](../process/2026-10-09-company-repin-review.md) 候选②；探查修正与形态拍板记录在卡上）：
 
@@ -19,7 +19,7 @@
 
 端口收割逻辑（listenersOn/reclaimPort）从 preset-smoke 抽出 `scripts/lib/port-reclaim.mjs`（消费方 = preset-smoke 兜底/收尾、release-smoke ⑤ 后释放验证——一个事实一个家）。
 
-## 输掉的方案
+## Alternatives considered
 
 - **形态 A**（release-smoke 自 boot + fetch html.includes，company release-smoke 原样）：需新端口 + 搬 boot/收割机械，每次 L2 多一次 boot——输给形态 B（guardrail 正本之家 + 零新 boot）。
 - **形态 C**（真浏览器安装域化，验收表原措辞）：抓 apply 抛错砖屏，但装载面源码域 client-load-smoke 已守，安装域特有风险（装配/槽位错）fetch 已抓——成本高边际收益低。验收表措辞同 diff 修正为 fetch 断言（依据 = 0002 修正案，非迁就实现）。
@@ -27,7 +27,7 @@
 - **照搬 company 的 built-CLI 前置检查与 rm-lib 重建**：本仓 tsx 源码基线（D10）+ prepack 覆盖构建发生，有意裁剪不变。
 - **动态读 submodule tag 做兼容矩阵判据**：gates-smoke 副本不拷 submodule 内容（gitlink），动态读在副本内必 fail-loud、案例无法断言注入报因——改 `verify/context.mjs` 内 `VENDOR_TAG` 常量（vendor-pin 的 PIN 同款形态，pin-agreement 对该复述对账）。
 
-## 实际跑过的验证
+## Verification
 
 反证（先红后绿，全部实跑）：
 
@@ -42,6 +42,6 @@
 
 未跑项：L4-lite / team-preflight（真模型档，本轮无模型可见面改动——改的是冒烟/门禁/装配，persona/skills/手册零改动）；client-hitl-smoke（真模型档，同前）。client-load-smoke 2 FAIL 为脚本自诊断的环境态（"dev home 缺该会话——用 --session 指定"），与前两轮毕业登记的环境性红同款，与本 diff 无关（本 diff 对 client 面仅改 import 指向，模块收录断言 PASS）。
 
-## 环境状态
+## Consequences
 
 dev home = `runtime/harness-home`（source dev/env.sh）；L2 跑过两轮 sabotage 红与一轮全绿，`release-check` profile 与锁均正常回收。

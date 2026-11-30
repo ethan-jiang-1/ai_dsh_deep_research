@@ -1,13 +1,12 @@
-# wave0 侦察打磨——leads 计数对账与交接门升格（pipeline-polish 面②）
+# Agent Note: wave0 侦察打磨——leads 计数对账与交接门升格（pipeline-polish 面②）
 
-> 状态：implemented
->
-> 归档：2026-10-20（pipeline-polish 面②已落地，leads 门语义现由 NODES/node-gate 与测试承载）
+Status: implemented
+Archived: 2026-10-20
 
 出处：[pipeline-polish 卡](../../../_backlog/_archived/settled_issues/2026-09-28-pipeline-polish.md) 面②（主序
 ⑤→②→③→④ 第二棒；面⑤首棒已毕业 2026-10-03）。
 
-## 决定
+## Decision
 
 1. **lead-mapping skill 新增「定稿自检（交稿前三对账）」节**（scout 模型可见面）：
    ① **计数对账**——写进 leads.md 的每个数字必须自己逐条点数过或有证据卡依据，不确定不写数
@@ -32,7 +31,7 @@
 3. **NODES.md 判据级表述升格**（机械把守两层：判据级 = node-gate v2 = 交付两门 + leads 交接门）
    + 双副本同步（sync-pack-workspace 9 文件）。
 
-## 输掉的方案
+## Alternatives considered
 
 - **计数一致性机械化**（对账外部来源）：需内容级判断与重抓，机械查不出"口径真实"（floor
   教训：实测前数值门禁是假牙齿）——归 skill 自检 + critic 狩猎；
@@ -41,7 +40,7 @@
 - **scout persona 同步加判据**：方法是 skill 的家（一个事实一个家），persona 复述 = 双 home
   漂移源——persona 零改动。
 
-## 验证
+## Verification
 
 - **先红后绿**（writing-a-gate 完成判据）：11 个新形态夹具
   （`tests/fixtures/node-gate/bundles/fixture-leads-*`）先红（实现前 tests 11 失败）后绿；

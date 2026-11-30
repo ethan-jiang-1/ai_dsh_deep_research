@@ -1,7 +1,7 @@
-# backlog 五段流水线：研究 → 定性 → 落地 → 审查 → 归档
+# Agent Note: backlog 五段流水线：研究 → 定性 → 落地 → 审查 → 归档
 
-> 状态：implemented
-> 归档：2026-11-10
+Status: implemented
+Archived: 2026-11-10
 
 > 来源：用户 2026-11-02 请求——`_backlog/AGENTS.md` 与根 `AGENTS.md` 配合，状态驱动研究、定性、落地、
 > 审查（可跳）与归档；全局决定 = `/tmp/D001-agent-work-item-lifecycle.md`（D001）。规则正文 =
@@ -9,7 +9,7 @@
 > （工作路径/关闭）、[notes/AGENTS.md](../../AGENTS.md)（收件/写入时机）、
 > [issue-to-note](../../../_backlog/methods/issue-to-note.md)（去向）。本篇只记为什么与验证。
 
-## 决定
+## Decision
 
 1. **五道门，三轨词汇。** 共享 `研究 → 定性 → 落地 → 审查/验收 → 归档`；issue 用
    `推敲中 → 待落地 → 已结`（+ `等人拍板`/`叫停`），bug 保持 `排查中 → 修复就绪 → 修复落地 → 已修`，
@@ -37,7 +37,7 @@
    活跃 research 题名页的 `status`/`opened`/`> 状态：` 镜像、`已定性` 的非空 `> 结论：`。
    这正是此前注释里登记为 under-pressure 的 acceptance-presence 族。
 
-## 输掉的方案
+## Alternatives considered
 
 - **issue `落地中`**：把判断记录变成第二套任务追踪器，撞 D19/D20；执行状态归会话 plan/todo。
 - **issue `待审`**：与 `等人拍板` 重叠，模糊「谁能移动/谁能验收」；审查是守卫不是状态。
@@ -50,7 +50,7 @@
 - **`去向` 直接链未来 Note/RFC**：`md-links` 红；交接期用 inline code，关闭期换 live link。
 - **把 `审查：跳过` 写成 verified**：完成定义失真。
 
-## 实际跑过的验证
+## Verification
 
 - **门禁红→绿**：先加 `tests/contracts/backlog-liveness.test.mjs` 新契约，跑出 3 个红
   （`待落地` invalid status、`修复就绪` 缺 `## 修复判据`、research 题名页缺 frontmatter）；扩

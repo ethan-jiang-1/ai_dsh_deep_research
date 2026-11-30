@@ -1,18 +1,14 @@
-# run context：run bundle 读面与绑定信任（已落地）
+# Agent Note: run context：run bundle 读面与绑定信任（已落地）
 
-> 状态：implemented
->
-> 首提 2026-10-23 ｜ 合同 [design/40 §2](../../../docs/contracts/client-ui.md) ｜
-> 读面 [run-context.ts](../../../packages/deep-research-pack/src/lib/run/run-context.ts) +
-> [run-source-browser.ts](../../../packages/deep-research-pack/src/client/run-source-browser.ts) +
-> [run-source-node.mjs](../../../checks/lib/gates/run-source-node.mjs) ｜
-> 信任 [binding-trust.ts](../../../packages/deep-research-pack/src/lib/run/binding-trust.ts) ｜
-> 回归 [run-context.spec.mjs](../../../tests/run/gates/run-context.spec.mjs) ·
-> [run-context-node.spec.mjs](../../../tests/run/gates/run-context-node.spec.mjs) ·
-> [run-source-browser.spec.mjs](../../../tests/cockpit/client/run-source-browser.spec.mjs) ·
-> [binding-trust.spec.mjs](../../../tests/run/gates/binding-trust.spec.mjs)
+Status: implemented
 
-## 决定
+## Problem
+
+run bundle 的读面（位置 / 在场 / 分页 / 读策略）此前在四个页签与四个 Node 工具里各写一遍，至少 8 份三操作桶循环；规则没有家，读策略就漂——`review.md` 在状态页翻到 eof、在终稿页只读 600 行，真实 1448 行的文件（`FAIL@571` / `PASS@1442`）会被终稿页读成「审查未过」。
+
+同一类漂移还出现在绑定信任上：配置页会在立项预检窗把上一场 run 显示成「本次研究」。若不把读面收进一个模块、把绑定信任立成独立政策，下一份三位置循环与下一个读策略仍会各自演化，而 keyless 的发现与翻页测试面也无处可挂。
+
+## Decision
 
 **run bundle 的读面收进一个模块，位置/在场/分页/读策略只此一份。**
 D28 的三操作桶（根 / `archive/` / `_abandoned/`）此前在四个页签与四个 Node 工具里各写一遍
@@ -40,7 +36,7 @@ D28 的三操作桶（根 / `archive/` / `_abandoned/`）此前在四个页签�
   出现 `_abandoned` 候选链即红（`src/lib/final-target.ts` 的终稿地址校验是另一件事，不在词法
   门禁范围）；`finalCandidates` 已删除，三位置发现只剩 run-context 一份。
 
-## 输掉的方案
+## Alternatives considered
 
 - **layout 注册表 + generator effects（`Script`/`Port` 双驱动）**：技术上能同时支持 sync Node 与
   async 浏览器，但为 8 个调用点引入新的控制流概念，fresh agent 要跨过 generator 才能读懂读面；
@@ -57,7 +53,7 @@ D28 的三操作桶（根 / `archive/` / `_abandoned/`）此前在四个页签�
   oracle 的价值在独立——让它复用生产实现会掩盖实现自己的漂移。两者保留，边界登记在
   design/40 §6。
 
-## 实际跑过的验证
+## Verification
 
 - 红证（每条都是先看到红，再还原绿）：
   - 模块缺席时 `run-context.spec.mjs` import 失败（首跑 1 文件红）；
@@ -78,3 +74,24 @@ D28 的三操作桶（根 / `archive/` / `_abandoned/`）此前在四个页签�
 - 对抗自审修复：终稿 30s 轮询用完整 `dir/name`（不再 stat 工作区根）；`plan/vN.md` 快照与
   `plan.md` 共用 800 行策略（此前漏成默认 40）；配置页只在 bound slug 变化时重读；
   review/plan 的 `truncated` 不再当完整文折叠。
+
+## Related
+
+>
+> 首提 2026-10-23 ｜ 合同 [design/40 §2](../../../docs/contracts/client-ui.md) ｜
+> 读面 [run-context.ts](../../../packages/deep-research-pack/src/lib/run/run-context.ts) +
+> [run-source-browser.ts](../../../packages/deep-research-pack/src/client/run-source-browser.ts) +
+> [run-source-node.mjs](../../../checks/lib/gates/run-source-node.mjs) ｜
+> 信任 [binding-trust.ts](../../../packages/deep-research-pack/src/lib/run/binding-trust.ts) ｜
+> 回归 [run-context.spec.mjs](../../../tests/run/gates/run-context.spec.mjs) ·
+> [run-context-node.spec.mjs](../../../tests/run/gates/run-context-node.spec.mjs) ·
+> [run-source-browser.spec.mjs](../../../tests/cockpit/client/run-source-browser.spec.mjs) ·
+> [binding-trust.spec.mjs](../../../tests/run/gates/binding-trust.spec.mjs)
+
+## Consequences
+
+- **单一读面买到，Node 侧只迁必要处**：`src/lib/run-context.ts` 纯逻辑、不 import `node:*`、永不 throw，`openRun` 按桶序发现；代价是 `gateBundle` / `scanAll` 的判据核保持同步，三个 Node 工具各自显式传 buckets；换来的是 63 个门禁测试不必为读面改签名。
+- **整文件读取买到，流量与分页代价**：终稿页改为整文件读到 eof（触顶如实 `truncated`），代价是一个 1448 行 review 约 50KB 要一次读入、不再有「继续加载」分页；换来的是长文件不会被静默短读成「审查未过」。
+- **绑定信任独立政策买到，结论面要自己消费**：`bindingTrust` 自己折 HITL，write 永远可信、read 在 `pending` / `kickoff` 信号下抑制并带 reason，代价是状态/配置/图谱三页签只能消费结论、不能各自再判；换来的是配置页不再把上一场 run 显示成「本次研究」。
+- **机械门禁买到，词法面是窄带**：`run-context-single-source` 只在 `src/client` 的 tracked `.ts/.tsx` 非注释行出现 `_abandoned` 候选链时红，代价是 `src/lib/final-target.ts` 的终稿地址校验不在该门禁范围；换来的是三位置发现只剩 run-context 一份。
+- **独立 oracle 保留**：`run-dashboard` 与 `client-load-reference.support` 不复用生产实现，代价是投影逻辑存两份；换来的是实现自己的漂移不会被 oracle 一起掩盖。

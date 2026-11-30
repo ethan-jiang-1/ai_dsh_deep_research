@@ -1,13 +1,13 @@
-# Note：notes 纪律补借 P0——树形、归档元数据、拒绝条重启条件与归档校准 skill
+# Agent Note: Note：notes 纪律补借 P0——树形、归档元数据、拒绝条重启条件与归档校准 skill
 
-> 状态：implemented
-> 归档：2026-11-29
+Status: implemented
+Archived: 2026-11-29
 
 > 出处：[落地卡](../../../_backlog/_archived/settled_issues/2026-11-14-notes-discipline-hardening.md) ·
 > 研究 = [notes 工程纪律补借](../../../_backlog/_archived/research/notes-discipline-borrow/2026-11-13-notes-discipline-borrow.md) ·
 > 规则正文 = [notes/README](../../README.md) · 数据面 = [evaluation §L0](../../../docs/evaluation.md)
 
-## 决定
+## Decision
 
 **补四道窄把守 + 一个判断载体，位置不动、不加分类层、不动冻结件正文。** 2026-11-13 的探针
 实测：嵌套目录、未知生命周期层、无日期文件名、重复状态行、无元数据冻结件全部静默通过；往
@@ -37,7 +37,7 @@
 
 **边界**：`notes/` 留在仓库根目录；不引入 class 层；不改任何冻结件正文；不做 P1 封印。
 
-## 输掉的方案
+## Alternatives considered
 
 - **加 class 子目录（孙目录）**：82/136 篇时点主题家族 61/94、机制名检索未失效；迁移要改
   133 个 tracked `.md` 的引用、187 对登记与冻结件出链；且封印一旦落地，历史层不可重组，
@@ -51,7 +51,7 @@
   两件事风险与验收面不同，绑在一起会让 P0 被 P1 的设计争论拖住。
 - **重命名 `v2`/`final` 文件**：版本化发布 Note 是有意命名；重命名 = 全仓链接与登记簿噪声。
 
-## 实际跑过的验证
+## Verification
 
 - **基线（2026-11-14，HEAD `37aea4c3`）**：`node scripts/verify/verify.mjs --only=note-tree,note-format`
   → `PASS note-tree` / `PASS note-format`；语料 = 83 篇 implemented + 136 篇 archived + 10 篇

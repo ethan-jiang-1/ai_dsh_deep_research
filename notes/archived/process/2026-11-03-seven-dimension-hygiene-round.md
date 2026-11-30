@@ -1,9 +1,9 @@
-# 七维卫生轮：让守卫在 CI 上真的咬人
+# Agent Note: 七维卫生轮：让守卫在 CI 上真的咬人
 
-> 状态：implemented
-> 归档：2026-11-10
+Status: implemented
+Archived: 2026-11-10
 
-## 决定
+## Decision
 
 - **终稿版本判据单一正源** = pack `src/lib/final-target.ts` 的 `finalVersionOf` / `readableVersionOf`；
   scripts 只经 `scripts/lib/final-version.mjs` 消费，不再自写 `vN` 正则（机械锁 =
@@ -15,7 +15,7 @@
 - **文档事实以 D40 后的载体为准**：研究手册 = 包内 `content/manual.md` 经 `systemPrompt.context`
   注入每个角色，与会话 cwd 无关；工作区登记决定的是会话 cwd。
 
-## 输掉的方案
+## Alternatives considered
 
 - **只修文档、不加机械面**：同一形态（范本路径 / 手册载体）在两处 skill 与三处指南重复出现，
   纯人审修不干净；下一轮还会长出来。
@@ -26,7 +26,7 @@
 - **`doc-paths` 扫描全部反引号 token**：会咬示例路径、外部语料与运行区名字；收窄到已知仓根 +
   三处解析 + 带理由白名单，防空语料下限（≥100 条）另判。
 
-## 实际跑过的验证
+## Verification
 
 - `pnpm verify`：51 门全绿（新增 `doc-paths`）；`--only=doc-paths` 注入
   `` `scripts/__missing-probe.mjs` `` → 点名红（file:line + 规则 + 修正入口），还原 → 绿。

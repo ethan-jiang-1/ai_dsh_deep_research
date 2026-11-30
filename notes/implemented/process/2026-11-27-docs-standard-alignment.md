@@ -1,9 +1,12 @@
-# root → docs/ 对齐 DSH 插件统一 16 文件核心骨架与 UTF-8 字节预算
+# Agent Note: root → docs/ 对齐 DSH 插件统一 16 文件核心骨架与 UTF-8 字节预算
 
-> 状态：implemented
-> 决策编号：[D59](../../../docs/decisions.md#d59) · 部分取代：[2026-11-27-docs-decouple-backlog-and-align.md](./2026-11-27-docs-decouple-backlog-and-align.md)（完成该篇延后的驾驶舱注册表外置与治理合同迁出；该篇确立的 `docs/` → `_backlog/` 单向依赖边界继续生效）。
+Status: implemented
 
-## 决定
+## Problem
+
+`docs/` 此前留着 `00-`/`10-`/`60-` 数字前缀与 `docs/design/` 子目录，与 `vendor/dsh` 原生骨架（`contracts/`、`guides/`、`reference/`）和姊妹插件仓错位，还出现 `design/60` 与 `guides/60` 撞号；预算按物理行数计，迫使作者把多句压进千字单行。60 KB 巨石文档里的文件注册表与门禁清单靠手写维护，每加一个模块或门禁都要同步巨表。若继续这样，阅读体验与增量维护成本会一起变差。本决定对齐 DSH 插件统一 16 文件核心骨架、切 UTF-8 字节预算，并把巨石拆成确定性自动生成参考物。
+
+## Decision
 
 1. **对齐 DSH 插件仓统一 16 文件核心骨架（最大深度 2 层、零数字前缀、零子目录 `README.md`）**：
    - 顶层 6 锚点：[`docs/README.md`](../../../docs/README.md)（原 `00-index.md`）、[`docs/AGENTS.md`](../../../docs/AGENTS.md)、[`docs/architecture.md`](../../../docs/architecture.md)（原 `design/10-architecture.md`）、[`docs/decisions.md`](../../../docs/decisions.md)、[`docs/testing.md`](../../../docs/testing.md)（原 `evaluation.md` + `guides/67-test-strategy.md` + `project-map.md` 测试词汇与新检查落家序）、[`docs/policy.md`](../../../docs/policy.md)（原 `design/60-intent-carriers.md` + `guides/68-surface-contract.md`）；
@@ -26,14 +29,14 @@
    - 将 `packages/deep-research-pack/{README.md,README.zh.md}` 的 6 条 GitHub 绝对链接与 `design/70` 文本、`src/client/locales/{zh,en}.ts` 的 `runStalledBanner`（`guides/61 §5` → `guides/run-ops.md §5`）同步更新至新骨架；将 `cordis.patch.yml`、`src/client/{index,styles}.ts`、`src/lib/run/run-context.ts` 中 5 处开发面注释改为随包行为/契约描述（满足 `shipped-surface.test.mjs` 随包零开发面路径红线）；
    - 执行 `node tools/record/render-overlay.mjs` 与 `node tools/release/export-dist.mjs` 同步刷新 `tools/record/research.overlay.yml` 与 `_dist/` 交付件（`dsh-deep-research-pack-0.3.7.tgz`、`安装手册.md`、`build-manifest.json`）。
 
-## 输掉的方案
+## Alternatives considered
 
 - **保留 `00-`/`10-`/`60-` 数字前缀与 `docs/design/` 子目录**：会继续与 `vendor/dsh` 原生文档骨架（`contracts/`、`guides/`、`reference/`）和姊妹插件仓错位，且存在 `design/60` 与 `guides/60` 撞号及子目录层数不一致的问题。
 - **保留物理行数预算**：物理行数迫使作者把多句压缩进千字单行以“绕过行数上限”，直接损害人类与 agent 阅读体验；切为 UTF-8 字节预算后，折行不再受惩罚，同时保留真实上下文长度上限。
 - **继续手写维护 60 KB 巨石文档内的文件注册表与门禁清单**：每次新增模块或门禁都需手工在巨表中同步并造成高噪 diff；改由 `pnpm docs:gen` 确定性生成并由 `docs-reference-fresh` / `cockpit-doc-registry` / `gate-ledger-sync` 守护新鲜度，零人工漂移。
 - **把 `packages/deep-research-pack/` 内的旧 GitHub 外链延后到下个大版本**：`0.3.7` 当前为本地 tarball 态（未发布至 npm），留着 404 GitHub 链接无益；直接同步更新并用 `export-dist` 重导出同版本交付件，再以 L1/L2 真安装冒烟闭环。
 
-## 实际跑过的验证
+## Verification
 
 - **Phase 1（路径漂移、花括号展开与 UTF-8 字节预算，commit `1d8f8fd6`）**：
   - 红→绿反证：开启 `doc-paths` `{a,b}` 花括号展开后实测捕到 4 文件 12 处旧路径（真红）→ 修正后全绿；`node checks/smoke/gates.e2e.mjs --gate=doc-budgets,doc-paths` 全绿；`pnpm verify && pnpm test` 全绿。
@@ -53,7 +56,11 @@
     - **L2 安装形态**（`node checks/smoke/install-shape.entry.mjs` 与 `node checks/smoke/release.entry.mjs`）：均 ALL PASS（含干净室 `plugin add file:tarball`、`doctor --install-only`、安装域 `preset.e2e`、`plugin remove` 与端口释放）；
   - **未跑项声明**：`client-load.entry.mjs --seed` 因当时宿主机外部负载超健康门禁（load 69.9 / 10 CPU > 1.5）主动返回 exit 2 `NOT-RUN`（未跑 ≠ 通过；其对应纯逻辑与 locale 回归已随 `pnpm test` 1687/1687 全绿，且本次仅改停摆横幅内的文档路径文案，未改组件布局或逻辑）。
 
-## 环境状态
+## Consequences
 
 - `vendor/dsh/` 保持只读零改动（`dsh-v0.2.1-rc.5` @ `b830ec950f`）；`notes/archived/`、`_backlog/_archived/` 与 `snapshots/replay/` 零改动；
 - `_dist/`（`dsh-deep-research-pack-0.3.7.tgz`、`安装手册.md`、`build-manifest.json`）已与最新 `packages/deep-research-pack/` 同源重导出，全仓无本次重组遗留延后项。
+
+## Related
+
+> 决策编号：[D59](../../../docs/decisions.md#d59) · 部分取代：[2026-11-27-docs-decouple-backlog-and-align.md](./2026-11-27-docs-decouple-backlog-and-align.md)（完成该篇延后的驾驶舱注册表外置与治理合同迁出；该篇确立的 `docs/` → `_backlog/` 单向依赖边界继续生效）。

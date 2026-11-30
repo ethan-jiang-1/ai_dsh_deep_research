@@ -1,16 +1,16 @@
-# RFC：E1 通道回归排查——research profile 在本仓 vendor 上的模型调用失败
+# Agent Note: RFC：E1 通道回归排查——research profile 在本仓 vendor 上的模型调用失败
 
-> 状态：implemented
-> 归档：2026-09-27
+Status: implemented
+Archived: 2026-09-27
 
 归宿：roadmap §队列「E1 通道回归排查」（已离队）· 来源：[vendor-submodule 毕业 Note §毕业后发现](../../implemented/process/2026-09-24-vendor-submodule.md)
 
-## 决定
+## Decision
 
 同日修复毕业——根因（代码级定位）+ 修复（根 devDeps 镜像）+ 双验证（l4-lite +
 team-preflight 真模型档全绿）+ 顺手修掉 team-preflight 自身的位置归属缺陷。
 
-## 问题
+## Problem
 
 E1（机制权威切换到本仓 vendor/dsh submodule）带隐性回归：**research profile**（本包 +
 vendor agent-team-profile 层）在本仓 vendor 起的 web 上，一切模型调用报
@@ -38,7 +38,7 @@ vendor agent-team-profile 层）在本仓 vendor 起的 web 上，一切模型�
 4. **修复后全量重验**：l4-lite-smoke + team-preflight-smoke（真模型档，E1 毕业时欠跑的
    with-key 面）绿后，run 通道切回本仓 vendor。
 
-## 输掉的方案
+## Alternatives considered
 
 - **弃 E1 回退 company 借用**（否——机制自持目标不变，回归是可修的接口面问题）；
 - **在 vendor 里就地改代码绕过**（否——只读铁律）。

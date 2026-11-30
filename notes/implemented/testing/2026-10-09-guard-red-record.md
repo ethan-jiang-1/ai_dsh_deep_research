@@ -1,10 +1,12 @@
-# guard-red-record：tests 面反证义务机械化
+# Agent Note: guard-red-record：tests 面反证义务机械化
 
-> 状态：implemented
+Status: implemented
 
-同轮关闭的推敲卡：[_backlog/_archived/settled_issues/2026-10-09-guard-red-record.md](../../../_backlog/_archived/settled_issues/2026-10-09-guard-red-record.md)（存量盘点与逐件处置记录在卡上）。
+## Problem
 
-## 决定
+tests/ 面的反证义务此前只是 tests/AGENTS 里的一句散文：要求新契约测试带红法，却没有可机械核对的形态，也没有存量清单。一条标题声称守卫某个事故的测试，没人能当场说出它会怎么红；核对存量时又发现 7 个文件 14 条标题声明需要逐件处置，悬空的事故编号与缺失的留证块都不能从门禁侧发现。若不做这项机械化，「只交付绿」就无法区分「测试真的会咬人」与「测试永远不会红」，声称守卫具体事故的声明会继续停留在不可复核的承诺上。本决定把这份义务落成可解析的判据：标题串带 BUG-nnn 即声明，声明必须同时给出可解析的事故卡与逐编号留证块，扫到零声明即红，避免判据源静默失效。
+
+## Decision
 
 把 tests/AGENTS 的散文义务「新契约测试带反证——只交付绿 = 不知道测试会不会咬人」机械化：`test/it` **标题串**带 BUG-nnn = 守卫声明，声明触发两件义务（company checks/run-gates.mjs guard-red-record@5c050ea 移植 + 本仓三处适配）：
 
@@ -16,14 +18,14 @@
 
 存量处置（卡未决 4 的答案）：盘点 = 7 文件 14 条标题声明（BUG-002/004/005/006/007/008/014/015/017），**全部逐件补真留证、零豁免**——每条红配方都从对应测试正文反推（判据弱化/夹具场景名），不糊弄；清单与逐件内容在卡上。
 
-## 输掉的方案
+## Alternatives considered
 
 - **grandfather 豁免存量只管增量**：14 条声明每条都能写出真实配方（测试正文就在那）——豁免是偷懒不是必要，否。
 - **真注入级红证**（对每条历史 BUG 真注入一次看红）：成本过高且重复——静态对账够用，真注入义务留给新门禁自身的反证与 gates.e2e 常驻案例（同卡原取舍）。
 - **留证行内关键词宽松匹配**（任意注释提 BUG 号即算）：company 判据明写"标题是声明、注释只是解释"——宽松匹配会让解释性注释冒充留证，空转。
 - **把留证块判法放进 layering.test 而非 verify**：这是结构合同不是分层合同；verify 台账 + gates.e2e 案例的既有轨道更合身。
 
-## 实际跑过的验证
+## Verification
 
 反证（先红后绿，全部实跑）：
 
@@ -38,6 +40,10 @@
 
 未跑项：L1/L2/真模型档（零 pack/preset/模型可见/驱动面改动——本轮只动 tests 注释、verify 门禁、文档）。
 
-## 环境状态
+## Consequences
 
 dev home = `runtime/harness-home`；红证探针与活跃卡均即时清理，工作树只含交付 diff。
+
+## Related
+
+同轮关闭的推敲卡：[_backlog/_archived/settled_issues/2026-10-09-guard-red-record.md](../../../_backlog/_archived/settled_issues/2026-10-09-guard-red-record.md)（存量盘点与逐件处置记录在卡上）。

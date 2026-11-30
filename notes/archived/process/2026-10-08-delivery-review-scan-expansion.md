@@ -1,13 +1,13 @@
-# 交付自审高风险扫描 4 → 13 条（语义自审面补盲）
+# Agent Note: 交付自审高风险扫描 4 → 13 条（语义自审面补盲）
 
-> 状态：implemented
-> 归档：2026-11-10
+Status: implemented
+Archived: 2026-11-10
 
 出处 = SDLC Reference 全量对表推敲卡
 [2026-10-08-sdlc-reference-absorption](../../../_backlog/_archived/settled_issues/2026-10-08-sdlc-reference-absorption.md)
 §候选与取舍 第二档 C10（治症状③"质量不知道在哪里"）。计划体全文见该卡，本 Note = 已交付事实。
 
-## 决定
+## Decision
 
 把 [`.agents/skills/reviewing-a-delivery`](../../../.agents/skills/reviewing-a-delivery/SKILL.md)
 的高风险语义扫描从 **4 条扩到 13 条**：参考卷 `06 §4` 的 **11 条逐条落地**（1–11），
@@ -30,7 +30,7 @@
 **自造了一条"看着在场、永不为真实失效而响"的断言**，机械面抓不到，而那正是语义扫描该抓的
 ——当时的 4 条清单里没有对应条目。
 
-## 输掉的方案
+## Alternatives considered
 
 - **把 11 条包装成机械门禁**：语义判断无法由固定条件判真假——按
   [writing-a-gate](../../../.agents/skills/writing-a-gate/SKILL.md) 的判据，这类规则需要读语境、
@@ -47,7 +47,7 @@
   （假阳率标定），另立独立条目
   [recorded-session-obligation](../testing/2026-10-08-recorded-session-obligation.md)（已毕业）。不夹带。
 
-## 实际跑过的验证
+## Verification
 
 - **`dev-skill-format` 全绿**（技能格式门禁——SKILL.md 结构与 frontmatter 完整）；
 - **`pnpm verify` 全绿**（37 门禁；本改动只碰技能文本，`git diff --stat` 仅一个文件，
@@ -72,7 +72,7 @@
 - **未跑项**：无。本改动不触及 L1 挂载 / L2 安装 / L4 run 面，按
   [guides/60 §2](../../../docs/guides/60-dev-loop.md) 路由表证据档 = L0，L0 已全绿。
 
-## 环境状态
+## Consequences
 
 - 队列条目毕业：`notes/proposed/2026-10-08-delivery-review-scan-expansion.md` 迁入本目录
   并正文改写为事实体；`_backlog/queue.md` 该行删除，**▶ 移交下一条**（Note 存量体检）。

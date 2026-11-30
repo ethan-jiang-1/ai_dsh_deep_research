@@ -1,11 +1,12 @@
-# 质量把控证据环（schema-scan + 门决策表实测 + 覆盖面地图）
+# Agent Note: 质量把控证据环（schema-scan + 门决策表实测 + 覆盖面地图）
 
-> 状态：implemented
+Status: implemented
 
-> 历史注记（2026-10-30）：断代口径已由 [D33](../../../docs/decisions.md#d33) 改为 `schema` 整数契约；
-> mtime 只服务无 `run.md` 的旧场。工具现址 = `scripts/run-gates/schema-scan.mjs`。断代与门禁理由仍有效。
+## Problem
 
-## 决定
+契约落地后，schema 在场却没有机械把守：2026-09-29 全量扫描打出契约前 6/14 的违约地图（同日二轮勘误后收敛为 `final.md` 位置漂移 ×1 与 findings 契约演进债务 ×1），而「全部有门」的说法当时并不成立——节点 1/3/6 没有判据门。断代口径也不统一：交付日要从 `final.md` mtime 回退推断，契约前后违约必须区别对待，否则旧 bundle 会被追溯判红；可定日期而不定则是逃逸口。反过来，门禁写盘还会污染 tracked 区——防护前 CLI 跑一次夹具矩阵就留下 6 个未跟踪 `node-gate.md`。若不做 schema-scan、断代定红与覆盖面诚实地图，质量把控就只能靠「Goal 完成」式宣言，反复敲打也留不下可复跑的证据。
+
+## Decision
 
 - **schema 保真度扫描工具化**：`scripts/schema-scan.mjs`（keyless 纯 fs，`scanBundle`/`scanAll` 可导入）。断言核心 schema = NODES.md 八节点表「输出（写）」列全行（question.md 含 §Decisions / topics / leads / findings / review 含 readiness / final.md 在 run 根 / evidence/ 非空 / final/final.md 位置漂移形态）；交付尾件（journal / final/v1.md / audit.md / node-gate.md）分档报告不计违约。**断代定红**：交付日（final.md mtime，回退 final/v1.md → question.md）≥ 契约日 2026-09-29（3236e22 NODES.md 落地）且违约 → exit 1；契约前期违约如实报告不计红（run bundle 是交付记录，不改历史）；无日期可断按契约期从严（可定日期而不定 = 逃逸口）。journal 未来日期 = INFO 异常旗（模型时间感不可信），不计违约只显性化。默认扫 archive 全量；点名目录扫指定 bundle（交付时刻用）。定位 = 验收档命令（同 node-gate / evidence-audit 通道），不进 L0。
 - **node-gate CLI 夹具区防护**：bundle 位于 tests/ 下 → 跳过报告写入（判定走 stdout）——写报告 = 污染 tracked 区。红证：防护前 CLI 跑夹具矩阵产生 6 个未跟踪 node-gate.md（2026-09-29 实测）；防护后同矩阵跑完 git status 零新文件。
@@ -13,14 +14,14 @@
 - **敲打循环常态化**：每场新 run 交付后 / 每次门变更后跑三步证据（schema-scan 全量 → node-gate 决策表抽查 → evidence-audit）；计数与违约地图进交付记录。用户定调（2026-09-29）：质量把控 = 反复敲打，证据/覆盖面/测试例子齐了才算有——「Goal 完成」宣言不构成证据。
 - **登记**：guides/60 §2 补 node-gate（此前漏登记）+ schema-scan 两行命令；NODES.md 机械把守行改两层表述；手册 NODES.md 行同步；pack 种子随 sync-pack-workspace 重同步。
 
-## 输掉的方案
+## Alternatives considered
 
 - **schema-scan 进 L0（verify）**：运行区不进 L0 是实测纪律（pre-commit 会被 run 产物拦红）；run 数据完整性由 critic + 仪表盘 + audit 呈现（手册已定）。schema-scan = 验收档命令。
 - **回填修复历史 bundle**：run bundle 是交付记录，不改历史；违约地图本身是「为什么需要契约与门」的证据。
 - **一次性验收报告**：报告会过期，可复跑命令不会——用户定调反复敲打，一次性宣言不可信。
 - **全节点判据门一次上齐**：假牙齿教训（floor 前车之鉴）；节点 1/3/6 判据门等 run 实证再升格，本条目只做在场级全覆盖 + 违约池显性化。
 
-## 验证
+## Verification
 
 （2026-09-29 实跑）
 
@@ -37,3 +38,8 @@
 - journal 未来日期旗现为 INFO：若契约期后 run 仍出现，日期契约的机械把守成为候选门（先证据后门）。
 - 契约期首个交付 run = 「契约期零违约」的第一份可验证对象；pipeline-polish 第一阶段计数同窗起算。
 - bash 陷阱两次咬人在案（`$(cmd)` 与 `$?` 同行 echo 时命令替换覆写退出码；管道后 `$?` 取的是尾命令）——exit 断言必须先存变量再引用。
+
+## Related
+
+> 历史注记（2026-10-30）：断代口径已由 [D33](../../../docs/decisions.md#d33) 改为 `schema` 整数契约；
+> mtime 只服务无 `run.md` 的旧场。工具现址 = `scripts/run-gates/schema-scan.mjs`。断代与门禁理由仍有效。

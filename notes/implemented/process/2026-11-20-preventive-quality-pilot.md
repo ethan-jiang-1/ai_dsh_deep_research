@@ -1,8 +1,12 @@
-# 预防性质量首批：启动所有权与有限准入
+# Agent Note: 预防性质量首批：启动所有权与有限准入
 
-> 状态：implemented
+Status: implemented
 
-## 决定
+## Problem
+
+开发启动此前有两个公开入口各自持锁：前台 `boot-run.sh` 与 `run-driver` 冷启动的锁资源键、释放时机与生命周期会分叉，同 home 下的资源没有单一所有权。旧实现实测还有两处硬伤——活 owner 超龄仍被 TTL 回收接管，旧 release 会删掉后来 owner 的锁目录。有限准入侧也缺可执行判据：A4 两份案例的标签泄露、受测者未获准读准入 guide/skill，使实验既不能证明规则有效也不能证明规则无效。若不定下 supervisor 所有权与影响触发的真进程验收，启动互斥与准入效果就只能靠文本约定和一次性印象。
+
+## Decision
 
 1. 开发启动只有一个 supervisor 拥有准备、启动锁与服务生命周期；前台 `boot-run.sh` 与 `run-driver` 冷启动都委托它。锁按 canonical home/state 保护资源，在准备前取得并覆盖服务组生命周期；不同 profile/state 不绕过同 home 锁。没有 stale/PID/TTL 在线接管，owner 缺失或损坏也拒绝；异常或无法证明进程组静默时保留锁，离线核实后恢复。
 2. run-driver 与 supervisor 通过本代私有 IPC READY/交接确认建立后台启动成功。交接前取消或断连须停止启动并收束进程；交接后服务独立于 driver。停止以 TERM 请求 supervisor 清理，等待相关子进程静默后才释放锁。
@@ -12,7 +16,7 @@
 
 此决定部分取代 [低置信区第 8 轮](../bug-fix/2026-11-18-low-confidence-30.md)关于 BUG-309/310 的启动互斥实现与验证口径；旧篇保留当时决定及证据，现行启动所有权见本篇。
 
-## 输掉的方案
+## Alternatives considered
 
 - 继续让两个入口各自持锁：锁的资源键、释放时机和生命周期会分叉；改为两个入口委托同一 supervisor。
 - 按锁龄、PID 存活或 TTL 自动回收：不能证明原服务组已静默；残留交给离线核实，不在线接管。
@@ -21,7 +25,7 @@
 - 把启动入口检查加入默认全量或 nightly：nightly 已有预算边界，改为启动 owner/锁变化时按影响触发 dev-only。
 - 以 A4 两份案例的结果证明准入规则有效：案例标签泄露，且准入 guide/skill 未提供，实验无法证明规则效力；保留失败与限制，不刷样本、不改 expected。
 
-## 实际跑过的验证
+## Verification
 
 - 旧低层实现红：`live-owner.red.out` 的旧 TTL 性质测试 exit 1（活 owner 超龄仍被接管）；`release-world.red.out` 的旧 release 世界状态测试 exit 1（删除后来 owner 的锁目录）。旧 release 的历史观察只作为真实文件系统状态判断，不以返回值代替。
 - 新低层性质：`start-lock.green.out`，`tests/checks/channel/start-lock.test.mjs`，5 项通过、fail 0。覆盖互斥与正常释放、活 owner 超龄不失权、重复旧 release 不伤新 owner、缺失/损坏/死亡 owner 拒绝在线接管、owner 写入失败和未知目录内容不被递归清理。
@@ -43,3 +47,11 @@
 - 删除 driver 与 shell 重复锁、pgrep 检查和旧日志轮询；新增代码净行较大，不能声称净 LOC 减少。收益口径是移除重复调用/释放义务及集中生命周期所有权，不按 BUG 数量或代码行声称业务收益。
 - A4 失败意味着有限准入的实际识别效果尚未证明；当前结果不得用于用户业务验收。外部 DSH/GUI/模型未因该 runner 执行。
 - 12 项父级真进程正向回归、最终 verify/test、9 项 dev-parity 注入与增量 review 均已有结果，见验证节。最终版 bypass-wrapper 负控未跑；A4 仍失败，整体与用户业务验收未完成。
+
+## Consequences
+
+- **代价 = 两套启动入口收敛为一个 supervisor**：前台 `boot-run.sh` 与 `run-driver` 冷启动都委托它，锁按 canonical home/state 在准备前取得并覆盖服务组生命周期，不同 profile/state 不绕过同 home 锁；换来的是启动互斥有了可回归的低层性质（`start-lock.test.mjs` 5 项通过，含活 owner 超龄不失权、重复旧 release 不伤新 owner）。
+- **代价 = 恢复动作只能离线核实**：没有 stale/PID/TTL 在线接管，owner 缺失或损坏也拒绝，异常或无法证明进程组静默时保留锁；换来的是不会用 TTL/PID 猜出一个错误的接管，旧实现「活 owner 超龄被回收」「旧 release 删掉后来 owner 锁目录」两处硬伤被覆盖。
+- **代价 = 真进程验收要单独跑**：启动验收是影响触发的 dev-only，不进默认回归或 nightly，保留唯一真入口 runner；换来的是修正后 12 项正向 runner 通过（direct→driver、drift/reuse、前台 TERM、handoff、共享 home、driver TERM 取消、pipe 收束等）与 `bypass-wrapper` / `drop-home-lock` 变异负控各 exit 1。
+- **代价 = `--drift-only` 不能叫只读**：它不取得服务锁、可与服务并发，但仍维护目录/cache 与原子清单缓存（临时文件 + rename）；换来的是只声明「不持服务锁、不改活 profile」，不用「只读」掩盖写操作。
+- **残留风险**：最终版 `bypass-wrapper` 负控因 `ps` 观察被沙箱 EPERM 阻断而 exit 2 / 0 checks（NOT-RUN），旧红证仍有效但不把未运行写成通过；A4 失败意味着有限准入的实际识别效果尚未证明，当前结果不得用于用户业务验收；新增代码净行较大，收益口径是移除重复调用/释放义务及集中生命周期所有权，不按 BUG 数量或代码行声称业务收益。

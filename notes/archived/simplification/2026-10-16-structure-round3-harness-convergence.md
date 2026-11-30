@@ -1,10 +1,11 @@
-# 第三轮结构收敛（round3）：web harness 单一正本 + 小件收口
+# Agent Note: 第三轮结构收敛（round3）：web harness 单一正本 + 小件收口
 
-> 状态：implemented
-> 归档：2026-11-10
+Status: implemented
+Archived: 2026-11-10
+
 > 历史注记：`sessionDirOf` 的“保留本地”部分已于 2026-11-04 被 [session-dir-canonical](./2026-11-04-session-dir-canonical.md) 部分取代（双形态/首匹配语义不变，收进 canonical `session-log`）；`readSessionLog` 换 canonical 的结论继续有效。
 
-## 决定
+## Decision
 
 2026-10-16 用户委托的全仓结构评审（结构 / 臃肿 / SOLID 三问）收敛为一张计划卡
 （[2026-10-16-structure-round3-convergence](../../../_backlog/_archived/settled_issues/2026-10-16-structure-round3-convergence.md)；
@@ -27,7 +28,7 @@
    node-gate 解压失败按空语料继续（`''`）、evidence-audit 返回 `null` 跳过该文件——这是两壳各自判据的
    载重墙（"缺失偏红" vs "半份语料不得当全份"），失败语义与 stderr 线索留在消费方。
 
-## 输掉的方案
+## Alternatives considered
 
 - **evidence-audit 侧保留独立副本**（"不依赖 dashboard 副作用面"）：理由在两核纯化后失效——
   共享件是 `lib/` 里的纯函数，不含任何一方的副作用面；保留副本 = 让逐字重复继续漂移。
@@ -39,7 +40,7 @@
 - **内闭包形态 rpc 硬收敛**（cdp-ask / snapshot-replay / run-kickoff）：形态差异非逐字重复，
   与前轮"测试须知模态两处刻意不收敛"同原则。
 
-## 实际跑过的验证
+## Verification
 
 Phase A 验收判据（计划卡 §验收标准 A-1…A-5）逐条：
 
@@ -59,7 +60,7 @@ Phase A 验收判据（计划卡 §验收标准 A-1…A-5）逐条：
 `--latest` 解析目标漂移；且报告件在两次运行之间被重写，导致 node-gate 读数变化——该差异来自
 基线顺序而非重构。改用显式路径 + stash A/B 后差异归零。
 
-## 环境状态
+## Consequences
 
 - 只动 `scripts/`（两 core 改 import、两壳改调用、README lib 表两行、两个新 lib 件）；无门禁逻辑改动、
   无 pack 行为改动、无凭据面；Phase A 全程 keyless。

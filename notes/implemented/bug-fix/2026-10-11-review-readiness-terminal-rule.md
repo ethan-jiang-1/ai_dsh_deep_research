@@ -1,8 +1,12 @@
-# 终局 readiness 判定收成一处：只认行首判定行，取最后一条
+# Agent Note: 终局 readiness 判定收成一处：只认行首判定行，取最后一条
 
-> 状态：implemented
+Status: implemented
 
-## 决定
+## Problem
+
+「review.md 的终局 readiness」在仓里有三版实现且语义分叉（首个 PASS 行 / 未锚行首的末位 / 抄来的末位），2026-10-11 由 ③-a 的新浏览器断言当场抓出真实后果。未锚行首的末位匹配会把 critic 按契约留在文末附录的首轮 `readiness: FAIL` 当成终局，驾驶舱把已交付 run 报成「审查修复中」；改成取首个匹配又会反向夺权，两相 review 里首审 FAIL 盖掉复核 PASS。真实语料上这已经造成 13 场已交付 bundle 里 3 场假 FAIL、4 场假 unknown。不把终局语义收成一个只认行首判定行、取最后一条的纯函数，并让下游读者全部委托它，三版 regex 会继续各自漂移，交付门与观察面都拿不到可信读数。
+
+## Decision
 
 「review.md 的**终局** readiness」在仓里有三版实现且语义分叉，2026-10-11 由 ③-a 的新浏览器断言当场
 抓出真实后果，故把**终局**语义收成一个纯函数：`packages/deep-research-pack/src/lib/review-readiness.ts`
@@ -51,7 +55,7 @@ BUG-040 后不再有第二份 mirror）。
 
 交付门也使用终局 readiness：HITL2 的前置必须是 review.md 最后一条有效行首判定为 PASS，历史轮次中的 PASS 不能越过后续 FAIL。node-gate 仍单独提取终局行的附条件标记作为 WARN，不把条件裁决权交给机械门禁。
 
-## 输掉的方案
+## Alternatives considered
 
 - **继续各处自写一版 regex**：漂移已经发生（三版：首个 PASS 行 / 未锚行首末位 / 抄来的末位），且
   `node-gate-core` 的注释还自称「唯一语义源」——注释不拦人，函数才拦。
@@ -74,7 +78,7 @@ BUG-040 后不再有第二份 mirror）。
   共用的 runtime context，改一字就要真模型重录四个 snapshot；括号形态本身无歧义（行首、判定词后
   ≤8 字），在解析器侧窄放宽更便宜，也不动模型可见文本。
 
-## 实际跑过的验证
+## Verification
 
 - `tests/run/review-readiness.spec.mjs` 9 用例：先红（模块缺席）→ 实现 → 9/9 绿。关键用例 = **真实形态**
   （终局 PASS + 文末附录保留首轮 FAIL 的行内引用 → 仍 PASS）。
@@ -114,3 +118,10 @@ BUG-040 后不再有第二份 mirror）。
   跨实现一致表补三种括号形态（PASS/FAIL/空模板），`readinessOf` 与 `terminalReadiness` 同判。
 - **红配方**：删掉 `VERDICT_LINE`/`EMPTY_TEMPLATE` 的括号段 → 两条 BUG-046 用例回到 2 红（修复前实测）。
 - 不动手册与 snapshot；`pnpm verify` + `pnpm test` 收尾见 BUG-046 卡。
+
+## Consequences
+
+- **代价：兼容集要为真实语料扩宽到装饰形态**（块引用/列表符/箭头、标题标记加短标题、加粗/反引号、短标签、值后缀、判定词后的短括号标签），同时给装饰前缀加形状上限；所得是 8 场迁移全落在预期集，3 场假 FAIL 与 4 场假 unknown 归零，「非 PASS」子集仍是 4 场真 FAIL + 1 场真无判定行。
+- **代价：判定仍只有 PASS/FAIL 两态，`null` 单独存在**——不把 `null` 一律当 FAIL；所得是交付门不会误红尚未审查的场次，量具保持三态诚实读数。
+- **代价：只放宽「读得出」不放宽「放得过」**——`fetchedOk` / 门A 等下游档位不受影响，node-gate 只额外保留附条件语义并单独提取 WARN；所得是附条件裁决权仍不在机械门禁手里。
+- **残余风险：手册的括号形态与审查轮次记账都不改**——改手册一字就要真模型重录四个 snapshot，改契约迁就实现是本末倒置；读取方分辨判定与引用，代价是要持续维护装饰形状的负例（表格单元、行内提及、长前缀历史标题都不夺权）。

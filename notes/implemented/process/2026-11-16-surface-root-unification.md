@@ -1,14 +1,15 @@
-# 根名统一：checks / probes / tools（三仓承诺方向的本仓落地）
+# Agent Note: 根名统一：checks / probes / tools（三仓承诺方向的本仓落地）
 
-> 状态：implemented
-> 关联：[D58](../../../docs/decisions.md#d58)（分类法本体 = [D57](../../../docs/decisions.md#d57)）；
-> 合同 = [guides/68](../../../docs/policy.md)；门户 = [checks/README](../../../checks/README.md) ·
-> [probes/README](../../../probes/README.md) · [tools/README](../../../tools/README.md)；
-> 前序 = [维护面三分 Note](./2026-11-16-maintenance-surface-taxonomy.md)（纯化轮）；
-> 方向来源 = 2026-11-16 三仓研究整理单的 D64 方向更新（宿主 `ai_dsh_company` 的
-> `_backlog/research/maintenance-surface-taxonomy/`；根名统一由「可选远期」升为承诺方向）。
+Status: implemented
 
-## 决定
+## Problem
+
+三仓维护面承诺的骨架是 checks / probes / tools，但本仓当时仍是 `scripts/` / `dev/` / `probes/run/` 的旧根名，且 `checks/` 里混着 show / operate 的件——名字在撒谎。
+这不是命名洁癖：上一轮已证人按根名找件，根名不一致 → 理解差异 → 驱动出错（D64 用户裁决），而跨仓 handoff 时共识要随文件携带、不能依赖宿主仓对话。
+约束是顺序：先纯化、后统一；先改名后拆组非法，因为它会给 mixed 目录假保证。
+本决定因此先按动词纯度把每根收成一个面，再把根名统一为 checks / probes / tools，并用 guides/68 与三处 README 首屏把「装什么 / 不装什么 / 例外」写下来。
+
+## Decision
 
 三仓维护面根名固定为 **checks / probes / tools**；本仓按「先纯化、后统一」的硬顺序落地：
 
@@ -54,7 +55,7 @@
   navigability / ci-oracle / decisions-now 逐个点名（见验证节）。
 - **旧形态退场**：`scripts/`、`dev/`、`probes/run/` 三个根名退役，只作为 redirect 账本的 `from`。
 
-## 输掉的方案
+## Alternatives considered
 
 | 方案 | 为什么输 |
 |---|---|
@@ -66,7 +67,7 @@
 | tools/ 保持平铺、只改根名 | 一面目录里 20 件平铺混着通道/构建/录制/清理，与 checks/probes 的子组化不对称；fresh agent 按组找件失败 |
 | 把 lib owner `tools/` 改名避撞根名 | 内部子组本仓自由；撞名只发生在生成索引的裸 owner token 被 doc-paths 误读为根路径——给索引发射加 `checks/lib/` 前缀即解，不动 owner 镜像 |
 
-## 实际跑过的验证
+## Verification
 
 - **真红→绿**（只搬不改引用的预期红，逐条修）：
   - `doc-paths`：vendor-shorthand 反引号被误改（`checks/run-gates.ts` 等）→ 回指 `scripts/`（vendor 相对）→ 绿。
@@ -179,9 +180,18 @@
 ③ 常驻案例 `md-links-live-doc-uses-ledger`（注入活文档链 + 登记 → 红），并把原正向控制组
 `md-links-redirected` 的探针挪到冻结层 `notes/`（否则与新不变式冲突）。
 
-## 环境状态
+## Consequences
 
 - 未改任何 exit code 判定分支；未改 pack 模型可见文本（仅 pack 内注释/文档的根名引用）。
 - 老 clone 的 `core.hooksPath` 仍指 `dev/hooks`（已不存在）→ 重 source `tools/env.sh` 即幂等恢复；
   hooks-active 门禁会在第一次手跑 verify 时点名未激活态。
 - 冻结层正文零改写；旧根名链接全部经 redirect 账本解析。
+
+## Related
+
+> 关联：[D58](../../../docs/decisions.md#d58)（分类法本体 = [D57](../../../docs/decisions.md#d57)）；
+> 合同 = [guides/68](../../../docs/policy.md)；门户 = [checks/README](../../../checks/README.md) ·
+> [probes/README](../../../probes/README.md) · [tools/README](../../../tools/README.md)；
+> 前序 = [维护面三分 Note](./2026-11-16-maintenance-surface-taxonomy.md)（纯化轮）；
+> 方向来源 = 2026-11-16 三仓研究整理单的 D64 方向更新（宿主 `ai_dsh_company` 的
+> `_backlog/research/maintenance-surface-taxonomy/`；根名统一由「可选远期」升为承诺方向）。

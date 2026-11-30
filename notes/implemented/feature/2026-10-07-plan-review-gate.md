@@ -1,12 +1,15 @@
-# 计划确认闸门（plan-review gate）——HITL1 两段卡
+# Agent Note: 计划确认闸门（plan-review gate）——HITL1 两段卡
 
-> 状态：implemented
+Status: implemented
 
-出处 = 推敲卡 [2026-10-07-plan-review-gate](../../../_backlog/_archived/settled_issues/2026-10-07-plan-review-gate.md)
-（借鉴 ai_deerflow_dr_v3 已落地机制——对标 Gemini Deep Research 的跑前计划确认，双 change
-真梯验证在案；2026-10-07 用户点名「推进落地」提前激活毕业门触发②，判断材料全文住卡）。
+## Problem
 
-## 决定
+HITL1 原先是固定三问（研究类型 / 深度篇幅 / 口径语言），问完就开工：用户拍板的是偏好，没有机会看到 question.md 与 topics.md 定稿后的计划要点。
+计划一旦跑偏，纠正成本落在已经开跑的组队与取证上；而对标 Gemini Deep Research 的跑前计划确认在源仓已经落地验证，本仓有可搬的机制。
+约束是交互合同不能膨胀：HITL1 仍是两点交互之一，计数不变，quick_factual 仍要免发薄卡，且不新建计划文件。
+本决定因此把 HITL1 升级为两段卡——第一段三问不变，第二段在定稿后、开工前发 ≤200 字计划要点瘦卡，并把一轮制、quick_factual 豁免与诚实降级一起写进合同。
+
+## Decision
 
 HITL1 从固定三问升级为**两段卡**——两点交互合同字面保持（两段卡在同一个交互点内，计数
 不变；hitl2 范围轮卡 A 形态同款裁定；与 2026-09-28「交互集中在 HITL2」初步裁决不冲突——
@@ -40,7 +43,7 @@ HITL1 从固定三问升级为**两段卡**——两点交互合同字面保持�
 running-a-research-run §2 · guides/61 §2 · pack README「研究怎么跑」· design/30 HITL1
 映射行。种子同步（sync-pack-workspace）与 overlay 重渲染随同 diff。
 
-## 输掉的方案
+## Alternatives considered
 
 - **独立计划文件**（源仓 request/plan-gen1.md 形态）：本仓计划已有家（question.md = 方向
   契约 = bundle 身份核心，跨 rerun 持久）——另立 = 一处事实两个家；
@@ -55,7 +58,7 @@ running-a-research-run §2 · guides/61 §2 · pack README「研究怎么跑」�
 - **机械门禁先行**（§Decisions 确认行直接进 node-gate）：未标定先上门 = 假牙齿（floor
   教训）——纪律级先行，遵守率标定后再议升格。
 
-## 验证
+## Verification
 
 - L0：verify 全绿 + tests 234/234（净 +1：契约测试「HITL1 两段卡四面在场」——stash 四
   源文件红 → 还原绿反证实录；BUG-005 ask 硬约束断言随合同措辞真实变化同 diff 改）；
@@ -78,9 +81,15 @@ running-a-research-run §2 · guides/61 §2 · pack README「研究怎么跑」�
   三问现状，结论回写推敲卡邻域）；未触发 = 休眠如实记录不判失败（living-verification
   同款）。
 
-## 环境状态
+## Consequences
 
 观察面零改动（ask 调用既有渲染 + hitl-fold 分类 + 挂起横幅/活标题复用——ask_user_question
 即信号，与源仓引擎分相检测的物种差异在此兑现）；运行中 web 进程缓存 boot 时文本——下次
 boot run 通道时新 persona 自然生效；lead 回放 fixture 已换代（persona 含计划确认卡合同）；
 quick_factual 场景 HITL1 维持单段（豁免语义在 persona/skill/手册三处同构）。
+
+## Related
+
+出处 = 推敲卡 [2026-10-07-plan-review-gate](../../../_backlog/_archived/settled_issues/2026-10-07-plan-review-gate.md)
+（借鉴 ai_deerflow_dr_v3 已落地机制——对标 Gemini Deep Research 的跑前计划确认，双 change
+真梯验证在案；2026-10-07 用户点名「推进落地」提前激活毕业门触发②，判断材料全文住卡）。

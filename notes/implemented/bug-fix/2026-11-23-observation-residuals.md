@@ -1,11 +1,12 @@
-# 观察面残余与跨面事实一致性（BUG-369…376）：共享派生、显示件 watcher 与 376 证伪
+# Agent Note: 观察面残余与跨面事实一致性（BUG-369…376）：共享派生、显示件 watcher 与 376 证伪
 
-> 状态：implemented
->
-> 批索引/决定账 = [修复程序卡](../../../_backlog/_archived/settled_issues/2026-11-23-observation-residuals-program.md)。
-> 本 Note 记决定理由、输掉的方案、实际验证与未证边界；逐卡证据在卡内 `json fix-evidence`。
+Status: implemented
 
-## 决定
+## Problem
+
+观察面残余（`BUG-369`…`376`）的共同形态是「同一个事实在各面各折一遍」：状态页、brief 与终稿页签各自把 review source 折成 unconfirmed，终稿只读 prose 判定，stale watcher 固定盯 audit 版本。读取态也缺轴：状态页没有 plan/final，图谱把 0 字节或空快照画成零节点图，配置页没有 question 读取失败/为空两态。376 则是反向的病——`paneText` 含全部 option 标签，E2E 断言永远命中「自动」，把合法 effort 生效报成缺陷。约束是不能一次统一所有 cockpit feed 的读取器（graph/config/defaults 的读面/写面/解析面不同），也不能靠猜把非空零节点当空图。不把共享派生、显示件 watcher 与逐面状态机收住，交付与观察面会持续互相矛盾，假阳性还会诱导出真的产品行为变更。
+
+## Decision
 
 1. **审查判定共享**：`review-readiness.ts` 新增 `reviewVerdictOf(reading, states)` 五态
    `pass | fail | conflict | unconfirmed | absent`。`mismatch/ambiguous` = **conflict**（声明与
@@ -40,7 +41,7 @@
    - G23 诊断文案命名实际状态：冲突不说缺失、空快照不说零节点、mixed 警告不冒充丢值。
    - G24 P0 可以用证据判一张卡不成立；不把「卡数完成」当验收。
 
-## 输掉的方案
+## Alternatives considered
 
 - **一次统一所有 cockpit feed 的读取器**：graph/config/defaults 的读面/写面/解析面不同，硬收一个
   大接口会把 8 张卡变成一次高风险重构；本批只收 canonical 文本读取 + 每面一个状态机。
@@ -56,7 +57,7 @@
   invalid，不猜。
 - **把新八场景塞进现有 366 行入口**：超 550 CAP；拆第三条入口，不申请例外。
 
-## 实际跑过的验证
+## Verification
 
 - **机械**：`pnpm verify` 全绿；`pnpm test` 全绿（266 checks + 全量 spec）；`pnpm typecheck` exit 0；
   `pnpm build` exit 0；`export-dist` 重建后 verify 绿。
@@ -99,3 +100,16 @@
   读取点，必须先进 `ARTIFACT_POLICY` + G21 清单。
 - 376 卡按 not-a-bug 收口；若用户要求「整份 invalid」取向，另立产品决定，不重开本卡。
 - `final.md` 通用地址的「当前工作稿 vs 最新版本」回退合同不变；本批未改。
+
+## Related
+
+>
+> 批索引/决定账 = [修复程序卡](../../../_backlog/_archived/settled_issues/2026-11-23-observation-residuals-program.md)。
+> 本 Note 记决定理由、输掉的方案、实际验证与未证边界；逐卡证据在卡内 `json fix-evidence`。
+
+## Consequences
+
+- **代价：本批只收 canonical 文本读取 + 每面一个状态机**——不做一次统一所有 cockpit feed 的读取器；所得是 8 张卡不必变成一次高风险重构，369/374/371 与 373/375 各自共享同一个改动点。
+- **代价：371 的等待保持 35s（`REFRESH_MS=30s`）并记为 medium 入口**——不降等待、不新增 slow 资产；所得是不制造假绿，慢资产 15/15 的额度不破。
+- **代价：376 按 not-a-bug 收口，产品代码零变更**——只纠正 E2E 断言（S21 读 `select.value`）并补 mixed-key 回归，卡按证据判不成立；所得是假阳性没有变成真的行为变化。
+- **残余风险：三条浏览器入口均 `dev-only`**（真浏览器 + 文件突变 + 主机负载敏感），en 浏览器装配面未跑，`graph` 的 `plan.md` 仍保留裸读以区分 `truncated`；重议条件与登记见 §残余与未证边界。

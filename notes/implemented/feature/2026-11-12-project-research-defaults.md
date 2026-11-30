@@ -1,10 +1,15 @@
-# 项目研究默认：workspace 文件 + host command + 活注入 + composer 按钮
+# Agent Note: 项目研究默认：workspace 文件 + host command + 活注入 + composer 按钮
 
-> 状态：implemented
->
-> 关联：[卡（已归档）](../../../_backlog/_archived/settled_issues/2026-11-12-project-research-defaults.md) · [D50](../../../docs/decisions.md#d50) · [蓝图（已归档）](../../../_backlog/_archived/research/startup-preferences/2026-11-12-project-defaults-design.md) · [现状材料](../../../_backlog/_archived/research/startup-preferences/2026-11-12-settings-inventory.md)
+Status: implemented
 
-## 决定
+## Problem
+
+项目级研究偏好此前没有落点：每次 run 的 effort / output / source 选择只能靠 HITL1 三问重新问一遍，用户想固定「这个项目按深度档 + 决策层」时无处声明。
+已有的替代路径都越界或不成形——塞进 `AGENTS.md` 自由文本没有校验与面板、刷新依赖 fs 操作；从上一场 protocol 继承等于把一次 run 的设计偷偷升成项目默认，违背 D46；写成 `"auto"` sentinel 会把「不约束」读成「系统选了一个值」。
+约束是写路径必须唯一且可审计：面板不直写盘、Lead 不写文件，命令事件要进会话日志，且注入只列已设置字段、明写「未列出的维度 = 自动」。
+本决定因此用 workspace 文件 + 唯一 host command + `systemPrompt.context` 活注入 + composer 状态按钮，把项目默认做成显式的一层。
+
+## Decision
 
 - 项目级研究默认 = `<workspace>/research-defaults.json`（只存 `effort` / `output.shape` / `output.audience` / `source.families` / `source.authority` / `source.recency`；`schema`+`revision`+`updatedAt` 元数据）。**缺席 = 自动 = Lead 按题型/判型/证据判断**：不写 `"auto"` sentinel，不在读盘/开面板时物化默认。方法默认仍住 `method-library.md` 的 `〔默认偏好〕`；gates/lens/参考目录/语言不进来。
 - **唯一写路径 = `/research-defaults` host command**（`show` / `set <json>` / `unset <fields> [revision=N]` / `clear [revision=N]`）：原子写（temp+rename）、revision+1、expectedRevision stale、写后回读、symlink/目录/相对 cwd 拒绝；结果 code-like，面板映射 locale 文案。面板不直写盘，Lead 不写文件。
@@ -14,7 +19,7 @@
 - **新 host 行** `src/defaults/`（`name = deep-research-defaults`）：`inject=['systemPrompt']`；命令面用 `ctx.inject(['commands'])` 等 service 出现（不是 `ctx.get`——Loader 不保证 commands 先 mount；实测 `ctx.get` 为 undefined 导致命令永不注册）。
 - D50 登记；D40 工作区形状增补 `research-defaults.json`；D25 写路径由本行 host command 承接（不是 client 直写）；不做 D48/O2 的策略优先 UI，不做硬强制。
 
-## 输掉的方案
+## Alternatives considered
 
 - **Lead 用 `write` 落盘**：lead preset 只有 tool-fs，没有 temp+rename；非原子、模型依赖、慢。
 - **面板直写盘 / client Remote 直写**：D25 期 2 未授权；本行用 host command，命令事件进会话日志，文件随后被 prompt 注入。
@@ -25,7 +30,7 @@
 - **方法默认复制进新文件 / 面板直写方法库**：第二写路径；方法库已有唯一窄工具。
 - **「自动」写成 sentinel**：会把「不约束」读成「系统选了一个值」；本卡明确避免。
 
-## 实际跑过的验证
+## Verification
 
 - **L0**：`pnpm verify` 全绿；`pnpm test` **1289 pass / 0 fail**；`pnpm typecheck` 通过。
 - **新增 keyless**：`tests/pack/research-defaults.spec.mjs` 14 例（缺席/合法/部分 auto/非法/禁止字段/合并/unset/序列化/按钮状态/prompt 段/方法默认/命令结果/枚举对账）；`defaults-command.spec.mjs` 10 例（空 show / set / stale / 非法 / unset / clear / 路径安全 / 坏文件 / schema / audience-only）；`defaults-effect.spec.mjs` 6 例（context 名/order/插值、cwd 读、命令注册、commands 缺席、两 workspace 不串、commands 晚到注入）；`tests/cockpit/defaults-store.spec.mjs` 8 例；`tests/cockpit/defaults-ui.spec.mjs` 3 例（按钮四态 / 面板自动态与控件 / 显式值渲染）（无文件 auto、值/方法默认/冲突、两 session 隔离、set payload/revision、stale、unset/clear、invalid/unreadable、loading 不写）。
@@ -58,3 +63,16 @@
 - **client-load 主机态**：2026-11-12 23:05 load ≈10.4 / 10 CPU 时**未强制**跑 `client-load.entry --seed`，preflight 通过且 **ALL PASS**（clean-host 证据）；此前 load ≈18.9 的强制跑记录仅作历史。
 - **`literature_review`**：protocol 保留值，不在面板六种内；单源对账另案。
 - **命令文本 code-like**：面板映射了 stale/invalid/io；聊天里直接输入命令时看到的是 code-like 文本，不是完整双语 prose。
+
+## Related
+
+>
+> 关联：[卡（已归档）](../../../_backlog/_archived/settled_issues/2026-11-12-project-research-defaults.md) · [D50](../../../docs/decisions.md#d50) · [蓝图（已归档）](../../../_backlog/_archived/research/startup-preferences/2026-11-12-project-defaults-design.md) · [现状材料](../../../_backlog/_archived/research/startup-preferences/2026-11-12-settings-inventory.md)
+
+## Consequences
+
+- **所得**：项目默认成为显式一层（`<workspace>/research-defaults.json`），缺席 = 自动 = Lead 按题型 / 判型 / 证据判断，不写 sentinel、不物化默认；卡上能分辨「项目默认」与「Lead 判断」。
+- **所得**：写路径唯一（`/research-defaults` host command：原子写 + revision + stale 检测 + 路径安全），命令事件进会话日志、文件随后被 prompt 注入——写和读都可审计。
+- **代价**：新 host 行 `src/defaults/` 与五份 keyless 测试（research-defaults / defaults-command / defaults-effect / defaults-store / defaults-ui，合计 41 例）成为常驻维护面；`ctx.inject(['commands'])` 的时序依赖是实测出来的（`ctx.get` 为 undefined 导致命令永不注册）。
+- **代价**：D50 加入时 `docs/decisions.md` 触 32KB 硬顶，只能压缩 D25/D40/D41 的表述——预算被这笔决定吃掉，后续新增 D 号需先退役或搬 Note。
+- **残余风险**（正本仍住 `## 残余风险`）：其他题型 / 长上下文 / 竞争指令下是否仍按默认未证；`ctx.inject` 若上游改成 commands 永不出现，命令面静默缺席（有意降级）；方法行在面板只读、Lead 中继扩展未做。

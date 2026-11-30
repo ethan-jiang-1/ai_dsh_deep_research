@@ -1,7 +1,7 @@
-# notes 一致性清扫：按“还指不指导当前工作”分层处置（2026-10-30）
+# Agent Note: notes 一致性清扫：按“还指不指导当前工作”分层处置（2026-10-30）
 
-> 状态：implemented
-> 归档：2026-11-10
+Status: implemented
+Archived: 2026-11-10
 
 > 用户 2026-10-30 指令：notes 已演进多轮，里面混着“当时的思考”和“后来的结论”，
 > 一致性/逻辑性/自洽性不一致，放在一起会打架；要把过时的甄别出来，必须保留的标注清楚
@@ -10,7 +10,7 @@
 > 审计方式：分簇只读通读既有 Note，逐条对照 `docs/decisions.md`、当前设计/指南、
 > 源码与测试；主 agent 对每个候选回读原文与当前权威后定罪，再统一改。
 
-## 决定
+## Decision
 
 **1. 采用“五类处置”，并把判据写进常设规则。**
 判定只看“这条 Note 还指不指导当前工作”，不看年龄：活漂移 → 原地更新；被推翻但仍有引用 →
@@ -65,7 +65,7 @@ smoke 改用 `researchRoles()`（方法编辑不属 run 生命周期），并在
 历史指针并登记 [scripts/archived-note-pointers.json](../../../scripts/archived-note-pointers.json)。
 事故内容不删——只是取消一个不必存在的层。
 
-## 输掉的方案
+## Alternatives considered
 
 - **一刀切 archive 所有旧 Note**：shrink 了活跃区，但冻结层仍需解释“被谁取代”；本仓 2026-10-08
   存量体检已实证归档判定在不同口径下几乎给出不相交名单（严格轮 8/8 对抗抽样被打回），
@@ -79,7 +79,7 @@ smoke 改用 `researchRoles()`（方法编辑不属 run 生命周期），并在
 - **给每篇旧 Note 加统一横幅、不区分死活**：会把仍在指导当前工作的 Note 一起标记成历史，
   读者反而更不知道信谁；本轮只给“现在时结论已假”的篇加注记。
 
-## 实际跑过的验证
+## Verification
 
 - **审计覆盖**：分簇只读通读既有 Note；主 agent 对候选逐条回读原文与当前权威
   （`docs/decisions.md`、design/40、design/50、guides/61/65、NODES、源码与测试），排除
@@ -97,7 +97,7 @@ smoke 改用 `researchRoles()`（方法编辑不属 run 生命周期），并在
   + 端口）本轮只验证到“场景加载通过 + 单测”，未跑整场回放；`reviewing-a-delivery` 的新检查项
   未单独用一次真实交付演练。
 
-## 环境状态
+## Consequences
 
 - 删除 `notes/rejected/2026-09-24-license.md`（完整取代，吸收后删除）；`postmortem/` 层退役：
   两篇事故复盘迁 `archived/` 冻结，目录 README 删除，活面引用改指并登记历史指针；其余 notes

@@ -1,8 +1,8 @@
-# 交付判据机械化 + 归档门红对账
+# Agent Note: 交付判据机械化 + 归档门红对账
 
-> 状态：implemented
+Status: implemented
 
-## 问题（背景）
+## Problem
 
 全仓 DSH-native 审计（2026-10-07，三面审计 + 逐条核实）发现：交付判据在**合同、脚本、操作面**
 三方各是不同子集，且 fail-loud 的红没有消费方——
@@ -17,7 +17,7 @@
 3. **readiness 前置无交叉断言**：final.md 已交付而 review FAIL 不触发任何门红；实测
    mcp-hosts 的「readiness: PASS（附条件）」被 node-gate 与 run-dashboard 一律读作无条件 PASS。
 
-## 决定
+## Decision
 
 - **门A（交付完整性门）落地 `scripts/run-gates/node-gate.mjs`**（契约日 2026-10-08 = 本条目
   毕业日，此前交付不追溯——存量由对账步处置）。判据四条：
@@ -59,7 +59,7 @@
   门编号图例补门A；研究手册（research-workspace/AGENTS.md）门全集枚举行同步；pack
   workspace 种子经 `sync-pack-workspace` 重生成（9 文件，非手改）。
 
-## 输掉的方案
+## Alternatives considered
 
 - **门红自动阻断归档**（schema-scan 红 = 禁止移入 archive/）：归档是操作侧动作，机械阻断会
   造成通道死亡时无法收尾（操作侧补齐显式记账的既有语义优先）；改为红门显性化 + 对账条目
@@ -76,7 +76,7 @@
 - **对 swebench/geometry 补造追认行**：原假设"拍板记进 journal"不成立——HITL2 未发生，
   补追认行会把未发生的拍板洗成绿灯（门③ 正是防这个）。改为豁免登记、门红保留为诚实记录。
 
-## 验证
+## Verification
 
 - **先红后绿两轮实录**：7 用例先红（门未立、`gates.delivery` 缺席，239 旧用例零误伤）→
   实现转绿 → 豁免假阳性反证 2 用例再红（quick_factual 交付被 A1 误判 + 缺席判据措辞）→
@@ -94,7 +94,7 @@
   pack-workspace-fresh）；preset/plugin 行未动，**L1/L2 无对象未跑**（如实分列，非"通过"）。
 - **Readiness 显示边界（本轮范围外）**：本轮实现记录了 node-gate 对附条件 PASS 的 WARN 语义；终局判定现由驾驶舱、仪表盘、冒烟与 node-gate 收敛，当前规则与证据见[终局 readiness Note](../bug-fix/2026-10-11-review-readiness-terminal-rule.md)。
 
-## 环境状态
+## Consequences
 
 - 新增：门A（`scripts/run-gates/node-gate.mjs` 的 `deliveryGate` + `readinessOf` +
   `AUDIT_CONTRACT_DATE`）、tests 夹具 6 件 + fixture-complete/relay 的 audit.md、9 个归档

@@ -1,13 +1,13 @@
-# 六维卫生轮·二：把"绿"变成人看得见的绿
+# Agent Note: 六维卫生轮·二：把"绿"变成人看得见的绿
 
-> 状态：implemented
-> 归档：2026-11-10
+Status: implemented
+Archived: 2026-11-10
 
 六维卫生评审（维度1 渐进披露 / 2 代码与测试结构层次 / 3 文档-执行-验收整体结构 / 4 上下文腐化 /
 5 测试资产 / 6 反馈通路）第二轮，7 路并行取证 + 逐条实测复核后按 P0/P1 落地。本 Note 只记承载
 持久决定理由的部分；逐项证据住各 commit 与实测输出。
 
-## 决定
+## Decision
 
 - **GREEN 的语义 = 人看得见的页面，不是 DOM 在位**。`cdp-probe` 全程 JS 派发点击，绕过
   hit-testing；DSH 版本升级后的 Preview Notice 全屏遮罩在时它照样"点得到"——实测 run-driver
@@ -77,7 +77,7 @@
   D 号 = 读整页 20KB，"按需跳"物理上不成立。锚点落地后 `md-anchors` 能校验 D 号链接，页头写死
   引用写法 `[D18](../../../docs/decisions.md#d18)`；历史层（notes/_backlog）不追改。
 
-## 输掉的方案
+## Alternatives considered
 
 - **"让探针不点 Continue，只报 blockedByOverlay"**：用户要求的是"看到真正的页面展现"——只报
   阻断而不清场，agent 拿到的仍是"页面不能用"而没有任何可用现场；且 DSH 的 acknowledgment 是
@@ -88,7 +88,7 @@
 - **给 `--only` 加"逐门禁早退"**：47 个门禁块是线性执行、没有派发循环，包 if 等于重写结构；
   过滤 fail/汇总已消除噪声与误判，5 秒全跑不是瓶颈。
 
-## 实际跑过的验证
+## Verification
 
 - 每提交过 pre-commit（verify + 全量 tests）；收尾态 `pnpm verify` 全绿、`pnpm test` 909/909。
 - **先红后绿实录**：① 面板契约首跑红（README 命中"四区/内置打法/我的偏好库/底线条"四词）→ 改
@@ -113,7 +113,7 @@
   `run-accept` 的 `witness.sessions` 只在已有 bundle 上验证了读取面（旧回执无该字段，属新增可选
   字段，向后兼容），未重跑一次完整验收。
 
-## 环境状态
+## Consequences
 
 - 本轮覆盖 P0（发布物/台账纠正）、P1（遮罩自证、现场保留、bundle 反查、覆盖账本为正）、
   P2（`--only`、`--case`、D 锚点、guides/62 路由行、门禁自测进 CI）与一项 P3（面板数据面搬出视图）。

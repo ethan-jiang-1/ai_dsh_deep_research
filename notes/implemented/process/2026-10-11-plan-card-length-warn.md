@@ -1,8 +1,12 @@
-# 计划确认卡字数：WARN 级检出 + 唯一语义源 + 可复跑的跨场仪器
+# Agent Note: 计划确认卡字数：WARN 级检出 + 唯一语义源 + 可复跑的跨场仪器
 
-> 状态：implemented
+Status: implemented
 
-## 决定
+## Problem
+
+HITL1 第二段「计划确认卡」的 ≤200 字纪律此前只有散文：persona 与 skill 都写了，但没有任何机械检出；2026-10-11 存量标定 = 2 张卡 2/2 超限（461 / 246 字），散文纪律的遵守率为零。直接上硬门会拦下每一场交付，而识别逻辑当时又分成门① 内联与运行态扫描器两份，与 readiness 终局判定三版分叉同族。一次性扫描器随 `runtime/` 清空即失传，「连续 ≥3 场达标再升硬门」这条前置会变成没有仪器可判的空条件。本决定把检出做成 WARN 级、识别收成 `scripts/lib/plan-card.mjs` 唯一语义源，并把跨场统计转正为 run-ops 投影件。
+
+## Decision
 
 HITL1 第二段「计划确认卡」的正文长度纪律（skill §6 = 计划要点 ≤200 字）此前**只有散文**：persona 与
 skill 都写了 ≤200 字，但无任何机械检出；2026-10-11 存量标定 = **2 张卡 2/2 超限**（461 / 246 字），
@@ -22,7 +26,7 @@ skill 都写了 ≤200 字，但无任何机械检出；2026-10-11 存量标定 
    `tests/pack/presets.spec.mjs` 的两段卡契约测试**两条断言钉住**（删句即红）。**不动 persona**——persona 是
    模型可见面且改动触发 lead fixture 重录，skill 正文不进组装请求（改动面更小、证据面 = L1 + L4-lite）。
 
-## 输掉的方案
+## Alternatives considered
 
 - **直接上硬门**：存量 2/2 超限 → 每场交付必红；把"措辞没收敛"的账记在交付闸门上，等于用红灯代替修改。
 - **只改措辞、不加检出**：纪律早就在 persona 与 skill 里，2/2 超限证明**散文不约束**；无检出则下一次
@@ -34,7 +38,7 @@ skill 都写了 ≤200 字，但无任何机械检出；2026-10-11 存量标定 
 - **保留一次性扫描器 + 把结果抄在卡上**：那样"连续 ≥3 场达标"这条前置**没有仪器可判**（一次性脚本随
   `runtime/` 清空即失传）——判据写成条件却没有可复跑的仪器，等于条件不存在。故转正为 run-ops 投影件。
 
-## 实际跑过的验证
+## Verification
 
 - **门① 两态夹具**（`tests/run/node-gate.spec.mjs`）：`sessions/s-plan-over`（261 字卡）→ PASS + detail 出
   `WARN …：261 字`；`sessions/s-plan-ok`（99 字卡，互补态）→ PASS + `计划确认卡正文合规（1 张 ≤200 字）`；
@@ -54,3 +58,10 @@ skill 都写了 ≤200 字，但无任何机械检出；2026-10-11 存量标定 
   `preset.e2e` ALL PASS → L4-lite ALL PASS（skill 属模型可见面，按路由补跑）。
 
 条件与接线：[①立项简报卡](../../../_backlog/_archived/settled_issues/2026-10-11-executive-research-intake-brief.md)（①-c 行）。
+
+## Consequences
+
+- **代价 = 超限只出 WARN、不拦交付**：门① 的 detail 打 `⚠ WARN …：N 字`，门位仍 PASS，WARN 不改变 `gates` 红绿；换来的是 2/2 超限的现状下不会每场交付都红，纪律的可控变量（措辞与模型遵守率）不被交付闸门替代。
+- **代价 = 升硬门前置写死**：措辞收紧后连续 ≥3 场 ≤200 字达标才把门① 的 WARN 升为 RED，仍超限则继续收敛 skill；换来的是条件有可复跑的仪器（`plan-card-stats.mjs`，实测 627 场会话命中 2 张卡），不靠记忆。
+- **代价 = 检出挂 node-gate 门①，不进 `verify.mjs`**：计划卡长度是 run 期行为、数据住 gitignored 运行区；换来的是仓库结构门不被运行区数据污染，本仓「运行区完整性归 critic + run-gate + 观察面」的既有分工不变。
+- **代价 = 措辞改动落在 skill 正文而非 persona**：`presets/lead/skills/research-brief/SKILL.md` §6 写明计数口径与「呈卡前先数字数」；换来的是不动模型可见的 persona、不触发 lead fixture 重录，改动面更小而证据面 = L1 + L4-lite。

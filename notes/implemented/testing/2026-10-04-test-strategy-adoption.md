@@ -1,8 +1,12 @@
-# test-strategy 语料采纳——测试策略增量落地
+# Agent Note: test-strategy 语料采纳——测试策略增量落地
 
-> 状态：implemented
+Status: implemented
 
-## 决定
+## Problem
+
+本仓的测试策略此前只散落在五面合同、任务型路由表与各目录 AGENTS 中，DSH 测试策略语料里能补的口子没有可检索的落点：消化成果未成登记资产，自写代码缺证据阶梯，verdict 契约未成文，路由表存在盲区，还有 1 处裸注册不在门禁保护下。若直接把语料照搬成新框架，重复的教义会被登记第二遍——一个事实两个家——而真正缺的增量仍没有载体。本决定只采纳真实增量，全部沿用既有载体，按登记、规则、机械三层落为常驻资产。
+
+## Decision
 
 `_digested/test-strategy/`（DSH 测试策略消化语料，基线 `639ed01539` = 采纳时本仓 vendor pin 同
 commit；现 pin 已 `687f282e86`，两者已不同步——见 [external-materials](../../../docs/reference/external.md)）全文消化并逐条对照本仓合同面后，采纳其增量并落为常驻资产；
@@ -43,7 +47,7 @@ client-load.entry 磁盘真值对账 / watch-run 谓词化）、真入口路径�
    实测四处调用），不能作档位判据；**凭据要求**（缺席即 exit 2）才是——文本标记恰好干净切出
    四脚本。今后"真模型档"是有机器账面的封闭词表，新档位脚本同 diff 进名单。
 
-## 输掉的方案
+## Alternatives considered
 
 1. **vitest / 覆盖率门 / 分区覆盖**：维持偏离登记（重估记录 =
    [vendor-submodule 毕业 Note](../process/2026-09-24-vendor-submodule.md)）——TS 面只有 `src/` 一个包，
@@ -63,7 +67,7 @@ client-load.entry 磁盘真值对账 / watch-run 谓词化）、真入口路径�
    未到——L0–L4 已是证据形态分层，pre-commit verify+tests 秒级已够；flake 诊断阶梯等真
    flake 出现再议。
 
-## 实际跑过的验证
+## Verification
 
 - L0：`pnpm verify` 全绿（新增门禁 `client-effect-wrap` 入 gates 数组 + evaluation §L0
   台账，`gate-ledger-sync` 对账绿）。
@@ -93,7 +97,7 @@ client-load.entry 磁盘真值对账 / watch-run 谓词化）、真入口路径�
 closed set 的证明范围：后缀不决定凭据档位；凭据字符串名单不发现 CDP 经既有会话触发模型的路径。
 分层、默认回归与反证纪律保持有效，独立 smoke 负责其余执行路径。
 
-## 环境状态
+## Consequences
 
 - 工作树含上条目在飞改动 `dev/hitl-answer.mjs`（HITL 代答修复待实弹复验）——本条目未触碰，
   窄证据切片提交绕开。

@@ -1,13 +1,12 @@
-# 测试策略制度化：交付记录
+# Agent Note: 测试策略制度化：交付记录
 
-> 状态：implemented
-> 关联：程序卡 = [2026-11-13 测试策略制度化](../../../_backlog/_archived/settled_issues/2026-11-13-test-strategy-institutionalization.md)；
-> 制度决定 = [D54](../../../docs/decisions.md#d54) + [三环四账五关 Note](./2026-11-13-test-strategy-operating-model.md)；
-> 命名决定 = [D53](../../../docs/decisions.md#d53) + [命名 Note](./2026-11-13-test-naming-lanes.md)；
-> 操作手册 = [guides/67](../../../docs/testing.md)；
-> 失败类账本 = [普查](../../../_backlog/_archived/research/dsh-test-strategy/2026-11-13-failure-class-census.md)
+Status: implemented
 
-## 决定
+## Problem
+
+五轮探索修了 79 张 BUG（全量 159 张），同类缺陷仍以邻接变体复发。模型可见变更的 keyless 判据曾是 dev-only，客户端 36/59 文件没有直测，慢资产与交付都没有证据账本，159 张 BUG 也没有流程复盘——这套「发现→修→忘」的循环不收敛。若只继续逐 BUG 补实例测试或只做命名，可发现性与证据必要性都不会改善。本卡把循环换成「发现→归类→类级守卫→账本→复盘」，并把制度、命名、证据与机械把守一起落为常驻资产。
+
+## Decision
 
 测试制度按 D54 的三环四账五关运行；测试资产按 D53 四车道命名；证据选择先归失败类、再选最低
 可见层，类级守卫或显式不可机械化登记。本卡交付的是制度、命名、证据与机械把守，不是一轮补测试。
@@ -36,14 +35,14 @@ baseline 重录；content/startup/defaults 安装态 apply 效果；可选团队
 dev-only；客户端 36/59 文件无直测；慢资产无账本；交付无证据账本；159 张 BUG 无流程复盘。本卡
 把「发现→修→忘」换成「发现→归类→类级守卫→账本→复盘」。
 
-## 输掉的方案
+## Alternatives considered
 
 - 只做命名/只补测试资产：命名解决可发现性，不解决证据必要性与类级守卫；不采纳。
 - 继续逐 BUG 补实例测试：79 张卡的复发链证明不收敛；不采纳。
 - 照搬 DSH 七层/vitest/coverage：本仓规模与 node:test 栈不匹配；只借语义与机械契约；不采纳。
 - 为退役而退役：`e2e-021rc2` 只有 picker 断言可迁、其余有替代才删；没有替代的资产保留。
 
-## 实际跑过的验证
+## Verification
 
 - `pnpm test:spec`：1341 / 0；`pnpm test:checks`：102 / 0；`pnpm test:vendor`：4 / 0。
 - `pnpm verify`：全绿；`pnpm typecheck`：通过。
@@ -63,7 +62,15 @@ dev-only；客户端 36/59 文件无直测；慢资产无账本；交付无证�
 - 159 普查是 60 全文 + 99 关键节，不是逐行全文；分类计数按普查页口径。
 - 用户验收尚未进行；本 Note 是交付记录，不是验收结论。
 
-## 环境状态
+## Consequences
 
 本机 macOS / Node 22.23.1 / pnpm 11.7.0；`decisions.md` 32,725 bytes（硬顶 32,768）；CI 聚合与
 with-key 工作流是静态契约，真实 GitHub 绿灯需外部运行。
+
+## Related
+
+> 关联：程序卡 = [2026-11-13 测试策略制度化](../../../_backlog/_archived/settled_issues/2026-11-13-test-strategy-institutionalization.md)；
+> 制度决定 = [D54](../../../docs/decisions.md#d54) + [三环四账五关 Note](./2026-11-13-test-strategy-operating-model.md)；
+> 命名决定 = [D53](../../../docs/decisions.md#d53) + [命名 Note](./2026-11-13-test-naming-lanes.md)；
+> 操作手册 = [guides/67](../../../docs/testing.md)；
+> 失败类账本 = [普查](../../../_backlog/_archived/research/dsh-test-strategy/2026-11-13-failure-class-census.md)

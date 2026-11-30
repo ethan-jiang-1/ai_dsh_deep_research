@@ -1,21 +1,12 @@
-# 读者版终稿层（reader-final，已落地）
+# Agent Note: 读者版终稿层（reader-final，已落地）
 
-> 状态：implemented
->
-> 首提 2026-10-23 ｜ 决定 [D29](../../../docs/decisions.md) ｜
-> 流程位 [NODES §读者版步骤](../../../packages/deep-research-pack/presets/lead/skills/nodes-contract/SKILL.md) +
-> [guides/61 §4](../../../docs/guides/run-ops.md) ｜
-> 模型面 [reader-final skill](../../../packages/deep-research-pack/presets/lead/skills/reader-final/SKILL.md) ｜
-> 机械面 [node-gate-reader-gate.mjs](../../../checks/lib/gates/node-gate-reader-gate.mjs) +
-> [run-receipt.mjs](../../../checks/lib/shared/run-receipt.mjs) ｜
-> 观察面 [ResearchFinalTab.tsx](../../../packages/deep-research-pack/src/client/ResearchFinalTab.tsx) +
-> [final-target.ts](../../../packages/deep-research-pack/src/lib/run/final-target.ts) ｜
-> 卡 [流程位](../../../_backlog/_archived/settled_issues/2026-10-23-readable-final-process.md) +
-> [可读层](../../../_backlog/_archived/settled_issues/2026-10-23-run-final-human-readable.md) ｜
-> 证据 [研究材料](../../../_backlog/_archived/research/reader-final/2026-10-23-reader-final-design.md) ·
-> [样张](../../../_backlog/_archived/research/reader-final/2026-10-23-sample-readable-cn-us-hardware.md)
+Status: implemented
 
-## 决定
+## Problem
+
+用户 2026-10-23 读完 427 行 `final.md` 后要「人能读懂的终稿」，但同时要求不删证据、不造第二份事实、不改研究结论。canonical 由 D17/D28 钉死，critic、门禁与审计都按它读；把 `final/vN` 改成 reader-first 会把 canonical 降为附录，只改写法又会让审计信息被压缩。约束是阶段位与角色不能动：不新增 run phase、不新增研究角色，也不把读者版放到 run 根（那会触发 D28 顶层白名单违约）。没有「canonical 不动 + 同版可机械验的读者版」这一步，用户只能继续读审计体，或让某条捷径以牺牲证据或版本链为代价。
+
+## Decision
 
 **canonical 不动，新增一份同版、可机械验的读者版。** 用户 2026-10-23 读完 427 行
 `final.md` 后要「人能读懂的终稿」，但同时要求不删证据、不造第二份事实、不改研究结论；
@@ -43,7 +34,7 @@
 - **交付链**：新 run 的「研究完成」链由六件扩为七件（加 `final/readable-vN`），
   机械把守 = 门②③④ + 门A + 门C。
 
-## 输掉的方案
+## Alternatives considered
 
 - **B. 把 `final/vN` 改成 reader-first**：交付副本先写人话、引用/版本进附录。这会把
   canonical 降为附录，critic / gate / 审计的读法全要改，违背 D17/D28 的 canonical 合同；
@@ -55,7 +46,7 @@
 - **放 run 根 / 新 phase / 新角色**：run 根 `readable-final.md` 触发 D28 顶层白名单违约；
   新 phase 会牵动 schema-scan、恢复读序与观察面；新 editor/ops 角色推翻 D2。三者都不做。
 
-## 实际跑过的验证
+## Verification
 
 - **keyless 回归**：`pnpm test`（769 通过，含新增 `node-gate-reader` 11 例、
   `final-target` 16 例、`schema-scan` 20 例、`run-receipt` 8 例、`node-gate` 73 例、
@@ -86,3 +77,27 @@
 - **可读性人工判断**：用户 2026-10-24 选择 A「收口归档」；ops 按 5 分钟三问复核
   （结论 / 为什么 / 什么会改变结论均可在 `final/readable-v1.md` 内直接答出），未逐题
   记录用户原话；机械与真实 run 证据已绿。
+
+## Related
+
+>
+> 首提 2026-10-23 ｜ 决定 [D29](../../../docs/decisions.md) ｜
+> 流程位 [NODES §读者版步骤](../../../packages/deep-research-pack/presets/lead/skills/nodes-contract/SKILL.md) +
+> [guides/61 §4](../../../docs/guides/run-ops.md) ｜
+> 模型面 [reader-final skill](../../../packages/deep-research-pack/presets/lead/skills/reader-final/SKILL.md) ｜
+> 机械面 [node-gate-reader-gate.mjs](../../../checks/lib/gates/node-gate-reader-gate.mjs) +
+> [run-receipt.mjs](../../../checks/lib/shared/run-receipt.mjs) ｜
+> 观察面 [ResearchFinalTab.tsx](../../../packages/deep-research-pack/src/client/ResearchFinalTab.tsx) +
+> [final-target.ts](../../../packages/deep-research-pack/src/lib/run/final-target.ts) ｜
+> 卡 [流程位](../../../_backlog/_archived/settled_issues/2026-10-23-readable-final-process.md) +
+> [可读层](../../../_backlog/_archived/settled_issues/2026-10-23-run-final-human-readable.md) ｜
+> 证据 [研究材料](../../../_backlog/_archived/research/reader-final/2026-10-23-reader-final-design.md) ·
+> [样张](../../../_backlog/_archived/research/reader-final/2026-10-23-sample-readable-cn-us-hardware.md)
+
+## Consequences
+
+- **代价：新 run 的「研究完成」链由六件扩为七件**——多一份 `final/readable-vN`，门②③④ + 门A + 门C 都要把守；所得是读者版与 canonical 同版、可机械验，`present` 同时带两份。
+- **代价：门 C 只在非 quick_factual 的新契约 run 上要求**——旧场与 quick_factual N/A，pre-contract 不追溯；所得是历史 bundle 不被追溯改写。
+- **代价：数字子集只 WARN**——中文排版会假红，六节、长度、无来源路径与相对链接仍硬判；所得是读者版不会因格式噪声挡住交付。
+- **代价：真实 run 当场抓出四个门禁缺陷，须同 diff 修**——`runType` 全文子串误判 quick_factual、`hitl2RowGate` 把 `final/readable.md` 当版本记账、`leadsGate` 同款误豁免、timed ask 的答复落在 `tool/result`，各带新回归。
+- **残余风险：可读性是人工判断**——用户 2026-10-24 选择「收口归档」，ops 按 5 分钟三问复核，未逐题记录用户原话；机械与真实 run 证据已绿。

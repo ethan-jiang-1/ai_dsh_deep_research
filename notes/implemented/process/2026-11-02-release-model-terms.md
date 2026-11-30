@@ -1,17 +1,12 @@
-# 交付模型与术语收口：bundle + custom profile，借 26 判据不借“发行版”标签
+# Agent Note: 交付模型与术语收口：bundle + custom profile，借 26 判据不借“发行版”标签
 
-> 状态：implemented
+Status: implemented
 
-> 来源：用户 2026-11-02 批准（“开工 setup goal 记得所有发现的都要落地”）；
-> [issue](../../../_backlog/_archived/settled_issues/2026-11-02-release-surface-26-alignment.md)（AC1–AC12 与证据）；
-> 26 语料 `deepseek-harness/_faq_on_digested/26_harness-release`（六轴/生命周期/README/数据卡）；
-> DSH 源核验（`vendor/dsh/scripts/doc-standard.spec.ts`、`vendor/dsh/apps/desktop/README.md`、
-> `vendor/dsh/packages/boot/plugin-manager/src/operations.ts`、`vendor/dsh/vendor/include/src/index.ts`）。
-> 当前合同 = [D41](../../../docs/decisions.md#d41)、[terms](../../../docs/reference/glossary.md)、
-> [guides/65](../../../docs/contracts/run-forms.md)、[pack README](../../../packages/deep-research-pack/README.md)、
-> [安装手册](../../../_dist/安装手册.md)。
+## Problem
 
-## 决定
+交付模型此前的说法是「插件即产品」，把 profile 抬成产品边界，掩盖了六轴的 owner；术语表与合同文档里还留着 `产品 profile`、`产品形态`、`P0–P4` 等复合词。若直接自称「Harness 发行版」，会第二次 overclaim，让读者期待随包运行时与安装器；而同一份 `settings.json` 已在两处出现不同 owner，安装说明一次 CLI 变更要改 8 处。本决定把交付模型收成 bundle + custom profile，术语只用 DSH 对象，六轴各有 owner。
+
+## Decision
 
 - **交付模型 = bundle + custom profile（`deep-research`），不是“产品”，也不自称“Harness 发行版”。**
   包仍是 `dsh-deep-research-pack`（bundle）；运行环境仍是用户自建 custom profile；启动/首屏走 bundle
@@ -33,7 +28,7 @@
 - **不 bump 版本**：0.3.0 未公开发布；`_dist` 重导出即可。**不删除历史**：notes/`_backlog/_archived`
   只加 `> 历史注记`，不改写正文。
 
-## 输掉的方案
+## Alternatives considered
 
 - **继续“插件即产品”**：会掩盖六轴，并把 profile 抬成产品边界——正是 26 明确拒绝的 framing。
 - **直接自称“Harness 发行版”**：本仓 runtime/app surface/lifecycle 的提供者是 DSH/用户；自称发行版
@@ -44,7 +39,7 @@
 - **重命名 `product-manual.md`**：内部文件名不影响用户合同；改为扩大链接/门禁 churn，收益不足。
 - **删除 notes/backlog 历史**：会丢掉“输掉的方案”和 spike 证据；只加注记。
 
-## 实际跑过的验证
+## Verification
 
 - **5 路只读审计（2026-11-02）**：规范/实践差（P1–P12）、DSH 源码事实、README/手册形状、术语/历史
   边界、发布文档重复性。结论：技术骨架大体对齐；GAP 集中在交付模型/术语、六轴 owner、README/手册
@@ -73,3 +68,21 @@
   `research-face`。`_dist` 已重导出，版本仍 0.3.0（未 bump）。
 - **收尾复跑（2026-11-03，卡关闭时）**：`pnpm verify` 全绿；`pnpm test` 971/0；`gates.e2e` 全绿
   （101 注入案例）。本轮只改文档/测试与卡归档，未触碰运行时与安装面，故上面的 L2 冒烟结果继续成立。
+
+## Related
+
+> 来源：用户 2026-11-02 批准（“开工 setup goal 记得所有发现的都要落地”）；
+> [issue](../../../_backlog/_archived/settled_issues/2026-11-02-release-surface-26-alignment.md)（AC1–AC12 与证据）；
+> 26 语料 `deepseek-harness/_faq_on_digested/26_harness-release`（六轴/生命周期/README/数据卡）；
+> DSH 源核验（`vendor/dsh/scripts/doc-standard.spec.ts`、`vendor/dsh/apps/desktop/README.md`、
+> `vendor/dsh/packages/boot/plugin-manager/src/operations.ts`、`vendor/dsh/vendor/include/src/index.ts`）。
+> 当前合同 = [D41](../../../docs/decisions.md#d41)、[terms](../../../docs/reference/glossary.md)、
+> [guides/65](../../../docs/contracts/run-forms.md)、[pack README](../../../packages/deep-research-pack/README.md)、
+> [安装手册](../../../_dist/安装手册.md)。
+
+## Consequences
+
+- **代价：术语清洗要横跨现行文档与门禁。** 现行合同文档（README、AGENTS、CONTRIBUTING、docs/、pack README/AGENTS）中被禁复合词从 40 处降到 18 处（截至本 Note 写入时），`docs/terms.md` 改为「DSH / 借用 / 本仓」三栏，退役词清单在页尾。
+- **换到：安装事实以 DSH 源为准。** `kind: package-bundle`、registry/path 预检、git/tarball 装后判定并修复、membership 变更重启、config-only 可 HMR、无命令级回滚都写进合同；10 项核验中 8 项 true、2 项 partly，按 partly 的精确说法写入。
+- **换到：不 bump 版本也不删历史。** 0.3.0 未公开发布，`_dist` 重导出即可；notes/`_backlog/_archived` 只加 `> 历史注记`、不改写正文。
+- **残余风险：模型可见文本与本决定脱钩。** 模型可见 presets/content 仍含「产品」文本，改它会改变模型请求、触发 snapshot B 漂移与录制证据义务，已拆为独立卡；`product-boot.entry` 连跑第一次 RED（3 处失败）后立即复跑 GREEN，记为外部边界残余 flake。

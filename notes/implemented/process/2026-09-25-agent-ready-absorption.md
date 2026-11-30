@@ -1,21 +1,15 @@
-# Agent-ready Development 吸纳（上游研发语料 → 本仓开发 harness）
+# Agent Note: Agent-ready Development 吸纳（上游研发语料 → 本仓开发 harness）
 
-> 状态：implemented
+Status: implemented
 
-> 历史注记（2026-10-30）：本篇是 2026-09-25 队列 / roadmap 时代的语料吸纳记录；
-> `entry-budget` 现名 `doc-budgets`、LICENSE 已定 MIT（2026-10-25）、keyless 快照已交付、
-> `archived/` 已设（2026-09-27）、`postmortem/` 已退役（事故复盘规则迁 notes/README §事故复盘）。
-> 当时“未落地 / 未决”项均已有后续 owner；语料吸收结论仍有效。下方历史路径保留 2026-09-25 原样。
+## Problem
 
-> 来源：`/Users/bowhead/deepseek-harness/_agent_ready_development/`（用户 2026-09-25 指令：
-> 我们是开发 DSH 插件的仓库，细节要与 DH 官方研发思路 align）。通读范围 = 语料 **37 篇 .md
-> 全部**（root/三个主题与图示 README、sdlc-tutorial 5 篇、sdlc-reference 11 篇、repo-harness
-> 9 篇、`_coverage` 维护页与 `_coverage/README`）+ 语料 `verify.mjs` 的规则面（锚点/链接/
-> 目录 README/SVG 检查，非全文）；**18 张 SVG 未逐张读**（图服务正文，正文与图示归属页已读）。
-> 钉版基线 = DSH `dsh-v0.1.7-rc.1`。通则：**点状吸纳，不推翻本仓现行规则**；每项给三态
-> （采纳 / 已具备 / 不适用+理由）。
+本仓是开发 DSH 插件的仓库，细节要与 DSH 官方研发思路 align（用户 2026-09-25 指令），但当时对上游研发语料只读过片段，规则面与文档面是否对齐没有账。
+语料共 37 篇 .md（root / 三个主题与图示 README、sdlc-tutorial 5 篇、sdlc-reference 11 篇、repo-harness 9 篇，加 `_coverage` 维护页），另有语料 `verify.mjs` 的规则面；不逐项过一遍就吸纳，很容易把上游形态当成必须复制的东西，推翻本仓现行规则。
+上游写得清楚：插件仓库直接继承的是插件形态、配置与打包模型、术语，而 AGENTS.md / Notes / gates / 发布序列是 DSH 自身作为 development harness 的参与机制——可迁移的是分类学精神，不是形态。
+本决定因此只做点状吸纳，每项给三态（采纳 / 已具备 / 不适用 + 理由）：新增 `.agents/skills/` 开发技能、插件作者入口 docs 与三条门禁，补齐 `notes/` 时态地图，其余登记为已具备或不适用。
 
-## 决定
+## Decision
 
 1. **吸纳的判据是"对齐词汇 + 补齐载体"，不是复制形态。** 上游明确写了继承边界：插件仓库
    直接继承的是**插件形态、配置与打包模型、术语**；`AGENTS.md`/Notes/gates/发布序列是 DSH
@@ -76,7 +70,7 @@
 | 钉版外链（外链必须指固定 commit） | 本仓外链对象是**本机只读参考仓**（路径而非 URL），钉版由"参考仓 + 日期 + 落点"三段登记在 00-index §外部研究材料 |
 | cordis-tutorial 七讲的 scratch 运行器 | 上游已有且 keyless 可运行；本仓只需链接（guides/62 指向它），复制会漂移 |
 
-## 输掉的方案
+## Alternatives considered
 
 - **把 `notes/` 整体迁到 `.agents/notes/`**（与 vendor 路径完全同构）：churn 覆盖全仓链接与
   三条门禁，且隐藏目录伤人类可发现性——用户本轮的诉求恰是"人一眼看懂"。改为：`.agents/skills/`
@@ -95,7 +89,7 @@
   本仓这两层的成员少且入口已在 00-index 与 AGENTS 布局树里；先只在 `notes/` 强制
   （真实痛点所在），引入条件 = 目录成员超过约 10 个或出现"找不到入口"的实例。
 
-## 实际跑过的验证
+## Verification
 
 - **技能发现（正面实证，非推断）**：开发技能落盘后，本会话的技能目录出现相应项目技能；发现根 = `projectRoot/.agents/skills`
   （vendor `skill-filesystem` 源码 `project-agents` 源）。
@@ -110,7 +104,7 @@
 - **门禁与台账对账**：`gate-ledger-sync` 绿（gates 数组 20 = evaluation.md §L0 登记表 20 行）。
 - **keyless 回归**：`node --test tests/*.spec.mjs` 全绿（23 tests）。
 
-## 环境状态
+## Consequences
 
 - 门禁 **17 → 20**；`docs/evaluation.md` §L0 登记表同步（三条新行各带反证记录指向本 Note）。
 - 新增文件：项目开发技能、`docs/guides/62-plugin-authoring.md`、
@@ -243,3 +237,18 @@ gitignored 运行区，可重跑复现），聚合成 **80 个唯一源面**。
 | 技能形式（guidance 声明/互链） | **已落地**：四个技能首段加「guidance 不是 checklist」+ 相关技能互链 | — |
 | 复盘三十秒摘要 | **已落地**：notes/postmortem/README 起手节（一至三句：什么坏了/影响谁/根因） | — |
 | keyless 录制快照面 | **已交付**（2026-09-27；快照见 `notes/archived/testing/2026-09-24-keyless-snapshot-lane.md`） | — |
+
+## Related
+
+> 历史注记（2026-10-30）：本篇是 2026-09-25 队列 / roadmap 时代的语料吸纳记录；
+> `entry-budget` 现名 `doc-budgets`、LICENSE 已定 MIT（2026-10-25）、keyless 快照已交付、
+> `archived/` 已设（2026-09-27）、`postmortem/` 已退役（事故复盘规则迁 notes/README §事故复盘）。
+> 当时“未落地 / 未决”项均已有后续 owner；语料吸收结论仍有效。下方历史路径保留 2026-09-25 原样。
+
+> 来源：`/Users/bowhead/deepseek-harness/_agent_ready_development/`（用户 2026-09-25 指令：
+> 我们是开发 DSH 插件的仓库，细节要与 DH 官方研发思路 align）。通读范围 = 语料 **37 篇 .md
+> 全部**（root/三个主题与图示 README、sdlc-tutorial 5 篇、sdlc-reference 11 篇、repo-harness
+> 9 篇、`_coverage` 维护页与 `_coverage/README`）+ 语料 `verify.mjs` 的规则面（锚点/链接/
+> 目录 README/SVG 检查，非全文）；**18 张 SVG 未逐张读**（图服务正文，正文与图示归属页已读）。
+> 钉版基线 = DSH `dsh-v0.1.7-rc.1`。通则：**点状吸纳，不推翻本仓现行规则**；每项给三态
+> （采纳 / 已具备 / 不适用+理由）。

@@ -1,9 +1,9 @@
-# run 通道驱动入口：`run-driver up` 作为 agent 启动首动作
+# Agent Note: run 通道驱动入口：`run-driver up` 作为 agent 启动首动作
 
-> 状态：implemented
-> 归档：2026-11-10
+Status: implemented
+Archived: 2026-11-10
 
-## 决定
+## Decision
 
 `node dev/run-driver.mjs up` = agent 发起/复用 run 通道的**单一首动作**：起（或复用）通道 →
 用 `cdp-probe` 验浏览器面（含截图）→ 打印呈交块；verdict = exit 0 可呈交 / 1 红 / 2 未跑。
@@ -14,7 +14,7 @@
 （`Page.captureScreenshot`，fullPage）；run-driver 把 verdict JSON + `run-driver-status.png`
 落 `runtime/smoke-workspace/`，呈交块打印截图与判定文件路径。agent 不再只拿一行 PASS/FAIL。
 
-## 输掉的方案
+## Alternatives considered
 
 - **README/操作指南继续以 boot-run 为首动作**：前台起、不验浏览器面、不打印呈交块——
   fresh agent 会直接交未验证 URL（2026-10-20 审计 P0-1 实测两处入口分裂）；且 boot-run
@@ -24,7 +24,7 @@
 - **只打印 URL、不截图/不落 verdict**：失败时 agent 只有终端 scrollback；无法回看页面，
   也无法把"当时页面"交给下一位。截图 + JSON 是可见证据的最小集。
 
-## 实际跑过的验证
+## Verification
 
 - `tests/run/run-driver-contract.test.mjs`：入口在位、URL 抽取（最后一条横幅）、verdict 契约、
   boot-run 不绕过、四入口首动作一致；新增首动作断言先红（README 仍指 boot-run）后绿。

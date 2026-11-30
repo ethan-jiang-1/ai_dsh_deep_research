@@ -1,9 +1,9 @@
-# keyless 回归恢复 fresh-clone 契约；类型门归 deploy job
+# Agent Note: keyless 回归恢复 fresh-clone 契约；类型门归 deploy job
 
-> 状态：implemented
-> 归档：2026-11-10
+Status: implemented
+Archived: 2026-11-10
 
-## 决定
+## Decision
 
 - **keyless 回归 = fresh clone 可跑**：`pnpm test` 不得依赖构建产物或开发机运行区。两条越界
   断言按“证据住到需要前置的那一层”归位：
@@ -38,7 +38,7 @@
   处置：两条测试移入 `tests/vendor/*.vendor.mjs`（不在默认 glob），用根 `tsconfig.json` 的 vendor
   源映射跑 `pnpm test:vendor`——无 vendor 构建也可跑；`tests/AGENTS` 增 `vendor/` 域行。
 
-## 输掉的方案
+## Alternatives considered
 
 - **keyless job 里补 vendor 构建 + pack 构建**：让每次回归都付分钟级构建成本，且把“无构建也能跑”
   的契约悄悄删掉；类型门在 deploy 已覆盖同一事件。
@@ -48,7 +48,7 @@
   工作区即红——这正是 8 天 CI 全红的三个根因之一（run 41449963105）。
 - **在 README/指南里写“测试需先 build”**：那只是把非 hermetic 变成文档债；CI 的 fresh clone 仍然红。
 
-## 实际跑过的验证
+## Verification
 
 - **红证**（CI run 41449963105）：keyless 三 ✖——`package-contract` 的 D40 产物断言与 client 模块表、
   `docs-consistency` 的“research-workspace 根实体过少（1）”；deploy ✖ 在 pack build 的 TS2307。

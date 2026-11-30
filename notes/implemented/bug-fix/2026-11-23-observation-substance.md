@@ -1,11 +1,12 @@
-# 观察面内容实质与英文文案（BUG-377…384）：非空≠有实质、sentinel 与本地化计数
+# Agent Note: 观察面内容实质与英文文案（BUG-377…384）：非空≠有实质、sentinel 与本地化计数
 
-> 状态：implemented
->
-> 批索引/决定账 = [修复程序卡](../../../_backlog/_archived/settled_issues/2026-11-23-observation-substance-program.md)。
-> 本 Note 记决定理由、输掉的方案、实际验证与未证边界；逐卡证据在卡内 `json fix-evidence`。
+Status: implemented
 
-## 决定
+## Problem
+
+上一批的五态只回答文件字节层面（ok/absent/unreadable/empty/invalid），不回答「有没有实质内容」：标题、空小节、frontmatter-only 的文件都算 ok，于是步骤条与计数可以把只有标题的问题、只有失败登记的证据目录报成已完成与有证据。`deriveSteps` 的线性推断还会把早步 false 在 final 在场时补成 done，内容为空或读失败的步骤永远到不了 unknown；英文计数固定写成复数，`1 evidence files` 这类文案连单复数都错。若只把 `hasFile` 换成 `trim() !== ''`，标题-only 的问题仍然非空，早步仍会被补 done。本决定加一层内容谓词，把「非空」与「有实质」分开，并让 unknown 优先。
+
+## Decision
 
 1. **内容谓词层（G25）**：`lib/run/artifact-content.ts` 提供 `hasBodyText` / `hasQuestionBody` /
    `hasPlanBody` / `isEvidenceCardName` / `isEvidenceCard`。`artifact-read` 的五态只回答文件字节
@@ -32,7 +33,7 @@
 9. **379 的 vendor 边界**：subagent 顶栏计数是 vendor-owned，pack locale 无该键；本卡只修
    pack-owned 计数（evidence/questions/checkpoints/nodes/tasks），vendor 部分记 trigger，不冒充修好。
 
-## 输掉的方案
+## Alternatives considered
 
 - **只把 `hasFile` 换成 `trim() !== ''`**：标题-only question 仍非空；381/382 的 0 字节可修，但
   `deriveSteps` 线性推断仍把早步补 done；必须谓词 + unknown。
@@ -45,7 +46,7 @@
 - **把内容实质塞进 `ArtifactState` 第五态**：headings-only 文件不是 empty（有字节）；它是
   content predicate 问题，保持五态 + 谓词两层。
 
-## 实际跑过的验证
+## Verification
 
 - **机械**：`pnpm verify` 全绿；`pnpm test` 266 checks 全绿；`pnpm typecheck` exit 0；
   `pnpm build` exit 0；`export-dist` 后 verify 绿。
@@ -86,3 +87,16 @@
 - 380 选择短标签而非改 vendor 宽度；若用户要求完整 `Method Library` 标签，另议布局，不改 vendor。
 - evidence 逐卡读的性能只在 10 卡级验证；超大目录需要 limit/缓存，不由本批猜。
 - graph `plan.md` 仍裸读以保留 `truncated` 分态，G21 清单登记为已知遗留；本批未迁移。
+
+## Related
+
+>
+> 批索引/决定账 = [修复程序卡](../../../_backlog/_archived/settled_issues/2026-11-23-observation-substance-program.md)。
+> 本 Note 记决定理由、输掉的方案、实际验证与未证边界；逐卡证据在卡内 `json fix-evidence`。
+
+## Consequences
+
+- **代价 = 判据分两层**：五态只管字节，内容有效性另立 `artifact-content.ts` 的五个谓词；状态页的步骤/计数不再用 `hasFile` / `trim() !== ''`。
+- **代价 = 计数与标签的取舍**：证据卡 sentinel（`_failed.md` / `_` 前缀）与 0 字节、frontmatter-only 卡都不计入 `evidenceCount`；主 tab 用短标签，完整名留在页标题，vendor 槽宽不改。
+- **所得 = 空壳不再冒充完成**：标题-only、空小节与空计划的步骤进 `unknown`，`deriveSteps` 的线性推断不再把早步补 done；英文计数按单/复数选择，`1 evidence files` 这类文案消失。
+- **残余不在此复述**：两条新入口 dev-only、379 的 subagent 顶栏计数 vendor-owned、evidence 逐卡读只在 10 卡级验证、plan 仅有表格但零节点时 `hasPlanBody` 仍 true——见 §残余与未证边界。

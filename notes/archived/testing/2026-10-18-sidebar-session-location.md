@@ -1,7 +1,7 @@
-# 会话定位：侧栏懒渲染下的搜索兜底 + 按 id 显式定位（BUG-034/035 闭环）
+# Agent Note: 会话定位：侧栏懒渲染下的搜索兜底 + 按 id 显式定位（BUG-034/035 闭环）
 
-> 状态：implemented
-> 归档：2026-11-10
+Status: implemented
+Archived: 2026-11-10
 
 出处 = [BUG-034](../../../_backlog/_archived/fixed_bugs/BUG-034-client-load-smoke-selftest-capsule-intermittent.md)
 与 [BUG-035](../../../_backlog/_archived/fixed_bugs/BUG-035-hitl-answer-sidebar-session-invisible.md)
@@ -9,7 +9,7 @@
 [全仓结构重构 Note](../process/2026-10-13-repo-structure-refactor.md)（它建立 `scripts/lib/web-ui-nav.mjs`
 为侧栏导航唯一正本；本 Note 只加它的**判据**，不改该收敛本身）。
 
-## 决定
+## Decision
 
 1. **"扫不到"不等于"不存在"**：侧栏会话列表是懒渲染的——实测同一次加载里**分组行在场、目标会话行
    不在 DOM**（`document.documentElement.outerHTML` 搜不到该标题；`[data-row-key]` 仅有分组键），
@@ -23,7 +23,7 @@
 4. **搜索结果不带行键**：搜索后 `[data-row-key]` 计数为 0，故搜索路径只能**按文本**点最具体的匹配行；
    是否真切到目标由既有的"主视图 session id 复核"兜底（点错也不代答）。
 
-## 输掉的方案
+## Alternatives considered
 
 - **把"扫不到"判成实例老化 + 重启通道**：实测重启无效（同条件复跑仍红）——误诊且给出错误处置；
 - **加长等待/无脑重试**：懒渲染是"列表里根本没有这一行"，不是"还没渲染出来"；重试只会掩盖
@@ -33,7 +33,7 @@
   （见 [重构 Note](../process/2026-10-13-repo-structure-refactor.md) §真·重复收敛）；
 - **把"搜索结果"当普通行扫**（假设它带 `data-row-key`）：被实测否掉（计数 0），改为按文本点。
 
-## 实际跑过的验证
+## Verification
 
 - **窄回路**：`runtime/probe-sidebar.mjs`（起真 web → 建会话 → 真浏览器量：胶囊可开否／可见行数／
   目标是否在 DOM／搜索能否命中）与 `runtime/probe-search.mjs`（量搜索结果 DOM 形态）；

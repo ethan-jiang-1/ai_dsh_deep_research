@@ -1,10 +1,12 @@
-# 研究驾驶舱双端 Wire 契约、跨会话身份与交互健壮性收口
+# Agent Note: 研究驾驶舱双端 Wire 契约、跨会话身份与交互健壮性收口
 
-> 状态：implemented
+Status: implemented
 
-相关前序决定：[cockpit-ux-v2-and-dsh-showcase](../feature/2026-11-28-cockpit-ux-v2-and-dsh-showcase.md) · [handoff-readiness-all-green](../process/2026-11-28-handoff-readiness-all-green.md)。
+## Problem
 
-## 决定
+驾驶舱端到端深查暴露的这批缺陷（`BUG-470`–`BUG-482`）不是孤立 bug，而是五类系统性共因：单测里 mock 掉 `executeDefaultsCommand` 后，`{patch}` 外壳漏检与 `source.authority` 影子枚举（`primary_first`）一起被掩盖；右栏挂载、草稿与 `@` 引用在跨会话时各写一套；布局宽度靠猜而不是量；异步代次、DOM 实例与状态机各自为政，而 `client-file-size` 上限又逼着人把逻辑堆进同一文件。若继续按 BUG 号逐条修，同一路径会被二次改，且这类脱节在 mock 下永远看不见。本决定改为端到端直连真 Host，并按五类共因横切收口。
+
+## Decision
 
 针对驾驶舱端到端深查暴露的 `BUG-470`–`BUG-482`，按五类系统性共因完成横切收口：
 
@@ -26,14 +28,24 @@
    - `MethodLibraryView` 将 `manualEditPrompt` 严格门禁在 `interviewStarted && !sending && pendingOperationRef.current === null`，`MethodCoachPanel.startInterview` 仅在 `result.ok === true` 时锁定并补 `host` `MutationObserver` 自动挂滚底；`ResearchHubPanel` 切页签/离场前校验方法库在途保存与脏草稿；`useRunSourcePicker` 拆分 `cancelRunRead()` 消除 `loading` 死锁；`MethodSummaryView` 增取消/Esc 并隐藏编辑态重选来源；`useLibraryData` 在新建态保持空选中；`MethodLibraryToolCard` 补三态 `toolDefaultDone`。
    - `RunsView` 移除 `isActiveRun` 门禁让 HITL2 准确呈现待审阅主按钮；`research-projection` 在 `writeSlug` 切换新 slug 时清空旧 `deliveredPath`；`ResearchHeaderPill` 经 `readArtifact(..., { decoder: decodeDeliveredReceipt })` 读取 `delivered.json` 真实终稿路径。
 
-## 输掉的方案
+## Alternatives considered
 
 - **在单测中继续 mock `executeDefaultsCommand` 而不直连 Host `runDefaultsCommand`**：导致 `BUG-470` 不仅漏检 `{patch}` 外壳，还掩盖了 `source.authority` 影子枚举（`primary_first`）——端到端直连真 Host 后首跑即抓出两层脱节。
 - **靠扩大 `client-file-size` 上限容纳 `index.ts` / `ResearchFinalTab.tsx` / `ResearchGraphTab.tsx` / `MethodLibraryView.tsx`**：违反单文件 ≤500 行架构守卫；改为抽出 `rightbar-nav.ts`、`useContainerWidth.ts` 及子模块工具函数，所有 client 单文件均稳守上限内。
 - **在 `ResearchHeaderPill.tsx` 直接调 `RunView.read('delivered.json')` + `JSON.parse`**：被 `semantic-guardrails` 与 `JsonDecoderRequiredError` 类型守卫拦截；改为复用规范 `readArtifact(..., { decoder: decodeDeliveredReceipt })`。
 
-## 实际跑过的验证
+## Verification
 
 - **Red→Green 回归**：覆盖 `BUG-470`–`BUG-482` 的全部新建/更新用例均先观察预期红灯再转绿，全量登记 `tests/fixtures/guard-ledger/ledger.json`，刷新 `tests/fixtures/asset-ledger/ledger.json`、`tests/INDEX.generated.md` 与 `docs/reference/*.generated.md`。
 - **L0 静态 / 类型 / 构建 / 全量测试**：`pnpm typecheck`（0 errors）、`pnpm lint`（oxlint 0 warnings / 0 errors）、`pnpm build` + `export-dist`（88 entries）、`pnpm verify` 与 `pnpm test`（`test:spec` + `test:checks` 全绿）。
 - **真浏览器装配与契约冒烟**：实跑 `client-load.entry.mjs`、`cockpit-truth.entry.mjs`、`cockpit-artifact-truth.entry.mjs`、`cockpit-truth-residuals.entry.mjs`、`cockpit-truth-substance.entry.mjs`、`cockpit-locale.entry.mjs`（见本次交付证据账）。
+
+## Related
+
+相关前序决定：[cockpit-ux-v2-and-dsh-showcase](../feature/2026-11-28-cockpit-ux-v2-and-dsh-showcase.md) · [handoff-readiness-all-green](../process/2026-11-28-handoff-readiness-all-green.md)。
+
+## Consequences
+
+- **代价 = 必须抽模块以守住单文件上限**：`rightbar-nav.ts`、`useContainerWidth.ts` 及子模块工具函数是为守住 ≤500 行而抽的，而不是抬高 `client-file-size` 上限。
+- **代价 = 受限的读取路径**：`ResearchHeaderPill` 不能直接 `RunView.read('delivered.json')` + `JSON.parse`（被 `semantic-guardrails` 与 `JsonDecoderRequiredError` 拦截），只能复用 `readArtifact(..., { decoder: decodeDeliveredReceipt })`。
+- **所得 = 脱节在端到端下无处可躲**：直连真 Host 后 `BUG-470` 首跑即抓出 `{patch}` 外壳与影子枚举两层脱节；全部新建/更新用例先红后绿并登记 `guard-ledger`，asset-ledger、`tests/INDEX` 与 `docs/reference/*.generated.md` 同变更刷新。

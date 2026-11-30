@@ -1,11 +1,12 @@
-# 测试制度的 oracle 独立化：S1 沉淀、S2 换 oracle、S3 双账
+# Agent Note: 测试制度的 oracle 独立化：S1 沉淀、S2 换 oracle、S3 双账
 
-> 状态：implemented
-> 归档：2026-11-14
+Status: implemented
+Archived: 2026-11-14
+
 > 关联：[D55](../../../docs/decisions.md#d55)；程序卡 = [issue](../../../_backlog/_archived/settled_issues/2026-11-14-verification-oracle.md)；
 > 证据 = [research](../../../_backlog/_archived/research/verification-oracle/README.md)
 
-## 决定
+## Decision
 
 - **oracle 类型必须显式**：验证层判据的 oracle ∈ `structured | external | canonical |
   self-referential`；`self-referential` 只能是临时态并带 trigger，不得冒充「已关闭」。资产/守卫账让
@@ -46,7 +47,7 @@ D54 之后探索仍高产：31 张新卡里 22 张落在验证层自身；31 张
 「未证明」清单（消费者全矩阵、变异证明、hook/DOM、全 lane）就是本卡的验收来源。换 oracle 后，
 5 个真实分歧被真值抓出，证明「再补例子/矩阵」补不到这些面。
 
-## 输掉的方案
+## Alternatives considered
 
 - **再加矩阵**：矩阵维度仍由同一心智模型选；自指 oracle 不变。
 - **引运行时解析器依赖**：录制式夹具已够（dev 端录一次，测试只读 JSON）。
@@ -54,7 +55,7 @@ D54 之后探索仍高产：31 张新卡里 22 张落在验证层自身；31 张
 - **194 个 uniqueClaim 手写**：生成账 + 显式覆盖代替；质量由重算对账与审计守。
 - **强制所有 Note 加判据形状**：只对判据类；机械改动不写。
 
-## 实际跑过的验证
+## Verification
 
 - Markdown oracle 36/36（note-scan + readiness）；CI oracle 29/29；fix-evidence 10/10；
   guard-ledger 4/4；asset-ledger 3/3。
@@ -67,7 +68,7 @@ D54 之后探索仍高产：31 张新卡里 22 张落在验证层自身；31 张
 - 未证明：194 个 self-referential 资产的组合迁移（asset-ledger 已显式）；013/080 的 persona/同代性
   （source 形状 keyless、内容靠重录触发）；L4-lite 真模型档未跑（e2e 车道不含它）。
 
-## 环境状态
+## Consequences
 
 旧卡/旧 note grandfather；录制器 dev-only（mdast/yaml 是传递依赖；测试不 import）；新卡 guard 必填。
 `asset-ledger` 的 194 自指不是失败，是下一轮迁移面；先按失败类复发优先迁移，不再逐 bug 补例子。

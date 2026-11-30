@@ -1,9 +1,9 @@
-# LLM 流永远直连——fetch 出口代理不碰 API 流（`no_proxy=api.deepseek.com`）
+# Agent Note: LLM 流永远直连——fetch 出口代理不碰 API 流（`no_proxy=api.deepseek.com`）
 
-> 状态：implemented
-> 归档：2026-11-10
+Status: implemented
+Archived: 2026-11-10
 
-## 决定
+## Decision
 
 LLM 流与 web_search API **永远直连**，不走任何出口代理。2026-10-12 的落地形态 = boot-run TUN
 分支追加 `no_proxy=api.deepseek.com`（`http_proxy/https_proxy` 自旋出口只服务 `web_fetch`）；
@@ -21,7 +21,7 @@ TUN 态下 `http_proxy` 此前设给**整个 DSH 进程**——LLM 的 SSE 流�
 同一上游、同一模型。出口路径必死、直连必活，根因是代理路径撕裂流，不是上游服务异常
 （此前 BUG-023 卡的"上游持续窗口"假设被此证据修正）。
 
-## 输掉的方案
+## Alternatives considered
 
 - **重试策略升级**（退避/上限/自动延迟）：对"代理路径撕裂"无效——路径错了重试几次都死；
   已转 [triggers.md](../../../_backlog/triggers.md) 复发观察（仅当**直连路径**再现畸形才重议）。

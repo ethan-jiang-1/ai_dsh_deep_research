@@ -1,13 +1,13 @@
-# rerun-loop-live：证据扩张 rerun 的活体验证（探索环第二程）——已交付
+# Agent Note: rerun-loop-live：证据扩张 rerun 的活体验证（探索环第二程）——已交付
 
-> 状态：implemented
-> 归档：2026-11-10
+Status: implemented
+Archived: 2026-11-10
 
 归宿：roadmap §队列「rerun-loop-live」（2026-09-28 用户直派并当日交付，已离队）。
 取代检查：[cockpit-flow-face](../feature/2026-09-28-cockpit-flow-face.md)（implemented，同日）拥有轨道/
 回边的构成决定——本条不改构成，只做活体验证与走查续篇，未取代。
 
-## 决定
+## Decision
 
 在**已交付的真实 bundle** 上做一次证据扩张 rerun（D17 正宗形态：同 bundle final/ 下一版），
 活体验证驾驶舱回边/版本/走查。预算（防跑飞）：rerun ≤ 2、零新开题——**动用 1 次、备 1 次
@@ -45,7 +45,7 @@ ask 在场。
 2000，实时重探 86 ✓）；07 截图 cursor 落点误读被 DOM 探针证伪（走查结论以探针为准）。
 全部留档 `runtime/smoke-workspace/observations/`（07/08 + gap-list.md）。
 
-## 输掉的方案
+## Alternatives considered
 
 - **新开一场 run 在 HITL2 拍非推荐"补研究"**：代价一场完整 run 且要给代答工具加 pick
   覆盖——已有真实 bundle 自带 v2 优先项，直接在其上 rerun 更便宜更正宗（D17 同形）——降为
@@ -56,7 +56,7 @@ ask 在场。
 - **偏差静默处置（私下把 present 补上不记档）**：违反显性化不隐去——补审 + 偏差记账 +
   追认标注，全程留痕。
 
-## 验证
+## Verification
 
 - **rerun 端到端**：resume → 补证（66→86 卡）→ critic 两幕（FAIL→PASS）→ final/v2 +
   版本登记 → present（补行）→ evidence-audit **CRITICAL = 0**；

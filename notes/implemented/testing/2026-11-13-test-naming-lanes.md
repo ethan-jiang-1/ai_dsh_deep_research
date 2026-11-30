@@ -1,13 +1,12 @@
-# 测试命名四车道：spec / e2e / entry / checks
+# Agent Note: 测试命名四车道：spec / e2e / entry / checks
 
-> 状态：implemented
-> 历史注记：checks 车道由「`tests/checks/*.test.mjs` 平铺」改为 `tests/checks/<owner>/` owner 镜像
-> （2026-11-18，[checks owner 镜像](./2026-11-18-tests-checks-owner-mirror.md)）；后缀/车道判据不变。
-> 关联：[D53](../../../docs/decisions.md#d53)；[测试策略制度化程序卡](../../../_backlog/_archived/settled_issues/2026-11-13-test-strategy-institutionalization.md)（W0-10）；
-> DSH `.spec.ts` / `.e2e.ts` 约定 = [test-strategy 语料](../../../docs/reference/external.md)；
-> 测试栈 = D26（node:test，不迁 vitest）
+Status: implemented
 
-## 决定
+## Problem
+
+测试资产旧名只说了 `smoke` 或 `probe`，没说前置是 keyless、浏览器还是真模型：`preset-smoke.mjs` / `client-load-config.mjs` / `entry-chain-probe.mjs` 都属这一类，其中 `client-load-config` 看起来像 smoke，实际只是支援件。文件名与命令之间没有一一对应，错后缀会被某个大 glob 静默吸进默认回归；要跑哪条车道只能靠文档映射表查。用户明确要「只看文件名」，若只保留旧名并补一张映射表，下一轮仍要查表，空间穷尽也无法机械判定。
+
+## Decision
 
 测试资产按**证据形态 + 入口真实性**分四条命名车道，文件名本身就是车道：
 
@@ -35,7 +34,7 @@
 - **空间穷尽机械可判。** `test-lanes` 钉 spec 四域 + checks 平铺 + 无旧 `.test`/`.e2e`/`.entry`；
   `smoke-registry` 钉 smoke 后缀 ↔ registry `lane`；`smoke-oracle` 钉账本字段。
 
-## 输掉的方案
+## Alternatives considered
 
 - **保留 `*.test.mjs` + `*-smoke`，只加文档映射**：用户明确要「只看文件名」；映射表仍要查。
 - **全仓迁 vitest / `*.spec.ts`**：D26 已定 node:test；TS 面只有一个 pack；迁移零收益，且会改变所有命令。
@@ -44,7 +43,7 @@
   合并会让 `test:e2e` 隐式依赖浏览器/安装面。
 - **一个 `pnpm test` 跑全部**：慢车道（浏览器/安装/模型）会拖垮 pre-commit；默认只聚合 spec+checks。
 
-## 实际跑过的验证
+## Verification
 
 - `pnpm test:spec`：1335 pass / 0 fail（本机 2026-11-13）。
 - `pnpm test:checks`：96 pass / 0 fail。
@@ -56,7 +55,10 @@
   其余（checks 嵌套、registry 错 lane、孤儿支援件）由契约代码覆盖，未逐一手工注入。
 - 未跑：`test:e2e` / `test:entry` 的全量实跑（需要 dev home/浏览器/安装前置；命令与选择面已验）。
 
-## 环境状态
+## Consequences
 
 本机 macOS / Node 22.23.1 / pnpm 11.7.0；正式 CI 的 `snapshot-replay` job 仍按 `entry` 资产单独跑
 A/B（`--read-only --layers a,b`），不走 `test:entry` 的全量车道。
+
+## Related
+- checks 车道由「`tests/checks/*.test.mjs` 平铺」改为 `tests/checks/<owner>/` owner 镜像（2026-11-18，[checks owner 镜像](./2026-11-18-tests-checks-owner-mirror.md)）；后缀/车道判据不变。关联：[D53](../../../docs/decisions.md#d53)；[测试策略制度化程序卡](../../../_backlog/_archived/settled_issues/2026-11-13-test-strategy-institutionalization.md)（W0-10）；DSH `.spec.ts` / `.e2e.ts` 约定 = [test-strategy 语料](../../../docs/reference/external.md)；测试栈 = D26（node:test，不迁 vitest）

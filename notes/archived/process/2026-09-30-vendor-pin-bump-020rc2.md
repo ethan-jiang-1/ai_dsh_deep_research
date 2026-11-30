@@ -1,14 +1,14 @@
-# vendor 升 pin 重校（`dsh-v0.1.7-rc.2` → `dsh-v0.2.0-rc.2`）
+# Agent Note: vendor 升 pin 重校（`dsh-v0.1.7-rc.2` → `dsh-v0.2.0-rc.2`）
 
-> 状态：implemented
-> 归档：2026-10-24
+Status: implemented
+Archived: 2026-10-24
 
 归宿：用户直派（2026-09-30：「我们本身也要升级到 dsh-v0.2.0-rc.2 的依赖，vendor/dsh 这里」）；
 程序与影响面判据 = [guides/60 §2 任务型路由表「换 vendor pin」行](../../../docs/guides/60-dev-loop.md)；
 上一轮升 pin 的程序正本 = [vendor-pin-bump-017rc2 Note](./2026-09-25-vendor-pin-bump-017rc2.md)
 （本轮与它互为部分承接：固定动作清单由那轮建立，本轮补两条并全档复跑）。
 
-## 决定
+## Decision
 
 **vendor pin 换到上游最新 RC `dsh-v0.2.0-rc.2` @ `639ed015397290b3745d163aafe02ffee4aa3f84`**，
 主线（research profile + run 通道）随之整体切新 RC（不许双轨——上轮用户加码沿用）；按
@@ -67,7 +67,7 @@ package.json + README、alignment-ledger `_note`、lockfile specifiers ×15、bo
    "@deepseek-ai/cordis"`。[vendor-build.sh](../../../dev/vendor-build.sh) ⑦ 扫描改为
    `packages apps vendor` 三前缀，cordis 全家经本仓 host 半补建配置逐包补齐。
 
-## 输掉的方案
+## Alternatives considered
 
 - **只换 commit、不刷新安装面**：root lockfile 的旧解析（playwright 1.63.0 / vitest 4.1.11）与
   vendor 内部旧安装（1.61.1 / 4.1.8）并存会让 benchmarks 的 tsc client 遍撞双版本 TS2345——

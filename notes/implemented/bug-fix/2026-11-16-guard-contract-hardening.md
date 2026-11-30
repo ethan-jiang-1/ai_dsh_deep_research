@@ -1,8 +1,14 @@
-# 守卫契约加固（批 F：BUG-199…208）
+# Agent Note: 守卫契约加固（批 F：BUG-199…208）
 
-> 状态：implemented
+Status: implemented
 
-## 决定
+## Problem
+
+批 F 的十张卡是同一类形态：守卫存在，但判据只到形状，真实入口没被调用。离线闸只 patch 了 `dns.Resolver`，Node 22 的 promises Resolver 是独立类（BUG-199/206）；落点规则没把「深度」算进闭集，未知深度的 spec 在三条车道都能绿（BUG-200）；`shared/` 被当成逃逸口（BUG-205）、`tests/` 下的 symlink 目录会被 `node --test` 跳过却仍算测试目录（BUG-207）；守卫台账停在 190（BUG-201）、claim 路径只认 `tests/`（BUG-202）、索引只验非空（BUG-208）；`--case=` 空值静默跑全量，90 秒全绿被读成「指定案例绿了」（BUG-203）。
+
+若不做这轮加固，这些守卫会继续给出假安全感：它们看得见形状，看不见行为。
+
+## Decision
 
 1. **离线闸的承诺 = 可创建的每一种 DNS 形态**（BUG-199/206）：`replay-network-offline.cjs` 补
    `dns.promises.Resolver.prototype.*` 的 patch（Node 22 的 promises Resolver 是独立类，不继承
@@ -43,7 +49,7 @@
 > [BUG-207](../../../_backlog/_archived/fixed_bugs/BUG-207-tests-symlink-directory-passes-placement-never-runs.md) ·
 > [BUG-208](../../../_backlog/_archived/fixed_bugs/BUG-208-test-index-tsx-spot-check-nonempty-only.md)
 
-## 输掉的方案
+## Alternatives considered
 
 - **继续源码子串判覆盖**：BUG-199 就是子串断言与真实行为分家的产物；判据必须调用被测入口。
 - **只给 promises Resolver 补一行 patch、不改回归**：下一次同类漏面仍不会被咬住。
@@ -59,7 +65,7 @@
 - **散文路径只修实例不加车道**：下一次搬家仍会留下无门禁的旧路径；`doc-prose-paths` 提供窄带枚举。
 - **手改索引/账本生成物**：仍由生成器重跑，检查器只改对账面。
 
-## 实际跑过的验证
+## Verification
 
 | 面 | 命令 | 结果 |
 |---|---|---|
@@ -91,3 +97,11 @@ L1/L2 不适用：改动面是门禁/脚本/生成物/文档，不是 preset/安
   不靠 `shared/` 兜底。
 - `test-placement` 门禁用 `git ls-files -s`（tracked-only）；未跟踪 symlink 由 `pack-mirror`
   的盘上 `isSymbolicLink()` 枚举兜住，两条车道都需保留。
+
+## Consequences
+
+- **判据从子串升到行为买到，注入面变宽**：离线闸回归改为用 `node:vm` 加载 `install()` 并注入假 dns/net 与假 argv，代价是测试要自造运行环境，不再是一行子串断言；换来的是 promises Resolver 这条漏面被真正咬住。
+- **落点闭集买到，维护成本转成手写常量**：`test-placement`、`pack-mirror`、`test-owner-mirror` 共用同一 `placementIssues`，代价是已知 home/owner/domain/surface 是手写常量、新增目录须同 diff 更新（见「残余风险」第四条）。
+- **symlink 与 shared 收紧买到，新的家要现登记**：`tests/` 下禁符号链接、`shared/` 只收无依赖或 test-support 的跨切 spec，代价是 pack lib 的多 domain 交叉 spec 暂无归处；换来的是不再有永不运行的测试目录与逃生口。
+- **台账反向判据买到，窄带留着**：台账从 A–D 扩到 A–F 共 90 条、条目计数由 `SCOPED_IDS.length` 推导，代价是反向判据只覆盖标题声称的 BUG-nnn（≥191），更早的历史闭集仍靠手写（见「残余风险」第一条）。
+- **未跑面登记**：`pnpm typecheck`、`pnpm test:vendor`、`test:e2e`、`test:entry` 与真模型档未跑（Y9 未授权），L1/L2 不适用（改动面是门禁、脚本、生成物与文档）；未跑 ≠ 通过。

@@ -1,14 +1,15 @@
-# 测试资产与门禁聚合形态重估（2026-10-20）
+# Agent Note: 测试资产与门禁聚合形态重估（2026-10-20）
 
-> 状态：implemented
-> 归档：2026-11-10
+Status: implemented
+Archived: 2026-11-10
+
 >
 > 2026-10-20 同日用户指令改判：tests/ 按域分目录，现行 = [tests 分域 Note](./2026-10-20-tests-domain-layout.md)；
 > 2026-10-27 门禁聚合也已按域拆文件（`verify.mjs` 入口 + `gates/<域>.mjs`，见
 > [hygiene-round2](./2026-10-27-hygiene-round2-feedback-truth.md)）。本页两项「维持」决定均已被取代，
 > 重估过程保留作历史。
 
-## 决定
+## Decision
 
 维持两项既有形态，不在这轮做结构拆分：
 
@@ -23,7 +24,7 @@
 `scripts/lib/` 40 个支撑模块同样维持平铺 + `scripts/README` 逐件索引 + `navigability-contract`
 覆盖；**重估触发**：索引超过两屏，或单模块被 ≥3 个域消费。
 
-## 输掉的方案
+## Alternatives considered
 
 - **现在把 tests/ 分 unit/contract/e2e 子目录**：glob 与 layering 守卫要同步改，且"同一命令
   跑全部 keyless"的简单性会丢；48 个文件尚未到检索失效的实测点（分域是触发式，不是默认）。
@@ -33,7 +34,7 @@
 - **scripts/lib 按域分组**：import 与索引全量改，收益是视觉分组；当前"一屏索引 + 消费者列"
   已把平铺转成按需进入，暂不付迁移成本。
 
-## 实际跑过的验证
+## Verification
 
 - `pnpm test`：48 个测试文件全绿（本轮新增 `docs-consistency` / `bundle-date-sanity` /
   `session-events` / `smoke-contract` 断言后实测）；`pnpm verify` 43 门禁全绿。

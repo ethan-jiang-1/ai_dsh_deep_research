@@ -1,13 +1,13 @@
-# RFC：DSH 插件生态认真研究（粗扫的后续）
+# Agent Note: RFC：DSH 插件生态认真研究（粗扫的后续）
 
-> 状态：implemented
-> 归档：2026-09-27
+Status: implemented
+Archived: 2026-09-27
 
 归宿：roadmap §队列「DSH 插件生态认真研究」（2026-09-26 补完毕业手续——**毕业事故见
 [postmortem](../bug-fix/2026-09-26-roadmap-graduation-drift.md)**：本 RFC 的报告早已交付，
 但迁移与 roadmap 更新漏做，队列 ▶ 因此指了一件已完成的事）。
 
-## 决定
+## Decision
 
 按 research 技能跑一轮认真调研，产出**调研报告**（不是代码）；结论直接决定后续投入方向
 （守差异化 vs 补生态空白）。报告 = [dsh-plugin-ecosystem](../../implemented/process/2026-09-25-dsh-plugin-ecosystem.md)。
@@ -30,7 +30,7 @@
 - 一句话结论 ✓：**相邻位竞争激烈但"通用 deep research 质量框架"是空白位；不影响路线，
   但排除了"往搜索/学术面扩"这一方向**。
 
-## 输掉的方案
+## Alternatives considered
 
 - **现在就做**（原草案）：当时否决（用户节奏触发）；后由用户纳入马拉松三号自主执行；
 - **报告落 docs/**：否决——调研报告属"过去"层，归 `notes/research/`（带状态表）。

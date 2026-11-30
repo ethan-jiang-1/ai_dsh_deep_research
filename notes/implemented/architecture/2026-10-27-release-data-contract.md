@@ -1,13 +1,14 @@
-# 发布前数据契约：按 FAQ 26 对账后的取舍与落地
+# Agent Note: 发布前数据契约：按 FAQ 26 对账后的取舍与落地
 
-> 状态：implemented
+Status: implemented
 
-> 历史注记：本文的 “FAQ 26” 指 2026-10-27 的数据面语料；现行 26 = `26_harness-release`（发布/六轴），对齐见 [D41](../../../docs/decisions.md#d41)。
-> 来源：[发布前数据契约卡](../../../_backlog/_archived/settled_issues/2026-10-27-release-data-contract.md)（含 D1–D4 拍板）与
-> [证据 digest](../../../_backlog/_archived/research/data-contract/2026-10-27-dsh-data-plane-digest.md)；
-> 缺陷侧 = [BUG-044](../../../_backlog/_archived/fixed_bugs/BUG-044-delivery-receipts-leak-absolute-paths.md)。
+## Problem
 
-## 决定
+发布前要把数据面的取舍一次说清：谁拥有什么数据、活多久、怎么删，以及 FAQ 26 的哪些机制本包不借。对账暴露的是三类具体缺陷：交付回执里带本机绝对路径（缺陷侧见 BUG-044）、种子状态与 scaffold 之间没有 schema 版本边界、破坏性动作（`--clean --write`、sidecar 丢弃）可以被脚本默认执行。
+
+约束在于本包不应为此新增 `storageDomain`、home 账本或 session event——那会引入第二权威与「删工作区→孤儿」。若不把契约写死在这些面上，回执会继续外流本机路径，旧态与新版 scaffold 的错配会静默留下孤儿，秘密面扫描也会因为扫得太宽而误伤研究证据。
+
+## Decision
 
 1. **只借 FAQ 26 的契约纪律，不借它的存储方案。** 本包继续零 `storageDomain`、零 home 账本、零新增
    session event、零客户端持久化；run bundle（P2 用户可见文件）+ 会话日志（P1 派生）是既有正解。
@@ -27,7 +28,7 @@
 7. **字面量 `apiKey` 从插件 Config 移除。** 秘密只走 `apiKeyEnv` 引用 + credentials 服务；
    pre-1.0 直接删，避免 profile patch 里出现明文 key。
 
-## 输掉的方案
+## Alternatives considered
 
 - **为「run 索引 / 上次打开的 run」加 storage domain 或 home 账本**：会引入第二权威与
   「删工作区→孤儿」；现有 journal 绑定（`bundle-session` 的 `drt_<slug>/` 写强读弱）已是 P1 正解。
@@ -43,7 +44,7 @@
   选择补 `compat-client-smoke` 而不是放弃已声明版本。
 - **保留 `apiKey` 字面量并标注「仅调试」**：标注挡不住误配；pre-1.0 删除成本最低。
 
-## 实际跑过的验证
+## Verification
 
 - `pnpm verify` 全绿；`pnpm test` 900 通过（新增 secret-scan / portable path / seed schema /
   deploy-args / repair 用例；含先红后绿的负例留证）。
@@ -72,3 +73,14 @@
 - `compat-client-smoke` 依赖本机全局 rc.3 + chromium；CI/无桌面环境会 exit 2（未跑 ≠ 通过）。
 - rc.4/0.2.2、Desktop、多租户、自动 GC、同 workspace 双实例仍不支持；前两者为显式延后，
   后三者是 DSH/产品边界，已在 README 与 `triggers.md` 登记。
+
+## Related
+- 本文的 “FAQ 26” 指 2026-10-27 的数据面语料；现行 26 = `26_harness-release`（发布/六轴），对齐见 [D41](../../../docs/decisions.md#d41)。来源：[发布前数据契约卡](../../../_backlog/_archived/settled_issues/2026-10-27-release-data-contract.md)（含 D1–D4 拍板）与[证据 digest](../../../_backlog/_archived/research/data-contract/2026-10-27-dsh-data-plane-digest.md)；缺陷侧 = [BUG-044](../../../_backlog/_archived/fixed_bugs/BUG-044-delivery-receipts-leak-absolute-paths.md)。
+
+## Consequences
+
+- **契约纪律借到，存储方案没借**：本包继续零 `storageDomain`、零 home 账本、零新增 session event、零客户端持久化，代价是「run 索引 / 上次打开的 run」这类便利只能留在 journal 绑定（`drt_<slug>/` 写强读弱）上；换来的是不出现第二权威与「删工作区→孤儿」。
+- **回执可移植买到，历史 bundle 不追改**：`buildDelivered` / `presentGate` 经 `portableBundlePath` 归一，`run-accept` 写盘前校验待写文本、落盘后复检生成物，`--repair` 只修可再生产物；代价是现网旧 bundle 的历史绝对路径按 D28 grandfather 留着（见「残余风险」第一条）。
+- **破坏性动作显式化买到，操作步数变多**：`--clean --write --dry-run` 直接拒绝、sidecar 默认只报告、`--force` 不覆盖用户改过的 `.gitignore`（写 `.seed-new` 供合并）；代价是每次清理多一步显式选择，换来的是不默认丢用户唯一未合并的种子更新。
+- **秘密面收窄买到，证据面留给维护者**：`secret-scan` 只扫 final/receipts/audit/node-gate、字面量 `apiKey` 从 Config 移除，代价是证据面默认不扫、要 `--all` 才加；换来的是安全题材的示例代码不被误伤。
+- **残余风险**：`compat-client-smoke` 依赖本机全局 rc.3 + chromium，CI 或无桌面环境会 exit 2，未跑 ≠ 通过（见「残余风险」第二条）。

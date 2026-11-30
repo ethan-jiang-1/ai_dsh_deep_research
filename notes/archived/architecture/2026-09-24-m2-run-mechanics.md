@@ -1,7 +1,7 @@
-# RFC：M2 运行机制——四角色团队在 DSH 上怎么真跑起来
+# Agent Note: RFC：M2 运行机制——四角色团队在 DSH 上怎么真跑起来
 
-> 状态：implemented
-> 归档：2026-11-10
+Status: implemented
+Archived: 2026-11-10
 
 > 历史注记（2026-10-30）：2026-09-24 的四角色运行机制 RFC。现行节点契约 = [NODES](../../../packages/deep-research-pack/presets/lead/skills/nodes-contract/SKILL.md)、
 > 操作 = [guides/61](../../../docs/guides/61-run-playbook.md)；角色已扩为 5 preset（D37，方法编辑非研究角色）。
@@ -22,7 +22,7 @@
 投影脚本——topic×evidence 矩阵 / A–D 分布 / gap 四态 / journal feed）。观察是
 **被动的**：可视化不构成第三个交互点，不从观察面向角色发指令。
 
-## 问题
+## Problem
 
 四角色 preset 从未以团队形态协作过（M1 只证了单会话挂载与单条消息响应）。三个未知：
 - **Q2**：agent-team `spawn_teammate` 成员会话的 preset 挂载行为（成员拿到谁的组合）；
@@ -112,7 +112,7 @@ evidence/ → findings → review → final——全部落在 `drt_<slug>/`，�
 | readiness 确定性预检 | critic skill 清单（诚实降格，设计已记录） |
 | ReopenResearchPass 重跑 | 同 bundle 版本演进：证据扩张 → final/ 下一版（表述修订 polish 版本不变；结构性另起才开新 bundle + sibling 预检——D17，见 run-bundle Note） |
 
-## 输掉的方案
+## Alternatives considered
 
 - **lead 一个人跑全程**（不组队）：否——D3 已定案 team 主通道，且 Q2/Q5 只有真组队才闭。
 - **用一次性 subagent 派研究活**：否——续驶语义归 team（company D18 边界）；subagent 只做

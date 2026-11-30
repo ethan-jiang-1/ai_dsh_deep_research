@@ -20,8 +20,9 @@
   只选去向，不构成进门；Note 与交付/卡关闭同变更，不提前写。
 - 出门：被完整取代且独有内容已吸收 → 删；不再指导未来、无需再解释 → [archived/](../archived/AGENTS.md)；
   仍指导当前工作 → 留。
-- 骨架与状态：`> 状态：implemented`；`## 决定` / `## 输掉的方案` / 实际跑过的验证；
-  遗留形态标 `<!-- grandfather: … -->`。
+- 骨架与状态：第 1–4 行 = `# Agent Note: <标题>` / 空 / `Status: implemented` / 空；正文 `## Problem` 开篇，
+  必有 `## Decision` / `## Alternatives considered` / `## Consequences`；提案期标题（`## Proposal` /
+  `## Plan` / `## Migration plan` / `## Acceptance criteria`）禁入。豁免注释 = `note-format` 门禁的前格式条款。
 
 ## 维护：与真实落点保持同步（对齐上游 implemented/AGENTS.md）
 

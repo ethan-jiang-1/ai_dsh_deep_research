@@ -1,7 +1,7 @@
-# l4-lite-smoke 复跑收口（队列条目销账）
+# Agent Note: l4-lite-smoke 复跑收口（队列条目销账）
 
-> 状态：implemented
-> 归档：2026-09-27
+Status: implemented
+Archived: 2026-09-27
 
 > 条目：roadmap ▶「l4-lite-smoke 复跑」——重写版脚本（会话日志轮询断言）首次整跑。
 > 验收 = 脚本自己全绿。本 Note = 收尾记录（结果 / 顺带修掉的 bug / 决定 / 验证 / 环境）。
@@ -29,7 +29,7 @@
    用法**，预设优先写法恰好在该场景破坏隔离合同；修后命令表合同（source ⇒
    DSH_HOME=dev/harness-home）无条件成立。
 
-## 决定
+## Decision
 
 - **队列重排（用户定案）**：M2「首个完整研究 run」提前至 vendor-submodule 之前——
   实质优先；vendor-submodule / dsh-discipline 枚举 / entry-chain-probe 脚本化顺延，
@@ -37,14 +37,14 @@
 - **M2 开工前置**：计划先落 `notes/proposed/` RFC（可切多件）→ 用户审阅打磨 →
   呈批后才实施（反馈门①；用户明示"切好了之后还要反复打磨"）。
 
-## 实际跑过的验证
+## Verification
 
 - `source dev/env.sh && node scripts/l4-lite-smoke.mjs` 两次整跑：首跑失败（暴露
   env.sh bug，EPERM 路径完整捕获）；修后复跑 ALL PASS；
 - zstd 守卫：旧式求值证明 + PATH 剔除探针 exit 2（红绿反证）；
 - `node scripts/verify.mjs` + `node --test tests/*.test.mjs`：收尾时点全绿。
 
-## 环境状态
+## Consequences
 
 - dev home 凭据在位（内容未读）；boot 起自 company checkout 钉 tag 源码（D10 借用，
   队列条目 2 落地后切回本仓 vendor）；

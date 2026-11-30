@@ -1,9 +1,9 @@
-# cdp-probe `--ask`：送达判据改为会话日志落盘对账
+# Agent Note: cdp-probe `--ask`：送达判据改为会话日志落盘对账
 
-> 状态：implemented
-> 归档：2026-11-10
+Status: implemented
+Archived: 2026-11-10
 
-## 决定
+## Decision
 
 `cdp-probe --ask` 的**送达判据**从「点击发送按钮 + 等 UI 出现回复」改为**对账会话日志**：发送后在会话
 日志里找**本条** `user/message`（时间下界 = 点击时刻），命中才算送达。UI 回复等待降为次信号（模型是否
@@ -36,7 +36,7 @@ verdict 契约 0/1/2）：两阶段 = 空闲态 `Send message` 发出并落盘�
 `log-unreadable`（在飞写入尾帧不完整，fail-closed）。会话 id 缺省从页面 `[data-conversation-session]`
 自动读，不把正确性压在调用方传参上。
 
-## 输掉的方案
+## Alternatives considered
 
 - **只把 `includes('Send')` 补成中文与 queue 标签字符串**：仍是字符串黑名单，UI 多一个状态就再坏一次
   （steer 态已经存在）；改成「家族匹配 + stop 拒绝」才把状态机整体覆盖。
@@ -50,7 +50,7 @@ verdict 契约 0/1/2）：两阶段 = 空闲态 `Send message` 发出并落盘�
 - **照抄 evidence-audit 的「外来 DSH_HOME 自拒」**：那儿误审会判出假 CRITICAL，代价量级不同；探针用错
   会话根只报 `session-log-not-found`——可见、fail-loud，不静默给绿，故不自拒（用哪个根进 verdict）。
 
-## 实际跑过的验证
+## Verification
 
 - **keyless 契约测试**（`tests/run/inject-reconcile.test.mjs`，7 用例）先红后绿；**四路反证注入**各看红一次
   再还原：①恒 `landed:true` → 4 红；②丢时间下界 → 1 红；③只扫末条事件 → 1 红；④类型过滤失效 → 1 红；

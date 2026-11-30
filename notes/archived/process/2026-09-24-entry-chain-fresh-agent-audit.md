@@ -1,7 +1,7 @@
-# 入口链 fresh-agent 审计与卫生修正（用户 steer，非队列条目）
+# Agent Note: 入口链 fresh-agent 审计与卫生修正（用户 steer，非队列条目）
 
-> 状态：implemented
-> 归档：2026-11-10
+Status: implemented
+Archived: 2026-11-10
 
 > 来源：用户 steer ×2——① roadmap.md 移至 docs/ 顶层（常设队列信息，与入口链其余
 > 三件同级）；② 以 fresh-agent 视角审计信息架构（高信噪比 / 渐进式披露 / 从
@@ -45,7 +45,7 @@
 7. **design/10 §6 偏离表去重**：簿记正本 = AGENTS.md §偏离登记簿，本节改纯指针
    （原表已与正本漂移：3 行 vs 2 行、粒度不一——双家必腐的再证实）。
 
-## 输掉的方案
+## Alternatives considered
 
 - **README 压成纯指针页**（探针首选建议）：保留人类门面的稳定粒度信息（原则级
   Rules / 粗粒度 Directory Map 漂移面低）；Commands 已并指针。若 README 再漂移
@@ -69,14 +69,14 @@
   README 一致性/60 §5/模板对应/新增角色指针/布局树实物对照）；结果落地后以追加小节
   补录于本 Note。
 
-## 实际跑过的验证
+## Verification
 
 - `node scripts/verify.mjs`：8 门禁全绿（roadmap 搬家后、全部调整后各跑一次）；
 - `node --test tests/*.test.mjs`：10 pass / 0 fail（同上两个时点）；
 - `grep 认证档` 全仓：活文档清零（AGENTS.md §密钥的定义说明句除外——那是定义
   本身）；notes/ 历史记录保留原样（时间点记录，不追改）。
 
-## 环境状态
+## Consequences
 
 - 本轮纯 docs/脚本头注卫生，未动 preset 与包内容 → 按面选择表（60 §2）不触发
   L1/L2/L3 加跑条件；

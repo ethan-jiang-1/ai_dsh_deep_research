@@ -1,12 +1,8 @@
-# RFC：M2 铺垫 P1——run 启动通道与操作指南
+# Agent Note: RFC：M2 铺垫 P1——run 启动通道与操作指南
 
-> 状态：implemented
->
-> 后继：2026-10-20 起 agent 启动首动作 = [run-driver 入口](../../archived/process/2026-10-20-run-driver-entry.md)（本节端口/入口已同步为 3083 / run-driver）。
+Status: implemented
 
-归宿：roadmap 队列行已销账（▶ 移交「M2 铺垫 P2」）；定案登记 00-index **D16**。依据：market 粗扫 §2/§4（agent-team-profile 候选基础）+ release.entry 实证配方（pack → web 模板 profile → `plugin add file:`）+ design/10 §3（通道选型）+ m2-run-dashboard RFC L0（观察面）+ m2-run-mechanics RFC（HITL 两点流程出处）。以下正文除已同步的入口/端口外为 proposed 原貌（定案依据），毕业记录在文末。
-
-## 问题
+## Problem
 
 M2 的完成定义 = 一次完整 run（L4 全量四判据），但 **run 的启动通道不存在**：
 
@@ -24,7 +20,7 @@ M2 的完成定义 = 一次完整 run（L4 全量四判据），但 **run 的启
 - `release-check` = release.entry 的一次性验证 profile（同形状，每次重建）；
   `web` = 出厂 profile（源码域 overlay 的宿主）——三者不混用。
 
-## 方案
+## Decision
 
 ### 1. run 通道 = 转正 research profile（安装域，真入口路径）
 
@@ -74,7 +70,7 @@ M2 的完成定义 = 一次完整 run（L4 全量四判据），但 **run 的启
 4. **观察面看哪里（L0 三处）**：各角色会话实时流 / ui-agent-team 任务板 /
    deliverables 面板——出处 m2-run-dashboard RFC L0。
 
-## 输掉的方案
+## Alternatives considered
 
 - **源码域 overlay 当 run 通道**：迭代工具 ≠ 产品路径（真入口路径纪律：pack →
   干净 profile → plugin add → 真会话）；
@@ -168,3 +164,17 @@ manual bundles 登记，未启用）；scratch profile p1-scratch 已清理；re
 run 通道组合；boot web 验收后已停。
 
 <!-- grandfather: note-format 门禁生效（2026-09-24）前的遗留形态——内容有效不追改，新篇一律按 guides/60 §4 骨架 -->
+
+## Consequences
+
+- **代价：run 通道转正的是「冒烟副产品」出身、无文档血统的 research profile**——开放问题里保留的「新建并删旧」反方未采纳；所得是名字语义与组合形状已经对，不必再添 profile 冢。
+- **代价：A 定案复用 vendor `agent-team-profile` 层，本包撤掉 `agent-team` / `tool-agent-team` 两行**——bundle 行变更触发 L1 安装域与 L2 重验，experimental 层依赖照旧；所得是不发明团队语义、D18 在组合层被机械拆雷，双 insert 的重复行实证被消除。
+- **代价：三 preset 的 `backgroundMode` 由 continuable 改声明 one-shot**——叠加语义靠差分实验（临时改 bogus 值，session/create 炸出 preset 行赢）才定案；所得是与 D16 台账、D3「单点快捷查证走 one-shot subagent」对齐，顺带修掉一处潜在漂移。
+- **代价：boot 通道只有一个幂等 bash 脚本，没有守护进程或 compose**——仪表盘开关暂缺；所得是删 profile 从头重建与重复执行两档都实测可用，keyless 开跑零模型调用。
+- **残余风险：registry 可达性不是恒定的**（本会话可达并钉 0.1.5-rc.2，不可达环境的回退线 = 锚挂载 manual bundles 登记，未启用）；`p1-scratch` 已清理、boot web 验收后已停，见 §环境状态。
+
+## Related
+
+>
+> 后继：2026-10-20 起 agent 启动首动作 = [run-driver 入口](../../archived/process/2026-10-20-run-driver-entry.md)（本节端口/入口已同步为 3083 / run-driver）。
+> 归宿：roadmap 队列行已销账（▶ 移交「M2 铺垫 P2」）；定案登记 00-index **D16**。依据：market 粗扫 §2/§4（agent-team-profile 候选基础）+ release.entry 实证配方（pack → web 模板 profile → `plugin add file:`）+ design/10 §3（通道选型）+ m2-run-dashboard RFC L0（观察面）+ m2-run-mechanics RFC（HITL 两点流程出处）。以下正文除已同步的入口/端口外为 proposed 原貌（定案依据），毕业记录在文末。

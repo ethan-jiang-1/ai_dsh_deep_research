@@ -1,8 +1,16 @@
-# 搬家副作用的类级收口（批 E：BUG-191…198）
+# Agent Note: 搬家副作用的类级收口（批 E：BUG-191…198）
 
-> 状态：implemented
+Status: implemented
 
-## 决定
+## Problem
+
+批 E 的 8 张卡（BUG-191…198）是同一类缺陷：搬家之后，落点规则散在 `pack-mirror` / `test-owner-mirror` / `test-lanes` 的「已知子树枚举」里，未知落点没有规则面可落。
+非 JS 的路径（离线预载、探针）搬走后入口仍指旧路径，只能靠 banner 超时或断言红来暴露；`--jobs` 吃任意字符串，`Math.max(1, Number(x))` 把非法值钳成 1，`undefined` 还会冒充失败。
+这些都是「逐卡修症状」修不掉的——先改四个位置的判据再补账本，会在同一棵树上反复搬。
+约束是既要补规则面，又不能把无关的 `tests/run/shared/` 单 owner 兜底夹带进本批。
+本决定因此先把落点规则收口到 `test-placement`、给非 JS 分段路径建车道、把数值输入与并发改成显式校验，再用门禁自测案例把每条规则钉住。
+
+## Decision
 
 1. **落点补集 = 门禁，不是生成器**（M1/M4）：tests 的落点规则从散落在
    `pack-mirror` / `test-owner-mirror` / `test-lanes` 的「已知子树枚举」收口到
@@ -37,7 +45,7 @@
 7. **批处理**：8 张卡同批归档，每卡独立 `fix-evidence`；共享守卫（`smoke-child-paths`、
    `test-placement`）不替代单卡证据。
 
-## 输掉的方案
+## Alternatives considered
 
 - **逐卡修症状**：先改四个位置的判据再补账本，会在同一棵树上反复搬；规则面先收口。
 - **只改 `pack-mirror`/`test-owner-mirror`**：它们是 `pnpm test` 车道，`gates.e2e` 看不到；
@@ -54,7 +62,7 @@
 - **把 `tests/run/shared/` 的单 owner 兜底一起收紧**：它不在批 E 的 8 张卡内，且现有
   `shared/` 用例的归属需单独判断；记在残余风险，不夹带迁移。
 
-## 实际跑过的验证
+## Verification
 
 | 面 | 命令 | 结果 |
 |---|---|---|
@@ -84,3 +92,11 @@ R6/R9 的构建面（不在批 E 范围）。
   `scripts/lib/repo/test-placement.mjs`（未知落点会红，不会静默放行）。
 - `gates.e2e` 的 `expect` 机制对「基线 PASS 的门禁」不可用；`test-placement` 案例只判
   `FAIL test-placement`，报因细读在 `tests/checks/test-placement.test.mjs` 的逐形态矩阵。
+
+## Consequences
+
+- **所得**：落点规则从散落的枚举收口到 `scripts/lib/repo/test-placement.mjs` + L0 门禁 `test-placement`（判据 = 全集 − 已知子集 = 空），未知落点会红而不是静默放行。
+- **所得**：非 JS 分段路径有车道——两处入口在 spawn / boot 前 `existsSync` 前置并以 exit 2 点名常量（未跑 ≠ 断言红），`smoke-child-paths` 用 TS AST 扫 `join(ROOT, <全字面量>)`，把搬家副作用变成类级守卫。
+- **所得**：`--jobs` 走 `parseJobsArg`（非法值 exit 2 并点名原值），`boundedMap` 在起 worker 前拒绝非法 limit，失败聚合只收字符串——假失败与假绿的两个来源同时被掐掉。
+- **代价**：多出两个共享守卫（`smoke-child-paths`、`test-placement`）与 8 张卡各自的 `fix-evidence`；共享守卫不替代单卡证据，红证仍要逐卡留。
+- **残余风险**（正本仍住 `## 残余风险`）：`smoke-child-paths` 只认 `join(ROOT, <全字面量>)`，模板字符串 / 变量段不在车道内；`test-placement` 的已知闭集是手写常量，新增 client 子目录 / domain / surface 须同 diff 更新（未知落点会红，不会静默放行）。

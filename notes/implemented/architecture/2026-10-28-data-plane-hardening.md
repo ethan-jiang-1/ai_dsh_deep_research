@@ -1,14 +1,12 @@
-# 数据面收口：执行者、时间与可移植性（FAQ 24 对账后的落地）
+# Agent Note: 数据面收口：执行者、时间与可移植性（FAQ 24 对账后的落地）
 
-> 状态：implemented
->
-> 历史注记（2026-10-30）：[D37](../../../docs/decisions.md#d37) 后 time-context 扩到 method-editor，五个 preset
-> 同挂；本页「四个 preset」指 2026-10-28 落地时的研究角色范围。
->
-> 来源：[数据面收口问题卡](../../../_backlog/_archived/settled_issues/2026-10-28-data-plane-hardening.md)；决定 = [D32–D36](../../../docs/decisions.md#d32)；合同 =
-> [guides/65 §2](../../../docs/contracts/run-forms.md) + [研究手册](../../../packages/deep-research-pack/content/manual.md) + pack README §Data。
+Status: implemented
 
-## 决定
+## Problem
+
+数据面的平面本身没画错，错在「谁执行契约」「时间从哪来」「事实能不能带走」这三处只有散文、没有可核对的事实。`run.md` 的 `contract: YYYY-MM-DD` 兼职 schema 版本，而模型没有钟——写一个合法的早日期就让整份核心检查豁免，这是 fail-open；时间纪律同样靠散文，archive 扫描已发现 4 处 journal 未来日期。种子所有权三类只藏在 scaffold 的两个特例分支里，`--check` 说不清「你改的是契约还是语料」；`present` 与 `audit.md` 在承诺里像随 bundle 走，实际是仅本机，移交后的 bundle 无法自证交付了什么、谁拍的板。若不做这次收口，每一个豁免口都只能靠纪律的自觉，而漏损已经是实测事实。
+
+## Decision
 
 **一句话：插件数据面的平面没画错，错在「谁执行契约」「时间从哪来」「事实能不能带走」。**
 本轮把这三处从散文变成可核对的事实，并把两块承诺改成它能兑现的样子。
@@ -38,7 +36,7 @@
   快照**（`generatedAt` + 哈希），不是见证；给它加全量校验会把"交付后追加 journal"这种合法动作
   判 stale，等于造第二权威。故只把边界写清，不新增校验。
 
-## 输掉的方案
+## Alternatives considered
 
 - **把 `contract` 日期保留为唯一纪元**（只加 `created`）：改动最小，但早日期 fail-open 与"模型没钟"
   两个问题一个都没解；且日期常量继续散在五门里。
@@ -52,7 +50,7 @@
 - **让 M2 工作区也走 scaffold（W→D 翻转为 D→W）**：方向正确，但改动面覆盖 dev 环、门禁、snapshot
   与多份文档；本轮只登记为 watch（问题卡缺口 6）。
 
-## 实际跑过的验证
+## Verification
 
 - **L1 真挂载 ALL PASS**：`DSH_SMOKE_REAL=1 node scripts/smoke/preset.e2e.mjs`——四角色
   `session/create` 全绿、skills 硬隔离断言全绿（证明 `time-context` 行在真会话里可激活，不只是 YAML 形状）。
@@ -129,3 +127,20 @@
   （preflight/row-deps 把守），`pnpm typecheck` 绿；要把 dev 树钉回矩阵就加 override 或等 rc.4 进矩阵。
 - `research-workspace/_abandoned/README.md` 的 D28 措辞修正是**本机工作区文件**（gitignored），
   不是随包交付物；可发布的那一半（手册"位置 = 操作桶"）本来就在。
+
+## Related
+
+>
+> 历史注记（2026-10-30）：[D37](../../../docs/decisions.md#d37) 后 time-context 扩到 method-editor，五个 preset
+> 同挂；本页「四个 preset」指 2026-10-28 落地时的研究角色范围。
+>
+> 来源：[数据面收口问题卡](../../../_backlog/_archived/settled_issues/2026-10-28-data-plane-hardening.md)；决定 = [D32–D36](../../../docs/decisions.md#d32)；合同 =
+> [guides/65 §2](../../../docs/contracts/run-forms.md) + [研究手册](../../../packages/deep-research-pack/content/manual.md) + pack README §Data。
+
+## Consequences
+
+- **代价 = 契约文本的字节预算被抬高**：手册 `maxBytes` 18944→22528（新增契约文本），手册 18539B、201 行经压缩后压在 200 行上限。
+- **代价 = 旧 bundle 仍留读兼容口**：日期断代不废，旧形态 bundle 继续按 `contract` 日期判定，早日期仍可豁免——新 run 由模板写 `schema`，不再新增这类形态。
+- **所得 = 三处从散文变成可核对事实**：时间来自原生读数（archive 里 4 处 journal 未来日期这类漏损结构性消失）、契约版本是整数分档、种子三类与可移植列可被门禁点名。
+- **所得 = 见证边界收窄而不是加码**：`manifest.json` 不加全量 stale 校验，避免把「交付后追加 journal」这种合法动作判红、造出第二权威。
+- **残余不在此复述**：C0 曾瞬时失败一次、time-context 只比注入的 turn/step、重录基线锚点须与录制输入一致、P2 与 W/D 同路径未动——见 §残余风险。

@@ -1,14 +1,12 @@
-# 维护面三分：judge / show / operate（D57）
+# Agent Note: 维护面三分：judge / show / operate（D57）
 
-> 状态：implemented
-> 历史注记：纯化轮中间态（`probes/run/`、`dev/release/`）；根名统一后的现行落点看 [surface-root-unification](./2026-11-16-surface-root-unification.md) 与 [guides/68](../../../docs/policy.md)。
-> 关联：[D57](../../../docs/decisions.md#d57)；合同 = [guides/68](../../../docs/policy.md)；
-> 门户 = [probes/README](../../../probes/README.md) · [scripts/README](../../../checks/README.md) ·
-> [dev/README](../../../tools/README.md)；根布局 = [AGENTS.md](../../../AGENTS.md)；
-> 来源 = 2026-11-16 三仓维护面分类法研究（作者本地 `ai_dsh_company` 的
-> `_backlog/research/maintenance-surface-taxonomy/`；本仓组级分类经独立盲审复核）。
+Status: implemented
 
-## 决定
+## Problem
+
+上一轮只做了「面写在哪」的声明层，目录名与动词仍然相反：`scripts/run-ops/` 里 11 件只读投影被当成运维工具，读者按目录找件，README 面表改变不了目录名。三面（judge 裁决 / show 证据 / operate 持久状态）没有结构落点，「会红」也常被误当成 judge——探针给判定，但没人据此放行或退回。没有「一个入口的面只由主要产出决定」这条判据，新增入口的归属只能靠组名或名字猜，混合件与双模件无处安放。
+
+## Decision
 
 一个入口的面只由**主要产出**决定，不由目录名决定；目录与动词一一对应：
 
@@ -51,7 +49,7 @@
 - **旧形态退场**：本轮把「声明层」（面写在哪）换成「结构层」（件搬到家）；旧的
   `scripts/run-ops/` 与 `scripts/dist/` 生成件不再存在，旧路径只作为 redirects 登记簿的 `from`。
 
-## 输掉的方案
+## Alternatives considered
 
 | 方案 | 为什么输 |
 |---|---|
@@ -64,7 +62,7 @@
 | 把 `scripts/lib/` 的对应模块随消费者复制一份到 `probes/run/` | 双源：`test-owner-mirror` 的 owner 映射与 lib 消费列会同时失真；lib 是共享支撑，跟仓库不跟单个消费者 |
 | 把手册源迁 `docs/` | 它是**产品**安装手册源（随 `_dist/安装手册.md` 发布），与导出器同住才能一处改一处证；`docs/` 是开发/设计文档层 |
 
-## 实际跑过的验证
+## Verification
 
 - **结构门禁首跑红 → 修 → 绿**（本轮真红证）：
   - `doc-paths` 红 2 处：`runtime/README.md` 仍写 `scripts/run-ops/scene-capture.mjs` /
@@ -87,9 +85,12 @@
 - `node probes/_index.mjs --check` 一致（19 支；新域 `run/` 11 支）。
 - 收尾用仓内真 `dev/hooks/pre-commit`（verify + tests）跑绿后提交，未用 `--no-verify`。
 
-## 环境状态
+## Consequences
 
 - 未改 `packages/deep-research-pack/` 的任何源、内容或模型可见文本；未改任何 exit code 判定分支。
 - 命令路径变化（docs / CI / smoke / dev shell）是本次唯一对外可感变化；冻结层正文未改写，
   旧链接由 redirects 登记簿解析（18 条新增）。
 - `_dist/` 生成物无 diff；`runtime/` 只被 dry-run 读过。
+
+## Related
+- 纯化轮中间态（`probes/run/`、`dev/release/`）；根名统一后的现行落点看 [surface-root-unification](./2026-11-16-surface-root-unification.md) 与 [guides/68](../../../docs/policy.md)。关联：[D57](../../../docs/decisions.md#d57)；合同 = [guides/68](../../../docs/policy.md)；门户 = [probes/README](../../../probes/README.md) · [scripts/README](../../../checks/README.md) ·[dev/README](../../../tools/README.md)；根布局 = [AGENTS.md](../../../AGENTS.md)；来源 = 2026-11-16 三仓维护面分类法研究（作者本地 `ai_dsh_company` 的`_backlog/research/maintenance-surface-taxonomy/`；本仓组级分类经独立盲审复核）。

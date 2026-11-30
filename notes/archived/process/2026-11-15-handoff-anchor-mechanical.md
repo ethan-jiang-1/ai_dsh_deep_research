@@ -1,9 +1,9 @@
-> 状态：implemented
-> 归档：2026-11-29
+# Agent Note: 移交锚机械化：`dist-freshness` 门禁、tag 时点检查与 0.3.6 发布
 
-# 移交锚机械化：`dist-freshness` 门禁、tag 时点检查与 0.3.6 发布
+Status: implemented
+Archived: 2026-11-29
 
-## 决定
+## Decision
 
 1. 发布 **0.3.6**（patch）。0.3.5 tag 之后的 17 个 commit 是 owner 镜像重构（95 个 pack 文件、
    +162/−162，本质是路径搬家），已发布的 `0.3.5` tag 不移动——移动会让同一版本号对应两套制品，
@@ -20,7 +20,7 @@
    `export-dist` 的 tarball sha 不同（sender `abc1c56…` vs clean clone `d6f2a67…`，npm pack
    不可重放）；接收方 `--receiver` 只对账 tag/manual/tarball/manifest，不重算制品。
 
-## 输掉的方案
+## Alternatives considered
 
 - **把 0.3.5 的 tag 移到 HEAD**：已发布 tag 不可移动；同版本号两套制品会让接收方无法判断
   「装的是哪份 0.3.5」。发包新 patch 是唯一无歧义路径。
@@ -47,7 +47,7 @@
 - 反证：2026-11-15 旧 0.3.5 制品在场 → `dist-freshness` 点名红；重导出后绿。
 - 旧形态退场：`dist-tarball` 的「sha 自洽」不再被当作「制品↔源同源」的证据。
 
-## 实际跑过的验证
+## Verification
 
 - 红证 ①：`node scripts/verify/verify.mjs --only=dist-freshness` → FAIL
   `source-changed（409 → 409 files）`（旧 0.3.5 制品与当前源文件数相同、内容不同）。

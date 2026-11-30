@@ -1,13 +1,13 @@
-# 马拉松复盘：静默自主长程（队列条目 1→3，2026-09-25）
+# Agent Note: 马拉松复盘：静默自主长程（队列条目 1→3，2026-09-25）
 
-> 状态：implemented
-> 归档：2026-09-27
+Status: implemented
+Archived: 2026-09-27
 
 归宿：goal「静默自主长程马拉松（8 小时预算）」复盘记录；三个队列条目各自毕业 Note 在案
 （[vendor-build-guard](./2026-09-25-vendor-build-guard.md) · [team-preflight-marker](../testing/2026-09-25-team-preflight-marker.md) ·
 [observability-gui](../../implemented/feature/2026-09-24-observability-gui.md)）——本 Note 只做马拉松级汇总，不复述细节。
 
-## 决定
+## Decision
 
 8 小时静默自主（无用户在场）按 roadmap 既定次序执行队列条目 1→3（4/5 需用户触发，搁置池
 不动）。**三件全部毕业**，全程每阶段 pre-commit 绿、步步为营提交（共 12 个提交，含一次被

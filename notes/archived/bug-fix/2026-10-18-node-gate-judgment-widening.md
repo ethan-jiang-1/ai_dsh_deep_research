@@ -1,13 +1,13 @@
-# node-gate 三处判据放宽（门L 分级解析 / 门③ 代理代答拍板行 / 门A 升级路径）
+# Agent Note: node-gate 三处判据放宽（门L 分级解析 / 门③ 代理代答拍板行 / 门A 升级路径）
 
-> 状态：implemented
-> 归档：2026-11-10
+Status: implemented
+Archived: 2026-11-10
 
 出处 = 端到端真 run 实测（`research-workspace/drt_anthropic-claude-release-line-timeline`，
 2026-10-18；现场 = 该 bundle 的 `node-gate.md` 与重跑日志 `runtime/.gate-recheck.log`）。
 卡 = BUG-038 / BUG-039（同日已修归档）。
 
-## 决定
+## Decision
 
 1. **门L 分级判据剥 markdown 强调**：模型天然会把分级加粗（`（本轮 200，**A**，`primary`）`），
    旧判据要求分级**紧跟括号** → 对已正确分级的 17 条条目假红。改为：剥 `**`/`__`/反引号后，
@@ -20,7 +20,7 @@
    ① review.md 有升级/未决项记账 ② §Decisions 有 HITL2 拍板行 → 不判"越过审查前置"。
    **收窄条件有意**：只认 HITL2 行会 blanket 豁免 A1（实测会打掉 4 条既有反证），故必须两件同时在场。
 
-## 输掉的方案
+## Alternatives considered
 
 - **门③ 直接放宽 `/HITL2|交付审阅/`**：`交付审阅` 三字在普通记录里也会出现（计划卡、修订表述），
   会造出"没拍板也算拍板"的静默绿——故要求**代理标记**同行。
@@ -28,7 +28,7 @@
 - **门L 直接认任意 `A–D` 字母**：会撞 URL/哈希里的字母 → 保留"括号/逗号后 + 不接字母数字"的边界。
 - **改夹具迁就实现**：本轮**未动任何既有夹具**（521 → 524 全绿靠判据收窄 + 新夹具承载新语义）。
 
-## 实际跑过的验证
+## Verification
 
 - **真现场（先红后绿）**：同场 bundle 重跑 node-gate —— 门③ RED→**PASS**；门L 假红 17→0
   （仅剩 1 条真问题）；门A 仍 RED **且这道红是对的**（该场 review.md 无升级记账、R1 结论是

@@ -1,8 +1,12 @@
-# 源码移交（M3）修到当前合同：HANDOFF + 归档根边界 + CI 消费者
+# Agent Note: 源码移交（M3）修到当前合同：HANDOFF + 归档根边界 + CI 消费者
 
-> 状态：implemented
+Status: implemented
 
-## 决定
+## Problem
+
+源码移交（M3）的产物合同落后于当前合同：`REQUIRED_ENTRIES` 还列着 D40 已退役的 `workspace/seed.json`，产物边界按目录名整片判运行数据，把 `tests/fixtures` 里的同名样本与 `runtime` 的 tracked 骨架（README / `.gitkeep`）一起误判。HANDOFF 的 tar 路径也只写了 `git submodule update --init`——tar 里没有 `.git`，接收方第一步就失败。更根本的是 `handoff.e2e` 与脚本互相确认旧契约，CI 从不执行它，所以上次就是这么腐的。不把清单收回当前合同件、边界改成归档根锚定、并让 `handoff.e2e` 进 `ci/keyless` 真跑，接收方会拿到一份缺 git 元数据、带错误边界的产物，而仓内仍显示「绿」。
+
+## Decision
 
 `scripts/dist/export-handoff.mjs` 的产物合同 = `git archive` 的 tracked 源 + 包内 `HANDOFF.md`。
 `HANDOFF.md` 给两条接收路径：origin 已有该 HEAD 时 `git clone --recurse-submodules`；只有 tar 时
@@ -17,7 +21,7 @@ D40 已退役的 `workspace/seed.json` 不再出现。
 `handoff.e2e` 改为 import 同一组常量，断言 HANDOFF 命令与边界；registry 从 `dev-only` 升为
 `ci/keyless`，`.github/workflows/ci.yml` 的 keyless job 真跑它。
 
-## 输掉的方案
+## Alternatives considered
 
 - **恢复 `workspace/seed.json`**：违反 D40 与 `content-shape`，并把已退役内容种子带回模型可见面。
 - **只改 must 字面量、保留 `git submodule update --init`**：tar 里没有 `.git`，接收方第一步就失败。
@@ -25,7 +29,7 @@ D40 已退役的 `workspace/seed.json` 不再出现。
 - **换成 `git bundle`**：能得 `.git`，但 M3 的既有产物与文档是 tar，接收方也未必有 git；
   HANDOFF 的两条路径同时覆盖有/无 git。
 
-## 实际跑过的验证
+## Verification
 
 - `node scripts/smoke/handoff.e2e.mjs` → `ALL PASS`（产物边界、边界判据两向自检、HANDOFF 可读、
   `git init` / `git fetch origin` / `git reset --hard` / `git submodule update --init --recursive` /
@@ -39,6 +43,6 @@ D40 已退役的 `workspace/seed.json` 不再出现。
 - `node scripts/verify/verify.mjs` → 全绿。
 - `pnpm test` → 全绿（含 navigability 的 lib 表消费列对账）。
 
-## 环境状态
+## Consequences
 
 macOS；Node 22.23.1；pnpm 11.7.0；全局 DSH 0.2.1-rc.5。工作树改动未提交、未 push。

@@ -1,14 +1,14 @@
-# dev 通道与产品安装路径对齐：同机制 + 有界差异
+# Agent Note: dev 通道与产品安装路径对齐：同机制 + 有界差异
 
-> 状态：implemented
-> 归档：2026-11-10
+Status: implemented
+Archived: 2026-11-10
 
 > 历史注记：“产品路径” = 用户安装路径；措辞由 [D41](../../../docs/decisions.md#d41) 收口，技术决定仍现行。
 
 > 来源：[dev/product path parity 卡](../../../_backlog/_archived/settled_issues/2026-11-02-dev-product-path-parity.md)（用户 2026-11-02 定调：dev 只为调试而与产品不同，不能是"另一条载入路"）。
 > 当前合同 = [dev/README §parity 表](../../../dev/README.md)、[guides/65](../../../docs/guides/65-run-forms.md)、[guides/62](../../../docs/guides/62-plugin-authoring.md)。
 
-## 决定
+## Decision
 
 - **判据是"同机制 + 有界差异"，不是一个形容词**：用户安装会经过的机制点 dev 也真走，
   差异只允许落在调试必需项，且必须登记成一张可对账的表。**表外新增差异 = L0 门禁 `dev-parity` 红**。
@@ -28,7 +28,7 @@
 - **一次性迁移**：旧 profile 的 patch 若仍带 MCP marker，boot 时摘除并补回 `[]` 占位，
   让 profile 回到用户态——不要求用户手动 `rm -rf`。
 
-## 输掉的方案
+## Alternatives considered
 
 - **靠改 profile 名做多实例隔离**：省一个环境变量，代价是两个身份并存——"dev 绿 ⇒ 用户绿"的
   推理链断掉，而这正是本轮要修的东西。
@@ -41,7 +41,7 @@
 - **把 runtime/workspace/凭据/probe 的差异也消掉**：它们是调试必需（源码 runtime、隔离 home、
   可反复重建、观察面），消掉等于牺牲调试力。登记为"允许差异"。
 
-## 实际跑过的验证
+## Verification
 
 - **`pnpm verify`**：新增 `dev-parity` 门禁全绿；其余 L0 门禁无回归（`md-links` 曾因本 Note 缺席红，
   写入后转绿）。
