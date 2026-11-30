@@ -132,6 +132,8 @@ Status: implemented
 
 - 来源：[数据面收口问题卡](../../../_backlog/_archived/settled_issues/2026-10-28-data-plane-hardening.md)；决定 = [D32–D36](../../../docs/decisions.md#d32)；合同 = [guides/65 §2](../../../docs/contracts/run-forms.md) + [研究手册](../../../packages/deep-research-pack/content/manual.md) + pack README §Data；`time-context` 在 [D37](../../../docs/decisions.md#d37) 后扩到 method-editor。
 
+- Oracle: [snapshot B 场景](../../../snapshots/replay/research-face/snapshot.json) — `time-context` 注入的 turn/step 与手册文本；[content-budget](../../../checks/lib/repo/content-budget.mjs) — 手册预算。
+
 ## Consequences
 
 - **代价 = 契约文本的字节预算被抬高**：手册 `maxBytes` 18944→22528（新增契约文本），手册 18539B、201 行经压缩后压在 200 行上限。

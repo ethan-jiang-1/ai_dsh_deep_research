@@ -75,6 +75,8 @@ Status: implemented
 > 增补 [runtime-deps-install-boundary](./2026-11-17-runtime-deps-install-boundary.md) 与
 > [move-residuals-ii](./2026-11-18-move-residuals-ii.md) 的发布面判据；前两批的路径/安装面仍现行。
 
+- Oracle: [model-experience.e2e.mjs](../../../checks/smoke/model-experience.e2e.mjs) — 首请求里的手册与工具面；[skill-golden](../../../tests/fixtures/skill-golden/manifest.json) — skill 正文哈希。
+
 ## Consequences
 
 - **代价 = 十张卡各自长出消费者与红证**：evidence 八字段、`gap` 四态、`scope_role`、review 覆盖表与 severity、protocol→final 映射、skill 金标准、probe 缓存键都要落成门禁/测试，每项都配一条「关掉它就红」的回放；换来的是模板字段从声明变成机械契约（`lens` 入硬字段并与 `topics.md` 的 `lenses:` 对账、`quality ∈ A–D`、`source_tier` 闭集、`publisher` 注册域、`lenses` 存在时 `lens_gaps` 必须显式）。

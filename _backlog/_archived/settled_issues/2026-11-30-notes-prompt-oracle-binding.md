@@ -1,13 +1,13 @@
 ---
-status: 推敲中
+status: 已结
 opened: 2026-11-30
 ---
 
 # 推敲：C4 prompt 决定的 oracle 绑定——先试点五篇，再决定要不要门禁
 
-> 立卡：2026-11-30 ｜ 状态：推敲中 ｜ 类型：Task ｜ 结论倾向：现在做 ｜ 可关闭：否
-> 去向：implemented — `notes/implemented/process/2026-11-30-notes-prompt-oracle.md`（交付时建）
-> 父卡：[notes 信噪比计划](2026-11-30-notes-signal-to-noise-program.md) ｜ 证据：[体检材料 §4](../research/notes-signal-to-noise/2026-11-30-notes-signal-to-noise.md)
+> 立卡：2026-11-30 ｜ 状态：已结 ｜ 类型：Task ｜ 结论倾向：现在做 ｜ 可关闭：是
+> 去向：none — 约定与五篇试点记录见本卡；政策层归 notes/proposed/process 的规则/表面 RFC（Wave 1 已提交）
+> 父卡：[notes 信噪比计划](../../issues/2026-11-30-notes-signal-to-noise-program.md) ｜ 证据：[体检材料 §4](../../research/notes-signal-to-noise/2026-11-30-notes-signal-to-noise.md)
 
 **问题与期望结果：** 146 篇活跃 Note 里 72 篇提到 preset/presets，多数决定的落点是 persona、skill、手册或行配置；但 prompt 没有编译器，snapshot B 只证明「渲染文本变了、要重录」，不证明「Note 里那句还成立」。今天没有一篇 Note 指名一个稳定的 oracle，于是 prompt 面的漂移只有重读才能发现。期望：模型可见面的 Note 至少指名一个可解析的 oracle（snapshot case / `model-experience` / `preset.e2e` 断言），让「这条规则由谁钉住」可查；**先试点五篇，证明约定稳定后再谈门禁**。
 
@@ -44,6 +44,19 @@ opened: 2026-11-30
 3. 五篇里至少三篇能指到具体 case/断言；指不出的如实写「无稳定 oracle」并说明原因。
 4. 「是否加门禁」的决定与理由记录在卡上；加则带 `gates.e2e` 案例，不加则写明 review 检查点。
 5. `pnpm verify && pnpm test` 绿。
+
+## 执行记录
+
+- **约定**：模型可见面的 Note 在 `## Related` 加一行 `- Oracle: <名称> — <相对链接> — <钉住的断言>`；指不出稳定 oracle 就写「无稳定 oracle」+ 重议条件，不造空链接。
+- **五篇试点**：
+  - worker-profiles → `tests/pack/scripts/presets.spec.mjs`（角色工具面行 / Lead 禁挂 tool-web）；
+  - data-plane-hardening → `snapshots/replay/research-face/snapshot.json`（time-context 注入 turn/step）+ `checks/lib/repo/content-budget.mjs`（手册预算）；
+  - run-read-intents → `snapshots/replay/research-face/snapshot.json`（手册状态头/读序）+ `checks/lib/repo/content-budget.mjs`；
+  - model-visible-semantics → `checks/smoke/model-experience.e2e.mjs`（首请求手册/工具面）+ `tests/fixtures/skill-golden/manifest.json`；
+  - t0-budget-two-tier → `checks/lib/repo/content-budget.mjs`（两档常量）。
+- **门禁决定：不加**。`md-links` 已证 oracle 路径可解析；「这一篇是否模型可见」没有稳定分类器，强制门会逼出凑数链接。重议条件 = 出现一次「模型可见变更落地但无 oracle、且造成真实漂移」。
+- **宪章改动**：约定先在 RFC 与试点记录；notes/README 的强制条款待 RFC 批准后再落，避免提案未审先改宪章。
+- **验证**：五行 `Oracle:` 的链接全部可解析（`md-links` 绿）；`pnpm verify` / `pnpm test` 绿。
 
 ## 关闭条件
 

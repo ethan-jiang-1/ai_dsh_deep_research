@@ -11,7 +11,7 @@ opened: 2026-11-30
 
 **问题与期望结果：** `notes/` 同时出现三类症状：① 与代码/prompt 不一致（4 道事实门禁整树排除 notes，11 篇引已删除的 `docs/evaluation.md`，13 篇仍带已退役的 `> 历史注记`）；② 收件随 agent 波动（59 篇轮次框架、39 篇 fix 标题、23 篇逐文件清单，Note 变成 bug 卡的交付报告副本）；③ 废弃件变噪声（19 篇零入链，本仓 2026-10-08 体重检已实证归档判据 8/8 被对抗证伪）。期望结果：把「当前打扫」与「今后防线」分成两条轨道——打扫清掉已知为假/已退役/无主的件，防线让新漂移、无主、空承诺很快变红，并把「Note = 规则 + 表面 + 时间戳证据」固化进收件、门禁与 review。
 
-**当前情况：** 体检已定性（[材料](../research/notes-signal-to-noise/2026-11-30-notes-signal-to-noise.md)）；`issue → note` 的载体判定已按「bug 默认 `none`、批量共享根因不是 Note 触发器」改毕（见 §四）；**Wave 0 与 Wave 1 已完成**：C1（13 篇第三态 → 0、token 红集、9 篇死引用）、C2（收件三问 + 3 篇校准样例 + 五个消费面）、C3（`note-owner` 门禁 + 13 篇零承接边清零 + 38 篇阶段二残余）；政策 RFC 已建待评审。下一步 Wave 2 = C4 prompt oracle + C5 归档体检。
+**当前情况：** 体检已定性（[材料](../research/notes-signal-to-noise/2026-11-30-notes-signal-to-noise.md)）；`issue → note` 的载体判定已按「bug 默认 `none`、批量共享根因不是 Note 触发器」改毕（见 §四）；**Wave 0 与 Wave 1 已完成**：C1（13 篇第三态 → 0、token 红集、9 篇死引用）、C2（收件三问 + 3 篇校准样例 + 五个消费面）、C3（`note-owner` 门禁 + 13 篇零承接边清零 + 38 篇阶段二残余）；政策 RFC 已建待评审。**Wave 2 进行中**：C4 已结（5 篇 Oracle 试点；门禁不加）；C5 归档体检待开工（候选清单 + 逐篇判定 + 报告对账）。
 
 **已定（owner，2026-11-30）：** 三处按长期正确取：① C3 用**双向** owner 边（出链或现行面入链都算）——D 台账从反向拥有 45 篇，只求出链会逼出伪链接；红 corpus = 13 篇，严格 67 篇清单留作 C5 残余。② C3/C5 切分按「13 无主件归 C3、文体型归 C5」执行；若 C3 已归档某篇，从 C5 名单去重。③ 政策层走 `notes/proposed/process/` RFC，C3 设计稳定后同变更建，不直接改宪章。
 
@@ -43,7 +43,7 @@ opened: 2026-11-30
 
 ### Wave 2 · prompt oracle + 归档体检
 
-- **C4** [prompt oracle 绑定](2026-11-30-notes-prompt-oracle-binding.md)：5 篇模型可见面 Note 指名可解析 oracle；先试点，再决定是否加门禁。退出 = 5 篇 + 约定 + 门禁决定记录。
+- **C4** [prompt oracle 绑定（已结）](../_archived/settled_issues/2026-11-30-notes-prompt-oracle-binding.md)：5 篇模型可见面 Note 各指一个可解析 oracle；约定 = `## Related` 一行 `Oracle:`；门禁决定 = 不加（`md-links` 已证可解析，模型可见分类器不稳）。
 - **C5** [归档体检](2026-11-30-notes-archive-triage.md)：按 `archiving-a-note` 处理轮次框架 / fix 标题 / 逐文件清单 / observation 系列；报告与 `git diff --name-status` 逐条对账，封印。退出 = 批报告对账 + 0 未登记指针 + `pnpm verify && pnpm test` 绿。
 
 ### Wave 3 · 复盘与收紧

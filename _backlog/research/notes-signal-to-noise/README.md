@@ -8,7 +8,7 @@ opened: 2026-11-30
 > 状态：已定性
 > 问题：notes/ 迭代久了会同时出现「与代码/prompt 不一致」「收件质量随 agent 波动」「废弃件变噪声」三类问题；要弄清根因、分清哪些可机械防、哪些只能靠判断，并给出可执行的目标形态。
 > 消费者：[notes 信噪比计划卡](../../issues/2026-11-30-notes-signal-to-noise-program.md)（总卡）及其五张子卡
-> 产出的卡：[计划卡](../../issues/2026-11-30-notes-signal-to-noise-program.md) · [C1 语料清账（已结）](../../_archived/settled_issues/2026-11-30-notes-corpus-fact-cleanup.md) · [C2 收件单点化（已结）](../../_archived/settled_issues/2026-11-30-notes-intake-single-home.md) · [C3 owner 边（已结）](../../_archived/settled_issues/2026-11-30-notes-owner-edge-gate.md) · [C4 prompt oracle](../../issues/2026-11-30-notes-prompt-oracle-binding.md) · [C5 归档体检](../../issues/2026-11-30-notes-archive-triage.md)
+> 产出的卡：[计划卡](../../issues/2026-11-30-notes-signal-to-noise-program.md) · [C1 语料清账（已结）](../../_archived/settled_issues/2026-11-30-notes-corpus-fact-cleanup.md) · [C2 收件单点化（已结）](../../_archived/settled_issues/2026-11-30-notes-intake-single-home.md) · [C3 owner 边（已结）](../../_archived/settled_issues/2026-11-30-notes-owner-edge-gate.md) · [C4 prompt oracle（已结）](../../_archived/settled_issues/2026-11-30-notes-prompt-oracle-binding.md) · [C5 归档体检](../../issues/2026-11-30-notes-archive-triage.md)
 > 结论：三症状同一失配——Note 同时承担「现状文档 / 交付报告 / 决策记忆」，而上线物是 prompt + 组合；把存储按 now / rule+then / proof / sealed 拆开、把现状事实赶回 `docs/`，三症状同时消一半，另一半是质量判断（无门禁，靠样例与对抗自审）。
 
 ## 材料

@@ -81,6 +81,8 @@ Status: implemented
 > D45 的 “analyst 作 executor” 由 D47 改为 `research-wave` worker；D45 的
 > `lens-fanout` 固定配方不变。
 
+- Oracle: [presets.spec.mjs](../../../tests/pack/scripts/presets.spec.mjs) — 角色工具面行与 Lead 禁挂 tool-web。
+
 ## Consequences
 
 - **代价 = 选择器里多了两个非研究条目**：`research-worker` 与 `research-wave` 住 `workers/`、不计入 `presets/` 的四个研究角色，DSH 没有 hidden 标志，两者会出现在用户选择器里；换来的是省略 `agent_preset` 不再落 Lead 克隆，bounded 角色执行有了默认落点。

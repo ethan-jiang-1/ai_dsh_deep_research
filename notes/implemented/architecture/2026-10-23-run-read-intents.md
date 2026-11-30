@@ -70,6 +70,8 @@ run bundle 此前的读序是一条线性全量清单，没有停止条件：fre
 > 代码 [run-receipt](../../../checks/lib/shared/run-receipt.mjs) · [run-bundle-charter.test](../../../tests/contracts/run-bundle-charter.spec.mjs) ｜
 > 相关 [run bundle 宪章](./2026-10-23-run-bundle-charter.md)
 
+- Oracle: [snapshot B 场景](../../../snapshots/replay/research-face/snapshot.json) — 手册 §状态头/读序注入；[content-budget](../../../checks/lib/repo/content-budget.mjs) — 手册注入预算。
+
 ## Consequences
 
 - **代价：手册注入预算从 16KB 提到 18.5KB**——四个 preset 的 `maxBytes` 同改，`handbook-budget` 仍以 1KB 余量防静默截断；所得是停止条件与旧场版本判据进入模型可见面。

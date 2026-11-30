@@ -49,3 +49,5 @@ macOS；Node 22.23.1；pnpm 11.7.0。工作树改动未提交、未 push。
 ## Related
 
 - 内容预算与手册合同 = [presets](../../../docs/contracts/presets.md)；门禁 = `content-shape` / `checks/lib/repo/content-budget.mjs`。
+
+- Oracle: [content-budget.mjs](../../../checks/lib/repo/content-budget.mjs) — 两档预算常量；`content-shape` 门禁。

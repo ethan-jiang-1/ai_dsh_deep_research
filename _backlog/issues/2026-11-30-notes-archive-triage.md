@@ -1,11 +1,11 @@
 ---
-status: 推敲中
+status: 待落地
 opened: 2026-11-30
 ---
 
 # 推敲：C5 归档体检——把「本轮交付报告」型 Note 按未来决策价值处置
 
-> 立卡：2026-11-30 ｜ 状态：推敲中 ｜ 类型：Task ｜ 结论倾向：现在做 ｜ 可关闭：否
+> 立卡：2026-11-30 ｜ 状态：待落地 ｜ 类型：Task ｜ 结论倾向：现在做 ｜ 可关闭：否
 > 去向：implemented — `notes/implemented/process/2026-11-30-notes-archive-triage.md`（交付时建）
 > 父卡：[notes 信噪比计划](2026-11-30-notes-signal-to-noise-program.md) ｜ 证据：[体检材料 §3.3](../research/notes-signal-to-noise/2026-11-30-notes-signal-to-noise.md)
 
