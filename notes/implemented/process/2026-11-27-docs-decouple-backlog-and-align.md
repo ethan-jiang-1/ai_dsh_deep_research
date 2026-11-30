@@ -13,12 +13,12 @@ Status: implemented
    - 仅保留两类合法指针：[`_backlog/triggers.md`](../../../_backlog/triggers.md)（可观察重议条件索引）与 `_backlog/` 各池入口文档（`README.md` / `AGENTS.md` / `issues/README.md` / `bugs/README.md` / `research/README.md` / `methods/README.md`）；
    - 将原 `docs/` 内全部 `_backlog/_archived/` 与 `_backlog/methods/` 链接迁往对应活跃/归档 `notes/`、现行合同章节或类级守卫规则（并在 [`checks/archived-note-pointers.json`](../../../checks/archived-note-pointers.json) 补登 `docs/design/40-research-cockpit.md` → `notes/archived/architecture/2026-10-11-member-activity-first-validation.md` 指针），同步在 [`_backlog/methods/README.md`](../../../_backlog/methods/README.md) 与 [`docs/AGENTS.md`](../../../docs/AGENTS.md) 显式声明边界（`_backlog/methods/` 仅服务 `_backlog/` 探索推敲，不一定落地）。
 2. **新增机械防回潮守卫**：在 [`tests/checks/repo/docs-consistency.test.mjs`](../../../tests/checks/repo/docs-consistency.test.mjs) 导出纯判据 `checkDocsBacklogLinks(entries)`，配合真仓合同与变异矩阵，拦截 `docs/` 新增任何越界 `_backlog/` 链接。
-3. **重构 [`docs/00-index.md`](../../../docs/README.md) 阅读入口**：在保持预算上限内新增「怎么读（先按目标选起点）」导向表，并将「文档地图」按「系统与技术设计 / 基准合同与治理规则 / 操作与工程指南 / 按需字典与仓外导航」四层分组呈现。
+3. **重构 [`docs/README.md`](../../../docs/README.md) 阅读入口**：在保持预算上限内新增「怎么读（先按目标选起点）」导向表，并将「文档地图」按「系统与技术设计 / 基准合同与治理规则 / 操作与工程指南 / 按需字典与仓外导航」四层分组呈现。
 4. **实盘校准与冗余清理**：
-   - [`docs/design/20-roles.md`](../../../docs/contracts/roles.md) §2 脚本层修正为 `subagent(agent_preset=research-wave)`（与 D47 及 §0.1 对齐）；
-   - [`docs/terms.md`](../../../docs/reference/glossary.md) 与 [`docs/evaluation.md`](../../../docs/testing.md) 修正旧扁平路径为 `src/lib/plan/...` 与 `src/lib/run/...`，并将 `evaluation.md` 契约回归段落墙拆分为按域列表；
-   - [`docs/design/70-content-organization.md`](../../../docs/contracts/presets.md) §8 移除过期的静态字符数与阶段流水账，改指 `checks/lib/repo/content-budget.mjs` 与 [`2026-11-11-content-organization-t0.md`](../architecture/2026-11-11-content-organization-t0.md)；
-   - [`docs/guides/67-test-strategy.md`](../../../docs/testing.md) 将 2026-11-14 批探索逐 BUG 流水表下沉至 [`guard-ledger/ledger.json`](../../../tests/fixtures/guard-ledger/ledger.json) 与 [制度化交付 Note](../testing/2026-11-13-test-strategy-institutionalization.md)，内化「类级守卫三判据与旧性质继承」，修复倒序节号与重复行。
+   - [`docs/contracts/roles.md`](../../../docs/contracts/roles.md) §2 脚本层修正为 `subagent(agent_preset=research-wave)`（与 D47 及 §0.1 对齐）；
+   - [`docs/reference/glossary.md`](../../../docs/reference/glossary.md) 与 [`docs/testing.md`](../../../docs/testing.md) 修正旧扁平路径为 `src/lib/plan/...` 与 `src/lib/run/...`，并将 `testing.md` 契约回归段落墙拆分为按域列表；
+   - [`docs/contracts/presets.md`](../../../docs/contracts/presets.md) §8 移除过期的静态字符数与阶段流水账，改指 `checks/lib/repo/content-budget.mjs` 与 [`2026-11-11-content-organization-t0.md`](../architecture/2026-11-11-content-organization-t0.md)；
+   - [`docs/testing.md`](../../../docs/testing.md) 将 2026-11-14 批探索逐 BUG 流水表下沉至 [`guard-ledger/ledger.json`](../../../tests/fixtures/guard-ledger/ledger.json) 与 [制度化交付 Note](../testing/2026-11-13-test-strategy-institutionalization.md)，内化「类级守卫三判据与旧性质继承」，修复倒序节号与重复行。
 
 ## Alternatives considered
 

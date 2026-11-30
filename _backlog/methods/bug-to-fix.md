@@ -51,7 +51,7 @@ Trigger: two or more active bug cards in the same work slice, or a batch handed 
 
 ### 2.1 Cluster before fixing
 
-Build one table on the batch Note (or the existing issue card that owns the batch):
+Build one table on the issue card or the batch Note when one exists:
 
 | Card | Symptom | Surface / boundary | Suspected mechanism | Shared root-cause candidate | Severity | Disposition |
 |---|---|---|---|---|---|---|
@@ -60,10 +60,10 @@ Do not fix a card until the table is filled. Group by mechanism, not by symptom 
 
 ### 2.2 Choose the fix unit
 
-- **One cause, many cards** → one class fix at the shared owner; each card's reproduction becomes a case in the shared guard; one batch Note (one root cause); each card's `fix-evidence` points to the shared red/green command and names its case.
-- **Several causes, one batch** → one fix slice per cause; share the evidence run and archival; one batch Note if the slices carry a shared decision, otherwise per-card evidence plus a batch index line.
+- **One cause, many cards** → one class fix at the shared owner; each card's reproduction becomes a case in the shared guard; a batch Note only if the shared cause yields a class-level rule or guard ([carrier](issue-to-note.md)); each card's `fix-evidence` points to the shared red/green command and names its case.
+- **Several causes, one batch** → one fix slice per cause; share the evidence run and archival; one batch Note only if the slices yield one class-level rule, otherwise per-card evidence plus a batch index line.
 - **Duplicate / not a bug** → merge or close with `none`/link; record why; no code.
-- **Partial** → fix the confirmed subset, keep the rest active, and record the residual in the Note.
+- **Partial** → fix the confirmed subset, keep the rest active, and record the residual on the card (or the batch Note when one exists).
 
 ### 2.3 Order and evidence
 
@@ -71,7 +71,7 @@ Root cause first, cards second: fix the shared code path once, not card 1 then c
 
 ### 2.4 Traceability
 
-When the batch shares a root cause or carries a decision, write one batch Note (`## 决定` = shared root cause/class, one fix, card→case map, residual; `## 输掉的方案` = per-card/symptom-order fixes; `## 实际跑过的验证` = per-card case table + shared command + guard + uncovered). Each fixed card gets `批：` with the cluster id, sibling links and Note link, and records `去向：implemented — <batch Note>`; `## 修复关联` links the Note; the fixed cards and the Note close in the same change. Duplicates/not-a-bug cards close with their link or `none`. A batch of independent mechanical fixes can use `none` and the existing issue/round record as the batch index; the default for a shared root cause is a Note.
+When the batch yields one class-level rule or guard, write one batch Note (`## 决定` = the rule, one fix, card→case map, residual; `## 输掉的方案` = per-card/symptom-order fixes; `## 实际跑过的验证` = per-card case table + shared command + guard + uncovered). Each fixed card gets `批：` with the cluster id, sibling links and Note link, and records `去向：implemented — <batch Note>`; `## 修复关联` links the Note; the fixed cards and the Note close in the same change. Duplicates/not-a-bug cards close with their link or `none`. A batch of independent mechanical fixes, or a batch whose shared cause yields no rule, uses `none` and the existing issue/round record as the batch index; a shared root cause alone is not a Note trigger ([carrier](issue-to-note.md)).
 
 ### 2.5 Batch anti-patterns
 

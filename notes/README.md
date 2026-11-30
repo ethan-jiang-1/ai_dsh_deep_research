@@ -46,6 +46,8 @@ Note 搬到冻结树 [`archived/`](archived/AGENTS.md)。
 `architecture` / `process` 的分界：**architecture 是我们发布的源码；process 是围绕它的工装与流程。**
 （`refactor` 故意缺席——它与 `simplification` 重叠，后者的判别词"可观察行为是否改变"已经覆盖。）
 
+**class 回答"放哪"，不回答"写不写"**：准入只由 [§何时写一篇](#何时写一篇) 判定，本节只决定已准入的决定住哪一类。
+
 写新篇时的判断顺序：
 1. 这个变更在**产品/运行时**改变了什么？若答案只是"我们怎么干活" → `process`。
 2. 删掉行为、没加能力 → `simplification`，哪怕规模很大。
@@ -75,6 +77,21 @@ Note 搬到冻结树 [`archived/`](archived/AGENTS.md)。
 只为一个**持久的决定理由**写或改 Note，且与变更**同一个提交**——代码、测试与现有文档解释不了的
 "为什么选它、主动放弃了什么"。要做的大块未来工作先落 `proposed/`；已经做出的决定直接落 `implemented/`。
 机械或局部编辑（含本地 UI 呈现与交互改动）豁免。
+
+动笔前过三问；答案写不出就不写：
+
+1. **边际价值**：删掉卡、本次改动、测试与现行文档之后，这篇 Note 还剩哪一句？
+2. **规则而非清单**：剩下的是一句未来变更可能违反的规则，还是一个输掉的方案加理由？
+   只描述改了什么、改在哪、怎么验的，归卡与 `docs/`，不归 Note。
+3. **表面**：这条规则约束谁——D 行、合同节、门禁还是 oracle？指名它；Note 链它，不抄它的现状。
+
+准入只在这里判定；`_backlog` 的结论去向方法只负责把已准入的结论送到正确载体。
+
+校准样例（学形状，不学题材）：
+
+- [verify 退出前必须排空 stdout](implemented/bug-fix/2026-11-16-verify-exit-truncation.md)——一条规则 + 机制 + 红绿，没有文件清单；
+- [值级 oracle 的边界](implemented/testing/2026-11-16-value-level-oracle-boundary.md)——该钉结构与不该钉值的分界，含「未验证 + 重议条件」；
+- [搜索降级在 pack 层不可行](implemented/architecture/2026-09-27-search-fallback-seam.md)——负向能力：vendor seam 决定「不做什么」，含输掉的方案。
 
 **已经拥有该决定的 Note，改它就够了，不建重复。** 一篇 Note 永远不会被编辑成*另一个决定*：用新篇取代，
 双方互链，除非旧篇后来被按下面的合并规则完整吸收。**把一篇 implemented Note 改成"这个决定现在住哪"

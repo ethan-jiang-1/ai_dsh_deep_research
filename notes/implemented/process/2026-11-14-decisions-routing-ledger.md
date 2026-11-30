@@ -12,7 +12,7 @@ Status: implemented
 
 | 层 | 回答 | 家 |
 |---|---|---|
-| 现行合同 | 现在怎么做 | `docs/design`、`docs/guides`、`docs/evaluation.md`、包 README / 手册、安装手册 |
+| 现行合同 | 现在怎么做 | `docs/contracts/`、`docs/guides/`、`docs/testing.md`、包 README / 手册、安装手册 |
 | 路由台账 | 哪条决定、去哪读 | `docs/decisions.md`：每行 ≤100 可见字结论 + ≤120 可见字路由列，`<a id="dN">` 锚点保留，D 号不改号 |
 | 理由与负知识 | 为什么、输掉了什么 | 各领域 `notes/implemented/`、`notes/rejected/`、冻结的 `notes/archived/` |
 

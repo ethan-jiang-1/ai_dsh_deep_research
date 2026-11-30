@@ -38,6 +38,7 @@ export function runC() {
 //   ④ implemented 禁提案期标题（Proposal/Plan/Migration plan/Acceptance criteria 及其中文等价）；
 //   ⑤ 每篇必带 `## Alternatives considered`——**没记击败了什么的决定会重开讼**；格式改造前（本仓 =
 //      2026-11-30）且确实无法重建替代方案的历史件，用上游同一行精确注释替代，且该注释只对前格式件有效。
+//   ⑥ 第三态退场：活跃层行首 `> 历史注记` banner 判红（冻结层保留原形状）；反引号/围栏内的引文放行。
 // 退役形态：`> 状态：` banner 是 2026-11-30 前的私有 token，活跃层出现即红（冻结层保留原形状）。
 {
   const gate = 'note-format';
@@ -81,6 +82,9 @@ export function runC() {
     }
     if (prose.some((line) => /^>\s*状态[：:]/.test(line))) {
       fail(gate, `${rel}: 退役的 \`> 状态：\` banner——活跃层状态只住第 3 行 \`Status:\`（冻结层不追改）`);
+    }
+    if (prose.some((line) => /^>\s*历史注记/.test(line))) {
+      fail(gate, `${rel}: 退役的 \`> 历史注记\` banner——第三态已退场：现在时结论为假就原地改写，完整被取代就吸收后归档（冻结层不追改）`);
     }
     const h2s = prose.filter((line) => line.startsWith('## ')).map((line) => line.trimEnd());
     if (h2s[0] !== '## Problem') {

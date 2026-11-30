@@ -67,17 +67,8 @@ Status: implemented
 
 ## Related
 
->
-
-> 本篇第 8 项的启动互斥实现被[预防性质量首批](../process/2026-11-20-preventive-quality-pilot.md)部分取代；当前启动所有权与生命周期看新篇，本篇其余决定仍按原记录。
->
-> 历史注记：续 [low-confidence-20-round2](./2026-11-18-low-confidence-20-round2.md)；
-> 前批决定仍现行，本批把“实机才发虚”的剩余收紧。
-
-> 本篇第 8 项的启动互斥实现被[预防性质量首批](../process/2026-11-20-preventive-quality-pilot.md)部分取代；当前启动所有权与生命周期看新篇，本篇其余决定仍按原记录。
->
-> 历史注记：续 [low-confidence-20-round2](./2026-11-18-low-confidence-20-round2.md)；
-> 前批决定仍现行，本批把“实机才发虚”的剩余收紧。
+- 本篇第 8 项的启动互斥实现被[预防性质量首批](../process/2026-11-20-preventive-quality-pilot.md)部分取代；当前启动所有权与生命周期看新篇，本篇其余决定仍按原记录。
+- 续 [low-confidence-20-round2](./2026-11-18-low-confidence-20-round2.md)；前批决定仍现行，本批把「实机才发虚」的剩余收紧。
 
 ## Consequences
 

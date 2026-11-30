@@ -662,6 +662,10 @@ export const CASES = [
     lines[0] = lines[0].replace(/^# Agent Note: /, '# ');
     writeFileSync(p, lines.join('\n'));
   } },
+  // 第三态退场（2026-11-30）：活跃层行首 `> 历史注记` 必须红；冻结层不追改。
+  { id: 'note-format-retired-third-state', gate: 'note-format', mutate: (dir) => {
+    appendFileSync(firstNoteOfLifecycle(dir, 'implemented'), '\n> 历史注记（2026-10-30）：探针\n');
+  } },
   // note-seal（2026-11-30 冻结封印）：任何字节改动与清单缺席都必须红。
   { id: 'note-seal-tamper', gate: 'note-seal', mutate: (dir) => {
     appendFileSync(firstNoteOfLifecycle(dir, 'archived'), '\n篡改探针\n');

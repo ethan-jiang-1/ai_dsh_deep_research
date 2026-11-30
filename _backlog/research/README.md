@@ -184,6 +184,7 @@ status——材料的状态就是题的状态。
 
 | 研究题 | 一句话 |
 |---|---|
+| [notes 信噪比](notes-signal-to-noise/README.md) | 三症状体检、四存储目标形态与机制红证 |
 
 最近归档 = [测试资产、Harness 治理与 Agent 评测演进](../_archived/research/eval-and-harness-evolution/README.md)（2026-11-29）。
 

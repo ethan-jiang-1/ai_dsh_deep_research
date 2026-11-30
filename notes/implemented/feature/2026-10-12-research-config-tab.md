@@ -7,10 +7,10 @@ Status: implemented
 偏好库此前只存在于工作区 `method-library.md` 与 lead 的 research-brief skill 预设表里，用户在面板上既看不到内置偏好，也没有「用于本次 / 设为默认 / 编辑 / 删除」的入口。若让面板直写库文件，写路径就移出 agent——变更不再模型可见、不留会话日志、与 run 事实分裂；而不做这件事，用户只能自己去读 `method-library.md` 并手写指令。卡面还曾取 `sections.source`（信息源策略句），专门写给用户的那句短话只进模型面、面板从不显示。用户 2026-10-12 拍板「做期 1：显示 + 一键指令」，边界限定在 D7/D18 的显示与指令生成之内。
 
 ## Decision
-> 2026-10-18 扩展：内置偏好扩为五条（+ 时间线与信号），本 Note 正文的「四偏好/四条」是当时快照；
-> 现行以 [研究配置面板显式化](./2026-10-18-research-config-explicitness.md) 为准。
 
-1. **右栏新增「研究配置」页签**（与「研究状态」并列，同槽第二 key）——内置四偏好只读 +
+现行位置 = 研究工作台 ›「方法库」tab（2026-10-21 起；右栏只留摘要面）；方法库写入自 2026-10-28/29 起扩为 Method Editor 经窄 host 工具。前文的四偏好条数以 [研究配置面板显式化](./2026-10-18-research-config-explicitness.md) 为准（现行五条）。
+
+1. **研究配置页签**（现住「方法库」tab；2026-10-21 前在右栏，与「研究状态」并列）——内置偏好只读 +
    「我的偏好库」实时投影（读工作区 `method-library.md`，与磁盘对账）+ 管理操作（用于本次 /
    设为默认 / 编辑 / 删除）；
 2. **面板不直写任何文件**：写路径唯一 = Lead，指令经 `remote.session.prompt` 中继
@@ -18,7 +18,7 @@ Status: implemented
    「registrations are effects」：库变更照旧在会话日志留痕、与 run 事实同源；
 3. **折算与指令生成住 `src/lib/library-fold.ts` 纯函数**（keyless 单测），组件薄渲染——
    分层纪律同驾驶舱其余件（client-keys / cockpit-doc-registry 门禁登记）；
-4. **内置四偏好是投影不是第二正本**：内容唯一家 = lead 的 research-brief skill 方法预设表；
+4. **内置偏好是投影不是第二正本**：内容唯一家 = lead 的 research-brief skill 方法预设表；
    **卡面那句话 = 该表第 2 列「给用户的一句话」**（2026-10-16 用户拍板补钉）——此前卡面取
    `sections.source`（信息源策略句），而专门写给用户的那句短话只进模型面、面板从不显示；
    面板是**用户面**，显示的就该是为用户写的那句，四分区详情仍在详情弹窗（不丢信息）。
@@ -102,13 +102,10 @@ Status: implemented
 
 ## Related
 
-> 历史注记（2026-10-30）：2026-10-21 起管理块迁入主界面「方法库」tab，右栏只留摘要面
-> （本次研究 + 换一条 + 方法库入口）；2026-10-28/29 起方法库写入扩为 Method Editor 经窄 host 工具。
-> 本文的「四区面板 + 写路径唯一 = Lead」是 2026-10-12/10-18 快照；现行构成见
-> [design/40 §2.6–2.7](../../../docs/contracts/client-ui.md)。
+- 现行构成 = [client-ui §2.6–2.7](../../../docs/contracts/client-ui.md)；右栏摘要面 = 本次研究 + 换一条 + 方法库入口。
 
 出处 = [长期管理卡](../../../_backlog/_archived/settled_issues/2026-10-12-research-method-profile-management.md) 期 1
-（用户 2026-10-12 拍板「做期 1：显示 + 一键指令」）；架构依据 = 00-index **D25**（D7/D18 有界
+（用户 2026-10-12 拍板「做期 1：显示 + 一键指令」）；架构依据 = **D25**（D7/D18 有界
 扩展）；详细 UX 推敲（Modal 详情 / 分区编辑 / 四字段库格式）= [1.5 卡](../../../_backlog/_archived/settled_issues/2026-10-12-research-preference-detail-ux.md)
 （**同一变更一并交付**：四字段格式 + Modal 详情/分区编辑/基于内置新建）；驾驶舱构成正本 = [design/40](../../../docs/contracts/client-ui.md)；
 同族先例 = [驾驶舱 home Note](../../archived/process/2026-09-28-cockpit-home.md)。

@@ -12,8 +12,8 @@ Status: implemented
 `tests/pack/content-disclosure.spec.mjs` 把守；失控硬顶 `12,288` 由 `content-shape` 门禁把守。
 两个数只住 `scripts/lib/content-budget.mjs`，测试与门禁各自 import。
 
-文档同步为当前读数：manual 9,996；触发余 4；硬顶余 2,292。`docs/design/70` 的
-12,038 / 12,288 旧读数删除；`docs/evaluation.md` 的 `content-shape` 行写明两档。
+文档同步为当前读数：manual 9,996；触发余 4；硬顶余 2,292。`docs/contracts/presets.md` 的
+12,038 / 12,288 旧读数删除；`docs/testing.md` 的 `content-shape` 行写明两档。
 
 ## Alternatives considered
 
@@ -40,7 +40,7 @@ macOS；Node 22.23.1；pnpm 11.7.0。工作树改动未提交、未 push。
 - **代价 = 两个数字 + 两个消费者**：常量只住 `scripts/lib/content-budget.mjs`，测试与门禁各自 import；
   换来的是改一处不再漂移（此前测试与门禁各写一份数字就是这次的 gap），navigability 的 lib 表消费列
   把 `content-budget` 记进对账。
-- **代价 = 文档旧读数被删**：`docs/design/70` 的 12,038 / 12,288 旧读数删除、`docs/evaluation.md` 的
+- **代价 = 文档旧读数被删**：`docs/contracts/presets.md` 的 12,038 / 12,288 旧读数删除、`docs/testing.md` 的
   `content-shape` 行改写为两档；换来的是台账只剩一个当前读数，诊断前的双数字歧义不再有第二个落点。
 - **代价 = 读的人要分清自己撞的是哪一档**：下放触发与失控硬顶是两级合同，红的意义不同；换来的是
   统一到任一个数都会造成的两种失效被避开——只留 10,000 时硬顶余量不可达（首刀后只剩 4 字符，

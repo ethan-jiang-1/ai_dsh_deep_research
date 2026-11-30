@@ -26,7 +26,8 @@ Status: implemented
    底线（来源链、摘录、独立性、日期、缺口、readiness）**不因方法降级**——方法只填未指定
    项，用户已明确要求优先；
 5. **长期复用 = 对话式显式保存**：用户明确要求（「记住这种做法/以后都用」类原话）→ Lead
-   把当次有效方法写成工作区 `research-workspace/method-library.md` 命名条目；此后立项 Lead
+   把当次有效方法写成工作区 `research-workspace/method-library.md` 命名条目；2026-10-28 起写入扩为
+   Method Editor 经窄 host 工具写库（D25 修订），Lead 仍按手册维护同名库；此后立项 Lead
    显式读库作推荐参考，题面指定仍优先；库不存在直接跳过不报错，**仅显式请求才写**；
 6. **派发点名方法动作**（team-assembly）：每份派发从方法节摘该角色相关调查要求写进任务
    （scout→信息源策略、analyst→检验策略、critic→核查点）——fresh 队员靠这条拿到自己的
@@ -81,8 +82,7 @@ review）；长期卡记为最小形态已实施、Settings 路径保持活跃�
 
 ## Related
 
-> 历史注记（2026-10-30）：长期复用写入在 2026-10-28 后扩为 Method Editor 经窄 host 工具写库
-> （D25 修订）；Lead 仍按手册维护同名库。方法预设 / 单次快照 / 判型映射的决定不变。
+- 长期复用写入自 2026-10-28 起由 Method Editor 经窄 host 工具写库（D25 修订）；Lead 仍按手册维护同名库。
 
 出处 = 推敲卡三卡簇（用户 2026-10-12 授权实施）：
 [总卡](../../../_backlog/_archived/settled_issues/2026-10-12-research-preference-templates.md)（总体边界与预设模型）·

@@ -21,44 +21,41 @@ A final decision whose implementation is not authorized yet stays active; it is 
 
 Before choosing `proposed` or `implemented`, the card must carry a testable quality contract: `## 验收标准` for issues ([acceptance design](validation-design.md)) or `## 修复判据` for bugs. If it is missing or untestable, fix that first; `implemented` is not available.
 
-## 2. What crosses, and who owns the quality bar
+## 2. What may cross into a note
 
-Only the durable decision and its evidence cross into notes. The card keeps the problem, discussion, options and the quality contract; the note gets the chosen decision, the alternatives actually rejected, the verification actually run, and residual risk. Link the card; do not copy it.
+The admission test — marginal value, rule rather than inventory, and a named surface — is owned by [notes/README §何时写一篇](../../notes/README.md#何时写一篇); apply it before offering `proposed` or `implemented`.
 
-Quality ownership does not move with the disposition:
+Only the durable decision and its evidence cross into notes. The card keeps the problem, discussion, options and the quality contract; the note gets the chosen rule, the alternatives actually rejected, the verification actually run, and residual risk. Link the card; do not copy it.
 
-- **Issue business quality** — intended result, scope, acceptance criteria, taste/value/risk — belongs to the user. The agent drafts and evidences; it does not self-accept.
-- **Bug business quality** — priority/product acceptability and P0/public-behavior sign-off belong to the user; severity triage, root cause, fix selection and fix evidence belong to the agent (P0 never self-authorized, D24).
-- **Note quality** — decision rationale, rejected alternatives, verification against the bar — belongs to the note author (agent), reviewed by the user at the stage boundary.
-- `none` / `deferred` / `rejected`: the business disposition is the user's; the card records it. `proposed`: the reviewer/user approves the RFC. `implemented`: the user accepts the business result; the note carries the technical evidence.
+## 3. Issue, bug, batch
 
 ### Issue → note
 
-The note's `决定` is the issue's conclusion; `输掉的方案` comes from the card's actual alternatives; `实际跑过的验证` is the evidence against `## 验收标准` and the card's `审查：` result. Skip is not verification. The card remains the problem/discussion record.
+The note's `Decision` is the issue conclusion that constrains future changes — not the implementation plan or the change list. `Alternatives considered` comes from the card's actual alternatives. Verification cites the acceptance evidence; where the card owns that evidence, link it instead of re-narrating it.
 
 ### Bug → note
 
-The note's `决定` is the fix approach, only when the fix carries a persistent decision; `实际跑过的验证` is the evidence against `## 修复判据`. Mechanical/local fixes are `none`; the bug card remains the defect record.
+Default: `none`. A bug card already owns the symptom, root cause, reproduction, fix criteria and `fix-evidence`; a note that repeats them adds drift, not memory. Write a note only when the fix establishes a rule that outlives the defect — a class-level guard, a vendor-contract rule, a negative guarantee, a reintroduction condition — or reverses a recorded decision. When it does, the note's `Decision` is that rule, never the fix approach; the note links the card's `fix-evidence` and does not list cards, files, or test logs. Mechanical or local fixes are always `none`.
 
 ### Batch → note
 
-When several bug cards share one root cause or are fixed as one slice, the shared decision (root cause, class, fix order, guard, residual) belongs in one batch Note. Each fixed card keeps its defect record and `fix-evidence`, records `去向：implemented — <batch Note>` and links the Note; the Note + fixed cards close in the same change. Duplicates/not-a-bug cards close with their link or `none`. A shared root cause is the default reason for a Note; a batch of independent mechanical fixes can use `none` and the existing issue/round record as the batch index.
+A shared root cause is not a note trigger. The batch index is the cluster on the cards or the issue record that owns the batch. Write one batch note only when the batch yields a single class-level rule or guard and that rule is the deliverable; `Decision` is the rule, `Alternatives considered` is the per-card fixes that lost, and each fixed card links the note. A batch of independent mechanical fixes is `none`.
 
-## 3. Choose the disposition
+## 4. Choose the disposition
 
 | Disposition | Use when | Write now | Close when |
 |---|---|---|---|
-| `none` | An existing doc, code path, test or decision already owns the rationale. | Nothing; link the carrier. | The link is on the card; the carrier's owner owns the quality bar. |
+| `none` | The card, `docs/`, a test or an existing decision already owns the rationale. The default for bugs and mechanical/local work. | Nothing; link the carrier. | The link is on the card; the carrier's owner owns the quality bar. |
 | `rejected` | The conclusion is "do not do" and the negative knowledge can prevent a tempting recurrence. | `notes/rejected/<date>-<topic>.md` | The note exists and is linked; the user owns the decision. |
 | `proposed` | The conclusion needs explicit review before implementation. | `notes/proposed/<date>-<topic>.md` RFC | The RFC exists and is linked; the card closes in the same change; the reviewer/user owns approval (card closed ≠ approved). |
-| `implemented` | The conclusion is final and its rationale should persist, delivered as a code/doc change or as the decision itself. | `notes/implemented/<date>-<topic>.md` in the same change | The note exists, links the card, its verification cites or lists the quality contract, and the quality owner in §2 has accepted. |
+| `implemented` | A durable rule (not the change record) must persist, and the card's conclusion constrains future changes. | `notes/implemented/<date>-<topic>.md` in the same change | The note exists, links the card, its verification cites or lists the quality contract, and the quality owner in §2 has accepted. |
 | `deferred` | The conclusion is "do later"; no note now. | Only the trigger owner. | The trigger owner is recorded; the user owns the deferral. |
 
 Mapping from the card's `结论倾向`: `现在做` → `proposed` when review is needed, otherwise `implemented` at delivery; `以后做` → `deferred`; `不做` → `rejected` when the reason has future value, otherwise `none`; `并入已有` → `none`; `未定` is not closeable.
 
 `deferred` trigger owner, in order: `triggers.md` when the condition is observable in normal work; the owning note when the deferral is part of a delivered decision; otherwise write `none` on the card, keep the reason there, and do not claim the condition is tracked.
 
-## 4. Record it
+## 5. Record it
 
 Add one line under the status line when the card closes; an implementation-bound card may record the planned target at `待落地`:
 
@@ -70,17 +67,19 @@ Add one line under the status line when the card closes; an implementation-bound
 
 The value is the closed set above. At `待落地` the target is the planned path in inline code (the Note/RFC may not exist yet); at closure/载体成立 it is a live relative Markdown link or an explicit `none`—a link to a not-yet-existing Note would fail `md-links`. The line records the quality sign-off owner when it is not the default. For bugs, add `技术验收：agent`; for issues, the business acceptance owner is enough. The `去向` line is the handoff record; no separate request, inbox or acknowledgment is needed.
 
-## 5. Close
+## 6. Close
 
 Follow the [backlog closure rules](../README.md) and the issue/bug card rules. A `proposed` card closes with the RFC link; the RFC owns the next stage and its approval is separate (card closed ≠ approved). An `implemented` card stays active through delivery and closes only when the note, the delivered decision/change and the business acceptance exist; the note and the card link each other. A `待落地` card only selects the carrier—it does not write an implemented Note. A `none` or `deferred` card closes with the existing carrier or trigger owner recorded.
 
 When a target moves later (`proposed` → `implemented`, `implemented` → `archived`), the move updates inbound `去向` links in the same change; `md-links` is the guard.
 
-## 6. Boundaries
+## 7. Boundaries
 
 - This is not an inbox, a queue, or an approval step.
 - Unresolved deliberation stays on the issue; do not open a note to park it.
 - Not every issue becomes a note; `none` is a legitimate and common outcome.
+- A bug card is not a note by default; a batch of bugs is not a note by default.
+- A note is not a delivery report: no file inventory, per-card table, or copied test log.
 - Quality ownership does not transfer: `none` / `deferred` / `rejected` still need the user's business disposition; the note carries technical evidence, not business acceptance.
 - `待落地` is a carrier-selection point, not a Note trigger; `none` / `deferred` do not enter notes, `rejected` enters only with preventive value.
 - Bugs: apply the table at `修复落地` / `已修` and record the disposition in `修复关联`; mechanical or local fixes are `none`.

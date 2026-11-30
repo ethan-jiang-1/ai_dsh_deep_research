@@ -106,7 +106,7 @@ Status: implemented
 
 ## Consequences
 
-- 门禁 **17 → 20**；`docs/evaluation.md` §L0 登记表同步（三条新行各带反证记录指向本 Note）。
+- 门禁 **17 → 20**；`docs/testing.md` §L0 登记表同步（三条新行各带反证记录指向本 Note）。
 - 新增文件：项目开发技能、`docs/guides/62-plugin-authoring.md`、
   `notes/implemented/README.md`、`notes/research/README.md`。
 - 改动文件：`AGENTS.md`（布局 + notes 节，仍在 entry-budget 内）、`docs/00-index.md`
@@ -175,7 +175,7 @@ Claude 系 harness 发现与 DSH 同一批开发技能），门禁 `claude-symli
 **已具备（改名映射）**：glossary → 00-index §术语映射，development/testing/architecture/
 cookbook/subsystems → guides/60 · evaluation · design/ · guides/61-62 · design/；
 **当时未决 1 项**：`LICENSE`（本仓 `private: true` 未分发，vendor 是 MIT——当时进 roadmap 搁置池，
-复活条件 = 对外分发前；2026-10-25 已定 MIT，见顶部历史注记）；**不适用**：i18n/user/website、snapshots、benchmarks/native/python/
+复活条件 = 对外分发前；2026-10-25 已定 MIT）；**不适用**：i18n/user/website、snapshots、benchmarks/native/python/
 patches/apps、CONTRIBUTING/SAFETY/THIRD_PARTY/BRAND、lint/jscpd/vitest/lefthook 配置（无 TS
 源码面；Markdown 纪律由门禁承担）。逐项理由见 [discipline-map 源 9](../../../docs/reference/discipline-matrix.md)。
 
@@ -240,10 +240,7 @@ gitignored 运行区，可重跑复现），聚合成 **80 个唯一源面**。
 
 ## Related
 
-> 历史注记（2026-10-30）：本篇是 2026-09-25 队列 / roadmap 时代的语料吸纳记录；
-> `entry-budget` 现名 `doc-budgets`、LICENSE 已定 MIT（2026-10-25）、keyless 快照已交付、
-> `archived/` 已设（2026-09-27）、`postmortem/` 已退役（事故复盘规则迁 notes/README §事故复盘）。
-> 当时“未落地 / 未决”项均已有后续 owner；语料吸收结论仍有效。下方历史路径保留 2026-09-25 原样。
+- 本页是 2026-09-25 的语料吸纳记录；`entry-budget` 现名 `doc-budgets`，`postmortem/` 已退役（事故复盘规则见 [notes/README §事故复盘](../../README.md)）；当时未落地项已有后续 owner，下方历史路径保留当时原样。
 
 > 来源：`/Users/bowhead/deepseek-harness/_agent_ready_development/`（用户 2026-09-25 指令：
 > 我们是开发 DSH 插件的仓库，细节要与 DH 官方研发思路 align）。通读范围 = 语料 **37 篇 .md

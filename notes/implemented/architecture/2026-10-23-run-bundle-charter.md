@@ -353,7 +353,7 @@ manifest 时机）= 锚点卡 [§7.2](../../../_backlog/_archived/settled_issues
 - **P1 D28**：`docs/decisions.md` 新增 D28、D17 位置子句改操作桶；design/40、design/50、guides/61
   同步；`grep 位置=状态` = 0；`pnpm test` 661 pass（含 docs-consistency 的 archive 路径断言）。
 - **P2 run.md/epoch**：模板 + 创建 skill + `contractEpochOf` + `schema-scan` 形状检查 + `workspace-contract`
-  全表；`tests/run/node-gate-contracts.test` 3 例、`schema-scan.test` 11 例；`gates.e2e` 77 案例全绿。
+  全表；`tests/run/gates/node-gate-contracts.spec.mjs` 3 例、`tests/run/gates/schema-scan.spec.mjs` 11 例；`gates.e2e` 77 案例全绿。
 - **P3 交付见证**：门② 读 `deliverables/presented`、门③ 读 `user-question-reply`、UNATTESTED/exit 2；
   `run-accept` 预检 `--no-write` 红不写、绿写 `delivered.json`/`acceptance.md`；witness 6 例；
   红/绿双跑实录。`pnpm test` 671→677。
@@ -370,9 +370,9 @@ manifest 时机）= 锚点卡 [§7.2](../../../_backlog/_archived/settled_issues
 - **2026-10-23 复核轮（D28 落地缺口收口）**：门③ 曾接受**别的 run 的** HITL2 答复（真实语料复现：
   全新 bundle 借 2026-10 旧答复 PASS）；`delivered.json` 无消费者；run-accept 回执写绝对语料根
   与 hygiene 门互斥；手册 `final/` 行与 `final/vN` 交付语义互斥。修复 + 反证测试：
-  `tests/run/node-gate-witness.spec.mjs` 13 例（跨 run/未绑定/epoch/顺序）、
-  `tests/run/run-receipt.spec.mjs` 7 例（回执无绝对路径/哈希/最新 present）、
-  `tests/run/schema-scan.spec.mjs` 18 例（绝对路径族/指令文件/脚本/symlink/顶层白名单/分片登记/
+  `tests/run/gates/node-gate-witness.spec.mjs` 13 例（跨 run/未绑定/epoch/顺序）、
+  `tests/run/gates/run-receipt.spec.mjs` 7 例（回执无绝对路径/哈希/最新 present）、
+  `tests/run/gates/schema-scan.spec.mjs` 18 例（绝对路径族/指令文件/脚本/symlink/顶层白名单/分片登记/
   delivery 相位）；`tests/run/node-gate.spec.mjs` 增门④ D28 例。`pnpm verify` 全绿、`pnpm test`
   697 pass、`gates.e2e` 77 例全绿。
 - **P7 二批（2026-10-23 复核轮）**：手册 `final/` 语义与见证绑定句改动 → 四角色真模型重录
@@ -426,7 +426,6 @@ manifest 时机）= 锚点卡 [§7.2](../../../_backlog/_archived/settled_issues
 > 2026-10-23 用户拍板：**单位 A**（一任务一 bundle，rerun 版本在内；独立是 bundle 之间）；
 > **C-lite**（`provenance/` + `manifest.json` + `delivered.json`；批准仍外部事件链）。第 3 件（删除边界）待定。
 >
-> 历史注记（2026-10-30）：契约纪元已由 [D33](../../../docs/decisions.md#d33) 改为 `schema: 2` + `created`；
-> 现行读序 / 交付 / 终稿族见 [design/50](../../../docs/contracts/data-model.md)、
+> 契约纪元 = [D33](../../../docs/decisions.md#d33) 的 `schema: 2` + `created`；现行读序 / 交付 / 终稿族见
+> [data-model](../../../docs/contracts/data-model.md)、
 > [NODES](../../../packages/deep-research-pack/presets/lead/skills/nodes-contract/SKILL.md)、[data-plane-hardening](./2026-10-28-data-plane-hardening.md)。
-> 本页 §未决 #3 的“现状 = 日期”是 2026-10-23 快照。

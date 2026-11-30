@@ -16,7 +16,7 @@ Status: implemented
   `staged-change-pairing` ③（pre-commit；无暂存 = 无对象）。
 - 活跃 `修复落地` + 新归档（`R`/`A`）触发；存量已归档卡不追补格式。规则正本 = `_backlog/AGENTS.md`
   的「已结/已修」守卫 + `_backlog/bugs/README.md` 的「缺陷通道」与卡片模板；入口说明 = 根 `AGENTS.md`
-  一行、`docs/guides/60-dev-loop.md` 验收门；台账 = `docs/evaluation.md` 的 `backlog-liveness` 与
+  一行、`docs/guides/dev-loop.md` 验收门；台账 = `docs/testing.md` 的 `backlog-liveness` 与
   `staged-change-pairing` 行。
 
 ## 判据形状

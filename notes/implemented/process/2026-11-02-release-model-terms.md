@@ -25,8 +25,8 @@ Status: implemented
 - **安装事实以 DSH 源为准**：默认 Plugins 页；npm/source CLI 不能 `desktop`（Desktop 自带 carrier
   例外）；`--from-default-profile` 仅首次/救援且破坏性；`engines.dsh` registry/path 预检、
   git/tarball 可装后判定并修复、boot 再检；membership 变更重启，config-only 可 HMR；无命令级回滚。
-- **不 bump 版本**：0.3.0 未公开发布；`_dist` 重导出即可。**不删除历史**：notes/`_backlog/_archived`
-  只加 `> 历史注记`，不改写正文。
+- **不 bump 版本**：0.3.0 未公开发布；`_dist` 重导出即可。**不删除历史**：`_backlog/_archived`
+  保留原样；note 归档只加 `Archived:` 一行，不改写正文。
 
 ## Alternatives considered
 
@@ -84,5 +84,5 @@ Status: implemented
 
 - **代价：术语清洗要横跨现行文档与门禁。** 现行合同文档（README、AGENTS、CONTRIBUTING、docs/、pack README/AGENTS）中被禁复合词从 40 处降到 18 处（截至本 Note 写入时），`docs/terms.md` 改为「DSH / 借用 / 本仓」三栏，退役词清单在页尾。
 - **换到：安装事实以 DSH 源为准。** `kind: package-bundle`、registry/path 预检、git/tarball 装后判定并修复、membership 变更重启、config-only 可 HMR、无命令级回滚都写进合同；10 项核验中 8 项 true、2 项 partly，按 partly 的精确说法写入。
-- **换到：不 bump 版本也不删历史。** 0.3.0 未公开发布，`_dist` 重导出即可；notes/`_backlog/_archived` 只加 `> 历史注记`、不改写正文。
+- **换到：不 bump 版本也不删历史。** 0.3.0 未公开发布，`_dist` 重导出即可；`_backlog/_archived` 保留原样，note 归档只加 `Archived:` 一行、不改写正文。
 - **残余风险：模型可见文本与本决定脱钩。** 模型可见 presets/content 仍含「产品」文本，改它会改变模型请求、触发 snapshot B 漂移与录制证据义务，已拆为独立卡；`product-boot.entry` 连跑第一次 RED（3 处失败）后立即复跑 GREEN，记为外部边界残余 flake。

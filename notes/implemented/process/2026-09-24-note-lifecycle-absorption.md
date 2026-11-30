@@ -57,8 +57,7 @@ DSH 官方 SDLC 参考里的 Agent Note 生命周期（取代检查、毕业改�
 
 ## Related
 
-> 历史注记（2026-10-30）：`proposal-scheduled` 现名 `proposed-pointer-live`；`archived/` 已于
-> 2026-09-27 激活（单文件 + 归档行），class 层 2026-10-10 重估维持。吸纳结论仍有效。
+- `proposal-scheduled` 现名 `proposed-pointer-live`；`archived/` 已激活（单文件 + 归档行），class 层经 2026-10-10 重估、2026-11-30 与上游对齐后为六类闭集（[notes/README](../../README.md)）。
 
 > 2026-09-24 · 用户指令（"点和吸纳就行了，不要推翻我们现在"）· 来源：
 > `/Users/bowhead/deepseek-harness/_agent_ready_development/sdlc-reference/01-agent-note-lifecycle.md`

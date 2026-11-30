@@ -21,8 +21,8 @@ rerun 的版本面此前没有盘上事实可依：`plan.md` 的图版本只写�
   触发：…`。polish 没有盘上版本痕迹，只有声明能表达；结构性 rerun 另起 bundle，本面只认声明。
 
 **显示面**：状态页 ⑤ 加一行（`v1 已交付 · v2 证据扩张 rerun · 当前工作稿 · HITL2 待审`；
-HITL2 待审 = hitl-fold 的 anchor-2 pending）；终稿页签默认看版本账最高版、可切「当前工作稿」，
-永不写「已交付」（该页签没有 journal，design/40 §2 早已定过）。
+HITL2 待审 = hitl-fold 的 anchor-2 pending）；终稿页签默认读者版（[D29](../../../docs/decisions.md#d29)），
+可切「审计版 vN / 当前工作稿 / 审查未过」，永不写「已交付」（该页签没有 journal，[client-ui §2](../../../docs/contracts/client-ui.md) 早已定过）。
 
 **图谱版本轨**：`plan/vN` 快照在场时，图谱顶部给「当前图 / 看 vN 旧图 / 看差异」三个只读切换；
 结构 diff 折算住 `src/lib/plan-diff.ts`（只比 id/lifecycle/deps；重编号只认 `superseded_by:`/
@@ -98,10 +98,7 @@ HITL2 待审 = hitl-fold 的 anchor-2 pending）；终稿页签默认看版本�
 
 ## Related
 
-> 历史注记（2026-10-30）：2026-10-23 [D29](../../../docs/decisions.md#d29) 后终稿页签默认读者版，
-> 标签集扩为「读者版 vN / 审计版 vN / 当前工作稿 / 审查未过」；`present` 可点名 `final/vN`
-> 与 `readable*`。版本面、plan 快照与 rerun 声明仍现行。
->
-> 首提 2026-10-23 ｜ 设计卡 [_backlog/issues/2026-10-23-rerun-versioned-graph.md](../../../_backlog/_archived/settled_issues/2026-10-23-rerun-versioned-graph.md)（§7 决议）
-> ｜ 合同 [design/40 §2](../../../docs/contracts/client-ui.md) · [guides/61 §5](../../../docs/guides/run-ops.md)
-> ｜ 折算 [run-version](../../../packages/deep-research-pack/src/lib/run/run-version.ts) ｜ 测试 [run-version.spec.mjs](../../../tests/cockpit/lib/run/run-version.spec.mjs)
+- 终稿页签现行默认读者版（[D29](../../../docs/decisions.md#d29)），标签集 = 「读者版 vN / 审计版 vN / 当前工作稿 / 审查未过」；`present` 可点名 `final/vN` 与 `readable*`。
+- 首提 2026-10-23 ｜ 设计卡 [_backlog/issues/2026-10-23-rerun-versioned-graph.md](../../../_backlog/_archived/settled_issues/2026-10-23-rerun-versioned-graph.md)（§7 决议）
+  ｜ 合同 [client-ui §2](../../../docs/contracts/client-ui.md) · [guides/61 §5](../../../docs/guides/run-ops.md)
+  ｜ 折算 [run-version](../../../packages/deep-research-pack/src/lib/run/run-version.ts) ｜ 测试 [run-version.spec.mjs](../../../tests/cockpit/lib/run/run-version.spec.mjs)

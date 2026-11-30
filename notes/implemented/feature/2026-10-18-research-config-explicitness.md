@@ -8,6 +8,8 @@ Status: implemented
 
 ## Decision
 
+现行位置 = 研究工作台 ›「方法库」tab（2026-10-21 起；右栏只留摘要面）；下面的四区结构、五态、回执三态与同钉面仍是现行判据。
+
 1. **面板主职责 = 「看与改」**（R8）：卡片点击进详情（看它怎么干活／改它），「选」只留明确入口
    （⋯ 菜单与详情底部的「用于本次研究」、无 run 时置顶区的指路）。理由：用户原始质疑是
    「这条具体怎么干活／改了生效没有」，而按 D25「选」最终要变成一条发给 Lead 的指令，是低频动作。
@@ -111,9 +113,7 @@ Status: implemented
 
 ## Related
 
-> 历史注记（2026-10-30）：四区管理块已于 2026-10-21 迁入主界面「方法库」tab（右栏只留摘要）；
-> 五态、回执三态、同钉面仍是现行判据。现行构成见
-> [design/40 §2.6–2.7](../../../docs/contracts/client-ui.md)。
+- 五态、回执三态、同钉面仍是现行判据；现行构成见 [client-ui §2.6–2.7](../../../docs/contracts/client-ui.md)。
 
 出处 = [研究配置总卡](../../../_backlog/_archived/settled_issues/2026-10-18-research-method-config-ux.md) +
 [子卡① 面板显式化](../../../_backlog/_archived/settled_issues/2026-10-18-research-config-panel-explicitness.md) +

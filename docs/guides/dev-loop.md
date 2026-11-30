@@ -97,7 +97,8 @@
 ### 任务型路由表（必改 → 次序 → 必跑面 → 必写 → done）
 
 本表是**执行程序**的唯一 owner（面判据 = [testing.md](../testing.md)；改 pack 的文件级影响面 =
-[guides/plugin-authoring.md §改动影响面](./plugin-authoring.md)——那两处是细节，不在这里复述）：
+[guides/plugin-authoring.md §改动影响面](./plugin-authoring.md)——那两处是细节，不在这里复述）。
+「必写」列是[收件判据](../../notes/README.md#何时写一篇)的下游：先过三问，判据不成立时写 `none`，不因任务型强制写 Note。
 
 | 任务型 | 同 diff 必改 | 生成物与检查次序 | 必跑面 | 必写 | done |
 |---|---|---|---|---|---|
@@ -239,7 +240,7 @@ fresh clone 一次性准备（submodule / `pnpm install` / `source tools/env.sh`
 
 ## 4. 收尾程序（同 diff，五件）
 
-收尾前置（§0 验收门 + 反馈门③）：按本轮授权与已有验收判据逐项核对；适用判据全部有实际证据，未运行或受阻项明确列出。存在 RFC 时同时确认实现没有偏离获批内容。存在 `_backlog` 卡时，收尾与卡的去向/载体同变更：`待落地` 只选去向（不写 Note）；`implemented` 与交付同变更写 Note 并归档；`proposed` 与 RFC 成立同变更归档，RFC 毕业才写 implemented。
+收尾前置（§0 验收门 + 反馈门③）：按本轮授权与已有验收判据逐项核对；适用判据全部有实际证据，未运行或受阻项明确列出。存在 RFC 时同时确认实现没有偏离获批内容。存在 `_backlog` 卡时，收尾与卡的去向/载体同变更：`待落地` 只选去向（不写 Note）；先按 [收件判据](../../notes/README.md#何时写一篇) 选载体——无独有规则则 `none`，`implemented` 才与交付同变更写 Note 并归档；`proposed` 与 RFC 成立同变更归档，RFC 毕业才写 implemented。
 
 1. docs 只写 now：改过的语义面同步对应文档（合同随代码同 diff）；
 2. 若有 proposed RFC 且决定理由需长期保留，将正文改写为已交付事实后迁 `notes/implemented/`。该 Note 含状态行/决定/输掉的方案/实际跑过的验证/环境状态；正文改写与状态格式见 [notes/AGENTS](../../notes/AGENTS.md)，并非每项交付都要求 Note；

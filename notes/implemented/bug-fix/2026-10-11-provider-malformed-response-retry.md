@@ -64,9 +64,7 @@ Status: implemented
 
 ## Related
 
-> 历史注记（2026-10-30）：2026-10-13 复盘把根因改判为上游 CDN/链路（Brotli 丢响应头），
-> BUG-022 已归档；本重试配置保留为第二道缓解。见
-> [事故复盘快照](../../archived/bug-fix/2026-10-13-llm-stream-malformed-storm.md)。
+- 根因改判与事故复盘快照：[2026-10-13-llm-stream-malformed-storm](../../archived/bug-fix/2026-10-13-llm-stream-malformed-storm.md)——2026-10-13 复盘把根因改判为上游 CDN/链路，BUG-022 已归档；本重试配置保留为第二道缓解。
 
 ## Consequences
 

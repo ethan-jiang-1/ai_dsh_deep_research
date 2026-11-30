@@ -50,8 +50,8 @@ Status: implemented
 
 - `verdict-audit-core` + CLI + 28 例回归；五条红配方在真 CLI 各红一次（`not-verbatim` / `coverage-gap` /
   `verdict-invalid` / `session-preset` / `verifier-wrote`），epoch 豁免 exit 0。
-- `run-accept.e2e` 补 claims-绿 / gap-红 / `--require` 强制三例；`docs/evaluation.md` L4 判据 ⑤ 与
-  `scripts/README` 两表同步。
+- `run-accept.e2e` 补 claims-绿 / gap-红 / `--require` 强制三例；`docs/testing.md` L4 判据 ⑤ 与
+  `checks/README.md` 两表同步。
 
 ### P1 内容面（commit d324240）
 

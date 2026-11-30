@@ -11,7 +11,7 @@ Status: implemented
 **一句话：插件数据面的平面没画错，错在「谁执行契约」「时间从哪来」「事实能不能带走」。**
 本轮把这三处从散文变成可核对的事实，并把两块承诺改成它能兑现的样子。
 
-- **D32 时间原生化。** 四个 preset 各挂 `@deepseek-ai/dsh-time-context`（DSH 原生：每步注入 ISO
+- **D32 时间原生化。** 四个研究角色 preset 各挂 `@deepseek-ai/dsh-time-context`（DSH 原生：每步注入 ISO
   时间 + 时区 + 耗时）。手册 §日期最小契约 从「网页/文件校准」改成「以读数为准，无读数如实写
   不确定」。理由不是"更优雅"：archive 扫描已有 **4 处 journal 未来日期**（2027-04-30 /
   2027-09-22 / 2026-11-02 / 2030-12-31）——散文纪律的漏损是实测的，而原生读数把它变成结构性消失。
@@ -130,12 +130,7 @@ Status: implemented
 
 ## Related
 
->
-> 历史注记（2026-10-30）：[D37](../../../docs/decisions.md#d37) 后 time-context 扩到 method-editor，五个 preset
-> 同挂；本页「四个 preset」指 2026-10-28 落地时的研究角色范围。
->
-> 来源：[数据面收口问题卡](../../../_backlog/_archived/settled_issues/2026-10-28-data-plane-hardening.md)；决定 = [D32–D36](../../../docs/decisions.md#d32)；合同 =
-> [guides/65 §2](../../../docs/contracts/run-forms.md) + [研究手册](../../../packages/deep-research-pack/content/manual.md) + pack README §Data。
+- 来源：[数据面收口问题卡](../../../_backlog/_archived/settled_issues/2026-10-28-data-plane-hardening.md)；决定 = [D32–D36](../../../docs/decisions.md#d32)；合同 = [guides/65 §2](../../../docs/contracts/run-forms.md) + [研究手册](../../../packages/deep-research-pack/content/manual.md) + pack README §Data；`time-context` 在 [D37](../../../docs/decisions.md#d37) 后扩到 method-editor。
 
 ## Consequences
 
