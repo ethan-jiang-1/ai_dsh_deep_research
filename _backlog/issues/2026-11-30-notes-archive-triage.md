@@ -29,6 +29,17 @@ opened: 2026-11-30
 - **把「本轮交付报告」统一删除**：其中可能有类级规则（如 `verify` 的退出排空）；必须先读再判；否决一刀切。
 - **先做对抗抽样再批量执行**：抽样成本低、能校准口径；采用，先抽 10 篇试判，再决定批量节奏。
 
+## 候选清单（Wave 2b 输入）
+
+指标（只作发现线索，不作归档判据）：轮次框架 59 篇 / 标题含 fix·repair·round·residual·hardening 18 篇 / 逐文件清单（≥5 条实现文件链接）24 篇 / observation 系列 5 篇；并集 82 篇（去重口径 = 文件名与正文关键词，未逐篇判）。
+
+首批试点 8 篇（先做对抗抽样，再批量）：
+
+- observation 系列 5 篇：`2026-11-22-observation-artifact-truth`、`2026-11-22-observation-truthfulness`、`2026-11-23-observation-read-failure-and-async-closeout`、`2026-11-23-observation-residuals`、`2026-11-23-observation-substance`；
+- cockpit 验收 3 篇：`2026-11-27-cockpit-ux-ui-full-verification`、`2026-11-27-cockpit-ux-ui-deep-blindspots-verification`、`2026-11-27-cockpit-ux-ui-round3-verification`。
+
+判定序：读承接 owner（bug 卡 / settled 卡 / 合同 / 门禁）→ 五类处置 → 批报告 vs `git diff --name-status` → 对抗抽样 ≥20% → 重录封印。并集是发现线索，不是归档名单。
+
 ## 判据形状
 
 - **权威事实**：每篇 Note 的现在时结论 + 承接 owner（D 行 / 合同 / 门禁 / oracle / 新 Note）；卡的 `fix-evidence`；`docs/` 的现状。
