@@ -242,7 +242,7 @@ export function detectTrajectorySmells({ sessions, rootSessionId, bundleFacts = 
     const loadedSkills = new Set()
     /** @type {Map<string, { name: string, args: Record<string, any>, time: number | null, step: number | undefined }>} */
     const callsById = new Map()
-    /** @type {Map<string, { step: number, count: number }>} */
+    /** @type {Map<string, { step: number, count: number, batchLikes: number }>} */
     const subagentsPerStep = new Map()
     /** @type {Set<string>} */
     const missingSkillKinds = new Set()
@@ -274,7 +274,10 @@ export function detectTrajectorySmells({ sessions, rootSessionId, bundleFacts = 
         if (name === 'subagent' && step !== undefined) {
           const k = `${turn}:${step}`
           const prev = subagentsPerStep.get(k)
-          subagentsPerStep.set(k, { step, count: (prev?.count ?? 0) + 1 })
+          // claim 复核批次判型（BUG-499/500）：synthesis §5 的「串行逐批」只管辖 claim 复核批次；
+          // Wave 并行的证据派发（plan 的 Wave 分组）是设计，不在此判据。
+          const batchLike = /claim|复核|裁决|verdict|批次/i.test(JSON.stringify(args ?? {}))
+          subagentsPerStep.set(k, { step, count: (prev?.count ?? 0) + 1, batchLikes: (prev?.batchLikes ?? 0) + (batchLike ? 1 : 0) })
         }
         if (name === 'write' || name === 'edit') {
           const fp = String(args.file_path ?? args.path ?? '')
@@ -353,10 +356,11 @@ export function detectTrajectorySmells({ sessions, rootSessionId, bundleFacts = 
     if (missingSkillKinds.has('review')) smells.push({ code: 'missing-skill', severity: 'warn', sessionId: s.sessionId, detail: '子会话写入 review.md 前未加载 adversarial-review skill' })
     if (missingSkillKinds.has('leads')) smells.push({ code: 'missing-skill', severity: 'warn', sessionId: s.sessionId, detail: '子会话写入 leads.md 前未加载 lead-mapping skill' })
 
-    // 3a) subagent 同 (turn, step) 并行派发
-    for (const { step, count } of subagentsPerStep.values()) {
-      if (count >= 2) {
-        smells.push({ code: 'orchestration-drift', severity: 'warn', sessionId: s.sessionId, step, detail: `同 step 并发派发 ${count} 个 subagent（违反串行逐批等待约定）` })
+    // 3a) claim 复核批次同 step 并发（违反 synthesis §5 串行逐批；BUG-499 实抓形态）——
+    // Wave 并行的证据派发是设计（plan 的 Wave 分组），不在此判据（BUG-500 误报修正）。
+    for (const { step, batchLikes } of subagentsPerStep.values()) {
+      if (batchLikes >= 2) {
+        smells.push({ code: 'orchestration-drift', severity: 'warn', sessionId: s.sessionId, step, detail: `同 step 并发派发 ${batchLikes} 个 claim 复核批次（违反串行逐批等待约定；Wave 并行取证不在此判）` })
       }
     }
 

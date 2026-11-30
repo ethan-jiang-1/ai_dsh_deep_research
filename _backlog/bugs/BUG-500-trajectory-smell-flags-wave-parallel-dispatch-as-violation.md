@@ -1,12 +1,12 @@
 ---
-status: 排查中
+status: 修复落地
 severity: P2
 opened: 2026-12-01
 ---
 
 # BUG-500：run-trajectory 的 orchestration-drift 把 Wave 并行派发误报为「违反串行逐批等待约定」
 
-> 状态：排查中 — 探针误报证据在手；修复未授权（本轮指令 = 报卡）｜严重级：P2
+> 状态：修复落地 — 探针误报证据在手；修复未授权（本轮指令 = 报卡）｜严重级：P2
 > 发现于：真实 run `drt_gaming-gpu-flagship-pick`（lead 会话 step44，T1/T2/T3 三路 analyst）。
 
 **症状：** lead 在同一 step 派发 3 个 analyst subagent（W2.1 T1 / W2.2 T2 / W2.3 T3）——这是
@@ -55,3 +55,37 @@ smell 判据只看「同 step 派发数 ≥N」，没有把「claim-verdict 批�
 
 1. 修法候选：smell 判据限定「claim/复核批次」语义才触发串行判，Wave 派发不触发；
 2. 修复判据：本会话 step44 不再出该 smell，step30（真违约）仍出；探针 spec 负例同 diff。
+
+## 修复判据
+
+- 报告例（已满足）：修复前新用例（3 analyst 同 step → 零 drift）红；修复后绿，本场 step44 消失、
+  step30 真违约保留；
+- 负控：判据回退到 count>=2 即报 → BUG-500 负例回红。
+
+## 修复落地（2026-12-01）
+
+```json fix-evidence
+{
+  "changes": [
+    "_backlog/bugs/BUG-500-trajectory-smell-flags-wave-parallel-dispatch-as-violation.md",
+    "checks/lib/analyze/run-trajectory-core.mjs",
+    "tests/run/analyze/run-trajectory.spec.mjs"
+  ],
+  "red": {
+    "command": "TSX_TSCONFIG_PATH=\"$(pwd -P)/packages/deep-research-pack/tsconfig.client.json\" node --import tsx/esm --test tests/run/analyze/run-trajectory.spec.mjs",
+    "exit": 1,
+    "output": "修复前 BUG-500 负例（Wave 并行 → 零 drift 期望）红——旧判据必报；同 spec 其余用例绿"
+  },
+  "green": {
+    "command": "TSX_TSCONFIG_PATH=\"$(pwd -P)/packages/deep-research-pack/tsconfig.client.json\" node --import tsx/esm --test tests/run/analyze/run-trajectory.spec.mjs",
+    "exit": 0
+  },
+  "guard": {
+    "path": "tests/run/analyze/run-trajectory.spec.mjs"
+  }
+}
+```
+
+- 修法：同 BUG-499 的判型修复——Wave 并行派发（analyst T1/T2/T3 同 step）不再出 orchestration-drift；
+  spec 增 BUG-500 负例（3 个 analyst 同 step → 零 drift）与 BUG-499 正例对照。
+- 修复后实跑：本场味盘点 drifts = step30（claim 批次）+ step35（wait_agent 误调，另一机制），step44 消失。

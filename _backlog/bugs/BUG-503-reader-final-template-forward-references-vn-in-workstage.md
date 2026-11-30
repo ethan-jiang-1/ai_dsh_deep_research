@@ -1,12 +1,12 @@
 ---
-status: 排查中
+status: 修复落地
 severity: P2
 opened: 2026-12-01
 ---
 
 # BUG-503：reader-final 首段模板让 pre-拍板 工作稿前指 final/vN.md——终稿页签出现悬空 canonical 指针
 
-> 状态：排查中 — 技能原文与盘上产物对齐；修复未授权（本轮指令 = 报卡）｜严重级：P2
+> 状态：修复落地 — 技能原文与盘上产物对齐；修复未授权（本轮指令 = 报卡）｜严重级：P2
 > 发现于：真实 run `drt_gaming-gpu-flagship-pick`（HITL2 前 lead 写 `final/readable.md`）。
 
 **症状：** lead 在 HITL2 拍板**前**写的工作稿 `final/readable.md`，首段照技能模板落成：
@@ -58,3 +58,38 @@ readable.md 在场）；技能 §11 原文已录。
 1. 修法：§11 拆两行——工作稿首段 `对应 canonical: final.md`；交付件（readable-vN）首段
    `对应 canonical: final/vN.md`；run 侧本卡顺手改一行即归位；
 2. 修复判据：新 run 审阅期 readable.md 指向 final.md、拍板后 readable-vN 指向 final/vN。
+
+## 修复判据
+
+- 报告例（已满足）：§11 两行形态（工作稿 final.md / 交付件 final/vN.md）由 template-contract 守卫钉住
+  （修复前新用例红 → 修复后绿）；
+- 负控：§11 合回单行 → BUG-503 用例回红。
+
+## 修复落地（2026-12-01）
+
+```json fix-evidence
+{
+  "changes": [
+    "_backlog/bugs/BUG-503-reader-final-template-forward-references-vn-in-workstage.md",
+    "packages/deep-research-pack/presets/lead/skills/reader-final/SKILL.md",
+    "tests/pack/contract/template-contract.spec.mjs"
+  ],
+  "red": {
+    "command": "TSX_TSCONFIG_PATH=\"$(pwd -P)/packages/deep-research-pack/tsconfig.client.json\" node --import tsx esm --test tests/pack/contract/template-contract.spec.mjs",
+    "exit": 1,
+    "output": "修复前 BUG-503 新用例（§11 两时点形态）红——旧技能只写 vN 单行；同 spec 其余用例绿"
+  },
+  "green": {
+    "command": "TSX_TSCONFIG_PATH=\"$(pwd -P)/packages/deep-research-pack/tsconfig.client.json\" node --import tsx esm --test tests/pack/contract/template-contract.spec.mjs",
+    "exit": 0
+  },
+  "guard": {
+    "path": "tests/pack/contract/template-contract.spec.mjs"
+  }
+}
+```
+
+- 修法：§11 拆两行——工作稿 `final/readable.md`（HITL2 前）指 `final.md`；交付件 `final/readable-vN.md`
+  （拍板后）指 `final/vN.md`；template-contract 增 BUG-503 守卫（两种时点形态各自在文）。
+- 修复后实跑：template-contract 13/13 绿；本场 readable.md 首段为旧文案（gitignored 运行区，交付时按
+  新版重写——lead 续跑时执行）。

@@ -1,12 +1,12 @@
 ---
-status: 修复就绪
+status: 修复落地
 severity: P2
 opened: 2026-12-01
 ---
 
 # BUG-495：plan.md 模板「剩余工作」列名 task_id 与 plan-gate 节点 id 判据互相矛盾
 
-> 状态：修复就绪 — 实例修（剩余工作行值改节点 id）已落地转绿；W2.4 的 plan-only 红另属执行面缺口（见卡内新症状）｜严重级：P2
+> 状态：修复落地 — 实例修（剩余工作行值改节点 id）已落地转绿；W2.4 的 plan-only 红另属执行面缺口（见卡内新症状）｜严重级：P2
 > 发现于：真实 run `drt_gaming-gpu-flagship-pick`（门P 8 条红）。
 
 **症状：** `content/templates/run/plan.md` 的「## 剩余工作」表格**列名就叫 `task_id`**：
@@ -77,3 +77,34 @@ node checks/run-gates/node-gate.mjs research-workspace/drt_gaming-gpu-flagship-p
 - 报告例（实例面，已满足）：同一命令复跑，门P 的「条目不在节点表」8 条红转清；
 - 报告例（模板面，拍板后）：新 run 照模板填表不再产生 task-N 行；plan-gate 用例负控在库；
 - W2.4 面：lead 补建后 plan 主表 task_id 收闭集，门P 对 W2.4 转绿。
+
+## 修复落地（2026-12-01）
+
+```json fix-evidence
+{
+  "changes": [
+    "_backlog/bugs/BUG-495-plan-template-remaining-work-taskid-column-contradicts-gate.md",
+    "checks/lib/gates/plan-gate.mjs",
+    "packages/deep-research-pack/content/templates/run/plan.md",
+    "packages/deep-research-pack/presets/lead/skills/research-planning/SKILL.md",
+    "tests/run/gates/plan-gate.spec.mjs"
+  ],
+  "red": {
+    "command": "node checks/run-gates/node-gate.mjs research-workspace/drt_gaming-gpu-flagship-pick",
+    "exit": 1,
+    "output": "P 「## 剩余工作」条目 task-1 不在节点表；…；条目 task-8 不在节点表（修复前实跑）"
+  },
+  "green": {
+    "command": "TSX_TSCONFIG_PATH=\"$(pwd -P)/packages/deep-research-pack/tsconfig.client.json\" node --import tsx/esm --test tests/run/gates/plan-gate.spec.mjs",
+    "exit": 0
+  },
+  "guard": {
+    "path": "tests/run/gates/plan-gate.spec.mjs"
+  }
+}
+```
+
+- 修法：模板列名 `task_id` → `node`（注释点明行值 = 节点 id）；plan-gate 表头闭集 {node, task_id（历史兼容）}；
+  research-planning §4.3 补行值口径；spec 增 BUG-495 表头例 + 负控（node 表头写 task-N 仍红）。
+- 修复后实跑：本场剩余工作改写节点 id 后「条目不在节点表」8 条红全清；plan-gate.spec 全绿。
+  W2.4 的 plan-only 红（subagent 执行无 Team task）仍属执行面，待 lead 补建（BUG-504 唤醒一并下发）。

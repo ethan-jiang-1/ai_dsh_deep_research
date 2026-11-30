@@ -120,6 +120,35 @@ test('BUG-465：plan.md 模板与 research-planning skill 的 kind/state 枚举�
   }
 });
 
+// 负例留证 2026-12-01：BUG-496——findings 模板 lens_gaps 占位符「topic × lens 未覆盖的 id」二义，
+// 诱导模型写叙述串（真实 run 17 处 finding 全中，门F 红）。红配方：占位符改回「topic × lens…」或
+// synthesis §1 删值域句 → 本例红。
+test('BUG-496：findings 模板 lens_gaps 占位符 = lens id 值域（取自 topics.lenses），无「topic × lens」诱导', () => {
+  const tpl = templateText('findings.md');
+  assert.match(tpl, /lens_gaps: \[<lens id/, 'templates/run/findings.md 的 lens_gaps 占位符必须写 lens id 值域');
+  assert.doesNotMatch(tpl, /topic × lens 未覆盖的 id/, '占位符不得再用「topic × lens」展示形态诱导叙述串');
+  const skill = readFileSync(join(fileURLToPath(new URL('../../../packages/deep-research-pack/presets/lead/skills/synthesis/SKILL.md', import.meta.url))), 'utf8');
+  assert.match(skill, /值域 = topics\.md 该 topic 的 lenses 闭集/, 'synthesis §1 必须钉 lens/lens_gaps 值域');
+});
+
+// 负例留证 2026-12-01：BUG-497——protocol deviations 的 dimension/authority 闭集只住审计侧，
+// 模型面（synthesis §5④）无枚举，真实 run 4 条偏离全部闭集外（protocol-audit 7 红）。
+// 红配方：删 §5④ 的 dimension/authority 枚举句 → 本例红。
+test('BUG-497：synthesis §5④ 明示 deviations 两枚举闭集（dimension/authority）', () => {
+  const skill = readFileSync(join(fileURLToPath(new URL('../../../packages/deep-research-pack/presets/lead/skills/synthesis/SKILL.md', import.meta.url))), 'utf8');
+  assert.match(skill, /dimension` ∈ `method\/source_scope\/effort\/output\/gates/, 'deviations.dimension 枚举必须在模型面');
+  assert.match(skill, /authority` ∈ `user\/library\/method\/type_default\/system\/lead/, 'deviations.authority 枚举必须在模型面');
+});
+
+// 负例留证 2026-12-01：BUG-503——reader-final §11 首段模板只写 final/vN 形态，pre-HITL2 工作稿
+// final/readable.md 前指尚未落盘的 final/v1.md（终稿页签悬空指针）。红配方：把 §11 合回单行
+// （只留 vN 形态）→ 本例红。
+test('BUG-503：reader-final §11 首段按产物时点区分（工作稿 final.md / 交付件 final/vN.md）', () => {
+  const skill = readFileSync(join(fileURLToPath(new URL('../../../packages/deep-research-pack/presets/lead/skills/reader-final/SKILL.md', import.meta.url))), 'utf8');
+  assert.match(skill, /工作稿 `final\/readable\.md`（HITL2 前）：`> 读者版 · 对应 canonical: final\.md/, '工作稿首段必须指 final.md');
+  assert.match(skill, /交付件 `final\/readable-vN\.md`（拍板后）：`> 读者版 · 对应 canonical: final\/vN\.md/, '交付件首段必须指 final/vN.md');
+});
+
 // 负例留证 2026-11-28：BUG-486——protocol.json 的 source_scope.families 含 `web`/`local` 但
 // content/lenses/ 不存在 web.md/local.md，question-patterns 未显式分隔两套概念致 Lead 读错路径。
 // 红配方：删去 question-patterns 对 families（web/local）≠ lenses 的显式分隔说明 → 本例红。

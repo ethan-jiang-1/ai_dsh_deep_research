@@ -113,8 +113,9 @@ export function planGate(bundleDir, planDate) {
     const cellsOf = (line) => line.replace(/^\||\|$/g, '').split('|').map((cell) => cell.trim())
     const headerLine = lines.find((line) => line.startsWith('|')) ?? ''
     const headerCells = headerLine === '' ? [] : cellsOf(headerLine).map((cell) => cell.toLowerCase())
-    if (headerCells.length !== 2 || headerCells[0] !== 'task_id' || headerCells[1] !== 'state') {
-      issues.push('「## 剩余工作」必须是两列表格：| task_id | state |（owner/next 从节点表/deps 派生，不再手写）')
+    // 列名闭集 {node（现行模板）, task_id（历史 plan 兼容）}；行值 = 节点 id（BUG-495）。
+    if (headerCells.length !== 2 || !['node', 'task_id'].includes(headerCells[0]) || headerCells[1] !== 'state') {
+      issues.push('「## 剩余工作」必须是两列表格：| node | state |（历史 task_id 列名兼容；行值 = 节点 id；owner/next 从节点表/deps 派生，不再手写）')
     } else {
       const rows = lines.slice(lines.indexOf(headerLine) + 1)
         .filter((line) => line.startsWith('|'))

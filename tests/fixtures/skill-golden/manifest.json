@@ -75,7 +75,7 @@
     },
     {
       "path": "packages/deep-research-pack/presets/lead/skills/reader-final/SKILL.md",
-      "sha256": "b90fd1b77624693c31551b006137a932c016201f0fde63e57aee4f248c9616d3"
+      "sha256": "cd1e4443d7370e02440a4661779130fbe7218ec9a03e5b4cf5dee5e9c5763d54"
     },
     {
       "path": "packages/deep-research-pack/presets/lead/skills/rerun-triage/SKILL.md",
@@ -87,11 +87,11 @@
     },
     {
       "path": "packages/deep-research-pack/presets/lead/skills/research-planning/SKILL.md",
-      "sha256": "77ff142fe0a1ded38c53629bdad1b2cc3598662cf3bcf81119758025dbcbbb79"
+      "sha256": "cd60b041c7c02e4613784bcf917acdeb423247eba39db4e9b30746ccea23e6c7"
     },
     {
       "path": "packages/deep-research-pack/presets/lead/skills/synthesis/SKILL.md",
-      "sha256": "3a4d8e31a0c3baf966d4b9b7864af47b30940f5173406b0d86da1d6a2905e55a"
+      "sha256": "fd673360dbfc5bc803ed7f13eacb07648d77898c32f4fe1047a07ba373483fc2"
     },
     {
       "path": "packages/deep-research-pack/presets/lead/skills/team-assembly/SKILL.md",

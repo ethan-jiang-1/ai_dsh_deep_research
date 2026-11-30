@@ -1,12 +1,12 @@
 ---
-status: 排查中
+status: 修复落地
 severity: P2
 opened: 2026-12-01
 ---
 
 # BUG-494：门A 覆盖表不认内联「n/a：理由」格——合规形态被误判「无法核」假红
 
-> 状态：排查中 — 假红证据在手（格内 n/a + 理由合规，门A 仍红）；修复未授权（本轮指令 = 报卡）｜严重级：P2
+> 状态：修复落地 — 假红证据在手（格内 n/a + 理由合规，门A 仍红）；修复未授权（本轮指令 = 报卡）｜严重级：P2
 > 发现于：真实 run `drt_gaming-gpu-flagship-pick` 的 review.md 覆盖表（第 413 行节「六、覆盖表」）。
 
 **症状：** 覆盖表把「本 topic 未选该 lens」写成内联格文本 `n/a：T1 lenses=[practitioner, quant]，未选
@@ -55,3 +55,38 @@ gap/n-a = FAIL）」）并不规定 n/a 必须写在格内还是行内。critic 
 1. 定修向：a) 判据加宽——含 `n/a|不适用` 前缀的格直接放行（先红：本卡三格注入负例）；
    b) 或 critic 技能钉死「n/a 只写行内注，格留空/—」。倾向 a)（不强迫人迁就判据）。
 2. 修复判据：本场门A 对三个 n/a 格转绿 + review-contract 负例（改夹具看红）+ 既有违约仍红。
+
+## 修复判据
+
+- 报告例（已满足）：本场门A 对三个内联 n/a 格不再判「无法核」（同一条 node-gate 复跑，A 行明细只剩
+  final/v1 拍板后生成物缺席）；review-contract.spec 增 BUG-494 形态用例全绿；
+- 负控：空/— 格无 gap/n-a 解释仍红（既有用例），内联 n/a 放行不吞真空格。
+
+## 修复落地（2026-12-01）
+
+```json fix-evidence
+{
+  "changes": [
+    "_backlog/bugs/BUG-494-gate-a-coverage-inline-na-cells-false-red.md",
+    "checks/lib/gates/review-contract.mjs",
+    "tests/run/gates/review-contract.spec.mjs"
+  ],
+  "red": {
+    "command": "node checks/run-gates/node-gate.mjs research-workspace/drt_gaming-gpu-flagship-pick",
+    "exit": 1,
+    "output": "A T1/official 的格既无「N 卡」计数也无 evidence 引用（无法核）；T1/adversarial …；T3/official …（修复前实跑）"
+  },
+  "green": {
+    "command": "TSX_TSCONFIG_PATH=\"$(pwd -P)/packages/deep-research-pack/tsconfig.client.json\" node --import tsx/esm --test tests/run/gates/review-contract.spec.mjs",
+    "exit": 0
+  },
+  "guard": {
+    "path": "tests/run/gates/review-contract.spec.mjs"
+  }
+}
+```
+
+- 修法：review-contract 的格子判据加内联 n/a 放行分支（`/^(?:n\/a|不适用)/`）——带理由的 n/a 文本格
+  与「空格 + 行内注」同义；spec 增 BUG-494 实场形态用例（内联 n/a 格 → 不判无法核）。
+- 修复后实跑：node-gate 门A 对同一 bundle 不再列三个 n/a 格（门A 剩余红 = final/v1 拍板后生成物缺席，
+  拍板前预期态）；review-contract.spec 14/14 绿。

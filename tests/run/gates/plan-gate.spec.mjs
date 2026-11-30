@@ -19,6 +19,21 @@ const plan = (rows, extra = '') => `# Plan\n\n> 图版本：v1\n\n## 节点表\n
 const row = (id, deps, { owner = 'scout', kind = 'broad-scan', lifecycle = 'active' } = {}) => `| ${id} | — | ${lifecycle} | ${kind} | q | ${owner} | ${deps} | out | ok | 1 | L1 | — |`
 function dirOf(text) { const d = mkdtempSync(join(tmpdir(), 'plan-gate-')); writeFileSync(join(d, 'plan.md'), text); return d }
 
+// 负例留证 2026-12-01：BUG-495——模板列名改 `| node | state |` 后，旧判据只认 task_id 表头即红。
+// 红配方：表头闭集回退到只认 task_id → 本例红（历史 task_id 表头仍兼容，见下方既有用例）。
+test('BUG-495：剩余工作表头 `| node | state |` + 行值 = 节点 id → PASS', () => {
+  const text = plan([row('W1.1', '—'), row('W2.1', 'W1.1', { owner: 'analyst', kind: 'deep-dive' })])
+    .replace('| task_id | state |', '| node | state |')
+  const d = dirOf(text)
+  try { assert.equal(planGate(d).status, 'PASS') } finally { rmSync(d, { recursive: true, force: true }) }
+})
+
+test('BUG-495 负控：表头 `| node | state |` 但行值写 Team task id → 红', () => {
+  const text = plan([row('W1.1', '—')]).replace('| task_id | state |', '| node | state |').replace('| W1.1 | 待派发 |', '| task-1 | 待派发 |')
+  const d = dirOf(text)
+  try { assert.equal(planGate(d).status, 'RED') } finally { rmSync(d, { recursive: true, force: true }) }
+})
+
 test('合法 plan：图无环/字段闭集/剩余工作在场 → PASS', () => {
   const d = dirOf(plan([row('W1.1', '—'), row('W2.1', 'W1.1', { owner: 'analyst', kind: 'deep-dive' })]))
   try { assert.equal(planGate(d).status, 'PASS') } finally { rmSync(d, { recursive: true, force: true }) }

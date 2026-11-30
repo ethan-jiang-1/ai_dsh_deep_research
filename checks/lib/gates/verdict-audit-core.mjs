@@ -527,7 +527,10 @@ export function auditClaimVerdicts({
     if (!new RegExp(`verdicts-r${latest.round}\\b`, 'u').test(reviewText)) {
       add('review-round-ref', `review.md 没有引用最新一轮 verdicts-r${latest.round}——终局块要指向当前裁决`)
     }
-    if (!passClaimed && /readiness[^\n]{0,16}[:：]\s*\*{0,2}PASS/u.test(reviewText)) {
+    // 误诊分流（BUG-501）：只有「终局判定行读不出」才 warn。声明件 invalid 导致 readinessPass=false
+    // 而终局行可读时，错在声明件（node-gate 门② 已红），warn 文案不得把人引向判定行写法。
+    const terminalReadable = readinessOf(reviewText).pass
+    if (!passClaimed && !terminalReadable && /readiness[^\n]{0,16}[:：]\s*\*{0,2}PASS/u.test(reviewText)) {
       warn('readiness-unparsed', 'review.md 出现 readiness…PASS，但不是门禁认的终局判定行（末条行首判定行）——pass 相关检查未做（形状口径 = node-gate readinessOf）')
     }
   }

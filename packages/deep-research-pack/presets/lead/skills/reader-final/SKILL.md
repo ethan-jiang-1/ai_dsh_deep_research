@@ -39,7 +39,9 @@ canonical 还会改。quick_factual 可跳过；非 quick_factual 的新 run 交
    `final/v1.md` 或裸 `final.md`（会解析到 `final/final/…`，门C 判红）。
 9. **数字**：逐字取 canonical，不四舍五入出新值，不新增实体或因果句。
 10. **篇幅**：目标 1,200–2,400 字（中文），硬顶 4,500 字 / 180 行。超过就不是「1–3 页读者版」。
-11. **首段**固定写：`> 读者版 · 对应 canonical: final/vN.md · 以 canonical 为准。`
+11. **首段**按产物时点固定写：
+    - 工作稿 `final/readable.md`（HITL2 前）：`> 读者版 · 对应 canonical: final.md · 以 canonical 为准。`（此时版本副本 `final/vN.md` 尚未落盘——拍板后才存在）；
+    - 交付件 `final/readable-vN.md`（拍板后）：`> 读者版 · 对应 canonical: final/vN.md · 以 canonical 为准。`
 12. **禁止** `[来源:`、`evidence/` 路径、`drt_` 路径；依据只用 canonical 链接。
 
 ## 自检（HITL2 前逐条打勾）

@@ -75,9 +75,9 @@ test('正向触发全部 5 类深研域 Smells + missing-child 显性标记', ()
           // 创建 2 个任务但都不闭合
           { type: 'tool/call', time: 1020, data: { step: 1, callId: 't1', name: 'team_task_create', arguments: JSON.stringify({ subject: 'W1' }) } },
           { type: 'tool/call', time: 1030, data: { step: 1, callId: 't2', name: 'team_task_create', arguments: JSON.stringify({ subject: 'W2' }) } },
-          // 同 step 并发 2 个 subagent
-          { type: 'tool/call', time: 1040, data: { step: 1, callId: 's1', name: 'subagent', arguments: JSON.stringify({ agent_preset: 'critic' }) } },
-          { type: 'tool/call', time: 1045, data: { step: 1, callId: 's2', name: 'subagent', arguments: JSON.stringify({ agent_preset: 'critic' }) } },
+          // 同 step 并发 2 个 claim 复核批次（BUG-499 真违约形态；Wave 并行另见 BUG-500 用例）
+          { type: 'tool/call', time: 1040, data: { step: 1, callId: 's1', name: 'subagent', arguments: JSON.stringify({ agent_preset: 'critic', description: 'claim 复核批次 r1' }) } },
+          { type: 'tool/call', time: 1045, data: { step: 1, callId: 's2', name: 'subagent', arguments: JSON.stringify({ agent_preset: 'critic', description: 'claim 复核批次 r2' }) } },
           // 写盘并发冲突
           { type: 'tool/call', time: 1050, data: { step: 1, callId: 'e1', name: 'edit', arguments: JSON.stringify({ file_path: 'drt_demo/journal.md' }) } },
           { type: 'tool/result', time: 1055, data: { step: 1, callId: 'e1', isError: true, message: { content: [{ type: 'text', text: 'Error: cannot edit journal.md: file changed since it was read' }] } } },
@@ -128,6 +128,48 @@ test('web.log 切片仅保留 [deep-research:*] 且遵守时间窗过滤', () =>
   assert.equal(kept.length, 2)
   assert.match(kept[0], /a\.test\/in/)
   assert.match(kept[1], /event=command_ok/)
+})
+
+// 负例留证 2026-12-01：BUG-500——Wave 并行取证（3 个 analyst 同 step 派发，plan 的 Wave 分组设计）
+// 被旧判据误报「违反串行逐批」。红配方：去掉 batchLike 判型（回到 count>=2 即报）→ 本例红。
+test('BUG-500：Wave 并行派发 3 个 analyst（非 claim 批次）→ 不报 orchestration-drift', () => {
+  const report = analyzeTrajectory({
+    rootSessionId: ROOT_ID,
+    sessions: [
+      {
+        sessionId: ROOT_ID,
+        events: [
+          { type: 'session', id: ROOT_ID, createdAt: 1000, agentPreset: 'lead', delegationDepth: 0 },
+          { type: 'step/start', time: 1000, data: { turn: 1, step: 44 } },
+          { type: 'tool/call', time: 1010, data: { step: 44, callId: 'a1', name: 'subagent', arguments: JSON.stringify({ agent_preset: 'analyst', description: 'W2.1 T1 场景边界取证' }) } },
+          { type: 'tool/call', time: 1011, data: { step: 44, callId: 'a2', name: 'subagent', arguments: JSON.stringify({ agent_preset: 'analyst', description: 'W2.2 T2 能力指标取证' }) } },
+          { type: 'tool/call', time: 1012, data: { step: 44, callId: 'a3', name: 'subagent', arguments: JSON.stringify({ agent_preset: 'analyst', description: 'W2.3 T3 风险边界取证' }) } },
+        ],
+      },
+    ],
+  })
+  const drifts = report.smells.filter((x) => x.code === 'orchestration-drift')
+  assert.deepEqual(drifts.map((x) => x.detail), [], 'Wave 并行取证是设计，不属串行逐批判据')
+})
+
+// 负例留证 2026-12-01：BUG-499——claim 复核批次同 step 并发（真实 run step30 实抓）必须仍报
+// orchestration-drift；红配方：把 batchLike 判型的 claim 触发路径去掉（Wave 并行也不报）→ 本例红。
+test('BUG-499：claim 复核批次同 step 并发 → 仍报 orchestration-drift（判型不放宽真违约）', () => {
+  const report = analyzeTrajectory({
+    rootSessionId: ROOT_ID,
+    sessions: [
+      {
+        sessionId: ROOT_ID,
+        events: [
+          { type: 'session', id: ROOT_ID, createdAt: 1000, agentPreset: 'lead', delegationDepth: 0 },
+          { type: 'step/start', time: 1000, data: { turn: 1, step: 30 } },
+          { type: 'tool/call', time: 1010, data: { step: 30, callId: 'c1', name: 'subagent', arguments: JSON.stringify({ agent_preset: 'critic', description: 'W5.1 claim 复核批次 r1' }) } },
+          { type: 'tool/call', time: 1011, data: { step: 30, callId: 'c2', name: 'subagent', arguments: JSON.stringify({ agent_preset: 'critic', description: 'W5.2 claim 复核批次 r2' }) } },
+        ],
+      },
+    ],
+  })
+  assert.ok(report.smells.some((x) => x.code === 'orchestration-drift' && /claim 复核批次/.test(x.detail)))
 })
 
 test('discoverExplicitChildSessionIds 仅认原生 subagent/catalog 与 team/member，不误吸网页随机 UUID', () => {

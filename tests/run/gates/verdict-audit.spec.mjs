@@ -63,6 +63,7 @@ function fixture(overrides = {}) {
     finalVersion: 'finalVersion' in overrides ? overrides.finalVersion : 1,
     finalText: 'finalText' in overrides ? overrides.finalText : FINAL,
     reviewText: 'reviewText' in overrides ? overrides.reviewText : `## readiness: PASS\n\n当前裁决 = verdicts-r${round}.json\n`,
+    readinessPass: 'readinessPass' in overrides ? overrides.readinessPass : null,
     sessions: overrides.sessions ?? {
       [session]: {
         preset,
@@ -173,6 +174,26 @@ test('raw 带 ```json 围栏：剥围栏解析、raw 仍按原文与 child 正�
 // 负例留证 2026-12-01：BUG-493——lead 汇编把 child 终文的 pretty JSON 重排成单行（not-verbatim）、
 // 再把 reason 缩写改写进投影（raw-reparse）：真实 run drt_gaming-gpu-flagship-pick 两轮实抓形态。
 // 红配方：verbatimMatches 改成「解析等价即算逐字」或 projectVerdict 删 reason 字段 → 本例变绿即放宽。
+// 负例留证 2026-12-01：BUG-501——声明件 invalid 使 readinessPass=false 而 review.md 终局行可读时，
+// 旧实现打出「判定行不被认」误诊 warn（把人引去改判定行写法）。红配方：把 terminalReadable 判据
+// 去掉（回到只看 passClaimed）→ 本例红。
+test('BUG-501：声明 invalid（readinessPass=false）但终局判定行可读 → 不打 readiness-unparsed 误诊', () => {
+  const result = auditClaimVerdicts(fixture({
+    readinessPass: false,
+    reviewText: '## readiness（终局）: PASS\n',
+  }))
+  const warns = result.warnings.map((w) => w.code)
+  assert.ok(!warns.includes('readiness-unparsed'), '终局行可读时不得指错方向')
+})
+
+test('BUG-501 负控：终局判定行确实读不出（散文里提 PASS 但不成行）→ 仍打 readiness-unparsed', () => {
+  const result = auditClaimVerdicts(fixture({
+    readinessPass: null,
+    reviewText: '## 结论\n\n正文提了一句 readiness: PASS（历史轮引用），但没有行首终局判定行。\n',
+  }))
+  assert.ok(result.warnings.map((w) => w.code).includes('readiness-unparsed'))
+})
+
 test('BUG-493：child 原文 / raw / 投影三向漂移（raw 改写 + 投影再缩写）→ not-verbatim + raw-reparse 双红', () => {
   // 真实 r1 形态：child 终文（pretty，reason=原判）→ 落盘 raw 被改写重排（reason=改写一）→
   // 投影再缩写（reason=改写二）。注意：纯重排（解析等价）是合同允许形态（normalizeVerbatim 家族），

@@ -1,12 +1,12 @@
 ---
-status: 修复就绪
+status: 修复落地
 severity: P2
 opened: 2026-12-01
 ---
 
 # BUG-497：protocol.json deviations 用闭集外自由文本（dimension/authority 各 7 项红）
 
-> 状态：修复就绪 — 机械红证在手；实例修已落地转绿；pack 面修法随 W3 拍板批｜严重级：P2
+> 状态：修复落地 — 机械红证在手；实例修已落地转绿；pack 面修法随 W3 拍板批｜严重级：P2
 > 发现于：真实 run `drt_gaming-gpu-flagship-pick`（protocol-audit RED 7 项）。
 
 **症状：** `protocol.json` 的 `deviations[]` 四条偏离记录里，`dimension` 与 `authority` 用了
@@ -70,3 +70,33 @@ deviations 示例）或技能里点明合法值。
 
 - 报告例（实例面，已满足）：同一命令复跑无 deviation-shape 项；
 - 类修面（拍板后）：新 run 的 deviations 直接落闭集值；protocol-core 用例负控在库。
+
+## 修复落地（2026-12-01）
+
+```json fix-evidence
+{
+  "changes": [
+    "_backlog/bugs/BUG-497-protocol-deviations-free-text-outside-closed-sets.md",
+    "packages/deep-research-pack/presets/lead/skills/synthesis/SKILL.md",
+    "tests/pack/contract/template-contract.spec.mjs"
+  ],
+  "red": {
+    "command": "node checks/run-gates/protocol-audit.mjs research-workspace/drt_gaming-gpu-flagship-pick",
+    "exit": 1,
+    "output": "[deviation-shape] deviations[0].dimension 必须是 method/source_scope/effort/output/gates 或其子路径；……（7 项，修复前实跑）"
+  },
+  "green": {
+    "command": "TSX_TSCONFIG_PATH=\"$(pwd -P)/packages/deep-research-pack/tsconfig.client.json\" node --import tsx/esm --test tests/pack/contract/template-contract.spec.mjs",
+    "exit": 0
+  },
+  "guard": {
+    "path": "tests/pack/contract/template-contract.spec.mjs"
+  }
+}
+```
+
+- 修法：synthesis §5④ 补两枚举闭集（dimension ∈ method/source_scope/effort/output/gates 或其子路径；
+  authority ∈ user/library/method/type_default/system/lead）+ 「点名具体 evidence 文件才能豁免阈值门」；
+  template-contract 增 BUG-497 守卫（枚举句在模型面）。
+- 修复后实跑：本场四条 deviations 收闭集 + 阈值例外点名两卡（实例修，2026-12-01）——deviation-shape
+  7 项全清，protocol-audit 仅剩已豁免 warn。

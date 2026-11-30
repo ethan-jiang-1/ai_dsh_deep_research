@@ -21,16 +21,16 @@
 | [BUG-491](BUG-491-lead-progress-broadcast-in-silent-zone.md) | 修复落地 | P2 | lead 在静默自主区向用户反复播报进度并逐回合收尾，违反本包两点交互纪律（真实 run 取证 + 红谓词升格门禁） |
 | [BUG-492](BUG-492-critic-readiness-json-invented-keys-blocks-delivery.md) | 修复落地 | P1 | critic 终局声明 readiness.json 自创 5 键，门②判 invalid 阻断本场交付 |
 | [BUG-493](BUG-493-lead-rewrites-critic-verdicts-raw-and-projection.md) | 修复落地 | P1 | lead 汇编 verdicts-r1.json 改写 critic 裁决原文（raw 重排 + 投影缩写改写） |
-| [BUG-494](BUG-494-gate-a-coverage-inline-na-cells-false-red.md) | 排查中 | P2 | 门A 覆盖表不认内联「n/a：理由」格——合规形态被误判「无法核」假红 |
-| [BUG-495](BUG-495-plan-template-remaining-work-taskid-column-contradicts-gate.md) | 排查中 | P2 | plan.md 模板「剩余工作」列名 task_id 与 plan-gate 节点 id 判据互相矛盾 |
-| [BUG-496](BUG-496-findings-template-lens-placeholder-ambiguity-invites-prose.md) | 排查中 | P2 | findings 模板 lens_gaps 占位符「topic × lens 未覆盖的 id」歧义诱导叙述串 |
-| [BUG-497](BUG-497-protocol-deviations-free-text-outside-closed-sets.md) | 排查中 | P2 | protocol.json deviations 用闭集外自由文本（dimension/authority 各 7 项红） |
+| [BUG-494](BUG-494-gate-a-coverage-inline-na-cells-false-red.md) | 修复落地 | P2 | 门A 覆盖表不认内联「n/a：理由」格——合规形态被误判「无法核」假红 |
+| [BUG-495](BUG-495-plan-template-remaining-work-taskid-column-contradicts-gate.md) | 修复落地 | P2 | plan.md 模板「剩余工作」列名 task_id 与 plan-gate 节点 id 判据互相矛盾 |
+| [BUG-496](BUG-496-findings-template-lens-placeholder-ambiguity-invites-prose.md) | 修复落地 | P2 | findings 模板 lens_gaps 占位符「topic × lens 未覆盖的 id」歧义诱导叙述串 |
+| [BUG-497](BUG-497-protocol-deviations-free-text-outside-closed-sets.md) | 修复落地 | P2 | protocol.json deviations 用闭集外自由文本（dimension/authority 各 7 项红） |
 | [BUG-498](BUG-498-d28-absolute-paths-and-invented-top-level-leads-verified.md) | 修复就绪 | P2 | D28 三违约——绝对路径进 leads/leads-verified/evidence 卡 + 白名单外新顶层件 |
-| [BUG-499](BUG-499-claim-verdict-batches-dispatched-concurrently.md) | 排查中 | P2 | claim 复核批次 r1/r2 同 step 并发派发，违反 synthesis §5 串行逐批纪律 |
-| [BUG-500](BUG-500-trajectory-smell-flags-wave-parallel-dispatch-as-violation.md) | 排查中 | P2 | run-trajectory 的 orchestration-drift 把 Wave 并行派发误报为「违反串行逐批等待约定」 |
-| [BUG-501](BUG-501-verdict-audit-readiness-warn-misdiagnoses-invalid-declaration.md) | 排查中 | P2 | verdict-audit 的 readiness-unparsed warn 把「声明件 invalid」误诊成「终局判定行不被认」 |
+| [BUG-499](BUG-499-claim-verdict-batches-dispatched-concurrently.md) | 修复落地 | P2 | claim 复核批次 r1/r2 同 step 并发派发，违反 synthesis §5 串行逐批纪律 |
+| [BUG-500](BUG-500-trajectory-smell-flags-wave-parallel-dispatch-as-violation.md) | 修复落地 | P2 | run-trajectory 的 orchestration-drift 把 Wave 并行派发误报为「违反串行逐批等待约定」 |
+| [BUG-501](BUG-501-verdict-audit-readiness-warn-misdiagnoses-invalid-declaration.md) | 修复落地 | P2 | verdict-audit 的 readiness-unparsed warn 把「声明件 invalid」误诊成「终局判定行不被认」 |
 | [BUG-502](BUG-502-evidence-excerpt-fidelity-drift-nine-mismatches.md) | 修复落地 | P2 | 证据卡摘录保真漂移——evidence-audit 报 9/699 摘录与来源不符（MAJOR 9） |
-| [BUG-503](BUG-503-reader-final-template-forward-references-vn-in-workstage.md) | 排查中 | P2 | reader-final 首段模板让 pre-拍板 工作稿前指 final/vN.md——终稿页签悬空 canonical 指针 |
+| [BUG-503](BUG-503-reader-final-template-forward-references-vn-in-workstage.md) | 修复落地 | P2 | reader-final 首段模板让 pre-拍板 工作稿前指 final/vN.md——终稿页签悬空 canonical 指针 |
 | [BUG-504](BUG-504-r2-claim-round-missing-critical-verdicts.md) | 排查中 | P1 | r2 轮 claim 复核只覆盖改稿 claim——C1/C9 两条 critical 缺最新轮裁决，verdict-audit 覆盖门红 |
 
 > 2026-12-01 审计批注：BUG-492…503 为 `drt_gaming-gpu-flagship-pick` 交付前全量体检

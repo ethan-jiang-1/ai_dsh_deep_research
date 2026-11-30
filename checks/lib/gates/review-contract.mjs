@@ -142,6 +142,8 @@ export function coverageIssues(bundleDir) {
         if (!/gap|n\/a|不适用/i.test(row.join(' '))) issues.push(`${id} 的 lens 格为空/— 但没有 gap/n-a 解释`)
         continue
       }
+      // 内联 n/a 格（带理由）：与「空格 + 行内注」同义的无卡声明——不逼人迁就判据表示法（BUG-494）。
+      if (/^(?:n\/a|不适用)/i.test(cell)) continue
       const declared = /(\d+)\s*卡/.exec(cell)?.[1]
       if (declared === undefined && !/evidence\//.test(cell)) {
         issues.push(`${id}/${scalarOf(header[i])} 的格既无「N 卡」计数也无 evidence 引用（无法核）`)

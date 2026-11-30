@@ -56,9 +56,10 @@
 
 ## 剩余工作
 
-<!-- 两列表格：未完成节点 + 状态，state 只能取四值闭集（待派发/进行中/完成/阻塞），禁止写「待 W1.1」等依赖散文
-     （依赖已记在节点表 deps 列）；owner 与 next 从节点表/deps 派生，不再手写；全部完成写 | — | 完成 |。在场时必须有本节（nodes-contract）。 -->
-| task_id | state |
+<!-- 两列表格：未完成**节点** + 状态；行值 = 节点 id（W<wave>.<index>），不是 Team task id（BUG-495）。
+     state 只能取四值闭集（待派发/进行中/完成/阻塞），禁止写「待 W1.1」等依赖散文（依赖已记在节点表 deps 列）；
+     owner 与 next 从节点表/deps 派生，不再手写；全部完成时该表只保留一行空 ID 的完成占位（行形见 research-planning §4.3）。在场时必须有本节（nodes-contract）。 -->
+| node | state |
 |---|---|
 | — | 完成 |
 

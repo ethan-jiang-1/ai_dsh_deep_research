@@ -1,12 +1,12 @@
 ---
-status: 修复就绪
+status: 修复落地
 severity: P2
 opened: 2026-12-01
 ---
 
 # BUG-496：findings 模板 lens_gaps 占位符歧义——「topic × lens 未覆盖的 id」诱导叙述串
 
-> 状态：修复就绪 — 模板占位符原文与门F 红证对齐；实例修已落地转绿；pack 面修法随 W3 拍板批｜严重级：P2
+> 状态：修复落地 — 模板占位符原文与门F 红证对齐；实例修已落地转绿；pack 面修法随 W3 拍板批｜严重级：P2
 > 发现于：真实 run `drt_gaming-gpu-flagship-pick`（门F：F1/F2 两组红）。
 
 **症状：** findings.md 的 F1/F2 块把 `lenses:` / `lens_gaps:` 写成了叙述串：
@@ -77,3 +77,33 @@ node checks/run-gates/node-gate.mjs research-workspace/drt_gaming-gpu-flagship-p
 
 - 报告例（实例面，已满足）：同一命令复跑门F = PASS；
 - 模板面（拍板后）：新模板下 findings 不再产生叙述串（纪律句 + 门F 双保险）。
+
+## 修复落地（2026-12-01）
+
+```json fix-evidence
+{
+  "changes": [
+    "_backlog/bugs/BUG-496-findings-template-lens-placeholder-ambiguity-invites-prose.md",
+    "packages/deep-research-pack/content/templates/run/findings.md",
+    "packages/deep-research-pack/presets/lead/skills/synthesis/SKILL.md",
+    "tests/pack/contract/template-contract.spec.mjs"
+  ],
+  "red": {
+    "command": "node checks/run-gates/node-gate.mjs research-workspace/drt_gaming-gpu-flagship-pick",
+    "exit": 1,
+    "output": "F F1 的 lens「T1 × practitioner（…）」不是真实 lens id；…（门F 7 条，修复前实跑）"
+  },
+  "green": {
+    "command": "TSX_TSCONFIG_PATH=\"$(pwd -P)/packages/deep-research-pack/tsconfig.client.json\" node --import tsx/esm --test tests/pack/contract/template-contract.spec.mjs",
+    "exit": 0
+  },
+  "guard": {
+    "path": "tests/pack/contract/template-contract.spec.mjs"
+  }
+}
+```
+
+- 修法：模板占位符改 `<lens id，取自 topics.md 该 topic 的 lenses；空集写 无>`；synthesis §1 行式补
+  「两字段值域 = topics.lenses 闭集，说明进备注」；template-contract 增 BUG-496 守卫（占位符 + 值域句）。
+- 修复后实跑：本场 17 个 finding 的 lens_gaps 全部对齐门算差集（2026-12-01 实例修），门F PASS；
+  模板/技能面由守卫钉住。

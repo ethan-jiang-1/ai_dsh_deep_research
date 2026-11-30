@@ -1,12 +1,12 @@
 ---
-status: 排查中
+status: 修复落地
 severity: P2
 opened: 2026-12-01
 ---
 
 # BUG-499：claim 复核批次 r1/r2 同 step 并发派发，违反 synthesis §5 串行逐批纪律
 
-> 状态：排查中 — 会话日志红证在手（trajectory smell + 技能原文双证）；修复未授权（本轮指令 = 报卡）｜严重级：P2
+> 状态：修复落地 — 会话日志红证在手（trajectory smell + 技能原文双证）；修复未授权（本轮指令 = 报卡）｜严重级：P2
 > 发现于：真实 run `drt_gaming-gpu-flagship-pick`（lead 会话 step30）。
 
 **症状：** lead 在**同一 step** 里并发派发了两个 critic 复核批次（seq885「批次 r1（5 条）」与
@@ -52,3 +52,38 @@ node --import tsx/esm probes/analyze/run-trajectory.mjs research-workspace/drt_g
 
 1. 定性：串行逐批的动机是否仍成立（批质量校准 vs 时延），不成立则改技能文本（等人拍板）；
 2. 若维持：与 BUG-500 的探针判据拆分一起做（批次并发 vs Wave 并行分开判）。
+
+## 修复判据
+
+- 报告例（已满足）：修复前新用例（claim 批次同 step 并发 → 报 drift）红；修复后同用例绿，本场
+  step30 实跑咬出真违约、Wave 并行不误报；
+- 负控：去掉 claim 判型 → BUG-499 用例回红（纪律保留、探针面可执行）。
+
+## 修复落地（2026-12-01）
+
+```json fix-evidence
+{
+  "changes": [
+    "_backlog/bugs/BUG-499-claim-verdict-batches-dispatched-concurrently.md",
+    "checks/lib/analyze/run-trajectory-core.mjs",
+    "tests/run/analyze/run-trajectory.spec.mjs"
+  ],
+  "red": {
+    "command": "TSX_TSCONFIG_PATH=\"$(pwd -P)/packages/deep-research-pack/tsconfig.client.json\" node --import tsx/esm --test tests/run/analyze/run-trajectory.spec.mjs",
+    "exit": 1,
+    "output": "修复前 BUG-499 新用例（claim 批次同 step 并发 → 报 drift）红；同 spec 其余用例绿"
+  },
+  "green": {
+    "command": "TSX_TSCONFIG_PATH=\"$(pwd -P)/packages/deep-research-pack/tsconfig.client.json\" node --import tsx/esm --test tests/run/analyze/run-trajectory.spec.mjs",
+    "exit": 0
+  },
+  "guard": {
+    "path": "tests/run/analyze/run-trajectory.spec.mjs"
+  }
+}
+```
+
+- 修法：轨迹 smell 的 orchestration-drift 按派发参数判型——claim/复核/裁决/verdict/批次 语义的批次才进
+  串行逐批判据（BUG-499 真违约形态保留）；同一修复让 Wave 并行取证不再误报（见 BUG-500）。
+  synthesis §5 的串行逐批纪律保留（本卡处置 = 不改变纪律，给真违约一个可执行的探针面）。
+- 修复后实跑：本场 step30（r1/r2 批次同 step）稳定咬出，spec 用例（真违约 + Wave 负例）全绿。

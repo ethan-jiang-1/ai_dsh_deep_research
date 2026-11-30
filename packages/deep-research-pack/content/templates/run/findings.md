@@ -6,6 +6,6 @@
 
 - 支撑证据: evidence/<file>.md（, evidence/<file>.md）
 - lenses: [<id>, …]
-- lens_gaps: [<topic × lens 未覆盖的 id，或 无>]
+- lens_gaps: [<lens id，取自 topics.md 该 topic 的 lenses；空集写 无>]
 - gap: supported | needs_search | contradicted | insufficient
 - 备注: <交叉验证情况 / 反例情况 / 矛盾呈现>

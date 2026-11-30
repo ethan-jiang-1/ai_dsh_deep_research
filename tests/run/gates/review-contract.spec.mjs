@@ -24,6 +24,18 @@ test('合法覆盖表：每 topic 行 + evidence 引用匹配 lens + — 有 gap
   try { assert.deepEqual(coverageIssues(dir), []) } finally { rmSync(dir, { recursive: true, force: true }) }
 })
 
+// 负例留证 2026-12-01：BUG-494——真实 run 把「本 topic 未选该 lens」写成内联格 `n/a：<理由>`
+// （带理由、非静默），旧判据只认「空格 + 行内注」，合规形态被误判「无法核」。红配方：删掉
+// /^(?:n\/a|不适用)/ 放行分支 → 本例红。
+test('BUG-494：内联「n/a：理由」格是合法无卡形态 → 不判无法核', () => {
+  const dir = fixture()
+  try {
+    writeFileSync(join(dir, 'review.md'), '# Review\n\n## 覆盖表（topic × lens）\n\n| topic | official | academic |\n|---|---|---|\n| T1 | n/a：T1 lenses=[official]，已覆盖 | n/a：本 run 未选 academic |\n\n## readiness\n\nPASS\n')
+    const issues = coverageIssues(dir)
+    assert.deepEqual(issues.filter((i) => i.includes('无法核')), [], JSON.stringify(issues))
+  } finally { rmSync(dir, { recursive: true, force: true }) }
+})
+
 test('缺表 / 假引用 / lens 不匹配 / 空—格无解释 → 红（BUG-254）', () => {
   const dir = fixture()
   try {

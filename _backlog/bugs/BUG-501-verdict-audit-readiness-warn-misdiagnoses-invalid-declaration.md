@@ -1,12 +1,12 @@
 ---
-status: 排查中
+status: 修复落地
 severity: P2
 opened: 2026-12-01
 ---
 
 # BUG-501：verdict-audit 的 readiness-unparsed warn 把「声明件 invalid」误诊成「终局判定行不被认」
 
-> 状态：排查中 — 误诊机制已定位（readinessPass=false 吞掉两态区别）；修复未授权（本轮指令 = 报卡）｜严重级：P2
+> 状态：修复落地 — 误诊机制已定位（readinessPass=false 吞掉两态区别）；修复未授权（本轮指令 = 报卡）｜严重级：P2
 > 发现于：真实 run `drt_gaming-gpu-flagship-pick`（readiness.json 带未知键时跑 verdict-audit）。
 
 **症状：** 本场 readiness.json 因未知键被判 invalid（根因见 BUG-492）。verdict-audit 随之打出：
@@ -60,3 +60,37 @@ const passClaimed = readinessPass !== null ? readinessPass === true : readinessO
 
 1. 修法：readinessOfBundle 的 source 随行；warn 按 source 分流（invalid → 指向声明件）；
 2. 修复判据：本场景 warn 文案指向 readiness.json（与 BUG-492 修复合流）；判据核负例同 diff。
+
+## 修复判据
+
+- 报告例（已满足）：声明 invalid（readinessPass=false）但终局行可读 → 不再打 readiness-unparsed；
+  终局行确实读不出 → 仍打（spec 两例 + 42/42 绿）；本场 warn 消失；
+- 负控：删 terminalReadable 判据 → 误诊例回红。
+
+## 修复落地（2026-12-01）
+
+```json fix-evidence
+{
+  "changes": [
+    "_backlog/bugs/BUG-501-verdict-audit-readiness-warn-misdiagnoses-invalid-declaration.md",
+    "checks/lib/gates/verdict-audit-core.mjs",
+    "tests/run/gates/verdict-audit.spec.mjs"
+  ],
+  "red": {
+    "command": "node checks/run-gates/verdict-audit.mjs research-workspace/drt_gaming-gpu-flagship-pick",
+    "exit": 1,
+    "output": "warn [readiness-unparsed] review.md 出现 readiness…PASS，但不是门禁认的终局判定行——而 terminalVerdictLine 实测识别该行（误诊实跑）"
+  },
+  "green": {
+    "command": "TSX_TSCONFIG_PATH=\"$(pwd -P)/packages/deep-research-pack/tsconfig.client.json\" node --import tsx esm --test tests/run/gates/verdict-audit.spec.mjs",
+    "exit": 0
+  },
+  "guard": {
+    "path": "tests/run/gates/verdict-audit.spec.mjs"
+  }
+}
+```
+
+- 修法：warn 条件加 `terminalReadable`（终局判定行可读时不 warn）——声明件 invalid 的错归 node-gate 门②，
+  不再引向判定行写法；spec 增 BUG-501 误诊例 + 负控（判定行确实读不出 → 仍 warn）。
+- 修复后实跑：verdict-audit.spec 42/42 绿；本场 warn 消失（readiness 声明件已由 BUG-492 实例修转正）。
