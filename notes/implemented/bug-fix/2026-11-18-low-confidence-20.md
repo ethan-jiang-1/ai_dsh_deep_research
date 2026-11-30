@@ -76,6 +76,8 @@ Status: implemented
 > 续 [model-visible-semantics](./2026-11-18-model-visible-semantics.md) 的字段消费者；
 > 上一批的决定仍现行，本批把“消费者存在但只做浅检”的剩余补齐。
 
+- Owner: [findings-core.mjs](../../../checks/lib/gates/findings-core.mjs) — Owns the findings block parse and gates F/T judgments.
+
 ## Consequences
 
 - **所得**：20 个「只做浅检」的字段 / 值域 / 外键补成真判据——findings 一律块级、topics 校验主键 / 图 / 数量 / 闭集、plan 独立门（硬结构红 + 软提示只进 detail）、run.md phase 矩阵四类矛盾红。

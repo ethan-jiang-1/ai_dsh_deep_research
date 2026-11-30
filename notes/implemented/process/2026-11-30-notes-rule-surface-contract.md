@@ -1,6 +1,6 @@
 # Agent Note: Note = 规则 + 表面 + 时间戳证据——四存储分工与执行等级
 
-Status: proposed
+Status: implemented
 
 ## Problem
 
@@ -8,7 +8,7 @@ Status: proposed
 
 根因是同一篇 Note 同时承担「现状文档、交付报告、决策记忆」三份工，而本仓上线物是 prompt + 组合：72 篇活跃 Note 提到 preset，多数决定的落点是 persona / skill / 手册 / 行配置，这些事实没有符号可检，snapshot 只证明「文本变了」、不证明「Note 里那句还成立」。把三种工拆给三个存储、并把现状事实赶回 `docs/`，是同时降低漂移、收件波动与噪声的唯一结构解。
 
-## Proposal
+## Decision
 
 ### 1. 四存储，各管一根轴
 
@@ -55,7 +55,7 @@ Status: proposed
 
 ### 5. owner 边
 
-`note-owner` 已上线：每篇 `implemented` Note 必须有现行 owner 出链（`docs/decisions|contracts|guides|testing|policy|architecture`、`tests/`、`checks/`、根 `AGENTS.md`）或任何 live `.md` 入链；Note→Note 不计。阶段一抓「零承接边」（13 篇，已清零）；阶段二在 C5 归档体检后收紧为「现行 owner」（当前残余 38 篇只有卡/Note 入链）。
+`note-owner` 每篇 `implemented` Note 必须有现行 owner 出链（`docs/decisions|contracts|guides|testing|policy|architecture`、`tests/`、`checks/`、根 `AGENTS.md`）或现行面入链；卡/Note-only 入链不计。阶段一清零 13 篇零承接边；阶段二由 C6 补 36 篇现行 owner 后切到「现行 owner」口径，138/138 绿。
 
 ### 6. 忘记仍是判据 + 小动作 + 封印
 
@@ -70,20 +70,14 @@ Status: proposed
 - **按年龄/字数批量归档**：上游明文排除，本仓 2026-10-08 体检已证判断不稳；年龄只会更糟。
 - **把 `doc-paths` 直接扩到 notes**：Note 内路径有仓根 / 包根 / vendor 三种参照系，假红会淹掉真红；先统一链接口径，散文路径按 write-time 触达收敛。
 
-## Acceptance criteria
+## Consequences
 
-1. `notes/implemented/` 零 `> 历史注记` banner；`note-format` 有对应红案例（已达成）。
-2. 收件三问只住 `notes/README`，`issue-to-note`、`dev-loop`、review skill、`_backlog/README` 全部指回（已达成）。
-3. `note-owner` 上线；13 篇零承接边清零；`gates.e2e --gate=note-owner` 绿（已达成）。
-4. 5 篇模型可见面 Note 指名可解析 oracle，并记录是否加门禁（C4）。
-5. C5 批报告与 `git diff --name-status` 对账；零未登记 live→archived 链接；封印重录。
-6. 阶段二收紧：C5 后 38 篇卡/Note-only 件逐篇补现行 owner 或归档，`note-owner` 切到「现行 owner」口径。
-7. 无新增上游格式差异；若有，登记在 `notes/README` 的差异表。
+- **所得**：第三态 banner 0；收件三问单点化（`notes/README` + `issue-to-note` + `dev-loop` + review skill）；`note-owner` 阶段一 13 篇零承接边清零、阶段二 36 篇补现行 owner 后 138/138；5 篇模型可见面 Note 各指一个 oracle；C5 归档 8 篇 + 58 条历史指针 + 153 篇封印；计划卡与 C6 收口。
+- **代价**：36 篇 owner 链接靠 6 个分类代理 + 逐条路径校验，仍可能有「选了一个相关但不够精确的 owner」；C5 只批量处理 8 篇，74 篇候选中其余仍靠逐篇判断——genre 指标会高估噪声（observation 5 篇即反例）。
+- **残余（软判断，不假装机检）**：G2（无质量门禁）与 G4（归档判断只有入链可见性）仍在；oracle 门禁未加（`md-links` 只证可解析，模型可见分类器不稳）；`docs/evaluation.md` 保留 2 处历史/退役清单提及，不冒充现行引用。
+- **不改上游**：Note 骨架与三生命周期未动；新增约束都在门禁边界与宪章句，不制造第三套写法。
+- **验收对照**：七条验收全部达成（阶段二 36 篇；`note-owner` 现行 owner 口径 138/138 绿；C5 报告与 diff 对账；无新增格式差异）。
 
-## Risks
+## Related
 
-- **判断仍是软的**：G2（无质量门禁）与 G4（归档判断只有入链可见性）不会消失；本提案只把可机械的边补齐，不假装质量可机检。
-- **owner 边假信心**：门禁只证「有承接边且可解析」，不证「承接得对」；review 抽样复核语义，阶段二收紧前 38 篇是已知缺口。
-- **oracle 覆盖不足**：5 篇试点可能指不出稳定 oracle；指不出就如实记「无稳定 oracle」，不加空链接。
-- **迁移成本**：阶段二要逐篇读 38 篇 + C5 的文体型候选；一次做完会拖慢，按 C5 报告分批。
-- **上游对齐**：本提案不改 Note 骨架与三生命周期；新增约束都在门禁边界与宪章句，不制造第三套写法。
+- 承接面 = [c-notes.mjs](../../../checks/verify/gates/c-notes.mjs)（`note-format` / `note-owner`）；收件 owner = [notes/README](../../README.md#何时写一篇)。

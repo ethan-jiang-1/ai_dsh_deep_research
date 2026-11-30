@@ -125,3 +125,7 @@ BUG-040 后不再有第二份 mirror）。
 - **代价：判定仍只有 PASS/FAIL 两态，`null` 单独存在**——不把 `null` 一律当 FAIL；所得是交付门不会误红尚未审查的场次，量具保持三态诚实读数。
 - **代价：只放宽「读得出」不放宽「放得过」**——`fetchedOk` / 门A 等下游档位不受影响，node-gate 只额外保留附条件语义并单独提取 WARN；所得是附条件裁决权仍不在机械门禁手里。
 - **残余风险：手册的括号形态与审查轮次记账都不改**——改手册一字就要真模型重录四个 snapshot，改契约迁就实现是本末倒置；读取方分辨判定与引用，代价是要持续维护装饰形状的负例（表格单元、行内提及、长前缀历史标题都不夺权）。
+
+## Related
+
+- Owner: [review-readiness.spec.mjs](../../../tests/run/gates/review-readiness.spec.mjs) — Owns the review.md terminal readiness contract.

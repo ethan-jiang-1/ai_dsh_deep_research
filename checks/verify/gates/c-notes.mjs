@@ -110,10 +110,9 @@ export function runC() {
   }
 }
 
-// ── note-owner（每篇 implemented Note 必须有一条可解析的承接边——2026-11-30 C3）──
-// 判据 = 「出链」或「入链」任一：出链指向 docs/decisions|contracts|guides|testing|policy|architecture、
-// tests/、checks/、根 AGENTS.md；入链来自任何 live .md（notes/ 与冻结样本除外）。Note→Note 不计。
-// 阶段一（本卡）= 抓「零承接边」；「只有卡/Note 入链、无现行 owner」的 38 篇列 C3 残余，C5 后收紧。
+// ── note-owner（每篇 implemented Note 必须有一条可解析的承接边——2026-11-30 C3/C6）──
+// 阶段二（C6，2026-11-30）：判据 = 「出链」或「现行面入链」任一：出链指向 docs/decisions|contracts|guides|testing|policy|architecture、
+// tests/、checks/、根 AGENTS.md；入链来自同一批现行面。Note→Note 与卡/Note-only 入链不计（互链不能自证有主）。
 // 只证「有承接边且可解析」，不证「承接得对」——后者归 review 抽样。
 {
   const gate = 'note-owner';
@@ -133,8 +132,8 @@ export function runC() {
   const live = trackedFiles({
     gate,
     glob: '*.md',
-    exclude: (f) => f.startsWith('vendor/') || f.startsWith('notes/') || f.startsWith('snapshots/replay/') || f.startsWith('tests/fixtures/'),
-    emptyMsg: '防空语料：未扫到任何 live .md',
+    exclude: (f) => !(f === 'AGENTS.md' || f.startsWith('docs/') || f.startsWith('tests/') || f.startsWith('checks/')),
+    emptyMsg: '防空语料：未扫到任何现行面 .md',
   });
   if (live) {
     const activeSet = new Set(active.map((item) => item.rel));
@@ -143,9 +142,9 @@ export function runC() {
     }
     const missing = active.filter((item) => !owned.has(item.rel));
     for (const item of missing) {
-      fail(gate, `${item.rel}: 无承接边——正文没有指向现行 owner 的链接，也没有任何 live .md 链回它；补 owner 或归档`);
+      fail(gate, `${item.rel}: 无现行 owner 承接边——正文没有指向 docs/contracts|guides|testing|decisions、tests/、checks/ 的链接，也没有现行面链回它；补 owner 或归档`);
     }
-    if (missing.length === 0) note(gate, `${active.length} 篇活跃 Note 均有承接边（现行 owner 出链或 live 入链）`);
+    if (missing.length === 0) note(gate, `${active.length} 篇活跃 Note 均有现行 owner 承接边（出链或现行面入链）`);
   }
 }
 

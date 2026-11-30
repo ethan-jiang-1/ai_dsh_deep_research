@@ -59,6 +59,8 @@ Status: implemented
 > [tests/checks owner 镜像](./2026-11-18-tests-checks-owner-mirror.md) 取代（改为 `tests/checks/<owner>/`）；
 > 本页其余决定仍有效。
 
+- Owner: [test-owner-mirror.test.mjs](../../../tests/checks/shared/test-owner-mirror.test.mjs) — Enforces the owner-axis mirror and no flat specs.
+
 ## Consequences
 
 - **代价 = 166 文件的一次大搬家**：86 个 lib 模块 + 77 个 run spec + 1 个 helper + 2 个 `.cjs`，442 条 import 重写、cockpit 97 条、登记簿 206 条，`guard-ledger` 19 + 10 条路径与 asset-ledger 212 条重生成。

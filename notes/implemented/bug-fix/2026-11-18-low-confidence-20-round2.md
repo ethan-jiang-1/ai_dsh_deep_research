@@ -70,6 +70,8 @@ Status: implemented
 > 续 [low-confidence-20](./2026-11-18-low-confidence-20.md) 的 plan/覆盖/缓存面；
 > 前批决定仍现行。
 
+- Owner: [plan-gate.mjs](../../../checks/lib/gates/plan-gate.mjs) — Owns the strict plan execution-graph gate.
+
 ## Consequences
 
 - **代价：plan 门按「在场即声明」从严**——`图版本：vN` 必填、active 节点五字段必填、`task_id` 重复红、Wave 层节点 `task_id=plan-only`、`## 剩余工作` 必须有条目；所得是执行图正本真正在盘上，plan 模板与门同正本。

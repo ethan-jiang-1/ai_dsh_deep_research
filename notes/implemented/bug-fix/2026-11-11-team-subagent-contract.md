@@ -77,3 +77,7 @@ notice 到达（[issue 证据](../../../_backlog/_archived/settled_issues/2026-1
 - **文本合同买到，机械闸缺席**：行为探针证明合同挡得住自然任务（critic 零工具调用、明确援引 HITL 纪律），代价是用户显式指令可以覆盖合同，要拦只能加 run 级审计扫描 `TEAM_MEMBER_NOT_FOUND`。
 - **8 槽公式扩到全 run 买到，口径收紧**：teammate + 所有 subagent worker + executor + workflow child ≤ 8，代价是原先「有脚本层时」的宽松口径不再可用。
 - **回放证据不全的代价**：C2/C3 因客户端右栏控件不可见而红是 UI 夹具问题、非本合同（见「残余风险」第二条），状态页签的活体证据归 `client-load.entry`，后续 UI 轮次应更新快照配方。
+
+## Related
+
+- Owner: [presets.spec.mjs](../../../tests/pack/scripts/presets.spec.mjs) — Enforces the Team subagent one-shot contract and 8-slot budget.

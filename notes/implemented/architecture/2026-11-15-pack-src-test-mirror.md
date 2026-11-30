@@ -59,3 +59,7 @@ Status: implemented
 - **所得 = 落点从路径可推导**：`src/lib/<domain>/x.ts` 与 `tests/cockpit/lib/<domain>/x.spec.mjs` 同相对路径，跨切住 `tests/cockpit/shared/`，无主语产品合同住 `tests/pack/contract/`，pack 脚本住 `tests/pack/scripts/`。
 - **代价 = 命名要先排撞义**：`events`（不用 `journal`）、`workspace`、`shared` 三个词是被撞义排查后选定的，`presentation`/`surface`/`ui`/`view` 与改 client 页签名两个方向被放弃。
 - **残余不在此复述**：`shared/` 4 件与 2 处跨根例外（例外超过 5 条或 `shared` 超过 6 件时重估）、`faces.json` 按 basename 对账依赖「`src/lib` 内 basename 全局唯一」、`tests/pack/contract/` 仍可 import 源码——见 §残余风险。
+
+## Related
+
+- Owner: [pack-mirror.test.mjs](../../../tests/checks/shared/pack-mirror.test.mjs) — Pins src/lib to tests mirror and the domain closed set.

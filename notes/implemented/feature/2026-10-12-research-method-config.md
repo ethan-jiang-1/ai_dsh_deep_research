@@ -92,3 +92,5 @@ review）；长期卡记为最小形态已实施、Settings 路径保持活跃�
 [计划确认闸门 Note](./2026-10-07-plan-review-gate.md)——HITL1 两段卡结构与豁免规则由其拥有，
 [HITL1 业务决策简报 Note](../../archived/feature/2026-10-11-hitl1-business-brief.md) 拥有第四问触发机制；本篇只记
 「方法」这一新增维度的决定理由。
+
+- Owner: [methodology-mapping.md](../../../docs/contracts/methodology-mapping.md) — HITL1 row: method is a research-design field, not a fourth question.

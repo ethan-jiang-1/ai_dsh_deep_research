@@ -89,3 +89,5 @@ Status: implemented
 ## Related
 
 > 部分取代 [runtime-deps-install-boundary](./2026-11-17-runtime-deps-install-boundary.md) 的干净室解析基、pack-deps 反向/动态面、发布 manifest 字段；该批的其余决定仍现行。
+
+- Owner: [profile-guard.mjs](../../../checks/lib/channel/profile-guard.mjs) — Owns the non-default-profile direct-start guard.

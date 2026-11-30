@@ -114,6 +114,8 @@ DSH 原生 Teams 通道**，而非搜索或学术工具面——那些已被重�
 
 <!-- agent-note-format: alternatives-not-recorded (pre-format Agent Note) -->
 
+- Owner: [methodology-mapping.md](../../../docs/contracts/methodology-mapping.md) — No-invention principle and single self-built residue constrain the pack.
+
 ## Consequences
 
 - **所得**：定位从印象变成有账可查的判断——知识研究类 456+ 插件、8 个直接竞品逐项对比后，确认差异化在「多角色分工 + 证据机械审计 + DSH 原生 Teams 通道」，而非搜索或学术工具面。

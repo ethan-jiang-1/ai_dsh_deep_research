@@ -84,3 +84,7 @@ Status: implemented
 - **所得 = 发布面收窄且有可达闭包证明**：tarball 条目 186 → 82、`lib/types/**/*.d.ts` 111 → 7，7 个 `exports.types` 入口的 `.d.ts` 无相对 import。
 - **代价 = 真产物扫描只能住 smoke 道**：规则住纯函数、keyless 测试扫 `src/**`，真 tarball 清单与构建产物文本由 `pack.e2e` 在夜间档跑（layering 禁回归层子进程）。
 - **残余不在此复述**：nightly 侧未真跑、歧义根的直接文件边界会误报、只扫文本扩展名、source map 不进包、L1 真挂载与 L4 未跑且快照 B 未重录——见 §残余风险。
+
+## Related
+
+- Owner: [shipped-surface.mjs](../../../checks/lib/repo/shipped-surface.mjs) — Single canonical module for release-surface predicates.

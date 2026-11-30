@@ -105,3 +105,7 @@ closed set 的证明范围：后缀不决定凭据档位；凭据字符串名单
   结构改动）；entry-chain 探针（未动 docs/AGENTS.md，按节奏不跑）；L4-lite（无模型可见文本
   改动）。
 - 语料消化输入 = `/Users/bowhead/deepseek-harness/_digested/test-strategy/`（11 篇全文）。
+
+## Related
+
+- Owner: [smoke-contract.test.mjs](../../../tests/checks/shared/smoke-contract.test.mjs) — Pins the real-model tier as a closed set.

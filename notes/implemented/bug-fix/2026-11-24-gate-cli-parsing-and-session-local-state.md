@@ -96,6 +96,8 @@ Status: implemented
 > 本 Note 记决定理由、输掉的方案、实际验证与未证边界。
 > 前置批 = [2026-11-23 读失败与异步收尾](./2026-11-23-observation-read-failure-and-async-closeout.md)。
 
+- Owner: [gate-cli-args.spec.mjs](../../../tests/run/gates/gate-cli-args.spec.mjs) — Constrains gate shells to cliArgsOf positional/value-flag separation.
+
 ## Consequences
 
 - **代价 = 三个门禁壳统一接入 `cliArgsOf`**：`--sessions` 消费下一个 token 作值，缺值/被下一选项顶掉 = 结构化错误、壳 exit 2；换来的是不再有「缺值退回默认 sessions 根」这类悄悄审错 home 的假 PASS。

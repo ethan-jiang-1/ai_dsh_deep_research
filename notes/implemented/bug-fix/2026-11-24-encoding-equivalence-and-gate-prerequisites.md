@@ -94,6 +94,8 @@ Status: implemented
 > 本 Note 记决定理由、输掉的方案、实际验证与未证边界。
 > 前置批 = [2026-11-24 门禁 CLI 解析与会话本地瞬态](./2026-11-24-gate-cli-parsing-and-session-local-state.md)。
 
+- Owner: [text-encoding-equivalence.spec.mjs](../../../tests/run/gates/text-encoding-equivalence.spec.mjs) — LF/CRLF/BOM matrix constrains every parser to linesOf/stripBom.
+
 ## Consequences
 
 - **所得**：行切分只有一个正本（`stripBom` + `linesOf`：先剥 BOM，再按 `\r\n|\r|\n` 切、行内不留 `\r`），所有吃 run 工件的逐行解析器改用它，CRLF / BOM 的等价书写与 LF 同判。

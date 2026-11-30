@@ -61,6 +61,8 @@ Status: implemented
 
 > 2026-11-14 的散文 `改动/红证/绿证` 契约已由结构化 `json fix-evidence` 取代（现行 = [bugs/README §修复落地](../../../_backlog/bugs/README.md)；决定 = [issue 2026-11-14-verification-oracle](../../../_backlog/_archived/settled_issues/2026-11-14-verification-oracle.md)）；本页保留当时的判据形状与理由。
 
+- Owner: [staged-change-pairing.mjs](../../../checks/lib/repo/staged-change-pairing.mjs) — Fix-card rule: declared change plus red/green evidence in the same staging set.
+
 ## Consequences
 
 - **代价：每次修复都要留下可重放的红证与绿证。** 卡内必须写 `改动`（至少一个仓内路径）、`红证`（命令 + 实跑失败片段）、`绿证`（命令 + 实跑通过片段），红证还须可重放（`node --test` / `pnpm verify` / `gates.e2e`）或改动含测试/门禁资产；只翻状态、只移动卡 = 假修。

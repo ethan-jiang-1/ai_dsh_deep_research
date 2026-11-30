@@ -54,3 +54,7 @@ macOS；Node 22.23.1；pnpm 11.7.0；Playwright 浏览器来自本仓 devDepende
 - **代价 = 首次扫描会把存量一次红出来**：`cjk-source` 首跑即红出 client 组件与宿主文件的中文字面量，
   必须按模型面/数据面/格式面逐文件登记理由；换来的是口径可判——注释不算、`console.*` 参数不算、
   孤立数据键用同行 `i18n-ignore:` 标注，自检对合成源码两向断言（JSX 文本/字符串字面量红、豁免生效）。
+
+## Related
+
+- Owner: [client-ui.md](../../../docs/contracts/client-ui.md) — Owns the day-one bilingual clause and the cockpit i18n guards.

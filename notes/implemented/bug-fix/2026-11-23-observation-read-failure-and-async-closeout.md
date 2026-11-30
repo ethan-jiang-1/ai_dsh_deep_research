@@ -133,6 +133,8 @@ Status: implemented
 > 前置批 = [观察面残余](./2026-11-23-observation-residuals.md) 与
 > [内容实质](./2026-11-23-observation-substance.md)。
 
+- Owner: [tabs-fault-matrix.spec.mjs](../../../tests/cockpit/client/tabs-fault-matrix.spec.mjs) — Pins the fault matrix for unreadable artifacts and explicit failure/retry.
+
 ## Consequences
 
 - **代价 = 读策略按工件语义分档**：canonical 工件读到 `eof`，`plan.md` / `plan/vN.md` 仍 800 行，其余 40 行；换来的是不再「默认 40 行」一刀切把合法长工件变成读失败，到 eof 的翻页仍有 64 页上限与 `truncated` 负控。

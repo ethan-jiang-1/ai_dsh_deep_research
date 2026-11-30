@@ -93,3 +93,5 @@ quick_factual 场景 HITL1 维持单段（豁免语义在 persona/skill/手册�
 出处 = 推敲卡 [2026-10-07-plan-review-gate](../../../_backlog/_archived/settled_issues/2026-10-07-plan-review-gate.md)
 （借鉴 ai_deerflow_dr_v3 已落地机制——对标 Gemini Deep Research 的跑前计划确认，双 change
 真梯验证在案；2026-10-07 用户点名「推进落地」提前激活毕业门触发②，判断材料全文住卡）。
+
+- Owner: [presets.spec.mjs](../../../tests/pack/scripts/presets.spec.mjs) — Pins the HITL1 two-segment card across persona, skill, manual and template.

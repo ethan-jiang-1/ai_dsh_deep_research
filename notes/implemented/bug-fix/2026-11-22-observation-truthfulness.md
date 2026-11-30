@@ -95,6 +95,8 @@ Status: implemented
 > 批索引与决定账 = [修复程序卡](../../../_backlog/_archived/settled_issues/2026-11-22-observation-truthfulness-program.md)。
 > 本 Note 只记决定理由、输掉的方案、实际验证与未证边界；逐卡证据在卡内 `json fix-evidence`。
 
+- Owner: [cockpit-truth-matrix.spec.mjs](../../../tests/cockpit/client/cockpit-truth-matrix.spec.mjs) — Pins S1-S5: three-state read failures, address-pinned final, delivered x review-FAIL.
+
 ## Consequences
 
 - **代价 = 读态从二值变三态并贯穿三个数据面**：`SourceRead = ok | absent | unreadable`、`StatusReads` 同时携带 bundle / review / evidence、`RunStep.state` 增 `unknown`；换来的是失败态与空态分开，读失败显示失败 + 重试而不是「证据 0 份」。

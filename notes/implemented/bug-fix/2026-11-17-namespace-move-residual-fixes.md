@@ -87,3 +87,7 @@ Status: implemented
 - **代价 = CI 频率拆两档**：11 条原 `ci` 冒烟改 `nightly`、`cli-exit` 进 nightly，`smoke-registry` 要对两份工作流分别断言，`smoke-cost-budget` 同时管 required / required slow / nightly / slow 总数四档。
 - **所得 = 判据面与承诺面对齐**：退役根只有尾斜杠裸目录名与 vendor/包内 shorthand 放行（不再有「同句讨论退役即放行」的自我豁免），计数名词闭集入表，退出码由 `EXIT` / `usageError` / `verdictOf` 唯一出口。
 - **残余不在此复述**：nightly 侧未真跑、非 shell 围栏与无扩展名散文路径不判存在性、`--require=` 只在命令上下文抓、required 档当前为 0——见 §残余风险。
+
+## Related
+
+- Owner: [doc-surface.mjs](../../../checks/lib/repo/doc-surface.mjs) — Single source for the live-doc surface shape ledger.

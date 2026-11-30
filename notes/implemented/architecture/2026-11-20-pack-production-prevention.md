@@ -46,6 +46,8 @@ plan 的节点表被解释两遍：`plan-gate` 按 raw 表格二次查 budget/ta
 
 问题卡 = [Pack 生产源头预防](../../../_backlog/_archived/settled_issues/2026-11-20-pack-production-prevention.md)（D 切片；P 生产强制转「以后做」）。本 Note 只记已交付的 D 决定与证据。
 
+- Owner: [plan-gate.mjs](../../../checks/lib/gates/plan-gate.mjs) — Gate P reads only plan-index decoded node.cells and owns its verdict.
+
 ## Consequences
 
 - **代价 = 观察面不新增 run 全局阻断**：invalid 表只输出带行列定位的 `table-invalid` 提示，驾驶舱继续显示 Team 任务回退；换来的是硬门（`plan-gate`）能按同一 `node.cells` 自己判 RED/PASS/N/A，不必与观察面共享 verdict。

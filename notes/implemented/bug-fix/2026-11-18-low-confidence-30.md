@@ -70,6 +70,8 @@ Status: implemented
 - 本篇第 8 项的启动互斥实现被[预防性质量首批](../process/2026-11-20-preventive-quality-pilot.md)部分取代；当前启动所有权与生命周期看新篇，本篇其余决定仍按原记录。
 - 续 [low-confidence-20-round2](./2026-11-18-low-confidence-20-round2.md)；前批决定仍现行，本批把「实机才发虚」的剩余收紧。
 
+- Owner: [plan-gate.mjs](../../../checks/lib/gates/plan-gate.mjs) — Owns the plan required fields, remaining-work and snapshot checks.
+
 ## Consequences
 
 - **代价 = 十一条收紧各自都要一条红证回放**：plan 300–306、307 缺库、308 MCP 身份、309/310 锁、311 A/B 分档、312 critical 作用域、313 噪声计数、314 nightly 13>12、315–317 固定端口静态契约、318 symlink 指纹、319 原子写残留，每条都要先红一次再还原；换来的是「实机才发虚」的位置不再靠现场巧合暴露。

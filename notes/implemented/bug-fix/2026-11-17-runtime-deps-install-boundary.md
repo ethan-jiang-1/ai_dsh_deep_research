@@ -93,3 +93,5 @@ Status: implemented
 ## Related
 
 > 安装边界；干净室解析基/pack-deps 反向与动态面/manifest scripts 由 [move-residuals-ii](./2026-11-18-move-residuals-ii.md) 增补，其余决定仍现行。
+
+- Owner: [pack-deps.mjs](../../../checks/lib/repo/pack-deps.mjs) — Owns the shipped dependency closure and engines.dsh contract.

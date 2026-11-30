@@ -100,3 +100,7 @@ R6/R9 的构建面（不在批 E 范围）。
 - **所得**：`--jobs` 走 `parseJobsArg`（非法值 exit 2 并点名原值），`boundedMap` 在起 worker 前拒绝非法 limit，失败聚合只收字符串——假失败与假绿的两个来源同时被掐掉。
 - **代价**：多出两个共享守卫（`smoke-child-paths`、`test-placement`）与 8 张卡各自的 `fix-evidence`；共享守卫不替代单卡证据，红证仍要逐卡留。
 - **残余风险**（正本仍住 `## 残余风险`）：`smoke-child-paths` 只认 `join(ROOT, <全字面量>)`，模板字符串 / 变量段不在车道内；`test-placement` 的已知闭集是手写常量，新增 client 子目录 / domain / surface 须同 diff 更新（未知落点会红，不会静默放行）。
+
+## Related
+
+- Owner: [test-placement.mjs](../../../checks/lib/repo/test-placement.mjs) — Owns the tests placement closed-set rule.

@@ -55,3 +55,7 @@ Status: implemented
 - **代价 = 真进程验收要单独跑**：启动验收是影响触发的 dev-only，不进默认回归或 nightly，保留唯一真入口 runner；换来的是修正后 12 项正向 runner 通过（direct→driver、drift/reuse、前台 TERM、handoff、共享 home、driver TERM 取消、pipe 收束等）与 `bypass-wrapper` / `drop-home-lock` 变异负控各 exit 1。
 - **代价 = `--drift-only` 不能叫只读**：它不取得服务锁、可与服务并发，但仍维护目录/cache 与原子清单缓存（临时文件 + rename）；换来的是只声明「不持服务锁、不改活 profile」，不用「只读」掩盖写操作。
 - **残留风险**：最终版 `bypass-wrapper` 负控因 `ps` 观察被沙箱 EPERM 阻断而 exit 2 / 0 checks（NOT-RUN），旧红证仍有效但不把未运行写成通过；A4 失败意味着有限准入的实际识别效果尚未证明，当前结果不得用于用户业务验收；新增代码净行较大，收益口径是移除重复调用/释放义务及集中生命周期所有权，不按 BUG 数量或代码行声称业务收益。
+
+## Related
+
+- Owner: [start-lock.test.mjs](../../../tests/checks/channel/start-lock.test.mjs) — Keyless guard for start-lock ownership and stale release.

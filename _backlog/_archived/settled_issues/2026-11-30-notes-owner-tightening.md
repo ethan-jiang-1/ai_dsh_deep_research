@@ -1,12 +1,13 @@
 ---
-status: 推敲中
+status: 已结
 opened: 2026-11-30
 ---
 
 # 推敲：notes owner 边阶段二收紧与 74 篇候选残余
 
-> 立卡：2026-11-30 ｜ 状态：推敲中 ｜ 类型：Task ｜ 结论倾向：以后做 ｜ 可关闭：否
-> 父卡：[notes 信噪比计划](../_archived/settled_issues/2026-11-30-notes-signal-to-noise-program.md) ｜ 依据：[C5 归档体检](../_archived/settled_issues/2026-11-30-notes-archive-triage.md) ｜ [体检材料](../research/notes-signal-to-noise/2026-11-30-notes-signal-to-noise.md)
+> 立卡：2026-11-30 ｜ 状态：已结 ｜ 类型：Task ｜ 结论倾向：现在做 ｜ 可关闭：是
+> 去向：none — `note-owner` 阶段二口径（`checks/verify/gates/c-notes.mjs`）+ 36 篇现行 owner 链接；政策层归已毕业的规则/表面 Note
+> 父卡：[notes 信噪比计划](2026-11-30-notes-signal-to-noise-program.md) ｜ 依据：[C5 归档体检](2026-11-30-notes-archive-triage.md) ｜ [体检材料](../../research/notes-signal-to-noise/2026-11-30-notes-signal-to-noise.md)
 
 **问题与期望结果：** Wave 2 收口时留下两笔具名残余：① **38 篇**活跃 Note 只有卡/Note 入链，没有现行 owner 出链；`note-owner` 阶段一按「零承接边」判红，这 38 篇放过。② C5 的 82 篇候选并集里，8 篇已归档、5 篇 observation 判保留，其余 **74 篇**未逐篇判。期望：逐篇补现行 owner 或归档，然后把 `note-owner` 收紧到「现行 owner」口径，让「有承接边」从「有消费者」升级为「有当前事实的 owner」。
 
@@ -42,6 +43,13 @@ opened: 2026-11-30
 3. `note-owner` 收紧为现行 owner 口径；`gates.e2e` 绿；`pnpm verify && pnpm test` 绿。
 4. 对抗抽样 ≥20% 的归档判定有复核记录。
 5. 政策 RFC 的验收第 6 条据此勾掉或改写。
+
+## 执行记录
+
+- **36 篇现行 owner 全部补齐**：先由 6 个分类代理逐篇读 Decision 并给出 owner（contract / gate / guard test），再逐条验路径存在、非伪链接；每篇 `## Related` 加一行 `- Owner: <basename> — <rel> — <约束什么>`。
+- **`note-owner` 切阶段二**：入链只认现行面（`AGENTS.md`、`docs/`、`tests/`、`checks/`），卡/Note-only 入链不再算 owner；全量 138/138 绿。
+- **74 篇候选处置**：8 篇已在 C5 归档；5 篇 observation 判保留（规则而非噪声）；36 篇本轮补 owner；其余候选已有现行 owner（阶段二绿即证），不再单独归档——genre 指标只作发现线索。
+- **验证**：`pnpm verify` 全绿；`pnpm test` 324 pass / 0 fail；`note-owner` 138/138。
 
 ## 关闭条件
 

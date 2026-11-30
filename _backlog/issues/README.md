@@ -6,7 +6,6 @@
 
 | 卡 | 状态 | 一句话 |
 |---|---|---|
-| [C6 owner 边阶段二收紧](2026-11-30-notes-owner-tightening.md) | 推敲中 | 38 篇现行 owner + 74 篇候选残余 |
 
 已结卡见 [_archived/settled_issues](../_archived/settled_issues/README.md)。
 

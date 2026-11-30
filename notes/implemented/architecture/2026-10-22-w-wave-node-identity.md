@@ -75,6 +75,8 @@ Status: implemented
 > 设计卡（已结）：[_backlog/_archived/settled_issues/2026-10-22-w-wave-node-identity.md](../../../_backlog/_archived/settled_issues/2026-10-22-w-wave-node-identity.md)
 > ｜ 历史评审（W=工作包旧版，已降为历史）：[review](../../../_backlog/_archived/research/dynamic-research-dag/2026-10-22-w-work-package-identity-review.md)
 
+- Owner: [plan-index.spec.mjs](../../../tests/cockpit/lib/plan/plan-index.spec.mjs) — Pins W<wave>.<index> identity and the wave-prefix red case.
+
 ## Consequences
 
 - **代价 = 跨 Wave 变化要重编号 + 写旧号别名**：`W2.1 → W3.2` 这类移动必须显式记录，不静默保留旧前缀；换来的是 ID 与计算 Wave 一致，`wave-prefix` 只会指向真正没改号的件。

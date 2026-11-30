@@ -70,3 +70,7 @@ Status: implemented
 - **代价 = 慢证据的红要等夜间或被手动触发才看得见**：失败不阻塞 push，只以独立工作流红呈现；缺口登记在 triggers「Linux/GitHub runner 上的真浏览器/回放冒烟」行。
 - **所得 = 反馈环成本回落且没有冒烟无声消失**：实测 push 轮次 ~2 分钟；契约测试按 `ci.yml` ∪ `nightly.yml` 并集判定执行面，频率分层被允许、缺席仍红。
 - **残余不在此复述**：两条重冒烟当时在 runner 上的根因未验证（恢复条件写在 trigger 行），后来由 §runner 红根因与恢复 一节补记两层根因与红→绿证据——见该节。
+
+## Related
+
+- Owner: [ci-workflow.test.mjs](../../../tests/checks/test-infra/ci-workflow.test.mjs) — Asserts CI surface = ci.yml union nightly.yml.

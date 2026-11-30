@@ -141,3 +141,7 @@ discipline-map + project-map + guides/60–62 + tests·scripts·notes 三份子�
 | 卷三 01–09 全部 | 入口链 + D21 分流；一个事实一个 owner + 负知识；`.agents/skills/` + dev-skill-format；guides/62 参与阶梯；源 8 + 三问自检；--dump-config 纪律；源 7 五形态；guides/62 投影 |
 | 语料 `_coverage` 维护页模式 | discipline-map §重审触发路径 + 升 pin 重校毕业 Note |
 | 语料 verify.mjs 语料级结构门禁 | 本仓 verify 门禁族（台账 = evaluation §L0，每条带反证记录列） |
+
+## Related
+
+- Owner: [gates.e2e.mjs](../../../checks/smoke/gates.e2e.mjs) — Gate self-test: injected regression must be named red plus a control.

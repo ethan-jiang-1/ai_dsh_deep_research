@@ -107,6 +107,8 @@ Status: implemented
 > 批索引/决定账 = [修复程序卡](../../../_backlog/_archived/settled_issues/2026-11-23-observation-residuals-program.md)。
 > 本 Note 记决定理由、输掉的方案、实际验证与未证边界；逐卡证据在卡内 `json fix-evidence`。
 
+- Owner: [cockpit-truth-matrix.spec.mjs](../../../tests/cockpit/client/cockpit-truth-matrix.spec.mjs) — S15-S22 pin the shared review verdict and explicit empty/unreadable states.
+
 ## Consequences
 
 - **代价：本批只收 canonical 文本读取 + 每面一个状态机**——不做一次统一所有 cockpit feed 的读取器；所得是 8 张卡不必变成一次高风险重构，369/374/371 与 373/375 各自共享同一个改动点。

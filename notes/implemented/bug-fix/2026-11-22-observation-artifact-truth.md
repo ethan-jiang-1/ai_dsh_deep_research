@@ -101,6 +101,8 @@ Status: implemented
 > 批索引与决定账 = [修复程序卡](../../../_backlog/_archived/settled_issues/2026-11-22-observation-artifact-truth-program.md)。
 > 本 Note 只记决定理由、输掉的方案、实际验证与未证边界；逐卡证据在卡内 `json fix-evidence`。
 
+- Owner: [artifact-read.spec.mjs](../../../tests/cockpit/lib/run/artifact-read.spec.mjs) — Pins the five artifact states and the single fail-loud reader.
+
 ## Consequences
 
 - **代价 = 新增读取入口与必填登记**：文本工件读取全部走 `readArtifact`，新增读取点必须进 `ARTIFACT_POLICY` + 测试 + 浏览器场景，否则 `readArtifact` 返回 invalid（fail-loud，不猜）。

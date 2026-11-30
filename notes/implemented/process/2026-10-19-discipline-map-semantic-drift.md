@@ -83,6 +83,8 @@ Status: implemented
 归宿：`docs/discipline-map.md` 全表语义重校（9 行）→ 新增 L0 门禁 `discipline-state-vocab`；
 两笔遗留（`owns` 截断、语料基线漂移）各有明确归宿。卡 = [_backlog/_archived/settled_issues/2026-10-19-discipline-map-semantic-drift.md](../../../_backlog/_archived/settled_issues/2026-10-19-discipline-map-semantic-drift.md)。
 
+- Owner: [d-vendor.mjs](../../../checks/verify/gates/d-vendor.mjs) — discipline-state-vocab locates the status column and enforces the closed set.
+
 ## Consequences
 
 - **代价 = 门禁判据要按表头定位而不是按列序**：本文档并存 10 张三列状态表与 2 张两列处置表（`| vendor 文件/目录 | 本仓处置 |`），后者第二列出现「已具备」属正常记述，首版按固定列序判会把处置表误红；换来的是 `discipline-state-vocab` 首次运行即抓出 2 行 `已具备`（`证据匹配面`、`六误区清单`），`gates.e2e` 49 个注入案例均被点名报红。

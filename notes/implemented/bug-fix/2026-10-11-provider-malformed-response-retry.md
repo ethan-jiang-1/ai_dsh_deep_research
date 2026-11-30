@@ -66,6 +66,8 @@ Status: implemented
 
 - 根因改判与事故复盘快照：[2026-10-13-llm-stream-malformed-storm](../../archived/bug-fix/2026-10-13-llm-stream-malformed-storm.md)——2026-10-13 复盘把根因改判为上游 CDN/链路，BUG-022 已归档；本重试配置保留为第二道缓解。
 
+- Owner: [b-pack.mjs](../../../checks/verify/gates/b-pack.mjs) — Hosts row-deps: a bundle row naming a package must add its peer dependency.
+
 ## Consequences
 
 - **代价 = 重试只能做本地缓解**：按 id 替换 base 的 `llm-deepseek` 行（`mode: normal`、`maxRetries: 5`，退避参数不写 = 出厂 500ms→10s、jitter 0.1），不写 `name` 字段以免把 provider 包拉进 `peerDependencies`、平白扩大兼容面；换来的是不改 vendor、不动 persona/preset/skill（无 fixture 影响），`dump-config` 可验该码已在组合树且 `name` 未变（命中既有行替换，非误建新行）。

@@ -87,6 +87,8 @@ Status: implemented
 > 本 Note 记决定理由、输掉的方案、实际验证与未证边界。
 > 前置批 = [2026-11-24 编码等价与门禁判据前提](./2026-11-24-encoding-equivalence-and-gate-prerequisites.md)。
 
+- Owner: [run-receipt.spec.mjs](../../../tests/run/gates/run-receipt.spec.mjs) — Constrains receiptProblems to the pack receipt schema.
+
 ## Consequences
 
 - **代价：门禁不能再比驾驶舱宽松，语义变更要随同 diff 改断言。** `receiptProblems` 复用 pack `decodeDeliveredReceipt` 后再做 slug 与哈希对账；`ask-drive.spec` 的旧断言「仅按选项标签识别不到」改为「判型正本认得」，`run-receipt.spec` 的哈希夹具补 `acceptedAt`/`gate`。
