@@ -25,7 +25,7 @@
 | `role-list-sync` | `checks/verify/gates/b-pack.mjs` | 角色清单单一事实源 = 盘上 presets/；代码里出现角色清单字面量 → 红 | `role-list-sync-roster-literal` |
 | `client-keys` | `checks/verify/gates/b-pack.mjs` | 观察面 client 的 keyed 字面量单一正本——company 坑 1： | `client-keys-nested-client-key-literal`、`client-keys-nested-spaced-client-key`、`client-keys-symlink-module-key-literal` |
 | `client-effect-wrap` | `checks/verify/gates/b-pack.mjs` | 驾驶舱 slot/页签/活标题注册全量包 scoped.effect—— | `client-effect-wrap-bare-register` |
-| `pack-lint` | `checks/verify/gates/b-pack-lint.mjs` | oxlint correctness + react-hooks + no-shadow + eqeqeq + unused-disable 严格报错，覆 pack src + checks + tools | `pack-lint-missing-config` |
+| `pack-lint` | `checks/verify/gates/b-pack-lint.mjs` | oxlint correctness + react-hooks + no-shadow + eqeqeq + unused-disable 严格报错，覆 pack src + checks + tools + tes… | `pack-lint-missing-config` |
 | `client-tokens` | `checks/verify/gates/b-pack-tokens.mjs` | 禁止裸 hex 颜色、幽灵 --dsh-* 变量与未声明的 --dsw-* 变量 | `client-tokens-raw-hex`、`client-tokens-phantom-dsh-var` |
 | `cockpit-doc-registry` | `checks/verify/gates/b-pack.mjs` | 驾驶舱模块注册表 docs/reference/cockpit-registry.generated.md 完整性与新鲜度 | `cockpit-doc-registry-unregistered-module`、`cockpit-doc-registry-unregistered-nested-client-module`、`cockpit-doc-registry-duplicate-basename`、`cockpit-doc-registry-unregistered-nested-lib-module` 等 |
 | `run-context-single-source` | `checks/verify/gates/b-pack.mjs` | 三操作桶的发现实现只有 run-context 一份 | `run-context-single-source-client-chain` |

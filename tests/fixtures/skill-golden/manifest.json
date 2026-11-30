@@ -6,6 +6,10 @@
       "sha256": "6c011e470c527a465008fbcdf2da1eeae8b3e9786adfe31fabac962ff69e42e7"
     },
     {
+      "path": ".agents/skills/adding-a-test-asset/SKILL.md",
+      "sha256": "b701d55a488567d237f996d9032f8e5ffc150acd7f3e438c86efb891b2deaeb1"
+    },
+    {
       "path": ".agents/skills/archiving-a-note/SKILL.md",
       "sha256": "01886c53d8bd3337db5e7b1236020346e53eeb12e4daa3c6db2b1cadc304f239"
     },

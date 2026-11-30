@@ -27,7 +27,7 @@
 |---|---|---|---|
 | verify.mjs | L0 入口：`--only` 配置 + 按域调用 + 汇总；门禁本体住 `verify/gates/{a-docs,b-pack,c-notes,d-vendor,e-workspace,f-repo}.mjs`，共享助手 = `verify/context.mjs` | keyless | [evaluation §L0 台账](../docs/testing.md) |
 
-根面（不分组的配置与指令件）：`doc-budgets.json`（常驻文档 UTF-8 字节上限，被 doc-budgets 门禁消费，正本即自身）、`archived-note-pointers.json`（活面→notes/archived 链接的历史指针登记簿，被 archived-note-pointer 门禁消费，正本即自身）、`test-path-redirects.json`（搬家路径重定向登记簿：旧路径→新路径，被 md-links 消费，正本即自身）、`README.md`（本索引）、`AGENTS.md`（子树常设指令：新门禁流程、范围纪律、命名即层）。
+根面（不分组的配置与指令件）：`doc-budgets.json`（常驻文档 UTF-8 字节上限，被 doc-budgets 门禁消费，正本即自身）、`archived-note-pointers.json`（活面→notes/archived 链接的历史指针登记簿，被 archived-note-pointer 门禁消费，正本即自身）、`test-path-redirects.json`（搬家路径重定向登记簿：旧路径→新路径，被 md-links 消费，正本即自身）、`checkjs-baseline.json`（测试件 checkJs 棘轮基线：逐文件诊断数与总量，被 tests-typecheck 消费，降基线 = `node tools/test/checkjs-baseline.mjs --lower`）、`README.md`（本索引）、`AGENTS.md`（子树常设指令：新门禁流程、范围纪律、命名即层）。
 
 ## smoke/（分级冒烟）
 
@@ -202,6 +202,7 @@
 | lib/test-infra/selftest-library.mjs | library-fold.spec | 「研究配置」面板/library-fold 自测例库单一正本：12 形态条目（四字段/部分/空值/旧格式/混居/重名/空条目/杂项行/续行/缩进），两处共用防形态漂移 |
 | lib/test-infra/method-presets.mjs | library-fold.spec、method-presets.spec | research-brief skill「方法预设」表的唯一解析入口（表头/行列数/防空集 fail-loud）——内置名单不再各写一份手写副本 |
 | lib/test-infra/keyless-imports.mjs | asset-ledger、boot-timer.test、test-index、test-index.test、test-owner-mirror.test、pack-mirror.test、client-surface.test、layering.test、smoke-imports.test、test-lanes.test、test-surface.test | 只读 import 检查（解析器 = typescript 纯函数；company keyless-imports@59551f2 移植）——调用表达式解析 + 本地 import 闭包图 |
+| lib/test-infra/checkjs-ratchet.mjs | tests-typecheck.test、checkjs-baseline | 测试代码 checkJs 棘轮判据（`tsconfig.tests.json` 面）：逐文件基线、新文件零诊断、基线只降不升；`--lower` 只接受下降 |
 | lib/harness/gates-cases.mjs | gates.e2e、verify-gates.test、doc-surface-shapes.test | 门禁自测的注入案例表（纯 fs mutate；git add 由驱动壳统一执行） |
 | lib/harness/gates-cli.mjs | gates.e2e、gates-cli.spec | gates.e2e 的 flag/数值输入归一（--case/--jobs 两形状，空值/未知参数 exit 2）与有界并发（BUG-195/203） |
 | lib/repo/fix-evidence.mjs | fix-evidence.test、staged-change-pairing、backlog-liveness | bug 修复卡实证合同：改动/红证/绿证 + 可重放红证/测试资产；活跃 修复落地 与归档共用 |

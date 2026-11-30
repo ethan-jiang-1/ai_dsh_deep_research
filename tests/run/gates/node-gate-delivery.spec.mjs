@@ -345,7 +345,6 @@ test('门③ 不把 final/readable.md 当版本记账（读者版工作件不触
     const r = hitl2RowGate(b, join(tempRoot, 'sessions'))
     assert.equal(r.gate.status, 'N/A', '只有 readable.md 时门③无对象，不得把读者版当版本记账')
   } finally {
-    if (dirname(tempRoot) !== tempBase || !basename(tempRoot).startsWith('node-gate-reader-only-')) throw new Error(`refusing cleanup: ${tempRoot}`)
-    rmSync(tempRoot, { recursive: true, force: true })
+    if (dirname(tempRoot) === tempBase && basename(tempRoot).startsWith('node-gate-reader-only-')) rmSync(tempRoot, { recursive: true, force: true })
   }
 })

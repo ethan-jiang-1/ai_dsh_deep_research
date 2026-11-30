@@ -169,7 +169,7 @@ test('BUG-471 openResourceWhenMounted / openTabWhenMounted / buildMemberSessionT
 
   const navOpenedSessions = []
   let navBackCount = 0
-  const nav = createRightbarNav(host, { openSession: (t) => { navOpenedSessions.push(t) } }, () => { navBackCount += 1 })
+  const nav = createRightbarNav(host, { openSession: (sid) => { navOpenedSessions.push(sid) } }, () => { navBackCount += 1 })
   nav.openMember('lead-1', 'member-2')
   nav.openSessionFinal('sessionB', 'drt_b/final.md')
   nav.revealGraphTab('W2.1')

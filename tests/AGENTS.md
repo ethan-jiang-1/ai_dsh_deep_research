@@ -41,6 +41,7 @@
 ## 写测试时
 
 - **覆盖边界 + 减法都有契约**：`checks/lib` 每个模块要么有直测、要么在 [test-surface](checks/test-infra/test-surface.test.mjs) 的 `SMOKE_ONLY` 登记"为什么只能 smoke"；覆盖率 = `pnpm test:coverage`（观察面，不设百分比门禁）；未使用 import / 未导出顶层声明由 [no-unused-code](checks/repo/no-unused-code.test.mjs) 机械清点（checks/、tools/、tests/、pack src/；只证零引用，删副作用初始化前人工确认）；
+- **选层先读技能**：新增任何测试资产前先加载 [adding-a-test-asset](../.agents/skills/adding-a-test-asset/SKILL.md)（五步决策 + 五台阶 + 按对象类型选台阶 + 分布自检）；加持有端口/子进程/临时目录/全局态/异步 teardown 的用例另读其 [reliability 参考](../.agents/skills/adding-a-test-asset/references/reliability.md)。
 - **D60 优先下沉与反弱化**：新增测试资产先查 [DSH 原生测试武器库](../docs/testing.md#dsh-native-test-weapons)（`W1–W5` 覆盖 `vendor/dsh/packages/test-support/` 全家桶，在 `pnpm test` 秒级跑完；E2E 只是发现雷达，[宪章](../docs/testing.md#e2e-radar-charter)）；禁止 `.skip`/`.only`/`.todo` 弱化用例（`test-lanes` 机械封禁）；
 - **命名即申报**：`*.spec.mjs` 进 spec 车道、`tests/checks/*/*.test.mjs` 进门禁车道（各自 glob 选中，`layering`/`test-lanes` 钉 keyless 与后缀）——
   新检查先想清它是不是 keyless 契约证据再命名；支援件住 `lib/`、`fixtures/`（glob 之外，

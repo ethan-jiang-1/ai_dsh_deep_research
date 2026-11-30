@@ -18,6 +18,7 @@
 
 | 卡 | 状态 | 严重级 | 一句话 |
 |---|---|---|---|
+| [BUG-490](BUG-490-method-editor-fixture-missing-manual-runtime-context.md) | 排查中 | P2 | `method-editor` 快照 fixture 的 runtime-context 缺 `content/manual.md`（938 字符 vs 手册 9,993），`replay-fixtures` 世代守卫在 HEAD 常红；须真模型档重录做对照实验 |
 
 ## 最近归档
 

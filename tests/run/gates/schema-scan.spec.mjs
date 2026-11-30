@@ -109,8 +109,8 @@ test('具名非 quick 类型（exploratory_map / claim_verification）：条件�
       assert.ok(row.core.some((c) => c.includes('review.md')), `${type}: review.md 缺席应红`)
       assert.equal(row.exempt.length, 0, `${type}: 不应走 quick_factual 豁免`)
     } finally {
-      if (dirname(dir) !== base || !basename(dir).startsWith('dsh-schema-type-')) throw new Error(`refusing cleanup: ${dir}`)
-      rmSync(dir, { recursive: true, force: true })
+      // 守卫只决定删不删，不在 finally 里 throw（会吞掉 try 块的真实失败）
+      if (dirname(dir) === base && basename(dir).startsWith('dsh-schema-type-')) rmSync(dir, { recursive: true, force: true })
     }
   }
 })
@@ -126,8 +126,7 @@ test('run.md 在场但 contract/phase/next 非法：核心违约（D28）', () =
     assert.ok(row.core.some((c) => c.includes('run.md 的 phase')))
     assert.ok(row.core.some((c) => c.includes('run.md 缺 next')))
   } finally {
-    if (dirname(dir) !== base || !basename(dir).startsWith('dsh-schema-')) throw new Error(`refusing cleanup: ${dir}`)
-    rmSync(dir, { recursive: true, force: true })
+    if (dirname(dir) === base && basename(dir).startsWith('dsh-schema-')) rmSync(dir, { recursive: true, force: true })
   }
 })
 
@@ -205,8 +204,7 @@ test('D28 新 run 卫生：绝对路径 / ../drt_ / 跨 bundle [来源:] → 核
       assert.deepEqual(hygieneOf(old), [])
     } finally { rmSync(old, { recursive: true, force: true }) }
   } finally {
-    if (dirname(dir) !== base || !basename(dir).startsWith('dsh-hygiene-')) throw new Error(`refusing cleanup: ${dir}`)
-    rmSync(dir, { recursive: true, force: true })
+    if (dirname(dir) === base && basename(dir).startsWith('dsh-hygiene-')) rmSync(dir, { recursive: true, force: true })
   }
 });
 
@@ -387,8 +385,7 @@ test('模板自洽：按 templates/run/run.md 造的新 run 零核心违约（�
     assert.equal(rows[0].era, 'contract')
     assert.equal(rows[0].red, false)
   } finally {
-    if (dirname(dir) !== base || !basename(dir).startsWith('dsh-template-')) throw new Error(`refusing cleanup: ${dir}`)
-    rmSync(dir, { recursive: true, force: true })
+    if (dirname(dir) === base && basename(dir).startsWith('dsh-template-')) rmSync(dir, { recursive: true, force: true })
   }
 })
 

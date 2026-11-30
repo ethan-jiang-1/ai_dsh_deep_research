@@ -111,7 +111,7 @@ test('useConfigFeed：send() 回执只认发送后回话 + 落盘对账 landed �
 
   let libText = LIB_ENTRY_A
   let readCount = 0
-  let emitLiveEvent
+  let _emitLiveEvent
   const baseProps = {
     sessionId: 's1',
     t: tZh,
@@ -127,7 +127,7 @@ test('useConfigFeed：send() 回执只认发送后回话 + 落盘对账 landed �
         // 发送前的旧 assistant 消息（不得冒充“已回话”）
         yield { kind: 'history', events: [{ type: 'message/assistant', data: { text: '历史回复' } }] }
         await new Promise((resolve) => {
-          emitLiveEvent = (ev) => resolve({ value: { kind: 'event', event: ev }, done: false })
+          _emitLiveEvent = (ev) => resolve({ value: { kind: 'event', event: ev }, done: false })
           signal.addEventListener('abort', () => resolve(null), { once: true })
         }).then((next) => next)
       },

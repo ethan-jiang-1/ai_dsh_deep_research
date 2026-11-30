@@ -52,7 +52,8 @@
   **归档/删除/合并 Note** → `archiving-a-note`；
   **换 vendor pin** → `bumping-vendor-pin`；**间歇/环境依赖缺陷** → `reproducing-a-failure`；
   **已建缺陷卡** → [_backlog/bugs/README.md](../../_backlog/bugs/README.md)（表面/边界 → 证据 → 红绿；工艺依据 = [缺陷修复工艺 Note](../../notes/implemented/2026-11-15-bug-fix-process-dsh-plugin.md)）；
-  **真实边界单点证据** → `using-a-probe`；**回归绿但输入空间没枚举** → `exploratory-verification`。
+  **真实边界单点证据** → `using-a-probe`；**回归绿但输入空间没枚举** → `exploratory-verification`；
+  **新增测试资产 / 选证据层** → [adding-a-test-asset](../../.agents/skills/adding-a-test-asset/SKILL.md)。
 
 任务命中 `.agents/skills/` 某条 description（上列项）时**先读该 `SKILL.md` 全文再动手**，不从
 摘要猜流程。

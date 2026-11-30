@@ -23,7 +23,7 @@
     "test": "pnpm test:spec && pnpm test:checks",
     "test:vendor": "TSX_TSCONFIG_PATH=\"$(pwd -P)/tsconfig.json\" node --import tsx/esm --test --test-reporter=spec 'tests/vendor/*.vendor.spec.mjs'",
     "build": "pnpm --filter dsh-deep-research-pack build",
-    "lint": "oxlint --report-unused-disable-directives-severity=error packages/deep-research-pack/src checks tools",
+    "lint": "oxlint --report-unused-disable-directives-severity=error packages/deep-research-pack/src checks tools tests",
     "typecheck": "tsc -b packages/deep-research-pack --pretty false && tsc -p tsconfig.scripts.json --pretty false",
     "release:check": "node checks/release/release-check.mjs",
     "dsh": "node --import tsx/esm vendor/dsh/apps/cli/src/bin.ts",
@@ -35,7 +35,8 @@
     "test:e2e": "node checks/test/run-lane.mjs e2e",
     "test:entry": "node checks/test/run-lane.mjs entry",
     "docs:gen": "node tools/record/render-docs-reference.mjs",
-    "docs:check": "node tools/record/render-docs-reference.mjs --check"
+    "docs:check": "node tools/record/render-docs-reference.mjs --check",
+    "typecheck:tests": "node tools/test/checkjs-baseline.mjs"
   },
   "devDependencies": {
     "@deepseek-ai/dsh-agent-instructions": "workspace:*",

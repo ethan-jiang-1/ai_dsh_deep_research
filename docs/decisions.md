@@ -25,7 +25,7 @@
 | <a id="d15"></a>D15 | **release.entry 五步形状**：pack → 干净 profile → plugin add → manifest 断言 → 安装域冒烟 | [release.entry](../checks/smoke/release.entry.mjs) · [testing](./testing.md) · [Note](../notes/archived/2026-09-24-l1-l2-green.md) |
 | <a id="d16"></a>D16 | **团队组合归 vendor agent-team-profile 层**；bundle 不带团队行；tool-subagent 声明 one-shot | [architecture §2/§3](./architecture.md) · [run-ops](./guides/run-ops.md) · [Note](../notes/implemented/2026-09-24-m2-p1-run-channel.md) |
 | <a id="d17"></a>D17 | **harness / run bundle 分离**：harness 只读、零 per-run 状态；run bundle = `drt_<slug>/` 持全部变量 | [architecture §1](./architecture.md) · [手册](../packages/deep-research-pack/content/manual.md) · [Note](../notes/archived/2026-09-24-run-bundle-drt-separation.md) |
-| <a id="d18"></a>D18 | **观察面 client = D7 第一处有界例外，套件名研究驾驶舱**；用途限定观察/调试，品牌皮肤不纳入 | [client-ui](./contracts/client-ui.md) · [RFC](../notes/implemented/2026-09-24-observability-gui.md) · [琢磨稿](../notes/archived/2026-09-24-ui-observability-surfaces.md) · [ui-skin 否决](../notes/rejected/2026-09-24-ui-skin.md) |
+| <a id="d18"></a>D18 | **观察面 client = D7 第一处有界例外（研究驾驶舱）**；只用于观察/调试，品牌皮肤不纳入 | [client-ui](./contracts/client-ui.md) · [Note](../notes/implemented/2026-09-24-observability-gui.md) · [ui-skin 否决](../notes/rejected/2026-09-24-ui-skin.md) |
 | <a id="d19"></a>D19 | **问题澄清与证据区 = `_backlog/`**：不是实施前置门，不授予实施授权 | [_backlog](../_backlog/README.md) · [Note](../notes/implemented/2026-10-09-backlog-methodology-absorption.md) · [D24](#d24) |
 | <a id="d20"></a>D20 | **不设独立 roadmap 或仓库任务队列**；执行顺序由会话内 plan/todo 表达 | [dev-loop](./guides/dev-loop.md) · [Note](../notes/implemented/2026-10-09-backlog-methodology-absorption.md) |
 | <a id="d21"></a>D21 | **入口按意图分流（“用它” vs “改它”）**；含糊时判据 = 目标 DSH home | [docs/README](./README.md) · [Note](../notes/archived/2026-09-29-cold-start-intent-router.md) |
@@ -65,7 +65,8 @@
 | <a id="d58"></a>D58 | **根名统一 = checks / probes / tools**（三仓承诺方向的本仓落地）：先纯化后统一；tests = oracle、配置 = 非面 | [policy](./policy.md) · [Note](../notes/implemented/2026-11-16-surface-root-unification.md) |
 | <a id="d59"></a>D59 | **文档架构对齐 DSH 16 文件核心骨架**：零数字前缀、最大 2 层、UTF-8 字节预算、3 份生成参考物与根 AGENTS 1 跳直链 | [docs/README](./README.md) · [docs/AGENTS](./AGENTS.md) · [Note](../notes/implemented/2026-11-27-docs-standard-alignment.md) |
 | <a id="d60"></a>D60 | **E2E 只作发现雷达，回归优先 DSH 原语下沉**：插件/UI 挂生产原语进程内测；薄装配外不留慢 E2E，下沉即退役 | [testing §2.4](./testing.md#e2e-radar-charter) · [Note](../notes/implemented/2026-11-29-e2e-as-radar-dsh-native-assets.md) |
-| <a id="d61"></a>D61 | **Agent 评测、Judge 校准与规则代谢**：DSH 运行态硬边界、pass^k/Critic 校准、逃逸率台账与定期减法同流 | [testing §2.5](./testing.md#agent-eval-and-metabolism-charter) · [Note](../notes/implemented/2026-11-29-agent-eval-and-harness-evolution.md) |
+| <a id="d61"></a>D61 | **Agent 评测与规则代谢**：运行态硬边界 + pass^k/Critic 校准 + 逃逸率台账 + 定期减法同流 | [testing §2.5](./testing.md#agent-eval-and-metabolism-charter) · [Note](../notes/implemented/2026-11-29-agent-eval-and-harness-evolution.md) |
+| <a id="d62"></a>D62 | **真模型档触发可见、required 之外**：master push 与同仓 PR 自动跑（fork 跳过、缺 key 硬失败），不进聚合 needs | [testing §L4](./testing.md) · [Note](../notes/implemented/2026-11-30-dsh-test-strategy-gap-closure.md) |
 
 ## 已退役
 

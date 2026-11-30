@@ -125,6 +125,7 @@
 | shared | `checks/lib/shared/workspace-root` | `tests/run/shared/workspace-root.spec.mjs` |
 | shared | `checks/lib/shared/zstd-read` | — |
 | test-infra | `checks/lib/test-infra/asset-ledger` | `tests/checks/test-infra/asset-ledger.test.mjs`<br>`tests/checks/test-infra/guard-ledger.test.mjs` |
+| test-infra | `checks/lib/test-infra/checkjs-ratchet` | `tests/checks/test-infra/tests-typecheck.test.mjs` |
 | test-infra | `checks/lib/test-infra/ci-workflow` | `tests/checks/test-infra/ci-jobs.test.mjs`<br>`tests/checks/test-infra/ci-workflow-oracle.test.mjs`<br>`tests/checks/test-infra/ci-workflow.test.mjs`<br>`tests/checks/test-infra/model-workflow.test.mjs`<br>`tests/checks/test-infra/smoke-registry.test.mjs` |
 | test-infra | `checks/lib/test-infra/keyless-imports` | `tests/checks/shared/boot-timer.test.mjs`<br>`tests/checks/shared/pack-mirror.test.mjs`<br>`tests/checks/shared/test-lanes.test.mjs`<br>`tests/checks/shared/test-owner-mirror.test.mjs`<br>`tests/checks/test-infra/client-surface.test.mjs`<br>`tests/checks/test-infra/layering.test.mjs`<br>`tests/checks/test-infra/smoke-imports.test.mjs`<br>`tests/checks/test-infra/test-index.test.mjs`<br>`tests/checks/test-infra/test-surface.test.mjs` |
 | test-infra | `checks/lib/test-infra/method-presets` | `tests/cockpit/lib/method-library/library-fold.spec.mjs`<br>`tests/cockpit/lib/shared/method-presets.spec.mjs` |

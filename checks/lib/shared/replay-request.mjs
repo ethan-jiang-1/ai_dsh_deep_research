@@ -193,3 +193,32 @@ export function captureReadyOf(expectedCallIds, mountedCallIds) {
   const mounted = new Set(Array.isArray(mountedCallIds) ? mountedCallIds : [])
   return expected.every((id) => mounted.has(id))
 }
+
+/**
+ * 回放「脚本位全消费」判据（DSH `assertConsumed` 的本仓等价物）。
+ *
+ * 为什么需要：`@deepseek-ai/dsh-llm-replay` 按 first-call 序把录制脚本绑给会话；**任何**别的 llm/stream
+ * 消费者（title LLM、摘要、未来新插件）先发一次调用就会偷走一个脚本位，而回放仍可能"走通"——只是少走了
+ * 若干步。失败类原型见 `snapshot-replay.entry` 头注（3 次搜索只回放 2 次）。当时修法是禁用 title
+ * **没有计数断言**；本函数补上：录制多少次模型结算，live 就必须消费多少次，双向都不许偏。
+ *
+ * 结算 = `assistant/message`（成功落定）或 `assistant/attempt`（含被重试/失败的一次流）。
+ */
+export function compareReplaySettlements(expectedEvents, actualEvents) {
+  const count = (events) => (Array.isArray(events) ? events : [])
+    .filter((event) => event?.type === 'assistant/message' || event?.type === 'assistant/attempt').length
+  const expected = count(expectedEvents)
+  const actual = count(actualEvents)
+  const ok = expected === actual
+  return {
+    id: 'settlements',
+    ok,
+    expected,
+    actual,
+    detail: ok
+      ? `settlements: ${actual}/${expected} 次模型结算全部消费`
+      : `settlements: 录制 ${expected} 次模型结算，回放只消费 ${actual} 次`
+        + '——有脚本位被别的 llm/stream 消费者偷走（title/摘要/新插件），或回放提前收场；'
+        + '修法：把那个消费者在回放 patch 里 disabled，而不是放松本判据',
+  }
+}

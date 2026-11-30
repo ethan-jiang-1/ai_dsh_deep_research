@@ -82,6 +82,6 @@ test('--recent falls back to one result when the requested count is invalid', ()
   const selected = selectRecentActiveSessions([
     { id: 'active-newer', logPath: 'active-newer', mtime: 2 },
     { id: 'active-older', logPath: 'active-older', mtime: 1 },
-  ], Number.NaN, (path) => ({ readable: true, events: [{ type: 'assistant/message' }] }));
+  ], Number.NaN, () => ({ readable: true, events: [{ type: 'assistant/message' }] }));
   assert.deepEqual(selected.map((entry) => entry.id), ['active-newer']);
 });

@@ -27,7 +27,7 @@ function load({ undici = null } = {}) {
       return { status: 200, statusText: 'OK', headers: {}, body: { tee: () => [emptyBody(), emptyBody()] } }
     },
   }
-  const origin = async (input, init) => { state.origCalls += 1; return { status: 299, statusText: 'ORIG', headers: {}, body: null } }
+  const origin = async () => { state.origCalls += 1; return { status: 299, statusText: 'ORIG', headers: {}, body: null } }
   const context = {
     __dirname: join(ROOT, 'tools'),
     module: { exports: {} },

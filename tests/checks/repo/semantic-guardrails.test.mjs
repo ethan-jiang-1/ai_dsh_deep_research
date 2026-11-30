@@ -241,7 +241,7 @@ export function scanPrograms(programs, packRoot = PACK) {
         // 3. Silent or console-only catch / .catch(...)
         if (ts.isCatchClause(node)) {
           const stmts = node.block.statements
-          const emptyOrConsole = stmts.length === 0 || stmts.every((s) => isConsoleOnlyStatement(s, sf))
+          const emptyOrConsole = stmts.every((s) => isConsoleOnlyStatement(s, sf))
           if (emptyOrConsole && !hasSilentWaiver(sf, node)) {
             const lc = sf.getLineAndCharacterOfPosition(node.getStart(sf))
             issues.silentCatch.push(`${rel}:${lc.line + 1} 静默/仅 console 的 catch 块缺少 /* @silent-catch: <理由> */ 显式豁免或状态错误传递`)

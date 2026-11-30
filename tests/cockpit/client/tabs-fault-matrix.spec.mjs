@@ -606,7 +606,7 @@ test('BUG-404 终稿：审计版重读后 watcher 仍盯审计版（不被硬编
   await flushUi(act)
   const versionPaths = run.calls.filter((call) => call[0] === 'version').map((call) => call[1])
   assert.ok(versionPaths.length > 0, '重读必须重设 watcher 基线')
-  assert.ok(versionPaths.every((path) => /final\/v1\.md$/.test(path)), `watcher 基线必须是审计版，实际：${versionPaths.join(', ')}`)
+  assert.ok(versionPaths.every((path) => path.endsWith('final/v1.md')), `watcher 基线必须是审计版，实际：${versionPaths.join(', ')}`)
 })
 
 // 负例留证 2026-11-24：BUG-408——question.md 读失败/空横幅的「重试」错调库文件 reload()。

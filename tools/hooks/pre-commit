@@ -16,7 +16,7 @@ out="runtime/smoke-workspace/pre-commit-test.out"
 if [ "${PRE_COMMIT_FULL:-0}" = "1" ]; then
   node checks/verify/verify.mjs || { echo >&2; echo "pre-commit: verify 红灯——commit 已拦（应急 --no-verify 须在 message 说明）" >&2; exit 1; }
   node tools/test/run-silent.mjs --label="pre-commit(full)" --log="$out" || {
-    echo "pre-commit: full tests 红灯——commit 已拦（详情见 $out）" >&2
+    echo "pre-commit: full tests 红灯——commit 已拦（详情见 ${out}）" >&2
     exit 1
   }
   echo "pre-commit(full): verify + tests 绿"
@@ -47,7 +47,7 @@ node checks/verify/verify.mjs --only="$gates" || {
 }
 
 node tools/test/run-silent.mjs --label="pre-commit($mode)" --log="$out" "${tests[@]}" || {
-  echo "pre-commit($mode): scoped tests 红灯——commit 已拦（详情见 $out）" >&2
+  echo "pre-commit($mode): scoped tests 红灯——commit 已拦（详情见 ${out}）" >&2
   exit 1
 }
 

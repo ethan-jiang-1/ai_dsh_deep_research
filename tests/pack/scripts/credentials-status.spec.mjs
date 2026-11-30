@@ -23,11 +23,11 @@ function fixture(t) {
   return { root, dshHome, workspace }
 }
 
-const base = (fixture, overrides = {}) => ({
+const base = (fx, overrides = {}) => ({
   env: {},
-  dshHome: fixture.dshHome,
-  workspace: fixture.workspace,
-  cwd: fixture.root,
+  dshHome: fx.dshHome,
+  workspace: fx.workspace,
+  cwd: fx.root,
   ...overrides,
 })
 

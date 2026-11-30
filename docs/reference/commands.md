@@ -17,8 +17,9 @@
 | `pnpm test:e2e` | 慢车道（真进程，经 `checks/test/run-lane.mjs e2e`） | 按 `checks/smoke/registry.json` 跑 `*.e2e.mjs`（默认 `ci ∪ nightly`；`--all` 含 dev-only） |
 | `pnpm test:entry` | 慢车道（真浏览器/profile/tarball） | 按 `checks/smoke/registry.json` 跑 `*.entry.mjs`（支持 `--only <substr>`、`--list`） |
 | `pnpm build` | 需 vendor 构建产物 | 构建 `packages/deep-research-pack` 双半产物（`tsc -b . && tsdown` → `lib/`） |
-| `pnpm lint` | keyless | 运行 `oxlint --report-unused-disable-directives-severity=error` 扫描 pack `src/`、`checks/` 与 `tools/` |
+| `pnpm lint` | keyless | 运行 `oxlint --report-unused-disable-directives-severity=error` 扫描 pack `src/`、`checks/`、`tools/` 与 `tests/` |
 | `pnpm typecheck` | pack 半需 vendor 构建产物 | 运行 `tsc -b packages/deep-research-pack` + `tsc -p tsconfig.scripts.json`（含脚本 `checkJs`） |
+| `pnpm typecheck:tests` | keyless（只读报告） | 测试件 `checkJs` 棘轮（`tools/test/checkjs-baseline.mjs`：报总量 vs 基线、回归与新文件；`--lower` 只降不升） |
 | `pnpm release:check` | keyless（只读） | 发布/移交锚检查（`node checks/release/release-check.mjs`；支持 `--handoff` / `--receiver`） |
 | `pnpm dsh` | 需 vendor 构建产物 | 直接从钉版 `vendor/dsh` 源码运行机制基线 CLI（等价 `tools/env.sh` 的 `dsh` 函数） |
 | `pnpm demo` | keyless（需 `pnpm build` + vendor 产物） | 零 API Key 启动隔离示范工作台（`tools/channel/demo-showcase.mjs`；支持 `--check` / `--no-open` / `--port`） |

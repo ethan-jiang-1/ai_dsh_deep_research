@@ -68,6 +68,7 @@
 
 - **定义**：真模型、真实研究问题、完整研究 run，产出可核查报告。
 - **L4-lite（框架里程碑档）**：`l4-lite.e2e.mjs` 每角色一条真模型消息 + scout `web_search` 真实调用。
+  触发（[D62](./decisions.md#d62)）：`.github/workflows/model-smoke.yml` 在 **master push 与同仓 PR** 自动跑，fork PR 在 job 级条件跳过；缺 `DEEPSEEK_API_KEY` = preflight **硬失败**（未跑 ≠ 通过），且**不进** `ci.yml` 的聚合 needs（真模型档不许挡合并）。契约测试 = [model-workflow](../tests/checks/test-infra/model-workflow.test.mjs)。
 - **L4 全量（方法论里程碑档）**：真实问题完整 run；六条判据中**四条机器、两条人工走查**：
 
   | 判据 | 类型 | 载体 / 命令 | 通过 |

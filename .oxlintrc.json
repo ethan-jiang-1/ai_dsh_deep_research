@@ -10,7 +10,22 @@
   "ignorePatterns": [
     "packages/*/lib/**",
     "**/node_modules/**",
-    "vendor/**"
+    "vendor/**",
+    // vendor-artifacts 自检用的占位空文件（夹具数据，非代码）
+    "tests/fixtures/vendor-artifacts/**"
+  ],
+  "overrides": [
+    {
+      // 测试代码自身也过静态门（DSH docs/testing.md「lint 覆盖全仓，tests 在内」）；
+      // 以下两条只在产品代码有意义，测试里是刻意的替身写法：
+      "files": ["tests/**/*.mjs"],
+      "rules": {
+        // 探针组件把渲染值写进外层 `let` 捕获（probe 模式），不是 Compiler 假设的违规
+        "react/globals": "off",
+        // 假流：永不 yield（只等 abort）或直接 throw 的 async generator 是合法测试替身
+        "require-yield": "off"
+      }
+    }
   ],
   "rules": {
     "no-shadow": "error",

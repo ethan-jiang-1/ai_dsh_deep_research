@@ -49,7 +49,7 @@ function fakeDocument({ heading = null, buttons = [], hidden = false } = {}) {
 function runProbe(dom) {
   const MouseEvent = class { constructor(type, init) { this.type = type; this.bubbles = init?.bubbles } }
   const getComputedStyle = () => ({ display: 'block', visibility: 'visible' })
-  // eslint-disable-next-line no-new-func
+  // 探针源码是 IIFE 字符串，刻意经 new Function 在假 DOM 上求值（规则未开，不留无用禁用指令）
   const fn = new Function('document', 'MouseEvent', 'getComputedStyle', `return ${PREVIEW_NOTICE_PROBE_JS}`)
   return fn(dom.document, MouseEvent, getComputedStyle)
 }

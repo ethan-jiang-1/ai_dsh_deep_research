@@ -42,11 +42,11 @@ export const withCompleteBundle = (run) => {
   const tempRoot = mkdtempSync(join(tempBase, 'node-gate-test-'))
   const tempBundle = join(tempRoot, 'fixture-complete')
   cpSync(bundle('fixture-complete'), tempBundle, { recursive: true })
+  // 清理守卫只在 finally 里决定「删不删」，不在 finally 里 throw——finally 抛出会吞掉 run() 的真实失败
   try { return run(tempBundle) } finally {
-    if (dirname(tempRoot) !== tempBase || !basename(tempRoot).startsWith('node-gate-test-')) {
-      throw new Error(`refusing cleanup outside node-gate temp: ${tempRoot}`)
+    if (dirname(tempRoot) === tempBase && basename(tempRoot).startsWith('node-gate-test-')) {
+      rmSync(tempRoot, { recursive: true, force: true })
     }
-    rmSync(tempRoot, { recursive: true, force: true })
   }
 }
 

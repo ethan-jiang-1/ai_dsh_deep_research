@@ -766,7 +766,7 @@ test('BUG-312：threshold 只查 critical claims 的证据；非关键低质不�
 test('BUG-313：长度只计散文，代码/URL/表格不计', async () => {
   const { countLength } = await import('../../../checks/lib/gates/protocol-audit-core.mjs')
   const prose = '这是 一段 中文 散文'
-  const noisy = prose + '\n\n\`\`\`\nconst x = 1\n\`\`\`\n\nhttps://example.com/very/long/path\n\n| a | b |\n|---|---|\n| 1 | 2 |\n'
+  const noisy = prose + '\n\n```\nconst x = 1\n```\n\nhttps://example.com/very/long/path\n\n| a | b |\n|---|---|\n| 1 | 2 |\n'
   assert.equal(countLength(prose, 'words'), countLength(noisy, 'words'))
 })
 
@@ -834,7 +834,7 @@ test('BUG-403 protocol-audit CLI 复用 core 的条目解析，不再内联影�
 // `## 8. 覆盖与不可判` 误红），且已记入 deviations 的 C 级例外仍被 evidence-threshold 硬红。
 // 红配方：把 checkFinalSections 改回精确 `headings.has(expected)` 或去掉 deviations 例外降级 → 本例红。
 test('BUG-484：checkFinalSections 支持编号/括注与语义别名对齐，且已记 deviations 的证据门槛例外降级为 warning', async () => {
-  const { checkFinalSections, checkEvidenceThreshold } = await import('../../../checks/lib/gates/protocol-audit-core.mjs')
+  const { checkFinalSections } = await import('../../../checks/lib/gates/protocol-audit-core.mjs')
   const protocol = baseProtocol({
     output: {
       ...baseProtocol().output,

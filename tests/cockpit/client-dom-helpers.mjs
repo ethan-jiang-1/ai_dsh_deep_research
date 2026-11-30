@@ -288,14 +288,14 @@ export function applyArtifactFault({ slug = 'demo', artifact, fault, baseBundle 
   } else if (fault === 'invalid-json') {
     if (artifact.includes('/')) {
       const [sub, name] = artifact.split('/')
-      tree[dir][sub] = { ...(tree[dir][sub] ?? {}), [name]: '{broken json' }
+      tree[dir][sub] = { ...tree[dir][sub], [name]: '{broken json' }
     } else {
       tree[dir][artifact] = '{broken json'
     }
   } else if (fault === 'conflict') {
     tree[dir]['review.md'] = 'readiness: PASS\n'
     tree[dir].review = {
-      ...(tree[dir].review ?? {}),
+      ...tree[dir].review,
       'readiness.json': JSON.stringify({
         version: 2,
         readiness: 'FAIL',

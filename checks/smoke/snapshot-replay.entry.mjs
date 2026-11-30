@@ -15,7 +15,7 @@ import { authenticate, bootWeb } from '../lib/shared/web-harness.mjs';
 import { presetRoles } from '../lib/shared/roles.mjs';
 import { loadReplayScene, discoverReplayFaces } from '../lib/harness/replay-scene.mjs';
 import { researchWorkspaceGroup } from '../lib/shared/session-log.mjs';
-import { captureReadyOf, compareReplayRequests, unjudgedInjectionKinds, unexpectedInjectionKinds, sentinelInAssistantText, turnCompleted } from '../lib/shared/replay-request.mjs';
+import { captureReadyOf, compareReplayRequests, compareReplaySettlements, unjudgedInjectionKinds, unexpectedInjectionKinds, sentinelInAssistantText, turnCompleted } from '../lib/shared/replay-request.mjs';
 import { SMOKE_LOCALE, loadChromium, launchChromium } from '../lib/harness/playwright.mjs';
 import { dismissPreviewNotice, openSessionById } from '../lib/shared/web-ui-nav.mjs';
 import { profileLayerIssues, runtimeVersionOf } from '../lib/shared/profile-health.mjs';
@@ -295,6 +295,11 @@ for (const { face, scene } of SCENES) {
       const drifted = unexpectedInjectionKinds(fixtureLines, liveLines);
       step(drifted.length === 0, `[${face}/${sc.id}] B·coverage 回放无基线外注入种类`,
         drifted.length === 0 ? '' : `回放新增基线未记录的注入种类：${drifted.join(', ')}——重录基线并把该面加入比对面`);
+      // 脚本位全消费（DSH `assertConsumed` 等价物）：录制多少次模型结算，live 就必须消费多少次。
+      // 双向偏离都红——少 = 有别的 llm/stream 消费者按 first-call 序偷走脚本位（title/摘要/新插件），
+      // 多 = live 多拉了模型。失败类原型 = 本文件回放 patch 头注记过的 title LLM 事故。
+      const settlements = compareReplaySettlements(fixtureLines, liveLines);
+      step(settlements.ok, `[${face}/${sc.id}] B·settlements`, settlements.detail);
     }
 
     // ── C 层：渲染金标准（仅声明了 renderExpected 的场景；Playwright 文本捕获：研究语义卡 + 研究状态页签活动行）──

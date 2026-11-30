@@ -152,7 +152,10 @@ export function routePreCommitScope(stagedFiles, opts = {}) {
     }
     if (f.startsWith('tests/') && /\.(?:spec|test)\.mjs$/.test(f)) {
       hasTests = true;
-      if (!HEAVY_TYPECHECKER_TESTS.has(f) && (!existing || existing.has(f))) {
+      // tests/vendor/** 跑在**根 tsconfig**（vendor 源面），本车道（spec 用 pack client tsconfig）会把
+      // Cordis/Loader 解析成另一份而必红——它们由 `pnpm test:vendor` 与 CI keyless job 拥有。
+      // 不在这里直接加：加了等于让 pre-commit 去跑一条它没有正确平面的车道。
+      if (!f.startsWith('tests/vendor/') && !HEAVY_TYPECHECKER_TESTS.has(f) && (!existing || existing.has(f))) {
         tests.add(f);
       }
     }

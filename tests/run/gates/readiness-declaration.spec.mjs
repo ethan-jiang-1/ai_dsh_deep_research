@@ -83,8 +83,7 @@ test('无 review/ 的旧场 → 散文回退（迁移期路径）', () => {
     assert.equal(r.pass, true)
     assert.equal(r.source, 'prose')
   } finally {
-    if (dirname(dir) !== base || !basename(dir).startsWith('dsh-readiness-legacy-')) throw new Error(`refusing cleanup: ${dir}`)
-    rmSync(dir, { recursive: true, force: true })
+    if (dirname(dir) === base && basename(dir).startsWith('dsh-readiness-legacy-')) rmSync(dir, { recursive: true, force: true })
   }
 })
 

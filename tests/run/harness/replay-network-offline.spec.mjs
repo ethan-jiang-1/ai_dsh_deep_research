@@ -45,7 +45,7 @@ function fakeModules() {
     },
   }
   for (const name of RESOLVE_NAMES) {
-    dns[name] = function fakeResolve(hostname, ...rest) {
+    dns[name] = function fakeResolve(_hostname, ...rest) {
       calls[name] = (calls[name] ?? 0) + 1
       const cb = rest.at(-1)
       if (typeof cb === 'function') cb(null, ['1.2.3.4'])

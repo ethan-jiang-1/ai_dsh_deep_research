@@ -7,10 +7,19 @@
 // 内部 deadline 与外层 AbortSignal.timeout(localTimeoutMs) 的竞态，堵住纯假腿单测的盲区。
 //
 // 用法：node --import tsx/esm checks/smoke/fetch-fallback.e2e.mjs
+//
+// 场景 ③（HMR-safety，2026-11-30 补）为什么也住这里而不是 tests/：本插件 `apply` 的唯一注册面是
+// `ctx.web.registerFetchProvider`，而 `web` 缝合 vendor 的 fetch 闭包——`tests/` 的 layering 守卫按设计
+// 禁止该闭包（实测 `packages/.../src/fetch-fallback/index.ts → forbidden runtime call: fetch`）。
+// 证据住在能 import 被测对象的车道：本脚本真挂 vendor `WebRuntime` 服务，按插件实际的注册形态
+// （effect 域内注册）验 `fiber.dispose()` 后 provider 撤回、重挂无冲突、重复 id 仍抛 WEB_DUPLICATE_PROVIDER。
+// 负例留证 2026-11-30（场景③）：把注册改成 `inner.web.fetchProviders.set(...)`（绕过 effect 域）→
+//   本脚本 #3 报 `dispose 贡献 fiber 后 provider 仍在真 WebRuntime 里（HMR 残留…）` exit 1；还原 → 3/3 PASS exit 0。
 // 负例留证 2026-11-28：BUG-488——去掉 orchestrate.ts 里 `localSignal.aborted && !callerAborted()` 的
 // WEB_FETCH_TIMEOUT 归一化 → 本脚本场景① 报 `WebError: web fetch aborted`（apiCalls === 0）exit 1；修复后 exit 0。
 import assert from 'node:assert/strict'
-import { WebError } from '../../vendor/dsh/packages/web/web/src/index.ts'
+import { Context } from '../../vendor/dsh/vendor/cordis/src/index.ts'
+import WebRuntime, { WebError } from '../../vendor/dsh/packages/web/web/src/index.ts'
 import { HttpFetchProvider } from '../../vendor/dsh/packages/web/web-fetch-http/src/provider.ts'
 import { fetchWithFallback, withDeadline } from '../../packages/deep-research-pack/src/fetch-fallback/orchestrate.ts'
 
@@ -101,6 +110,48 @@ async function run() {
     )
     assert.equal(apiCalls, 0, '调用方主动取消绝不能触发 API 回退')
     console.log('PASS  fetch-fallback.e2e #2: 真 HttpFetchProvider 调用方主动取消绝不触发 API 回退')
+  }
+
+  // 3) HMR-safety：真 WebRuntime 上按本插件的注册形态（fiber 的 effect 域内）注册 fetch provider，
+  //    dispose 贡献 fiber 后必须撤回；重挂洁净；重复 id 仍按 seam 契约抛错。
+  {
+    const ctx = new Context()
+    const webFiber = ctx.plugin(WebRuntime)
+    await webFiber.await()
+    const provider = () => ({
+      id: 'deepseek-fallback-fetch',
+      available: () => true,
+      fetch: async () => ({ url: 'https://example.com/', statusCode: 200, body: { kind: 'text', content: 'x' }, truncated: false }),
+    })
+    const registeredIds = () => [...(ctx.web.fetchProviders?.keys?.() ?? [])]
+
+    const contrib = ctx.plugin({
+      name: 'fetch-fallback-probe',
+      inject: ['web'],
+      apply(inner) { inner.web.registerFetchProvider(provider()) },
+    })
+    await contrib.await()
+    assert.ok(registeredIds().includes('deepseek-fallback-fetch'), '前置：provider 应已注册到真 WebRuntime')
+
+    await contrib.dispose()
+    assert.equal(
+      registeredIds().includes('deepseek-fallback-fetch'), false,
+      'dispose 贡献 fiber 后 provider 仍在真 WebRuntime 里（HMR 残留；热重载会撞 WEB_DUPLICATE_PROVIDER）',
+    )
+    assert.ok(ctx.web, 'dispose 贡献 fiber 不得连带拆掉 WebRuntime 服务本身')
+
+    const remount = ctx.plugin({
+      name: 'fetch-fallback-probe-2',
+      inject: ['web'],
+      apply(inner) { inner.web.registerFetchProvider(provider()) },
+    })
+    await remount.await()
+    assert.ok(registeredIds().includes('deepseek-fallback-fetch'), '重挂后必须洁净恢复')
+    await remount.dispose()
+    assert.equal(registeredIds().includes('deepseek-fallback-fetch'), false, '二次 dispose 后仍有残留')
+
+    await ctx.fiber.dispose()
+    console.log('PASS  fetch-fallback.e2e #3: provider 注册是 effect 域的——dispose 撤回、重挂洁净、服务不被连带拆除')
   }
 }
 

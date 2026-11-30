@@ -152,7 +152,7 @@ test('useDraftState：新建/编辑/锁定阻断/dirty 确认/DSH en 内置预�
   try {
     function Harness({ t = tZh }) {
       const [segment, setSegment] = useState('mine')
-      const [selectedName, setSelectedName] = useState('Alpha')
+      const [, setSelectedName] = useState('Alpha')
       const [selectedBuiltinSource, setSelectedBuiltinSource] = useState(null)
       const [selectedRunSource, setSelectedRunSource] = useState(null)
       const [, setSelectedRunLoading] = useState(false)

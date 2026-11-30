@@ -6,6 +6,7 @@
 
 | 卡 | 状态 | 一句话 |
 |---|---|---|
+| [2026-11-30-team-replay-and-fixture-sidecar](2026-11-30-team-replay-and-fixture-sidecar.md) | 推敲中 | 团队通路的 keyless 回放证据（Q1 = `spawn_teammate` 会话在 `dsh-llm-replay` 下按什么键绑定）+ 快照 fixture 的可读 sidecar（Q2 = 令牌化改谁）；两项都需一次实测对照实验才能定性 |
 
 已结卡见 [_archived/settled_issues](../_archived/settled_issues/README.md)。
 

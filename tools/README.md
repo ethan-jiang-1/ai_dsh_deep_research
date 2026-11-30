@@ -17,7 +17,7 @@
 | [`record/`](record/README.md) | act | fixture/oracle/资产账录制，overlay 与测试索引生成 |
 | [`release/`](release/README.md) | act | tarball/手册/市场索引导出、源码移交包 |
 | [`clean/`](clean/README.md) | act | 运行区保留期清理（默认 dry-run） |
-| `test/` | 非面（管道件） | 静默测试背压包装（`run-silent`）与 `pre-commit` 暂存改动面路由（`pre-commit-scope`） |
+| `test/` | 非面（管道件） | 静默测试背压包装（`run-silent`）、`pre-commit` 暂存改动面路由（`pre-commit-scope`）与测试件 `checkJs` 棘轮基线维护（`checkjs-baseline`） |
 | [`hooks/`](hooks/README.md) | judge（例外） | pre-commit 红灯拦 commit |
 | 根级 | 非面 | `env.sh` 配置入口（sourced） |
 
@@ -85,6 +85,7 @@
 |---|---|
 | test/run-silent.mjs | 测试输出背压包装（`pnpm test:silent`）：全绿单行汇总、失败全量倾倒并写 `runtime/smoke-workspace/run-silent.last.log`；解析 `executed_tests > 0` 与 `skipped == 0`，拦 0 用例空跑与过滤零命中 |
 | test/pre-commit-scope.mjs | 消费 `checks/lib/harness/change-scope-route.mjs` 解析暂存区路径并展开对应测试文件清单，供 `hooks/pre-commit` 把日常 commit 控制在 `<15s` 量级 |
+| test/checkjs-baseline.mjs | 测试件 `checkJs` 棘轮基线维护（`pnpm typecheck:tests`）：报告总量 vs 基线、回归与新文件；`--lower` 只在总量下降时重写 `checks/checkjs-baseline.json`，拒绝上调 |
 
 ## 根级配置（非面）
 

@@ -1,9 +1,22 @@
 name: model-smoke
 
-# 真模型档：只手动触发，不进 PR/required。fork 无 secret 时任务会因 preflight exit 2 硬失败，
-# 不把「全跳过」伪装成绿（with-key policy 的本仓落地）。
+# 真模型档（D62，2026-11-30）：手动 + master push + 同仓 PR 三种触发，**不进 required**。
+#
+# 为什么加触发：模型可见面（persona / skill / 手册 / 工具 schema）的变化，快照 B 层只证「到达」，
+# 不证「当前模型会不会照做」——那类证据此前只在有人记得手动跑时才有（DSH with-key policy：
+# 「no-key test proves plumbing; only a with-key run proves the agent works against a real model」）。
+#
+# 为什么仍然不进 required：真模型档慢且花钱，`ci.yml` 的 all-checks-passed 聚合不 needs 它，
+# 合并不被它阻塞（DSH 同形：e2e.yml 是独立 workflow，不是 PR verdict 的一部分）。
+#
+# fork PR 条件跳过（没有授权 secret 的事件不跑）；同仓 master push **必须**有 secret——
+# 缺了就是 preflight 硬失败，不把「全跳过」伪装成绿（未跑 ≠ 通过）。
 on:
   workflow_dispatch:
+  push:
+    branches: [master]
+  pull_request:
+    branches: [master]
 
 permissions:
   contents: read
@@ -15,9 +28,22 @@ concurrency:
 jobs:
   l4-lite:
     name: L4-lite (with-key)
+    # fork PR 没有授权 secret：job 级条件跳过（job 显示 skipped，不是绿）。
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.fork == false
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
+      - name: Preflight (key must be present)
+        env:
+          DEEPSEEK_API_KEY: ${{ secrets.DEEPSEEK_API_KEY }}
+        run: |
+          if [ -z "${DEEPSEEK_API_KEY}" ]; then
+            echo "::error::DEEPSEEK_API_KEY 未配置——本 workflow 在 ${GITHUB_EVENT_NAME} 上必须真跑模型，"
+            echo "::error::不能让「全跳过」伪装成绿。修法：仓库 Settings → Secrets and variables → Actions"
+            echo "::error::新增 DEEPSEEK_API_KEY；或在不需要真模型证据的分支上不要触发本 workflow。"
+            exit 1
+          fi
+          echo "preflight OK: DEEPSEEK_API_KEY 在场"
       - name: Checkout (with pinned DSH submodule)
         uses: actions/checkout@v5
         with:

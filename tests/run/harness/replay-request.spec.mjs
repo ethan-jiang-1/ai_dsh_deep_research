@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { captureReadyOf, compareReplayRequests, unjudgedInjectionKinds, unexpectedInjectionKinds, sentinelInAssistantText, turnCompleted } from '../../../checks/lib/shared/replay-request.mjs';
+import { captureReadyOf, compareReplayRequests, compareReplaySettlements, unjudgedInjectionKinds, unexpectedInjectionKinds, sentinelInAssistantText, turnCompleted } from '../../../checks/lib/shared/replay-request.mjs';
 
 // 录制面 = 场景声明里的 cases（research-face 只录研究角色；方法编辑不是研究面，不应
 // 因为盘上多一个 preset 就要求一份不存在的 research-face 录制）。
@@ -348,21 +348,21 @@ test('time-context 只比 turn/step：墙钟不同不红，步序不同红', () 
   const sameClockDiff = [...base, mk(1, '2031-05-05T11:11:11+08:00')];
   const diffStep = [...base, mk(2, '2026-10-28T00:00:00+08:00')];
   assert.ok(compareReplayRequests(expected, sameClockDiff).every(({ ok }) => ok), '墙钟差异不参与比较');
-  const verdict = compareReplayRequests(expected, diffStep).find(({ id }) => id === 'time-context');
-  assert.equal(verdict.ok, false, '注入步序变化必须红');
+  const found = compareReplayRequests(expected, diffStep).find(({ id }) => id === 'time-context');
+  assert.equal(found.ok, false, '注入步序变化必须红');
 });
 
 // 负例留证 2026-11-12：BUG-091 / BUG-106——历史 completed + 哨兵不得为后续 open/failed 回合作证。
 // 还原法 = turnCompleted 用全量 some；sentinelInAssistantText 用全量 assistant texts。
 test('BUG-091 / BUG-106 当前回合：历史 completed/哨兵不夺权，末回合 completed 才放行', () => {
-  const line = (obj) => JSON.stringify(obj)
+  const ln = (obj) => JSON.stringify(obj)
   const done = [
-    line({ type: 'turn/start', data: { turn: 1 } }),
-    line({ type: 'assistant/message', data: { message: { content: [{ type: 'text', text: '探针完成' }] } } }),
-    line({ type: 'turn/end', data: { turn: 1, reason: { kind: 'completed' } } }),
+    ln({ type: 'turn/start', data: { turn: 1 } }),
+    ln({ type: 'assistant/message', data: { message: { content: [{ type: 'text', text: '探针完成' }] } } }),
+    ln({ type: 'turn/end', data: { turn: 1, reason: { kind: 'completed' } } }),
   ]
-  const open = [...done, line({ type: 'turn/start', data: { turn: 2 } }), line({ type: 'assistant/message', data: { message: { content: [{ type: 'text', text: '仍在工作' }] } } })]
-  const failed = [...open, line({ type: 'turn/end', data: { turn: 2, reason: { kind: 'failed' } } })]
+  const open = [...done, ln({ type: 'turn/start', data: { turn: 2 } }), ln({ type: 'assistant/message', data: { message: { content: [{ type: 'text', text: '仍在工作' }] } } })]
+  const failed = [...open, ln({ type: 'turn/end', data: { turn: 2, reason: { kind: 'failed' } } })]
   assert.equal(turnCompleted(done.join('\n')), true)
   assert.equal(turnCompleted(open.join('\n')), false)
   assert.equal(turnCompleted(failed.join('\n')), false)
@@ -384,8 +384,8 @@ test('runtime-context：profile 安装根随 DSH_HOME 归一；包内路径后�
   const a = msg('/Users/me/runtime/harness-home', 'manual.md')
   const b = msg('/home/ci/ci-home', 'manual.md')
   const c = msg('/home/ci/ci-home', 'other.md')
-  assert.equal(compareReplayRequests([a], [b]).find((verdict) => verdict.id === 'runtime-context').ok, true)
-  assert.equal(compareReplayRequests([a], [c]).find((verdict) => verdict.id === 'runtime-context').ok, false)
+  assert.equal(compareReplayRequests([a], [b]).find((item) => item.id === 'runtime-context').ok, true)
+  assert.equal(compareReplayRequests([a], [c]).find((item) => item.id === 'runtime-context').ok, false)
 })
 
 // 负例留证 2026-11-14：BUG-027——C0b 就绪谓词曾内联在慢壳；抽纯函数后 0/部分/全挂三态可直测。
@@ -396,4 +396,31 @@ test('捕获就绪：0 期望 / 部分 / 全挂 三态（BUG-027）', () => {
   assert.equal(captureReadyOf(['a', 'b'], ['a']), false)
   assert.equal(captureReadyOf(['a', 'b'], ['b', 'a', 'c']), true)
   assert.equal(captureReadyOf(['a'], ['a']), true)
+})
+
+// 负例留证 2026-11-30：回放「脚本位全消费」判据（DSH `assertConsumed` 的本仓等价物）。
+// 失败类原型 = `snapshot-replay.entry` 头注记过的事故：title LLM 也是 llm/stream 消费者，按 first-call 序
+// 偷吃一个脚本位，3 次搜索只回放 2 次——当时修法是禁用 title，**没有计数断言**，下一个新 llm/stream 消费者
+// 进来会再踩一次。红配方：让 live 少一次结算（expected 3 / actual 2）→ 本用例红。
+test('回放结算计数：录制多少次模型结算，回放就必须消费多少次（assertConsumed 等价物）', () => {
+  const settle = (text) => ({ type: 'assistant/message', data: { message: { content: [{ type: 'text', text }] } } })
+  const attempt = { type: 'assistant/attempt', data: { turn: 1, step: 1, stream: [] } }
+
+  // 相等 → 绿（含 assistant/attempt 也计入结算）
+  const three = [settle('a'), attempt, settle('b'), settle('c')]
+  assert.equal(compareReplaySettlements(three, [...three]).ok, true)
+
+  // 少一次（title LLM 偷吃脚本位）→ 红，且报出两个数
+  const dropped = compareReplaySettlements(three, [settle('a'), settle('b'), settle('c')])
+  assert.equal(dropped.ok, false, 'live 少一次结算必须红')
+  assert.equal(dropped.expected, 4)
+  assert.equal(dropped.actual, 3)
+  assert.match(dropped.detail, /4/, '红详情必须点名期望数')
+  assert.match(dropped.detail, /3/, '红详情必须点名实际数')
+
+  // 多一次（新消费者又拉了一次模型）→ 红
+  assert.equal(compareReplaySettlements([settle('a')], [settle('a'), settle('b')]).ok, false, 'live 多一次结算必须红')
+
+  // 零结算的夹具（纯文本回合也有 1 次结算；真 0 = 没有模型调用）→ 相等即绿
+  assert.equal(compareReplaySettlements([], []).ok, true)
 })

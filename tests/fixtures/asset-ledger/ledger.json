@@ -628,7 +628,7 @@
       "lane": "checks",
       "class": "check-gate",
       "cost": "fast-inproc",
-      "uniqueClaim": "真模型档可触发通道契约（W3-7）——model-smoke 只能手动触发，且缺 secret 时 preflight 硬失败。",
+      "uniqueClaim": "真模型档可触发通道契约（W3-7；D62 起改为「触发可见、required 之外」）。",
       "oracleType": "external",
       "sunset": "随门禁/台账合同退役"
     },
@@ -710,6 +710,16 @@
       "cost": "fast-inproc",
       "uniqueClaim": "覆盖边界（2026-10-28 评分轮 Phase D；同日卫生轮扩到 pack 纯件）。",
       "oracleType": "external",
+      "sunset": "随门禁/台账合同退役"
+    },
+    {
+      "path": "tests/checks/test-infra/tests-typecheck.test.mjs",
+      "domain": "checks",
+      "lane": "checks",
+      "class": "check-gate",
+      "cost": "fast-inproc",
+      "uniqueClaim": "tests-typecheck — 测试代码自身的类型面（`tsconfig.tests.json` + 棘轮），DSH「测试代码自身也过静态门」的本仓落点。",
+      "oracleType": "canonical",
       "sunset": "随门禁/台账合同退役"
     },
     {
@@ -1713,6 +1723,16 @@
       "sunset": "随被测模块删除"
     },
     {
+      "path": "tests/contracts/session-fixture-corpus.spec.mjs",
+      "domain": "contracts",
+      "lane": "spec",
+      "class": "contract",
+      "cost": "fast-inproc",
+      "uniqueClaim": "session-fixture-corpus — `snapshots/` 下每份 Session 投影件都必须能被 DSH 真 parser 读通。",
+      "oracleType": "canonical",
+      "sunset": "随被测模块删除"
+    },
+    {
       "path": "tests/contracts/skill-parser-contract.spec.mjs",
       "domain": "contracts",
       "lane": "spec",
@@ -1840,6 +1860,16 @@
       "cost": "fast-inproc",
       "uniqueClaim": "method-library-tool（host 半）的默认操作回归：`method_library_set_default` 的核对与回执",
       "oracleType": "canonical",
+      "sunset": "随被测模块删除"
+    },
+    {
+      "path": "tests/pack/contract/method-library-tool-hmr.spec.mjs",
+      "domain": "pack",
+      "lane": "spec",
+      "class": "unit-pure",
+      "cost": "fast-inproc",
+      "uniqueClaim": "method-library-tool-hmr.spec.mjs — `method-library-tool` 的注册生命周期（DSH 台阶三「Every registry gets an",
+      "oracleType": "self-referential",
       "sunset": "随被测模块删除"
     },
     {
@@ -3069,6 +3099,16 @@
       "class": "vendor-compat",
       "cost": "fast-inproc",
       "uniqueClaim": "导出形态守卫 · 真 Loader 往返（W0-5；vendor 源码契约层，跑 `pnpm test:vendor`）。",
+      "oracleType": "canonical",
+      "sunset": "随 vendor 换 pin 重校"
+    },
+    {
+      "path": "tests/vendor/loader-composition.vendor.spec.mjs",
+      "domain": "vendor",
+      "lane": "vendor",
+      "class": "vendor-compat",
+      "cost": "fast-inproc",
+      "uniqueClaim": "loader-composition.vendor.spec.mjs — 进程内**真 Loader boot**（DSH 插件五台阶第④级的进程内一半）。",
       "oracleType": "canonical",
       "sunset": "随 vendor 换 pin 重校"
     }

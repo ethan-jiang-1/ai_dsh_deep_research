@@ -135,9 +135,9 @@
   },
   "fetch-fallback.e2e.mjs": {
     "tier": "dev-only",
-    "reason": "fetch-fallback 变更时本地实跑（零外网实例化真 HttpFetchProvider 验证外层 deadline 竞态与调用方取消边界）；因传递引入 node:net/fetch 不入 tests/ 回归层，nightly 已达上限不扩默认频率",
+    "reason": "fetch-fallback 变更时本地实跑（零外网实例化真 HttpFetchProvider 验证外层 deadline 竞态与调用方取消边界；HMR-safety 面因 `web` 缝合 fetch 闭包被 layering 禁止进入 tests/，故证据住在能 import 被测对象的本车道）；nightly 已达上限不扩默认频率",
     "cost": "fast",
-    "uniqueClaim": "真 HttpFetchProvider 遇外层 localTimeoutMs deadline 时归一 WEB_FETCH_TIMEOUT 并触发 API 回退，且调用方主动 abort 绝不回退（BUG-488）",
+    "uniqueClaim": "真 HttpFetchProvider 遇外层 localTimeoutMs deadline 时归一 WEB_FETCH_TIMEOUT 并触发 API 回退、调用方主动 abort 绝不回退（BUG-488）+ 真 WebRuntime 上 provider 注册是 effect 域的（dispose 撤回 / 重挂洁净 / 服务不被连带拆除）",
     "oracle": [
       "tests/pack/fetch-fallback/fetch-fallback-orchestration.spec.mjs"
     ],

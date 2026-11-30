@@ -73,15 +73,16 @@ AGENTS.md §命令速查）：
 
 ### 自写代码的证据阶梯（驾驶舱与未来 `src/` 套件；test-strategy 语料五台阶移植）
 
-本仓自写的插件代码（当前 = 驾驶舱 D18 + 抓取回退 D31；未来任何 `src/` 套件同表对号）按五个台阶
-逐级抬高入口真实性——跳过任何一级都有对应的静默失效形态：
+本仓自写的插件代码（当前 = 驾驶舱 D18 + 抓取回退 D31 + host 半工具/投影行；未来任何 `src/` 套件同表对号）
+按五个台阶逐级抬高入口真实性——跳过任何一级都有对应的静默失效形态。选层程序 =
+[adding-a-test-asset](../../.agents/skills/adding-a-test-asset/SKILL.md)（本表只登记本仓现有载体，不复制判断规则）：
 
 | 台阶 | 本仓证据 | 载体 |
 |---|---|---|
 | ① 导出形态守卫 | `src/index.ts` / `src/client/index.ts`：named exports（`inject` / `apply`）在场、无 `export default`、`inject` 为字符串数组 | `tests/pack/contract/export-shape.spec.mjs`（keyless 秒级） |
 | ② 行为 / 谓词 | `src/lib/` 每个折算谓词有正例 + 错误路径用例，同 diff 交付 | `tests/<domain>/*.spec.mjs` |
-| ③ 注册生命周期与原语装配 | 静态全量包 `scoped.effect(...)` + **DSH 生产原语进程内直挂**（`Context`/`SlotRegistry`/`LocaleRuntime`/`SidebarRightTabRegistry`/`SessionProjectionRegistry` 验 HMR `fiber.dispose()` 与依赖服务重载，详见 [DSH 原生测试武器库](../testing.md#dsh-native-test-weapons)） | verify 门禁 `client-effect-wrap` + [browser-plugin.spec.mjs](../../tests/cockpit/client/browser-plugin.spec.mjs) / [host-projection-plugin.spec.mjs](../../tests/pack/contract/host-projection-plugin.spec.mjs) |
-| ④ 真挂载 | pack 构建产物经真 DSH web 装载（真入口路径；挂载失败只有真会话抓得到） | `client-load.entry`（真浏览器断言清单） |
+| ③ 注册生命周期与原语装配 | 静态全量包 `scoped.effect(...)` + **DSH 生产原语进程内直挂**（`Context`/`SlotRegistry`/`LocaleRuntime`/`SidebarRightTabRegistry`/`SessionProjectionRegistry`/`ToolRuntime` 验 dispose 撤回、重挂洁净与服务不受牵连，详见 [DSH 原生测试武器库](../testing.md#dsh-native-test-weapons)）。host 半同样对号：`method-library-tool` 的 3 工具 + 1 投影在真 `ToolRuntime`/`SessionProjectionRegistry` 上验 dispose；`fetch-fallback` 的 `web` provider 注册因 fetch 闭包被 `layering` 禁止进 `tests/`，证据住其专有 e2e 车道 | verify 门禁 `client-effect-wrap` + [browser-plugin.spec.mjs](../../tests/cockpit/client/browser-plugin.spec.mjs) / [host-projection-plugin.spec.mjs](../../tests/pack/contract/host-projection-plugin.spec.mjs) / [method-library-tool-hmr.spec.mjs](../../tests/pack/contract/method-library-tool-hmr.spec.mjs) / [fetch-fallback.e2e.mjs](../../checks/smoke/fetch-fallback.e2e.mjs) |
+| ④ 真实组合 | 两级：**进程内真 Loader** 读真 `cordis.yml`（证 YAML → `unwrapExports` → `apply` 这条链，以及 `disabled: true` 真的阻断挂载——出厂面收窄的第一类语义）+ **发布形态** pack 构建产物经真 DSH web 装载（挂载失败只有真会话抓得到） | [loader-composition.vendor.spec.mjs](../../tests/vendor/loader-composition.vendor.spec.mjs) / [bundle-composition.vendor.spec.mjs](../../tests/vendor/bundle-composition.vendor.spec.mjs) + `client-load.entry`（真浏览器断言清单） |
 | ⑤ 组装面 | persona、全部 request/header 与四处 user/message 注入（工作区指令 / skill 目录 / 运行时上下文 / 时钟序列）走 snapshot-replay B 层（组装请求 diff）；用户可见面走 C 层渲染金标准 | `snapshot-replay.entry` + 场景声明 [snapshots/replay/research-face/snapshot.json](../../snapshots/replay/research-face/snapshot.json) |
 
 ## 交付与部署形态（本包怎么送到用户手里）

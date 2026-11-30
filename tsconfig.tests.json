@@ -1,0 +1,19 @@
+{
+  // 测试代码自身的类型面（Node 面，与 tsconfig.scripts.json 同编译选项）：pnpm test 的 .mjs 件此前不在任何
+  // 类型面里。本面不进 `pnpm typecheck` 的零诊断门——历史诊断以棘轮（只降不升）把守：
+  // 判据 = checks/lib/test-infra/checkjs-ratchet.mjs，基线 = checks/checkjs-baseline.json，
+  // 消费 = tests/checks/test-infra/tests-typecheck.test.mjs（pnpm test 车道），降基线 = node tools/test/checkjs-baseline.mjs --lower。
+  // include 根与 INCLUDE_ROOTS 同步（tests-typecheck 对账）。tests/cockpit（.tsx / CSS / 双 Context 面）另案：
+  // 该面在 Node 面有平面错配噪声，须在 client 面下单独立面（实测 1153 条，见 Note）。
+  "extends": "./tsconfig.scripts.json",
+  "include": [
+    "tests/run/**/*.mjs",
+    "tests/pack/**/*.mjs",
+    "tests/checks/**/*.mjs",
+    "tests/contracts/**/*.mjs",
+    "tests/vendor/**/*.mjs",
+    "tests/fixtures/**/*.mjs",
+    "checks/smoke/**/*.mjs",
+    "probes/**/*.mjs"
+  ]
+}

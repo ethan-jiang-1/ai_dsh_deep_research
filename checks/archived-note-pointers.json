@@ -513,11 +513,6 @@
     },
     {
       "source": "docs/decisions.md",
-      "target": "notes/archived/2026-09-24-ui-observability-surfaces.md",
-      "reason": "决策台账 D18 行与外部研究材料表的琢磨稿指针（行内标注'已归档'——观察面选项推敲与十二坑考古的历史家）"
-    },
-    {
-      "source": "docs/decisions.md",
       "target": "notes/archived/2026-09-24-web-tool-rows.md",
       "reason": "2026-11-10 归档批次（第二批）路径重定向：2026-09-24-web-tool-rows 已移入冻结层，此处为既有出处链（实现记录/门禁红证/历史叙事），登记为历史指针"
     },
