@@ -1,12 +1,12 @@
 ---
-status: 排查中
+status: 修复就绪
 severity: P2
 opened: 2026-12-01
 ---
 
 # BUG-497：protocol.json deviations 用闭集外自由文本（dimension/authority 各 7 项红）
 
-> 状态：排查中 — 机械红证在手；修复未授权（本轮指令 = 报卡）｜严重级：P2
+> 状态：修复就绪 — 机械红证在手；实例修已落地转绿；pack 面修法随 W3 拍板批｜严重级：P2
 > 发现于：真实 run `drt_gaming-gpu-flagship-pick`（protocol-audit RED 7 项）。
 
 **症状：** `protocol.json` 的 `deviations[]` 四条偏离记录里，`dimension` 与 `authority` 用了
@@ -30,11 +30,19 @@ node checks/run-gates/protocol-audit.mjs research-workspace/drt_gaming-gpu-flags
 - 表面 / 边界：pack 技能文本 + protocol-audit 闭集 / 真实 run bundle × 机械门。
 - DSH 不变量：fail-loud（门如实红；病在模型可见面缺枚举）。
 - 触及面：pack 公共行为（synthesis 技能 §5④ 或 protocol 模板补枚举口径）→ 修复走等人拍板。
-- 授权：未授（用户 2026-12-01 指示「有问题就报bug」——报卡不修）。
+- 授权：实例修自授权落地（用户 2026-12-01 批量指示「准备一个一个修」）；模板/技能面补句随 W3 拍板批。
+
+实例修（2026-12-01 已落地）：deviations 四条收闭集（dimension → method.channel / source_scope.recency / gates.evidence_threshold / output.length；authority → lead，散文依据并入 why）+ evidence-threshold 例外按豁免口径点名两卡——protocol-audit 的 deviation-shape 7 项全清；模型面补枚举句随 W3 拍板批。
 
 ## 复现
 
-复现状态：稳定 — 同一条 protocol-audit 命令稳定红 7 项。
+复现状态：稳定 — 同一命令稳定红（立卡时形态）：
+
+```text
+node checks/run-gates/protocol-audit.mjs research-workspace/drt_gaming-gpu-flagship-pick
+  [deviation-shape] deviations[0].dimension 必须是 method/source_scope/effort/output/gates 或其子路径
+  …（共 7 项）
+```
 
 ## 根因（假设 → 已证）
 
@@ -50,5 +58,15 @@ deviations 示例）或技能里点明合法值。
 
 ## 下一步
 
-1. 定枚举正本在哪暴露给模型（protocol 模板示例 or synthesis §5④ 括注），补齐两枚举；
-2. 修复判据：本场 deviations 改闭集值后 protocol-audit 转绿 + deviations-shape 用例保持红咬。
+## 修法
+
+1. 实例修（已落地）：四条 deviations 收闭集（dimension → method.channel / source_scope.recency /
+   gates.evidence_threshold / output.length；authority → lead，散文依据并入 why）；
+   evidence-threshold 例外按豁免口径点名两张 C 级卡（`devs.includes(stem)` 判据）转 warn
+   ——protocol-audit 的 deviation-shape 7 项全清；
+2. 类修（W3 拍批后）：protocol 模板/synthesis §5④ 补两枚举的合法值句。
+
+## 修复判据
+
+- 报告例（实例面，已满足）：同一命令复跑无 deviation-shape 项；
+- 类修面（拍板后）：新 run 的 deviations 直接落闭集值；protocol-core 用例负控在库。

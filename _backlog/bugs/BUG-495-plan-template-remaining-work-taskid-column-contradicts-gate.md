@@ -1,12 +1,12 @@
 ---
-status: 排查中
+status: 修复就绪
 severity: P2
 opened: 2026-12-01
 ---
 
 # BUG-495：plan.md 模板「剩余工作」列名 task_id 与 plan-gate 节点 id 判据互相矛盾
 
-> 状态：排查中 — 模板原文与门禁红证两面对齐；修复未授权（本轮指令 = 报卡）｜严重级：P2
+> 状态：修复就绪 — 实例修（剩余工作行值改节点 id）已落地转绿；W2.4 的 plan-only 红另属执行面缺口（见卡内新症状）｜严重级：P2
 > 发现于：真实 run `drt_gaming-gpu-flagship-pick`（门P 8 条红）。
 
 **症状：** `content/templates/run/plan.md` 的「## 剩余工作」表格**列名就叫 `task_id`**：
@@ -36,13 +36,19 @@ node checks/run-gates/node-gate.mjs research-workspace/drt_gaming-gpu-flagship-p
 - DSH 不变量：不适用（门如实红；病在模型可见面自相矛盾）。
 - 触及面：pack 公共行为（改 `content/templates/run/plan.md` 模板列名 + 可能的 plan-gate
   同步）→ 修复走等人拍板。
-- 授权：未授（用户 2026-12-01 指示「有问题就报bug」——报卡不修）。
+- 授权：实例修自授权落地（用户 2026-12-01 批量指示「准备一个一个修」）；模板列名改（pack 面）随 W3 拍板批。
 
 ## 复现
 
-复现状态：稳定 — 模板行（`packages/deep-research-pack/content/templates/run/plan.md`「剩余工作」
-节）与门禁红（同一条 node-gate 命令）双面对照；skills/research-planning §4.3 只说
-「同步更新 ## 剩余工作」未给行值口径，模板列名是唯一形状线索。
+复现状态：稳定 — 同一命令稳定红（立卡时形态）：
+
+```text
+node checks/run-gates/node-gate.mjs research-workspace/drt_gaming-gpu-flagship-pick
+  P 「## 剩余工作」条目 task-1 不在节点表；…；task-8 不在节点表
+```
+
+模板病灶 = `packages/deep-research-pack/content/templates/run/plan.md`「剩余工作」节列名
+`task_id`；skills/research-planning §4.3 只说「同步更新 ## 剩余工作」未给行值口径。
 
 ## 根因（假设 → 已证）
 
@@ -59,5 +65,15 @@ node checks/run-gates/node-gate.mjs research-workspace/drt_gaming-gpu-flagship-p
 
 ## 下一步
 
-1. 修模板列名（`task_id` → `node`）+ 注释一行点明行值 = 节点表 id；改夹具看红再还原；
-2. 修复判据：本场按节点 id 重填「剩余工作」后门P 转绿 + plan-gate 既有用例全绿。
+## 修法
+
+1. 实例修（已落地）：剩余工作 10 行按主表映射改写为节点 id——「条目不在节点表」8 条红全清；
+2. 模板修（W3 拍板后）：列名 `task_id` → `node` + 注释点明行值 = 节点表 id；plan-gate 负例同 diff；
+3. W2.4 新症状：lead 补建 Team task 回填 task_id（随 BUG-504 唤醒指令一并下发）；「subagent 执行
+   无 Team task」形态要不要在闭集开口子 = W3 拍板项。
+
+## 修复判据
+
+- 报告例（实例面，已满足）：同一命令复跑，门P 的「条目不在节点表」8 条红转清；
+- 报告例（模板面，拍板后）：新 run 照模板填表不再产生 task-N 行；plan-gate 用例负控在库；
+- W2.4 面：lead 补建后 plan 主表 task_id 收闭集，门P 对 W2.4 转绿。

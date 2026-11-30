@@ -1,12 +1,12 @@
 ---
-status: 排查中
+status: 修复就绪
 severity: P2
 opened: 2026-12-01
 ---
 
 # BUG-496：findings 模板 lens_gaps 占位符歧义——「topic × lens 未覆盖的 id」诱导叙述串
 
-> 状态：排查中 — 模板占位符原文与门F 红证对齐；修复未授权（本轮指令 = 报卡）｜严重级：P2
+> 状态：修复就绪 — 模板占位符原文与门F 红证对齐；实例修已落地转绿；pack 面修法随 W3 拍板批｜严重级：P2
 > 发现于：真实 run `drt_gaming-gpu-flagship-pick`（门F：F1/F2 两组红）。
 
 **症状：** findings.md 的 F1/F2 块把 `lenses:` / `lens_gaps:` 写成了叙述串：
@@ -39,11 +39,18 @@ node checks/run-gates/node-gate.mjs research-workspace/drt_gaming-gpu-flagship-p
 - 表面 / 边界：pack 模板 + run 门判据 / 真实 run bundle × 机械门。
 - DSH 不变量：不适用（门如实红；病在模板占位符语义）。
 - 触及面：pack 公共行为（改 findings 模板 + synthesis §1 的字段口径）→ 修复走等人拍板。
-- 授权：未授（用户 2026-12-01 指示「有问题就报bug」——报卡不修）。
+- 授权：实例修自授权落地（用户 2026-12-01 批量指示「准备一个一个修」）；模板/技能面补句随 W3 拍板批。
+
+实例修（2026-12-01 已落地）：17 个 finding 的 lens_gaps 全部对齐门算差集（叙述串 → 纯 id，说明并入备注）——门F 转 PASS；模板占位符改写随 W3 拍板批。
 
 ## 复现
 
-复现状态：稳定 — 同一条 node-gate 命令稳定红；模板占位符原文已录（上文）。
+复现状态：稳定 — 同一命令稳定红（立卡时形态）：
+
+```text
+node checks/run-gates/node-gate.mjs research-workspace/drt_gaming-gpu-flagship-pick
+  F F1 的 lens「T1 × practitioner（…）」不是真实 lens id；…（7 条）
+```
 
 ## 根因（假设 → 已证）
 
@@ -59,5 +66,14 @@ node checks/run-gates/node-gate.mjs research-workspace/drt_gaming-gpu-flagship-p
 
 ## 下一步
 
-1. 修模板 + 技能口径（同 diff）；门F 用例已覆盖该违约形态（F1/F2 形态即负例）；
-2. 修复判据：本场 F1/F2 改为真实 lens id 后门F 转绿 + 新模板下不再产生叙述串。
+## 修法
+
+1. 实例修（已落地）：17 个 finding 的 lens_gaps 按门算差集逐条对齐（叙述串 → 纯 id；说明并入
+   备注）——门F 转 PASS（「gap 四态合法；lens_gaps 与 topics/evidence 差集一致」）；
+2. 模板修（W3 拍批后）：占位符改 `<lens id，取自 topics.md 的 lenses>`，synthesis §1 行式口径
+   同步补「值域 = topics.lenses 闭集」；门F 负例在库（本卡 7 条红即负例记录）。
+
+## 修复判据
+
+- 报告例（实例面，已满足）：同一命令复跑门F = PASS；
+- 模板面（拍板后）：新模板下 findings 不再产生叙述串（纪律句 + 门F 双保险）。
