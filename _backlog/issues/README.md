@@ -6,6 +6,7 @@
 
 | 卡 | 状态 | 一句话 |
 |---|---|---|
+| [2026-11-30-notes-inline-ref-drift](2026-11-30-notes-inline-ref-drift.md) | 推敲中 | 活跃 Note 决定段的内联路径/符号无人执行事实同步：43/139 篇有可映射漂移，先定三分判据再改语料，常驻形态待拍板 |
 
 已结卡见 [_archived/settled_issues](../_archived/settled_issues/README.md)。
 
