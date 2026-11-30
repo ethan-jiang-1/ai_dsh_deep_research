@@ -19,7 +19,23 @@
 | 卡 | 状态 | 严重级 | 一句话 |
 |---|---|---|---|
 | [BUG-491](BUG-491-lead-progress-broadcast-in-silent-zone.md) | 修复落地 | P2 | lead 在静默自主区向用户反复播报进度并逐回合收尾，违反本包两点交互纪律（真实 run 取证 + 红谓词升格门禁） |
+| [BUG-492](BUG-492-critic-readiness-json-invented-keys-blocks-delivery.md) | 排查中 | P1 | critic 终局声明 readiness.json 自创 5 键，门②判 invalid 阻断本场交付 |
+| [BUG-493](BUG-493-lead-rewrites-critic-verdicts-raw-and-projection.md) | 排查中 | P1 | lead 汇编 verdicts-r1.json 改写 critic 裁决原文（raw 重排 + 投影缩写改写） |
+| [BUG-494](BUG-494-gate-a-coverage-inline-na-cells-false-red.md) | 排查中 | P2 | 门A 覆盖表不认内联「n/a：理由」格——合规形态被误判「无法核」假红 |
+| [BUG-495](BUG-495-plan-template-remaining-work-taskid-column-contradicts-gate.md) | 排查中 | P2 | plan.md 模板「剩余工作」列名 task_id 与 plan-gate 节点 id 判据互相矛盾 |
+| [BUG-496](BUG-496-findings-template-lens-placeholder-ambiguity-invites-prose.md) | 排查中 | P2 | findings 模板 lens_gaps 占位符「topic × lens 未覆盖的 id」歧义诱导叙述串 |
+| [BUG-497](BUG-497-protocol-deviations-free-text-outside-closed-sets.md) | 排查中 | P2 | protocol.json deviations 用闭集外自由文本（dimension/authority 各 7 项红） |
+| [BUG-498](BUG-498-d28-absolute-paths-and-invented-top-level-leads-verified.md) | 排查中 | P2 | D28 三违约——绝对路径进 leads/leads-verified/evidence 卡 + 白名单外新顶层件 |
+| [BUG-499](BUG-499-claim-verdict-batches-dispatched-concurrently.md) | 排查中 | P2 | claim 复核批次 r1/r2 同 step 并发派发，违反 synthesis §5 串行逐批纪律 |
+| [BUG-500](BUG-500-trajectory-smell-flags-wave-parallel-dispatch-as-violation.md) | 排查中 | P2 | run-trajectory 的 orchestration-drift 把 Wave 并行派发误报为「违反串行逐批等待约定」 |
+| [BUG-501](BUG-501-verdict-audit-readiness-warn-misdiagnoses-invalid-declaration.md) | 排查中 | P2 | verdict-audit 的 readiness-unparsed warn 把「声明件 invalid」误诊成「终局判定行不被认」 |
+| [BUG-502](BUG-502-evidence-excerpt-fidelity-drift-nine-mismatches.md) | 排查中 | P2 | 证据卡摘录保真漂移——evidence-audit 报 9/699 摘录与来源不符（MAJOR 9） |
+| [BUG-503](BUG-503-reader-final-template-forward-references-vn-in-workstage.md) | 排查中 | P2 | reader-final 首段模板让 pre-拍板 工作稿前指 final/vN.md——终稿页签悬空 canonical 指针 |
 
+> 2026-12-01 审计批注：BUG-492…503 为 `drt_gaming-gpu-flagship-pick` 交付前全量体检
+> （node-gate / schema-scan / evidence-audit / protocol-audit / verdict-audit / run-trajectory /
+> silent-zone-audit 七面）+ 会话语料逐条定性的产物；同场三发形状漂移（492/493/497）指向
+> 「模型可见面缺闭集/逐字纪律 + 写时无机械校验」这一类，收口时优先类修评估。
 
 ## 最近归档
 
@@ -175,10 +191,12 @@
 
 （2026-11-17 批 I 运行时依赖/安装边界闭环（11 张，229–239），批 Note =
 [2026-11-17-runtime-deps-install-boundary](../../notes/implemented/bug-fix/2026-11-17-runtime-deps-install-boundary.md)：
+[BUG-229](../_archived/fixed_bugs/BUG-229-client-bundle-react-peer-missing.md) [BUG-230](../_archived/fixed_bugs/BUG-230-shipped-surface-devref-lookbehind-bypass.md) [BUG-231](../_archived/fixed_bugs/BUG-231-shipped-surface-source-scan-gaps.md) [BUG-232](../_archived/fixed_bugs/BUG-232-row-deps-scope-no-lib-types.md) [BUG-233](../_archived/fixed_bugs/BUG-233-cold-start-inside-repo-not-clean-room.md) [BUG-234](../_archived/fixed_bugs/BUG-234-release-entry-pins-dev-dsh-home.md) [BUG-235](../_archived/fixed_bugs/BUG-235-lifecycle-uses-global-dsh.md) [BUG-236](../_archived/fixed_bugs/BUG-236-tarball-workspace-dev-dependencies.md) [BUG-237](../_archived/fixed_bugs/BUG-237-stale-dev-home-profiles.md) [BUG-238](../_archived/fixed_bugs/BUG-238-peer-range-wider-than-engines.md) [BUG-239](../_archived/fixed_bugs/BUG-239-public-type-entry-relative-imports-unshipped.md)。
 ）
 
 （2026-11-17 批 H 发布面自足闭环（10 张，219–228），批 Note =
 [2026-11-17-shipped-boundary-self-contained](../../notes/implemented/process/2026-11-17-shipped-boundary-self-contained.md)：
+[BUG-219](../_archived/fixed_bugs/BUG-219-pack-types-unexported-dts-overshipped.md) [BUG-220](../_archived/fixed_bugs/BUG-220-pack-readme-user-section-dev-smokes.md) [BUG-221](../_archived/fixed_bugs/BUG-221-runtime-skill-references-dev-check-file.md) [BUG-222](../_archived/fixed_bugs/BUG-222-runtime-skill-references-dev-design-doc.md) [BUG-223](../_archived/fixed_bugs/BUG-223-runtime-skill-hardcodes-dev-workspace.md) [BUG-224](../_archived/fixed_bugs/BUG-224-pack-client-bundle-dev-path-comments.md) [BUG-225](../_archived/fixed_bugs/BUG-225-pack-dts-dev-path-comments.md) [BUG-226](../_archived/fixed_bugs/BUG-226-runtime-scripts-config-dev-path-comments.md) [BUG-227](../_archived/fixed_bugs/BUG-227-pack-boundary-no-shipped-dev-ref-gate.md) [BUG-228](../_archived/fixed_bugs/BUG-228-pack-files-broad-allowlist-no-set-assertion.md)。
 ）
 
 （2026-11-17 批 G 命名空间搬家残差闭环（10 张，209–218），批 Note =
@@ -270,6 +288,7 @@
 [147](../_archived/fixed_bugs/BUG-147-client-hitl-zero-answers-false-green.md) 0 题假绿；
 [148](../_archived/fixed_bugs/BUG-148-evidence-short-quotes-not-audited.md) 短引文审计。
 ）
+（2026-11-13 [BUG-135](../_archived/fixed_bugs/BUG-135-slug-charset-unwritten-binding-silent.md) slug 字符集成文并放宽为 `[A-Za-z0-9][A-Za-z0-9._-]*`；绑定/门/CLI 共用。）
 （2026-11-13 边界复查批（8 张，127–134）：
 [127](../_archived/fixed_bugs/BUG-127-library-halfwidth-parens-provenance-default.md) 半角括号；
 [128](../_archived/fixed_bugs/BUG-128-method-heading-ideographic-space-duplicate.md) U+3000；
@@ -331,8 +350,31 @@
 [112](../_archived/fixed_bugs/BUG-112-plan-recorded-slash-false-positive.md) recorded 上下文。
 ）
 （2026-11-12 交付门/回归链修整：
+[BUG-074](../_archived/fixed_bugs/BUG-074-readiness-inline-quote-hijack.md) readiness 同行多判定取真实终局；
+[BUG-075](../_archived/fixed_bugs/BUG-075-hitl2-pending-row-counted-as-decision.md) HITL2 未决行不再当成拍板 + 最新 ask 见证；
+[BUG-076](../_archived/fixed_bugs/BUG-076-schema-scan-whitelist-missing-protocol-artifacts.md) schema-scan 白名单补协议/复核/wave 新件；
+[BUG-077](../_archived/fixed_bugs/BUG-077-protocol-audit-write-reference-error.md) protocol-audit `--write` 补 import；
+[BUG-078](../_archived/fixed_bugs/BUG-078-portable-bundle-path-relative-escape.md) portableBundlePath 相对 `..` 逃逸拒绝；
+[BUG-079](../_archived/fixed_bugs/BUG-079-user-env-smoke-dead-import-seed-core.md) user-env.entry 死 import 复活。
 ）
 （2026-11-11 同批协议审计 / 收活契约 fail-loud 收口，去向 = [Note](../../notes/implemented/bug-fix/2026-11-11-protocol-audit-presence-and-depth-codec.md)：
+[BUG-048](../_archived/fixed_bugs/BUG-048-protocol-depth-projection-first-pair-only.md) 深度集合单一编解码（deep 生成器 / 单值 / 非连续不再假红或漏检）；
+[BUG-049](../_archived/fixed_bugs/BUG-049-protocol-projection-lines-absent-silent.md) §Protocol 三行缺席改 warning；
+[BUG-050](../_archived/fixed_bugs/BUG-050-strategy-channel-absent-and-workflow-null-workers.md) 通道缺席 warning + workflow 无 Wave 拓扑 red；
+[BUG-052](../_archived/fixed_bugs/BUG-052-protocol-epoch-day-granularity-retro-red.md) 断代认交付回执时刻，同日早场不再追溯；
+[BUG-053](../_archived/fixed_bugs/BUG-053-plan-header-claims-first-match-anywhere.md) plan 头抽 `headerBlockOf`，正文提及不冒充；
+[BUG-054](../_archived/fixed_bugs/BUG-054-cells-cap-count-only-canonical-bullet.md) lens 行单一解析（`-`/`*`/`+`/缩进/大小写），读不出 = red；
+[BUG-056](../_archived/fixed_bugs/BUG-056-protocol-projection-unreadable-values-silent.md) §Protocol 数值/分节读不出 = red；投入数字按上限语义；
+[BUG-057](../_archived/fixed_bugs/BUG-057-acceptance-check-exit-code-contradicts-verdict-contract.md) acceptance-check 退出码收回全仓 verdict 契约（FAIL/UNVERIFIED/零判据 = 1）；
+[BUG-058](../_archived/fixed_bugs/BUG-058-plan-cycle-has-no-mechanical-check.md) 有环 plan → red `plan-cycle`，`planIssuesOf` 增 cycle 并抑制误导性 wave-prefix；
+[BUG-060](../_archived/fixed_bugs/BUG-060-host-health-freemem-macos-underreports.md) host-health 改平台可用内存口径（macOS vm_stat / Linux MemAvailable），client-load 不再常态 NOT-RUN；
+[BUG-062](../_archived/fixed_bugs/BUG-062-acceptance-manual-evidence-overwritten-by-regeneration.md) `acceptance.md` 的人工走查节在重跑验收 / `--repair` 时保留，不再静默丢失；
+[BUG-063](../_archived/fixed_bugs/BUG-063-web-ui-nav-chrome-copy-english-only.md) web-ui-nav 的 sidebar/preview chrome 常量改双语，cdp-probe 展开未命中显式报错；
+[BUG-055](../_archived/fixed_bugs/BUG-055-mixed-language-ui-half-i18n.md) 驾驶舱 UI 全部走 locale（521 键、组件 + 数据面 fold；en 零 CJK，源码 CJK 扫描守卫）；
+[BUG-051](../_archived/fixed_bugs/BUG-051-replay-smoke-panerows-undeclared.md) 回放 C3/C5 的 `paneRows` 崩溃修复；真机 C0–C5 全 PASS（B·persona 快照红另计）；
+[BUG-059](../_archived/fixed_bugs/BUG-059-replay-locator-hardcodes-zh-locale-owned-labels.md) 回放浏览器钉 zh-CN + 双语定位；lead C2/C3/C5 PASS；
+[BUG-061](../_archived/fixed_bugs/BUG-061-replay-c2-guide-capsule-missing-after-locale-pin.md) 右栏展开/收起 chrome 双语 + C2 结构化诊断；
+[BUG-065](../_archived/fixed_bugs/BUG-065-run-driver-cache-key-omits-dev-overlay.md) run-driver 缓存键纳入 dev 外壳指纹。）
 （BUG-047 已于 2026-11-11 修复归档到 [fixed 池](../_archived/fixed_bugs/BUG-047-method-library-selection-invisible.md)——`var()` 后拼十六进制 alpha 的声明被浏览器整条丢弃 → `LibraryRow` + `color-mix` 选中态（tint/边线/accent bar/名字加重）+ 焦点环分离 + 源码扫描契约测试；真机隔离档 computed 值与截图双证）
 （BUG-046 已于 2026-11-10 修复归档到 [fixed 池](../_archived/fixed_bugs/BUG-046-readiness-parenthetical-unparsed.md)——`## readiness（终局）` 短括号标签窄放宽；红先 2 例 → 18/18，全量 1107/1107 + verify 绿；未动手册/snapshot）
 （2026-10-23 宪章复核发现的历史偏差按 **grandfather** 处理：只读证据、不建卡、不修、不追改；它们只用于约束新 run 的契约，记录 = [复核证据](../_archived/research/run-bundle-charter/2026-10-23-issue-review-verification.md)。）
