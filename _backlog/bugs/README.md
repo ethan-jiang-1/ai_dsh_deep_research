@@ -32,6 +32,7 @@
 | [BUG-502](BUG-502-evidence-excerpt-fidelity-drift-nine-mismatches.md) | 修复落地 | P2 | 证据卡摘录保真漂移——evidence-audit 报 9/699 摘录与来源不符（MAJOR 9） |
 | [BUG-503](BUG-503-reader-final-template-forward-references-vn-in-workstage.md) | 修复落地 | P2 | reader-final 首段模板让 pre-拍板 工作稿前指 final/vN.md——终稿页签悬空 canonical 指针 |
 | [BUG-504](BUG-504-r2-claim-round-missing-critical-verdicts.md) | 排查中 | P1 | r2 轮 claim 复核只覆盖改稿 claim——C1/C9 两条 critical 缺最新轮裁决，verdict-audit 覆盖门红 |
+| [BUG-505](BUG-505-run-kickoff-forges-hitl2-decision-row-when-turn-unwoken.md) | 排查中 | P1 | run-kickoff 对活等待 HITL2 卡只写记账行——会话未唤醒却伪造交付决策记录（伪造行已复原） |
 
 > 2026-12-01 审计批注：BUG-492…503 为 `drt_gaming-gpu-flagship-pick` 交付前全量体检
 > （node-gate / schema-scan / evidence-audit / protocol-audit / verdict-audit / run-trajectory /

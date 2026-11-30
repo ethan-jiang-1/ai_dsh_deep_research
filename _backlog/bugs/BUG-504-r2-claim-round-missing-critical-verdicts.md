@@ -6,7 +6,7 @@ opened: 2026-12-01
 
 # BUG-504：r2 轮 claim 复核只覆盖改稿 claim——C1/C9 两条 critical 缺最新轮裁决，verdict-audit 覆盖门红
 
-> 状态：排查中 — 修复动作须真实 critic 裁决（不能由操作侧代写），随卡附驱动处方｜严重级：P1
+> 状态：排查中 — 修复动作须真实 critic 裁决（操作侧不可代写）；文本注入处方在活等待形态下已实证不可行（见下），只剩浏览器一条路｜严重级：P1
 > 发现于：真实 run `drt_gaming-gpu-flagship-pick`（修 BUG-493 拆掉 `note` 字段、判据不再短路后暴露）。
 
 **症状：** lead 的第 2 轮 claim 复核（W5.1-r2，改稿后 7 条）只重裁了 C2–C7/C10 八条中变化的 7 条，
@@ -49,7 +49,18 @@ node checks/run-gates/verdict-audit.mjs research-workspace/drt_gaming-gpu-flagsh
 - 同机制第 N 次：模型可见面缺合同句（类 B，本仓第 4 例同场）。
 - 处置：实例修（真实重裁）+ 类修候选（synthesis §5 补轮覆盖句）随 W3 批。
 
-## 下一步（run 侧原位修处方，二选一）
+## 实测结论（2026-12-01，代理驱动尝试）
+
+按用户放行尝试代理驱动（`run-kickoff --session --prompt`）：注入指令原文被工具写成一条 HITL2
+「决策行」并落 §Decisions，但**会话日志没有任何新事件**（无 user/message、无 turn/start）——HITL2 是
+`timeout: -1` 的开放回合，文本注入只会 splice 进 next-turn、永不消费（run-ops §3）。伪造行已删除复原，
+工具侧缺陷另立 [BUG-505](BUG-505-run-kickoff-forges-hitl2-decision-row-when-turn-unwoken.md)。
+
+⟹ **本卡的可执行修复路径只剩一：真浏览器驱动**（`hitl-answer` 形态的浏览器，但此处需要的是
+「向 lead 发自由文本」而非「选项作答」）——即用户在 GUI 里发那两句，或操作侧用 cdp-probe 的
+`--ask` 在真浏览器里发。前者最省事。
+
+## 下一步（run 侧原位修处方）
 
 1. **用户在 GUI 对 lead 会话发**（推荐——HITL2 卡保持可答，修完直接拍板）：
 
