@@ -42,6 +42,9 @@ const verdictsTextOf = ({ round = 1, raw = rawOf([ITEM]), verdicts = [withBatch(
   verdicts,
 })
 
+/**
+ * @param {Record<string, any>} [overrides] 覆盖项：raw/verdicts/assistantTexts/rounds/required 等。
+ */
 function fixture(overrides = {}) {
   const raw = overrides.raw ?? rawOf([ITEM])
   const round = overrides.round ?? 1
@@ -165,6 +168,24 @@ test('raw 带 ```json 围栏：剥围栏解析、raw 仍按原文与 child 正�
   const fenced = `\`\`\`json\n${rawOf([ITEM])}\n\`\`\``
   const result = auditClaimVerdicts(fixture({ raw: fenced, assistantTexts: [fenced] }))
   assert.deepEqual(result.problems, [], JSON.stringify(result.problems))
+})
+
+// 负例留证 2026-12-01：BUG-493——lead 汇编把 child 终文的 pretty JSON 重排成单行（not-verbatim）、
+// 再把 reason 缩写改写进投影（raw-reparse）：真实 run drt_gaming-gpu-flagship-pick 两轮实抓形态。
+// 红配方：verbatimMatches 改成「解析等价即算逐字」或 projectVerdict 删 reason 字段 → 本例变绿即放宽。
+test('BUG-493：child 原文 / raw / 投影三向漂移（raw 改写 + 投影再缩写）→ not-verbatim + raw-reparse 双红', () => {
+  // 真实 r1 形态：child 终文（pretty，reason=原判）→ 落盘 raw 被改写重排（reason=改写一）→
+  // 投影再缩写（reason=改写二）。注意：纯重排（解析等价）是合同允许形态（normalizeVerbatim 家族），
+  // 只有内容改写才咬。
+  const childText = JSON.stringify([ITEM], null, 2)
+  const editedRaw = rawOf([{ ...ITEM, reason: '数值链成立（改写一）' }])
+  const result = auditClaimVerdicts(fixture({
+    raw: editedRaw,
+    assistantTexts: [childText],
+    verdicts: [{ ...withBatch(ITEM), reason: '数值链成立（缩写二）' }],
+  }))
+  assert.ok(codes(result).includes('not-verbatim'), 'raw 与 child 内容不一致——原文落盘不许改写')
+  assert.ok(codes(result).includes('raw-reparse'), '投影与 raw 不一致——六字段须从 raw 重解析')
 })
 
 test('raw 带围栏但投影被改 → raw-reparse（围栏不是放宽投影的借口）', () => {

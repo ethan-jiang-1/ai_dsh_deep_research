@@ -21,6 +21,7 @@ import { parseReadinessDeclaration, readinessOfSources } from '../../../packages
 import { deliveryGate } from '../../../checks/lib/gates/node-gate-delivery-gate.mjs'
 import { withCompleteBundle } from './node-gate-helpers.mjs'
 
+/** @param {string} reviewText @param {string|object|undefined} [declaration] 声明件文本或对象；undefined = 缺席。 */
 const makeBundle = (reviewText, declaration = undefined) => {
   const base = realpathSync(tmpdir())
   const dir = mkdtempSync(join(base, 'dsh-readiness-'))
@@ -102,6 +103,32 @@ test('非法声明：坏 JSON / 未知键 / 错版本 / 错值 → fail-closed',
       assert.equal(r.source, 'invalid', JSON.stringify(declaration))
     } finally { cleanup() }
   }
+})
+
+// 负例留证 2026-12-01：BUG-492——critic 终局声明在五键契约外补「自认为该有」的核对字段
+// （真实 run drt_gaming-gpu-flagship-pick 实抓形态：critical[]/major[] 明细 + coverage_ok/claims_ok
+// 布尔 + reviewed_at）→ 门② invalid fail-closed。红配方：把 readinessOfSources 的未知键判据
+// 删掉（只认缺键不认多余键）→ 本例变绿即判据被放宽。
+test('BUG-492：五键契约外加自创核对键（明细数组/布尔/时间戳）→ invalid fail-closed', () => {
+  const declaration = {
+    version: 2,
+    readiness: 'PASS',
+    conditional: false,
+    round: 3,
+    at: '2026-12-01T00:02:52+08:00',
+    counts: { critical: 0, major: 0, minor: 13, unverified: 0, rechecked_urls: 1 },
+    critical: [],
+    major: [],
+    coverage_ok: true,
+    claims_ok: true,
+    reviewed_at: '2026-12-01T00:02:52+08:00',
+  }
+  const { dir, cleanup } = makeBundle('## readiness（终局）: PASS\n', declaration)
+  try {
+    const r = readinessOfBundle(dir)
+    assert.equal(r.pass, false, '自创键 = 不合法声明，不得放行')
+    assert.equal(r.source, 'invalid')
+  } finally { cleanup() }
 })
 
 test('共享判据：驾驶舱与门禁同一函数——声明 PASS + 无散文判定 → PASS', () => {

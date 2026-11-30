@@ -1,12 +1,12 @@
 ---
-status: 排查中
+status: 修复就绪
 severity: P2
 opened: 2026-12-01
 ---
 
 # BUG-498：D28 三违约——绝对路径进 leads/leads-verified/evidence 卡 + 白名单外新顶层件
 
-> 状态：排查中 — schema-scan 红证在手；修复未授权（本轮指令 = 报卡）｜严重级：P2
+> 状态：修复就绪 — 实例修（绝对路径）已落地转绿（2026-12-01）；leads-verified.md 归属 = 产品三选一待拍板｜严重级：P2
 > 发现于：真实 run `drt_gaming-gpu-flagship-pick`（schema-scan 契约期 1/1 RED）。
 
 **症状（三件，同场）：**
@@ -33,11 +33,16 @@ node checks/run-gates/schema-scan.mjs research-workspace/drt_gaming-gpu-flagship
 - 触及面：a) run 侧修（绝对路径改写 + leads-verified 并回 leads.md 或移子目录）不触面；
   b) 若「leads-verified 是合理产物形态」→ schema 白名单/手册归 top-level 清单的改动触
   文档合同，等人拍板。
-- 授权：未授（用户 2026-12-01 指示「有问题就报bug」——报卡不修）。
+- 授权：实例修（绝对路径）自授权落地（用户 2026-12-01 批量指示「准备一个一个修」）；白名单收编 = 产品拍板。
 
 ## 复现
 
-复现状态：稳定 — 同一条 schema-scan 命令稳定红。
+复现状态：稳定 —同一条命令稳定红：
+
+```text
+node checks/run-gates/schema-scan.mjs research-workspace/drt_gaming-gpu-flagship-pick
+  → RED：evidence/t2-gap-…、leads-verified.md、leads.md 含绝对路径；未登记顶层条目 leads-verified.md
+```
 
 ## 根因（假设 → 待证）
 
@@ -51,8 +56,46 @@ node checks/run-gates/schema-scan.mjs research-workspace/drt_gaming-gpu-flagship
 - 绝对路径：D28 违约历史屡发（BUG-044 回执外流是同根因类）；本卡按「叙述文件没人管」收。
 - 顶层件发明：第一例（白名单门立卡以来）——观察它是否复发再定类。
 
-## 下一步
+## 修法（实例修 + 产品决定）
 
-1. run 侧修：三文件绝对路径改相对；leads-verified.md 去向二选一（并入 leads.md 节 or 白名单
-   增补 + 手册 §顶层清单同步——后者等人拍板）；
-2. 修复判据：schema-scan 本场转绿 + 白名单用例保持红咬。
+1. **绝对路径（已落地）**：三文件报错引文里的 home 绝对前缀替换为 `<HOME>` 占位（保留 EPERM
+   诊断形态，去掉换机即断前缀）——复跑 schema-scan，三处「含绝对路径」红全部转清。
+2. **leads-verified.md 归属（待拍板三选一）**：a) 内容并入 leads.md 对应节后删除（最贴「leads
+   分片」语义，改动最大）；b) 移入 `leads/` 目录（白名单允许 leads 目录；注意 leads 分片另有
+   登记判据）；c) 白名单收编 `leads-verified.md`（改 schema-scan-core 的 TOP_LEVEL_ALLOWED +
+   手册顶层清单同步——触 pack 面）。倾向 a/b（不改合同），随 W3 批请用户定。
+
+## 修复判据
+
+- 报告例（路径面，已满足）：schema-scan 的「含绝对路径」三条转清——同一命令复跑；
+- 报告例（白名单面，待拍板后修）：「未登记顶层条目 leads-verified.md」转清；
+- 负控：schema-scan 的 ABS_PATH_RE / 白名单判据用例在库（schema-scan.spec），改坏即红。
+
+## 修复落地（路径面，2026-12-01；白名单面待拍板）
+
+```json fix-evidence
+{
+  "changes": [
+    "_backlog/bugs/BUG-498-d28-absolute-paths-and-invented-top-level-leads-verified.md",
+    "research-workspace/drt_gaming-gpu-flagship-pick/leads.md",
+    "research-workspace/drt_gaming-gpu-flagship-pick/leads-verified.md",
+    "research-workspace/drt_gaming-gpu-flagship-pick/evidence/t2-gap-nvidia-official-spec-table.md"
+  ],
+  "red": {
+    "command": "node checks/run-gates/schema-scan.mjs research-workspace/drt_gaming-gpu-flagship-pick",
+    "exit": 1,
+    "output": "evidence/t2-gap-nvidia-official-spec-table.md 含绝对路径（D28 新 run 禁）；leads-verified.md 含绝对路径（D28 新 run 禁）；leads.md 含绝对路径（D28 新 run 禁）（修复前实跑）"
+  },
+  "green": {
+    "command": "TSX_TSCONFIG_PATH=\"$(pwd -P)/packages/deep-research-pack/tsconfig.client.json\" node --import tsx/esm --test tests/run/gates/schema-scan.spec.mjs",
+    "exit": 0
+  },
+  "guard": {
+    "path": "tests/run/gates/schema-scan.spec.mjs"
+  }
+}
+```
+
+- 路径面实例修已落地（4 处 `<HOME>` 替换）；schema-scan 复跑：绝对路径三条全清，仅剩
+  「未登记顶层条目 leads-verified.md」——归属三选一待拍板（修法②）。
+- 白名单面满足前本卡不翻修复落地（判据第二面未闭合）。

@@ -2758,6 +2758,30 @@
       "oracleType": "canonical",
       "status": "provisional",
       "redRecipe": "四条变异各看红一次后还原：可见文本谓词置空 → 报告例放行即红；豁免判据放宽（去 source.kind=user）→ 唤醒回合冒充真人消息漏判红；断代比较反转 → 契约日后会话被断代吞掉红；豁免基准退回全回合 user 消息 → kickoff/guard 注入两假绿形态红"
+    },
+    {
+      "id": "BUG-492",
+      "mechanism": "critic 终局声明 readiness.json 在五键契约外自创核对键（明细数组/布尔/时间戳）",
+      "guard": "tests/run/gates/readiness-declaration.spec.mjs",
+      "oracleType": "canonical",
+      "status": "provisional",
+      "redRecipe": "readinessOfSources 未知键判据删掉（只认缺键不认多余键）→ BUG-492 实场形态例变绿即判据被放宽"
+    },
+    {
+      "id": "BUG-493",
+      "mechanism": "lead 汇编 verdicts-rN 三向漂移：child 原文被改写落 raw、投影再缩写（非纯重排——解析等价重排是合同允许形态）",
+      "guard": "tests/run/gates/verdict-audit.spec.mjs",
+      "oracleType": "canonical",
+      "status": "provisional",
+      "redRecipe": "verbatimMatches 退回「解析等价即算逐字」之外的任何放宽或 projectVerdict 删 reason 字段 → BUG-493 三向漂移例变绿即放宽"
+    },
+    {
+      "id": "BUG-502",
+      "mechanism": "证据摘录保真漂移：图表标签（图片内文本，不在 web_fetch 语料）被当摘录引文 + 转写微差",
+      "guard": "tests/run/gates/evidence-audit.spec.mjs",
+      "oracleType": "canonical",
+      "status": "provisional",
+      "redRecipe": "覆盖率判据退回 contains-only 或阈值降到 0 → BUG-502 图表标签例变绿即放宽"
     }
   ]
 }

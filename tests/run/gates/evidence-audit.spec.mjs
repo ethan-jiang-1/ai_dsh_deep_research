@@ -67,6 +67,20 @@ function fixture({ forged = false, brokenRef = false, derived = false } = {}) {
   return { bundle, sessions, realUrl };
 }
 
+// 负例留证 2026-12-01：BUG-502——analyst 把**图表标签**（benchmark 图为图片，不在 web_fetch
+// 文本语料内）当摘录引文写进 `## 原文摘录`（真实 run drt_gaming-gpu-flagship-pick 实抓：GN 图表
+// 命名被 `>` 引用 → 覆盖率 0.00）。红配方：覆盖率判据从 shingle 比对退回 contains-only 或阈值
+// 降到 0 → 本例变绿即放宽。
+test('BUG-502：图表标签转写进摘录引文（语料无此文本）→ MAJOR 转写不符', () => withTmpCleanup(() => {
+  const { bundle, sessions } = fixture();
+  const labelQuote = 'FFXIV Dawntrail (4K_Maximum)';
+  writeFileSync(join(bundle, 'evidence', 'ev-chart.md'), `---\nsource_url: https://example.com/spec/xeon-4314\nretrieved_at: 2026-09-25\nquality: B\nfound_by: analyst\nsupports: T1\nlens: quant\nsource_tier: secondary\npublisher: example.com\n---\n\n# 图表卡\n\n## 原文摘录\n\n> ${labelQuote}\n\n## 解读\n\n图表标签转写。\n`);
+  const r = auditBundle(bundle, sessions);
+  const hit = r.findings.filter((f) => f.kind === '转写不符' && f.file === 'ev-chart.md');
+  assert.equal(hit.length, 1, '语料里找不到的图表标签引文必须 MAJOR 转写不符');
+  assert.match(hit[0].detail, /覆盖率仅 0\.00/);
+}));
+
 test('干净 bundle：URL 全溯源、摘录回溯、final 链完整、无 CRITICAL', () => withTmpCleanup(() => {
   const { bundle, sessions } = fixture();
   const r = auditBundle(bundle, sessions);
