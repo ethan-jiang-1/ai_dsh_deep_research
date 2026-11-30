@@ -6,7 +6,7 @@ opened: 2026-11-24
 
 # BUG-413：evidence-audit-core 的摘录行正则缺 m 旗标，CRLF 证据卡的引文被静默丢弃→转写核对 fail-open
 
-> 严重级别：P2 ｜ 发现：2026-11-24 ｜ 状态：已修 — 结论：证据卡引文按 linesOf 采集；「没采到引文」不再伪装成「引文对不上」；去向：implemented — 批 Note [2026-11-24-encoding-equivalence-and-gate-prerequisites](../../../notes/implemented/2026-11-24-encoding-equivalence-and-gate-prerequisites.md)；审查：agent — 机械门禁（lint / typecheck / spec / checks / verify）+ 定向回归；修复落地记录见下。
+> 严重级别：P2 ｜ 发现：2026-11-24 ｜ 状态：已修 — 结论：证据卡引文按 linesOf 采集；「没采到引文」不再伪装成「引文对不上」；去向：implemented — 批 Note [2026-11-24-encoding-equivalence-and-gate-prerequisites](../../../notes/implemented/bug-fix/2026-11-24-encoding-equivalence-and-gate-prerequisites.md)；审查：agent — 机械门禁（lint / typecheck / spec / checks / verify）+ 定向回归；修复落地记录见下。
 
 ## 症状
 

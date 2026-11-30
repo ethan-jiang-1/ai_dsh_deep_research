@@ -6,7 +6,7 @@ opened: 2026-11-17
 
 # BUG-217：run-lane 的「无匹配条目」不点修正入口——dev-only 件要 `--all`，guides/67 的局部重跑也没写
 
-> 严重级别：P2 ｜ 发现：2026-11-17 ｜ 状态：已修（自授权 P2 修理型：错误信息 + 文档一行） — 结论：无匹配消息补 --all/--list 修正入口；guides/67 局部重跑补 --all；去向：implemented — [批 Note](../../../notes/implemented/2026-11-17-namespace-move-residual-fixes.md)；审查：agent — 红证回放 + 全量 verify/test（2026-11-17）
+> 严重级别：P2 ｜ 发现：2026-11-17 ｜ 状态：已修（自授权 P2 修理型：错误信息 + 文档一行） — 结论：无匹配消息补 --all/--list 修正入口；guides/67 局部重跑补 --all；去向：implemented — [批 Note](../../../notes/implemented/bug-fix/2026-11-17-namespace-move-residual-fixes.md)；审查：agent — 红证回放 + 全量 verify/test（2026-11-17）
 >
 > 位置：[checks/test/run-lane.mjs](../../../checks/test/run-lane.mjs)（第 24 行错误模板）；
 > 文档 = [docs/guides/67-test-strategy.md](../../../docs/guides/67-test-strategy.md)（§8「局部重跑」）；

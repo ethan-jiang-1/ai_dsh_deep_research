@@ -6,7 +6,7 @@ opened: 2026-11-16
 
 # BUG-206：离线闸的回归判据是源码子串，不执行 install()——BUG-067 的「覆盖」是提及冒充执行
 
-> 严重级别：P2 ｜ 发现：2026-11-16 ｜ 状态：已修 — 离线闸回归改 vm 行为证据（四形态）+ SMOKE_ONLY 理由指向直测（去向：implemented — [批 F Note](../../../notes/implemented/2026-11-16-guard-contract-hardening.md)，审查：agent — 删 patch 红 / 恢复绿）（2026-11-16）
+> 严重级别：P2 ｜ 发现：2026-11-16 ｜ 状态：已修 — 离线闸回归改 vm 行为证据（四形态）+ SMOKE_ONLY 理由指向直测（去向：implemented — [批 F Note](../../../notes/implemented/bug-fix/2026-11-16-guard-contract-hardening.md)，审查：agent — 删 patch 红 / 恢复绿）（2026-11-16）
 >
 > 位置：[tests/run/harness/replay-network-offline.spec.mjs](../../../tests/run/harness/replay-network-offline.spec.mjs)
 > 的 BUG-067 用例；被登记为 SMOKE_ONLY 的件 =
@@ -88,7 +88,7 @@ grep -n "replay-network-offline" tests/checks/test-surface.test.mjs
 
 ## 修复关联
 
-去向：implemented — [批 F Note](../../../notes/implemented/2026-11-16-guard-contract-hardening.md)。
+去向：implemented — [批 F Note](../../../notes/implemented/bug-fix/2026-11-16-guard-contract-hardening.md)。
 修复已进树；本卡同变更归档。vm 行为测试与 BUG-199 同变更；SMOKE_ONLY 理由改为指向该直测。
 
 ## 修复落地（2026-11-16）

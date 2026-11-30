@@ -147,7 +147,7 @@ intent: 查清「每个项目起来时按哪套偏好跑」今天由谁决定、
 | [D17](../../../../docs/decisions.md#d17) harness / run bundle | harness 不持 per-run 状态；run 期间零写入 | 项目默认是 workspace 用户数据，不是 harness 常量；不能写回包内 |
 | [D25](../../../../docs/decisions.md#d25) 研究配置中继面 | 面板不直写文件；期 2（Client Remote 直写库/Settings）未授权 | 面板只能中继给 Lead 或走已授权的窄 host 工具；直接写盘先要独立评审 |
 | [D46](../../../../docs/decisions.md#d46) Protocol canonical | method/source/effort/output/gates 只有一个正本；投影从它抄 | 项目默认只能是 protocol 的**输入**，不能成为第二份研究设计；实际值仍落 protocol |
-| [D48](../../../../docs/decisions.md#d48) + [Strategy Note](../../../../notes/implemented/2026-11-11-strategy-projection.md) 的 O2 | O2「策略优先 UI / 命名策略目录」被显式否掉：先证明用户会用 source/output/effort | 「项目策略面板」若以策略为主轴，就是 O2 回潮；需要新决定，不能悄悄做 |
+| [D48](../../../../docs/decisions.md#d48) + [Strategy Note](../../../../notes/implemented/architecture/2026-11-11-strategy-projection.md) 的 O2 | O2「策略优先 UI / 命名策略目录」被显式否掉：先证明用户会用 source/output/effort | 「项目策略面板」若以策略为主轴，就是 O2 回潮；需要新决定，不能悄悄做 |
 | [design/70 §7](../../../../docs/design/70-content-organization.md) | 不造 product-type / delivery-mode / company 层 | 不能把公司仓的字段表搬过来；本仓的轴是 method/lens/effort/output/source |
 | [D49](../../../../docs/decisions.md#d49) | 默认界面语言 = 中文，profile 可覆盖 | 语言不是项目默认的新字段；最多在面板里反映/深链 |
 | [D28](../../../../docs/decisions.md#d28) | 位置只是操作桶；状态从内容读 | 项目默认文件不能当 run 状态；不得用它判断 run 在飞/交付 |

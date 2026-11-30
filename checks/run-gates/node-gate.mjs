@@ -141,7 +141,7 @@ if (isMain(import.meta.url)) {
   console.log(`  A ${gates.delivery.detail}`)
   console.log(`  C ${gates.reader.detail}`)
   // 报告写入防护：tests/ 夹具区是 tracked 区——写报告=污染 git（2026-09-29 实测 6 个未跟踪文件，
-  // 红证记录见 notes/implemented/2026-09-29-quality-evidence-loop.md）。夹具判定走上面的 stdout。
+  // 红证记录见 notes/implemented/process/2026-09-29-quality-evidence-loop.md）。夹具判定走上面的 stdout。
   if (noWrite || resolve(bundleDir).startsWith(join(ROOT, 'tests') + '/')) {
     console.log(`  报告写入跳过（${argv.includes('--write') ? 'tests/ 夹具区——防 tracked 区污染' : '默认只读；--write 才落盘'}；判定如上）`)
   } else {

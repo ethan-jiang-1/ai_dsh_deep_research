@@ -6,7 +6,7 @@ intent: 量清 pack 侧源码与测试的现状与跨树 import 成本，给出�
 # pack src ↔ 测试：先同名，再按 domain 切
 
 > 证据边界：HEAD `4a523649`，2026-11-15 静态测量（AST import 图 + 盘上枚举）。未改任何文件。
-> 总轴已定案 = [implemented Note](../../../../notes/implemented/2026-11-15-test-source-mirror.md)；
+> 总轴已定案 = [implemented Note](../../../../notes/implemented/testing/2026-11-15-test-source-mirror.md)；
 > 本文只回答「pack 侧按什么 domain 切、目录怎么同名」。术语方案 A 已由用户 2026-11-15 拍定。
 
 ## 0. 结论

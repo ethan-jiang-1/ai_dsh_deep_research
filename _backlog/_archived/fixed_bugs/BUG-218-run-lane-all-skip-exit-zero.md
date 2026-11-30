@@ -6,7 +6,7 @@ opened: 2026-11-17
 
 # BUG-218：run-lane 全 SKIP 仍 exit 0——`pnpm test:entry` 作为证据命令会被误读为通过
 
-> 严重级别：P2 ｜ 发现：2026-11-17 ｜ 状态：已修（用户 2026-11-17 放行并拍板「全 SKIP = exit 2」） — 结论：全 SKIP = exit 2（verdictOf 三态矩阵），run-lane 头注与 guides/67 同步；去向：implemented — [批 Note](../../../notes/implemented/2026-11-17-namespace-move-residual-fixes.md)；审查：agent — 红证回放 + 全量 verify/test（2026-11-17）
+> 严重级别：P2 ｜ 发现：2026-11-17 ｜ 状态：已修（用户 2026-11-17 放行并拍板「全 SKIP = exit 2」） — 结论：全 SKIP = exit 2（verdictOf 三态矩阵），run-lane 头注与 guides/67 同步；去向：implemented — [批 Note](../../../notes/implemented/bug-fix/2026-11-17-namespace-move-residual-fixes.md)；审查：agent — 红证回放 + 全量 verify/test（2026-11-17）
 >
 > 位置：[checks/test/run-lane.mjs](../../../checks/test/run-lane.mjs)（汇总与 `process.exit`）；
 > 契约 = [checks/AGENTS.md](../../../checks/AGENTS.md)「verdict 契约：exit 0=全绿 / 1=断言红 / 2=未跑（前置缺席）」；

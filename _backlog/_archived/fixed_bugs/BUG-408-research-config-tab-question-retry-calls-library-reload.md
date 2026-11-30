@@ -6,7 +6,7 @@ opened: 2026-11-24
 
 # BUG-408：ResearchConfigTab 中 question.md 读取失败/空文件横幅的「重试」按钮错调库文件 reload()，永远不会重读 question.md
 
-> 严重级别：P2 ｜ 发现：2026-11-24 ｜ 状态：已修 — 结论：新增 retryAdoption()，question 读失败/空横幅的重试真正重读该次研究的 question.md；去向：implemented — 批 Note [2026-11-24-gate-cli-parsing-and-session-local-state](../../../notes/implemented/2026-11-24-gate-cli-parsing-and-session-local-state.md)；审查：agent — 机械门禁（lint / typecheck / spec / checks / verify）+ 定向回归；修复落地记录见下。
+> 严重级别：P2 ｜ 发现：2026-11-24 ｜ 状态：已修 — 结论：新增 retryAdoption()，question 读失败/空横幅的重试真正重读该次研究的 question.md；去向：implemented — 批 Note [2026-11-24-gate-cli-parsing-and-session-local-state](../../../notes/implemented/bug-fix/2026-11-24-gate-cli-parsing-and-session-local-state.md)；审查：agent — 机械门禁（lint / typecheck / spec / checks / verify）+ 定向回归；修复落地记录见下。
 
 ## 症状
 

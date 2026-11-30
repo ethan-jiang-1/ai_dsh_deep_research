@@ -366,7 +366,7 @@ export function hitlAskGate(bundleDir, sessionsRoot, hitlDate, readLog = emptyOn
   // 计划确认卡正文字数记账（HITL1 第二段，skill §6 纪律 = question 字段全长 ≤200 字）。
   // 识别与口径住 `checks/lib/shared/plan-card.mjs`（唯一语义源，与跨场投影工具同源——防两版判据漂移）。
   // 严重级 = **WARN**（记账不拦交付）：存量标定 2/2 超限（461 / 246 字），硬门会拦下每一场交付；
-  // 升硬门的前置 = 措辞收紧后连续 ≥3 场达标（判据与升格条件 = notes/implemented/2026-10-11-plan-card-length-warn.md）。
+  // 升硬门的前置 = 措辞收紧后连续 ≥3 场达标（判据与升格条件 = notes/implemented/process/2026-10-11-plan-card-length-warn.md）。
   let planCards = 0
   const planCardOver = []
   if (sessionsRoot && existsSync(sessionsRoot)) {

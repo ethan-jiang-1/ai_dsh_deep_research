@@ -5,7 +5,7 @@ opened: 2026-11-18
 
 # 推敲：门禁自测的 scope——成本在 171 次整树克隆，不在“每案例跑完整 verify”
 
-> 立卡：2026-11-18 ｜ 状态：已结（2026-11-18）｜ 类型：Task（证据基础设施 / 性能）｜ 结论：日常不跑发布档——选择面 `--gate` + fixture 复用（受控 A/B 2.2×）；重档只在发布/nightly ｜ 去向 = [Note](../../../notes/implemented/2026-11-18-gate-self-test-scope.md) ｜ 审查：agent — 受控 A/B + 全量 0 失败 + verify/test 绿 ｜ 可关闭：是（2026-11-18）
+> 立卡：2026-11-18 ｜ 状态：已结（2026-11-18）｜ 类型：Task（证据基础设施 / 性能）｜ 结论：日常不跑发布档——选择面 `--gate` + fixture 复用（受控 A/B 2.2×）；重档只在发布/nightly ｜ 去向 = [Note](../../../notes/implemented/testing/2026-11-18-gate-self-test-scope.md) ｜ 审查：agent — 受控 A/B + 全量 0 失败 + verify/test 绿 ｜ 可关闭：是（2026-11-18）
 >
 > **一句话（复核后）**：pre-commit 实测 14s，与自测无关；`gates.e2e` 慢的根因是**每个案例同步
 > 整树克隆 + 重建 git 索引**（171 次 × 1797 文件），不是“每个案例跑完整 verify”——fixture 内
@@ -124,7 +124,7 @@ T1 是关键：**日常迭代不需要全量**——改了哪道门禁就跑哪�
   旧 70.2s/66.1s → 新 30.8s/30.1s，sys 59s → 27s）。
 - **分层写进常驻规则**：根 AGENTS §工作流、[guides/60 §门禁分层](../../../docs/guides/60-dev-loop.md)、
   `checks/AGENTS.md`、`checks/README.md`——日常 commit 只跑 verify + tests，不跑发布档、不等 CI。
-- 决定与证据 = [Note](../../../notes/implemented/2026-11-18-gate-self-test-scope.md)。
+- 决定与证据 = [Note](../../../notes/implemented/testing/2026-11-18-gate-self-test-scope.md)。
 
 §4 的实施顺序与 §6 的两个未决问题自此关闭（按上表执行；§4.4 未做）。
 

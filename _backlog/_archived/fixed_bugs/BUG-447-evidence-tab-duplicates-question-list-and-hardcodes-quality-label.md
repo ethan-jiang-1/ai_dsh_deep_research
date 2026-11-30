@@ -6,7 +6,7 @@ opened: 2026-11-27
 
 # BUG-447：ResearchEvidenceTab 重复渲染两份 Question List，且中文模式下硬编码英文 Quality 标签
 
-> 严重级别：P1 ｜ 发现：2026-11-27 ｜ 状态：已修 — 结论：parseEvidenceCard 裁剪已提取的 Question List 节消除双份渲染，并将质量/信源层/默认 lens 标签纳入 locale；去向：implemented — [2026-11-27-cockpit-ux-ui-audit-fixes](../../../notes/implemented/2026-11-27-cockpit-ux-ui-audit-fixes.md)
+> 严重级别：P1 ｜ 发现：2026-11-27 ｜ 状态：已修 — 结论：parseEvidenceCard 裁剪已提取的 Question List 节消除双份渲染，并将质量/信源层/默认 lens 标签纳入 locale；去向：implemented — [2026-11-27-cockpit-ux-ui-audit-fixes](../../../notes/implemented/bug-fix/2026-11-27-cockpit-ux-ui-audit-fixes.md)
 
 ## 症状
 

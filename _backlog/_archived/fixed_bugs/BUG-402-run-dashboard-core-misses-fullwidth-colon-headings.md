@@ -6,7 +6,7 @@ opened: 2026-11-23
 
 # BUG-402：run-dashboard-core.mjs 只匹配半角冒号，真实 run 的全角「：」findings/topics/leads 被漏算为 0
 
-> 严重级别：P2 ｜ 发现：2026-11-23 ｜ 状态：已修 — 结论：topics/leads/findings 与 profile 字段统一 `[:：]`，deriveStep 不再误判 synthesis；去向：implemented — 批 Note [2026-11-23-observation-read-failure-and-async-closeout](../../../notes/implemented/2026-11-23-observation-read-failure-and-async-closeout.md)；审查：agent — 机械门禁（lint / typecheck / spec / checks / verify）+ 定向回归；修复落地记录见下。
+> 严重级别：P2 ｜ 发现：2026-11-23 ｜ 状态：已修 — 结论：topics/leads/findings 与 profile 字段统一 `[:：]`，deriveStep 不再误判 synthesis；去向：implemented — 批 Note [2026-11-23-observation-read-failure-and-async-closeout](../../../notes/implemented/bug-fix/2026-11-23-observation-read-failure-and-async-closeout.md)；审查：agent — 机械门禁（lint / typecheck / spec / checks / verify）+ 定向回归；修复落地记录见下。
 
 ## 症状
 

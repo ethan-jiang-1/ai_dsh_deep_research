@@ -6,7 +6,7 @@ opened: 2026-11-18
 
 # BUG-286：claims 的 `critical_exemption` 任意非空字符串即可绕过零 critical 红
 
-> 严重级别：P2 ｜ 发现：2026-11-18 ｜ 状态：已修（2026-11-18）— 结论：critical_exemption ≥20 字且说明无 critical 理由；去向：implemented — [批 Note](../../../notes/implemented/2026-11-18-low-confidence-20-round2.md)；审查：agent — 红证回放 + 全量 verify/test/pack.e2e
+> 严重级别：P2 ｜ 发现：2026-11-18 ｜ 状态：已修（2026-11-18）— 结论：critical_exemption ≥20 字且说明无 critical 理由；去向：implemented — [批 Note](../../../notes/implemented/bug-fix/2026-11-18-low-confidence-20-round2.md)；审查：agent — 红证回放 + 全量 verify/test/pack.e2e
 >
 > 探索轮 = [低置信区 20 卡（第 7 轮）](../settled_issues/2026-11-18-low-confidence-20-round2.md)。
 

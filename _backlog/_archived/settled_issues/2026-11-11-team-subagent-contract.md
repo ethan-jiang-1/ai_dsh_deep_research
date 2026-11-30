@@ -7,7 +7,7 @@ opened: 2026-11-11
 
 > 立卡：2026-11-11 ｜ 状态：已结 ｜ 类型：Feature ｜ 结论倾向：现在做 ｜ 可关闭：是
 > 结论：implemented — Team/subagent 合同纠偏落地；one-shot / 角色边界 / 全 run 8 槽写入模型可见面；L1/L2/L4-lite 与 snapshot B 绿，行为探针记录残余。
-> 去向：implemented — notes/implemented/2026-11-11-team-subagent-contract.md
+> 去向：implemented — notes/implemented/bug-fix/2026-11-11-team-subagent-contract.md
 
 **问题与期望结果：** 本仓的 Lead 同时挂 Team 与 `subagent`；Lead 看到的 `subagent` 工具
 描述承诺 "child 用 `send_message` 回报、可 steer/continue"，但 Team 组合把全局
@@ -88,7 +88,7 @@ opened: 2026-11-11
    target；若仍尝试，session 证据显示它被合同纠正；不再出现
    `active teammate "<id>" not found` 作为“预期路径”。
 6. snapshot B 重录；`pnpm verify` 全绿；`pnpm test` 相关测试绿；Note
-   `notes/implemented/2026-11-11-team-subagent-contract.md` 记录证据。
+   `notes/implemented/bug-fix/2026-11-11-team-subagent-contract.md` 记录证据。
 
 ## 关闭条件
 

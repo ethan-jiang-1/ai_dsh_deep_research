@@ -6,7 +6,7 @@ opened: 2026-11-27
 
 # BUG-440：ResearchMilestoneCard 在单次多文件 deliverables/presented 后重复渲染两张相同的交付里程碑卡片
 
-> 严重级别：P1 ｜ 发现：2026-11-27 ｜ 状态：已修 — 结论：research-turn.ts 对同次多文件 deliverables/presented 按 turn 级单卡去重（优先 readable*.md）；去向：implemented — [2026-11-27-cockpit-ux-ui-audit-fixes](../../../notes/implemented/2026-11-27-cockpit-ux-ui-audit-fixes.md)
+> 严重级别：P1 ｜ 发现：2026-11-27 ｜ 状态：已修 — 结论：research-turn.ts 对同次多文件 deliverables/presented 按 turn 级单卡去重（优先 readable*.md）；去向：implemented — [2026-11-27-cockpit-ux-ui-audit-fixes](../../../notes/implemented/bug-fix/2026-11-27-cockpit-ux-ui-audit-fixes.md)
 
 ## 症状
 

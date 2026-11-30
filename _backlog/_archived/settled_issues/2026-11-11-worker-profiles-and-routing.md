@@ -7,7 +7,7 @@ opened: 2026-11-11
 
 > 立卡：2026-11-11 ｜ 状态：已结 ｜ 类型：Feature ｜ 结论倾向：现在做 ｜ 可关闭：是
 > 结论：implemented — Worker profiles（research-worker / research-wave）+ 默认 + 路由矩阵 + 角色 skill 载体落地（D47）；L1/L2/L4 与真模型工具面绿。
-> 去向：implemented — notes/implemented/2026-11-11-worker-profiles.md
+> 去向：implemented — notes/implemented/architecture/2026-11-11-worker-profiles.md
 
 **问题与期望结果：** 本仓把 Team 当多角色主通道，但 DSH 的 teammate 只能 composeFrom
 Lead；scout/analyst/critic 的角色 preset 只在 `subagent(agent_preset=…)` 上生效。于是：
@@ -48,7 +48,7 @@ Team 只保留多轮协调，workflow 只在 wave executor 上，角色 skill �
 
 **下一步：** 先在本题 research 目录写一份 decision 草案（四问的方案与取舍），
 交由用户/阶段边界评审；评审通过后按 §验收标准实施，交付时写
-`notes/implemented/2026-11-11-worker-profiles.md`。
+`notes/implemented/architecture/2026-11-11-worker-profiles.md`。
 
 ## 已知与未决
 

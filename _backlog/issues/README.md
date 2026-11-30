@@ -6,6 +6,7 @@
 
 | 卡 | 状态 | 一句话 |
 |---|---|---|
+| [2026-11-30-notes-align-with-dsh](2026-11-30-notes-align-with-dsh.md) | 待落地 | notes 制度与 DSH 完全对齐：class 轴 / 机器 token / 骨架 / 封印 / 账本收口（阶段一已交付，二/三挂本卡） |
 
 已结卡见 [_archived/settled_issues](../_archived/settled_issues/README.md)。
 

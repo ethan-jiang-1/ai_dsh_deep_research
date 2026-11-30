@@ -6,7 +6,7 @@ opened: 2026-11-16
 
 # BUG-208：索引的 `.tsx` 独立抽查只验「非空」不验集合——丢一半 importer 仍绿
 
-> 严重级别：P2 ｜ 发现：2026-11-16 ｜ 状态：已修 — 索引测试列 = 独立 .tsx importer 集合（行缺/多/少都红）（去向：implemented — [批 F Note](../../../notes/implemented/2026-11-16-guard-contract-hardening.md)，审查：agent — 部分过滤红 / 恢复绿）（2026-11-16）
+> 严重级别：P2 ｜ 发现：2026-11-16 ｜ 状态：已修 — 索引测试列 = 独立 .tsx importer 集合（行缺/多/少都红）（去向：implemented — [批 F Note](../../../notes/implemented/bug-fix/2026-11-16-guard-contract-hardening.md)，审查：agent — 部分过滤红 / 恢复绿）（2026-11-16）
 >
 > 位置：[tests/checks/test-index.test.mjs](../../../tests/checks/test-index.test.mjs) 的
 > 「`.tsx` client 模块被测试直接 import 时，索引必须有非空测试列」；生成器 =
@@ -81,7 +81,7 @@ assert.notEqual(cells[3], '—', `索引把 ${module} 显示成「—」…`)
 
 ## 修复关联
 
-去向：implemented — [批 F Note](../../../notes/implemented/2026-11-16-guard-contract-hardening.md)。
+去向：implemented — [批 F Note](../../../notes/implemented/bug-fix/2026-11-16-guard-contract-hardening.md)。
 修复已进树；本卡同变更归档。索引单元格解析为 spec 列表，与独立 `tsxClientImporters()` 集合
 `deepEqual`（行缺/多/少都红）；生成器输出格式不变。
 

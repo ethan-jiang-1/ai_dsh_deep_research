@@ -6,7 +6,7 @@ opened: 2026-11-17
 
 # BUG-239：公开类型入口的相对 import 目标没随包——tarball 只带 7 个入口，`./locales.ts` / `./config.ts` 解析失败
 
-> 严重级别：P2 ｜ 发现：2026-11-17 ｜ 状态：已修（用户 2026-11-17 拍板：类型面按可达闭包 11 个随包） — 结论：公开类型面按 exports.types 可达闭包 11 文件随包；夹具 + 记录工具 + keyless/pack.e2e 双向对账；去向：implemented — [批 Note](../../../notes/implemented/2026-11-17-runtime-deps-install-boundary.md)；审查：agent — 红证回放 + 全量 verify/test/pack.e2e + 干净室三入口（2026-11-17）
+> 严重级别：P2 ｜ 发现：2026-11-17 ｜ 状态：已修（用户 2026-11-17 拍板：类型面按可达闭包 11 个随包） — 结论：公开类型面按 exports.types 可达闭包 11 文件随包；夹具 + 记录工具 + keyless/pack.e2e 双向对账；去向：implemented — [批 Note](../../../notes/implemented/bug-fix/2026-11-17-runtime-deps-install-boundary.md)；审查：agent — 红证回放 + 全量 verify/test/pack.e2e + 干净室三入口（2026-11-17）
 >
 > 位置：`packages/deep-research-pack/files` 的类型允许项（7 个入口）与
 > `lib/types/client/index.d.ts:17` / `lib/types/fetch-fallback/index.d.ts:18-19` 的相对 import；

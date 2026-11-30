@@ -8,7 +8,7 @@ opened: 2026-11-11
 > 立卡：2026-11-11 ｜ 状态：已结 ｜ 类型：Feature ｜ 结论倾向：现在做 ｜ 可关闭：是
 > 研究依据：[strategy-abstraction](../research/strategy-abstraction/README.md)（材料 §6.5/§8/§9/§13）
 > 结论：Strategy 投影（K/O/G/B 派生）+ HITL1 typed source/output + `protocol-audit` 投影门落地；M4 三场 pilot 记录在案（quick×2 `run-accept` PASS；deep×2 `protocol-audit` 绿、`run-accept` 被 D44 形状红阻断，已记残余）。
-> 去向：implemented — [Note](../../../notes/implemented/2026-11-11-strategy-projection.md) + [D48](../../../docs/decisions.md#d48)
+> 去向：implemented — [Note](../../../notes/implemented/architecture/2026-11-11-strategy-projection.md) + [D48](../../../docs/decisions.md#d48)
 > 审查：语义自审按 `reviewing-a-delivery` 走查（跨面 diff）；机械门禁全跑；用户 2026-11-11 签收。
 > 业务验收：用户已签（2026-11-11，HITL1 合同 / 用户面变更）。
 

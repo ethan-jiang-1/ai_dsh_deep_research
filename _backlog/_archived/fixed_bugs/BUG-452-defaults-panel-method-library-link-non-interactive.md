@@ -6,7 +6,7 @@ opened: 2026-11-27
 
 # BUG-452：DefaultsPanel「方法库 ›」伪链接Styled为可点导航链接却无点击响应与键盘可达性
 
-> 严重级别：P1 ｜ 发现：2026-11-27 ｜ 状态：已修（改为可聚焦 `<button>` 并打通右栏配置与工作台跳转至方法库链路） ｜ 去向：implemented — [2026-11-27-cockpit-ux-ui-blindspots-fixes](../../../notes/implemented/2026-11-27-cockpit-ux-ui-blindspots-fixes.md)
+> 严重级别：P1 ｜ 发现：2026-11-27 ｜ 状态：已修（改为可聚焦 `<button>` 并打通右栏配置与工作台跳转至方法库链路） ｜ 去向：implemented — [2026-11-27-cockpit-ux-ui-blindspots-fixes](../../../notes/implemented/bug-fix/2026-11-27-cockpit-ux-ui-blindspots-fixes.md)
 
 ## 症状
 

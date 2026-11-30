@@ -2,7 +2,7 @@
 
 > 问题：方法库怎样从表单页变成可对话共创的工作台；DSH 的会话 / 嵌入面、写入路径、状态生命周期与 UX 怎么定？
 > 消费者：[页内共创卡](../../settled_issues/2026-10-28-method-library-cocreation.md)
-> 产出的卡：[工作台重排卡](../../settled_issues/2026-10-29-method-library-workbench-redesign.md)、[工作台 Note](../../../../notes/implemented/2026-10-29-method-library-workbench.md)
+> 产出的卡：[工作台重排卡](../../settled_issues/2026-10-29-method-library-workbench-redesign.md)、[工作台 Note](../../../../notes/implemented/feature/2026-10-29-method-library-workbench.md)
 > 归档：2026-10-30（两卡与 Note 收结）
 
 ## 材料

@@ -6,7 +6,7 @@ opened: 2026-11-24
 
 # BUG-404：ResearchFinalTab 重读时硬编码按 reader 目标重绑 watcher，审计版/工作稿视图重读一次后永久丢失文件更新监测
 
-> 严重级别：P2 ｜ 发现：2026-11-24 ｜ 状态：已修 — 结论：load() 用 viewRef 计算 watcher 基线，审计版/工作稿重读后仍盯当前显示件；去向：implemented — 批 Note [2026-11-24-gate-cli-parsing-and-session-local-state](../../../notes/implemented/2026-11-24-gate-cli-parsing-and-session-local-state.md)；审查：agent — 机械门禁（lint / typecheck / spec / checks / verify）+ 定向回归；修复落地记录见下。
+> 严重级别：P2 ｜ 发现：2026-11-24 ｜ 状态：已修 — 结论：load() 用 viewRef 计算 watcher 基线，审计版/工作稿重读后仍盯当前显示件；去向：implemented — 批 Note [2026-11-24-gate-cli-parsing-and-session-local-state](../../../notes/implemented/bug-fix/2026-11-24-gate-cli-parsing-and-session-local-state.md)；审查：agent — 机械门禁（lint / typecheck / spec / checks / verify）+ 定向回归；修复落地记录见下。
 
 ## 症状
 

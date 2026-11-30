@@ -135,7 +135,7 @@ missing prerequisites exit 2, not green.
 `product-boot.entry` and the display-meta item of `lifecycle.entry` additionally need the
 `node-addon-require-builtin` native addon (`bash tools/build/bootstrap.sh` checks and rebuilds it
 automatically when prebuilds are absent; `--check` reports it before running smokes). Recorded in
-[the 2026-11-24 Note](notes/implemented/2026-11-24-gate-cli-parsing-and-session-local-state.md).
+[the 2026-11-24 Note](notes/implemented/bug-fix/2026-11-24-gate-cli-parsing-and-session-local-state.md).
 
 `pnpm verify` is the structural gate suite; `pnpm test` is the keyless regression
 suite. When you change a gate, also run:

@@ -6,7 +6,7 @@ opened: 2026-11-11
 
 # BUG-058：plan 图成环无任何机械判据——`waveCountOf` 的 null 被静默跳过，`planIssuesOf` 也不认环
 
-> 严重级别：P2 ｜ 发现：2026-11-11 ｜ 状态：已修 — 用户 2026-11-11 指示「所有 bug 都要修复」授权；有环 plan → red `plan-cycle`；`planIssuesOf` 增 `cycle` kind 并在有环时抑制 `wave-prefix`；先红后绿（2026-11-11，去向：implemented — [Note](../../../notes/implemented/2026-11-11-protocol-audit-presence-and-depth-codec.md)，审查：agent 自审 + 机械门禁）
+> 严重级别：P2 ｜ 发现：2026-11-11 ｜ 状态：已修 — 用户 2026-11-11 指示「所有 bug 都要修复」授权；有环 plan → red `plan-cycle`；`planIssuesOf` 增 `cycle` kind 并在有环时抑制 `wave-prefix`；先红后绿（2026-11-11，去向：implemented — [Note](../../../notes/implemented/bug-fix/2026-11-11-protocol-audit-presence-and-depth-codec.md)，审查：agent 自审 + 机械门禁）
 
 ## 症状
 
@@ -66,7 +66,7 @@ node --import tsx/esm runtime/explore-20261111/plan-cycle.mjs
 
 ## 修复关联
 
-已落地（2026-11-11）：`checkEffortContract` 把 `waveCountOf === null` 判红 `plan-cycle`；`plan-index.ts` 的 `planIssuesOf` 增 `cycle` kind（DFS，只沿 active 节点），有环时跳过 `wave-prefix`。证据 = `tests/run/protocol-core.test.mjs` 与 `tests/cockpit/plan-index.test.mjs` 的 BUG-058 用例先红后绿（41/41）；8 个生产 bundle 审计 parity 不变（现实 plan 无环）。去向 = [Note](../../../notes/implemented/2026-11-11-protocol-audit-presence-and-depth-codec.md)。
+已落地（2026-11-11）：`checkEffortContract` 把 `waveCountOf === null` 判红 `plan-cycle`；`plan-index.ts` 的 `planIssuesOf` 增 `cycle` kind（DFS，只沿 active 节点），有环时跳过 `wave-prefix`。证据 = `tests/run/protocol-core.test.mjs` 与 `tests/cockpit/plan-index.test.mjs` 的 BUG-058 用例先红后绿（41/41）；8 个生产 bundle 审计 parity 不变（现实 plan 无环）。去向 = [Note](../../../notes/implemented/bug-fix/2026-11-11-protocol-audit-presence-and-depth-codec.md)。
 
 原始处置（留档）：修复触及验收合同（`protocol-audit` 是 L4 门）且扩展 `planIssuesOf` 的判据面，按
 [_backlog/AGENTS](../../AGENTS.md) 不由本卡自授权；与

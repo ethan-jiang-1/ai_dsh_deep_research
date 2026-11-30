@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // gates.e2e.mjs — 门禁自测（guard the gates）
 //
-// 依据：「DSH 插件开发语料（二代）吸收审计」毕业 Note（notes/implemented/2026-10-07-dsh-plugin-corpus-absorption.md）
+// 依据：「DSH 插件开发语料（二代）吸收审计」毕业 Note（notes/implemented/process/2026-10-07-dsh-plugin-corpus-absorption.md）
 // 缺口 2。模式 = 语料 `_dsh_plugin_agent_ready_development/verify.spec.mjs` 的本仓化：
 // 把 tracked 文件复制进临时 git 仓，注入各门禁负责拦的真实回归，经**真实 verify 入口**
 // 断言目标门禁点名报红；对照组（零注入）断言目标门禁全 PASS——断言空转即红（防空语料）。

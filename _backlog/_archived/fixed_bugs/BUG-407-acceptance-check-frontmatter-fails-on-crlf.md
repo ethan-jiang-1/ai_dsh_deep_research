@@ -6,7 +6,7 @@ opened: 2026-11-24
 
 # BUG-407：acceptance-check.mjs 的 frontmatter_fields 自写正则只认 LF，遇到 CRLF 换行文件必判缺全部字段
 
-> 严重级别：P2 ｜ 发现：2026-11-24 ｜ 状态：已修 — 结论：收活验收复用 splitFrontmatter 唯一正本（CRLF 同判；真缺字段仍 FAIL）；去向：implemented — 批 Note [2026-11-24-gate-cli-parsing-and-session-local-state](../../../notes/implemented/2026-11-24-gate-cli-parsing-and-session-local-state.md)；审查：agent — 机械门禁（lint / typecheck / spec / checks / verify）+ 定向回归；修复落地记录见下。
+> 严重级别：P2 ｜ 发现：2026-11-24 ｜ 状态：已修 — 结论：收活验收复用 splitFrontmatter 唯一正本（CRLF 同判；真缺字段仍 FAIL）；去向：implemented — 批 Note [2026-11-24-gate-cli-parsing-and-session-local-state](../../../notes/implemented/bug-fix/2026-11-24-gate-cli-parsing-and-session-local-state.md)；审查：agent — 机械门禁（lint / typecheck / spec / checks / verify）+ 定向回归；修复落地记录见下。
 
 ## 症状
 

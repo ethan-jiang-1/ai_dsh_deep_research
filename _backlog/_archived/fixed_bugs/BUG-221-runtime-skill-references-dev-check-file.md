@@ -6,7 +6,7 @@ opened: 2026-11-17
 
 # BUG-221：运行时 skill `research-brief` 让 lead 依赖 `checks/lib/shared/plan-card.mjs`——该文件不随包
 
-> 严重级别：P2 ｜ 发现：2026-11-17 ｜ 状态：已修（用户 2026-11-17 放行 pack 触面；删实现文件名，改行为描述） — 结论：删实现文件名，改行为描述（计划卡由宿主按标签识别）；去向：implemented — [批 Note](../../../notes/implemented/2026-11-17-shipped-boundary-self-contained.md)；审查：agent — 红证回放 + 全量 verify/test/pack.e2e（2026-11-17）
+> 严重级别：P2 ｜ 发现：2026-11-17 ｜ 状态：已修（用户 2026-11-17 放行 pack 触面；删实现文件名，改行为描述） — 结论：删实现文件名，改行为描述（计划卡由宿主按标签识别）；去向：implemented — [批 Note](../../../notes/implemented/process/2026-11-17-shipped-boundary-self-contained.md)；审查：agent — 红证回放 + 全量 verify/test/pack.e2e（2026-11-17）
 >
 > 位置：[packages/deep-research-pack/presets/lead/skills/research-brief/SKILL.md](../../../packages/deep-research-pack/presets/lead/skills/research-brief/SKILL.md)
 > 第 76 行；该 skill 随 `presets/**` 进 tarball，会进 lead 的模型上下文。

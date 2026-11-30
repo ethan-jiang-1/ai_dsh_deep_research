@@ -6,7 +6,7 @@ opened: 2026-11-17
 
 # BUG-236：发布 tarball 的 `package.json` 仍带 14 条 `workspace:*` devDependencies
 
-> 严重级别：P2 ｜ 发现：2026-11-17 ｜ 状态：已修（用户 2026-11-17 放行 pack 触面；发布 manifest 剥离 devDependencies） — 结论：export-dist 在 staging 副本剥离 devDependencies 后打包；tarball manifest 零 workspace 协议（pack.e2e 断言）；去向：implemented — [批 Note](../../../notes/implemented/2026-11-17-runtime-deps-install-boundary.md)；审查：agent — 红证回放 + 全量 verify/test/pack.e2e + 干净室三入口（2026-11-17）
+> 严重级别：P2 ｜ 发现：2026-11-17 ｜ 状态：已修（用户 2026-11-17 放行 pack 触面；发布 manifest 剥离 devDependencies） — 结论：export-dist 在 staging 副本剥离 devDependencies 后打包；tarball manifest 零 workspace 协议（pack.e2e 断言）；去向：implemented — [批 Note](../../../notes/implemented/bug-fix/2026-11-17-runtime-deps-install-boundary.md)；审查：agent — 红证回放 + 全量 verify/test/pack.e2e + 干净室三入口（2026-11-17）
 >
 > 位置：`_dist/dsh-deep-research-pack-0.3.6.tgz` 内的 `package/package.json` 第 168 行起
 > （源 = `packages/deep-research-pack/package.json` 的 `devDependencies`）。探索轮 = [运行时/开发边界卡](../settled_issues/2026-11-17-runtime-deps-install-boundary.md) 第三轮。

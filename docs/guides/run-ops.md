@@ -1,8 +1,8 @@
 # Run 操作与排障指南（研究发起人入口）
 
-> 层：指南（怎么操作、怎么追踪运行与排障）。通道 = run 通道（安装域 `deep-research` profile：本包 + vendor `agent-team-profile` 层，[毕业 Note](../../notes/implemented/2026-09-24-m2-p1-run-channel.md)）。
+> 层：指南（怎么操作、怎么追踪运行与排障）。通道 = run 通道（安装域 `deep-research` profile：本包 + vendor `agent-team-profile` 层，[毕业 Note](../../notes/implemented/process/2026-09-24-m2-p1-run-channel.md)）。
 > **作用域**：本页服务 M2 开发通道（仓内 `deep-research` profile + `research-workspace/` + run-driver）与运行态排障。安装用户（`dsh --profile deep-research` + 任意工作区）看 [pack README](../../packages/deep-research-pack/README.md)、[`_dist/安装手册.md`](../../_dist/安装手册.md) 与 [contracts/run-forms.md](../contracts/run-forms.md)。
-> 跨角色纪律与文件契约 = [研究手册](../../packages/deep-research-pack/content/manual.md)；节点 I/O 正本 = [NODES](../../packages/deep-research-pack/presets/lead/skills/nodes-contract/SKILL.md)；四类运行状态合同 = [contracts/data-model.md](../contracts/data-model.md)；2026-09-24 历史快照 = [m2-run-mechanics](../../notes/archived/2026-09-24-m2-run-mechanics.md)。
+> 跨角色纪律与文件契约 = [研究手册](../../packages/deep-research-pack/content/manual.md)；节点 I/O 正本 = [NODES](../../packages/deep-research-pack/presets/lead/skills/nodes-contract/SKILL.md)；四类运行状态合同 = [contracts/data-model.md](../contracts/data-model.md)；2026-09-24 历史快照 = [m2-run-mechanics](../../notes/archived/architecture/2026-09-24-m2-run-mechanics.md)。
 
 ## 任务入口矩阵
 
@@ -107,14 +107,14 @@
 - **SPA 抓取通道（mcp-playwright，默认挂载）**：`bash tools/channel/boot-run.sh` 自带本地 Playwright MCP
   （npx 拉起 `@0.0.83`、headless——SPA 定价页/JS 榜单的渲染抓取；不设任何代理参数，浏览器网络
   继承环境）；`MCP_PLAYWRIGHT=0` = 显式拆。决定与环境踩坑正本 =
-  [mcp-playwright 采纳 Note](../../notes/archived/2026-10-02-mcp-playwright-adoption.md)；
+  [mcp-playwright 采纳 Note](../../notes/archived/feature/2026-10-02-mcp-playwright-adoption.md)；
 - **网络 = 原生 DSH 行为（零干预）**：boot-run 不探测网络形态、不设任何代理 env、不起任何代理
   进程——代理路由（vendor `util/http-proxy` 原生读 `http_proxy`/`https_proxy`/`no_proxy`）与 SSRF
   守卫都是 vendor 缺省行为，设不设代理完全由用户环境决定。环境处于 TUN/fake-IP 态时 `web_fetch`
   可能被原生守卫拒（`web_search` 不受影响）——那是环境形态问题，换网络环境即可，本仓不干预；
   用户自设代理 env 时 LLM SSE 流可能被撕裂（BUG-023 教训——遇「event precedes message_start」
   先查代理路径，不要先怀疑上游）。零干预的理由与拆掉的方案 =
-  [网络零干预 Note](../../notes/rejected/2026-10-13-network-vanilla-restore.md)；
+  [网络零干预 Note](../../notes/rejected/simplification/2026-10-13-network-vanilla-restore.md)；
   - **出问题第一步 = 诊断**：先把「哪场 run」变成「哪个会话」——`node probes/analyze/bundle-sessions.mjs <bundle|slug>`（bundle 不记会话 id，这是唯一反查入口；判据 = 写过 `drt_<slug>/` 的 lead 会话，并直接打印下一步命令）；再 `node probes/analyze/stream-diagnostics.mjs --session <标题|id>`（或 `--recent N`）——输出模型尝试时间线、失败密度、provider/重试策略实名、该会话的工具调用与检索查询。判定行直接给"链路/上游态 vs 间歇性"。
 - **启动 owner 与服务生命周期**：前台入口 [boot-run.sh](../../tools/channel/boot-run.sh) 自 source env.sh 后
   `exec` 同一个 [start-channel supervisor](../../tools/channel/start-channel.mjs)；run-driver 冷启动 fork 它，
@@ -147,7 +147,7 @@
 ## 1. 开哪个会话
 
 **前置（一次）：把研究工作区注册进 DSH**——侧栏只列已注册的工作区，未注册的目录在
-"新建会话"里选不到、其会话也不进侧栏（[实测根因](../../notes/archived/2026-09-26-bundle-face-wiring.md)）。
+"新建会话"里选不到、其会话也不进侧栏（[实测根因](../../notes/archived/bug-fix/2026-09-26-bundle-face-wiring.md)）。
 
 ```sh
 # 经 GUI：Workspaces 面板的 + 添加 research-workspace/ 目录；或经 RPC：
@@ -207,7 +207,7 @@ source tools/env.sh && node --import tsx/esm tools/channel/hitl-answer.mjs --por
 （计划确认卡在 quick_factual 编制下豁免）。**HITL2** 先按 §4 跑 `node-gate` / `evidence-audit`，
 再跑同一条 `hitl-answer`——交付审阅卡在 review readiness 非 PASS 时自拒（exit 4）。
 
-> **交付代答闸**（2026-10-18）：交付审阅卡在场而 review readiness 非 PASS 时，`hitl-answer` 的**默认推荐档会自拒**（exit 4）——请人工裁决，或显式 `--pick <非定稿项>`/`--custom` 表明有意为之（依据 = [hitl-proxy-delivery-guard](../../notes/archived/2026-10-18-hitl-proxy-delivery-guard.md)）。
+> **交付代答闸**（2026-10-18）：交付审阅卡在场而 review readiness 非 PASS 时，`hitl-answer` 的**默认推荐档会自拒**（exit 4）——请人工裁决，或显式 `--pick <非定稿项>`/`--custom` 表明有意为之（依据 = [hitl-proxy-delivery-guard](../../notes/archived/bug-fix/2026-10-18-hitl-proxy-delivery-guard.md)）。
 
 它逐题打印选择结果；**必须**把这次代答如实记进 bundle 的 `question.md` §Decisions 与
 `journal.md`，标注"代理模拟"（它替的是人，不是人）。HITL1 与 HITL2 都走同一条命令。
@@ -259,7 +259,7 @@ BUG-020）。
   可继续有用工作但 pending 通知明示"这不是许可"；你之后随时可答，答复作为新消息唤醒
   会话。**不是**按推荐项自动落定。timed 放行是无人值守 run 的生命线：lead persona 的
   ask 硬约束（禁 `wait: -1`，模型单参即可拆掉它）由回归测试钉住——形态判别与救活路径
-  的机制依据 = BUG-005（[goal-hitl-alignment Note](../../notes/implemented/2026-11-10-goal-hitl-alignment.md)）。
+  的机制依据 = BUG-005（[goal-hitl-alignment Note](../../notes/implemented/bug-fix/2026-11-10-goal-hitl-alignment.md)）。
   等待判据：`watch-run` 的状态行带 `hitlAgeMs`，挂起时另打 `STATE-NOTE: HITL 已等待 N 分钟`——
   600s 超时后仍显示挂起是预期（问题保持可答），不是"卡死"；判卡死看年龄 + 日志回退。
 
@@ -283,12 +283,12 @@ BUG-020）。
   把它当"最新挂起"报出）→ 别去答它：重开新会话说"继续 <slug> 这个 run"，让 lead 原样重发问询；
 - **会话日志尾部在通道死亡时不保证**（SIGTERM 后未落盘缓冲蒸发实测）——"文件即真相"只对
   bundle 文件断言；盘侧谓词消费日志前先过回退检测（watch-run 内建，回退即 fail-loud），
-  跨会话取证的结论要意识到日志可能被截断（BUG-007，[vendor-wire-semantics-and-log-tail Note](../../notes/implemented/2026-11-24-vendor-wire-semantics-and-log-tail.md)）；
+  跨会话取证的结论要意识到日志可能被截断（BUG-007，[vendor-wire-semantics-and-log-tail Note](../../notes/implemented/bug-fix/2026-11-24-vendor-wire-semantics-and-log-tail.md)）；
 - **run 目标态（0.2.0 tool-goal）**：HITL1 拍板后 lead 用 create_goal 钉住本次 run
   （objective = 定稿问题 + 交付判据）——goal-round-driver 随 base 在位，会话存活期中断的
   回合由 goal 驱动续轮（韧性增益；goal 语义随 run 生效有实测）；**通道死亡场景以文件恢复
   为准，不假设自动续轮**（通道死亡下续轮未单独实测——机制描述须有盘面支撑，
-  BUG-009（[goal-hitl-alignment Note](../../notes/implemented/2026-11-10-goal-hitl-alignment.md)）同款教训）；
+  BUG-009（[goal-hitl-alignment Note](../../notes/implemented/bug-fix/2026-11-10-goal-hitl-alignment.md)）同款教训）；
   HITL2 用 `ask_user_question` 的 `timeout: -1` 保持开放回合（答案未到不进交付；goal 轮
   不空转；无人值守时保持 pending、不烧模型调用）；lead 不再 pause/resume goal——模型不能
   resume durable paused goal，goal 从 HITL1 后保持 active，交付时 complete；
@@ -402,4 +402,4 @@ flowchart TD
 
 - HTML 仪表盘使用 canonical 日志选择器、共享 HITL 折算和共享步骤折算，但仍是 fail-soft 观察投影，不是交付绿灯；判据消费方 = `watch-run` 与机械门。
 - L2 无模型调用；`release.entry` 使用显式 `--install-only` 跳过模型就绪检查，独立默认 doctor 仍检查凭据在场。
-- 职责分组与维护面定位见 [checks/README](../../checks/README.md)、[tools/README](../../tools/README.md) 与 [policy.md](../policy.md)（历史依据 = [目录与入口治理 Note](../../notes/implemented/2026-10-05-project-navigability.md)）。
+- 职责分组与维护面定位见 [checks/README](../../checks/README.md)、[tools/README](../../tools/README.md) 与 [policy.md](../policy.md)（历史依据 = [目录与入口治理 Note](../../notes/implemented/process/2026-10-05-project-navigability.md)）。

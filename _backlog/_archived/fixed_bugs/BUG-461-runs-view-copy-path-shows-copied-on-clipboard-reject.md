@@ -6,7 +6,7 @@ opened: 2026-11-27
 
 # BUG-461：RunsView「复制路径」在剪贴板写入被拒绝时仍假绿显示「已复制」
 
-> 严重级别：P2 ｜ 发现：2026-11-27 ｜ 状态：已修（改为按 `clipboard.writeText` Promise 结果异步反馈「已复制 / 复制失败」） ｜ 去向：implemented — [2026-11-27-cockpit-ux-ui-round3-fixes](../../../notes/implemented/2026-11-27-cockpit-ux-ui-round3-fixes.md)
+> 严重级别：P2 ｜ 发现：2026-11-27 ｜ 状态：已修（改为按 `clipboard.writeText` Promise 结果异步反馈「已复制 / 复制失败」） ｜ 去向：implemented — [2026-11-27-cockpit-ux-ui-round3-fixes](../../../notes/implemented/bug-fix/2026-11-27-cockpit-ux-ui-round3-fixes.md)
 
 ## 症状
 

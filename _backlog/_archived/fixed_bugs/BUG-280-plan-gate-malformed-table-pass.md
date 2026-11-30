@@ -6,7 +6,7 @@ opened: 2026-11-18
 
 # BUG-280：plan.md 存在但节点表畸形/缺席时 planGate PASS 0 节点
 
-> 严重级别：P2 ｜ 发现：2026-11-18 ｜ 状态：已修（2026-11-18）— 结论：plan 表畸形/空 → 门 P 红；去向：implemented — [批 Note](../../../notes/implemented/2026-11-18-low-confidence-20-round2.md)；审查：agent — 红证回放 + 全量 verify/test/pack.e2e
+> 严重级别：P2 ｜ 发现：2026-11-18 ｜ 状态：已修（2026-11-18）— 结论：plan 表畸形/空 → 门 P 红；去向：implemented — [批 Note](../../../notes/implemented/bug-fix/2026-11-18-low-confidence-20-round2.md)；审查：agent — 红证回放 + 全量 verify/test/pack.e2e
 >
 > 探索轮 = [低置信区 20 卡（第 7 轮）](../settled_issues/2026-11-18-low-confidence-20-round2.md)。
 

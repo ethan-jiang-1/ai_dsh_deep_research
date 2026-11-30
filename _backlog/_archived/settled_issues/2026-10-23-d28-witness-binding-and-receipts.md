@@ -7,7 +7,7 @@ opened: 2026-10-23
 
 > 立卡：2026-10-23 ｜ 状态：已结 — P0–P3 落地（2026-10-23） ｜ 类型：实施缺陷收口 ｜ 结论倾向：现在做（用户 2026-10-23 15:13「当然都需要做」） ｜ 可关闭：是
 > 前身：[已结宪章卡](./2026-10-23-run-bundle-agent-state-and-read-chain.md)（归档卡不复开；本卡是引用它的新卡）
-> ｜ 规范正本：[D28 RFC](../../../notes/implemented/2026-10-23-run-bundle-charter.md)
+> ｜ 规范正本：[D28 RFC](../../../notes/implemented/architecture/2026-10-23-run-bundle-charter.md)
 
 ## 0. 立项来历（用户原话）
 
@@ -185,4 +185,4 @@ run-accept 把绝对语料根写进 `acceptance.md`（`sessions` 恒为绝对路
 
 - 本卡 §1/§2 = 审查实测；逐期结果回写本卡 §8（实施记录）与
   [`_backlog/_archived/research/d28-witness-binding/`](../research/d28-witness-binding/)（命令 + 结果 + 红证）。
-- 规范正文更新 = [D28 RFC](../../../notes/implemented/2026-10-23-run-bundle-charter.md)。
+- 规范正文更新 = [D28 RFC](../../../notes/implemented/architecture/2026-10-23-run-bundle-charter.md)。

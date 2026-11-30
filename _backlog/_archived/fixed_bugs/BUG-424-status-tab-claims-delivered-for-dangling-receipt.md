@@ -6,7 +6,7 @@ opened: 2026-11-24
 
 # BUG-424：状态页把「回执声明的版本不存在」当成已交付——receipt 只验 schema 不验盘上在场
 
-> 严重级别：P1 ｜ 发现：2026-11-24 ｜ 状态：已修 — 结论：回执声明版本必须由盘上在场事实核对；不在场 = 不宣布已交付 + statusReceiptDangling 告警；去向：implemented — 批 Note [2026-11-24-single-source-receipt-signature-topics](../../../notes/implemented/2026-11-24-single-source-receipt-signature-topics.md)；审查：agent — 机械门禁（lint / typecheck / spec / checks / verify）+ 定向回归；修复落地记录见下。
+> 严重级别：P1 ｜ 发现：2026-11-24 ｜ 状态：已修 — 结论：回执声明版本必须由盘上在场事实核对；不在场 = 不宣布已交付 + statusReceiptDangling 告警；去向：implemented — 批 Note [2026-11-24-single-source-receipt-signature-topics](../../../notes/implemented/bug-fix/2026-11-24-single-source-receipt-signature-topics.md)；审查：agent — 机械门禁（lint / typecheck / spec / checks / verify）+ 定向回归；修复落地记录见下。
 
 ## 症状
 

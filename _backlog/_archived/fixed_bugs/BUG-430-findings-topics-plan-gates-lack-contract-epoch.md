@@ -6,7 +6,7 @@ opened: 2026-11-24
 
 # BUG-430：findings / topics / plan 三门没有契约纪元豁免，全部历史 bundle 一律判 RED（同族五门都有）
 
-> 严重级别：P2 ｜ 发现：2026-11-24 ｜ 状态：已修 — 结论：三门接入契约纪元（2026-11-18）：历史 bundle 回到 PRE-CONTRACT 不计红，新 bundle 仍按现行判；去向：implemented — 批 Note [2026-11-24-single-source-receipt-signature-topics](../../../notes/implemented/2026-11-24-single-source-receipt-signature-topics.md)；审查：agent — 机械门禁（lint / typecheck / spec / checks / verify）+ 定向回归；修复落地记录见下。
+> 严重级别：P2 ｜ 发现：2026-11-24 ｜ 状态：已修 — 结论：三门接入契约纪元（2026-11-18）：历史 bundle 回到 PRE-CONTRACT 不计红，新 bundle 仍按现行判；去向：implemented — 批 Note [2026-11-24-single-source-receipt-signature-topics](../../../notes/implemented/bug-fix/2026-11-24-single-source-receipt-signature-topics.md)；审查：agent — 机械门禁（lint / typecheck / spec / checks / verify）+ 定向回归；修复落地记录见下。
 
 ## 症状
 

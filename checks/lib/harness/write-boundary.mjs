@@ -10,7 +10,9 @@ const SECRET_PATTERNS = [
   /\.(?:pem|key)$/i,
 ]
 const CLAUDE_PATH_RE = /(?:^|\/)\.claude(?:\/|$)|(?:^|\/)CLAUDE(?:\.local)?\.md$/
-const ARCHIVED_NOTE_RE = /^notes\/archived\/\d{4}-\d{2}-\d{2}-.+\.md$/
+// 冻结件路径 = notes/archived/<class>/yyyy-mm-dd-topic.md（2026-11-30 class 轴落地；
+// 生命周期根下的宪章 AGENTS.md / README.md / manifest.json 不是 Note，不受本守卫）。
+const ARCHIVED_NOTE_RE = /^notes\/archived\/(?:[^/]+\/)+\d{4}-\d{2}-\d{2}-.+\.md$/
 
 /**
  * 解析 `git diff --cached --name-status -M` 输出。

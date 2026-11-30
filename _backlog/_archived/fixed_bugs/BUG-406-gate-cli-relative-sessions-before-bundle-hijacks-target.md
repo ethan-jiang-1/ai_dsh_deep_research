@@ -6,7 +6,7 @@ opened: 2026-11-24
 
 # BUG-406：node-gate.mjs 与 evidence-audit.mjs 在参数中先传相对路径 --sessions 时把会话目录当成 bundleDir 审计（甚至把 RED bundle 放行成 exit 0）
 
-> 严重级别：P2 ｜ 发现：2026-11-24 ｜ 状态：已修 — 结论：三壳共用 cliArgsOf：--sessions 的值不进 positional、缺值 exit 2；真 bundle 不再被会话目录顶替；去向：implemented — 批 Note [2026-11-24-gate-cli-parsing-and-session-local-state](../../../notes/implemented/2026-11-24-gate-cli-parsing-and-session-local-state.md)；审查：agent — 机械门禁（lint / typecheck / spec / checks / verify）+ 定向回归；修复落地记录见下。
+> 严重级别：P2 ｜ 发现：2026-11-24 ｜ 状态：已修 — 结论：三壳共用 cliArgsOf：--sessions 的值不进 positional、缺值 exit 2；真 bundle 不再被会话目录顶替；去向：implemented — 批 Note [2026-11-24-gate-cli-parsing-and-session-local-state](../../../notes/implemented/bug-fix/2026-11-24-gate-cli-parsing-and-session-local-state.md)；审查：agent — 机械门禁（lint / typecheck / spec / checks / verify）+ 定向回归；修复落地记录见下。
 
 ## 症状
 

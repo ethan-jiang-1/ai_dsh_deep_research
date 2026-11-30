@@ -6,7 +6,7 @@ opened: 2026-11-27
 
 # BUG-454：1280×720 视口下「研究配置」面板「换一条」下拉菜单向下展开溢出底部视口被裁切
 
-> 严重级别：P2 ｜ 发现：2026-11-27 ｜ 状态：已修（`methodPicker <Menu>` 启用 `portal` 并限制列表最大高度可滚动） ｜ 去向：implemented — [2026-11-27-cockpit-ux-ui-blindspots-fixes](../../../notes/implemented/2026-11-27-cockpit-ux-ui-blindspots-fixes.md)
+> 严重级别：P2 ｜ 发现：2026-11-27 ｜ 状态：已修（`methodPicker <Menu>` 启用 `portal` 并限制列表最大高度可滚动） ｜ 去向：implemented — [2026-11-27-cockpit-ux-ui-blindspots-fixes](../../../notes/implemented/bug-fix/2026-11-27-cockpit-ux-ui-blindspots-fixes.md)
 
 ## 症状
 

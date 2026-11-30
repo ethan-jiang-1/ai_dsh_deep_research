@@ -6,7 +6,7 @@ opened: 2026-11-18
 
 # BUG-243：`boot-run.sh` 直起不做非默认 profile 守卫——`DSH_RUN_PROFILE=research` 绕过漂移门
 
-> 严重级别：P2 ｜ 发现：2026-11-18 ｜ 状态：已修（2026-11-18）— 结论：boot-run 直起非默认 profile fail-loud（DSH_ALLOW_STALE_PROFILE=1 逃生）；静态契约 + 真入口红证；去向：implemented — [批 Note](../../../notes/implemented/2026-11-18-move-residuals-ii.md)；审查：agent — 红证回放 + 全量 verify/test/pack.e2e + 三干净室入口
+> 严重级别：P2 ｜ 发现：2026-11-18 ｜ 状态：已修（2026-11-18）— 结论：boot-run 直起非默认 profile fail-loud（DSH_ALLOW_STALE_PROFILE=1 逃生）；静态契约 + 真入口红证；去向：implemented — [批 Note](../../../notes/implemented/bug-fix/2026-11-18-move-residuals-ii.md)；审查：agent — 红证回放 + 全量 verify/test/pack.e2e + 三干净室入口
 >
 > 位置：[tools/channel/boot-run.sh](../../../tools/channel/boot-run.sh) 第 21 行（`PROFILE="${DSH_RUN_PROFILE:-deep-research}"`）；
 > 守卫只存在于 [tools/channel/run-driver.mjs](../../../tools/channel/run-driver.mjs)（见 [BUG-242](BUG-242-run-driver-profile-flag-bypasses-guard.md)）。

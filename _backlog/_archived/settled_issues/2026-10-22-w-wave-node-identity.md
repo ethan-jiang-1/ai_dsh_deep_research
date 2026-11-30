@@ -36,7 +36,7 @@ WAVE 4：W4.1
 
 ## 落地结果（2026-10-22）
 
-- Note：[2026-10-22-w-wave-node-identity.md](../../../notes/implemented/2026-10-22-w-wave-node-identity.md)
+- Note：[2026-10-22-w-wave-node-identity.md](../../../notes/implemented/architecture/2026-10-22-w-wave-node-identity.md)
 - `pnpm test` **628 pass / 0 fail**；固定资产 `tests/fixtures/plan-wave/plan.md` 由 `plan-graph` 消费；
   `pnpm verify` 全绿；`preset-smoke` / `client-load-smoke` ALL PASS。
 - **真实 Wave run**：`drt_node24-lts-status` 使用 `W1.1 → W2.1/W2.2（WAVE 2 · 2 个并行）→ W3.1...`，

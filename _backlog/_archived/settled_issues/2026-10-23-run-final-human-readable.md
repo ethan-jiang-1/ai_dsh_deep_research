@@ -16,7 +16,7 @@ opened: 2026-10-23
 - **验收**：门C 同版/六节/长度/来源路径/链接全过；真实 run 交付回执含 reader 哈希；
   用户 2026-10-24 选择 A「收口归档」；ops 三问复核通过（未逐题记录用户原话）。
 - **去向**：[流程位卡](2026-10-23-readable-final-process.md) ·
-  [Note](../../../notes/implemented/2026-10-23-reader-final.md) · [D29](../../../docs/decisions.md)。
+  [Note](../../../notes/implemented/feature/2026-10-23-reader-final.md) · [D29](../../../docs/decisions.md)。
 
 ## 审阅上下文（先看这一节）
 

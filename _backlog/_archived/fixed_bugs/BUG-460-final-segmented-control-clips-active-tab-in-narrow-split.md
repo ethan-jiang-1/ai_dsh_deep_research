@@ -6,7 +6,7 @@ opened: 2026-11-27
 
 # BUG-460：终稿视图 SegmentedControl 在窄分屏宽度下裁切选中标签与圆角边框
 
-> 严重级别：P2 ｜ 发现：2026-11-27 ｜ 状态：已修（`.controlsBar` 启用 `container-type: inline-size` 并在窄栏下压缩 `.segmentedControl` 适应容器宽） ｜ 去向：implemented — [2026-11-27-cockpit-ux-ui-round3-fixes](../../../notes/implemented/2026-11-27-cockpit-ux-ui-round3-fixes.md)
+> 严重级别：P2 ｜ 发现：2026-11-27 ｜ 状态：已修（`.controlsBar` 启用 `container-type: inline-size` 并在窄栏下压缩 `.segmentedControl` 适应容器宽） ｜ 去向：implemented — [2026-11-27-cockpit-ux-ui-round3-fixes](../../../notes/implemented/bug-fix/2026-11-27-cockpit-ux-ui-round3-fixes.md)
 
 ## 症状
 

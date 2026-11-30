@@ -6,7 +6,7 @@ opened: 2026-11-16
 
 # BUG-203：gates.e2e 的 flag 形状——`--case=` 空值静默跑全量，`--case X` / `--jobs 8` 裸形态被忽略
 
-> 严重级别：P2 ｜ 发现：2026-11-16 ｜ 状态：已修 — flag 两形状同判 + 空值/未知参数/位置参数 exit 2（去向：implemented — [批 F Note](../../../notes/implemented/2026-11-16-guard-contract-hardening.md)，审查：agent — 旧解析红 / 新解析绿 + CLI 实跑）（2026-11-16）
+> 严重级别：P2 ｜ 发现：2026-11-16 ｜ 状态：已修 — flag 两形状同判 + 空值/未知参数/位置参数 exit 2（去向：implemented — [批 F Note](../../../notes/implemented/bug-fix/2026-11-16-guard-contract-hardening.md)，审查：agent — 旧解析红 / 新解析绿 + CLI 实跑）（2026-11-16）
 >
 > 位置：[scripts/smoke/gates.e2e.mjs](../../../scripts/smoke/gates.e2e.mjs) 的 `caseArgs`/`caseNames`
 > 解析（第 34–37 行）与 [gates-cli.mjs](../../../scripts/lib/harness/gates-cli.mjs) 的 `parseJobsArg`。
@@ -82,7 +82,7 @@ console.log(parseJobsArg(["--jobs="], 4));     // → throw（=形态有校验�
 
 ## 修复关联
 
-去向：implemented — [批 F Note](../../../notes/implemented/2026-11-16-guard-contract-hardening.md)。
+去向：implemented — [批 F Note](../../../notes/implemented/bug-fix/2026-11-16-guard-contract-hardening.md)。
 修复已进树；本卡同变更归档。裸形态实跑 = `--case test-placement-unknown-depth --jobs 2` 绿；
 空值/未知参数 exit 2。
 

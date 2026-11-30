@@ -6,7 +6,7 @@ opened: 2026-11-24
 
 # BUG-405：plan-gate.mjs 用不存在的 node.budget 属性比对新旧图快照差异，纯调预算的合法计划重写必误判 RED
 
-> 严重级别：P2 ｜ 发现：2026-11-24 ｜ 状态：已修 — 结论：快照事实比对的预算项读 node.cells.budget.value（与字段门同源）；去向：implemented — 批 Note [2026-11-24-gate-cli-parsing-and-session-local-state](../../../notes/implemented/2026-11-24-gate-cli-parsing-and-session-local-state.md)；审查：agent — 机械门禁（lint / typecheck / spec / checks / verify）+ 定向回归；修复落地记录见下。
+> 严重级别：P2 ｜ 发现：2026-11-24 ｜ 状态：已修 — 结论：快照事实比对的预算项读 node.cells.budget.value（与字段门同源）；去向：implemented — 批 Note [2026-11-24-gate-cli-parsing-and-session-local-state](../../../notes/implemented/bug-fix/2026-11-24-gate-cli-parsing-and-session-local-state.md)；审查：agent — 机械门禁（lint / typecheck / spec / checks / verify）+ 定向回归；修复落地记录见下。
 
 ## 症状
 

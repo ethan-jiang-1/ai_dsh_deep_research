@@ -6,7 +6,7 @@ opened: 2026-11-15
 
 # BUG-195：gates.e2e 的 `--jobs` 不校验——非法值 0 个案例真跑，却报「N 处失败 - undefined」
 
-> 严重级别：P2 ｜ 发现：2026-11-15 ｜ 状态：已修 — `--jobs` 正整数校验（非法 exit 2）+ 有界并发 fail-loud（去向：implemented — [批 E Note](../../../notes/implemented/2026-11-15-move-side-effect-guards.md)，审查：agent — 旧解析红 / 新解析绿 + CLI 实跑）（2026-11-16）
+> 严重级别：P2 ｜ 发现：2026-11-15 ｜ 状态：已修 — `--jobs` 正整数校验（非法 exit 2）+ 有界并发 fail-loud（去向：implemented — [批 E Note](../../../notes/implemented/bug-fix/2026-11-15-move-side-effect-guards.md)，审查：agent — 旧解析红 / 新解析绿 + CLI 实跑）（2026-11-16）
 >
 > 位置：[scripts/smoke/gates.e2e.mjs](../../../scripts/smoke/gates.e2e.mjs) 第 146–147 行
 > （`Math.max(1, Number(...))`）与 `mapLimit`（第 85–96 行）。
@@ -76,7 +76,7 @@ node scripts/smoke/gates.e2e.mjs --case=md-links-redirect-stale; echo $?        
 
 ## 修复关联
 
-去向：implemented — [批 E 搬家副作用 Note](../../../notes/implemented/2026-11-15-move-side-effect-guards.md)。
+去向：implemented — [批 E 搬家副作用 Note](../../../notes/implemented/bug-fix/2026-11-15-move-side-effect-guards.md)。
 修复已进树；本卡同变更归档。守卫 = `tests/run/harness/gates-cli.spec.mjs`（纯函数 invalid 矩阵）
 + `gates.e2e` 的 `--jobs` 解析入口（非法值 exit 2，已实跑六个值）。
 

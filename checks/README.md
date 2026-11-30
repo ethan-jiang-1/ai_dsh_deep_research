@@ -163,6 +163,7 @@
 | lib/shared/local-date.mjs | export-dist、hitl-answer、local-date.spec、local-date-usage.test、run-kickoff、runtime-clean、schema-scan-core、schema-scan.spec | 人读日期行本地口径（与 bash date 同源；BUG-017 / BUG-416 正修——UTC slice 凌晨窗口差一天；守卫 = local-date-usage.test 扫 tools/checks 的 UTC 切片） |
 | lib/gates/bundle-date-sanity.mjs | bundle-date-sanity.spec、run-accept | run bundle 未来日期检查（操作侧验收前哨——r1-license 29 处未来日期事故的机械面；消费语境 = run-accept 行） |
 | lib/harness/vendor-artifacts.mjs | cdp-ask.entry、client-hitl.entry、client-load.entry、defaults-probe、discipline-probe、wave-execution-probe、entry-chain-probe、l4-lite.e2e、method-library-probe、preset.e2e、session-replay、team-preflight.e2e、vendor-artifacts.spec | vendor 构建产物自检 |
+| lib/repo/note-tree.mjs | c-notes、note-tree.test | Agent Note 树结构唯一正本（对齐 vendor `scripts/agent-note-tree.ts`）：生命周期闭集 + class 六类闭集 + 深度恰三层 + 文件名语法 + INDEX 禁令；闭集只此一份，三处门禁共用同一 walker |
 | lib/repo/backlog-liveness.mjs | backlog-liveness.test、f-repo、staged-change-pairing | 问题卡、缺陷、调研、方法与归档索引的结构合同；被 verify 入口与 keyless 回归消费 |
 | lib/repo/staged-change-pairing.mjs | staged-change-pairing.test、f-repo | 暂存区成对变更判据（归档卡↔Note、ui.expected↔lastRewrite）；纯函数，git 由门禁注入 |
 | lib/repo/test-placement.mjs | f-repo、pack-mirror.test、test-lanes.test、test-owner-mirror.test、test-placement.test | tests 落点闭集：全集 − 已知子集 = 空（未知子树/深度/平铺根 = 红；BUG-191/200） |

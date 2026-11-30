@@ -6,7 +6,7 @@ opened: 2026-11-23
 
 # BUG-399：DefaultsPanel 跨会话切换时未重置 confirmClear 二次确认态
 
-> 严重级别：P2 ｜ 发现：2026-11-23 ｜ 状态：已修 — 结论：破坏性二次确认绑 sessionId 复位；新会话首点只上膛不发 clear；去向：implemented — 批 Note [2026-11-23-observation-read-failure-and-async-closeout](../../../notes/implemented/2026-11-23-observation-read-failure-and-async-closeout.md)；审查：agent — 机械门禁（lint / typecheck / spec / checks / verify）+ 定向回归；修复落地记录见下。
+> 严重级别：P2 ｜ 发现：2026-11-23 ｜ 状态：已修 — 结论：破坏性二次确认绑 sessionId 复位；新会话首点只上膛不发 clear；去向：implemented — 批 Note [2026-11-23-observation-read-failure-and-async-closeout](../../../notes/implemented/bug-fix/2026-11-23-observation-read-failure-and-async-closeout.md)；审查：agent — 机械门禁（lint / typecheck / spec / checks / verify）+ 定向回归；修复落地记录见下。
 
 ## 症状
 

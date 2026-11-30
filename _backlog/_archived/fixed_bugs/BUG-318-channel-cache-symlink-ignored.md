@@ -6,7 +6,7 @@ opened: 2026-11-18
 
 # BUG-318：pack 指纹遍历只收 `isFile()`——pack 源里的 symlink 不进哈希
 
-> 严重级别：P2 ｜ 发现：2026-11-18 ｜ 状态：已修（2026-11-19）— 结论：symlink 目标/内容入 pack 指纹；去向：implemented — [批 Note](../../../notes/implemented/2026-11-18-low-confidence-30.md)；审查：agent — 红证回放 + 全量 verify/test/pack.e2e
+> 严重级别：P2 ｜ 发现：2026-11-18 ｜ 状态：已修（2026-11-19）— 结论：symlink 目标/内容入 pack 指纹；去向：implemented — [批 Note](../../../notes/implemented/bug-fix/2026-11-18-low-confidence-30.md)；审查：agent — 红证回放 + 全量 verify/test/pack.e2e
 >
 > 探索轮 = [低置信区 20 卡（第 8 轮）](../settled_issues/2026-11-18-low-confidence-30.md)。
 

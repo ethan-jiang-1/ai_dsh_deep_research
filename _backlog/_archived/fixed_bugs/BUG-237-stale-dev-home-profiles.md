@@ -6,7 +6,7 @@ opened: 2026-11-17
 
 # BUG-237：dev home 的 `research` / `wave-pilot` profile 镜像停在 0.3.1 / 0.3.0；直起 `dsh --profile` 跳过漂移检测
 
-> 严重级别：P2 ｜ 发现：2026-11-17 ｜ 状态：已修（自授权 P2：运行态清理 + 检查） — 结论：删除 research/wave-pilot 旧镜像；run-driver 非默认 profile 直起 fail-loud（profile-guard，keyless 共判）；去向：implemented — [批 Note](../../../notes/implemented/2026-11-17-runtime-deps-install-boundary.md)；审查：agent — 红证回放 + 全量 verify/test/pack.e2e + 干净室三入口（2026-11-17）
+> 严重级别：P2 ｜ 发现：2026-11-17 ｜ 状态：已修（自授权 P2：运行态清理 + 检查） — 结论：删除 research/wave-pilot 旧镜像；run-driver 非默认 profile 直起 fail-loud（profile-guard，keyless 共判）；去向：implemented — [批 Note](../../../notes/implemented/bug-fix/2026-11-17-runtime-deps-install-boundary.md)；审查：agent — 红证回放 + 全量 verify/test/pack.e2e + 干净室三入口（2026-11-17）
 >
 > 位置：`runtime/harness-home/profiles/{research,wave-pilot}/node_modules/dsh-deep-research-pack`
 > （gitignored 运行态）；相关说明 = [tools/channel/run-driver.mjs](../../../tools/channel/run-driver.mjs) 第 28 行

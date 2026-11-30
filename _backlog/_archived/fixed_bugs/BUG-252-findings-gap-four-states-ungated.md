@@ -9,7 +9,7 @@ opened: 2026-11-18
 > 严重级别：P2 ｜ 发现：2026-11-18 ｜ 状态：已修（2026-11-18）
 >
 > 结论：gap 四态进 findings-core + 门 F；未知状态红
-> 去向：implemented — [批 Note](../../../notes/implemented/2026-11-18-model-visible-semantics.md)
+> 去向：implemented — [批 Note](../../../notes/implemented/bug-fix/2026-11-18-model-visible-semantics.md)
 > 审查：agent — 红证回放 + 全量 verify/test/pack.e2e
 >
 > 位置：[tests/pack/contract/template-contract.spec.mjs](../../../tests/pack/contract/template-contract.spec.mjs) 第 35 行

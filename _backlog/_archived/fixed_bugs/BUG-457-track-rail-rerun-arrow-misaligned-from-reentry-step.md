@@ -6,7 +6,7 @@ opened: 2026-11-27
 
 # BUG-457：TrackRail 复盘回边箭头（▲）固定左偏 3px 指向「立项确认 / 审查」而非重入节点「挖掘」
 
-> 严重级别：P2 ｜ 发现：2026-11-27 ｜ 状态：已修（移除错位绝对定位 `▲` 箭头，在重入节点 `evidence` 内随行展示 `↺` 徽标） ｜ 去向：implemented — [2026-11-27-cockpit-ux-ui-blindspots-fixes](../../../notes/implemented/2026-11-27-cockpit-ux-ui-blindspots-fixes.md)
+> 严重级别：P2 ｜ 发现：2026-11-27 ｜ 状态：已修（移除错位绝对定位 `▲` 箭头，在重入节点 `evidence` 内随行展示 `↺` 徽标） ｜ 去向：implemented — [2026-11-27-cockpit-ux-ui-blindspots-fixes](../../../notes/implemented/bug-fix/2026-11-27-cockpit-ux-ui-blindspots-fixes.md)
 
 ## 症状
 

@@ -6,11 +6,11 @@ opened: 2026-11-16
 
 # BUG-200：test-placement 的「未知深度 = 红」没实现——run / cockpit lib / client 任意深都放过
 
-> 严重级别：P2 ｜ 发现：2026-11-16 ｜ 状态：已修 — run / cockpit lib / client 深度恰好 + 三门槛红绿（去向：implemented — [批 F Note](../../../notes/implemented/2026-11-16-guard-contract-hardening.md)，审查：agent — 实盘深度探针红绿）（2026-11-16）
+> 严重级别：P2 ｜ 发现：2026-11-16 ｜ 状态：已修 — run / cockpit lib / client 深度恰好 + 三门槛红绿（去向：implemented — [批 F Note](../../../notes/implemented/bug-fix/2026-11-16-guard-contract-hardening.md)，审查：agent — 实盘深度探针红绿）（2026-11-16）
 >
 > 位置：[scripts/lib/repo/test-placement.mjs](../../../scripts/lib/repo/test-placement.mjs)（`placementIssues`）；
 > 文档声明 = [docs/evaluation.md](../../../docs/evaluation.md) 的 `test-placement` 行与
-> [批 E Note](../../../notes/implemented/2026-11-15-move-side-effect-guards.md)；
+> [批 E Note](../../../notes/implemented/bug-fix/2026-11-15-move-side-effect-guards.md)；
 > 负控矩阵 = [tests/checks/test-placement.test.mjs](../../../tests/checks/test-placement.test.mjs)。
 
 ## 症状
@@ -90,7 +90,7 @@ rm -rf tests/run/ops/deep
 
 ## 修复关联
 
-去向：implemented — [批 F Note](../../../notes/implemented/2026-11-16-guard-contract-hardening.md)。
+去向：implemented — [批 F Note](../../../notes/implemented/bug-fix/2026-11-16-guard-contract-hardening.md)。
 修复已进树；本卡同变更归档。深度负例住 `tests/checks/test-placement.test.mjs` 矩阵；
 实盘探针在 `test-placement` 门禁 / `pack-mirror` / `test-owner-mirror` 三门均红（见 Note）。
 

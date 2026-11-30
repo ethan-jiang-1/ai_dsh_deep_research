@@ -342,7 +342,7 @@ protocol:
 - 包形状：`tests/pack/content-injection.test.mjs` 的 TEMPLATES 加 `protocol.json`；`package.json files` 已含 `content/**`，无需改。
 - 评估账：`docs/evaluation.md` L4 加第 ⑥ 行（机器判据）+ `tests/contracts/evaluation-contract.test.mjs` 断言；`scripts/README.md` 的 run-gates / lib 两表加 `protocol-audit` / `protocol-core`。
 - 决策账：`docs/decisions.md` 加 **D46**（≤800 字，用户签）；`docs/design/30` 的 setup 行或方法层加一句 Protocol 指针；pack README 的模板清单若逐件列出则加一行。
-- 卡与 Note：issue 关闭同变更写 `notes/implemented/2026-11-11-preference-protocol-layer.md`；研究题名页 `产出的卡` 指 issue。
+- 卡与 Note：issue 关闭同变更写 `notes/implemented/architecture/2026-11-11-preference-protocol-layer.md`；研究题名页 `产出的卡` 指 issue。
 
 ## 9. 试点与判据
 

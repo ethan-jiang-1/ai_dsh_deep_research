@@ -1,12 +1,12 @@
 # 推敲：项目可驾驭性 Phase 1——导航、Agent Loop 与状态模型
 
-> 状态：已毕业｜毕业门判断 = 该做｜去向 = [毕业 Note](../../../notes/implemented/2026-10-05-project-navigability-phase1.md)（2026-10-05 用户授权全程自主推进，同日交付）
+> 状态：已毕业｜毕业门判断 = 该做｜去向 = [毕业 Note](../../../notes/implemented/process/2026-10-05-project-navigability-phase1.md)（2026-10-05 用户授权全程自主推进，同日交付）
 
 ## 背景 / 触发
 
 用户希望驾驭者和新 Coding Agent 能直接看懂项目的运行态、测试、调试、用户交互、Agent Loop、skills、运行状态和 run bundle，而不是先做一次目录考古。当前仓库的概念分层已经成立，但 `scripts/`、`dev/`、`tests/fixtures/` 的物理入口仍交叉；Agent Loop 和状态正本分散在项目地图、Run 指南、pack README、角色 skills、研究手册与 `NODES.md`。
 
-本卡承接目录可导航性走查（`notes/implemented/2026-10-05-project-navigability.md`）提出的导航问题，但不直接推翻其“暂不整体搬迁”的判断。本阶段先改导航模型和事实归属，再以证据决定是否窄迁目录。
+本卡承接目录可导航性走查（`notes/implemented/process/2026-10-05-project-navigability.md`）提出的导航问题，但不直接推翻其“暂不整体搬迁”的判断。本阶段先改导航模型和事实归属，再以证据决定是否窄迁目录。
 
 ## 已知与未决
 

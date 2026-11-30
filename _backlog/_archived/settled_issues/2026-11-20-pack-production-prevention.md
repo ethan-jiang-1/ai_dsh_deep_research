@@ -6,7 +6,7 @@ opened: 2026-11-20
 # 推敲：Pack 生产源头预防——D 节点表解释已落地，P 生产强制仍待裁决
 
 > 立卡：2026-11-20 ｜ 状态：已结（2026-11-22）— 结论：用户接受 D 的兼容取舍；P 生产强制记为「以后做」并登记 triggers；审查：agent — 对照实施记录 + 定向复跑；可关闭：是 ｜ 类型：Feature ｜ 结论倾向：现在做
-> 归档：2026-11-22 ｜ 去向：implemented — [实现说明](../../../notes/implemented/2026-11-20-pack-production-prevention.md)；P → [triggers](../../triggers.md)
+> 归档：2026-11-22 ｜ 去向：implemented — [实现说明](../../../notes/implemented/architecture/2026-11-20-pack-production-prevention.md)；P → [triggers](../../triggers.md)
 
 **问题与期望结果：** 研究角色直接生产文件，部分确定性错误到包外审计或后续探索才被发现。希望把这类错误的解释与诊断集中，减少反复修同类输入的义务。完整方向是尽早发现坏产物；D 切片只完成 plan 节点表单次解释及既有消费者的正确使用，不声称已经阻止坏 plan 写入或派工，也不以 schema 合法代替研究质量。
 
@@ -150,7 +150,7 @@ Lead 的“读 plan → 调 Team 工具”由 [planning skill](../../../packages
 
 ## 本轮实施记录（D 切片，`e646efbc`）
 
-实现说明与残余风险 = [implemented Note](../../../notes/implemented/2026-11-20-pack-production-prevention.md)。机器证据在 `runtime/smoke-workspace/preventive-quality/`（运行区，不入库）。
+实现说明与残余风险 = [implemented Note](../../../notes/implemented/architecture/2026-11-20-pack-production-prevention.md)。机器证据在 `runtime/smoke-workspace/preventive-quality/`（运行区，不入库）。
 
 | 证据 | 层 / 覆盖的失败类 | 负控（见过红） | 结果 / 边界 |
 |---|---|---|---|

@@ -7,7 +7,7 @@ opened: 2026-10-27
 
 > 立卡：2026-10-27 ｜ 状态：已结（2026-10-27） ｜ 类型：Task ｜ 结论倾向：现在做——P1/P2.3 已落地；P2.4/P2.5/P3 转触发器 ｜ 可关闭：是
 
-**关闭结论（2026-10-27）：** P1.1 `run-accept-smoke` ALL PASS（绝对 present 归一/二次绿/bundle 外红不写/秘密红不写/`--repair` 绿）；P1.2 数据卡形状测试（9 列、P2 保留、凭据秘密、run.md 声明）带注入红证；P2.3 加 `AIza`/`xox[baprs]-` 两类高置信模式 + 负例。P2.4/P2.5 与 P3 转 `triggers.md` 可观察条件。`pnpm verify` 全绿、`pnpm test` 900。去向：implemented — [数据契约 Note](../../../notes/implemented/2026-10-27-release-data-contract.md)。
+**关闭结论（2026-10-27）：** P1.1 `run-accept-smoke` ALL PASS（绝对 present 归一/二次绿/bundle 外红不写/秘密红不写/`--repair` 绿）；P1.2 数据卡形状测试（9 列、P2 保留、凭据秘密、run.md 声明）带注入红证；P2.3 加 `AIza`/`xox[baprs]-` 两类高置信模式 + 负例。P2.4/P2.5 与 P3 转 `triggers.md` 可观察条件。`pnpm verify` 全绿、`pnpm test` 900。去向：implemented — [数据契约 Note](../../../notes/implemented/architecture/2026-10-27-release-data-contract.md)。
 
 **问题与期望结果：** 复核 `6b0b16d..9d78641`（数据契约落地 + 两轮 review 修正）后，架构判断没有漂移，
 但证据面有强弱差：有的结论只有静态断言或一次性 live 证据，缺少可复跑的回归。期望把「已落地」变成

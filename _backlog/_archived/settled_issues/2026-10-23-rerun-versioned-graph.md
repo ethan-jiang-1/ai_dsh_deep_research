@@ -196,7 +196,7 @@ run v1 已交付  →  run v2 证据扩张 rerun  ·  HITL2 待审
   [run 指南](../../../docs/guides/61-run-playbook.md)、[状态页签](../../../packages/deep-research-pack/src/client/ResearchStatusTab.tsx)、
   [图谱页签](../../../packages/deep-research-pack/src/client/ResearchGraphTab.tsx)。
 
-## 7 决议（2026-10-23，用户授权自主拍板；证据 = [Note](../../../notes/implemented/2026-10-23-rerun-version-face.md)）
+## 7 决议（2026-10-23，用户授权自主拍板；证据 = [Note](../../../notes/implemented/feature/2026-10-23-rerun-version-face.md)）
 
 1. **`plan/vN.md` 快照契约：接受，但挂在「plan 重写」上**（不只在 rerun）：重写前把当前
    `plan.md` 复制到 `plan/v{被取代的版本}.md`；`plan.md` 仍是唯一当前版。快照版本 ≥ 当前图版本
@@ -224,7 +224,7 @@ run v1 已交付  →  run v2 证据扩张 rerun  ·  HITL2 待审
 
 ## 8 落地证据（2026-10-23，全部已交付）
 
-- 契约与观察面：`notes/implemented/2026-10-23-rerun-version-face.md`（决定 / 输掉方案 / 验证）；
+- 契约与观察面：`notes/implemented/feature/2026-10-23-rerun-version-face.md`（决定 / 输掉方案 / 验证）；
   代码 = `src/lib/run-version.ts` + `src/lib/plan-diff.ts` + 状态页 ⑤ / 终稿页签 / 图谱版本轨。
 - 受控 E2E：`research-workspace/archive/drt_e2e-rerun-2026-10-23`（v1 交付 → 同 bundle 证据扩张
   rerun → `final/v2.md` + present；node-gate 七门 PASS、evidence-audit CRITICAL=0、`run-accept`

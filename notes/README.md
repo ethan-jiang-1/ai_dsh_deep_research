@@ -1,162 +1,213 @@
-# notes/ — 本仓开发记忆：状态地图
+# Agent Notes
 
-> 层：时间（为什么/怎么走到这里）。与 `docs/`（当前合同，只写 now）严格分工：
-> **docs 说"现在是什么"，notes 说"为什么是它、放弃了什么、跑了什么验证"。**
-> 地位的强调（读取/写入触发）= [AGENTS.md §`notes/`](../AGENTS.md)；本文件是**目录的时态地图**。
+这里只住一种设计文档。一篇 **Agent Note** 记录一个影响本仓的决定或提案——它的*为什么*、*放弃了什么*，
+以及代码与文档承载不了的部分。本文件定义 Note 住哪、何时写、分成哪几类、如何冻结，以及
+[文件内部格式](#文件格式)。
 
-## 三个时态 · 各类入口（一眼定位）
+> 上游对应物 = `vendor/dsh/.agents/notes/README.md`（机制权威，只读）。本文件是它的**逐节本仓化**：
+> 章节顺序、判据与闭集与上游同构。差异只保留两类——**语言**（正文中文、单语无 triplet）与
+> **路径**（`notes/` 留在仓根，2026-11-13 用户指令登记的偏离）。任何新差异必须先登记在
+> [§与上游的差异](#与上游的差异) 并写明理由，否则按上游办。
 
-| 时态 | 问什么 | 唯一入口 | 状态怎么标 |
+## 布局与命名
+
+每篇 Note 的两根轴**都编码在路径里**——`{lifecycle}/{class}/yyyy-mm-dd-topic-title.md`：
+
+- **Lifecycle**（顶层目录）是 Note 的状态，状态变化即搬家：
+  - **`proposed/`** — 实现前需要人显式评审的提案；尚未落地（或只落了一部分）。
+  - **`implemented/`** — 决定已交付。本篇记录决定了什么、输掉了什么，并且**与真实落点保持同步**：
+    代码后来移动了文件、改了包名或默认值，Note 在**同一个变更**里跟着改（事实面：路径、名称、结构；
+    **不是**改决定）。见 [implemented/AGENTS.md](implemented/AGENTS.md)。
+  - **`rejected/`** — 提案被考虑并否决。只在它的理由能防止一个诱人的、有意义的错误时保留，否则删整篇。
+- **Class**（嵌套目录）是决定的**种类**——见 [§分类](#分类)。
+
+文件名里的日期是**主题首次被提出**的日期（按 git 历史）。Note 之间的互引一律用相对 Markdown 链接
+（相对链接写法：`[topic]` 指向 `…/implemented/architecture/<日期>-<slug>.md`），**不写裸文字或编号**——链接可被机械检查，
+且随搬家自动正确。
+
+活跃树就是工作清单：按 lifecycle/class 浏览，或在仓里检索。**不建 `notes/INDEX.md`**：索引重复路径
+元数据，还让所有无关的 Note 变更争抢同一个生成文件。仍有历史决策价值、但已不大可能指导未来工作的
+Note 搬到冻结树 [`archived/`](archived/AGENTS.md)。
+
+## 分类
+
+每篇 Note 属于**一个** path 编码的 class，取自 [`checks/lib/repo/note-tree.mjs`](../checks/lib/repo/note-tree.mjs)
+的闭集（门禁 `note-tree` 拒绝闭集外的目录）。加一类是**显式动作**：同时改闭集常量与本节。
+
+| Class | 覆盖什么 |
+|---|---|
+| `feature` | 新的**用户面或模型面**能力。 |
+| `bug-fix` | 修一个缺陷，或关掉一次复盘揭出的缺口。 |
+| `simplification` | 删代码、删行为、删表面**而不加能力**。 |
+| `architecture` | 关于**发布的源码**的结构决定——包之间怎么连、运行时词汇是什么、seam 在哪、数据合同与节点拓扑。 |
+| `process` | **围绕**代码的工装、政策与流程——门禁、仓布局、文档纪律、发布、vendor、backlog 与 notes 流程。不是运行时行为。 |
+| `testing` | 测试基础设施与测试策略——测试层、夹具、探针、oracle，以及"被测对象是测试资产"的门禁。 |
+
+`architecture` / `process` 的分界：**architecture 是我们发布的源码；process 是围绕它的工装与流程。**
+（`refactor` 故意缺席——它与 `simplification` 重叠，后者的判别词"可观察行为是否改变"已经覆盖。）
+
+写新篇时的判断顺序：
+1. 这个变更在**产品/运行时**改变了什么？若答案只是"我们怎么干活" → `process`。
+2. 删掉行为、没加能力 → `simplification`，哪怕规模很大。
+3. 修一个缺陷（BUG-n、复盘、事故、回归）→ `bug-fix`，哪怕顺手动了架构。
+4. 主对象是测试资产/策略/探针/oracle → `testing`（比 `process` 优先）。
+5. 研究与吸纳类：按**实际改了什么**定——产品运行时 → `architecture`（用户可见能力则 `feature`）；仓工装 → `process`。
+
+## 归档与删除
+
+**直接删**：只描述小 UI 调整或纯机械变更的 implemented Note；连同互链一起清理。局部 bug 修复、
+性能改动、新能力或实质性行为决定**不因为实现小**而获得删除资格。
+
+**归档**（其余 implemented）只在三条同时成立时：决定已完整交付、理由已不大可能指导未来工作、
+记录仍有历史决策价值。**留活跃**的判据：替代方案、所有权边界、负向保证、持久/wire 语义、安全规则、
+重新引入条件仍在被用。**永不归档 proposed**——过时的提案就否决；rejected 只在能防住一个可信错误时保留。
+
+归档 = 只做三件机械动作：搬进 `archived/{class}/`、在 `Status: implemented` 行下插唯一一行
+`Archived: YYYY-MM-DD`、修好或删掉入链。**这是归档期间唯一允许的正文改动**。归档判断的校准载体 =
+[`archiving-a-note`](../.agents/skills/archiving-a-note/SKILL.md)（按未来决策价值判定，**不按**字数、年龄或配额）。
+
+**一旦封印，永久冻结**：不编辑、不翻译、不重排版、不更新、不搬移、不删除，也不当作当前行为的权威。
+文档门禁跳过 archived 源（含其出链）；活跃文本可以链进 archived（有意引用历史时）。
+封印 = `archived/manifest.json` 的 sha256 清单 + append-only（落地状态见 [§与上游的差异](#与上游的差异)）。
+
+## 何时写一篇
+
+只为一个**持久的决定理由**写或改 Note，且与变更**同一个提交**——代码、测试与现有文档解释不了的
+"为什么选它、主动放弃了什么"。要做的大块未来工作先落 `proposed/`；已经做出的决定直接落 `implemented/`。
+机械或局部编辑（含本地 UI 呈现与交互改动）豁免。
+
+**已经拥有该决定的 Note，改它就够了，不建重复。** 一篇 Note 永远不会被编辑成*另一个决定*：用新篇取代，
+双方互链，除非旧篇后来被按下面的合并规则完整吸收。**把一篇 implemented Note 改成"这个决定现在住哪"
+是义务，不是禁止**（见 [implemented/AGENTS.md](implemented/AGENTS.md)）。
+
+**完整取代的合并**：可以吸收进当前的 owner 并删除。删除前，owner 必须保住旧篇每一条独有的理由、
+替代方案、后果、必需验证与具名覆盖缺口；修好每一条入链。**部分取代不合格**——两篇都留、互链、
+并更新仍然成立的每一条事实。合并不得把旧篇改写成它的反面，也不得把 git 历史当成理由的唯一副本。
+
+**功能移除的负向证明**：功能新增 Note 只有在功能从生产代码、配置、schema、持久/wire 格式、迁移与兼容行为里
+**全部消失**，且没有现行文档把它写成可用、没有测试把它当受支持行为时，才能被后续移除 Note 吸收删除。
+移除方必须保留原动机、为什么不再成立、完全移除的替代方案、放弃的能力、重新引入条件，以及"确实不存在"的验证。
+删掉一个传输、一个默认值、一种实现或一种呈现 = **部分取代**；任何存活的持久数据或兼容处理同理。
+
+## 文件格式
+
+活跃 Note 遵循同一套文件格式；门禁 `note-format` 把守。冻结件保留封印时的形状 + 一行归档日期。
+
+### 头部块
+
+每篇 Note 开头是状态面（门禁与所在目录互验）：
+
+```markdown
+# Agent Note: <标题>
+
+Status: <status>
+```
+
+`Status:` 取值：`proposed` · `implemented` · `rejected — <一行理由>`。
+状态**不带日期、不带括号**：日期在文件名，其余在 git；"以修正案通过"是正文内容。
+拒绝理由是唯一带内容的状态——读者来看的就是这个裁决。
+机器 token（`# Agent Note:` 与 `Status:`）保持英文，正文中文（与上游 `.zh.md` 同规）。
+
+### 正文骨架
+
+正文以 `## Problem` 开篇：动机，写到自己能独立成立（不依赖后面的解法）。其后的必需节按生命周期固定；
+真正 bespoke 的技术节（包拓扑、wire 合同、schema）在必需节之间自由。
+
+**`proposed/`**
+
+```
+## Problem
+## Proposal
+…bespoke…
+## Alternatives considered
+## Acceptance criteria
+## Risks
+```
+
+`## Proposal` 说打算改什么，允许将来时。`## Acceptance criteria` 说可观察的"完成"是什么。
+`## Risks` 兼收会出什么错与本次主动放弃什么。
+
+**`implemented/`**
+
+```
+## Problem
+## Decision
+…bespoke…
+## Alternatives considered
+## Consequences
+```
+
+`## Decision` 用**现在时**描述已交付的现实，整篇按 [implemented/AGENTS.md](implemented/AGENTS.md) 保持同步。
+`## Consequences` 记录这笔取舍**代价与所得**。提案期标题在这里是 spec 腔，门禁拒绝：
+`## Proposal`、`## Plan`、`## Migration plan`、`## Acceptance criteria` 不得出现在 implemented。
+`## Testing`、`## Verification`、`## Deferred`、`## Related` 只要陈述现在时事实即可。
+
+**`rejected/`**
+
+被冻结的提案：保留它当时的提案期章节（含 `## Acceptance criteria` 或 `## Plan`），裁决写在 `Status:` 行上。
+只有头部块、`## Problem` 开篇、`## Proposal` 一节与下面的"输掉的方案"强制条款适用。
+
+### 输掉的方案——强制
+
+每篇 Note 必带 `## Alternatives considered`：每个真正比较过的替代方案与它为什么输了，一个加粗领起的段落
+一条，争议大的用 `### Why not <X>?` 小节。**没记击败了什么的决定会重开讼**——这正是 Note 存在的意义。
+
+替代方案是**记录**出来的，不是编出来的。格式改造前（本仓 = 2026-11-30 之前）的 Note，若无法从记录重建，
+在该节位置放这一行精确注释，门禁只对"前格式历史件"接受：
+
+```markdown
+<!-- agent-note-format: alternatives-not-recorded (pre-format Agent Note) -->
+```
+
+### 生命周期之间搬家
+
+搬家 = 同一变更里改 `Status:` 行并重新满足目标目录的骨架，否则门禁判红。具体地：
+`proposed/` → `implemented/` 要把 `## Proposal` 改写成现在时的 `## Decision`，把 `## Acceptance criteria` 与
+`## Risks` 折进 `## Consequences`（或一个现在时的 `## Verification`/`## Testing` 节，说明什么在钉住行为），
+并把计划换成已交付的事实；`proposed/` → `rejected/` 只加状态行的理由并冻结。
+
+## 与上游的差异
+
+登记在案的偏离只有两类；其余一律按上游办。
+
+| 维度 | 上游 | 本仓 | 理由与边界 |
 |---|---|---|---|
-| **授权中的工作** | 当前请求或既有授权要求什么 | 用户请求与会话记录 | 由授权范围与实际工作记录表达 |
-| **将来（待评审的决定）** | 需要显式评审的持久决定是什么 | [`proposed/`](proposed/README.md) 的 RFC 全文 | RFC 头部状态行 `proposed / approved / superseded` |
-| **过去（已交付）** | 当初为什么这么决定、放弃了什么 | [`implemented/`](implemented/README.md) | 目录即状态（文件名 = 首提日期 + 主题） |
-| **过去（否决）** | 哪些路别再走 | [`rejected/`](rejected/README.md) | 目录即状态（另有结论状态行） |
-| **过去（事故）** | 哪些坑踩过 | 无独立目录：事故复盘冻结在 [`archived/`](archived/README.md)（§事故复盘） | 文件内 `> 归档：<日期>` |
-| **过去（冻结）** | 不再指导当前工作的已交付决定去哪了 | [`archived/`](archived/README.md) | 目录即状态 + 文件内 `> 归档：<日期>` 行（冻结快照，正文永不改） |
+| 根路径 | `.agents/notes/`（隐藏、agent 面） | `notes/`（顶层、人机共面） | 2026-11-13 用户明确指令。代价：与上游路径不同构；收益：人验收时直接看得到。**只此一项路径差异**，内部网格与上游逐字同构 |
+| 语言 | 英文 + `.zh.md` + `.i18n.yaml` triplet | 中文正文、单语 | 本仓只有一种读者语言，triplet 的第二份与哈希配对无收益；两个机器 token 保持英文 |
 
-## 子目录宪章
+**尚未落地的对齐项**（按优先级，落地后从本表删除）：
 
-每个子目录 README 只写**稳定条款**：时态 / 只收与不收 / 进门与出门 / 状态与形状 / 阅读契约。
-**不写当前条目清单、计数、具体机制名**——这些会腐烂；目录树与 `docs/` 才是它们的家。
-
-## 立项来历
-
-2026-09-24 立项：DSH Deep Research 插件——对 harness 要求高（接触大量搜索、结果信噪比
-差，仍要探索出最终答案在哪）；工程范式参考 `ai_dsh_company`，方法论参考
-`ai_tool_deepresearch`（codex 成熟 harness）；多角色（preset）+ Agent Teams 主通道、
-评估先行、八成把握垂直轮为立项当日定调。定调语义已落进当前合同（`docs/`）与领域 Note，
-[decisions.md](../docs/decisions.md) 是 ≤100 字的纯路由台账（[D56](../docs/decisions.md#d56)）：新定调的理由与原话进对应 Note，
-不再有追加式存档文件；立项原话全文 = git 历史（`notes/intents.md` 2026-10-04 退役——冻结存档
-与 D 号台账双载体，噪声大于信息，用户裁定剔除）。
-
-**`proposed/` = 需要显式评审的持久决定提案**：RFC 在决定需实现前形成明确范围、备选和验收时使用；它不是一般执行工作的前置。获授权工作按授权范围执行；多步工作使用会话内 plan/todo。`rejected/` 保留仍有防复犯价值的否决理由，并记录适用范围或重启条件。
-
-## 为什么内部按生命周期分，不按时间分
-
-`notes/` 整体是时间维度，内部按**生命周期**分（vendor `.agents/notes/` 同构，且目录名
-自带时态）——按时间分目录必然长出"烂尾层"（company D10 教义，见
-[docs/README §文档地图](../docs/README.md)）。**目录名 = 状态**：不熟悉本仓的人扫一眼
-`proposed / implemented / archived / rejected` 就知道每条记忆处在哪个时态，不必读规则全文
-（vendor 教学页原话："目录本身就是流程"）。
-
-## 布局与进出规则
-
-| 路径 | 时态 | 宪章（进门/出门/状态/阅读契约） |
+| 项 | 现状 | 落点 |
 |---|---|---|
-| [`proposed/`](proposed/README.md) | 将来 | 待显式评审的持久决定 RFC |
-| [`implemented/`](implemented/README.md) | 过去·活 | 已交付决定与验证（不是冻结档案） |
-| [`rejected/`](rejected/README.md) | 过去 | 有防复犯价值的否决理由 |
-| [`archived/`](archived/README.md) | 过去·冻结 | 不再指导未来工作的快照（含事故复盘） |
+| 头部机器 token（`# Agent Note:` + `Status:` 三行） | 现用 `> 状态：` banner；目录互验已在，token 仍是中文私有形态 | `note-format` 重写 |
+| 正文骨架英文节名 | 存量件用中文节名（问题/决定/输掉的方案/实际跑过的验证/环境状态） | 同上 + 批量改名（历史件走 pre-format 豁免） |
+| 归档封印（`archived/manifest.json` + sha256 + append-only） | 只有归档元数据行，无清单；冻结后仍有纯路径改写 | 新门禁 `note-seal` + `--write` |
+| 第三态退场（`> 历史注记：`） | 被完整取代的件仍留 `implemented/` 并带历史注记 | 改走 archived；指针由取代方承担 |
 
-**进出细节只住各子目录 README**（上表链到的目录宪章）；本表只做导航，不复制会漂移的规则。
-事故复盘不设独立目录（规则 = 下节 §事故复盘）。`research/` 已于 2026-09-27 清并，不再是目录。
+## 事故复盘（本仓附加层）
 
-问题澄清与执行分开：问题、证据与授权工作住发起方的记录区，**不是 notes 的职责，也不是写 Note 的前置门**。结论进入 notes 的唯一交接物 = Note 本身；收件规则 = [notes/AGENTS](AGENTS.md)（§收件与写入时机）。`proposed/` 仅承载需要显式评审的持久决定提案；写入时机 = 与决定/变更同一变更。
-
-## 树形与元数据（机械把守）
-
-**路径即状态**：`notes/<lifecycle>/<yyyy-mm-dd-topic>.md`，深度固定两层。`note-tree` 门禁把守
-生命周期闭集（`proposed / implemented / rejected / archived`）、禁止嵌套目录、文件名日期前缀、
-禁 `INDEX.md`、空语料即红；闭集常量只在门禁里维护一份，本节不复制名单。**不加分类层**：
-引入条件见下表 class 行；加层 = 显式改门禁，不是新增目录。
-
-`note-format` 把守状态面：`> 状态：<裸值>` **唯一且住头七行**；冻结件另须
-`> 状态：implemented` + 唯一 `> 归档：<YYYY-MM-DD>`（合法日历、不早于文件名日期，**不查骨架**）；
-拒绝条须有标题含 `复活条件 / 重启 / 重新引入` 的节——这一层的价值是"什么时候可以重提"。
-
-## 事故复盘（不是目录）
-
-事故叙事**不设独立时态层**。达到“bug 到达了不该到达的地方”（真实用户 / 已合并提交 / 一次交付）
-时，以**三十秒摘要**起手（什么坏了 / 影响了谁 / 根因一句话），再按五节写：症状 / 为什么没早发现 /
-根因 / 修复 / 新增防线；结案后作为**历史证据冻结进** [`archived/`](archived/README.md)，不再作为
-活跃层维护。
-
-**不收**：探针抓到的文档漂移（卫生整治，归 `implemented/`）；未到达“不该到达的地方”的普通
-bug（修在 `implemented/` 的验证节）。
-
-新增防线落 [testing.md](../docs/testing.md)（门禁）或由发起方登记复发观察才算闭环；
-notes 不维护发起方的观察清单。防复发的现行入口 = `reviewing-a-delivery` / `reproducing-a-failure` 技能与
-triggers；事故原文只作证据。
-
-## proposed → implemented 的执行纪律（门牌）
-
-从 RFC 到毕业不是"写完再补证据"——**判据可检验化先行、红绿循环推进、真证据才毕业**。流程正本（一个家，不在此复述）= [dev-loop §0 验收门](../docs/guides/dev-loop.md)：验收判据逐条绑定检查方式（机械门禁 / 契约测试 / 对账命令 / 人工判据四型），能机械的先立红（判据在实现前必须能失败）；实施期按红→实现→绿循环；收尾逐条对账——**未验项不得写 implemented**，被阻断的检查如实写「阻断 + 原因」。决策登记 = [docs/README D23](../docs/README.md)；首个完整闭环 = [项目可驾驭性 Phase 1](implemented/2026-10-05-project-navigability-phase1.md)。外部同源参照（同日同定调的姊妹仓落地形态）= `ai_dsh_assitant` notes/README §二之三（钉版登记见 [reference/external.md](../docs/reference/external.md)）。
-
-## 决定覆盖与取代检查（DSH SDLC reference 01 吸纳，2026-09-24）
-
-来源：DSH 官方 SDLC 参考 `_dsh_plugin_agent_ready_development/sdlc-reference/01-agent-note-lifecycle.md`
-（外部语料不随仓；钉版身份与吸收落点 = [reference/external.md](../docs/reference/external.md)；
-点状吸纳不推翻——本仓既有规则不变，下列为增量；吸纳 Note =
-[2026-09-24-note-lifecycle-absorption](implemented/2026-09-24-note-lifecycle-absorption.md)）。
-
-- **Note 义务边界 = 持久决定理由**（代码/测试/现有文档解释不了的"为什么"）；机械/局部编辑
-  豁免。**不必从 proposed/ 起步**：决定已做出并随当前变更交付 → 直接进 `implemented/`
-  （proposed/ 只服务需要显式评审的持久决定，不由任务大小或是否排队决定）。
-- **每新增或修订一篇 Note / 每修订一个 D 号触发取代检查**（搜活动树同决定/同机制）：
-  - 已有 owner 拥有同一决定 → **更新它**，不建重复 Note；
-  - **部分取代** → 双方保留 + 相对 Markdown 链接互链，旧篇头部加 `> 历史注记：…；被谁取代 / 现行看哪`
-    （格式见 [notes/AGENTS](AGENTS.md)），更新仍有效的事实（"逆转写新 Note 互链"现行规则的推广）；
-  - **完整取代** → 新 Note 吸收旧 Note 全部独有的决定理由/输掉的方案/验证/环境状态之后，
-    旧 implemented Note 才可删除。
-- **毕业 = 正文改写**：计划体 → 已交付事实体（删未来时态/迁移计划；guides/60 §4 骨架即
-  改写目标）——只改路径不改正文 = 未来计划伪装成当前事实。载体分工（规则/Skill/门禁/Note
-  各回答什么）见 [discipline-matrix §载体分工](../docs/reference/discipline-matrix.md#载体分工)。
-- 互链只用相对 Markdown 链接（`md-links` + `md-anchors` 门禁可检），不用裸文字或编号；
-  文件名日期 = 主题**首提日期**（不是实现/归档日期）。
-- **遗留形态 grandfather 条款**：note-format 门禁生效前无法对齐骨架的既有 Note，标注固定
-  注释 `<!-- grandfather: ... -->`（内容有效不追改）；新篇一律按骨架写。
+事故叙事不设独立时态层。达到"bug 到达了不该到达的地方"（真实用户 / 已合并提交 / 一次交付）时，
+以**三十秒摘要**起手（什么坏了 / 影响了谁 / 根因一句话），再按五节写：症状 / 为什么没早发现 / 根因 /
+修复 / 新增防线；结案后作为历史证据冻结进 [`archived/`](archived/AGENTS.md)，不再作为活跃层维护。
+**不收**：探针抓到的文档漂移（卫生整治归 `implemented/`）；未到达"不该到达的地方"的普通 bug
+（修在 `implemented/` 的验证节）。新增防线落 [docs/testing.md](../docs/testing.md) 或由发起方登记复发观察才算闭环。
 
 ## 主动清理：把"隔一阵子清一次"变成同 diff 动作
 
-**判定只看"还指不指导当前工作"，不看年龄。** 一条 Note 过时后按五类处置：
-
-| 情况 | 处置 |
-|---|---|
-| 决定仍有效，只是路径/数字/名称漂移 | **原地更新**（「实际跑过的验证」按当时原样保留） |
-| 结论被后续决定推翻，但仍会被搜到 / 被 docs 引用 | **留 implemented + 头部 `> 历史注记：<阶段>；<被谁取代 / 现行看哪>` + 互链** |
-| 同一决定多个 owner / 重复记账 | **合并到一个 owner**；其余按完整取代吸收后删除 |
-| 纯推敲，无独有决定理由 / 输掉的方案 / 证据 | **删**（archived 不是垃圾桶） |
-| 完整交付、不再指导未来、历史价值低 | **archive**（冻结；此后正文不再补说明） |
-
-判据、取证程序与校准样例 = [archiving-a-note](../.agents/skills/archiving-a-note/SKILL.md)
-（归档/删除/合并/审计时加载）；规则正文仍是本节，技能只补判断顺序与样例，不复制条文。
-
-**三个触发点（主动，不等体检）：**
-
-1. **写时**：新增或修订 D 号、换 pin、改角色/机制的同 diff——搜同机制旧 Note；被取代者加
-   历史注记，docs 里的指针改指现行；完整取代先吸收再删。
+判定只看**"还指不指导当前工作"**，不看年龄。触发点三个：
+1. **写时**：新增或修订 D 号、换 pin、改角色/机制的同 diff——搜同机制旧 Note；被取代者按 §何时写一篇 处置。
 2. **审时**：[reviewing-a-delivery](../.agents/skills/reviewing-a-delivery/SKILL.md) 的跨面自审加一条：
-   这次决定是否让某篇旧 Note 的现在时结论变假？是则同 diff 标历史 / 互链。
+   这次决定是否让某篇旧 Note 的现在时结论变假？
 3. **发布前 / 换 pin 后**：按机制名抽查旧 Note（不按年龄、不通读），只处理"现在时结论已假"的。
-
-**为什么不一刀切 archive**：archived **冻结后正文永不修改**——需要解释"被谁取代"的旧结论留在
-implemented 才能补历史注记；归档只收"不再指导未来、且不需要再解释"的惰性件。
 
 ## 已知缺口（机械面管不到的一半）
 
-| # | 缺口 | 可证伪观察（哪份文件/行为改掉后此条变假） |
+| # | 缺口 | 可证伪观察 |
 |---|---|---|
 | G1 | 该写 Note 而没写——无存在性门禁（机械/局部编辑豁免是设计） | 出现能判"本次改动触及公开接口却没 Note"的机械检查 |
 | G2 | 理由质量——无质量门禁 | 出现可机械判的质量判据 |
-| G3 | 毕业改写只挡标题/标记，不查内容（`note-graduation-rewrite` 自认） | 增加任何形式的内容检查 |
-| G4 | 归档判断不可靠——只有入链可见性门禁 | 下一批归档按 [archiving-a-note](../.agents/skills/archiving-a-note/SKILL.md) 执行且报告与 diff 逐条对上 |
-| G5 | 冻结层无封印，且出链仍被 `md-links` 扫（改名会逼改档案） | `archive-seal` + 归档出链排除落地（P1；研究 = `_backlog/_archived/research/notes-discipline-borrow/`） |
+| G3 | 骨架在场 ≠ 内容为真（`note-graduation-rewrite` 自认只证在场） | 增加任何形式的内容检查 |
+| G4 | 归档判断不可靠——只有入链可见性门禁 | 下一批归档按 `archiving-a-note` 执行且报告与 diff 逐条对上 |
+| G5 | 冻结层未封印 | `note-seal` 落地并咬住一次真实改写 |
 
 这五条是设计取舍的账，不是缺陷清单：让读者知道哪一半是硬的、哪一半是软的，不要把软的当硬引用。
-
-## 与 vendor 原生规则的差异（本仓适配，勿回写成 DSH 一手规则）
-
-| 维度 | vendor `.agents/notes/` | 本仓 |
-|---|---|---|
-| 路径 | `.agents/notes/`（隐藏、agent 面） | `notes/`（顶层、人机共面）——人验收时直接看得到；`.agents/skills/` 已按 vendor 约定落地，notes 留在顶层是**登记的偏离**（代价：与 vendor 路径不同构；收益：人类可发现性） |
-| 第二轴 | 生命周期 + **class 子目录**（feature/bug-fix/simplification/architecture/process/testing），closed set 由门禁脚本校验 | **无 class 层**（2026-10-10 阈值重估维持；树形由 `note-tree` 把守：生命周期闭集 / 禁嵌套 / 日期前缀 / 禁 `INDEX`，加层 = 显式改门禁）：文件名 = 首提日期 + 主题已承载检索面——机制名检索实测逐词命中（2026-10-12 时点；篇数以 `ls notes/implemented` 为准）；class 五类对吸收/审计类为主的构成分辨力低，且批量搬家 = 全仓链接与登记簿重写的审阅噪声（超过 50 篇的计数阈值已越过而检索未失效，计数本身不构成触发）。**引入条件（可判定）**：机制名检索实测失败（已知存在的条目搜不到），或出现按类别批量审阅/浏览的常态工作流 |
-| 冻结层 | `archived/`（implemented 可归档，归档树永久冻结） | **已设**（2026-09-27 用户指令激活）：单语单文件 + `> 归档：<日期>` 行，等价上游 triplet+hash seal 的本仓落地；判定 = vendor `dsh-archive-agent-notes` 的"未来决策价值"校准（校准载体 = `archiving-a-note`）；`note-format` 现查归档元数据；**封印 = P1 未做** |
-| 格式骨架 | `## Problem` / `Decision` / `Alternatives considered` / `Verification` 强制，`verify-agent-note-format` 门禁 | 中文骨架：决定 / 输掉的方案 / 实际跑过的验证 / 环境状态（guides/60 §4）+ **轻量门禁 `note-format`**——**前 3 节机械强制**（含验证节，2026-10-08 补齐；词表容忍历史命名变体），`环境状态` 暂只由 guides/60 §4 声明、无门禁；rejected 另须重启/复活条件节 |
-| 取代检查 | 子树 AGENTS.md 硬触发：每新增 Note 搜同决定/同机制，完整取代同 PR 归档旧 triplet | 同（2026-09-24 吸纳：更新 owner / 部分互链 / 完整吸收后才删旧——见上节） |
-| 集中索引 | 明文禁止建 `INDEX.md`（目录树即清单） | **同构**：各目录不建手抄索引（`note-tree` 禁 `INDEX.md`；`note-status` 强制各子目录 README 在场） |
-| 状态标记 | `Status: <status>` 头三行之第三行，裸值、无日期括号，**全文件唯一**，目录互验（格式门禁） | 同构：`> 状态：<值>` 裸值 + **唯一且住头七行** + 目录互验（`note-format` 门禁）；`archived/` 另有 `> 归档：<日期>` 行（合法日历、不早于文件名日期） |
-
-**原生权威**（机制核对一律走它）：`vendor/dsh/.agents/notes/README.md`、
-`vendor/dsh/.agents/notes/implemented/AGENTS.md`、`vendor/dsh/.agents/notes/archived/AGENTS.md`
-（钉 tag 与只读铁律的正本 = [根 AGENTS.md §DSH 源码](../AGENTS.md)——此处不复述，防漂移）。

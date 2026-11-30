@@ -6,7 +6,7 @@ opened: 2026-11-02
 # 推敲：发布面对齐 26_harness-release——术语、六轴、README/手册/门禁
 
 > 立卡：2026-11-02 ｜ 状态：已结 ｜ 类型：Task ｜ 结论倾向：现在做 ｜ 可关闭：是
-> 去向：implemented — [release model & terms Note](../../../notes/implemented/2026-11-02-release-model-terms.md)；业务验收：用户（2026-11-03 指示按推荐落地）。N11 = 拆出为独立卡 [模型可见措辞](2026-11-03-model-visible-vocabulary.md)。
+> 去向：implemented — [release model & terms Note](../../../notes/implemented/process/2026-11-02-release-model-terms.md)；业务验收：用户（2026-11-03 指示按推荐落地）。N11 = 拆出为独立卡 [模型可见措辞](2026-11-03-model-visible-vocabulary.md)。
 
 **问题与期望结果：** 用户要求以 `deepseek-harness/_faq_on_digested/26_harness-release` 为更规整的
 说法，对齐本仓围绕插件发布的内容：术语与做法按 DSH 推荐，清理历史未对齐项，维持高信噪比；所有
@@ -19,7 +19,7 @@ guides/65、术语、数据卡、历史注记、门禁）一致，`pnpm verify`/
 - 5 路只读审计已完成：规范/实践差（P1–P12）、DSH 源码事实、README/手册形状、术语/历史边界、
   发布文档重复性。结论：技术骨架大体对齐；GAP 在交付模型/术语、六轴 owner、README/手册形状、
   安装事实多源、数据卡标签化、陈旧事实与门禁缺口。
-- 已落：D41（[decisions](../../../docs/decisions.md#d41)）、D40 历史注记、[Note](../../../notes/implemented/2026-11-02-release-model-terms.md)（决定/输掉的方案/已跑验证）、[terms](../../../docs/terms.md)
+- 已落：D41（[decisions](../../../docs/decisions.md#d41)）、D40 历史注记、[Note](../../../notes/implemented/process/2026-11-02-release-model-terms.md)（决定/输掉的方案/已跑验证）、[terms](../../../docs/terms.md)
   来源三栏与退役词、[external-materials](../../../docs/external-materials.md) 的 26 语料登记。
 - 已重写：[pack README](../../../packages/deep-research-pack/README.md)（`kind: package-bundle`、七问、
   数据卡、维护者内容下沉）、[安装手册源](../../../scripts/dist/product-manual.md)（运行时/安全/平台/
@@ -73,7 +73,7 @@ guides/65、术语、数据卡、历史注记、门禁）一致，`pnpm verify`/
 | N10 | dev 注释与生成物仍写“产品” | `dev/boot-run.sh:2,6,93,150,246`；`dev/research.overlay.yml`（生成物） | 内部 / 生成物 | 改注释；overlay 由 pack 源重渲染 |
 | N11 | 模型可见文本仍写“产品” | `packages/deep-research-pack/presets/*.patch.yml` 4 处；`content/manual.md:3,60` | **模型可见** | **拆出为独立卡**：[模型可见措辞](2026-11-03-model-visible-vocabulary.md)——改文本会使 snapshot B 漂移，须单独录制一轮；本卡不与文档混改 |
 | N12 | 门禁/测试仍断言旧 README/手册形状 | `scripts/verify/gates/b-pack.mjs:438`（kind bundle + 10 节）；`scripts/lib/gates-cases.mjs` readme-shape 三案例；`tests/contracts/product-invariants.test.mjs` | 现行 / 门禁 | Phase 4 更新为 package-bundle/七问/十一段/新词汇；补反证 |
-| N13 | 旧 “FAQ 26” 引用 | `notes/implemented/2026-10-27-release-data-contract.md`、`2026-10-26-faq24-decisions.md` | 历史 | 加 `> 历史注记`（旧 26 = 数据面；新 26 = harness-release） |
+| N13 | 旧 “FAQ 26” 引用 | `notes/implemented/architecture/2026-10-27-release-data-contract.md`、`2026-10-26-faq24-decisions.md` | 历史 | 加 `> 历史注记`（旧 26 = 数据面；新 26 = harness-release） |
 | N14 | 预算历史里的“产品门面” | `scripts/doc-budgets.json` `_raises` | 历史 | 不改（预算历史） |
 | N15 | `_dist/安装手册.md` 仍是旧正文 | 生成物 | 生成物 | 改源后 `export-dist` 重导出 |
 | N16 | dev parity 表的安装源写法 | `dev/README.md:36-37` | 现行 | 补 `--profile <p>` |

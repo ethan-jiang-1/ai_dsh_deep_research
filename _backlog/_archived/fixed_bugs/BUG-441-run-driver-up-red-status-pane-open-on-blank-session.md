@@ -6,7 +6,7 @@ opened: 2026-11-27
 
 # BUG-441：run-driver.mjs up 在默认 Blank Session 上以 exit 1 RED（status-pane-open=false）失败
 
-> 严重级别：P1 ｜ 发现：2026-11-27 ｜ 状态：已修 — 结论：probe-status-tab 导出可重入状态机 nextStatusPaneAction，在启动期切新会话后重新展开右栏并选中研究状态；去向：implemented — [2026-11-27-cockpit-ux-ui-audit-fixes](../../../notes/implemented/2026-11-27-cockpit-ux-ui-audit-fixes.md)
+> 严重级别：P1 ｜ 发现：2026-11-27 ｜ 状态：已修 — 结论：probe-status-tab 导出可重入状态机 nextStatusPaneAction，在启动期切新会话后重新展开右栏并选中研究状态；去向：implemented — [2026-11-27-cockpit-ux-ui-audit-fixes](../../../notes/implemented/bug-fix/2026-11-27-cockpit-ux-ui-audit-fixes.md)
 
 ## 症状
 

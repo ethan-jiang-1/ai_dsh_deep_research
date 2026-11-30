@@ -6,8 +6,8 @@ opened: 2026-11-30
 # 推敲：团队协作的 keyless 回放证据，与快照 fixture 的可读 sidecar
 
 > 立卡：2026-11-30 ｜ 状态：已结（2026-11-30）— 结论：Q2「现在做」（请求面 pin 已落地）；Q1「不做」（Team 机制归 vendor 层 + 真 run 并发派发使 first-call 序绑定非确定）。审查：agent — 契约测试负例 + 真回放 A/B/C 实跑 + 独立子代理对抗复核（见 §收口 末条）；可关闭：是 ｜ 类型：Feature ｜ 结论倾向：Q2 现在做 / Q1 不做
-> 归档：2026-11-30 ｜ 去向：implemented — [请求面 pin Note](../../../notes/implemented/2026-11-30-snapshot-request-pins.md)；Q1 重议条件 → [triggers](../../triggers.md)
-> 由来：[DSH 测试策略 gap 收口](../../../notes/implemented/2026-11-30-dsh-test-strategy-gap-closure.md) 的 R4——那轮把 R0–R3 全部落地后，这两项被判定「需要一次实测对照实验才能定性」，于是留给本卡。实施卡见 [已结卡](2026-11-30-dsh-test-strategy-gap-closure.md)。
+> 归档：2026-11-30 ｜ 去向：implemented — [请求面 pin Note](../../../notes/implemented/testing/2026-11-30-snapshot-request-pins.md)；Q1 重议条件 → [triggers](../../triggers.md)
+> 由来：[DSH 测试策略 gap 收口](../../../notes/implemented/testing/2026-11-30-dsh-test-strategy-gap-closure.md) 的 R4——那轮把 R0–R3 全部落地后，这两项被判定「需要一次实测对照实验才能定性」，于是留给本卡。实施卡见 [已结卡](2026-11-30-dsh-test-strategy-gap-closure.md)。
 
 **问题与期望结果：** 本仓的协作主通道是 Agent Teams（Lead `spawn_teammate` → 成员执行），但 `pnpm test` 里**没有任何一条 keyless 证据**覆盖这条通路：现有快照 5 份 fixture 全是单智能体单回合（`lead` 的 fixture：1 turn / 1 条 `assistant/message` / 0 次 `tool/call`），wave 只有文本契约（`wave-contract.spec.mjs` 读 markdown 做 regex），真团队行为只在 `team-preflight.e2e`（dev-only、需凭据）。次生的可审性问题：快照 fixture 把工具 schema 全量内联（单份 31–134 KB、`request/header.tools` 是 29 条 schema 的数组），改一个工具描述产生的 JSONL diff 没有人能审——这让「刷新后每个 diff 人工过目」这条纪律事实上执行不了。期望：团队通路有一条 keyless 回放证据；快照 fixture 的模型可见大段输入变成可读 sidecar。
 
@@ -71,4 +71,4 @@ Q1（不做，不需要验收标准）：去向 = [triggers](../../triggers.md) 
 
 ## 关闭条件
 
-Q1 与 Q2 各有结论与去向 —— **已满足**：Q1 = 不做 + [triggers](../../triggers.md) 重议条件；Q2 = 现在做 + 验收标准 1–4 全绿 + [Note](../../../notes/implemented/2026-11-30-snapshot-request-pins.md) 与 `snapshots/README` 同变更。
+Q1 与 Q2 各有结论与去向 —— **已满足**：Q1 = 不做 + [triggers](../../triggers.md) 重议条件；Q2 = 现在做 + 验收标准 1–4 全绿 + [Note](../../../notes/implemented/testing/2026-11-30-snapshot-request-pins.md) 与 `snapshots/README` 同变更。

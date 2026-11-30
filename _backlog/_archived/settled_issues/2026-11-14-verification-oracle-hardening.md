@@ -6,7 +6,7 @@ opened: 2026-11-14
 # 已结：验证层 Oracle 独立化补强与双台账收口（D55 返工）
 
 > 立卡：2026-11-14 ｜ 状态：已结 ｜ 类型：Task ｜ 结论倾向：现在做 — D55 首轮交付五类结构缺口按 S1–S5 全部闭环并验收全绿 ｜ 可关闭：是
-> 去向：implemented — [Note](../../../notes/implemented/2026-11-14-verification-oracle-hardening.md)；业务验收：用户
+> 去向：implemented — [Note](../../../notes/implemented/testing/2026-11-14-verification-oracle-hardening.md)；业务验收：用户
 
 **问题与期望结果：** [已结卡 2026-11-14-verification-oracle](2026-11-14-verification-oracle.md)（[D55](../../../docs/decisions.md#d55)）立项旨在终结「手写子集解析器 + 作者自写单测 + 散文证据」引发的第 6–9 轮同类复发（`BUG-160..190`）及历史守卫沉淀缺口，但首轮落地在五个面上只做了外围补丁而未触及根因（双份手写 Markdown 状态机未合并且 5 类相邻语法与 `mdast` 分歧、写入侧 CI `run:` 门漏做且 360 行手写 YAML 仍在、`fix-evidence`/`guard-red-record` 留 4 条绕过链与死正则、`guard-ledger` 与 `asset-ledger` 在 10 个测试文件上自相矛盾、S1 多处用源码字面 grep 冒充行为守卫且缺五角色快照 B 层 keyless 内容对账）。期望在不破插件包零运行时依赖与 `layering` 门禁的前提下，按五分片彻底兑现 D55 合同：单一真源实现、真实解析器/规范写入门、无绕过修复证据链、自洽四账与真正的行为/内容级 keyless 守卫。
 **当前情况：** 已按 S1–S5 全量交付闭环；前序因果链与逐项实测复现见归档研究题 [d55-oracle-gap-audit](../research/d55-oracle-gap-audit/README.md)（正文 = [2026-11-14-d55-provenance-and-oracle-audit](../research/d55-oracle-gap-audit/2026-11-14-d55-provenance-and-oracle-audit.md)）。
@@ -106,7 +106,7 @@ opened: 2026-11-14
 
 1. `## 分片` S1–S5 全部落地，`## 验收标准` AC1–AC5 对应的机械检查（`pnpm verify`、`pnpm test`、`pnpm typecheck`、`pnpm build`、`node scripts/smoke/gates.e2e.mjs`、`node scripts/smoke/pack.e2e.mjs`）全绿，且新增/收紧判据均完成同 diff 先红后绿验证。
 2. 完成 `reviewing-a-delivery` 语义自审（含证据账本）。
-3. 同次提交写入 [notes/implemented/2026-11-14-verification-oracle-hardening.md](../../../notes/implemented/2026-11-14-verification-oracle-hardening.md)，按 `archiving-a-note` 将被取代的首轮 [notes/archived/2026-11-14-verification-oracle.md](../../../notes/archived/2026-11-14-verification-oracle.md) 迁入 `notes/archived/` 并更新入链与 [decisions.md#d55](../../../docs/decisions.md#d55)，同时将本卡迁入 `_backlog/_archived/settled_issues/`、将研究题 `d55-oracle-gap-audit/` 迁入 `_backlog/_archived/research/`。
+3. 同次提交写入 [notes/implemented/testing/2026-11-14-verification-oracle-hardening.md](../../../notes/implemented/testing/2026-11-14-verification-oracle-hardening.md)，按 `archiving-a-note` 将被取代的首轮 [notes/archived/testing/2026-11-14-verification-oracle.md](../../../notes/archived/testing/2026-11-14-verification-oracle.md) 迁入 `notes/archived/` 并更新入链与 [decisions.md#d55](../../../docs/decisions.md#d55)，同时将本卡迁入 `_backlog/_archived/settled_issues/`、将研究题 `d55-oracle-gap-audit/` 迁入 `_backlog/_archived/research/`。
 
 ---
 

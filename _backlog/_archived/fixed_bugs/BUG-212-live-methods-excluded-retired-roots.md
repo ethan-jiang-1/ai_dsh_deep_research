@@ -6,7 +6,7 @@ opened: 2026-11-17
 
 # BUG-212：live 方法文档整树被路径门禁豁免——`_backlog/methods` 与 `triggers.md` 仍写 `scripts/`、`dev/` 命令
 
-> 严重级别：P2 ｜ 发现：2026-11-17 ｜ 状态：已修（用户 2026-11-17 放行文档与门禁触面；先归位内容再加宽扫描面） — 结论：活指令面（methods + triggers）纳入扫描，15 处旧根命令归位现根；去向：implemented — [批 Note](../../../notes/implemented/2026-11-17-namespace-move-residual-fixes.md)；审查：agent — 红证回放 + 全量 verify/test（2026-11-17）
+> 严重级别：P2 ｜ 发现：2026-11-17 ｜ 状态：已修（用户 2026-11-17 放行文档与门禁触面；先归位内容再加宽扫描面） — 结论：活指令面（methods + triggers）纳入扫描，15 处旧根命令归位现根；去向：implemented — [批 Note](../../../notes/implemented/bug-fix/2026-11-17-namespace-move-residual-fixes.md)；审查：agent — 红证回放 + 全量 verify/test（2026-11-17）
 >
 > 位置：门禁排除面 = [checks/verify/gates/a-docs.mjs](../../../checks/verify/gates/a-docs.mjs) 的
 > `doc-paths`（`exclude: _backlog/`）与 `call-surface`（同排除）；受影响文档 =

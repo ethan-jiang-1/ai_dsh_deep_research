@@ -7,7 +7,7 @@ opened: 2026-11-10
 
 > 立卡：2026-11-10 ｜ 状态：已结 ｜ 类型：Feature ｜ 结论倾向：现在做 ｜ 可关闭：是
 >
-> 去向：implemented — [Note](../../../notes/implemented/2026-11-10-wave-execution-lens-fanout.md)；业务验收：用户 2026-11-10 选择 A（接受 P4 代理交付的 final/v1 + readable-v1；代理 HITL 已在 question/journal 标注）
+> 去向：implemented — [Note](../../../notes/implemented/architecture/2026-11-10-wave-execution-lens-fanout.md)；业务验收：用户 2026-11-10 选择 A（接受 P4 代理交付的 final/v1 + readable-v1；代理 HITL 已在 question/journal 标注）
 >
 > **研究依据**：[wave-execution v2](../research/wave-execution/2026-11-10-wave-execution-contract.md)（新机制事实、A→B 重估、执行合同、试点）→ [channel-policy v2](../research/orchestration-primitives/2026-11-10-channel-policy.md)（通道总表/8 槽/HITL）→ [lens-as-data v2](../research/lens-abstraction/2026-11-10-lens-as-data.md)（已落地 D43）→ [claim-verdict 卡](2026-11-10-claim-verdict-quality-loop.md)（D44 已落地）。
 >
@@ -18,7 +18,7 @@ opened: 2026-11-10
 > **与既有卡的关系**：[旧卡（已归档）](2026-11-10-workflow-wave-executor.md)
 > 的 channel-policy、8 槽、HITL 仍是上游依据；本卡承接其中的 **wave 执行切片**，并按 v2 新事实
 > 把挂点从 A（独立 `wave-runner`）改判 **B（analyst 承载）**。旧卡的 goal
-> `GOAL_TOOL_RESUME_PAUSED` 缺陷已按 [Note](../../../notes/implemented/2026-11-10-goal-hitl-alignment.md)
+> `GOAL_TOOL_RESUME_PAUSED` 缺陷已按 [Note](../../../notes/implemented/bug-fix/2026-11-10-goal-hitl-alignment.md)
 > 裁决并落地（HITL2 `timeout:-1`，不 pause/resume），本卡不重复。
 >
 > **基座同步（2026-11-10 立项前核对）**：
@@ -208,7 +208,7 @@ Lead root 不占槽；executor depth 1，children depth 2；同一 wave 不再�
 | **P2 内容面**（模型可见；请人） | 新 `presets/analyst/skills/wave-execution/SKILL.md`；`presets/lead/skills/research-planning/SKILL.md`（§4/§5）；`research-brief/SKILL.md`（计划卡措辞/删字）；`content/templates/run/plan.md` 加 `## Wave 执行` | `node dev/render-overlay.mjs` → `snapshot-replay-smoke`（analyst 先红 = 已捕获）→ 重录 analyst → `l4-lite-smoke`；`plan-card` 样例 ≤200 | snapshot B analyst 绿；lead/scout/critic 不因本卡改动重录；l4-lite 绿 |
 | **P3 试点 A**（机制，1–2 cell） | 复用已交付 bundle 副本；真模型；Lead spawn analyst executor → workflow 1–2 child；抓 `request/header`、child header、槽位峰值 | 自动化断言：workflow 工具在 analyst、不在 Lead；child 有 manual/`research_pack_root`；`waves/*.json` 生成；无递归 | 五条判据全绿；会话 id/报告路径进 Note |
 | **P4 试点 B**（真 run，4 cell；用户在场） | 一场 P5/P6 真 run：3 topic × 2 lens → 4 cells；plan 卡点名；executor 跑 `lens-fanout`；critic 正常审 | HITL1/HITL2 由用户点；`plan-card-stats` ≤200；峰值 ≤8；报告 counts 与文件一致 | 4/4 八字段；`missing=0`；无递归；成本/质量读数进 Note |
-| **P5 收尾**（与交付同变更） | `docs/decisions.md` D45；`docs/design/30` wave 执行段；`docs/design/20` analyst 能力一句；pack README 已知限制；`notes/implemented/2026-11-10-wave-execution-lens-fanout.md`；卡 `git mv` 归档 + 状态行 `已结`/`可关闭：是`；`issues/README` 移行；wave research 题名页按消费者离开决定归档 | `pnpm verify` + `pnpm test` 终跑；归档同变更 | 全绿 + D45 + Note + 用户验收 |
+| **P5 收尾**（与交付同变更） | `docs/decisions.md` D45；`docs/design/30` wave 执行段；`docs/design/20` analyst 能力一句；pack README 已知限制；`notes/implemented/architecture/2026-11-10-wave-execution-lens-fanout.md`；卡 `git mv` 归档 + 状态行 `已结`/`可关闭：是`；`issues/README` 移行；wave research 题名页按消费者离开决定归档 | `pnpm verify` + `pnpm test` 终跑；归档同变更 | 全绿 + D45 + Note + 用户验收 |
 
 **不做的事**：见 §设计合同 9。P0 绿再动 P1；P1/P2 不并行开两个面；P3 只证机制，不替代 P4 真 run。
 
@@ -315,7 +315,7 @@ goal pause/resume 修复；多层/后台/跨 run 恢复；`content/manual.md` �
 ## 关闭条件
 
 - A1–A12 全绿；P3/P4 证据进 Note；用户验收（pack 公共行为 + pilot 结果）。
-- `notes/implemented/2026-11-10-wave-execution-lens-fanout.md` 同变更写就：决定、输掉的方案（引本卡）、
+- `notes/implemented/architecture/2026-11-10-wave-execution-lens-fanout.md` 同变更写就：决定、输掉的方案（引本卡）、
   实际跑过的验证、残余风险（schema 税/递归/manual 继承/卡预算/驾驶舱缺口）。
 - D45 登记；docs/design/30、design/20、pack README 同 diff；卡 `可关闭：是` 后 `git mv` 归档，
   `_backlog/issues/README.md` 移行；wave research 题名页按「消费者离开」决定是否迁 `_archived/research/`。

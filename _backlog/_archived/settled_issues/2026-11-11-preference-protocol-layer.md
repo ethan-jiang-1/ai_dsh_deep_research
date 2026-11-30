@@ -6,7 +6,7 @@ opened: 2026-11-11
 # 推敲：偏好层落成 Protocol（研究设计）数据层 + 表达层
 
 > 立卡：2026-11-11 ｜ 状态：已结 ｜ 类型：Feature ｜ 结论倾向：现在做 ｜ 可关闭：是
-> 去向：implemented — [Note](../../../notes/implemented/2026-11-11-preference-protocol-layer.md)；公共行为 + D 号登记 = **D46**
+> 去向：implemented — [Note](../../../notes/implemented/architecture/2026-11-11-preference-protocol-layer.md)；公共行为 + D 号登记 = **D46**
 >
 > **关闭**：2026-11-11 ｜ 审查：机械门禁全绿（verify/test/L1/L4-lite/snapshot/smoke）+ 语义自审；用户选择 A：接受 Protocol 层残余（D44 claim 层另案）｜ 去向：implemented Note + D46。
 >
@@ -331,7 +331,7 @@ coverage/output 门；cockpit 投影；`protocol_check`（若 pilot 非法率 >1
 ## 关闭条件
 
 - A1–A8、A10–A13 过；A9 pilot 通过（或残余如实记录且用户接受）。
-- `notes/implemented/2026-11-11-preference-protocol-layer.md` 同变更写就（交接期用代码路径，载体成立再换 live link）：决定、
+- `notes/implemented/architecture/2026-11-11-preference-protocol-layer.md` 同变更写就（交接期用代码路径，载体成立再换 live link）：决定、
   输掉的方案、实际跑过的验证（命令与结果）、残余风险（hash 边界 / quick 负担 / gate 误伤 /
   source 语义不核 / 卡 195 边缘 / 驾驶舱「来源」标签仍错位）。
 - `docs/decisions.md` D46 登记（用户签）；`docs/evaluation.md` L4 ⑥；`scripts/README` 两表；

@@ -22,8 +22,8 @@ description: Use when archiving, deleting, merging, or auditing Agent Notes in t
 
 - 时态与清理规则：[notes/README.md](../../../notes/README.md) §主动清理、§决定覆盖与取代检查；
 - 收件与写入时机：[notes/AGENTS.md](../../../notes/AGENTS.md)；
-- 冻结层的进门条件与冻结纪律：[notes/archived/README.md](../../../notes/archived/README.md)；
-- 活跃层维护义务：[notes/implemented/README.md](../../../notes/implemented/README.md)。
+- 冻结层的进门条件与冻结纪律：[notes/archived/AGENTS.md](../../../notes/archived/AGENTS.md)；
+- 活跃层维护义务：[notes/implemented/AGENTS.md](../../../notes/implemented/AGENTS.md)。
 
 规则正文住上述 owner，本技能只给判断顺序与校准样例，不复制条文。
 
@@ -56,10 +56,10 @@ description: Use when archiving, deleting, merging, or auditing Agent Notes in t
 
 | 判定 | 实例 | 规模 | 为什么 |
 |---|---|---:|---|
-| 留活跃 | [run-bundle-charter](../../../notes/implemented/2026-10-23-run-bundle-charter.md) | 425 行 | 有活测试解析其 §未决；**大不是删的理由** |
-| 留活跃 | [project-navigability-phase1](../../../notes/implemented/2026-10-05-project-navigability-phase1.md) | 59 行 | evaluation 红证出处；**小不是留的理由** |
-| 归档 | [notes-consistency-sweep](../../../notes/archived/2026-10-30-notes-consistency-sweep.md) | 110 行 | 规则已吸收进 notes/README + AGENTS；历史价值保留 |
-| 归档 | [vendor-pin-bump-020rc2](../../../notes/archived/2026-09-30-vendor-pin-bump-020rc2.md) | 131 行 | 被新 pin 取代；机制已不在 |
+| 留活跃 | [run-bundle-charter](../../../notes/implemented/architecture/2026-10-23-run-bundle-charter.md) | 425 行 | 有活测试解析其 §未决；**大不是删的理由** |
+| 留活跃 | [project-navigability-phase1](../../../notes/implemented/process/2026-10-05-project-navigability-phase1.md) | 59 行 | evaluation 红证出处；**小不是留的理由** |
+| 归档 | [notes-consistency-sweep](../../../notes/archived/process/2026-10-30-notes-consistency-sweep.md) | 110 行 | 规则已吸收进 notes/README + AGENTS；历史价值保留 |
+| 归档 | [vendor-pin-bump-020rc2](../../../notes/archived/process/2026-09-30-vendor-pin-bump-020rc2.md) | 131 行 | 被新 pin 取代；机制已不在 |
 | 删 | 2026-10-08 体检的严格轮候选 | — | 看起来完整、承接不完整的 8/8 反例：**"承接文件存在" ≠ "唯一理由已被承接"** |
 | 边界 | hitl-docking-polish / node-topology-procedure | — | 先补可复核面再归档；"边界个案用判断并留档" |
 
@@ -89,6 +89,6 @@ description: Use when archiving, deleting, merging, or auditing Agent Notes in t
 - 归档判断本身**不可机械判定**；机械面只保证形状、元数据与入链可见性
   （`note-tree` / `note-format` / `archived-note-pointer`）。
 - 冻结层出链当前**仍被**链接门禁扫描；因此仓库级改名可能逼你改冻结件。遇到时按
-  `notes/archived/README.md` 的边界与交付自审处理，不要擅自检修历史——是否把出链排除出
+  `notes/archived/AGENTS.md` 的边界与交付自审处理，不要擅自检修历史——是否把出链排除出
   链接门禁是 P1 的独立决定（研究 = `_backlog/_archived/research/notes-discipline-borrow/`）。
 - 本技能不替代用户对"删/留"的业务判断；技术证据归 agent，业务验收归用户。

@@ -6,7 +6,7 @@ opened: 2026-11-17
 
 # BUG-230：`shipped-surface` 的 `devRefsOf` 漏 `./checks`、`../tests`、裸根 `checks/`、`./research-workspace`——新守卫可被一个 `.` 绕过
 
-> 严重级别：P2 ｜ 发现：2026-11-17 ｜ 状态：已修（用户 2026-11-17 放行门禁触面；路径 token 归一 + 裸根闭集） — 结论：路径 token 先归一（./ ../ 前导 / 反斜杠）再判根，裸根按开发根闭集判；URL 外部导航不判；去向：implemented — [批 Note](../../../notes/implemented/2026-11-17-runtime-deps-install-boundary.md)；审查：agent — 红证回放 + 全量 verify/test/pack.e2e + 干净室三入口（2026-11-17）
+> 严重级别：P2 ｜ 发现：2026-11-17 ｜ 状态：已修（用户 2026-11-17 放行门禁触面；路径 token 归一 + 裸根闭集） — 结论：路径 token 先归一（./ ../ 前导 / 反斜杠）再判根，裸根按开发根闭集判；URL 外部导航不判；去向：implemented — [批 Note](../../../notes/implemented/bug-fix/2026-11-17-runtime-deps-install-boundary.md)；审查：agent — 红证回放 + 全量 verify/test/pack.e2e + 干净室三入口（2026-11-17）
 >
 > 位置：[checks/lib/repo/shipped-surface.mjs](../../../checks/lib/repo/shipped-surface.mjs) 的
 > `PATH_TOKEN` lookbehind 与 `tokenIsDevRef`（`rest === ''` 放行）；消费方 =

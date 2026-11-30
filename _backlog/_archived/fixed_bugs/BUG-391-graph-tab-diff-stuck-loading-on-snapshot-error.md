@@ -6,7 +6,7 @@ opened: 2026-11-23
 
 # BUG-391：ResearchGraphTab 差异视图遇快照读失败/空/畸形永久显示「旧图快照读取中…」且无重试入口
 
-> 严重级别：P2 ｜ 发现：2026-11-23 ｜ 状态：已修 — 结论：差异卡对 SnapshotState 穷举（assertNever）+ 重试，retryTick 进入快照 effect 依赖；去向：implemented — 批 Note [2026-11-23-observation-read-failure-and-async-closeout](../../../notes/implemented/2026-11-23-observation-read-failure-and-async-closeout.md)；审查：agent — 机械门禁（lint/typecheck/spec/checks/verify）+ 定向回归；修复落地记录见下。
+> 严重级别：P2 ｜ 发现：2026-11-23 ｜ 状态：已修 — 结论：差异卡对 SnapshotState 穷举（assertNever）+ 重试，retryTick 进入快照 effect 依赖；去向：implemented — 批 Note [2026-11-23-observation-read-failure-and-async-closeout](../../../notes/implemented/bug-fix/2026-11-23-observation-read-failure-and-async-closeout.md)；审查：agent — 机械门禁（lint/typecheck/spec/checks/verify）+ 定向回归；修复落地记录见下。
 
 ## 症状
 

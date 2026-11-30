@@ -6,7 +6,7 @@ opened: 2026-11-11
 
 # BUG-056：§Protocol 行在场但数值/分节读不出仍静默——BUG-049 修复未覆盖的解析半
 
-> 严重级别：P2 ｜ 发现：2026-11-11 ｜ 状态：已修 — 用户 2026-11-11 指示「所有 bug 都要修复」授权；§Protocol 数值/分节「行在场但读不出」改 red（`projection-number-unparseable` / `projection-output-unparseable`），单位写法宽容（无 `≤` / `顶层` / `nodes` / `cells` / `sections:`）；投入数字按上限语义（高于 JSON 才红）；先红后绿（2026-11-11，去向：implemented — [Note](../../../notes/implemented/2026-11-11-protocol-audit-presence-and-depth-codec.md)，审查：agent 自审 + 机械门禁）
+> 严重级别：P2 ｜ 发现：2026-11-11 ｜ 状态：已修 — 用户 2026-11-11 指示「所有 bug 都要修复」授权；§Protocol 数值/分节「行在场但读不出」改 red（`projection-number-unparseable` / `projection-output-unparseable`），单位写法宽容（无 `≤` / `顶层` / `nodes` / `cells` / `sections:`）；投入数字按上限语义（高于 JSON 才红）；先红后绿（2026-11-11，去向：implemented — [Note](../../../notes/implemented/bug-fix/2026-11-11-protocol-audit-presence-and-depth-codec.md)，审查：agent 自审 + 机械门禁）
 >
 > **关系**：[BUG-049](BUG-049-protocol-projection-lines-absent-silent.md) 的修复补上了「行缺席 → warn」，
 > 本卡是同一函数的**另一半**：行在场但格式读不出。按「已修卡不重开、回归 = 新卡」建本卡。
@@ -61,7 +61,7 @@ node --import tsx/esm runtime/explore-20261111/projection-format.mjs
 
 ## 修复关联
 
-已落地（2026-11-11）：`checkProjectionDetails` 的 nodes/cells 解析改为宽容并新增 `projection-number-unparseable`；sections 接受 `=` / `:` 并新增 `projection-output-unparseable`；投入数字按上限语义（投影高于 JSON 才红）。证据 = `tests/run/protocol-core.test.mjs` BUG-056 用例先红后绿（30/30）；8 个生产 bundle parity 不变（唯一既有红 = regulation 18 > 12）。去向 = [Note](../../../notes/implemented/2026-11-11-protocol-audit-presence-and-depth-codec.md)。
+已落地（2026-11-11）：`checkProjectionDetails` 的 nodes/cells 解析改为宽容并新增 `projection-number-unparseable`；sections 接受 `=` / `:` 并新增 `projection-output-unparseable`；投入数字按上限语义（投影高于 JSON 才红）。证据 = `tests/run/protocol-core.test.mjs` BUG-056 用例先红后绿（30/30）；8 个生产 bundle parity 不变（唯一既有红 = regulation 18 > 12）。去向 = [Note](../../../notes/implemented/bug-fix/2026-11-11-protocol-audit-presence-and-depth-codec.md)。
 
 原始处置（留档）：修复触及验收合同（`protocol-audit` 是 L4 门），按 [_backlog/AGENTS](../../AGENTS.md) 不由本卡自授权。
 与 [BUG-054](BUG-054-cells-cap-count-only-canonical-bullet.md) 同族（解析失败静默 → 上限/对账失效），

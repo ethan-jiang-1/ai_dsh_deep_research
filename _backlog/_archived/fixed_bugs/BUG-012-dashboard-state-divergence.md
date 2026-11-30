@@ -1,6 +1,6 @@
 # BUG-012：HTML 仪表盘与驾驶舱状态判据分叉，可能漏报 HITL
 
-> 严重级别：P2｜发现：2026-10-05｜状态：活跃 — 已修复 2026-10-05：共享日志选择与 HITL/步骤事实适配；[Note](../../../notes/implemented/2026-10-05-project-navigability.md)
+> 严重级别：P2｜发现：2026-10-05｜状态：活跃 — 已修复 2026-10-05：共享日志选择与 HITL/步骤事实适配；[Note](../../../notes/implemented/process/2026-10-05-project-navigability.md)
 
 ## 症状
 
@@ -32,7 +32,7 @@
 
 ## 修复关联
 
-[目录与入口治理 Note](../../../notes/implemented/2026-10-05-project-navigability.md)。
+[目录与入口治理 Note](../../../notes/implemented/process/2026-10-05-project-navigability.md)。
 候选统一日志发现与 HITL/步态接口，使用现有纯折算模块，并用 timed pending、已答、
 不同日志版本和缺失日志夹具建立反证。仪表盘继续保持观察工具职责，交付判定归 node-gate。
 

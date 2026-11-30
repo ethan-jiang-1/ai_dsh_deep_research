@@ -6,7 +6,7 @@ opened: 2026-11-27
 
 # BUG-455：研究配置 UI 纯文本提示槽裸露 **...** 原始 Markdown 加粗语法且路径指引陈旧
 
-> 严重级别：P2 ｜ 发现：2026-11-27 ｜ 状态：已修（清除四份字典纯文本槽中的原始 `**...**` 并更新工作台指引） ｜ 去向：implemented — [2026-11-27-cockpit-ux-ui-blindspots-fixes](../../../notes/implemented/2026-11-27-cockpit-ux-ui-blindspots-fixes.md)
+> 严重级别：P2 ｜ 发现：2026-11-27 ｜ 状态：已修（清除四份字典纯文本槽中的原始 `**...**` 并更新工作台指引） ｜ 去向：implemented — [2026-11-27-cockpit-ux-ui-blindspots-fixes](../../../notes/implemented/bug-fix/2026-11-27-cockpit-ux-ui-blindspots-fixes.md)
 
 ## 症状
 

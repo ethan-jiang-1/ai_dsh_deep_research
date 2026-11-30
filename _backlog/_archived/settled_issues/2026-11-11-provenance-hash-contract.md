@@ -7,7 +7,7 @@ opened: 2026-11-11
 
 > 立卡：2026-11-11 ｜ 状态：已结 ｜ 类型：Task ｜ 结论倾向：现在做 ｜ 可关闭：是
 > 结论：implemented — Provenance hash owner 改为 ops/Lead；manual/analyst skill/team-assembly 同步；analyst 工具面已无 workflow；T0 9973 字符。
-> 去向：implemented — notes/implemented/2026-11-11-provenance-hash-contract.md
+> 去向：implemented — notes/implemented/architecture/2026-11-11-provenance-hash-contract.md
 
 **问题与期望结果：** 本仓的 quick_factual / wave 派发 prompt 要求 analyst 为
 `provenance/<id>.json` 计算 `sha256`，写法是 "python3 hashlib"；但 analyst 的工具面

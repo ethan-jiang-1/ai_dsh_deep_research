@@ -6,7 +6,7 @@ opened: 2026-11-18
 
 # BUG-244：发布 `lib/client.js` 仍带 10 条 `src/` / `packages/` 开发源路径注释——上一轮的 dev 引用清单漏了源码根
 
-> 严重级别：P2 ｜ 发现：2026-11-18 ｜ 状态：已修（2026-11-18）— 结论：24 个源文件/28 处 src·packages 注释改行为描述；重建后 lib/client.js 归零；去向：implemented — [批 Note](../../../notes/implemented/2026-11-18-move-residuals-ii.md)；审查：agent — 红证回放 + 全量 verify/test/pack.e2e + 三干净室入口
+> 严重级别：P2 ｜ 发现：2026-11-18 ｜ 状态：已修（2026-11-18）— 结论：24 个源文件/28 处 src·packages 注释改行为描述；重建后 lib/client.js 归零；去向：implemented — [批 Note](../../../notes/implemented/bug-fix/2026-11-18-move-residuals-ii.md)；审查：agent — 红证回放 + 全量 verify/test/pack.e2e + 三干净室入口
 >
 > 位置：`packages/deep-research-pack/lib/client.js`（构建产物，随 tarball 发布；源 = `src/client/**`）。
 > 探索轮 = [搬家残差 II](../settled_issues/2026-11-18-move-residuals.md) B。

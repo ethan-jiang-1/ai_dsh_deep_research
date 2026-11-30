@@ -6,7 +6,7 @@ opened: 2026-11-27
 # 推敲：全量 UX/UI 端到端与异常态全面核查（发现即建 BUG 卡）
 
 > 立卡：2026-11-27 ｜ 状态：已结 ｜ 类型：Task ｜ 结论倾向：现在做 ｜ 可关闭：是
-> 去向：implemented — [2026-11-27-cockpit-ux-ui-full-verification](../../../notes/implemented/2026-11-27-cockpit-ux-ui-full-verification.md)（业务验收 owner = 用户；2026-11-27 确认三轮核查闭环，Note 与归档同变更落盘）
+> 去向：implemented — [2026-11-27-cockpit-ux-ui-full-verification](../../../notes/implemented/testing/2026-11-27-cockpit-ux-ui-full-verification.md)（业务验收 owner = 用户；2026-11-27 确认三轮核查闭环，Note 与归档同变更落盘）
 > 前置依据：[2026-11-26-cockpit-ux-ui-native-upgrade](2026-11-26-cockpit-ux-ui-native-upgrade.md) · [40-research-cockpit](../../../docs/design/40-research-cockpit.md) · [guides/67 测试策略](../../../docs/guides/67-test-strategy.md)
 
 **问题与期望结果：** 研究驾驶舱（Research Cockpit）刚完成“五态事实诚实性修复（BUG-340…434）”与“DSH 原生 UX/UI 全面升级（M1–M7）”，新增或重构了 10 余个交互面（首屏 Hero/模板、研究默认选单、顶栏进度胶囊、对话里程碑卡、4 类工具卡、状态步进轨/Protocol 卡/质量雷达、图谱缩略与边高亮、终稿三视图/TOC/Claim 核查/证据卡分屏溯源/续研预填、全局「研究工作台」Hub 等）。由于交互路径深、状态组合多，且用户对新版界面尚不熟悉，单靠人工手点必然遗漏边界与异常路径。本卡制定一份**零盲区、可自动化复跑 + 真人视角复核**的全量 UX/UI 核查计划：由 Agent 借助既有门禁、浏览器冒烟、CDP 探针、多主题/多视口截图巡检与真模型/合成夹具逐环过一遍；**每发现一处真实缺陷（视觉断裂、交互卡死、数据失真、串会话、错误吞没、布局溢出、翻译漏词、控制台报错等），直接按 [_backlog/bugs/README.md](../../bugs/README.md) 建独立 `BUG-NNN` 卡并留可复现命令与现场截图/日志，不静默放过或顺手掩盖**。
@@ -210,5 +210,5 @@ opened: 2026-11-27
 
 - Stage 0–Stage 6 全部完成并产出核查总结报告；
 - 所有发现问题已按规范建 `BUG-NNN` 卡（或当场经用户授权修复并记录 `fix-evidence`）；
-- `notes/implemented/2026-11-27-cockpit-ux-ui-full-verification.md` 落盘记录实跑验证、发现清单与未证边界；
+- `notes/implemented/testing/2026-11-27-cockpit-ux-ui-full-verification.md` 落盘记录实跑验证、发现清单与未证边界；
 - 经用户确认本轮核查闭环后，状态翻为 `已结`、`可关闭：是` 并 `git mv` 归档至 `_backlog/_archived/settled_issues/`。

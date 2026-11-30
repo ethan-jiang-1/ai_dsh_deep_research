@@ -6,7 +6,7 @@ opened: 2026-11-28
 # 推敲：研究驾驶舱二期 UX/UI 深水区重塑与 DSH 标杆示范工程（Goal-Driven 实施卡）
 
 > 立卡：2026-11-28 ｜ 状态：已结 ｜ 类型：Feature ｜ 结论倾向：现在做 ｜ 可关闭：是
-> 去向：implemented — [2026-11-28-cockpit-ux-v2-and-dsh-showcase](../../../notes/implemented/2026-11-28-cockpit-ux-v2-and-dsh-showcase.md)（R0–R4 全部落地并经用户 2026-11-28 验收签收，与 Note 同变更归档）
+> 去向：implemented — [2026-11-28-cockpit-ux-v2-and-dsh-showcase](../../../notes/implemented/feature/2026-11-28-cockpit-ux-v2-and-dsh-showcase.md)（R0–R4 全部落地并经用户 2026-11-28 验收签收，与 Note 同变更归档）
 > 调研依据：[cockpit-ux-v2 调研题](../research/cockpit-ux-v2/README.md)（[二期诊断与 DSH 能力杠杆方案](../research/cockpit-ux-v2/2026-11-28-ux-ui-v2-diagnosis-and-dsh-leverage.md)）
 
 **问题与期望结果：** 本仓承载双重使命——既要交付一流体验的深度研究工作台，又要作为 DeepSeek Harness（DSH）「Everything is a Plugin（零改内核、全靠插件组合长出完整垂直应用）」的标杆示范工程。当前后端组合层与验证水位已很扎实（单包 5 角色 + 2 worker profile、`isolate` 隔离域 `workflow-ptc`、自定义 `ctx.web` 回退提供方、Agent Teams + Goal + Session Query），但前台 UX/UI 在第一轮 M1–M7（合规与组件补齐）之后仍存在六大结构性断层：首屏说明书感重且控件重复、右栏「研究状态」10 层静态堆砌无阶段焦点、Session 与 Run 断联导致 Hub 打开终稿跨会话串台、配置多头分散且残留 `:has(...)` 全局 CSS hack 与死代码、DSH 最具辨识度的原生机制（Host `sessionProjections`、`/` 模糊命令弹窗、`@` 证据引用胶囊、`sidebar.fullscreen` 沉浸三栏、`HoverCardGroup` 悬停溯源）几乎空白，且缺少「3 分钟零 Key 可体验」的示范入口与技术导览。期望结果：按 **R0 → R1 → R2 → R3** 四个垂直轮，打造**前台极简优雅、后台原教旨 DSH 化、3 分钟零 Key 可感、10 分钟源码可读**的标杆深度研究插件。
@@ -171,7 +171,7 @@ opened: 2026-11-28
      - 跑通 L0 / L1 / L2 与全部真浏览器测试套件；
      - 在 `1440×900`、`1280×800`、`768×900` 明暗双主题下与 R0.3 基线截图逐一对比复核（零横向溢出、零 console/page 错误、明暗对比度清晰）；
      - 严格按 [reviewing-a-delivery](../../../.agents/skills/reviewing-a-delivery/SKILL.md) 完成跨面语义对抗自审；
-     - 起草 `notes/implemented/2026-11-28-cockpit-ux-v2-and-dsh-showcase.md`（仅在最终交付与归档同变更落盘，避免提前落盘触犯 `backlog-liveness` 规则）。
+     - 起草 `notes/implemented/feature/2026-11-28-cockpit-ux-v2-and-dsh-showcase.md`（仅在最终交付与归档同变更落盘，避免提前落盘触犯 `backlog-liveness` 规则）。
 
 ---
 
@@ -245,7 +245,7 @@ opened: 2026-11-28
 
 - **R0–R3** 全部里程碑实施完毕且上述 5 项验收标准均有实跑证据；
 - 按 [reviewing-a-delivery](../../../.agents/skills/reviewing-a-delivery/SKILL.md) 完成跨面语义对抗自审；
-- `notes/implemented/2026-11-28-cockpit-ux-v2-and-dsh-showcase.md` 在最终交付同变更落盘（只写实际跑过的验证与环境态）；
+- `notes/implemented/feature/2026-11-28-cockpit-ux-v2-and-dsh-showcase.md` 在最终交付同变更落盘（只写实际跑过的验证与环境态）；
 - 用户完成最终业务与视觉体验验收拍板后，将本卡状态翻为 `已结`、`可关闭：是` 并同变更 `git mv` 归档至 `_backlog/_archived/settled_issues/`，同时将无其他活跃消费者的 `cockpit-ux-v2/` 研究目录归档至 `_backlog/_archived/research/`。
 
 ---
@@ -259,5 +259,5 @@ opened: 2026-11-28
 5. **浏览器模块表与构建外部化**：若在 `packages/deep-research-pack/package.json` 的 `dsh.client.inject` 新增 `@deepseek-ai/dsh-client-*` 依赖，须同步加进 `devDependencies`（`workspace:*`），并核对 [tsdown.config.ts](../../../packages/deep-research-pack/tsdown.config.ts) 的 `external` 匹配与真浏览器 `client-load.entry.mjs` 装载零报错。
 6. **客户端四道常驻守卫**：全部槽名/key/id/工具名进 [keys.ts](../../../packages/deep-research-pack/src/client/keys.ts)（`client-keys`）；全部注册包进 `scoped.effect`（`client-effect-wrap`）；零裸 hex 与幽灵 `--dsh-*` 变量（`client-tokens`）；零硬编码中文与单语漏网（`cjk-source` + `client-locale.spec.mjs`）。
 7. **文档路径与链接卫生**：`vendor/dsh/...` 路径与尚未创建的计划路径一律用反引号不要写成 Markdown 链接；仓内相对链接不带 `#L` 行号；live 文件零本机 `/Users/...` 绝对路径（`md-links` / `md-anchors` / `host-paths`）；每份 `.md` 末尾恰留一个换行（`md-utf8-newline`）。
-8. **Note 勿早写（`backlog-liveness`）**：在卡处于 `待落地` 期间，切勿提前创建 `notes/implemented/2026-11-28-cockpit-ux-v2-and-dsh-showcase.md`——门禁会因「Note 已存在但卡仍未结」报红；等到交付收口与卡归档同变更再落盘。
+8. **Note 勿早写（`backlog-liveness`）**：在卡处于 `待落地` 期间，切勿提前创建 `notes/implemented/feature/2026-11-28-cockpit-ux-v2-and-dsh-showcase.md`——门禁会因「Note 已存在但卡仍未结」报红；等到交付收口与卡归档同变更再落盘。
 9. **运行环境前置**：执行 L1/L2 或真浏览器冒烟前务必先 `source tools/env.sh` 锁住 `DSH_HOME=runtime/harness-home`；修改 `cordis.patch.yml` 或 pack 源后必先 `pnpm build` 与 `node tools/record/render-overlay.mjs`。

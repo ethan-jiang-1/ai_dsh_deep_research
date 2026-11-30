@@ -268,7 +268,7 @@
       "lane": "checks",
       "class": "check-gate",
       "cost": "fast-inproc",
-      "uniqueClaim": "可驾驭性契约回归（D23 判据可检验化的机械面；条目 Note = notes/implemented/2026-10-05-project-navigability-phase1.md）。",
+      "uniqueClaim": "可驾驭性契约回归（D23 判据可检验化的机械面；条目 Note = notes/implemented/process/2026-10-05-project-navigability-phase1.md）。",
       "oracleType": "canonical",
       "sunset": "随门禁/台账合同退役"
     },
@@ -280,6 +280,16 @@
       "cost": "fast-inproc",
       "uniqueClaim": "减法契约：scripts / dev / tests / pack src 里不得留下未使用的 import binding 或未导出的顶层声明。",
       "oracleType": "external",
+      "sunset": "随门禁/台账合同退役"
+    },
+    {
+      "path": "tests/checks/repo/note-tree.test.mjs",
+      "domain": "checks",
+      "lane": "checks",
+      "class": "check-gate",
+      "cost": "fast-inproc",
+      "uniqueClaim": "note-tree 回归 — Agent Note 树形闭集的 keyless 断言；判据核心 = checks/lib/repo/note-tree.mjs",
+      "oracleType": "structured",
       "sunset": "随门禁/台账合同退役"
     },
     {
@@ -2158,7 +2168,7 @@
       "lane": "spec",
       "class": "unit-pure",
       "cost": "fast-inproc",
-      "uniqueClaim": "run-dashboard 回归 — RFC notes/archived/2026-09-24-m2-run-dashboard.md 的 keyless 验收：",
+      "uniqueClaim": "run-dashboard 回归 — RFC notes/archived/feature/2026-09-24-m2-run-dashboard.md 的 keyless 验收：",
       "oracleType": "canonical",
       "sunset": "随被测模块删除"
     },

@@ -64,4 +64,4 @@ opened: 2026-11-11
 
 真浏览器证据：`client-load-smoke --seed tests/fixtures/client-load-home --port 3114` → ALL PASS（方法库新建/编辑/窄屏全链 + 研究状态/图谱/配置/终稿；浏览器档钉 zh-CN，英文面由静态 en 渲染与数据面 en 断言覆盖）。
 
-架构理由、输掉的方案与验证全表 = [Note：驾驶舱 i18n 覆盖](../../../notes/implemented/2026-11-11-cockpit-i18n-coverage.md)。
+架构理由、输掉的方案与验证全表 = [Note：驾驶舱 i18n 覆盖](../../../notes/implemented/architecture/2026-11-11-cockpit-i18n-coverage.md)。

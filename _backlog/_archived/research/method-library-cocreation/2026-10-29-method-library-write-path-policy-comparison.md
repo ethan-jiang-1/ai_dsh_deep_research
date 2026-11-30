@@ -9,7 +9,7 @@ intent: 比较模型可见 Host tool 与 Client Remote 直达 Host owner 的一�
 
 ## 当前状态
 
-- D25 规定面板不直写、通过模型可见路径留会话记录；同期 Note 记录选择此路径的理由是保留模型可见性与会话留痕。2026-10-28 D25 扩为 Method Editor 调窄 Host tool；D37 将它定为非研究角色，由页面按钮发保存封套，再调工具。(`docs/decisions.md:38`, `notes/implemented/2026-10-12-research-config-tab.md:16-21`, `docs/decisions.md:50`)
+- D25 规定面板不直写、通过模型可见路径留会话记录；同期 Note 记录选择此路径的理由是保留模型可见性与会话留痕。2026-10-28 D25 扩为 Method Editor 调窄 Host tool；D37 将它定为非研究角色，由页面按钮发保存封套，再调工具。(`docs/decisions.md:38`, `notes/implemented/feature/2026-10-12-research-config-tab.md:16-21`, `docs/decisions.md:50`)
 - 当前工具从 Agent Session `header.cwd` 固定读写 `method-library.md`；参数没有 Session/Workspace ID 或 operation ID，且直接用 Node `fs`，不走 `ctx.fs`。(`packages/deep-research-pack/src/method-library-tool.ts:23-59`)
 - 当前页面把封套发给 Coach，并监听 live `assistant/message`；Client 已挂 `session` 与只读 `workspaceFiles`，没有方法库写入 Remote。API Remotes 只挂固定显式清单，不会自动发现新 Remote。(`packages/deep-research-pack/src/client/MethodLibraryView.tsx:306-328`, `packages/deep-research-pack/src/client/index.ts:60-95`, `vendor/dsh/packages/api/remotes/README.md:77-79`)
 

@@ -6,7 +6,7 @@ opened: 2026-11-11
 
 # BUG-054：cells 上限的计数只认 `- lenses:` 一种写法——`*`/缩进静默计 0，预算闸门失效
 
-> 严重级别：P1 ｜ 发现：2026-11-11 ｜ 状态：已修 — 用户 2026-11-11 指示「所有 bug 都要修复」授权；lens 行抽 `lensScanOf` 单一解析（`-`/`*`/`+`、缩进、大小写、括号列表与无括号简写），读不出 = `cells-unparseable` 红；`countCellsOf` 与 `strategyOf` 的 lenses/cells 同源；先红后绿（2026-11-11，去向：implemented — [Note](../../../notes/implemented/2026-11-11-protocol-audit-presence-and-depth-codec.md)，审查：agent 自审 + 机械门禁）
+> 严重级别：P1 ｜ 发现：2026-11-11 ｜ 状态：已修 — 用户 2026-11-11 指示「所有 bug 都要修复」授权；lens 行抽 `lensScanOf` 单一解析（`-`/`*`/`+`、缩进、大小写、括号列表与无括号简写），读不出 = `cells-unparseable` 红；`countCellsOf` 与 `strategyOf` 的 lenses/cells 同源；先红后绿（2026-11-11，去向：implemented — [Note](../../../notes/implemented/bug-fix/2026-11-11-protocol-audit-presence-and-depth-codec.md)，审查：agent 自审 + 机械门禁）
 
 ## 症状
 
@@ -66,7 +66,7 @@ node --import tsx/esm runtime/explore-20261111/cells-variants.mjs
 
 ## 修复关联
 
-已落地（2026-11-11）：`protocol-core` 增 `lensScanOf`（ids/cells/unparsable），`countCellsOf` 改为其薄包装；`protocol-audit` 对 `unparsable` 报 `cells-unparseable` 红；`strategy-core` 删除本地 `lensIdsOf`，lenses/cells 共用同一扫描。证据 = `tests/run/protocol-core.test.mjs` BUG-054 用例（五种写法 + 括号不成对）与 `tests/run/strategy-core.test.mjs` 变体例先红后绿；8 个生产 bundle 审计 parity 不变（`- lenses: []` 与无括号简写都不误红）。去向 = [Note](../../../notes/implemented/2026-11-11-protocol-audit-presence-and-depth-codec.md)。
+已落地（2026-11-11）：`protocol-core` 增 `lensScanOf`（ids/cells/unparsable），`countCellsOf` 改为其薄包装；`protocol-audit` 对 `unparsable` 报 `cells-unparseable` 红；`strategy-core` 删除本地 `lensIdsOf`，lenses/cells 共用同一扫描。证据 = `tests/run/protocol-core.test.mjs` BUG-054 用例（五种写法 + 括号不成对）与 `tests/run/strategy-core.test.mjs` 变体例先红后绿；8 个生产 bundle 审计 parity 不变（`- lenses: []` 与无括号简写都不误红）。去向 = [Note](../../../notes/implemented/bug-fix/2026-11-11-protocol-audit-presence-and-depth-codec.md)。
 
 原始处置（留档）：修复触及验收合同（`protocol-audit` 是 L4 门）且改变 `countCellsOf` 的公开判据，按
 [_backlog/AGENTS](../../AGENTS.md) 不由本卡自授权。**与 [BUG-049](BUG-049-protocol-projection-lines-absent-silent.md)

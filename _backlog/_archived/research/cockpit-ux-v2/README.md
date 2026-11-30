@@ -14,7 +14,7 @@ opened: 2026-11-28
 
 ## 本方向范围与约束
 
-- **基线认知**：第一轮 [cockpit-ux-ui](../cockpit-ux-ui/README.md)（落地见 [2026-11-26-cockpit-ux-ui-native-upgrade](../../../../notes/implemented/2026-11-26-cockpit-ux-ui-native-upgrade.md)）已解决**工程卫生与组件底座**（消除幽灵 token/裸色值、接入 CSS Modules、替换基础 `ui-primitives`、初建终稿三视图与全局 Hub），不再重复建设。
+- **基线认知**：第一轮 [cockpit-ux-ui](../cockpit-ux-ui/README.md)（落地见 [2026-11-26-cockpit-ux-ui-native-upgrade](../../../../notes/implemented/feature/2026-11-26-cockpit-ux-ui-native-upgrade.md)）已解决**工程卫生与组件底座**（消除幽灵 token/裸色值、接入 CSS Modules、替换基础 `ui-primitives`、初建终稿三视图与全局 Hub），不再重复建设。
 - **二期核心命题**：从「工程师观测仪表盘」跃迁为「以研究心流为中心的产品级工作台」——解决**首屏心智割裂、状态面板静态堆砌、Session↔Run 身份断联、配置多头分散、Composer 原生交互空白、精读溯源摩擦**六大深层问题。
 - **红线不变**：`vendor/dsh/` 严格只读（`dsh-v0.2.1-rc.5`）；严守 [D17](../../../../docs/decisions.md#d17) `harness(bundle)` 分离与 [D18](../../../../docs/decisions.md#d18) 观察面边界（写操作仍经 Lead 会话、Method Editor 窄工具或显式 host command）；严守 `ArtifactState` 五态诚实降级与 day-one 中英双语守卫。
 

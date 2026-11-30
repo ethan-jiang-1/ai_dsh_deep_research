@@ -27,7 +27,7 @@ intent: 区分项目实施授权、产品阶段判断与原生工具许可，核
 
 [Backlog 门牌](../../../AGENTS.md) 36、42–43 行的例外也必须准确理解：`修复就绪` 仅自带 P1/P2 修理型授权，P0、入口链、门禁与验收合同、文档合同、pack 公共行为或 D 号不享这项自动授权。它限制自动授权的来源，没有撤销用户已经明确给出的直接授权。`等人拍板` 不能靠沉默翻转（47 行）。
 
-[Note 门牌](../../../../notes/AGENTS.md) 9–17、36 行仅要求持久决定理由记 Note、需要显式评审才建 RFC；机械与局部编辑豁免。[Backlog 吸收决定](../../../../notes/implemented/2026-10-09-backlog-methodology-absorption.md) 11–15、21–22 行记录了退役仓级 queue、拒绝“全部 issue 必先 RFC + queue”这类普遍审批通道的理由。
+[Note 门牌](../../../../notes/AGENTS.md) 9–17、36 行仅要求持久决定理由记 Note、需要显式评审才建 RFC；机械与局部编辑豁免。[Backlog 吸收决定](../../../../notes/implemented/process/2026-10-09-backlog-methodology-absorption.md) 11–15、21–22 行记录了退役仓级 queue、拒绝“全部 issue 必先 RFC + queue”这类普遍审批通道的理由。
 
 ## 二、两个技能没有授权反复问卡
 

@@ -6,7 +6,7 @@ opened: 2026-11-16
 
 # BUG-205：镜像门禁的 `shared/` 兜底——单 owner 的 spec 藏进 shared 就没人拦（run 与 cockpit lib 两处）
 
-> 严重级别：P2 ｜ 发现：2026-11-16 ｜ 状态：已修 — shared 只收无依赖/仅 shared/test-support；两个单 owner spec 归位 gates（去向：implemented — [批 F Note](../../../notes/implemented/2026-11-16-guard-contract-hardening.md)，审查：agent — 两格探针红 / 归位后绿）（2026-11-16）
+> 严重级别：P2 ｜ 发现：2026-11-16 ｜ 状态：已修 — shared 只收无依赖/仅 shared/test-support；两个单 owner spec 归位 gates（去向：implemented — [批 F Note](../../../notes/implemented/bug-fix/2026-11-16-guard-contract-hardening.md)，审查：agent — 两格探针红 / 归位后绿）（2026-11-16）
 >
 > 位置：[tests/checks/test-owner-mirror.test.mjs](../../../tests/checks/test-owner-mirror.test.mjs) ③
 > 与 [tests/checks/pack-mirror.test.mjs](../../../tests/checks/pack-mirror.test.mjs) 的 lib 依赖规则；
@@ -95,7 +95,7 @@ assert.ok(domains.has(dir) || dir === 'shared', …)
 
 ## 修复关联
 
-去向：implemented — [批 F Note](../../../notes/implemented/2026-11-16-guard-contract-hardening.md)。
+去向：implemented — [批 F Note](../../../notes/implemented/bug-fix/2026-11-16-guard-contract-hardening.md)。
 修复已进树；本卡同变更归档。两个单 owner spec 归位 `tests/run/gates/`（登记簿与文档链接同变更）；
 `tests/cockpit/lib/shared` 的 test-support 依赖（test-infra）在规则里显式豁免。
 

@@ -116,7 +116,7 @@ opened: 2026-11-18
 ## 收口（2026-11-18）
 
 20 张卡全部 `已修` 并归档到 [fixed 池](../fixed_bugs/README.md)；批 Note =
-[2026-11-18-low-confidence-20](../../../notes/implemented/2026-11-18-low-confidence-20.md)。
+[2026-11-18-low-confidence-20](../../../notes/implemented/bug-fix/2026-11-18-low-confidence-20.md)。
 findings 块级、topics 图/数量/lens、plan 独立门、run phase 矩阵、claims/verdicts URL/冲突/
 zero-critical、protocol threshold/length/gates/method sha/waves 全部接上消费者。
 `pnpm verify` / `pnpm test` / `pack.e2e` 绿；红证回放见各卡 `fix-evidence`。

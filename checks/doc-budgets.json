@@ -12,5 +12,9 @@
   "checks/AGENTS.md": 7168,
   "notes/AGENTS.md": 6144,
   "packages/deep-research-pack/AGENTS.md": 6144,
-  "tests/AGENTS.md": 8192
+  "tests/AGENTS.md": 8192,
+  "notes/proposed/AGENTS.md": 6144,
+  "notes/implemented/AGENTS.md": 6144,
+  "notes/rejected/AGENTS.md": 6144,
+  "notes/archived/AGENTS.md": 6144
 }

@@ -6,7 +6,7 @@ opened: 2026-11-18
 
 # BUG-307：声明 library 但没有方法库文件时 checkMethodLibrary 返回 []（N/A）
 
-> 严重级别：P2 ｜ 发现：2026-11-18 ｜ 状态：已修（2026-11-19）— 结论：声明 library sha 但缺库红；sha null 才 N/A；去向：implemented — [批 Note](../../../notes/implemented/2026-11-18-low-confidence-30.md)；审查：agent — 红证回放 + 全量 verify/test/pack.e2e
+> 严重级别：P2 ｜ 发现：2026-11-18 ｜ 状态：已修（2026-11-19）— 结论：声明 library sha 但缺库红；sha null 才 N/A；去向：implemented — [批 Note](../../../notes/implemented/bug-fix/2026-11-18-low-confidence-30.md)；审查：agent — 红证回放 + 全量 verify/test/pack.e2e
 >
 > 探索轮 = [低置信区 20 卡（第 8 轮）](../settled_issues/2026-11-18-low-confidence-30.md)。
 

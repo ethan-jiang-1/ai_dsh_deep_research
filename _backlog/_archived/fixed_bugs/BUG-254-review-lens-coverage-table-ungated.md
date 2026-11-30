@@ -9,7 +9,7 @@ opened: 2026-11-18
 > 严重级别：P2 ｜ 发现：2026-11-18 ｜ 状态：已修（2026-11-18）
 >
 > 结论：review topic×lens 覆盖表结构判据 + evidence 引用/列 lens 对账 + 空格解释
-> 去向：implemented — [批 Note](../../../notes/implemented/2026-11-18-model-visible-semantics.md)
+> 去向：implemented — [批 Note](../../../notes/implemented/bug-fix/2026-11-18-model-visible-semantics.md)
 > 审查：agent — 红证回放 + 全量 verify/test/pack.e2e
 >
 > 位置：`presets/critic/skills/adversarial-review/SKILL.md:80`（“review.md 终局块必须有 topic × lens 覆盖表”）

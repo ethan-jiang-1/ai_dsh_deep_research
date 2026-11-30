@@ -6,7 +6,7 @@ opened: 2026-11-18
 
 # BUG-311：review 覆盖表的“N 卡”只按 evidence 文件计数，不核卡的质量/结论
 
-> 严重级别：P2 ｜ 发现：2026-11-18 ｜ 状态：已修（2026-11-19）— 结论：覆盖表 A/B 分档与 evidence quality 对账；去向：implemented — [批 Note](../../../notes/implemented/2026-11-18-low-confidence-30.md)；审查：agent — 红证回放 + 全量 verify/test/pack.e2e
+> 严重级别：P2 ｜ 发现：2026-11-18 ｜ 状态：已修（2026-11-19）— 结论：覆盖表 A/B 分档与 evidence quality 对账；去向：implemented — [批 Note](../../../notes/implemented/bug-fix/2026-11-18-low-confidence-30.md)；审查：agent — 红证回放 + 全量 verify/test/pack.e2e
 >
 > 探索轮 = [低置信区 20 卡（第 8 轮）](../settled_issues/2026-11-18-low-confidence-30.md)。
 

@@ -6,7 +6,7 @@ opened: 2026-11-26
 # 推敲：基于 DSH 原生能力全面升级研究驾驶舱 UX/UI（Goal-Driven 实施卡）
 
 > 立卡：2026-11-26 ｜ 状态：已结 ｜ 类型：Feature ｜ 结论倾向：现在做 ｜ 可关闭：是
-> 去向：implemented — [2026-11-26-cockpit-ux-ui-native-upgrade](../../../notes/implemented/2026-11-26-cockpit-ux-ui-native-upgrade.md)（业务/视觉最终拍板后归档）
+> 去向：implemented — [2026-11-26-cockpit-ux-ui-native-upgrade](../../../notes/implemented/feature/2026-11-26-cockpit-ux-ui-native-upgrade.md)（业务/视觉最终拍板后归档）
 > 调研依据：[cockpit-ux-ui 调研题](../research/cockpit-ux-ui/README.md)（[现状审计](../research/cockpit-ux-ui/2026-11-26-cockpit-ux-ui-audit.md) · [DSH 原生可行性与设计](../research/cockpit-ux-ui/2026-11-26-dsh-native-feasibility-and-design.md)）
 
 **问题与期望结果：** 研究驾驶舱（Research Cockpit）在数据折算层（`src/lib/`）和工程测试门禁上已很成熟，但呈现层仍停留在早期“内联样式调试台”形态：存在大量幽灵 CSS 变量与硬编码亮色 hex（暗色模式崩坏、错误态失效）、未接入 CSS Modules 与 `ui-primitives` 原子控件、重要研究数据（`protocol.json`、`claims.json`、`verdicts.json`、`topics.md` × `evidence/*.md` 8 字段）未端上界面、终稿不支持点击 `[来源: evidence/xx.md]` 分屏核查，且「方法库」受限于 `conversation.view` 在空白会话不可见。本卡旨在**严格利用 DSH 原生能力（零魔改内核）**完成 M1–M7 全链路 UX/UI 升级，使 DSH 未来升级时可自然继承上游演进。
@@ -103,7 +103,7 @@ opened: 2026-11-26
   1. 跑 `source tools/env.sh && node checks/smoke/client-load.entry.mjs` 与 `node checks/smoke/preset.e2e.mjs` 全绿（含新增页面/分屏/工作台断言）；
   2. 运行 `node tools/channel/run-driver.mjs up`，在明/暗双主题、1280px / 1440px / 768px 视口下实机截图核查全套界面；
   3. 更新 [40-research-cockpit.md](../../../docs/design/40-research-cockpit.md)、[packages/deep-research-pack/README.md](../../../packages/deep-research-pack/README.md) / [README.zh.md](../../../packages/deep-research-pack/README.zh.md)，并重跑 `node tools/record/render-overlay.mjs` 刷新 overlay（保证 `overlay-fresh` / `cockpit-doc-registry` 全绿）；
-  4. 交付同 diff 写入 `notes/implemented/2026-11-26-cockpit-ux-ui-native-upgrade.md`，经用户确认验收后将本卡翻为 `已结`、`可关闭：是` 并 `git mv` 归档至 `_backlog/_archived/settled_issues/`。
+  4. 交付同 diff 写入 `notes/implemented/feature/2026-11-26-cockpit-ux-ui-native-upgrade.md`，经用户确认验收后将本卡翻为 `已结`、`可关闭：是` 并 `git mv` 归档至 `_backlog/_archived/settled_issues/`。
 
 ---
 
@@ -136,7 +136,7 @@ opened: 2026-11-26
 
 - 上述 **M1–M7** 全部实施与验收通过；
 - `docs/design/40-research-cockpit.md`、包 README 与 `tools/record/research.overlay.yml` 同步完毕；
-- `notes/implemented/2026-11-26-cockpit-ux-ui-native-upgrade.md` 在交付同变更落盘；
+- `notes/implemented/feature/2026-11-26-cockpit-ux-ui-native-upgrade.md` 在交付同变更落盘；
 - 用户确认业务与视觉验收通过后，状态翻为 `已结`、`可关闭：是` 并同变更 `git mv` 归档至 `_backlog/_archived/settled_issues/`。
 
 ---
@@ -154,5 +154,5 @@ opened: 2026-11-26
 ## M1–M7 落地与验收记录（2026-11-26 已验收归档）
 
 - **代码与门禁全链路就绪**：已完成 M1–M7（CSS Modules + `--dsw-*` + `b-pack-tokens`、`session-stream-store` + `ResearchHeaderPill` + `ResearchMilestoneCard`、`TrackRail` `StateDot` + `ProtocolCard` + `QualityRadar`、`ResearchFinalTab` 三态切换 + `FinalToc` + `ClaimsAuditView` + `ResearchEvidenceTab` 分屏溯源、`DagMap` 缩放平移 + `cockpit-locale`、`ResearchHubPanel` Runs/Methods/Lenses、设计文档/README/Overlay/Note/账本同步），`vendor/dsh/` 零修改。
-- **毕业记录**：[2026-11-26-cockpit-ux-ui-native-upgrade](../../../notes/implemented/2026-11-26-cockpit-ux-ui-native-upgrade.md)。
+- **毕业记录**：[2026-11-26-cockpit-ux-ui-native-upgrade](../../../notes/implemented/feature/2026-11-26-cockpit-ux-ui-native-upgrade.md)。
 - **验收归档**：2026-11-26 用户确认按推荐方案验收并归档，与 implemented Note 及全部 M1–M7 改动同变更提交。

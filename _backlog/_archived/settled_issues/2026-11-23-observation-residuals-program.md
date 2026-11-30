@@ -7,9 +7,9 @@ opened: 2026-11-23
 
 > 立卡：2026-11-23 ｜ 状态：已结 ｜ 类型：Task ｜ 结论倾向：现在做 ｜ 可关闭：是
 > 对象：8 张活跃 P2 卡（369–376），全部有真浏览器 verdict；现场 = `runtime/e2e/*verdict.json` + `*.png`（gitignored）。
-> 结论：七卡已修归档（369–375）+ 376 按 not-a-bug 收口；批 Note = [2026-11-23-observation-residuals](../../../notes/implemented/2026-11-23-observation-residuals.md)。
-> 去向：implemented — [2026-11-23-observation-residuals](../../../notes/implemented/2026-11-23-observation-residuals.md)
-> 上一批 = [观察面工件真实性 Note](../../../notes/implemented/2026-11-22-observation-artifact-truth.md) · [程序卡](../settled_issues/2026-11-22-observation-artifact-truth-program.md)；
+> 结论：七卡已修归档（369–375）+ 376 按 not-a-bug 收口；批 Note = [2026-11-23-observation-residuals](../../../notes/implemented/bug-fix/2026-11-23-observation-residuals.md)。
+> 去向：implemented — [2026-11-23-observation-residuals](../../../notes/implemented/bug-fix/2026-11-23-observation-residuals.md)
+> 上一批 = [观察面工件真实性 Note](../../../notes/implemented/bug-fix/2026-11-22-observation-artifact-truth.md) · [程序卡](../settled_issues/2026-11-22-observation-artifact-truth-program.md)；
 > 本批是同一观察面的**第四批**（351–355、356–360、361–368 之后），但第一次跨出「状态页 + 终稿页签」。
 > 方法 = [bug-to-fix §2 批模式](../../methods/bug-to-fix.md)；状态机 = [bugs/README](../../bugs/README.md)；证据主人 = [guides/60](../../../docs/guides/60-dev-loop.md)。
 
@@ -329,7 +329,7 @@ G23：每一种状态必须有**能区分邻态**的文案；不能用一个「�
 - `pnpm verify/test/typecheck/build` 全绿；`export-dist` 重建后 verify 绿。
 - 三入口：`cockpit-truth` 24/24、`cockpit-artifact-truth` 31/31、`cockpit-truth-residuals` **28/28** 绿；残余入口修复前 **17/28 exit 1**。
 - 八卡：369/371/372/373/374/375/370 已修归档；376 P0 复核非缺陷（select.value=deep；E2E 假阳性），按 not-a-bug 收口并留 mixed 回归。
-- 批 Note = `notes/implemented/2026-11-23-observation-residuals.md`；本卡 `已结` 归档；README/triggers/docs 同变更。
+- 批 Note = `notes/implemented/bug-fix/2026-11-23-observation-residuals.md`；本卡 `已结` 归档；README/triggers/docs 同变更。
 - 未跑：L2 安装/首启、真模型/snapshot、en 浏览器装配；三入口 dev-only，未进 CI/nightly。
 
 ## 9. 执行入口（goal 用）

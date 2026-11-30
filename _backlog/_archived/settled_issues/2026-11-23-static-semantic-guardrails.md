@@ -6,7 +6,7 @@ opened: 2026-11-23
 # 实施计划：静态与语义防线补齐（checkJs · oxlint · TS TypeChecker 领域规则）
 
 > 立卡：2026-11-23 ｜ 状态：已结（2026-11-23）— 结论：checkJs · oxlint · TS TypeChecker 领域防线落地且实抓隐患清零；审查：agent — reviewing-a-delivery 对抗自审无 blocker；可关闭：是 ｜ 类型：Task ｜ 结论倾向：现在做
-> 归档：2026-11-23 ｜ 去向：implemented — [静态语义防线 Note](../../../notes/implemented/2026-11-23-static-semantic-guardrails.md)；业务验收：用户 `/goal` 授权实施与收尾归档（本地缺 native addon，真浏览器装配留 CI nightly）
+> 归档：2026-11-23 ｜ 去向：implemented — [静态语义防线 Note](../../../notes/implemented/process/2026-11-23-static-semantic-guardrails.md)；业务验收：用户 `/goal` 授权实施与收尾归档（本地缺 native addon，真浏览器装配留 CI nightly）
 > 研究依据：[预防试点后缺陷复盘调研](../../research/post-pilot-bug-prevention-and-discovery/README.md) · [实证基线](../../research/post-pilot-bug-prevention-and-discovery/2026-11-23-empirical-baseline-and-issue-plan.md) · [自研语义 Linter](../../research/post-pilot-bug-prevention-and-discovery/2026-11-23-custom-semantic-linters-and-probes.md)
 
 **问题与期望结果：** 当前 `pnpm typecheck` 只覆盖 `packages/deep-research-pack`（114 个 `.ts/.tsx`），`checks/` 与 `tools/` 共 179 个 `.mjs` 脚本几乎裸奔（`smoke-identifiers` 只扫 `checks/smoke/*.mjs`）；TS 源码也缺少 React Hooks/async lint，且现有的“禁裸读”测试仅用字符串正则匹配变量名，挡不住改名或 `view.hasFile()` 绕过。期望把这三层静态防线补齐到日常 `verify`/`test`/`typecheck` 链路中，并在立防线时先抓红并修掉干跑已发现的真实隐患。
@@ -63,4 +63,4 @@ opened: 2026-11-23
 
 ## 关闭条件
 
-全部 4 条验收标准有实际命令输出与反证证据，[notes/implemented](../../../notes/implemented/README.md) 落地对应 Note，用户完成业务验收，且本卡与交付物同变更归档至 `_archived/settled_issues/`。
+全部 4 条验收标准有实际命令输出与反证证据，[notes/implemented](../../../notes/implemented/AGENTS.md) 落地对应 Note，用户完成业务验收，且本卡与交付物同变更归档至 `_archived/settled_issues/`。

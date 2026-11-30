@@ -6,7 +6,7 @@ opened: 2026-11-17
 
 # BUG-238：peer 范围 `^0.2.1-rc.2` 比 `engines.dsh <=0.2.1-rc.5` 宽——peer 可解析到引擎范围外
 
-> 严重级别：P2 ｜ 发现：2026-11-17 ｜ 状态：已修（用户 2026-11-17 放行 pack 触面；DSH 组 peer = engines 闭区间，非 tag 组显式分组） — 结论：DSH-tag 组 peer 范围 = engines.dsh 同一闭区间；非 tag 组（cordis/schemastery）保留各自范围；去向：implemented — [批 Note](../../../notes/implemented/2026-11-17-runtime-deps-install-boundary.md)；审查：agent — 红证回放 + 全量 verify/test/pack.e2e + 干净室三入口（2026-11-17）
+> 严重级别：P2 ｜ 发现：2026-11-17 ｜ 状态：已修（用户 2026-11-17 放行 pack 触面；DSH 组 peer = engines 闭区间，非 tag 组显式分组） — 结论：DSH-tag 组 peer 范围 = engines.dsh 同一闭区间；非 tag 组（cordis/schemastery）保留各自范围；去向：implemented — [批 Note](../../../notes/implemented/bug-fix/2026-11-17-runtime-deps-install-boundary.md)；审查：agent — 红证回放 + 全量 verify/test/pack.e2e + 干净室三入口（2026-11-17）
 >
 > 位置：[packages/deep-research-pack/package.json](../../../packages/deep-research-pack/package.json) 的
 > `engines.dsh` 与 `peerDependencies`；门禁 = `pack-bundle-compat`（只查 engines 覆盖 vendor，不查 peers）。

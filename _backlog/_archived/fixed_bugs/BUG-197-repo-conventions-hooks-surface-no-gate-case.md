@@ -6,7 +6,7 @@ opened: 2026-11-15
 
 # BUG-197：repo-conventions 扫面扩到 dev/hooks，但 gates.e2e 没有对应注入案例——新扫面零红证
 
-> 严重级别：P2 ｜ 发现：2026-11-15 ｜ 状态：已修 — `dev/hooks` 扫面新增注入案例 + `verify-gates` 静态钉（去向：implemented — [批 E Note](../../../notes/implemented/2026-11-15-move-side-effect-guards.md)，审查：agent — 去扫面红 / 恢复绿）（2026-11-16）
+> 严重级别：P2 ｜ 发现：2026-11-15 ｜ 状态：已修 — `dev/hooks` 扫面新增注入案例 + `verify-gates` 静态钉（去向：implemented — [批 E Note](../../../notes/implemented/bug-fix/2026-11-15-move-side-effect-guards.md)，审查：agent — 去扫面红 / 恢复绿）（2026-11-16）
 >
 > 位置：[scripts/verify/gates/d-vendor.mjs](../../../scripts/verify/gates/d-vendor.mjs) 的 `repo-conventions`
 > （2026-11-15 `482abf14` 把扫描面从 `dev/*.sh` 扩到 `dev/hooks/*`）；
@@ -84,7 +84,7 @@ grep -n "gates.e2e 128" /tmp/gates-e2e.log                 # 全量跑仍报 128
 
 ## 修复关联
 
-去向：implemented — [批 E 搬家副作用 Note](../../../notes/implemented/2026-11-15-move-side-effect-guards.md)。
+去向：implemented — [批 E 搬家副作用 Note](../../../notes/implemented/bug-fix/2026-11-15-move-side-effect-guards.md)。
 修复已进树；本卡同变更归档。常驻案例 = `repo-conventions-dev-hook-path`（gates.e2e）；
 `verify-gates.test` 静态钉住案例在场（案例被删 = 红）。
 

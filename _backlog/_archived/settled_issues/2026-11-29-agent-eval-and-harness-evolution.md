@@ -6,7 +6,7 @@ opened: 2026-11-29
 # 推敲：Agent 本体评测底座、DSH 原生运行态硬边界与测试资产代谢演进（Goal-Driven 实施卡）
 
 > 立卡：2026-11-29 ｜ 状态：已结 ｜ 类型：Feature ｜ 结论倾向：现在做 ｜ 可关闭：是
-> 去向：implemented — `notes/implemented/2026-11-29-agent-eval-and-harness-evolution.md`（业务验收 owner = 用户；含 `D61` 宪章升级，须用户拍板授权后启动 `/goal` 推进）
+> 去向：implemented — `notes/implemented/testing/2026-11-29-agent-eval-and-harness-evolution.md`（业务验收 owner = 用户；含 `D61` 宪章升级，须用户拍板授权后启动 `/goal` 推进）
 > 调研依据：[eval-and-harness-evolution 调研题](../research/eval-and-harness-evolution/README.md)（[RE-01/02/04 审计与 DSH 原生杠杆矩阵](../research/eval-and-harness-evolution/2026-11-29-re01-02-04-audit-and-dsh-leverage.md) · [宪章内化蓝图](../research/eval-and-harness-evolution/2026-11-29-constitution-internalization-blueprint.md)）
 
 **问题与期望结果：** 吸收 `RE-01`（测试策略）、`RE-02`（Harness 控制面）与 `RE-04`（Agent 应用本体评测）并对照本仓现状与 `vendor/dsh`（`dsh-v0.2.1-rc.5`）实测盘点后，暴露出一条影响长期复利的结构性失衡：① **研发静态门禁已接近过载**——测试/门禁代码量达产品 `src/` 的 `3.08×`（55.2K vs 17.9K 行，63 道 L0 门禁、4 本互锁台账、`pre-commit` ~1 分钟、`pnpm test` 绿灯倾倒数千行日志、`md-links` 扫 `notes/archived/` 逼改 28 篇冻结归档、42/297 测试停在 `self-referential`、缺乏带分母的逃逸率）；② **产品侧 Agent 本体评测与终端硬边界几乎空白**——`critic.patch.yml` 存在“宁可误报也不放过”提示词政策污染且从未测过 `TPR/TNR/Youden J`，全部 6 支行为探针与 `l4-lite` 均为 `repeat=1` 单跑且缺 `Mb=0` 附带损伤断言，工作区已有 ~75 场真实 run 却未沉淀为 Error-Analysis-First 评估集，Lead 常驻提示达 ~28 KB 且挂载了口头禁用的 `tool-web`，终端用户安装态仍完全退回 Layer 1 纯 Markdown 劝说。期望结果：**最大化复用 `vendor/dsh` 原生原语、净减法并行**，按 **R0 → R4** 五个垂直轮，立住「研发控制面轻快防假绿 + 产品侧 DSH 工具流水线硬边界 + `pass^k`/Critic 校准/75 场真实 run 评估底座 + `D61` 宪章持久化内化」，让本仓在未来模型换代与功能演进中越跑越稳、越跑越轻。
@@ -124,7 +124,7 @@ opened: 2026-11-29
      - 建立极简滚动逃逸率记录（窗口合入数/真实 run 数作分母，合并后回归/run 逃逸作分子，按失败类归因）；
      - 按 DSH `dsh-find-simplifications` 跑一轮真实减法：① 消化 `asset-ledger` 中至少 10 条高价值 `self-referential` 测试为外部/性质/变异守卫（含对 `packages/deep-research-pack/src/lib/` 补核心 PBT 或 diff 级变异验证）；② 合并或退役 ≥3 道重复/低收益的 L0 门禁或冗余测试文件（净减负）；③ 放宽 `client-file-size` 为受控例外表形态（对齐 `script-file-size`）。
   4. **毕业 Note 与归档收口**：
-     - 撰写 `notes/implemented/2026-11-29-agent-eval-and-harness-evolution.md`（仅录实际跑过的真红→真绿证据）；
+     - 撰写 `notes/implemented/testing/2026-11-29-agent-eval-and-harness-evolution.md`（仅录实际跑过的真红→真绿证据）；
      - 刷新 `pnpm docs:gen`、`node probes/_index.mjs --write`、asset/guard 台账；
      - 跑独立上下文对抗自审，全部绿灯后提请用户最终验收并同变更归档本卡与研究题。
 
@@ -165,5 +165,5 @@ opened: 2026-11-29
 
 - R0–R4 验收标准全部满足且机械门禁全绿；
 - 独立上下文对抗自审（`reviewing-a-delivery`）结论记录且无未决阻断项；
-- 毕业 Note `notes/implemented/2026-11-29-agent-eval-and-harness-evolution.md` 与 `D61` 落盘；
+- 毕业 Note `notes/implemented/testing/2026-11-29-agent-eval-and-harness-evolution.md` 与 `D61` 落盘；
 - 用户完成阶段与业务验收确认后，同变更将本卡 `git mv` 至 `_backlog/_archived/settled_issues/`（`status: 已结`、`可关闭：是`）并将研究题 `eval-and-harness-evolution/` 同变更迁入 `_backlog/_archived/research/`。

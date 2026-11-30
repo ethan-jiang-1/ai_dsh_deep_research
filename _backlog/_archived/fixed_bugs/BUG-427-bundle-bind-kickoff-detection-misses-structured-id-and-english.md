@@ -6,7 +6,7 @@ opened: 2026-11-24
 
 # BUG-427：`kickoffSeen` 只认中文字面「研究类型」，结构化 id / 英文 HITL1 的立项窗口把上一场 run 当本场
 
-> 严重级别：P2 ｜ 发现：2026-11-24 ｜ 状态：已修 — 结论：kickoffSeen 与 askKindOf 同源（结构化 id research_type 优先、语言无关）；去向：implemented — 批 Note [2026-11-24-single-source-receipt-signature-topics](../../../notes/implemented/2026-11-24-single-source-receipt-signature-topics.md)；审查：agent — 机械门禁（lint / typecheck / spec / checks / verify）+ 定向回归；修复落地记录见下。
+> 严重级别：P2 ｜ 发现：2026-11-24 ｜ 状态：已修 — 结论：kickoffSeen 与 askKindOf 同源（结构化 id research_type 优先、语言无关）；去向：implemented — 批 Note [2026-11-24-single-source-receipt-signature-topics](../../../notes/implemented/bug-fix/2026-11-24-single-source-receipt-signature-topics.md)；审查：agent — 机械门禁（lint / typecheck / spec / checks / verify）+ 定向回归；修复落地记录见下。
 
 ## 症状
 

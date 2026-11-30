@@ -198,9 +198,9 @@ prose 的解释。workflow 形状、并发（`analyst.patch.yml:59-77` 固定 4/
 
 | 落地 | 内容 | 对本文的影响 | 仍残留 |
 |---|---|---|---|
-| [`team-subagent-contract`](../../../../notes/implemented/2026-11-11-team-subagent-contract.md) | Team 组合里 subagent = one-shot（child 不是 Team 成员，Team `send_message`/`interrupt_agent` 不能寻址它）；派发加角色边界四禁（ask/goal/present/spawn_teammate）；8 槽公式扩到全 run；docs 限定 root preset | G2 从「假承诺」变「合同明说」；8 槽从「仅脚本层」变「全 run」；G1 仍是政策，但派发合同显式 | vendor `subagent` 描述仍带 steer 句；显式指令仍可让 Lead 撞 namespace；G1 无机器边界 |
-| [`worker-profiles`（D47）](../../../../notes/implemented/2026-11-11-worker-profiles.md) | 新增 `research-worker`（薄叶子）/`research-wave`（wave executor）；Lead/Scout/Analyst 默认 `agentPreset: research-worker`；workflow 从 analyst 移到 wave；角色 skill 进 `customSkillDirs`；路由矩阵 | G3/G4/G5 部分落地：省略 preset 不再落 Lead 克隆；workflow 只在 wave；角色 skill 可用 `skill` 加载 | teammate 仍 composeFrom Lead（G1）；worker/wave 出现在用户选择器；`present` host 穿透；无真模型 workflow child header 证据 |
-| [`provenance-hash-contract`](../../../../notes/implemented/2026-11-11-provenance-hash-contract.md) | provenance sha256 owner = ops/Lead，不是 analyst；缺 hash = UNATTESTED；不新增工具 | 行动层的「知识/门」少一条越权路径；不是策略杠杆 | 无 run 内 hash 审计；若以后要 run 内 hash 需窄工具 |
+| [`team-subagent-contract`](../../../../notes/implemented/bug-fix/2026-11-11-team-subagent-contract.md) | Team 组合里 subagent = one-shot（child 不是 Team 成员，Team `send_message`/`interrupt_agent` 不能寻址它）；派发加角色边界四禁（ask/goal/present/spawn_teammate）；8 槽公式扩到全 run；docs 限定 root preset | G2 从「假承诺」变「合同明说」；8 槽从「仅脚本层」变「全 run」；G1 仍是政策，但派发合同显式 | vendor `subagent` 描述仍带 steer 句；显式指令仍可让 Lead 撞 namespace；G1 无机器边界 |
+| [`worker-profiles`（D47）](../../../../notes/implemented/architecture/2026-11-11-worker-profiles.md) | 新增 `research-worker`（薄叶子）/`research-wave`（wave executor）；Lead/Scout/Analyst 默认 `agentPreset: research-worker`；workflow 从 analyst 移到 wave；角色 skill 进 `customSkillDirs`；路由矩阵 | G3/G4/G5 部分落地：省略 preset 不再落 Lead 克隆；workflow 只在 wave；角色 skill 可用 `skill` 加载 | teammate 仍 composeFrom Lead（G1）；worker/wave 出现在用户选择器；`present` host 穿透；无真模型 workflow child header 证据 |
+| [`provenance-hash-contract`](../../../../notes/implemented/architecture/2026-11-11-provenance-hash-contract.md) | provenance sha256 owner = ops/Lead，不是 analyst；缺 hash = UNATTESTED；不新增工具 | 行动层的「知识/门」少一条越权路径；不是策略杠杆 | 无 run 内 hash 审计；若以后要 run 内 hash 需窄工具 |
 
 **读法**：
 
@@ -493,7 +493,7 @@ K/O/G/B 默认 + 一段 promise/not_for**；新增策略 = 新增卡，不是新
 | U6 | 面板显示的是 question.md 的投影，不是 protocol.json；投影可漂移（regulatory ≤18 vs 12，audit PASS） | `ResearchConfigTab.tsx:310-312`；`protocol-audit-core.mjs:85-100` | **改**：显示从 JSON 派生；gate 查数字，不只查档位标签 |
 | U7 | 库 adoption 无记账；0/63 可能是低估计 | landscape run 的 adjustments；`protocol.json` 无 adoption 字段 | **改**：Protocol 或 journal 加 `library_adopted`（先只读/记账，不改库 schema） |
 | U8 | 两个管理面（配置页签指令 vs 方法库 host tool）语义重叠、回执不同 | §2.1；D25/D37 | **改**：留一个入口；另一个做只读摘要 |
-| U9 | D47 的 `research-worker` / `research-wave` 会出现在用户 preset 选择器（DSH 无 hidden 标志）；UI 无过滤；产品命名已做 | `notes/implemented/2026-11-11-worker-profiles.md`；`packages/deep-research-pack/workers/` | **改**：产品决定——接受命名，或按 id 过滤；不要把 worker 混成研究角色 |
+| U9 | D47 的 `research-worker` / `research-wave` 会出现在用户 preset 选择器（DSH 无 hidden 标志）；UI 无过滤；产品命名已做 | `notes/implemented/architecture/2026-11-11-worker-profiles.md`；`packages/deep-research-pack/workers/` | **改**：产品决定——接受命名，或按 id 过滤；不要把 worker 混成研究角色 |
 
 ### 7.3 不建议加的（外部证据判「不做」）
 
@@ -582,9 +582,9 @@ Lead 的下一条回复，不能改当前组合（Lead preset 锁定、worker pr
   `method-library/useOperationQueue.ts`；`src/lib/library-fold.ts`；`src/lib/method-library-tool` 同族。
 - 行动层：`presets/lead/skills/team-assembly/SKILL.md`；`presets/lead/skills/research-planning/SKILL.md`；
   `presets/lead.patch.yml:25-35`；`packages/deep-research-pack/workers/`；`docs/decisions.md` D43/D46/D47。
-- 后续落地：`notes/implemented/2026-11-11-team-subagent-contract.md`；
-  `notes/implemented/2026-11-11-worker-profiles.md`；
-  `notes/implemented/2026-11-11-provenance-hash-contract.md`；
+- 后续落地：`notes/implemented/bug-fix/2026-11-11-team-subagent-contract.md`；
+  `notes/implemented/architecture/2026-11-11-worker-profiles.md`；
+  `notes/implemented/architecture/2026-11-11-provenance-hash-contract.md`；
   归档卡：`_backlog/_archived/settled_issues/2026-11-11-team-subagent-contract.md`、
   `2026-11-11-worker-profiles-and-routing.md`、`2026-11-11-provenance-hash-contract.md`。
 - run 实证：`research-workspace/drt_openai-api-pricing-context/`、`drt_llm-memory-landscape/`、

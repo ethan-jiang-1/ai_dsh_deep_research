@@ -6,8 +6,8 @@ opened: 2026-11-27
 # 推敲：UX/UI 第二轮深度盲区核查计划（交互深水区、实时流、无障碍与极限压力）
 
 > 立卡：2026-11-27 ｜ 状态：已结 ｜ 类型：Task ｜ 结论倾向：现在做 ｜ 可关闭：是
-> 去向：implemented — [2026-11-27-cockpit-ux-ui-deep-blindspots-verification](../../../notes/implemented/2026-11-27-cockpit-ux-ui-deep-blindspots-verification.md)（业务验收 owner = 用户；2026-11-27 确认三轮核查闭环，Note 与归档同变更落盘）
-> 前置依据：[2026-11-27-cockpit-ux-ui-full-verification](2026-11-27-cockpit-ux-ui-full-verification.md) · [2026-11-27-cockpit-ux-ui-audit-fixes](../../../notes/implemented/2026-11-27-cockpit-ux-ui-audit-fixes.md) · [40-research-cockpit](../../../docs/design/40-research-cockpit.md)
+> 去向：implemented — [2026-11-27-cockpit-ux-ui-deep-blindspots-verification](../../../notes/implemented/testing/2026-11-27-cockpit-ux-ui-deep-blindspots-verification.md)（业务验收 owner = 用户；2026-11-27 确认三轮核查闭环，Note 与归档同变更落盘）
+> 前置依据：[2026-11-27-cockpit-ux-ui-full-verification](2026-11-27-cockpit-ux-ui-full-verification.md) · [2026-11-27-cockpit-ux-ui-audit-fixes](../../../notes/implemented/bug-fix/2026-11-27-cockpit-ux-ui-audit-fixes.md) · [40-research-cockpit](../../../docs/design/40-research-cockpit.md)
 
 **问题与期望结果：** 首轮 UX/UI 全量核查定位的 15 项缺陷（BUG-436…450）已在提交 `7191bdb0` 中批量修复归档。但回顾首轮执行面，核查主要集中在“主路径首屏展示 + Light/Dark/EN 静态快照 + 基础故障态”，仍有六大片真实 UI/UX 深水区**历史上从未真机端到端走通、或仅在修复当轮做过窄切片验证**：
 1. `BUG-436…450` 修复补丁引入的新交互边界（`FinalToc` 滚动容器定位、分屏控件换行、`HoverCard inline` 表面、`evidence-card` 正文裁剪、`review/claims.json` + `verdicts-r<N>.json` 多轮、以及此前因主机负载未跑的 `client-load.entry.mjs`）；
@@ -184,7 +184,7 @@ opened: 2026-11-27
 
 - Stage 0–Stage 6 全部完成并输出结构化核查报告；
 - 所有发现问题已按规范建 `BUG-NNN` 卡（或经用户后续授权修复收口）；
-- `notes/implemented/2026-11-27-cockpit-ux-ui-deep-blindspots-verification.md` 落盘记录实跑矩阵与未证边界；
+- `notes/implemented/testing/2026-11-27-cockpit-ux-ui-deep-blindspots-verification.md` 落盘记录实跑矩阵与未证边界；
 - 经用户确认闭环后，状态翻为 `已结`、`可关闭：是` 并归档至 `_backlog/_archived/settled_issues/`。
 
 ---

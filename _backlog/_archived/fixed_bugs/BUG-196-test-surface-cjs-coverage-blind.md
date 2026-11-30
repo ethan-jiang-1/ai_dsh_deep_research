@@ -6,7 +6,7 @@ opened: 2026-11-15
 
 # BUG-196：test-surface 的「每个 lib 模块有直测」覆盖面不含 `.cjs`——新 `.cjs` 可零测试落地
 
-> 严重级别：P2 ｜ 发现：2026-11-15 ｜ 状态：已修 — lib 模块全集复用 `libModulesOf`（`.mjs`+`.cjs`）+ preload 登记 SMOKE_ONLY（去向：implemented — [批 E Note](../../../notes/implemented/2026-11-15-move-side-effect-guards.md)，审查：agent — `.cjs` 探针红绿）（2026-11-16）
+> 严重级别：P2 ｜ 发现：2026-11-15 ｜ 状态：已修 — lib 模块全集复用 `libModulesOf`（`.mjs`+`.cjs`）+ preload 登记 SMOKE_ONLY（去向：implemented — [批 E Note](../../../notes/implemented/bug-fix/2026-11-15-move-side-effect-guards.md)，审查：agent — `.cjs` 探针红绿）（2026-11-16）
 >
 > 位置：[tests/checks/test-surface.test.mjs](../../../tests/checks/test-surface.test.mjs) 的
 > `libModules()` / `coveredByTests()`；同树既有 `.cjs` =
@@ -73,7 +73,7 @@ node --import tsx/esm --test tests/checks/test-surface.test.mjs      # fail 1：
 
 ## 修复关联
 
-去向：implemented — [批 E 搬家副作用 Note](../../../notes/implemented/2026-11-15-move-side-effect-guards.md)。
+去向：implemented — [批 E 搬家副作用 Note](../../../notes/implemented/bug-fix/2026-11-15-move-side-effect-guards.md)。
 修复已进树；本卡同变更归档。`.cjs` 全集复用 `libModulesOf`；preload 以 `SMOKE_ONLY` 登记，
 policy 由 `tests/run/harness/replay-network-offline.spec.mjs` 直测。
 

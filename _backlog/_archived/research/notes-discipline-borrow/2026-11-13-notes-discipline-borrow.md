@@ -364,7 +364,7 @@ owns or constrains anything."
 
 ### 6.2 本仓的实证：判据裸用不可靠
 
-`notes/archived/2026-10-08-notes-stocktake.md` 记录了一次真实实验：同一批 72 篇、同一份
+`notes/archived/process/2026-10-08-notes-stocktake.md` 记录了一次真实实验：同一批 72 篇、同一份
 `archived/README.md` 进门条件，三轮独立判定得到**几乎不相交**的名单——宽口径留 72、
 严格口径留 35 归档 23、对抗证伪在严格轮抽 8 篇上 **8/8 找出反例**（未兑现承诺 / 假承接 /
 被现行面当正本引用 / 判据悬空）。结论是"归档判定这条判据，在本仓不可靠"，于是补了
@@ -419,12 +419,12 @@ owns or constrains anything."
 
 | 判定 | 实例 | 规模 | 理由（本仓证据） |
 |---|---|---:|---|
-| 留活跃 | [run-bundle-charter](../../../../notes/implemented/2026-10-23-run-bundle-charter.md) | 425 行 | 有活测试解析其 §未决；**规模大不是留的理由** |
-| 留活跃 | [project-navigability-phase1](../../../../notes/implemented/2026-10-05-project-navigability-phase1.md) | 59 行 | evaluation 红证出处；**规模小不是删的理由** |
-| 留活跃 | [release-versioning](../../../../notes/implemented/2026-10-25-release-versioning.md) | 46 行 | docs/guides 以它为 owner，删了会断链 |
-| 归档 | [notes-consistency-sweep](../../../../notes/archived/2026-10-30-notes-consistency-sweep.md) | 110 行 | 规则已吸收进 notes/README + notes/AGENTS；历史价值保留 |
-| 归档 | [vendor-pin-bump-020rc2](../../../../notes/archived/2026-09-30-vendor-pin-bump-020rc2.md) | 131 行 | 被 rc.5 取代；机制已不在 |
-| 归档 | [six-dim-hygiene-round](../../../../notes/archived/2026-10-21-six-dim-hygiene-round.md) | 44 行 | 一轮已关闭的卫生轮；无独有决定理由 |
+| 留活跃 | [run-bundle-charter](../../../../notes/implemented/architecture/2026-10-23-run-bundle-charter.md) | 425 行 | 有活测试解析其 §未决；**规模大不是留的理由** |
+| 留活跃 | [project-navigability-phase1](../../../../notes/implemented/process/2026-10-05-project-navigability-phase1.md) | 59 行 | evaluation 红证出处；**规模小不是删的理由** |
+| 留活跃 | [release-versioning](../../../../notes/implemented/process/2026-10-25-release-versioning.md) | 46 行 | docs/guides 以它为 owner，删了会断链 |
+| 归档 | [notes-consistency-sweep](../../../../notes/archived/process/2026-10-30-notes-consistency-sweep.md) | 110 行 | 规则已吸收进 notes/README + notes/AGENTS；历史价值保留 |
+| 归档 | [vendor-pin-bump-020rc2](../../../../notes/archived/process/2026-09-30-vendor-pin-bump-020rc2.md) | 131 行 | 被 rc.5 取代；机制已不在 |
+| 归档 | [six-dim-hygiene-round](../../../../notes/archived/process/2026-10-21-six-dim-hygiene-round.md) | 44 行 | 一轮已关闭的卫生轮；无独有决定理由 |
 | 删 | （见 §6.2 的 8/8 反例） | — | 看起来完整、实际承接不完整：**"承接文件存在" ≠ "唯一理由已被承接"** |
 | 边界 | hitl-docking-polish / node-topology-procedure | — | 先补可复核面再归档；"边界个案用判断并留档" |
 
@@ -583,7 +583,7 @@ node scripts/verify/verify.mjs --only=note-format,note-status
 # → PASS（期望：归档元数据红）
 
 # F 修改冻结件
-printf '\nappended after seal\n' >> notes/archived/2026-09-24-review-driven-hardening.md
+printf '\nappended after seal\n' >> notes/archived/process/2026-09-24-review-driven-hardening.md
 node scripts/verify/verify.mjs
 # → 全绿（期望：封印红）
 
@@ -591,7 +591,7 @@ node scripts/verify/verify.mjs
 rm -rf notes/implemented/probe-depth notes/probe-layer \
   notes/implemented/notadate.md notes/implemented/2026-11-13-probe-dup.md \
   notes/archived/2099-01-01-probe.md
-git checkout -- notes/archived/2026-09-24-review-driven-hardening.md
+git checkout -- notes/archived/process/2026-09-24-review-driven-hardening.md
 ```
 
 ### 10.2 语料统计（口径）

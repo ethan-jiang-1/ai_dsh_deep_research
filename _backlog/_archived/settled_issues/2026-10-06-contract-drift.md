@@ -4,7 +4,7 @@
 
 ## 背景 / 触发
 
-项目可驾驭性走查（[Note](../../../notes/implemented/2026-10-05-project-navigability.md)）与其 Phase 1 毕业时两次承诺"既有合同漂移由独立条目处理"——本卡即该欠账的兑现。两处漂移各自独立，可分别出判断。
+项目可驾驭性走查（[Note](../../../notes/implemented/process/2026-10-05-project-navigability.md)）与其 Phase 1 毕业时两次承诺"既有合同漂移由独立条目处理"——本卡即该欠账的兑现。两处漂移各自独立，可分别出判断。
 
 ## 已知与未决
 

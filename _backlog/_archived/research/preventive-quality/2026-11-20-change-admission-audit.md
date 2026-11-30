@@ -18,7 +18,7 @@ intent: 追踪 D54/D55 五关在新代码引入时的实际执行面，以启动
 
 ## 一、五关究竟由谁执行
 
-[D54 Note](../../../../notes/implemented/2026-11-13-test-strategy-operating-model.md)把五关定义为证据选择制度；[D55 Note](../../../../notes/implemented/2026-11-14-verification-oracle-hardening.md)补强解析、oracle 与双账。
+[D54 Note](../../../../notes/implemented/testing/2026-11-13-test-strategy-operating-model.md)把五关定义为证据选择制度；[D55 Note](../../../../notes/implemented/testing/2026-11-14-verification-oracle-hardening.md)补强解析、oracle 与双账。
 是否执行某条具体性质，仍须追到当前代码，不能从制度名推导。
 
 | 关口 | 当前实际入口 | 能执行的事实与仍需判断的部分 |

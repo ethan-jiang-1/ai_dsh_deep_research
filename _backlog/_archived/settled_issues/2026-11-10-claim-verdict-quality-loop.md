@@ -5,9 +5,9 @@ opened: 2026-11-10
 
 # 落地：claim 级独立复核——typed verdict + 机械覆盖门
 
-> 立卡：2026-11-10 ｜ 状态：已结 — P4 真 run `drt_api-context-caching-ds-openai` 全链绿（claim 14/14；R4 PASS；run-accept 绿），去向：implemented — [Note](../../../notes/implemented/2026-11-10-claim-verdict-quality-loop.md) ｜ 类型：Feature ｜ 结论倾向：现在做 ｜ 可关闭：是 ｜ 审查：agent 自审 + 用户 2026-11-10 授权落地（P4 代理 HITL 经「你自己来试试看」授权）
+> 立卡：2026-11-10 ｜ 状态：已结 — P4 真 run `drt_api-context-caching-ds-openai` 全链绿（claim 14/14；R4 PASS；run-accept 绿），去向：implemented — [Note](../../../notes/implemented/feature/2026-11-10-claim-verdict-quality-loop.md) ｜ 类型：Feature ｜ 结论倾向：现在做 ｜ 可关闭：是 ｜ 审查：agent 自审 + 用户 2026-11-10 授权落地（P4 代理 HITL 经「你自己来试试看」授权）
 >
-> 去向：implemented — 交付时写 `notes/implemented/2026-11-10-claim-verdict-quality-loop.md`（理由/备选/试点证据进 Note，docs 只写 now）
+> 去向：implemented — 交付时写 `notes/implemented/feature/2026-11-10-claim-verdict-quality-loop.md`（理由/备选/试点证据进 Note，docs 只写 now）
 >
 > **研究依据**：[quality-loop 题名页](../research/quality-loop/README.md) → [verdict-contract](../research/quality-loop/2026-11-10-verdict-contract.md)（契约、机械门清单、备选裁决表、试点、重议条件）
 >
@@ -78,7 +78,7 @@ lead persona ≤3 句 + `team-assembly` 表一行。
 | **P2 装配验证** | 真模型档：`l4-lite-smoke`（四角色响应）；重启 run 通道（web 缓存 boot 时文本） | `source dev/env.sh && node scripts/smoke/l4-lite-smoke.mjs` | L4-lite 绿；未跑项如实列 |
 | **P3 试点 A**（机制，1 child） | 复用已交付 bundle + 手工 `claims.json`；`run-driver up` → `run-kickoff --preset lead` 派一个 critic child；按验收 8 的五条判据收证 | child 会话头 / JSON 可解析 / 无写盘 / 逐字相等 / 门禁绿 | 五条判据全绿；会话 id 与 verdicts 路径进 Note |
 | **P4 试点 B**（真 run，用户在场） | 一场非 quick_factual 真 run 走完 claims → 分批 dispatch → verdicts → review 终局块 → HITL2 → run-accept | HITL1/HITL2 由用户点；`run-accept` 绿 | 验收 9 全绿；证据进 Note，不进 CI |
-| **P5 收尾**（与交付同变更） | `docs/decisions.md` 加 **D44**（≤800 字，含与 D43 的边界）；`notes/implemented/2026-11-10-claim-verdict-quality-loop.md`（决定/输掉的方案/实际跑过的验证）；卡 `git mv` 归档 + 状态行 `已结`/`可关闭：是` + `审查：`；`_backlog/issues/README.md` 移行；研究题页按「消费者离开」决定是否同迁 `_archived/research/` | `pnpm verify` + `pnpm test` 终跑；归档同变更 | 全绿 + 卡与 Note 同变更 + 用户验收 |
+| **P5 收尾**（与交付同变更） | `docs/decisions.md` 加 **D44**（≤800 字，含与 D43 的边界）；`notes/implemented/feature/2026-11-10-claim-verdict-quality-loop.md`（决定/输掉的方案/实际跑过的验证）；卡 `git mv` 归档 + 状态行 `已结`/`可关闭：是` + `审查：`；`_backlog/issues/README.md` 移行；研究题页按「消费者离开」决定是否同迁 `_archived/research/` | `pnpm verify` + `pnpm test` 终跑；归档同变更 | 全绿 + 卡与 Note 同变更 + 用户验收 |
 
 **不做的事（同卡「不做」节）**：新只读 `verifier` preset、运行时 veto、语义门禁、host 代码、收据扩展（P6 可选片）。
 
@@ -131,7 +131,7 @@ lead persona ≤3 句 + `team-assembly` 表一行。
   （`not-verbatim` 仍按原文；commit `b33ef1e`，红先 2 例 → 32/32）；④ r2 只覆盖 10/14 → 补 1 批
   C1/C3/C7/C9；HITL2 曾写「14/14」空话 → 打回「改说法」后重发，最终带三行真实数字。
 - **P5 收尾已落**：D44 登记（[decisions.md](../../../docs/decisions.md#d44)）、
-  [implemented Note](../../../notes/implemented/2026-11-10-claim-verdict-quality-loop.md)、本卡归档、
+  [implemented Note](../../../notes/implemented/feature/2026-11-10-claim-verdict-quality-loop.md)、本卡归档、
   issues README 移行；研究题页的「产出的卡」指针同步改到归档路径。
 - **顺带发现（已修，BUG-046）**：手册写「`review.md` 末尾固定 `## readiness（终局）: PASS|FAIL`」，
   但门禁的 `readinessOf` 解析不了这个括号形态——真实 review 能过是因为别处另有一行裸 `readiness: PASS`。

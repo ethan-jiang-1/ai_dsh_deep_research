@@ -19,7 +19,7 @@ intent: 抽样追溯多轮邻接变体到当前实现与测试，区分设计缺
 - **当前**：2026-11-20 工作区实际实现、测试与本轮执行结果。绿只约束实际输入和资产证明面。
 - **假设/建议**：未执行的设计替代、小试点和泛化判断；不得据此新增“当前漏洞”。
 
-基准是 [guides/67](../../../../docs/guides/67-test-strategy.md)、[类级守卫方法](../../../methods/class-level-guards.md)、[D54 制度 Note](../../../../notes/implemented/2026-11-13-test-strategy-operating-model.md) 与[制度化交付记录](../../../../notes/implemented/2026-11-13-test-strategy-institutionalization.md)，并对照 [D55 初版历史](../../../../notes/archived/2026-11-14-verification-oracle.md) 和[当前补强 Note](../../../../notes/implemented/2026-11-14-verification-oracle-hardening.md)。方法文中“尚未有”的样本结论不直接作为今天的事实；当前实现要重新抽查。
+基准是 [guides/67](../../../../docs/guides/67-test-strategy.md)、[类级守卫方法](../../../methods/class-level-guards.md)、[D54 制度 Note](../../../../notes/implemented/testing/2026-11-13-test-strategy-operating-model.md) 与[制度化交付记录](../../../../notes/implemented/testing/2026-11-13-test-strategy-institutionalization.md)，并对照 [D55 初版历史](../../../../notes/archived/testing/2026-11-14-verification-oracle.md) 和[当前补强 Note](../../../../notes/implemented/testing/2026-11-14-verification-oracle-hardening.md)。方法文中“尚未有”的样本结论不直接作为今天的事实；当前实现要重新抽查。
 
 本轮执行一组现有 keyless 测试，七文件共 **33 PASS / 0 FAIL / 0 SKIP，runner duration 约 616ms**。命令前缀为 `TSX_TSCONFIG_PATH="$PWD/packages/deep-research-pack/tsconfig.client.json" node --import tsx/esm --test --test-reporter=spec`，随后是以下文件：
 
@@ -43,7 +43,7 @@ intent: 抽样追溯多轮邻接变体到当前实现与测试，区分设计缺
 | 11-14 [BUG-169](../../fixed_bugs/BUG-169-readiness-fenced-code-verdict.md) | 行内包裹/结构位置仲裁 | fence 内独立行与真实 verdict 同形，代码示例可翻转终局。修行内范围没有定义块级范围。 |
 | 同日 [BUG-178](../../fixed_bugs/BUG-178-readiness-markdown-containers-and-bold-paren.md) | 0–3 空格顶层 fence mask、标签装饰归一 | 引用容器中的 fence、缩进代码与加粗标签+括号漏面。支持一个 Markdown 形态被误当成支持这类 Markdown。 |
 | 同日 [BUG-185](../../fixed_bugs/BUG-185-markdown-mask-html-before-fence.md) | 两份 mask 都支持 fence 和 HTML 注释，conformance 钉两者同判 | 两份实现都先剥注释；fence 内未闭合 `<!--` 吞掉后面的真实内容。同判只证明同错，分别支持也没有证明组合优先级。 |
-| 11-14 D55 初版后补强 | 初版录制 Markdown 语料及两份 mask 对账 | [补强 Note](../../../../notes/implemented/2026-11-14-verification-oracle-hardening.md)记录行内反引号与容器退出等新分歧；静态录制集仍只覆盖录制者想到的输入。 |
+| 11-14 D55 初版后补强 | 初版录制 Markdown 语料及两份 mask 对账 | [补强 Note](../../../../notes/implemented/testing/2026-11-14-verification-oracle-hardening.md)记录行内反引号与容器退出等新分歧；静态录制集仍只覆盖录制者想到的输入。 |
 
 **当前防线。** [markdown-mask.ts](../../../../packages/deep-research-pack/src/lib/shared/markdown-mask.ts) 是单一零第三方运行时依赖实现；[note-scan](../../../../checks/lib/repo/note-scan.mjs) 与 [readiness](../../../../packages/deep-research-pack/src/lib/review/review-readiness.ts) 共同消费。测试直接调用 mdast，独立生成预期，并覆盖容器×围栏字符×闭合态×载荷的 54 格组合；本轮通过。它比“两份实现相等”强，仍不构成全部 CommonMark 输入的等价证明。
 

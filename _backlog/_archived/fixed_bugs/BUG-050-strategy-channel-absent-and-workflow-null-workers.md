@@ -6,7 +6,7 @@ opened: 2026-11-11
 
 # BUG-050：策略行审计的两处静默——通道缺席零 finding、workflow 无 Wave 时 worker 对账被跳过
 
-> 严重级别：P2 ｜ 发现：2026-11-11 ｜ 状态：已修 — 用户 2026-11-11 指示「所有 bug 都要修复」授权；通道缺席 = warning（strategy-channel-missing）、声明 workflow 无 Wave 拓扑 = red（strategy-workflow-without-wave），worker 不再被 null 哨兵跳过；先红后绿（2026-11-11，去向：implemented — [Note](../../../notes/implemented/2026-11-11-protocol-audit-presence-and-depth-codec.md)，审查：agent 自审 + 机械门禁）
+> 严重级别：P2 ｜ 发现：2026-11-11 ｜ 状态：已修 — 用户 2026-11-11 指示「所有 bug 都要修复」授权；通道缺席 = warning（strategy-channel-missing）、声明 workflow 无 Wave 拓扑 = red（strategy-workflow-without-wave），worker 不再被 null 哨兵跳过；先红后绿（2026-11-11，去向：implemented — [Note](../../../notes/implemented/bug-fix/2026-11-11-protocol-audit-presence-and-depth-codec.md)，审查：agent 自审 + 机械门禁）
 
 ## 症状
 
@@ -66,7 +66,7 @@ node --import tsx/esm runtime/explore-20261111/strategy-final.mjs
 
 ## 修复关联
 
-已落地（2026-11-11）：`checkStrategy` 增通道缺席 warning 与 workflow-without-wave red；workflow 分支期望 worker 固定 `research-wave`，不再用 `workers.wave === null` 跳过对账；既有「有 Wave + worker 不符」负对照仍红。证据 = `tests/run/protocol-core.test.mjs` BUG-050 用例先红后绿（26/26）、`pnpm test` 1184/0。去向 = [Note](../../../notes/implemented/2026-11-11-protocol-audit-presence-and-depth-codec.md)。
+已落地（2026-11-11）：`checkStrategy` 增通道缺席 warning 与 workflow-without-wave red；workflow 分支期望 worker 固定 `research-wave`，不再用 `workers.wave === null` 跳过对账；既有「有 Wave + worker 不符」负对照仍红。证据 = `tests/run/protocol-core.test.mjs` BUG-050 用例先红后绿（26/26）、`pnpm test` 1184/0。去向 = [Note](../../../notes/implemented/bug-fix/2026-11-11-protocol-audit-presence-and-depth-codec.md)。
 
 原始处置（留档）：修复触及验收合同（`protocol-audit` 是 L4 门），按 [_backlog/AGENTS](../../AGENTS.md) 不由本卡自授权；
 修法建议（供修复者取舍）：

@@ -9,12 +9,12 @@ opened: 2026-11-13
 >
 > **一句话**：把仍靠关键词表/装饰启发式判定的面（readiness、HITL2、人工走查、版本/present）逐面迁到
 > 「结构化权威 + 歧义即红」；先 readiness 与 HITL2 两族，再按清单推进。原则 = [D51](../../../docs/decisions.md#d51)，
-> 理由与输掉的方案 = [Note](../../../notes/implemented/2026-11-13-verdict-shape.md)。
+> 理由与输掉的方案 = [Note](../../../notes/implemented/process/2026-11-13-verdict-shape.md)。
 >
 > 结论：判据不猜落地——readiness 去关键词/历史词表并改为结构位置；门③ 决策改事件链（旧场 UNATTESTED）；
 > 门② 版本配对读 present；readiness 声明件 `review/readiness.json` 成为权威；变异矩阵常驻。
 > 证据：verify 全绿、test 1376 通过 / 0 失败、typecheck 绿、snapshot-replay 4 场景 A/B 全绿、l4-lite 全角色 ALL PASS。
-> 去向：implemented — [Note](../../../notes/implemented/2026-11-13-verdict-shape.md)；[D51](../../../docs/decisions.md#d51)。
+> 去向：implemented — [Note](../../../notes/implemented/process/2026-11-13-verdict-shape.md)；[D51](../../../docs/decisions.md#d51)。
 > 授权：用户 2026-11-13 委托按推荐执行三件拍板，并要求「做到底」。
 > 审查：机械门禁全跑（verify/test/typecheck + replay + l4-lite）；语义自审按 D51 与卡上验收逐条对账；业务验收 = 用户委托范围内。
 
@@ -107,7 +107,7 @@ canonical JSON、文件事实）是唯一权威，散文只做交叉核对。做
 
 - 验收 1–6 绿，Slice B（7）完成或用户明确延后并登记 [triggers](../../triggers.md)。
 - 历史冲突 bundle 的删除清单已执行或为空，记录在卡。
-- [Note](../../../notes/implemented/2026-11-13-verdict-shape.md) 的验证节追加迁移证据；审查记录落卡尾。
+- [Note](../../../notes/implemented/process/2026-11-13-verdict-shape.md) 的验证节追加迁移证据；审查记录落卡尾。
 - `pnpm verify` + `pnpm test` 绿。
 
 ## 队列（另卡）

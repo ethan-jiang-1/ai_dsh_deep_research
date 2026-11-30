@@ -17,7 +17,7 @@ intent: 剖析 M1–M7 之后仍存的六大结构性 UX/UI 瓶颈，映射 DSH 
 
 ### 1.2 为什么第一轮 UX/UI 升级（M1–M7）“还没有彻底解决问题”？
 
-2026-11-26 完成的第一轮升级（[2026-11-26-cockpit-ux-ui-native-upgrade](../../../../notes/implemented/2026-11-26-cockpit-ux-ui-native-upgrade.md) 及后续三轮修补）本质上完成的是 **L0 设计系统合规与功能补齐**：
+2026-11-26 完成的第一轮升级（[2026-11-26-cockpit-ux-ui-native-upgrade](../../../../notes/implemented/feature/2026-11-26-cockpit-ux-ui-native-upgrade.md) 及后续三轮修补）本质上完成的是 **L0 设计系统合规与功能补齐**：
 
 - **已解决的问题**：接入 `lightningcss` CSS Modules、消灭幽灵 `--dsh-*` 与硬编码颜色、建立 `client-tokens` 门禁、替换原生 `<select>` 为 `Menu`、新增 `ProtocolCard` / `QualityRadar` / `ClaimsAuditView` / `ResearchEvidenceTab` / `ResearchHeaderPill` / `ResearchMilestoneCard` / `ResearchHubPanel`。
 - **尚未解决的根本矛盾**：第一轮是在**原有的“工程师调试台”信息架构上做原位替换和区块叠加**——不仅没有做减法与心流重组，反而因为新加了契约卡、质量雷达、顶栏胶囊、里程碑卡、全局 Hub，导致**界面元素更密、入口重复、状态静态堆叠、会话与研究档案脱节**。同时，DSH 作为开发环境最精华的 **Host 会话投影、Lexical 结构化输入触发器（`/` 与 `@`）、富输出卡片（`SearchBlock`/`WebBlock`/`LinkIconMedium`）与行内引用芯片** 几乎仍是空白。

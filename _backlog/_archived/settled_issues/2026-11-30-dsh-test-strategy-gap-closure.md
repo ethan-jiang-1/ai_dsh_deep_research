@@ -6,7 +6,7 @@ opened: 2026-11-30
 # 推敲：DSH 测试策略 gap 收口与内化（Goal-Driven 实施卡）
 
 > 立卡：2026-11-30 ｜ 状态：已结 ｜ 类型：Task ｜ 结论倾向：现在做 ｜ 可关闭：是
-> 去向：implemented — [笔记](../../../notes/implemented/2026-11-30-dsh-test-strategy-gap-closure.md)（业务验收 owner = 用户；含 `D62` with-key 车道自动化，用户 2026-11-30 授权「弥补掉 gap、自主推动」）
+> 去向：implemented — [笔记](../../../notes/implemented/testing/2026-11-30-dsh-test-strategy-gap-closure.md)（业务验收 owner = 用户；含 `D62` with-key 车道自动化，用户 2026-11-30 授权「弥补掉 gap、自主推动」）
 > 对照依据：`_digested/test-strategy` 16 篇（rc.5 基线）× `vendor/dsh/docs/testing.md` × `packages/test-support/` 7 件 × 本仓实测
 
 **问题与期望结果：** 把 DSH 反复敲打成形的测试策略逐篇对照本仓，发现教义层（证据匹配失败类、verify the world、先红后绿、exit 2≠通过、命名即车道、E2E 是雷达）已内化且更机械，但仍有三类 gap：① 「模型选择」证据在 CI 里完全缺席（真模型档全 `dev-only`，`model-smoke.yml` 仅手动）；② DSH 对**测试代码自身**的静态门与 corpus 守卫一条没接（`tests/` 不在 lint/checkJs 范围，50 个 oxlint 报错含 7 处 `no-unsafe-finally`；11 份 session fixture 不过真 catalog；回放无「脚本全消费」断言）；③ DSH 的「选证据」决策程序与五台阶只以纪律矩阵结论行存在，加测试时不会被加载。期望结果：gap 逐条落地为测试资产 / 门禁 / skill / CI 触发器，并经 D62 + Note 固化，使后续加测试资产时**默认**走 DSH 决策程序。

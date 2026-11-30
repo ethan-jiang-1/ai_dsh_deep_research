@@ -7,66 +7,24 @@ import { readFileSync, readdirSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { ROOT, fail, note, trackedFiles } from '../context.mjs';
 import { h2Titles, maskFencedCode, statusLines } from '../../lib/repo/note-scan.mjs';
+import { NOTE_ARCHIVE, NOTE_CLASSES, NOTE_LIFECYCLES, walkNoteTree } from '../../lib/repo/note-tree.mjs';
 
 export function runC() {
-// ── note-tree（notes/ 树形闭集与深度——DSH `agent-note-tree` 吸纳，2026-11-14）──
-// 为什么：路径即状态；未知顶层目录/嵌套目录会让 Note 对下方的格式/毕业扫描**不可见**。
-// 本仓此前只要求"每个子目录有 README"，探针实测（issue 2026-11-14-notes-discipline-hardening）
-// 嵌套 Note、未知生命周期层、无日期文件名、INDEX.md 四形态全部静默通过。
-// 判据 = 生命周期闭集 + 目录深度恰 2（notes/<lifecycle>/<note>.md）+ 文件名日期前缀 + 禁 INDEX.md。
-// 闭集只此一份：本数组即正本，notes/README 只链接本门禁（避免 vendor "两份字面副本"缺口）。
+// ── note-tree（Agent Note 树形闭集 / class / 深度 / 文件名——对齐 vendor scripts/agent-note-tree.ts，2026-11-30）──
+// 结构正本 = checks/lib/repo/note-tree.mjs（生命周期闭集、class 六类闭集、路径语法只存这一份；
+// 归档面与格式面共用同一 walker——上游把这三处收在一个纯模块里，正是为了避免"README 说三层、
+// 门禁只扫两层"的静默分歧）。
+// 为什么 2026-11-30 变：本仓此前"深度固定两层、不引入 class 层"是有意偏离（2026-10-10 阈值重估、
+// 2026-11-13 复核维持）。用户同日裁定不再走独立路径、与上游完全对齐：class 轴是上游"路径即元数据"
+// 的第二维，browse 与按类审阅都靠它；闭集由门禁咬住，加层才是显式结构调整。
 {
   const gate = 'note-tree';
-  const LIFECYCLES = ['proposed', 'implemented', 'rejected', 'archived'];
-  const ROOT_FILES = new Set(['README.md', 'AGENTS.md']);
-  const NOTE_FILE = /^\d{4}-\d{2}-\d{2}-.+\.md$/;
-  const notesDir = join(ROOT, 'notes');
-  if (!existsSync(notesDir)) fail(gate, 'notes/ 缺席——树形门禁失去扫描面（fail-loud）');
-  else {
-    let notes = 0;
-    for (const ent of readdirSync(notesDir, { withFileTypes: true })) {
-      // 隐藏目录不再被当噪声：它会让目录里的 Note 对格式/毕业扫描不可见（BUG-166/175）。
-      if (ent.isDirectory() && ent.name.startsWith('.')) {
-        fail(gate, `notes/${ent.name}/: 禁止隐藏目录（隐藏目录里的 Note 会被扫描静默跳过；点文件豁免只对非 .md 文件）`);
-        continue;
-      }
-      if (!ent.isDirectory()) {
-        // 点文件豁免只覆盖 .DS_Store 这类非 Note 文件；隐藏 .md 仍是 Note，必须走日期前缀合同（BUG-175）。
-        if (ent.name.startsWith('.') && !ent.name.endsWith('.md')) continue;
-        if (ent.name === 'INDEX.md')
-          fail(gate, 'notes/INDEX.md: 禁止集中索引（路径即清单；浏览生命周期目录或检索）');
-        else if (ent.name.endsWith('.md') && !ROOT_FILES.has(ent.name))
-          fail(gate, `notes/${ent.name}: 顶层只允许 README.md / AGENTS.md（Note 必须住 notes/<lifecycle>/）`);
-        continue;
-      }
-      if (!LIFECYCLES.includes(ent.name)) {
-        fail(gate, `notes/${ent.name}/: 未知生命周期目录（允许：${LIFECYCLES.join(' / ')}）——目录里的 Note 会被扫描静默跳过`);
-        continue;
-      }
-      for (const child of readdirSync(join(notesDir, ent.name), { withFileTypes: true })) {
-        if (child.isDirectory()) {
-          fail(gate, `notes/${ent.name}/${child.name}/: 禁止嵌套目录（树深固定为 notes/<lifecycle>/<note>.md；分类层未引入，加层是显式结构调整）`);
-          continue;
-        }
-        if (child.name.startsWith('.') && !child.name.endsWith('.md')) continue;
-        if (child.name === 'INDEX.md') {
-          fail(gate, `notes/${ent.name}/INDEX.md: 禁止集中索引（路径即清单）`);
-          continue;
-        }
-        if (child.name === 'README.md') continue;
-        if (!child.name.endsWith('.md')) continue;
-        if (!NOTE_FILE.test(child.name)) {
-          fail(gate, `notes/${ent.name}/${child.name}: 文件名须为 yyyy-mm-dd-topic.md（日期 = 主题首提日，不是实现/归档日）`);
-          continue;
-        }
-        notes++;
-      }
-    }
-    for (const l of LIFECYCLES) {
-      if (!existsSync(join(notesDir, l)))
-        fail(gate, `notes/${l}/ 缺席——四个生命周期目录必须同时在场（空层合法；删除层是显式结构调整）`);
-    }
-    if (notes === 0) fail(gate, 'notes/ 下零篇 Note——扫描范围失效（防空语料）');
+  const { notes, errors } = walkNoteTree(join(ROOT, 'notes'));
+  for (const error of errors) fail(gate, error);
+  if (notes.length === 0 && errors.length === 0) {
+    fail(gate, 'notes/ 下零篇 Note——扫描范围失效（防空语料）');
+  } else if (errors.length === 0) {
+    note(gate, `${notes.length} 篇 Note 结构一致（${NOTE_LIFECYCLES.join(' / ')} + ${NOTE_ARCHIVE}；class 闭集 = ${NOTE_CLASSES.length} 类）`);
   }
 }
 
@@ -81,12 +39,13 @@ export function runC() {
 {
   const gate = 'note-format';
   const GRANDFATHER = /<!-- grandfather:/;
-  const each = (sub, fn) => {
-    const dir = join(ROOT, 'notes', sub);
-    if (!existsSync(dir)) return; // 空层不检（如某时态层暂无条目）
-    for (const ent of readdirSync(dir)) {
-      if (ent === 'README.md' || !ent.endsWith('.md')) continue;
-      fn(ent, readFileSync(join(dir, ent), 'utf8'));
+  // 递归取本生命周期的全部 Note（含 class 层；结构合法性归 note-tree，本门禁只判内容面）。
+  // `rel` 已是 notes/<lifecycle>/<class>/<file>.md 形态，失败文案直接用它，不再拼前缀。
+  const walker = walkNoteTree(join(ROOT, 'notes'));
+  const each = (lifecycle, fn) => {
+    for (const item of walker.notes) {
+      if (item.lifecycle !== lifecycle) continue;
+      fn(item.rel, readFileSync(item.abs, 'utf8'));
     }
   };
   // 状态行 = 头七行内的唯一一条 `> 状态：`；fenced code 里的引用行不算状态（BUG-165/175）。
@@ -113,11 +72,11 @@ export function runC() {
   // proposed/：RFC 状态行（与目录互验）+ 输掉的方案在场
   each('proposed', (ent, text) => {
     const st = statusOf(text);
-    if (!st.ok) fail(gate, `notes/proposed/${ent}: ${st.why}`);
+    if (!st.ok) fail(gate, `${ent}: ${st.why}`);
     else if (!/^(proposed|approved|superseded)$/.test(st.value))
-      fail(gate, `notes/proposed/${ent}: 状态行须为裸值（> 状态：proposed|approved|superseded；不带日期/括号——上游 Status 行同构）`);
+      fail(gate, `${ent}: 状态行须为裸值（> 状态：proposed|approved|superseded；不带日期/括号——上游 Status 行同构）`);
     if (!/输掉的方案/.test(text))
-      fail(gate, `notes/proposed/${ent}: 缺"输掉的方案"——没记击败了什么的决定会重开讼`);
+      fail(gate, `${ent}: 缺"输掉的方案"——没记击败了什么的决定会重开讼`);
   });
   // implemented/：骨架在场（决定 + 输掉的方案）；grandfather 条款豁免门禁生效前的遗留形态
   // 2026-10-08 补宽：加"实际跑过的验证"节断言。动因 = 复核实测该节零校验，而 notes/README.md
@@ -149,15 +108,15 @@ export function runC() {
   each('implemented', (ent, text) => {
     const g = GRANDFATHER.test(text);
     const st = statusOf(text);
-    if (!st.ok) fail(gate, `notes/implemented/${ent}: ${st.why}`);
+    if (!st.ok) fail(gate, `${ent}: ${st.why}`);
     else if (st.value !== 'implemented')
-      fail(gate, `notes/implemented/${ent}: 状态行须为裸值 implemented（当前 ${JSON.stringify(st.value)}——目录↔状态互验）`);
+      fail(gate, `${ent}: 状态行须为裸值 implemented（当前 ${JSON.stringify(st.value)}——目录↔状态互验）`);
     if (!/^## 决定/m.test(text) && !g)
-      fail(gate, `notes/implemented/${ent}: 缺"## 决定"节（遗留形态须标 grandfather 注释，见 notes/README.md）`);
+      fail(gate, `${ent}: 缺"## 决定"节（遗留形态须标 grandfather 注释，见 notes/README.md）`);
     if (!/^## 输掉的方案/m.test(text) && !g)
-      fail(gate, `notes/implemented/${ent}: 缺"## 输掉的方案"节（遗留形态须标 grandfather 注释，见 notes/README.md）`);
+      fail(gate, `${ent}: 缺"## 输掉的方案"节（遗留形态须标 grandfather 注释，见 notes/README.md）`);
     if (!hasPositiveEvidence(text) && !g)
-      fail(gate, `notes/implemented/${ent}: 缺"实际跑过的验证"节——无证据的"完成"不算完成（否定式标题如"## 未验证的猜测"不算证据节；至少一条非否定证据 h2 才算；词表见 note-format 实现注释；遗留形态标 grandfather）`);
+      fail(gate, `${ent}: 缺"实际跑过的验证"节——无证据的"完成"不算完成（否定式标题如"## 未验证的猜测"不算证据节；至少一条非否定证据 h2 才算；词表见 note-format 实现注释；遗留形态标 grandfather）`);
     // ── 本断言的**已知边界**（如实登记，不假装它更强）──────────────────────────────
     // 这是**在场检查**，不是**内容检查**：`## 证据待补` / `## 验证计划（未执行）` 这类空洞
     // 或自认未执行的标题同样会通过（对抗测试实证）。机械面在这里能保证的只有"作者被逼到
@@ -169,20 +128,19 @@ export function runC() {
   // rejected/：否决状态行（提案体保留，结论在状态行）+ 重启/复活条件节
   each('rejected', (ent, text) => {
     const st = statusOf(text);
-    if (!st.ok) fail(gate, `notes/rejected/${ent}: ${st.why}`);
+    if (!st.ok) fail(gate, `${ent}: ${st.why}`);
     else if (!/^rejected(\s*—\s*.+)?$/.test(st.value))
-      fail(gate, `notes/rejected/${ent}: 状态行须为裸值 rejected（一行理由用 —— 附在状态行后）`);
+      fail(gate, `${ent}: 状态行须为裸值 rejected（一行理由用 —— 附在状态行后）`);
     if (!/^##(?!#)[^\n]*(复活条件|重启|重新引入)/m.test(text))
-      fail(gate, `notes/rejected/${ent}: 缺"重启/复活条件"节——这一层的价值是"什么时候可以重提"（标题须含 复活条件|重启|重新引入）`);
+      fail(gate, `${ent}: 缺"重启/复活条件"节——这一层的价值是"什么时候可以重提"（标题须含 复活条件|重启|重新引入）`);
   });
   // archived/：冻结件只读元数据（状态 + 归档行 + 日期），不查骨架（快照不追改）。
   // 12 篇历史件的状态行与归档行之间有空引用行 `>`——允许三行内，不逼重排。
   {
-    const dir = join(ROOT, 'notes', 'archived');
-    if (existsSync(dir)) for (const ent of readdirSync(dir)) {
-      if (ent === 'README.md' || !ent.endsWith('.md')) continue;
-      const rel = `notes/archived/${ent}`;
-      const text = readFileSync(join(dir, ent), 'utf8');
+    for (const item of walker.notes) {
+      if (item.lifecycle !== NOTE_ARCHIVE) continue;
+      const rel = item.rel;
+      const text = readFileSync(item.abs, 'utf8');
       const st = statusOf(text, { strict: false });
       if (!st.ok) { fail(gate, `${rel}: ${st.why}`); continue; }
       if (st.value !== 'implemented') {
@@ -199,15 +157,16 @@ export function runC() {
         fail(gate, `${rel}: 归档行须紧接状态行（三行内；允许空引用行）——当前状态行 ${st.line + 1}、归档行 ${ai + 1}`);
         continue;
       }
-      const m = /^> 归档：\s*(\d{4})-(\d{2})-(\d{2})/.exec(st.lines[ai]);
+      const m = /^> 归档：\s*(\d{4})-(\d{2})-(\d{2})/.exec(st.lines[ai] ?? '');
       if (!m) { fail(gate, `${rel}: 归档行须以 > 归档：YYYY-MM-DD 开头（理由可附在日期后）`); continue; }
       const [y, mo, d] = [Number(m[1]), Number(m[2]), Number(m[3])];
       if (!validDate(y, mo, d)) { fail(gate, `${rel}: 归档日期不是合法日历日（${m[1]}-${m[2]}-${m[3]}）`); continue; }
-      const fd = /^(\d{4})-(\d{2})-(\d{2})-/.exec(ent);
+      const fname = item.rel.split('/').pop() ?? '';
+      const fd = /^(\d{4})-(\d{2})-(\d{2})-/.exec(fname);
       if (fd) {
         const [fy, fm, fday] = [Number(fd[1]), Number(fd[2]), Number(fd[3])];
         if (y < fy || (y === fy && (mo < fm || (mo === fm && d < fday))))
-          fail(gate, `${rel}: 归档日期 ${m[1]}-${m[2]}-${m[3]} 早于文件名日期 ${ent.slice(0, 10)}——归档不能早于主题首提`);
+          fail(gate, `${rel}: 归档日期 ${m[1]}-${m[2]}-${m[3]} 早于文件名日期 ${fname.slice(0, 10)}——归档不能早于主题首提`);
       }
     }
   }
@@ -215,7 +174,7 @@ export function runC() {
 
 // ── note-status（notes/ 的时态与状态面——2026-09-25 用户诉求落地：
 //    人一眼看懂、Agent 一眼分辨当前/将来/过去。三条断言：
-//    ① notes/ 每个子目录有 README.md（目录自述时态与状态标记方式）；
+//    ① notes/ 每个生命周期目录有 AGENTS.md（宪章 = 自动加载的常驻指令，对齐上游）；
 //    ②③ research/ 断言（状态行 + README 索引对账）条件化保留——research/ 已清并
 //       （2026-09-27：目录名=状态，现读作"待研究课题"会误读；五篇报告并入 implemented/），
 //       目录重现则断言复活。）──
@@ -224,8 +183,11 @@ export function runC() {
   const notesDir = join(ROOT, 'notes');
   for (const ent of readdirSync(notesDir, { withFileTypes: true })) {
     if (!ent.isDirectory()) continue;
-    if (!existsSync(join(notesDir, ent.name, 'README.md'))) {
-      fail(gate, `notes/${ent.name}/: 缺 README.md（子目录须自述时态与状态标记方式）`);
+    // 生命周期宪章文件名 = AGENTS.md（对齐上游 implemented/AGENTS.md + archived/AGENTS.md）：
+    // AGENTS.md 是"进入该子树即自动加载的常驻指令"，README.md 只在人主动打开时被读到——
+    // 宪章落成自动加载件，才不必靠"记得去读"。
+    if (!existsSync(join(notesDir, ent.name, 'AGENTS.md'))) {
+      fail(gate, `notes/${ent.name}/: 缺 AGENTS.md（生命周期宪章须自述时态、收件门与状态标记）`);
     }
   }
   const research = join(notesDir, 'research');
@@ -255,14 +217,10 @@ export function runC() {
 //    不扫（快照不追改）；README.md 非毕业件不扫；扫描范围空集即红（防空语料）。──
 {
   const gate = 'note-graduation-rewrite';
-  const dir = join(ROOT, 'notes', 'implemented');
-  if (!existsSync(dir)) {
-    fail(gate, 'notes/implemented/ 目录缺席——扫描范围失效（防空语料）');
+  const items = walkNoteTree(join(ROOT, 'notes')).notes.filter((item) => item.lifecycle === 'implemented');
+  if (items.length === 0) {
+    fail(gate, 'notes/implemented/ 扫描范围为空——门禁失去保护面（防空语料），检查目录是否被误清');
   } else {
-    const files = readdirSync(dir).filter((f) => f.endsWith('.md') && f !== 'README.md');
-    if (files.length === 0) {
-      fail(gate, 'notes/implemented/ 扫描范围为空——门禁失去保护面（防空语料），检查目录是否被误清');
-    }
     /** @type {Array<[string, RegExp]>} */
     const markers = [
       ['RFC 裸节名 ## 验收', /^##\s*验收\s*$/],
@@ -275,9 +233,9 @@ export function runC() {
       ['计划体标记 将迁移', /将迁移/],
       ['计划体标记 将新增', /将新增/],
     ];
-    for (const f of files) {
-      const text = readFileSync(join(dir, f), 'utf8');
-      if (/<!--\s*grandfather:/.test(text)) continue;
+    for (const item of items) {
+      const text = readFileSync(item.abs, 'utf8');
+      if (/<!--\s*(?:grandfather:|agent-note-format:)/.test(text)) continue;
       // 围栏统一由 note-scan 剥（```/~~~、长度与未闭合都覆盖）；行号保持原文。
       const lines = maskFencedCode(text);
       for (let i = 0; i < lines.length; i++) {
@@ -285,7 +243,7 @@ export function runC() {
         const bare = lines[i].replace(/`[^`]*`/g, '');
         for (const [label, re] of markers) {
           if (re.test(bare)) {
-            fail(gate, `notes/implemented/${f}:${i + 1} 命中${label}——计划体残留。毕业 = 正文改写（计划体 → 已交付事实体，删未来时态/待办清单；见 notes/AGENTS.md），只改路径不改正文 = 未来计划伪装成当前事实`);
+            fail(gate, `${item.rel}:${i + 1} 命中${label}——计划体残留。毕业 = 正文改写（计划体 → 已交付事实体，删未来时态/待办清单；见 notes/AGENTS.md），只改路径不改正文 = 未来计划伪装成当前事实`);
           }
         }
       }

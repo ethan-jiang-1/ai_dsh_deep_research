@@ -7,11 +7,11 @@ opened: 2026-11-20
 
 > 立卡：2026-11-20 ｜ 状态：已结（2026-11-22）— 结论：用户接受首批 A+B 交付；A4 盲评失败如实留档（规则效力未证）；审查：agent — 对照实施记录 + 定向复跑；可关闭：是 ｜ 类型：Task ｜ 结论倾向：现在做
 
-> 归档：2026-11-22 ｜ 去向：implemented — [首批 Note](../../../notes/implemented/2026-11-20-preventive-quality-pilot.md)；业务验收：用户（2026-11-22 接受首批，A4 失败留档）
+> 归档：2026-11-22 ｜ 去向：implemented — [首批 Note](../../../notes/implemented/process/2026-11-20-preventive-quality-pilot.md)；业务验收：用户（2026-11-22 接受首批，A4 失败留档）
 
 **问题与期望结果：** 已有 D54/D55、类级守卫和多轮修复，新启动锁仍重犯活 owner 被时间接管、旧 release 删除新锁、两个入口各自锁定等已知问题。要把保障前移到新行为引入阶段，让公共操作与可执行性质减少重复缺陷和调用义务；探索用于预算内发现新假设，同一已声明性质不再每轮靠探索首检。
 
-**当前情况：** 2026-11-20 研究结论与证据已评审，实施记录见本卡下方及[首批 Note](../../../notes/implemented/2026-11-20-preventive-quality-pilot.md)；[研究题](../research/preventive-quality/README.md)保存依据，[综合](../research/preventive-quality/2026-11-20-prevention-synthesis.md)解释取舍，[详细落地方案](../research/preventive-quality/2026-11-20-repo-landing-plan.md)展开文件映射。本批技术改动已进入工作树，12 项真进程正向回归 exit 0，`pnpm test` 为 spec 1423 / checks 265、零失败零 skip，`pnpm verify` 全绿 exit 0；A4 未通过，最终版负控复跑因沙箱限制未跑。本卡当时保持 `待落地` 与不可关闭状态。首批 A+B 不称整体完成，也未取得用户业务验收。
+**当前情况：** 2026-11-20 研究结论与证据已评审，实施记录见本卡下方及[首批 Note](../../../notes/implemented/process/2026-11-20-preventive-quality-pilot.md)；[研究题](../research/preventive-quality/README.md)保存依据，[综合](../research/preventive-quality/2026-11-20-prevention-synthesis.md)解释取舍，[详细落地方案](../research/preventive-quality/2026-11-20-repo-landing-plan.md)展开文件映射。本批技术改动已进入工作树，12 项真进程正向回归 exit 0，`pnpm test` 为 spec 1423 / checks 265、零失败零 skip，`pnpm verify` 全绿 exit 0；A4 未通过，最终版负控复跑因沙箱限制未跑。本卡当时保持 `待落地` 与不可关闭状态。首批 A+B 不称整体完成，也未取得用户业务验收。
 
 **实施合同：** 基线 `48d57835`。2026-11-20 用户授权按本卡自主落地；测试接缝为公共 acquire/release Interface、两个公开 CLI 的真进程与隔离外部适配器，以及预封存非锁准入案例。启动操作保护 canonical state 与实际 dev home，固定顺序取得，持到服务组静默；同 home 的不同 profile/state 不并行，独立 home/state 可并行，端口最终由 OS bind 裁决。准备模式同样持锁；`--drift-only` 不持服务锁，仅读取镜像与原子发布可丢弃缓存。
 
@@ -149,6 +149,6 @@ opened: 2026-11-20
 
 后续候选去向（按卡上「后续阶段按什么触发」）：plan 严格 decoder/写入所有权 → 并入[生产源头预防卡的 P 分支](2026-11-20-pack-production-prevention.md)与其 triggers 行；一个研究交付终态场景、独立角色工具集合、其他状态解析家族 → **none**（未采用，也未作为已批准延后事项）。
 
-归档复核（本次只做定向复跑，不重跑真进程 runner/浏览器/模型档）：`node --import tsx/esm --test tests/checks/channel/start-lock.test.mjs` → 5/5 pass（2026-11-22）。实施证据仍以 `71010fef`、本卡「本批实施记录（2026-11-20）」与[首批 Note](../../../notes/implemented/2026-11-20-preventive-quality-pilot.md)为准。
+归档复核（本次只做定向复跑，不重跑真进程 runner/浏览器/模型档）：`node --import tsx/esm --test tests/checks/channel/start-lock.test.mjs` → 5/5 pass（2026-11-22）。实施证据仍以 `71010fef`、本卡「本批实施记录（2026-11-20）」与[首批 Note](../../../notes/implemented/process/2026-11-20-preventive-quality-pilot.md)为准。
 
 去向载体成立：implemented Note 已在；两个有界复核窗口按卡上原判定不阻止关闭，未安排、不预称。研究材料随卡迁至 [_archived/research/preventive-quality/](../research/preventive-quality/README.md)。

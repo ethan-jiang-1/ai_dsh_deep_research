@@ -1,6 +1,6 @@
 # BUG-011：L2 无模型调用，但部署检查使无凭据全绿承诺不成立
 
-> 严重级别：P2｜发现：2026-10-05｜状态：活跃 — 已修复 2026-10-05：安装模式与研究就绪模式分开，L2 全绿；[Note](../../../notes/implemented/2026-10-05-project-navigability.md)
+> 严重级别：P2｜发现：2026-10-05｜状态：活跃 — 已修复 2026-10-05：安装模式与研究就绪模式分开，L2 全绿；[Note](../../../notes/implemented/process/2026-10-05-project-navigability.md)
 
 ## 症状
 
@@ -28,7 +28,7 @@ release-smoke 要求同一 preflight 全绿，因而跟随失败。
 
 ## 修复关联
 
-[目录与入口治理 Note](../../../notes/implemented/2026-10-05-project-navigability.md)。
+[目录与入口治理 Note](../../../notes/implemented/process/2026-10-05-project-navigability.md)。
 候选给安装验收一个明确的不检查模型就绪性模式，部署用户默认仍检查就绪性；
 用无 key、无凭据文件的隔离环境证明 L2 全绿，同时证明默认部署检查仍会拒绝缺失凭据。
 是否改变 preflight 接口与验收合同须随该实现变更记录。

@@ -6,7 +6,7 @@ opened: 2026-11-17
 
 # BUG-216：test-placement 的非测试模块闭集只认 `.mjs/.cjs`——`.ts/.tsx/.js` 助手可零规则落位
 
-> 严重级别：P2 ｜ 发现：2026-11-17 ｜ 状态：已修（用户 2026-11-17 放行门禁触面：扩到 .ts/.tsx/.js + 未知扩展名红） — 结论：支援模块闭集扩到 .ts/.tsx/.js + -helpers.<ext>，未知扩展名兜底红；去向：implemented — [批 Note](../../../notes/implemented/2026-11-17-namespace-move-residual-fixes.md)；审查：agent — 红证回放 + 全量 verify/test（2026-11-17）
+> 严重级别：P2 ｜ 发现：2026-11-17 ｜ 状态：已修（用户 2026-11-17 放行门禁触面：扩到 .ts/.tsx/.js + 未知扩展名红） — 结论：支援模块闭集扩到 .ts/.tsx/.js + -helpers.<ext>，未知扩展名兜底红；去向：implemented — [批 Note](../../../notes/implemented/bug-fix/2026-11-17-namespace-move-residual-fixes.md)；审查：agent — 红证回放 + 全量 verify/test（2026-11-17）
 >
 > 位置：[checks/lib/repo/test-placement.mjs](../../../checks/lib/repo/test-placement.mjs) 的
 > `isSupportModule` / `placementIssues`；门禁 = `test-placement`；

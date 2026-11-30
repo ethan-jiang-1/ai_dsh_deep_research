@@ -6,7 +6,7 @@ opened: 2026-11-16
 
 # BUG-202：asset-ledger 的 claim 路径检查只认 `tests/…`——`scripts/…` 的失效路径照样固化
 
-> 严重级别：P2 ｜ 发现：2026-11-16 ｜ 状态：已修 — claim 路径按仓内根前缀闭集（scripts/docs/packages/…）+ 前缀计数可见（去向：implemented — [批 F Note](../../../notes/implemented/2026-11-16-guard-contract-hardening.md)，审查：agent — scripts 假路径红 / 真账绿）（2026-11-16）
+> 严重级别：P2 ｜ 发现：2026-11-16 ｜ 状态：已修 — claim 路径按仓内根前缀闭集（scripts/docs/packages/…）+ 前缀计数可见（去向：implemented — [批 F Note](../../../notes/implemented/bug-fix/2026-11-16-guard-contract-hardening.md)，审查：agent — scripts 假路径红 / 真账绿）（2026-11-16）
 >
 > 位置：[tests/checks/asset-ledger.test.mjs](../../../tests/checks/asset-ledger.test.mjs) 的
 > `uniqueClaim` 路径检查（BUG-198 的修复件）；生成器 =
@@ -87,7 +87,7 @@ const TOKEN = /tests\/[A-Za-z0-9_./-]+\.(?:mjs|cjs)/g
 
 ## 修复关联
 
-去向：implemented — [批 F Note](../../../notes/implemented/2026-11-16-guard-contract-hardening.md)。
+去向：implemented — [批 F Note](../../../notes/implemented/bug-fix/2026-11-16-guard-contract-hardening.md)。
 修复已进树；本卡同变更归档。claim 路径 token 按仓内根前缀闭集识别；前缀计数进防空报因。
 
 ## 修复落地（2026-11-16）

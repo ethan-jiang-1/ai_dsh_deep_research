@@ -5,7 +5,7 @@ opened: 2026-10-09
 
 # 推敲：为插件研发确定 snapshots 的首批落点
 
-> 立卡：2026-10-09 ｜ 状态：已结（实施与验收见 §结论；去向 = [snapshots 采纳 Note](../../../notes/implemented/2026-10-09-snapshots-adoption.md)） ｜ 类型：Task ｜ 可关闭：是
+> 立卡：2026-10-09 ｜ 状态：已结（实施与验收见 §结论；去向 = [snapshots 采纳 Note](../../../notes/implemented/testing/2026-10-09-snapshots-adoption.md)） ｜ 类型：Task ｜ 可关闭：是
 
 **问题与期望结果：** 已研究 company/DSH snapshots 机制，但本仓还没有确定要把哪些插件研发证据资产化、如何让场景声明由实际 consumer 验证，以及首批回放的验收范围。期望形成一个最小、可执行的落地切片，避免只增加目录或流程。
 
@@ -36,7 +36,7 @@ opened: 2026-10-09
 ## 结论（2026-10-09 实施）
 
 用户确认首批 = 四角色 replay 切片，含 BUG-018 修复与 manifest 实际消费；探针、其他证据分类与
-CI/pre-commit 接入不在范围内。落点与验收记录 = [snapshots 采纳 Note](../../../notes/implemented/2026-10-09-snapshots-adoption.md)：
+CI/pre-commit 接入不在范围内。落点与验收记录 = [snapshots 采纳 Note](../../../notes/implemented/testing/2026-10-09-snapshots-adoption.md)：
 
 - **owner / 消费者 / 字段 / 边界**：场景证据层 owner = [snapshots/README.md](../../../snapshots/README.md)；声明字段与
   消费者 = `snapshot.json` → [replay-scene](../../../scripts/lib/replay-scene.mjs) → [snapshot-replay-smoke](../../../scripts/smoke/snapshot-replay.entry.mjs)；

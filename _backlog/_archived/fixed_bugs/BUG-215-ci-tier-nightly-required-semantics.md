@@ -6,7 +6,7 @@ opened: 2026-11-17
 
 # BUG-215：CI 分层的频率账没进预算——`tier: ci` 现在等于 nightly，docs/67 仍称 required
 
-> 严重级别：P2 ｜ 发现：2026-11-17 ｜ 状态：已修（用户 2026-11-17 放行 D54 边界并拍板「拆 tier」） — 结论：tier 拆 ci/nightly + 预算分档 + 工作流双向对账；cli-exit 进 nightly；去向：implemented — [批 Note](../../../notes/implemented/2026-11-17-namespace-move-residual-fixes.md)；审查：agent — 红证回放 + 全量 verify/test（2026-11-17）
+> 严重级别：P2 ｜ 发现：2026-11-17 ｜ 状态：已修（用户 2026-11-17 放行 D54 边界并拍板「拆 tier」） — 结论：tier 拆 ci/nightly + 预算分档 + 工作流双向对账；cli-exit 进 nightly；去向：implemented — [批 Note](../../../notes/implemented/bug-fix/2026-11-17-namespace-move-residual-fixes.md)；审查：agent — 红证回放 + 全量 verify/test（2026-11-17）
 >
 > 位置：[checks/smoke/registry.json](../../../checks/smoke/registry.json)（11 条 `tier: ci`）·
 > [tests/checks/smoke-cost-budget.test.mjs](../../../tests/checks/smoke-cost-budget.test.mjs)（`ci` = `tier === 'ci'`）

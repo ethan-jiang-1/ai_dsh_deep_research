@@ -24,7 +24,7 @@ code: "MALFORMED_RESPONSE" } }`。**会话不被终局化**（无 `end-seed`）�
 ## 撤回与后继（2026-10-20 审计）
 
 **原根因假设撤回**：本卡 2026-10-11 的"上游流事件顺序违约"是当时未取证的解释。2026-10-13
-[postmortem](../../../notes/archived/2026-10-13-llm-stream-malformed-storm.md) 用受控实验与字节取证
+[postmortem](../../../notes/archived/bug-fix/2026-10-13-llm-stream-malformed-storm.md) 用受控实验与字节取证
 把根因定到**上游边缘对长命复用连接的相位性故障**（200 + 零响应头 + 未声明压缩体；同进程按会话分层），
 修复 = [BUG-024](BUG-024-direct-path-malformed-storm-recurrence.md) 的 socket 隔离
 （`dev/llm-socket-isolation.cjs`，boot-run 预载；LLM 流与 web_search 每请求一次性连接、永不复用）。
@@ -72,7 +72,7 @@ source dev/env.sh && node scripts/run-ops/provider-error-stats.mjs --days 3
 - **可缓解（事前拦截）**：pack bundle 层把 `MALFORMED_RESPONSE` 并入 `llm-deepseek` 的**有界**重试
   （`mode: normal` / `maxRetries: 5` / 出厂五项 + 该码；出厂集**不含**它，故此前一次畸形即终结）。
   组合正证据 = `dsh --profile web --patch dev/research.overlay.yml --dump-config` 可见该策略；
-  理由与"未运行项（畸形流真被重试无现场证据）" = [Note](../../../notes/implemented/2026-10-11-provider-malformed-response-retry.md)。
+  理由与"未运行项（畸形流真被重试无现场证据）" = [Note](../../../notes/implemented/bug-fix/2026-10-11-provider-malformed-response-retry.md)。
   **生效时点** = 下一次通道启动（profile 镜像由 `boot-run.sh` 漂移检测重建）。
 
 **复发即更新**：分母随每次复发由上述命令重算，不抄历史数字（口径正本 = 抽取模块 + 本卡）。

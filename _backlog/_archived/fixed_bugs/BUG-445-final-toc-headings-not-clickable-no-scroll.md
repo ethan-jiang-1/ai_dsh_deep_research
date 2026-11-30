@@ -6,7 +6,7 @@ opened: 2026-11-27
 
 # BUG-445：终稿 FinalToc 章节目录渲染为不可点击 div，无法跳转到对应正文章节
 
-> 严重级别：P1 ｜ 发现：2026-11-27 ｜ 状态：已修 — 结论：FinalToc 目录项改为 <button type="button"> 并连接 bodyRef 对应标题 scrollIntoView；去向：implemented — [2026-11-27-cockpit-ux-ui-audit-fixes](../../../notes/implemented/2026-11-27-cockpit-ux-ui-audit-fixes.md)
+> 严重级别：P1 ｜ 发现：2026-11-27 ｜ 状态：已修 — 结论：FinalToc 目录项改为 <button type="button"> 并连接 bodyRef 对应标题 scrollIntoView；去向：implemented — [2026-11-27-cockpit-ux-ui-audit-fixes](../../../notes/implemented/bug-fix/2026-11-27-cockpit-ux-ui-audit-fixes.md)
 
 ## 症状
 

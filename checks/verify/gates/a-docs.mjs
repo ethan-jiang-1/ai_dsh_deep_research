@@ -108,7 +108,7 @@ export function runA() {
       return false;
     };
     for (const rel of r.stdout.split('\n').filter(Boolean)) {
-      if (rel.startsWith('notes/archived/') && rel !== 'notes/archived/README.md') continue; // 冻结归档免扫出链（README 宪章除外；入链仍归 archived-note-pointer）
+      if (rel.startsWith('notes/archived/') && rel !== 'notes/archived/AGENTS.md') continue; // 冻结归档免扫出链（README 宪章除外；入链仍归 archived-note-pointer）
       const f = join(ROOT, rel);
       if (!existsSync(f)) continue; // 稀疏态防御
       const text = readFileSync(f, 'utf8');
@@ -129,11 +129,14 @@ export function runA() {
               if (!existsSync(join(ROOT, res.final))) {
                 fail(gate, `${rel}: 链接经账本落到不存在的 ${res.final}（旧路径 ${relTarget}）`); continue;
               }
-              // 账本只服务冻结/历史层：活文档与目录宪章（含 notes/README.md、_backlog 活跃区、
-              // tests/fixtures README）指旧路径必须就地改指新位置（否则旧根名在活面长期存在；
-              // doc-paths 的退役根守卫看不见 markdown 链接目标）。
-              if (!/^(notes\/(?:archived|implemented|rejected)\/|_backlog\/_archived\/|vendor\/|snapshots\/replay\/)/.test(rel)) {
-                fail(gate, `${rel}: 活文档链接依赖搬家账本 → ${relTarget}（现行 = ${res.final}）——活面必须直接指新路径；账本只服务历史/归档层`);
+              // 账本只服务**冻结层**：`notes/archived/`（封印件不追改）、`_backlog/_archived/`、
+              // `vendor/`、`snapshots/replay/`。其余一律就地改指新位置——含 `notes/implemented/`
+              // 与 `notes/rejected/`：上游 `implemented/AGENTS.md` 的"事实随实现同 diff 更新"
+              // 是本仓执行的同一条纪律，账本对活跃层不构成豁免（2026-11-30 收口：此前 implemented/
+              // rejected/ 在豁免名单里，53 篇 157 条链接靠重定向伪装成绿，活层事实静默腐烂）。
+              // doc-paths 的退役根守卫看不见 markdown 链接目标，故这一条只在本门禁成立。
+              if (!/^(notes\/archived\/|_backlog\/_archived\/|vendor\/|snapshots\/replay\/)/.test(rel)) {
+                fail(gate, `${rel}: 活文档链接依赖搬家账本 → ${relTarget}（现行 = ${res.final}）——活面必须直接指新路径；账本只服务冻结层`);
                 continue;
               }
               redirected++; continue;
@@ -193,7 +196,7 @@ export function runA() {
   if (r.status !== 0) fail(gate, 'git ls-files 不可用——覆盖面依赖仓库态，fail-loud');
   else {
     for (const rel of r.stdout.split('\n').filter(Boolean)) {
-      if (rel.startsWith('notes/archived/') && rel !== 'notes/archived/README.md') continue; // 冻结归档免扫出链（README 宪章除外）
+      if (rel.startsWith('notes/archived/') && rel !== 'notes/archived/AGENTS.md') continue; // 冻结归档免扫出链（README 宪章除外）
       const f = join(ROOT, rel);
       if (!existsSync(f)) continue;
       const text = readFileSync(f, 'utf8');
@@ -331,7 +334,7 @@ export function runA() {
 //    的 Note 由此在对账面上现形，归档进门条件的语义判断（「不再可能指导未来变更」）保留给人）。红 = ①未登记的
 //    活面→archived 链接；②登记条目失真（源文件已无此链接）；③登记条目失存（源/目标不在
 //    盘上、未跟踪、目标不在 archived）；④archived 语料非空但活面扫描集为空（范围收窄
-//    防空）。notes/archived/README.md 索引导航豁免。反引号裸路径不检（与 md-links 同边界
+//    防空）。notes/archived/AGENTS.md 索引导航豁免。反引号裸路径不检（与 md-links 同边界
 //    ——wide 盘点另行决定）。已知边界：参考式定义 / 跨行链接 / 代码围栏内 / HTML href
 //    四形态逃逸（收窄 = 独立 writing-a-gate 轮，启动条件 = 出现真实的该形态引用）；带
 //    title 链接本门禁可捕（正则容忍尾注 title）而 md-links 失明（其正则遇空格即弃）。──
@@ -345,7 +348,8 @@ export function runA() {
     fail(gate, 'checks/archived-note-pointers.json 缺席——登记簿是本门禁的判定面，fail-loud');
   } else {
     const all = ls.stdout.split('\n').filter(Boolean);
-    const archived = all.filter((p) => p.startsWith('notes/archived/') && p.endsWith('.md') && !p.endsWith('README.md'));
+    // 生命周期宪章（AGENTS.md）与目录 README 不是 Note：它们是宪章，不入冻结语料，也不需登记指针。
+    const archived = all.filter((p) => p.startsWith('notes/archived/') && p.endsWith('.md') && !/\/(?:README|AGENTS)\.md$/.test(p));
     const live = all.filter((p) => !p.startsWith('notes/archived/'));
     if (archived.length === 0) {
       fail(gate, 'notes/archived/ 零 Note——冻结语料为空，本门禁失去把守对象（真清空须同变更退役本门禁，不许静默空转）');
@@ -369,7 +373,7 @@ export function runA() {
           if (!t) continue; // 纯锚
           const relTarget = relative(ROOT, resolve(dirname(f), t)).split(sep).join('/');
           if (relTarget.startsWith('..')) continue; // 仓外目标不判
-          if (!relTarget.startsWith('notes/archived/') || !relTarget.endsWith('.md') || relTarget.endsWith('README.md')) continue;
+          if (!relTarget.startsWith('notes/archived/') || !relTarget.endsWith('.md') || /\/(?:README|AGENTS)\.md$/.test(relTarget)) continue;
           const key = `${rel}\u0000${relTarget}`;
           observed.set(key, (observed.get(key) ?? 0) + 1);
         }

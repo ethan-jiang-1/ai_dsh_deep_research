@@ -1,6 +1,6 @@
 # BUG-010：回归经导入模块启动子进程，layering 静态守卫未检出
 
-> 严重级别：P2｜发现：2026-10-05｜状态：活跃 — 已修复 2026-10-05：原生解码与执行路径零子进程；[Note](../../../notes/implemented/2026-10-05-project-navigability.md)
+> 严重级别：P2｜发现：2026-10-05｜状态：活跃 — 已修复 2026-10-05：原生解码与执行路径零子进程；[Note](../../../notes/implemented/process/2026-10-05-project-navigability.md)
 
 ## 症状
 
@@ -28,7 +28,7 @@
 
 ## 修复关联
 
-[目录与入口治理 Note](../../../notes/implemented/2026-10-05-project-navigability.md)。
+[目录与入口治理 Note](../../../notes/implemented/process/2026-10-05-project-navigability.md)。
 候选先把不可读回归改为不存在的 `.jsonl` 样本，保留不可读断言；再以反证验证执行路径守卫。
 解压适配的真实行为由独立运行证据覆盖。
 

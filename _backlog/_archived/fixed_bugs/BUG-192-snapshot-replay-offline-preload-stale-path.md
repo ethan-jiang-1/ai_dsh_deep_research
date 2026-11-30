@@ -6,7 +6,7 @@ opened: 2026-11-15
 
 # BUG-192：snapshot-replay 的离线预载仍指搬家前路径——A 层离线闸没装上，required CI job 会红
 
-> 严重级别：P1 ｜ 发现：2026-11-15 ｜ 状态：已修 — 离线预载改 `scripts/lib/harness/` + boot 前缺失 exit 2；分段路径静态守卫（去向：implemented — [批 E Note](../../../notes/implemented/2026-11-15-move-side-effect-guards.md)，审查：agent — 前置红证 + 静态守卫红绿）（2026-11-16）
+> 严重级别：P1 ｜ 发现：2026-11-15 ｜ 状态：已修 — 离线预载改 `scripts/lib/harness/` + boot 前缺失 exit 2；分段路径静态守卫（去向：implemented — [批 E Note](../../../notes/implemented/bug-fix/2026-11-15-move-side-effect-guards.md)，审查：agent — 前置红证 + 静态守卫红绿）（2026-11-16）
 >
 > 位置：[scripts/smoke/snapshot-replay.entry.mjs](../../../scripts/smoke/snapshot-replay.entry.mjs) 第 78 行
 > （`OFFLINE_PRELOAD`）、第 221 行（注入 dsh 子进程的 `NODE_OPTIONS`）；
@@ -85,7 +85,7 @@ ls scripts/lib/harness/replay-network-offline.cjs   # 真件在此
 
 ## 修复关联
 
-去向：implemented — [批 E 搬家副作用 Note](../../../notes/implemented/2026-11-15-move-side-effect-guards.md)。
+去向：implemented — [批 E 搬家副作用 Note](../../../notes/implemented/bug-fix/2026-11-15-move-side-effect-guards.md)。
 修复已进树；本卡同变更归档。守卫 = `tests/checks/smoke-child-paths.test.mjs`（AST 扫
 `join(ROOT, …)` 全字面量路径）；运行前置 = 入口 boot 前 `existsSync(OFFLINE_PRELOAD)`，缺席
 exit 2 并点名常量。

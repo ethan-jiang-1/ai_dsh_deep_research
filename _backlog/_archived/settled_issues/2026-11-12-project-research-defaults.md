@@ -7,7 +7,7 @@ opened: 2026-11-12
 
 > 立卡：2026-11-12 ｜ 状态：已结 ｜ 类型：Feature ｜ 结论倾向：现在做 ｜ 可关闭：是
 > 结论：项目研究默认 = workspace 文件 + `/research-defaults` host command + `research:defaults` 活注入 + composer 状态按钮/配置页签面板；TDD/L0–L2/L4-lite/client-load + 常驻 `defaults-probe`（真模型 HITL1）见 Note；snapshot B 已由 BUG-080 重录（Team Lead/headers baseline，ALL PASS）。
-> 去向：implemented — [Note](../../../notes/implemented/2026-11-12-project-research-defaults.md)；[D50](../../../docs/decisions.md#d50)；卡归档。
+> 去向：implemented — [Note](../../../notes/implemented/feature/2026-11-12-project-research-defaults.md)；[D50](../../../docs/decisions.md#d50)；卡归档。
 > 授权：用户 2026-11-12 选定视觉形状并点名「把 issue 写出来」，随后授权落地；本卡已按卡交付并归档。
 > 审查：机械门禁全跑；语义自审按 `reviewing-a-delivery` 走查；业务验收 = 用户 2026-11-12 批准视觉形状并授权落地。
 > 视觉稿：[主界面](../research/startup-preferences/ux/2026-11-12-project-defaults-main.svg) · [状态板](../research/startup-preferences/ux/2026-11-12-project-defaults-states.svg)（PNG 同目录）；完整设计 = [落地蓝图](../research/startup-preferences/2026-11-12-project-defaults-design.md)。

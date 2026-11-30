@@ -6,7 +6,7 @@ opened: 2026-11-27
 
 # BUG-439：ResearchHeaderPill HoverCard 在浅色主题下渲染为深灰黑底暗字，摘要对比度严重不足
 
-> 严重级别：P1 ｜ 发现：2026-11-27 ｜ 状态：已修 — 结论：HoverCard 显式传 inline 使用主题随动 .media 表面（浅色模式亮底深字），消除黑底暗字；去向：implemented — [2026-11-27-cockpit-ux-ui-audit-fixes](../../../notes/implemented/2026-11-27-cockpit-ux-ui-audit-fixes.md)
+> 严重级别：P1 ｜ 发现：2026-11-27 ｜ 状态：已修 — 结论：HoverCard 显式传 inline 使用主题随动 .media 表面（浅色模式亮底深字），消除黑底暗字；去向：implemented — [2026-11-27-cockpit-ux-ui-audit-fixes](../../../notes/implemented/bug-fix/2026-11-27-cockpit-ux-ui-audit-fixes.md)
 
 ## 症状
 

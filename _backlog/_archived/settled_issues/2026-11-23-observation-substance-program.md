@@ -6,10 +6,10 @@ opened: 2026-11-23
 # 观察面内容实质与英文文案修复程序：BUG-377…384 的次序、流程与系统修法
 
 > 立卡：2026-11-23 ｜ 状态：已结 ｜ 类型：Task ｜ 结论倾向：现在做 ｜ 可关闭：是
-> 结论：八卡已修归档（377–384）；批 Note = [2026-11-23-observation-substance](../../../notes/implemented/2026-11-23-observation-substance.md)。
-> 去向：implemented — [2026-11-23-observation-substance](../../../notes/implemented/2026-11-23-observation-substance.md)
+> 结论：八卡已修归档（377–384）；批 Note = [2026-11-23-observation-substance](../../../notes/implemented/bug-fix/2026-11-23-observation-substance.md)。
+> 去向：implemented — [2026-11-23-observation-substance](../../../notes/implemented/bug-fix/2026-11-23-observation-substance.md)
 > 对象：8 张活跃 P2 卡（377–384），全部有真浏览器 verdict；现场 = `runtime/e2e/*verdict.json` + `*.png`（gitignored）。
-> 上一批 = [观察面残余 Note](../../../notes/implemented/2026-11-23-observation-residuals.md) · [程序卡](../settled_issues/2026-11-23-observation-residuals-program.md)；
+> 上一批 = [观察面残余 Note](../../../notes/implemented/bug-fix/2026-11-23-observation-residuals.md) · [程序卡](../settled_issues/2026-11-23-observation-residuals-program.md)；
 > 本批是同一观察面的**第五批**（351–355、356–360、361–368、369–376 之后），第一次把「非空」与「有实质内容」分开。
 > 方法 = [bug-to-fix §2 批模式](../../methods/bug-to-fix.md)；状态机 = [bugs/README](../../bugs/README.md)；证据主人 = [guides/60](../../../docs/guides/60-dev-loop.md)。
 
@@ -203,7 +203,7 @@ opened: 2026-11-23
 ### P4 收口（0.5 会话）
 
 - `pnpm verify/test/typecheck/build` 全绿；四入口全绿；
-- 批 Note `notes/implemented/2026-11-23-observation-substance.md`；八卡 `fix-evidence`/边界证据 + 归档；
+- 批 Note `notes/implemented/bug-fix/2026-11-23-observation-substance.md`；八卡 `fix-evidence`/边界证据 + 归档；
 - 程序卡 `已结`；bugs/issues README、triggers、design/40、guides/60、evaluation、checks README 同变更。
 
 ## 5. 流程保障
@@ -266,7 +266,7 @@ opened: 2026-11-23
 
 - `pnpm verify/test/typecheck/build` 全绿；`export-dist` 后 verify 绿。
 - 五入口：`cockpit-truth` 24/24、`cockpit-artifact-truth` 31/31、`cockpit-truth-residuals` 28/28、`cockpit-truth-substance` 19/19、`cockpit-locale` 3/3；content 修复前 9/24，locale 变异 1/3。
-- 八卡已修归档；批 Note = `notes/implemented/2026-11-23-observation-substance.md`；本卡 `已结`；README/triggers/docs 同变更。
+- 八卡已修归档；批 Note = `notes/implemented/bug-fix/2026-11-23-observation-substance.md`；本卡 `已结`；README/triggers/docs 同变更。
 - 379 的 subagent 顶栏计数 vendor-owned，只在卡内记边界 + trigger；380 用短标签，不改 vendor。
 
 ## 执行入口（goal 用）

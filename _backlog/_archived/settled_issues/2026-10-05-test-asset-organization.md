@@ -1,6 +1,6 @@
 # 推敲：测试资产的组织——档位、验收面与传统金字塔词汇的桥
 
-> 状态：已毕业｜毕业门判断 = 该做（候选 A+：A + 成本一句 + 负知识）｜去向 = [毕业 Note](../../../notes/archived/2026-10-05-test-asset-organization.md)（2026-10-05 用户点名 ongoing goal，当日交付）
+> 状态：已毕业｜毕业门判断 = 该做（候选 A+：A + 成本一句 + 负知识）｜去向 = [毕业 Note](../../../notes/archived/testing/2026-10-05-test-asset-organization.md)（2026-10-05 用户点名 ongoing goal，当日交付）
 
 ## 背景 / 触发
 
@@ -14,7 +14,7 @@
 - 回归文件 19 个：纯函数型 4 个（消费 `scripts/lib` 谓词与折算）+ 契约型其余——glob 层无差别对待（keyless 秒级、同一条 `pnpm test`）；
 - 传统词汇对照词典已拟（见候选 A 表，未落盘——本卡即其持有处）；
 - 姊妹仓 `ai_dsh_assitant` 有 `docs/testing.md`（prove-it-red 政策 owner）与 `pre-push-evidence` 技能（改动面 → 最小可信证据的选择 owner）——与本仓任务型路由表同职能异载体，未细读；
-- 反对方向的在案教训：清单必腐（count-free 门禁的存在理由同源）、一词一义（第二套阶段词 = 噪声）、目录窄迁三条件刚判"不迁"（[项目可驾驭性 Phase 1 Note](../../../notes/implemented/2026-10-05-project-navigability-phase1.md)）。
+- 反对方向的在案教训：清单必腐（count-free 门禁的存在理由同源）、一词一义（第二套阶段词 = 噪声）、目录窄迁三条件刚判"不迁"（[项目可驾驭性 Phase 1 Note](../../../notes/implemented/process/2026-10-05-project-navigability-phase1.md)）。
 
 ### 未决点
 

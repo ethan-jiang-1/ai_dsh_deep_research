@@ -6,7 +6,7 @@ opened: 2026-11-17
 
 # BUG-214：成本基线停在「108 个注入案例 / 86s」——实际 CASES=142，count-free 词表不含「案例」
 
-> 严重级别：P2 ｜ 发现：2026-11-17 ｜ 状态：已修（用户 2026-11-17 放行文档与词表触面；计数指正本 + 词表扩容） — 结论：计数名词表扩容（案例），活文档计数改指 CASES 正本，108/248s/86s 清零；去向：implemented — [批 Note](../../../notes/implemented/2026-11-17-namespace-move-residual-fixes.md)；审查：agent — 红证回放 + 全量 verify/test（2026-11-17）
+> 严重级别：P2 ｜ 发现：2026-11-17 ｜ 状态：已修（用户 2026-11-17 放行文档与词表触面；计数指正本 + 词表扩容） — 结论：计数名词表扩容（案例），活文档计数改指 CASES 正本，108/248s/86s 清零；去向：implemented — [批 Note](../../../notes/implemented/bug-fix/2026-11-17-namespace-move-residual-fixes.md)；审查：agent — 红证回放 + 全量 verify/test（2026-11-17）
 >
 > 位置：[docs/guides/67-test-strategy.md](../../../docs/guides/67-test-strategy.md) 的成本节；
 > 同数在 [_backlog/methods/class-level-guards.md](../../methods/class-level-guards.md) 与同页 `:814`；

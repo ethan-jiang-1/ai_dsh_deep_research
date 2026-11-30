@@ -6,7 +6,7 @@ opened: 2026-11-27
 
 # BUG-446：研究工作台 RunsView / LensesView 搜索框未撑满容器，停在 ~198px 固有宽度导致 placeholder 被截断
 
-> 严重级别：P1 ｜ 发现：2026-11-27 ｜ 状态：已修 — 结论：hub.module.css 新增 .searchInput { width: 100%; box-sizing: border-box } 并挂载到 RunsView / LensesView；去向：implemented — [2026-11-27-cockpit-ux-ui-audit-fixes](../../../notes/implemented/2026-11-27-cockpit-ux-ui-audit-fixes.md)
+> 严重级别：P1 ｜ 发现：2026-11-27 ｜ 状态：已修 — 结论：hub.module.css 新增 .searchInput { width: 100%; box-sizing: border-box } 并挂载到 RunsView / LensesView；去向：implemented — [2026-11-27-cockpit-ux-ui-audit-fixes](../../../notes/implemented/bug-fix/2026-11-27-cockpit-ux-ui-audit-fixes.md)
 
 ## 症状
 

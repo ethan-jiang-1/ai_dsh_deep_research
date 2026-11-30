@@ -52,7 +52,7 @@ node checks/run-gates/protocol-audit.mjs research-workspace/drt_huawei-ascend-dd
 
 ## 修复关联
 
-去向：implemented — [2026-11-28-fetch-fallback-timeout-and-protocol-sections](../../../notes/implemented/2026-11-28-fetch-fallback-timeout-and-protocol-sections.md)
+去向：implemented — [2026-11-28-fetch-fallback-timeout-and-protocol-sections](../../../notes/implemented/bug-fix/2026-11-28-fetch-fallback-timeout-and-protocol-sections.md)
 审查：agent（2026-11-28）
 
 ## 修复落地（2026-11-28）

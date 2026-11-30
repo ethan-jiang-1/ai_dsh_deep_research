@@ -7,7 +7,7 @@ opened: 2026-10-25
 
 > 立卡：2026-10-25 ｜ 状态：已结（2026-10-25） ｜ 类型：Feature ｜ 结论倾向：现在做——A 已落地；残余见卡 ｜ 可关闭：是
 
-**关闭结论（2026-10-25）：** `workspace/seed.json` + `--check/--upgrade/--force` + 方法库保护 + `.dsh-research-seed.json` 落地；残余真实 pack 版本 bump 与 Linux 见卡。 去向：implemented — [运行形态合同 Note](../../../notes/implemented/2026-10-25-run-form-contract.md)。
+**关闭结论（2026-10-25）：** `workspace/seed.json` + `--check/--upgrade/--force` + 方法库保护 + `.dsh-research-seed.json` 落地；残余真实 pack 版本 bump 与 Linux 见卡。 去向：implemented — [运行形态合同 Note](../../../notes/implemented/architecture/2026-10-25-run-form-contract.md)。
 
 **问题与期望结果：** 研究工作区里的 `AGENTS.md`、`NODES.md`、`question-patterns.md` 与 `templates/run/` 既是研究纪律的载体，也是 agent 行为的一部分；它们由 pack 的 `workspace/` 种子铺到用户工作区，但之后不再随插件升级。`method-library.md` 则是明确的用户数据，却在 `scaffold --force` 下会被空架子覆盖。期望明确“哪些是插件行为、哪些是用户数据、升级时谁变”，并给出一条不丢用户编辑的升级路径。
 

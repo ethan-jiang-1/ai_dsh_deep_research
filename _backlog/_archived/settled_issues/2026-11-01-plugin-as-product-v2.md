@@ -6,7 +6,7 @@ opened: 2026-11-01
 # 推敲：插件即产品 v2——产品 profile、启动期工作区、内容/产物分家
 
 > 状态：已结｜结论倾向：现在做｜可关闭：是
-> 去向：implemented — [插件即产品 v2 Note](../../../notes/implemented/2026-11-01-plugin-as-product-v2.md)；业务验收：用户（2026-11-02 指示推进并归档；真机首启由 `product-boot-smoke` 覆盖）。
+> 去向：implemented — [插件即产品 v2 Note](../../../notes/implemented/architecture/2026-11-01-plugin-as-product-v2.md)；业务验收：用户（2026-11-02 指示推进并归档；真机首启由 `product-boot-smoke` 覆盖）。
 > 残余：默认 Plugins 页装包依赖公网 npm（[生命周期卡](2026-11-01-plugin-lifecycle-conformance.md) AC1）；像素层手感后续反馈。
 
 **问题与期望结果：** D38/D39 把产品做成了"装进用户已有 `web` profile 的 bundle + 一条前置 scaffold + 一个 env"。用户期望的是：插件有自己的启动 profile；启动时知道或询问用户工作区；插件内容全部留在包内；只有 run bundle 等产物落在用户工作区。完成 = 用 DSH 自身的安装/启动命令进入产品，原生 `dsh --profile deep-research` 即可；空工作区里没有产品内容文件；文档（根 README、pack README、`_dist/安装手册.md`、guides）同一叙事。

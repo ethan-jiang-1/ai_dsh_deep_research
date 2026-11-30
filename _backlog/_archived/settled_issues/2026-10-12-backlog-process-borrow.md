@@ -7,10 +7,10 @@ opened: 2026-10-12
 
 > 立卡：2026-10-12 ｜ 状态：已结（2026-10-12）｜ 类型：Task ｜ 结论倾向：现在做 ｜ 可关闭：是
 
-**关闭结论（2026-10-12）**：全套一轮落地。借鉴源 = `ai_dsh_loop_advisor/_backlog/`（钉版 `b43be87`，登记 = [00-index §外部研究材料](../../../docs/00-index.md)）。三项用户裁定：① 全套一轮落地（含门禁收紧，acceptance-presence 新族缓）；② 借「修复就绪 = P1/P2 修理型修复自授权」（P0 或修复触及入口链、门禁与验收合同、文档合同、pack 公共行为、已记录决定 → `等人拍板`）；③ 借「结论倾向」闭集头（未定/现在做/以后做/不做/并入已有）。落点：[入口手册](../../README.md)（两张票/缺陷通道/生命周期法则）、[issues](../../issues/README.md)（翻转表+结论倾向）、[bugs](../../bugs/README.md)（frontmatter 模板/修复判据/翻转表）、门牌 [AGENTS.md](../../AGENTS.md)、门禁 [backlog-liveness](../../../scripts/lib/backlog-liveness.mjs)（枚举+镜像互查+倾向头，反证 = gates-smoke 注入案例 + 仓内红→绿实录）；决定登记 = [D24](../../../docs/00-index.md)；三态表（照搬/适配/不借）= [借鉴 Note](../../../notes/implemented/2026-10-12-backlog-process-borrow.md)。
+**关闭结论（2026-10-12）**：全套一轮落地。借鉴源 = `ai_dsh_loop_advisor/_backlog/`（钉版 `b43be87`，登记 = [00-index §外部研究材料](../../../docs/00-index.md)）。三项用户裁定：① 全套一轮落地（含门禁收紧，acceptance-presence 新族缓）；② 借「修复就绪 = P1/P2 修理型修复自授权」（P0 或修复触及入口链、门禁与验收合同、文档合同、pack 公共行为、已记录决定 → `等人拍板`）；③ 借「结论倾向」闭集头（未定/现在做/以后做/不做/并入已有）。落点：[入口手册](../../README.md)（两张票/缺陷通道/生命周期法则）、[issues](../../issues/README.md)（翻转表+结论倾向）、[bugs](../../bugs/README.md)（frontmatter 模板/修复判据/翻转表）、门牌 [AGENTS.md](../../AGENTS.md)、门禁 [backlog-liveness](../../../scripts/lib/backlog-liveness.mjs)（枚举+镜像互查+倾向头，反证 = gates-smoke 注入案例 + 仓内红→绿实录）；决定登记 = [D24](../../../docs/00-index.md)；三态表（照搬/适配/不借）= [借鉴 Note](../../../notes/implemented/process/2026-10-12-backlog-process-borrow.md)。
 
 **问题与期望结果：** loop_advisor 仓把自家 backlog 制度显性化（入口票、缺陷修复流程、状态生命周期、agent 门面、门禁收紧），owner 已批准并落地。本仓 `_backlog` 结构同源但多项制度「在做未成文」——借该轮成果把本仓 `_backlog` 的内容调对：入口票一处成文、缺陷修复通道写明谁授权走哪条、双轨状态生命周期成法、规则经子树 AGENTS.md 自动注入到落进本区的 agent。
-**当前情况：** 全部落地；`pnpm verify` / `pnpm test` / `gates-smoke` 全绿（实录 = [借鉴 Note](../../../notes/implemented/2026-10-12-backlog-process-borrow.md)）。
+**当前情况：** 全部落地；`pnpm verify` / `pnpm test` / `gates-smoke` 全绿（实录 = [借鉴 Note](../../../notes/implemented/process/2026-10-12-backlog-process-borrow.md)）。
 **未决问题：** 无。acceptance-presence 检查族（修复就绪缺 `## 修复判据` 不红）按裁定 under-pressure 缓落地，重提条件 = 首张缺验收卡漏过门禁。
 **下一步：** 无（卡按关闭律当轮归档）。
 
@@ -50,4 +50,4 @@ opened: 2026-10-12
 
 ## 关闭条件
 
-按入口关闭表「有结论」：判断落地 + 同轮全部落点交付 + 用户三项裁定在案（本页「方案与取舍」）——同次变更归档；去向 = [借鉴 Note](../../../notes/implemented/2026-10-12-backlog-process-borrow.md) + [D24](../../../docs/00-index.md)。
+按入口关闭表「有结论」：判断落地 + 同轮全部落点交付 + 用户三项裁定在案（本页「方案与取舍」）——同次变更归档；去向 = [借鉴 Note](../../../notes/implemented/process/2026-10-12-backlog-process-borrow.md) + [D24](../../../docs/00-index.md)。

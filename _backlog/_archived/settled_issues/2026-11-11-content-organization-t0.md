@@ -6,7 +6,7 @@ opened: 2026-11-11
 # 推敲：内容组织的 T0 缝——manual 渐进披露与 generic 下放
 
 > 立卡：2026-11-11 ｜ 状态：已结 ｜ 类型：Task ｜ 结论倾向：现在做 ｜ 可关闭：是
-> 去向：implemented — [Note](../../../notes/implemented/2026-11-11-content-organization-t0.md)（T0/generic 缝、首刀证据与后续 trigger）。
+> 去向：implemented — [Note](../../../notes/implemented/architecture/2026-11-11-content-organization-t0.md)（T0/generic 缝、首刀证据与后续 trigger）。
 >
 > **研究依据**：[presets/content 测试与内容组织题名页](../research/presets-content-test-coverage/README.md) → [参照仓阅读](../research/presets-content-test-coverage/2026-11-11-reference-reading.md) + [本仓实验](../research/presets-content-test-coverage/2026-11-11-our-experiment.md)
 > **组织约定**：[design/70 内容组织](../../../docs/design/70-content-organization.md)（四槽三层、按寿命分家、T0/generic 缝、生长协议与 trigger）
@@ -104,10 +104,10 @@ opened: 2026-11-11
 - **snapshot B**：旧回放 ALL PASS，但回放的是旧录制对，**不捕获**本次 manual 变更；重录窗口未开，
   已在 Note 记为残余风险，不冒充新手册组装证据。
 - 红证 4 组（generic 孤儿 / 删 T0 指针 / T0 复制 generic H1 / T0 超 10,000）全部先红后绿。
-- **Note**：[2026-11-11-content-organization-t0](../../../notes/implemented/2026-11-11-content-organization-t0.md)
+- **Note**：[2026-11-11-content-organization-t0](../../../notes/implemented/architecture/2026-11-11-content-organization-t0.md)
 
 ## 关闭条件
 
 - 上述验收 1–5 满足，用户确认首刀行为可接受；
-- 同变更写 `notes/implemented/2026-11-11-content-organization-t0.md`（首刀读数、证据、下一刀 trigger），`可关闭：是` 并归档；
+- 同变更写 `notes/implemented/architecture/2026-11-11-content-organization-t0.md`（首刀读数、证据、下一刀 trigger），`可关闭：是` 并归档；
 - 若 L1/snapshot 证据不过或用户不接受 T0 摘要，回退首刀、回 `推敲中`，不以“目录已建”关闭。

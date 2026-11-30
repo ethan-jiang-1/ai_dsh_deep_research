@@ -1,7 +1,7 @@
 # Git 入库边界与跨环境纪律
 
 > **读法**：本页拥有“什么内容该进 git、什么不该进、跨环境怎么不互相污染”的三问判据；新增文件、调整 `.gitignore` 或标记 tracked 生成物前先按本页分类。
-> 决定理由与输掉的方案 = [git-boundary-policy Note](../../notes/implemented/2026-10-25-git-boundary-policy.md)。
+> 决定理由与输掉的方案 = [git-boundary-policy Note](../../notes/implemented/process/2026-10-25-git-boundary-policy.md)。
 
 ## 一个前提：用户装的东西 ≠ 贡献者 clone 的东西
 

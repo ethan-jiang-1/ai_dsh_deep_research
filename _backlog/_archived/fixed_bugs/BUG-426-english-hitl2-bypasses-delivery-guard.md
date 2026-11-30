@@ -6,7 +6,7 @@ opened: 2026-11-24
 
 # BUG-426：英文 HITL2 卡识别不出，交付代答闸对英文交付卡整体失效（默认档可把「定稿」投给未过审报告）
 
-> 严重级别：P2 ｜ 发现：2026-11-24 ｜ 状态：已修 — 结论：交付卡识别走 askKindOf（结构化 id 优先 + 英文兜底）；代答闸在英文面同样自拒；去向：implemented — 批 Note [2026-11-24-single-source-receipt-signature-topics](../../../notes/implemented/2026-11-24-single-source-receipt-signature-topics.md)；审查：agent — 机械门禁（lint / typecheck / spec / checks / verify）+ 定向回归；修复落地记录见下。
+> 严重级别：P2 ｜ 发现：2026-11-24 ｜ 状态：已修 — 结论：交付卡识别走 askKindOf（结构化 id 优先 + 英文兜底）；代答闸在英文面同样自拒；去向：implemented — 批 Note [2026-11-24-single-source-receipt-signature-topics](../../../notes/implemented/bug-fix/2026-11-24-single-source-receipt-signature-topics.md)；审查：agent — 机械门禁（lint / typecheck / spec / checks / verify）+ 定向回归；修复落地记录见下。
 
 ## 症状
 

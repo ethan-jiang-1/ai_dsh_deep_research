@@ -70,7 +70,7 @@ test('模板 phase 注释 = RUN_PHASES 闭集；schema 与 created 可被解析�
 })
 
 test('RFC 现在时描述见证绑定与回执校验（docs = 当前合同）', () => {
-  const rfc = read('notes/implemented/2026-10-23-run-bundle-charter.md')
+  const rfc = read('notes/implemented/architecture/2026-10-23-run-bundle-charter.md')
   assert.ok(rfc.includes('见证必须归属本 run'), 'RFC 缺见证绑定句')
   assert.match(rfc, /delivered\.json.*sha256|sha256.*delivered\.json/s, 'RFC 缺回执哈希校验句')
 })

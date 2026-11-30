@@ -6,7 +6,7 @@ opened: 2026-11-11
 # 推敲：presets/content 测试资产的覆盖收口——模板清单、模板契约、类型 fixture
 
 > 立卡：2026-11-11 ｜ 状态：已结 ｜ 类型：Task ｜ 结论倾向：现在做 ｜ 可关闭：是
-> 去向：implemented — [Note](../../../notes/implemented/2026-11-11-test-asset-coverage.md)（模板 schema 集、解析键、具名非 quick 类型；keyless 测试资产调整，未改 pack 行为）。
+> 去向：implemented — [Note](../../../notes/implemented/testing/2026-11-11-test-asset-coverage.md)（模板 schema 集、解析键、具名非 quick 类型；keyless 测试资产调整，未改 pack 行为）。
 >
 > **研究依据**：[presets/content 测试与内容组织题名页](../research/presets-content-test-coverage/README.md) → [参照仓阅读](../research/presets-content-test-coverage/2026-11-11-reference-reading.md) + [本仓实验](../research/presets-content-test-coverage/2026-11-11-our-experiment.md)
 > **组织约定**：[design/70 内容组织](../../../docs/design/70-content-organization.md)
@@ -97,10 +97,10 @@ opened: 2026-11-11
 - **验证**：`pnpm test` 1127/1127；`pnpm verify` 全绿；红证 4 组（新增 orphan 模板 / findings 删 gap /
   leads 删状态 / 类型测试改 quick_factual）全部先红后绿。
 - **未跑**：L1/L2/L4 不属本卡判据面（纯 keyless 测试资产，无模型可见或安装面改动）。
-- **Note**：[2026-11-11-test-asset-coverage](../../../notes/implemented/2026-11-11-test-asset-coverage.md)
+- **Note**：[2026-11-11-test-asset-coverage](../../../notes/implemented/testing/2026-11-11-test-asset-coverage.md)
 
 ## 关闭条件
 
 - 上述 1–4 满足，用户对“窄契约/不做项”无异议；
-- 同变更写 `notes/implemented/2026-11-11-test-asset-coverage.md`（清单改造、模板契约取舍、fixture 取舍、红证），`可关闭：是` 并归档；
+- 同变更写 `notes/implemented/testing/2026-11-11-test-asset-coverage.md`（清单改造、模板契约取舍、fixture 取舍、红证），`可关闭：是` 并归档；
 - 任一项判不做时，trigger 落 `_backlog/triggers.md`，不以“测试已绿”关闭。

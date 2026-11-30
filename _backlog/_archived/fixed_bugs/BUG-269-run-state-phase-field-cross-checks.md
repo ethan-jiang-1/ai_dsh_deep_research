@@ -9,7 +9,7 @@ opened: 2026-11-18
 > 严重级别：P2 ｜ 发现：2026-11-18 ｜ 状态：已修（2026-11-18）
 >
 > 结论：run.md phase×next/delivered/parked 矩阵
-> 去向：implemented — [批 Note](../../../notes/implemented/2026-11-18-low-confidence-20.md)
+> 去向：implemented — [批 Note](../../../notes/implemented/bug-fix/2026-11-18-low-confidence-20.md)
 > 审查：agent — 红证回放 + 全量 verify/test/pack.e2e
 >
 > 位置：`checks/lib/gates/schema-scan-core.mjs:244–253`（`next` 只正则非空；`delivered` 只在 accepted

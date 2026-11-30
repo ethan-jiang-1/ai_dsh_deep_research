@@ -6,7 +6,7 @@ opened: 2026-11-15
 # 推敲：测试子目录按「消费者接口」分层（测试 ↔ 源码对应）
 
 > 立卡：2026-11-15 ｜ 状态：已结 ｜ 类型：Task ｜ 结论倾向：现在做 ｜ 可关闭：是
-> 去向：implemented（`notes/implemented/2026-11-15-test-source-mirror.md`）
+> 去向：implemented（`notes/implemented/testing/2026-11-15-test-source-mirror.md`）
 >
 > **一句话**：把 `tests/` 内部的子目录从「平铺 + 文件名约定」改成「镜像消费者接口」——研发面镜像
 > 命令家族（`run-gates`/`run-ops`/`dev`/`smoke`/`verify`/`probes` + 显式 `shared`），产品面镜像 DSH
@@ -108,5 +108,5 @@ Step 0（使能）→ Step 1（cockpit 试点）→ Step 2（scripts/lib + tests
   README/AGENTS/evaluation/triggers 同步。
 - Step 1 `787e5914`：`tests/cockpit` 切 `client/` + `lib/`。
 - 验收：8 条验收标准逐条满足；`pnpm verify` / `pnpm test` 全绿；红证与迁移量见
-  [Note](../../../notes/implemented/2026-11-15-test-source-mirror.md)。
+  [Note](../../../notes/implemented/testing/2026-11-15-test-source-mirror.md)。
 - 审查：机械门禁全绿；语义自审见 Note「输掉的方案 / 残余风险」。

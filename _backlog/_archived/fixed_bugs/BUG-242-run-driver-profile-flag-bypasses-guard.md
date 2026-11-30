@@ -6,7 +6,7 @@ opened: 2026-11-18
 
 # BUG-242：run-driver 的非默认 profile 守卫只看 env/default，不看 `--profile` 参数——直起旧 profile 仍可绕过
 
-> 严重级别：P2 ｜ 发现：2026-11-18 ｜ 状态：已修（2026-11-18）— 结论：run-driver 守卫判本次实际 profile（DEFAULT_PROFILE ∪ --profile）；共享 decision + keyless；去向：implemented — [批 Note](../../../notes/implemented/2026-11-18-move-residuals-ii.md)；审查：agent — 红证回放 + 全量 verify/test/pack.e2e + 三干净室入口
+> 严重级别：P2 ｜ 发现：2026-11-18 ｜ 状态：已修（2026-11-18）— 结论：run-driver 守卫判本次实际 profile（DEFAULT_PROFILE ∪ --profile）；共享 decision + keyless；去向：implemented — [批 Note](../../../notes/implemented/bug-fix/2026-11-18-move-residuals-ii.md)；审查：agent — 红证回放 + 全量 verify/test/pack.e2e + 三干净室入口
 >
 > 位置：[tools/channel/run-driver.mjs](../../../tools/channel/run-driver.mjs) 第 211 行（`staleProfileMessage(DEFAULT_PROFILE)`）
 > 与第 270 行（`wantProfile = arg('--profile', DEFAULT_PROFILE)`）；判据 =

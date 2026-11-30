@@ -6,13 +6,13 @@ opened: 2026-11-10
 # 推敲：编排通道落地——workflow 只做同质 wave 执行器
 
 > 立卡：2026-11-10 ｜ 状态：已结 ｜ 类型：Task ｜ 结论倾向：现在做 ｜ 可关闭：是
-> 去向：implemented — [Note](../../../notes/implemented/2026-11-10-goal-hitl-alignment.md)；业务验收：用户
+> 去向：implemented — [Note](../../../notes/implemented/bug-fix/2026-11-10-goal-hitl-alignment.md)；业务验收：用户
 > 审查：自审 2026-11-10 — 机制锚点逐条核（vendor rc.5）；P1 真挂载绿/红复现并复原；P2–P4 标明源码级、live 待证；P5 实测；`pnpm verify` 全绿、`pnpm test` 1052/1052。goal 裁决另跑 keyless + L1 + snapshot + l4-lite（见 §2026-11-10 裁决与实施）。
 >
 > **2026-11-10 深挖后分工**：wave 执行切片已由 [wave-execution-lens-fanout](2026-11-10-wave-execution-lens-fanout.md)
 > 承接；该卡按新事实把挂点从 A（独立 `wave-runner`）改判 **B（analyst 承载）**，并把范围收窄为
 > deep-dive 的 `lens-fanout`。本卡的 goal `GOAL_TOOL_RESUME_PAUSED` 缺陷已按
-> [Note](../../../notes/implemented/2026-11-10-goal-hitl-alignment.md) 裁决并落地；channel-policy
+> [Note](../../../notes/implemented/bug-fix/2026-11-10-goal-hitl-alignment.md) 裁决并落地；channel-policy
 > 记录保留在本卡与研究材料中。
 
 **问题与期望结果：** 当前研究 run 是「Lead 会话 + Team 板 + 少量 subagent」，`workflow` 完全没挂，
@@ -63,7 +63,7 @@ workflow 的挂点、容量合同、HITL 授权方式与证据/失败合同，�
 
 **下一步：** 本卡已结。wave 执行 = [新卡](2026-11-10-wave-execution-lens-fanout.md)
 （B + `lens-fanout`，按 P0→P5 落地）；goal `GOAL_TOOL_RESUME_PAUSED` 缺陷 = 已裁决并落地
-（[Note](../../../notes/implemented/2026-11-10-goal-hitl-alignment.md)）。channel-policy 记录留在
+（[Note](../../../notes/implemented/bug-fix/2026-11-10-goal-hitl-alignment.md)）。channel-policy 记录留在
 本卡与研究材料，不再单独写 RFC。
 
 ## 已知与未决
@@ -126,13 +126,13 @@ snapshot lead persona 先红 → 重录 + source 更新 → 4 场景 ALL PASS（
 `l4-lite-smoke` 全角色 ALL PASS。**未跑**：真实 HITL2 run；模型是否遵守 `timeout:-1` 只有
 prompt 级证据，由 [新卡](2026-11-10-wave-execution-lens-fanout.md) P4 补。
 
-**去向**：[Note](../../../notes/implemented/2026-11-10-goal-hitl-alignment.md)。
+**去向**：[Note](../../../notes/implemented/bug-fix/2026-11-10-goal-hitl-alignment.md)。
 
 ## 验收标准
 
 > 以下为立项时的 RFC/通道政策验收标准，**已由 §2026-11-10 裁决与实施取代**，保留为历史；
 > 现行 wave 执行验收 = [新卡](2026-11-10-wave-execution-lens-fanout.md) A1–A12，
-> goal 裁决证据 = [Note](../../../notes/implemented/2026-11-10-goal-hitl-alignment.md)。
+> goal 裁决证据 = [Note](../../../notes/implemented/bug-fix/2026-11-10-goal-hitl-alignment.md)。
 
 本卡交付的是 **RFC + 探针证据**，不是实现。RFC 成立时，以下逐条可核：
 

@@ -6,7 +6,7 @@ opened: 2026-11-21
 # 缺陷积压修复程序：BUG-320…350 的账实对齐、合同收紧与流程保障（v2）
 
 > 立卡：2026-11-21 ｜ 状态：已结（2026-11-21）— 结论：20 张活跃卡中 19 张已修归档、1 张判为已由 313 修复迁暂停池（330）；批 Note = 2026-11-21-bug-stack-repair；可关闭：是
-> 去向：implemented — [批 Note](../../../notes/implemented/2026-11-21-bug-stack-repair.md)
+> 去向：implemented — [批 Note](../../../notes/implemented/bug-fix/2026-11-21-bug-stack-repair.md)
 > 对象：`_backlog/bugs/` 的积压缺陷。执行载体 = 后续 goal 按 §5 阶段推进；本卡是批索引 + 决定账 + 卡→用例映射。
 > **v2（2026-11-21）**：用户裁定——技术合同与排版由 agent 自定，不把 schema 选择推给用户；**不做旧产物兼容，
 > 长期正确优先**。v2 因此把 v1 的「双轨/兼容」改为「生产者收紧 + 一份正本三处投影」，取消「两场旧 bundle

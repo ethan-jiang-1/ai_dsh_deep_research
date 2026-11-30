@@ -268,7 +268,7 @@ L2 安装（`release.entry` 等）、L3 方法论完整性（映射表 + 契约�
 ### 3.3 已经吸收的 DSH 纪律
 
 本仓不是从零开始。`docs/discipline-map.md` 源 2 与源 10 已把 DSH 测试教义逐条对表；
-`notes/implemented/2026-10-04-test-strategy-adoption.md` 记录了 2026-10-04 的 11 篇 digest
+`notes/implemented/testing/2026-10-04-test-strategy-adoption.md` 记录了 2026-10-04 的 11 篇 digest
 吸收。已经落地的包括：
 
 - 档位与 with-key 分层、verify the world、真入口路径、mock 只放边界；

@@ -95,7 +95,7 @@ opened: 2026-11-18
 ## 收口（2026-11-19）
 
 20 张卡全部 已修 并归档；批 Note =
-[2026-11-18-low-confidence-30](../../../notes/implemented/2026-11-18-low-confidence-30.md)。
+[2026-11-18-low-confidence-30](../../../notes/implemented/bug-fix/2026-11-18-low-confidence-30.md)。
 plan 字段/剩余工作/Wave/快照、library 缺库、MCP 身份、启动锁、覆盖 A/B、threshold 作用域、
 长度散文、动态端口、nightly cold-start、symlink 指纹、原子写全部落地。
 pnpm verify / pnpm test / pack.e2e 绿；红证回放见各卡 fix-evidence。

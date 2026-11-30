@@ -6,7 +6,7 @@ opened: 2026-11-01
 # 推敲：插件生命周期合规——让交付件真正走通 DSH 的打包/发布/安装/初始化/卸载
 
 > 立卡：2026-11-01 ｜ 状态：已结 ｜ 类型：Task ｜ 结论倾向：现在做 ｜ 可关闭：是
-> 去向：implemented — [插件生命周期合规 Note](../../../notes/implemented/2026-11-01-plugin-lifecycle-conformance.md)；业务验收：用户（2026-11-02 指示归档）。
+> 去向：implemented — [插件生命周期合规 Note](../../../notes/implemented/process/2026-11-01-plugin-lifecycle-conformance.md)；业务验收：用户（2026-11-02 指示归档）。
 > 残余：公网 npm 发布未执行（`npm view` 404；发布顺序 = [guides/64](../../../docs/guides/64-release-versioning.md)）；Plugins 页像素层截图未取（AC2 由 `readPluginMeta` 返回体满足）。
 
 **问题与期望结果：** 前一轮（D38–D40）把产品形态改回了"自有 `deep-research` profile + 一个 bundle"，
@@ -205,6 +205,6 @@ opened: 2026-11-01
 
 ## 去向
 
-`implemented` → [插件生命周期合规 Note](../../../notes/implemented/2026-11-01-plugin-lifecycle-conformance.md)；2026-11-02 按用户指示归档。
+`implemented` → [插件生命周期合规 Note](../../../notes/implemented/process/2026-11-01-plugin-lifecycle-conformance.md)；2026-11-02 按用户指示归档。
 
 **残余（不阻塞本卡结论）**：① 公网 npm 发布（账号/2FA；命令与顺序已在 guides/64）；② 业务验收（真机首启手感、Plugins/Discover 页观感）按用户 2026-11-02 指示随归档，后续反馈另开卡。

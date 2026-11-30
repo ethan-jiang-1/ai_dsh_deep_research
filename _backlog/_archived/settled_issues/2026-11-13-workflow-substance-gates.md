@@ -13,7 +13,7 @@ opened: 2026-11-13
 >
 > 结论：判据形状字段 + Note 同节 + 两道收口门（Note 早写、暂存区配对）+ 复发必答 + 判据测试负例 +
 > 金标准理由全部落地；D52 入台账，gates-smoke 108 案例全绿。
-> 去向：implemented — [Note](../../../notes/implemented/2026-11-13-workflow-substance-gates.md)
+> 去向：implemented — [Note](../../../notes/implemented/process/2026-11-13-workflow-substance-gates.md)
 > 授权：用户 2026-11-13 直派「真正执行它」；业务验收 = 本轮 diff 与 Note 待用户复核。
 > 审查：机械门禁全跑（verify/test/typecheck/gates-smoke + 新门一次性红录）；语义自审逐条对验收。
 

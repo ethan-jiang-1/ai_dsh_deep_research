@@ -6,7 +6,7 @@ opened: 2026-11-18
 
 # BUG-248：`test-owner-mirror` 只认 test 的直接 import——经 `-helpers` 间接依赖 owner 的 test 可藏在 shared
 
-> 严重级别：P2 ｜ 发现：2026-11-18 ｜ 状态：已修（2026-11-18）— 结论：owner = 直接 import ∪ 经本地 helper 递归；跨 owner 归 shared；探针红证；去向：implemented — [批 Note](../../../notes/implemented/2026-11-18-move-residuals-ii.md)；审查：agent — 红证回放 + 全量 verify/test/pack.e2e + 三干净室入口
+> 严重级别：P2 ｜ 发现：2026-11-18 ｜ 状态：已修（2026-11-18）— 结论：owner = 直接 import ∪ 经本地 helper 递归；跨 owner 归 shared；探针红证；去向：implemented — [批 Note](../../../notes/implemented/bug-fix/2026-11-18-move-residuals-ii.md)；审查：agent — 红证回放 + 全量 verify/test/pack.e2e + 三干净室入口
 >
 > 位置：[tests/checks/shared/test-owner-mirror.test.mjs](../../../tests/checks/shared/test-owner-mirror.test.mjs) 的
 > checks 车道循环（第 94–110 行：只 `parseKeylessImports` test 文件的直接 import）；

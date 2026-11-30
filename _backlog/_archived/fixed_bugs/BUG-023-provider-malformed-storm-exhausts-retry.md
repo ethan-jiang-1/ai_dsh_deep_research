@@ -12,7 +12,7 @@ opened: 2026-10-12
 
 [BUG-022](BUG-022-provider-stream-malformed-turn-kill.md) 的同签名畸形
 （`event precedes message_start` / `MALFORMED_RESPONSE`）在 2026-10-12 午后起呈**持续窗口**：
-bundle 层有界重试（`maxRetries: 5`，[Note](../../../notes/implemented/2026-10-11-provider-malformed-response-retry.md)）
+bundle 层有界重试（`maxRetries: 5`，[Note](../../../notes/implemented/bug-fix/2026-10-11-provider-malformed-response-retry.md)）
 在位且确实逐次尝试（`llm/retry` / `llm/retry-started` 事件在场），但窗口内**每次重试都畸形**——
 5 连尽 → `turn/end.reason = error`，回合死亡。用户侧体验 = 「This turn failed … MALFORMED_RESPONSE」，
 随后 steer/继续也被同一窗口吞掉。
@@ -41,7 +41,7 @@ TUN 态下 `http_proxy/https_proxy` 设给整个 DSH 进程，LLM 流被迫 ride
 **出口路径必死、直连必活**。
 
 - **实际修复** = `dev/boot-run.sh` 追加 `no_proxy=api.deepseek.com`（LLM 与 web_search API 直连，
-  web_fetch 照走出口）；决定理由与输掉的方案 = [LLM 流直连 Note](../../../notes/archived/2026-10-12-llm-stream-direct-no-proxy.md)；
+  web_fetch 照走出口）；决定理由与输掉的方案 = [LLM 流直连 Note](../../../notes/archived/bug-fix/2026-10-12-llm-stream-direct-no-proxy.md)；
 - 本卡的观察面恢复指引（判据①）仍有价值——直连路径再现时它就是恢复面；
 - 判据②（重试策略升级）**前提已变**：对"路径错"无效，只在**直连路径**再现同签名畸形时才重议（[triggers.md](../../triggers.md) 已改此行）。
 
@@ -56,7 +56,7 @@ TUN 态下 `http_proxy/https_proxy` 设给整个 DSH 进程，LLM 流被迫 ride
 ## 参考
 
 [BUG-022](BUG-022-provider-stream-malformed-turn-kill.md)（ suspended：本仓修不了的上游事件顺序违约）·
-[重试 Note](../../../notes/implemented/2026-10-11-provider-malformed-response-retry.md)（有界重试决策与"未运行项"）
+[重试 Note](../../../notes/implemented/bug-fix/2026-10-11-provider-malformed-response-retry.md)（有界重试决策与"未运行项"）
 
 ## 修复落地（2026-10-12，判据①）
 

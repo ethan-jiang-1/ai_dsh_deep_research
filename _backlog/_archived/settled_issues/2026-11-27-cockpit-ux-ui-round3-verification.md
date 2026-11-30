@@ -6,13 +6,13 @@ opened: 2026-11-27
 # 推敲：UX/UI 第三轮盲区核查计划（ef5aff1f 复验、全英文与热切语言、多工作区 Hub 路由、工具卡/Agent Team 与深边缘矩阵）
 
 > 立卡：2026-11-27 ｜ 状态：已结 ｜ 类型：Task ｜ 结论倾向：现在做 ｜ 可关闭：是
-> 去向：implemented — [2026-11-27-cockpit-ux-ui-round3-verification](../../../notes/implemented/2026-11-27-cockpit-ux-ui-round3-verification.md)（业务验收 owner = 用户；2026-11-27 确认三轮核查闭环，Note 与归档同变更落盘）
-> 前置依据：[2026-11-27-cockpit-ux-ui-deep-blindspots-verification](2026-11-27-cockpit-ux-ui-deep-blindspots-verification.md) · [2026-11-27-cockpit-ux-ui-blindspots-fixes](../../../notes/implemented/2026-11-27-cockpit-ux-ui-blindspots-fixes.md) · [40-research-cockpit](../../../docs/design/40-research-cockpit.md)
+> 去向：implemented — [2026-11-27-cockpit-ux-ui-round3-verification](../../../notes/implemented/testing/2026-11-27-cockpit-ux-ui-round3-verification.md)（业务验收 owner = 用户；2026-11-27 确认三轮核查闭环，Note 与归档同变更落盘）
+> 前置依据：[2026-11-27-cockpit-ux-ui-deep-blindspots-verification](2026-11-27-cockpit-ux-ui-deep-blindspots-verification.md) · [2026-11-27-cockpit-ux-ui-blindspots-fixes](../../../notes/implemented/bug-fix/2026-11-27-cockpit-ux-ui-blindspots-fixes.md) · [40-research-cockpit](../../../docs/design/40-research-cockpit.md)
 
 **问题与期望结果：** 前两轮核查已把主路径静态表面、Dark/480px 布局、方法库/配置基础深交互、`Final`/`Claims`/`Evidence`/`Graph` 主态与焦点保护里的 22 项真缺陷（`BUG-436…457` + `BUG-435`）全部打穿并已经在 `ef5aff1f` 修复归档。复盘历史执行面，仍有一大片**从未成体系真机过完的 UI/UX 盲区与 `ef5aff1f` 新引入边界**：
 
 1. **`ef5aff1f` 修复边界与活通道镜像实态**：
-   - `notes/implemented/2026-11-27-cockpit-ux-ui-blindspots-fixes.md` 明确记载，交付收尾时 `run-driver.mjs up --force-probe` 因在跑通道 `3083` 存在 host chunk 漂移而录得 `NOT-RUN`（`exit 2`），重启后完整活通道镜像状态尚未实机复验；
+   - `notes/implemented/bug-fix/2026-11-27-cockpit-ux-ui-blindspots-fixes.md` 明确记载，交付收尾时 `run-driver.mjs up --force-probe` 因在跑通道 `3083` 存在 host chunk 漂移而录得 `NOT-RUN`（`exit 2`），重启后完整活通道镜像状态尚未实机复验；
    - `FinalToc.tsx` 新正则对**含成对括号的 Markdown URL**（如 Wikipedia 条目链接）、引用块内 `> ## heading` 及跨 `reader`/`audit` 视图切换后的锚点行为尚未核实；
    - `DefaultsPanel` 新增的 `方法库 ›` 在 `ResearchConfigTab`、`ResearchHubPanel -> Lenses` 与**空工作区 / 无匹配会话**三种宿主里的跳转与提示一致性尚未核对；
    - `ResearchConfigTab` `switchMenuList` 在**超多条目（≥12 条）+ 720px 视口**下的滚动与遮挡、`MethodLibrary` 在**编辑同名已有条目（非另存覆盖）**时误报重名警告与否、`BUG-455/456` 的**英文文案**均未实跑。
@@ -39,7 +39,7 @@ opened: 2026-11-27
 本计划遵循前两轮同一纪律：**零重复只攻新盲区、以真实 DSH Web + Playwright 为准、遇到问题直接建 `BUG-458+` 卡、不顺手修代码也不放宽判据**。
 
 **当前情况：**
-- Stage 0–Stage 6 已全部执行完毕：基于真实 DSH Web + Playwright Chromium（隔离临时家目录与临时工作区）完成五批真机矩阵，**共检出并建卡 5 项新 UX/UI 缺陷（`BUG-458`…`BUG-462`）**，同步登记于 [_backlog/bugs/README.md](../../bugs/README.md) 活跃表，全量结果、截图/日志实证与 `NOT-RUN` 边界已落入下方执行记录，待用户拍板定夺后并入修复闭环与 `notes/implemented/2026-11-27-cockpit-ux-ui-round3-verification.md`。
+- Stage 0–Stage 6 已全部执行完毕：基于真实 DSH Web + Playwright Chromium（隔离临时家目录与临时工作区）完成五批真机矩阵，**共检出并建卡 5 项新 UX/UI 缺陷（`BUG-458`…`BUG-462`）**，同步登记于 [_backlog/bugs/README.md](../../bugs/README.md) 活跃表，全量结果、截图/日志实证与 `NOT-RUN` 边界已落入下方执行记录，待用户拍板定夺后并入修复闭环与 `notes/implemented/testing/2026-11-27-cockpit-ux-ui-round3-verification.md`。
 
 **未决问题：**
 1. 本轮如在真机通道复用录制会话夹具（而非手写简化 `.jsonl`）渲染 `MethodLibraryToolCard` / `ResearchToolCard` / `agent-team` `spawn_teammate` 投影，需确保仅注入孤立沙箱 `runtime/` 临时会话目录，绝不修改 `tests/fixtures/` 或仓库正本文件。
@@ -203,7 +203,7 @@ opened: 2026-11-27
 
 - Stage 0–Stage 6 全部执行完毕并输出结构化核查结果；
 - 所有发现的缺陷均已按规范建 `BUG-458+` 卡并附完整复现证据；
-- `notes/implemented/2026-11-27-cockpit-ux-ui-round3-verification.md` 落盘记录实跑矩阵与未证边界；
+- `notes/implemented/testing/2026-11-27-cockpit-ux-ui-round3-verification.md` 落盘记录实跑矩阵与未证边界；
 - 经用户确认闭环后，本卡状态翻为 `已结`、`可关闭：是` 并归档至 `_backlog/_archived/settled_issues/`。
 
 ---

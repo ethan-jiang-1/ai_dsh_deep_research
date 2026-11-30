@@ -6,7 +6,7 @@ opened: 2026-11-17
 
 # BUG-223：运行时 skill `question-patterns` 硬编码开发工作区 `research-workspace/`——用户工作区不是这个名字
 
-> 严重级别：P2 ｜ 发现：2026-11-17 ｜ 状态：已修（用户 2026-11-17 放行 pack 触面；research-workspace/ 改为运行期 workspace 根） — 结论：research-workspace/ → 当前 run 的 workspace 根（用户工作区任意目录）；去向：implemented — [批 Note](../../../notes/implemented/2026-11-17-shipped-boundary-self-contained.md)；审查：agent — 红证回放 + 全量 verify/test/pack.e2e（2026-11-17）
+> 严重级别：P2 ｜ 发现：2026-11-17 ｜ 状态：已修（用户 2026-11-17 放行 pack 触面；research-workspace/ 改为运行期 workspace 根） — 结论：research-workspace/ → 当前 run 的 workspace 根（用户工作区任意目录）；去向：implemented — [批 Note](../../../notes/implemented/process/2026-11-17-shipped-boundary-self-contained.md)；审查：agent — 红证回放 + 全量 verify/test/pack.e2e（2026-11-17）
 >
 > 位置：[packages/deep-research-pack/presets/lead/skills/question-patterns/SKILL.md](../../../packages/deep-research-pack/presets/lead/skills/question-patterns/SKILL.md)
 > 第 225–226 行；探索轮 = [运行时/开发边界卡](../settled_issues/2026-11-17-runtime-dev-boundary.md) R2。

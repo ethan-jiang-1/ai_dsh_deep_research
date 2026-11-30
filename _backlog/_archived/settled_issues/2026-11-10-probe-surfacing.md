@@ -7,7 +7,7 @@ opened: 2026-11-10
 
 > 立卡：2026-11-10 ｜ 状态：已结 ｜ 类型：Task ｜ 结论倾向：现在做 ｜ 可关闭：是
 >
-> 去向：implemented — [Note](../../../notes/implemented/2026-11-10-probe-surfacing.md)；业务验收：用户 2026-11-10「可以，不错，我们探针已经开始用起来了」。
+> 去向：implemented — [Note](../../../notes/implemented/testing/2026-11-10-probe-surfacing.md)；业务验收：用户 2026-11-10「可以，不错，我们探针已经开始用起来了」。
 >
 > 审查：自审 2026-11-10 — 全量探针实跑（entry-chain / rerun-triage / method-library / discipline ALL PASS；cdp verdict 绿；tee 预检 exit 0）；`pnpm verify` 全绿；`pnpm test` 1100/1100；用户验收同日。
 >
@@ -36,7 +36,7 @@ opened: 2026-11-10
 **未决问题：** 无设计级未决。迁移顺序可拆：先 `git mv` + 修路径让旧门禁绿，再新件与门，
 最后指南/路由/技能；目录名采用复数 `probes/`（与 company 同名），若坚持单数只改目录名与路径。
 
-**下一步：** 用户 2026-11-10 验收通过；卡与研究题同日归档（实现记录 = [2026-11-10-probe-surfacing](../../../notes/implemented/2026-11-10-probe-surfacing.md)）。
+**下一步：** 用户 2026-11-10 验收通过；卡与研究题同日归档（实现记录 = [2026-11-10-probe-surfacing](../../../notes/implemented/testing/2026-11-10-probe-surfacing.md)）。
 
 ## 方案与取舍
 

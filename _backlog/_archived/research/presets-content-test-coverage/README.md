@@ -89,8 +89,8 @@ opened: 2026-11-11
 - **未动**：`tests/pack/presets.test.mjs`（19 个 test、323 行）、pack 的 persona/skill/content 文案、
   门禁与测试发现命令。
 - **已裁决**：暂不拆（323 行、19 个 test；按源面/模型，不按主题）；trigger = [triggers](../../../triggers.md)「presets.test.mjs 拆分」。
-- **测试资产收口**：清单/模板契约/类型 fixture 已落并归档 = [2026-11-11-test-asset-coverage](../../settled_issues/2026-11-11-test-asset-coverage.md)；[Note](../../../../notes/implemented/2026-11-11-test-asset-coverage.md)。
-- **内容组织首刀**：manual T0 缝已落并归档 = [2026-11-11-content-organization-t0](../../settled_issues/2026-11-11-content-organization-t0.md)；T0 9,995、generic + content-disclosure 守卫、L1/L4-lite 绿；[Note](../../../../notes/implemented/2026-11-11-content-organization-t0.md)。
+- **测试资产收口**：清单/模板契约/类型 fixture 已落并归档 = [2026-11-11-test-asset-coverage](../../settled_issues/2026-11-11-test-asset-coverage.md)；[Note](../../../../notes/implemented/testing/2026-11-11-test-asset-coverage.md)。
+- **内容组织首刀**：manual T0 缝已落并归档 = [2026-11-11-content-organization-t0](../../settled_issues/2026-11-11-content-organization-t0.md)；T0 9,995、generic + content-disclosure 守卫、L1/L4-lite 绿；[Note](../../../../notes/implemented/architecture/2026-11-11-content-organization-t0.md)。
 
 ## 验证命令
 

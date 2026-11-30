@@ -13,7 +13,7 @@ opened: 2026-10-28
 `schema` 形态缺 `created` 判红。证据 = `pnpm verify` 全绿、`pnpm test` 943、L1 真挂载四角色 ALL PASS、
 L2 `release-smoke`/`pack-smoke`/`preflight-smoke`/`run-accept-smoke`/`gates-smoke` ALL PASS、
 四角色 fixture 真模型重录后 `snapshot-replay-smoke` ALL PASS（time-context 进比对面，只比注入 turn/step）。
-去向：implemented — [Note](../../../notes/implemented/2026-10-28-data-plane-hardening.md)（业务验收 owner = 用户，已确认"授权推进"）。
+去向：implemented — [Note](../../../notes/implemented/architecture/2026-10-28-data-plane-hardening.md)（业务验收 owner = 用户，已确认"授权推进"）。
 缺口 6（W/D 同路径）与 P2（随包 audit bin / host 半只读 `bundle_check`）转 [triggers](../../triggers.md)。
 
 **问题与期望结果：** 按 DSH FAQ 24（插件发布与智能体数据平面）对账本仓数据设计后，
@@ -150,6 +150,6 @@ C 金标准 `--update-expected` 重写并人审（只差 lead 一句总结措辞
 
 ## 关闭条件（已满足，2026-10-28 归档）
 
-验收标准 1–8 满足；`去向：implemented — [Note](../../../notes/implemented/2026-10-28-data-plane-hardening.md)` 已记录；
+验收标准 1–8 满足；`去向：implemented — [Note](../../../notes/implemented/architecture/2026-10-28-data-plane-hardening.md)` 已记录；
 业务验收（"契约可履行"的产品承诺）由用户确认（2026-10-28「授权推进弄好」）。
 缺口 6（W/D 同路径）与 P2（随包 audit bin / host 只读 `bundle_check`）已移交 [triggers](../../triggers.md)。

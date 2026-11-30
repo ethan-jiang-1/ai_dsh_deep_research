@@ -6,7 +6,7 @@ opened: 2026-11-27
 
 # BUG-462：DefaultsButton 同时渲染自定义 Tooltip 与原生 button title 属性导致悬停双重浮窗
 
-> 严重级别：P2 ｜ 发现：2026-11-27 ｜ 状态：已修（移除内部 `<button>` 重复原生 `title` 属性，保留外层 `<Tooltip>` 与 `aria-label`） ｜ 去向：implemented — [2026-11-27-cockpit-ux-ui-round3-fixes](../../../notes/implemented/2026-11-27-cockpit-ux-ui-round3-fixes.md)
+> 严重级别：P2 ｜ 发现：2026-11-27 ｜ 状态：已修（移除内部 `<button>` 重复原生 `title` 属性，保留外层 `<Tooltip>` 与 `aria-label`） ｜ 去向：implemented — [2026-11-27-cockpit-ux-ui-round3-fixes](../../../notes/implemented/bug-fix/2026-11-27-cockpit-ux-ui-round3-fixes.md)
 
 ## 症状
 

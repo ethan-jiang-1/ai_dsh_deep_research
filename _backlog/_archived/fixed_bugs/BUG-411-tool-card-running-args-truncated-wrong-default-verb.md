@@ -6,7 +6,7 @@ opened: 2026-11-24
 
 # BUG-411：方法库工具卡运行态读不到流式入参，set_default 显示成「正在清除默认偏好…」
 
-> 严重级别：P2（影响面小：纯观察面文案/详情，不阻断主路径）｜ 发现：2026-11-24 ｜ 状态：已修 — 结论：运行态动作三态（set/clear/未知中性）+ 流式字段容错提取；未知不冒充方向；去向：implemented — 批 Note [2026-11-24-gate-cli-parsing-and-session-local-state](../../../notes/implemented/2026-11-24-gate-cli-parsing-and-session-local-state.md)；审查：agent — 机械门禁（lint / typecheck / spec / checks / verify）+ 定向回归；修复落地记录见下。
+> 严重级别：P2（影响面小：纯观察面文案/详情，不阻断主路径）｜ 发现：2026-11-24 ｜ 状态：已修 — 结论：运行态动作三态（set/clear/未知中性）+ 流式字段容错提取；未知不冒充方向；去向：implemented — 批 Note [2026-11-24-gate-cli-parsing-and-session-local-state](../../../notes/implemented/bug-fix/2026-11-24-gate-cli-parsing-and-session-local-state.md)；审查：agent — 机械门禁（lint / typecheck / spec / checks / verify）+ 定向回归；修复落地记录见下。
 
 ## 症状
 

@@ -5,7 +5,7 @@ opened: 2026-10-18
 
 # 推敲：研究配置（方法库）UX 与行业定制（总卡）
 
-> 立卡：2026-10-18 ｜ 状态：**已结**（2026-10-18 两子卡均关闭并归档）— **T-1** 子卡① 关闭（①-1..①-6 全绿；文案过目走用户点名的实验路径）；**T-2** 子卡② 关闭（映射修正＋两条打法文案〔P6 结论 = 保持 run 级覆写〕＋两个入口走查＋厚领域示范＋同钉含 critic 行＋A/B 记录）；**T-3** 未决池五项各有去向（登记 [triggers.md](../../triggers.md)）。实施证据 = [A/B 记录](../research/method-config-ux/2026-10-18-method-config-ux-ab.md) ＋ [显式化 Note](../../../notes/implemented/2026-10-18-research-config-explicitness.md)。 ｜ 类型：Feature ｜ 结论倾向：现在做（边界与共识已定；实施分派给[子卡①面板显式化](2026-10-18-research-config-panel-explicitness.md)与[子卡②打法清单与映射](2026-10-18-research-method-preset-mapping.md)；工件合同与领域包升格留未决） ｜ 可关闭：是
+> 立卡：2026-10-18 ｜ 状态：**已结**（2026-10-18 两子卡均关闭并归档）— **T-1** 子卡① 关闭（①-1..①-6 全绿；文案过目走用户点名的实验路径）；**T-2** 子卡② 关闭（映射修正＋两条打法文案〔P6 结论 = 保持 run 级覆写〕＋两个入口走查＋厚领域示范＋同钉含 critic 行＋A/B 记录）；**T-3** 未决池五项各有去向（登记 [triggers.md](../../triggers.md)）。实施证据 = [A/B 记录](../research/method-config-ux/2026-10-18-method-config-ux-ab.md) ＋ [显式化 Note](../../../notes/implemented/feature/2026-10-18-research-config-explicitness.md)。 ｜ 类型：Feature ｜ 结论倾向：现在做（边界与共识已定；实施分派给[子卡①面板显式化](2026-10-18-research-config-panel-explicitness.md)与[子卡②打法清单与映射](2026-10-18-research-method-preset-mapping.md)；工件合同与领域包升格留未决） ｜ 可关闭：是
 
 **问题与期望结果：** 用户实测右栏「研究配置」页签后提出的质疑：不同用户/行业的深研方法与思路可能迥异，**预制配置必须是好示范**，后续定制才搞得更好；定制要简单，且要"显式化"。期望结果 = 这块面能回答四件事——"这条打法具体怎么干活""这次用的是哪条""我改了到底生效没有""我怎么写出自己行业的那一条"，并且**每一条可配项都指认得出它改谁的行为**。
 
@@ -64,7 +64,7 @@ opened: 2026-10-18
 | 节点契约 | [NODES.md](../../../packages/deep-research-pack/presets/lead/skills/nodes-contract/SKILL.md) | 八节点 I/O；**「方法不改拓扑」**的依据 |
 | 驾驶舱设计正本 | [design/40](../../../docs/design/40-research-cockpit.md) | 面板在架构里的位置与边界 |
 | 架构边界 | [00-index D25](../../../docs/00-index.md) | 「面板不直写文件、写路径唯一 = Lead」的裁决出处 |
-| D25 一期的决定理由 | [研究配置页签 Note](../../../notes/implemented/2026-10-12-research-config-tab.md) | 输掉的方案（直写库／Settings 页）与同钉约束 |
+| D25 一期的决定理由 | [研究配置页签 Note](../../../notes/implemented/feature/2026-10-12-research-config-tab.md) | 输掉的方案（直写库／Settings 页）与同钉约束 |
 | 同钉（实测四处＋未钉枚举） | [library-fold 测试](../../../tests/cockpit/library-fold.spec.mjs) ＋ [client-load-smoke](../../../scripts/smoke/client-load.entry.mjs) | 测试解析 skill 表与客户端 AST 后深比对（覆盖名称＋摘要＋四字段）；**未钉面**：面板显示标签（发现 13）、冒烟内置名单（发现 14）、模板 `采用:` 行与 pack README 枚举（发现 15） |
 
 ## Review 要点（待用户裁定——本轮不实施）
@@ -251,7 +251,7 @@ T-1..T-3 全部达成。本卡**不自动授予**未决池各项的实施权限�
 - 面板与折算：[ResearchConfigTab.tsx](../../../packages/deep-research-pack/src/client/ResearchConfigTab.tsx) 与 [library-fold.ts](../../../packages/deep-research-pack/src/lib/library-fold.ts) 全文；
 - 模型面：[research-brief](../../../packages/deep-research-pack/presets/lead/skills/research-brief/SKILL.md) 全文、[team-assembly](../../../packages/deep-research-pack/presets/lead/skills/team-assembly/SKILL.md) 组队矩阵与分派纪律、[synthesis](../../../packages/deep-research-pack/presets/lead/skills/synthesis/SKILL.md) 流程与判据、scout 的 `lead-mapping`（检索器对账）、analyst 的 `evidence-extraction`（证据契约）；
 - 工作区：[question-patterns.md](../../../packages/deep-research-pack/presets/lead/skills/question-patterns/SKILL.md) 全文（8 条 ＋ 增长协议）、[NODES.md](../../../packages/deep-research-pack/presets/lead/skills/nodes-contract/SKILL.md) 全文、`templates/run/question.md` 的研究方法节、`method-library.md` 的用户条目全文；
-- 架构与决定：[design/40](../../../docs/design/40-research-cockpit.md)、[00-index D25](../../../docs/00-index.md)、[研究配置页签 Note](../../../notes/implemented/2026-10-12-research-config-tab.md)、[长期管理卡](2026-10-12-research-method-profile-management.md)、[详情 UX 卡](2026-10-12-research-preference-detail-ux.md)、[方法配置总卡](2026-10-12-research-preference-templates.md)、[单次闭环卡](2026-10-12-research-method-run-lifecycle.md)；
+- 架构与决定：[design/40](../../../docs/design/40-research-cockpit.md)、[00-index D25](../../../docs/00-index.md)、[研究配置页签 Note](../../../notes/implemented/feature/2026-10-12-research-config-tab.md)、[长期管理卡](2026-10-12-research-method-profile-management.md)、[详情 UX 卡](2026-10-12-research-preference-detail-ux.md)、[方法配置总卡](2026-10-12-research-preference-templates.md)、[单次闭环卡](2026-10-12-research-method-run-lifecycle.md)；
 - 历史研究：[2026-10-12 研究依据](../research/research-preferences/2026-10-12-research-preferences.md)、[2026-10-11 高管 UX 调研](../research/2026-10-11-executive-research-ux/index.md)、[HITL1 接收调研](../../../research-workspace/drafts/2026-09-29-hitl1-intake-routing-survey.md)、[自增长模式库调研](../../../research-workspace/drafts/self-growing-pattern-library-research.md)（后两份在开发侧 `drafts/`）；
 - 部署面：pack README 的已知限制节、`scaffold.mjs`、`sync-pack-workspace.mjs` 种子清单、`workspace/.gitignore.example`；
 - 其他：`triggers.md`（确认本方向无既有触发条件）、`archive/` 43 场已交付 run 清单（挑标本）。
@@ -295,4 +295,4 @@ T-1..T-3 全部达成。本卡**不自动授予**未决池各项的实施权限�
 - **T-1**：子卡① 待「文案经用户过目」后关闭。**T-2**：子卡② 待真模型 A/B 与走查后关闭。
   **T-3 已完成**：未决池五项各有去向（五项全部登记进 [triggers.md](../../triggers.md)，重议条件
   以本卡 §未决与重议条件 为正本）。
-- **决定理由**：[研究配置面板显式化 Note](../../../notes/implemented/2026-10-18-research-config-explicitness.md)。
+- **决定理由**：[研究配置面板显式化 Note](../../../notes/implemented/feature/2026-10-18-research-config-explicitness.md)。

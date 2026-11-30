@@ -6,7 +6,7 @@ opened: 2026-11-17
 
 # BUG-210：call-surface 只认行首命令词——env 前缀 / `./` / sudo / `echo &&` 形态的断链静默放行
 
-> 严重级别：P2 ｜ 发现：2026-11-17 ｜ 状态：已修（用户 2026-11-17 放行门禁触面；归一面修复，批 Note 待收口） — 结论：命令归一收口到 doc-surface（env 前缀 / ./ / 包装器 / && / require / heredoc / 缩进 / 折叠块）；去向：implemented — [批 Note](../../../notes/implemented/2026-11-17-namespace-move-residual-fixes.md)；审查：agent — 红证回放 + 全量 verify/test（2026-11-17）
+> 严重级别：P2 ｜ 发现：2026-11-17 ｜ 状态：已修（用户 2026-11-17 放行门禁触面；归一面修复，批 Note 待收口） — 结论：命令归一收口到 doc-surface（env 前缀 / ./ / 包装器 / && / require / heredoc / 缩进 / 折叠块）；去向：implemented — [批 Note](../../../notes/implemented/bug-fix/2026-11-17-namespace-move-residual-fixes.md)；审查：agent — 红证回放 + 全量 verify/test（2026-11-17）
 >
 > 位置：[checks/verify/gates/f-repo.mjs](../../../checks/verify/gates/f-repo.mjs) 的 `call-surface`
 > （`CMD` / `TOKEN` 两个正则 + `runLines`）；文档承诺 = [docs/evaluation.md](../../../docs/evaluation.md) §L0

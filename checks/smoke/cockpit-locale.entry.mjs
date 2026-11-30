@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // cockpit-locale.entry.mjs — 观察面「英文计数/导航」二场景（BUG-379/380，keyless 真浏览器）。
-// 批 Note = notes/implemented/2026-11-23-observation-substance.md（2026-11-23 收口；en singular/nav）。
+// 批 Note = notes/implemented/bug-fix/2026-11-23-observation-substance.md（2026-11-23 收口；en singular/nav）。
 //
 // 本入口专守 en（boot-level locale overlay）真浏览器几何面：
 //   S29 en 单数 evidence（及原 S1–S28 事实矩阵）已下沉至 tests/cockpit/client/cockpit-truth-matrix.spec.mjs；

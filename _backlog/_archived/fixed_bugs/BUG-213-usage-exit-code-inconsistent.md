@@ -6,7 +6,7 @@ opened: 2026-11-17
 
 # BUG-213：usage / 前置错误的退出码不统一——`run-dashboard` / `run-kickoff` 报 1，同族报 2
 
-> 严重级别：P2 ｜ 发现：2026-11-17 ｜ 状态：已修（自授权 P2 修理型：两处 return code + 测试） — 结论：usage/前置错误 = exit 2（真失败仍 1），出口收口到 cli-exit；去向：implemented — [批 Note](../../../notes/implemented/2026-11-17-namespace-move-residual-fixes.md)；审查：agent — 红证回放 + 全量 verify/test（2026-11-17）
+> 严重级别：P2 ｜ 发现：2026-11-17 ｜ 状态：已修（自授权 P2 修理型：两处 return code + 测试） — 结论：usage/前置错误 = exit 2（真失败仍 1），出口收口到 cli-exit；去向：implemented — [批 Note](../../../notes/implemented/bug-fix/2026-11-17-namespace-move-residual-fixes.md)；审查：agent — 红证回放 + 全量 verify/test（2026-11-17）
 >
 > 位置：[probes/analyze/run-dashboard.mjs](../../../probes/analyze/run-dashboard.mjs)（无参 → `exit(1)`）；
 > [tools/channel/run-kickoff.mjs](../../../tools/channel/run-kickoff.mjs)（缺 `--token` → `exit(1)`）。

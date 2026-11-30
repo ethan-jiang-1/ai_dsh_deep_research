@@ -31,7 +31,7 @@ opened: 2026-10-19
 
 | 源 | # | 规则 | 判定 | 失真点 |
 |---|---|---|---|---|
-| ~~1~~ | ~~6~~ | ~~Prefer maintained dependencies over hand-rolling~~ | **已修（2026-10-19）** | 原记「zstd 解压 node:zlib」与盘上相反——实为 `scripts/lib/zstd-read.mjs` 的 `spawnSync('zstd')`。且 node:zlib 在 [observability-gui](../../../notes/implemented/2026-09-24-observability-gui.md) 与 [layering-v2](../../../notes/implemented/2026-10-09-layering-v2.md) 里明列**输掉的方案**（多帧拼接只解第一帧，实测误判「1 事件」）——本表把弃案写成了采纳事实。已改为如实记述并降「照搬」为「带证据适配」 |
+| ~~1~~ | ~~6~~ | ~~Prefer maintained dependencies over hand-rolling~~ | **已修（2026-10-19）** | 原记「zstd 解压 node:zlib」与盘上相反——实为 `scripts/lib/zstd-read.mjs` 的 `spawnSync('zstd')`。且 node:zlib 在 [observability-gui](../../../notes/implemented/feature/2026-09-24-observability-gui.md) 与 [layering-v2](../../../notes/implemented/testing/2026-10-09-layering-v2.md) 里明列**输掉的方案**（多帧拼接只解第一帧，实测误判「1 事件」）——本表把弃案写成了采纳事实。已改为如实记述并降「照搬」为「带证据适配」 |
 | 1 | 12 | Design each tool's UI presentation up front | 落点不符 | 所称「R1 起逐角色先定稿再挂载」在 R1 scaffold Note 中零字记载；所称 RFC `2026-09-24-debug-dashboard-plus.md` 路径已悬空（实际随 `2026-09-24-observability-gui.md` 落地） |
 | 3 | 3 | Cross-reference with machine-checkable links | 三态可疑 | 上游有**两个**机检面（md-links + 禁 commit id 引用）；本仓只落 md-links，第二个零对应物。原记「带证据适配」，但语义被收窄，且所称"entry-chain 语义兜底"名不副实（entry-chain 只断言文件存在，不判指针语义） |
 | 3 | 4 | Slop checklist | 三态可疑 | 上游把 slop 清单写成**可运行审计**（9 条）；本仓已机械化其中至少两条（`count-free`、`doc-now-only` 门禁），台账却仍写"定性吸收，未机械化"——与既有门禁事实相悖 |
@@ -78,7 +78,7 @@ opened: 2026-10-19
 
 ## 参考
 
-- 本轮毕业 Note（含已修的 9 行与验证矩阵）：[vendor-pin-bump-021rc2](../../../notes/archived/2026-10-19-vendor-pin-bump-021rc2.md)
+- 本轮毕业 Note（含已修的 9 行与验证矩阵）：[vendor-pin-bump-021rc2](../../../notes/archived/process/2026-10-19-vendor-pin-bump-021rc2.md)
 - 台账正本：[docs/discipline-map.md](../../../docs/discipline-map.md)（§维护规则 明确"不适用是当时不适用，不是豁免"）
 - 机读投影：[docs/alignment-ledger.json](../../../docs/alignment-ledger.json)（门禁 `align-ledger`，只判存在性）
 - 同盲区前科：[2026-10-08-sdlc-reference-absorption](../../../_backlog/_archived/settled_issues/2026-10-08-sdlc-reference-absorption.md) §二轮复核（当时 10 处 `na`/落点已失真）
@@ -173,4 +173,4 @@ opened: 2026-10-19
 | 语料基线漂移 | **已登记待更新** + 两条重议条件入 `triggers.md`；`00-index` 改成如实描述 |
 | 证据 | `pnpm verify` 全绿 / `pnpm test` 542 通过 / `gates-smoke` 49 案例全绿 / ledger diff 纯新增 47 行零删除 |
 
-决定与输掉的方案 = [discipline-map 语义漂移 Note](../../../notes/implemented/2026-10-19-discipline-map-semantic-drift.md)。
+决定与输掉的方案 = [discipline-map 语义漂移 Note](../../../notes/implemented/process/2026-10-19-discipline-map-semantic-drift.md)。

@@ -53,7 +53,7 @@ opened: 2026-11-28
 
 ## 修复关联
 
-去向：implemented — [2026-11-28-cockpit-wire-contracts-and-ux-fixes](../../../notes/implemented/2026-11-28-cockpit-wire-contracts-and-ux-fixes.md)
+去向：implemented — [2026-11-28-cockpit-wire-contracts-and-ux-fixes](../../../notes/implemented/bug-fix/2026-11-28-cockpit-wire-contracts-and-ux-fixes.md)
 审查：agent（2026-11-28）
 
 ## 修复落地（2026-11-28）

@@ -6,7 +6,7 @@ opened: 2026-11-24
 
 # BUG-431：工具卡的 `stopped` 状态不可达——vendor 用 `TOOL_OUTCOME_UNKNOWN`，代码只认 `'interrupted'`，崩溃中断被显示成「失败」
 
-> 严重级别：P2 ｜ 发现：2026-11-24 ｜ 状态：已修 — 结论：崩溃恢复码（TOOL_OUTCOME_UNKNOWN/TOOL_NOT_STARTED）判 stopped「结果未知」；两张工具卡据此渲染可重试提示；去向：implemented — 批 Note [2026-11-24-vendor-wire-semantics-and-log-tail](../../../notes/implemented/2026-11-24-vendor-wire-semantics-and-log-tail.md)；审查：agent — 机械门禁（lint / typecheck / spec / checks / verify）+ 定向回归；修复落地记录见下。
+> 严重级别：P2 ｜ 发现：2026-11-24 ｜ 状态：已修 — 结论：崩溃恢复码（TOOL_OUTCOME_UNKNOWN/TOOL_NOT_STARTED）判 stopped「结果未知」；两张工具卡据此渲染可重试提示；去向：implemented — 批 Note [2026-11-24-vendor-wire-semantics-and-log-tail](../../../notes/implemented/bug-fix/2026-11-24-vendor-wire-semantics-and-log-tail.md)；审查：agent — 机械门禁（lint / typecheck / spec / checks / verify）+ 定向回归；修复落地记录见下。
 
 ## 症状
 

@@ -26,7 +26,7 @@
 
 ## 修复关联
 
-[目录与入口治理 Note](../../../notes/implemented/2026-10-05-project-navigability.md) 记录本次运行结果。
+[目录与入口治理 Note](../../../notes/implemented/process/2026-10-05-project-navigability.md) 记录本次运行结果。
 需要按 [开发环回放规则](../../../docs/guides/60-dev-loop.md) 重新录制对应场景、审查模型可见文本与渲染期望，
 再以 A/B/C 全绿确认；本次保留红证，未修改录制语料或放宽比较器。
 

@@ -6,7 +6,7 @@ opened: 2026-11-10
 # 推敲：研究视角层（lens）落成 pack 数据层
 
 > 立卡：2026-11-10 ｜ 状态：已结 ｜ 类型：Feature ｜ 结论倾向：现在做 ｜ 可关闭：是
-> 去向：implemented — [Note](../../../notes/implemented/2026-11-10-lens-layer.md)；业务验收：用户
+> 去向：implemented — [Note](../../../notes/implemented/feature/2026-11-10-lens-layer.md)；业务验收：用户
 > 结论：pilot 验证 lens 层（7 cell / 39 卡 / 0 静默空格 / 面分离全过）；报告 readiness FAIL 属内容结果，不属 lens 契约失败；残余与 A3/A7 部分项见 §Pilot 读数。
 
 **问题与期望结果：** 现在的 Deep Research 方法层是「整场一种方法」（事实核查 / 领域地图 /
@@ -45,7 +45,7 @@ evidence 只记 `supports: topic`，critic 只能按源数/等级/引用链审�
   实施授权与 D 号登记归用户；`待落地` 不是授权。
 
 **下一步：** 用户授权后按 §方案与取舍 的 M1→M2→M3 落地；M3 的 pilot 通过 → 同变更写
-`notes/implemented/2026-11-10-lens-layer.md`、`可关闭：是`、归档；pilot 硬线失败 → 回
+`notes/implemented/feature/2026-11-10-lens-layer.md`、`可关闭：是`、归档；pilot 硬线失败 → 回
 `推敲中`/`等人拍板` 并附读数，不强行收口。
 
 ## 实施记录（2026-11-10，M1/M2）
@@ -195,7 +195,7 @@ evidence 只记 `supports: topic`，critic 只能按源数/等级/引用链审�
 - A1–A6、A8–A10 过；A3（卡 193 合规但 lead 追加的偏离未上卡）与 A7（Team 实跑；subagent/
   workflow 未跑）作为已记录残余，用户按 pilot 证据接受；A8 硬线全过、六指标 5/6（reader 版
   未跑，因报告 FAIL）。
-- `notes/implemented/2026-11-10-lens-layer.md` 同变更写就：决定、输掉的方案（引本卡）、
+- `notes/implemented/feature/2026-11-10-lens-layer.md` 同变更写就：决定、输掉的方案（引本卡）、
   实际跑过的验证（A1–A9 的命令与结果）、残余风险（workflow 继承/成本/报告 FAIL/卡预算）。
 - 业务验收（用户）：接受「默认隐、偏离显」的 HITL1 形态与 lens 公共契约。
 - 满足后 `可关闭：是`，`git mv` 到 `_archived/settled_issues/`，更新 `issues/README.md`

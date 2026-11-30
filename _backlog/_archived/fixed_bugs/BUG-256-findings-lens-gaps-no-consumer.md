@@ -9,7 +9,7 @@ opened: 2026-11-18
 > 严重级别：P2 ｜ 发现：2026-11-18 ｜ 状态：已修（2026-11-18）
 >
 > 结论：findings lens_gaps 必填且与 topics−evidence 差集一致；门 F
-> 去向：implemented — [批 Note](../../../notes/implemented/2026-11-18-model-visible-semantics.md)
+> 去向：implemented — [批 Note](../../../notes/implemented/bug-fix/2026-11-18-model-visible-semantics.md)
 > 审查：agent — 红证回放 + 全量 verify/test/pack.e2e
 >
 > 位置：`packages/deep-research-pack/content/templates/run/findings.md:9`（`lens_gaps:`）；

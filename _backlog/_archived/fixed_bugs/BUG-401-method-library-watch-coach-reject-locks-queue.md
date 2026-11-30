@@ -6,7 +6,7 @@ opened: 2026-11-23
 
 # BUG-401：MethodLibraryView 中 watchCoach reject 时未释放 sending 与排队操作状态，UI 按钮锁死且 30s 后覆写错误回执
 
-> 严重级别：P1 ｜ 发现：2026-11-23 ｜ 状态：已修 — 结论：watchCoach 失败 = 清排队 ref/超时 + 释放 sending，明确错误不被 30s 队列超时覆写；去向：implemented — 批 Note [2026-11-23-observation-read-failure-and-async-closeout](../../../notes/implemented/2026-11-23-observation-read-failure-and-async-closeout.md)；审查：agent — 机械门禁（lint / typecheck / spec / checks / verify）+ 定向回归；修复落地记录见下。
+> 严重级别：P1 ｜ 发现：2026-11-23 ｜ 状态：已修 — 结论：watchCoach 失败 = 清排队 ref/超时 + 释放 sending，明确错误不被 30s 队列超时覆写；去向：implemented — 批 Note [2026-11-23-observation-read-failure-and-async-closeout](../../../notes/implemented/bug-fix/2026-11-23-observation-read-failure-and-async-closeout.md)；审查：agent — 机械门禁（lint / typecheck / spec / checks / verify）+ 定向回归；修复落地记录见下。
 
 ## 症状
 

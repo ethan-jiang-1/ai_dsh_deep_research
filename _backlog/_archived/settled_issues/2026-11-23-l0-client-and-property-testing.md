@@ -6,7 +6,7 @@ opened: 2026-11-23
 # 实施计划：填补 L0 客户端测试盲区与高密度自动化寻虫底座
 
 > 立卡：2026-11-23 ｜ 状态：已结 ｜ 类型：Task ｜ 结论倾向：现在做 ｜ 可关闭：是
-> 去向：implemented — [L0 客户端与寻虫底座 Note](../../../notes/implemented/2026-11-23-l0-client-and-property-testing.md)；业务验收：用户
+> 去向：implemented — [L0 客户端与寻虫底座 Note](../../../notes/implemented/testing/2026-11-23-l0-client-and-property-testing.md)；业务验收：用户
 > 研究依据：[预防试点后缺陷复盘调研](../../research/post-pilot-bug-prevention-and-discovery/README.md) · [实证基线](../../research/post-pilot-bug-prevention-and-discovery/2026-11-23-empirical-baseline-and-issue-plan.md) · [非 E2E 寻虫手段](../../research/post-pilot-bug-prevention-and-discovery/2026-11-23-non-e2e-bug-discovery-methods.md)
 
 **问题与期望结果：** 11-20～23 爆发的 44 张真缺陷中有 32 张集中在观察面客户端。根本原因是 `tests/cockpit/client/` 只做 `renderToStaticMarkup` 静态渲染，对 `useStatusFeed`/`useGraphFeed`/`useConfigFeed` 与 4 个 Tab 的异步流、竞态、定时器和故障状态在 L0 几乎零覆盖，迫使每次都靠缓慢的 Playwright 端到端“挤牙膏式”抓虫。期望在 L0 建起毫秒级客户端行为测试底座、**通用恶意 `RunSource` 故障注入矩阵**，以及针对纯折算与解析器的 `fast-check` PBT + `mdast` 差分测试。
@@ -63,4 +63,4 @@ opened: 2026-11-23
 
 ## 关闭条件
 
-全部 4 条验收标准实测通过并记录 `test:coverage` 前后对比，[notes/implemented](../../../notes/implemented/README.md) 落地对应 Note，用户完成验收后本卡同变更归档至 `_archived/settled_issues/`。
+全部 4 条验收标准实测通过并记录 `test:coverage` 前后对比，[notes/implemented](../../../notes/implemented/AGENTS.md) 落地对应 Note，用户完成验收后本卡同变更归档至 `_archived/settled_issues/`。

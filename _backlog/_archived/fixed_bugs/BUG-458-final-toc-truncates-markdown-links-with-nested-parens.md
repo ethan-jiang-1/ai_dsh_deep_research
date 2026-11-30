@@ -6,7 +6,7 @@ opened: 2026-11-27
 
 # BUG-458：FinalToc 对含嵌套括号 URL 的 Markdown 链接剥离不完整导致目录残留 URL 闭括号碎片
 
-> 严重级别：P2 ｜ 发现：2026-11-27 ｜ 状态：已修（改用平衡括号扫描 `stripMarkdownLinks` 完整剥离嵌套括号链接） ｜ 去向：implemented — [2026-11-27-cockpit-ux-ui-round3-fixes](../../../notes/implemented/2026-11-27-cockpit-ux-ui-round3-fixes.md)
+> 严重级别：P2 ｜ 发现：2026-11-27 ｜ 状态：已修（改用平衡括号扫描 `stripMarkdownLinks` 完整剥离嵌套括号链接） ｜ 去向：implemented — [2026-11-27-cockpit-ux-ui-round3-fixes](../../../notes/implemented/bug-fix/2026-11-27-cockpit-ux-ui-round3-fixes.md)
 
 ## 症状
 

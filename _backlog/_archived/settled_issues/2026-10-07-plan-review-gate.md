@@ -1,6 +1,6 @@
 # 推敲：计划确认闸门（plan-review gate）——HITL1 三问之后、开工之前，方向契约先呈用户
 
-> 状态：已毕业·该做（2026-10-07 用户点名提前激活——触发②，会话原话「推进落地」；试点正证〔触发③〕作挂账随下一场 run，正本 = 毕业 Note 验证节挂账条）｜去向 = [毕业 Note](../../../notes/implemented/2026-10-07-plan-review-gate.md)（notes/implemented/，2026-10-07 同日交付：九面落地 + 证据梯五档 + run 试点挂账）+ 本卡迁 _done/_closed_plans/
+> 状态：已毕业·该做（2026-10-07 用户点名提前激活——触发②，会话原话「推进落地」；试点正证〔触发③〕作挂账随下一场 run，正本 = 毕业 Note 验证节挂账条）｜去向 = [毕业 Note](../../../notes/implemented/feature/2026-10-07-plan-review-gate.md)（notes/implemented/，2026-10-07 同日交付：九面落地 + 证据梯五档 + run 试点挂账）+ 本卡迁 _done/_closed_plans/
 
 ## 背景 / 触发
 
@@ -48,7 +48,7 @@ skill），问的全是**抽象参数**；三问答完 lead 即定稿 question.m
   （观察面 hitl-fold 既有分类、cockpit 挂起横幅与"等你拍板"活标题零改动）——
   "报告被当计划误触发"这个物种本仓不存在。**教训继承、修法不搬**：闸门触发判据必须
   机械无歧义——本仓形态下天然满足。
-- **B3 否决不撞**（[rejected Note](../../../notes/rejected/2026-10-06-hitl-feedback-protocol.md)）：
+- **B3 否决不撞**（[rejected Note](../../../notes/rejected/feature/2026-10-06-hitl-feedback-protocol.md)）：
   B3（deer-flow `[ACCEPTED]`/`[EDIT_PLAN]`）的物种 = 自由文本反馈的**机器路由面**
   （chat interrupt + 未识别输入打回）；本卡物种 = 多一个 ask_user_question 调用点——
   接受/修改语义内嵌选项。B3 的否决理由恰好论证了本卡为什么不需要搬他们的标记协议；
@@ -99,7 +99,7 @@ skill），问的全是**抽象参数**；三问答完 lead 即定稿 question.m
 - **乙 独立计划文件**（源仓 plan-gen1.md 形态）：输——本仓计划已有家（question.md），
   另立 = 一处事实两个家。
 - **丙 第五 planner 角色 / 独立计划节点**：输——源仓同款否决（bounded role 重启）+
-  本仓 [synthesizer-role 否决](../../../notes/rejected/2026-09-24-synthesizer-role.md)
+  本仓 [synthesizer-role 否决](../../../notes/rejected/architecture/2026-09-24-synthesizer-role.md)
   先例（lead 独任无过载实证）；research-brief 已是 lead 的立项技能。
 - **丁 现状不动**：真候选非稻草人——34 场零跑偏是它的证据；输在有界风险已记账 +
   成本不对称（一张瘦卡 vs 整场跑偏 run）。留作毕业门"放弃"出路。

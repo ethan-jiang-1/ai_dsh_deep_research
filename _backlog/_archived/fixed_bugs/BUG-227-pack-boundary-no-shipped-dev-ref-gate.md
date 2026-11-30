@@ -6,7 +6,7 @@ opened: 2026-11-17
 
 # BUG-227：发布面没有「零 dev 引用」守卫——`doc-paths`/`call-surface` 验仓内存在，`pack.e2e` 只验必需件在场
 
-> 严重级别：P2 ｜ 发现：2026-11-17 ｜ 状态：已修（用户 2026-11-17 放行门禁触面；keyless 源侧 + nightly tarball 双层守卫） — 结论：shipped-surface 双载体守卫：keyless 源侧（pnpm test）+ nightly 真 tarball（pack.e2e）；去向：implemented — [批 Note](../../../notes/implemented/2026-11-17-shipped-boundary-self-contained.md)；审查：agent — 红证回放 + 全量 verify/test/pack.e2e（2026-11-17）
+> 严重级别：P2 ｜ 发现：2026-11-17 ｜ 状态：已修（用户 2026-11-17 放行门禁触面；keyless 源侧 + nightly tarball 双层守卫） — 结论：shipped-surface 双载体守卫：keyless 源侧（pnpm test）+ nightly 真 tarball（pack.e2e）；去向：implemented — [批 Note](../../../notes/implemented/process/2026-11-17-shipped-boundary-self-contained.md)；审查：agent — 红证回放 + 全量 verify/test/pack.e2e（2026-11-17）
 >
 > 位置：发布面判据缺口。`doc-paths` / `call-surface` 扫仓内 tracked 文本；
 > [checks/smoke/pack.e2e.mjs](../../../checks/smoke/pack.e2e.mjs) 只断言 tarball 含必需件（第 37 行）；

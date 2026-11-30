@@ -9,7 +9,7 @@ opened: 2026-11-18
 > 严重级别：P2 ｜ 发现：2026-11-18 ｜ 状态：已修（2026-11-18）
 >
 > 结论：plan owner/kind/lifecycle/剩余工作/版本快照进门 P
-> 去向：implemented — [批 Note](../../../notes/implemented/2026-11-18-low-confidence-20.md)
+> 去向：implemented — [批 Note](../../../notes/implemented/bug-fix/2026-11-18-low-confidence-20.md)
 > 审查：agent — 红证回放 + 全量 verify/test/pack.e2e
 >
 > 位置：`content/templates/run/plan.md`（节点表列 + 剩余工作 + 重写记录）、

@@ -9,7 +9,7 @@ opened: 2026-11-18
 > 严重级别：P2 ｜ 发现：2026-11-18 ｜ 状态：已修（2026-11-18）
 >
 > 结论：lens 入 evidence 硬字段 + 与 topics lenses 集合对账（越界 MAJOR）
-> 去向：implemented — [批 Note](../../../notes/implemented/2026-11-18-model-visible-semantics.md)
+> 去向：implemented — [批 Note](../../../notes/implemented/bug-fix/2026-11-18-model-visible-semantics.md)
 > 审查：agent — 红证回放 + 全量 verify/test/pack.e2e
 >
 > 位置：[checks/lib/gates/evidence-audit-core.mjs](../../../checks/lib/gates/evidence-audit-core.mjs) 第 219–225 行

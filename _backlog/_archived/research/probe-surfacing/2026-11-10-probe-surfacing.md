@@ -11,7 +11,7 @@ intent: 诊断探针为何被埋没，给出借鉴 ai_dsh_company 的取舍、�
 >
 > **执行状态（2026-11-10）**：S1 已落地——根 `probes/`、生成索引、`probe-registry` 门、
 > guides/66、`using-a-probe` 技能与路由均已交付；实现记录 =
-> [Note](../../../../notes/implemented/2026-11-10-probe-surfacing.md)。下面 §1 是**迁移前诊断**，
+> [Note](../../../../notes/implemented/testing/2026-11-10-probe-surfacing.md)。下面 §1 是**迁移前诊断**，
 > §4.1.1 保留为执行面清单；当前路径以 `probes/` 为准。
 >
 > **用户定调（2026-11-10）**：方向可以；探针必须在仓库根部，像 company 的 `probes/` 一样明显。
@@ -259,6 +259,6 @@ docs/guides/66-probe-playbook.md ← 单一指南（是什么/何时用/怎么�
 - **迁移面**：本版按「根 `probes/`」重排并已执行；当前 `git grep 'scripts/probe'` 只剩历史
   notes/_backlog 证据正文（冻结，不改写）。执行清单 = 本材料 §4.1.1。
 - **未做**：S1 已落地，但没有实跑任何探针本体（真模型/GUI 成本与授权面）；冷读 PASS，
-  红证/绿证见 [Note](../../../../notes/implemented/2026-11-10-probe-surfacing.md)。
+  红证/绿证见 [Note](../../../../notes/implemented/testing/2026-11-10-probe-surfacing.md)。
 - **身份**：company HEAD `7326271d64` 与登记钉 `bf76d36` 不一致，属未重钉借鉴；实施前补
   外部材料登记或重钉复核。

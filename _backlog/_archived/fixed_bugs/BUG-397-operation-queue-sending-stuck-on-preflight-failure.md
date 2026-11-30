@@ -6,7 +6,7 @@ opened: 2026-11-23
 
 # BUG-397：useOperationQueue 排队恢复预检失败或 sendCoach 抛错后永久锁死 sending=true
 
-> 严重级别：P1 ｜ 发现：2026-11-23 ｜ 状态：已修 — 结论：7 处预检早退与 sendCoach 抛错统一走 failOperation（回执 + 释放 sending/教练句柄）；去向：implemented — 批 Note [2026-11-23-observation-read-failure-and-async-closeout](../../../notes/implemented/2026-11-23-observation-read-failure-and-async-closeout.md)；审查：agent — 机械门禁（lint / typecheck / spec / checks / verify）+ 定向回归；修复落地记录见下。
+> 严重级别：P1 ｜ 发现：2026-11-23 ｜ 状态：已修 — 结论：7 处预检早退与 sendCoach 抛错统一走 failOperation（回执 + 释放 sending/教练句柄）；去向：implemented — 批 Note [2026-11-23-observation-read-failure-and-async-closeout](../../../notes/implemented/bug-fix/2026-11-23-observation-read-failure-and-async-closeout.md)；审查：agent — 机械门禁（lint / typecheck / spec / checks / verify）+ 定向回归；修复落地记录见下。
 
 ## 症状
 

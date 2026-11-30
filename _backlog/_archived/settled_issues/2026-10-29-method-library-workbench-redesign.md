@@ -6,7 +6,7 @@ opened: 2026-10-29
 # 方法库工作台重排：A′ 精化 A
 
 > 立卡：2026-10-29 ｜ 状态：已结（A′ 实施完成；真浏览器 + 真模型 save/default/clear/delete E2E 通过；用户 2026-10-30 授权以 E2E 作为业务验收）｜ 类型：Feature ｜ 结论倾向：现在做 ｜ 可关闭：是
-> 去向：implemented — [`notes/implemented/2026-10-29-method-library-workbench.md`](../../../notes/implemented/2026-10-29-method-library-workbench.md)；业务验收：用户（2026-10-30 授权真实浏览器/真实模型 E2E）
+> 去向：implemented — [`notes/implemented/feature/2026-10-29-method-library-workbench.md`](../../../notes/implemented/feature/2026-10-29-method-library-workbench.md)；业务验收：用户（2026-10-30 授权真实浏览器/真实模型 E2E）
 
 ## 当前目标
 

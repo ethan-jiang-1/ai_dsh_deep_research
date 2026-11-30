@@ -6,7 +6,7 @@ opened: 2026-11-16
 
 # BUG-204：live 文档散文里的失效路径无门禁——`runtime/README.md` 与 `scripts/README.md` 各一处旧路径
 
-> 严重级别：P2 ｜ 发现：2026-11-16 ｜ 状态：已修 — live 文档散文路径枚举（doc-prose-paths）+ doc-paths 门禁 + 三处实例修正（去向：implemented — [批 F Note](../../../notes/implemented/2026-11-16-guard-contract-hardening.md)，审查：agent — 散文注入红 / 还原绿）（2026-11-16）
+> 严重级别：P2 ｜ 发现：2026-11-16 ｜ 状态：已修 — live 文档散文路径枚举（doc-prose-paths）+ doc-paths 门禁 + 三处实例修正（去向：implemented — [批 F Note](../../../notes/implemented/bug-fix/2026-11-16-guard-contract-hardening.md)，审查：agent — 散文注入红 / 还原绿）（2026-11-16）
 >
 > 位置：[runtime/README.md](../../../runtime/README.md) 第 9 行；
 > [scripts/README.md](../../../scripts/README.md) 第 142 行；
@@ -86,7 +86,7 @@ ls tests/run/gates/final-version.spec.mjs # 存在
 
 ## 修复关联
 
-去向：implemented — [批 F Note](../../../notes/implemented/2026-11-16-guard-contract-hardening.md)。
+去向：implemented — [批 F Note](../../../notes/implemented/bug-fix/2026-11-16-guard-contract-hardening.md)。
 修复已进树；本卡同变更归档。散文枚举纯函数 = `scripts/lib/repo/doc-prose-paths.mjs`；
 `doc-paths` 门禁按同一解析序（仓根/文档目录/vendor）验证；三处实例改现路径并进反引号扫面。
 

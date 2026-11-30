@@ -6,7 +6,7 @@ opened: 2026-11-24
 
 # BUG-432：门①（HITL1 锚点门）只认中文字面「研究类型」——英文/措辞变体的合规 run 判 RED
 
-> 严重级别：P1 ｜ 发现：2026-11-24 ｜ 状态：已修 — 结论：门① 的 HITL1 签名走 askKindOf（结构化 id 优先 + 英文兜底），与门③/观察面同源；去向：implemented — 批 Note [2026-11-24-vendor-wire-semantics-and-log-tail](../../../notes/implemented/2026-11-24-vendor-wire-semantics-and-log-tail.md)；审查：agent — 机械门禁（lint / typecheck / spec / checks / verify）+ 定向回归；修复落地记录见下。
+> 严重级别：P1 ｜ 发现：2026-11-24 ｜ 状态：已修 — 结论：门① 的 HITL1 签名走 askKindOf（结构化 id 优先 + 英文兜底），与门③/观察面同源；去向：implemented — 批 Note [2026-11-24-vendor-wire-semantics-and-log-tail](../../../notes/implemented/bug-fix/2026-11-24-vendor-wire-semantics-and-log-tail.md)；审查：agent — 机械门禁（lint / typecheck / spec / checks / verify）+ 定向回归；修复落地记录见下。
 
 ## 症状
 

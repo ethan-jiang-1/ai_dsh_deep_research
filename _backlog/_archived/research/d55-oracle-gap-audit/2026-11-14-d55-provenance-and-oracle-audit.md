@@ -6,7 +6,7 @@ intent: 还原 D55（2026-11-14-verification-oracle）从 D51–D54 与探索批
 # D55 验证层 Oracle 落地复盘与缺口取证
 
 > 取证基线：`master @ 42b589e7`（Node `v22.23.1`，`pnpm@11.7.0`）
-> 关联前序：[已结卡 2026-11-14-verification-oracle](../../settled_issues/2026-11-14-verification-oracle.md) · [归档调研 verification-oracle](../verification-oracle/README.md) · [Note 2026-11-14-verification-oracle](../../../../notes/archived/2026-11-14-verification-oracle.md) · [失败类普查](../dsh-test-strategy/2026-11-13-failure-class-census.md)
+> 关联前序：[已结卡 2026-11-14-verification-oracle](../../settled_issues/2026-11-14-verification-oracle.md) · [归档调研 verification-oracle](../verification-oracle/README.md) · [Note 2026-11-14-verification-oracle](../../../../notes/archived/testing/2026-11-14-verification-oracle.md) · [失败类普查](../dsh-test-strategy/2026-11-13-failure-class-census.md)
 
 ---
 

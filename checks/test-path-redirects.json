@@ -3,12 +3,12 @@
   "redirects": [
     {
       "from": "notes/implemented/2026-11-14-notes-discipline-hardening.md",
-      "to": "notes/archived/2026-11-14-notes-discipline-hardening.md",
+      "to": "notes/archived/process/2026-11-14-notes-discipline-hardening.md",
       "reason": "2026-11-29 W4 代谢归档：规则已完整吸收进 notes/README + notes/AGENTS + c-notes 门禁 + archiving-a-note 技能"
     },
     {
       "from": "notes/implemented/2026-11-15-handoff-anchor-mechanical.md",
-      "to": "notes/archived/2026-11-15-handoff-anchor-mechanical.md",
+      "to": "notes/archived/process/2026-11-15-handoff-anchor-mechanical.md",
       "reason": "2026-11-29 W4 代谢归档：0.3.6 历史发布锚，dist-freshness 已并入 dist-tarball 与 release-check --handoff"
     },
     {

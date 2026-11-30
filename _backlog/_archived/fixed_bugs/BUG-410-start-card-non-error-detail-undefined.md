@@ -6,7 +6,7 @@ opened: 2026-11-24
 
 # BUG-410：StartCard 对非 Error 拒绝值读 `(error as Error).message`，「目录选择失败」详情退化成 undefined
 
-> 严重级别：P2（影响面小：纯观察面文案/详情，不阻断主路径）｜ 发现：2026-11-24 ｜ 状态：已修 — 结论：errorDetailOf 统一失败详情折算（Error/字符串/结构化/原始值），三处消费点收口；去向：implemented — 批 Note [2026-11-24-gate-cli-parsing-and-session-local-state](../../../notes/implemented/2026-11-24-gate-cli-parsing-and-session-local-state.md)；审查：agent — 机械门禁（lint / typecheck / spec / checks / verify）+ 定向回归；修复落地记录见下。
+> 严重级别：P2（影响面小：纯观察面文案/详情，不阻断主路径）｜ 发现：2026-11-24 ｜ 状态：已修 — 结论：errorDetailOf 统一失败详情折算（Error/字符串/结构化/原始值），三处消费点收口；去向：implemented — 批 Note [2026-11-24-gate-cli-parsing-and-session-local-state](../../../notes/implemented/bug-fix/2026-11-24-gate-cli-parsing-and-session-local-state.md)；审查：agent — 机械门禁（lint / typecheck / spec / checks / verify）+ 定向回归；修复落地记录见下。
 
 ## 症状
 

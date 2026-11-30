@@ -6,7 +6,7 @@ opened: 2026-11-17
 
 # BUG-211：doc-paths 的散文/围栏面不认退役根——`scripts/…` 写在散文、表格或路径清单里静默放行
 
-> 严重级别：P2 ｜ 发现：2026-11-17 ｜ 状态：已修（用户 2026-11-17 放行门禁触面；围栏路径清单纳入，批 Note 待收口） — 结论：doc-paths 改为形态台账驱动（表格 / 围栏路径行 / HTML href / 退役根），每形态一条注入；去向：implemented — [批 Note](../../../notes/implemented/2026-11-17-namespace-move-residual-fixes.md)；审查：agent — 红证回放 + 全量 verify/test（2026-11-17）
+> 严重级别：P2 ｜ 发现：2026-11-17 ｜ 状态：已修（用户 2026-11-17 放行门禁触面；围栏路径清单纳入，批 Note 待收口） — 结论：doc-paths 改为形态台账驱动（表格 / 围栏路径行 / HTML href / 退役根），每形态一条注入；去向：implemented — [批 Note](../../../notes/implemented/bug-fix/2026-11-17-namespace-move-residual-fixes.md)；审查：agent — 红证回放 + 全量 verify/test（2026-11-17）
 >
 > 位置：[checks/verify/gates/a-docs.mjs](../../../checks/verify/gates/a-docs.mjs) 的 `doc-paths`
 > （反引号分支有退役根判据；散文 `prosePathTokens` 与围栏路径清单没有）。

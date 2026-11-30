@@ -6,7 +6,7 @@ opened: 2026-11-16
 
 # BUG-199：离线闸漏 `dns.promises.Resolver`——武装态下 `new Resolver().resolve4()` 仍解析外网
 
-> 严重级别：P1 ｜ 发现：2026-11-16 ｜ 状态：已修 — `dns.promises.Resolver.prototype.*` 补齐 + vm 四形态行为证据（去向：implemented — [批 F Note](../../../notes/implemented/2026-11-16-guard-contract-hardening.md)，审查：agent — 行为红绿 + 武装态实测）（2026-11-16）
+> 严重级别：P1 ｜ 发现：2026-11-16 ｜ 状态：已修 — `dns.promises.Resolver.prototype.*` 补齐 + vm 四形态行为证据（去向：implemented — [批 F Note](../../../notes/implemented/bug-fix/2026-11-16-guard-contract-hardening.md)，审查：agent — 行为红绿 + 武装态实测）（2026-11-16）
 >
 > 位置：[scripts/lib/harness/replay-network-offline.cjs](../../../scripts/lib/harness/replay-network-offline.cjs)
 > 的 RESOLVE 循环（`dns.Resolver?.prototype?.[name]`）；判据纯件 =
@@ -90,7 +90,7 @@ Node 的 `dns.promises.Resolver` 是**独立类**，自己的 prototype 上有�
 
 ## 修复关联
 
-去向：implemented — [批 F Note](../../../notes/implemented/2026-11-16-guard-contract-hardening.md)。
+去向：implemented — [批 F Note](../../../notes/implemented/bug-fix/2026-11-16-guard-contract-hardening.md)。
 修复已进树；本卡同变更归档。行为证据 = `tests/run/harness/replay-network-offline.spec.mjs`
 （vm 加载 install()，假 dns/net + 假 argv）；武装态实测 `promises.Resolver → blocked ENOTFOUND`。
 

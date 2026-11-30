@@ -8,7 +8,7 @@ opened: 2026-10-08
 
 > 严重级别：P1（重要）｜发现：2026-10-08｜状态：已修 2026-10-09：B 层改为逐条判据
 > （persona / 全部 `request/header` / 三处 `user/message` 注入），并新增"基线外注入种类即红"的
-> 覆盖面自守；四角色真模型重录后回放全绿。判决与实施 = [snapshots 采纳 Note](../../../notes/implemented/2026-10-09-snapshots-adoption.md)。
+> 覆盖面自守；四角色真模型重录后回放全绿。判决与实施 = [snapshots 采纳 Note](../../../notes/implemented/testing/2026-10-09-snapshots-adoption.md)。
 
 ## 症状
 
@@ -76,7 +76,7 @@ B2 只比 `request/header` 的 tools；C 层只比渲染面 → **A/B/C 三层�
 
 1. `docs/discipline-map.md` 的 `na` 行可静默腐烂（10 条理由被证伪而无人知）；
 2. `docs/design/30-methodology-mapping.md` 内容行可被替换为 `| x | y |` 而 verify 仍全绿；
-3. `notes/archived/README.md` 进门条件 2 无任何机械面（`archived` 在 verify.mjs 中
+3. `notes/archived/AGENTS.md` 进门条件 2 无任何机械面（`archived` 在 verify.mjs 中
    **仅 2 处注释**，行 900/981）；
 4. **本条**——smoke 头注宣称的覆盖面比 `systemTextOf` 实际比对的面更宽。
 
@@ -100,4 +100,4 @@ B2 只比 `request/header` 的 tools；C 层只比渲染面 → **A/B/C 三层�
 
 标定材料（逐次判定 / 真阳假阳 / 9 类候选面表 / 两轮对抗自审记录）=
 [模型可见面标定](../research/recorded-session-obligation/2026-10-08-model-visible-calibration.md)；
-判决与依据 = [recorded-session-obligation 条目](../../../notes/archived/2026-10-08-recorded-session-obligation.md)。
+判决与依据 = [recorded-session-obligation 条目](../../../notes/archived/testing/2026-10-08-recorded-session-obligation.md)。

@@ -16,7 +16,7 @@ intent: 将 RE-01 / RE-02 / RE-04 与 vendor/dsh 沉淀的持久工程法则内�
    - **评估与测试法则**唯一住 [docs/testing.md](../../../../docs/testing.md)（验证宪法）；
    - **治理、归档与减法代谢法则**唯一住 [docs/policy.md](../../../../docs/policy.md)；
    - **产品 Agent Harness 护栏法则**唯一住 [packages/deep-research-pack/AGENTS.md](../../../../packages/deep-research-pack/AGENTS.md)；
-   - **仓级决策路由**在 [docs/decisions.md](../../../../docs/decisions.md) 新增 **D61** 一行路由，完整理由与实证落盘于毕业 Note `notes/implemented/2026-11-29-agent-eval-and-harness-evolution.md`。
+   - **仓级决策路由**在 [docs/decisions.md](../../../../docs/decisions.md) 新增 **D61** 一行路由，完整理由与实证落盘于毕业 Note `notes/implemented/testing/2026-11-29-agent-eval-and-harness-evolution.md`。
 2. **同步落盘（严守 `doc-now-only`）**：
    - 不在宪法里写“计划未来做到 X”——每一条宪章条款都与支撑它的最小载体（代码守卫 / 统计壳 / 门禁 / 校准集）**同 diff 写入**，写进去的那一刻就是“现在为真”。
 3. **无机械挂钩不成宪章**：
@@ -42,7 +42,7 @@ intent: 将 RE-01 / RE-02 / RE-04 与 vendor/dsh 沉淀的持久工程法则内�
 > 注：本节为落地前的目标草案，**严禁提前写入 `docs/decisions.md`**；待 R0–R4 全部载体与证据成立后，与毕业 Note 同变更写入。
 
 ```markdown
-| <a id="d61"></a>D61 | **Agent 本体评测、运行态硬边界与资产代谢宪章**：产品红线优先走 DSH `tools.guard`/`post-execute` 而非散文劝说；真模型评测强制 `repeat≥3`（`pass@k`/`pass^k`/条件 NFR）与 `Mb=0`；Critic 无政策化并拆报 `TPR/TNR/Youden J`；研发侧以带分母逃逸率 + `Stress-test & Strip` 驱动资产减法、归档免扫 | [testing §2.5](./testing.md#agent-eval-and-metabolism-charter) · [policy](./policy.md) · [pack/AGENTS](../packages/deep-research-pack/AGENTS.md) · [Note](../notes/implemented/2026-11-29-agent-eval-and-harness-evolution.md) |
+| <a id="d61"></a>D61 | **Agent 本体评测、运行态硬边界与资产代谢宪章**：产品红线优先走 DSH `tools.guard`/`post-execute` 而非散文劝说；真模型评测强制 `repeat≥3`（`pass@k`/`pass^k`/条件 NFR）与 `Mb=0`；Critic 无政策化并拆报 `TPR/TNR/Youden J`；研发侧以带分母逃逸率 + `Stress-test & Strip` 驱动资产减法、归档免扫 | [testing §2.5](./testing.md#agent-eval-and-metabolism-charter) · [policy](./policy.md) · [pack/AGENTS](../packages/deep-research-pack/AGENTS.md) · [Note](../notes/implemented/testing/2026-11-29-agent-eval-and-harness-evolution.md) |
 ```
 
 ---

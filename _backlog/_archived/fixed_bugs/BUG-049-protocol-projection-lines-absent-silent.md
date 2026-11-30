@@ -6,7 +6,7 @@ opened: 2026-11-11
 
 # BUG-049：§Protocol 的「来源/投入/输出」行缺席或读不出时审计零 finding——只对在场行对账
 
-> 严重级别：P2 ｜ 发现：2026-11-11 ｜ 状态：已修 — 用户 2026-11-11 指示「所有 bug 都要修复」授权；§Protocol 的 来源/投入/输出 行缺席改 warning（projection-source-missing / projection-effort-missing / projection-output-missing），完整投影仍绿；三行逐条先红后绿（2026-11-11，去向：implemented — [Note](../../../notes/implemented/2026-11-11-protocol-audit-presence-and-depth-codec.md)，审查：agent 自审 + 机械门禁）
+> 严重级别：P2 ｜ 发现：2026-11-11 ｜ 状态：已修 — 用户 2026-11-11 指示「所有 bug 都要修复」授权；§Protocol 的 来源/投入/输出 行缺席改 warning（projection-source-missing / projection-effort-missing / projection-output-missing），完整投影仍绿；三行逐条先红后绿（2026-11-11，去向：implemented — [Note](../../../notes/implemented/bug-fix/2026-11-11-protocol-audit-presence-and-depth-codec.md)，审查：agent 自审 + 机械门禁）
 
 ## 症状
 
@@ -92,7 +92,7 @@ strategy warning），以及 §Protocol 之外的其它「可选项」检查。
 
 ## 修复关联
 
-已落地（2026-11-11）：`checkProjectionDetails` 增 `projectionLineOf`（行缺席 / 空值同判）+ 三条缺失 warning；完整投影仍绿，行在值漂移仍红；`checkPlanRef` 空 planText 分支补「由 schema-scan 兜底」注释。证据 = `tests/run/protocol-core.test.mjs` BUG-049 用例先红后绿（26/26）、`pnpm test` 1184/0。去向 = [Note](../../../notes/implemented/2026-11-11-protocol-audit-presence-and-depth-codec.md)。
+已落地（2026-11-11）：`checkProjectionDetails` 增 `projectionLineOf`（行缺席 / 空值同判）+ 三条缺失 warning；完整投影仍绿，行在值漂移仍红；`checkPlanRef` 空 planText 分支补「由 schema-scan 兜底」注释。证据 = `tests/run/protocol-core.test.mjs` BUG-049 用例先红后绿（26/26）、`pnpm test` 1184/0。去向 = [Note](../../../notes/implemented/bug-fix/2026-11-11-protocol-audit-presence-and-depth-codec.md)。
 
 原始处置（留档）：修复触及验收合同（`protocol-audit` 是 L4 门），按 [_backlog/AGENTS](../../AGENTS.md) 不由本卡自授权。
 

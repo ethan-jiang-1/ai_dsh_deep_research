@@ -6,7 +6,7 @@ opened: 2026-11-24
 
 # BUG-422：findings 判 `gap: supported` 但没有任何支撑证据仍 PASS——「结论无证据」可过交付门
 
-> 严重级别：P1 ｜ 发现：2026-11-24 ｜ 状态：已修 — 结论：gap=supported 且零证据指针 = RED；needs_search/insufficient 不受影响（负控）；去向：implemented — 批 Note [2026-11-24-encoding-equivalence-and-gate-prerequisites](../../../notes/implemented/2026-11-24-encoding-equivalence-and-gate-prerequisites.md)；审查：agent — 机械门禁（lint / typecheck / spec / checks / verify）+ 定向回归；修复落地记录见下。
+> 严重级别：P1 ｜ 发现：2026-11-24 ｜ 状态：已修 — 结论：gap=supported 且零证据指针 = RED；needs_search/insufficient 不受影响（负控）；去向：implemented — 批 Note [2026-11-24-encoding-equivalence-and-gate-prerequisites](../../../notes/implemented/bug-fix/2026-11-24-encoding-equivalence-and-gate-prerequisites.md)；审查：agent — 机械门禁（lint / typecheck / spec / checks / verify）+ 定向回归；修复落地记录见下。
 
 ## 症状
 

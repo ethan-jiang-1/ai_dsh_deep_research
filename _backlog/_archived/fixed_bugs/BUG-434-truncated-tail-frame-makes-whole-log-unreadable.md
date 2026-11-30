@@ -6,7 +6,7 @@ opened: 2026-11-24
 
 # BUG-434：崩溃尾帧把整份会话日志判成不可读——恢复工具在崩溃现场看不到任何事件
 
-> 严重级别：P2 ｜ 发现：2026-11-24 ｜ 状态：已修 — 结论：会话日志三态：完好 / 尾帧截断（可用前缀 + truncatedTail）/ 中间损坏（不可读）；run-state 如实外露；去向：implemented — 批 Note [2026-11-24-vendor-wire-semantics-and-log-tail](../../../notes/implemented/2026-11-24-vendor-wire-semantics-and-log-tail.md)；审查：agent — 机械门禁（lint / typecheck / spec / checks / verify）+ 定向回归；修复落地记录见下。
+> 严重级别：P2 ｜ 发现：2026-11-24 ｜ 状态：已修 — 结论：会话日志三态：完好 / 尾帧截断（可用前缀 + truncatedTail）/ 中间损坏（不可读）；run-state 如实外露；去向：implemented — 批 Note [2026-11-24-vendor-wire-semantics-and-log-tail](../../../notes/implemented/bug-fix/2026-11-24-vendor-wire-semantics-and-log-tail.md)；审查：agent — 机械门禁（lint / typecheck / spec / checks / verify）+ 定向回归；修复落地记录见下。
 
 ## 症状
 

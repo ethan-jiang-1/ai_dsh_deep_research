@@ -1,6 +1,6 @@
 # DSH 纪律全量矩阵（逐源三态表）
 
-> 层：参考查表。治理摘要、载体分工与维护面合同住 [policy.md](../policy.md)；本表是 [AGENTS.md](../../AGENTS.md) §纪律的**全量三态明细**（首轮清点实录 = [dsh-discipline Note](../../notes/archived/2026-09-24-dsh-discipline.md)）。
+> 层：参考查表。治理摘要、载体分工与维护面合同住 [policy.md](../policy.md)；本表是 [AGENTS.md](../../AGENTS.md) §纪律的**全量三态明细**（首轮清点实录 = [dsh-discipline Note](../../notes/archived/process/2026-09-24-dsh-discipline.md)）。
 > 每行三态：**照搬**（原样继承，带本仓落点）/ **带证据适配**（语义保留、载体改造，带证据）/ **不适用**（带可判定重估触发——受 `discipline-na-trigger` 与 `discipline-state-vocab` 门禁把守）。源头 = `vendor/dsh` submodule（tag `dsh-v0.2.1-rc.5`，只读铁律）。
 
 ## 源目录（按需查询入口）
@@ -30,13 +30,13 @@
 | Files end with exactly one trailing newline | verify 门禁 md-utf8-newline（tracked 全量） | 照搬 |
 | Add/update an Agent Note **only for lasting decision rationale**（机械与局部编辑——含本地 UI 呈现/交互——豁免；0.1.7 判据自 0.1.5 的 non-trivial 全量收窄） | AGENTS §notes 写入触发（同 diff）+ notes/AGENTS.md §什么时候必须写 Note + note-format 门禁 | 照搬（判据按 0.1.7 收窄） |
 | Plugins, not loop changes（新行为走扩展点，不改 agent-loop） | 组合面（preset/skill/bundle 行）+ 观察面 client 面（`src/client/` 只注册页签/工具卡槽，D18） | 带证据适配（两处贡献都走 DSH 扩展点；agent-loop 属 vendor，本仓零改动——client 面只用 `slots`/`sidebarRightTabs` 注册面） |
-| Prefer maintained dependencies over hand-rolling（真能删掉自 owned 代码与测试时） | 测试栈 node:test、regex 断言——维护中的标准件顶掉自造；tsx/pnpm 构建链引入（vendor 落地）而非自造。**zstd 解压是反例且有意为之**：`checks/lib/shared/zstd-read.mjs` 走 `spawnSync('zstd')` 调 CLI，非 `node:zlib`——多帧拼接日志 node:zlib 只解第一帧（2026-09-24 实测整轮误判「1 事件」），该项否决见 [observability-gui](../../notes/implemented/2026-09-24-observability-gui.md) 与 [layering-v2](../../notes/implemented/2026-10-09-layering-v2.md) 输掉的方案 | 带证据适配（标准件**确实删掉自 owned 代码与测试**的两处兑现：测试栈、构建链；zstd 一项经实测后**主动保留自 owned 调用段**——判据的后半句「确实删掉」不成立时就不替换，正是本规则的边界，非偏离） |
+| Prefer maintained dependencies over hand-rolling（真能删掉自 owned 代码与测试时） | 测试栈 node:test、regex 断言——维护中的标准件顶掉自造；tsx/pnpm 构建链引入（vendor 落地）而非自造。**zstd 解压是反例且有意为之**：`checks/lib/shared/zstd-read.mjs` 走 `spawnSync('zstd')` 调 CLI，非 `node:zlib`——多帧拼接日志 node:zlib 只解第一帧（2026-09-24 实测整轮误判「1 事件」），该项否决见 [observability-gui](../../notes/implemented/feature/2026-09-24-observability-gui.md) 与 [layering-v2](../../notes/implemented/testing/2026-10-09-layering-v2.md) 输掉的方案 | 带证据适配（标准件**确实删掉自 owned 代码与测试**的两处兑现：测试栈、构建链；zstd 一项经实测后**主动保留自 owned 调用段**——判据的后半句「确实删掉」不成立时就不替换，正是本规则的边界，非偏离） |
 | Tests describe behavior, not correctness（过时行为随测试一起改） | tests/ 契约测试（evaluation-contract 对手册谓词、dashboard 对文件形状）；行为变更同 diff 改锚 | 照搬 |
 | No hardcoded tunables（部署可变量必须是 config 字段） | preset 工具行 config（tool-todo allowParallelInProgress、tool-web 超时）皆声明为 config；层版本钉在运行中 dsh 的 exact 版本 | 带证据适配（载体 = cordis 行 config 而非代码 Config 类型） |
 | TODO 标记分级（FIXME/TODO/XXX 按紧急度） | 沿用（仓内出现时按此分级） | 照搬 |
 | Record externally perceptible breaking changes in an upgrade guide（对外可感知破坏面在其引入的变更内即写 `docs/upgrade-guide/`；0.2.0 新增） | 本仓当前为本地 tarball 交付（npm 市场 staged，尚无外部 npm 下游版本树）；上游 `vendor/dsh/docs/upgrade-guide/v*` 各版本目录逐条纳管入 `alignment-ledger.json`（`align-ledger` 门禁），本包自身换 pin 与兼容迁移由升 pin Note 承载 | 不适用（本仓尚未公开发布 npm——**重估触发**：首次执行 `npm publish` 对外分发且随后引入破坏性配置/数据面变更时） |
 | Source plane vs artifact plane, never mixed（静态测试走 src，吃构建产物的测试声明依赖） | L1 双通道：preset.e2e 源码域（overlay 指 src）+ 安装域（plugin add 正式路径）；根 tsconfig 门面 = 源码面解析 | 带证据适配（两平面在本仓 = 源码域/安装域两通道，D14） |
-| Design each tool's UI presentation up front（呈现先于实现设计） | 观察面确实先设计后实现：run-dashboard 走 RFC；debug-dashboard-plus 无独立 RFC（该文档名悬空，实际随 [observability-gui](../../notes/implemented/2026-09-24-observability-gui.md) 落地）。preset persona/skill 是工具的行为呈现面（先定稿文本再挂载），但「R1 起逐角色先定稿」在 R1 scaffold Note 中无记载——属事后归纳，不是当时纪律 | 带证据适配（呈现面 = 观察面的先设计兑现；persona 侧是归纳而非既成纪律） |
+| Design each tool's UI presentation up front（呈现先于实现设计） | 观察面确实先设计后实现：run-dashboard 走 RFC；debug-dashboard-plus 无独立 RFC（该文档名悬空，实际随 [observability-gui](../../notes/implemented/feature/2026-09-24-observability-gui.md) 落地）。preset persona/skill 是工具的行为呈现面（先定稿文本再挂载），但「R1 起逐角色先定稿」在 R1 scaffold Note 中无记载——属事后归纳，不是当时纪律 | 带证据适配（呈现面 = 观察面的先设计兑现；persona 侧是归纳而非既成纪律） |
 | Plan unit/e2e/snapshot coverage for seams | testing.md 五面合同（L0–L4）先于框架定案（D6） | 带证据适配 |
 | Registrations are effects（一切贡献走 ctx.effect，register 返回 disposer） | client 面 `src/client/index.ts`：四处注册全量 `scoped.effect(...)` 包裹（页签类型 `sidebarRightTabs.register` / 页签槽体 / 活标题槽体 / 工具卡循环逐 key `slots.inject`） | 照搬（D18 后本仓有自写 cordis 插件代码；证据 = 门禁 `client-effect-wrap` 全量断言 + `client-load.entry` 真浏览器挂载断言） |
 | ~~Runtime invariants assert owned relationships~~（invariant 包规则） | **vendor 0.2.1 已删除**该条与布局行 `runtime-diagnostics/`，`packages/` 下亦无 invariant 组——本仓无需落点。**复活条件** = 上游恢复 invariant 包族 | 不适用（上游已移除——2026-10-19 复核：pin 0.1.7 有该条、0.2.1 零命中；**复活条件**：上游恢复 invariant 包族时） |
@@ -76,12 +76,12 @@
 
 | DSH 做法 | 本仓落点 | 状态 |
 |---|---|---|
-| Agent Note 生命周期（proposed/implemented/rejected + archived 冻结） | notes/ 四目录全在场：proposed/ · implemented/ · **[archived/](../../notes/archived/README.md)**（冻结快照，2026-09-27 用户指令启用；含事故复盘）· rejected/；`postmortem/` 已于 2026-10-30 退役（事故复盘冻结进 archived/）；冻结纪律 = archived/README | 照搬 |
+| Agent Note 生命周期（proposed/implemented/rejected + archived 冻结） | notes/ 四目录全在场：proposed/ · implemented/ · **[archived/](../../notes/archived/AGENTS.md)**（冻结快照，2026-09-27 用户指令启用；含事故复盘）· rejected/；`postmortem/` 已于 2026-10-30 退役（事故复盘冻结进 archived/）；冻结纪律 = archived/README | 照搬 |
 | Every new Note triggers a supersession check（同决定搜树：更新/互链/吸收后删） | AGENTS §notes 取代检查 bullet + notes/README §决定覆盖与取代检查（SDLC reference 01 吸纳） | 照搬 |
 | Alternatives considered mandatory（没记击败了什么 = 会重开讼） | guides/dev-loop.md §4 骨架 + note-format 门禁（## 输掉的方案在场断言） | 照搬 |
-| Implemented Note 保持 current（路径/默认值随实现同 diff；逆转写新 Note 互链） | [notes/implemented/README.md](../../notes/implemented/README.md) 头注 + [notes/README.md](../../notes/README.md) 时态表；毕业 = 正文改写（guides/dev-loop.md §4）。（根 AGENTS §notes 已压成指针，具体条文在子树——2026-10-19 复核修正） | 照搬 |
+| Implemented Note 保持 current（路径/默认值随实现同 diff；逆转写新 Note 互链） | [notes/implemented/AGENTS.md](../../notes/implemented/AGENTS.md) 头注 + [notes/README.md](../../notes/README.md) 时态表；毕业 = 正文改写（guides/dev-loop.md §4）。（根 AGENTS §notes 已压成指针，具体条文在子树——2026-10-19 复核修正） | 照搬 |
 | Note 格式机械化（verify-agent-note-format） | verify 门禁 note-format（regex 版 + grandfather 条款——本仓轻量适配） | 带证据适配 |
-| 归档树 append-only hash manifest | [archived/](../../notes/archived/README.md) 用"单文件 + `> 归档：<日期>` 行"等价落地（无 triplet/hash 基础设施）；冻结纪律 = 正文永不修改 | 带证据适配（manifest 面不引入——当前规模下目录树即清单） |
+| 归档树 append-only hash manifest | [archived/](../../notes/archived/AGENTS.md) 用"单文件 + `> 归档：<日期>` 行"等价落地（无 triplet/hash 基础设施）；冻结纪律 = 正文永不修改 | 带证据适配（manifest 面不引入——当前规模下目录树即清单） |
 
 ## 源 5：vendor docs/postmortem/（事故复盘）
 
@@ -92,7 +92,7 @@ vendor 的事故复盘住在 **`docs/postmortem/`**（编号条目 + `README.md`
 
 | DSH 做法 | 本仓落点 | 状态 |
 |---|---|---|
-| 事故复盘的进门判据（到达不该到达的地方）+ 编号条目 + 必须链接由事故催生的 guardrails | 本仓不设独立目录：判据与五节骨架（症状/为什么没早发现/根因/修复/新增防线）= [notes/README §事故复盘](../../notes/README.md)；事故原文冻结在 [notes/archived/](../../notes/archived/README.md)（2026-10-30 层退役迁入）；产物落 `testing.md` / `triggers.md` 才闭环 | 带证据适配 |
+| 事故复盘的进门判据（到达不该到达的地方）+ 编号条目 + 必须链接由事故催生的 guardrails | 本仓不设独立目录：判据与五节骨架（症状/为什么没早发现/根因/修复/新增防线）= [notes/README §事故复盘](../../notes/README.md)；事故原文冻结在 [notes/archived/](../../notes/archived/AGENTS.md)（2026-10-30 层退役迁入）；产物落 `testing.md` / `triggers.md` 才闭环 | 带证据适配 |
 | 层的位置：`docs/postmortem/`（与"当前合同"同层，属文档 tier 表一行） | 事故原文冻结在 `notes/archived/`（历史证据层；2026-10-30 由 `notes/postmortem/` 退役迁入）；活跃判据 = [notes/README §事故复盘](../../notes/README.md) | 带证据适配（登记偏离：docs 只写 now，事故叙事归冻结证据层） |
 | 双子语三件套 | 单语 | 不适用（同全仓单语登记——**重估触发**：转双语交付时） |
 
@@ -196,13 +196,13 @@ vendor 根部其余结构面的处置（二轮逐项登记，避免"没抄=遗�
 | `benchmarks/` · `native/` · `python/` · `patches/` · `apps/` | 不适用：本仓无这些发布 lane 与运行时面 |
 | `CONTRIBUTING.md` · `SAFETY.md` · `SECURITY` · `THIRD_PARTY_NOTICES.md` · `BRAND_GUIDELINES.md` | **已具备（2026-10-25 开源发布）**：`CONTRIBUTING.md` / `SECURITY.md` / `.github/workflows/ci.yml`；`SAFETY.md`、`THIRD_PARTY_NOTICES.md`、`BRAND_GUIDELINES.md` 仍不适用（无运行时安全授权面、无捆绑第三方代码、无独立品牌资产政策）；重估触发 = 出现外部贡献分级审批或捆绑第三方代码时 |
 | `.editorconfig` · `.gitattributes` · lint（oxlint）· 重复代码检测（jscpd）· vitest 系列配置 · `lefthook.yml` | 前两件已具备（`repo-conventions` 门禁强制与 vendor 对齐）；**`oxlint` 已采纳**（`.oxlintrc.json` + `pnpm lint` + verify `pack-lint`；因 CI `keyless` 无 `vendor-build` 暂不引入 `oxlint-tsgolint`，领域语义由 `semantic-guardrails.test.mjs` 承担）；后三件未引入（测试栈 = node:test），Markdown 纪律由门禁承担，git 钩子 = `tools/hooks/pre-commit` |
-| `LICENSE` | **已定：MIT**（2026-10-25 开源发布；根与 pack 各一份 [LICENSE](../../LICENSE)，两处 `package.json` 均 `license: MIT`；pack `private: false` 可发布）——决定与输掉的方案 = [开源发布 Note](../../notes/implemented/2026-10-25-open-source-launch.md) |
+| `LICENSE` | **已定：MIT**（2026-10-25 开源发布；根与 pack 各一份 [LICENSE](../../LICENSE)，两处 `package.json` 均 `license: MIT`；pack `private: false` 可发布）——决定与输掉的方案 = [开源发布 Note](../../notes/implemented/process/2026-10-25-open-source-launch.md) |
 
 <a id="source-10"></a>
 ## 源 10：_digested/test-strategy 语料（测试策略消化 16 篇；catalog 基线 = rc.5，7 篇 reverified / 9 篇 carried；见 [reference/external.md](./external.md)）
 
 > 语料身份与吸收落点 = [reference/external.md](./external.md)；对照总账正本 = test-strategy 采纳
-> Note（[notes/implemented/2026-10-04-test-strategy-adoption.md](../../notes/implemented/2026-10-04-test-strategy-adoption.md)）。
+> Note（[notes/implemented/testing/2026-10-04-test-strategy-adoption.md](../../notes/implemented/testing/2026-10-04-test-strategy-adoption.md)）。
 > 本表只收语料带来的**增量**结论；与源 1–9 重复的教义不重复登记。
 
 | 语料教义 | 本仓落点 | 状态 |
@@ -225,7 +225,7 @@ vendor 根部其余结构面的处置（二轮逐项登记，避免"没抄=遗�
 <a id="source-11"></a>
 ## 源 11：_dsh_plugin_agent_ready_development 语料（二代，独立插件仓专版）
 
-> 语料身份与钉版 = [reference/external.md](./external.md)；对照总账正本 = [吸收审计毕业 Note](../../notes/implemented/2026-10-07-dsh-plugin-corpus-absorption.md)（通读范围、已具备逐件对照表、痛点归因与输掉的方案）。本表只收**二代增量**结论；一代语料已覆盖的不重复登记。
+> 语料身份与钉版 = [reference/external.md](./external.md)；对照总账正本 = [吸收审计毕业 Note](../../notes/implemented/process/2026-10-07-dsh-plugin-corpus-absorption.md)（通读范围、已具备逐件对照表、痛点归因与输掉的方案）。本表只收**二代增量**结论；一代语料已覆盖的不重复登记。
 
 | 二代语料增量 | 本仓落点 | 状态 |
 |---|---|---|
@@ -233,7 +233,7 @@ vendor 根部其余结构面的处置（二轮逐项登记，避免"没抄=遗�
 | 完成判断公理：能加载 ≠ 有行为证据 ≠ 能安装 ≠ 已获交付批准 | evaluation §完成判断四分离（四结果 ↔ L1 挂载 / L1 行为断言 / L2 / 收尾对账+用户批准） | 照搬 |
 | 门禁自测模式（语料 verify.spec.mjs：完整副本 + 真实 verifier 入口 + invalid case 真被拒才算数） | [gates.e2e](../../checks/smoke/gates.e2e.mjs)（临时副本 + 注入回归经真实 verify 入口点名报红 + 零注入对照组防断言空转）+ [tests/checks/harness/verify-gates.test.mjs](../../tests/checks/harness/verify-gates.test.mjs)（案例表 ↔ gates 数组静态对账） | 带证据适配（子进程归 smoke 道——layering 禁默认回归 spawn；副本 = tracked 全量，等价 fresh clone——曾有的「运行区链接目标补拷」对冲已随 BUG-016 修复移除） |
 | 验证词汇：oracle 独立预期 / real composition / semantic review | [reference/glossary.md](./glossary.md) 验证词汇行 | 照搬 |
-| 六误区清单（goal≠验收 / mock-only / 刷新≠接受 / 空 invariant / agent-loop / 不抄主仓治理） | 逐条散落既有登记（D6 / L1 真挂载 / tests·AGENTS fix fixtures / 本表源 1 与 alignment-ledger / 不适用登记）——不另立第二份清单（理由 = [毕业 Note](../../notes/implemented/2026-10-07-dsh-plugin-corpus-absorption.md) 输掉的方案） | 带证据适配（散落形态：六条各自有登记载体，本条不另立第二份清单——理由见毕业 Note 输掉的方案；散落 = 需按条检索，不是免检） |
+| 六误区清单（goal≠验收 / mock-only / 刷新≠接受 / 空 invariant / agent-loop / 不抄主仓治理） | 逐条散落既有登记（D6 / L1 真挂载 / tests·AGENTS fix fixtures / 本表源 1 与 alignment-ledger / 不适用登记）——不另立第二份清单（理由 = [毕业 Note](../../notes/implemented/process/2026-10-07-dsh-plugin-corpus-absorption.md) 输掉的方案） | 带证据适配（散落形态：六条各自有登记载体，本条不另立第二份清单——理由见毕业 Note 输掉的方案；散落 = 需按条检索，不是免检） |
 | 主仓治理全套（Issue/PR policy、weighted approval、stacked PR、release lane、`.github/` 执行层） | 最小开源治理 = keyless CI（[ci.yml](../../.github/workflows/ci.yml)）+ 本地 pre-commit + 窄切片 + 收尾对账；Issue/PR policy、weighted approval、stacked PR、release lane 未采纳 | 带证据适配（2026-10-25 开源发布：CI 骨架落地；其余治理面的重估 = 需要外部贡献者分级审批、堆叠 PR 或自动化发布时） |
 
 ## 重审触发路径
@@ -261,9 +261,9 @@ vendor 根部其余结构面的处置（二轮逐项登记，避免"没抄=遗�
   按 [源 10](#source-10) 重校。
 - **本仓立卡的 vendor seam 缺口**（升 pin 时核上游是否已修——已修即撤本行，未修带证据重估）：
   会话日志逐帧 / 逐 turn flush + SIGTERM finalizer 清缓冲、至少 turn 边界强制落盘
-  （BUG-007，[vendor-wire-semantics-and-log-tail Note](../../notes/implemented/2026-11-24-vendor-wire-semantics-and-log-tail.md)）；
+  （BUG-007，[vendor-wire-semantics-and-log-tail Note](../../notes/implemented/bug-fix/2026-11-24-vendor-wire-semantics-and-log-tail.md)）；
   boot 时对 turnOpen 会话做中断对账、补写 `turn/end` + `end-seed` 终局事件
-  （BUG-009，[goal-hitl-alignment Note](../../notes/implemented/2026-11-10-goal-hitl-alignment.md)）。
+  （BUG-009，[goal-hitl-alignment Note](../../notes/implemented/bug-fix/2026-11-10-goal-hitl-alignment.md)）。
 
 复核结论（"无命中/改写哪几行"）连同新 tag 与日期，写进该轮「升 pin 重校」条目的毕业 Note
 ——**逐条结论本身即是重审记录**，不另建维护页（避免第二份会漂移的清单）。
@@ -273,7 +273,7 @@ vendor 根部其余结构面的处置（二轮逐项登记，避免"没抄=遗�
 | 纪律 | 落点 | 机械把守 |
 |---|---|---|
 | [D53](../decisions.md#d53) 测试文件名 = 证据车道 | [tests/AGENTS](../../tests/AGENTS.md) / [checks/AGENTS](../../checks/AGENTS.md) / [checks/README](../../checks/README.md) | [test-lanes](../../tests/checks/shared/test-lanes.test.mjs) / [smoke-registry](../../tests/checks/test-infra/smoke-registry.test.mjs) / [smoke-oracle-surface](../../tests/checks/test-infra/smoke-oracle-surface.test.mjs) / layering ④ |
-| [D54](../decisions.md#d54) 三环四账五关 | [testing.md](../testing.md) / [三环四账五关 Note](../../notes/implemented/2026-11-13-test-strategy-operating-model.md) | [test-lanes](../../tests/checks/shared/test-lanes.test.mjs) / [smoke-registry](../../tests/checks/test-infra/smoke-registry.test.mjs) / [smoke-oracle-surface](../../tests/checks/test-infra/smoke-oracle-surface.test.mjs) / [ci-jobs](../../tests/checks/test-infra/ci-jobs.test.mjs) / decisions-now |
+| [D54](../decisions.md#d54) 三环四账五关 | [testing.md](../testing.md) / [三环四账五关 Note](../../notes/implemented/testing/2026-11-13-test-strategy-operating-model.md) | [test-lanes](../../tests/checks/shared/test-lanes.test.mjs) / [smoke-registry](../../tests/checks/test-infra/smoke-registry.test.mjs) / [smoke-oracle-surface](../../tests/checks/test-infra/smoke-oracle-surface.test.mjs) / [ci-jobs](../../tests/checks/test-infra/ci-jobs.test.mjs) / decisions-now |
 
 ## 维护规则
 
@@ -283,10 +283,10 @@ vendor 根部其余结构面的处置（二轮逐项登记，避免"没抄=遗�
   的现状，因此下列事件发生时须同 diff 复核相关行——① 新增/退役自写代码面（如 D18 驾驶舱
   client 插件）；② 激活或清空某个 notes 层（如 archived/ 2026-09-27 启用）；③ 新增对接面、
   生成物或夹具族（如 snapshot-replay 夹具）。**只认 vendor 换 tag 会让"本仓落点"列单边腐烂**
-  ——实测教训 = [agent-ready-absorption Note](../../notes/implemented/2026-09-25-agent-ready-absorption.md)（2026-10-08 二轮复核：当时 10 处 `na`/落点已失真，`align-ledger` 只判存在性、判不出语义过期）；
+  ——实测教训 = [agent-ready-absorption Note](../../notes/implemented/process/2026-09-25-agent-ready-absorption.md)（2026-10-08 二轮复核：当时 10 处 `na`/落点已失真，`align-ledger` 只判存在性、判不出语义过期）；
 - ⚠️ **`不适用` 是"当时不适用"，不是豁免**：写 `不适用` 必须同时给出**可判定的失效条件**
   （"本仓无 X" 形态），由 `align-ledger` 门禁的活性断言机械复核——理由变假即红。**把
   `不适用` 当成永久免检区 = 依据静默腐烂**（同上教训）；
 - 每轮重校的**重审命中与逐条结论**写进该轮「升 pin 重校」流程记录（本表不建维护页、
   不带版本变更史）——流程与逐轮结论 = [bumping-vendor-pin 技能](../../.agents/skills/bumping-vendor-pin/SKILL.md) §3 +
-  [021rc2 Note](../../notes/archived/2026-10-19-vendor-pin-bump-021rc2.md)；历史轮次见归档。
+  [021rc2 Note](../../notes/archived/process/2026-10-19-vendor-pin-bump-021rc2.md)；历史轮次见归档。

@@ -6,7 +6,7 @@ opened: 2026-11-27
 
 # BUG-450：tools/env.sh 仅用 BASH_SOURCE[0] 取仓库根路径，在 macOS 默认 zsh 下 source 会偏移 DSH_HOME 并使 dsh 失效
 
-> 严重级别：P2 ｜ 发现：2026-11-27 ｜ 状态：已修 — 结论：tools/env.sh 兼容 BASH_SOURCE / ZSH_VERSION (${(%):-%x}) / $0 并校验仓库根标志，hooks 复用已解析根路径；去向：implemented — [2026-11-27-cockpit-ux-ui-audit-fixes](../../../notes/implemented/2026-11-27-cockpit-ux-ui-audit-fixes.md)
+> 严重级别：P2 ｜ 发现：2026-11-27 ｜ 状态：已修 — 结论：tools/env.sh 兼容 BASH_SOURCE / ZSH_VERSION (${(%):-%x}) / $0 并校验仓库根标志，hooks 复用已解析根路径；去向：implemented — [2026-11-27-cockpit-ux-ui-audit-fixes](../../../notes/implemented/bug-fix/2026-11-27-cockpit-ux-ui-audit-fixes.md)
 
 ## 症状
 

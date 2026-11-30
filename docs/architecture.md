@@ -1,6 +1,6 @@
 # 架构：repo 形态、组合层与通道选型
 
-> 层：顶层总架构（为什么这样分层与组合）。工程范式照搬 `ai_dsh_company`（解剖报告见 [dsh-plugin-repo-anatomy](../notes/archived/2026-09-24-dsh-plugin-repo-anatomy.md)）；DSH 机制的权威在本仓 `vendor/dsh/` pinned submodule（tag 与钉 commit 正本 = [AGENTS.md](../AGENTS.md) + `.gitmodules`；只读铁律由 `vendor-pin`/`vendor-clean` 把守，[D10](./decisions.md#d10)）。
+> 层：顶层总架构（为什么这样分层与组合）。工程范式照搬 `ai_dsh_company`（解剖报告见 [dsh-plugin-repo-anatomy](../notes/archived/process/2026-09-24-dsh-plugin-repo-anatomy.md)）；DSH 机制的权威在本仓 `vendor/dsh/` pinned submodule（tag 与钉 commit 正本 = [AGENTS.md](../AGENTS.md) + `.gitmodules`；只读铁律由 `vendor-pin`/`vendor-clean` 把守，[D10](./decisions.md#d10)）。
 > 读完去哪：角色契约 = [contracts/roles.md](./contracts/roles.md)；运行状态 = [contracts/data-model.md](./contracts/data-model.md)；研究驾驶舱 = [contracts/client-ui.md](./contracts/client-ui.md)。
 
 ## 1. repo 形态
@@ -32,7 +32,7 @@ vendor/dsh/                    pinned submodule（只读铁律；tag 与钉 comm
 
 | 层 | 载体 | 放什么 | 教义 |
 |---|---|---|---|
-| bundle 层 | `cordis.patch.yml` | host 共享行：preset roster（`default: lead`）、检索底座（[D30](./decisions.md#d30)/[D31](./decisions.md#d31)）、present；团队层与 `ui-agent-team` 归 vendor `agent-team-profile`（[Note](../notes/implemented/2026-09-24-m2-p1-run-channel.md)）；provider 行归 base 出厂行（[D9](./decisions.md#d9)，守卫 = [presets.spec.mjs](../tests/pack/scripts/presets.spec.mjs)） | `- id:` 只替换已有行；**新增必须 `- insert:`**；`baseUrl` = profile 目录，路径写错会 ENOENT 静默空 |
+| bundle 层 | `cordis.patch.yml` | host 共享行：preset roster（`default: lead`）、检索底座（[D30](./decisions.md#d30)/[D31](./decisions.md#d31)）、present；团队层与 `ui-agent-team` 归 vendor `agent-team-profile`（[Note](../notes/implemented/process/2026-09-24-m2-p1-run-channel.md)）；provider 行归 base 出厂行（[D9](./decisions.md#d9)，守卫 = [presets.spec.mjs](../tests/pack/scripts/presets.spec.mjs)） | `- id:` 只替换已有行；**新增必须 `- insert:`**；`baseUrl` = profile 目录，路径写错会 ENOENT 静默空 |
 | preset 层 | `presets/<role>.patch.yml`（单行 `@deepseek-ai/dsh-agent-preset`，`config.plugins` 内声明子插件；`presets/<role>/` 只放 `skills/`） | 角色组合：persona + 时钟（`time-context`）+ 硬隔离 skills + 工具面 + `agent-instructions` | **preset 自包含**（DSH 无 patch 继承）：角色要用的行必须自己声明 |
 
 `tool-todo` 行若显式声明，`allowParallelInProgress` 是**必填 config**（漏抄会导致挂载炸且 UI 吞错，四研究角色 preset 已全部带上）。
@@ -41,7 +41,7 @@ vendor/dsh/                    pinned submodule（只读铁律；tag 与钉 comm
 
 | 通道 | 载体 | 用途 | 边界依据 |
 |---|---|---|---|
-| **Agent Teams（主通道）** | `agent-team` + `tool-agent-team`（vendor `agent-team-profile` 层，禁用全局 `control` / `list-agents`；[m2-p1-run-channel](../notes/implemented/2026-09-24-m2-p1-run-channel.md)） | 持续对话、任务板、多轮往返：scout 汇报 → analyst 接力 → critic 审查 → analyst 补证 | 续驶语义归 team；subagent 工具仍在但 provider 可续但 Team 控制面不可达，实际 one-shot（合同见 `team-assembly`） |
+| **Agent Teams（主通道）** | `agent-team` + `tool-agent-team`（vendor `agent-team-profile` 层，禁用全局 `control` / `list-agents`；[m2-p1-run-channel](../notes/implemented/process/2026-09-24-m2-p1-run-channel.md)） | 持续对话、任务板、多轮往返：scout 汇报 → analyst 接力 → critic 审查 → analyst 补证 | 续驶语义归 team；subagent 工具仍在但 provider 可续但 Team 控制面不可达，实际 one-shot（合同见 `team-assembly`） |
 | subagent（工人） | `tool-subagent`（`maxDepth: 2`、`allowedAgentPresets: [scout, analyst, critic, research-worker, research-wave]`、默认 `research-worker`，[D47](./decisions.md#d47)） | 单点快捷查证、并行铺方向/深挖；role work 显式指定 `agent_preset`；wave 显式用 `research-wave` | 每次 delegation 是一次 activation；worker 工具表可见 Team 工具但调不通（vendor known limitation），派工方须显式禁用 |
 | present（交付） | `tool-present`（bundle + lead preset） | 成品声明：`final.md` / `final/vN` 是唯一成品 | 非 lead 的 present 仅作过程稿展示 |
 

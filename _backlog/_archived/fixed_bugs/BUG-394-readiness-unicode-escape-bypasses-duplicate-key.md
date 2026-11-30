@@ -6,7 +6,7 @@ opened: 2026-11-23
 
 # BUG-394：parseReadinessDeclaration 的重复键正则检查可被 Unicode 转义绕过
 
-> 严重级别：P2 ｜ 发现：2026-11-23 ｜ 状态：已修 — 结论：重复键判定改零依赖 JSON key scanner（解码 \uXXXX / \" ，任意层级 fail-closed）；去向：implemented — 批 Note [2026-11-23-observation-read-failure-and-async-closeout](../../../notes/implemented/2026-11-23-observation-read-failure-and-async-closeout.md)；审查：agent — 机械门禁（lint / typecheck / spec / checks / verify）+ 定向回归；修复落地记录见下。
+> 严重级别：P2 ｜ 发现：2026-11-23 ｜ 状态：已修 — 结论：重复键判定改零依赖 JSON key scanner（解码 \uXXXX / \" ，任意层级 fail-closed）；去向：implemented — 批 Note [2026-11-23-observation-read-failure-and-async-closeout](../../../notes/implemented/bug-fix/2026-11-23-observation-read-failure-and-async-closeout.md)；审查：agent — 机械门禁（lint / typecheck / spec / checks / verify）+ 定向回归；修复落地记录见下。
 
 ## 症状
 

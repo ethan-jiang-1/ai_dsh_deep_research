@@ -6,7 +6,7 @@ opened: 2026-11-28
 # 推敲：继承 DSH 原生可观测能力与多角色研究轨迹诊断探针
 
 > 立卡：2026-11-28 ｜ 状态：已结 ｜ 类型：Task ｜ 结论倾向：现在做（2026-11-28 用户拍板按 DSH 原生极简 3 件套落地）｜ 可关闭：是
-> 去向：implemented — [native-observability-and-run-trajectory-probe](../../../notes/implemented/2026-11-28-native-observability-and-run-trajectory-probe.md)（业务验收 owner = 用户）
+> 去向：implemented — [native-observability-and-run-trajectory-probe](../../../notes/implemented/testing/2026-11-28-native-observability-and-run-trajectory-probe.md)（业务验收 owner = 用户）
 
 **问题与期望结果：** 2026-11-28 完整复盘真实深研 run `drt_huawei-ascend-dd`（Lead 104 步 + 7 个子会话）时暴露出两大可观测短板：① `deep-research-pack` 宿主热路径（`fetch-fallback`、`/research-defaults`、`method-library`）运行态打点为零，关键状态跃迁与失败现场全靠人工反算日志时间戳；② 现有 [`probes/analyze/`](../../../probes/README.md) 11 支取证件只看单会话尾部与 LLM 流错误，缺少从 bundle / Lead 一键展开整棵多角色树并自动扫**深研域反模式（Diagnostic Smells）**的入口。期望**完全继承 DSH 原生机制、不自造第二套日志/导出设施**，同时补齐「**宿主原生关键状态留痕 + 多角色研究轨迹一键体检取证件 + 遇事如何利用原生工具的诊断路由指南**」，让运行过程该留的痕迹全部留在原生通道内，出问题或跑完后 10 秒内定位现场。
 **当前情况：** 已按 DSH 原生极简 3 件套落地交付并通过机械门禁、单测与真实档案实跑验证；毕业 Note 已落盘，本卡同变更归档。伴生实锤的 2 个确定性代码 Bug 已独立记在 [`BUG-488`](../fixed_bugs/BUG-488-fetch-fallback-local-timeout-misclassified-as-web-aborted.md) 与 [`BUG-489`](../fixed_bugs/BUG-489-protocol-audit-full-report-custom-sections-still-red.md)。
@@ -105,4 +105,4 @@ opened: 2026-11-28
 ## 关闭条件
 
 - 上述 4 项验收标准全绿并通过交付自审；
-- 同变更落地毕业 Note `notes/implemented/2026-11-28-native-observability-and-run-trajectory-probe.md` 并以 `git mv` 将本卡归档至 `_backlog/_archived/settled_issues/`（`status: 已结`、`可关闭：是`）。
+- 同变更落地毕业 Note `notes/implemented/testing/2026-11-28-native-observability-and-run-trajectory-probe.md` 并以 `git mv` 将本卡归档至 `_backlog/_archived/settled_issues/`（`status: 已结`、`可关闭：是`）。

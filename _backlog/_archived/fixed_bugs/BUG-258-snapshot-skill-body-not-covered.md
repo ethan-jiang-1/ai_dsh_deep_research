@@ -6,7 +6,7 @@ opened: 2026-11-18
 
 # BUG-258：snapshot B 只比 skill-catalog，不比 SKILL.md 正文——skill 文案回归不会被任何回放抓到
 
-> 严重级别：P2 ｜ 发现：2026-11-18 ｜ 状态：已修（2026-11-18）— 结论：SKILL.md 正文 sha256 金标准 + 重录工具；快照 B 边界写清；去向：implemented — [批 Note](../../../notes/implemented/2026-11-18-model-visible-semantics.md)；审查：agent — 红证回放 + 全量 verify/test + pack.e2e
+> 严重级别：P2 ｜ 发现：2026-11-18 ｜ 状态：已修（2026-11-18）— 结论：SKILL.md 正文 sha256 金标准 + 重录工具；快照 B 边界写清；去向：implemented — [批 Note](../../../notes/implemented/bug-fix/2026-11-18-model-visible-semantics.md)；审查：agent — 红证回放 + 全量 verify/test + pack.e2e
 >
 > 位置：[checks/lib/shared/replay-request.mjs](../../../checks/lib/shared/replay-request.mjs) 第 95 行
 > （`JUDGED_KINDS = system-prompt / agent-instructions / skill-catalog / runtime-context / time-context`）；

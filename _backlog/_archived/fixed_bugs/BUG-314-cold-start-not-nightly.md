@@ -6,7 +6,7 @@ opened: 2026-11-18
 
 # BUG-314：clean-room cold-start 是 dev-only，nightly 不跑——唯一“仓外 home + tarball”安装证据只在手动
 
-> 严重级别：P2 ｜ 发现：2026-11-18 ｜ 状态：已修（2026-11-19）— 结论：cold-start 进 nightly（cap 13，D54）；去向：implemented — [批 Note](../../../notes/implemented/2026-11-18-low-confidence-30.md)；审查：agent — 红证回放 + 全量 verify/test/pack.e2e
+> 严重级别：P2 ｜ 发现：2026-11-18 ｜ 状态：已修（2026-11-19）— 结论：cold-start 进 nightly（cap 13，D54）；去向：implemented — [批 Note](../../../notes/implemented/bug-fix/2026-11-18-low-confidence-30.md)；审查：agent — 红证回放 + 全量 verify/test/pack.e2e
 >
 > 证据：`checks/smoke/registry.json` 的 `cold-start.entry.mjs` = `tier: dev-only`，reason
 > “独立 home/profile/端口 + tarball；CI 组合不复现，L2 手工档”；nightly 只有 deploy/client-load/

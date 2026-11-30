@@ -17,7 +17,7 @@ opened: 2026-10-23
   四角色挂载、`client-load-smoke` 读者版默认/切换 PASS。
 - **可读性**：用户 2026-10-24 选择 A「收口归档」；ops 按 5 分钟三问复核（结论 / 为什么 /
   什么会改变结论）均可在 reader 内直接答出，未逐题记录用户原话。
-- **去向**：[Note](../../../notes/implemented/2026-10-23-reader-final.md) · [D29](../../../docs/decisions.md) ·
+- **去向**：[Note](../../../notes/implemented/feature/2026-10-23-reader-final.md) · [D29](../../../docs/decisions.md) ·
   [研究材料](../research/reader-final/2026-10-23-reader-final-design.md) 已随卡迁入 `_archived/research/reader-final/`。
 
 ## 审阅上下文（先看这一节）
@@ -253,7 +253,7 @@ P5 最后写 Note/D 号，避免用文档追认一个尚未验证的实现。
 - **真实 run 抓出并修复**：`runType` 否定引用误判 quick_factual；门③把 `final/readable.md`
   当版本记账；`leadsGate` 同一误判（并暴露 T3 覆盖缺口）；timed ask 的答复落在 `tool/result`
   而非 `user-question-reply`；reader 相对链接解析基准。各带回归/门C 检查。
-- **P5**：Note = [2026-10-23-reader-final](../../../notes/implemented/2026-10-23-reader-final.md)；
+- **P5**：Note = [2026-10-23-reader-final](../../../notes/implemented/feature/2026-10-23-reader-final.md)；
   D29 已登记。
 - **仍缺**：用户本人对真实 reader 的 5 分钟三问（结论 / 为什么 / 什么会改变结论）与可读性认可；
   在答前不把人工判断标成已验收。

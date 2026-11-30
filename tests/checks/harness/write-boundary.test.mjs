@@ -22,14 +22,14 @@ test('write-boundary 拦截 vendor/dsh 脏修改、历史归档 Note 篡改、�
   assert.match(stagedVendorBump.reasons.join('\n'), /vendor\/dsh/)
 
   const modifyArchived = evaluateStagedWriteBoundary({
-    stagedEntries: [{ status: 'M', path: 'notes/archived/2026-10-07-runtime-scripts-layout.md' }],
+    stagedEntries: [{ status: 'M', path: 'notes/archived/process/2026-10-07-runtime-scripts-layout.md' }],
     vendorDirty: '',
   })
   assert.equal(modifyArchived.ok, false)
   assert.match(modifyArchived.reasons.join('\n'), /notes\/archived/)
 
   const deleteArchived = evaluateStagedWriteBoundary({
-    stagedEntries: [{ status: 'D', path: 'notes/archived/2026-10-07-runtime-scripts-layout.md' }],
+    stagedEntries: [{ status: 'D', path: 'notes/archived/process/2026-10-07-runtime-scripts-layout.md' }],
     vendorDirty: '',
   })
   assert.equal(deleteArchived.ok, false)
@@ -61,7 +61,7 @@ test('write-boundary 拦截 vendor/dsh 脏修改、历史归档 Note 篡改、�
 test('write-boundary 放行正常研发改动、合法归档迁移与 .env.example；parseNameStatusOutput 解析重命名', () => {
   const parsed = parseNameStatusOutput([
     'R100\tnotes/implemented/2026-10-01-foo.md\tnotes/archived/2026-10-01-foo.md',
-    'M\tnotes/archived/README.md',
+    'M\tnotes/archived/AGENTS.md',
     'A\t.env.example',
     'M\tpackages/deep-research-pack/src/guards/policy.ts',
   ].join('\n'))

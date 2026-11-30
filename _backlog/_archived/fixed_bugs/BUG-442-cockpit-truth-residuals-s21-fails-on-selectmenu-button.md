@@ -6,7 +6,7 @@ opened: 2026-11-27
 
 # BUG-442：DefaultsPanel 下拉换用 DSH Menu 按钮后 cockpit-truth-residuals S21 以 inputValue()=null 失败
 
-> 严重级别：P1 ｜ 发现：2026-11-27 ｜ 状态：已修 — 结论：SelectMenu button 显式暴露 data-value 并同步更新 S21 读取契约，cockpit-truth-residuals 恢复 28/28 PASS；去向：implemented — [2026-11-27-cockpit-ux-ui-audit-fixes](../../../notes/implemented/2026-11-27-cockpit-ux-ui-audit-fixes.md)
+> 严重级别：P1 ｜ 发现：2026-11-27 ｜ 状态：已修 — 结论：SelectMenu button 显式暴露 data-value 并同步更新 S21 读取契约，cockpit-truth-residuals 恢复 28/28 PASS；去向：implemented — [2026-11-27-cockpit-ux-ui-audit-fixes](../../../notes/implemented/bug-fix/2026-11-27-cockpit-ux-ui-audit-fixes.md)
 
 ## 症状
 

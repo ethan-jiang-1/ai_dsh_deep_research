@@ -6,7 +6,7 @@ opened: 2026-11-16
 
 # BUG-201：守卫台账闭集停在 BUG-190——批 E 的 8 卡与三个类级守卫未入账
 
-> 严重级别：P2 ｜ 发现：2026-11-16 ｜ 状态：已修 — 守卫台账 90 条（A–F）+ 反向「守卫标题 ≥191 必须入账」（去向：implemented — [批 F Note](../../../notes/implemented/2026-11-16-guard-contract-hardening.md)，审查：agent — 缺账/反向负控红绿）（2026-11-16）
+> 严重级别：P2 ｜ 发现：2026-11-16 ｜ 状态：已修 — 守卫台账 90 条（A–F）+ 反向「守卫标题 ≥191 必须入账」（去向：implemented — [批 F Note](../../../notes/implemented/bug-fix/2026-11-16-guard-contract-hardening.md)，审查：agent — 缺账/反向负控红绿）（2026-11-16）
 >
 > 位置：[tests/fixtures/guard-ledger/ledger.json](../../../tests/fixtures/guard-ledger/ledger.json)
 > 与 [tests/checks/guard-ledger.test.mjs](../../../tests/checks/guard-ledger.test.mjs)；
@@ -82,7 +82,7 @@ grep -c "BUG-19[1-8]" tests/fixtures/guard-ledger/ledger.json   # 0
 
 ## 修复关联
 
-去向：implemented — [批 F Note](../../../notes/implemented/2026-11-16-guard-contract-hardening.md)。
+去向：implemented — [批 F Note](../../../notes/implemented/bug-fix/2026-11-16-guard-contract-hardening.md)。
 修复已进树；本卡同变更归档。台账 90 条（D-1/D-2/A–F）；反向判据 = 守卫标题声称的
 BUG-nnn（≥191）必须入账，负控用合成 BUG-199 标题。
 

@@ -6,7 +6,7 @@ opened: 2026-11-27
 
 # BUG-436：run-context 默认 40 行上限截断 protocol.json / topics.md / claims.json / verdicts-rN.json，导致真实契约在 Status 页显示「契约无效」
 
-> 严重级别：P0 ｜ 发现：2026-11-27 ｜ 状态：已修 — 结论：canonical EOF_NAME 补齐 protocol.json / topics.md / review/claims.json / review/verdicts-r<N>.json / claims.json / verdicts.json；去向：implemented — [2026-11-27-cockpit-ux-ui-audit-fixes](../../../notes/implemented/2026-11-27-cockpit-ux-ui-audit-fixes.md)
+> 严重级别：P0 ｜ 发现：2026-11-27 ｜ 状态：已修 — 结论：canonical EOF_NAME 补齐 protocol.json / topics.md / review/claims.json / review/verdicts-r<N>.json / claims.json / verdicts.json；去向：implemented — [2026-11-27-cockpit-ux-ui-audit-fixes](../../../notes/implemented/bug-fix/2026-11-27-cockpit-ux-ui-audit-fixes.md)
 
 ## 症状
 

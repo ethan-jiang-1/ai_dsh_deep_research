@@ -1,7 +1,7 @@
 # 方法论映射：codex Deep Research harness 内核 → DSH 载体
 
 > **读法**：本页是 [testing.md](../testing.md) L3 领域面的核心合同——记录 codex Deep Research harness 生命周期每一环节在本插件的 DSH 落点或带证据的弃用理由。
-> 角色职责与信噪比防线落点 = [roles.md](./roles.md)；观察面构成 = [client-ui.md](./client-ui.md)；考古来源 = [deep-research-harness-analysis（考古报告）](../../notes/archived/2026-09-24-deep-research-harness-analysis.md)。
+> 角色职责与信噪比防线落点 = [roles.md](./roles.md)；观察面构成 = [client-ui.md](./client-ui.md)；考古来源 = [deep-research-harness-analysis（考古报告）](../../notes/archived/architecture/2026-09-24-deep-research-harness-analysis.md)。
 > 原则（用户定案 + company D13）：**不发明**——codex 因宿主缺原语自建的机制，在 DSH 上一律换原生载体；每个自建残留须有"DSH 载体不可用"的证据。
 
 ## 1. 生命周期映射表（L3 判据 1）
@@ -63,7 +63,7 @@
    失去机械强制性。补偿：critic 的 readiness 判据清单含"关键结论证据 ≥ A/B 级"硬项；
    多场 run 实证 critic 散文审查无滑坡（数值 floor 有假绿风险）——**维持**；
    其机械核验范围为 source_url 成功抓取、摘录对 web 语料的覆盖率、final 引用链；`retrieved_at` 只核字段在场，不校准日期。日期质量与摘录结构仍由 critic 按研究手册契约审阅；
-   重议须同时出现质量下降与 evidence-audit 证据不足，详见[裁决](../../notes/rejected/2026-09-24-floor-gates.md)。
+   重议须同时出现质量下降与 evidence-audit 证据不足，详见[裁决](../../notes/rejected/process/2026-09-24-floor-gates.md)。
 2. **提交前验证降格**：codex 的 dry-submit schema 校验换成 critic 狩猎。代价：critic 也
    是 LLM，可能漏。补偿：readiness 判据清单逐条勾选格式 + lead 的 veto 纪律。
 3. **确定性 readiness 降格为语义审查**：失去"纯结构、零语义"的预检层。补偿：模板文件

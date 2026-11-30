@@ -1,6 +1,6 @@
 # 推敲：SDLC Reference 全量对表——notes 管理 / backlog 衔接 / 测试资产三处的 gap 与吸纳
 
-> 状态：已毕业·部分采纳（2026-10-08 用户指令"推动落地"）｜去向 = 本卡迁 `_done/_closed_plans/` + 四个 RFC 立入 [backlog 方法论吸收](../../../notes/implemented/2026-10-09-backlog-methodology-absorption.md)（C10 语义扫描 ▶ / C19 存量体检 / C2 北星页 / C11 标定）
+> 状态：已毕业·部分采纳（2026-10-08 用户指令"推动落地"）｜去向 = 本卡迁 `_done/_closed_plans/` + 四个 RFC 立入 [backlog 方法论吸收](../../../notes/implemented/process/2026-10-09-backlog-methodology-absorption.md)（C10 语义扫描 ▶ / C19 存量体检 / C2 北星页 / C11 标定）
 > 已落地 = C17 + C18 + C1 + C3 + 10 处失真登记（见 §落地记录）｜未立 RFC 的第二档项各有独立前置（缺分布或标定），判断材料留在本卡
 
 ## 背景 / 触发
@@ -46,7 +46,7 @@
 |---|---|---|---|
 | A1 | `{lifecycle}/{class}/yyyy-mm-dd-topic.md`，**六 class 闭集**由门禁校验（01 §2） | 无 class 层 | **大**——自定阈值已破 |
 | A2 | 判据 = 持久决定理由；机械/局部编辑豁免（代码/测试/文档装不下才写） | 同构（`notes/AGENTS.md:9`）；2026-09-24 已吸纳 | ✅ 无 gap |
-| A3 | `implemented/` **是活的**：路径/名称/默认值随实现维护；逆转写新 Note 互链 | `notes/implemented/README.md:3-5` 同构 | ✅ 声明同构 |
+| A3 | `implemented/` **是活的**：路径/名称/默认值随实现维护；逆转写新 Note 互链 | `notes/implemented/AGENTS.md:3-5` 同构 | ✅ 声明同构 |
 | A4 | 新增 Note 触发**取代检查**：更新 owner / 部分互链 / 完整吸收后才删（01 §6） | `notes/AGENTS.md:12-19` 硬触发 | ⚠️ **声明有、机械面零**（见 A7） |
 | A5 | **三结局**：留下 / 归档 / 合并后删除；归档有 triplet + hash seal | 留下 ✅；归档 ✅（单文件等价，`> 归档：<日期>`）；**合并后删除**无程序 | 中——删除路径未定义 |
 | A6 | 格式骨架 `## Problem/Decision/Alternatives considered/Verification` 强制 | 中文骨架 + `note-format` | ⚠️ **部分**——见 A8 |
@@ -193,7 +193,7 @@
 ## 喂给谁
 
 本卡结论将喂给：① 用户裁定（范围门）；② 裁定后各档分别立 `notes/proposed/` RFC + queue 行；
-③ C6 体检若做，其产出形态参考 `notes/archived/README.md` 的进门三条件——**体检报告本身
+③ C6 体检若做，其产出形态参考 `notes/archived/AGENTS.md` 的进门三条件——**体检报告本身
 进 `_backlog/reference/`**，不直接改 notes 树（推敲卡规矩：卡载思考、Note 载决定）。
 
 ## 二轮复核（2026-10-08，用户要求"再 review 一下"）——自我纠错与升级

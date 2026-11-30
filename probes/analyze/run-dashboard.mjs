@@ -6,8 +6,8 @@
 // 档位：keyless（只读 bundle 与会话日志；写抛弃型 HTML）
 // 判据：不适用（show）
 // 不证明：交付合格；HTML 永不入库、不是事实源
-// run-dashboard — M2 run 只读观察面（RFC：notes/archived/2026-09-24-m2-run-dashboard.md
-// + debug-dashboard-plus：notes/archived/2026-09-24-debug-dashboard-plus.md）的 CLI 壳：
+// run-dashboard — M2 run 只读观察面（RFC：notes/archived/feature/2026-09-24-m2-run-dashboard.md
+// + debug-dashboard-plus：notes/archived/process/2026-09-24-debug-dashboard-plus.md）的 CLI 壳：
 // 纯管线（解析→场景→模型，全 fail-soft）住 checks/lib/analyze/run-dashboard-core.mjs；HTML 渲染 = checks/lib/analyze/run-dashboard-html.mjs
 // （2026-10-13 下沉——tests 消费纯函数不再 import CLI 入口），本件只管参数、watch 循环、输出写盘。
 //

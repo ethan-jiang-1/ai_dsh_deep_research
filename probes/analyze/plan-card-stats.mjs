@@ -14,7 +14,7 @@
 // 结果记在卡上而仪器不留，等于条件不可判定）。
 //
 // 口径与识别**不在这里**：`checks/lib/shared/plan-card.mjs` 是唯一语义源（与门① 同源消费）——本件只做
-// 扫描、聚合与呈现。判据语义（严重级 = WARN、升格条件）= notes/implemented/2026-10-11-plan-card-length-warn.md。
+// 扫描、聚合与呈现。判据语义（严重级 = WARN、升格条件）= notes/implemented/process/2026-10-11-plan-card-length-warn.md。
 //
 // 用法：source tools/env.sh && node probes/analyze/plan-card-stats.mjs [--days 30] [--group <子串>] [--json]
 // 退出码：0 = 正常输出（超限与否不是本工具的判据）/ 2 = 用法或前置错（未 source tools/env.sh）

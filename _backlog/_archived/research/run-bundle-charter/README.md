@@ -1,7 +1,7 @@
 # run-bundle-charter：run bundle 宪章
 
 > 问题：run bundle 装什么、不装什么；断电后靠什么恢复；交付态由谁证明？
-> 消费者：[宪章卡](../../settled_issues/2026-10-23-run-bundle-agent-state-and-read-chain.md)、[RFC](../../../../notes/implemented/2026-10-23-run-bundle-charter.md)
+> 消费者：[宪章卡](../../settled_issues/2026-10-23-run-bundle-agent-state-and-read-chain.md)、[RFC](../../../../notes/implemented/architecture/2026-10-23-run-bundle-charter.md)
 > 产出的卡：—（本卡即落地；后续 D28 / 数据面卡见各卡）
 > 归档：2026-10-29（消费者已结）
 

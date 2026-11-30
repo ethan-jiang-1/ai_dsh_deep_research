@@ -8,7 +8,7 @@
 // 不证明：入口链之外的文档段；模型执行能力；长上下文抗漂移
 // 为什么存在：入口链是 fresh agent 第一跳；词面/语义随模型漂移
 // entry-chain-probe.mjs — 入口链探针（真模型档，需 DEEPSEEK_API_KEY）。
-// RFC：notes/archived/2026-09-24-entry-chain-probe.md · 语义版已人工两跑（2026-09-24，
+// RFC：notes/archived/testing/2026-09-24-entry-chain-probe.md · 语义版已人工两跑（2026-09-24，
 // 见 implemented Note），本脚本 = 脚本化 + 制度化（每 feature 条目收尾跑）。
 //
 // 设计（时不变原则——company 探针已知盲区：问句期望也会过期，问法必须换任何 ▶ 条目都不变）：

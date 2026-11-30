@@ -6,7 +6,7 @@ opened: 2026-11-24
 
 # BUG-433：门② 的 present 见证不认 `readable*`——只声明读者版的交付被判「present 缺席」RED
 
-> 严重级别：P2 ｜ 发现：2026-11-24 ｜ 状态：已修 — 结论：门② 见证改用 pack finalPathOf/终稿族词法（认 readable.md / readable-vN.md），门禁不再比驾驶舱窄；去向：implemented — 批 Note [2026-11-24-vendor-wire-semantics-and-log-tail](../../../notes/implemented/2026-11-24-vendor-wire-semantics-and-log-tail.md)；审查：agent — 机械门禁（lint / typecheck / spec / checks / verify）+ 定向回归；修复落地记录见下。
+> 严重级别：P2 ｜ 发现：2026-11-24 ｜ 状态：已修 — 结论：门② 见证改用 pack finalPathOf/终稿族词法（认 readable.md / readable-vN.md），门禁不再比驾驶舱窄；去向：implemented — 批 Note [2026-11-24-vendor-wire-semantics-and-log-tail](../../../notes/implemented/bug-fix/2026-11-24-vendor-wire-semantics-and-log-tail.md)；审查：agent — 机械门禁（lint / typecheck / spec / checks / verify）+ 定向回归；修复落地记录见下。
 
 ## 症状
 

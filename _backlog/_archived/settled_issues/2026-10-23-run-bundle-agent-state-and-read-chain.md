@@ -13,7 +13,7 @@ opened: 2026-10-23
 **范围：** 状态模型与 bundle 布局、交付见证与恢复程序、以及它们在门禁/观察面/手册上的影响面；53 个旧 bundle 只做 epoch 解释，不迁移。
 **排除：** 研究方法与节点内容（归 NODES/角色 skills）；全量迁移；新状态机/队列；per-step 子目录；per-run 指令文件；把日志/共享库塞进 bundle。
 
-**当前情况：** 方向已定：单位 = 一任务一 bundle，rerun 是同一任务内的版本；交付增量 = C-lite（`provenance/` + `manifest.json` + `delivered.json`，批准仍走外部事件链）；位置 = 操作桶、状态 = 内容（Q1-A 已裁定，P1 修订 D17）；per-step 子目录与 per-run `AGENTS.md` 已否决。规范正文在 [RFC](../../../notes/implemented/2026-10-23-run-bundle-charter.md)（implemented），本卡是锚点、决策记录与验收入口。
+**当前情况：** 方向已定：单位 = 一任务一 bundle，rerun 是同一任务内的版本；交付增量 = C-lite（`provenance/` + `manifest.json` + `delivered.json`，批准仍走外部事件链）；位置 = 操作桶、状态 = 内容（Q1-A 已裁定，P1 修订 D17）；per-step 子目录与 per-run `AGENTS.md` 已否决。规范正文在 [RFC](../../../notes/implemented/architecture/2026-10-23-run-bundle-charter.md)（implemented），本卡是锚点、决策记录与验收入口。
 
 **未决问题：** 五问已按 2026-10-23 授权采纳 A；剩余 = P1 的 D17/设计文档修订、P2–P8 的实施与验收；实现方自定的目录细节见 §7.2，历史偏差只作反例证据（grandfather，不修、不建卡）。
 
@@ -97,7 +97,7 @@ opened: 2026-10-23
 | 路径耦合 | 第一方 `scripts+pack src+docs` 中 **41 文件/115 处** `drt_` 字面量；29 个 bundle 文件含 `/Users/bowhead/...`；7 个 `source_url` 用 `file:///` | `grep`（复核 §2） |
 | 独立性的真实状态 | **7 条跨 bundle `[来源:]` 证据链接**（computer-use-benchmarks → cn-agentic-parity）；**14 处 `../drt_`**（4 文件）；**37/46** 归档 bundle 散文提到 45 个外部 slug；symlink 0 | 复核 §4.1 |
 | 注入机制 | cwd = `research-workspace/`；基线只注入手册（10,757 B / 16,384 B 预算，余量约 4.6 KB）；嵌套 `AGENTS.md` 在成功 read/write/edit **之后的下一个请求**才注入 | `vendor/dsh/packages/context/agent-instructions/README.md` |
-| 前车之鉴 | 2026-09-24 一份过期的全局 `AGENTS.md` 压过新手册，整个 lead 会话按不存在的 `runs/<slug>/` 开工，7 文件 13 处旧契约返工 | [D17 Note](../../../notes/archived/2026-09-24-run-bundle-drt-separation.md) |
+| 前车之鉴 | 2026-09-24 一份过期的全局 `AGENTS.md` 压过新手册，整个 lead 会话按不存在的 `runs/<slug>/` 开工，7 文件 13 处旧契约返工 | [D17 Note](../../../notes/archived/architecture/2026-09-24-run-bundle-drt-separation.md) |
 | 接续是常态 | 34 次恢复/状态探针命中（32 个真探针）；5 个探针写盘；3 场无范围「继续」重做（最大 92 调用 / 23 处改写）；带「目标=交付闭合」的同类会话收敛；1 场 0 调用空转 | [续跑行为](../research/run-bundle-charter/2026-10-23-resume-behavior.md) |
 | 大文件 | `review.md` 最大 201,341 B（归档）；在飞 hardware 112,043 B；`leads.md` 最大 176,083 B；`final.md` 最大 61,088 B；单次 read 上限 51,200 B | 盘上 `wc -c` |
 | 图会重写 | eu-us 在飞 plan **v1→v6**，新增 W3.2–W3.6 **5 个节点**，文件零搬迁；但全库仅 1 个 `plan/vN` 快照 | plan 头「图版本：v6」 |
@@ -251,7 +251,7 @@ drt_<slug>/
 | 证据 / 溯源 | 证据 frontmatter · `provenance/` · `evidence-audit` · 夹具 | `file://` 改 local-file 类型；sha256 + 切片；绝对路径扫描 | evidence-audit 测试 + 无语料/离线夹具 |
 | 交付 / 客户端 | `present` 流程 · `delivered.json` · `manifest.json` · `ResearchFinalTab` | present 指 `final/vN`；回执哈希；页签读终局块 | `client-load-smoke` + run-accept E2E |
 | 快照 / 回放 | `snapshots/replay/research-face/*`（4 角色 + snapshot.json） | 手册/模板文本 = 模型可见输入，改一字即红 B 层 | 真模型重录 + 人审 `source` 身份 |
-| backlog / RFC | 本卡 · [RFC](../../../notes/implemented/2026-10-23-run-bundle-charter.md) · 9 份 research · 历史偏差记录（不建卡） | 决策/证据/反例各有家；卡不承载证据全文；旧场不追改 | `backlog-liveness` · `md-links` |
+| backlog / RFC | 本卡 · [RFC](../../../notes/implemented/architecture/2026-10-23-run-bundle-charter.md) · 9 份 research · 历史偏差记录（不建卡） | 决策/证据/反例各有家；卡不承载证据全文；旧场不追改 | `backlog-liveness` · `md-links` |
 
 **量级提示**（不是工期）：第一方 `scripts+pack src+docs` 中 41 个文件含 `drt_` 字面量；29 个
 bundle 文件含绝对路径；7 条跨 bundle 证据链接；4 个录制会话要重录。**不要用「改手册几行」估工。**
@@ -406,7 +406,7 @@ P2/P3 的门禁一律 **新 run 生效，旧场按 epoch 豁免**。不再开 S0
 |---|---|---|---|
 | 锚 | **本卡** | 宪章级问题、不变量、判断、影响面、分期、验收、用户裁定、缺陷分诊 | 现在（持续更新） |
 | 证据 | [run-bundle-charter/](../research/run-bundle-charter/)（5 份，含复核） | 历史决定时间线、实物偏差、续跑行为、红队、数字复核 | 已收 |
-| 规范 | [RFC](../../../notes/implemented/2026-10-23-run-bundle-charter.md) | 宪章正文：定义、不变量、生命周期、写入/恢复/变更程序、目录逐件职责、验收矩阵 | 已起草（proposed，待批准） |
+| 规范 | [RFC](../../../notes/implemented/architecture/2026-10-23-run-bundle-charter.md) | 宪章正文：定义、不变量、生命周期、写入/恢复/变更程序、目录逐件职责、验收矩阵 | 已起草（proposed，待批准） |
 | 历史偏差 | 本卡 §13 + [复核证据](../research/run-bundle-charter/2026-10-23-issue-review-verification.md) | 只读反例；grandfather，不修、不建卡 | 已记录 |
 | 实施 | 本卡 §9 + 各期验收记录 | 分期、证据、红绿 | 批准后 |
 

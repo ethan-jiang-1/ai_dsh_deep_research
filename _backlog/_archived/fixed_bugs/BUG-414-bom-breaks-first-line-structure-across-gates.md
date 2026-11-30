@@ -6,7 +6,7 @@ opened: 2026-11-24
 
 # BUG-414：run 门与库折算不剥 UTF-8 BOM，首行结构丢失→合规 run 误判 RED 且覆盖缺口被藏
 
-> 严重级别：P1 ｜ 发现：2026-11-24 ｜ 状态：已修 — 结论：BOM 在解析入口统一剥离（linesOf/foldLibrary/splitFrontmatter）；首行结构不再因编码前缀丢失；去向：implemented — 批 Note [2026-11-24-encoding-equivalence-and-gate-prerequisites](../../../notes/implemented/2026-11-24-encoding-equivalence-and-gate-prerequisites.md)；审查：agent — 机械门禁（lint / typecheck / spec / checks / verify）+ 定向回归；修复落地记录见下。
+> 严重级别：P1 ｜ 发现：2026-11-24 ｜ 状态：已修 — 结论：BOM 在解析入口统一剥离（linesOf/foldLibrary/splitFrontmatter）；首行结构不再因编码前缀丢失；去向：implemented — 批 Note [2026-11-24-encoding-equivalence-and-gate-prerequisites](../../../notes/implemented/bug-fix/2026-11-24-encoding-equivalence-and-gate-prerequisites.md)；审查：agent — 机械门禁（lint / typecheck / spec / checks / verify）+ 定向回归；修复落地记录见下。
 
 ## 症状
 

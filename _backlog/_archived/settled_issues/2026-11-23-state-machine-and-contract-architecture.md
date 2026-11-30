@@ -6,7 +6,7 @@ opened: 2026-11-23
 # 实施计划：结构治本：Hook 纯状态机抽干、判别联合收紧与防御模式内化
 
 > 立卡：2026-11-23 ｜ 状态：已结 ｜ 类型：Task ｜ 结论倾向：现在做 ｜ 可关闭：是
-> 去向：implemented — [结构治本 Note](../../../notes/implemented/2026-11-23-state-machine-and-contract-architecture.md)；业务验收：用户
+> 去向：implemented — [结构治本 Note](../../../notes/implemented/architecture/2026-11-23-state-machine-and-contract-architecture.md)；业务验收：用户
 > 研究依据：[预防试点后缺陷复盘调研](../../research/post-pilot-bug-prevention-and-discovery/README.md) · [代码实践调研](../../research/post-pilot-bug-prevention-and-discovery/2026-11-23-defensive-and-contract-coding-practices.md) · [实证基线](../../research/post-pilot-bug-prevention-and-discovery/2026-11-23-empirical-baseline-and-issue-plan.md)
 
 **问题与期望结果：** 仅靠外部工具和后验测试仍是在“写完再抓”；从根本上减少 bug 生成，必须让数据结构本身使“非法状态不可表示”。目前 `useStatusFeed.ts`（414 行）等 Hook 把异步副作用与 13 个分散 `useState` 耦合在一起，`BriefInputs`（17 个散可选字段）与 `deriveSteps` 允许调用方传入互相矛盾的布尔值，`readArtifact` 返回 `json: unknown` 让下游各自猜测字段，且模型 skill/模板样例与门禁 parser 仍需手动同步。期望完成结构级治本，同时按 [discipline-map.md](../../../docs/discipline-map.md) 原定触发将 `vendor/dsh` 防御模式清单本地化。
@@ -59,4 +59,4 @@ opened: 2026-11-23
 
 ## 关闭条件
 
-全部 4 条验收标准有实测命令与反证结果，[notes/implemented](../../../notes/implemented/README.md) 落地对应 Note，用户完成验收后本卡同变更归档至 `_archived/settled_issues/`。
+全部 4 条验收标准有实测命令与反证结果，[notes/implemented](../../../notes/implemented/AGENTS.md) 落地对应 Note，用户完成验收后本卡同变更归档至 `_archived/settled_issues/`。

@@ -6,7 +6,7 @@ opened: 2026-11-18
 
 # BUG-245：`shipped-surface` 的 dev-root 词表漏 `src/` 与 `packages/`——发布物引用开发源码仍绿
 
-> 严重级别：P2 ｜ 发现：2026-11-18 ｜ 状态：已修（2026-11-18）— 结论：src/packages 入 dev-root 闭集；package.json 排除（repository.directory 是 npm 元数据）；README 源码表改写；去向：implemented — [批 Note](../../../notes/implemented/2026-11-18-move-residuals-ii.md)；审查：agent — 红证回放 + 全量 verify/test/pack.e2e + 三干净室入口
+> 严重级别：P2 ｜ 发现：2026-11-18 ｜ 状态：已修（2026-11-18）— 结论：src/packages 入 dev-root 闭集；package.json 排除（repository.directory 是 npm 元数据）；README 源码表改写；去向：implemented — [批 Note](../../../notes/implemented/bug-fix/2026-11-18-move-residuals-ii.md)；审查：agent — 红证回放 + 全量 verify/test/pack.e2e + 三干净室入口
 >
 > 位置：[checks/lib/repo/shipped-surface.mjs](../../../checks/lib/repo/shipped-surface.mjs) 的
 > `FREE_DEV_ROOTS` / `AMBIGUOUS_DEV_ROOTS`；实例 = [BUG-244](BUG-244-pack-client-bundle-src-path-comments.md)

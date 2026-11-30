@@ -1,7 +1,7 @@
 # 研究驾驶舱（Research Cockpit）：观察面 client 套件合同
 
 > **读法**：本页是驾驶舱**架构、出厂面白名单、数据通道、分层与防御红线**的当前合同正本；全量源码模块路径清单由 [reference/cockpit-registry.generated.md](../reference/cockpit-registry.generated.md) 自动生成（`cockpit-doc-registry` 门禁校验新鲜度）。
-> 命名分层正本 = §1（历史定夺见 [cockpit-naming 快照](../../notes/archived/2026-09-28-cockpit-naming.md)）；运行模型与四类状态 = [data-model.md](./data-model.md)。
+> 命名分层正本 = §1（历史定夺见 [cockpit-naming 快照](../../notes/archived/architecture/2026-09-28-cockpit-naming.md)）；运行模型与四类状态 = [data-model.md](./data-model.md)。
 
 ## 1. 定位与命名分层
 
@@ -160,15 +160,15 @@
 ## 6. 已知限制与延后工作
 
 - **项目默认只存 `depth`/`output`/`source`**：方法默认仍在方法库；lens/语言/跨 workspace 默认留 v2；启动空会话不自动复用（触发 = [_backlog/triggers.md](../../_backlog/triggers.md)）。
-- **独立 oracle 保留**：`run-dashboard` 与 `client-load-reference.support` 保持独立，不复用 `run-context`（[run-context Note](../../notes/implemented/2026-10-23-run-context.md)）。
+- **独立 oracle 保留**：`run-dashboard` 与 `client-load-reference.support` 保持独立，不复用 `run-context`（[run-context Note](../../notes/implemented/architecture/2026-10-23-run-context.md)）。
 - **问卡窄列补丁**：`src/client/index.ts` 按 `data-question-key` 注入窄列换行规则；vendor 卡头自带换行后移除。
 - **失败态与空态严格分流**：新增观察面读取路径必须沿用 `ArtifactState` 五态，严禁 `catch` 后落回空态；终稿版本账（`final/vN`）≠ 交付凭证（`present`）；`task_id` 空白的 plan 节点固定显式报「状态未知」。
-- **右栏会话绑定与范围**：会话须建在研究工作区才有渐进面；vendor 切会话后右栏偶发滞留上一会话需收起重开；`present` 见证仅覆盖最近 journal 窗口；G6 跨会话串联归 vendor UI（历史链 = [cockpit-flow-face](../../notes/archived/2026-09-28-cockpit-flow-face.md)）。
-- **归档指针说明**：队员动态折叠区首验记录见 [member-activity-first-validation](../../notes/archived/2026-10-11-member-activity-first-validation.md)。
+- **右栏会话绑定与范围**：会话须建在研究工作区才有渐进面；vendor 切会话后右栏偶发滞留上一会话需收起重开；`present` 见证仅覆盖最近 journal 窗口；G6 跨会话串联归 vendor UI（历史链 = [cockpit-flow-face](../../notes/archived/feature/2026-09-28-cockpit-flow-face.md)）。
+- **归档指针说明**：队员动态折叠区首验记录见 [member-activity-first-validation](../../notes/archived/architecture/2026-10-11-member-activity-first-validation.md)。
 - **版本兼容**：`engines.dsh` = `>=0.2.1-rc.2 <=0.2.1-rc.5`（已测基线 `0.2.1-rc.2` / `rc.3` / `rc.5`；`rc.4` 在区间内未单独取证）。
 
 ## 7. 演进链（指针，不是设计合同）
 
 选型与输掉的方案住 `notes/`：
-[ui-observability-surfaces](../../notes/archived/2026-09-24-ui-observability-surfaces.md) → [observability-gui](../../notes/implemented/2026-09-24-observability-gui.md) → [research-status-ui](../../notes/archived/2026-09-25-research-status-ui.md) → [bundle-face-wiring](../../notes/archived/2026-09-26-bundle-face-wiring.md)
-→ [right-pane-ux-debt](../../notes/archived/2026-09-28-right-pane-ux-debt.md) → [cockpit-naming](../../notes/archived/2026-09-28-cockpit-naming.md) → [cockpit-ux-ui-native-upgrade](../../notes/implemented/2026-11-26-cockpit-ux-ui-native-upgrade.md) → [cockpit-ux-v2-and-dsh-showcase](../../notes/implemented/2026-11-28-cockpit-ux-v2-and-dsh-showcase.md)。
+[ui-observability-surfaces](../../notes/archived/feature/2026-09-24-ui-observability-surfaces.md) → [observability-gui](../../notes/implemented/feature/2026-09-24-observability-gui.md) → [research-status-ui](../../notes/archived/feature/2026-09-25-research-status-ui.md) → [bundle-face-wiring](../../notes/archived/bug-fix/2026-09-26-bundle-face-wiring.md)
+→ [right-pane-ux-debt](../../notes/archived/bug-fix/2026-09-28-right-pane-ux-debt.md) → [cockpit-naming](../../notes/archived/architecture/2026-09-28-cockpit-naming.md) → [cockpit-ux-ui-native-upgrade](../../notes/implemented/feature/2026-11-26-cockpit-ux-ui-native-upgrade.md) → [cockpit-ux-v2-and-dsh-showcase](../../notes/implemented/feature/2026-11-28-cockpit-ux-v2-and-dsh-showcase.md)。

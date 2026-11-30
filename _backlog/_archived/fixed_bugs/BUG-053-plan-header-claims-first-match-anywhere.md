@@ -6,7 +6,7 @@ opened: 2026-11-11
 
 # BUG-053：「plan 头」类判据用全文首匹配——正文提及可冒充头（protocol / 策略行两处）
 
-> 严重级别：P2 ｜ 发现：2026-11-11 ｜ 状态：已修 — 用户 2026-11-11 指示「所有 bug 都要修复」授权；plan 头抽 `headerBlockOf`（首个 `##` 前），`plan-ref` 与策略行只认头，正文提及不再冒充；先红后绿（2026-11-11，去向：implemented — [Note](../../../notes/implemented/2026-11-11-protocol-audit-presence-and-depth-codec.md)，审查：agent 自审 + 机械门禁）
+> 严重级别：P2 ｜ 发现：2026-11-11 ｜ 状态：已修 — 用户 2026-11-11 指示「所有 bug 都要修复」授权；plan 头抽 `headerBlockOf`（首个 `##` 前），`plan-ref` 与策略行只认头，正文提及不再冒充；先红后绿（2026-11-11，去向：implemented — [Note](../../../notes/implemented/bug-fix/2026-11-11-protocol-audit-presence-and-depth-codec.md)，审查：agent 自审 + 机械门禁）
 
 ## 症状
 
@@ -60,7 +60,7 @@ node --import tsx/esm runtime/explore-20261111/planref-final.mjs
 
 ## 修复关联
 
-已落地（2026-11-11）：`protocol-core` 增 `headerBlockOf`；`checkPlanRef` 的 `protocolVersionIn` 与 `checkStrategy` 的策略行正则都改走头块；`strategy-core.channelOf` 的显式通道解析同源。证据 = `tests/run/protocol-core.test.mjs` BUG-053 用例先红后绿（正文提及 → `plan-ref` / `strategy-missing`）；8 个生产 bundle 审计 parity 不变（唯一既有红未动）。去向 = [Note](../../../notes/implemented/2026-11-11-protocol-audit-presence-and-depth-codec.md)。
+已落地（2026-11-11）：`protocol-core` 增 `headerBlockOf`；`checkPlanRef` 的 `protocolVersionIn` 与 `checkStrategy` 的策略行正则都改走头块；`strategy-core.channelOf` 的显式通道解析同源。证据 = `tests/run/protocol-core.test.mjs` BUG-053 用例先红后绿（正文提及 → `plan-ref` / `strategy-missing`）；8 个生产 bundle 审计 parity 不变（唯一既有红未动）。去向 = [Note](../../../notes/implemented/bug-fix/2026-11-11-protocol-audit-presence-and-depth-codec.md)。
 
 原始处置（留档）：修复触及验收合同（`protocol-audit` 是 L4 门），按 [_backlog/AGENTS](../../AGENTS.md) 不由本卡自授权。
 

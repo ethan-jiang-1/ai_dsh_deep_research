@@ -13,7 +13,7 @@ opened: 2026-11-13
 > 结论：三面收口——人工走查改显式标记；方法库 heading 单一 codec（fold/写同判、非法尾缀两侧同判）；
 > 版本/present 审计确认 present 已是事件源、plan 版本只作显示并报冲突，补不变量测试防回退。
 > 证据：`pnpm test` 1386 通过 / 0 失败、`verify` 全绿、`typecheck` 绿。
-> 去向：implemented — [Note](../../../notes/implemented/2026-11-13-verdict-shape.md)。
+> 去向：implemented — [Note](../../../notes/implemented/process/2026-11-13-verdict-shape.md)。
 > 授权：用户 2026-11-13「做到底」的持续授权。
 > 审查：机械门禁全跑；语义自审逐条对验收；三面均为 keyless 面，未新增模型可见文本。
 

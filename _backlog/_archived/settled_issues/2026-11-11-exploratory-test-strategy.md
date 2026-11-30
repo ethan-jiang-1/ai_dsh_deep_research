@@ -18,8 +18,8 @@ opened: 2026-11-11
 > 新守卫的「承诺 vs 实现」、回归判据的「提及 vs 执行」、生成物对账的「非空 vs 集合」。
 >
 > **当前（2026-11-16 晚）**：批 E（BUG-191–198）与批 F（BUG-199–208）均已修复归档
-> （[批 E Note](../../../notes/implemented/2026-11-15-move-side-effect-guards.md) /
-> [批 F Note](../../../notes/implemented/2026-11-16-guard-contract-hardening.md)）。批 F 把
+> （[批 E Note](../../../notes/implemented/bug-fix/2026-11-15-move-side-effect-guards.md) /
+> [批 F Note](../../../notes/implemented/bug-fix/2026-11-16-guard-contract-hardening.md)）。批 F 把
 > 新守卫自身的「承诺 vs 实现」收口：深度/shared/symlink、离线闸行为证据、守卫台账、
 > claim 前缀、flag 形状、散文路径、索引集合。
 >
@@ -52,7 +52,7 @@ opened: 2026-11-11
 - 真模型批 Y9（worker 行为）是否批准、预算多少。
 - 本卡继续作为账本，还是下一轮拆成独立卡（当前不拆；账本价值在覆盖地图）。
 
-**下一步：** 批 F 已闭环（10 张归档，见 [批 F Note](../../../notes/implemented/2026-11-16-guard-contract-hardening.md)）；
+**下一步：** 批 F 已闭环（10 张归档，见 [批 F Note](../../../notes/implemented/bug-fix/2026-11-16-guard-contract-hardening.md)）；
 下一轮把观察项（`tests/tests` 空目录、`smoke-child-paths` 的 resolve/模板/变量段、`run-lane` exit 0）
 与 Y9 授权收口。
 
@@ -105,7 +105,7 @@ opened: 2026-11-11
 | [BUG-208](../../_archived/fixed_bugs/BUG-208-test-index-tsx-spot-check-nonempty-only.md) | T10 | 索引 `.tsx` 独立抽查只验非空不验集合：丢一半 importer 仍绿 | 已修 P2 |
 
 **批 F 修复落地（2026-11-16）**：10 张全部 `已修` 并归档；批 Note =
-[2026-11-16-guard-contract-hardening](../../../notes/implemented/2026-11-16-guard-contract-hardening.md)。
+[2026-11-16-guard-contract-hardening](../../../notes/implemented/bug-fix/2026-11-16-guard-contract-hardening.md)。
 验证 = `pnpm verify` 全绿、`pnpm test` spec 1365 / checks 213（0 fail / 0 skip）、
 `gates.e2e` 133 案例全绿（新增 depth / symlink / doc-prose 三例）。
 
@@ -271,7 +271,7 @@ opened: 2026-11-11
 `test-placement`（落点补集）、`smoke-child-paths`（分段路径）、`gates-cli`（数值输入）+
 `test-index`/`test-surface`/`asset-ledger` 的独立抽查。验证 = `pnpm verify` 全绿、
 `pnpm test` spec 1363 / checks 209（0 fail / 0 skip）、`gates.e2e` 130 案例全绿。决定正本 =
-[批 Note](../../../notes/implemented/2026-11-15-move-side-effect-guards.md)。
+[批 Note](../../../notes/implemented/bug-fix/2026-11-15-move-side-effect-guards.md)。
 
 **逐条记录（可重放）**：
 

@@ -7,7 +7,7 @@ opened: 2026-11-13
 
 > 立卡：2026-11-13 ｜ 状态：已结 ｜ 类型：Task ｜ 结论倾向：现在做 ｜ 可关闭：是
 >
-> 去向：implemented — `notes/implemented/2026-11-13-test-asset-fence.md`
+> 去向：implemented — `notes/implemented/testing/2026-11-13-test-asset-fence.md`
 > 授权：用户 2026-11-13 直派「弄个 issue，然后推动落地」；研究 = [test-asset-fence](../../_archived/research/test-asset-fence/README.md)
 >
 > **结论**：S0–S2 已落地（S0 夹具 + S1 client-surface + S2 smoke 资产账）；S3 另卡/trigger，不在本卡范围。
@@ -88,7 +88,7 @@ opened: 2026-11-13
 | 4 | **S1 围栏** 新纯客户端模块不写测试 = 红 | 确定性逻辑 | `client-surface` 契约：纯逻辑件必须被测试直接 import；其余在 `CLIENT_SMOKE_ONLY` 有理由 | `tests/checks/client-surface.test.mjs` + 一次性注入红录 |
 | 5 | **S2** 28 条 smoke 有成本/唯一证明面/判据核台账 | 确定性逻辑 | `registry.json` 每条 `cost`/`uniqueClaim`/`oracle` 齐；`oracle` 路径存在且被测试 import，或 `none:` 有理由；新增 smoke 不登记 = 红 | `tests/checks/smoke-oracle-surface.test.mjs` |
 | 6 | 收尾不回归 | 确定性逻辑 | `pnpm verify` 绿；`pnpm test` 绿；`pnpm typecheck` 绿（触 pack 时）；`run-accept.e2e` 绿 | 命令输出 + Note |
-| 7 | 交付记录 | — | Note 与研究/卡同变更；`scripts/README` 的 lib 表与 registry 说明同步 | `notes/implemented/2026-11-13-test-asset-fence.md` |
+| 7 | 交付记录 | — | Note 与研究/卡同变更；`scripts/README` 的 lib 表与 registry 说明同步 | `notes/implemented/testing/2026-11-13-test-asset-fence.md` |
 
 **排除项**：不新增浏览器/真模型档；不改产品行为；不做 S3 的慢档退役/合并；不设覆盖率百分比门禁；
 不把 `## readiness: PASS` 标题行当作修法；不为了“全绿”放宽任何判据。

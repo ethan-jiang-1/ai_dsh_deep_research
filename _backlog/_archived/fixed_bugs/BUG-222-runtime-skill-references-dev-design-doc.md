@@ -6,7 +6,7 @@ opened: 2026-11-17
 
 # BUG-222：运行时 skill `nodes-contract` 把开发仓 `docs/design/50-agent-loop-and-state.md` 写成状态合同正本——该文件不随包
 
-> 严重级别：P2 ｜ 发现：2026-11-17 ｜ 状态：已修（用户 2026-11-17 放行 pack 触面；状态合同指向随包 content/generic/state-and-recovery.md） — 结论：状态合同指向随包 content/generic/state-and-recovery.md（补 canonical 优先级段）；去向：implemented — [批 Note](../../../notes/implemented/2026-11-17-shipped-boundary-self-contained.md)；审查：agent — 红证回放 + 全量 verify/test/pack.e2e（2026-11-17）
+> 严重级别：P2 ｜ 发现：2026-11-17 ｜ 状态：已修（用户 2026-11-17 放行 pack 触面；状态合同指向随包 content/generic/state-and-recovery.md） — 结论：状态合同指向随包 content/generic/state-and-recovery.md（补 canonical 优先级段）；去向：implemented — [批 Note](../../../notes/implemented/process/2026-11-17-shipped-boundary-self-contained.md)；审查：agent — 红证回放 + 全量 verify/test/pack.e2e（2026-11-17）
 >
 > 位置：[packages/deep-research-pack/presets/lead/skills/nodes-contract/SKILL.md](../../../packages/deep-research-pack/presets/lead/skills/nodes-contract/SKILL.md)
 > 第 10–11 行；探索轮 = [运行时/开发边界卡](../settled_issues/2026-11-17-runtime-dev-boundary.md) R2。

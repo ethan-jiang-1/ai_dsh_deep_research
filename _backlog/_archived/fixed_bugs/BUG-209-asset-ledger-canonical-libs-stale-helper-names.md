@@ -6,7 +6,7 @@ opened: 2026-11-17
 
 # BUG-209：asset-ledger 的 CANONICAL_LIBS 仍指旧 helper 名——读取缝改名后 oracleType 被静默翻成 self-referential
 
-> 严重级别：P2 ｜ 发现：2026-11-17 ｜ 状态：已修（修正分类表 + 重生成；不改变判据） — 结论：分类表改 *-helpers 并重生成，template-contract 回到 canonical；新增身份表路径存在性守卫；去向：implemented — [批 Note](../../../notes/implemented/2026-11-17-namespace-move-residual-fixes.md)；审查：agent — 红证回放 + 全量 verify/test（2026-11-17）
+> 严重级别：P2 ｜ 发现：2026-11-17 ｜ 状态：已修（修正分类表 + 重生成；不改变判据） — 结论：分类表改 *-helpers 并重生成，template-contract 回到 canonical；新增身份表路径存在性守卫；去向：implemented — [批 Note](../../../notes/implemented/bug-fix/2026-11-17-namespace-move-residual-fixes.md)；审查：agent — 红证回放 + 全量 verify/test（2026-11-17）
 >
 > 位置：[checks/lib/test-infra/asset-ledger.mjs](../../../checks/lib/test-infra/asset-ledger.mjs) 的
 > `CANONICAL_LIBS`（第 29/31 行）；迁移面 = [tests/fixtures/asset-ledger/ledger.json](../../../tests/fixtures/asset-ledger/ledger.json)。

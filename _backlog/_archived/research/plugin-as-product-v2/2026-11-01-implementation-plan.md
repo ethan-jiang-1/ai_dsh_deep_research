@@ -43,7 +43,7 @@ dsh --profile deep-research
 ## 2. S0：决定、记录、红基线（不改产品代码）
 
 1. 新增 D40：产品形态、安装/启动、profile、工作区、内容/产物、新产品面（D7 第三处有界例外）；**点名取代** D39 的默认 profile 句、**修订** D38 的 launcher/种子句；D35 随种子退役。
-2. 新增 `notes/implemented/2026-11-01-plugin-as-product-v2.md`（骨架；S4 补证据）。
+2. 新增 `notes/implemented/architecture/2026-11-01-plugin-as-product-v2.md`（骨架；S4 补证据）。
 3. 新增 `tests/contracts/product-invariants.test.mjs`：
    - I1：文档首动作含 `--profile deep-research`；`package.json` 无 `dsh-deep-research` bin；`cordis.patch.yml` 有 startup/content 行。
    - I2：`cordis.patch.yml`/`src/startup` 读产品设置（静态断言 + 单元测试）。

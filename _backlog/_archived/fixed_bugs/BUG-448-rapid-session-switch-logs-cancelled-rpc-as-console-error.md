@@ -6,7 +6,7 @@ opened: 2026-11-27
 
 # BUG-448：快速切换会话时 workspace-files 把预期 gateway/cancelled 打出 console.error 并伴随 DSH Session reference is released 报错
 
-> 严重级别：P2 ｜ 发现：2026-11-27 ｜ 状态：已修 — 结论：workspace-files 与 useStatusFeed 对 gateway/cancelled 与已 abort 竞态静默退场不打 console.error（vendor SidebarSessionView.dispose 已登记只读接缝边界）；去向：implemented — [2026-11-27-cockpit-ux-ui-audit-fixes](../../../notes/implemented/2026-11-27-cockpit-ux-ui-audit-fixes.md)
+> 严重级别：P2 ｜ 发现：2026-11-27 ｜ 状态：已修 — 结论：workspace-files 与 useStatusFeed 对 gateway/cancelled 与已 abort 竞态静默退场不打 console.error（vendor SidebarSessionView.dispose 已登记只读接缝边界）；去向：implemented — [2026-11-27-cockpit-ux-ui-audit-fixes](../../../notes/implemented/bug-fix/2026-11-27-cockpit-ux-ui-audit-fixes.md)
 
 ## 症状
 

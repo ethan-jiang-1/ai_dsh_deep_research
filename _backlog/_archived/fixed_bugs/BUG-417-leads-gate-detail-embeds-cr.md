@@ -6,7 +6,7 @@ opened: 2026-11-24
 
 # BUG-417：leadsGate 的错误文案把行尾 CR 一起嵌进引号，用户可见输出带控制字符
 
-> 严重级别：P2（影响面小：文案卫生，不改变裁决） ｜ 发现：2026-11-24 ｜ 状态：已修 — 结论：leadsGate 的单元切分走 linesOf；失败文案可直接阅读/复述（无控制字符）；去向：implemented — 批 Note [2026-11-24-encoding-equivalence-and-gate-prerequisites](../../../notes/implemented/2026-11-24-encoding-equivalence-and-gate-prerequisites.md)；审查：agent — 机械门禁（lint / typecheck / spec / checks / verify）+ 定向回归；修复落地记录见下。
+> 严重级别：P2（影响面小：文案卫生，不改变裁决） ｜ 发现：2026-11-24 ｜ 状态：已修 — 结论：leadsGate 的单元切分走 linesOf；失败文案可直接阅读/复述（无控制字符）；去向：implemented — 批 Note [2026-11-24-encoding-equivalence-and-gate-prerequisites](../../../notes/implemented/bug-fix/2026-11-24-encoding-equivalence-and-gate-prerequisites.md)；审查：agent — 机械门禁（lint / typecheck / spec / checks / verify）+ 定向回归；修复落地记录见下。
 
 ## 症状
 

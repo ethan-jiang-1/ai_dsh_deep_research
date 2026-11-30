@@ -6,7 +6,7 @@ opened: 2026-11-18
 
 # BUG-247：`pack-deps` 只看 JS 的 `require` 与 `.d.ts` 的 import——`lib/*.js` 的动态 `import()` 不在依赖闭包
 
-> 严重级别：P2 ｜ 发现：2026-11-18 ｜ 状态：已修（2026-11-18）— 结论：pack-deps 抽动态 import() 进闭包；端到端用例覆盖；去向：implemented — [批 Note](../../../notes/implemented/2026-11-18-move-residuals-ii.md)；审查：agent — 红证回放 + 全量 verify/test/pack.e2e + 三干净室入口
+> 严重级别：P2 ｜ 发现：2026-11-18 ｜ 状态：已修（2026-11-18）— 结论：pack-deps 抽动态 import() 进闭包；端到端用例覆盖；去向：implemented — [批 Note](../../../notes/implemented/bug-fix/2026-11-18-move-residuals-ii.md)；审查：agent — 红证回放 + 全量 verify/test/pack.e2e + 三干净室入口
 >
 > 位置：[checks/lib/repo/pack-deps.mjs](../../../checks/lib/repo/pack-deps.mjs) 的 `requiresOf`（`require(` 正则）与
 > `externalImportsOf`（只喂 `.d.ts`）；消费 = `pack.e2e` 的 `jsTexts` / `dtsTexts`。

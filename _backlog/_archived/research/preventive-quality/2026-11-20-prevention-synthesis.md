@@ -17,7 +17,7 @@ intent: 对照一手实现与复发链，提出减少缺陷生成机会的设计
 
 - 调查入口是用户指定的 Schemastery basics 与 preset quality 两组 FAQ；逐项一手查证见[原生证据](2026-11-20-native-quality-evidence.md)，历史与当前实现的对照见[复发审计](2026-11-20-recurrence-audit.md)。FAQ 是二手整理，不能把它描述的所有机制算成本仓已有保障。
 - 本仓 HEAD 为 `43f89a0b0135`，vendor pin 为 `b830ec950faba0a46dda564be3e2d854afed94f1`，采样日期为 2026-11-20。当前判断来自该工作树的源码与测试，不以全局安装版本替代 pinned 源码。
-- 历史复盘记录过 79 张探索缺陷和 17 条复发链；它们说明过去发生过什么，不能直接证明当下尚有同样漏洞。当前仍适用的机制必须回查拥有实现。参见[历史复盘](../../../../notes/archived/2026-11-13-exploratory-bug-wave-postmortem.md)与[制度交付记录](../../../../notes/implemented/2026-11-13-test-strategy-operating-model.md)。
+- 历史复盘记录过 79 张探索缺陷和 17 条复发链；它们说明过去发生过什么，不能直接证明当下尚有同样漏洞。当前仍适用的机制必须回查拥有实现。参见[历史复盘](../../../../notes/archived/testing/2026-11-13-exploratory-bug-wave-postmortem.md)与[制度交付记录](../../../../notes/implemented/testing/2026-11-13-test-strategy-operating-model.md)。
 - 本轮读源、检查账本、运行仓库 keyless 验证；没有启动服务、进行真实模型评估或执行本文提出的试点。正文中的候选不变量需要在试点中红绿验证。
 
 ## 二、为什么「一直探索、一直补」不收敛
@@ -38,7 +38,7 @@ intent: 对照一手实现与复发链，提出减少缺陷生成机会的设计
 
 ### 3. 开放语法与弱表示持续制造邻接变体
 
-Markdown、YAML、shell 是成熟且复杂的语言。过去靠缩进、关键词、有限词表猜语义，矩阵维度仍由实现者决定，容易在下一轮出现新变体。D55 补强已经采用标准 YAML AST、CommonMark 对照和受控 shell 写法，不能把这些历史缺陷重报为当前漏洞。参见[D55 现行决定](../../../../notes/implemented/2026-11-14-verification-oracle-hardening.md)。
+Markdown、YAML、shell 是成熟且复杂的语言。过去靠缩进、关键词、有限词表猜语义，矩阵维度仍由实现者决定，容易在下一轮出现新变体。D55 补强已经采用标准 YAML AST、CommonMark 对照和受控 shell 写法，不能把这些历史缺陷重报为当前漏洞。参见[D55 现行决定](../../../../notes/implemented/testing/2026-11-14-verification-oracle-hardening.md)。
 
 当前 [plan-index](../../../../packages/deep-research-pack/src/lib/plan/plan-index.ts)的 Interface 明确面向观察、允许缺省；[plan-gate](../../../../checks/lib/gates/plan-gate.mjs)又从原文补读部分列和章节以承担硬裁决。这里值得研究严格输入模型，而不是默认每新增一项合同就再加一段扫描器。支持任意人写 Markdown 与支持一种规范表格是两种不同承诺，必须先选定。
 

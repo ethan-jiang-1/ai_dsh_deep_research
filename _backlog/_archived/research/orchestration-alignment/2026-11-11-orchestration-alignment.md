@@ -104,9 +104,9 @@ workflow 局部控制流、Team 任务图准入、Host schedule、JobRegistry �
 - 合同面：`presets/lead/skills/{team-assembly,research-planning,research-brief,question-patterns}/
   SKILL.md`、`content/manual.md`、`docs/design/{10,20,30,40,50}.md`、D2/D16/D17/D28/D40/
   D41/D43/D44/D45；
-- 历史决定：`notes/implemented/2026-10-04-teammate-methodology-delivery.md`、
-  `notes/archived/2026-09-24-m2-p2-team-preflight.md`、
-  `notes/implemented/2026-09-24-m2-p1-run-channel.md`；
+- 历史决定：`notes/implemented/feature/2026-10-04-teammate-methodology-delivery.md`、
+  `notes/archived/testing/2026-09-24-m2-p2-team-preflight.md`、
+  `notes/implemented/process/2026-09-24-m2-p1-run-channel.md`；
 - 实际工具面：`runtime/harness-home/sessions/…` 的 `session` / `system/message` /
   `request/header` / `tool/call` 事件（本地样本，不随仓）。
 
@@ -241,7 +241,7 @@ teammate 实际挂的是 Lead preset；角色只由 spawn prompt、teammate 身�
   成立，对 **critic teammate** 不成立。`docs/design/20-roles.md §0` 已记录
   "teammate 会话加载的是 Lead 的组合……名册角色名 ≠ 该会话加载的 preset"，但
   `design/10` 的措辞没有带这个限定。
-- 历史决定：`notes/implemented/2026-10-04-teammate-methodology-delivery.md` 决定用
+- 历史决定：`notes/implemented/feature/2026-10-04-teammate-methodology-delivery.md` 决定用
   "派发第五件：开工先 read 角色技能文件"补偿；效果终验 4/4 队友技能内容到达，门L PASS。
   也就是说**方法论到达是有效的**，缺的是工具边界与身份一致性。
 - 未观测到故障：在 20 个 teammate 会话里，没有一次 `ask_user_question` /
@@ -422,7 +422,7 @@ team-assembly / rerun-triage）；scout/analyst/critic 的技能不在目录里�
   第一段要求 `read .../presets/scout/skills/lead-mapping/SKILL.md`。
 - `team-assembly` §方法论装载：明确"spawn_teammate 子一律 composeFrom Lead……必须显式
   指路"；路径找不到就 glob；读不到如实回报，不静默。
-- `notes/implemented/2026-10-04-teammate-methodology-delivery.md`：效果终验 4/4 队友
+- `notes/implemented/feature/2026-10-04-teammate-methodology-delivery.md`：效果终验 4/4 队友
   技能内容到达，门L PASS；决定是 prompt 级装载，零 vendor 依赖。
 - DSH 的 skill 是工具结果，会被 base 的 `tool-result-pruner` 按 8192 字符裁剪
   （`composition/04`）；当前 raw `read` 反而绕过了裁剪，但也不是 skill 载体的正式语义。
@@ -671,8 +671,8 @@ Phase 4 已把三条最有证据、最可执行的结论转成卡；G6/G7 留在
 | 委派图三个缺口词 | `_digested/.../observation/05` |
 | 本仓 teammate 组合继承 | `docs/design/20-roles.md §0` |
 | critic 工具面声明 | `docs/design/10-architecture.md §4` |
-| 角色技能补偿决定 | `notes/implemented/2026-10-04-teammate-methodology-delivery.md` |
-| Team 预检"成员 = lead preset" | `notes/archived/2026-09-24-m2-p2-team-preflight.md` |
+| 角色技能补偿决定 | `notes/implemented/feature/2026-10-04-teammate-methodology-delivery.md` |
+| Team 预检"成员 = lead preset" | `notes/archived/testing/2026-09-24-m2-p2-team-preflight.md` |
 | workflow 只挂 analyst | `packages/deep-research-pack/presets/analyst.patch.yml:59-77` |
 | Lead 的 subagent 配置 | `packages/deep-research-pack/presets/lead.patch.yml:93-102` |
 | 8 槽公式（仅脚本层） | `packages/deep-research-pack/presets/lead/skills/team-assembly/SKILL.md:35-37` |

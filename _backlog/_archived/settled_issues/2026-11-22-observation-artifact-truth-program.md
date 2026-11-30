@@ -6,10 +6,10 @@ opened: 2026-11-22
 # 观察面工件真实性修复程序：BUG-361…368 的次序、流程与系统修法
 
 > 立卡：2026-11-22 ｜ 状态：已结 ｜ 类型：Task ｜ 结论倾向：现在做 ｜ 可关闭：是
-> 结论：八卡已修归档（361–368）；批 Note = [2026-11-22-observation-artifact-truth](../../../notes/implemented/2026-11-22-observation-artifact-truth.md)。
-> 去向：implemented — [2026-11-22-observation-artifact-truth](../../../notes/implemented/2026-11-22-observation-artifact-truth.md)
+> 结论：八卡已修归档（361–368）；批 Note = [2026-11-22-observation-artifact-truth](../../../notes/implemented/bug-fix/2026-11-22-observation-artifact-truth.md)。
+> 去向：implemented — [2026-11-22-observation-artifact-truth](../../../notes/implemented/bug-fix/2026-11-22-observation-artifact-truth.md)
 > 对象：8 张活跃 P2 卡（361–368），全部真浏览器已复现；现场 = `runtime/e2e/*verdict.json` + `*.png`（gitignored）。
-> 上一批 = [观察面真实性 Note](../../../notes/implemented/2026-11-22-observation-truthfulness.md) · [修复程序卡](../settled_issues/2026-11-22-observation-truthfulness-program.md)；
+> 上一批 = [观察面真实性 Note](../../../notes/implemented/bug-fix/2026-11-22-observation-truthfulness.md) · [修复程序卡](../settled_issues/2026-11-22-observation-truthfulness-program.md)；
 > 本批是同一观察面的**第三批**（351–355、356–360 之后）。
 > 方法 = [bug-to-fix §2 批模式](../../methods/bug-to-fix.md)；状态机 = [bugs/README](../../bugs/README.md)；证据主人 = [guides/60](../../../docs/guides/60-dev-loop.md)。
 
@@ -412,5 +412,5 @@ TSX_TSCONFIG_PATH="$(pwd -P)/packages/deep-research-pack/tsconfig.client.json" \
 
 - 语义自审：docs/design/40 五态/回退/reviewVerdict、guides/60 双入口、evaluation 加跑面、
   checks README、旧批 Note 互链同变更。
-- 批 Note = `notes/implemented/2026-11-22-observation-artifact-truth.md`。
+- 批 Note = `notes/implemented/bug-fix/2026-11-22-observation-artifact-truth.md`。
 - 八卡 `已修` 归档 fixed 池；本卡 `已结` 归档；triggers 记 dev-only/en 装配/潜在行。

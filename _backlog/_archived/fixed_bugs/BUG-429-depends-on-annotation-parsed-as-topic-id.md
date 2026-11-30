@@ -6,7 +6,7 @@ opened: 2026-11-24
 
 # BUG-429：`depends_on` 的括注被当成 topic id——`无（说明）` 变悬空依赖、注记里的全角逗号把 id 切碎
 
-> 严重级别：P2 ｜ 发现：2026-11-24 ｜ 状态：已修 — 结论：depends_on 剥括注/强调，「无（说明）」= 无依赖；诊断不再指向假悬空 id；去向：implemented — 批 Note [2026-11-24-single-source-receipt-signature-topics](../../../notes/implemented/2026-11-24-single-source-receipt-signature-topics.md)；审查：agent — 机械门禁（lint / typecheck / spec / checks / verify）+ 定向回归；修复落地记录见下。
+> 严重级别：P2 ｜ 发现：2026-11-24 ｜ 状态：已修 — 结论：depends_on 剥括注/强调，「无（说明）」= 无依赖；诊断不再指向假悬空 id；去向：implemented — 批 Note [2026-11-24-single-source-receipt-signature-topics](../../../notes/implemented/bug-fix/2026-11-24-single-source-receipt-signature-topics.md)；审查：agent — 机械门禁（lint / typecheck / spec / checks / verify）+ 定向回归；修复落地记录见下。
 
 ## 症状
 

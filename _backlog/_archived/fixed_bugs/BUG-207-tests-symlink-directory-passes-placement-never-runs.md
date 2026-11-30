@@ -6,7 +6,7 @@ opened: 2026-11-16
 
 # BUG-207：tests/ 下的符号链接目录穿过所有位置门禁——node --test 又不跟它，等于一个永不运行的「测试目录」
 
-> 严重级别：P2 ｜ 发现：2026-11-16 ｜ 状态：已修 — tests 下 symlink 条目（git mode 120000）红 + 盘上枚举红 + gates.e2e 案例（去向：implemented — [批 F Note](../../../notes/implemented/2026-11-16-guard-contract-hardening.md)，审查：agent — symlink 探针红 / 还原绿）（2026-11-16）
+> 严重级别：P2 ｜ 发现：2026-11-16 ｜ 状态：已修 — tests 下 symlink 条目（git mode 120000）红 + 盘上枚举红 + gates.e2e 案例（去向：implemented — [批 F Note](../../../notes/implemented/bug-fix/2026-11-16-guard-contract-hardening.md)，审查：agent — symlink 探针红 / 还原绿）（2026-11-16）
 >
 > 位置：[scripts/lib/repo/test-placement.mjs](../../../scripts/lib/repo/test-placement.mjs)（盘上 walk 与
 > `git ls-files` 两路判据）、[tests/checks/pack-mirror.test.mjs](../../../tests/checks/pack-mirror.test.mjs)
@@ -81,7 +81,7 @@ rm tests/cockpit/misc && git rm --cached tests/cockpit/misc >/dev/null
 
 ## 修复关联
 
-去向：implemented — [批 F Note](../../../notes/implemented/2026-11-16-guard-contract-hardening.md)。
+去向：implemented — [批 F Note](../../../notes/implemented/bug-fix/2026-11-16-guard-contract-hardening.md)。
 修复已进树；本卡同变更归档。`test-placement` 门禁按 `git ls-files -s` 的 mode 120000 判红并
 点名目标；`pack-mirror` 盘上枚举用 `isSymbolicLink()`（含目录链接）；gates.e2e 案例 =
 `test-placement-symlink-dir`。
