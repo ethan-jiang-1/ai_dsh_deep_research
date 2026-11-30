@@ -19,12 +19,12 @@ Status: implemented
   不按 unit/integration 分。
 - **头注协议**：每支探针前 16 行必有 `状态` / `一句话` / `何时跑` / `档位` / `判据` / `不证明`
   六字段（`为什么存在` 推荐）；字段只判在场，语义归评审。
-- **生成索引**：`scripts/lib/probe-index.mjs` 纯函数（递归扫描/解析/按域渲染）+ `probes/_index.mjs`
+- **生成索引**：`checks/lib/shared/probe-index.mjs` 纯函数（递归扫描/解析/按域渲染）+ `probes/_index.mjs`
   （`--write` / `--check`）；`probes/INDEX.generated.md` 按域分组并带域计数，头注是唯一事实源。
 - **门禁**：`probe-registry`（f-repo）查头注六字段 + 索引字节一致 + `probes/README` 链接索引；
   零探针即红。登记 = `context.gates` + evaluation §L0 + `gates.e2e` 案例
   `probe-registry-missing-header`。
-- **回忆层**：`docs/guides/66-probe-playbook.md`（定义/选择/新增/证据/边界）、
+- **回忆层**：`docs/guides/probe-playbook.md`（定义/选择/新增/证据/边界）、
   `.agents/skills/using-a-probe/SKILL.md`（description 每轮进目录）、根 `AGENTS.md` 布局独立一行 +
   「证据匹配面」一句、`00-index` 先分流行、`project-map` 任务矩阵/症状表/词汇表、guides/60 §2 任务行、
   `terms.md` 词条、`evaluation.md` 一句「不是第六个评估面」。
@@ -39,7 +39,7 @@ Status: implemented
 **前置适配（实跑发现）**：无参实跑四支行为探针时，ambient `DSH_HOME=~/.dsh` 让它们 boot 平台
 home 后以 exit 1 崩——违反「未 source 自拒 exit 2」。加 `isDevHome` / `requireDevHome`
 （`env.mjs`）：只认 `runtime/harness-home` 或 `DSH_DEV_HOME` 隔离实例；ambient 平台 home → exit 2
-自拒，不 boot。直测 = `tests/run/env-credentials.spec.mjs`。
+自拒，不 boot。直测 = `tests/run/channel/env-credentials.spec.mjs`。
 
 ## Alternatives considered
 

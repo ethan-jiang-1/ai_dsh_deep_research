@@ -27,7 +27,7 @@ Status: implemented
    - 强化 `entry-chain` 门禁（[`checks/verify/gates/f-repo.mjs`](../../../checks/verify/gates/f-repo.mjs)）断言根 `AGENTS.md` 全部 1 跳目标；修复 `surface-claims` 缺少目标文件时直接抛 ENOENT 中断校验的缺口，并补齐 [`checks/lib/repo/shipped-surface.mjs`](../../../checks/lib/repo/shipped-surface.mjs) 对新 `docs/` 子目录（`contracts`/`reference` 等）的识别，防止打包面扫描漏检。
 5. **同步清零 `packages/deep-research-pack/` 随包旧路径并重导出 `_dist/`**：
    - 将 `packages/deep-research-pack/{README.md,README.zh.md}` 的 6 条 GitHub 绝对链接与 `design/70` 文本、`src/client/locales/{zh,en}.ts` 的 `runStalledBanner`（`guides/61 §5` → `guides/run-ops.md §5`）同步更新至新骨架；将 `cordis.patch.yml`、`src/client/{index,styles}.ts`、`src/lib/run/run-context.ts` 中 5 处开发面注释改为随包行为/契约描述（满足 `shipped-surface.test.mjs` 随包零开发面路径红线）；
-   - 执行 `node tools/record/render-overlay.mjs` 与 `node tools/release/export-dist.mjs` 同步刷新 `tools/record/research.overlay.yml` 与 `_dist/` 交付件（`dsh-deep-research-pack-0.3.7.tgz`、`安装手册.md`、`build-manifest.json`）。
+   - 执行 `tools/record/render-overlay.mjs` 与 `tools/release/export-dist.mjs` 同步刷新 `tools/record/research.overlay.yml` 与 `_dist/` 交付件（`dsh-deep-research-pack-0.3.7.tgz`、`安装手册.md`、`build-manifest.json`）。
 
 ## Alternatives considered
 

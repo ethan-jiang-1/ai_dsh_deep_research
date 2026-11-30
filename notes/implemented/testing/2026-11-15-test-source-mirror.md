@@ -17,8 +17,8 @@ Status: implemented
    车道与登记簿；`tests/checks` 平铺（门禁车道）、`tests/contracts` 不动。
 4. **冻结层不改写**：`scripts/test-path-redirects.json` 登记旧→新；`md-links` 对缺失目标查簿
    （条目失真 / 目标悬空 / 未跟踪 = 红）。
-5. **索引**：`tests/INDEX.generated.md`（生成器 `dev/render-test-index.mjs`，对账
-   `tests/checks/test-index.test.mjs`）；镜像契约 `tests/checks/test-owner-mirror.test.mjs`
+5. **索引**：`tests/INDEX.generated.md`（生成器 `tools/record/render-test-index.mjs`，对账
+   `tests/checks/test-infra/test-index.test.mjs`）；镜像契约 `tests/checks/shared/test-owner-mirror.test.mjs`
    （根层平铺 / 错位 / 空 owner 目录 = 红）。
 6. **门禁归属判据**：spec 的 `scripts/lib` 依赖 owner ∈ {spec 目录, `shared`}；无依赖或只依赖
    `shared` 的跨切 spec 可住任一 owner（索引记录实际依赖面）。

@@ -19,7 +19,7 @@ Status: implemented
 
 ## Decision
 
-- **门A（交付完整性门）落地 `scripts/run-gates/node-gate.mjs`**（契约日 2026-10-08 = 本条目
+- **门A（交付完整性门）落地 `checks/run-gates/node-gate.mjs`**（契约日 2026-10-08 = 本条目
   毕业日，此前交付不追溯——存量由对账步处置）。判据四条：
   - A1 交叉：final/ 记账在场 × review readiness 非 PASS → RED（交付越过审查前置，NODES
     第 6 行「PASS = HITL2 前置」）；

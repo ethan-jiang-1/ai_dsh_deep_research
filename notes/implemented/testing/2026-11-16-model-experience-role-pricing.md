@@ -11,7 +11,7 @@ Status: implemented
 
 ## Decision
 
-- 包 README 的 Model Experience 账本此前只计 Method Editor 场景；研究角色（Lead/Scout）的首请求——尤其 D40 常驻注入的 `content/manual.md`——没有计价。新增 `scripts/smoke/model-experience.e2e.mjs`：真 headless Loader 组合（叠 pack 全 preset roster + workers + research-content 手册注入 + 确定性 mock LLM），捕获 Lead/Scout **真实组装的首请求**（`GenerateOptions.messages` + `tools`），用 `@deepseek-ai/dsh-token-meter/estimate` 计价。夹具 = `tests/fixtures/model-experience/{driver,mock-llm}.ts` + `cordis.patch.yml`。
+- 包 README 的 Model Experience 账本此前只计 Method Editor 场景；研究角色（Lead/Scout）的首请求——尤其 D40 常驻注入的 `content/manual.md`——没有计价。新增 `checks/smoke/model-experience.e2e.mjs`：真 headless Loader 组合（叠 pack 全 preset roster + workers + research-content 手册注入 + 确定性 mock LLM），捕获 Lead/Scout **真实组装的首请求**（`GenerateOptions.messages` + `tools`），用 `@deepseek-ai/dsh-token-meter/estimate` 计价。夹具 = `tests/fixtures/model-experience/{driver,mock-llm}.ts` + `cordis.patch.yml`。
 - 计价区分**稳定面**与**易漂面**：工具 schema token（Lead 6,634 / Scout 4,999）与手册 token（2,506）由包版本决定、确定可复跑；首请求**绝对总数**（Lead ≈11.6k / Scout ≈8.7k）含 time-context 每步时钟注入，运行期可变。README 写稳定面 + 近似总数，并把绝对总数的生成命令指向冒烟，不写死易漂的精确总数（同 dim 12「计数写死当天即过期 → 指生成命令」）。
 - 手册占比是本次量化的关键事实：`manual.md` 2,506 token ≈ Lead **消息** token 的 50.6%（消息 ≈4.9k，工具 6.6k 另计）。常驻手册占研究角色消息上下文约一半——这是 T0  always-injected 设计的真实成本，供 design/70 内容组织与后续瘦身复议引用。
 - Method Editor 节同步把写死的 6,778 改为「+246 schema delta（断言）+ 近似总数 ≈6.8k（随时钟变）+ 生成命令」，消除已观测到的漂移（实跑 6,811 ≠ 文档 6,778）。

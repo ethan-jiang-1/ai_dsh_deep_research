@@ -16,7 +16,7 @@ Status: implemented
 2. **面板不直写任何文件**：写路径唯一 = Lead，指令经 `remote.session.prompt` 中继
    （默认 `steer` 抢救在飞 run，失败降级 `queue`）——保留「模型可见 ⟺ logged」与
    「registrations are effects」：库变更照旧在会话日志留痕、与 run 事实同源；
-3. **折算与指令生成住 `src/lib/library-fold.ts` 纯函数**（keyless 单测），组件薄渲染——
+3. **折算与指令生成住 `packages/deep-research-pack/src/lib/method-library/library-fold.ts` 纯函数**（keyless 单测），组件薄渲染——
    分层纪律同驾驶舱其余件（client-keys / cockpit-doc-registry 门禁登记）；
 4. **内置偏好是投影不是第二正本**：内容唯一家 = lead 的 research-brief skill 方法预设表；
    **卡面那句话 = 该表第 2 列「给用户的一句话」**（2026-10-16 用户拍板补钉）——此前卡面取

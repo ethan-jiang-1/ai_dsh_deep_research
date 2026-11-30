@@ -24,7 +24,7 @@ Status: implemented
 6. 落面：[final.md 模板](../../../packages/deep-research-pack/content/templates/run/final.md) · synthesis skill
    第 3 步 + 判据 + 反模式 · adversarial-review skill 线 5 + 判据清单 · pack README
    「研究怎么跑」§3 · [样例集](../../../research-workspace/drafts/2026-10-11-decision-report-samples.md)
-   （四组虚构样例 + 刻意反例）；契约钉 = `tests/pack/presets.spec.mjs`「报告首屏决策摘要」。
+   （四组虚构样例 + 刻意反例）；契约钉 = `tests/pack/scripts/presets.spec.mjs`「报告首屏决策摘要」。
 
 ## Alternatives considered
 

@@ -10,11 +10,11 @@ Status: implemented
 
 S0–S2 全部落地，S3（慢档降本/退役/合并）按卡内边界另卡推进，不在本卡关闭条件内。
 
-- **S0**：run-accept claim 夹具补 `review/readiness.json`，构造器住 `scripts/lib/run-accept-fixture.mjs`，
+- **S0**：run-accept claim 夹具补 `review/readiness.json`，构造器住 `checks/lib/harness/run-accept-fixture.mjs`，
   同源快测钉「有声明 = declaration/PASS、缺声明 = missing/红」。
 - **S1**：`src/client` 6 个纯逻辑件直测 + `client-surface` 契约；`.tsx`/hooks/entry/style/type-only/
   字典内部件进 `CLIENT_SMOKE_ONLY`/`TSX_SMOKE_ONLY`，逐件写理由，不静默排除。
-- **S2**：`scripts/smoke/registry.json` 每条 smoke 加 `cost`/`uniqueClaim`/`oracle`/`sunset`/`lane`；
+- **S2**：`checks/smoke/registry.json` 每条 smoke 加 `cost`/`uniqueClaim`/`oracle`/`sunset`/`lane`；
   `smoke-oracle-surface` 契约把「唯一证明面 + 判据核 + 退役条件」变成可对账字段。
 
 ## 为什么

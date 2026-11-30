@@ -8,7 +8,7 @@ Status: implemented
 
 ## Decision
 
-`scripts/dist/export-handoff.mjs` 的产物合同 = `git archive` 的 tracked 源 + 包内 `HANDOFF.md`。
+`tools/release/export-handoff.mjs` 的产物合同 = `git archive` 的 tracked 源 + 包内 `HANDOFF.md`。
 `HANDOFF.md` 给两条接收路径：origin 已有该 HEAD 时 `git clone --recurse-submodules`；只有 tar 时
 `git init` → `git update-index --add --cacheinfo 160000,<submodule-sha>,vendor/dsh` →
 `git submodule update --init --recursive`（不依赖 origin 上有该 HEAD）。

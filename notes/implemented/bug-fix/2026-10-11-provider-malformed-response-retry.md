@@ -25,7 +25,7 @@ Status: implemented
 
 落点与形状的三条选择：
 
-- **写进 pack**（随包安装生效）：run 通道的 profile 由 `dev/boot-run.sh` 把**本地包 `npm pack` 后安装**，
+- **写进 pack**（随包安装生效）：run 通道的 profile 由 `tools/channel/boot-run.sh` 把**本地包 `npm pack` 后安装**，
   故 pack 层即该通道的组成；研究 run 的长时程特性是该包的运行要求，不是某个部署的偏好。
 - **不写 `name` 字段**：按 id 定向即可；写 `name` 会把 `@deepseek-ai/dsh-llm-deepseek-api-key` 引入
   `peerDependencies`（`row-deps` 门禁），平白扩大兼容面。

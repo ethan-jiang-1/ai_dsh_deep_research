@@ -1,11 +1,11 @@
 ---
-status: 推敲中
+status: 等人拍板
 opened: 2026-11-30
 ---
 
 # 推敲：notes 存量内联引用漂移——判据、核对表与体检执行者
 
-> 立卡：2026-11-30 ｜ 状态：推敲中 ｜ 类型：Task ｜ 结论倾向：现在做 ｜ 可关闭：否
+> 立卡：2026-11-30 ｜ 状态：等人拍板 ｜ 类型：Task ｜ 结论倾向：现在做 ｜ 可关闭：否
 > 前序：[notes 信噪比计划](../_archived/settled_issues/2026-11-30-notes-signal-to-noise-program.md) 已结（C1–C6：第三态归零、收件单点化、`note-owner` 138→139 全绿、8 篇归档、153 篇封印）
 > 借自：另一个仓的已结卡 `_backlog/_archive/settled_issues/261130-notes-signal-to-noise-remediation.md`（仓外文件，不链；只借方法，不借结论）
 
@@ -20,7 +20,7 @@ opened: 2026-11-30
 | 口径 | 读数 | 说明 |
 |---|---:|---|
 | `## Decision` 节内联路径引用 | 226 | 只数反引号里带扩展名且含 `/` 的 token |
-| ├ 可唯一映射到现行文件 | **75** | 其中 63 行命中 [test-path-redirects.json](../../checks/test-path-redirects.json) 的权威搬家簿 |
+| ├ 可唯一映射到现行文件 | **75** | 其中 60 条命中 [test-path-redirects.json](../../checks/test-path-redirects.json) 的权威搬家簿，15 条靠 basename 唯一映射 |
 | ├ 多候选 | 6 | 同名文件多处，须逐条判 |
 | ├ 不可解析 | 19 | 含产物相对路径、已删文件、示意写法 |
 | ├ 行内带历史标记（原/旧/→/退役/迁） | 30 | 描述沿革，不算漂移 |
@@ -28,6 +28,7 @@ opened: 2026-11-30
 | 受影响篇数（可映射 + 多候选） | **43 / 139** | 集中在 decision/reason 段，不散落在验证节 |
 | `## Decision` 内未解析符号 | 5 篇 / 5 个 | 含 `installCoachComposerStyles`（`styles.ts` 已删） |
 | 把 `doc-paths` 判据原样套到 notes | 511 条 | 其中 `## Decision` 121 条；其余 390 条在 Verification 等历史节——证明**不能靠扩大文件集**收口 |
+| **S3a 后残余** | **1 + 3 + 4** | 1 可映射（「废除」宾语）/ 3 不可解析（命令片段、忽略规则、负知识）/ 4 符号（3 历史 + 1 已改述）；逐条判定见 §执行记录 |
 
 漂移按族聚成同一种形状：
 
@@ -128,8 +129,48 @@ opened: 2026-11-30
 - 交叉校验：100 条待判里 63 条命中 `checks/test-path-redirects.json`（权威搬家簿），其余走 basename 唯一映射；5 个未解析符号。
 - 反证读数：`doc-paths` 判据原样套 notes = 511 条（Decision 121 + 历史节 390）——扩大文件集不是答案。
 
-### S3a（待填）
+### S3a（2026-11-30，已执行）
+
+- **72 条 / 38 篇改准**（唯一目标、非相对说明符、非 fixture）：`tests/checks/*` → `tests/checks/{repo,shared,harness,test-infra}/*`、`scripts/lib/*` → `checks/lib/*`、`tests/pack/*` → `tests/pack/{contract,scripts}/*`、`src/lib/*` → `packages/deep-research-pack/src/lib/*`、`scripts/smoke/*` → `checks/smoke/*`、`dev/*` → `tools/{channel,build,record,release}/*`。
+- 逐条以「现行文件在 tracked 树」为验收（75 条目标全部先验存在再写）；`node …` 命令前缀保留，只改路径段。
+- 复跑：`mappable 75 → 1`（残留 1 条是「废除 …」句的宾语，归历史）；`git diff --stat` = 38 files / 59+59 行。
+
+### S3b 多候选（6 条全部判为豁免，不改）
+
+| 行 | 判定 |
+|---|---|
+| `../final.md` / `../findings.md` / `../review.md`（reader-final） | run bundle 内相对地址，不是仓内路径 → 豁免 |
+| `research-workspace/AGENTS.md`（rerun-version-face） | 运行区工作区文件，不在 tracked 树 → 豁免 |
+| `@deepseek-ai/dsh/package.json`（deploy-truth） | 已安装外部包的解析锚 → 豁免 |
+| `lib/session-replay.mjs`（session-replay） | 旧 shorthand；S3a 外单独改准为 `checks/lib/analyze/session-replay.mjs` |
+
+### S3c 不可解析（19 条 → 3 条残留，其余按豁免/历史）
+
+| 行 | 判定 |
+|---|---|
+| `mv final/final.md final.md`（schema-debt） | 命令片段（含空格），不是路径主张 → 豁免 |
+| `.claude/settings.local.json`（git-boundary） | 忽略规则宾语，该文件按纪律要求不存在 → 豁免 |
+| `final/readable.md` ×3、`request/header.*` ×2、`*.d.ts` 相对 import ×2、`workspace/seed.json`、`runtime/…client-load-latest.json` | 产物/运行区/包内相对写法 → 豁免 |
+| `tests/fixtures/markdown-oracle/oracle.json`、`dev/record-markdown-oracle.mjs` | 「废除 …」的宾语 = 负知识，保留 |
+| `tests/pack/handbook-surface.mjs`、`template-files.mjs` | 已拆成 `*-helpers.mjs`，改准（同 S3b 尾项） |
+| `docs/guides/62-…` / `66-…`、`checks/smoke/cockpit-truth.entry.mjs` | 搬家簿有权威条目，改准 |
+| `…/scripts/preflight.mjs`、`…/scripts/scaffold.mjs` | **已判**：D40 S3 删除 launcher/scaffold；`--install-only` 现住 `doctor.mjs`。改指 doctor、删 scaffold 转发句（`project-navigability` §BUG-011） |
+
+### S3d 符号（5 条 → 判 4 留 1 改）
+
+| 符号 | 判定 |
+|---|---|
+| `sourceHashes`（data-plane） | 「原计划 … 复核发现」= 输掉的方案 → 保留 |
+| `installCoachComposerStyles`（native-upgrade） | 「删除 … hack」的宾语 = 删除动作证据 → 保留 |
+| `systemTextOf`（snapshots-adoption） | 「由单点 `systemTextOf` 改为 …」= 沿革 → 保留 |
+| `FinalContent`（observation-artifact-truth） | 现行代码无此类型；改为「终稿正文/阅读面（`reader`/`audit`）由 `readArtifact` 构造」 |
+| `SOURCE_DATE_EPOCH`（plugin-lifecycle） | `market.mjs` 现为 staged 零条目、不再计算 `publishTimestamp`；删去该从句，改述 staged 事实 |
+
+### 判据在施工中补的两条（写回 S1）
+
+1. **历史标记面比预想宽**：除「原/旧/→/退役」外，「原计划」「由 … 改为」「废除/删除/移除 + 宾语」都属历史或负知识，不追改。
+2. **豁免面是形状而非路径**：`./` `../`、`final/` `workspace/` `request/` `runtime/` `research-workspace/`、`@scope/`、`*.d.ts`、含空格的命令行、以及 gitignore 规则宾语——它们不是「仓内路径主张」，不该进可解析判据。
 
 ## 下一步
 
-S1 落判据（一次提交）；S3a 按表改 72 条并跑 `pnpm verify`；S3b–S3d 逐条判；然后把 S4 的三个候选连红证据一起交用户拍板。
+S3 已全部判完（S3a 改 72 条、S3b/S3c/S3d 逐条判，零未判）。**卡停在 S4：** 三个常驻候选（不加门禁 / 窄门禁 `note-refs` / 扩 `doc-paths`）连同本次 72 条红证据交用户拍板；S5 的触发点按拍板结果写进 [triggers.md](../triggers.md)，不再留「靠人记得」的体检。

@@ -14,7 +14,7 @@ Status: implemented
    命令归一（env 前缀、`./`、sudo·env·time、`&&`·`;` 链、`--require=` 赋值、heredoc body）也在此。
    消费门禁只消费 token，不再各写正则——旧实现的判据面一直窄于承诺面，同机制已复发六次
    （160/172/192/193/198/204/206 之后是 210/211）。`SHAPES` / `COMMAND_FORMS` / `ASSERTION_CASES`
-   与 `gates.e2e` 案例**双向对账**（`tests/checks/doc-surface-shapes.test.mjs`）：形态被删、案例被删、
+   与 `gates.e2e` 案例**双向对账**（`tests/checks/shared/doc-surface-shapes.test.mjs`）：形态被删、案例被删、
    或偷偷加案例不登记形态，都红。这是本轮唯一防止「补丁式复发」的机制。
 2. **活/冻结按「是否被当当前步骤读」划分，不按目录**（BUG-212）。`_backlog/methods/*.md` 与
    `_backlog/triggers.md` 被技能、根 AGENTS 与 guides 当现行指令读，纳入 `doc-paths` /

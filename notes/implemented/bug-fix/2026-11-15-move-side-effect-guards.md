@@ -14,14 +14,14 @@ Status: implemented
 
 1. **落点补集 = 门禁，不是生成器**（M1/M4）：tests 的落点规则从散落在
    `pack-mirror` / `test-owner-mirror` / `test-lanes` 的「已知子树枚举」收口到
-   `scripts/lib/repo/test-placement.mjs` + L0 门禁 `test-placement`；判据 = 全集 − 已知子集 = 空。
+   `checks/lib/repo/test-placement.mjs` + L0 门禁 `test-placement`；判据 = 全集 − 已知子集 = 空。
    `pack-mirror` 同 diff 增加盘上全量 spec 的同一断言与 `tests/cockpit/shared` 正向规则
    （≥2 个 client 子目录）。资产账/索引重生成不能吸收未知落点（M4 的出口被移到规则面）。
    卡 = [BUG-191](../../../_backlog/_archived/fixed_bugs/BUG-191-placement-gates-unknown-subtree-unruled.md)。
 2. **非 JS 分段路径有车道**（M3）：`snapshot-replay` 的离线预载改
-   `scripts/lib/harness/replay-network-offline.cjs`；`cdp-ask` 的探针改
+   `checks/lib/harness/replay-network-offline.cjs`；`cdp-ask` 的探针改
    `probes/browser/cdp-probe.mjs`。两处入口在 spawn/boot 前 `existsSync` 前置并以 exit 2 点名
-   常量（未跑 ≠ 断言红）。新增 `tests/checks/smoke-child-paths.test.mjs` 用 TS AST 扫
+   常量（未跑 ≠ 断言红）。新增 `tests/checks/repo/smoke-child-paths.test.mjs` 用 TS AST 扫
    `join(ROOT, <全字面量>)`，运行/生成区（runtime、_dist、node_modules、pack lib）显式豁免。
    卡 = [BUG-192](../../../_backlog/_archived/fixed_bugs/BUG-192-snapshot-replay-offline-preload-stale-path.md) /
    [BUG-193](../../../_backlog/_archived/fixed_bugs/BUG-193-cdp-ask-spawns-moved-probe-path.md)。

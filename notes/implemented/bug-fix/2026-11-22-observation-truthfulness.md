@@ -25,7 +25,7 @@ Status: implemented
    仍可用 + 新审查发现问题」；未交付 + FAIL 保留交付前「报告不交付」政策；`delivered × reviewFail ×
    bundleReadFailure × hitl` 有全组合无矛盾性质测试。
 6. **守卫分层**：纯函数矩阵（`final-target.spec` / `brief-fold.spec` / `run-fold.spec` /
-   `status-feed.spec`）+ 提交的真浏览器入口 `checks/smoke/cockpit-truth.entry.mjs`（S1/S1b/S2–S5，
+   `status-feed.spec`）+ 提交的真浏览器入口 `tests/cockpit/client/cockpit-truth-matrix.spec.mjs`（S1/S1b/S2–S5，
    keyless，dev-only）。`runtime/e2e/*` 五条一次性夹具只作诊断现场，不作 guard。
 7. **流程修正 G12–G16**：按显示事实登记（不是按 reader 枚举）；消费者边界守卫；多轴真值表；
    带目标的地址是权威；与修复冲突的旧测试必须显式改写为更强合同并记录理由。详见程序卡 §5.2。

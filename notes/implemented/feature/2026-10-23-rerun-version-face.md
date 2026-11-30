@@ -8,7 +8,7 @@ rerun 的版本面此前没有盘上事实可依：`plan.md` 的图版本只写�
 
 ## Decision
 
-**rerun 的版本面只用盘上事实说，不从散文猜。** 新增 `src/lib/run-version.ts`，把四类事实折成一行：
+**rerun 的版本面只用盘上事实说，不从散文猜。** 新增 `packages/deep-research-pack/src/lib/run/run-version.ts`，把四类事实折成一行：
 
 - **plan 版本**：`plan.md` 头部 `图版本：vN`（机器可读）+ 重写记录里的 `图版本 vM`（append-only 记录）；
   两者不一致时**两个都报**，不静默挑一个；连头声明都没有就显示「plan 版本未声明」，不从 H1
@@ -25,7 +25,7 @@ HITL2 待审 = hitl-fold 的 anchor-2 pending）；终稿页签默认读者版�
 可切「审计版 vN / 当前工作稿 / 审查未过」，永不写「已交付」（该页签没有 journal，[client-ui §2](../../../docs/contracts/client-ui.md) 早已定过）。
 
 **图谱版本轨**：`plan/vN` 快照在场时，图谱顶部给「当前图 / 看 vN 旧图 / 看差异」三个只读切换；
-结构 diff 折算住 `src/lib/plan-diff.ts`（只比 id/lifecycle/deps；重编号只认 `superseded_by:`/
+结构 diff 折算住 `packages/deep-research-pack/src/lib/plan/plan-diff.ts`（只比 id/lifecycle/deps；重编号只认 `superseded_by:`/
 `merged_into:` 结构化后缀，alias 目标不算新增）；没有快照就如实写「无旧图快照，不能 diff」，
 不重建旧图。旧图视图只列节点结构，不与当前 Team 板对板。
 

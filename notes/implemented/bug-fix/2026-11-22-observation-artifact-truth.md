@@ -13,7 +13,7 @@ Status: implemented
    空 ≠ 缺席 ≠ 读失败 ≠ 非法：0 字节 canonical 工件是 `empty`，坏 JSON/形状是 `invalid`，truncated
    是 `unreadable`；evidence 目录/`final/` 目录/bundle 仍走 `readStateOf` 三态。
 2. **事实清单闭合**：`StatusReads` 扩为 bundle / question / review / readiness / evidence / receipt；
-   终稿 `FinalContent`（body/reader）由 `readArtifact` 构造。状态页与终稿页签的文本工件读取全部走
+   终稿正文/阅读面（`reader`/`audit`）由 `readArtifact` 构造。状态页与终稿页签的文本工件读取全部走
    `readArtifact`，源级守卫禁止裸 `view.read`（G19）。新增读取点必须进 policy 表 + 测试 + 浏览器场景。
 3. **question 四态**：ok → 问题行 + ✓ 立项；absent → 「尚未定稿」；empty/unreadable → 目标行
    「研究问题为空/读取失败」+ 重试，立项步 `unknown`，不显示「尚未确认」+✓。

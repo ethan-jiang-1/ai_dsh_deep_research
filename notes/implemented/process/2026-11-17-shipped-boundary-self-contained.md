@@ -11,7 +11,7 @@ Status: implemented
 1. **发布面自足 = 两条可证伪判据，一个正本模块**（BUG-227）。`checks/lib/repo/shipped-surface.mjs`
    同时提供「文本」与「集合」两类判据：随包文本零 dev 引用；`files` = `exports.types` 的反投影、
    tarball 顶层 = 允许集、`lib/types/**/*.d.ts` = `exports.*.types`。消费方分两层：
-   `tests/checks/shipped-surface.test.mjs`（keyless，扫随包源码文本 + manifest 不动量，`pnpm test` 每轮跑）
+   `tests/checks/repo/shipped-surface.test.mjs`（keyless，扫随包源码文本 + manifest 不动量，`pnpm test` 每轮跑）
    与 `checks/smoke/pack.e2e.mjs`（真 `npm pack` 清单 + 构建产物文本，nightly 档）。
    两层共用同一规则，不存在第二份手写面。
 2. **公开类型面 = `exports.types` 的 7 个入口**（BUG-219）。`files` 不再 `lib/**` 全带：改为

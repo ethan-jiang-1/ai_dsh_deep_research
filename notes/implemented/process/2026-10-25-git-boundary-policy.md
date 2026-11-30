@@ -12,7 +12,7 @@ Status: implemented
   lockfile + 生成器确定性重建？③ 是否只对某台机器/某个人/某次 run 为真？① 是 → 进；
   ② 或 ③ 是 → 不进。规则正文 = [guides/63](../../../docs/contracts/git-boundary.md)。
 - **tracked 生成物必须三件齐**：生成器 + 新鲜度门禁 + “为什么必须在树内”的理由。现有 =
-  `_dist/安装手册.md`（`dist-manual-version`）、`dev/research.overlay.yml`（`overlay-fresh`）、
+  `_dist/安装手册.md`（`dist-manual-version`）、`tools/record/research.overlay.yml`（`overlay-fresh`）、
   pack `workspace/` 种子（`pack-workspace-fresh`）；缺门禁的生成物不进 git。
 - **跨环境规则**：仓库内只用相对路径；脚本用 `ROOT`/`import.meta.url` 定位；不假定
   `~/.dsh`、全局 `dsh`、某个 profile 或某台机器的 home；新 fixture/录制不嵌入本机绝对路径、

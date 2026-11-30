@@ -14,8 +14,8 @@ Status: implemented
 - **首刀 = 状态头/读序/恢复**：`content/generic/state-and-recovery.md` 承接五问、按意图读表、
   交付口径、终局块、旧 run 推导、冲突/过期与恢复步骤；T0 保留 `run.md` 键、声明不是事实、
   五问与指针。manual 从 12,038 → 9,995 字符（余量 2,293）。
-- **披露守卫**：`tests/pack/content-disclosure.spec.mjs` 断言 T0 ≤10,000、每个 generic 被 T0 指针
-  点名、指针可解析、T0 不复制 generic 的 H1、generic 不依赖未注册插值；`tests/pack/handbook-surface.mjs`
+- **披露守卫**：`tests/pack/contract/content-disclosure.spec.mjs` 断言 T0 ≤10,000、每个 generic 被 T0 指针
+  点名、指针可解析、T0 不复制 generic 的 H1、generic 不依赖未注册插值；`tests/pack/handbook-surface-helpers.mjs`
   让“手册面” = T0 + generic，`run-bundle-charter` 等断言不再因下放假红。
 - **不新增内容层/不重排顶层**：`content/{manual.md,generic/,templates/,lenses/,waves/}` 的寿命边界不变；
   下一刀 = 证据文件契约（1,595）或目录约定（3,734），按同一形状增量下放。

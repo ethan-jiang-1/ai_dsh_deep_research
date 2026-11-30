@@ -9,8 +9,8 @@ Status: implemented
 ## Decision
 
 - 0.3.4 的 annotated tag（`ec652a30`，manual sha `f41a6b…`）保持不动；HEAD 上由 2026-11-14 重建的 0.3.4 `_dist`（manual sha `eed98…`）不再作为 handoff 制品。两者同版本号但不同 commit，旧 tag 不与新 `_dist` 配对。
-- 发布 0.3.5：root 与 pack 两处 `version` 同改，`node scripts/dist/export-dist.mjs` 重出 tarball/manual/market/build-manifest，commit 后打 annotated `0.3.5`。handoff 的单位 = 「annotated tag = HEAD + 同 commit 的 `_dist` 三件（tarball/手册/build-manifest）」，不是版本号。
-- `release-check` 增加 `--handoff`：tag 名/类型/commit、工作树干净、manual sha = tarball sha、build-manifest sha 同源、artifact freshness 全部配对。纯判据 = [`scripts/lib/release-anchor.mjs`](../../../checks/lib/repo/release-anchor.mjs)，变异矩阵 = [`tests/checks/release-anchor.test.mjs`](../../../tests/checks/repo/release-anchor.test.mjs)；CLI 仍只读、不联网、不写盘。
+- 发布 0.3.5：root 与 pack 两处 `version` 同改，`tools/release/export-dist.mjs` 重出 tarball/manual/market/build-manifest，commit 后打 annotated `0.3.5`。handoff 的单位 = 「annotated tag = HEAD + 同 commit 的 `_dist` 三件（tarball/手册/build-manifest）」，不是版本号。
+- `release-check` 增加 `--handoff`：tag 名/类型/commit、工作树干净、manual sha = tarball sha、build-manifest sha 同源、artifact freshness 全部配对。纯判据 = [`checks/lib/repo/release-anchor.mjs`](../../../checks/lib/repo/release-anchor.mjs)，变异矩阵 = [`tests/checks/repo/release-anchor.test.mjs`](../../../tests/checks/repo/release-anchor.test.mjs)；CLI 仍只读、不联网、不写盘。
 - clean clone 补依赖：0.3.5 tag 的 clean clone 首跑 `pnpm test` 时 7 个 pack/contract 测试报 `Cannot find module 'js-yaml'`——[`tests/pack/preset-helpers.mjs`](../../../tests/pack/preset-helpers.mjs) 从 `vendor/dsh` 的 `createRequire` 依赖 hoisting；root `devDependencies` 声明 `js-yaml@4.3.2`，clean clone 的 frozen install 可解析。
 - `release-check` 增加 `--receiver`：clean clone 无 `lib/`，只查 tag=HEAD、manual/tarball/manifest 对齐，跳过源指纹；发送方仍用 `--handoff` 查 freshness。
 - 移交/发布文档同步：[`docs/contracts/release.md`](../../../docs/contracts/release.md) 的 handoff 锚与发布顺序、[`docs/contracts/run-forms.md`](../../../docs/contracts/run-forms.md) §8、[`CONTRIBUTING.md`](../../../CONTRIBUTING.md) §Handoff、[`checks/README.md`](../../../checks/README.md)、[`docs/testing.md`](../../../docs/testing.md)。

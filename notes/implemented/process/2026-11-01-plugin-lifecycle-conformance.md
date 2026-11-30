@@ -13,7 +13,7 @@ Status: implemented
 
 - **版本合同只有一个字段**：`engines.dsh`。删掉 `dsh.compatibility.dshReleases`（DSH 全仓无消费者，只被我们自己的导出脚本读）；门禁与测试改判 `engines.dsh` 覆盖当前 vendor tag，并新增 `pack-manifest` 拦任何 DSH 不读的 `dsh.*` 键。已测基线（rc.2/rc.3）留在测试里，不写进清单。
 - **显示面按 DSH 的读法提供**：包根 `locale/{en,zh}.json` + `icon.svg`；三个子路径行（`/content` `/startup` `/fetch-fallback`）各自导出 `<subpath>/locale/*.json` 与 `<subpath>/icon`——子路径插件不读 `package.json`，只能在自己的 specifier 上导出。文案单一来源：Plugins 页与市场条目都从 locale 取，不在脚本里另写字面量。
-- **发布物 = tarball + 手册 + 市场索引**：新增 `scripts/dist/market.mjs` 生成 `_dist/market.json`（format 1），产物先过 DSH 的 `parseMarketIndex` 再落盘；`export-dist` 一次导出三件。索引 `source` 只允许 npm——本仓 `lib/` 不入 git 且 devDeps 是 `workspace:*`，git 源装不出构建产物。`publishTimestamp` = 该包目录最后一次提交时间（秒），`SOURCE_DATE_EPOCH` 可覆盖；只用于展示排序，不参与安装判定。
+- **发布物 = tarball + 手册 + 市场索引**：新增 `tools/release/market.mjs` 生成 `_dist/market.json`（format 1），产物先过 DSH 的 `parseMarketIndex` 再落盘；`export-dist` 一次导出三件。索引 `source` 只允许 npm——本仓 `lib/` 不入 git 且 devDeps 是 `workspace:*`，git 源装不出构建产物。索引当前是 staged 形态（`plugins: []`，零可安装条目），发布后才有条目。
 - **docs 取向改回 DSH 的默认入口**：装包入口 = Plugins 页，CLI 标注"仅 `dsh web`"；产品 profile 的 CLI 引导作为前置步骤显式在场（DSH 没有 UI 建自定义 profile）；团队机制层写成"随 DSH 安装提供的可选 bundle，在 Plugins 页打开"，CLI 只给 exact 版本并警告 `@latest` 不是当前版本线。插件 README 加 `description`/`kind` 前置字段与七问首屏。
 - **配置层补一个真开关**：`research-fetch-fallback` 的 `enabled` 标 `.volatile()`（每次调用现取，Settings 页可见、改后即时生效）；其余字段需要重建 provider 闭包，保持普通配置。工作区优先级补机械判据（env > 设置文件，且 env 来源不回写设置）。
 - **保留 `dsh-deep-research-doctor` 的 bin**：它是只读诊断，安装后在 profile 的 `node_modules/.bin` 落一个命令——这是有意的、已在手册写明；不引入 launcher/scaffold。

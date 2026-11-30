@@ -13,7 +13,7 @@ Status: implemented
 
 一次 run 的研究设计收束为 bundle 根 **`protocol.json`（canonical）**：`schema/version/status/created/approved_at/approval_basis` + `method`（id/kind/四字段快照/adjustments）+ `source_scope` + `effort` + `output` + `gates` + `deviations`。`question.md §Protocol`、HITL1 卡、派发 brief、review §4b、HITL2、final 设计头都是它的**派生投影**，不另写第二份设计。
 
-- **判据与门**：`scripts/lib/protocol-core.mjs`（schema 半：枚举/canonical/hash/validate/解析）+ `scripts/lib/protocol-audit-core.mjs`（bundle 审计半：effort 合同/投影/批准链/plan-ref/audit/版本）+ `scripts/run-gates/protocol-audit.mjs`（CLI 0/1/2，`--write` 落 `protocol-audit.md` 版本指纹）；接 `run-accept` 第四道预检；epoch = 2026-11-11，旧 bundle 豁免。
+- **判据与门**：`checks/lib/gates/protocol-core.mjs`（schema 半：枚举/canonical/hash/validate/解析）+ `checks/lib/gates/protocol-audit-core.mjs`（bundle 审计半：effort 合同/投影/批准链/plan-ref/audit/版本）+ `checks/run-gates/protocol-audit.mjs`（CLI 0/1/2，`--write` 落 `protocol-audit.md` 版本指纹）；接 `run-accept` 第四道预检；epoch = 2026-11-11，旧 bundle 豁免。
 - **内容面**：`content/templates/run/protocol.json` 写者契约；question/plan/final 模板小改；`research-brief`（5 维卡/投影/approval_basis/复合方法）、`lead.patch.yml`（卡 + HITL2 设计行）、`team-assembly`（派发切片）、`adversarial-review`（§4b）、`scout/lead-mapping`（source_scope）接线；`docs/contracts/methodology-mapping.md`、pack README、`docs/testing.md` L4 ⑥ 同步。
 - **表达层只接既有文本面**：不新增视觉/客户端/交互点；`projectionOf()` 是以后驾驶舱/导出的唯一缝。
 - **复合方法与批准类型**：`method.id` = 主方法 + `adjustments` 写补法（gate 用「包含」而非「相等」）；`approval_basis = card | revision | auto`（draft 为 null）。

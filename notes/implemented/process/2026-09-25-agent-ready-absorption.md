@@ -18,7 +18,7 @@ Status: implemented
 2. **新增载体：`.agents/skills/` 开发技能**（DSH 约定路径，`project-agents` 发现根）。四个
    技能覆盖本仓真实复现任务：毕业队列条目 / 加研究角色 / 写门禁 / 跑 run。它填的是
    "规则（AGENTS）与检查（gate）之间"缺的那一层——需要读上下文、应用判断、执行多步的任务。
-3. **新增文档：`docs/guides/62-plugin-authoring.md`**（插件作者入口）——上游
+3. **新增文档：`docs/guides/plugin-authoring.md`**（插件作者入口）——上游
    `docs/user/develop/{basic,framework,practice}` + 参与阶梯的本仓投影：词汇对齐、L0–L3、
    新行为归属、范本、证据义务。
 4. **新增门禁 3 条**（可机械化的承诺必须有会红的命令）：`md-anchors`（锚点漂移）、

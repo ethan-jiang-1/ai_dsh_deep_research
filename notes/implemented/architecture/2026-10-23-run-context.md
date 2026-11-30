@@ -15,7 +15,7 @@ D28 的三操作桶（根 / `archive/` / `_abandoned/`）此前在四个页签�
 （至少 8 份循环），读策略也漂移：`review.md` 在状态页翻到 eof、在终稿页只读 600 行，真实
 1448 行文件（`FAIL@571` / `PASS@1442`）会被终稿页读成「审查未过」。
 
-- `src/lib/run-context.ts`：纯逻辑，不 import `node:*`、不 import React、永不 throw。
+- `packages/deep-research-pack/src/lib/run/run-context.ts`：纯逻辑，不 import `node:*`、不 import React、永不 throw。
   `openRun` 按桶序发现（显式桶路径先查该桶再回退），空目录是合法 run（不让位给 archive 同名副本），
   `listRuns` 做枚举（同 slug 根优先，mtime 全在场才按 mtime 排序）。`Outcome` 三态
   `ok / missing / unreadable`：空目录/空文件是 `ok` 的空值，不是 missing。
@@ -33,7 +33,7 @@ D28 的三操作桶（根 / `archive/` / `_abandoned/`）此前在四个页签�
 - 终稿页签改为整文件读取（到 eof / 触顶 `truncated`），不再有“继续加载”分页；这是有意的取舍：
   一个 1448 行 review 约 50KB，整读正确性优先；触顶时如实显示截断。
 - 机械侧 = verify 门禁 `run-context-single-source`：`src/client` 的 tracked `.ts/.tsx` 非注释行
-  出现 `_abandoned` 候选链即红（`src/lib/final-target.ts` 的终稿地址校验是另一件事，不在词法
+  出现 `_abandoned` 候选链即红（`packages/deep-research-pack/src/lib/run/final-target.ts` 的终稿地址校验是另一件事，不在词法
   门禁范围）；`finalCandidates` 已删除，三位置发现只剩 run-context 一份。
 
 ## Alternatives considered

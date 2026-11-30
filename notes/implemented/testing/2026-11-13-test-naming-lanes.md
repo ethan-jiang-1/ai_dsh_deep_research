@@ -19,7 +19,7 @@ Status: implemented
 
 配套：`tests/vendor/*.vendor.spec.mjs` 是 vendor 源契约（`pnpm test:vendor`）；`scripts/smoke/*.support.mjs`
 是支援件，不进任何车道；`pnpm test` = `test:spec` + `test:checks`（快环），慢车道显式跑。
-`scripts/test/run-lane.mjs` 读 `scripts/smoke/registry.json` 的 `lane`/`tier` 选跑；默认只跑 `tier: ci`，
+`checks/test/run-lane.mjs` 读 `checks/smoke/registry.json` 的 `lane`/`tier` 选跑；默认只跑 `tier: ci`，
 `--all` 带 dev-only，0/1/2 汇总。
 
 ## 为什么

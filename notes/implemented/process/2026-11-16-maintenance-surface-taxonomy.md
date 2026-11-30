@@ -31,9 +31,9 @@ Status: implemented
 - `export-dist` / `market` / `export-handoff` / `product-manual.md` → `dev/release/`；
   `runtime-clean` → `dev/`（operate 面）。
 - 引用全量同步：docs、AGENTS 布局、三处门户 README、`.agents/skills`、`runtime/README`、
-  `dev/boot-run.sh` / `run-driver.mjs`、smoke 与 b-pack/e-workspace 门禁、gates-cases 夹具、
+  `tools/channel/boot-run.sh` / `run-driver.mjs`、smoke 与 b-pack/e-workspace 门禁、gates-cases 夹具、
   tests 与 CI；冻结层（`notes/`、`_backlog/`）不改写，旧路径靠
-  [`scripts/test-path-redirects.json`](../../../checks/test-path-redirects.json) 解析。
+  [`checks/test-path-redirects.json`](../../../checks/test-path-redirects.json) 解析。
 
 ## 判据形状
 

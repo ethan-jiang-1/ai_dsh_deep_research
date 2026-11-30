@@ -9,7 +9,7 @@ Status: implemented
 ## Decision
 
 「review.md 的**终局** readiness」在仓里有三版实现且语义分叉，2026-10-11 由 ③-a 的新浏览器断言当场
-抓出真实后果，故把**终局**语义收成一个纯函数：`packages/deep-research-pack/src/lib/review-readiness.ts`
+抓出真实后果，故把**终局**语义收成一个纯函数：`packages/deep-research-pack/src/lib/review/review-readiness.ts`
 的 `terminalReadiness(reviewText) → 'PASS' | 'FAIL' | null`。
 
 规则（三条，缺一即错）：
@@ -51,7 +51,7 @@ Status: implemented
 档位不受影响。实施 = 本 Note 同 diff（pack 纯函数；门禁 `readinessOf` 直接委托 `terminalVerdictLine`，
 BUG-040 后不再有第二份 mirror）。
 
-消费方：驾驶舱 `ResearchStatusTab.tsx`、真浏览器冒烟 `scripts/smoke/client-load.entry.mjs`、`scripts/lib/run-dashboard-core.mjs` 直接调用本函数；node-gate 的 `readinessOf` 委托同一 `terminalVerdictLine`，只额外保留附条件语义，由 `gateBundle` 测试覆盖。
+消费方：驾驶舱 `ResearchStatusTab.tsx`、真浏览器冒烟 `checks/smoke/client-load.entry.mjs`、`checks/lib/analyze/run-dashboard-core.mjs` 直接调用本函数；node-gate 的 `readinessOf` 委托同一 `terminalVerdictLine`，只额外保留附条件语义，由 `gateBundle` 测试覆盖。
 
 交付门也使用终局 readiness：HITL2 的前置必须是 review.md 最后一条有效行首判定为 PASS，历史轮次中的 PASS 不能越过后续 FAIL。node-gate 仍单独提取终局行的附条件标记作为 WARN，不把条件裁决权交给机械门禁。
 

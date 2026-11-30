@@ -32,7 +32,7 @@ Status: implemented
 - **角色面**：scout skill 补"查询算子"表 + "摘要 + 发布日期"去留判；analyst skill 补"定向补搜
   用算子"与 `retrieved_at` 的搜索结果日期校准信号。研究手册不动——注入载荷受字节/行预算约束，
   算子属角色方法论，放 skill 更合适。
-- **记录**：D30；机械把守 = `tests/pack/presets.spec.mjs` 的替换行断言。
+- **记录**：D30；机械把守 = `tests/pack/scripts/presets.spec.mjs` 的替换行断言。
 
 ## Alternatives considered
 
