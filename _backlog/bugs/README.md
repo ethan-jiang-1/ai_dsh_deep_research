@@ -30,7 +30,7 @@
 [489](../_archived/fixed_bugs/BUG-489-protocol-audit-full-report-custom-sections-still-red.md) `research-brief` 约定 `output.sections` 仅用 6 内置键或交付语言 H2 节名，`protocol-audit-core` 对中文报告自定义英文 slug 在剩余中文 H2 数足够时降级 `final-sections-unmapped` warning。
 ）
 
-（2026-11-28 驾驶舱双端 Wire 契约与交互健壮性修复批〔13 张，470–482〕，批 Note = [2026-11-28-cockpit-wire-contracts-and-ux-fixes](../../notes/implemented/bug-fix/2026-11-28-cockpit-wire-contracts-and-ux-fixes.md)：
+（2026-11-28 驾驶舱双端 Wire 契约与交互健壮性修复批〔13 张，470–482〕，批 Note = [2026-11-28-cockpit-wire-contracts-and-ux-fixes](../../notes/archived/bug-fix/2026-11-28-cockpit-wire-contracts-and-ux-fixes.md)：
 [470](../_archived/fixed_bugs/BUG-470-research-defaults-popup-set-payload-mismatch-silent-fail.md) /research-defaults 弹窗补 {patch,expectedRevision}、修真 authority 枚举、显性报错与冷会话预热；
 [471](../_archived/fixed_bugs/BUG-471-cross-session-open-final-status-race-and-openmember-address.md) 统一 whenSessionMounted(expectedSessionId) 与 buildMemberSessionTarget(parentSessionId)；
 [472](../_archived/fixed_bugs/BUG-472-final-fullscreen-breaks-citation-hover-and-narrow-studio-dead-clicks.md) 终稿 callback ref 重绑悬停卡、容器宽 studioActive 单一真值与高卡翻转收起；
@@ -61,7 +61,7 @@
 [487](../_archived/fixed_bugs/BUG-487-coverage-gate-xcheck-fanout-conflict-and-final-counts.md) review-contract 支持已脚注声明跨行 xcheck 卡独占计数，补全交付前盘面点数护栏。
 ）
 
-（2026-11-27 第三轮 UX/UI 盲区修复批〔5 张，458–462〕，批 Note = [2026-11-27-cockpit-ux-ui-round3-fixes](../../notes/implemented/bug-fix/2026-11-27-cockpit-ux-ui-round3-fixes.md)：
+（2026-11-27 第三轮 UX/UI 盲区修复批〔5 张，458–462〕，批 Note = [2026-11-27-cockpit-ux-ui-round3-fixes](../../notes/archived/bug-fix/2026-11-27-cockpit-ux-ui-round3-fixes.md)：
 [458](../_archived/fixed_bugs/BUG-458-final-toc-truncates-markdown-links-with-nested-parens.md) 平衡括号链接剥离；
 [459](../_archived/fixed_bugs/BUG-459-hub-runs-open-final-fails-expand-and-hardcodes-root-final.md) Hub 打开终稿顺序与真路径；
 [460](../_archived/fixed_bugs/BUG-460-final-segmented-control-clips-active-tab-in-narrow-split.md) 窄分屏分段控件自适应；
@@ -69,7 +69,7 @@
 [462](../_archived/fixed_bugs/BUG-462-defaults-button-renders-double-tooltip-and-native-title.md) DefaultsButton 去重原生 title。
 ）
 
-（2026-11-27 第二轮 UX/UI 深度盲区修复批〔7 张，451–457〕+ 遗留闭环〔435〕，批 Note = [2026-11-27-cockpit-ux-ui-blindspots-fixes](../../notes/implemented/bug-fix/2026-11-27-cockpit-ux-ui-blindspots-fixes.md)：
+（2026-11-27 第二轮 UX/UI 深度盲区修复批〔7 张，451–457〕+ 遗留闭环〔435〕，批 Note = [2026-11-27-cockpit-ux-ui-blindspots-fixes](../../notes/archived/bug-fix/2026-11-27-cockpit-ux-ui-blindspots-fixes.md)：
 [451](../_archived/fixed_bugs/BUG-451-hub-lens-start-research-drops-initial-prompt.md) startResearch prompt；
 [452](../_archived/fixed_bugs/BUG-452-defaults-panel-method-library-link-non-interactive.md) 方法库按钮直达；
 [453](../_archived/fixed_bugs/BUG-453-final-toc-exposes-raw-markdown-links-and-fails-scroll.md) FinalToc 剥链接；
@@ -80,7 +80,7 @@
 另 [435](../_archived/fixed_bugs/BUG-435-channel-drift-recovery-full-rebuild-only.md) 镜像快速同步归档，Note = [2026-11-26-channel-mirror-sync-fast-path](../../notes/implemented/process/2026-11-26-channel-mirror-sync-fast-path.md)。
 ）
 
-（2026-11-27 驾驶舱 UX/UI 全量核查修复批〔15 张，436–450〕，批 Note = [2026-11-27-cockpit-ux-ui-audit-fixes](../../notes/implemented/bug-fix/2026-11-27-cockpit-ux-ui-audit-fixes.md)：
+（2026-11-27 驾驶舱 UX/UI 全量核查修复批〔15 张，436–450〕，批 Note = [2026-11-27-cockpit-ux-ui-audit-fixes](../../notes/archived/bug-fix/2026-11-27-cockpit-ux-ui-audit-fixes.md)：
 [436](../_archived/fixed_bugs/BUG-436-run-context-40-line-cap-truncates-protocol-topics-claims.md) canonical EOF；
 [437](../_archived/fixed_bugs/BUG-437-claims-verdicts-wrong-paths-and-verdict-enum-mismatch.md) review/ 路径与四值裁决；
 [438](../_archived/fixed_bugs/BUG-438-final-split-pane-segmented-control-overlaps-button.md) 分屏换行防遮挡；

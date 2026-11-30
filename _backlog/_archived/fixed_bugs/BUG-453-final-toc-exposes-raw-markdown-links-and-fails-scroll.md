@@ -6,7 +6,7 @@ opened: 2026-11-27
 
 # BUG-453：FinalToc 未剥离 Markdown 链接语法导致含外链或证据引用的标题裸露原始 URL 且点击无法跳转滚动
 
-> 严重级别：P2 ｜ 发现：2026-11-27 ｜ 状态：已修（`stripMarkdownInline` 剥离链接与行内 Markdown 语法并与 DOM 标题文本对齐） ｜ 去向：implemented — [2026-11-27-cockpit-ux-ui-blindspots-fixes](../../../notes/implemented/bug-fix/2026-11-27-cockpit-ux-ui-blindspots-fixes.md)
+> 严重级别：P2 ｜ 发现：2026-11-27 ｜ 状态：已修（`stripMarkdownInline` 剥离链接与行内 Markdown 语法并与 DOM 标题文本对齐） ｜ 去向：implemented — [2026-11-27-cockpit-ux-ui-blindspots-fixes](../../../notes/archived/bug-fix/2026-11-27-cockpit-ux-ui-blindspots-fixes.md)
 
 ## 症状
 

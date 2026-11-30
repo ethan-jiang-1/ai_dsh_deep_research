@@ -7,7 +7,7 @@ opened: 2026-11-30
 
 > 立卡：2026-11-30 ｜ 状态：已结 ｜ 类型：Task ｜ 结论倾向：现在做 ｜ 可关闭：是
 > 去向：none — 规则住在 [notes/README](../../../notes/README.md#何时写一篇)（三问 + class 句）与 [issue-to-note](../../methods/issue-to-note.md)（bug 默认 `none`）；理由证据 = 体检材料
-> 父卡：[notes 信噪比计划](../../issues/2026-11-30-notes-signal-to-noise-program.md) ｜ 证据：[体检材料 §3.2](../../research/notes-signal-to-noise/2026-11-30-notes-signal-to-noise.md)
+> 父卡：[notes 信噪比计划](2026-11-30-notes-signal-to-noise-program.md) ｜ 证据：[体检材料 §3.2](../../research/notes-signal-to-noise/2026-11-30-notes-signal-to-noise.md)
 
 **问题与期望结果：** 收件条文本身正确，但散在四个消费面且措辞不同：`notes/README` 说「持久的决定理由」，分类表读起来像「修了 bug 就写」，`dev-loop` 的路由表按任务型写「必写」，`issue-to-note` 把 bug 的 Note 默认成「共享根因就写」。不同 agent 读到不同那条，就写出不同质量的 Note；语料里的 59 篇轮次框架又反过来教下一个 agent 写交付报告。期望：**准入只有一个 owner**，其余消费面全部指回它；语料里有三篇规则型样例作为 few-shot 校准。
 

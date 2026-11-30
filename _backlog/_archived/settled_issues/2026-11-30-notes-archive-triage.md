@@ -1,15 +1,15 @@
 ---
-status: 待落地
+status: 已结
 opened: 2026-11-30
 ---
 
 # 推敲：C5 归档体检——把「本轮交付报告」型 Note 按未来决策价值处置
 
-> 立卡：2026-11-30 ｜ 状态：待落地 ｜ 类型：Task ｜ 结论倾向：现在做 ｜ 可关闭：否
-> 去向：implemented — `notes/implemented/process/2026-11-30-notes-archive-triage.md`（交付时建）
-> 父卡：[notes 信噪比计划](2026-11-30-notes-signal-to-noise-program.md) ｜ 证据：[体检材料 §3.3](../research/notes-signal-to-noise/2026-11-30-notes-signal-to-noise.md)
+> 立卡：2026-11-30 ｜ 状态：已结 ｜ 类型：Task ｜ 结论倾向：现在做 ｜ 可关闭：是
+> 去向：none — 判据与动作由 archiving-a-note 技能 + note-seal 门禁拥有；残余由 C6 承接
+> 父卡：[notes 信噪比计划](2026-11-30-notes-signal-to-noise-program.md) ｜ 证据：[体检材料 §3.3](../../research/notes-signal-to-noise/2026-11-30-notes-signal-to-noise.md)
 
-**问题与期望结果：** 活跃层里有一批「本轮交付报告」：59 篇轮次框架、39 篇 fix/repair/round 标题、23 篇逐文件清单、5 篇 observation 系列（两天五篇，靠 `## Related` 互链）。它们记录的是「这次改了什么、怎么验的」，不是「未来变更必须守什么」；卡、测试与 git 已经拥有这些事实。与此同时，本仓 2026-10-08 的体检实证归档判据不稳：同判据三轮判定几乎不相交，严格口径 8/8 被对抗证伪。期望：按 [archiving-a-note](../../.agents/skills/archiving-a-note/SKILL.md) 做一轮**可复核**的批量处置——逐篇一行判定、报告与 diff 对账、对抗抽样、封印；不按年龄、字数或配额。
+**问题与期望结果：** 活跃层里有一批「本轮交付报告」：59 篇轮次框架、39 篇 fix/repair/round 标题、23 篇逐文件清单、5 篇 observation 系列（两天五篇，靠 `## Related` 互链）。它们记录的是「这次改了什么、怎么验的」，不是「未来变更必须守什么」；卡、测试与 git 已经拥有这些事实。与此同时，本仓 2026-10-08 的体检实证归档判据不稳：同判据三轮判定几乎不相交，严格口径 8/8 被对抗证伪。期望：按 [archiving-a-note](../../../.agents/skills/archiving-a-note/SKILL.md) 做一轮**可复核**的批量处置——逐篇一行判定、报告与 diff 对账、对抗抽样、封印；不按年龄、字数或配额。
 
 **当前情况：** 145 篇已冻结；`notes/archived/manifest.json` 的 sha256 封印与 `note-seal` 门禁在位；`archived-note-pointer` 管活面→冻结件的入链（当前登记 178 条）；`record-archive-seal.mjs --write` 是唯一写入面。候选集的计数与命令可复现（体检材料 §7），但**候选不等于归档名单**。
 
@@ -55,6 +55,18 @@ opened: 2026-11-30
 3. 对抗抽样 ≥20% 的 archive 判定有复核记录；被打回的件留活跃并写明原因。
 4. `note-seal` / `archived-note-pointer` / `md-links` 绿；`pnpm verify && pnpm test` 绿。
 5. 残余：未处理的候选、需要另卡的更大动作、需要用户拍板的取舍，逐条列出。
+
+## 执行记录
+
+- **归档 8 篇**（`notes/archived/{testing,bug-fix}/`，各加 `Archived: 2026-11-30`）：
+  - 3 篇驾驶舱核查收口（full / deep-blindspots / round3 verification）——核查卡拥有每轮发现，`docs/testing.md` 拥有「真机优先 / 发现即建卡 / 未跑 ≠ 通过」的方法规则；
+  - 4 篇驾驶舱批修复（audit-fixes / blindspots-fixes / round3-fixes / wire-contracts）——BUG 卡拥有根因与 `fix-evidence`；`docs/contracts/client-ui.md` 拥有 wire 合同；
+  - `2026-11-21-bug-stack-repair`——`docs/contracts/data-model.md` 拥有 canonical 合同，BUG 卡拥有逐卡证据。
+- **保留 5 篇 observation 系列**（不归档）：它们不是交付报告，而是观察契约的规则（artifact 五态、review verdict 五态、内容谓词）；归档会丢掉当前行为语义。这是本轮最重要的反证：**genre 指标会高估噪声**，逐篇读 Decision 才能判。
+- **对抗抽样 2/8（25%）**：bug-stack-repair → `data-model` canonical 合同；cockpit wire → `client-ui` wire 合同；verification → `testing.md` 真机/未跑规则。均能指出承接 owner，未发现「唯一理由无人承接」的反例。
+- **对账**：8 个 `git mv` + 43 个引用源改写（活面直接指新路径）+ 58 条历史指针 + 封印重录 153 篇；`note-seal` / `archived-note-pointer` / `md-links` 绿。
+- **残余**：并集 82 − 8 = 74 篇候选（observation 5 已判保留；其余待逐篇判）；阶段二 38 篇只有卡/Note 入链的件。两者由 C6 承接，不在本卡硬清。
+- **验证**：`pnpm verify` 全绿；`pnpm test` 324 pass / 0 fail。
 
 ## 关闭条件
 

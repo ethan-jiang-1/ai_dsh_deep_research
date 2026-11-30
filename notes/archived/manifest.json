@@ -28,6 +28,11 @@
     "bug-fix/2026-10-21-question-card-narrow-column.md": "sha256:9ee218cf9d393ea62183c9474fe21b38cc4d9108c69ad7dca59aeba10df97740",
     "bug-fix/2026-10-23-graph-mapping-honesty.md": "sha256:6d01ee76984a943b2b029b863625be3f6c3501826316c81c0b4c20d11e6114b0",
     "bug-fix/2026-11-03-final-tab-claim-patterns.md": "sha256:487aea16b44f77fe5a61e2ba572e946fc0b01c79d0825ec8dcdc2ecc8b6411df",
+    "bug-fix/2026-11-21-bug-stack-repair.md": "sha256:703a2674f2af979c197f2dde6f03f7b3b30ca993640a777cd7b5983977bf8847",
+    "bug-fix/2026-11-27-cockpit-ux-ui-audit-fixes.md": "sha256:bcdc63544a86772f43fe8e76d4595b5dbbe7b32eccdb84bfd096713d70ce296d",
+    "bug-fix/2026-11-27-cockpit-ux-ui-blindspots-fixes.md": "sha256:eba1c3814b45d2ede9c65cff85f9398c415509bf5fdd7048fcbbb849eb9f44b4",
+    "bug-fix/2026-11-27-cockpit-ux-ui-round3-fixes.md": "sha256:6180c72b77fd9a4c0bdcd3de3a96e95cf1267cf1faa7bb39e99372337f8a04cc",
+    "bug-fix/2026-11-28-cockpit-wire-contracts-and-ux-fixes.md": "sha256:3b23df8fb5d05e8b0c118fea84fc94d216be2cb89059b03676f83f32252b43c5",
     "feature/2026-09-24-m2-run-dashboard.md": "sha256:3c67835ccd8b0cb6ecd344db443c2a6a1a88034475d46eb8a6ac5cee2a72e660",
     "feature/2026-09-24-ui-observability-surfaces.md": "sha256:a1c1c858ff0201ca09b84c54efbf470797933cb16d46d9460c8160c9c776fa9c",
     "feature/2026-09-25-evidence-reliability.md": "sha256:87983c9362199fbf43fe8ca69eb5138ca47f787dcf0c7d3b8082336ff83f271e",
@@ -145,6 +150,9 @@
     "testing/2026-11-03-keyless-hermetic-ci.md": "sha256:8e09d692700320091e408cd5035d942cdfe4b24ebac0858f5c93bfabd9db6109",
     "testing/2026-11-13-e2e-021rc2-retirement.md": "sha256:59adca6d87c0658bc08a9231d9387c3deb9fb0b8717a36fd99e85b4eb505e0ef",
     "testing/2026-11-13-exploratory-bug-wave-postmortem.md": "sha256:4f96646e908bf1b6faaca60cdff44037be12e7af69c0854f9328955d4b6ea6f3",
-    "testing/2026-11-14-verification-oracle.md": "sha256:a60cb2a19063d9a1ceefaa7887fb63e5352b7c6bff5f7a9cfbd1ec538afcdae0"
+    "testing/2026-11-14-verification-oracle.md": "sha256:a60cb2a19063d9a1ceefaa7887fb63e5352b7c6bff5f7a9cfbd1ec538afcdae0",
+    "testing/2026-11-27-cockpit-ux-ui-deep-blindspots-verification.md": "sha256:b3539df82eb27c29b216329dc6bdb0c19c56f335aa7f0fd9ac1b11206222add9",
+    "testing/2026-11-27-cockpit-ux-ui-full-verification.md": "sha256:c7160638bbaef716322f804f118155fafd04a277380d14f8768d9adda56debcc",
+    "testing/2026-11-27-cockpit-ux-ui-round3-verification.md": "sha256:87998e590c41818a2195dab3af2cda6c65df05ea4ade44d65689cef6b99f879e"
   }
 }

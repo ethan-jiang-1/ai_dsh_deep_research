@@ -1,6 +1,7 @@
 # Agent Note: 2026-11-27 · 驾驶舱 UX/UI 全量核查 15 项缺陷批修复（BUG-436…450）
 
 Status: implemented
+Archived: 2026-11-30
 
 ## Problem
 

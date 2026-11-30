@@ -1,6 +1,7 @@
 # Agent Note: 2026-11-27 · 驾驶舱 UX/UI 第三轮盲区核查收口（BUG-458…462 检出、上游契约记录与批量修复）
 
 Status: implemented
+Archived: 2026-11-30
 
 ## Problem
 

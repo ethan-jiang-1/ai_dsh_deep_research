@@ -7,7 +7,7 @@ opened: 2026-11-30
 
 > 立卡：2026-11-30 ｜ 状态：已结 ｜ 类型：Task ｜ 结论倾向：现在做 ｜ 可关闭：是
 > 去向：none — 约定与五篇试点记录见本卡；政策层归 notes/proposed/process 的规则/表面 RFC（Wave 1 已提交）
-> 父卡：[notes 信噪比计划](../../issues/2026-11-30-notes-signal-to-noise-program.md) ｜ 证据：[体检材料 §4](../../research/notes-signal-to-noise/2026-11-30-notes-signal-to-noise.md)
+> 父卡：[notes 信噪比计划](2026-11-30-notes-signal-to-noise-program.md) ｜ 证据：[体检材料 §4](../../research/notes-signal-to-noise/2026-11-30-notes-signal-to-noise.md)
 
 **问题与期望结果：** 146 篇活跃 Note 里 72 篇提到 preset/presets，多数决定的落点是 persona、skill、手册或行配置；但 prompt 没有编译器，snapshot B 只证明「渲染文本变了、要重录」，不证明「Note 里那句还成立」。今天没有一篇 Note 指名一个稳定的 oracle，于是 prompt 面的漂移只有重读才能发现。期望：模型可见面的 Note 至少指名一个可解析的 oracle（snapshot case / `model-experience` / `preset.e2e` 断言），让「这条规则由谁钉住」可查；**先试点五篇，证明约定稳定后再谈门禁**。
 

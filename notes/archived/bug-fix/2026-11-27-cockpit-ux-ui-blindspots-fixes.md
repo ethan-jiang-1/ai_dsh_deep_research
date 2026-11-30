@@ -1,6 +1,7 @@
 # Agent Note: 2026-11-27 · 第二轮驾驶舱 UX/UI 深度盲区 7 项修复与 BUG-435/二阶段归档支持（BUG-435, BUG-451…457）
 
 Status: implemented
+Archived: 2026-11-30
 
 ## Problem
 

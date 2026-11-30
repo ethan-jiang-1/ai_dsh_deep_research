@@ -1,6 +1,7 @@
 # Agent Note: 2026-11-27 · 驾驶舱 UX/UI 第一轮全量核查收口（发现即建卡 → 15 缺陷批量修复）
 
 Status: implemented
+Archived: 2026-11-30
 
 ## Problem
 

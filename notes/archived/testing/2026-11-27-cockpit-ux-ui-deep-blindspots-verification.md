@@ -1,6 +1,7 @@
 # Agent Note: 2026-11-27 · 驾驶舱 UX/UI 第二轮深度盲区核查收口（BUG-451…457 检出与批量修复）
 
 Status: implemented
+Archived: 2026-11-30
 
 ## Problem
 

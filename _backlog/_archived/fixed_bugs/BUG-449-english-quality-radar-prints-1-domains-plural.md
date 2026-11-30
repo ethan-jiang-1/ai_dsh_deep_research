@@ -6,7 +6,7 @@ opened: 2026-11-27
 
 # BUG-449：英文 UI 模式下 QualityRadar 独立域名计数为 1 时显示「1 domains」缺少单数处理
 
-> 严重级别：P2 ｜ 发现：2026-11-27 ｜ 状态：已修 — 结论：拆分为 statusRadarPublishersOne / statusRadarPublishersOther 并在英文下渲染 1 domain；去向：implemented — [2026-11-27-cockpit-ux-ui-audit-fixes](../../../notes/implemented/bug-fix/2026-11-27-cockpit-ux-ui-audit-fixes.md)
+> 严重级别：P2 ｜ 发现：2026-11-27 ｜ 状态：已修 — 结论：拆分为 statusRadarPublishersOne / statusRadarPublishersOther 并在英文下渲染 1 domain；去向：implemented — [2026-11-27-cockpit-ux-ui-audit-fixes](../../../notes/archived/bug-fix/2026-11-27-cockpit-ux-ui-audit-fixes.md)
 
 ## 症状
 

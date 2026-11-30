@@ -2000,6 +2000,46 @@
       "from": "tests/checks/repo/release-copies.test.mjs",
       "to": "tests/checks/repo/install-copies.test.mjs",
       "reason": "2026-11-29 R4 减法合并：消除对相同 5 份安装文档的双重读盘，合并发布版本口径校验进 install-copies.test.mjs"
+    },
+    {
+      "from": "notes/implemented/testing/2026-11-27-cockpit-ux-ui-full-verification.md",
+      "to": "notes/archived/testing/2026-11-27-cockpit-ux-ui-full-verification.md",
+      "reason": "2026-11-30 C5 归档批次：交付报告型 Note 移入冻结层；冻结层出处链经账本解析"
+    },
+    {
+      "from": "notes/implemented/testing/2026-11-27-cockpit-ux-ui-deep-blindspots-verification.md",
+      "to": "notes/archived/testing/2026-11-27-cockpit-ux-ui-deep-blindspots-verification.md",
+      "reason": "2026-11-30 C5 归档批次：交付报告型 Note 移入冻结层；冻结层出处链经账本解析"
+    },
+    {
+      "from": "notes/implemented/testing/2026-11-27-cockpit-ux-ui-round3-verification.md",
+      "to": "notes/archived/testing/2026-11-27-cockpit-ux-ui-round3-verification.md",
+      "reason": "2026-11-30 C5 归档批次：交付报告型 Note 移入冻结层；冻结层出处链经账本解析"
+    },
+    {
+      "from": "notes/implemented/bug-fix/2026-11-27-cockpit-ux-ui-audit-fixes.md",
+      "to": "notes/archived/bug-fix/2026-11-27-cockpit-ux-ui-audit-fixes.md",
+      "reason": "2026-11-30 C5 归档批次：交付报告型 Note 移入冻结层；冻结层出处链经账本解析"
+    },
+    {
+      "from": "notes/implemented/bug-fix/2026-11-27-cockpit-ux-ui-blindspots-fixes.md",
+      "to": "notes/archived/bug-fix/2026-11-27-cockpit-ux-ui-blindspots-fixes.md",
+      "reason": "2026-11-30 C5 归档批次：交付报告型 Note 移入冻结层；冻结层出处链经账本解析"
+    },
+    {
+      "from": "notes/implemented/bug-fix/2026-11-27-cockpit-ux-ui-round3-fixes.md",
+      "to": "notes/archived/bug-fix/2026-11-27-cockpit-ux-ui-round3-fixes.md",
+      "reason": "2026-11-30 C5 归档批次：交付报告型 Note 移入冻结层；冻结层出处链经账本解析"
+    },
+    {
+      "from": "notes/implemented/bug-fix/2026-11-28-cockpit-wire-contracts-and-ux-fixes.md",
+      "to": "notes/archived/bug-fix/2026-11-28-cockpit-wire-contracts-and-ux-fixes.md",
+      "reason": "2026-11-30 C5 归档批次：交付报告型 Note 移入冻结层；冻结层出处链经账本解析"
+    },
+    {
+      "from": "notes/implemented/bug-fix/2026-11-21-bug-stack-repair.md",
+      "to": "notes/archived/bug-fix/2026-11-21-bug-stack-repair.md",
+      "reason": "2026-11-30 C5 归档批次：交付报告型 Note 移入冻结层；冻结层出处链经账本解析"
     }
   ]
 }

@@ -6,7 +6,7 @@ opened: 2026-11-27
 
 # BUG-444：ProtocolCard 与 ResearchEvidenceTab 将 empty / absent / unreadable / invalid 异常态笼统折叠为同一读错文案
 
-> 严重级别：P1 ｜ 发现：2026-11-27 ｜ 状态：已修 — 结论：ProtocolCard（empty/unreadable/invalid）与 ResearchEvidenceTab（absent/empty/unreadable/invalid）拆分独立文案与 data-* 属性；去向：implemented — [2026-11-27-cockpit-ux-ui-audit-fixes](../../../notes/implemented/bug-fix/2026-11-27-cockpit-ux-ui-audit-fixes.md)
+> 严重级别：P1 ｜ 发现：2026-11-27 ｜ 状态：已修 — 结论：ProtocolCard（empty/unreadable/invalid）与 ResearchEvidenceTab（absent/empty/unreadable/invalid）拆分独立文案与 data-* 属性；去向：implemented — [2026-11-27-cockpit-ux-ui-audit-fixes](../../../notes/archived/bug-fix/2026-11-27-cockpit-ux-ui-audit-fixes.md)
 
 ## 症状
 

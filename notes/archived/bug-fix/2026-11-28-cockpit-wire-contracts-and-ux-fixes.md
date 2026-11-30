@@ -1,6 +1,7 @@
 # Agent Note: 研究驾驶舱双端 Wire 契约、跨会话身份与交互健壮性收口
 
 Status: implemented
+Archived: 2026-11-30
 
 ## Problem
 
@@ -42,7 +43,7 @@ Status: implemented
 
 ## Related
 
-相关前序决定：[cockpit-ux-v2-and-dsh-showcase](../feature/2026-11-28-cockpit-ux-v2-and-dsh-showcase.md) · [handoff-readiness-all-green](../process/2026-11-28-handoff-readiness-all-green.md)。
+相关前序决定：[cockpit-ux-v2-and-dsh-showcase](../../implemented/feature/2026-11-28-cockpit-ux-v2-and-dsh-showcase.md) · [handoff-readiness-all-green](../../implemented/process/2026-11-28-handoff-readiness-all-green.md)。
 
 ## Consequences
 

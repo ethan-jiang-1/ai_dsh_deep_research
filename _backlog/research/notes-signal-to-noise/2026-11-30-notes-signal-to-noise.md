@@ -6,7 +6,7 @@ intent: 为 notes 收件、活性与归档的机制调整提供可复核的体�
 # notes 信噪比体检：三症状、一根因、四存储
 
 > 基线 = 2026-11-30 工作树（`notes/` 与 DSH 对齐当日）。口径与命令在 §7，全部可复跑。
-> 本文只做体检与目标形态；实施授权与顺序归[计划卡](../../issues/2026-11-30-notes-signal-to-noise-program.md)。
+> 本文只做体检与目标形态；实施授权与顺序归[计划卡](../../_archived/settled_issues/2026-11-30-notes-signal-to-noise-program.md)。
 
 ## 0. 一句话
 

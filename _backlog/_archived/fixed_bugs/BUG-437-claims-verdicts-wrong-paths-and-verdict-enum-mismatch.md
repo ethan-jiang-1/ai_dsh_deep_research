@@ -6,7 +6,7 @@ opened: 2026-11-27
 
 # BUG-437：claims-verdicts 读取路径（根 vs review/）与裁决枚举（partially_supported / unverifiable）双重脱节，核查清单对规范 bundle 永久不可用
 
-> 严重级别：P0 ｜ 发现：2026-11-27 ｜ 状态：已修 — 结论：优先读 review/claims.json 与最高轮 review/verdicts-r<N>.json（保留根回退）、支持四值规范裁决并在 ClaimsAuditView 显示 证据不足；去向：implemented — [2026-11-27-cockpit-ux-ui-audit-fixes](../../../notes/implemented/bug-fix/2026-11-27-cockpit-ux-ui-audit-fixes.md)
+> 严重级别：P0 ｜ 发现：2026-11-27 ｜ 状态：已修 — 结论：优先读 review/claims.json 与最高轮 review/verdicts-r<N>.json（保留根回退）、支持四值规范裁决并在 ClaimsAuditView 显示 证据不足；去向：implemented — [2026-11-27-cockpit-ux-ui-audit-fixes](../../../notes/archived/bug-fix/2026-11-27-cockpit-ux-ui-audit-fixes.md)
 
 ## 症状
 

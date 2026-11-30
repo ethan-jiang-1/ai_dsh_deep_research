@@ -890,6 +890,256 @@
       "source": "_backlog/_archived/research/preventive-quality/2026-11-20-recurrence-audit.md",
       "target": "notes/archived/testing/2026-11-14-verification-oracle.md",
       "reason": "2026-11-20 复发链研究对照 D55 初版的历史证明面与后续补强；当前权威仍为 implemented 中的 hardening Note"
+    },
+    {
+      "source": "_backlog/_archived/fixed_bugs/BUG-436-run-context-40-line-cap-truncates-protocol-topics-claims.md",
+      "target": "notes/archived/bug-fix/2026-11-27-cockpit-ux-ui-audit-fixes.md",
+      "reason": "2026-11-30 C5 归档批次：Cockpit 核查/修复与 bug-stack 交付报告由 notes/implemented/ 移入冻结层；该处引用保留为历史出处链（判据与证据仍可复核）"
+    },
+    {
+      "source": "_backlog/_archived/fixed_bugs/BUG-437-claims-verdicts-wrong-paths-and-verdict-enum-mismatch.md",
+      "target": "notes/archived/bug-fix/2026-11-27-cockpit-ux-ui-audit-fixes.md",
+      "reason": "2026-11-30 C5 归档批次：Cockpit 核查/修复与 bug-stack 交付报告由 notes/implemented/ 移入冻结层；该处引用保留为历史出处链（判据与证据仍可复核）"
+    },
+    {
+      "source": "_backlog/_archived/fixed_bugs/BUG-438-final-split-pane-segmented-control-overlaps-button.md",
+      "target": "notes/archived/bug-fix/2026-11-27-cockpit-ux-ui-audit-fixes.md",
+      "reason": "2026-11-30 C5 归档批次：Cockpit 核查/修复与 bug-stack 交付报告由 notes/implemented/ 移入冻结层；该处引用保留为历史出处链（判据与证据仍可复核）"
+    },
+    {
+      "source": "_backlog/_archived/fixed_bugs/BUG-439-header-pill-hovercard-dark-text-on-dark-bg-light-mode.md",
+      "target": "notes/archived/bug-fix/2026-11-27-cockpit-ux-ui-audit-fixes.md",
+      "reason": "2026-11-30 C5 归档批次：Cockpit 核查/修复与 bug-stack 交付报告由 notes/implemented/ 移入冻结层；该处引用保留为历史出处链（判据与证据仍可复核）"
+    },
+    {
+      "source": "_backlog/_archived/fixed_bugs/BUG-440-milestone-card-duplicates-delivered-row-for-multifile-present.md",
+      "target": "notes/archived/bug-fix/2026-11-27-cockpit-ux-ui-audit-fixes.md",
+      "reason": "2026-11-30 C5 归档批次：Cockpit 核查/修复与 bug-stack 交付报告由 notes/implemented/ 移入冻结层；该处引用保留为历史出处链（判据与证据仍可复核）"
+    },
+    {
+      "source": "_backlog/_archived/fixed_bugs/BUG-441-run-driver-up-red-status-pane-open-on-blank-session.md",
+      "target": "notes/archived/bug-fix/2026-11-27-cockpit-ux-ui-audit-fixes.md",
+      "reason": "2026-11-30 C5 归档批次：Cockpit 核查/修复与 bug-stack 交付报告由 notes/implemented/ 移入冻结层；该处引用保留为历史出处链（判据与证据仍可复核）"
+    },
+    {
+      "source": "_backlog/_archived/fixed_bugs/BUG-442-cockpit-truth-residuals-s21-fails-on-selectmenu-button.md",
+      "target": "notes/archived/bug-fix/2026-11-27-cockpit-ux-ui-audit-fixes.md",
+      "reason": "2026-11-30 C5 归档批次：Cockpit 核查/修复与 bug-stack 交付报告由 notes/implemented/ 移入冻结层；该处引用保留为历史出处链（判据与证据仍可复核）"
+    },
+    {
+      "source": "_backlog/_archived/fixed_bugs/BUG-443-cockpit-truth-substance-trackrail-dot-prefix-breaks-4-checks.md",
+      "target": "notes/archived/bug-fix/2026-11-27-cockpit-ux-ui-audit-fixes.md",
+      "reason": "2026-11-30 C5 归档批次：Cockpit 核查/修复与 bug-stack 交付报告由 notes/implemented/ 移入冻结层；该处引用保留为历史出处链（判据与证据仍可复核）"
+    },
+    {
+      "source": "_backlog/_archived/fixed_bugs/BUG-444-protocolcard-and-evidencetab-collapse-error-states.md",
+      "target": "notes/archived/bug-fix/2026-11-27-cockpit-ux-ui-audit-fixes.md",
+      "reason": "2026-11-30 C5 归档批次：Cockpit 核查/修复与 bug-stack 交付报告由 notes/implemented/ 移入冻结层；该处引用保留为历史出处链（判据与证据仍可复核）"
+    },
+    {
+      "source": "_backlog/_archived/fixed_bugs/BUG-445-final-toc-headings-not-clickable-no-scroll.md",
+      "target": "notes/archived/bug-fix/2026-11-27-cockpit-ux-ui-audit-fixes.md",
+      "reason": "2026-11-30 C5 归档批次：Cockpit 核查/修复与 bug-stack 交付报告由 notes/implemented/ 移入冻结层；该处引用保留为历史出处链（判据与证据仍可复核）"
+    },
+    {
+      "source": "_backlog/_archived/fixed_bugs/BUG-446-hub-search-input-narrow-intrinsic-width-clips-placeholder.md",
+      "target": "notes/archived/bug-fix/2026-11-27-cockpit-ux-ui-audit-fixes.md",
+      "reason": "2026-11-30 C5 归档批次：Cockpit 核查/修复与 bug-stack 交付报告由 notes/implemented/ 移入冻结层；该处引用保留为历史出处链（判据与证据仍可复核）"
+    },
+    {
+      "source": "_backlog/_archived/fixed_bugs/BUG-447-evidence-tab-duplicates-question-list-and-hardcodes-quality-label.md",
+      "target": "notes/archived/bug-fix/2026-11-27-cockpit-ux-ui-audit-fixes.md",
+      "reason": "2026-11-30 C5 归档批次：Cockpit 核查/修复与 bug-stack 交付报告由 notes/implemented/ 移入冻结层；该处引用保留为历史出处链（判据与证据仍可复核）"
+    },
+    {
+      "source": "_backlog/_archived/fixed_bugs/BUG-448-rapid-session-switch-logs-cancelled-rpc-as-console-error.md",
+      "target": "notes/archived/bug-fix/2026-11-27-cockpit-ux-ui-audit-fixes.md",
+      "reason": "2026-11-30 C5 归档批次：Cockpit 核查/修复与 bug-stack 交付报告由 notes/implemented/ 移入冻结层；该处引用保留为历史出处链（判据与证据仍可复核）"
+    },
+    {
+      "source": "_backlog/_archived/fixed_bugs/BUG-449-english-quality-radar-prints-1-domains-plural.md",
+      "target": "notes/archived/bug-fix/2026-11-27-cockpit-ux-ui-audit-fixes.md",
+      "reason": "2026-11-30 C5 归档批次：Cockpit 核查/修复与 bug-stack 交付报告由 notes/implemented/ 移入冻结层；该处引用保留为历史出处链（判据与证据仍可复核）"
+    },
+    {
+      "source": "_backlog/_archived/fixed_bugs/BUG-450-env-sh-bash-source-breaks-under-zsh.md",
+      "target": "notes/archived/bug-fix/2026-11-27-cockpit-ux-ui-audit-fixes.md",
+      "reason": "2026-11-30 C5 归档批次：Cockpit 核查/修复与 bug-stack 交付报告由 notes/implemented/ 移入冻结层；该处引用保留为历史出处链（判据与证据仍可复核）"
+    },
+    {
+      "source": "_backlog/_archived/fixed_bugs/BUG-451-hub-lens-start-research-drops-initial-prompt.md",
+      "target": "notes/archived/bug-fix/2026-11-27-cockpit-ux-ui-blindspots-fixes.md",
+      "reason": "2026-11-30 C5 归档批次：Cockpit 核查/修复与 bug-stack 交付报告由 notes/implemented/ 移入冻结层；该处引用保留为历史出处链（判据与证据仍可复核）"
+    },
+    {
+      "source": "_backlog/_archived/fixed_bugs/BUG-452-defaults-panel-method-library-link-non-interactive.md",
+      "target": "notes/archived/bug-fix/2026-11-27-cockpit-ux-ui-blindspots-fixes.md",
+      "reason": "2026-11-30 C5 归档批次：Cockpit 核查/修复与 bug-stack 交付报告由 notes/implemented/ 移入冻结层；该处引用保留为历史出处链（判据与证据仍可复核）"
+    },
+    {
+      "source": "_backlog/_archived/fixed_bugs/BUG-453-final-toc-exposes-raw-markdown-links-and-fails-scroll.md",
+      "target": "notes/archived/bug-fix/2026-11-27-cockpit-ux-ui-blindspots-fixes.md",
+      "reason": "2026-11-30 C5 归档批次：Cockpit 核查/修复与 bug-stack 交付报告由 notes/implemented/ 移入冻结层；该处引用保留为历史出处链（判据与证据仍可复核）"
+    },
+    {
+      "source": "_backlog/_archived/fixed_bugs/BUG-454-config-switch-menu-clips-below-720p-viewport.md",
+      "target": "notes/archived/bug-fix/2026-11-27-cockpit-ux-ui-blindspots-fixes.md",
+      "reason": "2026-11-30 C5 归档批次：Cockpit 核查/修复与 bug-stack 交付报告由 notes/implemented/ 移入冻结层；该处引用保留为历史出处链（判据与证据仍可复核）"
+    },
+    {
+      "source": "_backlog/_archived/fixed_bugs/BUG-455-config-ui-strings-render-raw-markdown-asterisks.md",
+      "target": "notes/archived/bug-fix/2026-11-27-cockpit-ux-ui-blindspots-fixes.md",
+      "reason": "2026-11-30 C5 归档批次：Cockpit 核查/修复与 bug-stack 交付报告由 notes/implemented/ 移入冻结层；该处引用保留为历史出处链（判据与证据仍可复核）"
+    },
+    {
+      "source": "_backlog/_archived/fixed_bugs/BUG-456-method-summary-shows-empty-incomplete-fields-on-name-issue.md",
+      "target": "notes/archived/bug-fix/2026-11-27-cockpit-ux-ui-blindspots-fixes.md",
+      "reason": "2026-11-30 C5 归档批次：Cockpit 核查/修复与 bug-stack 交付报告由 notes/implemented/ 移入冻结层；该处引用保留为历史出处链（判据与证据仍可复核）"
+    },
+    {
+      "source": "_backlog/_archived/fixed_bugs/BUG-457-track-rail-rerun-arrow-misaligned-from-reentry-step.md",
+      "target": "notes/archived/bug-fix/2026-11-27-cockpit-ux-ui-blindspots-fixes.md",
+      "reason": "2026-11-30 C5 归档批次：Cockpit 核查/修复与 bug-stack 交付报告由 notes/implemented/ 移入冻结层；该处引用保留为历史出处链（判据与证据仍可复核）"
+    },
+    {
+      "source": "_backlog/_archived/fixed_bugs/BUG-458-final-toc-truncates-markdown-links-with-nested-parens.md",
+      "target": "notes/archived/bug-fix/2026-11-27-cockpit-ux-ui-round3-fixes.md",
+      "reason": "2026-11-30 C5 归档批次：Cockpit 核查/修复与 bug-stack 交付报告由 notes/implemented/ 移入冻结层；该处引用保留为历史出处链（判据与证据仍可复核）"
+    },
+    {
+      "source": "_backlog/_archived/fixed_bugs/BUG-459-hub-runs-open-final-fails-expand-and-hardcodes-root-final.md",
+      "target": "notes/archived/bug-fix/2026-11-27-cockpit-ux-ui-round3-fixes.md",
+      "reason": "2026-11-30 C5 归档批次：Cockpit 核查/修复与 bug-stack 交付报告由 notes/implemented/ 移入冻结层；该处引用保留为历史出处链（判据与证据仍可复核）"
+    },
+    {
+      "source": "_backlog/_archived/fixed_bugs/BUG-460-final-segmented-control-clips-active-tab-in-narrow-split.md",
+      "target": "notes/archived/bug-fix/2026-11-27-cockpit-ux-ui-round3-fixes.md",
+      "reason": "2026-11-30 C5 归档批次：Cockpit 核查/修复与 bug-stack 交付报告由 notes/implemented/ 移入冻结层；该处引用保留为历史出处链（判据与证据仍可复核）"
+    },
+    {
+      "source": "_backlog/_archived/fixed_bugs/BUG-461-runs-view-copy-path-shows-copied-on-clipboard-reject.md",
+      "target": "notes/archived/bug-fix/2026-11-27-cockpit-ux-ui-round3-fixes.md",
+      "reason": "2026-11-30 C5 归档批次：Cockpit 核查/修复与 bug-stack 交付报告由 notes/implemented/ 移入冻结层；该处引用保留为历史出处链（判据与证据仍可复核）"
+    },
+    {
+      "source": "_backlog/_archived/fixed_bugs/BUG-462-defaults-button-renders-double-tooltip-and-native-title.md",
+      "target": "notes/archived/bug-fix/2026-11-27-cockpit-ux-ui-round3-fixes.md",
+      "reason": "2026-11-30 C5 归档批次：Cockpit 核查/修复与 bug-stack 交付报告由 notes/implemented/ 移入冻结层；该处引用保留为历史出处链（判据与证据仍可复核）"
+    },
+    {
+      "source": "_backlog/_archived/fixed_bugs/BUG-470-research-defaults-popup-set-payload-mismatch-silent-fail.md",
+      "target": "notes/archived/bug-fix/2026-11-28-cockpit-wire-contracts-and-ux-fixes.md",
+      "reason": "2026-11-30 C5 归档批次：Cockpit 核查/修复与 bug-stack 交付报告由 notes/implemented/ 移入冻结层；该处引用保留为历史出处链（判据与证据仍可复核）"
+    },
+    {
+      "source": "_backlog/_archived/fixed_bugs/BUG-471-cross-session-open-final-status-race-and-openmember-address.md",
+      "target": "notes/archived/bug-fix/2026-11-28-cockpit-wire-contracts-and-ux-fixes.md",
+      "reason": "2026-11-30 C5 归档批次：Cockpit 核查/修复与 bug-stack 交付报告由 notes/implemented/ 移入冻结层；该处引用保留为历史出处链（判据与证据仍可复核）"
+    },
+    {
+      "source": "_backlog/_archived/fixed_bugs/BUG-472-final-fullscreen-breaks-citation-hover-and-narrow-studio-dead-clicks.md",
+      "target": "notes/archived/bug-fix/2026-11-28-cockpit-wire-contracts-and-ux-fixes.md",
+      "reason": "2026-11-30 C5 归档批次：Cockpit 核查/修复与 bug-stack 交付报告由 notes/implemented/ 移入冻结层；该处引用保留为历史出处链（判据与证据仍可复核）"
+    },
+    {
+      "source": "_backlog/_archived/fixed_bugs/BUG-473-final-studio-async-races-cache-pollution-and-toc-freeze.md",
+      "target": "notes/archived/bug-fix/2026-11-28-cockpit-wire-contracts-and-ux-fixes.md",
+      "reason": "2026-11-30 C5 归档批次：Cockpit 核查/修复与 bug-stack 交付报告由 notes/implemented/ 移入冻结层；该处引用保留为历史出处链（判据与证据仍可复核）"
+    },
+    {
+      "source": "_backlog/_archived/fixed_bugs/BUG-474-research-turn-wrong-write-tool-names-never-triggers.md",
+      "target": "notes/archived/bug-fix/2026-11-28-cockpit-wire-contracts-and-ux-fixes.md",
+      "reason": "2026-11-30 C5 归档批次：Cockpit 核查/修复与 bug-stack 交付报告由 notes/implemented/ 移入冻结层；该处引用保留为历史出处链（判据与证据仍可复核）"
+    },
+    {
+      "source": "_backlog/_archived/fixed_bugs/BUG-475-status-tab-member-btn-title-locale-freeze-and-feed-t-dep.md",
+      "target": "notes/archived/bug-fix/2026-11-28-cockpit-wire-contracts-and-ux-fixes.md",
+      "reason": "2026-11-30 C5 归档批次：Cockpit 核查/修复与 bug-stack 交付报告由 notes/implemented/ 移入冻结层；该处引用保留为历史出处链（判据与证据仍可复核）"
+    },
+    {
+      "source": "_backlog/_archived/fixed_bugs/BUG-476-defaults-panel-blur-write-source-auto-selectmenu-and-config-tab.md",
+      "target": "notes/archived/bug-fix/2026-11-28-cockpit-wire-contracts-and-ux-fixes.md",
+      "reason": "2026-11-30 C5 归档批次：Cockpit 核查/修复与 bug-stack 交付报告由 notes/implemented/ 移入冻结层；该处引用保留为历史出处链（判据与证据仍可复核）"
+    },
+    {
+      "source": "_backlog/_archived/fixed_bugs/BUG-477-dagmap-cjk-overflow-global-marker-ids-and-narrow-wide-mode.md",
+      "target": "notes/archived/bug-fix/2026-11-28-cockpit-wire-contracts-and-ux-fixes.md",
+      "reason": "2026-11-30 C5 归档批次：Cockpit 核查/修复与 bug-stack 交付报告由 notes/implemented/ 移入冻结层；该处引用保留为历史出处链（判据与证据仍可复核）"
+    },
+    {
+      "source": "_backlog/_archived/fixed_bugs/BUG-478-graph-child-state-vnull-trap-plan-diff-and-state-note.md",
+      "target": "notes/archived/bug-fix/2026-11-28-cockpit-wire-contracts-and-ux-fixes.md",
+      "reason": "2026-11-30 C5 归档批次：Cockpit 核查/修复与 bug-stack 交付报告由 notes/implemented/ 移入冻结层；该处引用保留为历史出处链（判据与证据仍可复核）"
+    },
+    {
+      "source": "_backlog/_archived/fixed_bugs/BUG-479-cross-surface-draft-prefill-and-at-reference-roundtrip-breaks.md",
+      "target": "notes/archived/bug-fix/2026-11-28-cockpit-wire-contracts-and-ux-fixes.md",
+      "reason": "2026-11-30 C5 归档批次：Cockpit 核查/修复与 bug-stack 交付报告由 notes/implemented/ 移入冻结层；该处引用保留为历史出处链（判据与证据仍可复核）"
+    },
+    {
+      "source": "_backlog/_archived/fixed_bugs/BUG-480-method-library-spurious-llm-turns-tab-loss-and-interview-lock.md",
+      "target": "notes/archived/bug-fix/2026-11-28-cockpit-wire-contracts-and-ux-fixes.md",
+      "reason": "2026-11-30 C5 归档批次：Cockpit 核查/修复与 bug-stack 交付报告由 notes/implemented/ 移入冻结层；该处引用保留为历史出处链（判据与证据仍可复核）"
+    },
+    {
+      "source": "_backlog/_archived/fixed_bugs/BUG-481-method-library-cancel-deadlock-esc-autoscroll-and-toolcard.md",
+      "target": "notes/archived/bug-fix/2026-11-28-cockpit-wire-contracts-and-ux-fixes.md",
+      "reason": "2026-11-30 C5 归档批次：Cockpit 核查/修复与 bug-stack 交付报告由 notes/implemented/ 移入冻结层；该处引用保留为历史出处链（判据与证据仍可复核）"
+    },
+    {
+      "source": "_backlog/_archived/fixed_bugs/BUG-482-runsview-hitl2-gated-and-narrow-panel-layout-overflows.md",
+      "target": "notes/archived/bug-fix/2026-11-28-cockpit-wire-contracts-and-ux-fixes.md",
+      "reason": "2026-11-30 C5 归档批次：Cockpit 核查/修复与 bug-stack 交付报告由 notes/implemented/ 移入冻结层；该处引用保留为历史出处链（判据与证据仍可复核）"
+    },
+    {
+      "source": "_backlog/_archived/settled_issues/README.md",
+      "target": "notes/archived/testing/2026-11-27-cockpit-ux-ui-round3-verification.md",
+      "reason": "2026-11-30 C5 归档批次：Cockpit 核查/修复与 bug-stack 交付报告由 notes/implemented/ 移入冻结层；该处引用保留为历史出处链（判据与证据仍可复核）"
+    },
+    {
+      "source": "_backlog/_archived/settled_issues/README.md",
+      "target": "notes/archived/testing/2026-11-27-cockpit-ux-ui-deep-blindspots-verification.md",
+      "reason": "2026-11-30 C5 归档批次：Cockpit 核查/修复与 bug-stack 交付报告由 notes/implemented/ 移入冻结层；该处引用保留为历史出处链（判据与证据仍可复核）"
+    },
+    {
+      "source": "_backlog/_archived/settled_issues/README.md",
+      "target": "notes/archived/testing/2026-11-27-cockpit-ux-ui-full-verification.md",
+      "reason": "2026-11-30 C5 归档批次：Cockpit 核查/修复与 bug-stack 交付报告由 notes/implemented/ 移入冻结层；该处引用保留为历史出处链（判据与证据仍可复核）"
+    },
+    {
+      "source": "_backlog/_archived/settled_issues/README.md",
+      "target": "notes/archived/bug-fix/2026-11-21-bug-stack-repair.md",
+      "reason": "2026-11-30 C5 归档批次：Cockpit 核查/修复与 bug-stack 交付报告由 notes/implemented/ 移入冻结层；该处引用保留为历史出处链（判据与证据仍可复核）"
+    },
+    {
+      "source": "_backlog/bugs/README.md",
+      "target": "notes/archived/bug-fix/2026-11-28-cockpit-wire-contracts-and-ux-fixes.md",
+      "reason": "2026-11-30 C5 归档批次：Cockpit 核查/修复与 bug-stack 交付报告由 notes/implemented/ 移入冻结层；该处引用保留为历史出处链（判据与证据仍可复核）"
+    },
+    {
+      "source": "_backlog/bugs/README.md",
+      "target": "notes/archived/bug-fix/2026-11-27-cockpit-ux-ui-round3-fixes.md",
+      "reason": "2026-11-30 C5 归档批次：Cockpit 核查/修复与 bug-stack 交付报告由 notes/implemented/ 移入冻结层；该处引用保留为历史出处链（判据与证据仍可复核）"
+    },
+    {
+      "source": "_backlog/bugs/README.md",
+      "target": "notes/archived/bug-fix/2026-11-27-cockpit-ux-ui-blindspots-fixes.md",
+      "reason": "2026-11-30 C5 归档批次：Cockpit 核查/修复与 bug-stack 交付报告由 notes/implemented/ 移入冻结层；该处引用保留为历史出处链（判据与证据仍可复核）"
+    },
+    {
+      "source": "_backlog/bugs/README.md",
+      "target": "notes/archived/bug-fix/2026-11-27-cockpit-ux-ui-audit-fixes.md",
+      "reason": "2026-11-30 C5 归档批次：Cockpit 核查/修复与 bug-stack 交付报告由 notes/implemented/ 移入冻结层；该处引用保留为历史出处链（判据与证据仍可复核）"
+    },
+    {
+      "source": "_backlog/triggers.md",
+      "target": "notes/archived/testing/2026-11-27-cockpit-ux-ui-round3-verification.md",
+      "reason": "2026-11-30 C5 归档批次：Cockpit 核查/修复与 bug-stack 交付报告由 notes/implemented/ 移入冻结层；该处引用保留为历史出处链（判据与证据仍可复核）"
+    },
+    {
+      "source": "_backlog/triggers.md",
+      "target": "notes/archived/bug-fix/2026-11-21-bug-stack-repair.md",
+      "reason": "2026-11-30 C5 归档批次：Cockpit 核查/修复与 bug-stack 交付报告由 notes/implemented/ 移入冻结层；该处引用保留为历史出处链（判据与证据仍可复核）"
     }
   ]
 }

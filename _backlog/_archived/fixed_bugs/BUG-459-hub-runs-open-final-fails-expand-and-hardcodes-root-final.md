@@ -6,7 +6,7 @@ opened: 2026-11-27
 
 # BUG-459：ResearchHub 点击 Run 档案「打开终稿」返回对话后右栏未展开且硬编码根路径 final.md
 
-> 严重级别：P1 ｜ 发现：2026-11-27 ｜ 状态：已修（修正 `backToChat` 调用序、新增 `preferredFinalPathOf` 与 `openResourceWhenMounted` 重试展开右栏） ｜ 去向：implemented — [2026-11-27-cockpit-ux-ui-round3-fixes](../../../notes/implemented/bug-fix/2026-11-27-cockpit-ux-ui-round3-fixes.md)
+> 严重级别：P1 ｜ 发现：2026-11-27 ｜ 状态：已修（修正 `backToChat` 调用序、新增 `preferredFinalPathOf` 与 `openResourceWhenMounted` 重试展开右栏） ｜ 去向：implemented — [2026-11-27-cockpit-ux-ui-round3-fixes](../../../notes/archived/bug-fix/2026-11-27-cockpit-ux-ui-round3-fixes.md)
 
 ## 症状
 

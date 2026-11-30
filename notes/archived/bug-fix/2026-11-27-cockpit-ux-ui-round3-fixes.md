@@ -1,6 +1,7 @@
 # Agent Note: 2026-11-27 · 第三轮 UX/UI 盲区 5 项缺陷批修复（BUG-458…462）
 
 Status: implemented
+Archived: 2026-11-30
 
 ## Problem
 

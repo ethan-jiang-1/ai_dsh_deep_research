@@ -7,7 +7,7 @@ opened: 2026-11-30
 
 > 立卡：2026-11-30 ｜ 状态：已结 ｜ 类型：Task ｜ 结论倾向：现在做 ｜ 可关闭：是
 > 去向：none — `checks/verify/gates/c-notes.mjs`（note-format 第三态 token）+ `notes/implemented/AGENTS.md`（退役条款）
-> 父卡：[notes 信噪比计划](../../issues/2026-11-30-notes-signal-to-noise-program.md) ｜ 证据：[体检材料 §3.1](../../research/notes-signal-to-noise/2026-11-30-notes-signal-to-noise.md)
+> 父卡：[notes 信噪比计划](2026-11-30-notes-signal-to-noise-program.md) ｜ 证据：[体检材料 §3.1](../../research/notes-signal-to-noise/2026-11-30-notes-signal-to-noise.md)
 
 **问题与期望结果：** 活跃 Note 里有三类「已经为假」的事实，且门禁看不见：① 11 篇把 `docs/evaluation.md` 当现行文件引用（该文件已不存在，现为 `docs/testing.md`）；其中 2 处是链接（目标已改对、标签没改），9 篇是裸路径/散文。② 13 篇仍带 `> 历史注记（日期）` banner；宪章与两个开发技能都写明第三态已随 2026-11-30 退役，`note-format` 只拒 `> 状态：` 这个旧 token。③ 上述两类都没有回归案例，修完还会再长。期望：清掉已知为假的件，并把「第三态 token」变成红灯。
 

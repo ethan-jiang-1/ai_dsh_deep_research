@@ -6,7 +6,7 @@ opened: 2026-11-27
 
 # BUG-443：TrackRail 改用 SVG StateDot 后 cockpit-truth-substance S23/S24/S27/S28 四场景因匹配「? 阶段」全部失败
 
-> 严重级别：P1 ｜ 发现：2026-11-27 ｜ 状态：已修 — 结论：cockpit-truth-substance 改读 data-step-key/data-step-state 属性与后缀 ?，恢复 19/19 PASS；去向：implemented — [2026-11-27-cockpit-ux-ui-audit-fixes](../../../notes/implemented/bug-fix/2026-11-27-cockpit-ux-ui-audit-fixes.md)
+> 严重级别：P1 ｜ 发现：2026-11-27 ｜ 状态：已修 — 结论：cockpit-truth-substance 改读 data-step-key/data-step-state 属性与后缀 ?，恢复 19/19 PASS；去向：implemented — [2026-11-27-cockpit-ux-ui-audit-fixes](../../../notes/archived/bug-fix/2026-11-27-cockpit-ux-ui-audit-fixes.md)
 
 ## 症状
 

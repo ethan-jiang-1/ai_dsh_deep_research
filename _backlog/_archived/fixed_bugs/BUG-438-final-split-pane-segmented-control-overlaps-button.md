@@ -6,7 +6,7 @@ opened: 2026-11-27
 
 # BUG-438：终稿分屏窄列下 ResearchFinalTab 顶部 SegmentedControl 横向冲出并遮挡右侧「分屏看状态」按钮
 
-> 严重级别：P1 ｜ 发现：2026-11-27 ｜ 状态：已修 — 结论：.segmentedWrap 改为 flex: 0 0 auto 保持固有宽度并随父容器换行，分屏窄栏零重叠；去向：implemented — [2026-11-27-cockpit-ux-ui-audit-fixes](../../../notes/implemented/bug-fix/2026-11-27-cockpit-ux-ui-audit-fixes.md)
+> 严重级别：P1 ｜ 发现：2026-11-27 ｜ 状态：已修 — 结论：.segmentedWrap 改为 flex: 0 0 auto 保持固有宽度并随父容器换行，分屏窄栏零重叠；去向：implemented — [2026-11-27-cockpit-ux-ui-audit-fixes](../../../notes/archived/bug-fix/2026-11-27-cockpit-ux-ui-audit-fixes.md)
 
 ## 症状
 

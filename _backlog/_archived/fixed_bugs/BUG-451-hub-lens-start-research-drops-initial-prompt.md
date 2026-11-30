@@ -6,7 +6,7 @@ opened: 2026-11-27
 
 # BUG-451：ResearchHub「以此透镜发起研究」传入错误的 initialPrompt 字段导致透镜提示词被静默丢弃
 
-> 严重级别：P1 ｜ 发现：2026-11-27 ｜ 状态：已修（改用 vendor `DraftInitializationOptions.prompt` 并由 `buildStartResearchOptions` 构造） ｜ 去向：implemented — [2026-11-27-cockpit-ux-ui-blindspots-fixes](../../../notes/implemented/bug-fix/2026-11-27-cockpit-ux-ui-blindspots-fixes.md)
+> 严重级别：P1 ｜ 发现：2026-11-27 ｜ 状态：已修（改用 vendor `DraftInitializationOptions.prompt` 并由 `buildStartResearchOptions` 构造） ｜ 去向：implemented — [2026-11-27-cockpit-ux-ui-blindspots-fixes](../../../notes/archived/bug-fix/2026-11-27-cockpit-ux-ui-blindspots-fixes.md)
 
 ## 症状
 

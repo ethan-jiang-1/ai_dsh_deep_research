@@ -6,7 +6,7 @@ opened: 2026-11-27
 
 # BUG-456：MethodSummaryView 在方法名含括号等非法字符禁用保存时渲染空后缀「还需补齐：」误导提示
 
-> 严重级别：P2 ｜ 发现：2026-11-27 ｜ 状态：已修（明确展示名称错误原因、拦截前导 `#` / 换行、新增重名提示） ｜ 去向：implemented — [2026-11-27-cockpit-ux-ui-blindspots-fixes](../../../notes/implemented/bug-fix/2026-11-27-cockpit-ux-ui-blindspots-fixes.md)
+> 严重级别：P2 ｜ 发现：2026-11-27 ｜ 状态：已修（明确展示名称错误原因、拦截前导 `#` / 换行、新增重名提示） ｜ 去向：implemented — [2026-11-27-cockpit-ux-ui-blindspots-fixes](../../../notes/archived/bug-fix/2026-11-27-cockpit-ux-ui-blindspots-fixes.md)
 
 ## 症状
 

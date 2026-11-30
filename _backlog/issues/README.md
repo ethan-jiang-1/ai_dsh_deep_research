@@ -6,8 +6,7 @@
 
 | 卡 | 状态 | 一句话 |
 |---|---|---|
-| [notes 信噪比计划](2026-11-30-notes-signal-to-noise-program.md) | 待落地 | 两条轨道（当前打扫 / 今后防线）与 Wave 0–3 |
-| [C5 归档体检](2026-11-30-notes-archive-triage.md) | 待落地 | 交付报告型 Note 的可复核处置 |
+| [C6 owner 边阶段二收紧](2026-11-30-notes-owner-tightening.md) | 推敲中 | 38 篇现行 owner + 74 篇候选残余 |
 
 已结卡见 [_archived/settled_issues](../_archived/settled_issues/README.md)。
 
