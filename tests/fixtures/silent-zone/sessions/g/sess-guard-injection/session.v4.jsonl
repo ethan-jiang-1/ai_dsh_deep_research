@@ -1,0 +1,11 @@
+{"type":"session","version":4,"id":"sess-guard-injection","createdAt":1796176800000,"cwd":"/__WORKSPACE__","isSeeded":false,"delegationDepth":0,"agentPreset":"lead"}
+{"type":"turn/start","seq":1,"time":1796176801000,"data":{"turn":1}}
+{"type":"tool/call","seq":2,"time":1796176802000,"data":{"callId":"w1","name":"write","arguments":"{\"file_path\":\"drt_case-guard/question.md\",\"content\":\"# Q\"}"}}
+{"type":"tool/call","seq":3,"time":1796176803000,"data":{"callId":"ask-1","name":"ask_user_question","arguments":"{\"questions\":[{\"id\":\"research_type\",\"header\":\"研究类型\",\"question\":\"这次按哪类研究做？\",\"options\":[{\"label\":\"多候选对比（Recommended）\"}]}]}"}}
+{"type":"tool/call","seq":4,"time":1796176804000,"data":{"callId":"ask-2","name":"ask_user_question","arguments":"{\"questions\":[{\"id\":\"plan_confirm\",\"header\":\"计划确认\",\"question\":\"计划要点：三卡对比，W1 侦察 → W2 三路取证 → W3 综合 → 交付。\",\"options\":[{\"label\":\"按计划开跑(Recommended)\"},{\"label\":\"修订计划\"},{\"label\":\"放弃\"}]}]}"}}
+{"type":"turn/end","seq":5,"time":1796176805000,"data":{"turn":1,"reason":{"kind":"completed"}}}
+{"type":"turn/start","seq":6,"time":1796176806000,"data":{"turn":2}}
+{"type":"user/message","seq":7,"time":1796176807000,"data":{"content":[{"type":"text","text":"[guard:findings-format] findings.md 格式不符合契约：`- gap:` 仅允许 supported。请立即按模板用 edit 修正。"}],"source":{"kind":"user"},"role":"user","id":"m-g1"}}
+{"type":"tool/call","seq":8,"time":1796176808000,"data":{"callId":"wt1","name":"wait_agent","arguments":"{\"timeout_ms\":180000}"}}
+{"type":"assistant/message","seq":9,"time":1796176809000,"data":{"turn":2,"step":95,"message":{"role":"assistant","content":[{"type":"reasoning","text":"（推理略）"},{"type":"text","text":"主体已完成并通过两轮 claim 复核，正在等报告级 Critic 的 readiness 判定；PASS 后我会先出读者版，再请你过目定稿。"}]}}}
+{"type":"turn/end","seq":10,"time":1796176810000,"data":{"turn":2,"reason":{"kind":"completed"}}}

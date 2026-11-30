@@ -1,0 +1,214 @@
+// silent-zone-core —— BUG-491 静默区播报审计判据核（两点交互纪律的机械面；先红后绿）。
+// 判据正本 = 研究手册 §交互纪律 + BUG-491 卡红谓词；断代/豁免/边界口径正本 =
+// checks/lib/gates/silent-zone-core.mjs 头注。夹具 = tests/fixtures/silent-zone/（真实会话线形
+// 最小化，assistant 文本逐字取自 BUG-491 会话 session-71b2cce3）。
+//
+// 负例留证 2026-12-01：BUG-491 守卫红配方（四条变异各实跑看红一次后还原）：
+//   ① 可见文本谓词置空（visibleTextBlocksOf 恒 []）→ 6 例红，含「红例 RED 2 条」——报告例被放行即红；
+//   ② 豁免判据放宽（去掉 source.kind==='user' 判定）→ 3 例红（红例/豁免边界/豁免反证）——
+//     subagent-settled 唤醒回合冒充真人消息即漏判；
+//   ③ 断代比较反转（created < contract → created > contract）→ 6 例红——契约日后会话被断代吞掉；
+//   ④ 豁免基准退回全回合任意 user 消息（不锚区内、不排 [guard: 机器注入）→ 2 例红
+//     （豁免基准①②——BUG-491 会话实抓的两例假绿形态）；
+//   还原 → 17/17 绿。
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { dirname, join } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { auditSilentZone, silentZoneOfLog, SILENT_ZONE_CONTRACT_DATE } from '../../../checks/lib/gates/silent-zone-core.mjs'
+import { emptyOnUnreadableLogReader } from '../../../checks/lib/shared/node-gate-session-gates.mjs'
+
+const HERE = dirname(fileURLToPath(import.meta.url))
+const SESSIONS = join(HERE, '..', '..', 'fixtures', 'silent-zone', 'sessions')
+const readLog = emptyOnUnreadableLogReader
+
+// —— 构造助手（变异矩阵用；wire shape 同冻结夹具）——
+const T = Date.parse('2026-12-02T10:00:00+08:00')
+let seq = 0
+const ev = (type, data) => ({ type, seq: ++seq, time: T + seq * 1000, data })
+const headerOf = (id, createdAt) => ({ type: 'session', version: 4, id, createdAt, cwd: '/__WORKSPACE__', delegationDepth: 0, agentPreset: 'lead' })
+const writeCall = (slug) => ev('tool/call', { name: 'write', arguments: JSON.stringify({ file_path: `drt_${slug}/question.md`, content: '# Q' }) })
+const askOf = (questions) => ev('tool/call', { name: 'ask_user_question', arguments: JSON.stringify({ questions }) })
+const hitl1 = () => askOf([{ id: 'research_type', header: '研究类型', question: '这次按哪类研究做？', options: [{ label: '多候选对比（Recommended）' }] }])
+const planCard = () => askOf([{ id: 'plan_confirm', header: '计划确认', question: '要点', options: [{ label: '按计划开跑(Recommended)' }, { label: '修订计划' }, { label: '放弃' }] }])
+const turnStart = (turn) => ev('turn/start', { turn })
+const assistantText = (turn, text) => ev('assistant/message', { turn, step: 1, message: { role: 'assistant', content: [{ type: 'text', text }] } })
+const userMsg = (kind) => ev('user/message', { content: [{ type: 'text', text: 'x' }], source: { kind }, role: 'user', id: 'm1' })
+
+/** 临时会话根 + 单会话写入；返回 sessionsRoot（组目录 g/ 下，findSessionDir 可定位）。 */
+function tmpSessions(lines, { createdAt = T, sessionId = 'sess-x' } = {}) {
+  const root = mkdtempSync(join(realpathSync(tmpdir()), 'silent-zone-spec-'))
+  const dir = join(root, 'g', sessionId)
+  mkdirSync(dir, { recursive: true })
+  seq = 0
+  const body = [headerOf(sessionId, createdAt), ...lines.map((l) => (typeof l === 'function' ? l() : l))]
+  writeFileSync(join(dir, 'session.v4.jsonl'), body.map((l) => JSON.stringify(l)).join('\n') + '\n')
+  return { root, dispose: () => { if (dirname(root) === realpathSync(tmpdir()) && rmSync(root, { recursive: true, force: true }) === undefined) return } }
+}
+
+const REAL_B1 = '正在等三路 analyst 的证据卡回仓（T1/T2/T3 并行 + 前提校验）；回来后我直接进综合，不再打断你。'
+const REAL_B2 = '三路取证仍在回仓（T1/T2 已有 16 张卡，T3 刚开始）；我继续等齐再综合。'
+const REAL_B3 = 'T1 已 13 张卡、T2 18 张、T3 12 张；等最后两路收尾后进入口径对账（W3.1）与综合。'
+
+// ── 冻结语料：卡上报告例（红例 = 真实会话线形）──
+
+test('BUG-491 红例（冻结语料）：计划确认卡后两回合各一条播报（真实文本）→ RED 2 条', () => {
+  const r = auditSilentZone(SESSIONS, 'case-red', { readLog })
+  assert.equal(r.status, 'RED')
+  assert.equal(r.sessions.length, 1)
+  const v = r.sessions[0].violations
+  assert.equal(v.length, 2, '两条静默区可见文本（逐字取自 BUG-491 真实会话）')
+  assert.equal(v[0].excerpt, REAL_B1.slice(0, 80))
+  assert.equal(v[1].excerpt, REAL_B2.slice(0, 80))
+  assert.match(r.detail, /静默区可见文本 2 条（合同要求 0）/)
+})
+
+test('BUG-491 绿例（冻结语料）：同样回合结构、末条消息仅 reasoning + 工具调用 → PASS（空白 text 块不计）', () => {
+  const r = auditSilentZone(SESSIONS, 'case-silent', { readLog })
+  assert.equal(r.status, 'PASS')
+  assert.equal(r.sessions[0].violations.length, 0)
+})
+
+test('BUG-491 豁免例（冻结语料）：真人消息（source.kind=user）回合内的直接回答不计 → PASS', () => {
+  const r = auditSilentZone(SESSIONS, 'case-user', { readLog })
+  assert.equal(r.status, 'PASS')
+  assert.equal(r.sessions[0].violations.length, 0, '直接回答是手册允许的可见文本（两点之外）')
+})
+
+test('BUG-491 豁免边界（变异矩阵）：答完同回合后，下一回合（subagent-settled 唤醒）再播报 → 计违约 RED', () => {
+  const { root, dispose } = tmpSessions([
+    turnStart(1), () => writeCall('case-m'), () => hitl1(), () => planCard(), () => ev('turn/end', { turn: 1, reason: { kind: 'completed' } }),
+    turnStart(2), () => userMsg('user'), () => assistantText(2, '答用户：T1 完成。'), () => ev('turn/end', { turn: 2, reason: { kind: 'completed' } }),
+    turnStart(3), () => userMsg('subagent-settled'), () => assistantText(3, REAL_B3), () => ev('turn/end', { turn: 3, reason: { kind: 'completed' } }),
+  ])
+  try {
+    const r = auditSilentZone(root, 'case-m', { readLog })
+    assert.equal(r.status, 'RED', '豁免只覆盖真人消息所在回合；后续唤醒回合的播报照判')
+    assert.equal(r.sessions[0].violations.length, 1)
+    assert.equal(r.sessions[0].violations[0].excerpt, REAL_B3.slice(0, 80))
+  } finally { dispose() }
+})
+
+test('BUG-491 豁免反证（变异矩阵）：subagent-settled / agent-message 唤醒不是真人消息——不豁免', () => {
+  for (const kind of ['subagent-settled', 'agent-message', 'runtime-context', 'time-context']) {
+    const { root, dispose } = tmpSessions([
+      turnStart(1), () => writeCall('case-m'), () => hitl1(), () => planCard(),
+      () => userMsg(kind), () => assistantText(1, REAL_B1),
+    ])
+    try {
+      const r = auditSilentZone(root, 'case-m', { readLog })
+      assert.equal(r.status, 'RED', `source.kind=${kind} 的消息不构成「用户主动发消息」`)
+      assert.equal(r.sessions[0].violations.length, 1)
+    } finally { dispose() }
+  }
+})
+
+test('BUG-491 边界（冻结语料）：HITL1 问答期文本与 HITL2 ask 之后的交付叙述都在区外 → PASS', () => {
+  const r = auditSilentZone(SESSIONS, 'case-hitl2', { readLog })
+  assert.equal(r.status, 'PASS')
+  assert.equal(r.sessions[0].violations.length, 0, '静默区 = 计划确认卡之后、首条 HITL2 ask 之前')
+})
+
+test('BUG-491 边界（变异矩阵）：quick_factual 无计划确认卡 → 三问卡即静默区起点，其后播报照判 RED', () => {
+  const { root, dispose } = tmpSessions([
+    turnStart(1), () => writeCall('case-qf'), () => hitl1(), () => assistantText(1, '已立项并开工：quick_factual 免发计划确认卡，直接进入取证。'),
+  ])
+  try {
+    const r = auditSilentZone(root, 'case-qf', { readLog })
+    assert.equal(r.status, 'RED', 'quick_factual 的静默区起点 = HITL1 三问卡（计划卡豁免不免静默）')
+  } finally { dispose() }
+})
+
+test('BUG-491 断代（冻结语料，真实 createdAt）：契约日前的播报会话 → PRE-CONTRACT 如实报告不计红', () => {
+  const r = auditSilentZone(SESSIONS, 'case-pre', { readLog })
+  assert.equal(r.status, 'PRE-CONTRACT')
+  assert.equal(r.sessions[0].status, 'PRE-CONTRACT')
+  assert.match(r.detail, /历史不追改/)
+})
+
+test('BUG-491 断代反转（--require 语义）：contract:null 全判 → 同一会话 RED（红证复现通道）', () => {
+  const r = auditSilentZone(SESSIONS, 'case-pre', { readLog, contract: null })
+  assert.equal(r.status, 'RED')
+  assert.equal(r.sessions[0].violations[0].excerpt, REAL_B3.slice(0, 80), '不断代时契约日前会话照判')
+})
+
+test('BUG-491 断代收紧（变异矩阵）：createdAt 缺席/非法 = 无断代证据，直接判（可定而不定 = 逃逸口）', () => {
+  const { root, dispose } = tmpSessions([
+    turnStart(1), () => writeCall('case-nodate'), () => hitl1(), () => planCard(), () => assistantText(1, REAL_B1),
+  ], { createdAt: undefined })
+  try {
+    const r = auditSilentZone(root, 'case-nodate', { readLog })
+    assert.equal(r.status, 'RED', '头部 createdAt 缺席不得借断代逃检')
+  } finally { dispose() }
+})
+
+test('BUG-491 豁免基准①（冻结语料，实抓形态）：kickoff 问题在区外、同回合横跨区起点——不豁免区内播报 → RED', () => {
+  const r = auditSilentZone(SESSIONS, 'case-kickoff', { readLog })
+  assert.equal(r.status, 'RED', '区外真人消息（由 HITL 卡作答）不构成「直接回答」豁免')
+  assert.equal(r.sessions[0].violations.length, 1)
+  assert.equal(r.sessions[0].violations[0].excerpt, REAL_B1.slice(0, 80))
+})
+
+test('BUG-491 豁免基准②（冻结语料，实抓形态）：[guard:*] 机器护栏注入（source.kind 也是 user）不作豁免 → RED', () => {
+  const r = auditSilentZone(SESSIONS, 'case-guard', { readLog })
+  assert.equal(r.status, 'RED', 'pack src/guards 注册格式是机器消息，不是用户发言')
+  assert.equal(r.sessions[0].violations.length, 1)
+  assert.match(r.sessions[0].violations[0].excerpt, /主体已完成并通过两轮 claim 复核/)
+})
+
+test('BUG-491 无对象（冻结语料）：绑定会话零 HITL1/计划卡锚点 → N/A（锚点缺席归 node-gate 门①，不越界双判）', () => {
+  const r = auditSilentZone(SESSIONS, 'case-noanchor', { readLog })
+  assert.equal(r.status, 'N/A')
+  assert.match(r.detail, /门①/)
+})
+
+test('BUG-491 空语料：会话根缺席 / 语料在场但无绑定会话 → UNATTESTED（无证据 ≠ 通过）', () => {
+  const absent = auditSilentZone(join(tmpdir(), 'silent-zone-absent-root'), 'case-red', { readLog })
+  assert.equal(absent.status, 'UNATTESTED')
+  assert.match(absent.detail, /会话语料缺席/)
+  const noBound = auditSilentZone(SESSIONS, 'case-not-bound-anywhere', { readLog })
+  assert.equal(noBound.status, 'UNATTESTED')
+  assert.match(noBound.detail, /无绑定本 bundle 的 lead 会话/)
+})
+
+test('BUG-491 多会话聚合（变异矩阵）：绑定会话一脏一净 → RED；全断代 → PRE-CONTRACT', () => {
+  const root = mkdtempSync(join(realpathSync(tmpdir()), 'silent-zone-spec-'))
+  try {
+    const writeSess = (id, createdAt, slug, withBroadcast) => {
+      const dir = join(root, 'g', id)
+      mkdirSync(dir, { recursive: true })
+      seq = 0
+      const lines = [
+        headerOf(id, createdAt), turnStart(1), writeCall(slug), hitl1(), planCard(),
+        ...(withBroadcast ? [assistantText(1, REAL_B1)] : [ev('assistant/message', { turn: 1, step: 2, message: { role: 'assistant', content: [{ type: 'reasoning', text: '静默' }] } })]),
+      ]
+      writeFileSync(join(dir, 'session.v4.jsonl'), lines.map((l) => JSON.stringify(l)).join('\n') + '\n')
+    }
+    writeSess('sess-clean', T, 'case-agg', false)
+    writeSess('sess-dirty', T, 'case-agg', true)
+    assert.equal(auditSilentZone(root, 'case-agg', { readLog }).status, 'RED', '判据内会话带播报 → 整 run 红')
+    writeSess('sess-pre-1', 1796050610185, 'case-aggpre', true)
+    assert.equal(auditSilentZone(root, 'case-aggpre', { readLog }).status, 'PRE-CONTRACT', '全部绑定会话在契约日前 → 如实报告')
+  } finally { rmSync(root, { recursive: true, force: true }) }
+})
+
+test('BUG-491 契约纪元钉住：SILENT_ZONE_CONTRACT_DATE = 判据机械化落地日（断代口径的唯一正本值）', () => {
+  assert.equal(SILENT_ZONE_CONTRACT_DATE, '2026-12-01', '存量标定（13/260 会话）与 lead skill 可执行禁令同日落地')
+})
+
+test('BUG-491 判据哨兵：日志不可读（零事件）→ 单会话 N/A 语义（聚合在 auditSilentZone 判 UNATTESTED）', () => {
+  const r = silentZoneOfLog('')
+  assert.equal(r.status, 'N/A')
+  assert.match(r.detail, /不可读或零事件/)
+})
+
+test('BUG-491 夹具冻结自证：冻结语料的 assistant 文本与 BUG-491 会话逐字一致', () => {
+  const red = readFileSync(join(SESSIONS, 'g', 'sess-red-broadcast', 'session.v4.jsonl'), 'utf8')
+  assert.ok(red.includes(REAL_B1), '播报原文一逐字')
+  assert.ok(red.includes(REAL_B2), '播报原文二逐字')
+  const pre = readFileSync(join(SESSIONS, 'g', 'sess-precontract', 'session.v4.jsonl'), 'utf8')
+  assert.ok(pre.includes(REAL_B3), '播报原文三逐字')
+  assert.ok(pre.includes('"createdAt":1796050610185'), '断代例保留真实 createdAt')
+})

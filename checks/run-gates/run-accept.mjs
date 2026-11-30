@@ -1,11 +1,13 @@
 #!/usr/bin/env node
-// run-accept.mjs — 操作侧交付验收的单一原子动作：门 A + 证据审计 + **claim 级裁决覆盖** + **Protocol 审计** + 未来日期 sanity → 验收回执/归档。
+// run-accept.mjs — 操作侧交付验收的单一原子动作：门 A + 证据审计 + **claim 级裁决覆盖** + **Protocol 审计**
+// + **静默区零播报审计** + 未来日期 sanity → 验收回执/归档。
 //
 // 为什么存在（2026-10-20 审计 P0-2）：两个 bundle 已过 HITL2/present/final/v1，却因缺 audit.md
 // 被门 A 判 RED；观察面/会话侧按"已交付"结束，生命周期里没有"待操作侧验收"这一格。本工具把
-// 五件事绑在一起：node-gate（交付两门/门A）+ evidence-audit（溯源 + audit.md）+ verdict-audit（claim 覆盖，
+// 六件事绑在一起：node-gate（交付两门/门A）+ evidence-audit（溯源 + audit.md）+ verdict-audit（claim 覆盖，
 // 新契约 run 强制；旧 bundle/quick_factual/契约日前 = 不适用）+ protocol-audit（Protocol 设计；契约日后强制）
-// + 日期 sanity；
+// + silent-zone-audit（BUG-491 红谓词升格：判据内 lead 会话静默区可见文本零容忍；契约纪元前会话
+// PRE-CONTRACT 不计红）+ 日期 sanity；
 // 绿才写 acceptance.md，--archive 才移入 archive/drt_<slug>/。
 //
 // 用法：source tools/env.sh && node checks/run-gates/run-accept.mjs <bundle> [--sessions <dir>] [--archive] [--repair]
@@ -125,6 +127,9 @@ const preAudit = run('evidence-audit 预检（--no-write）', 'checks/run-gates/
 const preVerdict = verifyClaims ? run('verdict-audit 预检（--no-write）', 'checks/run-gates/verdict-audit.mjs', [bundle, '--sessions', sessions, '--no-write']) : { status: 0 }
 // Protocol（研究设计）审计：契约日后强制；旧 bundle = 不适用，exit 0。
 const preProtocol = run('protocol-audit 预检（--no-write）', 'checks/run-gates/protocol-audit.mjs', [bundle, '--no-write'])
+// 静默区播报零容忍（BUG-491）：判据内 lead 会话的两点之间可见文本必须为 0；契约纪元（2026-12-01）
+// 前的会话 PRE-CONTRACT 如实报告不计红——断代与豁免口径正本 = lib/gates/silent-zone-core.mjs。
+const preSilentZone = run('silent-zone-audit 预检（静默区零播报）', 'checks/run-gates/silent-zone-audit.mjs', [bundle, '--sessions', sessions])
 // 交付门：新 bundle 的本机 home 路径必须为零；旧契约 bundle 按 D28 epoch 豁免只报告。
 const preHygiene = run('path-hygiene 预检（交付门）', 'checks/run-gates/path-hygiene.mjs', [bundle, ...(legacy ? ['--allow-legacy'] : [])])
 const preSecret = run('secret-scan 预检（交付物）', 'checks/run-gates/secret-scan.mjs', [bundle, ...(legacy ? ['--allow-legacy'] : [])])
@@ -137,7 +142,7 @@ if (!datesOk) {
 } else {
   console.log('  PASS 日期 sanity（evidence retrieved_at + journal/question 行首日期）')
 }
-const preGreen = preGate.status === 0 && preAudit.status === 0 && preVerdict.status === 0 && preProtocol.status === 0 && preHygiene.status === 0 && preSecret.status === 0 && datesOk
+const preGreen = preGate.status === 0 && preAudit.status === 0 && preVerdict.status === 0 && preProtocol.status === 0 && preSilentZone.status === 0 && preHygiene.status === 0 && preSecret.status === 0 && datesOk
 if (!preGreen) {
   console.error(`run-accept: RED（${slug}）——预检未过；未写 acceptance.md/audit.md/node-gate.md/review/verdict-audit-r<N>.md/protocol-audit.md/delivered.json，未归档。先修红项再跑同一条`)
   process.exit(1)

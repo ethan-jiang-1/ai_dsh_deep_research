@@ -44,6 +44,7 @@
 | gates | `checks/lib/gates/review-contract` | `tests/run/gates/review-contract.spec.mjs` |
 | gates | `checks/lib/gates/run-source-node` | `tests/run/gates/run-context-node.spec.mjs` |
 | gates | `checks/lib/gates/schema-scan-core` | `tests/contracts/run-bundle-charter.spec.mjs`<br>`tests/run/gates/node-gate-contracts.spec.mjs`<br>`tests/run/gates/run-receipt.spec.mjs`<br>`tests/run/gates/schema-scan.spec.mjs` |
+| gates | `checks/lib/gates/silent-zone-core` | `tests/run/gates/silent-zone-core.spec.mjs` |
 | gates | `checks/lib/gates/strategy-core` | `tests/run/gates/strategy-core.spec.mjs` |
 | gates | `checks/lib/gates/verdict-audit-core` | `tests/contracts/skill-parser-contract.spec.mjs`<br>`tests/run/gates/text-encoding-equivalence.spec.mjs`<br>`tests/run/gates/verdict-audit-fixture.spec.mjs`<br>`tests/run/gates/verdict-audit.spec.mjs` |
 | harness | `checks/lib/harness/browser-cache` | `tests/run/harness/browser-cache.spec.mjs` |
@@ -105,7 +106,7 @@
 | shared | `checks/lib/shared/hitl-provenance` | `tests/run/channel/ask-drive.spec.mjs`<br>`tests/run/channel/hitl-provenance.spec.mjs`<br>`tests/run/gates/node-gate-witness.spec.mjs` |
 | shared | `checks/lib/shared/local-date` | `tests/checks/shared/local-date-usage.test.mjs`<br>`tests/run/gates/schema-scan.spec.mjs`<br>`tests/run/shared/local-date.spec.mjs` |
 | shared | `checks/lib/shared/node-gate-contracts` | `tests/contracts/verdict-conformance.spec.mjs`<br>`tests/run/gates/node-gate-contracts.spec.mjs`<br>`tests/run/gates/node-gate-delivery.spec.mjs`<br>`tests/run/gates/readiness-declaration.spec.mjs`<br>`tests/run/gates/review-readiness.spec.mjs` |
-| shared | `checks/lib/shared/node-gate-session-gates` | `tests/run/channel/ask-drive.spec.mjs`<br>`tests/run/gates/node-gate-delivery.spec.mjs`<br>`tests/run/gates/node-gate-session.spec.mjs`<br>`tests/run/gates/node-gate-witness.spec.mjs` |
+| shared | `checks/lib/shared/node-gate-session-gates` | `tests/run/channel/ask-drive.spec.mjs`<br>`tests/run/gates/node-gate-delivery.spec.mjs`<br>`tests/run/gates/node-gate-session.spec.mjs`<br>`tests/run/gates/node-gate-witness.spec.mjs`<br>`tests/run/gates/silent-zone-core.spec.mjs` |
 | shared | `checks/lib/shared/path-hygiene` | `tests/run/gates/path-hygiene.spec.mjs` |
 | shared | `checks/lib/shared/plan-card` | `tests/run/gates/plan-card.spec.mjs` |
 | shared | `checks/lib/shared/port` | `tests/run/shared/port.spec.mjs` |

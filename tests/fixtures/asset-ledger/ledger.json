@@ -2663,6 +2663,16 @@
       "sunset": "随被测模块删除"
     },
     {
+      "path": "tests/run/gates/silent-zone-core.spec.mjs",
+      "domain": "run",
+      "lane": "spec",
+      "class": "unit-pure",
+      "cost": "fast-inproc",
+      "uniqueClaim": "silent-zone-core —— BUG-491 静默区播报审计判据核（两点交互纪律的机械面；先红后绿）。",
+      "oracleType": "canonical",
+      "sunset": "随被测模块删除"
+    },
+    {
       "path": "tests/run/gates/strategy-core.spec.mjs",
       "domain": "run",
       "lane": "spec",

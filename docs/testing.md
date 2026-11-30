@@ -77,7 +77,8 @@
   | ② 结论能回溯到来源文件 | 机器 | `node checks/run-gates/evidence-audit.mjs <bundle>` → `audit.md` | exit 0 且 `CRITICAL=0` |
   | ⑤ claim 级裁决覆盖（新契约 run） | 机器 | `node checks/run-gates/verdict-audit.mjs <bundle>` → `review/verdict-audit-r<N>.md` | exit 0（critical 全有结论性裁决） |
   | ⑥ Protocol 工件与审计（新契约 run） | 机器 | `node checks/run-gates/protocol-audit.mjs <bundle>` → `protocol-audit.md` | exit 0（schema/effort/output/投影/批准链与无环图自洽） |
-  | ③ 两点交互纪律（HITL 之间静默自主） | 人工走查 | 会话日志里 HITL1 与 HITL2 之间无 `ask_user_question` 或请示汇报 | 结论一行 + 日期写入 bundle `acceptance.md`「人工走查」节 |
+  | ⑦ 静默区播报零容忍（2026-12-01 起，BUG-491） | 机器 | `node checks/run-gates/silent-zone-audit.mjs <bundle> [--require]` | exit 0（判据内 lead 会话静默区可见文本 = 0；契约日前会话 PRE-CONTRACT 不计红） |
+  | ③ 两点交互纪律（HITL 之间静默自主） | 人工走查 | 会话日志里 HITL1 与 HITL2 之间无 `ask_user_question` 或请示汇报（播报面已机械化 = 判据⑦；中途提问面仍归本行走查） | 结论一行 + 日期写入 bundle `acceptance.md`「人工走查」节 |
   | ④ 中断后从 run 工作区恢复 | 人工走查 | 停通道 → 重启 → 新会话说「继续 `<slug>`」可接续且不依赖 chat memory | 同上 |
 
   人工走查不是"随便看看"：**没有记录 = 未跑**（未跑 ≠ 通过）；`acceptance.md`「人工走查」节不可再生，`run-accept` 重跑与 `--repair` 均保留它。
@@ -231,7 +232,7 @@
 | 集成（真子系统） | preset.e2e（L1）/ release.entry（L2）/ snapshot-replay / client-load | `checks/` 冒烟族 | keyless（子进程/浏览器，无模型） |
 | 端到端（真模型） | l4-lite / team-preflight / client-hitl；完整 run = L4 全量 | `checks/` 真模型档 | 需凭据 |
 | 单点机制（探针） | behavior 六支 + browser `cdp-probe`；stream tee 是仪器，不是探针 | `probes/`（指南 = [guides/probe-playbook](./guides/probe-playbook.md)） | 真模型档/连已起 GUI；**不是第六个评估面** |
-| 生产审计 | node-gate / schema-scan / evidence-audit（对真实 run bundle） | `checks/` run 门 | keyless |
+| 生产审计 | node-gate / schema-scan / evidence-audit / silent-zone-audit（对真实 run bundle 与其绑定 lead 会话） | `checks/` run 门 | keyless |
 
 ### 测试 owner 轴
 

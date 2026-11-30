@@ -111,7 +111,12 @@ L2 触发（任一）：关键 claim 单源/只有二手、口径缺失、矛盾
 3. 有新的 ready → 回到派发；没有 ready 但有 running → 回到等待；没有 ready 也没有 running →
    做 Lead 自己的 synthesis/收口。
 4. teammate 失败/卡住 → `interrupt_agent` + `reassign`（或 reopen）；journal 记原因。
-5. 交付前不结束回合、不问“要不要继续”、不汇报中间进度；只有 HITL1/HITL2 两个交互点。
+5. **静默区纪律（HITL1 拍板后 → HITL2 前）**：不问"要不要继续"、不汇报进度、不等确认，也不发
+   "等待中/正在做 X/稍后"类播报安抚。回合可以收尾（`wait_agent` 返回而活未收齐时），但**末条
+   assistant 消息不输出任何用户可见文本**——只有 reasoning 与工具调用；新回合由后台完成通知或
+   goal 轮自动唤醒，继续本循环。进度与计数写 `journal.md`（用户可见性走驾驶舱文件投影，非聊天
+   流）。全 run 仅 HITL1/HITL2 卡、交付 present、对用户主动消息的直接回答可出可见文本——答完
+   即回静默。
 6. **脚本层派发**：Lead 用 `subagent(agent_preset=research-wave)` 派 executor，brief 按
    `wave-execution` skill 的七件写全（bundle/plan_version/wave/cells 含 lens 路径与输出路径/
    授权句）；等 completion notice 后读 `waves/W<n>.json` + 抽查 ≥1 张卡，journal 记一行。

@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "scope": "失败类普查 D-1（24）+ D-2（17）+ 探索批 A–F（BUG-160..208，49）+ 批 G（BUG-209..218）全量闭集；oracleType 与 asset-ledger 同源双向对账；反向：守卫标题声称的 BUG-nnn（≥191）必须入账",
+  "scope": "失败类普查 D-1（24）+ D-2（17）+ 探索批 A–F（BUG-160..208，49）+ 批 G（BUG-209..218）全量闭集；oracleType 与 asset-ledger 同源双向对账；反向：守卫标题声称的 BUG-nnn（≥191）必须入账；另收新批守卫 BUG-491（静默区播报门禁，provisional——卡未归档）",
   "bugs": [
     {
       "id": "BUG-001",
@@ -2750,6 +2750,14 @@
       "oracleType": "canonical",
       "status": "closed",
       "redRecipe": "去掉 checkFinalSections 对中文报告自定义英文 slug 的 final-sections-unmapped warning 分支或删去 research-brief 的 output.sections 约束 → BUG-489 用例红"
+    },
+    {
+      "id": "BUG-491",
+      "mechanism": "两点交互纪律的播报面无机械面：lead 在有界 wait_agent 收尾/后台通知唤醒回合默认输出进度文本",
+      "guard": "tests/run/gates/silent-zone-core.spec.mjs",
+      "oracleType": "canonical",
+      "status": "provisional",
+      "redRecipe": "四条变异各看红一次后还原：可见文本谓词置空 → 报告例放行即红；豁免判据放宽（去 source.kind=user）→ 唤醒回合冒充真人消息漏判红；断代比较反转 → 契约日后会话被断代吞掉红；豁免基准退回全回合 user 消息 → kickoff/guard 注入两假绿形态红"
     }
   ]
 }

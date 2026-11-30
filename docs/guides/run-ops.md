@@ -237,6 +237,10 @@ BUG-020）。
   进 HITL2**（审计判据正本 = 研究手册「机械强度诚实记账」节）；CRITICAL>0 = 证据链有
   伪造/断链，先让 lead 修证据再回来；review 的 readiness 若为**附条件 PASS**，node-gate
   门A 会带 ⚠ 注记显性化——拍板时先核条件（裁决归你，机械门不替你拦）；
+- **拍板前另跑静默区审计**（BUG-491 起）：`node checks/run-gates/silent-zone-audit.mjs
+  research-workspace/drt_<slug>`——判据内 lead 会话在 HITL1/计划卡 → HITL2 间的可见文本 ≠0 =
+  RED（契约日 2026-12-01 前的会话 PRE-CONTRACT 只报告）；违约处置 = 重启通道加载修复后的
+  skill，新会话说「继续 <slug>」续跑——播报事实留在旧会话语料，不追改历史；
 - **保留期视图（只读）**：`node probes/analyze/run-inventory.mjs --workspace research-workspace` 列出每场
   run 的文件数/大小/最老日期与合计（`--json` 给脚本）；它不删除任何文件，删/归档仍是显式动作。
 - **拍板后操作侧跑一次验收（原子动作）**：`source tools/env.sh && node checks/run-gates/run-accept.mjs

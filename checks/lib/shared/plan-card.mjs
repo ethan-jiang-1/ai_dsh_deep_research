@@ -21,6 +21,8 @@ export const PLAN_CARD_LIMIT = 200;
 const isPlanCardQuestion = (q) => (Array.isArray(q?.options) ? q.options : [])
   .some((o) => String(o?.label ?? '').includes(PLAN_CARD_MARK));
 
+export { isPlanCardQuestion };
+
 /**
  * 从会话日志全文里抽出全部**计划确认卡**（逐行解析 `tool/call`；畸形行容忍，不 throw）。
  *

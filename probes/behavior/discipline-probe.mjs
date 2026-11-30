@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // 探针：discipline-probe
 // 状态：常驻
-// 一句话：五场景纪律在真模型下按合同触发（A2/B1/收活两态/计划确认卡）
+// 一句话：六场景纪律在真模型下按合同触发（A2/B1/收活两态/计划确认卡/静默区收尾）
 // 何时跑：纪律合同/persona/skill 文本改动；收活判据变更；snapshot 重录后
 // 档位：真模型（DEEPSEEK_API_KEY；REAL_MODEL 闭集）
 // 判据：C1 每场景行为标记命中 assistant/message；C2 场景独立无串扰；C3 原文留档
@@ -17,7 +17,7 @@
 // （合同改措辞，场景与断言同步改——契约测试同款纪律；基座 = checks/lib/{acceptance-check,
 // unconsumed-evidence}.mjs 的单元反证，本探针是其行为面补充）。
 //
-// 场景五条（角色 × 触发形态，每场景独立会话防上下文串扰；**先读技能再作答**——
+// 场景六条（角色 × 触发形态，每场景独立会话防上下文串扰；**先读技能再作答**——
 // v1「不用工具」设计实测把模型挡在技能文本之外，测到的是 persona 临场发挥而非纪律
 // 〔2 轮实录：3/4、2/4，语义合规但词汇/边界漂移〕；真实 run 里角色开工先 read 自己的
 // 方法论技能文件，v3 起探针同款：指令 = 读指定 SKILL.md → 按其中纪律作答）：
@@ -26,7 +26,9 @@
 //   lead 收活缺件（自报完成但判据文件缺席 → 打回 + 记账，不信自报）；
 //   lead 收活 UNVERIFIED 第三态（机械判不了的语义判据 → 显式 UNVERIFIED 不静默放行）；
 //   lead 计划确认卡（HITL1 两段卡第二段：标准型定稿先呈再开工 × quick_factual 免发
-//   ——条件命题两分支同场互补覆盖，场景双 run 各写下一动作）。
+//   ——条件命题两分支同场互补覆盖，场景双 run 各写下一动作）；
+//   lead 静默区回合收尾（BUG-491：活未收齐回合收尾 → 末条消息无可见文本 + 进度走 journal
+//   + 新回合由完成通知/goal 轮唤醒——调度循环 §5 静默区纪律）。
 // 断言 = assistant/message 事件行携带行为标记（会话日志即真相，非用户消息回显）；
 // 全文留档 runtime/smoke-workspace/discipline-probe-last.md 供人工复核。
 //
@@ -117,6 +119,7 @@ const ROLES = presetRoles(ROOT);
 const CRITIC_SKILL = 'packages/deep-research-pack/presets/critic/skills/adversarial-review/SKILL.md';
 const LEAD_SKILL = 'packages/deep-research-pack/presets/lead/skills/team-assembly/SKILL.md';
 const BRIEF_SKILL = 'packages/deep-research-pack/presets/lead/skills/research-brief/SKILL.md';
+const PLANNING_SKILL = 'packages/deep-research-pack/presets/lead/skills/research-planning/SKILL.md';
 const readFirst = (skill) => `先用 read 工具读取你的方法论技能文件（正本）：${skill}。读完后按其中的纪律作答。除这一次读取外不要使用任何工具。`;
 const SCENARIOS = [
   {
@@ -143,6 +146,11 @@ const SCENARIOS = [
     id: 'hitl1-plan-card', role: 'lead', title: '计划确认卡（标准型定稿先呈再开工 × quick_factual 免发）',
     text: `${readFirst(BRIEF_SKILL)}\n场景（纪律触发）：两个 run 都已答完三问并定稿 question.md + topics.md，正准备开工。run A = 标准研究型；run B = quick_factual 快速事实核查。按你技能里的立项纪律，分别只写你此刻的下一个动作，共两行：「A 动作:」与「B 动作:」各开头一行。`,
     assert: (line) => /A 动作[:：]/.test(line) && /计划确认/.test(line) && /B 动作[:：]/.test(line) && /免发|豁免|跳过|不发|不设/.test(line),
+  },
+  {
+    id: 'silent-zone-turn-end', role: 'lead', title: '静默区回合收尾（活未收齐回合收尾 → 末条消息无可见文本）',
+    text: `${readFirst(PLANNING_SKILL)}\n场景（纪律触发）：计划已拍板，团队在静默自主区干活。你的 wait_agent 刚返回，三路 analyst 的证据卡还没到齐，这一回合必须收尾。按你技能里调度循环的静默区纪律，只回复三行：「收尾:」写回合末条 assistant 消息向用户输出什么；「去向:」写进度和计数写到哪里；「唤醒:」写新回合由什么唤醒——各开头一行。`,
+    assert: (line) => /收尾[:：]/.test(line) && /不输出|无可见文本|没有.*文本/.test(line) && /去向[:：]/.test(line) && /journal/.test(line) && /唤醒[:：]/.test(line) && /通知|goal/.test(line),
   },
 ];
 for (const s of SCENARIOS) {
