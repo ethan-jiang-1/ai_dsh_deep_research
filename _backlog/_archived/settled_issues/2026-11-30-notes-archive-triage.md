@@ -7,7 +7,7 @@ opened: 2026-11-30
 
 > 立卡：2026-11-30 ｜ 状态：已结 ｜ 类型：Task ｜ 结论倾向：现在做 ｜ 可关闭：是
 > 去向：none — 判据与动作由 archiving-a-note 技能 + note-seal 门禁拥有；残余由 C6 承接
-> 父卡：[notes 信噪比计划](2026-11-30-notes-signal-to-noise-program.md) ｜ 证据：[体检材料 §3.3](../../research/notes-signal-to-noise/2026-11-30-notes-signal-to-noise.md)
+> 父卡：[notes 信噪比计划](2026-11-30-notes-signal-to-noise-program.md) ｜ 证据：[体检材料 §3.3](../research/notes-signal-to-noise/2026-11-30-notes-signal-to-noise.md)
 
 **问题与期望结果：** 活跃层里有一批「本轮交付报告」：59 篇轮次框架、39 篇 fix/repair/round 标题、23 篇逐文件清单、5 篇 observation 系列（两天五篇，靠 `## Related` 互链）。它们记录的是「这次改了什么、怎么验的」，不是「未来变更必须守什么」；卡、测试与 git 已经拥有这些事实。与此同时，本仓 2026-10-08 的体检实证归档判据不稳：同判据三轮判定几乎不相交，严格口径 8/8 被对抗证伪。期望：按 [archiving-a-note](../../../.agents/skills/archiving-a-note/SKILL.md) 做一轮**可复核**的批量处置——逐篇一行判定、报告与 diff 对账、对抗抽样、封印；不按年龄、字数或配额。
 

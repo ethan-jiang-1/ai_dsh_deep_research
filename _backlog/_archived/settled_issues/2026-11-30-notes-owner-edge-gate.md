@@ -7,7 +7,7 @@ opened: 2026-11-30
 
 > 立卡：2026-11-30 ｜ 状态：已结 ｜ 类型：Task ｜ 结论倾向：现在做 ｜ 可关闭：是
 > 去向：none — `note-owner` 门禁（`checks/verify/gates/c-notes.mjs`）+ `notes/implemented/AGENTS.md`（承接边条款）
-> 父卡：[notes 信噪比计划](2026-11-30-notes-signal-to-noise-program.md) ｜ 证据：[体检材料 §2/§3.3](../../research/notes-signal-to-noise/2026-11-30-notes-signal-to-noise.md)
+> 父卡：[notes 信噪比计划](2026-11-30-notes-signal-to-noise-program.md) ｜ 证据：[体检材料 §2/§3.3](../research/notes-signal-to-noise/2026-11-30-notes-signal-to-noise.md)
 
 **问题与期望结果：** 一篇活跃 Note 是否还有主，今天只能靠人读。实测：13 篇既没有出链到 `docs/`/`tests/`/`checks/`，也没有被任何现行面链回；67 篇没有出链（严格口径）。没有主，就没有「这篇的现在时结论由谁负责保持为真」，归档判断也失去锚。期望：新增 `note-owner` 门禁——每篇 `implemented` Note 至少有一条**可解析的承接边**，方向不限；红 corpus 是这 13 篇，逐篇 link 或 archive 后转绿。
 

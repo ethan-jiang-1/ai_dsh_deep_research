@@ -7,7 +7,7 @@ opened: 2026-11-30
 
 > 立卡：2026-11-30 ｜ 状态：已结 ｜ 类型：Task ｜ 结论倾向：现在做 ｜ 可关闭：是
 > 去向：none — `note-owner` 阶段二口径（`checks/verify/gates/c-notes.mjs`）+ 36 篇现行 owner 链接；政策层归已毕业的规则/表面 Note
-> 父卡：[notes 信噪比计划](2026-11-30-notes-signal-to-noise-program.md) ｜ 依据：[C5 归档体检](2026-11-30-notes-archive-triage.md) ｜ [体检材料](../../research/notes-signal-to-noise/2026-11-30-notes-signal-to-noise.md)
+> 父卡：[notes 信噪比计划](2026-11-30-notes-signal-to-noise-program.md) ｜ 依据：[C5 归档体检](2026-11-30-notes-archive-triage.md) ｜ [体检材料](../research/notes-signal-to-noise/2026-11-30-notes-signal-to-noise.md)
 
 **问题与期望结果：** Wave 2 收口时留下两笔具名残余：① **38 篇**活跃 Note 只有卡/Note 入链，没有现行 owner 出链；`note-owner` 阶段一按「零承接边」判红，这 38 篇放过。② C5 的 82 篇候选并集里，8 篇已归档、5 篇 observation 判保留，其余 **74 篇**未逐篇判。期望：逐篇补现行 owner 或归档，然后把 `note-owner` 收紧到「现行 owner」口径，让「有承接边」从「有消费者」升级为「有当前事实的 owner」。
 
