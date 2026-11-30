@@ -1,6 +1,7 @@
 # snapshots 场景证据层落地：research-face 整组迁入 + 组装请求比对面补齐
 
 > 状态：implemented
+> 历史注记：比对侧「定向归一化三处身份」与「A 层只认哨兵」两处现行结论已由 [snapshots 对齐 vendor session-snapshot](2026-11-30-snapshots-vendor-alignment.md) 取代（fixture 成为归一化不动点、句式正则退役；A·spine 脊柱 + A·world 终态世界树补上「输入即输出」）；现行入口 = [snapshots/README](../../snapshots/README.md)。
 
 出处 = 推敲卡 [2026-10-09-snapshots-adoption](../../_backlog/_archived/settled_issues/2026-10-09-snapshots-adoption.md)（§推荐候选 + §关闭条件）
 与来源分析 [_backlog/research/company-snapshots/2026-10-09-company-snapshots-analysis.md](../../_backlog/_archived/research/company-snapshots/2026-10-09-company-snapshots-analysis.md)。

@@ -26,6 +26,8 @@ import { randomUUID } from 'node:crypto'
 import { profileLayerIssues, runtimeVersionOf } from '../../checks/lib/shared/profile-health.mjs'
 import { requireCredentials, scrubbedEnv, withModelKey } from '../../checks/lib/shared/env.mjs'
 import { sentinelInAssistantText } from '../../checks/lib/shared/replay-request.mjs'
+import { PIN_FILES, pinLog, serializeSystemPin, serializeToolsPin } from '../../checks/lib/shared/replay-pins.mjs'
+import { fixedPointViolations, positionRoots, projectLog } from '../../checks/lib/shared/replay-project.mjs'
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..')
 const argv = process.argv.slice(2)
@@ -180,10 +182,25 @@ if (logText === null) {
 }
 console.log(`  回合落定（${expectMcp ? 'MCP 组在场 + ' : ''}哨兵在场 + 日志静默）——写 fixture…`)
 mkdirSync(OUT_DIR, { recursive: true })
-writeFileSync(join(OUT_DIR, 'session.v4.jsonl'), logText)
+// 投影（形态 = checks/lib/shared/replay-project）：先让原始持久化日志成为归一化**不动点**——剥 seq/time 包络、
+// header 身份 → `{{session:1}}`/`{{cwd}}`/createdAt 0、uuid 身份首见令牌、位置根（本次 cwd / DSH_HOME / 仓根 /
+// 端口）→ 带类型令牌、time-context → 结构。回放器接受投影态并自补稠密 seq（vendor parseSessionFixture）。
+// 入口对 live 日志用同一函数投影后逐字比，故比对侧不再需要句式正则。
+const roots = positionRoots({ cwd: join(ROOT, 'research-workspace'), dshHome: DSH_HOME, repoRoot: ROOT, guiPort: PORT })
+const projected = projectLog(logText, roots)
+// 请求面 pin（形态 = checks/lib/shared/replay-pins）：`request/header.tools` 与 system-prompt 正文
+// 抽成可读 sidecar，日志里只留 `{{tools}}`/`{{system}}`。理由：工具 schema 内联时改一个工具描述
+// 的 diff 是"整行变了"（B 层要求逐字全等 → 每次重录都得人审），抽出来后才看得见改了哪个字段。
+// 写入 = 单一正本（pinLog），因此 fixture 与侧车永远同代，不存在"改了侧车没重录"的合法路径。
+const pinned = pinLog(projected.log)
+const residual = fixedPointViolations(pinned.log, roots)
+if (residual.length > 0) fail(`录制品投影后仍有残留，不写盘（根表与录制身份不符）：\n  ${residual.join('\n  ')}`)
+writeFileSync(join(OUT_DIR, 'session.v4.jsonl'), pinned.log)
+writeFileSync(join(OUT_DIR, PIN_FILES.tools), serializeToolsPin(pinned.pins.tools))
+writeFileSync(join(OUT_DIR, PIN_FILES.system), serializeSystemPin(pinned.pins.system))
 // 场景身份住 snapshots/replay/research-face/snapshot.json（replay smoke 的实际驱动输入）。
 // 录制器不代写它：manifest 是正本，新角色/重录后由人把录制身份（codeAnchor/vendor/recordedAt）
 // 填进对应 case——smoke 会因 case 集 ≠ 盘上 presets/ 而 fail-loud，漏登记不会静默通过。
-const rel = ROLE === 'lead' ? 'session.v4.jsonl' : `${ROLE}/session.v4.jsonl`
-console.log(`  已写 ${OUT_DIR}/session.v4.jsonl——请在 snapshots/replay/research-face/snapshot.json 登记 case「${ROLE}」（fixture: ${rel} + 录制身份），人审后入库（git add）。`)
+const relDir = ROLE === 'lead' ? '' : `${ROLE}/`
+console.log(`  已写 ${OUT_DIR}/session.v4.jsonl + ${PIN_FILES.tools} + ${PIN_FILES.system}——请在 snapshots/replay/research-face/snapshot.json 登记 case「${ROLE}」（fixture: ${relDir}session.v4.jsonl、pins: {system: ${relDir}${PIN_FILES.system}, tools: ${relDir}${PIN_FILES.tools}} + 录制身份），人审后入库（git add）。`)
 if (ROLE === 'scout') console.log('  C 金标准刷新 = snapshot-replay.entry --update-expected + 人审。')

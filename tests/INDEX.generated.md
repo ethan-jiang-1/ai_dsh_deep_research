@@ -59,7 +59,8 @@
 | harness | `checks/lib/harness/port-reclaim-policy` | `tests/checks/harness/probe-port-policy.test.mjs`<br>`tests/run/harness/port-reclaim.spec.mjs` |
 | harness | `checks/lib/harness/replay-network-offline` | — |
 | harness | `checks/lib/harness/replay-network-offline-policy` | `tests/run/harness/replay-network-offline.spec.mjs` |
-| harness | `checks/lib/harness/replay-scene` | `tests/run/harness/replay-fixtures.spec.mjs`<br>`tests/run/harness/replay-scene.spec.mjs` |
+| harness | `checks/lib/harness/replay-scene` | `tests/run/harness/replay-fixtures.spec.mjs`<br>`tests/run/harness/replay-pins.spec.mjs`<br>`tests/run/harness/replay-project.spec.mjs`<br>`tests/run/harness/replay-request.spec.mjs`<br>`tests/run/harness/replay-scene.spec.mjs` |
+| harness | `checks/lib/harness/replay-workspace` | `tests/run/harness/replay-workspace.spec.mjs` |
 | harness | `checks/lib/harness/role-picker` | `tests/checks/harness/role-picker.test.mjs` |
 | harness | `checks/lib/harness/run-accept-fixture` | `tests/run/harness/run-accept-fixture.spec.mjs` |
 | harness | `checks/lib/harness/run-lock` | `tests/run/harness/run-lock.spec.mjs` |
@@ -109,8 +110,10 @@
 | shared | `checks/lib/shared/probe-index` | `tests/checks/shared/smoke-contract.test.mjs`<br>`tests/run/probes/probe-index.spec.mjs` |
 | shared | `checks/lib/shared/probe-status-tab` | `tests/run/probes/probe-status-tab.spec.mjs` |
 | shared | `checks/lib/shared/profile-health` | `tests/run/channel/profile-health.spec.mjs` |
+| shared | `checks/lib/shared/replay-pins` | `tests/run/harness/replay-fixtures.spec.mjs`<br>`tests/run/harness/replay-pins.spec.mjs`<br>`tests/run/harness/replay-request.spec.mjs` |
+| shared | `checks/lib/shared/replay-project` | `tests/run/harness/replay-project.spec.mjs`<br>`tests/run/harness/replay-request.spec.mjs` |
 | shared | `checks/lib/shared/replay-request` | `tests/run/harness/replay-request.spec.mjs` |
-| shared | `checks/lib/shared/roles` | `tests/pack/contract/content-disclosure.spec.mjs`<br>`tests/pack/contract/role-consumer-matrix.spec.mjs`<br>`tests/pack/fetch-fallback/fetch-fallback-orchestration.spec.mjs`<br>`tests/pack/scripts/presets.spec.mjs`<br>`tests/run/gates/strategy-core.spec.mjs`<br>`tests/run/harness/replay-fixtures.spec.mjs`<br>`tests/run/harness/replay-scene.spec.mjs` |
+| shared | `checks/lib/shared/roles` | `tests/pack/contract/content-disclosure.spec.mjs`<br>`tests/pack/contract/role-consumer-matrix.spec.mjs`<br>`tests/pack/fetch-fallback/fetch-fallback-orchestration.spec.mjs`<br>`tests/pack/scripts/presets.spec.mjs`<br>`tests/run/gates/strategy-core.spec.mjs`<br>`tests/run/harness/replay-fixtures.spec.mjs`<br>`tests/run/harness/replay-pins.spec.mjs`<br>`tests/run/harness/replay-project.spec.mjs`<br>`tests/run/harness/replay-scene.spec.mjs` |
 | shared | `checks/lib/shared/run-receipt` | `tests/contracts/run-bundle-charter.spec.mjs`<br>`tests/run/gates/run-receipt.spec.mjs`<br>`tests/run/gates/text-encoding-equivalence.spec.mjs` |
 | shared | `checks/lib/shared/run-state` | `tests/run/shared/run-state.spec.mjs` |
 | shared | `checks/lib/shared/sandbox-capability` | `tests/run/shared/sandbox-capability.spec.mjs` |

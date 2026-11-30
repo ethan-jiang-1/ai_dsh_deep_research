@@ -2773,6 +2773,26 @@
       "sunset": "随被测模块删除"
     },
     {
+      "path": "tests/run/harness/replay-pins.spec.mjs",
+      "domain": "run",
+      "lane": "spec",
+      "class": "unit-pure",
+      "cost": "fast-inproc",
+      "uniqueClaim": "replay-pins 回归 — 请求面 pin 的形态（`{{tools}}`/`{{system}}` + 可读侧车）与**已入库基线的同代性**。",
+      "oracleType": "canonical",
+      "sunset": "随被测模块删除"
+    },
+    {
+      "path": "tests/run/harness/replay-project.spec.mjs",
+      "domain": "run",
+      "lane": "spec",
+      "class": "unit-pure",
+      "cost": "fast-inproc",
+      "uniqueClaim": "replay-project 回归 — fixture 投影：入库 fixture 必须是归一化**不动点**（project(x) === x）。",
+      "oracleType": "canonical",
+      "sunset": "随被测模块删除"
+    },
+    {
       "path": "tests/run/harness/replay-request.spec.mjs",
       "domain": "run",
       "lane": "spec",
@@ -2790,6 +2810,16 @@
       "cost": "fast-inproc",
       "uniqueClaim": "replay-scene 回归 — 场景声明消费判据（roster / 来源形状 / 路径越界 fail-loud）+",
       "oracleType": "canonical",
+      "sunset": "随被测模块删除"
+    },
+    {
+      "path": "tests/run/harness/replay-workspace.spec.mjs",
+      "domain": "run",
+      "lane": "spec",
+      "class": "unit-pure",
+      "cost": "fast-inproc",
+      "uniqueClaim": "replay-workspace 回归 — 场景终态世界树（vendor workspace.final / workspace.expected 语义）。",
+      "oracleType": "structured",
       "sunset": "随被测模块删除"
     },
     {

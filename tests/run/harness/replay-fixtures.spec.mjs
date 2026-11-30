@@ -31,6 +31,7 @@ import { cardTitleOf, parseArgsObject } from '../../../packages/deep-research-pa
 import { foldActivityRows } from '../../../packages/deep-research-pack/src/lib/events/activity-fold.ts'
 import { shouldInjectManual } from '../../../packages/deep-research-pack/src/content/index.ts'
 import { loadReplayScene } from '../../../checks/lib/harness/replay-scene.mjs'
+import { restoreEvents } from '../../../checks/lib/shared/replay-pins.mjs'
 import { presetRoles } from '../../../checks/lib/shared/roles.mjs'
 import { yaml } from '../../../checks/lib/test-infra/workspace-parsers.mjs'
 
@@ -128,16 +129,21 @@ function checkRoleFixtureAlignment({ role, events, sourceVendor, expectedVendorP
 test('入库 fixture 工具表含 MCP 组（BUG-019 竞态守卫）', () => {
   const manifest = JSON.parse(readFileSync(join(SCENARIO, 'snapshot.json'), 'utf8'))
   assert.ok(Array.isArray(manifest.cases) && manifest.cases.length > 0, '场景声明 cases 非空')
-  // 场景声明 mcp:false = 录制窗口的 profile 无 MCP 行（MCP_PLAYWRIGHT=0 形态）；此时 fixture
+  const scene = loadReplayScene(SCENARIO, presetRoles(ROOT))
+  // 场景声明 mcp:false = 录制窗口的 profile 无 MCP 行（MCP_PLAYWRIGHT=0 形态）；此时工具表
   // 必须无 MCP 组。未声明（legacy）或 true = 仍按 BUG-019 要求 MCP 组在场。
+  // 工具表本体自 2026-11-30 起住 pin 侧车（`tool-schemas.expected.json`）——判据换成侧车全文，
+  // 性质不变：入库工具表必须与声明形态一致；侧车缺 = 声明不成立，加载期已红。
   const expectMcp = manifest.mcp !== false
-  for (const c of manifest.cases) {
-    const text = readFileSync(join(SCENARIO, c.fixture), 'utf8')
-    assert.ok(text.includes('"type":"session"'), `${c.fixture}: 会话头事件在场`)
+  for (const c of scene.cases) {
+    const text = readFileSync(c.fixture, 'utf8')
+    assert.ok(text.includes('"type":"session"'), `${c.preset}: 会话头事件在场`)
+    assert.ok(Object.keys(c.pins?.tools ?? {}).length > 0, `${c.preset}: 缺 tools pin——工具表未令牌化入库（snapshots/README §请求面 pin）`)
+    const catalog = JSON.stringify(c.pins.tools)
     if (expectMcp) {
-      assert.ok(text.includes('list_mcp_resources'), `${c.fixture}: 工具表缺 MCP 组——BUG-019 竞态输家入库（回放 B·headers/B·persona 必假红）`)
+      assert.ok(catalog.includes('list_mcp_resources'), `${c.preset}: 工具表缺 MCP 组——BUG-019 竞态输家入库（回放 B·headers/B·persona 必假红）`)
     } else {
-      assert.equal(text.includes('list_mcp_resources'), false, `${c.fixture}: 场景声明 mcp:false，但 fixture 含 MCP 组——录制组合与声明不符`)
+      assert.equal(catalog.includes('list_mcp_resources'), false, `${c.preset}: 场景声明 mcp:false，但工具表含 MCP 组——录制组合与声明不符`)
     }
   }
 })
@@ -183,8 +189,8 @@ test('5 角色入库录制流与当前 pack 源 persona / skill-catalog / manual
   for (const c of scene.cases) {
     assert.match(c.source?.codeAnchor ?? '', /^[0-9a-f]{40}$/, `${c.id}: codeAnchor 必须 40-hex`)
     assert.match(c.source?.recordedAt ?? '', /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/, `${c.id}: recordedAt 必须 RFC3339`)
-    const events = readFileSync(c.fixture, 'utf8')
-      .split('\n').filter((l) => l.trim() !== '').map((l) => JSON.parse(l))
+    const events = restoreEvents(readFileSync(c.fixture, 'utf8')
+      .split('\n').filter((l) => l.trim() !== '').map((l) => JSON.parse(l)), c.pins)
     const expectedAssembly = readExpectedRoleAssembly(c.preset)
     problems.push(...checkRoleFixtureAlignment({
       role: c.preset,
@@ -198,8 +204,8 @@ test('5 角色入库录制流与当前 pack 源 persona / skill-catalog / manual
 
   // 自检反证：manual / persona / skill / vendor 任一处篡改 1 字都必须抓红
   const leadCase = scene.cases.find((c) => c.id === 'lead')
-  const leadEvents = readFileSync(leadCase.fixture, 'utf8')
-    .split('\n').filter((l) => l.trim() !== '').map((l) => JSON.parse(l))
+  const leadEvents = restoreEvents(readFileSync(leadCase.fixture, 'utf8')
+    .split('\n').filter((l) => l.trim() !== '').map((l) => JSON.parse(l)), leadCase.pins)
   const baseExpected = readExpectedRoleAssembly('lead')
   assert.equal(checkRoleFixtureAlignment({
     role: 'lead',

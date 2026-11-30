@@ -71,6 +71,31 @@ test('新建场景（A）的 expected 不按重录判', () => {
   assert.deepEqual(stagedChangePairingProblems({ staged: changes([['A', expected]]), ...harness(new Map()) }), [])
 })
 
+// 2026-11-30 vendor workspace.final 落地：workspace.expected/** 是独立 oracle（住 case 目录，snapshot.json 在场景根）。
+// 增 / 改 / 删都要与 lastRewrite 成对；A = 首份 oracle 随声明落地，放行。
+test('workspace.expected 变更：snapshot 未暂存 → 红（含 D）；why 空 → 红；A 首份 → 绿；齐全 → 绿', () => {
+  const marker = 'snapshots/replay/face/scout/workspace.expected/.empty'
+  const snapshot = 'snapshots/replay/face/snapshot.json'
+  assert.match(stagedChangePairingProblems({ staged: changes([['M', marker]]), ...harness(new Map()) })[0], /snapshot\.json/)
+  assert.match(stagedChangePairingProblems({ staged: changes([['D', 'snapshots/replay/face/scout/workspace.expected/drt_x/final.md']]), ...harness(new Map()) })[0], /snapshot\.json/)
+  const empty = stagedChangePairingProblems({
+    staged: changes([['M', marker], ['M', snapshot]]),
+    ...harness(new Map([[snapshot, '{"lastRewrite":{"why":""}}']])),
+  })
+  assert.match(empty[0], /独立 oracle/)
+  assert.deepEqual(stagedChangePairingProblems({ staged: changes([['A', marker]]), ...harness(new Map()) }), [])
+  const ok = stagedChangePairingProblems({
+    staged: changes([['M', marker], ['M', snapshot]]),
+    ...harness(new Map([[snapshot, '{"lastRewrite":{"why":"notes/implemented/x.md"}}'], ['notes/implemented/x.md', '# N\n']])),
+  })
+  assert.deepEqual(ok, [])
+  // 侧车（--refresh-sidecars 回写的 persona / 工具表）同纪律：M 无 snapshot.json → 红；A → 绿。
+  for (const sidecar of ['system-prompt.expected.txt', 'tool-schemas.expected.json']) {
+    assert.match(stagedChangePairingProblems({ staged: changes([['M', `snapshots/replay/face/scout/${sidecar}`]]), ...harness(new Map()) })[0], /snapshot\.json/)
+    assert.deepEqual(stagedChangePairingProblems({ staged: changes([['A', `snapshots/replay/face/scout/${sidecar}`]]), ...harness(new Map()) }), [])
+  }
+})
+
 test('空暂存 / 无配对对象 → 绿（防空语料由门禁 note 承担）', () => {
   assert.deepEqual(stagedChangePairingProblems({ staged: [], ...harness(new Map()) }), [])
   assert.deepEqual(stagedChangePairingProblems({ staged: changes([['M', 'README.md']]), ...harness(new Map()) }), [])

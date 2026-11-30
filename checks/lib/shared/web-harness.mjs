@@ -17,6 +17,11 @@
 import { spawn } from 'node:child_process'
 import { waitForWebBanner } from './web-banner.mjs'
 
+/**
+ * @param {{ bin: string, cwd: string, profile: string, patchPath?: string|null, port: number,
+ *   env: Record<string, string|undefined>, timeoutMs: number, tailChars?: number,
+ *   extraArgs?: string[], detached?: boolean }} options
+ */
 export function bootWeb({ bin, cwd, profile, patchPath = null, port, env, timeoutMs, tailChars, extraArgs = [], detached = true }) {
   if (typeof port !== 'number' || !Number.isInteger(port)) throw new TypeError('bootWeb: port 必填且为整数（端口 owner = 调用站点）')
   const argv = ['--import', 'tsx/esm', bin, '--profile', profile]

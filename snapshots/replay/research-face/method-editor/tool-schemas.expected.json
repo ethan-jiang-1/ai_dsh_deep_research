@@ -1,0 +1,453 @@
+{
+  "initial": [
+    {
+      "name": "ask_user_question",
+      "description": "Ask the user a concise question when you need confirmation, a choice, or missing information before proceeding.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "questions": {
+            "type": "array",
+            "description": "Questions to ask the user before continuing.",
+            "items": {
+              "type": "object",
+              "additionalProperties": true,
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "description": "Stable id for this question; echoed in the answer."
+                },
+                "question": {
+                  "type": "string",
+                  "description": "The specific question to ask the user."
+                },
+                "header": {
+                  "type": "string",
+                  "description": "Optional short heading for the question, such as \"Confirm\" or \"Choose Mode\"."
+                },
+                "options": {
+                  "type": "array",
+                  "description": "Optional choices to show the user. If you recommend one, put it first and append \"(Recommended)\" to that label.",
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": true,
+                    "properties": {
+                      "label": {
+                        "type": "string",
+                        "description": "Short user-facing option label."
+                      },
+                      "description": {
+                        "type": "string",
+                        "description": "One sentence explaining the tradeoff or impact."
+                      }
+                    },
+                    "required": [
+                      "label"
+                    ]
+                  }
+                },
+                "multi_select": {
+                  "type": "boolean",
+                  "description": "Whether the user may select more than one option. Defaults to false."
+                }
+              },
+              "required": [
+                "id",
+                "question"
+              ]
+            }
+          }
+        },
+        "required": [
+          "questions"
+        ]
+      }
+    },
+    {
+      "name": "interrupt_agent",
+      "description": "Interrupt one teammate's current turn while preserving its pending inbox. Team Lead only.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "target": {
+            "type": "string",
+            "description": "Teammate target returned by spawn_teammate or list_agents."
+          }
+        },
+        "required": [
+          "target"
+        ]
+      }
+    },
+    {
+      "name": "list_agents",
+      "description": "List the Lead and every durable teammate with an addressable target and current availability. inactive means no turn is executing, not a task result. provisioning and failed describe member creation.",
+      "parameters": {
+        "type": "object",
+        "properties": {}
+      }
+    },
+    {
+      "name": "method_library_remove",
+      "description": "从当前工作区的 method-library.md 删除一条同名方法条目。只在方法库页的删除动作里调用；删除后如实回复「已删除：<名称>」。",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "要删除的条目名"
+          },
+          "operationId": {
+            "type": "string",
+            "description": "来自当前方法库 UI 命令的 operation id；Host 必须校验本 session 的命令投影"
+          }
+        },
+        "required": [
+          "name",
+          "operationId"
+        ]
+      }
+    },
+    {
+      "name": "method_library_set_default",
+      "description": "仅执行方法库页明确发出的默认操作。`set` 将指定条目设为全库唯一默认，`clear` 清除所有默认标记并允许零默认。调用必须匹配当前 Method Editor UI 命令。",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "action": {
+            "type": "string",
+            "description": "由当前 UI 操作指定的显式默认变更",
+            "enum": [
+              "set",
+              "clear"
+            ]
+          },
+          "operationId": {
+            "type": "string",
+            "description": "当前方法库 UI 命令 id，由 Host Session 投影校验"
+          },
+          "name": {
+            "type": "string",
+            "description": "action=set 时必填的唯一条目名称；clear 时省略"
+          }
+        },
+        "required": [
+          "action",
+          "operationId"
+        ]
+      }
+    },
+    {
+      "name": "method_library_upsert",
+      "description": "把一条研究方法条目写入当前工作区的 method-library.md（同名覆盖；新建或更新）。只在方法库页的保存动作里调用。entry 必须是完整库条目 Markdown：`## 名称（日期，来源）` + 四行（- 找来源: / - 怎么核实: / - 报告怎么写: / - 不承诺:）；四行都必须有内容。",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "entry": {
+            "type": "string",
+            "description": "完整库条目 Markdown（标题 + 四行）；其中的〔默认偏好〕不会授权改变默认状态"
+          },
+          "operationId": {
+            "type": "string",
+            "description": "当前方法库 UI 命令 id"
+          },
+          "operationHash": {
+            "type": "string",
+            "description": "对应完整 entry 文本的 SHA-256 十六进制摘要"
+          },
+          "defaultAction": {
+            "type": "string",
+            "description": "preserve（普通保存）保持库级默认状态；set（仅「保存并设为默认」）切换全库唯一默认",
+            "enum": [
+              "preserve",
+              "set"
+            ]
+          }
+        },
+        "required": [
+          "entry",
+          "operationId",
+          "operationHash",
+          "defaultAction"
+        ]
+      }
+    },
+    {
+      "name": "present",
+      "description": "Declare existing files as final deliverables for the user. Use it when the user needs a separate file, especially Office documents, spreadsheets, and slide decks; prefer your final response when that suffices. The user opens the current files; their contents are not copied.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "files": {
+            "type": "array",
+            "description": "Usually the 1-2 most important deliverables; at most 4 per call.",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "path": {
+                  "type": "string",
+                  "description": "Path of an existing regular file. Relative paths use the Session working directory."
+                },
+                "description": {
+                  "type": "string",
+                  "description": "Brief description for the user."
+                }
+              },
+              "required": [
+                "path"
+              ]
+            }
+          }
+        },
+        "required": [
+          "files"
+        ]
+      }
+    },
+    {
+      "name": "send_message",
+      "description": "Send one message to another Team member. A running target receives it at the nearest step boundary; an inactive target starts or resumes a turn.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "target": {
+            "type": "string",
+            "description": "Member target returned by spawn_teammate or list_agents, including lead."
+          },
+          "message": {
+            "type": "string",
+            "description": "Self-contained message for the target."
+          }
+        },
+        "required": [
+          "target",
+          "message"
+        ]
+      }
+    },
+    {
+      "name": "skill",
+      "description": "Load the full instructions for a skill. Call it before acting on a task that names or clearly matches a skill in the session skill catalog.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "The exact skill name from the available skills list."
+          }
+        },
+        "required": [
+          "name"
+        ]
+      }
+    },
+    {
+      "name": "spawn_teammate",
+      "description": "Create one named, durable teammate. Only the Team Lead may call this tool.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "Unique lower-kebab-case teammate name."
+          },
+          "description": {
+            "type": "string",
+            "description": "Short description of the delegated responsibility."
+          },
+          "prompt": {
+            "type": "string",
+            "description": "Complete initial task for the teammate."
+          },
+          "context": {
+            "type": "string",
+            "description": "fresh starts without Lead history; fork inherits completed Lead turns. Defaults to fresh.",
+            "enum": [
+              "fresh",
+              "fork"
+            ]
+          }
+        },
+        "required": [
+          "name",
+          "description",
+          "prompt"
+        ]
+      }
+    },
+    {
+      "name": "team_task_create",
+      "description": "Create one unowned pending task on the shared Team task board.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "subject": {
+            "type": "string",
+            "description": "Concise task title."
+          },
+          "description": {
+            "type": "string",
+            "description": "Complete task details and acceptance criteria."
+          },
+          "blocked_by": {
+            "type": "array",
+            "description": "Task ids that must complete first.",
+            "items": {
+              "type": "string"
+            }
+          },
+          "write_scopes": {
+            "type": "array",
+            "description": "Advisory workspace-relative file or directory prefixes this task expects to modify.",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "subject",
+          "description"
+        ]
+      }
+    },
+    {
+      "name": "team_task_get",
+      "description": "Read the complete latest value of one shared task before changing or executing it.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "task_id": {
+            "type": "string",
+            "description": "Shared task id."
+          }
+        },
+        "required": [
+          "task_id"
+        ]
+      }
+    },
+    {
+      "name": "team_task_list",
+      "description": "List shared tasks, including readiness, owner, revision, blockers, and write-scope warnings.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "description": "Optional exact status filter.",
+            "enum": [
+              "pending",
+              "in_progress",
+              "completed"
+            ]
+          },
+          "owner": {
+            "type": "string",
+            "description": "Optional member target from spawn_teammate or list_agents, matching ownerName; use unowned for tasks without an owner."
+          },
+          "ready": {
+            "type": "boolean",
+            "description": "Optional readiness filter."
+          },
+          "cursor": {
+            "type": "integer",
+            "description": "Zero-based result offset. Defaults to 0."
+          },
+          "limit": {
+            "type": "integer",
+            "description": "Number of rows, 1 through 100. Defaults to 50."
+          }
+        }
+      }
+    },
+    {
+      "name": "team_task_update",
+      "description": "Compare-and-set a shared task action using the latest revision from team_task_get or team_task_list.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "task_id": {
+            "type": "string",
+            "description": "Shared task id."
+          },
+          "expected_revision": {
+            "type": "integer",
+            "description": "Current task revision used as the CAS precondition."
+          },
+          "action": {
+            "type": "string",
+            "description": "Task transition to apply.",
+            "enum": [
+              "claim",
+              "release",
+              "edit",
+              "set_dependencies",
+              "complete",
+              "reopen",
+              "reassign",
+              "delete"
+            ]
+          },
+          "subject": {
+            "type": "string",
+            "description": "Replacement title for edit."
+          },
+          "description": {
+            "type": "string",
+            "description": "Replacement details for edit."
+          },
+          "blocked_by": {
+            "type": "array",
+            "description": "Complete blocker list for set_dependencies.",
+            "items": {
+              "type": "string"
+            }
+          },
+          "write_scopes": {
+            "type": "array",
+            "description": "Replacement advisory write scopes for edit.",
+            "items": {
+              "type": "string"
+            }
+          },
+          "owner": {
+            "type": "string",
+            "description": "Member target from spawn_teammate or list_agents for Lead-only reassign; omit to unassign."
+          }
+        },
+        "required": [
+          "task_id",
+          "expected_revision",
+          "action"
+        ]
+      }
+    },
+    {
+      "name": "wait_agent",
+      "description": "Wait for the next teammate status, message, or shared-task change after this call starts. This never wakes inactive members and returns noProgress immediately when no other member is running or provisioning. Re-list after wakeup or timeout instead of polling.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "timeout_ms": {
+            "type": "integer",
+            "description": "Wait duration in milliseconds, from 10000 through 3600000. Defaults to 30000."
+          }
+        }
+      }
+    },
+    {
+      "name": "working_directory",
+      "description": "Read the current working directory, or change it with cd. Relative paths use the current directory. Existing shells and running processes keep their own directories.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "cd": {
+            "type": "string",
+            "description": "Existing directory to enter. Omit to read the current directory."
+          }
+        }
+      }
+    }
+  ]
+}

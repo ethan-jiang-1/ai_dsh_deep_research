@@ -2,16 +2,28 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { captureReadyOf, compareReplayRequests, compareReplaySettlements, unjudgedInjectionKinds, unexpectedInjectionKinds, sentinelInAssistantText, turnCompleted } from '../../../checks/lib/shared/replay-request.mjs';
+import { fileURLToPath } from 'node:url';
+import { captureReadyOf, compareLoopSpine, compareReplayRequests, compareReplaySettlements, loopSpine, unjudgedInjectionKinds, unexpectedInjectionKinds, sentinelInAssistantText, turnCompleted } from '../../../checks/lib/shared/replay-request.mjs';
+import { restoreEvents } from '../../../checks/lib/shared/replay-pins.mjs';
+import { positionRoots, projectText } from '../../../checks/lib/shared/replay-project.mjs';
+import { loadReplayScene } from '../../../checks/lib/harness/replay-scene.mjs';
 
 // 录制面 = 场景声明里的 cases（research-face 只录研究角色；方法编辑不是研究面，不应
 // 因为盘上多一个 preset 就要求一份不存在的 research-face 录制）。
+const SCENE_DIR = fileURLToPath(new URL('../../../snapshots/replay/research-face/', import.meta.url));
 const MANIFEST = JSON.parse(readFileSync(new URL('../../../snapshots/replay/research-face/snapshot.json', import.meta.url), 'utf8'));
 const roles = MANIFEST.cases.map((item) => item.preset);
+// fixture 的请求面已 pin（`{{tools}}`/`{{system}}` + 侧车，形态 = shared/replay-pins）：本文件比的是
+// **还原后**的事件——pin 是存储形状，比对面一个字节都没少（反证：删/改侧车 → 下方用例与
+// replay-pins.spec 的反篡改用例同红）。
+const SCENE_CASES = new Map(loadReplayScene(SCENE_DIR, roles).cases.map((item) => [item.id, item]));
 
-const fixture = (role = 'lead') => readFileSync(new URL(
-  `../../../snapshots/replay/research-face/${role === 'lead' ? '' : `${role}/`}session.v4.jsonl`, import.meta.url,
-), 'utf8').split('\n').filter(Boolean).map((line) => JSON.parse(line));
+const fixture = (role = 'lead') => {
+  const sceneCase = SCENE_CASES.get(role);
+  assert.ok(sceneCase !== undefined, `${role}: 场景声明缺 case（loadReplayScene 已过，仍缺 = 声明与盘面打架）`);
+  const events = readFileSync(sceneCase.fixture, 'utf8').split('\n').filter(Boolean).map((line) => JSON.parse(line));
+  return restoreEvents(events, sceneCase.pins);
+};
 const IDS = ['persona', 'headers', 'skill-catalog', 'runtime-context', 'time-context'];
 const messageOf = (event) => event.type === 'system/message' ? event.data.message : event.data;
 const byKind = (events, kind) => events.find((event) => (
@@ -78,30 +90,41 @@ test('injection attribution uses source kind rather than a reminder-looking body
   assert.equal(verdict(expected, actual, 'skill-catalog').ok, false);
 });
 
-test('runtime workspace identity can vary while its exact sandbox and approval rules remain visible', () => {
+// ── 位置身份：2026-11-30 起由 shared/replay-project 在**写入侧**换成带类型令牌，比对侧恒等 ──
+// 两条旧用例钉的是「比对时用句式正则擦路径」，随机制退役改写：现在把投影态 fixture 的令牌「具体化」成
+// 另一台机器（CI runner / 异 clone）的真实根，再用**该侧**根表投影回来——位置差异被吸收则绿；
+// 句式 / 行在场 / 策略模式仍是契约，改了必红。
+const ROOTS_RECORD = positionRoots({ cwd: '/Users/alice/repo/research-workspace', dshHome: '/Users/alice/repo/runtime/harness-home', repoRoot: '/Users/alice/repo', guiPort: 3105 });
+const ROOTS_CI = positionRoots({ cwd: '/home/runner/work/ai_dsh_deep_research/ai_dsh_deep_research/research-workspace', dshHome: '/tmp/snapshot-home-7f3a', repoRoot: '/home/runner/work/ai_dsh_deep_research/ai_dsh_deep_research', guiPort: 41234 });
+// 令牌 → 某侧真实根（模拟该侧的原始持久化日志）。令牌互不为子串，顺序无关。
+const concretize = (text, roots) => {
+  const byToken = new Map(roots.map(([source, token]) => [token, source]));
+  return text.split('{{dsh-home}}').join(byToken.get('{{dsh-home}}'))
+    .split('{{repo-root}}').join(byToken.get('{{repo-root}}'))
+    .split('{{cwd}}').join(byToken.get('{{cwd}}'))
+    .split('{{gui-port}}').join(String(byToken.get('127.0.0.1:{{gui-port}}')).replace('127.0.0.1:', ''));
+};
+const runtimeText = (events) => byKind(events, 'runtime-context').data.content[0].text;
+
+test('workspace identity（cwd / 策略句工作区根）随 clone 位置变：两侧各自投影后相等；改句式 / 改策略模式仍红', () => {
   const expected = fixture();
+  const projected = runtimeText(expected);
+  assert.match(projected, /^Current working directory: "\{\{cwd\}\}"\.$/m);
+  assert.match(projected, /^Current DSH file policy: workspace-write\..*session workspace: "\{\{cwd\}\}"\./m);
+  // 往返：录制侧具体化 → 用录制侧根表投影 = 原文；CI 侧具体化 → 用 CI 根表投影 = 原文。
+  assert.equal(projectText(concretize(projected, ROOTS_RECORD), ROOTS_RECORD), projected);
+  assert.equal(projectText(concretize(projected, ROOTS_CI), ROOTS_CI), projected);
   const actual = structuredClone(expected);
-  const context = byKind(actual, 'runtime-context').data;
-  // 取参必须**限定在策略句内**（0.2.1 起 runtime-context 另有 `Current working directory:` 行
-  // 也嵌同一个路径——裸 replace 会先命中那一行，等于测错了槽：2026-10-19 换 pin 实红）。
-  const policyLine = /^Current DSH file policy: workspace-write\..*$/m.exec(context.content[0].text)?.[0];
-  assert.ok(policyLine, 'the recorded sandbox policy sentence is present');
-  const workspacePath = /session workspace: ("(?:[^"\\]|\\.)*")\./.exec(policyLine)?.[1];
-  assert.ok(workspacePath, 'the recorded sandbox policy embeds a workspace identity');
-  context.content[0].text = context.content[0].text.replace(policyLine, policyLine.replace(workspacePath, '"/tmp/replay space/workspace"'));
+  byKind(actual, 'runtime-context').data.content[0].text = projectText(concretize(projected, ROOTS_CI), ROOTS_CI);
   assert.equal(verdict(expected, actual, 'runtime-context').ok, true);
-  // 工作目录行的**值**与策略句同一身份（clone 位置），同样归一（2026-11-17：A/B 进 CI 后
-  // 录制/回放异机——旧「不归一」决定与 snapshots/README §CI 车道冲突，runner cwd 恒异）；
-  // 句式与该行在场仍是契约：改前缀或删行必须红（见下方反例与 119 行测试）。
-  context.content[0].text = (byKind(expected, 'runtime-context').data.content[0].text)
-    .replace(/^(Current working directory: )".+"(\.)$/m, '$1"/home/runner/work/ai_dsh_deep_research/ai_dsh_deep_research/research-workspace"$2');
-  assert.equal(verdict(expected, actual, 'runtime-context').ok, true);
-  // 非路径改动（换行文）仍红。
-  context.content[0].text = (byKind(expected, 'runtime-context').data.content[0].text)
-    .replace(/^Current working directory: /m, 'Current working dir: ');
+  // 用**错**根表投影（录制侧具体化却用 CI 根表）→ 位置根残留 → 红（根表与录制身份不符不许静默过）。
+  byKind(actual, 'runtime-context').data.content[0].text = projectText(concretize(projected, ROOTS_RECORD), ROOTS_CI);
+  assert.equal(verdict(expected, actual, 'runtime-context').ok, false);
+  // 非路径改动（换句式）仍红。
+  byKind(actual, 'runtime-context').data.content[0].text = projected.replace(/^Current working directory: /m, 'Current working dir: ');
   assert.equal(verdict(expected, actual, 'runtime-context').ok, false);
   // 策略模式本身是契约内容，不可归一。
-  context.content[0].text = byKind(expected, 'runtime-context').data.content[0].text.replace('workspace-write', 'danger-full-access');
+  byKind(actual, 'runtime-context').data.content[0].text = projected.replace('workspace-write', 'danger-full-access');
   assert.equal(verdict(expected, actual, 'runtime-context').ok, false);
 });
 
@@ -122,24 +145,23 @@ test('persona carries no boot-generated identity and is compared verbatim', () =
   assert.equal(verdict(expected, actual, 'persona').ok, false);
 });
 
-test('runtime-context normalizes only boot-generated GUI port, harness checkout, workspace root and cwd', () => {
+test('boot 身份（GUI 端口 / harness checkout / profile 安装根）异机异端口：各自投影后相等；改前缀 / 删行仍红', () => {
   const expected = fixture();
+  const projected = runtimeText(expected);
+  assert.match(projected, /^Current DeepSeek Harness Web GUI URL: "http:\/\/127\.0\.0\.1:\{\{gui-port\}\}"\.$/m);
+  assert.match(projected, /^Current DeepSeek Harness implementation checkout: "\{\{repo-root\}\}\/vendor\/dsh\/"\.$/m);
+  // CI 侧：temp home 不在仓根下（{{dsh-home}} 必须是独立令牌，不能被 {{repo-root}} 前缀吞掉）。
+  const ciText = concretize(projected, ROOTS_CI);
+  assert.ok(ciText.includes('/tmp/snapshot-home-7f3a/profiles/deep-research/node_modules/dsh-deep-research-pack/'));
+  assert.ok(ciText.includes('127.0.0.1:41234'));
   const actual = structuredClone(expected);
-  const context = byKind(actual, 'runtime-context').data;
-  const original = context.content[0].text;
-  assert.match(original, /^Current DeepSeek Harness Web GUI URL: "http:\/\/127\.0\.0\.1:\d+"\.$/m);
-  assert.match(original, /^Current DeepSeek Harness implementation checkout: ".+"\.$/m);
-  context.content[0].text = original
-    .replace(/^(Current DeepSeek Harness Web GUI URL: "http:\/\/127\.0\.0\.1:)\d+("\.)$/m, '$13999$2')
-    .replace(/^(Current DeepSeek Harness implementation checkout: )".+"\.$/m, '$1"/tmp/dsh.checkout/vendor/dsh/".')
-    .replace(/^(Current working directory: )".+"\.$/m, '$1"/home/runner/work/repo/research-workspace".');
-  assert.notEqual(context.content[0].text, original, 'all boot identities must actually change');
+  byKind(actual, 'runtime-context').data.content[0].text = projectText(ciText, ROOTS_CI);
   assert.equal(verdict(expected, actual, 'runtime-context').ok, true);
-  // 端口之外的正文改动仍须红（归一化只碰这些位置身份槽，不吞别的差异）。
-  context.content[0].text = original.replace(/^Current working directory: /m, 'Current working dir: ');
-  assert.equal(verdict(expected, actual, 'runtime-context').ok, original === context.content[0].text);
+  // 改句式前缀仍红（归一只碰位置身份槽，不吞别的差异）。
+  byKind(actual, 'runtime-context').data.content[0].text = projected.replace(/^Current working directory: /m, 'Current working dir: ');
+  assert.equal(verdict(expected, actual, 'runtime-context').ok, false);
   // 删掉 cwd 行也是红（该行在场本身是契约）。
-  context.content[0].text = original.replace(/^Current working directory: ".+"\.\n/m, '');
+  byKind(actual, 'runtime-context').data.content[0].text = projected.replace(/^Current working directory: ".+"\.\n/m, '');
   assert.equal(verdict(expected, actual, 'runtime-context').ok, false);
 });
 
@@ -372,18 +394,22 @@ test('BUG-091 / BUG-106 当前回合：历史 completed/哨兵不夺权，末回
 })
 
 // 2026-11-13 W1-2：快照 A/B 进 CI 时，录制在 dev home、回放在 temp home；runtime-context 里
-// 的 profile 安装根是**位置身份**，不是模型可见语义。只归一前缀，包内 content 后缀仍逐字比。
+// 的 profile 安装根是**位置身份**，不是模型可见语义。2026-11-30 起由写入侧 `{{dsh-home}}` 令牌承担
+// （CI temp home 不在仓根下，故必须是独立令牌而非 {{repo-root}} 前缀），包内 content 后缀仍逐字比。
 test('runtime-context：profile 安装根随 DSH_HOME 归一；包内路径后缀仍逐字比较', () => {
-  const msg = (root, file) => ({
+  const msg = (text) => ({
     type: 'user/message',
     data: {
       source: { kind: 'runtime-context' },
-      content: [{ type: 'text', text: `... ${root}/profiles/deep-research/node_modules/dsh-deep-research-pack/content/${file} ...` }],
+      content: [{ type: 'text', text }],
     },
   })
-  const a = msg('/Users/me/runtime/harness-home', 'manual.md')
-  const b = msg('/home/ci/ci-home', 'manual.md')
-  const c = msg('/home/ci/ci-home', 'other.md')
+  const devHome = positionRoots({ dshHome: '/Users/me/runtime/harness-home' })
+  const ciHome = positionRoots({ dshHome: '/home/ci/ci-home' })
+  const a = msg(projectText('... /Users/me/runtime/harness-home/profiles/deep-research/node_modules/dsh-deep-research-pack/content/manual.md ...', devHome))
+  const b = msg(projectText('... /home/ci/ci-home/profiles/deep-research/node_modules/dsh-deep-research-pack/content/manual.md ...', ciHome))
+  const c = msg(projectText('... /home/ci/ci-home/profiles/deep-research/node_modules/dsh-deep-research-pack/content/other.md ...', ciHome))
+  assert.ok(a.data.content[0].text.includes('{{dsh-home}}/profiles/deep-research/node_modules/dsh-deep-research-pack/content/manual.md'))
   assert.equal(compareReplayRequests([a], [b]).find((item) => item.id === 'runtime-context').ok, true)
   assert.equal(compareReplayRequests([a], [c]).find((item) => item.id === 'runtime-context').ok, false)
 })
@@ -424,3 +450,36 @@ test('回放结算计数：录制多少次模型结算，回放就必须消费�
   // 零结算的夹具（纯文本回合也有 1 次结算；真 0 = 没有模型调用）→ 相等即绿
   assert.equal(compareReplaySettlements([], []).ok, true)
 })
+
+// ── 回环脊柱（A·spine，2026-11-30 vendor「输入即输出」的结构半边）──
+// 反证留证 2026-11-30（首次落地实跑）：对 scout 真实 fixture 剔掉一个 tool/call → 红并点名「期望 tool/call web_fetch …」；
+// turn/end 换 reason → 红；title/delivery 差异（回放 patch 禁 title LLM 的实录差异）→ 绿。
+test('loopSpine：类型序 + tool/call name+callId + turn/end reason；掉事件 / 换 reason / 换 callId 红；patch 静音类不咬', () => {
+  const expected = fixture('scout');
+  const spineOf = loopSpine(expected);
+  assert.ok(spineOf.some((s) => s.startsWith('tool/call web_fetch ')), 'scout 录制含 web_fetch 调用');
+  assert.ok(!spineOf.some((s) => s.startsWith('session/title') || s.startsWith('session-log-deepseek')), '静音类不在脊柱里');
+  assert.equal(compareLoopSpine(expected, structuredClone(expected)).ok, true);
+  // 回放 patch 禁 title LLM：live 少 title-llm-request / 一次 title / 一次 delivery-accepted——不咬。
+  const live = structuredClone(expected).filter((e, i) => !(e.type === 'session/title' && i > 10) && e.type !== 'session/title-llm-request');
+  assert.equal(compareLoopSpine(expected, live).ok, true);
+  // 掉一个 tool/call → 红并点名。
+  const dropped = structuredClone(expected).filter((e) => !(e.type === 'tool/call' && e.data?.name === 'web_fetch'));
+  const v = compareLoopSpine(expected, dropped);
+  assert.equal(v.ok, false);
+  assert.match(v.detail, /期望 "tool\/call web_fetch /);
+  // 换 callId → 红（C 层按录制 callId 锚定，callId 漂移必须可见）。
+  const reId = structuredClone(expected); reId.find((e) => e.type === 'tool/call').data.callId = 'call_XX_other';
+  assert.equal(compareLoopSpine(expected, reId).ok, false);
+  // turn/end 变 reason → 红。
+  const aborted = structuredClone(expected); aborted.find((e) => e.type === 'turn/end').data.reason.kind = 'aborted';
+  assert.equal(compareLoopSpine(expected, aborted).ok, false);
+  // 多出一次用户注入 → 红。
+  const injected = [...structuredClone(expected), { type: 'user/message', data: { source: { kind: 'runtime-context' }, content: [] } }];
+  assert.equal(compareLoopSpine(expected, injected).ok, false);
+  // 五角色真实 fixture 自身 → 绿（防空语料：脊柱非空）。
+  for (const role of roles) {
+    const spine = loopSpine(fixture(role));
+    assert.ok(spine.length > 0 && spine.at(-1) === 'turn/end completed', `${role}: 脊柱以 turn/end completed 收尾`);
+  }
+});

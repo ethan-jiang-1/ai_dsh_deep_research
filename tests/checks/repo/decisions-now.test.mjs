@@ -11,7 +11,9 @@ import { posix } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
-const BYTE_CEILING = 16 * 1024;
+// 2026-11-30 升顶 16 → 20 KB（D63 同变更登记）：HEAD 时台账已 16349 B、余量 35 B（0.2%，远低于 ≥5% 规则），
+// 任何新 D 行必超——「上限过低是预算 bug」（docs/AGENTS.md 处置序第 3 条）。20 KB 对升顶时 16630 B 留 23% 余量。
+const BYTE_CEILING = 20 * 1024;
 const DECISION_MAX = 100;
 const REFS_MAX = 120;
 const MIN_LAST_D = 56;
@@ -249,8 +251,8 @@ test('变异 e：缺号 / 重复号 / 未转义竖线多列 / 末号不足 = 红
   assert.match(validateDecisionsLedger(ledger({ last: 40 }), FS_OK).join('\n'), /最大 D 号 40 < 56/);
 });
 
-test('变异 f：> 16KB、版本横幅、表内空行、退役行缺取代者锚点 = 红', () => {
-  assert.match(validateDecisionsLedger(`${ledger()}\n${'x'.repeat(BYTE_CEILING)}`, FS_OK).join('\n'), /超过 16384 硬顶/);
+test('变异 f：> 20KB、版本横幅、表内空行、退役行缺取代者锚点 = 红', () => {
+  assert.match(validateDecisionsLedger(`${ledger()}\n${'x'.repeat(BYTE_CEILING)}`, FS_OK).join('\n'), /超过 20480 硬顶/);
   assert.match(validateDecisionsLedger(ledger({ extra: '> **当前安装事实**：x' }), FS_OK).join('\n'), /引用块/);
   const nums = Array.from({ length: 56 }, (_, i) => i + 1).filter((n) => !RETIRED_NUMBERS.includes(n));
   const rows = nums.map((n) => GOOD_ROW(n));

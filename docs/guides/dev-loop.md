@@ -116,11 +116,15 @@
 | 纯文档 / 卫生 | 文档自身 | — | L0；改动面含 AGENTS/入口链时加跑 `entry-chain-probe`（真模型档；无凭据退化为语义版人工） | 仅持久决定理由才写 | 门禁绿 |
 | **用户直派** | 按本轮授权直接执行；如需跨步排序使用会话内 todo；仅需显式评审的持久决定才建立 RFC；交付后按 notes 规则决定是否记录决定理由 | 同对应任务型 | 同对应任务型 | 同对应任务型 | 同对应任务型 |
 
-> ① snapshot-replay B 层（模型可见文本变化的 keyless 秒级信号）：比对面 = persona 全文 + 全部
-> request/header + 四处 `user/message` 注入（工作区手册全文 / skill 目录 description / 运行时上下文 / 时钟序列）；
-> skill 正文不进组装请求，其证据 = L1 可见面 + L4-lite 行为。有意变更 → 红 = 已捕获：走重录场景
-> （真模型档，同 diff 更新 `snapshot.json` 的 source 身份）或 `--update-expected` 重写金标准 + 人审
-> ——金标准只许重写，不许放宽比对或归一化凑绿（fix fixtures, not normalizers）。
+> ① snapshot-replay（模型可见文本变化的 keyless 秒级信号）：A 通路（哨兵 + `turn/end completed`）+
+> A·spine 回环脊柱（事件类型序 + `tool/call` + `turn/end` reason 与录制逐位一致）+ 声明了 `workspaceFinal`
+> 的 A·world 终态世界树 + B 组装请求 diff（persona 全文 + 全部 request/header + 四处 `user/message` 注入：
+> 工作区手册全文 / skill 目录 description / 运行时上下文 / 时钟结构）；两侧 fixture 都是归一化不动点
+> （[D63](../decisions.md#d63)），比对零正则。skill 正文不进组装请求，其证据 = L1 可见面 + L4-lite 行为。
+> 有意变更 → 红 = 已捕获，按面分流：**persona / 工具表**（住侧车）→ `--refresh-sidecars --why <载体>`（keyless，
+> fixture 不动）；**skill 目录 / 手册 / 新工具调用**（住 fixture 正文）→ 重录场景（真模型档，同 diff 更新
+> `snapshot.json` 的 source 身份）；**渲染 / 终态世界**金标准 → `--update-expected` / `--update-workspace-expected`
+> + 人审——金标准只许重写，不许放宽比对或加归一化凑绿（fix fixtures, not normalizers）。
 
 **门禁分层（日常轻、发布重——本层是"跑什么/什么时候跑"的唯一 owner）**：
 
@@ -191,7 +195,7 @@ node --import tsx/esm checks/smoke/client-hitl.entry.mjs   # 观察面活标题�
 node --import tsx/esm checks/smoke/cdp-ask.entry.mjs    # 交互探针端到端（真模型档：一次性通道跑 --ask，断言发出 + journal 落盘；空闲态与在飞态两阶段）
 # 注：research 手工 profile 已弃用；回放/录制/团队预检统一用 deep-research（tools/channel/boot-run.sh 维护版本面），残留的 research 档不再扩用。
 
-node checks/smoke/snapshot-replay.entry.mjs --read-only --layers a,b   # keyless 回放冒烟（须先 source tools/env.sh，端口 3103）：CI job `snapshot-replay` 跑同一条 A/B；场景集由 snapshots/replay/research-face/snapshot.json 声明（研究角色集与盘上 presets/ 对账；方法编辑不属 run 生命周期）——逐场景 A 回放收尾逐字命中 + B 组装请求 diff（persona 全文 + 全部 request/header + 四处 user/message 注入（含时钟序列））；`--layers c` + 声明了 renderExpected 的场景做 C 渲染金标准比对（C 本地/里程碑）；`--scenario <id>` 单场景、`--update-expected --why <载体>` 重写金标准
+node checks/smoke/snapshot-replay.entry.mjs --read-only --layers a,b   # keyless 回放冒烟（须先 source tools/env.sh，端口 3103）：CI job `snapshot-replay` 跑同一条 A/B；场景集由 snapshots/replay/research-face/snapshot.json 声明（研究角色集与盘上 presets/ 对账；方法编辑不属 run 生命周期）——逐场景 A 通路（哨兵 + turn/end completed）+ A·spine 回环脊柱 + 声明 `workspaceFinal` 的 A·world 终态世界树 + B 组装请求 diff（persona 全文 + 全部 request/header + 四处 user/message 注入；两侧投影态逐字比，D63）；`--layers c` + 声明了 renderExpected 的场景做 C 渲染金标准比对（C 本地/里程碑）；`--scenario <id>` 单场景；三类重写都须 `--why <载体>`：`--refresh-sidecars`（persona / 工具表，keyless）、`--update-expected`（渲染）、`--update-workspace-expected`（终态世界树，独立 oracle）
 node --import tsx/esm tools/record/record-role-fixture.mjs --role <scout|analyst|critic|lead>   # 角色组装面 fixture 录制（真模型档一次性：`deep-research` profile（与回放同域，boot-run 维护版本面）+ 哨兵「探针完成」收尾 + 日志静默判定；录制品人审后入库 + 在场景声明登记 source 身份，此后 keyless 永久回放）
 node checks/run-gates/run-accept.mjs <bundle>   # 交付验收原子动作：门 A + 证据审计 + 未来日期 sanity → acceptance.md；--archive 才归档
 node tools/clean/runtime-clean.mjs [--older-than 14] [--yes]   # 运行区清理：默认 dry-run，只列白名单内过期条目；--yes 才删；黑名单/symlink/scenes/保留期 = runtime/README

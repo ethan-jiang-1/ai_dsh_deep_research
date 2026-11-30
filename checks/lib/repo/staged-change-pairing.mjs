@@ -131,26 +131,63 @@ export function stagedChangePairingProblems({ staged, read, exists, readHead }) 
   }
 
   // ② ui.expected ↔ snapshot.lastRewrite
-  for (const path of present) {
-    const match = /^(snapshots\/replay\/.+)\/ui\.expected\.md$/.exec(path)
-    if (match === null) continue
-    // 只判「重录」（M/R）。A = 新场景的首次金标准（随场景一起生成），没有 lastRewrite 语义；
-    // gates.e2e 的全量副本把所有文件标 A，也必须落在这里。
-    if (!/^[MR]/.test(statusOf.get(path) ?? '')) continue
-    const snapshotPath = `${match[1]}/snapshot.json`
+  // ②' workspace.expected/** ↔ snapshot.lastRewrite（2026-11-30，vendor workspace.final 落地）：终态世界树是
+  //    **独立 oracle**，任何变更（增 / 改 / 删）都必须与 lastRewrite 成对；A = 首份 oracle 随 case 声明落地，
+  //    同 ui.expected 的 A 例外。它住 case 目录（<scene>/<case>/workspace.expected/），snapshot.json 在最近的祖先。
+  const expectedRewriteProblems = (path, status, sceneDir) => {
+    const snapshotPath = `${sceneDir}/snapshot.json`
     if (!present.has(snapshotPath)) {
-      problems.push(`${path} 变更但 ${snapshotPath} 未暂存——金标准重录必须同 diff 写 lastRewrite（--update-expected --why <载体>）`)
-      continue
+      problems.push(`${path} 变更但 ${snapshotPath} 未暂存——期望树重写必须同 diff 写 lastRewrite（--update-workspace-expected --why <载体>）`)
+      return
     }
-    const text = read(snapshotPath)
     let parsed = null
-    try { parsed = JSON.parse(text ?? '') } catch { parsed = null }
+    try { parsed = JSON.parse(read(snapshotPath) ?? '') } catch { parsed = null }
     const why = typeof parsed?.lastRewrite?.why === 'string' ? parsed.lastRewrite.why.trim() : ''
     if (why === '') {
-      problems.push(`${snapshotPath} 缺 lastRewrite.why——金标准重录必须带 --why <载体>`)
+      problems.push(`${snapshotPath} 缺 lastRewrite.why——workspace.expected 是独立 oracle，重写必须带 --why <载体>`)
     } else if (why !== 'none' && !/^https?:/.test(why) && !exists(why)) {
       problems.push(`${snapshotPath} 的 lastRewrite.why 指向不存在的载体：${why}`)
     }
+  }
+  const deletedOrChanged = new Map()
+  for (const entry of staged) {
+    for (const path of entry.paths) {
+      if (statusOf.has(path)) continue
+      if (entry.status === 'D') deletedOrChanged.set(path, 'D')
+    }
+  }
+  for (const [path, status] of [...statusOf, ...deletedOrChanged]) {
+    // 金标准三件：ui.expected.md（渲染）/ system-prompt.expected.txt（persona）/ tool-schemas.expected.json（工具表）。
+    // 侧车由 --refresh-sidecars 回写；A = 随 pin 落地的新文件，同 ui.expected 的 A 例外。
+    const match = /^(snapshots\/replay\/.+)\/(?:ui\.expected\.md|system-prompt\.expected\.txt|tool-schemas\.expected\.json)$/.exec(path)
+    if (match !== null) {
+      // 只判「重录」（M/R）。A = 新场景的首次金标准（随场景一起生成），没有 lastRewrite 语义；
+      // gates.e2e 的全量副本把所有文件标 A，也必须落在这里。
+      if (!/^[MR]/.test(status)) continue
+      const snapshotPath = `${match[1]}/snapshot.json`
+      if (!present.has(snapshotPath)) {
+        problems.push(`${path} 变更但 ${snapshotPath} 未暂存——金标准重录必须同 diff 写 lastRewrite（--update-expected --why <载体>）`)
+        continue
+      }
+      const text = read(snapshotPath)
+      let parsed = null
+      try { parsed = JSON.parse(text ?? '') } catch { parsed = null }
+      const why = typeof parsed?.lastRewrite?.why === 'string' ? parsed.lastRewrite.why.trim() : ''
+      if (why === '') {
+        problems.push(`${snapshotPath} 缺 lastRewrite.why——金标准重录必须带 --why <载体>`)
+      } else if (why !== 'none' && !/^https?:/.test(why) && !exists(why)) {
+        problems.push(`${snapshotPath} 的 lastRewrite.why 指向不存在的载体：${why}`)
+      }
+      continue
+    }
+    const ws = /^(snapshots\/replay\/.+)\/workspace\.expected(?:\/|$)/.exec(path)
+    if (ws === null || status === 'A') continue
+    // 向上找最近的 snapshot.json（期望树住 case 目录，声明住场景根）。
+    let sceneDir = ws[1]
+    while (sceneDir.startsWith('snapshots/replay') && !exists(`${sceneDir}/snapshot.json`)) {
+      sceneDir = sceneDir.slice(0, sceneDir.lastIndexOf('/'))
+    }
+    expectedRewriteProblems(path, status, sceneDir)
   }
   return problems
 }

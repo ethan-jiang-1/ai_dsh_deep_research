@@ -14,6 +14,7 @@ const CAP = 550
 const EXCEPTIONS = {
   'checks/lib/harness/gates-cases.mjs': '门禁注入案例表（数据表，不是控制流）',
   'tools/channel/run-driver.mjs': '驱动壳：up/probe/url 三条子命令 + 漂移门 + 在飞守卫 + 停/重建/重启序列都在一处收敛（分片会让 spawn 面与退出码语义分散；拆分候选见 Note 的"输掉的方案"）',
+  'checks/smoke/snapshot-replay.entry.mjs': '回放冒烟唯一执行入口：A/B/C 三层 + pin 还原前置 + 场景世界树终态比对。拆成 A/C 壳会让"场景声明→三层判据→退出码"的 verdict 契约分裂（拆出去的部分仍要共享 run lock/端口/录制品路径）；超限债务登记于此，拆分候选 = 把 C 渲染层外移成 support 件',
 }
 
 const walk = (dir) => readdirSync(dir).flatMap((name) => {

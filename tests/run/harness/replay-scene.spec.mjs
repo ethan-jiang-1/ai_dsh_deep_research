@@ -187,6 +187,48 @@ test('rejects symlink files, symlink parent directories and a symlink manifest',
   assert.throws(() => loadReplayScene(dir, ROLES), /symlink/i);
 });
 
+// case.pins（请求面 pin 侧车，形态 = shared/replay-pins）：声明是"有这个面"的唯一入口，故
+// 声明本身的形状与落点必须先在加载期红——否则侧车缺失/越界会退化成回放期的比对异常，
+// 或者更糟：声明在、文件在、内容却是上一代（由 replay-pins.spec 的同代用例接住）。
+test('case.pins：声明的侧车必须是场景内普通文件；形状/键/越界/尾换行 fail-loud', (t) => {
+  const { dir, manifest, save } = scene(t)
+  const original = structuredClone(manifest.cases)
+  writeFileSync(join(dir, 'tool-schemas.expected.json'), `${JSON.stringify({ initial: [{ name: 'read' }] }, null, 2)}\n`)
+  writeFileSync(join(dir, 'system-prompt.expected.txt'), 'persona line\n')
+  writeFileSync(join(dir, 'empty-tools.json'), '[]\n')
+  writeFileSync(join(dir, 'empty-catalog.json'), '{"initial": []}\n')
+  writeFileSync(join(dir, 'no-eol.md'), 'persona without newline')
+  symlinkSync(join(dir, 'system-prompt.expected.txt'), join(dir, 'linked-pin.md'))
+
+  manifest.cases = structuredClone(original)
+  // scene() 的 manifest 是字面量对象（TS 认得它的形状），新字段只在 consumer 侧出现 →
+  // 这里用局部 any 逃逸，不为一条测试把共享 harness 的类型放宽。
+  const firstCase = /** @type {any} */ (manifest.cases[0])
+  firstCase.pins = { system: 'system-prompt.expected.txt', tools: 'tool-schemas.expected.json' }
+  save()
+  assert.deepEqual(loadReplayScene(dir, ROLES).cases[0]?.pins, { system: 'persona line', tools: { initial: [{ name: 'read' }] } })
+
+  const mutations = [
+    (m) => { m.cases[0].pins = [] },
+    (m) => { m.cases[0].pins = {} },
+    (m) => { m.cases[0].pins = { persona: 'system-prompt.expected.txt' } },
+    (m) => { m.cases[0].pins = { system: '' } },
+    (m) => { m.cases[0].pins = { system: join(dir, 'system-prompt.expected.txt') } },
+    (m) => { m.cases[0].pins = { system: '../outside.md' } },
+    (m) => { m.cases[0].pins = { system: 'missing.md' } },
+    (m) => { m.cases[0].pins = { tools: 'empty-tools.json' } },
+    (m) => { m.cases[0].pins = { tools: 'empty-catalog.json' } },
+    (m) => { m.cases[0].pins = { system: 'no-eol.md' } },
+    (m) => { m.cases[0].pins = { system: 'linked-pin.md' } },
+  ]
+  for (const mutate of mutations) {
+    manifest.cases = structuredClone(original)
+    mutate(manifest)
+    save()
+    assert.throws(() => loadReplayScene(dir, ROLES), /pins|path|exist|symlink|newline|nonempty|name/i)
+  }
+})
+
 test('limits workspace to a repository relative directory', (t) => {
   const { dir, manifest, save } = scene(t);
   for (const workspace of [ROOT, '../outside', 'nested/../../outside', '.', 'C:\\outside', '..\\outside', 'checks/lib/shared/roles.mjs', 'missing-workspace']) {

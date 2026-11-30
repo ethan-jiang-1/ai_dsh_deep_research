@@ -1,4 +1,5 @@
 // 场景声明消费者：roster / 版本 / 来源形状 / 路径校验（缺件、串角色、垃圾锚点 fail-loud）
+// + 请求面 pin 侧车加载（case.pins，形态 = shared/replay-pins）
 // + 场景集发现（snapshots/replay/*/snapshot.json 全集）。消费 = snapshot-replay.entry；
 // 场景声明 = 各场景集目录的 snapshot.json（字段表 = snapshots/README）。
 // Replay manifest consumer: A replay is mandatory; the five declared judges plus time-context
@@ -6,9 +7,14 @@
 import { existsSync, readFileSync, readdirSync, lstatSync, realpathSync } from 'node:fs';
 import { resolve, join, dirname, isAbsolute, relative, win32 } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { parseSystemPin, parseToolsPin } from '../shared/replay-pins.mjs';
+import { WORKSPACE_EXPECTED_DIR, WORKSPACE_SEED_DIR } from './replay-workspace.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../../..');
 const JUDGES = ['persona', 'headers', 'agent-instructions', 'skill-catalog', 'runtime-context'];
+// case.pins 的两个合法键（形态 = shared/replay-pins；声明是"有这个面"的唯一入口，不按文件名猜）。
+// 日志里带令牌却没声明 → 还原侧 fail-loud；声明了却没人用 → 同样红——两侧都不许"少比一块还能绿"。
+const PIN_KEYS = ['system', 'tools'];
 
 /**
  * 场景集发现：replay 根下含 snapshot.json 的直接子目录（场景集边界 =
@@ -118,6 +124,29 @@ export function loadReplayScene(sceneDir, roles, { only } = {}) {
   if (!manifest.cases.some((item) => item?.renderExpected !== undefined)) {
     fail('cases must include at least one renderExpected golden file')
   }
+  // 请求面 pin（`{{tools}}`/`{{system}}` + 可读 sidecar，形态 = shared/replay-pins）：声明是唯一入口。
+  // 缺声明却在日志里带令牌 → 还原侧 fail-loud；声明了却没人用 → 同样 fail-loud（"少比一块还能绿"
+  // 是假绿的来源）。这里只校验声明的形状与落点（越界/ symlink / 缺件在加载期就红）。
+  const pinsOf = (base, item) => {
+    if (item.pins === undefined) return null;
+    if (item.pins === null || typeof item.pins !== 'object' || Array.isArray(item.pins)) fail(`case ${item.id} pins must be an object naming ${PIN_KEYS.join(' and/or ')}`);
+    const keys = Object.keys(item.pins);
+    const unknown = keys.filter((key) => !PIN_KEYS.includes(key));
+    if (unknown.length > 0) fail(`case ${item.id} pins has unknown key(s) ${unknown.join(', ')}; allowed: ${PIN_KEYS.join(', ')}`);
+    if (keys.length === 0) fail(`case ${item.id} pins must name at least one of ${PIN_KEYS.join(', ')}`);
+    /** @type {{system: string|null, tools: Record<string, Array<object>>}} */
+    const pins = { system: null, tools: {} };
+    for (const key of keys) {
+      const declared = item.pins[key];
+      if (typeof declared !== 'string' || declared.trim() === '') fail(`case ${item.id} pins.${key} must be a nonempty relative path`);
+      const target = scenePath(base, declared, `case ${item.id} pins.${key}`);
+      let body;
+      try { body = readFileSync(target, 'utf8') } catch (error) { fail(`case ${item.id} pins.${key}: cannot read (${error.code})`); }
+      if (key === 'system') pins.system = parseSystemPin(body, `case ${item.id} pins.system`);
+      else pins.tools = parseToolsPin(body, `case ${item.id} pins.tools`);
+    }
+    return pins;
+  };
   const cases = manifest.cases.map((item) => {
     if (item.preset !== item.id) fail(`case ${item.id} preset must match its role`);
     text(item.fixture, `case ${item.id} fixture`);
@@ -130,10 +159,22 @@ export function loadReplayScene(sceneDir, roles, { only } = {}) {
     if (item.judges !== undefined && (!Array.isArray(item.judges) || item.judges.length !== JUDGES.length || new Set(item.judges).size !== JUDGES.length || item.judges.some((judge) => !JUDGES.includes(judge)))) {
       fail(`case ${item.id} judges must include exactly ${JUDGES.join(', ')}`);
     }
+    // workspaceFinal（vendor `workspace.final`）：声明即声称"本 case 的验收含工作区终态"。这里只校形状；
+    // 期望树 <caseDir>/workspace.expected 的在场与合法性由 replay-workspace.readExpectedTree 在比对期 fail-loud
+    // （首份 oracle 由显式 --update-workspace-expected 生成，不在加载期卡死生成路径）。种子 <caseDir>/workspace/ 可选。
+    if (item.workspaceFinal !== undefined && item.workspaceFinal !== true) fail(`case ${item.id} workspaceFinal must be true when present`);
+    const fixtureDir = dirname(scenePath(dir, item.fixture, `case ${item.id} fixture`));
+    const fixtureRel = relative(dir, fixtureDir);
+    const workspaceFinal = item.workspaceFinal === true ? {
+      expectedDir: join(fixtureDir, WORKSPACE_EXPECTED_DIR),
+      seedDir: existsSync(join(fixtureDir, WORKSPACE_SEED_DIR)) ? scenePath(dir, join(fixtureRel, WORKSPACE_SEED_DIR), `case ${item.id} workspace seed`, true) : null,
+    } : null;
     return {
       ...item, fixture: scenePath(dir, item.fixture, `case ${item.id} fixture`),
       renderExpected: item.renderExpected === undefined ? null : scenePath(dir, item.renderExpected, `case ${item.id} renderExpected`),
+      pins: pinsOf(dir, item),
       judges: [...JUDGES],
+      workspaceFinal,
     };
   });
   if (new Set(cases.map((item) => item.fixture)).size !== cases.length) fail('duplicate fixture paths cannot stand in for distinct role recordings');

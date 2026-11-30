@@ -6,8 +6,8 @@
   "sessionFormat": 4,
   "mcp": false,
   "lastRewrite": {
-    "why": "notes/implemented/2026-11-30-health-check-12d-remediation-0.3.9.md",
-    "at": "2026-11-30T00:11:00Z"
+    "why": "notes/implemented/2026-11-30-snapshots-vendor-alignment.md",
+    "at": "2026-11-30T03:54:09.774Z"
   },
   "roleFace": [
     "lead",
@@ -21,6 +21,10 @@
       "id": "lead",
       "preset": "lead",
       "fixture": "session.v4.jsonl",
+      "pins": {
+        "system": "system-prompt.expected.txt",
+        "tools": "tool-schemas.expected.json"
+      },
       "source": {
         "codeAnchor": "2822334154e5a8d68fe48ccab27c003ef063bcbb",
         "vendor": "b830ec950faba0a46dda564be3e2d854afed94f1",
@@ -34,7 +38,12 @@
       "id": "scout",
       "preset": "scout",
       "fixture": "scout/session.v4.jsonl",
+      "pins": {
+        "system": "scout/system-prompt.expected.txt",
+        "tools": "scout/tool-schemas.expected.json"
+      },
       "renderExpected": "ui.expected.md",
+      "workspaceFinal": true,
       "source": {
         "codeAnchor": "2822334154e5a8d68fe48ccab27c003ef063bcbb",
         "vendor": "b830ec950faba0a46dda564be3e2d854afed94f1",
@@ -48,6 +57,10 @@
       "id": "analyst",
       "preset": "analyst",
       "fixture": "analyst/session.v4.jsonl",
+      "pins": {
+        "system": "analyst/system-prompt.expected.txt",
+        "tools": "analyst/tool-schemas.expected.json"
+      },
       "source": {
         "codeAnchor": "2822334154e5a8d68fe48ccab27c003ef063bcbb",
         "vendor": "b830ec950faba0a46dda564be3e2d854afed94f1",
@@ -61,6 +74,10 @@
       "id": "critic",
       "preset": "critic",
       "fixture": "critic/session.v4.jsonl",
+      "pins": {
+        "system": "critic/system-prompt.expected.txt",
+        "tools": "critic/tool-schemas.expected.json"
+      },
       "source": {
         "codeAnchor": "2822334154e5a8d68fe48ccab27c003ef063bcbb",
         "vendor": "b830ec950faba0a46dda564be3e2d854afed94f1",
@@ -74,6 +91,10 @@
       "id": "method-editor",
       "preset": "method-editor",
       "fixture": "method-editor/session.v4.jsonl",
+      "pins": {
+        "system": "method-editor/system-prompt.expected.txt",
+        "tools": "method-editor/tool-schemas.expected.json"
+      },
       "source": {
         "codeAnchor": "2e26aa8632ee47a5f44a18159f1ce3a7b1394c9b",
         "vendor": "b830ec950faba0a46dda564be3e2d854afed94f1",

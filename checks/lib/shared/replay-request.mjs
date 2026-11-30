@@ -1,6 +1,15 @@
-// 组装请求面逐条比较（persona 全文 / 全部 request/header / 四处 user/message 注入（含时钟序列；定向归一化）。
+// 组装请求面逐条比较（persona 全文 / 全部 request/header / 四处 user/message 注入）。
 // 消费 = snapshot-replay.entry B 层；比对面与判据集正本 = snapshots/README（声明不能削减比对面凑绿）。
 // Pure comparison of durable model-visible request assembly, in event order.
+//
+// 2026-11-30 起**两侧在进入本件前都已是投影态**（shared/replay-project：fixture 由录制器/迁移器写成
+// 归一化不动点，live 日志由入口先 projectLog 再送进来）。此前 normalizeRuntime 的 5 条句式正则
+// （gui-port / harness-root / workspace-root / cwd / pack-root）因此退役：它们存在的原因正是 fixture 里
+// 带着易变值、只能在比对时擦；句式一变正则就静默失配。位置身份现在由写入侧换成**带类型的令牌**
+// （`{{cwd}}`/`{{dsh-home}}`/`{{repo-root}}`/`{{gui-port}}`，精确串替换），句式与其余正文仍逐字全等——
+// 改前缀或删行照样红（两侧令牌相同、句式不同即不等）。
+import { projectTimeContext } from './replay-project.mjs';
+
 const stableStringify = (value) => JSON.stringify(value, (_key, item) => (
   item !== null && typeof item === 'object' && !Array.isArray(item)
     ? Object.fromEntries(Object.keys(item).sort().map((key) => [key, item[key]]))
@@ -12,42 +21,15 @@ const headersOf = (events) => events.filter((event) => event?.type === 'request/
   return { config: { provider: header?.config?.provider, model: header?.config?.model }, tools: header?.tools };
 });
 
-// 0.2.1 起（换 pin 实红核对）：boot 引导身份**不再嵌进 persona 正文**。上游把两处可变值改写为
-// 指回 runtime context 的**间接引用**——persona 只剩「The runtime context names the DeepSeek
-// Harness implementation checkout…」与「…through the DeepSeek Harness Web GUI whose URL the
-// runtime context names…」两句无值句子，具体路径/端口下移到 runtime-context 三行（implementation
-// checkout / Web GUI URL / file policy workspace）。故 persona 归一化**清零**——留着旧 replace 是
-// 死规则（永不命中 = 假装在防漂移），零归一化才如实声明「persona 无可变令牌」。
+// persona / runtime-context：两侧已投影，零归一化——persona 无可变令牌（0.2.1 起 boot 身份不再嵌进
+// persona 正文），runtime-context 的位置值已是令牌。留着旧 replace = 死规则（永不命中 = 假装在防漂移）。
 // No SHA, URL, path, or date in persona/manual/schema text is normalized.
 const normalizePersona = (text) => text;
+const normalizeRuntime = (text) => text;
 
-// runtime-context 承担可变身份（逐行独立归一——只归值，句式与其余正文不动）：
-// ① 录制/回放端口必不同（录制 tools/record/record-role-fixture 默认 3105、回放 smoke 默认 3103），
-//    端口是 boot 生成物而非契约内容；② checkout 根随 clone 位置；③ 工作区根嵌在 sandbox 策略句；
-// ④ **profile 安装根**随 DSH_HOME（dev home vs CI temp home）——它指向同一份 pack 内容，
-//    是位置身份，不是模型可见语义；包名后的 content 路径后缀仍逐字比较；
-// ⑤ **会话工作目录**随 clone 位置（2026-11-17：A/B 进 CI 后录制/回放异机——runner cwd 恒异，
-//    2026-10-19 的「不归一」决定只成立于同机录制；该行的句式与在场仍逐字比较，改前缀/删行红）。
-// Policy mode, permissions, tool inventory and all other runtime text remain unchanged.
-const normalizeRuntime = (text) => text
-  .replace(/^(Current DeepSeek Harness Web GUI URL: "http:\/\/127\.0\.0\.1:)\d+("\.)$/gm,
-    '$1<replay:gui-port>$2')
-  .replace(/^(Current DeepSeek Harness implementation checkout: )"(?:[^"\\\n]|\\.)*"\.$/gm,
-    '$1"<replay:harness-root>".')
-  .replace(/^(Current DSH file policy: workspace-write\. Any available operation enforced by the DSH file sandbox may modify files under the session workspace: )"(?:[^"\\\n]|\\.)*"(\. Some platform temporary areas may also be writable\.)$/gm,
-    '$1"<replay:workspace-root>"$2')
-  .replace(/^(Current working directory: )"(?:[^"\\\n]|\\.)*"(\.)$/gm,
-    '$1"<replay:cwd>"$2')
-  .replace(/[^\s"'`]*\/profiles\/[^/\s"'`]+\/node_modules\/dsh-deep-research-pack/g,
-    '<replay:pack-root>');
-
-// time-context：载荷是墙钟（ISO 时间 / 耗时 / 浏览器时区），回放时物理上无法逐字复现——
-// 逐字比只会得到永远红。判据改为**结构**：注入发生在哪个 turn/step。其余确定性面仍逐字全等；
-// 这不是"放宽比对凑绿"（见 snapshots/README §判据面），而是把该面定义成可复现的那一半。
-const normalizeTimeContext = (text) => {
-  const m = /^Time sampled while preparing turn (\d+), step (\d+):/.exec(text);
-  return m === null ? text : `time-context:turn=${m[1]};step=${m[2]}`;
-};
+// time-context：墙钟物理上不可复现——判据 = 结构（turn/step）。单一正本 = shared/replay-project.projectTimeContext
+// （写入侧同一函数，故 fixture 里已是 `time-context:turn=N;step=M`，此处再投影是幂等空操作）。
+const normalizeTimeContext = projectTimeContext;
 
 const normalizeContent = (content, kind) => Array.isArray(content) ? content.map((part) => {
   if (part?.type !== 'text' || typeof part.text !== 'string') return part;
@@ -221,4 +203,46 @@ export function compareReplaySettlements(expectedEvents, actualEvents) {
         + '——有脚本位被别的 llm/stream 消费者偷走（title/摘要/新插件），或回放提前收场；'
         + '修法：把那个消费者在回放 patch 里 disabled，而不是放松本判据',
   }
+}
+
+// ── 回环脊柱（A·spine）：录制会话「既是输入也是输出」的结构半边（vendor corpus note：
+// "the normalized re-persisted result must equal the fixture"）。本仓回放对工具结果正文不可逐字比
+// （A 层离线：web_fetch 实得 ≠ 录制），故比**结构**：事件类型序列 + tool/call 的 name+callId + turn/end 的 reason。
+// 剔除的三类由回放 patch **刻意**改写（禁 title LLM → 少 title-llm-request / 一次 title 更新；
+// delivery-accepted 随 LLM 消费者数走）——它们是 harness 侧簿记，不是 agent loop 的行为。
+// 抓什么：掉了 tool/call 或 tool/result、step/end 缺席、turn/end 变成非 completed、多出一次用户注入。
+const SPINE_SILENCED = new Set(['session/title', 'session/title-llm-request', 'session-log-deepseek/delivery-accepted']);
+
+/** 事件清单 → 脊柱序列（字符串化便于逐位 diff）。 */
+export function loopSpine(events) {
+  return (Array.isArray(events) ? events : [])
+    .filter((event) => event?.type !== 'session' && !SPINE_SILENCED.has(event?.type))
+    .map((event) => {
+      if (event.type === 'tool/call') return `tool/call ${event.data?.name ?? '?'} ${event.data?.callId ?? '?'}`;
+      if (event.type === 'turn/end') return `turn/end ${event.data?.reason?.kind ?? '?'}`;
+      return event.type ?? '?';
+    });
+}
+
+/**
+ * 回环脊柱逐位比对。首个差异点名位置与两侧（掉事件 / 乱序 / 换 reason 都红）。
+ * @param {Array<object>} expectedEvents
+ * @param {Array<object>} actualEvents
+ * @returns {{id: string, ok: boolean, detail: string}}
+ */
+export function compareLoopSpine(expectedEvents, actualEvents) {
+  const expected = loopSpine(expectedEvents);
+  const actual = loopSpine(actualEvents);
+  let at = 0;
+  while (at < Math.min(expected.length, actual.length) && expected[at] === actual[at]) at += 1;
+  const ok = expected.length === actual.length && at === expected.length;
+  return {
+    id: 'spine',
+    ok,
+    detail: ok
+      ? `spine: ${expected.length} 个回环事件逐位一致（类型序 + tool/call name+callId + turn/end reason）`
+      : `spine: 录制 ${expected.length} 个回环事件，回放 ${actual.length} 个；首个差异 @${at}：`
+        + `期望 ${JSON.stringify(expected[at] ?? '(结束)')}，实得 ${JSON.stringify(actual[at] ?? '(结束)')}`
+        + '——掉了/多了回环事件或 turn/end 变了 reason；先看 A 层停在哪，再查回放 patch 是否又多了 llm/stream 消费者',
+  };
 }

@@ -12,10 +12,10 @@ export const bannerRe = (port) => new RegExp(`http://127\\.0\\.0\\.1:${port}/\\?
  * 监听已派生的 web 子进程流直到打出启动横幅、提前退出或超时；任一路径落定即清理 timer 与流/退出监听。
  *
  * @param {{ stdout: import('node:events').EventEmitter & { setEncoding: (encoding: BufferEncoding) => unknown }, stderr: import('node:events').EventEmitter & { setEncoding: (encoding: BufferEncoding) => unknown } } & import('node:events').EventEmitter} child
- * @param {{ port: number, profile: string, timeoutMs: number, tailChars: number }} options
+ * @param {{ port: number, profile: string, timeoutMs: number, tailChars?: number }} options
  * @returns {Promise<{ token: string, output: () => string }>}
  */
-export function waitForWebBanner(child, { port, profile, timeoutMs, tailChars }) {
+export function waitForWebBanner(child, { port, profile, timeoutMs, tailChars = 600 }) {
   let output = ''
   const targetRe = bannerRe(port)
   return new Promise((resolve, reject) => {

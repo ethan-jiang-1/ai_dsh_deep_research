@@ -1,12 +1,16 @@
 #!/usr/bin/env node
 // checks/smoke/snapshot-replay.entry.mjs — keyless 场景回放冒烟（发现式：`snapshots/replay/*/snapshot.json`）。
-// 三层判据：A 回放收尾文本逐字命中（零真模型）；B 组装请求 diff（persona / request/header / 四处 user/message 注入，
-// 归一化正本 = checks/lib/shared/replay-request.mjs）；C 渲染金标准（声明 renderExpected 的场景走 Playwright）。
-// 录制：`node --import tsx/esm tools/record/record-role-fixture.mjs --role <r>`。
-// 用法：source tools/env.sh && node checks/smoke/snapshot-replay.entry.mjs [--port <free>] [--read-only] [--layers a,b,c] [--update-expected --why <载体>] [--scenario <id>] [--face <name>]
+// 四层判据：A 回放通路（哨兵 + turn/end completed）· A·spine 回环脊柱（事件类型序 + tool/call name+callId +
+// turn/end reason 与录制逐位一致）· A·world 终态世界树（声明 workspaceFinal 的 case；隔离 cwd vs workspace.expected/）
+// · B 组装请求 diff（persona / request/header / 四处 user/message 注入；两侧先经 shared/replay-project 投影再逐字比）
+// · C 渲染金标准（声明 renderExpected 的场景走 Playwright）。
+// 录制：`node --import tsx/esm tools/record/record-role-fixture.mjs --role <r>`（写盘前投影 + 写侧车）。
+// 刷新（都须 --why <载体>）：--update-expected（ui 金标准）· --update-workspace-expected（终态世界树，独立 oracle）
+//   · --refresh-sidecars（persona / 工具表侧车，keyless；fixture 不动）。
+// 用法：source tools/env.sh && node checks/smoke/snapshot-replay.entry.mjs [--port <free>] [--read-only] [--layers a,b,c] [--update-expected | --update-workspace-expected | --refresh-sidecars --why <载体>] [--scenario <id>] [--face <name>]
 import { execSync } from 'node:child_process';
 import { writeFileSync, existsSync, readFileSync, mkdtempSync, statSync } from 'node:fs';
-import { join, resolve, dirname } from 'node:path';
+import { join, resolve, dirname, basename } from 'node:path';
 import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { randomUUID } from 'node:crypto';
@@ -14,8 +18,11 @@ import { scrubbedEnv } from '../lib/shared/env.mjs'
 import { authenticate, bootWeb } from '../lib/shared/web-harness.mjs';
 import { presetRoles } from '../lib/shared/roles.mjs';
 import { loadReplayScene, discoverReplayFaces } from '../lib/harness/replay-scene.mjs';
-import { researchWorkspaceGroup } from '../lib/shared/session-log.mjs';
-import { captureReadyOf, compareReplayRequests, compareReplaySettlements, unjudgedInjectionKinds, unexpectedInjectionKinds, sentinelInAssistantText, turnCompleted } from '../lib/shared/replay-request.mjs';
+import { researchWorkspaceGroup, projectKey } from '../lib/shared/session-log.mjs';
+import { compareWorkspaceTrees, isolatedCwd, prepareIsolatedCwd, readExpectedTree, snapshotTree, writeExpectedTree } from '../lib/harness/replay-workspace.mjs';
+import { captureReadyOf, compareLoopSpine, compareReplayRequests, compareReplaySettlements, unjudgedInjectionKinds, unexpectedInjectionKinds, sentinelInAssistantText, turnCompleted } from '../lib/shared/replay-request.mjs';
+import { PIN_FILES, pinEvents, pinLog, restoreEvents, serializeEvents, serializeSystemPin, serializeToolsPin } from '../lib/shared/replay-pins.mjs';
+import { positionRoots, projectLog } from '../lib/shared/replay-project.mjs';
 import { SMOKE_LOCALE, loadChromium, launchChromium } from '../lib/harness/playwright.mjs';
 import { dismissPreviewNotice, openSessionById } from '../lib/shared/web-ui-nav.mjs';
 import { profileLayerIssues, runtimeVersionOf } from '../lib/shared/profile-health.mjs';
@@ -42,7 +49,7 @@ const FACE_ONLY = arg('face'); // --face <name> 定向单场景集（全名）�
 let snapshotMode;
 try { snapshotMode = resolveSnapshotMode({ argv: process.argv, env: process.env }); }
 catch (error) { console.error(`snapshot-replay.entry: ${error.message}`); process.exit(2); }
-const { updateExpected: UPDATE_EXPECTED, why: WHY } = snapshotMode;
+const { updateExpected: UPDATE_EXPECTED, updateWorkspaceExpected: UPDATE_WORKSPACE, refreshSidecars: REFRESH_SIDECARS, why: WHY } = snapshotMode;
 const LAYERS = (arg('layers', 'a,b,c')).split(',').map((item) => item.trim().toLowerCase()).filter(Boolean);
 if (LAYERS.length === 0 || LAYERS.some((layer) => !['a', 'b', 'c'].includes(layer))) {
   console.error('snapshot-replay.entry: --layers 只接受 a,b,c 的非空子集（CI 用 a,b 砍掉 chromium 渲染层）');
@@ -142,6 +149,16 @@ const step = (ok, label, info = '') => {
   if (!ok) failures.push(label);
 };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+// 重写理由随场景声明落盘（D52）：staged-change-pairing 门禁据此判「expected 变更有没有理由」——
+// ui.expected 与 workspace.expected 两种重写共用同一 lastRewrite 槽（同一 diff 同一理由）。
+const recordRewrite = (face) => {
+  try {
+    const sceneJson = join(REPLAY_ROOT, face, 'snapshot.json');
+    const manifest = JSON.parse(readFileSync(sceneJson, 'utf8'));
+    manifest.lastRewrite = { why: WHY, at: new Date().toISOString() };
+    writeFileSync(sceneJson, `${JSON.stringify(manifest, null, 2)}\n`);
+  } catch { /* 场景声明缺席：scene loader 已校验主文件，这里不阻塞重写 */ }
+};
 
 for (const { face, scene } of SCENES) {
   for (const sc of scene.cases) {
@@ -149,6 +166,12 @@ for (const { face, scene } of SCENES) {
   console.log(`\n── 场景 ${face}/${sc.id} ──`);
   const FIXTURE = sc.fixture;
   const fixtureLines = parseLines(readFileSync(FIXTURE, 'utf8'));
+  // 请求面 pin 还原（形态 = shared/replay-pins）：fixture 里 `{{tools}}`/`{{system}}` 只是存储形状，
+  // B 层比的是还原后的全文——比对面同等、不减。声明缺失/侧车陈旧在**开跑前** fail-loud（exit 2 =
+  // 未跑，不是断言红）：抱着半份基线跑回放只会得到一次昂贵的假绿/假红。
+  let expectedEvents;
+  try { expectedEvents = restoreEvents(fixtureLines, sc.pins); }
+  catch (error) { console.error(`snapshot-replay.entry: [${face}/${sc.id}] ${error.message}——本次未跑（exit 2）`); process.exit(2); }
   const userTexts = fixtureLines.filter((j) => j.type === 'user/message')
     .map((j) => (j.data?.content ?? []).filter((c) => c.type === 'text').map((c) => c.text).join(''))
     .filter((t) => !t.startsWith('<system-reminder>'));
@@ -164,6 +187,13 @@ for (const { face, scene } of SCENES) {
     failures.push(`[${face}/${sc.id}] fixture 折算失败（缺用户 prompt 或 assistant 文本）`);
     continue;
   }
+
+  // ── 回放 cwd：声明 workspaceFinal 的 case 跑在**隔离目录**（runtime/smoke-workspace/…，锁内确定性路径，开跑前清空；
+  //    <caseDir>/workspace/ 在场则作种子——vendor「scenario-local seed」），回合后对它做完整树快照比 workspace.expected/。
+  //    未声明的 case 仍跑活的 research-workspace（历史形态；它的世界树无法绝对比对也无法入库）。
+  //    cwd 对 B 层透明：两侧都投影成 `{{cwd}}`（shared/replay-project）。
+  const WS = sc.workspaceFinal;
+  const CWD = WS === null ? join(ROOT, 'research-workspace') : prepareIsolatedCwd(isolatedCwd({ repoRoot: ROOT, face, caseId: sc.id }), WS.seedDir);
 
   // ── 回放 patch：禁真 LLM → 插 llm-replay（接线模板 = vendor web-search-endpoint-guidance）──
   const tmp = mkdtempSync(join(tmpdir(), 'snapshot-replay-'));
@@ -240,10 +270,11 @@ for (const { face, scene } of SCENES) {
     };
 
     // 建研究会话（workspaceId 形态——手册注入与侧栏可见同正式 run；agentPreset = 场景角色）
-    const ws = await rpc('workspace/create', { request: { path: join(ROOT, 'research-workspace') } });
+    const ws = await rpc('workspace/create', { request: { path: CWD } });
     const workspaceId = ws?.workspace?.workspaceId ?? ws?.workspaceId;
     const created = await rpc('session/create', { request: { workspaceId, agentPreset: sc.id } });
     const sessionId = created?.id ?? created?.sessionId;
+    if (typeof sessionId !== 'string' || sessionId === '') throw new Error('session/create 未返回 session id（回放无法定位本次会话日志）');
 
     // 送录制的同一条 prompt（回放按 first-call 序绑定脚本）
     await rpc('session/prompt', { request: { requestId: randomUUID(), sessionId, mode: 'queue', content: [{ type: 'text', text: firstPrompt }] } });
@@ -251,7 +282,7 @@ for (const { face, scene } of SCENES) {
     // ── A 层：轮询**本场景本次创建的会话 id** 的日志（mtime ≥ BOOT_START——旧回放会话不算数）──
     // 不扫同组其他会话目录：四角色共用同一 session 组，跨目录扫描会把上一场景的日志当成本场景的
     // （实测假红：某场景比到了前一场景的 persona 与 skill catalog）。
-    const group = researchWorkspaceGroup(SESSIONS);
+    const group = WS === null ? researchWorkspaceGroup(SESSIONS) : projectKey(CWD);
     const ownLog = join(SESSIONS, group, sessionId, 'session.v4.jsonl.zstd');
     const readLog = (log) => {
       try { return execSync(`zstd -dc "${log}" 2>/dev/null`, { maxBuffer: 64 * 1024 * 1024 }).toString('utf8') }
@@ -279,27 +310,83 @@ for (const { face, scene } of SCENES) {
     step(finalOk, `[${face}/${sc.id}] A 回放通路（零真模型调用完整回放；收尾文本逐字命中；只认本次新写日志）`,
       finalOk ? '' : `回放回合未在 ${TURN_TIMEOUT_MS / 1000}s 内以 completed 走完并让收尾文本（"${SENTINEL}"）落进 assistant 消息——canned 回放未走通；${stallOf(lastLogText)}`);
 
-    // ── B 层：组装请求 diff（persona + 全序列 request/header + 四处 user/message 注入，
-    //    双侧定向归一化后逐条比对；判据由 manifest 声明、consumer 固定为全集）──
+    // ── A·spine 层：回环脊柱（vendor「录制会话既是输入也是输出」的结构半边）。live 日志在此投影**一次**
+    //    （shared/replay-project：剥包络 / 身份令牌 / 位置根 / time-context 结构），A·spine 与 B 层共用。
+    //    脊柱 = 事件类型序 + tool/call name+callId + turn/end reason；掉了 tool/call、step/end 缺席、
+    //    turn/end 变 reason、多一次注入都红。A 层哨兵只证"走完"，这里证"走得和录制一样"。
+    const liveRoots = positionRoots({ cwd: CWD, dshHome: DSH_HOME, repoRoot: ROOT, guiPort: PORT });
+    const liveLines = finalOk ? parseLines(projectLog(replayLogText ?? '', liveRoots).log) : [];
+    if (finalOk) {
+      const spine = compareLoopSpine(expectedEvents, liveLines);
+      step(spine.ok, `[${face}/${sc.id}] A·spine 回环脊柱逐位一致（类型序 + tool/call name+callId + turn/end reason）`, spine.detail);
+    }
+
+    // ── A·world 层：终态世界树（仅声明 workspaceFinal 的 case）。vendor 规则：模型散文与工具结果文本**不**证明
+    //    外部效果；比对 cwd 的完整树（文件集 + 相对路径 + 字节数）vs <caseDir>/workspace.expected/。
+    //    期望树是独立 oracle：--update-expected 不碰它；只有显式 --update-workspace-expected --why 才重写。
+    if (WS !== null && finalOk) {
+      if (UPDATE_WORKSPACE) {
+        const written = writeExpectedTree(CWD, WS.expectedDir);
+        recordRewrite(face);
+        step(true, `[${face}/${sc.id}] A·world workspace.expected 已重写（--update-workspace-expected --why ${WHY}）`,
+          written.empty ? '.empty（回放未写任何文件）——内容需人审后提交' : `${written.files} 文件——内容需人审后提交`);
+      } else {
+        let expectedTree = null;
+        try { expectedTree = readExpectedTree(WS.expectedDir); }
+        catch (error) { step(false, `[${face}/${sc.id}] A·world 期望树不可读`, `${error.message}——首份 oracle：--update-workspace-expected --why <载体> 后人审`); }
+        if (expectedTree !== null) {
+          const world = compareWorkspaceTrees(expectedTree, snapshotTree(CWD));
+          step(world.ok, `[${face}/${sc.id}] A·world 终态世界树逐项一致（文件集 + 相对路径 + 字节数 vs workspace.expected）`,
+            world.ok ? world.detail : world.detail);
+        }
+      }
+    }
+
+    // ── B 层：组装请求 diff（persona + 全序列 request/header + 四处 user/message 注入）──
+    //    两侧都是**投影态**再逐字比（shared/replay-project）：fixture 由录制器写成归一化不动点，live 日志在此
+    //    用**同一函数**投影（剥包络 / 身份令牌 / 位置根 → 带类型令牌 / time-context 结构化）。位置根表 =
+    //    本次回放的真实 cwd / DSH_HOME / 仓根 / 端口（录制/回放异机也归到同一令牌）。句式正则已退役。
     if (RUN_B && finalOk) {
-      const liveLines = parseLines(replayLogText);
-      for (const verdict of compareReplayRequests(fixtureLines, liveLines)) {
+      for (const verdict of compareReplayRequests(expectedEvents, liveLines)) {
         step(verdict.ok, `[${face}/${sc.id}] B·${verdict.id}`, verdict.ok ? verdict.detail.replace(`${verdict.id}: `, '') : verdict.detail);
       }
       // 覆盖面自守（BUG-018 的失败类 = 声明的覆盖 > 实际的覆盖）：两个方向都要响——
       // ① 基线（人审过的录制）不得携带未被比对面覆盖的注入种类：重录把新面静默吸进基线 = 盲区复长；
       // ② 回放里出现基线没有的种类 = 新的模型可见注入面，须先入比对面再重录基线。
-      const uncovered = unjudgedInjectionKinds(fixtureLines);
+      const uncovered = unjudgedInjectionKinds(expectedEvents);
       step(uncovered.length === 0, `[${face}/${sc.id}] B·coverage 基线注入种类均在比对面内`,
         uncovered.length === 0 ? '' : `基线携带未登记注入种类：${uncovered.join(', ')}——先加入 replay-request 的 JUDGED_KINDS 与对应判据，再重录`);
-      const drifted = unexpectedInjectionKinds(fixtureLines, liveLines);
+      const drifted = unexpectedInjectionKinds(expectedEvents, liveLines);
       step(drifted.length === 0, `[${face}/${sc.id}] B·coverage 回放无基线外注入种类`,
         drifted.length === 0 ? '' : `回放新增基线未记录的注入种类：${drifted.join(', ')}——重录基线并把该面加入比对面`);
       // 脚本位全消费（DSH `assertConsumed` 等价物）：录制多少次模型结算，live 就必须消费多少次。
       // 双向偏离都红——少 = 有别的 llm/stream 消费者按 first-call 序偷走脚本位（title/摘要/新插件），
       // 多 = live 多拉了模型。失败类原型 = 本文件回放 patch 头注记过的 title LLM 事故。
-      const settlements = compareReplaySettlements(fixtureLines, liveLines);
+      const settlements = compareReplaySettlements(expectedEvents, liveLines);
       step(settlements.ok, `[${face}/${sc.id}] B·settlements`, settlements.detail);
+    }
+
+    // ── refresh（`--refresh-sidecars --why`，vendor refresh 的本仓落地）：keyless 重放已提交脚本后，
+    //    从 **live 组装出的请求**回写 persona / 工具表侧车。fixture 正文（assistant 文本、tool/call 脚本）与录制身份
+    //    **不动**——persona/工具 schema 改动不需要花 Key 重录：回放本来就观察不到模型行为，重录只会让哨兵/脊柱/C
+    //    随机漂移。守卫：回写后 restore→pin 必须逐字节等于 fixture（header 的 reason/config 形状变了 = fixture
+    //    不再是当前请求的脚本 → fail-loud，那只能重录）。B 层此刻的红是预期信号，不是失败。
+    if (REFRESH_SIDECARS && finalOk) {
+      try {
+        const refreshed = pinEvents(liveLines);
+        const rePinned = pinLog(serializeEvents(restoreEvents(fixtureLines, refreshed.pins))).log;
+        if (rePinned !== readFileSync(FIXTURE, 'utf8')) {
+          throw new Error('live 请求头的 reason/config 形状与 fixture 不同——fixture 不再是当前请求的回放脚本，refresh 不能改 fixture；改为重录（tools/record/record-role-fixture.mjs）');
+        }
+        const caseDir = dirname(FIXTURE);
+        writeFileSync(join(caseDir, PIN_FILES.system), serializeSystemPin(refreshed.pins.system));
+        writeFileSync(join(caseDir, PIN_FILES.tools), serializeToolsPin(refreshed.pins.tools));
+        recordRewrite(face);
+        step(true, `[${face}/${sc.id}] refresh 侧车已回写（--refresh-sidecars --why ${WHY}）`,
+          `${PIN_FILES.system} + ${PIN_FILES.tools}——diff 须人审（persona 逐行 / 工具表逐字段）后提交`);
+      } catch (error) {
+        step(false, `[${face}/${sc.id}] refresh 侧车回写被拒`, error.message);
+      }
     }
 
     // ── C 层：渲染金标准（仅声明了 renderExpected 的场景；Playwright 文本捕获：研究语义卡 + 研究状态页签活动行）──
@@ -332,7 +419,8 @@ for (const { face, scene } of SCENES) {
         const chooserVisible = () => page.evaluate(() => (document.body?.innerText ?? '').includes('Choose a workspace to start'));
         const chooserCleared = async () => {
           if (!(await chooserVisible().catch(() => false))) return true;
-          const wsRow = page.getByText('research-workspace', { exact: true }).first();
+          // 工作区行按**本次 cwd 的 basename**找（隔离 cwd 的 case 不叫 research-workspace；硬编码会在 C0a 误红）。
+          const wsRow = page.getByText(basename(CWD), { exact: true }).first();
           if (await wsRow.isVisible({ timeout: 10_000 }).catch(() => false)) await wsRow.click({ timeout: 8000 }).catch(() => {});
           else {
             const choose = page.getByRole('button', { name: /choose workspace/i }).first();
@@ -496,13 +584,7 @@ for (const { face, scene } of SCENES) {
           ].join('\n');
           if (UPDATE_EXPECTED) {
             writeFileSync(EXPECTED, projection);
-            // 重录理由随场景声明落盘（D52）：staged-change-pairing 门禁据此判「expected 变更有没有理由」。
-            try {
-              const sceneJson = join(REPLAY_ROOT, face, 'snapshot.json');
-              const manifest = JSON.parse(readFileSync(sceneJson, 'utf8'));
-              manifest.lastRewrite = { why: WHY, at: new Date().toISOString() };
-              writeFileSync(sceneJson, `${JSON.stringify(manifest, null, 2)}\n`);
-            } catch { /* 场景声明缺席：scene loader 已校验主文件，这里不阻塞重写 */ }
+            recordRewrite(face);
             step(true, `[${face}/${sc.id}] C5 金标准已重写（--update-expected --why ${WHY}）`, `卡片 ${cardList.length} · 活动行 ${paneRows.length}——内容需人审后提交`);
           } else if (existsSync(EXPECTED)) {
             const expected = readFileSync(EXPECTED, 'utf8');
