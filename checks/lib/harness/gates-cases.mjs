@@ -49,6 +49,20 @@ const firstNoteOfLifecycle = (dir, lifecycle) => {
 
 /** 状态行重复注入（2026-11-14 note-format 状态面）：在首篇 implemented Note 的**头七行内**
  *  再插一条状态行——正文末尾的重复按 BUG-165 的合同是引用，不算状态；案例必须注入头部才咬得住唯一性。 */
+/** 向首篇 implemented Note 的指定 `## 节` 末尾（下一个 `## ` 之前）插入文本——用于只命中现在时段的案例。 */
+const injectIntoSection = (dir, heading, text) => {
+  const p = firstNoteOfLifecycle(dir, 'implemented');
+  const lines = readFileSync(p, 'utf8').split('\n');
+  const start = lines.indexOf(heading);
+  if (start === -1) throw new Error(`注入目标缺节：${heading}`);
+  let end = lines.findIndex((l, i) => i > start && l.startsWith('## '));
+  if (end === -1) end = lines.length;
+  // 回退到节内最后一个非空行之后
+  while (end > start + 1 && lines[end - 1].trim() === '') end--;
+  lines.splice(end, 0, text);
+  writeFileSync(p, lines.join('\n'));
+};
+
 const duplicateStatusLine = (dir) => {
   const p = firstNoteOfLifecycle(dir, 'implemented');
   const lines = readFileSync(p, 'utf8').split('\n');
@@ -433,6 +447,16 @@ export const CASES = [
   // 花括号展开（2026-11-27）：`{a,b}` 枚举曾被 `{` 占位跳过，4 处陈旧路径静默逃检；展开后缺席项必红。
   { id: 'doc-paths-brace-expansion', gate: 'doc-paths', expect: 'checks/verify/gates/__missing__.mjs',
     mutate: appendTo('docs/guides/run-ops.md', '\n花括号探针：`checks/verify/gates/{a-docs,__missing__}.mjs`\n') },
+  // Agent Note 现在时段（2026-11-30 notes-inline-ref-drift 卡 S4）：决定段的内联路径是合同，历史节不读。
+  // 注入到首篇 implemented Note 的 `## Decision` 节末尾（下一节标题前）；路径不在盘、不在簿、
+  // 不带负知识词 → 必红。只追加不改原文，还原由副本承担。
+  { id: 'doc-paths-note-present-tense', gate: 'doc-paths', expect: 'notes/implemented/',
+    mutate: (dir) => injectIntoSection(dir, '## Decision', '\n- 注入探针：`checks/lib/__note_probe__.mjs` 须可解析。\n') },
+  // 同一面、退役根文件形态：簿里没登记的 `scripts/__gone__.mjs` 在现在时段 → 红，且文案点名「搬家簿未登记」。
+  // 注入句**不得**含负知识词（退役/旧/删除 …）——否则命中放行 ② 而非退役根分支（自指教训：
+  // 记录门禁红证的句子会被同一门禁按词法放行；note-graduation-rewrite 有同款先例）。
+  { id: 'doc-paths-note-retired-unregistered', gate: 'doc-paths', expect: '搬家簿未登记',
+    mutate: (dir) => injectIntoSection(dir, '## Decision', '\n- 注入探针：消费方读 `scripts/__gone__.mjs`。\n') },
   // surface-claims（2026-11-17 维护层对齐轮）：门户 README 的面词与 docs/policy.md §3.2 面表打架。
   { id: 'surface-claims-face-drift', gate: 'surface-claims', mutate: (dir) => {
       const p = join(dir, 'checks', 'README.md');

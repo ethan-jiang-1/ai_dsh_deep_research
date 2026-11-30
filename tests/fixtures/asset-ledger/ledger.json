@@ -283,6 +283,16 @@
       "sunset": "随门禁/台账合同退役"
     },
     {
+      "path": "tests/checks/repo/note-paths.test.mjs",
+      "domain": "checks",
+      "lane": "checks",
+      "class": "check-gate",
+      "cost": "fast-inproc",
+      "uniqueClaim": "note-paths 回归 — Agent Note 现在时段路径合同的 keyless 断言；判据核心 = checks/lib/repo/note-paths.mjs。",
+      "oracleType": "structured",
+      "sunset": "随门禁/台账合同退役"
+    },
+    {
       "path": "tests/checks/repo/note-tree.test.mjs",
       "domain": "checks",
       "lane": "checks",

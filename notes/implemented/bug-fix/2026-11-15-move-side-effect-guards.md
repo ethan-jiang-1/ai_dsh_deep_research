@@ -35,7 +35,7 @@ Status: implemented
    fallback；其余必须是正整数，否则 exit 2 并点名原值）；`mapLimit` 换成 `boundedMap`
    （非法 limit 在起 worker 前抛错）；失败聚合只收字符串，`undefined` 不再冒充失败。卡 =
    [BUG-195](../../../_backlog/_archived/fixed_bugs/BUG-195-gates-e2e-adhoc-jobs-value-fake-failures.md)。
-5. **门禁自测面**（R8/C7）：`repo-conventions` 的 `dev/hooks` 扫面新增
+5. **门禁自测面**（R8/C7）：`repo-conventions` 的 `tools/hooks` 扫面新增
    `repo-conventions-dev-hook-path` 注入案例；`test-placement` 新增
    `test-placement-unknown-subtree` 案例；`verify-gates` 静态钉住两个案例。卡 =
    [BUG-197](../../../_backlog/_archived/fixed_bugs/BUG-197-repo-conventions-hooks-surface-no-gate-case.md)。

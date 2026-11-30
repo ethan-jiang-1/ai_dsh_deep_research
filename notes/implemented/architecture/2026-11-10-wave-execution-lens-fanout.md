@@ -109,7 +109,7 @@ Status: implemented
 
 - pack：`content/waves/lens-fanout.js`、analyst workflow group、`wave-execution` skill、
   Lead `research-planning`/`team-assembly`/`research-brief`、plan 模板 `## Wave 执行`、
-  `package.json` peerDeps、`docs/design/30`、D45、design/20、pack README 已知限制。
+  `package.json` peerDeps、`docs/contracts/roles.md`、D45、`docs/contracts/presets.md`、pack README 已知限制。
 - 测试：`tests/pack/wave-recipes.spec.mjs`、`wave-contract.spec.mjs`、`presets.spec.mjs`；
   `probes/behavior/wave-execution-probe.mjs` + 索引/REAL_MODEL/README 消费列；
   snapshot lead/analyst 重录；`dev/research.overlay.yml` 生成物。

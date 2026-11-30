@@ -50,7 +50,36 @@ export const ASSERTION_CASES = Object.freeze([
   { case: 'doc-paths-retired-root', owner: 'doc-paths', note: '退役根在反引号面判红 + vendor shorthand 放行对照' },
   { case: 'doc-paths-live-methods', owner: 'doc-paths', note: '活指令面（_backlog/methods + triggers.md）在扫描范围内' },
   { case: 'doc-paths-brace-expansion', owner: 'doc-paths', note: '花括号展开路径 `{a,b}` 逐项校验存在性（单占位 `{x}` 与含 `*` glob 放行）' },
+  { case: 'doc-paths-note-present-tense', owner: 'doc-paths', note: 'Agent Note 现在时段（Problem/Decision/Consequences）的内联路径是合同：盘面 ∪ 搬家簿均未命中即红' },
+  { case: 'doc-paths-note-retired-unregistered', owner: 'doc-paths', note: 'Note 现在时段引用退役根文件且簿未登记 → 红（搬家未登记与引用失效同一条红灯）' },
 ])
+
+/** 历史证据节标题闭集：这些节里的路径是「当时跑过的证据」，不追改（owner = rule/surface Note）。 */
+const HISTORY_HEADING = /^(?:Alternatives considered|Testing|Verification|Deferred|Related)$/
+/** 带日期或记录性质的自定义证据节（「复核轮（2026-09-25）」「毕业记录」）同样不读。 */
+const HISTORY_DATELIKE = /\d{4}-\d{2}-\d{2}|实施记录|毕业记录|执行记录|复核轮|体检|验收判据/
+
+/**
+ * Agent Note 的「现在时段」行号集：历史证据节（闭集标题 + 带日期标题）之外的正文行。
+ * 围栏内的行不计（scanDocument 自己处理围栏；这里只需不让围栏里的 ``` 行翻转历史态）。
+ * 边界形态由 tests/checks/shared/doc-surface-shapes.test.mjs 逐条钉住（纳入/排除各一条）。
+ */
+export function presentTenseLines(text) {
+  const keep = new Set()
+  let inHistory = false
+  let fence = false
+  for (const [i, line] of String(text ?? '').split('\n').entries()) {
+    if (line.trimStart().startsWith('```')) { fence = !fence; continue }
+    if (fence) continue
+    if (line.startsWith('## ')) {
+      const heading = line.slice(3).trim()
+      inHistory = HISTORY_HEADING.test(heading) || HISTORY_DATELIKE.test(heading)
+      continue
+    }
+    if (!inHistory) keep.add(i + 1)
+  }
+  return keep
+}
 
 // 命令形态台账：每种「可直接执行」的写法都必须有一条注入案例（归一器负责把它们折成同一判据）。
 export const COMMAND_FORMS = Object.freeze([

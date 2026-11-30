@@ -34,7 +34,7 @@ Status: implemented
    `--name value`；空 `--case=`/缺值/未知 flag/位置参数一律 exit 2；`--jobs` 复用同一正整数校验。
 9. **live 文档散文路径有车道**（BUG-204）：纯函数 `doc-prose-paths` 剥反引号/围栏/URL 后枚举
    带扩展名的仓内路径；`doc-paths` 门禁按仓根/文档目录/`vendor/dsh` 同一解析序验证。三处实例
-   （`runtime/README`、`scripts/README` 两处）改现路径并进反引号扫面。
+   （`runtime/README`、`checks/README.md` 两处）改现路径并进反引号扫面。
 10. **批处理**：10 张卡同批归档，每卡独立 `fix-evidence`；共享守卫（`test-placement` /
     `pack-mirror` / `guard-ledger`）不替代单卡证据。
 

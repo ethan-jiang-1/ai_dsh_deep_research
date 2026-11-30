@@ -82,6 +82,7 @@
 | repo | `checks/lib/repo/docs-reference` | `tests/checks/repo/docs-reference.test.mjs` |
 | repo | `checks/lib/repo/escape-ledger` | `tests/checks/repo/escape-ledger.test.mjs` |
 | repo | `checks/lib/repo/fix-evidence` | `tests/checks/repo/fix-evidence.test.mjs` |
+| repo | `checks/lib/repo/note-paths` | `tests/checks/repo/note-paths.test.mjs` |
 | repo | `checks/lib/repo/note-scan` | `tests/checks/shared/note-scan.test.mjs`<br>`tests/contracts/markdown-mask-conformance.spec.mjs` |
 | repo | `checks/lib/repo/note-tree` | `tests/checks/repo/note-tree.test.mjs` |
 | repo | `checks/lib/repo/pack-deps` | `tests/checks/repo/pack-deps.test.mjs`<br>`tests/pack/contract/package-contract.spec.mjs` |

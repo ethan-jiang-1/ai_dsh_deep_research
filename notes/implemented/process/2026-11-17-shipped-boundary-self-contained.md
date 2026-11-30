@@ -20,7 +20,7 @@ Status: implemented
    tarball 条目 186 → 82，`lib/types/**/*.d.ts` 111 → 7。
 3. **注释修法 = 改源注释，不构建剥离**（BUG-224/225）。源码即发布文本：`tests/…`/`checks/…`/
    `_backlog/…` 改成行为/契约描述；keyless 测试直接扫 `src/**`，夜间档再扫构建产物。
-   这样开发线索的丢失是显式的（测试归属改由 `tests/INDEX` 与资产账承担），而不是构建开关的隐性副作用。
+   这样开发线索的丢失是显式的（测试归属改由 `tests/INDEX.generated.md` 与资产账承担），而不是构建开关的隐性副作用。
 4. **README 用户段 vs 维护者折叠段**（BUG-220）。用户段（`<details>` 之外）零开发命令/路径；
    维护者段保留 `pnpm build` / `npm pack`。规则住 `shipped-surface`，`readme-shape` 门禁与 keyless
    测试消费同一函数——verify 阶段就红，不等到打包。
@@ -80,7 +80,7 @@ Status: implemented
 
 ## Consequences
 
-- **代价 = 开发线索从源码里消失**：注释修在源注释而不是构建期剥离，`tests/…`/`checks/…`/`_backlog/…` 改成行为/契约描述，测试归属改由 `tests/INDEX` 与资产账承担。
+- **代价 = 开发线索从源码里消失**：注释修在源注释而不是构建期剥离，`tests/…`/`checks/…`/`_backlog/…` 改成行为/契约描述，测试归属改由 `tests/INDEX.generated.md` 与资产账承担。
 - **所得 = 发布面收窄且有可达闭包证明**：tarball 条目 186 → 82、`lib/types/**/*.d.ts` 111 → 7，7 个 `exports.types` 入口的 `.d.ts` 无相对 import。
 - **代价 = 真产物扫描只能住 smoke 道**：规则住纯函数、keyless 测试扫 `src/**`，真 tarball 清单与构建产物文本由 `pack.e2e` 在夜间档跑（layering 禁回归层子进程）。
 - **残余不在此复述**：nightly 侧未真跑、歧义根的直接文件边界会误报、只扫文本扩展名、source map 不进包、L1 真挂载与 L4 未跑且快照 B 未重录——见 §残余风险。

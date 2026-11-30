@@ -10,7 +10,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import {
-  ASSERTION_CASES, COMMAND_FORMS, SHAPES, commandPathsAnywhere, commandPathsOf, expandBracePath, scanCiCommands, scanDocument,
+  ASSERTION_CASES, COMMAND_FORMS, SHAPES, commandPathsAnywhere, commandPathsOf, expandBracePath, presentTenseLines, scanCiCommands, scanDocument,
 } from '../../../checks/lib/repo/doc-surface.mjs'
 import { CASES } from '../../../checks/lib/harness/gates-cases.mjs'
 
@@ -99,4 +99,31 @@ test('花括号展开路径：{a,b} 逐项展开；单占位 {x} 与含 * glob �
     .filter((t) => t.kind === 'path')
     .map((t) => t.path)
   assert.deepEqual(tokens, ['tests/pack/contract/a.spec.mjs', 'tests/pack/contract/b.spec.mjs'])
+})
+
+test('Agent Note 现在时段：历史证据节不读、现在时节全读、围栏/自定义带日期节各按边界判（纳入/排除形态各一条）', () => {
+  const doc = [
+    '# Agent Note: x', '', 'Status: implemented', '',
+    '## Problem', 'L7 现在时', '',
+    '## Decision', 'L10 现在时', '```', '## Verification', '```', 'L13 围栏内伪装标题（不计）', 'L14 现在时', '',
+    '## Consequences', 'L17 现在时', '',
+    '## Alternatives considered', 'L20 输掉的方案（历史）', '',
+    '## 复核轮（2026-09-25 二轮）', 'L23 带日期（历史）', '',
+    '## Testing', 'L26 历史', '',
+    '## Verification', 'L29 历史', '',
+    '## Deferred', 'L32 历史', '',
+    '## Related', 'L35 历史', '',
+    '## 实施记录（Stage 0）', 'L38 记录性质（历史）', '',
+    '## 残余风险', 'L41 现在时', '',
+  ].join('\n')
+  const keep = presentTenseLines(doc)
+  const kept = [...keep].sort((a, b) => a - b)
+  // 纳入：头部四行、Problem 正文、Decision 正文、围栏伪装标题之后的正文、Consequences 正文、残余风险正文
+  // （标题行与围栏行本身不入集合——scanDocument 对标题行不产 token，围栏行由它自己处理）
+  assert.deepEqual(kept, [1, 2, 3, 4, 6, 7, 9, 13, 14, 15, 17, 18, 41, 42])
+  // 排除：五个闭集历史节 + 带日期节 + 记录性质节，逐一不在集合里
+  for (const ln of [11, 20, 23, 26, 29, 32, 35, 38]) assert.equal(keep.has(ln), false, `第 ${ln} 行属历史证据节，不该进现在时段`)
+  // 边界：围栏内的 "## Verification"（第 11 行）不翻转历史态——否则围栏后正文被整段误排除
+  assert.equal(keep.has(13), true)
+  assert.equal(keep.has(17), true)
 })

@@ -5,6 +5,7 @@
 | [2026-11-13-workflow-substance-gates](2026-11-13-workflow-substance-gates.md) | 加工环路的实体检查：判据形状字段 + Note 同节 + 两道收口门（Note 早写、暂存区配对）+ 复发必答 + 判据测试负例 + 金标准理由；D52；1400 测试 / gates-smoke 108 全绿；[Note](../../../notes/implemented/process/2026-11-13-workflow-substance-gates.md) | 2026-11-13 |
 | 卡 | 结论与去向 | 日期 |
 |---|---|---|
+| [2026-11-30-notes-inline-ref-drift](2026-11-30-notes-inline-ref-drift.md) | Agent Note 现在时段的路径合同落地：`doc-paths` 扩到 notes（判据住 `lib/repo/note-paths.mjs`，节过滤器 `presentTenseLines`）；173 条逐条判、90 条经簿、~60 改准、簿补登 2 条；先红后绿 11 案例 + 边界测试；`a-docs.mjs` 549 行不登记债；符号漂移留人工；[Note](../../../notes/implemented/process/2026-11-30-notes-present-tense-path-contract.md) | 2026-11-30 |
 | [2026-11-30-notes-owner-tightening](2026-11-30-notes-owner-tightening.md) | 阶段二收紧：36 篇逐篇补现行 owner（contract/gate/guard test，6 个分类代理 + 路径校验）；`note-owner` 入链只认现行面；138/138 绿；74 篇候选中 8 归档、5 observation 保留、36 补 owner、其余已有现行 owner | 2026-11-30 |
 | [2026-11-30-notes-signal-to-noise-program](2026-11-30-notes-signal-to-noise-program.md) | notes 信噪比两条轨道收口：C1–C5 全结（第三态 13→0、收件三问单点化、`note-owner` 13→0、5 篇 Oracle、8 篇归档 + 58 指针 + 153 封印）；活跃 146→138，冻结 145→153；政策 RFC 保持 proposed；残余 38+74 交 C6；verify 全绿 / test 324 | 2026-11-30 |
 | [2026-11-30-notes-archive-triage](2026-11-30-notes-archive-triage.md) | C5 归档 8 篇（3 核查 + 4 批修复 + bug-stack）+ 58 条历史指针 + 封印重录 153；5 篇 observation 判保留（规则而非噪声）；对抗抽样 2/8；残余 74 篇 + 38 篇阶段二交 C6 | 2026-11-30 |

@@ -102,7 +102,7 @@ E1 的 keyless 面与 web-profile 真模型面维持切换；回归排查 = 队�
 
 ## Consequences
 
-- **代价：vendor 整树进 workspace 并占 submodule**——根 node_modules 全解析（1072+ 锁条目）、pnpm store 重定向到 `dev/smoke-workspace/pnpm-store`；所得是机制权威自持，`pnpm dsh` 一条命令从本仓 vendor 起会话。
+- **代价：vendor 整树进 workspace 并占 submodule**——根 node_modules 全解析（1072+ 锁条目）、pnpm store 重定向到 `runtime/smoke-workspace/pnpm-store`；所得是机制权威自持，`pnpm dsh` 一条命令从本仓 vendor 起会话。
 - **代价：新增 vendor-pin / vendor-clean 两道门禁（15→17）**——门禁规矩要求红绿反证（submodule checkout HEAD~1 → 红；vendor 内真内容改动 → 红）；所得是 tag 升级有机械校验，借 company checkout 的路径耦合消失。
 - **代价：要照抄范式仓的全量文件面**——初版只抄 pnpm-workspace 头 20 行，registry cordis 混进闭包；缺根 `tsconfig.json` 门面时 tsx 解析到 `lib/` 的 CJS 并炸 profile-boot；所得是 `cordis/cosmokit/schemastery` 强制 link、allowBuilds 与 patchedDependencies 齐全。
 - **残余风险：E1 机制切换只重验了 keyless 面与 web profile 真模型面**——research profile 的 with-key 面在切换后没重验，run 通道报 `REQUEST_EXTENSION` 后已回退 company 基线恢复服务，回归排查另立队列条目；教训是机制基线切换必须把 with-key 面也重验。

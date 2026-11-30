@@ -183,7 +183,7 @@ Status: implemented
 ## Consequences
 
 - 未改任何 exit code 判定分支；未改 pack 模型可见文本（仅 pack 内注释/文档的根名引用）。
-- 老 clone 的 `core.hooksPath` 仍指 `dev/hooks`（已不存在）→ 重 source `tools/env.sh` 即幂等恢复；
+- 老 clone 的 `core.hooksPath` 仍指 `dev/hooks`（已不存在，现行 = `tools/hooks`）→ 重 source `tools/env.sh` 即幂等恢复；
   hooks-active 门禁会在第一次手跑 verify 时点名未激活态。
 - 冻结层正文零改写；旧根名链接全部经 redirect 账本解析。
 

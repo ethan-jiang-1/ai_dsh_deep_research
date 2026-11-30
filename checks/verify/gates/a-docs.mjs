@@ -8,6 +8,7 @@ import { join, dirname, resolve, relative, sep } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { ROOT, fail, gitOnce, note, trackedFiles } from '../context.mjs';
 import { isRetiredRoot, retiredRootHint, scanDocument } from '../../lib/repo/doc-surface.mjs';
+import { loadRedirectMap, notePathProblems, pathExistsForDoc } from '../../lib/repo/note-paths.mjs';
 import { COUNT_NOUNS, countFraudTokens } from '../../lib/repo/doc-counts.mjs';
 import { commandsDocProblems, packageCatalogProblems } from '../../lib/repo/docs-reference.mjs';
 import { MAX_REDIRECT_DEPTH, indexRedirects, resolveRedirect } from '../../lib/repo/redirect-ledger.mjs';
@@ -17,8 +18,7 @@ export function runA() {
   const liveMdFiles = (gate) => trackedFiles({
     gate,
     glob: '*.md',
-    // snapshots/replay/ = 录制证据（渲染金标准与回放期望）：改写它 = 篡改证据，
-    // 故路径合同不追改（与 count-free 的录制流豁免同源）；链接仍由 md-links 管。
+    // snapshots/replay/ = 录制证据：改写它 = 篡改证据，路径合同不追改；链接仍由 md-links 管。
     exclude: (f) => f.startsWith('vendor/') || f.startsWith('notes/') || f.startsWith('_backlog/') || f.startsWith('tests/fixtures/') || f.startsWith('snapshots/replay/'),
     emptyMsg: '防空语料：未扫到任何 live 文档',
   });
@@ -218,7 +218,7 @@ export function runA() {
   }
 }
 
-// ── doc-paths（live 文档里的仓内路径必须存在——2026-11-03 七维卫生审计 D1-2）──
+// ── doc-paths（live 文档 + Agent Note 现在时段的仓内路径必须存在（盘面 ∪ 搬家簿）——2026-11-03 七维卫生审计 D1-2；2026-11-30 扩到 notes 现在时段）──
 // 为什么：md-links 只管 Markdown 链接，反引号 / 散文 / 表格 / 围栏路径清单 / HTML href 里的散路径
 // 无人把守；agent 会照它们去读文件，指向空处 = 探索成本 + 误诊。
 // 形态正本 = checks/lib/repo/doc-surface.mjs 的 SHAPES：本门禁只消费 token，不再自己枚举形态；
@@ -249,19 +249,9 @@ export function runA() {
     // （vendor/dsh/scripts/AGENTS.md 等）③ 包内 shorthand（packages/deep-research-pack/scripts/doctor.mjs）。
     const retiredAllowed = (p) => !p.startsWith('vendor/') && (p.endsWith('/') || ['vendor/dsh/', 'packages/deep-research-pack/']
       .some((base) => EXTS.concat(['']).some((e) => existsSync(join(ROOT, base + p + e)))));
-    const EXEMPT = new Map([
-      ['docs/release.md', 'company 仓路径（外部参考，不随本仓）'],
-      ['tests/layering.spec.ts', 'company 仓路径（外部参考，不随本仓）'],
-      ['tools/harness-home', '反例路径：dev-runtime-clean 守则要求它不存在（只作注入样本）'],
-    ]);
-    const BUILD_OUTPUT = /^packages\/[^/]+\/lib(\/|$)/;
-    const existsForDoc = (p, rel) => {
-      if (BUILD_OUTPUT.test(p) || EXEMPT.has(p)) return true;
-      const candidates = [p, 'vendor/dsh/' + p, ...EXTS.map((e) => p + e)];
-      const fromDoc = join(dirname(rel), p);
-      candidates.push(fromDoc, ...EXTS.map((e) => fromDoc + e));
-      return candidates.some((c) => existsSync(join(ROOT, c)));
-    };
+    // 显式豁免（必须带理由）：company 仓路径（外部参考，不随本仓）；反例路径（dev-runtime-clean 守则要求它不存在）。
+    const EXEMPT = new Set(['docs/release.md', 'tests/layering.spec.ts', 'tools/harness-home']);
+    const existsForDoc = (p, rel) => pathExistsForDoc(ROOT, p, rel, EXEMPT);
     const FORM_LABEL = {
       backtick: '反引号路径', prose: '散文路径', table: '表格路径', 'fence-path': '围栏路径', 'html-href': 'HTML href 路径',
     };
@@ -296,7 +286,23 @@ export function runA() {
     if (docs < 100) fail(gate, `防空语料：只扫到 ${docs} 份 live 文档（过少 = 扫描面被收窄）`);
     if (instructionDocs < 4) fail(gate, `防空语料：只扫到 ${instructionDocs} 份活指令文档（_backlog/methods + triggers.md）——活/冻结按目录判是 BUG-212 的根因`);
   }
-}
+
+  // ── doc-paths · notes 现在时段：判据正本 = lib/repo/note-paths.mjs（规则 = Note notes-present-tense-path-contract）；
+  //    本块只管文件集与防空语料。
+  const noteFiles = trackedFiles({
+    gate,
+    glob: '*.md',
+    exclude: (f) => !f.startsWith('notes/implemented/') || f.endsWith('/AGENTS.md'),
+    emptyMsg: '防空语料：notes/implemented/ 下未扫到任何 Note——现在时段路径合同失去对象',
+  });
+  if (noteFiles) {
+    const { problems, stats } = notePathProblems({ root: ROOT, files: noteFiles, redirectMap: loadRedirectMap(ROOT) });
+    for (const problem of problems) fail(gate, problem);
+    if (stats.noteCount < 50) fail(gate, `防空语料：只扫到 ${stats.noteCount} 篇 implemented Note（过少 = 扫描面被收窄）`);
+    if (stats.presentChecked < 100) fail(gate, `防空语料：现在时段只解析到 ${stats.presentChecked} 条路径 token（过少 = 节过滤器把正文全吃掉了）`);
+    note(gate, `notes 现在时段 ${stats.presentChecked} 条路径 token 经盘面/搬家簿解析（${stats.ledgerHits} 条经簿）`);
+  }
+  }
 
 // ── doc-drefs（D 号引用必须落到 decisions 锚点——2026-11-03 七维卫生审计 D1/D4）──
 // 为什么：D23/D24 曾指向 00-index（该页没有这两个锚点）——点进去落空，"按需跳"失效；

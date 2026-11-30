@@ -8,7 +8,7 @@ Status: implemented
 
 ## Decision
 
-- 所有消费子进程管道输出的入口统一先 `child.stdout.setEncoding('utf8')` / `stderr`，再累加字符串；累加式由 `String(chunk)` 改为直接拼 `chunk`。共 11 处：`scripts/smoke/{gates.e2e,cold-start.entry,data.entry,product-boot.entry,release.entry,profile-concurrency.entry,cdp-ask.entry,lifecycle.entry,install-shape.entry}.mjs`、`checks/lib/shared/web-banner.mjs`、`tools/record/record-role-fixture.mjs`。
+- 所有消费子进程管道输出的入口统一先 `child.stdout.setEncoding('utf8')` / `stderr`，再累加字符串；累加式由 `String(chunk)` 改为直接拼 `chunk`。共 11 处：`checks/smoke/{gates.e2e,cold-start.entry,lifecycle.entry,product-boot.entry,release.entry,cdp-ask.entry}.mjs`（当时的 `data.entry` 已并入 `lifecycle.entry`、`profile-concurrency.entry` 与 `install-shape.entry` 已退役）、`checks/lib/shared/web-banner.mjs`、`tools/record/record-role-fixture.mjs`。
 - 新增类级守卫 = `tests/checks/shared/smoke-contract.test.mjs` 的「管道输出消费者必须 setEncoding('utf8')」一测：凡入口（`scripts/` 分组入口 + `probes/` + web-banner + record-role-fixture）出现 `.stdout.on('data'` 即要求同文件有 `.stdout.setEncoding('utf8')`。
 - 机制（实证）：管道 chunk 按字节切分，边界落在多字节字符中间时 `String(chunk)` 产生 U+FFFD；随后用含中文的 `expect` / `includes` 判据即假红。`gates.e2e` 的 133 个案例里有 9 个 `expect` 含非 ASCII，正是历史 Linux 运行中随机失败的那一族。
 - `tests/checks/shared/boot-timer.test.mjs` 的假流补 `setEncoding` no-op（契约变了；行为判据仍看 timer 清理与监听摘除，未弱化）。

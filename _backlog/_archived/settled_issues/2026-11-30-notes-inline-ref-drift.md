@@ -1,15 +1,16 @@
 ---
-status: 推敲中
+status: 已结
 opened: 2026-11-30
 ---
 
 # 推敲：notes 存量内联引用漂移——判据、核对表与体检执行者
 
-> 立卡：2026-11-30 ｜ 状态：推敲中 ｜ 类型：Task ｜ 结论倾向：现在做 ｜ 可关闭：否
-> 前序：[notes 信噪比计划](../_archived/settled_issues/2026-11-30-notes-signal-to-noise-program.md) 已结（C1–C6：第三态归零、收件单点化、`note-owner` 138→139 全绿、8 篇归档、153 篇封印）
+> 立卡：2026-11-30 ｜ 状态：已结 ｜ 类型：Task ｜ 结论倾向：现在做 ｜ 可关闭：是 ｜ 结案：2026-11-30
+> 去向：implemented — [Note 现在时段路径合同](../../../notes/implemented/process/2026-11-30-notes-present-tense-path-contract.md)；业务验收：用户（2026-11-30「按这个口径来做」）；技术验收：agent
+> 前序：[notes 信噪比计划](2026-11-30-notes-signal-to-noise-program.md) 已结（C1–C6：第三态归零、收件单点化、`note-owner` 138→139 全绿、8 篇归档、153 篇封印）
 > 借自：另一个仓的已结卡 `_backlog/_archive/settled_issues/261130-notes-signal-to-noise-remediation.md`（仓外文件，不链；只借方法，不借结论）
 
-**问题与期望结果：** `notes/implemented/` 的决定段仍在用**内联代码**命名事实（路径、符号），而没有任何门禁读它们：`md-links` 只看 Markdown 链接语法；`doc-paths` / `count-free` / `doc-now-only` 把 `notes/` 整树豁免。于是一条已经写进宪章的义务——[implemented/AGENTS.md](../../notes/implemented/AGENTS.md)「事实（路径、名称、默认值、机制）随实现同 diff 更新」——**没有执行者**。repository 已三次搬家（仓根 → `packages/deep-research-pack/`、`scripts/` → `checks/` + `tools/`、`dev/` → `tools/`），足迹留在 43 篇活跃 Note 的决定段里。
+**问题与期望结果：** `notes/implemented/` 的决定段仍在用**内联代码**命名事实（路径、符号），而没有任何门禁读它们：`md-links` 只看 Markdown 链接语法；`doc-paths` / `count-free` / `doc-now-only` 把 `notes/` 整树豁免。于是一条已经写进宪章的义务——[implemented/AGENTS.md](../../../notes/implemented/AGENTS.md)「事实（路径、名称、默认值、机制）随实现同 diff 更新」——**没有执行者**。repository 已三次搬家（仓根 → `packages/deep-research-pack/`、`scripts/` → `checks/` + `tools/`、`dev/` → `tools/`），足迹留在 43 篇活跃 Note 的决定段里。
 
 期望：判据先落到「现在时主张 vs 历史证据」这一条可分界上；按表把可机械映射的引用改准；**不为凑指标删决定**；最后由用户拍板要不要让这条判据常驻（门禁或节奏），而不是再引入一套靠人记得的体检。
 
@@ -20,7 +21,7 @@ opened: 2026-11-30
 | 口径 | 读数 | 说明 |
 |---|---:|---|
 | `## Decision` 节内联路径引用 | 226 | 只数反引号里带扩展名且含 `/` 的 token |
-| ├ 可唯一映射到现行文件 | **75** | 其中 60 条命中 [test-path-redirects.json](../../checks/test-path-redirects.json) 的权威搬家簿，15 条靠 basename 唯一映射 |
+| ├ 可唯一映射到现行文件 | **75** | 其中 60 条命中 [test-path-redirects.json](../../../checks/test-path-redirects.json) 的权威搬家簿，15 条靠 basename 唯一映射 |
 | ├ 多候选 | 6 | 同名文件多处，须逐条判 |
 | ├ 不可解析 | 19 | 含产物相对路径、已删文件、示意写法 |
 | ├ 行内带历史标记（原/旧/→/退役/迁） | 30 | 描述沿革，不算漂移 |
@@ -59,7 +60,7 @@ opened: 2026-11-30
 ## 先决判断：为什么判据（S1）在改语料（S3）之前
 
 1. **改语料要用判据。** 43 篇里每一条要么改成现行路径、要么标成历史、要么删句；三选一必须先用一条可复核的规则分开，否则同一句会被两个人改向两边。
-2. **判据的边界已经现成。** [rule/surface Note](../../notes/implemented/process/2026-11-30-notes-rule-surface-contract.md) 已写「Evidence 允许保留当时路径与计数」——历史证据节豁免不是新发明，是把已生效的边界翻译成可执行形式。
+2. **判据的边界已经现成。** [rule/surface Note](../../../notes/implemented/process/2026-11-30-notes-rule-surface-contract.md) 已写「Evidence 允许保留当时路径与计数」——历史证据节豁免不是新发明，是把已生效的边界翻译成可执行形式。
 3. **成本不对称。** S1/S2 是读与算，S3 是全语料手术；先做便宜且解锁面大的。
 4. **反方向已证伪。** 把 `doc-paths` 直接扩到 `notes/` 会一次报 511 条，其中 390 条是合法历史证据——这正是「先改语料再定判据」会制造的假红。
 
@@ -94,34 +95,43 @@ opened: 2026-11-30
 **决定：把 `doc-paths` 扩到 `notes/implemented` 的现在时段；历史节不读；判据先查搬家簿再查盘。** 不新立门禁、不立节奏动作。四条理由：
 
 1. **判据的天然形状就是「按节」。** `doc-paths` 在 live 文档上已经在做同一件事——读散文/反引号里的路径并要求存在；notes 的唯一差异是还住着 Verification / Testing / Consequences 等历史证据节。正确动作 = 给现有门禁加「notes 现在时段」文件集 + 节过滤器，而不是再造一道只扫 Decision 的窄门禁。511 条反证读数已证：不带节过滤的扩面 = 假红雪崩。
-2. **搬家簿已经是本仓的权威，门禁要先查它。** [test-path-redirects.json](../../checks/test-path-redirects.json) 是三次搬家的权威记录，60/75 条漂移直接命中。`md-links` 为 Markdown 链接查簿，`doc-paths` 当前**不查**（直接 `existsForDoc`），所以反引号里的旧路径没有任何东西读。让 `doc-paths` 查簿 = 让「搬运路径重定向登记簿」这个名字兑现，同时把「搬家忘了登记簿」变成红灯。
+2. **搬家簿已经是本仓的权威，门禁要先查它。** [test-path-redirects.json](../../../checks/test-path-redirects.json) 是三次搬家的权威记录，60/75 条漂移直接命中。`md-links` 为 Markdown 链接查簿，`doc-paths` 当前**不查**（直接 `existsForDoc`），所以反引号里的旧路径没有任何东西读。让 `doc-paths` 查簿 = 让「搬运路径重定向登记簿」这个名字兑现，同时把「搬家忘了登记簿」变成红灯。
 3. **这是本仓已付过钱的机制形状。** `note-seal`（一次封存 + 门禁逐篇复算）与 `md-links` 查簿（先例）都是同一形状：**一次清账，门禁复算**；不是周期性人工体检。本卡沿用，不发明新形状。
-4. **历史证据的边界要钉死在判据里，不靠人记。** [rule/surface Note](../../notes/implemented/process/2026-11-30-notes-rule-surface-contract.md) 已写「Evidence 允许保留当时路径与计数」。门禁把它翻译成可执行形式：现在时段的引用**必须可解析（盘或簿）**；历史节的引用**不读**。证据不追改。
+4. **历史证据的边界要钉死在判据里，不靠人记。** [rule/surface Note](../../../notes/implemented/process/2026-11-30-notes-rule-surface-contract.md) 已写「Evidence 允许保留当时路径与计数」。门禁把它翻译成可执行形式：现在时段的引用**必须可解析（盘或簿）**；历史节的引用**不读**。证据不追改。
 
 **完成判据：** ① `doc-paths` 节过滤器 + 查簿落地；② 现在时段 81 条候选按 S3 口径逐条改准（簿优先 → basename 唯一 → 人工判）；③ `gates.e2e` 先红后绿：向 fixture 的 Decision 段注入旧路径 → 红；还原 → 绿；④ 历史节注入同一旧路径 → 不红（证明节过滤器真的在工作）；⑤ 不做篇数裁剪。
 
 ### S5 节奏与执行者（已定：并入 S4，不另立）
 
-执行者 = 门禁本身。搬家簿在每次 `git mv` 时同 diff 登记；门禁红 = 搬家未登记或现在时段引用失效，两者同一条红灯，不再依赖「记得去查」。[triggers.md](../triggers.md) 那行「notes implemented 只进不出」保留为语义体检触发（归档判断仍是人判），路径事实不再归它管。
+执行者 = 门禁本身。搬家簿在每次 `git mv` 时同 diff 登记；门禁红 = 搬家未登记或现在时段引用失效，两者同一条红灯，不再依赖「记得去查」。[triggers.md](../../triggers.md) 那行「notes implemented 只进不出」保留为语义体检触发（归档判断仍是人判），路径事实不再归它管。
 
 ## 验收标准
 
-1. 三分法在三个真实样本上给唯一答案；S2 表覆盖 226 条、无遗漏。
-2. S3a 的 72 条全部改成现行文件（逐条验存在），38 篇的 diff 与本卡清单逐条对账。
-3. S3b/S3c/S3d 每条有判定行；不删任何独有理由、备选或后果。
-4. 不做篇数裁剪：139 篇不减（S4/S5 不产生归档指标）。
-5. S4 落地四件：`doc-paths` 现在时段过滤器 + 查簿；现在时段 81 条候选改准；`gates.e2e` 双向案例（Decision 注入 → 红 / 历史节注入 → 不红）；`pnpm verify && pnpm test` 绿。
-6. 报告与 `git diff --name-status` 对账；卡在结局时补执行记录。
+1. **语料先行**：现在时段（`Problem` / `Decision` / bespoke 决策节 / `Consequences` / 残余风险）81 条候选逐条改准或判定豁免；改准目标必须在 tracked 树或搬家簿终 点；历史节零改动；不删任何独有理由。
+2. **门禁扩面**：`doc-paths` 对 `notes/implemented/**/*.md` 的现在时段生效，判据 = 现行盘面 ∪ `checks/test-path-redirects.json` 解析终点；历史节（`Alternatives considered` / `Testing` / `Verification` / `Deferred` / `Related` 与带日期证据节）不读；`notes/archived/` 不读（冻结层）。
+3. **先红后绿（双向）**：`gates.e2e --gate=doc-paths` 新增两案例——① 向 fixture 的 Decision 段注入不在盘、不在簿的路径 → 红；② 向 Verification 段注入同一路径 → 不红（节过滤器真在工作）；既有 doc-paths 案例全绿。
+4. **防空语料**：notes 现在时段扫到的路径 token 低于下限 → 红（范围被收窄即红）。
+5. **收尾**：`pnpm verify && pnpm test` 绿；`docs:gen` 刷台账；Note 与卡关闭同变更；卡执行记录与 `git diff --name-status` 对账。
+6. **不做篇数裁剪**：139 篇不减。
 
 ### 第二轮补判（2026-11-30，按现在时段口径重扫）
 
 第一轮只扫了 `## Decision`，漏了 `## Problem` 与 `## Consequences`——它们同样是现在时主张（Problem 陈述现状，Consequences 陈述代价）。按「排除 Alternatives / Testing / Verification / Deferred / Related 与带日期证据节」口径重扫：**142 条在范围内，81 条为漂移候选**（Decision 15 / Consequences 50 / Problem 6 / 残余风险 8），族与第一轮同型（`scripts/lib` 7、`tests/checks` 6、`dev/research.overlay.yml` 5、`docs/guides` 5、`src/lib` 4、`tests/pack` 4）。这 81 条归 S4 ② 一并改准，不另开 S3。
 
+## 判据形状
+
+- **权威事实**：`git ls-files`（tracked 集）∪ `vendor/dsh/` 文件系统 ∪ `checks/test-path-redirects.json` 的解析终点（`resolveRedirect`，沿链到终点）。
+- **读取方**：`checks/lib/repo/doc-surface.mjs` 的 `scanDocument`（路径 token）；新增节过滤 = 对 notes 文件只保留现在时段的行号集合，再喂给同一个 token 流。
+- **坏输入**：现在时段 token 在盘上、在 vendor、在簿终点三处都落空 → 红，报 `文件:行 路径 x 不存在（notes 现在时段是路径合同；历史节不读）`。
+- **旧形态**：现在时段 81 条在扩面前清零，不设 grandfather；历史节的旧路径不追改、不登记。
+- **反证**：`gates.e2e` 两案例（Decision 注入红 / Verification 注入不红）+ 零注入对照组。
+- **歧义即红**：簿里 `from` 已在盘上 / `to` 不在盘上 → 既有 `redirect-ledger` 门禁已红，本门禁只消费不重判。
+
 ## 风险与仍未取
 
 - **最大风险是「改出第三套」**：把历史句也改成现行路径，等于篡改证据。缓解 = S3b/S3c 逐条读句，不用批量替换处理任何带「原/曾/→」标记的行。
 - **basename 映射会撞名**：`final.md`、`oracle.json`、`index.d.ts` 一族已现形；这些一律进 S3b 人工判，不进 S3a 批次。
-- **门禁可能咬住合法的历史件**：S4 方案 2 的豁免面（历史标记 + 占位 + 相对说明符）仍是启发式；若首轮出现假红，回退到方案 1，不改判据迁就语料。
+- **节过滤器是启发式**：历史节按闭集标题识别；一篇 Note 若把证据写在 bespoke 标题下（如「复核轮（2026-09-25）」），靠「带日期」兜底。首轮扩面若出现假红，先看是标题闭集漏项还是语料真的漂移——不改判据迁就语料，只按真实形态补闭集。
 - **仍未取**：S2 脚本不提交，意味着下一个人要重写；这是「报告不是产物」的代价，S4 若选 1，须在触发点里写清复跑方式。
 
 ## 执行记录
@@ -174,6 +184,21 @@ opened: 2026-11-30
 1. **历史标记面比预想宽**：除「原/旧/→/退役」外，「原计划」「由 … 改为」「废除/删除/移除 + 宾语」都属历史或负知识，不追改。
 2. **豁免面是形状而非路径**：`./` `../`、`final/` `workspace/` `request/` `runtime/` `research-workspace/`、`@scope/`、`*.d.ts`、含空格的命令行、以及 gitignore 规则宾语——它们不是「仓内路径主张」，不该进可解析判据。
 
+### S4 落地（2026-11-30）
+
+- **门禁扩面**：`doc-paths` 新增 notes 现在时段子块；判据住 [`checks/lib/repo/note-paths.mjs`](../../../checks/lib/repo/note-paths.mjs)（`notePathProblems`），节过滤器 `presentTenseLines` 住 [`doc-surface.mjs`](../../../checks/lib/repo/doc-surface.mjs)；`a-docs.mjs` 只留文件集与防空语料（549 行，不超 550 上限）。live 文档与 notes 共用同一个盘面解析器 `pathExistsForDoc`（去重，不是压行）。
+- **两条原理性放行**：① 历史证据节不读（owner = rule/surface Note）；② 负知识句宾语不判。「文件主张」判法 = 带扩展名；无扩展名 token 只要求父目录在。施工中曾连续三次加放行词迁就红，停手收口为上述形态——记为对方卡「改出第三套」警告的本仓实例。
+- **语料**：用门禁自己的 `scanDocument` 重量 = 173 条（51 篇），比第一轮自写脚本的 81 条多一倍——口径对齐后承认第一轮是窄的。逐条判：90 条经簿解析不改；约 60 条改准（Problem / Consequences 里的 `dev/*`、`scripts/*`、`docs/design/*`、`tests/INDEX`、`docs/guides/68` 等）；其余按裸目录 / 运行区 / 负知识 / 无扩展名放行；`docs/design/30` 改指现行 `docs/contracts/roles.md`。历史节零改动。
+- **搬家簿补登**：`scripts/smoke/data.entry.mjs` 与 `checks/smoke/data.entry.mjs` → `lifecycle.entry.mjs`（a8f051a8 吸收）；`profile-concurrency.entry` 无承接者不登记，由负知识句放行。
+- **先红后绿**：`gates.e2e --gate=doc-paths` 11 个注入案例全红→全绿，含新增 `doc-paths-note-present-tense`、`doc-paths-note-retired-unregistered`；抓到自指教训——注入句含「退役」会被负知识放行，案例注释已记。`presentTenseLines` 边界测试 5/5（纳入/排除形态各一条，围栏内伪装标题不翻转历史态）。
+- **旧 Note 同 diff 更新**：rule/surface Note 四存储表补 `doc-paths`；`implemented/AGENTS.md` 事实同步条款补机械执行者链。
+- **读数**：`notes 现在时段 588 条路径 token 经盘面/搬家簿解析（65 条经簿）`。
+
+### 未做（如实）
+
+- 符号（非路径 camelCase/PascalCase）漂移仍无机械面——第一轮 5 个逐条判后 3 个负知识、2 个已改述，留人工体检。
+- 对方卡的「篇数上限」不借；139→140 篇不减。
+
 ## 下一步
 
-S4 已定（扩 `doc-paths` 到现在时段 + 查簿，不新立门禁）。落地次序：① 先把现在时段 81 条改准（否则扩面即假红）；② `doc-paths` 加节过滤器与查簿；③ `gates.e2e` 双向案例先红后绿；④ `pnpm verify && pnpm test`。门禁改动触面 = 验收合同，落地前按仓规请用户确认一次（这是本卡唯一需要点头的地方，不是候选菜单）。
+无。卡归档；残余在 Note §Consequences §残余。

@@ -28,6 +28,8 @@
 
 事实（路径、名称、默认值、机制）**随实现同 diff 更新**：改写原地的过时事实，**不追加变更史**。
 链接目标搬家了就改链接，不再靠搬家账本兜底——`md-links` 对 `notes/implemented/` 不承认账本豁免。
+反引号里的内联路径同受 `doc-paths` 把守：现在时段（Problem / Decision / Consequences）必须在盘上或
+搬家簿终点，历史证据节不读（规则 = [Note 现在时段路径合同](process/2026-11-30-notes-present-tense-path-contract.md)）。
 
 **但这不是改写*决定*的许可**：决定或其理由被逆转，必须写新 Note 并互链；旧篇只有在被
 [按合并规则完整吸收](../README.md#何时写一篇) 后才能删。更新事实 = 义务；换决定 = 新篇。

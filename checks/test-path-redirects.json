@@ -2040,6 +2040,16 @@
       "from": "notes/implemented/bug-fix/2026-11-21-bug-stack-repair.md",
       "to": "notes/archived/bug-fix/2026-11-21-bug-stack-repair.md",
       "reason": "2026-11-30 C5 归档批次：交付报告型 Note 移入冻结层；冻结层出处链经账本解析"
+    },
+    {
+      "from": "scripts/smoke/data.entry.mjs",
+      "to": "checks/smoke/lifecycle.entry.mjs",
+      "reason": "2026-11-29 D60 round 3：data.entry 吸收进 lifecycle.entry（a8f051a8）；notes 现在时段路径合同（doc-paths 查簿）补登"
+    },
+    {
+      "from": "checks/smoke/data.entry.mjs",
+      "to": "checks/smoke/lifecycle.entry.mjs",
+      "reason": "2026-11-29 D60 round 3：data.entry 吸收进 lifecycle.entry（a8f051a8）；notes 现在时段路径合同（doc-paths 查簿）补登"
     }
   ]
 }

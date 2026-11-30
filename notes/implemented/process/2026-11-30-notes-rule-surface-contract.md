@@ -15,7 +15,7 @@ Status: implemented
 | 存储 | 管什么 | 时态 | 门禁 |
 |---|---|---|---|
 | `docs/` | 表面、行、合同的现状 | now | `doc-paths` / `count-free` / `doc-now-only` |
-| `notes/implemented/` | 规则 + 为什么 + 输掉什么 + 时间戳证据 | rule + then | `note-format` / `note-owner` / `note-seal` |
+| `notes/implemented/` | 规则 + 为什么 + 输掉什么 + 时间戳证据 | rule + then | `note-format` / `note-owner` / `note-seal`；现在时段（Problem / Decision / Consequences）的内联路径归 `doc-paths`，历史证据节不读 |
 | `checks/`、`tests/` | 规则的证明 | 每次运行 | 自身 |
 | `notes/archived/` | 封存的 then | then，封印 | `note-seal` |
 
