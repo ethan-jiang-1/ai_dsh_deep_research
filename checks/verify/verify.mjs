@@ -46,7 +46,7 @@ const DOMAIN_RUNNERS = [
   [runA, ['md-utf8-newline', 'md-links', 'md-anchors', 'doc-paths', 'doc-drefs', 'archived-note-pointer', 'count-free', 'doc-now-only', 'doc-budgets', 'surface-claims', 'docs-reference-fresh']],
   [runB, ['preset-structure', 'pack-bundle-compat', 'client-half', 'row-deps', 'pack-contract-sync', 'role-list-sync', 'client-keys', 'client-effect-wrap', 'pack-lint', 'cockpit-doc-registry', 'run-context-single-source', 'pack-manifest', 'market-index', 'readme-shape', 'release-vocab']],
   [runClientTokens, ['client-tokens']],
-  [runC, ['note-tree', 'note-format', 'note-status', 'note-seal', 'note-graduation-rewrite', 'dev-skill-format', 'proposed-pointer-live']],
+  [runC, ['note-tree', 'note-format', 'note-status', 'note-seal', 'note-graduation-rewrite', 'note-owner', 'dev-skill-format', 'proposed-pointer-live']],
   [runD, ['vendor-pin', 'vendor-clean', 'pin-agreement', 'align-ledger', 'discipline-na-trigger', 'discipline-state-vocab', 'repo-conventions', 'vendor-links']],
   [runE, ['content-shape', 'dev-runtime-clean', 'overlay-fresh', 'release-version', 'dist-manual-version', 'dist-tarball']],
   [runF, ['secrets-untracked', 'dev-parity', 'host-paths', 'probe-registry', 'guard-red-record', 'gate-ledger-sync', 'test-placement', 'entry-chain', 'backlog-liveness', 'staged-change-pairing', 'port-exclusive', 'hooks-active', 'call-surface', 'no-wide-suppress']],

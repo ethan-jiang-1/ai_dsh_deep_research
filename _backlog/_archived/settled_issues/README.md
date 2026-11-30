@@ -5,6 +5,7 @@
 | [2026-11-13-workflow-substance-gates](2026-11-13-workflow-substance-gates.md) | 加工环路的实体检查：判据形状字段 + Note 同节 + 两道收口门（Note 早写、暂存区配对）+ 复发必答 + 判据测试负例 + 金标准理由；D52；1400 测试 / gates-smoke 108 全绿；[Note](../../../notes/implemented/process/2026-11-13-workflow-substance-gates.md) | 2026-11-13 |
 | 卡 | 结论与去向 | 日期 |
 |---|---|---|
+| [2026-11-30-notes-owner-edge-gate](2026-11-30-notes-owner-edge-gate.md) | owner 边门禁：`note-owner`（现行 owner 出链或 live 入链；Note→Note 不计）+ 13 篇零承接边逐篇补 owner + `note-owner-orphan` 注入案例；阶段二残余 38 篇（只有卡/Note 入链）留 C5 后收紧；verify 全绿 / test 324 pass | 2026-11-30 |
 | [2026-11-30-notes-intake-single-home](2026-11-30-notes-intake-single-home.md) | 收件单点化：notes/README 三问 + class 澄清；issue-to-note 改为 bug 默认 `none`、批共享根因不是触发器、Note 不得是交付报告；backlog README / bug-to-fix / dev-loop / review skill 全部指回唯一 owner；三篇校准样例；verify 全绿 / test 324 pass | 2026-11-30 |
 | [2026-11-30-notes-corpus-fact-cleanup](2026-11-30-notes-corpus-fact-cleanup.md) | 13 篇第三态清零（banner → 正常 Related / 正文事实）+ 9 篇死引用改指现行 owner + `note-format` 行首 `> 历史注记` 红集与 `gates.e2e` 案例；2 处历史/退役清单保留列 C5；verify 全绿 / test 324 pass | 2026-11-30 |
 | [2026-11-30-notes-align-with-dsh](2026-11-30-notes-align-with-dsh.md) | notes 制度与 DSH 完全对齐：class 六类闭集网格（300 篇迁移）+ 结构正本 `note-tree.mjs` + 三行机器 token 与英文骨架 + 活层取消搬家账本豁免（53 篇 157 条就地改写）+ `archived/manifest.json` sha256 封印与 `note-seal` + 宪章重写（README + 四层 AGENTS.md）；verify 全绿 / test 324 pass；[Note](../../../notes/implemented/process/2026-11-30-notes-align-with-dsh.md) | 2026-11-30 |

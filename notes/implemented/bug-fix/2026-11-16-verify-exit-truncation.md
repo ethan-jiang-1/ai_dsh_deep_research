@@ -33,3 +33,7 @@ Status: implemented
 - **根因修在 verify 买到，宿主侧零改动**：不给 `gates.e2e` 加「等 stdout drain 再比对」，代价是只依赖自然退出、不加显式排空等待；换来的是任何一个重定向或管道消费者都能拿到完整失败清单，而不只是 `gates.e2e`。
 - **不缩清单的取舍**：拒绝「只打前 N 条」，代价是失败时输出量偏大（实测 75,522 B）；换来的是报因不被裁掉。
 - **残余风险**：远程 CI 未跑（本提交推送后由 run 116 验证 keyless job），记 U——未跑 ≠ 通过。
+
+## Related
+
+- 规则落点 = [checks/verify/verify.mjs](../../../checks/verify/verify.mjs)（退出前排空 stdout）；测试策略 = [docs/testing.md](../../../docs/testing.md)。

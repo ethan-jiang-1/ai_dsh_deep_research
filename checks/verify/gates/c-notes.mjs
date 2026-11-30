@@ -4,7 +4,7 @@
 // ../context.mjs。改本域门禁只需读本文件——域切分 = docs/testing.md §L0 表的 A–F 分组。
 
 import { readFileSync, readdirSync, existsSync } from 'node:fs';
-import { join } from 'node:path';
+import { dirname, join, relative, resolve, sep } from 'node:path';
 import { ROOT, fail, note, trackedFiles } from '../context.mjs';
 import { maskFencedCode } from '../../lib/repo/note-scan.mjs';
 import { NOTE_ARCHIVE, NOTE_CLASSES, NOTE_LIFECYCLES, walkNoteTree } from '../../lib/repo/note-tree.mjs';
@@ -107,6 +107,45 @@ export function runC() {
     if (hasGrandfather && item.date >= FORMAT_ADOPTED) {
       fail(gate, `${rel}: 豁免注释只对 ${FORMAT_ADOPTED} 之前的 Note 有效（本篇 ${item.date}）`);
     }
+  }
+}
+
+// ── note-owner（每篇 implemented Note 必须有一条可解析的承接边——2026-11-30 C3）──
+// 判据 = 「出链」或「入链」任一：出链指向 docs/decisions|contracts|guides|testing|policy|architecture、
+// tests/、checks/、根 AGENTS.md；入链来自任何 live .md（notes/ 与冻结样本除外）。Note→Note 不计。
+// 阶段一（本卡）= 抓「零承接边」；「只有卡/Note 入链、无现行 owner」的 38 篇列 C3 残余，C5 后收紧。
+// 只证「有承接边且可解析」，不证「承接得对」——后者归 review 抽样。
+{
+  const gate = 'note-owner';
+  const OWNER = /^(?:AGENTS\.md|docs\/(?:decisions|contracts|guides|testing|policy|architecture)\.md|docs\/(?:contracts|guides)\/|tests\/|checks\/)/;
+  const { notes: noteItems } = walkNoteTree(join(ROOT, 'notes'));
+  const active = noteItems.filter((item) => item.lifecycle === 'implemented');
+  if (active.length === 0) fail(gate, 'notes/implemented/ 为零——承接边检查失去对象（防空语料）');
+  const relOf = (fromRel, target) => relative(ROOT, resolve(dirname(join(ROOT, fromRel)), target)).split(sep).join('/');
+  const linksOf = (fromRel, text) => [...text.matchAll(/\]\(([^)\s]+)\)/g)]
+    .map((m) => m[1].split('#')[0])
+    .filter((raw) => raw && !/^[a-z]+:/i.test(raw))
+    .map((raw) => relOf(fromRel, raw));
+  const owned = new Set();
+  for (const item of active) {
+    if (linksOf(item.rel, readFileSync(item.abs, 'utf8')).some((p) => OWNER.test(p))) owned.add(item.rel);
+  }
+  const live = trackedFiles({
+    gate,
+    glob: '*.md',
+    exclude: (f) => f.startsWith('vendor/') || f.startsWith('notes/') || f.startsWith('snapshots/replay/') || f.startsWith('tests/fixtures/'),
+    emptyMsg: '防空语料：未扫到任何 live .md',
+  });
+  if (live) {
+    const activeSet = new Set(active.map((item) => item.rel));
+    for (const { rel, text } of live) {
+      for (const p of linksOf(rel, text)) if (activeSet.has(p)) owned.add(p);
+    }
+    const missing = active.filter((item) => !owned.has(item.rel));
+    for (const item of missing) {
+      fail(gate, `${item.rel}: 无承接边——正文没有指向现行 owner 的链接，也没有任何 live .md 链回它；补 owner 或归档`);
+    }
+    if (missing.length === 0) note(gate, `${active.length} 篇活跃 Note 均有承接边（现行 owner 出链或 live 入链）`);
   }
 }
 

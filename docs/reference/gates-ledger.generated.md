@@ -38,6 +38,7 @@
 | `note-status` | `checks/verify/gates/c-notes.mjs` | notes/ 的时态与状态面——2026-09-25 用户诉求落地： | `note-status-charter-missing` |
 | `note-seal` | `checks/verify/gates/c-notes.mjs` | 冻结层封印——对齐 vendor scripts/verify-archived-agent-notes.ts，2026-11-30 | `note-seal-tamper`、`note-seal-manifest-missing` |
 | `note-graduation-rewrite` | `checks/verify/gates/c-notes.mjs` | implemented 活跃 Note 零计划体残留——"毕业 = 正文改写" | `note-graduation-plan-heading` |
+| `note-owner` | `checks/verify/gates/c-notes.mjs` | 每篇 implemented Note 必须有一条可解析的承接边——2026-11-30 C3 | `note-owner-orphan` |
 | `dev-skill-format` | `checks/verify/gates/c-notes.mjs` | .agents/skills/ 开发技能的形状——vendor .agents/skills/ | `dev-skill-format-name-mismatch` |
 | `proposed-pointer-live` | `checks/verify/gates/c-notes.mjs` | live 文件里指向 notes/proposed/<x>.md 的具体指针必须存在 | `proposed-pointer-dangling` |
 | `vendor-pin` | `checks/verify/gates/d-vendor.mjs` | vendor/dsh submodule 在位且钉住 dsh-v0.2.1-rc.5 = b830ec950f； | NO_CASE：断言对象 = submodule 钉身份（副本不含 submodule 内容，基线即红） |

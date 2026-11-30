@@ -71,3 +71,7 @@ Status: implemented
 - **代价 = 漂移门放过非运行时文件**：README/LICENSE 只逐条提示、不判红；换来的是页面行为仍由 `lib/` / presets / content / locale / cordis.patch.yml 逐文件严格比对，改一行 README 不再把整条通道判死。
 - **代价 = 诊断现场多留文件**：每份 verdict 多一份 `page.html`（实测活通道快照 595 KB），并新增 `client-load-latest.json` 指针；换来的是「哪里没渲染」「最近一次是红是绿」不用再靠截图与 `ls -t` 猜。
 - **残留风险**：本轮先用显式字段与坏提示修，`run-status` 聚合入口留到下一轮；方法库 tool smoke 进 deploy 的尝试在 CI 红于 `system.node` 缺席（native 产物），已按「未跑 ≠ 通过」撤回并登记 trigger。
+
+## Related
+
+- 测试与完成判断策略 = [docs/testing.md](../../../docs/testing.md)。

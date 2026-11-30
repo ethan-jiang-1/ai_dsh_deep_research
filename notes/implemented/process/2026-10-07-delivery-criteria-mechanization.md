@@ -105,3 +105,7 @@ Status: implemented
 - 队列：本条目毕业离队，▶ 移交「审计 P3 收尾轮」。
 - 归档区门禁现状：除豁免登记 7 bundle 的既有红门（门①/②/③/L 如实保留）外，契约期交付
   bundle 门A 全绿。
+
+## Related
+
+- 现行交付合同 = [data-model](../../../docs/contracts/data-model.md)。

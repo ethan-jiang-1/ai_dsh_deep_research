@@ -30,3 +30,7 @@ Status: implemented
 - **代价 = 豁免面多一条正则**：`GENERATED` 增 `^vendor\/dsh\/.+\/lib\/` 后，vendor 构建产物整体退出该守卫的断言范围；换来的是 keyless 合同「fresh clone 无 vendor 构建也能跑」在 `pnpm test` 里成立，ci.yml 的 keyless job 不必为守卫补 vendor-build。
 - **代价 = 守护范围收窄到「运行期确实在场的路径」**：真正的搬家断链仍要红，只是 vendor lib 这类构建产物不再算断链；换来的是 BUG-192/193 的子进程 argv 保护留着，没有靠删/弱守卫换绿。
 - **残留风险**：远程 CI keyless 真跑当时没验（HEAD ahead origin 未 push，remote runs 只读不可见），本地 clean clone 213/213 只是本机证据，如实记为「未跑」而不是绿。
+
+## Related
+
+- 守卫落点 = [smoke-child-paths.test.mjs](../../../tests/checks/repo/smoke-child-paths.test.mjs)；测试策略 = [docs/testing.md](../../../docs/testing.md)。

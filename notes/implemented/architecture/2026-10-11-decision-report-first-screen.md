@@ -65,3 +65,5 @@ boot run 通道时新 skill 自然生效；模板镜像与 overlay 为同步/重
 （用户 2026-10-11 直派落地；设计依据 = 研究稿
 [2026-10-11-executive-research-ux](../../../_backlog/_archived/research/2026-10-11-executive-research-ux/index.md)
 P0 候选③「结论可信度可判断」）。
+
+- 现行合同 = [data-model](../../../docs/contracts/data-model.md)（`final.md` 结构与审查面）。

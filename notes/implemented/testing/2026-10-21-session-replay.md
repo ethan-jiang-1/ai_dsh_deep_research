@@ -41,3 +41,5 @@ Status: implemented
 ## Related
 
 `scene-capture` 只能抓"当场"，`snapshot-replay` 回放的是录制好的固定语料；"三天前那场 run 的页面当时/现在到底是什么样"此前没有一条命令能回答。本条目补这一角：任意历史会话 → 真实 UI 重开 → 场景包。
+
+- 回放判据与测试策略 = [testing](../../../docs/testing.md)。

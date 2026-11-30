@@ -11,7 +11,7 @@ opened: 2026-11-30
 
 **问题与期望结果：** `notes/` 同时出现三类症状：① 与代码/prompt 不一致（4 道事实门禁整树排除 notes，11 篇引已删除的 `docs/evaluation.md`，13 篇仍带已退役的 `> 历史注记`）；② 收件随 agent 波动（59 篇轮次框架、39 篇 fix 标题、23 篇逐文件清单，Note 变成 bug 卡的交付报告副本）；③ 废弃件变噪声（19 篇零入链，本仓 2026-10-08 体重检已实证归档判据 8/8 被对抗证伪）。期望结果：把「当前打扫」与「今后防线」分成两条轨道——打扫清掉已知为假/已退役/无主的件，防线让新漂移、无主、空承诺很快变红，并把「Note = 规则 + 表面 + 时间戳证据」固化进收件、门禁与 review。
 
-**当前情况：** 体检已定性（[材料](../research/notes-signal-to-noise/2026-11-30-notes-signal-to-noise.md)）；`issue → note` 的载体判定已按「bug 默认 `none`、批量共享根因不是 Note 触发器」改毕（见 §四）；**Wave 0 已完成**：C1（13 篇第三态 → 0、`note-format` token 红集 + `gates.e2e` 案例、9 篇死引用改指）、C2（收件三问单点化 + 3 篇校准样例 + 五个消费面指回）；Wave 1 的 C3 已翻 `待落地`，政策 RFC 待建。
+**当前情况：** 体检已定性（[材料](../research/notes-signal-to-noise/2026-11-30-notes-signal-to-noise.md)）；`issue → note` 的载体判定已按「bug 默认 `none`、批量共享根因不是 Note 触发器」改毕（见 §四）；**Wave 0 与 Wave 1 已完成**：C1（13 篇第三态 → 0、token 红集、9 篇死引用）、C2（收件三问 + 3 篇校准样例 + 五个消费面）、C3（`note-owner` 门禁 + 13 篇零承接边清零 + 38 篇阶段二残余）；政策 RFC 已建待评审。下一步 Wave 2 = C4 prompt oracle + C5 归档体检。
 
 **已定（owner，2026-11-30）：** 三处按长期正确取：① C3 用**双向** owner 边（出链或现行面入链都算）——D 台账从反向拥有 45 篇，只求出链会逼出伪链接；红 corpus = 13 篇，严格 67 篇清单留作 C5 残余。② C3/C5 切分按「13 无主件归 C3、文体型归 C5」执行；若 C3 已归档某篇，从 C5 名单去重。③ 政策层走 `notes/proposed/process/` RFC，C3 设计稳定后同变更建，不直接改宪章。
 
@@ -37,8 +37,8 @@ opened: 2026-11-30
 
 ### Wave 1 · owner 边 + 政策
 
-- **C3** [owner 边门禁](2026-11-30-notes-owner-edge-gate.md)：`note-owner` 门禁 + 13 篇无主件逐篇 link/archive；红 corpus = 当前 13（双向口径），收紧口径时列出 67 的清单作为后续候选。退出 = 门禁 + 案例 + 0 无主。
-- **RFC**：`notes/proposed/process/2026-11-30-notes-rule-surface-contract.md`，把四存储、规则执行等级、owner 边写成可评审决定；C3 的设计稳定后同变更建。
+- **C3** [owner 边门禁（已结）](../_archived/settled_issues/2026-11-30-notes-owner-edge-gate.md)：`note-owner` 门禁 + 13 篇零承接边逐篇补 owner；阶段二残余 38 篇（只有卡/Note 入链）留 C5 后收紧。
+- **RFC**：[2026-11-30-notes-rule-surface-contract](../../notes/proposed/process/2026-11-30-notes-rule-surface-contract.md)（已建，待显式评审）：四存储、规则执行等级、owner 边、收件三问与忘记纪律。C3 的设计与它同变更稳定。
 - 为什么 C3 在 C5 前：无主件是「机制性」的，先用门禁逼出处置；文体型是「判断性」的，留到 C5 用同一把尺。
 
 ### Wave 2 · prompt oracle + 归档体检

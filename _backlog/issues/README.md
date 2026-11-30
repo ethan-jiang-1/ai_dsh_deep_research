@@ -7,7 +7,6 @@
 | 卡 | 状态 | 一句话 |
 |---|---|---|
 | [notes 信噪比计划](2026-11-30-notes-signal-to-noise-program.md) | 待落地 | 两条轨道（当前打扫 / 今后防线）与 Wave 0–3 |
-| [C3 owner 边](2026-11-30-notes-owner-edge-gate.md) | 待落地 | 每篇活跃 Note 一条可解析承接边 |
 | [C4 prompt oracle](2026-11-30-notes-prompt-oracle-binding.md) | 推敲中 | 五篇试点、再决定要不要门禁 |
 | [C5 归档体检](2026-11-30-notes-archive-triage.md) | 推敲中 | 交付报告型 Note 的可复核处置 |
 

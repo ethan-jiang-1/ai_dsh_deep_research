@@ -1,13 +1,13 @@
 ---
-status: 待落地
+status: 已结
 opened: 2026-11-30
 ---
 
 # 推敲：C3 owner 边门禁——每篇活跃 Note 必须有一条可解析的承接边
 
-> 立卡：2026-11-30 ｜ 状态：待落地 ｜ 类型：Task ｜ 结论倾向：现在做 ｜ 可关闭：否
-> 去向：implemented — `notes/implemented/process/2026-11-30-notes-owner-edge.md`（交付时建）
-> 父卡：[notes 信噪比计划](2026-11-30-notes-signal-to-noise-program.md) ｜ 证据：[体检材料 §2/§3.3](../research/notes-signal-to-noise/2026-11-30-notes-signal-to-noise.md)
+> 立卡：2026-11-30 ｜ 状态：已结 ｜ 类型：Task ｜ 结论倾向：现在做 ｜ 可关闭：是
+> 去向：none — `note-owner` 门禁（`checks/verify/gates/c-notes.mjs`）+ `notes/implemented/AGENTS.md`（承接边条款）
+> 父卡：[notes 信噪比计划](../../issues/2026-11-30-notes-signal-to-noise-program.md) ｜ 证据：[体检材料 §2/§3.3](../../research/notes-signal-to-noise/2026-11-30-notes-signal-to-noise.md)
 
 **问题与期望结果：** 一篇活跃 Note 是否还有主，今天只能靠人读。实测：13 篇既没有出链到 `docs/`/`tests/`/`checks/`，也没有被任何现行面链回；67 篇没有出链（严格口径）。没有主，就没有「这篇的现在时结论由谁负责保持为真」，归档判断也失去锚。期望：新增 `note-owner` 门禁——每篇 `implemented` Note 至少有一条**可解析的承接边**，方向不限；红 corpus 是这 13 篇，逐篇 link 或 archive 后转绿。
 
@@ -44,6 +44,14 @@ opened: 2026-11-30
 3. `gates.e2e --gate=note-owner` 有红 → 绿案例；案例表与 `gates-cases.mjs` 同 diff。
 4. 67 篇严格无出链的清单作为残余列出，不要求本卡清零。
 5. `pnpm verify && pnpm test` 绿。
+
+## 执行记录
+
+- **门禁**：`note-owner` 上线（`checks/verify/gates/c-notes.mjs`、`context.gates`、`verify.mjs` 域映射）；判据 = 现行 owner 出链（docs/decisions|contracts|guides|testing|policy|architecture、tests/、checks/、根 AGENTS.md）或任何 live `.md` 入链；Note→Note 不计。
+- **阶段一红 corpus = 13 篇零承接边**，逐篇补 owner（不制造伪链接）：data-model / client-ui / roles / release / presets / testing / checks 等现行 owner，或具体守卫测试；
+- **阶段二残余 = 38 篇**：只有卡/Note 入链、无现行 owner 出链；阶段一放过，C5 归档体检后收紧为「现行面 owner」。
+- **红绿**：`note-owner` 注入案例 `note-owner-orphan` 先红后绿；`pnpm docs:gen` 刷新台账。
+- **验证**：`pnpm verify` 全绿；`pnpm test` 324 pass / 0 fail。
 
 ## 关闭条件
 

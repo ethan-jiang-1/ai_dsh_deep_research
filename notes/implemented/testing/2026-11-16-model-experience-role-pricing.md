@@ -40,3 +40,7 @@ Status: implemented
 - **代价**：新增 `scripts/smoke/model-experience.e2e.mjs` 与 fixtures（driver / mock-llm / 补丁）成为常驻维护面；该冒烟需 native `system.node`，CI keyless job 不含它（dev-only），只在本机收尾时把关。
 - **代价**：首跑暴露了真实组合缺陷——只叠 lead/scout/workers 时 `Unknown agent preset: analyst`（exit 1），必须补全 preset roster 才转绿，说明这套冒烟对 roster 完整性敏感。
 - **残余风险**：计价只证组装面，不证模型遵守；真模型档行为不在本冒烟范围，记为 U 而不是绿。
+
+## Related
+
+- 驱动与计价落点 = [model-experience.e2e.mjs](../../../checks/smoke/model-experience.e2e.mjs)；内容组织合同 = [presets](../../../docs/contracts/presets.md)。

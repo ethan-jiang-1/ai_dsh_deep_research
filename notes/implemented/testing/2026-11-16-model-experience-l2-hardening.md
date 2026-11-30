@@ -34,3 +34,7 @@ Status: implemented
 - **结构合规买到，行预算没抬**：恢复 H4 并保留一段一物理行后 en 仍是 309≤310，没有动 `readme-shape` 的顶；代价是 Model Experience 的描述从 bold 内联改回 H4 分层，表达空间变窄。
 - **双语同构的维护成本**：zh 同步保 `readme-bilingual` 同构（h4=6），代价是每次改 EN 都要同步 zh；换来的是两侧标题层级可机械对账。
 - **残余风险**：远程 CI 未跑（待 GAP-1 Linux 修复后一并推送验），记 U——未跑 ≠ 通过。
+
+## Related
+
+- 驱动与断言落点 = [model-experience.e2e.mjs](../../../checks/smoke/model-experience.e2e.mjs)；测试策略 = [docs/testing.md](../../../docs/testing.md)。

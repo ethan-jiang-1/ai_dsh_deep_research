@@ -63,3 +63,7 @@ macOS；Node 22.23.1；pnpm 11.7.0；全局 DSH 0.2.1-rc.5。工作树改动未�
 - **代价 = 边界判据变细、要两向自检**：`runtime/` 与 `research-workspace/` 只禁 `sessions` / `drt_*` 形态，
   不再是按目录名整片判运行数据；换来的是 `tests/fixtures` 里的同名样本与 `runtime` 的 tracked 骨架
   （README / `.gitkeep`）不再被误判，`handoff.e2e` 的边界判据两向自检在场。
+
+## Related
+
+- 移交与发布合同 = [release](../../../docs/contracts/release.md)。

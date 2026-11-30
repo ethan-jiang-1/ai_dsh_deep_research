@@ -65,3 +65,7 @@ skill 都写了 ≤200 字，但无任何机械检出；2026-10-11 存量标定 
 - **代价 = 升硬门前置写死**：措辞收紧后连续 ≥3 场 ≤200 字达标才把门① 的 WARN 升为 RED，仍超限则继续收敛 skill；换来的是条件有可复跑的仪器（`plan-card-stats.mjs`，实测 627 场会话命中 2 张卡），不靠记忆。
 - **代价 = 检出挂 node-gate 门①，不进 `verify.mjs`**：计划卡长度是 run 期行为、数据住 gitignored 运行区；换来的是仓库结构门不被运行区数据污染，本仓「运行区完整性归 critic + run-gate + 观察面」的既有分工不变。
 - **代价 = 措辞改动落在 skill 正文而非 persona**：`presets/lead/skills/research-brief/SKILL.md` §6 写明计数口径与「呈卡前先数字数」；换来的是不动模型可见的 persona、不触发 lead fixture 重录，改动面更小而证据面 = L1 + L4-lite。
+
+## Related
+
+- run 门与 WARN 口径 = [checks/README.md](../../../checks/README.md)；测试策略 = [docs/testing.md](../../../docs/testing.md)。

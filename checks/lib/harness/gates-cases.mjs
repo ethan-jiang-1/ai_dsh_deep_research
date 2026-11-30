@@ -666,6 +666,11 @@ export const CASES = [
   { id: 'note-format-retired-third-state', gate: 'note-format', mutate: (dir) => {
     appendFileSync(firstNoteOfLifecycle(dir, 'implemented'), '\n> 历史注记（2026-10-30）：探针\n');
   } },
+  // note-owner（2026-11-30 C3）：零承接边的新 Note 必须红。
+  { id: 'note-owner-orphan', gate: 'note-owner', mutate: (dir) => {
+    writeFileSync(join(dir, 'notes', 'implemented', 'process', '2099-01-01-ownerless-probe.md'),
+      '# Agent Note: ownerless probe\n\nStatus: implemented\n\n## Problem\nprobe\n\n## Decision\nprobe\n\n## Alternatives considered\nprobe\n\n## Consequences\nprobe\n');
+  } },
   // note-seal（2026-11-30 冻结封印）：任何字节改动与清单缺席都必须红。
   { id: 'note-seal-tamper', gate: 'note-seal', mutate: (dir) => {
     appendFileSync(firstNoteOfLifecycle(dir, 'archived'), '\n篡改探针\n');

@@ -45,3 +45,7 @@ macOS；Node 22.23.1；pnpm 11.7.0。工作树改动未提交、未 push。
 - **代价 = 读的人要分清自己撞的是哪一档**：下放触发与失控硬顶是两级合同，红的意义不同；换来的是
   统一到任一个数都会造成的两种失效被避开——只留 10,000 时硬顶余量不可达（首刀后只剩 4 字符，
   任何编辑直接红），只留 12,288 时下放触发没有执行面。
+
+## Related
+
+- 内容预算与手册合同 = [presets](../../../docs/contracts/presets.md)；门禁 = `content-shape` / `checks/lib/repo/content-budget.mjs`。

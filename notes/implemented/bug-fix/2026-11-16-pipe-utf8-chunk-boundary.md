@@ -31,4 +31,8 @@ Status: implemented
 - **代价 = 11 处入口逐处改累加式**：先 `child.stdout.setEncoding('utf8')`（`stderr` 同）再直接拼 `chunk`，`tests/checks/boot-timer.test.mjs` 的假流还要补 no-op；换来的是逐 chunk 解码能跨边界拼字符，U+FFFD 假红不再出现。
 - **代价 = 新增一条类级守卫**：凡入口出现 `.stdout.on('data'` 即要求同文件有 `.stdout.setEncoding('utf8')`；换来的是同一类缺陷新增入口时会在 `smoke-contract` 里被点名，而不是再靠人记得。
 - **代价 = 不做模糊匹配**：不给 `expect` 去 U+FFFD 或放宽匹配；换来的是真实乱码与真实缺文本仍会红，守卫哲学不破。
+
+## Related
+
+- 类级守卫 = [smoke-contract.test.mjs](../../../tests/checks/shared/smoke-contract.test.mjs)；测试策略 = [docs/testing.md](../../../docs/testing.md)。
 - **残留风险**：Linux 容器内 `gates.e2e` 的 9 个非 ASCII-expect 案例修复后仍失败且失败案例轮换，复现环境（Docker Desktop + macOS bind mount virtiofs + root）可能不忠实于 GitHub runner，根因未定——本篇只声称「UTF-8 边界加固」，不声称「Linux CI 已绿」。
