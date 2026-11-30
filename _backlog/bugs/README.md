@@ -18,7 +18,10 @@
 
 | 卡 | 状态 | 严重级 | 一句话 |
 |---|---|---|---|
-| [BUG-490](BUG-490-method-editor-fixture-missing-manual-runtime-context.md) | 排查中 | P2 | `method-editor` 快照 fixture 的 runtime-context 缺 `content/manual.md`（938 字符 vs 手册 9,993），`replay-fixtures` 世代守卫在 HEAD 常红；须真模型档重录做对照实验 |
+
+## 最近归档
+
+（2026-11-30 单张〔490〕：[490](../_archived/fixed_bugs/BUG-490-method-editor-fixture-missing-manual-runtime-context.md) `replay-fixtures` 的手册面改为消费产品谓词 `shouldInjectManual(role)` 并双向钉住（该注入必须有、不该注入必须没有），根因 = `87c16fe8` 起产品刻意排除 `method-editor` 而守卫仍要求每个角色都有手册。）
 
 ## 最近归档
 

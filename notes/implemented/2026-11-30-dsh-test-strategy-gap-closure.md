@@ -88,7 +88,7 @@ DSH 的 corpus 契约是「每份 committed `session*.jsonl` 过一遍真 catalo
 
 ## 环境状态
 
-- **HEAD 既有一红，不在本轮范围**：`tests/run/harness/replay-fixtures.spec.mjs:157` 报 `method-editor: runtime-context 与当前 content/manual.md 漂移`。已核对该 fixture 最后一次重录（`87c16fe8`，2026-11-30）**晚于**手册最后修改（`1487583e`，2026-11-21），所以不是"手册更新后未重录"，指向重录当时的 profile 形态。需要一次真模型档重录做对照实验才能定性 → 立 [BUG-490](../../_backlog/bugs/BUG-490-method-editor-fixture-missing-manual-runtime-context.md)（`排查中`），**未动守卫、未动 fixture**（改断言迁就数据不是修法）。
+- **HEAD 既有一红，不在本轮范围**：`tests/run/harness/replay-fixtures.spec.mjs:157` 报 `method-editor: runtime-context 与当前 content/manual.md 漂移`。已核对该 fixture 最后一次重录（`87c16fe8`，2026-11-30）**晚于**手册最后修改（`1487583e`，2026-11-21），所以不是"手册更新后未重录"，指向重录当时的 profile 形态。需要一次真模型档重录做对照实验才能定性 → 立 [BUG-490](../../_backlog/_archived/fixed_bugs/BUG-490-method-editor-fixture-missing-manual-runtime-context.md)（`排查中`），**未动守卫、未动 fixture**（改断言迁就数据不是修法）。
 - **`model-smoke` 启用后的运行前提**：仓库必须配 `DEEPSEEK_API_KEY` secret，否则 master push 会因 preflight 硬失败判红——这是设计内的「未跑 ≠ 通过」；配好之前，真模型证据仍由本地/里程碑档提供。fork PR 在 job 级条件跳过（显示 skipped，不是绿）。
 - **覆盖率重估（R4.3，已实测但不足以立门）**：`pnpm test:coverage` 实跑 → `all files 76.15% 语句 / 83.19% 分支 / 74.59% 函数`（1841 项 / 1840 绿 / 1 红 = 下方既有项）。**但这组数不能当门**：它统计的是整条 spec 车道的 import 图（含 `checks/lib`、`tests`、`tools`），没有 `packages/deep-research-pack/src/**` 的 per-file 汇总——`node --test` 的内建 reporter 只在 `all files` 一级聚合。要立 DSH 那种 per-file 门，缺的是**按 `src/**` 收窄的 per-file 报告**（换 reporter 或自写聚合），不是缺一个百分比。这是重估的确切前置，写在这里以免下次又从头量。
 - **团队 keyless 回放（R4.1）与快照 sidecar（R4.2）**：本轮未落地。团队回放需要先实测 `spawn_teammate` 产生的会话在 `dsh-llm-replay` 下按什么键绑定（`childFiles` 还是多实例）——`llm-replay/README` 写明「按 first-call 序绑定、假定顺序委派」，并发 fan-out 下会非确定，必须先验证再决定录什么；sidecar 要动录制器（`tools/record/record-role-fixture.mjs`）并重录，属一次独立的基线变更。

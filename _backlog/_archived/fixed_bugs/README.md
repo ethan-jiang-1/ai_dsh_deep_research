@@ -6,6 +6,7 @@
 
 | Bug | 标题 | 修复 commit | 日期 |
 |---|---|---|---|
+| [490](BUG-490-method-editor-fixture-missing-manual-runtime-context.md) | `replay-fixtures` 手册面消费产品谓词 `shouldInjectManual(role)` 并双向钉（产品在 `87c16fe8` 起刻意排除 method-editor，守卫手抄了「每角色都有手册」） | （shouldInjectManual(role) 双向断言） | 2026-11-30 |
 | [489](BUG-489-protocol-audit-full-report-custom-sections-still-red.md) | `research-brief` 约定 `output.sections` 对齐交付语言 H2，`protocol-audit-core` 对中文报告自定义英文 slug 在节数充足时降级 `final-sections-unmapped` warning | （checkFinalSections unmatchedCjk + research-brief output.sections 约束） | 2026-11-28 |
 | [488](BUG-488-fetch-fallback-local-timeout-misclassified-as-web-aborted.md) | `fetch-fallback` 区分腿级 deadline 超时与调用方取消，归一 `WEB_FETCH_TIMEOUT` 并补真 `HttpFetchProvider` 契约测试 | （withDeadline + localSignal/apiSignal 超时归因 + fetch-fallback-http.vendor.spec） | 2026-11-28 |
 | [487](BUG-487-coverage-gate-xcheck-fanout-conflict-and-final-counts.md) | review-contract 支持已脚注声明跨行 xcheck 卡独占计数，补全交付前盘面点数护栏 | （exclusiveCounts + footnoteAccountsFor + 交付前点数护栏） | 2026-11-28 |

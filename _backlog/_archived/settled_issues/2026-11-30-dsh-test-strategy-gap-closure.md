@@ -15,7 +15,7 @@ opened: 2026-11-30
 
 **未决问题：** 执行期三个实测核对点——① R1.3 进程内真 Loader boot 须走 `tests/vendor/` 车道（pack client tsconfig 下 cordis 解析到另一份，`export-shape.vendor.spec` 已踩过）；② R3 的 fork PR 跳过形态：本仓单人仓，先做 master push + 同仓 PR 触发，fork 贡献者出现时再接 `e2e.yml` 形态；③ R4 团队回放需先实测 `spawn_teammate` 会话在 `dsh-llm-replay` 下的脚本绑定方式（`childFiles` 或多实例），不可行则立卡登记而非硬塞。
 
-**结论：** R0–R3 全部落地并经先红后绿实证（逐条证据 = 笔记「实际跑过的验证」）；R4 两项（团队 keyless 回放、覆盖率重估）需一次实测对照实验，未在本轮落地，去向登记在笔记「环境状态」并由本卡结论承接。HEAD 既有一红（method-editor 夹具缺手册）另立 [BUG-490](../../bugs/BUG-490-method-editor-fixture-missing-manual-runtime-context.md)。
+**结论：** R0–R3 全部落地并经先红后绿实证（逐条证据 = 笔记「实际跑过的验证」）；R4 两项（团队 keyless 回放、覆盖率重估）需一次实测对照实验，未在本轮落地，去向登记在笔记「环境状态」并由本卡结论承接。HEAD 既有一红（method-editor 夹具缺手册）另立 [BUG-490](../../_archived/fixed_bugs/BUG-490-method-editor-fixture-missing-manual-runtime-context.md)。
 
 **下一步：** 无（卡已结）。日后 R4 两项重启 = 引用本卡的新卡。
 

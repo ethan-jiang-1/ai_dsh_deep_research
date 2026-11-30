@@ -15,6 +15,12 @@
 // 负例留证 2026-11-14：BUG-013 / BUG-080——旧版只查 source 哈希格式（40-hex），不验 fixture 内
 // 模型可见组装载荷与当前 pack 源同代，导致 42b589e7 用过期 harness-home 录入了旧 manual.md 而绿灯漏过；
 // 现直连 loadReplayScene + presetRoles + yaml AST 逐角色对账 persona / skill-catalog / manual.md / vendor pin。
+// 负例留证 2026-11-30（BUG-490）：手册面改成消费产品判据 `shouldInjectManual` 后双向钉。实跑三例：
+//   ① `shouldInjectManual` 恒 true（模拟产品取消排除集）→ `method-editor: runtime-context 与当前
+//      content/manual.md 漂移` 红；② 恒 false（模拟产品全都不注入）→ `lead: shouldInjectManual 判为
+//      「不注入」，但 runtime-context 里出现了完整手册` 红；③ 还原 → 3/3 绿。
+//   红因档案：`87c16fe8` 同时引入 `MANUAL_EXCLUDED_PRESETS = {method-editor}` 与重录该 fixture
+//   （runtime-context 11398 → 938 字符），产品与录制都自洽，**只有守卫还在要求每个角色都有手册**。
 
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
@@ -23,6 +29,7 @@ import { join, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { cardTitleOf, parseArgsObject } from '../../../packages/deep-research-pack/src/lib/events/tool-card.ts'
 import { foldActivityRows } from '../../../packages/deep-research-pack/src/lib/events/activity-fold.ts'
+import { shouldInjectManual } from '../../../packages/deep-research-pack/src/content/index.ts'
 import { loadReplayScene } from '../../../checks/lib/harness/replay-scene.mjs'
 import { presetRoles } from '../../../checks/lib/shared/roles.mjs'
 import { yaml } from '../../../checks/lib/test-infra/workspace-parsers.mjs'
@@ -103,8 +110,16 @@ function checkRoleFixtureAlignment({ role, events, sourceVendor, expectedVendorP
     .flatMap((e) => e.data.content ?? [])
     .map((part) => (part?.text ?? '').replace(/[^\s"'`]*\/profiles\/[^/\s"'`]+\/node_modules\/dsh-deep-research-pack/g, '<replay:pack-root>'))
     .join('\n')
-  if (!runtimeText.includes(expectedAssembly.manualExpected)) {
-    problems.push(`${role}: runtime-context 与当前 content/manual.md 漂移（疑似陈旧 profile 录制）`)
+  // 手册注入面是**产品判据**，不是每个角色都有：`content/index.ts` 的 shouldInjectManual 决定
+  // 哪些 preset 不读 17 KB 研究手册（当前 = method-editor）。这里直接消费那个谓词，不手抄角色名单
+  // ——否则产品改了排除集，守卫会拿旧期望判红（BUG-490 就是这样红的），或反过来漏判。
+  if (shouldInjectManual(role)) {
+    if (!runtimeText.includes(expectedAssembly.manualExpected)) {
+      problems.push(`${role}: runtime-context 与当前 content/manual.md 漂移（疑似陈旧 profile 录制）`)
+    }
+  } else if (runtimeText !== '' && runtimeText.includes(expectedAssembly.manualExpected)) {
+    // 两侧都钉：被排除的角色**不许**携带手册。只放行不反向断言 = 产品把排除集清空时守卫仍绿。
+    problems.push(`${role}: shouldInjectManual 判为「不注入」，但 runtime-context 里出现了完整手册——产品排除集与录制不一致`)
   }
 
   return problems
