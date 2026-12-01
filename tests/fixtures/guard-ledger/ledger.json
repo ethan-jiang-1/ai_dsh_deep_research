@@ -2846,6 +2846,30 @@
       "oracleType": "canonical",
       "status": "closed",
       "redRecipe": "§11 合回单行（只留 vN 形态）→ BUG-503 例红"
+    },
+    {
+      "id": "BUG-507",
+      "mechanism": "回合悬空（turn 未收口 + 最后事件是 tool/result + 静默超阈值）必须判 stalled；工具结果里的 Error 文本计入最后回合错误",
+      "guard": "tests/cockpit/lib/run/health.spec.mjs",
+      "oracleType": "canonical",
+      "status": "provisional",
+      "redRecipe": "去掉 health.ts 的悬空回合判据（回到只认 lastTurnError）→ 「回合悬空」例红；删掉 tool/result 错误提取 → 横幅错误文本例红"
+    },
+    {
+      "id": "BUG-509",
+      "mechanism": "回合以错误结束（turn/end.reason.error/failure）必须计入最后回合错误并触发停摆",
+      "guard": "tests/cockpit/lib/run/health.spec.mjs",
+      "oracleType": "canonical",
+      "status": "provisional",
+      "redRecipe": "删掉 health.ts 的 data.reason 分支 → 「turn/end 的 reason.error」例红"
+    },
+    {
+      "id": "BUG-510",
+      "mechanism": "run-e2e 新实例凭据预置：候选序 DSH_DEV_HOME→DSH_HOME→仓内 dev home；无来源 exit 2",
+      "guard": "tests/run/channel/run-e2e.spec.mjs",
+      "oracleType": "structured",
+      "status": "provisional",
+      "redRecipe": "删掉 credentialSourceOf 的仓内兜底 → 「无来源 = 前置缺席」例红"
     }
   ]
 }

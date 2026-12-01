@@ -326,6 +326,7 @@ const zhBase = {
   rowMenuAria: '{name} 的操作',
   streamFailureBanner: '⚠️ 上游模型流连续异常，刚才那回合没跑成——研究档案都在。等一两分钟，在对话里发「继续」即可接着跑。',
   runStalledBanner: '⚠️ 运行停摆：最后活动 {minutes} 分钟前，最后回合错误「{error}」——请检查上游连接后在对话中发送「继续」恢复。',
+  runStalledNoError: '⚠️ 运行停摆：最后活动 {minutes} 分钟前，回合停在一次工具结果后（没有下一步，也没有错误文本）——请检查上游连接后在对话中发送「继续」恢复。',
   configHeader: '研究偏好',
   configThisRun: '本次研究',
   configThisRunAdopted: '本次研究：{name}',

@@ -102,6 +102,26 @@
   还是补研究（rerun）"。两类都带上 slug + 操作桶 + 最新 journal 日期，**都不自己挑**；
   present 原始事件不在 bundle 文件里（`deliverables/presented`），(b) 类归档前请用户确认。
 
+### 0.05 无人值守跑完一次 run（agent 驱动）
+
+代理（或任何无人值守场景）跑一次完整 run 不要手拼四条命令：用
+`node tools/channel/run-e2e.mjs`。它按隔离实例派生 home/state/workspace/端口
+（`runtime/instances/<instance>/`，可与其他实例并发），串起
+「起/复用通道 → 建会话或 `--attach` → 盯场 → HITL 代答 → 收口跑 run 门」，
+判据住 `checks/lib/channel/run-e2e.mjs`（纯函数，`tests/run/channel/run-e2e.spec.mjs` 直测）。
+
+```sh
+node tools/channel/run-e2e.mjs --prompt "研究：<问题>" [--instance agent] [--max-minutes 40]
+node tools/channel/run-e2e.mjs --attach <session-id> [--auto-hitl2] [--json /tmp/summary.json]
+```
+
+- **HITL 策略**：普通卡代答推荐档并如实标「代理模拟」；**交付审阅卡默认停下**（`needsHuman`），
+  只有显式 `--auto-hitl2` 才先跑 `node-gate` / `evidence-audit` / `silent-zone-audit` 再代答推荐档
+  （readiness 非 PASS 时 `hitl-answer` 自拒 exit 4，本驱动同样停）。
+- **唤醒预算**：`--wake-budget`（默认 2）次「继续」；耗尽即以「未收口」收尾，不把停摆当正常。
+- **退出码**：0 = 收口且 run 门全绿 / 1 = 跑了但未收口、门红或需人拍板 / 2 = 前置缺席（未跑）。
+  证据（每轮状态、HITL 日志、各门输出）落 `runtime/instances/<instance>/runs/<时间戳>/`。
+
 ### 0.1 特殊形态与排障（按需读，首跑不需要）
 
 - **SPA 抓取通道（mcp-playwright，默认挂载）**：`bash tools/channel/boot-run.sh` 自带本地 Playwright MCP

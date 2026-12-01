@@ -1,0 +1,290 @@
+#!/usr/bin/env node
+// tools/channel/run-e2e.mjs — 无人值守跑完一次研究 run（agent 驱动版 run 编排）。
+//
+// 为什么存在（2026-12-01 用户直派）：端到端环（起通道 → 建会话 → 盯场 → HITL 代答 → 收口取证）
+// 此前只有散文与四支互不认识的脚本；代理每次都要现场拼 env、读 web.log、手写循环。本入口把
+// 这条环收成一条命令，判据住 checks/lib/channel/run-e2e.mjs（纯函数、keyless 直测）。
+// 借鉴 vendor/dsh 的三条做法：单一 owner 启停（scripts/dev-web.ts）、结论只认盘侧事实
+// （docs/testing.md verify the world）、未跑与红分开（exit 2）。
+//
+// 用法：
+//   node tools/channel/run-e2e.mjs --prompt "研究：…" [--instance agent] [--max-minutes 40]
+//   node tools/channel/run-e2e.mjs --attach <session-id> [--auto-hitl2]
+//   node tools/channel/run-e2e.mjs --prompt-file q.md --json /tmp/summary.json
+// 实例：默认 runtime/instances/<instance>/{home,state,workspace,runs}（与日用 dev home 隔离，
+// 可并发）；端口 = 名字哈希起点，占用则递增。
+// 退出码：0 = RUN-SETTLED 且 run 门全绿；1 = 跑了但未收口/门红/需人拍板；2 = 前置缺席（未跑）。
+// 边界：不判报告质量（node-gate / evidence-audit 判）；不代签交付卡（除非显式 --auto-hitl2）。
+import { spawnSync } from 'node:child_process'
+import { copyFileSync, chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { dirname, isAbsolute, join, resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { scrubbedEnv } from '../../checks/lib/shared/env.mjs'
+import { listenersOn } from '../../checks/lib/harness/port-reclaim.mjs'
+import { runStateOf } from '../../checks/lib/shared/run-state.mjs'
+import { readSessionEvents, researchWorkspaceGroup, resolveSessionLog } from '../../checks/lib/shared/session-log.mjs'
+import { isDeliveryReviewCard, parseAskQuestions } from '../../checks/lib/channel/ask-drive.mjs'
+import { basePortOf, credentialSourceOf, exitCodeOf, instancePaths, parseWatchState, planAfterWatch } from '../../checks/lib/channel/run-e2e.mjs'
+
+const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..')
+const argv = process.argv.slice(2)
+/**
+ * @param {string} name
+ * @param {string | null} [fallback]
+ * @returns {string | null}
+ */
+const flag = (name, fallback = null) => {
+  const i = argv.indexOf(`--${name}`)
+  return i === -1 ? fallback : (argv[i + 1] ?? fallback)
+}
+/** @param {string} name @returns {boolean} */
+const has = (name) => argv.includes(`--${name}`)
+
+const INSTANCE = flag('instance', 'agent') ?? 'agent'
+const MAX_MINUTES = Number(flag('max-minutes', '40'))
+const CHUNK_MINUTES = Number(flag('chunk-minutes', '5'))
+const WAKE_BUDGET = Number(flag('wake-budget', '2'))
+const AUTO_HITL2 = has('auto-hitl2')
+const NO_GATES = has('no-gates')
+const PROMPT_FILE = flag('prompt-file')
+const PROMPT = PROMPT_FILE === null ? flag('prompt') : readFileSync(resolve(process.cwd(), PROMPT_FILE), 'utf8')
+/** @type {string} */
+const PROMPT_TEXT = /** @type {string} */ (PROMPT)
+const ATTACH = flag('attach')
+const JSON_OUT = flag('json')
+
+if (ATTACH === null && PROMPT === null) {
+  console.error('run-e2e: 缺 --prompt / --prompt-file / --attach（未跑 ≠ 失败）')
+  process.exit(2)
+}
+
+const derived = instancePaths({ root: ROOT, name: INSTANCE })
+// 显式覆写：接既有实例（多代理共享的 runtime/agent-b-* 等）时不必搬家；缺省仍是隔离实例。
+/** @param {string} name @param {string} fallback @returns {string} */
+const pick = (name, fallback) => {
+  const value = flag(name)
+  return value === null ? fallback : resolve(process.cwd(), value)
+}
+const paths = {
+  home: pick('home', derived.home),
+  state: pick('state', derived.state),
+  workspace: pick('workspace', derived.workspace),
+  runs: pick('runs', derived.runs),
+}
+for (const dir of [paths.home, paths.state, paths.workspace, paths.runs]) mkdirSync(dir, { recursive: true })
+// 端口解析顺序：显式 --port > 该实例 web.log 里**正在监听**的通道 > 名字哈希起点（占用则递增）。
+// 复用既有通道时端口必须跟着它走，否则同 home/state 会撞启动锁（起第二条通道 = 未跑）。
+const webLogOf = (stateDir) => join(stateDir, 'web.log')
+const lastUrlOf = (stateDir) => {
+  const file = webLogOf(stateDir)
+  if (!existsSync(file)) return null
+  const urls = [...readFileSync(file, 'utf8').matchAll(/dsh web:\s*(http:\/\/[^\s]+)/g)]
+  return urls.length === 0 ? null : urls[urls.length - 1][1]
+}
+const explicitPort = flag('port')
+const liveUrl = lastUrlOf(paths.state)
+/** @type {number | null} */
+const livePort = liveUrl === null ? null : Number(new URL(liveUrl).port)
+let PORT = explicitPort !== null
+  ? Number(explicitPort)
+  : livePort !== null && (listenersOn(livePort) ?? []).length > 0
+    ? livePort
+    : basePortOf(INSTANCE)
+for (let i = 0; i < 20 && explicitPort === null && (listenersOn(PORT) ?? []).length > 0 && PORT !== livePort; i += 1) PORT += 1
+const ENV = scrubbedEnv({
+  DSH_HOME: paths.home,
+  DSH_DEV_HOME: paths.home,
+  DSH_RUN_STATE_DIR: paths.state,
+  DSH_RUN_WORKSPACE: paths.workspace,
+  DSH_RUN_PORT: String(PORT),
+})
+const startedAt = new Date().toISOString()
+const stamp = startedAt.replace(/[:.]/g, '-')
+const runDir = join(paths.runs, stamp)
+mkdirSync(runDir, { recursive: true })
+
+// 凭据预置（BUG-510）：新实例 home 没有 .credentials.yaml 时，从既有 dev home 复制一份；
+// 没有来源 = 前置缺席（exit 2），不要等到第一轮模型调用才炸出 "no API key"。
+const credTarget = join(paths.home, '.credentials.yaml')
+if (!existsSync(credTarget)) {
+  const source = credentialSourceOf({ env: process.env, root: ROOT })
+  if (source === null) {
+    console.error('run-e2e: 无凭据（实例 home 无 .credentials.yaml，且 DSH_DEV_HOME / DSH_HOME / runtime/harness-home 都没有）——先配置 DEEPSEEK_API_KEY；未跑 ≠ 失败')
+    process.exit(2)
+  }
+  copyFileSync(source, credTarget)
+  chmodSync(credTarget, 0o600)
+  console.log(`[run-e2e] 凭据已从既有 dev home 预置（${source.replace(ROOT + '/', '')}）`)
+}
+
+/** @type {Record<string, any>} */
+const summary = {
+  instance: INSTANCE, port: PORT, workspace: paths.workspace, startedAt,
+  sessionId: null, bundle: null, rounds: [], hitl: [], settled: false, needsHuman: false,
+  gates: {}, exit: 1, runDir,
+}
+const log = (...a) => console.log('[run-e2e]', ...a)
+const run = (args, timeout = 15 * 60_000) => spawnSync(process.execPath, args, { cwd: ROOT, env: ENV, encoding: 'utf8', timeout })
+const channelUrl = () => lastUrlOf(paths.state)
+/**
+ * @param {string} reason
+ * @param {number} [code]
+ * @returns {never}
+ */
+const fail = (reason, code = 2) => {
+  summary.error = reason
+  summary.exit = code
+  finish()
+  throw new Error('unreachable')
+}
+
+/** @returns {never} */
+function finish() {
+  const text = JSON.stringify(summary, null, 2)
+  writeFileSync(join(runDir, 'summary.json'), text)
+  if (JSON_OUT !== null) writeFileSync(isAbsolute(JSON_OUT) ? JSON_OUT : resolve(process.cwd(), JSON_OUT), text)
+  log(`证据 ${runDir} · exit=${summary.exit} · settled=${summary.settled} · hitl=${summary.hitl.length}`)
+  process.exit(summary.exit)
+  throw new Error('unreachable')
+}
+
+function ensureChannel() {
+  const current = channelUrl()
+  // web.log 是**最后一次**启动横幅，不代表通道还活着（进程被停后日志仍在）。复用前必须验监听，
+  // 否则会把死通道当活通道，下一个 RPC 才 ECONNREFUSED（2026-12-01 实测）。
+  const alive = current !== null && Number(new URL(current).port) === PORT && (listenersOn(PORT) ?? []).length > 0
+  if (alive) {
+    log(`复用已起通道 :${PORT}`)
+    return current
+  }
+  log(`起通道 :${PORT}（隔离实例 ${INSTANCE}）…`)
+  const up = run(['tools/channel/run-driver.mjs', 'up'], 20 * 60_000)
+  writeFileSync(join(runDir, 'run-driver-up.log'), `${up.stdout ?? ''}\n${up.stderr ?? ''}`)
+  const url = channelUrl()
+  if (up.status !== 0 || url === null) fail(`run-driver up 未绿（exit ${up.status}）`)
+  if (Number(new URL(url).port) !== PORT) fail(`通道端口漂移（期望 ${PORT}，web.log=${url}）`)
+  log('通道就绪')
+  return url
+}
+
+function sessionState() {
+  const root = join(paths.home, 'sessions')
+  const group = researchWorkspaceGroup(root, paths.workspace)
+  if (group === undefined) return { readable: false, events: [] }
+  const logPath = resolveSessionLog(join(root, group, summary.sessionId))
+  if (logPath === null) return { readable: false, events: [] }
+  return readSessionEvents(logPath)
+}
+
+function lastAskIsDelivery(events) {
+  const ask = [...events].reverse().find((e) => e?.type === 'tool/call' && e?.data?.name === 'ask_user_question')
+  if (ask === undefined) return false
+  try { return isDeliveryReviewCard(parseAskQuestions(ask.data.arguments)) } catch { return false }
+}
+
+function runGates(bundle) {
+  if (NO_GATES || bundle === null) return true
+  const dir = join(paths.workspace, bundle)
+  if (!existsSync(dir)) return false
+  // run 门锚定「会话根」而不是 DSH_HOME：隔离实例的 home 不是仓 dev home 时，门会按设计
+  // exit 2（不自作主张换 home）。把实例的 sessions 目录显式交给门，结论才可比（三条都收 --sessions）。
+  const sessionsArg = join(paths.home, 'sessions')
+  /** @type {Array<[string, string[]]>} */
+  const gates = [
+    ['node-gate', ['checks/run-gates/node-gate.mjs', dir, '--sessions', sessionsArg]],
+    ['evidence-audit', ['checks/run-gates/evidence-audit.mjs', dir, '--sessions', sessionsArg]],
+    ['silent-zone-audit', ['checks/run-gates/silent-zone-audit.mjs', dir, '--sessions', sessionsArg]],
+  ]
+  let ok = true
+  for (const [name, args] of gates) {
+    const r = run(args, 15 * 60_000)
+    const out = `${r.stdout ?? ''}\n${r.stderr ?? ''}`.trim()
+    writeFileSync(join(runDir, `${name}.log`), out)
+    summary.gates[name] = r.status
+    log(`门 ${name} → exit ${r.status}`)
+    if (r.status !== 0) ok = false
+  }
+  return ok
+}
+
+try {
+  const url = ensureChannel()
+  const token = new URL(url).searchParams.get('token')
+  if (token === null || token === '') fail('通道 URL 缺 token')
+
+  /** @type {string | null} */
+  let sessionId = ATTACH
+  if (sessionId === null) {
+    const args = ['tools/channel/run-kickoff.mjs', '--port', String(PORT), '--token', token, '--prompt', PROMPT_TEXT]
+    const kick = run(args, 5 * 60_000)
+    const out = `${kick.stdout ?? ''}`.trim().split('\n')
+    sessionId = out[out.length - 1]?.trim() ?? null
+    const created = sessionId
+    if (kick.status !== 0 || created === null || !/^session-[\w-]+$/.test(created)) fail(`run-kickoff 失败：${(kick.stdout ?? '') + (kick.stderr ?? '')}`.slice(0, 400))
+  }
+  const target = /** @type {string} */ (sessionId)
+  summary.sessionId = target
+  log(`会话 ${target}`)
+
+  const deadline = Date.now() + MAX_MINUTES * 60_000
+  let wakeBudget = WAKE_BUDGET
+  while (Date.now() < deadline) {
+    const chunk = Math.max(1, Math.min(CHUNK_MINUTES, Math.ceil((deadline - Date.now()) / 60_000)))
+    const watch = run(['--import', 'tsx/esm', 'probes/analyze/watch-run.mjs', target, '--interval', '5', '--timeout-min', String(chunk)], (chunk * 60 + 90) * 1000)
+    const out = `${watch.stdout ?? ''}\n${watch.stderr ?? ''}`
+    const state = parseWatchState(out)
+    const events = sessionState().events ?? []
+    const deliveryCard = lastAskIsDelivery(events)
+    const plan = planAfterWatch({ state, wakeBudget, deliveryCard, autoHitl2: AUTO_HITL2 })
+    summary.rounds.push({ state, action: plan.action, deliveryCard })
+    log(`第 ${summary.rounds.length} 轮 → ${state ?? 'NO-STATE'} · ${plan.action}（${plan.reason}）`)
+    if (plan.action === 'settle') { summary.settled = true; break }
+    if (plan.action === 'stop-human') { summary.needsHuman = true; break }
+    if (plan.action === 'stop-timeout' || plan.action === 'stop-regression') break
+    if (plan.action === 'wake') {
+      wakeBudget -= 1
+      run(['tools/channel/run-kickoff.mjs', '--port', String(PORT), '--token', token, '--session', target, '--prompt', '继续'], 3 * 60_000)
+      continue
+    }
+    if (plan.action === 'answer') {
+      const groupOfSession = researchWorkspaceGroup(join(paths.home, 'sessions'), paths.workspace)
+      const activeLog = groupOfSession === undefined ? null : resolveSessionLog(join(paths.home, 'sessions', groupOfSession, target))
+      const active = activeLog === null
+        ? { activeBundle: null }
+        : runStateOf({ logPath: activeLog, wsRoot: paths.workspace, includeSessionIdentity: true })
+      if (deliveryCard) runGates(active.activeBundle)
+      const answer = run(['--import', 'tsx/esm', 'tools/channel/hitl-answer.mjs', '--port', String(PORT), '--token', token], 10 * 60_000)
+      const answerOut = `${answer.stdout ?? ''}\n${answer.stderr ?? ''}`
+      writeFileSync(join(runDir, `hitl-${summary.hitl.length + 1}.log`), answerOut)
+      summary.hitl.push({ round: summary.rounds.length, exit: answer.status, delivery: deliveryCard })
+      log(`HITL 代答 → exit ${answer.status}`)
+      if (answer.status === 4) { summary.needsHuman = true; break }
+      if (answer.status !== 0) { summary.hitl[summary.hitl.length - 1].note = '代答未落地'; break }
+    }
+  }
+
+  const sessionsRoot = join(paths.home, 'sessions')
+  const group = researchWorkspaceGroup(sessionsRoot, paths.workspace)
+  if (group !== undefined) {
+    const logPath = resolveSessionLog(join(sessionsRoot, group, target))
+    if (logPath !== null) {
+      const state = runStateOf({ logPath, wsRoot: paths.workspace, includeSessionIdentity: true })
+      summary.bundle = state.activeBundle
+      summary.turnOpen = state.turnOpen
+      summary.finalWritten = state.finalWritten
+      summary.hitlPending = state.hitlPending
+    }
+  }
+  const gatesOk = summary.settled ? runGates(summary.bundle) : false
+  // 门三态：全 0 = 绿；任一 1 = 红；全 2 = 未跑（实例 home 未被门接受等前置缺席）——
+  // 未跑 ≠ 红 ≠ 通过，按 prereq 收口，不把「没审」写成「过了」。
+  const gateCodes = Object.values(summary.gates)
+  const gatesAllUnrun = gateCodes.length > 0 && gateCodes.every((code) => code === 2)
+  summary.gatesAllUnrun = gatesAllUnrun
+  summary.exit = gatesAllUnrun && summary.settled
+    ? 2
+    : exitCodeOf({ prereq: false, settled: summary.settled, gatesOk, needsHuman: summary.needsHuman })
+  finish()
+} catch (error) {
+  fail(`run-e2e 异常：${error instanceof Error ? error.message : String(error)}`, 1)
+}

@@ -117,6 +117,9 @@ L2 触发（任一）：关键 claim 单源/只有二手、口径缺失、矛盾
    goal 轮自动唤醒，继续本循环。进度与计数写 `journal.md`（用户可见性走驾驶舱文件投影，非聊天
    流）。全 run 仅 HITL1/HITL2 卡、交付 present、对用户主动消息的直接回答可出可见文本——答完
    即回静默。
+   **可执行的下一步（2026-12-01，BUG-508）**：每次派发 subagent / teammate / 脚本层之后，立刻用
+   `write`/`edit` 在 `journal.md` 追加一行（`- <ISO 时间> | lead | 派发 | <对象> <任务一句话>`），
+   然后回到等待循环。这是这条路径上唯一允许产生的"输出"；不要在对话里写派发状态、进度或安抚。
 6. **脚本层派发**：Lead 用 `subagent(agent_preset=research-wave)` 派 executor，brief 按
    `wave-execution` skill 的七件写全（bundle/plan_version/wave/cells 含 lens 路径与输出路径/
    授权句）；等 completion notice 后读 `waves/W<n>.json` + 抽查 ≥1 张卡，journal 记一行。

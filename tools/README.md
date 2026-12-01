@@ -30,6 +30,7 @@
 | channel/boot-run.sh | 公开前台 wrapper：自 source env.sh 后 `exec node start-channel.mjs`，由 supervisor 统一持锁、准备与服务回收 |
 | channel/start-channel.mjs | 两个公开启动入口共用的 supervisor：canonical home/state 双锁覆盖准备与完整服务生命；持锁后运行 body，自检 → 组合检查/补装 → 漂移门 → web + 仪表盘；停止时确认整个子进程组静默后才释放锁。无 stale/PID/TTL 自动接管，异常残留按 [Run 指南](../docs/guides/run-ops.md#01-特殊形态与排障按需读首跑不需要) 离线恢复；`--drift-only` 免启动锁、可并发，但会写原子发布清单缓存；`--sync-mirror` 同样免锁并发，只原子替换漂移的 client/非运行时文件（host 漂移拒绝），是服务持锁期间唯一允许的镜像写 |
 | channel/boot-run-body.sh | 私有实现库（非独立执行入口，直接执行 exit 2）；由 supervisor source 后调用；runtime 默认 vendor 构建产物 `lib/bin.js`，`DSH_RUN_RUNTIME=source` 退回 tsx 源码 |
+| channel/run-e2e.mjs | **无人值守跑完一次 run（agent 驱动编排）**：隔离实例派生 home/state/workspace/端口 → run-driver 起/复用通道 → kickoff 或 `--attach` → watch-run 分轮盯场 → HITL 代答（交付卡默认停下，`--auto-hitl2` 才先跑 run 门再答）→ 收口跑 node-gate / evidence-audit / silent-zone-audit → `summary.json`；exit 0 收口且门绿 / 1 未收口或需人 / 2 未跑。判据 = `checks/lib/channel/run-e2e.mjs`（`tests/run/channel/run-e2e.spec.mjs`）|
 | channel/run-kickoff.mjs | run 会话驱动：建 lead 会话 + 发 kickoff（GUI 的 RPC 替代入口） |
 | channel/hitl-answer.mjs | HITL 代答（代理模拟；answerer 在浏览器客户端，先盘侧谓词自拒） |
 | channel/llm-socket-isolation.cjs | api.deepseek.com socket 隔离预载（NODE_OPTIONS，非面驱动）：LLM 流与 web_search 两类请求均每请求一次性连接、永不复用；上游边缘对长命复用连接有相位性故障（[postmortem](../notes/archived/bug-fix/2026-10-13-llm-stream-malformed-storm.md)），移除 = 摘 boot-run 一行 |

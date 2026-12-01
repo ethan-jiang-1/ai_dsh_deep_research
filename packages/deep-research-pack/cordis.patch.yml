@@ -86,6 +86,31 @@
     searchProvider: deepseek-search-api
     fetchProvider: deepseek-fallback-fetch
 
+# ── 权限面收窄（D64 / BUG-505）：产品自己声明预设表，不继承 vendor 默认整表。──
+#    vendor 默认表里 `danger-full-access`（sandbox=danger-full-access、approval=never）是一条
+#    一键免审批全权通道；本产品的全部产物都住在 run 工作区（D17），全权访问没有合法用途，
+#    却在 `/permission` 菜单里与安全预设并列——一次误点即失去文件围栏，且 approval: never
+#    让后续所有越界操作不再询问。故只保留 read-only 与 workspace-write 两档，并把新会话缺省
+#    钉在 workspace-write。**config 整体替换**：两个预设各字段必须写全（Loader 不深合并）。
+#    升级请求的另一半由随包 Host 守卫兜底：任何携带 `sandbox_permissions` 的写/执行调用
+#    都被 `[guard:no-sandbox-escalation]` 阻断（工作区内本来就能写，被拒就如实报告）。
+#    部署方仍可用环境变量显式选择 `DSH_PERMISSION_MODE=danger-full-access`——那是显式越权，
+#    不属产品默认面，不在此收口。
+- id: permission
+  config:
+    presets:
+      read-only:
+        sandbox: read-only
+        approval: ask
+        name: read-only
+        description: 'Read every file and run no mutation; wider writes require approval.'
+      workspace-write:
+        sandbox: workspace-write
+        approval: ask
+        name: workspace-write
+        description: 'Write inside the session workspace and permitted temporary directories; wider retries require approval.'
+    defaultPreset: workspace-write
+
 - insert:
     # ── 抓取回退 provider（D31）：本地 web-fetch-http → DeepSeek Fetch API。注册 id =
     #    deepseek-fallback-fetch（上方 web 行钉它）；无 DEEPSEEK_API_KEY 时只走本地、

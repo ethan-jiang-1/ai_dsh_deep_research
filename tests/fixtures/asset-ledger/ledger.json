@@ -1903,6 +1903,16 @@
       "sunset": "随被测模块删除"
     },
     {
+      "path": "tests/pack/contract/permission-surface.spec.mjs",
+      "domain": "pack",
+      "lane": "spec",
+      "class": "unit-pure",
+      "cost": "fast-inproc",
+      "uniqueClaim": "permission-surface.spec.mjs — 产品权限面收窄守卫（keyless，纯 fs + YAML 解析）。",
+      "oracleType": "canonical",
+      "sunset": "随被测模块删除"
+    },
+    {
       "path": "tests/pack/contract/presets-wiring.spec.mjs",
       "domain": "pack",
       "lane": "spec",
@@ -2360,6 +2370,16 @@
       "cost": "fast-inproc",
       "uniqueClaim": "run 通道驱动入口契约回归（用户指令 2026-10-19：\"驱动插件是最常用的命令，内化固定\"）。",
       "oracleType": "canonical",
+      "sunset": "随被测模块删除"
+    },
+    {
+      "path": "tests/run/channel/run-e2e.spec.mjs",
+      "domain": "run",
+      "lane": "spec",
+      "class": "unit-pure",
+      "cost": "fast-inproc",
+      "uniqueClaim": "run-e2e.spec.mjs — 无人值守 run 编排的纯判据（keyless）。",
+      "oracleType": "structured",
       "sunset": "随被测模块删除"
     },
     {

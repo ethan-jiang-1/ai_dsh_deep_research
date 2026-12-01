@@ -20,6 +20,11 @@
 |---|---|---|---|
 | [BUG-504](BUG-504-r2-claim-round-missing-critical-verdicts.md) | 排查中 | P1 | r2 轮 claim 复核只覆盖改稿 claim——C1/C9 两条 critical 缺最新轮裁决，verdict-audit 覆盖门红 |
 | [BUG-505](BUG-505-run-kickoff-forges-hitl2-decision-row-when-turn-unwoken.md) | 排查中 | P1 | run-kickoff 对活等待 HITL2 卡只写记账行——会话未唤醒却伪造交付决策记录（伪造行已复原） |
+| [BUG-506](BUG-506-permission-surface-ships-danger-full-access.md) | 修复落地 | P1 | 产品出厂权限表继承 vendor 的 `danger-full-access`（免审批宿主全权）；`write`/`edit` 可请求 `sandbox_permissions` 升级——已收窄为 read-only/workspace-write + Host 守卫阻断升级（D64） |
+| [BUG-507](BUG-507-dangling-turn-after-hitl-abort-goes-unflagged.md) | 修复落地 | P1 | 活等待 HITL 卡被 inbox canceled splice 中止后回合永久悬空；停摆判据不读工具结果错误 → 驾驶舱/watch-run 均不告警（已补悬空判据 + 双语横幅） |
+| [BUG-508](BUG-508-silent-zone-broadcast-recurrence-after-fix.md) | 排查中 | P1 | BUG-491 修复后真模型 run 静默区仍播报 5 条（silent-zone-audit 红，seq 可复判）——门能抓、模型仍犯，待收敛预防面 |
+| [BUG-509](BUG-509-turn-end-error-invisible-to-stall-predicate.md) | 修复落地 | P2 | 回合以错误结束（`turn/end.reason.error`）不进停摆判据 → 静默死亡第二形态（已补信号 + 两例判据） |
+| [BUG-510](BUG-510-run-e2e-new-instance-has-no-credentials.md) | 修复落地 | P2 | `run-e2e --instance` 新实例无凭据，先烧通道与盯场才炸 `no API key`；已预置凭据 + 无来源 exit 2 |
 
 
 ## 最近归档

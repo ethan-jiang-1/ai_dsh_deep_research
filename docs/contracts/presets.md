@@ -97,6 +97,17 @@
 
 状态头/读序/恢复细则住 `content/generic/state-and-recovery.md`；下放记录、证据与重录窗口边界见 [content-organization-t0 Note](../../notes/implemented/architecture/2026-11-11-content-organization-t0.md)。下一刀候选 = 证据文件契约或目录约定，trigger = T0 触及 10,000 字符或新增跨角色规则装不下。
 
+## 8.5 权限面（D64）
+
+本包在 `cordis.patch.yml` 自己声明 `permission` 行，**不继承 vendor 整表**：只提供
+`read-only` 与 `workspace-write`（两者 `approval: ask`），`defaultPreset: workspace-write`；
+不提供免审批的 `danger-full-access` 预设。模型侧的 `sandbox_permissions` 升级请求由
+`src/guards/` 的 `ctx.tools.guard` 单调阻断（`[guard:no-sandbox-escalation]`）——研究角色的
+全部产物都住在 run 工作区（D17），升级没有合法用途。判据 =
+[permission-surface.spec.mjs](../../tests/pack/contract/permission-surface.spec.mjs) +
+[guards-effect.spec.mjs](../../tests/pack/guards/guards-effect.spec.mjs)（⑥）；
+来源 = `BUG-506`（缺陷卡住 `_backlog/bugs/`）。
+
 ## 9. 指针
 
 - 常驻面预算与准入规则 = [`content-shape` 门禁](../../checks/verify/gates/e-workspace.mjs)

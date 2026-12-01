@@ -96,3 +96,68 @@ test('BUG-351：时间推进面在位（hook 以 tick 驱动 now，不冻结在 
   assert.match(source, /runHealthOf\(journalEvents, \{ now: nowTick \}\)/, 'health 仍用一次性 now')
   assert.match(source, /\[journalEvents, nowTick\]/, 'health memo 未依赖 tick')
 })
+
+// 负例留证 2026-12-01：BUG-507——回合悬空（turn 未收口、最后事件是 tool/result、此后零活动）
+// 不会被判 stalled：lastTurnError 只认 llm/retry 与 data.error，工具结果里的错误没人读。
+// 红配方：去掉 health.ts 的悬空回合判据 → 下面第一例红（false !== true）；还原 → 绿。
+test('BUG-507：回合悬空（tool/result 后再无活动）超阈值 → stalled（静默死亡必须可见）', () => {
+  const events = [
+    event('turn/start', T - DEFAULT_STALL_MS - 120_000),
+    event('step/start', T - DEFAULT_STALL_MS - 110_000, { turn: 7, step: 6 }),
+    event('tool/call', T - DEFAULT_STALL_MS - 100_000, { turn: 7, step: 6, name: 'ask_user_question' }),
+    event('tool/result', T - DEFAULT_STALL_MS - 90_000, {
+      turn: 7,
+      step: 6,
+      message: { role: 'tool', content: [{ type: 'text', text: 'Error: ask_user_question was aborted before the user answered' }] },
+    }),
+  ]
+  const health = runHealthOf(events, { now: T })
+  assert.equal(health.stalled, true, '悬空回合静默超阈值必须判 stalled')
+  assert.match(health.lastTurnError ?? '', /aborted/, '工具结果里的错误应当成为停摆横幅的解释')
+})
+
+test('BUG-507 负控：tool/result 之后仍有步骤活动 → 不判悬空', () => {
+  const events = [
+    event('turn/start', T - DEFAULT_STALL_MS - 120_000),
+    event('tool/result', T - DEFAULT_STALL_MS - 90_000, { message: { role: 'tool', content: [{ type: 'text', text: 'Error: boom' }] } }),
+    event('step/end', T - 80_000, { turn: 7, step: 6 }),
+    event('step/start', T - 70_000, { turn: 7, step: 7 }),
+  ]
+  const health = runHealthOf(events, { now: T })
+  assert.equal(health.stalled, false, '有后续步骤活动 = 没悬空')
+})
+
+test('BUG-507 负控：最后事件是 tool/call（长工具在飞）→ 不判悬空', () => {
+  const events = [
+    event('turn/start', T - DEFAULT_STALL_MS - 120_000),
+    event('tool/call', T - DEFAULT_STALL_MS - 90_000, { turn: 7, step: 6, name: 'bash' }),
+  ]
+  const health = runHealthOf(events, { now: T })
+  assert.equal(health.stalled, false, '工具还在跑 = 合法长回合，不能误报停摆')
+})
+
+// 负例留证 2026-12-01：BUG-509——终结回合的错误住 `turn/end.data.reason.error`；只读 `data.error`
+// 会让「回合以错误结束」整类信号消失，停摆判据与横幅双双沉默。
+// 红配方：删掉 health.ts 的 reason 分支 → 本例红（stalled false / lastTurnError null）。
+test('BUG-509：turn/end 的 reason.error 计入最后回合错误并触发停摆', () => {
+  const events = [
+    event('turn/start', T - DEFAULT_STALL_MS - 120_000),
+    event('turn/end', T - DEFAULT_STALL_MS - 90_000, {
+      turn: 1,
+      reason: { kind: 'error', error: { message: 'llm-deepseek: no API key for provider route "deepseek-official"', code: 'MISSING_CREDENTIAL' } },
+    }),
+  ]
+  const health = runHealthOf(events, { now: T })
+  assert.match(health.lastTurnError ?? '', /no API key/)
+  assert.equal(health.stalled, true)
+})
+
+test('BUG-509 负控：错误后新回合清零（旧回合错误不翻旧账）', () => {
+  const events = [
+    event('turn/end', T - DEFAULT_STALL_MS - 90_000, { turn: 1, reason: { kind: 'error', error: { message: 'OLD' } } }),
+    event('turn/start', T - DEFAULT_STALL_MS - 60_000),
+  ]
+  const health = runHealthOf(events, { now: T })
+  assert.equal(health.lastTurnError, null)
+  assert.equal(health.stalled, false)
+})

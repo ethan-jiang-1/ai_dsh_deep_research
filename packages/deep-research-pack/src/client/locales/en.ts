@@ -327,6 +327,7 @@ const enBase = {
   rowMenuAria: 'Actions for {name}',
   streamFailureBanner: '⚠️ The upstream model stream kept failing and the last turn did not complete — all research artifacts are safe. Wait a minute or two, then send “continue” in the conversation to resume.',
   runStalledBanner: '⚠️ Run stalled: last activity {minutes} min ago; last turn error “{error}”. Check your connection and send “continue” in the conversation to resume.',
+  runStalledNoError: '⚠️ Run stalled: last activity {minutes} min ago; the turn stopped after a tool result (no next step and no error text). Check your connection and send “continue” to resume.',
   configHeader: 'Research preferences',
   configThisRun: 'This research',
   configThisRunAdopted: 'This research: {name}',

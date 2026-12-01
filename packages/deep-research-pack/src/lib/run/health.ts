@@ -19,10 +19,29 @@ const timeOf = (event: unknown): number | null => {
 const failureOf = (event: unknown): string | null => {
   const record = event as { type?: unknown; data?: Record<string, unknown> } | null
   if (record === null || typeof record !== 'object') return null
+  // BUG-507：工具结果里的失败（如 ask_user_question 被取消后返回的 `Error: …`）同样是
+  // 「最后一回合留下的错误」——此前只读 llm/retry 与 data.error，悬空回合因此永远不进停摆判据。
+  if (record.type === 'tool/result') {
+    const message = record.data?.message as { content?: unknown } | undefined
+    const blocks = Array.isArray(message?.content) ? message.content : []
+    for (const block of blocks) {
+      const text = (block as { type?: unknown; text?: unknown } | null)?.text
+      if (typeof text === 'string' && /^\s*Error:/i.test(text)) return text.trim().slice(0, 200)
+    }
+    return null
+  }
   if (record.type === 'llm/retry') {
     const failure = record.data?.failure as { message?: unknown; code?: unknown } | undefined
     if (typeof failure?.message === 'string' && failure.message.trim() !== '') return failure.message
     if (typeof failure?.code === 'string' && failure.code.trim() !== '') return failure.code
+  }
+  // BUG-509：终结回合的错误住 `turn/end.data.reason.error`（不是 `data.error`）——
+  // 只读顶层等于把「回合以错误结束」整类信号丢掉，静默停在无人告警。
+  const reason = record.data?.reason as { kind?: unknown; error?: unknown; failure?: unknown } | undefined
+  if (reason !== undefined && reason !== null) {
+    const nested = reason.error ?? reason.failure
+    const message = typeof nested === 'string' ? nested : (nested as { message?: unknown } | null | undefined)?.message
+    if (typeof message === 'string' && message.trim() !== '') return message.trim().slice(0, 200)
   }
   const error = record.data?.error
   if (typeof error === 'string' && error.trim() !== '') return error
@@ -55,20 +74,30 @@ const isAgentActivity = (event: unknown): boolean => {
 export function runHealthOf(events: readonly unknown[], { now = Date.now(), stallMs = DEFAULT_STALL_MS } = {}): RunHealth {
   let lastActivityAt: number | null = null
   let lastTurnError: string | null = null
+  let turnOpen = false
+  let lastEventType: string | null = null
   for (const event of events) {
+    const record = event as { type?: unknown } | null
+    const type = typeof record?.type === 'string' ? record.type : null
     const time = timeOf(event)
     if (time !== null && isAgentActivity(event) && (lastActivityAt === null || time > lastActivityAt)) lastActivityAt = time
+    if (type !== null) lastEventType = type
+    if (type === 'turn/start') { turnOpen = true; lastTurnError = null }
     // 只认**最后一回合**的错误：新回合开始即清空（旧回合的 retry 不应在之后的静默里翻旧账）。
-    if ((event as { type?: unknown } | null)?.type === 'turn/start') lastTurnError = null
+    if (type === 'turn/end') turnOpen = false
     const failure = failureOf(event)
     if (failure !== null) lastTurnError = failure
   }
   const quietMs = lastActivityAt === null || !Number.isFinite(now) ? null : Math.max(0, now - lastActivityAt)
+  // BUG-507：回合悬空 = turn 未收口 **且** 最后一条事件是已完成工具结果——此后既没有下一次
+  // 模型调用、也没有 step/end，agent loop 已经不会再推进。它和"长工具在飞"（最后事件是
+  // tool/call）必须区分：后者是合法长回合，前者是静默死亡。悬空且静默超阈值 = stalled。
+  const dangling = turnOpen && lastEventType === 'tool/result'
   return {
     lastActivityAt,
     lastTurnError,
     quietMs,
-    stalled: quietMs !== null && quietMs >= stallMs && lastTurnError !== null,
+    stalled: quietMs !== null && quietMs >= stallMs && (lastTurnError !== null || dangling),
   }
 }
 
@@ -83,12 +112,14 @@ export interface StalledBannerState {
   readonly delivered: boolean
   readonly hitlPending?: boolean
 }
-export function stalledBannerOf(state: StalledBannerState, t: (key: 'runStalledBanner', params?: Record<string, string>) => string): string | null {
+export function stalledBannerOf(state: StalledBannerState, t: (key: 'runStalledBanner' | 'runStalledNoError', params?: Record<string, string>) => string): string | null {
   const { health, bound, delivered, hitlPending = false } = state
   if (health?.stalled !== true) return null
   if (bound !== true || delivered !== false || hitlPending) return null
-  return t('runStalledBanner', {
-    minutes: String(Math.round((health.quietMs ?? 0) / 60000)),
-    error: health.lastTurnError ?? '',
-  })
+  const minutes = String(Math.round((health.quietMs ?? 0) / 60000))
+  const error = health.lastTurnError ?? ''
+  // 悬空回合不一定留下错误文本（工具结果没报错、只是再没有下一步）——别渲染空引号。
+  return error.trim() === ''
+    ? t('runStalledNoError', { minutes })
+    : t('runStalledBanner', { minutes, error })
 }

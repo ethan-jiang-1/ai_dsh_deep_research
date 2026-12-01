@@ -112,6 +112,28 @@ export function validateTeamToolGuard(input: {
   return null
 }
 
+/** 带 `sandbox_permissions` 升级字段的工具体（vendor 只在 confining 后端下广告该字段）。 */
+const SANDBOX_ESCALATION_TOOLS = new Set(['write', 'edit', 'bash', 'pwsh'])
+
+/**
+ * 沙箱升级守卫（BUG-505）：研究角色的一切产物都住在 run 工作区内（D17），把文件围栏放宽到
+ * 宿主全权（尤其 `danger-full-access` + `approval: never`）没有合法用途——它不是"少问几次"，
+ * 而是把整个宿主文件系统交给模型。工作区内本来就能写；写到工作区外被拒 = 如实报告的事实，
+ * 不是要升级的许可。因此任何携带 `sandbox_permissions` 的调用一律单调阻断。
+ *
+ * @param toolName - 被调用的工具名（只审带升级字段的写/执行工具）。
+ * @param args - 工具实参。
+ * @returns 阻断原因；不构成升级时 null。
+ */
+export function validateSandboxEscalationGuard(toolName: string, args: Record<string, unknown> | undefined): string | null {
+  if (!SANDBOX_ESCALATION_TOOLS.has(toolName)) return null
+  const requested = args?.sandbox_permissions
+  if (requested === undefined || requested === null) return null
+  return '[guard:no-sandbox-escalation] 研究角色的全部产物都写在 run 工作区内（D17），不存在需要放宽文件围栏的动作；'
+    + '不要请求沙箱升级（sandbox_permissions），尤其不得使用 danger-full-access。'
+    + '请把目标路径改到工作区内；确实被沙箱拒绝时，如实记录并报告给派发者，不要升级权限。'
+}
+
 /** Method Editor 禁止直接写入任何 `drt_<slug>/` 研究 bundle 路径。 */
 export function isMethodEditorRestrictedTarget(pathStr: string, cwd?: string): boolean {
   const norm = normalizeGuardPath(pathStr, cwd)

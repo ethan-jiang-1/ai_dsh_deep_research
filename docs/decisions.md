@@ -68,6 +68,7 @@
 | <a id="d61"></a>D61 | **Agent 评测与规则代谢**：运行态硬边界 + pass^k/Critic 校准 + 逃逸率台账 + 定期减法同流 | [testing §2.5](./testing.md#agent-eval-and-metabolism-charter) · [Note](../notes/implemented/testing/2026-11-29-agent-eval-and-harness-evolution.md) |
 | <a id="d62"></a>D62 | **真模型档触发可见、required 之外**：master push 与同仓 PR 自动跑（fork 跳过、缺 key 硬失败），不进聚合 needs | [testing §L4](./testing.md) · [Note](../notes/implemented/testing/2026-11-30-dsh-test-strategy-gap-closure.md) |
 | <a id="d63"></a>D63 | **场景证据层对齐 vendor 三律**：fixture=归一化不动点（写入侧投影、比对侧恒等）· 录制会话既输入也输出 · workspace=独立 oracle | [snapshots/README](../snapshots/README.md) · [Note](../notes/implemented/testing/2026-11-30-snapshots-vendor-alignment.md) |
+| <a id="d64"></a>D64 | **产品权限面自己声明**：只留 `read-only`/`workspace-write`（`ask`），不提供免审批全权；升级请求由 `ctx.tools.guard` 阻断 | [presets 合同](./contracts/presets.md) · [Note](../notes/implemented/bug-fix/2026-12-01-permission-surface-and-sandbox-escalation.md) |
 
 ## 已退役
 

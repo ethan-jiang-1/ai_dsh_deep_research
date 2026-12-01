@@ -20,6 +20,7 @@ import {
   isMethodEditorRestrictedTarget,
   normalizeGuardPath,
   validatePresentGuard,
+  validateSandboxEscalationGuard,
   validateTeamToolGuard,
   type GuardDiskIo,
 } from './policy.ts'
@@ -152,6 +153,10 @@ export function apply(ctx: Context, deps: { io?: GuardDiskIo } = {}): void {
         ...(id.teamMemberRole === undefined ? {} : { teamMemberRole: id.teamMemberRole }),
       })
       if (teamBlock !== null) return teamBlock
+
+      // 沙箱升级不是研究角色的路径（BUG-505）：产物一律住 run 工作区，升级 = 把围栏换成宿主全权。
+      const escalationBlock = validateSandboxEscalationGuard(exec.name, exec.arguments as Record<string, unknown> | undefined)
+      if (escalationBlock !== null) return escalationBlock
 
       const cwd = sessionCwdOf(ctx, exec)
       if (exec.name === 'write' || exec.name === 'edit') {

@@ -525,3 +525,44 @@ test('guards ⑤：非 Lead 角色禁用 Team 编排工具；Teammate 禁再建�
     await ctx.fiber.dispose()
   }
 })
+
+// 负例留证 2026-12-01：BUG-506——写文件带 `sandbox_permissions`（尤其 danger-full-access）是
+// 「把工作区围栏换成宿主全权」的入口；研究角色的全部产物都住在 run 工作区（D17），升级没有
+// 合法用途。红配方：删掉 policy.ts 的 validateSandboxEscalationGuard 调用 → 两个升级用例红；
+// 还原 → 绿。
+test('guards ⑥：write/edit 携带 sandbox_permissions（含 danger-full-access）一律单调阻断', async () => {
+  const cwd = makeWorkspace()
+  const { ctx, counts, makeAgent, runTool } = await createRuntimeHarness(cwd)
+  try {
+    const lead = makeAgent('a-lead', { preset: 'lead' })
+    const analyst = makeAgent('a-analyst', { preset: 'analyst' })
+
+    const widened = await runTool('write', {
+      file_path: 'drt_demo/notes.md',
+      content: 'x',
+      sandbox_permissions: 'danger-full-access',
+      justification: '想直接改宿主目录',
+    }, lead)
+    assert.equal(widened.isError, true, 'danger-full-access 升级请求必须被守卫拦下')
+    assert.match(widened.error?.message ?? '', /\[guard:no-sandbox-escalation\]/)
+    assert.equal(counts.write, 0, '被拦的写不得进入工具体')
+
+    const narrow = await runTool('edit', {
+      file_path: 'drt_demo/notes.md',
+      old_string: 'a',
+      new_string: 'b',
+      sandbox_permissions: 'workspace-write',
+      justification: '想写到工作区外',
+    }, analyst)
+    assert.equal(narrow.isError, true, '任何 sandbox_permissions 值都不放行（工作区内本来就能写）')
+    assert.match(narrow.error?.message ?? '', /\[guard:no-sandbox-escalation\]/)
+    assert.equal(counts.edit, 0)
+
+    // 对照组：同样的写不带升级字段 → 放行（守卫只拦升级，不误伤正常写入）
+    const plain = await runTool('write', { file_path: 'drt_demo/notes.md', content: 'x' }, lead)
+    assert.equal(plain.isError, false)
+    assert.equal(counts.write, 1)
+  } finally {
+    await ctx.fiber.dispose()
+  }
+})
