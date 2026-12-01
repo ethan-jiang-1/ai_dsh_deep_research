@@ -469,9 +469,9 @@ test('BUG-498：引文内 home 绝对前缀判 D28 违约；<HOME> 占位不判'
   try {
     cpSync(join(F, 'drt-clean-post'), dir, { recursive: true })
     writeFileSync(join(dir, 'run.md'), '# Run\n- contract: 2026-10-23\n- phase: research\n- next: W1\n')
-    writeFileSync(join(dir, 'leads.md'), "# Leads\n\n| Playwright | `EPERM: operation not permitted, mkdir '/Users/me/Library/Caches/x'` |\n")
+    writeFileSync(join(dir, 'leads.md'), "# Leads\n\n| 缓存写入 | `EPERM: operation not permitted, mkdir '/Users/me/Library/Caches/x'` |\n")
     assert.ok(hygieneOf(dir).some((c) => c.includes('leads.md') && c.includes('绝对路径')), '引文内 home 绝对前缀必须判违约')
-    writeFileSync(join(dir, 'leads.md'), "# Leads\n\n| Playwright | `EPERM: operation not permitted, mkdir '<HOME>/Library/Caches/x'` |\n")
+    writeFileSync(join(dir, 'leads.md'), "# Leads\n\n| 缓存写入 | `EPERM: operation not permitted, mkdir '<HOME>/Library/Caches/x'` |\n")
     assert.ok(!hygieneOf(dir).some((c) => c.includes('leads.md')), '<HOME> 占位形态不判违约')
   } finally {
     if (dirname(dir) === base && basename(dir).startsWith('dsh-hygiene-498-')) rmSync(dir, { recursive: true, force: true })

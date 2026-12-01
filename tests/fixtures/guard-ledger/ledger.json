@@ -2870,6 +2870,14 @@
       "oracleType": "structured",
       "status": "provisional",
       "redRecipe": "删掉 credentialSourceOf 的仓内兜底 → 「无来源 = 前置缺席」例红"
+    },
+    {
+      "id": "BUG-498",
+      "mechanism": "D28 绝对路径（含报错引文内 home 前缀）+ 白名单外顶层件（leads-verified 并入 leads.md）",
+      "guard": "tests/run/gates/schema-scan.spec.mjs",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "ABS_PATH_RE 收窄到只认行首路径 → BUG-498 用例（引文内 home 前缀）变绿即漏检；<HOME> 占位形态仍须不判违约"
     }
   ]
 }
