@@ -2848,11 +2848,43 @@
       "redRecipe": "§11 合回单行（只留 vN 形态）→ BUG-503 例红"
     },
     {
+      "id": "BUG-508",
+      "mechanism": "静默自主区给可执行下一步：lead 派发后唯一动作 = 写 journal.md 一行、对话零可见文本（persona + research-planning §5 同句）",
+      "guard": "tests/pack/contract/template-contract.spec.mjs",
+      "oracleType": "canonical",
+      "status": "provisional",
+      "redRecipe": "删 lead.patch.yml 静默区句或 SKILL §5 的可执行下一步块 → BUG-508 例红"
+    },
+    {
+      "id": "BUG-504",
+      "mechanism": "claim 复核的轮覆盖合同只在审计侧：synthesis §5 必须写明最新轮覆盖全部 critical（未变更的也随轮重裁、旧轮不得充数）",
+      "guard": "tests/pack/contract/template-contract.spec.mjs",
+      "oracleType": "canonical",
+      "status": "provisional",
+      "redRecipe": "删 synthesis §5 的「轮覆盖」三段句 → BUG-504 例红"
+    },
+    {
+      "id": "BUG-505",
+      "mechanism": "run-kickoff 续跑注入：活等待（timeout:-1/历史 wait:-1）在发送前拒绝且 bundle 零改动；§Decisions 记账只在送达对账成立后落",
+      "guard": "tests/run/channel/resume-kickoff.spec.mjs",
+      "oracleType": "structured",
+      "status": "closed",
+      "redRecipe": "删掉活等待拒绝分支 → 「timeout:-1 拒绝注入」例红；把记账行移回发送后/对账前 → 「未对账也落账」例红"
+    },
+    {
+      "id": "BUG-506",
+      "mechanism": "产品权限面不得继承 vendor 的 danger-full-access：pack permission 表只留 read-only/workspace-write（approval ask）+ 缺省 workspace-write；write/edit/bash/pwsh 的 sandbox_permissions 升级由 Host 守卫阻断",
+      "guard": "tests/pack/contract/permission-surface.spec.mjs",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "删 cordis.patch.yml 的 permission 行 → ① 红；把 danger-full-access/approval:never 加回 presets → ② 红；defaultPreset 改回 vendor 缺省 → ③ 红"
+    },
+    {
       "id": "BUG-507",
       "mechanism": "回合悬空（turn 未收口 + 最后事件是 tool/result + 静默超阈值）必须判 stalled；工具结果里的 Error 文本计入最后回合错误",
       "guard": "tests/cockpit/lib/run/health.spec.mjs",
       "oracleType": "canonical",
-      "status": "provisional",
+      "status": "closed",
       "redRecipe": "去掉 health.ts 的悬空回合判据（回到只认 lastTurnError）→ 「回合悬空」例红；删掉 tool/result 错误提取 → 横幅错误文本例红"
     },
     {
@@ -2860,7 +2892,7 @@
       "mechanism": "回合以错误结束（turn/end.reason.error/failure）必须计入最后回合错误并触发停摆",
       "guard": "tests/cockpit/lib/run/health.spec.mjs",
       "oracleType": "canonical",
-      "status": "provisional",
+      "status": "closed",
       "redRecipe": "删掉 health.ts 的 data.reason 分支 → 「turn/end 的 reason.error」例红"
     },
     {
@@ -2868,7 +2900,7 @@
       "mechanism": "run-e2e 新实例凭据预置：候选序 DSH_DEV_HOME→DSH_HOME→仓内 dev home；无来源 exit 2",
       "guard": "tests/run/channel/run-e2e.spec.mjs",
       "oracleType": "structured",
-      "status": "provisional",
+      "status": "closed",
       "redRecipe": "删掉 credentialSourceOf 的仓内兜底 → 「无来源 = 前置缺席」例红"
     },
     {

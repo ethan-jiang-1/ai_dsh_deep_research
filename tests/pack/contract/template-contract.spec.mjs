@@ -140,6 +140,28 @@ test('BUG-497：synthesis §5④ 明示 deviations 两枚举闭集（dimension/a
   assert.match(skill, /authority` ∈ `user\/library\/method\/type_default\/system\/lead/, 'deviations.authority 枚举必须在模型面');
 });
 
+// 负例留证 2026-12-01：BUG-504——「最新轮必须覆盖全部 critical」的合同只住审计侧
+// （verdict-audit-core：旧轮裁决不充数），模型面（synthesis §5）只讲批次形态与串行，
+// 真实 run 的 r2 轮漏裁 C1/C9 两条 critical。红配方：删 §5 的轮覆盖句 → 本例红。
+test('BUG-504：synthesis §5 要求最新轮覆盖全部 critical（未变更的 claim 也随轮重裁）', () => {
+  const skill = readFileSync(join(fileURLToPath(new URL('../../../packages/deep-research-pack/presets/lead/skills/synthesis/SKILL.md', import.meta.url))), 'utf8');
+  assert.match(skill, /最新轮必须覆盖\*\*全部 critical claim\*\*/, 'synthesis §5 必须写明轮覆盖范围');
+  assert.match(skill, /未变更的 critical 也要随轮重裁/, 'synthesis §5 必须写清未变更 claim 的随轮义务');
+  assert.match(skill, /旧轮裁决不得充数/, 'synthesis §5 必须否定旧轮充数');
+});
+
+// 负例留证 2026-12-01：BUG-508——静默区禁令只有「不要播报」的负向约束，真模型仍以状态句
+// 填充回合；修法 = 给唯一可执行的下一步（派发后写 journal 一行、对话零可见文本）。
+// 红配方：删 lead.patch.yml 的静默区句或 research-planning §5 的「可执行的下一步」块 → 本例红。
+test('BUG-508：静默自主区给可执行下一步（派发后写 journal、对话零可见文本）', () => {
+  const lead = readFileSync(join(fileURLToPath(new URL('../../../packages/deep-research-pack/presets/lead.patch.yml', import.meta.url))), 'utf8');
+  assert.match(lead, /每次派发后的\*\*唯一动作\*\*是用 write\/edit 在 `journal\.md` 追加一行派发记录/, 'lead persona 必须给可执行动作');
+  assert.match(lead, /对话里零可见文本/, 'lead persona 必须钉零可见文本');
+  const skill = readFileSync(join(fileURLToPath(new URL('../../../packages/deep-research-pack/presets/lead/skills/research-planning/SKILL.md', import.meta.url))), 'utf8');
+  assert.match(skill, /\*\*可执行的下一步（2026-12-01，BUG-508）\*\*/, 'research-planning §5 必须给同一可执行下一步');
+  assert.match(skill, /这是这条路径上唯一允许产生的"输出"/, '必须写明唯一允许的输出');
+});
+
 // 负例留证 2026-12-01：BUG-503——reader-final §11 首段模板只写 final/vN 形态，pre-HITL2 工作稿
 // final/readable.md 前指尚未落盘的 final/v1.md（终稿页签悬空指针）。红配方：把 §11 合回单行
 // （只留 vN 形态）→ 本例红。

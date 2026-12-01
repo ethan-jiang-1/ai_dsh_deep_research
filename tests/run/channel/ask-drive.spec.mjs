@@ -8,6 +8,9 @@
 // ① UI 形状（卡头消失/题干更换）**永不**单独判"已提交"——多题卡 auto-advance 换题头
 //    正是第 5 例假绿的形态（答 1/3 题自报完成）；
 // ② Submit 可用 = 唯一提交动作；无卡可读 = 交回盘侧裁决，不自行宣布完成；
+//
+// 负例留证 2026-12-01：BUG-505——parseAskArgs 只认历史 `wait:-1`，现行 `timeout:-1` 被判成
+// timed（log 原文 = `{"questions":[…],"timeout":-1}`）→「timeout:-1 → 无限期」例红；还原 → 绿。
 // ③ 盘侧复核是 verdict（不落地 = 红），不是警告；
 // ④ ask 形态（wait:-1 无限期）可从盘侧日志判别（BUG-005：活等待的兜底语义不同）。
 //
@@ -40,6 +43,13 @@ test('parseAskArgs：三问卡带 wait:-1 → 3 题 + 无限期（BUG-005 第 5 
 test('parseAskArgs：无 wait 参数 → 非无限期（preset 默认 600s timed 形态）', () => {
   const args = JSON.stringify({ questions: [{ id: 'hitl2_verdict', question: 'q', options: [{ label: '定稿' }] }] });
   assert.deepEqual(parseAskArgs(args), { questionCount: 1, indefinite: false });
+});
+
+test('parseAskArgs：现行 timeout:-1 → 无限期（BUG-505 真实现场；旧实现只认 wait）', () => {
+  const args = JSON.stringify({ questions: [{ id: 'hitl2_delivery', question: 'q' }], timeout: -1 });
+  assert.deepEqual(parseAskArgs(args), { questionCount: 1, indefinite: true });
+  const timed = JSON.stringify({ questions: [{ id: 'hitl2_delivery', question: 'q' }], timeout: 600 });
+  assert.deepEqual(parseAskArgs(timed), { questionCount: 1, indefinite: false });
 });
 
 test('parseAskArgs：坏参数串不抛——按未知形态处理（0 题 + 非无限期）', () => {

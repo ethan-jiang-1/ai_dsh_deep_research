@@ -1,12 +1,12 @@
 ---
-status: 排查中
+status: 修复落地
 severity: P1
 opened: 2026-12-01
 ---
 
 # BUG-508：BUG-491「静默区播报零容忍」修复后，真模型 run 仍播报 5 条（复发）
 
-> 状态：排查中 — 修复载体（`silent-zone-audit` 门 + skill 禁令）按设计工作，但**真模型仍在播报**｜严重级：P1
+> 状态：修复落地 — 机制已入树（lead persona + research-planning §5 的「可执行下一步」+ snapshot sidecar）+ 本卡补机械守卫（删句即红）；**真跑复测未完成**（合同日起连续 3 场播报为 0 才可归档）｜严重级：P1
 > 关系：**BUG-491 的复发**（该卡已归档 `修复落地`），按仓规引用旧卡新开，不重开旧卡。
 
 **症状：** 2026-12-01 一次全新的真模型 run（`drt_deepseek-api-models`，quick_factual，HITL1 三问
@@ -79,3 +79,40 @@ BUG-491 想防的事。要换的是**机制**，不是验收标准：
 
 **不证明：** 不证明 BUG-491 的门与 skill 无效（门确实抓到了）；不证明所有模型/所有 run 都会复发
 （本卡样本 = 1 场，需按上表扩样本）。
+
+## 修复判据
+
+1. **A · 机制（已满足）**：lead persona 写明「派发后唯一动作 = 写 `journal.md` 一行、对话零可见文本」；
+   `research-planning` §5 增补同一可执行下一步；删该句 → `template-contract.spec` 的 BUG-508 例红；
+2. **B · 行为复测（未满足，卡保持活跃）**：合同日（2026-12-01）起**连续 3 场**真模型 run 的
+   `silent-zone-audit` 为 0；若 3 场仍有播报，按项目裁定把 narration / interactive 拆成两类判据
+   （后者继续阻断，前者降为交付前必须为零的 MAJOR 记账）——该拆分已预授权。
+
+## 修复落地
+
+```json fix-evidence
+{
+  "changes": [
+    "_backlog/bugs/BUG-508-silent-zone-broadcast-recurrence-after-fix.md",
+    "packages/deep-research-pack/presets/lead.patch.yml",
+    "packages/deep-research-pack/presets/lead/skills/research-planning/SKILL.md",
+    "tests/pack/contract/template-contract.spec.mjs",
+    "tests/fixtures/guard-ledger/ledger.json"
+  ],
+  "red": {
+    "command": "node --import tsx/esm --test --test-name-pattern=BUG-508 tests/pack/contract/template-contract.spec.mjs",
+    "exit": 1,
+    "output": "删 lead.patch.yml 的静默区句后 1 红：可执行下一步缺席"
+  },
+  "green": {
+    "command": "node --import tsx/esm --test --test-name-pattern=BUG-508 tests/pack/contract/template-contract.spec.mjs",
+    "exit": 0,
+    "output": "1/1 绿（persona 与 SKILL 两处可执行下一步 + 唯一输出句全在场）"
+  },
+  "guard": { "path": "tests/pack/contract/template-contract.spec.mjs" }
+}
+```
+
+**边界：** 本卡只证模型可见面有可执行动作且删句会红；不证模型一定遵守（那要 B 的证据），也不把
+「改完」写成「验证绿」——`drt_deepseek-api-models` 的 5 条播报仍是旧会话的事实（PRE-CONTRACT 往返：
+该会话创建于合同日之后，属真红，只作复发证据，不追改）。

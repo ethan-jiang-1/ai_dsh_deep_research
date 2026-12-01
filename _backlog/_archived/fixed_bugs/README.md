@@ -6,6 +6,11 @@
 
 | Bug | 标题 | 修复 commit | 日期 |
 |---|---|---|---|
+| [BUG-506](BUG-506-permission-surface-ships-danger-full-access.md) | 出厂权限表继承 vendor `danger-full-access` → 只留 read-only/workspace-write（D64）+ 沙箱升级 Host 守卫 | （permission-surface.spec 四例 + guards-effect ⑥） | 2026-12-01 |
+| [BUG-507](BUG-507-dangling-turn-after-hitl-abort-goes-unflagged.md) | 活等待 HITL 被 canceled splice 中止后回合悬空 → 停摆判据补 `tool/result` 错误与悬空回合 | （health.spec 三例 + 双语 `runStalledNoError`） | 2026-12-01 |
+| [BUG-509](BUG-509-turn-end-error-invisible-to-stall-predicate.md) | `turn/end.reason.error` 不进停摆判据 → 补 `reason.error/failure` 信号与清零负控 | （health.spec 两例） | 2026-12-01 |
+| [BUG-510](BUG-510-run-e2e-new-instance-has-no-credentials.md) | `run-e2e --instance` 新实例无凭据 → 预置（0600，空壳重预置）+ 无来源 exit 2 | （run-e2e.spec 候选序/空壳/无来源） | 2026-12-01 |
+| [BUG-505](BUG-505-run-kickoff-forges-hitl2-decision-row-when-turn-unwoken.md) | run-kickoff 对活等待 HITL2 卡只写记账行 → 发送前拒绝（exit 2）+ 记账改到送达对账后；共享谓词认 `timeout:-1` | （resume-kickoff.spec 时序用例 + live 会话实跑） | 2026-12-01 |
 | [BUG-491](BUG-491-lead-progress-broadcast-in-silent-zone.md) | lead 静默区播报零容忍：SKILL §5 改可执行禁令 + `silent-zone-audit` 入 run-accept 预检（断代 2026-12-01） | （skill 改写 + silent-zone-core/-audit + spec 17 例） | 2026-12-01 |
 | [BUG-492](BUG-492-critic-readiness-json-invented-keys-blocks-delivery.md) | critic 终局声明 readiness.json 自创键 → 门② invalid；按五键契约重写转绿 | （readiness-declaration.spec 实场用例） | 2026-12-01 |
 | [BUG-493](BUG-493-lead-rewrites-critic-verdicts-raw-and-projection.md) | lead 汇编 verdicts 改写 critic 原文（raw 重排 + 投影缩写）→ 两轮按 child 终文逐字重建 | （verdict-audit.spec 三向漂移用例） | 2026-12-01 |

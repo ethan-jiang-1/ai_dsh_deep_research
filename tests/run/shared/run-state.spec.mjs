@@ -2,6 +2,8 @@
 // tests/fixtures/run-state/，并构造原生 zstd 多帧与损坏尾帧；测试路径零子进程）。
 //
 // 负例留证 2026-10-09：BUG-005——askIndefiniteOf 不认 wait:-1（恒 false/null）→ 对应测红；还原 → 绿。
+// 负例留证 2026-12-01：BUG-505——askIndefiniteOf 只认 `wait:-1`，现行 `timeout:-1` 判不出活等待
+// （真实 ask 原文就是 timeout:-1）→「timeout:-1 → true」例红；还原 → 绿。
 // 负例留证 2026-10-09：BUG-007——eventsRegressed 判定恒 false（不认事件数回退）→ 对应测红；还原 → 绿。
 //
 // grep 陷阱是本测试的核心断言对象（RFC run-ops-self-diagnosis 的立案证据）：三个夹具的
@@ -16,7 +18,7 @@ import { zstdFrame, writeZstdLog, toolCall } from '../../fixtures/events.mjs';
 import { tmpdir } from 'node:os';
 import { join, dirname, basename } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { readSessionEvents, toolCallCount, hitlPendingOf, turnOpenOf, bundleStateOf, runStateOf, sessionTitleOf, askIndefiniteOf, eventsRegressed } from '../../../checks/lib/shared/run-state.mjs';
+import { readSessionEvents, toolCallCount, hitlPendingOf, turnOpenOf, bundleStateOf, runStateOf, sessionTitleOf, askIndefiniteOf, askIndefiniteOfArgs, eventsRegressed } from '../../../checks/lib/shared/run-state.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
 const FIX = (name) => join(ROOT, 'tests', 'fixtures', 'run-state', `${name}.jsonl`);
@@ -288,6 +290,16 @@ test('askIndefiniteOf：最后一条 ask 带 wait:-1 → true（BUG-005：活等
 test('askIndefiniteOf：无 wait 参数 → false（preset 默认 600s timed 形态）', () => {
   const events = [{ type: 'tool/call', data: { name: 'ask_user_question', arguments: '{"questions":[{"id":"a"}]}' } }];
   assert.equal(askIndefiniteOf(events), false);
+});
+
+test('askIndefiniteOf：现行 timeout:-1 → true（BUG-505 真实现场形态；旧实现只认 wait）', () => {
+  const events = [
+    { type: 'tool/call', data: { name: 'ask_user_question', arguments: JSON.stringify({ questions: [{ id: 'hitl2_delivery' }], timeout: -1 }) } },
+  ];
+  assert.equal(askIndefiniteOf(events), true);
+  assert.equal(askIndefiniteOfArgs('{"questions":[{"id":"a"}],"timeout":600}'), false, 'timed 600s 不是活等待');
+  assert.equal(askIndefiniteOfArgs('{"questions":[{"id":"a"}],"timeout":-1}'), true);
+  assert.equal(askIndefiniteOfArgs('{"questions":[{"id":"a"}],"wait":-1}'), true, '历史 wait:-1 仍要认（旧会话/旧夹具）');
 });
 
 test('askIndefiniteOf：无 ask / 参数坏串 → null（形态未知，不猜测）', () => {

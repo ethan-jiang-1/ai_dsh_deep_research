@@ -1,12 +1,12 @@
 ---
-status: 修复落地
+status: 已修
 severity: P1
 opened: 2026-12-01
 ---
 
 # BUG-506：研究产品的权限面把「免审批宿主全权」当预设发给了用户
 
-> 状态：修复落地 — 权限表收窄 + Host 守卫阻断升级请求（D64）｜严重级：P1（安全面 / 用户可感知）
+> 状态：已修 — 权限表收窄为 read-only/workspace-write（`approval: ask`，缺省 workspace-write）+ Host 守卫阻断 `sandbox_permissions` 升级（D64）；四例权限面合同 + guards ⑥ 绿。（去向：implemented — notes/implemented/bug-fix/2026-12-01-permission-surface-and-sandbox-escalation.md；审查：agent — 交付自审七问）（2026-12-01）｜严重级：P1（安全面 / 用户可感知）
 
 **症状（用户视角）：** 安装本包后，`/permission` 菜单与右下角权限控件里与 `read-only` /
 `workspace-write` 并列地出现一条 **`danger-full-access`**：选中它即把 sandbox 换成
@@ -81,7 +81,7 @@ TSX_TSCONFIG_PATH=packages/deep-research-pack/tsconfig.client.json \
 ```json fix-evidence
 {
   "changes": [
-    "_backlog/bugs/BUG-506-permission-surface-ships-danger-full-access.md",
+    "_backlog/_archived/fixed_bugs/BUG-506-permission-surface-ships-danger-full-access.md",
     "packages/deep-research-pack/cordis.patch.yml",
     "packages/deep-research-pack/src/guards/index.ts",
     "packages/deep-research-pack/src/guards/policy.ts",

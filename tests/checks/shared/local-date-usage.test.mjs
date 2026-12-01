@@ -43,10 +43,12 @@ test('BUG-416：tools/ 与 checks/ 不得用 UTC 切片冒充人读日期（唯�
   assert.deepEqual(offenders, [], `这些位置用 UTC 切片写人读日期（应改 localDateStr()）：\n${offenders.join('\n')}`)
 })
 
-test('BUG-416 接线：run-kickoff 的 closing provenance 走 localDateStr', () => {
-  const source = readFileSync(join(ROOT, 'tools', 'channel', 'run-kickoff.mjs'), 'utf8')
-  assert.match(source, /localDateStr/, 'run-kickoff 未接入 localDateStr')
-  assert.doesNotMatch(source, UTC_SLICE, 'run-kickoff 仍用 UTC 切片写日期')
+test('BUG-416 接线：run-kickoff 的 closing provenance 走 localDateStr（2026-12-01 迁到 resume-kickoff owner）', () => {
+  const cli = readFileSync(join(ROOT, 'tools', 'channel', 'run-kickoff.mjs'), 'utf8')
+  assert.match(cli, /resumeKickoff/, 'run-kickoff 续跑分支未接线到 resume-kickoff（记账时序正本）')
+  const owner = readFileSync(join(ROOT, 'checks', 'lib', 'channel', 'resume-kickoff.mjs'), 'utf8')
+  assert.match(owner, /localDateStr/, 'closing provenance owner 未接入 localDateStr')
+  assert.doesNotMatch(owner, UTC_SLICE, 'closing provenance owner 仍用 UTC 切片写日期')
 })
 
 test('BUG-416 判据：固定时刻下本地日 ≠ UTC 日（守卫的反证基础）', async () => {

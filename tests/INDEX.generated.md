@@ -26,6 +26,7 @@
 | channel | `checks/lib/channel/mirror-sync` | `tests/run/channel/mirror-sync.spec.mjs` |
 | channel | `checks/lib/channel/profile-guard` | `tests/checks/channel/profile-guard.test.mjs` |
 | channel | `checks/lib/channel/rebuild-guard` | `tests/checks/channel/rebuild-guard.test.mjs` |
+| channel | `checks/lib/channel/resume-kickoff` | `tests/run/channel/resume-kickoff.spec.mjs` |
 | channel | `checks/lib/channel/run-channel` | `tests/run/channel/run-driver-contract.spec.mjs` |
 | channel | `checks/lib/channel/run-e2e` | `tests/run/channel/run-e2e.spec.mjs` |
 | channel | `checks/lib/channel/runtime-clean-core` | `tests/run/channel/runtime-clean.spec.mjs` |

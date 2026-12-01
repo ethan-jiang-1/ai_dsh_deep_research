@@ -64,7 +64,7 @@ Status: implemented
 
 ## Related
 
-- [D64](../../../docs/decisions.md#d64) · [BUG-506](../../../_backlog/bugs/BUG-506-permission-surface-ships-danger-full-access.md)
+- [D64](../../../docs/decisions.md#d64) · [BUG-506](../../../_backlog/_archived/fixed_bugs/BUG-506-permission-surface-ships-danger-full-access.md)
 - 同源制度：[D61 硬边界优先于散文](../testing/2026-11-29-agent-eval-and-harness-evolution.md) ·
   [D17 run 状态唯一住 bundle](../../../docs/decisions.md#d17) ·
   [D60 E2E 雷达（本卡的守卫落在进程内 spec）](../testing/2026-11-29-e2e-as-radar-dsh-native-assets.md)

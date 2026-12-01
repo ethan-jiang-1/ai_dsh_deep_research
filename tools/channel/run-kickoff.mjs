@@ -7,22 +7,19 @@
 //   · 开工（缺省）：session/create 建新会话（+ 可选送 kickoff 指令）；
 //   · **续跑**（`--session <id>`）：**不新建**，把指令注入**既有会话**——中断恢复的操
 //     作面（guides/run-ops.md §3：挂起/停摆的会话不会因通道重启消失，发恢复指令即唤醒；本模式
-//     是该承诺的可复跑工具，等价于人在 GUI 里手打一句）。
+//     是该承诺的可复跑工具，等价于人在 GUI 里手打一句）。挂起问询是活等待（`timeout: -1`）时
+//     拒绝注入（exit 2，bundle 零改动）——文本对开放回合永不被消费；§Decisions 记账行只在送达
+//     对账成立后落（BUG-505；时序正本 = checks/lib/channel/resume-kickoff.mjs）。
 //
 // 用法：
 //   node tools/channel/run-kickoff.mjs --port 3083 --token <t> [--cwd <dir>] [--preset lead] [--prompt <text> | --prompt-file <f>]
 //   node tools/channel/run-kickoff.mjs --port 3083 --token <t> --session <id> (--prompt <text> | --prompt-file <f>)
 // 输出：session id（stdout，一行）——后续日志核对/仪表盘观察用它定位。
-import { existsSync, readdirSync, readFileSync } from 'node:fs';
-import { appendDecisionsRow, closingProvenanceRow } from '../../checks/lib/shared/hitl-provenance.mjs'
-import { localDateStr } from '../../checks/lib/shared/local-date.mjs'
-import { join } from 'node:path';
+import { readFileSync } from 'node:fs';
 import { resolve, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { randomUUID } from 'node:crypto';
-import { readSessionText, resolveSessionLog } from '../../checks/lib/shared/session-log.mjs';
-import { bundleDirOf } from '../../checks/lib/shared/run-state.mjs';
-import { reconcileInjectedMessage } from '../../checks/lib/channel/inject-reconcile.mjs';
+import { resumeKickoff } from '../../checks/lib/channel/resume-kickoff.mjs';
 import { usageError } from '../../checks/lib/shared/cli-exit.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
@@ -84,40 +81,19 @@ if (resumeSessionId !== null) {
     console.error('run-kickoff: 续跑模式要对账送达，需先 source tools/env.sh（DSH_HOME 缺席 → 无法定位会话日志）');
     process.exit(2);
   }
-  const sessionsRoot = join(home, 'sessions');
-  const sessionDir = existsSync(sessionsRoot)
-    ? readdirSync(sessionsRoot).map((g) => join(sessionsRoot, g, resumeSessionId)).find((d) => existsSync(d)) ?? null
-    : null;
-  const logPath = sessionDir === null ? null : resolveSessionLog(sessionDir);
-  const sinceMs = Date.now() - 1000;
-  // 关闭挂起问询前的记账（BUG-041）：**续跑分支才是官方恢复路径**（`--session` 发自由文本关闭挂起），
-  // ⚠ 2026-10-18 实测教训：本仓有**两个** session/prompt 站点（新建 / 续跑），接线一度落在新建分支 →
-  // 恢复路径关单时静默不记账（连跳过原因都没打印）。记账只属于"续跑关挂起"这一支。
-  const closing = await closingRowForPending(resumeSessionId)
-  await rpc('session/prompt', { request: { requestId: randomUUID(), sessionId: resumeSessionId, mode: 'queue', content: [{ type: 'text', text: prompt }] } });
-  console.error(`run-kickoff: prompt 已送入已存会话 ${String(resumeSessionId).slice(0, 8)}…（续跑）`)
-  if (closing !== null) {
-    try {
-      // 人读日期 = 本地日（BUG-416 / BUG-017 同类）：UTC 切片在本地 00:00–08:00 会记成前一天。
-      const row = closingProvenanceRow({ cardKey: closing.cardKey, text: prompt, date: localDateStr() })
-      appendDecisionsRow({ bundle: closing.bundleDir, row, journalNote: `**挂起问询由操作侧自由文本关闭（记账行已落 §Decisions）**：${closing.cardKey}` })
-      console.error(`run-kickoff: 关闭挂起的记账行已落 §Decisions（${closing.cardKey} → bundle ${closing.slug}）`)
-    } catch (error) {
-      console.error(`run-kickoff: ⚠ 记账行落地失败（${String(error).slice(0, 120)}）——请人工按记账纪律补记`)
-    }
-  }
-  let landed = false;
-  if (logPath === null) {
-    console.error(`run-kickoff: ⚠ 找不到会话日志（会话 ${resumeSessionId.slice(0, 12)}… 不在 ${sessionsRoot} 下）——注入已发出但**未对账**`);
-  } else {
-    for (let i = 0; i < 8 && !landed; i++) {
-      const text = readSessionText(logPath);
-      if (text !== null && reconcileInjectedMessage({ events: text.split('\n').filter((l) => l.trim()).map((l) => { try { return JSON.parse(l); } catch { return null; } }).filter((e) => e !== null), text: prompt, sinceMs }).landed) landed = true;
-      if (!landed) await new Promise((r) => setTimeout(r, 3000));
-    }
-  }
+  // 决策与时序住 checks/lib/channel/resume-kickoff.mjs（BUG-505）：活等待（timeout:-1）在发送前
+  // 拒绝且 bundle 零改动；§Decisions 记账只在送达对账成立之后落——先记账后核事实 = 伪造拍板记录。
+  const result = await resumeKickoff({
+    sessionId: resumeSessionId,
+    prompt,
+    home,
+    workspaceRoot: defaultWorkspace,
+    rpc,
+  });
+  for (const notice of result.notices) console.error(notice);
+  if (result.code === 2) process.exit(2);
   console.log(resumeSessionId);
-  if (landed) {
+  if (result.code === 0) {
     console.error(`run-kickoff: 已唤醒既有会话 ${resumeSessionId.slice(0, 12)}…（续跑模式，未新建会话；送达已对账 = 会话日志出现本条）`);
     process.exit(0);
   }
@@ -144,51 +120,10 @@ if (typeof sessionId !== 'string') throw new Error(`无会话 id：${JSON.string
 console.log(sessionId);
 
 if (prompt) {
-  // 关闭挂起问询前的记账（BUG-041，2026-10-18）：**这条恢复路径此前不落任何记账**——用自由文本
-  // 关闭 HITL 卡之后，交付段 §Decisions 没有对应行，门②/门③ 如实判红而复盘看不出谁在何时答的。
-  // 故先取"这条会话是否有挂起 + 挂起是哪张卡"，发送成功后按代驱记账纪律补一行（bundle 归属由
-  // hitl-provenance 的既有谓词判定；归属不唯一就如实跳过并提示人工补记）。
+  // 新建分支只发 kickoff 指令、不写 §Decisions：记账只属于"续跑关闭挂起"那一支
+  // （BUG-041；2026-10-18 教训：两个 session/prompt 站点，接线错挂到新建分支 = 恢复路径静默不记账）。
   await rpc('session/prompt', {
     request: { requestId: randomUUID(), sessionId, mode: 'queue', content: [{ type: 'text', text: prompt }] },
   });
   console.error(`run-kickoff: prompt 已送入会话 ${sessionId.slice(0, 8)}…（cwd=${cwd}, preset=${preset}）`);
-}
-
-/**
- * 取"本会话是否有挂起 + 是哪张卡 + 归属 bundle"（BUG-041 记账用；无挂起/归属不唯一 → null，静默返回，
- * 由调用方决定是否提示）。判据源：会话日志事件（foldHitlPending）+ 末位 ask 的问题头（isDeliveryReviewCard）。
- */
-async function closingRowForPending(sid) {
-  try {
-    const { readSessionEvents, researchWorkspaceGroup } = await import('../../checks/lib/shared/session-log.mjs')
-    const { foldHitlPending } = await import('../../packages/deep-research-pack/src/lib/events/hitl-fold.ts')
-    const { parseAskQuestions } = await import('../../checks/lib/channel/ask-drive.mjs')
-    const { isDeliveryReviewCard } = await import('../../checks/lib/channel/ask-drive.mjs')
-    const { attributionBundleOf } = await import('../../checks/lib/shared/hitl-provenance.mjs')
-    const sessionsRoot = join(process.env.DSH_HOME ?? '', 'sessions')
-    const group = researchWorkspaceGroup(sessionsRoot)
-    if (group === undefined) { console.error('run-kickoff: 记账跳过——找不到 research-workspace 会话组'); return null }
-    const logPath = resolveSessionLog(join(sessionsRoot, group, sid))
-    if (logPath === null) { console.error('run-kickoff: 记账跳过——会话日志不在（' + String(sid).slice(0, 8) + '）'); return null }
-    // ⚠ readSessionEvents 返回 `{readable, events}` **不是数组**（2026-10-18 实测踩坑三次：喂对象会让
-    // fold 抛错，而此前被 catch 吞掉 → 静默不记账）。此处按契约取 .events，并把失败原因打出来（fail-loud）。
-    const read = readSessionEvents(logPath)
-    const events = Array.isArray(read) ? read : (read?.events ?? [])
-    if (foldHitlPending(events).pending !== true) { console.error('run-kickoff: 记账跳过——该会话当前无挂起问询（foldHitlPending=false）'); return null }
-    const lastAsk = [...events].reverse().find((e) => e?.type === 'tool/call' && e?.data?.name === 'ask_user_question')
-    const questions = parseAskQuestions(lastAsk?.data?.arguments)
-    // 传 ask 原文：真交付卡的选项集不一定含"补研究/修订"族（缺陷⑧），文本级判据是同钉正本
-    const cardKey = isDeliveryReviewCard(questions, JSON.stringify(lastAsk?.data?.arguments ?? {})) ? 'anchor-2' : 'anchor-1'
-    const slug = attributionBundleOf(events)
-    if (slug === null) { console.error('run-kickoff: 记账跳过——归属未定（attributionBundleOf=null：该会话尚无 write/edit 命中任何 bundle，按纪律延迟补记）'); return null }
-    // 三操作桶发现正本 = run-state.bundleDirOf（与本件原先手抄的桶循环等价；D28 根优先）。
-    const name = `drt_${String(slug).replace(/^drt_/, '')}`
-    const dir = bundleDirOf(defaultWorkspace, name)
-    if (dir !== null && existsSync(join(dir, 'question.md'))) return { cardKey, bundleDir: dir, slug: name }
-    console.error('run-kickoff: 记账跳过——三位置找不到 drt_' + String(slug).replace(/^drt_/, '') + ' 的 question.md')
-    return null
-  } catch (error) {
-    console.error('run-kickoff: ⚠ 记账判定异常（如实报告，不静默）——' + String(error).slice(0, 140))
-    return null
-  }
 }

@@ -1,4 +1,7 @@
 // permission-surface.spec.mjs — 产品权限面收窄守卫（keyless，纯 fs + YAML 解析）。
+// 负例留证 2026-12-01：BUG-506——产品此前不声明 `permission` 行，bundle 层直接继承 vendor 出厂表
+// （含 `danger-full-access` + `approval: never`）；模型侧 `write`/`edit` 还可请求 `sandbox_permissions` 升级。
+// 红配方：删 `cordis.patch.yml` 的 permission 行 → ① 红；把 `danger-full-access` 加回 presets → ② 红。
 //
 // 为什么存在（BUG-506）：出厂 profile 的 `permission` 行把 vendor 默认预设整表搬给终端用户，
 // 其中 `danger-full-access`（sandbox=danger-full-access、approval=never）是一条**一键免审批
@@ -50,7 +53,7 @@ function packYamlFiles() {
   return files;
 }
 
-test('① 产品必须自己声明 permission 面（不继承 vendor 默认整表）', () => {
+test('① 产品必须自己声明 permission 面（BUG-506；不继承 vendor 默认整表）', () => {
   const row = patchRows().find((r) => r?.id === 'permission');
   assert.ok(row !== undefined, 'cordis.patch.yml 缺 `- id: permission` replace 行——产品在继承 vendor 默认权限表');
   assert.equal(typeof row.config, 'object', '`permission` 行必须是带 config 的 replace 行（只写 id 等于没声明）');

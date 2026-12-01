@@ -2363,6 +2363,16 @@
       "sunset": "随被测模块删除"
     },
     {
+      "path": "tests/run/channel/resume-kickoff.spec.mjs",
+      "domain": "run",
+      "lane": "spec",
+      "class": "unit-pure",
+      "cost": "fast-inproc",
+      "uniqueClaim": "run-kickoff 只执行了记账动作：会话日志没有任何新事件（文本只会 splice 进 next-turn，永不被",
+      "oracleType": "structured",
+      "sunset": "随被测模块删除"
+    },
+    {
       "path": "tests/run/channel/run-driver-contract.spec.mjs",
       "domain": "run",
       "lane": "spec",

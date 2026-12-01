@@ -240,8 +240,10 @@ canonical 日志 ID；未匹配、歧义、非挂起或侧栏找不到目标行�
 BUG-020）。
 
 **应答通道按 ask 形态二分**（形态 = 盘侧 ask 参数，hitl-answer 的驱动计划会打印）：timed 形态
-（缺省 600s）超时转 pending 后，真浏览器与文本消息两条路都通；活等待（`wait: -1`）只有真浏览器
-一条路——对活等待发文本消息只会 splice 进 next-turn，而挂起的回合永不收尾，消息永不被消费。
+（缺省 600s）超时转 pending 后，真浏览器与文本消息两条路都通；活等待（`timeout: -1`，历史
+会话记作 `wait: -1`）只有真浏览器一条路——对活等待发文本消息只会 splice 进 next-turn，而挂起的
+回合永不收尾，消息永不被消费。`run-kickoff --session` 对这两种活等待形态都在发送前拒绝（exit 2、
+bundle 零改动）；§Decisions 记账行只在送达对账成立后落（BUG-505）。
 
 ## 4. HITL2（交付审阅）
 
@@ -298,7 +300,9 @@ BUG-020）。
   `node tools/channel/run-kickoff.mjs --port 3083 --token <t> --session <会话 id> --prompt <恢复指令>`
   即向该会话注入指令唤醒（等价于你在 GUI 手打一句）。该模式**自带送达对账**：exit 0 =
   会话日志里已出现这条 `user/message`，1 = 未对账（多半是该会话已终局化或日志尾部未落盘
-  → 走上面"重跑 + 新会话"那条路），2 = 用法/前置错（续跑模式需先 `source tools/env.sh`）；
+  → 走上面"重跑 + 新会话"那条路），2 = 用法/前置错（续跑模式需先 `source tools/env.sh`；
+  挂起的是活等待 `timeout: -1` 时同样 exit 2——文本送不进开放回合，见 §3 的真浏览器处方）。
+  §Decisions 记账行只在 exit 0（送达对账成立）时落；其余退出码 bundle 零改动（BUG-505）；
 - **通道跑久后 UI 可能"零会话行"**（实测约 5 小时后：侧栏组能展开成 `aria-expanded=true`，却渲染不出任何
   `session:` 行；代答于是报"侧栏没有目标会话行"）——**不是**归档、也不是回合终局化。处置 = 重跑
   `node tools/channel/run-driver.mjs up` + **新会话**；`hitl-answer` 自 2026-10-16 起在报错里给「错因判据 = aging」这一行

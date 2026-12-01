@@ -1,12 +1,12 @@
 ---
-status: 修复落地
+status: 已修
 severity: P2
 opened: 2026-12-01
 ---
 
 # BUG-510：`run-e2e --instance` 新实例 home 无凭据——先烧通道与盯场，才在第一轮模型调用炸 `no API key`
 
-> 状态：修复落地 — 凭据从既有 dev home 预置；无来源则 exit 2 前置缺席｜严重级：P2（无人值守第一跑必踩）
+> 状态：已修 — 凭据从 `DSH_DEV_HOME`/仓内 dev home 预置（0600，空壳文件重预置、死通道先验监听）；无来源 exit 2 且不起通道；run-e2e.spec 7/7。（去向：none — 机械修复，审查：agent — 交付自审）（2026-12-01）｜严重级：P2（无人值守第一跑必踩）
 
 **症状：** `node tools/channel/run-e2e.mjs --instance agent-c --prompt …` 干跑一次：通道起了、
 会话建了、盯场两轮共 10 分钟，两轮都 `TIMEOUT`，最后 `exit 1 / settled=false / hitl=0`；

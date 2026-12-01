@@ -1,12 +1,12 @@
 ---
-status: 修复落地
+status: 已修
 severity: P1
 opened: 2026-12-01
 ---
 
 # BUG-507：活等待的 HITL 卡被静默取消后回合悬空——驾驶舱与 watch-run 都不报停摆
 
-> 状态：修复落地 — 停摆判据纳入「工具结果错误」与「悬空回合」｜严重级：P1（交付卡静默死亡，用户无从恢复）
+> 状态：已修 — 停摆判据纳入「工具结果错误」与「悬空回合」（`dangling = turnOpen && lastEventType === tool/result`）+ 悬空无错误时双语横幅 `runStalledNoError`；health.spec 12/12。（去向：none — 机械修复，审查：agent — 交付自审）（2026-12-01）｜严重级：P1（交付卡静默死亡，用户无从恢复）
 
 **症状（用户视角）：** 真 run 走到 HITL2（交付审阅卡，模型按合同传了 `timeout: -1` 开放等待），
 约 20 分钟后卡片**自己消失**，会话停在「正在等待回答」的残影里：没有错误横幅、没有停摆提示、
@@ -72,7 +72,7 @@ opened: 2026-12-01
 ```json fix-evidence
 {
   "changes": [
-    "_backlog/bugs/BUG-507-dangling-turn-after-hitl-abort-goes-unflagged.md",
+    "_backlog/_archived/fixed_bugs/BUG-507-dangling-turn-after-hitl-abort-goes-unflagged.md",
     "packages/deep-research-pack/src/lib/run/health.ts",
     "packages/deep-research-pack/src/client/locales/zh.ts",
     "packages/deep-research-pack/src/client/locales/en.ts",

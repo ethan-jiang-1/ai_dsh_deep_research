@@ -10,17 +10,19 @@
 // 2026-11-03 卫生审计 D2-4：scripts 四处自写 JSON.parse，wire 形态变化要改四处）。
 import { askKindOf } from '../../../packages/deep-research-pack/src/lib/events/hitl-fold.ts'
 import { argsObjectOf } from '../../../packages/deep-research-pack/src/lib/events/journal-wire.ts'
+import { askIndefiniteOfArgs } from '../shared/run-state.mjs'
 
 /**
  * 解析 ask_user_question 调用参数 → 驱动前就知道的盘侧形态。
  * @param argumentsText tool/call 事件的 data.arguments 原始串（坏串不抛，按未知形态处理）。
- * @returns questionCount 题数；indefinite 是否无限期等待（wait:-1——timed 兜底与
- *   文本消息兜底对该形态均不可用，正本 = BUG-005 卡）。
+ * @returns questionCount 题数；indefinite 是否无限期等待（`timeout:-1` 现行形态 /
+ *   `wait:-1` 历史形态——timed 兜底与文本消息兜底对该形态均不可用；判据正本 =
+ *   `run-state.askIndefiniteOfArgs`，BUG-005 + BUG-505）。
  */
 export function parseAskArgs(argumentsText) {
   const args = argsObjectOf(argumentsText)
   const questions = Array.isArray(args?.questions) ? args.questions : []
-  return { questionCount: questions.length, indefinite: args?.wait === -1 }
+  return { questionCount: questions.length, indefinite: askIndefiniteOfArgs(argumentsText) === true }
 }
 
 /**

@@ -1,12 +1,12 @@
 ---
-status: 修复落地
+status: 已修
 severity: P2
 opened: 2026-12-01
 ---
 
 # BUG-509：回合以错误结束时停摆判据仍沉默——`turn/end.reason.error` 没人读
 
-> 状态：修复落地 — 补 `turn/end.data.reason.error/failure` 信号｜严重级：P2（静默死亡的第二形态）
+> 状态：已修 — 补 `turn/end.data.reason.error/failure` 信号（字符串或 `{message}`，截断 200 字）+ 新回合清零负控；health.spec 14/14。（去向：none — 机械修复，审查：agent — 交付自审）（2026-12-01）｜严重级：P2（静默死亡的第二形态）
 
 **症状：** 独立实例 `runtime/instances/agent-c` 的第一次 run 因 `llm-deepseek: no API key …`
 直接失败：`turn/end` 事件带着 `reason:{kind:'error', error:{message, code}}`，此后 5 分钟无活动，
@@ -43,7 +43,7 @@ watch-run：quietMs≈338838、lastTurnError:null、stalled:false、STATE: TIMEO
 ```json fix-evidence
 {
   "changes": [
-    "_backlog/bugs/BUG-509-turn-end-error-invisible-to-stall-predicate.md",
+    "_backlog/_archived/fixed_bugs/BUG-509-turn-end-error-invisible-to-stall-predicate.md",
     "packages/deep-research-pack/src/lib/run/health.ts",
     "tests/cockpit/lib/run/health.spec.mjs",
     "tests/fixtures/guard-ledger/ledger.json"

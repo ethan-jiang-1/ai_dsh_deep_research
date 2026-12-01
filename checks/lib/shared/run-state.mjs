@@ -74,16 +74,30 @@ export function eventsRegressed(prevCount, curCount) {
 }
 
 /**
- * 最后一条 ask_user_question 的等待形态（BUG-005：活等待的兜底语义不同——
- * wait:-1 无限期下 timed 600s 放行与文本消息兜底均不可用，只有真浏览器作答一条路）。
+ * ask 调用的等待形态（活等待判据唯一正本；BUG-005，2026-12-01 BUG-505 补当前参数名）。
+ *
+ * 为什么两个键都要读：现行 timed 工具的模型参数是 `timeout`（`user-questions` 的
+ * `TIMED_WAIT_PARAMETER`，`timeout: -1` = 无限期等待）；历史会话/旧夹具记录的是 `wait: -1`
+ * （当时工具请求字段名）。只认其中一个 = 对另一形态的活等待判 "timed"，而两者兜底语义
+ * 完全不同：活等待下文本消息只会 splice 进 next-turn、永不被消费（run-ops §3）。
+ * @param {unknown} argumentsText tool/call 的 data.arguments（JSON 串/对象；坏串按未知处理）。
+ * @returns true = 无限期；false = timed/默认；null = 参数读不出（形态未知不猜测）。
+ */
+export function askIndefiniteOfArgs(argumentsText) {
+  const args = argsObjectOf(argumentsText)
+  if (!Array.isArray(args?.questions)) return null
+  return args?.timeout === -1 || args?.wait === -1
+}
+
+/**
+ * 最后一条 ask_user_question 的等待形态（BUG-005：活等待的兜底语义不同——无限期下
+ * timed 600s 放行与文本消息兜底均不可用，只有真浏览器作答一条路）。
  * @returns true = 无限期；false = timed/默认；null = 无 ask 或参数读不出（形态未知不猜测）。
  */
 export function askIndefiniteOf(events) {
   const last = [...events].reverse().find((j) => j?.type === 'tool/call' && j?.data?.name === 'ask_user_question')
   if (last === undefined) return null
-  const args = argsObjectOf(last?.data?.arguments)
-  if (!Array.isArray(args?.questions)) return null
-  return args?.wait === -1
+  return askIndefiniteOfArgs(last?.data?.arguments)
 }
 
 /** Latest non-empty title assigned to a session; missing title remains unknown. */
