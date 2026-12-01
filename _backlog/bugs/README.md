@@ -18,16 +18,17 @@
 
 | 卡 | 状态 | 严重级 | 一句话 |
 |---|---|---|---|
-| [BUG-504](BUG-504-r2-claim-round-missing-critical-verdicts.md) | 修复落地 | P1 | r2 轮 claim 复核只覆盖改稿 claim——C1/C9 两条 critical 缺最新轮裁决，verdict-audit 覆盖门红（类修 §5 轮覆盖句 + 守卫已入树；实例修待真实 critic） |
-| [BUG-508](BUG-508-silent-zone-broadcast-recurrence-after-fix.md) | 修复落地 | P1 | BUG-491 修复后真模型 run 静默区仍播报 5 条（silent-zone-audit 红，seq 可复判）——门能抓、模型仍犯；预防面改为「派发后写 journal」可执行下一步，待真跑复测 |
+| [BUG-508](BUG-508-silent-zone-broadcast-recurrence-after-fix.md) | 修复落地 | P1 | BUG-491 修复后真模型 run 静默区仍播报 5 条（silent-zone-audit 红，seq 可复判）——门能抓、模型仍犯；预防面改为「派发后写 journal」可执行下一步；复测 2/3（agent-c、agent-d 均 0），第 3 场待跑 |
 
 
 ## 最近归档
+（2026-12-01 单张〔504〕：[504](../_archived/fixed_bugs/BUG-504-r2-claim-round-missing-critical-verdicts.md) r2 轮 C1/C9 已由真实 critic child 重裁、raw 逐字入 `verdicts-r2.json`，`verdict-audit` PASS（claim 10 / critical 9 / covered 9）；类修 = synthesis §5 轮覆盖句 + 守卫。另同批立并修 [BUG-511](../_archived/fixed_bugs/BUG-511-silent-zone-audit-counts-zero-width-only-as-visible.md)（静默区审计剥 Cf 零宽占位后判空，真跑由 RED 转 PASS）。
+
 （2026-12-01 归档批（4 张，506/507/509/510）：权限面收窄 + 沙箱升级 Host 守卫（D64）；停摆判据补悬空回合与 `turn/end.reason.error`；`run-e2e --instance` 凭据预置与无来源 exit 2。守卫 = `permission-surface.spec` / `guards-effect.spec` / `health.spec` / `run-e2e.spec`；全部 `pnpm test` 绿，无运行区实例证据缺口。）
 
 （2026-12-01 单张〔505〕：[505](../_archived/fixed_bugs/BUG-505-run-kickoff-forges-hitl2-decision-row-when-turn-unwoken.md) run-kickoff 续跑注入的活等待拒绝（`timeout:-1`/历史 `wait:-1` 都在发送前 exit 2、bundle 零改动）+ §Decisions 记账改为「送达对账成立后落」；共享谓词补现行 `timeout` 形态；真通道对 live 会话实跑拒绝、守卫 = `resume-kickoff.spec`。
 
-> 2026-12-01 归档批（13 张，491–503）：`drt_gaming-gpu-flagship-pick` 交付前全量体检（node-gate / schema-scan / evidence-audit / protocol-audit / verdict-audit / run-trajectory / silent-zone-audit 七面）+ 会话语料逐条定性的产物，全部实例修或类修落地并归档 [fixed 池](../_archived/fixed_bugs/README.md)；残余（C1/C9 轮覆盖、W2.4 Team task、run 交付）归 [BUG-504](BUG-504-r2-claim-round-missing-critical-verdicts.md)。
+> 2026-12-01 归档批（13 张，491–503）：`drt_gaming-gpu-flagship-pick` 交付前全量体检（node-gate / schema-scan / evidence-audit / protocol-audit / verdict-audit / run-trajectory / silent-zone-audit 七面）+ 会话语料逐条定性的产物，全部实例修或类修落地并归档 [fixed 池](../_archived/fixed_bugs/README.md)；残余（C1/C9 轮覆盖、W2.4 Team task、run 交付）归 [BUG-504](../_archived/fixed_bugs/BUG-504-r2-claim-round-missing-critical-verdicts.md)。
 
 
 （2026-11-30 单张〔490〕：[490](../_archived/fixed_bugs/BUG-490-method-editor-fixture-missing-manual-runtime-context.md) `replay-fixtures` 的手册面改为消费产品谓词 `shouldInjectManual(role)` 并双向钉住（该注入必须有、不该注入必须没有），根因 = `87c16fe8` 起产品刻意排除 `method-editor` 而守卫仍要求每个角色都有手册。）

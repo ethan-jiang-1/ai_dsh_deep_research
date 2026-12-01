@@ -57,6 +57,17 @@ test('parseAskArgs：坏参数串不抛——按未知形态处理（0 题 + 非
   assert.deepEqual(parseAskArgs(undefined), { questionCount: 0, indefinite: false });
 });
 
+// 负例留证 2026-12-01：BUG-505 同批实测——`--custom` 是交付闸文案写明的出路，实现却只认 pick，
+// 给了 custom 仍 exit 4；更危险的是 custom 填卡失败时驱动仍提交预选「定稿」。红配方：删 custom 分支
+// →「custom 显式作答放行」例红。
+test('deliveryAnswerGuard：--custom 显式作答在 readiness 非 PASS 时放行（与 --pick 同属显式意图）', () => {
+  /** @type {{ isDeliveryCard: boolean, readiness: 'FAIL', pick: string, custom?: boolean }} */
+  const base = { isDeliveryCard: true, readiness: 'FAIL', pick: 'recommended' }
+  assert.equal(deliveryAnswerGuard(base).allow, false);
+  assert.equal(deliveryAnswerGuard({ ...base, custom: true }).allow, true);
+  assert.equal(deliveryAnswerGuard({ ...base, pick: '2' }).allow, true);
+});
+
 test('nextDriveAction：Submit 可用 = 唯一提交动作（点击它）', () => {
   const obs = { radioCount: 2, checkedCount: 1, submitFound: true, submitDisabled: false };
   assert.equal(nextDriveAction(obs).action, 'click-submit');

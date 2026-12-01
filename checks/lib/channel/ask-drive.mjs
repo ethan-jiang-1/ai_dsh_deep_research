@@ -353,13 +353,17 @@ export function isDeliveryReviewCard(questions, askText = '') {
  * 交付代答闸（2026-10-18 端到端实测的**运行纪律**）：交付审阅卡在场而 review readiness 非 PASS 时，
  * **默认推荐档**会把「定稿」投给一份未过审的报告 = 交付越过前置（NODES 第 6 行「PASS = HITL2 前置」）。
  * 故默认档自拒；操作者**显式**指定（--pick/--custom）视为有意为之，放行并留痕。
- * @param {{ isDeliveryCard?: boolean, readiness?: 'PASS' | 'FAIL' | null, pick?: string }} obs isDeliveryCard（isDeliveryReviewCard）/ readiness / pick（默认档名）。
+ * @param {{ isDeliveryCard?: boolean, readiness?: 'PASS' | 'FAIL' | null, pick?: string, custom?: boolean }} obs
+ *   isDeliveryCard（isDeliveryReviewCard）/ readiness / pick（默认档名）/ custom（操作者给了 `--custom` 自由文本）。
  * @returns {{ allow: boolean, reason: string }}——allow=false 时 reason 给人话出路。
  */
 export function deliveryAnswerGuard(obs) {
-  const { isDeliveryCard = false, readiness = null, pick = 'recommended' } = obs ?? {}
+  const { isDeliveryCard = false, readiness = null, pick = 'recommended', custom = false } = obs ?? {}
   if (!isDeliveryCard) return { allow: true, reason: '' }
   if (readiness === 'PASS') return { allow: true, reason: '' }
+  // `--custom` 与 `--pick` 同属「操作者显式指定」（2026-12-01 实测修正：闸的文案早就写了 --custom
+  // 是出路，实现却只认 pick——给了 custom 仍被 exit 4 拒掉，操作者只剩改选一个非定稿项）。
+  if (custom) return { allow: true, reason: '操作者给了 --custom 自由文本（显式作答）——按显式意图执行并留痕' }
   if (pick !== 'recommended') return { allow: true, reason: '操作者显式指定作答（非默认推荐档）——按显式意图执行并留痕' }
   return {
     allow: false,

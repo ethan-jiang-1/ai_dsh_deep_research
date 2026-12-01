@@ -6,7 +6,7 @@ opened: 2026-12-01
 
 # BUG-508：BUG-491「静默区播报零容忍」修复后，真模型 run 仍播报 5 条（复发）
 
-> 状态：修复落地 — 机制已入树（lead persona + research-planning §5 的「可执行下一步」+ snapshot sidecar）+ 本卡补机械守卫（删句即红）；**真跑复测未完成**（合同日起连续 3 场播报为 0 才可归档）｜严重级：P1
+> 状态：修复落地 — 机制已入树（lead persona + research-planning §5 的「可执行下一步」+ snapshot sidecar）+ 本卡补机械守卫（删句即红）；真跑复测 **2/3**（agent-c、agent-d 均 0 可见文本；第 3 场待跑）｜严重级：P1
 > 关系：**BUG-491 的复发**（该卡已归档 `修复落地`），按仓规引用旧卡新开，不重开旧卡。
 
 **症状：** 2026-12-01 一次全新的真模型 run（`drt_deepseek-api-models`，quick_factual，HITL1 三问
@@ -112,6 +112,24 @@ BUG-491 想防的事。要换的是**机制**，不是验收标准：
   "guard": { "path": "tests/pack/contract/template-contract.spec.mjs" }
 }
 ```
+
+## 复测进度（2026-12-01）
+
+| 样本 | run / 会话 | 时间 | 审计结果 | 备注 |
+|---|---|---|---|---|
+| 基线（修复前） | `runtime/agent-b-workspace/drt_deepseek-api-models` | 07:24–08:35 | RED 5 条真实播报 | BUG-508 复发证据（合同日后会话，非 PRE-CONTRACT） |
+| 复测① | `runtime/instances/agent-c/workspace/drt_typescript-6-breaking-changes` | 10:21 | **PASS 0** | 上游中断的短 run；两次派发均只写 journal |
+| 复测② | `runtime/instances/agent-d/workspace/drt_deepseek-api-model-list` | 18:08 | **PASS 0**（零宽占位 11 条不计） | 真模型跑到 claim 复核；零宽占位假红归 [BUG-511](../_archived/fixed_bugs/BUG-511-silent-zone-audit-counts-zero-width-only-as-visible.md)，判据修后同一 run 转绿 |
+| 复测③ | agent-e（待跑） | — | — | 需 1 场 0 播报才达 3 连 |
+
+复判命令（每个 run 同一条）：
+
+```sh
+node checks/run-gates/silent-zone-audit.mjs <bundle> --sessions <instance>/home/sessions
+```
+
+> 判定口径：合同日（2026-12-01）后创建的会话才计入；`PASS` 要求可见文本 0 条。零宽占位（U+200B 等
+> Cf 格式符）由 BUG-511 起不计可见文本，但仍单列计数（模型收尾习惯，不影响用户可见面）。
 
 **边界：** 本卡只证模型可见面有可执行动作且删句会红；不证模型一定遵守（那要 B 的证据），也不把
 「改完」写成「验证绿」——`drt_deepseek-api-models` 的 5 条播报仍是旧会话的事实（PRE-CONTRACT 往返：

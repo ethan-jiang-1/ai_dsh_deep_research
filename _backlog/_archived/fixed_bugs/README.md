@@ -6,6 +6,8 @@
 
 | Bug | 标题 | 修复 commit | 日期 |
 |---|---|---|---|
+| [BUG-511](BUG-511-silent-zone-audit-counts-zero-width-only-as-visible.md) | 静默区审计把 U+200B 零宽占位计成可见播报 → 剥 Cf 格式符后判空 + 零宽单独计数 | （silent-zone-core.spec 三例 + agent-d 实跑由 RED 转 PASS） | 2026-12-01 |
+| [BUG-504](BUG-504-r2-claim-round-missing-critical-verdicts.md) | r2 轮 claim 复核漏 C1/C9 critical → 类修 §5 轮覆盖句 + 守卫；实例修由真实 critic `3a74c98d` 重裁并入 `verdicts-r2` | （template-contract.spec + verdict-audit 实跑 PASS） | 2026-12-01 |
 | [BUG-506](BUG-506-permission-surface-ships-danger-full-access.md) | 出厂权限表继承 vendor `danger-full-access` → 只留 read-only/workspace-write（D64）+ 沙箱升级 Host 守卫 | （permission-surface.spec 四例 + guards-effect ⑥） | 2026-12-01 |
 | [BUG-507](BUG-507-dangling-turn-after-hitl-abort-goes-unflagged.md) | 活等待 HITL 被 canceled splice 中止后回合悬空 → 停摆判据补 `tool/result` 错误与悬空回合 | （health.spec 三例 + 双语 `runStalledNoError`） | 2026-12-01 |
 | [BUG-509](BUG-509-turn-end-error-invisible-to-stall-predicate.md) | `turn/end.reason.error` 不进停摆判据 → 补 `reason.error/failure` 信号与清零负控 | （health.spec 两例） | 2026-12-01 |

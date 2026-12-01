@@ -10,8 +10,9 @@
 //   静默区   = 末次 HITL1 签名卡（research_type 判型）或计划确认卡（按计划开跑标记）ask 之后、
 //              首次 HITL2 ask（或日志尾）之前——两段卡谁后谁定起点（quick_factual 无计划卡，
 //              三问卡即起点；HITL1 问答期文本在区外）；
-//   违约     = 区间内 assistant 用户可见文本块（message.content.type='text' 且非空白；
-//              reasoning/tool-call 不算）；
+//   违约     = 区间内 assistant 用户可见文本块（message.content.type='text'，剥 Unicode Cf
+//              格式符〔零宽空格/ZWJ/软连字符/bidi 控制等〕后仍非空白；reasoning/tool-call 不算）；
+//              只含不可见占位符的 text 块如实计数为「零宽占位」但不算可见播报（BUG-511）。
 //   豁免     = 消费真人消息的回合内的文本——手册「用户主动发消息时直接回答」。豁免基准
 //              （真实边界校准：两例假绿形态均在 BUG-491 会话实抓）：
 //              ① 消息须在**区内**（静默区起点之后）——kickoff 问题在区外、由 HITL 卡作答，
@@ -68,10 +69,27 @@ function isGuardInjection(e) {
     .some((b) => b?.type === 'text' && typeof b.text === 'string' && b.text.startsWith('[guard:'))
 }
 
-/** assistant 用户可见文本块（type='text' 且非空白；reasoning / tool-call 不算）。 */
-function visibleTextBlocksOf(e) {
+/** Unicode Cf（格式）与零宽/不可见控制：不产生任何可见字形，但 JS `trim()` 不剥它们
+ *  （U+200B 不是 White_Space）——真模型按「零对话文本」收尾时会用 U+200B 占位（BUG-511 实测）。 */
+const INVISIBLE_FORMAT = /[\u00AD\u061C\u180E\u200B-\u200F\u202A-\u202E\u2060-\u2064\u2066-\u206F\uFEFF]/g
+
+/** 去掉不可见格式符后的可见文本（ZWJ/ZWSP 剥掉后 emoji 主体与正文仍在）。 */
+function visibleTextOf(text) {
+  return String(text).replace(INVISIBLE_FORMAT, '').trim()
+}
+
+/** assistant 文本块分两类：可见（剥 Cf 后非空）与仅零宽占位（原始非空但剥完为空）。 */
+function textBlocksOf(e) {
   const content = Array.isArray(e?.data?.message?.content) ? e.data.message.content : []
-  return content.filter((b) => b?.type === 'text' && typeof b.text === 'string' && b.text.trim() !== '')
+  const visible = []
+  let invisibleOnly = 0
+  for (const b of content) {
+    if (b?.type !== 'text' || typeof b.text !== 'string' || b.text === '') continue
+    const text = visibleTextOf(b.text)
+    if (text === '') invisibleOnly += 1
+    else visible.push(text)
+  }
+  return { visible, invisibleOnly }
 }
 
 /**
@@ -80,19 +98,19 @@ function visibleTextBlocksOf(e) {
  * @param {{ contract?: string | null }} [opts] 契约纪元（YYYY-MM-DD）；null = 不断代全判
  * @returns {{ status: 'JUDGED'|'PRE-CONTRACT'|'N/A', zoneStart: number|null, hitl2At: number|null,
  *            violations: Array<{ seq: number|null, turn: unknown, time: number|null, chars: number, excerpt: string }>,
- *            exemptTurns: number, created: string|null, detail: string }}
+ *            invisibleOnly: number, exemptTurns: number, created: string|null, detail: string }}
  */
 export function silentZoneOfLog(logText, { contract = SILENT_ZONE_CONTRACT_DATE } = {}) {
   const events = eventsOfLog(logText)
   if (events.length === 0) {
-    return { status: 'N/A', zoneStart: null, hitl2At: null, violations: [], exemptTurns: 0, created: null, detail: '日志不可读或零事件' }
+    return { status: 'N/A', zoneStart: null, hitl2At: null, violations: [], invisibleOnly: 0, exemptTurns: 0, created: null, detail: '日志不可读或零事件' }
   }
   // 断代：会话头部 createdAt（无头部/非法 → 不断代直接判，见头注）。
   const header = events.find((e) => e?.type === 'session')
   const createdMs = typeof header?.createdAt === 'number' && Number.isFinite(header.createdAt) ? header.createdAt : null
   const created = createdMs === null ? null : toDateStr(new Date(createdMs))
   if (contract !== null && created !== null && created < contract) {
-    return { status: 'PRE-CONTRACT', zoneStart: null, hitl2At: null, violations: [], exemptTurns: 0, created, detail: `会话创建于 ${created}（早于契约纪元 ${contract}）` }
+    return { status: 'PRE-CONTRACT', zoneStart: null, hitl2At: null, violations: [], invisibleOnly: 0, exemptTurns: 0, created, detail: `会话创建于 ${created}（早于契约纪元 ${contract}）` }
   }
   // 静默区起点：末次 HITL1 签名卡或计划确认卡 ask（事件序 = 数组序；两段卡谁后谁定）。
   let zoneStart = null
@@ -103,7 +121,7 @@ export function silentZoneOfLog(logText, { contract = SILENT_ZONE_CONTRACT_DATE 
     if (askKindOf(argsObjectOf(String(e.data?.arguments ?? ''))) === 'hitl1' || questions.some(isPlanCardQuestion)) zoneStart = i
   }
   if (zoneStart === null) {
-    return { status: 'N/A', zoneStart: null, hitl2At: null, violations: [], exemptTurns: 0, created, detail: '无 HITL1 签名卡 / 计划确认卡——静默区无对象（锚点缺席归 node-gate 门①，不越界双判）' }
+    return { status: 'N/A', zoneStart: null, hitl2At: null, violations: [], invisibleOnly: 0, exemptTurns: 0, created, detail: '无 HITL1 签名卡 / 计划确认卡——静默区无对象（锚点缺席归 node-gate 门①，不越界双判）' }
   }
   // 终点：起点之后首次 HITL2 ask（无则日志尾）。
   let hitl2At = null
@@ -115,6 +133,7 @@ export function silentZoneOfLog(logText, { contract = SILENT_ZONE_CONTRACT_DATE 
   // 豁免：区内真人消息（source.kind='user' 且非 [guard: 机器注入）所在回合——「直接回答」；
   // 区外消息（kickoff 由 HITL 卡作答）不豁免（见头注豁免基准①②）。
   const violations = []
+  let invisibleOnly = 0
   let currentTurn = null
   const exemptTurns = new Set()
   for (let i = 0; i < events.length; i++) {
@@ -127,14 +146,16 @@ export function silentZoneOfLog(logText, { contract = SILENT_ZONE_CONTRACT_DATE 
     if (hitl2At !== null && i >= hitl2At) break
     if (e?.type !== 'assistant/message') continue
     const turn = currentTurn
-    for (const block of visibleTextBlocksOf(e)) {
-      if (turn !== null && exemptTurns.has(turn)) continue
+    const { visible, invisibleOnly: hidden } = textBlocksOf(e)
+    if (turn !== null && exemptTurns.has(turn)) { invisibleOnly += hidden; continue }
+    invisibleOnly += hidden
+    for (const text of visible) {
       violations.push({
         seq: typeof e.seq === 'number' ? e.seq : null,
         turn: e?.data?.turn ?? null,
         time: eventTime(e),
-        chars: block.text.length,
-        excerpt: block.text.trim().slice(0, 80),
+        chars: text.length,
+        excerpt: text.slice(0, 80),
       })
     }
   }
@@ -143,9 +164,11 @@ export function silentZoneOfLog(logText, { contract = SILENT_ZONE_CONTRACT_DATE 
     zoneStart,
     hitl2At,
     violations,
+    invisibleOnly,
     exemptTurns: exemptTurns.size,
     created,
-    detail: `静默区 = 事件 ${zoneStart}→${hitl2At === null ? '日志尾' : String(hitl2At)}；真人消息豁免回合 ${exemptTurns.size} 个`,
+    detail: `静默区 = 事件 ${zoneStart}→${hitl2At === null ? '日志尾' : String(hitl2At)}；真人消息豁免回合 ${exemptTurns.size} 个`
+      + `${invisibleOnly > 0 ? `；零宽占位 ${invisibleOnly} 条（不计可见文本）` : ''}`,
   }
 }
 
@@ -176,6 +199,7 @@ export function auditSilentZone(sessionsRoot, slug, opts = {}) {
   const sessions = []
   let judged = 0
   let violations = 0
+  let invisibleOnly = 0
   let zoneless = 0
   let preContract = 0
   let unreadable = 0
@@ -183,11 +207,11 @@ export function auditSilentZone(sessionsRoot, slug, opts = {}) {
     const logText = readOne(sessionsRoot, sessionId)
     const unread = logText === null || logText === ''
     const r = unread
-      ? { status: 'N/A', zoneStart: null, hitl2At: null, violations: [], exemptTurns: 0, created: null, detail: '绑定会话日志不可读——按无证据处理，不静默放行' }
+      ? { status: 'N/A', zoneStart: null, hitl2At: null, violations: [], invisibleOnly: 0, exemptTurns: 0, created: null, detail: '绑定会话日志不可读——按无证据处理，不静默放行' }
       : silentZoneOfLog(logText, { contract })
     sessions.push({ sessionId, status: r.status, violations: r.violations, detail: r.detail, readable: !unread })
     if (unread) { unreadable++; continue }
-    if (r.status === 'JUDGED') { judged++; violations += r.violations.length }
+    if (r.status === 'JUDGED') { judged++; violations += r.violations.length; invisibleOnly += r.invisibleOnly ?? 0 }
     else if (r.status === 'PRE-CONTRACT') preContract++
     else zoneless++
   }
@@ -211,7 +235,8 @@ export function auditSilentZone(sessionsRoot, slug, opts = {}) {
       sessions,
     }
   }
-  return { status: 'PASS', detail: `绑定 lead 会话 ${sessions.length} 个（判据内 ${judged} 个，断代豁免 ${preContract} 个）——静默区可见文本 0 条`, sessions }
+  return { status: 'PASS', detail: `绑定 lead 会话 ${sessions.length} 个（判据内 ${judged} 个，断代豁免 ${preContract} 个）——静默区可见文本 0 条`
+    + `${invisibleOnly > 0 ? `（零宽占位 ${invisibleOnly} 条不计）` : ''}`, sessions }
 }
 
 /** 缺省 readLogOf：session-log 正本（findSessionDir + resolveSessionLog）定位，readLog 读内容。 */

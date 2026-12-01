@@ -145,7 +145,7 @@ if (expectedCardKey === null) {
         readiness = terminalReadiness(readFileSync(join(dir, 'review.md'), 'utf8'))
       }
     }
-    const verdict = deliveryAnswerGuard({ isDeliveryCard: true, readiness, pick: PICK })
+    const verdict = deliveryAnswerGuard({ isDeliveryCard: true, readiness, pick: PICK, custom: CUSTOM !== null })
     if (!verdict.allow) {
       console.error('hitl-answer: ⛔ 交付代答闸自拒——' + verdict.reason)
       process.exit(4)
@@ -390,19 +390,29 @@ try {
       if (hit === null || hit.ready !== true) { log(`hitl-answer: 选项点击未命中或题面已变化（${hit?.reason ?? 'index-unavailable'}）——如实停止（盘侧裁决收口）`); break }
       // ⚠ 顺序按**意图**定（BUG-032 定案，2026-10-17）：UI 的"自定义文本"是**替换选择**语义——
       // 同一问题上「选择」与「自定义」只能留一个（批形态实测：`selected:[] + custom:"…"` 或 `selected:["label"]`）。
-      // 故：给了 `--custom` 就让它**胜出**（点完再填，文本进批；代价 = 选项 label 被替换，stop 语义上
-      // 这正是"用户的答复是这段话"）；没给就只点选项。反过来的顺序会让文本被点击清掉——lead 只看到
-      // label、看不到修法（2026-10-17 实测：两次下达修法静默丢失、回合空转）。
-      if (CUSTOM !== null && !customConsumed) {
-        const filled = await fillCustom(CUSTOM)
-        if (filled.ready !== true) log(`hitl-answer: ⚠ custom 填写未落在目标卡上（${filled.reason ?? 'custom-unavailable'}）——如实跳过`)
-      }
-      answered.push({ step, prompt: hit.prompt, selected: hit.label })
+      // 故 custom 在**提交前**统一填（见 click-submit 分支）——点完选项再填，文本进批、选项 label 被替换。
+      if (CUSTOM === null) answered.push({ step, prompt: hit.prompt, selected: hit.label })
       log(`hitl-answer: 第 ${step} 题 ← ${hit.label}`)
       await page.waitForTimeout(900) // 等选中态/翻页渲染
       continue
     }
     // click-submit（kind=advance 只是翻页：继续循环，不算提交成功）
+    // `--custom` 必须在**提交前**落卡（BUG-505 同批实测 2026-12-01：预选推荐项让 Submit 提前可用，
+    // 驱动直接提交 → 答复批里只有 label「定稿」，custom 文本从未被人填过——一次误触即伪造交付决定）。
+    // 填不进去就**拒绝提交**并 exit 3：把预选项当成用户答复比不答更糟。
+    if (CUSTOM !== null && !customConsumed) {
+      const filled = await fillCustom(CUSTOM)
+      if (filled.ready !== true) {
+        log(`hitl-answer: ⛔ custom 填写未落到目标卡（${filled.reason ?? 'custom-unavailable'}）——拒绝提交`
+          + `（否则「${obs.checkedLabel ?? '预选项'}」会被当成用户答复）；请改用 run-kickoff --prompt-file 注入`)
+        process.exitCode = 3
+        break
+      }
+      customConsumed = true
+      answered.push({ step, prompt: obs.prompt ?? null, selected: `（文本作答）${String(CUSTOM).slice(0, 60)}` })
+      log(`hitl-answer: 第 ${step} 题 ← 文本作答（custom 已填卡，提交后复核进批）`)
+      await page.waitForTimeout(600)
+    }
     const now = await clickSubmit()
     if (now.clicked && now.kind === 'advance') {
       log(`hitl-answer: 已答 ${answered.length} 题——翻页（Next）已点击，继续下一题`)

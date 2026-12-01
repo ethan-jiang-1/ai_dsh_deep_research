@@ -2860,8 +2860,16 @@
       "mechanism": "claim 复核的轮覆盖合同只在审计侧：synthesis §5 必须写明最新轮覆盖全部 critical（未变更的也随轮重裁、旧轮不得充数）",
       "guard": "tests/pack/contract/template-contract.spec.mjs",
       "oracleType": "canonical",
-      "status": "provisional",
+      "status": "closed",
       "redRecipe": "删 synthesis §5 的「轮覆盖」三段句 → BUG-504 例红"
+    },
+    {
+      "id": "BUG-511",
+      "mechanism": "静默区可见文本判据剥 Unicode Cf 零宽格式符后判空：仅零宽占位的收尾消息不计可见播报（单独计数）",
+      "guard": "tests/run/gates/silent-zone-core.spec.mjs",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "可见谓词回退到 trim-only → BUG-511 两例红（零宽-only 被计违约、摘录带零宽）"
     },
     {
       "id": "BUG-505",

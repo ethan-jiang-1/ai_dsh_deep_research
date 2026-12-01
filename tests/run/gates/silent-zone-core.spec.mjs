@@ -71,6 +71,41 @@ test('BUG-491 绿例（冻结语料）：同样回合结构、末条消息仅 re
   assert.equal(r.sessions[0].violations.length, 0)
 })
 
+// 负例留证 2026-12-01：BUG-511——真模型按「对话零可见文本」收尾时会发只含 U+200B 的 text 块
+// （agent-d run `drt_deepseek-api-model-list` 实测 8 条）；旧谓词 trim() 不剥 Cf 类别字符 →
+// 把不可见占位计成「可见播报」假红。红配方：可见谓词去掉 Cf 归一（回到 trim-only）→ 本例红。
+test('BUG-511：仅零宽占位（U+200B / 软连字符）的 text 块不计可见文本 → PASS', () => {
+  const zw = tmpSessions([turnStart(1), hitl1(), turnStart(2), assistantText(2, '\u200B')])
+  try {
+    const r = silentZoneOfLog(readFileSync(join(zw.root, 'g', 'sess-x', 'session.v4.jsonl'), 'utf8'))
+    assert.equal(r.status, 'JUDGED')
+    assert.deepEqual(r.violations, [], 'U+200B-only 不可见，不是播报')
+  } finally { zw.dispose() }
+  const shy = tmpSessions([turnStart(1), hitl1(), turnStart(2), assistantText(2, '\u00AD\u200B')])
+  try {
+    const r = silentZoneOfLog(readFileSync(join(shy.root, 'g', 'sess-x', 'session.v4.jsonl'), 'utf8'))
+    assert.deepEqual(r.violations, [], '软连字符 + 零宽同样不可见')
+  } finally { shy.dispose() }
+})
+
+test('BUG-511：零宽 + 真实文本 → 仍计违约（只剥不可见字符，不吞正文）', () => {
+  const zw = tmpSessions([turnStart(1), hitl1(), turnStart(2), assistantText(2, '\u200B我继续等三路取证')])
+  try {
+    const r = silentZoneOfLog(readFileSync(join(zw.root, 'g', 'sess-x', 'session.v4.jsonl'), 'utf8'))
+    assert.equal(r.violations.length, 1)
+    assert.equal(r.violations[0].excerpt, '我继续等三路取证', '摘录必须从真实文本起，不带零宽')
+    assert.equal(r.violations[0].chars, 8)
+  } finally { zw.dispose() }
+})
+
+test('BUG-511：ZWJ emoji（👨‍👩‍👧）不是零宽占位 → 仍计违约', () => {
+  const zw = tmpSessions([turnStart(1), hitl1(), turnStart(2), assistantText(2, '👨‍👩‍👧')])
+  try {
+    const r = silentZoneOfLog(readFileSync(join(zw.root, 'g', 'sess-x', 'session.v4.jsonl'), 'utf8'))
+    assert.equal(r.violations.length, 1, '剥 ZWJ 后 emoji 主体仍可见')
+  } finally { zw.dispose() }
+})
+
 test('BUG-491 豁免例（冻结语料）：真人消息（source.kind=user）回合内的直接回答不计 → PASS', () => {
   const r = auditSilentZone(SESSIONS, 'case-user', { readLog })
   assert.equal(r.status, 'PASS')

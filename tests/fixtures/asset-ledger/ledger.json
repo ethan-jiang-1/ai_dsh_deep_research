@@ -243,6 +243,16 @@
       "sunset": "随门禁/台账合同退役"
     },
     {
+      "path": "tests/checks/repo/hitl-answer-custom-order.test.mjs",
+      "domain": "checks",
+      "lane": "checks",
+      "class": "check-gate",
+      "cost": "fast-inproc",
+      "uniqueClaim": "从未填卡，答复批里只有「定稿」label；一次误触就把预选项当成用户决定（BUG-504 实例修现场实录）。",
+      "oracleType": "canonical",
+      "sunset": "随门禁/台账合同退役"
+    },
+    {
       "path": "tests/checks/repo/install-copies.test.mjs",
       "domain": "checks",
       "lane": "checks",
