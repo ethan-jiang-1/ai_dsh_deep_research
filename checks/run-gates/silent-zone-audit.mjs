@@ -5,7 +5,9 @@
 // 判据核心 = checks/lib/gates/silent-zone-core.mjs（静默区边界 / 豁免 / 断代口径全住那里，
 // tests 消费同一核）；绑定会话 = scanWitnessLogs 的 boundSessions（bundle 不记会话 id）。
 //
-// 退出码（verdict 契约）：0 = PASS / PRE-CONTRACT / N-A；1 = RED（静默区可见文本 >0）；2 = 用法/前置错/UNATTESTED。
+// 退出码（verdict 契约）：0 = PASS / PRE-CONTRACT / N-A；1 = RED（interactive 提问/要许可）或
+// MAJOR（纯 narration 状态叙述——交付前同样必须为零，只是严重级可分辨；BUG-508 项目裁定）；
+// 2 = 用法/前置错/UNATTESTED。
 // `--require` = 不断代全判（契约纪元前的会话一并判——复检历史 / 红证复现用；同 verdict-audit 语义）。
 // 默认断代 SILENT_ZONE_CONTRACT_DATE（2026-12-01）：此前的会话 PRE-CONTRACT 如实报告不计红。
 //
@@ -84,10 +86,10 @@ if (isMain(import.meta.url)) {
   const label = `silent-zone-audit — ${basename(bundleDir)}${requireAll ? '（--require 不断代全判）' : ''}`
   for (const s of result.sessions) {
     const tail = s.violations.length > 0
-      ? s.violations.map((v) => `    RED seq${v.seq ?? '—'} turn${v.turn ?? '—'} ${v.excerpt}`).join('\n')
+      ? s.violations.map((v) => `    ${v.kind === 'interactive' ? 'RED' : 'MAJOR'} seq${v.seq ?? '—'} turn${v.turn ?? '—'} ${v.excerpt}`).join('\n')
       : `    ${s.status} ${s.detail}`
     console.log(`  · ${s.sessionId}\n${tail}`)
   }
   console.log(`${label}: ${result.status} — ${result.detail}`)
-  process.exit(result.status === 'RED' ? 1 : result.status === 'UNATTESTED' ? 2 : 0)
+  process.exit(result.status === 'RED' || result.status === 'MAJOR' ? 1 : result.status === 'UNATTESTED' ? 2 : 0)
 }

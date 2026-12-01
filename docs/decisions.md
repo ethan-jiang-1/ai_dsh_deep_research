@@ -69,6 +69,7 @@
 | <a id="d62"></a>D62 | **真模型档触发可见、required 之外**：master push 与同仓 PR 自动跑（fork 跳过、缺 key 硬失败），不进聚合 needs | [testing §L4](./testing.md) · [Note](../notes/implemented/testing/2026-11-30-dsh-test-strategy-gap-closure.md) |
 | <a id="d63"></a>D63 | **场景证据层对齐 vendor 三律**：fixture=归一化不动点（写入侧投影、比对侧恒等）· 录制会话既输入也输出 · workspace=独立 oracle | [snapshots/README](../snapshots/README.md) · [Note](../notes/implemented/testing/2026-11-30-snapshots-vendor-alignment.md) |
 | <a id="d64"></a>D64 | **产品权限面自己声明**：只留 `read-only`/`workspace-write`（`ask`），不提供免审批全权；升级请求由 `ctx.tools.guard` 阻断 | [presets 合同](./contracts/presets.md) · [Note](../notes/implemented/bug-fix/2026-12-01-permission-surface-and-sandbox-escalation.md) |
+| <a id="d65"></a>D65 | **静默区播报分两类**：interactive（提问/要许可）继续阻断 RED；narration（状态叙述）记 MAJOR——交付前仍须为零（CLI 同 exit 1） | [run-ops §4](./guides/run-ops.md) · [silent-zone-core](../checks/lib/gates/silent-zone-core.mjs) · [Note](../notes/implemented/bug-fix/2026-12-01-silent-zone-narration-split.md) |
 
 ## 已退役
 

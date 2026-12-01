@@ -54,15 +54,30 @@ const REAL_B3 = 'T1 已 13 张卡、T2 18 张、T3 12 张；等最后两路收�
 
 // ── 冻结语料：卡上报告例（红例 = 真实会话线形）──
 
-test('BUG-491 红例（冻结语料）：计划确认卡后两回合各一条播报（真实文本）→ RED 2 条', () => {
+test('BUG-491 红例（冻结语料）：计划确认卡后两回合各一条播报（真实文本）→ MAJOR 2 条（叙述类；交付前仍须为零）', () => {
   const r = auditSilentZone(SESSIONS, 'case-red', { readLog })
-  assert.equal(r.status, 'RED')
+  assert.equal(r.status, 'MAJOR')
   assert.equal(r.sessions.length, 1)
   const v = r.sessions[0].violations
   assert.equal(v.length, 2, '两条静默区可见文本（逐字取自 BUG-491 真实会话）')
   assert.equal(v[0].excerpt, REAL_B1.slice(0, 80))
   assert.equal(v[1].excerpt, REAL_B2.slice(0, 80))
-  assert.match(r.detail, /静默区可见文本 2 条（合同要求 0）/)
+  assert.equal(v[0].kind, 'narration', '状态叙述归 narration（MAJOR；交付前仍须为零）')
+  assert.match(r.detail, /静默区可见文本 2 条（interactive 0 \/ narration 2；合同要求 0）/)
+})
+
+// 负例留证 2026-12-01：BUG-508 项目裁定——narration 与 interactive 分开判；后者继续阻断（RED），
+// 前者记 MAJOR（交付前仍须为零）。红配方：删 INTERACTIVE_RE / 把 interactive 也归 narration → 本例红。
+test('BUG-508 拆分：interactive（问句/要许可）→ RED；narration → MAJOR', () => {
+  const { root, dispose } = tmpSessions([
+    turnStart(1), () => writeCall('case-interactive'), () => hitl1(), () => assistantText(1, '要不要我现在暂停，等你许可？'),
+  ])
+  try {
+    const r = auditSilentZone(root, 'case-interactive', { readLog })
+    assert.equal(r.status, 'RED', 'interactive 继续阻断')
+    assert.equal(r.sessions[0].violations[0].kind, 'interactive')
+    assert.match(r.detail, /interactive 1/)
+  } finally { dispose() }
 })
 
 test('BUG-491 绿例（冻结语料）：同样回合结构、末条消息仅 reasoning + 工具调用 → PASS（空白 text 块不计）', () => {
@@ -112,7 +127,7 @@ test('BUG-491 豁免例（冻结语料）：真人消息（source.kind=user）�
   assert.equal(r.sessions[0].violations.length, 0, '直接回答是手册允许的可见文本（两点之外）')
 })
 
-test('BUG-491 豁免边界（变异矩阵）：答完同回合后，下一回合（subagent-settled 唤醒）再播报 → 计违约 RED', () => {
+test('BUG-491 豁免边界（变异矩阵）：答完同回合后，下一回合（subagent-settled 唤醒）再播报 → 计违约 MAJOR（叙述类）', () => {
   const { root, dispose } = tmpSessions([
     turnStart(1), () => writeCall('case-m'), () => hitl1(), () => planCard(), () => ev('turn/end', { turn: 1, reason: { kind: 'completed' } }),
     turnStart(2), () => userMsg('user'), () => assistantText(2, '答用户：T1 完成。'), () => ev('turn/end', { turn: 2, reason: { kind: 'completed' } }),
@@ -120,7 +135,7 @@ test('BUG-491 豁免边界（变异矩阵）：答完同回合后，下一回合
   ])
   try {
     const r = auditSilentZone(root, 'case-m', { readLog })
-    assert.equal(r.status, 'RED', '豁免只覆盖真人消息所在回合；后续唤醒回合的播报照判')
+    assert.equal(r.status, 'MAJOR', '豁免只覆盖真人消息所在回合；后续唤醒回合的播报照判')
     assert.equal(r.sessions[0].violations.length, 1)
     assert.equal(r.sessions[0].violations[0].excerpt, REAL_B3.slice(0, 80))
   } finally { dispose() }
@@ -134,7 +149,7 @@ test('BUG-491 豁免反证（变异矩阵）：subagent-settled / agent-message 
     ])
     try {
       const r = auditSilentZone(root, 'case-m', { readLog })
-      assert.equal(r.status, 'RED', `source.kind=${kind} 的消息不构成「用户主动发消息」`)
+      assert.equal(r.status, 'MAJOR', `source.kind=${kind} 的消息不构成「用户主动发消息」`)
       assert.equal(r.sessions[0].violations.length, 1)
     } finally { dispose() }
   }
@@ -146,13 +161,13 @@ test('BUG-491 边界（冻结语料）：HITL1 问答期文本与 HITL2 ask 之�
   assert.equal(r.sessions[0].violations.length, 0, '静默区 = 计划确认卡之后、首条 HITL2 ask 之前')
 })
 
-test('BUG-491 边界（变异矩阵）：quick_factual 无计划确认卡 → 三问卡即静默区起点，其后播报照判 RED', () => {
+test('BUG-491 边界（变异矩阵）：quick_factual 无计划确认卡 → 三问卡即静默区起点，其后播报照判 MAJOR', () => {
   const { root, dispose } = tmpSessions([
     turnStart(1), () => writeCall('case-qf'), () => hitl1(), () => assistantText(1, '已立项并开工：quick_factual 免发计划确认卡，直接进入取证。'),
   ])
   try {
     const r = auditSilentZone(root, 'case-qf', { readLog })
-    assert.equal(r.status, 'RED', 'quick_factual 的静默区起点 = HITL1 三问卡（计划卡豁免不免静默）')
+    assert.equal(r.status, 'MAJOR', 'quick_factual 的静默区起点 = HITL1 三问卡（计划卡豁免不免静默）')
   } finally { dispose() }
 })
 
@@ -163,9 +178,9 @@ test('BUG-491 断代（冻结语料，真实 createdAt）：契约日前的播�
   assert.match(r.detail, /历史不追改/)
 })
 
-test('BUG-491 断代反转（--require 语义）：contract:null 全判 → 同一会话 RED（红证复现通道）', () => {
+test('BUG-491 断代反转（--require 语义）：contract:null 全判 → 同一会话 MAJOR（红证复现通道）', () => {
   const r = auditSilentZone(SESSIONS, 'case-pre', { readLog, contract: null })
-  assert.equal(r.status, 'RED')
+  assert.equal(r.status, 'MAJOR')
   assert.equal(r.sessions[0].violations[0].excerpt, REAL_B3.slice(0, 80), '不断代时契约日前会话照判')
 })
 
@@ -175,20 +190,20 @@ test('BUG-491 断代收紧（变异矩阵）：createdAt 缺席/非法 = 无断�
   ], { createdAt: undefined })
   try {
     const r = auditSilentZone(root, 'case-nodate', { readLog })
-    assert.equal(r.status, 'RED', '头部 createdAt 缺席不得借断代逃检')
+    assert.equal(r.status, 'MAJOR', '头部 createdAt 缺席不得借断代逃检')
   } finally { dispose() }
 })
 
-test('BUG-491 豁免基准①（冻结语料，实抓形态）：kickoff 问题在区外、同回合横跨区起点——不豁免区内播报 → RED', () => {
+test('BUG-491 豁免基准①（冻结语料，实抓形态）：kickoff 问题在区外、同回合横跨区起点——不豁免区内播报 → MAJOR', () => {
   const r = auditSilentZone(SESSIONS, 'case-kickoff', { readLog })
-  assert.equal(r.status, 'RED', '区外真人消息（由 HITL 卡作答）不构成「直接回答」豁免')
+  assert.equal(r.status, 'MAJOR', '区外真人消息（由 HITL 卡作答）不构成「直接回答」豁免')
   assert.equal(r.sessions[0].violations.length, 1)
   assert.equal(r.sessions[0].violations[0].excerpt, REAL_B1.slice(0, 80))
 })
 
-test('BUG-491 豁免基准②（冻结语料，实抓形态）：[guard:*] 机器护栏注入（source.kind 也是 user）不作豁免 → RED', () => {
+test('BUG-491 豁免基准②（冻结语料，实抓形态）：[guard:*] 机器护栏注入（source.kind 也是 user）不作豁免 → MAJOR', () => {
   const r = auditSilentZone(SESSIONS, 'case-guard', { readLog })
-  assert.equal(r.status, 'RED', 'pack src/guards 注册格式是机器消息，不是用户发言')
+  assert.equal(r.status, 'MAJOR', 'pack src/guards 注册格式是机器消息，不是用户发言')
   assert.equal(r.sessions[0].violations.length, 1)
   assert.match(r.sessions[0].violations[0].excerpt, /主体已完成并通过两轮 claim 复核/)
 })
@@ -208,7 +223,7 @@ test('BUG-491 空语料：会话根缺席 / 语料在场但无绑定会话 → U
   assert.match(noBound.detail, /无绑定本 bundle 的 lead 会话/)
 })
 
-test('BUG-491 多会话聚合（变异矩阵）：绑定会话一脏一净 → RED；全断代 → PRE-CONTRACT', () => {
+test('BUG-491 多会话聚合（变异矩阵）：绑定会话一脏一净 → MAJOR（叙述类）；全断代 → PRE-CONTRACT', () => {
   const root = mkdtempSync(join(realpathSync(tmpdir()), 'silent-zone-spec-'))
   try {
     const writeSess = (id, createdAt, slug, withBroadcast) => {
@@ -223,7 +238,7 @@ test('BUG-491 多会话聚合（变异矩阵）：绑定会话一脏一净 → R
     }
     writeSess('sess-clean', T, 'case-agg', false)
     writeSess('sess-dirty', T, 'case-agg', true)
-    assert.equal(auditSilentZone(root, 'case-agg', { readLog }).status, 'RED', '判据内会话带播报 → 整 run 红')
+    assert.equal(auditSilentZone(root, 'case-agg', { readLog }).status, 'MAJOR', '判据内会话带播报 → 整 run 红')
     writeSess('sess-pre-1', 1796050610185, 'case-aggpre', true)
     assert.equal(auditSilentZone(root, 'case-aggpre', { readLog }).status, 'PRE-CONTRACT', '全部绑定会话在契约日前 → 如实报告')
   } finally { rmSync(root, { recursive: true, force: true }) }

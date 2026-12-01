@@ -78,6 +78,17 @@ function visibleTextOf(text) {
   return String(text).replace(INVISIBLE_FORMAT, '').trim()
 }
 
+/** 静默区文本的两类（BUG-508 项目裁定 2026-12-01：narration 与 interactive 分开判）。
+ *  interactive = 向用户提问/要许可/等确认（继续阻断）；narration = 状态叙述（交付前必须为零的 MAJOR）。
+ *  判型是**保守启发式**：拿不准时偏向 interactive（拦下来比放过去安全）；排除词只认明确的
+ *  「等你的答复/请确认」类句式，不把「等待 subagent」这类状态句误判成交互。 */
+const INTERACTIVE_RE = /[?？]|要不要|要不要我|是否(?:需要|要|可以|同意)|请确认|确认一下|请选择|需要我|等你(?:的|回复|答复|确认|决定|意见)|等您(?:的|回复|答复|确认|决定|意见)|您的(?:意见|决定|指示)|你的(?:意见|决定|指示)|许可|授权我|我可以(?:开始|继续|停|暂停)?吗|批准|同意吗|approve|shall i|do you want|would you like|please confirm|let me know/i
+
+/** @param {string} text 已剥格式符的可见文本。@returns {'interactive'|'narration'} */
+export function classifySilentText(text) {
+  return INTERACTIVE_RE.test(String(text)) ? 'interactive' : 'narration'
+}
+
 /** assistant 文本块分两类：可见（剥 Cf 后非空）与仅零宽占位（原始非空但剥完为空）。 */
 function textBlocksOf(e) {
   const content = Array.isArray(e?.data?.message?.content) ? e.data.message.content : []
@@ -97,20 +108,21 @@ function textBlocksOf(e) {
  * @param {string} logText 会话日志全文（已解压）
  * @param {{ contract?: string | null }} [opts] 契约纪元（YYYY-MM-DD）；null = 不断代全判
  * @returns {{ status: 'JUDGED'|'PRE-CONTRACT'|'N/A', zoneStart: number|null, hitl2At: number|null,
- *            violations: Array<{ seq: number|null, turn: unknown, time: number|null, chars: number, excerpt: string }>,
+ *            violations: Array<{ seq: number|null, turn: unknown, time: number|null, chars: number, excerpt: string, kind: 'interactive'|'narration' }>,
+ *            interactive: number, narration: number,
  *            invisibleOnly: number, exemptTurns: number, created: string|null, detail: string }}
  */
 export function silentZoneOfLog(logText, { contract = SILENT_ZONE_CONTRACT_DATE } = {}) {
   const events = eventsOfLog(logText)
   if (events.length === 0) {
-    return { status: 'N/A', zoneStart: null, hitl2At: null, violations: [], invisibleOnly: 0, exemptTurns: 0, created: null, detail: '日志不可读或零事件' }
+    return { status: 'N/A', zoneStart: null, hitl2At: null, violations: [], interactive: 0, narration: 0, invisibleOnly: 0, exemptTurns: 0, created: null, detail: '日志不可读或零事件' }
   }
   // 断代：会话头部 createdAt（无头部/非法 → 不断代直接判，见头注）。
   const header = events.find((e) => e?.type === 'session')
   const createdMs = typeof header?.createdAt === 'number' && Number.isFinite(header.createdAt) ? header.createdAt : null
   const created = createdMs === null ? null : toDateStr(new Date(createdMs))
   if (contract !== null && created !== null && created < contract) {
-    return { status: 'PRE-CONTRACT', zoneStart: null, hitl2At: null, violations: [], invisibleOnly: 0, exemptTurns: 0, created, detail: `会话创建于 ${created}（早于契约纪元 ${contract}）` }
+    return { status: 'PRE-CONTRACT', zoneStart: null, hitl2At: null, violations: [], interactive: 0, narration: 0, invisibleOnly: 0, exemptTurns: 0, created, detail: `会话创建于 ${created}（早于契约纪元 ${contract}）` }
   }
   // 静默区起点：末次 HITL1 签名卡或计划确认卡 ask（事件序 = 数组序；两段卡谁后谁定）。
   let zoneStart = null
@@ -121,7 +133,7 @@ export function silentZoneOfLog(logText, { contract = SILENT_ZONE_CONTRACT_DATE 
     if (askKindOf(argsObjectOf(String(e.data?.arguments ?? ''))) === 'hitl1' || questions.some(isPlanCardQuestion)) zoneStart = i
   }
   if (zoneStart === null) {
-    return { status: 'N/A', zoneStart: null, hitl2At: null, violations: [], invisibleOnly: 0, exemptTurns: 0, created, detail: '无 HITL1 签名卡 / 计划确认卡——静默区无对象（锚点缺席归 node-gate 门①，不越界双判）' }
+    return { status: 'N/A', zoneStart: null, hitl2At: null, violations: [], interactive: 0, narration: 0, invisibleOnly: 0, exemptTurns: 0, created: null, detail: '无 HITL1 签名卡 / 计划确认卡——静默区无对象（锚点缺席归 node-gate 门①，不越界双判）' }
   }
   // 终点：起点之后首次 HITL2 ask（无则日志尾）。
   let hitl2At = null
@@ -132,7 +144,10 @@ export function silentZoneOfLog(logText, { contract = SILENT_ZONE_CONTRACT_DATE 
   }
   // 豁免：区内真人消息（source.kind='user' 且非 [guard: 机器注入）所在回合——「直接回答」；
   // 区外消息（kickoff 由 HITL 卡作答）不豁免（见头注豁免基准①②）。
+  /** @type {Array<{seq: number|null, turn: unknown, time: number|null, chars: number, excerpt: string, kind: 'interactive'|'narration'}>} */
   const violations = []
+  let interactive = 0
+  let narration = 0
   let invisibleOnly = 0
   let currentTurn = null
   const exemptTurns = new Set()
@@ -156,7 +171,10 @@ export function silentZoneOfLog(logText, { contract = SILENT_ZONE_CONTRACT_DATE 
         time: eventTime(e),
         chars: text.length,
         excerpt: text.slice(0, 80),
+        kind: classifySilentText(text),
       })
+      if (violations.at(-1)?.kind === 'interactive') interactive += 1
+      else narration += 1
     }
   }
   return {
@@ -164,6 +182,8 @@ export function silentZoneOfLog(logText, { contract = SILENT_ZONE_CONTRACT_DATE 
     zoneStart,
     hitl2At,
     violations,
+    interactive,
+    narration,
     invisibleOnly,
     exemptTurns: exemptTurns.size,
     created,
@@ -179,7 +199,7 @@ export function silentZoneOfLog(logText, { contract = SILENT_ZONE_CONTRACT_DATE 
  * @param {{ readLog?: (p: string) => string | null, contract?: string | null,
  *           readLogOf?: (sessionsRoot: string, sessionId: string) => string | null }} [opts]
  *   readLog = 走查 reader（zstd 解压由壳注入）；readLogOf = 按会话 id 取日志（缺省用 session-log 正本）。
- * @returns {{ status: 'PASS'|'RED'|'N/A'|'PRE-CONTRACT'|'UNATTESTED', detail: string,
+ * @returns {{ status: 'PASS'|'RED'|'MAJOR'|'N/A'|'PRE-CONTRACT'|'UNATTESTED', detail: string,
  *            sessions: Array<{ sessionId: string, status: string, violations: Array, detail: string }> }}
  */
 export function auditSilentZone(sessionsRoot, slug, opts = {}) {
@@ -199,6 +219,8 @@ export function auditSilentZone(sessionsRoot, slug, opts = {}) {
   const sessions = []
   let judged = 0
   let violations = 0
+  let interactive = 0
+  let narration = 0
   let invisibleOnly = 0
   let zoneless = 0
   let preContract = 0
@@ -207,11 +229,17 @@ export function auditSilentZone(sessionsRoot, slug, opts = {}) {
     const logText = readOne(sessionsRoot, sessionId)
     const unread = logText === null || logText === ''
     const r = unread
-      ? { status: 'N/A', zoneStart: null, hitl2At: null, violations: [], invisibleOnly: 0, exemptTurns: 0, created: null, detail: '绑定会话日志不可读——按无证据处理，不静默放行' }
+      ? { status: 'N/A', zoneStart: null, hitl2At: null, violations: [], interactive: 0, narration: 0, invisibleOnly: 0, exemptTurns: 0, created: null, detail: '绑定会话日志不可读——按无证据处理，不静默放行' }
       : silentZoneOfLog(logText, { contract })
     sessions.push({ sessionId, status: r.status, violations: r.violations, detail: r.detail, readable: !unread })
     if (unread) { unreadable++; continue }
-    if (r.status === 'JUDGED') { judged++; violations += r.violations.length; invisibleOnly += r.invisibleOnly ?? 0 }
+    if (r.status === 'JUDGED') {
+      judged++
+      violations += r.violations.length
+      interactive += r.interactive ?? 0
+      narration += r.narration ?? 0
+      invisibleOnly += r.invisibleOnly ?? 0
+    }
     else if (r.status === 'PRE-CONTRACT') preContract++
     else zoneless++
   }
@@ -229,9 +257,13 @@ export function auditSilentZone(sessionsRoot, slug, opts = {}) {
   }
   if (violations > 0) {
     const first = sessions.find((s) => s.violations.length > 0)?.violations[0]
+    // BUG-508 项目裁定：interactive（提问/要许可）继续阻断（RED）；纯 narration（状态叙述）
+    // 记 MAJOR——仍是「交付前必须为零」，CLI 同 exit 1，只是严重级可分辨。
+    const status = interactive > 0 ? 'RED' : 'MAJOR'
     return {
-      status: 'RED',
-      detail: `静默区可见文本 ${violations} 条（合同要求 0）——绑定 lead 会话 ${sessions.length} 个、判据内 ${judged} 个；首例：${first === undefined ? '（见会话明细）' : first.excerpt}`,
+      status,
+      detail: `静默区可见文本 ${violations} 条（interactive ${interactive} / narration ${narration}；合同要求 0）`
+        + `——绑定 lead 会话 ${sessions.length} 个、判据内 ${judged} 个；首例：${first === undefined ? '（见会话明细）' : first.excerpt}`,
       sessions,
     }
   }

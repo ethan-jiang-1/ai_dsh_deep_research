@@ -2852,7 +2852,7 @@
       "mechanism": "静默自主区给可执行下一步：lead 派发后唯一动作 = 写 journal.md 一行、对话零可见文本（persona + research-planning §5 同句）",
       "guard": "tests/pack/contract/template-contract.spec.mjs",
       "oracleType": "canonical",
-      "status": "provisional",
+      "status": "closed",
       "redRecipe": "删 lead.patch.yml 静默区句或 SKILL §5 的可执行下一步块 → BUG-508 例红"
     },
     {

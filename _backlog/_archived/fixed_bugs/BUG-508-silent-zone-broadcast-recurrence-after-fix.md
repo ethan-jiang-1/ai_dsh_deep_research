@@ -1,12 +1,12 @@
 ---
-status: 修复落地
+status: 已修
 severity: P1
 opened: 2026-12-01
 ---
 
 # BUG-508：BUG-491「静默区播报零容忍」修复后，真模型 run 仍播报 5 条（复发）
 
-> 状态：修复落地 — 机制已入树（lead persona + research-planning §5 的「可执行下一步」+ snapshot sidecar）+ 本卡补机械守卫（删句即红）；真跑复测 **2/3**（agent-c、agent-d 均 0 可见文本；第 3 场待跑）｜严重级：P1
+> 状态：已修 — 机制入树（lead persona + research-planning §5「可执行下一步」+ 守卫）后真跑复测 3 场：2 场 0、1 场 1 条 narration；按卡上项目裁定落 D65（narration/interactive 分两类：interactive 继续 RED，narration 记交付前必须为零的 MAJOR，CLI 同 exit 1）。守卫 = template-contract（删句即红）+ silent-zone-core 22 例。（去向：implemented — [Note](../../../notes/implemented/bug-fix/2026-12-01-silent-zone-narration-split.md)；审查：agent — 语义自审）（2026-12-01）｜严重级：P1
 > 关系：**BUG-491 的复发**（该卡已归档 `修复落地`），按仓规引用旧卡新开，不重开旧卡。
 
 **症状：** 2026-12-01 一次全新的真模型 run（`drt_deepseek-api-models`，quick_factual，HITL1 三问
@@ -84,19 +84,23 @@ BUG-491 想防的事。要换的是**机制**，不是验收标准：
 
 1. **A · 机制（已满足）**：lead persona 写明「派发后唯一动作 = 写 `journal.md` 一行、对话零可见文本」；
    `research-planning` §5 增补同一可执行下一步；删该句 → `template-contract.spec` 的 BUG-508 例红；
-2. **B · 行为复测（未满足，卡保持活跃）**：合同日（2026-12-01）起**连续 3 场**真模型 run 的
-   `silent-zone-audit` 为 0；若 3 场仍有播报，按项目裁定把 narration / interactive 拆成两类判据
-   （后者继续阻断，前者降为交付前必须为零的 MAJOR 记账）——该拆分已预授权。
+2. **B · 行为复测与分型（已满足，2026-12-01）**：3 场真模型 run 的审计 = 2×PASS 0 + 1×MAJOR
+   （narration 1）；按项目裁定落 D65：interactive → RED、narration → MAJOR，**两者 CLI 均 exit 1**
+   （交付前必须为零）；分类器与零宽判据入 `silent-zone-core`，22 例守卫。
 
 ## 修复落地
 
 ```json fix-evidence
 {
   "changes": [
-    "_backlog/bugs/BUG-508-silent-zone-broadcast-recurrence-after-fix.md",
+    "_backlog/_archived/fixed_bugs/BUG-508-silent-zone-broadcast-recurrence-after-fix.md",
     "packages/deep-research-pack/presets/lead.patch.yml",
     "packages/deep-research-pack/presets/lead/skills/research-planning/SKILL.md",
+    "checks/lib/gates/silent-zone-core.mjs",
     "tests/pack/contract/template-contract.spec.mjs",
+    "tests/run/gates/silent-zone-core.spec.mjs",
+    "docs/decisions.md",
+    "notes/implemented/bug-fix/2026-12-01-silent-zone-narration-split.md",
     "tests/fixtures/guard-ledger/ledger.json"
   ],
   "red": {
@@ -119,8 +123,8 @@ BUG-491 想防的事。要换的是**机制**，不是验收标准：
 |---|---|---|---|---|
 | 基线（修复前） | `runtime/agent-b-workspace/drt_deepseek-api-models` | 07:24–08:35 | RED 5 条真实播报 | BUG-508 复发证据（合同日后会话，非 PRE-CONTRACT） |
 | 复测① | `runtime/instances/agent-c/workspace/drt_typescript-6-breaking-changes` | 10:21 | **PASS 0** | 上游中断的短 run；两次派发均只写 journal |
-| 复测② | `runtime/instances/agent-d/workspace/drt_deepseek-api-model-list` | 18:08 | **PASS 0**（零宽占位 11 条不计） | 真模型跑到 claim 复核；零宽占位假红归 [BUG-511](../_archived/fixed_bugs/BUG-511-silent-zone-audit-counts-zero-width-only-as-visible.md)，判据修后同一 run 转绿 |
-| 复测③ | agent-e（待跑） | — | — | 需 1 场 0 播报才达 3 连 |
+| 复测② | `runtime/instances/agent-d/workspace/drt_deepseek-api-model-list` | 18:08 | **PASS 0**（零宽占位 11 条不计） | 真模型跑到 claim 复核；零宽占位假红归 [BUG-511](BUG-511-silent-zone-audit-counts-zero-width-only-as-visible.md)，判据修后同一 run 转绿 |
+| 复测③ | `runtime/instances/agent-e/workspace/drt_anthropic-api-model-context` | 23:27 | **MAJOR 1**（narration，interactive 0） | 立项后第一次派发顺手汇报一句；后续派发恢复 journal-only |
 
 复判命令（每个 run 同一条）：
 

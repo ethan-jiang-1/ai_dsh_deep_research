@@ -6,6 +6,7 @@
 
 | Bug | 标题 | 修复 commit | 日期 |
 |---|---|---|---|
+| [BUG-508](BUG-508-silent-zone-broadcast-recurrence-after-fix.md) | 静默区播报复发 → 可执行下一步（派发后写 journal）+ D65 narration/interactive 分型（均 exit 1） | （template-contract + silent-zone-core 22 例 + 3 场真跑复测） | 2026-12-01 |
 | [BUG-511](BUG-511-silent-zone-audit-counts-zero-width-only-as-visible.md) | 静默区审计把 U+200B 零宽占位计成可见播报 → 剥 Cf 格式符后判空 + 零宽单独计数 | （silent-zone-core.spec 三例 + agent-d 实跑由 RED 转 PASS） | 2026-12-01 |
 | [BUG-504](BUG-504-r2-claim-round-missing-critical-verdicts.md) | r2 轮 claim 复核漏 C1/C9 critical → 类修 §5 轮覆盖句 + 守卫；实例修由真实 critic `3a74c98d` 重裁并入 `verdicts-r2` | （template-contract.spec + verdict-audit 实跑 PASS） | 2026-12-01 |
 | [BUG-506](BUG-506-permission-surface-ships-danger-full-access.md) | 出厂权限表继承 vendor `danger-full-access` → 只留 read-only/workspace-write（D64）+ 沙箱升级 Host 守卫 | （permission-surface.spec 四例 + guards-effect ⑥） | 2026-12-01 |
