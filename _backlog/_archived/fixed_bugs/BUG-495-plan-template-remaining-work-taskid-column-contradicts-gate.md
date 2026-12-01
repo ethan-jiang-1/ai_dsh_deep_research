@@ -1,12 +1,12 @@
 ---
-status: 修复落地
+status: 已修
 severity: P2
 opened: 2026-12-01
 ---
 
 # BUG-495：plan.md 模板「剩余工作」列名 task_id 与 plan-gate 节点 id 判据互相矛盾
 
-> 状态：修复落地 — 实例修（剩余工作行值改节点 id）已落地转绿；W2.4 的 plan-only 红另属执行面缺口（见卡内新症状）｜严重级：P2
+> 状态：已修 — 模板列名改 node（行值=节点 id）+ plan-gate 表头闭集 {node, task_id 历史兼容} + §4.3 补口径；本场剩余工作改写节点 id，8 条红全清；守卫 plan-gate.spec 表头例 + 负控。W2.4 plan-only 残余归 BUG-504（lead 补建 task）（去向：none — 机械+类修，审查：agent）（2026-12-01）
 > 发现于：真实 run `drt_gaming-gpu-flagship-pick`（门P 8 条红）。
 
 **症状：** `content/templates/run/plan.md` 的「## 剩余工作」表格**列名就叫 `task_id`**：

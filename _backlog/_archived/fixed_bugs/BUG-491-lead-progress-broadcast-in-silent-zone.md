@@ -1,12 +1,12 @@
 ---
-status: 修复落地
+status: 已修
 severity: P2
 opened: 2026-11-30
 ---
 
 # BUG-491：lead 在静默自主区反复播报进度，违反本包自己的两点交互纪律
 
-> 立卡：2026-11-30 ｜ 状态：修复落地 — 修法 a+b 已进树（技能可执行禁令 + 红谓词升格门禁），判据 3 项已满足 2 项，
+> 立卡：2026-11-30 ｜ 状态：已修 — 静默区播报零容忍：SKILL §5 改可执行禁令 + silent-zone-audit 入门禁；真实 bundle --require 红控 7 条逐字命中、17 例 spec + 四条变异红配方、L1/L4-lite/discipline-probe 六场景绿。判据③（下一场契约日后 run 播报=0）未发生，如实记为残余；存量 13/260 会话按契约日断代不追改（去向：none — 类级规则住 docs/testing.md 判据⑦ + 门禁头注，审查：agent — 交付自审七问 + 变异红证）（2026-12-01）
 > 已修前置 = 下一场契约日后真实 run 的静默区播报为 0（2026-12-01；见 ## 修复判据）｜严重级：P2
 > 发现于：真实 run `drt_gaming-gpu-flagship-pick`（会话 `session-71b2cce3-d57e-494f-8c1d-d6f36c8f0977`，
 > research-workspace 组）——用户在 GUI 观察 lead 会话，原话反馈「反复颠颠倒倒地说了半天他才往前走」。
@@ -28,12 +28,12 @@ lead 的**每个**回合末尾都带一条用户可见进度播报（立卡时�
 
 ## 违反的合同（包内正本，两处）
 
-1. [`packages/deep-research-pack/content/manual.md:182`](../../packages/deep-research-pack/content/manual.md)：
+1. [`packages/deep-research-pack/content/manual.md:182`](../../../packages/deep-research-pack/content/manual.md)：
    「两点之间所有角色静默自主推进——**不问"要不要继续"、不汇报进度、不等确认**。」
-2. [`packages/deep-research-pack/presets/lead/skills/research-planning/SKILL.md`](../../packages/deep-research-pack/presets/lead/skills/research-planning/SKILL.md) §5 第 5 条（修复前）：
+2. [`packages/deep-research-pack/presets/lead/skills/research-planning/SKILL.md`](../../../packages/deep-research-pack/presets/lead/skills/research-planning/SKILL.md) §5 第 5 条（修复前）：
    「**交付前不结束回合**、不问"要不要继续"、**不汇报中间进度**；只有 HITL1/HITL2 两个交互点。」
 
-手册经 `systemPrompt.context` 注入每个角色（[run-ops.md §1](../../docs/guides/run-ops.md)），故该纪律对 lead 生效——
+手册经 `systemPrompt.context` 注入每个角色（[run-ops.md §1](../../../docs/guides/run-ops.md)），故该纪律对 lead 生效——
 不是"没说过"，是说了没被遵守、也没有任何机械面拦。
 
 ## 分诊与授权
@@ -44,7 +44,7 @@ lead 的**每个**回合末尾都带一条用户可见进度播报（立卡时�
   fail-loud（新门对历史违约如实红）。
 - 触及面：**pack 公共行为**（persona/skill 文本 + 门禁与验收合同）——本属等人拍板面。
 - 授权：**用户 2026-12-01 放行**——原话「你就修吧，一定把它修好」（pack 公共行为面修复授权）。
-- 批：none（同场审计另立 12 张独立机制的卡，见 [bugs/README](README.md) 批注行）。
+- 批：none（同场审计另立 12 张独立机制的卡，见 [bugs/README](../../bugs/README.md) 批注行）。
 
 ## 复现
 
@@ -178,7 +178,7 @@ DSH 不变量违反方式：纪律 = 模型可见面散文，无机械面把守�
 ## 范围界定（防张冠李戴）
 
 用户同场观感的另两个停顿点——22:57:51 立项四问卡、23:05:47 计划确认卡——是
-[HITL1 两段卡设计](../../docs/guides/run-ops.md)，**设计内交互点，不属本卡**；本卡只收静默区播报。
+[HITL1 两段卡设计](../../../docs/guides/run-ops.md)，**设计内交互点，不属本卡**；本卡只收静默区播报。
 「要不要提供全代理/免打扰模式」属产品方向，另立 issue 由用户拍板，不混入本卡。
 卡内「turn 4 至今无播报、行为不稳定」的立卡观察已被 run 终局证伪（turn 4/5/6 均播报——
 行为是必然，非间歇），据此并修法判 a 为主因。

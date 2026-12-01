@@ -2756,7 +2756,7 @@
       "mechanism": "两点交互纪律的播报面无机械面：lead 在有界 wait_agent 收尾/后台通知唤醒回合默认输出进度文本",
       "guard": "tests/run/gates/silent-zone-core.spec.mjs",
       "oracleType": "canonical",
-      "status": "provisional",
+      "status": "closed",
       "redRecipe": "四条变异各看红一次后还原：可见文本谓词置空 → 报告例放行即红；豁免判据放宽（去 source.kind=user）→ 唤醒回合冒充真人消息漏判红；断代比较反转 → 契约日后会话被断代吞掉红；豁免基准退回全回合 user 消息 → kickoff/guard 注入两假绿形态红"
     },
     {
@@ -2764,7 +2764,7 @@
       "mechanism": "critic 终局声明 readiness.json 在五键契约外自创核对键（明细数组/布尔/时间戳）",
       "guard": "tests/run/gates/readiness-declaration.spec.mjs",
       "oracleType": "canonical",
-      "status": "provisional",
+      "status": "closed",
       "redRecipe": "readinessOfSources 未知键判据删掉（只认缺键不认多余键）→ BUG-492 实场形态例变绿即判据被放宽"
     },
     {
@@ -2772,7 +2772,7 @@
       "mechanism": "lead 汇编 verdicts-rN 三向漂移：child 原文被改写落 raw、投影再缩写（非纯重排——解析等价重排是合同允许形态）",
       "guard": "tests/run/gates/verdict-audit.spec.mjs",
       "oracleType": "canonical",
-      "status": "provisional",
+      "status": "closed",
       "redRecipe": "verbatimMatches 退回「解析等价即算逐字」之外的任何放宽或 projectVerdict 删 reason 字段 → BUG-493 三向漂移例变绿即放宽"
     },
     {
@@ -2780,7 +2780,7 @@
       "mechanism": "证据摘录保真漂移：图表标签（图片内文本，不在 web_fetch 语料）被当摘录引文 + 转写微差",
       "guard": "tests/run/gates/evidence-audit.spec.mjs",
       "oracleType": "canonical",
-      "status": "provisional",
+      "status": "closed",
       "redRecipe": "覆盖率判据退回 contains-only 或阈值降到 0 → BUG-502 图表标签例变绿即放宽"
     },
     {
@@ -2788,7 +2788,7 @@
       "mechanism": "门A 覆盖表内联「n/a：理由」格（带理由的合法无卡声明）被误判「无法核」",
       "guard": "tests/run/gates/review-contract.spec.mjs",
       "oracleType": "structured",
-      "status": "provisional",
+      "status": "closed",
       "redRecipe": "删掉 review-contract 的 /^(?:n\\/a|不适用)/ 放行分支 → BUG-494 内联 n/a 例变红（无法核重现）"
     },
     {
@@ -2796,7 +2796,7 @@
       "mechanism": "plan 剩余工作表头列名与门禁判定分叉（模板 node vs 旧判据 task_id；行值须为节点 id）",
       "guard": "tests/run/gates/plan-gate.spec.mjs",
       "oracleType": "structured",
-      "status": "provisional",
+      "status": "closed",
       "redRecipe": "表头闭集回退到只认 task_id → BUG-495 表头例红；行值放行 task-N → BUG-495 负控例红"
     },
     {
@@ -2804,7 +2804,7 @@
       "mechanism": "claim 复核批次同 step 并发派发（synthesis §5 串行逐批违约）——轨迹 smell 判型后仍咬",
       "guard": "tests/run/analyze/run-trajectory.spec.mjs",
       "oracleType": "structured",
-      "status": "provisional",
+      "status": "closed",
       "redRecipe": "去掉 batchLike 判型中 claim 批次触发路径 → BUG-499 用例变绿即判据被放宽"
     },
     {
@@ -2812,7 +2812,7 @@
       "mechanism": "轨迹 smell 把 Wave 并行取证误报为串行逐批违约（show 面判据过宽）",
       "guard": "tests/run/analyze/run-trajectory.spec.mjs",
       "oracleType": "structured",
-      "status": "provisional",
+      "status": "closed",
       "redRecipe": "判据回退到 count>=2 即报 → BUG-500 Wave 并行负例变红"
     },
     {
@@ -2820,7 +2820,7 @@
       "mechanism": "verdict-audit readiness-unparsed 误诊：声明件 invalid 压平成 false 后被报成「终局判定行不被认」",
       "guard": "tests/run/gates/verdict-audit.spec.mjs",
       "oracleType": "canonical",
-      "status": "provisional",
+      "status": "closed",
       "redRecipe": "删掉 terminalReadable 判据（回到只看 passClaimed）→ BUG-501 误诊例红"
     },
     {
@@ -2828,7 +2828,7 @@
       "mechanism": "findings 模板 lens_gaps 占位符二义（topic × lens 展示形态诱导叙述串）",
       "guard": "tests/pack/contract/template-contract.spec.mjs",
       "oracleType": "canonical",
-      "status": "provisional",
+      "status": "closed",
       "redRecipe": "占位符改回「topic × lens 未覆盖的 id」或删 synthesis 值域句 → BUG-496 例红"
     },
     {
@@ -2836,7 +2836,7 @@
       "mechanism": "protocol deviations 的 dimension/authority 闭集只住审计侧，模型面缺枚举",
       "guard": "tests/pack/contract/template-contract.spec.mjs",
       "oracleType": "canonical",
-      "status": "provisional",
+      "status": "closed",
       "redRecipe": "删 synthesis §5④ 的两枚举句 → BUG-497 例红"
     },
     {
@@ -2844,7 +2844,7 @@
       "mechanism": "reader-final 首段模板让 pre-拍板工作稿前指未落盘的 final/vN",
       "guard": "tests/pack/contract/template-contract.spec.mjs",
       "oracleType": "canonical",
-      "status": "provisional",
+      "status": "closed",
       "redRecipe": "§11 合回单行（只留 vN 形态）→ BUG-503 例红"
     }
   ]

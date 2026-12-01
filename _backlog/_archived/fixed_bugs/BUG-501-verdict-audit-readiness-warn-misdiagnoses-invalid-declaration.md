@@ -1,12 +1,12 @@
 ---
-status: 修复落地
+status: 已修
 severity: P2
 opened: 2026-12-01
 ---
 
 # BUG-501：verdict-audit 的 readiness-unparsed warn 把「声明件 invalid」误诊成「终局判定行不被认」
 
-> 状态：修复落地 — 误诊机制已定位（readinessPass=false 吞掉两态区别）；修复未授权（本轮指令 = 报卡）｜严重级：P2
+> 状态：已修 — warn 加 terminalReadable 判据：声明件 invalid 不再误报「终局判定行不被认」；守卫 verdict-audit.spec 误诊例 + 负控，42/42 绿（去向：none — 机械修复，审查：agent）（2026-12-01）
 > 发现于：真实 run `drt_gaming-gpu-flagship-pick`（readiness.json 带未知键时跑 verdict-audit）。
 
 **症状：** 本场 readiness.json 因未知键被判 invalid（根因见 BUG-492）。verdict-audit 随之打出：

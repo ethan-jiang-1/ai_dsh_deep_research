@@ -1,12 +1,12 @@
 ---
-status: 修复就绪
+status: 已修
 severity: P2
 opened: 2026-12-01
 ---
 
 # BUG-498：D28 三违约——绝对路径进 leads/leads-verified/evidence 卡 + 白名单外新顶层件
 
-> 状态：修复就绪 — 实例修（绝对路径）已落地转绿（2026-12-01）；leads-verified.md 归属 = 产品三选一待拍板｜严重级：P2
+> 状态：已修 — 4 处 home 绝对前缀改 <HOME> 占位；leads-verified.md 按用户选择并入 leads.md（全量引用改指）后删除——schema-scan 由 RED 转「核心 schema 全齐」；守卫 schema-scan.spec 增引文内绝对路径用例 + <HOME> 合规负控（去向：none — 机械修复，审查：agent）（2026-12-01）
 > 发现于：真实 run `drt_gaming-gpu-flagship-pick`（schema-scan 契约期 1/1 RED）。
 
 **症状（三件，同场）：**
@@ -79,7 +79,8 @@ node checks/run-gates/schema-scan.mjs research-workspace/drt_gaming-gpu-flagship
     "_backlog/bugs/BUG-498-d28-absolute-paths-and-invented-top-level-leads-verified.md",
     "research-workspace/drt_gaming-gpu-flagship-pick/leads.md",
     "research-workspace/drt_gaming-gpu-flagship-pick/leads-verified.md",
-    "research-workspace/drt_gaming-gpu-flagship-pick/evidence/t2-gap-nvidia-official-spec-table.md"
+    "research-workspace/drt_gaming-gpu-flagship-pick/evidence/t2-gap-nvidia-official-spec-table.md",
+    "tests/run/gates/schema-scan.spec.mjs"
   ],
   "red": {
     "command": "node checks/run-gates/schema-scan.mjs research-workspace/drt_gaming-gpu-flagship-pick",

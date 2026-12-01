@@ -1,12 +1,12 @@
 ---
-status: 修复落地
+status: 已修
 severity: P2
 opened: 2026-12-01
 ---
 
 # BUG-494：门A 覆盖表不认内联「n/a：理由」格——合规形态被误判「无法核」假红
 
-> 状态：修复落地 — 假红证据在手（格内 n/a + 理由合规，门A 仍红）；修复未授权（本轮指令 = 报卡）｜严重级：P2
+> 状态：已修 — review-contract 格子判据放行内联「n/a：理由」格；本场门A 三格不再误报；守卫 review-contract.spec 增实场形态用例（去向：none — 类修，审查：agent — 真违约用例仍红）（2026-12-01）
 > 发现于：真实 run `drt_gaming-gpu-flagship-pick` 的 review.md 覆盖表（第 413 行节「六、覆盖表」）。
 
 **症状：** 覆盖表把「本 topic 未选该 lens」写成内联格文本 `n/a：T1 lenses=[practitioner, quant]，未选

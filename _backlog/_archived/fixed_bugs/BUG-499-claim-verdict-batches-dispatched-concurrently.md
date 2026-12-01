@@ -1,12 +1,12 @@
 ---
-status: 修复落地
+status: 已修
 severity: P2
 opened: 2026-12-01
 ---
 
 # BUG-499：claim 复核批次 r1/r2 同 step 并发派发，违反 synthesis §5 串行逐批纪律
 
-> 状态：修复落地 — 会话日志红证在手（trajectory smell + 技能原文双证）；修复未授权（本轮指令 = 报卡）｜严重级：P2
+> 状态：已修 — 轨迹 smell 按派发语义分桶：claim 复核批次同 step 并发仍咬（本场 step30 实跑命中），Wave 并行不再混报；守卫 run-trajectory.spec 正负例对照（去向：none — 判据形状修，审查：agent）（2026-12-01）
 > 发现于：真实 run `drt_gaming-gpu-flagship-pick`（lead 会话 step30）。
 
 **症状：** lead 在**同一 step** 里并发派发了两个 critic 复核批次（seq885「批次 r1（5 条）」与

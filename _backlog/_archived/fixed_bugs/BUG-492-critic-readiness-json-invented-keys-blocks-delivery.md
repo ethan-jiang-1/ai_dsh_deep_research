@@ -1,12 +1,12 @@
 ---
-status: 修复落地
+status: 已修
 severity: P1
 opened: 2026-12-01
 ---
 
 # BUG-492：critic 终局声明 readiness.json 自创 5 键，门②判 invalid 阻断本场交付
 
-> 状态：修复落地 — 实例修已落地（run 侧五键重写）按 P1 修理型自授权落地（用户 2026-12-01「一个一个修」批量指示）；
+> 状态：已修 — readiness.json 按五键契约重写（删 5 个自创键），门② readiness 判据转绿（pass/declaration）；守卫 readiness-declaration.spec 增 BUG-492 实场形态用例（去向：none — 机械修复，审查：agent — 红证为修复前实跑、守卫同 diff）（2026-12-01）
 > 类修（写时护栏评估）触 pack 公共行为面 → 随 W3 拍板批另议｜严重级：P1
 > 发现于：真实 run `drt_gaming-gpu-flagship-pick`（critic 子会话 `8d60172b`，W6.1-r3 终轮）。
 

@@ -1,12 +1,12 @@
 ---
-status: 修复落地
+status: 已修
 severity: P2
 opened: 2026-12-01
 ---
 
 # BUG-503：reader-final 首段模板让 pre-拍板 工作稿前指 final/vN.md——终稿页签出现悬空 canonical 指针
 
-> 状态：修复落地 — 技能原文与盘上产物对齐；修复未授权（本轮指令 = 报卡）｜严重级：P2
+> 状态：已修 — reader-final §11 首段拆两时点（工作稿 final.md / 交付件 final/vN.md）；守卫 template-contract.spec 钉两形态（去向：none — 类修，审查：agent）（2026-12-01）
 > 发现于：真实 run `drt_gaming-gpu-flagship-pick`（HITL2 前 lead 写 `final/readable.md`）。
 
 **症状：** lead 在 HITL2 拍板**前**写的工作稿 `final/readable.md`，首段照技能模板落成：

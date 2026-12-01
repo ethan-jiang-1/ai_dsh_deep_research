@@ -6,6 +6,19 @@
 
 | Bug | 标题 | 修复 commit | 日期 |
 |---|---|---|---|
+| [BUG-491](BUG-491-lead-progress-broadcast-in-silent-zone.md) | lead 静默区播报零容忍：SKILL §5 改可执行禁令 + `silent-zone-audit` 入 run-accept 预检（断代 2026-12-01） | （skill 改写 + silent-zone-core/-audit + spec 17 例） | 2026-12-01 |
+| [BUG-492](BUG-492-critic-readiness-json-invented-keys-blocks-delivery.md) | critic 终局声明 readiness.json 自创键 → 门② invalid；按五键契约重写转绿 | （readiness-declaration.spec 实场用例） | 2026-12-01 |
+| [BUG-493](BUG-493-lead-rewrites-critic-verdicts-raw-and-projection.md) | lead 汇编 verdicts 改写 critic 原文（raw 重排 + 投影缩写）→ 两轮按 child 终文逐字重建 | （verdict-audit.spec 三向漂移用例） | 2026-12-01 |
+| [BUG-494](BUG-494-gate-a-coverage-inline-na-cells-false-red.md) | 门A 不认内联「n/a：理由」格 → review-contract 放行带理由的 n/a | （review-contract.spec 实场用例） | 2026-12-01 |
+| [BUG-495](BUG-495-plan-template-remaining-work-taskid-column-contradicts-gate.md) | plan 模板剩余工作列名 task_id 与门禁矛盾 → 列名改 node（行值=节点 id），门闭集兼容 task_id | （plan-gate.spec 表头例 + 负控） | 2026-12-01 |
+| [BUG-496](BUG-496-findings-template-lens-placeholder-ambiguity-invites-prose.md) | findings 模板 lens_gaps 占位符二义 → lens id 值域 + synthesis 闭集句 | （template-contract.spec） | 2026-12-01 |
+| [BUG-497](BUG-497-protocol-deviations-free-text-outside-closed-sets.md) | protocol deviations 用闭集外自由文本 → synthesis 补两枚举 + 阈值豁免点名要求 | （template-contract.spec） | 2026-12-01 |
+| [BUG-498](BUG-498-d28-absolute-paths-and-invented-top-level-leads-verified.md) | D28 绝对路径 + 白名单外顶层件 → `<HOME>` 占位 + leads-verified 并入 leads.md | （schema-scan.spec 引文路径用例） | 2026-12-01 |
+| [BUG-499](BUG-499-claim-verdict-batches-dispatched-concurrently.md) | claim 复核批次同 step 并发 → 轨迹 smell 按派发语义判型后可执行 | （run-trajectory.spec 正负例） | 2026-12-01 |
+| [BUG-500](BUG-500-trajectory-smell-flags-wave-parallel-dispatch-as-violation.md) | 轨迹 smell 把 Wave 并行误报串行违约 → 判型后 Wave 不报、批次仍咬 | （run-trajectory.spec 负例） | 2026-12-01 |
+| [BUG-501](BUG-501-verdict-audit-readiness-warn-misdiagnoses-invalid-declaration.md) | verdict-audit 把「声明 invalid」误诊成「判定行不被认」→ 加 terminalReadable 分流 | （verdict-audit.spec 误诊例 + 负控） | 2026-12-01 |
+| [BUG-502](BUG-502-evidence-excerpt-fidelity-drift-nine-mismatches.md) | 证据摘录保真 9/699 不符 → 图表标签退出引文面 + 转写对齐语料 | （evidence-audit.spec 图表标签用例） | 2026-12-01 |
+| [BUG-503](BUG-503-reader-final-template-forward-references-vn-in-workstage.md) | reader-final 首段让工作稿前指 final/vN → §11 拆两时点形态 | （template-contract.spec） | 2026-12-01 |
 | [490](BUG-490-method-editor-fixture-missing-manual-runtime-context.md) | `replay-fixtures` 手册面消费产品谓词 `shouldInjectManual(role)` 并双向钉（产品在 `87c16fe8` 起刻意排除 method-editor，守卫手抄了「每角色都有手册」） | （shouldInjectManual(role) 双向断言） | 2026-11-30 |
 | [489](BUG-489-protocol-audit-full-report-custom-sections-still-red.md) | `research-brief` 约定 `output.sections` 对齐交付语言 H2，`protocol-audit-core` 对中文报告自定义英文 slug 在节数充足时降级 `final-sections-unmapped` warning | （checkFinalSections unmatchedCjk + research-brief output.sections 约束） | 2026-11-28 |
 | [488](BUG-488-fetch-fallback-local-timeout-misclassified-as-web-aborted.md) | `fetch-fallback` 区分腿级 deadline 超时与调用方取消，归一 `WEB_FETCH_TIMEOUT` 并补真 `HttpFetchProvider` 契约测试 | （withDeadline + localSignal/apiSignal 超时归因 + fetch-fallback-http.vendor.spec） | 2026-11-28 |

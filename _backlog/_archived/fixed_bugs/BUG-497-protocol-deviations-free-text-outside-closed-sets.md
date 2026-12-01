@@ -1,12 +1,12 @@
 ---
-status: 修复落地
+status: 已修
 severity: P2
 opened: 2026-12-01
 ---
 
 # BUG-497：protocol.json deviations 用闭集外自由文本（dimension/authority 各 7 项红）
 
-> 状态：修复落地 — 机械红证在手；实例修已落地转绿；pack 面修法随 W3 拍板批｜严重级：P2
+> 状态：已修 — synthesis §5④ 补 deviations 两枚举 + 阈值豁免点名要求；本场四条 deviations 收闭集，deviation-shape 7 项全清；守卫 template-contract.spec（去向：none — 类修，审查：agent）（2026-12-01）
 > 发现于：真实 run `drt_gaming-gpu-flagship-pick`（protocol-audit RED 7 项）。
 
 **症状：** `protocol.json` 的 `deviations[]` 四条偏离记录里，`dimension` 与 `authority` 用了

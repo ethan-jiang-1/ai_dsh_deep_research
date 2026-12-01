@@ -18,28 +18,13 @@
 
 | 卡 | 状态 | 严重级 | 一句话 |
 |---|---|---|---|
-| [BUG-491](BUG-491-lead-progress-broadcast-in-silent-zone.md) | 修复落地 | P2 | lead 在静默自主区向用户反复播报进度并逐回合收尾，违反本包两点交互纪律（真实 run 取证 + 红谓词升格门禁） |
-| [BUG-492](BUG-492-critic-readiness-json-invented-keys-blocks-delivery.md) | 修复落地 | P1 | critic 终局声明 readiness.json 自创 5 键，门②判 invalid 阻断本场交付 |
-| [BUG-493](BUG-493-lead-rewrites-critic-verdicts-raw-and-projection.md) | 修复落地 | P1 | lead 汇编 verdicts-r1.json 改写 critic 裁决原文（raw 重排 + 投影缩写改写） |
-| [BUG-494](BUG-494-gate-a-coverage-inline-na-cells-false-red.md) | 修复落地 | P2 | 门A 覆盖表不认内联「n/a：理由」格——合规形态被误判「无法核」假红 |
-| [BUG-495](BUG-495-plan-template-remaining-work-taskid-column-contradicts-gate.md) | 修复落地 | P2 | plan.md 模板「剩余工作」列名 task_id 与 plan-gate 节点 id 判据互相矛盾 |
-| [BUG-496](BUG-496-findings-template-lens-placeholder-ambiguity-invites-prose.md) | 修复落地 | P2 | findings 模板 lens_gaps 占位符「topic × lens 未覆盖的 id」歧义诱导叙述串 |
-| [BUG-497](BUG-497-protocol-deviations-free-text-outside-closed-sets.md) | 修复落地 | P2 | protocol.json deviations 用闭集外自由文本（dimension/authority 各 7 项红） |
-| [BUG-498](BUG-498-d28-absolute-paths-and-invented-top-level-leads-verified.md) | 修复就绪 | P2 | D28 三违约——绝对路径进 leads/leads-verified/evidence 卡 + 白名单外新顶层件 |
-| [BUG-499](BUG-499-claim-verdict-batches-dispatched-concurrently.md) | 修复落地 | P2 | claim 复核批次 r1/r2 同 step 并发派发，违反 synthesis §5 串行逐批纪律 |
-| [BUG-500](BUG-500-trajectory-smell-flags-wave-parallel-dispatch-as-violation.md) | 修复落地 | P2 | run-trajectory 的 orchestration-drift 把 Wave 并行派发误报为「违反串行逐批等待约定」 |
-| [BUG-501](BUG-501-verdict-audit-readiness-warn-misdiagnoses-invalid-declaration.md) | 修复落地 | P2 | verdict-audit 的 readiness-unparsed warn 把「声明件 invalid」误诊成「终局判定行不被认」 |
-| [BUG-502](BUG-502-evidence-excerpt-fidelity-drift-nine-mismatches.md) | 修复落地 | P2 | 证据卡摘录保真漂移——evidence-audit 报 9/699 摘录与来源不符（MAJOR 9） |
-| [BUG-503](BUG-503-reader-final-template-forward-references-vn-in-workstage.md) | 修复落地 | P2 | reader-final 首段模板让 pre-拍板 工作稿前指 final/vN.md——终稿页签悬空 canonical 指针 |
 | [BUG-504](BUG-504-r2-claim-round-missing-critical-verdicts.md) | 排查中 | P1 | r2 轮 claim 复核只覆盖改稿 claim——C1/C9 两条 critical 缺最新轮裁决，verdict-audit 覆盖门红 |
 | [BUG-505](BUG-505-run-kickoff-forges-hitl2-decision-row-when-turn-unwoken.md) | 排查中 | P1 | run-kickoff 对活等待 HITL2 卡只写记账行——会话未唤醒却伪造交付决策记录（伪造行已复原） |
 
-> 2026-12-01 审计批注：BUG-492…503 为 `drt_gaming-gpu-flagship-pick` 交付前全量体检
-> （node-gate / schema-scan / evidence-audit / protocol-audit / verdict-audit / run-trajectory /
-> silent-zone-audit 七面）+ 会话语料逐条定性的产物；同场三发形状漂移（492/493/497）指向
-> 「模型可见面缺闭集/逐字纪律 + 写时无机械校验」这一类，收口时优先类修评估。
 
 ## 最近归档
+> 2026-12-01 归档批（13 张，491–503）：`drt_gaming-gpu-flagship-pick` 交付前全量体检（node-gate / schema-scan / evidence-audit / protocol-audit / verdict-audit / run-trajectory / silent-zone-audit 七面）+ 会话语料逐条定性的产物，全部实例修或类修落地并归档 [fixed 池](../_archived/fixed_bugs/README.md)；残余（C1/C9 轮覆盖、W2.4 Team task、run 交付）归 [BUG-504](BUG-504-r2-claim-round-missing-critical-verdicts.md) 与 [BUG-505](BUG-505-run-kickoff-forges-hitl2-decision-row-when-turn-unwoken.md)。
+
 
 （2026-11-30 单张〔490〕：[490](../_archived/fixed_bugs/BUG-490-method-editor-fixture-missing-manual-runtime-context.md) `replay-fixtures` 的手册面改为消费产品谓词 `shouldInjectManual(role)` 并双向钉住（该注入必须有、不该注入必须没有），根因 = `87c16fe8` 起产品刻意排除 `method-editor` 而守卫仍要求每个角色都有手册。）
 

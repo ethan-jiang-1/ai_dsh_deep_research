@@ -460,3 +460,20 @@ test('BUG-483 hygieneOf：排除 `/media/1575` 站点相对路径与 evidence �
     rmSync(dir, { recursive: true, force: true })
   }
 })
+
+// 负例留证 2026-12-01：BUG-498——报错引文里的 home 绝对前缀（EPERM 原文，真实 run 的 leads.md 实抓）
+// 也是 D28 违约；换成 <HOME> 占位即合规。红配方：ABS_PATH_RE 收窄到只认行首路径 → 本例红（漏检）。
+test('BUG-498：引文内 home 绝对前缀判 D28 违约；<HOME> 占位不判', () => {
+  const base = realpathSync(tmpdir())
+  const dir = mkdtempSync(join(base, 'dsh-hygiene-498-'))
+  try {
+    cpSync(join(F, 'drt-clean-post'), dir, { recursive: true })
+    writeFileSync(join(dir, 'run.md'), '# Run\n- contract: 2026-10-23\n- phase: research\n- next: W1\n')
+    writeFileSync(join(dir, 'leads.md'), "# Leads\n\n| Playwright | `EPERM: operation not permitted, mkdir '/Users/me/Library/Caches/x'` |\n")
+    assert.ok(hygieneOf(dir).some((c) => c.includes('leads.md') && c.includes('绝对路径')), '引文内 home 绝对前缀必须判违约')
+    writeFileSync(join(dir, 'leads.md'), "# Leads\n\n| Playwright | `EPERM: operation not permitted, mkdir '<HOME>/Library/Caches/x'` |\n")
+    assert.ok(!hygieneOf(dir).some((c) => c.includes('leads.md')), '<HOME> 占位形态不判违约')
+  } finally {
+    if (dirname(dir) === base && basename(dir).startsWith('dsh-hygiene-498-')) rmSync(dir, { recursive: true, force: true })
+  }
+});

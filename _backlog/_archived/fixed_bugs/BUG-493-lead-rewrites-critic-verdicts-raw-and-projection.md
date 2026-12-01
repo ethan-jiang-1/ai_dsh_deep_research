@@ -1,12 +1,12 @@
 ---
-status: 修复落地
+status: 已修
 severity: P1
 opened: 2026-12-01
 ---
 
 # BUG-493：lead 汇编 verdicts-r1.json 改写 critic 裁决原文（raw 重排 + 投影缩写改写）
 
-> 状态：修复落地 — 两轮 raw/投影已按 child 原文重建（2026-12-01）；C1/C9 轮次覆盖缺口另立 BUG-504｜严重级：P1
+> 状态：已修 — 两轮 verdicts 按 child 终文逐字重建（r2 围栏原样保留），verdicts[] 从 raw 机械派生，schema 外 note 字段删除；raw-reparse/not-verbatim 全清；守卫 verdict-audit.spec 增三向漂移用例。C1/C9 轮覆盖缺口已拆 BUG-504（去向：none — 机械修复，审查：agent）（2026-12-01）
 > 发现于：真实 run `drt_gaming-gpu-flagship-pick`（lead 会话汇编两批 claim 复核裁决）。
 
 **症状：** `review/verdicts-r1.json` 有两层事实彼此不一致，且都与 critic 子会话的真实输出不一致：

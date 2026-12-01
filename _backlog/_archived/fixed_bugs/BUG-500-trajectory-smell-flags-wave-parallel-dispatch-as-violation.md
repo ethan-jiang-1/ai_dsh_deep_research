@@ -1,12 +1,12 @@
 ---
-status: 修复落地
+status: 已修
 severity: P2
 opened: 2026-12-01
 ---
 
 # BUG-500：run-trajectory 的 orchestration-drift 把 Wave 并行派发误报为「违反串行逐批等待约定」
 
-> 状态：修复落地 — 探针误报证据在手；修复未授权（本轮指令 = 报卡）｜严重级：P2
+> 状态：已修 — Wave 并行取证（T1/T2/T3 同 step）不再出 orchestration-drift，本场 step44 消除而 step30 真违约保留；守卫 run-trajectory.spec 负例（去向：none — 类修，审查：agent）（2026-12-01）
 > 发现于：真实 run `drt_gaming-gpu-flagship-pick`（lead 会话 step44，T1/T2/T3 三路 analyst）。
 
 **症状：** lead 在同一 step 派发 3 个 analyst subagent（W2.1 T1 / W2.2 T2 / W2.3 T3）——这是

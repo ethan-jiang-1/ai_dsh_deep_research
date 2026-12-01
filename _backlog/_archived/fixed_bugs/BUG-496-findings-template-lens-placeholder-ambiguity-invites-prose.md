@@ -1,12 +1,12 @@
 ---
-status: 修复落地
+status: 已修
 severity: P2
 opened: 2026-12-01
 ---
 
 # BUG-496：findings 模板 lens_gaps 占位符歧义——「topic × lens 未覆盖的 id」诱导叙述串
 
-> 状态：修复落地 — 模板占位符原文与门F 红证对齐；实例修已落地转绿；pack 面修法随 W3 拍板批｜严重级：P2
+> 状态：已修 — 模板占位符改 lens id 值域 + synthesis §1 闭集句；本场 17 个 finding 的 lens_gaps 全部对齐门算差集，门F PASS；守卫 template-contract.spec（去向：none — 类修，审查：agent）（2026-12-01）
 > 发现于：真实 run `drt_gaming-gpu-flagship-pick`（门F：F1/F2 两组红）。
 
 **症状：** findings.md 的 F1/F2 块把 `lenses:` / `lens_gaps:` 写成了叙述串：

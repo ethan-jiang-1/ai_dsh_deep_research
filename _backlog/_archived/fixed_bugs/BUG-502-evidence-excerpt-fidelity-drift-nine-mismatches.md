@@ -1,12 +1,12 @@
 ---
-status: 修复落地
+status: 已修
 severity: P2
 opened: 2026-12-01
 ---
 
 # BUG-502：证据卡摘录保真漂移——evidence-audit 报 9/699 摘录与来源不符（MAJOR 9）
 
-> 状态：修复落地 — 9 处全部分型修回（图表标签改注记 ×2 卡 / 转写对齐语料 ×2 卡），MAJOR 归零｜严重级：P2
+> 状态：已修 — 9 处摘录分型修回（图表标签退出引文面改注记 ×2 卡、转写对齐语料 ×2 卡）；evidence-audit MAJOR 9→0（不符 0）；守卫 evidence-audit.spec 增图表标签形态用例（去向：none — 机械修复，审查：agent）（2026-12-01）
 > 发现于：真实 run `drt_gaming-gpu-flagship-pick`（65 张证据卡、699 处摘录回溯）。
 
 **症状：** evidence-audit（只读）报：摘录回溯 **676/699**，其中复合 14、**不符 9**——9 处证据卡
