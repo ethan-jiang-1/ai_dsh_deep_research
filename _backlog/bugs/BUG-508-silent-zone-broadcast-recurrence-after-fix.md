@@ -67,5 +67,15 @@ BUG-491 想防的事。要换的是**机制**，不是验收标准：
 判定依据：播报不造成错误交付（不同于 BUG-506/507 的静默失权与卡死），但它破坏用户对"静默自主区"
 的信任；因此优先级低于 506/507，机制必须是"可执行的下一步"而非新增 UI 过滤（过滤会让投影撒谎）。
 
+**机制修复（2026-12-01 已落地，待真跑复测）：**
+
+- `presets/lead.patch.yml`：静默自主区改为可执行句——派发后**唯一动作**是写 `journal.md` 一行，
+  对话零可见文本；
+- `presets/lead/skills/research-planning/SKILL.md` §5 增补同一「可执行下一步」；
+- snapshot sidecar 同 diff 刷新（`--refresh-sidecars --why _backlog/…BUG-508…`），
+  `snapshot-replay --read-only --layers a,b` **ALL PASS（5 场景）**；L1 `preset.e2e` 真挂载 7/7 绿。
+- 复测被上游 stream 连续错误打断（`DeepSeek Messages tran…` 重试 5 次耗尽），**未取得干净样本**；
+  按裁定继续等下一场 run，不把"改完"写成"验证绿"。
+
 **不证明：** 不证明 BUG-491 的门与 skill 无效（门确实抓到了）；不证明所有模型/所有 run 都会复发
 （本卡样本 = 1 场，需按上表扩样本）。

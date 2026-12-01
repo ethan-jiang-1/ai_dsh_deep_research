@@ -24,7 +24,7 @@ import { listenersOn } from '../../checks/lib/harness/port-reclaim.mjs'
 import { runStateOf } from '../../checks/lib/shared/run-state.mjs'
 import { readSessionEvents, researchWorkspaceGroup, resolveSessionLog } from '../../checks/lib/shared/session-log.mjs'
 import { isDeliveryReviewCard, parseAskQuestions } from '../../checks/lib/channel/ask-drive.mjs'
-import { basePortOf, credentialSourceOf, exitCodeOf, instancePaths, parseWatchState, planAfterWatch } from '../../checks/lib/channel/run-e2e.mjs'
+import { basePortOf, credentialSourceOf, exitCodeOf, instancePaths, parseWatchState, planAfterWatch, shouldProvisionCredentials } from '../../checks/lib/channel/run-e2e.mjs'
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..')
 const argv = process.argv.slice(2)
@@ -106,7 +106,8 @@ mkdirSync(runDir, { recursive: true })
 // 凭据预置（BUG-510）：新实例 home 没有 .credentials.yaml 时，从既有 dev home 复制一份；
 // 没有来源 = 前置缺席（exit 2），不要等到第一轮模型调用才炸出 "no API key"。
 const credTarget = join(paths.home, '.credentials.yaml')
-if (!existsSync(credTarget)) {
+const credText = existsSync(credTarget) ? readFileSync(credTarget, 'utf8') : null
+if (shouldProvisionCredentials(credText)) {
   const source = credentialSourceOf({ env: process.env, root: ROOT })
   if (source === null) {
     console.error('run-e2e: 无凭据（实例 home 无 .credentials.yaml，且 DSH_DEV_HOME / DSH_HOME / runtime/harness-home 都没有）——先配置 DEEPSEEK_API_KEY；未跑 ≠ 失败')

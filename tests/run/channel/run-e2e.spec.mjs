@@ -12,7 +12,7 @@
 // 另：把 ensureChannel 的「验监听」去掉 → 死通道复用（实测 ECONNREFUSED）。
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { basePortOf, credentialSourceOf, exitCodeOf, instancePaths, parseWatchState, planAfterWatch, INSTANCE_RE } from '../../../checks/lib/channel/run-e2e.mjs'
+import { basePortOf, credentialSourceOf, exitCodeOf, instancePaths, parseWatchState, planAfterWatch, shouldProvisionCredentials, INSTANCE_RE } from '../../../checks/lib/channel/run-e2e.mjs'
 
 test('instancePaths：隔离四件套落在 runtime/instances/<name>/ 且名字非法即抛', () => {
   const p = instancePaths({ root: '/repo', name: 'agent-b' })
@@ -66,10 +66,16 @@ test('credentialSourceOf：DSH_DEV_HOME → DSH_HOME → 仓内 dev home 的候�
   const files = new Set(['/c/creds.yaml', '/r/runtime/harness-home/.credentials.yaml'])
   const exists = (p) => files.has(p)
   assert.equal(credentialSourceOf({ env: { DSH_DEV_HOME: '/a' }, root: '/r', exists }), '/r/runtime/harness-home/.credentials.yaml', 'DSH_DEV_HOME 无凭据时落到仓内 dev home')
-  assert.equal(credentialSourceOf({ env: { DSH_HOME: '/c' }, root: '/none', exists }), null, '路径约定是 <home>/.credentials.yaml；/c/creds.yaml 不算凭据')
   files.add('/c/.credentials.yaml')
-  assert.equal(credentialSourceOf({ env: { DSH_DEV_HOME: '/a', DSH_HOME: '/c' }, root: '/none', exists }), '/c/.credentials.yaml', 'DSH_DEV_HOME 缺席时用 DSH_HOME')
+  assert.equal(credentialSourceOf({ env: { DSH_HOME: '/c' }, root: '/none', exists }), null, 'ambient DSH_HOME（日用 ~/.dsh）绝不作为来源')
+  assert.equal(credentialSourceOf({ env: { DSH_DEV_HOME: '/c' }, root: '/none', exists }), '/c/.credentials.yaml', '只有显式 DSH_DEV_HOME（开发 home）才认')
   assert.equal(credentialSourceOf({ env: { DSH_DEV_HOME: '/r/runtime/harness-home' }, root: '/r', exists }), '/r/runtime/harness-home/.credentials.yaml')
   assert.equal(credentialSourceOf({ env: {}, root: '/r', exists }), '/r/runtime/harness-home/.credentials.yaml')
   assert.equal(credentialSourceOf({ env: {}, root: '/r', exists: () => false }), null, '无来源 = 前置缺席')
+})
+
+test('shouldProvisionCredentials（BUG-510 续）：空壳文件（无 refs 段）必须重新预置', () => {
+  assert.equal(shouldProvisionCredentials(null), true, '文件不存在 → 预置')
+  assert.equal(shouldProvisionCredentials('version: 1\nrecords:\n  client-connection/browser-session:\n'), true, 'DSH 无凭据首 boot 的空壳 = 还需预置')
+  assert.equal(shouldProvisionCredentials('version: 1\nrefs:\n  DEEPSEEK_API_KEY: {}\nrecords:\n'), false, '真正带 refs 的凭据不覆盖')
 })

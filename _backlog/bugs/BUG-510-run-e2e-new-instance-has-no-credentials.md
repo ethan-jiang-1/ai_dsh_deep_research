@@ -24,8 +24,20 @@ opened: 2026-12-01
   （前置缺席，不硬跑）；
 - 判据测试覆盖候选序、路径约定与"无来源 = null"。
 
-**判据（实跑）：** `tests/run/channel/run-e2e.spec.mjs` 6/6 绿；`agent-b`（已有凭据）真实 run 全环绿
-（TIMEOUT→唤醒→HITL2→门→settled），`agent-c` 复跑不再烧两轮才炸。
+**续修（同一工具，实跑又抓到三处）：**
+
+1. **死通道复用**：web.log 里是最后一次启动横幅，不代表通道还活着——复用前必须验监听，
+   否则下一个 RPC 才 `ECONNREFUSED`（实测 agent-c）。
+2. **空壳凭据文件**：DSH 无凭据首 boot 会自己写一个没有 `refs:` 的空 `.credentials.yaml`；
+   只按"文件存在"判断 → 永远不预置、永远 no API key（实测连续两轮 TIMEOUT）。
+   判据改为 `shouldProvisionCredentials(text)`：不存在或无 `refs:` 段即重新预置。
+3. **ambient `DSH_HOME` 污染**：凭据来源候选序曾含 `DSH_HOME`，而会话里的该变量是日用
+   `~/.dsh`——实测从平台 home 拉了 key，违反双 home 隔离红线（AGENTS §硬红线 2）。
+   候选序收窄为 `DSH_DEV_HOME` → 仓内 `runtime/harness-home`，ambient `DSH_HOME` 一律不认。
+
+**判据（实跑）：** `tests/run/channel/run-e2e.spec.mjs` 7/7 绿；`agent-b` 真实 run 全环绿
+（TIMEOUT→唤醒→HITL2→门→settled）；`agent-c` 复跑正确从仓内 dev home 预置凭据并通过 HITL1
+（随后被上游 DeepSeek stream 连续错误打断——外部原因，驱动如实报未收口）。
 
 ## 修复判据
 

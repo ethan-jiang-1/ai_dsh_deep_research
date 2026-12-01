@@ -12,6 +12,18 @@
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 
+/**
+ * 目标 home 的凭据文件是否需要从既有 dev home 重新预置（BUG-510 续）：
+ * 不存在，或存在但没有 `refs:` 段（DSH 在无凭据首次 boot 时会自己写一个空壳文件——
+ * 只按"文件存在"判断会让新实例永远拿不到 key，实测两轮 TIMEOUT 后才炸 no API key）。
+ * @param {string | null} text
+ * @returns {boolean}
+ */
+export function shouldProvisionCredentials(text) {
+  if (text === null) return true
+  return !/^refs:/m.test(text)
+}
+
 /** 实例名：小写字母开头，字母数字与连字符；同时是 home/state/workspace 的目录名。 */
 export const INSTANCE_RE = /^[a-z][a-z0-9-]{0,30}$/
 
@@ -92,14 +104,18 @@ export function parseWatchState(output) {
 /**
  * 新实例的凭据来源（BUG-510）：`runtime/instances/<name>/home` 是全新目录，没有
  * `.credentials.yaml`——不预置就会在第一次模型调用时炸 `no API key`，而且是在烧了 TUI
- * 与几轮盯场之后。凭据不是本工具的财产（永不自造），只从既有 dev home 复制：
- * 候选序 = `DSH_DEV_HOME` → `DSH_HOME` → 仓内 `runtime/harness-home`。
+ * 与几轮盯场之后。凭据不是本工具的财产（永不自造），只从**开发 home**复制：
+ * 候选序 = `DSH_DEV_HOME` → 仓内 `runtime/harness-home`。
+ *
+ * **绝不读 ambient `DSH_HOME`**：会话里的 DSH_HOME 常是日用平台 home（`~/.dsh`），
+ * 从那里拿 key 等于把开发外的凭据拉进隔离实例（实测 2026-12-01 抓到）。双 home 隔离
+ * 是仓级红线（AGENTS §硬红线 2），本函数只认开发 home。
  *
  * @param {{ env?: Record<string, string | undefined>, root: string, exists?: (path: string) => boolean }} input
  * @returns {string | null} 可复制的凭据文件路径；null = 没有可用来源（调用方应 exit 2，不硬跑）
  */
 export function credentialSourceOf({ env = {}, root, exists = existsSync }) {
-  for (const home of [env.DSH_DEV_HOME, env.DSH_HOME, join(root, 'runtime', 'harness-home')]) {
+  for (const home of [env.DSH_DEV_HOME, join(root, 'runtime', 'harness-home')]) {
     if (typeof home !== 'string' || home === '') continue
     const file = join(home, '.credentials.yaml')
     if (exists(file)) return file
