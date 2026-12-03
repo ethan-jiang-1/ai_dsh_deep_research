@@ -6,8 +6,8 @@
   "sessionFormat": 4,
   "mcp": false,
   "lastRewrite": {
-    "why": "_backlog/_archived/settled_issues/2026-12-03-exploratory-sbte-hardening-program.md",
-    "at": "2026-12-02T21:00:59.353Z"
+    "why": "_backlog/_archived/settled_issues/2026-12-03-12dim-health-remediation-and-anti-drift-discipline.md",
+    "at": "2026-12-03T04:55:57.455Z"
   },
   "roleFace": [
     "lead",
@@ -26,12 +26,12 @@
         "tools": "tool-schemas.expected.json"
       },
       "source": {
-        "codeAnchor": "2822334154e5a8d68fe48ccab27c003ef063bcbb",
+        "codeAnchor": "32c9f256f9d74128ddfd537d8d66b262b83333f6",
         "vendor": "b830ec950faba0a46dda564be3e2d854afed94f1",
-        "recordedAt": "2026-11-29T09:45:00Z",
+        "recordedAt": "2026-12-03T04:53:07Z",
         "recording": "live",
         "locale": "zh-CN",
-        "note": "2026-11-29 R1 re-record: Lead slimmed persona/skills/no-tool-web."
+        "note": "2026-12-03 re-record: aligned to manual.md offload (<8,500 chars) and 0.3.10 pack."
       }
     },
     {
@@ -45,12 +45,12 @@
       "renderExpected": "ui.expected.md",
       "workspaceFinal": true,
       "source": {
-        "codeAnchor": "2822334154e5a8d68fe48ccab27c003ef063bcbb",
+        "codeAnchor": "32c9f256f9d74128ddfd537d8d66b262b83333f6",
         "vendor": "b830ec950faba0a46dda564be3e2d854afed94f1",
-        "recordedAt": "2026-11-29T09:45:00Z",
+        "recordedAt": "2026-12-03T04:53:07Z",
         "recording": "live",
         "locale": "zh-CN",
-        "note": "2026-11-29 R1 re-record: Scout owns web_search/web_fetch gold renderExpected."
+        "note": "2026-12-03 re-record: aligned to manual.md offload (<8,500 chars) and 0.3.10 pack (Scout owns ui.expected.md)."
       }
     },
     {
@@ -62,12 +62,12 @@
         "tools": "analyst/tool-schemas.expected.json"
       },
       "source": {
-        "codeAnchor": "2822334154e5a8d68fe48ccab27c003ef063bcbb",
+        "codeAnchor": "32c9f256f9d74128ddfd537d8d66b262b83333f6",
         "vendor": "b830ec950faba0a46dda564be3e2d854afed94f1",
-        "recordedAt": "2026-11-14T06:58:41Z",
+        "recordedAt": "2026-12-03T04:53:07Z",
         "recording": "live",
         "locale": "zh-CN",
-        "note": "2026-11-14 re-record + runtime-context manual.md aligned to fresh pack mirror (BUG-080 hardening)."
+        "note": "2026-12-03 re-record: aligned to manual.md offload (<8,500 chars) and 0.3.10 pack."
       }
     },
     {
@@ -79,12 +79,12 @@
         "tools": "critic/tool-schemas.expected.json"
       },
       "source": {
-        "codeAnchor": "2822334154e5a8d68fe48ccab27c003ef063bcbb",
+        "codeAnchor": "32c9f256f9d74128ddfd537d8d66b262b83333f6",
         "vendor": "b830ec950faba0a46dda564be3e2d854afed94f1",
-        "recordedAt": "2026-11-29T09:57:00Z",
+        "recordedAt": "2026-12-03T04:53:07Z",
         "recording": "live",
         "locale": "zh-CN",
-        "note": "2026-11-29 R1 re-record: Critic persona de-biased (removed 宁可误报也不放过)."
+        "note": "2026-12-03 re-record: aligned to manual.md offload (<8,500 chars) and 0.3.10 pack."
       }
     },
     {

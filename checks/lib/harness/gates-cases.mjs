@@ -919,6 +919,13 @@ export const CASES = [
       if (roles.length < 3) throw new Error('presets/ 角色不足——注入前提失效');
       appendFileSync(join(dir, 'checks', 'lib', 'roles.mjs'), `\nexport const probeRoster = [${roles.map((r) => `'${r}'`).join(', ')}]\n`);
     } },
+  { id: 'role-list-sync-src-object-literal', gate: 'role-list-sync', mutate: (dir) => {
+      const roles = readdirSync(join(dir, 'packages', 'deep-research-pack', 'presets'))
+        .filter((f) => f.endsWith('.patch.yml')).map((f) => f.replace(/\.patch\.yml$/, '')).sort();
+      if (roles.length < 3) throw new Error('presets/ 角色不足——注入前提失效');
+      const entries = roles.map((r) => `  '${r}': '${r}',`).join('\n');
+      appendFileSync(join(dir, 'packages', 'deep-research-pack', 'src', 'session-title-fallback.ts'), `\nconst DUP_ROLES = {\n${entries}\n}\n`);
+    } },
   // preset-structure：删一个 config 字段行（order）——字段摊平收集会静默放行，逐字段检查必须红。
   // （该行在 preset patch 的 insert 正文内，同 clone 里 overlay-fresh 也会红——非目标报因不碍判。）
   { id: 'preset-structure-field-missing', gate: 'preset-structure', mutate: (dir) => {

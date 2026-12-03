@@ -96,6 +96,24 @@ function isConsoleOnlyStatement(stmt, sf) {
   return /^console\.(?:log|warn|error|info|debug)\(/.test(text)
 }
 
+function isTrivialSilentReturnOrJump(stmt, sf) {
+  if (ts.isContinueStatement(stmt) || ts.isBreakStatement(stmt)) return true
+  if (ts.isReturnStatement(stmt)) {
+    if (!stmt.expression) return true
+    return stmt.expression.getText(sf).trim() === 'undefined'
+  }
+  return false
+}
+
+function isSilentCatchStatements(stmts, sf) {
+  if (stmts.length === 0) return true
+  if (stmts.every((s) => isConsoleOnlyStatement(s, sf))) return true
+  if (stmts.length >= 1 && isTrivialSilentReturnOrJump(stmts[stmts.length - 1], sf)) {
+    return stmts.slice(0, -1).every((s) => isConsoleOnlyStatement(s, sf))
+  }
+  return false
+}
+
 function isTopLevelConst(node) {
   let cur = node.parent
   while (cur && !ts.isSourceFile(cur)) {
@@ -125,6 +143,7 @@ export function scanPrograms(programs, packRoot = PACK) {
     exhaustiveness: [],
     silentCatch: [],
     unabortedController: [],
+    homedirDshLeak: [],
   }
   const legacyCounts = new Map()
 
@@ -139,6 +158,8 @@ export function scanPrograms(programs, packRoot = PACK) {
         ? normalized.slice('virtual/'.length)
         : relative(packRoot, sf.fileName).replace(/\\/g, '/')
 
+      let hasHomedirCall = false
+      let hasDshPathLiteral = false
       const visit = (node) => {
         // 1. RunView.read / RunView.hasFile boundary
         if (ts.isCallExpression(node) && ts.isPropertyAccessExpression(node.expression)) {
@@ -238,13 +259,12 @@ export function scanPrograms(programs, packRoot = PACK) {
           }
         }
 
-        // 3. Silent or console-only catch / .catch(...)
+        // 3. Silent, console-only, or trivial-fallback catch / .catch(...)
         if (ts.isCatchClause(node)) {
           const stmts = node.block.statements
-          const emptyOrConsole = stmts.every((s) => isConsoleOnlyStatement(s, sf))
-          if (emptyOrConsole && !hasSilentWaiver(sf, node)) {
+          if (isSilentCatchStatements(stmts, sf) && !hasSilentWaiver(sf, node)) {
             const lc = sf.getLineAndCharacterOfPosition(node.getStart(sf))
-            issues.silentCatch.push(`${rel}:${lc.line + 1} 静默/仅 console 的 catch 块缺少 /* @silent-catch: <理由> */ 显式豁免或状态错误传递`)
+            issues.silentCatch.push(`${rel}:${lc.line + 1} 静默/仅 console/裸回退 undefined 的 catch 块缺少 /* @silent-catch: <理由> */ 显式豁免或状态错误传递`)
           }
         }
         if (ts.isCallExpression(node)
@@ -256,13 +276,15 @@ export function scanPrograms(programs, packRoot = PACK) {
           const body = cb.body
           let emptyOrConsole = false
           if (ts.isBlock(body)) {
-            emptyOrConsole = body.statements.length === 0 || body.statements.every((s) => isConsoleOnlyStatement(s, sf))
+            emptyOrConsole = isSilentCatchStatements(body.statements, sf)
           } else {
-            emptyOrConsole = /^console\.(?:log|warn|error|info|debug)\(/.test(body.getText(sf).trim())
+            const exprText = body.getText(sf).trim()
+            emptyOrConsole = exprText === 'undefined'
+              || /^console\.(?:log|warn|error|info|debug)\(/.test(exprText)
           }
           if (emptyOrConsole && !hasSilentWaiver(sf, cb) && !hasSilentWaiver(sf, node)) {
             const lc = sf.getLineAndCharacterOfPosition(node.getStart(sf))
-            issues.silentCatch.push(`${rel}:${lc.line + 1} 静默/仅 console 的 .catch() 缺少 /* @silent-catch: <理由> */ 显式豁免或状态错误传递`)
+            issues.silentCatch.push(`${rel}:${lc.line + 1} 静默/仅 console/裸回退 undefined 的 .catch() 缺少 /* @silent-catch: <理由> */ 显式豁免或状态错误传递`)
           }
         }
 
@@ -289,9 +311,23 @@ export function scanPrograms(programs, packRoot = PACK) {
           }
         }
 
+        // 5. Collect AST evidence for homedir() + '.dsh' paths (ignores comments, covers join/template forms)
+        if (ts.isCallExpression(node) && ts.isIdentifier(node.expression) && node.expression.text === 'homedir') {
+          hasHomedirCall = true
+        }
+        if ((ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node)
+          || ts.isTemplateHead(node) || ts.isTemplateMiddle(node) || ts.isTemplateTail(node))
+          && /(?:^|\/)\.dsh(?:\/|$)/.test(node.text)) {
+          hasDshPathLiteral = true
+        }
+
         ts.forEachChild(node, visit)
       }
       visit(sf)
+      // 5. homedir() + '.dsh' 禁止在 src/startup/settings.ts 之外出现（防止绕过 DSH_HOME / dshHomePath 跨 home 泄漏）
+      if (rel !== 'src/startup/settings.ts' && hasHomedirCall && hasDshPathLiteral) {
+        issues.homedirDshLeak.push(`${rel}: 禁止在 src/startup/settings.ts 外拼 homedir() + '.dsh'——必须经 Host dshHomePath 或 resolveDshHome()`)
+      }
     }
   }
 
@@ -345,7 +381,7 @@ function scanVirtualSource(relPath, code) {
     fileExists: (f) => sources.has(f) || baseHost.fileExists(f),
     readFile: (f) => sources.get(f) ?? baseHost.readFile(f),
     getSourceFile: (f, lv, onErr, create) => sources.has(f)
-      ? ts.createSourceFile(f, sources.get(f), lv)
+      ? ts.createSourceFile(f, sources.get(f) ?? '', lv)
       : baseHost.getSourceFile(f, lv, onErr, create),
   }
   const program = ts.createProgram([fileName], opts, host)
@@ -360,6 +396,7 @@ test('semantic-guardrails：packages/deep-research-pack/src 领域语义门禁�
     ...result.issues.exhaustiveness,
     ...result.issues.silentCatch,
     ...result.issues.unabortedController,
+    ...result.issues.homedirDshLeak,
   ]
   assert.equal(all.length, 0, `领域语义守卫发现 ${all.length} 处违约：\n${all.join('\n')}`)
 })
@@ -375,15 +412,29 @@ test('semantic-guardrails 反证：四类变异注入必须各自转红（虚拟
   const v2b = scanVirtualSource('src/client/mutated.ts', 'function g(s: ArtifactState) { return s === "empty" ? 1 : s === "unreadable" ? 2 : s === "ok" ? 3 : null }')
   assert.equal(v2b.issues.exhaustiveness.length, 1, '三元链折平 absent+invalid 必须红')
 
-  // 3. 未标注的空 catch / 仅 console.error catch
+  // 3. 未标注的空 catch / 仅 console.error / 裸回退 undefined/continue catch 及 .catch(() => undefined)
   const v3 = scanVirtualSource('src/client/mutated.ts', 'function h() { try { return 1 } catch (e) { console.error(e) } }')
+  const v3b = scanVirtualSource('src/client/mutated.ts', 'function h() { try { return 1 } catch { return undefined } }')
+  const v3c = scanVirtualSource('src/client/mutated.ts', 'function h() { for (const x of [1]) { try { return x } catch { continue } } }')
+  const v3d = scanVirtualSource('src/client/mutated.ts', 'function h(p: Promise<void>) { return p.catch(() => { return undefined }) }')
   assert.equal(v3.issues.silentCatch.length, 1, '未带 @silent-catch 理由的 console-only catch 必须红')
+  assert.equal(v3b.issues.silentCatch.length, 1, '未带 @silent-catch 理由的 catch { return undefined } 必须红')
+  assert.equal(v3c.issues.silentCatch.length, 1, '未带 @silent-catch 理由的 catch { continue } 必须红')
+  assert.equal(v3d.issues.silentCatch.length, 1, '未带 @silent-catch 理由的 .catch(() => { return undefined }) 必须红')
 
   // 4. 裸 new AbortController().signal 与未 abort controller
   const v4a = scanVirtualSource('src/client/mutated.ts', 'function k() { return new AbortController().signal }')
   const v4b = scanVirtualSource('src/client/mutated.ts', 'function k() { const c = new AbortController(); return c.signal }')
   assert.equal(v4a.issues.unabortedController.length, 1, '函数内裸 AbortController().signal 必须红')
   assert.equal(v4b.issues.unabortedController.length, 1, '函数内未调用 .abort() 的 controller 必须红')
+
+  // 5. 非 startup/settings.ts 拼 homedir() + '.dsh' / `${homedir()}/.dsh` 必须红（且注释提到不误伤）
+  const v5a = scanVirtualSource('src/session-log-fallback.ts', 'import { homedir } from "node:os"; import { join } from "node:path"; export const p = () => join(homedir(), ".dsh", "sessions")')
+  const v5b = scanVirtualSource('src/session-log-fallback.ts', 'import { homedir } from "node:os"; export const p = () => `${homedir()}/.dsh/sessions`')
+  const v5ok = scanVirtualSource('src/session-log-fallback.ts', 'import { homedir } from "node:os"; // never join(homedir(), ".dsh")\nexport const p = () => homedir()')
+  assert.equal(v5a.issues.homedirDshLeak.length, 1, '非 startup/settings.ts 拼 join(homedir(), ".dsh") 必须红')
+  assert.equal(v5b.issues.homedirDshLeak.length, 1, '非 startup/settings.ts 拼模板串 `${homedir()}/.dsh` 必须红')
+  assert.equal(v5ok.issues.homedirDshLeak.length, 0, '仅注释提及 .dsh 不得误伤')
 })
 
 test('semantic-guardrails 负例：readArtifact/deriveSteps/deriveBusinessBrief 非法组合编译期即红', () => {

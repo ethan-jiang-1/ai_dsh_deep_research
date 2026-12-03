@@ -22,7 +22,7 @@
 | `client-half` | `checks/verify/gates/b-pack.mjs` | pack 的 client 半声明闭环——release.entry-hardening 件⑤a | `client-half-no-export`、`client-half-no-decl` |
 | `row-deps` | `checks/verify/gates/b-pack.mjs` | preset 与 bundle 行引用的 @deepseek-ai/* 包必须在 peerDependencies | `row-deps-peer-missing` |
 | `pack-contract-sync` | `checks/verify/gates/b-pack.mjs` | pack 的 tracked yml/md 零 runs/ 旧契约路径——persona | `pack-contract-sync-runs-path` |
-| `role-list-sync` | `checks/verify/gates/b-pack.mjs` | 角色清单单一事实源 = 盘上 presets/；代码里出现角色清单字面量 → 红 | `role-list-sync-roster-literal` |
+| `role-list-sync` | `checks/verify/gates/b-pack.mjs` | 角色清单单一事实源 = 盘上 presets/；代码里出现角色清单字面量 → 红 | `role-list-sync-roster-literal`、`role-list-sync-src-object-literal` |
 | `client-keys` | `checks/verify/gates/b-pack.mjs` | 观察面 client 的 keyed 字面量单一正本——company 坑 1： | `client-keys-nested-client-key-literal`、`client-keys-nested-spaced-client-key`、`client-keys-symlink-module-key-literal` |
 | `client-effect-wrap` | `checks/verify/gates/b-pack.mjs` | 驾驶舱 slot/页签/活标题注册全量包 scoped.effect—— | `client-effect-wrap-bare-register` |
 | `pack-lint` | `checks/verify/gates/b-pack-lint.mjs` | oxlint correctness + react-hooks + no-shadow + eqeqeq + unused-disable 严格报错，覆 pack src + checks + tools + tes… | `pack-lint-missing-config` |
@@ -52,7 +52,7 @@
 | `content-shape` | `checks/verify/gates/e-workspace.mjs` | D40：研究内容在包内，不在工作区 | `content-shape-seed-return`、`content-shape-manual-over-budget` |
 | `dev-runtime-clean` | `checks/verify/gates/e-workspace.mjs` | tools/ 只住源码驱动；运行态必须住 runtime/ 或研究工作区 | `dev-runtime-clean-stray` |
 | `overlay-fresh` | `checks/verify/gates/e-workspace.mjs` | 源码域 overlay 是**生成物**——由 tools/record/render-overlay.mjs 从 pack | `overlay-fresh-stale-byte` |
-| `release-version` | `checks/verify/gates/e-workspace.mjs` | 发布版本单一源：root 镜像 pack；tag 一致性由 release-check 在发布前查 | `release-version-drift` |
+| `release-version` | `checks/verify/gates/e-workspace.mjs` | 发布版本单一源：root 镜像 pack；git tag 已指历史 commit 即红；export-dist 同源前置拦 | `release-version-drift` |
 | `dist-manual-version` | `checks/verify/gates/e-workspace.mjs` | dist 导出合同：_dist/安装手册.md 表头版本/tarball 与正文一致性，原 dist-manual-fresh 已并入 | `dist-manual-version-drift`、`dist-manual-fresh-body` |
 | `dist-tarball` | `checks/verify/gates/e-workspace.mjs` | 发布制品与 tracked 手册/源包同源及构建指纹新鲜度，原 dist-freshness 已并入；tarball gitignored，缺席时明确 note | NO_CASE：断言对象 = gitignored _dist 制品与 build-manifest（含原 dist-freshness 合并校验）；gates.e2e 副本… |
 | `secrets-untracked` | `checks/verify/gates/f-repo.mjs` | tracked 清单零敏感/残留物 + 禁建 .claude/ / CLAUDE.md；gitignore 不作用于已跟踪文件 | `secrets-untracked-claude-leak`、`secrets-untracked-log-leak`、`secrets-untracked-tmp-dir-leak`、`secrets-untracked-underscore-tmp-leak` 等 |

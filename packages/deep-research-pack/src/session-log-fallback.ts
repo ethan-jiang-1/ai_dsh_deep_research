@@ -2,11 +2,11 @@
 // 只在标准 inspect 抛错时按只读路径解码持久化 .jsonl / 多帧 .jsonl.zstd，供 coldSnapshot 回填投影缓存。
 
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
-import { homedir } from 'node:os'
 import { join } from 'node:path'
 import { zstdDecompressSync } from 'node:zlib'
 import {
   deriveFallbackSessionTitle,
+  type DeriveFallbackTitleOptions,
   type SessionEventLike,
   type SessionHeaderLike,
 } from './session-title-fallback.ts'
@@ -95,12 +95,23 @@ function bufMagicMismatch(buffer: Buffer, offset: number): boolean {
   return buffer.readUInt32LE(offset) !== ZSTD_MAGIC
 }
 
-function findSessionLogFile(sessionsRoot: string, sessionId: string): { path: string; zstd: boolean } | undefined {
+export interface SessionFallbackOptions {
+  readonly dshHome?: string
+  readonly sessionsRoot?: string
+  readonly onWarn?: (message: string, detail?: unknown) => void
+}
+
+function findSessionLogFile(
+  sessionsRoot: string,
+  sessionId: string,
+  onWarn?: (message: string, detail?: unknown) => void,
+): { path: string; zstd: boolean } | undefined {
   if (!existsSync(sessionsRoot)) return undefined
   let workspaceDirs: string[]
   try {
     workspaceDirs = readdirSync(sessionsRoot)
-  } catch {
+  } catch (error) {
+    onWarn?.('BUG-514 session fallback failed to read sessions directory', { sessionsRoot, error: String(error) })
     return undefined
   }
 
@@ -117,24 +128,49 @@ function findSessionLogFile(sessionsRoot: string, sessionId: string): { path: st
   return undefined
 }
 
+function resolveSessionsRoot(options?: string | SessionFallbackOptions): string | undefined {
+  if (typeof options === 'string') {
+    const trimmed = options.trim()
+    return trimmed === '' ? undefined : join(trimmed, 'sessions')
+  }
+  if (options?.sessionsRoot !== undefined && options.sessionsRoot.trim() !== '') {
+    return options.sessionsRoot.trim()
+  }
+  if (options?.dshHome !== undefined && options.dshHome.trim() !== '') {
+    return join(options.dshHome.trim(), 'sessions')
+  }
+  const envHome = process.env.DSH_HOME?.trim()
+  return envHome === undefined || envHome === '' ? undefined : join(envHome, 'sessions')
+}
+
 /**
- * 在 `$DSH_HOME/sessions/<workspace>/<sessionId>/` 下按只读方式读取未通过严格 v4 校验的冷日志事件。
- * 用于 `sessionController.inspect` 报 `SESSION_QUERY_CORRUPT_SESSION` 等失败时挽回投影与标题。
+ * 在显式 `sessionsRoot` 或 `$DSH_HOME/sessions/` 下按只读方式读取未通过严格 v4 校验的冷日志事件。
+ * 禁止在未解析到运行期 home 时回落 `~/.dsh`，防止跨 home 泄漏。
  */
-export function readRawSessionFallback(sessionId: string, dshHomeOverride?: string): RawSessionFallback | undefined {
-  const baseHome = dshHomeOverride?.trim() || process.env.DSH_HOME?.trim() || join(homedir(), '.dsh')
-  const found = findSessionLogFile(join(baseHome, 'sessions'), sessionId)
+export function readRawSessionFallback(
+  sessionId: string,
+  options?: string | SessionFallbackOptions,
+): RawSessionFallback | undefined {
+  const onWarn = typeof options === 'object' ? options.onWarn : undefined
+  const sessionsRoot = resolveSessionsRoot(options)
+  if (sessionsRoot === undefined) {
+    onWarn?.('BUG-514 session fallback skipped: active DSH sessions root unavailable', { sessionId })
+    return undefined
+  }
+  const found = findSessionLogFile(sessionsRoot, sessionId, onWarn)
   if (found === undefined) return undefined
 
   let rawText: string
   try {
     const rawBuffer = readFileSync(found.path)
     rawText = found.zstd ? decodeMultiFrameZstd(rawBuffer) : rawBuffer.toString('utf8')
-  } catch {
+  } catch (error) {
+    onWarn?.('BUG-514 session fallback failed to read/decode raw log', { path: found.path, error: String(error) })
     return undefined
   }
 
   let inheritedEventCount = 0
+  let malformedLines = 0
   const events: SessionEventLike[] = []
   for (const line of rawText.split('\n')) {
     const trimmed = line.trim()
@@ -143,6 +179,8 @@ export function readRawSessionFallback(sessionId: string, dshHomeOverride?: stri
     try {
       parsed = JSON.parse(trimmed)
     } catch {
+      /* @silent-catch: skip truncated trailing JSONL line and surface aggregate count below */
+      malformedLines += 1
       continue
     }
     if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) continue
@@ -157,6 +195,9 @@ export function readRawSessionFallback(sessionId: string, dshHomeOverride?: stri
       events.push(rec as unknown as SessionEventLike)
     }
   }
+  if (malformedLines > 0) {
+    onWarn?.('BUG-514 session fallback skipped malformed JSONL lines', { path: found.path, malformedLines })
+  }
 
   return { inheritedEventCount, events }
 }
@@ -169,6 +210,7 @@ export function buildProjectionSafeEvents(
   header: SessionHeaderLike,
   events: readonly SessionEventLike[],
   appendFallbackTitle: boolean,
+  titleOptions?: DeriveFallbackTitleOptions,
 ): readonly SessionEventLike[] {
   const safe: Array<{ readonly type: string; readonly seq: number; readonly time: number; readonly data?: unknown }> = []
   const push = (type: string, time: number, data?: unknown): void => {
@@ -210,7 +252,7 @@ export function buildProjectionSafeEvents(
   }
   if (appendFallbackTitle && !hasTitle) {
     push('session/title', lastPromptTime, {
-      title: deriveFallbackSessionTitle(header, events),
+      title: deriveFallbackSessionTitle(header, events, titleOptions),
       source: { kind: 'fallback' },
     })
   }

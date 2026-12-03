@@ -14,10 +14,17 @@ import {
   BASELINE_PATH, INCLUDE_ROOTS, PLANE_EXEMPT, collectCheckJsDiagnostics, judgeRatchet, loadBaseline, nextBaseline, parseTsDiagnostics,
 } from '../../../checks/lib/test-infra/checkjs-ratchet.mjs'
 
+/** @type {ReturnType<typeof collectCheckJsDiagnostics> | null} */
+let cachedReport = null
+function defaultReport() {
+  if (cachedReport === null) cachedReport = collectCheckJsDiagnostics()
+  return cachedReport
+}
+
 test('tests-typecheck：测试件棘轮在基线内（只降不升；新文件零诊断）', () => {
   assert.ok(existsSync(BASELINE_PATH), '基线件缺席：checks/checkjs-baseline.json')
   const baseline = loadBaseline()
-  const { counts, fileCount, samples } = collectCheckJsDiagnostics()
+  const { counts, fileCount, samples } = defaultReport()
   assert.ok(fileCount >= 200, `防空语料：tsconfig.tests.json 只匹配到 ${fileCount} 个文件`)
   const verdict = judgeRatchet(counts, baseline)
   const lines = [
@@ -93,7 +100,7 @@ test('tests-typecheck：tsc 文本解析只认 include 根（闭包拉进来的 
 })
 
 test('tests-typecheck：防空语料——include 根下的文件数足够（收窄范围即红）', () => {
-  const { counts, fileCount } = collectCheckJsDiagnostics()
+  const { counts, fileCount } = defaultReport()
   assert.ok(INCLUDE_ROOTS.length >= 8, 'include 根少于 8 个——范围被收窄')
   assert.ok(counts.size >= 50, `有诊断的文件数骤降到 ${counts.size}——解析或路径口径坏了`)
   assert.ok(fileCount >= 200, `入面文件数骤降到 ${fileCount}——tsconfig include 被收窄`)
@@ -107,8 +114,8 @@ test('tests-typecheck：结构性平面豁免不许腐烂（登记件必须存�
   const missing = [...PLANE_EXEMPT.keys()].filter((rel) => !existsSync(joinPath(root, rel)))
   assert.deepEqual(missing, [], `PLANE_EXEMPT 点名了不存在的件（删件须同 diff 删登记）：\n${missing.join('\n')}`)
 
-  // 免检不许空转：登记件被 inScope 过滤掉了，用 applyScope:false 取原始集合复核它确实仍有诊断。
-  const { counts: raw } = collectCheckJsDiagnostics(undefined, { applyScope: false })
+  // 免检不许空转：登记件被 inScope 过滤掉了，直接从单次编译产物取 rawCounts 复核它确实仍有诊断。
+  const { rawCounts: raw } = defaultReport()
   const clean = [...PLANE_EXEMPT.keys()].filter((rel) => !raw.has(rel))
   assert.deepEqual(
     clean, [],

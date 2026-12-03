@@ -95,7 +95,7 @@
 
 `content/manual.md` 的下放触发（10,000 字符）与硬顶（12,288 字符）正本住 `checks/lib/repo/content-budget.mjs`，分别由 `tests/pack/contract/content-disclosure.spec.mjs` 与 `content-shape` 门禁把守；硬顶只防失控，不是可挪用的余量。
 
-状态头/读序/恢复细则住 `content/generic/state-and-recovery.md`；下放记录、证据与重录窗口边界见 [content-organization-t0 Note](../../notes/implemented/architecture/2026-11-11-content-organization-t0.md)。下一刀候选 = 证据文件契约或目录约定，trigger = T0 触及 10,000 字符或新增跨角色规则装不下。
+状态头/读序/恢复细则住 `content/generic/state-and-recovery.md`，证据分级与研究视角细则住 `content/generic/evidence-and-lenses.md`；下放记录、证据与重录窗口边界见 [content-organization-t0 Note](../../notes/implemented/architecture/2026-11-11-content-organization-t0.md)。下一刀候选 = 目录约定，trigger = T0 触及 10,000 字符或新增跨角色规则装不下。
 
 ## 8.5 权限面（D64）
 

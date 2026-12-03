@@ -95,9 +95,8 @@ present；Team 板是执行镜像，恢复时按 plan 的 W 节点（N/旧 flat 
 ## 来源证明（C-lite）
 
 - provenance 可选；**hash 的 owner 是 ops/Lead，不是 analyst**：派发不得要求它用
-  `python3 hashlib`；hash 由 ops/Lead 后补。缺 hash 是 UNATTESTED，不是伪造。
-- `file://` 无 provenance = MAJOR；`path` 相对、`sha256` 匹配。细节 =
-  `{{research_pack_root}}/content/generic/state-and-recovery.md`。
+  `python3 hashlib`；hash 由 ops/Lead 后补。缺 hash 是 UNATTESTED，不是伪造；`file://` 无
+  provenance = MAJOR（细则 = `{{research_pack_root}}/content/generic/state-and-recovery.md`）。
 
 ## 事实的 owner（一处事实一个家）
 
@@ -115,55 +114,13 @@ present；Team 板是执行镜像，恢复时按 plan 的 W 节点（N/旧 flat 
 
 ## 研究视角（lens）
 
-lens = 本次研究从哪个**证据面**挖（不是角色/persona、不是报告骨架）。出厂目录 =
-`{{research_pack_root}}/content/lenses/<id>.md`（按需 read，不预载全文）；题型默认集与索引 =
-lead 的 `question-patterns` skill。
-
-- **选择**：HITL1 按题型给默认集（默认 2、上限 4；P1 可单 `official`）；完整集合写
-  `question.md` §研究方法 `- 本次视角:` 与 `topics.md` 每个 topic 的 `lenses:`；计划确认卡默认不写，
-  偏离才写一个短标记。per-topic 子集、cells = Σ(topic × lens) ≤12。
-- **执行**：同一 topic 有 ≥2 lens 时，至少一个 lens 在独立 activation 跑（subagent/workflow）；
-  同 activation 顺序跑须在 plan/journal 记理由。
-- **证据**：evidence 卡 `lens: <id>` 单值（一卡一面；多面拆卡）。
-- **覆盖**：review.md 终局块填 `topic × lens` 表；每格 = 卡数+质量，或 `gap：原因/渠道`，或
-  `n/a：理由`。静默空格（无卡也无记录）= MAJOR + readiness FAIL；每个 lens 的盲区要有
-  「配对 / 本题不 material / 显式接受单镜风险」之一。
-- **报告**：报告骨架归研究方法预设；lens 只影响所属章节的证据呈现。final §目前不能判断写
-  一行「视角覆盖：… / 空视角：…」。
+lens = 本次研究的证据面（出厂目录 `{{research_pack_root}}/content/lenses/<id>.md`；默认集 = `question-patterns`）。HITL1 写 `question.md`/`topics.md`（cells ≤12）；同一 topic ≥2 lens 至少一个走独立 activation；evidence 卡 `lens:` 单值；review.md 终局填 `topic × lens` 表（无静默空格）；final §目前不能判断写视角覆盖。细则 = `{{research_pack_root}}/content/generic/evidence-and-lenses.md`（按需 read，不预载）。
 
 ## 证据文件契约（evidence/ 下的硬格式）
 
-frontmatter 必须有（八字段）：`source_url`（真实抓取过的 URL）/ `retrieved_at` / `quality`
-（A–D）/ `found_by` / `supports` / `source_tier`（信源分级，见下表）/ `publisher`（注册域）/
-`lens`（本卡所属证据面 id，单个；一卡一面，多面拆卡）。
-正文"原文摘录"与"解读"两节分开。以上即最小契约，**所有角色按此判**；analyst 会话内另有
-全文模板（`evidence-extraction` skill；按角色硬隔离，其他角色加载不到，判据以本手册为准）。**没有 frontmatter 的文件不算证据**（critic 按此判）。
-**口径最小契约**（与 frontmatter 同级）：数字/规格类摘录须带测量条件口径（版本/配置/
-时间/原文限定语至少两项；口径不明写"口径不明"）——所有角色按此判。
-**日期最小契约**（与 frontmatter 同级）：任何"当前 / 截至 / 查询时间"类日期（含 `retrieved_at`、
-review 审查时间、口径截至）以 **time-context 读数**为准（每步注入 ISO 时间 + 时区 + 耗时）；
-无读数时按序取①web 响应与被抓页面日期②用户消息与本 run 已落笔日期；都缺或冲突 → 写
-「日期不确定（依据：…）」，不静默编造。**计划日期不得写成已发生日期**。所有角色按此判。
-**摘录最小契约**（与 frontmatter 同级）：引文行**只放原文**——卡片自己的标注（标签/URL/
-`（同上…）`/`旁证｜…`）不进 `>` 行，写在引文块外或解读节；**多段摘录逐段逐字**，段间省略标
-`[…]`，不拼接不连续句；**表格按单元格摘录**，不整行/跨行合并；`source_url` 必须由 `web_fetch` 成功取回，搜索结果里出现过不算。所有角色按此判。
-
-机械边界：evidence-audit 检查 `source_url` 是否成功抓取，并对原文摘录节中的 `>` 文本与 web-only 语料作覆盖率核验；它不判注释是否混入引文，也不验证段落或表格单元格的拆分结构。`retrieved_at` 只检查字段在场，不校准日期。以上内容与结构要求仍须由 critic 按契约审阅；机械命中不是完整合规证明。
-
-**信源分级表（source_tier 唯一正本；scout 的质量分级与 quality 字段共用 A–D，tier 描述
-信源身份、quality 描述内容质量，两者独立）**：
-
-| tier | 判据 | 例 |
-|---|---|---|
-| `primary` | 一手：官方文档/论文/财报/标准文档/原始数据 | 官网 spec、arXiv 论文 |
-| `secondary` | 权威二手：主流媒体/权威机构/知名智库 | 路透、IEEE Spectrum |
-| `tertiary` | 行业博客/技术社区/厂商技术文章 | 个人技术博客、Stack Overflow |
-| `weak` | 论坛/自媒体/内容农场/聚合转载站 | Reddit、营销号 |
-
-**交叉验证纪律**：进 `final/` 的关键结论（支撑 must-answer 的）须 **≥2 个独立信源**——
-独立性 = **不同注册域，且非同一通稿/转载链**（判定归 critic：同源两票不算两票）。单源
-结论不硬禁（快速事实核查型 run 可能天然单源），但必须显式标注`单源——待破`并在 review.md
-说明风险——**显性化而不是静默**。
+- frontmatter 必填八字段：`source_url`（必须由 `web_fetch` 成功取回）/ `retrieved_at` / `quality`（A–D）/ `found_by` / `supports` / `source_tier`（`primary|secondary|tertiary|weak`）/ `publisher`（注册域）/ `lens`（单值）。正文「原文摘录」「解读」分节；**没有 frontmatter 的文件不算证据**（critic 按此判）。
+- 口径/日期/摘录：**数字带 ≥2 项测量条件**（不明写口径不明）；日期以 **time-context 读数**为准（缺写「日期不确定」，**计划日期不得写成已发生日期**）；`>` 行只放原文，卡片标注写块外，多段隔 `[…]`，表格按单元格。
+- 关键结论须 **≥2 独立信源**（不同注册域且非转载链；单源标`单源——待破`）。信源分级表、机械边界与细则 = `{{research_pack_root}}/content/generic/evidence-and-lenses.md`。
 
 ## 交付物三态
 

@@ -71,19 +71,21 @@ export function collectCheckJsDiagnostics(configPath = resolve(ROOT, 'tsconfig.t
   }
   const program = ts.createProgram(parsed.fileNames, parsed.options);
   const counts = new Map();
+  const rawCounts = new Map();
   const samples = [];
   for (const d of ts.getPreEmitDiagnostics(program)) {
     if (d.file === undefined || d.start === undefined) continue;
     const rel = relative(ROOT, d.file.fileName).replace(/\\/g, '/');
+    if (!INCLUDE_ROOTS.some((root) => rel === root || rel.startsWith(`${root}/`))) continue;
+    rawCounts.set(rel, (rawCounts.get(rel) ?? 0) + 1);
     if (applyScope && !inScope(rel)) continue;
-    if (!applyScope && !INCLUDE_ROOTS.some((root) => rel === root || rel.startsWith(`${root}/`))) continue;
     counts.set(rel, (counts.get(rel) ?? 0) + 1);
     if (samples.length < 12) {
       const lc = d.file.getLineAndCharacterOfPosition(d.start);
       samples.push(`${rel}:${lc.line + 1}:${lc.character + 1} TS${d.code} ${ts.flattenDiagnosticMessageText(d.messageText, ' ').slice(0, 120)}`);
     }
   }
-  return { counts, samples, fileCount: parsed.fileNames.length };
+  return { counts, rawCounts, samples, fileCount: parsed.fileNames.length };
 }
 
 export function loadBaseline(path = BASELINE_PATH) {

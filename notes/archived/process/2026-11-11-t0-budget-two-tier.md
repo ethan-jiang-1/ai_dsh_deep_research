@@ -1,6 +1,7 @@
 # Agent Note: T0 常驻面预算：触发 10,000 / 硬顶 12,288 双档单源
 
 Status: implemented
+Archived: 2026-12-03
 
 ## Problem
 

@@ -1,6 +1,7 @@
 # Agent Note: 绿说真话：数据面显式、遮罩可见性、诊断下一步
 
 Status: implemented
+Archived: 2026-12-03
 
 ## Problem
 

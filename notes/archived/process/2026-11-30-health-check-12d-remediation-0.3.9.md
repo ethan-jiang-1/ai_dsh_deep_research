@@ -1,6 +1,7 @@
 # Agent Note: 十二维健康体检全绿收口与发布锚加固（0.3.9）
 
 Status: implemented
+Archived: 2026-12-03
 
 ## Problem
 

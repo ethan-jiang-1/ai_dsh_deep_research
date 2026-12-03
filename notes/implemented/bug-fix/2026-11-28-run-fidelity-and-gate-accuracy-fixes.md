@@ -47,7 +47,7 @@ Status: implemented
 
 ## Related
 
-相关前序决定：[handoff-readiness-all-green](../process/2026-11-28-handoff-readiness-all-green.md) · [cockpit-ux-v2-and-dsh-showcase](../feature/2026-11-28-cockpit-ux-v2-and-dsh-showcase.md)。
+相关前序决定：[shipped-surface](../../../checks/lib/repo/shipped-surface.mjs) · [cockpit-ux-v2-and-dsh-showcase](../feature/2026-11-28-cockpit-ux-v2-and-dsh-showcase.md)。
 
 ## Consequences
 

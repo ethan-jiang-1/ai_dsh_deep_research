@@ -35,12 +35,13 @@ test('BUG-514 deriveFallbackSessionTitle：按 user → inbox → assistant → 
     '已完成初步梳理',
   )
 
-  // 纯空回合 / 图片回合 / 无文本：按 preset + cwd 兜底，绝不返回空或「未命名」
+  // 纯空回合 / 图片回合 / 无文本：按 presetLabels 或 preset id + cwd 兜底，绝不返回空或「未命名」
   const noText = deriveFallbackSessionTitle(header, [
     { type: 'user/message', seq: 1, data: { content: [{ type: 'image', mediaId: 'img-1' }] } },
     { type: 'turn/start', seq: 2 },
-  ])
-  assert.equal(noText, '研究主编 · research-workspace')
+  ], { presetLabels: { lead: 'Deep Research Lead' } })
+  assert.equal(noText, 'Deep Research Lead · research-workspace')
+  assert.equal(deriveFallbackSessionTitle(header, []), 'lead · research-workspace')
   assert.notEqual(noText, '未命名')
   assert.notEqual(noText, '')
 

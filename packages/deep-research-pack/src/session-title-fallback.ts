@@ -46,16 +46,12 @@ export interface ColdSessionSummary {
   }
 }
 
-const PRESET_FALLBACK_LABELS: Readonly<Record<string, string>> = {
-  lead: '研究主编',
-  scout: '研究侦察',
-  analyst: '研究分析',
-  critic: '研究审校',
-  'method-editor': '方法编辑',
-}
-
 const DEFAULT_PRESET_LABEL = '研究会话'
 const MAX_FALLBACK_TITLE_CHARS = 40
+
+export interface DeriveFallbackTitleOptions {
+  readonly presetLabels?: Readonly<Record<string, string>>
+}
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null
@@ -124,8 +120,10 @@ function pathBasename(rawPath: string | undefined): string {
   return parts[parts.length - 1] ?? ''
 }
 
-function buildPresetTitle(header: SessionHeaderLike): string {
-  const presetLabel = (header.agentPreset && PRESET_FALLBACK_LABELS[header.agentPreset]) || DEFAULT_PRESET_LABEL
+function buildPresetTitle(header: SessionHeaderLike, options?: DeriveFallbackTitleOptions): string {
+  const presetId = typeof header.agentPreset === 'string' ? header.agentPreset.trim() : ''
+  const presetLabel = (presetId !== '' && options?.presetLabels?.[presetId])
+    || (presetId !== '' ? presetId : DEFAULT_PRESET_LABEL)
   const workspaceName = pathBasename(header.cwd)
   return workspaceName.length > 0 ? `${presetLabel} · ${workspaceName}` : presetLabel
 }
@@ -144,6 +142,7 @@ function isUsableTitle(candidate: string | undefined): candidate is string {
 export function deriveFallbackSessionTitle(
   header: SessionHeaderLike,
   events: readonly SessionEventLike[],
+  options?: DeriveFallbackTitleOptions,
 ): string {
   let firstInbox: string | undefined
   let firstAssistant: string | undefined
@@ -163,7 +162,7 @@ export function deriveFallbackSessionTitle(
 
   if (isUsableTitle(firstInbox)) return truncateTitle(firstInbox)
   if (isUsableTitle(firstAssistant)) return truncateTitle(firstAssistant)
-  return buildPresetTitle(header)
+  return buildPresetTitle(header, options)
 }
 
 /**

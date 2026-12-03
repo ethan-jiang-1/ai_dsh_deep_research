@@ -136,14 +136,14 @@ test('BUG-514 host-session-titles ②：活会话 turn/end 缺标题时兜底命
     const fiber = rawCtx.plugin({ inject: [...inject], apply })
     await fiber.await()
 
-    // 1. 无标题 top-level 会话 turn/end → 兜底命名
+    // 1. 无标题 top-level 会话 turn/end → 从盘上 presets/ 读取名册标签兜底命名
     const noTitleSession = {
       id: 's-no-title',
       header: { id: 's-no-title', createdAt: 1, cwd: '/tmp/research-workspace', agentPreset: 'scout' },
       snapshotEvents: () => [{ type: 'user/message', data: { content: [{ type: 'image', mediaId: 'm1' }] } }, { type: 'turn/start' }],
     }
     rawCtx.emit('session/event', noTitleSession, { type: 'turn/end', seq: 3 })
-    assert.deepEqual(liveRenames, [{ id: 's-no-title', title: '研究侦察 · research-workspace' }])
+    assert.deepEqual(liveRenames, [{ id: 's-no-title', title: 'Deep Research Scout · research-workspace' }])
 
     // 2. 已有标题会话 → 不重命名
     rawCtx.emit('session/event', {
@@ -220,5 +220,90 @@ test('BUG-514 host-session-titles ③：sessionController.inspect 报历史 v4 �
     if (prevHome === undefined) delete process.env.DSH_HOME
     else process.env.DSH_HOME = prevHome
     rmSync(fakeHome, { recursive: true, force: true })
+  }
+})
+
+test('BUG-514 host-session-titles ④：优先使用 Host dshHomePath，缺 home 时绝不回落 ~/.dsh 并报 warn；service 重装重启对账', async () => {
+  const { readRawSessionFallback } = await import('../../../packages/deep-research-pack/src/session-log-fallback.ts')
+  const prevHome = process.env.DSH_HOME
+  delete process.env.DSH_HOME
+  const warnings = []
+  assert.equal(readRawSessionFallback('missing-session', { onWarn: (msg, detail) => warnings.push({ msg, detail }) }), undefined)
+  assert.equal(warnings.length, 1)
+  assert.match(warnings[0].msg, /sessions root unavailable/)
+
+  const customHome = mkdtempSync(join(tmpdir(), 'bug514-dsh-home-path-'))
+  const ctx = new Context()
+  try {
+    const sessDir = join(customHome, 'sessions', '--tmp-ws--', 's-custom-home')
+    mkdirSync(sessDir, { recursive: true })
+    const header = { id: 's-custom-home', formatVersion: 4, createdAt: 5000, cwd: '/tmp/ws', agentPreset: 'lead' }
+    writeFileSync(join(sessDir, 'session.v4.jsonl'), [
+      JSON.stringify({ type: 'session', version: 4, id: header.id, createdAt: 5000, cwd: header.cwd }),
+      JSON.stringify({ type: 'session/title', seq: 0, time: 5001, data: { title: 'dshHomePath 隔离恢复' } }),
+      '{bad-json-line',
+      JSON.stringify({ type: 'turn/start', seq: 1, time: 5002 }),
+    ].join('\n') + '\n')
+
+    const cacheStore = new Map()
+    const hostWarns = []
+    let listCalls = 0
+    const rawCtx = /** @type {any} */ (ctx)
+    rawCtx.logger = { warn: (m) => hostWarns.push(String(m)), info: () => {} }
+    const provideQuery = () => rawCtx.plugin({
+      name: 'test-session-query',
+      apply(subCtx) {
+        subCtx.provide('sessionQuery', {
+          listSessions: async () => {
+            listCalls += 1
+            return [{ header, formatStatus: 'current' }]
+          },
+        })
+      },
+    })
+    let queryFiber = provideQuery()
+    await queryFiber.await()
+    ctx.provide('dshHomePath', (...segments) => join(customHome, ...segments))
+    ctx.provide('sessionProjectionCache', {
+      cachedSnapshot: (meta) => cacheStore.get(meta.id),
+      coldSnapshot: (meta, _inherited, events) => {
+        const titleEv = events.findLast((e) => e.type === 'session/title')
+        const snap = {
+          asOfSeq: events.length,
+          values: {
+            sessionListMetadata: { blank: false, lastPromptAt: 5002 },
+            ...(titleEv ? { title: titleEv.data.title } : {}),
+          },
+        }
+        cacheStore.set(meta.id, snap)
+        return snap
+      },
+    })
+    ctx.provide('sessionController', {
+      inspect: async () => { throw new Error('SESSION_QUERY_CORRUPT_SESSION') },
+      rename: async () => { throw new Error('should not rename') },
+    })
+
+    const fiber = rawCtx.plugin({ inject: [...inject], apply })
+    await fiber.await()
+    await flushAsync()
+
+    assert.equal(listCalls, 1)
+    assert.equal(cacheStore.get('s-custom-home')?.values?.title, 'dshHomePath 隔离恢复')
+    assert.ok(hostWarns.some((w) => w.includes('malformed JSONL lines')), '损坏 JSONL 行须产生诊断 warn')
+
+    // 重载 sessionQuery 服务时，effect 重挂不得被 stale started 锁死
+    cacheStore.clear()
+    await queryFiber.dispose()
+    queryFiber = provideQuery()
+    await queryFiber.await()
+    await flushAsync()
+    assert.equal(listCalls, 2)
+    assert.equal(cacheStore.get('s-custom-home')?.values?.title, 'dshHomePath 隔离恢复')
+  } finally {
+    await ctx.fiber.dispose()
+    if (prevHome === undefined) delete process.env.DSH_HOME
+    else process.env.DSH_HOME = prevHome
+    rmSync(customHome, { recursive: true, force: true })
   }
 })

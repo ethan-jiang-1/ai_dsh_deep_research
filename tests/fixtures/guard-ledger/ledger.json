@@ -2939,7 +2939,7 @@
       "id": "BUG-514",
       "mechanism": "Host 半插件启动冷对账（coldSnapshot + corrupt-v4 原日志多帧 zstd 回退 + 非空无标题补写）与活会话 turn/end 兜底命名，消除任何「未命名 / Untitled」行",
       "guard": "tests/pack/contract/host-session-titles.spec.mjs",
-      "oracleType": "structured",
+      "oracleType": "canonical",
       "status": "closed",
       "redRecipe": "移除 src/index.ts 冷对账与 sessionTitle turn/end 兜底 → ①/②/③ 全红；去掉 readRawSessionFallback 多帧 zstd 回退 → ③ 红"
     }

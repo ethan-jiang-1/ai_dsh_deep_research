@@ -180,25 +180,34 @@ export function runB() {
 
 // ── role-list-sync（角色清单单一事实源 = 盘上 presets/；代码里出现角色清单字面量 → 红）──
 // 检测名从盘上目录现取（门禁自身零硬编码，新角色入列即自动纳入检测）。典型咬合形态：
-//   ① 单行 ≥3 个角色名 token（JS 数组 / bash for-in 列表）；② [...] 数组块内 ≥3 个角色名字符串。
-// 合法的 ≤2 共现（探针成员名、prompt 覆盖对象逐行键）不触发。消费点应 import checks/lib/shared/roles.mjs。
+//   ① 单行 ≥3 个角色名 token（JS 数组 / bash for-in 列表）；② [...] 数组块内 ≥3 个角色名字符串；
+//   ③ { ... } 叶对象字面量键含 ≥3 个角色名（如 src/ 硬编码角色标签表，2026-12-03 防回退扩围）。
+// 合法的 ≤2 共现（探针成员名、prompt 覆盖对象逐行键）与注释不触发。消费点应 import checks/lib/shared/roles.mjs 或读盘上 presets/。
 {
   const gate = 'role-list-sync';
   const roleNames = readdirSync(PRESETS).filter((f) => f.endsWith('.patch.yml')).map((f) => f.replace(/\.patch\.yml$/, ''));
   if (roleNames.length === 0) fail(gate, 'presets/ 下没有任何 <role>.patch.yml（单一事实源为空）');
   else {
     const tokenOf = (n) => new RegExp(`(^|[^a-z0-9-])${n}([^a-z0-9-]|$)`);
-    const codeFiles = walkMany([join(ROOT, 'checks'), join(ROOT, 'tests'), join(ROOT, 'tools')])
-      .filter((f) => /\.(mjs|sh)$/.test(f) && !f.includes('smoke-workspace') && !f.includes('node_modules'));
+    const stripComments = (src) => src.replace(/\/\*[\s\S]*?\*\/|^\s*\/\/.*$/gm, '');
+    const codeFiles = walkMany([join(ROOT, 'checks'), join(ROOT, 'tests'), join(ROOT, 'tools'), join(PACK, 'src')])
+      .filter((f) => /\.(mjs|sh|ts|tsx)$/.test(f) && !f.includes('smoke-workspace') && !f.includes('node_modules'));
     for (const f of codeFiles) {
-      const text = readFileSync(f, 'utf8');
+      const rawText = readFileSync(f, 'utf8');
+      const text = /\.(ts|tsx)$/.test(f) ? stripComments(rawText) : rawText;
       for (const line of text.split('\n')) {
         const hits = roleNames.filter((n) => tokenOf(n).test(line));
-        if (hits.length >= 3) fail(gate, `${relative(ROOT, f)}: 角色清单硬编码（单行 ${hits.length} 个角色名：${hits.join(', ')}）——清单事实源 = 盘上 presets/，JS 用 checks/lib/shared/roles.mjs、bash 用目录枚举`);
+        if (hits.length >= 3) fail(gate, `${relative(ROOT, f)}: 角色清单硬编码（单行 ${hits.length} 个角色名：${hits.join(', ')}）——清单事实源 = 盘上 presets/，JS 用 checks/lib/shared/roles.mjs、src 用 presets/ 读盘`);
       }
       for (const m of text.matchAll(/\[[^[\]]*\]/gs)) {
         const hits = roleNames.filter((n) => new RegExp(`['"\`]${n}['"\`]`).test(m[0]));
-        if (hits.length >= 3) fail(gate, `${relative(ROOT, f)}: 角色清单硬编码（[...] 数组块含 ${hits.length} 个角色名：${hits.join(', ')}）——清单事实源 = 盘上 presets/，JS 用 checks/lib/shared/roles.mjs`);
+        if (hits.length >= 3) fail(gate, `${relative(ROOT, f)}: 角色清单硬编码（[...] 数组块含 ${hits.length} 个角色名：${hits.join(', ')}）——清单事实源 = 盘上 presets/，JS 用 checks/lib/shared/roles.mjs、src 用 presets/ 读盘`);
+      }
+      if (f.startsWith(PACK)) {
+        for (const m of text.matchAll(/\{[^{}]*\}/gs)) {
+          const hits = roleNames.filter((n) => new RegExp(`(?:^|[,\\s])['"\`]?${n}['"\`]?\\s*:`).test(m[0]));
+          if (hits.length >= 3) fail(gate, `${relative(ROOT, f)}: 角色清单硬编码（{...} 对象字面量含 ${hits.length} 个角色键：${hits.join(', ')}）——清单事实源 = 盘上 presets/，禁止在产品代码里手抄第二份角色映射`);
+        }
       }
     }
   }

@@ -118,7 +118,7 @@
 | lib/shared/boot-port.mjs | client-load.entry、cold-start.entry、port-reclaim.spec、snapshot-replay.entry | 自动端口的有界重选（BUG-338）：纯逻辑，pick/boot 注入；显式端口不重选 |
 | lib/shared/cli-entry.mjs | export-handoff、gates.e2e、hitl-answer、market、run-dashboard、protocol-audit、schema-scan、verdict-audit、node-gate、evidence-audit、silent-zone-audit、channel-cache、mirror-sync、run-driver、run-e2e、vendor-artifacts、release-check、cli-entry.test、gate-cli-args.spec | symlink-safe CLI 入口判定（realpath 归一；macOS `/tmp` → `/private/tmp` 下不静默）+ `cliArgsOf`（位置参数/带值选项分离；`--sessions` 缺值 exit 2，BUG-406） |
 | lib/shared/cli-exit.mjs | run-dashboard、run-kickoff、run-lane、cli-exit-contract.test | 退出码契约唯一出口：`EXIT` 0/1/2 + `usageError`（usage/前置 = 2）+ `verdictOf`（全 SKIP = 2；有 FAIL = 1；有 PASS 的混合 = 0） |
-| lib/repo/release-anchor.mjs | release-check、release-anchor.test | 发布/移交锚纯判据：版本/tag 类型/commit、工作树、manual sha、build-manifest sha、artifact freshness；配套 `release-check --handoff` |
+| lib/repo/release-anchor.mjs | release-check、release-anchor.test、e-workspace、export-dist | 发布/移交锚纯判据：版本/tag 类型/commit、工作树、manual sha、build-manifest sha、artifact freshness；配套 `release-check --handoff` |
 | lib/channel/channel-cache.mjs | run-driver、channel-cache.spec | 启动加速缓存判据：pack 源指纹（路径+size+mtime）+ 发布清单缓存（漂移门 ≈5s→≈0.7s，CLI 供 boot-run.sh 消费）+ 探针 GREEN 缓存（热复用 ≈0.5s / 冷启动命中 ≈10s；键 = pack 指纹 + runtime 构建 + 断言参数，TTL 30 分钟；命中前 HTTP 就绪检查；只存 GREEN，`--force-probe` 绕过） |
 | lib/channel/run-e2e.mjs | run-e2e、run-e2e.spec | 无人值守 run 编排纯判据：实例四件套路径与端口起点、盯场后动作分叉（收口/代答/唤醒/停步/需人）、退出码三态（0/1/2）；CLI 壳 = tools/channel/run-e2e |
 | lib/analyze/bundle-sessions.mjs | bundle-sessions、bundle-sessions.spec、run-trajectory | run bundle → 见证会话反查：聚合 scanWitnessLogs 的 boundSessions/presented（绑定谓词不另立——与 node-gate 门①②同源）；交付回执的 witness.sessions 亦由此面派生 |

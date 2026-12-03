@@ -1879,7 +1879,7 @@
       "class": "unit-pure",
       "cost": "fast-inproc",
       "uniqueClaim": "host-session-titles.spec.mjs — BUG-514 Host 半插件无「未命名」和解契约（冷缓存自愈 + 非空无标题补写 + turn/end 活会话兜底）。",
-      "oracleType": "structured",
+      "oracleType": "canonical",
       "sunset": "随被测模块删除"
     },
     {

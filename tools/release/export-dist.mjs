@@ -24,6 +24,7 @@ import { packInputRoots, writeBuildManifest } from '../../checks/lib/shared/arti
 import { writeMarketIndex } from './market.mjs'
 import { stripDevDependencies, stripScripts } from '../../checks/lib/repo/publish-manifest.mjs'
 import { displayMetaTargetsOf, packSpecifiersOf, runtimeJsPathsOf } from '../../checks/lib/repo/shipped-surface.mjs'
+import { collectReleaseAnchorInput, evaluateRelease } from '../../checks/lib/repo/release-anchor.mjs'
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..')
 const PACK = join(ROOT, 'packages', 'deep-research-pack')
@@ -37,10 +38,26 @@ const report = (name, ok, detail) => {
 }
 
 try {
+  const rootPkg = JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8'))
   const pkg = JSON.parse(readFileSync(join(PACK, 'package.json'), 'utf8'))
   const dshEngine = pkg.engines?.dsh ?? '（缺）'
   const version = pkg.version
   const tarballName = `dsh-deep-research-pack-${version}.tgz`
+
+  // 前置发布锚护栏：已打 tag 指在历史 commit 时拒绝重导 _dist/（允许在已打上一版 tag 的 HEAD 上升版新号）。
+  const anchorProblems = evaluateRelease({
+    ...collectReleaseAnchorInput({
+      rootVersion: rootPkg.version,
+      packVersion: version,
+      runGit: (args) => spawnSync('git', args, { cwd: ROOT, encoding: 'utf8' }),
+    }),
+    checkHeadTag: false,
+  })
+  if (anchorProblems.length > 0) {
+    for (const p of anchorProblems) report('release-anchor', false, `[${p.code}] ${p.message}`)
+    throw new Error('发布版本锚检查失败，拒绝复用已占用的 tag 号重导 _dist/')
+  }
+  report('release-anchor', true, `version=${version}`)
 
   // 全新导出：只清本脚本自己的既有产物，不碰放进 _dist/ 的其他东西。
   mkdirSync(DIST, { recursive: true })

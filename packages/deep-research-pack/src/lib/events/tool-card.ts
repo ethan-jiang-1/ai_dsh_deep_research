@@ -100,7 +100,7 @@ export function cardTitleOf(toolName: string, args: ToolCardArgs | null, argsRaw
     }
     if (toolName === 'web_search') {
       const q = normalizeQueries(args.queries).join(' · ')
-      return q === '' ? t('toolCardSearch') : t('toolCardSearchQueries', { queries: q.slice(0, 60) })
+      return q === '' ? t('toolCardSearch') : t('toolCardSearchQueries', { queries: q.slice(0, 60).trimEnd() })
     }
     if (toolName === 'web_fetch') {
       const rawUrl = typeof args.url === 'string' ? args.url.trim() : ''

@@ -10,6 +10,7 @@ import { createHash } from 'node:crypto';
 import { ROOT, PACK, fail, note } from '../context.mjs';
 import { T0_HARD_MAX_CHARS } from '../../lib/repo/content-budget.mjs';
 import { artifactFreshness, packInputRoots } from '../../lib/shared/artifact-freshness.mjs';
+import { collectReleaseAnchorInput, evaluateRelease } from '../../lib/repo/release-anchor.mjs';
 
 export function runE() {
 // ── content-shape（D40：研究内容在包内，不在工作区）──
@@ -82,10 +83,10 @@ export function runE() {
   }
 }
 
-// ── release-version（发布版本单一源：root 镜像 pack；tag 一致性由 release-check 在发布前查）──
-// 病根：仓库出现过 root 0.1.0 / pack 0.1.1 / tag 0.1.2 三套版本，发布时无法判断 tag 该对谁。
+// ── release-version（发布版本单一源：root 镜像 pack；git tag 已指历史 commit 即红；export-dist 同源前置拦）──
+// 病根：仓库出现过 root 0.1.0 / pack 0.1.1 / tag 0.1.2 三套版本，或已打 tag 后仍用旧号重写 _dist。
 // 规则正本 = docs/contracts/release.md：发布版本 = pack version；root 必须镜像；
-// tag = 同版本 annotated。CI 不假定 tag 在场，故 tag 检查归 checks/release/release-check.mjs。
+// CI 不假定 tag 在场，无 `.git` 或未拉取该 tag 时安全放行（只拦已指历史 commit 的旧 tag 复用，不阻断升版）。
 {
   const gate = 'release-version';
   const readVersion = (rel) => {
@@ -94,14 +95,16 @@ export function runE() {
   };
   const rootVersion = readVersion('package.json');
   const packVersion = readVersion('packages/deep-research-pack/package.json');
-  const semver = /^\d+\.\d+\.\d+$/;
-  for (const [label, version] of [['root package.json', rootVersion], ['pack package.json', packVersion]]) {
-    if (version !== null && (typeof version !== 'string' || !semver.test(version))) {
-      fail(gate, `${label} version = ${JSON.stringify(version)}——必须是三段 semver（X.Y.Z）`);
-    }
-  }
-  if (rootVersion !== null && packVersion !== null && rootVersion !== packVersion) {
-    fail(gate, `版本漂移：root ${rootVersion} ≠ pack ${packVersion}——发布版本以 pack 为准，root 必须镜像（规则 = docs/contracts/release.md）`);
+  if (rootVersion !== null && packVersion !== null) {
+    const problems = evaluateRelease({
+      ...collectReleaseAnchorInput({
+        rootVersion,
+        packVersion,
+        runGit: (args) => spawnSync('git', args, { cwd: ROOT, encoding: 'utf8' }),
+      }),
+      checkHeadTag: false,
+    });
+    for (const p of problems) fail(gate, `[${p.code}] ${p.message}`);
   }
 }
 

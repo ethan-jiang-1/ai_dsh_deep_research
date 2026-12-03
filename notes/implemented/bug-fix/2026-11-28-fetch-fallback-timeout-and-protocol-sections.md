@@ -34,7 +34,7 @@ Status: implemented
 
 ## Related
 
-相关前序决定：[run-fidelity-and-gate-accuracy-fixes](./2026-11-28-run-fidelity-and-gate-accuracy-fixes.md) · [handoff-readiness-all-green](../process/2026-11-28-handoff-readiness-all-green.md)。
+相关前序决定：[run-fidelity-and-gate-accuracy-fixes](./2026-11-28-run-fidelity-and-gate-accuracy-fixes.md) · [shipped-surface](../../../checks/lib/repo/shipped-surface.mjs)。
 
 ## Consequences
 

@@ -19,10 +19,12 @@ test('web_search 卡标题：空数组 / 非法成员 → 裸「检索」', () =
   assert.equal(cardTitleOf('web_search', parseArgsObject('{}'), ''), '检索');
 });
 
-test('web_search 卡标题：超长词表截断到 60 字', () => {
+test('web_search 卡标题：超长词表截断到 60 字且去尾空格（与 DOM trim 对齐）', () => {
   const long = Array.from({ length: 12 }, (_, i) => `query-${i}-`.repeat(3)).join('x');
   const args = parseArgsObject(JSON.stringify({ queries: [long] }));
   assert.equal(cardTitleOf('web_search', args, '').length, '检索：'.length + 60);
+  const spaceAt60 = `${'a'.repeat(59)} tail`;
+  assert.equal(cardTitleOf('web_search', { queries: [spaceAt60] }, ''), `检索：${'a'.repeat(59)}`);
 });
 
 test('spawn_teammate 卡标题：成员与职责', () => {

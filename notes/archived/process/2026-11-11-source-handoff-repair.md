@@ -1,6 +1,7 @@
 # Agent Note: 源码移交（M3）修到当前合同：HANDOFF + 归档根边界 + CI 消费者
 
 Status: implemented
+Archived: 2026-12-03
 
 ## Problem
 

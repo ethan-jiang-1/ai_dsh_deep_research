@@ -7,11 +7,13 @@
 
 ## 对话流 · 研究语义卡（web_search 卡标题，状态符不钉）
 
-检索：DSH harness · DeepSeek Harness · DSH harness agent CLI
+检索：DSH harness · DeepSeek Harness agent framework · DSH 智能体 har
+检索：github deepseek-ai DSH repository harness · site:github.com
 
 ## 研究状态页签 · 人性化活动行（icon + 文本）
 
-🔍 检索：DSH harness · DeepSeek Harness · DSH har
-💬 已完成，最小步骤，未写入任何文件：
+🔍 检索：DSH harness · DeepSeek Harness agent fra
+🔍 检索：github deepseek-ai DSH repository harnes
+💬 探针执行完毕，未写入任何文件。
 
-1. web_search：三个 query —「DSH ha
+- web_search（两条 query + 一轮补充）：DSH

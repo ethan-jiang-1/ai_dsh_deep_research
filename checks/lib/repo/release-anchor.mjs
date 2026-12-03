@@ -15,8 +15,9 @@ export const SEMVER = /^\d+\.\d+\.\d+$/
 const problem = (code, message) => ({ code, message })
 
 /**
- * 版本面：root 镜像 pack；HEAD 的 exact tag（若有）必须同名、annotated；同名 tag 若已存在于历史 commit（≠ HEAD）即红。
- * @param {{ rootVersion: unknown, packVersion: unknown, headTag?: string | null, headTagType?: string | null, existingTagCommit?: string | null, headCommit?: string | null }} input
+ * 版本面：root 镜像 pack；checkHeadTag 为真时（release-check）要求 HEAD tag 同名且 annotated；
+ * 同名 tag 若已存在于历史 commit（≠ HEAD）时始终报错（checkHeadTag: false 允许在已打 tag 的 HEAD 上升版）。
+ * @param {{ rootVersion: unknown, packVersion: unknown, headTag?: string | null, headTagType?: string | null, existingTagCommit?: string | null, headCommit?: string | null, checkHeadTag?: boolean }} input
  */
 export function evaluateRelease({
   rootVersion,
@@ -25,6 +26,7 @@ export function evaluateRelease({
   headTagType = null,
   existingTagCommit = null,
   headCommit = null,
+  checkHeadTag = true,
 }) {
   const problems = []
   if (typeof rootVersion !== 'string' || !SEMVER.test(rootVersion)) {
@@ -36,7 +38,7 @@ export function evaluateRelease({
   if (problems.length === 0 && rootVersion !== packVersion) {
     problems.push(problem('release-version-drift', `版本漂移：root ${rootVersion} ≠ pack ${packVersion}——发布版本以 pack 为准，root 必须镜像`))
   }
-  if (headTag !== null) {
+  if (checkHeadTag && headTag !== null) {
     if (!SEMVER.test(headTag)) {
       problems.push(problem('release-head-tag-not-semver', `HEAD 的 tag 名不是三段 semver：${headTag}`))
     } else if (headTag !== packVersion) {
@@ -45,8 +47,10 @@ export function evaluateRelease({
     if (headTagType !== 'tag') {
       problems.push(problem('release-head-tag-not-annotated', `tag ${headTag} 是 ${String(headTagType)}，不是 annotated tag（发布 tag 必须 git tag -a）`))
     }
-  } else if (
-    typeof existingTagCommit === 'string'
+  }
+  if (
+    (!checkHeadTag || headTag === null)
+    && typeof existingTagCommit === 'string'
     && typeof headCommit === 'string'
     && existingTagCommit !== headCommit
   ) {
@@ -113,6 +117,47 @@ export function evaluateHandoff({
     problems.push(problem('handoff-artifact-stale', 'tarball 不是由当前 pack 源生成（build-manifest 源指纹不匹配）——先 node tools/release/export-dist.mjs'))
   }
   return problems
+}
+
+/**
+ * 通过调用方注入的只读 git runner 收集 HEAD/tag 锚输入；非 git 工作树返回未打 tag 的安全输入。
+ * 保持本模块零 child_process/I/O 依赖，方便 release-check / export-dist / verify-gate 与单测共用一源。
+ * @param {{ rootVersion: unknown, packVersion: unknown, runGit: (args: string[]) => { status: number | null, stdout?: string | null } }} input
+ */
+export function collectReleaseAnchorInput({ rootVersion, packVersion, runGit }) {
+  const inside = runGit(['rev-parse', '--is-inside-work-tree'])
+  if (inside.status !== 0 || String(inside.stdout ?? '').trim() !== 'true') {
+    return {
+      inRepo: false,
+      rootVersion,
+      packVersion,
+      headTag: null,
+      headTagType: null,
+      existingTagCommit: null,
+      headCommit: null,
+    }
+  }
+  const described = runGit(['describe', '--tags', '--exact-match', 'HEAD'])
+  const headTag = described.status === 0 ? String(described.stdout ?? '').trim() || null : null
+  const headTagType = headTag === null
+    ? null
+    : String(runGit(['cat-file', '-t', `refs/tags/${headTag}`]).stdout ?? '').trim() || null
+  const headRes = runGit(['rev-parse', 'HEAD'])
+  const headCommit = headRes.status === 0 ? String(headRes.stdout ?? '').trim() || null : null
+  const packTagRef = typeof packVersion === 'string' && packVersion.length > 0 ? `refs/tags/${packVersion}` : null
+  const packTagExists = packTagRef !== null && runGit(['rev-parse', '--verify', '--quiet', packTagRef]).status === 0
+  const existingTagCommit = packTagExists && typeof packVersion === 'string'
+    ? String(runGit(['rev-parse', `${packVersion}^{commit}`]).stdout ?? '').trim() || null
+    : null
+  return {
+    inRepo: true,
+    rootVersion,
+    packVersion,
+    headTag,
+    headTagType,
+    existingTagCommit,
+    headCommit,
+  }
 }
 
 /** 便于 CLI/测试把问题列表压成一行。 */

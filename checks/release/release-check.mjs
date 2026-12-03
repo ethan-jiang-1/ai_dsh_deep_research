@@ -17,7 +17,7 @@ import { spawnSync } from 'node:child_process'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { isMain } from '../lib/shared/cli-entry.mjs'
-import { evaluateRelease, evaluateHandoff } from '../lib/repo/release-anchor.mjs'
+import { collectReleaseAnchorInput, evaluateRelease, evaluateHandoff } from '../lib/repo/release-anchor.mjs'
 import { artifactFreshness, packInputRoots } from '../lib/shared/artifact-freshness.mjs'
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..')
@@ -49,26 +49,13 @@ function main(argv = process.argv.slice(2)) {
   const rootVersion = rootPkg.version
   const packVersion = packPkg.version
 
-  const described = git(['describe', '--tags', '--exact-match', 'HEAD'])
-  const headTag = described.status === 0 ? described.stdout.trim() : null
-  const headTagType = headTag === null
-    ? null
-    : git(['cat-file', '-t', `refs/tags/${headTag}`]).stdout.trim()
-  const headRes = git(['rev-parse', 'HEAD'])
-  const headCommitEarly = headRes.status === 0 ? headRes.stdout.trim() : null
-  const packTagRef = typeof packVersion === 'string' ? `refs/tags/${packVersion}` : null
-  const packTagExists = packTagRef !== null && git(['rev-parse', '--verify', '--quiet', packTagRef]).status === 0
-  const existingTagCommit = packTagExists
-    ? git(['rev-parse', `${packVersion}^{commit}`]).stdout.trim()
-    : null
-  const releaseProblems = evaluateRelease({
+  const anchorInput = collectReleaseAnchorInput({
     rootVersion,
     packVersion,
-    headTag,
-    headTagType,
-    existingTagCommit,
-    headCommit: headCommitEarly,
+    runGit: (args) => git(args),
   })
+  const { headTag } = anchorInput
+  const releaseProblems = evaluateRelease(anchorInput)
 
   if (!handoff) {
     if (releaseProblems.length > 0) {

@@ -1,6 +1,7 @@
 # Agent Note: 十三维接手与发布就绪全绿收口（0.3.8）
 
 Status: implemented
+Archived: 2026-12-03
 
 ## Problem
 

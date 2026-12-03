@@ -10,7 +10,7 @@
 // （tag 不指向 HEAD + 手册 sha 与 tag 制品不一致），0.3.5 锚定后绿。
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { evaluateHandoff, evaluateRelease, problemCodes } from '../../../checks/lib/repo/release-anchor.mjs'
+import { collectReleaseAnchorInput, evaluateHandoff, evaluateRelease, problemCodes } from '../../../checks/lib/repo/release-anchor.mjs'
 
 const SHA_A = 'a'.repeat(64)
 const SHA_B = 'b'.repeat(64)
@@ -96,4 +96,54 @@ test('release：同名 tag 已存在于历史 commit（≠ HEAD）时默认模�
     existingTagCommit: COMMIT_A,
     headCommit: COMMIT_A,
   }), [])
+})
+
+test('release：collectReleaseAnchorInput 在非 git 树安全退回、在旧 tag 已存在时触发 tag-already-used', () => {
+  const noGit = collectReleaseAnchorInput({
+    rootVersion: '0.3.9',
+    packVersion: '0.3.9',
+    runGit: () => ({ status: 128, stdout: '' }),
+  })
+  assert.equal(noGit.inRepo, false)
+  assert.deepEqual(evaluateRelease(noGit), [])
+
+  const reused = collectReleaseAnchorInput({
+    rootVersion: '0.3.9',
+    packVersion: '0.3.9',
+    runGit: (args) => {
+      const cmd = args.join(' ')
+      if (cmd === 'rev-parse --is-inside-work-tree') return { status: 0, stdout: 'true\n' }
+      if (cmd === 'describe --tags --exact-match HEAD') return { status: 128, stdout: '' }
+      if (cmd === 'rev-parse HEAD') return { status: 0, stdout: `${COMMIT_B}\n` }
+      if (cmd === 'rev-parse --verify --quiet refs/tags/0.3.9') return { status: 0, stdout: `${COMMIT_A}\n` }
+      if (cmd === 'rev-parse 0.3.9^{commit}') return { status: 0, stdout: `${COMMIT_A}\n` }
+      return { status: 1, stdout: '' }
+    },
+  })
+  assert.equal(reused.inRepo, true)
+  assert.ok(problemCodes(evaluateRelease(reused)).includes('release-version-tag-already-used'))
+
+  // checkHeadTag: false（供 verify/export-dist）：HEAD 已带旧版 tag 0.3.10 时，工作树升版 0.3.11 不得死锁
+  assert.deepEqual(evaluateRelease({
+    rootVersion: '0.3.11',
+    packVersion: '0.3.11',
+    headTag: '0.3.10',
+    headTagType: 'tag',
+    existingTagCommit: null,
+    headCommit: COMMIT_B,
+    checkHeadTag: false,
+  }), [])
+
+  // checkHeadTag: false 下，HEAD 带旧版 0.3.10 tag 但工作树仍复用更早历史 tag 0.3.9 时仍必报 tag-already-used
+  assert.ok(
+    problemCodes(evaluateRelease({
+      rootVersion: '0.3.9',
+      packVersion: '0.3.9',
+      headTag: '0.3.10',
+      headTagType: 'tag',
+      existingTagCommit: COMMIT_A,
+      headCommit: COMMIT_B,
+      checkHeadTag: false,
+    })).includes('release-version-tag-already-used'),
+  )
 })
