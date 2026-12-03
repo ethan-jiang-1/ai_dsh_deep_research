@@ -1123,6 +1123,16 @@
       "sunset": "随被测模块删除"
     },
     {
+      "path": "tests/cockpit/client/research-sidebar.spec.mjs",
+      "domain": "cockpit",
+      "lane": "spec",
+      "class": "unit-pure",
+      "cost": "fast-inproc",
+      "uniqueClaim": "research-sidebar.spec.mjs — 研究侧栏薄壳（sidebar + shell.leading）与三段式参谋台（sidebar.workspaces）行为回归。",
+      "oracleType": "canonical",
+      "sunset": "随被测模块删除"
+    },
+    {
       "path": "tests/cockpit/client/research-status/protocol-radar.spec.mjs",
       "domain": "cockpit",
       "lane": "spec",
@@ -1670,6 +1680,16 @@
       "cost": "fast-inproc",
       "uniqueClaim": "runs-catalog.spec.mjs — Research Hub 工作区 run 三位置扫描 + 内置 8 透镜目录测试。",
       "oracleType": "canonical",
+      "sunset": "随被测模块删除"
+    },
+    {
+      "path": "tests/cockpit/lib/workspace/sidebar-partition.spec.mjs",
+      "domain": "cockpit",
+      "lane": "spec",
+      "class": "unit-pure",
+      "cost": "fast-inproc",
+      "uniqueClaim": "sidebar-partition.spec.mjs — 左侧栏参谋台纯分区与排序状态机回归（先红后绿）。",
+      "oracleType": "self-referential",
       "sunset": "随被测模块删除"
     },
     {

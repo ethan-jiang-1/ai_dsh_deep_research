@@ -47,6 +47,8 @@ const SURFACE_HIDDEN = [
   'entry-customization',
   // 左栏「插件」管理页：研究 profile 插件生命周期统一走 CLI，避免通用插件入口干扰。
   'ui-plugin-manager',
+  // 左栏通用壳：由本包 research-client 极薄研究侧栏壳（sidebar + shell.leading）替代，原样声明 8 个标准子槽并把「新会话」改为「新研究」。
+  'ui-sidebar',
 ]
 
 /** 出厂面契约的另一半：必须留下的出厂面（真被误关就红——收窄不等于把界面掏空）。 */

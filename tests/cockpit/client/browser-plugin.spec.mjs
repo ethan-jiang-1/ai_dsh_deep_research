@@ -446,7 +446,7 @@ test('browser-plugin ⑥：LocaleRuntime 实时切换 zh ↔ en 与 styles.ts �
   assert.equal(b.tabs.get(RESEARCH_STATUS_TAB_KIND).title(), '研究状态')
   b.locale.setLocale('en')
   assert.equal(b.tabs.get(RESEARCH_STATUS_TAB_KIND).title(), 'Research Status')
-  assert.equal(b.slots.entries(RESEARCH_HUB_PANEL_SLOT)[0].options.label(), 'Research Hub')
+  assert.equal(b.slots.entries(RESEARCH_HUB_PANEL_SLOT)[0].options.label(), 'Methods & Archive')
 
   // 额外挂载一份样式后释放原 fiber：refcount > 0 时 <html data-dsh-deep-research> 仍在，全释后移除
   const extra1 = installQuestionCardNarrowFix()

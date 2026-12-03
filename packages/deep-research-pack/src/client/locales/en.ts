@@ -6,7 +6,7 @@ import { enCockpit } from './en-cockpit.ts'
 const enBase = {
   brandName: 'Orca Deep Research',
   heroBrandTitle: 'Orca Deep Research',
-  heroBrandBadge: 'Agent Teams',
+  heroBrandBadge: 'Research Assistant',
   tabStatus: 'Research Status',
   tabStatusGuide: 'Steps, waits, and evidence state of the research run',
   tabStatusPending: 'Status · Input',

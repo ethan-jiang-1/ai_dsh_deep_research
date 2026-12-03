@@ -1,0 +1,2768 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="dark" data-xray="off">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Orca Deep Research — 左侧栏研究心智与「正式研究 / 临时对话」隔离 UX 原型</title>
+<style>
+/* ============================================================================
+ * Orca Deep Research · Sidebar UX/UI Exploration Prototype
+ * DSH-native Dark & Light design tokens · 0.5px hairlines · zero dependencies
+ * ============================================================================ */
+:root {
+  --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+  --font-mono: "SF Mono", "JetBrains Mono", Menlo, Consolas, monospace;
+  --ease: cubic-bezier(0.22, 1, 0.36, 1);
+
+  --bg-app: #111214;
+  --bg-sidebar: #17181c;
+  --bg-canvas: #121316;
+  --bg-surface: #1d1f25;
+  --bg-surface-2: #242730;
+  --bg-hover: rgba(255, 255, 255, 0.055);
+  --bg-active: rgba(255, 255, 255, 0.095);
+  --bg-cta: #2b2e37;
+  --bg-cta-hover: #353945;
+
+  --border-1: rgba(255, 255, 255, 0.065);
+  --border-2: rgba(255, 255, 255, 0.115);
+  --border-3: rgba(255, 255, 255, 0.18);
+
+  --ink-1: #f3f4f6;
+  --ink-2: #b9bec9;
+  --ink-3: #838a99;
+  --ink-4: #5f6675;
+
+  --green: #34d399;
+  --green-bg: rgba(52, 211, 153, 0.13);
+  --green-bd: rgba(52, 211, 153, 0.32);
+
+  --amber: #f59e0b;
+  --amber-bg: rgba(245, 158, 11, 0.14);
+  --amber-bd: rgba(245, 158, 11, 0.36);
+
+  --blue: #60a5fa;
+  --blue-bg: rgba(96, 165, 250, 0.14);
+  --blue-bd: rgba(96, 165, 250, 0.34);
+
+  --purple: #a78bfa;
+  --purple-bg: rgba(167, 139, 250, 0.13);
+  --purple-bd: rgba(167, 139, 250, 0.34);
+
+  --red: #f87171;
+  --red-bg: rgba(248, 113, 113, 0.13);
+
+  --shadow-bar: 0 12px 36px rgba(0, 0, 0, 0.55), 0 0 0 1px rgba(255, 255, 255, 0.11);
+  --shadow-card: 0 4px 18px rgba(0, 0, 0, 0.32), 0 0 0 0.5px rgba(255, 255, 255, 0.08);
+}
+
+[data-theme="light"] {
+  --bg-app: #f3f4f7;
+  --bg-sidebar: #f7f8fa;
+  --bg-canvas: #ffffff;
+  --bg-surface: #f4f6f9;
+  --bg-surface-2: #e9edf3;
+  --bg-hover: rgba(15, 23, 42, 0.045);
+  --bg-active: rgba(15, 23, 42, 0.08);
+  --bg-cta: #ffffff;
+  --bg-cta-hover: #eef1f6;
+
+  --border-1: rgba(15, 23, 42, 0.07);
+  --border-2: rgba(15, 23, 42, 0.12);
+  --border-3: rgba(15, 23, 42, 0.20);
+
+  --ink-1: #0f172a;
+  --ink-2: #475569;
+  --ink-3: #64748b;
+  --ink-4: #94a3b8;
+
+  --green: #16a34a;
+  --green-bg: rgba(22, 163, 74, 0.11);
+  --green-bd: rgba(22, 163, 74, 0.28);
+
+  --amber: #d97706;
+  --amber-bg: rgba(217, 119, 6, 0.12);
+  --amber-bd: rgba(217, 119, 6, 0.32);
+
+  --blue: #2563eb;
+  --blue-bg: rgba(37, 99, 235, 0.10);
+  --blue-bd: rgba(37, 99, 235, 0.28);
+
+  --purple: #7c3aed;
+  --purple-bg: rgba(124, 58, 237, 0.10);
+  --purple-bd: rgba(124, 58, 237, 0.28);
+
+  --red: #dc2626;
+  --red-bg: rgba(220, 38, 38, 0.10);
+
+  --shadow-bar: 0 10px 30px rgba(15, 23, 42, 0.14), 0 0 0 1px rgba(15, 23, 42, 0.10);
+  --shadow-card: 0 2px 12px rgba(15, 23, 42, 0.06), 0 0 0 0.5px rgba(15, 23, 42, 0.09);
+}
+
+* { box-sizing: border-box; }
+html, body {
+  margin: 0; padding: 0; height: 100%; overflow: hidden;
+  font-family: var(--font-sans); font-size: 13px; line-height: 1.45;
+  color: var(--ink-1); background: var(--bg-app);
+  -webkit-font-smoothing: antialiased;
+}
+button {
+  font: inherit; color: inherit; background: none; border: none;
+  cursor: pointer; padding: 0;
+}
+input { font: inherit; color: inherit; }
+
+/* ── Top Prototype Workbench Strip ─────────────────────────────────────────── */
+.proto-strip {
+  height: 44px; display: flex; align-items: center; justify-content: space-between;
+  gap: 12px; padding: 0 16px;
+  background: var(--bg-surface); border-bottom: 1px solid var(--border-2);
+  font-size: 12px; flex-shrink: 0;
+}
+.proto-strip-left, .proto-strip-right {
+  display: flex; align-items: center; gap: 10px; min-width: 0;
+}
+.proto-badge {
+  display: inline-flex; align-items: center; gap: 6px;
+  padding: 2px 8px; border-radius: 999px;
+  background: var(--purple-bg); color: var(--purple);
+  border: 1px solid var(--purple-bd); font-weight: 600; font-size: 11px;
+  white-space: nowrap;
+}
+.proto-title {
+  color: var(--ink-2); font-weight: 500;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.ctrl-group {
+  display: inline-flex; align-items: center; gap: 2px;
+  padding: 2px; border-radius: 8px;
+  background: var(--bg-sidebar); border: 1px solid var(--border-1);
+}
+.ctrl-pill {
+  padding: 3px 9px; border-radius: 6px; font-size: 11.5px; color: var(--ink-3);
+  transition: all 0.14s var(--ease); white-space: nowrap;
+}
+.ctrl-pill:hover { color: var(--ink-1); }
+.ctrl-pill.active {
+  background: var(--bg-surface-2); color: var(--ink-1); font-weight: 600;
+  box-shadow: 0 1px 2px rgba(0,0,0,0.18);
+}
+.ctrl-btn {
+  display: inline-flex; align-items: center; gap: 5px;
+  padding: 4px 10px; border-radius: 7px; font-size: 11.5px;
+  background: var(--bg-sidebar); border: 1px solid var(--border-2);
+  color: var(--ink-2); transition: all 0.14s var(--ease); white-space: nowrap;
+}
+.ctrl-btn:hover { background: var(--bg-hover); color: var(--ink-1); }
+.ctrl-btn.on {
+  background: var(--purple-bg); border-color: var(--purple-bd); color: var(--purple); font-weight: 600;
+}
+
+/* ── Main 3-Column App Shell ───────────────────────────────────────────────── */
+.app-shell {
+  display: flex; height: calc(100vh - 44px); width: 100%; overflow: hidden;
+}
+
+/* ── LEFT SIDEBAR (Exact 276px DSH width) ──────────────────────────────────── */
+.sidebar {
+  width: 280px; flex-shrink: 0;
+  background: var(--bg-sidebar); border-right: 1px solid var(--border-1);
+  display: flex; flex-direction: column; position: relative;
+  user-select: none;
+}
+.sb-header {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 14px 14px 10px;
+}
+.sb-brand {
+  display: flex; align-items: center; gap: 8px; font-size: 14.5px; font-weight: 650;
+  letter-spacing: -0.01em;
+}
+.sb-brand svg { flex-shrink: 0; }
+.sb-icon-btn {
+  width: 26px; height: 26px; border-radius: 6px;
+  display: inline-flex; align-items: center; justify-content: center;
+  color: var(--ink-3); transition: background 0.12s, color 0.12s;
+}
+.sb-icon-btn:hover { background: var(--bg-hover); color: var(--ink-1); }
+
+/* Primary New Exploration/Research CTA */
+.sb-cta-wrap { padding: 2px 12px 8px; }
+.sb-cta {
+  width: 100%; height: 38px; border-radius: 10px;
+  background: var(--bg-cta); border: 1px solid var(--border-2);
+  display: flex; align-items: center; justify-content: center; gap: 7px;
+  font-size: 13.5px; font-weight: 550; color: var(--ink-1);
+  position: relative; transition: all 0.15s var(--ease);
+}
+.sb-cta:hover { background: var(--bg-cta-hover); border-color: var(--border-3); }
+.sb-cta .kbd {
+  position: absolute; right: 10px; font-size: 10.5px; color: var(--ink-4);
+  font-family: var(--font-mono); opacity: 0; transition: opacity 0.14s;
+}
+.sb-cta:hover .kbd { opacity: 1; }
+.sb-cta.research-accent {
+  background: linear-gradient(180deg, rgba(96,165,250,0.16), rgba(96,165,250,0.08));
+  border-color: var(--blue-bd);
+}
+.sb-cta.research-accent:hover {
+  background: linear-gradient(180deg, rgba(96,165,250,0.23), rgba(96,165,250,0.12));
+}
+
+/* Global nav row (研究工作台) */
+.sb-nav { padding: 2px 8px 6px; }
+.sb-nav-row {
+  width: 100%; height: 34px; padding: 0 10px; border-radius: 8px;
+  display: flex; align-items: center; gap: 9px; color: var(--ink-2);
+  font-size: 13px; transition: background 0.12s, color 0.12s;
+}
+.sb-nav-row:hover { background: var(--bg-hover); color: var(--ink-1); }
+.sb-nav-row.active { background: var(--bg-active); color: var(--ink-1); font-weight: 550; }
+.sb-nav-count {
+  margin-left: auto; font-size: 11px; color: var(--ink-4); font-variant-numeric: tabular-nums;
+}
+
+/* Workspace context bar + search */
+.sb-ws-bar {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 6px 12px 6px; margin-top: 2px;
+}
+.sb-ws-pill {
+  display: inline-flex; align-items: center; gap: 6px;
+  font-size: 11.5px; color: var(--ink-3); padding: 3px 7px; border-radius: 6px;
+  transition: background 0.12s, color 0.12s;
+}
+.sb-ws-pill:hover { background: var(--bg-hover); color: var(--ink-2); }
+.sb-ws-tools { display: flex; align-items: center; gap: 2px; }
+.sb-search-box {
+  margin: 0 10px 8px; position: relative;
+}
+.sb-search-input {
+  width: 100%; height: 30px; padding: 0 26px 0 28px; border-radius: 7px;
+  background: var(--bg-surface); border: 1px solid var(--border-2);
+  font-size: 12px; outline: none;
+}
+.sb-search-input:focus { border-color: var(--blue-bd); }
+.sb-search-ico {
+  position: absolute; left: 8px; top: 50%; transform: translateY(-50%);
+  color: var(--ink-4); pointer-events: none;
+}
+.sb-search-clear {
+  position: absolute; right: 6px; top: 50%; transform: translateY(-50%);
+  color: var(--ink-4); width: 18px; height: 18px; border-radius: 4px;
+  display: flex; align-items: center; justify-content: center;
+}
+.sb-search-clear:hover { color: var(--ink-1); background: var(--bg-hover); }
+
+/* Segmented Tabs (Variant B) */
+.sb-seg-wrap { padding: 2px 10px 8px; }
+.sb-seg {
+  display: grid; grid-template-columns: 1fr 1fr; gap: 3px;
+  padding: 3px; border-radius: 9px;
+  background: var(--bg-surface); border: 1px solid var(--border-1);
+}
+.sb-seg-btn {
+  height: 28px; border-radius: 7px; font-size: 12px; color: var(--ink-3);
+  display: flex; align-items: center; justify-content: center; gap: 5px;
+  transition: all 0.15s var(--ease); font-weight: 500;
+}
+.sb-seg-btn:hover { color: var(--ink-1); }
+.sb-seg-btn.active {
+  background: var(--bg-surface-2); color: var(--ink-1); font-weight: 600;
+  box-shadow: 0 1px 3px rgba(0,0,0,0.22);
+}
+.sb-seg-count {
+  font-size: 10.5px; padding: 0 5px; border-radius: 999px;
+  background: rgba(255,255,255,0.06); color: var(--ink-3);
+  font-variant-numeric: tabular-nums;
+}
+.sb-seg-btn.active .sb-seg-count { color: var(--ink-2); }
+.sb-seg-btn.pulse { animation: segPulse 0.9s ease; }
+@keyframes segPulse {
+  0% { box-shadow: 0 0 0 0 var(--amber); }
+  50% { box-shadow: 0 0 0 4px rgba(245, 158, 11, 0.25); }
+  100% { box-shadow: 0 0 0 0 transparent; }
+}
+
+/* Scrollable Session Area */
+.sb-scroll {
+  flex: 1; min-height: 0; overflow-y: auto; padding: 0 8px 10px;
+}
+.sb-scroll::-webkit-scrollbar { width: 5px; }
+.sb-scroll::-webkit-scrollbar-thumb { background: var(--border-2); border-radius: 999px; }
+
+/* Section headers inside sidebar */
+.sb-section-hd {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 10px 8px 5px; font-size: 11px; font-weight: 600;
+  letter-spacing: 0.02em; color: var(--ink-3);
+}
+.sb-section-hd-left { display: flex; align-items: center; gap: 6px; }
+.sb-section-pill {
+  font-size: 10.5px; font-weight: 550; padding: 0 6px; border-radius: 999px;
+  background: var(--bg-surface); color: var(--ink-3); border: 1px solid var(--border-1);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Research Session Row */
+.row {
+  position: relative; width: 100%; text-align: left;
+  display: flex; align-items: center; gap: 8px;
+  padding: 7px 9px; border-radius: 8px; margin-bottom: 1.5px;
+  color: var(--ink-2); transition: background 0.12s, color 0.12s, border-color 0.2s;
+  border: 1px solid transparent;
+}
+.row:hover { background: var(--bg-hover); color: var(--ink-1); }
+.row.active { background: var(--bg-active); color: var(--ink-1); }
+.row.just-promoted {
+  animation: promoteFlash 1.5s var(--ease);
+}
+@keyframes promoteFlash {
+  0% { background: var(--amber-bg); border-color: var(--amber-bd); transform: translateY(8px); }
+  45% { background: var(--amber-bg); border-color: var(--amber-bd); transform: translateY(0); }
+  100% { background: var(--bg-active); border-color: transparent; }
+}
+.row-dot-cell {
+  width: 14px; height: 14px; flex-shrink: 0;
+  display: flex; align-items: center; justify-content: center;
+}
+.dot {
+  width: 7px; height: 7px; border-radius: 999px; display: inline-block;
+}
+.dot.delivered { background: var(--green); }
+.dot.hitl { background: var(--amber); box-shadow: 0 0 0 3px var(--amber-bg); }
+.dot.running { background: var(--blue); animation: dotBreath 1.6s infinite; }
+.dot.idle-before { width: 7px; height: 7px; border: 1.5px solid var(--ink-4); background: transparent; }
+.dot.draft { width: 8px; height: 8px; border: 1.25px dashed var(--ink-3); background: transparent; }
+@keyframes dotBreath {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.45; transform: scale(0.82); }
+}
+
+.row-body { flex: 1; min-width: 0; }
+.row-title {
+  font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  color: inherit;
+}
+.row.formal .row-title { font-weight: 500; color: var(--ink-1); }
+.row.casual { color: var(--ink-3); padding: 6px 9px; }
+.row.casual .row-title { font-size: 12.2px; font-weight: 400; }
+.row.casual.active { color: var(--ink-2); }
+.row.draft-row {
+  border: 1px dashed var(--border-2); background: rgba(255,255,255,0.02);
+  margin-bottom: 6px;
+}
+.row.draft-row.active {
+  border-color: var(--blue-bd); background: var(--blue-bg); color: var(--ink-1);
+}
+.row-sub {
+  display: flex; align-items: center; gap: 6px; margin-top: 2px;
+  font-size: 11px; color: var(--ink-3);
+}
+.row-tag {
+  font-size: 10px; padding: 0.5px 5px; border-radius: 4px; font-weight: 550;
+  white-space: nowrap;
+}
+.row-tag.hitl { background: var(--amber-bg); color: var(--amber); }
+.row-tag.running { background: var(--blue-bg); color: var(--blue); }
+.row-tag.delivered { background: var(--green-bg); color: var(--green); }
+.row-tag.casual-tag { background: var(--bg-surface); color: var(--ink-4); border: 1px solid var(--border-1); }
+
+.row-time {
+  font-size: 11px; color: var(--ink-4); flex-shrink: 0;
+  font-variant-numeric: tabular-nums;
+}
+.row-hover-act {
+  display: none; align-items: center; gap: 3px; flex-shrink: 0;
+}
+.row:hover .row-time { display: none; }
+.row:hover .row-hover-act { display: flex; }
+.mini-act {
+  padding: 2px 6px; border-radius: 5px; font-size: 10.5px; font-weight: 550;
+  background: var(--bg-surface-2); border: 1px solid var(--border-2); color: var(--ink-2);
+}
+.mini-act:hover { color: var(--ink-1); border-color: var(--border-3); }
+.mini-act.promote { color: var(--blue); border-color: var(--blue-bd); background: var(--blue-bg); }
+.mini-act.final { color: var(--green); border-color: var(--green-bd); background: var(--green-bg); }
+
+/* Variant C: Active focus card row */
+.focus-card {
+  width: 100%; text-align: left;
+  padding: 9px 10px; border-radius: 9px; margin-bottom: 5px;
+  background: var(--bg-surface); border: 1px solid var(--border-2);
+  transition: all 0.14s var(--ease);
+}
+.focus-card:hover { border-color: var(--border-3); background: var(--bg-surface-2); }
+.focus-card.active { border-color: var(--blue-bd); box-shadow: inset 2px 0 0 var(--blue); }
+.focus-card.hitl { border-color: var(--amber-bd); background: linear-gradient(135deg, var(--amber-bg), var(--bg-surface) 60%); }
+.focus-card-top { display: flex; align-items: center; gap: 7px; }
+.focus-card-title {
+  flex: 1; min-width: 0; font-size: 12.6px; font-weight: 600; color: var(--ink-1);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.focus-card-meta {
+  display: flex; align-items: center; justify-content: space-between;
+  margin-top: 5px; font-size: 11px; color: var(--ink-3);
+}
+
+/* Isolated Temporary / Casual Drawer (Variants A & C) */
+.temp-divider {
+  margin: 12px 6px 6px; border-top: 1px dashed var(--border-2);
+}
+.temp-drawer-hd {
+  width: 100%; display: flex; align-items: center; justify-content: space-between;
+  padding: 7px 8px; border-radius: 8px;
+  color: var(--ink-3); font-size: 12px; font-weight: 550;
+  transition: background 0.12s, color 0.12s;
+}
+.temp-drawer-hd:hover { background: var(--bg-hover); color: var(--ink-2); }
+.temp-drawer-left { display: flex; align-items: center; gap: 7px; }
+.temp-drawer-hint {
+  font-size: 10.5px; color: var(--ink-4); padding: 0 8px 6px;
+}
+.temp-drawer-list {
+  margin-top: 2px; padding-left: 4px;
+  border-left: 1.5px dashed var(--border-1); margin-left: 11px;
+}
+.temp-sweep-row {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 5px 8px 4px; font-size: 11px; color: var(--ink-4);
+}
+.sweep-btn {
+  font-size: 11px; color: var(--ink-3); padding: 2px 7px; border-radius: 5px;
+  border: 1px solid var(--border-1); background: var(--bg-surface);
+}
+.sweep-btn:hover { color: var(--ink-1); border-color: var(--border-2); }
+
+/* Variant Before (Baseline comparison) */
+.before-ws-folder {
+  display: flex; align-items: center; gap: 7px;
+  padding: 6px 8px; font-size: 13px; color: var(--ink-2); font-weight: 500;
+}
+.before-more {
+  padding: 8px 12px; font-size: 12px; color: var(--ink-3);
+}
+
+/* Sidebar footer */
+.sb-footer {
+  padding: 8px 10px 10px; border-top: 1px solid var(--border-1);
+  display: flex; align-items: center; justify-content: space-between;
+  font-size: 12px; color: var(--ink-3);
+}
+
+/* ── CENTER CONVERSATION / RESEARCH CANVAS ─────────────────────────────────── */
+.main-canvas {
+  flex: 1; min-width: 0; background: var(--bg-canvas);
+  display: flex; flex-direction: column; position: relative;
+}
+.canvas-header {
+  height: 50px; padding: 0 20px; border-bottom: 1px solid var(--border-1);
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  flex-shrink: 0;
+}
+.canvas-hd-left { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.canvas-title {
+  font-size: 14px; font-weight: 600;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.identity-chip {
+  display: inline-flex; align-items: center; gap: 5px;
+  padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 600;
+  flex-shrink: 0;
+}
+.identity-chip.formal { background: var(--green-bg); color: var(--green); border: 1px solid var(--green-bd); }
+.identity-chip.formal.hitl { background: var(--amber-bg); color: var(--amber); border-color: var(--amber-bd); }
+.identity-chip.formal.running { background: var(--blue-bg); color: var(--blue); border-color: var(--blue-bd); }
+.identity-chip.casual { background: var(--bg-surface); color: var(--ink-3); border: 1px dashed var(--border-2); }
+.identity-chip.draft { background: var(--bg-surface); color: var(--ink-3); border: 1px dashed var(--blue-bd); }
+
+.canvas-hd-right { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
+.hdr-btn {
+  height: 28px; padding: 0 11px; border-radius: 7px; font-size: 12px; font-weight: 550;
+  border: 1px solid var(--border-2); background: var(--bg-surface); color: var(--ink-2);
+  display: inline-flex; align-items: center; gap: 6px;
+}
+.hdr-btn:hover { color: var(--ink-1); border-color: var(--border-3); }
+.hdr-btn.primary {
+  background: var(--blue-bg); border-color: var(--blue-bd); color: var(--blue);
+}
+.hdr-btn.primary:hover { filter: brightness(1.1); }
+.hdr-btn.green {
+  background: var(--green-bg); border-color: var(--green-bd); color: var(--green);
+}
+
+/* Subtle Temporary Banner inside Casual Chat */
+.temp-banner {
+  margin: 12px 20px 0; padding: 9px 13px; border-radius: 9px;
+  background: var(--bg-surface); border: 1px dashed var(--border-2);
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  font-size: 12px; color: var(--ink-2);
+}
+.temp-banner-left { display: flex; align-items: center; gap: 8px; }
+
+/* Canvas Content Stream */
+.canvas-body {
+  flex: 1; min-height: 0; overflow-y: auto; padding: 20px 28px 90px;
+  max-width: 780px; width: 100%; margin: 0 auto;
+}
+.hero-empty {
+  margin-top: 48px; text-align: center;
+}
+.hero-logo {
+  display: inline-flex; align-items: center; gap: 10px;
+  font-size: 20px; font-weight: 650; margin-bottom: 8px;
+}
+.hero-sub { font-size: 13px; color: var(--ink-3); margin-bottom: 24px; }
+.hero-actions-grid {
+  display: grid; grid-template-columns: 1fr 1fr; gap: 10px; text-align: left;
+  margin-bottom: 18px;
+}
+.hero-card {
+  padding: 13px 14px; border-radius: 11px;
+  background: var(--bg-surface); border: 1px solid var(--border-2);
+  transition: all 0.14s var(--ease);
+}
+.hero-card:hover { border-color: var(--blue-bd); background: var(--bg-surface-2); transform: translateY(-1px); }
+.hero-card-kicker {
+  font-size: 10.5px; font-weight: 650; margin-bottom: 4px; display: inline-block;
+  padding: 1px 6px; border-radius: 4px;
+}
+.hero-card-kicker.formal { background: var(--blue-bg); color: var(--blue); }
+.hero-card-kicker.casual { background: var(--bg-surface-2); color: var(--ink-3); border: 1px dashed var(--border-2); }
+.hero-card-title { font-size: 13px; font-weight: 600; color: var(--ink-1); margin-bottom: 3px; }
+.hero-card-desc { font-size: 11.5px; color: var(--ink-3); }
+
+/* Chat Bubbles */
+.msg { margin-bottom: 14px; display: flex; flex-direction: column; }
+.msg.user { align-items: flex-end; }
+.msg.assistant { align-items: flex-start; }
+.msg-bubble {
+  max-width: 86%; padding: 10px 14px; border-radius: 12px; font-size: 13px; line-height: 1.55;
+}
+.msg.user .msg-bubble {
+  background: var(--bg-surface-2); border: 1px solid var(--border-2); color: var(--ink-1);
+}
+.msg.assistant .msg-bubble {
+  background: transparent; padding-left: 0; color: var(--ink-2);
+}
+.msg-meta { font-size: 11px; color: var(--ink-4); margin-bottom: 4px; }
+
+.milestone-box {
+  margin: 10px 0 14px; padding: 12px 14px; border-radius: 10px;
+  background: var(--bg-surface); border: 1px solid var(--border-2);
+}
+.milestone-box.hitl { border-color: var(--amber-bd); background: linear-gradient(135deg, var(--amber-bg), var(--bg-surface) 55%); }
+.milestone-box.delivered { border-color: var(--green-bd); background: linear-gradient(135deg, var(--green-bg), var(--bg-surface) 55%); }
+.milestone-box.running { border-color: var(--blue-bd); }
+.milestone-hd {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  font-weight: 600; font-size: 12.8px; margin-bottom: 6px;
+}
+.milestone-desc { font-size: 12px; color: var(--ink-2); margin-bottom: 10px; }
+.milestone-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+
+/* Simulated Composer */
+.composer-dock {
+  padding: 10px 24px 16px; border-top: 1px solid var(--border-1);
+  background: var(--bg-canvas); flex-shrink: 0;
+}
+.composer-inner {
+  max-width: 730px; margin: 0 auto;
+  background: var(--bg-surface); border: 1px solid var(--border-2);
+  border-radius: 12px; padding: 10px 12px;
+}
+.composer-row { display: flex; align-items: center; gap: 8px; }
+.composer-input {
+  flex: 1; background: transparent; border: none; outline: none; font-size: 13px;
+}
+.composer-quick {
+  display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; padding-top: 8px;
+  border-top: 1px solid var(--border-1);
+}
+.quick-chip {
+  font-size: 11.5px; padding: 4px 10px; border-radius: 7px;
+  background: var(--bg-sidebar); border: 1px solid var(--border-2); color: var(--ink-2);
+  transition: all 0.12s;
+}
+.quick-chip:hover { color: var(--ink-1); border-color: var(--border-3); }
+.quick-chip.promote { background: var(--blue-bg); border-color: var(--blue-bd); color: var(--blue); font-weight: 550; }
+.quick-chip.amber { background: var(--amber-bg); border-color: var(--amber-bd); color: var(--amber); font-weight: 550; }
+.quick-chip.green { background: var(--green-bg); border-color: var(--green-bd); color: var(--green); font-weight: 550; }
+
+/* ── RIGHT PLAYGROUND / STATE & WALKTHROUGH PANEL ──────────────────────────── */
+.inspector {
+  width: 336px; flex-shrink: 0;
+  background: var(--bg-sidebar); border-left: 1px solid var(--border-1);
+  display: flex; flex-direction: column; overflow: hidden;
+}
+.insp-tabs {
+  display: grid; grid-template-columns: 1fr 1fr; padding: 8px 10px; gap: 4px;
+  border-bottom: 1px solid var(--border-1);
+}
+.insp-tab {
+  height: 28px; border-radius: 7px; font-size: 12px; color: var(--ink-3); font-weight: 550;
+}
+.insp-tab.active { background: var(--bg-surface-2); color: var(--ink-1); }
+.insp-body {
+  flex: 1; min-height: 0; overflow-y: auto; padding: 12px 14px 86px;
+}
+.insp-card {
+  padding: 11px 12px; border-radius: 10px;
+  background: var(--bg-surface); border: 1px solid var(--border-1);
+  margin-bottom: 10px;
+}
+.insp-card-title {
+  font-size: 11.5px; font-weight: 650; color: var(--ink-2); margin-bottom: 7px;
+  display: flex; align-items: center; justify-content: space-between;
+}
+.kv-row {
+  display: flex; justify-content: space-between; gap: 8px;
+  font-size: 11.8px; padding: 3.5px 0; border-bottom: 1px solid var(--border-1);
+}
+.kv-row:last-child { border-bottom: none; }
+.kv-k { color: var(--ink-3); }
+.kv-v { color: var(--ink-1); font-family: var(--font-mono); font-size: 11px; text-align: right; }
+.scenario-btn {
+  width: 100%; text-align: left; padding: 9px 10px; border-radius: 8px;
+  background: var(--bg-sidebar); border: 1px solid var(--border-2);
+  margin-bottom: 7px; transition: all 0.14s;
+}
+.scenario-btn:hover { border-color: var(--blue-bd); background: var(--bg-surface-2); }
+.scenario-btn-t { font-size: 12.2px; font-weight: 600; color: var(--ink-1); margin-bottom: 2px; }
+.scenario-btn-d { font-size: 11px; color: var(--ink-3); }
+
+.log-list { display: flex; flex-direction: column; gap: 5px; }
+.log-item {
+  font-size: 11px; padding: 6px 8px; border-radius: 6px;
+  background: var(--bg-sidebar); border: 1px solid var(--border-1);
+  color: var(--ink-2);
+}
+.log-item b { color: var(--ink-1); }
+
+/* ── FLOATING VARIANT SWITCHER BAR (Bottom Center) ─────────────────────────── */
+.variant-dock {
+  position: fixed; left: 50%; bottom: 16px; transform: translateX(-50%);
+  z-index: 40; display: flex; align-items: center; gap: 6px;
+  padding: 5px 8px; border-radius: 999px;
+  background: var(--bg-surface); box-shadow: var(--shadow-bar);
+}
+.vd-arrow {
+  width: 28px; height: 28px; border-radius: 999px;
+  display: inline-flex; align-items: center; justify-content: center;
+  color: var(--ink-2); background: var(--bg-sidebar); border: 1px solid var(--border-1);
+}
+.vd-arrow:hover { color: var(--ink-1); background: var(--bg-hover); }
+.vd-pills { display: flex; align-items: center; gap: 3px; }
+.vd-pill {
+  padding: 5px 11px; border-radius: 999px; font-size: 12px; color: var(--ink-3);
+  font-weight: 550; transition: all 0.14s; white-space: nowrap;
+}
+.vd-pill:hover { color: var(--ink-1); }
+.vd-pill.active {
+  background: var(--ink-1); color: var(--bg-canvas); font-weight: 650;
+}
+.vd-pill.before.active {
+  background: var(--red); color: #fff;
+}
+
+/* ── X-RAY DSH SEAM OVERLAY ────────────────────────────────────────────────── */
+[data-xray="on"] [data-seam] {
+  outline: 1.5px dashed var(--purple) !important;
+  outline-offset: -1px;
+  position: relative;
+}
+.xray-tag {
+  display: none; position: absolute; right: 6px; top: 2px; z-index: 15;
+  padding: 1px 5px; border-radius: 4px; font-size: 9.5px; font-family: var(--font-mono);
+  background: var(--purple); color: #fff; pointer-events: none; letter-spacing: 0.01em;
+}
+[data-xray="on"] [data-seam] > .xray-tag { display: inline-block; }
+
+/* ── Toast Notice ──────────────────────────────────────────────────────────── */
+.toast {
+  position: fixed; top: 56px; left: 50%; transform: translateX(-50%);
+  z-index: 50; padding: 8px 14px; border-radius: 9px;
+  background: var(--bg-surface-2); border: 1px solid var(--amber-bd);
+  color: var(--ink-1); font-size: 12.2px; box-shadow: var(--shadow-bar);
+  display: flex; align-items: center; gap: 10px;
+  opacity: 0; pointer-events: none; transition: opacity 0.2s, transform 0.2s;
+}
+.toast.show { opacity: 1; pointer-events: auto; transform: translateX(-50%) translateY(0); }
+
+/* Rename modal */
+.modal-backdrop {
+  position: fixed; inset: 0; background: rgba(0,0,0,0.55); z-index: 60;
+  display: none; align-items: center; justify-content: center;
+}
+.modal-backdrop.open { display: flex; }
+.modal {
+  width: 400px; max-width: 92vw; padding: 18px; border-radius: 12px;
+  background: var(--bg-surface); border: 1px solid var(--border-2);
+  box-shadow: var(--shadow-bar);
+}
+.modal h3 { margin: 0 0 6px; font-size: 14.5px; }
+.modal p { margin: 0 0 12px; font-size: 12px; color: var(--ink-3); }
+.modal input {
+  width: 100%; height: 34px; padding: 0 10px; border-radius: 8px;
+  background: var(--bg-sidebar); border: 1px solid var(--border-2);
+  outline: none; margin-bottom: 14px;
+}
+.modal input:focus { border-color: var(--blue-bd); }
+.modal-actions { display: flex; justify-content: flex-end; gap: 8px; }
+
+/* ── Variant D (Owner Executive Calm View) ─────────────────────────────────── */
+.vd-pill.owner.active {
+  background: linear-gradient(135deg, #2563eb, #3b82f6); color: #fff;
+}
+.exec-card {
+  width: 100%; text-align: left;
+  padding: 9px 11px; border-radius: 9px; margin-bottom: 6px;
+  background: linear-gradient(135deg, var(--amber-bg), var(--bg-surface) 65%);
+  border: 1px solid var(--amber-bd);
+  transition: all 0.14s var(--ease);
+}
+.exec-card:hover { filter: brightness(1.06); }
+.exec-card.active { box-shadow: 0 0 0 1px var(--amber); }
+.exec-card-top { display: flex; align-items: center; gap: 7px; }
+.exec-card-title {
+  flex: 1; min-width: 0; font-size: 12.8px; font-weight: 600; color: var(--ink-1);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.exec-card-sub {
+  display: flex; align-items: center; justify-content: space-between;
+  margin-top: 5px; font-size: 11px; color: var(--amber); font-weight: 550;
+}
+.exec-running-row {
+  width: 100%; text-align: left; display: flex; align-items: flex-start; gap: 8px;
+  padding: 8px 9px; border-radius: 8px; margin-bottom: 3px;
+  border: 1px solid transparent; transition: background 0.12s;
+}
+.exec-running-row:hover { background: var(--bg-hover); }
+.exec-running-row.active { background: var(--bg-active); }
+.exec-running-title {
+  font-size: 12.8px; font-weight: 550; color: var(--ink-1);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.exec-running-note { font-size: 11px; color: var(--blue); margin-top: 2px; }
+
+.exec-report-row {
+  position: relative; width: 100%; text-align: left;
+  display: flex; align-items: center; gap: 8px;
+  padding: 7.5px 9px; border-radius: 8px; margin-bottom: 1.5px;
+  color: var(--ink-2); transition: background 0.12s, color 0.12s;
+}
+.exec-report-row:hover { background: var(--bg-hover); color: var(--ink-1); }
+.exec-report-row.active { background: var(--bg-active); color: var(--ink-1); font-weight: 550; }
+.exec-report-row:hover .row-time { display: none; }
+.exec-report-row:hover .row-hover-act { display: flex; }
+
+.exec-brief-sheet {
+  background: var(--bg-surface); border: 1px solid var(--border-2);
+  border-radius: 14px; padding: 22px 24px; margin-bottom: 16px;
+  box-shadow: var(--shadow-card);
+}
+.exec-brief-kicker {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  font-size: 11.5px; color: var(--green); font-weight: 600; margin-bottom: 8px;
+}
+.exec-brief-h1 {
+  font-size: 18px; font-weight: 700; color: var(--ink-1); margin: 0 0 12px; line-height: 1.35;
+}
+.exec-brief-summary {
+  padding: 12px 14px; border-radius: 10px; background: var(--bg-sidebar);
+  border-left: 3px solid var(--blue); font-size: 13px; color: var(--ink-1);
+  line-height: 1.65; margin-bottom: 16px;
+}
+.exec-brief-points {
+  display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 16px;
+}
+.exec-brief-pt {
+  padding: 11px 12px; border-radius: 10px;
+  background: var(--bg-sidebar); border: 1px solid var(--border-1);
+}
+.exec-brief-pt-label { font-size: 11px; color: var(--ink-3); margin-bottom: 4px; font-weight: 600; }
+.exec-brief-pt-val { font-size: 12.5px; color: var(--ink-1); line-height: 1.5; }
+.exec-brief-trust {
+  display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px;
+  padding-top: 12px; border-top: 1px solid var(--border-1);
+  font-size: 11.5px; color: var(--ink-3);
+}
+
+.exec-mode-seg {
+  display: inline-flex; padding: 2px; border-radius: 8px;
+  background: var(--bg-surface); border: 1px solid var(--border-2);
+}
+.exec-mode-btn {
+  padding: 3px 10px; border-radius: 6px; font-size: 11.5px; color: var(--ink-3); font-weight: 550;
+}
+.exec-mode-btn.active { background: var(--bg-surface-2); color: var(--ink-1); }
+
+.exec-scope-card {
+  margin: 12px 0; padding: 16px 18px; border-radius: 12px;
+  background: linear-gradient(135deg, var(--amber-bg), var(--bg-surface) 60%);
+  border: 1px solid var(--amber-bd);
+}
+.exec-scope-title { font-size: 14px; font-weight: 650; color: var(--ink-1); margin-bottom: 10px; }
+.exec-scope-list { margin: 0 0 14px; padding-left: 18px; color: var(--ink-2); font-size: 12.6px; line-height: 1.75; }
+.exec-pref-pill {
+  display: inline-flex; align-items: center; gap: 5px;
+  font-size: 11.5px; color: var(--ink-3); padding: 3px 9px; border-radius: 999px;
+  background: var(--bg-sidebar); border: 1px solid var(--border-1);
+}
+.exec-pref-pill:hover { color: var(--ink-1); border-color: var(--border-2); }
+.exec-drawer-sweep {
+  font-size: 10.5px; color: var(--ink-4); padding: 2px 6px; border-radius: 5px;
+}
+.exec-drawer-sweep:hover { color: var(--ink-1); background: var(--bg-hover); }
+</style>
+</head>
+<body>
+
+<!-- Top Prototype Workbench Control Strip -->
+<header class="proto-strip">
+  <div class="proto-strip-left">
+    <span class="proto-badge">UX PROTOTYPE</span>
+    <span class="proto-title">左侧栏研究心智重塑：「新探索 / 新研究」与「正式研究 vs 临时对话」隔离打磨</span>
+  </div>
+  <div class="proto-strip-right">
+    <div class="ctrl-group" id="copyPresetGroup" title="实时切换文案风格">
+      <button class="ctrl-pill active" data-copy="explore">探索派（新探索 / 随手聊）</button>
+      <button class="ctrl-pill" data-copy="research">研究派（新研究 / 临时对话）</button>
+      <button class="ctrl-pill" data-copy="workbench">工作台派（发起研究 / 草稿闲聊）</button>
+    </div>
+    <button class="ctrl-btn" id="xrayToggle" title="透视每一块对应的 DSH 源码 Seam">DSH Seam X-Ray</button>
+    <button class="ctrl-btn" id="themeToggle" title="切换深浅色主题">浅色模式</button>
+    <button class="ctrl-btn" id="resetBtn" title="重置所有交互状态">重置演示</button>
+  </div>
+</header>
+
+<!-- Main 3-Column Interactive App -->
+<div class="app-shell">
+  <!-- LEFT SIDEBAR -->
+  <aside class="sidebar" id="sidebar" data-seam="sidebar">
+    <span class="xray-tag">sidebar (pack 薄壳)</span>
+    <div class="sb-header">
+      <div class="sb-brand">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none">
+          <path d="M12.2 3.2c1.1 2.7 1.2 4.9.3 6.8 2.8.4 5.3 1.7 7.1 3.7-2.4.7-4.8.7-7.1-.1-1.3 2.5-3.9 4.5-7.4 5.4 1.3-2.1 1.8-4.2 1.5-6.4-1.5-.8-2.7-1.9-3.5-3.2 2.4-.1 4.5.3 6.3 1.1.8-2.2 1.5-4.7 2.8-7.3Z" fill="currentColor"/>
+          <circle cx="15.2" cy="11.8" r="1.15" fill="var(--bg-sidebar)"/>
+        </svg>
+        <span id="brandTitleText">Orca 深度搜索</span>
+      </div>
+      <button class="sb-icon-btn" title="收起侧栏（示意）">
+        <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4">
+          <rect x="2" y="2.5" width="12" height="11" rx="2"/>
+          <line x1="6" y1="2.5" x2="6" y2="13.5"/>
+        </svg>
+      </button>
+    </div>
+
+    <!-- Primary CTA Button -->
+    <div class="sb-cta-wrap" data-seam="new-cta">
+      <span class="xray-tag">CTA → startResearch()</span>
+      <button class="sb-cta" id="newCtaBtn"></button>
+    </div>
+
+    <!-- Global Panel Row -->
+    <nav class="sb-nav">
+      <button class="sb-nav-row" id="hubNavBtn">
+        <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5">
+          <circle cx="7.2" cy="7.2" r="4.8"/>
+          <path d="M11 11l3 3" stroke-linecap="round"/>
+        </svg>
+        <span id="hubNavLabel">研究工作台</span>
+        <span class="sb-nav-count" id="hubCount"></span>
+      </button>
+    </nav>
+
+    <!-- Dynamic Workspace / Research Session Browser -->
+    <div id="sidebarBrowser" style="display:flex;flex-direction:column;flex:1;min-height:0;" data-seam="sidebar.workspaces">
+      <span class="xray-tag">sidebar.workspaces (priority -1)</span>
+    </div>
+
+    <div class="sb-footer" id="sidebarFooter">
+      <span>工作区：research-workspace</span>
+      <span style="font-size:11px;color:var(--ink-4)">v0.2.1-rc.5</span>
+    </div>
+  </aside>
+
+  <!-- CENTER MAIN CANVAS -->
+  <main class="main-canvas" id="mainCanvas"></main>
+
+  <!-- RIGHT UX PLAYGROUND / STATE & WALKTHROUGH INSPECTOR -->
+  <aside class="inspector">
+    <div class="insp-tabs">
+      <button class="insp-tab active" data-insp="walkthrough">演练剧本 (4)</button>
+      <button class="insp-tab" data-insp="state">实时状态 & 判据</button>
+    </div>
+    <div class="insp-body" id="inspectorBody"></div>
+  </aside>
+</div>
+
+<!-- Bottom Floating Variant Switcher -->
+<div class="variant-dock" role="navigation" aria-label="切换侧栏结构方案">
+  <button class="vd-arrow" id="prevVar" title="上一个方案 (←)">←</button>
+  <div class="vd-pills" id="variantPills"></div>
+  <button class="vd-arrow" id="nextVar" title="下一个方案 (→)">→</button>
+</div>
+
+<!-- Toast Notification -->
+<div class="toast" id="toast"></div>
+
+<!-- Promote / Rename Modal -->
+<div class="modal-backdrop" id="promoteModal">
+  <div class="modal">
+    <h3 id="modalHeading">转为正式研究课题</h3>
+    <p id="modalDesc">进入研究立项后，该对话将从临时区升格至上方「研究课题」主区，并创建专属 drt_ 档案目录。</p>
+    <input type="text" id="modalTitleInput" placeholder="输入正式研究课题名称…" />
+    <div class="modal-actions">
+      <button class="hdr-btn" id="modalCancel">取消</button>
+      <button class="hdr-btn primary" id="modalConfirm">确认立项并转正</button>
+    </div>
+  </div>
+</div>
+
+<script>
+/* ============================================================================
+ * PART 1: Portable Pure State Machine (liftable into packages/deep-research-pack/src/lib)
+ * Zero DOM dependencies: pure functions over sessions + Host researchRun projection.
+ * ============================================================================ */
+const SidebarUxModel = (() => {
+  /**
+   * Authoritative classification predicate matching Host `researchRun` projection:
+   * - blank: provisional unsent exploration draft
+   * - formal: entered research lifecycle (phase !== 'idle' || slug !== null)
+   * - casual: chatted without entering research (phase === 'idle' && slug === null)
+   */
+  function classifySession(session) {
+    if (session.blank) return 'draft';
+    const p = session.researchRun;
+    if (p && (p.phase !== 'idle' || p.slug !== null)) return 'formal';
+    return 'casual';
+  }
+
+  /**
+   * Partition sessions into draft / formal (attention-first) / casual (recency-first).
+   */
+  function partitionSessions(sessions, query = '') {
+    const q = query.trim().toLowerCase();
+    const visible = sessions.filter((s) => {
+      if (s.archived) return false;
+      if (!q) return true;
+      if (s.blank) return false;
+      return (s.title || '').toLowerCase().includes(q)
+        || (s.researchRun?.slug || '').toLowerCase().includes(q);
+    });
+
+    const drafts = [];
+    const formalActive = [];
+    const formalDelivered = [];
+    const casual = [];
+
+    for (const s of visible) {
+      const kind = classifySession(s);
+      if (kind === 'draft') {
+        drafts.push(s);
+      } else if (kind === 'formal') {
+        if (s.researchRun.phase === 'delivered') formalDelivered.push(s);
+        else formalActive.push(s);
+      } else {
+        casual.push(s);
+      }
+    }
+
+    const phaseRank = { hitl_pending: 0, running: 1, intake: 2 };
+    formalActive.sort((a, b) => {
+      const ra = phaseRank[a.researchRun.phase] ?? 9;
+      const rb = phaseRank[b.researchRun.phase] ?? 9;
+      if (ra !== rb) return ra - rb;
+      return b.updatedAt - a.updatedAt;
+    });
+    formalDelivered.sort((a, b) => b.updatedAt - a.updatedAt);
+    casual.sort((a, b) => b.updatedAt - a.updatedAt);
+
+    return {
+      drafts,
+      formalActive,
+      formalDelivered,
+      formalAll: [...formalActive, ...formalDelivered],
+      casual,
+      allFlatBefore: [...drafts, ...[...formalActive, ...formalDelivered, ...casual].sort((a, b) => b.updatedAt - a.updatedAt)],
+    };
+  }
+
+  function slugify(title) {
+    const map = [
+      [/gpu|显卡|游戏/i, 'gpu-gaming-comparison'],
+      [/乒乓|体育/i, 'table-tennis-cn-us'],
+      [/算力|芯片/i, 'ai-chip-supply-chain'],
+      [/机器人|灵巧手/i, 'embodied-dexterous-hand'],
+      [/新能源|固态电池/i, 'solid-state-battery-2026'],
+    ];
+    for (const [re, slug] of map) if (re.test(title)) return slug;
+    return 'topic-' + Math.random().toString(36).slice(2, 7);
+  }
+
+  /** Pure reducer for prototype lifecycle transitions */
+  function reduce(state, action) {
+    const now = Date.now();
+    switch (action.type) {
+      case 'SELECT_SESSION': {
+        const target = state.sessions.find((s) => s.id === action.id);
+        const kind = target ? classifySession(target) : null;
+        return {
+          ...state,
+          activeId: action.id,
+          hubOpen: false,
+          tempExpanded: kind === 'casual' ? true : state.tempExpanded,
+          variantBTab: kind === 'casual' ? 'casual' : (kind === 'formal' ? 'formal' : state.variantBTab),
+        };
+      }
+      case 'START_NEW_EXPLORATION': {
+        const existingDraft = state.sessions.find((s) => s.blank && !s.archived);
+        if (existingDraft) {
+          return { ...state, activeId: existingDraft.id, hubOpen: false };
+        }
+        const draft = {
+          id: 'draft-' + Math.random().toString(36).slice(2, 7),
+          blank: true,
+          archived: false,
+          title: '',
+          updatedAt: now,
+          updatedLabel: '刚刚',
+          ageDays: 0,
+          researchRun: null,
+          messages: [],
+        };
+        return {
+          ...state,
+          sessions: [draft, ...state.sessions],
+          activeId: draft.id,
+          hubOpen: false,
+          logs: [{ time: '刚刚', text: '点击主入口 → 进入<b>空白准备态</b>（不污染正式研究课题列表）' }, ...state.logs],
+        };
+      }
+      case 'SEND_CASUAL_MESSAGE': {
+        const text = action.text.trim();
+        if (!text) return state;
+        const sessions = state.sessions.map((s) => {
+          if (s.id !== state.activeId) return s;
+          const wasBlank = s.blank;
+          return {
+            ...s,
+            blank: false,
+            title: s.title || text.slice(0, 26),
+            updatedAt: now,
+            updatedLabel: '刚刚',
+            ageDays: 0,
+            researchRun: s.researchRun ?? { phase: 'idle', slug: null, hitlKind: null, deliveredPath: null },
+            messages: [
+              ...s.messages,
+              { role: 'user', text },
+              {
+                role: 'assistant',
+                text: wasBlank
+                  ? `好的，我们先随便聊聊「${text.slice(0, 18)}」。这是一次轻量探索，不会占用你的正式研究列表；如果你想让我拉起多智能体团队做一手信源深挖与对抗核查，随时告诉我或点击上方「转为正式研究」。`
+                  : '收到，已补充说明。如果你决定把它立项成正式研究报告，随时可以一键转正。',
+              },
+            ],
+          };
+        });
+        return {
+          ...state,
+          sessions,
+          tempExpanded: true,
+          variantBTab: 'casual',
+          logs: [{ time: '刚刚', text: `发送随手聊「<b>${text.slice(0, 18)}</b>」→ 自动收入隔离区（<code>phase=idle, slug=null</code>）` }, ...state.logs],
+        };
+      }
+      case 'PROMOTE_TO_RESEARCH': {
+        const targetId = action.id || state.activeId;
+        const formalTitle = (action.formalTitle || '').trim();
+        let promotedTitle = formalTitle;
+        const sessions = state.sessions.map((s) => {
+          if (s.id !== targetId) return s;
+          promotedTitle = formalTitle || s.title || '未命名研究课题';
+          const slug = s.researchRun?.slug || slugify(promotedTitle);
+          return {
+            ...s,
+            blank: false,
+            title: promotedTitle,
+            updatedAt: now,
+            updatedLabel: '刚刚',
+            ageDays: 0,
+            researchRun: {
+              phase: 'hitl_pending',
+              slug,
+              hitlKind: 'hitl1',
+              deliveredPath: null,
+              stageNote: 'HITL1 立项待你拍板',
+              evidenceCount: 0,
+            },
+            messages: [
+              ...s.messages,
+              ...(action.userPrompt ? [{ role: 'user', text: action.userPrompt }] : []),
+              {
+                role: 'assistant',
+                text: `已启动深度研究立项，创建档案目录 drt_${slug}/。请确认以下研究契约（范围、信源口径与深度），拍板后我立即组建研究团队开挖。`,
+              },
+            ],
+          };
+        });
+        return {
+          ...state,
+          sessions,
+          activeId: targetId,
+          lastPromotedId: targetId,
+          variantBTab: 'formal',
+          logs: [{ time: '刚刚', text: `✨ <b>自动转正</b>：「${promotedTitle}」离开临时区 → 升格进入「研究课题」主区（<code>HITL1 待拍板</code>）` }, ...state.logs],
+        };
+      }
+      case 'ADVANCE_PHASE': {
+        const sessions = state.sessions.map((s) => {
+          if (s.id !== state.activeId || !s.researchRun) return s;
+          if (s.researchRun.phase === 'hitl_pending') {
+            return {
+              ...s,
+              updatedAt: now,
+              updatedLabel: '刚刚',
+              researchRun: {
+                ...s.researchRun,
+                phase: 'running',
+                hitlKind: null,
+                stageNote: 'W2 多路检索中 · 14 张证据卡',
+                evidenceCount: 14,
+              },
+              messages: [
+                ...s.messages,
+                { role: 'user', text: '确认计划，按深度模式推进。' },
+                { role: 'assistant', text: 'Protocol v1 已锁定，已派出 Scout × 2 + Analyst 并发检索一手信源并建卡，完成后交 Critic 对抗核查。' },
+              ],
+            };
+          }
+          if (s.researchRun.phase === 'running') {
+            return {
+              ...s,
+              updatedAt: now,
+              updatedLabel: '刚刚',
+              researchRun: {
+                ...s.researchRun,
+                phase: 'delivered',
+                deliveredPath: `drt_${s.researchRun.slug}/final/brief-v1.json`,
+                stageNote: '已交付 · 26 张证据卡 · Critic PASS',
+                evidenceCount: 26,
+              },
+              messages: [
+                ...s.messages,
+                { role: 'assistant', text: `研究已完成 2 轮 Critic 对抗核查（PASS），正式交付视觉简报与 16:9 演示稿（drt_${s.researchRun.slug}/final/brief-v1.json）。` },
+              ],
+            };
+          }
+          return s;
+        });
+        const cur = sessions.find((s) => s.id === state.activeId);
+        const phaseLabel = cur?.researchRun?.phase === 'running' ? '研究中（W2 检索）' : '已交付（终稿就绪）';
+        return {
+          ...state,
+          sessions,
+          logs: [{ time: '刚刚', text: `推进研究阶段：「<b>${cur?.title}</b>」→ ${phaseLabel}` }, ...state.logs],
+        };
+      }
+      case 'SWEEP_OLD_CASUAL': {
+        let swept = 0;
+        const sessions = state.sessions.map((s) => {
+          if (!s.archived && classifySession(s) === 'casual' && s.ageDays >= 7) {
+            swept += 1;
+            return { ...s, archived: true };
+          }
+          return s;
+        });
+        const activeGone = sessions.find((s) => s.id === state.activeId)?.archived;
+        const nextActive = activeGone ? (sessions.find((s) => !s.archived && classifySession(s) === 'formal')?.id ?? null) : state.activeId;
+        return {
+          ...state,
+          sessions,
+          activeId: nextActive,
+          logs: [{ time: '刚刚', text: `🧹 一键归档 <b>${swept}</b> 条超过 7 天的临时对话（正式研究课题 0 受影响）` }, ...state.logs],
+        };
+      }
+      default:
+        return state;
+    }
+  }
+
+  return { classifySession, partitionSessions, reduce };
+})();
+
+/* ============================================================================
+ * PART 2: Seed Data (Authentic Orca Deep Research workspace items) & Copy Presets
+ * ============================================================================ */
+const COPY_PRESETS = {
+  explore: {
+    label: '探索派',
+    cta: '新探索',
+    draftRow: '新探索 · 未开始',
+    formalSection: '研究课题',
+    casualSection: '随手聊',
+    casualHint: '未立项的轻量问答与试探，立项后自动转正为研究课题',
+    casualChip: '随手聊 · 未立项',
+    promoteBtn: '转为正式研究',
+  },
+  research: {
+    label: '研究派',
+    cta: '新研究',
+    draftRow: '新研究草稿',
+    formalSection: '正式研究',
+    casualSection: '临时对话',
+    casualHint: '还没进入研究状态的对话，不占用正式研究列表',
+    casualChip: '临时对话',
+    promoteBtn: '立项转正',
+  },
+  workbench: {
+    label: '工作台派',
+    cta: '发起研究',
+    draftRow: '准备立项…',
+    formalSection: '研究档案',
+    casualSection: '草稿与闲聊',
+    casualHint: '临时讨论区；触发立项即自动归档入研究档案',
+    casualChip: '草稿对话',
+    promoteBtn: '升格为研究档案',
+  },
+};
+
+const VARIANTS = [
+  { id: 'D', name: 'Owner 定案 · 管理者无痛版（推荐）', short: '★ 管理者无痛版（Owner定案）' },
+  { id: 'A', name: '方案 A · 上下双区硬隔离', short: '方案 A · 上下硬隔离' },
+  { id: 'B', name: '方案 B · 顶部分栏双轨 Tab', short: '方案 B · 顶部分栏' },
+  { id: 'C', name: '方案 C · 状态看板 + 底部草稿箱', short: '方案 C · 状态看板' },
+  { id: 'BEFORE', name: '对比：现状基线（改造前）', short: '现状（改造前）' },
+];
+
+function createInitialSessions() {
+  const now = Date.now();
+  const h = 3600 * 1000;
+  const d = 24 * h;
+  return [
+    {
+      id: 'run-chip',
+      blank: false, archived: false,
+      title: 'AI 基础设施国产算力芯片供应链尽调',
+      updatedAt: now - 12 * 60 * 1000, updatedLabel: '12分钟', ageDays: 0,
+      researchRun: { phase: 'hitl_pending', slug: 'domestic-ai-chip-supply', hitlKind: 'hitl1', deliveredPath: null, stageNote: 'HITL1 立项待拍板', evidenceCount: 0 },
+      messages: [
+        { role: 'user', text: '帮我系统尽调 2026 年国内主流 AI 训练/推理芯片的封装产能瓶颈、生态迁移成本与真实交付口径。' },
+        { role: 'assistant', text: '已生成研究契约草案（Protocol v1）：拆分为晶圆/CoWoS 替代产能、软件栈迁移成本、互联网大厂实测采购三条主线，并挂接「定量校验 + 反例核查」双透镜。请确认后立即派出团队开挖。' },
+      ],
+    },
+    {
+      id: 'run-hand',
+      blank: false, archived: false,
+      title: '具身智能灵巧手核心部件 BOM 成本拆解',
+      updatedAt: now - 35 * 60 * 1000, updatedLabel: '35分钟', ageDays: 0,
+      researchRun: { phase: 'running', slug: 'dexterous-hand-bom', hitlKind: null, deliveredPath: null, stageNote: 'W2 检索中 · 19 张证据卡', evidenceCount: 19 },
+      messages: [
+        { role: 'user', text: '拆解灵巧手空心杯电机、微型丝杠、触觉传感器的国产替代进度与量产 BOM 降本曲线。' },
+        { role: 'assistant', text: '团队正在执行第 2 波次检索（Scout × 2 查上市公司公告与产业链纪要，Analyst 建立 BOM 口径对齐表），当前已入库 19 张一手证据卡。' },
+      ],
+    },
+    {
+      id: 'run-industrial',
+      blank: false, archived: false,
+      title: '2026年1–11月工业自动化行业竞争格局',
+      updatedAt: now - 7 * h, updatedLabel: '7小时', ageDays: 0,
+      researchRun: { phase: 'delivered', slug: 'industrial-automation-landscape', hitlKind: null, deliveredPath: 'drt_industrial-automation-landscape/final/brief-v1.json', stageNote: '已交付 · 38 张证据卡 · 3 轮核查', evidenceCount: 38 },
+      messages: [
+        { role: 'user', text: '调研 2026 年 1–11 月中国工业自动化行业竞争格局与主要竞争对手业绩对比。' },
+        { role: 'assistant', text: '已完成 3 轮 Critic 对抗核查（R3 PASS，修正 12 处口径冲突），沉淀 38 张证据卡。视觉简报与 16:9 演示已交付，可直接点击上方「打开简报」精读或导出独立 HTML。' },
+      ],
+    },
+    {
+      id: 'run-huawei',
+      blank: false, archived: false,
+      title: '华为 GPU 风险与落地尽调',
+      updatedAt: now - 5 * d, updatedLabel: '5天', ageDays: 5,
+      researchRun: { phase: 'delivered', slug: 'huawei-gpu-due-diligence', hitlKind: null, deliveredPath: 'drt_huawei-gpu-due-diligence/final/brief-v1.json', stageNote: '已交付 · 24 张证据卡', evidenceCount: 24 },
+      messages: [
+        { role: 'user', text: '评估昇腾集群在千亿参数推理落地中的真实风险点与替代方案。' },
+        { role: 'assistant', text: '尽调终稿已交付（24 张一手证据卡，含实测吞吐与算子适配清单）。' },
+      ],
+    },
+    // Casual / Temporary chats (idle, no drt_ slug)
+    {
+      id: 'chat-gpu-game',
+      blank: false, archived: false,
+      title: '头部 GPU 显卡游戏选购对比',
+      updatedAt: now - 2 * d, updatedLabel: '2天', ageDays: 2,
+      researchRun: { phase: 'idle', slug: null, hitlKind: null, deliveredPath: null },
+      messages: [
+        { role: 'user', text: '4K 打黑神话买 5080 还是蹲 5090D，性价比咋样？' },
+        { role: 'assistant', text: '如果只是 4K60+ 光追游戏，5080 开 DLSS 性价比明显更高；5090D 的溢价更多在显存与本地大模型推理场景。如果你需要做一张跨代实测帧率 + 价格趋势的深度对比表，我可以帮你直接转成正式研究。' },
+      ],
+    },
+    {
+      id: 'chat-pingpong',
+      blank: false, archived: false,
+      title: '中美乒乓球的差异',
+      updatedAt: now - 7 * d, updatedLabel: '7天', ageDays: 7,
+      researchRun: { phase: 'idle', slug: null, hitlKind: null, deliveredPath: null },
+      messages: [
+        { role: 'user', text: '随便聊聊，为啥中国乒乓球是举国体制而美国更偏俱乐部？' },
+        { role: 'assistant', text: '主要是青少年培养路径与商业联赛结构不同——国内是体校→省队→国家队金字塔，美国则以社区俱乐部和大学社团为主。' },
+      ],
+    },
+    {
+      id: 'chat-translate',
+      blank: false, archived: false,
+      title: '帮我润色一段英文周报',
+      updatedAt: now - 9 * d, updatedLabel: '9天', ageDays: 9,
+      researchRun: { phase: 'idle', slug: null, hitlKind: null, deliveredPath: null },
+      messages: [
+        { role: 'user', text: '把这三句进度更新润色成简洁自然的英文发给合作方。' },
+        { role: 'assistant', text: '已给出精简版与正式版两个英文版本供你直接复制。' },
+      ],
+    },
+    {
+      id: 'chat-e2e',
+      blank: false, archived: false,
+      title: 'E2E 负控 B：无错误的长时测试',
+      updatedAt: now - 12 * d, updatedLabel: '12天', ageDays: 12,
+      researchRun: { phase: 'idle', slug: null, hitlKind: null, deliveredPath: null },
+      messages: [
+        { role: 'user', text: '测试一下长时响应和流恢复。' },
+        { role: 'assistant', text: '收到，这是一条早期测试对话。' },
+      ],
+    },
+    {
+      id: 'chat-regex',
+      blank: false, archived: false,
+      title: '查一下 SQLite FTS5 中文分词怎么配',
+      updatedAt: now - 14 * d, updatedLabel: '14天', ageDays: 14,
+      researchRun: { phase: 'idle', slug: null, hitlKind: null, deliveredPath: null },
+      messages: [
+        { role: 'user', text: 'SQLite FTS5 默认 unicode61 对中文支持不好，最轻量方案是什么？' },
+        { role: 'assistant', text: '无外部扩展时最常用 trigram tokenizer（SQLite 3.34+ 内置）。' },
+      ],
+    },
+    {
+      id: 'chat-coffee',
+      blank: false, archived: false,
+      title: '周末手冲耶加雪菲水温建议',
+      updatedAt: now - 16 * d, updatedLabel: '16天', ageDays: 16,
+      researchRun: { phase: 'idle', slug: null, hitlKind: null, deliveredPath: null },
+      messages: [
+        { role: 'user', text: '浅烘水洗耶加雪菲用 V60 几度水比较出花香？' },
+        { role: 'assistant', text: '建议 92–93°C，1:15 粉水比，三段注水总时长控制在 2 分 10 秒左右。' },
+      ],
+    },
+  ];
+}
+
+/* ============================================================================
+ * PART 3: App Shell State & Rendering
+ * ============================================================================ */
+function readInitialVariant() {
+  const param = new URLSearchParams(location.search).get('variant');
+  if (param && VARIANTS.some((v) => v.id === param.toUpperCase())) return param.toUpperCase();
+  return 'D';
+}
+
+function createInitialState() {
+  return {
+    variant: readInitialVariant(),
+    copyKey: 'research',
+    theme: 'dark',
+    xray: false,
+    inspectorTab: 'walkthrough',
+    searchOpen: false,
+    searchQuery: '',
+    tempExpanded: false,
+    variantBTab: 'formal',
+    deliveredViewMode: 'brief',
+    hubOpen: false,
+    activeId: 'run-industrial',
+    lastPromotedId: null,
+    sessions: createInitialSessions(),
+    logs: [
+      { time: '初始态', text: '当前展示 <b>Owner 定案（管理者无痛版）</b>：去黑话、报告书架直达简报、零弹窗转正' },
+    ],
+  };
+}
+
+let state = createInitialState();
+let pendingPromoteId = null;
+let toastTimer = null;
+
+function dispatch(action) {
+  state = SidebarUxModel.reduce(state, action);
+  render();
+}
+
+function showToast(msg, actionLabel, onAction) {
+  const el = document.getElementById('toast');
+  el.innerHTML = '';
+  const span = document.createElement('span');
+  span.textContent = msg;
+  el.appendChild(span);
+  if (actionLabel && onAction) {
+    const btn = document.createElement('button');
+    btn.className = 'mini-act promote';
+    btn.textContent = actionLabel;
+    btn.onclick = () => { el.classList.remove('show'); onAction(); };
+    el.appendChild(btn);
+  }
+  el.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.classList.remove('show'), 4200);
+}
+
+function setVariant(id) {
+  state.variant = id;
+  const url = new URL(location.href);
+  url.searchParams.set('variant', id);
+  history.replaceState(null, '', url.toString());
+  state.logs = [{ time: '切换', text: `切至 <b>${VARIANTS.find((v) => v.id === id).name}</b>` }, ...state.logs];
+  render();
+}
+
+function openPromoteModal(sessionId) {
+  const target = state.sessions.find((s) => s.id === sessionId);
+  if (!target) return;
+  pendingPromoteId = sessionId;
+  const copy = COPY_PRESETS[state.copyKey];
+  document.getElementById('modalHeading').textContent = copy.promoteBtn;
+  document.getElementById('modalDesc').textContent =
+    `确定后将触发研究立项（HITL1），赋予正式课题名称并从「${copy.casualSection}」升格到「${copy.formalSection}」主区。`;
+  const input = document.getElementById('modalTitleInput');
+  input.value = target.title || '2026 新能源固态电池量产进度与成本尽调';
+  document.getElementById('promoteModal').classList.add('open');
+  setTimeout(() => { input.focus(); input.select(); }, 20);
+}
+
+function closePromoteModal() {
+  pendingPromoteId = null;
+  document.getElementById('promoteModal').classList.remove('open');
+}
+
+function esc(s) {
+  return String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]));
+}
+
+function instantPromoteExecutive(sessionId) {
+  const target = state.sessions.find((s) => s.id === sessionId);
+  if (!target) return;
+  const autoTitle = target.title || '新研究课题';
+  dispatch({
+    type: 'PROMOTE_TO_RESEARCH',
+    id: sessionId,
+    formalTitle: autoTitle,
+    userPrompt: `请把这段讨论升级为正式深度调研，先整理一份简洁的调研方案给我确认。`,
+  });
+  showToast(`已为你自动立项「${autoTitle}」，方案待确认（零弹窗）`);
+}
+
+function renderSidebar() {
+  const copy = COPY_PRESETS[state.copyKey];
+  const isBefore = state.variant === 'BEFORE';
+  const isOwner = state.variant === 'D';
+  const part = SidebarUxModel.partitionSessions(state.sessions, state.searchQuery);
+
+  // Brand & nav & footer adapt cleanly for Variant D (Executive Calm)
+  document.getElementById('brandTitleText').textContent = isOwner ? 'Orca 深度研究' : 'Orca 深度搜索';
+  document.getElementById('hubNavLabel').textContent = isOwner ? '方法与归档' : '研究工作台';
+  document.getElementById('hubCount').textContent = isOwner ? '' : `${part.formalAll.length} 份档案`;
+  document.getElementById('hubNavBtn').classList.toggle('active', state.hubOpen);
+  document.getElementById('sidebarFooter').innerHTML = isOwner
+    ? `<span>研究空间 · 设置</span><span style="font-size:11px;color:var(--ink-4)">自动托管</span>`
+    : `<span>工作区：research-workspace</span><span style="font-size:11px;color:var(--ink-4)">v0.2.1-rc.5</span>`;
+
+  // Top CTA button
+  const cta = document.getElementById('newCtaBtn');
+  cta.className = 'sb-cta' + (isBefore ? '' : ' research-accent');
+  cta.innerHTML = `
+    <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5">
+      ${isBefore
+        ? '<circle cx="8" cy="8" r="6"/><path d="M8 5.2v5.6M5.2 8h5.6" stroke-linecap="round"/>'
+        : '<path d="M8 2.2l1.4 3.6 3.6 1.4-3.6 1.4L8 12.2l-1.4-3.6L3 7.2l3.6-1.4L8 2.2Z" stroke-linejoin="round"/>'}
+    </svg>
+    <span>${isBefore ? '新会话' : (isOwner ? '新研究' : esc(copy.cta))}</span>
+    <span class="kbd">⌥⌘N</span>
+  `;
+
+  const browser = document.getElementById('sidebarBrowser');
+  let html = '<span class="xray-tag">sidebar.workspaces (priority -1)</span>';
+
+  // Workspace context strip (Variant D hides raw research-workspace folder bar in single-workspace mode)
+  if (isBefore) {
+    html += `
+      <div class="sb-ws-bar">
+        <span style="font-size:12px;color:var(--ink-3)">工作区</span>
+        <div class="sb-ws-tools">
+          <button class="sb-icon-btn" id="toggleSearchBtn" title="搜索">
+            <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="7" cy="7" r="4.5"/><path d="M10.8 10.8L14 14" stroke-linecap="round"/></svg>
+          </button>
+        </div>
+      </div>
+    `;
+  } else if (!isOwner) {
+    html += `
+      <div class="sb-ws-bar">
+        <button class="sb-ws-pill" title="当前研究工作区（单工作区去层级缩进）">
+          <svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="var(--blue)" stroke-width="1.4"><path d="M2 4.5A1.5 1.5 0 013.5 3h3l1.4 1.5H12.5A1.5 1.5 0 0114 6v5.5a1.5 1.5 0 01-1.5 1.5h-9A1.5 1.5 0 012 11.5v-7z"/></svg>
+          <span>research-workspace</span>
+          <span style="color:var(--ink-4)">▾</span>
+        </button>
+        <div class="sb-ws-tools">
+          <button class="sb-icon-btn" id="toggleSearchBtn" title="搜索研究课题与对话">
+            <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="7" cy="7" r="4.5"/><path d="M10.8 10.8L14 14" stroke-linecap="round"/></svg>
+          </button>
+        </div>
+      </div>
+    `;
+  }
+
+  if (state.searchOpen) {
+    html += `
+      <div class="sb-search-box" style="${isOwner ? 'margin-top:6px;' : ''}">
+        <svg class="sb-search-ico" width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="7" cy="7" r="4.5"/><path d="M10.8 10.8L14 14" stroke-linecap="round"/></svg>
+        <input class="sb-search-input" id="sbSearchInput" placeholder="${isOwner ? '搜索研究报告或对话…' : '搜索课题名、slug 或闲聊…'}" value="${esc(state.searchQuery)}" />
+        ${state.searchQuery ? '<button class="sb-search-clear" id="sbSearchClear">×</button>' : ''}
+      </div>
+    `;
+  }
+
+  // Variant B top segmented tabs
+  if (state.variant === 'B') {
+    const promotedFlash = state.lastPromotedId ? ' pulse' : '';
+    html += `
+      <div class="sb-seg-wrap" data-seam="seg-switch">
+        <span class="xray-tag">pure partition</span>
+        <div class="sb-seg">
+          <button class="sb-seg-btn ${state.variantBTab === 'formal' ? 'active' : ''}${promotedFlash}" data-btab="formal">
+            <span>${esc(copy.formalSection)}</span>
+            <span class="sb-seg-count">${part.formalAll.length}</span>
+          </button>
+          <button class="sb-seg-btn ${state.variantBTab === 'casual' ? 'active' : ''}" data-btab="casual">
+            <span>${esc(copy.casualSection)}</span>
+            <span class="sb-seg-count">${part.casual.length}</span>
+          </button>
+        </div>
+      </div>
+    `;
+  }
+
+  html += '<div class="sb-scroll">';
+
+  // Render draft placeholder row if present
+  const renderDraftRow = (d) => {
+    const active = !state.hubOpen && state.activeId === d.id;
+    return `
+      <button class="row draft-row ${active ? 'active' : ''}" data-open="${d.id}">
+        <span class="row-dot-cell"><span class="dot draft"></span></span>
+        <span class="row-body">
+          <div class="row-title">${isBefore ? '新会话' : esc(copy.draftRow)}</div>
+        </span>
+        <span class="row-time">草稿</span>
+      </button>
+    `;
+  };
+
+  const renderFormalRow = (s) => {
+    const active = !state.hubOpen && state.activeId === s.id;
+    const p = s.researchRun;
+    const dotCls = p.phase === 'hitl_pending' ? 'hitl' : (p.phase === 'delivered' ? 'delivered' : 'running');
+    const tagText = p.phase === 'hitl_pending' ? '待拍板' : (p.phase === 'running' ? '研究中' : '已交付');
+    const tagCls = p.phase === 'hitl_pending' ? 'hitl' : (p.phase === 'running' ? 'running' : 'delivered');
+    const promotedCls = state.lastPromotedId === s.id ? ' just-promoted' : '';
+    return `
+      <div class="row formal ${active ? 'active' : ''}${promotedCls}" role="button" tabindex="0" data-open="${s.id}">
+        <span class="row-dot-cell"><span class="dot ${dotCls}"></span></span>
+        <span class="row-body">
+          <div class="row-title">${esc(s.title)}</div>
+          <div class="row-sub">
+            <span class="row-tag ${tagCls}">${tagText}</span>
+            <span>${p.evidenceCount > 0 ? p.evidenceCount + ' 张证据卡' : '立项确认中'}</span>
+          </div>
+        </span>
+        <span class="row-time">${esc(s.updatedLabel)}</span>
+        <span class="row-hover-act">
+          ${p.phase === 'delivered'
+            ? `<button class="mini-act final" data-open-final="${s.id}" title="直达视觉简报">简报</button>`
+            : `<button class="mini-act" data-open="${s.id}">进入</button>`}
+        </span>
+      </div>
+    `;
+  };
+
+  const renderCasualRow = (s) => {
+    const active = !state.hubOpen && state.activeId === s.id;
+    return `
+      <div class="row casual ${active ? 'active' : ''}" role="button" tabindex="0" data-open="${s.id}">
+        <span class="row-dot-cell">
+          <svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="var(--ink-4)" stroke-width="1.4">
+            <path d="M3 4.5A1.5 1.5 0 014.5 3h7A1.5 1.5 0 0113 4.5v5A1.5 1.5 0 0111.5 11H7l-3 2.5V11h-.5A1.5 1.5 0 013 9.5v-5z"/>
+          </svg>
+        </span>
+        <span class="row-body">
+          <div class="row-title">${esc(s.title)}</div>
+        </span>
+        <span class="row-time">${esc(s.updatedLabel)}</span>
+        <span class="row-hover-act">
+          <button class="mini-act promote" data-promote="${s.id}" title="将该临时对话升格为正式研究">转正</button>
+        </span>
+      </div>
+    `;
+  };
+
+  if (state.variant === 'D') {
+    // Variant D: Owner Executive Calm View (Inbox + Single-line Report Bookshelf + Quiet Other Chats)
+    for (const d of part.drafts) {
+      const active = !state.hubOpen && state.activeId === d.id;
+      html += `
+        <button class="row draft-row ${active ? 'active' : ''}" data-open="${d.id}">
+          <span class="row-dot-cell"><span class="dot draft"></span></span>
+          <span class="row-body"><div class="row-title">新研究</div></span>
+        </button>
+      `;
+    }
+
+    if (part.formalActive.length > 0) {
+      html += `
+        <div class="sb-section-hd" data-seam="researchRun-active">
+          <span class="xray-tag">hitl_pending / running</span>
+          <span class="sb-section-hd-left">
+            <span>进行中</span>
+            <span class="sb-section-pill">${part.formalActive.length}</span>
+          </span>
+          <button class="sb-icon-btn" id="toggleSearchBtn" title="搜索报告与对话" style="width:22px;height:22px">
+            <svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="7" cy="7" r="4.5"/><path d="M10.8 10.8L14 14" stroke-linecap="round"/></svg>
+          </button>
+        </div>
+      `;
+      for (const s of part.formalActive) {
+        const active = !state.hubOpen && state.activeId === s.id;
+        const p = s.researchRun;
+        const isHitl = p.phase === 'hitl_pending';
+        const promotedCls = state.lastPromotedId === s.id ? ' just-promoted' : '';
+        if (isHitl) {
+          const waitLabel = p.hitlKind === 'hitl2' ? '终稿待审阅 · 点此查看' : '方案待确认 · 点此拍板';
+          html += `
+            <button class="exec-card ${active ? 'active' : ''}${promotedCls}" data-open="${s.id}">
+              <div class="exec-card-top">
+                <span class="dot hitl"></span>
+                <span class="exec-card-title">${esc(s.title)}</span>
+              </div>
+              <div class="exec-card-sub">
+                <span>${waitLabel}</span>
+                <span style="color:var(--ink-4);font-weight:400">${esc(s.updatedLabel)}</span>
+              </div>
+            </button>
+          `;
+        } else {
+          html += `
+            <button class="exec-running-row ${active ? 'active' : ''}${promotedCls}" data-open="${s.id}">
+              <span class="row-dot-cell" style="margin-top:2px"><span class="dot running"></span></span>
+              <span class="row-body">
+                <div class="exec-running-title">${esc(s.title)}</div>
+                <div class="exec-running-note">正在收集与核验资料…</div>
+              </span>
+              <span class="row-time" style="margin-top:2px">${esc(s.updatedLabel)}</span>
+            </button>
+          `;
+        }
+      }
+    }
+
+    html += `
+      <div class="sb-section-hd" data-seam="researchRun-delivered">
+        <span class="xray-tag">phase === 'delivered'</span>
+        <span class="sb-section-hd-left">
+          <span>研究报告</span>
+          <span class="sb-section-pill">${part.formalDelivered.length}</span>
+        </span>
+        ${part.formalActive.length === 0 ? `
+          <button class="sb-icon-btn" id="toggleSearchBtn" title="搜索报告与对话" style="width:22px;height:22px">
+            <svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="7" cy="7" r="4.5"/><path d="M10.8 10.8L14 14" stroke-linecap="round"/></svg>
+          </button>` : ''}
+      </div>
+    `;
+    if (part.formalDelivered.length === 0) {
+      html += `<div class="temp-drawer-hint">完成的研究简报会自动收纳在这里</div>`;
+    } else {
+      for (const s of part.formalDelivered) {
+        const active = !state.hubOpen && state.activeId === s.id;
+        html += `
+          <div class="exec-report-row ${active ? 'active' : ''}" role="button" tabindex="0" data-open="${s.id}">
+            <span class="row-dot-cell">
+              <svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="var(--green)" stroke-width="1.5">
+                <path d="M4 2.5h5.5L13 6v7.5a1 1 0 01-1 1H4a1 1 0 01-1-1v-10a1 1 0 011-1z"/>
+                <path d="M9.5 2.5V6H13"/>
+              </svg>
+            </span>
+            <span class="row-body"><div class="row-title">${esc(s.title)}</div></span>
+            <span class="row-time">${esc(s.updatedLabel)}</span>
+            <span class="row-hover-act">
+              <button class="mini-act final" data-open-final="${s.id}">简报</button>
+            </span>
+          </div>
+        `;
+      }
+    }
+
+    const oldCount = part.casual.filter((s) => s.ageDays >= 7).length;
+    html += `
+      <div class="temp-divider" style="border-top-style:solid;border-top-color:var(--border-1)"></div>
+      <div data-seam="researchRun-other">
+        <span class="xray-tag">phase === 'idle' && !slug</span>
+        <div style="display:flex;align-items:center;justify-content:space-between;padding-right:4px">
+          <button class="temp-drawer-hd" id="toggleTempDrawer" style="flex:1">
+            <span class="temp-drawer-left">
+              <span style="font-size:9px;display:inline-block;transform:rotate(${state.tempExpanded ? '90deg' : '0deg'});transition:transform 0.14s">▶</span>
+              <span>其他对话</span>
+              <span class="sb-section-pill">${part.casual.length}</span>
+            </span>
+          </button>
+          ${state.tempExpanded && oldCount > 0 ? `<button class="exec-drawer-sweep" id="sweepCasualBtn" title="归档 7 天前的其他对话">整理旧对话</button>` : ''}
+        </div>
+    `;
+    if (state.tempExpanded) {
+      html += `<div class="temp-drawer-list" style="border-left-style:solid">`;
+      for (const s of part.casual) {
+        const active = !state.hubOpen && state.activeId === s.id;
+        html += `
+          <div class="row casual ${active ? 'active' : ''}" role="button" tabindex="0" data-open="${s.id}">
+            <span class="row-dot-cell">
+              <svg width="11.5" height="11.5" viewBox="0 0 16 16" fill="none" stroke="var(--ink-4)" stroke-width="1.4">
+                <path d="M3 4.5A1.5 1.5 0 014.5 3h7A1.5 1.5 0 0113 4.5v5A1.5 1.5 0 0111.5 11H7l-3 2.5V11h-.5A1.5 1.5 0 013 9.5v-5z"/>
+              </svg>
+            </span>
+            <span class="row-body"><div class="row-title">${esc(s.title)}</div></span>
+            <span class="row-time">${esc(s.updatedLabel)}</span>
+            <span class="row-hover-act">
+              <button class="mini-act promote" data-instant-promote="${s.id}" title="零弹窗直接立项为深度研究">深挖</button>
+            </span>
+          </div>
+        `;
+      }
+      html += `</div>`;
+    }
+    html += `</div>`;
+  } else if (state.variant === 'BEFORE') {
+    // Authentic Before Baseline: flat mixed workspace folder
+    html += `
+      <div class="before-ws-folder">
+        <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="var(--blue)" stroke-width="1.4"><path d="M2 4.5A1.5 1.5 0 013.5 3h3l1.4 1.5H12.5A1.5 1.5 0 0114 6v5.5a1.5 1.5 0 01-1.5 1.5h-9A1.5 1.5 0 012 11.5v-7z"/></svg>
+        <span>research-workspace</span>
+      </div>
+    `;
+    for (const s of part.allFlatBefore) {
+      if (s.blank) {
+        html += renderDraftRow(s);
+        continue;
+      }
+      const active = !state.hubOpen && state.activeId === s.id;
+      const p = s.researchRun;
+      const isFormal = SidebarUxModel.classifySession(s) === 'formal';
+      const dotHtml = isFormal
+        ? `<span class="dot ${p.phase === 'hitl_pending' ? 'hitl' : (p.phase === 'delivered' ? 'delivered' : 'running')}"></span>`
+        : (s.id === 'chat-gpu-game' || s.id === 'chat-pingpong' ? '<span class="dot idle-before"></span>' : '');
+      html += `
+        <div class="row ${active ? 'active' : ''}" role="button" tabindex="0" data-open="${s.id}">
+          <span class="row-dot-cell">${dotHtml}</span>
+          <span class="row-body"><div class="row-title">${esc(s.title)}</div></span>
+          <span class="row-time">${esc(s.updatedLabel)}</span>
+        </div>
+      `;
+    }
+    html += `<div class="before-more">问题现场：正式研究、随便聊聊、测试记录全混在一起，仅靠 7px 圆点区分</div>`;
+  } else if (state.variant === 'A') {
+    // Variant A: Top Formal Research Zone + Bottom Collapsible Isolated Temporary Drawer
+    for (const d of part.drafts) html += renderDraftRow(d);
+
+    html += `
+      <div class="sb-section-hd" data-seam="researchRun-formal">
+        <span class="xray-tag">phase !== 'idle' || slug</span>
+        <span class="sb-section-hd-left">
+          <span>${esc(copy.formalSection)}</span>
+          <span class="sb-section-pill">${part.formalAll.length}</span>
+        </span>
+      </div>
+    `;
+    if (part.formalAll.length === 0) {
+      html += `<div class="temp-drawer-hint">暂无匹配的研究课题</div>`;
+    } else {
+      for (const s of part.formalAll) html += renderFormalRow(s);
+    }
+
+    // Visual hard separation + collapsible temporary drawer
+    const oldCount = part.casual.filter((s) => s.ageDays >= 7).length;
+    html += `
+      <div class="temp-divider"></div>
+      <div data-seam="researchRun-casual">
+        <span class="xray-tag">phase === 'idle' && !slug</span>
+        <button class="temp-drawer-hd" id="toggleTempDrawer">
+          <span class="temp-drawer-left">
+            <span style="font-size:10px;display:inline-block;transform:rotate(${state.tempExpanded ? '90deg' : '0deg'});transition:transform 0.14s">▶</span>
+            <span>${esc(copy.casualSection)}</span>
+            <span class="sb-section-pill">${part.casual.length}</span>
+          </span>
+          <span style="font-size:10.5px;color:var(--ink-4)">${state.tempExpanded ? '收起' : '已隔离'}</span>
+        </button>
+    `;
+    if (state.tempExpanded) {
+      html += `<div class="temp-drawer-hint">${esc(copy.casualHint)}</div>`;
+      html += `<div class="temp-drawer-list">`;
+      for (const s of part.casual) html += renderCasualRow(s);
+      if (oldCount > 0) {
+        html += `
+          <div class="temp-sweep-row">
+            <span>${oldCount} 条超过 7 天</span>
+            <button class="sweep-btn" id="sweepCasualBtn">一键归档旧闲聊</button>
+          </div>
+        `;
+      }
+      html += `</div>`;
+    }
+    html += `</div>`;
+  } else if (state.variant === 'B') {
+    // Variant B: Two-Track Segmented Tabs (100% physical isolation)
+    for (const d of part.drafts) html += renderDraftRow(d);
+    if (state.variantBTab === 'formal') {
+      if (part.formalAll.length === 0) {
+        html += `<div class="temp-drawer-hint" style="padding-top:12px">还没有已立项的研究课题。点「${esc(copy.cta)}」或把随手聊转正即可出现在这里。</div>`;
+      } else {
+        for (const s of part.formalAll) html += renderFormalRow(s);
+      }
+    } else {
+      const oldCount = part.casual.filter((s) => s.ageDays >= 7).length;
+      html += `<div class="temp-drawer-hint" style="padding-top:4px">${esc(copy.casualHint)}</div>`;
+      for (const s of part.casual) html += renderCasualRow(s);
+      if (oldCount > 0) {
+        html += `
+          <div class="temp-sweep-row">
+            <span>${oldCount} 条超过 7 天</span>
+            <button class="sweep-btn" id="sweepCasualBtn">一键归档旧闲聊</button>
+          </div>
+        `;
+      }
+    }
+  } else if (state.variant === 'C') {
+    // Variant C: Research Status Board (Active Focus Cards + Delivered Archive + Bottom Scratchpad)
+    for (const d of part.drafts) html += renderDraftRow(d);
+
+    if (part.formalActive.length > 0) {
+      html += `
+        <div class="sb-section-hd">
+          <span class="sb-section-hd-left">
+            <span>进行中 &amp; 待拍板</span>
+            <span class="sb-section-pill">${part.formalActive.length}</span>
+          </span>
+        </div>
+      `;
+      for (const s of part.formalActive) {
+        const active = !state.hubOpen && state.activeId === s.id;
+        const p = s.researchRun;
+        const isHitl = p.phase === 'hitl_pending';
+        const promotedCls = state.lastPromotedId === s.id ? ' just-promoted' : '';
+        html += `
+          <button class="focus-card ${isHitl ? 'hitl' : ''} ${active ? 'active' : ''}${promotedCls}" data-open="${s.id}">
+            <div class="focus-card-top">
+              <span class="dot ${isHitl ? 'hitl' : 'running'}"></span>
+              <span class="focus-card-title">${esc(s.title)}</span>
+            </div>
+            <div class="focus-card-meta">
+              <span class="row-tag ${isHitl ? 'hitl' : 'running'}">${esc(p.stageNote || (isHitl ? 'HITL1 待拍板' : '进行中'))}</span>
+              <span>${esc(s.updatedLabel)}</span>
+            </div>
+          </button>
+        `;
+      }
+    }
+
+    html += `
+      <div class="sb-section-hd">
+        <span class="sb-section-hd-left">
+          <span>已交付${esc(copy.formalSection)}</span>
+          <span class="sb-section-pill">${part.formalDelivered.length}</span>
+        </span>
+      </div>
+    `;
+    for (const s of part.formalDelivered) html += renderFormalRow(s);
+
+    const oldCount = part.casual.filter((s) => s.ageDays >= 7).length;
+    html += `
+      <div class="temp-divider"></div>
+      <button class="temp-drawer-hd" id="toggleTempDrawer">
+        <span class="temp-drawer-left">
+          <span style="font-size:10px;display:inline-block;transform:rotate(${state.tempExpanded ? '90deg' : '0deg'});transition:transform 0.14s">▶</span>
+          <span>${esc(copy.casualSection)}</span>
+          <span class="sb-section-pill">${part.casual.length}</span>
+        </span>
+        <span style="font-size:10.5px;color:var(--ink-4)">${state.tempExpanded ? '收起' : '折叠收纳'}</span>
+      </button>
+    `;
+    if (state.tempExpanded) {
+      html += `<div class="temp-drawer-list">`;
+      for (const s of part.casual) html += renderCasualRow(s);
+      if (oldCount > 0) {
+        html += `
+          <div class="temp-sweep-row">
+            <span>${oldCount} 条超过 7 天</span>
+            <button class="sweep-btn" id="sweepCasualBtn">一键归档旧闲聊</button>
+          </div>
+        `;
+      }
+      html += `</div>`;
+    }
+  }
+
+  html += '</div>'; // end sb-scroll
+  browser.innerHTML = html;
+
+  // Bind sidebar events
+  const toggleSearch = document.getElementById('toggleSearchBtn');
+  if (toggleSearch) toggleSearch.onclick = () => {
+    state.searchOpen = !state.searchOpen;
+    if (!state.searchOpen) state.searchQuery = '';
+    render();
+    if (state.searchOpen) document.getElementById('sbSearchInput')?.focus();
+  };
+  const searchInput = document.getElementById('sbSearchInput');
+  if (searchInput) searchInput.oninput = (e) => {
+    state.searchQuery = e.target.value;
+    renderSidebar();
+  };
+  const searchClear = document.getElementById('sbSearchClear');
+  if (searchClear) searchClear.onclick = () => { state.searchQuery = ''; renderSidebar(); };
+
+  const toggleTemp = document.getElementById('toggleTempDrawer');
+  if (toggleTemp) toggleTemp.onclick = () => { state.tempExpanded = !state.tempExpanded; renderSidebar(); };
+
+  const sweepBtn = document.getElementById('sweepCasualBtn');
+  if (sweepBtn) sweepBtn.onclick = (e) => {
+    e.stopPropagation();
+    dispatch({ type: 'SWEEP_OLD_CASUAL' });
+    showToast('已归档 7 天前的旧闲聊，正式研究课题全部保留');
+  };
+
+  browser.querySelectorAll('[data-btab]').forEach((el) => {
+    el.onclick = () => {
+      state.variantBTab = el.dataset.btab;
+      state.lastPromotedId = null;
+      renderSidebar();
+    };
+  });
+
+  browser.querySelectorAll('[data-open]').forEach((el) => {
+    el.onclick = () => {
+      state.lastPromotedId = null;
+      dispatch({ type: 'SELECT_SESSION', id: el.dataset.open });
+    };
+  });
+
+  browser.querySelectorAll('[data-promote]').forEach((el) => {
+    el.onclick = (e) => {
+      e.stopPropagation();
+      openPromoteModal(el.dataset.promote);
+    };
+  });
+
+  browser.querySelectorAll('[data-instant-promote]').forEach((el) => {
+    el.onclick = (e) => {
+      e.stopPropagation();
+      instantPromoteExecutive(el.dataset.instantPromote);
+    };
+  });
+
+  browser.querySelectorAll('[data-open-final]').forEach((el) => {
+    el.onclick = (e) => {
+      e.stopPropagation();
+      state.deliveredViewMode = 'brief';
+      dispatch({ type: 'SELECT_SESSION', id: el.dataset.openFinal });
+      showToast('已直达该研究课题的视觉简报');
+    };
+  });
+}
+
+function renderExecutiveMainCanvas(active, main) {
+  if (state.hubOpen) {
+    const part = SidebarUxModel.partitionSessions(state.sessions);
+    main.innerHTML = `
+      <div class="canvas-header">
+        <div class="canvas-hd-left">
+          <span class="canvas-title">方法与归档</span>
+        </div>
+        <div class="canvas-hd-right">
+          <button class="hdr-btn" id="hubBackBtn">返回</button>
+          <button class="hdr-btn primary" id="hubNewBtn">新研究</button>
+        </div>
+      </div>
+      <div class="canvas-body">
+        <div class="insp-card" style="padding:16px">
+          <div style="font-size:14px;font-weight:650;margin-bottom:6px">研究偏好 · 默认自动托管</div>
+          <div style="font-size:12.5px;color:var(--ink-3);line-height:1.6">
+            日常提问无需提前配置。Orca 会根据你的问题自动挑选最合适的研究方法、信息来源和输出篇幅。需要长期固定团队标准（如固定输出一页决策备忘录或优先查上市公司年报）时，可在这里统一设定。
+          </div>
+        </div>
+        <div class="insp-card" style="padding:16px">
+          <div style="font-size:14px;font-weight:650;margin-bottom:10px">全部历史报告与归档（${part.formalDelivered.length} 份已交付）</div>
+          ${part.formalDelivered.map((s) => `
+            <div style="display:flex;align-items:center;justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--border-1)">
+              <span>${esc(s.title)}</span>
+              <button class="hdr-btn green" data-hub-open="${s.id}">阅读简报</button>
+            </div>
+          `).join('')}
+        </div>
+      </div>
+    `;
+    document.getElementById('hubBackBtn').onclick = () => { state.hubOpen = false; render(); };
+    document.getElementById('hubNewBtn').onclick = () => dispatch({ type: 'START_NEW_EXPLORATION' });
+    main.querySelectorAll('[data-hub-open]').forEach((b) => {
+      b.onclick = () => { state.deliveredViewMode = 'brief'; dispatch({ type: 'SELECT_SESSION', id: b.dataset.hubOpen }); };
+    });
+    return;
+  }
+
+  if (!active) {
+    main.innerHTML = `<div class="canvas-body"><div class="hero-empty"><p style="color:var(--ink-3)">从左侧选择一份研究，或点「新研究」直接开始。</p></div></div>`;
+    return;
+  }
+
+  const kind = SidebarUxModel.classifySession(active);
+  const p = active.researchRun;
+  let chipHtml = '';
+  let rightActions = '';
+  let bodyHtml = '';
+
+  if (kind === 'draft') {
+    bodyHtml = `
+      <div class="hero-empty" style="margin-top:36px">
+        <div class="hero-logo">
+          <svg width="26" height="26" viewBox="0 0 24 24" fill="none">
+            <path d="M12.2 3.2c1.1 2.7 1.2 4.9.3 6.8 2.8.4 5.3 1.7 7.1 3.7-2.4.7-4.8.7-7.1-.1-1.3 2.5-3.9 4.5-7.4 5.4 1.3-2.1 1.8-4.2 1.5-6.4-1.5-.8-2.7-1.9-3.5-3.2 2.4-.1 4.5.3 6.3 1.1.8-2.2 1.5-4.7 2.8-7.3Z" fill="currentColor"/>
+            <circle cx="15.2" cy="11.8" r="1.15" fill="var(--bg-canvas)"/>
+          </svg>
+          <span>Orca 深度研究</span>
+        </div>
+        <div class="hero-sub">告诉我你想弄清的问题，我来查证、核对并整理成可直接汇报的简报。</div>
+        <div class="hero-actions-grid" style="margin-top:24px">
+          <button class="hero-card" data-exec-tpl="industry">
+            <div class="hero-card-title">行业格局与竞争对比</div>
+            <div class="hero-card-desc">梳理头部玩家份额变化、盈利口径与近 12 个月关键拐点</div>
+          </button>
+          <button class="hero-card" data-exec-tpl="dd">
+            <div class="hero-card-title">标的 / 供应商风险尽调</div>
+            <div class="hero-card-desc">交叉核查核心壁垒、真实客户口碑与交付风险边界</div>
+          </button>
+          <button class="hero-card" data-exec-tpl="compare">
+            <div class="hero-card-title">多方案选型与成本测算</div>
+            <div class="hero-card-desc">对齐同口径指标，对比 2–3 个候选方案的 ROI 与迁移成本</div>
+          </button>
+          <button class="hero-card" data-exec-tpl="casual">
+            <div class="hero-card-title">先随便聊两句理思路</div>
+            <div class="hero-card-desc">例如：「固态电池 2026 年真能装车吗，先给我 3 分钟科普」</div>
+          </button>
+        </div>
+      </div>
+    `;
+  } else if (kind === 'formal' && p.phase === 'delivered') {
+    chipHtml = `<span class="identity-chip formal">报告已就绪</span>`;
+    rightActions = `
+      <div class="exec-mode-seg">
+        <button class="exec-mode-btn ${state.deliveredViewMode === 'brief' ? 'active' : ''}" data-dmode="brief">简报视图</button>
+        <button class="exec-mode-btn ${state.deliveredViewMode === 'chat' ? 'active' : ''}" data-dmode="chat">原始对话</button>
+      </div>
+      <button class="hdr-btn green" id="hdrFinalBtn">导出分享</button>
+    `;
+    if (state.deliveredViewMode === 'brief') {
+      const evCount = p.evidenceCount || 24;
+      bodyHtml = `
+        <div class="exec-brief-sheet">
+          <div class="exec-brief-kicker">
+            <span>✓ 研究简报 · 可直接用于内部汇报</span>
+            <span style="color:var(--ink-4);font-weight:400">更新于 ${esc(active.updatedLabel)}</span>
+          </div>
+          <h1 class="exec-brief-h1">${esc(active.title)}</h1>
+          <div class="exec-brief-summary">
+            <b>核心判断：</b>头部厂商份额向具备全栈生态与稳定交付能力的企业集中，中游价格竞争已触底；关键分化点在于大客户替换周期与核心部件国产化良率，而非单纯纸面参数领先。
+          </div>
+          <div class="exec-brief-points">
+            <div class="exec-brief-pt">
+              <div class="exec-brief-pt-label">关键实证发现</div>
+              <div class="exec-brief-pt-val">已对齐近三个季度财报与产业链一手调研，排除 4 处统计口径不一致的行业传言。</div>
+            </div>
+            <div class="exec-brief-pt">
+              <div class="exec-brief-pt-label">决策关注与风险边界</div>
+              <div class="exec-brief-pt-val">短期重点跟踪核心零部件交付周期与大客户复购率；若两项指标连续两季走弱需重新评估。</div>
+            </div>
+          </div>
+          <div class="exec-brief-trust">
+            <span>已交叉核验 ${evCount} 份一手公开资料 · 完成独立反例复核</span>
+            <button class="hdr-btn" id="switchToChatBtn" style="height:24px;font-size:11px">查看调研全过程 →</button>
+          </div>
+        </div>
+      `;
+    } else {
+      bodyHtml = active.messages.map((m) => `
+        <div class="msg ${m.role}">
+          <div class="msg-meta">${m.role === 'user' ? '你' : 'Orca 助手'}</div>
+          <div class="msg-bubble">${esc(m.text)}</div>
+        </div>
+      `).join('');
+    }
+  } else {
+    if (kind === 'casual') {
+      chipHtml = `<span class="identity-chip casual">其他对话</span>`;
+      rightActions = `<button class="hdr-btn primary" id="execPromoteBtn">以此发起深度研究</button>`;
+    } else if (p.phase === 'hitl_pending') {
+      chipHtml = `<span class="identity-chip formal hitl">方案待确认</span>`;
+      rightActions = `<button class="hdr-btn primary" id="hdrAdvanceBtn">确认并开始调研 →</button>`;
+    } else {
+      chipHtml = `<span class="identity-chip formal running">调研中</span>`;
+      rightActions = `<button class="hdr-btn green" id="hdrAdvanceBtn">模拟完成并出简报 →</button>`;
+    }
+
+    bodyHtml = active.messages.map((m) => `
+      <div class="msg ${m.role}">
+        <div class="msg-meta">${m.role === 'user' ? '你' : 'Orca 助手'}</div>
+        <div class="msg-bubble">${esc(m.text)}</div>
+      </div>
+    `).join('');
+
+    if (kind === 'formal' && p.phase === 'hitl_pending') {
+      bodyHtml += `
+        <div class="exec-scope-card">
+          <div class="exec-scope-title">开始前和你确认 3 件事，确保方向不跑偏</div>
+          <ul class="exec-scope-list">
+            <li><b>调研重点</b>：聚焦核心瓶颈、真实交付口径与头部玩家对比（自动避开营销软文）。</li>
+            <li><b>输出形式</b>：一页核心决策简报 + 完整对比表，支持一键导出分享。</li>
+            <li><b>时间范围</b>：优先查近 12 个月财报、官方公告与一线实测反馈。</li>
+          </ul>
+          <div class="milestone-actions">
+            <button class="hdr-btn primary" id="cardAdvanceBtn">确认并开始调研</button>
+            <button class="hdr-btn" id="execTweakBtn">微调一下方向</button>
+          </div>
+        </div>
+      `;
+    } else if (kind === 'formal' && p.phase === 'running') {
+      bodyHtml += `
+        <div class="milestone-box running">
+          <div class="milestone-hd">
+            <span>正在为你收集与核验资料…</span>
+            <span class="row-tag running">后台自动推进</span>
+          </div>
+          <div class="milestone-desc">你可以放心切去做别的事，整理出简报后左侧会第一时间提醒你。</div>
+          <div class="milestone-actions">
+            <button class="hdr-btn green" id="cardAdvanceBtn">模拟完成并生成简报 →</button>
+          </div>
+        </div>
+      `;
+    }
+  }
+
+  main.innerHTML = `
+    <div class="canvas-header">
+      <div class="canvas-hd-left">
+        <span class="canvas-title">${active.blank ? '新研究' : esc(active.title)}</span>
+        ${chipHtml}
+      </div>
+      <div class="canvas-hd-right">${rightActions}</div>
+    </div>
+    <div class="canvas-body">${bodyHtml}</div>
+    <div class="composer-dock">
+      <div class="composer-inner">
+        <div class="composer-row">
+          <input class="composer-input" id="composerInput" placeholder="${kind === 'delivered' ? '针对这份简报继续追问，或要求补充某一块…' : '直接说出你想弄清的问题，不需要提前选模式…'}" />
+          <button class="hdr-btn primary" id="composerSendBtn">发送</button>
+        </div>
+        <div class="composer-quick" style="justify-content:space-between;align-items:center">
+          <div style="display:flex;gap:6px;flex-wrap:wrap">
+            ${kind !== 'formal'
+              ? `<button class="quick-chip" id="qCasualBtn">💬 演示：先随便问一句</button>
+                 <button class="quick-chip promote" id="qInstantPromoteBtn">✨ 演示：直接发起深度调研（零弹窗）</button>`
+              : (p.phase !== 'delivered'
+                  ? `<button class="quick-chip amber" id="qAdvanceBtn">▶ 推进到下一步</button>`
+                  : `<button class="quick-chip green" id="qFinalBtn">📊 导出/演示简报</button>`)}
+          </div>
+          <button class="exec-pref-pill" id="execPrefBtn" title="默认全部自动托管；有特殊口径要求时再展开">⚙ 自动托管 · 偏好</button>
+        </div>
+      </div>
+    </div>
+  `;
+
+  const sendInput = () => {
+    const val = document.getElementById('composerInput').value.trim();
+    if (!val) return;
+    if (/深度调研|立项|尽调|竞争格局|系统研究|调研/.test(val) && kind !== 'formal') {
+      dispatch({ type: 'PROMOTE_TO_RESEARCH', id: active.id, formalTitle: val.slice(0, 24), userPrompt: val });
+      showToast('已自动立项并整理好调研方案，等你确认');
+    } else {
+      dispatch({ type: 'SEND_CASUAL_MESSAGE', text: val });
+    }
+  };
+  document.getElementById('composerSendBtn').onclick = sendInput;
+  document.getElementById('composerInput').onkeydown = (e) => { if (e.key === 'Enter') sendInput(); };
+
+  main.querySelectorAll('[data-dmode]').forEach((b) => {
+    b.onclick = () => { state.deliveredViewMode = b.dataset.dmode; renderMainCanvas(); };
+  });
+  document.getElementById('switchToChatBtn')?.addEventListener('click', () => {
+    state.deliveredViewMode = 'chat';
+    renderMainCanvas();
+  });
+  document.getElementById('execPromoteBtn')?.addEventListener('click', () => instantPromoteExecutive(active.id));
+  document.getElementById('qInstantPromoteBtn')?.addEventListener('click', () => {
+    if (active.blank) {
+      dispatch({
+        type: 'PROMOTE_TO_RESEARCH',
+        id: active.id,
+        formalTitle: '2026 固态电池量产进度与成本尽调',
+        userPrompt: '帮我系统调研 2026 年固态电池量产时间表、核心瓶颈与头部厂商路线对比。',
+      });
+      showToast('已自动拟好课题名并生成确认方案（零弹窗）');
+    } else {
+      instantPromoteExecutive(active.id);
+    }
+  });
+  document.getElementById('qCasualBtn')?.addEventListener('click', () => {
+    dispatch({ type: 'SEND_CASUAL_MESSAGE', text: '固态电池 2026 年真能装车吗，先给我 3 分钟科普' });
+    showToast('已安静收纳至底部「其他对话」，不打扰研究报告区');
+  });
+  main.querySelectorAll('[data-exec-tpl]').forEach((b) => {
+    b.onclick = () => {
+      const k = b.dataset.execTpl;
+      if (k === 'casual') {
+        dispatch({ type: 'SEND_CASUAL_MESSAGE', text: '固态电池 2026 年真能装车吗，先给我 3 分钟科普' });
+        showToast('已安静收纳至底部「其他对话」');
+      } else {
+        const titles = {
+          industry: '2026 工业视觉检测行业格局与头部份额对比',
+          dd: '目标国产算力供应商交付能力与风险尽调',
+          compare: '企业级私有化知识库三大方案 ROI 对比',
+        };
+        dispatch({ type: 'PROMOTE_TO_RESEARCH', id: active.id, formalTitle: titles[k], userPrompt: `帮我做一份「${titles[k]}」` });
+        showToast('已整理好 3 点确认方案，拍板即可开跑');
+      }
+    };
+  });
+  const advanceHandler = () => {
+    state.deliveredViewMode = 'brief';
+    dispatch({ type: 'ADVANCE_PHASE' });
+  };
+  document.getElementById('hdrAdvanceBtn')?.addEventListener('click', advanceHandler);
+  document.getElementById('cardAdvanceBtn')?.addEventListener('click', advanceHandler);
+  document.getElementById('qAdvanceBtn')?.addEventListener('click', advanceHandler);
+  document.getElementById('execTweakBtn')?.addEventListener('click', () => {
+    document.getElementById('composerInput').focus();
+    showToast('直接在下方说出你想调整的重点即可');
+  });
+  document.getElementById('execPrefBtn')?.addEventListener('click', () => {
+    showToast('默认全部自动托管：助手会按题型自动匹配深度、来源与简报格式');
+  });
+  const finalHandler = () => showToast(`已导出「${active.title}」独立可分享简报`);
+  document.getElementById('hdrFinalBtn')?.addEventListener('click', finalHandler);
+  document.getElementById('qFinalBtn')?.addEventListener('click', finalHandler);
+}
+
+function renderMainCanvas() {
+  const copy = COPY_PRESETS[state.copyKey];
+  const main = document.getElementById('mainCanvas');
+  const active = state.sessions.find((s) => s.id === state.activeId);
+
+  if (state.variant === 'D') {
+    renderExecutiveMainCanvas(active, main);
+    return;
+  }
+
+  if (state.hubOpen) {
+    const part = SidebarUxModel.partitionSessions(state.sessions);
+    main.innerHTML = `
+      <div class="canvas-header">
+        <div class="canvas-hd-left">
+          <span class="canvas-title">Orca 研究工作台（仅展示正式研究档案）</span>
+        </div>
+        <div class="canvas-hd-right">
+          <button class="hdr-btn" id="hubBackBtn">返回对话</button>
+          <button class="hdr-btn primary" id="hubNewBtn">${esc(copy.cta)}</button>
+        </div>
+      </div>
+      <div class="canvas-body">
+        <p style="color:var(--ink-3);margin-top:0">工作台只聚合盘上真实存在的 <code style="font-family:var(--font-mono)">drt_*</code> 正式研究档案，天然与临时闲聊彻底隔离。</p>
+        ${part.formalAll.map((s) => `
+          <div class="milestone-box ${s.researchRun.phase === 'delivered' ? 'delivered' : (s.researchRun.phase === 'hitl_pending' ? 'hitl' : 'running')}">
+            <div class="milestone-hd">
+              <span>${esc(s.title)}</span>
+              <span class="row-tag ${s.researchRun.phase === 'delivered' ? 'delivered' : (s.researchRun.phase === 'hitl_pending' ? 'hitl' : 'running')}">${esc(s.researchRun.stageNote)}</span>
+            </div>
+            <div class="milestone-desc">档案目录：<code>drt_${esc(s.researchRun.slug)}/</code> · 更新于 ${esc(s.updatedLabel)}</div>
+            <div class="milestone-actions">
+              <button class="hdr-btn primary" data-hub-open="${s.id}">进入研究会话</button>
+            </div>
+          </div>
+        `).join('')}
+      </div>
+    `;
+    document.getElementById('hubBackBtn').onclick = () => { state.hubOpen = false; render(); };
+    document.getElementById('hubNewBtn').onclick = () => dispatch({ type: 'START_NEW_EXPLORATION' });
+    main.querySelectorAll('[data-hub-open]').forEach((b) => {
+      b.onclick = () => dispatch({ type: 'SELECT_SESSION', id: b.dataset.hubOpen });
+    });
+    return;
+  }
+
+  if (!active) {
+    main.innerHTML = `<div class="canvas-body"><div class="hero-empty"><p style="color:var(--ink-3)">请从左侧选择一个研究课题，或点击顶部「${esc(copy.cta)}」。</p></div></div>`;
+    return;
+  }
+
+  const kind = SidebarUxModel.classifySession(active);
+  const p = active.researchRun;
+  let chipHtml = '';
+  let rightActions = '';
+
+  if (kind === 'draft') {
+    chipHtml = `<span class="identity-chip draft">准备探索 · 未入列</span>`;
+  } else if (kind === 'casual') {
+    chipHtml = `<span class="identity-chip casual">${esc(copy.casualChip)}</span>`;
+    rightActions = `<button class="hdr-btn primary" id="hdrPromoteBtn">✨ ${esc(copy.promoteBtn)}</button>`;
+  } else {
+    const cls = p.phase === 'hitl_pending' ? 'hitl' : (p.phase === 'running' ? 'running' : '');
+    const txt = p.phase === 'hitl_pending' ? '正式研究 · HITL1 待拍板' : (p.phase === 'running' ? '正式研究 · 进行中' : '正式研究 · 已交付');
+    chipHtml = `<span class="identity-chip formal ${cls}">${txt}</span>`;
+    rightActions = p.phase === 'delivered'
+      ? `<button class="hdr-btn green" id="hdrFinalBtn">打开简报 &amp; 16:9 演示</button>`
+      : `<button class="hdr-btn primary" id="hdrAdvanceBtn">${p.phase === 'hitl_pending' ? '拍板确认计划 →' : '模拟完成核查并交付 →'}</button>`;
+  }
+
+  let bodyHtml = '';
+
+  // Subtle top banner when inside a Casual/Temporary chat (only in new variants, not BEFORE)
+  let tempBannerHtml = '';
+  if (kind === 'casual' && state.variant !== 'BEFORE') {
+    tempBannerHtml = `
+      <div class="temp-banner" data-seam="casual-banner">
+        <span class="xray-tag">仅 idle && !slug 显示</span>
+        <div class="temp-banner-left">
+          <span>💬</span>
+          <span>当前处于<b>「${esc(copy.casualSection)}」</b>，不会污染你的正式研究列表。聊出值得深挖的方向时，随时可升格立项。</span>
+        </div>
+        <button class="hdr-btn primary" id="bannerPromoteBtn" style="height:26px;font-size:11.5px">${esc(copy.promoteBtn)}</button>
+      </div>
+    `;
+  }
+
+  if (kind === 'draft') {
+    bodyHtml = `
+      <div class="hero-empty">
+        <div class="hero-logo">
+          <svg width="26" height="26" viewBox="0 0 24 24" fill="none">
+            <path d="M12.2 3.2c1.1 2.7 1.2 4.9.3 6.8 2.8.4 5.3 1.7 7.1 3.7-2.4.7-4.8.7-7.1-.1-1.3 2.5-3.9 4.5-7.4 5.4 1.3-2.1 1.8-4.2 1.5-6.4-1.5-.8-2.7-1.9-3.5-3.2 2.4-.1 4.5.3 6.3 1.1.8-2.2 1.5-4.7 2.8-7.3Z" fill="currentColor"/>
+            <circle cx="15.2" cy="11.8" r="1.15" fill="var(--bg-canvas)"/>
+          </svg>
+          <span>Orca 深度研究</span>
+        </div>
+        <div class="hero-sub">想随便聊聊探探路，还是直接拉起多智能体深度研究？不需要提前选目录，系统会按立项自动分流。</div>
+        <div class="hero-actions-grid">
+          <button class="hero-card" id="heroStartCasual">
+            <span class="hero-card-kicker casual">自动归入「${esc(copy.casualSection)}」</span>
+            <div class="hero-card-title">先随便问一句 / 扯扯思路</div>
+            <div class="hero-card-desc">例如：「固态电池 2026 年真能装车吗，先给我 3 分钟科普」——不会弄乱左侧正式研究清单。</div>
+          </button>
+          <button class="hero-card" id="heroStartFormal">
+            <span class="hero-card-kicker formal">直接进入「${esc(copy.formalSection)}」</span>
+            <div class="hero-card-title">发起正式深度研究课题</div>
+            <div class="hero-card-desc">例如：「2026 固态电池量产进度与成本尽调」——立刻立项、起正式课题名并置顶到研究主区。</div>
+          </button>
+        </div>
+      </div>
+    `;
+  } else {
+    bodyHtml = active.messages.map((m) => `
+      <div class="msg ${m.role}">
+        <div class="msg-meta">${m.role === 'user' ? '你' : 'Orca Lead'}</div>
+        <div class="msg-bubble">${esc(m.text)}</div>
+      </div>
+    `).join('');
+
+    if (kind === 'formal') {
+      if (p.phase === 'hitl_pending') {
+        bodyHtml += `
+          <div class="milestone-box hitl">
+            <div class="milestone-hd">
+              <span>⏳ HITL1 研究契约待拍板（drt_${esc(p.slug)}）</span>
+              <span class="row-tag hitl">已转正为正式研究</span>
+            </div>
+            <div class="milestone-desc">本课题已在左侧「${esc(copy.formalSection)}」拥有正式席位与课题名。确认契约后将派出多角色团队并发检索。</div>
+            <div class="milestone-actions">
+              <button class="hdr-btn primary" id="cardAdvanceBtn">拍板确认计划 → 开始研究</button>
+            </div>
+          </div>
+        `;
+      } else if (p.phase === 'running') {
+        bodyHtml += `
+          <div class="milestone-box running">
+            <div class="milestone-hd">
+              <span>⚡ 研究进行中 · ${esc(p.stageNote)}</span>
+              <span class="row-tag running">drt_${esc(p.slug)}</span>
+            </div>
+            <div class="milestone-desc">Scout 与 Analyst 正在后台并发检索一手信源并生成证据卡。</div>
+            <div class="milestone-actions">
+              <button class="hdr-btn green" id="cardAdvanceBtn">模拟 Critic PASS 并交付终稿 →</button>
+            </div>
+          </div>
+        `;
+      } else if (p.phase === 'delivered') {
+        bodyHtml += `
+          <div class="milestone-box delivered">
+            <div class="milestone-hd">
+              <span>✓ 研究报告已正式交付</span>
+              <span class="row-tag delivered">${esc(p.stageNote)}</span>
+            </div>
+            <div class="milestone-desc">档案：<code>drt_${esc(p.slug)}/final/brief-v1.json</code> · 支持视觉简报、16:9 演示、悬停溯源与独立 HTML 导出。</div>
+            <div class="milestone-actions">
+              <button class="hdr-btn green" id="cardFinalBtn">打开视觉简报 &amp; 16:9 演示</button>
+            </div>
+          </div>
+        `;
+      }
+    }
+  }
+
+  main.innerHTML = `
+    <div class="canvas-header">
+      <div class="canvas-hd-left">
+        <span class="canvas-title">${active.blank ? esc(copy.draftRow) : esc(active.title)}</span>
+        ${chipHtml}
+      </div>
+      <div class="canvas-hd-right">${rightActions}</div>
+    </div>
+    ${tempBannerHtml}
+    <div class="canvas-body">${bodyHtml}</div>
+    <div class="composer-dock">
+      <div class="composer-inner">
+        <div class="composer-row">
+          <input class="composer-input" id="composerInput" placeholder="${kind === 'casual' ? '继续随便聊聊，或点下方按钮将其转正为正式研究…' : '输入想法（随手问一句 → 自动进临时区；发起深度研究 → 自动转正入主区）…'}" />
+          <button class="hdr-btn primary" id="composerSendBtn">发送</button>
+        </div>
+        <div class="composer-quick">
+          ${kind !== 'formal'
+            ? `<button class="quick-chip" id="qCasualBtn">💬 模拟：随便聊一句（留在${esc(copy.casualSection)}）</button>
+               <button class="quick-chip promote" id="qPromoteBtn">✨ 模拟：触发立项（自动转正入${esc(copy.formalSection)}）</button>`
+            : (p.phase !== 'delivered'
+                ? `<button class="quick-chip amber" id="qAdvanceBtn">▶ 推进到下一研究阶段</button>`
+                : `<button class="quick-chip green" id="qFinalBtn">📊 打开该课题的视觉简报</button>`)}
+        </div>
+      </div>
+    </div>
+  `;
+
+  // Bind main canvas handlers
+  const sendCasual = () => {
+    const val = document.getElementById('composerInput').value.trim();
+    if (!val) return;
+    if (/深度调研|立项|尽调|竞争格局|系统研究/.test(val) && kind !== 'formal') {
+      dispatch({ type: 'PROMOTE_TO_RESEARCH', id: active.id, formalTitle: val.slice(0, 24), userPrompt: val });
+      showToast(`检测到研究立项，已自动转正至「${copy.formalSection}」`);
+    } else {
+      dispatch({ type: 'SEND_CASUAL_MESSAGE', text: val });
+    }
+  };
+  document.getElementById('composerSendBtn').onclick = sendCasual;
+  document.getElementById('composerInput').onkeydown = (e) => { if (e.key === 'Enter') sendCasual(); };
+
+  document.getElementById('heroStartCasual')?.addEventListener('click', () => {
+    dispatch({ type: 'SEND_CASUAL_MESSAGE', text: '固态电池 2026 年真能装车吗，先给我 3 分钟科普' });
+    showToast(`已收入下方「${copy.casualSection}」隔离区，未污染正式研究列表`);
+  });
+  document.getElementById('heroStartFormal')?.addEventListener('click', () => {
+    dispatch({
+      type: 'PROMOTE_TO_RESEARCH',
+      id: active.id,
+      formalTitle: '2026 固态电池量产进度与成本尽调',
+      userPrompt: '请系统调研 2026 年全固态/半固态电池的量产时间表、核心瓶颈与头部厂商路线对比。',
+    });
+    showToast(`已立项并赋予正式课题名，进入「${copy.formalSection}」主区`);
+  });
+
+  document.getElementById('qCasualBtn')?.addEventListener('click', () => {
+    dispatch({ type: 'SEND_CASUAL_MESSAGE', text: '随便问个问题，这俩型号哪个更适合家用？' });
+  });
+  document.getElementById('qPromoteBtn')?.addEventListener('click', () => openPromoteModal(active.id));
+  document.getElementById('hdrPromoteBtn')?.addEventListener('click', () => openPromoteModal(active.id));
+  document.getElementById('bannerPromoteBtn')?.addEventListener('click', () => openPromoteModal(active.id));
+
+  const advanceHandler = () => dispatch({ type: 'ADVANCE_PHASE' });
+  document.getElementById('hdrAdvanceBtn')?.addEventListener('click', advanceHandler);
+  document.getElementById('cardAdvanceBtn')?.addEventListener('click', advanceHandler);
+  document.getElementById('qAdvanceBtn')?.addEventListener('click', advanceHandler);
+
+  const finalHandler = () => showToast(`已打开「${active.title}」的视觉简报与 16:9 演示稿`);
+  document.getElementById('hdrFinalBtn')?.addEventListener('click', finalHandler);
+  document.getElementById('cardFinalBtn')?.addEventListener('click', finalHandler);
+  document.getElementById('qFinalBtn')?.addEventListener('click', finalHandler);
+}
+
+function renderInspector() {
+  const copy = COPY_PRESETS[state.copyKey];
+  const body = document.getElementById('inspectorBody');
+  const active = state.sessions.find((s) => s.id === state.activeId);
+  const part = SidebarUxModel.partitionSessions(state.sessions);
+
+  document.querySelectorAll('.insp-tab').forEach((btn) => {
+    btn.classList.toggle('active', btn.dataset.insp === state.inspectorTab);
+  });
+
+  if (state.inspectorTab === 'walkthrough') {
+    body.innerHTML = `
+      <div class="insp-card">
+        <div class="insp-card-title"><span>🎯 一键体验关键场景</span></div>
+        <button class="scenario-btn" id="sc1">
+          <div class="scenario-btn-t">1. 随手聊一句 → 看它如何被隔离</div>
+          <div class="scenario-btn-d">新建探索并随便问个小问题，观察它不会污染上方的「${esc(copy.formalSection)}」主区。</div>
+        </button>
+        <button class="scenario-btn" id="sc2">
+          <div class="scenario-btn-t">2. 扯淡聊出火花 → 一键「转正」升格</div>
+          <div class="scenario-btn-d">选中「头部 GPU 显卡游戏选购对比」，将其转正为正式研究，看它如何升格并改名！</div>
+        </button>
+        <button class="scenario-btn" id="sc3">
+          <div class="scenario-btn-t">3. 对比「现状基线」vs「改造后」</div>
+          <div class="scenario-btn-d">切换至改造前混排列表，1 秒体会信息噪音与「新会话」工程感的差异。</div>
+        </button>
+        <button class="scenario-btn" id="sc4">
+          <div class="scenario-btn-t">4. 一键扫除 7 天前的旧闲聊</div>
+          <div class="scenario-btn-d">展开隔离区并一键归档超过 7 天的临时对话（正式研究课题 0 受影响）。</div>
+        </button>
+      </div>
+
+      <div class="insp-card">
+        <div class="insp-card-title"><span>💡 当前方案评析</span><span style="color:var(--blue)">${state.variant}</span></div>
+        <div style="font-size:11.8px;color:var(--ink-2);line-height:1.55">
+          ${state.variant === 'D' ? `
+            <b>★ Owner 定案 · 管理者无痛版（推荐）</b><br>
+            · <b>彻底去黑话</b>：消灭 HITL1 / W2 / drt_slug / 证据卡数 / research-workspace 文件夹噪音；<br>
+            · <b>收件箱 + 报告书架</b>：「进行中」置顶待确认轻卡，「研究报告」单行清爽，<b>点报告直接看简报</b>而非翻聊天记录；<br>
+            · <b>零解释焦虑 &amp; 零弹窗转正</b>：砍掉唠叨横幅与手填课题名弹窗，其他对话安静沉底，一键即深挖；<br>
+            · <b>首屏减负 + 工作台去重</b>：取消重复档案计数与二选一模式卡，全部默认自动托管。
+          ` : state.variant === 'A' ? `
+            <b>方案 A（上下双区硬隔离 · 推荐）</b><br>
+            · 上方一眼全是干净的<b>「${esc(copy.formalSection)}」</b>，零杂音；<br>
+            · 下方虚线分割的<b>「${esc(copy.casualSection)}」</b>默认折叠收纳，需要时点开；<br>
+            · <b>转正感知最强</b>：同屏肉眼可见条目从底部抽屉“升格”进上方主区。
+          ` : state.variant === 'B' ? `
+            <b>方案 B（顶部分栏双轨 Tab）</b><br>
+            · <b>100% 物理隔离</b>，看研究课题时视野里彻底看不到任何闲聊；<br>
+            · 空间利用率最高；<br>
+            · 缺点：切回来找临时对话要多点一次 Tab，转正跨 Tab 需要 Toast 引导。
+          ` : state.variant === 'C' ? `
+            <b>方案 C（状态看板 + 底部草稿箱）</b><br>
+            · 把<b>「进行中 &amp; 待拍板」</b>做成高亮焦点卡，绝不被历史交付淹没；<br>
+            · 极有专业研究台秩序感；<br>
+            · 适合同时跑 2+ 个研究的重度用户。
+          ` : `
+            <b>现状基线（改造前）</b><br>
+            · 顶部与空行写死<b>「新会话」</b>；<br>
+            · 正式研究与随手聊/测试记录混排在 <code>research-workspace</code> 文件夹下；<br>
+            · 只有 7px 小圆点区分，扫一眼完全分不清哪条是正经研究。
+          `}
+        </div>
+      </div>
+
+      <div class="insp-card">
+        <div class="insp-card-title"><span>📝 实时状态变更记录</span></div>
+        <div class="log-list">
+          ${state.logs.slice(0, 6).map((l) => `<div class="log-item">${l.text}</div>`).join('')}
+        </div>
+      </div>
+    `;
+
+    document.getElementById('sc1').onclick = () => {
+      if (state.variant === 'BEFORE') setVariant('D');
+      dispatch({ type: 'START_NEW_EXPLORATION' });
+      setTimeout(() => {
+        dispatch({ type: 'SEND_CASUAL_MESSAGE', text: '固态电池 2026 年真能装车吗，先给我 3 分钟科普' });
+        showToast(state.variant === 'D'
+          ? '已安静收纳至底部「其他对话」，不打扰研究报告区'
+          : `已落入「${COPY_PRESETS[state.copyKey].casualSection}」，上方主区保持干净`);
+      }, 120);
+    };
+    document.getElementById('sc2').onclick = () => {
+      if (state.variant === 'BEFORE') setVariant('D');
+      const gpu = state.sessions.find((s) => s.id === 'chat-gpu-game');
+      if (gpu && SidebarUxModel.classifySession(gpu) === 'casual') {
+        dispatch({ type: 'SELECT_SESSION', id: 'chat-gpu-game' });
+        setTimeout(() => {
+          if (state.variant === 'D') instantPromoteExecutive('chat-gpu-game');
+          else openPromoteModal('chat-gpu-game');
+        }, 150);
+      } else {
+        showToast('「头部 GPU」已经转正啦！点右上角「重置演示」可重新体验');
+      }
+    };
+    document.getElementById('sc3').onclick = () => {
+      setVariant(state.variant === 'BEFORE' ? 'D' : 'BEFORE');
+    };
+    document.getElementById('sc4').onclick = () => {
+      if (state.variant === 'BEFORE') setVariant('D');
+      state.tempExpanded = true;
+      state.variantBTab = 'casual';
+      dispatch({ type: 'SWEEP_OLD_CASUAL' });
+      showToast('已归档 7 天前的旧对话，全部正式研究报告完好无损');
+    };
+  } else {
+    const kind = active ? SidebarUxModel.classifySession(active) : 'none';
+    const p = active?.researchRun;
+    body.innerHTML = `
+      <div class="insp-card">
+        <div class="insp-card-title"><span>🔍 当前会话投影（Host researchRun）</span></div>
+        <div class="kv-row"><span class="kv-k">分类结果</span><span class="kv-v">${kind}</span></div>
+        <div class="kv-row"><span class="kv-k">phase</span><span class="kv-v">${p?.phase ?? 'null'}</span></div>
+        <div class="kv-row"><span class="kv-k">slug</span><span class="kv-v">${p?.slug ? 'drt_' + p.slug : 'null'}</span></div>
+        <div class="kv-row"><span class="kv-k">是否占主区</span><span class="kv-v">${kind === 'formal' ? 'YES（研究课题）' : 'NO（隔离）'}</span></div>
+      </div>
+
+      <div class="insp-card">
+        <div class="insp-card-title"><span>📊 分区统计</span></div>
+        <div class="kv-row"><span class="kv-k">正式研究（进行/待拍板）</span><span class="kv-v">${part.formalActive.length}</span></div>
+        <div class="kv-row"><span class="kv-k">正式研究（已交付）</span><span class="kv-v">${part.formalDelivered.length}</span></div>
+        <div class="kv-row"><span class="kv-k">隔离临时对话</span><span class="kv-v">${part.casual.length}</span></div>
+        <div class="kv-row"><span class="kv-k">已归档闲聊</span><span class="kv-v">${state.sessions.filter((s) => s.archived).length}</span></div>
+      </div>
+
+      <div class="insp-card">
+        <div class="insp-card-title"><span>🧩 确定性分类判据（零猜测）</span></div>
+        <div style="font-family:var(--font-mono);font-size:11px;color:var(--ink-2);line-height:1.6">
+          formal ⟺<br>
+          &nbsp;&nbsp;projection !== null &amp;&amp;<br>
+          &nbsp;&nbsp;(phase !== 'idle' || slug !== null)<br><br>
+          casual ⟺<br>
+          &nbsp;&nbsp;!blank &amp;&amp; !formal
+        </div>
+      </div>
+
+      <div class="insp-card">
+        <div class="insp-card-title"><span>🧱 DSH 纯插件落地 Seam</span></div>
+        <div style="font-size:11.5px;color:var(--ink-2);line-height:1.55">
+          1. <b>按钮改名</b>：<code>cordis.patch.yml</code> 关 <code>ui-sidebar</code>，本包提供薄研究壳注册 <code>sidebar</code> 槽。<br>
+          2. <b>列表硬隔离</b>：保留 <code>ui-workspace</code>（复用服务/弹窗），本包以 <code>priority: -1</code> 接管 <code>sidebar.workspaces</code> 渲染。<br>
+          3. <b>数据判据</b>：直接读既有 Host <code>researchRun</code> 投影，零新后端协议。
+        </div>
+      </div>
+    `;
+  }
+}
+
+function renderVariantDock() {
+  const pills = document.getElementById('variantPills');
+  pills.innerHTML = VARIANTS.map((v) => `
+    <button class="vd-pill ${v.id === 'BEFORE' ? 'before' : (v.id === 'D' ? 'owner' : '')} ${state.variant === v.id ? 'active' : ''}" data-var="${v.id}">
+      ${esc(v.short)}
+    </button>
+  `).join('');
+  pills.querySelectorAll('[data-var]').forEach((b) => {
+    b.onclick = () => setVariant(b.dataset.var);
+  });
+}
+
+function render() {
+  document.documentElement.setAttribute('data-theme', state.theme);
+  document.documentElement.setAttribute('data-xray', state.xray ? 'on' : 'off');
+  document.getElementById('themeToggle').textContent = state.theme === 'dark' ? '浅色模式' : '深色模式';
+  document.getElementById('xrayToggle').classList.toggle('on', state.xray);
+  document.querySelectorAll('#copyPresetGroup .ctrl-pill').forEach((b) => {
+    b.classList.toggle('active', b.dataset.copy === state.copyKey);
+  });
+  renderSidebar();
+  renderMainCanvas();
+  renderInspector();
+  renderVariantDock();
+}
+
+// Global static controls
+document.getElementById('newCtaBtn').onclick = () => dispatch({ type: 'START_NEW_EXPLORATION' });
+document.getElementById('hubNavBtn').onclick = () => { state.hubOpen = !state.hubOpen; render(); };
+
+document.querySelectorAll('#copyPresetGroup .ctrl-pill').forEach((b) => {
+  b.onclick = () => {
+    state.copyKey = b.dataset.copy;
+    state.logs = [{ time: '文案', text: `切换文案预设：<b>${COPY_PRESETS[state.copyKey].label}</b>（${COPY_PRESETS[state.copyKey].cta} / ${COPY_PRESETS[state.copyKey].casualSection}）` }, ...state.logs];
+    render();
+  };
+});
+
+document.getElementById('themeToggle').onclick = () => {
+  state.theme = state.theme === 'dark' ? 'light' : 'dark';
+  render();
+};
+
+document.getElementById('xrayToggle').onclick = () => {
+  state.xray = !state.xray;
+  render();
+};
+
+document.getElementById('resetBtn').onclick = () => {
+  const keepVar = state.variant;
+  const keepCopy = state.copyKey;
+  const keepTheme = state.theme;
+  state = createInitialState();
+  state.variant = keepVar;
+  state.copyKey = keepCopy;
+  state.theme = keepTheme;
+  render();
+  showToast('演示数据与状态已重置');
+};
+
+document.querySelectorAll('.insp-tab').forEach((b) => {
+  b.onclick = () => { state.inspectorTab = b.dataset.insp; renderInspector(); };
+});
+
+document.getElementById('prevVar').onclick = () => {
+  const idx = VARIANTS.findIndex((v) => v.id === state.variant);
+  setVariant(VARIANTS[(idx - 1 + VARIANTS.length) % VARIANTS.length].id);
+};
+document.getElementById('nextVar').onclick = () => {
+  const idx = VARIANTS.findIndex((v) => v.id === state.variant);
+  setVariant(VARIANTS[(idx + 1) % VARIANTS.length].id);
+};
+
+// Keyboard arrow navigation between variants (skip when typing in inputs)
+document.addEventListener('keydown', (e) => {
+  const tag = document.activeElement?.tagName;
+  if (tag === 'INPUT' || tag === 'TEXTAREA' || document.activeElement?.isContentEditable) return;
+  if (e.key === 'ArrowLeft') document.getElementById('prevVar').click();
+  if (e.key === 'ArrowRight') document.getElementById('nextVar').click();
+});
+
+// Modal handlers
+document.getElementById('modalCancel').onclick = closePromoteModal;
+document.getElementById('promoteModal').onclick = (e) => {
+  if (e.target.id === 'promoteModal') closePromoteModal();
+};
+document.getElementById('modalConfirm').onclick = () => {
+  const title = document.getElementById('modalTitleInput').value.trim();
+  if (!title || !pendingPromoteId) return;
+  const id = pendingPromoteId;
+  closePromoteModal();
+  dispatch({
+    type: 'PROMOTE_TO_RESEARCH',
+    id,
+    formalTitle: title,
+    userPrompt: `请将本次讨论转为正式深度研究：「${title}」，先给我 HITL1 研究契约。`,
+  });
+  const copy = COPY_PRESETS[state.copyKey];
+  if (state.variant === 'B') {
+    showToast(`✨ 已转正为正式研究「${title}」，已迁入「${copy.formalSection}」`, `查看${copy.formalSection}`, () => {
+      state.variantBTab = 'formal';
+      renderSidebar();
+    });
+  } else {
+    showToast(`✨ 已转正！已从「${copy.casualSection}」升格到上方「${copy.formalSection}」`);
+  }
+};
+document.getElementById('modalTitleInput').onkeydown = (e) => {
+  if (e.key === 'Enter') document.getElementById('modalConfirm').click();
+  if (e.key === 'Escape') closePromoteModal();
+};
+
+render();
+</script>
+</body>
+</html>

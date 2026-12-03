@@ -63,7 +63,7 @@
 
 | 操作 | 行 ID |
 |---|---|
-| 替换 / 关闭（`- id:`） | `ui-trajectory`、`ui-sidebar-terminal`、`ui-schedule`、`entry-customization`、`ui-plugin-manager`、`locale`、`agent-preset-registry`、`session-query-sqlite`、`llm-deepseek`、`web`、`permission` |
+| 替换 / 关闭（`- id:`） | `ui-trajectory`、`ui-sidebar-terminal`、`ui-schedule`、`entry-customization`、`ui-plugin-manager`、`ui-sidebar`、`locale`、`agent-preset-registry`、`session-query-sqlite`、`llm-deepseek`、`web`、`permission` |
 | 新增（`- insert:`） | `research-fetch-fallback`、`tool-present`、`research-content`、`research-defaults`、`research-client`、`research-startup`、`research-guards` |
 
 ## 角色预设与 Worker Profiles
@@ -154,6 +154,13 @@
 | `RESEARCH_TRIGGER_SOURCE` | `'research'` |
 | `RESEARCH_USER_TEXT_NODE_SLOT` | `'conversation.user.text.node'` |
 | `RESEARCH_USER_TEXT_NODE_KEY` | `'researchRef'` |
+| `RESEARCH_SIDEBAR_SLOT` | `'sidebar'` |
+| `RESEARCH_SHELL_LEADING_SLOT` | `'shell.leading'` |
+| `RESEARCH_SIDEBAR_TOGGLE_BADGE_SLOT` | `'sidebar.toggle.badge'` |
+| `RESEARCH_SIDEBAR_PANEL_ACTIONS_SLOT` | `'sidebar.panellist.actions'` |
+| `RESEARCH_SIDEBAR_WORKSPACES_SLOT` | `'sidebar.workspaces'` |
+| `RESEARCH_SIDEBAR_SETTINGS_SLOT` | `'sidebar.settings'` |
+| `RESEARCH_SIDEBAR_FOOTER_ACTION_SLOT` | `'sidebar.footer.action'` |
 | `RESEARCH_SHORTCUT_STATUS` | `'deepResearch.status'` |
 | `RESEARCH_SHORTCUT_GRAPH` | `'deepResearch.graph'` |
 | `RESEARCH_SHORTCUT_HUB` | `'deepResearch.hub'` |

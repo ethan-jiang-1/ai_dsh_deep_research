@@ -198,6 +198,7 @@
 | shared | `shared/text-fold` | `tests/cockpit/lib/run/artifact-content.spec.mjs`<br>`tests/cockpit/lib/shared/text-fold.spec.mjs` |
 | workspace | `workspace/research-defaults` | `tests/cockpit/lib/method-library/library-fold.spec.mjs`<br>`tests/cockpit/lib/workspace/research-defaults-property.spec.mjs`<br>`tests/cockpit/shared/client-pure-logic.spec.mjs`<br>`tests/cockpit/shared/defaults-ui.spec.mjs`<br>`tests/pack/defaults/defaults-command.spec.mjs`<br>`tests/pack/defaults/defaults-effect.spec.mjs`<br>`tests/pack/defaults/research-defaults.spec.mjs` |
 | workspace | `workspace/runs-catalog` | `tests/cockpit/lib/workspace/runs-catalog.spec.mjs` |
+| workspace | `workspace/sidebar-partition` | `tests/cockpit/lib/workspace/sidebar-partition.spec.mjs` |
 | workspace | `workspace/start-card` | `tests/cockpit/lib/workspace/start-card.spec.mjs` |
 | workspace | `workspace/workspace-title` | `tests/cockpit/lib/workspace/workspace-title.spec.mjs` |
 
@@ -217,9 +218,9 @@
 | (root) | `delivery-watch` | `tests/cockpit/client/delivery-watch.spec.mjs` |
 | (root) | `HeroResearchOptions` | `tests/cockpit/client/research-session-row.spec.mjs` |
 | (root) | `index` | `tests/cockpit/client/browser-plugin.spec.mjs` |
-| (root) | `keys` | `tests/cockpit/client/browser-plugin.spec.mjs`<br>`tests/cockpit/client/final-tab-patterns.spec.mjs`<br>`tests/cockpit/client/research-tabs.spec.mjs` |
+| (root) | `keys` | `tests/cockpit/client/browser-plugin.spec.mjs`<br>`tests/cockpit/client/final-tab-patterns.spec.mjs`<br>`tests/cockpit/client/research-sidebar.spec.mjs`<br>`tests/cockpit/client/research-tabs.spec.mjs` |
 | (root) | `lead-prompt` | `tests/cockpit/shared/client-pure-logic.spec.mjs` |
-| (root) | `locales` | `tests/cockpit/client/builtin-display.spec.mjs`<br>`tests/cockpit/client/coach-sessions.spec.mjs`<br>`tests/cockpit/client/cockpit-truth-matrix.spec.mjs`<br>`tests/cockpit/client/defaults/defaults-panel-confirm.spec.mjs`<br>`tests/cockpit/client/final-evidence.spec.mjs`<br>`tests/cockpit/client/final-studio-r2.spec.mjs`<br>`tests/cockpit/client/locales/client-locale.spec.mjs`<br>`tests/cockpit/client/method-library/coach-panel.spec.mjs`<br>`tests/cockpit/client/method-library/locales.spec.mjs`<br>`tests/cockpit/client/method-library/method-library-hooks.spec.mjs`<br>`tests/cockpit/client/method-library/method-library-queue.spec.mjs`<br>`tests/cockpit/client/method-library/method-library-tool-card.spec.mjs`<br>`tests/cockpit/client/method-library/method-library-views.spec.mjs`<br>`tests/cockpit/client/remote-stream-cockpit.spec.mjs`<br>`tests/cockpit/client/research-commands-shortcuts.spec.mjs`<br>`tests/cockpit/client/research-config-source.spec.mjs`<br>`tests/cockpit/client/research-config/config-feed-behavior.spec.mjs`<br>`tests/cockpit/client/research-config/config-feed-poll.spec.mjs`<br>`tests/cockpit/client/research-final/brief-view.spec.mjs`<br>`tests/cockpit/client/research-final/final-studio-sub.spec.mjs`<br>`tests/cockpit/client/research-graph/dag-map.spec.mjs`<br>`tests/cockpit/client/research-graph/graph-notices.spec.mjs`<br>`tests/cockpit/client/research-graph/state-note.spec.mjs`<br>`tests/cockpit/client/research-hub-panel.spec.mjs`<br>`tests/cockpit/client/research-session-row.spec.mjs`<br>`tests/cockpit/client/research-status/protocol-radar.spec.mjs`<br>`tests/cockpit/client/research-status/radar-interactive.spec.mjs`<br>`tests/cockpit/client/research-status/status-feed-behavior.spec.mjs`<br>`tests/cockpit/client/research-tabs.spec.mjs`<br>`tests/cockpit/client/research-turn.spec.mjs`<br>`tests/cockpit/client/runs-view-ownership.spec.mjs`<br>`tests/cockpit/client/start-card.spec.mjs`<br>`tests/cockpit/client/tabs-fault-matrix.spec.mjs`<br>`tests/cockpit/lib/method-library/run-source-picker.spec.mjs`<br>`tests/cockpit/shared/i18n.spec.mjs` |
+| (root) | `locales` | `tests/cockpit/client/builtin-display.spec.mjs`<br>`tests/cockpit/client/coach-sessions.spec.mjs`<br>`tests/cockpit/client/cockpit-truth-matrix.spec.mjs`<br>`tests/cockpit/client/defaults/defaults-panel-confirm.spec.mjs`<br>`tests/cockpit/client/final-evidence.spec.mjs`<br>`tests/cockpit/client/final-studio-r2.spec.mjs`<br>`tests/cockpit/client/locales/client-locale.spec.mjs`<br>`tests/cockpit/client/method-library/coach-panel.spec.mjs`<br>`tests/cockpit/client/method-library/locales.spec.mjs`<br>`tests/cockpit/client/method-library/method-library-hooks.spec.mjs`<br>`tests/cockpit/client/method-library/method-library-queue.spec.mjs`<br>`tests/cockpit/client/method-library/method-library-tool-card.spec.mjs`<br>`tests/cockpit/client/method-library/method-library-views.spec.mjs`<br>`tests/cockpit/client/remote-stream-cockpit.spec.mjs`<br>`tests/cockpit/client/research-commands-shortcuts.spec.mjs`<br>`tests/cockpit/client/research-config-source.spec.mjs`<br>`tests/cockpit/client/research-config/config-feed-behavior.spec.mjs`<br>`tests/cockpit/client/research-config/config-feed-poll.spec.mjs`<br>`tests/cockpit/client/research-final/brief-view.spec.mjs`<br>`tests/cockpit/client/research-final/final-studio-sub.spec.mjs`<br>`tests/cockpit/client/research-graph/dag-map.spec.mjs`<br>`tests/cockpit/client/research-graph/graph-notices.spec.mjs`<br>`tests/cockpit/client/research-graph/state-note.spec.mjs`<br>`tests/cockpit/client/research-hub-panel.spec.mjs`<br>`tests/cockpit/client/research-session-row.spec.mjs`<br>`tests/cockpit/client/research-sidebar.spec.mjs`<br>`tests/cockpit/client/research-status/protocol-radar.spec.mjs`<br>`tests/cockpit/client/research-status/radar-interactive.spec.mjs`<br>`tests/cockpit/client/research-status/status-feed-behavior.spec.mjs`<br>`tests/cockpit/client/research-tabs.spec.mjs`<br>`tests/cockpit/client/research-turn.spec.mjs`<br>`tests/cockpit/client/runs-view-ownership.spec.mjs`<br>`tests/cockpit/client/start-card.spec.mjs`<br>`tests/cockpit/client/tabs-fault-matrix.spec.mjs`<br>`tests/cockpit/lib/method-library/run-source-picker.spec.mjs`<br>`tests/cockpit/shared/i18n.spec.mjs` |
 | locales | `locales/en` | — |
 | locales | `locales/en-cockpit` | `tests/cockpit/client/locales/client-locale.spec.mjs` |
 | locales | `locales/en-fold` | — |
@@ -265,6 +266,7 @@
 | research-hub | `research-hub/LensesView` | — |
 | research-hub | `research-hub/RunsView` | — |
 | (root) | `research-shortcuts` | `tests/cockpit/client/research-commands-shortcuts.spec.mjs` |
+| (root) | `research-sidebar-wiring` | `tests/cockpit/client/research-sidebar.spec.mjs` |
 | research-status | `research-status/ProtocolCard` | `tests/cockpit/client/research-status/protocol-radar.spec.mjs` |
 | research-status | `research-status/QualityRadar` | `tests/cockpit/client/research-status/protocol-radar.spec.mjs`<br>`tests/cockpit/client/research-status/radar-interactive.spec.mjs` |
 | research-status | `research-status/status-state` | `tests/cockpit/client/research-status/status-state.spec.mjs`<br>`tests/cockpit/lib/events/status-feed.spec.mjs` |
@@ -282,6 +284,8 @@
 | (root) | `ResearchHubPanel` | `tests/cockpit/client/research-hub-panel.spec.mjs`<br>`tests/cockpit/client/runs-view-ownership.spec.mjs` |
 | (root) | `ResearchMilestoneCard` | `tests/cockpit/client/research-turn.spec.mjs` |
 | (root) | `ResearchSessionRow` | `tests/cockpit/client/research-session-row.spec.mjs` |
+| (root) | `ResearchSidebarBrowser` | `tests/cockpit/client/research-sidebar.spec.mjs` |
+| (root) | `ResearchSidebarShell` | `tests/cockpit/client/research-sidebar.spec.mjs` |
 | (root) | `ResearchStatusTab` | `tests/cockpit/client/cockpit-truth-matrix.spec.mjs`<br>`tests/cockpit/client/method-library/locales.spec.mjs`<br>`tests/cockpit/client/remote-stream-cockpit.spec.mjs`<br>`tests/cockpit/client/research-status/status-feed-behavior.spec.mjs`<br>`tests/cockpit/client/research-tabs.spec.mjs`<br>`tests/cockpit/client/tabs-fault-matrix.spec.mjs` |
 | (root) | `ResearchTabMenuItem` | `tests/cockpit/client/research-tabs.spec.mjs` |
 | (root) | `ResearchToolCard` | `tests/cockpit/client/final-studio-r2.spec.mjs` |
@@ -289,6 +293,7 @@
 | (root) | `run-source-browser` | `tests/cockpit/client/remote-stream-cockpit.spec.mjs`<br>`tests/cockpit/client/run-source-browser.spec.mjs` |
 | (root) | `session-follow` | `tests/cockpit/client/remote-stream-cockpit.spec.mjs`<br>`tests/cockpit/client/session-follow.spec.mjs` |
 | (root) | `session-stream-store` | `tests/cockpit/client/session-stream-store.spec.mjs` |
+| (root) | `SidebarRowMenu` | — |
 | (root) | `StartCard` | `tests/cockpit/client/start-card.spec.mjs` |
 | (root) | `startup` | `tests/cockpit/client/product-startup.spec.mjs`<br>`tests/cockpit/client/workspace-boot.spec.mjs` |
 | (root) | `styles` | `tests/cockpit/client/browser-plugin.spec.mjs` |

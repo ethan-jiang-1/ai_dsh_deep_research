@@ -225,11 +225,11 @@ async function main() {
     if (selected('S30')) {
       const page = await freshPage(browser, base, booted.token)
       try {
-        const heroCheck = await assertBlankHeroBrand(page, { title: 'Orca Deep Research', badge: 'Agent Teams' })
-        check('S30 en 空白首屏 Hero 显示 Orca Deep Research · Agent Teams 且隐藏原生 Into the Unknown', heroCheck.ok, heroCheck.detail)
+        const heroCheck = await assertBlankHeroBrand(page, { title: 'Orca Deep Research', badge: 'Research Assistant' })
+        check('S30 en 空白首屏 Hero 显示 Orca Deep Research · Research Assistant 且隐藏原生 Into the Unknown', heroCheck.ok, heroCheck.detail)
         await openSessionById(page, SESSION_ID, SESSION_TITLE)
         await page.waitForTimeout(1_500)
-        const hubBtn = page.getByRole('button', { name: /Research Hub|研究工作台/ }).first()
+        const hubBtn = page.getByRole('button', { name: /Methods & Archive|Research Hub|方法与归档|研究工作台/ }).first()
         if (await hubBtn.isVisible({ timeout: 5_000 }).catch(() => false)) {
           await hubBtn.click({ force: true }).catch(() => {})
           await page.waitForTimeout(1_200)

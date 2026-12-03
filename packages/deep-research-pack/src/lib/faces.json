@@ -54,6 +54,7 @@
     "run-fold.ts",
     "runs-catalog.ts",
     "run-version.ts",
+    "sidebar-partition.ts",
     "start-card.ts",
     "stream-failure.ts",
     "tool-card.ts"

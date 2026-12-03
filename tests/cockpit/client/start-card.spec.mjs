@@ -84,7 +84,7 @@ test('BUG-410 非 Error 拒绝值：错误详情携带真实原因，不是字�
   rtl.cleanup()
 })
 
-test('X5 已绑定有效工作区时不再渲染冗余大号工作区选择框，且展示 6 张起题灵感卡与最近 Run 续接', async () => {
+test('X5 已绑定有效工作区时不再渲染冗余大号工作区选择框，且展示 4 张核心管理起题灵感卡与最近 Run 续接', async () => {
   const rtl = await loadRtl()
   const inserted = []
   let submitted = 0
@@ -133,7 +133,8 @@ test('X5 已绑定有效工作区时不再渲染冗余大号工作区选择框�
     })
     assert.equal(chooseButton(container), null, '已绑定工作区时不应重复显示选择工作区按钮')
     assert.ok(container.querySelector('[data-testid=deep-research-start-template-diligence]'), '应包含尽调灵感卡')
-    assert.ok(container.querySelector('[data-testid=deep-research-start-template-timeline]'), '应包含演化灵感卡')
+    assert.ok(container.querySelector('[data-testid=deep-research-start-template-compare]'), '应包含对比灵感卡')
+    assert.equal(container.querySelectorAll('[data-testid^="deep-research-start-template-"]').length, 4, '首屏减负后应收敛为 4 张高频场景卡')
 
     rtl.fireEvent.click(container.querySelector('[data-testid=deep-research-start-template-landscape]'))
     assert.equal(inserted.length, 1, '点击模板按钮必须写入草稿')

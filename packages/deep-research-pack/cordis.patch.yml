@@ -28,6 +28,12 @@
 - id: ui-plugin-manager
   disabled: true
 
+# 左栏壳 ui-sidebar：DSH SlotCore 单声明铁律下无法保留它同时接管「新会话」主钮与 8 个子槽；
+# 由本包 research-client 提供极薄研究侧栏壳（sidebar + shell.leading），原样声明全部 8 个标准子槽，
+# 主钮定为「新研究」，完全复用 DSH 原生 uiWorkspace / layout / shortcuts 机制。
+- id: ui-sidebar
+  disabled: true
+
 # ── 默认界面语言（2026-11-12 用户定调）：产品面向中文用户，首次启动即中文；用户仍可在
 #    设置里切 English（显式选择写进 settings，覆盖这里的缺省）。web-app 的 locale 行缺省跟随
 #    浏览器语言——浏览器报 en/US 时会落到英文，故这里把缺省钉到 zh。──

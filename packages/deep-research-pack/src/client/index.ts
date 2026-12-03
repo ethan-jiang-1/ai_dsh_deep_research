@@ -71,6 +71,7 @@ import { StartCard, type StartCardInjected } from './StartCard.tsx'
 import { DefaultsButton, type DefaultsButtonInjected } from './defaults/DefaultsButton.tsx'
 import { createDefaultsStore } from './defaults/store.ts'
 import { ResearchHubIcon, ResearchHubPanel, type HubTab } from './ResearchHubPanel.tsx'
+import { registerResearchSidebar } from './research-sidebar-wiring.ts'
 import {
   CURRENT_SESSION_KEY, PRODUCT_WORKSPACE_KEY,
   buildStartResearchOptions, pickStartWorkspaceId, readCurrentSessionId,
@@ -242,6 +243,20 @@ export function apply(ctx: ClientContext): void {
       backToChat()
       uiWs.startSession(pickStartWorkspaceId(snap.items, currentWsId, savedId), buildStartResearchOptions(prompt))
     }
+
+    registerResearchSidebar(scoped, {
+      startResearch: () => { startResearch() },
+      openSession,
+      openSessionFinal,
+      backToChat,
+      renameSession: async (sessionId, title) => {
+        const result = await remoteSession.rename({ sessionId, title })
+        if (!result.ok) throw new Error(result.error.message)
+      },
+      sendInstruction,
+      chooseWorkspace,
+      t,
+    })
 
     // ── Composer / 首屏 / 左栏会话行槽位 ──
     scoped.effect(() => scoped.slots.inject(RESEARCH_DEFAULTS_SLOT, () => scoped.slots.register({

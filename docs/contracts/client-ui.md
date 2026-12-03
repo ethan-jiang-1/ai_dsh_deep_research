@@ -30,6 +30,7 @@
 | 左栏 自动化任务 | `ui-schedule` | 关 | 四研究角色不挂定时任务工具，不暴露空壳定时面板 |
 | 左栏 更多 / 右栏 更多工具 | `entry-customization` | 关 | 取消固定与 `cordis` 创建插件流程不属于深研工作台 |
 | 左栏 插件管理 | `ui-plugin-manager` | 关 | 研究 profile 的插件装卸统一走 CLI，界面保持纯研究导航 |
+| 左栏 通用壳 | `ui-sidebar` | 关 | 由本包极薄研究侧栏壳（`ResearchSidebarShell` + `ResearchHeaderLeading`）替代，原样声明 8 个标准子槽，主入口改为「新研究」 |
 | 主区 对话 | `ui-chat` | 留 | 研究的入口与出口 |
 | 右栏 文件树 | `ui-sidebar-files` | 留 | 终稿页签读 `workspaceFiles`；保留盘上可见性 |
 | 右栏 浏览器 | `ui-sidebar-browser` | 上游关（非 desktop） | 沿用 DSH profile 关面机制 |
@@ -39,6 +40,7 @@
 | 件 | 文件 | 一句话 | 详情 |
 |---|---|---|---|
 | Host 研究态势投影 | src/index.ts / research-projection.ts | Host `sessionProjections` 纯增量折算 `researchRun` 跨会话态势 | [§2.1](#cockpit-1) |
+| 左栏研究侧栏壳与参谋台 | ResearchSidebarShell.tsx / ResearchSidebarBrowser.tsx / sidebar-partition.ts | 极薄 `sidebar`+`shell.leading` 壳（「新研究」）+ `sidebar.workspaces`（`priority: -1`）三段隔离（进行中 / 研究报告直达简报 / 折叠其他对话） | [§2.1](#cockpit-1) |
 | 左栏会话研究态 | ResearchSessionRow.tsx | `sidebar.session.row.leading` / `hover` 状态标与右键开终稿 | [§2.1](#cockpit-1) |
 | 研究状态页签 | ResearchStatusTab.tsx / QualityRadar.tsx | 3 层阶段自适应焦点卡 + 可下钻质量雷达 + 矢量活动流 | [§2.1](#cockpit-1) |
 | 流失败恢复指引 | stream-failure.ts | 上游流畸形死亡的人话恢复横幅 | [§2.1](#cockpit-1) |
@@ -71,14 +73,14 @@
 ### 2.1 Host 态势投影、左栏会话标与研究状态页签
 
 - **Host `researchRun` 投影**：`src/index.ts` 通过 `ctx.inject(['sessionProjections'], ...)` + `scoped.effect` 注册纯增量状态机（`src/lib/events/research-projection.ts`），从已提交会话日志确定性折算 `slug / phase / hitlKind / deliveredPath / updatedAt`，零额外写盘、零按行 N+1 订阅。
-- **左栏活队列**：`ResearchSessionRow.tsx` 消费 `useSessions` 投影数据，挂载 `sidebar.session.row.leading`（HITL 琥珀提醒点 / 进行中活跃态 / 已交付完成标；非研究会话零渲染）、`sidebar.session.row.hover`（悬停绑定与阶段摘要）及 `sidebar.workspaces.session.menu.item`（已交付会话右键直开终稿）。
+- **左栏研究参谋台与活队列**：`ResearchSidebarShell.tsx` 替代通用 `ui-sidebar`（`cordis.patch.yml` 关闭，原样声明 8 个标准子槽，主钮为「新研究」，并补齐 `shell.leading` 折叠顶栏）；`ResearchSidebarBrowser.tsx` 在保持 `ui-workspace` 启用的前提下以 `priority: -1` 接管 `sidebar.workspaces`（严守 `SlotCore` 单声明铁律，不重声明 5 个子槽，行操作全量直调原生 `uiWorkspace` / `remote.session` / `workspaces` 服务），消费 `useSessions` + `researchRun` 投影经 `sidebar-partition.ts` 折算为「进行中（待确认置顶） / 研究报告（单行书架，点击直调 `openSessionFinal` 右栏简报） / 折叠其他对话（零弹窗一键发起深度研究 + 7 天旧对话整理）」，单工作区时隐藏原始目录名。`ResearchSessionRow.tsx` 同步保留原三槽兼容件。
 - **状态页签与活标题**：`ResearchStatusTab.tsx` 并行扫描 bundle 工件（`useStatusFeed.ts`），与 `ResearchHeaderPill`（`session.header.actions` + `HoverCard`）、`ResearchMilestoneCard`（`chat.turnTail`，并在同回合存在原生 `ui-deliverables` 交付卡时自动降噪去重）及图谱页签经 `session-stream-store.ts` 按 `sessionId` refcount 复用单路 `follow` 流。HITL 挂起时页签名翻为简短的「状态 · 待拍板」（带右侧安全留白避开活跃页签关闭钮）。
 - **纯状态机与读面**：异步状态收口到 `status-state.ts`（`reduceStatusFeed` / `collectStatusNotices`）；工件读取统一经 `artifact-read.ts` 输出五态（`ok` / `absent` / `unreadable` / `empty` / `invalid`），杜绝把读失败或空文件折成「正常缺失 / 0 份」。
 
 <a id="cockpit-4"></a>
 ### 2.2 品牌（虎鲸 Orca）
 
-`BrandMark.tsx` 占领 `sidebar.brand.mark`（`OrcaMark`）、`sidebar.brand.name`（`OrcaName`，zh `Orca 深度搜索` / en `Orca Deep Research`）与 `conversation.hero.brand.mark`（`OrcaHeroBrand`，随 locale 渲染虎鲸标 + zh `Orca 深度研究 · 多智能体` / en `Orca Deep Research · Agent Teams`，并由 `styles.ts` 经 `[data-slot="conversation.hero.brand.mark"]` 契约锚点隐藏同级原生 `.titleGroup`）。
+`BrandMark.tsx` 占领 `sidebar.brand.mark`（`OrcaMark`）、`sidebar.brand.name`（`OrcaName`，zh `Orca 深度研究` / en `Orca Deep Research`）与 `conversation.hero.brand.mark`（`OrcaHeroBrand`，随 locale 渲染虎鲸标 + zh `Orca 深度研究 · 研究助手` / en `Orca Deep Research · Research Assistant`，并由 `styles.ts` 经 `[data-slot="conversation.hero.brand.mark"]` 契约锚点隐藏同级原生 `.titleGroup`）。
 
 <a id="cockpit-6"></a>
 ### 2.3 研究配置页签与项目默认（[D25](../decisions.md#d25) / [D50](../decisions.md#d50)）
@@ -116,8 +118,8 @@
 <a id="cockpit-17"></a><a id="cockpit-18"></a>
 ### 2.8 意图首屏与启动工作区恢复（[D40](../decisions.md#d40)）
 
-- `HeroResearchOptions.tsx` 挂在 `conversation.hero.options`，在空白会话角色选择栏右侧同行提供「方法 / 视角 / 工作台」轻量触发胶囊。
-- `StartCard.tsx` 挂在 `conversation.input.dock`，响应 DSH 原生 `session` / `useConversation` / `useSessions` 空白会话生命周期：仅在空白新会话（尚未发送用户消息、非子会话、非回放未决态，无论工作区是否已有历史 `drt_*`）展示极简副标题、带题型标签的起题灵感卡（点击 `inputActions.insertText`）与最近 Run 快捷续接条（冷启动未水合时显示磁盘档案数与工作台直达链接），首条发送/进入对话即同步收起；会话已绑定有效研究工作区时不再重复渲染大号工作区路径框，未绑定时突出引导目录选择。
+- `HeroResearchOptions.tsx` 挂在 `conversation.hero.options`，在空白会话角色选择栏右侧同行收口为单枚克制的「自动托管 · 偏好」原生 `<Menu>` 触发器（内含「研究方法 / 分析视角 / 方法与归档」直达项）。
+- `StartCard.tsx` 挂在 `conversation.input.dock`，响应 DSH 原生 `session` / `useConversation` / `useSessions` 空白会话生命周期：仅在空白新会话展示极简副标题、4 张高频业务场景起题卡（点击 `inputActions.insertText`）与最近 Run 快捷续接条，首条发送/进入对话即同步收起；会话已绑定有效研究工作区时不再重复渲染大号工作区路径框，未绑定时突出引导目录选择。
 - `startup.ts` 在挂载后按「已保存 `workspaceId` → 唯一 `Deep Research — ` 标题」恢复研究工作区并切到对应 Lead 会话。
 
 ## 3. 数据通道与接线

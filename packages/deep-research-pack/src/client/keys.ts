@@ -134,6 +134,15 @@ export const RESEARCH_TRIGGER_SOURCE = 'research'
 export const RESEARCH_USER_TEXT_NODE_SLOT = 'conversation.user.text.node'
 export const RESEARCH_USER_TEXT_NODE_KEY = 'researchRef'
 
+/** 研究侧栏壳（替代 ui-sidebar；原样声明全部 8 个标准子槽并直连原生服务）。 */
+export const RESEARCH_SIDEBAR_SLOT = 'sidebar'
+export const RESEARCH_SHELL_LEADING_SLOT = 'shell.leading'
+export const RESEARCH_SIDEBAR_TOGGLE_BADGE_SLOT = 'sidebar.toggle.badge'
+export const RESEARCH_SIDEBAR_PANEL_ACTIONS_SLOT = 'sidebar.panellist.actions'
+export const RESEARCH_SIDEBAR_WORKSPACES_SLOT = 'sidebar.workspaces'
+export const RESEARCH_SIDEBAR_SETTINGS_SLOT = 'sidebar.settings'
+export const RESEARCH_SIDEBAR_FOOTER_ACTION_SLOT = 'sidebar.footer.action'
+
 /** 跨平台全局快捷键 ID（遵循 DSH `a.b` 命名格式）。 */
 export const RESEARCH_SHORTCUT_STATUS = 'deepResearch.status'
 export const RESEARCH_SHORTCUT_GRAPH = 'deepResearch.graph'

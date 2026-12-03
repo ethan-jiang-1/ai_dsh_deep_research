@@ -1,0 +1,189 @@
+/**
+ * sidebar-partition.ts —— 面向管理者的左侧栏「参谋台」纯分区与排序折算层。
+ *
+ * 唯一权威输入 = DSH 原生会话快照（`blank` / `archived` / `origin` / `updatedAt` / `cwd`）
+ * + Host `sessionProjections` 下发的 `ResearchRunProjection`。
+ * 严守「判据不猜、投影不编」（D51）：缺省或非法投影永不伪装成正式研究。
+ */
+import type { ResearchRunPhase, ResearchRunProjection } from '../events/research-projection.ts'
+
+export type SidebarSessionKind = 'draft' | 'active' | 'delivered' | 'other'
+
+export interface SidebarSessionItem {
+  readonly id: string
+  readonly title: string
+  readonly blank: boolean
+  readonly updatedAt: number
+  readonly cwd?: string | undefined
+  readonly origin?: string | undefined
+  readonly pinned?: boolean | undefined
+  readonly archived?: boolean | undefined
+  readonly running?: boolean | undefined
+  readonly projection: ResearchRunProjection | null
+}
+
+export interface PartitionSidebarOptions {
+  readonly query?: string | undefined
+  readonly workspaceCwd?: string | null | undefined
+  readonly archivedIds?: ReadonlySet<string> | undefined
+  readonly pinnedIds?: ReadonlySet<string> | undefined
+  readonly nowMs?: number | undefined
+  readonly staleDays?: number | undefined
+}
+
+export interface PartitionedSidebarSessions<T extends SidebarSessionItem = SidebarSessionItem> {
+  readonly drafts: readonly T[]
+  readonly active: readonly T[]
+  readonly delivered: readonly T[]
+  readonly other: readonly T[]
+  readonly staleOtherIds: readonly string[]
+}
+
+export interface RelativeTimeLabels {
+  readonly justNow: string
+  readonly minutes: string
+  readonly hours: string
+  readonly days: string
+}
+
+const DEFAULT_STALE_DAYS = 7
+const DAY_MS = 24 * 60 * 60 * 1000
+const HOUR_MS = 60 * 60 * 1000
+const MINUTE_MS = 60 * 1000
+
+function normalizePath(raw: string | null | undefined): string | null {
+  if (typeof raw !== 'string') return null
+  const trimmed = raw.trim().replace(/\\/g, '/').replace(/\/+$/, '')
+  return trimmed === '' ? null : trimmed
+}
+
+function safeTimestamp(value: number): number {
+  return typeof value === 'number' && Number.isFinite(value) && value > 0 ? value : 0
+}
+
+function activePhaseRank(phase: ResearchRunPhase | undefined): number {
+  switch (phase) {
+    case 'hitl_pending': return 0
+    case 'running': return 1
+    case 'intake': return 2
+    case 'idle': return 3
+    case 'delivered': return 4
+    default: return 9
+  }
+}
+
+/**
+ * 确定性分类单个顶层会话：
+ * - `blank === true` → `draft`
+ * - `projection.phase === 'delivered'` → `delivered`
+ * - `projection !== null && (phase !== 'idle' || slug !== null)` → `active`
+ * - 其余（含 `projection === null`）→ `other`
+ */
+export function classifySidebarSession(item: SidebarSessionItem): SidebarSessionKind {
+  if (item.blank) return 'draft'
+  const proj = item.projection
+  if (proj === null) return 'other'
+  if (proj.phase === 'delivered') return 'delivered'
+  if (proj.phase !== 'idle' || proj.slug !== null) return 'active'
+  return 'other'
+}
+
+/**
+ * 将工作区会话折算为参谋台四组（草稿 / 进行中 / 研究报告 / 其他对话）与可归档的旧其他对话 ID。
+ */
+export function partitionSidebarSessions<T extends SidebarSessionItem>(
+  items: readonly T[],
+  options: PartitionSidebarOptions = {},
+): PartitionedSidebarSessions<T> {
+  const query = (options.query ?? '').trim().toLowerCase()
+  const targetCwd = normalizePath(options.workspaceCwd)
+  const archivedIds = options.archivedIds
+  const pinnedIds = options.pinnedIds
+  const nowMs = safeTimestamp(options.nowMs ?? Date.now())
+  const staleDays = options.staleDays ?? DEFAULT_STALE_DAYS
+  const staleThresholdMs = staleDays > 0 ? staleDays * DAY_MS : 0
+
+  const drafts: T[] = []
+  const active: T[] = []
+  const delivered: T[] = []
+  const other: T[] = []
+
+  const isPinned = (item: T): boolean => item.pinned === true || (pinnedIds?.has(item.id) ?? false)
+
+  for (const item of items) {
+    if (item.origin === 'subagent') continue
+    if (item.archived === true || (archivedIds?.has(item.id) ?? false)) continue
+
+    if (targetCwd !== null) {
+      const rowCwd = normalizePath(item.cwd)
+      if (rowCwd !== null && rowCwd !== targetCwd) continue
+    }
+
+    const kind = classifySidebarSession(item)
+    if (query !== '') {
+      if (kind === 'draft') continue
+      const titleMatch = item.title.toLowerCase().includes(query)
+      const slugMatch = (item.projection?.slug ?? '').toLowerCase().includes(query)
+      if (!titleMatch && !slugMatch) continue
+    }
+
+    if (kind === 'draft') drafts.push(item)
+    else if (kind === 'active') active.push(item)
+    else if (kind === 'delivered') delivered.push(item)
+    else other.push(item)
+  }
+
+  active.sort((a, b) => {
+    const rankDiff = activePhaseRank(a.projection?.phase) - activePhaseRank(b.projection?.phase)
+    if (rankDiff !== 0) return rankDiff
+    const pinDiff = Number(isPinned(b)) - Number(isPinned(a))
+    if (pinDiff !== 0) return pinDiff
+    return safeTimestamp(b.updatedAt) - safeTimestamp(a.updatedAt)
+  })
+
+  const compareRecencyPinned = (a: T, b: T): number => {
+    const pinDiff = Number(isPinned(b)) - Number(isPinned(a))
+    if (pinDiff !== 0) return pinDiff
+    return safeTimestamp(b.updatedAt) - safeTimestamp(a.updatedAt)
+  }
+  delivered.sort(compareRecencyPinned)
+  other.sort(compareRecencyPinned)
+
+  const staleOtherIds: string[] = []
+  if (nowMs > 0 && staleThresholdMs > 0) {
+    for (const item of other) {
+      const ts = safeTimestamp(item.updatedAt)
+      if (ts > 0 && nowMs - ts >= staleThresholdMs) staleOtherIds.push(item.id)
+    }
+  }
+
+  return { drafts, active, delivered, other, staleOtherIds }
+}
+
+/** 当前选中项落在「其他对话」内或搜索命中「其他对话」时自动展开抽屉。 */
+export function shouldAutoExpandOtherDrawer(
+  other: readonly SidebarSessionItem[],
+  activeSessionId: string | null | undefined,
+  query: string,
+): boolean {
+  if (other.length === 0) return false
+  if (query.trim() !== '') return true
+  if (activeSessionId === null || activeSessionId === undefined || activeSessionId === '') return false
+  return other.some((item) => item.id === activeSessionId)
+}
+
+/** 轻量相对时间格式化（用于侧栏单行报告书架）。 */
+export function formatRelativeTime(
+  updatedAt: number,
+  nowMs: number,
+  labels: RelativeTimeLabels,
+): string {
+  const ts = safeTimestamp(updatedAt)
+  const now = safeTimestamp(nowMs)
+  if (ts === 0 || now === 0) return ''
+  const diff = Math.max(0, now - ts)
+  if (diff < MINUTE_MS) return labels.justNow
+  if (diff < HOUR_MS) return labels.minutes.replace('{n}', String(Math.floor(diff / MINUTE_MS)))
+  if (diff < DAY_MS) return labels.hours.replace('{n}', String(Math.floor(diff / HOUR_MS)))
+  return labels.days.replace('{n}', String(Math.floor(diff / DAY_MS)))
+}

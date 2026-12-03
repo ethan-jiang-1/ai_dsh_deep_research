@@ -18,7 +18,7 @@
 | `src/client/defaults/SelectMenu.tsx` | SelectMenu.tsx — 项目默认面板下拉控件，使用 DSH 原生 Menu 原语替换原生 <select>。 |
 | `src/client/defaults/store.ts` | client/defaults/store — 项目研究默认的按 session 读/写状态（按钮与面板共用同一份）。 |
 | `src/client/delivery-watch.ts` | delivery-watch.ts — 交付监听：live present 指向终稿 → 打开终稿页签。 |
-| `src/client/HeroResearchOptions.tsx` | HeroResearchOptions.tsx —— 空白会话 Hero 控件行右侧快捷选配胶囊（conversation.hero.options）。 |
+| `src/client/HeroResearchOptions.tsx` | HeroResearchOptions.tsx —— 空白会话 Hero 控件行右侧单枚克制偏好入口（conversation.hero.options）。 |
 | `src/client/index.ts` | 浏览器半 = **研究驾驶舱（Research Cockpit）** —— 观察面 client 套件的唯一装配入口。 |
 | `src/client/keys.ts` | 观察面 client 的 keyed 常量（唯一正本）。 |
 | `src/client/lead-prompt.ts` | lead-prompt.ts — 管理指令发送（D25 期 1）：steer 优先、失败降级 queue，两态如实回执。 |
@@ -68,6 +68,7 @@
 | `src/client/research-hub/LensesView.tsx` | — |
 | `src/client/research-hub/RunsView.tsx` | — |
 | `src/client/research-shortcuts.ts` | research-shortcuts.ts —— 跨平台研究工作台快捷键注册（ctx.shortcuts）。 |
+| `src/client/research-sidebar-wiring.ts` | research-sidebar-wiring.ts —— 左侧栏研究薄壳（sidebar + shell.leading）与参谋台列表（sidebar.workspaces）装配器。 |
 | `src/client/research-status/ProtocolCard.tsx` | — |
 | `src/client/research-status/QualityRadar.tsx` | — |
 | `src/client/research-status/status-state.ts` | status-state.ts — 「研究状态」页签纯状态机与通知列表派生（从 useStatusFeed / ResearchStatusTab 抽出）。 |
@@ -85,6 +86,8 @@
 | `src/client/ResearchHubPanel.tsx` | — |
 | `src/client/ResearchMilestoneCard.tsx` | ResearchMilestoneCard — 对话流回合尾研究里程碑卡（conversation.chat.turnTail）。 |
 | `src/client/ResearchSessionRow.tsx` | ResearchSessionRow.tsx —— 左栏会话行的三处原生槽位 occupant，消费 Host researchRun 投影。 |
+| `src/client/ResearchSidebarBrowser.tsx` | ResearchSidebarBrowser.tsx —— 面向管理者的左侧栏「参谋台」（sidebar.workspaces 单槽 priority: -1）。 |
+| `src/client/ResearchSidebarShell.tsx` | ResearchSidebarShell.tsx —— 替代通用 ui-sidebar 的极薄研究侧栏壳（sidebar + shell.leading）。 |
 | `src/client/ResearchStatusTab.tsx` | 「研究状态」页签体（阶段自适应 3 层驾驶舱）。 |
 | `src/client/ResearchTabMenuItem.tsx` | ResearchTabMenuItem.tsx — 右栏研究页签动作菜单尾部项（sidebar.right.tab.menu.item）： |
 | `src/client/ResearchToolCard.tsx` | 研究语义工具卡（S2 + R2.3 富语义升级）： |
@@ -92,6 +95,7 @@
 | `src/client/run-source-browser.ts` | run-source-browser.ts —— RunSource 的浏览器适配器（run-context 的 client 半）。 |
 | `src/client/session-follow.ts` | session-follow.ts — journal follow 的装配层（wire 帧 → 观察面领域帧）。 |
 | `src/client/session-stream-store.ts` | session-stream-store.ts —— 按 sessionId 引用计数复用单条 remote.session.follow 流。 |
+| `src/client/SidebarRowMenu.tsx` | SidebarRowMenu.tsx —— 左侧栏参谋台行级原生操作菜单与重命名弹窗（100% 复用 DSH Menu / Modal / Button）。 |
 | `src/client/StartCard.tsx` | StartCard — 意图优先首屏起步卡（D38 / X5）： |
 | `src/client/startup.ts` | client/startup — 首屏工作区记忆与选择的纯谓词（D40）。 |
 | `src/client/styles.ts` | styles.ts — 驾驶舱注入的页面级样式（从 client/index.ts 拆出，2026-11-03 审计 P4）。 |
@@ -154,5 +158,6 @@
 | `src/lib/shared/text-fold.ts` | text-fold.ts —— 文本呈现口径的共享纯函数（2026-10-18 收敛）。 |
 | `src/lib/workspace/research-defaults.ts` | research-defaults — workspace 级「项目研究默认」的共享纯件（host + client 同一份）。 |
 | `src/lib/workspace/runs-catalog.ts` | runs-catalog.ts —— 工作区 Research Hub 的纯折算（run 档案三位置扫描 + 内置 8 透镜表）。 |
+| `src/lib/workspace/sidebar-partition.ts` | sidebar-partition.ts —— 面向管理者的左侧栏「参谋台」纯分区与排序折算层。 |
 | `src/lib/workspace/start-card.ts` | start-card — 意图优先首屏起步卡的纯判据（D38 演进）。 |
 | `src/lib/workspace/workspace-title.ts` | workspace-title.ts — 产品工作区标题的单一正本（client 过滤与 host 登记共用）。 |

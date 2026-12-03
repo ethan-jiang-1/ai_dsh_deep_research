@@ -3,9 +3,9 @@ import { zhFold } from './zh-fold.ts'
 import { zhCockpit } from './zh-cockpit.ts'
 
 const zhBase = {
-  brandName: 'Orca 深度搜索',
+  brandName: 'Orca 深度研究',
   heroBrandTitle: 'Orca 深度研究',
-  heroBrandBadge: '多智能体',
+  heroBrandBadge: '研究助手',
   tabStatus: '研究状态',
   tabStatusGuide: '研究 run 的步骤、等待与证据状态',
   tabStatusPending: '状态 · 待拍板',
@@ -81,7 +81,7 @@ const zhBase = {
   tabGraph: '研究图谱',
   tabGraphGuide: '依赖波次、worker 与需要你注意的卡点',
   tabFinal: '终稿',
-  startTitle: 'Orca 深度搜索 · 一支多角色研究团队',
+  startTitle: 'Orca 深度研究 · 你的研究助手',
   startAria: 'Deep Research 起步指引',
   startWorkspace: '当前工作区',
   startWorkspaceUnknown: '工作区信息暂不可用',

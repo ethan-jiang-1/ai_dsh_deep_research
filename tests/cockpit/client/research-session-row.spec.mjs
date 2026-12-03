@@ -38,7 +38,7 @@ test('ResearchSessionLeading：非研究/idle 零渲染，hitl_pending / running
     const rHitl = rtl.render(createElement(ResearchSessionLeading, { sessionId: 'sHitl', useSessions, t: tZh }))
     const mark = rHitl.container.querySelector('[data-research-row-phase="hitl_pending"]')
     assert.ok(mark, 'HITL 挂起必须渲染 hitl_pending 状态标')
-    assert.match(mark.textContent ?? '', /立项待你拍板/)
+    assert.match(mark.textContent ?? '', /方案待确认/)
     assert.match(mark.textContent ?? '', /drt_ai-chip/)
     let bubbled = 0
     rHitl.container.addEventListener('click', () => { bubbled += 1 })
@@ -49,7 +49,7 @@ test('ResearchSessionLeading：非研究/idle 零渲染，hitl_pending / running
     const rDeliv = rtl.render(createElement(ResearchSessionLeading, { sessionId: 'sDeliv', useSessions, t: tEn }))
     const markEn = rDeliv.container.querySelector('[data-research-row-phase="delivered"]')
     assert.ok(markEn, '已交付必须渲染 delivered 状态标')
-    assert.match(markEn.textContent ?? '', /Report delivered/)
+    assert.match(markEn.textContent ?? '', /Report ready/)
   } finally {
     rtl.cleanup()
   }
@@ -64,7 +64,7 @@ test('ResearchSessionHover 与 ResearchSessionOpenFinalMenuItem：展示 slug/�
   try {
     const rHover = rtl.render(createElement(ResearchSessionHover, { sessionId: 'sDeliv', useSessions, t: tZh }))
     assert.match(rHover.container.textContent ?? '', /drt_un-sc/)
-    assert.match(rHover.container.textContent ?? '', /研究已交付/)
+    assert.match(rHover.container.textContent ?? '', /报告已就绪/)
     rHover.unmount()
 
     let closed = false
@@ -99,7 +99,7 @@ test('ResearchSessionHover 与 ResearchSessionOpenFinalMenuItem：展示 slug/�
   }
 })
 
-test('HeroResearchOptions：三枚快捷胶囊分别直达方法库 / 透镜 / 工作台', async () => {
+test('HeroResearchOptions：单枚「自动托管 · 偏好」菜单收口，点击展开并直达方法 / 视角 / 归档', async () => {
   const rtl = await loadRtl()
   const opened = []
   try {
@@ -107,9 +107,17 @@ test('HeroResearchOptions：三枚快捷胶囊分别直达方法库 / 透镜 / �
       openHubTab: (tab) => { opened.push(tab) },
       t: tZh,
     }))
-    rtl.fireEvent.click(container.querySelector('[data-testid="hero-opt-methods"]'))
-    rtl.fireEvent.click(container.querySelector('[data-testid="hero-opt-lenses"]'))
-    rtl.fireEvent.click(container.querySelector('[data-testid="hero-opt-hub"]'))
+    const trigger = container.querySelector('[data-testid="hero-opt-preferences"]')
+    assert.ok(trigger, '应渲染单枚克制偏好触发器')
+    assert.match(trigger.textContent ?? '', /自动托管 · 偏好/)
+
+    for (const label of ['研究方法', '分析视角', '方法与归档']) {
+      rtl.fireEvent.click(trigger)
+      const items = [...document.querySelectorAll('[role="menuitem"]')]
+      const target = items.find((node) => (node.textContent ?? '').includes(label))
+      assert.ok(target, `偏好菜单应包含「${label}」`)
+      rtl.fireEvent.click(target)
+    }
     assert.deepEqual(opened, ['methods', 'lenses', 'runs'])
   } finally {
     rtl.cleanup()

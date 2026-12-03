@@ -54,11 +54,9 @@ export type StartCardProps = PropsRuntime<'conversation.input.dock'> & PropsLoca
 
 const STARTER_TEMPLATES = [
   { id: 'landscape', badgeKey: 'startBadgeLandscape', titleKey: 'startTplLandscapeTitle', promptKey: 'startTplLandscapePrompt' },
-  { id: 'compare', badgeKey: 'startBadgeCompare', titleKey: 'startTplCompareTitle', promptKey: 'startTplComparePrompt' },
   { id: 'diligence', badgeKey: 'startBadgeDiligence', titleKey: 'startTplDiligenceTitle', promptKey: 'startTplDiligencePrompt' },
+  { id: 'compare', badgeKey: 'startBadgeCompare', titleKey: 'startTplCompareTitle', promptKey: 'startTplComparePrompt' },
   { id: 'fact-check', badgeKey: 'startBadgeFactCheck', titleKey: 'startTplFactCheckTitle', promptKey: 'startTplFactCheckPrompt' },
-  { id: 'tech', badgeKey: 'startBadgeTech', titleKey: 'startTplTechTitle', promptKey: 'startTplTechPrompt' },
-  { id: 'timeline', badgeKey: 'startBadgeTimeline', titleKey: 'startTplTimelineTitle', promptKey: 'startTplTimelinePrompt' },
 ] as const
 
 interface RecentRunItem {

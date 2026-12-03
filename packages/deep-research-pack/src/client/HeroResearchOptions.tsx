@@ -1,14 +1,17 @@
 /**
- * HeroResearchOptions.tsx —— 空白会话 Hero 控件行右侧快捷选配胶囊（`conversation.hero.options`）。
+ * HeroResearchOptions.tsx —— 空白会话 Hero 控件行右侧单枚克制偏好入口（`conversation.hero.options`）。
  *
- * 紧邻 DSH 原生工作区与 Deep Research Lead 选择器，提供「方法 / 视角 / 工作台」三枚克制触发器，
- * 让用户在开题位置两下完成选配，零额外壳层噪音。
+ * 面向非 AI 专家管理者做减法：把原先散落的「方法 / 视角 / 工作台」三枚工程胶囊收口为单枚
+ * 「自动托管 · 偏好」原生 `<Menu>` 触发器——日常直接提问零配置负担，需要定制时一步直达。
  */
-import type { ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 import {
   IconBrowseOutlineRegular,
+  IconChevronDownOutlineRegular,
   IconInspectOutlineRegular,
   IconSkillOutlineRegular,
+  IconSlidersTwoOutlineRegular,
+  Menu,
 } from '@deepseek-ai/dsh-client-ui-primitives'
 import type { PropsLocale, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots'
 import type {} from '@deepseek-ai/dsh-client-ui-conversation/client'
@@ -23,35 +26,39 @@ export type HeroResearchOptionsProps =
   PropsRuntime<'conversation.hero.options'> & PropsLocale<'deepResearchPack'> & HeroResearchOptionsInjected
 
 export function HeroResearchOptions({ openHubTab, t }: HeroResearchOptionsProps): ReactNode {
+  const [open, setOpen] = useState(false)
   return (
     <div className={css.bar} data-testid="deep-research-hero-options">
-      <button
-        type="button"
-        className={css.chip}
-        data-testid="hero-opt-methods"
-        onClick={() => { openHubTab('methods') }}
-      >
-        <IconSkillOutlineRegular size={13} />
-        <span>{t('heroOptionMethods')}</span>
-      </button>
-      <button
-        type="button"
-        className={css.chip}
-        data-testid="hero-opt-lenses"
-        onClick={() => { openHubTab('lenses') }}
-      >
-        <IconInspectOutlineRegular size={13} />
-        <span>{t('heroOptionLenses')}</span>
-      </button>
-      <button
-        type="button"
-        className={css.chip}
-        data-testid="hero-opt-hub"
-        onClick={() => { openHubTab('runs') }}
-      >
-        <IconBrowseOutlineRegular size={13} />
-        <span>{t('heroOptionHub')}</span>
-      </button>
+      <Menu
+        open={open}
+        onClose={() => { setOpen(false) }}
+        items={[
+          { id: 'methods', label: t('heroOptionMethods'), icon: <IconSkillOutlineRegular size={14} /> },
+          { id: 'lenses', label: t('heroOptionLenses'), icon: <IconInspectOutlineRegular size={14} /> },
+          { id: 'runs', label: t('heroOptionHub'), icon: <IconBrowseOutlineRegular size={14} /> },
+        ]}
+        onSelect={(id) => {
+          setOpen(false)
+          if (id === 'methods' || id === 'lenses' || id === 'runs') openHubTab(id)
+        }}
+        align="end"
+        dense
+        portal
+        anchor={(
+          <button
+            type="button"
+            className={css.chip}
+            data-testid="hero-opt-preferences"
+            aria-haspopup="menu"
+            aria-expanded={open}
+            onClick={() => { setOpen((prev) => !prev) }}
+          >
+            <IconSlidersTwoOutlineRegular size={13} />
+            <span>{t('heroOptionAutoTrigger')}</span>
+            <IconChevronDownOutlineRegular size={12} />
+          </button>
+        )}
+      />
     </div>
   )
 }

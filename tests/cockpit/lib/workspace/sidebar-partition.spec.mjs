@@ -1,0 +1,177 @@
+// sidebar-partition.spec.mjs — 左侧栏参谋台纯分区与排序状态机回归（先红后绿）。
+//
+// 覆盖判据形状与坏输入反证矩阵：
+//   - blank → draft（不占正式区，搜索时隐藏）
+//   - delivered（含 deliveredPath 为 null 的安全降级）→ delivered
+//   - hitl_pending / running / intake / idle-with-slug → active（hitl_pending 严格置顶）
+//   - idle-without-slug / null projection → other（绝不伪装正式研究）
+//   - subagent 与 archived 过滤、单/多工作区 cwd 过滤、非法 updatedAt 容错、7 天旧对话识别与自动展开谓词。
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import {
+  classifySidebarSession,
+  formatRelativeTime,
+  partitionSidebarSessions,
+  shouldAutoExpandOtherDrawer,
+} from '../../../../packages/deep-research-pack/src/lib/workspace/sidebar-partition.ts'
+
+const DAY = 24 * 60 * 60 * 1000
+const HOUR = 60 * 60 * 1000
+const MIN = 60 * 1000
+const NOW = 1_800_000_000_000
+
+const proj = (overrides = {}) => ({
+  schemaVersion: 1,
+  slug: null,
+  phase: 'idle',
+  hitlKind: null,
+  deliveredPath: null,
+  updatedAt: NOW,
+  ...overrides,
+})
+
+test('classifySidebarSession：严格区分 draft / active / delivered / other，坏输入绝不伪装正式研究', () => {
+  assert.equal(classifySidebarSession({ id: 's-blank', title: '', blank: true, updatedAt: NOW, projection: null }), 'draft')
+  assert.equal(classifySidebarSession({
+    id: 's-blank-with-proj',
+    title: '',
+    blank: true,
+    updatedAt: NOW,
+    projection: proj({ phase: 'running', slug: 'x' }),
+  }), 'draft')
+  assert.equal(classifySidebarSession({
+    id: 's-hitl1',
+    title: '芯片尽调',
+    blank: false,
+    updatedAt: NOW,
+    projection: proj({ phase: 'hitl_pending', hitlKind: 'hitl1', slug: null }),
+  }), 'active')
+  assert.equal(classifySidebarSession({
+    id: 's-running',
+    title: '灵巧手 BOM',
+    blank: false,
+    updatedAt: NOW,
+    projection: proj({ phase: 'running', slug: 'hand-bom' }),
+  }), 'active')
+  assert.equal(classifySidebarSession({
+    id: 's-intake',
+    title: '立项中',
+    blank: false,
+    updatedAt: NOW,
+    projection: proj({ phase: 'intake', slug: null }),
+  }), 'active')
+  assert.equal(classifySidebarSession({
+    id: 's-idle-slug',
+    title: '已绑定档案但回落 idle',
+    blank: false,
+    updatedAt: NOW,
+    projection: proj({ phase: 'idle', slug: 'bound-slug' }),
+  }), 'active')
+  assert.equal(classifySidebarSession({
+    id: 's-delivered',
+    title: '工业自动化',
+    blank: false,
+    updatedAt: NOW,
+    projection: proj({ phase: 'delivered', slug: 'ind-auto', deliveredPath: 'drt_ind-auto/final/readable-v1.md' }),
+  }), 'delivered')
+  assert.equal(classifySidebarSession({
+    id: 's-delivered-nopath',
+    title: '已交付缺路径',
+    blank: false,
+    updatedAt: NOW,
+    projection: proj({ phase: 'delivered', slug: 'ind-auto', deliveredPath: null }),
+  }), 'delivered')
+  assert.equal(classifySidebarSession({
+    id: 's-casual-idle',
+    title: '随便问问显卡',
+    blank: false,
+    updatedAt: NOW,
+    projection: proj({ phase: 'idle', slug: null }),
+  }), 'other')
+  assert.equal(classifySidebarSession({
+    id: 's-null-proj',
+    title: '冷会话无投影',
+    blank: false,
+    updatedAt: NOW,
+    projection: null,
+  }), 'other')
+})
+
+test('partitionSidebarSessions：attention-first 排序、subagent/archived 过滤、坏 updatedAt 容错与 7 天旧对话识别', () => {
+  const items = [
+    { id: 'draft-1', title: '', blank: true, updatedAt: NOW, cwd: '/ws/a', projection: null },
+    { id: 'sub-1', title: 'Scout', blank: false, updatedAt: NOW, cwd: '/ws/a', origin: 'subagent', projection: proj({ phase: 'running', slug: 'x' }) },
+    { id: 'arch-1', title: '已归档', blank: false, updatedAt: NOW, cwd: '/ws/a', projection: proj({ phase: 'delivered', slug: 'arch' }) },
+    { id: 'run-newer', title: '调研中较新', blank: false, updatedAt: NOW - 10 * MIN, cwd: '/ws/a', projection: proj({ phase: 'running', slug: 'run-a' }) },
+    { id: 'hitl-older', title: '待确认较旧', blank: false, updatedAt: NOW - 2 * HOUR, cwd: '/ws/a', projection: proj({ phase: 'hitl_pending', hitlKind: 'hitl1', slug: null }) },
+    { id: 'intake-1', title: '立项中', blank: false, updatedAt: NOW - 5 * MIN, cwd: '/ws/a', projection: proj({ phase: 'intake', slug: null }) },
+    { id: 'deliv-old', title: '报告旧', blank: false, updatedAt: NOW - 5 * DAY, cwd: '/ws/a', projection: proj({ phase: 'delivered', slug: 'old-rep', deliveredPath: 'drt_old-rep/final.md' }) },
+    { id: 'deliv-new', title: '报告新', blank: false, updatedAt: NOW - 1 * HOUR, cwd: '/ws/a', projection: proj({ phase: 'delivered', slug: 'new-rep', deliveredPath: 'drt_new-rep/final.md' }) },
+    { id: 'deliv-pinned', title: '报告置顶', blank: false, updatedAt: NOW - 10 * DAY, cwd: '/ws/a', projection: proj({ phase: 'delivered', slug: 'pin-rep', deliveredPath: 'drt_pin-rep/final.md' }) },
+    { id: 'other-fresh', title: '刚刚聊了句', blank: false, updatedAt: NOW - 2 * DAY, cwd: '/ws/a', projection: proj({ phase: 'idle', slug: null }) },
+    { id: 'other-stale', title: '十天前闲聊', blank: false, updatedAt: NOW - 10 * DAY, cwd: '/ws/a', projection: null },
+    { id: 'other-nan', title: '坏时间戳闲聊', blank: false, updatedAt: Number.NaN, cwd: '/ws/a', projection: null },
+    { id: 'other-ws', title: '别的工作区', blank: false, updatedAt: NOW, cwd: '/ws/b', projection: proj({ phase: 'delivered', slug: 'other-ws' }) },
+  ]
+
+  const result = partitionSidebarSessions(items, {
+    workspaceCwd: '/ws/a/',
+    archivedIds: new Set(['arch-1']),
+    pinnedIds: new Set(['deliv-pinned']),
+    nowMs: NOW,
+    staleDays: 7,
+  })
+
+  assert.deepEqual(result.drafts.map((x) => x.id), ['draft-1'])
+  assert.deepEqual(
+    result.active.map((x) => x.id),
+    ['hitl-older', 'run-newer', 'intake-1'],
+    'hitl_pending 必须严格排在 running 和 intake 之前',
+  )
+  assert.deepEqual(
+    result.delivered.map((x) => x.id),
+    ['deliv-pinned', 'deliv-new', 'deliv-old'],
+    'delivered 区置顶优先，其次按 updatedAt 倒序',
+  )
+  assert.deepEqual(
+    result.other.map((x) => x.id),
+    ['other-fresh', 'other-stale', 'other-nan'],
+    '坏时间戳（NaN）折算为 0 排在末尾而不破坏排序',
+  )
+  assert.deepEqual(
+    result.staleOtherIds,
+    ['other-stale'],
+    '仅合法正时间戳且超过 7 天的 other 对话进入待整理清单；坏时间戳（0）不得误判为旧对话被批量归档',
+  )
+})
+
+test('partitionSidebarSessions：搜索词按标题或 slug 匹配并隐藏空白草稿', () => {
+  const items = [
+    { id: 'draft-1', title: '', blank: true, updatedAt: NOW, projection: null },
+    { id: 'r1', title: '国产算力芯片尽调', blank: false, updatedAt: NOW, projection: proj({ phase: 'delivered', slug: 'ai-chip-supply' }) },
+    { id: 'o1', title: '显卡游戏对比', blank: false, updatedAt: NOW, projection: null },
+  ]
+  const bySlug = partitionSidebarSessions(items, { query: 'chip-supply', nowMs: NOW })
+  assert.equal(bySlug.drafts.length, 0)
+  assert.deepEqual(bySlug.delivered.map((x) => x.id), ['r1'])
+  assert.equal(bySlug.other.length, 0)
+
+  const byTitle = partitionSidebarSessions(items, { query: '显卡', nowMs: NOW })
+  assert.equal(byTitle.delivered.length, 0)
+  assert.deepEqual(byTitle.other.map((x) => x.id), ['o1'])
+})
+
+test('shouldAutoExpandOtherDrawer 与 formatRelativeTime', () => {
+  const other = [{ id: 'o1', title: '闲聊', blank: false, updatedAt: NOW, projection: null }]
+  assert.equal(shouldAutoExpandOtherDrawer(other, 'r1', ''), false)
+  assert.equal(shouldAutoExpandOtherDrawer(other, 'o1', ''), true)
+  assert.equal(shouldAutoExpandOtherDrawer(other, 'r1', '闲'), true)
+  assert.equal(shouldAutoExpandOtherDrawer([], 'r1', '闲'), false)
+
+  const zhLabels = { justNow: '刚刚', minutes: '{n}分钟', hours: '{n}小时', days: '{n}天' }
+  assert.equal(formatRelativeTime(NOW - 20_000, NOW, zhLabels), '刚刚')
+  assert.equal(formatRelativeTime(NOW - 12 * MIN, NOW, zhLabels), '12分钟')
+  assert.equal(formatRelativeTime(NOW - 7 * HOUR, NOW, zhLabels), '7小时')
+  assert.equal(formatRelativeTime(NOW - 5 * DAY, NOW, zhLabels), '5天')
+  assert.equal(formatRelativeTime(Number.NaN, NOW, zhLabels), '')
+})

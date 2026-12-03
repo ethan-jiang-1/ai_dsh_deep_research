@@ -287,7 +287,7 @@ try {
   })
 
   await page.goto(`${base}/?token=${token}`, { waitUntil: 'domcontentloaded' })
-  await page.waitForFunction(() => /New Session|新会话/.test(document.body?.innerText ?? ''), null, { timeout: RENDER_TIMEOUT_MS }).catch(() => {})
+  await page.waitForFunction(() => /New Research|新研究|New Session|新会话/.test(document.body?.innerText ?? ''), null, { timeout: RENDER_TIMEOUT_MS }).catch(() => {})
   await wait(1_500)
   const bootBody = await bodyTextOf(page)
   step(!bootBody.includes('Failed to load plugins'), '页面无 "Failed to load plugins" 横幅')
@@ -299,8 +299,11 @@ try {
   if (seed !== null) await dismissCredentialOnboarding(page)
 
   // 空白新会话 Hero 品牌标题：OrcaHeroBrand 在场，且原生「探索未至之境 / 预览版」已被契约锚点样式隐藏
-  const heroCheck = await assertBlankHeroBrand(page, { title: 'Orca 深度研究', badge: '多智能体' })
-  step(heroCheck.ok, '空白首屏 Hero 显示 Orca 深度研究 · 多智能体且隐藏原生探索未至之境/预览版', heroCheck.detail)
+  const heroCheck = await assertBlankHeroBrand(page, { title: 'Orca 深度研究', badge: '研究助手' })
+  step(heroCheck.ok, '空白首屏 Hero 显示 Orca 深度研究 · 研究助手且隐藏原生探索未至之境/预览版', heroCheck.detail)
+  const newBtnOk = await page.locator('[data-testid="research-sidebar-new"]').first().isVisible({ timeout: 5_000 }).catch(() => false)
+  const browserOk = await page.locator('[data-testid="research-sidebar-browser"]').first().isVisible({ timeout: 5_000 }).catch(() => false)
+  step(newBtnOk && browserOk, '左栏研究薄壳「新研究」主钮与三段式参谋台已挂载', `new=${newBtnOk} browser=${browserOk}`)
 
   // ── ② 角色选择器装配 ────────────────────────────────────────────────────────────
   const readRoleNames = async () => {
@@ -455,9 +458,9 @@ try {
   // ── ⑦ 全局「研究工作台」+ 方法库真 Chromium 宽/窄屏零横向溢出 ──────────────────
   const dupTab = await page.getByRole('tab', { name: /^(方法库|Method library|Methods)$/i }).count().catch(() => 0)
   step(dupTab === 0, '会话级主 tab 不重复出现「方法库」')
-  const hubBtn = page.getByRole('button', { name: /研究工作台|Research Hub/ }).first()
+  const hubBtn = page.getByRole('button', { name: /方法与归档|Methods & Archive|研究工作台|Research Hub/ }).first()
   const hubBtnOk = await hubBtn.isVisible({ timeout: 6_000 }).catch(() => false)
-  step(hubBtnOk, '左栏全局「研究工作台」入口按钮在场')
+  step(hubBtnOk, '左栏全局「方法与归档」入口按钮在场')
   if (hubBtnOk) {
     await hubBtn.click({ timeout: 5_000 }).catch(() => {})
     const hub = page.locator('[data-testid="deep-research-hub"]').first()
