@@ -8,22 +8,87 @@
  *     以及 `[evidence/foo.md]`（后面未紧跟 `(` 避免重复链接）。
  */
 
-const FENCE_RE = /^\s{0,3}(`{3,}|~{3,})/
+import { scanMarkdownFences } from '../shared/markdown-mask.ts'
+
 const CITATION_RE = /\[(?:来源|Source)\s*[:：]\s*(evidence\/[^\]\s)]+\.md)\](?!\()|\[(evidence\/[^\]\s)]+\.md)\](?!\()/g
 
-function linkifyInlineSegment(segment: string): string {
-  // 按行内反引号分段：奇数段（在 `...` 内）保持原样。
-  const parts = segment.split(/(`+[^`]*`+)/g)
-  return parts
-    .map((part, idx) => {
-      if (idx % 2 === 1) return part
-      return part.replace(CITATION_RE, (full, p1?: string, p2?: string) => {
-        const target = p1 ?? p2
-        if (target === undefined || target.includes('..')) return full
-        return `${full}(${target})`
-      })
+function replaceCitationsAvoidingLinks(plain: string): string {
+  // 跳过已有 [label](...) 链接区间，避免在其 [...] 标签内部二次改写造成嵌套破坏。
+  let out = ''
+  let i = 0
+  let bracketStart = -1
+  const flushPlain = (chunk: string): string =>
+    chunk.replace(CITATION_RE, (full, p1?: string, p2?: string) => {
+      const target = p1 ?? p2
+      if (target === undefined || target.includes('..')) return full
+      return `${full}(${target})`
     })
-    .join('')
+  while (i < plain.length) {
+    if (plain[i] === '[' && bracketStart === -1) {
+      let depth = 1
+      let j = i + 1
+      while (j < plain.length && depth > 0) {
+        if (plain[j] === '\\') { j += 2; continue }
+        if (plain[j] === '[') depth += 1
+        else if (plain[j] === ']') depth -= 1
+        j += 1
+      }
+      if (depth === 0 && plain[j] === '(') {
+        out += plain.slice(i, j)
+        i = j
+        continue
+      }
+      bracketStart = i
+    }
+    const nextIdx = plain.indexOf('[', i + 1)
+    if (nextIdx === -1) {
+      out += flushPlain(plain.slice(i))
+      break
+    }
+    out += flushPlain(plain.slice(i, nextIdx))
+    i = nextIdx
+    bracketStart = -1
+  }
+  return out
+}
+
+function linkifyInlineSegment(segment: string): string {
+  // 按 CommonMark 规则跳过多反引号内联代码跨度（开闭反引号个数严格相等）。
+  let out = ''
+  let plainStart = 0
+  let i = 0
+  while (i < segment.length) {
+    if (segment[i] !== '`') {
+      i += 1
+      continue
+    }
+    let openEnd = i
+    while (openEnd < segment.length && segment[openEnd] === '`') openEnd += 1
+    const tickLen = openEnd - i
+    let search = openEnd
+    let closeEnd = -1
+    while (search < segment.length) {
+      const idx = segment.indexOf('`', search)
+      if (idx === -1) break
+      let runEnd = idx
+      while (runEnd < segment.length && segment[runEnd] === '`') runEnd += 1
+      if (runEnd - idx === tickLen) {
+        closeEnd = runEnd
+        break
+      }
+      search = runEnd
+    }
+    if (closeEnd !== -1) {
+      out += replaceCitationsAvoidingLinks(segment.slice(plainStart, i))
+      out += segment.slice(i, closeEnd)
+      plainStart = closeEnd
+      i = closeEnd
+    } else {
+      i = openEnd
+    }
+  }
+  out += replaceCitationsAvoidingLinks(segment.slice(plainStart))
+  return out
 }
 
 /**
@@ -31,26 +96,10 @@ function linkifyInlineSegment(segment: string): string {
  */
 export function linkifyEvidenceCitations(markdown: string): string {
   if (typeof markdown !== 'string' || markdown === '') return ''
-  const lines = markdown.split(/\r?\n/)
-  const out: string[] = []
-  let fenceChar: string | null = null
-  let fenceLen = 0
-
-  for (const line of lines) {
-    const match = FENCE_RE.exec(line)
-    if (match?.[1] !== undefined) {
-      const marker = match[1]
-      if (fenceChar === null) {
-        fenceChar = marker[0] ?? null
-        fenceLen = marker.length
-      } else if (marker[0] === fenceChar && marker.length >= fenceLen) {
-        fenceChar = null
-        fenceLen = 0
-      }
-      out.push(line)
-      continue
-    }
-    out.push(fenceChar !== null ? line : linkifyInlineSegment(line))
-  }
-  return out.join('\n')
+  const normalized = markdown.replace(/\r\n?/g, '\n')
+  const lines = normalized.split('\n')
+  const fences = scanMarkdownFences(normalized)
+  return lines
+    .map((line, idx) => (fences[idx]?.inFence || fences[idx]?.isFenceBoundary ? line : linkifyInlineSegment(line)))
+    .join('\n')
 }

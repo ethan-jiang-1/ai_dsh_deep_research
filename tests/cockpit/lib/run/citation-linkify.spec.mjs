@@ -24,3 +24,18 @@ test('linkifyEvidenceCitations：正文转换 [来源: evidence/xx.md]，已有�
   assert.match(out, /`\[来源: evidence\/ignored-inline\.md\]`/)
   assert.match(out, /示例代码 \[来源: evidence\/ignored-fence\.md\]\n```/)
 })
+
+test('EXP-034 citation-linkify：多反引号代码跨度内含单反引号不破坏遮罩，已有外链括号内不生成嵌套链接', () => {
+  const md = [
+    '多反引号 ``示例 `code` [来源: evidence/inside-double.md]`` 与 [见 [来源: evidence/nested.md]](https://example.org)。',
+    '~~~',
+    '[来源: evidence/tilde-fence.md]',
+    '~~~',
+    '正文 [来源: evidence/real.md]。',
+  ].join('\n')
+  const out = linkifyEvidenceCitations(md)
+  assert.ok(out.includes('``示例 `code` [来源: evidence/inside-double.md]``'), '多反引号代码跨度内不得被 linkify')
+  assert.ok(out.includes('[见 [来源: evidence/nested.md]](https://example.org)'), '已有 Markdown 链接内不得嵌套改写')
+  assert.ok(out.includes('~~~\n[来源: evidence/tilde-fence.md]\n~~~'), '~~~ 围栏内不得被 linkify')
+  assert.ok(out.includes('[来源: evidence/real.md](evidence/real.md)'), '真实正文 citation 正常转换')
+})

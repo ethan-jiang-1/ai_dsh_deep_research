@@ -38,3 +38,19 @@ test('防空语料：evidence/ 缺席 → total=0、unconsumed=[]（空集显式
   assert.equal(r.total, 0)
   assert.deepEqual(r.unconsumed, [])
 })
+
+test('EXP-052 unconsumedEvidence：findings 仅引用 t1-a.md 时不得误把 a.md 算成已消费', async () => {
+  const { mkdtempSync, mkdirSync, rmSync, writeFileSync } = await import('node:fs')
+  const { tmpdir } = await import('node:os')
+  const dir = mkdtempSync(join(tmpdir(), 'unconsumed-052-'))
+  try {
+    mkdirSync(join(dir, 'evidence'), { recursive: true })
+    writeFileSync(join(dir, 'evidence', 'a.md'), '# a\n')
+    writeFileSync(join(dir, 'evidence', 't1-a.md'), '# t1-a\n')
+    writeFileSync(join(dir, 'findings.md'), '# F\n\n## F1: ok\n- 支撑证据: evidence/t1-a.md\n')
+    const r = unconsumedEvidence(dir)
+    assert.deepEqual(r.unconsumed, ['a.md'], '仅引用 t1-a.md 不得把 a.md 误判为已消费')
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})

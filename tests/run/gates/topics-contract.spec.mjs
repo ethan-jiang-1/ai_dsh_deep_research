@@ -57,3 +57,15 @@ test('parseTopicsReport 保留 depends_on/must_answer，供图/数量消费', ()
   assert.deepEqual(report.topics.get('T1').dependsOn, [])
   assert.equal(report.topics.get('T1').mustAnswer.length, 2)
 })
+
+test('EXP-042 topicsContractIssues：非法 scope_role 值与无法解析的 lenses 行必须报红', () => {
+  let dir = dirOf(`# Topics\n\n${topic('T1', { role: 'bogus_role' })}`)
+  try {
+    assert.ok((topicsContractIssues(dir) ?? []).some((i) => i.includes('scope_role') || i.includes('bogus_role')), '非法 scope_role 必须红')
+  } finally { rmSync(dir, { recursive: true, force: true }) }
+
+  dir = dirOf('# Topics\n\n## T1: x\n\n- must_answer:\n  - q1\n  - q2\n- scope_role: primary\n- lenses: [official\n')
+  try {
+    assert.ok((topicsContractIssues(dir) ?? []).some((i) => /lenses/i.test(i)), '断括号的 lenses 行在 topicsContractIssues 必须报红')
+  } finally { rmSync(dir, { recursive: true, force: true }) }
+})

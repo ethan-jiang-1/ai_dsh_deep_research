@@ -31,6 +31,33 @@ export function stripBom(text: string): string {
   return text.charCodeAt(0) === 0xfeff ? text.slice(1) : text
 }
 
+/** 剥除单行 YAML 标量末尾的 `# comment`（保留引号 `"..."`/`'...'` 内的 `#`，如 URL `#fragment`）。 */
+export function stripYamlScalarComment(raw: string): string {
+  const trimmed = raw.trim()
+  if (trimmed === '') return ''
+  const quote = trimmed[0]
+  if (quote === '"' || quote === "'") {
+    let i = 1
+    while (i < trimmed.length) {
+      if (quote === '"' && trimmed[i] === '\\' && i + 1 < trimmed.length) {
+        i += 2
+        continue
+      }
+      if (quote === "'" && trimmed[i] === "'" && trimmed[i + 1] === "'") {
+        i += 2
+        continue
+      }
+      if (trimmed[i] === quote) {
+        return trimmed.slice(1, i).trim()
+      }
+      i += 1
+    }
+  }
+  if (trimmed.startsWith('#')) return ''
+  const withoutComment = trimmed.replace(/\s+#.*$/, '').trim()
+  return withoutComment.replace(/^["'](.*)["']$/, '$1').trim()
+}
+
 /**
  * 契约文本 → 行数组（**唯一正本**）：先剥 BOM，再按 `\r\n` / `\r` / `\n` 切，行内不留 `\r`。
  *

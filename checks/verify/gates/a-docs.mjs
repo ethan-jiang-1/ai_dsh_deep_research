@@ -12,6 +12,7 @@ import { loadRedirectMap, notePathProblems, pathExistsForDoc } from '../../lib/r
 import { COUNT_NOUNS, countFraudTokens } from '../../lib/repo/doc-counts.mjs';
 import { commandsDocProblems, packageCatalogProblems } from '../../lib/repo/docs-reference.mjs';
 import { MAX_REDIRECT_DEPTH, indexRedirects, resolveRedirect } from '../../lib/repo/redirect-ledger.mjs';
+import { scanMarkdownFences } from '../../../packages/deep-research-pack/src/lib/shared/markdown-mask.ts';
 
 export function runA() {
   // live 文档范围：notes/_backlog 是历史层、fixtures 是样本，均不追改；doc-paths/doc-drefs 共用。
@@ -111,12 +112,11 @@ export function runA() {
       if (rel.startsWith('notes/archived/') && rel !== 'notes/archived/AGENTS.md') continue; // 冻结归档免扫出链（README 宪章除外；入链仍归 archived-note-pointer）
       const f = join(ROOT, rel);
       if (!existsSync(f)) continue; // 稀疏态防御
-      const text = readFileSync(f, 'utf8');
+      const text = readFileSync(f, 'utf8').replace(/\r\n?/g, '\n');
       const lines = text.split('\n');
-      let inFence = false;
-      for (const line of lines) {
-        if (line.trimStart().startsWith('```')) inFence = !inFence;
-        if (inFence) continue;
+      const fences = scanMarkdownFences(text);
+      for (const [lineIdx, line] of lines.entries()) {
+        if (fences[lineIdx]?.inFence || fences[lineIdx]?.isFenceBoundary) continue;
         for (const m of line.matchAll(/\[[^\]]*\]\(([^)\s]+)\)/g)) {
           const target = m[1].split('#')[0];
           if (!target || /^[a-z]+:\/\//i.test(target) || target.startsWith('mailto:')) continue;
@@ -167,11 +167,10 @@ export function runA() {
   const anchorsOf = (f) => {
     const out = new Set();
     const seen = new Map();
-    const text = readFileSync(f, 'utf8');
-    let inFence = false;
-    for (const line of text.split('\n')) {
-      if (line.trimStart().startsWith('```')) { inFence = !inFence; continue; }
-      if (inFence) continue;
+    const text = readFileSync(f, 'utf8').replace(/\r\n?/g, '\n');
+    const fences = scanMarkdownFences(text);
+    for (const [lineIdx, line] of text.split('\n').entries()) {
+      if (fences[lineIdx]?.inFence || fences[lineIdx]?.isFenceBoundary) continue;
       const m = /^ {0,3}#{1,6}\s+(.+?)\s*$/.exec(line);
       if (m) {
         const base = slug(m[1]);
@@ -199,11 +198,10 @@ export function runA() {
       if (rel.startsWith('notes/archived/') && rel !== 'notes/archived/AGENTS.md') continue; // 冻结归档免扫出链（README 宪章除外）
       const f = join(ROOT, rel);
       if (!existsSync(f)) continue;
-      const text = readFileSync(f, 'utf8');
-      let inFence = false;
-      for (const line of text.split('\n')) {
-        if (line.trimStart().startsWith('```')) inFence = !inFence;
-        if (inFence) continue;
+      const text = readFileSync(f, 'utf8').replace(/\r\n?/g, '\n');
+      const fences = scanMarkdownFences(text);
+      for (const [lineIdx, line] of text.split('\n').entries()) {
+        if (fences[lineIdx]?.inFence || fences[lineIdx]?.isFenceBoundary) continue;
         for (const m of line.matchAll(/\[[^\]]*\]\(([^)\s]+)\)/g)) {
           const [target, frag] = m[1].split('#');
           if (!frag || /^[a-z]+:\/\//i.test(m[1]) || m[1].startsWith('mailto:')) continue;
@@ -367,11 +365,10 @@ export function runA() {
     for (const rel of live) {
       const f = join(ROOT, rel);
       if (!existsSync(f)) continue; // 稀疏态防御
-      const text = readFileSync(f, 'utf8');
-      let inFence = false;
-      for (const line of text.split('\n')) {
-        if (line.trimStart().startsWith('```')) { inFence = !inFence; continue; }
-        if (inFence) continue;
+      const text = readFileSync(f, 'utf8').replace(/\r\n?/g, '\n');
+      const fences = scanMarkdownFences(text);
+      for (const [lineIdx, line] of text.split('\n').entries()) {
+        if (fences[lineIdx]?.inFence || fences[lineIdx]?.isFenceBoundary) continue;
         for (const m of line.matchAll(/\[[^\]]*\]\(<?([^)\s]+?)>?(?:\s+"[^"]*")?\)/g)) {
           let t = m[1];
           if (/^[a-z]+:/i.test(t)) continue; // URL / mailto

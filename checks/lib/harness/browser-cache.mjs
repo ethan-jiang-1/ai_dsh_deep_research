@@ -16,3 +16,8 @@ export function browserCacheDirs(home = homedir(), envPath = process.env.PLAYWRI
     join(home, 'AppData/Local/ms-playwright'),       // Windows
   ]
 }
+
+/** 按自然版本号降序排列候选包/浏览器目录名（如 `1.63.0` 高于 `1.9.0`，避免字典序反转）。 */
+export function sortVersionsDesc(names) {
+  return [...names].sort((a, b) => b.localeCompare(a, undefined, { numeric: true }))
+}

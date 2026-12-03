@@ -86,3 +86,11 @@ publisher: example.com
   assert.doesNotMatch(card.bodyMarkdown, /## Question List/)
   assert.doesNotMatch(card.bodyMarkdown, /一手出处？/)
 })
+
+test('EXP-035 parseEvidenceAddress：合法双点文件名 foo..bar.md 须认领，路径段 .. 穿越仍拒绝', () => {
+  const validAddr = 'dsh-resource://file/session/s1/drt_demo/evidence/foo..bar.md'
+  assert.equal(isEvidenceAddress(validAddr), true, '文件名含 .. 的 foo..bar.md 是合法证据卡')
+  assert.equal(parseEvidenceAddress(validAddr)?.cardName, 'foo..bar.md')
+  assert.equal(isEvidenceAddress('dsh-resource://file/session/s1/drt_demo/evidence/../secret.md'), false)
+  assert.equal(isEvidenceAddress('dsh-resource://file/session/s1/drt_demo/evidence/%2e%2e/secret.md'), false)
+})

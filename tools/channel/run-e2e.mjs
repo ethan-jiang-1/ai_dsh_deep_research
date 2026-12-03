@@ -20,11 +20,12 @@ import { copyFileSync, chmodSync, existsSync, mkdirSync, readFileSync, writeFile
 import { dirname, isAbsolute, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { scrubbedEnv } from '../../checks/lib/shared/env.mjs'
+import { hasCliFlag, readCliFlag } from '../../checks/lib/shared/cli-entry.mjs'
 import { listenersOn } from '../../checks/lib/harness/port-reclaim.mjs'
 import { runStateOf } from '../../checks/lib/shared/run-state.mjs'
 import { readSessionEvents, researchWorkspaceGroup, resolveSessionLog } from '../../checks/lib/shared/session-log.mjs'
 import { isDeliveryReviewCard, parseAskQuestions } from '../../checks/lib/channel/ask-drive.mjs'
-import { basePortOf, credentialSourceOf, exitCodeOf, instancePaths, parseWatchState, planAfterWatch, shouldProvisionCredentials } from '../../checks/lib/channel/run-e2e.mjs'
+import { basePortOf, credentialSourceOf, exitCodeOf, INSTANCE_RE, instancePaths, parseWatchState, planAfterWatch, shouldProvisionCredentials } from '../../checks/lib/channel/run-e2e.mjs'
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..')
 const argv = process.argv.slice(2)
@@ -33,21 +34,29 @@ const argv = process.argv.slice(2)
  * @param {string | null} [fallback]
  * @returns {string | null}
  */
-const flag = (name, fallback = null) => {
-  const i = argv.indexOf(`--${name}`)
-  return i === -1 ? fallback : (argv[i + 1] ?? fallback)
-}
-/** @param {string} name @returns {boolean} */
-const has = (name) => argv.includes(`--${name}`)
+const flag = (name, fallback = null) => readCliFlag(argv, name, fallback)
+const has = (name) => hasCliFlag(argv, name)
 
 const INSTANCE = flag('instance', 'agent') ?? 'agent'
+if (!INSTANCE_RE.test(INSTANCE)) {
+  console.error(`run-e2e: --instance 非法名称 ${JSON.stringify(INSTANCE)}（需匹配 ${INSTANCE_RE}）`)
+  process.exit(2)
+}
 const MAX_MINUTES = Number(flag('max-minutes', '40'))
 const CHUNK_MINUTES = Number(flag('chunk-minutes', '5'))
 const WAKE_BUDGET = Number(flag('wake-budget', '2'))
 const AUTO_HITL2 = has('auto-hitl2')
 const NO_GATES = has('no-gates')
 const PROMPT_FILE = flag('prompt-file')
-const PROMPT = PROMPT_FILE === null ? flag('prompt') : readFileSync(resolve(process.cwd(), PROMPT_FILE), 'utf8')
+let PROMPT = flag('prompt')
+if (PROMPT_FILE !== null) {
+  try {
+    PROMPT = readFileSync(resolve(process.cwd(), PROMPT_FILE), 'utf8')
+  } catch (error) {
+    console.error(`run-e2e: 无法读取 --prompt-file ${PROMPT_FILE}（${error instanceof Error ? error.message : String(error)}）`)
+    process.exit(2)
+  }
+}
 /** @type {string} */
 const PROMPT_TEXT = /** @type {string} */ (PROMPT)
 const ATTACH = flag('attach')
@@ -82,9 +91,22 @@ const lastUrlOf = (stateDir) => {
   return urls.length === 0 ? null : urls[urls.length - 1][1]
 }
 const explicitPort = flag('port')
+if (explicitPort !== null) {
+  const p = Number(explicitPort)
+  if (!Number.isInteger(p) || p < 1 || p > 65535) {
+    console.error(`run-e2e: --port 非法端口值 ${JSON.stringify(explicitPort)}（需 1–65535 整数）`)
+    process.exit(2)
+  }
+}
 const liveUrl = lastUrlOf(paths.state)
 /** @type {number | null} */
-const livePort = liveUrl === null ? null : Number(new URL(liveUrl).port)
+let livePort = null
+if (liveUrl !== null) {
+  try {
+    const u = new URL(liveUrl)
+    livePort = u.port !== '' ? Number(u.port) : (u.protocol === 'https:' ? 443 : 80)
+  } catch { livePort = null }
+}
 let PORT = explicitPort !== null
   ? Number(explicitPort)
   : livePort !== null && (listenersOn(livePort) ?? []).length > 0

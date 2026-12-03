@@ -215,9 +215,15 @@ export function scanBundle(bundleDir) {
   }
   if (!has('findings.md')) core.push('findings.md 缺席（节点5）')
   const rv = read(join(bundleDir, 'review.md'))
-  if (rv !== null && !/readiness[^\n]{0,40}(PASS|FAIL)/i.test(rv)) core.push('review.md 无 readiness 判定（节点6）')
-  if (!has('final.md')) core.push('final.md 缺席于 run 根（节点5 当前版）')
-  if (!has('final.md') && has('final/final.md')) core.push('final.md 位置漂移（在 final/ 里——2026-09-26 实测缺陷形态）')
+  const hasReadinessVerdict = (text) => text.split('\n').some((line) => (
+    /readiness[^\n]{0,40}\b(PASS|FAIL)\b/i.test(line)
+    && !/\bPASS\s*[|/]\s*FAIL\b/i.test(line)
+  ))
+  if (rv !== null && !hasReadinessVerdict(rv)) core.push('review.md 无 readiness 判定（节点6）')
+  const finalBody = read(join(bundleDir, 'final.md'))
+  if (finalBody === null) core.push('final.md 缺席于 run 根（节点5 当前版）')
+  else if (finalBody.trim() === '') core.push('final.md 为空（节点5 当前版）')
+  if (finalBody === null && has('final/final.md')) core.push('final.md 位置漂移（在 final/ 里——2026-09-26 实测缺陷形态）')
   const run = read(join(bundleDir, 'run.md'))
   if (run !== null) {
     core.push(...hygieneOf(bundleDir))
@@ -256,7 +262,7 @@ export function scanBundle(bundleDir) {
       const finalDirNow = join(bundleDir, 'final')
       const hasVersion = hasFinalVersion(finalDirNow)
       if (!hasVersion) core.push(`run.md phase=${phase} 但 final/vN 版本账缺席（D28 交付段）`)
-      if (rv === null || !/readiness[^\n]{0,40}(PASS|FAIL)/i.test(rv)) core.push(`run.md phase=${phase} 但 review.md 终局 readiness 不可解析（D28 交付段）`)
+      if (rv === null || !hasReadinessVerdict(rv)) core.push(`run.md phase=${phase} 但 review.md 终局 readiness 不可解析（D28 交付段）`)
       const deliveredValue = /^\s*[-*]?\s*delivered\s*[:：]\s*(.+)$/m.exec(run)?.[1]?.trim() ?? ''
       if (phase === 'accepted' && (deliveredValue === '' || /^none$/i.test(deliveredValue))) core.push('run.md phase=accepted 但 delivered 仍为 none（D28）')
     }

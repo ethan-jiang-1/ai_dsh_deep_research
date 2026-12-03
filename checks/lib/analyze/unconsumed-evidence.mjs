@@ -20,7 +20,9 @@ export function unconsumedEvidence(bundleDir) {
     : []
   const findingsPath = join(bundleDir, 'findings.md')
   const findings = existsSync(findingsPath) ? readFileSync(findingsPath, 'utf8') : null
-  const unconsumed = findings === null ? [...cards] : cards.filter((c) => !findings.includes(c))
+  const esc = (raw) => raw.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+  const isCited = (card) => findings !== null && new RegExp(`(?:^|[^A-Za-z0-9_.-])${esc(card)}(?![A-Za-z0-9_.-])`).test(findings)
+  const unconsumed = findings === null ? [...cards] : cards.filter((c) => !isCited(c))
   return {
     findingsPresent: findings !== null,
     total: cards.length,

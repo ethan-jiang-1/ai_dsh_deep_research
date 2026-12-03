@@ -57,3 +57,29 @@ test('session-stream-store：同 sessionId 双订阅只开 1 条上游流，后�
   assert.equal(store.activeCount(), 0)
   store.dispose()
 })
+
+test('EXP-036 session-stream-store：上游报错不丢已入队帧，且仅有 event 帧的后加入者也能收到快照', async () => {
+  const store = createSessionStreamStore(() => ({
+    async *[Symbol.asyncIterator]() {
+      yield { kind: 'event', event: { type: 'turn/start', seq: 1 } }
+      await Promise.resolve()
+      throw new Error('stream drop')
+    },
+  }))
+  const c1 = new AbortController()
+  const it1 = store.follow('s-err', c1.signal)[Symbol.asyncIterator]()
+  const first = await it1.next()
+  assert.equal(first.done, false)
+
+  // 后加入订阅者在仅看到 event 帧（无 history 帧）时也能回放已缓冲事件
+  const c2 = new AbortController()
+  const it2 = store.follow('s-err', c2.signal)[Symbol.asyncIterator]()
+  const late = await it2.next()
+  assert.equal(late.value?.kind, 'history')
+  assert.equal(late.value?.events.length, 1)
+
+  // 让上游再推一条新帧并立即抛错：it1 须先读到已缓冲帧，再在下一次 next 抛出 error
+  await assert.rejects(() => it1.next(), /stream drop/)
+  await assert.rejects(() => it2.next(), /stream drop/)
+  store.dispose()
+})

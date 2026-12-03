@@ -186,7 +186,7 @@ export function buildCorpus(root, slug = null, readLog = skipUnreadableLogReader
         const spillPaths = new Set()
         const isSpillReaderTool = (name) => name === 'read' || name === 'grep'
         for (const line of text.split('\n')) {
-          if (!line.includes('"type":"tool/')) continue
+          if (!/"type"\s*:\s*"tool[/-]/.test(line)) continue
           let e
           try { e = JSON.parse(line) } catch { continue }
           if (e?.type !== 'tool/call' && e?.type !== 'tool/result' && e?.type !== 'tool-call' && e?.type !== 'tool-result') continue
@@ -327,7 +327,7 @@ export function auditBundle(bundleDir, sessionsRoot, { readLog = skipUnreadableL
   const newRun = existsSync(join(bundleDir, 'run.md'))
   const validLocal = new Map([...prov.records].filter(([, r]) =>
     r.kind === 'local-file' && typeof r.sha256 === 'string'
-      && sha256OfFile(join(bundleDir, r.path)) === r.sha256))
+      && sha256OfFile(join(bundleDir, r.path)) === r.sha256.toLowerCase()))
   const corpus = buildCorpus(sessionsRoot, basename(bundleDir), readLog)
   if (basename(bundleDir) && corpus.windowFiles === 0) {
     findings.push({
@@ -476,7 +476,7 @@ export function auditBundle(bundleDir, sessionsRoot, { readLog = skipUnreadableL
   const finalActual = existsSync(finalPath) ? finalPath : finalAltPath
   if (existsSync(finalActual)) {
     const finalText = readFileSync(finalActual, 'utf8').replace(/`[^`]*`/g, '')
-    for (const m of finalText.matchAll(/\[来源:\s*evidence\/([^\]]+?)\]/g)) {
+    for (const m of finalText.matchAll(/\[来源\s*[:：]\s*evidence\/([^\]]+?)\]/g)) {
       finalRefs += 1
       const whole = m[1].trim()
       const path = whole.split(/[\s§]/)[0] // 路径只取到空白/§ 为止（`xx.md §四` 是节指引，不是文件名）

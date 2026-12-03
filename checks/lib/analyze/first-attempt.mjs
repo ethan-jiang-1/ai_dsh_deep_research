@@ -53,6 +53,7 @@ export function summarizeFirstAttempt(input) {
     if (s.missing) continue
     /** @type {Map<string, { name: string, target: string, time: number | null }>} */
     const callById = new Map()
+    const sessionArtifactTargets = new Set()
     let lastTurnCounted = -1
     /** @type {{ step: number, startTime: number } | null} */
     let openStep = null
@@ -102,6 +103,7 @@ export function summarizeFirstAttempt(input) {
           && ev.data.additionalContexts.some((c) => JSON.stringify(c).includes('[guard:'))
 
         if ((call.name === 'write' || call.name === 'edit') && isTrackedResearchArtifact(call.target)) {
+          sessionArtifactTargets.add(call.target)
           const prev = artifactTargets.get(call.target)
           if (!prev) {
             artifactTargets.set(call.target, {
@@ -130,9 +132,14 @@ export function summarizeFirstAttempt(input) {
         const content = Array.isArray(ev.data?.content) ? ev.data.content : []
         const text = content.map((b) => (typeof b?.text === 'string' ? b.text : '')).join('\n')
         if (!text.includes('[guard:')) continue
-        for (const [target, row] of artifactTargets.entries()) {
+        const esc = (raw) => raw.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+        for (const target of sessionArtifactTargets) {
+          const row = artifactTargets.get(target)
+          if (!row) continue
           const base = target.split('/').at(-1) ?? target
-          if (text.includes(base) || text.includes(target)) {
+          const hitTarget = new RegExp(`(?:^|[^A-Za-z0-9_.-])${esc(target)}(?![A-Za-z0-9_.-])`).test(text)
+          const hitBase = new RegExp(`(?:^|[^A-Za-z0-9_.-])${esc(base)}(?![A-Za-z0-9_.-])`).test(text)
+          if (hitTarget || hitBase) {
             row.hadGuardContext = true
             row.firstOk = false
           }

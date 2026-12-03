@@ -262,3 +262,16 @@ test('BUG-491 夹具冻结自证：冻结语料的 assistant 文本与 BUG-491 �
   assert.ok(pre.includes(REAL_B3), '播报原文三逐字')
   assert.ok(pre.includes('"createdAt":1796050610185'), '断代例保留真实 createdAt')
 })
+
+test('EXP-015 auditSilentZone：未显式传入 readLog 时仍用默认 .jsonl reader，不得全判 UNATTESTED', () => {
+  const root = mkdtempSync(join(tmpdir(), 'sz-default-reader-'))
+  try {
+    const dir = join(root, 'g', 'sess-clean-default')
+    mkdirSync(dir, { recursive: true })
+    seq = 0
+    const lines = [headerOf('sess-clean-default', T), turnStart(1), writeCall('case-def'), hitl1(), planCard()]
+    writeFileSync(join(dir, 'session.v4.jsonl'), lines.map((l) => JSON.stringify(l)).join('\n') + '\n')
+    const r = auditSilentZone(root, 'case-def')
+    assert.equal(r.status, 'PASS', `缺省 readLog 不应退化成不可读 UNATTESTED: ${r.detail}`)
+  } finally { rmSync(root, { recursive: true, force: true }) }
+})

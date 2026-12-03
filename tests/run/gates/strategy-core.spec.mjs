@@ -117,3 +117,12 @@ test('BUG-054 变体 lens 行：knowledge.lenses 与 cells 用同一解析助手
   assert.deepEqual(strategy.knowledge.lenses, ['official', 'web'])
   assert.equal(strategy.orchestration.topology.cells, 2)
 })
+
+test('EXP-053 strategyOf：大小写混合策略声明（通道=Team）正确归为 team', () => {
+  const strategy = strategyOf({
+    protocol: protocolOf(),
+    planText: planOf({ count: 3 }).replace('> protocol: v1', '> protocol: v1\n> - 策略: 通道=Team'),
+    topicsText: topicsOf(['official']),
+  })
+  assert.equal(strategy.orchestration.channel, 'team')
+})

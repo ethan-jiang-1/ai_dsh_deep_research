@@ -13,7 +13,7 @@ import assert from 'node:assert/strict'
 import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { basename, dirname, join } from 'node:path'
-import { hitl2ReplyInLogs, presentedInLogs } from '../../../checks/lib/shared/node-gate-session-gates.mjs'
+import { hitl2ReplyInLogs, presentedInLogs, scanWitnessLogs } from '../../../checks/lib/shared/node-gate-session-gates.mjs'
 import { hitl2RowGate, isHitl2Mention, presentGate } from '../../../checks/lib/shared/node-gate-session-gates.mjs'
 import { deriveAnchors } from '../../../packages/deep-research-pack/src/lib/events/hitl-fold.ts'
 import { closingProvenanceRow } from '../../../checks/lib/shared/hitl-provenance.mjs'
@@ -474,5 +474,31 @@ test('presentGate：旧场 note 里只有 slug、没有 files 路径 → RED', (
       data: { name: 'present', arguments: JSON.stringify({ note: 'see drt_legacy/final/v1.md' }) },
     })])
     assert.equal(presentGate(b, sessions, []).status, 'RED')
+  } finally { cleanup() }
+})
+
+test('EXP-014 scanWitnessLogs / hitl2ReplyInLogs：支持 object 形态 ask arguments 且同会话多日志去重', () => {
+  const { dir, cleanup } = makeRoot('witness-obj')
+  try {
+    const sessDir = join(dir, 'sessions', 'grp', 'sess-1')
+    mkdirSync(sessDir, { recursive: true })
+    const askObj = {
+      type: 'tool/call',
+      time: T,
+      data: {
+        turn: 1,
+        callId: 'ask1',
+        name: 'ask_user_question',
+        arguments: { questions: [{ id: 'hitl2_delivery', header: '交付审阅', options: [{ label: '按现稿定稿 (Recommended)' }] }] },
+      },
+    }
+    const logLines = [head(), bind(), JSON.stringify(askObj), askResult('按现稿定稿 (Recommended)')]
+    writeFileSync(join(sessDir, 'session.v4.jsonl'), logLines.join('\n') + '\n')
+    writeFileSync(join(sessDir, 'session.v4.bak.jsonl'), [head(), bind()].join('\n') + '\n')
+
+    const rep = hitl2ReplyInLogs(join(dir, 'sessions'), 'x')
+    assert.equal(rep.status, 'FOUND', `object 形态 arguments 应识别 HITL2 ask 并配对 reply: ${rep.detail}`)
+    const scan = scanWitnessLogs(join(dir, 'sessions'), 'x')
+    assert.equal(scan.boundSessions.length, 1, '同会话目录多个日志不应在 boundSessions 里重复计入')
   } finally { cleanup() }
 })

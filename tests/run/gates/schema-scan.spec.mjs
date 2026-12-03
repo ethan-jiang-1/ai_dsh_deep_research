@@ -477,3 +477,18 @@ test('BUG-498：引文内 home 绝对前缀判 D28 违约；<HOME> 占位不判'
     if (dirname(dir) === base && basename(dir).startsWith('dsh-hygiene-498-')) rmSync(dir, { recursive: true, force: true })
   }
 });
+
+test('EXP-053 schema-scan：空 final.md 与 review.md PASS | FAIL 占位模板必须判红', () => {
+  const base = realpathSync(tmpdir())
+  const dir = mkdtempSync(join(base, 'schema-053-'))
+  try {
+    cpSync(join(F, 'drt-clean-post'), dir, { recursive: true })
+    writeFileSync(join(dir, 'final.md'), '   \n')
+    writeFileSync(join(dir, 'review.md'), '# Review\n\n- readiness: PASS | FAIL\n')
+    const row = scanBundle(dir)
+    assert.ok(row.core.some((c) => /final\.md/i.test(c)), `空白 final.md 不得当成合法终稿: ${JSON.stringify(row.core)}`)
+    assert.ok(row.core.some((c) => /readiness/i.test(c)), `PASS | FAIL 占位行不得当成有效 readiness 判定: ${JSON.stringify(row.core)}`)
+  } finally {
+    if (dirname(dir) === base && basename(dir).startsWith('schema-053-')) rmSync(dir, { recursive: true, force: true })
+  }
+})

@@ -213,3 +213,10 @@ test('BUG-394 负控：字符串值内的键名字样与唯一的转义字符串
   assert.equal(unique.ok, true, unique.ok ? '' : unique.detail)
   assert.equal(unique.value.readiness, 'PASS')
 });
+
+test('EXP-071 critic.patch.yml：处方 schema 须对齐 version=2 与 counts（不教模型写已废的 version=1）', () => {
+  const yml = readFileSync(join(ROOT, 'packages', 'deep-research-pack', 'presets', 'critic.patch.yml'), 'utf8')
+  assert.doesNotMatch(yml, /version=1/, 'critic.patch.yml 不得继续处方被门禁拒收的 readiness version=1')
+  assert.match(yml, /version=2/, 'critic.patch.yml 须明确处方 version=2')
+  assert.match(yml, /counts/, 'critic.patch.yml 须提及 counts 字段')
+})

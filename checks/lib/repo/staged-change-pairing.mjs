@@ -130,21 +130,27 @@ export function stagedChangePairingProblems({ staged, read, exists, readHead }) 
     problems.push(...fixPairProblems(card, text, { allowPriorLanded: hasPriorLandedInHead(entry) }))
   }
 
-  // ② ui.expected ↔ snapshot.lastRewrite
-  // ②' workspace.expected/** ↔ snapshot.lastRewrite（2026-11-30，vendor workspace.final 落地）：终态世界树是
-  //    **独立 oracle**，任何变更（增 / 改 / 删）都必须与 lastRewrite 成对；A = 首份 oracle 随 case 声明落地，
-  //    同 ui.expected 的 A 例外。它住 case 目录（<scene>/<case>/workspace.expected/），snapshot.json 在最近的祖先。
-  const expectedRewriteProblems = (path, status, sceneDir) => {
+  // ② ui.expected / sidecars / workspace.expected/** ↔ snapshot.lastRewrite：
+  // 场景宣言 snapshot.json 住场景根，case 子目录里的侧车（<scene>/<role>/system-prompt.expected.txt）
+  // 与终态世界树（<scene>/<case>/workspace.expected/**）都向上归属到最近的 snapshot.json。
+  const snapshotSceneDir = (startDir) => {
+    let dir = startDir
+    while (dir.startsWith('snapshots/replay') && !exists(`${dir}/snapshot.json`)) {
+      dir = dir.slice(0, dir.lastIndexOf('/'))
+    }
+    return dir.startsWith('snapshots/replay') ? dir : startDir
+  }
+  const expectedRewriteProblems = (path, sceneDir, { flag, label }) => {
     const snapshotPath = `${sceneDir}/snapshot.json`
     if (!present.has(snapshotPath)) {
-      problems.push(`${path} 变更但 ${snapshotPath} 未暂存——期望树重写必须同 diff 写 lastRewrite（--update-workspace-expected --why <载体>）`)
+      problems.push(`${path} 变更但 ${snapshotPath} 未暂存——${label}必须同 diff 写 lastRewrite（${flag} --why <载体>）`)
       return
     }
     let parsed = null
     try { parsed = JSON.parse(read(snapshotPath) ?? '') } catch { parsed = null }
     const why = typeof parsed?.lastRewrite?.why === 'string' ? parsed.lastRewrite.why.trim() : ''
     if (why === '') {
-      problems.push(`${snapshotPath} 缺 lastRewrite.why——workspace.expected 是独立 oracle，重写必须带 --why <载体>`)
+      problems.push(`${snapshotPath} 缺 lastRewrite.why——${label}必须带 --why <载体>`)
     } else if (why !== 'none' && !/^https?:/.test(why) && !exists(why)) {
       problems.push(`${snapshotPath} 的 lastRewrite.why 指向不存在的载体：${why}`)
     }
@@ -164,30 +170,18 @@ export function stagedChangePairingProblems({ staged, read, exists, readHead }) 
       // 只判「重录」（M/R）。A = 新场景的首次金标准（随场景一起生成），没有 lastRewrite 语义；
       // gates.e2e 的全量副本把所有文件标 A，也必须落在这里。
       if (!/^[MR]/.test(status)) continue
-      const snapshotPath = `${match[1]}/snapshot.json`
-      if (!present.has(snapshotPath)) {
-        problems.push(`${path} 变更但 ${snapshotPath} 未暂存——金标准重录必须同 diff 写 lastRewrite（--update-expected --why <载体>）`)
-        continue
-      }
-      const text = read(snapshotPath)
-      let parsed = null
-      try { parsed = JSON.parse(text ?? '') } catch { parsed = null }
-      const why = typeof parsed?.lastRewrite?.why === 'string' ? parsed.lastRewrite.why.trim() : ''
-      if (why === '') {
-        problems.push(`${snapshotPath} 缺 lastRewrite.why——金标准重录必须带 --why <载体>`)
-      } else if (why !== 'none' && !/^https?:/.test(why) && !exists(why)) {
-        problems.push(`${snapshotPath} 的 lastRewrite.why 指向不存在的载体：${why}`)
-      }
+      expectedRewriteProblems(path, snapshotSceneDir(match[1]), {
+        flag: '--update-expected',
+        label: '金标准重录',
+      })
       continue
     }
     const ws = /^(snapshots\/replay\/.+)\/workspace\.expected(?:\/|$)/.exec(path)
     if (ws === null || status === 'A') continue
-    // 向上找最近的 snapshot.json（期望树住 case 目录，声明住场景根）。
-    let sceneDir = ws[1]
-    while (sceneDir.startsWith('snapshots/replay') && !exists(`${sceneDir}/snapshot.json`)) {
-      sceneDir = sceneDir.slice(0, sceneDir.lastIndexOf('/'))
-    }
-    expectedRewriteProblems(path, status, sceneDir)
+    expectedRewriteProblems(path, snapshotSceneDir(ws[1]), {
+      flag: '--update-workspace-expected',
+      label: '期望树重写（workspace.expected 是独立 oracle）',
+    })
   }
   return problems
 }

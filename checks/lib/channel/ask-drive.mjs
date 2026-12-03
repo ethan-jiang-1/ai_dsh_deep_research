@@ -215,14 +215,16 @@ export function nextDriveAction(obs) {
 /**
  * 意图对账（BUG-015 裁决后半）：盘侧 answer 批已落地 ≠ 命令的答案已落地——落地的选择
  * 逐题对 pick 目标解析结果，不符即红（答案内容仍如实记录，但意图未达成必须响亮）。
- * @param {{ batch: any[], questions: any[], pick: string }} input batch=answerBatchOf 的批（逐题 selected）；questions=parseAskQuestions 的选项面；pick=驱动收到的 pick 参数。
+ * @param {{ batch: any[], questions: any[], pick: string, custom?: string | null }} input batch=answerBatchOf 的批（逐题 selected）；questions=parseAskQuestions 的选项面；pick=驱动收到的 pick 参数；custom=可选 --custom 文本。
  * @returns {{ok: boolean, mismatches: Array<{id: string, expected: string, landed: string}>}}——expected 为
  *   '(pick 目标不可解析)' 时表示解析失败（不猜，直接红）。
  */
-export function intentReconcile({ batch, questions, pick }) {
+export function intentReconcile({ batch, questions, pick, custom = null }) {
   const mismatches = []
   const qById = new Map((Array.isArray(questions) ? questions : []).map((q) => [q.id, q]))
+  const customNeedle = typeof custom === 'string' ? custom.trim() : ''
   for (const item of (Array.isArray(batch) ? batch : [])) {
+    if (customNeedle !== '' && typeof item?.custom === 'string' && item.custom.includes(customNeedle)) continue
     const q = qById.get(String(item?.id ?? ''))
     if (q === undefined || q.options.length === 0) continue // 批缺席/无选项面的题不进对账（跳过由 driveVerdict 显性报告）
     const target = pickTargetLabel(q.options, pick)
@@ -338,9 +340,10 @@ export function customLandedInBatch(obs) {
  * @returns 是否交付审阅卡。
  */
 export function isDeliveryReviewCard(questions, askText = '') {
-  // 判型正本 = pack `askKindOf`（结构化 id `hitl2_delivery` 优先，语言无关；文案兜底含英文）
-  // ——BUG-426：旧实现只认中文字面，英文 HITL2 卡在代答闸入口判 false（fail-open）。
-  if (askKindOf({ questions }) === 'hitl2') return true
+  // 判型正本 = pack `askKindOf`（结构化 id `hitl2_delivery` / `research_type` 优先，语言无关）
+  const kind = askKindOf({ questions })
+  if (kind === 'hitl2') return true
+  if (kind === 'hitl1') return false
   const labels = (Array.isArray(questions) ? questions : []).flatMap((q) => (Array.isArray(q?.options) ? q.options.map((o) => String(o?.label ?? o ?? '')) : []))
   if (labels.some((l) => /定稿|finalize/i.test(l)) && labels.some((l) => /补研究|修订|more research|revise/i.test(l))) return true
   // 文本级兜底（BUG-041 缺陷⑧，2026-10-19 实测）：真交付卡的选项集不一定同时含"补研究/修订"族
@@ -353,7 +356,7 @@ export function isDeliveryReviewCard(questions, askText = '') {
  * 交付代答闸（2026-10-18 端到端实测的**运行纪律**）：交付审阅卡在场而 review readiness 非 PASS 时，
  * **默认推荐档**会把「定稿」投给一份未过审的报告 = 交付越过前置（NODES 第 6 行「PASS = HITL2 前置」）。
  * 故默认档自拒；操作者**显式**指定（--pick/--custom）视为有意为之，放行并留痕。
- * @param {{ isDeliveryCard?: boolean, readiness?: 'PASS' | 'FAIL' | null, pick?: string, custom?: boolean }} obs
+ * @param {{ isDeliveryCard?: boolean, readiness?: 'PASS' | 'FAIL' | null, pick?: string, custom?: boolean | string }} obs
  *   isDeliveryCard（isDeliveryReviewCard）/ readiness / pick（默认档名）/ custom（操作者给了 `--custom` 自由文本）。
  * @returns {{ allow: boolean, reason: string }}——allow=false 时 reason 给人话出路。
  */
@@ -361,10 +364,10 @@ export function deliveryAnswerGuard(obs) {
   const { isDeliveryCard = false, readiness = null, pick = 'recommended', custom = false } = obs ?? {}
   if (!isDeliveryCard) return { allow: true, reason: '' }
   if (readiness === 'PASS') return { allow: true, reason: '' }
-  // `--custom` 与 `--pick` 同属「操作者显式指定」（2026-12-01 实测修正：闸的文案早就写了 --custom
-  // 是出路，实现却只认 pick——给了 custom 仍被 exit 4 拒掉，操作者只剩改选一个非定稿项）。
-  if (custom) return { allow: true, reason: '操作者给了 --custom 自由文本（显式作答）——按显式意图执行并留痕' }
-  if (pick !== 'recommended') return { allow: true, reason: '操作者显式指定作答（非默认推荐档）——按显式意图执行并留痕' }
+  const hasCustom = typeof custom === 'string' ? custom.trim() !== '' : custom === true
+  if (hasCustom) return { allow: true, reason: '操作者给了 --custom 自由文本（显式作答）——按显式意图执行并留痕' }
+  const normalizedPick = typeof pick === 'string' ? pick.trim().toLowerCase() : ''
+  if (normalizedPick !== '' && normalizedPick !== 'recommended') return { allow: true, reason: '操作者显式指定作答（非默认推荐档）——按显式意图执行并留痕' }
   return {
     allow: false,
     reason: `交付审阅卡在场而 review readiness 非 PASS（${readiness ?? '无判定行'}）——默认推荐档会把「定稿」`

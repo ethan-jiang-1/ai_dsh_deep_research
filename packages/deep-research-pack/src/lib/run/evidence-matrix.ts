@@ -5,6 +5,8 @@
  * 不把 unreadable/invalid 证据卡静默折成 0：缺失、空与读取/解析失败在矩阵里显性计数。
  */
 import type { ArtifactState, SourceRead } from './artifact-read.ts'
+import { maskMarkdownLines } from '../shared/markdown-mask.ts'
+import { stripYamlScalarComment as stripInlineComment } from '../shared/text-fold.ts'
 
 export type EvidenceTier = 'primary' | 'secondary' | 'tertiary' | 'weak' | 'unknown'
 export type EvidenceQuality = 'A' | 'B' | 'C' | 'D' | 'unknown'
@@ -53,11 +55,6 @@ export interface EvidenceMatrix {
 const TOPIC_HEADING_RE = /^##\s+(T[A-Za-z0-9_-]+)\s*[:：]?\s*(.*)$/
 const FRONTMATTER_BLOCK_RE = /^\uFEFF?---\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)([\s\S]*)$/
 
-function stripInlineComment(raw: string): string {
-  const withoutComment = raw.replace(/\s+#.*$/, '').trim()
-  return withoutComment.replace(/^["'](.*)["']$/, '$1').trim()
-}
-
 function parseInlineArray(raw: string): readonly string[] {
   const trimmed = raw.trim()
   const inner = trimmed.startsWith('[') && trimmed.endsWith(']') ? trimmed.slice(1, -1) : trimmed
@@ -84,7 +81,7 @@ function normalizeQuality(raw: string | undefined): EvidenceQuality {
  */
 export function parseTopicsLenses(markdown: string | null | undefined): readonly TopicSpec[] {
   if (typeof markdown !== 'string' || markdown.trim() === '') return []
-  const lines = markdown.replace(/^\uFEFF/, '').split(/\r?\n/)
+  const lines = maskMarkdownLines(markdown.replace(/^\uFEFF/, ''))
   const out: TopicSpec[] = []
   let current: { id: string; title: string; scopeRole: string | null; lenses: readonly string[] } | null = null
   const flush = (): void => {
@@ -92,7 +89,9 @@ export function parseTopicsLenses(markdown: string | null | undefined): readonly
     current = null
   }
   for (const line of lines) {
-    const heading = TOPIC_HEADING_RE.exec(line.trim())
+    const trimmed = line.trim()
+    if (trimmed === '') continue
+    const heading = TOPIC_HEADING_RE.exec(trimmed)
     if (heading?.[1] !== undefined) {
       flush()
       current = {
@@ -104,12 +103,12 @@ export function parseTopicsLenses(markdown: string | null | undefined): readonly
       continue
     }
     if (current === null) continue
-    const roleMatch = /^-\s*scope_role\s*:\s*(.+)$/.exec(line.trim())
+    const roleMatch = /^[-*+]\s*(?:\*\*|__)?scope_role(?:\*\*|__)?\s*[:：]\s*(.+)$/i.exec(trimmed)
     if (roleMatch?.[1] !== undefined) {
       current = { ...current, scopeRole: stripInlineComment(roleMatch[1]) || null }
       continue
     }
-    const lensMatch = /^-\s*lenses\s*:\s*(.+)$/.exec(line.trim())
+    const lensMatch = /^[-*+]\s*(?:\*\*|__)?lenses(?:\*\*|__)?\s*[:：]\s*(.+)$/i.exec(trimmed)
     if (lensMatch?.[1] !== undefined) {
       current = { ...current, lenses: parseInlineArray(lensMatch[1]) }
     }
@@ -215,13 +214,12 @@ export function foldEvidenceMatrix(input: {
       continue
     }
     if (card.state !== 'ok' || card.text === null) continue
-    validCards += 1
     const meta = parseEvidenceMeta(card.name, card.text)
     if (meta === null) {
-      byTier.unknown += 1
-      byQuality.unknown += 1
+      invalidCards += 1
       continue
     }
+    validCards += 1
     metas.push(meta)
     byTier[meta.sourceTier] += 1
     byQuality[meta.quality] += 1

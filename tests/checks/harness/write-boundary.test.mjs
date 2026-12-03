@@ -83,3 +83,12 @@ test('write-boundary 放行正常研发改动、合法归档迁移与 .env.examp
   })
   assert.equal(allowedBump.ok, true)
 })
+
+test('EXP-002 write-boundary 拦截把冻结 Note 用 git mv 移出 notes/archived/', () => {
+  const movedOut = evaluateStagedWriteBoundary({
+    stagedEntries: parseNameStatusOutput('R100\tnotes/archived/process/2026-10-07-x.md\tnotes/implemented/process/2026-10-07-x.md'),
+    vendorDirty: '',
+  })
+  assert.equal(movedOut.ok, false, '未经 ALLOW_ARCHIVED_EDIT=1 不得将 archived Note 移出归档区')
+  assert.match(movedOut.reasons.join('\n'), /notes\/archived\//)
+})

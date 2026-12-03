@@ -84,7 +84,7 @@ function loadGate({ armed = true, argv = ['node', '/repo/apps/cli/lib/bin.js'] }
   }
   context.globalThis = context
   vm.runInNewContext(SOURCE, context, { filename: 'replay-network-offline.cjs' })
-  return { context, dns, calls }
+  return { context, dns, net, calls }
 }
 
 const callbackErrorOf = (call) => new Promise((resolve) => call((error) => resolve(error)))
@@ -116,4 +116,19 @@ test('离线闸负控：loopback 放行、非武装态不安装（BUG-199 / BUG-
   const wrongArgv = loadGate({ argv: ['node', '/repo/apps/other/bin.js'] })
   assert.deepEqual(await wrongArgv.dns.promises.resolve4('example.com'), ['1.2.3.4'], 'argv 不命中 dsh 主进程时不装')
   assert.ok(calls.lookup + calls.promiseLookup >= 1, '假模块真实分支被驱动（防空转）')
+})
+
+test('EXP-006 replay-network-offline：字符串端口与空 path 对象不得绕过外网封锁', () => {
+  const { net, calls } = loadGate({ armed: true })
+  calls.destroyed = null
+  const socket1 = new net.Socket()
+  socket1.connect('80', '192.0.2.1')
+  assert.equal(calls.destroyed?.code, 'ECONNREFUSED', '字符串端口 connect("80", "192.0.2.1") 必须被离线闸拦截')
+  assert.equal(calls.connect, 0, '被拦后不得放行到 realConnect')
+
+  calls.destroyed = null
+  const socket2 = new net.Socket()
+  socket2.connect({ host: '192.0.2.1', port: 80, path: '' })
+  assert.equal(calls.destroyed?.code, 'ECONNREFUSED', '{ host, port, path: "" } 不得借空 path 绕过离线闸')
+  assert.equal(calls.connect, 0, '空 path 被拦后不得放行到 realConnect')
 })

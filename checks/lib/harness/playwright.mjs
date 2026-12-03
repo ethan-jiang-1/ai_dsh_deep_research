@@ -9,7 +9,7 @@
 import { existsSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
-import { browserCacheDirs } from './browser-cache.mjs'
+import { browserCacheDirs, sortVersionsDesc } from './browser-cache.mjs'
 
 /** 真浏览器冒烟的产品口径 locale：定位器与金标准按中文录制，显式钉住而不是依赖
  *  Playwright 默认 en-US（BUG-059：文案随 locale 后中文单语定位器会整片失配）。
@@ -39,7 +39,7 @@ export async function loadChromium(root) {
   const candidates = [join(root, 'node_modules/playwright/index.mjs')]
   const pnpmDir = join(root, 'node_modules/.pnpm')
   if (existsSync(pnpmDir)) {
-    for (const name of readdirSync(pnpmDir).sort().reverse()) {
+    for (const name of sortVersionsDesc(readdirSync(pnpmDir))) {
       if (name.startsWith('playwright@')) candidates.push(join(pnpmDir, name, 'node_modules/playwright/index.mjs'))
     }
   }
@@ -59,9 +59,8 @@ export async function launchChromium(chromiumApi) {
     if (!String(error).includes("Executable doesn't exist")) throw error
     const caches = browserCacheDirs().filter((dir) => existsSync(dir))
     for (const cache of caches) {
-      const roots = readdirSync(cache)
-        .filter(name => name.startsWith('chromium_headless_shell-') || name.startsWith('chromium-'))
-        .sort().reverse()
+      const roots = sortVersionsDesc(readdirSync(cache)
+        .filter(name => name.startsWith('chromium_headless_shell-') || name.startsWith('chromium-')))
       for (const root of roots) {
         const executable = findExecutable(join(cache, root))
         if (executable !== undefined) return await chromiumApi.launch({ executablePath: executable })

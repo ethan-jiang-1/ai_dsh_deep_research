@@ -74,3 +74,26 @@ test('BUG-338：自动端口入口接线（client-load / snapshot-replay / cold-
     assert.match(source, /explicitPort:\s*EXPLICIT_PORT/, `${rel} 未区分显式端口`)
   }
 })
+
+test('EXP-058/060/061/062/067/070 harness 与入口边界守卫', () => {
+  const cdpSrc = readFileSync(join(ROOT, 'checks/lib/shared/cdp-driver.mjs'), 'utf8')
+  assert.doesNotMatch(cdpSrc, /settle = async \(\) => \{\s*chrome\.kill\(\)/, 'cdp-driver settle 不得裸调 chrome.kill() 跳过整组 close()')
+  assert.match(cdpSrc, /Number\.isInteger\(.*cdpPort|port\s*>\s*0/, 'DevToolsActivePort 读入 0/NaN 不得直接 break')
+  assert.match(cdpSrc, /closeProcessAndProfile/, 'launchCdpBrowser 启动期异常必须清理 Chrome 进程组与 profileDir')
+
+  const marketSrc = readFileSync(join(ROOT, 'tools/release/market.mjs'), 'utf8')
+  assert.match(marketSrc, /--help/, 'market.mjs 必须处理 --help 且拦截未知参数而不写盘')
+
+  const releaseSrc = readFileSync(join(ROOT, 'checks/smoke/release.entry.mjs'), 'utf8')
+  assert.match(releaseSrc, /acquireRunLock|existsSync\(distTarball\)[\s\S]*acquireRunLock|rmSync\(lockDir/, 'release.entry tarball 缺失不得泄漏 lockDir')
+  assert.match(releaseSrc, /acquireRunLock/, 'release.entry 应复用 acquireRunLock 防 SIGKILL 死锁')
+
+  const coldSrc = readFileSync(join(ROOT, 'checks/smoke/cold-start.entry.mjs'), 'utf8')
+  assert.doesNotMatch(coldSrc, /const fail = .*process\.exit\(1\)/, 'cold-start try 内 fail() 不得直接 process.exit(1) 跳过 finally 清理')
+
+  const cleanSrc = readFileSync(join(ROOT, 'tools/clean/runtime-clean.mjs'), 'utf8')
+  assert.match(cleanSrc, /raw\.trim\(\)\s*!==\s*''/, 'runtime-clean 必须拦截空 --older-than=""（防 Number("")=0 误删当期）')
+
+  const handoffSrc = readFileSync(join(ROOT, 'tools/release/export-handoff.mjs'), 'utf8')
+  assert.match(handoffSrc, /readCliFlag/, 'export-handoff 必须接入 readCliFlag 支持 --out=dir 且不吞后续开关')
+})

@@ -84,8 +84,10 @@ Status: implemented
   `node-addon-require-builtin` 原生 build 缺席。三项都是机器前置，未在本批修复范围内；
   触发 = 下一次发布前收尾或在能起 dev web 的环境补跑
   `client-load.entry --seed tests/fixtures/client-load-home`。
-- **`cliArgsOf` 只支持「带值选项」一种形态**：`--flag=value` 写法暂不识别（全仓 CLI 目前都用
-  空格形式）；新增写法时先扩解析器并补负控，不要在壳里再写第三份过滤。
+- **`cliArgsOf` 已由后续批扩至支持 `--flag=value` 形态**（见
+  [2026-12-03 SBTM 探索加固 Note](./2026-12-03-exploratory-sbte-class-hardening.md)）：`cliArgsOf`
+  现同判 `--flag value` 与 `--flag=value` 且对空值与错置参数 fail-loud（由
+  [gate-cli-args.spec.mjs](../../../tests/run/gates/gate-cli-args.spec.mjs) 钉住）；壳内仍禁止手写第三份过滤。
 - **工具卡的容错字段提取只取字符串字段**：数组/对象字段（如 `queries`）仍走 `parseArgsObject`；
   若将来有卡片需要在流式期展示数组首项，需另加带类型的提取器。
 

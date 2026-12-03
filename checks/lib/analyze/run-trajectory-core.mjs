@@ -276,7 +276,9 @@ export function detectTrajectorySmells({ sessions, rootSessionId, bundleFacts = 
           const prev = subagentsPerStep.get(k)
           // claim 复核批次判型（BUG-499/500）：synthesis §5 的「串行逐批」只管辖 claim 复核批次；
           // Wave 并行的证据派发（plan 的 Wave 分组）是设计，不在此判据。
-          const batchLike = /claim|复核|裁决|verdict|批次/i.test(JSON.stringify(args ?? {}))
+          const preset = String(args?.agent_preset ?? args?.preset ?? args?.role ?? '').trim().toLowerCase()
+          const batchLike = preset !== 'analyst' && preset !== 'scout'
+            && /claim|复核|裁决|verdict|批次/i.test(JSON.stringify(args ?? {}))
           subagentsPerStep.set(k, { step, count: (prev?.count ?? 0) + 1, batchLikes: (prev?.batchLikes ?? 0) + (batchLike ? 1 : 0) })
         }
         if (name === 'write' || name === 'edit') {

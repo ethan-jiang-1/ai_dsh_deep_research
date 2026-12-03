@@ -11,6 +11,7 @@ import { fileURLToPath } from 'node:url'
 import { isActivePlanNode, planIndex, planIssuesOf } from '../../../packages/deep-research-pack/src/lib/plan/plan-index.ts'
 import { presetRoles } from '../shared/roles.mjs'
 import { linesOf } from '../../../packages/deep-research-pack/src/lib/shared/text-fold.ts'
+import { maskMarkdownLines } from '../../../packages/deep-research-pack/src/lib/shared/markdown-mask.ts'
 import { PLAN_CONTRACT_DATE, PRE_CONTRACT_NOTE, isPreContract } from '../shared/node-gate-contracts.mjs'
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../../..')
@@ -20,7 +21,7 @@ const LIFECYCLE = /^(?:active|retired|merged_into\s*[:：]\s*\S+|superseded_by\s
 const DEPTHS = ['L0', 'L1', 'L2', 'L3']
 
 const sectionOf = (text, heading) => {
-  const lines = linesOf(text)
+  const lines = maskMarkdownLines(text)
   const at = lines.findIndex((line) => new RegExp('^##\\s*' + heading).test(line))
   if (at === -1) return null
   const out = []
@@ -120,9 +121,14 @@ export function planGate(bundleDir, planDate) {
       const rows = lines.slice(lines.indexOf(headerLine) + 1)
         .filter((line) => line.startsWith('|'))
         .map(cellsOf)
-        .filter((cells) => cells.length >= 2 && !cells.every((cell) => /^:?-{3,}:?$/.test(cell)))
+        .filter((cells) => !cells.every((cell) => /^:?-{3,}:?$/.test(cell)))
       if (rows.length === 0 && index.nodes.some(isActivePlanNode)) issues.push('「## 剩余工作」表为空但图里仍有 active 节点（BUG-303）')
-      for (const [taskId, state] of rows) {
+      for (const cells of rows) {
+        if (cells.length !== 2) {
+          issues.push(`「## 剩余工作」数据行必须恰含两列（实际 ${cells.length} 列：${cells.join(' | ')}）`)
+          continue
+        }
+        const [taskId, state] = cells
         if (taskId === '—' || taskId === '-') {
           if (state !== '完成') issues.push(`「## 剩余工作」的空表行必须是 | — | 完成 |（实际 ${state}）`)
           else if (index.nodes.some(isActivePlanNode)) issues.push('「## 剩余工作」写 | — | 完成 | 但图里仍有 active 节点（BUG-303）')

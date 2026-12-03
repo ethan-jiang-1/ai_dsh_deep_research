@@ -453,24 +453,26 @@ export function isHitl2Mention(line: string): boolean {
  */
 export function runTypeFromQuestionText(questionText: string | null | undefined): 'quick_factual' | 'other' | null {
   if (typeof questionText !== 'string' || questionText.trim() === '') return null
-  const quickValue = (value: string) => /^(?:quick_factual|快速事实核查)/.test(
-    value.replace(/\*\*|__|`/g, '').trim(),
-  )
+  const stripMd = (s: string) => s.replace(/\*\*|__|`/g, '').trim()
+  const quickValue = (value: string) => /^(?:quick_factual|快速事实核查)/.test(stripMd(value))
   const lines = questionText.split('\n')
   for (const line of lines) {
-    const field = /^\s*[-*]?\s*研究类型\s*[:：]\s*(.+)$/.exec(line)
+    const cleanLine = stripMd(line)
+    const field = /^\s*[-*]?\s*研究类型\s*[:：]\s*(.+)$/.exec(cleanLine)
     if (field?.[1] !== undefined) return quickValue(field[1]) ? 'quick_factual' : 'other'
   }
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i]
-    if (line === undefined || !/^#{1,6}\s*研究类型\s*$/.test(line)) continue
+    if (line === undefined || !/^#{1,6}\s*研究类型\s*$/.test(stripMd(line))) continue
     for (let j = i + 1; j < lines.length; j++) {
       const value = lines[j]?.trim() ?? ''
       if (value === '' || value.startsWith('#')) break
       return quickValue(value) ? 'quick_factual' : 'other'
     }
   }
-  return /quick_factual|快速事实核查/.test(questionText.replace(/不是\s*快速事实核查|非\s*快速事实核查/g, ''))
-    ? 'quick_factual'
-    : 'other'
+  const body = questionText
+    .replace(/^#{1,6}\s*Decisions\b[\s\S]*?(?=^#{1,6}\s|$(?![\s\S]))/im, '')
+    .replace(/<[^>]*\bquick_factual\b[^>]*>/gi, '')
+    .replace(/(?:不是|非|not)\s*(?:\*\*|__|`)?(?:quick_factual|快速事实核查)/gi, '')
+  return /\bquick_factual\b|快速事实核查/.test(body) ? 'quick_factual' : 'other'
 }

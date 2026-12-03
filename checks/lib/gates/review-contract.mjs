@@ -56,7 +56,7 @@ function linesOf(bundleDir) {
 }
 
 function extractCoverageTable(text) {
-  const lines = String(text ?? '').split('\n')
+  const lines = maskMarkdownLines(String(text ?? ''))
   // 表头 = 第一列 topic 的 markdown 表；限定在含「覆盖/lens」的标题之后（防误抓别的表）。
   const heading = lines.findIndex((line) => /^#{2,4}\s+/.test(line) && /(覆盖|topic\s*[×x]\s*lens)/i.test(line))
   const from = heading === -1 ? 0 : heading
@@ -65,7 +65,11 @@ function extractCoverageTable(text) {
   const rows = []
   for (let i = at; i < lines.length; i += 1) {
     if (!/^\s*\|/.test(lines[i])) break
-    const cells = lines[i].trim().replace(/^\||\|$/g, '').split('|').map((c) => c.trim())
+    const cells = lines[i]
+      .trim()
+      .replace(/^\||\|$/g, '')
+      .split(/(?<!\\)\|/)
+      .map((c) => c.replace(/\\\|/g, '|').trim())
     if (cells.every((c) => /^:?-{2,}:?$/.test(c))) continue
     rows.push(cells)
   }
@@ -131,35 +135,44 @@ export function coverageIssues(bundleDir) {
   const rows = coverageTableOf(lines.join('\n'))
   if (rows === null) return ['有 lens 的 run 缺 topic × lens 覆盖表（表头须含 topic 与 lens）']
   const header = rows[0]
-  const lensCols = header.map((h, i) => ({ h, i })).filter(({ h }) => !/^topic$/i.test(h)).map(({ i }) => i)
+  const lensColumns = header
+    .map((h, i) => ({ col: stripDecor(scalarOf(h)), i }))
+    .filter(({ col }) => !/^topic$/i.test(col))
+  if (lensColumns.length === 0) return ['覆盖表缺少 lens 列（仅含 topic 列无法校验覆盖）']
+  const headerColSet = new Set(lensColumns.map((c) => c.col))
   const issues = []
-  for (const [id] of lensTopics) {
+  for (const [id, topic] of lensTopics) {
+    for (const reqLens of topic.lenses) {
+      if (!headerColSet.has(reqLens)) {
+        issues.push(`覆盖表缺 ${id} 声明的 lens 列：${reqLens}`)
+      }
+    }
     const row = rows.slice(1).find((cells) => topicIdOf(cells[0]) === id)
     if (row === undefined) { issues.push(`覆盖表缺 topic ${id} 的行`); continue }
-    for (const i of lensCols) {
+    for (const { col: columnLens, i } of lensColumns) {
       const cell = scalarOf(row[i])
       if (cell === '' || /^[—-]/.test(cell)) {
         if (!/gap|n\/a|不适用/i.test(row.join(' '))) issues.push(`${id} 的 lens 格为空/— 但没有 gap/n-a 解释`)
         continue
       }
-      // 内联 n/a 格（带理由）：与「空格 + 行内注」同义的无卡声明——不逼人迁就判据表示法（BUG-494）。
-      if (/^(?:n\/a|不适用)/i.test(cell)) continue
+      // 内联 n/a 或 gap 格（带理由）：与「— + 行内注」同义的无卡声明——不逼人迁就判据表示法（BUG-494 / EXP-073）。
+      if (/^(?:n\/a|不适用|gap(?:\s*[:：]|$))/i.test(stripDecor(cell))) continue
       const declared = /(\d+)\s*卡/.exec(cell)?.[1]
       if (declared === undefined && !/evidence\//.test(cell)) {
-        issues.push(`${id}/${scalarOf(header[i])} 的格既无「N 卡」计数也无 evidence 引用（无法核）`)
+        issues.push(`${id}/${columnLens} 的格既无「N 卡」计数也无 evidence 引用（无法核）`)
         continue
       }
       if (declared !== undefined) {
-        const key = `${id}|${scalarOf(header[i])}`
+        const key = `${id}|${columnLens}`
         const allBucket = counts.get(key) ?? { total: 0, A: 0, B: 0 }
         const crossStems = crossByKey.get(key) ?? []
         const exclBucket = exclusiveCounts.get(key) ?? { total: 0, A: 0, B: 0 }
         const q = /A(\d+)\s*\/\s*B(\d+)/i.exec(cell)
         const matches = (b) => Number(declared) === b.total && (q === null || (Number(q[1]) === b.A && Number(q[2]) === b.B))
         const bucket = !matches(allBucket) && footnoteAccountsFor(crossStems) && matches(exclBucket) ? exclBucket : allBucket
-        if (Number(declared) !== bucket.total) issues.push(`${id}/${scalarOf(header[i])} 声明 ${declared} 卡，盘上实际 ${bucket.total} 卡`)
+        if (Number(declared) !== bucket.total) issues.push(`${id}/${columnLens} 声明 ${declared} 卡，盘上实际 ${bucket.total} 卡`)
         if (q !== null && (Number(q[1]) !== bucket.A || Number(q[2]) !== bucket.B)) {
-          issues.push(`${id}/${scalarOf(header[i])} 声明 A${q[1]}/B${q[2]}，盘上实际 A${bucket.A}/B${bucket.B}`)
+          issues.push(`${id}/${columnLens} 声明 A${q[1]}/B${q[2]}，盘上实际 A${bucket.A}/B${bucket.B}`)
         }
       }
       for (const m of cell.matchAll(/evidence\/[A-Za-z0-9_.-]+\.md/g)) {
@@ -167,7 +180,6 @@ export function coverageIssues(bundleDir) {
         if (!existsSync(p)) { issues.push(`${id} 的覆盖表引用不存在：${m[0]}`); continue }
         const { fm } = splitFrontmatter(readFileSync(p, 'utf8'))
         const lens = scalarOf(fm?.lens)
-        const columnLens = scalarOf(header[i])
         if (lens === '' || lens !== columnLens) issues.push(`${id} 的覆盖表引用 ${m[0]} 的 lens「${lens}」与该列「${columnLens}」不一致`)
       }
     }

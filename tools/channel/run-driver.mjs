@@ -40,7 +40,7 @@ import { createHash } from 'node:crypto';
 import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve as resolvePath } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { isMain } from '../../checks/lib/shared/cli-entry.mjs';
+import { hasCliFlag, isMain, readCliFlag } from '../../checks/lib/shared/cli-entry.mjs';
 import { guiUrlFromWebLog, probeFailureVerdict, runDriverVerdict, bootGraphFromHtml, expectedArtifactRev, artifactServedVerdict } from '../../checks/lib/channel/run-channel.mjs';
 import { profileGuardDecision } from '../../checks/lib/channel/profile-guard.mjs';
 import { inFlightBlockersOf, rebuildDecision } from '../../checks/lib/channel/rebuild-guard.mjs';
@@ -110,7 +110,10 @@ const httpReady = async (url) => {
   }
 };
 
-const portOf = (url) => Number(new URL(url).port);
+const portOf = (url) => {
+  const u = new URL(url);
+  return u.port !== '' ? Number(u.port) : (u.protocol === 'https:' ? 443 : 80);
+};
 
 // ── 通道状态 ────────────────────────────────────────────────────────────────
 
@@ -378,19 +381,22 @@ function persistVerdict(kind, payload, screenshotPath, htmlPath) {
  * @param {string | undefined | null} dflt
  * @returns {string | undefined}
  */
-const arg = (name, dflt) => {
-  const i = process.argv.indexOf(name);
-  return i >= 0 ? (process.argv[i + 1] ?? dflt ?? undefined) : (dflt ?? undefined);
-};
-const has = (name) => process.argv.includes(name);
+const ARGV = process.argv.slice(2);
+/**
+ * @param {string} name
+ * @param {string | undefined | null} [dflt]
+ * @returns {string | undefined}
+ */
+const arg = (name, dflt) => readCliFlag(ARGV, name, dflt ?? undefined) ?? undefined;
+const has = (name) => hasCliFlag(ARGV, name);
 // CLI 守卫：本文件同时被 tests/run-driver-contract.spec.mjs import（纯函数面），import 时不许
 // 跑子命令（否则 `pnpm test` 里一 import 就 exit 2）。与 probes/analyze/run-dashboard.mjs 同款。
 const isCli = isMain(import.meta.url);
 const sub = isCli ? process.argv[2] : undefined;
-const wantBootstrap = isCli && process.argv.includes('--bootstrap');
+const wantBootstrap = isCli && has('--bootstrap');
 // 非默认 profile 的漂移检测会被跳过（BUG-237）：boot-run 的指纹门只覆盖当前 profile，而
 // dev home 里曾留下停在不同版本的旧 profile 镜像。直起 up/probe 时 fail-loud，除非显式放行。
-const allowStaleProfile = isCli && (process.argv.includes('--allow-stale-profile') || process.env.DSH_ALLOW_STALE_PROFILE === '1');
+const allowStaleProfile = isCli && (has('--allow-stale-profile') || process.env.DSH_ALLOW_STALE_PROFILE === '1');
 // 判据对象 = 本次实际会用的 profile：env/default（DEFAULT_PROFILE）∪ 显式 --profile（BUG-242）。
 const requestedProfile = isCli ? arg('--profile', DEFAULT_PROFILE) : DEFAULT_PROFILE;
 if (isCli && (sub === 'up' || sub === 'probe') && !allowStaleProfile) {
@@ -411,6 +417,10 @@ if (sub === 'url') {
 if (sub === 'probe') {
   const expectFace = arg('--expect-face', undefined);
   const requireData = has('--require-data');
+  if (has('--port') && arg('--port', undefined) === undefined) {
+    console.error('run-driver probe: --port 缺少端口值');
+    process.exit(2);
+  }
   const given = arg('--port', null);
   const s = channelState();
   const url = given !== null ? (s.url !== null && s.port === Number(given) ? s.url : null) : s.url;
@@ -452,6 +462,10 @@ if (isCli && sub !== 'up') {
 // ── up：起通道（或复用）→ 验浏览器面 → 呈交块 ─────────────────────────────────
 // 被 import（非 CLI）= 纯函数面：到此为止，不跑主流程（顶层 await 下 return 不合法，用 if 包）。
 if (isCli && sub === 'up') {
+if (has('--port') && arg('--port', undefined) === undefined) {
+  console.error('run-driver: --port 缺少端口值');
+  process.exit(2);
+}
 const wantPortArg = arg('--port', DEFAULT_PORT);
 const parsedPort = parsePort(wantPortArg);
 if (!parsedPort.ok) { console.error(`run-driver: --port ${parsedPort.error}`); process.exit(2); }

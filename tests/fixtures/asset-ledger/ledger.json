@@ -2079,7 +2079,7 @@
       "class": "unit-pure",
       "cost": "fast-inproc",
       "uniqueClaim": "guards-effect.spec.mjs — DSH 原生 ToolRuntime 进程内合同：ctx.tools.guard 单调守卫 + tools/post-execute 写后修法 + HMR dispose。",
-      "oracleType": "structured",
+      "oracleType": "canonical",
       "sunset": "随被测模块删除"
     },
     {
@@ -2269,7 +2269,7 @@
       "class": "unit-pure",
       "cost": "fast-inproc",
       "uniqueClaim": "unconsumed-evidence 回归 — B1 差集投影（evidence/ 未进 findings.md 的差集，critic 出题的",
-      "oracleType": "self-referential",
+      "oracleType": "structured",
       "sunset": "随被测模块删除"
     },
     {

@@ -16,7 +16,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync }
 import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { isMain } from '../../checks/lib/shared/cli-entry.mjs'
+import { isMain, readCliFlag } from '../../checks/lib/shared/cli-entry.mjs'
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..')
 const PACK = join(ROOT, 'packages', 'deep-research-pack')
@@ -99,9 +99,32 @@ pnpm verify && pnpm test
  * @returns {number}
  */
 export function runExportHandoff(argv = process.argv.slice(2)) {
-  const outIndex = argv.indexOf('--out')
-  const outArg = outIndex === -1 ? null : argv[outIndex + 1]
-  const outDir = outArg === null || outArg === undefined ? join(ROOT, '_dist') : resolve(outArg)
+  if (argv.includes('--help') || argv.includes('-h')) {
+    console.log('用法：node tools/release/export-handoff.mjs [--out <dir>]')
+    return 0
+  }
+  for (let i = 0; i < argv.length; i += 1) {
+    const a = argv[i]
+    if (a === '--out') {
+      if (argv[i + 1] === undefined || argv[i + 1].startsWith('-')) {
+        console.error('export-handoff: --out 需要一个目录值')
+        return 2
+      }
+      i += 1
+      continue
+    }
+    if (a.startsWith('--out=')) {
+      if (a.slice('--out='.length).trim() === '') {
+        console.error('export-handoff: --out= 目录不能为空')
+        return 2
+      }
+      continue
+    }
+    console.error(`export-handoff: 未知参数 ${a}（用法：node tools/release/export-handoff.mjs [--out <dir>]）`)
+    return 2
+  }
+  const outArg = readCliFlag(argv, '--out', null)
+  const outDir = outArg === null || outArg === undefined || outArg.trim() === '' ? join(ROOT, '_dist') : resolve(outArg)
 
   const git = spawnSync('git', ['rev-parse', '--show-toplevel'], { cwd: ROOT, encoding: 'utf8' })
   if (git.status !== 0 || resolve(git.stdout.trim()) !== ROOT) {

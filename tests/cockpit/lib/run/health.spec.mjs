@@ -161,3 +161,28 @@ test('BUG-509 负控：错误后新回合清零（旧回合错误不翻旧账）
   assert.equal(health.lastTurnError, null)
   assert.equal(health.stalled, false)
 })
+
+test('EXP-022/023 runHealthOf：turn/end 正常收口清空同回合已恢复 retry，tool/result 读取 data.error，非活动事件不遮盖 tool/result 悬空', () => {
+  const recovered = [
+    event('turn/start', T - DEFAULT_STALL_MS - 120_000),
+    event('llm/retry', T - DEFAULT_STALL_MS - 110_000, { failure: { message: '429 rate limit' } }),
+    event('assistant/message', T - DEFAULT_STALL_MS - 100_000, { text: 'done' }),
+    event('turn/end', T - DEFAULT_STALL_MS - 90_000, { turn: 1, reason: { kind: 'completed' } }),
+  ]
+  const hRecovered = runHealthOf(recovered, { now: T })
+  assert.equal(hRecovered.lastTurnError, null, '正常 turn/end 收口后已恢复的 llm/retry 不得继续充当 lastTurnError')
+  assert.equal(hRecovered.stalled, false, '干净完成的历史会话在静默后不得误报 stalled')
+
+  const danglingFollowed = [
+    event('turn/start', T - DEFAULT_STALL_MS - 120_000),
+    event('tool/result', T - DEFAULT_STALL_MS - 60_000, {
+      toolName: 'bash',
+      error: 'ENOENT tool error',
+      message: { content: [{ type: 'text', text: 'failed without prefix' }] },
+    }),
+    event('session/end-seed', T, {}),
+  ]
+  const hDangling = runHealthOf(danglingFollowed, { now: T })
+  assert.equal(hDangling.lastTurnError, 'ENOENT tool error', 'tool/result 的 data.error 不得被吞')
+  assert.equal(hDangling.stalled, true, 'follow snapshot 尾随 session/end-seed 等非活动事件不得掩盖 tool/result 悬空')
+})

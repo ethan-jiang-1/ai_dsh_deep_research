@@ -21,7 +21,7 @@
 | analyze | `checks/lib/analyze/unconsumed-evidence` | `tests/run/analyze/unconsumed-evidence.spec.mjs` |
 | channel | `checks/lib/channel/ask-drive` | `tests/run/channel/ask-drive.spec.mjs` |
 | channel | `checks/lib/channel/channel-cache` | `tests/run/channel/channel-cache.spec.mjs` |
-| channel | `checks/lib/channel/hitl-card-driver` | — |
+| channel | `checks/lib/channel/hitl-card-driver` | `tests/run/channel/ask-drive.spec.mjs` |
 | channel | `checks/lib/channel/inject-reconcile` | `tests/run/channel/inject-reconcile.spec.mjs` |
 | channel | `checks/lib/channel/mirror-sync` | `tests/run/channel/mirror-sync.spec.mjs` |
 | channel | `checks/lib/channel/profile-guard` | `tests/checks/channel/profile-guard.test.mjs` |
@@ -36,7 +36,7 @@
 | gates | `checks/lib/gates/evidence-audit-core` | `tests/contracts/skill-parser-contract.spec.mjs`<br>`tests/pack/contract/template-contract.spec.mjs`<br>`tests/run/gates/evidence-audit.spec.mjs`<br>`tests/run/gates/provenance.spec.mjs`<br>`tests/run/gates/text-encoding-equivalence.spec.mjs` |
 | gates | `checks/lib/gates/findings-core` | `tests/contracts/skill-parser-contract.spec.mjs`<br>`tests/pack/contract/template-contract.spec.mjs`<br>`tests/run/gates/findings-contract.spec.mjs`<br>`tests/run/gates/text-encoding-equivalence.spec.mjs`<br>`tests/run/gates/topics-contract.spec.mjs`<br>`tests/run/gates/topics-parsing.spec.mjs` |
 | gates | `checks/lib/gates/node-gate-core` | `tests/run/gates/node-gate-delivery.spec.mjs`<br>`tests/run/gates/node-gate-leads.spec.mjs`<br>`tests/run/gates/node-gate-session.spec.mjs` |
-| gates | `checks/lib/gates/node-gate-delivery-gate` | `tests/run/gates/readiness-declaration.spec.mjs`<br>`tests/run/gates/run-receipt.spec.mjs` |
+| gates | `checks/lib/gates/node-gate-delivery-gate` | `tests/run/gates/node-gate-delivery.spec.mjs`<br>`tests/run/gates/readiness-declaration.spec.mjs`<br>`tests/run/gates/run-receipt.spec.mjs` |
 | gates | `checks/lib/gates/node-gate-reader-gate` | `tests/run/gates/node-gate-reader.spec.mjs` |
 | gates | `checks/lib/gates/node-gate-run-gates` | `tests/run/gates/findings-contract.spec.mjs`<br>`tests/run/gates/node-gate-contracts.spec.mjs`<br>`tests/run/gates/node-gate-leads.spec.mjs`<br>`tests/run/gates/node-gate-session.spec.mjs`<br>`tests/run/gates/text-encoding-equivalence.spec.mjs` |
 | gates | `checks/lib/gates/plan-gate` | `tests/contracts/skill-parser-contract.spec.mjs`<br>`tests/pack/contract/template-contract.spec.mjs`<br>`tests/run/gates/node-gate-contracts.spec.mjs`<br>`tests/run/gates/plan-gate.spec.mjs`<br>`tests/run/gates/text-encoding-equivalence.spec.mjs` |
@@ -104,7 +104,7 @@
 | shared | `checks/lib/shared/cli-exit` | `tests/checks/shared/cli-exit-contract.test.mjs` |
 | shared | `checks/lib/shared/env` | `tests/run/channel/env-credentials.spec.mjs` |
 | shared | `checks/lib/shared/final-version` | `tests/run/gates/final-version.spec.mjs` |
-| shared | `checks/lib/shared/frontmatter` | `tests/contracts/skill-parser-contract.spec.mjs`<br>`tests/run/shared/frontmatter.spec.mjs` |
+| shared | `checks/lib/shared/frontmatter` | `tests/contracts/skill-parser-contract.spec.mjs`<br>`tests/run/gates/protocol-core.spec.mjs`<br>`tests/run/shared/frontmatter.spec.mjs` |
 | shared | `checks/lib/shared/hitl-provenance` | `tests/run/channel/ask-drive.spec.mjs`<br>`tests/run/channel/hitl-provenance.spec.mjs`<br>`tests/run/gates/node-gate-witness.spec.mjs` |
 | shared | `checks/lib/shared/local-date` | `tests/checks/shared/local-date-usage.test.mjs`<br>`tests/run/gates/schema-scan.spec.mjs`<br>`tests/run/shared/local-date.spec.mjs` |
 | shared | `checks/lib/shared/node-gate-contracts` | `tests/contracts/verdict-conformance.spec.mjs`<br>`tests/run/gates/node-gate-contracts.spec.mjs`<br>`tests/run/gates/node-gate-delivery.spec.mjs`<br>`tests/run/gates/readiness-declaration.spec.mjs`<br>`tests/run/gates/review-readiness.spec.mjs` |
@@ -242,10 +242,10 @@
 | research-config | `research-config/section-labels` | `tests/cockpit/shared/client-pure-logic.spec.mjs` |
 | research-config | `research-config/useConfigFeed` | `tests/cockpit/client/research-config/config-feed-behavior.spec.mjs`<br>`tests/cockpit/client/research-config/config-feed-poll.spec.mjs`<br>`tests/cockpit/client/research-config/config-feed-session.spec.mjs` |
 | research-final | `research-final/CitationHoverLayer` | `tests/cockpit/client/research-final/final-studio-sub.spec.mjs` |
-| research-final | `research-final/ClaimsAuditView` | — |
-| research-final | `research-final/FinalFollowupFooter` | — |
+| research-final | `research-final/ClaimsAuditView` | `tests/cockpit/client/research-final/final-studio-sub.spec.mjs` |
+| research-final | `research-final/FinalFollowupFooter` | `tests/cockpit/client/research-final/final-studio-sub.spec.mjs` |
 | research-final | `research-final/FinalToc` | `tests/cockpit/client/research-final/final-studio-sub.spec.mjs` |
-| research-final | `research-final/FinalToolbar` | — |
+| research-final | `research-final/FinalToolbar` | `tests/cockpit/client/research-final/final-studio-sub.spec.mjs` |
 | research-final | `research-final/StudioInspectorPane` | — |
 | research-final | `research-final/useEvidencePreview` | `tests/cockpit/client/research-final/final-studio-sub.spec.mjs` |
 | research-graph | `research-graph/DagMap` | `tests/cockpit/client/research-graph/dag-map.spec.mjs` |

@@ -31,7 +31,15 @@ export function bootWeb({ bin, cwd, profile, patchPath = null, port, env, timeou
   // 子进程、孙进程成孤儿占住端口——组长模式让调用方能整组收割（process.kill(-pid)）；**没有这一
   // 需求的站点必须显式 false**（保形：改了进程组就改了 Ctrl-C 与孤儿回收的行为）。
   const child = spawn(process.execPath, argv, { cwd, env, stdio: ['ignore', 'pipe', 'pipe'], detached })
-  return waitForWebBanner(child, { port, profile, timeoutMs, tailChars }).then(({ token, output }) => ({ child, token, output }))
+  return waitForWebBanner(child, { port, profile, timeoutMs, tailChars })
+    .then(({ token, output }) => ({ child, token, output }))
+    .catch((error) => {
+      if (detached && child.pid !== undefined) {
+        try { process.kill(-child.pid, 'SIGTERM') } catch { /* 进程组可能已退 */ }
+      }
+      try { child.kill('SIGTERM') } catch { /* 已退出 */ }
+      throw error
+    })
 }
 
 /**

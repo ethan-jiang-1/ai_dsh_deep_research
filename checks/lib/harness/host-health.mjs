@@ -44,6 +44,12 @@ export function availableMemoryMBFromMeminfo(text) {
   return Math.round(total / 1024)
 }
 
+const finiteMetric = (value) => (
+  typeof value === 'number' || (typeof value === 'string' && value.trim() !== '')
+    ? Number(value)
+    : Number.NaN
+)
+
 /**
  * 判主机是否健康。
  * @param {{ freeMB?: number, load1?: number, cpuCount?: number }} metrics - 现场快照。
@@ -52,8 +58,8 @@ export function availableMemoryMBFromMeminfo(text) {
  */
 export function classifyHostHealth(metrics, thresholds = {}) {
   const limits = { ...HOST_HEALTH_THRESHOLDS, ...thresholds }
-  const freeMB = Number(metrics?.freeMB)
-  const load1 = Number(metrics?.load1)
+  const freeMB = finiteMetric(metrics?.freeMB)
+  const load1 = finiteMetric(metrics?.load1)
   const cpuCount = Math.max(1, Math.floor(Number(metrics?.cpuCount) || 1))
   const reasons = []
   if (!Number.isFinite(freeMB) || freeMB < limits.minFreeMB) {

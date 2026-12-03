@@ -8,6 +8,7 @@
 // 失败语义不变：读不到一律降级为 null / 空态（fail-soft），控制台留因（console.error），
 // 不把"读失败"渲染成"没有数据"——那是各视图自己的措辞责任（BUG-045 的原则）。
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState, type SetStateAction } from 'react'
+import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import { deriveAnchors, foldHitlPending, type HitlState } from '../../lib/events/hitl-fold.ts'
 import { deriveSteps, latestRunVersion, type RunStepInputs } from '../../lib/run/run-fold.ts'
 import { assertNever, artifactBodyIssueOf, readArtifact, readStateOf, type StatusReads } from '../../lib/run/artifact-read.ts'
@@ -72,6 +73,8 @@ export function useStatusFeed(props: ResearchStatusTabProps): StatusFeed {
   } = state
   // 时间推进面（BUG-351）：静默阈值必须能在观察期间跨过，不能把 now 冻在 memo 里。
   const [nowTick, setNowTick] = useState(() => Date.now())
+  const [trustOwner, setTrustOwner] = useState<SessionId | undefined>(sessionId)
+  const activeTrust = useMemo<BindingTrust>(() => (trustOwner === sessionId ? trust : { kind: 'unbound' }), [trustOwner, sessionId, trust])
   const [retryNonce, setRetryNonce] = useState(0)
   const retry = useCallback(() => {
     dispatch({ kind: 'retry-requested' })
@@ -101,6 +104,7 @@ export function useStatusFeed(props: ResearchStatusTabProps): StatusFeed {
     const controller = new AbortController()
     prevPending.current = false
     // 切换会话同步复位 journal 与 policy state（BUG-087/117）：旧 trust 会驱动新 session 的 bundle 扫描。
+    setTrustOwner(sessionId)
     dispatch({ kind: 'reset-session' })
     void (async () => {
       try {
@@ -134,8 +138,10 @@ export function useStatusFeed(props: ResearchStatusTabProps): StatusFeed {
   // 未观察会话之间的切换不动作（不覆盖用户刻意收起的常态——只在观察被切断时续上）。
   useEffect(() => {
     const prev = prevSidRef.current
-    if (prev !== undefined && prev !== sessionId && wasObservingRef.current) {
-      revealStatusTab()
+    const wasObserving = wasObservingRef.current
+    if (prev !== undefined && prev !== sessionId) {
+      wasObservingRef.current = false
+      if (wasObserving) revealStatusTab()
     }
     prevSidRef.current = sessionId
   }, [sessionId, revealStatusTab])
@@ -157,12 +163,12 @@ export function useStatusFeed(props: ResearchStatusTabProps): StatusFeed {
   // ask 拍板后 → 落笔前）同样错呈旧 run——kickoffSeen（ask_user_question 调用或
   // research-brief skill 加载 = 本会话在开新 run）把整个立项轨道的仅读绑定都抑制。
   useEffect(() => {
-    if (sessionId === undefined || trust.kind !== 'bound') {
-      dispatch({ kind: 'unsettled-trust', trust })
+    if (sessionId === undefined || activeTrust.kind !== 'bound') {
+      dispatch({ kind: 'unsettled-trust', trust: activeTrust })
       return
     }
     dispatch({ kind: 'scan-started' })
-    const boundSlug = trust.slug
+    const boundSlug = activeTrust.slug
     let stopped = false
     let scanController: AbortController | null = null
     const scan = async (): Promise<void> => {
@@ -357,7 +363,7 @@ export function useStatusFeed(props: ResearchStatusTabProps): StatusFeed {
     void scan()
     const timer = setInterval(() => { void scan() }, REFRESH_MS)
     return () => { stopped = true; clearInterval(timer); scanController?.abort() }
-  }, [sessionId, trust, journalSeen, runSource, retryNonce])
+  }, [sessionId, activeTrust, journalSeen, runSource, retryNonce])
 
   // 本地化文案投影（BUG-475）：t 只进入 useMemo，切语言不重连流也不重扫磁盘。
   const rows = useMemo(() => foldActivityRows(journalEvents, t), [journalEvents, t])

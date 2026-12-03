@@ -132,7 +132,7 @@ export function createSessionStreamStore(rawFollow: Follow): SessionStreamStore 
           error: null,
         }
         activeEntry.subscribers.add(sub)
-        if (activeEntry.hasHistory && !sub.closed) {
+        if ((activeEntry.hasHistory || activeEntry.events.length > 0) && !sub.closed) {
           sub.queue.push({ kind: 'history', events: [...activeEntry.events] })
         }
         const cleanup = (): void => {
@@ -153,8 +153,13 @@ export function createSessionStreamStore(rawFollow: Follow): SessionStreamStore 
 
         return {
           async next(): Promise<IteratorResult<JournalFrame>> {
-            if (sub.error !== null) throw sub.error
             if (sub.queue.length > 0) return { value: sub.queue.shift() as JournalFrame, done: false }
+            if (sub.error !== null) {
+              const err = sub.error
+              sub.error = null
+              cleanup()
+              throw err
+            }
             if (sub.closed || signal.aborted || disposed || activeEntry.ended) {
               cleanup()
               return { value: undefined, done: true }

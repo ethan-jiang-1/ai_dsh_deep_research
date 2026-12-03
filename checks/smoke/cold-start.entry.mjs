@@ -37,7 +37,7 @@ const pkg = JSON.parse(readFileSync(join(PACK, 'package.json'), 'utf8'))
 const tarball = process.env.PACK_TARBALL ?? join(ROOT, '_dist', `dsh-deep-research-pack-${pkg.version}.tgz`)
 
 const notRun = (reason) => { console.error(`cold-start.entry: NOT-RUN — ${reason}`); process.exit(2) }
-const fail = (reason) => { console.error(`cold-start.entry: 红 — ${reason}`); process.exit(1) }
+const fail = (reason) => { throw new Error(reason) }
 
 if (!existsSync(tarball)) notRun(`tarball 缺席：${tarball}（先 node tools/release/export-dist.mjs）`)
 const globalDsh = process.argv.includes('--global-dsh')

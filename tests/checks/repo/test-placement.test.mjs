@@ -102,3 +102,9 @@ test('非测试模块：落点与 -helpers.<ext> 后缀（审计 2026-11-17 / BU
   // fixtures 内的样本不是模块合同
   assert.deepEqual(placementIssues(['tests/fixtures/x/zz-support.mjs']), [])
 })
+
+test('EXP-009 未知域下的 -helpers 支撑模块也必须报未知测试域', () => {
+  const issues = placementIssues(['tests/unknown-domain/foo-helpers.mjs'])
+  assert.equal(issues.length, 1, '未知域下的支撑模块不得静默放行')
+  assert.match(issues[0], /未知测试域/)
+})

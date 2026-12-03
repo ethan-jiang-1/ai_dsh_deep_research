@@ -37,8 +37,8 @@ export const normalizeText = (s) => String(s ?? '').replace(/\s+/gu, ' ').trim()
 /** 去掉 `[来源: …]` 标记再归一——claim 是从 final 抄的句子，标记不该影响「表内条目真实」。 */
 export const stripCitations = (text) => normalizeText(String(text ?? '').replace(/\[来源\s*:[^\]]*\]/gu, ' '))
 
-/** 原文一致口径：去结尾空白与网页零宽不可见符（\u200b-\u200d/\ufeff）；内部字符不许改（BUG-485）。 */
-const stripZws = (s) => String(s ?? '').replace(/[\u200b-\u200d\ufeff]/gu, '')
+/** 原文一致口径：去结尾空白与 Unicode 格式控制字符（\p{Cf}，含 \u200b-\u200d/\u2060/\ufeff）；内部字符不许改（BUG-485 / EXP-043）。 */
+const stripZws = (s) => String(s ?? '').replace(/\p{Cf}/gu, '')
 export const normalizeVerbatim = (s) => stripZws(s).replace(/\s+$/u, '')
 const FENCE_RE = /^\s*```(?:json)?[ \t]*\r?\n([\s\S]*?)\r?\n?```\s*$/iu
 const verbatimMatches = (raw, childText) => {
@@ -350,6 +350,10 @@ export function auditClaimVerdicts({
       if (!haystack.includes(stripCitations(claim.text))) {
         add('claim-not-in-final', `${claim.id} 的 text 不是 final/v${finalRef}.md 里的原句（去 [来源:] 与空白后仍不匹配）——claim 必须是抄来的，不是编的`)
       }
+    }
+  } else if (typeof finalText === 'string') {
+    for (const claim of claims) {
+      add('claim-not-in-final', `${claim.id}：final/v${finalRef}.md 为空文件——claim 找不到原文载体`)
     }
   } else {
     warn('final-missing', `final/v${finalRef}.md 不可读——claim 原文核对未做`)

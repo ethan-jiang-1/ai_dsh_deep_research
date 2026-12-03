@@ -7,7 +7,7 @@
 import { realpathSync } from 'node:fs'
 import { basename, isAbsolute, resolve, sep } from 'node:path'
 
-const HOME_PATH = /(?:^|[\s"'(（:：])(?:\/Users\/|\/home\/|[A-Za-z]:\\Users\\)/
+const HOME_PATH = /(?:^|[\s"'(（:：=`]|file:\/\/\/?)(?:\/Users\/|\/home\/|[A-Za-z]:\\Users\\)/
 const EVIDENCE_FILE_RE = /(?:^|\/)evidence\/[^/]+\.md$/
 
 /**
@@ -54,9 +54,9 @@ export function portableBundlePath(path, bundleDir) {
   const realOrResolve = (value) => { try { return realpathSync(value) } catch { return resolve(value) } }
   const normalized = raw.replace(/\\/g, '/')
   if (!isAbsolute(normalized)) {
+    if (normalized.split('/').includes('..')) return null
     const base = basename(resolve(bundleDir))
     if (normalized === base || normalized.startsWith(`${base}/`)) return normalized
-    if (normalized.split('/').includes('..')) return null
     const bundle = realOrResolve(bundleDir)
     const target = realOrResolve(resolve(bundleDir, normalized))
     const prefix = bundle.endsWith(sep) ? bundle : `${bundle}${sep}`

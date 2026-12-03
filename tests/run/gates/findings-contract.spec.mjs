@@ -177,3 +177,20 @@ test('BUG-422 负控：needs_search/insufficient 无证据仍合规', () => {
     rmSync(dir, { recursive: true, force: true })
   }
 })
+
+test('EXP-048 findingsContractIssues：findings.md 内反引号/加粗修饰的 lens id 不得误报非法', () => {
+  const dir = fixture()
+  try {
+    writeFileSync(join(dir, 'findings.md'), [
+      '# Findings',
+      '',
+      '## F1：装饰列表与 lens',
+      '',
+      '- 支撑证据: evidence/ev-a.md',
+      '- lenses: [`official`]',
+      '- lens_gaps: academic',
+      '- gap: supported',
+    ].join('\n'))
+    assert.deepEqual(findingsContractIssues(dir), [], '反引号修饰的 [`official`] 与 topics 同口径合法')
+  } finally { rmSync(dir, { recursive: true, force: true }) }
+})

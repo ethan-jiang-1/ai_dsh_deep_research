@@ -17,8 +17,10 @@ const commandOf = (pid) => {
 }
 
 export const listenersOn = (port) => {
-  const r = spawnSync('lsof', ['-t', '-nP', `-iTCP:${port}`, '-sTCP:LISTEN'], { encoding: 'utf8' });
-  if (r.error !== undefined) return null; // lsof 缺席：降级为不校验（本仓目标平台在位）
+  const p = Number(port)
+  if (!Number.isInteger(p) || p < 1 || p > 65535) return null
+  const r = spawnSync('lsof', ['-t', '-nP', `-iTCP:${p}`, '-sTCP:LISTEN'], { encoding: 'utf8' });
+  if (r.error !== undefined || (r.status !== 0 && r.status !== 1)) return null; // lsof 缺席或执行报错：降级为不校验
   return r.stdout.split('\n').map((x) => x.trim()).filter(Boolean);
 };
 
@@ -33,7 +35,12 @@ export const reclaimPort = async (port) => {
     if (pids.length === 0) return null;
     for (const pid of pids) {
       const command = commandOf(pid)
-      if (command === null) return `端口 ${port} 的 listener pid ${pid} 身份不可读——拒绝收割（未确认 ≠ 本仓进程）`
+      if (command === null) {
+        if ((listenersOn(port) ?? []).includes(pid)) {
+          return `端口 ${port} 的 listener pid ${pid} 身份不可读——拒绝收割（未确认 ≠ 本仓进程）`
+        }
+        continue
+      }
       if (!isOwnListener(command)) return `端口 ${port} 被非本仓进程占用（pid ${pid}：${command.slice(0, 160)}）——换端口或人工处理，拒绝 SIGKILL`
       try { process.kill(Number(pid), 'SIGKILL') } catch { /* 已死 */ }
     }

@@ -8,7 +8,7 @@
 // 把探测集换回 3 个硬编码名（新增 peer 用例红）；还原 → 绿。
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { mkdirSync, mkdtempSync, rmSync, symlinkSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -81,5 +81,20 @@ test('探测集从 peerDependencies 全量派生：新增 peer 自动进入判�
       '全量 peer 名单必须命中 profile 里的仓内 symlink')
   } finally {
     rmSync(home, { recursive: true, force: true })
+  }
+})
+
+test('EXP-068 repoLeaksOf：root 经由 symlink 时仍准确识别仓内依赖泄漏', () => {
+  const base = mkdtempSync(join(tmpdir(), 'dsh-leak-sym-'))
+  const realRoot = join(base, 'real')
+  const linkRoot = join(base, 'link')
+  mkdirSync(join(realRoot, 'node_modules', 'pkg'), { recursive: true })
+  writeFileSync(join(realRoot, 'node_modules', 'pkg', 'index.js'), '')
+  symlinkSync(realRoot, linkRoot)
+  try {
+    const target = join(realRoot, 'node_modules', 'pkg', 'index.js')
+    assert.deepEqual(repoLeaksOf(linkRoot, [target]), [target], 'symlink 根路径不得绕过 repoLeaksOf')
+  } finally {
+    rmSync(base, { recursive: true, force: true })
   }
 })

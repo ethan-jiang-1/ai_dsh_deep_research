@@ -179,3 +179,82 @@ test('BUG-473 useEvidencePreview / FinalToc：跨会话不污染缓存，滚到�
     scroller.remove()
   }
 })
+
+test('EXP-031/037/039 useEvidencePreview / FinalToolbar / ClaimsAuditView / FinalFollowupFooter：支持裸 e1.md、draft 焦点、重复 key 安全', async () => {
+  const { FinalToolbar } = await import('../../../../packages/deep-research-pack/src/client/research-final/FinalToolbar.tsx')
+  const { ClaimsAuditView } = await import('../../../../packages/deep-research-pack/src/client/research-final/ClaimsAuditView.tsx')
+  const { FinalFollowupFooter } = await import('../../../../packages/deep-research-pack/src/client/research-final/FinalFollowupFooter.tsx')
+
+  const run = makeMaliciousRunSource({
+    tree: { drt_x: { evidence: { 'e1.md': '---\nsource_url: https://example.org/a\nquality: A\nsource_tier: primary\nlens: arch\n---\n# 证据一\n正文。\n' } } },
+  })
+  let previewApi
+  function PreviewHarness() {
+    previewApi = useEvidencePreview({ sessionId: 's1', getBundleDir: () => 'drt_x', runSource: () => run.source })
+    return null
+  }
+  render(createElement(PreviewHarness))
+  const bare = await previewApi.loadPreview('e1.md')
+  assert.equal(bare.state, 'ok', 'EXP-031: 裸文件名 e1.md 在 Studio 预览中须归一为 evidence/e1.md 并成功加载')
+  assert.equal(bare.summary.title, '证据一')
+  cleanup()
+
+  // EXP-037: view === 'draft' 时 SegmentedControl 至少有一个 tab 处于 aria-selected="true" 与 tabIndex=0
+  const tb = render(createElement(FinalToolbar, {
+    displayedPath: 'final.md',
+    view: 'draft',
+    showingReader: false,
+    hasReader: false,
+    hasAudit: true,
+    claimsCount: 1,
+    stateText: tZh('workingDraft'),
+    stateWarn: false,
+    draftToggleLabel: tZh('viewVersion', { version: '1' }),
+    isFullscreen: false,
+    onChangeView: () => {},
+    onToggleDraft: () => {},
+    onToggleToc: () => {},
+    onOpenSplitStatus: () => {},
+    onOpenProcess: () => {},
+    t: tZh,
+  }))
+  const tabs = [...tb.container.querySelectorAll('[role="tab"]')]
+  assert.ok(tabs.some((tab) => tab.getAttribute('aria-selected') === 'true' && tab.getAttribute('tabindex') === '0'),
+    'EXP-037: view="draft" 时工具栏 SegmentedControl 不得全部取消选中或全部 tabIndex=-1')
+  cleanup()
+
+  // EXP-039: duplicate claimId / duplicate evidence ref / duplicate priority string 不触发 React key 冲突警告
+  const errors = []
+  const origError = console.error
+  console.error = (...args) => { errors.push(args.map(String).join(' ')) }
+  try {
+    render(createElement('div', null,
+      createElement(ClaimsAuditView, {
+        summary: {
+          state: 'ok',
+          counts: { total: 2, supported: 1, partial: 1, unsupported: 0, insufficient: 0, unverified: 0 },
+          rows: [
+            { claimId: 'C1', text: 'A', status: 'supported', critical: true, evidence: ['evidence/e1.md', 'evidence/e1.md'], reason: null, quote: null },
+            { claimId: 'C1', text: 'B', status: 'partial', critical: false, evidence: [], reason: 'dup id', quote: null },
+          ],
+        },
+        onOpenEvidence: () => {},
+        onRetry: () => {},
+        t: tZh,
+      }),
+      createElement(FinalFollowupFooter, {
+        priorities: ['补官方一手数据源', '补官方一手数据源'],
+        triageRows: [],
+        canPrefill: false,
+        prefilledCopy: null,
+        onPrefill: () => {},
+        t: tZh,
+      }),
+    ))
+    await flushUi(act)
+  } finally {
+    console.error = origError
+    cleanup()
+  }
+  assert.equal(errors.some((msg) => /same key|unique "key"/i.test(msg)), false, `EXP-039: 重复项不得触发 React key 冲突: ${errors.join(' | ')}`)
+})

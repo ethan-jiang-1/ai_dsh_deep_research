@@ -91,3 +91,12 @@ test('BUG-060 端到端：vm_stat 的可用量喂 classifyHostHealth → 健康�
   assert.equal(health.unhealthy, false, JSON.stringify(health))
   assert.equal(health.freeMB, freeMB)
 })
+
+test('EXP-059 classifyHostHealth：null / 空字符串指标按 unknown 判不健康，不因 Number(null)=0 假健康', () => {
+  const h = classifyHostHealth({ freeMB: /** @type {any} */ (null), load1: /** @type {any} */ (null), cpuCount: 8 })
+  assert.equal(h.freeMB, null)
+  assert.equal(h.loadPerCpu, null)
+  assert.equal(h.unhealthy, true)
+  assert.ok(h.reasons.some((r) => /free unknown/.test(r)), JSON.stringify(h.reasons))
+  assert.ok(h.reasons.some((r) => /load\/cpu unknown/.test(r)), JSON.stringify(h.reasons))
+})

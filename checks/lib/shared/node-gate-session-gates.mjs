@@ -193,16 +193,18 @@ export function scanWitnessLogs(sessionsRoot, slug, { readLog = emptyOnUnreadabl
       const events = witnessEventsOf(text)
       if (!boundSlugsOf(events).has(bare)) continue
       out.boundLogs++
-      // 会话身份：日志路径 = <sessionsRoot>/<组>/<会话 id>/<log>（组 = cwd 桶）。
-      // run bundle 不记会话 id（旧回执只有 corpusRoot），反查只能重扫本谓词——
-      // 故把 id 随扫描结果带出，供 run-accept 回执与 bundle-sessions CLI 消费。
-      out.boundSessions.push({ sessionId: basename(dirname(p)), group: basename(dirname(dirname(p))) })
+      const sessionId = basename(dirname(p))
+      const group = basename(dirname(dirname(p)))
+      if (!out.boundSessions.some((s) => s.sessionId === sessionId)) {
+        out.boundSessions.push({ sessionId, group })
+      }
       const asks = new Map()
       for (const e of events) {
         if (e?.type !== 'tool/call' || e?.data?.name !== 'ask_user_question') continue
-        const args = String(e.data?.arguments ?? '')
+        const rawArgs = e.data?.arguments
+        const args = typeof rawArgs === 'string' ? rawArgs : JSON.stringify(rawArgs ?? '')
         // 交付审阅卡的识别面：历史 header（交付审阅 / HITL2）+ 产品当前 header/选项（审阅与拍板 / 定稿（按现稿交付））；大小写不敏感。
-        if (askKindOf(argsObjectOf(args)) === 'hitl2') asks.set(e.data?.callId, { args, time: typeof e.time === 'number' ? e.time : null })
+        if (askKindOf(argsObjectOf(rawArgs ?? '')) === 'hitl2') asks.set(e.data?.callId, { args, time: typeof e.time === 'number' ? e.time : null })
       }
       // 只认最新一条交付审阅 ask：更早 ask 的答复不得为更新的版本作证（BUG-075）。
       for (const [callId, info] of asks) {

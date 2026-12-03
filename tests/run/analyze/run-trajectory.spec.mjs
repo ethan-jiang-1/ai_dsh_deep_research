@@ -216,3 +216,21 @@ test('实跑盲区回归：read SKILL.md 回退、跨 turn 同 step subagent 不
   assert.deepEqual(report.sessions[1].loadedSkills, ['lead-mapping'])
   assert.equal(report.smells.length, 0, `不应误报 Smells，实际=${JSON.stringify(report.smells)}`)
 })
+
+test('EXP-051 run-trajectory：并行 analyst Wave 派发描述含 "claim" 不得误报 orchestration-drift', () => {
+  const report = analyzeTrajectory({
+    rootSessionId: ROOT_ID,
+    sessions: [
+      {
+        sessionId: ROOT_ID,
+        events: [
+          { type: 'session', id: ROOT_ID, createdAt: 1000, agentPreset: 'lead', delegationDepth: 0 },
+          { type: 'step/start', time: 1000, data: { turn: 1, step: 12 } },
+          { type: 'tool/call', time: 1010, data: { turn: 1, step: 12, callId: 'w1', name: 'subagent', arguments: JSON.stringify({ agent_preset: 'analyst', description: 'W2.1 verify claim evidence from official docs' }) } },
+          { type: 'tool/call', time: 1011, data: { turn: 1, step: 12, callId: 'w2', name: 'subagent', arguments: JSON.stringify({ agent_preset: 'analyst', description: 'W2.2 verify claim evidence from benchmarks' }) } },
+        ],
+      },
+    ],
+  })
+  assert.equal(report.smells.some((x) => x.code === 'orchestration-drift'), false, 'analyst Wave 并行取证描述含 claim 不得误判为 claim 复核批次')
+})

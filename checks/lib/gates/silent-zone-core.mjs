@@ -35,7 +35,7 @@
 //   · 会话头部 createdAt 缺席/非法 = 不断代直接判（可定日期而不定 = 逃逸口）。
 import { askKindOf } from '../../../packages/deep-research-pack/src/lib/events/hitl-fold.ts'
 import { argsObjectOf } from '../../../packages/deep-research-pack/src/lib/events/journal-wire.ts'
-import { scanWitnessLogs } from '../shared/node-gate-session-gates.mjs'
+import { emptyOnUnreadableLogReader, scanWitnessLogs } from '../shared/node-gate-session-gates.mjs'
 import { isPlanCardQuestion } from '../shared/plan-card.mjs'
 import { findSessionDir, resolveSessionLog } from '../shared/session-log.mjs'
 import { toDateStr } from './schema-scan-core.mjs'
@@ -203,7 +203,7 @@ export function silentZoneOfLog(logText, { contract = SILENT_ZONE_CONTRACT_DATE 
  *            sessions: Array<{ sessionId: string, status: string, violations: Array, detail: string }> }}
  */
 export function auditSilentZone(sessionsRoot, slug, opts = {}) {
-  const { readLog, contract = SILENT_ZONE_CONTRACT_DATE, readLogOf } = opts
+  const { readLog = emptyOnUnreadableLogReader, contract = SILENT_ZONE_CONTRACT_DATE, readLogOf } = opts
   const bare = String(slug ?? '').replace(/^drt_/, '')
   const scan = scanWitnessLogs(sessionsRoot ?? '', bare, { readLog })
   if (scan.boundSessions.length === 0) {

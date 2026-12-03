@@ -55,6 +55,7 @@ export function placementIssues(paths) {
       }
       const seg = norm.split('/')
       if (seg.length < 3) issues.push(`${norm}: tests/ 根不得平铺非测试模块——按域归位（tests/<domain>/…）`)
+      else if (!TEST_DOMAINS.includes(seg[1])) issues.push(`${norm}: 未知测试域 ${seg[1]}——已知 = ${list(TEST_DOMAINS.filter((d) => d !== 'fixtures'))}；非测试模块也必须落在已知测试域下`)
       else if (!SUPPORT_SUFFIX.test(norm)) issues.push(`${norm}: tests/ 非测试模块必须以 -helpers.<ext> 结尾（ext ∈ mjs/cjs/ts/tsx/js；读取缝/夹具助手，由 consumer import，不进默认 glob）`)
       continue
     }

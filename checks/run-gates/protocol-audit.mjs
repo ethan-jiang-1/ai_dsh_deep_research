@@ -18,21 +18,22 @@ import { basename, join, resolve } from 'node:path'
 import { epochDateOf, runType } from '../lib/gates/schema-scan-core.mjs'
 import { PROTOCOL_CONTRACT_DATE, designSha256, preContractByDelivery } from '../lib/gates/protocol-core.mjs'
 import { evaluateBundle, methodLibraryEntryOf, requiredByProtocolContract } from '../lib/gates/protocol-audit-core.mjs'
-import { splitFrontmatter } from '../lib/shared/frontmatter.mjs'
+import { parseJsonNoBom, splitFrontmatter } from '../lib/shared/frontmatter.mjs'
 import { finalTextFromBundle } from '../lib/shared/final-version.mjs'
 import { isMain } from '../lib/shared/cli-entry.mjs'
+import { stripBom } from '../../packages/deep-research-pack/src/lib/shared/text-fold.ts'
 
-const readIf = (path) => (existsSync(path) ? readFileSync(path, 'utf8') : '')
+const readIf = (path) => (existsSync(path) ? stripBom(readFileSync(path, 'utf8')) : '')
 const versionOf = (protocol) => (typeof protocol?.version === 'number' ? protocol.version : null)
 
 export { finalTextFromBundle }
 
 /** 读 protocol.json；缺失 → { protocol: null }；解析失败 → { error }（红，不抛）。 */
-function readProtocol(bundle) {
+export function readProtocol(bundle) {
   const path = join(bundle, 'protocol.json')
   if (!existsSync(path)) return { protocol: null }
   try {
-    return { protocol: JSON.parse(readFileSync(path, 'utf8')) }
+    return { protocol: parseJsonNoBom(readFileSync(path, 'utf8')) }
   } catch (error) {
     return { error: error instanceof Error ? error.message : String(error) }
   }
@@ -149,7 +150,7 @@ if (isMain(import.meta.url)) {
       const present = existsSync(path)
       let value = null
       if (present) {
-        try { value = JSON.parse(readIf(path)) } catch { value = null }
+        try { value = parseJsonNoBom(readIf(path)) } catch { value = null }
       }
       snapshots.push({ version: k, present, value })
     }
@@ -167,7 +168,7 @@ if (isMain(import.meta.url)) {
   let criticalEvidence = null
   if (existsSync(claimsPath)) {
     try {
-      const claims = JSON.parse(readFileSync(claimsPath, 'utf8'))?.claims ?? []
+      const claims = parseJsonNoBom(readFileSync(claimsPath, 'utf8'))?.claims ?? []
       criticalEvidence = [...new Set(claims.filter((claim) => claim?.critical === true).flatMap((claim) => claim?.evidence ?? []))]
     } catch { criticalEvidence = null }
   }

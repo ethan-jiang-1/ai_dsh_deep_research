@@ -127,3 +127,20 @@ test('Agent Note 现在时段：历史证据节不读、现在时节全读、围
   assert.equal(keep.has(13), true)
   assert.equal(keep.has(17), true)
 })
+
+test('EXP-004 doc-surface：行首内联 ```foo``` 不得把后续整篇当作围栏，且 ~~~ 围栏正确遮罩', () => {
+  const inlineDoc = '```checks/a.mjs``` inline\n\n`checks/dead.mjs`\n'
+  const tokens = scanDocument(inlineDoc).filter((t) => t.kind === 'path').map((t) => t.path)
+  assert.ok(tokens.includes('checks/dead.mjs'), '行首内联三反引号不得锁死后续路径扫描')
+
+  const tildeDoc = [
+    '# Agent Note: t', '', 'Status: implemented', '',
+    '## Decision', '', '~~~', '## Testing', '~~~', '', '`checks/dead.mjs`',
+  ].join('\n')
+  const keep = presentTenseLines(tildeDoc)
+  assert.equal(keep.has(11), true, '~~~ 围栏内的 ## Testing 不得把后续正文切入历史态')
+  const tildeShell = scanDocument('~~~\nchecks/dead.mjs\n~~~\n').filter((t) => t.kind === 'path')
+  assert.equal(tildeShell[0]?.form, 'fence-path', '~~~ 无语言围栏里的裸路径须按 fence-path 处理')
+  const tildeJson = scanDocument('~~~json\nchecks/dead.mjs\n~~~\n').filter((t) => t.kind === 'path')
+  assert.deepEqual(tildeJson, [], '~~~json 非 shell 围栏里的路径须被遮罩，不得被当散文路径')
+})

@@ -314,7 +314,7 @@ test('BUG-385 BUG-395 真实规模 >100 行研究束与含 TeX 公式报告在�
       'question.md': pad('# 研究主题\n\n分析真实长度研究束与公式渲染', 110),
       'leads.md': pad('# 线索', 140),
       'findings.md': pad('# 综合', 140),
-      evidence: { 'e1.md': pad('# 证据 e1', 140) },
+      evidence: { 'e1.md': pad('---\nsource_url: https://example.org/e1\nretrieved_at: 2026-11-23\nquality: A\nlens: arch\n---\n\n# 证据 e1', 140) },
       'review.md': pad('# Review\n\nreadiness: PASS', 100),
       review: { 'readiness.json': VALID_READINESS_PASS },
       'plan.md': '图版本：v1\n| id | kind | owner | deps | output |\n|---|---|---|---|---|\n| W1 | scout | S1 | — | leads |\n',

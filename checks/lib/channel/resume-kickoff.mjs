@@ -11,7 +11,7 @@
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 import { randomUUID } from 'node:crypto'
-import { findSessionDir, readSessionEvents, readSessionText, resolveSessionLog } from '../shared/session-log.mjs'
+import { findSessionDir, readSessionEvents, resolveSessionLog } from '../shared/session-log.mjs'
 import { reconcileInjectedMessage } from './inject-reconcile.mjs'
 import { foldHitlPending } from '../../../packages/deep-research-pack/src/lib/events/hitl-fold.ts'
 import { parseAskQuestions, isDeliveryReviewCard } from './ask-drive.mjs'
@@ -42,7 +42,10 @@ export function sessionLogOf({ home, sessionId }) {
 export function closingRowOf({ events, workspaceRoot }) {
   const lastAsk = [...events].reverse().find((e) => e?.type === 'tool/call' && e?.data?.name === 'ask_user_question')
   const questions = parseAskQuestions(lastAsk?.data?.arguments)
-  const cardKey = isDeliveryReviewCard(questions, JSON.stringify(lastAsk?.data?.arguments ?? {})) ? 'anchor-2' : 'anchor-1'
+  const askText = typeof lastAsk?.data?.arguments === 'string'
+    ? lastAsk.data.arguments
+    : JSON.stringify(lastAsk?.data?.arguments ?? {})
+  const cardKey = isDeliveryReviewCard(questions, askText) ? 'anchor-2' : 'anchor-1'
   const slug = attributionBundleOf(events)
   if (slug === null) return { closing: null, notice: 'run-kickoff: 记账跳过——归属未定（该会话尚无 write/edit 命中任何 bundle）' }
   const name = `drt_${String(slug).replace(/^drt_/, '')}`
@@ -84,6 +87,10 @@ export async function resumeKickoff({
   const note = (message) => { notices.push(message) }
   const logPath = sessionLogOf({ home, sessionId })
   const read = logPath === null ? { readable: false, events: [] } : readSessionEvents(logPath)
+  if (logPath !== null && !read.readable) {
+    note('run-kickoff: 拒绝注入——会话日志存在但损坏或不可读，无法确认是否处于活等待（timeout:-1）')
+    return { code: 2, landed: false, refused: true, closing: null, notices }
+  }
   const events = Array.isArray(read.events) ? read.events : []
   const pending = foldHitlPending(events).pending === true
   const indefinite = pending && askIndefiniteOf(events) === true
@@ -115,13 +122,8 @@ export async function resumeKickoff({
   let landed = false
   for (let i = 0; i < attempts && !landed; i += 1) {
     if (logPath !== null) {
-      const text = readSessionText(logPath)
-      if (text !== null) {
-        const parsed = text.split('\n').filter((line) => line.trim()).map((line) => {
-          try { return JSON.parse(line) } catch { return null }
-        }).filter((event) => event !== null)
-        if (reconcileInjectedMessage({ events: parsed, text: prompt, sinceMs }).landed) landed = true
-      }
+      const polled = readSessionEvents(logPath)
+      if (polled.readable && reconcileInjectedMessage({ events: polled.events, text: prompt, sinceMs }).landed) landed = true
     }
     if (!landed && i < attempts - 1) await sleep(intervalMs)
   }

@@ -56,6 +56,17 @@ test('workspaceRoot：flag > DSH_RUN_WORKSPACE > DEEP_RESEARCH_WORKSPACE > defau
   assert.deepEqual(workspaceRoot({ argv: [], env: {}, defaultRoot }), { root: defaultRoot, source: 'default' })
 })
 
+test('EXP-066 workspaceRoot：缺失值或空值 --workspace= 不得伪造 source=flag 或劫持到 cwd', () => {
+  const defaultRoot = '/repo/research-workspace'
+  const missing = workspaceRoot({ argv: ['--workspace'], env: {}, defaultRoot })
+  assert.notEqual(missing.source, 'flag', '无参数值的 --workspace 不得自称 source=flag')
+  assert.equal(missing.root, defaultRoot)
+
+  const empty = workspaceRoot({ argv: ['--workspace='], env: { DSH_RUN_WORKSPACE: '/env' }, defaultRoot })
+  assert.equal(empty.root, '/env', '空 --workspace= 不得 resolve("") 到 cwd，应回退 env')
+  assert.equal(empty.source, 'env')
+})
+
 test('workspaceName/defaultDevWorkspace：无根目录也返回可读名', () => {
   assert.equal(workspaceName('/a/b/c'), 'c')
   assert.equal(defaultDevWorkspace('/repo'), '/repo/research-workspace')

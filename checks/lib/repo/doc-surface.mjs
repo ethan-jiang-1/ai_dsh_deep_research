@@ -20,6 +20,8 @@
 //
 // 纯函数：零 fs / 零子进程（存在性解析归消费门禁）。
 
+import { scanMarkdownFences } from '../../../packages/deep-research-pack/src/lib/shared/markdown-mask.ts'
+
 /** 仓内路径根（现行 + 退役；退役根必须被枚举出来才能判红，否则它们因不匹配而静默逃检）。 */
 export const ROOTS = [
   'packages', 'checks', 'tools', 'docs', 'tests', 'snapshots', 'probes', '_dist',
@@ -66,11 +68,12 @@ const HISTORY_DATELIKE = /\d{4}-\d{2}-\d{2}|实施记录|毕业记录|执行记�
  */
 export function presentTenseLines(text) {
   const keep = new Set()
+  const raw = String(text ?? '').replace(/\r\n?/g, '\n')
+  const fences = scanMarkdownFences(raw)
   let inHistory = false
-  let fence = false
-  for (const [i, line] of String(text ?? '').split('\n').entries()) {
-    if (line.trimStart().startsWith('```')) { fence = !fence; continue }
-    if (fence) continue
+  for (const [i, line] of raw.split('\n').entries()) {
+    const fence = fences[i]
+    if (fence?.inFence || fence?.isFenceBoundary) continue
     if (line.startsWith('## ')) {
       const heading = line.slice(3).trim()
       inHistory = HISTORY_HEADING.test(heading) || HISTORY_DATELIKE.test(heading)
@@ -178,7 +181,6 @@ export function commandPathsAnywhere(text) {
   return [...line.matchAll(PATH_IN_TEXT)].map((m) => cleanPath(m[1]))
 }
 
-const fenceInfoOf = (line) => line.trimStart().replace(/^`{3,}/, '').trim()
 // 占位符（`<slug>` `$name` `*` `?` `…` `[scene]`）紧跟 path token = 示例不是事实声明。
 const isPlaceholderAt = (line, end) => /[<{*?$…[\]]/.test(line.slice(end, end + 1))
 const isPurePathLine = (line) => {
@@ -194,24 +196,21 @@ const isPurePathLine = (line) => {
  */
 export function scanDocument(text) {
   const out = []
-  const lines = String(text ?? '').split('\n')
-  let inFence = false
-  let fenceInfo = ''
+  const raw = String(text ?? '').replace(/\r\n?/g, '\n')
+  const lines = raw.split('\n')
+  const fences = scanMarkdownFences(raw)
   for (const [index, line] of lines.entries()) {
     const at = index + 1
-    if (line.trimStart().startsWith('```')) {
-      inFence = !inFence
-      fenceInfo = inFence ? fenceInfoOf(line) : ''
-      continue
-    }
-    if (inFence) {
+    const fence = fences[index]
+    if (fence?.isFenceBoundary) continue
+    if (fence?.inFence) {
       const { command, paths } = commandPathsOf(line)
       if (command !== '') {
         out.push({ line: at, form: 'fence-command', kind: 'command', text: line.trim(), command, paths })
         continue
       }
       // 纯路径行只在 shell 系围栏算合同（json/text/yaml 里的裸路径是示例）。
-      if (isShellFence(fenceInfo)) {
+      if (isShellFence(fence.info)) {
         const path = isPurePathLine(line)
         if (path !== null) out.push({ line: at, form: 'fence-path', kind: 'path', text: line.trim(), path })
       }

@@ -72,6 +72,24 @@ function strArray(value: unknown): readonly string[] {
   return value.filter((item): item is string => typeof item === 'string' && item.trim() !== '').map((item) => item.trim())
 }
 
+function readableArray(value: unknown): readonly string[] {
+  if (!Array.isArray(value)) return []
+  const out: string[] = []
+  for (const item of value) {
+    if (typeof item === 'string' && item.trim() !== '') {
+      out.push(item.trim())
+      continue
+    }
+    const rec = asRecord(item)
+    if (rec === null) continue
+    const parts = Object.values(rec)
+      .filter((v): v is string => typeof v === 'string' && v.trim() !== '')
+      .map((v) => v.trim())
+    out.push(parts.length > 0 ? parts.join(' — ') : JSON.stringify(rec))
+  }
+  return out
+}
+
 /**
  * 解码 `protocol.json` 原始 JSON（边界 Decoder：缺少 `schema`/`status` 即判 invalid）。
  * @param raw - `JSON.parse` 产物。
@@ -108,7 +126,7 @@ export function decodeProtocol(
             id: strOrNull(methodRec.id) ?? 'auto',
             kind: strOrNull(methodRec.kind) ?? 'preset',
             libraryName: strOrNull(methodRec.library_name),
-            adjustments: strArray(methodRec.adjustments),
+            adjustments: readableArray(methodRec.adjustments),
           },
       sourceScope: sourceRec === null
         ? null
@@ -145,7 +163,7 @@ export function decodeProtocol(
             critic: strOrNull(gatesRec.critic),
             claimVerification: strOrNull(gatesRec.claim_verification),
           },
-      deviations: strArray(root.deviations),
+      deviations: readableArray(root.deviations),
     },
   }
 }

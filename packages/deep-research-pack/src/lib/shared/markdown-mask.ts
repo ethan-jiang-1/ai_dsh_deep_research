@@ -32,6 +32,13 @@ interface ActiveFence {
   readonly length: number
   readonly quoteDepth: number
   readonly listItemId: number | null
+  readonly info: string
+}
+
+export interface MarkdownFenceLine {
+  readonly inFence: boolean
+  readonly isFenceBoundary: boolean
+  readonly info: string
 }
 
 interface ActiveBlockComment {
@@ -107,13 +114,17 @@ function stripInlineCommentsInScope(scope: string): string {
   return out
 }
 
-/**
- * 将 Markdown 文本遮罩为等长行数组：代码块与块级 HTML 注释行置 `''`，行内 HTML 注释剥除。
- */
-export function maskMarkdownLines(text: string): string[] {
+function scanMarkdownStructure(
+  text: string,
+  mask: boolean,
+): { readonly lines: string[]; readonly fenceStates: readonly MarkdownFenceLine[] } {
   const rawLines = String(text ?? '').replace(/\r\n?/g, '\n').split('\n')
-  const working = [...rawLines]
-  const kinds: LineKind[] = Array.from<LineKind>({ length: rawLines.length }).fill('other')
+  const working = mask ? [...rawLines] : []
+  const kinds: LineKind[] = mask ? Array.from<LineKind>({ length: rawLines.length }).fill('other') : []
+  const fenceStates: MarkdownFenceLine[] = Array.from(
+    { length: rawLines.length },
+    () => ({ inFence: false, isFenceBoundary: false, info: '' }),
+  )
 
   const listStack: ListFrame[] = []
   let nextListId = 1
@@ -189,10 +200,15 @@ export function maskMarkdownLines(text: string): string[] {
         && marker.length >= fence.length
         && (closeMatch[3] ?? '').trim() === ''
       ) {
+        fenceStates[lineIdx] = { inFence: false, isFenceBoundary: true, info: '' }
         fence = null
+      } else {
+        fenceStates[lineIdx] = { inFence: true, isFenceBoundary: false, info: fence.info }
       }
-      working[lineIdx] = ''
-      kinds[lineIdx] = 'masked'
+      if (mask) {
+        working[lineIdx] = ''
+        kinds[lineIdx] = 'masked'
+      }
       prevParagraph = false
       continue
     }
@@ -200,8 +216,10 @@ export function maskMarkdownLines(text: string): string[] {
     // 5. 活跃块级 HTML 注释内：直到包含 `-->` 的行（整行均属 HTML block type 2）
     if (blockComment !== null) {
       if (quoteRest.includes('-->')) blockComment = null
-      working[lineIdx] = ''
-      kinds[lineIdx] = 'masked'
+      if (mask) {
+        working[lineIdx] = ''
+        kinds[lineIdx] = 'masked'
+      }
       prevParagraph = false
       continue
     }
@@ -235,8 +253,10 @@ export function maskMarkdownLines(text: string): string[] {
       if (!quoteRest.includes('-->')) {
         blockComment = { quoteDepth, listItemId: currentListId }
       }
-      working[lineIdx] = ''
-      kinds[lineIdx] = 'masked'
+      if (mask) {
+        working[lineIdx] = ''
+        kinds[lineIdx] = 'masked'
+      }
       inIndented = false
       prevParagraph = false
       continue
@@ -250,14 +270,19 @@ export function maskMarkdownLines(text: string): string[] {
       && openMarker !== ''
       && !(openMarker.charAt(0) === '`' && (openMatch[3] ?? '').includes('`'))
     ) {
+      const fenceInfo = (openMatch[3] ?? '').trim()
       fence = {
         char: openMarker.charAt(0),
         length: openMarker.length,
         quoteDepth,
         listItemId: currentListId,
+        info: fenceInfo,
       }
-      working[lineIdx] = ''
-      kinds[lineIdx] = 'masked'
+      fenceStates[lineIdx] = { inFence: false, isFenceBoundary: true, info: fenceInfo }
+      if (mask) {
+        working[lineIdx] = ''
+        kinds[lineIdx] = 'masked'
+      }
       inIndented = false
       prevParagraph = false
       continue
@@ -266,55 +291,75 @@ export function maskMarkdownLines(text: string): string[] {
     // 9. Indented code（4 空格或 tab，且不能中断活跃段落）
     if (inIndented) {
       if (blank || isIndentedCodeContent(content)) {
-        working[lineIdx] = ''
-        kinds[lineIdx] = 'masked'
+        if (mask) {
+          working[lineIdx] = ''
+          kinds[lineIdx] = 'masked'
+        }
         prevParagraph = false
         continue
       }
       inIndented = false
     } else if (!blank && isIndentedCodeContent(content) && !prevParagraph) {
       inIndented = true
-      working[lineIdx] = ''
-      kinds[lineIdx] = 'masked'
+      if (mask) {
+        working[lineIdx] = ''
+        kinds[lineIdx] = 'masked'
+      }
       prevParagraph = false
       continue
     }
 
     // 10. 正文行分类：空行 / ATX 标题（单行行内作用域）/ 段落行（连续行共享行内作用域）
     if (blank) {
-      kinds[lineIdx] = 'other'
+      if (mask) kinds[lineIdx] = 'other'
       prevParagraph = false
     } else if (ATX_HEADING_RE.test(content)) {
-      kinds[lineIdx] = 'heading'
+      if (mask) kinds[lineIdx] = 'heading'
       prevParagraph = false
     } else {
-      kinds[lineIdx] = 'paragraph'
+      if (mask) kinds[lineIdx] = 'paragraph'
       prevParagraph = true
     }
   }
 
-  // Pass 2：按 ATX 单行或连续段落块剥除行内 HTML 注释（保护反引号代码跨度与反斜杠转义）
-  let idx = 0
-  while (idx < working.length) {
-    const kind = kinds[idx]
-    if (kind === 'heading') {
-      working[idx] = stripInlineCommentsInScope(working[idx] ?? '')
-      idx += 1
-      continue
-    }
-    if (kind === 'paragraph') {
-      let endIdx = idx + 1
-      while (endIdx < working.length && kinds[endIdx] === 'paragraph') endIdx += 1
-      const joined = working.slice(idx, endIdx).join('\n')
-      const stripped = stripInlineCommentsInScope(joined).split('\n')
-      for (let k = 0; k < endIdx - idx; k += 1) {
-        working[idx + k] = stripped[k] ?? ''
+  if (mask) {
+    // Pass 2：按 ATX 单行或连续段落块剥除行内 HTML 注释（保护反引号代码跨度与反斜杠转义）
+    let idx = 0
+    while (idx < working.length) {
+      const kind = kinds[idx]
+      if (kind === 'heading') {
+        working[idx] = stripInlineCommentsInScope(working[idx] ?? '')
+        idx += 1
+        continue
       }
-      idx = endIdx
-      continue
+      if (kind === 'paragraph') {
+        let endIdx = idx + 1
+        while (endIdx < working.length && kinds[endIdx] === 'paragraph') endIdx += 1
+        const joined = working.slice(idx, endIdx).join('\n')
+        const stripped = stripInlineCommentsInScope(joined).split('\n')
+        for (let k = 0; k < endIdx - idx; k += 1) {
+          working[idx + k] = stripped[k] ?? ''
+        }
+        idx = endIdx
+        continue
+      }
+      idx += 1
     }
-    idx += 1
   }
 
-  return working
+  return { lines: working, fenceStates }
+}
+
+/**
+ * 将 Markdown 文本遮罩为等长行数组：代码块与块级 HTML 注释行置 `''`，行内 HTML 注释剥除。
+ */
+export function maskMarkdownLines(text: string): string[] {
+  return scanMarkdownStructure(text, true).lines
+}
+
+/**
+ * 按 CommonMark 围栏规则逐行判定代码围栏归属（支持 ~~~、反引号行内跨度与列表/引用容器）。
+ */
+export function scanMarkdownFences(text: string): readonly MarkdownFenceLine[] {
+  return scanMarkdownStructure(text, false).fenceStates
 }

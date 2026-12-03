@@ -126,10 +126,16 @@ export function useOperationQueue(deps: OperationQueueDeps) {
 
   const queueControllerRef = useRef<AbortController | null>(null)
   const refreshControllerRef = useRef<AbortController | null>(null)
+  const preparingTokenRef = useRef<symbol | null>(null)
   useEffect(() => () => {
+    preparingTokenRef.current = null
     queueControllerRef.current?.abort()
     refreshControllerRef.current?.abort()
   }, [])
+  useEffect(() => () => {
+    preparingTokenRef.current = null
+    queueControllerRef.current?.abort()
+  }, [sessionId])
   const nextQueueSignal = (): AbortSignal => {
     const controller = new AbortController()
     queueControllerRef.current?.abort()
@@ -243,7 +249,12 @@ export function useOperationQueue(deps: OperationQueueDeps) {
   }
 
   const runOperation = async (input: MethodLibraryOperationRequest, resume = false): Promise<void> => {
-    if (pendingOperationRef.current !== null || operationUnknownRef.current || queuedOperationRef.current !== null) {
+    if (
+      pendingOperationRef.current !== null
+      || preparingTokenRef.current !== null
+      || operationUnknownRef.current
+      || queuedOperationRef.current !== null
+    ) {
       setReceipt({ ok: false, detail: t('operationUnknown') })
       return
     }
@@ -285,96 +296,108 @@ export function useOperationQueue(deps: OperationQueueDeps) {
       failOperation(t('operationUnknown'))
       return
     }
-    let baseline: string | null
+    const prepToken = Symbol('prepare-operation')
+    preparingTokenRef.current = prepToken
+    setSending(true)
     try {
-      const read = await readLibrary(sessionId, LIBRARY_PATH, nextQueueSignal())
-      if (read.kind === 'error') {
+      let baseline: string | null
+      try {
+        const read = await readLibrary(sessionId, LIBRARY_PATH, nextQueueSignal())
+        if (preparingTokenRef.current !== prepToken) return
+        if (read.kind === 'error') {
+          applyLibraryRead(read)
+          failOperation(t('loadBeforeWrite'))
+          return
+        }
+        baseline = read.kind === 'ok' ? read.text : null
         applyLibraryRead(read)
+      } catch {
+        if (preparingTokenRef.current !== prepToken) return
         failOperation(t('loadBeforeWrite'))
         return
       }
-      baseline = read.kind === 'ok' ? read.text : null
-      applyLibraryRead(read)
-    } catch {
-      failOperation(t('loadBeforeWrite'))
-      return
-    }
-    const targetMatches = input.name === undefined ? [] : foldLibrary(baseline).filter((entry) => entry.name === input.name)
-    if (targetMatches.length > 1) {
-      failOperation(t('duplicateNames'))
-      return
-    }
-    if (input.action === 'save' || input.action === 'save-and-set-default') {
-      const currentDraftName = draftRef.current?.currentName
-      const renaming = currentDraftName !== undefined && currentDraftName !== input.name
-      if (targetMatches.length === 1 && (modeRef.current === 'new' || renaming) && input.confirmOverwrite !== true) {
-        failOperation(t('overwriteNotConfirmed'))
+      const targetMatches = input.name === undefined ? [] : foldLibrary(baseline).filter((entry) => entry.name === input.name)
+      if (targetMatches.length > 1) {
+        failOperation(t('duplicateNames'))
         return
       }
-    }
-    const expected = expectedMethodLibrarySnapshot({
-      before: baseline,
-      action: input.action,
-      ...(input.name === undefined ? {} : { name: input.name }),
-      ...(input.entryText === undefined ? {} : { entryText: input.entryText }),
-    })
-    if (expected === null) {
-      failOperation(t('operationTargetChanged'))
-      return
-    }
-    const operationId = crypto.randomUUID()
-    const requestId = crypto.randomUUID()
-    let payloadHash: string | undefined
-    try {
-      payloadHash = input.entryText === undefined ? undefined : await methodLibraryEntryHash(input.entryText)
-    } catch (cause) {
-      failOperation(t('operationFailed', { detail: String(cause) }))
-      return
-    }
-    const command = {
-      operationId,
-      action: input.action,
-      ...(input.name === undefined ? {} : { name: input.name }),
-      ...(payloadHash === undefined ? {} : { payloadHash }),
-    }
-    const marker = methodLibraryCommandText(command)
-    const envelope = `${marker}\n${input.instruction}`
-    const operation = {
-      ...command,
-      sourceSessionId: sessionId,
-      requestId,
-      turn: null,
-      expected,
-      priorText: baseline,
-      timeout: setTimeout(() => { markOperationUnknown(operation) }, 120000),
-    } satisfies PendingMethodOperation
-    pendingOperationRef.current = operation
-    operationUnknownRef.current = false
-    setOperationUnknown(false)
-    setSending(true)
-    setReceipt({ ok: true, detail: t('operationSent') })
-    let sent: { readonly ok: boolean; readonly detail?: string; readonly uncertain?: boolean }
-    try {
-      sent = await sendCoach(activeCoachId, envelope, requestId)
-    } catch (cause) {
-      // 发送抛错 = 没有拿到任何投递回执：按「发送失败」收尾（释放 pending/timeout/sending），
-      // 不冒充成功也不冒充未知（uncertain 由传输层显式表达——BUG-397）。
+      if (input.action === 'save' || input.action === 'save-and-set-default') {
+        const currentDraftName = draftRef.current?.currentName
+        const renaming = currentDraftName !== undefined && currentDraftName !== input.name
+        if (targetMatches.length === 1 && (modeRef.current === 'new' || renaming) && input.confirmOverwrite !== true) {
+          failOperation(t('overwriteNotConfirmed'))
+          return
+        }
+      }
+      const expected = expectedMethodLibrarySnapshot({
+        before: baseline,
+        action: input.action,
+        ...(input.name === undefined ? {} : { name: input.name }),
+        ...(input.entryText === undefined ? {} : { entryText: input.entryText }),
+      })
+      if (expected === null) {
+        failOperation(t('operationTargetChanged'))
+        return
+      }
+      const operationId = crypto.randomUUID()
+      const requestId = crypto.randomUUID()
+      let payloadHash: string | undefined
+      try {
+        payloadHash = input.entryText === undefined ? undefined : await methodLibraryEntryHash(input.entryText)
+      } catch (cause) {
+        if (preparingTokenRef.current !== prepToken) return
+        failOperation(t('operationFailed', { detail: String(cause) }))
+        return
+      }
+      if (preparingTokenRef.current !== prepToken) return
+      const command = {
+        operationId,
+        action: input.action,
+        ...(input.name === undefined ? {} : { name: input.name }),
+        ...(payloadHash === undefined ? {} : { payloadHash }),
+      }
+      const marker = methodLibraryCommandText(command)
+      const envelope = `${marker}\n${input.instruction}`
+      const operation = {
+        ...command,
+        sourceSessionId: sessionId,
+        requestId,
+        turn: null,
+        expected,
+        priorText: baseline,
+        timeout: setTimeout(() => { markOperationUnknown(operation) }, 120000),
+      } satisfies PendingMethodOperation
+      preparingTokenRef.current = null
+      pendingOperationRef.current = operation
+      operationUnknownRef.current = false
+      setOperationUnknown(false)
+      setSending(true)
+      setReceipt({ ok: true, detail: t('operationSent') })
+      let sent: { readonly ok: boolean; readonly detail?: string; readonly uncertain?: boolean }
+      try {
+        sent = await sendCoach(activeCoachId, envelope, requestId)
+      } catch (cause) {
+        // 发送抛错 = 没有拿到任何投递回执：按「发送失败」收尾（释放 pending/timeout/sending），
+        // 不冒充成功也不冒充未知（uncertain 由传输层显式表达——BUG-397）。
+        clearTimeout(operation.timeout)
+        pendingOperationRef.current = null
+        operationUnknownRef.current = false
+        failOperation(t('operationFailed', { detail: errorDetailOf(cause) }))
+        return
+      }
+      if (sent.ok) return
+      if (sent.uncertain === true) {
+        markOperationUnknown(operation)
+        return
+      }
       clearTimeout(operation.timeout)
       pendingOperationRef.current = null
-      operationUnknownRef.current = false
-      failOperation(t('operationFailed', { detail: errorDetailOf(cause) }))
-      return
+      setSending(false)
+      releaseCoachIfIdle()
+      setReceipt({ ok: false, detail: t('operationFailed', { detail: sent.detail ?? 'prompt rejected' }) })
+    } finally {
+      if (preparingTokenRef.current === prepToken) preparingTokenRef.current = null
     }
-    if (sent.ok) return
-    if (sent.uncertain === true) {
-      markOperationUnknown(operation)
-      return
-    }
-    clearTimeout(operation.timeout)
-    pendingOperationRef.current = null
-    setSending(false)
-    releaseCoachIfIdle()
-    setReceipt({ ok: false, detail: t('operationFailed', { detail: sent.detail ?? 'prompt rejected' }) })
   }
 
   const save = async (setDefault: boolean): Promise<void> => {

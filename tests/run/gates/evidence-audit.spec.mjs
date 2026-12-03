@@ -449,3 +449,63 @@ test('BUG-466：web_fetch spill 追踪 + HTML 标签 + 行内超链接 + 省略�
   assert.deepEqual(badByFile('ev-link-ellipsis.md'), [], `行内链接与省略号摘录不得误报转写不符：${JSON.stringify(badByFile('ev-link-ellipsis.md'))}`);
   assert.equal(badByFile('ev-negative.md').length, 2, `非 spill 本地读自证 + 省略号捏造必须仍判转写不符：${JSON.stringify(badByFile('ev-negative.md'))}`);
 }));
+
+test('EXP-072/044 evidence-audit：支持 YAML 行内 # 注释、引号 URL #frag、带空格 JSONL、[来源：…]全角冒号与 provenance 大写 sha256', async () => withTmpCleanup(async () => {
+  const { createHash } = await import('node:crypto');
+  const base = mkdtempSync(join(tmpdir(), 'ev-audit-044-'));
+  try {
+    const bundle = join(base, 'drt_exp044');
+    const sessDir = join(base, 'sessions', 's1');
+    mkdirSync(join(bundle, 'evidence'), { recursive: true });
+    mkdirSync(join(bundle, 'provenance'), { recursive: true });
+    mkdirSync(sessDir, { recursive: true });
+    const rawLocal = 'Local artifact line\n';
+    writeFileSync(join(bundle, 'local-note.txt'), rawLocal);
+    const upperSha = createHash('sha256').update(rawLocal).digest('hex').toUpperCase();
+    writeFileSync(join(bundle, 'provenance', 'e1.json'), JSON.stringify({
+      kind: 'local-file',
+      path: 'local-note.txt',
+      sha256: upperSha,
+      retrieved_at: '2026-12-01T00:00:00Z',
+      channel: 'read',
+    }));
+    writeFileSync(join(bundle, 'topics.md'), '# Topics\n\n## T1: test\n- scope_role: primary\n- lenses: [arch]\n');
+    writeFileSync(join(bundle, 'evidence', 'e1.md'), [
+      '---',
+      'source_url: "https://example.org/spec#section"  # inline url comment',
+      'retrieved_at: 2026-12-01',
+      'quality: A   # A-D grade',
+      'found_by: scout-1',
+      'supports: T1',
+      'lens: arch  # matched lens',
+      'source_tier: primary',
+      'publisher: example.org',
+      '---',
+      '',
+      '# Spec',
+      '',
+      '## 原文摘录',
+      '',
+      '> Exact fetched text from spec page.',
+      '',
+      '## 解读',
+      '',
+      'Interpretation.',
+    ].join('\n'));
+    // final.md 带全角中文冒号 `[来源：evidence/e1.md]` 与缺失引用
+    writeFileSync(join(bundle, 'final.md'), '# Final\n\nClaim A [来源：evidence/e1.md]. Missing [来源：evidence/missing.md].\n');
+    // 会话日志使用冒号后带空格的 JSONL（spaced JSONL）
+    writeFileSync(join(sessDir, 'session.v4.jsonl'), [
+      `{ "type": "tool/call", "time": 1, "data": { "callId": "f1", "name": "web_fetch", "arguments": { "url": "https://example.org/spec#section" }, "drt": "drt_exp044" } }`,
+      `{ "type": "tool/result", "time": 2, "data": { "message": { "toolCallId": "f1", "content": [{ "type": "text", "text": "Fetched https://example.org/spec#section\\nExact fetched text from spec page." }] } } }`,
+    ].join('\n'));
+
+    const r = auditBundle(bundle, join(base, 'sessions'));
+    assert.equal(r.findings.some((f) => f.kind === '契约不符'), false, `YAML 行内注释不应导致契约不符: ${JSON.stringify(r.findings)}`);
+    assert.equal(r.findings.some((f) => f.kind === 'lens 越界'), false, 'lens 行内 # 注释剥离后应精确匹配 arch');
+    assert.ok(r.findings.some((f) => f.kind === '溯源断链' && f.detail.includes('missing.md')), '全角 [来源：evidence/missing.md] 断链必须被捕获');
+    assert.equal(r.stats.srcFetched, 1, '带空格 JSONL 里的 web_fetch 须被语料解析识别');
+  } finally {
+    rmSync(base, { recursive: true, force: true });
+  }
+}));

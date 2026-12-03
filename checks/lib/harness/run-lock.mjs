@@ -46,37 +46,71 @@ export function releaseRunLock(lockDir) {
 /**
  * 拿锁；失败时调用 onBusy(ownerPid|null) 并返回 false（调用方决定 exit 2）。
  * `onBusy(null)` = 陈旧锁且接管失败（人工删除）；`onBusy(pid)` = 另一实例在跑。
- * @param {{lockDir: string, onBusy: (pid: number|null) => void}} input
+ * @param {{lockDir: string, onBusy?: (pid: number|null) => void}} input
  * @returns {boolean}
  */
 export function acquireRunLock({ lockDir, onBusy }) {
   const candidate = `${lockDir}.tmp-${process.pid}-${randomUUID()}`
+  const takeoverDir = `${lockDir}.takeover`
   const cleanupCandidate = () => rmSync(candidate, { recursive: true, force: true })
+  const acquireTakeover = () => {
+    try {
+      mkdirSync(takeoverDir)
+      writeFileSync(join(takeoverDir, 'owner.json'), JSON.stringify({ pid: process.pid, at: new Date().toISOString() }), 'utf8')
+      return true
+    } catch (error) {
+      if (error?.code !== 'EEXIST') throw error
+      const holder = ownerPidWithGrace(takeoverDir)
+      if (holder !== null && holder !== process.pid) return false
+      rmSync(takeoverDir, { recursive: true, force: true })
+      try {
+        mkdirSync(takeoverDir)
+        writeFileSync(join(takeoverDir, 'owner.json'), JSON.stringify({ pid: process.pid, at: new Date().toISOString() }), 'utf8')
+        return true
+      } catch {
+        return false
+      }
+    }
+  }
   try {
     // 1) 候选锁自带 owner.json。
     mkdirSync(candidate, { recursive: true })
     writeFileSync(join(candidate, 'owner.json'), JSON.stringify({ pid: process.pid, at: new Date().toISOString() }), 'utf8')
-    // 2) 已存在的锁：存活 → busy；宽限后仍无属主 → 陈旧，移除。
+    // 2) 已存在的锁：存活 → busy；宽限后仍无属主 → 在 takeover 互斥锁内复核再接管（防双进程并发 rmSync 对方新锁）。
     if (existsSync(lockDir)) {
       const pid = ownerPidWithGrace(lockDir)
-      if (pid !== null) { cleanupCandidate(); onBusy(pid); return false }
-      rmSync(lockDir, { recursive: true, force: true })
+      if (pid !== null) { cleanupCandidate(); onBusy?.(pid); return false }
+      if (!acquireTakeover()) {
+        Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, GRACE_MS)
+        cleanupCandidate()
+        onBusy?.(ownerPidWithGrace(lockDir))
+        return false
+      }
+      try {
+        const rechecked = existsSync(lockDir) ? ownerPidWithGrace(lockDir) : null
+        if (rechecked !== null) { cleanupCandidate(); onBusy?.(rechecked); return false }
+        rmSync(lockDir, { recursive: true, force: true })
+        renameSync(candidate, lockDir)
+      } finally {
+        rmSync(takeoverDir, { recursive: true, force: true })
+      }
+    } else {
+      // 3) 原子出现：rename 对非空目标失败（EEXIST/ENOTEMPTY），不会覆盖别人的 owner.json。
+      renameSync(candidate, lockDir)
     }
-    // 3) 原子出现：rename 对非空目标失败（EEXIST/ENOTEMPTY），不会覆盖别人的 owner.json。
-    renameSync(candidate, lockDir)
     const owner = JSON.parse(readFileSync(join(lockDir, 'owner.json'), 'utf8'))
     if (owner?.pid !== process.pid) {
       // 写后复核：不是我的锁 → 不带着别人的锁继续。
       cleanupCandidate()
-      onBusy(lockOwnerPid(lockDir))
+      onBusy?.(lockOwnerPid(lockDir))
       return false
     }
     cleanupCandidate()
     return true
   } catch (error) {
     cleanupCandidate()
-    if (error?.code === 'EEXIST' || error?.code === 'ENOTEMPTY' || error?.code === 'EISDIR' || error?.code === 'EPERM') {
-      onBusy(lockOwnerPid(lockDir))
+    if (error?.code === 'EEXIST' || error?.code === 'ENOTEMPTY' || error?.code === 'EISDIR' || error?.code === 'ENOTDIR' || error?.code === 'EPERM') {
+      onBusy?.(lockOwnerPid(lockDir))
       return false
     }
     throw error

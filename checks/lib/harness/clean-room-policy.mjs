@@ -3,14 +3,16 @@
 // 从 clean-room.mjs 拆出：安装矩阵本身要起子进程（smoke 档），但「仓外 home / 版本在合同内 /
 // 从安装位置解析不落仓根」这些判断是纯的（fs + createRequire，无 spawn）——keyless 回归可以直接钉
 // 它们（clean-room-policy.test.mjs），spawn 行为只在真入口跑（test-surface 的 SMOKE_ONLY 登记 = harness/clean-room）。
-import { existsSync } from 'node:fs'
+import { existsSync, realpathSync } from 'node:fs'
 import { createRequire } from 'node:module'
-import { join, relative, resolve } from 'node:path'
+import { join, relative, resolve, sep } from 'node:path'
 import { satisfiesVersion } from '../../../packages/deep-research-pack/scripts/lib/version-range.mjs'
+
+const realOrResolve = (p) => { try { return realpathSync(p) } catch { return resolve(p) } }
 
 /** target 是否在 root 之外（仓外 home 的硬判据；root 自身算「之内」）。 */
 export function isOutsideRepo(root, target) {
-  return relative(resolve(root), resolve(target)).startsWith('..')
+  return relative(realOrResolve(root), realOrResolve(target)).startsWith('..')
 }
 
 /** 从 `dsh --version` 输出取版本（可能多行，取最后一个 semver）。 */
@@ -28,8 +30,12 @@ export function engineVersionIssues(version, range) {
 
 /** 模块解析祖先：resolved 落在 root 内 = 仓内依赖泄漏（缺失 peer 被补齐 = 假绿）。 */
 export function repoLeaksOf(root, resolvedPaths) {
-  const prefix = `${resolve(root)}/`
-  return resolvedPaths.filter((resolved) => resolve(resolved).startsWith(prefix))
+  const realRoot = realOrResolve(root)
+  const prefix = realRoot.endsWith(sep) ? realRoot : `${realRoot}${sep}`
+  return resolvedPaths.filter((resolved) => {
+    const real = realOrResolve(resolved)
+    return real === realRoot || real.startsWith(prefix)
+  })
 }
 
 /** 干净室的探测集 = 全部 peer（新增 peer 自动进入判据，不再手抄三个名字，BUG-241）。 */

@@ -55,6 +55,7 @@ export function useConfigFeed(props: ConfigFeedInput) {
   const [replied, setReplied] = useState(false)
   // 本次研究区：journal 绑定 + 方法节五态。
   const [events, setEvents] = useState<readonly unknown[]>([])
+  const [eventsOwner, setEventsOwner] = useState<SessionId | undefined>(props.sessionId)
   /** 库读四态：loading（首读中）／ok／absent（文件不在＝新工作区正常空态）／unreadable（在而读不回）。 */
   const [libraryRead, setLibraryRead] = useState<'loading' | 'ok' | 'absent' | 'unreadable'>('loading')
 
@@ -113,6 +114,7 @@ export function useConfigFeed(props: ConfigFeedInput) {
     setSwitchOpen(false)
     setSending(false)
     setEvents([])
+    setEventsOwner(sessionId)
     repliedMarker.current = 0
     diffBase.current = null
     if (sessionId === undefined) { setEntries(null); setLibraryRead('absent'); return }
@@ -140,13 +142,14 @@ export function useConfigFeed(props: ConfigFeedInput) {
   }, [sessionId, follow])
 
   // 「Lead 已回话」：只看**本面板发出的那条指令之后**出现的 assistant 事件（发送前的不算）。
+  const activeEvents = useMemo(() => (eventsOwner === sessionId ? events : []), [eventsOwner, sessionId, events])
   useEffect(() => {
     if (receiptBase === null || !receiptBase.ok) return
-    if (assistantReplyAfter(events, repliedMarker.current)) setReplied(true)
-  }, [events, receiptBase])
+    if (assistantReplyAfter(activeEvents, repliedMarker.current)) setReplied(true)
+  }, [activeEvents, receiptBase])
 
   // 本次研究区：可信绑定 slug → openRun（三位置归 run-context）→ 读 question.md 方法节。
-  const trust = useMemo(() => bindingTrust(events), [events])
+  const trust = useMemo(() => bindingTrust(activeEvents), [activeEvents])
   const boundSlug = trust.kind === 'bound' ? trust.slug : undefined
   const [adoption, setAdoption] = useState<MethodAdoption>({ kind: 'no-run', adopted: null, origin: null, requirements: null })
   /** 「本次研究」区的重试计数：横幅里的重试只该重读 question.md，不是整库 reload（BUG-408）。 */
@@ -223,7 +226,7 @@ export function useConfigFeed(props: ConfigFeedInput) {
     setReceiptDiff(null)
     setReplied(false)
     try {
-      repliedMarker.current = events.length
+      repliedMarker.current = activeEvents.length
       diffBase.current = entries
       const result = await props.sendInstruction(sid, text)
       if (!stillMine()) return
@@ -254,7 +257,7 @@ export function useConfigFeed(props: ConfigFeedInput) {
       }
     } finally {
       if (sendAbortRef.current === controller) sendAbortRef.current = null
-      if (stillMine() || sessionRef.current === sid) setSending(false)
+      if (stillMine()) setSending(false)
     }
   }
 

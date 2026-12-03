@@ -93,8 +93,8 @@ export function ClaimsAuditView(props: {
       </div>
       {visibleRows.length === 0 ? (
         <div className={css.claimsMessage} data-testid="claims-filter-empty">{t('finalClaimsFilterEmpty')}</div>
-      ) : visibleRows.map((row) => (
-        <article key={row.claimId} className={css.claimCard} data-claim-status={row.status}>
+      ) : visibleRows.map((row, rowIdx) => (
+        <article key={`${row.claimId}:${rowIdx}`} className={css.claimCard} data-claim-status={row.status}>
           <div className={css.claimHeader}>
             <strong>{row.claimId}</strong>
             <Tag tone={STATUS_TONE[row.status]}>{statusLabelOf(row.status, t)}</Tag>
@@ -105,8 +105,8 @@ export function ClaimsAuditView(props: {
           {row.quote !== null && <blockquote className={css.claimQuote}>{row.quote}</blockquote>}
           {row.evidence.length > 0 && (
             <div className={css.claimRefs}>
-              {row.evidence.map((ref) => (
-                <Pill key={ref} title={ref} className={css.claimRefPill} onClick={() => onOpenEvidence(ref)}>
+              {row.evidence.map((ref, refIdx) => (
+                <Pill key={`${ref}:${refIdx}`} title={ref} className={css.claimRefPill} onClick={() => onOpenEvidence(ref)}>
                   <span className={css.claimRefText}>{ref}</span>
                 </Pill>
               ))}

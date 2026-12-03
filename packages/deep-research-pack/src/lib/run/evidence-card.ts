@@ -29,7 +29,7 @@ export interface EvidenceTarget {
 }
 
 const SESSION_ADDRESS_PREFIX = 'dsh-resource://file/session/'
-const EVIDENCE_REL_RE = /^((?:archive\/|_abandoned\/)?drt_[\w.-]+)\/evidence\/([^/]+\.md)$/
+const EVIDENCE_REL_RE = /^((?:archive\/|_abandoned\/)?drt_[\w.-]+)\/evidence\/([^/]+\.md)$/i
 const FRONTMATTER_STRIP_RE = /^\uFEFF?---\r?\n[\s\S]*?\r?\n---(?:\r?\n|$)/
 const QUESTION_ITEM_RE = /^-\s+\[([xX\s])\]\s+(.+)$/
 const FENCE_RE = /^\s{0,3}(`{3,}|~{3,})/
@@ -59,7 +59,13 @@ export function parseEvidenceAddress(address: string): EvidenceTarget | null {
   } catch {
     return null
   }
-  if (sessionId.trim() === '' || relPath.includes('..')) return null
+  if (
+    sessionId.trim() === ''
+    || sessionId === '.'
+    || sessionId === '..'
+    || relPath.includes('\\')
+    || relPath.split('/').some((seg) => seg === '..' || seg === '.')
+  ) return null
   const match = EVIDENCE_REL_RE.exec(relPath)
   if (match?.[1] === undefined || match[2] === undefined) return null
   if (!isEvidenceCardName(match[2])) return null
@@ -69,6 +75,17 @@ export function parseEvidenceAddress(address: string): EvidenceTarget | null {
 /** `sidebarRightTabs.register({ canOpen: isEvidenceAddress })` 谓词。 */
 export function isEvidenceAddress(address: string): boolean {
   return parseEvidenceAddress(address) !== null
+}
+
+/** 将 `e1.md` / `./evidence/e1.md` / `evidence/e1.md` 统一归为 `evidence/<card>.md`；非法/穿越返回 null。 */
+export function normalizeEvidenceRelPath(raw: string): string | null {
+  if (typeof raw !== 'string') return null
+  const slash = raw.trim().replace(/\\/g, '/').replace(/^(?:\.\/)+/, '').replace(/^\/+/, '')
+  if (slash === '' || slash.split('/').some((seg) => seg === '..' || seg === '.')) return null
+  const normalized = slash.startsWith('evidence/') ? slash : (!slash.includes('/') ? `evidence/${slash}` : slash)
+  const match = /^evidence\/([^/]+)$/.exec(normalized)
+  if (match?.[1] === undefined || !isEvidenceCardName(match[1])) return null
+  return normalized
 }
 
 /** 构造证据卡的 `dsh-resource://file/session/<sid>/<runDir>/evidence/<card>` 地址。 */

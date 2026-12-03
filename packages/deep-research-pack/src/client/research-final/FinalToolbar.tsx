@@ -42,17 +42,17 @@ export function FinalToolbar(props: FinalToolbarProps): ReactNode {
   } = props
   const controlId = useId()
   const tocToggleVisible = showTocToggle ?? (!isFullscreen && view !== 'claims')
-  const segmentedValue: 'reader' | 'audit' | 'claims' = view === 'claims'
+  const segmentedValue: 'reader' | 'audit' | 'claims' | 'draft' = view === 'claims'
     ? 'claims'
     : view === 'draft'
-      ? ('draft' as unknown as 'audit')
+      ? 'draft'
       : showingReader
         ? 'reader'
         : 'audit'
   return (
     <div className={css.toolbar} title={displayedPath} data-testid="final-toolbar">
       <div className={css.segmentedWrap}>
-        <SegmentedControl<'reader' | 'audit' | 'claims'>
+        <SegmentedControl<'reader' | 'audit' | 'claims' | 'draft'>
           id={`research-final-view-${controlId}`}
           label={t('tabFinal')}
           className={css.segmentedControl ?? ''}
@@ -61,6 +61,7 @@ export function FinalToolbar(props: FinalToolbarProps): ReactNode {
             { value: 'reader', label: t('finalTabReader'), disabled: !hasReader },
             { value: 'audit', label: t('finalTabAudit'), disabled: !hasAudit },
             { value: 'claims', label: t('finalTabClaims', { count: String(claimsCount) }) },
+            ...(view === 'draft' ? [{ value: 'draft' as const, label: t('workingDraft') }] : []),
           ]}
           onChange={(next) => { onChangeView(next) }}
         />

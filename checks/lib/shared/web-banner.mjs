@@ -36,6 +36,7 @@ export function waitForWebBanner(child, { port, profile, timeoutMs, tailChars = 
       child.stdout?.off?.('data', onData)
       child.stderr?.off?.('data', onData)
       child.off?.('exit', onExit)
+      child.off?.('error', onError)
       fn(value)
     }
     const onData = (chunk) => {
@@ -51,12 +52,17 @@ export function waitForWebBanner(child, { port, profile, timeoutMs, tailChars = 
       reject,
       new Error(`web 进程提前退出（code ${String(code)}）${hintSuffix()}\n${output.slice(-tailChars)}`),
     )
+    const onError = (error) => settle(
+      reject,
+      new Error(`web 进程启动失败（${error instanceof Error ? error.message : String(error)}）${hintSuffix()}`),
+    )
     // setEncoding：管道 chunk 可落在多字节字符中间，不先解码会撕成 U+FFFD（判据匹配假红）。
     child.stdout.setEncoding('utf8')
     child.stderr.setEncoding('utf8')
     child.stdout.on('data', onData)
     child.stderr.on('data', onData)
     child.on('exit', onExit)
+    child.on('error', onError)
     timer = setTimeout(
       () => settle(reject, new Error(`等待启动横幅超时${hintSuffix()}\n${output.slice(-tailChars)}`)),
       timeoutMs,

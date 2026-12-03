@@ -9,7 +9,7 @@ import assert from 'node:assert/strict'
 import { mkdirSync, mkdtempSync, rmSync, utimesSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { artifactFileSetProblems, artifactFreshness, newestMtimeIn, writeBuildManifest } from '../../../checks/lib/shared/artifact-freshness.mjs'
+import { artifactFileSetProblems, artifactFreshness, newestMtimeIn, sourceFiles, writeBuildManifest } from '../../../checks/lib/shared/artifact-freshness.mjs'
 
 const at = (iso) => new Date(iso)
 const touch = (path, iso) => utimesSync(path, at(iso), at(iso))
@@ -125,6 +125,22 @@ test('file-set 回退：tarball 多出已删源 / 缺少新增源 → stale（�
     assert.match(stale.reason, /文件集/)
     const ok = artifactFreshness(artifact, [src], { artifactEntries: ['package/a.mjs'], sourceEntries })
     assert.notEqual(ok.mode, 'file-set')
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test('EXP-063 newestMtimeIn / sourceFiles：悬空软链与目录环软链用 lstat 跳过，不中止正常源码扫描', async () => {
+  const { symlinkSync } = await import('node:fs')
+  const dir = mkdtempSync(join(tmpdir(), 'artifact-sym-'))
+  try {
+    const src = join(dir, 'src')
+    mkdirSync(src)
+    writeFileSync(join(src, 'a.ts'), 'export const a = 1\n')
+    symlinkSync(join(dir, 'does-not-exist'), join(src, 'dangling'))
+    symlinkSync(src, join(src, 'loop'))
+    assert.equal(sourceFiles([src]).filter((p) => p.endsWith('a.ts')).length, 1, '悬空软链不得让 sourceFiles 返回空')
+    assert.ok(newestMtimeIn([src]) !== null, '悬空/循环软链不得让 newestMtimeIn 返回 null')
   } finally {
     rmSync(dir, { recursive: true, force: true })
   }

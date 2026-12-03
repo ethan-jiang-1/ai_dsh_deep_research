@@ -13,7 +13,7 @@ const cleanEnv = Object.fromEntries(
 
 // 对父仓 git diff --cached 保留 GIT_INDEX_FILE（支撑 git commit -a / 局部路径提交的临时索引），
 // 仅对子模块 -C vendor/dsh 剥离 GIT_* 以防污染子模块仓库定位。
-const diff = spawnSync('git', ['diff', '--cached', '--name-status', '-M'], {
+const diff = spawnSync('git', ['-c', 'core.quotepath=false', 'diff', '--cached', '--name-status', '-M'], {
   cwd: ROOT,
   encoding: 'utf8',
 });

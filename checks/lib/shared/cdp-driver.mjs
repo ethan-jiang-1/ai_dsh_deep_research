@@ -77,75 +77,98 @@ export async function launchCdpBrowser({ url, chromeBin, windowSize = '1600,1000
   const sleep = (ms) => new Promise((resolve) => { setTimeout(resolve, ms) });
   const problems = [];
   const exceptions = [];
-
-  // Port 0: the OS picks the debugging port and Chrome writes it here.
-  let cdpPort = null;
-  for (let i = 0; i < 40 && cdpPort === null; i++) {
-    try {
-      cdpPort = Number(fs.readFileSync(path.join(profileDir, 'DevToolsActivePort'), 'utf8').split('\n')[0]);
-    } catch {}
-    if (cdpPort === null) await sleep(250);
-  }
-  if (cdpPort === null) throw new Error('DevToolsActivePort never appeared');
-
-  let target = undefined;
-  for (let i = 0; i < 20 && target === undefined; i++) {
-    try {
-      const list = await (await fetch(`http://127.0.0.1:${cdpPort}/json/list`)).json();
-      target = list.find(entry => entry.type === 'page' && entry.webSocketDebuggerUrl !== undefined);
-    } catch {}
-    if (target === undefined) await sleep(500);
-  }
-  if (target === undefined) throw new Error('no CDP page target appeared');
-
-  const ws = new WebSocket(target.webSocketDebuggerUrl);
-  await new Promise((resolve, reject) => { ws.onopen = resolve; ws.onerror = () => reject(new Error('CDP websocket failed')) });
-
-  let seq = 0;
-  const pending = new Map();
-  ws.onmessage = (event) => {
-    const message = JSON.parse(event.data);
-    if (message.id !== undefined && pending.has(message.id)) {
-      pending.get(message.id)(message);
-      pending.delete(message.id);
-      return;
-    }
-    if (message.method === 'Runtime.consoleAPICalled' && ['error', 'warning'].includes(message.params.type)) {
-      const text = message.params.args.map(arg => arg.value ?? arg.description ?? '').join(' ');
-      problems.push(`console.${message.params.type}: ${text.slice(0, 300)}`);
-    }
-    if (message.method === 'Runtime.exceptionThrown') {
-      const details = message.params.exceptionDetails;
-      exceptions.push(`exception: ${(details.exception?.description ?? details.text).slice(0, 300)}`);
-    }
+  const deadline = Date.now() + bootTimeoutMs;
+  const closeProcessAndProfile = () => {
+    try { if (chrome.pid !== undefined) process.kill(-chrome.pid, 'SIGTERM') } catch {}
+    try { chrome.kill() } catch {}
+    try { fs.rmSync(profileDir, { recursive: true, force: true, maxRetries: 3 }) } catch {}
   };
-  const send = (method, params = {}) => new Promise((resolve) => {
-    const id = ++seq;
-    pending.set(id, resolve);
-    ws.send(JSON.stringify({ id, method, params }));
-    // A dropped CDP socket must fail the call, not hang the probe forever.
-    setTimeout(() => {
-      if (pending.has(id)) {
-        pending.delete(id);
-        resolve({ result: { exceptionDetails: { text: `CDP evaluate timed out: ${method}` } } });
-      }
-    }, 20000);
-  });
 
-  await send('Runtime.enable');
-  await send('Page.enable');
-  // DSH 的 token-GET → 303 + Set-Cookie 流程在 CDP Chrome 的启动首航上时序不稳（实测：
-  // curl 同刻 303、Chrome 401）——调用方可用 `cookie`（'name=value'）走 Network.setCookie
-  // 注入会话（cookie 由 curl/fetch 的 redirect:'manual' 流程先行取得），再显式导航。
-  if (cookie !== undefined) {
-    const eq = cookie.indexOf('=');
-    await send('Network.setCookie', {
-      name: cookie.slice(0, eq),
-      value: cookie.slice(eq + 1),
-      url: url.split('?')[0],
-      path: '/',
+  /** @type {WebSocket | null} */
+  let ws = null;
+  /** @type {(method: string, params?: Record<string, unknown>) => Promise<any>} */
+  let send;
+  try {
+    // Port 0: the OS picks the debugging port and Chrome writes it here.
+    let cdpPort = null;
+    while (cdpPort === null && Date.now() < deadline) {
+      try {
+        const parsed = Number(fs.readFileSync(path.join(profileDir, 'DevToolsActivePort'), 'utf8').split('\n')[0].trim());
+        if (Number.isInteger(parsed) && parsed > 0) cdpPort = parsed;
+      } catch {}
+      if (cdpPort === null) await sleep(250);
+    }
+    if (cdpPort === null) throw new Error('DevToolsActivePort never appeared');
+
+    let target = undefined;
+    while (target === undefined && Date.now() < deadline) {
+      try {
+        const list = await (await fetch(`http://127.0.0.1:${cdpPort}/json/list`)).json();
+        target = list.find(entry => entry.type === 'page' && entry.webSocketDebuggerUrl !== undefined);
+      } catch {}
+      if (target === undefined) await sleep(250);
+    }
+    if (target === undefined) throw new Error('no CDP page target appeared');
+
+    const socket = new WebSocket(target.webSocketDebuggerUrl);
+    ws = socket;
+    const remainingMs = Math.max(1000, deadline - Date.now());
+    await new Promise((resolve, reject) => {
+      const timer = setTimeout(() => reject(new Error('CDP websocket connect timed out')), remainingMs);
+      socket.onopen = () => { clearTimeout(timer); resolve(undefined); };
+      socket.onerror = () => { clearTimeout(timer); reject(new Error('CDP websocket failed')); };
     });
-    await send('Page.navigate', { url });
+
+    let seq = 0;
+    const pending = new Map();
+    socket.onmessage = (event) => {
+      const message = JSON.parse(event.data);
+      if (message.id !== undefined && pending.has(message.id)) {
+        pending.get(message.id)(message);
+        pending.delete(message.id);
+        return;
+      }
+      if (message.method === 'Runtime.consoleAPICalled' && ['error', 'warning'].includes(message.params.type)) {
+        const text = message.params.args.map(arg => arg.value ?? arg.description ?? '').join(' ');
+        problems.push(`console.${message.params.type}: ${text.slice(0, 300)}`);
+      }
+      if (message.method === 'Runtime.exceptionThrown') {
+        const details = message.params.exceptionDetails;
+        exceptions.push(`exception: ${(details.exception?.description ?? details.text).slice(0, 300)}`);
+      }
+    };
+    send = (method, params = {}) => new Promise((resolve) => {
+      const id = ++seq;
+      pending.set(id, resolve);
+      socket.send(JSON.stringify({ id, method, params }));
+      // A dropped CDP socket must fail the call, not hang the probe forever.
+      setTimeout(() => {
+        if (pending.has(id)) {
+          pending.delete(id);
+          resolve({ result: { exceptionDetails: { text: `CDP evaluate timed out: ${method}` } } });
+        }
+      }, 20000);
+    });
+
+    await send('Runtime.enable');
+    await send('Page.enable');
+    // DSH 的 token-GET → 303 + Set-Cookie 流程在 CDP Chrome 的启动首航上时序不稳（实测：
+    // curl 同刻 303、Chrome 401）——调用方可用 `cookie`（'name=value'）走 Network.setCookie
+    // 注入会话（cookie 由 curl/fetch 的 redirect:'manual' 流程先行取得），再显式导航。
+    if (cookie !== undefined) {
+      const eq = cookie.indexOf('=');
+      await send('Network.setCookie', {
+        name: cookie.slice(0, eq),
+        value: cookie.slice(eq + 1),
+        url: url.split('?')[0],
+        path: '/',
+      });
+      await send('Page.navigate', { url });
+    }
+  } catch (error) {
+    try { ws?.close(); } catch {}
+    closeProcessAndProfile();
+    throw error;
   }
 
   const evaluate = async (expression) => {
@@ -214,12 +237,8 @@ export async function launchCdpBrowser({ url, chromeBin, windowSize = '1600,1000
     },
   };
   handle.settle = async () => {
-    chrome.kill();
-    // Chrome releases the throwaway profile asynchronously; a plain settle —
-    // an unref'd timer would let node drain the loop before this resolves.
-    await new Promise(/** @param {(value?: void) => void} resolve */ (resolve) => { setTimeout(resolve, 1200) });
+    await handle.close();
     try { fs.rmSync(profileDir, { recursive: true, force: true, maxRetries: 3 }) } catch {}
   };
-  void bootTimeoutMs;
   return handle;
 }

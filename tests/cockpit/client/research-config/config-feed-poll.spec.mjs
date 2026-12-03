@@ -132,3 +132,61 @@ test('BUG-392 负控：同会话内 expectsChange 轮询照常对账（不因新
     rtl.cleanup()
   }
 })
+
+test('EXP-028/030 useConfigFeed：同会话新 send 中止旧 send 后不得被旧 finally 清回 idle，切会话首帧不得用新 sid 打开旧 slug', async () => {
+  const rtl = await loadRtl()
+  let feed = null
+  const opened = []
+  let resolves = []
+  const run = makeMaliciousRunSource({ tree: { drt_alpha: { 'question.md': '# Q\n\nBody\n' } } })
+  const base = {
+    t: makeTranslator(zh),
+    readFile: async () => null,
+    runSource: (sid) => ({
+      ...run.source,
+      list: async (path, opts) => { opened.push({ sid, path }); return run.source.list(path, opts) },
+    }),
+    listDir: async () => [],
+    defaults: makeDefaults(),
+    follow: (sid, signal) => ({
+      async *[Symbol.asyncIterator]() {
+        if (sid === 's-1') yield { kind: 'history', events: [toolCall({ name: 'write_file', arguments: { path: 'drt_alpha/question.md' } })] }
+        else yield { kind: 'history', events: [] }
+        await new Promise((resolve) => signal.addEventListener('abort', resolve, { once: true }))
+      },
+    }),
+    sendInstruction: () => new Promise((resolve) => { resolves.push(resolve) }),
+    readLibrary: async () => ({ kind: 'ok', text: LIB_A, path: 'method-library.md' }),
+  }
+  const Harness = (props) => {
+    feed = useConfigFeed(props)
+    return createElement('div', null, feed.sending ? 'sending' : 'idle')
+  }
+  const view = rtl.render(createElement(Harness, { ...base, sessionId: 's-1' }))
+  try {
+    await flushUi(rtl.act)
+    const p1 = feed.send('first', { target: null, expectsChange: false })
+    const p2 = feed.send('second', { target: null, expectsChange: false })
+    await flushMicrotasks(rtl.act)
+    resolves[0]?.({ ok: true, detail: 'stale' })
+    await p1
+    await flushUi(rtl.act)
+    assert.equal(feed.sending, true, '旧 send 被新 send 中止后不得把 newer sending 清成 false')
+    resolves[1]?.({ ok: true, detail: 'ok' })
+    await flushMicrotasks(rtl.act)
+    await p2
+
+    opened.length = 0
+    await rtl.act(async () => {
+      view.rerender(createElement(Harness, { ...base, sessionId: 's-2' }))
+      await flushMicrotasks(rtl.act)
+    })
+    assert.equal(
+      opened.some((item) => item.sid === 's-2' && String(item.path).includes('drt_alpha')),
+      false,
+      '切到 s-2 首帧不得携带 s-1 的 drt_alpha 去调 openRun(s-2, drt_alpha)',
+    )
+  } finally {
+    rtl.cleanup()
+  }
+})

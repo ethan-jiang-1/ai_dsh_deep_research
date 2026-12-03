@@ -7,6 +7,7 @@ import { AUDIT_CONTRACT_DATE, isPreContract, readinessOfBundle, auditCriticalCou
 import { isHitl2Mention } from '../shared/node-gate-session-gates.mjs'
 import { receiptProblems } from '../shared/run-receipt.mjs'
 import { reviewContractIssues } from './review-contract.mjs'
+import { maskMarkdownLines } from '../../../packages/deep-research-pack/src/lib/shared/markdown-mask.ts'
 
 /**
  * 门A（交付完整性门，可导入；keyless；RFC 2026-10-07-delivery-criteria-mechanization）。
@@ -35,7 +36,7 @@ export function deliveryGate(bundleDir, auditDate, { requireReview = true } = {}
   const versionFiles = finalVersionsIn(finalDir).map((n) => `v${n}.md`)
   const hasReview = existsSync(join(bundleDir, 'review.md'))
   const reviewText = hasReview ? readFileSync(join(bundleDir, 'review.md'), 'utf8') : ''
-  const { pass: reviewPass, conditional } = readinessOfBundle(bundleDir)
+  const { pass: reviewPass, conditional, source: readinessSource } = readinessOfBundle(bundleDir)
   // quick_factual 编制豁免 review.md（schema-scan CONDITIONAL 同语义同判据源——豁免依据 =
   // question.md 自带类型标记，不硬编码名单）；豁免型缺席不得被 A1 判"越过审查"。
   const quickFactual = runType(bundleDir) === 'quick_factual'
@@ -47,10 +48,14 @@ export function deliveryGate(bundleDir, auditDate, { requireReview = true } = {}
   // HITL2 拍板行（含代理代答 provenance）= 处置已显式记账 → 不判"越过审查前置"（原来只写在修正
   // 提示里、代码不认，导致按处置流程走的 run 反而红）。记录在场即可（决策由门③ 的事件链判，D51）。
   const qTextA1 = existsSync(join(bundleDir, 'question.md')) ? readFileSync(join(bundleDir, 'question.md'), 'utf8') : ''
-  // 收窄（同轮实测）：光有 HITL2 行不够——必须**同时**有"升级"这条既定处置的痕迹（review.md 里
-  // 的未决项升级记账），否则任何提到 HITL2 的 bundle 都会 blanket 豁免 A1（红灯形态丢失）。
-  const escalationNoted = /升级|未决项/.test(reviewText)
-  const escalationAdjudicated = escalationNoted && qTextA1
+  // 收窄（同轮实测 + EXP-040）：readiness 声明须为合法 FAIL（declaration/prose，损坏/缺失不豁免），
+  // 且 review.md 正文有肯定的「未决项升级」陈述（「无未决项」不得触发豁免）。
+  const escalationNoted = maskMarkdownLines(reviewText).some((l) => (
+    /(?:未决项[^\n]{0,30}升级|按上限升级|升级[^\n]{0,20}(?:审阅|裁决))/.test(l)
+    && !/(?:^|[^\u4e00-\u9fff])(?:无|没有|未)\s*(?:未决项|升级)/.test(l)
+  ))
+  const validFailSource = readinessSource === 'declaration' || readinessSource === 'prose'
+  const escalationAdjudicated = validFailSource && escalationNoted && qTextA1
     .split('\n')
     .some((l) => /^\s*-/.test(l) && isHitl2Mention(l))
   if (requireReview && delivered && hasReview && !reviewPass && !escalationAdjudicated) {

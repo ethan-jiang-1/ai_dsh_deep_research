@@ -10,7 +10,7 @@ import { methodLibraryOperationProjection, hasMethodLibraryClaim } from './lib/m
 import type {} from '@deepseek-ai/dsh-session-projection/types'
 import type {} from '@deepseek-ai/dsh-api-session-controller/types'
 import { mutateMethodLibrary } from './method-library-io.ts'
-import { foldLibrary } from './lib/method-library/library-fold.ts'
+import { flattenSectionValue, foldLibrary } from './lib/method-library/library-fold.ts'
 import { clearDefaultMethodEntry, removeMethodEntry, setDefaultMethodEntry, upsertMethodEntry } from './lib/method-library/method-library-write.ts'
 
 function digestText(text: string): string {
@@ -125,14 +125,15 @@ export function apply(ctx: Context): void {
         const expectedDefault = args.defaultAction === 'set' || priorTarget?.isDefault === true
         const expectedDefaults = args.defaultAction === 'set' ? [result.name] : priorDefaults
         const actualNames = savedEntries.map((entry) => entry.name)
+        const expectedSection = (value: string | null): string | null => (value === null ? null : flattenSectionValue(value))
         if (savedMatches.length !== 1 || saved === undefined
           || (result.action === 'created' && priorNames.some((priorName) => !actualNames.includes(priorName)))
           || JSON.stringify(defaults.map((entry) => entry.name)) !== JSON.stringify(expectedDefaults)
           || saved.provenance !== parsed.provenance
-          || saved.sections.source !== parsed.sections.source
-          || saved.sections.verify !== parsed.sections.verify
-          || saved.sections.report !== parsed.sections.report
-          || saved.sections.limit !== parsed.sections.limit
+          || saved.sections.source !== expectedSection(parsed.sections.source)
+          || saved.sections.verify !== expectedSection(parsed.sections.verify)
+          || saved.sections.report !== expectedSection(parsed.sections.report)
+          || saved.sections.limit !== expectedSection(parsed.sections.limit)
           || saved.legacyText !== parsed.legacyText
           || saved.isDefault !== expectedDefault) {
           throw new Error(`写入后方法「${result.name}」回读核对失败`)

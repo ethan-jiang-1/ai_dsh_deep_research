@@ -60,6 +60,7 @@ test('expectedPackRowsOf & evaluateDumpConfig：全绿、缺行、patch 错、�
 
 test('evaluateSettingsJson：schema 2 正常、缺 workspace、旧 schema 与坏 JSON 四态', () => {
   assert.deepEqual(evaluateSettingsJson('{"schemaVersion":2,"workspace":"/tmp/ws"}', 's.json'), { workspace: '/tmp/ws', warning: null })
+  assert.match(evaluateSettingsJson('{"schemaVersion":2,"workspace":"   "}', 's.json').warning ?? '', /workspace/)
   assert.match(evaluateSettingsJson('{"schemaVersion":2}', 's.json').warning ?? '', /没有 workspace/)
   assert.match(evaluateSettingsJson('{"schemaVersion":1,"workspace":"/tmp/ws"}', 's.json').warning ?? '', /schemaVersion=1/)
   assert.match(evaluateSettingsJson('{bad json', 's.json').warning ?? '', /不可读\/坏 JSON/)

@@ -8,7 +8,7 @@
  * 边界：这是交付物的**最后一道**卫生检查，不是完整的秘密治理；证据卡里的引用由作者负责。
  */
 const PATTERNS = [
-  { kind: 'provider-key', re: /\bsk-[A-Za-z0-9]{20,}\b/ },
+  { kind: 'provider-key', re: /\bsk-(?:proj-|ant-|live-|test-)?[A-Za-z0-9_-]{20,}\b/ },
   { kind: 'github-token', re: /\b(?:ghp|gho|ghu|ghs|ghr)_[A-Za-z0-9]{30,}\b/ },
   { kind: 'aws-access-key', re: /\bAKIA[0-9A-Z]{16}\b/ },
   { kind: 'google-api-key', re: /\bAIza[0-9A-Za-z_-]{35}\b/ },
@@ -69,15 +69,17 @@ export function collectSecretScanFiles(bundleRoot, { all = false } = {}) {
   const add = (rel) => { if (existsSync(join(bundleRoot, rel))) files.push(rel) }
   for (const rel of DELIVERABLE_FILES) add(rel)
   if (existsSync(join(bundleRoot, 'final'))) {
-    for (const name of readdirSync(join(bundleRoot, 'final')).filter((n) => n.endsWith('.md')).sort()) {
-      files.push(`final/${name}`)
+    for (const ent of readdirSync(join(bundleRoot, 'final'), { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name))) {
+      if (ent.isFile() && ent.name.endsWith('.md')) files.push(`final/${ent.name}`)
     }
   }
   if (all) {
     for (const rel of PROCESS_FILES) add(rel)
     for (const sub of ['evidence', 'provenance']) {
       if (!existsSync(join(bundleRoot, sub))) continue
-      for (const name of readdirSync(join(bundleRoot, sub)).sort()) files.push(`${sub}/${name}`)
+      for (const ent of readdirSync(join(bundleRoot, sub), { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name))) {
+        if (ent.isFile()) files.push(`${sub}/${ent.name}`)
+      }
     }
   }
   return files

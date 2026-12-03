@@ -28,7 +28,6 @@ const failureOf = (event: unknown): string | null => {
       const text = (block as { type?: unknown; text?: unknown } | null)?.text
       if (typeof text === 'string' && /^\s*Error:/i.test(text)) return text.trim().slice(0, 200)
     }
-    return null
   }
   if (record.type === 'llm/retry') {
     const failure = record.data?.failure as { message?: unknown; code?: unknown } | undefined
@@ -81,11 +80,14 @@ export function runHealthOf(events: readonly unknown[], { now = Date.now(), stal
     const type = typeof record?.type === 'string' ? record.type : null
     const time = timeOf(event)
     if (time !== null && isAgentActivity(event) && (lastActivityAt === null || time > lastActivityAt)) lastActivityAt = time
-    if (type !== null) lastEventType = type
+    if (type !== null && isAgentActivity(event)) lastEventType = type
     if (type === 'turn/start') { turnOpen = true; lastTurnError = null }
-    // 只认**最后一回合**的错误：新回合开始即清空（旧回合的 retry 不应在之后的静默里翻旧账）。
-    if (type === 'turn/end') turnOpen = false
+    // 只认**最后一回合**的错误：新回合开始清空；本回合正常收口（turn/end 且无 error）同样清空已恢复的 retry。
     const failure = failureOf(event)
+    if (type === 'turn/end') {
+      turnOpen = false
+      if (failure === null) lastTurnError = null
+    }
     if (failure !== null) lastTurnError = failure
   }
   const quietMs = lastActivityAt === null || !Number.isFinite(now) ? null : Math.max(0, now - lastActivityAt)

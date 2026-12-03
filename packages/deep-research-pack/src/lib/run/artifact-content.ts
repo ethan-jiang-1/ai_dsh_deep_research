@@ -58,7 +58,7 @@ export function hasPlanBody(text: string | null | undefined): boolean {
  * @returns 是否可能是证据卡。
  */
 export function isEvidenceCardName(name: string): boolean {
-  return /^[^_].*\.md$/.test(name)
+  return typeof name === 'string' && !/[/\\]/.test(name) && name !== '.' && name !== '..' && !name.startsWith('.') && /^[^_].*\.md$/i.test(name)
 }
 
 /** 证据卡是否有正文（frontmatter-only/0 字节/纯标题不算）。 */

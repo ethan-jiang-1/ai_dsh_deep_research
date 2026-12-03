@@ -13,6 +13,8 @@ interface UpsertMethodEntryResult {
   readonly text: string
 }
 
+const normalizeLibraryText = (raw: string): string => raw.replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n')
+
 /**
  * 写入/覆盖一条方法库条目。
  * @param text - 当前 `method-library.md` 全文（可空）。
@@ -20,10 +22,11 @@ interface UpsertMethodEntryResult {
  * @returns 动作（新建/更新）与写入后的全文。
  */
 export function upsertMethodEntry(
-  text: string,
+  rawText: string,
   entry: LibraryEntry,
   options: { readonly defaultAction?: 'preserve' | 'set' } = {},
 ): UpsertMethodEntryResult {
+  const text = normalizeLibraryText(rawText)
   const name = entry.name.trim()
   if (name === '') throw new Error('方法条目缺名称')
   const nameIssue = methodNameIssue(name)
@@ -68,7 +71,8 @@ export function upsertMethodEntry(
 }
 
 /** Set one unique target as default; duplicate or absent names are rejected. */
-export function setDefaultMethodEntry(text: string, name: string): { readonly text: string } {
+export function setDefaultMethodEntry(rawText: string, name: string): { readonly text: string } {
+  const text = normalizeLibraryText(rawText)
   const target = name.trim()
   if (target === '') throw new Error('方法条目缺名称')
   const nameIssue = methodNameIssue(target)
@@ -86,7 +90,8 @@ export function setDefaultMethodEntry(text: string, name: string): { readonly te
 }
 
 /** Clear all default markers; zero-default libraries are valid. */
-export function clearDefaultMethodEntry(text: string): { readonly changed: boolean; readonly text: string } {
+export function clearDefaultMethodEntry(rawText: string): { readonly changed: boolean; readonly text: string } {
+  const text = normalizeLibraryText(rawText)
   let changed = false
   const next = text.split('\n').map((line) => {
     const parsed = parseMethodHeading(line)
@@ -146,7 +151,8 @@ const namedHeadingLines = (text: string, name: string) => headingLinesWhere(text
  * @param name - 要删除的条目名。
  * @returns 是否命中 + 删除后的全文。
  */
-export function removeMethodEntry(text: string, name: string): { removed: boolean; text: string } {
+export function removeMethodEntry(rawText: string, name: string): { removed: boolean; text: string } {
+  const text = normalizeLibraryText(rawText)
   const target = name.trim()
   if (target === '') throw new Error('删除方法需要名称')
   const nameIssue = methodNameIssue(target)

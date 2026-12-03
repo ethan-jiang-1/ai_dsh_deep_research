@@ -514,3 +514,43 @@ test('BUG-475 Focus Hero 与 danglingReceipt：v2 HITL2 优先展示审阅终稿
   assert.equal(feed2.reads.final, 'unreadable')
   assert.equal(feed2.receiptDangling, false, 'final/ 读取失败时不得将空列表折成 danglingReceipt')
 })
+
+test('EXP-029/030 useStatusFeed：切过未观察会话不沿用旧 wasObservingRef，首帧不拿新 sid 扫旧 slug', async () => {
+  const ctrl = makeStreamController()
+  let revealCount = 0
+  const listed = []
+  const run = makeMaliciousRunSource({ tree: { drt_old: { 'question.md': '# Q\n\nBody\n' } } })
+  const baseProps = makeBaseProps({
+    sessionId: 's-obs',
+    follow: (target, signal) => ctrl.follow(target, signal),
+    revealStatusTab: () => { revealCount += 1 },
+    runSource: (sid) => ({
+      ...run.source,
+      list: async (path, opts) => { listed.push({ sid, path }); return run.source.list(path, opts) },
+    }),
+  })
+  const view = render(createElement(Harness, { props: baseProps, onFeed: () => {} }))
+  await act(async () => {
+    ctrl.emitHistory('s-obs', [toolCall({ name: 'write_file', arguments: { path: 'drt_old/question.md' } })])
+    await flushMicrotasks(15)
+  })
+  listed.length = 0
+
+  await act(async () => {
+    view.rerender(createElement(Harness, { props: { ...baseProps, sessionId: 's-unobs' }, onFeed: () => {} }))
+    await flushMicrotasks()
+  })
+  assert.equal(
+    listed.some((item) => item.sid === 's-unobs' && String(item.path).includes('drt_old')),
+    false,
+    '切到 s-unobs 首帧不得用新 sid 扫描旧 drt_old',
+  )
+  assert.equal(revealCount, 1, '从正被观察的 s-obs 切到 s-unobs 触发 1 次 revealStatusTab')
+
+  // s-unobs 保持未发射/未观察；再切到 s-third 时不得重复沿用 s-obs 的 wasObservingRef
+  await act(async () => {
+    view.rerender(createElement(Harness, { props: { ...baseProps, sessionId: 's-third' }, onFeed: () => {} }))
+    await flushMicrotasks()
+  })
+  assert.equal(revealCount, 1, '从从未观察到的 s-unobs 切到 s-third 不得误触发 revealStatusTab')
+})

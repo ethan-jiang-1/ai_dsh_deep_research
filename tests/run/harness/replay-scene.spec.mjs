@@ -349,3 +349,27 @@ test('research-face：C 渲染金标准是场景级（至少一个角色承载 r
     assert.ok(item.renderExpected.endsWith('.md'), `${item.id} 若声明 C 必须是 md`);
   }
 })
+
+test('EXP-008 loadReplayScene：悬空 workspace 符号链接与 workspace.expected 符号链接必须报错', (t) => {
+  const { dir, manifest, save } = scene(t);
+  const scoutCase = /** @type {any} */ (manifest.cases.find((item) => item.id === 'scout'));
+  assert.ok(scoutCase !== undefined);
+  scoutCase.workspaceFinal = true;
+  save();
+  symlinkSync('/tmp/nonexistent-replay-seed', join(dir, 'scout', 'workspace'));
+  assert.throws(
+    () => loadReplayScene(dir, ROLES),
+    /symlink/i,
+    '悬空 workspace 符号链接不得被 existsSync 静默当作 null 放过',
+  );
+  rmSync(join(dir, 'scout', 'workspace'));
+  const extExpected = mkdtempSync(join(realpathSync(tmpdir()), 'ext-expected-'));
+  t.after(() => rmSync(extExpected, { recursive: true, force: true }));
+  writeFileSync(join(extExpected, '.empty'), '');
+  symlinkSync(extExpected, join(dir, 'scout', 'workspace.expected'));
+  assert.throws(
+    () => loadReplayScene(dir, ROLES),
+    /symlink/i,
+    'workspace.expected 符号链接不得绕过 scenePath 检查',
+  );
+});

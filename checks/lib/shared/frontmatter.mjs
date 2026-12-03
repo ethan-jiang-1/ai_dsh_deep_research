@@ -11,16 +11,23 @@
 //
 // 消费方：checks/lib/analyze/run-dashboard-core.mjs、checks/lib/gates/evidence-audit-core.mjs。
 
+import { stripBom, stripYamlScalarComment } from '../../../packages/deep-research-pack/src/lib/shared/text-fold.ts'
+
+/** 剥除 UTF-8 BOM 后解析 JSON（RFC 8259 §8.1）。 */
+export function parseJsonNoBom(text) {
+  return JSON.parse(stripBom(String(text ?? '')))
+}
+
 /** 拆 frontmatter → `{ fm: Record<string,string> | null, body: string }`。 */
 export function splitFrontmatter(text) {
   // BOM 不是内容：带 BOM 的文件必须与不带同判（BUG-414；RFC 8259 §8.1 同理 allow BOM 忽略）。
-  const source = typeof text === 'string' && text.charCodeAt(0) === 0xfeff ? text.slice(1) : text
+  const source = typeof text === 'string' ? stripBom(text) : text
   const m = /^---\r?\n([\s\S]*?)\r?\n---\r?\n?([\s\S]*)$/.exec(source)
   if (!m) return { fm: null, body: text }
   const fm = {}
   for (const line of m[1].split(/\r?\n/)) {
     const kv = /^([A-Za-z_][\w-]*):\s*(.*)$/.exec(line)
-    if (kv) fm[kv[1]] = kv[2].trim()
+    if (kv) fm[kv[1]] = stripYamlScalarComment(kv[2])
   }
   return { fm, body: m[2] }
 }

@@ -82,9 +82,9 @@ function install() {
     const first = args[0]
     let host = 'localhost'
     if (typeof first === 'object' && first !== null) {
-      if (first.path !== undefined) return realConnect.apply(this, args)
+      if (typeof first.path === 'string' && first.path !== '' && !first.host) return realConnect.apply(this, args)
       host = typeof first.host === 'string' ? first.host : 'localhost'
-    } else if (typeof first === 'number' && typeof args[1] === 'string') {
+    } else if ((typeof first === 'number' || typeof first === 'string') && typeof args[1] === 'string') {
       host = args[1]
     }
     if (!isLoopback(host)) {

@@ -7,7 +7,7 @@
 // 「剩余文件的最大 mtime」，mtime 谓词无法闭环。现在 export-dist 写构建清单（源指纹 + tarball
 // 哈希）；消费方优先对清单，清单缺席才退回 mtime（`mode: 'mtime-only'`，显式记账）。
 import { createHash } from 'node:crypto'
-import { existsSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs'
+import { existsSync, lstatSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs'
 import { join, relative, sep } from 'node:path'
 
 const SKIP = new Set(['node_modules', '.git', '_tmp'])
@@ -52,7 +52,7 @@ export function newestMtimeIn(roots) {
   /** @type {{ mtimeMs: number, path: string } | null} */
   let newest = null
   const visit = (path) => {
-    const stat = statSync(path)
+    const stat = lstatSync(path)
     if (stat.isSymbolicLink()) return
     if (stat.isDirectory()) {
       for (const name of readdirSync(path)) {
@@ -73,7 +73,7 @@ export function newestMtimeIn(roots) {
 export function sourceFiles(roots) {
   const out = []
   const visit = (path) => {
-    const stat = statSync(path)
+    const stat = lstatSync(path)
     if (stat.isSymbolicLink()) return
     if (stat.isDirectory()) {
       for (const name of readdirSync(path)) {

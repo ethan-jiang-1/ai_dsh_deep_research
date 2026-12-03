@@ -208,3 +208,25 @@ test('env 来源：同一工作区复用 saved sessionId；换工作区不复用
     cleanup(second)
   }
 })
+
+test('EXP-027 workspaceProblem：symlink 指向受保护目录（dshHome / home / packRoot）必须拒绝', async () => {
+  const { symlinkSync } = await import('node:fs')
+  const { workspaceProblem } = await import('../../../packages/deep-research-pack/src/startup/settings.ts')
+  const base = temp()
+  const dshHome = join(base, 'dsh-home')
+  const home = join(base, 'user-home')
+  const packRoot = join(base, 'pack-root')
+  mkdirSync(dshHome, { recursive: true })
+  mkdirSync(home, { recursive: true })
+  mkdirSync(packRoot, { recursive: true })
+  const symDsh = join(base, 'sym-dsh')
+  const symPack = join(base, 'sym-pack')
+  symlinkSync(dshHome, symDsh)
+  symlinkSync(packRoot, symPack)
+  try {
+    assert.ok(workspaceProblem(symDsh, { home, dshHome }) !== null, 'symlink 指向 dshHome 须拒绝')
+    assert.ok(workspaceProblem(symPack, { home, dshHome, packRoot }) !== null, 'symlink 指向 packRoot 须拒绝')
+  } finally {
+    cleanup(base)
+  }
+})

@@ -7,7 +7,8 @@
  *   - claim 表结构：decodeClaims（claims-verdicts.ts）
  *   - 终稿版本文法：finalPathOf / bundleDirOf / finalVersionOf / readableVersionOf（final-target.ts）
  */
-import { isAbsolute, dirname, join, posix, relative, resolve } from 'node:path'
+import { lstatSync, readlinkSync, realpathSync } from 'node:fs'
+import { basename, isAbsolute, dirname, join, posix, relative, resolve } from 'node:path'
 import { hasBodyText, isEvidenceCardName } from '../lib/run/artifact-content.ts'
 import { decodeClaims } from '../lib/run/claims-verdicts.ts'
 import { parseEvidenceMeta } from '../lib/run/evidence-matrix.ts'
@@ -25,17 +26,44 @@ export interface GuardDiskIo {
 }
 
 const GAP_ENUM = new Set(['supported', 'needs_search', 'contradicted', 'insufficient'])
-const EVIDENCE_RE = /(?:^|\/)evidence\/([^/]+\.md)$/
-const LEADS_RE = /(?:^|\/)leads\.md$/
-const FINDINGS_RE = /(?:^|\/)findings\.md$/
-const CLAIMS_RE = /(?:^|\/)review\/claims\.json$/
-const TEMPLATE_DIR_RE = /(?:^|\/)content\/templates\//
-const REPO_SCAFFOLD_REL_RE = /^(?:docs|notes|tests|packages)\//
-const DRT_BUNDLE_RE = /(?:^|\/)drt_[\w.-]+\//
+const EVIDENCE_RE = /(?:^|\/)evidence\/([^/]+\.md)$/i
+const LEADS_RE = /(?:^|\/)leads\.md$/i
+const FINDINGS_RE = /(?:^|\/)findings\.md$/i
+const CLAIMS_RE = /(?:^|\/)review\/claims\.json$/i
+const TEMPLATE_DIR_RE = /(?:^|\/)content\/templates\//i
+const REPO_SCAFFOLD_REL_RE = /^(?:docs|notes|tests|packages)\//i
+const DRT_BUNDLE_RE = /(?:^|\/)drt_[\w.-]+\//i
+
+function resolveRealThroughAncestors(absPath: string): string {
+  const segments: string[] = []
+  let cursor = resolve(absPath)
+  while (true) {
+    try {
+      const stat = lstatSync(cursor)
+      let baseReal: string
+      if (stat.isSymbolicLink()) {
+        try {
+          baseReal = realpathSync(cursor)
+        } catch {
+          const parentReal = realpathSync(dirname(cursor))
+          baseReal = resolve(parentReal, readlinkSync(cursor))
+        }
+      } else {
+        baseReal = realpathSync(cursor)
+      }
+      return (segments.length === 0 ? baseReal : join(baseReal, ...segments)).replaceAll('\\', '/')
+    } catch {
+      const parent = dirname(cursor)
+      if (parent === cursor) return absPath.replaceAll('\\', '/')
+      segments.unshift(basename(cursor))
+      cursor = parent
+    }
+  }
+}
 
 /**
- * 词法归一守卫路径：展开 `//`、`/./` 与 `foo/../bar`；
- * 当仍带前导 `..` 时若有 `cwd` 则解析到绝对路径，绝不因包含 `..` 静默返回 null 放行。
+ * 词法归一与真路径解析守卫路径：展开 `//`、`/./`、`foo/../bar` 与穿透 symlink；
+ * 当仍带前导 `..` 或指向受保护目标的符号链接时，解析为真实路径（不因 symlink/.. 静默放行）。
  */
 export function normalizeGuardPath(raw: unknown, cwd?: string): string | null {
   if (typeof raw !== 'string') return null
@@ -43,23 +71,48 @@ export function normalizeGuardPath(raw: unknown, cwd?: string): string | null {
   if (slash === '') return null
   const collapsed = posix.normalize(slash).replace(/^(?:\.\/)+/, '').replace(/\/+$/, '')
   if (collapsed === '' || collapsed === '.') return null
-  if ((collapsed === '..' || collapsed.startsWith('../')) && typeof cwd === 'string' && cwd.trim() !== '') {
-    return posix.normalize(resolve(cwd, slash).replaceAll('\\', '/')).replace(/\/+$/, '')
+  const hasCwd = typeof cwd === 'string' && cwd.trim() !== ''
+  if (hasCwd) {
+    const lexicalAbs = isAbsolute(slash)
+      ? posix.normalize(slash).replace(/\/+$/, '')
+      : posix.normalize(resolve(cwd, slash).replaceAll('\\', '/')).replace(/\/+$/, '')
+    const realAbs = resolveRealThroughAncestors(lexicalAbs)
+    const cwdLexicalAbs = resolve(cwd).replaceAll('\\', '/')
+    const cwdRealAbs = resolveRealThroughAncestors(cwdLexicalAbs)
+    const lexicalRel = relative(cwdLexicalAbs, lexicalAbs).replaceAll('\\', '/')
+    const realRel = relative(cwdRealAbs, realAbs).replaceAll('\\', '/')
+    if (realRel !== lexicalRel && realAbs !== `/private${lexicalAbs}`) {
+      if (realRel !== '' && !realRel.startsWith('..') && !isAbsolute(realRel) && !isAbsolute(slash)) {
+        return realRel
+      }
+      return realAbs
+    }
+    if (collapsed === '..' || collapsed.startsWith('../')) {
+      return lexicalAbs
+    }
+  } else if (isAbsolute(slash)) {
+    const lexicalAbs = posix.normalize(slash).replace(/\/+$/, '')
+    const realAbs = resolveRealThroughAncestors(lexicalAbs)
+    if (realAbs !== lexicalAbs && realAbs !== `/private${lexicalAbs}`) return realAbs
   }
   return collapsed
 }
 
 function isRepoScaffoldPath(norm: string, cwd?: string): boolean {
-  if (TEMPLATE_DIR_RE.test(norm)) return true
-  if (DRT_BUNDLE_RE.test(norm)) return false
   let rel = norm
   if (typeof cwd === 'string' && cwd.trim() !== '' && isAbsolute(norm)) {
-    const cwdNorm = posix.normalize(resolve(cwd).replaceAll('\\', '/')).replace(/\/+$/, '')
-    const computed = relative(cwdNorm, norm).replaceAll('\\', '/')
-    if (computed !== '' && !computed.startsWith('..') && !isAbsolute(computed)) {
-      rel = computed
+    for (const base of [cwd, resolveRealThroughAncestors(cwd)]) {
+      const cwdNorm = posix.normalize(resolve(base).replaceAll('\\', '/')).replace(/\/+$/, '')
+      const computed = relative(cwdNorm, norm).replaceAll('\\', '/')
+      if (computed !== '' && !computed.startsWith('..') && !isAbsolute(computed)) {
+        rel = computed
+        break
+      }
     }
   }
+  if (DRT_BUNDLE_RE.test(rel) && !REPO_SCAFFOLD_REL_RE.test(rel)) return false
+  if (TEMPLATE_DIR_RE.test(rel)) return true
+  if (DRT_BUNDLE_RE.test(rel)) return false
   return REPO_SCAFFOLD_REL_RE.test(rel)
 }
 
@@ -81,7 +134,7 @@ export function isCriticRole(input: {
 export function isCriticRestrictedTarget(pathStr: string, cwd?: string): boolean {
   const norm = normalizeGuardPath(pathStr, cwd)
   if (norm === null || isRepoScaffoldPath(norm, cwd)) return false
-  return /(?:^|\/)(?:final\.md|final\/[^/]+|evidence\/[^/]+)$/.test(norm)
+  return /(?:^|\/)(?:final\.md|final\/[^/]+|evidence\/[^/]+)$/i.test(norm)
 }
 
 const TEAM_LEAD_ONLY_TOOLS = new Set(['spawn_teammate', 'wait_agent'])
@@ -163,10 +216,10 @@ function extractPresentPaths(args: Record<string, unknown> | undefined, cwd?: st
 
 function resolveBundleAbs(cwd: string | undefined, pathStr: string): string | null {
   const abs = isAbsolute(pathStr) ? posix.normalize(pathStr) : resolve(cwd ?? '.', pathStr).replaceAll('\\', '/')
-  const match = /^(.+\/drt_[\w.-]+)(?:\/|$)/.exec(abs)
+  const match = /^(.+\/drt_[\w.-]+)(?:\/|$)/i.exec(abs)
   if (match?.[1] !== undefined) return match[1]
-  if (/\/final(?:\/|$)/.test(abs)) {
-    const idx = abs.lastIndexOf('/final')
+  if (/\/final(?:\/|$)/i.test(abs)) {
+    const idx = abs.toLowerCase().lastIndexOf('/final')
     return idx > 0 ? abs.slice(0, idx) : null
   }
   return dirname(abs)
@@ -250,10 +303,10 @@ export function validatePresentGuard(input: {
   const paths = extractPresentPaths(input.args, input.cwd)
   if (paths.length === 0) return null
 
-  const targets = paths.filter((p) => finalPathOf(p) !== null || /(?:^|\/)(?:drt_[\w.-]+\/|final\.md$|final\/)/.test(p))
+  const targets = paths.filter((p) => finalPathOf(p) !== null || /(?:^|\/)(?:drt_[\w.-]+\/|final\.md$|final\/)/i.test(p))
   if (targets.length === 0) return null
 
-  if (targets.some((p) => /(?:^|\/)final\.md$/.test(p))) {
+  if (targets.some((p) => /(?:^|\/)final\.md$/i.test(p))) {
     return '[guard:present-prereq] 禁止直接 present 工作稿 final.md；请先完成 Critic 审查 PASS 与 HITL2 拍板，将终稿忠实复制为 final/vN.md 与 final/readable-vN.md 后一并 present（读者版第一）。'
   }
 
@@ -270,8 +323,8 @@ export function validatePresentGuard(input: {
       entry = { finalVersions: [], readerVersions: [] }
       byBundle.set(key, entry)
     }
-    const base = basenameOf(p)
-    if (!/(?:^|\/)final\/[^/]+$/.test(p)) continue
+    const base = basenameOf(p).toLowerCase()
+    if (!/(?:^|\/)final\/[^/]+$/i.test(p)) continue
     const fv = finalVersionOf(base)
     if (fv !== null) entry.finalVersions.push(fv)
     const rv = readableVersionOf(base)

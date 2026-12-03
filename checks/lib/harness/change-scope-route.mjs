@@ -26,12 +26,15 @@ const DOC_GATES = [
   'docs-reference-fresh',
   'entry-chain',
   'call-surface',
+  'note-owner',
 ];
 
 const NOTE_GATES = [
   'note-tree',
   'note-format',
   'note-status',
+  'note-owner',
+  'note-seal',
   'note-graduation-rewrite',
   'dev-skill-format',
   'proposed-pointer-live',
@@ -193,6 +196,7 @@ export function routePreCommitScope(stagedFiles, opts = {}) {
     if (hasPackCode) {
       tests.add('tests/cockpit/lib/**/*.spec.mjs');
       tests.add('tests/pack/contract/*.spec.mjs');
+      tests.add('tests/pack/scripts/*.spec.mjs');
       tests.add('tests/pack/startup/*.spec.mjs');
       tests.add('tests/pack/defaults/*.spec.mjs');
       tests.add('tests/pack/fetch-fallback/*.spec.mjs');

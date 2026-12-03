@@ -19,7 +19,7 @@ export function runF() {
 // ── secrets-untracked（tracked 清单零敏感/残留物 + 禁建 .claude/ / CLAUDE.md；gitignore 不作用于已跟踪文件）──
 {
   const gate = 'secrets-untracked';
-  const r = gitOnce(['ls-files']);
+  const r = gitOnce(['-c', 'core.quotepath=false', 'ls-files']);
   if (r.status !== 0) {
     fail(gate, `git ls-files 不可用（${String(r.stderr).slice(0, 120)}）——本门禁依赖仓库态，fail-loud`);
   } else {
@@ -185,7 +185,7 @@ export function runF() {
   const gate = 'staged-change-pairing';
   const env = { ...process.env };
   for (const key of ['GIT_DIR', 'GIT_INDEX_FILE', 'GIT_WORK_TREE', 'GIT_NAMESPACE']) delete env[key];
-  const stagedOut = spawnSync('git', ['diff', '--cached', '--name-status', '-M'], { cwd: ROOT, encoding: 'utf8', env });
+  const stagedOut = spawnSync('git', ['-c', 'core.quotepath=false', 'diff', '--cached', '--name-status', '-M'], { cwd: ROOT, encoding: 'utf8', env });
   if (stagedOut.status !== 0) {
     note(gate, 'git 不可用——无暂存上下文，跳过（非仓库/初始状态）');
   } else {

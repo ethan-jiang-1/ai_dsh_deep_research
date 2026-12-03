@@ -20,8 +20,9 @@ import { join } from 'node:path'
  * @returns {boolean}
  */
 export function shouldProvisionCredentials(text) {
-  if (text === null) return true
-  return !/^refs:/m.test(text)
+  if (typeof text !== 'string') return true
+  const normalized = text.replace(/\r\n?/g, '\n')
+  return !/^refs:[ \t]*(?:\n[ \t]+[^\s#][^\n]*)+/m.test(normalized)
 }
 
 /** 实例名：小写字母开头，字母数字与连字符；同时是 home/state/workspace 的目录名。 */

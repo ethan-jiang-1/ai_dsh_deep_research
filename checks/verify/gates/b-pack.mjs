@@ -166,7 +166,7 @@ export function runB() {
 //    不在首轮 sweep 清单，13 处残留漏网被用户实测抓到）──
 {
   const gate = 'pack-contract-sync';
-  const r = spawnSync('git', ['ls-files', '--', 'packages/deep-research-pack'], { cwd: ROOT, encoding: 'utf8' });
+  const r = spawnSync('git', ['-c', 'core.quotepath=false', 'ls-files', '--', 'packages/deep-research-pack'], { cwd: ROOT, encoding: 'utf8' });
   const files = (r.stdout || '').split('\n').filter((f) => /\.(yml|md)$/.test(f));
   if (files.length === 0) fail(gate, 'packages/deep-research-pack 下无 tracked yml/md（ls-files 空）');
   for (const f of files) {

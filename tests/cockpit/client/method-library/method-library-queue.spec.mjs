@@ -335,3 +335,51 @@ test('BUG-482 MethodLibraryView 按容器宽(<640px)切单列并钳制 ColumnHan
     globalThis.ResizeObserver = origRO
   }
 })
+
+test('EXP-074 useOperationQueue：readLibrary 预检在途期间双击保存不得并发入队或锁死队列', async () => {
+  const rtl = await loadRtl()
+  const t = makeTranslator(zh)
+  let releaseRead
+  let readCalls = 0
+  let sendCalls = 0
+  const utils = rtl.render(createElement(MethodLibraryView, {
+    sessionId: 's-74',
+    t,
+    readLibrary: async () => {
+      readCalls += 1
+      if (readCalls === 1) return { kind: 'ok', text: LIBRARY, path: 'method-library.md' }
+      return await new Promise((resolve) => {
+        releaseRead = () => resolve({ kind: 'ok', text: LIBRARY, path: 'method-library.md' })
+      })
+    },
+    readPreview: async () => ({ kind: 'absent' }),
+    listDir: async () => [],
+    ensureCoach: async () => ({ id: 'coach-74', reference: { ready: Promise.resolve(), release: () => {} } }),
+    watchCoach: async (_id, signal, _onEvent, onReady) => {
+      onReady()
+      await new Promise((resolve) => signal.addEventListener('abort', resolve, { once: true }))
+    },
+    sendCoach: async () => {
+      sendCalls += 1
+      return { ok: true }
+    },
+  }))
+  try {
+    await rtl.waitFor(() => { if (!utils.container.textContent?.includes('Alpha')) throw new Error('wait') })
+    rtl.fireEvent.click([...utils.container.querySelectorAll('button')].find((b) => b.textContent?.includes('Alpha')))
+    await rtl.waitFor(() => { if (buttonWithText(utils.container, t('setDefault')) === undefined) throw new Error('wait btn') })
+    const btn = buttonWithText(utils.container, t('setDefault'))
+    rtl.fireEvent.click(btn)
+    await flushUi(rtl.act)
+    // coach ready + 触发队列后，setDefault 进入 readLibrary 阻塞，此时双击同一操作不得发起第 3 次 readLibrary 或第 2 次 sendCoach
+    await rtl.waitFor(() => { if (readCalls < 2) throw new Error('wait second readLibrary') })
+    rtl.fireEvent.click(btn)
+    await flushUi(rtl.act)
+    assert.equal(readCalls, 2, 'readLibrary 预检在途期间双击不得重入并发 readLibrary')
+    releaseRead()
+    await rtl.waitFor(() => { if (sendCalls < 1) throw new Error('wait sendCoach') })
+    assert.equal(sendCalls, 1, '一次只允许发出 1 条写指令')
+  } finally {
+    rtl.cleanup()
+  }
+})

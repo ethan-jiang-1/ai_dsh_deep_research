@@ -59,3 +59,19 @@ test('readProtocolContract：五态隔离（ok / absent / unreadable / empty / i
   assert.equal(badSchema.state, 'invalid')
   assert.equal(badSchema.value, null)
 })
+
+test('EXP-038 decodeProtocol：对象格式的 deviations 与 method.adjustments 不得被 strArray 静默丢成 []', () => {
+  const res = decodeProtocol({
+    ...VALID_PROTOCOL,
+    method: {
+      ...VALID_PROTOCOL.method,
+      adjustments: [{ field: 'verify', change: '补充逐字复核' }, '字符串调整'],
+    },
+    deviations: [{ kind: 'depth', reason: 'L2 官方源已足够' }],
+  })
+  assert.equal(res.ok, true)
+  if (res.ok) {
+    assert.equal(res.value.method?.adjustments.length, 2, 'method.adjustments 对象项须可读呈现而非丢成 []')
+    assert.equal(res.value.deviations.length, 1, 'deviations 对象项须可读呈现而非丢成 []')
+  }
+})

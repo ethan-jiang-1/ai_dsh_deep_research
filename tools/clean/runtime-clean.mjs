@@ -45,11 +45,12 @@ function parseArgs(argv) {
     else if (arg === '--yes') options.yes = true
     else if (arg === '--older-than') {
       const raw = argv[++i]
-      const days = Number(raw)
+      const days = raw !== undefined && raw.trim() !== '' ? Number(raw) : Number.NaN
       if (raw === undefined || !Number.isFinite(days) || days < 0) fail(`--older-than 需要非负天数，收到 ${raw ?? '<缺失>'}`)
       options.olderThanDays = days
     } else if (arg.startsWith('--older-than=')) {
-      const days = Number(arg.slice('--older-than='.length))
+      const val = arg.slice('--older-than='.length)
+      const days = val.trim() !== '' ? Number(val) : Number.NaN
       if (!Number.isFinite(days) || days < 0) fail(`--older-than 需要非负天数，收到 ${arg}`)
       options.olderThanDays = days
     } else fail(`未知参数 ${arg}（--help 看用法）`)

@@ -79,3 +79,8 @@ test('shouldProvisionCredentials（BUG-510 续）：空壳文件（无 refs 段�
   assert.equal(shouldProvisionCredentials('version: 1\nrecords:\n  client-connection/browser-session:\n'), true, 'DSH 无凭据首 boot 的空壳 = 还需预置')
   assert.equal(shouldProvisionCredentials('version: 1\nrefs:\n  DEEPSEEK_API_KEY: {}\nrecords:\n'), false, '真正带 refs 的凭据不覆盖')
 })
+
+test('EXP-017 shouldProvisionCredentials：refs 为空对象或无子键时仍需预置', () => {
+  assert.equal(shouldProvisionCredentials('version: 1\nrefs: {}\nrecords:\n'), true, 'refs: {} 无实质凭据须预置')
+  assert.equal(shouldProvisionCredentials('version: 1\nrefs:\nrecords:\n'), true, 'refs: 后无缩进键须预置')
+})

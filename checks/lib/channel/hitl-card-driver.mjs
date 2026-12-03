@@ -91,8 +91,8 @@ export function operateOnTargetCard({ targetSessionId, expectedCardKey, action =
       textValue: fields.length === 1 ? String(fields[0].value ?? '') : null,
     }
   }
-  if (groups.length !== 1) return { ready: false, reason: 'radio-group-unavailable' }
   if (action === 'observe') {
+    if (groups.length !== 1) return { ready: false, reason: 'radio-group-unavailable' }
     /** @type {Element | null} */
     let scope = group
     /** @type {HTMLButtonElement[]} */
@@ -124,6 +124,7 @@ export function operateOnTargetCard({ targetSessionId, expectedCardKey, action =
     }
   }
   if (action === 'click-option') {
+    if (groups.length !== 1) return { ready: false, reason: 'radio-group-unavailable' }
     if (Array.isArray(expectedLabels) && (expectedLabels.length !== radios.length
       || expectedLabels.some((label, i) => label !== labels[i]))) {
       return { ready: false, reason: 'question-options-changed' }

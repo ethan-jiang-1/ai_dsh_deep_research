@@ -76,8 +76,9 @@ export function evaluateStagedWriteBoundary(input) {
       reasons.push(`禁止提交凭据/私钥或 .env 敏感文件：${rel}（开发凭据仅放 runtime/harness-home/.credentials.yaml）`)
     }
 
-    if (!allowArchived && ARCHIVED_NOTE_RE.test(rel)) {
+    if (!allowArchived && (ARCHIVED_NOTE_RE.test(rel) || (item.oldPath && ARCHIVED_NOTE_RE.test(item.oldPath)))) {
       const validArchiveMove = (item.status === 'R' || item.status === 'A')
+        && ARCHIVED_NOTE_RE.test(rel)
         && (!item.oldPath || /^(?:notes\/implemented|notes\/proposed)\//.test(item.oldPath))
       if (item.status === 'M' || item.status === 'D' || !validArchiveMove) {
         reasons.push(`notes/archived/ 为冻结历史记忆，禁止修改或删除已有归档 Note：${rel}（修订结论请新开 implemented Note；确需纠偏加 ALLOW_ARCHIVED_EDIT=1）`)

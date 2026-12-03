@@ -96,3 +96,29 @@ test('释放不存在的锁 = 幂等成功（不是「未跑」）', () => {
     assert.equal(releaseRunLock(join(root, 'missing.lock')), true)
   } finally { rmSync(root, { recursive: true, force: true }) }
 })
+
+test('EXP-055 acquireRunLock：遇到同名普通文件或缺失 onBusy 回调不崩溃（fail-closed）', () => {
+  const root = makeRoot()
+  const lock = join(root, 'file.lock')
+  try {
+    writeFileSync(lock, 'not-a-dir')
+    assert.equal(acquireRunLock({ lockDir: lock }), true, '同名失效文件应被安全接管且缺少 onBusy 不抛 TypeError')
+    assert.equal(ownerFile(lock).pid, process.pid)
+    assert.equal(existsSync(`${lock}.takeover`), false, '接管完成后 .takeover 互斥锁目录必须释放')
+  } finally { rmSync(root, { recursive: true, force: true }) }
+})
+
+test('EXP-055 acquireRunLock：存活 .takeover 互斥锁阻断二次陈旧接管并保留新属主（零 TOCTOU 删锁）', () => {
+  const root = makeRoot()
+  const lock = join(root, 'race.lock')
+  const takeover = `${lock}.takeover`
+  try {
+    mkdirSync(lock)
+    mkdirSync(takeover)
+    writeFileSync(join(takeover, 'owner.json'), JSON.stringify({ pid: process.ppid, at: new Date().toISOString() }))
+    const busy = []
+    assert.equal(acquireRunLock({ lockDir: lock, onBusy: (pid) => busy.push(pid) }), false, '另一进程持有 .takeover 时禁止删 lockDir 重命名')
+    assert.equal(existsSync(lock), true)
+    assert.equal(busy.length, 1)
+  } finally { rmSync(root, { recursive: true, force: true }) }
+})

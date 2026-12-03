@@ -111,3 +111,48 @@ test('foldEvidenceMatrix：正常统计覆盖矩阵/质量/信源分布；unread
   assert.equal(partial.state, 'partial')
   assert.equal(partial.invalidCards, 1)
 })
+
+test('EXP-032/033 evidence-matrix：支持 */+ 列表/大写 Lenses/HTML 注释遮罩，引号内 # 不截断 URL，缺 frontmatter 卡不计 validCards', () => {
+  const topics = parseTopicsLenses([
+    '## T1: Demo',
+    '* scope_role: primary',
+    '+ **Lenses**: [arch, policy]',
+    '<!--',
+    '- lenses: [ignored_in_comment]',
+    '-->',
+  ].join('\n'))
+  assert.equal(topics[0]?.scopeRole, 'primary')
+  assert.deepEqual(topics[0]?.lenses, ['arch', 'policy'])
+
+  const quotedUrlCard = [
+    '---',
+    'source_url: "https://example.org/doc #section"  # yaml comment',
+    'retrieved_at: 2026-12-01',
+    'quality: A',
+    'found_by: scout',
+    'supports: T1',
+    'lens: arch',
+    'source_tier: primary',
+    'publisher: example.org',
+    '---',
+    '',
+    '# Title',
+    '',
+    'Body text.',
+  ].join('\n')
+  const meta = parseEvidenceMeta('e1.md', quotedUrlCard)
+  assert.equal(meta?.sourceUrl, 'https://example.org/doc #section')
+
+  const matrix = foldEvidenceMatrix({
+    topicsState: 'ok',
+    topicsText: SAMPLE_TOPICS,
+    evidenceState: 'ok',
+    cards: [
+      { name: 'bad-no-fm.md', state: 'ok', text: '# Just title\n' },
+      { name: 'bad-unknown-fm.md', state: 'ok', text: '---\nfoo: bar\n---\nBody.\n' },
+      { name: 'good.md', state: 'ok', text: quotedUrlCard },
+    ],
+  })
+  assert.equal(matrix.validCards, 1, '无 frontmatter / 无合法键的损坏卡不得计入 validCards')
+  assert.equal(matrix.invalidCards, 2, '损坏卡必须计入 invalidCards')
+})

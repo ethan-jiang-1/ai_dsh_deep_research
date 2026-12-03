@@ -16,7 +16,7 @@ import { join } from 'node:path';
  * 实证）——questions 参数（ask-drive.parseAskQuestions 产出，含 header/prompt）按 id join、
  * 位序回退解析标签；标签链 = header > id > prompt >「（题面缺席）」诚实标记（空串 = 静默，
  * 与「显性化而不是静默」纪律相悖）。
- * @param {Array<{id?: string, prompt?: string, selected?: string[]}>} batch
+ * @param {Array<{id?: string, prompt?: string, selected?: string[], custom?: string}>} batch
  * @param {Array<{id?: string, header?: string, prompt?: string}>} [questions]
  * @returns {Array<{step: number, prompt: string, selected: string}>} 批缺席 → 空数组（不猜）。
  */
@@ -24,12 +24,18 @@ export function batchToAnswered(batch, questions = []) {
   if (!Array.isArray(batch)) return [];
   const qs = Array.isArray(questions) ? questions : [];
   return batch.map((b, i) => {
-    const q = (b?.id ? qs.find((x) => x && x.id === b.id) : undefined) ?? qs[i];
-    const label = (q && q.header) || (b?.id ? String(b.id) : '') || (q && q.prompt) || (b?.prompt ? String(b.prompt) : '') || '（题面缺席）';
+    const cleanId = typeof b?.id === 'string' ? b.id.trim() : '';
+    const q = (cleanId !== '' ? qs.find((x) => x && x.id === cleanId) : undefined) ?? qs[i];
+    const label = (q && q.header) || cleanId || (q && q.prompt) || (b?.prompt ? String(b.prompt) : '') || '（题面缺席）';
+    const rawSelected = Array.isArray(b?.selected)
+      ? b.selected.map(String).filter((s) => s !== '')
+      : (b?.selected !== undefined && b?.selected !== null && String(b.selected) !== '' ? [String(b.selected)] : []);
+    const customText = typeof b?.custom === 'string' ? b.custom.trim() : '';
+    const selected = rawSelected.length > 0 ? rawSelected.join(' / ') : customText;
     return {
       step: i + 1,
       prompt: String(label),
-      selected: String(Array.isArray(b?.selected) ? (b.selected[0] ?? '') : (b?.selected ?? '')),
+      selected,
     };
   });
 }

@@ -257,3 +257,24 @@ test('BUG-423：缺 deps 列 / 缺 parent 列 → RED（缺列不得等价于「
   ))
   try { assert.match(planGate(noParent).detail, /缺 parent 列/) } finally { rmSync(noParent, { recursive: true, force: true }) }
 })
+
+test('EXP-046 planGate：注释/围栏里的 ## 剩余工作 假标题不得触发误红，且多列数据行必须报红', () => {
+  const withCommentedSec = [
+    '# Plan', '', '> 图版本：v1', '',
+    '<!--', '## 剩余工作', 'stale comment', '-->', '',
+    '## 节点表', '',
+    '| id | parent | lifecycle | kind | question | owner_role | deps | output | acceptance | budget | depth | task_id |',
+    '|---|---|---|---|---|---|---|---|---|---|---|---|',
+    row('W1.1', '—'), '',
+    '## 剩余工作', '', '| node | state |', '|---|---|', '| W1.1 | 待派发 |', '',
+  ].join('\n')
+  const d1 = dirOf(withCommentedSec)
+  try {
+    assert.equal(planGate(d1).status, 'PASS', 'HTML 注释里的假 ## 剩余工作 节不得阻断后方真实 ## 剩余工作')
+  } finally { rmSync(d1, { recursive: true, force: true }) }
+
+  const withExtraCell = dirOf(plan([row('W1.1', '—')]).replace('| W1.1 | 待派发 |', '| W1.1 | 待派发 | extra |'))
+  try {
+    assert.equal(planGate(withExtraCell).status, 'RED', '剩余工作数据行多出第 3 列不得静默忽略')
+  } finally { rmSync(withExtraCell, { recursive: true, force: true }) }
+})

@@ -19,11 +19,11 @@ export const MUST_ANSWER_MAX = 5
 
 const scalarOf = (value) => String(value ?? '').trim().replace(/^['"]|['"]$/g, '')
 
-/** `[a, b]` / `a, b` / `无` / `[]` → 字符串数组（`无` 与空列表都归一为空数组）。 */
+/** `[a, b]` / `a, b` / `无` / `[]` → 字符串数组（`无` 与空列表都归一为空数组；剥反引号与加粗与 splitListItems 同口径）。 */
 export function listOf(raw) {
   const value = scalarOf(raw)
   if (value === '' || value === '无' || value === '[]') return []
-  return value.replace(/^\[|\]$/g, '').split(/[,，、]/).map((x) => scalarOf(x)).filter(Boolean)
+  return splitListItems(value.replace(/^\[|\]$/g, '')).map((x) => scalarOf(x)).filter(Boolean)
 }
 
 const isTopField = (line) => /^\s*-\s*[A-Za-z_\u4e00-\u9fff]+\s*[:：]/.test(line)
@@ -127,6 +127,8 @@ export function parseTopicsReport(text) {
     // 防空语料：没声明 ≠ 无需覆盖（BUG-421）。
     if (topic.role === '') {
       issues.push(`${id} 缺 scope_role（合法 = ${SCOPE_ROLES.join('/')}；缺省不得当成「无需覆盖」）`)
+    } else if (!SCOPE_ROLES.includes(topic.role)) {
+      issues.push(`${id} 的 scope_role「${topic.role}」不在闭集（合法 = ${SCOPE_ROLES.join('/')}）`)
     }
     for (const lens of topic.lenses) {
       if (!LENS_IDS.includes(lens)) issues.push(`${id} 的 lenses「${lens}」不是真实 lens id（${LENS_IDS.join('/')}）`)
@@ -147,6 +149,7 @@ export function parseTopicsReport(text) {
     }
     color.set(id, 2)
   }
+  for (const rawLine of lensUnparsable) issues.push(`topics.md 无法解析 lenses 行：${rawLine}`)
   for (const id of ids) if (!color.has(id)) visit(id, [id])
   return { topics, duplicates, issues, lensUnparsable }
 }

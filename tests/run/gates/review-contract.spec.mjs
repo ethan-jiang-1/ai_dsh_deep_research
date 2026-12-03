@@ -228,3 +228,35 @@ test('BUG-487：跨 topic 对账卡表下注脚显式说明「跨行/不落格�
     assert.ok(coverageIssues(dir).some((i) => i.includes('声明 1 卡') && i.includes('实际 2 卡')), '静默漏掉跨行卡无脚注必须仍判 RED')
   } finally { rmSync(dir, { recursive: true, force: true }) }
 })
+
+test('EXP-041/045/073 coverageIssues：漏必需 lens 列必红，HTML 注释/围栏/转义管道/装饰列头正确解析，且接受内联 gap：<reason>', () => {
+  const dir = fixture()
+  try {
+    // EXP-041: topics 声明 [official, academic]，覆盖表只画 official（漏 academic 列）→ 必红
+    writeFileSync(join(dir, 'review.md'), [
+      '# Review', '',
+      '## 覆盖表（topic × lens）', '',
+      '| topic | official |',
+      '|---|---|',
+      '| T1 | 1 卡（A1/B0） evidence/ev-a.md |',
+    ].join('\n'))
+    assert.ok(coverageIssues(dir).some((i) => i.includes('academic')), '漏画必需 lens 列必须判 RED')
+
+    // EXP-045 + EXP-073: 注释/围栏里的假覆盖表不得干扰，真表支持装饰列头 `**official**`、`\|` 与内联 `gap：缺乏公开数据`
+    writeFileSync(join(dir, 'review.md'), [
+      '# Review', '',
+      '## 覆盖表（topic × lens）', '',
+      '<!-- | topic | official |\n|---|---|\n| T1 | bad | -->',
+      '```md',
+      '| topic | official |',
+      '|---|---|',
+      '| T1 | 0 卡 |',
+      '```',
+      '',
+      '| topic | `official` | **academic** |',
+      '|---|---|---|',
+      '| T1 | 1 卡（A1/B0） evidence/ev-a.md \\| 主卡 | gap：缺乏学术一手样本 |',
+    ].join('\n'))
+    assert.deepEqual(coverageIssues(dir), [], '修饰列头/注释围栏跳过/\\| 与内联 gap：reason 均应合法通过')
+  } finally { rmSync(dir, { recursive: true, force: true }) }
+})

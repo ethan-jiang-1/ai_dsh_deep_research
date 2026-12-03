@@ -44,9 +44,15 @@ function toolDefs() {
 }
 
 /** 假会话投影状态：claim 与 args 精确匹配才放行（与真实 hasMethodLibraryClaim 同形）。 */
+/** @type {{ methodEditor: boolean, activeTurn: number, pending: null, claims: any[] }} */
 let state = { methodEditor: true, activeTurn: 1, pending: null, claims: [] }
-function claimFor({ operationId, action, name, callId }) {
-  state = { methodEditor: true, activeTurn: 1, pending: null, claims: [{ operationId, action, name, requestId: 'r1', turn: 1, callId }] }
+function claimFor({ operationId, action, name, payloadHash = undefined, callId }) {
+  state = {
+    methodEditor: true,
+    activeTurn: 1,
+    pending: null,
+    claims: [{ operationId, action, name, ...(payloadHash === undefined ? {} : { payloadHash }), requestId: 'r1', turn: 1, callId }],
+  }
 }
 
 function fakeExec(cwd, callId) {
@@ -138,6 +144,34 @@ test('原生运行留痕：method-library 工具成功记 info、拒写记 warn'
     assert.equal(logs.length, 1)
     assert.equal(logs[0].level, 'warn')
     assert.match(logs[0].m, /^\[deep-research:method-library\] event=tool_error tool=method_library_set_default op=op-log-2 reason=/)
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test('EXP-025 method_library_upsert：字段含连续空格时写盘与回读核对一致，不先改盘再报错', async () => {
+  const { createHash } = await import('node:crypto')
+  const dir = mkdtempSync(join(tmpdir(), 'ml-upsert-'))
+  try {
+    writeFileSync(join(dir, 'method-library.md'), LIBRARY, 'utf8')
+    const defs = toolDefs()
+    const upsert = defs.get('method_library_upsert')
+    assert.ok(upsert !== undefined)
+    const entryText = [
+      '## 空格方法（2026-12-01，用户）',
+      '- 找来源: 官方  文档与公告',
+      '- 怎么核实: 双源   交叉',
+      '- 报告怎么写: 对比表',
+      '- 不承诺: 不外推',
+    ].join('\n')
+    const operationHash = createHash('sha256').update(entryText, 'utf8').digest('hex')
+    claimFor({ operationId: 'op-sp-1', action: 'save', name: '空格方法', payloadHash: operationHash, callId: 'call-sp-1' })
+    const res = await upsert.execute(
+      { entry: entryText, operationId: 'op-sp-1', operationHash, defaultAction: 'preserve' },
+      fakeExec(dir, 'call-sp-1'),
+    )
+    assert.equal(res.action, 'created')
+    assert.equal(res.name, '空格方法')
   } finally {
     rmSync(dir, { recursive: true, force: true })
   }

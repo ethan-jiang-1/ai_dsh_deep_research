@@ -941,3 +941,22 @@ test('BUG-489：中文 full_report 自定义英文 slug 在剩余中文 H2 数�
   const missingBuiltin = checkFinalSections(protocol, fullCnFinal.replace('## 1. 判决（首屏）', '## 1. 引言'))
   assert.ok(missingBuiltin.some((f) => f.level === 'red' && f.code === 'final-sections' && f.message.includes('decision')), '内置标准键缺失必须 RED')
 })
+
+test('EXP-049 protocol-audit BOM：UTF-8 BOM 开头的 protocol.json 与 claims.json 正常解析不失败', async () => {
+  const { mkdtempSync, mkdirSync, rmSync, writeFileSync } = await import('node:fs')
+  const { tmpdir } = await import('node:os')
+  const { readProtocol } = await import('../../../checks/run-gates/protocol-audit.mjs')
+  const { parseJsonNoBom } = await import('../../../checks/lib/shared/frontmatter.mjs')
+  const dir = mkdtempSync(join(tmpdir(), 'proto-bom-'))
+  try {
+    mkdirSync(join(dir, 'review'), { recursive: true })
+    writeFileSync(join(dir, 'protocol.json'), `\uFEFF${JSON.stringify(baseProtocol())}`)
+    const parsed = readProtocol(dir)
+    assert.equal(parsed.error, undefined)
+    assert.equal(parsed.protocol?.version, 1)
+    const claimsBom = parseJsonNoBom(`\uFEFF{"version":2,"finalRef":1,"claims":[{"id":"C1","text":"x","critical":true,"evidence":["evidence/e1.md"]}]}`)
+    assert.equal(claimsBom.claims.length, 1)
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})

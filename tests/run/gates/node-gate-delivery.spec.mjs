@@ -6,6 +6,7 @@ import { basename, dirname, join } from 'node:path'
 import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { gateBundle } from '../../../checks/lib/gates/node-gate-core.mjs'
+import { deliveryGate } from '../../../checks/lib/gates/node-gate-delivery-gate.mjs'
 import { decisionsLines } from '../../../checks/lib/shared/node-gate-contracts.mjs'
 import { hitl2RowGate } from '../../../checks/lib/shared/node-gate-session-gates.mjs'
 import { bundle, sessions, newContractSession, PRE_CONTRACT_DATES, structuredAudit, withCompleteBundle } from './node-gate-helpers.mjs'
@@ -346,5 +347,37 @@ test('门③ 不把 final/readable.md 当版本记账（读者版工作件不触
     assert.equal(r.gate.status, 'N/A', '只有 readable.md 时门③无对象，不得把读者版当版本记账')
   } finally {
     if (dirname(tempRoot) === tempBase && basename(tempRoot).startsWith('node-gate-reader-only-')) rmSync(tempRoot, { recursive: true, force: true })
+  }
+})
+
+test('EXP-040 deliveryGate：review.md 写「无未决项」或 readiness.json 损坏时不得豁免审查未过交付', () => {
+  const tempBase = realpathSync(tmpdir())
+  const tempRoot = mkdtempSync(join(tempBase, 'node-gate-esc-'))
+  try {
+    const b = join(tempRoot, 'drt_esc')
+    mkdirSync(join(b, 'final'), { recursive: true })
+    mkdirSync(join(b, 'review'), { recursive: true })
+    writeFileSync(join(b, 'run.md'), '# Run\n- schema: 2\n- created: 2026-12-01\n- phase: delivery\n- delivered: v1\n')
+    writeFileSync(join(b, 'question.md'), '# Q\n- 研究类型: comparison\n\n## Decisions\n- HITL2：用户拍板交付\n')
+    writeFileSync(join(b, 'audit.md'), '# Audit\n\nCRITICAL: 0\n')
+    writeFileSync(join(b, 'final.md'), '# Final\n')
+    writeFileSync(join(b, 'final', 'v1.md'), '# v1\n')
+    writeFileSync(join(b, 'final', 'readable-v1.md'), '# r1\n')
+    writeFileSync(join(b, 'review.md'), '# Review\n- 无未决项（仅版本建议）\n## readiness: FAIL\n')
+    writeFileSync(join(b, 'review', 'readiness.json'), JSON.stringify({
+      version: 2, round: 1, readiness: 'FAIL', conditional: false,
+      counts: { critical: 1, major: 0, minor: 0, unverified: 0, rechecked_urls: 0 },
+    }))
+    const g1 = deliveryGate(b, undefined, { requireReview: true })
+    assert.equal(g1.status, 'RED')
+    assert.match(g1.detail, /越过审查前置/, '「无未决项」不得触发 A1 升级路径豁免')
+
+    writeFileSync(join(b, 'review.md'), '# Review\n- 未决项 1 条按上限升级到本次审阅，由用户裁决。\n## readiness: FAIL\n')
+    writeFileSync(join(b, 'review', 'readiness.json'), '{broken json')
+    const g2 = deliveryGate(b, undefined, { requireReview: true })
+    assert.equal(g2.status, 'RED')
+    assert.match(g2.detail, /越过审查前置/, 'readiness.json 损坏时即使出现升级字样也不得放行 A1')
+  } finally {
+    if (dirname(tempRoot) === tempBase && basename(tempRoot).startsWith('node-gate-esc-')) rmSync(tempRoot, { recursive: true, force: true })
   }
 })

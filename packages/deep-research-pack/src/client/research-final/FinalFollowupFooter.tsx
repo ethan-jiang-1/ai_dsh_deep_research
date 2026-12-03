@@ -22,10 +22,10 @@ export function FinalFollowupFooter(props: {
         <section className={css.prioritiesBox} data-testid="final-next-priorities">
           <div className={css.prioritiesTitle}>{t('finalNextPrioritiesTitle')}</div>
           <div className={css.prioritiesList}>
-            {priorities.map((item) => {
+            {priorities.map((item, idx) => {
               const draft = t('finalNextPriorityPrefill', { item })
               return (
-                <div key={item} className={css.priorityRow}>
+                <div key={`${item}:${idx}`} className={css.priorityRow}>
                   <span className={css.priorityItemText}>{item}</span>
                   {canPrefill && (
                     <Button variant="ghost" size="sm" onClick={() => { onPrefill(draft) }}>

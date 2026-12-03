@@ -7,8 +7,9 @@
  *
  * 语义（issue 核心）：只列**已设置**字段；未列出的维度 = 自动 = Lead 自主判断，不是系统默认。
  */
-import { existsSync, readFileSync, statSync } from 'node:fs'
+import { existsSync, lstatSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { safeWorkspaceFilePath } from '../method-library-io.ts'
 import {
   DEFAULTS_FILE,
   findDefaultMethod,
@@ -109,8 +110,8 @@ let cache: CachedSection | undefined
 
 function stampOf(path: string): string {
   try {
-    const info = statSync(path)
-    return `${info.mtimeMs}:${info.size}`
+    const info = lstatSync(path)
+    return `${info.mtimeMs}:${info.size}:${info.isSymbolicLink() ? 1 : 0}`
   } catch {
     return 'missing'
   }
@@ -120,7 +121,7 @@ function stampOf(path: string): string {
  * 读 workspace 的两个文件并算出 prompt 段；文件缺席是合法空态。按 mtime/size 缓存，
  * 避免每步 assembly 重复读盘。
  * @param cwd - 会话工作区绝对路径。
- * @returns 段文本 + 问题；文件损坏时 text 为空（不让坏值进 prompt）。
+ * @returns 段文本 + 问题；文件损坏或为不安全链接时 text 为空（不让坏值/越界文件进 prompt）。
  */
 export function defaultsSectionFor(cwd: string): DefaultsSection {
   const file = join(cwd, DEFAULTS_FILE)
@@ -130,12 +131,20 @@ export function defaultsSectionFor(cwd: string): DefaultsSection {
   if (cache !== undefined && cache.cwd === cwd && cache.fileStamp === fileStamp && cache.libraryStamp === libraryStamp) return cache.section
 
   let section: DefaultsSection
+  let safeFilePath: string
+  try {
+    safeFilePath = safeWorkspaceFilePath(cwd, DEFAULTS_FILE, { createDir: false })
+  } catch (error) {
+    section = { text: '', problems: [], readError: `unsafe ${file}: ${(error as Error).message}` }
+    cache = { cwd, fileStamp, libraryStamp, section }
+    return section
+  }
   let fileText: string | null = null
-  if (existsSync(file)) {
+  if (existsSync(safeFilePath)) {
     try {
-      fileText = readFileSync(file, 'utf8')
+      fileText = readFileSync(safeFilePath, 'utf8')
     } catch (error) {
-      section = { text: '', problems: [], readError: `read ${file}: ${(error as Error).message}` }
+      section = { text: '', problems: [], readError: `read ${safeFilePath}: ${(error as Error).message}` }
       cache = { cwd, fileStamp, libraryStamp, section }
       return section
     }
@@ -147,7 +156,8 @@ export function defaultsSectionFor(cwd: string): DefaultsSection {
   } else {
     let libraryText: string | null = null
     try {
-      libraryText = existsSync(library) ? readFileSync(library, 'utf8') : null
+      const safeLibraryPath = safeWorkspaceFilePath(cwd, LIBRARY_FILE, { createDir: false })
+      libraryText = existsSync(safeLibraryPath) ? readFileSync(safeLibraryPath, 'utf8') : null
     } catch {
       libraryText = null
     }

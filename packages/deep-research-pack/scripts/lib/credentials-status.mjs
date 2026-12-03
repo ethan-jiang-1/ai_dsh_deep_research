@@ -12,12 +12,26 @@ import { join } from 'node:path'
 /** DSH 存储凭据文件名（唯一字面量；调用方不要各写一份）。 */
 export const CREDENTIALS_FILENAME = '.credentials.yaml'
 
+function stripInlineHash(raw) {
+  let quote = null
+  for (let i = 0; i < raw.length; i += 1) {
+    const ch = raw[i]
+    if (quote !== null) {
+      if (ch === quote && raw[i - 1] !== '\\') quote = null
+      continue
+    }
+    if (ch === '"' || ch === "'") { quote = ch; continue }
+    if (ch === '#' && (i === 0 || /\s/.test(raw[i - 1]))) return raw.slice(0, i).trim()
+  }
+  return raw.trim()
+}
+
 /** 从 YAML 文本里找 key 的非空值；只认行首 key（注释行不匹配）。 */
 function yamlValue(text, key) {
   for (const line of text.split(/\r?\n/)) {
     const match = new RegExp(`^\\s*${key}\\s*:\\s*(.*)$`).exec(line)
     if (match === null) continue
-    const value = match[1].trim().replace(/^(['"])(.*)\1$/, '$2')
+    const value = stripInlineHash(match[1]).replace(/^(['"])(.*)\1$/, '$2')
     if (value !== '' && value !== '~' && value !== 'null') return value
   }
   return null
@@ -29,7 +43,7 @@ function envValue(text, key) {
     if (/^\s*#/.test(line)) continue
     const match = new RegExp(`^\\s*(?:export\\s+)?${key}\\s*=\\s*(.*)$`).exec(line)
     if (match === null) continue
-    const value = match[1].trim().replace(/^(['"])(.*)\1$/, '$2')
+    const value = stripInlineHash(match[1]).replace(/^(['"])(.*)\1$/, '$2')
     if (value !== '') return value
   }
   return null

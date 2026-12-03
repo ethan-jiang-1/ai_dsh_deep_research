@@ -63,7 +63,17 @@ export function writeMarketIndex(options = {}) {
 
 const invokedDirectly = isMain(import.meta.url)
 if (invokedDirectly) {
-  const check = process.argv.includes('--check')
+  const argv = process.argv.slice(2)
+  if (argv.includes('--help') || argv.includes('-h')) {
+    console.log('用法：node tools/release/market.mjs [--check]')
+    process.exit(0)
+  }
+  const unknown = argv.filter((arg) => arg !== '--check')
+  if (unknown.length > 0) {
+    console.error(`market-index: 未知参数 ${unknown.join(' ')}（用法：node tools/release/market.mjs [--check]）`)
+    process.exit(2)
+  }
+  const check = argv.includes('--check')
   try {
     const result = writeMarketIndex({ check })
     console.log(`${check ? 'ok  ' : 'ok  '}market-index — ${check ? '校验' : '写入'} ${result.path}`)

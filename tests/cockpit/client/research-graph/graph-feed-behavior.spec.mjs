@@ -292,3 +292,41 @@ test('BUG-478：快照读通道抛异常转 unreadable 不锁死 loading；切�
   }
   assert.equal(callsBySession.get('lead-b'), 4, '切到新会话后 followAttempt 必须清零，仍享有 1+3 次重试')
 })
+
+test('EXP-030 useGraphFeed：切到新 leadSessionId 首帧不得拿新 sid 扫旧会话 slug', async () => {
+  const opened = []
+  const run = makeMaliciousRunSource({ tree: { drt_alpha: { 'plan.md': VALID_PLAN } } })
+  const ctrlFollow = (sid, signal) => ({
+    async *[Symbol.asyncIterator]() {
+      if (sid === 'lead-1') yield { kind: 'history', events: [toolCall({ name: 'write_file', arguments: { path: 'drt_alpha/plan.md' } })] }
+      else yield { kind: 'history', events: [] }
+      await new Promise((resolve) => signal.addEventListener('abort', resolve, { once: true }))
+    },
+  })
+  const baseProps = {
+    sessionId: 'lead-1',
+    t: (k) => k,
+    useSession: () => undefined,
+    useSessions: () => undefined,
+    useSessionStatus: () => undefined,
+    follow: ctrlFollow,
+    runSource: (sid) => ({
+      ...run.source,
+      list: async (path, opts) => { opened.push({ sid, path }); return run.source.list(path, opts) },
+    }),
+    visible: true,
+  }
+  const view = render(createElement(Harness, { props: baseProps, leadSessionId: 'lead-1', onFeed: () => {} }))
+  await act(async () => { await flushMicrotasks(15) })
+  opened.length = 0
+
+  await act(async () => {
+    view.rerender(createElement(Harness, { props: { ...baseProps, sessionId: 'lead-2' }, leadSessionId: 'lead-2', onFeed: () => {} }))
+    await flushMicrotasks(10)
+  })
+  assert.equal(
+    opened.some((item) => item.sid === 'lead-2' && String(item.path).includes('drt_alpha')),
+    false,
+    '切到 lead-2 首帧不得携带 lead-1 的 drt_alpha 去调 openRun(lead-2, drt_alpha)',
+  )
+})

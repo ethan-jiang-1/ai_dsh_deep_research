@@ -448,3 +448,12 @@ test('BUG-485：child 带围栏/缩进/\u200b 且 raw 为等价未篡改 JSON �
   const resTampered = auditClaimVerdicts(fixture({ raw: tampered, verdicts: [withBatch({ ...ITEM, reason: '原文一致（手改）' })], assistantTexts: [childFenced] }))
   assert.ok(codes(resTampered).includes('not-verbatim'), '篡改任意字段值仍必须报 not-verbatim')
 })
+
+test('EXP-043/047 verdict-audit：U+2060 WORD JOINER 不误报 not-verbatim，且空 final/v1.md 判 claim-not-in-final 红', () => {
+  const withWordJoiner = rawOf([{ ...ITEM, quote: '0.28\u2060 美元' }])
+  const resJoiner = auditClaimVerdicts(fixture({ raw: rawOf([ITEM]), assistantTexts: [withWordJoiner] }))
+  assert.ok(!codes(resJoiner).includes('not-verbatim'), `U+2060 格式字符不得触发 not-verbatim: ${JSON.stringify(resJoiner.problems)}`)
+
+  const resEmptyFinal = auditClaimVerdicts(fixture({ finalText: '' }))
+  assert.ok(codes(resEmptyFinal).includes('claim-not-in-final'), 'final/v1.md 为空串时必须报 claim-not-in-final 红，不得只给 final-missing 警告')
+})

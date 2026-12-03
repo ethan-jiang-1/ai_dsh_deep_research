@@ -6,7 +6,7 @@
 //   ① 读不到 ≠ 没有（BUG-045）：journal 绑定失败落 `followError` 并对可恢复错误做有界重试，
 //      绝不落回"未绑定"空态；
 //   ② 缺文件是合法形态：plan.md 缺席 → `planState='missing'`，旧图快照缺席 → 如实 missing。
-import { useCallback, useEffect, useReducer, useRef } from 'react'
+import { useCallback, useEffect, useReducer, useRef, useState } from 'react'
 import type { Dispatch, SetStateAction } from 'react'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import type { PlanIndex } from '../../lib/plan/plan-index.ts'
@@ -58,6 +58,8 @@ export function useGraphFeed(props: ResearchGraphTabProps, leadSessionId: Sessio
   } = state
   const viewRef = useRef<RunView | null>(null)
   const activeLeadRef = useRef<SessionId>(leadSessionId)
+  const [slugOwner, setSlugOwner] = useState<SessionId>(leadSessionId)
+  const activeBoundSlug = slugOwner === leadSessionId ? boundSlug : null
   const followAttemptRef = useRef(followAttempt)
   followAttemptRef.current = followAttempt
   const skipFollowOnceRef = useRef(false)
@@ -73,6 +75,7 @@ export function useGraphFeed(props: ResearchGraphTabProps, leadSessionId: Sessio
     if (activeLeadRef.current === leadSessionId) return
     activeLeadRef.current = leadSessionId
     viewRef.current = null
+    setSlugOwner(leadSessionId)
     if (followAttemptRef.current > 0) skipFollowOnceRef.current = true
     dispatch({ kind: 'reset-session' })
   }, [leadSessionId])
@@ -122,7 +125,7 @@ export function useGraphFeed(props: ResearchGraphTabProps, leadSessionId: Sessio
     const controller = new AbortController()
     let stopped = false
     let timer: ReturnType<typeof setInterval> | undefined
-    if (boundSlug === null) {
+    if (activeBoundSlug === null) {
       viewRef.current = null
       dispatch({ kind: 'plan-unbound' })
       return () => { stopped = true; controller.abort() }
@@ -130,7 +133,7 @@ export function useGraphFeed(props: ResearchGraphTabProps, leadSessionId: Sessio
     dispatch({ kind: 'plan-loading' })
     const load = async (): Promise<void> => {
       try {
-        const opened = await openRun(runSource(leadSessionId), `drt_${boundSlug}`, { signal: controller.signal })
+        const opened = await openRun(runSource(leadSessionId), `drt_${activeBoundSlug}`, { signal: controller.signal })
         if (stopped) return
         if (!opened.ok) {
           viewRef.current = null
@@ -193,7 +196,7 @@ export function useGraphFeed(props: ResearchGraphTabProps, leadSessionId: Sessio
     void load()
     timer = setInterval(() => { void load() }, PLAN_REFRESH_MS)
     return () => { stopped = true; controller.abort(); if (timer !== undefined) clearInterval(timer) }
-  }, [leadSessionId, boundSlug, runSource, retryTick])
+  }, [leadSessionId, activeBoundSlug, runSource, retryTick])
 
   // 旧图快照按需读（没有快照就不读；`plan/vN.md` 不在场就如实 missing）。
   const latestSnapshot = snapshots.length > 0 ? (snapshots[snapshots.length - 1] ?? null) : null

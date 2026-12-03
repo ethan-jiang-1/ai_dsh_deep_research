@@ -9,6 +9,7 @@ import { ROOT, fail, note, trackedFiles } from '../context.mjs';
 import { maskFencedCode } from '../../lib/repo/note-scan.mjs';
 import { NOTE_ARCHIVE, NOTE_CLASSES, NOTE_LIFECYCLES, walkNoteTree } from '../../lib/repo/note-tree.mjs';
 import { sealProblems } from '../../../tools/record/record-archive-seal.mjs';
+import { scanMarkdownFences } from '../../../packages/deep-research-pack/src/lib/shared/markdown-mask.ts';
 
 export function runC() {
 // ── note-tree（Agent Note 树形闭集 / class / 深度 / 文件名——对齐 vendor scripts/agent-note-tree.ts，2026-11-30）──
@@ -59,16 +60,12 @@ export function runC() {
   for (const item of notes) {
     if (item.lifecycle === NOTE_ARCHIVE) continue; // 冻结层保留封印时形状，不追改
     const rel = item.rel;
-    const text = readFileSync(item.abs, 'utf8');
+    const text = readFileSync(item.abs, 'utf8').replace(/\r\n?/g, '\n');
     const lines = text.split('\n');
     // 只剥围栏，不剥 HTML 注释：豁免注释本身就是一条注释，maskFencedCode 会把整行置空，
     // 用它判 `prose.includes(GRANDFATHER)` 会恒不命中（实测 BUG：豁免面成了死代码）。
-    const prose = [];
-    let inFence = false;
-    for (const line of lines) {
-      if (line.startsWith('```')) { inFence = !inFence; continue; }
-      if (!inFence) prose.push(line);
-    }
+    const fences = scanMarkdownFences(text);
+    const prose = lines.map((line, i) => (fences[i]?.inFence || fences[i]?.isFenceBoundary ? '' : line));
     if (!/^# Agent Note: \S/.test(lines[0] ?? '')) fail(gate, `${rel}: 第 1 行须为 \`# Agent Note: <标题>\``);
     if ((lines[1] ?? '') !== '') fail(gate, `${rel}: 第 2 行须为空行`);
     const grammar = STATUS[item.lifecycle];
@@ -121,9 +118,11 @@ export function runC() {
   const active = noteItems.filter((item) => item.lifecycle === 'implemented');
   if (active.length === 0) fail(gate, 'notes/implemented/ 为零——承接边检查失去对象（防空语料）');
   const relOf = (fromRel, target) => relative(ROOT, resolve(dirname(join(ROOT, fromRel)), target)).split(sep).join('/');
-  const linksOf = (fromRel, text) => [...text.matchAll(/\]\(([^)\s]+)\)/g)]
+  const linksOf = (fromRel, text) => maskFencedCode(text)
+    .flatMap((line) => [...line.replace(/`[^`\n]*`/g, '').matchAll(/\]\(([^)\s]+)\)/g)])
     .map((m) => m[1].split('#')[0])
     .filter((raw) => raw && !/^[a-z]+:/i.test(raw))
+    .filter((raw) => existsSync(resolve(dirname(join(ROOT, fromRel)), raw)))
     .map((raw) => relOf(fromRel, raw));
   const owned = new Set();
   for (const item of active) {

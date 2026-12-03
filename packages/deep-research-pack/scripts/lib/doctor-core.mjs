@@ -75,7 +75,7 @@ export function evaluateSettingsJson(rawText, settingsPath) {
     if (parsed?.schemaVersion !== 2) {
       return { workspace: null, warning: `${settingsPath} schemaVersion=${String(parsed?.schemaVersion)}（期望 2）` }
     }
-    if (typeof parsed.workspace === 'string') {
+    if (typeof parsed.workspace === 'string' && parsed.workspace.trim() !== '') {
       return { workspace: parsed.workspace, warning: null }
     }
     return { workspace: null, warning: 'schema 2 但没有 workspace——首屏 onboarding 会询问' }

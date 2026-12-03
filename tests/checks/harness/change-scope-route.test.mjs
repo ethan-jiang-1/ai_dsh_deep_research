@@ -92,3 +92,11 @@ test('change-scope-route: tests/vendor/** 不进 spec 车道（平面不同：�
   const mixed = routePreCommitScope(['tests/run/harness/replay-request.spec.mjs', 'tests/vendor/export-shape.vendor.spec.mjs']);
   assert.ok(mixed.testPatterns.includes('tests/run/harness/replay-request.spec.mjs'), '普通 spec 被误排除');
 });
+
+test('EXP-003 change-scope-route: notes/** 带齐 note-owner 与 note-seal；pack scripts/** 路由 tests/pack/scripts/*.spec.mjs', () => {
+  const notePlan = routePreCommitScope(['notes/implemented/process/2026-11-30-foo.md', 'notes/archived/manifest.json']);
+  assert.ok(notePlan.verifyGates.includes('note-owner'), 'notes/** 改动须触发 note-owner');
+  assert.ok(notePlan.verifyGates.includes('note-seal'), 'notes/** 改动须触发 note-seal');
+  const scriptPlan = routePreCommitScope(['packages/deep-research-pack/scripts/doctor.mjs']);
+  assert.ok(scriptPlan.testPatterns.includes('tests/pack/scripts/*.spec.mjs'), 'pack scripts/** 须路由 tests/pack/scripts/*.spec.mjs');
+});

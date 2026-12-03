@@ -32,6 +32,7 @@ import { basename, join, relative, resolve, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { presetRoles } from '../lib/shared/roles.mjs';
 import { reclaimPort } from '../lib/harness/port-reclaim.mjs';
+import { acquireRunLock, releaseRunLock } from '../lib/harness/run-lock.mjs';
 import { satisfiesVersion } from '../../packages/deep-research-pack/scripts/lib/version-range.mjs';
 import { cleanHome, engineIssues, isOutsideRepo, moduleLeakOf, pinnedDshBin } from '../lib/harness/clean-room.mjs';
 import { peerNamesOf } from '../lib/harness/clean-room-policy.mjs';
@@ -197,16 +198,20 @@ const tail = (r, n = 400) => [
 
 for (const [name, target] of fixedCleanupTargets) assertCleanupTarget(name, target);
 
-// 并发锁（company 形态：mkdir 原子占位）：两个 release.entry 并发会互撞 profile/tarball/端口。
-// 锁在场 = 另一实例在跑 → exit 2（verdict 契约：未跑 ≠ 通过）。
-try {
-  mkdirSync(lockDir);
-} catch (e) {
-  if (e.code === 'EEXIST') {
-    console.error(`release.entry: 已有实例在跑（${lockDir} 在场）——并发互撞 profile/tarball/端口，拒绝启动`);
-    process.exit(2);
-  }
-  throw e;
+const distTarball = process.env.PACK_TARBALL ?? join(ROOT, '_dist', `dsh-deep-research-pack-${packPkg.version}.tgz`);
+if (!existsSync(distTarball)) {
+  console.error(`release.entry: NOT-RUN — 发布 tarball 缺席：${distTarball}（先 node tools/release/export-dist.mjs）`);
+  process.exit(2);
+}
+
+// 并发锁（acquireRunLock：owner.json 原子出现，死 pid 陈旧锁自动接管；不因前次崩溃死锁）。
+if (!acquireRunLock({
+  lockDir,
+  onBusy: (ownerPid) => {
+    console.error(`release.entry: 已有实例在跑（${lockDir}，pid=${String(ownerPid)}）——并发互撞 profile/tarball/端口，拒绝启动`);
+  },
+})) {
+  process.exit(2);
 }
 
 let exitCode = 1;
@@ -215,11 +220,6 @@ try {
   //    本测试证安装形状，不再自己 npm pack——否则装的是源 manifest（带 workspace 协议）。
   clean('tmp', tmp);
   mkdirSync(tmp, { recursive: true });
-  const distTarball = process.env.PACK_TARBALL ?? join(ROOT, '_dist', `dsh-deep-research-pack-${packPkg.version}.tgz`);
-  if (!existsSync(distTarball)) {
-    console.error(`release.entry: NOT-RUN — 发布 tarball 缺席：${distTarball}（先 node tools/release/export-dist.mjs）`);
-    process.exit(2);
-  }
   const tarball = basename(distTarball);
   cpSync(distTarball, join(tmp, tarball));
   step(true, `① 使用发布 tarball（${tarball}）`);
@@ -331,7 +331,7 @@ try {
     console.error(`release.entry: 子进程退出不确认——保留现场（锁与 runtime/ 不清理）：${stuck.join(' | ')}`);
     exitCode = 1;
   } else {
-    clean('lock', lockDir);
+    releaseRunLock(lockDir);
   }
   if (!devHome) rmSync(home, { recursive: true, force: true });
 }

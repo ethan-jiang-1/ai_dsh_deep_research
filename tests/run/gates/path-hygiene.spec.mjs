@@ -107,3 +107,12 @@ test('BUG-483 scanHomePaths：豁免 evidence/*.md `## 原文摘录` 外部引�
   const finalHits = scanHomePaths([{ path: 'final.md', text: '## 原文摘录\n> /home/alice/secret\n' }])
   assert.equal(finalHits.length, 1)
 })
+
+test('EXP-054/069 path-hygiene：drt_x/.. 穿越须判 null，且反引号/file:///与赋值里的宿主路径须命中', () => {
+  assert.equal(portableBundlePath('drt_x/../../etc/passwd', BUNDLE), null, 'drt_x/ 前缀不得绕过 .. 穿越检查')
+  assert.equal(portableBundlePath('drt_x/final/v1.md', BUNDLE), 'drt_x/final/v1.md')
+
+  assert.equal(findHomePaths('see `/Users/alice/secret.txt`').length, 1, '反引号内宿主路径须命中')
+  assert.equal(findHomePaths('see file:///Users/alice/secret.txt').length, 1, 'file:/// URI 宿主路径须命中')
+  assert.equal(findHomePaths('HOME=/home/alice/work').length, 1, '赋值右侧宿主路径须命中')
+})

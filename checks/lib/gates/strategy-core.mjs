@@ -10,7 +10,7 @@ const unique = (values) => [...new Set(values.filter((value) => value !== ''))]
 /** plan 的通道形态：显式策略行 > 显式脚本层 > Team 协作 > 一次性 spawn。
  *  策略行只在 plan 头（首个 `##` 之前）里认——正文提及不能冒充头部（BUG-053）。 */
 function channelOf(planText, hasWave) {
-  const declared = /^>?\s*-\s*策略\s*[:：][^\n]*?通道\s*=\s*([a-z]+)/m.exec(headerBlockOf(planText))?.[1]
+  const declared = /^>?\s*-\s*策略\s*[:：][^\n]*?通道\s*=\s*([a-z]+)/im.exec(headerBlockOf(planText))?.[1]?.toLowerCase()
   if (declared === 'team' || declared === 'spawn' || declared === 'workflow') return declared
   if (hasWave) return 'workflow'
   return /spawn_teammate|team_task_|Team 任务|Team task|teammate/i.test(planText) ? 'team' : 'spawn'

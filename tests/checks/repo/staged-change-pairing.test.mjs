@@ -89,10 +89,21 @@ test('workspace.expected 变更：snapshot 未暂存 → 红（含 D）；why �
     ...harness(new Map([[snapshot, '{"lastRewrite":{"why":"notes/implemented/x.md"}}'], ['notes/implemented/x.md', '# N\n']])),
   })
   assert.deepEqual(ok, [])
-  // 侧车（--refresh-sidecars 回写的 persona / 工具表）同纪律：M 无 snapshot.json → 红；A → 绿。
+  // 侧车（--refresh-sidecars 回写的 persona / 工具表）同纪律：M 无 snapshot.json → 红；A → 绿；
+  // 子目录侧车与场景根 snapshot.json 配对 → 绿。
   for (const sidecar of ['system-prompt.expected.txt', 'tool-schemas.expected.json']) {
-    assert.match(stagedChangePairingProblems({ staged: changes([['M', `snapshots/replay/face/scout/${sidecar}`]]), ...harness(new Map()) })[0], /snapshot\.json/)
-    assert.deepEqual(stagedChangePairingProblems({ staged: changes([['A', `snapshots/replay/face/scout/${sidecar}`]]), ...harness(new Map()) }), [])
+    const subSidecar = `snapshots/replay/face/scout/${sidecar}`
+    const subMiss = stagedChangePairingProblems({
+      staged: changes([['M', subSidecar]]),
+      ...harness(new Map([[snapshot, '{"lastRewrite":{"why":"notes/implemented/x.md"}}'], ['notes/implemented/x.md', '# N\n']])),
+    })
+    assert.equal(subMiss.length, 1)
+    assert.match(subMiss[0], /snapshots\/replay\/face\/snapshot\.json/)
+    assert.deepEqual(stagedChangePairingProblems({
+      staged: changes([['M', subSidecar], ['M', snapshot]]),
+      ...harness(new Map([[snapshot, '{"lastRewrite":{"why":"notes/implemented/x.md"}}'], ['notes/implemented/x.md', '# N\n']])),
+    }), [])
+    assert.deepEqual(stagedChangePairingProblems({ staged: changes([['A', subSidecar]]), ...harness(new Map()) }), [])
   }
 })
 

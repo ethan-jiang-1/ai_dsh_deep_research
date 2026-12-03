@@ -165,9 +165,13 @@ export function loadReplayScene(sceneDir, roles, { only } = {}) {
     if (item.workspaceFinal !== undefined && item.workspaceFinal !== true) fail(`case ${item.id} workspaceFinal must be true when present`);
     const fixtureDir = dirname(scenePath(dir, item.fixture, `case ${item.id} fixture`));
     const fixtureRel = relative(dir, fixtureDir);
+    const lstatExists = (target) => { try { lstatSync(target); return true; } catch { return false; } };
+    const expectedDir = lstatExists(join(fixtureDir, WORKSPACE_EXPECTED_DIR))
+      ? scenePath(dir, join(fixtureRel, WORKSPACE_EXPECTED_DIR), `case ${item.id} workspace expected`, true)
+      : join(fixtureDir, WORKSPACE_EXPECTED_DIR);
     const workspaceFinal = item.workspaceFinal === true ? {
-      expectedDir: join(fixtureDir, WORKSPACE_EXPECTED_DIR),
-      seedDir: existsSync(join(fixtureDir, WORKSPACE_SEED_DIR)) ? scenePath(dir, join(fixtureRel, WORKSPACE_SEED_DIR), `case ${item.id} workspace seed`, true) : null,
+      expectedDir,
+      seedDir: lstatExists(join(fixtureDir, WORKSPACE_SEED_DIR)) ? scenePath(dir, join(fixtureRel, WORKSPACE_SEED_DIR), `case ${item.id} workspace seed`, true) : null,
     } : null;
     return {
       ...item, fixture: scenePath(dir, item.fixture, `case ${item.id} fixture`),

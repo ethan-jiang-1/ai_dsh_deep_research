@@ -52,3 +52,12 @@ test('PBT 跨模块不变量：任意 BOM/CRLF 标题与分隔线序列永不误
     { numRuns: 50 },
   )
 })
+
+test('EXP-035 isEvidenceCardName：拒绝 ../ 与子目录斜杠，放行 foo..bar.md', () => {
+  assert.equal(isEvidenceCardName('foo..bar.md'), true)
+  assert.equal(isEvidenceCardName('UPPER.MD'), true)
+  assert.equal(isEvidenceCardName('../x.md'), false)
+  assert.equal(isEvidenceCardName('sub/x.md'), false)
+  assert.equal(isEvidenceCardName('sub\\x.md'), false)
+  assert.equal(isEvidenceCardName('_failed.md'), false)
+})

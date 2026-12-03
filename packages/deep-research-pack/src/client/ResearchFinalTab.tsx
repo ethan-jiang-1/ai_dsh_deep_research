@@ -20,7 +20,7 @@ import { openRun, type RunSource } from '../lib/run/run-context.ts'
 import { latestRunVersion } from '../lib/run/run-fold.ts'
 import { parseReadinessDeclaration, readinessOfSources, reviewVerdictOf, type ReviewVerdict } from '../lib/review/review-readiness.ts'
 import { joinClaimsVerdicts, readClaimsAndVerdicts, type ClaimsAuditSummary } from '../lib/run/claims-verdicts.ts'
-import { evidenceAddressOf, isEvidenceAddress } from '../lib/run/evidence-card.ts'
+import { evidenceAddressOf, isEvidenceAddress, normalizeEvidenceRelPath } from '../lib/run/evidence-card.ts'
 import type { EvidencePreviewEntry } from '../lib/run/evidence-preview.ts'
 import { linkifyEvidenceCitations } from '../lib/run/citation-linkify.ts'
 import { CitationHoverLayer } from './research-final/CitationHoverLayer.tsx'
@@ -290,7 +290,7 @@ export function ResearchFinalTab(props: ResearchFinalTabProps): ReactNode {
 
   const inspectInStudio = useCallback((relPath: string, forceRetry = false): void => {
     const token = ++inspectTokenRef.current
-    const cleaned = relPath.trim().replace(/^\.\//, '')
+    const cleaned = normalizeEvidenceRelPath(relPath) ?? relPath.trim().replace(/^\.\//, '')
     setInspectedRel(cleaned)
     setStudioTab('evidence')
     const cached = forceRetry ? undefined : getCachedEvidence(cleaned)
@@ -316,8 +316,8 @@ export function ResearchFinalTab(props: ResearchFinalTabProps): ReactNode {
 
   const openEvidence = useCallback((rawPath: string): void => {
     if (sessionId === undefined || plan === null) return
-    const cleaned = rawPath.trim().replace(/^\.\//, '')
-    if (studioActive && cleaned.startsWith('evidence/')) {
+    const cleaned = normalizeEvidenceRelPath(rawPath)
+    if (studioActive && cleaned !== null) {
       inspectInStudio(cleaned)
       return
     }

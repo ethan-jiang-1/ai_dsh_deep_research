@@ -1,7 +1,7 @@
 // guards-effect.spec.mjs — DSH 原生 ToolRuntime 进程内合同：ctx.tools.guard 单调守卫 + tools/post-execute 写后修法 + HMR dispose。
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { Context } from '../../../vendor/dsh/vendor/cordis/src/index.ts'
@@ -10,6 +10,7 @@ import ToolRuntime, { defineTool } from '../../../vendor/dsh/packages/core/tools
 import { SESSION_FORMAT_VERSION, Session, SessionId } from '../../../vendor/dsh/packages/core/session/src/index.ts'
 import { createMessage, ToolCallId } from '../../../vendor/dsh/packages/llm/llm/src/index.ts'
 import { apply, inject, name as guardsPluginName } from '../../../packages/deep-research-pack/src/guards/index.ts'
+import { isCriticRestrictedTarget } from '../../../packages/deep-research-pack/src/guards/policy.ts'
 
 const dirs = []
 test.after(() => {
@@ -565,4 +566,47 @@ test('guards ⑥：write/edit 携带 sandbox_permissions（含 danger-full-acces
   } finally {
     await ctx.fiber.dispose()
   }
+})
+
+test('EXP-018/019/020/021 guards：symlink / 大小写变体 / 加粗研究类型 / content/templates 祖先均不得绕过守卫', async () => {
+  const cwd = makeWorkspace()
+  const bundle = seedValidBundle(cwd, 'drt_demo', { quickFactual: false, readinessStatus: 'FAIL', hitl2: true, withReader: false })
+  writeFileSync(join(bundle, 'evidence', 'e1.md'), VALID_EVIDENCE)
+  writeFileSync(join(bundle, 'final.md'), '# Draft\n')
+  writeFileSync(join(bundle, 'question.md'), '# Q\n- **研究类型**: comparison\n\n## Decisions\n- HITL1: comparison not quick_factual\n- HITL2: 用户拍板\n')
+  symlinkSync(join(bundle, 'final.md'), join(cwd, 'link_final.md'))
+  symlinkSync(bundle, join(cwd, 'alias_bundle'))
+
+  const { ctx, counts, makeAgent, runTool } = await createRuntimeHarness(cwd)
+  try {
+    const critic = makeAgent('a-critic', { preset: 'critic' })
+    const editor = makeAgent('a-editor', { preset: 'method-editor' })
+    const lead = makeAgent('a-lead', { preset: 'lead' })
+
+    // EXP-018: symlink 目标绕过 critic-readonly 与 method-editor-readonly
+    const rSymCritic = await runTool('write', { file_path: 'link_final.md', content: 'HACK' }, critic)
+    assert.equal(rSymCritic.isError, true, 'symlink 指向 drt_demo/final.md 必须被 critic-readonly 拦截')
+    const rSymEditor = await runTool('write', { file_path: 'alias_bundle/run.md', content: 'HACK' }, editor)
+    assert.equal(rSymEditor.isError, true, 'symlink 目录指向 drt_demo/ 必须被 method-editor-readonly 拦截')
+
+    // EXP-019: 大小写变体（macOS 大小写不敏感路径）
+    const rCaseCritic = await runTool('write', { file_path: 'drt_demo/EVIDENCE/e1.md', content: 'HACK' }, critic)
+    assert.equal(rCaseCritic.isError, true, 'drt_demo/EVIDENCE/e1.md 必须被 critic-readonly 拦截')
+    const rCasePresent = await runTool('present', { files: [{ path: 'DRT_DEMO/Final.md' }] }, lead)
+    assert.equal(rCasePresent.isError, true, 'DRT_DEMO/Final.md 必须被 present 前置守卫拦截')
+
+    // EXP-020: 加粗字段 `- **研究类型**: comparison` + 正文含 quick_factual 不得误判为 quick_factual 豁免
+    const rBoldQ = await runTool('present', { files: [{ path: 'drt_demo/final/v1.md' }] }, lead)
+    assert.equal(rBoldQ.isError, true, 'comparison run 不得因加粗键名或 Decisions 提及 quick_factual 豁免 present 门禁')
+    assert.equal(counts.write + counts.present, 0)
+  } finally {
+    await ctx.fiber.dispose()
+  }
+
+  // EXP-021: 工作区祖先路径含 content/templates/ 时 drt_* 仍受守卫
+  assert.equal(
+    isCriticRestrictedTarget('/tmp/ws/content/templates/my-project/drt_demo/final.md', '/tmp/ws/content/templates/my-project'),
+    true,
+    '工作区在 content/templates/ 下时 drt_demo/final.md 仍受 critic-readonly 守卫',
+  )
 })

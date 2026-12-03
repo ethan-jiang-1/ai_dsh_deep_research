@@ -57,7 +57,9 @@ export function prepareIsolatedCwd(cwd, seedDir) {
  */
 export function snapshotTree(dir) {
   const root = resolve(dir);
-  if (!existsSync(root)) fail(`目录不存在：${root}`);
+  let rootStat;
+  try { rootStat = lstatSync(root); } catch { fail(`目录不存在：${root}`); }
+  if (rootStat.isSymbolicLink()) fail(`symlink 不跟随：${root}`);
   const out = [];
   const walk = (abs) => {
     for (const ent of readdirSync(abs, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name))) {
@@ -80,7 +82,9 @@ export function snapshotTree(dir) {
  */
 export function readExpectedTree(dir) {
   const root = resolve(dir);
-  if (!existsSync(root)) fail(`期望树缺席：${root}（先 --update-workspace-expected --why <载体> 生成并人审）`);
+  let rootStat;
+  try { rootStat = lstatSync(root); } catch { fail(`期望树缺席：${root}（先 --update-workspace-expected --why <载体> 生成并人审）`); }
+  if (rootStat.isSymbolicLink()) fail(`期望树不得为 symlink：${root}`);
   if (existsSync(join(root, EMPTY_MARKER))) {
     const others = snapshotTree(root).filter((item) => item.path !== EMPTY_MARKER);
     if (others.length > 0) fail(`期望树同时含 ${EMPTY_MARKER} 与其他文件——空终态与非空终态互斥`);

@@ -120,3 +120,16 @@ test('remove：同名整段删除，库头与其它条目保留', async () => {
   assert.equal(result.text.includes('要删的'), false)
   assert.equal(removeMethodEntry(result.text, '不存在').removed, false)
 })
+
+test('EXP-024 BOM 与 CRLF：含 UTF-8 BOM 的 method-library.md 原地更新/设默认/删除不得复制出重名条目', async () => {
+  const { removeMethodEntry, setDefaultMethodEntry } = await import('../../../../packages/deep-research-pack/src/lib/method-library/method-library-write.ts')
+  const bomLib = '\uFEFF## 首条（2026-12-01，用户）\r\n- 找来源: a\r\n- 怎么核实: b\r\n- 报告怎么写: c\r\n- 不承诺: d\r\n'
+  const updated = upsertMethodEntry(bomLib, entry('首条', { provenance: '2026-12-01，用户' }))
+  assert.equal(updated.action, 'updated', 'BOM 首行必须识别为已有条目 updated 而非 created')
+  assert.equal(foldLibrary(updated.text).length, 1, 'BOM 库更新后不得产生重名条目')
+  const def = setDefaultMethodEntry(bomLib, '首条')
+  assert.equal(foldLibrary(def.text)[0]?.isDefault, true)
+  const del = removeMethodEntry(bomLib, '首条')
+  assert.equal(del.removed, true)
+  assert.equal(foldLibrary(del.text).length, 0)
+})

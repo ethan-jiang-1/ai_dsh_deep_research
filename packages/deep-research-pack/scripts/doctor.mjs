@@ -22,7 +22,7 @@ import { findDshExecutable, inferInstallAnchor } from './lib/install-anchor.mjs'
 import { credentialStatus } from './lib/credentials-status.mjs'
 import {
   PACK_NAME, WEB_APP_BUNDLE, checkEngines, installedPackVersion, packManifest,
-  profileBundles, profileDirectory, readProfileManifest,
+  profileBundles, profileDirectory, readProfileManifest, validateProfileName,
 } from './lib/profile-read.mjs'
 import { installedTeamVersion, TEAM_LAYER } from './lib/team-layer.mjs'
 import {
@@ -35,6 +35,16 @@ const argv = process.argv.slice(2)
 const installOnly = argv.includes('--install-only')
 
 const argValue = (name) => {
+  const prefix = `--${name}=`
+  const eq = argv.find((item) => item.startsWith(prefix))
+  if (eq !== undefined) {
+    const value = eq.slice(prefix.length)
+    if (value === '') {
+      console.error(`doctor: --${name} 需要一个值`)
+      process.exit(2)
+    }
+    return value
+  }
   const index = argv.indexOf(`--${name}`)
   if (index === -1) return null
   const value = argv[index + 1]
@@ -62,6 +72,10 @@ const warn = (label, detail) => {
 
 const home = resolvePathInput(argValue('home') ?? resolveDshHome(process.env))
 const profile = argValue('profile') ?? 'deep-research'
+if (!validateProfileName(profile)) {
+  console.error(`doctor: --profile 非法名称 ${JSON.stringify(profile)}`)
+  process.exit(2)
+}
 const profileDir = profileDirectory(home, profile)
 const workspaceArg = argValue('workspace')
 

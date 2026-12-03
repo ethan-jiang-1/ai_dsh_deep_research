@@ -90,3 +90,16 @@ test('web-harness.bootWeb 委托 waitForWebBanner 而非内联分叉副本（BUG
   visit(sf)
   assert.equal(callsWait, true, 'bootWeb 必须调用 waitForWebBanner')
 })
+
+test('EXP-056/057 waitForWebBanner + bootWeb：子进程 error 事件洁净拒绝且 bootWeb 失败时回收子进程', async () => {
+  const child = makeMockChild()
+  const before = activeTimeoutCount()
+  const pending = waitForWebBanner(/** @type {any} */ (child), { port: 3199, profile: 'deep-research', timeoutMs: 60_000, tailChars: 400 })
+  child.emit('error', new Error('spawn ENOENT'))
+  await assert.rejects(pending, /spawn ENOENT/)
+  assert.equal(activeTimeoutCount(), before, 'error 路径必须清零 timer')
+  assert.equal(child.listenerCount('error'), 0, 'error 监听必须摘除')
+
+  const src = readFileSync(join(ROOT, 'checks/lib/shared/web-harness.mjs'), 'utf8')
+  assert.match(src, /catch\s*\(/, 'bootWeb 等待横幅失败时必须捕获并终止已派生 child 进程')
+})

@@ -8,7 +8,7 @@
  * 边界：只存工作区与上次会话；无秘密；不是 DSH Settings（Settings UI 不暴露工作区）。
  */
 import { randomUUID } from 'node:crypto'
-import { chmodSync, closeSync, existsSync, fsyncSync, mkdirSync, openSync, readFileSync, renameSync, rmSync, statSync, writeSync } from 'node:fs'
+import { chmodSync, closeSync, existsSync, fsyncSync, mkdirSync, openSync, readFileSync, realpathSync, renameSync, rmSync, statSync, writeSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path'
 
@@ -157,8 +157,16 @@ export function writeSettings(patch: SettingsPatch, env: NodeJS.ProcessEnv = pro
 /** 工作区校验结果：`null` = 可用。 */
 export type WorkspaceProblem = string | null
 
+function resolveBestEffort(p: string): string {
+  try {
+    return realpathSync(p)
+  } catch {
+    return resolve(p)
+  }
+}
+
 const inside = (root: string, target: string): boolean => {
-  const rel = relative(resolve(root), resolve(target))
+  const rel = relative(resolveBestEffort(root), resolveBestEffort(target))
   return rel === '' || (rel !== '..' && !rel.startsWith(`..${sep}`) && !isAbsolute(rel))
 }
 

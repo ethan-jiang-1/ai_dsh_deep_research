@@ -88,6 +88,15 @@ test('credentialStatus：只有别的 key/注释 → false', (t) => {
   assert.equal(status.ok, false)
 })
 
+test('EXP-065 credentialStatus：YAML/.env 行尾 # 注释不冒充有效非空密钥', (t) => {
+  const fx = fixture(t)
+  writeFileSync(join(fx.dshHome, '.credentials.yaml'), 'version: 1\nrefs:\n  DEEPSEEK_API_KEY:   # unset\n')
+  assert.equal(credentialStatus(base(fx)).ok, false, 'YAML 空值 + # 注释不得判为有效 key')
+  rmSync(join(fx.dshHome, '.credentials.yaml'))
+  writeFileSync(join(fx.dshHome, '.env'), 'DEEPSEEK_API_KEY= # todo\n')
+  assert.equal(credentialStatus(base(fx)).ok, false, '.env 空值 + # 注释不得判为有效 key')
+})
+
 test('credentialStatus：不可读凭据文件 → false，不抛栈', (t) => {
   const fx = fixture(t)
   writeFileSync(join(fx.dshHome, '.credentials.yaml'), 'DEEPSEEK_API_KEY: sk-x\n')

@@ -26,6 +26,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { closingProvenanceRow } from '../../../checks/lib/shared/hitl-provenance.mjs'
 import { isHitl2Mention } from '../../../checks/lib/shared/node-gate-session-gates.mjs'
+import { operateOnTargetCard } from '../../../checks/lib/channel/hitl-card-driver.mjs'
 import { deliveryAnswerGuard, isDeliveryReviewCard, answerBatchOf, customLandedInBatch, driveVerdict, hitlUiIdentityOf, hitlUiSessionOf, intentReconcile, nextDriveAction, optionIndexToClick, parseAskArgs, parseAskQuestions, pickTargetLabel, questionCardKeyOf, selectPendingSession, sidebarMissVerdict } from '../../../checks/lib/channel/ask-drive.mjs';
 
 test('parseAskArgs：三问卡带 wait:-1 → 3 题 + 无限期（BUG-005 第 5 例现场的盘侧形态）', () => {
@@ -490,4 +491,100 @@ test('BUG-426：英文 HITL2 卡与结构化 id 都算交付审阅卡（判型�
   // 负控：英文计划卡（HITL1）不得被认成交付卡。
   const planCard = [{ id: 'research_type', header: 'Research type', options: [{ label: 'Exploratory' }, { label: 'Quick facts' }] }]
   assert.equal(isDeliveryReviewCard(planCard, ''), false)
+})
+
+test('EXP-011 ask-drive：HITL1 结构化卡不被 askText 定稿字样误判、recommended/空白不绕过代答闸、--custom 与意图对账共存', () => {
+  const hitl1WithWord = [{ id: 'research_type', header: '研究类型', options: [{ label: '全面深研' }] }]
+  assert.equal(isDeliveryReviewCard(hitl1WithWord, '确认范围以便后续定稿输出'), false, 'askKindOf=hitl1 不得被正文字面误判为 HITL2')
+  assert.equal(deliveryAnswerGuard({ isDeliveryCard: true, readiness: 'FAIL', pick: ' Recommended ' }).allow, false)
+  assert.equal(deliveryAnswerGuard({ isDeliveryCard: true, readiness: 'FAIL', pick: '   ' }).allow, false)
+  assert.equal(deliveryAnswerGuard({ isDeliveryCard: true, readiness: 'FAIL', pick: 'recommended', custom: '   ' }).allow, false)
+
+  const rec = intentReconcile({
+    batch: [{ id: 'q1', selected: [], custom: '修订 §2 后再定稿' }],
+    questions: [{ id: 'q1', options: [{ label: '按现稿定稿 (Recommended)' }] }],
+    pick: 'recommended',
+    custom: '修订 §2 后再定稿',
+  })
+  assert.equal(rec.ok, true, '自定义文本替换选中时不得按默认 pick 误报意图失败')
+})
+
+test('EXP-013 operateOnTargetCard：零 radio 纯文本题面（无 radiogroup）仍可执行 click-advance 与 click-submit', () => {
+  const prev = {
+    document: globalThis.document,
+    getComputedStyle: globalThis.getComputedStyle,
+    HTMLTextAreaElement: globalThis.HTMLTextAreaElement,
+    HTMLInputElement: globalThis.HTMLInputElement,
+  }
+  try {
+    class FakeTextarea { constructor() { this.value = ''; this.disabled = false } }
+    class FakeInput {}
+    const makeEl = (attrs = {}, text = '', children = [], disabled = false) => {
+      const el = {
+        parentElement: null,
+        textContent: text,
+        disabled,
+        clicked: false,
+        getAttribute: (k) => attrs[k] ?? null,
+        getBoundingClientRect: () => ({ width: 100, height: 30 }),
+        scrollIntoView: () => {},
+        click() { el.clicked = true },
+        querySelectorAll: (sel) => {
+          const out = []
+          const visit = (node) => {
+            for (const c of node._children) {
+              if (sel === '[role="radiogroup"]' && c._attrs.role === 'radiogroup') out.push(c)
+              else if (sel === 'textarea, input[type="text"]' && c instanceof FakeTextarea) out.push(c)
+              else if (sel === 'button' && c._isBtn) out.push(c)
+              else if (sel === '[data-conversation-region="composer"]' && c._attrs['data-conversation-region'] === 'composer') out.push(c)
+              else if (sel === '[data-question-key], [data-plan-review-key]' && (c._attrs['data-question-key'] || c._attrs['data-plan-review-key'])) out.push(c)
+              visit(c)
+            }
+          }
+          visit(el)
+          return out
+        },
+        contains: (other) => {
+          let cur = other
+          while (cur) { if (cur === el) return true; cur = cur.parentElement }
+          return false
+        },
+        _attrs: attrs,
+        _children: children,
+        _isBtn: false,
+      }
+      for (const c of children) c.parentElement = el
+      return el
+    }
+    const nextBtn = makeEl({}, 'Next')
+    nextBtn._isBtn = true
+    const submitBtn = makeEl({}, 'Submit')
+    submitBtn._isBtn = true
+    const card = makeEl({ 'data-question-key': 'question:s1:c1' }, '', [nextBtn, submitBtn])
+    const composer = makeEl({ 'data-conversation-region': 'composer' }, '', [card])
+    const conv = makeEl({ 'data-conversation-content': '1', 'data-conversation-session': 's1' }, '', [composer])
+    const row = makeEl({ 'data-row-key': 'session:s1', 'aria-selected': 'true' })
+    globalThis.HTMLTextAreaElement = /** @type {any} */ (FakeTextarea)
+    globalThis.HTMLInputElement = /** @type {any} */ (FakeInput)
+    globalThis.getComputedStyle = /** @type {any} */ (() => ({ display: 'block', visibility: 'visible', opacity: '1' }))
+    globalThis.document = /** @type {any} */ ({
+      querySelectorAll: (sel) => {
+        if (sel === '[data-conversation-content]') return [conv]
+        if (sel === '[data-row-key^="session:"][aria-selected="true"]') return [row]
+        return []
+      },
+    })
+
+    const adv = operateOnTargetCard({ targetSessionId: 's1', expectedCardKey: 'question:s1:c1', action: 'click-advance' })
+    assert.equal(adv.ready, true, `零 radio 无 radiogroup 卡必须允许 click-advance: ${JSON.stringify(adv)}`)
+    assert.equal(adv.label, 'Next')
+    const sub = operateOnTargetCard({ targetSessionId: 's1', expectedCardKey: 'question:s1:c1', action: 'click-submit' })
+    assert.equal(sub.ready, true, `零 radio 无 radiogroup 卡必须允许 click-submit: ${JSON.stringify(sub)}`)
+    assert.equal(sub.kind, 'final')
+  } finally {
+    globalThis.document = prev.document
+    globalThis.getComputedStyle = prev.getComputedStyle
+    globalThis.HTMLTextAreaElement = prev.HTMLTextAreaElement
+    globalThis.HTMLInputElement = prev.HTMLInputElement
+  }
 })

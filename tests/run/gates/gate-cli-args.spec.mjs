@@ -14,7 +14,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { cliArgsOf } from '../../../checks/lib/shared/cli-entry.mjs'
+import { cliArgsOf, hasCliFlag, readCliFlag } from '../../../checks/lib/shared/cli-entry.mjs'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..')
 const shellOf = (name) => readFileSync(join(ROOT, 'checks', 'run-gates', name), 'utf8')
@@ -50,4 +50,18 @@ test('BUG-406 接线：node-gate / evidence-audit / verdict-audit 都用共享�
     assert.doesNotMatch(src, /resolve\(argv\[sessionsIdx \+ 1\]\)\+?/, `${name} 仍直接 resolve 未校验的 --sessions 值`)
     assert.match(src, /process\.exit\(2\)/, `${name} 缺值必须 exit 2`)
   }
+})
+
+test('EXP-007 cliArgsOf：支持 --flag=value 等号形式且空值 fail-loud', () => {
+  const parsed = cliArgsOf(['--sessions=tmp/sess', 'tmp/drt_red', '--write'], { valueFlags: ['--sessions'] })
+  assert.equal(parsed.error, null)
+  assert.equal(parsed.values.get('--sessions'), 'tmp/sess')
+  assert.deepEqual(parsed.positionals, ['tmp/drt_red'])
+
+  const emptyVal = cliArgsOf(['--sessions=', 'tmp/drt_red'], { valueFlags: ['--sessions'] })
+  assert.match(String(emptyVal.error), /--sessions/)
+
+  assert.equal(readCliFlag(['--port=3085', '--session', '--dry-run'], '--port'), '3085')
+  assert.equal(readCliFlag(['--session', '--dry-run'], '--session', null), null)
+  assert.equal(hasCliFlag(['--port=3085'], '--port'), true)
 })

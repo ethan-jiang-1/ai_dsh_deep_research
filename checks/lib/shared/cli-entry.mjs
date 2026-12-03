@@ -36,6 +36,16 @@ export function cliArgsOf(argv, { valueFlags = [] } = {}) {
   const values = new Map()
   for (let i = 0; i < list.length; i += 1) {
     const arg = list[i]
+    if (arg.startsWith('--') && arg.includes('=')) {
+      const eq = arg.indexOf('=')
+      const flag = arg.slice(0, eq)
+      const val = arg.slice(eq + 1)
+      if (valueFlags.includes(flag)) {
+        if (val === '') return { positionals: [], values, error: `${flag} 需要一个值（收到 空）` }
+        values.set(flag, val)
+      }
+      continue
+    }
     if (valueFlags.includes(arg)) {
       const value = list[i + 1]
       if (value === undefined || value.startsWith('--')) {
@@ -49,4 +59,33 @@ export function cliArgsOf(argv, { valueFlags = [] } = {}) {
     positionals.push(arg)
   }
   return { positionals, values, error: null }
+}
+
+/**
+ * 单项 CLI 选项读取（统一 `--name value` 与 `--name=value`，避免把 `--` 下一个开关吞作值）。
+ * @template {string | null | undefined} T
+ * @param {readonly string[]} argv
+ * @param {string} name 选项名（可带或不带 `--`）
+ * @param {T} [fallback]
+ * @returns {string | T}
+ */
+export function readCliFlag(argv, name, fallback = /** @type {T} */ (undefined)) {
+  const key = name.startsWith('--') ? name : `--${name}`
+  const list = Array.isArray(argv) ? argv : []
+  for (let i = 0; i < list.length; i += 1) {
+    const item = list[i]
+    if (typeof item !== 'string') continue
+    if (item.startsWith(`${key}=`)) return item.slice(key.length + 1)
+    if (item === key) {
+      const next = list[i + 1]
+      return typeof next === 'string' && !next.startsWith('--') ? next : /** @type {T} */ (fallback)
+    }
+  }
+  return /** @type {T} */ (fallback)
+}
+
+/** @param {readonly string[]} argv @param {string} name */
+export function hasCliFlag(argv, name) {
+  const key = name.startsWith('--') ? name : `--${name}`
+  return Array.isArray(argv) && argv.some((item) => item === key || (typeof item === 'string' && item.startsWith(`${key}=`)))
 }

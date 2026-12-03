@@ -30,25 +30,25 @@ import { appendProvenance, attributionBundleOf, batchToAnswered } from '../../ch
 import { localDateStr } from '../../checks/lib/shared/local-date.mjs'
 import { researchWorkspaceGroup, sessionLogsInGroup } from '../../checks/lib/shared/session-log.mjs'
 import { workspaceRoot } from '../../checks/lib/shared/workspace-root.mjs'
+import { hasCliFlag, readCliFlag } from '../../checks/lib/shared/cli-entry.mjs'
 import { operateOnTargetCard } from '../../checks/lib/channel/hitl-card-driver.mjs'
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..')
 const DEV_WORKSPACE = workspaceRoot({ argv: process.argv.slice(2), env: process.env, defaultRoot: join(ROOT, 'research-workspace') }).root
-// 与 tools/channel/run-kickoff.mjs 同形：name 自带 `--`（本仓约定，别在 helper 里再加一次）
-const flag = (name, fallback) => {
-  const i = process.argv.indexOf(name)
-  return i === -1 ? fallback : process.argv[i + 1]
-}
-const has = (name) => process.argv.includes(name) // 同约定：name 自带 `--`
+const ARGV = process.argv.slice(2)
+/** @type {<T extends string | null | undefined>(name: string, fallback: T) => string | T} */
+const flag = (name, fallback) => readCliFlag(ARGV, name, fallback)
+const has = (name) => hasCliFlag(ARGV, name)
 
 const PORT = flag('--port', process.env.DSH_RUN_PORT || '3083')
 const TOKEN = flag('--token', null)
 // 空串/纯空白 = 未指定（2026-09-27 实录：`--session ""` 使 text.includes('') 恒真 →
 // 点开侧栏第一个无关会话——flag 解析不得把空串当"已指定"）
 const rawSession = flag('--session', null)
-const SESSION = rawSession !== null && rawSession.trim() !== '' ? rawSession : null // 标题子串；缺省 = 最新盘侧挂起
+const SESSION = typeof rawSession === 'string' && rawSession.trim() !== '' ? rawSession : null // 标题子串；缺省 = 最新盘侧挂起
 const PICK = flag('--pick', 'recommended') // recommended | first | <1-based index>
-const CUSTOM = flag('--custom', null)
+const rawCustom = flag('--custom', null)
+const CUSTOM = typeof rawCustom === 'string' && rawCustom.trim() !== '' ? rawCustom : null
 const MAX_STEPS = Number(flag('--max-steps', '8'))
 const DRY = has('--dry-run')
 const NO_TARGET_SESSION = Symbol('no target session row')
@@ -116,12 +116,16 @@ let pendingBundle = null
 }
 // 驱动计划（点击前读盘侧形态，BUG-005）：卡共几题 + ask 形态。活等待（wait:-1）下
 // timed 600s 放行与文本消息兜底**都不可用**——脚本必须真浏览器答满，操作者必须知道这点。
-/** @type {{ questionCount: number|null, indefinite: boolean|null, callId: string|null, questions: any[] }} */
-let plan = { questionCount: null, indefinite: null, callId: null, questions: [] }
+/** @type {{ questionCount: number|null, indefinite: boolean|null, callId: string|null, questions: any[], askText: string }} */
+let plan = { questionCount: null, indefinite: null, callId: null, questions: [], askText: '' }
 {
   const s1 = pendingLogPath !== null ? readSessionEvents(pendingLogPath) : { readable: false, events: [] }
   const ask = s1.readable ? [...s1.events].reverse().find((j) => j?.type === 'tool/call' && j?.data?.name === 'ask_user_question') : undefined
-  if (ask !== undefined) plan = { ...parseAskArgs(ask.data?.arguments), questions: parseAskQuestions(ask.data?.arguments), callId: ask.data?.callId ?? null }
+  if (ask !== undefined) {
+    const rawArgs = ask.data?.arguments
+    const askText = typeof rawArgs === 'string' ? rawArgs : JSON.stringify(rawArgs ?? '')
+    plan = { ...parseAskArgs(rawArgs), questions: parseAskQuestions(rawArgs), callId: ask.data?.callId ?? null, askText }
+  }
 }
 const expectedCardKey = questionCardKeyOf(uiTargetSessionId, plan.callId)
 if (expectedCardKey === null) {
@@ -131,7 +135,7 @@ if (expectedCardKey === null) {
 // 交付代答闸（2026-10-18 端到端实测的运行纪律）：交付审阅卡在场而 review readiness 非 PASS 时，
 // **默认推荐档**会把「定稿」投给一份未过审的报告 = 交付越过前置；默认档自拒（人工裁决或显式指定）。
 {
-  const isDelivery = isDeliveryReviewCard(plan.questions ?? [])
+  const isDelivery = isDeliveryReviewCard(plan.questions ?? [], plan.askText)
   if (isDelivery) {
     const slug = pendingBundle
     let readiness = null
@@ -471,7 +475,7 @@ try {
   // 不符即响亮红（exit 1）；答案内容仍进 provenance（事实归事实，意图归意图）。
   let intentFailed = false
   if (!DRY && process.exitCode === 0 && landedBatch.length > 0 && (plan.questions ?? []).length > 0) {
-    const rec = intentReconcile({ batch: landedBatch, questions: plan.questions, pick: PICK })
+    const rec = intentReconcile({ batch: landedBatch, questions: plan.questions, pick: PICK, custom: CUSTOM })
     if (rec.ok) {
       log(`hitl-answer: 意图对账通过——answer 批与 pick=${PICK} 逐题一致`)
     } else {

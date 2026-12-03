@@ -70,3 +70,20 @@ test('evaluateSecretScan（下沉自 secret-scan.e2e）：默认只扫交付物�
   const missing = evaluateSecretScan(join(dir, 'nonexistent'))
   assert.equal(missing.exitCode, 2, 'bundle 不存在 exit 2')
 })
+
+test('EXP-064 secret-scan：覆盖 sk-proj/sk-ant 带连字符密钥，且 evidence 子目录不引发 EISDIR', () => {
+  assert.equal(findSecrets('OPENAI=sk-proj-abcdefghijklmnopqrstuvwxyz123456').length, 1)
+  assert.equal(findSecrets('ANTHROPIC=sk-ant-api03-abcdefghijklmnopqrstuvwx').length, 1)
+
+  const dir = mkdtempSync(join(tmpdir(), 'secret-subdir-'))
+  try {
+    mkdirSync(join(dir, 'final'), { recursive: true })
+    mkdirSync(join(dir, 'evidence', 'sub'), { recursive: true })
+    writeFileSync(join(dir, 'final', 'v1.md'), '# ok\n')
+    writeFileSync(join(dir, 'evidence', 'e1.md'), '# e1\n')
+    const res = evaluateSecretScan(dir, { all: true })
+    assert.equal(res.exitCode, 0)
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})

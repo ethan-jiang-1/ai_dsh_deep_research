@@ -87,3 +87,27 @@ test('first-attempt ②：先写后补（即使首写未触发 guard）同样计
   assert.equal(fa.artifacts.firstAttemptOk, 0)
   assert.equal(fa.artifacts.firstAttemptRate, 0)
 })
+
+test('EXP-050 first-attempt：guard 归因按会话隔离且按完整路径/词边界匹配，不因子串跨文件/跨会话误伤', () => {
+  const s1Events = [
+    { type: 'tool/call', time: 10, data: { callId: 'c1', name: 'write', arguments: JSON.stringify({ file_path: 'drt_z/evidence/a.md' }) } },
+    { type: 'tool/result', time: 20, data: { callId: 'c1', isError: false } },
+    // 同会话写入 t1-a.md 并触发它的 guard，不得误伤已一次成型的 a.md
+    { type: 'user/message', time: 25, data: { content: [{ type: 'text', text: '[guard:evidence-format] 刚写入的 t1-a.md 缺项，请补 drt_z/evidence/t1-a.md' }] } },
+  ]
+  const s2Events = [
+    // 另一会话提及 a.md 的 guard，绝不得污染 s1 的 a.md
+    { type: 'user/message', time: 30, data: { content: [{ type: 'text', text: '[guard:evidence-format] drt_other/evidence/a.md 缺项' }] } },
+  ]
+  const faCross = summarizeFirstAttempt({
+    sessions: [
+      { sessionId: 's1', events: s1Events.slice(0, 2) },
+      { sessionId: 's2', events: s2Events },
+    ],
+  })
+  assert.equal(faCross.artifacts.guardRemediations, 0, 's2 的 guard 提示不得跨会话归因给 s1 的 drt_z/evidence/a.md')
+  assert.equal(faCross.artifacts.firstAttemptOk, 1)
+
+  const faSub = summarizeFirstAttempt({ sessions: [{ sessionId: 's1', events: s1Events }] })
+  assert.equal(faSub.artifacts.guardRemediations, 0, 't1-a.md 的 basename a.md 子串不得误伤 evidence/a.md')
+})

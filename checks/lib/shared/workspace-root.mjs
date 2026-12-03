@@ -32,23 +32,23 @@ const DEV_WORKSPACE_ENV = 'DSH_RUN_WORKSPACE'
  */
 export function workspaceRoot({ argv = process.argv.slice(2), env = process.env, defaultRoot, flag = '--workspace', home = homedir() }) {
   const index = argv.indexOf(flag)
+  const nextVal = index !== -1 ? argv[index + 1] : undefined
+  const hasFlagValue = nextVal !== undefined && !nextVal.startsWith('-') && nextVal.trim() !== ''
   const inline = argv.find((arg) => arg.startsWith(`${flag}=`))
-  const raw = index !== -1 && argv[index + 1] !== undefined && !argv[index + 1].startsWith('-')
-    ? argv[index + 1]
-    : inline !== undefined
-      ? inline.slice(flag.length + 1)
-      : typeof env[DEV_WORKSPACE_ENV] === 'string' && env[DEV_WORKSPACE_ENV].trim() !== ''
-        ? env[DEV_WORKSPACE_ENV]
-        : typeof env[PRODUCT_WORKSPACE_ENV] === 'string' && env[PRODUCT_WORKSPACE_ENV].trim() !== ''
-          ? env[PRODUCT_WORKSPACE_ENV]
-          : defaultRoot
-  const source = index !== -1 || inline !== undefined
+  const inlineVal = inline !== undefined ? inline.slice(flag.length + 1) : undefined
+  const hasInlineValue = inlineVal !== undefined && inlineVal.trim() !== ''
+  const envDev = typeof env[DEV_WORKSPACE_ENV] === 'string' && env[DEV_WORKSPACE_ENV].trim() !== '' ? env[DEV_WORKSPACE_ENV] : null
+  const envProduct = typeof env[PRODUCT_WORKSPACE_ENV] === 'string' && env[PRODUCT_WORKSPACE_ENV].trim() !== '' ? env[PRODUCT_WORKSPACE_ENV] : null
+  const raw = hasFlagValue
+    ? nextVal
+    : hasInlineValue
+      ? inlineVal
+      : envDev ?? envProduct ?? defaultRoot
+  const source = hasFlagValue || hasInlineValue
     ? 'flag'
-    : typeof env[DEV_WORKSPACE_ENV] === 'string' && env[DEV_WORKSPACE_ENV].trim() !== ''
+    : envDev !== null || envProduct !== null
       ? 'env'
-      : typeof env[PRODUCT_WORKSPACE_ENV] === 'string' && env[PRODUCT_WORKSPACE_ENV].trim() !== ''
-        ? 'env'
-        : 'default'
+      : 'default'
   return { root: resolvePathInput(raw, home), source }
 }
 

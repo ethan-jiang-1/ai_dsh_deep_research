@@ -225,3 +225,9 @@ test('BUG-151 landedAnswerOf：预选 Recommended 的 tool/result selected 非�
   assert.equal(landedAnswerOf([events[0]]), null)
   assert.equal(landedAnswerOf([events[0], { type: 'tool/result', data: { message: { toolCallId: 'c1', content: [{ type: 'text', text: JSON.stringify({ answers: [{ id: 'x', selected: [] }] }) }] } } }]), null)
 })
+
+test('EXP-011 batchToAnswered：多选、--custom 自由文本与全空白 id 回退不丢信息', () => {
+  assert.equal(batchToAnswered([{ id: 'q1', selected: ['A', 'B'] }])[0].selected, 'A / B')
+  assert.equal(batchToAnswered([{ id: 'q1', selected: [], custom: '仅补来源日期' }])[0].selected, '仅补来源日期')
+  assert.equal(batchToAnswered([{ id: '   ', selected: ['X'] }], [{ id: 'hitl1', header: '研究类型' }])[0].prompt, '研究类型')
+})

@@ -37,7 +37,7 @@ function main() {
   if (filesIdx !== -1) {
     staged = args.slice(filesIdx + 1);
   } else {
-    const r = spawnSync('git', ['diff', '--cached', '--name-only', '--diff-filter=ACMRD'], {
+    const r = spawnSync('git', ['-c', 'core.quotepath=false', 'diff', '--cached', '--name-only', '--diff-filter=ACMRD'], {
       cwd: ROOT,
       encoding: 'utf8',
     });

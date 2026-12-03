@@ -5,6 +5,7 @@
 import { useCallback, useEffect, useRef } from 'react'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import { readArtifact } from '../../lib/run/artifact-read.ts'
+import { normalizeEvidenceRelPath } from '../../lib/run/evidence-card.ts'
 import { openRun, type RunSource } from '../../lib/run/run-context.ts'
 import {
   createEvidencePreviewCache,
@@ -37,7 +38,7 @@ export function useEvidencePreview(args: {
 
   const keyOf = (relPath: string): string => {
     const dir = bundleDirRef.current() ?? ''
-    const clean = relPath.trim().replace(/^\.\//, '')
+    const clean = normalizeEvidenceRelPath(relPath) ?? relPath.trim().replace(/^\.\//, '')
     return `${dir}::${clean}`
   }
 
@@ -46,9 +47,9 @@ export function useEvidencePreview(args: {
   }, [])
 
   const loadPreview = useCallback((relPath: string, forceRetry = false): Promise<EvidencePreviewEntry> => {
-    const clean = relPath.trim().replace(/^\.\//, '')
+    const clean = normalizeEvidenceRelPath(relPath)
     const dir = bundleDirRef.current()
-    if (sessionId === undefined || dir === null || clean.includes('..') || !clean.startsWith('evidence/')) {
+    if (sessionId === undefined || dir === null || clean === null) {
       return Promise.resolve({ state: 'invalid' })
     }
     const key = `${dir}::${clean}`

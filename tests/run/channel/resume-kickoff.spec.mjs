@@ -161,3 +161,21 @@ test('BUG-505 负控：无挂起问询的会话注入送达 → exit 0，不写�
     rmSync(fx.root, { recursive: true, force: true })
   }
 })
+
+test('EXP-012 resumeKickoff：会话日志存在但损坏不可读时拒绝注入（exit 2），不盲注也不落账', async () => {
+  const fx = fixture({ events: [] })
+  try {
+    writeFileSync(fx.logPath, '{"type":"session"\n{broken-json')
+    const { rpc, calls } = fakeRpc()
+    const result = await resumeKickoff({
+      sessionId: SESSION_ID, prompt: '继续', home: fx.home, workspaceRoot: fx.workspace, rpc,
+      attempts: 1, intervalMs: 0, sleep: async () => {},
+    })
+    assert.equal(result.code, 2, '损坏日志必须以不可预检拒注（exit 2）')
+    assert.equal(result.refused, true)
+    assert.equal(calls.length, 0, '日志不可读时不得盲注 session/prompt（可能处于 timeout:-1 活等待）')
+    assert.equal(rowCount(fx.bundle), 0)
+  } finally {
+    rmSync(fx.root, { recursive: true, force: true })
+  }
+})
