@@ -1,6 +1,7 @@
 # Agent Note: 报告首屏决策摘要——final.md 结构与审查合同
 
 Status: implemented
+Archived: 2026-12-03
 
 ## Problem
 

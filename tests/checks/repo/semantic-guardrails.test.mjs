@@ -144,6 +144,8 @@ export function scanPrograms(programs, packRoot = PACK) {
     silentCatch: [],
     unabortedController: [],
     homedirDshLeak: [],
+    /** @type {string[]} */
+    unsafeInjectCast: [],
   }
   const legacyCounts = new Map()
 
@@ -321,6 +323,22 @@ export function scanPrograms(programs, packRoot = PACK) {
           hasDshPathLiteral = true
         }
 
+        // 6. Forbid ctx.inject([... ] as never / as any) bypassing real Cordis service augmentations
+        if (ts.isCallExpression(node)
+          && ts.isPropertyAccessExpression(node.expression)
+          && node.expression.name.text === 'inject'
+          && node.arguments.length >= 1) {
+          let inner = node.arguments[0]
+          while (ts.isParenthesizedExpression(inner)) inner = inner.expression
+          if (ts.isAsExpression(inner) || ts.isTypeAssertionExpression(inner)) {
+            const typeText = inner.type.getText(sf).trim()
+            if (typeText === 'never' || typeText === 'any') {
+              const lc = sf.getLineAndCharacterOfPosition(node.getStart(sf))
+              issues.unsafeInjectCast.push(`${rel}:${lc.line + 1} 禁止 ctx.inject(... as ${typeText}) 绕过真 Cordis 服务契约——补 import type 与 pack devDependencies`)
+            }
+          }
+        }
+
         ts.forEachChild(node, visit)
       }
       visit(sf)
@@ -397,6 +415,7 @@ test('semantic-guardrails：packages/deep-research-pack/src 领域语义门禁�
     ...result.issues.silentCatch,
     ...result.issues.unabortedController,
     ...result.issues.homedirDshLeak,
+    ...result.issues.unsafeInjectCast,
   ]
   assert.equal(all.length, 0, `领域语义守卫发现 ${all.length} 处违约：\n${all.join('\n')}`)
 })
@@ -435,6 +454,14 @@ test('semantic-guardrails 反证：四类变异注入必须各自转红（虚拟
   assert.equal(v5a.issues.homedirDshLeak.length, 1, '非 startup/settings.ts 拼 join(homedir(), ".dsh") 必须红')
   assert.equal(v5b.issues.homedirDshLeak.length, 1, '非 startup/settings.ts 拼模板串 `${homedir()}/.dsh` 必须红')
   assert.equal(v5ok.issues.homedirDshLeak.length, 0, '仅注释提及 .dsh 不得误伤')
+
+  // 6. 禁止 ctx.inject(['service'] as never / as any) 绕过 DSH Cordis 真实类型契约
+  const v6a = scanVirtualSource('src/index.ts', 'declare const ctx: { inject: Function }; ctx.inject(["sessionTitle"] as never, () => {})')
+  const v6b = scanVirtualSource('src/index.ts', 'declare const ctx: { inject: Function }; ctx.inject(["sessionQuery"] as any, () => {})')
+  const v6ok = scanVirtualSource('src/index.ts', 'declare const ctx: { inject: Function }; ctx.inject(["sessionTitle"], () => {})')
+  assert.equal(v6a.issues.unsafeInjectCast.length, 1, 'ctx.inject(... as never) 必须红')
+  assert.equal(v6b.issues.unsafeInjectCast.length, 1, 'ctx.inject(... as any) 必须红')
+  assert.equal(v6ok.issues.unsafeInjectCast.length, 0, '强类型 ctx.inject([...]) 不得误伤')
 })
 
 test('semantic-guardrails 负例：readArtifact/deriveSteps/deriveBusinessBrief 非法组合编译期即红', () => {

@@ -1,6 +1,7 @@
 # Agent Note: 交付判据机械化 + 归档门红对账
 
 Status: implemented
+Archived: 2026-12-03
 
 ## Problem
 

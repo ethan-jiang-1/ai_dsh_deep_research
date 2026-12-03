@@ -7,7 +7,7 @@ export interface SessionHeaderLike {
   readonly cwd?: string
   readonly agentPreset?: string
   readonly parentSession?: string
-  readonly origin?: string
+  readonly origin?: 'subagent'
 }
 
 export interface SessionEventLike {
@@ -33,12 +33,12 @@ export interface ColdSessionSummary {
   readonly sessionId: string
   readonly updatedAt: number
   readonly agentAvailable: false
-  readonly formatStatus?: string
+  readonly formatStatus?: 'current' | 'migration-required'
   readonly running: false
   readonly blank: boolean
   readonly cwd?: string
   readonly parentSessionId?: string
-  readonly origin?: string
+  readonly origin?: 'subagent'
   readonly projections: {
     readonly kind: 'cached'
     readonly asOfSeq: number
@@ -189,7 +189,7 @@ export function shouldRenameColdUntitled(
  */
 export function buildColdSessionSummary(
   header: SessionHeaderLike,
-  formatStatus: string | undefined,
+  formatStatus: 'current' | 'migration-required' | undefined,
   snapshot: ProjectionSnapshotLike,
 ): ColdSessionSummary {
   const meta = snapshot.values.sessionListMetadata

@@ -1,6 +1,7 @@
 # Agent Note: Team 组合的 subagent 合同纠偏
 
 Status: implemented
+Archived: 2026-12-03
 
 ## Problem
 

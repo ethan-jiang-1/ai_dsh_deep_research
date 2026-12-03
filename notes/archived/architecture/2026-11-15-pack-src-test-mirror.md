@@ -1,6 +1,7 @@
 # Agent Note: pack src ↔ 测试按 domain 同名（方案 A）
 
 Status: implemented
+Archived: 2026-12-03
 
 ## Problem
 

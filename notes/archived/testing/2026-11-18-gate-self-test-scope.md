@@ -1,6 +1,7 @@
 # Agent Note: 门禁自测的范围：选择面 + fixture 复用（日常轻、发布重）
 
 Status: implemented
+Archived: 2026-12-03
 
 ## Problem
 

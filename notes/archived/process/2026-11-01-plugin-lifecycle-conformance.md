@@ -1,6 +1,7 @@
 # Agent Note: 插件生命周期合规：只写 DSH 读的东西，发布物带显示面与市场条目
 
 Status: implemented
+Archived: 2026-12-03
 
 ## Problem
 

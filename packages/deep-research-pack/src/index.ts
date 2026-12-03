@@ -9,7 +9,13 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import type { Context } from '@deepseek-ai/cordis'
+import type {} from '@deepseek-ai/dsh-app-boot'
+import type { SessionSummary } from '@deepseek-ai/dsh-api-session-controller'
+import type { SessionEvent, SessionHeader, SessionLogOffset } from '@deepseek-ai/dsh-session'
 import type { ProjectionDefinition } from '@deepseek-ai/dsh-session-projection'
+import type {} from '@deepseek-ai/dsh-session-projection-cache'
+import type {} from '@deepseek-ai/dsh-session-query'
+import type {} from '@deepseek-ai/dsh-session-title'
 import {
   RESEARCH_RUN_PROJECTION_KEY,
   applyResearchRunEvent,
@@ -24,11 +30,9 @@ import {
   buildColdSessionSummary,
   deriveFallbackSessionTitle,
   shouldRenameColdUntitled,
-  type ColdSessionSummary,
   type DeriveFallbackTitleOptions,
   type ProjectionSnapshotLike,
   type SessionEventLike,
-  type SessionHeaderLike,
 } from './session-title-fallback.ts'
 import {
   buildProjectionSafeEvents,
@@ -58,76 +62,16 @@ function loadPresetDisplayLabels(packRoot: string = PACK_ROOT): Readonly<Record<
   return labels
 }
 
-interface SessionQueryRecordLike {
-  readonly header: SessionHeaderLike
-  readonly formatStatus?: string
-}
-
-interface SessionQueryLike {
-  listSessions(signal?: AbortSignal): Promise<readonly SessionQueryRecordLike[]>
-}
-
-interface SessionProjectionCacheLike {
-  cachedSnapshot(meta: SessionHeaderLike): ProjectionSnapshotLike | undefined
-  coldSnapshot(
-    meta: SessionHeaderLike,
-    inheritedEventCount: number,
-    events: readonly SessionEventLike[],
-  ): ProjectionSnapshotLike
-}
-
-interface InspectedSessionLike {
-  readonly meta: SessionHeaderLike
-  readonly inheritedEventCount: number
-  readonly events: readonly SessionEventLike[]
-}
-
-interface SessionControllerLike {
-  inspect(sessionId: string, signal?: AbortSignal): Promise<InspectedSessionLike>
-  rename(request: { readonly sessionId: string; readonly title: string }): Promise<{
-    readonly title: string
-    readonly seq?: number
-  }>
-}
-
-interface LiveSessionLike {
-  readonly id: string
-  readonly header: SessionHeaderLike
-  snapshotEvents(): readonly SessionEventLike[]
-}
-
-interface SessionTitleServiceLike {
-  get(session: LiveSessionLike): { readonly title: string } | undefined
-  rename(session: LiveSessionLike, title: string): { readonly title: string; readonly eventSeq?: number }
-}
-
 interface HostLoggerLike {
   warn?(message: string, detail?: unknown): void
   info?(message: string, detail?: unknown): void
 }
 
-interface HostReconcileContextLike {
-  readonly sessionQuery: SessionQueryLike
-  readonly sessionProjectionCache: SessionProjectionCacheLike
-  readonly sessionController: SessionControllerLike
-  get?(name: 'sessions'): { get?(id: string): unknown } | undefined
-  get?(name: 'dshHomePath'): ((...segments: string[]) => string) | undefined
-  emit(event: 'api-session/added', summary: ColdSessionSummary): void
+interface LoggerCarrier {
   readonly logger?: HostLoggerLike | ((name: string) => HostLoggerLike | undefined)
 }
 
-interface HostLiveTitleContextLike {
-  readonly sessionTitle: SessionTitleServiceLike
-  on(
-    event: 'session/event',
-    listener: (session: LiveSessionLike, sessionEvent: SessionEventLike) => void,
-  ): () => void
-  readonly logger?: HostLoggerLike | ((name: string) => HostLoggerLike | undefined)
-}
-
-function resolveLogger(
-  host: { readonly logger?: HostLoggerLike | ((name: string) => HostLoggerLike | undefined) },
-): HostLoggerLike | undefined {
+function resolveLogger(host: LoggerCarrier): HostLoggerLike | undefined {
   const { logger } = host
   if (typeof logger === 'function') {
     return logger('deep-research-pack')
@@ -135,11 +79,7 @@ function resolveLogger(
   return logger
 }
 
-function warnHost(
-  host: { readonly logger?: HostLoggerLike | ((name: string) => HostLoggerLike | undefined) },
-  message: string,
-  detail?: unknown,
-): void {
+function warnHost(host: LoggerCarrier, message: string, detail?: unknown): void {
   try {
     const target = resolveLogger(host)
     if (typeof target?.warn === 'function') {
@@ -152,10 +92,7 @@ function warnHost(
   console.warn(message, detail ?? '')
 }
 
-function infoHost(
-  host: { readonly logger?: HostLoggerLike | ((name: string) => HostLoggerLike | undefined) },
-  message: string,
-): void {
+function infoHost(host: LoggerCarrier, message: string): void {
   try {
     resolveLogger(host)?.info?.(message)
   } catch {
@@ -164,13 +101,13 @@ function infoHost(
 }
 
 async function reconcileColdSessions(
-  host: HostReconcileContextLike,
+  host: Context,
   signal: AbortSignal,
   titleOptions: DeriveFallbackTitleOptions,
 ): Promise<void> {
   const records = await host.sessionQuery.listSessions(signal)
-  const liveSessions = host.get?.('sessions')
-  const dshHomePath = host.get?.('dshHomePath')
+  const liveSessions = host.get('sessions')
+  const dshHomePath = host.get('dshHomePath')
   const sessionsRoot = typeof dshHomePath === 'function' ? dshHomePath('sessions') : undefined
   const onFallbackWarn = (message: string, detail?: unknown): void => { warnHost(host, message, detail) }
   const readFallback = (sessionId: string) => readRawSessionFallback(sessionId, {
@@ -191,8 +128,12 @@ async function reconcileColdSessions(
     }
 
     try {
-      let snapshot = host.sessionProjectionCache.cachedSnapshot(header)
-      let inspected: InspectedSessionLike | undefined
+      let snapshot = host.sessionProjectionCache.cachedSnapshot(header) as ProjectionSnapshotLike | undefined
+      let inspected: {
+        readonly meta: SessionHeader
+        readonly inheritedEventCount: SessionLogOffset
+        readonly events: readonly SessionEvent[]
+      } | undefined
       let inspectFailed = false
       let touched = false
 
@@ -208,8 +149,8 @@ async function reconcileColdSessions(
           }
           inspected = {
             meta: header,
-            inheritedEventCount: fallback.inheritedEventCount,
-            events: fallback.events,
+            inheritedEventCount: fallback.inheritedEventCount as SessionLogOffset,
+            events: fallback.events as unknown as readonly SessionEvent[],
           }
         }
         if (signal.aborted) return
@@ -218,15 +159,24 @@ async function reconcileColdSessions(
             inspected.meta,
             inspected.inheritedEventCount,
             inspected.events,
-          )
+          ) as ProjectionSnapshotLike
         } catch (coldError) {
           inspectFailed = true
           warnHost(host, 'BUG-514 coldSnapshot fell back to safe event prefix', {
             sessionId: header.id,
             error: String(coldError),
           })
-          const safeEvents = buildProjectionSafeEvents(header, inspected.events, false, titleOptions)
-          snapshot = host.sessionProjectionCache.coldSnapshot(header, 0, safeEvents)
+          const safeEvents = buildProjectionSafeEvents(
+            header,
+            inspected.events as unknown as readonly SessionEventLike[],
+            false,
+            titleOptions,
+          )
+          snapshot = host.sessionProjectionCache.coldSnapshot(
+            header,
+            0 as SessionLogOffset,
+            safeEvents as unknown as readonly SessionEvent[],
+          ) as ProjectionSnapshotLike
         }
         warmed += 1
         touched = true
@@ -247,19 +197,29 @@ async function reconcileColdSessions(
         if (signal.aborted) return
 
         if (inspectFailed) {
-          const rawEvents = inspected?.events ?? readFallback(header.id)?.events ?? []
+          const rawEvents = (inspected?.events as unknown as readonly SessionEventLike[] | undefined)
+            ?? readFallback(header.id)?.events
+            ?? []
           const safeEvents = buildProjectionSafeEvents(header, rawEvents, true, titleOptions)
-          snapshot = host.sessionProjectionCache.coldSnapshot(header, 0, safeEvents)
+          snapshot = host.sessionProjectionCache.coldSnapshot(
+            header,
+            0 as SessionLogOffset,
+            safeEvents as unknown as readonly SessionEvent[],
+          ) as ProjectionSnapshotLike
           renamedCount += 1
           touched = true
         } else if (inspected !== undefined) {
-          const fallbackTitle = deriveFallbackSessionTitle(inspected.meta, inspected.events, titleOptions)
+          const fallbackTitle = deriveFallbackSessionTitle(
+            inspected.meta,
+            inspected.events as unknown as readonly SessionEventLike[],
+            titleOptions,
+          )
           const renamed = await host.sessionController.rename({
             sessionId: header.id,
             title: fallbackTitle,
           })
           if (signal.aborted) return
-          const cachedAfterRename = host.sessionProjectionCache.cachedSnapshot(header)
+          const cachedAfterRename = host.sessionProjectionCache.cachedSnapshot(header) as ProjectionSnapshotLike | undefined
           snapshot = {
             asOfSeq: cachedAfterRename?.asOfSeq ?? renamed.seq ?? snapshot.asOfSeq,
             values: {
@@ -276,7 +236,7 @@ async function reconcileColdSessions(
       }
 
       if (touched && snapshot.values.sessionListMetadata?.blank !== true) {
-        host.emit('api-session/added', buildColdSessionSummary(header, record.formatStatus, snapshot))
+        host.emit('api-session/added', buildColdSessionSummary(header, record.formatStatus, snapshot) as unknown as SessionSummary)
       }
     } catch (error) {
       if (signal.aborted) return
@@ -389,47 +349,39 @@ export function apply(ctx: Context): void {
 
   // 启动冷态对账：恢复缺失 session_projcache（保留 blank 空壳判定与日志标题），
   // 并为仍缺标题的非空顶层会话持久化补写可读标题并推送 `api-session/added`。
-  ctx.inject(['sessionQuery', 'sessionProjectionCache', 'sessionController'] as never, (scoped) => {
-    const host = scoped as unknown as HostReconcileContextLike
+  ctx.inject(['sessionQuery', 'sessionProjectionCache', 'sessionController'], (scoped) => {
     scoped.effect(() => {
       const abort = new AbortController()
-      void reconcileColdSessions(host, abort.signal, titleOptions).catch((error) => {
+      void reconcileColdSessions(scoped, abort.signal, titleOptions).catch((error) => {
         if (abort.signal.aborted) return
-        warnHost(host, 'BUG-514 cold session reconciliation failed', { error: String(error) })
+        warnHost(scoped, 'BUG-514 cold session reconciliation failed', { error: String(error) })
       })
       return () => abort.abort()
     }, 'deep-research-pack: cold session title reconciliation')
   })
 
-  // 活会话尾保底：仅当 turn/end（或已开启回合的 session/disposed）仍未写入任何标题时，
+  // 活会话尾保底：仅当 turn/end 仍未写入任何标题时，
   // 才以确定性文本/角色+工作区命名补写，绝不抢占 LLM 自动命名与 subagent。
-  ctx.inject(['sessionTitle'] as never, (scoped) => {
-    const host = scoped as unknown as HostLiveTitleContextLike
+  ctx.inject(['sessionTitle'], (scoped) => {
     scoped.effect(
       () =>
-        host.on('session/event', (session, sessionEvent) => {
-          if (sessionEvent.type !== 'turn/end' && sessionEvent.type !== 'session/disposed') {
+        scoped.on('session/event', (session, sessionEvent) => {
+          if (sessionEvent.type !== 'turn/end') {
             return
           }
           const { header } = session
           if (!header.cwd || header.parentSession !== undefined || header.origin === 'subagent') {
             return
           }
-          if (host.sessionTitle.get(session) !== undefined) {
+          if (scoped.sessionTitle.get(session) !== undefined) {
             return
           }
-          const events = session.snapshotEvents()
-          if (
-            sessionEvent.type === 'session/disposed'
-            && !events.some((entry) => entry.type === 'turn/start')
-          ) {
-            return
-          }
+          const events = session.snapshotEvents() as unknown as readonly SessionEventLike[]
           const fallbackTitle = deriveFallbackSessionTitle(header, events, titleOptions)
           try {
-            host.sessionTitle.rename(session, fallbackTitle)
+            scoped.sessionTitle.rename(session, fallbackTitle)
           } catch (error) {
-            warnHost(host, 'BUG-514 live session title fallback failed', {
+            warnHost(scoped, 'BUG-514 live session title fallback failed', {
               sessionId: session.id,
               eventType: sessionEvent.type,
               error: String(error),

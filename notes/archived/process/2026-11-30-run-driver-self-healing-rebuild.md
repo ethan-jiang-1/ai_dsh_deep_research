@@ -1,6 +1,7 @@
 # Agent Note: run-driver `up` 自愈 host 镜像漂移（一条命令从"漂移"到 URL）
 
 Status: implemented
+Archived: 2026-12-03
 
 ## Problem
 

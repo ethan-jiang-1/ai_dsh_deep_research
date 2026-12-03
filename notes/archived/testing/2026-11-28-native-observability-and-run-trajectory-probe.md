@@ -1,6 +1,7 @@
 # Agent Note: 继承 DSH 原生可观测能力与多角色研究轨迹诊断探针
 
 Status: implemented
+Archived: 2026-12-03
 
 ## Problem
 

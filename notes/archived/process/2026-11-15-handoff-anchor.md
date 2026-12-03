@@ -1,6 +1,7 @@
 # Agent Note: 2026-11-15 · handoff 锚：0.3.4 tag 与 `_dist` 身份分裂收口
 
 Status: implemented
+Archived: 2026-12-03
 
 ## Problem
 

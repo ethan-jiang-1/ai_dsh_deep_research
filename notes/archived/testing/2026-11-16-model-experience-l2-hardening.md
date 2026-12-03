@@ -1,6 +1,7 @@
 # Agent Note: 2026-11-16 · Model Experience L2 加固：行为级注入断言 + 恢复 DSH 规范 H4
 
 Status: implemented
+Archived: 2026-12-03
 
 ## Problem
 

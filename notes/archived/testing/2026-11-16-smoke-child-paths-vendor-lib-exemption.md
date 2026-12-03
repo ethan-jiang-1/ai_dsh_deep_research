@@ -1,6 +1,7 @@
 # Agent Note: 2026-11-16 · smoke-child-paths 豁免 vendor 构建产物 lib/
 
 Status: implemented
+Archived: 2026-12-03
 
 ## Problem
 

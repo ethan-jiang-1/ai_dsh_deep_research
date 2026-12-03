@@ -1,6 +1,7 @@
 # Agent Note: run bundle 按意图读：五问、停止条件与旧场版本规则（已落地）
 
 Status: implemented
+Archived: 2026-12-03
 
 ## Problem
 

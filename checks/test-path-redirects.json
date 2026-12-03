@@ -2055,6 +2055,46 @@
       "from": "runtime/README.md",
       "to": "docs/contracts/runtime-layout.md",
       "reason": "2026-12-03 runtime 治理：runtime/ 改为纯 gitignore 零 tracked 文件，契约正本迁至 docs/contracts/runtime-layout.md"
+    },
+    {
+      "from": "notes/implemented/feature/2026-10-23-rerun-triage-layer.md",
+      "to": "notes/archived/feature/2026-10-23-rerun-triage-layer.md",
+      "reason": "2026-12-03 归档批次：已由 docs/ 与 presets/ 完整承接，冻结层出处链经账本解析"
+    },
+    {
+      "from": "notes/implemented/process/2026-11-01-plugin-lifecycle-conformance.md",
+      "to": "notes/archived/process/2026-11-01-plugin-lifecycle-conformance.md",
+      "reason": "2026-12-03 归档批次：已由 docs/contracts/release.md、README 与 verify 门禁完整承接，冻结层出处链经账本解析"
+    },
+    {
+      "from": "notes/implemented/bug-fix/2026-11-11-team-subagent-contract.md",
+      "to": "notes/archived/bug-fix/2026-11-11-team-subagent-contract.md",
+      "reason": "2026-12-03 归档批次：已由 presets/lead/skills/team-assembly、docs 与 presets.spec 完整承接，冻结层出处链经账本解析"
+    },
+    {
+      "from": "notes/implemented/testing/2026-11-11-test-asset-coverage.md",
+      "to": "notes/archived/testing/2026-11-11-test-asset-coverage.md",
+      "reason": "2026-12-03 归档批次：已由 tests/pack 与 docs/testing.md 完整承接，冻结层出处链经账本解析"
+    },
+    {
+      "from": "notes/implemented/architecture/2026-11-15-pack-src-test-mirror.md",
+      "to": "notes/archived/architecture/2026-11-15-pack-src-test-mirror.md",
+      "reason": "2026-12-03 归档批次：已由 tests/checks/shared/pack-mirror.test.mjs 完整承接，冻结层出处链经账本解析"
+    },
+    {
+      "from": "notes/implemented/testing/2026-11-18-gate-self-test-scope.md",
+      "to": "notes/archived/testing/2026-11-18-gate-self-test-scope.md",
+      "reason": "2026-12-03 归档批次：已由 checks/smoke/gates.e2e.mjs 与 docs/guides/dev-loop.md 完整承接，冻结层出处链经账本解析"
+    },
+    {
+      "from": "notes/implemented/testing/2026-11-28-native-observability-and-run-trajectory-probe.md",
+      "to": "notes/archived/testing/2026-11-28-native-observability-and-run-trajectory-probe.md",
+      "reason": "2026-12-03 归档批次：已由 probes/analyze/run-trajectory.mjs、docs/guides/probe-playbook.md 与宿主日志完整承接，冻结层出处链经账本解析"
+    },
+    {
+      "from": "notes/implemented/process/2026-11-30-notes-align-with-dsh.md",
+      "to": "notes/archived/process/2026-11-30-notes-align-with-dsh.md",
+      "reason": "2026-12-03 归档批次：已由 notes/README.md 与 c-notes 门禁完整承接，冻结层出处链经账本解析"
     }
   ]
 }

@@ -1,6 +1,7 @@
 # Agent Note: 角色方法论传递机制——spawn 队友的技能到达缺口（验收 run 实证发现）
 
 Status: implemented
+Archived: 2026-12-03
 
 ## Problem
 

@@ -1,6 +1,7 @@
 # Agent Note: 2026-11-16 · Model Experience：Lead/Scout 首请求计价
 
 Status: implemented
+Archived: 2026-12-03
 
 ## Problem
 

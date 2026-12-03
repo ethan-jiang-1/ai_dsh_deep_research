@@ -212,6 +212,9 @@ importers:
       '@deepseek-ai/dsh-api-session-controller':
         specifier: workspace:*
         version: link:../../vendor/dsh/packages/api/session-controller
+      '@deepseek-ai/dsh-app-boot':
+        specifier: workspace:*
+        version: link:../../vendor/dsh/packages/boot/app-boot
       '@deepseek-ai/dsh-client-locale':
         specifier: workspace:*
         version: link:../../vendor/dsh/packages/client/locale
@@ -263,6 +266,15 @@ importers:
       '@deepseek-ai/dsh-session-projection':
         specifier: workspace:*
         version: link:../../vendor/dsh/packages/session/session-projection
+      '@deepseek-ai/dsh-session-projection-cache':
+        specifier: workspace:*
+        version: link:../../vendor/dsh/packages/session/session-projection-cache
+      '@deepseek-ai/dsh-session-query':
+        specifier: workspace:*
+        version: link:../../vendor/dsh/packages/session-query/session-query
+      '@deepseek-ai/dsh-session-title':
+        specifier: workspace:*
+        version: link:../../vendor/dsh/packages/session/session-title
       '@deepseek-ai/dsh-tools':
         specifier: workspace:*
         version: link:../../vendor/dsh/packages/core/tools

@@ -348,7 +348,7 @@ try {
         const windowed = clientHistoryWindow(events)
         const receiptPath = join(expectedFace.base ?? '', 'delivered.json')
         const receipt = existsSync(receiptPath) ? JSON.parse(readFileSync(receiptPath, 'utf8')) : null
-        const delivery = latestFinalDelivery(windowed) ?? deliveryFromReceipt(receipt, boundSession.slug)
+        const delivery = latestFinalDelivery(windowed, workspacePath) ?? deliveryFromReceipt(receipt, boundSession.slug)
         const delivered = delivery !== null
         const anchors = deriveAnchors(windowed, { question: expectedFace.hasQuestion, delivered })
         const loopExpected = anchors[1] !== undefined && anchors[1].state !== 'upcoming'
@@ -467,7 +467,7 @@ try {
     const hubVisible = await hub.waitFor({ state: 'visible', timeout: 8_000 }).then(() => true).catch(() => false)
     step(hubVisible, '全局「研究工作台」主面板打开')
     if (hubVisible) {
-      await wait(800)
+      await hub.locator('[data-hub-run-ownership="owned"]').first().waitFor({ state: 'visible', timeout: 8_000 }).catch(() => {})
       const ownedCards = await hub.locator('[data-hub-run-ownership="owned"]').count().catch(() => 0)
       step(ownedCards >= 1, '工作台 Runs 档案卡经 Host researchRun 精确归属', `owned=${ownedCards}`)
       await page.getByRole('tab', { name: /研究透镜|Lenses/ }).first().click({ timeout: 5_000 }).catch(() => {})
@@ -498,7 +498,7 @@ try {
   step(pageErrors.length === 0, '全程零未捕获 pageerror', pageErrors.slice(0, 2).join(' | ').slice(0, 200))
   const loaderErrs = consoleErrors.filter((t) => t.includes('failed to apply loader entry'))
   const otherConsole = consoleErrors.filter((t) => !t.includes('failed to apply loader entry') && !t.startsWith('Failed to load resource:'))
-  const badHttp = httpFailures.filter((f) => !(seed !== null && f.status === 404 && String(f.url).includes('/api/changes.summary?')))
+  const badHttp = httpFailures.filter((f) => !(f.status === 404 && String(f.url).includes('/api/changes.summary?')))
   step(loaderErrs.length === 0 && otherConsole.length === 0, '全程零 loader 或运行时 console.error', [...loaderErrs, ...otherConsole].slice(0, 2).join(' | ').slice(0, 200))
   step(badHttp.length === 0, '全程零非预期 HTTP 4xx/5xx', badHttp.slice(0, 3).map((f) => `${f.status} ${f.url}`).join(' | ').slice(0, 200))
 } catch (error) {

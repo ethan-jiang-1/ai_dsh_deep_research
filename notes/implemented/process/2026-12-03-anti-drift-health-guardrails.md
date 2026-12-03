@@ -12,13 +12,13 @@ Status: implemented
 
 ## Decision
 
-1. **BUG-514 宿主标题和解收口与边框硬化**：[`session-title-fallback.ts`](../../../packages/deep-research-pack/src/session-title-fallback.ts) 删除硬编码 `PRESET_FALLBACK_LABELS` 映射表，改由 [`src/index.ts`](../../../packages/deep-research-pack/src/index.ts) 从盘上 `presets/*.patch.yml` 的 `config.name` 动态读取；`AbortController` 移入 `scoped.effect` 内避免二次挂载复用已中止信号；优先经 DSH `dshHomePath('sessions')` 定位会话根、无明确 home 时[`session-log-fallback.ts`](../../../packages/deep-research-pack/src/session-log-fallback.ts) 拒绝偷读 `~/.dsh` 并输出显式告警（MALFORMED 行汇总计数告警，解析/探测例外均写 `@silent-catch:` 或走 `onWarn`）。[`cardTitleOf`](../../../packages/deep-research-pack/src/lib/events/tool-card.ts) 对 60 字符截断串执行 `.trimEnd()` 与 DOM 渲染对齐。
+1. **BUG-514 宿主标题和解收口与边框硬化**：[`session-title-fallback.ts`](../../../packages/deep-research-pack/src/session-title-fallback.ts) 删除硬编码 `PRESET_FALLBACK_LABELS` 映射表，改由 [`src/index.ts`](../../../packages/deep-research-pack/src/index.ts) 从盘上 `presets/*.patch.yml` 的 `config.name` 动态读取；[`src/index.ts`](../../../packages/deep-research-pack/src/index.ts) 删除 7 个手抄 `*Like` 影子接口与 `ctx.inject([... ] as never)` 强转，接入 DSH 真实服务契约类型（`@deepseek-ai/dsh-app-boot` / `dsh-api-session-controller` / `dsh-session` / `dsh-session-projection-cache` / `dsh-session-query` / `dsh-session-title`），顺带消除了 `session/event` 中永不命中的 `session/disposed` 死分支；`AbortController` 移入 `scoped.effect` 内避免二次挂载复用已中止信号；优先经 DSH `dshHomePath('sessions')` 定位会话根、无明确 home 时[`session-log-fallback.ts`](../../../packages/deep-research-pack/src/session-log-fallback.ts) 拒绝偷读 `~/.dsh` 并输出显式告警（`decodeMultiFrameZstd` 因 Node 22 `zstdDecompressSync` 只解首帧且上游未导出 `zstd.ts` 而保留）；[`cardTitleOf`](../../../packages/deep-research-pack/src/lib/events/tool-card.ts) 对 60 字符截断串执行 `.trimEnd()` 与 DOM 渲染对齐。
 2. **四道防回退机械防线扩围**：
    - **`export-dist.mjs` + `release-version` 共用 `collectReleaseAnchorInput`**：[`release-anchor.mjs`](../../../checks/lib/repo/release-anchor.mjs) 保持零 I/O 纯判据边界并提供注入 `runGit` 的 `collectReleaseAnchorInput`；[`export-dist.mjs`](../../../tools/release/export-dist.mjs) 在清目录与构建前拒用已指历史 commit 的版本号导出 `_dist/`；[`e-workspace.mjs`](../../../checks/verify/gates/e-workspace.mjs) 的 `release-version` 门禁在本地 `.git` 且该 tag 已 fetched 并指向旧 commit 时同步报 `[release-version-tag-already-used]`（无 `.git` / 未抓 tag 的浅克隆安全退回，不造假红）。
    - **`role-list-sync` 扩围至 `packages/deep-research-pack/src/`**：[`b-pack.mjs`](../../../checks/verify/gates/b-pack.mjs) 去注释后同时检查单行数组、`[...]` 与 `{...}` 对象字面量角色键（`≥3` 键）；保留 `tools/record/record-role-fixture.mjs` 的 `ROLE_PROMPTS` 只做探针字典。
-   - **`semantic-guardrails` 扩围两道规则**：[`semantic-guardrails.test.mjs`](../../../tests/checks/repo/semantic-guardrails.test.mjs) 拦截无 `/* @silent-catch: ... */` 说明的 `catch { return; / return undefined; / continue; / break; }` 控制流静默回退，并禁止在 `src/startup/settings.ts` 之外拼装 `homedir()` 与 `.dsh`。
+   - **`semantic-guardrails` 扩围三道规则**：[`semantic-guardrails.test.mjs`](../../../tests/checks/repo/semantic-guardrails.test.mjs) 拦截无 `/* @silent-catch: ... */` 说明的 `catch { return; / return undefined; / continue; / break; }` 控制流静默回退，禁止在 `src/startup/settings.ts` 之外拼装 `homedir()` 与 `.dsh`，并拦截 `src/` 中 `ctx.inject([... ] as never / as any)` 绕过真 Cordis 服务契约的强转。
 3. **T0 上下文下放至 ≤8,500 字符 + 4 角色活快照重录**：将 `content/manual.md` 中研究视角（lens）长段规则、信源分级表、机械边界与交叉验证细则下放至 [`evidence-and-lenses.md`](../../../packages/deep-research-pack/content/generic/evidence-and-lenses.md)（无 `{{...}}` 插值），`manual.md` 降至 8,489 字符并保持 `{{research_pack_root}}/content/generic/evidence-and-lenses.md` 指针与全部契约表/字段；按 `snapshots/README` 纪律重录 `lead`/`analyst`/`critic`/`scout` 4 份实模型快照并经 `--update-expected` 刷新 `ui.expected.md`。
-4. **`tests-typecheck` 单次编译共享与资产代谢**：[`checkjs-ratchet.mjs`](../../../checks/lib/test-infra/checkjs-ratchet.mjs) 在单次 `ts.createProgram` 遍历中同时返回 scoped `counts` 与全量 `rawCounts`，[`tests-typecheck.test.mjs`](../../../tests/checks/test-infra/tests-typecheck.test.mjs) 复用单次编译产物（实测该文件耗时由 ≈107s 降至 ≈21.7s）；清理空目录 `notes/proposed/process/`，按 `archiving-a-note` 逐篇取证将 5 篇失去未来决策价值的早期节点/修复摘要（含被本轮 `0.3.10` 取代的 `0.3.9` 收口 Note 与 `0.3.8`、`t0-budget-two-tier`、`source-handoff-repair`、`green-truth`）归档并重录 `notes/archived/manifest.json` 封印（`158` 篇）。
+4. **`tests-typecheck` 单次编译共享与资产代谢**：[`checkjs-ratchet.mjs`](../../../checks/lib/test-infra/checkjs-ratchet.mjs) 在单次 `ts.createProgram` 遍历中同时返回 scoped `counts` 与全量 `rawCounts`，[`tests-typecheck.test.mjs`](../../../tests/checks/test-infra/tests-typecheck.test.mjs) 复用单次编译产物；清理空目录 `notes/proposed/process/` 与零文件残留 `.pi/`，按 `archiving-a-note` 逐篇取证将两批共 23 篇已由 `docs/`、门禁与测试完整吸收且无活面入链的早期历史 Note（含前序 `0.3.9`、`0.3.8` 及 `2026-10/11` 阶段性落地记账）归档，重录 `notes/archived/manifest.json` 封印（`176` 篇，`notes/implemented/` 降至 `123` 篇活跃）；`runtime-clean --prune-home` 清理弃用 profile。
 5. **版本重锚 `0.3.10`**：根与 pack 两处 `package.json` 及 live 安装文档同步升至 `0.3.10`，重生成 `_dist/` 三件与 `docs/reference/*.generated.md`、`tests/fixtures/asset-ledger/ledger.json`。
 
 ## Alternatives considered
@@ -31,7 +31,7 @@ Status: implemented
 
 - **防线先红后绿反证**：
   - `role-list-sync-src-object-literal` 注入案例（`gates.e2e.mjs --gate=role-list-sync`）：2/2 注入案例（含 `src/` 对象字面量）红→绿；
-  - `semantic-guardrails.test.mjs` 虚拟 TypeChecker 变异（`v3b`/`v3c`/`v5`）先红后绿（3/3 PASS）；
+  - `semantic-guardrails.test.mjs` 虚拟 TypeChecker 变异（`v3b`/`v3c`/`v5`/`v6`）先红后绿（全部 PASS）；
   - 未升版 `0.3.9` 时实跑 `node tools/release/export-dist.mjs` 与 `verify.mjs --only=release-version` 均按 `[release-version-tag-already-used]` 真红拒出（exit 1），升版 `0.3.10` 后转绿；`release-anchor.test.mjs` 8/8 PASS。
 - **静态、类型与回归门禁**：
   - `node checks/release/release-check.mjs`：`OK version=0.3.10`（未打 tag 待提交后打 `0.3.10`）；
@@ -42,7 +42,8 @@ Status: implemented
   - `pack.e2e.mjs` · `doctor.e2e.mjs` · `lifecycle.entry.mjs` · `release.entry.mjs --install-only`：ALL PASS；
   - `snapshot-replay.entry.mjs --read-only --layers a,b,c`（隔离录制 home）：5 场景 A/B + `scout` C0–C5 ALL PASS；
   - `bash tools/build/bootstrap.sh --check`：就绪；
-  - **未跑（环境负载保护）**：`client-load.entry.mjs --seed tests/fixtures/client-load-home` 因本机 `load/cpu`（2.42 / 4.22 > 1.5）触发门卫自拒 `NOT-RUN (exit 2)`；独立浏览器视觉压测仍须低负载窗口复验。
+  - [`client-load.entry.mjs`](../../../checks/smoke/client-load.entry.mjs) 与 [`client-load-reference.support.mjs`](../../../checks/smoke/client-load-reference.support.mjs) 同步传入 `workspacePath` 给 `latestFinalDelivery(windowed, cwd)`（对齐浏览器 `useStatusFeed` 绝对路径终稿判定），工作台 Runs 等待条件改为 `[data-hub-run-ownership="owned"]` 显式就绪并放行 DSH 无内存变化记录的预期 `404 /api/changes.summary?`；在 `load/cpu=0.94` 健康窗口下，**无 `--seed` 开发 home（`owned=5`）与 `--seed tests/fixtures/client-load-home`（`owned=1`）双模式全部 ALL PASS（exit 0）**；
+  - `run-driver.mjs up` 自愈刷新 `runtime/harness-home` 至 `0.3.10` 并探针 GREEN，`doctor.mjs --install-only` 12/12 通过。
 
 ## Related
 
@@ -54,4 +55,4 @@ Status: implemented
 - **代价 = `export-dist` 与 `verify` 对已打 tag 版本零容忍**：任何历史版本号只要本地 `.git` 有对应 tag 且不在 `HEAD`，构建/导出/verify 即红，不能先重建旧版 tarball 再补版本号。
 - **代价 = `src/` 写法约束收紧**：新增 3 角色以上对象字面量、未标注 `@silent-catch:` 的控制流吞错或直拼 `homedir() + '.dsh'` 都会阻断提交；合法解析容错须显式标注理由或走结构化告警。
 - **代价 = `checkjs-ratchet` 返回结构增 `rawCounts`**：保持既有 `{ counts, fileCount, samples }` 兼容，靠单次 `ts.createProgram` 将 `tests-typecheck` 由 ~107s 降至 ~21.7s。
-- **残余**：`client-load.entry` 本轮因宿主负载 > 1.5 记为 NOT-RUN；待提交并打 annotated tag `0.3.10` 后可按需补跑 `release-check --handoff`。
+- **残余**：`0.3.10` 待最终提交决定正式发版时按 `docs/contracts/release.md` 打本地 annotated tag `0.3.10` 并复验 `release-check --handoff`。

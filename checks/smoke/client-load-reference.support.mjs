@@ -79,7 +79,7 @@ export function prepareClientLoadReference({ root, sessionsRoot, sessionGroup })
     // 里看不见（只显示承诺行）——拿全量日志选目标会选到"历史上交付过、但这会儿看不见"的会话。
     // `tail` = 交付事件离日志末尾的距离（越小越新），选取顺序按它排。
     const windowed = windowedEvents
-    const delivery = latestFinalDelivery(windowed)
+    const delivery = latestFinalDelivery(windowed, join(root, 'research-workspace'))
     // 交付目标也只在**窗口内可绑**时成立（否则 ⑤ 区整个不渲染，门根本不存在）。
     if (slug !== undefined && delivery !== null && !probeTitled && !stillHot && deliveredSessions.length < 8) {
       let tail = Number.POSITIVE_INFINITY

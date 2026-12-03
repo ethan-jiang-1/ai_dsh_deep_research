@@ -1,6 +1,7 @@
 # Agent Note: 测试资产覆盖收口：模板 schema 集、解析键、具名非 quick 类型
 
 Status: implemented
+Archived: 2026-12-03
 
 ## Problem
 

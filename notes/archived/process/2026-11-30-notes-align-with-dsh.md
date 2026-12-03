@@ -1,6 +1,7 @@
 # Agent Note: notes 制度与 DSH 完全对齐——class 轴、机器 token、骨架与封印
 
 Status: implemented
+Archived: 2026-12-03
 
 ## Problem
 

@@ -1,6 +1,7 @@
 # Agent Note: rerun 不满转接层——用户说法 ↔ 我们的手段（已落地）
 
 Status: implemented
+Archived: 2026-12-03
 
 ## Problem
 

@@ -1,6 +1,7 @@
 # Agent Note: 2026-11-16 · 子进程管道输出统一 setEncoding('utf8')（多字节 chunk 边界假红）
 
 Status: implemented
+Archived: 2026-12-03
 
 ## Problem
 
