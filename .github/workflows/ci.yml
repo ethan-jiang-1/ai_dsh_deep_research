@@ -48,6 +48,12 @@ jobs:
       - name: Verify (structural gates)
         run: source tools/env.sh && pnpm verify
 
+      - name: Release anchor check (keyless)
+        run: source tools/env.sh && pnpm release:check
+
+      - name: Generated docs check
+        run: source tools/env.sh && pnpm docs:check
+
       - name: Lint (oxlint)
         run: source tools/env.sh && pnpm lint
 

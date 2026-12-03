@@ -27,6 +27,16 @@ export function runC() {
     fail(gate, 'notes/ 下零篇 Note——扫描范围失效（防空语料）');
   } else if (errors.length === 0) {
     note(gate, `${notes.length} 篇 Note 结构一致（${NOTE_LIFECYCLES.join(' / ')} + ${NOTE_ARCHIVE}；class 闭集 = ${NOTE_CLASSES.length} 类）`);
+    for (const lifecycle of NOTE_LIFECYCLES) {
+      const lDir = join(ROOT, 'notes', lifecycle);
+      if (!existsSync(lDir)) continue;
+      for (const ent of readdirSync(lDir, { withFileTypes: true })) {
+        if (!ent.isDirectory()) continue;
+        if (readdirSync(join(lDir, ent.name)).length === 0) {
+          note(gate, `notes/${lifecycle}/${ent.name}/ 为空类目目录——若无待办提案可 rmdir 清理避免空壳堆积`);
+        }
+      }
+    }
   }
 }
 
@@ -143,7 +153,14 @@ export function runC() {
     for (const item of missing) {
       fail(gate, `${item.rel}: 无现行 owner 承接边——正文没有指向 docs/contracts|guides|testing|decisions、tests/、checks/ 的链接，也没有现行面链回它；补 owner 或归档`);
     }
-    if (missing.length === 0) note(gate, `${active.length} 篇活跃 Note 均有现行 owner 承接边（出链或现行面入链）`);
+    if (missing.length === 0) {
+      const ACTIVE_NOTE_WARN = 145;
+      if (active.length > ACTIVE_NOTE_WARN) {
+        note(gate, `${active.length} 篇活跃 Note 均有现行 owner 承接边（> ${ACTIVE_NOTE_WARN} 预警线——建议按 archiving-a-note 做一轮代谢筛选）`);
+      } else {
+        note(gate, `${active.length} 篇活跃 Note 均有现行 owner 承接边（出链或现行面入链）`);
+      }
+    }
   }
 }
 

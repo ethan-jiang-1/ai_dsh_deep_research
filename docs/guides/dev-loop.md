@@ -237,7 +237,7 @@ fresh clone 一次性准备（submodule / `pnpm install` / `source tools/env.sh`
 - **双 home + 裸 `dsh` 拦截**：`source tools/env.sh` 将 `DSH_HOME` 重定向到 `runtime/harness-home/` 并拦截全局 `dsh` 指向本仓 `vendor/dsh` 源码。
 - **换 pin 后先构建**：`bash tools/build/vendor-build.sh --clean`（全流程 = [bumping-vendor-pin 技能](../../.agents/skills/bumping-vendor-pin/SKILL.md) §2/§4）。
 - **run 通道**：`node tools/channel/run-driver.mjs up`（底层 = `bash tools/channel/boot-run.sh`），用法见 [run-ops.md](./run-ops.md)。
-- **提交门禁**：`source tools/env.sh` 幂等启用 `tools/hooks/pre-commit`（`set -euo pipefail` + 暂存面改动路由与静默背压，红灯或 `executed_tests == 0` 即拦 commit，`PRE_COMMIT_FULL=1` 可跑全量，教训见 [agent-friendly-polish Note 教训 4](../../notes/archived/process/2026-09-24-agent-friendly-polish.md)）；应急 `--no-verify` 须在 commit message 说明跳过的面与理由。
+- **提交门禁**：`source tools/env.sh` 幂等启用 `tools/hooks/pre-commit`（`set -euo pipefail` + 暂存面改动路由与静默背压——改 `packages/deep-research-pack/src/**` 自动带上 `semantic-guardrails`，红灯或 `executed_tests == 0` 即拦 commit，`PRE_COMMIT_FULL=1` 可跑全量，教训见 [agent-friendly-polish Note 教训 4](../../notes/archived/process/2026-09-24-agent-friendly-polish.md)）；应急 `--no-verify` 须在 commit message 说明跳过的面与理由。
 
 ## 4. 收尾程序（同 diff，五件）
 
@@ -245,7 +245,7 @@ fresh clone 一次性准备（submodule / `pnpm install` / `source tools/env.sh`
 
 1. docs 只写 now：改过的语义面同步对应文档（合同随代码同 diff）；
 2. 若有 proposed RFC 且决定理由需长期保留，将正文改写为已交付事实后迁 `notes/implemented/`。该 Note 含状态行/决定/输掉的方案/实际跑过的验证/环境状态；正文改写与状态格式见 [notes/AGENTS](../../notes/AGENTS.md)，并非每项交付都要求 Note；
-3. `pnpm verify` + `pnpm test` 全绿（涉及面按 §2 加跑）；
+3. `pnpm verify` + `pnpm test` 全绿（涉及面按 §2 加跑；跨面、门禁或发布锚改动按 `reviewing-a-delivery` 独立复核并反向验证「打完本版 tag 后下一轮升版是否死锁」）；
 4. 入口链探针（条目改动面含根/子树 AGENTS 或入口链时必跑，否则按节奏）——机械版：`source tools/env.sh && node probes/behavior/entry-chain-probe.mjs`（真模型档；真值机械抽取 + 软断言；无凭据时退化为语义版人工）；
 5. commit（窄证据切片：只提交本条目相关改动；pre-commit 钩子自动复跑 verify+tests 拦红灯——§3）。
 

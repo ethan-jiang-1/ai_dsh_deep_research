@@ -100,3 +100,24 @@ test('EXP-003 change-scope-route: notes/** 带齐 note-owner 与 note-seal；pac
   const scriptPlan = routePreCommitScope(['packages/deep-research-pack/scripts/doctor.mjs']);
   assert.ok(scriptPlan.testPatterns.includes('tests/pack/scripts/*.spec.mjs'), 'pack scripts/** 须路由 tests/pack/scripts/*.spec.mjs');
 });
+
+test('change-scope-route: 改 packages/deep-research-pack/src/** 在 pre-commit 自动带 semantic-guardrails，其他面不误拉', () => {
+  for (const srcFile of [
+    'packages/deep-research-pack/src/index.ts',
+    'packages/deep-research-pack/src/client/index.ts',
+    'packages/deep-research-pack/src/guards/index.ts',
+  ]) {
+    const plan = routePreCommitScope([srcFile]);
+    assert.ok(plan.testPatterns.includes('tests/checks/repo/semantic-guardrails.test.mjs'), `${srcFile} 必须路由 semantic-guardrails`);
+  }
+  for (const nonSrcFile of [
+    'packages/deep-research-pack/presets/lead.patch.yml',
+    'packages/deep-research-pack/content/manual.md',
+    'docs/policy.md',
+    'checks/verify/gates/c-notes.mjs',
+    'tools/env.sh',
+  ]) {
+    const plan = routePreCommitScope([nonSrcFile]);
+    assert.equal(plan.testPatterns.includes('tests/checks/repo/semantic-guardrails.test.mjs'), false, `${nonSrcFile} 不应拉起 semantic-guardrails`);
+  }
+});

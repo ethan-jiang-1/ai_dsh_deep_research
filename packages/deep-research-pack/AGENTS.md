@@ -31,6 +31,7 @@ launcher/scaffold，没有自定义安装器**。包级当前合同在 [README.m
   （`role-list-sync` 门禁）；
 - 手册/模板是**包内容**：改 `content/`（模板路径用 `{{research_pack_root}}`），不往工作区写文件；
   包内不得重新出现 `workspace/` 种子（`content-shape` 门禁）；新内容放哪/怎么长 = [contracts/presets.md](../../docs/contracts/presets.md)。
+- **反回退守则（改 `src/` 提交期即跑 `semantic-guardrails` + `role-list-sync`）**：不硬编码角色表（读 `presets/*.patch.yml`）；不在 `src/startup/settings.ts` 外拼 `homedir() + '.dsh'`；不在 `effect` 外持 `AbortController`；不用 `return undefined`/`continue` 静默吞 `catch`（合理容错标 `/* @silent-catch: <理由> */` 或 `onWarn`）；已打 git tag 的版本先升两处 `package.json` 再导出 `_dist/`。
 
 ## 模型可见文本（persona / skill / 手册）
 

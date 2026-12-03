@@ -1,6 +1,6 @@
 // change-scope-route.mjs — pre-commit 按暂存改动面路由 verify 门禁与 node:test 最小覆盖集合（灵感来自 vendor/dsh/scripts/change-scope.ts）。
-// 目标：本地常规提交压到 <15s（跳过两项数十秒级的全仓 TS Compiler 扫描：scripts-typecheck（含 BUG-051 smoke 标识符检查）/ semantic-guardrails，
-// 这些全量重检与 tsc 类型检查由 Push CI 兜底），同时绝不绕过安全/卫生/暂存配对守卫。
+// 目标：本地常规提交压到 <15s（跳过数十秒级的全仓 checkJs 扫描 scripts-typecheck，留给全量 pnpm test 与 Push CI；
+// 改 pack src/ 时单独带上 semantic-guardrails ~6.8s 防回退），同时绝不绕过安全/卫生/暂存配对守卫。
 
 export const ALWAYS_VERIFY_GATES = [
   'secrets-untracked',
@@ -74,10 +74,9 @@ const REPO_TOOL_GATES = [
   'docs-reference-fresh',
 ];
 
-/** 重型全仓 ts.createProgram 守卫（单件 26–42s），留给全量 pnpm test 与 Push CI。 */
+/** 重型全仓 checkJs 守卫（checks/lib|verify + tools/channel 全图），留给全量 pnpm test 与 Push CI。 */
 export const HEAVY_TYPECHECKER_TESTS = new Set([
   'tests/checks/repo/scripts-typecheck.test.mjs',
-  'tests/checks/repo/semantic-guardrails.test.mjs',
 ]);
 
 const BASE_SANITY_TESTS = [
@@ -116,6 +115,7 @@ export function routePreCommitScope(stagedFiles, opts = {}) {
   let hasPackContent = false;
   let hasPackCode = false;
   let hasPackGuards = false;
+  let hasPackSrc = false;
   let hasChecksOrTools = false;
   let hasCiOrRoot = false;
   let hasWriteBoundary = false;
@@ -135,6 +135,7 @@ export function routePreCommitScope(stagedFiles, opts = {}) {
     }
     if (f.startsWith('packages/deep-research-pack/')) {
       hasPack = true;
+      if (f.startsWith('packages/deep-research-pack/src/')) hasPackSrc = true;
       if (f.startsWith('packages/deep-research-pack/src/client/')) hasPackClient = true;
       else if (f.startsWith('packages/deep-research-pack/src/guards/')) hasPackGuards = true;
       else if (f.startsWith('packages/deep-research-pack/presets/') || f.startsWith('packages/deep-research-pack/content/')) hasPackContent = true;
@@ -193,6 +194,9 @@ export function routePreCommitScope(stagedFiles, opts = {}) {
     if (hasPackGuards) {
       tests.add('tests/pack/contract/*.spec.mjs');
       tests.add('tests/pack/guards/*.spec.mjs');
+    }
+    if (hasPackSrc) {
+      tests.add('tests/checks/repo/semantic-guardrails.test.mjs');
     }
     if (hasPackCode) {
       tests.add('tests/cockpit/lib/**/*.spec.mjs');

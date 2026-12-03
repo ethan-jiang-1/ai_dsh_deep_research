@@ -8,7 +8,7 @@ import { join } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { ROOT, PACK, fail, note } from '../context.mjs';
-import { T0_HARD_MAX_CHARS } from '../../lib/repo/content-budget.mjs';
+import { T0_HARD_MAX_CHARS, T0_TRIGGER_CHARS, T0_WARN_CHARS } from '../../lib/repo/content-budget.mjs';
 import { artifactFreshness, packInputRoots } from '../../lib/shared/artifact-freshness.mjs';
 import { collectReleaseAnchorInput, evaluateRelease } from '../../lib/repo/release-anchor.mjs';
 
@@ -31,6 +31,8 @@ export function runE() {
     // 实例 = plan.md 的 W 语法搬模板+research-planning skill、claim 细则搬 claim-verdict skill。
     if (manual.length > T0_HARD_MAX_CHARS)
       fail(gate, `content/manual.md ${manual.length} 字符 > ${T0_HARD_MAX_CHARS} 硬顶——模型可见常驻面先下放/压缩，不扩顶`);
+    else if (manual.length > T0_WARN_CHARS)
+      note(gate, `content/manual.md ${manual.length}/${T0_TRIGGER_CHARS} 字符（下放触发余量仅 ${Math.max(0, T0_TRIGGER_CHARS - manual.length)}）——建议尽快将细则下放至 content/generic/`);
     const vars = [...manual.matchAll(/{{([^}]+)}}/g)].map((m) => m[1]);
     const unexpected = vars.filter((v) => v !== 'research_pack_root');
     if (unexpected.length > 0) fail(gate, `content/manual.md 出现未注册插值 {{${unexpected[0]}}}——只有 research_pack_root 由 src/content 注册`);

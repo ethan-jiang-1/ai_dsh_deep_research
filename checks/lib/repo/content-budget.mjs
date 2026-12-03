@@ -3,7 +3,8 @@
 // 为什么两级：10,000 是 2026-11-11 首刀后的“该下放了”触发，由
 // tests/pack/contract/content-disclosure.spec.mjs 在每次回归里把守；12,288 是 content-shape 门禁的
 // 失控硬顶（历史值 = 11,227 + ~9% 余量）。触发不是硬顶的豁免：过 10,000 先下放/压缩，
-// 不挪用硬顶余量。两个数只在本文件定义。
+// 不挪用硬顶余量（另设 9,000 近阈预警线供 verify 打印非阻塞 note）。三档阈值均只在本文件定义。
+export const T0_WARN_CHARS = 9_000;
 export const T0_TRIGGER_CHARS = 10_000;
 export const T0_HARD_MAX_CHARS = 12_288;
 export const T0_MAX_BYTES = 18_000;
