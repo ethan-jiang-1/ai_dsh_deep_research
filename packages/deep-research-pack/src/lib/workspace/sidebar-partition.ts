@@ -19,6 +19,7 @@ export interface SidebarSessionItem {
   readonly pinned?: boolean | undefined
   readonly archived?: boolean | undefined
   readonly running?: boolean | undefined
+  readonly agentPreset?: string | undefined
   readonly projection: ResearchRunProjection | null
 }
 
@@ -72,6 +73,12 @@ function activePhaseRank(phase: ResearchRunPhase | undefined): number {
   }
 }
 
+function isInternalMethodCoach(item: SidebarSessionItem): boolean {
+  const proj = item.projection
+  if (proj !== null && (proj.phase !== 'idle' || proj.slug !== null)) return false
+  return item.agentPreset === 'method-editor' || item.id.startsWith('method-coach-')
+}
+
 /**
  * 确定性分类单个顶层会话：
  * - `blank === true` → `draft`
@@ -112,6 +119,7 @@ export function partitionSidebarSessions<T extends SidebarSessionItem>(
 
   for (const item of items) {
     if (item.origin === 'subagent') continue
+    if (isInternalMethodCoach(item)) continue
     if (item.archived === true || (archivedIds?.has(item.id) ?? false)) continue
 
     if (targetCwd !== null) {

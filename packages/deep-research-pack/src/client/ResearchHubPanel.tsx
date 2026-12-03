@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } fro
 import type {} from '@deepseek-ai/dsh-client-ui-sidebar/client'
 import type {} from '@deepseek-ai/dsh-client-ui-session/client'
 import type { PropsLocale, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots'
-import { Button, IconSearchOutlineRegular, SegmentedTabs } from '@deepseek-ai/dsh-client-ui-primitives'
+import { Button, IconBrowseOutlineRegular, SegmentedTabs } from '@deepseek-ai/dsh-client-ui-primitives'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import { scanRunsCatalog, type RunCatalogResult } from '../lib/workspace/runs-catalog.ts'
 import type { RunSource } from '../lib/run/run-context.ts'
@@ -46,7 +46,7 @@ export type ResearchHubPanelProps = PropsRuntime<'main'> & PropsLocale<'deepRese
 
 /** 左侧栏全局入口图标（`sidebar.panellist`）。 */
 export function ResearchHubIcon({ size }: PropsRuntime<'sidebar.panellist'>): ReactNode {
-  return <IconSearchOutlineRegular size={size} />
+  return <IconBrowseOutlineRegular size={size} />
 }
 
 /**

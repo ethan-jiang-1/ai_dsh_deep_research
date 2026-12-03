@@ -8,7 +8,7 @@ import type { Context as ClientContext } from '@deepseek-ai/cordis'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import type { MainPanelId } from '@deepseek-ai/dsh-client-ui-layout/client'
 import type { SidebarPanelMetadata } from '@deepseek-ai/dsh-client-ui-sidebar/client'
-import type { ShortcutCatalogEntry } from '@deepseek-ai/dsh-client-shortcuts/client'
+import type { ShortcutCatalogEntry, ShortcutFixedInput, ShortcutGesture, Shortcuts } from '@deepseek-ai/dsh-client-shortcuts/client'
 import type {} from '@deepseek-ai/dsh-client-ui-renderer/client'
 import type {} from '@deepseek-ai/dsh-client-locale/client'
 import { resolveSlotLabel, type HostObservable } from '@deepseek-ai/dsh-client-ui-slots'
@@ -49,6 +49,18 @@ const EMPTY_SHORTCUTS_SNAPSHOT: HostObservable<readonly ShortcutCatalogEntry[]> 
   subscribe: () => () => {},
 }
 
+/** 判定物理键盘手势是否命中已规范化的 DSH 快捷键绑定（复用 `ctx.shortcuts.catalog` 有效键位）。 */
+export function matchesNormalizedBinding(
+  gesture: Pick<ShortcutGesture, 'code' | 'control' | 'alt' | 'shift' | 'meta'>,
+  binding: { readonly code: string; readonly secondCode?: string | undefined; readonly modifiers: readonly string[] },
+): boolean {
+  if (binding.secondCode !== undefined || gesture.code !== binding.code) return false
+  return gesture.control === binding.modifiers.includes('control')
+    && gesture.alt === binding.modifiers.includes('alt')
+    && gesture.shift === binding.modifiers.includes('shift')
+    && gesture.meta === binding.modifiers.includes('meta')
+}
+
 export interface RegisterResearchSidebarDeps {
   readonly startResearch: () => void
   readonly openSession: (sessionId: SessionId) => void
@@ -85,8 +97,26 @@ export function registerResearchSidebar(
   scoped.effect(() => scoped.locale.subscribe(syncSidebarPanels), 'deep-research-pack: sidebar panel locale sync')
 
   const shortcutsSnapshot = (): HostObservable<readonly ShortcutCatalogEntry[]> =>
-    (scoped.get('shortcuts') as { readonly catalog?: HostObservable<readonly ShortcutCatalogEntry[]> } | undefined)?.catalog
-    ?? EMPTY_SHORTCUTS_SNAPSHOT
+    (scoped.get('shortcuts') as Shortcuts | undefined)?.catalog ?? EMPTY_SHORTCUTS_SNAPSHOT
+  const searchRequests = createLocalSnapshot(0)
+
+  ;(scoped as unknown as {
+    inject(names: readonly string[], callback: (withShortcuts: ClientContext & { readonly shortcuts: Shortcuts }) => void): void
+  }).inject(['shortcuts'], (withShortcuts) => {
+    const svc = withShortcuts.shortcuts
+    if (typeof svc.observeFixedInput !== 'function') return
+    withShortcuts.effect(() => svc.observeFixedInput((input: ShortcutFixedInput) => {
+      if (input.type !== 'keydown') return
+      if (input.gesture.composing || input.gesture.defaultPrevented || input.gesture.repeat) return
+      if (input.context.modal !== null || input.context.region === 'terminal') return
+      const entry = svc.catalog?.getSnapshot().find((row) => row.id === 'session.search')
+      if (entry?.binding === null || entry?.binding === undefined) return
+      if (entry.issue !== null || entry.conflicts.length > 0) return
+      if (!matchesNormalizedBinding(input.gesture, entry.binding)) return
+      input.consume()
+      searchRequests.set(searchRequests.getSnapshot() + 1)
+    }), 'deep-research-pack: sidebar search shortcut handoff')
+  })
 
   scoped.effect(() => scoped.slots.inject(RESEARCH_SIDEBAR_SLOT, () => scoped.slots.register({
     name: RESEARCH_SIDEBAR_SLOT,
@@ -145,6 +175,7 @@ export function registerResearchSidebar(
         await deps.sendInstruction(sessionId, deps.t('sidebarPromotePrompt'))
       },
       chooseWorkspace: deps.chooseWorkspace,
+      hooks: { searchRequests },
     }),
   }, ResearchSidebarBrowser)), 'deep-research-pack: research sidebar browser')
 

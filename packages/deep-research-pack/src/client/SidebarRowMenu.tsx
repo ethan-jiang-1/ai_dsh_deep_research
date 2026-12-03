@@ -90,6 +90,8 @@ export function SidebarRowMenu({
           type="button"
           className={css.tinyIconBtn}
           aria-label={t('sidebarMenuMoreAria')}
+          aria-haspopup="menu"
+          aria-expanded={open}
           onClick={(event) => {
             event.stopPropagation()
             setOpen((prev) => !prev)
@@ -238,6 +240,7 @@ export function SidebarSearchBox({
   clearLabel,
   onChange,
   onClear,
+  onClose,
 }: {
   readonly inputRef: RefObject<HTMLInputElement>
   readonly value: string
@@ -245,6 +248,7 @@ export function SidebarSearchBox({
   readonly clearLabel: string
   readonly onChange: (next: string) => void
   readonly onClear: () => void
+  readonly onClose?: (() => void) | undefined
 }): ReactNode {
   return (
     <div className={css.searchBox}>
@@ -257,6 +261,13 @@ export function SidebarSearchBox({
         placeholder={placeholder}
         value={value}
         onChange={(event) => { onChange(event.target.value) }}
+        onKeyDown={(event) => {
+          if (event.key === 'Escape') {
+            event.preventDefault()
+            onClear()
+            onClose?.()
+          }
+        }}
       />
       {value !== '' && (
         <button type="button" className={css.searchClear} aria-label={clearLabel} onClick={onClear}>

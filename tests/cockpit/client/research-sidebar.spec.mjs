@@ -16,7 +16,7 @@ import { SlotRegistry } from '../../../vendor/dsh/packages/client/ui-renderer/sr
 import { zh, en } from '../../../packages/deep-research-pack/src/client/locales.ts'
 import { ResearchSidebarShell } from '../../../packages/deep-research-pack/src/client/ResearchSidebarShell.tsx'
 import { ResearchSidebarBrowser } from '../../../packages/deep-research-pack/src/client/ResearchSidebarBrowser.tsx'
-import { registerResearchSidebar } from '../../../packages/deep-research-pack/src/client/research-sidebar-wiring.ts'
+import { matchesNormalizedBinding, registerResearchSidebar } from '../../../packages/deep-research-pack/src/client/research-sidebar-wiring.ts'
 import {
   RESEARCH_SHELL_LEADING_SLOT,
   RESEARCH_SIDEBAR_SLOT,
@@ -195,6 +195,97 @@ test('ResearchSidebarBrowser：三段隔离、去黑话、点击报告直达简�
   } finally {
     rtl.cleanup()
   }
+})
+
+test('ResearchSidebarBrowser：行级「…」菜单 aria-expanded、重命名弹窗往返、部分归档失败隔离与快捷键唤起搜索', async () => {
+  const rtl = await loadRtl()
+  const renamed = []
+  const archived = []
+  let searchTick = 0
+  let expandCalls = 0
+  const base = makeBrowserProps()
+  const multiOldSessions = {
+    ...base.useSessions((s) => s),
+    ids: ['s-rep-1', 's-old-fail', 's-old-ok', 'method-coach-hidden'],
+    byId: {
+      's-rep-1': base.useSessions((s) => s).byId['s-rep-1'],
+      's-old-fail': { id: 's-old-fail', title: '十天前会报错的闲聊', blank: false, updatedAt: NOW - 10 * DAY, cwd: '/ws/a', projectionValues: undefined },
+      's-old-ok': { id: 's-old-ok', title: '十天前可归档的闲聊', blank: false, updatedAt: NOW - 11 * DAY, cwd: '/ws/a', projectionValues: undefined },
+      'method-coach-hidden': { id: 'method-coach-hidden', title: '方法编辑', blank: false, updatedAt: NOW - 1 * DAY, cwd: '/ws/a', projectionValues: { agentPreset: 'method-editor' } },
+    },
+  }
+
+  try {
+    const view = rtl.render(createElement(ResearchSidebarBrowser, makeBrowserProps({
+      useSessions: (sel) => sel(multiOldSessions),
+      useSearchRequests: (sel) => sel(searchTick),
+      expandSidebar: () => { expandCalls += 1 },
+      renameSession: async (id, title) => { renamed.push([id, title]) },
+      archiveSession: async (id) => {
+        if (id === 's-old-fail') throw new Error('session-locked')
+        archived.push(id)
+      },
+    })))
+
+    // 1. 行级「…」菜单保持 aria-expanded=true 且点击「重命名」弹出原生 Modal 并提交 renameSession
+    const moreBtn = view.container.querySelector('[data-row-key="session:s-rep-1"] button[aria-label="更多操作"]')
+    assert.ok(moreBtn)
+    assert.equal(moreBtn.getAttribute('aria-expanded'), 'false')
+    rtl.fireEvent.click(moreBtn)
+    assert.equal(moreBtn.getAttribute('aria-expanded'), 'true', '菜单展开时触发钮必须标明 aria-expanded=true 以锁住 rowActions 不塌缩')
+    const renameItem = [...document.querySelectorAll('[role="menu"] [role="menuitem"]')].find((el) => el.textContent?.includes('重命名'))
+    assert.ok(renameItem, '菜单中应出现「重命名」项')
+    rtl.fireEvent.click(renameItem)
+    const dialog = document.querySelector('[role="dialog"]')
+    assert.ok(dialog, '点击「重命名」后必须弹出原生 Modal 对话框')
+    const input = dialog.querySelector('input')
+    assert.ok(input)
+    rtl.fireEvent.change(input, { target: { value: '工业自动化 2026 终版简报' } })
+    const confirmBtn = [...dialog.querySelectorAll('button')].find((b) => b.textContent?.includes('保存'))
+    assert.ok(confirmBtn)
+    rtl.fireEvent.click(confirmBtn)
+    await rtl.act(async () => {})
+    assert.deepEqual(renamed, [['s-rep-1', '工业自动化 2026 终版简报']])
+    assert.equal(document.querySelector('[role="dialog"]'), null, '保存成功后弹窗应关闭')
+
+    // 2. 内部 method-coach 会话不得漏进「其他对话」，且批量归档单条失败不阻断其余
+    rtl.fireEvent.click(view.container.querySelector('[data-row-key="overflow:other-chats"]'))
+    assert.equal(view.container.querySelector('[data-row-key="session:method-coach-hidden"]'), null, '内部 method-coach 不得漏进其他对话')
+    rtl.fireEvent.click(view.container.querySelector('[data-testid="research-sidebar-sweep-other"]'))
+    await rtl.act(async () => {})
+    assert.deepEqual(archived, ['s-old-ok'], '第一条归档失败后仍须继续归档其余旧对话')
+    assert.match(view.container.querySelector('[role="alert"]')?.textContent ?? '', /session-locked/, '失败原因须诚实呈现到提示条')
+
+    // 3. 搜索快捷键递增 searchRequest 时展开并打开搜索框，按 Escape 清空并收起
+    searchTick = 1
+    view.rerender(createElement(ResearchSidebarBrowser, makeBrowserProps({
+      wide: false,
+      useSessions: (sel) => sel(multiOldSessions),
+      useSearchRequests: (sel) => sel(searchTick),
+      expandSidebar: () => { expandCalls += 1 },
+    })))
+    assert.equal(expandCalls, 1, '折叠态触发搜索快捷键应请求展开侧栏')
+    view.rerender(createElement(ResearchSidebarBrowser, makeBrowserProps({
+      wide: true,
+      useSessions: (sel) => sel(multiOldSessions),
+      useSearchRequests: (sel) => sel(searchTick),
+      expandSidebar: () => { expandCalls += 1 },
+    })))
+    const searchInput = view.container.querySelector('[data-testid="research-sidebar-search-input"]')
+    assert.ok(searchInput, '触发搜索快捷键后应渲染搜索框')
+    rtl.fireEvent.keyDown(searchInput, { key: 'Escape' })
+    assert.equal(view.container.querySelector('[data-testid="research-sidebar-search-input"]'), null, '按 Escape 应清空并关闭搜索框')
+  } finally {
+    rtl.cleanup()
+  }
+})
+
+test('matchesNormalizedBinding：精确匹配物理键与修饰键组合', () => {
+  const webMacSearch = { code: 'KeyK', modifiers: ['alt', 'meta'] }
+  assert.equal(matchesNormalizedBinding({ code: 'KeyK', control: false, alt: true, shift: false, meta: true }, webMacSearch), true)
+  assert.equal(matchesNormalizedBinding({ code: 'KeyK', control: false, alt: false, shift: false, meta: true }, webMacSearch), false)
+  assert.equal(matchesNormalizedBinding({ code: 'KeyJ', control: false, alt: true, shift: false, meta: true }, webMacSearch), false)
+  assert.equal(matchesNormalizedBinding({ code: 'KeyK', control: false, alt: true, shift: true, meta: true }, webMacSearch), false)
 })
 
 test('registerResearchSidebar 真实 SlotRegistry 装配：sidebar+shell.leading 声明 8 子槽且与 ui-workspace 并存零冲突', async () => {

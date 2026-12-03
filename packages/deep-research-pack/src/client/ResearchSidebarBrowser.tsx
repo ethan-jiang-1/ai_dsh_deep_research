@@ -54,7 +54,10 @@ export interface ResearchSidebarBrowserInjected {
   readonly renameSession: (sessionId: SessionId, title: string) => Promise<void>
   readonly promoteSession: (sessionId: SessionId) => Promise<void>
   readonly chooseWorkspace: () => Promise<void>
+  readonly useSearchRequests?: (<T>(selector: (count: number) => T) => T) | undefined
 }
+
+const useZeroSearchRequests = <T,>(selector: (count: number) => T): T => selector(0)
 
 export type ResearchSidebarBrowserProps =
   PropsRuntime<'sidebar.workspaces'>
@@ -87,25 +90,16 @@ function activeNoteOf(
 
 /** 左侧栏参谋台列表：进行中（待确认置顶） + 研究报告（单行书架直达简报） + 折叠其他对话。 */
 export function ResearchSidebarBrowser({
-  wide,
-  expandSidebar,
-  useSessions,
-  useWorkspaces,
-  usePanelInfo,
-  openSession,
-  openSessionFinal,
-  backToChat,
-  pinSession,
-  unpinSession,
-  archiveSession,
-  renameSession,
-  promoteSession,
-  chooseWorkspace,
-  t,
+  wide, expandSidebar, useSessions, useWorkspaces, usePanelInfo,
+  openSession, openSessionFinal, backToChat, pinSession, unpinSession,
+  archiveSession, renameSession, promoteSession, chooseWorkspace,
+  useSearchRequests = useZeroSearchRequests, t,
 }: ResearchSidebarBrowserProps): ReactNode {
   const sessionsState = useSessions((state) => state)
   const workspacesState = useWorkspaces((state) => state)
   const panelActive = usePanelInfo((info) => info.activePanelId !== null)
+  const searchRequestCount = useSearchRequests((n) => n)
+  const lastSearchRequestRef = useRef(searchRequestCount)
 
   const [searchOpen, setSearchOpen] = useState(false)
   const [searchQuery, setSearchQuery] = useState('')
@@ -121,11 +115,24 @@ export function ResearchSidebarBrowser({
   useEffect(() => {
     if (wide && pendingSearchFocusRef.current) {
       pendingSearchFocusRef.current = false
-      const timer = window.setTimeout(() => { searchInputRef.current?.focus() }, 180)
+      const timer = window.setTimeout(() => { searchInputRef.current?.focus(); searchInputRef.current?.select() }, 180)
       return () => { window.clearTimeout(timer) }
     }
     return undefined
   }, [wide])
+
+  useEffect(() => {
+    if (searchRequestCount === lastSearchRequestRef.current) return
+    lastSearchRequestRef.current = searchRequestCount
+    setSearchOpen(true)
+    if (!wide) {
+      pendingSearchFocusRef.current = true
+      expandSidebar()
+      return undefined
+    }
+    const timer = window.setTimeout(() => { searchInputRef.current?.focus(); searchInputRef.current?.select() }, 20)
+    return () => { window.clearTimeout(timer) }
+  }, [searchRequestCount, wide, expandSidebar])
 
   const currentSessionId = useMemo<SessionId | undefined>(() => {
     if (panelActive) return undefined
@@ -144,54 +151,39 @@ export function ResearchSidebarBrowser({
     const out: BrowserSessionRow[] = []
     for (const id of sessionsState.ids) {
       const raw = sessionsState.byId[id] as {
-        readonly id: SessionId
-        readonly title?: string
-        readonly displayTitle?: string
-        readonly blank?: boolean
-        readonly updatedAt?: number
-        readonly cwd?: string
-        readonly origin?: string
-        readonly running?: boolean
+        readonly id: SessionId; readonly title?: string; readonly displayTitle?: string
+        readonly blank?: boolean; readonly updatedAt?: number; readonly cwd?: string
+        readonly origin?: string; readonly running?: boolean
+        readonly projectionValues?: { readonly agentPreset?: unknown }
       } | undefined
       if (raw === undefined) continue
       const projection = selectSessionResearchProjection(snap, id)
+      const livePreset = (sessionsState.projectionsBySession[id]?.values as { readonly agentPreset?: unknown } | undefined)?.agentPreset
+      const presetRaw = livePreset ?? raw.projectionValues?.agentPreset
+      const agentPreset = typeof presetRaw === 'string' ? presetRaw : undefined
       const fallbackTitle = projection?.slug ? `drt_${projection.slug}` : t('sidebarUntitled')
       const title = (raw.title ?? raw.displayTitle ?? '').trim() || fallbackTitle
       out.push({
-        id,
-        title,
-        blank: raw.blank === true,
+        id, title, blank: raw.blank === true,
         updatedAt: typeof raw.updatedAt === 'number' ? raw.updatedAt : (projection?.updatedAt ?? 0),
-        cwd: raw.cwd,
-        origin: raw.origin,
-        pinned: pinnedSet.has(id),
-        running: raw.running === true,
-        projection,
+        cwd: raw.cwd, origin: raw.origin, pinned: pinnedSet.has(id), running: raw.running === true, agentPreset, projection,
       })
     }
     return out
   }, [sessionsState, pinnedSet, t])
 
   const effectiveWorkspaceCwd = workspacesState.items.length > 1 ? selectedWorkspacePath : null
-  const partitioned = useMemo(
-    () => partitionSidebarSessions(rows, {
-      query: searchQuery,
-      workspaceCwd: effectiveWorkspaceCwd,
-      archivedIds: archivedSet,
-      pinnedIds: pinnedSet,
-    }),
-    [rows, searchQuery, effectiveWorkspaceCwd, archivedSet, pinnedSet],
-  )
+  const partitioned = useMemo(() => partitionSidebarSessions(rows, {
+    query: searchQuery, workspaceCwd: effectiveWorkspaceCwd, archivedIds: archivedSet, pinnedIds: pinnedSet,
+  }), [rows, searchQuery, effectiveWorkspaceCwd, archivedSet, pinnedSet])
 
   const otherExpanded = otherExpandedManual
     || shouldAutoExpandOtherDrawer(partitioned.other, currentSessionId, searchQuery)
 
   const nowMs = Date.now()
   const timeLabels = useMemo(() => ({
-    justNow: t('sidebarTimeJustNow'),
-    minutes: t('sidebarTimeMinutes'),
-    hours: t('sidebarTimeHours'),
-    days: t('sidebarTimeDays'),
+    justNow: t('sidebarTimeJustNow'), minutes: t('sidebarTimeMinutes'),
+    hours: t('sidebarTimeHours'), days: t('sidebarTimeDays'),
   }), [t])
 
   const runSafe = (action: () => Promise<void>): void => {
@@ -214,7 +206,11 @@ export function ResearchSidebarBrowser({
   const sweepStaleOther = (): void => {
     if (partitioned.staleOtherIds.length === 0) return
     runSafe(async () => {
-      for (const id of partitioned.staleOtherIds) await archiveSession(id as SessionId)
+      const failed: string[] = []
+      for (const id of partitioned.staleOtherIds) {
+        try { await archiveSession(id as SessionId) } catch (err: unknown) { failed.push(errorDetailOf(err)) }
+      }
+      if (failed.length > 0) throw new Error(failed[0])
     })
   }
   const startRename = (item: BrowserSessionRow): void => {
@@ -270,9 +266,7 @@ export function ResearchSidebarBrowser({
 
   const renderMenu = (item: BrowserSessionRow, section: 'active' | 'delivered' | 'other'): ReactNode => (
     <SidebarRowMenu
-      pinned={item.pinned}
-      section={section}
-      t={t}
+      pinned={item.pinned} section={section} t={t}
       onOpenChat={() => { openChat(item.id) }}
       onOpenFinal={section === 'delivered' && item.projection?.deliveredPath !== null ? () => { openReport(item) } : undefined}
       onPromote={section === 'other' ? () => { runSafe(() => promoteSession(item.id)) } : undefined}
@@ -303,6 +297,7 @@ export function ResearchSidebarBrowser({
           clearLabel={t('sidebarSearchClear')}
           onChange={setSearchQuery}
           onClear={() => { setSearchQuery('') }}
+          onClose={() => { setSearchOpen(false) }}
         />
       )}
 

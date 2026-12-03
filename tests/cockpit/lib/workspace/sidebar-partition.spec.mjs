@@ -161,6 +161,28 @@ test('partitionSidebarSessions：搜索词按标题或 slug 匹配并隐藏空�
   assert.deepEqual(byTitle.other.map((x) => x.id), ['o1'])
 })
 
+test('partitionSidebarSessions：隐藏内部方法编辑（method-coach-* / method-editor）会话，但保留已迁入正式研究的报告', () => {
+  const items = [
+    { id: 'method-coach-1', title: '方法编辑', blank: false, updatedAt: NOW - 10 * DAY, projection: null },
+    { id: 'method-coach-2', title: 'Method Editor', blank: false, updatedAt: NOW - 1 * HOUR, agentPreset: 'method-editor', projection: proj({ phase: 'idle', slug: null }) },
+    { id: 'method-coach-legacy-lead', title: '方法编辑', blank: false, updatedAt: NOW - 22 * DAY, agentPreset: 'lead', projection: null },
+    { id: 'custom-editor', title: '方法编辑', blank: false, updatedAt: NOW - 1 * HOUR, agentPreset: 'method-editor', projection: null },
+    {
+      id: 'method-coach-migrated',
+      title: '工业自动化行业格局',
+      blank: false,
+      updatedAt: NOW - 2 * HOUR,
+      agentPreset: 'method-editor',
+      projection: proj({ phase: 'delivered', slug: 'ind-auto', deliveredPath: 'drt_ind-auto/final/readable-v1.md' }),
+    },
+    { id: 'normal-chat', title: '普通闲聊', blank: false, updatedAt: NOW - 1 * DAY, projection: null },
+  ]
+  const res = partitionSidebarSessions(items, { nowMs: NOW })
+  assert.deepEqual(res.delivered.map((x) => x.id), ['method-coach-migrated'], '已迁入正式研究的 method-coach 会话必须保留在研究报告区')
+  assert.deepEqual(res.other.map((x) => x.id), ['normal-chat'], '纯内部方法编辑会话不得漏进其他对话区')
+  assert.deepEqual(res.staleOtherIds, [], '纯内部方法编辑会话不得混入待整理旧对话清单')
+})
+
 test('shouldAutoExpandOtherDrawer 与 formatRelativeTime', () => {
   const other = [{ id: 'o1', title: '闲聊', blank: false, updatedAt: NOW, projection: null }]
   assert.equal(shouldAutoExpandOtherDrawer(other, 'r1', ''), false)
