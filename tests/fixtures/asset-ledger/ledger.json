@@ -533,6 +533,16 @@
       "sunset": "随门禁/台账合同退役"
     },
     {
+      "path": "tests/checks/shared/runtime-layout.test.mjs",
+      "domain": "checks",
+      "lane": "checks",
+      "class": "check-gate",
+      "cost": "fast-inproc",
+      "uniqueClaim": "runtime/ 布局闭集契约守卫（防止未来脚本随性新建 runtime/<foo> 或向 runtime/ 塞入 tracked 文件）。",
+      "oracleType": "external",
+      "sunset": "随门禁/台账合同退役"
+    },
+    {
       "path": "tests/checks/shared/skill-golden.test.mjs",
       "domain": "checks",
       "lane": "checks",
@@ -2408,7 +2418,7 @@
       "lane": "spec",
       "class": "unit-pure",
       "cost": "fast-inproc",
-      "uniqueClaim": "runtime-clean-core 回归：白名单/保留期/安全边界 + 真实临时目录树与 symlink 验证（R4 升级为 structured）。",
+      "uniqueClaim": "runtime-clean-core 回归：白名单/保留期/缓存/滚动/在飞锁保护/harness-home 审计 + 真实临时目录树与 symlink 验证。",
       "oracleType": "structured",
       "sunset": "随被测模块删除"
     },

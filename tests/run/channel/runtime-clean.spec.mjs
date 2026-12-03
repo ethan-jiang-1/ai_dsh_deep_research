@@ -1,31 +1,45 @@
-// runtime-clean-core 回归：白名单/保留期/安全边界 + 真实临时目录树与 symlink 验证（R4 升级为 structured）。
+// runtime-clean-core 回归：白名单/保留期/缓存/滚动/在飞锁保护/harness-home 审计 + 真实临时目录树与 symlink 验证。
 // 反证：把 classifyRuntimePath 的 standalone 正则放宽到任意顶层名 → “未知顶层目录”用例红；
-// 把 cutoff 比较改成 <= → “恰在 cutoff 当天”用例红；还原后绿。
+// 把 cutoff 比较改成 <= → “恰在 cutoff 当天”用例红；把 cache 的 rootSymlink 检查删掉 → “cache 根自身为 symlink”用例红；还原后绿。
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { lstatSync, mkdtempSync, rmSync, statSync, symlinkSync, utimesSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { classifyRuntimePath, planRuntimeCleanup } from '../../../checks/lib/channel/runtime-clean-core.mjs'
+import {
+  auditRuntimeLayout,
+  classifyHomeDebris,
+  classifyRuntimePath,
+  planRuntimeCleanup,
+  RUNTIME_TOP_LEVEL_BUCKETS,
+} from '../../../checks/lib/channel/runtime-clean-core.mjs'
 
 const DAY = 86_400_000
 const NOW = Date.UTC(2026, 10, 4, 0, 0, 0)
 const old = (days = 30) => NOW - days * DAY
 const fresh = (days = 1) => NOW - days * DAY
 
-test('classifyRuntimePath：只认白名单容器/实验根，永不认 harness-home / 未知 / 穿越', () => {
+test('classifyRuntimePath：只认白名单桶/实例/缓存/滚动/实验根，永不认 harness-home / scenes / 未知 / 穿越', () => {
   assert.equal(classifyRuntimePath('field-sim'), 'standalone')
   assert.equal(classifyRuntimePath('field-sim2'), 'standalone')
   assert.equal(classifyRuntimePath('probe-sessions-2026-10-18'), 'standalone')
   assert.equal(classifyRuntimePath('explore-20261026'), 'standalone')
+  assert.equal(classifyRuntimePath('tmp-scratch'), 'standalone')
   assert.equal(classifyRuntimePath('research-tmp'), 'standalone')
   assert.equal(classifyRuntimePath('smoke-workspace/old-run'), 'container-child')
+  assert.equal(classifyRuntimePath('smoke-workspace/npm-cache'), 'cache')
+  assert.equal(classifyRuntimePath('smoke-workspace/pnpm-store'), 'cache')
+  assert.equal(classifyRuntimePath('smoke-workspace/run-verdicts'), null, '滚动目录根本身不是整棵删除目标')
+  assert.equal(classifyRuntimePath('smoke-workspace/run-verdicts/2026-12-03-up'), 'rolling-child')
+  assert.equal(classifyRuntimePath('instances/agent'), 'instance')
+  assert.equal(classifyRuntimePath('instances'), null, 'instances 容器根本身不是候选')
+  assert.equal(classifyRuntimePath('instances/agent/home'), null, '实例按整包清理，不拆删内层子项')
   assert.equal(classifyRuntimePath('scenes/case-a'), null, 'scenes 是运行证据，不在工具范围')
   assert.equal(classifyRuntimePath('smoke-workspace'), null, '容器根本身不是候选')
   assert.equal(classifyRuntimePath('harness-home'), null)
   assert.equal(classifyRuntimePath('harness-home/sessions'), null)
   assert.equal(classifyRuntimePath('unknown-dir'), null)
-  assert.equal(classifyRuntimePath('smoke-workspace/a/b'), null, '只清直接子项，不递归猜')
+  assert.equal(classifyRuntimePath('smoke-workspace/a/b'), null, '只清直接子项或已登记滚动子项，不递归猜')
   assert.equal(classifyRuntimePath('smoke-workspace/.gitkeep'), null, '点文件（目录占位）不是清理目标')
   assert.equal(classifyRuntimePath('../escape'), null)
   assert.equal(classifyRuntimePath('/tmp/escape'), null)
@@ -60,6 +74,77 @@ test('planRuntimeCleanup：整棵子树过期才删；新子树、symlink、未�
   assert.deepEqual(eq.remove.map((entry) => entry.relPath), ['field-sim2'])
 })
 
+test('planRuntimeCleanup：缓存内部 symlink 不阻断清理（rootSymlink 仍拒绝）；活通道/活实例锁保护；滚动上限裁剪', () => {
+  const entries = [
+    { relPath: 'smoke-workspace/npm-cache', sizeBytes: 113 * 1024 * 1024, newestMtimeMs: fresh(1), symlink: true, rootSymlink: false },
+    { relPath: 'smoke-workspace/pnpm-store', sizeBytes: 10 * 1024 * 1024, newestMtimeMs: old(30), symlink: true, rootSymlink: true },
+    { relPath: 'smoke-workspace/web.log', sizeBytes: 4096, newestMtimeMs: old(30) },
+    { relPath: 'smoke-workspace/cdp-ask-old', sizeBytes: 4096, newestMtimeMs: old(30) },
+    { relPath: 'instances/busy', sizeBytes: 1024, newestMtimeMs: old(30), activeLock: true },
+    { relPath: 'instances/idle', sizeBytes: 2048, newestMtimeMs: old(30), activeLock: false },
+    { relPath: 'smoke-workspace/run-verdicts/2026-12-03-up', sizeBytes: 100, newestMtimeMs: fresh(1) },
+    { relPath: 'smoke-workspace/run-verdicts/2026-12-02-up', sizeBytes: 100, newestMtimeMs: fresh(2) },
+    { relPath: 'smoke-workspace/run-verdicts/2026-12-01-up', sizeBytes: 100, newestMtimeMs: fresh(3) },
+  ]
+  const plan = planRuntimeCleanup(entries, {
+    now: NOW,
+    olderThanDays: 0,
+    includeCache: true,
+    keepLatest: 2,
+    liveChannelActive: true,
+  })
+  assert.deepEqual(
+    plan.remove.map((e) => e.relPath),
+    ['instances/idle', 'smoke-workspace/cdp-ask-old', 'smoke-workspace/npm-cache', 'smoke-workspace/run-verdicts/2026-12-01-up'],
+  )
+  const kept = new Map(plan.keep.map((e) => [e.relPath, e.reason]))
+  assert.equal(kept.get('smoke-workspace/pnpm-store'), 'symlink', 'cache 根自身是 symlink 时仍拒绝')
+  assert.equal(kept.get('smoke-workspace/web.log'), 'live-channel', '通道在飞时即使 olderThanDays=0 也不删控制面')
+  assert.equal(kept.get('instances/busy'), 'live-instance', '活跃锁实例不可删')
+  assert.equal(kept.get('smoke-workspace/run-verdicts/2026-12-03-up'), 'rolling-keep')
+  assert.equal(kept.get('smoke-workspace/run-verdicts/2026-12-02-up'), 'rolling-keep')
+})
+
+test('classifyHomeDebris & auditRuntimeLayout：识别历史留尸/弃用 profile/smoke 污染会话与 scenes 裸件，不误伤活跃核心', () => {
+  assert.equal(classifyHomeDebris('_archive-2026-11-04'), 'home-debris')
+  assert.equal(classifyHomeDebris('_removed-smoke-sessions-20261028'), 'home-debris')
+  assert.equal(classifyHomeDebris('_quarantine-2026-11-04'), 'home-debris')
+  assert.equal(classifyHomeDebris('storages/workspace.json.bak-20261104'), 'home-backup')
+  assert.equal(classifyHomeDebris('profiles/research'), 'deprecated-profile')
+  assert.equal(classifyHomeDebris('profiles/deep-research'), null, '当前主线 profile 永不标为垃圾')
+  assert.equal(classifyHomeDebris('runs/cn-ai-chip-adoption'), 'legacy-home-run')
+  assert.equal(classifyHomeDebris('sessions/--Users-x-runtime-smoke-workspace-cdp-ask-1--'), 'smoke-session-group')
+  assert.equal(classifyHomeDebris('sessions/--Users-x-research-workspace--'), null, '主工作区会话永不误判')
+  assert.equal(classifyHomeDebris('settings.json'), null)
+
+  assert.deepEqual(
+    auditRuntimeLayout({
+      topNames: [...RUNTIME_TOP_LEVEL_BUCKETS, '.DS_Store'],
+      homeChildren: ['settings.json', 'profiles', 'sessions', 'storages'],
+      profileNames: ['deep-research'],
+      storageFiles: ['workspace.json'],
+      runNames: [],
+      sessionGroups: ['--Users-x-research-workspace--'],
+      sceneFiles: [],
+    }),
+    [],
+  )
+
+  const issues = auditRuntimeLayout({
+    topNames: ['harness-home', 'rogue-dir'],
+    homeChildren: ['_archive-2026-11-04'],
+    profileNames: ['deep-research', 'research'],
+    storageFiles: ['workspace.json', 'workspace.json.bak2'],
+    runNames: ['old-run'],
+    sessionGroups: ['--Users-x-runtime-smoke-workspace--'],
+    sceneFiles: ['loose.png'],
+  })
+  assert.deepEqual(
+    issues.map((i) => i.kind),
+    ['unregistered-top', 'home-debris', 'deprecated-profile', 'home-backup', 'legacy-home-run', 'smoke-session-group', 'loose-scene-file'],
+  )
+})
+
 test('planRuntimeCleanup：真实临时 filesystem（symlink + utimes 回拨 mtime）保护软链与未到期树；非法参数 fail-loud', () => {
   const dir = mkdtempSync(join(tmpdir(), 'runtime-clean-spec-'))
   try {
@@ -86,4 +171,5 @@ test('planRuntimeCleanup：真实临时 filesystem（symlink + utimes 回拨 mti
   assert.throws(() => planRuntimeCleanup(null), /entries 必须是数组/)
   assert.throws(() => planRuntimeCleanup([], { now: Number.NaN }), /now 必须是有限数/)
   assert.throws(() => planRuntimeCleanup([], { olderThanDays: -1 }), /olderThanDays/)
+  assert.throws(() => planRuntimeCleanup([], { keepLatest: -1 }), /keepLatest/)
 })

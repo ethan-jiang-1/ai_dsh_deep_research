@@ -2050,6 +2050,11 @@
       "from": "checks/smoke/data.entry.mjs",
       "to": "checks/smoke/lifecycle.entry.mjs",
       "reason": "2026-11-29 D60 round 3：data.entry 吸收进 lifecycle.entry（a8f051a8）；notes 现在时段路径合同（doc-paths 查簿）补登"
+    },
+    {
+      "from": "runtime/README.md",
+      "to": "docs/contracts/runtime-layout.md",
+      "reason": "2026-12-03 runtime 治理：runtime/ 改为纯 gitignore 零 tracked 文件，契约正本迁至 docs/contracts/runtime-layout.md"
     }
   ]
 }

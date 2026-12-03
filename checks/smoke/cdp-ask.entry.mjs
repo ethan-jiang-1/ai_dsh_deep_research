@@ -20,12 +20,11 @@
 // verdict 契约（checks/AGENTS §冒烟脚本可靠性纪律）：exit 0 = 全绿 / 1 = 断言红 / 2 = 未跑
 // （未 source tools/env.sh、缺凭据、vendor 产物缺失）——**未跑 ≠ 通过**。
 // 端口自持有：3115（认领制；用完释放到静默）。
-// 遗留物（预期，与其它冒烟一致）：每次跑在 `runtime/smoke-workspace/` 留一个同名工作区目录、并在
-// 会话根留一个 `…-cdp-ask-<ts>--` 会话组——那是失败时的事后证据（成功也不清，磁盘代价可忽略）。
-// 用法：source tools/env.sh && node checks/smoke/cdp-ask.entry.mjs [--port 3115]
+// 遗留物：成功时默认自清 `WORKSPACE`；失败、未跑或传 `--keep` 时保留 `runtime/smoke-workspace/cdp-ask-<ts>` 现场。
+// 用法：source tools/env.sh && node checks/smoke/cdp-ask.entry.mjs [--port 3115] [--keep]
 import { spawn } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
-import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { IDLE_SEND_LABELS, INFLIGHT_SEND_LABELS } from '../lib/probes/probe-send-target.mjs';
@@ -40,6 +39,7 @@ const arg = (name, fallback) => {
   return i === -1 ? fallback : process.argv[i + 1];
 };
 const PORT = Number(arg('port', '3115'));
+const KEEP = process.argv.includes('--keep');
 const BASE = `http://127.0.0.1:${PORT}`;
 const HOME = process.env.DSH_HOME ? resolve(process.env.DSH_HOME) : null;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -237,6 +237,9 @@ console.log(!allOk
   : phase3NotRun
     ? 'cdp-ask.entry: 未跑（阶段③前置缺席：turn 未保持 open）——①② 已绿，③ 未判，未跑 ≠ 通过'
     : 'cdp-ask.entry: ALL PASS（空闲态发出并落盘 + 续跑唤醒落盘 + 在飞态 Queue message 标签命中；在飞态落盘时机不作判据）');
+if (allOk && !phase3NotRun && !KEEP) {
+  rmSync(WORKSPACE, { recursive: true, force: true });
+}
 // verdict 契约：前置缺席 = 2（未跑，优先于全绿）；断言红 = 1；全绿 = 0。
 // 形状由 tests/checks/shared/smoke-contract.test.mjs 钉住（真实字面 = 下一行）。
 if (allOk && phase3NotRun) process.exit(2);

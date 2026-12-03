@@ -29,7 +29,7 @@
 | channel | `checks/lib/channel/resume-kickoff` | `tests/run/channel/resume-kickoff.spec.mjs` |
 | channel | `checks/lib/channel/run-channel` | `tests/run/channel/run-driver-contract.spec.mjs` |
 | channel | `checks/lib/channel/run-e2e` | `tests/run/channel/run-e2e.spec.mjs` |
-| channel | `checks/lib/channel/runtime-clean-core` | `tests/run/channel/runtime-clean.spec.mjs` |
+| channel | `checks/lib/channel/runtime-clean-core` | `tests/checks/shared/runtime-layout.test.mjs`<br>`tests/run/channel/runtime-clean.spec.mjs` |
 | channel | `checks/lib/channel/start-lock` | `tests/checks/channel/start-lock.test.mjs` |
 | gates | `checks/lib/gates/acceptance-check` | `tests/run/gates/acceptance-check.spec.mjs` |
 | gates | `checks/lib/gates/bundle-date-sanity` | `tests/run/gates/bundle-date-sanity.spec.mjs` |
@@ -92,7 +92,7 @@
 | repo | `checks/lib/repo/publish-manifest` | `tests/checks/repo/publish-manifest.test.mjs` |
 | repo | `checks/lib/repo/redirect-ledger` | `tests/checks/repo/redirect-ledger.test.mjs` |
 | repo | `checks/lib/repo/release-anchor` | `tests/checks/repo/release-anchor.test.mjs` |
-| repo | `checks/lib/repo/shipped-surface` | `tests/checks/repo/shipped-surface.test.mjs`<br>`tests/pack/contract/package-contract.spec.mjs` |
+| repo | `checks/lib/repo/shipped-surface` | `tests/checks/repo/shipped-surface.test.mjs`<br>`tests/checks/shared/runtime-layout.test.mjs`<br>`tests/pack/contract/package-contract.spec.mjs` |
 | repo | `checks/lib/repo/smoke-lane` | `tests/checks/repo/smoke-lane.test.mjs`<br>`tests/checks/shared/cli-exit-contract.test.mjs` |
 | repo | `checks/lib/repo/staged-change-pairing` | `tests/checks/repo/staged-change-pairing.test.mjs` |
 | repo | `checks/lib/repo/test-placement` | `tests/checks/repo/test-placement.test.mjs`<br>`tests/checks/shared/pack-mirror.test.mjs`<br>`tests/checks/shared/test-lanes.test.mjs`<br>`tests/checks/shared/test-owner-mirror.test.mjs` |

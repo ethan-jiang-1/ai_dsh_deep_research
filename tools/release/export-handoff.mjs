@@ -43,9 +43,8 @@ export const FORBIDDEN_ENTRY_PATTERNS = [
   /(?:^|\/)node_modules(?:\/|$)/,
   /(?:^|\/)\.credentials\.yaml$/,
   /(?:^|\/)\.git(?:\/|$)/,
-  // 只禁归档根下的运行态；tests/fixtures 里同名的 workspace 样本与 runtime 的 tracked 骨架
-  //（README/.gitkeep）是合法源，不是 handoff 的运行数据。
-  new RegExp(`^${ARCHIVE_PREFIX.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}runtime/.*(?:^|/)(?:sessions|drt_[^/]+)(?:/|$)`),
+  // runtime/ 整目录是纯运行态（零 tracked 文件）；research-workspace 只禁运行产物。
+  new RegExp(`^${ARCHIVE_PREFIX.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}runtime(?:/|$)`),
   new RegExp(`^${ARCHIVE_PREFIX.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}research-workspace/.*(?:^|/)(?:sessions|drt_[^/]+)(?:/|$)`),
   /_dist\/.*\.tgz$/,
 ]

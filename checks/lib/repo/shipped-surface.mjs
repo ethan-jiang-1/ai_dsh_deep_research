@@ -31,7 +31,7 @@ export const FREE_DEV_ROOTS = Object.freeze(['checks', 'tests', 'tools', 'probes
 export const AMBIGUOUS_DEV_ROOTS = Object.freeze({
   docs: /^(?:contracts|guides|reference|assets|README|AGENTS|architecture|decisions|testing|policy|design|postmortem|terms|evaluation|project-map|00-index|external-materials|discipline-map)(?:[/.]|$)/,
   notes: /^(?:implemented|archived|proposed|rejected|README)(?:[/.]|$)/,
-  runtime: /^(?:harness-home|smoke-workspace|ci-home|ci-state|build)(?:[/.]|$)/,
+  runtime: /^(?:harness-home|smoke-workspace|instances|scenes|ci-home|ci-state|build)(?:[/.]|$)/,
   vendor: /^dsh(?:[/.]|$)/,
   snapshots: /^(?:replay|README)(?:[/.]|$)/,
 })

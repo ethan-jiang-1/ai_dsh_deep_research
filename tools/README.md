@@ -73,7 +73,7 @@
 
 | 件 | 职责 |
 |---|---|
-| clean/runtime-clean.mjs | 运行区清理：默认 dry-run，`--yes` 才删；白名单容器/实验根 + 子树最新 mtime 保留期（缺省 14 天）；symlink / harness-home / research-workspace / scenes 永不候选（scenes = 证据，人工处理；判据 = checks/lib/channel/runtime-clean-core.mjs） |
+| clean/runtime-clean.mjs | 运行区清理与审计：默认 dry-run，`--yes` 才删；覆盖 `smoke-workspace/` 子项与 `run-verdicts/` 滚动保留、`instances/<name>` 及独立实验根，并支持 `--cache`、`--prune-home`（清 `harness-home` 历史留尸/弃用 profile/smoke 污染会话组）与 `--audit`；自动保护在飞通道锁、活跃实例、核心凭据会话与 `scenes/`（判据 = `checks/lib/channel/runtime-clean-core.mjs`） |
 
 ## hooks/（judge 例外）
 
@@ -122,7 +122,7 @@
 
 ## 运行区（已外移根级 runtime/）
 
-harness-home/（开发 DSH home）与 smoke-workspace/（冒烟/boot 运行产物）的职责与状态 = [runtime/README.md](../runtime/README.md)——tools/ 只住源码驱动。
+`runtime/`（四桶纯 gitignored 运行态）的目录契约与写入/清理纪律 = [docs/contracts/runtime-layout.md](../docs/contracts/runtime-layout.md)——`tools/` 只住源码驱动。
 
 ## 工作树清理
 

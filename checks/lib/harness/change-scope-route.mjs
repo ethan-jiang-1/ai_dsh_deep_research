@@ -169,6 +169,7 @@ export function routePreCommitScope(stagedFiles, opts = {}) {
     tests.add('tests/checks/repo/docs-consistency.test.mjs');
     tests.add('tests/checks/repo/navigability-contract.test.mjs');
     tests.add('tests/checks/repo/docs-reference.test.mjs');
+    tests.add('tests/checks/shared/runtime-layout.test.mjs');
   }
   if (hasNoteOrSkill) {
     for (const g of NOTE_GATES) gates.add(g);
@@ -210,6 +211,7 @@ export function routePreCommitScope(stagedFiles, opts = {}) {
     tests.add('tests/checks/harness/verify-gates.test.mjs');
     tests.add('tests/checks/repo/script-file-size.test.mjs');
     tests.add('tests/checks/repo/navigability-contract.test.mjs');
+    tests.add('tests/checks/shared/runtime-layout.test.mjs');
   }
   if (hasCiOrRoot) {
     for (const g of DOC_GATES) gates.add(g);

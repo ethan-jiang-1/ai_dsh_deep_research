@@ -1,26 +1,69 @@
-// runtime-clean-core.mjs — 运行区清理的纯判据（keyless；不做 I/O、不删任何东西）。
+// runtime-clean-core.mjs — 运行区布局闭集与清理/审计纯判据（keyless；不做 I/O、不删任何东西）。
 //
-// 为什么有它：runtime/ 是 gitignored 运行态，没有索引义务也没有自动 GC；smoke/probe 产物
-// 长期累积（2026-11-04 盘点 697M）。但“能删”必须窄：活跃 dev home（harness-home）与 run
-// bundle（research-workspace）绝不在此列。本模块只回答“哪些白名单条目已过保留期”，
-// 删除动作与安全边界归 CLI 壳（tools/clean/runtime-clean.mjs）。
+// 为什么有它：runtime/ 是 gitignored 运行态，曾出现四处账本漂移与“只扫不动”问题
+// （npm-cache 因内部 .bin symlink 被整项豁免、instances/ 缺席白名单、run-verdicts 永不过期、
+// harness-home 内积攒 _archive-*/_removed-*/_quarantine-* 手工备份）。本模块把 runtime/ 的
+// 顶层桶契约、清理规划与结构审计收敛为单一纯函数源；I/O 与删除边界归 CLI 壳（tools/clean/runtime-clean.mjs）。
 //
-// 判据：
-// - 容器根 smoke-workspace：候选 = 其**直接子项**（不删容器本身）；
-// - 独立实验根：field-sim* / probe-* / explore-* / spike-* / research-tmp / ab-prompts /
-//   gate-out / audit / repair-backup：候选 = 该顶层目录本身；
-// - 其余（harness-home、scenes、README、未知名）永不候选；scenes 是运行证据，人工处理；
-// - symlink 一律不候选（不跟随、不删链接指向）；mtime 不可读 → 不候选；
-// - 保留期按**子树最新 mtime**：只有整棵子树都早于 cutoff 才删，防“目录旧但里面刚写了文件”。
+// 顶层桶契约（RUNTIME_TOP_LEVEL_BUCKETS）：
+// - harness-home/    持久开发 DSH_HOME（核心会话/凭据/deep-research profile 永不自动删；仅允许显式 --prune-home 清垃圾）
+// - smoke-workspace/ 默认通道运行态 + 短寿命验证产物（活通道文件在飞时保护；npm-cache/pnpm-store 按缓存可清；run-verdicts 滚动保留）
+// - instances/       独立多实例沙箱（run-e2e.mjs 的 <name>/{home,state,workspace,runs}，整实例按保留期可清）
+// - scenes/          五件套场景包证据（人工清理；审计仅提示裸散文件）
+// - 独立实验根：field-sim* / probe-* / explore-* / spike-* / tmp-* / research-tmp / ab-prompts /
+//   gate-out / audit / repair-backup：按保留期可清；其余未知名与 symlink 永不候选。
 
 const DAY_MS = 86_400_000
+
+/** runtime/ 下长期登记的四个顶层工作桶。 */
+export const RUNTIME_TOP_LEVEL_BUCKETS = Object.freeze(['harness-home', 'smoke-workspace', 'instances', 'scenes'])
+
 const CONTAINER_ROOTS = new Set(['smoke-workspace'])
-const STANDALONE_ROOTS = /^(?:field-sim\d*|probe-[a-z0-9][a-z0-9-]*|explore-[a-z0-9][a-z0-9-]*|spike-[a-z0-9][a-z0-9-]*|research-tmp|ab-prompts|gate-out|audit|repair-backup)$/
+const INSTANCE_ROOTS = new Set(['instances'])
+const CACHE_CHILD_NAMES = new Set(['npm-cache', 'pnpm-store'])
+const ROLLING_PARENTS = new Set(['run-verdicts'])
+
+/** 默认通道在飞时必须保护的 smoke-workspace 控制面与最新产物。 */
+export const LIVE_CHANNEL_CHILD_NAMES = new Set([
+  'web.log',
+  'run-driver.pid',
+  'channel-start.lock',
+  'dev-overlay.yml',
+  'pack-shipped.json',
+  'probe-cache.json',
+  'run-pack',
+  'dashboard.html',
+  'latest-verdict.json',
+  'run-driver-verdict.json',
+  'run-driver-probe-verdict.json',
+  'run-driver-probe.html',
+  'run-driver-probe.png',
+  'run-driver-status.html',
+  'run-driver-status.png',
+  'run-driver-boot.log',
+])
+
+export const STANDALONE_ROOTS = /^(?:field-sim\d*|probe-[a-z0-9][a-z0-9-]*|explore-[a-z0-9][a-z0-9-]*|spike-[a-z0-9][a-z0-9-]*|tmp-[a-z0-9][a-z0-9-]*|research-tmp|ab-prompts|gate-out|audit|repair-backup)$/
+
+const ACTIVE_PROFILE = 'deep-research'
+const DEPRECATED_PROFILES = new Set(['research', 'web', 'headless', 'default', 'release-check', 'node_modules'])
+const HOME_DEBRIS_RE = /^_(?:archive|removed|quarantine)(?:-|$)/
+const SMOKE_SESSION_GROUP_RE = /^--.*-(?:runtime|dev)-smoke-workspace(?:-[^-].*)?--$/
+
+/**
+ * 判断某个 runtime/ 顶层条目名是否属于已登记契约（桶、占位/文档或实验根）。
+ * @param {string} name
+ * @returns {boolean}
+ */
+export function isRegisteredRuntimeTop(name) {
+  if (typeof name !== 'string' || name === '' || name.includes('/') || name.includes('\\')) return false
+  return RUNTIME_TOP_LEVEL_BUCKETS.includes(name) || STANDALONE_ROOTS.test(name)
+}
 
 /**
  * 分类一个 runtime 相对路径；null = 永不候选。
  * @param {string} relPath
- * @returns {'container-child'|'standalone'|null}
+ * @returns {'container-child'|'standalone'|'instance'|'cache'|'rolling-child'|null}
  */
 export function classifyRuntimePath(relPath) {
   if (typeof relPath !== 'string' || relPath === '') return null
@@ -29,38 +72,109 @@ export function classifyRuntimePath(relPath) {
   const parts = normalized.split('/')
   if (parts.some((part) => part === '' || part === '.' || part === '..')) return null
   if (parts.length === 1) return STANDALONE_ROOTS.test(parts[0]) ? 'standalone' : null
-  if (parts.length === 2 && CONTAINER_ROOTS.has(parts[0]) && !parts[1].startsWith('.')) return 'container-child'
+  if (parts.length === 2 && INSTANCE_ROOTS.has(parts[0]) && !parts[1].startsWith('.')) return 'instance'
+  if (parts.length === 2 && CONTAINER_ROOTS.has(parts[0]) && !parts[1].startsWith('.')) {
+    if (CACHE_CHILD_NAMES.has(parts[1])) return 'cache'
+    if (ROLLING_PARENTS.has(parts[1])) return null // 滚动目录本身不整棵删，按直接子项滚动裁剪
+    return 'container-child'
+  }
+  if (parts.length === 3 && CONTAINER_ROOTS.has(parts[0]) && ROLLING_PARENTS.has(parts[1]) && !parts[2].startsWith('.')) {
+    return 'rolling-child'
+  }
   return null
 }
 
 /**
- * @typedef {{ relPath: string, sizeBytes?: number, newestMtimeMs: number, symlink?: boolean }} RuntimeEntry
+ * 分类 harness-home 内部显式垃圾候选（只用于 --prune-home 与审计，默认清理永不触碰）。
+ * @param {string} relPath - 相对 harness-home 的路径
+ * @returns {'home-debris'|'home-backup'|'deprecated-profile'|'legacy-home-run'|'smoke-session-group'|null}
+ */
+export function classifyHomeDebris(relPath) {
+  if (typeof relPath !== 'string' || relPath === '') return null
+  const norm = relPath.replace(/\\/g, '/').replace(/^\.\//, '').replace(/\/+$/, '')
+  if (norm.startsWith('/') || norm.includes('\0')) return null
+  const parts = norm.split('/')
+  if (parts.some((p) => p === '' || p === '.' || p === '..')) return null
+  if (parts.length === 1 && HOME_DEBRIS_RE.test(parts[0])) return 'home-debris'
+  if (parts.length === 2 && parts[0] === 'storages' && parts[1].startsWith('workspace.json.bak')) return 'home-backup'
+  if (parts.length === 2 && parts[0] === 'profiles' && parts[1] !== ACTIVE_PROFILE && DEPRECATED_PROFILES.has(parts[1])) {
+    return 'deprecated-profile'
+  }
+  if (parts.length === 2 && parts[0] === 'runs' && !parts[1].startsWith('.')) return 'legacy-home-run'
+  if (parts.length === 2 && parts[0] === 'sessions' && SMOKE_SESSION_GROUP_RE.test(parts[1])) return 'smoke-session-group'
+  return null
+}
+
+/**
+ * @typedef {{
+ *   relPath: string,
+ *   sizeBytes?: number,
+ *   newestMtimeMs: number,
+ *   symlink?: boolean,
+ *   rootSymlink?: boolean,
+ *   activeLock?: boolean,
+ * }} RuntimeEntry
  * @typedef {{ relPath: string, sizeBytes: number, newestMtimeMs: number, reason?: string }} PlannedEntry
  */
 
 /**
  * 纯规划：把候选分为 remove / keep；不触盘。
  * @param {readonly RuntimeEntry[]} entries
- * @param {{ now?: number, olderThanDays?: number }} [options]
+ * @param {{
+ *   now?: number,
+ *   olderThanDays?: number,
+ *   includeCache?: boolean,
+ *   keepLatest?: number,
+ *   liveChannelActive?: boolean,
+ * }} [options]
  * @returns {{ cutoff: number, remove: PlannedEntry[], keep: PlannedEntry[], removeBytes: number }}
  */
-export function planRuntimeCleanup(entries, { now = Date.now(), olderThanDays = 14 } = {}) {
+export function planRuntimeCleanup(entries, {
+  now = Date.now(),
+  olderThanDays = 14,
+  includeCache = false,
+  keepLatest = 5,
+  liveChannelActive = false,
+} = {}) {
   if (!Array.isArray(entries)) throw new Error('runtime-clean: entries 必须是数组')
   if (!Number.isFinite(now)) throw new Error('runtime-clean: now 必须是有限数')
   if (!Number.isFinite(olderThanDays) || olderThanDays < 0) throw new Error('runtime-clean: olderThanDays 必须是非负有限数')
+  if (!Number.isInteger(keepLatest) || keepLatest < 0) throw new Error('runtime-clean: keepLatest 必须是非负整数')
   const cutoff = now - olderThanDays * DAY_MS
+  /** @type {PlannedEntry[]} */
   const remove = []
+  /** @type {PlannedEntry[]} */
   const keep = []
+  /** @type {Map<string, PlannedEntry[]>} */
+  const rollingGroups = new Map()
+
   for (const entry of entries) {
     if (entry === null || typeof entry !== 'object') throw new Error('runtime-clean: entry 必须是对象')
     const relPath = typeof entry.relPath === 'string' ? entry.relPath : String(entry.relPath ?? '')
     const planned = {
       relPath,
-      sizeBytes: Number.isFinite(entry.sizeBytes) && entry.sizeBytes > 0 ? entry.sizeBytes : 0,
+      sizeBytes: Number.isFinite(entry.sizeBytes) && (entry.sizeBytes ?? 0) > 0 ? Number(entry.sizeBytes) : 0,
       newestMtimeMs: entry.newestMtimeMs,
     }
-    if (classifyRuntimePath(relPath) === null) {
+    const kind = classifyRuntimePath(relPath)
+    if (kind === null) {
       keep.push({ ...planned, reason: 'not-allowlisted' })
+      continue
+    }
+    if (kind === 'cache') {
+      if (entry.rootSymlink === true || (entry.rootSymlink === undefined && entry.symlink === true)) {
+        keep.push({ ...planned, reason: 'symlink' })
+        continue
+      }
+      if (!Number.isFinite(entry.newestMtimeMs)) {
+        keep.push({ ...planned, reason: 'unknown-mtime' })
+        continue
+      }
+      if (includeCache || entry.newestMtimeMs < cutoff) {
+        remove.push({ ...planned, reason: includeCache ? 'cache-clean' : 'older-than-cutoff' })
+      } else {
+        keep.push({ ...planned, reason: 'newer-than-cutoff' })
+      }
       continue
     }
     if (entry.symlink === true) {
@@ -71,13 +185,92 @@ export function planRuntimeCleanup(entries, { now = Date.now(), olderThanDays = 
       keep.push({ ...planned, reason: 'unknown-mtime' })
       continue
     }
+    if (kind === 'rolling-child') {
+      const parent = relPath.split('/').slice(0, 2).join('/')
+      const bucket = rollingGroups.get(parent) ?? []
+      bucket.push(planned)
+      rollingGroups.set(parent, bucket)
+      continue
+    }
+    if (kind === 'container-child') {
+      const childName = relPath.split('/')[1]
+      if (liveChannelActive && LIVE_CHANNEL_CHILD_NAMES.has(childName)) {
+        keep.push({ ...planned, reason: 'live-channel' })
+        continue
+      }
+    }
+    if (kind === 'instance' && entry.activeLock === true) {
+      keep.push({ ...planned, reason: 'live-instance' })
+      continue
+    }
     if (entry.newestMtimeMs >= cutoff) {
       keep.push({ ...planned, reason: 'newer-than-cutoff' })
       continue
     }
     remove.push({ ...planned, reason: 'older-than-cutoff' })
   }
+
+  for (const items of rollingGroups.values()) {
+    items.sort((a, b) => (b.newestMtimeMs - a.newestMtimeMs) || b.relPath.localeCompare(a.relPath))
+    items.forEach((planned, idx) => {
+      if (idx < keepLatest) keep.push({ ...planned, reason: 'rolling-keep' })
+      else remove.push({ ...planned, reason: 'rolling-excess' })
+    })
+  }
+
   remove.sort((a, b) => a.relPath.localeCompare(b.relPath))
   keep.sort((a, b) => a.relPath.localeCompare(b.relPath))
   return { cutoff, remove, keep, removeBytes: remove.reduce((sum, entry) => sum + entry.sizeBytes, 0) }
+}
+
+/**
+ * 审计 runtime/ 目录布局与结构卫生（纯函数；发现越界根、harness-home 尸体、scenes 散件）。
+ * @param {{
+ *   topNames?: readonly string[],
+ *   homeChildren?: readonly string[],
+ *   profileNames?: readonly string[],
+ *   storageFiles?: readonly string[],
+ *   runNames?: readonly string[],
+ *   sessionGroups?: readonly string[],
+ *   sceneFiles?: readonly string[],
+ * }} snapshot
+ * @returns {Array<{ area: string, path: string, kind: string, detail: string }>}
+ */
+export function auditRuntimeLayout({
+  topNames = [],
+  homeChildren = [],
+  profileNames = [],
+  storageFiles = [],
+  runNames = [],
+  sessionGroups = [],
+  sceneFiles = [],
+} = {}) {
+  /** @type {Array<{ area: string, path: string, kind: string, detail: string }>} */
+  const issues = []
+  for (const name of topNames) {
+    if (name === '.DS_Store') continue
+    if (!isRegisteredRuntimeTop(name)) {
+      issues.push({ area: 'top-level', path: `runtime/${name}`, kind: 'unregistered-top', detail: '未登记的顶层条目（应迁入既有桶或清理）' })
+    }
+  }
+  /** @type {Array<[readonly string[], string, string]>} */
+  const homeAuditGroups = [
+    [homeChildren, '', '禁止在 harness-home 原地保留归档/隔离/删除留尸'],
+    [profileNames, 'profiles/', '历史弃用 profile（dev 统一只用 deep-research）'],
+    [storageFiles, 'storages/', 'storages 备份残余'],
+    [runNames, 'runs/', '契约前的 ad-hoc run 目录'],
+    [sessionGroups, 'sessions/', 'smoke/probe 临时工作区污染进持久 dev home 的会话组'],
+  ]
+  for (const [areaList, prefix, detail] of homeAuditGroups) {
+    for (const name of areaList) {
+      const rel = `${prefix}${name}`
+      if (classifyHomeDebris(rel) !== null) {
+        issues.push({ area: 'harness-home', path: `runtime/harness-home/${rel}`, kind: classifyHomeDebris(rel) ?? 'home-debris', detail })
+      }
+    }
+  }
+  for (const name of sceneFiles) {
+    issues.push({ area: 'scenes', path: `runtime/scenes/${name}`, kind: 'loose-scene-file', detail: 'scenes/ 根只应放五件套场景包目录，不应平铺散图/散文件' })
+  }
+  return issues
 }

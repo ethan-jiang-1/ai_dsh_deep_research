@@ -40,7 +40,7 @@
 ## 绝不进 git
 
 - 凭据：`.credentials.yaml`、`.env*`（`.env.example` 除外）、`.envrc`、`*.pem`、`*.key`
-- 运行态：`runtime/harness-home/` 的 sessions/profiles/logs、`runtime/smoke-workspace/` 产物
+- 运行态：`runtime/` 全目录整棵忽略（零 tracked 文件；四桶布局、写入隔离与清理边界见 [runtime-layout.md](./runtime-layout.md)）
 - 研究数据：`<workspace>/drt_*`、`archive/`、`_abandoned/`、`method-library.md`（dev 实例 = `research-workspace/`）
   （用户数据，无版本史；pack 侧只有格式正本）
 - 依赖/构建：`node_modules/`、`.pnpm-store/`、`packages/deep-research-pack/lib/`、`*.tgz`

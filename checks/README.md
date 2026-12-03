@@ -186,7 +186,7 @@
 | lib/repo/publish-manifest.mjs | export-dist、pack.e2e、publish-manifest.test | 发布 manifest 收口：剥离 devDependencies/scripts + workspace 协议检查 |
 | lib/harness/clean-room.mjs | cold-start.entry、release.entry、lifecycle.entry | 干净室安装矩阵：仓外 home / 钉版 dsh / tarball 安装 / 解析祖先 / 版本合同 / 起 web |
 | lib/harness/clean-room-policy.mjs | clean-room、clean-room-policy.test、cold-start.entry、lifecycle.entry、release.entry | 干净室纯判据：仓外 home、版本 ∈ engines、profile 解析不落仓根、peer 全集派生 |
-| lib/repo/shipped-surface.mjs | b-pack、doctor.e2e、export-dist、lifecycle.entry、package-contract.spec、pack.e2e、record-type-closure、shipped-surface.test | 发布面自足判据正本：随包文本零 dev 引用（歧义根只认真实子目录）、README 用户段零开发命令、`files` = `exports.types` 反投影、tarball 顶层/类型集合对账 + 子路径/运行期 JS/新增行单一派生源 |
+| lib/repo/shipped-surface.mjs | b-pack、doctor.e2e、export-dist、lifecycle.entry、package-contract.spec、pack.e2e、record-type-closure、runtime-layout.test、shipped-surface.test | 发布面自足判据正本：随包文本零 dev 引用（歧义根只认真实子目录）、README 用户段零开发命令、`files` = `exports.types` 反投影、tarball 顶层/类型集合对账 + 子路径/运行期 JS/新增行单一派生源 |
 | lib/repo/redirect-ledger.mjs | a-docs、backlog-liveness、note-paths、redirect-ledger.test | 搬家账本链式解析：append-only 后旧条目的 `to` 可再次成为 `from`，解析走到最终落点；环/过深/重复 from fail-loud |
 | lib/probes/direct-authorization-boundary.mjs | entry-chain-probe、entry-chain-probe.spec | 按授权范围执行、无需重复请批的词面判定；由探针与 keyless 回归消费 |
 | lib/harness/replay-workspace.mjs | replay-scene、replay-workspace.spec、snapshot-replay.entry | 场景世界树终态比对（vendor `workspace.final` 语义的本仓落地）：`workspace.expected/` 是独立 oracle（`.empty` = 空终态唯一表示），按文件集合 + 相对路径 + 字节数判、symlink 拒绝；声明 `workspaceFinal` 的 case 在隔离 cwd 回放后逐项对账；重写只走 `--update-workspace-expected --why` |
@@ -235,7 +235,7 @@
 | lib/gates/verdict-audit-core.mjs | verdict-audit、verdict-audit.spec、verdict-audit-fixture.spec、skill-parser-contract.spec、text-encoding-equivalence.spec | claim 级裁决判据核心：claims/verdicts 形状与键集、覆盖（critical 全有结论性裁决）、raw 原文重解析（raw 带 ```json 围栏时只剥一层解析，原文比对不放宽）、逐字一致（跨轮单调）、child preset/depth/只读；`parseSessionFacts` = 真实 v4 日志线形 → 会话事实（CLI 只做定位/解压），readiness 读法复用 node-gate 同源 |
 | lib/gates/provenance.mjs | evidence-audit-core、provenance.spec | 离线来源证明：kind/URL/路径 + sha256 + 时间 + 通道 + 切片；local-file 哈希核对 |
 | lib/analyze/run-inventory-core.mjs | run-inventory、run-inventory.spec | 只读保留期折算（逐场文件数/字节/最老；合计；1024 进制格式化） |
-| lib/channel/runtime-clean-core.mjs | runtime-clean、runtime-clean.spec | 运行区清理纯判据：白名单容器/实验根 + 子树最新 mtime 保留期；symlink/未知名/穿越 fail-closed |
+| lib/channel/runtime-clean-core.mjs | runtime-clean、runtime-clean.spec、runtime-layout.test | 运行区布局闭集与清理/审计纯判据：四桶契约 + 白名单容器/缓存/滚动/实验根 + 子树最新 mtime 保留期；在飞锁/symlink/未知名/穿越 fail-closed |
 | lib/shared/run-receipt.mjs | node-gate-delivery-gate、run-accept、run-bundle-charter.spec、run-receipt.spec、text-encoding-equivalence.spec | 交付回执（delivered/manifest/acceptance）纯生成与校验：present 取最新版本化、语料根写可复算标签、final/audit/reader 哈希复算（门A/门C 消费） |
 | lib/repo/wide-suppress.mjs | f-repo、wide-suppress.test | 词法注释级宽抑制检查核（跳过字符串/模板/正则字面量；拦截 `eslint-disable`/`oxlint-disable` 块抑制、`@ts-nocheck`/`@ts-ignore` 与无规则行内抑制） |
 | lib/test-infra/run-silent-core.mjs | run-silent、run-silent-core.test | `node --test` TAP/Spec 解析与防空跑判据：`executed_tests > 0`、`fail/cancelled == 0`、`skipped/todo == 0`，剔除 `--test-name-pattern` 零命中空文件包装 |

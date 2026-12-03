@@ -55,6 +55,6 @@ Status: implemented
 
 ## Consequences
 
-- 新脚本 = `scripts/run-ops/runtime-clean.mjs`（keyless）；纯判据 = `scripts/lib/runtime-clean-core.mjs`；
-- 触发条件 = `du -sh runtime` > 1GB，或 `smoke-workspace` 下目录 > 30，或磁盘压力持续；
+- 本篇首期规则已由 [runtime/ 纯运行态隔离、四桶契约与清理纪律](./2026-12-03-runtime-layout-and-cleanup.md) 扩展补齐（四桶闭集、缓存/滚动/在飞锁、`--prune-home`、`runtime/` 零 tracked 文件与 AST 守卫）；
+- 现行入口 = [runtime-clean](../../../tools/clean/runtime-clean.mjs)（keyless）；纯判据 = [runtime-clean-core](../../../checks/lib/channel/runtime-clean-core.mjs)；现行契约与触发 = [runtime-layout](../../../docs/contracts/runtime-layout.md) 与 [`_backlog/triggers.md`](../../../_backlog/triggers.md)；
 - 既有 `run bundle` 保留期决定不变：只读 `run-inventory`，不自动 GC。

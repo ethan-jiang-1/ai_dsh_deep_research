@@ -1,35 +1,47 @@
 #!/usr/bin/env node
-// runtime-clean.mjs — 运行区清理 CLI：默认 dry-run，只有显式 --yes 才删除。
+// runtime-clean.mjs — 运行区清理与审计 CLI：默认 dry-run，只有显式 --yes 才删除。
 //
-// 为什么有它：runtime/ 是 gitignored 运行态，smoke/probe 产物长期累积（2026-11-04 盘点 697M）。
-// 清理判据是纯函数（lib/runtime-clean-core.mjs）；本壳只做两件事：
-//   ① 白名单范围内递归收集子树最新 mtime / 大小（不跟随 symlink；遇到 symlink 整项保留）；
-//   ② 打印计划；--yes 时逐条复核路径仍在 runtime 内再删。
+// 为什么有它：runtime/ 是 gitignored 运行态，没有自动 GC。纯判据住 checks/lib/channel/runtime-clean-core.mjs；
+// 本壳只做三件事：
+//   ① 收集白名单候选（smoke-workspace 子项/缓存/滚动归档、instances/<name>、独立实验根），
+//      读取锁与 PID 判定在飞状态（不跟随 symlink）；
+//   ② --audit 审计顶层越界、harness-home 留尸与 scenes 散件；--prune-home 纳入 harness-home 垃圾候选；
+//   ③ 打印计划；--yes 时逐条复核路径仍在 runtime 内且目标自身非 symlink 再删。
 //
-// 永不候选：harness-home（活跃 dev home/凭据）、research-workspace（run bundle）、_dist、vendor、
-// packages/*/lib、runtime 根散件、未知名、scenes（场景包是运行证据，人工处理）。
+// 永不自动候选：harness-home 核心（.credentials.yaml / deep-research profile / 正常会话 / storages/workspace.json）、
+// research-workspace、_dist、vendor、packages/*/lib、scenes 场景包、未知名、symlink。
 //
-// 用法：node tools/clean/runtime-clean.mjs [--older-than <days>] [--yes]
-// 退出码：0 = 成功（含无事可做 / dry-run）；1 = 删除失败；2 = 用法/前置错。
+// 用法：node tools/clean/runtime-clean.mjs [--older-than <days>] [--keep-latest <n>] [--cache] [--prune-home] [--audit] [--yes]
+// 退出码：0 = 成功（含无事可做 / dry-run / audit）；1 = 删除失败；2 = 用法/前置错。
 import { localDateStr } from '../../checks/lib/shared/local-date.mjs'
-import { existsSync, lstatSync, readdirSync, rmSync } from 'node:fs'
+import { existsSync, lstatSync, readdirSync, readFileSync, rmSync } from 'node:fs'
 import { dirname, join, relative, resolve, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { classifyRuntimePath, planRuntimeCleanup } from '../../checks/lib/channel/runtime-clean-core.mjs'
+import {
+  auditRuntimeLayout,
+  classifyHomeDebris,
+  classifyRuntimePath,
+  planRuntimeCleanup,
+} from '../../checks/lib/channel/runtime-clean-core.mjs'
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..')
 const RUNTIME = join(ROOT, 'runtime')
+const HARNESS_HOME = join(RUNTIME, 'harness-home')
 
 function usage() {
-  console.log(`用法：node tools/clean/runtime-clean.mjs [--older-than <days>] [--yes]
+  console.log(`用法：node tools/clean/runtime-clean.mjs [选项]
 
-默认 dry-run，只列运行区白名单内、整棵子树都早于保留期的条目。
+默认 dry-run，只列白名单内、整棵子树都早于保留期的条目。
   --older-than <days>   保留期，缺省 14 天
+  --keep-latest <n>     滚动归档（run-verdicts/*）保留最新条数，缺省 5
+  --cache               一并清理可重建工具缓存（smoke-workspace/npm-cache、pnpm-store）
+  --prune-home          纳入 harness-home 历史垃圾（_archive-*/_removed-*/_quarantine-*、*.bak*、弃用 profile、smoke 污染会话组）
+  --audit               打印 runtime/ 结构审计与分桶体积，不删除任何文件
   --yes                 真正删除；没有它只打印计划
   --help                本说明
 
-永不触碰：runtime/harness-home（会话/凭据）、research-workspace/drt_*、_dist、vendor、
-packages/*/lib、runtime 根散件、未知顶层名、symlink、scenes（证据，人工处理）。`)
+永不触碰：harness-home 凭据与活跃会话、research-workspace/drt_*、_dist、vendor、
+packages/*/lib、未知顶层名、目标自身为 symlink、scenes（证据，人工处理）。`)
 }
 
 function fail(message) {
@@ -37,33 +49,66 @@ function fail(message) {
   process.exit(2)
 }
 
+function parseNonNegativeNum(raw, flagName, { integer = false } = {}) {
+  const num = raw !== undefined && raw.trim() !== '' ? Number(raw) : Number.NaN
+  if (raw === undefined || !Number.isFinite(num) || num < 0 || (integer && !Number.isInteger(num))) {
+    fail(`${flagName} 需要非负${integer ? '整数' : '数'}，收到 ${raw ?? '<缺失>'}`)
+  }
+  return num
+}
+
 function parseArgs(argv) {
-  const options = { yes: false, olderThanDays: 14 }
+  const options = { yes: false, olderThanDays: 14, keepLatest: 5, cache: false, pruneHome: false, audit: false }
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i]
     if (arg === '--help') { usage(); process.exit(0) }
     else if (arg === '--yes') options.yes = true
-    else if (arg === '--older-than') {
-      const raw = argv[++i]
-      const days = raw !== undefined && raw.trim() !== '' ? Number(raw) : Number.NaN
-      if (raw === undefined || !Number.isFinite(days) || days < 0) fail(`--older-than 需要非负天数，收到 ${raw ?? '<缺失>'}`)
-      options.olderThanDays = days
-    } else if (arg.startsWith('--older-than=')) {
-      const val = arg.slice('--older-than='.length)
-      const days = val.trim() !== '' ? Number(val) : Number.NaN
-      if (!Number.isFinite(days) || days < 0) fail(`--older-than 需要非负天数，收到 ${arg}`)
-      options.olderThanDays = days
-    } else fail(`未知参数 ${arg}（--help 看用法）`)
+    else if (arg === '--cache') options.cache = true
+    else if (arg === '--prune-home') options.pruneHome = true
+    else if (arg === '--audit') options.audit = true
+    else if (arg === '--older-than') options.olderThanDays = parseNonNegativeNum(argv[++i], '--older-than')
+    else if (arg.startsWith('--older-than=')) options.olderThanDays = parseNonNegativeNum(arg.slice('--older-than='.length), '--older-than')
+    else if (arg === '--keep-latest') options.keepLatest = parseNonNegativeNum(argv[++i], '--keep-latest', { integer: true })
+    else if (arg.startsWith('--keep-latest=')) options.keepLatest = parseNonNegativeNum(arg.slice('--keep-latest='.length), '--keep-latest', { integer: true })
+    else fail(`未知参数 ${arg}（--help 看用法）`)
   }
   return options
 }
 
-/** 递归求子树最新 mtime + 大小；任何 symlink 都让整项保留（不跟随、不删链接指向）。 */
+function isPidAlive(pidFile) {
+  if (!existsSync(pidFile)) return false
+  try {
+    const pid = Number(readFileSync(pidFile, 'utf8').trim())
+    if (!Number.isInteger(pid) || pid <= 0) return false
+    process.kill(pid, 0)
+    return true
+  } catch {
+    return false
+  }
+}
+
+function isLiveChannelActive() {
+  return (
+    existsSync(join(RUNTIME, 'smoke-workspace', 'channel-start.lock'))
+    || existsSync(join(HARNESS_HOME, 'channel-start.lock'))
+    || isPidAlive(join(RUNTIME, 'smoke-workspace', 'run-driver.pid'))
+  )
+}
+
+function isInstanceActive(instDir) {
+  return (
+    existsSync(join(instDir, 'state', 'channel-start.lock'))
+    || existsSync(join(instDir, 'home', 'channel-start.lock'))
+    || isPidAlive(join(instDir, 'state', 'run-driver.pid'))
+  )
+}
+
+/** 递归求子树最新 mtime + 大小；记录 rootSymlink 与内部 symlink（不跟随、不删链接指向）。 */
 function scanTree(path) {
   let stat
-  try { stat = lstatSync(path) } catch { return { newestMtimeMs: Number.NaN, sizeBytes: 0, symlink: false } }
-  if (stat.isSymbolicLink()) return { newestMtimeMs: stat.mtimeMs, sizeBytes: 0, symlink: true }
-  const out = { newestMtimeMs: stat.mtimeMs, sizeBytes: stat.isFile() ? stat.size : 0, symlink: false }
+  try { stat = lstatSync(path) } catch { return { newestMtimeMs: Number.NaN, sizeBytes: 0, symlink: false, rootSymlink: false } }
+  if (stat.isSymbolicLink()) return { newestMtimeMs: stat.mtimeMs, sizeBytes: 0, symlink: true, rootSymlink: true }
+  const out = { newestMtimeMs: stat.mtimeMs, sizeBytes: stat.isFile() ? stat.size : 0, symlink: false, rootSymlink: false }
   if (stat.isDirectory()) {
     let children
     try { children = readdirSync(path) } catch { out.newestMtimeMs = Number.NaN; return out }
@@ -77,6 +122,15 @@ function scanTree(path) {
   return out
 }
 
+function safeListNames(dir, filterFn = () => true) {
+  if (!existsSync(dir)) return []
+  try {
+    return readdirSync(dir, { withFileTypes: true }).filter(filterFn).map((ent) => ent.name).sort()
+  } catch {
+    return []
+  }
+}
+
 /** 只枚举白名单根；不遍历未知目录，避免把活跃数据卷进扫描。 */
 function collectEntries() {
   if (!existsSync(RUNTIME)) return []
@@ -87,17 +141,65 @@ function collectEntries() {
       entries.push({ relPath: top.name, ...scanTree(join(RUNTIME, top.name)) })
       continue
     }
+    if (top.name === 'instances' && top.isDirectory()) {
+      for (const inst of safeListNames(join(RUNTIME, 'instances'), (e) => !e.name.startsWith('.'))) {
+        const relPath = `instances/${inst}`
+        if (classifyRuntimePath(relPath) !== 'instance') continue
+        const abs = join(RUNTIME, 'instances', inst)
+        entries.push({ relPath, activeLock: isInstanceActive(abs), ...scanTree(abs) })
+      }
+      continue
+    }
     if (top.name === 'smoke-workspace' && top.isDirectory()) {
-      let children
-      try { children = readdirSync(join(RUNTIME, top.name)) } catch { continue }
-      for (const child of children) {
-        const relPath = `${top.name}/${child}`
-        if (classifyRuntimePath(relPath) !== 'container-child') continue
-        entries.push({ relPath, ...scanTree(join(RUNTIME, top.name, child)) })
+      for (const child of safeListNames(join(RUNTIME, 'smoke-workspace'))) {
+        if (child === 'run-verdicts') {
+          for (const item of safeListNames(join(RUNTIME, 'smoke-workspace', 'run-verdicts'), (e) => !e.name.startsWith('.'))) {
+            const relPath = `smoke-workspace/run-verdicts/${item}`
+            if (classifyRuntimePath(relPath) !== 'rolling-child') continue
+            entries.push({ relPath, ...scanTree(join(RUNTIME, 'smoke-workspace', 'run-verdicts', item)) })
+          }
+          continue
+        }
+        const relPath = `smoke-workspace/${child}`
+        if (classifyRuntimePath(relPath) === null) continue
+        entries.push({ relPath, ...scanTree(join(RUNTIME, 'smoke-workspace', child)) })
       }
     }
   }
   return entries
+}
+
+function collectHomeDebris() {
+  if (!existsSync(HARNESS_HOME)) return []
+  const candidates = []
+  const addCandidate = (homeRel, reason) => {
+    const abs = join(HARNESS_HOME, ...homeRel.split('/'))
+    const tree = scanTree(abs)
+    candidates.push({
+      relPath: `harness-home/${homeRel}`,
+      sizeBytes: tree.sizeBytes,
+      newestMtimeMs: tree.newestMtimeMs,
+      symlink: tree.rootSymlink,
+      reason,
+    })
+  }
+  for (const name of safeListNames(HARNESS_HOME)) {
+    const kind = classifyHomeDebris(name)
+    if (kind !== null) addCandidate(name, kind)
+  }
+  for (const [sub, prefix] of [
+    ['profiles', 'profiles/'],
+    ['storages', 'storages/'],
+    ['runs', 'runs/'],
+    ['sessions', 'sessions/'],
+  ]) {
+    for (const name of safeListNames(join(HARNESS_HOME, sub))) {
+      const rel = `${prefix}${name}`
+      const kind = classifyHomeDebris(rel)
+      if (kind !== null) addCandidate(rel, kind)
+    }
+  }
+  return candidates.sort((a, b) => a.relPath.localeCompare(b.relPath))
 }
 
 function mb(bytes) {
@@ -115,20 +217,66 @@ function insideRuntime(path) {
   return rel !== '' && rel !== '..' && !rel.startsWith(`..${sep}`) && !rel.startsWith('/')
 }
 
+function runAudit() {
+  const topNames = safeListNames(RUNTIME)
+  const issues = auditRuntimeLayout({
+    topNames,
+    homeChildren: safeListNames(HARNESS_HOME),
+    profileNames: safeListNames(join(HARNESS_HOME, 'profiles')),
+    storageFiles: safeListNames(join(HARNESS_HOME, 'storages')),
+    runNames: safeListNames(join(HARNESS_HOME, 'runs')),
+    sessionGroups: safeListNames(join(HARNESS_HOME, 'sessions')),
+    sceneFiles: safeListNames(join(RUNTIME, 'scenes'), (ent) => !ent.isDirectory() && !ent.name.startsWith('.')),
+  })
+  console.log('runtime-clean: 结构审计（只读）')
+  for (const name of topNames) {
+    const size = scanTree(join(RUNTIME, name)).sizeBytes
+    console.log(`  BUCKET  ${mb(size).padStart(9)}  runtime/${name}`)
+  }
+  if (issues.length === 0) {
+    console.log('AUDIT OK：顶层桶、harness-home 与 scenes/ 无结构异常。')
+    return
+  }
+  console.log(`AUDIT 发现 ${issues.length} 项：`)
+  for (const item of issues) {
+    console.log(`  WARN  [${item.area}/${item.kind}]  ${item.path}  —— ${item.detail}`)
+  }
+}
+
 const options = parseArgs(process.argv.slice(2))
+if (options.audit) {
+  runAudit()
+  process.exit(0)
+}
+
+const liveChannelActive = isLiveChannelActive()
 const entries = collectEntries()
-const plan = planRuntimeCleanup(entries, { olderThanDays: options.olderThanDays })
+const plan = planRuntimeCleanup(entries, {
+  olderThanDays: options.olderThanDays,
+  includeCache: options.cache,
+  keepLatest: options.keepLatest,
+  liveChannelActive,
+})
+const homeDebris = options.pruneHome ? collectHomeDebris() : []
+const homeRemove = homeDebris.filter((item) => !item.symlink)
+const homeSkipped = homeDebris.filter((item) => item.symlink)
+const allRemove = [...plan.remove, ...homeRemove]
+const totalRemoveBytes = allRemove.reduce((sum, entry) => sum + entry.sizeBytes, 0)
 const cutoff = new Date(plan.cutoff).toISOString()
 
 function printPlan() {
-  console.log(`runtime-clean: ${options.yes ? '执行' : 'dry-run'}（保留期 ${options.olderThanDays} 天；cutoff ${cutoff}）`)
-  for (const entry of plan.remove) {
-    console.log(`REMOVE  ${mb(entry.sizeBytes).padStart(9)}  ${localDate(entry.newestMtimeMs)}  ${entry.relPath}`)
+  console.log(
+    `runtime-clean: ${options.yes ? '执行' : 'dry-run'}（保留期 ${options.olderThanDays} 天；rolling=${options.keepLatest}；`
+    + `cache=${options.cache ? 'on' : 'off'}；prune-home=${options.pruneHome ? 'on' : 'off'}；`
+    + `live-channel=${liveChannelActive ? 'active' : 'idle'}；cutoff ${cutoff}）`,
+  )
+  for (const entry of allRemove) {
+    console.log(`REMOVE  ${mb(entry.sizeBytes).padStart(9)}  ${localDate(entry.newestMtimeMs)}  ${entry.relPath}  (${entry.reason})`)
   }
-  for (const entry of plan.keep) {
+  for (const entry of [...plan.keep, ...homeSkipped.map((x) => ({ ...x, reason: 'symlink' }))]) {
     console.log(`KEEP    ${mb(entry.sizeBytes).padStart(9)}  ${localDate(entry.newestMtimeMs)}  ${entry.relPath}  (${entry.reason})`)
   }
-  console.log(`合计：remove ${plan.remove.length} 项 / ${mb(plan.removeBytes)}；keep ${plan.keep.length} 项`)
+  console.log(`合计：remove ${allRemove.length} 项 / ${mb(totalRemoveBytes)}；keep ${plan.keep.length + homeSkipped.length} 项`)
   if (!options.yes) console.log('dry-run：没有删除任何文件。确认后加 --yes 执行（仍只限上方 REMOVE 清单）。')
 }
 
@@ -137,7 +285,7 @@ if (!options.yes) process.exit(0)
 
 let failed = 0
 let removed = 0
-for (const entry of plan.remove) {
+for (const entry of allRemove) {
   const path = join(RUNTIME, ...entry.relPath.split('/'))
   if (!insideRuntime(path)) {
     console.error(`runtime-clean: 拒绝越界路径 ${entry.relPath}`)

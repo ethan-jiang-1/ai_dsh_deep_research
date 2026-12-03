@@ -27,12 +27,12 @@ const check = (ok, label, detail = '') => {
 }
 
 try {
-  // 边界判据的两向自检：运行态要红，fixtures / runtime 骨架要放行。
+  // 边界判据的两向自检：runtime/ 一律禁入，fixtures 内同名样本放行。
   const patternCases = [
     { path: `${ARCHIVE_PREFIX}runtime/harness-home/sessions/x`, forbidden: true },
     { path: `${ARCHIVE_PREFIX}research-workspace/archive/drt_x/run.md`, forbidden: true },
     { path: `${ARCHIVE_PREFIX}tests/fixtures/client-load-home/workspace/research-workspace/archive/drt_x/run.md`, forbidden: false },
-    { path: `${ARCHIVE_PREFIX}runtime/README.md`, forbidden: false },
+    { path: `${ARCHIVE_PREFIX}runtime/README.md`, forbidden: true },
   ]
   for (const item of patternCases) {
     const hit = FORBIDDEN_ENTRY_PATTERNS.some((rx) => rx.test(item.path))

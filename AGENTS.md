@@ -34,7 +34,7 @@ DSH Deep Research 插件：唯一自写包 [`packages/deep-research-pack`](packa
 | [`snapshots/`](snapshots/README.md) | 场景证据层：录制会话与 `snapshot.json`（消费 = `snapshot-replay.entry`） |
 | `research-workspace/` | dev 工作区实例（角色会话 cwd；用户工作区 = 任意目录）：`method-library.md`、`drt_<slug>/`、`archive/`、`_abandoned/`、`drafts/` |
 | `vendor/dsh/` | pinned submodule（tag `dsh-v0.2.1-rc.5` @ `b830ec950f`，**只读铁律**；机制唯一权威） |
-| `runtime/` · `_dist/` | `runtime/`（gitignored 运行态：`harness-home/` + `smoke-workspace/`）；`_dist/`（tracked [`安装手册.md`](_dist/安装手册.md) 与 `market.json` + gitignored tgz） |
+| `runtime/` · `_dist/` | `runtime/`（纯 gitignored 运行态，契约 = [runtime-layout.md](docs/contracts/runtime-layout.md)）；`_dist/`（tracked [`安装手册.md`](_dist/安装手册.md) 与 `market.json` + gitignored tgz） |
 
 子树 `AGENTS.md` 六份（`docs/` · `checks/` · `notes/` · `packages/deep-research-pack/` · `tests/` · `_backlog/`）只放该子树专属指令。搜索限定 `packages/`、`tests/`、`checks/`、`docs/`，不扫 `vendor/`、`runtime/`、`packages/*/lib/`。
 

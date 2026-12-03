@@ -58,6 +58,7 @@
 | [contracts/methodology-mapping.md](./contracts/methodology-mapping.md) | codex harness → DSH 映射与取舍账（L3） |
 | [contracts/run-forms.md](./contracts/run-forms.md) | M1–M3 形态、六轴 owner 与首屏工作区 |
 | [contracts/git-boundary.md](./contracts/git-boundary.md) | Git 入库三问、tracked 生成物与跨环境 |
+| [contracts/runtime-layout.md](./contracts/runtime-layout.md) | 运行态 `runtime/` 四桶契约、写入隔离与清理边界 |
 
 ### 3. 操作手册（`guides/`）
 

@@ -42,6 +42,7 @@ export function runF() {
       || /\.(swp|swo)$/.test(f)
       || f.endsWith('.local')
       || f.startsWith('packages/deep-research-pack/lib/')
+      || f.startsWith('runtime/')
       || f.endsWith('.tgz')
       || /\.log$/i.test(f)
       || f.endsWith('.DS_Store'));
@@ -56,7 +57,7 @@ export function runF() {
 {
   const gate = 'host-paths';
   const LIVE_PREFIXES = ['packages/deep-research-pack/', 'docs/', 'checks/', 'tools/', 'probes/', '.github/', '_dist/'];
-  const LIVE_ROOT = new Set(['README.md', 'AGENTS.md', 'CONTRIBUTING.md', 'SECURITY.md', 'LICENSE', 'runtime/README.md']);
+  const LIVE_ROOT = new Set(['README.md', 'AGENTS.md', 'CONTRIBUTING.md', 'SECURITY.md', 'LICENSE']);
   const LIVE_WORKSPACE = new Set(['research-workspace/AGENTS.md', 'research-workspace/NODES.md', 'research-workspace/question-patterns.md', 'research-workspace/.gitignore.example']);
   const isLive = (f) => LIVE_ROOT.has(f) || LIVE_PREFIXES.some((p) => f.startsWith(p))
     || LIVE_WORKSPACE.has(f) || f.startsWith('research-workspace/templates/');
