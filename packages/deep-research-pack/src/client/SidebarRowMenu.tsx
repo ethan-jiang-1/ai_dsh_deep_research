@@ -1,7 +1,7 @@
 /**
- * SidebarRowMenu.tsx —— 左侧栏参谋台行级原生操作菜单与重命名弹窗（100% 复用 DSH `Menu` / `Modal` / `Button`）。
+ * SidebarRowMenu.tsx —— 左侧栏参谋台行级原生操作菜单与弹窗（100% 复用 DSH `Menu` / `Modal` / `Button`）。
  */
-import { useState, type ReactNode } from 'react'
+import { useRef, useState, type ReactNode, type RefObject } from 'react'
 import {
   Button,
   IconArchiveOutlineRegular,
@@ -22,12 +22,12 @@ import {
   type MenuEntry,
 } from '@deepseek-ai/dsh-client-ui-primitives'
 import type { PropsLocale } from '@deepseek-ai/dsh-client-ui-slots'
-import type { RefObject } from 'react'
 import css from './ResearchSidebarBrowser.module.css'
 
 export interface SidebarRowMenuProps {
   readonly pinned: boolean
   readonly section: 'active' | 'delivered' | 'other'
+  readonly promoteDisabled?: boolean | undefined
   readonly t: PropsLocale<'deepResearchPack'>['t']
   readonly onOpenChat: () => void
   readonly onOpenFinal?: (() => void) | undefined
@@ -41,6 +41,7 @@ export interface SidebarRowMenuProps {
 export function SidebarRowMenu({
   pinned,
   section,
+  promoteDisabled = false,
   t,
   onOpenChat,
   onOpenFinal,
@@ -56,7 +57,12 @@ export function SidebarRowMenu({
     items.push({ id: 'open-chat', label: t('sidebarMenuViewChat'), icon: <IconNewChatOutlineRegular size={14} /> })
     items.push({ type: 'separator', id: 'sep-1' })
   } else if (section === 'other' && onPromote !== undefined) {
-    items.push({ id: 'promote', label: t('sidebarMenuStartResearch'), icon: <IconSparkleRegular size={14} /> })
+    items.push({
+      id: 'promote',
+      label: t('sidebarMenuStartResearch'),
+      icon: <IconSparkleRegular size={14} />,
+      disabled: promoteDisabled,
+    })
     items.push({ type: 'separator', id: 'sep-1' })
   }
   items.push({
@@ -108,22 +114,25 @@ export interface SidebarRenameModalProps {
   readonly open: boolean
   readonly value: string
   readonly busy: boolean
+  readonly error?: string | null | undefined
   readonly t: PropsLocale<'deepResearchPack'>['t']
   readonly onChange: (next: string) => void
   readonly onClose: () => void
   readonly onConfirm: () => void
 }
 
-/** 重命名弹窗：100% 复用 DSH 原生 Modal 与 Button。 */
+/** 重命名弹窗：100% 复用 DSH 原生 Modal 与 Button，含 CJK IME 防护与弹窗内报错。 */
 export function SidebarRenameModal({
   open,
   value,
   busy,
+  error = null,
   t,
   onChange,
   onClose,
   onConfirm,
 }: SidebarRenameModalProps): ReactNode {
+  const composingRef = useRef(false)
   return (
     <Modal
       open={open}
@@ -146,13 +155,122 @@ export function SidebarRenameModal({
           type="text"
           className={css.renameInput}
           data-modal-autofocus
+          disabled={busy}
           value={value}
           onChange={(event) => { onChange(event.target.value) }}
+          onCompositionStart={() => { composingRef.current = true }}
+          onCompositionEnd={() => { composingRef.current = false }}
           onKeyDown={(event) => {
-            if (event.key === 'Enter') onConfirm()
+            const composing = composingRef.current
+              || event.nativeEvent.isComposing
+              || Reflect.get(event.nativeEvent, 'keyCode') === 229
+            if (event.key === 'Enter' && !composing) {
+              event.preventDefault()
+              onConfirm()
+            }
           }}
         />
+        {error !== null && <div className={css.modalError} role="alert">{error}</div>}
       </div>
+    </Modal>
+  )
+}
+
+export interface SidebarArchiveConfirmModalProps {
+  readonly open: boolean
+  readonly title: string
+  readonly busy: boolean
+  readonly error: string | null
+  readonly t: PropsLocale<'deepResearchPack'>['t']
+  readonly onClose: () => void
+  readonly onConfirm: () => void
+}
+
+/** 在途会话「停止并归档」确认弹窗（BUG-515）。 */
+export function SidebarArchiveConfirmModal({
+  open,
+  title,
+  busy,
+  error,
+  t,
+  onClose,
+  onConfirm,
+}: SidebarArchiveConfirmModalProps): ReactNode {
+  return (
+    <Modal
+      open={open}
+      onClose={() => { if (!busy) onClose() }}
+      title={t('sidebarArchiveConfirmTitle')}
+      description={t('sidebarArchiveConfirmDesc', { title })}
+      closeLabel={t('cancel')}
+      footer={(
+        <div className={css.renameActions}>
+          <Button variant="outline" size="sm" disabled={busy} onClick={onClose}>
+            {t('cancel')}
+          </Button>
+          <Button
+            variant="primary"
+            size="sm"
+            data-testid="research-sidebar-archive-confirm"
+            disabled={busy}
+            onClick={onConfirm}
+          >
+            {t('sidebarArchiveConfirmAction')}
+          </Button>
+        </div>
+      )}
+    >
+      <div className={css.renameBody}>
+        {busy && <div className={css.modalStatus} role="status">{t('sidebarArchiveConfirmPending')}</div>}
+        {error !== null && <div className={css.modalError} role="alert">{error}</div>}
+      </div>
+    </Modal>
+  )
+}
+
+export interface SidebarSweepConfirmModalProps {
+  readonly open: boolean
+  readonly count: number
+  readonly busy: boolean
+  readonly t: PropsLocale<'deepResearchPack'>['t']
+  readonly onClose: () => void
+  readonly onConfirm: () => void
+}
+
+/** 批量整理旧对话二次确认弹窗（BUG-520）。 */
+export function SidebarSweepConfirmModal({
+  open,
+  count,
+  busy,
+  t,
+  onClose,
+  onConfirm,
+}: SidebarSweepConfirmModalProps): ReactNode {
+  return (
+    <Modal
+      open={open}
+      onClose={() => { if (!busy) onClose() }}
+      title={t('sidebarSweepConfirmTitle')}
+      description={t('sidebarSweepConfirmDesc', { count: String(count) })}
+      closeLabel={t('cancel')}
+      footer={(
+        <div className={css.renameActions}>
+          <Button variant="outline" size="sm" disabled={busy} onClick={onClose}>
+            {t('cancel')}
+          </Button>
+          <Button
+            variant="primary"
+            size="sm"
+            data-testid="research-sidebar-sweep-confirm"
+            disabled={busy || count <= 0}
+            onClick={onConfirm}
+          >
+            {t('sidebarSweepConfirmAction', { count: String(count) })}
+          </Button>
+        </div>
+      )}
+    >
+      <div />
     </Modal>
   )
 }
@@ -178,7 +296,7 @@ export function SidebarWorkspaceBar({
   const [open, setOpen] = useState(false)
   const label = selectedPath === null
     ? t('sidebarWorkspaceAll')
-    : (workspaces.find((ws) => ws.path === selectedPath)?.title ?? selectedPath)
+    : (workspaces.find((ws) => ws.path === selectedPath)?.title ?? t('sidebarWorkspaceAll'))
   return (
     <div className={css.wsBar}>
       <Menu
@@ -201,7 +319,12 @@ export function SidebarWorkspaceBar({
         dense
         portal
         anchor={(
-          <button type="button" className={css.wsPickerBtn} onClick={() => { setOpen((prev) => !prev) }}>
+          <button
+            type="button"
+            className={css.wsPickerBtn}
+            data-testid="research-sidebar-ws-picker"
+            onClick={() => { setOpen((prev) => !prev) }}
+          >
             <IconFolderCloseRegular size={13} />
             <span className={css.wsName}>{label}</span>
             <IconChevronDownOutlineRegular size={12} />
@@ -270,7 +393,15 @@ export function SidebarSearchBox({
         }}
       />
       {value !== '' && (
-        <button type="button" className={css.searchClear} aria-label={clearLabel} onClick={onClear}>
+        <button
+          type="button"
+          className={css.searchClear}
+          aria-label={clearLabel}
+          onClick={() => {
+            onClear()
+            inputRef.current?.focus()
+          }}
+        >
           <IconCloseFillRegular size={12} />
         </button>
       )}

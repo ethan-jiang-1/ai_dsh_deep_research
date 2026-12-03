@@ -2942,6 +2942,142 @@
       "oracleType": "canonical",
       "status": "closed",
       "redRecipe": "移除 src/index.ts 冷对账与 sessionTitle turn/end 兜底 → ①/②/③ 全红；去掉 readRawSessionFallback 多帧 zstd 回退 → ③ 红"
+    },
+    {
+      "id": "BUG-515",
+      "mechanism": "归档生命周期闭环：非活跃静默归档配 6s 撤销 Toast + 已归档折叠抽屉（可恢复），在途/当前会话先走停止活动确认弹窗，归档当前会话直落当前工作区新研究首屏",
+      "guard": "tests/cockpit/client/research-sidebar.spec.mjs",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "去掉 archiveConfirm / archiveToast / onArchivedCurrent 或 SidebarBrowserSections 的 archived 抽屉 → BUG-515 用例红"
+    },
+    {
+      "id": "BUG-516",
+      "mechanism": "StartCard 最近研究与 ResearchHub/resolveRunSessionMatch 统一消费 archivedSessionIds 过滤已归档会话，阻止从主页点入或把归档课题标为活归属",
+      "guard": "tests/cockpit/client/research-hub-panel.spec.mjs",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "去掉 ResearchHubPanel/resolveRunSessionMatch/StartCard 对 archivedSessionIds 的排除 → BUG-516 用例红"
+    },
+    {
+      "id": "BUG-517",
+      "mechanism": "参谋台对话行 onKeyActivate 须守卫 event.target === event.currentTarget，禁止在子按钮/菜单项按 Enter/Space 冒泡触发打开父行会话",
+      "guard": "tests/cockpit/client/research-sidebar.spec.mjs",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "去掉 SidebarBrowserSections onKeyActivate 的 event.target === event.currentTarget 判断 → BUG-517 用例红"
+    },
+    {
+      "id": "BUG-518",
+      "mechanism": "「其他对话」仅在会话切换或新搜索词进入命中时边缘触发自动展开（edge-triggered），尊重用户点击标题手动折叠",
+      "guard": "tests/cockpit/client/research-sidebar.spec.mjs",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "将 otherExpanded 自动展开改回 level-triggered effect → 手动折叠后立即反弹，BUG-518 用例红"
+    },
+    {
+      "id": "BUG-519",
+      "mechanism": "重命名弹窗与 DefaultsPanel 受众输入按 IME composition / isComposing / keyCode===229 守卫 Enter，且重命名失败在弹窗内联 [role=alert] 报错不关闭弹窗",
+      "guard": "tests/cockpit/client/research-sidebar.spec.mjs",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "去掉 SidebarRenameModal IME 守卫或 modal error 展示（恢复关窗/吞错）→ BUG-519 用例红"
+    },
+    {
+      "id": "BUG-520",
+      "mechanism": "整理 7 天旧对话保留置顶项、清理前弹出确认弹窗预告精确数量、带 sweeping 防重入锁并汇总部分失败详情",
+      "guard": "tests/cockpit/client/research-sidebar.spec.mjs",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "去掉 SidebarSweepConfirmModal 或 executeSweepStaleOther 部分失败汇总提示 → BUG-520 用例红"
+    },
+    {
+      "id": "BUG-521",
+      "mechanism": "参谋台「进行中」(HITL 与常规进行中)、「研究报告」与「其他对话」四类行均一致渲染置顶 pinGlyph",
+      "guard": "tests/cockpit/client/research-sidebar.spec.mjs",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "移除 SidebarBrowserSections 任一分区行的 renderPinGlyph → BUG-521 用例红"
+    },
+    {
+      "id": "BUG-522",
+      "mechanism": "StartCard 经 useInput 实时读取 currentDraft 并对照 lastTemplateRef：空白或未手改模板时整段替换，若用户已在模板后手改内容再点新模板则改走光标插入（captureInsertion + insertText）不覆盖手写草稿",
+      "guard": "tests/cockpit/client/start-card.spec.mjs",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "去掉 StartCard lastTemplateRef 与 currentDraft 判断、在点选模板时直接覆写草稿 → BUG-522 用例红"
+    },
+    {
+      "id": "BUG-523",
+      "mechanism": "ResearchHubPanel 三段页签 .tabsControl 采用 fit-content / min-width:360px / max-width:100% / white-space:nowrap，防止中英文长标签折行截断",
+      "guard": "tests/cockpit/client/research-hub-panel.spec.mjs",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "把 hub.module.css .tabsControl 改回窄定宽且移除 white-space: nowrap → BUG-523 用例红"
+    },
+    {
+      "id": "BUG-524",
+      "mechanism": "ResearchHubPanel 向 client/index.ts 注册跨面离页守卫 registerLeaveGuard，侧栏与导航切走先经方法库未保存草稿确认拦截",
+      "guard": "tests/cockpit/client/research-hub-panel.spec.mjs",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "去掉 registerHubLeaveGuard / canLeaveActivePanel 或 ResearchHubPanel registerLeaveGuard 注册 → BUG-524 用例红"
+    },
+    {
+      "id": "BUG-525",
+      "mechanism": "参谋台交互细节收敛：品牌按钮独立 sidebarBrandHomeAria、报错 noticeBar 可点击关闭、搜索框清空后焦点立即回落输入框",
+      "guard": "tests/cockpit/client/research-sidebar.spec.mjs",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "复用 newResearchLabel 为品牌按钮 aria-label、删 noticeDismiss 钮或去掉 clear 搜索后 inputRef.focus() → BUG-525 用例红"
+    },
+    {
+      "id": "BUG-526",
+      "mechanism": "「深挖研究」经 ensureSessionReady (sessions.using) 等待冷会话就绪后发指令，promoteSession 对 { ok: false } 必抛错，且 promotingId 锁防并发重入",
+      "guard": "tests/cockpit/client/research-sidebar.spec.mjs",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "去掉 promoteSession 失败抛错、ensureSessionReady 串行或 promotingId 防重入锁 → BUG-526 用例红"
+    },
+    {
+      "id": "BUG-527",
+      "mechanism": "StartCard 与参谋台行状态圆点统一走 resolveSessionDotState，以会话真实 running === true 区分 ongoing 与闲置 idle（已暂停历史课题不得常亮旋转蓝点）",
+      "guard": "tests/cockpit/client/start-card.spec.mjs",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "将 StartCard rowDotState 改回忽略 row.running、直接对活跃研究画 ongoing → BUG-527 用例红"
+    },
+    {
+      "id": "BUG-528",
+      "mechanism": "参谋台搜索命中某分区但另一分区 0 条时不误显全局「没有匹配的研究或对话」，仅全部分区均为 0 命中时统一渲染一次",
+      "guard": "tests/cockpit/client/research-sidebar.spec.mjs",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "去掉 totalVisibleMatches === 0 统一空态判断、在 delivered 0 条分支继续显示 sidebarNoMatches → BUG-528 用例红"
+    },
+    {
+      "id": "BUG-529",
+      "mechanism": "wiring 从 slots 订阅原生 sidebar.panellist.actions 与 unpinnedPanels，并在 ResearchSidebarShell 通过 PanelMoreMenu 渲染插件附加动作",
+      "guard": "tests/cockpit/client/research-sidebar.spec.mjs",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "去掉 research-sidebar-wiring 对 sidebar.panellist.actions 的订阅或 Shell PanelMoreMenu 渲染 → BUG-529 用例红"
+    },
+    {
+      "id": "BUG-530",
+      "mechanism": "shortcuts 服务晚挂载时经响应式 Observable 同步最新快捷键目录，并统一经 observeFixedInput 接管 session.search/workspace.add/session.rename/session.archive",
+      "guard": "tests/cockpit/client/research-sidebar.spec.mjs",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "把 wiring 改为同步一次性抓拍 shortcuts 或删除 workspace.add/session.archive 拦截 → BUG-530 用例红"
+    },
+    {
+      "id": "BUG-531",
+      "mechanism": "多工作区当前筛选被移除时自动回落全部空间（且兜底不露原始 path），参谋台 wide 态每 60s 刷新相对时间并在卸载时 clearInterval",
+      "guard": "tests/cockpit/client/research-sidebar.spec.mjs",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "去掉 effectiveWorkspaceCwd 存在性校验或 wide 60s setInterval 定时器 → BUG-531 用例红"
     }
   ]
 }

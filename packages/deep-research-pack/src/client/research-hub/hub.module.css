@@ -63,8 +63,10 @@
 }
 
 .tabsControl {
-  max-width: 360px;
-  width: 100%;
+  width: fit-content;
+  min-width: 360px;
+  max-width: 100%;
+  white-space: nowrap;
 }
 
 .panelBody {

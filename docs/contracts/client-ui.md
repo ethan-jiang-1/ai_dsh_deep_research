@@ -40,7 +40,7 @@
 | 件 | 文件 | 一句话 | 详情 |
 |---|---|---|---|
 | Host 研究态势投影 | src/index.ts / research-projection.ts | Host `sessionProjections` 纯增量折算 `researchRun` 跨会话态势 | [§2.1](#cockpit-1) |
-| 左栏研究侧栏壳与参谋台 | ResearchSidebarShell.tsx / ResearchSidebarBrowser.tsx / sidebar-partition.ts | 极薄 `sidebar`+`shell.leading` 壳（「新研究」）+ `sidebar.workspaces`（`priority: -1`）三段隔离（进行中 / 研究报告直达简报 / 折叠其他对话） | [§2.1](#cockpit-1) |
+| 左栏研究侧栏壳与参谋台 | ResearchSidebarShell.tsx / ResearchSidebarBrowser.tsx / SidebarBrowserSections.tsx / useSidebarSessionActions.ts / sidebar-partition.ts | 极薄 `sidebar`+`shell.leading` 壳（「新研究」+ `sidebar.panellist.actions` 更多菜单）+ `sidebar.workspaces`（`priority: -1`）三段隔离（进行中 / 研究报告直达简报 / 折叠其他对话）+ 可恢复已归档抽屉 | [§2.1](#cockpit-1) |
 | 左栏会话研究态 | ResearchSessionRow.tsx | `sidebar.session.row.leading` / `hover` 状态标与右键开终稿 | [§2.1](#cockpit-1) |
 | 研究状态页签 | ResearchStatusTab.tsx / QualityRadar.tsx | 3 层阶段自适应焦点卡 + 可下钻质量雷达 + 矢量活动流 | [§2.1](#cockpit-1) |
 | 流失败恢复指引 | stream-failure.ts | 上游流畸形死亡的人话恢复横幅 | [§2.1](#cockpit-1) |

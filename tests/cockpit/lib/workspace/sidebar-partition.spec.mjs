@@ -197,3 +197,34 @@ test('shouldAutoExpandOtherDrawer 与 formatRelativeTime', () => {
   assert.equal(formatRelativeTime(NOW - 5 * DAY, NOW, zhLabels), '5天')
   assert.equal(formatRelativeTime(Number.NaN, NOW, zhLabels), '')
 })
+
+// 负例留证 2026-12-04：BUG-520——staleOtherIds 未排除已置顶（pinned / pinnedIds）旧对话；
+// BUG-515——partitionSidebarSessions 需同步导出过滤工作区与搜索词后的 archived 列表供恢复入口消费。
+test('BUG-520 & BUG-515 partitionSidebarSessions：pinned 旧对话绝不进入 staleOtherIds，且产出 archived 可恢复列表', () => {
+  const items = [
+    { id: 'o-stale-pin-prop', title: '置顶旧闲聊(属性)', blank: false, pinned: true, updatedAt: NOW - 10 * DAY, cwd: '/ws/a', projection: null },
+    { id: 'o-stale-pin-set', title: '置顶旧闲聊(集合)', blank: false, updatedAt: NOW - 12 * DAY, cwd: '/ws/a', projection: null },
+    { id: 'o-stale-free', title: '未置顶旧闲聊', blank: false, updatedAt: NOW - 8 * DAY, cwd: '/ws/a', projection: null },
+    { id: 'arch-ws-a', title: '已归档研究', blank: false, updatedAt: NOW - 1 * HOUR, cwd: '/ws/a', projection: proj({ phase: 'delivered', slug: 'arch-a' }) },
+    { id: 'arch-ws-b', title: '他区归档', blank: false, updatedAt: NOW - 1 * HOUR, cwd: '/ws/b', projection: null },
+    { id: 'arch-blank', title: '', blank: true, updatedAt: NOW, cwd: '/ws/a', projection: null },
+    { id: 'arch-sub', title: 'Scout', blank: false, origin: 'subagent', updatedAt: NOW, cwd: '/ws/a', projection: null },
+  ]
+  const res = partitionSidebarSessions(items, {
+    workspaceCwd: '/ws/a',
+    archivedIds: new Set(['arch-ws-a', 'arch-ws-b', 'arch-blank', 'arch-sub']),
+    pinnedIds: new Set(['o-stale-pin-set']),
+    nowMs: NOW,
+    staleDays: 7,
+  })
+  assert.deepEqual(res.staleOtherIds, ['o-stale-free'], '已置顶（无论 item.pinned 还是 pinnedIds）绝不可进入 staleOtherIds')
+  assert.deepEqual(res.archived.map((x) => x.id), ['arch-ws-a'], 'archived 列表应保留同工作区非空白非子代理已归档会话')
+
+  const searched = partitionSidebarSessions(items, {
+    workspaceCwd: '/ws/a',
+    archivedIds: new Set(['arch-ws-a']),
+    query: 'arch-a',
+    nowMs: NOW,
+  })
+  assert.deepEqual(searched.archived.map((x) => x.id), ['arch-ws-a'], 'archived 列表同步响应搜索词')
+})

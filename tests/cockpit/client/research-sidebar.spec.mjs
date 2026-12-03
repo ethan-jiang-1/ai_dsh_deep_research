@@ -17,6 +17,7 @@ import { zh, en } from '../../../packages/deep-research-pack/src/client/locales.
 import { ResearchSidebarShell } from '../../../packages/deep-research-pack/src/client/ResearchSidebarShell.tsx'
 import { ResearchSidebarBrowser } from '../../../packages/deep-research-pack/src/client/ResearchSidebarBrowser.tsx'
 import { matchesNormalizedBinding, registerResearchSidebar } from '../../../packages/deep-research-pack/src/client/research-sidebar-wiring.ts'
+import { isActiveSessionRefusal } from '../../../packages/deep-research-pack/src/client/useSidebarSessionActions.ts'
 import {
   RESEARCH_SHELL_LEADING_SLOT,
   RESEARCH_SIDEBAR_SLOT,
@@ -27,7 +28,8 @@ const tZh = makeTranslator(zh)
 const tEn = makeTranslator(en)
 
 const NOW = Date.now()
-const DAY = 24 * 60 * 60 * 1000
+const HOUR = 60 * 60 * 1000
+const DAY = 24 * HOUR
 
 function makeBrowserProps(overrides = {}) {
   const sessionsState = {
@@ -104,9 +106,12 @@ test('ResearchSidebarShell：主入口渲染「新研究 / New Research」并触
     startResearch: () => { started += 1 },
     toggleSidebar: () => { toggled += 1 },
     selectPanel: (id) => { selectedPanels.push(id) },
+    setPinned: () => {},
     usePanels: (sel) => sel([{ id: 'deep-research-hub', order: 15, label: '方法与归档' }]),
     useShortcuts: (sel) => sel([]),
     usePanelInfo: (sel) => sel({ activePanelId: null }),
+    useEntryPins: (sel) => sel([]),
+    useEntryActions: (sel) => sel(false),
     renderSlot: (name) => createElement('span', { 'data-mock-slot': name }),
     t: tZh,
   }
@@ -190,6 +195,9 @@ test('ResearchSidebarBrowser：三段隔离、去黑话、点击报告直达简�
     const sweepBtn = container.querySelector('[data-testid="research-sidebar-sweep-other"]')
     assert.ok(sweepBtn, '存在超过 7 天的其他对话时应显示整理旧对话按钮')
     rtl.fireEvent.click(sweepBtn)
+    const sweepConfirmBtn = document.querySelector('[data-testid="research-sidebar-sweep-confirm"]')
+    assert.ok(sweepConfirmBtn, '整理旧对话必须先弹确认弹窗')
+    rtl.fireEvent.click(sweepConfirmBtn)
     await rtl.act(async () => {})
     assert.deepEqual(archived, ['s-other-old'], '整理旧对话只归档 7 天前的其他对话，绝不触碰正式研究')
   } finally {
@@ -197,7 +205,8 @@ test('ResearchSidebarBrowser：三段隔离、去黑话、点击报告直达简�
   }
 })
 
-test('ResearchSidebarBrowser：行级「…」菜单 aria-expanded、重命名弹窗往返、部分归档失败隔离与快捷键唤起搜索', async () => {
+// 负例留证 2026-12-04：BUG-520——直接触发 batchArchive 无弹窗、部分失败抛 uncaught 或 sweepBtn 缺少 sweeping 禁点。红配方：去掉 SidebarSweepConfirmModal 或 partial error notice → 本例红。
+test('ResearchSidebarBrowser：行级「…」菜单 aria-expanded、重命名弹窗往返、整理确认与部分归档失败隔离及快捷键唤起搜索（BUG-520）', async () => {
   const rtl = await loadRtl()
   const renamed = []
   const archived = []
@@ -248,10 +257,16 @@ test('ResearchSidebarBrowser：行级「…」菜单 aria-expanded、重命名�
     assert.deepEqual(renamed, [['s-rep-1', '工业自动化 2026 终版简报']])
     assert.equal(document.querySelector('[role="dialog"]'), null, '保存成功后弹窗应关闭')
 
-    // 2. 内部 method-coach 会话不得漏进「其他对话」，且批量归档单条失败不阻断其余
+    // 2. 内部 method-coach 会话不得漏进「其他对话」，且批量归档需弹出确认并隔离单条失败
     rtl.fireEvent.click(view.container.querySelector('[data-row-key="overflow:other-chats"]'))
     assert.equal(view.container.querySelector('[data-row-key="session:method-coach-hidden"]'), null, '内部 method-coach 不得漏进其他对话')
     rtl.fireEvent.click(view.container.querySelector('[data-testid="research-sidebar-sweep-other"]'))
+    const sweepDialog = document.querySelector('[role="dialog"]')
+    assert.ok(sweepDialog, 'BUG-520：整理旧对话必须先弹确认弹窗预告数量')
+    assert.match(sweepDialog.textContent ?? '', /2/, '确认弹窗须展示待归档数量')
+    const sweepConfirmBtn = sweepDialog.querySelector('[data-testid="research-sidebar-sweep-confirm"]')
+    assert.ok(sweepConfirmBtn)
+    rtl.fireEvent.click(sweepConfirmBtn)
     await rtl.act(async () => {})
     assert.deepEqual(archived, ['s-old-ok'], '第一条归档失败后仍须继续归档其余旧对话')
     assert.match(view.container.querySelector('[role="alert"]')?.textContent ?? '', /session-locked/, '失败原因须诚实呈现到提示条')
@@ -341,6 +356,442 @@ test('registerResearchSidebar 真实 SlotRegistry 装配：sidebar+shell.leading
     dUpstreamWs()
     dRoot()
   } finally {
+    await ctx.fiber.dispose()
+  }
+})
+
+// 负例留证 2026-12-04：BUG-515——裸调 uiWorkspace.archiveSession 无确认/无撤销/无恢复且归档当前会话陷死空屏；红配方：去掉 archiveConfirm / archiveToast / onArchivedCurrent 与 archived 恢复抽屉。
+test('BUG-515：归档成功带撤销 Toast 与已归档恢复抽屉；在途会话弹停止确认；归档当前会话触发安全落点', async () => {
+  const rtl = await loadRtl()
+  const archivedCalls = []
+  const unarchivedCalls = []
+  let landedCwd = null
+  let archiveErrOnce = Object.assign(new Error('session active'), {
+    name: 'WorkspaceArchiveError',
+    rpcError: { code: 'workspace/session-active', details: { activity: [{ kind: 'turn' }] } },
+  })
+  const sessionsState = {
+    ids: ['s-run', 's-rep-1'],
+    byId: {
+      's-run': {
+        id: 's-run', title: '在途研究', blank: false, running: true, updatedAt: NOW, cwd: '/ws/a',
+        retainedBy: { mainView: 1 },
+        projectionValues: { researchRun: { schemaVersion: 1, slug: 'run-1', phase: 'running', hitlKind: null, deliveredPath: null, updatedAt: NOW } },
+      },
+      's-rep-1': {
+        id: 's-rep-1', title: '已归档历史简报', blank: false, updatedAt: NOW - HOUR, cwd: '/ws/a',
+        projectionValues: { researchRun: { schemaVersion: 1, slug: 'rep-1', phase: 'delivered', hitlKind: null, deliveredPath: 'drt_rep-1/final.md', updatedAt: NOW - HOUR } },
+      },
+    },
+    projectionsBySession: {},
+  }
+  const workspacesState = {
+    items: [{ workspaceId: 'ws-a', title: 'ws-a', path: '/ws/a', sessionIds: ['s-run', 's-rep-1'] }],
+    archivedSessionIds: ['s-rep-1'],
+    pinnedSessionIds: [],
+  }
+
+  try {
+    const view = rtl.render(createElement(ResearchSidebarBrowser, makeBrowserProps({
+      useSessions: (sel) => sel(sessionsState),
+      useWorkspaces: (sel) => sel(workspacesState),
+      archiveSession: async (id, opts) => {
+        archivedCalls.push([id, opts])
+        if (archiveErrOnce !== null && opts?.stopActivity !== true) {
+          const err = archiveErrOnce
+          archiveErrOnce = null
+          throw err
+        }
+      },
+      unarchiveSession: async (id) => { unarchivedCalls.push(id) },
+      onArchivedCurrent: (cwd) => { landedCwd = cwd },
+    })))
+
+    // 1. 已归档抽屉可见并支持还原
+    const archToggle = view.container.querySelector('[data-row-key="overflow:archived-chats"]')
+    assert.ok(archToggle, '存在已归档会话时应提供可展开的已归档恢复入口')
+    rtl.fireEvent.click(archToggle)
+    const restoreBtn = view.container.querySelector('[data-testid="research-sidebar-restore-s-rep-1"]')
+    assert.ok(restoreBtn)
+    rtl.fireEvent.click(restoreBtn)
+    await rtl.act(async () => {})
+    assert.deepEqual(unarchivedCalls, ['s-rep-1'])
+
+    // 2. 归档在途当前会话：先弹停止确认，确认后传 stopActivity: true、触发 Toast 撤销与安全落点
+    const moreBtn = view.container.querySelector('[data-row-key="session:s-run"] button[aria-label="更多操作"]')
+    rtl.fireEvent.click(moreBtn)
+    const archItem = [...document.querySelectorAll('[role="menu"] [role="menuitem"]')].find((el) => el.textContent?.includes('归档'))
+    rtl.fireEvent.click(archItem)
+    await rtl.act(async () => {})
+    const confirmModal = document.querySelector('[role="dialog"]')
+    assert.ok(confirmModal, '在途会话归档拒绝时必须弹出停止并归档确认弹窗')
+    const stopConfirmBtn = confirmModal.querySelector('[data-testid="research-sidebar-archive-confirm"]')
+    assert.ok(stopConfirmBtn)
+    rtl.fireEvent.click(stopConfirmBtn)
+    await rtl.act(async () => {})
+    assert.deepEqual(archivedCalls.at(-1), ['s-run', { stopActivity: true }])
+    assert.equal(landedCwd, '/ws/a', '归档当前打开会话后须触发工作区空白新研究落点回调')
+    const undoBtn = [...document.querySelectorAll('button')].find((b) => b.textContent === zh.sidebarArchiveToastUndo)
+    assert.ok(undoBtn, '归档成功后必须呈现可点击「撤销」Toast')
+    rtl.fireEvent.click(undoBtn)
+    await rtl.act(async () => {})
+    assert.deepEqual(unarchivedCalls.at(-1), 's-run')
+
+    // 3. 收起态（!wide）经快捷键请求重命名仍能渲染 Portal 弹窗
+    let renameReq = 0
+    const collapsed = rtl.render(createElement(ResearchSidebarBrowser, makeBrowserProps({
+      wide: false,
+      useSessions: (sel) => sel(sessionsState),
+      useWorkspaces: (sel) => sel(workspacesState),
+      useRenameRequests: (sel) => sel(renameReq),
+    })))
+    renameReq = 1
+    collapsed.rerender(createElement(ResearchSidebarBrowser, makeBrowserProps({
+      wide: false,
+      useSessions: (sel) => sel(sessionsState),
+      useWorkspaces: (sel) => sel(workspacesState),
+      useRenameRequests: (sel) => sel(renameReq),
+    })))
+    await rtl.act(async () => {})
+    assert.ok(document.querySelector('[role="dialog"]'), '侧栏收起态 (!wide) 经快捷键唤醒重命名时仍须渲染弹窗')
+
+    assert.equal(isActiveSessionRefusal(Object.assign(new Error('active'), { name: 'WorkspaceArchiveError', rpcError: { code: 'workspace/session-active' } })), true)
+    assert.equal(isActiveSessionRefusal(Object.assign(new Error('other'), { name: 'WorkspaceArchiveError', rpcError: { code: 'workspace/not-found' } })), false)
+    assert.equal(isActiveSessionRefusal(new Error('plain')), false)
+  } finally {
+    rtl.cleanup()
+  }
+})
+
+// 负例留证 2026-12-04：BUG-517 / BUG-518 / BUG-519 / BUG-521 / BUG-525 / BUG-526 / BUG-528 / BUG-531——红配方：去掉 target===currentTarget 守卫、edge-triggered 展开、IME/内显报错、全形态 pinGlyph、回焦/关闭钮、promotingId 锁、总命中过滤或工作区存在性收敛。
+test('BUG-517 / BUG-518 / BUG-519 / BUG-521 / BUG-525 / BUG-526 / BUG-528 / BUG-531：键盘隔离、折叠抽屉、IME/报错、图钉、搜索空态、深挖失败与幽灵工作区收敛', async () => {
+  const rtl = await loadRtl()
+  const openedChats = []
+  const promoted = []
+  let resolvePromote = null
+  const base = makeBrowserProps()
+  const multiWs = [
+    { workspaceId: 'ws-a', title: 'SpaceA', path: '/ws/a', sessionIds: [] },
+    { workspaceId: 'ws-b', title: 'SpaceB', path: '/ws/b', sessionIds: [] },
+  ]
+  const baseSessions = base.useSessions((s) => s)
+  const pinnedWorkspaces = {
+    items: multiWs,
+    archivedSessionIds: [],
+    pinnedSessionIds: ['s-run', 's-other-new'],
+  }
+
+  try {
+    const view = rtl.render(createElement(ResearchSidebarBrowser, makeBrowserProps({
+      useSessions: (sel) => sel({
+        ...baseSessions,
+        byId: {
+          ...baseSessions.byId,
+          's-hitl': { ...baseSessions.byId['s-hitl'], retainedBy: undefined },
+          's-rep-1': { ...baseSessions.byId['s-rep-1'], retainedBy: undefined },
+          's-other-new': { ...baseSessions.byId['s-other-new'], retainedBy: { mainView: 1 } },
+        },
+      }),
+      useWorkspaces: (sel) => sel(pinnedWorkspaces),
+      openSession: (id) => { openedChats.push(id) },
+      renameSession: async () => { throw new Error('rename-rpc-denied') },
+      promoteSession: async (id) => {
+        promoted.push(id)
+        if (resolvePromote !== null) await new Promise((r) => { resolvePromote = r })
+        throw new Error('session not ready')
+      },
+    })))
+
+    // BUG-518：选中「其他对话」内部会话时自动展开，但用户点击标题按钮仍可手动折叠
+    const otherToggle = view.container.querySelector('[data-row-key="overflow:other-chats"]')
+    assert.equal(otherToggle.getAttribute('aria-expanded'), 'true', '进入其他对话应自动展开')
+    assert.equal(view.container.querySelector('[data-row-key="session:s-other-new"]')?.getAttribute('aria-selected'), 'true', '当前选中行必须标 aria-selected=true 对齐原生 web-ui-nav 定位契约')
+    assert.equal(view.container.querySelector('[data-row-key="session:s-run"]')?.getAttribute('aria-selected'), 'false')
+    rtl.fireEvent.click(otherToggle)
+    assert.equal(otherToggle.getAttribute('aria-expanded'), 'false', 'BUG-518：手动点击后必须能折叠收起')
+    rtl.fireEvent.click(otherToggle)
+    assert.equal(otherToggle.getAttribute('aria-expanded'), 'true')
+
+    // BUG-521：「进行中」与「其他对话」置顶行也必须显示图钉图标
+    assert.ok(view.container.querySelector('[data-row-key="session:s-run"] [data-testid="research-sidebar-pin-glyph"]'), '进行中置顶行须显示图钉')
+    assert.ok(view.container.querySelector('[data-row-key="session:s-other-new"] [data-testid="research-sidebar-pin-glyph"]'), '其他对话置顶行须显示图钉')
+
+    // BUG-517：子按钮（… / 深挖）与菜单项按 Enter/Space 绝不触发父行 openChat
+    const activeMore = view.container.querySelector('[data-row-key="session:s-hitl"] button[aria-label="更多操作"]')
+    rtl.fireEvent.keyDown(activeMore, { key: 'Enter' })
+    assert.deepEqual(openedChats, [], 'BUG-517：在 … 按钮按 Enter 不得触发父行打开会话')
+
+    // BUG-519：重命名 IME isComposing Enter 不误提交；提交失败时错误显现在 Modal 内部
+    rtl.fireEvent.click(activeMore)
+    const renameMenuItem = [...document.querySelectorAll('[role="menu"] [role="menuitem"]')].find((el) => el.textContent?.includes('重命名'))
+    rtl.fireEvent.click(renameMenuItem)
+    const dialog = document.querySelector('[role="dialog"]')
+    const renameInput = dialog.querySelector('input')
+    rtl.fireEvent.change(renameInput, { target: { value: '中文草稿' } })
+    rtl.fireEvent.keyDown(renameInput, { key: 'Enter', isComposing: true })
+    assert.ok(document.querySelector('[role="dialog"]'), 'BUG-519：IME 组合态按 Enter 不得提交关闭弹窗')
+    rtl.fireEvent.keyDown(renameInput, { key: 'Enter', isComposing: false, keyCode: 13 })
+    await rtl.act(async () => {})
+    assert.match(document.querySelector('[role="dialog"] [role="alert"]')?.textContent ?? '', /rename-rpc-denied/, 'BUG-519：失败报错必须在弹窗内可见')
+    rtl.fireEvent.click(document.querySelector('[role="dialog"] button')) // cancel/close
+
+    // BUG-526：「深挖」发送失败显性报错，且在途防重入
+    resolvePromote = () => {}
+    const promoteBtn = view.container.querySelector('[data-testid="research-sidebar-promote-s-other-new"]')
+    rtl.fireEvent.click(promoteBtn)
+    rtl.fireEvent.click(promoteBtn)
+    assert.equal(promoted.length, 1, 'BUG-526：在途期间重复点击不得重入调用 promoteSession')
+    resolvePromote()
+    await rtl.act(async () => {})
+    const noticeAlert = view.container.querySelector('[role="alert"]')
+    assert.match(noticeAlert?.textContent ?? '', /session not ready/, 'BUG-526：深挖失败必须显性报错')
+
+    // BUG-525：noticeBar 可手动关闭，且搜索清空回焦
+    const dismissNotice = view.container.querySelector('[data-testid="research-sidebar-notice-dismiss"]')
+    assert.ok(dismissNotice, 'BUG-525：报错条必须有可点击关闭按钮')
+    rtl.fireEvent.click(dismissNotice)
+    assert.equal(view.container.querySelector('[role="alert"]'), null)
+
+    // BUG-528：搜索命中进行中但研究报告 0 条时，不得出现「没有匹配的研究或对话」；全零命中才统一显示一次
+    rtl.fireEvent.click(view.container.querySelector('[data-testid="research-sidebar-search-toggle"]'))
+    const searchInput = view.container.querySelector('[data-testid="research-sidebar-search-input"]')
+    rtl.fireEvent.change(searchInput, { target: { value: '具身智能' } })
+    assert.doesNotMatch(view.container.textContent ?? '', new RegExp(zh.sidebarNoMatches), 'BUG-528：有分区命中时不得显示全局无匹配文案')
+    rtl.fireEvent.change(searchInput, { target: { value: '不存在的关键词xyz' } })
+    assert.ok(view.container.querySelector('[data-testid="research-sidebar-no-matches"]'), '全区无命中时应展示统一无匹配空态')
+    rtl.fireEvent.click(view.container.querySelector(`button[aria-label="${zh.sidebarSearchClear}"]`))
+    assert.equal(document.activeElement, searchInput, 'BUG-525：清空搜索后焦点必须回到搜索输入框')
+    rtl.fireEvent.keyDown(searchInput, { key: 'Escape' })
+
+    // BUG-531：多工作区选定 SpaceB 后删除 SpaceB，筛选自动回落「全部空间」不露原始路径
+    rtl.fireEvent.click(view.container.querySelector('[data-testid="research-sidebar-ws-picker"]'))
+    const wsBItem = [...document.querySelectorAll('[role="menu"] [role="menuitem"]')].find((el) => el.textContent?.includes('SpaceB'))
+    rtl.fireEvent.click(wsBItem)
+    assert.match(view.container.querySelector('[data-testid="research-sidebar-ws-picker"]')?.textContent ?? '', /SpaceB/)
+    view.rerender(createElement(ResearchSidebarBrowser, makeBrowserProps({
+      useSessions: (sel) => sel(baseSessions),
+      useWorkspaces: (sel) => sel({
+        items: [
+          { workspaceId: 'ws-a', title: 'SpaceA', path: '/ws/a', sessionIds: [] },
+          { workspaceId: 'ws-c', title: 'SpaceC', path: '/ws/c', sessionIds: [] },
+        ],
+        archivedSessionIds: [],
+        pinnedSessionIds: [],
+      }),
+    })))
+    assert.match(view.container.querySelector('[data-testid="research-sidebar-ws-picker"]')?.textContent ?? '', new RegExp(zh.sidebarWorkspaceAll), 'BUG-531：删除当前筛选工作区后必须回落全部空间')
+  } finally {
+    rtl.cleanup()
+  }
+})
+
+// 负例留证 2026-12-04：BUG-525 / BUG-529 / BUG-530——红配方：品牌按钮复用 newResearchLabel、ResearchSidebarShell 省略 PanelMoreMenu 或 wiring 同步抓拍 shortcuts 且不拦 workspace.add。
+test('BUG-525 & BUG-529 & BUG-530：唯一品牌 aria-label、sidebar.panellist.actions 渲染与响应式 shortcuts/workspace.add 接管', async () => {
+  const rtl = await loadRtl()
+  const ctx = new Context()
+  try {
+    const locale = new LocaleRuntime(ctx)
+    ctx.provide('locale', locale)
+    ctx.provide('layout', { toggleSidebar: () => {}, selectPanel: () => {} })
+    ctx.provide('uiWorkspace', { pinSession: async () => {}, unpinSession: async () => {}, archiveSession: async () => {} })
+    await ctx.plugin(SlotRegistry).await()
+    const slots = ctx.get('slots')
+    const dRoot = slots.register({
+      name: 'root',
+      children: {
+        [RESEARCH_SIDEBAR_SLOT]: { kind: 'single', scope: 'root' },
+        [RESEARCH_SHELL_LEADING_SLOT]: { kind: 'single', scope: 'root' },
+      },
+    }, () => null)
+
+    let chosenWs = 0
+    let fixedListener = null
+    const listeners = new Set()
+    let catalogRows = []
+    const catalogStore = {
+      getSnapshot: () => catalogRows,
+      subscribe: (fn) => { listeners.add(fn); return () => { listeners.delete(fn) } },
+    }
+
+    registerResearchSidebar(ctx, {
+      startResearch: () => {},
+      openSession: () => {},
+      openSessionFinal: () => {},
+      backToChat: () => true,
+      renameSession: async () => {},
+      sendInstruction: async () => ({ ok: true }),
+      chooseWorkspace: async () => {
+        chosenWs += 1
+        if (chosenWs === 2) throw new Error('picker-failed')
+      },
+      t: tZh,
+    })
+
+    // BUG-530：晚挂载提供 shortcuts 服务并动态更新 catalog，随后触发 workspace.add
+    catalogRows = [{ id: 'workspace.add', binding: { code: 'KeyO', modifiers: ['alt', 'meta'] }, issue: null, conflicts: [], keys: ['⌥', '⌘', 'O'], aria: 'Alt+Meta+O' }]
+    ctx.provide('shortcuts', {
+      catalog: catalogStore,
+      observeFixedInput: (fn) => { fixedListener = fn; return () => { fixedListener = null } },
+    })
+    await Promise.resolve()
+    assert.ok(fixedListener, '晚挂载 shortcuts 后应自动桥接 observeFixedInput')
+    let consumed = false
+    fixedListener({
+      type: 'keydown',
+      gesture: { code: 'KeyO', control: false, alt: true, shift: false, meta: true, composing: false, defaultPrevented: false, repeat: false },
+      context: { modal: null, region: 'page' },
+      consume: () => { consumed = true },
+    })
+    assert.equal(consumed, true, 'BUG-530：workspace.add 快捷键必须被消费')
+    assert.equal(chosenWs, 1, 'BUG-530：workspace.add 快捷键必须触发 chooseWorkspace')
+    fixedListener({
+      type: 'keydown',
+      gesture: { code: 'KeyO', control: false, alt: true, shift: false, meta: true, composing: false, defaultPrevented: false, repeat: false },
+      context: { modal: null, region: 'page' },
+      consume: () => {},
+    })
+    await Promise.resolve()
+    const wsInjected = slots.entriesOfSlot(RESEARCH_SIDEBAR_WORKSPACES_SLOT)[0].inject()
+    assert.equal(wsInjected.hooks.actionNotices.getSnapshot()?.message, 'picker-failed', 'BUG-530：workspace.add 异步失败必须传入 actionNotices 状态')
+
+    // BUG-529 & BUG-525：注入 sidebar.panellist.actions 测试项后验证 ResearchSidebarShell 渲染入口且品牌/新研究 aria-label 唯一
+    const shellEntry = slots.entriesOfSlot(RESEARCH_SIDEBAR_SLOT)[0]
+    const shellInjected = shellEntry.inject()
+    assert.equal(shellInjected.hooks.shortcuts.getSnapshot().length, 1, 'BUG-530：晚挂载 shortcuts 后注入的 Observable 必须立即同步到最新 catalog')
+
+    const dMoreAction = slots.register({
+      name: 'sidebar.panellist.actions',
+      id: 'ext-action',
+    }, () => createElement('div', { 'data-testid': 'injected-panel-action' }, '自定义扩展'))
+    await Promise.resolve()
+
+    const shellRender = rtl.render(createElement(ResearchSidebarShell, {
+      collapsed: false,
+      width: 276,
+      startResearch: shellInjected.startResearch,
+      toggleSidebar: shellInjected.toggleSidebar,
+      selectPanel: shellInjected.selectPanel,
+      setPinned: shellInjected.setPinned,
+      usePanels: (sel) => sel([{ id: 'deep-research-hub', order: 15, label: '方法与归档' }]),
+      useShortcuts: (sel) => sel(shellInjected.hooks.shortcuts.getSnapshot()),
+      usePanelInfo: (sel) => sel({ activePanelId: null }),
+      useEntryPins: (sel) => sel(shellInjected.hooks.entryPins.getSnapshot()),
+      useEntryActions: (sel) => sel(shellInjected.hooks.entryActions.getSnapshot()),
+      renderSlot: (name) => name === 'sidebar.panellist.actions'
+        ? createElement('div', { 'data-testid': 'injected-panel-action' }, '自定义扩展')
+        : createElement('span', { 'data-mock-slot': name }),
+      t: tZh,
+    }))
+    assert.equal(shellRender.container.querySelectorAll('button[aria-label="新研究"]').length, 1, 'BUG-525：button[aria-label="新研究"] 只能命中主按钮')
+    const moreNavBtn = shellRender.container.querySelector(`button[aria-label="${zh.sidebarMorePanels}"]`)
+    assert.ok(moreNavBtn, 'BUG-529：sidebar.panellist.actions 非空时必须渲染「更多」触发入口')
+    rtl.fireEvent.click(moreNavBtn)
+    assert.ok(document.querySelector('[data-testid="injected-panel-action"]'), 'BUG-529：打开更多菜单后必须渲染注册项')
+
+    dMoreAction()
+    dRoot()
+  } finally {
+    rtl.cleanup()
+    await ctx.fiber.dispose()
+  }
+})
+
+// 负例留证 2026-12-04：BUG-526 / BUG-531——红配方：promoteSession 丢弃 { ok: false } 或 ResearchSidebarBrowser 去掉 60s 相对时间刷新定时器。
+test('BUG-526 & BUG-531：registerResearchSidebar promoteSession 返回 { ok: false } 必抛错，且相对时间随 60s 定时器刷新', async () => {
+  const rtl = await loadRtl()
+  const ctx = new Context()
+  const origSetInterval = globalThis.setInterval
+  const origClearInterval = globalThis.clearInterval
+  const origDateNow = Date.now
+  try {
+    const locale = new LocaleRuntime(ctx)
+    ctx.provide('locale', locale)
+    ctx.provide('layout', { toggleSidebar: () => {}, selectPanel: () => {} })
+    ctx.provide('uiWorkspace', { pinSession: async () => {}, unpinSession: async () => {}, archiveSession: async () => {} })
+    await ctx.plugin(SlotRegistry).await()
+    const slots = ctx.get('slots')
+    const dRoot = slots.register({
+      name: 'root',
+      children: {
+        [RESEARCH_SIDEBAR_SLOT]: { kind: 'single', scope: 'root' },
+        [RESEARCH_SHELL_LEADING_SLOT]: { kind: 'single', scope: 'root' },
+      },
+    }, () => null)
+
+    const order = []
+    registerResearchSidebar(ctx, {
+      startResearch: () => {},
+      openSession: (id) => { order.push(`open:${id}`) },
+      openSessionFinal: () => {},
+      backToChat: () => true,
+      renameSession: async () => {},
+      ensureSessionReady: async (id) => { order.push(`ready:${id}`) },
+      sendInstruction: async (id) => {
+        order.push(`send:${id}`)
+        return { ok: false, detail: 'remote rejected prompt' }
+      },
+      chooseWorkspace: async () => {},
+      t: tZh,
+    })
+
+    const browserEntry = slots.entriesOfSlot(RESEARCH_SIDEBAR_WORKSPACES_SLOT)[0]
+    await assert.rejects(
+      () => browserEntry.inject().promoteSession('s-cold'),
+      /remote rejected prompt/,
+      'BUG-526：sendInstruction 返回 { ok: false } 必须转为 reject，严禁静默吞错',
+    )
+    assert.deepEqual(order, ['open:s-cold', 'ready:s-cold', 'send:s-cold'], 'BUG-526：冷会话必须先 open + ensureSessionReady 再发指令')
+
+    // BUG-531：相对时间 60s 定时器刷新且卸载时清理定时器
+    let fakeNow = NOW
+    const intervals = []
+    const cleared = []
+    Date.now = () => fakeNow
+    globalThis.setInterval = (fn, ms, ...args) => {
+      if (ms !== 60_000) return origSetInterval(fn, ms, ...args)
+      const token = { fn, ms }
+      intervals.push(token)
+      return token
+    }
+    globalThis.clearInterval = (token) => {
+      if (intervals.includes(token)) {
+        cleared.push(token)
+        return
+      }
+      origClearInterval(token)
+    }
+
+    const sessionsJustNow = {
+      ids: ['s-just'],
+      byId: {
+        's-just': {
+          id: 's-just',
+          title: '刚刚完成的报告',
+          blank: false,
+          updatedAt: NOW - 10_000,
+          cwd: '/ws/a',
+          projectionValues: { researchRun: { schemaVersion: 1, slug: 'just', phase: 'delivered', hitlKind: null, deliveredPath: 'drt_just/final.md', updatedAt: NOW - 10_000 } },
+        },
+      },
+      projectionsBySession: {},
+    }
+    const view = rtl.render(createElement(ResearchSidebarBrowser, makeBrowserProps({
+      useSessions: (sel) => sel(sessionsJustNow),
+    })))
+    assert.equal(intervals.length, 1, 'BUG-531：wide 态必须注册 60s 刷新定时器')
+    assert.equal(intervals[0].ms, 60_000)
+    assert.match(view.container.querySelector('[data-row-key="session:s-just"]')?.textContent ?? '', /刚刚/)
+    fakeNow = NOW + 65_000
+    await rtl.act(async () => { intervals[0].fn() })
+    assert.match(view.container.querySelector('[data-row-key="session:s-just"]')?.textContent ?? '', /1分钟/, 'BUG-531：静置超过 1 分钟后相对时间应自动刷新')
+    view.unmount()
+    assert.ok(cleared.includes(intervals[0]), 'BUG-531：卸载后必须清理定时器')
+    dRoot()
+  } finally {
+    Date.now = origDateNow
+    globalThis.setInterval = origSetInterval
+    globalThis.clearInterval = origClearInterval
+    rtl.cleanup()
     await ctx.fiber.dispose()
   }
 })

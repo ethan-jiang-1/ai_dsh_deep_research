@@ -293,10 +293,12 @@
 | (root) | `run-source-browser` | `tests/cockpit/client/remote-stream-cockpit.spec.mjs`<br>`tests/cockpit/client/run-source-browser.spec.mjs` |
 | (root) | `session-follow` | `tests/cockpit/client/remote-stream-cockpit.spec.mjs`<br>`tests/cockpit/client/session-follow.spec.mjs` |
 | (root) | `session-stream-store` | `tests/cockpit/client/session-stream-store.spec.mjs` |
+| (root) | `SidebarBrowserSections` | — |
 | (root) | `SidebarRowMenu` | — |
 | (root) | `StartCard` | `tests/cockpit/client/start-card.spec.mjs` |
 | (root) | `startup` | `tests/cockpit/client/product-startup.spec.mjs`<br>`tests/cockpit/client/workspace-boot.spec.mjs` |
 | (root) | `styles` | `tests/cockpit/client/browser-plugin.spec.mjs` |
 | (root) | `useContainerWidth` | — |
+| (root) | `useSidebarSessionActions` | `tests/cockpit/client/research-sidebar.spec.mjs` |
 | (root) | `workspace-boot` | `tests/cockpit/client/workspace-boot.spec.mjs` |
 | (root) | `workspace-files` | `tests/cockpit/client/workspace-files.spec.mjs` |

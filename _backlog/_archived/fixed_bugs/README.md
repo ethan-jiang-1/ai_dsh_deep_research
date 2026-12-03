@@ -6,6 +6,23 @@
 
 | Bug | 标题 | 修复 commit | 日期 |
 |---|---|---|---|
+| [BUG-531](BUG-531-sidebar-stale-workspace-filter-and-frozen-relative-time.md) | 多工作区删选自动回落全部空间不露原始 path，wide 态 60s `setInterval` 自动刷新相对时间并清理定时器 | （research-sidebar.spec BUG-531） | 2026-12-04 |
+| [BUG-530](BUG-530-sidebar-shortcuts-sync-snapshot-and-workspace-add-noop.md) | 响应式订阅 `shortcuts` 解决晚挂载丢失快捷键提示，经 `observeFixedInput` 统一接管 `workspace.add`（带失败记录） | （research-sidebar.spec BUG-530） | 2026-12-04 |
+| [BUG-529](BUG-529-sidebar-shell-declares-panellist-actions-slot-unrendered.md) | wiring 订阅 `sidebar.panellist.actions` 与 `unpinnedPanels`，`ResearchSidebarShell` 按需渲染 `PanelMoreMenu` | （research-sidebar.spec BUG-529） | 2026-12-04 |
+| [BUG-528](BUG-528-sidebar-search-shows-no-matches-when-other-sections-match.md) | 搜索态隐去 0 命中子分区空提示，仅全部分区合计零命中时统一展示一次无匹配文案 | （research-sidebar.spec BUG-528） | 2026-12-04 |
+| [BUG-527](BUG-527-startcard-recent-runs-shows-ongoing-spinner-for-paused-sessions.md) | 共享 `resolveSessionDotState` 消费真实 `running === true`，消除 StartCard 对已暂停历史课题的伪旋转蓝点 | （start-card.spec + research-projection.spec + live 3083 BUG-527） | 2026-12-04 |
+| [BUG-526](BUG-526-sidebar-promote-swallows-failure-and-lacks-lock.md) | 「深挖研究」先经 `sessions.using` 等冷会话就绪、`{ ok: false }` 显性抛错并加 `promotingId` 行锁防重入 | （research-sidebar.spec BUG-526） | 2026-12-04 |
+| [BUG-525](BUG-525-sidebar-search-clear-focus-notice-dismiss-and-dup-aria.md) | 侧栏细节收敛：品牌按钮独立 `aria-label`、`noticeBar` 可关闭按钮及清空搜索即时回焦 | （research-sidebar.spec + live 3083 BUG-525） | 2026-12-04 |
+| [BUG-524](BUG-524-sidebar-nav-bypasses-method-library-leave-guard.md) | Hub 离页守卫经 `createHubNavControl` 提升至 `client/index.ts`，拦截跨侧栏切面板/起研究/切会话行为 | （research-hub-panel.spec + browser-plugin.spec + live 3083 BUG-524） | 2026-12-04 |
+| [BUG-523](BUG-523-hub-segmented-tabs-label-wraps-and-clips.md) | ResearchHub 分段页签 `.tabsControl` 放宽自适应且禁止折行（中英实测单行零裁切） | （research-hub-panel.spec + cockpit-locale.entry S30 + live 3083 BUG-523） | 2026-12-04 |
+| [BUG-522](BUG-522-startcard-template-click-overwrites-user-edited-draft.md) | StartCard 经 `useInput` 校验草稿是否已被手改：保留用户补充文本（光标插入）不再静默覆盖 | （start-card.spec BUG-522） | 2026-12-04 |
+| [BUG-521](BUG-521-sidebar-active-and-other-rows-missing-pin-indicator.md) | 参谋台四类行（HITL / 常规进行中 / 研究报告 / 其他对话）统一渲染置顶图钉标记 | （research-sidebar.spec） | 2026-12-04 |
+| [BUG-520](BUG-520-sweep-old-chats-no-confirm-no-lock-and-archives-pinned.md) | 「整理 7 天旧对话」排除 `pinned` 项、加确认弹窗/防重入锁、当前会话归档落点与部分失败汇总提示 | （research-sidebar.spec + sidebar-partition.spec） | 2026-12-04 |
+| [BUG-519](BUG-519-rename-modal-ime-enter-submits-and-hides-error.md) | 重命名弹窗与 `DefaultsPanel` 补齐 IME 组合态 Enter 守卫、弹窗内联 `[role=alert]` 报错与 `session.rename` 统一接管 | （research-sidebar.spec + defaults-panel-confirm.spec + live 3083 BUG-519） | 2026-12-04 |
+| [BUG-518](BUG-518-other-chats-drawer-cannot-collapse-when-active.md) | 「其他对话」自动展开改为边沿触发 `useEffect`，尊重用户点击标题手动折叠 | （research-sidebar.spec + live 3083 BUG-518） | 2026-12-04 |
+| [BUG-517](BUG-517-sidebar-row-keydown-hijacks-menu-and-child-buttons.md) | 会话行切齐 `role="treeitem"` + `aria-selected` 并守卫 `event.target === event.currentTarget` 防子按钮 Enter/Space 误切 | （research-sidebar.spec + client-load.entry 41/41 + live 3083 BUG-517） | 2026-12-04 |
+| [BUG-516](BUG-516-startcard-recent-runs-shows-archived-sessions.md) | StartCard、ResearchHubPanel 与 resolveRunSessionMatch 统一过滤 `archivedSessionIds`（含同类两处漏滤） | （research-hub-panel.spec + start-card.spec + research-projection.spec） | 2026-12-04 |
+| [BUG-515](BUG-515-sidebar-archive-no-undo-recovery-and-dead-screen.md) | 左侧栏归档全链路：6s 撤销 Toast、已归档折叠恢复抽屉、在途停止确认、折叠态 Portal 与当前会话工作区安全落点（+`client/index` + `sidebar-partition`） | （research-sidebar.spec + sidebar-partition.spec + live 3083 BUG-515/0 exceptions） | 2026-12-04 |
 | [BUG-514](BUG-514-cold-cache-miss-and-empty-sessions-render-untitled.md) | 禁止侧栏「未命名」：下游 Host 冷对账（含多帧 zstd 原日志回退）+ 非空无标题补写 + 活会话 `turn/end` 兜底 | （session-title-fallback + host-session-titles 三例 + 3083 218条零未命名） | 2026-12-03 |
 | [BUG-513](BUG-513-status-retry-silent-and-stale-receipt-read.md) | 「研究状态」页签重试按钮在途禁用与双语结果反馈 + 过期中止扫描屏蔽 | （status-state + status-feed-behavior 竞态与反馈用例） | 2026-12-03 |
 | [BUG-512](BUG-512-delivery-step-never-done-and-receipt-template.md) | 交付后流程轨道终步推进 `done` + `delivered.json` 模板与定位指针校验 | （run-fold + final-target + run-dashboard + client-load.entry） | 2026-12-03 |

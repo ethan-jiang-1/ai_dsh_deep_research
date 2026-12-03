@@ -12,6 +12,7 @@ import type { ShortcutCatalogEntry, ShortcutFixedInput, ShortcutGesture, Shortcu
 import type {} from '@deepseek-ai/dsh-client-ui-renderer/client'
 import type {} from '@deepseek-ai/dsh-client-locale/client'
 import { resolveSlotLabel, type HostObservable } from '@deepseek-ai/dsh-client-ui-slots'
+import { errorDetailOf } from '../lib/shared/error-detail.ts'
 import {
   RESEARCH_BRAND_MARK_SLOT,
   RESEARCH_BRAND_NAME_SLOT,
@@ -44,11 +45,6 @@ function createLocalSnapshot<T>(initial: T): HostObservable<T> & { set(next: T):
   }
 }
 
-const EMPTY_SHORTCUTS_SNAPSHOT: HostObservable<readonly ShortcutCatalogEntry[]> = {
-  getSnapshot: () => [],
-  subscribe: () => () => {},
-}
-
 /** 判定物理键盘手势是否命中已规范化的 DSH 快捷键绑定（复用 `ctx.shortcuts.catalog` 有效键位）。 */
 export function matchesNormalizedBinding(
   gesture: Pick<ShortcutGesture, 'code' | 'control' | 'alt' | 'shift' | 'meta'>,
@@ -61,13 +57,26 @@ export function matchesNormalizedBinding(
     && gesture.meta === binding.modifiers.includes('meta')
 }
 
+function matchCatalogShortcut(
+  gesture: Pick<ShortcutGesture, 'code' | 'control' | 'alt' | 'shift' | 'meta'>,
+  catalog: readonly ShortcutCatalogEntry[] | undefined,
+  commandId: string,
+): boolean {
+  if (catalog === undefined) return false
+  const entry = catalog.find((row) => row.id === commandId)
+  if (entry?.binding === null || entry?.binding === undefined) return false
+  if (entry.issue !== null || entry.conflicts.length > 0) return false
+  return matchesNormalizedBinding(gesture, entry.binding)
+}
+
 export interface RegisterResearchSidebarDeps {
-  readonly startResearch: () => void
+  readonly startResearch: (preferredCwd?: string) => void
   readonly openSession: (sessionId: SessionId) => void
   readonly openSessionFinal: (sessionId: SessionId, path: string) => void
-  readonly backToChat: () => void
+  readonly backToChat: () => boolean | void
   readonly renameSession: (sessionId: SessionId, title: string) => Promise<void>
-  readonly sendInstruction: (sessionId: SessionId, text: string) => Promise<unknown>
+  readonly ensureSessionReady?: (sessionId: SessionId) => Promise<void>
+  readonly sendInstruction: (sessionId: SessionId, text: string) => Promise<{ readonly ok: boolean; readonly detail?: string }>
   readonly chooseWorkspace: () => Promise<void>
   readonly t: (key: DeepResearchPackLocaleKey, params?: Record<string, string>) => string
 }
@@ -79,6 +88,10 @@ export function registerResearchSidebar(
 ): void {
   const layout = scoped.layout
   const sidebarPanels = createLocalSnapshot<readonly SidebarPanelMetadata[]>([])
+  const unpinnedPanels = createLocalSnapshot<readonly string[]>([])
+  const entryActions = createLocalSnapshot<boolean>(
+    scoped.slots.entriesOfSlot(RESEARCH_SIDEBAR_PANEL_ACTIONS_SLOT).length > 0,
+  )
 
   const syncSidebarPanels = (): void => {
     const next = scoped.slots.entriesOfSlot(RESEARCH_HUB_PANEL_SLOT).map(({ options }) => {
@@ -93,30 +106,76 @@ export function registerResearchSidebar(
     sidebarPanels.set(next)
   }
 
+  const syncEntryActions = (): void => {
+    const hasActions = scoped.slots.entriesOfSlot(RESEARCH_SIDEBAR_PANEL_ACTIONS_SLOT).length > 0
+    if (entryActions.getSnapshot() !== hasActions) entryActions.set(hasActions)
+  }
+
   scoped.effect(() => scoped.slots.subscribe(RESEARCH_HUB_PANEL_SLOT, syncSidebarPanels), 'deep-research-pack: sidebar panel list sync')
+  scoped.effect(() => scoped.slots.subscribe(RESEARCH_SIDEBAR_PANEL_ACTIONS_SLOT, syncEntryActions), 'deep-research-pack: sidebar panel actions sync')
   scoped.effect(() => scoped.locale.subscribe(syncSidebarPanels), 'deep-research-pack: sidebar panel locale sync')
 
-  const shortcutsSnapshot = (): HostObservable<readonly ShortcutCatalogEntry[]> =>
-    (scoped.get('shortcuts') as Shortcuts | undefined)?.catalog ?? EMPTY_SHORTCUTS_SNAPSHOT
+  const shortcutsObservable = createLocalSnapshot<readonly ShortcutCatalogEntry[]>([])
   const searchRequests = createLocalSnapshot(0)
+  const renameRequests = createLocalSnapshot(0)
+  const archiveRequests = createLocalSnapshot(0)
+  const actionNotices = createLocalSnapshot<{ readonly seq: number; readonly message: string } | null>(null)
 
   ;(scoped as unknown as {
     inject(names: readonly string[], callback: (withShortcuts: ClientContext & { readonly shortcuts: Shortcuts }) => void): void
   }).inject(['shortcuts'], (withShortcuts) => {
     const svc = withShortcuts.shortcuts
+    const catalog = svc.catalog
+    if (catalog !== undefined) {
+      const syncCatalog = (): void => { shortcutsObservable.set(catalog.getSnapshot()) }
+      syncCatalog()
+      withShortcuts.effect(() => {
+        const off = catalog.subscribe(syncCatalog)
+        return () => {
+          off()
+          shortcutsObservable.set([])
+        }
+      }, 'deep-research-pack: sidebar shortcuts catalog sync')
+    }
     if (typeof svc.observeFixedInput !== 'function') return
     withShortcuts.effect(() => svc.observeFixedInput((input: ShortcutFixedInput) => {
       if (input.type !== 'keydown') return
       if (input.gesture.composing || input.gesture.defaultPrevented || input.gesture.repeat) return
       if (input.context.modal !== null || input.context.region === 'terminal') return
-      const entry = svc.catalog?.getSnapshot().find((row) => row.id === 'session.search')
-      if (entry?.binding === null || entry?.binding === undefined) return
-      if (entry.issue !== null || entry.conflicts.length > 0) return
-      if (!matchesNormalizedBinding(input.gesture, entry.binding)) return
-      input.consume()
-      searchRequests.set(searchRequests.getSnapshot() + 1)
-    }), 'deep-research-pack: sidebar search shortcut handoff')
+      const rows = svc.catalog?.getSnapshot()
+      if (matchCatalogShortcut(input.gesture, rows, 'session.search')) {
+        input.consume()
+        searchRequests.set(searchRequests.getSnapshot() + 1)
+        return
+      }
+      if (matchCatalogShortcut(input.gesture, rows, 'workspace.add')) {
+        input.consume()
+        void deps.chooseWorkspace().catch((cause: unknown) => {
+          const prevSeq = actionNotices.getSnapshot()?.seq ?? 0
+          actionNotices.set({ seq: prevSeq + 1, message: errorDetailOf(cause) })
+        })
+        return
+      }
+      if (matchCatalogShortcut(input.gesture, rows, 'session.rename')) {
+        input.consume()
+        renameRequests.set(renameRequests.getSnapshot() + 1)
+        return
+      }
+      if (matchCatalogShortcut(input.gesture, rows, 'session.archive')) {
+        input.consume()
+        archiveRequests.set(archiveRequests.getSnapshot() + 1)
+      }
+    }), 'deep-research-pack: sidebar shortcuts handoff')
   })
+
+  const setPinnedPanel = (id: string, pinned: boolean): void => {
+    const current = unpinnedPanels.getSnapshot()
+    if (pinned) {
+      if (current.includes(id)) unpinnedPanels.set(current.filter((item) => item !== id))
+    } else if (!current.includes(id)) {
+      unpinnedPanels.set([...current, id])
+    }
+  }
 
   scoped.effect(() => scoped.slots.inject(RESEARCH_SIDEBAR_SLOT, () => scoped.slots.register({
     name: RESEARCH_SIDEBAR_SLOT,
@@ -132,10 +191,16 @@ export function registerResearchSidebar(
       [RESEARCH_SIDEBAR_FOOTER_ACTION_SLOT]: { kind: 'list', scope: 'root' },
     },
     inject: () => ({
-      startResearch: deps.startResearch,
+      startResearch: () => { deps.startResearch() },
       toggleSidebar: () => { layout.toggleSidebar() },
       selectPanel: (id: MainPanelId) => { layout.selectPanel(id) },
-      hooks: { panels: sidebarPanels, shortcuts: shortcutsSnapshot() },
+      setPinned: setPinnedPanel,
+      hooks: {
+        panels: sidebarPanels,
+        shortcuts: shortcutsObservable,
+        entryPins: unpinnedPanels,
+        entryActions,
+      },
     }),
   }, ResearchSidebarShell)), 'deep-research-pack: research sidebar shell')
 
@@ -143,9 +208,9 @@ export function registerResearchSidebar(
     name: RESEARCH_SHELL_LEADING_SLOT,
     locale: 'deepResearchPack',
     inject: () => ({
-      startResearch: deps.startResearch,
+      startResearch: () => { deps.startResearch() },
       toggleSidebar: () => { layout.toggleSidebar() },
-      hooks: { shortcuts: shortcutsSnapshot() },
+      hooks: { shortcuts: shortcutsObservable },
     }),
   }, ResearchHeaderLeading)), 'deep-research-pack: research shell leading controls')
 
@@ -154,6 +219,7 @@ export function registerResearchSidebar(
       pinSession(sessionId: SessionId): Promise<void>
       unpinSession(sessionId: SessionId): Promise<void>
       archiveSession(sessionId: SessionId, options?: { readonly stopActivity?: boolean }): Promise<void>
+      unarchiveSession?(sessionId: SessionId): Promise<void>
     }
   }).uiWorkspace
 
@@ -164,20 +230,31 @@ export function registerResearchSidebar(
     inject: () => ({
       openSession: deps.openSession,
       openSessionFinal: deps.openSessionFinal,
-      backToChat: deps.backToChat,
+      backToChat: () => deps.backToChat() !== false,
+      onArchivedCurrent: (preferredCwd?: string) => { deps.startResearch(preferredCwd) },
       pinSession: (sessionId: SessionId) => uiWorkspaceActions.pinSession(sessionId),
       unpinSession: (sessionId: SessionId) => uiWorkspaceActions.unpinSession(sessionId),
-      archiveSession: (sessionId: SessionId) => uiWorkspaceActions.archiveSession(sessionId),
+      archiveSession: (sessionId: SessionId, options?: { readonly stopActivity?: boolean }) =>
+        uiWorkspaceActions.archiveSession(sessionId, options),
+      unarchiveSession: (sessionId: SessionId) =>
+        typeof uiWorkspaceActions.unarchiveSession === 'function'
+          ? uiWorkspaceActions.unarchiveSession(sessionId)
+          : Promise.resolve(),
       renameSession: deps.renameSession,
       promoteSession: async (sessionId: SessionId) => {
-        deps.backToChat()
+        if (deps.backToChat() === false) return
         deps.openSession(sessionId)
-        await deps.sendInstruction(sessionId, deps.t('sidebarPromotePrompt'))
+        if (deps.ensureSessionReady !== undefined) {
+          await deps.ensureSessionReady(sessionId)
+        }
+        const res = await deps.sendInstruction(sessionId, deps.t('sidebarPromotePrompt'))
+        if (!res.ok) throw new Error(res.detail || deps.t('unknownError'))
       },
       chooseWorkspace: deps.chooseWorkspace,
-      hooks: { searchRequests },
+      hooks: { searchRequests, renameRequests, archiveRequests, actionNotices },
     }),
   }, ResearchSidebarBrowser)), 'deep-research-pack: research sidebar browser')
 
   syncSidebarPanels()
+  syncEntryActions()
 }

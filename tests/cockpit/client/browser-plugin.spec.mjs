@@ -438,6 +438,21 @@ test('browser-plugin ⑤：真实 inject() 工厂与导航/默认写盘/快捷�
   b.mounted.set(undefined)
   assert.equal(statusShortcut.resolve().status, 'blocked')
   assert.equal(hubShortcut.resolve().status, 'handled')
+
+  // BUG-524：Hub 注册离页守卫后，来自 ResearchSidebarShell/Browser 的 startResearch/backToChat/openSession 均受拦截
+  assert.equal(typeof hubInjected.registerLeaveGuard, 'function', 'ResearchHubPanel 必须获注 registerLeaveGuard')
+  let allowLeave = false
+  hubInjected.registerLeaveGuard(() => allowLeave)
+  const sidebarEntry = b.slots.entries('sidebar')[0]
+  if (sidebarEntry !== undefined) {
+    const beforePanels = b.selectedPanels.length
+    const beforeStarted = b.startedSessions.length
+    sidebarEntry.inject().startResearch()
+    assert.equal(b.selectedPanels.length, beforePanels, '离页守卫拦截时 startResearch 不得切换面板')
+    assert.equal(b.startedSessions.length, beforeStarted, '离页守卫拦截时 startResearch 不得新建会话')
+  }
+  allowLeave = true
+  hubInjected.registerLeaveGuard(null)
 })
 
 test('browser-plugin ⑥：LocaleRuntime 实时切换 zh ↔ en 与 styles.ts 引用计数隔离', async () => {

@@ -3,16 +3,71 @@
  *
  * 把挂起取消器与 expectedSessionId 等待逻辑收进单一工厂，避免 `client/index.ts` 膨胀。
  */
+import type { MainPanelId } from '@deepseek-ai/dsh-client-ui-layout/client'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import { finalAddressOf } from '../lib/run/final-target.ts'
 import { evidenceAddressOf } from '../lib/run/evidence-card.ts'
 import { RESEARCH_GRAPH_TAB_KIND, RESEARCH_STATUS_TAB_KIND } from './keys.ts'
+import type { HubTab } from './ResearchHubPanel.tsx'
 import {
   buildMemberSessionTarget,
   openResourceWhenMounted,
   openTabWhenMounted,
   type SidebarRightResourceHost,
 } from './startup.ts'
+
+export interface HubLayoutLike {
+  selectPanel(panelId: MainPanelId | null): void
+  readonly panelInfo?: { getSnapshot(): { readonly activePanelId: MainPanelId | null } }
+}
+
+export interface RequestedHubTabStore {
+  get(): HubTab | null
+  clear(): void
+  subscribe(listener: () => void): () => void
+}
+
+export function createHubNavControl(layout: HubLayoutLike, hubPanelId: MainPanelId) {
+  let hubLeaveGuard: (() => boolean) | null = null
+  const registerHubLeaveGuard = (guard: (() => boolean) | null): void => {
+    hubLeaveGuard = guard
+  }
+  const canLeaveActivePanel = (): boolean => {
+    if (layout.panelInfo !== undefined && layout.panelInfo.getSnapshot().activePanelId !== hubPanelId) return true
+    return hubLeaveGuard?.() ?? true
+  }
+  const backToChat = (): boolean => {
+    if (!canLeaveActivePanel()) return false
+    layout.selectPanel(null)
+    return true
+  }
+
+  let pendingHubTab: HubTab | null = null
+  const hubTabListeners = new Set<() => void>()
+  const requestedHubTab: RequestedHubTabStore = {
+    get: (): HubTab | null => pendingHubTab,
+    clear: (): void => { pendingHubTab = null },
+    subscribe: (listener: () => void): (() => void) => {
+      hubTabListeners.add(listener)
+      return () => { hubTabListeners.delete(listener) }
+    },
+  }
+  const openHubTab = (tab: HubTab): void => {
+    pendingHubTab = tab
+    for (const listener of hubTabListeners) listener()
+    layout.selectPanel(hubPanelId)
+  }
+  const openMethodLibrary = (): void => { openHubTab('methods') }
+
+  return {
+    registerHubLeaveGuard,
+    canLeaveActivePanel,
+    backToChat,
+    requestedHubTab,
+    openHubTab,
+    openMethodLibrary,
+  }
+}
 
 export interface WorkspaceNavLike {
   openSession(target: SessionId | {

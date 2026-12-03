@@ -37,6 +37,7 @@ export interface PartitionedSidebarSessions<T extends SidebarSessionItem = Sideb
   readonly active: readonly T[]
   readonly delivered: readonly T[]
   readonly other: readonly T[]
+  readonly archived: readonly T[]
   readonly staleOtherIds: readonly string[]
 }
 
@@ -114,13 +115,13 @@ export function partitionSidebarSessions<T extends SidebarSessionItem>(
   const active: T[] = []
   const delivered: T[] = []
   const other: T[] = []
+  const archived: T[] = []
 
   const isPinned = (item: T): boolean => item.pinned === true || (pinnedIds?.has(item.id) ?? false)
 
   for (const item of items) {
     if (item.origin === 'subagent') continue
     if (isInternalMethodCoach(item)) continue
-    if (item.archived === true || (archivedIds?.has(item.id) ?? false)) continue
 
     if (targetCwd !== null) {
       const rowCwd = normalizePath(item.cwd)
@@ -128,11 +129,17 @@ export function partitionSidebarSessions<T extends SidebarSessionItem>(
     }
 
     const kind = classifySidebarSession(item)
+    const isArchived = item.archived === true || (archivedIds?.has(item.id) ?? false)
     if (query !== '') {
       if (kind === 'draft') continue
       const titleMatch = item.title.toLowerCase().includes(query)
       const slugMatch = (item.projection?.slug ?? '').toLowerCase().includes(query)
       if (!titleMatch && !slugMatch) continue
+    }
+
+    if (isArchived) {
+      if (kind !== 'draft') archived.push(item)
+      continue
     }
 
     if (kind === 'draft') drafts.push(item)
@@ -156,16 +163,18 @@ export function partitionSidebarSessions<T extends SidebarSessionItem>(
   }
   delivered.sort(compareRecencyPinned)
   other.sort(compareRecencyPinned)
+  archived.sort((a, b) => safeTimestamp(b.updatedAt) - safeTimestamp(a.updatedAt))
 
   const staleOtherIds: string[] = []
   if (nowMs > 0 && staleThresholdMs > 0) {
     for (const item of other) {
+      if (isPinned(item)) continue
       const ts = safeTimestamp(item.updatedAt)
       if (ts > 0 && nowMs - ts >= staleThresholdMs) staleOtherIds.push(item.id)
     }
   }
 
-  return { drafts, active, delivered, other, staleOtherIds }
+  return { drafts, active, delivered, other, archived, staleOtherIds }
 }
 
 /** 当前选中项落在「其他对话」内或搜索命中「其他对话」时自动展开抽屉。 */

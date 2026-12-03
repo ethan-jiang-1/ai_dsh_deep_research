@@ -70,13 +70,13 @@ import { createLeadPrompt } from './lead-prompt.ts'
 import { StartCard, type StartCardInjected } from './StartCard.tsx'
 import { DefaultsButton, type DefaultsButtonInjected } from './defaults/DefaultsButton.tsx'
 import { createDefaultsStore } from './defaults/store.ts'
-import { ResearchHubIcon, ResearchHubPanel, type HubTab } from './ResearchHubPanel.tsx'
+import { ResearchHubIcon, ResearchHubPanel } from './ResearchHubPanel.tsx'
 import { registerResearchSidebar } from './research-sidebar-wiring.ts'
 import {
   CURRENT_SESSION_KEY, PRODUCT_WORKSPACE_KEY,
   buildStartResearchOptions, pickStartWorkspaceId, readCurrentSessionId,
 } from './startup.ts'
-import { createRightbarNav, type WorkspaceNavLike } from './rightbar-nav.ts'
+import { createHubNavControl, createRightbarNav, type WorkspaceNavLike } from './rightbar-nav.ts'
 import { isFinalAddress } from '../lib/run/final-target.ts'
 import { interpretDefaultsCommandResult } from '../lib/events/research-references.ts'
 import { isEvidenceAddress } from '../lib/run/evidence-card.ts'
@@ -99,6 +99,11 @@ export function apply(ctx: ClientContext): void {
 
     const layout = scoped.layout
     const remoteSession = scoped.remote.session
+    const HUB_PANEL_ID = RESEARCH_HUB_PANEL_ID as MainPanelId
+    const {
+      registerHubLeaveGuard, canLeaveActivePanel, backToChat,
+      requestedHubTab, openHubTab, openMethodLibrary,
+    } = createHubNavControl(layout, HUB_PANEL_ID)
     const rawFollow = createFollow({ session: { follow: (input, signal) => remoteSession.follow({ address: input.address as never }, signal) } })
     const streamStore = createSessionStreamStore(rawFollow)
     const follow = streamStore.follow
@@ -200,33 +205,19 @@ export function apply(ctx: ClientContext): void {
 
     // ── 导航与资源打开闭包 ──
     const runSource = (sessionId: SessionId) => browserRunSource(workspaceFiles, sessionId, workspaceOf(sessionId)?.path)
-    const backToChat = () => { layout.selectPanel(null) }
     const uiWorkspaceNav = (scoped as unknown as { uiWorkspace: WorkspaceNavLike }).uiWorkspace
     const {
-      openFinal, openEvidence, openSession, openMember,
-      revealStatusTab, revealGraphTab, openSessionFinal, toggleRightFullscreen, dispose: disposeRightbarNav,
+      openFinal, openEvidence, openSession: rawOpenSession, openMember,
+      revealStatusTab, revealGraphTab, openSessionFinal: rawOpenSessionFinal, toggleRightFullscreen, dispose: disposeRightbarNav,
     } = createRightbarNav(scoped.sidebarRight, uiWorkspaceNav, backToChat)
+    const openSession = (sessionId: SessionId): void => { if (canLeaveActivePanel()) rawOpenSession(sessionId) }
+    const openSessionFinal = (sessionId: SessionId, path: string): void => {
+      if (canLeaveActivePanel()) rawOpenSessionFinal(sessionId, path)
+    }
     scoped.effect(() => disposeRightbarNav, 'deep-research-pack: pending rightbar navigation cleanup')
 
-    let pendingHubTab: HubTab | null = null
-    const hubTabListeners = new Set<() => void>()
-    const requestedHubTab = {
-      get: (): HubTab | null => pendingHubTab,
-      clear: (): void => { pendingHubTab = null },
-      subscribe: (listener: () => void): (() => void) => {
-        hubTabListeners.add(listener)
-        return () => { hubTabListeners.delete(listener) }
-      },
-    }
-    const HUB_PANEL_ID = RESEARCH_HUB_PANEL_ID as MainPanelId
-    const openHubTab = (tab: HubTab) => {
-      pendingHubTab = tab
-      for (const listener of hubTabListeners) listener()
-      layout.selectPanel(HUB_PANEL_ID)
-    }
-    const openMethodLibrary = () => { openHubTab('methods') }
-
-    const startResearch = (prompt?: string) => {
+    const startResearch = (prompt?: string, preferredCwd?: string) => {
+      if (!canLeaveActivePanel()) return
       const uiWs = (scoped as unknown as {
         uiWorkspace: UiWorkspaceLike & {
           startSession(workspaceId?: string, options?: DraftInitializationOptions & { readonly agentPreset?: string }): void
@@ -236,22 +227,29 @@ export function apply(ctx: ClientContext): void {
       const savedId = typeof localStorage !== 'undefined' ? localStorage.getItem(PRODUCT_WORKSPACE_KEY) : null
       const activeSid = scoped.sidebarRight.mounted.getSnapshot()
         ?? (readCurrentSessionId(typeof localStorage !== 'undefined' ? localStorage.getItem(CURRENT_SESSION_KEY) : null) as SessionId | null)
-      const activePath = activeSid ? workspaceOf(activeSid)?.path : undefined
+      const activePath = preferredCwd ?? (activeSid ? workspaceOf(activeSid)?.path : undefined)
       const currentWsId = activePath !== undefined
         ? snap.items.find((item) => item.path === activePath)?.workspaceId
         : undefined
-      backToChat()
+      layout.selectPanel(null)
       uiWs.startSession(pickStartWorkspaceId(snap.items, currentWsId, savedId), buildStartResearchOptions(prompt))
     }
 
+    const sessionsController = scoped.sessions as unknown as {
+      using?: (id: SessionId, opts: { readonly source: string }, fn: () => Promise<void>) => Promise<unknown>
+    }
     registerResearchSidebar(scoped, {
-      startResearch: () => { startResearch() },
+      startResearch: (preferredCwd?: string) => { startResearch(undefined, preferredCwd) },
       openSession,
       openSessionFinal,
       backToChat,
       renameSession: async (sessionId, title) => {
         const result = await remoteSession.rename({ sessionId, title })
         if (!result.ok) throw new Error(result.error.message)
+      },
+      ensureSessionReady: async (sessionId) => {
+        if (typeof sessionsController.using !== 'function') return
+        await sessionsController.using(sessionId, { source: 'workspaceOperation' }, () => Promise.resolve())
       },
       sendInstruction,
       chooseWorkspace,
@@ -384,9 +382,10 @@ export function apply(ctx: ClientContext): void {
         openSession,
         openStatus: revealStatusTab,
         openFinal,
-        backToChat,
-        startResearch,
+        backToChat: () => { layout.selectPanel(null) },
+        startResearch: (prompt?: string) => { startResearch(prompt) },
         readStoredSessionId: () => readCurrentSessionId(localStorage.getItem(CURRENT_SESSION_KEY)),
+        registerLeaveGuard: registerHubLeaveGuard,
       }),
     }, ResearchHubPanel)), 'deep-research-pack: research hub main panel')
 

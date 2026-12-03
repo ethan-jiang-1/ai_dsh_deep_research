@@ -278,3 +278,109 @@ test('切到非空白会话或子会话时：即使 hasUserMessage 挂起/异常
     rtl.cleanup()
   }
 })
+
+// 负例留证 2026-12-04：BUG-516（StartCard 最近研究未过滤 archivedSessionIds）、
+// BUG-527（非 running 历史会话误绘 ongoing 旋转蓝点）、BUG-522（点过模板并手改后再次点选模板静默覆盖手打内容）。
+test('BUG-516 & BUG-527：StartCard 过滤已归档最近研究，且对非 running 的历史课题画 idle 静默圆点', async () => {
+  const rtl = await loadRtl()
+  const sessionsState = {
+    ids: ['s1', 's-archived', 's-paused', 's-live'],
+    byId: {
+      s1: { id: 's1', cwd: '/tmp/ws1' },
+      's-archived': {
+        id: 's-archived',
+        cwd: '/tmp/ws1',
+        title: '已归档显卡对比',
+        running: false,
+        projectionValues: {
+          researchRun: { schemaVersion: 1, slug: 'archived-gpu', phase: 'running', hitlKind: null, deliveredPath: null, updatedAt: 500 },
+        },
+      },
+      's-paused': {
+        id: 's-paused',
+        cwd: '/tmp/ws1',
+        title: '暂停的历史研究',
+        running: false,
+        projectionValues: {
+          researchRun: { schemaVersion: 1, slug: 'paused-run', phase: 'running', hitlKind: null, deliveredPath: null, updatedAt: 400 },
+        },
+      },
+      's-live': {
+        id: 's-live',
+        cwd: '/tmp/ws1',
+        title: '正在运行的课题',
+        running: true,
+        projectionValues: {
+          researchRun: { schemaVersion: 1, slug: 'live-run', phase: 'running', hitlKind: null, deliveredPath: null, updatedAt: 300 },
+        },
+      },
+    },
+    projectionsBySession: {},
+  }
+  const workspacesState = {
+    items: [{ workspaceId: 'ws-1', title: 'ws1', path: '/tmp/ws1', sessionIds: ['s1', 's-archived', 's-paused', 's-live'] }],
+    archivedSessionIds: ['s-archived'],
+    pinnedSessionIds: [],
+  }
+  const { container } = rtl.render(createElement(StartCard, propsOf({
+    workspaceTitle: 'WS1',
+    workspacePath: '/tmp/ws1',
+    useSessions: (selector) => selector(sessionsState),
+    useWorkspaces: (selector) => selector(workspacesState),
+  })))
+  try {
+    await rtl.waitFor(() => {
+      if (container.querySelector('[data-testid=deep-research-start-recent]') === null) throw new Error('wait recent')
+    })
+    assert.equal(container.querySelector('[data-recent-slug="archived-gpu"]'), null, '已归档会话绝不能出现在继续最近研究')
+    const pausedBtn = container.querySelector('[data-recent-slug="paused-run"]')
+    const liveBtn = container.querySelector('[data-recent-slug="live-run"]')
+    assert.ok(pausedBtn && liveBtn)
+    assert.equal(pausedBtn.querySelector('[data-state]')?.getAttribute('data-state'), 'idle', '非 running 的历史会话必须呈 idle 静默点')
+    assert.equal(liveBtn.querySelector('[data-state]')?.getAttribute('data-state'), 'ongoing', '真正运行中会话保留 ongoing 状态点')
+  } finally {
+    rtl.cleanup()
+  }
+})
+
+test('BUG-522：StartCard 点过模板后再经用户手动编辑，再次点选模板不得静默覆盖手打文本', async () => {
+  const rtl = await loadRtl()
+  let currentDraft = ''
+  const inputActions = {
+    captureInsertion: () => ({ start: currentDraft.length, end: currentDraft.length, revision: 1 }),
+    insertText: (text) => { currentDraft += text; return true },
+    setDraft: (text) => { currentDraft = text },
+    submit: () => {},
+  }
+  let rerenderFn
+  const renderCard = () => createElement(StartCard, propsOf({
+    workspaceTitle: 'WS1',
+    workspacePath: '/tmp/ws1',
+    inputActions,
+    useInput: (selector) => selector({ draft: currentDraft, attachmentIds: [], draftRev: 1, phase: 'plain', occurrences: [], queue: [] }),
+  }))
+  const view = rtl.render(renderCard())
+  rerenderFn = view.rerender
+  try {
+    await rtl.waitFor(() => {
+      if (view.container.querySelector('[data-testid=deep-research-start-template-landscape]') === null) throw new Error('wait tpl')
+    })
+    rtl.fireEvent.click(view.container.querySelector('[data-testid=deep-research-start-template-landscape]'))
+    assert.equal(currentDraft, zh.startTplLandscapePrompt)
+    rerenderFn(renderCard())
+
+    // 未手动编辑时点第二张模板 → 干净替换
+    rtl.fireEvent.click(view.container.querySelector('[data-testid=deep-research-start-template-compare]'))
+    assert.equal(currentDraft, zh.startTplComparePrompt, '未编辑时应干净替换')
+    rerenderFn(renderCard())
+
+    // 用户手打追加内容后点第三张模板 → 保留手打内容
+    currentDraft = `${currentDraft}【我手打的补充需求】`
+    rerenderFn(renderCard())
+    rtl.fireEvent.click(view.container.querySelector('[data-testid=deep-research-start-template-diligence]'))
+    assert.match(currentDraft, /【我手打的补充需求】/, '不得覆盖用户手写补充内容')
+    assert.ok(currentDraft.includes(zh.startTplDiligencePrompt), '应在保留手写内容前提下填入所选模板')
+  } finally {
+    rtl.cleanup()
+  }
+})

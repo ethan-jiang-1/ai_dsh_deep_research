@@ -10,6 +10,7 @@ import {
   initialResearchRunState,
   projectResearchRunView,
   resolveRunSessionMatch,
+  resolveSessionDotState,
   selectSessionResearchProjection,
 } from '../../../../packages/deep-research-pack/src/lib/events/research-projection.ts'
 
@@ -281,4 +282,38 @@ test('BUG-482 同会话写切到新 slug drt_run2 时清空旧 drt_run1 的 deli
   assert.equal(view2.slug, 'run2')
   assert.equal(view2.phase, 'running')
   assert.equal(view2.deliveredPath, null, '同会话切到新 slug 必须清空上一场的 deliveredPath')
+})
+
+// 负例留证 2026-12-04：BUG-516（类修）——resolveRunSessionMatch 必须跳过 archivedIds，
+// 避免 Hub RunsView 反查出已归档会话并点击引发 clearArchivedCurrent 死空屏；
+// BUG-527——resolveSessionDotState 必须以 running 真值区分 ongoing 与 idle。
+test('BUG-516 & BUG-527：resolveRunSessionMatch 排除 archivedIds，resolveSessionDotState 按 running 真值折算', () => {
+  const sessions = {
+    ids: ['s-arch'],
+    byId: {
+      's-arch': {
+        id: 's-arch',
+        cwd: '/ws/research',
+        updatedAt: 500,
+        projectionValues: {
+          researchRun: { schemaVersion: 1, slug: 'topic-a', phase: 'delivered', hitlKind: null, deliveredPath: 'drt_topic-a/final.md', updatedAt: 500 },
+        },
+      },
+    },
+    projectionsBySession: {},
+  }
+  const match = resolveRunSessionMatch({
+    slug: 'topic-a',
+    workspaceCwd: '/ws/research',
+    activeSessionId: null,
+    archivedIds: new Set(['s-arch']),
+    sessions,
+  })
+  assert.equal(match.kind, 'orphan', '已归档会话不得被 Hub 当成可跳转的活跃/交付归属会话')
+
+  assert.equal(resolveSessionDotState({ phase: 'hitl_pending' }, false), 'warning')
+  assert.equal(resolveSessionDotState({ phase: 'delivered' }, true), 'done')
+  assert.equal(resolveSessionDotState({ phase: 'running' }, true), 'ongoing')
+  assert.equal(resolveSessionDotState({ phase: 'running' }, false), 'idle', '非活跃运行的历史 running 会话不得显示 ongoing 旋转蓝点')
+  assert.equal(resolveSessionDotState(null, false), 'idle')
 })

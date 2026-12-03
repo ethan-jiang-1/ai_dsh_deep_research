@@ -10,22 +10,26 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import {
   FishLogo,
+  IconAppsAddOutlineRegular,
   IconPanelLeftOutlineRegular,
   IconSparkleMedium,
   IconSparkleRegular,
   isDarwinDesktop,
+  Menu,
   ShortcutKeys,
   Tooltip,
 } from '@deepseek-ai/dsh-client-ui-primitives'
 import type { HostObservable, InjectFace, PropsLocale, PropsRenderSlots, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots'
 import type { ShortcutCatalogEntry } from '@deepseek-ai/dsh-client-shortcuts/client'
 import type { MainPanelId } from '@deepseek-ai/dsh-client-ui-layout/client'
-import type { SidebarPanelMetadata } from '@deepseek-ai/dsh-client-ui-sidebar/client'
+import type { SidebarPanelActionEntry, SidebarPanelMetadata } from '@deepseek-ai/dsh-client-ui-sidebar/client'
 import {
   RESEARCH_BRAND_MARK_SLOT,
   RESEARCH_BRAND_NAME_SLOT,
+  RESEARCH_HUB_PANEL_ID,
   RESEARCH_HUB_PANEL_SLOT,
   RESEARCH_SIDEBAR_FOOTER_ACTION_SLOT,
+  RESEARCH_SIDEBAR_PANEL_ACTIONS_SLOT,
   RESEARCH_SIDEBAR_SETTINGS_SLOT,
   RESEARCH_SIDEBAR_TOGGLE_BADGE_SLOT,
   RESEARCH_SIDEBAR_WORKSPACES_SLOT,
@@ -39,9 +43,12 @@ export interface ResearchSidebarShellInjected {
   readonly startResearch: () => void
   readonly toggleSidebar: () => void
   readonly selectPanel: (id: MainPanelId) => void
+  readonly setPinned: (id: string, pinned: boolean) => void
   readonly hooks: {
     readonly panels: HostObservable<readonly SidebarPanelMetadata[]>
     readonly shortcuts: HostObservable<readonly ShortcutCatalogEntry[]>
+    readonly entryPins: HostObservable<readonly string[]>
+    readonly entryActions: HostObservable<boolean>
   }
 }
 
@@ -103,6 +110,55 @@ function PanelRow({
   )
 }
 
+function PanelMoreMenu({
+  wide,
+  label,
+  entries,
+  onOpen,
+  onPinnedChange,
+  renderSlot,
+}: {
+  readonly wide: boolean
+  readonly label: string
+  readonly entries: readonly SidebarPanelActionEntry[]
+  readonly onOpen: (id: string) => void
+  readonly onPinnedChange: (id: string, pinned: boolean) => void
+  readonly renderSlot: ResearchSidebarShellProps['renderSlot']
+}): ReactNode {
+  const [open, setOpen] = useState(false)
+  const onDismiss = (): void => { setOpen(false) }
+  return (
+    <Menu
+      open={open}
+      onClose={onDismiss}
+      portal
+      autoFocus
+      anchor={(
+        <Tooltip label={label} delayMs={500} disabled={wide}>
+          <button
+            type="button"
+            className={css.panelRow}
+            aria-label={label}
+            aria-haspopup="menu"
+            aria-expanded={open}
+            onClick={() => { setOpen((prev) => !prev) }}
+          >
+            <span className={css.panelGlyph} aria-hidden="true">
+              <IconAppsAddOutlineRegular size={wide ? 16 : 18} />
+            </span>
+            {wide && <span className={cx(css.panelTitle, css.wide)}>{label}</span>}
+          </button>
+        </Tooltip>
+      )}
+    >
+      {renderSlot(RESEARCH_SIDEBAR_PANEL_ACTIONS_SLOT, { entries, onOpen, onPinnedChange, onDismiss })}
+    </Menu>
+  )
+}
+
+const useNoEntryPins = <T,>(sel: (ids: readonly string[]) => T): T => sel([])
+const useNoEntryActions = <T,>(sel: (has: boolean) => T): T => sel(false)
+
 /** 左栏极薄研究壳：复用 DSH 原生槽位树与布局几何，主入口 = 「新研究」。 */
 export function ResearchSidebarShell({
   collapsed,
@@ -110,13 +166,19 @@ export function ResearchSidebarShell({
   startResearch,
   toggleSidebar,
   selectPanel,
+  setPinned,
   usePanels,
   useShortcuts,
   usePanelInfo,
+  useEntryPins = useNoEntryPins,
+  useEntryActions = useNoEntryActions,
   t,
   renderSlot,
 }: ResearchSidebarShellProps): ReactNode {
   const panels = usePanels((snapshot) => snapshot)
+  const unpinned = useEntryPins((ids) => ids)
+  const activePanelId = usePanelInfo((info) => info.activePanelId)
+  const hasEntryActions = useEntryActions((registered) => registered)
   const toggleShortcut = useShortcuts((rows) => rows.find((row) => row.id === 'sidebar.left.toggle'))
   const newShortcut = useShortcuts((rows) => rows.find((row) => row.id === 'session.new'))
   const toggleLabel = collapsed ? t('sidebarToggleOpen') : t('sidebarToggleCollapse')
@@ -235,7 +297,7 @@ export function ResearchSidebarShell({
               <button
                 type="button"
                 className={cx(css.brand, css.wide)}
-                aria-label={newResearchLabel}
+                aria-label={t('sidebarBrandHomeAria')}
                 aria-keyshortcuts={newShortcut?.aria}
                 onClick={() => { startResearch() }}
               >
@@ -271,9 +333,9 @@ export function ResearchSidebarShell({
         </button>
       </Tooltip>
 
-      {panels.length > 0 && (
+      {(panels.length > 0 || hasEntryActions) && (
         <nav className={css.panelList} aria-label={t('sidebarPanelsAria')}>
-          {panels.map(({ id, label }) => (
+          {panels.filter(({ id }) => id === RESEARCH_HUB_PANEL_ID || !unpinned.includes(id)).map(({ id, label }) => (
             <PanelRow
               key={id}
               id={id}
@@ -284,6 +346,20 @@ export function ResearchSidebarShell({
               renderSlot={renderSlot}
             />
           ))}
+          {hasEntryActions && (
+            <PanelMoreMenu
+              wide={wide}
+              label={t('sidebarMorePanels')}
+              entries={panels.filter(({ id }) => id !== RESEARCH_HUB_PANEL_ID)
+                .map(({ id, label }) => ({ id, label, pinned: !unpinned.includes(id), active: id === activePanelId }))}
+              onOpen={(id) => {
+                const panel = panels.find((cand) => cand.id === id)
+                if (panel !== undefined) selectPanel(panel.id)
+              }}
+              onPinnedChange={(id, pinned) => { setPinned(id, pinned) }}
+              renderSlot={renderSlot}
+            />
+          )}
         </nav>
       )}
 

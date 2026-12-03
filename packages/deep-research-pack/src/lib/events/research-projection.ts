@@ -363,6 +363,24 @@ function normalizeCwd(raw: string | null | undefined): string | null {
   return trimmed === '' ? null : trimmed
 }
 
+export type SessionDotState = 'warning' | 'done' | 'ongoing' | 'idle'
+
+/**
+ * 推导会话列表与起步卡共用的状态圆点语义：
+ *   - `hitl_pending` → `warning`
+ *   - `delivered` → `done`
+ *   - `running === true` → `ongoing`
+ *   - 其余暂停/历史/闲置会话 → `idle`
+ */
+export function resolveSessionDotState(
+  projection: Pick<ResearchRunProjection, 'phase'> | null | undefined,
+  isLiveRunning: boolean,
+): SessionDotState {
+  if (projection?.phase === 'hitl_pending') return 'warning'
+  if (projection?.phase === 'delivered') return 'done'
+  return isLiveRunning ? 'ongoing' : 'idle'
+}
+
 export type RunSessionMatch =
   | {
       readonly kind: 'owned'
@@ -381,6 +399,7 @@ export function resolveRunSessionMatch(input: {
   readonly slug: string
   readonly workspaceCwd: string | null
   readonly activeSessionId: SessionId | null
+  readonly archivedIds?: ReadonlySet<string> | undefined
   readonly sessions: ResearchSessionsSnapshotLike
 }): RunSessionMatch {
   const targetSlug = input.slug.trim().replace(/^drt_/, '')
@@ -389,6 +408,7 @@ export function resolveRunSessionMatch(input: {
   let best: { sessionId: SessionId; projection: ResearchRunProjection; score: number; isActive: boolean } | null = null
 
   for (const id of input.sessions.ids) {
+    if (input.archivedIds?.has(id) === true) continue
     const row = input.sessions.byId[id]
     if (row === undefined || row.origin === 'subagent') continue
     const projection = selectSessionResearchProjection(input.sessions, id)

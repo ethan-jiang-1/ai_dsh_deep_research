@@ -4,7 +4,7 @@
  * 方法行只读（默认住方法库）；深度/输出/来源可改；无保存按钮：select 变更即发 host command，
  * 文本框 blur/Enter 发送；按钮与面板共用 `DefaultsStore`。自动 = 字段省略 = Lead 判断。
  */
-import { useEffect, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Button, Input, Pill, Tag } from '@deepseek-ai/dsh-client-ui-primitives'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import {
@@ -65,6 +65,7 @@ export function DefaultsPanel({ sessionId, store, t, onOpenMethodLibrary, layout
   const state = useDefaults(store, sessionId)
   const [audience, setAudience] = useState(state.value.output?.audience ?? '')
   const [confirmClear, setConfirmClear] = useState(false)
+  const audienceComposingRef = useRef(false)
   useEffect(() => {
     setAudience(state.value.output?.audience ?? '')
   }, [sessionId, state.value.output?.audience])
@@ -219,8 +220,13 @@ export function DefaultsPanel({ sessionId, store, t, onOpenMethodLibrary, layout
               maxLength={200}
               onChange={(event) => setAudience(event.currentTarget.value)}
               onBlur={commitAudience}
+              onCompositionStart={() => { audienceComposingRef.current = true }}
+              onCompositionEnd={() => { audienceComposingRef.current = false }}
               onKeyDown={(event) => {
-                if (event.key !== 'Enter') return
+                const composing = audienceComposingRef.current
+                  || event.nativeEvent.isComposing
+                  || Reflect.get(event.nativeEvent, 'keyCode') === 229
+                if (event.key !== 'Enter' || composing) return
                 event.preventDefault()
                 event.currentTarget.blur()
               }}

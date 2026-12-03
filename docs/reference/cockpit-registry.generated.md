@@ -95,11 +95,13 @@
 | `src/client/run-source-browser.ts` | run-source-browser.ts —— RunSource 的浏览器适配器（run-context 的 client 半）。 |
 | `src/client/session-follow.ts` | session-follow.ts — journal follow 的装配层（wire 帧 → 观察面领域帧）。 |
 | `src/client/session-stream-store.ts` | session-stream-store.ts —— 按 sessionId 引用计数复用单条 remote.session.follow 流。 |
-| `src/client/SidebarRowMenu.tsx` | SidebarRowMenu.tsx —— 左侧栏参谋台行级原生操作菜单与重命名弹窗（100% 复用 DSH Menu / Modal / Button）。 |
+| `src/client/SidebarBrowserSections.tsx` | SidebarBrowserSections.tsx —— 左侧栏参谋台各分组渲染段（进行中 / 研究报告 / 其他对话 / 已归档）。 |
+| `src/client/SidebarRowMenu.tsx` | SidebarRowMenu.tsx —— 左侧栏参谋台行级原生操作菜单与弹窗（100% 复用 DSH Menu / Modal / Button）。 |
 | `src/client/StartCard.tsx` | StartCard — 意图优先首屏起步卡（D38 / X5）： |
 | `src/client/startup.ts` | client/startup — 首屏工作区记忆与选择的纯谓词（D40）。 |
 | `src/client/styles.ts` | styles.ts — 驾驶舱注入的页面级样式（从 client/index.ts 拆出，2026-11-03 审计 P4）。 |
 | `src/client/useContainerWidth.ts` | useContainerWidth.ts — 追踪容器元素实测宽度的共享 hook（BUG-472 / BUG-477 / BUG-482）。 |
+| `src/client/useSidebarSessionActions.ts` | useSidebarSessionActions.ts —— 参谋台行操作状态与异步突变编排（pin / archive / sweep / rename / promote）。 |
 | `src/client/workspace-boot.ts` | workspace-boot.ts — 启动期工作区选择/恢复（首屏 onboarding + 记忆恢复）。 |
 | `src/client/workspace-files.ts` | workspace-files.ts — workspaceFiles 读面闭包（bundle 渐进面数据通道）。 |
 

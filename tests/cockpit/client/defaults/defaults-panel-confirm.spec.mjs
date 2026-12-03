@@ -261,3 +261,33 @@ test('DefaultsPanel 损坏 research-defaults.json 真实性：非法 JSON 必须
     store.dispose()
   }
 })
+
+// 负例留证 2026-12-04：BUG-519（类修）——DefaultsPanel 的 audience 输入框在中文 IME 组合态按 Enter 不得 blur/提交。
+test('BUG-519（类修）DefaultsPanel：受众输入框在 IME 组合态按 Enter 不得失焦提交未上屏草稿', async () => {
+  const rtl = await loadRtl()
+  const sent = []
+  const store = makeStore(sent)
+  const { container } = rtl.render(createElement(DefaultsPanel, { sessionId: 's1', store, t }))
+  try {
+    const input = await rtl.waitFor(() => {
+      const el = container.querySelector('[data-testid=defaults-audience]')
+      if (!el) throw new Error('wait audience')
+      return el
+    })
+    let blurred = 0
+    input.blur = () => { blurred += 1 }
+    rtl.fireEvent.change(input, { target: { value: 'touzi' } })
+    rtl.fireEvent.keyDown(input, { key: 'Enter', isComposing: true })
+    assert.equal(blurred, 0, 'isComposing=true 按 Enter 不得触发 blur 提交')
+    assert.deepEqual(sent, [])
+
+    rtl.fireEvent.keyDown(input, { key: 'Enter', keyCode: 229 })
+    assert.equal(blurred, 0, 'keyCode=229 按 Enter 不得触发 blur 提交')
+
+    rtl.fireEvent.keyDown(input, { key: 'Enter', isComposing: false, keyCode: 13 })
+    assert.equal(blurred, 1, '非组合态按 Enter 正常触发 blur')
+  } finally {
+    rtl.cleanup()
+    store.dispose()
+  }
+})

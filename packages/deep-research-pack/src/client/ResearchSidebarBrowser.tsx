@@ -8,15 +8,11 @@
  *     `renameSession` / `chooseWorkspace` / `promoteSession`）；
  *   - 保留 `data-row-key="session:<id>"` 与 `data-row-key="overflow:other-chats"` 主锚。
  */
-import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import {
-  IconChevronDownOutlineRegular,
-  IconChevronRightOutlineRegular,
-  IconDeliverDocRegular,
-  IconNewChatOutlineRegular,
-  IconPinFillRegular,
+  IconCloseOutlineRegular,
   IconSearchOutlineRegular,
-  StateDot,
+  Toast,
   Tooltip,
 } from '@deepseek-ai/dsh-client-ui-primitives'
 import type { PropsLocale, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots'
@@ -25,21 +21,18 @@ import type {} from '@deepseek-ai/dsh-client-ui-workspace/client'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import {
   selectSessionResearchProjection,
-  type ResearchRunProjection,
   type ResearchSessionsSnapshotLike,
 } from '../lib/events/research-projection.ts'
+import { partitionSidebarSessions } from '../lib/workspace/sidebar-partition.ts'
+import { SidebarBrowserSections, type BrowserSessionRow } from './SidebarBrowserSections.tsx'
+import { useSidebarSessionActions } from './useSidebarSessionActions.ts'
 import {
-  formatRelativeTime,
-  partitionSidebarSessions,
-  shouldAutoExpandOtherDrawer,
-  type SidebarSessionItem,
-} from '../lib/workspace/sidebar-partition.ts'
-import { errorDetailOf } from '../lib/shared/error-detail.ts'
-import {
+  SidebarArchiveConfirmModal,
   SidebarRailSearch,
   SidebarRenameModal,
   SidebarRowMenu,
   SidebarSearchBox,
+  SidebarSweepConfirmModal,
   SidebarWorkspaceBar,
 } from './SidebarRowMenu.tsx'
 import css from './ResearchSidebarBrowser.module.css'
@@ -47,70 +40,67 @@ import css from './ResearchSidebarBrowser.module.css'
 export interface ResearchSidebarBrowserInjected {
   readonly openSession: (sessionId: SessionId) => void
   readonly openSessionFinal: (sessionId: SessionId, path: string) => void
-  readonly backToChat: () => void
+  readonly backToChat: () => boolean | void
+  readonly onArchivedCurrent?: ((preferredCwd?: string) => void) | undefined
   readonly pinSession: (sessionId: SessionId) => Promise<void>
   readonly unpinSession: (sessionId: SessionId) => Promise<void>
-  readonly archiveSession: (sessionId: SessionId) => Promise<void>
+  readonly archiveSession: (sessionId: SessionId, options?: { readonly stopActivity?: boolean }) => Promise<void>
+  readonly unarchiveSession?: ((sessionId: SessionId) => Promise<void>) | undefined
   readonly renameSession: (sessionId: SessionId, title: string) => Promise<void>
   readonly promoteSession: (sessionId: SessionId) => Promise<void>
   readonly chooseWorkspace: () => Promise<void>
   readonly useSearchRequests?: (<T>(selector: (count: number) => T) => T) | undefined
+  readonly useRenameRequests?: (<T>(selector: (count: number) => T) => T) | undefined
+  readonly useArchiveRequests?: (<T>(selector: (count: number) => T) => T) | undefined
+  readonly useActionNotices?: (<T>(selector: (note: { readonly seq: number; readonly message: string } | null) => T) => T) | undefined
 }
 
-const useZeroSearchRequests = <T,>(selector: (count: number) => T): T => selector(0)
+const useZeroRequests = <T,>(selector: (count: number) => T): T => selector(0)
+const useNullNotices = <T,>(selector: (note: { readonly seq: number; readonly message: string } | null) => T): T => selector(null)
 
 export type ResearchSidebarBrowserProps =
   PropsRuntime<'sidebar.workspaces'>
   & PropsLocale<'deepResearchPack'>
   & ResearchSidebarBrowserInjected
 
-interface BrowserSessionRow extends SidebarSessionItem {
-  readonly id: SessionId
-  readonly pinned: boolean
-}
-
-function cx(...parts: readonly (string | false | undefined)[]): string {
-  return parts.filter(Boolean).join(' ')
-}
-
-function waitLabelOf(p: ResearchRunProjection, t: PropsLocale<'deepResearchPack'>['t']): string {
-  return p.hitlKind === 'hitl2' ? t('sidebarWaitReview') : t('sidebarWaitScope')
-}
-
-function activeNoteOf(
-  p: ResearchRunProjection,
-  isLiveRunning: boolean,
-  t: PropsLocale<'deepResearchPack'>['t'],
-): string {
-  if (!isLiveRunning) return p.phase === 'idle' ? t('sidebarNoteBound') : t('sidebarNotePaused')
-  if (p.phase === 'intake') return t('sidebarNoteScoping')
-  if (p.phase === 'idle') return t('sidebarNoteBound')
-  return t('sidebarNoteResearching')
-}
-
-/** 左侧栏参谋台列表：进行中（待确认置顶） + 研究报告（单行书架直达简报） + 折叠其他对话。 */
+/** 左侧栏参谋台列表：进行中（待确认置顶） + 研究报告（单行书架直达简报） + 折叠其他对话 + 已归档恢复。 */
 export function ResearchSidebarBrowser({
   wide, expandSidebar, useSessions, useWorkspaces, usePanelInfo,
-  openSession, openSessionFinal, backToChat, pinSession, unpinSession,
-  archiveSession, renameSession, promoteSession, chooseWorkspace,
-  useSearchRequests = useZeroSearchRequests, t,
+  openSession, openSessionFinal, backToChat, onArchivedCurrent,
+  pinSession, unpinSession, archiveSession, unarchiveSession,
+  renameSession, promoteSession, chooseWorkspace,
+  useSearchRequests = useZeroRequests,
+  useRenameRequests = useZeroRequests,
+  useArchiveRequests = useZeroRequests,
+  useActionNotices = useNullNotices,
+  t,
 }: ResearchSidebarBrowserProps): ReactNode {
   const sessionsState = useSessions((state) => state)
   const workspacesState = useWorkspaces((state) => state)
   const panelActive = usePanelInfo((info) => info.activePanelId !== null)
   const searchRequestCount = useSearchRequests((n) => n)
+  const renameRequestCount = useRenameRequests((n) => n)
+  const archiveRequestCount = useArchiveRequests((n) => n)
+  const actionNotice = useActionNotices((note) => note)
   const lastSearchRequestRef = useRef(searchRequestCount)
+  const lastActionNoticeSeqRef = useRef(actionNotice?.seq ?? 0)
 
   const [searchOpen, setSearchOpen] = useState(false)
   const [searchQuery, setSearchQuery] = useState('')
-  const [otherExpandedManual, setOtherExpandedManual] = useState(false)
+  const [otherExpanded, setOtherExpanded] = useState(false)
+  const [archivedExpanded, setArchivedExpanded] = useState(false)
   const [selectedWorkspacePath, setSelectedWorkspacePath] = useState<string | null>(null)
-  const [renameTarget, setRenameTarget] = useState<{ readonly id: SessionId; readonly title: string } | null>(null)
-  const [renameDraft, setRenameDraft] = useState('')
-  const [busy, setBusy] = useState(false)
   const [notice, setNotice] = useState<string | null>(null)
+  const [nowMs, setNowMs] = useState(() => Date.now())
   const searchInputRef = useRef<HTMLInputElement>(null)
   const pendingSearchFocusRef = useRef(false)
+
+  useEffect(() => {
+    if (!wide) return undefined
+    setNowMs(Date.now())
+    const timer = globalThis.setInterval(() => { setNowMs(Date.now()) }, 60_000)
+    return () => { globalThis.clearInterval(timer) }
+  }, [wide])
 
   useEffect(() => {
     if (wide && pendingSearchFocusRef.current) {
@@ -120,6 +110,12 @@ export function ResearchSidebarBrowser({
     }
     return undefined
   }, [wide])
+
+  useEffect(() => {
+    if (actionNotice === null || actionNotice.seq === lastActionNoticeSeqRef.current) return
+    lastActionNoticeSeqRef.current = actionNotice.seq
+    setNotice(actionNotice.message)
+  }, [actionNotice])
 
   useEffect(() => {
     if (searchRequestCount === lastSearchRequestRef.current) return
@@ -172,75 +168,59 @@ export function ResearchSidebarBrowser({
     return out
   }, [sessionsState, pinnedSet, t])
 
-  const effectiveWorkspaceCwd = workspacesState.items.length > 1 ? selectedWorkspacePath : null
+  const effectiveWorkspaceCwd = useMemo(() => {
+    if (workspacesState.items.length <= 1 || selectedWorkspacePath === null) return null
+    return workspacesState.items.some((ws) => ws.path === selectedWorkspacePath) ? selectedWorkspacePath : null
+  }, [workspacesState.items, selectedWorkspacePath])
+
   const partitioned = useMemo(() => partitionSidebarSessions(rows, {
-    query: searchQuery, workspaceCwd: effectiveWorkspaceCwd, archivedIds: archivedSet, pinnedIds: pinnedSet,
-  }), [rows, searchQuery, effectiveWorkspaceCwd, archivedSet, pinnedSet])
+    query: searchQuery, workspaceCwd: effectiveWorkspaceCwd, archivedIds: archivedSet, pinnedIds: pinnedSet, nowMs,
+  }), [rows, searchQuery, effectiveWorkspaceCwd, archivedSet, pinnedSet, nowMs])
 
-  const otherExpanded = otherExpandedManual
-    || shouldAutoExpandOtherDrawer(partitioned.other, currentSessionId, searchQuery)
+  const prevAutoOtherSessionRef = useRef<string | undefined>(undefined)
+  const prevAutoQueryRef = useRef('')
+  useEffect(() => {
+    const trimmedQuery = searchQuery.trim()
+    const inOther = currentSessionId !== undefined && partitioned.other.some((item) => item.id === currentSessionId)
+    const sessionNewlyEnteredOther = inOther && prevAutoOtherSessionRef.current !== currentSessionId
+    const queryNewlyMatchedOther = trimmedQuery !== '' && partitioned.other.length > 0 && prevAutoQueryRef.current !== trimmedQuery
+    if (sessionNewlyEnteredOther || queryNewlyMatchedOther) setOtherExpanded(true)
+    prevAutoOtherSessionRef.current = inOther ? currentSessionId : undefined
+    prevAutoQueryRef.current = trimmedQuery
+  }, [currentSessionId, partitioned.other, searchQuery])
 
-  const nowMs = Date.now()
   const timeLabels = useMemo(() => ({
     justNow: t('sidebarTimeJustNow'), minutes: t('sidebarTimeMinutes'),
     hours: t('sidebarTimeHours'), days: t('sidebarTimeDays'),
   }), [t])
 
-  const runSafe = (action: () => Promise<void>): void => {
-    setNotice(null)
-    void action().catch((error: unknown) => { setNotice(errorDetailOf(error)) })
+  const openChat = (id: SessionId): void => {
+    if (backToChat() === false) return
+    openSession(id)
   }
-  const openChat = (id: SessionId): void => { backToChat(); openSession(id) }
   const openReport = (item: BrowserSessionRow): void => {
     const path = item.projection?.deliveredPath ?? null
     if (path !== null) openSessionFinal(item.id, path)
     else openChat(item.id)
   }
-  const onKeyActivate = (event: KeyboardEvent, fn: () => void): void => {
-    if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); fn() }
-  }
-  const togglePin = (item: BrowserSessionRow): void => {
-    runSafe(() => (item.pinned ? unpinSession(item.id) : pinSession(item.id)))
-  }
-  const archive = (id: SessionId): void => { runSafe(() => archiveSession(id)) }
-  const sweepStaleOther = (): void => {
-    if (partitioned.staleOtherIds.length === 0) return
-    runSafe(async () => {
-      const failed: string[] = []
-      for (const id of partitioned.staleOtherIds) {
-        try { await archiveSession(id as SessionId) } catch (err: unknown) { failed.push(errorDetailOf(err)) }
-      }
-      if (failed.length > 0) throw new Error(failed[0])
-    })
-  }
-  const startRename = (item: BrowserSessionRow): void => {
-    setRenameTarget({ id: item.id, title: item.title })
-    setRenameDraft(item.title)
-  }
-  const confirmRename = (): void => {
-    if (renameTarget === null || busy) return
-    const trimmed = renameDraft.trim()
-    if (trimmed === '' || trimmed === renameTarget.title) { setRenameTarget(null); return }
-    setBusy(true)
-    setNotice(null)
-    void renameSession(renameTarget.id, trimmed)
-      .then(() => { setRenameTarget(null) })
-      .catch((error: unknown) => { setNotice(errorDetailOf(error)) })
-      .finally(() => { setBusy(false) })
-  }
 
-  if (!wide) {
-    return (
-      <SidebarRailSearch
-        label={t('sidebarSearchAria')}
-        onClick={() => {
-          setSearchOpen(true)
-          pendingSearchFocusRef.current = true
-          expandSidebar()
-        }}
-      />
-    )
-  }
+  const actions = useSidebarSessionActions({
+    rows,
+    currentSessionId,
+    staleOtherIds: partitioned.staleOtherIds,
+    renameRequestCount,
+    archiveRequestCount,
+    t,
+    onNotice: setNotice,
+    onOpenChat: openChat,
+    onArchivedCurrent,
+    pinSession,
+    unpinSession,
+    archiveSession,
+    unarchiveSession,
+    renameSession,
+    promoteSession,
+  })
 
   const showWorkspaceBar = workspacesState.items.length > 1
   const searchToggleButton = (
@@ -266,26 +246,40 @@ export function ResearchSidebarBrowser({
 
   const renderMenu = (item: BrowserSessionRow, section: 'active' | 'delivered' | 'other'): ReactNode => (
     <SidebarRowMenu
-      pinned={item.pinned} section={section} t={t}
+      pinned={item.pinned}
+      section={section}
+      promoteDisabled={actions.promotingId === item.id}
+      t={t}
       onOpenChat={() => { openChat(item.id) }}
       onOpenFinal={section === 'delivered' && item.projection?.deliveredPath !== null ? () => { openReport(item) } : undefined}
-      onPromote={section === 'other' ? () => { runSafe(() => promoteSession(item.id)) } : undefined}
-      onTogglePin={() => { togglePin(item) }}
-      onStartRename={() => { startRename(item) }}
-      onArchive={() => { archive(item.id) }}
+      onPromote={section === 'other' ? () => { actions.runPromote(item.id) } : undefined}
+      onTogglePin={() => { actions.togglePin(item) }}
+      onStartRename={() => { actions.startRename(item) }}
+      onArchive={() => { actions.requestArchive(item) }}
     />
   )
 
   return (
-    <div className={css.root} data-testid="research-sidebar-browser">
+    <>
+      {!wide ? (
+        <SidebarRailSearch
+          label={t('sidebarSearchAria')}
+          onClick={() => {
+            setSearchOpen(true)
+            pendingSearchFocusRef.current = true
+            expandSidebar()
+          }}
+        />
+      ) : (
+        <div className={css.root} data-testid="research-sidebar-browser">
       {showWorkspaceBar && (
         <SidebarWorkspaceBar
           workspaces={workspacesState.items}
-          selectedPath={selectedWorkspacePath}
+          selectedPath={effectiveWorkspaceCwd}
           searchToggle={searchToggleButton}
           t={t}
           onSelect={setSelectedWorkspacePath}
-          onAdd={() => { runSafe(chooseWorkspace) }}
+          onAdd={() => { actions.runSafe(chooseWorkspace) }}
         />
       )}
 
@@ -301,185 +295,105 @@ export function ResearchSidebarBrowser({
         />
       )}
 
-      {notice !== null && <div className={css.noticeBar} role="alert">{notice}</div>}
+      {notice !== null && (
+        <div className={css.noticeBar} role="alert">
+          <span className={css.noticeText}>{notice}</span>
+          <button
+            type="button"
+            className={css.noticeDismiss}
+            data-testid="research-sidebar-notice-dismiss"
+            aria-label={t('sidebarNoticeDismissAria')}
+            onClick={() => { setNotice(null) }}
+          >
+            <IconCloseOutlineRegular size={12} />
+          </button>
+        </div>
+      )}
 
-      <div className={css.scrollArea}>
-        {partitioned.active.length > 0 && (
-          <section data-sidebar-section="active" aria-label={t('sidebarSectionActive')}>
-            <div className={css.sectionHeader}>
-              <span className={css.sectionHeaderLeft}>
-                <span>{t('sidebarSectionActive')}</span>
-                <span className={css.countPill}>{partitioned.active.length}</span>
-              </span>
-              {!showWorkspaceBar && searchToggleButton}
-            </div>
-            {partitioned.active.map((item) => {
-              const proj = item.projection!
-              const isSelected = item.id === currentSessionId
-              const relTime = formatRelativeTime(item.updatedAt, nowMs, timeLabels)
-              const menu = renderMenu(item, 'active')
-              if (proj.phase === 'hitl_pending') {
-                return (
-                  <div
-                    key={item.id}
-                    role="button"
-                    tabIndex={0}
-                    data-row-key={`session:${item.id}`}
-                    data-research-row-phase={proj.phase}
-                    data-research-row-slug={proj.slug ?? ''}
-                    className={cx(css.hitlCard, isSelected && css.rowActive)}
-                    onClick={() => { openChat(item.id) }}
-                    onKeyDown={(e) => { onKeyActivate(e, () => { openChat(item.id) }) }}
-                  >
-                    <div className={css.hitlTop}>
-                      <StateDot state="warning" size={8} />
-                      <span className={css.hitlTitle}>{item.title}</span>
-                      <span className={css.rowActions}>{menu}</span>
-                    </div>
-                    <div className={css.hitlMeta}>
-                      <span>{waitLabelOf(proj, t)}</span>
-                      {relTime !== '' && <span className={css.rowTime}>{relTime}</span>}
-                    </div>
-                  </div>
-                )
-              }
-              const isLiveRunning = item.running === true
-              return (
-                <div
-                  key={item.id}
-                  role="button"
-                  tabIndex={0}
-                  data-row-key={`session:${item.id}`}
-                  data-research-row-phase={proj.phase}
-                  data-research-row-slug={proj.slug ?? ''}
-                  className={cx(css.runningRow, isSelected && css.rowActive)}
-                  onClick={() => { openChat(item.id) }}
-                  onKeyDown={(e) => { onKeyActivate(e, () => { openChat(item.id) }) }}
-                >
-                  <span className={css.runningDotWrap}><StateDot state={isLiveRunning ? 'ongoing' : 'idle'} size={8} /></span>
-                  <span className={css.runningBody}>
-                    <div className={css.runningTitle}>{item.title}</div>
-                    <div className={cx(css.runningSub, !isLiveRunning && css.pausedSub)}>{activeNoteOf(proj, isLiveRunning, t)}</div>
-                  </span>
-                  {relTime !== '' && <span className={css.rowTime}>{relTime}</span>}
-                  <span className={css.rowActions}>{menu}</span>
-                </div>
-              )
-            })}
-          </section>
-        )}
+      <SidebarBrowserSections
+        partitioned={partitioned}
+        currentSessionId={currentSessionId}
+        nowMs={nowMs}
+        timeLabels={timeLabels}
+        showWorkspaceBar={showWorkspaceBar}
+        isSearching={searchQuery.trim() !== ''}
+        otherExpanded={otherExpanded}
+        archivedExpanded={archivedExpanded}
+        sweeping={actions.sweeping}
+        promotingId={actions.promotingId}
+        canRestore={unarchiveSession !== undefined}
+        searchToggleButton={searchToggleButton}
+        t={t}
+        renderMenu={renderMenu}
+        onOpenChat={openChat}
+        onOpenReport={openReport}
+        onToggleOther={() => { setOtherExpanded((prev) => !prev) }}
+        onOpenSweepConfirm={() => { actions.setSweepConfirmOpen(true) }}
+        onRunPromote={actions.runPromote}
+        onToggleArchived={() => { setArchivedExpanded((prev) => !prev) }}
+        onRestoreArchived={(id) => { actions.restoreArchived(id) }}
+      />
+        </div>
+      )}
 
-        <section data-sidebar-section="delivered" aria-label={t('sidebarSectionReports')}>
-          <div className={css.sectionHeader}>
-            <span className={css.sectionHeaderLeft}>
-              <span>{t('sidebarSectionReports')}</span>
-              <span className={css.countPill}>{partitioned.delivered.length}</span>
-            </span>
-            {!showWorkspaceBar && partitioned.active.length === 0 && searchToggleButton}
-          </div>
-          {partitioned.delivered.length === 0 ? (
-            <div className={css.emptyHint}>
-              {searchQuery.trim() !== '' ? t('sidebarNoMatches') : t('sidebarReportsEmpty')}
-            </div>
-          ) : (
-            partitioned.delivered.map((item) => {
-              const proj = item.projection!
-              const isSelected = item.id === currentSessionId
-              const relTime = formatRelativeTime(item.updatedAt, nowMs, timeLabels)
-              return (
-                <div
-                  key={item.id}
-                  role="button"
-                  tabIndex={0}
-                  data-row-key={`session:${item.id}`}
-                  data-research-row-phase={proj.phase}
-                  data-research-row-slug={proj.slug ?? ''}
-                  className={cx(css.itemRow, isSelected && css.rowActive)}
-                  onClick={() => { openReport(item) }}
-                  onKeyDown={(e) => { onKeyActivate(e, () => { openReport(item) }) }}
-                >
-                  <span className={css.rowLead} aria-hidden="true"><IconDeliverDocRegular size={14} /></span>
-                  <span className={css.rowTitle}>{item.title}</span>
-                  {item.pinned && <span className={css.pinGlyph} aria-hidden="true"><IconPinFillRegular size={11} /></span>}
-                  {relTime !== '' && <span className={css.rowTime}>{relTime}</span>}
-                  <span className={css.rowActions}>{renderMenu(item, 'delivered')}</span>
-                </div>
-              )
-            })
-          )}
-        </section>
-
-        {partitioned.other.length > 0 && (
-          <section data-sidebar-section="other" aria-label={t('sidebarSectionOther')}>
-            <div className={css.otherDivider} />
-            <div className={css.otherHeaderRow}>
-              <button
-                type="button"
-                className={css.otherToggle}
-                data-row-key="overflow:other-chats"
-                aria-expanded={otherExpanded}
-                onClick={() => { setOtherExpandedManual((prev) => !prev) }}
-              >
-                {otherExpanded ? <IconChevronDownOutlineRegular size={12} /> : <IconChevronRightOutlineRegular size={12} />}
-                <span>{t('sidebarSectionOther')}</span>
-                <span className={css.countPill}>{partitioned.other.length}</span>
-              </button>
-              {otherExpanded && partitioned.staleOtherIds.length > 0 && (
-                <button type="button" className={css.sweepBtn} data-testid="research-sidebar-sweep-other" onClick={sweepStaleOther}>
-                  {t('sidebarSweepOld')}
-                </button>
-              )}
-            </div>
-            {otherExpanded && (
-              <div className={css.otherList}>
-                {partitioned.other.map((item) => {
-                  const isSelected = item.id === currentSessionId
-                  const relTime = formatRelativeTime(item.updatedAt, nowMs, timeLabels)
-                  return (
-                    <div
-                      key={item.id}
-                      role="button"
-                      tabIndex={0}
-                      data-row-key={`session:${item.id}`}
-                      className={cx(css.itemRow, css.otherRow, isSelected && css.rowActive)}
-                      onClick={() => { openChat(item.id) }}
-                      onKeyDown={(e) => { onKeyActivate(e, () => { openChat(item.id) }) }}
-                    >
-                      <span className={cx(css.rowLead, css.otherLead)} aria-hidden="true"><IconNewChatOutlineRegular size={13} /></span>
-                      <span className={css.rowTitle}>{item.title}</span>
-                      {relTime !== '' && <span className={css.rowTime}>{relTime}</span>}
-                      <span className={css.rowActions}>
-                        <button
-                          type="button"
-                          className={css.quickChip}
-                          data-testid={`research-sidebar-promote-${item.id}`}
-                          onClick={(event) => {
-                            event.stopPropagation()
-                            runSafe(() => promoteSession(item.id))
-                          }}
-                        >
-                          {t('sidebarPromoteShort')}
-                        </button>
-                        {renderMenu(item, 'other')}
-                      </span>
-                    </div>
-                  )
-                })}
-              </div>
-            )}
-          </section>
-        )}
-      </div>
+      {actions.archiveToast !== null && (
+        <Toast
+          key={actions.archiveToast.seq}
+          text={t('sidebarArchiveToast')}
+          tone="success"
+          holdMs={6000}
+          actions={[
+            ...(unarchiveSession !== undefined ? [{
+              label: t('sidebarArchiveToastUndo'),
+              onClick: () => {
+                const target = actions.archiveToast
+                actions.setArchiveToast(null)
+                if (target !== null) actions.restoreArchived(target.sessionId, target.wasCurrent)
+              },
+            }] : []),
+            {
+              ...(unarchiveSession !== undefined ? { prefix: t('sidebarArchiveToastOr') } : {}),
+              label: t('sidebarArchiveToastView'),
+              onClick: () => {
+                actions.setArchiveToast(null)
+                setArchivedExpanded(true)
+                if (!wide) expandSidebar()
+              },
+            },
+          ]}
+          onDone={() => { actions.setArchiveToast(null) }}
+        />
+      )}
 
       <SidebarRenameModal
-        open={renameTarget !== null}
-        value={renameDraft}
-        busy={busy}
+        open={actions.renameTarget !== null}
+        value={actions.renameDraft}
+        busy={actions.busy}
+        error={actions.renameError}
         t={t}
-        onChange={setRenameDraft}
-        onClose={() => { setRenameTarget(null) }}
-        onConfirm={confirmRename}
+        onChange={(next) => { actions.setRenameDraft(next); actions.setRenameError(null) }}
+        onClose={() => { actions.setRenameTarget(null); actions.setRenameError(null) }}
+        onConfirm={actions.confirmRename}
       />
-    </div>
+
+      <SidebarArchiveConfirmModal
+        open={actions.archiveConfirm !== null}
+        title={actions.archiveConfirm?.title ?? ''}
+        busy={actions.archiveBusy}
+        error={actions.archiveConfirmError}
+        t={t}
+        onClose={() => { actions.setArchiveConfirm(null); actions.setArchiveConfirmError(null) }}
+        onConfirm={actions.confirmStopAndArchive}
+      />
+
+      <SidebarSweepConfirmModal
+        open={actions.sweepConfirmOpen}
+        count={partitioned.staleOtherIds.length}
+        busy={actions.sweeping}
+        t={t}
+        onClose={() => { actions.setSweepConfirmOpen(false) }}
+        onConfirm={actions.executeSweepStaleOther}
+      />
+    </>
   )
 }

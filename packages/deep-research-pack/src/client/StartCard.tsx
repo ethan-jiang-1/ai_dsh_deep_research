@@ -19,6 +19,7 @@ import {
 } from '../lib/workspace/start-card.ts'
 import { errorDetailOf } from '../lib/shared/error-detail.ts'
 import {
+  resolveSessionDotState,
   selectSessionResearchProjection,
   type ResearchRunProjection,
   type ResearchSessionsSnapshotLike,
@@ -62,6 +63,7 @@ const STARTER_TEMPLATES = [
 interface RecentRunItem {
   readonly sessionId: SessionId
   readonly title: string
+  readonly running: boolean
   readonly projection: ResearchRunProjection
 }
 
@@ -69,8 +71,21 @@ function fillComposerDraft(
   actions: InputActions | undefined,
   text: string,
   lastTemplateRef: { current: string | null },
+  currentDraft: string | undefined,
 ): void {
   if (actions === undefined) return
+  if (currentDraft !== undefined) {
+    if (currentDraft.trim() === '' || (lastTemplateRef.current !== null && currentDraft === lastTemplateRef.current)) {
+      actions.setDraft(text)
+      lastTemplateRef.current = text
+      return
+    }
+    const span = actions.captureInsertion()
+    const appended = currentDraft.endsWith('\n') ? text : `\n${text}`
+    actions.insertText(appended, span)
+    lastTemplateRef.current = null
+    return
+  }
   if (lastTemplateRef.current !== null) {
     actions.setDraft(text)
     lastTemplateRef.current = text
@@ -114,6 +129,14 @@ function useAbsentSession<T>(selector: (state: StartCardSessionSnapshotLike | un
   return selector(undefined)
 }
 
+function useEmptyWorkspaces<T>(selector: (state: { readonly archivedSessionIds: readonly string[] }) => T): T {
+  return selector({ archivedSessionIds: [] })
+}
+
+function useAbsentInput<T>(selector: (state: { readonly draft?: string }) => T): T {
+  return selector({})
+}
+
 interface StartCardProbeState {
   readonly sessionId: SessionId
   readonly status: 'loading' | 'ready'
@@ -144,6 +167,14 @@ export function StartCard(props: StartCardProps): ReactElement | null {
     useSessions?: <T>(selector: (state: ResearchSessionsSnapshotLike) => T) => T
   }).useSessions ?? useEmptySessions
   const sessionsSnap = useSessionsHook((state) => state)
+  const useWorkspacesHook = (props as {
+    useWorkspaces?: <T>(selector: (state: { readonly archivedSessionIds: readonly string[] }) => T) => T
+  }).useWorkspaces ?? useEmptyWorkspaces
+  const archivedIds = useWorkspacesHook((state) => state.archivedSessionIds)
+  const useInputHook = (props as {
+    useInput?: <T>(selector: (state: { readonly draft?: string }) => T) => T
+  }).useInput ?? useAbsentInput
+  const currentDraft = useInputHook((state) => state?.draft)
 
   const currentSessionRow = sessionsSnap.byId[sessionId] as { readonly blank?: boolean } | undefined
   const summaryBlank = typeof currentSessionRow?.blank === 'boolean' ? currentSessionRow.blank : undefined
@@ -227,18 +258,21 @@ export function StartCard(props: StartCardProps): ReactElement | null {
     }
   }, [sessionId, liveAllowed, listDir, hasUserMessage])
 
+  const archivedSet = useMemo(() => new Set<string>(archivedIds), [archivedIds])
+
   const recentRuns: readonly RecentRunItem[] = useMemo(() => {
     if (sessionsSnap === null) return []
     const targetCwd = normalizePath(workspacePath)
     const items: RecentRunItem[] = []
     for (const id of sessionsSnap.ids) {
-      if (id === sessionId) continue
+      if (id === sessionId || archivedSet.has(id)) continue
       const row = sessionsSnap.byId[id] as {
         readonly id: SessionId
         readonly origin?: string
         readonly cwd?: string
         readonly displayTitle?: string
         readonly title?: string
+        readonly running?: boolean
       } | undefined
       if (row === undefined || row.origin === RESEARCH_TOOL_KEYS[3]) continue
       const proj = selectSessionResearchProjection(sessionsSnap, id)
@@ -248,6 +282,7 @@ export function StartCard(props: StartCardProps): ReactElement | null {
       items.push({
         sessionId: id,
         title: row.title ?? row.displayTitle ?? `drt_${proj.slug}`,
+        running: row.running === true,
         projection: proj,
       })
     }
@@ -257,7 +292,7 @@ export function StartCard(props: StartCardProps): ReactElement | null {
       return b.projection.updatedAt - a.projection.updatedAt
     })
     return items.slice(0, 2)
-  }, [sessionsSnap, sessionId, workspacePath])
+  }, [sessionsSnap, sessionId, workspacePath, archivedSet])
 
   const currentProbe = probe.sessionId === sessionId ? probe : null
   const isVisible = liveAllowed
@@ -315,7 +350,7 @@ export function StartCard(props: StartCardProps): ReactElement | null {
               className={css.intentCard}
               data-testid={`deep-research-start-template-${tpl.id}`}
               disabled={inputActions === undefined}
-              onClick={() => fillComposerDraft(inputActions, promptText, lastTemplateRef)}
+              onClick={() => fillComposerDraft(inputActions, promptText, lastTemplateRef, currentDraft)}
             >
               <div className={css.intentTop}>
                 <span className={css.intentTitle}>{t(tpl.titleKey)}</span>
@@ -333,11 +368,7 @@ export function StartCard(props: StartCardProps): ReactElement | null {
           <div className={css.recentList}>
             {recentRuns.map((item) => {
               const deliveredPath = item.projection.deliveredPath
-              const dotState = item.projection.phase === 'hitl_pending'
-                ? 'warning'
-                : item.projection.phase === 'delivered'
-                  ? 'done'
-                  : 'ongoing'
+              const dotState = resolveSessionDotState(item.projection, item.running)
               return (
                 <button
                   key={item.sessionId}

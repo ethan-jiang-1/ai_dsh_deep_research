@@ -427,3 +427,96 @@ test('BUG-480 ResearchHubPanel：方法库有未保存草稿时切页签/返回�
     window.confirm = origConfirm
   }
 })
+
+// 负例留证 2026-12-04：BUG-516（Hub 忽略 archivedSessionIds 将归档会话标为 owned 并绑定 activeSessionId）
+// 与 BUG-524（registerLeaveGuard 未向宿主注册跨面离页守卫，侧栏点击「新研究」直接绕过）。
+test('BUG-516 & BUG-524 ResearchHubPanel：排除已归档会话归属，且向外部导航注册共享离页守卫', async () => {
+  const run = makeMaliciousRunSource({
+    tree: {
+      drt_arch: {
+        'question.md': '# Q\n归档会话的磁盘档案\n',
+        'final.md': '# Final\n',
+        'delivered.json': '{}',
+      },
+    },
+  })
+  const sessionsArch = (selector) => selector({
+    ids: ['s-arch', 's-live'],
+    byId: {
+      's-arch': {
+        id: 's-arch',
+        cwd: '/ws/a',
+        blank: false,
+        updatedAt: 200,
+        projectionValues: {
+          researchRun: { schemaVersion: 1, slug: 'arch', phase: 'delivered', hitlKind: null, deliveredPath: 'drt_arch/final.md', updatedAt: 200 },
+        },
+      },
+      's-live': { id: 's-live', cwd: '/ws/a', blank: false, updatedAt: 100 },
+    },
+    phase: 'ready',
+    projectionsBySession: {},
+  })
+  const workspacesArch = (selector) => selector({
+    items: [{ workspaceId: 'ws-a', title: 'a', path: '/ws/a', sessionIds: ['s-arch', 's-live'] }],
+    archivedSessionIds: ['s-arch'],
+    pinnedSessionIds: [],
+  })
+  let registeredGuard = null
+  const panel = render(createElement(ResearchHubPanel, {
+    t: tZh,
+    useSessions: sessionsArch,
+    useWorkspaces: workspacesArch,
+    readStoredSessionId: () => 's-arch',
+    runSource: () => run.source,
+    methodLibrary: STUB_METHOD_LIBRARY,
+    registerLeaveGuard: (fn) => { registeredGuard = fn },
+    openFinal: () => {},
+    backToChat: () => {},
+    startResearch: () => {},
+  }))
+  await flushUi(act)
+
+  // BUG-516：drt_arch 所属 s-arch 已归档，Hub 必须视其为只读归档而非可进入研究会话
+  const buttons = [...panel.container.querySelectorAll('button')].map((b) => b.textContent)
+  assert.ok(buttons.includes(zh.hubOpenArchiveFinal), '已归档会话的档案只能作为只读归档打开，不得误跳已归档会话')
+  assert.equal(buttons.includes(zh.hubOpenFinal), false, '不得把已归档会话当作可直开会话')
+
+  // BUG-524：切到方法库并构造未保存草稿后，外部查询 registeredGuard() 必须返回 false（拒绝静默离页）
+  const origConfirm = window.confirm
+  window.confirm = () => false
+  try {
+    fireEvent.click(panel.getByRole('tab', { name: zh.hubTabMethods }))
+    await flushUi(act)
+    fireEvent.click(panel.container.querySelector('[data-method-new]'))
+    await flushUi(act)
+    fireEvent.click(panel.getByRole('button', { name: zh.startFromScratch }))
+    await flushUi(act)
+    fireEvent.click(panel.getByRole('tab', { name: zh.formCheck }))
+    await flushUi(act)
+    fireEvent.change(panel.container.querySelector('[data-field="name"] input'), { target: { value: 'UnsavedCrossNav' } })
+    await flushUi(act)
+
+    assert.equal(typeof registeredGuard, 'function', 'Hub 挂载后必须向外部导航层注册离页守卫')
+    assert.equal(registeredGuard(), false, '外部侧栏导航询问离页守卫时，取消确认必须返回 false 拦截跳转')
+  } finally {
+    window.confirm = origConfirm
+  }
+})
+
+// 负例留证 2026-12-04：BUG-523——hub.module.css `.tabsControl` 若写死窄定宽或允许 flex/标签折行，在中文「研究透镜 · 方法库」与英文「Research Runs · Research Lenses · Method Library」下会截断或换两行。
+// 红配方：把 hub.module.css `.tabsControl` 改回 `width: 240px;` 并移除 `white-space: nowrap` → 本例红。
+test('BUG-523 ResearchHubPanel：tabsControl CSS 不定窄定宽且禁止页签文本折行截断', async () => {
+  const { readFileSync } = await import('node:fs')
+  const { fileURLToPath } = await import('node:url')
+  const hubCss = readFileSync(
+    fileURLToPath(new URL('../../../packages/deep-research-pack/src/client/research-hub/hub.module.css', import.meta.url)),
+    'utf8',
+  )
+  const blockMatch = hubCss.match(/\.tabsControl\s*\{([^}]*)\}/)
+  assert.ok(blockMatch, 'hub.module.css 必须定义 .tabsControl 规则')
+  const block = blockMatch[1]
+  assert.match(block, /width:\s*fit-content\b/, '.tabsControl 必须随三段页签自然伸展 (width: fit-content)')
+  assert.match(block, /white-space:\s*nowrap\b/, '.tabsControl 必须禁止中英文页签折行 (white-space: nowrap)')
+  assert.match(block, /max-width:\s*100%/, '.tabsControl 必须受容器 max-width: 100% 约束')
+})

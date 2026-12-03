@@ -40,6 +40,11 @@ export interface ResearchHubInjected {
   readonly backToChat: () => void
   readonly startResearch: (prompt?: string) => void
   readonly readStoredSessionId?: () => string | null
+  readonly registerLeaveGuard?: (guard: (() => boolean) | null) => void
+}
+
+function useEmptyWorkspaces<T>(selector: (state: { readonly archivedSessionIds: readonly string[] }) => T): T {
+  return selector({ archivedSessionIds: [] })
 }
 
 export type ResearchHubPanelProps = PropsRuntime<'main'> & PropsLocale<'deepResearchPack'> & ResearchHubInjected
@@ -58,16 +63,23 @@ export function ResearchHubPanel(props: ResearchHubPanelProps): ReactNode {
   const {
     t, useSessions, runSource, methodLibrary, defaultsStore, requestedTab,
     openSession, openStatus, openFinal, backToChat, startResearch, readStoredSessionId,
+    registerLeaveGuard,
   } = props
   const sessions = useSessions((state) => state)
+  const useWorkspacesHook = (props as {
+    readonly useWorkspaces?: <T>(selector: (state: { readonly archivedSessionIds: readonly string[] }) => T) => T
+  }).useWorkspaces ?? useEmptyWorkspaces
+  const archivedSessionIds = useWorkspacesHook((state) => state.archivedSessionIds)
+  const archivedSet = useMemo(() => new Set<string>(archivedSessionIds), [archivedSessionIds])
   const storedId = readStoredSessionId?.() ?? null
   const activeSessionId: SessionId | null = (() => {
     const subagentKind = RESEARCH_TOOL_KEYS[3]
-    if (storedId !== null) {
+    if (storedId !== null && !archivedSet.has(storedId)) {
       const row = sessions.byId[storedId as SessionId]
       if (row !== undefined && row.origin !== subagentKind) return row.id
     }
     for (const id of sessions.ids) {
+      if (archivedSet.has(id)) continue
       const row = sessions.byId[id]
       if (row !== undefined && row.origin !== subagentKind) return row.id
     }
@@ -107,6 +119,11 @@ export function ResearchHubPanel(props: ResearchHubPanelProps): ReactNode {
   }, [tab, t])
   const canLeaveMethodsRef = useRef(canLeaveMethods)
   canLeaveMethodsRef.current = canLeaveMethods
+  useEffect(() => {
+    if (registerLeaveGuard === undefined) return undefined
+    registerLeaveGuard(() => canLeaveMethodsRef.current())
+    return () => { registerLeaveGuard(null) }
+  }, [registerLeaveGuard])
   const handleTabChange = useCallback((next: HubTab): void => {
     if (next === tab) return
     if (!canLeaveMethods()) return
@@ -174,11 +191,12 @@ export function ResearchHubPanel(props: ResearchHubPanelProps): ReactNode {
         slug: run.slug,
         workspaceCwd: activeWorkspaceCwd,
         activeSessionId,
+        archivedIds: archivedSet,
         sessions: snapshot,
       })
     }
     return map
-  }, [catalog.runs, sessions, activeWorkspaceCwd, activeSessionId])
+  }, [catalog.runs, sessions, activeWorkspaceCwd, activeSessionId, archivedSet])
 
   const tabItems: [
     { value: HubTab; label: string; id: string; panelId: string },
