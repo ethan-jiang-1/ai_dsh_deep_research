@@ -1,0 +1,219 @@
+// session-log-fallback.ts — BUG-514 Host 冷对账在 sessionController.inspect 因历史 v4 校验失败时的只读回退解析。
+// 只在标准 inspect 抛错时按只读路径解码持久化 .jsonl / 多帧 .jsonl.zstd，供 coldSnapshot 回填投影缓存。
+
+import { existsSync, readdirSync, readFileSync } from 'node:fs'
+import { homedir } from 'node:os'
+import { join } from 'node:path'
+import { zstdDecompressSync } from 'node:zlib'
+import {
+  deriveFallbackSessionTitle,
+  type SessionEventLike,
+  type SessionHeaderLike,
+} from './session-title-fallback.ts'
+
+const ZSTD_MAGIC = 0xFD2FB528
+
+const CANDIDATE_LOG_FILENAMES = [
+  'session.v4.jsonl.zstd',
+  'session.v4.jsonl',
+  'session.v3.jsonl.zstd',
+  'session.v3.jsonl',
+  'session.jsonl.zstd',
+  'session.jsonl',
+] as const
+
+export interface RawSessionFallback {
+  readonly inheritedEventCount: number
+  readonly events: readonly SessionEventLike[]
+}
+
+/**
+ * 解码可能由多帧拼接而成的 Zstandard 会话日志（跳过尾部半残帧，与 DSH 持久化容器帧布局一致）。
+ */
+export function decodeMultiFrameZstd(buffer: Buffer): string {
+  const chunks: string[] = []
+  let offset = 0
+
+  while (offset < buffer.length) {
+    const start = offset
+    if (buffer.length - offset < 4 || bufMagicMismatch(buffer, offset)) {
+      break
+    }
+    offset += 4
+    if (offset >= buffer.length) break
+
+    const descriptor = buffer.readUInt8(offset++)
+    if ((descriptor & 0x18) !== 0) break
+
+    const fcsFlag = descriptor >>> 6
+    const singleSegment = (descriptor & 0x20) !== 0
+    const checksum = (descriptor & 0x04) !== 0
+    const dictFlag = descriptor & 0x03
+    const dictBytes = dictFlag === 3 ? 4 : dictFlag
+    const fcsBytes = fcsFlag === 0 ? (singleSegment ? 1 : 0) : 1 << fcsFlag
+    const remainingHeader = (singleSegment ? 0 : 1) + dictBytes + fcsBytes
+    if (buffer.length - offset < remainingHeader) break
+    offset += remainingHeader
+
+    let frameComplete = true
+    for (;;) {
+      if (buffer.length - offset < 3) {
+        frameComplete = false
+        break
+      }
+      const blockHeader = buffer.readUIntLE(offset, 3)
+      offset += 3
+      const lastBlock = (blockHeader & 1) !== 0
+      const blockType = (blockHeader >>> 1) & 0x03
+      const blockSize = blockHeader >>> 3
+      if (blockType === 0x03) {
+        frameComplete = false
+        break
+      }
+      const payloadBytes = blockType === 0x01 ? 1 : blockSize
+      if (buffer.length - offset < payloadBytes) {
+        frameComplete = false
+        break
+      }
+      offset += payloadBytes
+      if (lastBlock) break
+    }
+    if (!frameComplete) break
+
+    if (checksum) {
+      if (buffer.length - offset < 4) break
+      offset += 4
+    }
+
+    chunks.push(zstdDecompressSync(buffer.subarray(start, offset)).toString('utf8'))
+  }
+
+  return chunks.join('')
+}
+
+function bufMagicMismatch(buffer: Buffer, offset: number): boolean {
+  return buffer.readUInt32LE(offset) !== ZSTD_MAGIC
+}
+
+function findSessionLogFile(sessionsRoot: string, sessionId: string): { path: string; zstd: boolean } | undefined {
+  if (!existsSync(sessionsRoot)) return undefined
+  let workspaceDirs: string[]
+  try {
+    workspaceDirs = readdirSync(sessionsRoot)
+  } catch {
+    return undefined
+  }
+
+  for (const dirName of workspaceDirs) {
+    const candidateDir = join(sessionsRoot, dirName, sessionId)
+    if (!existsSync(candidateDir)) continue
+    for (const filename of CANDIDATE_LOG_FILENAMES) {
+      const fullPath = join(candidateDir, filename)
+      if (existsSync(fullPath)) {
+        return { path: fullPath, zstd: filename.endsWith('.zstd') }
+      }
+    }
+  }
+  return undefined
+}
+
+/**
+ * 在 `$DSH_HOME/sessions/<workspace>/<sessionId>/` 下按只读方式读取未通过严格 v4 校验的冷日志事件。
+ * 用于 `sessionController.inspect` 报 `SESSION_QUERY_CORRUPT_SESSION` 等失败时挽回投影与标题。
+ */
+export function readRawSessionFallback(sessionId: string, dshHomeOverride?: string): RawSessionFallback | undefined {
+  const baseHome = dshHomeOverride?.trim() || process.env.DSH_HOME?.trim() || join(homedir(), '.dsh')
+  const found = findSessionLogFile(join(baseHome, 'sessions'), sessionId)
+  if (found === undefined) return undefined
+
+  let rawText: string
+  try {
+    const rawBuffer = readFileSync(found.path)
+    rawText = found.zstd ? decodeMultiFrameZstd(rawBuffer) : rawBuffer.toString('utf8')
+  } catch {
+    return undefined
+  }
+
+  let inheritedEventCount = 0
+  const events: SessionEventLike[] = []
+  for (const line of rawText.split('\n')) {
+    const trimmed = line.trim()
+    if (trimmed.length === 0) continue
+    let parsed: unknown
+    try {
+      parsed = JSON.parse(trimmed)
+    } catch {
+      continue
+    }
+    if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) continue
+    const rec = parsed as Record<string, unknown>
+    if (rec.type === 'session') {
+      if (typeof rec.inheritedEventCount === 'number' && Number.isSafeInteger(rec.inheritedEventCount) && rec.inheritedEventCount >= 0) {
+        inheritedEventCount = rec.inheritedEventCount
+      }
+      continue
+    }
+    if (typeof rec.type === 'string') {
+      events.push(rec as unknown as SessionEventLike)
+    }
+  }
+
+  return { inheritedEventCount, events }
+}
+
+/**
+ * 构造供 `coldSnapshot` 安全重放的连续 `seq` 最小事件前缀，并按需附加兜底 `session/title`。
+ * 仅在完整原始事件因缺序或损坏无标题导致常规路径不可写回时使用。
+ */
+export function buildProjectionSafeEvents(
+  header: SessionHeaderLike,
+  events: readonly SessionEventLike[],
+  appendFallbackTitle: boolean,
+): readonly SessionEventLike[] {
+  const safe: Array<{ readonly type: string; readonly seq: number; readonly time: number; readonly data?: unknown }> = []
+  const push = (type: string, time: number, data?: unknown): void => {
+    safe.push({
+      type,
+      seq: safe.length,
+      time,
+      ...(data === undefined ? {} : { data }),
+    })
+  }
+
+  let hasTitle = false
+  let hasTurn = false
+  let lastPromptTime = header.createdAt
+
+  for (const event of events) {
+    const rawTime = (event as { readonly time?: unknown }).time
+    const time = typeof rawTime === 'number' && Number.isSafeInteger(rawTime) ? rawTime : header.createdAt
+
+    if (event.type === 'user/message' || event.type === 'agent/inbox/spliced' || event.type === 'assistant/message') {
+      lastPromptTime = time
+      push(event.type, time, event.data)
+    } else if (event.type === 'turn/start' || event.type === 'turn/end') {
+      hasTurn = true
+      lastPromptTime = time
+      push(event.type, time, event.data)
+    } else if (event.type === 'session/title') {
+      const data = event.data as { readonly title?: unknown } | undefined
+      if (typeof data?.title === 'string' && data.title.trim().length > 0) {
+        hasTitle = true
+        push('session/title', time, event.data)
+      }
+    }
+  }
+
+  if (!hasTurn && appendFallbackTitle) {
+    push('turn/start', lastPromptTime)
+    push('turn/end', lastPromptTime)
+  }
+  if (appendFallbackTitle && !hasTitle) {
+    push('session/title', lastPromptTime, {
+      title: deriveFallbackSessionTitle(header, events),
+      source: { kind: 'fallback' },
+    })
+  }
+
+  return safe
+}

@@ -2934,6 +2934,14 @@
       "oracleType": "canonical",
       "status": "closed",
       "redRecipe": "去掉 useStatusFeed retrying / signal.aborted 守卫与 status-receipt-retry 按钮后，点击重试无状态反馈且过期扫描覆写新状态"
+    },
+    {
+      "id": "BUG-514",
+      "mechanism": "Host 半插件启动冷对账（coldSnapshot + corrupt-v4 原日志多帧 zstd 回退 + 非空无标题补写）与活会话 turn/end 兜底命名，消除任何「未命名 / Untitled」行",
+      "guard": "tests/pack/contract/host-session-titles.spec.mjs",
+      "oracleType": "structured",
+      "status": "closed",
+      "redRecipe": "移除 src/index.ts 冷对账与 sessionTitle turn/end 兜底 → ①/②/③ 全红；去掉 readRawSessionFallback 多帧 zstd 回退 → ③ 红"
     }
   ]
 }

@@ -6,6 +6,7 @@
 
 | Bug | 标题 | 修复 commit | 日期 |
 |---|---|---|---|
+| [BUG-514](BUG-514-cold-cache-miss-and-empty-sessions-render-untitled.md) | 禁止侧栏「未命名」：下游 Host 冷对账（含多帧 zstd 原日志回退）+ 非空无标题补写 + 活会话 `turn/end` 兜底 | （session-title-fallback + host-session-titles 三例 + 3083 218条零未命名） | 2026-12-03 |
 | [BUG-513](BUG-513-status-retry-silent-and-stale-receipt-read.md) | 「研究状态」页签重试按钮在途禁用与双语结果反馈 + 过期中止扫描屏蔽 | （status-state + status-feed-behavior 竞态与反馈用例） | 2026-12-03 |
 | [BUG-512](BUG-512-delivery-step-never-done-and-receipt-template.md) | 交付后流程轨道终步推进 `done` + `delivered.json` 模板与定位指针校验 | （run-fold + final-target + run-dashboard + client-load.entry） | 2026-12-03 |
 | [BUG-508](BUG-508-silent-zone-broadcast-recurrence-after-fix.md) | 静默区播报复发 → 可执行下一步（派发后写 journal）+ D65 narration/interactive 分型（均 exit 1） | （template-contract + silent-zone-core 22 例 + 3 场真跑复测） | 2026-12-01 |

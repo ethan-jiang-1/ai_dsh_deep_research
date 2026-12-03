@@ -1873,6 +1873,16 @@
       "sunset": "随被测模块删除"
     },
     {
+      "path": "tests/pack/contract/host-session-titles.spec.mjs",
+      "domain": "pack",
+      "lane": "spec",
+      "class": "unit-pure",
+      "cost": "fast-inproc",
+      "uniqueClaim": "host-session-titles.spec.mjs — BUG-514 Host 半插件无「未命名」和解契约（冷缓存自愈 + 非空无标题补写 + turn/end 活会话兜底）。",
+      "oracleType": "structured",
+      "sunset": "随被测模块删除"
+    },
+    {
       "path": "tests/pack/contract/lenses.spec.mjs",
       "domain": "pack",
       "lane": "spec",
@@ -1970,6 +1980,16 @@
       "cost": "fast-inproc",
       "uniqueClaim": "角色消费者矩阵（W2-3）——新增/改名 role 时，四个消费者面必须同时接线：",
       "oracleType": "canonical",
+      "sunset": "随被测模块删除"
+    },
+    {
+      "path": "tests/pack/contract/session-title-fallback.spec.mjs",
+      "domain": "pack",
+      "lane": "spec",
+      "class": "unit-pure",
+      "cost": "fast-inproc",
+      "uniqueClaim": "session-title-fallback.spec.mjs — BUG-514 下游无「未命名」纯折算守卫（title 派生 + 冷态回执判定）。",
+      "oracleType": "structured",
       "sunset": "随被测模块删除"
     },
     {
