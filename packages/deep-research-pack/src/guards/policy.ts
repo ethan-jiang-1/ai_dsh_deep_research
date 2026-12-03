@@ -13,6 +13,7 @@ import { hasBodyText, isEvidenceCardName } from '../lib/run/artifact-content.ts'
 import { decodeClaims } from '../lib/run/claims-verdicts.ts'
 import { parseEvidenceMeta } from '../lib/run/evidence-matrix.ts'
 import { bundleDirOf, finalPathOf, finalVersionOf, readableVersionOf } from '../lib/run/final-target.ts'
+import { parseBriefDocument } from '../lib/run/brief-schema.ts'
 import {
   decisionsLines,
   isHitl2Mention,
@@ -30,6 +31,7 @@ const EVIDENCE_RE = /(?:^|\/)evidence\/([^/]+\.md)$/i
 const LEADS_RE = /(?:^|\/)leads\.md$/i
 const FINDINGS_RE = /(?:^|\/)findings\.md$/i
 const CLAIMS_RE = /(?:^|\/)review\/claims\.json$/i
+const BRIEF_RE = /(?:^|\/)final\/brief(?:-v[1-9]\d{0,5})?\.json$/i
 const TEMPLATE_DIR_RE = /(?:^|\/)content\/templates\//i
 const REPO_SCAFFOLD_REL_RE = /^(?:docs|notes|tests|packages)\//i
 const DRT_BUNDLE_RE = /(?:^|\/)drt_[\w.-]+\//i
@@ -439,6 +441,14 @@ export function inspectWrittenArtifact(pathStr: string, content: string, cwd?: s
     const noEvidence = decoded.value.claims.filter((c) => c.evidence.length === 0).map((c) => c.id)
     if (noEvidence.length > 0) {
       return `[guard:claims-schema] review/claims.json 中 ${noEvidence.join(', ')} 缺 evidence/*.md 引用路径；请补齐后再派发 Critic。`
+    }
+    return null
+  }
+
+  if (BRIEF_RE.test(norm)) {
+    const parsed = parseBriefDocument(content.charCodeAt(0) === 0xfeff ? content.slice(1) : content)
+    if (!parsed.ok) {
+      return `[guard:brief-schema] 视觉简报 JSON 校验失败（${parsed.error}）；请按 reader-final skill 中的 brief.json Schema 修齐必填字段。`
     }
     return null
   }

@@ -136,6 +136,8 @@ test('BUG-436 readPolicyOf：全部 canonical 工件（含 protocol.json / topic
     'review/verdicts-r2.json',
     'claims.json',
     'verdicts.json',
+    'final/brief.json',
+    'final/brief-v1.json',
   ]) {
     assert.equal(readPolicyOf(name), 'eof', `${name} 必须走 eof 策略，不能截断成 40 行`)
     assert.ok(artifactPolicyOf(name) !== null, `${name} 必须登记在 artifactPolicyOf`)

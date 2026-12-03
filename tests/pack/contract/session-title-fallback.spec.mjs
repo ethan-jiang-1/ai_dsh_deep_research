@@ -7,6 +7,8 @@ import assert from 'node:assert/strict'
 import {
   buildColdSessionSummary,
   deriveFallbackSessionTitle,
+  isPlaceholderCoachTitle,
+  isResearchRunActiveInEvents,
   shouldRenameColdUntitled,
 } from '../../../packages/deep-research-pack/src/session-title-fallback.ts'
 
@@ -47,6 +49,21 @@ test('BUG-514 deriveFallbackSessionTitle：按 user → inbox → assistant → 
 
   // 无 cwd 与未知 preset 也有确定性非空标题
   assert.equal(deriveFallbackSessionTitle({ id: 's-2', createdAt: 1 }, []), '研究会话')
+
+  // goal/change 课题名优先于口语化首句，且忽略 <goal_round> 等系统注入
+  assert.equal(
+    deriveFallbackSessionTitle(header, [
+      { type: 'user/message', seq: 1, data: { content: [{ type: 'text', text: '<goal_round>continue</goal_round>' }] } },
+      { type: 'user/message', seq: 2, data: { content: [{ type: 'text', text: '录进去那你就帮我看一看工业自动化行业' }] } },
+      { type: 'goal/change', seq: 3, data: { goal: { objective: '完成「2026年工业自动化竞争格局」标准深度研究报告' } } },
+    ]),
+    '2026年工业自动化竞争格局',
+  )
+  assert.equal(isPlaceholderCoachTitle('方法编辑'), true)
+  assert.equal(isPlaceholderCoachTitle('Method Editor'), true)
+  assert.equal(isPlaceholderCoachTitle('真实研究标题'), false)
+  assert.equal(isResearchRunActiveInEvents({ id: 'method-coach-1', createdAt: 1, agentPreset: 'method-editor' }, [{ type: 'agent-preset/selected', data: { agentPreset: 'lead' } }]), true)
+  assert.equal(isResearchRunActiveInEvents({ id: 'method-coach-1', createdAt: 1, agentPreset: 'method-editor' }, [{ type: 'user/message', data: { content: [{ type: 'text', text: '访谈开始' }] } }]), false)
 })
 
 test('BUG-514 shouldRenameColdUntitled：只认 top-level 非 blank 且无 title 会话，不碰 blank 空壳与 subagent', () => {
@@ -56,6 +73,22 @@ test('BUG-514 shouldRenameColdUntitled：只认 top-level 非 blank 且无 title
   assert.equal(shouldRenameColdUntitled(topHeader, { asOfSeq: 3, values: { sessionListMetadata: { blank: true, lastPromptAt: null } } }), false)
   assert.equal(shouldRenameColdUntitled({ ...topHeader, parentSession: 'p-1' }, { asOfSeq: 5, values: { sessionListMetadata: { blank: false } } }), false)
   assert.equal(shouldRenameColdUntitled({ ...topHeader, origin: 'subagent' }, { asOfSeq: 5, values: { sessionListMetadata: { blank: false } } }), false)
+
+  // 占位标题「方法编辑」一旦绑定 researchRun 或切为 lead，必须重命名；纯 method-editor 会话保持不动
+  assert.equal(
+    shouldRenameColdUntitled(
+      { id: 'method-coach-1', createdAt: 100, cwd: '/repo/research-workspace', agentPreset: 'method-editor' },
+      { asOfSeq: 12, values: { title: '方法编辑', researchRun: { slug: 'industrial-automation' }, sessionListMetadata: { blank: false, lastPromptAt: 200 } } },
+    ),
+    true,
+  )
+  assert.equal(
+    shouldRenameColdUntitled(
+      { id: 'method-coach-1', createdAt: 100, cwd: '/repo/research-workspace', agentPreset: 'method-editor' },
+      { asOfSeq: 12, values: { title: '方法编辑', agentPreset: 'method-editor', sessionListMetadata: { blank: false, lastPromptAt: 200 } } },
+    ),
+    false,
+  )
 
   const summary = buildColdSessionSummary(
     topHeader,

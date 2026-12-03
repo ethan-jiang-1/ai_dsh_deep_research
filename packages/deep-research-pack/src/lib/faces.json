@@ -6,7 +6,9 @@
   "shared": [
     "artifact-content.ts",
     "artifact-read.ts",
+    "brief-schema.ts",
     "claims-verdicts.ts",
+    "deck-html.ts",
     "error-detail.ts",
     "evidence-matrix.ts",
     "final-target.ts",

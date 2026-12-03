@@ -11,12 +11,76 @@ import {
   Tooltip,
 } from '@deepseek-ai/dsh-client-ui-primitives'
 import type { TranslateNS } from '@deepseek-ai/dsh-client-ui-slots'
+import type { ReviewVerdict } from '../../lib/review/review-readiness.ts'
+import type { FinalNotice } from '../../lib/run/final-target.ts'
 import css from '../ResearchFinalTab.module.css'
+
+export type FinalToolbarView = 'brief' | 'reader' | 'audit' | 'draft' | 'claims'
+
+const NOTICE_KEY = {
+  readerEmpty: 'finalReaderEmptyFallback',
+  readerUnreadable: 'finalReaderReadFailedFallback',
+  auditEmpty: 'finalBodyEmptyFallback',
+  auditUnreadable: 'finalBodyReadFailedFallback',
+  auditMissing: 'finalBodyMissingFallback',
+} as const
+
+const REVIEW_STATE_KEY: Record<ReviewVerdict, 'reviewFailed' | 'reviewConflict' | 'reviewUnconfirmed' | null> = {
+  fail: 'reviewFailed', conflict: 'reviewConflict', unconfirmed: 'reviewUnconfirmed', pass: null, absent: null,
+}
+
+const REVIEW_NOTICE_KEY: Record<ReviewVerdict, 'finalReviewConflict' | 'finalReviewUnconfirmed' | null> = {
+  conflict: 'finalReviewConflict', unconfirmed: 'finalReviewUnconfirmed', pass: null, fail: null, absent: null,
+}
+
+export function finalToolbarMetaOf(input: {
+  readonly t: TranslateNS<'deepResearchPack'>
+  readonly showingBrief: boolean
+  readonly showingReader: boolean
+  readonly showingDraft: boolean
+  readonly hasReader: boolean
+  readonly fallback: boolean
+  readonly versions: number
+  readonly hasDraft: boolean
+  readonly view: FinalToolbarView
+  readonly shownVersion: number | null
+  readonly reviewVerdict: ReviewVerdict
+  readonly decisionNotice: FinalNotice
+}): {
+  readonly stateText: string
+  readonly stateWarn: boolean
+  readonly draftToggleLabel: string | null
+  readonly noticeKey: (typeof NOTICE_KEY)[Exclude<FinalNotice, null>] | null
+  readonly reviewNoticeKey: 'finalReviewConflict' | 'finalReviewUnconfirmed' | null
+} {
+  const { t, showingBrief, showingReader, showingDraft, hasReader, fallback, versions, hasDraft, view, shownVersion, reviewVerdict, decisionNotice } = input
+  const reviewStateKey = REVIEW_STATE_KEY[reviewVerdict]
+  const reviewStateCopy = reviewStateKey === null ? null : t(reviewStateKey)
+  const stateText = reviewStateCopy ?? (showingBrief
+    ? shownVersion !== null ? t('finalBriefEditionVersion', { version: String(shownVersion) }) : t('finalBriefEdition')
+    : showingReader
+      ? shownVersion !== null ? t('readerEditionVersion', { version: String(shownVersion) }) : `${t('readerEdition')}${t('notFinalized')}`
+      : shownVersion !== null && shownVersion >= 1
+        ? (showingDraft ? t('workingDraft') : t('auditEdition', { version: String(shownVersion) }))
+        : t('currentVersion'))
+  const draftToggleLabel = !hasReader && fallback && versions >= 1 && hasDraft
+    ? (view === 'draft' ? t('viewVersion', { version: String(shownVersion ?? versions) }) : t('viewCurrentDraft'))
+    : null
+  return {
+    stateText,
+    stateWarn: reviewStateCopy !== null,
+    draftToggleLabel,
+    noticeKey: showingBrief || decisionNotice === null ? null : NOTICE_KEY[decisionNotice],
+    reviewNoticeKey: REVIEW_NOTICE_KEY[reviewVerdict],
+  }
+}
 
 export interface FinalToolbarProps {
   readonly displayedPath: string
-  readonly view: 'reader' | 'audit' | 'draft' | 'claims'
+  readonly view: FinalToolbarView
+  readonly showingBrief?: boolean
   readonly showingReader: boolean
+  readonly hasBrief?: boolean
   readonly hasReader: boolean
   readonly hasAudit: boolean
   readonly claimsCount: number
@@ -25,39 +89,43 @@ export interface FinalToolbarProps {
   readonly draftToggleLabel: string | null
   readonly isFullscreen: boolean
   readonly showTocToggle?: boolean
-  readonly onChangeView: (next: 'reader' | 'audit' | 'draft' | 'claims') => void
+  readonly onChangeView: (next: FinalToolbarView) => void
   readonly onToggleDraft: () => void
   readonly onToggleToc: () => void
   readonly onOpenSplitStatus: () => void
   readonly onOpenProcess: () => void
+  readonly onExportHtml?: () => void
   readonly onToggleFullscreen?: () => void
   readonly t: TranslateNS<'deepResearchPack'>
 }
 
 export function FinalToolbar(props: FinalToolbarProps): ReactNode {
   const {
-    displayedPath, view, showingReader, hasReader, hasAudit, claimsCount,
+    displayedPath, view, showingBrief = false, showingReader, hasBrief = false, hasReader, hasAudit, claimsCount,
     stateText, stateWarn, draftToggleLabel, isFullscreen, showTocToggle,
-    onChangeView, onToggleDraft, onToggleToc, onOpenSplitStatus, onOpenProcess, onToggleFullscreen, t,
+    onChangeView, onToggleDraft, onToggleToc, onOpenSplitStatus, onOpenProcess, onExportHtml, onToggleFullscreen, t,
   } = props
   const controlId = useId()
-  const tocToggleVisible = showTocToggle ?? (!isFullscreen && view !== 'claims')
-  const segmentedValue: 'reader' | 'audit' | 'claims' | 'draft' = view === 'claims'
+  const tocToggleVisible = showTocToggle ?? (!isFullscreen && view !== 'claims' && !showingBrief)
+  const segmentedValue: FinalToolbarView = view === 'claims'
     ? 'claims'
     : view === 'draft'
       ? 'draft'
-      : showingReader
-        ? 'reader'
-        : 'audit'
+      : showingBrief
+        ? 'brief'
+        : showingReader
+          ? 'reader'
+          : 'audit'
   return (
     <div className={css.toolbar} title={displayedPath} data-testid="final-toolbar">
       <div className={css.segmentedWrap}>
-        <SegmentedControl<'reader' | 'audit' | 'claims' | 'draft'>
+        <SegmentedControl<FinalToolbarView>
           id={`research-final-view-${controlId}`}
           label={t('tabFinal')}
           className={css.segmentedControl ?? ''}
           value={segmentedValue}
           options={[
+            ...(hasBrief ? [{ value: 'brief' as const, label: t('finalTabBrief') }] : []),
             { value: 'reader', label: t('finalTabReader'), disabled: !hasReader },
             { value: 'audit', label: t('finalTabAudit'), disabled: !hasAudit },
             { value: 'claims', label: t('finalTabClaims', { count: String(claimsCount) }) },
@@ -103,6 +171,16 @@ export function FinalToolbar(props: FinalToolbarProps): ReactNode {
           <span className={css.splitReviewLabel}>{t('finalSplitReview')}</span>
         </Button>
       </Tooltip>
+      {hasBrief && onExportHtml !== undefined && (
+        <Button
+          variant="outline"
+          size="sm"
+          data-testid="final-export-html"
+          onClick={onExportHtml}
+        >
+          {t('finalExportHtml')}
+        </Button>
+      )}
       {onToggleFullscreen !== undefined && (
         <Tooltip label={isFullscreen ? t('finalExitFullscreen') : t('finalEnterFullscreen')} side="bottom">
           <Button

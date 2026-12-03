@@ -8,7 +8,7 @@ import { HITL_CONTRACT_DATE, PRE_CONTRACT_NOTE, decisionsLines, isPreContract, r
 import { epochDateOf, toDateStr } from '../gates/schema-scan-core.mjs'
 import { slugInArgs } from '../../../packages/deep-research-pack/src/lib/run/bundle-bind.ts'
 import { askKindOf } from '../../../packages/deep-research-pack/src/lib/events/hitl-fold.ts'
-import { bareBundleSlugOf, bundleDirOf, finalPathOf, finalVersionOf, readableVersionOf } from '../../../packages/deep-research-pack/src/lib/run/final-target.ts'
+import { bareBundleSlugOf, briefVersionOf, bundleDirOf, finalPathOf, finalVersionOf, readableVersionOf } from '../../../packages/deep-research-pack/src/lib/run/final-target.ts'
 import { isHitl2Mention } from '../../../packages/deep-research-pack/src/lib/review/review-readiness.ts'
 import { argsObjectOf } from '../../../packages/deep-research-pack/src/lib/events/journal-wire.ts'
 
@@ -222,7 +222,7 @@ export function scanWitnessLogs(sessionsRoot, slug, { readLog = emptyOnUnreadabl
             // bundleDirOf 带尾 `/`；bareBundleSlugOf 只认 `drt_x` / `x` 形态。
             if (bundleDir === null || bareBundleSlugOf(bundleDir.replace(/\/+$/, '')) !== bare) continue
             const fileName = canonical.slice(canonical.lastIndexOf('/') + 1)
-            const version = finalVersionOf(fileName) ?? readableVersionOf(fileName)
+            const version = finalVersionOf(fileName) ?? readableVersionOf(fileName) ?? briefVersionOf(fileName)
             if (contract !== null && date !== null && date < contract) { out.stalePresented++; continue }
             out.presented.push({
               path,

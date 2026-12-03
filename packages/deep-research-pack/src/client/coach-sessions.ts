@@ -15,7 +15,15 @@ export interface CoachSessionService {
     ready: Promise<unknown>
     binding: { session: { getSnapshot(): { openState: string } } }
   }
-  list: { getSnapshot(): { byId: Record<string, { cwd?: string; title?: string } | undefined> } }
+  list: {
+    getSnapshot(): {
+      byId: Record<string, {
+        cwd?: string
+        title?: string
+        projectionValues?: { agentPreset?: unknown; researchRun?: { slug?: unknown } | null }
+      } | undefined>
+    }
+  }
 }
 
 /** 工作区服务最小面（找当前会话所属 workspace）。 */
@@ -56,10 +64,20 @@ export function coachTitleMigrationOf(existingTitle: string | undefined, current
   return KNOWN_METHOD_EDITOR_TITLES.includes(title) ? currentTitle : null
 }
 
+function isMigratedToResearchSession(row: {
+  projectionValues?: { agentPreset?: unknown; researchRun?: { slug?: unknown } | null }
+} | undefined): boolean {
+  const pv = row?.projectionValues
+  if (!pv) return false
+  if (pv.agentPreset === 'lead') return true
+  const slug = pv.researchRun?.slug
+  return typeof slug === 'string' && slug.length > 0
+}
+
 /**
  * 把**全部**已知方法编辑会话的自动标题迁到当前 locale（BUG-069 的复现步骤 4：会话开着切
  * locale，标题也随当前界面变）。只认 `method-coach-*` id + 已知默认标题——用户改过的标题、
- * 其它会话一律不动；单条 rename 失败不阻塞其余（fail-soft）。
+ * 已转为研究会话的条目、其它会话一律不动；单条 rename 失败不阻塞其余（fail-soft）。
  * @param sessions - 会话服务（读 list 快照里的持久化标题）。
  * @param remote - rename 通道。
  * @param t - 当前 locale 翻译器（调用时读取 active locale）。
@@ -72,6 +90,7 @@ export async function migrateCoachTitles(
   const current = t('methodEditorTitle')
   for (const [id, row] of Object.entries(sessions.list.getSnapshot().byId)) {
     if (!id.startsWith(COACH_SESSION_PREFIX)) continue
+    if (isMigratedToResearchSession(row)) continue
     const next = coachTitleMigrationOf(row?.title, current)
     if (next === null) continue
     try { await remote.rename({ sessionId: id as SessionId, title: next }) } catch { /* @silent-catch: title migration is best-effort display polish */ }
@@ -83,7 +102,9 @@ const NEVER_ABORTED = new AbortController().signal
 export function createCoachSessions(ctx: { get(name: string): unknown }, remote: CoachRemote, t: PackTranslate = translateZh) {
   /** 打开已有会话时把自动标题迁到当前 locale；失败不阻塞访谈（标题只是展示）。 */
   const migrateCoachTitle = async (sessions: CoachSessionService, sessionId: SessionId): Promise<void> => {
-    const existing = sessions.list.getSnapshot().byId[sessionId]?.title
+    const row = sessions.list.getSnapshot().byId[sessionId]
+    if (isMigratedToResearchSession(row)) return
+    const existing = row?.title
     const next = coachTitleMigrationOf(existing, t('methodEditorTitle'))
     if (next === null) return
     try { await remote.rename({ sessionId, title: next }) } catch { /* @silent-catch: title migration is best-effort display polish */ }

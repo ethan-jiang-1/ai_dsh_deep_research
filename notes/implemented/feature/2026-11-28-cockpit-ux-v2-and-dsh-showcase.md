@@ -34,7 +34,7 @@ Status: implemented
 
 ## Alternatives considered
 
-- **修改 `vendor/dsh/` 或针对宿主壳 DOM 写 CSS 隐藏/点击 hack**：破坏只读基线与上游升级可继承性，明确否决；10 项平台边界（U1–U10）一律采用可逆降级并沉淀至上游反馈账本。
+- **修改 `vendor/dsh/` 或针对宿主壳 DOM 写 CSS 隐藏/点击 hack**：破坏只读基线与上游升级可继承性，明确否决；10 项平台边界（U1–U10）一律采用可逆降级并沉淀至上游反馈账本。（特例：2026-12-03 因 `EmptyHero` 未暴露 `conversation.hero.brand.name` / `headline` 槽，针对其相邻原生 `.titleGroup` 新增带契约锚点 `[data-slot="conversation.hero.brand.mark"]` 与明确上游开槽拆除条件的有界特例，详见 [Hero 标题替换 Note](./2026-12-03-hero-headline-harness-branding.md)。）
 - **保留 `conversation.view` 第二方法库入口与 `:has(...)` 隐藏补丁**：作为标杆示范工程不可保留反范式 hack，统一收敛至全局 Hub + `shell.overlay` Portal。
 - **在左栏行首按行订阅 `remote.session.follow`**：会造成 N+1 WebSocket 订阅风暴，改为 Host `sessionProjections` 单源增量推送。
 - **维持回访工作区隐藏 `StartCard`（旧 D38 判据）**：导致回访用户面对空白首屏缺失起题灵感与最近研究续接入口，改为仅在当前会话已有用户消息时收起。

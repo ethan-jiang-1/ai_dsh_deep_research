@@ -8,10 +8,11 @@ description: 把 canonical final.md 派生成 1–3 页读者版（六节结构�
 **何时加载**：critic 的 `review.md` 终局块 `readiness: PASS` 后、HITL2 之前。PASS 前不写——
 canonical 还会改。quick_factual 可跳过；非 quick_factual 的新 run 交付必须有交付件。
 
-**两个产物（canonical 不动）**：
+**三个派生时机（canonical 不动）**：
 
-- 工作件 `final/readable.md`——HITL2 前写，用户先在「终稿」页签读它；
-- 交付件 `final/readable-vN.md`——用户定稿后，与 `final/vN.md` 同版复制。
+- 工作件 `final/readable.md`——HITL2 前写，用户先在「终稿 → 读者版」读它；
+- 视觉简报 `final/brief.json`（非 `quick_factual` 推荐同写）——HITL2 前按下方 Schema 写，驾驶舱自动切到「简报」与 16:9 演示/HTML 导出视图，把反常识判断、KPI 锚点、口径陷阱矩阵与决策翻转开关直接立起来；
+- 交付件 `final/readable-vN.md`（及若写了 `final/brief.json` 则同版复制为 `final/brief-vN.json`）——用户定稿后，与 `final/vN.md` 同版复制。
 
 ## 输入（只读这些）
 
@@ -55,15 +56,64 @@ canonical 还会改。quick_factual 可跳过；非 quick_factual 的新 run 交
 - [ ] 没有把「未取得」写成「没有」；没有把「结构性差异」写成「落后」；canonical 的空视角没有被删。
 - [ ] **已闭合的 CRITICAL/MAJOR 边界收口对账**：通读 `review.md`（含历史轮）所有已闭合的 CRITICAL 与涉及口径收口的 MAJOR，确认 `## 结论` 逐字对齐 canonical 首屏限定语——凡被驳回且 canonical 已删去的全称断言或限定突破词（如「唯一」「全部」「从未」），绝不得在读者版死灰复燃；若本 run 存在已闭合的 CRITICAL 边界收口，须将 `final/readable.md` 的 `## 结论` 与 `final.md` 首屏逐句对照（必要时派轻量子代理复核）无越界后再发 HITL2。
 
+## 视觉简报 `final/brief.json`（复杂研究强烈建议）
+
+不新增任何事实/来源，只把 canonical 里已经 PASS 的判断结构化投影到驾驶舱「简报 / 16:9 演示 / 独立 HTML 导出」视图，字段契约严格对齐（写后自动机检）：
+
+```json
+{
+  "schemaVersion": 1,
+  "title": "主标题",
+  "subtitle": "一句话说明结论适用口径与边界",
+  "thesis": {
+    "headline": "反常识核心判断（一句话）",
+    "verdict": "2–3 句定性结论",
+    "stance": "split | positive | negative | mixed | inconclusive",
+    "confidenceNote": "置信度与主要残余不确定性"
+  },
+  "kpis": [
+    { "label": "锚点指标", "value": "真实数值", "delta": "对比幅度", "trend": "up|down|flat|warn", "context": "口径说明", "tier": "A|B|C|D", "evidenceRef": "evidence/e1.md" }
+  ],
+  "tensions": [
+    { "title": "迷思名称", "myth": "市场常识误判", "reality": "实证拆穿结果", "impact": "对决策的影响", "evidenceRef": "evidence/e1.md" }
+  ],
+  "comparisons": [
+    {
+      "title": "横向对齐表/比例条标题",
+      "subtitle": "时间与口径说明",
+      "kind": "bars | entities | stages",
+      "columns": ["实体", "口径列1", "口径列2"],
+      "rows": [
+        { "name": "实体名", "tag": "定位标签", "metricValue": "展示值", "barPct": 0, "barTone": "accent|positive|warning|danger|neutral", "cells": ["列1", "列2"], "trap": "口径陷阱提示", "tier": "A", "evidenceRef": "evidence/e1.md" }
+      ]
+    }
+  ],
+  "decisions": [
+    { "action": "条件化行动", "rationale": "依据", "priority": "high|medium|watch", "triggerToFlip": "什么信号推翻此建议", "evidenceRef": "evidence/e1.md" }
+  ],
+  "boundaries": {
+    "verifiedCount": 18,
+    "reviewRounds": 2,
+    "tierBreakdown": "A 10 · B 6 · C 2",
+    "blindspots": [{ "topic": "盲区", "status": "unavailable|incommensurable|single_source|untested", "reason": "短因", "detail": "诚实说明与补采路径" }],
+    "nextPriorities": ["下一版优先级 1"]
+  }
+}
+```
+
+> 约束：每个 `evidenceRef` 必须是 `evidence/<id>.md` 真实存在的文件；所有数字必须逐字对齐 canonical。
+
 ## 交付
 
 1. 用户定稿后：先把 `final.md` 忠实复制为 `final/vN.md`（既有步骤），再把
-   `final/readable.md` 复制为 `final/readable-vN.md`（同 N）。
-2. `present` 两份，**读者版第一、审计源第二**：
+   `final/readable.md` 复制为 `final/readable-vN.md`（同 N）；若已生成 `final/brief.json`，同步复制为 `final/brief-vN.json`（同 N）。
+2. `present` 交付件，**读者版第一、审计源第二**（如有简报可附第三项）：
    `[{ path: "final/readable-vN.md", description: "读者版（先读）" },
-   { path: "final/vN.md", description: "审计源（canonical）" }]`。
+   { path: "final/vN.md", description: "审计源（canonical）" },
+   { path: "final/brief-vN.json", description: "视觉简报与 16:9 演示（可选）" }]`。
 3. `final.md` 是工作稿，不是交付件；只 present 一份 = 交付不完整。
-4. 最后 `update_goal action=complete`（既有）。
+4. 终结回复里提及工作区文件路径时，一律用 inline code（`` `drt_<slug>/final/v1.md` ``）或 Markdown 链接，**严禁**裸 `<drt_slug/...>` 尖括号写法（Markdown 会把它当未知 HTML 标签吞掉导致用户看不见路径）。
+5. 最后 `update_goal action=complete`（既有）。
 
 ## 失败处理
 

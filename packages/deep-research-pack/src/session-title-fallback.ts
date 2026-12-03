@@ -25,6 +25,8 @@ export interface ProjectionSnapshotLike {
   readonly asOfSeq: number
   readonly values: Readonly<Record<string, unknown>> & {
     readonly title?: unknown
+    readonly agentPreset?: unknown
+    readonly researchRun?: { readonly slug?: unknown } | null
     readonly sessionListMetadata?: SessionListMetadataLike
   }
 }
@@ -48,6 +50,7 @@ export interface ColdSessionSummary {
 
 const DEFAULT_PRESET_LABEL = '研究会话'
 const MAX_FALLBACK_TITLE_CHARS = 40
+const PLACEHOLDER_COACH_TITLES = new Set(['方法编辑', 'method editor'])
 
 export interface DeriveFallbackTitleOptions {
   readonly presetLabels?: Readonly<Record<string, string>>
@@ -61,8 +64,45 @@ function normalizeText(raw: string): string {
   return raw.replace(/\s+/g, ' ').trim()
 }
 
+const SYSTEM_TEXT_PREFIX_RE = /^(?:<system-reminder>|<goal_|Team message from |Background subagent )/
+
 function isNonSystemText(text: string): boolean {
-  return text.length > 0 && !text.startsWith('<system-reminder>')
+  return text.length > 0 && !SYSTEM_TEXT_PREFIX_RE.test(text)
+}
+
+export function isPlaceholderCoachTitle(candidate: string | undefined): boolean {
+  if (!candidate) return false
+  return PLACEHOLDER_COACH_TITLES.has(normalizeText(candidate).toLowerCase())
+}
+
+function extractGoalObjectiveTitle(data: unknown): string | undefined {
+  if (!isRecord(data) || !isRecord(data.goal) || typeof data.goal.objective !== 'string') return undefined
+  const objective = normalizeText(data.goal.objective)
+  if (objective.length === 0) return undefined
+  const quoted = /「([^」]{4,})」/.exec(objective)
+  if (quoted?.[1] !== undefined) {
+    const inner = normalizeText(quoted[1])
+    if (inner.length > 0) return inner
+  }
+  return objective
+}
+
+export function isResearchRunActiveInEvents(
+  header: SessionHeaderLike,
+  events: readonly SessionEventLike[],
+): boolean {
+  if (header.agentPreset === 'lead') return true
+  for (const event of events) {
+    if (event.type === 'agent-preset/selected' && isRecord(event.data) && event.data.agentPreset === 'lead') {
+      return true
+    }
+    if (event.type === 'goal/change') return true
+    if (event.type === 'tool/call' && isRecord(event.data)) {
+      const name = event.data.name
+      if (name === 'spawn_teammate' || name === 'present') return true
+    }
+  }
+  return false
 }
 
 function extractTextFromContent(content: unknown): string | undefined {
@@ -137,29 +177,36 @@ function isUsableTitle(candidate: string | undefined): candidate is string {
 
 /**
  * 为冷会话或缺失标题的活会话派生确定性、可读且绝不为「未命名」的标题。
- * 优先级：`user/message` → `agent/inbox/spliced` → `assistant/message` → preset + 工作区目录名。
+ * 优先级：`goal/change` 课题名 → `user/message` → `agent/inbox/spliced` → `assistant/message` → preset + 工作区目录名。
  */
 export function deriveFallbackSessionTitle(
   header: SessionHeaderLike,
   events: readonly SessionEventLike[],
   options?: DeriveFallbackTitleOptions,
 ): string {
+  let firstUser: string | undefined
   let firstInbox: string | undefined
   let firstAssistant: string | undefined
+  let latestGoalTitle: string | undefined
 
   for (const event of events) {
-    if (event.type === 'user/message') {
+    if (event.type === 'goal/change') {
+      const goalTitle = extractGoalObjectiveTitle(event.data)
+      if (isUsableTitle(goalTitle) && !isPlaceholderCoachTitle(goalTitle)) latestGoalTitle = goalTitle
+    } else if (event.type === 'user/message' && firstUser === undefined) {
       const text = isRecord(event.data) ? extractTextFromContent(event.data.content) : undefined
-      if (isUsableTitle(text)) return truncateTitle(text)
+      if (isUsableTitle(text) && !isPlaceholderCoachTitle(text)) firstUser = text
     } else if (event.type === 'agent/inbox/spliced' && firstInbox === undefined) {
       const text = extractInboxText(event.data)
-      if (isUsableTitle(text)) firstInbox = text
+      if (isUsableTitle(text) && !isPlaceholderCoachTitle(text)) firstInbox = text
     } else if (event.type === 'assistant/message' && firstAssistant === undefined) {
       const text = extractAssistantText(event.data)
-      if (isUsableTitle(text)) firstAssistant = text
+      if (isUsableTitle(text) && !isPlaceholderCoachTitle(text)) firstAssistant = text
     }
   }
 
+  if (isUsableTitle(latestGoalTitle)) return truncateTitle(latestGoalTitle)
+  if (isUsableTitle(firstUser)) return truncateTitle(firstUser)
   if (isUsableTitle(firstInbox)) return truncateTitle(firstInbox)
   if (isUsableTitle(firstAssistant)) return truncateTitle(firstAssistant)
   return buildPresetTitle(header, options)
@@ -167,7 +214,8 @@ export function deriveFallbackSessionTitle(
 
 /**
  * 判定一个冷会话在缓存重建后是否需要补充持久化 `session/title`。
- * 仅处理顶层、有 `cwd`、非空（`blank === false`）且当前无可用 `title` 的会话；
+ * 仅处理顶层、有 `cwd`、非空（`blank === false`）且当前无可用 `title` 的会话
+ * （或占位「方法编辑」标题却已切为 Lead / 绑定研究 run 的会话）；
  * 零回合空壳（`blank === true`）与 subagent 会话绝不误触发 rename。
  */
 export function shouldRenameColdUntitled(
@@ -180,7 +228,14 @@ export function shouldRenameColdUntitled(
   if (!snapshot || snapshot.values.sessionListMetadata?.blank !== false) {
     return false
   }
-  return typeof snapshot.values.title !== 'string' || !isUsableTitle(snapshot.values.title)
+  const rawTitle = snapshot.values.title
+  if (typeof rawTitle !== 'string' || !isUsableTitle(rawTitle)) return true
+  if (isPlaceholderCoachTitle(rawTitle)) {
+    const slug = snapshot.values.researchRun?.slug
+    const isResearch = (typeof slug === 'string' && slug.length > 0) || snapshot.values.agentPreset === 'lead'
+    return isResearch
+  }
+  return false
 }
 
 /**

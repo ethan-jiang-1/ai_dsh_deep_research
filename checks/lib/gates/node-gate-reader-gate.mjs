@@ -13,6 +13,7 @@ import { contractEpochOf, runSchemaOf, runType } from './schema-scan-core.mjs'
 import { finalVersionsIn } from '../shared/final-version.mjs'
 import { READABLE_CONTRACT_DATE, PRE_CONTRACT_NOTE, isPreContract } from '../shared/node-gate-contracts.mjs'
 import { maskMarkdownLines } from '../../../packages/deep-research-pack/src/lib/shared/markdown-mask.ts'
+import { collectBriefEvidenceRefs, parseBriefDocument } from '../../../packages/deep-research-pack/src/lib/run/brief-schema.ts'
 
 /** 读者版六节（顺序即阅读顺序；机械判据只认这六个二级标题）。 */
 const READER_SECTIONS = ['结论', '为什么', '这对你意味着什么', '什么会改变这个结论', '目前不能判断', '依据与延伸']
@@ -186,6 +187,21 @@ export function readerGate(bundleDir, opts = {}) {
   }
   const canonicalText = readFileSync(join(bundleDir, 'final', `v${version}.md`), 'utf8')
   problems.push(...criticalRelapseIssues(bundleDir, text, canonicalText, rel))
+  const briefRel = `final/brief-v${version}.json`
+  const briefPath = join(bundleDir, 'final', `brief-v${version}.json`)
+  if (existsSync(briefPath)) {
+    const parsedBrief = parseBriefDocument(readFileSync(briefPath, 'utf8'))
+    if (!parsedBrief.ok) {
+      problems.push(`${briefRel} Schema 非法：${parsedBrief.error}`)
+    } else {
+      for (const ref of collectBriefEvidenceRefs(parsedBrief.value)) {
+        const cleanRef = ref.replace(/\\/g, '/').replace(/^\.\//, '').split('#')[0]
+        if (!existsSync(join(bundleDir, cleanRef))) {
+          problems.push(`${briefRel} 引用的证据文件不在盘：${ref}`)
+        }
+      }
+    }
+  }
   if (problems.length > 0) return { status: 'RED', detail: problems.join('；') }
   // 数字子集只 WARN：中文排版/区间写法会产生假红；语义归人工
   const canonicalNumbers = numericTokens(canonicalText)

@@ -4,6 +4,8 @@ import { zhCockpit } from './zh-cockpit.ts'
 
 const zhBase = {
   brandName: 'Orca 深度搜索',
+  heroBrandTitle: 'Orca 深度研究',
+  heroBrandBadge: '多智能体',
   tabStatus: '研究状态',
   tabStatusGuide: '研究 run 的步骤、等待与证据状态',
   tabStatusPending: '状态 · 待拍板',

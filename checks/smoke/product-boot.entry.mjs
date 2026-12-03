@@ -14,6 +14,7 @@ import { loadChromium, launchChromium } from '../lib/harness/playwright.mjs'
 import { reclaimPort, listenersOn } from '../lib/harness/port-reclaim.mjs'
 import { scrubbedEnv } from '../lib/shared/env.mjs'
 import { readSessionText } from '../lib/shared/session-log.mjs'
+import { assertBlankHeroBrand } from './client-load-seed.support.mjs'
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..')
 const PACK = join(ROOT, 'packages', 'deep-research-pack')
@@ -155,6 +156,7 @@ try {
 
   const browser = await launchChromium(await loadChromium(ROOT))
   let body = ''
+  let heroCheck = { ok: false, detail: 'not-checked' }
   let pageErrors = []
   try {
     const page = await browser.newPage({ locale: 'zh-CN' })
@@ -167,14 +169,15 @@ try {
     const heroOptionsVisible = await page.locator('[data-testid="deep-research-hero-options"]').isVisible().catch(() => false)
     const templateCount = await page.locator('[data-testid^="deep-research-start-template-"]').count().catch(() => 0)
     const redundantWsPrompt = await page.locator('[data-testid="deep-research-workspace-prompt"]').count().catch(() => 0)
+    heroCheck = await assertBlankHeroBrand(page, { title: 'Orca 深度研究', badge: '多智能体' })
     body = (await page.locator('body').innerText()).replace(/\n+/g, ' | ')
     check('首屏 Hero 右侧选配胶囊在场（conversation.hero.options）', heroOptionsVisible)
     check('首屏意图起步卡展示起题灵感卡且已绑定工作区无冗余路径框', templateCount >= 6 && redundantWsPrompt === 0, `templates=${templateCount} redundantWs=${redundantWsPrompt}`)
   } finally {
     await browser.close()
   }
-  check('首屏无 pageerror', pageErrors.length === 0, pageErrors.join('; '))
-  check('首屏有 Orca 品牌', body.includes('Orca'))
+  check('首屏无 pageerror', pageErrors.length === 0, pageErrors.slice(0, 2).join('; '))
+  check('首屏有 Orca 品牌（且隐藏原生探索未至之境/预览版）', heroCheck.ok, heroCheck.detail)
   check('首屏有 Lead preset（Deep Research Lead）', body.includes('Deep Research Lead'))
   check('首屏有工作区标题', body.includes('Deep Research — ws'))
   check('首屏有起步卡（意图副标题在场且无重复外框大标题）', body.includes('多角色协同检索') && !body.includes('一支多角色研究团队'))

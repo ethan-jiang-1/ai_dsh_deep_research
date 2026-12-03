@@ -179,3 +179,42 @@ export function seedFixtureSize(dir) {
   walk(resolve(dir))
   return { files, bytes }
 }
+
+/** 断言空白新会话 Hero 显示定制品牌标题与徽标，且原生「探索未至之境 / 预览版」已被隐藏。 */
+export async function assertBlankHeroBrand(page, { title, badge }) {
+  const heroBrand = page.locator('[data-testid="deep-research-hero-brand"]').first()
+  const visible = await heroBrand.isVisible({ timeout: 10_000 }).catch(() => false)
+  const titleText = visible ? ((await heroBrand.innerText().catch(() => '')) ?? '') : ''
+  const bodyText = await page.evaluate(() => document.body?.innerText ?? '')
+  const noNativeLeak = !/探索未至之境|Into the Unknown|预览版|Preview/.test(
+    bodyText.replace(/Preview Notice|预览版说明/g, ''),
+  )
+  return {
+    ok: visible && titleText.includes(title) && titleText.includes(badge) && noNativeLeak,
+    detail: titleText.replace(/\s+/g, ' ').trim() || 'heroBrand=absent',
+  }
+}
+
+/** 关闭首屏凭据引导弹窗（若在场）。 */
+export async function dismissCredentialOnboarding(page, timeoutMs = 10_000) {
+  const findDialog = async () => {
+    const dialogs = page.locator('[role="dialog"]')
+    const n = await dialogs.count().catch(() => 0)
+    for (let i = 0; i < n; i++) {
+      const d = dialogs.nth(i)
+      const t = (await d.textContent().catch(() => '')) ?? ''
+      if (/Get started|Add API Key|Sign in to your DeepSeek account|开始使用|开始设置|添加 API Key|登录 DeepSeek/.test(t)) return d
+    }
+    return null
+  }
+  let dialog = null
+  for (let w = 0; w < timeoutMs && dialog === null; w += 250) {
+    dialog = await findDialog()
+    if (dialog === null) await page.waitForTimeout(250)
+  }
+  if (dialog === null) return
+  const close = dialog.getByRole('button', { name: /^(Close|关闭)$/ }).first()
+  if (await close.isVisible().catch(() => false)) await close.click({ force: true, timeout: 5_000 }).catch(() => {})
+  if (await findDialog() !== null) await page.keyboard.press('Escape').catch(() => {})
+  for (let w = 0; w < 6_000 && (await findDialog()) !== null; w += 250) await page.waitForTimeout(250)
+}

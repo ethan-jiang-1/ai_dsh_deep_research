@@ -13,8 +13,9 @@ import type { InputActions } from '@deepseek-ai/dsh-client-ui-conversation/clien
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import { extractNextVersionPriorities, rerunTriageRowsOf } from '../lib/run/rerun-triage.ts'
 import {
-  FINAL_LEDGER_DIR, FINAL_NAME, FINAL_REVIEW_NAME, finalReadPlan, finalTargetOf, finalViewOf, sessionFileOf, watchTargetOf,
+  FINAL_LEDGER_DIR, FINAL_NAME, FINAL_REVIEW_NAME, briefTargetOf, finalReadPlan, finalTargetOf, finalViewOf, sessionFileOf, watchTargetOf,
 } from '../lib/run/final-target.ts'
+import { parseBriefDocument, type BriefDocument } from '../lib/run/brief-schema.ts'
 import { readArtifact, readStateOf, type ArtifactState } from '../lib/run/artifact-read.ts'
 import { openRun, type RunSource } from '../lib/run/run-context.ts'
 import { latestRunVersion } from '../lib/run/run-fold.ts'
@@ -23,11 +24,12 @@ import { joinClaimsVerdicts, readClaimsAndVerdicts, type ClaimsAuditSummary } fr
 import { evidenceAddressOf, isEvidenceAddress, normalizeEvidenceRelPath } from '../lib/run/evidence-card.ts'
 import type { EvidencePreviewEntry } from '../lib/run/evidence-preview.ts'
 import { linkifyEvidenceCitations } from '../lib/run/citation-linkify.ts'
+import { BriefView, downloadBriefDeckHtml } from './research-final/BriefView.tsx'
 import { CitationHoverLayer } from './research-final/CitationHoverLayer.tsx'
 import { ClaimsAuditView } from './research-final/ClaimsAuditView.tsx'
 import { FinalFollowupFooter } from './research-final/FinalFollowupFooter.tsx'
 import { FinalToc } from './research-final/FinalToc.tsx'
-import { FinalToolbar } from './research-final/FinalToolbar.tsx'
+import { FinalToolbar, finalToolbarMetaOf, type FinalToolbarView } from './research-final/FinalToolbar.tsx'
 import { StudioInspectorPane, type StudioInspectorTab } from './research-final/StudioInspectorPane.tsx'
 import { useEvidencePreview } from './research-final/useEvidencePreview.ts'
 import { useContainerWidth } from './useContainerWidth.ts'
@@ -42,37 +44,12 @@ export interface ResearchFinalTabInjected {
 export type ResearchFinalTabProps = PropsRuntime<'sidebar.right.pane.tab'> & PropsLocale<'deepResearchPack'> & ResearchFinalTabInjected
 
 const REFRESH_MS = 30_000
-type FinalView = 'reader' | 'audit' | 'draft' | 'claims'
+type FinalView = FinalToolbarView
 
-const NOTICE_KEY = {
-  readerEmpty: 'finalReaderEmptyFallback',
-  readerUnreadable: 'finalReaderReadFailedFallback',
-  auditEmpty: 'finalBodyEmptyFallback',
-  auditUnreadable: 'finalBodyReadFailedFallback',
-  auditMissing: 'finalBodyMissingFallback',
-} as const
-
-const REVIEW_STATE_KEY: Record<ReviewVerdict, 'reviewFailed' | 'reviewConflict' | 'reviewUnconfirmed' | null> = {
-  fail: 'reviewFailed', conflict: 'reviewConflict', unconfirmed: 'reviewUnconfirmed', pass: null, absent: null,
-}
-
-const REVIEW_NOTICE_KEY: Record<ReviewVerdict, 'finalReviewConflict' | 'finalReviewUnconfirmed' | null> = {
-  conflict: 'finalReviewConflict', unconfirmed: 'finalReviewUnconfirmed', pass: null, fail: null, absent: null,
-}
-
-function markdownLabels(t: ResearchFinalTabProps['t']): {
-  readonly code: { readonly copyLabel: string; readonly copiedLabel: string; readonly toolbarLabels: { readonly codeLabel: string; readonly wrapLabel: string; readonly unwrapLabel: string } }
-  readonly footnotes: string
-} {
-  return {
-    code: {
-      copyLabel: t('copy'),
-      copiedLabel: t('copied'),
-      toolbarLabels: { codeLabel: t('codeLabel'), wrapLabel: t('wrapLabel'), unwrapLabel: t('unwrapLabel') },
-    },
-    footnotes: t('footnotes'),
-  }
-}
+const markdownLabels = (t: ResearchFinalTabProps['t']) => ({
+  code: { copyLabel: t('copy'), copiedLabel: t('copied'), toolbarLabels: { codeLabel: t('codeLabel'), wrapLabel: t('wrapLabel'), unwrapLabel: t('unwrapLabel') } },
+  footnotes: t('footnotes'),
+})
 
 export function ResearchFinalTab(props: ResearchFinalTabProps): ReactNode {
   const tab = props.useTabInfo()
@@ -88,6 +65,7 @@ export function ResearchFinalTab(props: ResearchFinalTabProps): ReactNode {
   const visibleRef = useRef(false)
   visibleRef.current = tab.tab.visible
   const viewRef = useRef<FinalView>('reader')
+  const userSelectedViewRef = useRef(false)
   const versionRef = useRef<string | null>(null)
   const aliveRef = useRef(true)
   const loadEpochRef = useRef(0)
@@ -101,15 +79,18 @@ export function ResearchFinalTab(props: ResearchFinalTabProps): ReactNode {
   const [bodyEl, setBodyEl] = useState<HTMLDivElement | null>(null)
   const [text, setText] = useState<string | null>(null)
   const [readerText, setReaderText] = useState<string | null>(null)
+  const [briefDoc, setBriefDoc] = useState<BriefDocument | null>(null)
   const [draftText, setDraftText] = useState<string | null>(null)
   const [failure, setFailure] = useState<'finalUnreadable' | 'finalReadFailed' | 'finalEmpty' | 'finalDirUnreadable' | null>(null)
   const [bodyState, setBodyState] = useState<ArtifactState>('absent')
   const [readerState, setReaderState] = useState<ArtifactState>('absent')
+  const [briefState, setBriefState] = useState<ArtifactState>('absent')
   const [loading, setLoading] = useState(true)
   const [versions, setVersions] = useState(0)
   const [shownVersion, setShownVersion] = useState<number | null>(null)
   const [fallback, setFallback] = useState(false)
   const [readerName, setReaderName] = useState<string | null>(null)
+  const [briefName, setBriefName] = useState<string | null>(null)
   const [reviewVerdict, setReviewVerdict] = useState<ReviewVerdict>('absent')
   const [reviewDetail, setReviewDetail] = useState<string | null>(null)
   const [claimsSummary, setClaimsSummary] = useState<ClaimsAuditSummary | null>(null)
@@ -122,15 +103,12 @@ export function ResearchFinalTab(props: ResearchFinalTabProps): ReactNode {
   const [inspectedRel, setInspectedRel] = useState<string | null>(null)
   const [inspectedEntry, setInspectedEntry] = useState<EvidencePreviewEntry | null>(null)
   const targetRef = useRef<{ dir: string; name: string } | null>(null)
-  const targetNamesRef = useRef<{ audit: string; readerName: string | null }>({ audit: '', readerName: null })
+  const targetNamesRef = useRef<{ audit: string; readerName: string | null; briefName: string | null }>({ audit: '', readerName: null, briefName: null })
   const bodyRef = useRef<HTMLDivElement | null>(null)
-  const assignBodyEl = useCallback((el: HTMLDivElement | null): void => {
-    bodyRef.current = el
-    setBodyEl(el)
-  }, [])
+  const assignBodyEl = useCallback((el: HTMLDivElement | null): void => { bodyRef.current = el; setBodyEl(el) }, [])
 
   const failLoad = useCallback((key: 'finalUnreadable' | 'finalReadFailed' | 'finalEmpty' | 'finalDirUnreadable'): void => {
-    setText(null); setReaderText(null); setDraftText(null); setReaderName(null); setShownVersion(null)
+    setText(null); setReaderText(null); setBriefDoc(null); setDraftText(null); setReaderName(null); setBriefName(null); setShownVersion(null)
     setClaimsSummary(null); setStale(false); setFailure(key); setLoading(false)
   }, [])
 
@@ -163,12 +141,14 @@ export function ResearchFinalTab(props: ResearchFinalTabProps): ReactNode {
       failLoad('finalUnreadable')
       return
     }
-    const [bodyArt, draftArt, reviewArt, readinessArt, readerArt, claimsTuple] = await Promise.all([
+    const resolvedBriefName = briefTargetOf(target, versionNames)
+    const [bodyArt, draftArt, reviewArt, readinessArt, readerArt, briefArt, claimsTuple] = await Promise.all([
       readArtifact(viewIo, target.audit, { signal }),
       readArtifact(viewIo, FINAL_NAME, { signal }),
       readArtifact(viewIo, FINAL_REVIEW_NAME, { signal }),
       readArtifact(viewIo, 'review/readiness.json', { signal, decoder: (_raw, rawText) => parseReadinessDeclaration(rawText) }),
       target.reader === null ? Promise.resolve(null) : readArtifact(viewIo, target.reader, { signal }),
+      resolvedBriefName === null ? Promise.resolve(null) : readArtifact(viewIo, resolvedBriefName, { signal, decoder: (_raw, rawText) => parseBriefDocument(rawText) }),
       readClaimsAndVerdicts(viewIo, signal),
     ])
     if (isStale()) return
@@ -177,24 +157,38 @@ export function ResearchFinalTab(props: ResearchFinalTabProps): ReactNode {
       failLoad(initial.failure === 'empty' ? 'finalEmpty' : initial.failure === 'missing' ? 'finalUnreadable' : 'finalReadFailed')
       return
     }
-    targetNamesRef.current = { audit: target.audit, readerName: target.reader }
-    const effectiveView = viewRef.current === 'claims' ? 'audit' : viewRef.current
+    const parsedBrief = briefArt?.state === 'ok' ? briefArt.value : null
+    const nextBriefState: ArtifactState = briefArt === null
+      ? 'absent'
+      : briefArt.state === 'ok' && parsedBrief === null ? 'invalid' : briefArt.state
+    const nextView: FinalView = userSelectedViewRef.current
+      ? viewRef.current
+      : (parsedBrief !== null ? 'brief' : 'reader')
+    targetNamesRef.current = { audit: target.audit, readerName: target.reader, briefName: resolvedBriefName }
+    const effectiveView = nextView === 'claims' ? 'audit' : nextView
     const primaryName = watchTargetOf({
-      view: effectiveView, body: bodyArt.state, reader: readerArt?.state ?? 'absent',
-      audit: target.audit, readerName: target.reader, draft: FINAL_NAME,
+      view: effectiveView, body: bodyArt.state, reader: readerArt?.state ?? 'absent', brief: nextBriefState,
+      audit: target.audit, readerName: target.reader, briefName: resolvedBriefName, draft: FINAL_NAME,
     })
     targetRef.current = { dir: viewIo.dir, name: primaryName }
     setBodyState(bodyArt.state)
     setReaderState(readerArt?.state ?? 'absent')
+    setBriefState(nextBriefState)
     setResolved(`${viewIo.dir}/${target.audit}`)
     setText(bodyArt.state === 'ok' ? bodyArt.text : null)
     setDraftText(draftArt.state === 'ok' ? draftArt.text : null)
     setReaderText(readerArt?.state === 'ok' ? readerArt.text : null)
+    setBriefDoc(parsedBrief)
     setClaimsSummary(joinClaimsVerdicts(claimsTuple.claims, claimsTuple.verdicts))
     setReaderName(target.reader)
+    setBriefName(resolvedBriefName)
     setShownVersion(target.version)
     setFallback(target.fallback)
     setVersions(latest)
+    if (!userSelectedViewRef.current && parsedBrief !== null) {
+      setView('brief')
+      viewRef.current = 'brief'
+    }
     versionRef.current = null
     const reviewText = reviewArt.state === 'ok' ? reviewArt.text : null
     const declarationText = readinessArt.state === 'ok' ? readinessArt.text : null
@@ -215,10 +209,11 @@ export function ResearchFinalTab(props: ResearchFinalTabProps): ReactNode {
     loadEpochRef.current += 1
     inspectTokenRef.current += 1
     const controller = new AbortController()
-    setText(null); setReaderText(null); setDraftText(null); setReaderName(null); setShownVersion(null)
-    setFallback(false); setBodyState('absent'); setReaderState('absent'); setReviewVerdict('absent'); setReviewDetail(null)
-    targetNamesRef.current = { audit: '', readerName: null }
+    setText(null); setReaderText(null); setBriefDoc(null); setDraftText(null); setReaderName(null); setBriefName(null); setShownVersion(null)
+    setFallback(false); setBodyState('absent'); setReaderState('absent'); setBriefState('absent'); setReviewVerdict('absent'); setReviewDetail(null)
+    targetNamesRef.current = { audit: '', readerName: null, briefName: null }
     setStale(false); setResolved(null); setView('reader'); setInspectedRel(null); setInspectedEntry(null); setPrefilledCopy(null)
+    userSelectedViewRef.current = false
     viewRef.current = 'reader'; targetRef.current = null; versionRef.current = null
     void load(controller.signal)
     return () => {
@@ -236,8 +231,8 @@ export function ResearchFinalTab(props: ResearchFinalTabProps): ReactNode {
     if (targetRef.current === null || names.audit === '' || sessionId === undefined) return
     const effectiveView = view === 'claims' ? 'audit' : view
     const name = watchTargetOf({
-      view: effectiveView, body: bodyState, reader: readerState,
-      audit: names.audit, readerName: names.readerName, draft: FINAL_NAME,
+      view: effectiveView, body: bodyState, reader: readerState, brief: briefState,
+      audit: names.audit, readerName: names.readerName, briefName: names.briefName, draft: FINAL_NAME,
     })
     if (name === targetRef.current.name) return
     targetRef.current = { dir: targetRef.current.dir, name }
@@ -248,7 +243,7 @@ export function ResearchFinalTab(props: ResearchFinalTabProps): ReactNode {
       if (!controller.signal.aborted && token.ok) versionRef.current = token.value
     })()
     return () => controller.abort()
-  }, [view, bodyState, readerState, sessionId])
+  }, [view, bodyState, readerState, briefState, sessionId])
 
   useEffect(() => {
     if (sessionId === undefined) return
@@ -337,13 +332,19 @@ export function ResearchFinalTab(props: ResearchFinalTabProps): ReactNode {
     setPrefilledCopy(copyText)
   }
 
-  const requested = view === 'draft' || view === 'claims' ? 'audit' : view
+  const requested = view === 'draft' || view === 'claims' || view === 'brief' ? 'audit' : view
   const decision = finalViewOf({ body: bodyState, reader: readerState, requested })
+  const hasBrief = briefState === 'ok' && briefDoc !== null
   const hasReader = readerState === 'ok' && readerText !== null
   const hasAudit = bodyState === 'ok' && text !== null
+  const showingBrief = view === 'brief' && hasBrief
   const showingDraft = view === 'draft' && draftText !== null
-  const showingReader = view !== 'claims' && !showingDraft && decision.view === 'reader' && hasReader
+  const showingReader = !showingBrief && view !== 'claims' && !showingDraft && decision.view === 'reader' && hasReader
   const displayed = showingDraft ? draftText : showingReader ? readerText : text
+
+  const exportDeckHtml = useCallback((): void => {
+    if (briefDoc !== null) downloadBriefDeckHtml(briefDoc, plan?.dir, shownVersion, ioRef.current.t)
+  }, [briefDoc, plan, shownVersion])
   const linkifiedMarkdown = useMemo(() => linkifyEvidenceCitations(displayed ?? ''), [displayed])
   const triageRows = useMemo(() => rerunTriageRowsOf(props.t), [props.t])
   const nextPriorities = useMemo(() => {
@@ -364,34 +365,26 @@ export function ResearchFinalTab(props: ResearchFinalTabProps): ReactNode {
     )
   }
   if (displayed === null && view !== 'claims') return <div className={css.message}>{props.t('finalUnread')}</div>
-  const displayedPath = showingReader && readerName !== null
-    ? readerName
-    : showingDraft ? FINAL_NAME : resolved ?? plan.final
-  const noticeKey = decision.notice === null ? null : NOTICE_KEY[decision.notice]
-  const reviewStateKey = REVIEW_STATE_KEY[reviewVerdict]
-  const reviewStateCopy = reviewStateKey === null ? null : props.t(reviewStateKey)
-  const state = reviewStateCopy ?? (showingReader
-    ? shownVersion !== null ? props.t('readerEditionVersion', { version: String(shownVersion) }) : `${props.t('readerEdition')}${props.t('notFinalized')}`
-    : shownVersion !== null && shownVersion >= 1
-      ? (showingDraft ? props.t('workingDraft') : props.t('auditEdition', { version: String(shownVersion) }))
-      : props.t('currentVersion'))
-  const reviewNoticeKey = REVIEW_NOTICE_KEY[reviewVerdict]
-  const draftToggleLabel = !hasReader && fallback && versions >= 1 && draftText !== null
-    ? (view === 'draft' ? props.t('viewVersion', { version: String(shownVersion ?? versions) }) : props.t('viewCurrentDraft'))
-    : null
+  const displayedPath = showingBrief && briefName !== null
+    ? briefName
+    : showingReader && readerName !== null
+      ? readerName
+      : showingDraft ? FINAL_NAME : resolved ?? plan.final
+  const { stateText: state, stateWarn, draftToggleLabel, noticeKey, reviewNoticeKey } = finalToolbarMetaOf({
+    t: props.t, showingBrief, showingReader, showingDraft, hasReader, fallback, versions,
+    hasDraft: draftText !== null, view, shownVersion, reviewVerdict, decisionNotice: decision.notice,
+  })
 
   const followupFooter = (
-    <FinalFollowupFooter
-      priorities={nextPriorities}
-      triageRows={triageRows}
-      canPrefill={inputActions !== undefined}
-      prefilledCopy={prefilledCopy}
-      onPrefill={prefillDraft}
-      t={props.t}
-    />
+    <FinalFollowupFooter priorities={nextPriorities} triageRows={triageRows} canPrefill={inputActions !== undefined} prefilledCopy={prefilledCopy} onPrefill={prefillDraft} t={props.t} />
   )
 
-  const proseContent = (
+  const proseContent = showingBrief && briefDoc !== null ? (
+    <>
+      <BriefView brief={briefDoc} onOpenEvidence={openEvidence} t={props.t} />
+      {followupFooter}
+    </>
+  ) : (
     <>
       <MarkdownDelegateProvider openFile={(path) => { openEvidence(path) }}>
         {!studioActive && (
@@ -404,51 +397,51 @@ export function ResearchFinalTab(props: ResearchFinalTabProps): ReactNode {
     </>
   )
 
+  const bars: Array<{ readonly key: string; readonly text: string; readonly btn: string; readonly title?: string }> = []
+  if (stale) bars.push({ key: 'stale', text: props.t('finalUpdated'), btn: props.t('finalReload') })
+  if (noticeKey !== null) bars.push({ key: 'notice', text: props.t(noticeKey), btn: props.t('retry') })
+  if (reviewNoticeKey !== null) {
+    bars.push({ key: 'review', text: props.t(reviewNoticeKey), btn: props.t('retry'), ...(reviewDetail !== null ? { title: reviewDetail } : {}) })
+  }
+
   return (
     <div ref={setRootEl} className={css.root} data-final-layout={studioActive ? 'studio' : 'sidebar'}>
-      {stale && (
-        <div className={css.bar}>
-          <span className={css.barText}>{props.t('finalUpdated')}</span>
-          <button type="button" className={css.linkButton} onClick={reloadManually}>{props.t('finalReload')}</button>
+      {bars.map((bar) => (
+        <div key={bar.key} className={css.bar} title={bar.title}>
+          <span className={css.barText}>{bar.text}</span>
+          <button type="button" className={css.linkButton} onClick={reloadManually}>{bar.btn}</button>
         </div>
-      )}
-      {noticeKey !== null && (
-        <div className={css.bar}>
-          <span className={css.barText}>{props.t(noticeKey)}</span>
-          <button type="button" className={css.linkButton} onClick={reloadManually}>{props.t('retry')}</button>
-        </div>
-      )}
-      {reviewNoticeKey !== null && (
-        <div className={css.bar} title={reviewDetail ?? undefined}>
-          <span className={css.barText}>{props.t(reviewNoticeKey)}</span>
-          <button type="button" className={css.linkButton} onClick={reloadManually}>{props.t('retry')}</button>
-        </div>
-      )}
+      ))}
 
       <FinalToolbar
         displayedPath={displayedPath}
         view={view}
+        showingBrief={showingBrief}
         showingReader={showingReader}
+        hasBrief={hasBrief}
         hasReader={hasReader}
         hasAudit={hasAudit}
         claimsCount={claimsSummary?.counts.total ?? 0}
         stateText={state}
-        stateWarn={reviewStateCopy !== null}
+        stateWarn={stateWarn}
         draftToggleLabel={draftToggleLabel}
         isFullscreen={isFullscreen}
-        showTocToggle={!studioActive && view !== 'claims'}
-        onChangeView={setView}
-        onToggleDraft={() => { setView(view === 'draft' ? 'audit' : 'draft') }}
+        showTocToggle={!studioActive && view !== 'claims' && !showingBrief}
+        onChangeView={(next) => { userSelectedViewRef.current = true; setView(next) }}
+        onToggleDraft={() => { userSelectedViewRef.current = true; setView(view === 'draft' ? 'audit' : 'draft') }}
         onToggleToc={() => { setTocOpen((prev) => !prev) }}
         onOpenSplitStatus={() => { tab.tab.actions.openTab(RESEARCH_STATUS_TAB_KIND, { preferNewPane: true }) }}
         onOpenProcess={() => { tab.tab.actions.openTab(RESEARCH_STATUS_TAB_KIND) }}
+        {...(hasBrief ? { onExportHtml: exportDeckHtml } : {})}
         {...(props.toggleFullscreen !== undefined ? { onToggleFullscreen: props.toggleFullscreen } : {})}
         t={props.t}
       />
 
       {studioActive && view !== 'claims' ? (
         <div key="studio-shell" className={css.studioShell} data-testid="final-studio-shell">
-          <FinalToc markdown={linkifiedMarkdown} bodyRef={bodyRef} bodyEl={bodyEl} mode="sticky" t={props.t} />
+          {showingBrief
+            ? <div />
+            : <FinalToc markdown={linkifiedMarkdown} bodyRef={bodyRef} bodyEl={bodyEl} mode="sticky" t={props.t} />}
           <div ref={assignBodyEl} className={`${css.body} ${css.studioBody}`}>
             <div className={css.studioProse}>{proseContent}</div>
           </div>
@@ -469,12 +462,7 @@ export function ResearchFinalTab(props: ResearchFinalTabProps): ReactNode {
         <div key="sidebar-body" ref={assignBodyEl} className={css.body}>
           {view === 'claims' ? (
             <div className={isFullscreen ? css.claimsFullscreenWrap : undefined}>
-              <ClaimsAuditView
-                summary={claimsSummary}
-                onOpenEvidence={openEvidenceSplit}
-                onRetry={reloadManually}
-                t={props.t}
-              />
+              <ClaimsAuditView summary={claimsSummary} onOpenEvidence={openEvidenceSplit} onRetry={reloadManually} t={props.t} />
               {followupFooter}
             </div>
           ) : proseContent}
@@ -483,10 +471,7 @@ export function ResearchFinalTab(props: ResearchFinalTabProps): ReactNode {
 
       {view !== 'claims' && (
         <CitationHoverLayer
-          containerEl={bodyEl}
-          docKey={displayedPath}
-          loadPreview={loadEvidencePreview}
-          getCached={getCachedEvidence}
+          containerEl={bodyEl} docKey={displayedPath} loadPreview={loadEvidencePreview} getCached={getCachedEvidence}
           onOpenSplit={openEvidenceSplit}
           {...(studioActive ? { onInspectInStudio: (rel: string) => { inspectInStudio(rel) } } : {})}
           t={props.t}

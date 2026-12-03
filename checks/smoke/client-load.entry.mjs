@@ -9,7 +9,7 @@
 //   ⑤ 「研究图谱」页签 + 「研究配置」页签（含 `--seed` 下真实 UI → `/research-defaults` 写盘/unset 往返）；
 //   ⑥ 未绑定会话负例：无跨会话串台；⑦ 全局「研究工作台」：Runs Host 归属 / Lenses 默认块 / Methods 宽+480px 窄屏零横向溢出。
 // 用法：node --import tsx/esm checks/smoke/client-load.entry.mjs [--port <free>] [--session <标题>] [--seed <dir|name>]
-import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
+import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { execFileSync } from 'node:child_process'
 import { cpus, freemem, loadavg } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
@@ -25,7 +25,7 @@ import { SMOKE_LOCALE, launchChromium, loadChromium } from '../lib/harness/playw
 import { clientHistoryWindow, projectKey, readSessionEvents, researchWorkspaceGroup } from '../lib/shared/session-log.mjs'
 import { availableMemoryMBFromMeminfo, availableMemoryMBFromVmStat, classifyHostHealth, HOST_HEALTH_HINT, isHostUnhealthyVerdict } from '../lib/harness/host-health.mjs'
 import { acquireRunLock, releaseRunLock } from '../lib/harness/run-lock.mjs'
-import { materializeSeedHome, resolveSeedFixture, seedFixtureSize } from './client-load-seed.support.mjs'
+import { assertBlankHeroBrand, dismissCredentialOnboarding, materializeSeedHome, resolveSeedFixture, seedFixtureSize } from './client-load-seed.support.mjs'
 import { prepareClientLoadReference } from './client-load-reference.support.mjs'
 import { dismissPreviewNotice, expandGroup, openSessionById, SIDEBAR_GROUP_CANDIDATES, TAB_TEXT, tabTitleIndex } from '../lib/shared/web-ui-nav.mjs'
 import { deriveAnchors } from '../../packages/deep-research-pack/src/lib/events/hitl-fold.ts'
@@ -132,6 +132,22 @@ if (sessionGroup === undefined) {
 const { boundSession, unboundCandidates, fileFaceOf } = prepareClientLoadReference({ root: referenceRoot, sessionsRoot, sessionGroup })
 const expectedFace = boundSession !== null ? fileFaceOf(boundSession.slug) : null
 
+const isolatedHome = seed !== null ? null : join(ROOT, 'runtime', 'smoke-workspace', `client-load-home-${process.pid}`)
+const bootHome = isolatedHome ?? home
+if (isolatedHome !== null) {
+  rmSync(isolatedHome, { recursive: true, force: true })
+  mkdirSync(isolatedHome, { recursive: true })
+  for (const sub of ['profiles', 'sessions', 'storages']) {
+    const src = join(home, sub)
+    if (existsSync(src)) {
+      cpSync(src, join(isolatedHome, sub), {
+        recursive: true,
+        filter: (p) => !p.endsWith('/session.lock') && !p.endsWith('/channel-start.lock'),
+      })
+    }
+  }
+}
+
 const TEAM_ROW = '\n    - id: agent-team\n      name: \'@deepseek-ai/dsh-experimental-agent-team\'\n      config: { maxMembers: 8, maxTasks: 256, maxPendingMessagesPerMember: 64, maxMessageBytes: 65536, disposalTimeoutMs: 5000 }\n    - id: ui-agent-team\n      name: \'@deepseek-ai/dsh-experimental-client-ui-agent-team\'\n'
 const teamPatchPath = join(ROOT, 'runtime', 'smoke-workspace', 'client-load-team.overlay.yml')
 mkdirSync(dirname(teamPatchPath), { recursive: true })
@@ -143,7 +159,7 @@ async function boot(port) {
   const stale = await reclaimPort(port)
   if (stale !== null) { releaseRunLock(LOCK_DIR); console.error(`client-load.entry: 端口 ${port} 预收割失败：${stale}`); process.exit(2) }
   try {
-    const { child: c, token: t } = await bootWeb({ bin, cwd: ROOT, profile: 'web', patchPath: teamPatchPath, port, env: scrubbedEnv({ DSH_HOME: home }), timeoutMs: BOOT_TIMEOUT_MS, tailChars: 800, detached: false })
+    const { child: c, token: t } = await bootWeb({ bin, cwd: ROOT, profile: 'web', patchPath: teamPatchPath, port, env: scrubbedEnv({ DSH_HOME: bootHome }), timeoutMs: BOOT_TIMEOUT_MS, tailChars: 800, detached: false })
     return { child: c, token: t }
   } catch (error) {
     const leak = await reclaimPort(port)
@@ -207,29 +223,6 @@ const saveArtifacts = async (reason, extra = {}) => {
 
 const bodyTextOf = (p) => p.evaluate(() => document.body?.innerText ?? '')
 const segFrom = (text, key) => { const i = tabTitleIndex(text, key); return text.slice(i < 0 ? 0 : i) }
-
-async function dismissCredentialOnboarding(p, timeoutMs = 10_000) {
-  const findDialog = async () => {
-    const dialogs = p.locator('[role="dialog"]')
-    const n = await dialogs.count().catch(() => 0)
-    for (let i = 0; i < n; i++) {
-      const d = dialogs.nth(i)
-      const t = (await d.textContent().catch(() => '')) ?? ''
-      if (/Get started|Add API Key|Sign in to your DeepSeek account|开始使用|开始设置|添加 API Key|登录 DeepSeek/.test(t)) return d
-    }
-    return null
-  }
-  let dialog = null
-  for (let w = 0; w < timeoutMs && dialog === null; w += 250) {
-    dialog = await findDialog()
-    if (dialog === null) await p.waitForTimeout(250)
-  }
-  if (dialog === null) return
-  const close = dialog.getByRole('button', { name: /^(Close|关闭)$/ }).first()
-  if (await close.isVisible().catch(() => false)) await close.click({ force: true, timeout: 5_000 }).catch(() => {})
-  if (await findDialog() !== null) await p.keyboard.press('Escape').catch(() => {})
-  for (let w = 0; w < 6_000 && (await findDialog()) !== null; w += 250) await p.waitForTimeout(250)
-}
 
 async function openRightTab(p, tabPattern) {
   const expand = p.getByRole('button', { name: /Open right sidebar|打开右侧边栏/i }).first()
@@ -304,6 +297,10 @@ try {
   if (overlay === 'stuck') { await wait(1_000); overlay = await dismissPreviewNotice(page) }
   step(overlay !== 'stuck', '首屏 Preview Notice 可关闭', `overlay=${overlay}`)
   if (seed !== null) await dismissCredentialOnboarding(page)
+
+  // 空白新会话 Hero 品牌标题：OrcaHeroBrand 在场，且原生「探索未至之境 / 预览版」已被契约锚点样式隐藏
+  const heroCheck = await assertBlankHeroBrand(page, { title: 'Orca 深度研究', badge: '多智能体' })
+  step(heroCheck.ok, '空白首屏 Hero 显示 Orca 深度研究 · 多智能体且隐藏原生探索未至之境/预览版', heroCheck.detail)
 
   // ── ② 角色选择器装配 ────────────────────────────────────────────────────────────
   const readRoleNames = async () => {
@@ -518,6 +515,7 @@ try {
   }
   const leak = await reclaimPort(PORT)
   if (leak !== null) { failures.push(leak); console.error(`  FAIL ${leak}`) }
+  if (isolatedHome !== null) rmSync(isolatedHome, { recursive: true, force: true })
   releaseRunLock(LOCK_DIR)
 }
 

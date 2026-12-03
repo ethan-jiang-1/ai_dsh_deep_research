@@ -159,7 +159,28 @@ test('BUG-514 host-session-titles ②：活会话 turn/end 缺标题时兜底命
       snapshotEvents: () => [{ type: 'turn/start' }],
     }, { type: 'turn/end', seq: 2 })
 
-    assert.equal(liveRenames.length, 1)
+    // 4. 占位「方法编辑」会话一旦切为 lead / 有 goal，turn/end 自动升级为研究课题名
+    liveTitles.set('method-coach-hijack', { title: '方法编辑' })
+    rawCtx.emit('session/event', {
+      id: 'method-coach-hijack',
+      header: { id: 'method-coach-hijack', createdAt: 1, cwd: '/tmp/research-workspace', agentPreset: 'method-editor' },
+      snapshotEvents: () => [
+        { type: 'agent-preset/selected', data: { agentPreset: 'lead' } },
+        { type: 'goal/change', data: { goal: { objective: '完成「2026年工业自动化格局」研究报告' } } },
+        { type: 'turn/start' },
+      ],
+    }, { type: 'turn/end', seq: 6 })
+
+    // 5. 纯 method-editor 访谈会话保留「方法编辑」不动
+    liveTitles.set('method-coach-pure', { title: '方法编辑' })
+    rawCtx.emit('session/event', {
+      id: 'method-coach-pure',
+      header: { id: 'method-coach-pure', createdAt: 1, cwd: '/tmp/research-workspace', agentPreset: 'method-editor' },
+      snapshotEvents: () => [{ type: 'user/message', data: { content: [{ type: 'text', text: '访谈开始' }] } }, { type: 'turn/start' }],
+    }, { type: 'turn/end', seq: 4 })
+
+    assert.equal(liveRenames.length, 2)
+    assert.deepEqual(liveRenames[1], { id: 'method-coach-hijack', title: '2026年工业自动化格局' })
   } finally {
     await ctx.fiber.dispose()
   }

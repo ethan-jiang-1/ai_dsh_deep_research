@@ -48,7 +48,7 @@
 | 项目默认按钮 | DefaultsButton.tsx | composer 左侧状态按钮与 store 同步 | [§2.3](#cockpit-6) |
 | 全局研究工作台与方法库 | ResearchHubPanel.tsx / RunsView.tsx / MethodLibraryView.tsx | 全局唯一 Hub（Runs 按归属会话跳转 / 方法库 / 透镜）+ Method Editor 写库队列 | [§2.4](#cockpit-7) |
 | 研究图谱页签 | ResearchGraphTab.tsx / DagMap.tsx | 右栏只读 SVG DAG（含子问题摘要、角色标识与全屏宽画布）、版本轨与覆盖率 | [§2.5](#cockpit-8) |
-| 终稿精读台 | ResearchFinalTab.tsx / FinalToolbar.tsx / CitationHoverLayer.tsx / StudioInspectorPane.tsx | 单工具栏 + 全屏三栏精读 + 150ms 悬停证据溯源 + Claim 风险过滤 | [§2.6](#cockpit-9) |
+| 终稿精读台 | ResearchFinalTab.tsx / FinalToolbar.tsx / BriefView.tsx / CitationHoverLayer.tsx / StudioInspectorPane.tsx | 单工具栏 + 视觉简报/16:9 演示与独立 HTML 导出 + 全屏三栏精读 + 150ms 悬停证据溯源 + Claim 风险过滤 | [§2.6](#cockpit-9) |
 | 证据卡阅读页签 | ResearchEvidenceTab.tsx | 认领 `evidence/*.md`，展示 8 字段与 Question List | [§2.6](#cockpit-9) |
 | Composer 指令流与快捷键 | research-commands.ts / research-triggers.tsx / research-shortcuts.ts | `/` 模糊命令弹窗、`@` 证据/计划引用胶囊与跨平台快捷键 | [§2.7](#cockpit-10) |
 | 浏览器 RunSource 适配器 | run-source-browser.ts | `workspaceFiles` → `RunSource`（含工作区 `root`、区分 missing 与 unreadable） | [§2.7](#cockpit-10) |
@@ -78,7 +78,7 @@
 <a id="cockpit-4"></a>
 ### 2.2 品牌（虎鲸 Orca）
 
-`BrandMark.tsx` 占领 `sidebar.brand.mark`、`sidebar.brand.name` 与 `conversation.hero.brand.mark` 槽位；品牌名随 locale（zh `Orca 深度搜索` / en `Orca Deep Research`）。
+`BrandMark.tsx` 占领 `sidebar.brand.mark`（`OrcaMark`）、`sidebar.brand.name`（`OrcaName`，zh `Orca 深度搜索` / en `Orca Deep Research`）与 `conversation.hero.brand.mark`（`OrcaHeroBrand`，随 locale 渲染虎鲸标 + zh `Orca 深度研究 · 多智能体` / en `Orca Deep Research · Agent Teams`，并由 `styles.ts` 经 `[data-slot="conversation.hero.brand.mark"]` 契约锚点隐藏同级原生 `.titleGroup`）。
 
 <a id="cockpit-6"></a>
 ### 2.3 研究配置页签与项目默认（[D25](../decisions.md#d25) / [D50](../decisions.md#d50)）
@@ -102,7 +102,7 @@
 <a id="cockpit-9"></a>
 ### 2.6 终稿精读台与证据卡阅读页签
 
-- `ResearchFinalTab.tsx` 认领 `drt_<slug>/` 终稿地址族（`final.md`、`final/vN.md`、`final/readable*.md`，由 `final-target.ts` 严格过滤），顶部合并为单条工具栏 `FinalToolbar.tsx`（左：`SegmentedControl` 切换 **读者版 / 审计版 / 核查清单** + 版本切换 `Menu`；右：目录开关、分屏审阅、全屏切换）。
+- `ResearchFinalTab.tsx` 认领 `drt_<slug>/` 终稿地址族（`final.md`、`final/vN.md`、`final/readable*.md`、`final/brief*.json`，由 `final-target.ts` 严格过滤），顶部合并为单条工具栏 `FinalToolbar.tsx`（左：`SegmentedControl` 切换 **简报 / 读者版 / 审计版 / 核查清单**；右：目录开关、分屏审阅、独立 HTML 导出、全屏切换）。存在合法 `final/brief*.json` 时默认打开 `BriefView.tsx`（简报总览 ↔ 16:9 演示切换 + 点击溯源直开证据卡），并在无第三方 CDN 依赖下导出独立 HTML（`deck-html.ts`）。
 - **全屏三栏精读**：监听 `useTabInfo().sidebar.fullscreen`，常规窄栏保持单列清爽；全屏且宽视口下自动展开「左常驻滚动同步 `FinalToc` + 中舒适列宽正文 + 右 `StudioInspectorPane`（证据卡/Critic 核查对照）」。
 - **150ms 悬停溯源与风险筛选**：经内存 `citation-linkify.ts`（不改磁盘 `final*.md`）与 `CitationHoverLayer.tsx`（共享 `HoverCardGroup` + 有界 LRU 缓存 `evidence-preview.ts`），悬停或聚焦 `[来源: evidence/xx.md]` 150ms 即可预览质量等级、信源层级、站点图标与摘录前 3 行，并支持全屏下「在右侧固定打开」（直切右栏 `StudioInspectorPane` 证据速览）/ 常规侧栏下「分屏打开」或直访外链（读取异常按五态显性提示并支持重试）；`ClaimsAuditView.tsx` 顶部提供可点击筛选 `Pill`（全部 / 仅看风险 / 已支持）。
 - 页脚 `FinalFollowupFooter` 从「下一版优先项」生成点击预填按钮（经 `inputActions.insertText` 不自动发送），守住 [D18](../decisions.md#d18) 只读边界。
@@ -161,7 +161,7 @@
 
 - **项目默认只存 `depth`/`output`/`source`**：方法默认仍在方法库；lens/语言/跨 workspace 默认留 v2；启动空会话不自动复用（触发 = [_backlog/triggers.md](../../_backlog/triggers.md)）。
 - **独立 oracle 保留**：`run-dashboard` 与 `client-load-reference.support` 保持独立，不复用 `run-context`（[run-context Note](../../notes/implemented/architecture/2026-10-23-run-context.md)）。
-- **问卡窄列补丁**：`src/client/index.ts` 按 `data-question-key` 注入窄列换行规则；vendor 卡头自带换行后移除。
+- **问卡窄列与 Hero 标题补丁**：`src/client/styles.ts` 按 `data-question-key` 注入窄列换行规则（vendor 卡头自带换行后移除）；按 `[data-slot="conversation.hero.brand.mark"]` 契约锚点隐藏原生 `.titleGroup`（上游 `ui-conversation` 开放 `conversation.hero.brand.name` / `headline` 槽位后迁移并移除）。
 - **失败态与空态严格分流**：新增观察面读取路径必须沿用 `ArtifactState` 五态，严禁 `catch` 后落回空态；终稿版本账（`final/vN`）≠ 交付凭证（`present`）；`task_id` 空白的 plan 节点固定显式报「状态未知」。
 - **右栏会话绑定与范围**：会话须建在研究工作区才有渐进面；vendor 切会话后右栏偶发滞留上一会话需收起重开；`present` 见证仅覆盖最近 journal 窗口；G6 跨会话串联归 vendor UI（历史链 = [cockpit-flow-face](../../notes/archived/feature/2026-09-28-cockpit-flow-face.md)）。
 - **归档指针说明**：队员动态折叠区首验记录见 [member-activity-first-validation](../../notes/archived/architecture/2026-10-11-member-activity-first-validation.md)。

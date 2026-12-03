@@ -55,14 +55,14 @@ import { registerResearchCommands } from './research-commands.ts'
 import { ResearchRefChip, registerResearchTriggers, researchReferenceRule } from './research-triggers.tsx'
 import { registerResearchShortcuts } from './research-shortcuts.ts'
 import { browserRunSource } from './run-source-browser.ts'
-import { OrcaMark, OrcaName } from './BrandMark.tsx'
+import { OrcaHeroBrand, OrcaMark, OrcaName } from './BrandMark.tsx'
 import { createFollow, hasUserMessage, watchCoach } from './session-follow.ts'
 import { createSessionStreamStore } from './session-stream-store.ts'
 import { ResearchHeaderPill } from './ResearchHeaderPill.tsx'
 import { researchTurnDefinition } from './research-turn.ts'
 import { ResearchMilestoneCard } from './ResearchMilestoneCard.tsx'
 import { createWorkspaceBoot, type SessionsLike, type UiWorkspaceLike, type WorkspacesLike } from './workspace-boot.ts'
-import { installMethodCoachPortalStyles, installMethodLibrarySelectionStyles, installQuestionCardNarrowFix } from './styles.ts'
+import { installHeroHeadlineOverrideStyles, installMethodCoachPortalStyles, installMethodLibrarySelectionStyles, installQuestionCardNarrowFix } from './styles.ts'
 import { createWorkspaceFiles } from './workspace-files.ts'
 import { createCoachSessions } from './coach-sessions.ts'
 import { watchDelivery } from './delivery-watch.ts'
@@ -184,6 +184,7 @@ export function apply(ctx: ClientContext): void {
     scoped.effect(() => installQuestionCardNarrowFix(), 'deep-research-pack: question card narrow-column fix')
     scoped.effect(() => installMethodCoachPortalStyles(), 'deep-research-pack: method-coach portal focus styles')
     scoped.effect(() => installMethodLibrarySelectionStyles(), 'deep-research-pack: method-library row states')
+    scoped.effect(() => installHeroHeadlineOverrideStyles(), 'deep-research-pack: hero headline override styles')
 
     // ── 品牌槽（Orca） ──
     scoped.effect(() => scoped.slots.inject(RESEARCH_BRAND_MARK_SLOT, () => [
@@ -193,7 +194,7 @@ export function apply(ctx: ClientContext): void {
       scoped.slots.register({ name: RESEARCH_BRAND_NAME_SLOT, priority: -1, locale: 'deepResearchPack' }, OrcaName),
     ]), 'deep-research-pack: orca brand name')
     scoped.effect(() => scoped.slots.inject(RESEARCH_HERO_BRAND_MARK_SLOT, () => [
-      scoped.slots.register({ name: RESEARCH_HERO_BRAND_MARK_SLOT, priority: -1 }, OrcaMark),
+      scoped.slots.register({ name: RESEARCH_HERO_BRAND_MARK_SLOT, priority: -1, locale: 'deepResearchPack' }, OrcaHeroBrand),
     ]), 'deep-research-pack: orca hero brand mark')
 
     // ── 导航与资源打开闭包 ──

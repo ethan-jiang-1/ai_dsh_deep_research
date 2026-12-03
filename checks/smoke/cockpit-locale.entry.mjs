@@ -11,7 +11,7 @@
 // 边界：只读观察面；seed 工件在运行区生成，退出在 finally 还原。
 import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
-import { materializeSeedHome, resolveSeedFixture } from './client-load-seed.support.mjs'
+import { assertBlankHeroBrand, materializeSeedHome, resolveSeedFixture } from './client-load-seed.support.mjs'
 import { projectKey } from '../lib/shared/session-log.mjs'
 import { scrubbedEnv } from '../lib/shared/env.mjs'
 import { pickFreePort, reclaimPort } from '../lib/harness/port-reclaim.mjs'
@@ -225,6 +225,8 @@ async function main() {
     if (selected('S30')) {
       const page = await freshPage(browser, base, booted.token)
       try {
+        const heroCheck = await assertBlankHeroBrand(page, { title: 'Orca Deep Research', badge: 'Agent Teams' })
+        check('S30 en 空白首屏 Hero 显示 Orca Deep Research · Agent Teams 且隐藏原生 Into the Unknown', heroCheck.ok, heroCheck.detail)
         await openSessionById(page, SESSION_ID, SESSION_TITLE)
         await page.waitForTimeout(1_500)
         const hubBtn = page.getByRole('button', { name: /Research Hub|研究工作台/ }).first()

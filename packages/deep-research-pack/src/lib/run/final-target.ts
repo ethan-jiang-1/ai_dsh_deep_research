@@ -17,6 +17,8 @@
  * （client 半会被内联进浏览器 bundle）。
  */
 import type { ArtifactState } from './artifact-read.ts'
+import { FINAL_BRIEF_NAME, briefVersionOf } from './brief-schema.ts'
+export { FINAL_BRIEF_NAME, briefVersionOf }
 
 /** 交付事件：一条 `present` 声明里指向终稿的那一条。 */
 interface FinalDelivery {
@@ -128,12 +130,12 @@ export function latestRunVersion(files: readonly string[]): number {
 
 /**
  * run bundle 终稿**地址族**：`final.md` / `final/vN.md` / `final/readable.md` /
- * `final/readable-vN.md`（三位置）。同族地址落到同一「终稿」页签，避免交付卡片点 reader
- * 落普通预览；`drafts/final.md`、`evidence/final.md`、任意别处 final.md 仍全拒。
+ * `final/readable-vN.md` / `final/brief.json` / `final/brief-vN.json`（三位置）。同族地址落到同一「终稿」页签，
+ * 避免交付卡片点 reader 或 brief 落普通预览；`drafts/final.md`、`evidence/final.md`、任意别处 final.md 仍全拒。
  */
-const FINAL_FAMILY_RELATIVE = /^(?:archive\/|_abandoned\/)?drt_[\w.-]+\/(?:final\.md|final\/(?:v[1-9]\d{0,5}\.md|readable(?:-v[1-9]\d{0,5})?\.md))$/
+const FINAL_FAMILY_RELATIVE = /^(?:archive\/|_abandoned\/)?drt_[\w.-]+\/(?:final\.md|final\/(?:(?:v[1-9]\d{0,5}|readable(?:-v[1-9]\d{0,5})?)\.md|brief(?:-v[1-9]\d{0,5})?\.json))$/
 /** 从任意书写形态里抠出终稿族后缀（绝对路径、`./` 前缀、反斜杠都收）。 */
-const FINAL_FAMILY_SUFFIX = /((?:archive\/|_abandoned\/)?drt_[\w.-]+\/(?:final\.md|final\/(?:v[1-9]\d{0,5}\.md|readable(?:-v[1-9]\d{0,5})?\.md)))$/
+const FINAL_FAMILY_SUFFIX = /((?:archive\/|_abandoned\/)?drt_[\w.-]+\/(?:final\.md|final\/(?:(?:v[1-9]\d{0,5}|readable(?:-v[1-9]\d{0,5})?)\.md|brief(?:-v[1-9]\d{0,5})?\.json)))$/
 const FILE_ADDRESS_PREFIX = 'dsh-resource://file/'
 const SESSION_ADDRESS_PREFIX = `${FILE_ADDRESS_PREFIX}session/`
 /** vendor 同款：逐段 component-encode，`:` 留字面（盘符可读）。 */
@@ -258,7 +260,8 @@ export function latestPresentedFinalVersion(events: readonly unknown[], cwd?: st
       const path = finalPathOfWithin((file as { path?: unknown } | null | undefined)?.path, cwd)
       if (path === null) continue // 非终稿族（notes/final/v9.md 等）不算交付版本（BUG-101）
       finalFamily = true
-      const version = /(?:^|\/)final\/(?:v|readable-v)([1-9]\d{0,5})\.md$/.exec(path)?.[1]
+      const versionMatch = /(?:^|\/)final\/(?:(?:v|readable-v)([1-9]\d{0,5})\.md|brief-v([1-9]\d{0,5})\.json)$/.exec(path)
+      const version = versionMatch?.[1] ?? versionMatch?.[2]
       if (version !== undefined) versions.push(Number(version))
     }
     // 最后一条**含终稿族**的 present 胜出；该条无版本 → null（与 latestFinalDelivery 同步，BUG-116）；
@@ -277,11 +280,12 @@ export function latestPresentedFinalVersion(events: readonly unknown[], cwd?: st
  * @param slug - bundle slug（回执缺 present.path 时用于合成 `drt_<slug>/final/vN.md`）。
  * @returns 规范化交付见证或 null。
  */
-/** 终稿族路径 → 版本号（`final/vN.md` / `readable-vN.md`）；非版本族 → null。 */
+/** 终稿族路径 → 版本号（`final/vN.md` / `readable-vN.md` / `brief-vN.json`）；非版本族 → null。 */
 export function finalVersionOfPath(path: string | null | undefined): number | null {
   if (typeof path !== 'string') return null
-  const match = /(?:^|\/)final\/(?:v|readable-v)([1-9]\d{0,5})\.md$/.exec(path)
-  return match === null ? null : Number(match[1])
+  const match = /(?:^|\/)final\/(?:(?:v|readable-v)([1-9]\d{0,5})\.md|brief-v([1-9]\d{0,5})\.json)$/.exec(path)
+  const raw = match?.[1] ?? match?.[2]
+  return raw === undefined ? null : Number(raw)
 }
 
 /** 回执身份 = bundle 目录名（`drt_<slug>`）；驾驶舱传裸 slug。比较前只在一处剥前缀（BUG-352）。 */
@@ -399,7 +403,7 @@ export function finalReadPlan(path: string): FinalReadPlan | null {
  */
 export function finalTargetOf(plan: FinalReadPlan, versionNames: readonly string[]): FinalTargetPlan | null {
   const relative = plan.target.startsWith(`${FINAL_LEDGER_DIR}/`) ? plan.target.slice(FINAL_LEDGER_DIR.length + 1) : plan.target
-  if (relative === FINAL_NAME || relative === FINAL_READER_NAME) {
+  if (relative === FINAL_NAME || relative === FINAL_READER_NAME || relative === FINAL_BRIEF_NAME) {
     const latest = latestRunVersion(versionNames)
     const version = latest >= 1 ? latest : null
     const audit = version !== null && versionNames.includes(`v${String(version)}.md`)
@@ -429,7 +433,29 @@ export function finalTargetOf(plan: FinalReadPlan, versionNames: readonly string
       fallback: false,
     }
   }
+  const briefVer = briefVersionOf(relative)
+  if (briefVer !== null) {
+    return {
+      version: briefVer,
+      audit: `${FINAL_LEDGER_DIR}/v${String(briefVer)}.md`,
+      reader: versionNames.includes(`readable-v${String(briefVer)}.md`) ? `${FINAL_LEDGER_DIR}/readable-v${String(briefVer)}.md` : null,
+      fallback: false,
+    }
+  }
   return null
+}
+
+/**
+ * 地址目标 × `final/` 目录 → 同版本视觉简报 JSON 路径（`final/brief-vN.json` 或回退 `final/brief.json`）；
+ * 点名特定 `vN` 但对应 `brief-vN.json` 缺席时返回 null（不跨版本冒充）。
+ */
+export function briefTargetOf(target: FinalTargetPlan, versionNames: readonly string[]): string | null {
+  if (target.version !== null) {
+    const versioned = `brief-v${String(target.version)}.json`
+    if (versionNames.includes(versioned)) return `${FINAL_LEDGER_DIR}/${versioned}`
+    if (!target.fallback) return null
+  }
+  return versionNames.includes(FINAL_BRIEF_NAME) ? `${FINAL_LEDGER_DIR}/${FINAL_BRIEF_NAME}` : null
 }
 
 /** 会话域文件地址的解析结果。 */
@@ -556,14 +582,17 @@ function failureOf(body: ArtifactState): 'empty' | 'unreadable' | 'missing' {
  * @returns 相对 bundle 的文件名。
  */
 export function watchTargetOf(input: {
-  readonly view: 'reader' | 'audit' | 'draft'
+  readonly view: 'brief' | 'reader' | 'audit' | 'draft'
   readonly body: ArtifactState
   readonly reader: ArtifactState
+  readonly brief?: ArtifactState
   readonly audit: string
   readonly readerName: string | null
+  readonly briefName?: string | null
   readonly draft: string
 }): string {
   if (input.view === 'draft') return input.draft
+  if (input.view === 'brief' && input.brief === 'ok' && input.briefName !== undefined && input.briefName !== null) return input.briefName
   if (input.view === 'reader' && input.reader === 'ok' && input.readerName !== null) return input.readerName
   if (input.body === 'ok') return input.audit
   if (input.reader === 'ok' && input.readerName !== null) return input.readerName

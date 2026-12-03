@@ -1033,6 +1033,16 @@
       "sunset": "随被测模块删除"
     },
     {
+      "path": "tests/cockpit/client/research-final/brief-view.spec.mjs",
+      "domain": "cockpit",
+      "lane": "spec",
+      "class": "unit-pure",
+      "cost": "fast-inproc",
+      "uniqueClaim": "brief-view.spec.mjs — BriefView / FinalToolbar / ResearchFinalTab 简报总览、16:9 演示、证据联动与 HTML 导出回归。",
+      "oracleType": "canonical",
+      "sunset": "随被测模块删除"
+    },
+    {
       "path": "tests/cockpit/client/research-final/final-studio-sub.spec.mjs",
       "domain": "cockpit",
       "lane": "spec",
@@ -1459,6 +1469,16 @@
       "class": "unit-pure",
       "cost": "fast-inproc",
       "uniqueClaim": "artifact-read 回归 — 观察面工件五态与唯一读取器（keyless 纯函数 + 假 view）。",
+      "oracleType": "canonical",
+      "sunset": "随被测模块删除"
+    },
+    {
+      "path": "tests/cockpit/lib/run/brief-deck.spec.mjs",
+      "domain": "cockpit",
+      "lane": "spec",
+      "class": "unit-pure",
+      "cost": "fast-inproc",
+      "uniqueClaim": "brief-deck.spec.mjs — 视觉简报 JSON契约（brief-schema）+ 独立 HTML Deck 渲染器（deck-html）+ briefTargetOf 守卫。",
       "oracleType": "canonical",
       "sunset": "随被测模块删除"
     },

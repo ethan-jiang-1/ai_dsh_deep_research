@@ -107,6 +107,7 @@ test('BUG-069 locale 切换：会话列表里的已知默认标题迁到当前 l
           'method-coach-b': { title: '我的自定义标题' },
           'method-coach-c': { title: en.methodEditorTitle },
           'method-coach-d': {},
+          'method-coach-lead': { title: zh.methodEditorTitle, projectionValues: { agentPreset: 'lead', researchRun: { slug: 'demo-run' } } },
           'other-session': { title: zh.methodEditorTitle },
         },
       }),

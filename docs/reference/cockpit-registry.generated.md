@@ -8,7 +8,7 @@
 
 | 模块路径 | 摘要（源自文件头注） |
 |---|---|
-| `src/client/BrandMark.tsx` | 研究通道品牌（虎鲸 Orca）——注册进宿主 sidebar.brand.mark / sidebar.brand.name 两槽 |
+| `src/client/BrandMark.tsx` | 研究通道品牌（虎鲸 Orca）——注册进宿主 sidebar.brand.mark / sidebar.brand.name |
 | `src/client/builtin-display.ts` | builtin-display.ts — 内置打法内容的**显示投影层**（BUG-069）。 |
 | `src/client/coach-sessions.ts` | coach-sessions.ts — 方法编辑（Method Editor）会话的生命周期与发送。 |
 | `src/client/css-modules.d.ts` | — |
@@ -46,6 +46,7 @@
 | `src/client/research-config/config-model.ts` | config-model.ts — 研究配置页签的常量与详情态（从 ResearchConfigTab.tsx 拆出，2026-11-03 审计 P4）。 |
 | `src/client/research-config/section-labels.ts` | section-labels.ts — 四字段标签的 UI 取词（file-format 标签住 library-fold / config-tables； |
 | `src/client/research-config/useConfigFeed.ts` | useConfigFeed — 「研究配置」页签的取数与折算（2026-11-03 审计 G-13：492 行页签体拆分）。 |
+| `src/client/research-final/BriefView.tsx` | BriefView.tsx —— 结构化视觉简报与 16:9 演示 / 独立 HTML 导出视图。 |
 | `src/client/research-final/CitationHoverLayer.tsx` | CitationHoverLayer.tsx —— 终稿正文行内 [来源: evidence/*.md] 150ms 悬停溯源浮卡。 |
 | `src/client/research-final/ClaimsAuditView.tsx` | — |
 | `src/client/research-final/FinalFollowupFooter.tsx` | FinalFollowupFooter.tsx — 终稿底部的只读续研引导： |
@@ -93,7 +94,7 @@
 | `src/client/session-stream-store.ts` | session-stream-store.ts —— 按 sessionId 引用计数复用单条 remote.session.follow 流。 |
 | `src/client/StartCard.tsx` | StartCard — 意图优先首屏起步卡（D38 / X5）： |
 | `src/client/startup.ts` | client/startup — 首屏工作区记忆与选择的纯谓词（D40）。 |
-| `src/client/styles.ts` | styles.ts — 驾驶舱注入的两段页面级样式（从 client/index.ts 拆出，2026-11-03 审计 P4）。 |
+| `src/client/styles.ts` | styles.ts — 驾驶舱注入的页面级样式（从 client/index.ts 拆出，2026-11-03 审计 P4）。 |
 | `src/client/useContainerWidth.ts` | useContainerWidth.ts — 追踪容器元素实测宽度的共享 hook（BUG-472 / BUG-477 / BUG-482）。 |
 | `src/client/workspace-boot.ts` | workspace-boot.ts — 启动期工作区选择/恢复（首屏 onboarding + 记忆恢复）。 |
 | `src/client/workspace-files.ts` | workspace-files.ts — workspaceFiles 读面闭包（bundle 渐进面数据通道）。 |
@@ -130,9 +131,11 @@
 | `src/lib/run/artifact-read.ts` | artifact-read.ts —— 观察面工件的读取状态（纯函数 + 统一读取器；client 面）。 |
 | `src/lib/run/binding-trust.ts` | binding-trust.ts —— 会话绑定可信性的单一政策（02 / BUG-001 的政策层）。 |
 | `src/lib/run/brief-fold.ts` | brief-fold.ts —— 驾驶舱业务摘要折算（纯函数，keyless 单测面）。 |
+| `src/lib/run/brief-schema.ts` | brief-schema.ts —— 结构化视觉简报（final/brief.json / final/brief-vN.json）契约与校验。 |
 | `src/lib/run/bundle-bind.ts` | bundle-bind.ts —— 会话 → run bundle 绑定折算（RFC right-pane-ux-debt：状态页签只跟 |
 | `src/lib/run/citation-linkify.ts` | citation-linkify.ts —— 内存预处理终稿 Markdown 中的证据引用为可点 Markdown 链接（纯函数）。 |
 | `src/lib/run/claims-verdicts.ts` | claims-verdicts.ts —— claims.json + verdicts.json 联合解码与核查清单折算（纯函数）。 |
+| `src/lib/run/deck-html.ts` | deck-html.ts —— 从受审计的 BriefDocument 确定性生成零外链、双模独立 HTML 简报 / 16:9 演示稿。 |
 | `src/lib/run/evidence-card.ts` | evidence-card.ts —— 单张证据卡解析 + 右栏扩展地址认领谓词（纯函数）。 |
 | `src/lib/run/evidence-matrix.ts` | evidence-matrix.ts —— topics.md × evidence/*.md 的 Topic×Lens 覆盖矩阵与质量统计（纯函数）。 |
 | `src/lib/run/evidence-preview.ts` | evidence-preview.ts —— 终稿精读台纯折算（证据卡悬停摘录、有界缓存、Claim 风险筛选、TOC 标题解析）。 |

@@ -1,10 +1,11 @@
-// styles.ts — 驾驶舱注入的两段页面级样式（从 client/index.ts 拆出，2026-11-03 审计 P4）。
+// styles.ts — 驾驶舱注入的页面级样式（从 client/index.ts 拆出，2026-11-03 审计 P4）。
 //
 // 所有权标在 <html data-dsh-deep-research>：每段规则都以它为前缀（2026-11-03 G-12），
 // 卸载时随 refcount 归零移除——此前是无标记的裸 <style>，跨插件归属不可见、卸载后残留
-// 选择器仍在页面上生效。作用域仍是"整页匹配 vendor 稳定钩子"（问卡/方法库不在本插件容器内，
-// 没有更近的共同祖先）；fail-soft：vendor 删钩子时规则只是不再命中。
-// 移除条件：vendor 卡头自带换行/最小宽后移除。
+// 选择器仍在页面上生效。作用域仍是"整页匹配 vendor 稳定钩子 / 契约锚点"；fail-soft：vendor 删钩子时规则只是不再命中。
+// 移除条件：vendor 卡头自带换行/最小宽后移除问卡补丁；上游 ui-conversation 暴露 conversation.hero.brand.name / headline 后移除 Hero 补丁。
+
+import { RESEARCH_HERO_BRAND_MARK_SLOT } from './keys.ts'
 
 const MARKER = 'data-dsh-deep-research'
 let installed = 0
@@ -55,6 +56,25 @@ export function installMethodLibrarySelectionStyles(): () => void {
     `html[${MARKER}] [data-method-library-row]:not([aria-current="true"]):hover{background:var(--dsw-alias-interactive-bg-hover)}`,
     `html[${MARKER}] [data-method-library-row]:focus-visible{outline:2px solid color-mix(in srgb, var(--dsw-alias-state-business-primary) 70%, transparent);outline-offset:2px}`,
     `html[${MARKER}] [data-method-library-row]:focus:not(:focus-visible){outline:none}`,
+  ].join('\n')
+  acquire()
+  document.head.appendChild(style)
+  return () => { style.remove(); release() }
+}
+
+/**
+ * 空白会话 Hero 标题组隐藏补丁（不改上游 DSH）。
+ * 上游 ui-conversation 仅暴露 conversation.hero.brand.mark，未提供 conversation.hero.brand.name /
+ * headline 槽位，故以契约锚点 [data-slot="conversation.hero.brand.mark"] 隐藏紧邻的原生 .titleGroup
+ * （排除含 data-slot 的节点避免误伤未来新增槽位），同时放开外层 hitbox 的 flex: none 以便窄屏换行。
+ * 移除条件：上游 ui-conversation 暴露 conversation.hero.brand.name / headline 公开槽位后，迁移并删除本函数。
+ */
+export function installHeroHeadlineOverrideStyles(): () => void {
+  const style = document.createElement('style')
+  style.setAttribute(MARKER, 'hero-headline-override')
+  style.textContent = [
+    `html[${MARKER}] span:has(> [data-slot="${RESEARCH_HERO_BRAND_MARK_SLOT}"]){flex:0 1 auto;min-width:0;max-width:100%}`,
+    `html[${MARKER}] span:has(> [data-slot="${RESEARCH_HERO_BRAND_MARK_SLOT}"]) + span:not([data-slot]):not(:has([data-slot])){display:none}`,
   ].join('\n')
   acquire()
   document.head.appendChild(style)

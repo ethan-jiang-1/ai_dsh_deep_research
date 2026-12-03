@@ -29,6 +29,8 @@ import {
 import {
   buildColdSessionSummary,
   deriveFallbackSessionTitle,
+  isPlaceholderCoachTitle,
+  isResearchRunActiveInEvents,
   shouldRenameColdUntitled,
   type DeriveFallbackTitleOptions,
   type ProjectionSnapshotLike,
@@ -373,11 +375,18 @@ export function apply(ctx: Context): void {
           if (!header.cwd || header.parentSession !== undefined || header.origin === 'subagent') {
             return
           }
-          if (scoped.sessionTitle.get(session) !== undefined) {
+          const existingTitle = scoped.sessionTitle.get(session)
+          const events = session.snapshotEvents() as unknown as readonly SessionEventLike[]
+          const existingText = existingTitle?.title
+          const needsPlaceholderUpgrade = isPlaceholderCoachTitle(existingText)
+            && isResearchRunActiveInEvents(header, events)
+          if (existingTitle !== undefined && !needsPlaceholderUpgrade) {
             return
           }
-          const events = session.snapshotEvents() as unknown as readonly SessionEventLike[]
           const fallbackTitle = deriveFallbackSessionTitle(header, events, titleOptions)
+          if (existingText !== undefined && existingText.trim() === fallbackTitle) {
+            return
+          }
           try {
             scoped.sessionTitle.rename(session, fallbackTitle)
           } catch (error) {

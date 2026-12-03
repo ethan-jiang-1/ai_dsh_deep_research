@@ -220,3 +220,37 @@ test('BUG-468 门C：读者版复现 review.md CRITICAL 已驳回且 canonical �
   const passNegated = readerGate(dir)
   assert.equal(passNegated.status, 'PASS', `显式否定语境「并非唯一」不得误红：${passNegated.detail}`)
 })
+
+test('门C（可选简报 brief-vN.json）：合法且 evidenceRef 在盘 → PASS；Schema 非法或断链 → RED', (t) => {
+  const dir = makeBundle(t)
+  writeReader(dir, validReader(1))
+  mkdirSync(join(dir, 'evidence'), { recursive: true })
+  writeFileSync(join(dir, 'evidence', 'e1.md'), '# e1\n')
+
+  const validBrief = {
+    schemaVersion: 1,
+    title: '样本简报',
+    subtitle: '仅测门C',
+    thesis: { headline: '核心判断', verdict: '定性结论', stance: 'mixed' },
+    kpis: [{ label: '指标', value: '10%', context: '口径', evidenceRef: 'evidence/e1.md' }],
+    tensions: [],
+    comparisons: [],
+    decisions: [],
+    boundaries: { verifiedCount: 1, blindspots: [] },
+  }
+  writeFileSync(join(dir, 'final', 'brief-v1.json'), JSON.stringify(validBrief))
+  assert.equal(readerGate(dir).status, 'PASS')
+
+  // 断链 evidenceRef -> RED
+  validBrief.kpis[0].evidenceRef = 'evidence/missing.md'
+  writeFileSync(join(dir, 'final', 'brief-v1.json'), JSON.stringify(validBrief))
+  const broken = readerGate(dir)
+  assert.equal(broken.status, 'RED')
+  assert.match(broken.detail, /证据文件不在盘/)
+
+  // 非法 JSON -> RED
+  writeFileSync(join(dir, 'final', 'brief-v1.json'), '{bad json')
+  const malformed = readerGate(dir)
+  assert.equal(malformed.status, 'RED')
+  assert.match(malformed.detail, /Schema 非法/)
+})

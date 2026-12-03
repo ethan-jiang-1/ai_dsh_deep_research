@@ -15,7 +15,7 @@
 
 import { withModelKey } from '../lib/shared/env.mjs';
 import { authenticate, bootWeb, makeRpc } from '../lib/shared/web-harness.mjs';
-import { existsSync, readFileSync, readdirSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync } from 'node:fs';
 import { join, resolve, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { presetRoles, workerPresets } from '../lib/shared/roles.mjs';
@@ -126,12 +126,19 @@ const rpc = makeRpc({
 
 // boot 正本 = lib/web-harness.bootWeb（端口、boot 环境、超时、失败尾部字符都留本站点）；
 // **失败收割留本站点**（组杀 + 端口回收——各站点判据不同，不进共享件）。
+const isolatedHome = NO_PATCH ? null : join(ROOT, 'runtime', 'smoke-workspace', `preset-e2e-home-${process.pid}`);
+const bootHome = isolatedHome ?? home;
+if (isolatedHome !== null) {
+  rmSync(isolatedHome, { recursive: true, force: true });
+  mkdirSync(isolatedHome, { recursive: true });
+}
+
 const boot = async () => {
   let child = null;
   try {
     const booted = await bootWeb({
       bin, cwd: dshSrc, profile: PROFILE, patchPath: NO_PATCH ? null : OVERLAY, port: PORT,
-      env: withModelKey({ DSH_HOME: home }), timeoutMs: BOOT_TIMEOUT_MS, tailChars: 800,
+      env: withModelKey({ DSH_HOME: bootHome }), timeoutMs: BOOT_TIMEOUT_MS, tailChars: 800,
     });
     child = booted.child;
     return { child: booted.child, token: booted.token };
@@ -218,6 +225,9 @@ try {
   try { process.kill(-child.pid, 'SIGKILL') } catch { child.kill('SIGKILL') }
   const leak = await reclaimPort(PORT);
   if (leak !== null) { failures.push(leak); console.log(`  FAIL ${leak}`); }
+  if (isolatedHome !== null) {
+    rmSync(isolatedHome, { recursive: true, force: true });
+  }
 }
 
 console.log(failures.length === 0

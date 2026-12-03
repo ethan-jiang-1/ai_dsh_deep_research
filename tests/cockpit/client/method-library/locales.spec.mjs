@@ -14,7 +14,7 @@ import { en, zh } from '../../../../packages/deep-research-pack/src/client/local
 import { BuiltinView, EditorView, LibraryRow, ReadMineView, SourceSelectionView } from '../../../../packages/deep-research-pack/src/client/method-library/views.tsx'
 import { builtinLibraryEntry } from '../../../../packages/deep-research-pack/src/client/method-library/model.ts'
 import { BUILTIN_PREFERENCES } from '../../../../packages/deep-research-pack/src/lib/shared/config-tables.ts'
-import { OrcaName } from '../../../../packages/deep-research-pack/src/client/BrandMark.tsx'
+import { OrcaHeroBrand, OrcaName } from '../../../../packages/deep-research-pack/src/client/BrandMark.tsx'
 import { ResearchStatusTab } from '../../../../packages/deep-research-pack/src/client/ResearchStatusTab.tsx'
 import { ResearchGraphTab } from '../../../../packages/deep-research-pack/src/client/ResearchGraphTab.tsx'
 
@@ -144,6 +144,22 @@ test('BUG-068 品牌名随 locale：zh=Orca 深度搜索 / en=Orca Deep Research
   assert.equal(en.brandName, 'Orca Deep Research')
   assert.ok(zh.startTitle.startsWith('Orca 深度搜索 · '), '首屏标题前缀用同一品牌名')
   assert.ok(en.startTitle.startsWith('Orca Deep Research · '), '英文首屏标题前缀用同一品牌名')
+})
+
+test('Hero 品牌槽 OrcaHeroBrand 随 locale 切换并保留 svg className（先红后绿）', () => {
+  const tZh = (key, params = {}) => String(zh[key]).replace(/\{([A-Za-z0-9_]+)\}/g, (all, name) => (name in params ? String(params[name]) : all))
+  const stripTags = (html) => html.replace(/<[^>]*>/g, '')
+  const zhHero = renderToStaticMarkup(createElement(OrcaHeroBrand, { t: tZh, size: 34, className: 'host-swim-mark' }))
+  const enHero = renderToStaticMarkup(createElement(OrcaHeroBrand, { t: tEn, size: 34, className: 'host-swim-mark' }))
+  assert.match(zhHero, /<svg[^>]*class="host-swim-mark"/)
+  assert.match(enHero, /<svg[^>]*class="host-swim-mark"/)
+  assert.equal(stripTags(zhHero), 'Orca 深度研究多智能体')
+  assert.equal(stripTags(enHero), 'Orca Deep ResearchAgent Teams')
+  assert.equal(CJK.test(stripTags(enHero)), false, '英文 Hero 品牌不得含 CJK')
+  assert.equal(zh.heroBrandTitle, 'Orca 深度研究')
+  assert.equal(en.heroBrandTitle, 'Orca Deep Research')
+  assert.equal(zh.heroBrandBadge, '多智能体')
+  assert.equal(en.heroBrandBadge, 'Agent Teams')
 })
 
 

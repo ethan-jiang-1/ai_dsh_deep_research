@@ -2,7 +2,7 @@
 //
 // 范本：vendor/dsh/packages/client/ui-plan/tests/browser-plugin.client.spec.ts & client-ui-agent-team/tests/browser-plugin.client.spec.ts。
 // 证明面（毫秒级、零浏览器、零手写假槽）：
-//   ① `src/client/index.ts`（13 注入服务 + 19+ 槽位 + 5 右栏页签 + 3 样式表 + 词典 + 命令/触发器/快捷键 + 回合定义）全量挂载；
+//   ① `src/client/index.ts`（13 注入服务 + 19+ 槽位 + 5 右栏页签 + 4 样式表 + 词典 + 命令/触发器/快捷键 + 回合定义）全量挂载；
 //   ② DSH 强制 HMR-safety：`fiber.dispose()` 后全部槽位、页签、词典、样式标签与 `<html data-dsh-deep-research>` 归零；
 //   ③ Cordis 服务重载（单服务 dispose + 重提供）：`registerResearchCommands/Triggers/Shortcuts` 随 `scoped` 同步卸载与重挂，零重复注册与悬挂闭包；
 //   ④ 宿主槽位坍塌再重声明（`slots.inject` 合同）：槽位自动撤回并洁净重挂；
@@ -42,6 +42,7 @@ import {
   RESEARCH_USER_TEXT_NODE_KEY, RESEARCH_USER_TEXT_NODE_SLOT,
 } from '../../../packages/deep-research-pack/src/client/keys.ts'
 import {
+  installHeroHeadlineOverrideStyles,
   installMethodCoachPortalStyles,
   installMethodLibrarySelectionStyles,
   installQuestionCardNarrowFix,
@@ -297,6 +298,7 @@ test('browser-plugin ①：在真实 DSH SlotRegistry / LocaleRuntime / SidebarR
   assert.equal(b.slots.entries(RESEARCH_BRAND_MARK_SLOT).length, 1)
   assert.equal(b.slots.entries(RESEARCH_BRAND_NAME_SLOT).length, 1)
   assert.equal(b.slots.entries(RESEARCH_HERO_BRAND_MARK_SLOT).length, 1)
+  assert.equal(b.slots.entries(RESEARCH_HERO_BRAND_MARK_SLOT)[0]?.locale, 'deepResearchPack')
   assert.equal(b.slots.entries(RESEARCH_DEFAULTS_SLOT).filter((e) => e.options?.id === RESEARCH_DEFAULTS_BUTTON_ID).length, 1)
   assert.equal(b.slots.entries(RESEARCH_START_DOCK_SLOT).length, 1)
   assert.equal(b.slots.entries(RESEARCH_HERO_OPTIONS_SLOT).filter((e) => e.options?.id === RESEARCH_HERO_OPTIONS_ID).length, 1)
@@ -331,7 +333,7 @@ test('browser-plugin ①：在真实 DSH SlotRegistry / LocaleRuntime / SidebarR
   assert.deepEqual(b.activeCommands.map((c) => c.name).sort(), [RESEARCH_CMD_HUB, RESEARCH_CMD_LENS, RESEARCH_CMD_METHOD].sort())
   assert.deepEqual(b.activeTriggers.map((s) => s.id ?? s.name), [RESEARCH_TRIGGER_SOURCE])
   assert.deepEqual(b.activeShortcuts.map((s) => s.id).sort(), [RESEARCH_SHORTCUT_GRAPH, RESEARCH_SHORTCUT_HUB, RESEARCH_SHORTCUT_STATUS].sort())
-  assert.equal(document.head.querySelectorAll('style[data-dsh-deep-research]').length, 3)
+  assert.equal(document.head.querySelectorAll('style[data-dsh-deep-research]').length, 4)
   assert.equal(document.documentElement.hasAttribute('data-dsh-deep-research'), true)
 })
 
@@ -377,7 +379,7 @@ test('browser-plugin ③：Cordis 依赖服务重载（含内层 scoped 销毁�
   assert.equal(b.activeCommands.length, 3, 'layout 重载后 commandUi.register 必须仍为 3（不可叠加重复）')
   assert.equal(b.activeTriggers.length, 1, 'layout 重载后 inputTriggers 必须仍为 1（不可叠加重复）')
   assert.equal(b.activeShortcuts.length, 3, 'layout 重载后 shortcuts 必须仍为 3（不可叠加重复）')
-  assert.equal(document.head.querySelectorAll('style[data-dsh-deep-research]').length, 3, '重载后 <style> 不可叠加')
+  assert.equal(document.head.querySelectorAll('style[data-dsh-deep-research]').length, 4, '重载后 <style> 不可叠加')
 })
 
 test('browser-plugin ④：宿主槽位坍塌与重声明（slots.inject 合同）自动撤回并洁净重挂', async () => {
@@ -450,12 +452,14 @@ test('browser-plugin ⑥：LocaleRuntime 实时切换 zh ↔ en 与 styles.ts �
   const extra1 = installQuestionCardNarrowFix()
   const extra2 = installMethodCoachPortalStyles()
   const extra3 = installMethodLibrarySelectionStyles()
+  const extra4 = installHeroHeadlineOverrideStyles()
   await b.fiber.dispose()
   assert.equal(document.documentElement.hasAttribute('data-dsh-deep-research'), true)
   extra1()
   extra2()
-  assert.equal(document.documentElement.hasAttribute('data-dsh-deep-research'), true)
   extra3()
+  assert.equal(document.documentElement.hasAttribute('data-dsh-deep-research'), true)
+  extra4()
   assert.equal(document.documentElement.hasAttribute('data-dsh-deep-research'), false)
 })
 
