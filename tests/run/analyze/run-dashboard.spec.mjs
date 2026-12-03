@@ -193,6 +193,18 @@ test('场内进度与步骤推导：final/review 双命名容纳 + 流程语义'
     const steps = deriveStep(m);
     assert.equal(steps.find((s) => s.key === 'final').state, 'current');
     assert.equal(steps.find((s) => s.key === 'question').state, 'done');
+    // 有合法 delivered.json 时，buildModel 标 delivered=true 且 deriveStep 将 final 推为 done
+    writeFileSync(join(run, 'delivered.json'), JSON.stringify({
+      version: 1,
+      slug: 'x',
+      acceptedAt: '2026-12-03T00:00:00Z',
+      gate: { status: 'PASS' },
+      present: { path: 'drt_x/final/v10.md', version: 10 },
+      final: { version: 10 },
+    }));
+    const deliveredModel = buildModel(run);
+    assert.equal(deliveredModel.delivered, true);
+    assert.equal(deriveStep(deliveredModel).find((s) => s.key === 'final')?.state, 'done');
     // final.md 化石命名同样容纳
     const run2 = join(root, 'drt_y');
     mkdirSync(run2, { recursive: true });

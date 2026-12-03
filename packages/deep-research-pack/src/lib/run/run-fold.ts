@@ -62,12 +62,19 @@ function resolveStepSignal(k: StepKey, inputs: RunStepInputs): StepSignal {
 }
 
 /**
- * 步骤条推导：每步三态互斥信号 → 七步四态（最后在场的已知步 = current，之前已知未到或已过 = done/pending，unknown 绝不回填）。
+ * 步骤条推导：每步三态互斥信号 → 七步四态（最后在场的已知步 = current，之前已知未到或已过 = done/pending，unknown 绝不回填；
+ * 当 `opts.delivered === true` 且最后一步 `final` 在场时，交付收口为 `'done'`，不再永远停留 `'current'`）。
  * @param inputs - 各步闭合三态信号。
  * @param t - UI 翻译器（缺省 = 中文；组件必须传 `props.t`）。
+ * @param opts - 可选交付终态标记（`delivered: true` 时在场的末步 `final` 落 `'done'`）。
  * @returns 步骤条。
  */
-export function deriveSteps(inputs: RunStepInputs, t: PackTranslate = translateZh): readonly RunStep[] {
+export function deriveSteps(
+  inputs: RunStepInputs,
+  t: PackTranslate = translateZh,
+  opts?: { readonly delivered?: boolean },
+): readonly RunStep[] {
+  const delivered = opts?.delivered === true
   const signals = STEP_ORDER.map((k) => ({ key: k, signal: resolveStepSignal(k, inputs) }))
   let lastDone = -1
   for (const [i, item] of signals.entries()) {
@@ -82,6 +89,7 @@ export function deriveSteps(inputs: RunStepInputs, t: PackTranslate = translateZ
         return assertNever(item.signal)
     }
   }
+  const finalCompleted = delivered && lastDone === STEP_ORDER.length - 1
   return signals.map(({ key, signal }, i) => {
     switch (signal) {
       case 'unknown':
@@ -91,7 +99,7 @@ export function deriveSteps(inputs: RunStepInputs, t: PackTranslate = translateZ
         return {
           key,
           label: t(STEP_LABEL_KEYS[key]),
-          state: i < lastDone ? 'done' : i === lastDone ? 'current' : 'pending',
+          state: i < lastDone || (finalCompleted && i === lastDone) ? 'done' : i === lastDone ? 'current' : 'pending',
         }
       default:
         return assertNever(signal)

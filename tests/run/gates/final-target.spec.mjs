@@ -4,7 +4,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  deliveryFromReceipt, draftInProgress, finalAddressOf, finalPathOf, finalPathOfWithin, finalReadPlan, finalTargetOf, finalViewOf, finalVersionOfPath, watchTargetOf, isFinalAddress, latestFinalDelivery, latestPresentedFinalVersion,
+  decodeDeliveredReceipt, deliveryFromReceipt, draftInProgress, finalAddressOf, finalPathOf, finalPathOfWithin, finalReadPlan, finalTargetOf, finalViewOf, finalVersionOfPath, watchTargetOf, isFinalAddress, latestFinalDelivery, latestPresentedFinalVersion,
   sessionFileOf, shouldOpenFinal,
 } from '../../../packages/deep-research-pack/src/lib/run/final-target.ts';
 
@@ -267,6 +267,19 @@ test('deliveryFromReceipt：只认工具回执（version/slug/acceptedAt/gate.PA
   assert.equal(deliveryFromReceipt(canonical({ acceptedAt: '' })), null)
   assert.equal(deliveryFromReceipt(canonical(), 'other'), null)
   assert.equal(deliveryFromReceipt(null), null)
+})
+
+// 负例留证 2026-12-03：BUG-512——去掉 final-target.ts decodeDeliveredReceipt 的定位指针检查后，noLocator.ok 返回 true !== false（exit 1）。
+test('BUG-512：decodeDeliveredReceipt 拒绝无定位指针回执，且 templates/run/delivered.json 可原样解码', async () => {
+  const { readFileSync } = await import('node:fs')
+  const { join } = await import('node:path')
+  const noLocator = { version: 1, slug: 'drt_x', acceptedAt: '2026-12-03T00:00:00Z', gate: { status: 'PASS' } }
+  assert.equal(decodeDeliveredReceipt(noLocator).ok, false, '缺少 present/final 定位字段的回执不能一边 ok 一边让 deliveryFromReceipt 返回 null')
+  assert.equal(deliveryFromReceipt(noLocator, 'x'), null)
+
+  const tpl = JSON.parse(readFileSync(join(process.cwd(), 'packages/deep-research-pack/content/templates/run/delivered.json'), 'utf8'))
+  assert.equal(decodeDeliveredReceipt(tpl).ok, true, 'templates/run/delivered.json 必须能通过 decodeDeliveredReceipt')
+  assert.ok(deliveryFromReceipt(tpl) !== null, 'templates/run/delivered.json 必须能产出非空 delivery')
 })
 
 test('finalVersionOfPath：版本族路径才取版本', () => {

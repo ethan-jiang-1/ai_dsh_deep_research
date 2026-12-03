@@ -69,6 +69,35 @@ test('reduceStatusFeed：reset-session 同步清空 journal 与 policy state；s
 
   const retrying = reduceStatusFeed(failed, { kind: 'retry-requested' })
   assert.equal(retrying.scanSettled, false)
+  assert.equal(retrying.retrying, true)
+  assert.equal(retrying.retryFeedback, null)
+
+  const retryFailed = reduceStatusFeed(retrying, { kind: 'scan-bundle-failed', reads: { ...ABSENT_READS, bundle: 'unreadable' } })
+  assert.equal(retryFailed.retrying, false)
+  assert.equal(retryFailed.retryFeedback, 'failed')
+
+  const retrySucceeded = reduceStatusFeed(retrying, {
+    kind: 'scan-succeeded',
+    reads: { ...ABSENT_READS, bundle: 'ok', question: 'ok', receipt: 'invalid' },
+    face: populated.face,
+    receiptDelivery: null,
+    reviewVerdict: 'pass',
+    reviewDetail: 'ok',
+  })
+  assert.equal(retrySucceeded.retrying, false)
+  assert.equal(retrySucceeded.retryFeedback, 'checked')
+
+  // 非人工重试触发的后台 scan-succeeded 不得冒出重试反馈
+  const bgSucceeded = reduceStatusFeed(INITIAL_STATUS_FEED_STATE, {
+    kind: 'scan-succeeded',
+    reads: { ...ABSENT_READS, bundle: 'ok', question: 'ok' },
+    face: populated.face,
+    receiptDelivery: null,
+    reviewVerdict: 'pass',
+    reviewDetail: 'ok',
+  })
+  assert.equal(bgSucceeded.retrying, false)
+  assert.equal(bgSucceeded.retryFeedback, null)
 
   const reset = reduceStatusFeed(populated, { kind: 'reset-session' })
   assert.deepEqual(reset, INITIAL_STATUS_FEED_STATE)

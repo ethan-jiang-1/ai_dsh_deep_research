@@ -14,6 +14,7 @@ import { resolveSessionLog, readSessionEvents } from '../shared/session-log.mjs'
 import { splitFrontmatter } from '../shared/frontmatter.mjs';
 import { hasFinalVersion } from '../shared/final-version.mjs';
 import { deriveSteps, latestRunVersion } from '../../../packages/deep-research-pack/src/lib/run/run-fold.ts';
+import { decodeDeliveredReceipt } from '../../../packages/deep-research-pack/src/lib/run/final-target.ts';
 import { foldHitlPending } from '../../../packages/deep-research-pack/src/lib/events/hitl-fold.ts';
 import { terminalReadiness } from '../../../packages/deep-research-pack/src/lib/review/review-readiness.ts';
 
@@ -336,7 +337,7 @@ export function deriveStep(model) {
     findings: model.findings.length > 0 ? 'present' : 'absent',
     review: model.review ? 'present' : 'absent',
     final: model.final ? 'present' : 'absent',
-  });
+  }, undefined, { delivered: model.delivered === true });
 }
 
 /** HITL 等待检测：会话日志选择与状态折算分别复用 shared modules；扫描范围（**只扫 run 工作区组**，
@@ -416,6 +417,7 @@ export function buildModel(runDir) {
     findings: [],
     review: null,
     final: null,
+    delivered: false,
     journal: [],
     stats: { evidence: 0, drafts: 0, lastModified: null },
   });
@@ -463,6 +465,17 @@ export function buildModel(runDir) {
     } catch {
       /* 未交付 */
     }
+  }
+  const receiptRaw = read('delivered.json');
+  if (receiptRaw !== null) {
+    try {
+      if (decodeDeliveredReceipt(JSON.parse(receiptRaw)).ok) model.delivered = true;
+    } catch {
+      /* 畸形回执不算已交付 */
+    }
+  } else {
+    const acc = read('acceptance.md');
+    if (acc !== null && acc.trim() !== '') model.delivered = true;
   }
   const j = read('journal.md');
   model.journal = j ? tailJournal(j) : [];

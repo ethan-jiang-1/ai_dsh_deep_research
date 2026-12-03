@@ -364,8 +364,10 @@ try {
             reentry: ev === undefined ? null : getComputedStyle(ev).outlineStyle,
           }
         })
-        const expectedDone = expectedFace.steps.filter((s) => s.state === 'done').length
-        step(rail.cur === 1 && rail.done === expectedDone, '轨道真 CSS 步态与磁盘 deriveSteps 对账', `cur=${rail.cur} done=${rail.done}/${expectedDone}`)
+        const actualFace = fileFaceOf(boundSession.slug, { delivered }) ?? expectedFace
+        const expectedCur = actualFace.steps.filter((s) => s.state === 'current').length
+        const expectedDone = actualFace.steps.filter((s) => s.state === 'done').length
+        step(rail.cur === expectedCur && rail.done === expectedDone, '轨道真 CSS 步态与磁盘 deriveSteps 对账', `cur=${rail.cur}/${expectedCur} done=${rail.done}/${expectedDone}`)
         step(loopExpected ? rail.reentry === 'dashed' : (rail.reentry === null || rail.reentry === 'none'), '重入点虚线描边与 deriveAnchors 同源', `outline=${rail.reentry}`)
         const evMatch = seg.match(/证据 (\d+) 份/)
         step(Number(evMatch?.[1]) === expectedFace.evidenceCount, '证据计数与磁盘真值一致', `UI=${evMatch?.[1] ?? '缺'} disk=${expectedFace.evidenceCount}`)

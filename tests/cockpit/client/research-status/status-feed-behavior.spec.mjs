@@ -554,3 +554,154 @@ test('EXP-029/030 useStatusFeed：切过未观察会话不沿用旧 wasObserving
   })
   assert.equal(revealCount, 1, '从从未观察到的 s-unobs 切到 s-third 不得误触发 revealStatusTab')
 })
+
+// 负例留证 2026-12-03：BUG-512 / BUG-513——未接 delivered 给 deriveSteps 且未接入 status-receipt-retry / retrying / signal.aborted 守卫前，查询 [data-testid="status-receipt-retry"] 为 null 且过期扫描会覆写状态（exit 1）。
+test('BUG-512 / BUG-513 ResearchStatusTab：交付后轨道 final 为 done；重试有在途态、结果反馈且屏蔽过期扫描覆写', async () => {
+  const ctrl = makeStreamController()
+  let receiptText = '{bad json'
+  let pendingGate = null
+  const baseFiles = {
+    'question.md': '# Q\n\n研究问题正文\n',
+    'leads.md': '# Leads\n\n- 线索一\n',
+    'findings.md': '# Findings\n\n结论依据\n',
+    'review.md': '## readiness（终局）: PASS\n',
+    'review/readiness.json': JSON.stringify({
+      version: 2, readiness: 'PASS', conditional: false, round: 1,
+      counts: { critical: 0, major: 0, minor: 0, unverified: 0, rechecked_urls: 0 },
+    }),
+    'final.md': '# Draft\n\n终稿正文\n',
+    'final/v1.md': '# Final v1\n\n终稿 v1\n',
+  }
+  const source = {
+    async list(dir) {
+      if (dir === 'drt_retry') {
+        return {
+          ok: true,
+          value: [
+            { name: 'question.md', type: 'file' },
+            { name: 'leads.md', type: 'file' },
+            { name: 'findings.md', type: 'file' },
+            { name: 'review.md', type: 'file' },
+            { name: 'review', type: 'directory' },
+            { name: 'final.md', type: 'file' },
+            { name: 'final', type: 'directory' },
+            { name: 'delivered.json', type: 'file' },
+          ],
+        }
+      }
+      if (dir === 'drt_retry/review') return { ok: true, value: [{ name: 'readiness.json', type: 'file' }] }
+      if (dir === 'drt_retry/final') return { ok: true, value: [{ name: 'v1.md', type: 'file' }] }
+      if (dir === 'drt_retry/evidence') return { ok: true, value: [] }
+      return { ok: false, reason: 'missing' }
+    },
+    async read(path) {
+      if (path === 'drt_retry/delivered.json') {
+        if (pendingGate !== null) {
+          const text = await pendingGate.promise
+          return { ok: true, value: { text, lines: 1, eof: true } }
+        }
+        return { ok: true, value: { text: receiptText, lines: 1, eof: true } }
+      }
+      const rel = path.replace(/^drt_retry\//, '')
+      if (rel in baseFiles) return { ok: true, value: { text: baseFiles[rel], lines: 5, eof: true } }
+      return { ok: false, reason: 'missing' }
+    },
+    async version() { return { ok: true, value: '1' } },
+  }
+
+  const follow = (target, signal) => ctrl.follow(target, signal)
+  const baseProps = makeBaseProps({
+    sessionId: 's-retry',
+    follow,
+    runSource: () => source,
+  })
+  const view = render(createElement(ResearchStatusTab, baseProps))
+
+  await act(async () => {
+    ctrl.emitHistory('s-retry', [toolCall({ name: 'write', arguments: { path: 'drt_retry/question.md' } })])
+    await flushMicrotasks(25)
+  })
+  await flushUi(act)
+
+  // 未交付前：有 final.md 草稿但回执不合法 → final 步仍为 current，且报回执不合法
+  assert.match(view.container.textContent ?? '', /交付回执不合法/)
+  assert.equal(view.container.querySelector('[data-step-key="final"]')?.getAttribute('data-step-state'), 'current')
+
+  // 第 1 次重试（挂起扫描以检验在途态；完成后回执仍不合法，必须有明确结果反馈）
+  let resolveGate1
+  pendingGate = { promise: new Promise((resolve) => { resolveGate1 = resolve }) }
+  const retryBtn = view.container.querySelector('[data-testid="status-receipt-retry"]')
+  assert.ok(retryBtn, '回执报错旁必须有可定位的重试按钮')
+  fireEvent.click(retryBtn)
+  await act(async () => { await flushMicrotasks(5) })
+  assert.equal(retryBtn.disabled, true, '重试扫描进行中按钮应禁用并显式呈现在途态')
+  assert.match(view.container.textContent ?? '', /重试中/)
+
+  pendingGate = null
+  resolveGate1('{still bad')
+  await act(async () => { await flushMicrotasks(25) })
+  await flushUi(act)
+  assert.match(view.container.textContent ?? '', /已重新扫描：交付回执仍不合法/, '重扫后结果未变也必须给出明确完成反馈')
+
+  // 先以 read 绑定发起慢扫描并切到 write 绑定触发 abort 重扫；慢扫描晚归旧内容不得覆盖新扫描的已交付态
+  let resolveStale
+  const stalePromise = new Promise((resolve) => { resolveStale = resolve })
+  pendingGate = { promise: stalePromise }
+  await act(async () => {
+    ctrl.emitHistory('s-retry', [toolCall({ name: 'read', arguments: { path: 'drt_retry/question.md' } })])
+    await flushMicrotasks(25)
+  })
+
+  pendingGate = null
+  receiptText = JSON.stringify({
+    version: 1,
+    slug: 'drt_retry',
+    acceptedAt: '2026-12-03T00:00:00Z',
+    gate: { status: 'PASS' },
+    present: { path: 'drt_retry/final/v1.md', version: 1 },
+    final: { version: 1 },
+  })
+  await act(async () => {
+    ctrl.emitHistory('s-retry', [toolCall({ name: 'write', arguments: { path: 'drt_retry/question.md' } })])
+    await flushMicrotasks(25)
+  })
+  await flushUi(act)
+  assert.equal(view.container.querySelector('[data-testid="status-delivered-badge"]') !== null, true)
+  assert.equal(view.container.querySelector('[data-step-key="final"]')?.getAttribute('data-step-state'), 'done')
+
+  // 故意让被 abort 的旧扫描晚归并带回旧坏 JSON：绝不能把页面覆写回 invalid
+  await act(async () => {
+    resolveStale('{stale invalid json')
+    await flushMicrotasks(25)
+  })
+  await flushUi(act)
+  assert.equal(view.container.querySelector('[data-testid="status-delivered-badge"]') !== null, true, '被 abort 的旧扫描晚归不得覆写最新已交付结果')
+  assert.doesNotMatch(view.container.textContent ?? '', /交付回执不合法/)
+
+  // 再将回执置回坏 JSON 后重扫，随后修好回执并点击重试，确认拿到「已确认交付」反馈
+  receiptText = '{bad again'
+  await act(async () => {
+    view.rerender(createElement(ResearchStatusTab, {
+      ...baseProps,
+      runSource: () => ({ ...source }),
+    }))
+    await flushMicrotasks(25)
+  })
+  await flushUi(act)
+  assert.match(view.container.textContent ?? '', /交付回执不合法/)
+
+  receiptText = JSON.stringify({
+    version: 1,
+    slug: 'drt_retry',
+    acceptedAt: '2026-12-03T00:00:00Z',
+    gate: { status: 'PASS' },
+    present: { path: 'drt_retry/final/v1.md', version: 1 },
+    final: { version: 1 },
+  })
+  fireEvent.click(view.container.querySelector('[data-testid="status-receipt-retry"]'))
+  await act(async () => { await flushMicrotasks(25) })
+  await flushUi(act)
+  assert.equal(view.container.querySelector('[data-testid="status-delivered-badge"]') !== null, true)
+  assert.equal(view.container.querySelector('[data-step-key="final"]')?.getAttribute('data-step-state'), 'done')
+  assert.match(view.container.textContent ?? '', /已重新扫描：已确认交付/)
+})

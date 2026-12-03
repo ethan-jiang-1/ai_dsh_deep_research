@@ -41,6 +41,8 @@ export interface StatusFeedState {
   readonly reviewVerdict: ReviewVerdict
   readonly reviewDetail: string | null
   readonly scanSettled: boolean
+  readonly retrying: boolean
+  readonly retryFeedback: 'checked' | 'failed' | null
   readonly memberSummaries: Readonly<Record<string, MemberActivitySummary>>
 }
 
@@ -60,6 +62,8 @@ export const INITIAL_STATUS_FEED_STATE: StatusFeedState = {
   reviewVerdict: 'absent',
   reviewDetail: null,
   scanSettled: false,
+  retrying: false,
+  retryFeedback: null,
   memberSummaries: {},
 }
 
@@ -113,6 +117,8 @@ export function reduceStatusFeed(state: StatusFeedState, action: StatusFeedActio
         receiptDangling: false,
         reads: ABSENT_READS,
         scanSettled: false,
+        retrying: false,
+        retryFeedback: null,
         unbound: action.trust.kind === 'unbound' && state.journalSeen,
         kickoffHold: action.trust.kind === 'suppressed' && action.trust.reason === 'kickoff',
       }
@@ -128,6 +134,8 @@ export function reduceStatusFeed(state: StatusFeedState, action: StatusFeedActio
         reviewVerdict: 'absent',
         reviewDetail: null,
         scanSettled: true,
+        retrying: false,
+        retryFeedback: state.retrying ? 'failed' : state.retryFeedback,
       }
     case 'scan-succeeded':
       return {
@@ -139,6 +147,8 @@ export function reduceStatusFeed(state: StatusFeedState, action: StatusFeedActio
         reviewVerdict: action.reviewVerdict,
         reviewDetail: action.reviewDetail,
         scanSettled: true,
+        retrying: false,
+        retryFeedback: state.retrying ? 'checked' : state.retryFeedback,
       }
     case 'scan-threw':
       return {
@@ -150,9 +160,11 @@ export function reduceStatusFeed(state: StatusFeedState, action: StatusFeedActio
         reviewVerdict: 'absent',
         reviewDetail: null,
         scanSettled: true,
+        retrying: false,
+        retryFeedback: state.retrying ? 'failed' : state.retryFeedback,
       }
     case 'retry-requested':
-      return { ...state, scanSettled: false }
+      return { ...state, scanSettled: false, retrying: true, retryFeedback: null }
     case 'member-summaries':
       return {
         ...state,

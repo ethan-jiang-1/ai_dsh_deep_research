@@ -30,6 +30,22 @@ test('步骤条基本形态与顺序（立项→组队→侦察→挖掘→综�
   assert.equal(gap[4].state, 'pending')
 })
 
+// 负例留证 2026-12-03：BUG-512——去掉 run-fold.ts deriveSteps 对 opts?.delivered === true 的终态推进后，末尾 final 步返回 'current' 而非 'done'（exit 1）。
+test('BUG-512：delivered=true 且 final=present 时交付步转为 done；未交付/缺席/unknown 不伪造 done', () => {
+  const full = /** @type {const} */ ({ question: 'present', team: 'present', leads: 'present', evidence: 5, findings: 'present', review: 'present', final: 'present' })
+  const deliveredSteps = deriveSteps(full, undefined, { delivered: true })
+  assert.deepEqual(deliveredSteps.map((s) => s.state), ['done', 'done', 'done', 'done', 'done', 'done', 'done'])
+
+  const draftOnly = deriveSteps(full, undefined, { delivered: false })
+  assert.equal(draftOnly.at(-1)?.state, 'current')
+
+  const absentFinal = deriveSteps({ ...full, final: /** @type {const} */ ('absent') }, undefined, { delivered: true })
+  assert.equal(absentFinal.at(-1)?.state, 'pending')
+
+  const unknownFinal = deriveSteps({ ...full, final: /** @type {const} */ ('unknown') }, undefined, { delivered: true })
+  assert.equal(unknownFinal.at(-1)?.state, 'unknown')
+})
+
 // 负例留证 2026-11-22：BUG-359/360；BUG-361/367；BUG-381/382
 test('BUG-359/360/361/367/381/382 读失败/空内容步进 unknown，永不被后续 final 补成 done', () => {
   const s1 = deriveSteps({ question: 'present', team: 'present', leads: 'present', evidence: 'unknown', findings: 'present', review: 'unknown', final: 'present' })

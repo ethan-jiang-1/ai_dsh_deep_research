@@ -1,0 +1,26 @@
+{
+  "version": 1,
+  "slug": "drt_<slug>",
+  "acceptedAt": "<ISO 时间，如 2026-12-03T00:00:00+08:00>",
+  "gate": {
+    "status": "PASS",
+    "exit": 0
+  },
+  "present": {
+    "path": "drt_<slug>/final/v1.md",
+    "version": 1,
+    "callId": "<present tool callId（可选）>"
+  },
+  "final": {
+    "version": 1,
+    "sha256": "<可选：final/v1.md sha256>"
+  },
+  "readable": {
+    "path": "final/readable-v1.md",
+    "sha256": "<可选：final/readable-v1.md sha256>"
+  },
+  "audit": {
+    "critical": 0,
+    "sha256": "<可选：audit.md sha256；安装态无审计工具时省略或写 no machine audit (install-only)>"
+  }
+}

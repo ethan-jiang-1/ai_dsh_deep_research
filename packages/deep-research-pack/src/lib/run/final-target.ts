@@ -302,7 +302,7 @@ export interface DeliveredReceiptData {
   readonly final?: { readonly version?: number }
 }
 
-/** 边界 Schema 解码器：验证 `delivered.json` 必须具备 `version=1`、非空 `slug/acceptedAt` 与 `gate.status=PASS`。 */
+/** 边界 Schema 解码器：验证 `delivered.json` 必须具备 `version=1`、非空 `slug/acceptedAt`、`gate.status=PASS` 与可定位的 `present`/`final` 目标。 */
 export function decodeDeliveredReceipt(raw: unknown): { readonly ok: true; readonly value: DeliveredReceiptData } | { readonly ok: false; readonly detail: string } {
   if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) {
     return { ok: false, detail: 'delivered.json root must be an object' }
@@ -316,6 +316,18 @@ export function decodeDeliveredReceipt(raw: unknown): { readonly ok: true; reado
   }
   const gate = typeof record.gate === 'object' && record.gate !== null ? record.gate as { status?: unknown } : null
   if (gate?.status !== 'PASS') return { ok: false, detail: 'delivered.json gate.status must be PASS' }
+  const present = typeof record.present === 'object' && record.present !== null
+    ? record.present as { path?: unknown; version?: unknown }
+    : null
+  const final = typeof record.final === 'object' && record.final !== null
+    ? record.final as { version?: unknown }
+    : null
+  const hasPresentPath = typeof present?.path === 'string' && present.path.trim() !== ''
+  const hasPresentVersion = typeof present?.version === 'number' && Number.isSafeInteger(present.version) && present.version > 0
+  const hasFinalVersion = typeof final?.version === 'number' && Number.isSafeInteger(final.version) && final.version > 0
+  if (!hasPresentPath && !hasPresentVersion && !hasFinalVersion) {
+    return { ok: false, detail: 'delivered.json missing present/final delivery target' }
+  }
   return {
     ok: true,
     value: record as DeliveredReceiptData,

@@ -233,6 +233,7 @@ export function planRuntimeCleanup(entries, {
  *   runNames?: readonly string[],
  *   sessionGroups?: readonly string[],
  *   sceneFiles?: readonly string[],
+ *   danglingWorkspaces?: readonly { id: string, path: string }[],
  * }} snapshot
  * @returns {Array<{ area: string, path: string, kind: string, detail: string }>}
  */
@@ -244,6 +245,7 @@ export function auditRuntimeLayout({
   runNames = [],
   sessionGroups = [],
   sceneFiles = [],
+  danglingWorkspaces = [],
 } = {}) {
   /** @type {Array<{ area: string, path: string, kind: string, detail: string }>} */
   const issues = []
@@ -269,8 +271,88 @@ export function auditRuntimeLayout({
       }
     }
   }
+  for (const ws of danglingWorkspaces) {
+    issues.push({
+      area: 'harness-home',
+      path: `runtime/harness-home/storages/workspace.json#${ws.id}`,
+      kind: 'dangling-workspace',
+      detail: `登记工作区目录已不存在：${ws.path}`,
+    })
+  }
   for (const name of sceneFiles) {
     issues.push({ area: 'scenes', path: `runtime/scenes/${name}`, kind: 'loose-scene-file', detail: 'scenes/ 根只应放五件套场景包目录，不应平铺散图/散文件' })
   }
   return issues
+}
+
+/**
+ * 规划 `--prune-home` 清理：活通道或带活锁的 smoke 会话组一律保留，防止删盘导致在飞 UI 报 bundle 读不到。
+ * @param {readonly { relPath: string, sizeBytes?: number, newestMtimeMs: number, symlink?: boolean, hasActiveLock?: boolean, reason?: string }[]} candidates
+ * @param {{ liveChannelActive?: boolean }} [options]
+ */
+export function planHomeCleanup(candidates, { liveChannelActive = false } = {}) {
+  if (!Array.isArray(candidates)) throw new Error('runtime-clean: candidates 必须是数组')
+  const remove = []
+  const keep = []
+  for (const item of candidates) {
+    const entry = {
+      relPath: item.relPath,
+      sizeBytes: Number.isFinite(item.sizeBytes) && (item.sizeBytes ?? 0) > 0 ? Number(item.sizeBytes) : 0,
+      newestMtimeMs: item.newestMtimeMs,
+      reason: item.reason ?? 'home-debris',
+    }
+    if (item.symlink === true) {
+      keep.push({ ...entry, reason: 'symlink' })
+      continue
+    }
+    if (item.hasActiveLock === true) {
+      keep.push({ ...entry, reason: 'active-lock' })
+      continue
+    }
+    if (liveChannelActive && item.reason === 'smoke-session-group') {
+      keep.push({ ...entry, reason: 'live-channel' })
+      continue
+    }
+    remove.push(entry)
+  }
+  remove.sort((a, b) => a.relPath.localeCompare(b.relPath))
+  keep.sort((a, b) => a.relPath.localeCompare(b.relPath))
+  return { remove, keep, removeBytes: remove.reduce((sum, entry) => sum + entry.sizeBytes, 0) }
+}
+
+/**
+ * 裁剪 `storages/workspace.json` 中磁盘路径已不存在的悬空工作区记录（纯函数，不改原对象）。
+ * @param {Record<string, any>} registry
+ * @param {(workspacePath: string) => boolean} pathExists
+ */
+export function pruneDanglingWorkspaces(registry, pathExists) {
+  if (registry === null || typeof registry !== 'object') {
+    throw new Error('runtime-clean: workspace.json 必须是对象')
+  }
+  if (typeof pathExists !== 'function') {
+    throw new Error('runtime-clean: pathExists 必须是函数')
+  }
+  const tables = registry.tables && typeof registry.tables === 'object' ? { ...registry.tables } : {}
+  const srcWorkspaces = tables.workspaces && typeof tables.workspaces === 'object' ? tables.workspaces : {}
+  /** @type {Record<string, unknown>} */
+  const nextWorkspaces = {}
+  /** @type {Array<{ id: string, path: string }>} */
+  const removed = []
+  for (const [id, entry] of Object.entries(srcWorkspaces)) {
+    const wsPath = typeof entry?.path === 'string' ? entry.path : ''
+    if (wsPath === '' || !pathExists(wsPath)) {
+      removed.push({ id, path: wsPath })
+    } else {
+      nextWorkspaces[id] = entry
+    }
+  }
+  tables.workspaces = nextWorkspaces
+  const globalObj = registry.global && typeof registry.global === 'object' ? { ...registry.global } : {}
+  if (Array.isArray(globalObj.workspaceIds)) {
+    globalObj.workspaceIds = globalObj.workspaceIds.filter((id) => Object.hasOwn(nextWorkspaces, id))
+  }
+  return {
+    next: { ...registry, global: globalObj, tables },
+    removed,
+  }
 }

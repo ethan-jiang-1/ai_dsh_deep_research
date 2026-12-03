@@ -139,6 +139,18 @@
   text-decoration: underline;
 }
 
+.retryLink:disabled {
+  opacity: 0.6;
+  cursor: default;
+  text-decoration: none;
+}
+
+.retryFeedback {
+  margin-left: 6px;
+  font-size: 11.5px;
+  color: var(--dsw-alias-label-secondary);
+}
+
 .decisionsLine {
   font-size: 11.5px;
   color: var(--dsw-alias-label-tertiary);

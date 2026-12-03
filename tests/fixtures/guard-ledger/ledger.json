@@ -2918,6 +2918,22 @@
       "oracleType": "canonical",
       "status": "closed",
       "redRecipe": "ABS_PATH_RE 收窄到只认行首路径 → BUG-498 用例（引文内 home 前缀）变绿即漏检；<HOME> 占位形态仍须不判违约"
+    },
+    {
+      "id": "BUG-512",
+      "mechanism": "交付完成后 deriveSteps({ delivered: true }) 必须将末步 final 推为 done，且 delivered.json 须带可定位指针与完整模板",
+      "guard": "tests/run/shared/run-fold.spec.mjs",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "去掉 run-fold.ts deriveSteps 对 opts?.delivered === true 的终态推进后，末尾 final 步返回 'current' 而非 'done'"
+    },
+    {
+      "id": "BUG-513",
+      "mechanism": "状态页签重试按钮提供在途禁用与明确结果反馈，且 useStatusFeed 屏蔽已取消/过期 scan 覆盖",
+      "guard": "tests/cockpit/client/research-status/status-feed-behavior.spec.mjs",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "去掉 useStatusFeed retrying / signal.aborted 守卫与 status-receipt-retry 按钮后，点击重试无状态反馈且过期扫描覆写新状态"
     }
   ]
 }

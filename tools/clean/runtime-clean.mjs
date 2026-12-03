@@ -14,14 +14,16 @@
 // 用法：node tools/clean/runtime-clean.mjs [--older-than <days>] [--keep-latest <n>] [--cache] [--prune-home] [--audit] [--yes]
 // 退出码：0 = 成功（含无事可做 / dry-run / audit）；1 = 删除失败；2 = 用法/前置错。
 import { localDateStr } from '../../checks/lib/shared/local-date.mjs'
-import { existsSync, lstatSync, readdirSync, readFileSync, rmSync } from 'node:fs'
+import { existsSync, lstatSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname, join, relative, resolve, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import {
   auditRuntimeLayout,
   classifyHomeDebris,
   classifyRuntimePath,
+  planHomeCleanup,
   planRuntimeCleanup,
+  pruneDanglingWorkspaces,
 } from '../../checks/lib/channel/runtime-clean-core.mjs'
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..')
@@ -217,8 +219,20 @@ function insideRuntime(path) {
   return rel !== '' && rel !== '..' && !rel.startsWith(`..${sep}`) && !rel.startsWith('/')
 }
 
+function readWorkspaceRegistry() {
+  const wsPath = join(HARNESS_HOME, 'storages', 'workspace.json')
+  if (!existsSync(wsPath)) return null
+  try {
+    return { wsPath, data: JSON.parse(readFileSync(wsPath, 'utf8')) }
+  } catch {
+    return null
+  }
+}
+
 function runAudit() {
   const topNames = safeListNames(RUNTIME)
+  const reg = readWorkspaceRegistry()
+  const danglingWorkspaces = reg === null ? [] : pruneDanglingWorkspaces(reg.data, existsSync).removed
   const issues = auditRuntimeLayout({
     topNames,
     homeChildren: safeListNames(HARNESS_HOME),
@@ -227,6 +241,7 @@ function runAudit() {
     runNames: safeListNames(join(HARNESS_HOME, 'runs')),
     sessionGroups: safeListNames(join(HARNESS_HOME, 'sessions')),
     sceneFiles: safeListNames(join(RUNTIME, 'scenes'), (ent) => !ent.isDirectory() && !ent.name.startsWith('.')),
+    danglingWorkspaces,
   })
   console.log('runtime-clean: 结构审计（只读）')
   for (const name of topNames) {
@@ -258,8 +273,13 @@ const plan = planRuntimeCleanup(entries, {
   liveChannelActive,
 })
 const homeDebris = options.pruneHome ? collectHomeDebris() : []
-const homeRemove = homeDebris.filter((item) => !item.symlink)
-const homeSkipped = homeDebris.filter((item) => item.symlink)
+const homePlan = planHomeCleanup(homeDebris, { liveChannelActive })
+const homeRemove = homePlan.remove
+const homeKept = homePlan.keep
+const reg = options.pruneHome ? readWorkspaceRegistry() : null
+const wsPrunePlan = reg === null ? { next: null, removed: [] } : pruneDanglingWorkspaces(reg.data, existsSync)
+const danglingWsToPrune = liveChannelActive ? [] : wsPrunePlan.removed
+const danglingWsKept = liveChannelActive ? wsPrunePlan.removed : []
 const allRemove = [...plan.remove, ...homeRemove]
 const totalRemoveBytes = allRemove.reduce((sum, entry) => sum + entry.sizeBytes, 0)
 const cutoff = new Date(plan.cutoff).toISOString()
@@ -273,10 +293,16 @@ function printPlan() {
   for (const entry of allRemove) {
     console.log(`REMOVE  ${mb(entry.sizeBytes).padStart(9)}  ${localDate(entry.newestMtimeMs)}  ${entry.relPath}  (${entry.reason})`)
   }
-  for (const entry of [...plan.keep, ...homeSkipped.map((x) => ({ ...x, reason: 'symlink' }))]) {
+  for (const ws of danglingWsToPrune) {
+    console.log(`PRUNE   workspace.json#${ws.id}  (${ws.path})`)
+  }
+  for (const entry of [...plan.keep, ...homeKept]) {
     console.log(`KEEP    ${mb(entry.sizeBytes).padStart(9)}  ${localDate(entry.newestMtimeMs)}  ${entry.relPath}  (${entry.reason})`)
   }
-  console.log(`合计：remove ${allRemove.length} 项 / ${mb(totalRemoveBytes)}；keep ${plan.keep.length + homeSkipped.length} 项`)
+  for (const ws of danglingWsKept) {
+    console.log(`KEEP    workspace.json#${ws.id}  (${ws.path})  (live-channel)`)
+  }
+  console.log(`合计：remove ${allRemove.length} 项 / ${mb(totalRemoveBytes)}；prune-ws ${danglingWsToPrune.length} 项；keep ${plan.keep.length + homeKept.length + danglingWsKept.length} 项`)
   if (!options.yes) console.log('dry-run：没有删除任何文件。确认后加 --yes 执行（仍只限上方 REMOVE 清单）。')
 }
 
@@ -304,6 +330,17 @@ for (const entry of allRemove) {
     console.log(`DELETED ${entry.relPath}`)
   } catch (error) {
     console.error(`runtime-clean: 删除失败 ${entry.relPath}：${error.message}`)
+    failed++
+  }
+}
+if (danglingWsToPrune.length > 0 && reg !== null && wsPrunePlan.next !== null) {
+  try {
+    const tmpWs = `${reg.wsPath}.tmp.${process.pid}`
+    writeFileSync(tmpWs, `${JSON.stringify(wsPrunePlan.next, null, 2)}\n`)
+    renameSync(tmpWs, reg.wsPath)
+    console.log(`PRUNED ${danglingWsToPrune.length} dangling workspace(s) from storages/workspace.json`)
+  } catch (error) {
+    console.error(`runtime-clean: 裁剪 storages/workspace.json 失败：${error.message}`)
     failed++
   }
 }

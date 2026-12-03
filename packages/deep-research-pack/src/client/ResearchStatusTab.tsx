@@ -62,7 +62,7 @@ export function ResearchStatusTab(props: ResearchStatusTabProps): ReactNode {
     ? (props as { useTabInfo: () => { tab?: { actions?: { bindCommands?: (c: { refresh: () => void }) => () => void } } } }).useTabInfo()
     : undefined
   const {
-    rows, hitl, face, unbound, trust, kickoffHold, error, reads, reviewVerdict, scanSettled, retry,
+    rows, hitl, face, unbound, trust, kickoffHold, error, reads, reviewVerdict, scanSettled, retrying, retryFeedback, retry,
     memberSummaries, members, delivery, streamFailure, anchors, health, versionFace, receiptDangling,
   } = useStatusFeed(props)
   useEffect(() => {
@@ -172,6 +172,15 @@ export function ResearchStatusTab(props: ResearchStatusTabProps): ReactNode {
       : activityRunning
         ? 'ongoing'
         : 'idle'
+  const retryLabel = props.t(retrying ? 'retrying' : 'retry')
+  const retryFeedbackText = (() => {
+    if (retrying || retryFeedback === null) return null
+    if (retryFeedback === 'failed') return props.t('statusRetryFailed')
+    if (receiptIssue === 'statusReceiptInvalid') return props.t('statusRetryStillInvalid')
+    if (receiptIssue !== null || statusNotices.length > 0) return props.t('statusRetryUnchanged')
+    if (delivery !== null) return props.t('statusRetryDelivered')
+    return props.t('statusRetryRecovered')
+  })()
   const activeMembers = members.filter((m) => m.phase === 'active')
   const runDir = face?.runDir ?? (trust.kind === 'bound' ? `drt_${trust.slug}` : null)
   const reviewDraftPath = face !== null && face.hasFinal && runDir !== null ? `${runDir}/final.md` : null
@@ -201,7 +210,8 @@ export function ResearchStatusTab(props: ResearchStatusTabProps): ReactNode {
       {scanSettled && trust.kind === 'bound' && reads.bundle !== 'ok' && (
         <div className={`${css.bannerError} ${css.bannerErrorText}`}>
           {props.t('statusReadFailed')}
-          <button type="button" onClick={retry} className={css.retryLink}>{props.t('retry')}</button>
+          <button type="button" disabled={retrying} onClick={retry} className={css.retryLink}>{retryLabel}</button>
+          {retryFeedbackText !== null && <span className={css.retryFeedback} data-testid="status-retry-feedback">{retryFeedbackText}</span>}
         </div>
       )}
 
@@ -260,7 +270,7 @@ export function ResearchStatusTab(props: ResearchStatusTabProps): ReactNode {
               <div key={notice.id} className={css.warnRow}>
                 <IconWarningOutlineRegular size={13} />
                 <span className={css.warnText}>{props.t(notice.key)}</span>
-                <button type="button" onClick={retry} className={css.retryLink}>{props.t('retry')}</button>
+                <button type="button" disabled={retrying} onClick={retry} className={css.retryLink}>{retryLabel}</button>
               </div>
             ))}
           </div>
@@ -291,7 +301,7 @@ export function ResearchStatusTab(props: ResearchStatusTabProps): ReactNode {
             hasEvidenceNotice ? null : (
               <span className={css.warnText}>
                 {props.t('statusEvidenceReadFailed')}
-                <button type="button" onClick={retry} className={css.retryLink}>{props.t('retry')}</button>
+                <button type="button" disabled={retrying} onClick={retry} className={css.retryLink}>{retryLabel}</button>
               </span>
             )
           ) : (
@@ -301,7 +311,7 @@ export function ResearchStatusTab(props: ResearchStatusTabProps): ReactNode {
           {receiptIssue !== null && (
             <span className={css.warnText}>
               {props.t(receiptIssue)}
-              <button type="button" onClick={retry} className={css.retryLink}>{props.t('retry')}</button>
+              <button type="button" disabled={retrying} onClick={retry} data-testid="status-receipt-retry" className={css.retryLink}>{retryLabel}</button>
             </span>
           )}
           {delivery !== null && receiptIssue === null && (
@@ -315,6 +325,9 @@ export function ResearchStatusTab(props: ResearchStatusTabProps): ReactNode {
           {planIssueKey !== null && (
             <span className={css.planUnknown}>{props.t('statusPlanVersionUnknown')}</span>
           )}
+          {retryFeedbackText !== null && (
+            <span className={css.retryFeedback} data-testid="status-retry-feedback">{retryFeedbackText}</span>
+          )}
         </div>
       )}
 
@@ -322,6 +335,7 @@ export function ResearchStatusTab(props: ResearchStatusTabProps): ReactNode {
         <QualityRadar
           matrix={face.evidenceMatrix}
           onRetry={retry}
+          retrying={retrying}
           {...(props.sessionId !== undefined && runDir !== null && props.openEvidence !== undefined
             ? {
                 onOpenEvidence: (cardFile: string) => {

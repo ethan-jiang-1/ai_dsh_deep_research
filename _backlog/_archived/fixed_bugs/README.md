@@ -6,6 +6,8 @@
 
 | Bug | 标题 | 修复 commit | 日期 |
 |---|---|---|---|
+| [BUG-513](BUG-513-status-retry-silent-and-stale-receipt-read.md) | 「研究状态」页签重试按钮在途禁用与双语结果反馈 + 过期中止扫描屏蔽 | （status-state + status-feed-behavior 竞态与反馈用例） | 2026-12-03 |
+| [BUG-512](BUG-512-delivery-step-never-done-and-receipt-template.md) | 交付后流程轨道终步推进 `done` + `delivered.json` 模板与定位指针校验 | （run-fold + final-target + run-dashboard + client-load.entry） | 2026-12-03 |
 | [BUG-508](BUG-508-silent-zone-broadcast-recurrence-after-fix.md) | 静默区播报复发 → 可执行下一步（派发后写 journal）+ D65 narration/interactive 分型（均 exit 1） | （template-contract + silent-zone-core 22 例 + 3 场真跑复测） | 2026-12-01 |
 | [BUG-511](BUG-511-silent-zone-audit-counts-zero-width-only-as-visible.md) | 静默区审计把 U+200B 零宽占位计成可见播报 → 剥 Cf 格式符后判空 + 零宽单独计数 | （silent-zone-core.spec 三例 + agent-d 实跑由 RED 转 PASS） | 2026-12-01 |
 | [BUG-504](BUG-504-r2-claim-round-missing-critical-verdicts.md) | r2 轮 claim 复核漏 C1/C9 critical → 类修 §5 轮覆盖句 + 守卫；实例修由真实 critic `3a74c98d` 重裁并入 `verdicts-r2` | （template-contract.spec + verdict-audit 实跑 PASS） | 2026-12-01 |

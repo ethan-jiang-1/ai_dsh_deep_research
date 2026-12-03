@@ -10,7 +10,9 @@ import {
   auditRuntimeLayout,
   classifyHomeDebris,
   classifyRuntimePath,
+  planHomeCleanup,
   planRuntimeCleanup,
+  pruneDanglingWorkspaces,
   RUNTIME_TOP_LEVEL_BUCKETS,
 } from '../../../checks/lib/channel/runtime-clean-core.mjs'
 
@@ -172,4 +174,39 @@ test('planRuntimeCleanup：真实临时 filesystem（symlink + utimes 回拨 mti
   assert.throws(() => planRuntimeCleanup([], { now: Number.NaN }), /now 必须是有限数/)
   assert.throws(() => planRuntimeCleanup([], { olderThanDays: -1 }), /olderThanDays/)
   assert.throws(() => planRuntimeCleanup([], { keepLatest: -1 }), /keepLatest/)
+})
+
+test('planHomeCleanup & pruneDanglingWorkspaces：活通道/活锁时保护 smoke 会话组，空闲时可清并同步裁掉悬空 workspace.json', () => {
+  const candidates = [
+    { relPath: 'harness-home/_archive-old', sizeBytes: 10, newestMtimeMs: old(30), symlink: false, reason: 'home-debris' },
+    { relPath: 'harness-home/sessions/--Users-x-runtime-smoke-workspace-cdp-ask-1--', sizeBytes: 20, newestMtimeMs: fresh(1), symlink: false, reason: 'smoke-session-group' },
+    { relPath: 'harness-home/sessions/--Users-x-runtime-smoke-workspace-cdp-ask-2--', sizeBytes: 30, newestMtimeMs: old(30), symlink: false, reason: 'smoke-session-group', hasActiveLock: true },
+  ]
+  const livePlan = planHomeCleanup(candidates, { liveChannelActive: true })
+  assert.deepEqual(livePlan.remove.map((c) => c.relPath), ['harness-home/_archive-old'])
+  const liveKept = new Map(livePlan.keep.map((c) => [c.relPath, c.reason]))
+  assert.equal(liveKept.get('harness-home/sessions/--Users-x-runtime-smoke-workspace-cdp-ask-1--'), 'live-channel')
+  assert.equal(liveKept.get('harness-home/sessions/--Users-x-runtime-smoke-workspace-cdp-ask-2--'), 'active-lock')
+
+  const idlePlan = planHomeCleanup(candidates, { liveChannelActive: false })
+  assert.deepEqual(
+    idlePlan.remove.map((c) => c.relPath),
+    ['harness-home/_archive-old', 'harness-home/sessions/--Users-x-runtime-smoke-workspace-cdp-ask-1--'],
+  )
+  assert.equal(idlePlan.keep.find((c) => c.relPath.endsWith('cdp-ask-2--'))?.reason, 'active-lock')
+
+  const registry = {
+    unit: { name: 'workspace', version: 2 },
+    global: { initialized: true, workspaceIds: ['ws-ok', 'ws-dead'] },
+    tables: {
+      workspaces: {
+        'ws-ok': { path: '/repo/research-workspace', sessionIds: ['s1'] },
+        'ws-dead': { path: '/repo/runtime/smoke-workspace/cdp-ask-1', sessionIds: ['s2'] },
+      },
+    },
+  }
+  const pruned = pruneDanglingWorkspaces(registry, (p) => p === '/repo/research-workspace')
+  assert.deepEqual(pruned.removed.map((r) => r.id), ['ws-dead'])
+  assert.deepEqual(pruned.next.global.workspaceIds, ['ws-ok'])
+  assert.deepEqual(Object.keys(pruned.next.tables.workspaces), ['ws-ok'])
 })

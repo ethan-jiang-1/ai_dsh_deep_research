@@ -2489,7 +2489,7 @@
       "class": "unit-pure",
       "cost": "fast-inproc",
       "uniqueClaim": "final-target 回归 —— 终稿页签的纯折算（keyless）：交付事件折叠 + 地址认领 + 读面定表。",
-      "oracleType": "self-referential",
+      "oracleType": "canonical",
       "sunset": "随被测模块删除"
     },
     {

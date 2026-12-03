@@ -18,9 +18,11 @@
 
 | 卡 | 状态 | 严重级 | 一句话 |
 |---|---|---|---|
-
+| — | — | — | 活跃池已清零（最近已修详见下方与 `_archived/fixed_bugs/`） |
 
 ## 最近归档
+
+- 2026-12-03：[BUG-512](../_archived/fixed_bugs/BUG-512-delivery-step-never-done-and-receipt-template.md)（`已修` — 交付后轨道终步推进 `done` + `delivered.json` 模板与定位指针校验）、[BUG-513](../_archived/fixed_bugs/BUG-513-status-retry-silent-and-stale-receipt-read.md)（`已修` — 重试在途禁用与双语结果反馈 + 过期中止扫描屏蔽）
 （2026-12-01 单张〔508〕：[508](../_archived/fixed_bugs/BUG-508-silent-zone-broadcast-recurrence-after-fix.md) 机制（派发后写 journal、对话零可见文本）+ 守卫入树后 3 场复测 = 2×PASS 0 + 1×narration；按卡上裁定落 D65 （interactive RED / narration MAJOR，均 exit 1）；守卫 = template-contract + silent-zone-core 22 例。
 
 （2026-12-01 单张〔504〕：[504](../_archived/fixed_bugs/BUG-504-r2-claim-round-missing-critical-verdicts.md) r2 轮 C1/C9 已由真实 critic child 重裁、raw 逐字入 `verdicts-r2.json`，`verdict-audit` PASS（claim 10 / critical 9 / covered 9）；类修 = synthesis §5 轮覆盖句 + 守卫。另同批立并修 [BUG-511](../_archived/fixed_bugs/BUG-511-silent-zone-audit-counts-zero-width-only-as-visible.md)（静默区审计剥 Cf 零宽占位后判空，真跑由 RED 转 PASS）。

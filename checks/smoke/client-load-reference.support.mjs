@@ -10,7 +10,7 @@ import { sessionBundleOf } from '../../packages/deep-research-pack/src/lib/run/b
 import { deriveSteps, latestRunVersion } from '../../packages/deep-research-pack/src/lib/run/run-fold.ts'
 import { foldHitlPending } from '../../packages/deep-research-pack/src/lib/events/hitl-fold.ts'
 import { readinessOfSources } from '../../packages/deep-research-pack/src/lib/review/review-readiness.ts'
-import { latestFinalDelivery } from '../../packages/deep-research-pack/src/lib/run/final-target.ts'
+import { decodeDeliveredReceipt, latestFinalDelivery } from '../../packages/deep-research-pack/src/lib/run/final-target.ts'
 import { selectBoundSession } from '../lib/harness/client-load-select.mjs'
 
 /**
@@ -127,7 +127,7 @@ export function prepareClientLoadReference({ root, sessionsRoot, sessionGroup })
   // 盘侧真值取数函数化（2026-10-11 首验教训）：绑定对象可能是在飞 run——evidence/final.md
   // 随分析员写盘而增长，boot 前取的快照到断言时刻可能已过期（实测首验红：UI 4 份 vs 快照 2 份）。
   // 断言处用 fileFaceOf 现扫；快照版 expectedFace 只供前置判空与非时敏字段（问题行）。
-  const fileFaceOf = (slug) => {
+  const fileFaceOf = (slug, opts = {}) => {
     const base = bundleBaseOf(slug)
     if (base === null) return null
     const names = new Set(readdirSync(base))
@@ -153,9 +153,18 @@ export function prepareClientLoadReference({ root, sessionsRoot, sessionGroup })
       ? (reading.pass ? false : true)
       : null
     const versions = existsSync(join(base, 'final')) ? latestRunVersion(readdirSync(join(base, 'final'))) : 0
-    // 步态盘侧真值（BUG-001 轮修正）：done/current 期望随磁盘文件走——绑到的会话不一定是
-    // 已交付 run（在飞 bundle 只做了一部分步骤）；deriveSteps 与页签同一谓词，期望值不再
-    // 隐含"六步全绿 + 回边"的已交付假设。
+    let receiptDelivered = false
+    if (names.has('delivered.json')) {
+      try {
+        const parsedReceipt = JSON.parse(readFileSync(join(base, 'delivered.json'), 'utf8'))
+        receiptDelivered = decodeDeliveredReceipt(parsedReceipt).ok
+      } catch {
+        receiptDelivered = false
+      }
+    }
+    const delivered = opts.delivered ?? receiptDelivered
+    // 步态盘侧真值（BUG-001 / BUG-512）：done/current 期望随磁盘文件与交付态走；
+    // 仅当交付已确认（present 或合法回执）时最后一步 final 才由 current 收口为 done。
     const steps = deriveSteps({
       question: names.has('question.md') ? 'present' : 'absent',
       team: names.has('question.md') ? 'present' : 'absent',
@@ -164,7 +173,7 @@ export function prepareClientLoadReference({ root, sessionsRoot, sessionGroup })
       findings: names.has('findings.md') ? 'present' : 'absent',
       review: names.has('review.md') ? 'present' : 'absent',
       final: names.has('final.md') ? 'present' : 'absent',
-    })
+    }, undefined, { delivered })
     return { base, evidenceCount, delivered: names.has('final.md'), hasQuestion: names.has('question.md'), firstLine, questionLine, steps, reviewFail, versions }
   }
 

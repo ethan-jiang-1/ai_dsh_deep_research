@@ -11,9 +11,10 @@ import { PACK } from './preset-helpers.mjs';
 
 export const TEMPLATES_DIR = join(PACK, 'content', 'templates', 'run');
 
-/** run bundle 模板 schema 集：8 个 md 骨架 + 3 个 JSON 写者契约（protocol/claims/verdicts）。 */
+/** run bundle 模板 schema 集：8 个 md 骨架 + 4 个 JSON 写者契约（protocol/claims/verdicts/delivered）。 */
 export const CORE_TEMPLATES = [
   'claims.json',
+  'delivered.json',
   'evidence-entry.md',
   'final.md',
   'findings.md',

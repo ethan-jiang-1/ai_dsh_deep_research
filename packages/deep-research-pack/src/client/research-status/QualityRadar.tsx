@@ -35,10 +35,11 @@ function lensBlindSpotOf(lens: string, t: TranslateNS<'deepResearchPack'>): stri
 export function QualityRadar(props: {
   readonly matrix: EvidenceMatrix
   readonly onRetry: () => void
+  readonly retrying?: boolean
   readonly onOpenEvidence?: (cardFile: string) => void
   readonly t: TranslateNS<'deepResearchPack'>
 }): ReactNode {
-  const { matrix, onRetry, onOpenEvidence, t } = props
+  const { matrix, onRetry, retrying = false, onOpenEvidence, t } = props
   const [selectedCell, setSelectedCell] = useState<{ readonly topicId: string; readonly lens: string } | null>(null)
   useEffect(() => {
     if (selectedCell === null) return
@@ -86,7 +87,7 @@ export function QualityRadar(props: {
           <span className={css.radarClickHint}>{t('statusRadarClickHint')}</span>
         )}
         {(matrix.state === 'partial' || matrix.state === 'unreadable') && (
-          <Button variant="ghost" size="sm" onClick={onRetry}>{t('retry')}</Button>
+          <Button variant="ghost" size="sm" disabled={retrying} onClick={onRetry}>{t(retrying ? 'retrying' : 'retry')}</Button>
         )}
       </div>
 

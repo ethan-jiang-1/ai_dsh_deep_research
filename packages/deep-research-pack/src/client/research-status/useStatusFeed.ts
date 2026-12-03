@@ -50,6 +50,10 @@ export interface StatusFeed {
   readonly reviewDetail: string | null
   /** 首次扫描是否已落定；未落定不把「还没读到」显示成「读取失败」。 */
   readonly scanSettled: boolean
+  /** 人工点击「重试」后扫描正在进行中（防止快速结束/结果不变时看似无响应）。 */
+  readonly retrying: boolean
+  /** 最近一次人工重试的完成结论（checked / failed / null）。 */
+  readonly retryFeedback: 'checked' | 'failed' | null
   /** 重扫一次（失败横幅的「重试」）。 */
   readonly retry: () => void
   readonly memberSummaries: Readonly<Record<string, MemberActivitySummary>>
@@ -69,7 +73,7 @@ export function useStatusFeed(props: ResearchStatusTabProps): StatusFeed {
   const [state, dispatch] = useReducer(reduceStatusFeed, INITIAL_STATUS_FEED_STATE)
   const {
     hitl, journalEvents, face: rawFace, unbound, trust, journalSeen, receiptDelivery, receiptDangling,
-    kickoffHold, error, reads, reviewVerdict, reviewDetail, scanSettled, memberSummaries,
+    kickoffHold, error, reads, reviewVerdict, reviewDetail, scanSettled, retrying, retryFeedback, memberSummaries,
   } = state
   // 时间推进面（BUG-351）：静默阈值必须能在观察期间跨过，不能把 now 冻在 memo 里。
   const [nowTick, setNowTick] = useState(() => Date.now())
@@ -172,13 +176,13 @@ export function useStatusFeed(props: ResearchStatusTabProps): StatusFeed {
     let stopped = false
     let scanController: AbortController | null = null
     const scan = async (): Promise<void> => {
+      scanController?.abort()
+      const currentController = new AbortController()
+      scanController = currentController
+      const { signal } = currentController
       try {
-        scanController?.abort()
-        const currentController = new AbortController()
-        scanController = currentController
-        const { signal } = currentController
         const opened = await openRun(runSource(sessionId), `drt_${boundSlug}`, { signal })
-        if (stopped) return
+        if (stopped || signal.aborted) return
         if (!opened.ok) {
           dispatch({ kind: 'scan-bundle-failed', reads: { ...ABSENT_READS, bundle: readStateOf(opened) } })
           return
@@ -216,7 +220,7 @@ export function useStatusFeed(props: ResearchStatusTabProps): StatusFeed {
           readArtifact(view, 'question.md', { signal }),
           readArtifact(view, 'final.md', { signal }),
         ])
-        if (stopped) return
+        if (stopped || signal.aborted) return
         const evidenceState = readStateOf(evidenceDir)
         const evidenceEntries = evidenceState === 'ok' && evidenceDir !== null && evidenceDir.ok
           ? evidenceDir.value.filter((entry) => entry.type === 'file' && entry.name.endsWith('.md'))
@@ -229,7 +233,7 @@ export function useStatusFeed(props: ResearchStatusTabProps): StatusFeed {
             card: await readArtifact(view, `evidence/${entry.name}`, { signal }),
           })),
         )
-        if (stopped) return
+        if (stopped || signal.aborted) return
         let evidenceCount = 0
         let evidenceEmptyCount = 0
         let evidenceUnreadableCount = 0
@@ -355,7 +359,7 @@ export function useStatusFeed(props: ResearchStatusTabProps): StatusFeed {
           },
         })
       } catch (cause) {
-        if (stopped || scanController?.signal.aborted) return
+        if (stopped || currentController.signal.aborted) return
         console.error('[research-status] scan 异常', String(cause))
         dispatch({ kind: 'scan-threw' })
       }
@@ -365,19 +369,22 @@ export function useStatusFeed(props: ResearchStatusTabProps): StatusFeed {
     return () => { stopped = true; clearInterval(timer); scanController?.abort() }
   }, [sessionId, activeTrust, journalSeen, runSource, retryNonce])
 
-  // 本地化文案投影（BUG-475）：t 只进入 useMemo，切语言不重连流也不重扫磁盘。
-  const rows = useMemo(() => foldActivityRows(journalEvents, t), [journalEvents, t])
-  const face = useMemo(
-    () => (rawFace === null ? null : rawFace.stepInputs === undefined ? rawFace : { ...rawFace, steps: deriveSteps(rawFace.stepInputs, t) }),
-    [rawFace, t],
-  )
-
-  // 锚点 = 混合折算（尾窗约束的实测产物，RFC cockpit-flow-face）：passed 态由文件事实承载
-  // （question.md/final.md 在场），pending 态由 journal 尾窗承载——face 缺席时退化为纯尾窗判定。
   // 交付事实（issue 2026-10-19）：`present` 声明 = 交付的机械判据（node-gate 门②）；`final.md`
   // 在场只说明"有终稿可审"（综合步就落盘），两者不可互相顶替——⑤ 的措辞与门都由此分流。
   const cwd = props.sessionId === undefined ? undefined : props.runSource(props.sessionId).root
   const delivery = useMemo(() => latestFinalDelivery(journalEvents, cwd) ?? receiptDelivery, [journalEvents, cwd, receiptDelivery])
+
+  // 本地化文案投影（BUG-475 / BUG-512）：t 与 delivery 只进入 useMemo，切语言不重连流也不重扫磁盘；
+  // 只有 delivery 成立时，在场的末步 final 才由 current 收口为 done。
+  const rows = useMemo(() => foldActivityRows(journalEvents, t), [journalEvents, t])
+  const face = useMemo(
+    () => (rawFace === null
+      ? null
+      : rawFace.stepInputs === undefined
+        ? rawFace
+        : { ...rawFace, steps: deriveSteps(rawFace.stepInputs, t, { delivered: delivery !== null }) }),
+    [rawFace, t, delivery],
+  )
 
   // 流畸形死亡（BUG-023 修复①）：journal 尾窗折算，与 HITL 挂起互斥显示（挂起时主横幅让位）。
   const streamFailure = useMemo(() => streamFailureOf(journalEvents), [journalEvents])
@@ -412,7 +419,7 @@ export function useStatusFeed(props: ResearchStatusTabProps): StatusFeed {
   )
 
   return {
-    rows, hitl, journalEvents, face, unbound, trust, journalSeen, kickoffHold, error, reads, reviewVerdict, reviewDetail, scanSettled, retry,
+    rows, hitl, journalEvents, face, unbound, trust, journalSeen, kickoffHold, error, reads, reviewVerdict, reviewDetail, scanSettled, retrying, retryFeedback, retry,
     memberSummaries, team, members, delivery, streamFailure, anchors, health, versionFace, receiptDangling,
   }
 }
