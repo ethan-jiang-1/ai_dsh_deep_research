@@ -14,21 +14,84 @@
 // 用法：node tools/clean/runtime-clean.mjs [--older-than <days>] [--keep-latest <n>] [--cache] [--prune-home] [--audit] [--yes]
 // 退出码：0 = 成功（含无事可做 / dry-run / audit）；1 = 删除失败；2 = 用法/前置错。
 import { localDateStr } from '../../checks/lib/shared/local-date.mjs'
-import { existsSync, lstatSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
+import { projectKey } from '../../checks/lib/shared/workspace-root.mjs'
+import { existsSync, lstatSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { dirname, join, relative, resolve, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import {
   auditRuntimeLayout,
   classifyHomeDebris,
   classifyRuntimePath,
+  isUntitledEmptyProjcache,
   planHomeCleanup,
   planRuntimeCleanup,
   pruneDanglingWorkspaces,
+  pruneOrphanSessionIds,
 } from '../../checks/lib/channel/runtime-clean-core.mjs'
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..')
 const RUNTIME = join(ROOT, 'runtime')
 const HARNESS_HOME = join(RUNTIME, 'harness-home')
+const REPO_ROOT_GROUP = projectKey(ROOT)
+
+function sessionDirExists(wsPath, sessionId) {
+  const groupDir = join(HARNESS_HOME, 'sessions', projectKey(wsPath))
+  return existsSync(join(groupDir, sessionId)) || existsSync(join(groupDir, `session-${sessionId}`))
+}
+
+function liveChannelBootMs() {
+  for (const name of ['run-driver.pid', 'web.log']) {
+    const p = join(RUNTIME, 'smoke-workspace', name)
+    if (existsSync(p)) {
+      try { return statSync(p).mtimeMs - 5000 } catch { /* ignore */ }
+    }
+  }
+  return Number.POSITIVE_INFINITY
+}
+
+function scanHomeHygiene({ liveChannelActive = false } = {}) {
+  const sessionsRoot = join(HARNESS_HOME, 'sessions')
+  const projDir = join(HARNESS_HOME, 'storages', 'session_projcache', 'sessions')
+  const repoRootSessionGroups = []
+  const untitledEmptySessions = []
+  const orphanProjcache = []
+  const survivingIds = new Set()
+  const bootCutoff = liveChannelActive ? liveChannelBootMs() : Number.POSITIVE_INFINITY
+  for (const group of safeListNames(sessionsRoot)) {
+    const groupDropped = group === REPO_ROOT_GROUP || classifyHomeDebris(`sessions/${group}`) !== null
+    if (group === REPO_ROOT_GROUP) repoRootSessionGroups.push(group)
+    const groupPath = join(sessionsRoot, group)
+    for (const dirName of safeListNames(groupPath)) {
+      const id = dirName
+      const bare = dirName.startsWith('session-') ? dirName.slice('session-'.length) : dirName
+      const projPath = join(projDir, `${id}.json`)
+      const bareProjPath = join(projDir, `${bare}.json`)
+      const hitProj = existsSync(projPath) ? projPath : (existsSync(bareProjPath) ? bareProjPath : null)
+      if (groupDropped) continue
+      if (hitProj !== null) {
+        try {
+          const parsed = JSON.parse(readFileSync(hitProj, 'utf8'))
+          const dirMtime = statSync(join(groupPath, dirName)).mtimeMs
+          const isLiveBlank = liveChannelActive && dirMtime >= bootCutoff && parsed?.record?.rows?.sessionListMetadata?.val?.blank === true
+          if (!isLiveBlank && isUntitledEmptyProjcache(parsed)) {
+            untitledEmptySessions.push({ sessionRel: `sessions/${group}/${dirName}`, projRel: `storages/session_projcache/sessions/${hitProj.split('/').pop()}` })
+            continue
+          }
+        } catch { /* ignore unreadable projcache json */ }
+      }
+      survivingIds.add(id)
+      survivingIds.add(bare)
+    }
+  }
+  for (const file of safeListNames(projDir)) {
+    if (!file.endsWith('.json')) continue
+    const id = file.slice(0, -'.json'.length)
+    if (!survivingIds.has(id) && !untitledEmptySessions.some((u) => u.projRel.endsWith(`/${file}`))) {
+      orphanProjcache.push(`storages/session_projcache/sessions/${file}`)
+    }
+  }
+  return { repoRootSessionGroups, untitledEmptySessions, orphanProjcache }
+}
 
 function usage() {
   console.log(`用法：node tools/clean/runtime-clean.mjs [选项]
@@ -201,6 +264,17 @@ function collectHomeDebris() {
       if (kind !== null) addCandidate(rel, kind)
     }
   }
+  const hygiene = scanHomeHygiene({ liveChannelActive: isLiveChannelActive() })
+  for (const group of hygiene.repoRootSessionGroups) {
+    addCandidate(`sessions/${group}`, 'repo-root-session-group')
+  }
+  for (const item of hygiene.untitledEmptySessions) {
+    addCandidate(item.sessionRel, 'untitled-empty-session')
+    addCandidate(item.projRel, 'orphan-projcache')
+  }
+  for (const projRel of hygiene.orphanProjcache) {
+    addCandidate(projRel, 'orphan-projcache')
+  }
   return candidates.sort((a, b) => a.relPath.localeCompare(b.relPath))
 }
 
@@ -229,10 +303,16 @@ function readWorkspaceRegistry() {
   }
 }
 
+function isPersistentWorkspacePath(wsPath) {
+  return existsSync(wsPath) && !insideRuntime(resolve(wsPath))
+}
+
 function runAudit() {
   const topNames = safeListNames(RUNTIME)
   const reg = readWorkspaceRegistry()
-  const danglingWorkspaces = reg === null ? [] : pruneDanglingWorkspaces(reg.data, existsSync).removed
+  const wsPruned = reg === null ? { next: null, removed: [] } : pruneDanglingWorkspaces(reg.data, isPersistentWorkspacePath)
+  const orphanPruned = wsPruned.next === null ? { removedSessionIds: [] } : pruneOrphanSessionIds(wsPruned.next, sessionDirExists)
+  const hygiene = scanHomeHygiene({ liveChannelActive: isLiveChannelActive() })
   const issues = auditRuntimeLayout({
     topNames,
     homeChildren: safeListNames(HARNESS_HOME),
@@ -241,7 +321,10 @@ function runAudit() {
     runNames: safeListNames(join(HARNESS_HOME, 'runs')),
     sessionGroups: safeListNames(join(HARNESS_HOME, 'sessions')),
     sceneFiles: safeListNames(join(RUNTIME, 'scenes'), (ent) => !ent.isDirectory() && !ent.name.startsWith('.')),
-    danglingWorkspaces,
+    danglingWorkspaces: wsPruned.removed,
+    repoRootSessionGroups: hygiene.repoRootSessionGroups,
+    untitledEmptySessions: hygiene.untitledEmptySessions.map((u) => u.sessionRel),
+    orphanSessionIdsCount: orphanPruned.removedSessionIds.length,
   })
   console.log('runtime-clean: 结构审计（只读）')
   for (const name of topNames) {
@@ -277,9 +360,19 @@ const homePlan = planHomeCleanup(homeDebris, { liveChannelActive })
 const homeRemove = homePlan.remove
 const homeKept = homePlan.keep
 const reg = options.pruneHome ? readWorkspaceRegistry() : null
-const wsPrunePlan = reg === null ? { next: null, removed: [] } : pruneDanglingWorkspaces(reg.data, existsSync)
+const wsPrunePlan = reg === null ? { next: null, removed: [] } : pruneDanglingWorkspaces(reg.data, isPersistentWorkspacePath)
+const homeRemoveSet = new Set(homeRemove.map((e) => e.relPath))
+const orphanPrunePlan = wsPrunePlan.next === null
+  ? { next: null, removedSessionIds: [] }
+  : pruneOrphanSessionIds(wsPrunePlan.next, (wsPath, sid) => {
+    const gk = projectKey(wsPath)
+    if (homeRemoveSet.has(`harness-home/sessions/${gk}`)) return false
+    if (homeRemoveSet.has(`harness-home/sessions/${gk}/${sid}`) || homeRemoveSet.has(`harness-home/sessions/${gk}/session-${sid}`)) return false
+    return sessionDirExists(wsPath, sid)
+  })
 const danglingWsToPrune = liveChannelActive ? [] : wsPrunePlan.removed
 const danglingWsKept = liveChannelActive ? wsPrunePlan.removed : []
+const orphanSidsToPrune = liveChannelActive ? [] : orphanPrunePlan.removedSessionIds
 const allRemove = [...plan.remove, ...homeRemove]
 const totalRemoveBytes = allRemove.reduce((sum, entry) => sum + entry.sizeBytes, 0)
 const cutoff = new Date(plan.cutoff).toISOString()
@@ -333,12 +426,12 @@ for (const entry of allRemove) {
     failed++
   }
 }
-if (danglingWsToPrune.length > 0 && reg !== null && wsPrunePlan.next !== null) {
+if ((danglingWsToPrune.length > 0 || orphanSidsToPrune.length > 0) && reg !== null && orphanPrunePlan.next !== null) {
   try {
     const tmpWs = `${reg.wsPath}.tmp.${process.pid}`
-    writeFileSync(tmpWs, `${JSON.stringify(wsPrunePlan.next, null, 2)}\n`)
+    writeFileSync(tmpWs, `${JSON.stringify(orphanPrunePlan.next, null, 2)}\n`)
     renameSync(tmpWs, reg.wsPath)
-    console.log(`PRUNED ${danglingWsToPrune.length} dangling workspace(s) from storages/workspace.json`)
+    console.log(`PRUNED ${danglingWsToPrune.length} workspace(s) and ${orphanSidsToPrune.length} orphan sessionId(s) from storages/workspace.json`)
   } catch (error) {
     console.error(`runtime-clean: 裁剪 storages/workspace.json 失败：${error.message}`)
     failed++

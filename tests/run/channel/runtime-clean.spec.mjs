@@ -10,9 +10,11 @@ import {
   auditRuntimeLayout,
   classifyHomeDebris,
   classifyRuntimePath,
+  isUntitledEmptyProjcache,
   planHomeCleanup,
   planRuntimeCleanup,
   pruneDanglingWorkspaces,
+  pruneOrphanSessionIds,
   RUNTIME_TOP_LEVEL_BUCKETS,
 } from '../../../checks/lib/channel/runtime-clean-core.mjs'
 
@@ -209,4 +211,40 @@ test('planHomeCleanup & pruneDanglingWorkspaces：活通道/活锁时保护 smok
   assert.deepEqual(pruned.removed.map((r) => r.id), ['ws-dead'])
   assert.deepEqual(pruned.next.global.workspaceIds, ['ws-ok'])
   assert.deepEqual(Object.keys(pruned.next.tables.workspaces), ['ws-ok'])
+})
+
+test('isUntitledEmptyProjcache & pruneOrphanSessionIds & auditRuntimeLayout：识别零回合未命名空壳并剔除悬空会话绑定', () => {
+  assert.equal(isUntitledEmptyProjcache({
+    record: { rows: { title: { seq: 3, val: null }, sessionListMetadata: { val: { blank: true, lastPromptAt: null } } } },
+  }), true)
+  assert.equal(isUntitledEmptyProjcache({
+    record: { rows: { title: { seq: 18, val: null }, sessionListMetadata: { val: { blank: false, lastPromptAt: 1700000000 } } } },
+  }), false)
+  assert.equal(isUntitledEmptyProjcache({
+    record: { rows: { title: { seq: 18, val: '头部GPU显卡游戏选购对比' }, sessionListMetadata: { val: { blank: false, lastPromptAt: 1700000000 } } } },
+  }), false)
+
+  const liveProtected = planHomeCleanup([
+    { relPath: 'harness-home/sessions/grp/session-empty', sizeBytes: 10, newestMtimeMs: old(1), reason: 'untitled-empty-session' },
+    { relPath: 'harness-home/sessions/repo-root', sizeBytes: 10, newestMtimeMs: old(1), reason: 'repo-root-session-group' },
+  ], { liveChannelActive: true })
+  assert.equal(liveProtected.remove.length, 0)
+  assert.deepEqual(liveProtected.keep.map((x) => x.reason), ['live-channel', 'live-channel'])
+
+  const orphanPruned = pruneOrphanSessionIds({
+    unit: { name: 'workspace', version: 2 },
+    global: { initialized: true, workspaceIds: ['ws1'], archivedSessionIds: ['s1', 's-gone'], pinnedSessionIds: ['s1', 's-gone'] },
+    tables: { workspaces: { ws1: { path: '/repo/research-workspace', sessionIds: ['s1', 's-gone'] } } },
+  }, (_wsPath, sid) => sid === 's1')
+  assert.deepEqual(orphanPruned.removedSessionIds, ['s-gone'])
+  assert.deepEqual(orphanPruned.next.tables.workspaces.ws1.sessionIds, ['s1'])
+  assert.deepEqual(orphanPruned.next.global.archivedSessionIds, ['s1'])
+  assert.deepEqual(orphanPruned.next.global.pinnedSessionIds, ['s1'])
+
+  const issues = auditRuntimeLayout({
+    repoRootSessionGroups: ['--Users-x-repo--'],
+    untitledEmptySessions: ['sessions/grp/s-empty'],
+    orphanSessionIdsCount: 2,
+  })
+  assert.deepEqual(issues.map((i) => i.kind), ['repo-root-session-group', 'untitled-empty-session', 'orphan-session-ids'])
 })

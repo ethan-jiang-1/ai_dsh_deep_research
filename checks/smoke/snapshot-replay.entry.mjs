@@ -9,7 +9,7 @@
 //   · --refresh-sidecars（persona / 工具表侧车，keyless；fixture 不动）。
 // 用法：source tools/env.sh && node checks/smoke/snapshot-replay.entry.mjs [--port <free>] [--read-only] [--layers a,b,c] [--update-expected | --update-workspace-expected | --refresh-sidecars --why <载体>] [--scenario <id>] [--face <name>]
 import { execSync } from 'node:child_process';
-import { writeFileSync, existsSync, readFileSync, mkdtempSync, statSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { join, resolve, dirname, basename } from 'node:path';
 import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
@@ -61,8 +61,9 @@ const TURN_TIMEOUT_MS = 240_000, RENDER_TIMEOUT_MS = 60_000;
 const REPLAY_ROOT = join(ROOT, 'snapshots', 'replay');
 const UNIQUE_TITLE = '快照回放冒烟·渲染面探针';
 const SENTINEL = '探针完成';
-const DSH_HOME = process.env.DSH_HOME ?? join(ROOT, 'runtime', 'harness-home');
-const SESSIONS = join(DSH_HOME, 'sessions');
+const SOURCE_HOME = process.env.DSH_HOME ?? join(ROOT, 'runtime', 'harness-home');
+const REPLAY_HOME = join(ROOT, 'runtime', 'smoke-workspace', 'snapshot-replay-home');
+const SESSIONS = join(REPLAY_HOME, 'sessions');
 const OFFLINE_PRELOAD = join(ROOT, 'checks', 'lib', 'harness', 'replay-network-offline.cjs');
 const PROFILE = 'deep-research';
 // 传给子进程的 preload 是**分段字面量**，不在 import 图上：搬家未跟时 `--require` 会让 node 在
@@ -90,7 +91,7 @@ if (!process.env.DSH_HOME) {
 // profile 版本面：团队层未随 pin 重钉时 dsh 只拒绝服务，banner 只会超时（BUG-066）。
 {
   const issues = profileLayerIssues({
-    profileDir: join(DSH_HOME, 'profiles', PROFILE),
+    profileDir: join(SOURCE_HOME, 'profiles', PROFILE),
     runtimeVersion: runtimeVersionOf(ROOT),
     packDir: join(ROOT, 'packages', 'deep-research-pack'),
   });
@@ -120,7 +121,15 @@ if (!acquireRunLock({
     process.exit(2);
   },
 })) process.exit(2);
-process.on('exit', () => releaseRunLock(LOCK_DIR));
+process.on('exit', () => {
+  try { rmSync(REPLAY_HOME, { recursive: true, force: true }); } catch { /* ignore cleanup error */ }
+  releaseRunLock(LOCK_DIR);
+});
+// 隔离 DSH_HOME：复制 SOURCE_HOME/profiles/<PROFILE>，不把回放会话/workspace.json 写进持久 runtime/harness-home，
+// 防止与在飞通道并发时在侧栏生成「未分组 / 未命名」污染项（不用 symlink 以免 realpath 漂出 REPLAY_HOME）。
+rmSync(REPLAY_HOME, { recursive: true, force: true });
+mkdirSync(join(REPLAY_HOME, 'profiles'), { recursive: true });
+cpSync(join(SOURCE_HOME, 'profiles', PROFILE), join(REPLAY_HOME, 'profiles', PROFILE), { recursive: true, verbatimSymlinks: true });
 
 // ── B 层共享：组装请求面提取 + 挥发性 tokenize（双侧同规——录制/回放身份差异不构成红）──
 const parseLines = (text) => text.split('\n').filter(Boolean)
@@ -236,7 +245,7 @@ for (const { face, scene } of SCENES) {
     boot: (port) => bootWeb({
       bin, cwd: dshSrc, profile: PROFILE, patchPath, port,
       env: scrubbedEnv({
-        DSH_HOME,
+        DSH_HOME: REPLAY_HOME,
         PATH: process.env.PATH,
         REPLAY_NETWORK_OFFLINE: '1',
         NODE_OPTIONS: [process.env.NODE_OPTIONS, `--require ${OFFLINE_PRELOAD}`].filter(Boolean).join(' '),
@@ -314,7 +323,7 @@ for (const { face, scene } of SCENES) {
     //    （shared/replay-project：剥包络 / 身份令牌 / 位置根 / time-context 结构），A·spine 与 B 层共用。
     //    脊柱 = 事件类型序 + tool/call name+callId + turn/end reason；掉了 tool/call、step/end 缺席、
     //    turn/end 变 reason、多一次注入都红。A 层哨兵只证"走完"，这里证"走得和录制一样"。
-    const liveRoots = positionRoots({ cwd: CWD, dshHome: DSH_HOME, repoRoot: ROOT, guiPort: PORT });
+    const liveRoots = positionRoots({ cwd: CWD, dshHome: REPLAY_HOME, repoRoot: ROOT, guiPort: PORT });
     const liveLines = finalOk ? parseLines(projectLog(replayLogText ?? '', liveRoots).log) : [];
     if (finalOk) {
       const spine = compareLoopSpine(expectedEvents, liveLines);

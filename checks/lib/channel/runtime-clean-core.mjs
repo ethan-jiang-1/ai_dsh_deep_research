@@ -234,6 +234,9 @@ export function planRuntimeCleanup(entries, {
  *   sessionGroups?: readonly string[],
  *   sceneFiles?: readonly string[],
  *   danglingWorkspaces?: readonly { id: string, path: string }[],
+ *   repoRootSessionGroups?: readonly string[],
+ *   untitledEmptySessions?: readonly string[],
+ *   orphanSessionIdsCount?: number,
  * }} snapshot
  * @returns {Array<{ area: string, path: string, kind: string, detail: string }>}
  */
@@ -246,6 +249,9 @@ export function auditRuntimeLayout({
   sessionGroups = [],
   sceneFiles = [],
   danglingWorkspaces = [],
+  repoRootSessionGroups = [],
+  untitledEmptySessions = [],
+  orphanSessionIdsCount = 0,
 } = {}) {
   /** @type {Array<{ area: string, path: string, kind: string, detail: string }>} */
   const issues = []
@@ -279,14 +285,69 @@ export function auditRuntimeLayout({
       detail: `登记工作区目录已不存在：${ws.path}`,
     })
   }
+  for (const group of repoRootSessionGroups) {
+    issues.push({
+      area: 'harness-home',
+      path: `runtime/harness-home/sessions/${group}`,
+      kind: 'repo-root-session-group',
+      detail: '仓库根目录的未分组探针会话组（研究运行应落在 research-workspace，而非 repo 根）',
+    })
+  }
+  for (const rel of untitledEmptySessions) {
+    issues.push({
+      area: 'harness-home',
+      path: `runtime/harness-home/${rel}`,
+      kind: 'untitled-empty-session',
+      detail: '零回合无标题空壳会话（冷加载或缓存重建时会在侧栏显示为「未命名」）',
+    })
+  }
+  if (orphanSessionIdsCount > 0) {
+    issues.push({
+      area: 'harness-home',
+      path: 'runtime/harness-home/storages/workspace.json',
+      kind: 'orphan-session-ids',
+      detail: `workspace.json 中存在 ${orphanSessionIdsCount} 个磁盘会话目录已不存在的悬空引用`,
+    })
+  }
   for (const name of sceneFiles) {
     issues.push({ area: 'scenes', path: `runtime/scenes/${name}`, kind: 'loose-scene-file', detail: 'scenes/ 根只应放五件套场景包目录，不应平铺散图/散文件' })
   }
   return issues
 }
 
+const LIVE_CHANNEL_HOME_REASONS = new Set([
+  'smoke-session-group',
+  'repo-root-session-group',
+  'untitled-empty-session',
+  'orphan-projcache',
+])
+
 /**
- * 规划 `--prune-home` 清理：活通道或带活锁的 smoke 会话组一律保留，防止删盘导致在飞 UI 报 bundle 读不到。
+ * 判定 session_projcache 记录是否属于零回合且无标题的废空壳会话。
+ * 只要已有 title、有任意 user prompt（lastPromptAt）、或 seq > 3，均返回 false（绝不误伤）。
+ * @param {unknown} projRecord
+ */
+export function isUntitledEmptyProjcache(projRecord) {
+  if (projRecord === null || typeof projRecord !== 'object') return false
+  const rec = /** @type {Record<string, any>} */ (projRecord).record
+  if (rec === null || typeof rec !== 'object') return false
+  const rows = rec.rows && typeof rec.rows === 'object' ? rec.rows : {}
+  const titleRow = rows.title && typeof rows.title === 'object' ? rows.title : {}
+  const rawTitle = typeof titleRow.val === 'string' ? titleRow.val.trim() : ''
+  if (rawTitle !== '') return false
+  const metaRow = rows.sessionListMetadata && typeof rows.sessionListMetadata === 'object'
+    ? rows.sessionListMetadata.val
+    : null
+  if (metaRow && typeof metaRow === 'object') {
+    if (metaRow.lastPromptAt !== null && metaRow.lastPromptAt !== undefined) return false
+    if (metaRow.blank === true) return true
+  }
+  const seq = typeof titleRow.seq === 'number' ? titleRow.seq : 0
+  return seq <= 3
+}
+
+/**
+ * 规划 `--prune-home` 清理：活通道或带活锁的会话组/空壳一律保留，防止删盘导致在飞 UI 报异常。
  * @param {readonly { relPath: string, sizeBytes?: number, newestMtimeMs: number, symlink?: boolean, hasActiveLock?: boolean, reason?: string }[]} candidates
  * @param {{ liveChannelActive?: boolean }} [options]
  */
@@ -295,11 +356,12 @@ export function planHomeCleanup(candidates, { liveChannelActive = false } = {}) 
   const remove = []
   const keep = []
   for (const item of candidates) {
+    const reason = item.reason ?? 'home-debris'
     const entry = {
       relPath: item.relPath,
       sizeBytes: Number.isFinite(item.sizeBytes) && (item.sizeBytes ?? 0) > 0 ? Number(item.sizeBytes) : 0,
       newestMtimeMs: item.newestMtimeMs,
-      reason: item.reason ?? 'home-debris',
+      reason,
     }
     if (item.symlink === true) {
       keep.push({ ...entry, reason: 'symlink' })
@@ -309,7 +371,7 @@ export function planHomeCleanup(candidates, { liveChannelActive = false } = {}) 
       keep.push({ ...entry, reason: 'active-lock' })
       continue
     }
-    if (liveChannelActive && item.reason === 'smoke-session-group') {
+    if (liveChannelActive && LIVE_CHANNEL_HOME_REASONS.has(reason)) {
       keep.push({ ...entry, reason: 'live-channel' })
       continue
     }
@@ -318,6 +380,54 @@ export function planHomeCleanup(candidates, { liveChannelActive = false } = {}) 
   remove.sort((a, b) => a.relPath.localeCompare(b.relPath))
   keep.sort((a, b) => a.relPath.localeCompare(b.relPath))
   return { remove, keep, removeBytes: remove.reduce((sum, entry) => sum + entry.sizeBytes, 0) }
+}
+
+/**
+ * 裁剪 `storages/workspace.json` 中磁盘会话目录已不存在的悬空 sessionIds（纯函数，不改原对象）。
+ * @param {Record<string, any>} registry
+ * @param {(workspacePath: string, sessionId: string) => boolean} sessionExists
+ */
+export function pruneOrphanSessionIds(registry, sessionExists) {
+  if (registry === null || typeof registry !== 'object') {
+    throw new Error('runtime-clean: workspace.json 必须是对象')
+  }
+  if (typeof sessionExists !== 'function') {
+    throw new Error('runtime-clean: sessionExists 必须是函数')
+  }
+  const tables = registry.tables && typeof registry.tables === 'object' ? { ...registry.tables } : {}
+  const srcWorkspaces = tables.workspaces && typeof tables.workspaces === 'object' ? tables.workspaces : {}
+  /** @type {Record<string, unknown>} */
+  const nextWorkspaces = {}
+  /** @type {Set<string>} */
+  const liveIds = new Set()
+  /** @type {string[]} */
+  const removedSessionIds = []
+  for (const [wsId, entry] of Object.entries(srcWorkspaces)) {
+    const wsPath = typeof entry?.path === 'string' ? entry.path : ''
+    const ids = Array.isArray(entry?.sessionIds) ? entry.sessionIds : []
+    const kept = []
+    for (const sid of ids) {
+      if (typeof sid === 'string' && wsPath !== '' && sessionExists(wsPath, sid)) {
+        kept.push(sid)
+        liveIds.add(sid)
+      } else if (typeof sid === 'string') {
+        removedSessionIds.push(sid)
+      }
+    }
+    nextWorkspaces[wsId] = { ...entry, sessionIds: kept }
+  }
+  tables.workspaces = nextWorkspaces
+  const globalObj = registry.global && typeof registry.global === 'object' ? { ...registry.global } : {}
+  if (Array.isArray(globalObj.archivedSessionIds)) {
+    globalObj.archivedSessionIds = globalObj.archivedSessionIds.filter((sid) => liveIds.has(sid))
+  }
+  if (Array.isArray(globalObj.pinnedSessionIds)) {
+    globalObj.pinnedSessionIds = globalObj.pinnedSessionIds.filter((sid) => liveIds.has(sid))
+  }
+  return {
+    next: { ...registry, global: globalObj, tables },
+    removedSessionIds,
+  }
 }
 
 /**

@@ -18,7 +18,7 @@
 
 | 卡 | 状态 | 严重级 | 一句话 |
 |---|---|---|---|
-| — | — | — | 活跃池已清零（最近已修详见下方与 `_archived/fixed_bugs/`） |
+| [BUG-514](BUG-514-cold-cache-miss-and-empty-sessions-render-untitled.md) | 排查中 | P2 | 禁止侧栏出现「未命名」会话（本仓 smoke 隔离与空壳清理已修；DSH 上游冷读兜底受只读约束待同步） |
 
 ## 最近归档
 
