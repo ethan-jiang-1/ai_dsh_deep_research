@@ -63,13 +63,13 @@ ID｜假设（要杀死的命题）｜最低可观察层｜oracle 与变异/场�
 | 真缺陷（有红/绿或复现） | `_backlog/bugs/` 卡 → 修复 → 类级守卫或显式不可机械化 |
 | 可机械化的一类 fail-open | 先注入回归看红 → 还原 → 写矩阵/契约 → 登记台账 |
 | 文档/命名漂移 | 观察 + owner，不在探索卡里顺手改 |
-| 契约歧义 | 用户/D 号，不擅自选一边 |
+| 契约歧义 | 用户裁决 + 落合同/Note，不擅自选一边 |
 | 空假设（探索过、没发现） | 记「已探索、无发现」+ 日期；**不写「没有 bug」** |
 
 按冻结的分类口径区分新类、旧类保障迁移遗漏、明确域外与误报，再作上表分诊；旧类遗漏先追[性质继承](../../../_backlog/methods/class-level-guards.md#01-旧性质随变更继承)，不靠改类名扩域续轮。
 
 **毕业判据**：每轮结束更新失败类账本（类 → 案例 → 守卫 → 缺口）；发现只落 bug 卡不落守卫 =
-未完成。毕业下沉优先按 [DSH 原生测试武器库](../../../docs/testing.md#dsh-native-test-weapons)（W1 Client 生产原语直挂 / W2 Host 投影注册表 / W3 Bundle·Loader 源契约 / W4 `dsh-remote-mock` 活流 / W5 `agent-loop-testkit`·`llm-mock-server`·`loader-smoke`·Web-Lane `pageerror`）选最低层载体，**禁止把探索发现留在新的慢速 E2E 回归里**；旧慢脚本被吸收后同 diff 退役（[D60](../../../docs/decisions.md#d60)）。类级守卫方法见 [class-level-guards](../../../_backlog/methods/class-level-guards.md)。
+未完成。毕业下沉优先按 [DSH 原生测试武器库](../../../docs/testing.md#dsh-native-test-weapons)（W1 Client 生产原语直挂 / W2 Host 投影注册表 / W3 Bundle·Loader 源契约 / W4 `dsh-remote-mock` 活流 / W5 `agent-loop-testkit`·`llm-mock-server`·`loader-smoke`·Web-Lane `pageerror`）选最低层载体，**禁止把探索发现留在新的慢速 E2E 回归里**；旧慢脚本被吸收后同 diff 退役（[E2E 雷达宪章](../../../docs/testing.md#e2e-radar-charter)）。类级守卫方法见 [class-level-guards](../../../_backlog/methods/class-level-guards.md)。
 
 ## 3. 预算与停止
 

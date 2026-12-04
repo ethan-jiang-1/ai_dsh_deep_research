@@ -43,5 +43,5 @@ DSH 的 locale 解析顺序是「显式偏好 → 浏览器语言 → 英文兜�
 
 ## Related
 
-> 关联：[D49](../../../docs/decisions.md#d49)；合同 = [design/40 §4](../../../docs/contracts/client-ui.md)；
+> 关联：合同 = [contracts/client-ui.md §4](../../../docs/contracts/client-ui.md)；
 > 文案覆盖面（不是缺省值）= [驾驶舱 i18n 覆盖](../architecture/2026-11-11-cockpit-i18n-coverage.md)

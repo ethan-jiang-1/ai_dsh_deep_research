@@ -6,30 +6,29 @@ Status: implemented
 
 仓库的长期技术决策脉络此前存在四重结构性断裂：
 
-1. **`docs/decisions.md` 的预算与定位矛盾**：[D56](../../../docs/decisions.md#d56) 将其收口为单表纯路由台账并施加固定 `20 KB` 总字节上限，但全仓 D 号随演进单调增长至 17,877 / 20,480 B（87.3%），平铺 60 余条按时间堆叠既反复撞顶又无法按领域渐进浏览。
-2. **`notes/rejected/` 失锚与陈旧脱节**：[note-owner](../../../checks/verify/gates/c-notes.mjs) 原仅覆盖 `notes/implemented/`，未覆盖 `notes/rejected/`；此前 6/10 篇活跃否决件在活 `docs/` 中零入链，直接导致 [2026-09-30-workflow-adoption.md](../../rejected/architecture/2026-09-30-workflow-adoption.md) 在 [D45](../../../docs/decisions.md#d45) 落地受控内线 wave 执行后仍保留未核销的旧表述。
+1. **原 `docs/decisions.md` 的预算与定位矛盾**：原纯路由台账施加固定 `20 KB` 总字节上限，但全仓 D 号随演进单调增长至 17,877 / 20,480 B（87.3%），平铺 60 余条按时间堆叠既反复撞顶又无法按领域渐进浏览（该台账现已由 [retire-decisions-ledger](./2026-12-04-retire-decisions-ledger.md) 彻底退役）。
+2. **`notes/rejected/` 失锚与陈旧脱节**：[note-owner](../../../checks/verify/gates/c-notes.mjs) 原仅覆盖 `notes/implemented/`，未覆盖 `notes/rejected/`；此前 6/10 篇活跃否决件在活 `docs/` 中零入链，直接导致 [2026-09-30-workflow-adoption.md](../../rejected/architecture/2026-09-30-workflow-adoption.md) 在 [wave-execution-lens-fanout](../architecture/2026-11-10-wave-execution-lens-fanout.md) 落地受控内线 wave 执行后仍保留未核销的旧表述。
 3. **默认搜索与入口找法断点**：仓根缺少 `.rgignore` 屏蔽冻结层 `notes/archived/`，根 [AGENTS.md](../../../AGENTS.md) 将 `notes/` 排除在默认搜索外，且各常驻入口未陈述统一的 ADR 检索协议，fresh agent 无法在不猜关键词的情况下稳定查到“选了什么 + 为何不选别的 + 重启条件”。
 4. **`_backlog/` 消化路径的负知识流失**：大量方案在 `_backlog/` 内通过 `不做` / `并入已有` / `以后做` 或 `现在做` 伴生推敲被否决后，随卡片归档沉入 `_backlog/_archived/settled_issues/`，未系统吐出到 `notes/rejected/` 或既有 owning Note 的 `## Alternatives considered`。
 
 ## Decision
 
-对齐上游 `vendor/dsh`（1,270 篇 Note 规模验证）的原生 Single Source of Truth（SSOT）架构，建立三层唯一家、全仓统一三步找法、对称入链门禁与 `_backlog` 负知识吐出闭环：
+对齐上游 `vendor/dsh`（1,270 篇 Note 规模验证）的原生 Single Source of Truth（SSOT）架构，建立活合同原地挂链、`notes/` 唯一正本、对称入链门禁与 `_backlog` 负知识吐出闭环（本篇原保留 `docs/decisions.md` 宪法短锚表的过渡分支已由 [retire-decisions-ledger](./2026-12-04-retire-decisions-ledger.md) 取代，其余三项机制持续生效）：
 
-1. **三层零双源边界**：
+1. **零双源边界**：
    - **活文档入口（[docs/architecture.md](../../../docs/architecture.md)、[docs/testing.md](../../../docs/testing.md)、[docs/policy.md](../../../docs/policy.md)、`docs/contracts/` 与核心 `docs/guides/` 如 [docs/guides/run-ops.md](../../../docs/guides/run-ops.md)）**：现行合同/指南 + **领域入口**，原地以极短 Markdown 链接挂靠本域核心 `notes/implemented/` 与**全部活跃 `notes/rejected/`**，绝不复述推理正文。
    - **活跃 Notes（`notes/proposed/`、`notes/implemented/`、`notes/rejected/`）**：**唯一 ADR 正本**（动机、决策、输掉的方案、重启条件与实跑验证）；保持与上游完全同构的四行头与六类目录网格，不引入自定义标签或生成式总索引。
-   - **宪法短锚（[docs/decisions.md](../../../docs/decisions.md)）**：演进自 [D56](./2026-11-14-decisions-routing-ledger.md)，按 **6 个领域小节**原位分表（`总架构与 Seam` / `角色与方法论` / `运行态、数据与交付` / `研究驾驶舱` / `验证与评测` / `工程治理与文档`），保留全部 `<a id="dN"></a>DN` 锚点零断链；**严控新 D 号准入**——日常决策落 `notes/` + 所属活合同挂链，仅跨多域、需短码高频引用的顶层宪法约束才开新 D 号；取消固定 `20 KB` 全文件总字节死顶，保留单行密度铁律（决定 ≤100 可见字、路由 ≤120 可见字、必链活载体），并在 [_backlog/triggers.md](../../../_backlog/triggers.md) 登记 `>32 KB`（约 100 条活跃宪法 D 号）分域拆分重议触发器。
-2. **全仓统一「ADR 三步找法协议」**：
-   - ① 先读受影响域的活合同页（原地看清该域核心 `implemented/` 与全部 `rejected/` 边界，免猜关键词）；
-   - ② 扫 [docs/decisions.md](../../../docs/decisions.md) 对应领域小节 + 扫 [notes/rejected/](../../rejected/AGENTS.md) 目录树；
-   - ③ 默认范围检索活跃 `notes/`（仓根 [.rgignore](../../../.rgignore) 排除 `/notes/archived/`，历史考古才显式检索冻结层）。
-   - 该协议同步落于根 [AGENTS.md](../../../AGENTS.md)（默认搜索纳入 `notes/`）、[docs/README.md](../../../docs/README.md)、[docs/AGENTS.md](../../../docs/AGENTS.md)、[docs/decisions.md](../../../docs/decisions.md)、[docs/guides/dev-loop.md](../../../docs/guides/dev-loop.md)、[docs/policy.md](../../../docs/policy.md)、[docs/reference/discipline-matrix.md](../../../docs/reference/discipline-matrix.md)、[_backlog/AGENTS.md](../../../_backlog/AGENTS.md)、[notes/AGENTS.md](../../AGENTS.md)、[notes/README.md](../../README.md) 与 [notes/rejected/AGENTS.md](../../rejected/AGENTS.md)。
+   - **中央决策台账退役**：原 6 域短锚过渡形态已由 [retire-decisions-ledger](./2026-12-04-retire-decisions-ledger.md) 彻底退役，全仓收敛为纯二层 SSOT（活合同直链 + `notes/` 唯一正本）。
+2. **全仓统一 ADR 找法与 `.rgignore` 隔离**：
+   - ① 先读受影响域的活合同页（原地 1 跳看清该域核心 `implemented/` 与全部 `rejected/` 边界，免猜关键词）；
+   - ② 扫 [notes/rejected/](../../rejected/AGENTS.md) 目录树 + 默认范围检索活跃 `notes/`（仓根 [.rgignore](../../../.rgignore) 排除 `/notes/archived/`，历史考古才显式检索冻结层）。
+   - 该协议同步落于根 [AGENTS.md](../../../AGENTS.md)（默认搜索纳入 `notes/`）、[docs/README.md](../../../docs/README.md)、[docs/AGENTS.md](../../../docs/AGENTS.md)、[docs/guides/dev-loop.md](../../../docs/guides/dev-loop.md)、[docs/policy.md](../../../docs/policy.md)、[docs/reference/discipline-matrix.md](../../../docs/reference/discipline-matrix.md)、[_backlog/AGENTS.md](../../../_backlog/AGENTS.md)、[notes/AGENTS.md](../../AGENTS.md)、[notes/README.md](../../README.md) 与 [notes/rejected/AGENTS.md](../../rejected/AGENTS.md)。
 3. **`notes/rejected/` 零孤岛闭环与存量清偿**：
    - 将 `note-owner` 纯函数判据抽至 [checks/lib/repo/note-owner.mjs](../../../checks/lib/repo/note-owner.mjs) 并对称覆盖 `notes/rejected/`，要求每篇活跃否决件在活 `docs/` 集合中至少拥有一条入链；
    - 收窄 [2026-09-30-workflow-adoption.md](../../rejected/architecture/2026-09-30-workflow-adoption.md) 至「主通道编排否决」，将受控内线执行互链至 [2026-11-10-wave-execution-lens-fanout.md](../architecture/2026-11-10-wave-execution-lens-fanout.md)（同步将其 `## Decision` 挂点更新至 D47 `research-wave` 避免互链冲突），并把全部活跃 `notes/rejected/` 与核心 `implemented/{architecture,feature}` 挂入所属活合同/指南页；同时逐条核验 9 条仅链冻结 Note 的历史 D 号（`D4, D9, D14, D15, D17, D21, D22, D23, D27`）核心边界已在活合同表达。
 4. **`_backlog/` 推敲与 `issue-to-note` 负知识吐出闭环**：
    - 更新 [_backlog/issues/README.md](../../../_backlog/issues/README.md)、[_backlog/methods/requirements-elicitation.md](../../../_backlog/methods/requirements-elicitation.md)、[_backlog/methods/requirements-synthesis.md](../../../_backlog/methods/requirements-synthesis.md) 与 [_backlog/methods/issue-to-note.md](../../../_backlog/methods/issue-to-note.md)：关闭任何卡片前必过「负知识 / `rejected` 吐出检视」——`不做`（具防复犯价值）须吐出 `notes/rejected/<class>/` 并挂活 `docs/`；`并入已有` / `以后做` 若实证否决诱人错路须回写既有 owning Note 的 `## Alternatives considered` 或独立吐出 `notes/rejected/<class>/`（复用既有 `backlog-liveness` 与 `staged-change-pairing` 配对，无需新状态字段）；`现在做` 除在主 Note 记录常规备选外，对独立成题的高诱惑否决方向支持吐出伴生 `rejected` Note；
-   - 更新 [reviewing-a-delivery](../../../.agents/skills/reviewing-a-delivery/SKILL.md)（交付自审增 `notes/rejected/` 边界与复活条件核销）与 [archiving-a-note](../../../.agents/skills/archiving-a-note/SKILL.md)（对齐上游：基础架构边界、负保证及仍被活跃 D 号/活合同直接引用的 Note 不论年龄留活跃）。
+   - 更新 [reviewing-a-delivery](../../../.agents/skills/reviewing-a-delivery/SKILL.md)（交付自审增 `notes/rejected/` 边界与复活条件核销）与 [archiving-a-note](../../../.agents/skills/archiving-a-note/SKILL.md)（对齐上游：基础架构边界、负保证及仍被活合同直接引用的 Note 不论年龄留活跃）。
 
 ## 判据形状
 
@@ -37,21 +36,17 @@ Status: implemented
    - 权威事实：`walkNoteTree` 返回的活跃 `implemented` / `rejected` 集合 + `git ls-files` 活 `docs/` 围栏/行内代码外相对 Markdown 链接。
    - 坏输入：活跃 `notes/rejected/` 在活 `docs/` 中入链数为 0（仅自身出链、仅 Note 间互链或仅 `_backlog/` 链均不计）→ 门禁判红；反向删件由 `md-links` 判红。
    - 反证：[tests/checks/repo/note-owner.test.mjs](../../../tests/checks/repo/note-owner.test.mjs) 四态单测 + [checks/lib/harness/gates-cases.mjs](../../../checks/lib/harness/gates-cases.mjs) `note-owner-rejected-orphan` 注入负控。
-2. **`decisions-now` 多域分表与密度判据（[tests/checks/repo/decisions-now.test.mjs](../../../tests/checks/repo/decisions-now.test.mjs)）**
-   - 权威事实：[docs/decisions.md](../../../docs/decisions.md) 的 `## 已定` 下多 `### <领域>` 子表与 `## 已退役` 表 + 盘面/入库边界谓词。
-   - 坏输入：跨表 D 号重复/缺号/末号不足、列数 ≠3、单格超 100/120 可见字、无活载体、缺退役取代者锚点、已定节横幅或表内空行 → 全红；移除硬编码 20 KB 总字节上限，长合法台账不再误红。
-   - 反证：同文件合成变异矩阵（含 >20 KB 合法多表与跨表重号/空行/超密度反例）。
-3. **全仓 ADR 找法与 `.rgignore` 守卫（[tests/checks/repo/docs-consistency.test.mjs](../../../tests/checks/repo/docs-consistency.test.mjs)）**
-   - 权威事实：[.rgignore](../../../.rgignore)、[AGENTS.md](../../../AGENTS.md)、[docs/README.md](../../../docs/README.md)、[docs/decisions.md](../../../docs/decisions.md)、[_backlog/AGENTS.md](../../../_backlog/AGENTS.md)、[notes/AGENTS.md](../../AGENTS.md)。
-   - 坏输入：缺 `.rgignore` 或未排除 `/notes/archived/`、根 `AGENTS.md` 搜索面漏 `notes/`、任一入口漏 ADR 或 `notes/rejected/` 指针 → 判红。
+2. **全仓 ADR 找法与 `.rgignore` 守卫（[tests/checks/repo/docs-consistency.test.mjs](../../../tests/checks/repo/docs-consistency.test.mjs)）**
+   - 权威事实：[.rgignore](../../../.rgignore)、[AGENTS.md](../../../AGENTS.md)、[docs/README.md](../../../docs/README.md)、[_backlog/AGENTS.md](../../../_backlog/AGENTS.md)、[notes/AGENTS.md](../../AGENTS.md)。
+   - 坏输入：缺 `.rgignore` 或未排除 `/notes/archived/`、根 `AGENTS.md` 搜索面漏 `notes/`、任一入口漏 ADR 或 `notes/rejected/` 指针 → 判红（原 `decisions-now` 判据已随台账一并退役，见 [retire-decisions-ledger](./2026-12-04-retire-decisions-ledger.md)）。
 
 ## Alternatives considered
 
-**新建平行域目录 `docs/decisions/<domain>.md` + 文件内 `Domain:` 头 + 生成式 `adr-atlas.generated.md`**：被否决。与上游 `vendor/dsh` 原生哲学三处正面冲突（上游曾明确删除生成式 Note 索引、否决文件内分类标签、且不设 `docs/decisions/` 目录），还会在 `docs/contracts/` 与 `notes/` 之间制造第三套平行域目录，造成长期 SSOT 双源冲突与同步债。仅当严准入下 `docs/decisions.md` 仍超 `32 KB`（触发器登记在 `_backlog/triggers.md`）时，才按已成形的 6 个小节做 1-to-1 机械拆分。
+**新建平行域目录 `docs/decisions/<domain>.md` + 文件内 `Domain:` 头 + 生成式 `adr-atlas.generated.md`**：被否决。与上游 `vendor/dsh` 原生哲学三处正面冲突（上游曾明确删除生成式 Note 索引、否决文件内分类标签、且不设 `docs/decisions/` 目录），还会在 `docs/contracts/` 与 `notes/` 之间制造第三套平行域目录，造成长期 SSOT 双源冲突与同步债（原拟留作过渡兜底的 `32 KB` 拆分触发器已随台账一并退役，见 [retire-decisions-ledger](./2026-12-04-retire-decisions-ledger.md)）。
 
 **继续机械调高 `docs/decisions.md` 总字节上限（20 KB → 32 KB → 48 KB）**：被否决。不收紧新 D 号准入、不引入按域分节，台账只会继续沦为平铺流水账并再次撞顶。
 
-**彻底删除 `docs/decisions.md`**：被否决。全仓存在 247 处指向 `docs/decisions.md#dN` 的现存引用与既有高频短码沟通习惯；原地降维为按 6 域分节的宪法短锚表即可零断链演进。
+**彻底删除 `docs/decisions.md`**：初版时曾被否决（担忧 247 处旧引用迁移成本，遂先降维为 6 域短锚过渡表）；随后在 [retire-decisions-ledger](./2026-12-04-retire-decisions-ledger.md) 实盘核验零独占事实后**推翻并采纳**，彻底退役台账、收敛为纯二层 SSOT。
 
 **在 `_backlog/` 卡头新增 `rejected_companion` 专属字段**：被否决。既有 `backlog-liveness` 与 `staged-change-pairing` 已支持归档卡声明 `> 去向：rejected — [...]` 并校验与目标 Note 同暂存提交，配合 `note-owner` 活 `docs/` 入链门禁即可形成完整闭环，无须增加新 schema 表面。
 
@@ -69,13 +64,13 @@ Status: implemented
 
 ## Consequences
 
-- `docs/decisions.md` 取消固定总字节死顶后，体量收敛由「新 D 号宪法准入纪律 + 单格 100/120 字硬门 + `_backlog/triggers.md` `>32 KB` 触发器」三层共守。
+- 原保留台账的过渡折中已由 [retire-decisions-ledger](./2026-12-04-retire-decisions-ledger.md) 彻底退役，本篇保留生效的是 `.rgignore` 隔离、对称 `note-owner`（含 `notes/rejected/`）、全仓统一找法与 `_backlog` 四出口负知识吐出闭环。
 - `notes/implemented/` 仍保留既有「出链到现行面或入链自活面」的 `note-owner` 口径（未强制每篇局部 `bug-fix` Note 反向挂入合同页），避免把细碎缺陷记述塞爆合同文档；核心 `architecture` / `feature` 决定由作者同变更挂入所属合同页。
 - 后续任何在 `_backlog/` 消化的负知识只要具备防复犯价值，走 `issue-to-note` 吐出 `notes/rejected/<class>/` 时会被 `staged-change-pairing` 与 `note-owner` 双重锁住，不再静默沉死。
 
 ## Related
 
-- 演进自并部分取代 [D56 决策台账纯路由化 Note](./2026-11-14-decisions-routing-ledger.md)（[D56](../../../docs/decisions.md#d56)）
-- 承载契约：[docs/decisions.md](../../../docs/decisions.md) · [docs/AGENTS.md](../../../docs/AGENTS.md) · [notes/AGENTS.md](../../AGENTS.md) · [notes/README.md](../../README.md) · [_backlog/triggers.md](../../../_backlog/triggers.md) · [_backlog/methods/issue-to-note.md](../../../_backlog/methods/issue-to-note.md)
-- 门禁与测试：[checks/lib/repo/note-owner.mjs](../../../checks/lib/repo/note-owner.mjs) · [tests/checks/repo/note-owner.test.mjs](../../../tests/checks/repo/note-owner.test.mjs) · [tests/checks/repo/decisions-now.test.mjs](../../../tests/checks/repo/decisions-now.test.mjs) · [tests/checks/repo/docs-consistency.test.mjs](../../../tests/checks/repo/docs-consistency.test.mjs)
+- 后续演进与部分取代：[彻底退役决策台账、回归 DSH 原生二层 SSOT Note](./2026-12-04-retire-decisions-ledger.md)（旧 D56 台账纯路由化 Note 已归档冻结）
+- 承载契约：[docs/AGENTS.md](../../../docs/AGENTS.md) · [notes/AGENTS.md](../../AGENTS.md) · [notes/README.md](../../README.md) · [_backlog/triggers.md](../../../_backlog/triggers.md) · [_backlog/methods/issue-to-note.md](../../../_backlog/methods/issue-to-note.md)
+- 门禁与测试：[checks/lib/repo/note-owner.mjs](../../../checks/lib/repo/note-owner.mjs) · [tests/checks/repo/note-owner.test.mjs](../../../tests/checks/repo/note-owner.test.mjs) · [tests/checks/repo/docs-consistency.test.mjs](../../../tests/checks/repo/docs-consistency.test.mjs)
 - 已结问题卡与调研：[2026-12-04-adr-lineage-dsh-native-ssot.md](../../../_backlog/_archived/settled_issues/2026-12-04-adr-lineage-dsh-native-ssot.md) · [adr-lineage-and-disclosure](../../../_backlog/_archived/research/adr-lineage-and-disclosure/README.md)

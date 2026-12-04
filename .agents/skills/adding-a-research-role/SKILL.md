@@ -36,8 +36,7 @@ description: Use when adding a research role preset, renaming one, or changing a
   adversarial-review skill」）——增删/改名 skill 时同 diff 检查 persona 是否跟着改（模型可见面）；
 - **真模型档覆盖**：`checks/smoke/l4-lite.e2e.mjs` 的 `PROMPTS` 加该角色的标记 prompt——它是
   全角色冒烟，盘上有角色而无覆盖即 exit 2；
-- **台账**：增删角色 = 推翻 D2（角色 = 5 个：4 研究 + 方法编辑，D37），先在 `docs/decisions.md` 台账登记新 D 号，
-  再动代码——`tests/pack/scripts/presets.spec.mjs` 的数量哨兵会拦住没登记的增删。
+- **合同与决策记录**：增删角色 = 改动角色契约（当前 = 4 研究角色 + Method Editor，见 [roles.md](../../../docs/contracts/roles.md)），须同变更更新 `docs/contracts/roles.md` 并落决策 Note（`notes/implemented/architecture/`），再动代码——`tests/pack/scripts/presets.spec.mjs` 的数量哨兵会拦住未同步的增删。
 
 ## 3. 验证（完成判据，keyless 优先）
 

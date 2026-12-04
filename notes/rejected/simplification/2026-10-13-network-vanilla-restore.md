@@ -71,5 +71,5 @@ store/cache 钉定与 `npm_config_cache`（磁盘卫生，不改网络路由）�
 ## Related
 
 > 范围澄清（2026-10-30）：本否决针对**环境路由层**（代理 env / 网络形态探测 / 转发进程）；
-> [D30/D31](../../../docs/decisions.md#d31) 的应用级检索 provider 不属此列——它不做网络形态探测、
+> 应用级检索 provider（[deepseek-search](../../implemented/feature/2026-10-27-deepseek-search-api-retrieval.md) / [fetch-fallback](../../implemented/architecture/2026-10-27-fetch-fallback-provider.md)）不属此列——它不做网络形态探测、
 > 不设代理、不起进程。

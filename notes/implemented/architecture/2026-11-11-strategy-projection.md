@@ -51,7 +51,7 @@ Status: implemented
 ## Related
 
 >
-> 关联：[issue 卡](../../../_backlog/_archived/settled_issues/2026-11-11-strategy-projection.md) · [D48](../../../docs/decisions.md#d48) · [研究题](../../../_backlog/_archived/research/strategy-abstraction/README.md) · [Protocol 层（D46）](./2026-11-11-preference-protocol-layer.md)
+> 关联：[issue 卡](../../../_backlog/_archived/settled_issues/2026-11-11-strategy-projection.md) · [methodology-mapping.md](../../../docs/contracts/methodology-mapping.md) · [研究题](../../../_backlog/_archived/research/strategy-abstraction/README.md) · [Protocol 层](./2026-11-11-preference-protocol-layer.md)
 
 ## Consequences
 

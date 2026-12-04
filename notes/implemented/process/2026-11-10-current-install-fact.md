@@ -10,7 +10,7 @@ Status: implemented
 
 ## Decision
 
-D40/D41 保留 2026-11-01/02 的决定语境（bundle + custom profile；Plugins 页是发布后的默认形态）。0.3.0 的当前安装事实另立 [D42](../../../docs/decisions.md#d42)：本地 tarball 是唯一发布形态，npm 包名 / Plugins 页 / Discover 均未发布（staged）。装/卸/验证命令的 owner = [安装手册](../../../_dist/安装手册.md)；台账不再复制命令。
+[release-model-terms](./2026-11-02-release-model-terms.md) 保留 bundle + custom profile 的交付模型语境（Plugins 页是发布后的默认形态）。当前安装事实（[contracts/release.md](../../../docs/contracts/release.md) · [contracts/run-forms.md](../../../docs/contracts/run-forms.md)）：本地 tarball 是唯一发布形态，npm 包名 / Plugins 页 / Discover 均未发布（staged）。装/卸/验证命令的 owner = [安装手册](../../../_dist/安装手册.md)；文档其余位置不复制命令。
 
 D40/D41 行尾加“0.3.0 当前安装事实 = D42”指针，不修改原决定正文；历史语境与当前事实各有一个可判读入口，fresh agent 不会在“默认 Plugins 页”上猜。
 

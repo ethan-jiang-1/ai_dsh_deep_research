@@ -44,7 +44,7 @@ run-state 谓词，通常自动——改文件名/轨道序才动）。
 ## 收尾
 
 - Note（同 diff）：决定 + 输掉的方案 + 验证 + 环境状态——新判据的反证记录入登记；
-- 推翻既有决定（如节点数、回边三分）→ `docs/decisions.md` D 号同变更登记；
+- 推翻既有架构决定（如节点数、回边三分）→ 同变更更新受影响活合同（`docs/contracts/data-model.md` / `methodology-mapping.md`）并原地挂靠决策 Note；
 - 交付收尾与决定记录由 [reviewing-a-delivery](../reviewing-a-delivery/SKILL.md) 处理。
 
 ## 已知坑（实测在案）

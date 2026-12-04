@@ -37,7 +37,7 @@ opened: YYYY-MM-DD
 
 ## 已知与未决
 
-- **历史 ADR 与否决边界核对：** 受影响合同页（`docs/contracts/...`）· 相关 D 号（`docs/decisions.md`）· `notes/rejected/` 核对结果
+- **历史 ADR 与否决边界核对：** 受影响合同页（`docs/contracts/...` 或 `docs/{architecture,testing,policy}.md`）· `notes/rejected/` · 相关活跃 `notes/implemented/` 核对结果
 
 ## 方案与取舍
 

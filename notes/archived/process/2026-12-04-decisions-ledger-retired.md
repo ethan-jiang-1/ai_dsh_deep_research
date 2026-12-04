@@ -1,5 +1,9 @@
-# 决策台账（跨切面宪法短锚 · D 号）
+# Agent Note: 退役决策台账快照（D1–D65 历史编号对照）
 
+Status: implemented
+Archived: 2026-12-04
+
+> 冻结快照：原 `docs/decisions.md` 已于 2026-12-04 彻底退役（见 [retire-decisions-ledger](../../implemented/process/2026-12-04-retire-decisions-ledger.md)），本件仅作历史提交与归档卡中 `D1–D65` 编号的只读考古对照，不作当前权威。
 > **全仓 ADR 找法与分工（一处事实一个家，[D56](#d56)）**：① 完整 ADR 正本（选了什么 + 为何不选别的 + 重启条件）住 [`notes/`](../notes/AGENTS.md)；② 按域现行合同与域内 `implemented/` / `rejected/` 指针住 [`docs/contracts/`](./README.md#2-系统与领域契约contracts) 与顶层合同；③ **本页按六域收纳跨切面宪法短锚**（每行 ≤100 字结论 + 活载体路由；**新决策默认只写 `notes/` + 挂靠对应合同页，不新开 D 号**，仅跨多域、需短码高频引用的顶层红线才开新 D 号）。
 > 查历史 ADR 三步：**受影响合同页（含域内决策与否决链） → 本页对应领域小节 + `notes/rejected/` 目录 → 搜活跃 `notes/`**（`.rgignore` 默认排除 `notes/archived/`）。
 > 行首 `<a id="dN"></a>` 锚点，引用写 `[D18](./decisions.md#d18)`；被完整取代的 D 号移入 [§已退役](#已退役)；机械判据 = `tests/checks/repo/decisions-now.test.mjs`（守单行密度、活载体与连续 D 号；超 32 KB 拆域触发见 [`_backlog/triggers.md`](../_backlog/triggers.md)）。

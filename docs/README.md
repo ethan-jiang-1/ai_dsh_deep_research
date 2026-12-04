@@ -4,7 +4,7 @@
 
 ## 先分流：用它还是改它
 
-**运行模型**：DSH bundle 插件 + custom profile `deep-research`（[D41](./decisions.md#d41)）；**0.3.10 本地 tarball（`file:`）**，npm / Discover 为 staged；启动 `dsh --profile deep-research`（只留只读 doctor）。安装合同 = [`product-manual.md`](../tools/release/product-manual.md) → [`_dist/安装手册.md`](../_dist/安装手册.md)。
+**运行模型**：DSH bundle 插件 + custom profile `deep-research`（[run-forms.md](./contracts/run-forms.md)）；**0.3.10 本地 tarball（`file:`）**，npm / Discover 为 staged；启动 `dsh --profile deep-research`（只留只读 doctor）。安装合同 = [`product-manual.md`](../tools/release/product-manual.md) → [`_dist/安装手册.md`](../_dist/安装手册.md)。
 
 | 意图 | owner | 首个动作 |
 |---|---|---|
@@ -30,7 +30,7 @@
 | 改驾驶舱 Web UI、`src/client/` 或 `src/lib/` | [client-ui.md](./contracts/client-ui.md) · [cockpit-registry](./reference/cockpit-registry.generated.md) |
 | 跑研究卡住 / 白屏 / HITL / 漂移 / 查日志 | [run-ops.md](./guides/run-ops.md)（任务矩阵 + 症状→测试） |
 | 选验证层 / L0–L4 判据 / 三环四账五关 | [testing.md](./testing.md) · [gates-ledger](./reference/gates-ledger.generated.md) |
-| 查历史 ADR / 为何不选别的 / 已否决路线 | 受影响 [contracts/](#2-系统与领域契约contracts) 挂链 → [decisions.md](./decisions.md)（按域短锚）→ [notes/rejected/](../notes/rejected/AGENTS.md) · 活跃 [notes/](../notes/AGENTS.md) |
+| 查历史 ADR / 为何不选别的 / 已否决路线 | 受影响 [contracts/](#2-系统与领域契约contracts) 或顶层合同挂链 → [notes/rejected/](../notes/rejected/AGENTS.md) · 活跃 [notes/](../notes/AGENTS.md)（`.rgignore` 屏蔽 `archived/`） |
 | 查 `pnpm` 命令 / 目录归属 | [commands.md](./reference/commands.md) · [policy.md](./policy.md) |
 
 ## 文档地图
@@ -43,7 +43,6 @@
 |---|---|
 | [AGENTS.md](./AGENTS.md) | 文档标准：3 分区、写作规则、字节预算与 slop 清单 |
 | [architecture.md](./architecture.md) | 总架构：repo 形态、`harness(bundle)`、组合面与工具面 |
-| [decisions.md](./decisions.md) | 跨切面宪法短锚（六域分节，[D56](./decisions.md#d56)；新决策落 `notes/` + 合同挂链） |
 | [testing.md](./testing.md) | 验证宪法：L0–L4、退出语义、判据形状与三环四账五关 |
 | [policy.md](./policy.md) | 治理合同：DSH 纪律分工、意图载体总图、三面合同 |
 
@@ -55,7 +54,7 @@
 | [client-ui.md](./contracts/client-ui.md) | 驾驶舱架构、白名单、数据通道与红线 |
 | [data-model.md](./contracts/data-model.md) | Agent Loop 驱动链、四类状态、恢复与交付 |
 | [release.md](./contracts/release.md) | 版本唯一源、tag、handoff 锚与发布序 |
-| [roles.md](./contracts/roles.md) | 四研究角色 + Method Editor（[D37](./decisions.md#d37)）+ workers（[D47](./decisions.md#d47)） |
+| [roles.md](./contracts/roles.md) | 四研究角色 + Method Editor + workers（`research-worker`/`research-wave`） |
 | [methodology-mapping.md](./contracts/methodology-mapping.md) | codex harness → DSH 映射与取舍账（L3） |
 | [run-forms.md](./contracts/run-forms.md) | M1–M3 形态、六轴 owner 与首屏工作区 |
 | [git-boundary.md](./contracts/git-boundary.md) | Git 入库三问、tracked 生成物与跨环境 |
@@ -87,6 +86,6 @@
 | [alignment-ledger.json](./reference/alignment-ledger.json) | 对齐台账：`vendor/dsh` 源面对账 |
 | [_backlog/](../_backlog/README.md) · [snapshots/](../snapshots/README.md) | 探索池与场景回放金样 |
 
-## 决策台账
+## 决策记录与延伸
 
-按需跳转：[decisions.md](./decisions.md) · [notes/](../notes/AGENTS.md) · [glossary.md](./reference/glossary.md) · [external.md](./reference/external.md)。
+唯一 ADR 理由与否决正本：[notes/](../notes/AGENTS.md) · [notes/rejected/](../notes/rejected/AGENTS.md) · [glossary.md](./reference/glossary.md) · [external.md](./reference/external.md)。

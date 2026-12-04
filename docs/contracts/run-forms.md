@@ -4,7 +4,7 @@
 > 用户安装步骤 = [`_dist/安装手册.md`](../../_dist/安装手册.md)；包合同 = [pack README](../../packages/deep-research-pack/README.md)；开发操作 = [guides/dev-loop.md](../guides/dev-loop.md)；入库/跨环境 = [git-boundary.md](./git-boundary.md)；版本与发布 = [release.md](./release.md)。
 >
 > **编号消歧**：本文 `M1`/`M2`/`M3` = 运行形态（安装 / 独立开发 / 移交）；[testing.md §5](../testing.md) 的里程碑采用独立前缀 `MS1`/`MS2`/`MS3+`，两者前缀已分离。
-> **术语来源**：`六轴` 借用 `deepseek-harness/_faq_on_digested/26_harness-release` 的检查表装置（vendor 无此词）；本仓只用它做 owner 检查，不冒充 DSH API，也不自称“Harness 发行版”。决定 = [D41](../decisions.md#d41)。
+> **术语来源**：`六轴` 借用 `deepseek-harness/_faq_on_digested/26_harness-release` 的检查表装置（vendor 无此词）；本仓只用它做 owner 检查，不冒充 DSH API，也不自称“Harness 发行版”。决定依据 = [release-model-terms Note](../../notes/implemented/process/2026-11-02-release-model-terms.md)。
 
 ## 1. 运行形态
 
@@ -98,7 +98,7 @@ writable roots。`WorkspaceId` 是 DSH Workspace registration ID，不是路径�
 - GUI 记住上次选择用浏览器 localStorage 提示键（设备级）；权威仍是 DSH Workspace registry。
 - 选 `<dir>` 就是 `<dir>`；像项目时首屏建议 `<dir>/research`，不静默改写。
 - 危险目录（HOME / DSH_HOME / 安装树及其祖先）拒绝；不写 `.gitignore`（git 仓库缺忽略规则时只提示）。
-- 工作区产物：`drt_<slug>/`、`archive/`、`_abandoned/`、`method-library.md`、可选 `research-defaults.json`（项目研究默认；D50）。
+- 工作区产物：`drt_<slug>/`、`archive/`、`_abandoned/`、`method-library.md`、可选 `research-defaults.json`（项目研究默认，[project-research-defaults Note](../../notes/implemented/feature/2026-11-12-project-research-defaults.md)）。
 - 一 Host 一用户；run bundle 继承工作区权限。一个工作区一条 pack 版本线。
 
 ## 7. 独立环境与多实例
@@ -169,4 +169,4 @@ node tools/channel/run-driver.mjs up --bootstrap # 准备 + 起通道 + 浏览�
 - 不承诺 Desktop / Windows 的完整路径；正式 npm 发布前 tarball 是主分发形态。
 - 共享 `$DSH_HOME` 时 Web UI 会显示该 home 下其他 Workspace/Session；需要干净环境用 `DSH_HOME=<dir>`。
 
-> 决定理由、技术决定与历史 = [D40](../decisions.md#d40)（技术决定）、[D41](../decisions.md#d41)（术语/交付模型收口）与 [run-form-contract](../../notes/implemented/architecture/2026-10-25-run-form-contract.md)（运行形态与冷启动合同依据）。
+> 决定理由、技术决定与历史 = [release-model-terms Note](../../notes/implemented/process/2026-11-02-release-model-terms.md)（交付模型与术语收口）· [current-install-fact Note](../../notes/implemented/process/2026-11-10-current-install-fact.md)（当前本地 tarball 安装事实）· [run-form-contract Note](../../notes/implemented/architecture/2026-10-25-run-form-contract.md)（运行形态与冷启动合同依据）· [project-research-defaults Note](../../notes/implemented/feature/2026-11-12-project-research-defaults.md)（项目研究默认）。

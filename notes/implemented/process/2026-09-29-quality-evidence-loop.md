@@ -41,4 +41,4 @@ Status: implemented
 
 ## Related
 
-- 断代规则 = [D33](../../../docs/decisions.md#d33)；CLI = `checks/run-gates/schema-scan.mjs`，判据核心 = `checks/lib/gates/schema-scan-core.mjs`。
+- 断代规则 = [data-model.md](../../../docs/contracts/data-model.md) · [data-plane-hardening](../architecture/2026-10-28-data-plane-hardening.md)；CLI = `checks/run-gates/schema-scan.mjs`，判据核心 = `checks/lib/gates/schema-scan-core.mjs`。

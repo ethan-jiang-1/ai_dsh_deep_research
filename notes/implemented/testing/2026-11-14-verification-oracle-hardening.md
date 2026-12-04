@@ -63,7 +63,7 @@ D55 要求验证层的判据独立于作者手写、自指的心智模型，而�
 
 ## Related
 
-> 关联：[D55](../../../docs/decisions.md#d55)；程序卡 = [补强卡](../../../_backlog/_archived/settled_issues/2026-11-14-verification-oracle-hardening.md)（前序 = [初版卡](../../../_backlog/_archived/settled_issues/2026-11-14-verification-oracle.md)）；取证 = [d55-oracle-gap-audit](../../../_backlog/_archived/research/d55-oracle-gap-audit/README.md)
+> 关联：[testing.md](../../../docs/testing.md)；程序卡 = [补强卡](../../../_backlog/_archived/settled_issues/2026-11-14-verification-oracle-hardening.md)（前序 = [初版卡](../../../_backlog/_archived/settled_issues/2026-11-14-verification-oracle.md)）；取证 = [d55-oracle-gap-audit](../../../_backlog/_archived/research/d55-oracle-gap-audit/README.md)
 
 ## Consequences
 

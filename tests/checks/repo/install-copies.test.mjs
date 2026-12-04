@@ -24,7 +24,6 @@ const installDocs = [
 const versionDocs = [
   ...installDocs,
   'docs/README.md',
-  'docs/decisions.md',
   'docs/contracts/release.md',
 ]
 

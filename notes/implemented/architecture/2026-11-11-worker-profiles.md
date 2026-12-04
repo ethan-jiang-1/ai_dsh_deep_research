@@ -29,7 +29,7 @@ Status: implemented
   skill 改称 research-wave 执行器；`research-planning` §5.6 / `team-assembly` 的 executor
   从 analyst 改为 research-wave。
 - **研究角色仍是 4 个**（D2）；`workers/` 不计入 `presets/` 角色清单。D47 登记在
-  [decisions](../../../docs/decisions.md#d47)。
+  [roles.md §0.1](../../../docs/contracts/roles.md) 与 [architecture.md §3](../../../docs/architecture.md)。
 
 ## Alternatives considered
 

@@ -8,7 +8,7 @@ Status: implemented
 
 ## Decision
 
-确立并机械化五条测试资产演进宪章（[D60](../../../docs/decisions.md#d60)）：
+确立并机械化五条测试资产演进宪章（[验证宪法 §2.4](../../../docs/testing.md#e2e-radar-charter)）：
 
 1. **发现 ≠ 停留（E2E 是雷达，不是回归终点）**：用真实 DSH Web + Chromium 端到端探索未知交叉盲区，但凡不依赖真实 CSS 几何、打包 externals 连线或干净室安装的缺陷，**必须下沉**成毫秒/秒级进程内回归资产，零新增慢速 E2E 回归。
 2. **DSH 生产原语进程内装配层**：插件挂载、槽位注册、双语切换、右栏页签、事件投影、HMR 卸载与 Cordis 服务重载，直接挂 `vendor/dsh` 生产原语（`Context` / `SlotRegistry` / `LocaleRuntime` / `SidebarRightTabRegistry` / `SessionProjectionRegistry`）在 `pnpm test:spec` 内直测：
@@ -45,7 +45,7 @@ Status: implemented
 
 ## Related
 
-> 2026-11-29 ｜ 决定载体：[D60](../../../docs/decisions.md#d60) · [验证宪法 §2.4](../../../docs/testing.md#e2e-radar-charter) · [tests/AGENTS](../../../tests/AGENTS.md) · [checks/AGENTS](../../../checks/AGENTS.md) · [exploratory-verification](../../../.agents/skills/exploratory-verification/SKILL.md)
+> 2026-11-29 ｜ 决定载体：[验证宪法 §2.4](../../../docs/testing.md#e2e-radar-charter) · [tests/AGENTS](../../../tests/AGENTS.md) · [checks/AGENTS](../../../checks/AGENTS.md) · [exploratory-verification](../../../.agents/skills/exploratory-verification/SKILL.md)
 > 关联既有制度：[三环四账五关（D54）](./2026-11-13-test-strategy-operating-model.md) · [oracle 独立化（D55）](./2026-11-14-verification-oracle-hardening.md) · [L0 客户端行为底座](./2026-11-23-l0-client-and-property-testing.md)（本决定在其之上增量确立 E2E 下沉与 DSH 生产原语直测宪章，不取代既有制度）
 
 ## Consequences

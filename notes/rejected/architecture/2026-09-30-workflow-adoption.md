@@ -53,13 +53,13 @@ Status: rejected — 内核为角色协作而非管道编排，one-shot 裸子�
 据此，否决理由的现况：**内核错位与 HITL 无落点仍然成立**（否决主通道采纳的依据不变）；**载体倒转被实质削弱**——workflow 可作为角色 preset 内的受控扇出内线存在而不倒转 D3/D16。重启辨析分双轨：
 
 - **主通道轨（仍否决，维持原条件）**：workflow 引擎出现 continuable/teammate 子代理、人格挂载或 HITL 感知语义（workflow 与 teams 融合）；
-- **受控内线轨（已于 2026-11-10 满足并落地，见 [D45](../../../docs/decisions.md#d45) 与 [wave-execution-lens-fanout](../../implemented/architecture/2026-11-10-wave-execution-lens-fanout.md)）**：三条条件同时满足后仅用于同质 `lens-fanout` 取证层（`research-wave` worker profile，见 [D47](../../../docs/decisions.md#d47)）：
+- **受控内线轨（已于 2026-11-10 满足并落地，见 [wave-execution-lens-fanout](../../implemented/architecture/2026-11-10-wave-execution-lens-fanout.md)）**：三条条件同时满足后仅用于同质 `lens-fanout` 取证层（`research-wave` worker profile，见 [worker-profiles](../../implemented/architecture/2026-11-11-worker-profiles.md)）：
   1. **受控内线**：仅在 `research-wave` 显式声明 `workflow-ptc + tool-workflow` 两行（`maxConcurrentAgents: 4` / `maxTotalAgents: 8`），只作同质取证扇出内线，不进主流程、不替代 Agent Teams 任务板主通道；
   2. **封闭子任务域**：仅用于无需人裁决的封闭 topic×lens 扇出，一切 HITL 停点仍留根 Lead 会话；
   3. **实证疼痛与硬预算**：带显式 `maxTotalAgents` 上限，不放开 scan / claim 复核 / 综合 / 审查进入 workflow。
 
-附带事实：主通道与四研究角色（Lead / Scout / Analyst / Critic）及 Method Editor 均不挂 `workflow` 行（仅非研究 worker `research-wave` 挂载受控内线，见 [D47](../../../docs/decisions.md#d47)），本篇对「用 workflow 替代 Agent Teams 主通道」的否决持续生效；语义上更近「固定新代理循环」的 `tool-ralph` 出厂默认禁用，同样不在采纳面。
+附带事实：主通道与四研究角色（Lead / Scout / Analyst / Critic）及 Method Editor 均不挂 `workflow` 行（仅非研究 worker `research-wave` 挂载受控内线，见 [worker-profiles](../../implemented/architecture/2026-11-11-worker-profiles.md)），本篇对「用 workflow 替代 Agent Teams 主通道」的否决持续生效；语义上更近「固定新代理循环」的 `tool-ralph` 出厂默认禁用，同样不在采纳面。
 
 ## Related
 
-归宿：本 Note 拥有「主通道不采纳 workflow」的否决理由与重启条件；受控内线轨的落地实现与边界见 [D45](../../../docs/decisions.md#d45) 与 [wave-execution-lens-fanout](../../implemented/architecture/2026-11-10-wave-execution-lens-fanout.md)；采纳目录扫描见 [plugin-shelf-adoption](../../archived/feature/2026-09-30-plugin-shelf-adoption.md)。
+归宿：本 Note 拥有「主通道不采纳 workflow」的否决理由与重启条件；受控内线轨的落地实现与边界见 [wave-execution-lens-fanout](../../implemented/architecture/2026-11-10-wave-execution-lens-fanout.md)；采纳目录扫描见 [plugin-shelf-adoption](../../archived/feature/2026-09-30-plugin-shelf-adoption.md)。

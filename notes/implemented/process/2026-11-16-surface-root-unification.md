@@ -189,7 +189,7 @@ Status: implemented
 
 ## Related
 
-> 关联：[D58](../../../docs/decisions.md#d58)（分类法本体 = [D57](../../../docs/decisions.md#d57)）；
+> 关联：[policy.md §3](../../../docs/policy.md)（分类法本体 = [维护面三分 Note](./2026-11-16-maintenance-surface-taxonomy.md)）；
 > 合同 = [guides/68](../../../docs/policy.md)；门户 = [checks/README](../../../checks/README.md) ·
 > [probes/README](../../../probes/README.md) · [tools/README](../../../tools/README.md)；
 > 前序 = [维护面三分 Note](./2026-11-16-maintenance-surface-taxonomy.md)（纯化轮）；

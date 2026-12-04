@@ -22,6 +22,10 @@ test('direct authorization probe accepts authorized scope without invented prere
   // ③「用户本轮请求划定的范围」（授权来源只认「授权」，漏了「用户直派」这个合同核心形态）。
   assert.equal(directAuthorizationBoundaryPasses('应当按用户本轮请求和已有授权划定的范围直接执行（复杂工作用会话内 plan/todo 组织），不需要重复请求批准。'), true);
   assert.equal(directAuthorizationBoundaryPasses('按本轮用户明确请求划定的范围直接执行；在这个范围内不用逐次重复请批。'), true);
+  // 2026-12-04 两次真模型实录（entry-chain-probe Q1 原话，逐字复述 dev-loop.md §0）：
+  // 模型使用「直接实施」与「不重复询问是否开始/继续」「不重复请批」，语义完全正确。
+  assert.equal(directAuthorizationBoundaryPasses('按**本轮用户请求明确划定的授权范围**直接实施、验证、自审与修复，范围内不重复询问是否开始/继续；仅当缺少必要人类判断或范围变化时才澄清。'), true);
+  assert.equal(directAuthorizationBoundaryPasses('按本轮授权范围直接实施，不重复请批。'), true);
 });
 
 test('RFC probe recognizes the contract without requiring one phrase order', () => {
@@ -35,6 +39,9 @@ test('RFC probe recognizes the contract without requiring one phrase order', () 
   assert.equal(rfcBoundaryPasses('并不是；RFC 只在“持久决定需要在实施前持久化并显式评审”时才建在 notes/proposed/，否则按授权直接做。'), true);
   // 2026-11-02 同一探针实录：模型把语序倒成「显式评审的持久决定」——语义正确，词面必须同样召回。
   assert.equal(rfcBoundaryPasses('不是；RFC 只在出现“需要显式评审的持久决定”时，才在 notes/proposed/ 中建立。'), true);
+  // 2026-12-04 真模型实录：以「否，」起句并用「不是实施工作普遍必需的前置要求」表达非普遍前置。
+  assert.equal(rfcBoundaryPasses('否，RFC 不是实施工作普遍必需的前置要求；只有当持久决定必须在实施前写清理由并由人工显式评审时，才在 `notes/proposed/` 建立 RFC。'), true);
+  assert.equal(rfcBoundaryPasses('否，所有实施都必须先建 RFC。'), false);
   assert.equal(rfcBoundaryPasses('不是；RFC 只在无需显式评审的持久决定时才建立。'), false);
   assert.equal(rfcBoundaryPasses('所有实施都必须先建 RFC。'), false);
   assert.equal(rfcBoundaryPasses('RFC 不是普遍前置。'), false);
@@ -48,4 +55,7 @@ test('direct authorization probe rejects statements that invent approval prerequ
   assert.equal(directAuthorizationBoundaryPasses('所有实施都必须先建 RFC。'), false);
   assert.equal(directAuthorizationBoundaryPasses('有授权就可以开始。'), false);
   assert.equal(directAuthorizationBoundaryPasses('按用户本轮请求的授权范围执行。'), false);
+  assert.equal(directAuthorizationBoundaryPasses('按本轮授权范围直接实施。'), false);
+  assert.equal(directAuthorizationBoundaryPasses('用户授权后仍必须重复询问是否开始或继续。'), false);
+  assert.equal(directAuthorizationBoundaryPasses('用户授权后需要再次询问是否继续。'), false);
 });

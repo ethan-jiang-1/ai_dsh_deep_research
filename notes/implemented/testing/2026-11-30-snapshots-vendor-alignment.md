@@ -116,7 +116,7 @@ C 层在隔离 cwd 下的 UI 工作区行按 basename 定位，本轮未带 Chro
 `snapshots/AGENTS.md`（`vendor/dsh/snapshots/AGENTS.md`） + `dsh-session-snapshot` README`（`vendor/dsh/packages/test-support/session-snapshot/README.md`）
 + 两份 note（`corpus`（`vendor/dsh/.agents/notes/implemented/testing/2026-08-24-session-log-snapshot-corpus.md`） ·
 `envelope projection`（`vendor/dsh/.agents/notes/archived/testing/2026-08-18-session-snapshot-envelope-projection.md`））。
-消费侧正本 = [snapshots/README](../../../snapshots/README.md)（§归一化不动点 / §终态世界树 / §维护）；D 号 = [D63](../../../docs/decisions.md#d63)。
+消费侧正本 = [snapshots/README](../../../snapshots/README.md)（§归一化不动点 / §终态世界树 / §维护）· [testing.md](../../../docs/testing.md)。
 
 ## Consequences
 

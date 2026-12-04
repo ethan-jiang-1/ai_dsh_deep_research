@@ -121,7 +121,7 @@ export function runC() {
 // ── note-owner（implemented 承接边 + rejected 活 docs/ 入链——2026-11-30 C3/C6；2026-12-04 扩至 rejected/）──
 // 判据正本 = checks/lib/repo/note-owner.mjs：
 //   ① implemented：出链指向现行面（docs/AGENTS/tests/checks）或现行面入链任一（Note→Note 与卡-only 不计）；
-//   ② rejected：必须被活 docs/（architecture/testing/policy/decisions 或 contracts/guides）入链（单向出链或
+//   ② rejected：必须被活 docs/（architecture/testing/policy 或 contracts/guides）入链（单向出链或
 //      _backlog/Note 互链不计），杜绝活跃否决件成为隐身孤岛。
 // 只证「有边且可解析」，不证「语义承接得对」——后者归 reviewing-a-delivery 自审。
 {

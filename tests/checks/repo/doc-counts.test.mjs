@@ -16,7 +16,7 @@ test('名词闭集：资产计数名词在场且长词优先（案例/注入案�
   assert.ok(COUNT_NOUNS.includes('案例'), '案例是增长最快的资产计数，不得缺席')
   assert.ok(COUNT_NOUNS.includes('注入案例'), '长名词先于短名词')
   assert.ok(COUNT_NOUNS.length >= 5, '防空语料：词表过短 = 判据面被收窄')
-  for (const rel of ['docs/testing.md', 'docs/policy.md', 'docs/decisions.md']) {
+  for (const rel of ['docs/testing.md', 'docs/policy.md', 'docs/architecture.md']) {
     const tokens = countFraudTokens(readFileSync(join(ROOT, rel), 'utf8'))
     assert.deepEqual(tokens, [], `${rel} 出现违规硬计数: ${JSON.stringify(tokens)}`)
   }

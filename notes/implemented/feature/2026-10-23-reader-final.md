@@ -81,7 +81,7 @@ Status: implemented
 ## Related
 
 >
-> 首提 2026-10-23 ｜ 决定 [D29](../../../docs/decisions.md) ｜
+> 首提 2026-10-23 ｜ 合同 [methodology-mapping.md](../../../docs/contracts/methodology-mapping.md) ｜
 > 流程位 [NODES §读者版步骤](../../../packages/deep-research-pack/presets/lead/skills/nodes-contract/SKILL.md) +
 > [guides/61 §4](../../../docs/guides/run-ops.md) ｜
 > 模型面 [reader-final skill](../../../packages/deep-research-pack/presets/lead/skills/reader-final/SKILL.md) ｜

@@ -492,49 +492,9 @@
       "reason": "socket 隔离预载的上游相位性故障出处（postmortem 层退役迁入）"
     },
     {
-      "source": "docs/decisions.md",
-      "target": "notes/archived/process/2026-10-21-six-dim-hygiene-round.md",
-      "reason": "2026-11-14 台账纯路由化：D27（参与阶梯 S0–S3）的输掉方案 A0–A3/P0–P3 与卫生轮证据住该领域 Note，台账路由到真家"
-    },
-    {
-      "source": "docs/decisions.md",
-      "target": "notes/archived/architecture/2026-09-24-deep-research-harness-analysis.md",
-      "reason": "2026-11-10 归档批次路径重定向：2026-09-24-deep-research-harness-analysis 由 notes/implemented/ 移入冻结层，该处引用是归档卡/研究材料的既有出处链（判据与证据仍可复核），登记为历史指针"
-    },
-    {
-      "source": "docs/decisions.md",
-      "target": "notes/archived/testing/2026-09-24-l1-l2-green.md",
-      "reason": "2026-11-10 归档批次（第二批）路径重定向：2026-09-24-l1-l2-green 已移入冻结层，此处为既有出处链（实现记录/门禁红证/历史叙事），登记为历史指针"
-    },
-    {
-      "source": "docs/decisions.md",
-      "target": "notes/archived/architecture/2026-09-24-run-bundle-drt-separation.md",
-      "reason": "2026-11-10 归档批次（第二批）路径重定向：2026-09-24-run-bundle-drt-separation 已移入冻结层，此处为既有出处链（实现记录/门禁红证/历史叙事），登记为历史指针"
-    },
-    {
-      "source": "docs/decisions.md",
-      "target": "notes/archived/architecture/2026-09-24-web-tool-rows.md",
-      "reason": "2026-11-10 归档批次（第二批）路径重定向：2026-09-24-web-tool-rows 已移入冻结层，此处为既有出处链（实现记录/门禁红证/历史叙事），登记为历史指针"
-    },
-    {
-      "source": "docs/decisions.md",
-      "target": "notes/archived/process/2026-09-29-cold-start-intent-router.md",
-      "reason": "2026-11-10 归档批次（第二批）路径重定向：2026-09-29-cold-start-intent-router 已移入冻结层，此处为既有出处链（实现记录/门禁红证/历史叙事），登记为历史指针"
-    },
-    {
-      "source": "docs/decisions.md",
-      "target": "notes/archived/feature/2026-10-02-mcp-playwright-adoption.md",
-      "reason": "2026-11-10 归档批次（第二批）路径重定向：2026-10-02-mcp-playwright-adoption 已移入冻结层，此处为既有出处链（实现记录/门禁红证/历史叙事），登记为历史指针"
-    },
-    {
-      "source": "docs/decisions.md",
-      "target": "notes/archived/process/2026-10-05-item-lifecycle-tdd.md",
-      "reason": "2026-11-10 归档批次（第二批）路径重定向：2026-10-05-item-lifecycle-tdd 已移入冻结层，此处为既有出处链（实现记录/门禁红证/历史叙事），登记为历史指针"
-    },
-    {
-      "source": "docs/decisions.md",
-      "target": "notes/archived/process/2026-11-02-backlog-pipeline.md",
-      "reason": "2026-11-10 归档批次（第二批）路径重定向：2026-11-02-backlog-pipeline 已移入冻结层，此处为既有出处链（实现记录/门禁红证/历史叙事），登记为历史指针"
+      "source": "notes/implemented/process/2026-12-04-retire-decisions-ledger.md",
+      "target": "notes/archived/process/2026-12-04-decisions-ledger-retired.md",
+      "reason": "2026-12-04 决策台账彻底退役后的唯一历史考古快照指针（供翻查旧提交与归档卡中的 D1–D65 编号）"
     },
     {
       "source": "docs/architecture.md",

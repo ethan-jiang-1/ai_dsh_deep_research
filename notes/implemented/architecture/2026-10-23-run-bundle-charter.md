@@ -426,6 +426,6 @@ manifest 时机）= 锚点卡 [§7.2](../../../_backlog/_archived/settled_issues
 > 2026-10-23 用户拍板：**单位 A**（一任务一 bundle，rerun 版本在内；独立是 bundle 之间）；
 > **C-lite**（`provenance/` + `manifest.json` + `delivered.json`；批准仍外部事件链）。第 3 件（删除边界）待定。
 >
-> 契约纪元 = [D33](../../../docs/decisions.md#d33) 的 `schema: 2` + `created`；现行读序 / 交付 / 终稿族见
+> 契约纪元 = [data-plane-hardening](./2026-10-28-data-plane-hardening.md) 的 `schema: 2` + `created`；现行读序 / 交付 / 终稿族见
 > [data-model](../../../docs/contracts/data-model.md)、
 > [NODES](../../../packages/deep-research-pack/presets/lead/skills/nodes-contract/SKILL.md)、[data-plane-hardening](./2026-10-28-data-plane-hardening.md)。

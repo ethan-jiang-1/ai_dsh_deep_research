@@ -7,16 +7,16 @@
 //   ① implemented：每篇活跃 implemented Note 必须有 ≥1 条可解析承接边（出链指向 OWNER 现行面，或
 //      来自 AGENTS.md / docs/ / tests/ / checks/ 的入链）；Note→Note 与卡-only 不计。
 //   ② rejected：每篇活跃 rejected Note 必须有 ≥1 条来自活 docs/（architecture / testing / policy /
-//      decisions / contracts/* / guides/*）的**入链**（单向出链、Note 互链或 _backlog 链均不计），
+//      contracts/* / guides/*）的**入链**（单向出链、Note 互链或 _backlog 链均不计），
 //      杜绝否决件沦为隐身孤岛。
 import { posix } from 'node:path';
 import { maskFencedCode } from './note-scan.mjs';
 
 /** implemented Note 可认领的现行 owner 出链前缀。 */
-export const IMPL_OWNER_TARGET = /^(?:AGENTS\.md|docs\/(?:decisions|testing|policy|architecture)\.md|docs\/(?:contracts|guides)\/|tests\/|checks\/)/;
+export const IMPL_OWNER_TARGET = /^(?:AGENTS\.md|docs\/(?:testing|policy|architecture)\.md|docs\/(?:contracts|guides)\/|tests\/|checks\/)/;
 
 /** rejected Note 必须被其入链的活 docs/ 文档集合（不含 reference 生成物与 README）。 */
-export const REJECTED_LIVE_DOC = /^docs\/(?:(?:architecture|testing|policy|decisions)\.md|(?:contracts|guides)\/.+\.md)$/;
+export const REJECTED_LIVE_DOC = /^docs\/(?:(?:architecture|testing|policy)\.md|(?:contracts|guides)\/.+\.md)$/;
 
 /**
  * 按 CommonMark 等长反引号规则剥除单行内联代码跨度（防 ``[fake](...)`` 绕过及 ``a ` b`` 误吞真链）。
@@ -129,13 +129,13 @@ export function noteOwnerProblems({ implemented, rejected, liveDocs, exists }) {
 
   for (const item of implemented) {
     if (!implOwned.has(item.rel)) {
-      problems.push(`${item.rel}: 无现行 owner 承接边——正文没有指向 AGENTS.md、docs/contracts|guides|architecture|testing|policy|decisions、tests/、checks/ 的链接，也没有现行面链回它；补 owner 或归档`);
+      problems.push(`${item.rel}: 无现行 owner 承接边——正文没有指向 AGENTS.md、docs/contracts|guides|architecture|testing|policy、tests/、checks/ 的链接，也没有现行面链回它；补 owner 或归档`);
     }
   }
 
   for (const item of rejected) {
     if (!rejectedAnchored.has(item.rel)) {
-      problems.push(`${item.rel}: 无活 docs/ 入链——活跃否决件必须被所属活文档（docs/architecture|testing|policy|decisions 或 docs/contracts|guides）挂入链，防成隐身孤岛；补挂入链，或若已无防复犯价值则按 notes/rejected/AGENTS.md 删除`);
+      problems.push(`${item.rel}: 无活 docs/ 入链——活跃否决件必须被所属活文档（docs/architecture|testing|policy 或 docs/contracts|guides）挂入链，防成隐身孤岛；补挂入链，或若已无防复犯价值则按 notes/rejected/AGENTS.md 删除`);
     }
   }
 

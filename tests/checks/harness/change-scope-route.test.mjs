@@ -128,25 +128,16 @@ test('change-scope-route: 改 packages/deep-research-pack/src/** 在 pre-commit 
   }
 });
 
-test('change-scope-route: 单改 .rgignore 路由 docs-consistency；单改 docs/decisions.md 或 docs/testing.md 路由 decisions-now', () => {
-  const rgPlan = routePreCommitScope(['.rgignore']);
-  assert.ok(
-    rgPlan.testPatterns.includes('tests/checks/repo/docs-consistency.test.mjs'),
-    '.rgignore 改动必须路由 docs-consistency（防删 /notes/archived/ 逃过 pre-commit）',
-  );
-  for (const decFile of ['docs/decisions.md', 'docs/testing.md']) {
-    const decPlan = routePreCommitScope([decFile]);
+test('change-scope-route: 单改 .rgignore 或 docs/testing.md 路由 docs-consistency 且不再路由已退役的 decisions-now/doc-drefs', () => {
+  for (const file of ['.rgignore', 'docs/testing.md']) {
+    const plan = routePreCommitScope([file]);
     assert.ok(
-      decPlan.testPatterns.includes('tests/checks/repo/decisions-now.test.mjs'),
-      `${decFile} 改动必须路由 decisions-now`,
+      plan.testPatterns.includes('tests/checks/repo/docs-consistency.test.mjs'),
+      `${file} 改动必须路由 docs-consistency`,
     );
+    assert.equal(plan.testPatterns.includes('tests/checks/repo/decisions-now.test.mjs'), false);
+    assert.equal(plan.verifyGates.includes('doc-drefs'), false);
   }
-  const otherDocPlan = routePreCommitScope(['docs/policy.md']);
-  assert.equal(
-    otherDocPlan.testPatterns.includes('tests/checks/repo/decisions-now.test.mjs'),
-    false,
-    '普通文档改动不应无故拉起 decisions-now',
-  );
 });
 
 test('change-scope-route: SKILL.md 路由 skill-golden；c-notes / note-owner / backlog-liveness / staged-change-pairing 路由各自门禁与单测', () => {

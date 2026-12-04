@@ -114,5 +114,5 @@ BUG-150 的卡自己写明：「词表路线必然漏同义措辞」。
 
 ## Related
 
-> 关联：[D51](../../../docs/decisions.md#d51)；合同 = [evaluation §判据形状](../../../docs/testing.md#verdict-shape)；
+> 关联：合同 = [evaluation §判据形状](../../../docs/testing.md#verdict-shape)；
 > 迁移清单与顺序 = [判据形状迁移](../../../_backlog/_archived/settled_issues/2026-11-13-verdict-shape-migration.md)

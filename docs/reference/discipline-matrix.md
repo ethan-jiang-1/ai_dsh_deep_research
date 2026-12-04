@@ -268,12 +268,12 @@ vendor 根部其余结构面的处置（二轮逐项登记，避免"没抄=遗�
 复核结论（"无命中/改写哪几行"）连同新 tag 与日期，写进该轮「升 pin 重校」条目的毕业 Note
 ——**逐条结论本身即是重审记录**，不另建维护页（避免第二份会漂移的清单）。
 
-## 本仓自定纪律（非 DSH 源；D 号为准）
+## 本仓自定纪律（非 DSH 源）
 
-| 纪律 | 落点 | 机械把守 |
+| 纪律 | 落点与依据 | 机械把守 |
 |---|---|---|
-| [D53](../decisions.md#d53) 测试文件名 = 证据车道 | [tests/AGENTS](../../tests/AGENTS.md) / [checks/AGENTS](../../checks/AGENTS.md) / [checks/README](../../checks/README.md) | [test-lanes](../../tests/checks/shared/test-lanes.test.mjs) / [smoke-registry](../../tests/checks/test-infra/smoke-registry.test.mjs) / [smoke-oracle-surface](../../tests/checks/test-infra/smoke-oracle-surface.test.mjs) / layering ④ |
-| [D54](../decisions.md#d54) 三环四账五关 | [testing.md](../testing.md) / [三环四账五关 Note](../../notes/implemented/testing/2026-11-13-test-strategy-operating-model.md) | [test-lanes](../../tests/checks/shared/test-lanes.test.mjs) / [smoke-registry](../../tests/checks/test-infra/smoke-registry.test.mjs) / [smoke-oracle-surface](../../tests/checks/test-infra/smoke-oracle-surface.test.mjs) / [ci-jobs](../../tests/checks/test-infra/ci-jobs.test.mjs) / decisions-now |
+| 测试文件名 = 证据车道 | [tests/AGENTS](../../tests/AGENTS.md) / [checks/AGENTS](../../checks/AGENTS.md) / [checks/README](../../checks/README.md) · [命名车道 Note](../../notes/implemented/testing/2026-11-13-test-naming-lanes.md) | [test-lanes](../../tests/checks/shared/test-lanes.test.mjs) / [smoke-registry](../../tests/checks/test-infra/smoke-registry.test.mjs) / [smoke-oracle-surface](../../tests/checks/test-infra/smoke-oracle-surface.test.mjs) / layering ④ |
+| 三环四账五关 | [testing.md](../testing.md) · [三环四账五关 Note](../../notes/implemented/testing/2026-11-13-test-strategy-operating-model.md) | [test-lanes](../../tests/checks/shared/test-lanes.test.mjs) / [smoke-registry](../../tests/checks/test-infra/smoke-registry.test.mjs) / [smoke-oracle-surface](../../tests/checks/test-infra/smoke-oracle-surface.test.mjs) / [ci-jobs](../../tests/checks/test-infra/ci-jobs.test.mjs) / [docs-consistency](../../tests/checks/repo/docs-consistency.test.mjs) |
 
 ## 维护规则
 

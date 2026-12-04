@@ -1,8 +1,8 @@
 # 验证宪法 — 评估五面、测试策略与落家规则
 
-> 性质：**合同**（评估怎么判、改动配什么证据、检查落哪一层；只写 now）。改评估标准本身 = 一个 D 号决策，进 `notes/`，不悄悄改；时变状态不住本文件。
+> 性质：**合同**（评估怎么判、改动配什么证据、检查落哪一层；只写 now）。改评估标准本身须同变更落决策 Note 进 `notes/`，不悄悄改；时变状态不住本文件。
 > L0 全量门禁逐条台账 = [reference/gates-ledger.generated.md](./reference/gates-ledger.generated.md)（自动生成）；全量命令字典 = [reference/commands.md](./reference/commands.md)。
-> 制度依据 = [三环四账五关 Note](../notes/implemented/testing/2026-11-13-test-strategy-operating-model.md) · [制度化交付 Note](../notes/implemented/testing/2026-11-13-test-strategy-institutionalization.md) · [守卫契约加固 Note](../notes/implemented/bug-fix/2026-11-16-guard-contract-hardening.md) · [E2E 发现雷达与 DSH 原语下沉 Note](../notes/implemented/testing/2026-11-29-e2e-as-radar-dsh-native-assets.md)；命名车道 = [D53](./decisions.md#d53)，下沉宪章 = [D60](./decisions.md#d60)。
+> 制度依据 = [测试命名四车道 Note](../notes/implemented/testing/2026-11-13-test-naming-lanes.md) · [三环四账五关 Note](../notes/implemented/testing/2026-11-13-test-strategy-operating-model.md) · [制度化交付 Note](../notes/implemented/testing/2026-11-13-test-strategy-institutionalization.md) · [验证层 Oracle 独立化 Note](../notes/implemented/testing/2026-11-14-verification-oracle-hardening.md) · [守卫契约加固 Note](../notes/implemented/bug-fix/2026-11-16-guard-contract-hardening.md) · [E2E 发现雷达与 DSH 原语下沉 Note](../notes/implemented/testing/2026-11-29-e2e-as-radar-dsh-native-assets.md) · [场景证据层对齐 Note](../notes/implemented/testing/2026-11-30-snapshots-vendor-alignment.md)。
 
 ## 0. 一句话与权威血缘
 
@@ -32,10 +32,10 @@
   - `pnpm lint`（standalone oxlint 检查 pack `src/`、`checks/` 与 `tools/`，并严禁无用禁用指令）、`pnpm test:silent`（单行绿灯与防空跑包装）与 `pnpm test:vendor`（vendor 源码契约，fresh clone 可跑）；
   - `pnpm typecheck`（pack 双半类型面 + `tsconfig.scripts.json` 脚本域；pack 半需要 vendor 构建产物，Push CI 与 nightly 均执行）；
   - 改门禁时可 `--only=<gate[,gate]>` 并跑 `node checks/smoke/gates.e2e.mjs --gate=<name>`（收尾仍须全量）；
-  - 改驾驶舱（client 面，[D18](./decisions.md#d18)）默认回归由 `pnpm test` 内的 DSH 生产原语装配层（`browser-plugin.spec.mjs` 挂真 `Context`/`SlotRegistry`/`LocaleRuntime`/`SidebarRightTabRegistry` 验 HMR-safety 与服务重载；`cockpit-truth-matrix.spec.mjs` 覆 S1–S29 + 交付态坏回执矩阵）秒级覆盖；真浏览器薄装配层加跑 `node --import tsx/esm checks/smoke/client-load.entry.mjs`（CI 加 `--seed tests/fixtures/client-load-home`；失败留 `runtime/smoke-workspace/client-load-*`；无交付目标 = exit 2 SKIP，主机不健康 = exit 2 NOT-RUN，未跑 ≠ 通过；所有浏览器入口均须接入 DSH `pageerror` 零异常守卫，由 `test-lanes` 把守），改英文主 tab 宽度布局再跑 `cockpit-locale.entry`（路由正本 = [guides/dev-loop.md §2](./guides/dev-loop.md)）。
+  - 改驾驶舱（client 面，[contracts/client-ui.md](./contracts/client-ui.md)）默认回归由 `pnpm test` 内的 DSH 生产原语装配层（`browser-plugin.spec.mjs` 挂真 `Context`/`SlotRegistry`/`LocaleRuntime`/`SidebarRightTabRegistry` 验 HMR-safety 与服务重载；`cockpit-truth-matrix.spec.mjs` 覆 S1–S29 + 交付态坏回执矩阵）秒级覆盖；真浏览器薄装配层加跑 `node --import tsx/esm checks/smoke/client-load.entry.mjs`（CI 加 `--seed tests/fixtures/client-load-home`；失败留 `runtime/smoke-workspace/client-load-*`；无交付目标 = exit 2 SKIP，主机不健康 = exit 2 NOT-RUN，未跑 ≠ 通过；所有浏览器入口均须接入 DSH `pageerror` 零异常守卫，由 `test-lanes` 把守），改英文主 tab 宽度布局再跑 `cockpit-locale.entry`（路由正本 = [guides/dev-loop.md §2](./guides/dev-loop.md)）。
 - **门禁自动台账与反证口径**：全量门禁与自测覆盖自动生成于 [reference/gates-ledger.generated.md](./reference/gates-ledger.generated.md)（由 `gate-ledger-sync` 对账）。常驻反证 = [gates-cases.mjs](../checks/lib/harness/gates-cases.mjs) 的 `CASES`；结构性不适门禁列于 `NO_CASE_GATES`，由 `tests/checks/harness/verify-gates.test.mjs` 反向对账。L0 门禁维持按域文件组织、不做全量 registry 重构（理由与复活条件见 [gate-registry 否决](../notes/rejected/process/2026-10-23-gate-registry.md)）。
 - **契约回归索引（`pnpm test` 守卫族，全量映射见 [tests/INDEX.generated.md](../tests/INDEX.generated.md)）**：
-  - **文档与台账**：`decisions-now`、`docs-consistency`、`docs-reference`、`navigability-contract`、`readme-manual-commands`、`install-copies`；
+  - **文档与导航**：`docs-consistency`、`docs-reference`、`navigability-contract`、`readme-manual-commands`、`install-copies`；
   - **run 与数据面**：`run-bundle-charter`、`schema-scan`、`verdict-audit`、`findings-contract`、`review-contract`、`protocol-core`、`data-plane-invariants`；
   - **pack 与内容**：`content-injection`、`template-contract`、`content-disclosure`、`presets-wiring`、`content-coverage`、`role-consumer-matrix`、`host-projection-plugin`、`bundle-composition.vendor`、`skill-parser-contract`；
   - **驾驶舱与客户端**：`client-surface`、`client-file-size`、`client-effect-return`、`no-unused-code`、`browser-plugin`、`cockpit-truth-matrix`、`tabs-fault-matrix`、`run-property`、`plan-mdast`；
@@ -53,7 +53,7 @@
 - **定义**：插件以用户实际获得的方式可用——`npm pack` 产物完整，装进**干净 profile** 成功，起会话可用，client 半在场。
 - **最小真检查族**（命令正本 = [guides/dev-loop.md §2](./guides/dev-loop.md)）：
   - **发布面/显示面**：`node checks/smoke/lifecycle.entry.mjs`（`market.json` 校验 → 装 tarball → dump → 真启动 → `readPluginMeta` 中英元数据 → `remove` 回落）；
-  - **安装与首启（[D40](./decisions.md#d40)）**：`release.entry.mjs`（`npm pack` → 重建 profile → `plugin add` → doctor `--install-only` → 安装域会话断言）+ `product-boot.entry.mjs`；
+  - **安装与首启（[contracts/run-forms.md](./contracts/run-forms.md)）**：`release.entry.mjs`（`npm pack` → 重建 profile → `plugin add` → doctor `--install-only` → 安装域会话断言）+ `product-boot.entry.mjs`；
   - **冷启动与诊断**：`cold-start.entry.mjs`（独立 home/profile/端口/state 到浏览器面 GREEN）+ `doctor.e2e.mjs`。
 - **通过判据**：pack 清单与 `files` 一致、安装零缺失警告、roster 三态正确、首屏可达、`lib/client.js` 在场、端口释放无残留。**何时跑**：包结构、startup/client 恢复、release 改动及里程碑必跑。
 
@@ -68,7 +68,7 @@
 
 - **定义**：真模型、真实研究问题、完整研究 run，产出可核查报告。
 - **L4-lite（框架里程碑档）**：`l4-lite.e2e.mjs` 每角色一条真模型消息 + scout `web_search` 真实调用。
-  触发（[D62](./decisions.md#d62)）：`.github/workflows/model-smoke.yml` 在 **master push 与同仓 PR** 自动跑，fork PR 在 job 级条件跳过；缺 `DEEPSEEK_API_KEY` = preflight **硬失败**（未跑 ≠ 通过），且**不进** `ci.yml` 的聚合 needs（真模型档不许挡合并）。契约测试 = [model-workflow](../tests/checks/test-infra/model-workflow.test.mjs)。
+  触发（[测试策略 gap 收口 Note](../notes/implemented/testing/2026-11-30-dsh-test-strategy-gap-closure.md)）：`.github/workflows/model-smoke.yml` 在 **master push 与同仓 PR** 自动跑，fork PR 在 job 级条件跳过；缺 `DEEPSEEK_API_KEY` = preflight **硬失败**（未跑 ≠ 通过），且**不进** `ci.yml` 的聚合 needs（真模型档不许挡合并）。契约测试 = [model-workflow](../tests/checks/test-infra/model-workflow.test.mjs)。
 - **L4 全量（方法论里程碑档）**：真实问题完整 run；六条判据中**四条机器、两条人工走查**：
 
   | 判据 | 类型 | 载体 / 命令 | 通过 |
@@ -109,11 +109,11 @@
 | 投影 | 驾驶舱、仪表盘、回放 | 显式 `unknown` / `unreadable` | 显示一个看起来合理的值 |
 
 权威输入 = 结构化事实（canonical JSON、会话事件、文件事实，交付终局权威 = `review/readiness.json`）；散文仅作交叉核对，不一致 = 红。
-不猜、不增兼容分支（既有断代见 [D33](./decisions.md#d33)）；变异矩阵与不变量测试住 `tests/contracts/verdict-conformance.spec.mjs`（[verdict-shape Note](../notes/implemented/process/2026-11-13-verdict-shape.md) + [workflow-substance-gates Note](../notes/implemented/process/2026-11-13-workflow-substance-gates.md)）。
+不猜、不增兼容分支（既有断代见 [data-model.md](./contracts/data-model.md) · [data-plane-hardening Note](../notes/implemented/architecture/2026-10-28-data-plane-hardening.md)）；变异矩阵与不变量测试住 `tests/contracts/verdict-conformance.spec.mjs`（[verdict-shape Note](../notes/implemented/process/2026-11-13-verdict-shape.md) + [workflow-substance-gates Note](../notes/implemented/process/2026-11-13-workflow-substance-gates.md)）。
 
 ---
 
-## 2. 测试策略：三环、四账、五关（D54 / D55）
+## 2. 测试策略：三环、四账、五关与 Oracle 独立化
 
 ### 2.1 三环与失败类 → 最低可见层
 
@@ -165,7 +165,7 @@
 | **证据账** | 证据/层/失败类/负控/CI/显式未覆盖 | [reviewing-a-delivery](../.agents/skills/reviewing-a-delivery/SKILL.md) 证据账本节 | 每次非平凡交付 |
 | **探索账** | charter/面/oracle/结果/毕业/日期 | [research 题目录](../_backlog/research/README.md) + [探索技能](../.agents/skills/exploratory-verification/SKILL.md) | 每轮探索 |
 
-### 2.3 命名车道、重资产预算与反模式（D53）
+### 2.3 命名车道、重资产预算与反模式（[命名车道 Note](../notes/implemented/testing/2026-11-13-test-naming-lanes.md)）
 
 | 后缀 / 位置 | 车道 | 命令 |
 |---|---|---|
@@ -179,11 +179,11 @@
 - **CI 分层与数量 ratchet**：`pnpm test` = spec + checks（秒级，pre-commit/CI push 必跑，0 条 smoke）；慢车道 `tier` = `ci` / `nightly` / `dev-only`（`smoke-registry` 对账 `ci.yml`/`nightly.yml`）；`smoke-cost-budget` 守 required ≤3、required slow ≤3、nightly ≤13、slow 总数 ≤11（只降不升）；全 SKIP 时 runner exit 2；`gates.e2e` 支持 `--gate` / `--case` 局部跑与 4 并发。
 - **反模式**：为历史 BUG 逐张补实例测试而不落类级守卫；在端到端发现问题后把回归留在慢速 E2E（端到端只是发现雷达，非真正依赖 CSS 几何/真浏览器连线/干净室安装的缺陷一律下沉至进程内 spec 或 DSH 原语装配测试）；用 E2E/真模型测纯逻辑；用 `.only`/`.todo`/`.skip` 或改断言/加 retry/sleep/改 normalizer 凑绿；用「文件在场/点击计数/自报成功」当内容证明；新资产无 `uniqueClaim`/`oracle`/`sunset`。
 
-### 2.4 E2E 发现雷达与 DSH 原语下沉宪章（D60）
+### 2.4 E2E 发现雷达与 DSH 原语下沉宪章
 
 <a id="e2e-radar-charter"></a>
 
-后续迭代凡新增、重构或治理测试资产，一律遵循以下五条宪章条款（依据 = [D60](./decisions.md#d60) · [决定 Note](../notes/implemented/testing/2026-11-29-e2e-as-radar-dsh-native-assets.md)）：
+后续迭代凡新增、重构或治理测试资产，一律遵循以下五条宪章条款（依据 = [E2E 发现雷达与 DSH 原语下沉 Note](../notes/implemented/testing/2026-11-29-e2e-as-radar-dsh-native-assets.md)）：
 
 1. **发现 ≠ 停留（E2E 是雷达，不是回归终点）**：允许用真浏览器、真进程或真模型探索未知交叉盲区；但一旦抓到缺陷，**必须下沉**成毫秒/秒级进程内回归资产，严禁把纯逻辑、状态折算、故障映射或插件生命周期缺陷留在分钟级 E2E。
 2. **DSH 生产原语优先于自造壳**：凡涉及插件挂载、槽位注入、双语字典、右栏页签、事件投影、HMR 卸载与 Cordis 服务重载，优先直接挂载 `vendor/dsh` 生产原语（`Context` / `SlotRegistry` / `LocaleRuntime` / `SidebarRightTabRegistry` / `SessionProjectionRegistry`）在 `pnpm test` 进程内直测，不手抄影子契约，也不默认升档真浏览器。
@@ -191,11 +191,11 @@
 4. **下沉即退役（零快慢双留）**：慢速 smoke 的 `uniqueClaim` 一旦被 `tests/` 进程内资产完整吸收，**同 diff 删除旧慢脚本**，在 [test-path-redirects.json](../checks/test-path-redirects.json) 登记搬家路径并重指 `guard-ledger`（归档缺陷卡的 `guard.path` 经重定向账本解析存活，无需篡改历史归档卡）。
 5. **反弱化与反目标掩盖**：严禁用 `.skip` / `.only` / `.todo`（`test-lanes` 机械封禁）、放宽断言、加固定 sleep/retry 或仅凭「能走通/截图看着像」（Goal-Oriented Masking）制造假绿；探索与回归必须覆盖「正常主路径 × 伴随工件故障」的交叉态。
 
-### 2.5 Agent 本体评测、Judge 校准与规则代谢宪章（D61）
+### 2.5 Agent 本体评测、Judge 校准与规则代谢宪章
 
 <a id="agent-eval-and-metabolism-charter"></a>
 
-面向模型能力边界演进与控制面防膨胀（对应 [D61](./decisions.md#d61) · [评估指标 Note](../notes/implemented/testing/2026-11-29-agent-eval-and-harness-evolution.md)），除 L0–L4 分层外追加五条常驻铁律：
+面向模型能力边界演进与控制面防膨胀（依据 = [评估指标与规则代谢 Note](../notes/implemented/testing/2026-11-29-agent-eval-and-harness-evolution.md)），除 L0–L4 分层外追加五条常驻铁律：
 
 1. **DSH 工具流水线硬边界优先于散文**：强约束（角色越权写禁区、`present` 交付前置、写后结构纠偏）优先随 npm 包落在 DSH `ctx.tools.guard` / 'tools/post-execute'（[`packages/deep-research-pack/src/guards/`](../packages/deep-research-pack/src/guards/index.ts)），并经 Git [`tools/hooks/pre-commit`](../tools/hooks/pre-commit) 写边界守卫与 [`.github/CODEOWNERS`](../.github/CODEOWNERS) 兜底；每落一条硬边界，同 diff 清理对应重复散文与矛盾工具挂载。
 2. **多轮统计、`Mb = 0` 与首试穿透**：发版/换代档的行为探针以 `--runs` 输出无偏 `pass@k` / `pass^k` 与版本三元组（`model_snapshot_id` + `pack_git_sha` + `eval_set_sha`）；多角色执行探针必须显式断言无关文件零附带损伤（`Mb = 0`）；轨迹诊断并列拆报 `first-attempt` 成功率，穿透 Retry-Masking。
@@ -274,7 +274,7 @@ pack 侧：`src/lib/<domain>/` ↔ `tests/cockpit/lib/<domain>/`，`src/client/<
 | MS2 首次完整研究 run | ✓ | 改动则跑 | 改动则跑 | ✓ | **全量** |
 | MS3+ 打磨/回归固化 | ✓ | 改动则跑 | 改动则跑 | 改动则跑 | 按需 |
 
-**每轮 goal 续驶判定程序**：① 每轮必跑 L0，改动涉及哪些面就加跑哪些面，只报告实际跑过的检查；② goal 标 `complete` 的唯一条件：当前里程碑矩阵全绿；③ 同一面连续 3 轮无法转绿且阻塞条件明确 → goal 标 `blocked`，区分"缺上游能力"与"设计缺陷"；④ 评估标准本身的变更 = D 号决策登记，禁止静默放宽。
+**每轮 goal 续驶判定程序**：① 每轮必跑 L0，改动涉及哪些面就加跑哪些面，只报告实际跑过的检查；② goal 标 `complete` 的唯一条件：当前里程碑矩阵全绿；③ 同一面连续 3 轮无法转绿且阻塞条件明确 → goal 标 `blocked`，区分"缺上游能力"与"设计缺陷"；④ 评估标准本身的变更须同变更落决策 Note 进 `notes/`，禁止静默放宽。
 
 ## 已知限制与延后工作
 

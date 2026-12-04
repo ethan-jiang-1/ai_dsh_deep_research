@@ -1,6 +1,7 @@
 # Agent Note: 决策台账纯路由化：一处事实一个家（D56）
 
 Status: implemented
+Archived: 2026-12-04
 
 ## Problem
 

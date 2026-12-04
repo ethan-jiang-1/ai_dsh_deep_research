@@ -163,16 +163,6 @@
       "sunset": "随门禁/台账合同退役"
     },
     {
-      "path": "tests/checks/repo/decisions-now.test.mjs",
-      "domain": "checks",
-      "lane": "checks",
-      "class": "check-gate",
-      "cost": "fast-inproc",
-      "uniqueClaim": "decisions-now.test.mjs — 决策台账纯路由判据（D56；2026-12-04 升级为多域分表 + 单行密度守卫）。",
-      "oracleType": "canonical",
-      "sunset": "随门禁/台账合同退役"
-    },
-    {
       "path": "tests/checks/repo/doc-counts.test.mjs",
       "domain": "checks",
       "lane": "checks",

@@ -10,7 +10,6 @@
 | `md-links` | `checks/verify/gates/a-docs.mjs` | 除 notes/archived/*.md 冻结历史出链外，其余 tracked .md 的相对链接必须可解析且目标被 git 跟踪；git ls-files 驱动——基础整治 C10 | `md-links-dead`、`md-links-untracked`、`md-links-redirect-stale`、`md-links-redirect-dangling` 等 |
 | `md-anchors` | `checks/verify/gates/a-docs.mjs` | 除 notes/archived/*.md 冻结历史出链外，其余相对链接的 #fragment 必须在目标文件里真的存在—— | `md-anchors-missing`、`md-anchors-nonascii-path` |
 | `doc-paths` | `checks/verify/gates/a-docs.mjs` | live 文档 + Agent Note 现在时段的仓内路径必须存在（盘面 ∪ 搬家簿）——2026-11-03 七维卫生审计 D1-2；2026-11-30 扩到 notes 现在时段 | `doc-paths-dangling`、`doc-paths-prose-dangling`、`doc-paths-retired-root`、`doc-paths-retired-label` 等 |
-| `doc-drefs` | `checks/verify/gates/a-docs.mjs` | D 号引用必须落到 decisions 锚点——2026-11-03 七维卫生审计 D1/D4 | `doc-drefs-misdirected` |
 | `archived-note-pointer` | `checks/verify/gates/a-docs.mjs` | 归档判定的可复核面——notes-stocktake 体检 | `archived-pointer-unregistered`、`archived-pointer-stale-entry` |
 | `count-free` | `checks/verify/gates/a-docs.mjs` | live 文档不写硬编码计数 | `count-free-hard-count`、`count-free-case-noun` |
 | `doc-now-only` | `checks/verify/gates/a-docs.mjs` | live 文档只写 now，不写变更史 | `doc-now-only-changelog-word` |

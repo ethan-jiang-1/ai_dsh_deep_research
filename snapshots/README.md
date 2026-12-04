@@ -33,7 +33,7 @@
   没有第二份原文可比。那一层由 B 层对着真 replay 的实得请求做逐字全等、以及"工具描述改动 → 侧车 diff
   可审"的人审纪律承担。pin 把"改了什么"变得可读，**不**把"谁改的"变得可信。
 
-**归一化不动点（2026-11-30 起，[D63](../docs/decisions.md#d63)）：fixture 本身就是稳定形态，比对侧不再擦任何东西。**
+**归一化不动点（2026-11-30 起，[snapshots-vendor-alignment Note](../notes/implemented/testing/2026-11-30-snapshots-vendor-alignment.md)）：fixture 本身就是稳定形态，比对侧不再擦任何东西。**
 规则正本 = vendor `snapshots/AGENTS.md`（`vendor/dsh/snapshots/AGENTS.md`，submodule 内文件不参与本仓链接面）「Committed sessions are normalization
 fixed points … Fix fixtures, not normalizers」；实现 = [replay-project](../checks/lib/shared/replay-project.mjs)，
 **写入侧（录制器 / 迁移器）与比对侧（B 层对 live 日志）共用同一函数**：
@@ -71,7 +71,7 @@ A/B 层（A 回放通路 + A·spine 脊柱 + 声明了 `workspaceFinal` 的 A·w
 
 ## 维护
 
-- **persona / 工具 schema 有意变更 → `--refresh-sidecars --why <载体>`（keyless，[D63](../docs/decisions.md#d63)）**：重放已提交脚本后，
+- **persona / 工具 schema 有意变更 → `--refresh-sidecars --why <载体>`（keyless，[snapshots-vendor-alignment Note](../notes/implemented/testing/2026-11-30-snapshots-vendor-alignment.md)）**：重放已提交脚本后，
   只从 live 组装出的请求回写两份侧车，fixture 正文（assistant 文本、`tool/call` 脚本）与录制身份**不动**——回放本来就
   观察不到模型行为，为改 persona 花 Key 重录只会让哨兵 / 脊柱 / C 随机漂移。该跑次 `B·persona`/`B·headers` 红是**预期信号**
   （exit 1 照报），`refresh 侧车已回写` 行说明已写；人审 `git diff`（persona 逐行 / 工具表逐字段）后提交，再无 flag 跑一次应全绿。
@@ -87,7 +87,7 @@ A/B 层（A 回放通路 + A·spine 脊柱 + 声明了 `workspaceFinal` 的 A·w
   `ui.expected` / 侧车 / `workspace.expected` 三类金标准重写都必须带 `why`（`staged-change-pairing` 对账 M/R/D；A = 首份随声明落地）。没有 owner 的旧场景会静默老化为假绿；
 - 新分类只在出现持久消费者时建立（探针证据、浏览器视觉证据同此律），不为未来的可能性预建空目录。
 
-## 终态世界树（已实施，[D63](../docs/decisions.md#d63)；取代原「设计稿」）
+## 终态世界树（已实施，[snapshots-vendor-alignment Note](../notes/implemented/testing/2026-11-30-snapshots-vendor-alignment.md)；取代原「设计稿」）
 
 vendor 规则原文（`vendor/dsh/snapshots/AGENTS.md`）："A scenario that mutates the workspace
 sets `workspace.final: true` and commits the complete result under `workspace.expected/`; use only the `.empty` marker for

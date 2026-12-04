@@ -8,7 +8,7 @@ Status: implemented
 
 ## Decision
 
-在严格守住 `vendor/dsh/` 只读红线（`dsh-v0.2.1-rc.5` @ `b830ec950f`）、零宿主 DOM/CSS hack、[D17](../../../docs/decisions.md#d17) 与 [D18](../../../docs/decisions.md#d18) 只读观察边界的前提下，按 **R0 → R1 → R2 → R3 → R4** 五轮完成研究驾驶舱二期 UX/UI 升级与 DSH「Everything is a Plugin」标杆示范工程：
+在严格守住 `vendor/dsh/` 只读红线（`dsh-v0.2.1-rc.5` @ `b830ec950f`）、零宿主 DOM/CSS hack、[harness / run bundle 分离](../../../docs/architecture.md) 与 [驾驶舱只读观察边界](../../../docs/contracts/client-ui.md) 的前提下，按 **R0 → R1 → R2 → R3 → R4** 五轮完成研究驾驶舱二期 UX/UI 升级与 DSH「Everything is a Plugin」标杆示范工程：
 
 1. **R0 · 清债与反范式清零**：退役 `conversation.view` 重复「方法库」tab，彻底删除 `styles.ts` 中的 `installCoachComposerStyles` 全局 `:has(...)` 输入框隐藏补丁，方法库统一归口左侧全局 [ResearchHubPanel.tsx](../../../packages/deep-research-pack/src/client/ResearchHubPanel.tsx) + `shell.overlay` Portal；清除 `ResearchConfigTab.tsx` 不可达 `COMPACT=false` 分支与 `LegacyManagementPane.tsx`；补齐 `ResearchMilestoneCard.tsx`（含同回合原生 `ui-deliverables` 交付卡去重降噪）与 `ResearchGraphTab.tsx` 的中英双语漏网。
 2. **R1 · 全域贯通、阶段聚焦驾驶舱与意图首屏**：
@@ -38,7 +38,7 @@ Status: implemented
 - **保留 `conversation.view` 第二方法库入口与 `:has(...)` 隐藏补丁**：作为标杆示范工程不可保留反范式 hack，统一收敛至全局 Hub + `shell.overlay` Portal。
 - **在左栏行首按行订阅 `remote.session.follow`**：会造成 N+1 WebSocket 订阅风暴，改为 Host `sessionProjections` 单源增量推送。
 - **维持回访工作区隐藏 `StartCard`（旧 D38 判据）**：导致回访用户面对空白首屏缺失起题灵感与最近研究续接入口，改为仅在当前会话已有用户消息时收起。
-- **把 `schedule-bundle` / `browser-use` 等外围扩展硬塞进默认包**：违背 [D22](../../../docs/decisions.md#d22) 零外部服务依赖原则，改为在 `docs/guides/dsh-showcase.md` 示范 profile 层零改代码叠加。
+- **把 `schedule-bundle` / `browser-use` 等外围扩展硬塞进默认包**：违背 [零外部服务依赖原则](../../../docs/architecture.md)，改为在 `docs/guides/dsh-showcase.md` 示范 profile 层零改代码叠加。
 - **把 R4 对照原型精修拆成零散 bug 卡**：落差源于对同一设计意图的系统性视觉与交互收口，归口同实施卡 R4 一次闭环更利于证据与交付统一。
 
 ## Verification

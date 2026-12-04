@@ -64,7 +64,7 @@ A/B（`--read-only --layers a,b`），不走 `test:entry` 的全量车道。
 
 > checks 车道由「`tests/checks/*.test.mjs` 平铺」改为 `tests/checks/<owner>/` owner 镜像
 > （2026-11-18，[checks owner 镜像](./2026-11-18-tests-checks-owner-mirror.md)）；后缀/车道判据不变。
-> 关联：[D53](../../../docs/decisions.md#d53)；[测试策略制度化程序卡](../../../_backlog/_archived/settled_issues/2026-11-13-test-strategy-institutionalization.md)（W0-10）；
+> 关联：[testing.md §2.3](../../../docs/testing.md) · [policy.md §1.2](../../../docs/policy.md)；[测试策略制度化程序卡](../../../_backlog/_archived/settled_issues/2026-11-13-test-strategy-institutionalization.md)（W0-10）；
 > DSH `.spec.ts` / `.e2e.ts` 约定 = [test-strategy 语料](../../../docs/reference/external.md)；
 > 测试栈 = D26（node:test，不迁 vitest）
 

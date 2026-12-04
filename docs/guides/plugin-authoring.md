@@ -21,11 +21,11 @@
 | preset | 一个 agent 形态：persona 行 + 时钟行 + skills + 工具行 | `presets/<role>.patch.yml`（preset 行）+ `presets/<role>/skills/`（角色清单 = 盘上 presets/） |
 | patch / overlay | 层叠覆盖条目（id 定向的 config 覆盖、禁用、插入） | `tools/record/research.overlay.yml`（源码域通道的镜像源） |
 
-**Nothing is both**：bundle 与 profile 是两个 manifest 的两种东西，别把本包写成 profile。M1 安装形态（[D41](../decisions.md#d41)）不改变这条：包仍是 bundle；profile 由用户在 DSH 里创建/启动（`--from-default-profile web` + 本地 tarball 装包；npm/Plugins 为 staged），不是第二种分发单位。本包没有 launcher/scaffold，只有 bundle 内的启动行与只读 doctor。
+**Nothing is both**：bundle 与 profile 是两个 manifest 的两种东西，别把本包写成 profile。M1 安装形态（[contracts/run-forms.md](../contracts/run-forms.md)）不改变这条：包仍是 bundle；profile 由用户在 DSH 里创建/启动（`--from-default-profile web` + 本地 tarball 装包；npm/Plugins 为 staged），不是第二种分发单位。本包没有 launcher/scaffold，只有 bundle 内的启动行与只读 doctor。
 
 ## 参与阶梯（本仓版本；DSH 原表见仓外语料 `repo-harness/04`——登记处同上）
 
-> 编号 S0–S3（S = 阶梯层级）；DSH 原表用 L0–L3，本仓改 S 前缀与评估五面 L0–L4 分离（[D27](../decisions.md#d27)）。
+> 编号 S0–S3（S = 阶梯层级）；DSH 原表用 L0–L3，本仓改 S 前缀与评估五面 L0–L4 分离（编号消歧规则见 [docs/AGENTS.md](../AGENTS.md)）。
 
 | 层级 | 本仓首选入口 | 典型变化 | 何时升级 |
 |---|---|---|---|

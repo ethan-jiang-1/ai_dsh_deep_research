@@ -44,4 +44,4 @@ Status: implemented
 
 ## Related
 
-- 编制修正与合同漂移：[2026-10-06-contract-drift](../../../_backlog/_archived/settled_issues/2026-10-06-contract-drift.md)；断代规则 = [D33](../../../docs/decisions.md#d33)。
+- 编制修正与合同漂移：[2026-10-06-contract-drift](../../../_backlog/_archived/settled_issues/2026-10-06-contract-drift.md)；断代规则 = [data-plane-hardening](./2026-10-28-data-plane-hardening.md) · [data-model.md](../../../docs/contracts/data-model.md)。

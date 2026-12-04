@@ -11,7 +11,7 @@
 
 1. 方案被**明确否决**（用户拍板，或复现证据否决）；
 2. 不了解它的人很可能再提一次同样的方案；
-3. **活 `docs/` 入链就位**：每篇活跃否决件须在所属活合同/指南页（优先 `docs/contracts/*.md`、`docs/guides/*.md`，或顶层合同/宪法 `docs/{architecture,testing,policy,decisions}.md`）挂靠至少一条入链指针（`note-owner` 门禁把守），防止否决件脱离领域入口成为孤岛。
+3. **活 `docs/` 入链就位**：每篇活跃否决件须在所属活合同/指南页（优先 `docs/contracts/*.md`、`docs/guides/*.md`，或顶层合同 `docs/{architecture,testing,policy}.md`）挂靠至少一条入链指针（`note-owner` 门禁把守），防止否决件脱离领域入口成为孤岛。
 
 只满足第 1 条 = 不留（处置序 删 > 并 > 修 > 记）。
 

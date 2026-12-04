@@ -58,7 +58,7 @@ Status: implemented
 - **seeded HITL1 默认推荐**已有常驻真模型 probe（单场景 seeded/auto）；其他题型、长上下文、竞争指令下是否仍按默认，未证；语言仍可能在同选项以分句出现（observation，不判红）。
 - **语言边界的探针观察**：prompt 段已写「未列出的维度（含语言/界面语言） = 自动」，skill 明写「语言不是项目默认」；复跑后同句/选项名判据绿，但模型仍可能在同一选项里用分号分句提「中文正文」（观察，不判红）。
 - **`ctx.inject(['commands'])` 时序**：本轮实测命令服务晚于 pack 行 mount；若上游 loader 改成 commands 永不出现（headless），命令面静默缺席，注入仍工作——这是有意降级。
-- **ledger 预算**：D50 加入时 `docs/decisions.md` 触 32KB 硬顶，压缩了 D25/D40/D41 表述；后续新增 D 号需先退役/搬 Note。
+- **原台账预算代价（已消除）**：最初落地时原决策台账曾触 32 KB 硬顶；该台账已由 [retire-decisions-ledger](../process/2026-12-04-retire-decisions-ledger.md) 彻底退役。
 - **方法行只读**：面板不提供方法默认切换；用户需去顶部「方法库」tab。Lead 中继扩展未做。
 - **client-load 主机态**：2026-11-12 23:05 load ≈10.4 / 10 CPU 时**未强制**跑 `client-load.entry --seed`，preflight 通过且 **ALL PASS**（clean-host 证据）；此前 load ≈18.9 的强制跑记录仅作历史。
 - **`literature_review`**：protocol 保留值，不在面板六种内；单源对账另案。
@@ -67,12 +67,12 @@ Status: implemented
 ## Related
 
 >
-> 关联：[卡（已归档）](../../../_backlog/_archived/settled_issues/2026-11-12-project-research-defaults.md) · [D50](../../../docs/decisions.md#d50) · [蓝图（已归档）](../../../_backlog/_archived/research/startup-preferences/2026-11-12-project-defaults-design.md) · [现状材料](../../../_backlog/_archived/research/startup-preferences/2026-11-12-settings-inventory.md)
+> 关联：[卡（已归档）](../../../_backlog/_archived/settled_issues/2026-11-12-project-research-defaults.md) · [run-forms.md](../../../docs/contracts/run-forms.md) · [client-ui.md](../../../docs/contracts/client-ui.md) · [蓝图（已归档）](../../../_backlog/_archived/research/startup-preferences/2026-11-12-project-defaults-design.md) · [现状材料](../../../_backlog/_archived/research/startup-preferences/2026-11-12-settings-inventory.md)
 
 ## Consequences
 
 - **所得**：项目默认成为显式一层（`<workspace>/research-defaults.json`），缺席 = 自动 = Lead 按题型 / 判型 / 证据判断，不写 sentinel、不物化默认；卡上能分辨「项目默认」与「Lead 判断」。
 - **所得**：写路径唯一（`/research-defaults` host command：原子写 + revision + stale 检测 + 路径安全），命令事件进会话日志、文件随后被 prompt 注入——写和读都可审计。
 - **代价**：新 host 行 `src/defaults/` 与五份 keyless 测试（research-defaults / defaults-command / defaults-effect / defaults-store / defaults-ui，合计 41 例）成为常驻维护面；`ctx.inject(['commands'])` 的时序依赖是实测出来的（`ctx.get` 为 undefined 导致命令永不注册）。
-- **代价**：D50 加入时 `docs/decisions.md` 触 32KB 硬顶，只能压缩 D25/D40/D41 的表述——预算被这笔决定吃掉，后续新增 D 号需先退役或搬 Note。
+- **原台账预算代价（已消除）**：最初落地时原决策台账曾触 32 KB 硬顶；该台账已由 [retire-decisions-ledger](../process/2026-12-04-retire-decisions-ledger.md) 彻底退役，本决定现由 [run-forms.md](../../../docs/contracts/run-forms.md) 与 [client-ui.md](../../../docs/contracts/client-ui.md) 原地直链。
 - **残余风险**（正本仍住 `## 残余风险`）：其他题型 / 长上下文 / 竞争指令下是否仍按默认未证；`ctx.inject` 若上游改成 commands 永不出现，命令面静默缺席（有意降级）；方法行在面板只读、Lead 中继扩展未做。

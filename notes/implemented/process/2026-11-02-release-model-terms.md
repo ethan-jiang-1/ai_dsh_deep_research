@@ -76,7 +76,7 @@ Status: implemented
 > 26 语料 `deepseek-harness/_faq_on_digested/26_harness-release`（六轴/生命周期/README/数据卡）；
 > DSH 源核验（`vendor/dsh/scripts/doc-standard.spec.ts`、`vendor/dsh/apps/desktop/README.md`、
 > `vendor/dsh/packages/boot/plugin-manager/src/operations.ts`、`vendor/dsh/vendor/include/src/index.ts`）。
-> 当前合同 = [D41](../../../docs/decisions.md#d41)、[terms](../../../docs/reference/glossary.md)、
+> 当前合同 = [run-forms.md](../../../docs/contracts/run-forms.md)、[terms](../../../docs/reference/glossary.md)、
 > [guides/65](../../../docs/contracts/run-forms.md)、[pack README](../../../packages/deep-research-pack/README.md)、
 > [安装手册](../../../_dist/安装手册.md)。
 

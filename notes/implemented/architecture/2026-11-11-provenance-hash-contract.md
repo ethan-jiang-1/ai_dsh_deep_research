@@ -21,7 +21,7 @@ Status: implemented
   analyst 不算 sha256、不把 workflow 当计算器；只写非 hash 元数据；需要 hash 时写 gap。
 - `team-assembly` 派发纪律：**provenance hash 不派给角色**；hash 由 ops/Lead 后补或显式
   窄工具；缺 hash = UNATTESTED；不要把 workflow 当计算器。
-- D47 的 provenance 子句登记在 [decisions](../../../docs/decisions.md#d47)（D48 并入 D47，
+- worker profiles 的 provenance 子句见 [worker-profiles](./2026-11-11-worker-profiles.md)（原 D48 并入 D47，
   台账 ≤32KB 硬顶）。
 
 背景证据：`c91d1525`（quick_factual analyst child）的 prompt 要求 “python3 hashlib”，

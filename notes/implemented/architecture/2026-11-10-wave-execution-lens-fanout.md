@@ -11,11 +11,11 @@ Status: implemented
 
 ## Decision
 
-把同质 deep-dive 取证层做成 **固定 workflow 配方**（原挂于 `analyst`，现由 [D47](../../../docs/decisions.md#d47) / [worker-profiles](./2026-11-11-worker-profiles.md) 收口到非研究 worker `research-wave`），而不是新增研究角色、主编排器或第二个调度器：
+把同质 deep-dive 取证层做成 **固定 workflow 配方**（原挂于 `analyst`，现由 [worker-profiles](./2026-11-11-worker-profiles.md) 收口到非研究 worker `research-wave`），而不是新增研究角色、主编排器或第二个调度器：
 
 - **范围**：只脚本化 `lens-fanout`（topic × lens 取证 cell），兑现 [workflow-adoption 否决 Note](../../rejected/architecture/2026-09-30-workflow-adoption.md) 的「受控内线轨」重启条件，主通道仍归 Agent Teams（该篇对主通道采纳 workflow 的否决继续生效）。scan、claim 级验证、综合、审查、交付
   **不脚本化**；claim 验证继续走 critic subagent + `verdicts-r<N>.json`（D44）。
-- **挂点（现行 = D47 `research-wave`）**：初版以挂点 B 落于 `analyst` preset；后续由 [D47](../../../docs/decisions.md#d47) / [worker-profiles](./2026-11-11-worker-profiles.md) 迁至独立非研究 worker `workers/research-wave.patch.yml`（内挂 `workflow-ptc` + `tool-workflow`，`isolate: workflowEngine: true`、`maxConcurrentAgents: 4`、`maxTotalAgents: 8`、前台；四研究角色与 Method Editor 均不再挂 `workflow`）。Lead 用 `subagent(agent_preset="research-wave")` 派 executor；**不用 `spawn_teammate`**（队友 composeFrom Lead，没有 `research-wave` 的 workflow 组合）。
+- **挂点（现行 = `research-wave`）**：初版以挂点 B 落于 `analyst` preset；后续由 [worker-profiles](./2026-11-11-worker-profiles.md) 迁至独立非研究 worker `workers/research-wave.patch.yml`（内挂 `workflow-ptc` + `tool-workflow`，`isolate: workflowEngine: true`、`maxConcurrentAgents: 4`、`maxTotalAgents: 8`、前台；四研究角色与 Method Editor 均不再挂 `workflow`）。Lead 用 `subagent(agent_preset="research-wave")` 派 executor；**不用 `spawn_teammate`**（队友 composeFrom Lead，没有 `research-wave` 的 workflow 组合）。
 - **配方**：`content/waves/lens-fanout.js` 是脚本 body 唯一正本；args 显式校验（1–8 cell）、
   `agent()` 带 object schema、`pipeline` 按 cell 返回、`null` 不静默丢；child 写八字段 evidence，
   executor 对账写 `waves/<wave>.json`（`run_id` 常为 `null`，`stop_reason` 按调用成败）。

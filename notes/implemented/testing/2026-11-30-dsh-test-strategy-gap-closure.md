@@ -99,5 +99,5 @@ DSH 的 corpus 契约是「每份 committed `session*.jsonl` 过一遍真 catalo
 
 ## Related
 
-> 2026-11-30 ｜ 决定载体：[D62](../../../docs/decisions.md#d62) · [验证宪法](../../../docs/testing.md) · [实施卡](../../../_backlog/_archived/settled_issues/2026-11-30-dsh-test-strategy-gap-closure.md)（已结）
+> 2026-11-30 ｜ 决定载体：[验证宪法](../../../docs/testing.md) · [实施卡](../../../_backlog/_archived/settled_issues/2026-11-30-dsh-test-strategy-gap-closure.md)（已结）
 > 对照依据：`_digested/test-strategy` 16 篇（catalog 基线 = `dsh-v0.2.1-rc.5`）× `vendor/dsh/docs/testing.md` × `vendor/dsh/packages/test-support/` 7 件 × 本仓实测

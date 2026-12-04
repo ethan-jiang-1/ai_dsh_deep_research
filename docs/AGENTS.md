@@ -10,7 +10,7 @@
 |---|---|---|
 | 根 [AGENTS.md](../AGENTS.md) | 每轮常驻指令（1 跳直链架构/枢纽/包 AGENTS/验证/启动，每条 1–3 行） | 教程、历史故事、情境化长流程 |
 | 子树 `AGENTS.md`（本文件、`checks/`、`packages/*`、`notes/`、`tests/`、`_backlog`） | 只属于该子树的指令 | 根已承载的仓级规则 |
-| 顶层 6 锚点（`README` / `AGENTS` / `architecture` / `decisions` / `testing` / `policy`） | 全局导航、写作标准、总架构、按域分节的跨切面宪法 D 锚（新决策默认落 `notes/` + 合同挂链，不新开 D 号）、验证宪法、治理与维护面合同 | 变更史、具体模块清单、大张手抄注册表 |
+| 顶层 5 锚点（`README` / `AGENTS` / `architecture` / `testing` / `policy`） | 全局导航、写作标准、总架构、验证宪法、治理与维护面合同（一处事实一个家：不设中央手写决策总表，依据 = [docs-standard-alignment](../notes/implemented/process/2026-11-27-docs-standard-alignment.md) · [adr-lineage-dsh-native-ssot](../notes/implemented/process/2026-12-04-adr-lineage-dsh-native-ssot.md) · [retire-decisions-ledger](../notes/implemented/process/2026-12-04-retire-decisions-ledger.md)） | 变更史、具体模块清单、大张手抄注册表、第二套中央决策索引 |
 | `docs/contracts/` | 系统与领域**现行合同**（为什么这样组成、不变量、边界；每篇顶部统一带 `> **读法**：...`，并用极短链接挂靠本域核心 `notes/implemented/` 与全部活跃 `notes/rejected/`） | 操作教程、决策演变史、长篇备选推理正文、当前 API 逐字段手抄表 |
 | `docs/guides/` | 任务型操作手册（怎么启动/开发/跑 run/写插件/写探针） | 架构设计理由（→ `notes/implemented/`）、全局治理规则（→ `policy.md`） |
 | `docs/reference/` | 纯查表字典（`commands` / `glossary` / `discipline-matrix` / `external`）与自动生成真相源（`*.generated.md`、`alignment-ledger.json`） | 手写维护的可扫描清单（能从盘面生成的必须进生成器） |
@@ -24,7 +24,7 @@
 - **写当前状态，不写变更史**：说"现在是什么"，不说"之前是 / 现在改成 / 不再用"；历史归 commit 与 `notes/`。
 - **链接只用相对 Markdown 路径**（`md-links` 门禁）且**锚点必须真实存在**（`md-anchors` 门禁）——不用裸文件名或已退役的数字编号。
 - **禁段落墙（No Paragraph Walls）**：每段只承载一条规则或命题，严禁把多条规则、长括号旁白或千字文本塞进单行（正文段落单行保持简短，避免 >350 字压缩墙）。
-- **编号词汇引入前先消歧**：同一前缀被两套词汇使用时，须分离前缀（先例：[D27](./decisions.md#d27) 的 `S0–S3` vs `L0–L4`；`MS1–MS3` 里程碑 vs `M1–M3` 运行形态）；新编号词汇进 [reference/glossary.md](./reference/glossary.md) 登记。
+- **编号词汇引入前先消歧**：同一前缀被两套词汇使用时，须分离前缀（先例：[guides/plugin-authoring.md](./guides/plugin-authoring.md) 的 `S0–S3` vs `L0–L4`；`MS1–MS3` 里程碑 vs `M1–M3` 运行形态）；新编号词汇进 [reference/glossary.md](./reference/glossary.md) 登记。
 - **生成物严禁手改**：`docs/reference/*.generated.md` 由 `pnpm docs:gen` 确定性产出并受 `pnpm verify` 守护新鲜度；禁止手写维护 60 KB 级注册表或门禁台账。
 - **强调要省着用**：粗体/大写满篇 = 没有重点；只强调改变行为的那一句。
 - **已知限制与延后工作**用固定节名 `## 已知限制与延后工作`（与上游 `## Known Limitations and Deferred Work` 同构）——普通待办留在 TODO 或 Note，不进这里。

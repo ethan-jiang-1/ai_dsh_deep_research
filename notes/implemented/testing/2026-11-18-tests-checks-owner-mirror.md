@@ -66,7 +66,7 @@ Status: implemented
 
 ## Related
 
-> 关联：[owner 轴 Note](./2026-11-15-test-source-mirror.md)（本轮补完其被划掉的一角）；[D53](../../../docs/decisions.md#d53)；
+> 关联：[owner 轴 Note](./2026-11-15-test-source-mirror.md)（本轮补完其被划掉的一角）；[命名车道 Note](./2026-11-13-test-naming-lanes.md)；
 > [tests/AGENTS](../../../tests/AGENTS.md)；[triggers](../../../_backlog/triggers.md) tests/ 分域行。
 
 ## Consequences

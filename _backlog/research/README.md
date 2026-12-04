@@ -90,7 +90,7 @@ status——材料的状态就是题的状态。
 | `packages/deep-research-pack/presets/lead/skills/question-patterns/SKILL.md` | P1–P8 判型 |
 | `packages/deep-research-pack/content/manual.md` | run bundle 契约、证据七字段（lens 落地后八字段）、HITL |
 | `packages/deep-research-pack/content/templates/run/` | plan/evidence/findings/final 模板 |
-| `docs/decisions.md` | D2 角色、D17、D28、D40、D41 |
+| `docs/architecture.md` · `docs/contracts/run-forms.md` · `docs/contracts/data-model.md` | 架构边界、harness/bundle 分离、运行形态与数据状态 |
 
 ### 3. 机制正本（vendor/dsh，只读；勿改）
 

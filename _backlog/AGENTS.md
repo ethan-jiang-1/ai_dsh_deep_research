@@ -3,7 +3,7 @@
 > 只收需澄清/查证/判断的工作；不是实施前置门，不授予实施授权（D19/D24）。用户直派按其范围执行。
 > 本页 = agent 协议：frontmatter、状态机、下一步、审查、归档。工作路径/目录归属 = [README.md](README.md)；
 > 卡片模板/初始 frontmatter = [issues/README.md](issues/README.md) · [bugs/README.md](bugs/README.md) · [research/README.md](research/README.md)；方法 = [methods/](methods/README.md)。
-> **推敲前先核历史 ADR（全仓三步找法）**：① 读受影响域的 `docs/contracts/*.md`（或 `architecture/testing/policy`，顺手看清域内 `implemented/` 与 `notes/rejected/` 指针）；② 查 [docs/decisions.md](../docs/decisions.md) 对应领域小节 + 扫 `notes/rejected/` 目录树（防词汇漂移重踩旧坑）；③ 搜活跃 `notes/`（仓根 `.rgignore` 默认屏蔽 `notes/archived/`）。推敲中消化掉的诱人错路按 [issue-to-note](methods/issue-to-note.md) 吐出至 `notes/rejected/` 或 owning Note，勿沉死在归档卡。
+> **推敲前先核历史 ADR（全仓二步找法）**：① 读受影响域的 `docs/contracts/*.md`（或 `docs/{architecture,testing,policy}.md`，原地 1 跳看清域内核心 `implemented/` 与全部 `notes/rejected/` 指针）；② 扫 `notes/rejected/` 目录树 + 搜活跃 `notes/`（仓根 `.rgignore` 默认屏蔽 `notes/archived/`，防词汇漂移重踩旧坑）。推敲中消化掉的诱人错路按 [issue-to-note](methods/issue-to-note.md) 吐出至 `notes/rejected/` 或 owning Note，勿沉死在归档卡。
 
 ## frontmatter（status 首字段）
 
@@ -34,13 +34,13 @@
 ## 翻转守卫（缺一不翻）
 
 - `待落地` = `结论倾向：现在做` + 非空 `## 验收标准` + `去向`（proposed/implemented）+ 方案；只用于现在做。
-- `修复就绪` = 根因证据 + 修法 + 非空 `## 修复判据`；P1/P2 修理型 = 修复授权；P0/入口链/门禁与验收合同/文档合同/pack 公共行为/D 号 → `等人拍板`。
+- `修复就绪` = 根因证据 + 修法 + 非空 `## 修复判据`；P1/P2 修理型 = 修复授权；P0/入口链/门禁与验收合同/文档合同/pack 公共行为/顶层架构决策 → `等人拍板`。
 - `已结/已修` = 审查/跳过已记 + 业务验收（如需）+ 去向载体成立 + 归档同变更；活跃卡 `可关闭：否`，`是` 只随归档翻转。bug 的 `修复落地`/`已修` 另须 `## 修复落地` 的 `json fix-evidence` 块（changes/red/green/guard，exit 为 oracle；旧卡 < 2026-11-15 grandfather），且 `changes` 与代码/测试同暂存集——只翻状态/移卡 = 假修（细则 = [bugs/README](bugs/README.md)；机械面 = `staged-change-pairing`）。
 - `已定性` = 结论 + 证据评审 + `产出的卡` 已链；归档靠目录，不设独立状态。
 
 ## 审查（可跳，不可静默）
 
-机械门禁/测试不跳；语义自审按风险（入口链/门禁与验收合同/文档合同/pack 公共行为/D 号/P0-P1 必审）；
+机械门禁/测试不跳；语义自审按风险（入口链/门禁与验收合同/文档合同/pack 公共行为/顶层架构决策/P0-P1 必审）；
 用户验收按重要性（P0/公共行为/业务结果/阶段边界请用户）；跳过记 `审查：跳过 — 理由`，不写成 verified；Note 验证节只收实际证据。
 
 ## 沉默与归档

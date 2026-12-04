@@ -17,7 +17,6 @@ const DOC_GATES = [
   'md-links',
   'md-anchors',
   'doc-paths',
-  'doc-drefs',
   'archived-note-pointer',
   'count-free',
   'doc-now-only',
@@ -108,7 +107,6 @@ export function routePreCommitScope(stagedFiles, opts = {}) {
   const tests = new Set();
 
   let hasDoc = false;
-  let hasDecisions = false;
   let hasNoteOrSkill = false;
   let hasSkillGolden = false;
   let hasBacklog = false;
@@ -128,7 +126,6 @@ export function routePreCommitScope(stagedFiles, opts = {}) {
   for (const f of files) {
     if (f.endsWith('.md') || f === '.rgignore') hasDoc = true;
     if (f.startsWith('docs/')) hasDoc = true;
-    if (f === 'docs/decisions.md' || f === 'docs/testing.md') hasDecisions = true;
     if (f.startsWith('notes/') || f.startsWith('.agents/skills/')) { hasDoc = true; hasNoteOrSkill = true; }
     if (f.startsWith('.agents/skills/') || /^packages\/deep-research-pack\/presets\/.*\/SKILL\.md$/.test(f)) {
       hasSkillGolden = true;
@@ -187,9 +184,6 @@ export function routePreCommitScope(stagedFiles, opts = {}) {
     tests.add('tests/checks/repo/navigability-contract.test.mjs');
     tests.add('tests/checks/repo/docs-reference.test.mjs');
     tests.add('tests/checks/shared/runtime-layout.test.mjs');
-  }
-  if (hasDecisions) {
-    tests.add('tests/checks/repo/decisions-now.test.mjs');
   }
   if (hasNoteOrSkill) {
     for (const g of NOTE_GATES) gates.add(g);

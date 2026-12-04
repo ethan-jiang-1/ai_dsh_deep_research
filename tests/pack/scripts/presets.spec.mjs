@@ -26,13 +26,13 @@ const PRESETS = join(PACK, 'presets');
 const ROLES = presetRoles(ROOT);
 const RESEARCH_ROLES = researchRoles(ROOT);
 
-test('角色清单 = 盘上 presets/*.patch.yml（单一事实源），数量哨兵咬 D2', () => {
+test('角色清单 = 盘上 presets/*.patch.yml（单一事实源），数量哨兵守角色契约', () => {
   // 访问器输出与直接 readdir 对账（防访问器自身漂移：改读别处/过滤丢失）
   const files = readdirSync(PRESETS).filter((f) => f.endsWith('.patch.yml')).map((f) => f.replace(/\.patch\.yml$/, ''));
   assert.deepEqual(ROLES, [...files].sort(), 'presetRoles() 枚举 ≠ 盘上 patch 文件——访问器漂移');
   for (const id of files) assert.match(id, /^[a-z0-9][a-z0-9-]*$/);
-  // 数量哨兵：增删角色 = 推翻 D2（角色 = 5 个：4 研究 + 1 方法编辑，D37），先在 docs/decisions.md 登记 D 号再动代码
-  assert.equal(ROLES.length, 5, `角色数量 ${ROLES.length} ≠ 5（D2/D37：4 研究 + 1 方法编辑）——增删角色即推翻 D2，先登记新 D 号`);
+  // 数量哨兵：增删角色 = 改动角色契约（当前 5 个：4 研究 + 1 方法编辑），须同变更更新 docs/contracts/roles.md 并落架构 Note
+  assert.equal(ROLES.length, 5, `角色数量 ${ROLES.length} ≠ 5（4 研究 + 1 方法编辑）——增删角色须同变更更新 docs/contracts/roles.md 并落架构 Note`);
 });
 
 test('每个角色 preset 行完整（0.1.7 形态：一条 dsh-agent-preset 行 + config.plugins）', () => {

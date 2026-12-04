@@ -1,6 +1,6 @@
 # 开发环：条目生命周期、面选择与操作手册
 
-> 层：指南（怎么操作）。流程纪律的权威在 DSH（vendor 树）与本仓决策台账（D11/D20 = [decisions.md](../decisions.md)；依据 = [Backlog 方法论吸收 Note](../../notes/implemented/process/2026-10-09-backlog-methodology-absorption.md)）；本文是本仓开发闭环落点。首次克隆准备见 [bootstrap.md](./bootstrap.md)。
+> 层：指南（怎么操作）。流程纪律的权威在 DSH（vendor 树）与本仓治理合同（[policy.md](../policy.md)；依据 = [Backlog 方法论吸收 Note](../../notes/implemented/process/2026-10-09-backlog-methodology-absorption.md)）；本文是本仓开发闭环落点。首次克隆准备见 [bootstrap.md](./bootstrap.md)。
 
 ## 0. 条目生命周期（反馈双门）
 
@@ -20,7 +20,7 @@
 
 - 两门都是 DSH 自带机制（base bundle，零接线）；**不要发明 tasks.md**（DSH 明文否决计划
   文件："a plan directory creates a second durable home"——会话日志即计划与清单的持久真相）。
-- **验收门（TDD 式，[D23](../decisions.md#d23)）**：对已授权工作，在实施前把可判定的验收判据绑定检查方式；可机械者先立红，人工判据明确记录走查证据。验收尚不明确时，澄清是当前任务需要，不会自动阻断已授权且可独立推进的工作；证据设计复用本仓现有 owner，不另造队列。
+- **验收门（TDD 式）**：对已授权工作，在实施前把可判定的验收判据绑定检查方式；可机械者先立红，人工判据明确记录走查证据。验收尚不明确时，澄清是当前任务需要，不会自动阻断已授权且可独立推进的工作；证据设计复用本仓现有 owner，不另造队列。
   四条硬边界：①**改断言迁就实现不是修法**——断言只在行为/合同真实变化时同 diff 改（[tests/AGENTS](../../tests/AGENTS.md)）；②**未验项不得写 implemented**，被阻断检查如实注明；③**复发升格**——implemented 缺真实验证证据复发时，才考虑升为机械门禁并配负例；④证据和结论不得超出检查实际证明的范围（依据见 [reference/external.md](../reference/external.md) 与 [item-lifecycle-tdd Note](../../notes/archived/process/2026-10-05-item-lifecycle-tdd.md)）。
 - **修复卡证据（红→绿）**：bug 翻 `修复落地/已修` 必须写 `## 修复落地` 的 `json fix-evidence` 块（changes/red/green/guard；exit 是 oracle；红证可重放或 changes 含测试/门禁资产），且归档与代码/测试同暂存集；只翻状态/移卡 = 假修（规则 = [_backlog/bugs/README.md](../../_backlog/bugs/README.md)；工艺依据 = [缺陷修复工艺 Note](../../notes/implemented/process/2026-11-15-bug-fix-process-dsh-plugin.md)）。
 - 同一授权范围内直接实施、验证、自审和修复，不重复询问是否开始或继续；只有缺少必要的人类判断或范围变化时才澄清。阶段验收中的产品取舍归用户，技术证据与自主审查归 agent（[研发宪章](../../CONTRIBUTING.md#development-charter)）。
@@ -36,7 +36,7 @@
 
 | 情况 | 读什么 | 读完应知道 | 卡住怎么办 |
 |---|---|---|---|
-| 所有改仓工作 | 根 `AGENTS.md`、`docs/README.md` + 受影响 `docs/contracts/*.md` | 仓库形态、相关 owner、现行决策与 ADR 三步找法（合同页挂链 → `decisions.md` 域节 + `notes/rejected/` → 搜活跃 `notes/`） | 只问仓库概况时，到此为止 |
+| 所有改仓工作 | 根 `AGENTS.md`、`docs/README.md` + 受影响 `docs/contracts/*.md` | 仓库形态、相关 owner、现行决策与 ADR 二步找法（合同页挂链 → `notes/rejected/` + 搜活跃 `notes/`） | 只问仓库概况时，到此为止 |
 | 改文档 / 审文档 | [docs/AGENTS.md](../AGENTS.md) | 层级归属、写作规则、slop 清单、预算处置序 | 规则与当前文档冲突时先修规则，再改文档 |
 | 需澄清或查证 | 对应 [_backlog/issues/](../../_backlog/issues/README.md)、按需 methods/research | 目标、范围、已知事实、未决问题、下一步；卡到 `待落地` = 准备进开发（不是授权） | 暂停依赖未决点的判断；独立且已授权的工作照常继续 |
 | 持久决定需显式评审 | 对应 [notes/proposed/](../../notes/proposed/) RFC | 被评审的决定、备选与验收 | 不需显式评审时无需创建 RFC |
@@ -60,7 +60,7 @@
 
 ### 1.2 六步闭环
 
-1. 读取本轮授权、对应 owner 合同与历史 ADR（三步找法：受影响合同页挂链 → [decisions.md](../decisions.md) 域节 + `notes/rejected/` → 搜活跃 `notes/`，`.rgignore` 默认屏蔽 `notes/archived/`）；存在 backlog 问题时读卡片及其直接证据；存在 RFC 时按其范围执行；语义变更先按 §1.3 准备验收；
+1. 读取本轮授权、对应 owner 合同与历史 ADR（二步找法：受影响合同页挂链 → 扫 `notes/rejected/` 目录树 + 搜活跃 `notes/`，`.rgignore` 默认屏蔽 `notes/archived/`）；存在 backlog 问题时读卡片及其直接证据；存在 RFC 时按其范围执行；语义变更先按 §1.3 准备验收；
 2. 复杂的多步实施列 todo（一 concrete step 一条，完成即更新）；
 3. 改动（源码/文档/配置同 diff 维护"现在为真"）；
 4. 按改动面选跑验证（§2 面选择表 + 任务型路由表）；
@@ -121,7 +121,7 @@
 > A·spine 回环脊柱（事件类型序 + `tool/call` + `turn/end` reason 与录制逐位一致）+ 声明了 `workspaceFinal`
 > 的 A·world 终态世界树 + B 组装请求 diff（persona 全文 + 全部 request/header + 四处 `user/message` 注入：
 > 工作区手册全文 / skill 目录 description / 运行时上下文 / 时钟结构）；两侧 fixture 都是归一化不动点
-> （[D63](../decisions.md#d63)），比对零正则。skill 正文不进组装请求，其证据 = L1 可见面 + L4-lite 行为。
+> （[snapshots/README.md](../../snapshots/README.md)），比对零正则。skill 正文不进组装请求，其证据 = L1 可见面 + L4-lite 行为。
 > 有意变更 → 红 = 已捕获，按面分流：**persona / 工具表**（住侧车）→ `--refresh-sidecars --why <载体>`（keyless，
 > fixture 不动）；**skill 目录 / 手册 / 新工具调用**（住 fixture 正文）→ 重录场景（真模型档，同 diff 更新
 > `snapshot.json` 的 source 身份）；**渲染 / 终态世界**金标准 → `--update-expected` / `--update-workspace-expected`
@@ -243,7 +243,7 @@ fresh clone 一次性准备（submodule / `pnpm install` / `source tools/env.sh`
 
 收尾前置（§0 验收门 + 反馈门③）：按本轮授权与已有验收判据逐项核对；适用判据全部有实际证据，未运行或受阻项明确列出。存在 RFC 时同时确认实现没有偏离获批内容。存在 `_backlog` 卡时，收尾与卡的去向/载体同变更：`待落地` 只选去向（不写 Note）；先按 [收件判据](../../notes/README.md#何时写一篇) 选载体——无独有规则则 `none`，`implemented` 才与交付同变更写 Note 并归档，`proposed` 与 RFC 成立同变更归档（RFC 毕业才写 implemented），具防复犯价值的否决（`rejected`）须同变更写否决 Note、挂入所属活 `docs/` 并归档。
 
-1. docs 只写 now：改过的语义面同步对应文档（合同随代码同 diff；新持久决策默认落 `notes/` + 所属合同页挂链，不新开 D 号）；
+1. docs 只写 now：改过的语义面同步对应文档（合同随代码同 diff；新持久决策落 `notes/` + 原地挂靠所属合同页）；
 2. 若本次交付承载持久决定理由（直接落盘，或由 `proposed/` RFC 毕业改写为已交付事实），同变更写/迁 `notes/implemented/<class>/`。骨架遵循 [notes/README §文件格式](../../notes/README.md#文件格式)（`# Agent Note:` / `Status: implemented` / `## Problem` / `## Decision` / `## Alternatives considered` / `## Consequences`，按需附现在时 `## Verification`），取代与复活核销见 [notes/AGENTS](../../notes/AGENTS.md)；并非每项交付都要求 Note；
 3. `pnpm verify` + `pnpm test` 全绿（涉及面按 §2 加跑；跨面、门禁或发布锚改动按 `reviewing-a-delivery` 独立复核并反向验证「打完本版 tag 后下一轮升版是否死锁」）；
 4. 入口链探针（条目改动面含根/子树 AGENTS 或入口链时必跑，否则按节奏）——机械版：`source tools/env.sh && node probes/behavior/entry-chain-probe.mjs`（真模型档；真值机械抽取 + 软断言；无凭据时退化为语义版人工）；

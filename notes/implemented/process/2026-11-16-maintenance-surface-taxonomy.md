@@ -95,7 +95,7 @@ Status: implemented
 ## Related
 
 > 纯化轮中间态（`probes/run/`、`dev/release/`）；根名统一后的现行落点看 [surface-root-unification](./2026-11-16-surface-root-unification.md) 与 [guides/68](../../../docs/policy.md)。
-> 关联：[D57](../../../docs/decisions.md#d57)；合同 = [guides/68](../../../docs/policy.md)；
+> 关联：合同 = [policy.md §3](../../../docs/policy.md)；
 > 门户 = [probes/README](../../../probes/README.md) · [scripts/README](../../../checks/README.md) ·
 > [dev/README](../../../tools/README.md)；根布局 = [AGENTS.md](../../../AGENTS.md)；
 > 来源 = 2026-11-16 三仓维护面分类法研究（作者本地 `ai_dsh_company` 的

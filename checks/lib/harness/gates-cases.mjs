@@ -526,10 +526,6 @@ export const CASES = [
       j.redirects.push({ from: 'checks/lib/__cycle-b.mjs', to: 'checks/lib/__cycle-a.mjs' });
       writeFileSync(p, JSON.stringify(j, null, 1) + '\n');
     } },
-  // doc-drefs（2026-11-03 七维审计）：D 号引用指向没有该锚点的地图页——点进去落空，
-  // 而 md-anchors 只校验目标文件里有没有 fragment，不校验"这个 D 号该住 decisions"。
-  { id: 'doc-drefs-misdirected', gate: 'doc-drefs',
-    mutate: appendTo('docs/guides/run-ops.md', '\nD 号引用探针：[D24](../README.md)\n') },
   // 非 ASCII 路径形态（2026-10-21 卫生轮补宽）：md-utf8-newline / md-anchors 的 ls-files 原无
   // core.quotepath=false——非 ASCII tracked 路径（_dist/安装手册.md）被引号转义后 existsSync
   // miss → 稀疏态 continue 静默跳过 = md-links 已修过的同款漏扫（BUG-016 家族）。案例先红实录：
@@ -697,7 +693,7 @@ export const CASES = [
   } },
   { id: 'note-owner-fenced-ghost', gate: 'note-owner', mutate: (dir) => {
     writeFileSync(join(dir, 'notes', 'implemented', 'process', '2099-01-01-fenced-ghost-probe.md'),
-      '# Agent Note: fenced ghost probe\n\nStatus: implemented\n\n## Problem\nprobe\n\n## Decision\n```md\n[fenced](../../../docs/decisions.md)\n```\n[ghost](../../../docs/nonexistent-owner.md)\n\n## Alternatives considered\nprobe\n\n## Consequences\nprobe\n');
+      '# Agent Note: fenced ghost probe\n\nStatus: implemented\n\n## Problem\nprobe\n\n## Decision\n```md\n[fenced](../../../docs/architecture.md)\n```\n[ghost](../../../docs/nonexistent-owner.md)\n\n## Alternatives considered\nprobe\n\n## Consequences\nprobe\n');
   } },
   // note-owner（2026-12-04 扩至 rejected/）：仅自身出链 docs/ 或零入链的活跃否决件必须红。
   { id: 'note-owner-rejected-orphan', gate: 'note-owner', mutate: (dir) => {

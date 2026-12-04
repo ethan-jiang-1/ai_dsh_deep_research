@@ -98,11 +98,11 @@ test('构成索引：contracts/client-ui.md §2 索引行点名的主文件名�
   assert.deepEqual(missing, [], `构成索引点名了盘上不存在的文件（改名/删除后没更新索引）：${missing.join('、')}`)
 })
 
-test('文档地图：docs/ 下每个 tracked .md 都被 00-index 文档地图点名（新增不登记 = 红）', () => {
+test('文档地图：docs/ 下每个 tracked .md 都被 docs/README.md 文档地图点名（新增不登记 = 红）', () => {
   const index = read('docs/README.md')
   const start = index.indexOf('## 文档地图')
-  const end = index.indexOf('## 决策台账')
-  assert.ok(start >= 0 && end > start, '00-index 缺「## 文档地图」节——本断言的判据源消失')
+  const end = index.indexOf('## 决策记录与延伸')
+  assert.ok(start >= 0 && end > start, 'docs/README.md 缺「## 文档地图」/「## 决策记录与延伸」边界——本断言的判据源消失')
   const map = index.slice(start, end)
   const docs = readdirSync(join(ROOT, 'docs'), { recursive: true })
     .filter((f) => typeof f === 'string' && f.endsWith('.md'))
@@ -331,12 +331,12 @@ test('单向依赖守卫变异矩阵：白名单放行、越界与围栏内外�
 })
 
 /**
- * 纯函数守卫：核验 .rgignore 与五处常驻入口的区段级 ADR 找法与 notes/rejected/ 指针。
- * 刻意按区段切片，防止 docs/decisions.md 正文 D18 或 notes/AGENTS.md 生命周期清单误绿。
- * @param {{ rgignore: string | null, agents: string, docsReadme: string, decisions: string, backlogAgents: string, notesAgents: string }} surfaces
+ * 纯函数守卫：核验 .rgignore 与四处常驻入口的区段级二步 ADR 找法、notes/rejected/ 指针与退役台账防回流。
+ * 刻意按区段切片，防止正文中其他位置顺手提及误绿。
+ * @param {{ rgignore: string | null, agents: string, docsReadme: string, backlogAgents: string, notesAgents: string }} surfaces
  * @returns {string[]}
  */
-function checkAdrLookupSurfaces({ rgignore, agents, docsReadme, decisions, backlogAgents, notesAgents }) {
+function checkAdrLookupSurfaces({ rgignore, agents, docsReadme, backlogAgents, notesAgents }) {
   const problems = []
   if (rgignore === null || !/^\/notes\/archived\/\s*$/m.test(rgignore)) {
     problems.push('.rgignore 缺席或未排除 /notes/archived/')
@@ -359,26 +359,29 @@ function checkAdrLookupSurfaces({ rgignore, agents, docsReadme, decisions, backl
   if (!hardSection.includes('notes/rejected/')) {
     problems.push('AGENTS.md §硬红线 缺 notes/rejected/ 找法指针')
   }
+  if (hardSection.includes('decisions.md')) {
+    problems.push('AGENTS.md §硬红线 仍残留已退役的 decisions.md 引用')
+  }
 
   const quickStartStart = docsReadme.indexOf('## 30 秒按问题找入口')
   const quickStartEnd = docsReadme.indexOf('## 文档地图')
   const quickStart = quickStartStart >= 0 && quickStartEnd > quickStartStart
     ? docsReadme.slice(quickStartStart, quickStartEnd)
     : ''
-  if (!quickStart.includes('notes/rejected/') || !quickStart.includes('decisions.md')) {
-    problems.push('docs/README.md §30 秒按问题找入口 缺 ADR 与 notes/rejected/ 找法行')
+  if (!quickStart.includes('notes/rejected/') || !quickStart.includes('contracts/')) {
+    problems.push('docs/README.md §30 秒按问题找入口 缺合同页挂链与 notes/rejected/ 二步 ADR 找法行')
   }
-
-  const decidedIdx = decisions.indexOf('\n## 已定')
-  const decisionsHeader = decidedIdx >= 0 ? decisions.slice(0, decidedIdx) : ''
-  if (!decisionsHeader.includes('notes/rejected/') || !/(?:contracts|合同)/.test(decisionsHeader)) {
-    problems.push('docs/decisions.md 页首读法（## 已定之前）缺三步找法与 notes/rejected/ 指引')
+  if (quickStart.includes('decisions.md')) {
+    problems.push('docs/README.md §30 秒按问题找入口 仍残留已退役的 decisions.md 引用')
   }
 
   const backlogHeadEnd = backlogAgents.indexOf('\n## ')
   const backlogHeader = backlogHeadEnd >= 0 ? backlogAgents.slice(0, backlogHeadEnd) : backlogAgents
-  if (!backlogHeader.includes('notes/rejected/') || !backlogHeader.includes('decisions.md')) {
-    problems.push('_backlog/AGENTS.md 页首缺 decisions.md 与 notes/rejected/ 推敲前查证指引')
+  if (!backlogHeader.includes('notes/rejected/') || !/(?:contracts|合同)/.test(backlogHeader)) {
+    problems.push('_backlog/AGENTS.md 页首缺合同页挂链与 notes/rejected/ 推敲前查证指引')
+  }
+  if (backlogHeader.includes('decisions.md')) {
+    problems.push('_backlog/AGENTS.md 页首仍残留已退役的 decisions.md 引用')
   }
 
   const supStart = notesAgents.indexOf('## 每新增一篇 Note')
@@ -393,32 +396,44 @@ function checkAdrLookupSurfaces({ rgignore, agents, docsReadme, decisions, backl
   if (!hasRejBullet) {
     problems.push('notes/AGENTS.md §每新增一篇 Note 取代检查缺 rejected/ 复活核销条款')
   }
+  if (notesAgents.includes('decisions.md')) {
+    problems.push('notes/AGENTS.md 仍残留已退役的 decisions.md 引用')
+  }
 
   return problems
 }
 
-// 负例留证 2026-12-04：ADR SSOT Slice 2 + 两轮独立对抗复核硬化（区段切片 + .rgignore 整树/反排除防呆 +
-// 剥离标题行防自满足）——下方变异矩阵逐一破坏 6 处表面（保留 D18 与生命周期宪章）均独立判红。
-test('全仓 ADR 找法与 .rgignore 守卫：归档排除 + 五处常驻入口均指明 ADR 与 notes/rejected/ 找法', () => {
+// 负例留证 2026-12-04：ADR SSOT 二层收口（退役 docs/decisions.md，回归 DSH one-home-per-fact）——
+// 下方变异矩阵逐一破坏 5 处表面与 decisions.md 回流均独立判红。
+test('全仓 ADR 二步找法与 .rgignore 守卫：归档排除 + 四处常驻入口就位 + docs/decisions.md 已退役', () => {
+  assert.equal(existsSync(join(ROOT, 'docs', 'decisions.md')), false, 'docs/decisions.md 已退役，不得重建第二套中央决策索引')
   const rgignorePath = join(ROOT, '.rgignore')
   const problems = checkAdrLookupSurfaces({
     rgignore: existsSync(rgignorePath) ? read('.rgignore') : null,
     agents: read('AGENTS.md'),
     docsReadme: read('docs/README.md'),
-    decisions: read('docs/decisions.md'),
     backlogAgents: read('_backlog/AGENTS.md'),
     notesAgents: read('notes/AGENTS.md'),
   })
   assert.deepEqual(problems, [])
 })
 
-test('全仓 ADR 找法守卫变异矩阵：六处表面逐一破坏（保留 D18 与生命周期宪章）必红', () => {
+test('测试制度词住在权威合同 docs/testing.md 里（四车道与三环四账五关）', () => {
+  const lanes = read('docs/testing.md')
+  for (const token of ['*.spec.mjs', '*.e2e.mjs', '*.entry.mjs', 'tests/checks/<owner>/*.test.mjs']) {
+    assert.ok(lanes.includes(token), `testing.md 缺车道 ${token}`)
+  }
+  for (const token of ['三环', '四账', '五关', '失败类', '最低可见层']) {
+    assert.ok(lanes.includes(token), `testing.md 缺制度词 ${token}`)
+  }
+})
+
+test('全仓 ADR 二步找法守卫变异矩阵：五处表面破坏与 decisions.md 回流均必红', () => {
   const base = {
     rgignore: '/notes/archived/\n',
     agents: '## 布局\n搜索限定 `packages/`、`docs/` 与活跃 `notes/`，不扫 `vendor/`。\n## 硬红线\n查 `notes/rejected/`。\n',
-    docsReadme: '## 30 秒按问题找入口\n| 查 ADR | [decisions.md](./decisions.md) · [notes/rejected/](../notes/rejected/AGENTS.md) |\n## 文档地图\n',
-    decisions: '# 架构决策\n读法：先看合同页 → 本表 → `notes/rejected/`。\n## 已定\n| D18 | 禁区 | [ui-skin](../notes/rejected/feature/2026-09-24-ui-skin.md) |\n',
-    backlogAgents: '> 查合同页 → `docs/decisions.md` → `notes/rejected/`。\n## 状态\n',
+    docsReadme: '## 30 秒按问题找入口\n| 查 ADR | 受影响 [contracts/](#2) → [notes/rejected/](../notes/rejected/AGENTS.md) |\n## 文档地图\n',
+    backlogAgents: '> 查受影响 `docs/contracts/*.md` → `notes/rejected/`。\n## 状态\n',
     notesAgents: '## 每新增一篇 Note：取代与复活核销检查\n先看 `notes/rejected/`。\n- `notes/rejected/` 命中重启/复活条件须同变更核销。\n## 生命周期宪章\n- [rejected/AGENTS.md](rejected/AGENTS.md)\n',
   }
   assert.deepEqual(checkAdrLookupSurfaces(base), [])
@@ -436,19 +451,31 @@ test('全仓 ADR 找法守卫变异矩阵：六处表面逐一破坏（保留 D1
     /§硬红线/,
   )
   assert.match(
-    checkAdrLookupSurfaces({ ...base, docsReadme: '## 30 秒按问题找入口\n| 其他 | x |\n## 文档地图\nnotes/rejected/ decisions.md\n' }).join('\n'),
+    checkAdrLookupSurfaces({ ...base, agents: `${base.agents}查 docs/decisions.md。\n` }).join('\n'),
+    /残留已退役/,
+  )
+  assert.match(
+    checkAdrLookupSurfaces({ ...base, docsReadme: '## 30 秒按问题找入口\n| 其他 | x |\n## 文档地图\nnotes/rejected/ contracts/\n' }).join('\n'),
     /30 秒按问题找入口/,
   )
   assert.match(
-    checkAdrLookupSurfaces({ ...base, decisions: '# 架构决策\n\n## 已定\n| D18 | 禁区 | [ui-skin](../notes/rejected/feature/2026-09-24-ui-skin.md) |\n' }).join('\n'),
-    /页首读法/,
+    checkAdrLookupSurfaces({ ...base, docsReadme: '## 30 秒按问题找入口\n| 查 ADR | contracts/ decisions.md notes/rejected/ |\n## 文档地图\n' }).join('\n'),
+    /残留已退役/,
   )
   assert.match(
-    checkAdrLookupSurfaces({ ...base, backlogAgents: '> 仅查 docs/README.md\n## 状态\ndecisions.md notes/rejected/\n' }).join('\n'),
+    checkAdrLookupSurfaces({ ...base, backlogAgents: '> 仅查 docs/README.md\n## 状态\ncontracts/ notes/rejected/\n' }).join('\n'),
     /_backlog\/AGENTS\.md 页首/,
+  )
+  assert.match(
+    checkAdrLookupSurfaces({ ...base, backlogAgents: '> 查 contracts/ → decisions.md → notes/rejected/\n## 状态\n' }).join('\n'),
+    /残留已退役/,
   )
   assert.match(
     checkAdrLookupSurfaces({ ...base, notesAgents: '## 每新增一篇 Note：取代与复活核销检查\n先看 `notes/rejected/`。\n- 只查 implemented。\n## 生命周期宪章\n- [rejected/AGENTS.md](rejected/AGENTS.md)\n' }).join('\n'),
     /取代检查缺 rejected\//,
+  )
+  assert.match(
+    checkAdrLookupSurfaces({ ...base, notesAgents: `${base.notesAgents}\n另见 docs/decisions.md。\n` }).join('\n'),
+    /残留已退役/,
   )
 })

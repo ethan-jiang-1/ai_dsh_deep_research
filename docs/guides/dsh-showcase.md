@@ -1,7 +1,7 @@
 # DSH 标杆示范导览：零改内核长出深度研究工作台
 
 > **面向两类读者**：想 3 分钟直观体验完整深度研究工作台的人，直接跑 `pnpm demo`（零 API Key）；想看 DeepSeek Harness（DSH）如何在不修改宿主源码前提下支撑垂直应用的人，按下方「体验 → 原生 Seam → 源码落点」全景表逐层下钻。
-> 本仓严格守住 `vendor/dsh/` 只读红线、[D17](../decisions.md#d17)（harness 只读、run 状态唯一住工作区 `drt_<slug>/`）、[D18](../decisions.md#d18)（驾驶舱只读观察与预填草稿，不绕过会话直写盘）与 [D22](../decisions.md#d22)（核心研究包零外置服务依赖）。
+> 本仓严格守住 `vendor/dsh/` 只读红线、[harness / run bundle 分离](../architecture.md#第一性分层harness--run-bundle)（harness 只读、run 状态唯一住工作区 `drt_<slug>/`）、[驾驶舱只读观察边界](../contracts/client-ui.md)（只读观察与预填草稿，不绕过会话直写盘）与[核心包零外置服务依赖](../architecture.md#6-偏离与有界例外默认严格-dsh-纪律偏离须挂-note--约束证据)。
 
 ## 1. 3 分钟零 Key 本地体验（`pnpm demo`）
 
@@ -37,7 +37,7 @@ pnpm demo
 
 ## 3. 零改本包代码的生态可组合性（Profile 层叠加示范）
 
-严守 [D22](../decisions.md#d22) 的核心价值在于让 `dsh-deep-research-pack` 保持干净、零外部服务依赖、开箱即用；而当用户希望把深度研究与定时追踪、动态网页渲染或文档导出组合起来时，**无需修改本包一行代码**，直接在自己的 `deep-research` custom profile 层叠加所需 DSH 插件即可：
+严守[核心研究包零外置服务依赖](../architecture.md#6-偏离与有界例外默认严格-dsh-纪律偏离须挂-note--约束证据)的核心价值在于让 `dsh-deep-research-pack` 保持干净、零外部服务依赖、开箱即用；而当用户希望把深度研究与定时追踪、动态网页渲染或文档导出组合起来时，**无需修改本包一行代码**，直接在自己的 `deep-research` custom profile 层叠加所需 DSH 插件即可：
 
 ```sh
 # 示例：在已有 deep-research profile 中按需叠加官方扩展能力（版本号与 dsh --version 对齐）

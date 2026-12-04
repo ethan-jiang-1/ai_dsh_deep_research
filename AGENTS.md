@@ -1,7 +1,7 @@
 # AGENTS.md — 仓库入口与常驻指令
 
-DSH Deep Research 插件：唯一自写包 [`packages/deep-research-pack`](packages/deep-research-pack/AGENTS.md) 提供 4 个研究角色 preset（Lead / Scout / Analyst / Critic）+ Method Editor（[D37](docs/decisions.md#d37)）+ 2 个 worker profile（`research-worker` / `research-wave`），协作主通道 = DSH 原生 Agent Teams。
-本包是 DSH bundle 插件（运行环境 = 用户自建 custom profile `deep-research`，[D41](docs/decisions.md#d41)），方法论内核映射自 codex Deep Research harness（[methodology-mapping.md](docs/contracts/methodology-mapping.md)）。
+DSH Deep Research 插件：唯一自写包 [`packages/deep-research-pack`](packages/deep-research-pack/AGENTS.md) 提供 4 个研究角色 preset（Lead / Scout / Analyst / Critic）+ Method Editor（[roles.md §5](docs/contracts/roles.md)）+ 2 个 worker profile（`research-worker` / `research-wave`），协作主通道 = DSH 原生 Agent Teams。
+本包是 DSH bundle 插件（运行环境 = 用户自建 custom profile `deep-research`，[run-forms.md](docs/contracts/run-forms.md)），方法论内核映射自 codex Deep Research harness（[methodology-mapping.md](docs/contracts/methodology-mapping.md)）。
 
 ## 入口链（唯一正本——其余文件只指回本节）
 
@@ -22,8 +22,8 @@ DSH Deep Research 插件：唯一自写包 [`packages/deep-research-pack`](packa
 | 路径 | 职责与直达入口 |
 |---|---|
 | [`README.md`](README.md) · [`CONTRIBUTING.md`](CONTRIBUTING.md) | 人类门面与开源贡献指南（完整安装合同 = [`_dist/安装手册.md`](_dist/安装手册.md)） |
-| [`packages/deep-research-pack/`](packages/deep-research-pack/AGENTS.md) | 唯一自写包：`presets/` + `workers/` + `content/`（随包只读研究手册与 run 模板，[D40](docs/decisions.md#d40)）+ `cordis.patch.yml` + `src/{content,startup,defaults,fetch-fallback,guards,client,lib,method-library-tool.ts}`（驾驶舱正本 = [client-ui.md](docs/contracts/client-ui.md)）+ `scripts/doctor.mjs`（只读） |
-| [`docs/`](docs/README.md) | 现行架构与合同（最大 2 层、零数字前缀）：顶层 6 锚点（`README` / `AGENTS` / `architecture` / `decisions` / `testing` / `policy`）+ `contracts/` + `guides/` + `reference/`（含 3 份 `.generated.md` 自动参考） |
+| [`packages/deep-research-pack/`](packages/deep-research-pack/AGENTS.md) | 唯一自写包：`presets/` + `workers/` + `content/`（随包只读研究手册与 run 模板）+ `cordis.patch.yml` + `src/{content,startup,defaults,fetch-fallback,guards,client,lib,method-library-tool.ts}`（驾驶舱正本 = [client-ui.md](docs/contracts/client-ui.md)）+ `scripts/doctor.mjs`（只读） |
+| [`docs/`](docs/README.md) | 现行架构与合同（最大 2 层、零数字前缀）：顶层 5 锚点（`README` / `AGENTS` / `architecture` / `testing` / `policy`）+ `contracts/` + `guides/` + `reference/`（含 3 份 `.generated.md` 自动参考） |
 | [`notes/`](notes/AGENTS.md) | 开发记忆与决策理由：`proposed/`（需评审 RFC）→ `implemented/`（活决定）→ `archived/`（冻结，含事故复盘）；`rejected/`（否决+重启条件） |
 | [`_backlog/`](_backlog/AGENTS.md) | 问题澄清与证据池：`issues/`、`bugs/`、`research/`、`methods/`、[`triggers.md`](_backlog/triggers.md)、`_archived/`（手册 = [_backlog/README.md](_backlog/README.md)） |
 | [`.agents/skills/`](.agents/skills/) | 仓级开发技能（换 pin / 加角色 / 写门禁 / 跑 run / 改轨道 / 交付自审 / 用探针 / 复现故障），命中 description 先读 `SKILL.md` 全文 |
@@ -56,7 +56,7 @@ DSH Deep Research 插件：唯一自写包 [`packages/deep-research-pack`](packa
 1. **`vendor/dsh/` 只读铁律**：`vendor/dsh/`（tag `dsh-v0.2.1-rc.5` @ `b830ec950f`）是唯一机制权威，严禁就地改写（`vendor-pin` / `vendor-clean` 把守）；全局 `which dsh` 不作依据；仓外参考仓登记在 [docs/reference/external.md](docs/reference/external.md)。
 2. **双 home 隔离与凭据红线**：`source tools/env.sh` 把开发态锁进 `runtime/harness-home/`，不动日用 `~/.dsh`；永不提交凭据。
    **keyless** = 无凭据可跑（含 `preset.e2e` 真挂载与 `release.entry --install-only`）；**真模型档**闭集正本 = [smoke-contract.test.mjs](tests/checks/shared/smoke-contract.test.mjs)（`REAL_MODEL`），凭据配在 `runtime/harness-home/.credentials.yaml`（`DEEPSEEK_API_KEY` 同时服务 chat 与 web 搜索）。
-3. **全仓 ADR 三步找法与按需写 Note**：开工查“选了什么 + 为何不选别的”一律走三步——① 读受影响域的 `docs/contracts/*.md` 或顶层合同（`docs/{architecture,testing,policy}.md`，含域内 `implemented/` 与 `notes/rejected/` 指针）；② 查 [docs/decisions.md](docs/decisions.md) 对应领域宪法短锚 + 扫 `notes/rejected/`；③ 搜活跃 `notes/`（`.rgignore` 屏蔽 `archived/`）。只有承载持久决定理由的变更才**同一变更**写 Note（新决策默认落 `notes/` + 挂靠合同页，不新开 D 号；机械/局部编辑豁免）；取代/复活核销与毕业改写见 [notes/AGENTS.md](notes/AGENTS.md)。
+3. **全仓 ADR 二步找法与按需写 Note（一处事实一个家）**：开工查“选了什么 + 为何不选别的”一律走二步——① 读受影响域的 `docs/contracts/*.md` 或顶层合同（`docs/{architecture,testing,policy}.md`，原地 1 跳挂靠域内核心 `implemented/` 与全部 `notes/rejected/`）；② 扫 `notes/rejected/` 目录树 + 搜活跃 `notes/`（`.rgignore` 默认屏蔽 `archived/`）。只有承载持久决定理由的变更才**同一变更**写 Note 并原地挂链到所属活合同页（不设中央手写决策总表；机械/局部编辑豁免）；取代/复活核销与毕业改写见 [notes/AGENTS.md](notes/AGENTS.md)。
 4. **DSH 全局纪律与证据匹配**：全量逐源三态正本 = [docs/reference/discipline-matrix.md](docs/reference/discipline-matrix.md)（fail-loud · model-visible ⟺ logged · registrations are effects · plugins not loop changes · verify the world · 新门禁/契约测试先红后绿 · 未跑 ≠ 通过）。
-   证据路由 = [dev-loop.md §2](docs/guides/dev-loop.md)，单点机制先看 [probes/](probes/README.md)，**命名即车道**（[D53](docs/decisions.md#d53)），研发宪章 = [CONTRIBUTING §Development charter](CONTRIBUTING.md#development-charter)。
+   证据路由 = [dev-loop.md §2](docs/guides/dev-loop.md)，单点机制先看 [probes/](probes/README.md)，**命名即车道**（[testing.md §2.3](docs/testing.md)），研发宪章 = [CONTRIBUTING §Development charter](CONTRIBUTING.md#development-charter)。
 5. **编辑本文件与预算红线**：根 `AGENTS.md` 只留每轮常驻指令（不建 `.claude/` 或 `CLAUDE.md`），常驻文档 **UTF-8 字节上限**由 [checks/doc-budgets.json](checks/doc-budgets.json) 把守（超限处置序：下放 → 压缩 → 同变更登记理由升顶，正本 = [docs/AGENTS.md](docs/AGENTS.md)）。术语速查见 [docs/reference/glossary.md](docs/reference/glossary.md)。

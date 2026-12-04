@@ -2,7 +2,7 @@
 
 > **读法**：本页是版本号单一源、git annotated tag、handoff 锚与发布顺序的唯一合同，发布前逐条执行。
 > **当前发布形态（0.3.10）= 本地 tarball；npm publish 未执行（凭据未就绪）。以下 npm 顺序是发布后路径，不是当前完成条件。**
-> 决定理由与输掉的方案 = [release-versioning Note](../../notes/implemented/process/2026-10-25-release-versioning.md)。
+> 决定理由与输掉的方案 = [release-versioning Note](../../notes/implemented/process/2026-10-25-release-versioning.md) · [current-install-fact Note](../../notes/implemented/process/2026-11-10-current-install-fact.md)。
 
 ## 单一版本源
 

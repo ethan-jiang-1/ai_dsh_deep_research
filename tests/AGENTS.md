@@ -1,8 +1,6 @@
 # AGENTS.md — keyless 回归与夹具（证据放置）
 
-`tests/` 拥有 **keyless 回归**：`pnpm test`（命令正本 = [package.json](../package.json)）。
-它验证契约、纯函数、解析、折算与渲染输出的确定性行为；宿主挂载、浏览器交互与模型行为另取
-分级冒烟证据（[docs/testing.md](../docs/testing.md)）；上游对应物 = DSH `snapshots/AGENTS.md` 的“证据住在被它证明的对象旁边”。
+`tests/` 拥有 **keyless 回归**（`pnpm test`，命令正本 = [package.json](../package.json)），验纯函数、契约、解析与折算；宿主挂载、浏览器与模型行为另取冒烟证据（[docs/testing.md](../docs/testing.md)）。
 
 ## 分域（2026-10-20 用户指令：目录映射源代码）
 
@@ -12,7 +10,7 @@
 | 目录 | 映射的源代码/面 | 放什么 |
 |---|---|---|
 | `run/` | run 通道、run 状态、HITL、run 门与审计、观察/回放、观测/probe | `checks/lib/<owner>/` 的回归；`run/` 内按 owner 分层（`analyze/` `gates/` `channel/` `harness/` `probes/` `shared/`），与源码同名 |
-| `cockpit/` | pack client 观察面与其折算 | `client/` = `src/client` 判据、React 故障矩阵与 DSH 生产原语装配（`Context`/`SlotRegistry`/`LocaleRuntime`/`SidebarRightTabRegistry`）；`lib/` = pack `src/lib` 折算回归（仅真实 CSS 几何与打包连线归 `*.entry`，见 [D60](../docs/decisions.md#d60)） |
+| `cockpit/` | pack client 观察面与其折算 | `client/` = `src/client` 判据、React 故障矩阵与 DSH 生产原语装配；`lib/` = pack `src/lib` 折算回归（真实 CSS 几何与打包连线归 `*.entry`，见 [E2E 雷达宪章](../docs/testing.md#e2e-radar-charter)） |
 | `pack/` | pack 结构、preset、导出与部署 | `content/` `startup/` `defaults/` `fetch-fallback/` = 同名 surface；`scripts/` = pack 脚本；`contract/` = 包级产品合同（subject 只涉及本包）；presets/export/deploy 形状 |
 | `contracts/` | **产品级合同**：断言同时钉 ≥2 个面（pack × run bundle × vendor/DSH 惯例 × 方法映射） | `*.spec.mjs` 平铺；与 `pack/contract/`（只涉及本包）二选一，判据看断言对象不看 import |
 | `checks/` | **门禁自身**与测试基础设施 | `<owner>/*.test.mjs`；owner 与 `checks/lib/<owner>/` 同名（`analyze/` `channel/` `harness/` `repo/` `shared/` `test-infra/`）；根层零平铺；`pnpm test:checks` 只收这一层 |
@@ -40,9 +38,9 @@
 
 ## 写测试时
 
-- **覆盖边界 + 减法都有契约**：`checks/lib` 每个模块要么有直测、要么在 [test-surface](checks/test-infra/test-surface.test.mjs) 的 `SMOKE_ONLY` 登记"为什么只能 smoke"；覆盖率 = `pnpm test:coverage`（观察面，不设百分比门禁）；未使用 import / 未导出顶层声明由 [no-unused-code](checks/repo/no-unused-code.test.mjs) 机械清点（checks/、tools/、tests/、pack src/；只证零引用，删副作用初始化前人工确认）；
-- **选层先读技能**：新增任何测试资产前先加载 [adding-a-test-asset](../.agents/skills/adding-a-test-asset/SKILL.md)（五步决策 + 五台阶 + 按对象类型选台阶 + 分布自检）；加持有端口/子进程/临时目录/全局态/异步 teardown 的用例另读其 [reliability 参考](../.agents/skills/adding-a-test-asset/references/reliability.md)。
-- **D60 优先下沉与反弱化**：新增测试资产先查 [DSH 原生测试武器库](../docs/testing.md#dsh-native-test-weapons)（`W1–W5` 覆盖 `vendor/dsh/packages/test-support/` 全家桶，在 `pnpm test` 秒级跑完；E2E 只是发现雷达，[宪章](../docs/testing.md#e2e-radar-charter)）；禁止 `.skip`/`.only`/`.todo` 弱化用例（`test-lanes` 机械封禁）；
+- **覆盖边界 + 减法契约**：`checks/lib` 模块须有直测或在 [test-surface](checks/test-infra/test-surface.test.mjs) `SMOKE_ONLY` 登记；覆盖率 = `pnpm test:coverage`（观察面）；零引用清理 = [no-unused-code](checks/repo/no-unused-code.test.mjs)（删副作用初始化前人工确认）；
+- **选层先读技能**：新增资产先读 [adding-a-test-asset](../.agents/skills/adding-a-test-asset/SKILL.md)（五步决策 + 五台阶 + 分布自检）；含端口/子进程/临时目录/全局态/异步 teardown 另读 [reliability 参考](../.agents/skills/adding-a-test-asset/references/reliability.md)。
+- **E2E 下沉与反弱化**：先查 [DSH 原生测试武器库](../docs/testing.md#dsh-native-test-weapons)（`W1–W5` 秒级跑完；E2E 仅作雷达，[宪章](../docs/testing.md#e2e-radar-charter)）；禁止 `.skip`/`.only`/`.todo`（`test-lanes` 封禁）；
 - **命名即申报**：`*.spec.mjs` 进 spec 车道、`tests/checks/*/*.test.mjs` 进门禁车道（各自 glob 选中，`layering`/`test-lanes` 钉 keyless 与后缀）——
   新检查先想清它是不是 keyless 契约证据再命名；支援件住 `lib/`、`fixtures/`（glob 之外，
   import 不注册测试）；

@@ -130,7 +130,7 @@ Status: implemented
 
 ## Related
 
-- 来源：[数据面收口问题卡](../../../_backlog/_archived/settled_issues/2026-10-28-data-plane-hardening.md)；决定 = [D32–D36](../../../docs/decisions.md#d32)；合同 = [guides/65 §2](../../../docs/contracts/run-forms.md) + [研究手册](../../../packages/deep-research-pack/content/manual.md) + pack README §Data；`time-context` 在 [D37](../../../docs/decisions.md#d37) 后扩到 method-editor。
+- 来源：[数据面收口问题卡](../../../_backlog/_archived/settled_issues/2026-10-28-data-plane-hardening.md)；合同 = [contracts/run-forms.md](../../../docs/contracts/run-forms.md) + [contracts/data-model.md](../../../docs/contracts/data-model.md) + [研究手册](../../../packages/deep-research-pack/content/manual.md) + pack README §Data；`time-context` 后扩到 method-editor（[method-library-workbench](../feature/2026-10-29-method-library-workbench.md)）。
 
 - Oracle: [snapshot B 场景](../../../snapshots/replay/research-face/snapshot.json) — `time-context` 注入的 turn/step 与手册文本；[content-budget](../../../checks/lib/repo/content-budget.mjs) — 手册预算。
 

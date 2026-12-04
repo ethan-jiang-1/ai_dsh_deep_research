@@ -253,7 +253,7 @@ export function runF() {
   const gate = 'entry-chain';
   const members = [
     'AGENTS.md', 'docs/README.md', 'docs/AGENTS.md', 'docs/architecture.md',
-    'docs/decisions.md', 'docs/testing.md', 'docs/policy.md',
+    'docs/testing.md', 'docs/policy.md',
     'docs/contracts/presets.md', 'docs/contracts/client-ui.md', 'docs/contracts/data-model.md',
     'docs/contracts/release.md', 'docs/contracts/roles.md', 'docs/contracts/methodology-mapping.md',
     'docs/contracts/run-forms.md', 'docs/contracts/git-boundary.md',

@@ -20,7 +20,7 @@ Status: implemented
 **命名面**：D53 四车道——`tests/{run,cockpit,pack,contracts}/**/*.spec.mjs`、`tests/checks/*.test.mjs`、
 `scripts/smoke/*.e2e.mjs`、`*.entry.mjs`、`*.support.mjs`；`pnpm test` = spec + checks；
 `test:e2e`/`test:entry` 由 registry lane 选跑；错后缀/错 lane/旧名由 `test-lanes` + `smoke-registry`
-+ `smoke-oracle` + `decisions-now` 机械判红。
++ `smoke-oracle` 机械判红（制度词守卫后由 `docs-consistency` 接手，见 `## Consequences`）。
 
 **证据面**：快照 A/B 从 fresh profile 进 CI；四研究角色 + Method Editor 五角色 roleFace；四角色
 baseline 重录；content/startup/defaults 安装态 apply 效果；可选团队层缺席仍可装起；world-tree
@@ -70,8 +70,8 @@ with-key 工作流是静态契约，真实 GitHub 绿灯需外部运行。
 ## Related
 
 > 关联：程序卡 = [2026-11-13 测试策略制度化](../../../_backlog/_archived/settled_issues/2026-11-13-test-strategy-institutionalization.md)；
-> 制度决定 = [D54](../../../docs/decisions.md#d54) + [三环四账五关 Note](./2026-11-13-test-strategy-operating-model.md)；
-> 命名决定 = [D53](../../../docs/decisions.md#d53) + [命名 Note](./2026-11-13-test-naming-lanes.md)；
+> 制度决定 = [三环四账五关 Note](./2026-11-13-test-strategy-operating-model.md)；
+> 命名决定 = [命名 Note](./2026-11-13-test-naming-lanes.md)；
 > 操作手册 = [guides/67](../../../docs/testing.md)；
 > 失败类账本 = [普查](../../../_backlog/_archived/research/dsh-test-strategy/2026-11-13-failure-class-census.md)
 
@@ -89,5 +89,4 @@ with-key 工作流是静态契约，真实 GitHub 绿灯需外部运行。
   调度与并发边界进了这套自测的维护面；换来的是同一批 108 案例仍全跑，重档自测不再按分钟级等。
 - **代价 = 普查口径是抽样，不是逐行全文**：159 普查 = 60 全文 + 99 关键节，分类计数按普查页口径，
   不能外推成逐行证据；换来的是失败类有可追溯底账，79 张探索 BUG 的五节复盘能冻结在 `notes/archived/`。
-- **代价 = 制度与命名各吃掉一段台账硬顶**：`decisions.md` 到 32,725 bytes（硬顶 32,768），下一个 D 号
-  要先搬 Note 压缩旧行；换来的是 D54 / D53 有编号入口，并由 `decisions-now` 判红（命名/角色面先红后绿）。
+- **原台账预算代价（已随台账退役消除）**：最初登记时原台账曾触 32 KB 硬顶；后经 [retire-decisions-ledger](../process/2026-12-04-retire-decisions-ledger.md) 彻底退役决策台账、改由 [testing.md](../../../docs/testing.md) 与 [policy.md](../../../docs/policy.md) 原地直链本组 Note，制度词在场改由 [docs-consistency](../../../tests/checks/repo/docs-consistency.test.mjs) 守护。

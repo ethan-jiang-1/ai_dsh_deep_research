@@ -9,7 +9,7 @@ Status: implemented
 ## Decision
 
 1. **对齐 DSH 插件仓统一 16 文件核心骨架（最大深度 2 层、零数字前缀、零子目录 `README.md`）**：
-   - 顶层 6 锚点：[`docs/README.md`](../../../docs/README.md)（原 `00-index.md`）、[`docs/AGENTS.md`](../../../docs/AGENTS.md)、[`docs/architecture.md`](../../../docs/architecture.md)（原 `design/10-architecture.md`）、[`docs/decisions.md`](../../../docs/decisions.md)、[`docs/testing.md`](../../../docs/testing.md)（原 `evaluation.md` + `guides/67-test-strategy.md` + `project-map.md` 测试词汇与新检查落家序）、[`docs/policy.md`](../../../docs/policy.md)（原 `design/60-intent-carriers.md` + `guides/68-surface-contract.md`）；
+   - 顶层锚点：[`docs/README.md`](../../../docs/README.md)（原 `00-index.md`）、[`docs/AGENTS.md`](../../../docs/AGENTS.md)、[`docs/architecture.md`](../../../docs/architecture.md)（原 `design/10-architecture.md`）、[`docs/testing.md`](../../../docs/testing.md)（原 `evaluation.md` + `guides/67-test-strategy.md` + `project-map.md` 测试词汇与新检查落家序）、[`docs/policy.md`](../../../docs/policy.md)（原 `design/60-intent-carriers.md` + `guides/68-surface-contract.md`）；原顶层 `docs/decisions.md` 后由 [retire-decisions-ledger](./2026-12-04-retire-decisions-ledger.md) 退役；
    - [`docs/contracts/`](../../../docs/contracts/presets.md)（8 份，全部去掉数字前缀并在顶部统一 `> **读法**：...`）：`presets.md`、`client-ui.md`、`data-model.md`、`release.md`、`roles.md`、`methodology-mapping.md`、`run-forms.md`、`git-boundary.md`；
    - [`docs/guides/`](../../../docs/guides/bootstrap.md)（5 份，去掉数字前缀）：`bootstrap.md`、`dev-loop.md`、`run-ops.md`、`plugin-authoring.md`、`probe-playbook.md`；
    - [`docs/reference/`](../../../docs/reference/commands.md)（7 份 `.md` + `alignment-ledger.json`）：`package-catalog.generated.md`、`cockpit-registry.generated.md`、`gates-ledger.generated.md`、`commands.md`、`glossary.md`、`discipline-matrix.md`、`external.md`；
@@ -63,4 +63,4 @@ Status: implemented
 
 ## Related
 
-> 决策编号：[D59](../../../docs/decisions.md#d59) · 部分取代：[2026-11-27-docs-decouple-backlog-and-align.md](./2026-11-27-docs-decouple-backlog-and-align.md)（完成该篇延后的驾驶舱注册表外置与治理合同迁出；该篇确立的 `docs/` → `_backlog/` 单向依赖边界继续生效）。
+> 关联：[docs/AGENTS.md](../../../docs/AGENTS.md) · 部分取代：[2026-11-27-docs-decouple-backlog-and-align.md](./2026-11-27-docs-decouple-backlog-and-align.md)（完成该篇延后的驾驶舱注册表外置与治理合同迁出；该篇确立的 `docs/` → `_backlog/` 单向依赖边界继续生效）。

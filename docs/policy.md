@@ -23,12 +23,12 @@
 
 组合使用判据：规则改变 → 只改规则 owner；Skill 只**链接** owner 不复制；门禁只判机械条件，语义判断留给交付自审与用户验收。
 
-### 1.2 本仓自定纪律（非 DSH 源；D 号为准）
+### 1.2 本仓自定纪律（非 DSH 源）
 
-| 纪律 | 落点 | 机械把守 |
+| 纪律 | 落点与依据 | 机械把守 |
 |---|---|---|
-| [D53](./decisions.md#d53) 测试文件名 = 证据车道 | [tests/AGENTS](../tests/AGENTS.md) / [checks/AGENTS](../checks/AGENTS.md) / [checks/README](../checks/README.md) | [test-lanes](../tests/checks/shared/test-lanes.test.mjs) / [smoke-registry](../tests/checks/test-infra/smoke-registry.test.mjs) / [smoke-oracle-surface](../tests/checks/test-infra/smoke-oracle-surface.test.mjs) / `layering` ④ |
-| [D54](./decisions.md#d54) 三环四账五关 | [testing.md](./testing.md) / [三环四账五关 Note](../notes/implemented/testing/2026-11-13-test-strategy-operating-model.md) | [test-lanes](../tests/checks/shared/test-lanes.test.mjs) / [smoke-registry](../tests/checks/test-infra/smoke-registry.test.mjs) / [smoke-oracle-surface](../tests/checks/test-infra/smoke-oracle-surface.test.mjs) / [ci-jobs](../tests/checks/test-infra/ci-jobs.test.mjs) / `decisions-now` |
+| 测试文件名 = 证据车道 | [tests/AGENTS](../tests/AGENTS.md) / [checks/AGENTS](../checks/AGENTS.md) / [checks/README](../checks/README.md) · [命名车道 Note](../notes/implemented/testing/2026-11-13-test-naming-lanes.md) | [test-lanes](../tests/checks/shared/test-lanes.test.mjs) / [smoke-registry](../tests/checks/test-infra/smoke-registry.test.mjs) / [smoke-oracle-surface](../tests/checks/test-infra/smoke-oracle-surface.test.mjs) / `layering` ④ |
+| 三环四账五关 | [testing.md](./testing.md) · [三环四账五关 Note](../notes/implemented/testing/2026-11-13-test-strategy-operating-model.md) | [test-lanes](../tests/checks/shared/test-lanes.test.mjs) / [smoke-registry](../tests/checks/test-infra/smoke-registry.test.mjs) / [smoke-oracle-surface](../tests/checks/test-infra/smoke-oracle-surface.test.mjs) / [ci-jobs](../tests/checks/test-infra/ci-jobs.test.mjs) / [docs-consistency](../tests/checks/repo/docs-consistency.test.mjs) |
 
 ---
 
@@ -41,7 +41,7 @@
 | 载体 | owner（规则正文） | 拥有的唯一事实 | 适用条件 | 出场方式 |
 |---|---|---|---|---|
 | [`_backlog/issues/`](../_backlog/issues/README.md) 问题卡 | [_backlog/README](../_backlog/README.md) | 问题、目标、已知与未决、结论和去向 | 需要跨轮澄清或留存问题判断；不是实施前置 | 按 [_backlog/README](../_backlog/README.md) 结论去向与 [notes/AGENTS](../notes/AGENTS.md) 收件规则选载体后归档 |
-| [`_backlog/bugs/`](../_backlog/bugs/README.md) 缺陷卡 | [_backlog/README](../_backlog/README.md) | 已发现但本次不修的缺陷 | 确认暂不修；翻「修复就绪」即自带 P1/P2 修复授权（[D24](./decisions.md#d24)，P0/触面走等人拍板） | 修复或查明未修后归档；修完写 `json fix-evidence` 并与代码/测试同变更 |
+| [`_backlog/bugs/`](../_backlog/bugs/README.md) 缺陷卡 | [_backlog/README](../_backlog/README.md) | 已发现但本次不修的缺陷 | 确认暂不修；翻「修复就绪」即自带 P1/P2 修复授权（[backlog 制度 Note](../notes/implemented/process/2026-10-12-backlog-process-borrow.md)，P0/触面走等人拍板） | 修复或查明未修后归档；修完写 `json fix-evidence` 并与代码/测试同变更 |
 | [`_backlog/research/`](../_backlog/research/README.md) 调研 | [_backlog/README](../_backlog/README.md) | 按研究题组织的长篇证据；题名页记消费者与产出的卡 | 需要保留并服务问题判断 | 整个研究题目录在最后一张活跃卡离开时归档 |
 | [`_backlog/methods/`](../_backlog/methods/README.md) 探索方法 | [_backlog/README](../_backlog/README.md) | `_backlog/` 推敲期内部按需使用的澄清/查证/去向方法（`docs/` 不直接依赖具体方法） | 仅在 `_backlog/` 内部处理未决问题时按需加载；不是实施授权 | 演进为全仓持久规范后沉淀进 `docs/` 或 `notes/` |
 | [`_backlog/triggers.md`](../_backlog/triggers.md) | [_backlog/README](../_backlog/README.md) | 工作中可直接观察到的重议条件 | 仅当遗漏会导致重犯，且触发能在正常工作中遇到 | 条件到场后按新决定重进；否则由 owner 保留结论 |
@@ -86,7 +86,7 @@ Backlog 不是实施前置门，RFC 不是普遍实施要求；未裁决的推�
 ## 三、维护面合同：judge / show / operate
 
 > **词汇隔离**：本节的「面」只指维护面——一个入口主要产出什么、会不会动你的世界；不指 [testing.md](./testing.md) 的 L0–L4 评估面。
-> 决策路由 = [D57](./decisions.md#d57)（分类法）· [D58](./decisions.md#d58)（根名统一）；目录门户 = [probes/](../probes/README.md) · [checks/](../checks/README.md) · [tools/](../tools/README.md)。
+> 决策依据 = [维护面三分 Note](../notes/implemented/process/2026-11-16-maintenance-surface-taxonomy.md)（分类法）· [根名统一 Note](../notes/implemented/process/2026-11-16-surface-root-unification.md)（根名统一）；目录门户 = [probes/](../probes/README.md) · [checks/](../checks/README.md) · [tools/](../tools/README.md)。
 
 ### 3.1 两层与三面
 

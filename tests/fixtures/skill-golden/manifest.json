@@ -3,7 +3,7 @@
   "skills": [
     {
       "path": ".agents/skills/adding-a-research-role/SKILL.md",
-      "sha256": "6c011e470c527a465008fbcdf2da1eeae8b3e9786adfe31fabac962ff69e42e7"
+      "sha256": "0eab23fb701b69861b296a4a7ff9696652e5ff75d687551e89e9deb89edafbe1"
     },
     {
       "path": ".agents/skills/adding-a-test-asset/SKILL.md",
@@ -11,7 +11,7 @@
     },
     {
       "path": ".agents/skills/archiving-a-note/SKILL.md",
-      "sha256": "7ba507d3f84fde572c8af9486ff831a054913eceff82df716974059496ce6165"
+      "sha256": "ef052a6a73924d8b69ec4b1ecd36c8b2c5dd2b677e6662e4d369475ff365df79"
     },
     {
       "path": ".agents/skills/bumping-vendor-pin/SKILL.md",
@@ -19,7 +19,7 @@
     },
     {
       "path": ".agents/skills/changing-node-topology/SKILL.md",
-      "sha256": "97ff49d46150fa209b7bf46fa2fea4e6b025557cdd846f14634ff3718bf64f92"
+      "sha256": "23700efdc5e9cc8d9b4d7e740ffaea2bf4c398062bcf71aa3b06e98cda42cb43"
     },
     {
       "path": ".agents/skills/changing-ui-copy/SKILL.md",
@@ -27,7 +27,7 @@
     },
     {
       "path": ".agents/skills/exploratory-verification/SKILL.md",
-      "sha256": "db9f6ea3ba43d57109660c511f85582ae7762a6304971d7c7183563e344fe1e8"
+      "sha256": "94ed26cfaf873a6691765d69bda71586c9baeec44b91ecb0da2ae8fb651a4f12"
     },
     {
       "path": ".agents/skills/reproducing-a-failure/SKILL.md",
@@ -35,7 +35,7 @@
     },
     {
       "path": ".agents/skills/reviewing-a-delivery/SKILL.md",
-      "sha256": "030ac0a66d381b898f47c373b3765a5139c5d8f03d0fce9c77f1d645e1d4aedd"
+      "sha256": "13849a94a6b4bbc35f0212ace81bbe300b7d160d3fde3de7479685fd74e6bd60"
     },
     {
       "path": ".agents/skills/running-a-research-run/SKILL.md",

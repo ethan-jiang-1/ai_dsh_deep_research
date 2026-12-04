@@ -86,8 +86,8 @@ description: Use when preparing delivery, when a cross-surface diff (pack, docs,
 **状态与计量（7–8）**
 
 7. **derived state / cache / UI echo / replay 来自 authoritative success point**：
-   派生值不能各自推导同一事实。本仓实例：`docs/decisions.md` 是**跨切面宪法短锚**，
-   `notes/` 是**唯一 ADR 理由正本**（合同页只放链接指针，不复述推理正文）；`tools/record/research.overlay.yml` 是**生成物**
+   派生值不能各自推导同一事实。本仓实例：`docs/` 合同页是**当前状态唯一家**（原地只放极短链接指针，不复述推理正文），
+   `notes/` 是**唯一 ADR 理由正本**（不设第二套中央决策索引）；`tools/record/research.overlay.yml` 是**生成物**
    （源 = pack patch 行，手改即漂移，由 `overlay-fresh` 咬）；`client` 观察面显示的
    run 状态必须来自 `runStateOf` 单点而非各自重算。
    查：新增的缓存/回显/replay 面，其值是否取自唯一的权威成功点。

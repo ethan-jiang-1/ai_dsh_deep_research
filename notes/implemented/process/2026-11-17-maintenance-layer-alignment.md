@@ -67,7 +67,7 @@ Status: implemented
 
 ## Related
 
-> 关联：[D57](../../../docs/decisions.md#d57) / [D58](../../../docs/decisions.md#d58)；合同 = [guides/68](../../../docs/policy.md)；
+> 关联：[维护面三分 Note](./2026-11-16-maintenance-surface-taxonomy.md) / [根名统一 Note](./2026-11-16-surface-root-unification.md)；合同 = [policy.md §3](../../../docs/policy.md)；
 > 前序 = [surface-root-unification](./2026-11-16-surface-root-unification.md)；门户 = [checks](../../../checks/README.md) ·
 > [probes](../../../probes/README.md) · [tools](../../../tools/README.md)。
 

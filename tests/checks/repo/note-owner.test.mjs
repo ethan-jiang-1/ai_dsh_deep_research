@@ -27,7 +27,7 @@ test('implemented：合法出链或现行面入链通过；零承接边或仅围
   assert.deepEqual(okIn.problems, []);
 
   const badFenced = noteOwnerProblems({
-    implemented: [{ rel: IMPL_NOTE, text: '```md\n[f](../../../docs/decisions.md)\n```\n`[i](../../../docs/decisions.md)`\n' }],
+    implemented: [{ rel: IMPL_NOTE, text: '```md\n[f](../../../docs/architecture.md)\n```\n`[i](../../../docs/architecture.md)`\n' }],
     rejected: [],
     liveDocs: BASE_LIVE,
     exists: ALL_EXIST,
@@ -42,6 +42,7 @@ test('implemented：合法出链或现行面入链通过；零承接边或仅围
       { rel: '_backlog/issues/2026-12-04-x.md', text: `[r](../../${IMPL_NOTE})\n` },
       { rel: 'notes/implemented/process/2026-12-04-other.md', text: `[r](../../../${IMPL_NOTE})\n` },
       { rel: 'docs/README.md', text: `[r](../${IMPL_NOTE})\n` },
+      { rel: 'docs/decisions.md', text: `[r](../${IMPL_NOTE})\n` },
       { rel: 'docs/reference/glossary.md', text: `[r](../../${IMPL_NOTE})\n` },
     ],
     exists: ALL_EXIST,
@@ -79,6 +80,7 @@ test('rejected：四态矩阵——0 入链 / 仅自身出链 / 仅非活 docs �
       { rel: 'tests/README.md', text: `[r](../${REJ_NOTE})\n` },
       { rel: 'checks/README.md', text: `[r](../${REJ_NOTE})\n` },
       { rel: 'docs/README.md', text: `[r](../${REJ_NOTE})\n` },
+      { rel: 'docs/decisions.md', text: `[r](../${REJ_NOTE})\n` },
       { rel: 'docs/reference/glossary.md', text: `[r](../../${REJ_NOTE})\n` },
       {
         rel: 'docs/contracts/roles.md',
@@ -101,14 +103,13 @@ test('rejected：四态矩阵——0 入链 / 仅自身出链 / 仅非活 docs �
   });
   assert.match(ghostIn.problems.join('\n'), /无活 docs\/ 入链/);
 
-  // 4) 活 docs/（contracts/guides/architecture/testing/policy/decisions）真实入链 → 绿
+  // 4) 活 docs/（contracts/guides/architecture/testing/policy）真实入链 → 绿
   for (const [docRel, linkTarget] of [
     ['docs/contracts/roles.md', `../../${REJ_NOTE}`],
     ['docs/guides/run-ops.md', `../../${REJ_NOTE}`],
     ['docs/architecture.md', `../${REJ_NOTE}`],
     ['docs/testing.md', `../${REJ_NOTE}`],
     ['docs/policy.md', `../${REJ_NOTE}`],
-    ['docs/decisions.md', `../${REJ_NOTE}`],
   ]) {
     const ok = noteOwnerProblems({
       implemented: [OK_IMPL],

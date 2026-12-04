@@ -59,10 +59,10 @@ Status: implemented
 
 ## Related
 
-> 关联：[D54](../../../docs/decisions.md#d54)；操作手册 = [guides/67](../../../docs/testing.md)；
+> 关联：合同 = [testing.md](../../../docs/testing.md)；
 > 程序卡 = [测试策略制度化](../../../_backlog/_archived/settled_issues/2026-11-13-test-strategy-institutionalization.md)；
 > 失败类账本 = [普查](../../../_backlog/_archived/research/dsh-test-strategy/2026-11-13-failure-class-census.md)；
-> 命名车道 = [D53](../../../docs/decisions.md#d53)
+> 命名车道 = [test-naming-lanes](./2026-11-13-test-naming-lanes.md)
 
 ## Consequences
 
@@ -79,6 +79,4 @@ Status: implemented
 - **代价 = 未证明的余量被显式留在账上**：W2-3 只落了 role 窄矩阵、W2-6/7 的全族假绿 oracle 与变异证明未做、
   W0-6 的 hook/DOM 行为面未覆盖，`test:e2e`/`test:entry` 全量未跑；换来的是这些缺口写在「未证明」里，
   不被 spec 全绿冒充成已证明。
-- **代价 = 制度条文吃掉台账硬顶的余量**：D54 行使 `decisions.md` 到 32,725 bytes（硬顶 32,768），
-  下一个 D 号必须先搬 Note 压缩旧行、不能抬顶；换来的是制度与命名各有编号入口（D54 / D53），
-  且由 `decisions-now` 判红。
+- **原决策台账预算代价（已随台账退役消除）**：最初登记时原台账曾触 32 KB 硬顶；后经 [retire-decisions-ledger](../process/2026-12-04-retire-decisions-ledger.md) 彻底退役决策台账、改由 [testing.md](../../../docs/testing.md) 与 [policy.md](../../../docs/policy.md) 原地直链本 Note，制度词在场改由 [docs-consistency](../../../tests/checks/repo/docs-consistency.test.mjs) 守护。

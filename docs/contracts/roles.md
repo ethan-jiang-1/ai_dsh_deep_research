@@ -1,22 +1,22 @@
 # 角色内容：职责 owner 表、persona 要素与 skills
 
-> **读法**：本页是四研究角色 + Method Editor（[D37](../decisions.md#d37)）+ worker profiles（[D47](../decisions.md#d47)）的职责边界、persona 要素与 skills 合同；角色组合行见 `packages/deep-research-pack/presets/<role>.patch.yml`。
+> **读法**：本页是四研究角色 + Method Editor（[method-library-workbench Note](../../notes/implemented/feature/2026-10-29-method-library-workbench.md)）+ worker profiles（[worker-profiles Note](../../notes/implemented/architecture/2026-11-11-worker-profiles.md)）的职责边界、persona 要素与 skills 合同；角色组合行见 `packages/deep-research-pack/presets/<role>.patch.yml`。
 > 方法论来源（wave 语义、gate 精神）见 [methodology-mapping.md](./methodology-mapping.md)；总架构见 [architecture.md](../architecture.md)。
 
-## 0. 队形总览（D2）
+## 0. 队形总览
 
 四研究角色 = codex harness 生命周期的职能化拆分。用户定案：多角色 + agent team（不用散装
-subagent 派活），角色分工天然对齐研究波的语义。第 5 个 preset = 方法编辑（D37，非研究角色，见 §5）。
+subagent 派活），角色分工天然对齐研究波的语义。第 5 个 preset = 方法编辑（非研究角色，见 §5）。
 
 | 角色 | codex 生命周期映射 | 一句话职责 | 产出（唯一 owner 面） |
 |---|---|---|---|
 | Lead（主编） | instantiation + hitl1 + wave2 + hitl2 + final | 唯一入口与出口：立项对齐、拆解组队、纯综合、claim 表与裁决落盘、审阅交付 | question.md / topics.md / plan.md / findings.md / final.md / review/claims.json / review/verdicts-r<N>.json |
 | Scout（侦察） | wave0（广度地基） | 画出"答案可能在哪儿"：query 多样化、来源发现与分级、排除显式化 | leads.md |
 | Analyst（分析） | wave1（深度挖掘） | 把方向变成可核查证据：question-list 驱动、交叉验证、反例搜索 | evidence/*.md |
-| Critic（核查） | wave1 深度审查 + claim 级复核（one-shot child）+ readiness + hitl2 前置 | 对"看起来完成了"过敏：无来源结论狩猎、质量审计、claim 逐条裁决、readiness 判定 | review.md（报告级）/ claim 裁决 JSON（one-shot，父级落盘） |
+| Critic（核查） | wave1 深度审查 + claim 级复核（one-shot child，[claim-verdict Note](../../notes/implemented/feature/2026-11-10-claim-verdict-quality-loop.md)）+ readiness + hitl2 前置 | 对"看起来完成了"过敏：无来源结论狩猎、质量审计、claim 逐条裁决、readiness 判定 | review.md（报告级）/ claim 裁决 JSON（one-shot，父级落盘） |
 | Method Editor（方法编辑） | 方法库页共创（不属研究生命周期） | 把研究方法聊成四字段库条目；不做研究、不检索、不组队 | method-library.md（与用户确认后由页面保存） |
 
-角色清单的**事实源 = 盘上 `presets/` 目录**（D2）：上表是职责描述；增删/改名角色按
+角色清单的**事实源 = 盘上 `presets/` 目录**：上表是职责描述；增删/改名角色按
 [adding-a-research-role](../../.agents/skills/adding-a-research-role/SKILL.md) 技能同步代码与 live 文档。
 文档层不做名单机械对账（`role-list-sync` 守的是代码里的字面量），靠该技能的同变更清单。
 
@@ -31,9 +31,9 @@ preset 只在**根会话**（直接以该角色开新会话）时生效；**dept
 精确的。**角色边界因此是派发合同 + 人工验收，不是 preset 机器边界**：根 scout/analyst/critic 也会看到 Team Lead 身份与 Team 工具（vendor profile 级启用），persona 明写「可见但不是通道、并行用 subagent、不要调用组队工具」；critic teammate 看得到
 `ask_user_question` / `subagent`，但不该用——HITL 只由 Lead 发起，subagent 只在任务明确要求时用。
 
-## 0.1 worker profiles（D47，非研究角色）
+## 0.1 worker profiles（非研究角色，[worker-profiles Note](../../notes/implemented/architecture/2026-11-11-worker-profiles.md)）
 
-研究角色仍是 **4 个**（D2）；`workers/` 下另有两个**非研究角色**的薄 profile：
+研究角色仍是 **4 个**；`workers/` 下另有两个**非研究角色**的薄 profile：
 
 | preset | 工具面 | 用途 |
 |---|---|---|
@@ -64,8 +64,8 @@ skill = 盘上目录本身**（单一事实源：`ls packages/deep-research-pack
 （L3 载体，合同随代码同 diff）；每条方法论纪律写在承载它的 SKILL.md 正文里；
 跨角色硬契约（证据 frontmatter 等）住[研究手册](../../packages/deep-research-pack/content/manual.md)。
 
-**脚本层（D45）**：analyst 的 `wave-execution` skill 承载同质 wave 执行器——Lead 用
-`subagent(agent_preset=research-wave)` 派它（D47），child 继承薄 worker 组合（无 Team/goal/ask-user/present/subagent，不会递归 workflow）；只做 deep-dive 的 lens×topic 取证，child 写 evidence、executor 对账写 `waves/<wave>.json`。它不是研究角色，也不计入 `presets/` 角色清单；`spawn_teammate` 不能替代（队友 composeFrom Lead，没有 `research-wave` 的 workflow 组合）。主通道编排仍禁走 workflow，详见 [workflow-adoption 否决](../../notes/rejected/architecture/2026-09-30-workflow-adoption.md)。
+**脚本层（[wave-execution Note](../../notes/implemented/architecture/2026-11-10-wave-execution-lens-fanout.md)）**：analyst 的 `wave-execution` skill 承载同质 wave 执行器——Lead 用
+`subagent(agent_preset=research-wave)` 派它，child 继承薄 worker 组合（无 Team/goal/ask-user/present/subagent，不会递归 workflow）；只做 deep-dive 的 lens×topic 取证，child 写 evidence、executor 对账写 `waves/<wave>.json`。它不是研究角色，也不计入 `presets/` 角色清单；`spawn_teammate` 不能替代（队友 composeFrom Lead，没有 `research-wave` 的 workflow 组合）。主通道编排仍禁走 workflow，详见 [workflow-adoption 否决](../../notes/rejected/architecture/2026-09-30-workflow-adoption.md)。
 
 ## 3. 信噪比策略落点（L3 判据 4：显式机制，不靠模型自觉）
 
@@ -88,7 +88,7 @@ Deep Research 的本质困难 = 搜索结果信噪比极差 + 答案位置未知
 
 证据 = [m2-run-mechanics §实施记录](../../notes/archived/architecture/2026-09-24-m2-run-mechanics.md)。
 
-## 5. 方法编辑（非研究角色，D37）
+## 5. 方法编辑（非研究角色，[method-library-workbench Note](../../notes/implemented/feature/2026-10-29-method-library-workbench.md)）
 
 方法库页「新建/编辑」态右栏的共创者：把用户的研究方法聊成 `method-library.md` 的一条四字段条目。
 不属于 codex 研究生命周期，不参与 run、不组队、不写报告。
@@ -97,5 +97,5 @@ Deep Research 的本质困难 = 搜索结果信噪比极差 + 答案位置未知
   + 窄 host 工具 `method_library_upsert` / `method_library_set_default` / `method_library_remove`；
   **无 web / fs / subagent / session-query**——不做研究，也不在右侧展示研究工具卡。
 - **形态**：一次一问 + 2–4 个具体选项；每轮字段有变化给完整 `method-draft` 围栏（页面回填表单）。
-- **保存**：页面按钮触发，经上述 host 工具写库；Host 只接受 owning Session 的 claim，写后回读；面板永不直写（D25 2026-10-29 修订）。
-- **机械面**：preset 行、skills、bundle、哨兵 5、l4-lite PROMPTS、roster/README、D37。
+- **保存**：页面按钮触发，经上述 host 工具写库；Host 只接受 owning Session 的 claim，写后回读；面板永不直写。
+- **机械面**：preset 行、skills、bundle、哨兵 5、l4-lite PROMPTS、roster/README。

@@ -259,7 +259,7 @@ bundle 零改动）；§Decisions 记账行只在送达对账成立后落（BUG-
   进 HITL2**（审计判据正本 = 研究手册「机械强度诚实记账」节）；CRITICAL>0 = 证据链有
   伪造/断链，先让 lead 修证据再回来；review 的 readiness 若为**附条件 PASS**，node-gate
   门A 会带 ⚠ 注记显性化——拍板时先核条件（裁决归你，机械门不替你拦）；
-- **拍板前另跑静默区审计**（BUG-491 起；D65 分两类）：`node checks/run-gates/silent-zone-audit.mjs
+- **拍板前另跑静默区审计**（BUG-491 起，分两类，[silent-zone-narration-split Note](../../notes/implemented/bug-fix/2026-12-01-silent-zone-narration-split.md)）：`node checks/run-gates/silent-zone-audit.mjs
   research-workspace/drt_<slug>`——判据内 lead 会话在 HITL1/计划卡 → HITL2 间的可见文本 ≠0 即
   exit 1（契约日 2026-12-01 前的会话 PRE-CONTRACT 只报告）。`RED` = interactive（提问/要许可），
   `MAJOR` = 纯 narration（状态叙述）——**两者都必须为零才能交付**，区别只在严重级与卡的处置
