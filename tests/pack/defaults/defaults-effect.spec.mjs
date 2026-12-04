@@ -115,8 +115,7 @@ test('命令注册：/research-defaults；handler 从 agent cwd 写文件；effe
   assert.equal(commandsRegistered.length, 1)
   const command = commandsRegistered[0]
   assert.equal(command.name, 'research-defaults')
-  assert.match(command.description, /项目研究默认/)
-  assert.match(command.description, /Project research defaults/)
+  assert.equal(command.description, 'Project research defaults', 'BUG-553：Host 描述须为纯英文真值，客户侧按 locale 本地化')
   const result = await command.handler({
     rawInput: 'set {"patch":{"effort":"deep"}}',
     agent: { session: { header: { cwd } } },

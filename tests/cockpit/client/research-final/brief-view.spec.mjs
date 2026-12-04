@@ -195,4 +195,113 @@ test('ResearchFinalTab 负例守卫：brief JSON 损坏时不渲染 Brief 标签
   assert.equal(enLabels.lang, 'en')
   assert.notEqual(zhLabels.sectionThesis, enLabels.sectionThesis)
   assert.notEqual(zhLabels.modeSlides, enLabels.modeSlides)
+  assert.equal(zhLabels.entityCol, zh.finalBriefEntityCol)
+  assert.equal(zhLabels.metricCol, zh.finalBriefMetricCol)
+  assert.equal(zhLabels.trapCol, zh.finalBriefTrapCol)
+  assert.equal(zhLabels.tierBreakdownLabel, zh.finalBriefTierBreakdownLabel)
+})
+
+// 负例留证 2026-12-04：BUG-535——BriefView matrix 省略 columns 或行 cell 不足时不补齐；红配方：移除 alignComparisonTable → BUG-535 用例红。
+// 负例留证 2026-12-04：BUG-543——Studio 模式无左侧 TOC 时仍渲染占位空 div；红配方：恢复 `showingBrief ? <div /> : ...` → BUG-543 用例红。
+// 负例留证 2026-12-04：BUG-546——brief 状态不入 bars、仅监控主文且 tab 重入不重载、坏 brief 不切出；红配方：去掉 briefNoticeKeyOf 或 fetchWatchVersion/visible 重载 → BUG-546 用例红。
+test('BUG-535 & BUG-543 & BUG-546 ResearchFinalTab + BriefView：矩阵对齐+Tier本地化、Studio无TOC无220px空栏、坏brief告警并切出过时brief以及切回自动检查', async () => {
+  const { BriefView } = await import('../../../../packages/deep-research-pack/src/client/research-final/BriefView.tsx')
+
+  // BUG-535 & BUG-538：BriefView matrix 省略 columns / ragged cells 对齐与 Tier 本地化
+  const briefRender = render(createElement(BriefView, {
+    brief: {
+      ...SAMPLE_BRIEF,
+      comparisons: [{
+        title: '缺 columns 与参差矩阵',
+        kind: 'matrix',
+        rows: [
+          { name: 'Firm A', metricValue: '10%' },
+          { name: 'Firm B', metricValue: '20%', cells: ['20%', 'Extra'] },
+        ],
+      }],
+    },
+    onOpenEvidence: () => {},
+    t: tZh,
+  }))
+  const headerCells = briefRender.container.querySelectorAll('table thead th')
+  assert.equal(headerCells.length, 4, 'BUG-535：缺省 columns + 最大 2 格行应生成 4 列表头（主体+2指标+注记）')
+  const firstBodyCells = briefRender.container.querySelectorAll('table tbody tr:first-child td')
+  assert.equal(firstBodyCells.length, 4, 'BUG-535：短行 cells 必须补齐至与表头等宽')
+  assert.ok(!briefRender.container.textContent?.includes('Tier'), 'BUG-538：中文 BriefView 不得硬编码英文 Tier')
+  assert.ok(briefRender.container.textContent?.includes(zh.finalBriefTierLabel), 'BUG-538：应显示本地化分级标签')
+  cleanup()
+
+  // BUG-543：Studio 模式渲染 BriefView（无左侧 TOC）时，studioShell 不渲染多余占栏空 div 且挂 studioShellNoToc 类
+  const studioRun = makeMaliciousRunSource({ tree: makeBundle(JSON.stringify(SAMPLE_BRIEF)) })
+  const studio = render(createElement(ResearchFinalTab, {
+    sessionId: 's1',
+    t: tZh,
+    useTabInfo: () => ({
+      sidebar: { fullscreen: true },
+      tab: {
+        navigation: { address: 'dsh-resource://file/session/s1/drt_brief/final.md' },
+        visible: true,
+        actions: { openTab: () => {}, openResource: () => {}, bindCommands: () => () => {} },
+      },
+    }),
+    runSource: () => studioRun.source,
+  }))
+  await flushUi(act)
+  await flushUi(act)
+  const studioShell = studio.container.querySelector('[data-testid="final-studio-shell"]')
+  assert.ok(studioShell, 'Fullscreen 下应渲染 studioShell')
+  assert.equal(studioShell.children.length, 2, 'BUG-543：无左栏目录时不得渲染占位空 <div> 造成左侧 220px 空白')
+  assert.match(studioShell.className, /studioShellNoToc/, 'BUG-543：无目录时须挂载 studioShellNoToc 去掉左侧 220px 轨道')
+  cleanup()
+
+  // BUG-546：1) 初次有合法 brief 进入 brief 视图 -> tab 隐藏 -> brief 被改成损坏 JSON -> tab 重新 visible -> 自动重载并告警+从 brief 视图退回可用视图
+  const makeReTree = (briefStr) => ({
+    drt_brief: {
+      'final.md': '# 审计草案\n',
+      final: {
+        'v1.md': '# 审计终稿\n正文。\n',
+        'readable-v1.md': '# 读者版\n精简内容。\n',
+        'brief-v1.json': briefStr,
+      },
+    },
+  })
+  let tabVisible = true
+  const reRun = makeMaliciousRunSource({
+    tree: makeReTree(JSON.stringify(SAMPLE_BRIEF)),
+    versions: { 'drt_brief/final/readable-v1.md': 'r1', 'drt_brief/final/brief-v1.json': 'b1', 'drt_brief/final/v1.md': 'a1' },
+  })
+  const makeProps = () => ({
+    sessionId: 's1',
+    t: tZh,
+    useTabInfo: () => ({
+      tab: {
+        navigation: { address: 'dsh-resource://file/session/s1/drt_brief/final.md' },
+        visible: tabVisible,
+        actions: { openTab: () => {}, openResource: () => {}, bindCommands: () => () => {} },
+      },
+    }),
+    runSource: () => reRun.source,
+  })
+  const view = render(createElement(ResearchFinalTab, makeProps()))
+  await flushUi(act)
+  await flushUi(act)
+  assert.ok(view.container.querySelector('[data-testid="final-brief-view"]'), '初始应显示简报视图')
+
+  // 隐藏页签并在后台将 brief-v1.json 变为无效 JSON 且递增 brief 版本号（readable-v1.md 版本不变）
+  tabVisible = false
+  view.rerender(createElement(ResearchFinalTab, makeProps()))
+  await flushUi(act)
+  reRun.update({
+    tree: makeReTree('{broken json'),
+    versions: { 'drt_brief/final/readable-v1.md': 'r1', 'drt_brief/final/brief-v1.json': 'b2', 'drt_brief/final/v1.md': 'a1' },
+  })
+  tabVisible = true
+  view.rerender(createElement(ResearchFinalTab, makeProps()))
+  await flushUi(act)
+  await flushUi(act)
+
+  assert.equal(view.container.querySelector('[data-testid="final-brief-view"]'), null, 'BUG-546：brief 失效后不得停留在过期/空简报视图')
+  const alertBar = view.container.querySelector('[role="alert"]')
+  assert.ok(alertBar && alertBar.textContent?.includes(zh.finalBriefInvalidFallback.replace('{name}', 'final/brief-v1.json')), 'BUG-546：损坏 brief 必须显示显式 role="alert" 提示')
+  assert.ok(view.container.textContent?.includes('精简内容'), 'BUG-546：必须自动切出 brief 视图并呈现读者版')
 })

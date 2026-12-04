@@ -148,10 +148,8 @@ async function openGuide(page, guide) {
       const b = page.locator('[data-sidebar-right-expand]').first()
       if (await b.count().catch(() => 0) > 0) await b.click({ force: true }).catch(() => {})
     }
-    const tab = page.locator(`[data-sidebar-right-guide-entry="${guide}"]`).first()
-    if (await tab.count().catch(() => 0) > 0) await tab.click({ force: true }).catch(() => {})
-    await page.waitForTimeout(1_200)
-    if (await page.locator('[data-sidebar-right-tab]').count().catch(() => 0) > 0) {
+    const targetMounted = guide === 'research-status' && await page.locator('[data-research-face]').count().catch(() => 0) > 0
+    if (targetMounted) {
       await page.waitForTimeout(1_500)
       await page.evaluate(() => {
         for (const el of document.querySelectorAll('[data-sidebar-right-tab]')) {
@@ -161,16 +159,23 @@ async function openGuide(page, guide) {
       })
       break
     }
+    const tab = page.locator(`[data-sidebar-right-guide-entry="${guide}"]`).first()
+    if (await tab.count().catch(() => 0) > 0) {
+      await tab.click({ force: true }).catch(() => {})
+    } else {
+      const addTab = page.locator('[data-dockkit-add-tab]').first()
+      if (await addTab.count().catch(() => 0) > 0) await addTab.click({ force: true }).catch(() => {})
+    }
+    await page.waitForTimeout(1_200)
   }
   await page.waitForTimeout(1_000)
   return page.evaluate(() => {
     const face = document.querySelector('[data-research-face]')
-    const bodies = [...document.querySelectorAll('[data-sidebar-right-tab]')]
-      .map((el) => (el.textContent ?? '').replace(/\s+/g, ' ').trim())
-      .filter(Boolean)
+    const pane = face?.closest('[data-sidebar-right-tab]') ?? face
+    const text = (pane?.textContent ?? '').replace(/\s+/g, ' ').trim()
     return {
       face: face?.getAttribute('data-research-face') ?? null,
-      paneText: bodies.join(' ').slice(0, 6_000),
+      paneText: text.slice(0, 6_000),
     }
   })
 }

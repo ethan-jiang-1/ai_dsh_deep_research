@@ -46,6 +46,7 @@
 | `src/client/research-config/config-model.ts` | config-model.ts — 研究配置页签的常量与详情态（从 ResearchConfigTab.tsx 拆出，2026-11-03 审计 P4）。 |
 | `src/client/research-config/section-labels.ts` | section-labels.ts — 四字段标签的 UI 取词（file-format 标签住 library-fold / config-tables； |
 | `src/client/research-config/useConfigFeed.ts` | useConfigFeed — 「研究配置」页签的取数与折算（2026-11-03 审计 G-13：492 行页签体拆分）。 |
+| `src/client/research-final/brief-status.ts` | brief-status.ts —— 终稿简报失败态分类、TOC 显示判定与主稿+简报联合版本探测辅助。 |
 | `src/client/research-final/BriefView.tsx` | BriefView.tsx —— 结构化视觉简报与 16:9 演示 / 独立 HTML 导出视图。 |
 | `src/client/research-final/CitationHoverLayer.tsx` | CitationHoverLayer.tsx —— 终稿正文行内 [来源: evidence/*.md] 150ms 悬停溯源浮卡。 |
 | `src/client/research-final/ClaimsAuditView.tsx` | — |

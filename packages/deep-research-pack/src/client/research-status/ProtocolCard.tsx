@@ -2,9 +2,9 @@ import type { ReactNode } from 'react'
 import { Button, Tag } from '@deepseek-ai/dsh-client-ui-primitives'
 import type { TranslateNS } from '@deepseek-ai/dsh-client-ui-slots'
 import type { ProtocolFace } from '../../lib/run/protocol-fold.ts'
-import type { Authority, EffortBand, Recency, SourceFamily } from '../../lib/workspace/research-defaults.ts'
+import type { Authority, EffortBand, OutputShape, Recency, SourceFamily } from '../../lib/workspace/research-defaults.ts'
 import { displayNameOf } from '../builtin-display.ts'
-import { AUTHORITY_LABEL, DEPTH_LABEL, FAMILY_LABEL, RECENCY_LABEL } from '../defaults/labels.ts'
+import { AUTHORITY_LABEL, DEPTH_LABEL, FAMILY_LABEL, RECENCY_LABEL, SHAPE_LABEL } from '../defaults/labels.ts'
 import css from './status.module.css'
 
 function protocolStatusText(status: string, t: TranslateNS<'deepResearchPack'>): string {
@@ -40,6 +40,38 @@ function protocolScopeText(
     parts.push(k !== undefined ? t(k) : scope.recency)
   }
   return parts.join(' · ') || t('statusProtocolAuto')
+}
+
+function protocolEffortSummary(
+  effort: NonNullable<NonNullable<ProtocolFace['contract']>['effort']>,
+  t: TranslateNS<'deepResearchPack'>,
+): string | null {
+  const bandText = effort.band !== null ? protocolEffortText(effort.band, t) : null
+  const nodesText = effort.nodesMax !== null ? t('statusProtocolNodesMax', { count: String(effort.nodesMax) }) : null
+  if (bandText !== null && nodesText !== null) return `${bandText} (${nodesText})`
+  return bandText ?? nodesText
+}
+
+function protocolOutputSummary(
+  output: NonNullable<NonNullable<ProtocolFace['contract']>['output']>,
+  t: TranslateNS<'deepResearchPack'>,
+): string | null {
+  const shapeMap = SHAPE_LABEL as Readonly<Record<string, typeof SHAPE_LABEL[OutputShape]>>
+  const parts: string[] = []
+  if (output.shape !== null) {
+    const key = shapeMap[output.shape]
+    parts.push(key !== undefined ? t(key) : output.shape)
+  }
+  if (output.audience !== null) parts.push(output.audience)
+  const unit = output.lengthUnit ?? ''
+  if (output.lengthMin !== null && output.lengthMax !== null) {
+    parts.push(t('statusProtocolLengthRange', { min: String(output.lengthMin), max: String(output.lengthMax), unit }).trim())
+  } else if (output.lengthMin !== null) {
+    parts.push(t('statusProtocolLengthMin', { min: String(output.lengthMin), unit }).trim())
+  } else if (output.lengthMax !== null) {
+    parts.push(t('statusProtocolLengthMax', { max: String(output.lengthMax), unit }).trim())
+  }
+  return parts.length > 0 ? parts.join(' · ') : null
 }
 
 function protocolCriticText(critic: string, t: TranslateNS<'deepResearchPack'>): string {
@@ -106,6 +138,8 @@ export function ProtocolCard(props: {
     : (c.method.libraryName !== null && c.method.libraryName !== ''
       ? c.method.libraryName
       : displayNameOf(c.method.id, t))
+  const effortText = c.effort !== null ? protocolEffortSummary(c.effort, t) : null
+  const outputText = c.output !== null ? protocolOutputSummary(c.output, t) : null
   const gateParts = c.gates === null
     ? []
     : [
@@ -124,10 +158,9 @@ export function ProtocolCard(props: {
         {methodLabel !== null && (
           <div><span className={css.protocolKey}>{t('statusProtocolMethod')}</span> {methodLabel}</div>
         )}
-        {c.effort?.band !== null && c.effort?.band !== undefined && (
+        {effortText !== null && (
           <div>
-            <span className={css.protocolKey}>{t('statusProtocolEffort')}</span> {protocolEffortText(c.effort.band, t)}
-            {c.effort.nodesMax !== null ? ` (${t('statusProtocolNodesMax', { count: String(c.effort.nodesMax) })})` : ''}
+            <span className={css.protocolKey}>{t('statusProtocolEffort')}</span> {effortText}
           </div>
         )}
         {c.sourceScope !== null && (
@@ -135,9 +168,19 @@ export function ProtocolCard(props: {
             <span className={css.protocolKey}>{t('statusProtocolScope')}</span> {protocolScopeText(c.sourceScope, t)}
           </div>
         )}
+        {outputText !== null && (
+          <div data-testid="protocol-output">
+            <span className={css.protocolKey}>{t('statusProtocolOutput')}</span> {outputText}
+          </div>
+        )}
         {gateParts.length > 0 && (
           <div>
             <span className={css.protocolKey}>{t('statusProtocolGates')}</span> {gateParts.join(' · ')}
+          </div>
+        )}
+        {c.deviations.length > 0 && (
+          <div data-testid="protocol-deviations">
+            <span className={css.protocolKey}>{t('statusProtocolDeviations')}</span> {c.deviations.join(' · ')}
           </div>
         )}
       </div>

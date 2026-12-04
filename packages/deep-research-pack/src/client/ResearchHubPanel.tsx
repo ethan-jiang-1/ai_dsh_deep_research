@@ -74,6 +74,13 @@ export function ResearchHubPanel(props: ResearchHubPanelProps): ReactNode {
   const storedId = readStoredSessionId?.() ?? null
   const activeSessionId: SessionId | null = (() => {
     const subagentKind = RESEARCH_TOOL_KEYS[3]
+    for (const id of sessions.ids) {
+      if (archivedSet.has(id)) continue
+      const row = sessions.byId[id] as {
+        readonly id: SessionId; readonly origin?: string; readonly retainedBy?: { readonly mainView?: number }
+      } | undefined
+      if (row !== undefined && row.origin !== subagentKind && (row.retainedBy?.mainView ?? 0) > 0) return row.id
+    }
     if (storedId !== null && !archivedSet.has(storedId)) {
       const row = sessions.byId[storedId as SessionId]
       if (row !== undefined && row.origin !== subagentKind) return row.id

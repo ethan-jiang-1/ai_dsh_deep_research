@@ -95,15 +95,17 @@ export function buildMemberSessionTarget<S extends string>(
 }
 
 /**
- * 构造 `uiWorkspace.startSession` 的草稿初始化参数（BUG-451 / BUG-479）：
- * 使用 vendor `DraftInitializationOptions.prompt` 与 `whenDraftExists: 'append'`，不静默丢弃透镜 prompt。
+ * 构造 `uiWorkspace.startSession` 的草稿初始化参数（BUG-451 / BUG-479 / BUG-545）：
+ * 始终显式锁定 `agentPreset: 'lead'`，避免无 prompt 时 `ui-workspace` 复用 scout/analyst/critic 空白会话；
+ * 有 prompt 时附带 `whenDraftExists: 'append'`，不静默丢弃透镜 prompt。
  */
 export function buildStartResearchOptions(prompt?: string): {
-  readonly prompt: string
-  readonly whenDraftExists: 'append'
-} | undefined {
-  if (prompt === undefined || prompt.trim() === '') return undefined
-  return { prompt, whenDraftExists: 'append' }
+  readonly agentPreset: 'lead'
+  readonly prompt?: string
+  readonly whenDraftExists?: 'append'
+} {
+  if (prompt === undefined || prompt.trim() === '') return { agentPreset: 'lead' }
+  return { agentPreset: 'lead', prompt, whenDraftExists: 'append' }
 }
 
 export interface SidebarRightResourceHost {

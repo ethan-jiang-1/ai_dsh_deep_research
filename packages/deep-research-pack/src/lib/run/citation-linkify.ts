@@ -12,19 +12,28 @@ import { scanMarkdownFences } from '../shared/markdown-mask.ts'
 
 const CITATION_RE = /\[(?:来源|Source)\s*[:：]\s*(evidence\/[^\]\s)]+\.md)\](?!\()|\[(evidence\/[^\]\s)]+\.md)\](?!\()/g
 
+function isEscapedAt(str: string, pos: number): boolean {
+  let slashes = 0
+  for (let idx = pos - 1; idx >= 0 && str[idx] === '\\'; idx -= 1) {
+    slashes += 1
+  }
+  return slashes % 2 === 1
+}
+
 function replaceCitationsAvoidingLinks(plain: string): string {
-  // 跳过已有 [label](...) 链接区间，避免在其 [...] 标签内部二次改写造成嵌套破坏。
+  // 跳过已有 [label](...) 链接区间并尊重反斜杠转义（\[ 不作链接/引用起点），避免切碎转义前缀。
   let out = ''
+  let plainStart = 0
   let i = 0
-  let bracketStart = -1
   const flushPlain = (chunk: string): string =>
-    chunk.replace(CITATION_RE, (full, p1?: string, p2?: string) => {
+    chunk.replace(CITATION_RE, (full, p1?: string, p2?: string, offset?: number) => {
+      if (typeof offset === 'number' && isEscapedAt(chunk, offset)) return full
       const target = p1 ?? p2
       if (target === undefined || target.includes('..')) return full
       return `${full}(${target})`
     })
   while (i < plain.length) {
-    if (plain[i] === '[' && bracketStart === -1) {
+    if (plain[i] === '[' && !isEscapedAt(plain, i)) {
       let depth = 1
       let j = i + 1
       while (j < plain.length && depth > 0) {
@@ -34,21 +43,16 @@ function replaceCitationsAvoidingLinks(plain: string): string {
         j += 1
       }
       if (depth === 0 && plain[j] === '(') {
+        out += flushPlain(plain.slice(plainStart, i))
         out += plain.slice(i, j)
+        plainStart = j
         i = j
         continue
       }
-      bracketStart = i
     }
-    const nextIdx = plain.indexOf('[', i + 1)
-    if (nextIdx === -1) {
-      out += flushPlain(plain.slice(i))
-      break
-    }
-    out += flushPlain(plain.slice(i, nextIdx))
-    i = nextIdx
-    bracketStart = -1
+    i += 1
   }
+  if (plainStart < plain.length) out += flushPlain(plain.slice(plainStart))
   return out
 }
 

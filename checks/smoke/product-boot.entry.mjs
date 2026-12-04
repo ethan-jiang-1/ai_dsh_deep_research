@@ -169,10 +169,10 @@ try {
     const heroOptionsVisible = await page.locator('[data-testid="deep-research-hero-options"]').isVisible().catch(() => false)
     const templateCount = await page.locator('[data-testid^="deep-research-start-template-"]').count().catch(() => 0)
     const redundantWsPrompt = await page.locator('[data-testid="deep-research-workspace-prompt"]').count().catch(() => 0)
-    heroCheck = await assertBlankHeroBrand(page, { title: 'Orca 深度研究', badge: '多智能体' })
+    heroCheck = await assertBlankHeroBrand(page, { title: 'Orca 深度研究', badge: '研究助手' })
     body = (await page.locator('body').innerText()).replace(/\n+/g, ' | ')
     check('首屏 Hero 右侧选配胶囊在场（conversation.hero.options）', heroOptionsVisible)
-    check('首屏意图起步卡展示起题灵感卡且已绑定工作区无冗余路径框', templateCount >= 6 && redundantWsPrompt === 0, `templates=${templateCount} redundantWs=${redundantWsPrompt}`)
+    check('首屏意图起步卡展示起题灵感卡且已绑定工作区无冗余路径框', templateCount >= 4 && redundantWsPrompt === 0, `templates=${templateCount} redundantWs=${redundantWsPrompt}`)
   } finally {
     await browser.close()
   }
@@ -180,7 +180,7 @@ try {
   check('首屏有 Orca 品牌（且隐藏原生探索未至之境/预览版）', heroCheck.ok, heroCheck.detail)
   check('首屏有 Lead preset（Deep Research Lead）', body.includes('Deep Research Lead'))
   check('首屏有工作区标题', body.includes('Deep Research — ws'))
-  check('首屏有起步卡（意图副标题在场且无重复外框大标题）', body.includes('多角色协同检索') && !body.includes('一支多角色研究团队'))
+  check('首屏有起步卡（意图副标题在场且无重复外框大标题）', body.includes('告诉我你想弄清的问题') && !body.includes('一支多角色研究团队'))
 
   const storagePath = join(sandbox.home, 'storages', 'workspace.json')
   check('workspace.json 在场', existsSync(storagePath))

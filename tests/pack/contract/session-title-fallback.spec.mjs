@@ -110,3 +110,34 @@ test('BUG-514 shouldRenameColdUntitled：只认 top-level 非 blank 且无 title
     },
   })
 })
+
+// 负例留证 2026-12-04：BUG-554——deriveFallbackSessionTitle 未剥离 <system_notice> 与 Markdown `# ` 且未把「新研究/未命名研究」纳入占位集合；红配方：移除 INLINE_SYSTEM_TAG_RE/MARKDOWN_HEADING_RE 或缩回 UNUSABLE_SESSION_TITLES → BUG-554 用例红。
+test('BUG-554 deriveFallbackSessionTitle & shouldRenameColdUntitled：剥离 system_notice / Markdown # 并识别通用占位标题', () => {
+  const header = { id: 's-554', createdAt: 1796263000000, cwd: '/tmp/ws', agentPreset: 'lead' }
+
+  assert.equal(
+    deriveFallbackSessionTitle(header, [
+      { type: 'user/message', seq: 1, data: { content: [{ type: 'text', text: '<system_notice>已切换至深度研究角色</system_notice>' }] } },
+      { type: 'user/message', seq: 2, data: { content: [{ type: 'text', text: '# 2026 GPU 推理成本对比' }] } },
+    ]),
+    '2026 GPU 推理成本对比',
+  )
+
+  assert.equal(
+    deriveFallbackSessionTitle(header, [
+      { type: 'user/message', seq: 1, data: { content: [{ type: 'text', text: '<system_notice>mode=lead</system_notice> ## 欧洲电网储能瓶颈调研' }] } },
+    ]),
+    '欧洲电网储能瓶颈调研',
+  )
+
+  for (const placeholder of ['新研究', 'New Research', '未命名研究', 'Untitled research']) {
+    assert.equal(
+      shouldRenameColdUntitled(header, {
+        asOfSeq: 2,
+        values: { title: placeholder, sessionListMetadata: { blank: false, lastPromptAt: 100 } },
+      }),
+      true,
+      `BUG-554：冷态占位标题 "${placeholder}" 必须允许重新派生持久化标题`,
+    )
+  }
+})

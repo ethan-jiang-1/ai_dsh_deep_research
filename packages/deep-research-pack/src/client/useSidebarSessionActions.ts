@@ -54,7 +54,11 @@ export function useSidebarSessionActions({
   const lastArchiveRequestRef = useRef(archiveRequestCount)
   const toastSeqRef = useRef(0)
 
-  const [renameTarget, setRenameTarget] = useState<{ readonly id: SessionId; readonly title: string } | null>(null)
+  const [renameTarget, setRenameTarget] = useState<{
+    readonly id: SessionId
+    readonly title: string
+    readonly persistedTitle?: string | undefined
+  } | null>(null)
   const [renameDraft, setRenameDraft] = useState('')
   const [renameError, setRenameError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
@@ -168,14 +172,15 @@ export function useSidebarSessionActions({
 
   const startRename = (item: BrowserSessionRow): void => {
     setRenameError(null)
-    setRenameTarget({ id: item.id, title: item.title })
+    const persistedTitle = 'persistedTitle' in item ? item.persistedTitle : item.title
+    setRenameTarget({ id: item.id, title: item.title, persistedTitle })
     setRenameDraft(item.title)
   }
 
   const confirmRename = (): void => {
     if (renameTarget === null || busy) return
     const trimmed = renameDraft.trim()
-    if (trimmed === '' || trimmed === renameTarget.title) {
+    if (trimmed === '' || trimmed === renameTarget.persistedTitle) {
       setRenameTarget(null)
       setRenameError(null)
       return

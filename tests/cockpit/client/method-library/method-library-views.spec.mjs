@@ -200,3 +200,55 @@ test('BUG-481 MethodSummaryView：访谈态提供取消按钮与 Escape 退出�
     rtl.cleanup()
   }
 })
+
+// 负例留证 2026-12-04：BUG-556——MethodLibraryView 我的库以 entry.name 作 key 与 selected 比较键导致同名冲突、双高亮与无法点选第二条；红配方：改回 key={entry.name} 或 selected={selectedName === entry.name} → BUG-556 用例红。
+test('BUG-556 MethodLibraryView：我的库存在重复条目名时不报 key 冲突，仅单一高亮且点击第二条切到第二条详情', async () => {
+  const { MethodLibraryView } = await import('../../../../packages/deep-research-pack/src/client/MethodLibraryView.tsx')
+  const { flushUi, loadRtl } = await import('../../client-dom-helpers.mjs')
+  const rtl = await loadRtl()
+  const dupLib = [
+    '## 重复法（2026-11-23，用户）',
+    '- 找来源: 第一条来源口径',
+    '- 怎么核实: v1',
+    '- 报告怎么写: r1',
+    '- 不承诺: l1',
+    '',
+    '## 重复法（2026-11-23，用户）',
+    '- 找来源: 第二条来源口径',
+    '- 怎么核实: v2',
+    '- 报告怎么写: r2',
+    '- 不承诺: l2',
+  ].join('\n')
+
+  const errors = []
+  const origError = console.error
+  console.error = (...args) => { errors.push(args.map(String).join(' ')) }
+  try {
+    const view = rtl.render(createElement(MethodLibraryView, {
+      sessionId: 's1',
+      t: tZh,
+      readLibrary: async () => ({ kind: 'ok', text: dupLib, path: 'method-library.md' }),
+      ensureCoach: async () => ({ id: 'c1', reference: { release() {} } }),
+      sendCoach: async () => ({ ok: true }),
+      watchCoach: async () => {},
+      listDir: async () => [],
+      readPreview: async () => ({ kind: 'absent', path: '' }),
+    }))
+    await flushUi(rtl.act)
+    await flushUi(rtl.act)
+
+    assert.equal(errors.some((m) => /same key|unique "key"/i.test(m)), false, `BUG-556：重复方法名不得触发 React key 警告: ${errors.join(' | ')}`)
+    const rows = [...view.container.querySelectorAll('#method-library-library-pane button')].filter((b) => b.textContent?.includes('重复法'))
+    assert.equal(rows.length, 2, '左栏应渲染两条重复方法行')
+    assert.equal(rows.filter((b) => b.getAttribute('aria-current') === 'true').length, 1, 'BUG-556：不能同时高亮两行')
+
+    rtl.fireEvent.click(rows[1])
+    await flushUi(rtl.act)
+    assert.equal(rows[0].getAttribute('aria-current'), null, 'BUG-556：点选第二条后第一条不应高亮')
+    assert.equal(rows[1].getAttribute('aria-current'), 'true', 'BUG-556：第二条必须成为唯一选中行')
+    assert.ok(view.container.querySelector('#method-library-workbench-pane')?.textContent?.includes('第二条来源口径'), 'BUG-556：右侧工作台必须显示第二条详情而非第一条')
+  } finally {
+    console.error = origError
+    rtl.cleanup()
+  }
+})

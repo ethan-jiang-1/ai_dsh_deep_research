@@ -6,7 +6,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import { BUILTIN_PREFERENCES } from '../../lib/shared/config-tables.ts'
 import { foldLibrary } from '../../lib/method-library/library-fold.ts'
-import { filterLibraryEntries, pickSelectedEntry } from './model.ts'
+import { filterLibraryEntries, mineEntryKeys, pickSelectedEntry } from './model.ts'
 import type { MethodLibraryReadResult } from '../../lib/method-library/method-library-read.ts'
 import { LIBRARY_PATH, type LoadState, type Segment } from './model.ts'
 
@@ -23,11 +23,22 @@ export function useLibraryData({ sessionId, readLibrary, preserveEmptySelection 
   const [loadError, setLoadError] = useState<string | null>(null)
   const [query, setQuery] = useState('')
   const [segment, setSegment] = useState<Segment>('mine')
-  const [selectedName, setSelectedName] = useState<string | null>(null)
+  const [selectedName, setSelectedNameState] = useState<string | null>(null)
+  const [selectedKey, setSelectedKey] = useState<string | null>(null)
 
   const entries = useMemo(() => foldLibrary(text), [text])
+  const entryKeys = useMemo(() => mineEntryKeys(entries), [entries])
   const filtered = useMemo(() => filterLibraryEntries(entries, query), [entries, query])
-  const selected = pickSelectedEntry({ entries, filtered, segment, query, selectedName })
+  const selected = pickSelectedEntry({ entries, filtered, segment, query, selectedName, selectedKey, entryKeys })
+  const setSelectedName = useCallback((next: string | null): void => {
+    setSelectedNameState(next)
+    setSelectedKey((prevKey) => {
+      if (next === null) return null
+      if (prevKey !== null && prevKey.startsWith(`${next}\u0000`)) return prevKey
+      const matched = entries.find((entry) => entry.name === next)
+      return matched ? entryKeys.get(matched) ?? null : null
+    })
+  }, [entries, entryKeys])
   const builtin = segment === 'builtin'
     ? BUILTIN_PREFERENCES.find((entry) => entry.name === selectedName) ?? null
     : null
@@ -73,28 +84,37 @@ export function useLibraryData({ sessionId, readLibrary, preserveEmptySelection 
     setLoadError(null)
     setQuery('')
     setSegment('mine')
-    setSelectedName(null)
+    setSelectedNameState(null)
+    setSelectedKey(null)
   }, [])
 
   // 文本到位后保证有一个合法选中（仅在「我的库」视图生效，避免切换至「内置参考」或新建草稿时覆盖 selectedName）。
   useEffect(() => {
     if (segment !== 'mine') return
     if (entries.length === 0) {
-      setSelectedName(null)
+      setSelectedNameState(null)
+      setSelectedKey(null)
       return
     }
     if (selectedName === null) {
-      if (!preserveEmptySelection) setSelectedName(entries[0]?.name ?? null)
+      if (!preserveEmptySelection) {
+        const first = entries[0]
+        setSelectedNameState(first?.name ?? null)
+        setSelectedKey(first ? entryKeys.get(first) ?? null : null)
+      }
       return
     }
     if (!entries.some((entry) => entry.name === selectedName)) {
-      setSelectedName(entries[0]?.name ?? null)
+      const first = entries[0]
+      setSelectedNameState(first?.name ?? null)
+      setSelectedKey(first ? entryKeys.get(first) ?? null : null)
     }
-  }, [entries, selectedName, segment, preserveEmptySelection])
+  }, [entries, entryKeys, selectedName, segment, preserveEmptySelection])
 
   return {
     text, setText, loadState, setLoadState, loadError, setLoadError,
     query, setQuery, segment, setSegment, selectedName, setSelectedName,
+    selectedKey, setSelectedKey, entryKeys,
     entries, filtered, selected, builtin, applyLibraryRead, load, reset,
   }
 }

@@ -21,6 +21,7 @@
 
 ## 最近归档
 
+- 2026-12-04：[驾驶舱终稿、侧栏快捷键、状态轨道、方法库与冒烟缺陷批（BUG-532…556）](../_archived/settled_issues/2026-12-04-cockpit-final-sidebar-method-bug-batch.md)（批 Note = [2026-12-04-cockpit-final-sidebar-method-bug-batch](../../notes/implemented/bug-fix/2026-12-04-cockpit-final-sidebar-method-bug-batch.md)；全量完成红→绿修复与归档至 [fixed 池](../_archived/fixed_bugs/README.md)）
 - 2026-12-03：[BUG-514](../_archived/fixed_bugs/BUG-514-cold-cache-miss-and-empty-sessions-render-untitled.md)（`已修` — Host 半插件启动冷对账（含历史 v4 `SESSION_QUERY_CORRUPT_SESSION` 多帧 zstd 原日志回退）+ 非空无标题重命名 + 活会话 `turn/end` 兜底，零修改 `vendor/dsh/`）、[BUG-512](../_archived/fixed_bugs/BUG-512-delivery-step-never-done-and-receipt-template.md)（`已修` — 交付后轨道终步推进 `done` + `delivered.json` 模板与定位指针校验）、[BUG-513](../_archived/fixed_bugs/BUG-513-status-retry-silent-and-stale-receipt-read.md)（`已修` — 重试在途禁用与双语结果反馈 + 过期中止扫描屏蔽）
 （2026-12-01 单张〔508〕：[508](../_archived/fixed_bugs/BUG-508-silent-zone-broadcast-recurrence-after-fix.md) 机制（派发后写 journal、对话零可见文本）+ 守卫入树后 3 场复测 = 2×PASS 0 + 1×narration；按卡上裁定落 D65 （interactive RED / narration MAJOR，均 exit 1）；守卫 = template-contract + silent-zone-core 22 例。
 

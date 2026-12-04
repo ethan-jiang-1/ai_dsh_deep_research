@@ -246,3 +246,62 @@ test('registerResearchCommands：英文界面 /method 弹窗内置打法本地�
     assert.doesNotMatch(`${o.label} ${o.detail ?? ''}`, /[\u4e00-\u9fa5]/, `${o.id} 英文弹窗不得残留中文`)
   }
 })
+
+// 负例留证 2026-12-04：BUG-553——/research-defaults 的斜杠菜单项硬编码双语混写且缺乏客户侧本地化覆盖；红配方：移除 candidates 本地化覆写或恢复 Host 混写描述 → BUG-553 用例红。
+test('BUG-553 registerResearchCommands × CommandUiRuntime：/ 菜单内 research-defaults 行中英文彻底本地化，无斜杠混写', async () => {
+  const { Context } = await import('../../../vendor/dsh/vendor/cordis/src/index.ts')
+  const { LocaleRuntime } = await import('../../../vendor/dsh/packages/client/locale/src/client/index.ts')
+  const { CommandUiRuntime } = await import('../../../vendor/dsh/packages/client/ui-commands/src/client/index.ts')
+
+  const ctx = new Context()
+  try {
+    let registeredSource = null
+    const locale = new LocaleRuntime(ctx)
+    locale.setLanguage?.('zh-CN')
+    ctx.provide('locale', locale)
+    ctx.provide('inputTriggers', {
+      registerSource: (src) => { registeredSource = src; return () => { registeredSource = null } },
+    })
+    ctx.provide('sessions', {
+      subagentAddress: () => undefined,
+      binding: () => ({ session: { getSnapshot: () => ({ openState: 'open' }) } }),
+      using: async (_id, _opts, fn) => await fn({ binding: { session: { getSnapshot: () => ({ openState: 'open' }) } } }),
+      sessionOf: () => undefined,
+    })
+    const remoteCommands = {
+      list: async () => ({
+        ok: true,
+        value: [{ name: 'research-defaults', description: 'Project research defaults', input: { hint: 'show | set <json>' } }],
+      }),
+    }
+    ctx.provide('remote', { $on: () => () => {}, commands: remoteCommands })
+    ctx.provide('remote.commands', remoteCommands)
+    await ctx.plugin(CommandUiRuntime).await()
+
+    let curT = tZh
+    registerResearchCommands(ctx, {
+      t: (k, p) => curT(k, p),
+      defaultsStore: { getSnapshot: () => ({ phase: 'ready', value: {}, revision: 1 }), refresh: async () => {} },
+      readLibrary: async () => ({ state: 'absent' }),
+      executeDefaultsCommand: async () => ({ ok: true }),
+      openHubTab: () => {},
+    })
+    await Promise.resolve()
+
+    const session = { sessionId: 's1' }
+    const zhRows = await registeredSource.candidates(session, { query: '', position: 'leading', signal: new AbortController().signal })
+    const zhDef = zhRows.find((r) => r.name === 'research-defaults')
+    assert.ok(zhDef, 'BUG-553：中文 slash 菜单必须包含 research-defaults 候选')
+    assert.equal(zhDef.label, zh.cmdDefaultsLabel, 'BUG-553：中文斜杠菜单应显示本地化名称')
+    assert.equal(zhDef.description, zh.cmdDefaultsDesc, 'BUG-553：中文斜杠菜单不得出现中英混拼 /')
+
+    curT = tEn
+    const enRows = await registeredSource.candidates(session, { query: '', position: 'leading', signal: new AbortController().signal })
+    const enDef = enRows.find((r) => r.name === 'research-defaults')
+    assert.ok(enDef)
+    assert.equal(enDef.label, en.cmdDefaultsLabel, 'BUG-553：英文斜杠菜单应显示英文 label')
+    assert.equal(enDef.description, en.cmdDefaultsDesc, 'BUG-553：英文斜杠菜单应显示英文 description')
+  } finally {
+    await ctx.fiber.dispose()
+  }
+})

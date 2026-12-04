@@ -53,10 +53,13 @@ export interface ResearchSidebarBrowserInjected {
   readonly useRenameRequests?: (<T>(selector: (count: number) => T) => T) | undefined
   readonly useArchiveRequests?: (<T>(selector: (count: number) => T) => T) | undefined
   readonly useActionNotices?: (<T>(selector: (note: { readonly seq: number; readonly message: string } | null) => T) => T) | undefined
+  readonly useSelectedWorkspacePath?: (<T>(selector: (path: string | null) => T) => T) | undefined
+  readonly onSelectWorkspacePath?: ((next: string | null) => void) | undefined
 }
 
 const useZeroRequests = <T,>(selector: (count: number) => T): T => selector(0)
 const useNullNotices = <T,>(selector: (note: { readonly seq: number; readonly message: string } | null) => T): T => selector(null)
+const useNullWorkspacePath = <T,>(selector: (path: string | null) => T): T => selector(null)
 
 export type ResearchSidebarBrowserProps =
   PropsRuntime<'sidebar.workspaces'>
@@ -73,6 +76,8 @@ export function ResearchSidebarBrowser({
   useRenameRequests = useZeroRequests,
   useArchiveRequests = useZeroRequests,
   useActionNotices = useNullNotices,
+  useSelectedWorkspacePath = useNullWorkspacePath,
+  onSelectWorkspacePath,
   t,
 }: ResearchSidebarBrowserProps): ReactNode {
   const sessionsState = useSessions((state) => state)
@@ -82,6 +87,7 @@ export function ResearchSidebarBrowser({
   const renameRequestCount = useRenameRequests((n) => n)
   const archiveRequestCount = useArchiveRequests((n) => n)
   const actionNotice = useActionNotices((note) => note)
+  const sharedWorkspacePath = useSelectedWorkspacePath((p) => p)
   const lastSearchRequestRef = useRef(searchRequestCount)
   const lastActionNoticeSeqRef = useRef(actionNotice?.seq ?? 0)
 
@@ -89,7 +95,12 @@ export function ResearchSidebarBrowser({
   const [searchQuery, setSearchQuery] = useState('')
   const [otherExpanded, setOtherExpanded] = useState(false)
   const [archivedExpanded, setArchivedExpanded] = useState(false)
-  const [selectedWorkspacePath, setSelectedWorkspacePath] = useState<string | null>(null)
+  const [localWorkspacePath, setLocalWorkspacePath] = useState<string | null>(null)
+  const selectedWorkspacePath = onSelectWorkspacePath !== undefined ? sharedWorkspacePath : localWorkspacePath
+  const selectWorkspacePath = (next: string | null): void => {
+    setLocalWorkspacePath(next)
+    onSelectWorkspacePath?.(next)
+  }
   const [notice, setNotice] = useState<string | null>(null)
   const [nowMs, setNowMs] = useState(() => Date.now())
   const searchInputRef = useRef<HTMLInputElement>(null)
@@ -157,10 +168,11 @@ export function ResearchSidebarBrowser({
       const livePreset = (sessionsState.projectionsBySession[id]?.values as { readonly agentPreset?: unknown } | undefined)?.agentPreset
       const presetRaw = livePreset ?? raw.projectionValues?.agentPreset
       const agentPreset = typeof presetRaw === 'string' ? presetRaw : undefined
+      const persistedTitle = typeof raw.title === 'string' && raw.title.trim() !== '' ? raw.title.trim() : undefined
       const fallbackTitle = projection?.slug ? `drt_${projection.slug}` : t('sidebarUntitled')
-      const title = (raw.title ?? raw.displayTitle ?? '').trim() || fallbackTitle
+      const title = (persistedTitle ?? raw.displayTitle?.trim() ?? '') || fallbackTitle
       out.push({
-        id, title, blank: raw.blank === true,
+        id, title, persistedTitle, blank: raw.blank === true,
         updatedAt: typeof raw.updatedAt === 'number' ? raw.updatedAt : (projection?.updatedAt ?? 0),
         cwd: raw.cwd, origin: raw.origin, pinned: pinnedSet.has(id), running: raw.running === true, agentPreset, projection,
       })
@@ -179,15 +191,19 @@ export function ResearchSidebarBrowser({
 
   const prevAutoOtherSessionRef = useRef<string | undefined>(undefined)
   const prevAutoQueryRef = useRef('')
+  const prevAutoArchivedQueryRef = useRef('')
   useEffect(() => {
     const trimmedQuery = searchQuery.trim()
     const inOther = currentSessionId !== undefined && partitioned.other.some((item) => item.id === currentSessionId)
     const sessionNewlyEnteredOther = inOther && prevAutoOtherSessionRef.current !== currentSessionId
     const queryNewlyMatchedOther = trimmedQuery !== '' && partitioned.other.length > 0 && prevAutoQueryRef.current !== trimmedQuery
     if (sessionNewlyEnteredOther || queryNewlyMatchedOther) setOtherExpanded(true)
+    const queryNewlyMatchedArchived = trimmedQuery !== '' && partitioned.archived.length > 0 && prevAutoArchivedQueryRef.current !== trimmedQuery
+    if (queryNewlyMatchedArchived) setArchivedExpanded(true)
     prevAutoOtherSessionRef.current = inOther ? currentSessionId : undefined
     prevAutoQueryRef.current = trimmedQuery
-  }, [currentSessionId, partitioned.other, searchQuery])
+    prevAutoArchivedQueryRef.current = trimmedQuery
+  }, [currentSessionId, partitioned.other, partitioned.archived.length, searchQuery])
 
   const timeLabels = useMemo(() => ({
     justNow: t('sidebarTimeJustNow'), minutes: t('sidebarTimeMinutes'),
@@ -278,7 +294,7 @@ export function ResearchSidebarBrowser({
           selectedPath={effectiveWorkspaceCwd}
           searchToggle={searchToggleButton}
           t={t}
-          onSelect={setSelectedWorkspacePath}
+          onSelect={selectWorkspacePath}
           onAdd={() => { actions.runSafe(chooseWorkspace) }}
         />
       )}

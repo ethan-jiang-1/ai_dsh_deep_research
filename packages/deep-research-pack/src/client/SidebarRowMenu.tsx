@@ -154,6 +154,7 @@ export function SidebarRenameModal({
         <input
           type="text"
           className={css.renameInput}
+          aria-label={t('sidebarRenameInputAria')}
           data-modal-autofocus
           disabled={busy}
           value={value}
@@ -381,6 +382,7 @@ export function SidebarSearchBox({
         type="text"
         className={css.searchInput}
         data-testid="research-sidebar-search-input"
+        aria-label={placeholder}
         placeholder={placeholder}
         value={value}
         onChange={(event) => { onChange(event.target.value) }}

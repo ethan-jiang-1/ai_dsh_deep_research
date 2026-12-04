@@ -97,7 +97,7 @@ export function apply(ctx: Context): void {
     scoped.effect(() => {
       const dispose = scoped.commands.register({
         name: 'research-defaults',
-        description: '项目研究默认 / Project research defaults',
+        description: 'Project research defaults',
         input: { hint: 'show | set <json> | unset <field[,field]> [revision=N] | clear [revision=N]' },
         handler: (invocation) => {
           const result = runDefaultsCommand({

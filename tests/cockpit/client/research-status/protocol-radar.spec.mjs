@@ -172,3 +172,64 @@ test('BUG-457 TrackRail：loopOn 时不在图例区渲染左偏 ▲ 箭头，改
   assert.match(html, /data-step-key="evidence"[^>]*data-step-reentry="true"[^>]*>[\s\S]*↺/, '重入标记 ↺ 必须随 evidence 步骤锚定渲染')
   assert.match(html, /图例（非执行记录）/, 'rerun 图例说明仍应保留')
 })
+
+// 负例留证 2026-12-04：BUG-549——TrackRail 将 anchors.slice(2) 拼到 steps.slice(6)「交付」之后；红配方：把 anchors.slice(2) 放回数组末尾 → BUG-549 用例红。
+// 负例留证 2026-12-04：BUG-550——ProtocolCard 仅在 effort.band !== null 时渲染且忽略 output/deviations；红配方：移除 protocolOutputSummary/deviations 或 nodesMax 独立条件 → BUG-550 用例红。
+test('BUG-549 & BUG-550 TrackRail / ProtocolCard：中段扩展锚点不落在交付后；effort.nodesMax/output/deviations 全量渲染', () => {
+
+  const railHtml = renderToStaticMarkup(createElement(TrackRail, {
+    anchors: [
+      { key: 'a1', label: '立项确认', state: 'passed', questions: 0 },
+      { key: 'a2', label: '交付审阅', state: 'upcoming', questions: 0 },
+      { key: 'a3', label: '中段纠偏', state: 'pending', questions: 1 },
+    ],
+    steps: [
+      { key: 'scope', label: '立项', state: 'done', note: null },
+      { key: 'team', label: '组队', state: 'done', note: null },
+      { key: 'scout', label: '侦察', state: 'done', note: null },
+      { key: 'evidence', label: '挖掘', state: 'current', note: null },
+      { key: 'synth', label: '综合', state: 'upcoming', note: null },
+      { key: 'review', label: '审查', state: 'upcoming', note: null },
+      { key: 'deliver', label: '交付', state: 'upcoming', note: null },
+    ],
+    faceVersions: 1,
+    hitlPending: true,
+    t: tZh,
+  }))
+  const extraPos = railHtml.indexOf('中段纠偏')
+  const deliverPos = railHtml.indexOf('data-step-key="deliver"')
+  assert.ok(extraPos !== -1 && deliverPos !== -1)
+  assert.ok(extraPos < deliverPos, `BUG-549：扩展锚点(pos=${extraPos})必须排在「交付」(pos=${deliverPos})之前`)
+
+  const cardHtml = renderToStaticMarkup(createElement(ProtocolCard, {
+    protocol: {
+      state: 'ok',
+      contract: {
+        schema: 1,
+        version: 2,
+        status: 'approved',
+        created: null,
+        approvedAt: null,
+        method: null,
+        sourceScope: null,
+        effort: { band: null, nodesMax: 6, cellsMax: null, wavesMax: null },
+        output: {
+          shape: 'comparison_table',
+          audience: '工程VP',
+          sections: [],
+          lengthMin: 1500,
+          lengthMax: 2500,
+          lengthUnit: '字',
+        },
+        gates: null,
+        deviations: ['跳过海外专利库', '仅覆盖近12个月'],
+      },
+    },
+    hitlPending: false,
+    onRetry: () => {},
+    t: tZh,
+  }))
+  assert.ok(cardHtml.includes('≤6 节点'), 'BUG-550：band=null 时仍须展示 effort.nodesMax')
+  assert.ok(cardHtml.includes(tZh('defaultsShapeComparisonTable')) && cardHtml.includes('工程VP') && cardHtml.includes('1500–2500 字'), 'BUG-550：必须渲染 output 形态、受众与篇幅区间')
+  assert.ok(cardHtml.includes('跳过海外专利库') && cardHtml.includes('仅覆盖近12个月'), 'BUG-550：必须渲染 deviations 偏离说明')
+})

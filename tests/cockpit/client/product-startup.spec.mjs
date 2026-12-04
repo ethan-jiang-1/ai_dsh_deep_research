@@ -40,13 +40,13 @@ test('键名稳定（vendor 约定 + 产品键）', () => {
   assert.equal(PRODUCT_WORKSPACE_KEY, 'dsh.deep-research.workspaceId.v1')
 })
 
-// 负例留证 2026-11-27：BUG-451——startResearch 向 uiWorkspace.startSession 误传 initialPrompt，
-// vendor StartSessionOptions 实际读 prompt 字段导致透镜预设草稿被静默丢弃。红配方：传 initialPrompt 或删 buildStartResearchOptions → 红。
-test('BUG-451 buildStartResearchOptions：使用 vendor DraftInitializationOptions.prompt 字段且不产出 initialPrompt', () => {
-  assert.equal(buildStartResearchOptions(undefined), undefined)
-  assert.equal(buildStartResearchOptions('   '), undefined)
+// 负例留证 2026-11-27：BUG-451——startResearch 用自定义 initialPrompt 调用 uiWorkspace.startSession 导致草稿丢失；红配方：传 initialPrompt 或删 buildStartResearchOptions → 红。
+// 负例留证 2026-12-04：BUG-545——无 prompt 时 buildStartResearchOptions 返回 undefined，导致 ui-workspace createInWorkspace 复用非 lead 角色空白会话；红配方：去掉 { agentPreset: 'lead' } → BUG-545 用例红。
+test('BUG-451 & BUG-545 buildStartResearchOptions：使用 vendor 字段并始终锁定 agentPreset: lead', () => {
+  assert.deepEqual(buildStartResearchOptions(undefined), { agentPreset: 'lead' })
+  assert.deepEqual(buildStartResearchOptions('   '), { agentPreset: 'lead' })
   const opts = buildStartResearchOptions('请按监管口径研究 AI 芯片出口规则')
-  assert.deepEqual(opts, { prompt: '请按监管口径研究 AI 芯片出口规则', whenDraftExists: 'append' })
+  assert.deepEqual(opts, { agentPreset: 'lead', prompt: '请按监管口径研究 AI 芯片出口规则', whenDraftExists: 'append' })
   assert.equal('initialPrompt' in opts, false)
 })
 

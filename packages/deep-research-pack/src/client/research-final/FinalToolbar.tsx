@@ -5,6 +5,7 @@ import { useId, type ReactNode } from 'react'
 import {
   Button,
   IconCompareSplitOutlineRegular,
+  IconDownloadOutlineRegular,
   IconFlatListOutlineRegular,
   IconFullscreenOutlineRegular,
   SegmentedControl,
@@ -172,14 +173,19 @@ export function FinalToolbar(props: FinalToolbarProps): ReactNode {
         </Button>
       </Tooltip>
       {hasBrief && onExportHtml !== undefined && (
-        <Button
-          variant="outline"
-          size="sm"
-          data-testid="final-export-html"
-          onClick={onExportHtml}
-        >
-          {t('finalExportHtml')}
-        </Button>
+        <Tooltip label={t('finalExportHtml')} side="bottom">
+          <Button
+            variant="outline"
+            size="sm"
+            className={css.exportHtmlBtn ?? ''}
+            data-testid="final-export-html"
+            aria-label={t('finalExportHtml')}
+            onClick={onExportHtml}
+          >
+            <IconDownloadOutlineRegular size={14} />
+            <span className={css.exportHtmlLabel}>{t('finalExportHtml')}</span>
+          </Button>
+        </Tooltip>
       )}
       {onToggleFullscreen !== undefined && (
         <Tooltip label={isFullscreen ? t('finalExitFullscreen') : t('finalEnterFullscreen')} side="bottom">

@@ -216,6 +216,7 @@ export function apply(ctx: ClientContext): void {
     }
     scoped.effect(() => disposeRightbarNav, 'deep-research-pack: pending rightbar navigation cleanup')
 
+    let getSidebarWorkspacePath: (() => string | null) | undefined
     const startResearch = (prompt?: string, preferredCwd?: string) => {
       if (!canLeaveActivePanel()) return
       const uiWs = (scoped as unknown as {
@@ -227,7 +228,7 @@ export function apply(ctx: ClientContext): void {
       const savedId = typeof localStorage !== 'undefined' ? localStorage.getItem(PRODUCT_WORKSPACE_KEY) : null
       const activeSid = scoped.sidebarRight.mounted.getSnapshot()
         ?? (readCurrentSessionId(typeof localStorage !== 'undefined' ? localStorage.getItem(CURRENT_SESSION_KEY) : null) as SessionId | null)
-      const activePath = preferredCwd ?? (activeSid ? workspaceOf(activeSid)?.path : undefined)
+      const activePath = preferredCwd ?? getSidebarWorkspacePath?.() ?? (activeSid ? workspaceOf(activeSid)?.path : undefined)
       const currentWsId = activePath !== undefined
         ? snap.items.find((item) => item.path === activePath)?.workspaceId
         : undefined
@@ -238,8 +239,8 @@ export function apply(ctx: ClientContext): void {
     const sessionsController = scoped.sessions as unknown as {
       using?: (id: SessionId, opts: { readonly source: string }, fn: () => Promise<void>) => Promise<unknown>
     }
-    registerResearchSidebar(scoped, {
-      startResearch: (preferredCwd?: string) => { startResearch(undefined, preferredCwd) },
+    const sidebarWiring = registerResearchSidebar(scoped, {
+      startResearch: (preferredCwd?: string, prompt?: string) => { startResearch(prompt, preferredCwd) },
       openSession,
       openSessionFinal,
       backToChat,
@@ -255,6 +256,7 @@ export function apply(ctx: ClientContext): void {
       chooseWorkspace,
       t,
     })
+    getSidebarWorkspacePath = () => sidebarWiring.selectedWorkspacePath.getSnapshot()
 
     // ── Composer / 首屏 / 左栏会话行槽位 ──
     scoped.effect(() => scoped.slots.inject(RESEARCH_DEFAULTS_SLOT, () => scoped.slots.register({

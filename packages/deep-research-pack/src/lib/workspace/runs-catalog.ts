@@ -96,11 +96,11 @@ function deriveStatus(args: {
 }): RunCatalogStatus {
   if (args.unreadable) return 'unreadable'
   if (args.location === 'abandoned') return 'abandoned'
+  if (args.location === 'archive') return 'archived'
   if (args.delivered) return 'delivered'
   if (args.verdict === 'pass') return 'reviewed_pass'
   if (args.verdict === 'fail') return 'reviewed_fail'
   if (args.verdict === 'conflict') return 'reviewed_conflict'
-  if (args.location === 'archive') return 'archived'
   return 'in_progress'
 }
 

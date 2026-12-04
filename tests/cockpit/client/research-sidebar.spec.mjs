@@ -8,7 +8,7 @@
 //   ④ DSH 真实 SlotRegistry 装配：sidebar 声明 8 子槽 + ui-workspace 并存时 sidebar.workspaces priority -1 零重复子槽报错。
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { createElement } from 'react'
+import { createElement, useSyncExternalStore } from 'react'
 import { loadRtl, makeTranslator } from '../client-dom-helpers.mjs'
 import { Context } from '../../../vendor/dsh/vendor/cordis/src/index.ts'
 import { LocaleRuntime } from '../../../vendor/dsh/packages/client/locale/src/client/index.ts'
@@ -793,5 +793,254 @@ test('BUG-526 & BUG-531：registerResearchSidebar promoteSession 返回 { ok: fa
     globalThis.clearInterval = origClearInterval
     rtl.cleanup()
     await ctx.fiber.dispose()
+  }
+})
+
+// 负例留证 2026-12-04：BUG-532——observeFixedInput 未拦截 Hub 激活时的 session.new/session.fork 快捷键；红配方：去掉 session.new/session.fork 拦截 → BUG-532 用例红。
+// 负例留证 2026-12-04：BUG-533——observeFixedInput 先消费后判 panel/target 导致 Hub 态后台归档或非正文吞键；红配方：无条件 input.consume() → BUG-533 用例红。
+// 负例留证 2026-12-04：BUG-544——selectedWorkspacePath 局限于 Browser 组件内部未同步至 wiring；红配方：移除 selectedWorkspacePath observable → BUG-544 用例红。
+// 负例留证 2026-12-04：BUG-551——promoteSession 对非 lead 角色直接发 Lead 指令；红配方：移除 preset !== 'lead' 重开分支 → BUG-551 用例红。
+test('BUG-532 & BUG-533 & BUG-544 & BUG-551：registerResearchSidebar 快捷键 Hub 护栏、工作区过滤透传、非 Lead 深挖重开 Lead', async () => {
+  const rtl = await loadRtl()
+  const ctx = new Context()
+  try {
+    let activePanelId = 'deep-research-hub'
+    const panelListeners = new Set()
+    const started = []
+    const opened = []
+    const sent = []
+    let fixedListener = null
+    const catalogRows = [
+      { id: 'session.new', binding: { code: 'KeyN', modifiers: ['alt', 'meta'] }, issue: null, conflicts: [], keys: ['⌥', '⌘', 'N'], aria: 'Alt+Meta+N' },
+      { id: 'session.fork', binding: { code: 'KeyF', modifiers: ['shift', 'meta'] }, issue: null, conflicts: [], keys: ['⇧', '⌘', 'F'], aria: 'Shift+Meta+F' },
+      { id: 'session.rename', binding: { code: 'KeyG', modifiers: ['alt', 'meta'] }, issue: null, conflicts: [], keys: ['⌥', '⌘', 'G'], aria: 'Alt+Meta+G' },
+      { id: 'session.archive', binding: { code: 'KeyA', modifiers: ['alt', 'meta'] }, issue: null, conflicts: [], keys: ['⌥', '⌘', 'A'], aria: 'Alt+Meta+A' },
+    ]
+    const sessionsSnap = {
+      ids: ['s-scout', 's-lead'],
+      byId: {
+        's-scout': { id: 's-scout', title: '半导体首轮检索', blank: false, cwd: '/ws/b', retainedBy: { mainView: 1 }, projectionValues: { agentPreset: 'scout' } },
+        's-lead': { id: 's-lead', title: '主研究讨论', blank: false, cwd: '/ws/a', projectionValues: { agentPreset: 'lead' } },
+      },
+      projectionsBySession: {},
+    }
+
+    const locale = new LocaleRuntime(ctx)
+    ctx.provide('locale', locale)
+    ctx.provide('sessions', {
+      list: { getSnapshot: () => sessionsSnap, subscribe: () => () => {} },
+    })
+    ctx.provide('layout', {
+      toggleSidebar: () => {},
+      selectPanel: (id) => { activePanelId = id },
+      activePanelId: {
+        getSnapshot: () => activePanelId,
+        subscribe: (fn) => { panelListeners.add(fn); return () => { panelListeners.delete(fn) } },
+      },
+    })
+    ctx.provide('uiWorkspace', { pinSession: async () => {}, unpinSession: async () => {}, archiveSession: async () => {} })
+    ctx.provide('shortcuts', {
+      catalog: { getSnapshot: () => catalogRows, subscribe: () => () => {} },
+      observeFixedInput: (fn) => { fixedListener = fn; return () => { fixedListener = null } },
+    })
+    await ctx.plugin(SlotRegistry).await()
+    const slots = ctx.get('slots')
+    const dRoot = slots.register({
+      name: 'root',
+      children: {
+        [RESEARCH_SIDEBAR_SLOT]: { kind: 'single', scope: 'root' },
+        [RESEARCH_SHELL_LEADING_SLOT]: { kind: 'single', scope: 'root' },
+      },
+    }, () => null)
+
+    let allowLeave = false
+    registerResearchSidebar(ctx, {
+      startResearch: (cwd, prompt) => { started.push({ cwd, prompt }) },
+      openSession: (id) => { opened.push(id) },
+      openSessionFinal: () => {},
+      backToChat: () => allowLeave,
+      renameSession: async () => {},
+      sendInstruction: async (id, text) => { sent.push({ id, text }); return { ok: true } },
+      chooseWorkspace: async () => {},
+      t: tZh,
+    })
+    await Promise.resolve()
+
+    const wsInjected = slots.entriesOfSlot(RESEARCH_SIDEBAR_WORKSPACES_SLOT)[0].inject()
+    const fireKey = (code, mods) => {
+      let consumed = false
+      fixedListener({
+        type: 'keydown',
+        gesture: {
+          code,
+          control: false,
+          alt: mods.includes('alt'),
+          shift: mods.includes('shift'),
+          meta: mods.includes('meta'),
+          composing: false,
+          defaultPrevented: false,
+          repeat: false,
+        },
+        context: { modal: null, region: 'page' },
+        consume: () => { consumed = true },
+      })
+      return consumed
+    }
+
+    // BUG-532：Hub 激活且禁止离页时，session.new 与 session.fork 必须被拦截并消费，不得透传 ui-workspace
+    assert.equal(fireKey('KeyN', ['alt', 'meta']), true, 'BUG-532：Hub 态 session.new 必须被消费，阻止透传 ui-workspace')
+    assert.equal(started.length, 0, 'BUG-532：backToChat()=false 时 session.new 不得强开新会话')
+    assert.equal(fireKey('KeyF', ['shift', 'meta']), true, 'BUG-532：Hub 态 session.fork 必须被消费，阻止绕过离页守卫')
+
+    // BUG-533：Hub 激活时 session.rename / session.archive 必须消费且发显式提示，不能请求重命名/归档或静默吞掉
+    assert.equal(fireKey('KeyG', ['alt', 'meta']), true, 'BUG-533：Hub 态 session.rename 必须消费防误触')
+    assert.equal(wsInjected.hooks.renameRequests.getSnapshot(), 0, 'BUG-533：Hub 态不得递增 renameRequests')
+    assert.equal(wsInjected.hooks.actionNotices.getSnapshot()?.message, zh.sidebarShortcutInPanelNotice)
+
+    assert.equal(fireKey('KeyA', ['alt', 'meta']), true, 'BUG-533：Hub 态 session.archive 必须消费，阻止 ui-workspace 后台静默归档')
+    assert.equal(wsInjected.hooks.archiveRequests.getSnapshot(), 0, 'BUG-533：Hub 态不得递增 archiveRequests')
+    assert.equal(wsInjected.hooks.actionNotices.getSnapshot()?.message, zh.sidebarShortcutInPanelNotice)
+
+    // BUG-544：在 ResearchSidebarBrowser 选中工作区 /ws/b 后，Shell / HeaderLeading / session.new 均携带 /ws/b
+    activePanelId = null
+    allowLeave = true
+    const browserView = rtl.render(createElement(ResearchSidebarBrowser, makeBrowserProps({
+      useWorkspaces: (sel) => sel({
+        items: [
+          { workspaceId: 'wa', title: 'Workspace A', path: '/ws/a', sessionIds: [] },
+          { workspaceId: 'wb', title: 'Workspace B', path: '/ws/b', sessionIds: [] },
+        ],
+        archivedSessionIds: [],
+        pinnedSessionIds: [],
+        state: 'idle',
+        phase: 'ready',
+        error: null,
+      }),
+      useSelectedWorkspacePath: (sel) => sel(useSyncExternalStore(
+        wsInjected.hooks.selectedWorkspacePath.subscribe,
+        wsInjected.hooks.selectedWorkspacePath.getSnapshot,
+      )),
+      onSelectWorkspacePath: wsInjected.onSelectWorkspacePath,
+    })))
+    rtl.fireEvent.click(browserView.container.querySelector('[data-testid="research-sidebar-ws-picker"]'))
+    rtl.fireEvent.click(rtl.within(document.body).getByText('Workspace B'))
+    slots.entriesOfSlot(RESEARCH_SIDEBAR_SLOT)[0].inject().startResearch()
+    slots.entriesOfSlot(RESEARCH_SHELL_LEADING_SLOT)[0].inject().startResearch()
+    assert.equal(fireKey('KeyN', ['alt', 'meta']), true, 'BUG-532：允许离页时 session.new 由研究壳接管并携带工作区')
+    assert.deepEqual(
+      started.map((item) => item.cwd),
+      ['/ws/b', '/ws/b', '/ws/b'],
+      'BUG-544：侧栏选中工作区过滤后，Shell、HeaderLeading 与 session.new 必须沿用选中的 /ws/b',
+    )
+
+    // BUG-533：无可用非空白会话时 session.rename / session.archive 不应吞键
+    sessionsSnap.byId['s-scout'] = { ...sessionsSnap.byId['s-scout'], blank: true }
+    assert.equal(fireKey('KeyG', ['alt', 'meta']), false, 'BUG-533：当前仅空白会话时 session.rename 不应无端消费输入')
+    assert.equal(fireKey('KeyA', ['alt', 'meta']), false, 'BUG-533：当前仅空白会话时 session.archive 不应无端消费输入')
+
+    // BUG-551：对 scout 非 Lead 会话点「深挖」禁止向原 scout 会话发 Lead 指令，改为在同工作区重开 Lead 并预填来源上下文
+    await wsInjected.promoteSession('s-scout')
+    assert.equal(sent.length, 0, 'BUG-551：不得向 scout 角色会话直接发送 Lead 指令')
+    assert.equal(started.at(-1)?.cwd, '/ws/b', 'BUG-551：非 Lead 深挖必须在源会话工作区重开 Lead')
+    assert.match(started.at(-1)?.prompt ?? '', /半导体首轮检索/, 'BUG-551：重开 Lead 的预填草稿必须携带原会话上下文')
+
+    // 对 Lead 会话仍走原会话直发流程
+    await wsInjected.promoteSession('s-lead')
+    assert.deepEqual(sent, [{ id: 's-lead', text: zh.sidebarPromotePrompt }])
+    assert.ok(opened.includes('s-lead'))
+
+    dRoot()
+  } finally {
+    rtl.cleanup()
+    await ctx.fiber.dispose()
+  }
+})
+
+// 负例留证 2026-12-04：BUG-534——SidebarBrowserSections 缺 role="tree" 祖先容器且重命名框无 aria-label；红配方：移除 role="tree" 或 aria-label → BUG-534 用例红。
+// 负例留证 2026-12-04：BUG-547——单工作区搜索仅命中已归档时未自动展开且搜索切换钮消失；红配方：移除 searchTogglePlacedInArchived 或 archivedExpanded 自动展开 → BUG-547 用例红。
+// 负例留证 2026-12-04：BUG-552——persistedTitle 混用回退显示标题导致不改字保存被跳过；红配方：改回比较 renameTarget.title → BUG-552 用例红。
+test('BUG-534 & BUG-547 & BUG-552：侧栏 ARIA tree/输入框无障碍命名、单工作区搜已归档直达与回退标题可持久化重命名', async () => {
+  const rtl = await loadRtl()
+  try {
+    const renamed = []
+    const baseProps = makeBrowserProps({
+      renameSession: async (id, title) => { renamed.push({ id, title }) },
+      useSessions: (sel) => sel({
+        ids: ['s-fallback', 's-rep-1', 's-archived'],
+        byId: {
+          's-fallback': {
+            id: 's-fallback',
+            blank: false,
+            updatedAt: NOW - 1000,
+            cwd: '/ws/a',
+            projectionValues: { researchRun: { schemaVersion: 1, slug: 'alpha', phase: 'active', hitlKind: null, deliveredPath: null, updatedAt: NOW - 1000 } },
+          },
+          's-rep-1': {
+            id: 's-rep-1',
+            title: '工业自动化行业格局',
+            blank: false,
+            updatedAt: NOW - 2000,
+            cwd: '/ws/a',
+            projectionValues: { researchRun: { schemaVersion: 1, slug: 'ind-auto', phase: 'delivered', hitlKind: null, deliveredPath: 'drt_ind-auto/final/readable-v1.md', updatedAt: NOW - 2000 } },
+          },
+          's-archived': {
+            id: 's-archived',
+            title: 'secret-archived-note',
+            blank: false,
+            updatedAt: NOW - 5000,
+            cwd: '/ws/a',
+          },
+        },
+        projectionsBySession: {},
+      }),
+      useWorkspaces: (sel) => sel({
+        items: [{ workspaceId: 'ws-a', title: 'ws-a', path: '/ws/a', sessionIds: [] }],
+        archivedSessionIds: ['s-archived'],
+        pinnedSessionIds: [],
+        state: 'idle',
+        phase: 'ready',
+        error: null,
+      }),
+    })
+
+    const view = rtl.render(createElement(ResearchSidebarBrowser, baseProps))
+
+    // BUG-534：每个 role="treeitem" 必须拥有 role="tree" 祖先容器
+    const items = view.container.querySelectorAll('[role="treeitem"]')
+    assert.ok(items.length > 0)
+    for (const item of items) {
+      assert.ok(item.closest('[role="tree"]'), `BUG-534：treeitem (${item.getAttribute('data-row-key')}) 缺少 role="tree" 祖先容器`)
+    }
+
+    // BUG-552：raw.title 缺失时回退展示 drt_alpha，用户不改动直接点保存仍必须调用 renameSession 持久化
+    const fallbackMenuBtn = view.container.querySelector('[data-row-key="session:s-fallback"] button[aria-label="更多操作"]')
+    rtl.fireEvent.click(fallbackMenuBtn)
+    rtl.fireEvent.click(rtl.within(document.body).getByText(zh.sidebarMenuRename))
+    const renameInput = document.querySelector('input[data-modal-autofocus]')
+    assert.ok(renameInput, '必须打开重命名输入框')
+    assert.equal(renameInput.getAttribute('aria-label'), zh.sidebarRenameInputAria, 'BUG-534：重命名输入框必须声明 aria-label')
+    rtl.fireEvent.click(rtl.within(document.body).getByRole('button', { name: zh.sidebarRenameConfirm }))
+    await Promise.resolve()
+    assert.deepEqual(renamed, [{ id: 's-fallback', title: 'drt_alpha' }], 'BUG-552：回退标题 drt_alpha 尚未持久化，不改字保存必须调用 renameSession')
+
+    // BUG-547：单工作区搜索仅命中已归档条目时，自动展开已归档抽屉并保留搜索触发钮
+    const searchToggle = view.container.querySelector('[data-testid="research-sidebar-search-toggle"]')
+    assert.ok(searchToggle)
+    rtl.fireEvent.click(searchToggle)
+    const searchInput = view.container.querySelector('[data-testid="research-sidebar-search-input"]')
+    assert.equal(searchInput.getAttribute('aria-label'), zh.sidebarSearchPlaceholder, 'BUG-534：搜索框应带 aria-label')
+    rtl.fireEvent.change(searchInput, { target: { value: 'secret-archived-note' } })
+    assert.equal(
+      view.container.querySelector('[data-row-key="overflow:archived-chats"]')?.getAttribute('aria-expanded'),
+      'true',
+      'BUG-547：搜索仅命中已归档会话时，已归档抽屉必须自动展开',
+    )
+    assert.ok(view.container.querySelector('[data-row-key="archived:s-archived"]'), 'BUG-547：命中的已归档会话必须立即可见')
+    assert.ok(
+      view.container.querySelector('[data-testid="research-sidebar-search-toggle"]'),
+      'BUG-547：单工作区仅命中已归档时，搜索切换按钮不得消失',
+    )
+  } finally {
+    rtl.cleanup()
   }
 })

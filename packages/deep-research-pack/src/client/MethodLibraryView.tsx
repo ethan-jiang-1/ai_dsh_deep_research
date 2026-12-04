@@ -80,6 +80,7 @@ export function MethodLibraryView(props: MethodLibraryViewProps): ReactNode {
   const {
     text, loadState, setLoadState, loadError, setLoadError,
     query, setQuery, segment, setSegment, selectedName, setSelectedName,
+    setSelectedKey, entryKeys,
     entries, filtered, selected, builtin, applyLibraryRead, load, reset: resetLibrary,
   } = useLibraryData({ sessionId, readLibrary, preserveEmptySelection: mode === 'new' })
   const {
@@ -392,13 +393,16 @@ export function MethodLibraryView(props: MethodLibraryViewProps): ReactNode {
               {loadState === 'ok' && filtered.length === 0 && <div className={css.muted}>{entries.length === 0 ? props.t('emptyLibrary') : props.t('noMatchingMethods')}</div>}
               {filtered.map((entry) => (
                 <LibraryRow
-                  key={entry.name}
+                  key={entryKeys.get(entry) ?? entry.name}
                   name={entry.name}
                   summary={summaryOfEntry(entry) ?? props.t('noSummary')}
                   isDefault={entry.isDefault}
-                  selected={selectedName === entry.name && segment === 'mine'}
+                  selected={segment === 'mine' && selected === entry}
                   t={props.t}
-                  onSelect={() => { selectMine(entry) }}
+                  onSelect={() => {
+                    selectMine(entry)
+                    setSelectedKey(entryKeys.get(entry) ?? null)
+                  }}
                 />
               ))}
             </>

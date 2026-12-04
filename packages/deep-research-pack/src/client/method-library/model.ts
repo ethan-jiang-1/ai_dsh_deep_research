@@ -144,16 +144,33 @@ export function draftDirty(input: {
     || SECTION_LABELS.some(({ key }) => (draft.sections[key] ?? '') !== (selected.sections[key] ?? ''))
 }
 
-/** 当前选中条目：分段内搜索时从 filtered 选，否则从全量 entries 选。 */
+/** 为「我的库」生成同一展示序列下重复条目名也唯一稳定的键（同名不互相碰撞）。 */
+export function mineEntryKeys<T extends LibraryEntry>(entries: readonly T[]): WeakMap<T, string> {
+  const counts = new Map<string, number>()
+  const map = new WeakMap<T, string>()
+  for (const entry of entries) {
+    const nth = counts.get(entry.name) ?? 0
+    counts.set(entry.name, nth + 1)
+    map.set(entry, `${entry.name}\u0000${String(nth)}`)
+  }
+  return map
+}
+
+/** 当前选中条目：分段内搜索时从 filtered 选，否则从全量 entries 选；有 selectedKey 时精确按实例键命中。 */
 export function pickSelectedEntry<T extends LibraryEntry>(input: {
   readonly entries: readonly T[]
   readonly filtered: readonly T[]
   readonly segment: Segment
   readonly query: string
   readonly selectedName: string | null
+  readonly selectedKey?: string | null
+  readonly entryKeys?: WeakMap<T, string>
 }): T | null {
-  const { entries, filtered, segment, query, selectedName } = input
-  return (segment === 'mine' && query.trim() !== ''
-    ? filtered.find((entry) => entry.name === selectedName)
-    : entries.find((entry) => entry.name === selectedName)) ?? null
+  const { entries, filtered, segment, query, selectedName, selectedKey, entryKeys } = input
+  const list = segment === 'mine' && query.trim() !== '' ? filtered : entries
+  if (selectedKey !== undefined && selectedKey !== null && entryKeys !== undefined) {
+    const byKey = list.find((entry) => entryKeys.get(entry) === selectedKey)
+    if (byKey !== undefined) return byKey
+  }
+  return list.find((entry) => entry.name === selectedName) ?? null
 }

@@ -520,3 +520,37 @@ test('BUG-523 ResearchHubPanel：tabsControl CSS 不定窄定宽且禁止页签�
   assert.match(block, /white-space:\s*nowrap\b/, '.tabsControl 必须禁止中英文页签折行 (white-space: nowrap)')
   assert.match(block, /max-width:\s*100%/, '.tabsControl 必须受容器 max-width: 100% 约束')
 })
+
+// 负例留证 2026-12-04：BUG-539——ResearchHubPanel 在 readStoredSessionId 为空/失效时直接取 sessions.ids[0]，忽略 retainedBy.mainView > 0 主会话；红配方：删掉 mainView 优先循环 → BUG-539 用例红。
+test('BUG-539 ResearchHubPanel：优先选取 retainedBy.mainView > 0 的当前主会话而非 stale 列表首项', async () => {
+  const seenSessions = []
+  const runSource = (sessionId) => {
+    seenSessions.push(sessionId)
+    return { listDir: async () => [], readText: async () => null }
+  }
+  const sessionsWithMain = (selector) => selector({
+    ids: ['s-idle-first', 's-active-main'],
+    byId: {
+      's-idle-first': { id: 's-idle-first', displayTitle: 'Other Workspace Chat', cwd: '/ws/other', blank: false, updatedAt: 10 },
+      's-active-main': { id: 's-active-main', displayTitle: 'Current Main Session', cwd: '/ws/main', retainedBy: { mainView: 1 }, blank: false, updatedAt: 5 },
+    },
+    phase: 'ready',
+    projectionsBySession: {},
+  })
+
+  render(createElement(ResearchHubPanel, {
+    useSessions: sessionsWithMain,
+    runSource,
+    methodLibrary: STUB_METHOD_LIBRARY,
+    openSession: () => {},
+    openStatus: () => {},
+    openFinal: () => {},
+    backToChat: () => {},
+    startResearch: () => {},
+    readStoredSessionId: () => 's-missing',
+    t: tZh,
+  }))
+  await flushUi(act)
+
+  assert.equal(seenSessions[0], 's-active-main', 'BUG-539：必须优先扫描 retainedBy.mainView > 0 的当前主会话，而非列表首项 s-idle-first')
+})

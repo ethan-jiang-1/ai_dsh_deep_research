@@ -33,6 +33,10 @@ export interface DeckHtmlLabels {
   readonly statusSingleSource: string
   readonly statusUntested: string
   readonly footerNote: string
+  readonly entityCol?: string
+  readonly metricCol?: string
+  readonly trapCol?: string
+  readonly tierBreakdownLabel?: string
 }
 
 export const DEFAULT_DECK_LABELS: DeckHtmlLabels = {
@@ -59,6 +63,44 @@ export const DEFAULT_DECK_LABELS: DeckHtmlLabels = {
   statusSingleSource: 'Single Source',
   statusUntested: 'Untested Lens',
   footerNote: 'Generated from verified research brief data; numbers trace to canonical evidence.',
+  entityCol: 'Entity',
+  metricCol: 'Metric',
+  trapCol: 'Trap / Note',
+  tierBreakdownLabel: 'Breakdown',
+}
+
+export function slideNumber(index: number): string {
+  return String(index).padStart(2, '0')
+}
+
+/** Normalize matrix comparison header & row cell widths so omitted `columns` or short `cells` stay column-aligned. */
+export function alignComparisonTable(
+  comp: {
+    readonly columns?: readonly string[] | undefined
+    readonly rows: readonly { readonly cells?: readonly string[] | undefined; readonly metricValue: string }[]
+  },
+  defaultMetricCol: string,
+): {
+  readonly columns: readonly string[]
+  readonly padRow: (row: { readonly cells?: readonly string[] | undefined; readonly metricValue: string }) => readonly string[]
+} {
+  const maxRowLen = comp.rows.reduce((max, row) => Math.max(max, (row.cells ?? [row.metricValue]).length), 0)
+  const rawCols = comp.columns ?? []
+  const colCount = Math.max(rawCols.length, maxRowLen, 1)
+  const columns = rawCols.length >= colCount
+    ? rawCols
+    : [
+        ...rawCols,
+        ...Array.from({ length: colCount - rawCols.length }, (_, idx) => (rawCols.length === 0 && idx === 0 ? defaultMetricCol : '—')),
+      ]
+  return {
+    columns,
+    padRow: (row) => {
+      const base = row.cells ?? [row.metricValue]
+      if (base.length >= columns.length) return base
+      return [...base, ...Array.from({ length: columns.length - base.length }, () => '—')]
+    },
+  }
 }
 
 function escapeHtml(raw: string): string {
@@ -148,7 +190,7 @@ export function renderDeckHtml(brief: BriefDocument, labels: DeckHtmlLabels = DE
     slides.push(`
       <section class="slide" data-slide="${String(slides.length + 1)}">
         <header class="slide-head">
-          <span class="eyebrow">0${String(slides.length + 1)} · ${escapeHtml(labels.sectionTensions)}</span>
+          <span class="eyebrow">${slideNumber(slides.length + 1)} · ${escapeHtml(labels.sectionTensions)}</span>
           <h2>${escapeHtml(labels.sectionTensions)}</h2>
         </header>
         <div class="tension-grid">${tensionCards}</div>
@@ -158,8 +200,12 @@ export function renderDeckHtml(brief: BriefDocument, labels: DeckHtmlLabels = DE
   // Slide 3..N: Comparisons (each comparison block or combined cleanly)
   for (const comp of brief.comparisons) {
     const isBars = comp.kind === 'bars' || comp.kind === 'stages'
-    const colsHtml = !isBars && comp.columns && comp.columns.length > 0
-      ? `<thead><tr><th>Entity</th>${comp.columns.map((c) => `<th>${escapeHtml(c)}</th>`).join('')}<th>Trap / Note</th></tr></thead>`
+    const entityCol = labels.entityCol ?? DEFAULT_DECK_LABELS.entityCol!
+    const metricCol = labels.metricCol ?? DEFAULT_DECK_LABELS.metricCol!
+    const trapCol = labels.trapCol ?? DEFAULT_DECK_LABELS.trapCol!
+    const aligned = isBars ? null : alignComparisonTable(comp, metricCol)
+    const colsHtml = aligned !== null
+      ? `<thead><tr><th>${escapeHtml(entityCol)}</th>${aligned.columns.map((c) => `<th>${escapeHtml(c)}</th>`).join('')}<th>${escapeHtml(trapCol)}</th></tr></thead>`
       : ''
 
     const bodyHtml = isBars
@@ -179,7 +225,7 @@ export function renderDeckHtml(brief: BriefDocument, labels: DeckHtmlLabels = DE
             </div>`
         }).join('\n')}</div>`
       : `<div class="table-wrap"><table class="matrix-table">${colsHtml}<tbody>${comp.rows.map((row) => {
-          const cells = (row.cells ?? [row.metricValue]).map((c) => `<td>${escapeHtml(c)}</td>`).join('')
+          const cells = aligned!.padRow(row).map((c) => `<td>${escapeHtml(c)}</td>`).join('')
           const trapCell = row.trap
             ? `<span class="trap-pill">${escapeHtml(row.trap)}</span>`
             : (row.tag ? `<span class="row-tag">${escapeHtml(row.tag)}</span>` : '—')
@@ -190,7 +236,7 @@ export function renderDeckHtml(brief: BriefDocument, labels: DeckHtmlLabels = DE
     slides.push(`
       <section class="slide" data-slide="${String(slides.length + 1)}">
         <header class="slide-head">
-          <span class="eyebrow">0${String(slides.length + 1)} · ${escapeHtml(labels.sectionComparisons)}</span>
+          <span class="eyebrow">${slideNumber(slides.length + 1)} · ${escapeHtml(labels.sectionComparisons)}</span>
           <h2>${escapeHtml(comp.title)}</h2>
           ${comp.subtitle ? `<p class="subtitle">${escapeHtml(comp.subtitle)}</p>` : ''}
         </header>
@@ -214,7 +260,7 @@ export function renderDeckHtml(brief: BriefDocument, labels: DeckHtmlLabels = DE
     slides.push(`
       <section class="slide" data-slide="${String(slides.length + 1)}">
         <header class="slide-head">
-          <span class="eyebrow">0${String(slides.length + 1)} · ${escapeHtml(labels.sectionDecisions)}</span>
+          <span class="eyebrow">${slideNumber(slides.length + 1)} · ${escapeHtml(labels.sectionDecisions)}</span>
           <h2>${escapeHtml(labels.sectionDecisions)}</h2>
         </header>
         <div class="decision-grid">${decisionCards}</div>
@@ -236,16 +282,17 @@ export function renderDeckHtml(brief: BriefDocument, labels: DeckHtmlLabels = DE
     ? `<div class="priorities-box"><strong>${escapeHtml(labels.prioritiesLabel)}</strong><ul>${brief.boundaries.nextPriorities.map((p) => `<li>${escapeHtml(p)}</li>`).join('')}</ul></div>`
     : ''
 
+  const tierBreakdownLabel = labels.tierBreakdownLabel ?? DEFAULT_DECK_LABELS.tierBreakdownLabel!
   slides.push(`
     <section class="slide" data-slide="${String(slides.length + 1)}">
       <header class="slide-head">
-        <span class="eyebrow">0${String(slides.length + 1)} · ${escapeHtml(labels.sectionBoundaries)}</span>
+        <span class="eyebrow">${slideNumber(slides.length + 1)} · ${escapeHtml(labels.sectionBoundaries)}</span>
         <h2>${escapeHtml(labels.sectionBoundaries)}</h2>
       </header>
       <div class="audit-strip">
         <div class="audit-stat"><span>${escapeHtml(labels.verifiedLabel)}</span><strong>${String(brief.boundaries.verifiedCount)}</strong></div>
         ${brief.boundaries.reviewRounds !== undefined ? `<div class="audit-stat"><span>${escapeHtml(labels.roundsLabel)}</span><strong>${String(brief.boundaries.reviewRounds)}</strong></div>` : ''}
-        ${brief.boundaries.tierBreakdown ? `<div class="audit-stat wide"><span>Breakdown</span><strong>${escapeHtml(brief.boundaries.tierBreakdown)}</strong></div>` : ''}
+        ${brief.boundaries.tierBreakdown ? `<div class="audit-stat wide"><span>${escapeHtml(tierBreakdownLabel)}</span><strong>${escapeHtml(brief.boundaries.tierBreakdown)}</strong></div>` : ''}
       </div>
       <div class="blindspot-grid">${blindspotCards}</div>
       ${prioritiesHtml}
@@ -416,7 +463,8 @@ export function renderDeckHtml(brief: BriefDocument, labels: DeckHtmlLabels = DE
   .deck-footer { text-align: center; font-size: 11.5px; color: var(--muted); padding-bottom: 24px; }
   @media print {
     .topbar { display: none !important; }
-    .slide { display: block !important; page-break-after: always; box-shadow: none; }
+    .slide { display: block !important; page-break-after: always; break-after: page; box-shadow: none; }
+    .slide:last-child { page-break-after: auto; break-after: auto; }
   }
 </style>
 </head>

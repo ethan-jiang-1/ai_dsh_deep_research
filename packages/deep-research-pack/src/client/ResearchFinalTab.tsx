@@ -13,7 +13,7 @@ import type { InputActions } from '@deepseek-ai/dsh-client-ui-conversation/clien
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import { extractNextVersionPriorities, rerunTriageRowsOf } from '../lib/run/rerun-triage.ts'
 import {
-  FINAL_LEDGER_DIR, FINAL_NAME, FINAL_REVIEW_NAME, briefTargetOf, finalReadPlan, finalTargetOf, finalViewOf, sessionFileOf, watchTargetOf,
+  FINAL_BRIEF_NAME, FINAL_LEDGER_DIR, FINAL_NAME, FINAL_REVIEW_NAME, briefTargetOf, finalReadPlan, finalTargetOf, finalViewOf, sessionFileOf, watchTargetOf,
 } from '../lib/run/final-target.ts'
 import { parseBriefDocument, type BriefDocument } from '../lib/run/brief-schema.ts'
 import { readArtifact, readStateOf, type ArtifactState } from '../lib/run/artifact-read.ts'
@@ -25,6 +25,7 @@ import { evidenceAddressOf, isEvidenceAddress, normalizeEvidenceRelPath } from '
 import type { EvidencePreviewEntry } from '../lib/run/evidence-preview.ts'
 import { linkifyEvidenceCitations } from '../lib/run/citation-linkify.ts'
 import { BriefView, downloadBriefDeckHtml } from './research-final/BriefView.tsx'
+import { buildFinalBars, fetchWatchVersion, resolveLoadedView, shouldShowStudioToc } from './research-final/brief-status.ts'
 import { CitationHoverLayer } from './research-final/CitationHoverLayer.tsx'
 import { ClaimsAuditView } from './research-final/ClaimsAuditView.tsx'
 import { FinalFollowupFooter } from './research-final/FinalFollowupFooter.tsx'
@@ -161,9 +162,7 @@ export function ResearchFinalTab(props: ResearchFinalTabProps): ReactNode {
     const nextBriefState: ArtifactState = briefArt === null
       ? 'absent'
       : briefArt.state === 'ok' && parsedBrief === null ? 'invalid' : briefArt.state
-    const nextView: FinalView = userSelectedViewRef.current
-      ? viewRef.current
-      : (parsedBrief !== null ? 'brief' : 'reader')
+    const nextView = resolveLoadedView(userSelectedViewRef.current, viewRef.current, parsedBrief)
     targetNamesRef.current = { audit: target.audit, readerName: target.reader, briefName: resolvedBriefName }
     const effectiveView = nextView === 'claims' ? 'audit' : nextView
     const primaryName = watchTargetOf({
@@ -185,9 +184,9 @@ export function ResearchFinalTab(props: ResearchFinalTabProps): ReactNode {
     setShownVersion(target.version)
     setFallback(target.fallback)
     setVersions(latest)
-    if (!userSelectedViewRef.current && parsedBrief !== null) {
-      setView('brief')
-      viewRef.current = 'brief'
+    if (nextView !== viewRef.current) {
+      setView(nextView)
+      viewRef.current = nextView
     }
     versionRef.current = null
     const reviewText = reviewArt.state === 'ok' ? reviewArt.text : null
@@ -195,9 +194,9 @@ export function ResearchFinalTab(props: ResearchFinalTabProps): ReactNode {
     const reading = readinessOfSources({ reviewText, declarationText, hasReviewDir: viewIo.names.has('review') })
     setReviewVerdict(reviewVerdictOf(reading, { review: reviewArt.state, readiness: readinessArt.state }))
     setReviewDetail(reading.detail ?? null)
-    const token = await io.runSource(sessionId).version(`${viewIo.dir}/${primaryName}`, { signal })
+    const token = await fetchWatchVersion(io.runSource(sessionId), viewIo.dir, primaryName, resolvedBriefName, signal)
     if (isStale()) return
-    if (token.ok) versionRef.current = token.value
+    if (token !== null) versionRef.current = token
     setLoading(false)
     setStale(false)
   }, [sessionId, plan, failLoad])
@@ -239,11 +238,32 @@ export function ResearchFinalTab(props: ResearchFinalTabProps): ReactNode {
     versionRef.current = null
     const controller = new AbortController()
     void (async () => {
-      const token = await ioRef.current.runSource(sessionId).version(`${targetRef.current!.dir}/${name}`, { signal: controller.signal })
-      if (!controller.signal.aborted && token.ok) versionRef.current = token.value
+      const token = await fetchWatchVersion(
+        ioRef.current.runSource(sessionId), targetRef.current!.dir, name, names.briefName, controller.signal,
+      )
+      if (!controller.signal.aborted && token !== null) versionRef.current = token
     })()
     return () => controller.abort()
   }, [view, bodyState, readerState, briefState, sessionId])
+
+  const wasVisibleRef = useRef(tab.tab.visible)
+  useEffect(() => {
+    const prev = wasVisibleRef.current
+    wasVisibleRef.current = tab.tab.visible
+    if (prev || !tab.tab.visible || sessionId === undefined || targetRef.current === null) return
+    const controller = new AbortController()
+    void (async () => {
+      const target = targetRef.current
+      if (target === null) return
+      const token = await fetchWatchVersion(
+        ioRef.current.runSource(sessionId), target.dir, target.name, targetNamesRef.current.briefName, controller.signal,
+      )
+      if (controller.signal.aborted || token === null || versionRef.current === token) return
+      versionRef.current = token
+      void load(controller.signal)
+    })()
+    return () => controller.abort()
+  }, [tab.tab.visible, sessionId, load])
 
   useEffect(() => {
     if (sessionId === undefined) return
@@ -252,11 +272,13 @@ export function ResearchFinalTab(props: ResearchFinalTabProps): ReactNode {
       void (async () => {
         const target = targetRef.current
         if (target === null) return
-        const token = await ioRef.current.runSource(sessionId).version(`${target.dir}/${target.name}`, { signal: controller.signal })
-        if (controller.signal.aborted || !token.ok) return
-        if (versionRef.current === null) { versionRef.current = token.value; return }
-        if (token.value === versionRef.current) return
-        versionRef.current = token.value
+        const token = await fetchWatchVersion(
+          ioRef.current.runSource(sessionId), target.dir, target.name, targetNamesRef.current.briefName, controller.signal,
+        )
+        if (controller.signal.aborted || token === null) return
+        if (versionRef.current === null) { versionRef.current = token; return }
+        if (token === versionRef.current) return
+        versionRef.current = token
         if (visibleRef.current) setStale(true)
         else void load(controller.signal)
       })()
@@ -273,14 +295,12 @@ export function ResearchFinalTab(props: ResearchFinalTabProps): ReactNode {
 
   useEffect(() => {
     const bind = (tab.tab.actions as { bindCommands?: (cmds: { refresh: () => void }) => () => void }).bindCommands
-    if (typeof bind !== 'function') return
-    return bind({ refresh: reloadManually })
+    if (typeof bind === 'function') return bind({ refresh: reloadManually })
+    return undefined
   }, [tab.tab.actions, reloadManually])
 
   const { getCached: getCachedEvidence, loadPreview: loadEvidencePreview } = useEvidencePreview({
-    sessionId,
-    getBundleDir: () => targetRef.current?.dir ?? plan?.dir ?? null,
-    runSource: props.runSource,
+    sessionId, getBundleDir: () => targetRef.current?.dir ?? plan?.dir ?? null, runSource: props.runSource,
   })
 
   const inspectInStudio = useCallback((relPath: string, forceRetry = false): void => {
@@ -302,8 +322,7 @@ export function ResearchFinalTab(props: ResearchFinalTabProps): ReactNode {
   const openEvidenceSplit = useCallback((rawPath: string): void => {
     if (sessionId === undefined || plan === null) return
     const cleaned = rawPath.trim().replace(/^\.\//, '')
-    const bundleDir = targetRef.current?.dir ?? plan.dir
-    const targetAddr = isEvidenceAddress(rawPath) ? rawPath : evidenceAddressOf(sessionId, bundleDir, cleaned)
+    const targetAddr = isEvidenceAddress(rawPath) ? rawPath : evidenceAddressOf(sessionId, targetRef.current?.dir ?? plan.dir, cleaned)
     if (!isEvidenceAddress(targetAddr)) return
     const openResource = (tab.tab.actions as { openResource?: (addr: string, opts?: { preferNewPane?: boolean }) => void }).openResource
     if (typeof openResource === 'function') openResource(targetAddr, { preferNewPane: true })
@@ -312,11 +331,8 @@ export function ResearchFinalTab(props: ResearchFinalTabProps): ReactNode {
   const openEvidence = useCallback((rawPath: string): void => {
     if (sessionId === undefined || plan === null) return
     const cleaned = normalizeEvidenceRelPath(rawPath)
-    if (studioActive && cleaned !== null) {
-      inspectInStudio(cleaned)
-      return
-    }
-    openEvidenceSplit(rawPath)
+    if (studioActive && cleaned !== null) inspectInStudio(cleaned)
+    else openEvidenceSplit(rawPath)
   }, [sessionId, plan, studioActive, inspectInStudio, openEvidenceSplit])
 
   const inputActions = (props as { inputActions?: InputActions }).inputActions
@@ -397,17 +413,22 @@ export function ResearchFinalTab(props: ResearchFinalTabProps): ReactNode {
     </>
   )
 
-  const bars: Array<{ readonly key: string; readonly text: string; readonly btn: string; readonly title?: string }> = []
-  if (stale) bars.push({ key: 'stale', text: props.t('finalUpdated'), btn: props.t('finalReload') })
-  if (noticeKey !== null) bars.push({ key: 'notice', text: props.t(noticeKey), btn: props.t('retry') })
-  if (reviewNoticeKey !== null) {
-    bars.push({ key: 'review', text: props.t(reviewNoticeKey), btn: props.t('retry'), ...(reviewDetail !== null ? { title: reviewDetail } : {}) })
-  }
+  const docKey = sessionId !== undefined ? `${sessionId}:${plan.dir}` : undefined
+  const showStudioToc = shouldShowStudioToc(showingBrief, linkifiedMarkdown)
+  const bars = buildFinalBars({
+    stale,
+    noticeKey,
+    briefState,
+    briefName: briefName ?? FINAL_BRIEF_NAME,
+    reviewNoticeKey,
+    reviewDetail,
+    t: props.t,
+  })
 
   return (
     <div ref={setRootEl} className={css.root} data-final-layout={studioActive ? 'studio' : 'sidebar'}>
       {bars.map((bar) => (
-        <div key={bar.key} className={css.bar} title={bar.title}>
+        <div key={bar.key} className={css.bar} role={bar.alert ? 'alert' : undefined} title={bar.title}>
           <span className={css.barText}>{bar.text}</span>
           <button type="button" className={css.linkButton} onClick={reloadManually}>{bar.btn}</button>
         </div>
@@ -438,31 +459,27 @@ export function ResearchFinalTab(props: ResearchFinalTabProps): ReactNode {
       />
 
       {studioActive && view !== 'claims' ? (
-        <div key="studio-shell" className={css.studioShell} data-testid="final-studio-shell">
-          {showingBrief
-            ? <div />
-            : <FinalToc markdown={linkifiedMarkdown} bodyRef={bodyRef} bodyEl={bodyEl} mode="sticky" t={props.t} />}
+        <div
+          key="studio-shell"
+          className={showStudioToc ? css.studioShell : `${css.studioShell} ${css.studioShellNoToc ?? ''}`}
+          data-testid="final-studio-shell"
+        >
+          {showStudioToc && <FinalToc markdown={linkifiedMarkdown} bodyRef={bodyRef} bodyEl={bodyEl} mode="sticky" t={props.t} />}
           <div ref={assignBodyEl} className={`${css.body} ${css.studioBody}`}>
             <div className={css.studioProse}>{proseContent}</div>
           </div>
           <StudioInspectorPane
-            mode={studioTab}
-            onChangeMode={setStudioTab}
-            claimsSummary={claimsSummary}
-            inspectedRelPath={inspectedRel}
-            inspectedEntry={inspectedEntry}
-            onInspectEvidence={(rel) => { inspectInStudio(rel) }}
-            onOpenEvidenceSplit={openEvidenceSplit}
-            onRetryEvidence={() => { if (inspectedRel !== null) inspectInStudio(inspectedRel, true) }}
-            onRetryClaims={reloadManually}
-            t={props.t}
+            docKey={docKey} mode={studioTab} onChangeMode={setStudioTab} claimsSummary={claimsSummary}
+            inspectedRelPath={inspectedRel} inspectedEntry={inspectedEntry}
+            onInspectEvidence={(rel) => { inspectInStudio(rel) }} onOpenEvidenceSplit={openEvidenceSplit}
+            onRetryEvidence={() => { if (inspectedRel !== null) inspectInStudio(inspectedRel, true) }} onRetryClaims={reloadManually} t={props.t}
           />
         </div>
       ) : (
         <div key="sidebar-body" ref={assignBodyEl} className={css.body}>
           {view === 'claims' ? (
             <div className={isFullscreen ? css.claimsFullscreenWrap : undefined}>
-              <ClaimsAuditView summary={claimsSummary} onOpenEvidence={openEvidenceSplit} onRetry={reloadManually} t={props.t} />
+              <ClaimsAuditView docKey={docKey} summary={claimsSummary} onOpenEvidence={openEvidenceSplit} onRetry={reloadManually} t={props.t} />
               {followupFooter}
             </div>
           ) : proseContent}

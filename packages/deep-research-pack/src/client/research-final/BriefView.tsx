@@ -11,7 +11,7 @@ import type {
   BriefEvidenceTier,
   BriefTrend,
 } from '../../lib/run/brief-schema.ts'
-import { renderDeckHtml, type DeckHtmlLabels } from '../../lib/run/deck-html.ts'
+import { alignComparisonTable, renderDeckHtml, type DeckHtmlLabels } from '../../lib/run/deck-html.ts'
 import css from './BriefView.module.css'
 
 export interface BriefViewProps {
@@ -76,6 +76,10 @@ export function deckHtmlLabelsOf(t: TranslateNS<'deepResearchPack'>): DeckHtmlLa
     statusSingleSource: t('finalBriefStatusSingleSource'),
     statusUntested: t('finalBriefStatusUntested'),
     footerNote: t('finalBriefFooterNote'),
+    entityCol: t('finalBriefEntityCol'),
+    metricCol: t('finalBriefMetricCol'),
+    trapCol: t('finalBriefTrapCol'),
+    tierBreakdownLabel: t('finalBriefTierBreakdownLabel'),
   }
 }
 
@@ -227,46 +231,51 @@ export function BriefView({ brief, onOpenEvidence, t }: BriefViewProps): ReactNo
                 ))}
               </div>
             ) : (
-              <div className={css.tableWrap}>
-                <table className={css.matrixTable}>
-                  <thead>
-                    <tr>
-                      <th>{t('finalBriefEntityCol')}</th>
-                      {(comp.columns ?? []).map((col) => <th key={col}>{col}</th>)}
-                      <th>{t('finalBriefTrapCol')}</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {comp.rows.map((row, idx) => (
-                      <tr key={`${row.name}:${idx}`}>
-                        <td>
-                          <strong>{row.name}</strong>
-                          {row.tier !== undefined && <> <Tag tone={tierToneOf(row.tier)}>{row.tier}</Tag></>}
-                          {row.evidenceRef !== undefined && (
-                            <div>
-                              <button
-                                type="button"
-                                className={css.refButton}
-                                onClick={() => { onOpenEvidence(row.evidenceRef!) }}
-                              >
-                                {row.evidenceRef}
-                              </button>
-                            </div>
-                          )}
-                        </td>
-                        {(row.cells ?? [row.metricValue]).map((cell, ci) => <td key={ci}>{cell}</td>)}
-                        <td>
-                          {row.trap !== undefined
-                            ? <span className={css.trapPill}>{row.trap}</span>
-                            : row.tag !== undefined
-                              ? <Tag tone="outline">{row.tag}</Tag>
-                              : '—'}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
+              (() => {
+                const aligned = alignComparisonTable(comp, t('finalBriefMetricCol'))
+                return (
+                  <div className={css.tableWrap}>
+                    <table className={css.matrixTable}>
+                      <thead>
+                        <tr>
+                          <th>{t('finalBriefEntityCol')}</th>
+                          {aligned.columns.map((col, ci) => <th key={`${col}:${ci}`}>{col}</th>)}
+                          <th>{t('finalBriefTrapCol')}</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {comp.rows.map((row, idx) => (
+                          <tr key={`${row.name}:${idx}`}>
+                            <td>
+                              <strong>{row.name}</strong>
+                              {row.tier !== undefined && <> <Tag tone={tierToneOf(row.tier)}>{row.tier}</Tag></>}
+                              {row.evidenceRef !== undefined && (
+                                <div>
+                                  <button
+                                    type="button"
+                                    className={css.refButton}
+                                    onClick={() => { onOpenEvidence(row.evidenceRef!) }}
+                                  >
+                                    {row.evidenceRef}
+                                  </button>
+                                </div>
+                              )}
+                            </td>
+                            {aligned.padRow(row).map((cell, ci) => <td key={ci}>{cell}</td>)}
+                            <td>
+                              {row.trap !== undefined
+                                ? <span className={css.trapPill}>{row.trap}</span>
+                                : row.tag !== undefined
+                                  ? <Tag tone="outline">{row.tag}</Tag>
+                                  : '—'}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                )
+              })()
             )}
           </>
         )
@@ -329,7 +338,7 @@ export function BriefView({ brief, onOpenEvidence, t }: BriefViewProps): ReactNo
             )}
             {brief.boundaries.tierBreakdown !== undefined && (
               <div className={css.auditStat}>
-                <span className={css.auditStatLabel}>Tier</span>
+                <span className={css.auditStatLabel}>{t('finalBriefTierLabel')}</span>
                 <strong className={css.auditStatVal}>{brief.boundaries.tierBreakdown}</strong>
               </div>
             )}

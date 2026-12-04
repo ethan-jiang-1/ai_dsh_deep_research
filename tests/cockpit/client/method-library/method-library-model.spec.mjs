@@ -104,3 +104,19 @@ test('pickSelectedEntry：查询态从 filtered 选，非查询从全量选；�
   assert.equal(pickSelectedEntry({ entries, filtered: [b], segment: 'mine', query: 'q', selectedName: 'a' }), null);
   assert.equal(pickSelectedEntry({ entries, filtered: [], segment: 'mine', query: '', selectedName: 'a' }), a);
 });
+
+// 负例留证 2026-12-04：BUG-556——我的库按 entry.name 选行导致同名条目总是命中第一条；红配方：移除 mineEntryKeys 或仅按 name 匹配 → BUG-556 用例红。
+test('BUG-556 mineEntryKeys & pickSelectedEntry：同名自定义条目生成唯一索引键并精确区分选中引用', async () => {
+  const model = await import('../../../../packages/deep-research-pack/src/client/method-library/model.ts');
+  assert.equal(typeof model.mineEntryKeys, 'function', 'BUG-556：model.ts 必须导出 mineEntryKeys');
+  const first = { name: '重复法', sections: { source: 'A' } };
+  const second = { name: '重复法', sections: { source: 'B' } };
+  const entries = [first, second];
+  const keys = model.mineEntryKeys(entries);
+  assert.notEqual(keys.get(first), keys.get(second), '同名不同实例条目必须生成不同渲染 key');
+  assert.equal(
+    pickSelectedEntry({ entries, filtered: entries, segment: 'mine', query: '', selectedName: '重复法', selectedKey: keys.get(second), entryKeys: keys }),
+    second,
+    'BUG-556：选第二条同名条目时 pickSelectedEntry 必须返回第二条而非总是第一条',
+  );
+});

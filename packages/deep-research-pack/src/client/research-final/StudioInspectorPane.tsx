@@ -13,6 +13,7 @@ import css from '../ResearchFinalTab.module.css'
 export type StudioInspectorTab = 'claims' | 'evidence'
 
 export interface StudioInspectorPaneProps {
+  readonly docKey?: string | undefined
   readonly mode: StudioInspectorTab
   readonly onChangeMode: (next: StudioInspectorTab) => void
   readonly claimsSummary: ClaimsAuditSummary | null
@@ -27,7 +28,7 @@ export interface StudioInspectorPaneProps {
 
 export function StudioInspectorPane(props: StudioInspectorPaneProps): ReactNode {
   const {
-    mode, onChangeMode, claimsSummary, inspectedRelPath, inspectedEntry,
+    docKey, mode, onChangeMode, claimsSummary, inspectedRelPath, inspectedEntry,
     onInspectEvidence, onOpenEvidenceSplit, onRetryEvidence, onRetryClaims, t,
   } = props
   const controlId = useId()
@@ -49,6 +50,7 @@ export function StudioInspectorPane(props: StudioInspectorPaneProps): ReactNode 
       <div className={css.studioInspectorBody}>
         {mode === 'claims' ? (
           <ClaimsAuditView
+            docKey={docKey}
             summary={claimsSummary}
             onOpenEvidence={(rel) => {
               onInspectEvidence(rel)

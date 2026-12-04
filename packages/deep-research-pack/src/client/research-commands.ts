@@ -96,6 +96,33 @@ export function registerResearchCommands(ctx: ClientContext, deps: ResearchComma
   ;(ctx as unknown as {
     inject(names: readonly string[], callback: (scoped: ClientContext & { readonly commandUi: CommandUiContract }) => void): void
   }).inject(['commandUi'], (scoped) => {
+    scoped.effect(() => {
+      const ui = scoped.commandUi as unknown as {
+        candidates?: (session: unknown, req: unknown) => Promise<readonly { readonly name: string; readonly label?: string; readonly description?: string }[]>
+      }
+      const hasOwn = Object.prototype.hasOwnProperty.call(ui, 'candidates')
+      const origDesc = hasOwn ? Object.getOwnPropertyDescriptor(ui, 'candidates') : undefined
+      const proto = Object.getPrototypeOf(ui) as typeof ui | null
+      const baseFn = hasOwn ? ui.candidates : proto?.candidates
+      if (typeof baseFn !== 'function') return () => {}
+      Object.defineProperty(ui, 'candidates', {
+        configurable: true,
+        writable: true,
+        value: async function localizedDefaultsCandidate(this: unknown, session: unknown, req: unknown) {
+          const rows = await baseFn.call(this, session, req)
+          return rows.map((row) => (
+            row.name === RESEARCH_CMD_DEFAULTS
+              ? { ...row, label: t('cmdDefaultsLabel'), description: t('cmdDefaultsDesc') }
+              : row
+          ))
+        },
+      })
+      return () => {
+        if (origDesc !== undefined) Object.defineProperty(ui, 'candidates', origDesc)
+        else Reflect.deleteProperty(ui, 'candidates')
+      }
+    }, 'deep-research-pack: /research-defaults slash menu locale overlay')
+
     scoped.effect(() => scoped.commandUi.decorate({
       name: RESEARCH_CMD_DEFAULTS,
       available: () => true,

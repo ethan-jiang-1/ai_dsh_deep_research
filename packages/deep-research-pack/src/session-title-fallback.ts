@@ -64,7 +64,25 @@ function normalizeText(raw: string): string {
   return raw.replace(/\s+/g, ' ').trim()
 }
 
-const SYSTEM_TEXT_PREFIX_RE = /^(?:<system-reminder>|<goal_|Team message from |Background subagent )/
+const SYSTEM_TEXT_PREFIX_RE = /^(?:<system-reminder>|<system_notice>|<goal_|Team message from |Background subagent )/
+const INLINE_SYSTEM_TAG_RE = /<(?:system-reminder|system_notice|goal_round)>[\s\S]*?<\/(?:system-reminder|system_notice|goal_round)>/gi
+const MARKDOWN_HEADING_RE = /^#{1,6}\s+/
+
+const UNUSABLE_SESSION_TITLES = new Set([
+  '未命名',
+  'untitled',
+  '新研究',
+  'new research',
+  '未命名研究',
+  'untitled research',
+])
+
+function cleanMessageTextForTitle(raw: string): string {
+  const withoutTags = raw.replace(INLINE_SYSTEM_TAG_RE, ' ')
+  const collapsed = normalizeText(withoutTags)
+  const strippedHeading = collapsed.replace(MARKDOWN_HEADING_RE, '')
+  return normalizeText(strippedHeading)
+}
 
 function isNonSystemText(text: string): boolean {
   return text.length > 0 && !SYSTEM_TEXT_PREFIX_RE.test(text)
@@ -107,16 +125,21 @@ export function isResearchRunActiveInEvents(
 
 function extractTextFromContent(content: unknown): string | undefined {
   if (typeof content === 'string') {
-    const normalized = normalizeText(content)
-    return isNonSystemText(normalized) ? normalized : undefined
+    const rawTrimmed = normalizeText(content)
+    if (!isNonSystemText(rawTrimmed)) {
+      const cleaned = cleanMessageTextForTitle(content)
+      return isUsableTitle(cleaned) ? cleaned : undefined
+    }
+    const cleaned = cleanMessageTextForTitle(content)
+    return cleaned.length > 0 ? cleaned : undefined
   }
   if (!Array.isArray(content)) return undefined
   const parts: string[] = []
   for (const block of content) {
     if (!isRecord(block) || block.type !== 'text' || typeof block.text !== 'string') continue
-    const normalized = normalizeText(block.text)
-    if (isNonSystemText(normalized)) {
-      parts.push(normalized)
+    const cleaned = cleanMessageTextForTitle(block.text)
+    if (isNonSystemText(cleaned)) {
+      parts.push(cleaned)
     }
   }
   if (parts.length === 0) return undefined
@@ -131,8 +154,8 @@ function extractInboxText(data: unknown): string | undefined {
     const fromContent = extractTextFromContent(item.content)
     if (fromContent) return fromContent
     if (typeof item.text === 'string') {
-      const normalized = normalizeText(item.text)
-      if (isNonSystemText(normalized)) return normalized
+      const cleaned = cleanMessageTextForTitle(item.text)
+      if (isNonSystemText(cleaned)) return cleaned
     }
   }
   return undefined
@@ -172,7 +195,7 @@ function isUsableTitle(candidate: string | undefined): candidate is string {
   if (!candidate) return false
   const trimmed = normalizeText(candidate)
   if (trimmed.length === 0) return false
-  return trimmed !== '未命名' && trimmed.toLowerCase() !== 'untitled'
+  return !UNUSABLE_SESSION_TITLES.has(trimmed.toLowerCase())
 }
 
 /**

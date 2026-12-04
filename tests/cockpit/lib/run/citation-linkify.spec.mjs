@@ -39,3 +39,17 @@ test('EXP-034 citation-linkify：多反引号代码跨度内含单反引号不�
   assert.ok(out.includes('~~~\n[来源: evidence/tilde-fence.md]\n~~~'), '~~~ 围栏内不得被 linkify')
   assert.ok(out.includes('[来源: evidence/real.md](evidence/real.md)'), '真实正文 citation 正常转换')
 })
+
+// 负例留证 2026-12-04：BUG-542——replaceCitationsAvoidingLinks 在未链接 [ 处切片丢弃前置反斜杠导致 \[ 被误转成链接；红配方：恢复 plain.indexOf('[') 切片 → BUG-542 用例红。
+test('BUG-542 citation-linkify：反斜杠转义 \\[ 不被视为引用或链接边界，双反斜杠 \\\\[ 正常转换', () => {
+  const md = [
+    '转义方括号示例 \\[来源: evidence/escaped.md]。',
+    '偶数反斜杠示例 \\\\[来源: evidence/real.md]。',
+    '单独转义左括号 \\[注] 后方的正常引用 [来源: evidence/after.md]。',
+  ].join('\n')
+  const out = linkifyEvidenceCitations(md)
+  assert.equal(out.includes('(evidence/escaped.md)'), false, `BUG-542：转义 \\[ 不得被 linkify，实际=${out}`)
+  assert.ok(out.includes('\\[来源: evidence/escaped.md]'), `BUG-542：转义文本须原样保留，实际=${out}`)
+  assert.ok(out.includes('\\\\[来源: evidence/real.md](evidence/real.md)'), `BUG-542：双反斜杠转义反斜杠本身后应正常 linkify，实际=${out}`)
+  assert.ok(out.includes('\\[注] 后方的正常引用 [来源: evidence/after.md](evidence/after.md)'), `BUG-542：前置转义方括号不得破坏后续引用，实际=${out}`)
+})

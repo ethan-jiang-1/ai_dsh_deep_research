@@ -407,6 +407,23 @@ export const zhCockpit = {
   sidebarTimeMinutes: '{n}分钟',
   sidebarTimeHours: '{n}小时',
   sidebarTimeDays: '{n}天',
+  sidebarSessionsTreeAria: '研究与对话列表',
+  sidebarRenameInputAria: '重命名标题',
+  sidebarShortcutInPanelNotice: '当前处于全屏工作台，请先返回对话再使用该快捷键',
+  sidebarPromoteFromOtherPrompt: '请基于先前的「{role}」会话（{title}）发起一份正式深度研究，先整理简洁的调研方案供我确认。',
+  finalBriefMetricCol: '指标',
+  finalBriefTierBreakdownLabel: '细分',
+  finalBriefTierLabel: '分级',
+  finalBriefEmptyFallback: '简报文件「{name}」为空，已切换为其他可用视图',
+  finalBriefInvalidFallback: '简报文件「{name}」格式无效，已切换为其他可用视图',
+  finalBriefReadFailedFallback: '无法读取简报文件「{name}」，已切换为其他可用视图',
+  statusProtocolOutput: '交付预期',
+  statusProtocolDeviations: '允许偏离',
+  statusProtocolLengthRange: '{min}–{max} {unit}',
+  statusProtocolLengthMin: '不少于 {min} {unit}',
+  statusProtocolLengthMax: '不超过 {max} {unit}',
+  cmdDefaultsLabel: '研究默认值',
+  cmdDefaultsDesc: '查看或修改当前工作区项目研究默认配置',
 } as const
 
 export type CockpitLocaleKey = keyof typeof zhCockpit

@@ -8,6 +8,13 @@ import { flushUi, loadRtl, makeMaliciousRunSource, makeTranslator } from '../../
 const { CitationHoverLayer } = await import('../../../../packages/deep-research-pack/src/client/research-final/CitationHoverLayer.tsx')
 const { FinalToc } = await import('../../../../packages/deep-research-pack/src/client/research-final/FinalToc.tsx')
 const { useEvidencePreview } = await import('../../../../packages/deep-research-pack/src/client/research-final/useEvidencePreview.ts')
+const {
+  briefNoticeKeyOf,
+  buildFinalBars,
+  fetchWatchVersion,
+  resolveLoadedView,
+  shouldShowStudioToc,
+} = await import('../../../../packages/deep-research-pack/src/client/research-final/brief-status.ts')
 
 const { render, fireEvent, cleanup, act } = await loadRtl()
 const tZh = makeTranslator(zh)
@@ -257,4 +264,159 @@ test('EXP-031/037/039 useEvidencePreview / FinalToolbar / ClaimsAuditView / Fina
     cleanup()
   }
   assert.equal(errors.some((msg) => /same key|unique "key"/i.test(msg)), false, `EXP-039: 重复项不得触发 React key 冲突: ${errors.join(' | ')}`)
+})
+
+// 负例留证 2026-12-04：BUG-548——ClaimsAuditView useEffect 依赖 [summary?.rows] 导致轮询重置筛选；红配方：依赖改回 [summary?.rows] → BUG-548 用例红。
+// 负例留证 2026-12-04：BUG-555——FinalToolbar Export HTML 无图标文字标签，575px 右栏折两行；红配方：去掉 .exportHtmlLabel display:none → BUG-555 用例红。
+test('BUG-548 & BUG-555 ClaimsAuditView / FinalToolbar：同会话核查过滤不因轮询重置、切换docKey重置、575px单行导出按钮不折行', async () => {
+  const { ClaimsAuditView } = await import('../../../../packages/deep-research-pack/src/client/research-final/ClaimsAuditView.tsx')
+  const { FinalToolbar } = await import('../../../../packages/deep-research-pack/src/client/research-final/FinalToolbar.tsx')
+  const { readFileSync } = await import('node:fs')
+  const { fileURLToPath } = await import('node:url')
+
+  const makeSummary = (ver = '1') => ({
+    claimsState: 'ok',
+    verdictsState: 'ok',
+    counts: { total: 2, supported: 1, partial: 1, unsupported: 0, insufficient: 0, unverified: 0 },
+    rows: [
+      { claimId: `C1-${ver}`, text: 'A', status: 'supported', critical: true, evidence: [], reason: null, quote: null },
+      { claimId: `C2-${ver}`, text: 'B', status: 'partial', critical: false, evidence: [], reason: 'gap', quote: null },
+    ],
+  })
+
+  const view = render(createElement(ClaimsAuditView, {
+    docKey: 's1:drt_a',
+    summary: makeSummary('1'),
+    onOpenEvidence: () => {},
+    onRetry: () => {},
+    t: tZh,
+  }))
+  fireEvent.click(view.container.querySelector('[data-testid="claims-filter-risk"]'))
+  assert.equal(view.container.querySelector('[data-testid="claims-filter-risk"]')?.getAttribute('aria-pressed'), 'true')
+
+  // 模拟后台 30s 轮询返回新 summary 引用但同 docKey
+  view.rerender(createElement(ClaimsAuditView, {
+    docKey: 's1:drt_a',
+    summary: makeSummary('2'),
+    onOpenEvidence: () => {},
+    onRetry: () => {},
+    t: tZh,
+  }))
+  assert.equal(
+    view.container.querySelector('[data-testid="claims-filter-risk"]')?.getAttribute('aria-pressed'),
+    'true',
+    'BUG-548：同 docKey 轮询刷新不得清零用户选中的风险筛选胶囊',
+  )
+
+  // 切换 docKey 时重置为 all
+  view.rerender(createElement(ClaimsAuditView, {
+    docKey: 's2:drt_b',
+    summary: makeSummary('3'),
+    onOpenEvidence: () => {},
+    onRetry: () => {},
+    t: tZh,
+  }))
+  assert.equal(
+    view.container.querySelector('[data-testid="claims-filter-all"]')?.getAttribute('aria-pressed'),
+    'true',
+    'BUG-548：切换 docKey 必须重置核查筛选至 all',
+  )
+  cleanup()
+
+  // BUG-555：FinalToolbar 导出 HTML 按钮带 aria-label + Tooltip 友好的独立标签类，CSS 在 <=680px 下收起导出文字
+  const tb = render(createElement(FinalToolbar, {
+    displayedPath: 'final/brief-v1.json',
+    view: 'brief',
+    showingBrief: true,
+    showingReader: false,
+    hasBrief: true,
+    hasReader: true,
+    hasAudit: true,
+    claimsCount: 5,
+    stateText: 'v1 · 简报',
+    stateWarn: false,
+    draftToggleLabel: null,
+    isFullscreen: false,
+    showTocToggle: false,
+    onChangeView: () => {},
+    onToggleDraft: () => {},
+    onToggleToc: () => {},
+    onOpenSplitStatus: () => {},
+    onOpenProcess: () => {},
+    onExportHtml: () => {},
+    onToggleFullscreen: () => {},
+    t: tZh,
+  }))
+  const exportBtn = tb.container.querySelector('[data-testid="final-export-html"]')
+  assert.ok(exportBtn)
+  assert.equal(exportBtn.getAttribute('aria-label'), zh.finalExportHtml, 'BUG-555：窄栏收起文字后导出 HTML 按钮必须保留完整 aria-label')
+  assert.ok(exportBtn.querySelector('svg'), 'BUG-555：导出 HTML 按钮须包含下载图标以支持窄宽图标态')
+
+  const cssText = readFileSync(
+    fileURLToPath(new URL('../../../../packages/deep-research-pack/src/client/ResearchFinalTab.module.css', import.meta.url)),
+    'utf8',
+  )
+  assert.match(cssText, /@container\s*\(max-width:\s*680px\)[\s\S]*?\.exportHtmlLabel[\s\S]*?display:\s*none/, 'BUG-555：<=680px 容器内须收起 .exportHtmlLabel 文字确保 575px 单行不折行')
+})
+
+// 负例留证 2026-12-04：BUG-543/BUG-546 回归——brief-status 纯辅助函数直测：5 种 briefState 分支穷尽映射为提示键，brief 视图自动隐藏 Studio 大纲且 brief 缺失/损坏时从 brief 视图退回读者版，联合 watch 版本涵盖 primary 与 brief，横幅包含可访问降级提示。
+test('brief-status：完备故障降级提示键、Studio大纲判定、失效视图退出、联合版本探测与横幅装配', async () => {
+  assert.equal(briefNoticeKeyOf('ok'), null)
+  assert.equal(briefNoticeKeyOf('absent'), null)
+  assert.equal(briefNoticeKeyOf('empty'), 'finalBriefEmptyFallback')
+  assert.equal(briefNoticeKeyOf('invalid'), 'finalBriefInvalidFallback')
+  assert.equal(briefNoticeKeyOf('unreadable'), 'finalBriefReadFailedFallback')
+  assert.throws(() => briefNoticeKeyOf('bogus'), /Unhandled ArtifactState/)
+
+  assert.equal(shouldShowStudioToc(true, '## A\n\n## B'), false)
+  assert.equal(shouldShowStudioToc(false, '## Single'), false)
+  assert.equal(shouldShowStudioToc(false, '## A\n\n## B'), true)
+
+  const sampleBrief = { title: 'Brief', cards: [], sections: [] }
+  assert.equal(resolveLoadedView(true, 'brief', sampleBrief), 'brief')
+  assert.equal(resolveLoadedView(true, 'brief', null), 'reader')
+  assert.equal(resolveLoadedView(false, 'reader', sampleBrief), 'brief')
+  assert.equal(resolveLoadedView(false, 'reader', null), 'reader')
+
+  const watchCalls = []
+  const version = await fetchWatchVersion(
+    {
+      version: async (path) => {
+        watchCalls.push(path)
+        return path.endsWith('/brief-v1.json')
+          ? { ok: true, value: 'v2' }
+          : { ok: true, value: 'v1' }
+      },
+    },
+    '/tmp/run',
+    'final_report.md',
+    'brief-v1.json',
+    new AbortController().signal,
+  )
+  assert.deepEqual(watchCalls, ['/tmp/run/final_report.md', '/tmp/run/brief-v1.json'])
+  assert.equal(version, 'v1|v2')
+
+  const versionWithMissingBrief = await fetchWatchVersion(
+    {
+      version: async (path) => (path.endsWith('/brief-v1.json') ? { ok: false } : { ok: true, value: 'v1' }),
+    },
+    '/tmp/run',
+    'final_report.md',
+    'brief-v1.json',
+    new AbortController().signal,
+  )
+  assert.equal(versionWithMissingBrief, 'v1|missing')
+
+  const bars = buildFinalBars({
+    stale: true,
+    noticeKey: null,
+    briefState: 'invalid',
+    briefName: 'brief-v1.json',
+    reviewNoticeKey: null,
+    reviewDetail: null,
+    t: tZh,
+  })
+  assert.deepEqual(bars.map((bar) => bar.key), ['stale', 'brief-notice'])
+  assert.equal(bars[1].alert, true)
+  assert.ok(bars[1].text.includes('brief-v1.json'))
 })

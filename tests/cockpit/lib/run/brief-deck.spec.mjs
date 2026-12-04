@@ -152,3 +152,53 @@ test('final-target briefTargetOf：精确匹配对应版本或回退工作稿，
     '点名 v2 但缺 brief-v2.json 时不得跨版本借 brief-v1.json 或工作稿',
   )
 })
+
+// 负例留证 2026-12-04：BUG-535——matrix 省略 columns 不渲染 thead 且短行 cells 不补 —；红配方：移除 alignComparisonTable → BUG-535 用例红。
+// 负例留证 2026-12-04：BUG-538——deck-html 硬编码 Entity/Trap/Breakdown 且第 10 页生成 010；红配方：改回 hardcoded 字符串或 `0${n}` → BUG-538 用例红。
+// 负例留证 2026-12-04：BUG-541——@media print 末页仍分页；红配方：删除 .slide:last-child { page-break-after: auto } → BUG-541 用例红。
+test('BUG-535 & BUG-538 & BUG-541 deck-html：表格列对齐无参columns补thead/短cells补em-dash、中文双位序号>=10、print末页不分页', () => {
+  const richBrief = {
+    ...SAMPLE,
+    tensions: [
+      { title: 'Tension 1', myth: 'm', reality: 'r', impact: 'i' },
+    ],
+    comparisons: [
+      {
+        title: '无 columns 对比表',
+        kind: 'matrix',
+        rows: [
+          { name: 'Firm A', metricValue: '10%' },
+          { name: 'Firm B', metricValue: '20%', cells: ['20%', 'Extra'] },
+        ],
+      },
+      ...Array.from({ length: 8 }, (_, idx) => ({
+        title: `Extra Table ${idx + 2}`,
+        kind: 'bars',
+        rows: [{ name: `Row ${idx}`, metricValue: '1x', barPct: 40 }],
+      })),
+    ],
+  }
+  const parsed = parseBriefDocument(JSON.stringify(richBrief))
+  assert.equal(parsed.ok, true)
+  if (!parsed.ok) return
+  const zhLabels = {
+    ...DEFAULT_DECK_LABELS,
+    lang: 'zh-CN',
+    entityCol: '主体',
+    metricCol: '指标',
+    trapCol: '口径提示 / 注释',
+    tierBreakdownLabel: '分级分布',
+  }
+  const html = renderDeckHtml(parsed.value, zhLabels)
+  // BUG-535：省略 columns 时仍输出 <thead> 且包含 localized entityCol/metricCol/trapCol，且短行补 '—'
+  assert.ok(html.includes('<thead><tr><th>主体</th><th>指标</th><th>—</th><th>口径提示 / 注释</th></tr></thead>'), 'BUG-535：无 columns 或 ragged rows 时必须对齐表头与占位列')
+  assert.ok(html.includes('<td>10%</td><td>—</td>'), 'BUG-535：短行 cells 必须补 — 与后续 Trap/Note 列对齐')
+  // BUG-538：中文化 Entity / Trap / Breakdown + 10+ 页码 padStart(2,'0') 而不是 010
+  assert.ok(!html.includes('<th>Entity</th>') && !html.includes('<th>Trap / Note</th>') && !html.includes('<span>Breakdown</span>'), 'BUG-538：中文导出不得硬编码英文 Entity / Trap / Note / Breakdown')
+  assert.ok(html.includes('分级分布'), 'BUG-538：导出 HTML 须本地化 tierBreakdownLabel')
+  assert.ok(html.includes('data-slide="10"'), '用例应生成 >= 10 张幻灯片')
+  assert.ok(!html.includes('>010 ·'), 'BUG-538：第 10 张起序号应为 10 而非 010')
+  assert.ok(html.includes('10 · '), 'BUG-538：第 10 张序号格式应为 padStart(2, "0")')
+  // BUG-541：@media print 末页禁分页
+  assert.match(html, /\.slide:last-child\s*\{[^}]*page-break-after:\s*auto/i, 'BUG-541：@media print 必须避免末页尾部多余空白分页')
+})

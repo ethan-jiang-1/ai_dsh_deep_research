@@ -213,18 +213,35 @@
   flex-shrink: 0;
 }
 
+.exportHtmlBtn {
+  flex-shrink: 0;
+}
+
 .splitReviewLabel {
+  white-space: nowrap;
+}
+
+.exportHtmlLabel {
   white-space: nowrap;
 }
 
 @container (max-width: 680px) {
   .toolbar {
-    gap: 5px;
-    padding: 6px 10px 7px;
+    gap: 4px;
+    padding: 5px 10px 6px;
   }
 
   .splitReviewLabel {
     display: none;
+  }
+
+  .exportHtmlLabel {
+    display: none;
+  }
+
+  .segmentedControl > button[role='tab'] {
+    padding: 0 7px;
+    font-size: 11.5px;
   }
 }
 
@@ -463,6 +480,10 @@
     display: grid;
     grid-template-columns: 220px minmax(0, 1fr) 330px;
     gap: 0;
+  }
+
+  .studioShellNoToc {
+    grid-template-columns: minmax(0, 1fr) 330px;
   }
 
   .studioToc {

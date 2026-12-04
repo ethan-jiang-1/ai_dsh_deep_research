@@ -29,6 +29,7 @@ import css from './ResearchSidebarBrowser.module.css'
 export interface BrowserSessionRow extends SidebarSessionItem {
   readonly id: SessionId
   readonly pinned: boolean
+  readonly persistedTitle?: string | undefined
 }
 
 export interface SidebarTimeLabels {
@@ -121,13 +122,15 @@ export function SidebarBrowserSections({
 }: SidebarBrowserSectionsProps): ReactNode {
   const totalVisibleMatches = partitioned.active.length + partitioned.delivered.length + partitioned.other.length
   const showDeliveredSection = !isSearching || partitioned.delivered.length > 0
+  const showEmptySearch = isSearching && totalVisibleMatches === 0 && partitioned.archived.length === 0
   const searchTogglePlacedInActive = !showWorkspaceBar && partitioned.active.length > 0
   const searchTogglePlacedInDelivered = !showWorkspaceBar && !searchTogglePlacedInActive && showDeliveredSection
   const searchTogglePlacedInOther = !showWorkspaceBar && !searchTogglePlacedInActive && !searchTogglePlacedInDelivered && partitioned.other.length > 0
+  const searchTogglePlacedInArchived = !showWorkspaceBar && !showEmptySearch && !searchTogglePlacedInActive && !searchTogglePlacedInDelivered && !searchTogglePlacedInOther && partitioned.archived.length > 0
 
   return (
-    <div className={css.scrollArea}>
-      {isSearching && totalVisibleMatches === 0 && partitioned.archived.length === 0 ? (
+    <div className={css.scrollArea} role="tree" aria-label={t('sidebarSessionsTreeAria')}>
+      {showEmptySearch ? (
         <div data-testid="research-sidebar-search-empty">
           {!showWorkspaceBar && (
             <div className={css.sectionHeader}>
@@ -142,7 +145,7 @@ export function SidebarBrowserSections({
       ) : (
         <>
           {partitioned.active.length > 0 && (
-            <section data-sidebar-section="active" aria-label={t('sidebarSectionActive')}>
+            <section role="group" data-sidebar-section="active" aria-label={t('sidebarSectionActive')}>
               <div className={css.sectionHeader}>
                 <span className={css.sectionHeaderLeft}>
                   <span>{t('sidebarSectionActive')}</span>
@@ -212,7 +215,7 @@ export function SidebarBrowserSections({
           )}
 
           {showDeliveredSection && (
-            <section data-sidebar-section="delivered" aria-label={t('sidebarSectionReports')}>
+            <section role="group" data-sidebar-section="delivered" aria-label={t('sidebarSectionReports')}>
               <div className={css.sectionHeader}>
                 <span className={css.sectionHeaderLeft}>
                   <span>{t('sidebarSectionReports')}</span>
@@ -253,7 +256,7 @@ export function SidebarBrowserSections({
           )}
 
           {partitioned.other.length > 0 && (
-            <section data-sidebar-section="other" aria-label={t('sidebarSectionOther')}>
+            <section role="group" data-sidebar-section="other" aria-label={t('sidebarSectionOther')}>
               <div className={css.otherDivider} />
               <div className={css.otherHeaderRow}>
                 <button
@@ -340,6 +343,7 @@ export function SidebarBrowserSections({
               <span>{t('sidebarSectionArchived')}</span>
               <span className={css.countPill}>{partitioned.archived.length}</span>
             </button>
+            {searchTogglePlacedInArchived && searchToggleButton}
           </div>
           {archivedExpanded && (
             <div className={css.otherList}>

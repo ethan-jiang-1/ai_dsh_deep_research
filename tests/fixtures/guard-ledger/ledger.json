@@ -3078,6 +3078,207 @@
       "oracleType": "canonical",
       "status": "closed",
       "redRecipe": "去掉 effectiveWorkspaceCwd 存在性校验或 wide 60s setInterval 定时器 → BUG-531 用例红"
+    },
+    {
+      "id": "BUG-532",
+      "mechanism": "observeFixedInput 在 Hub 激活态拦截 session.new 与 session.fork 并经过离页守卫检查后再放行或消费拦截",
+      "guard": "tests/cockpit/client/research-sidebar.spec.mjs",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "移除 research-sidebar-wiring observeFixedInput 中对 session.new/session.fork 的 Hub 离页拦截 → BUG-532 用例红"
+    },
+    {
+      "id": "BUG-533",
+      "mechanism": "session.rename / session.archive 快捷键仅在非面板且存在非 blank 会话时执行，面板态显式提示并阻断后台误归档，空/空白态不吞键",
+      "guard": "tests/cockpit/client/research-sidebar.spec.mjs",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "恢复在判断前无条件调用 input.consume() 与递增量计数器 → BUG-533 用例红"
+    },
+    {
+      "id": "BUG-534",
+      "mechanism": "参谋台滚动列表声明 role=\"tree\" 祖先、各分组声明 role=\"group\"，重命名弹窗及搜索框补齐明确 aria-label",
+      "guard": "tests/cockpit/client/research-sidebar.spec.mjs",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "删除 SidebarBrowserSections role=\"tree\" 或 SidebarRenameModal aria-label → BUG-534 用例红"
+    },
+    {
+      "id": "BUG-535",
+      "mechanism": "BriefView 与 deck-html 共用 alignComparisonTable 补齐缺省 columns 表头与 ragged cells 占位列",
+      "guard": "tests/cockpit/lib/run/brief-deck.spec.mjs",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "移除 alignComparisonTable 对缺省 columns 和短行 cells 的补齐 → BUG-535 用例红"
+    },
+    {
+      "id": "BUG-536",
+      "mechanism": "product-boot 真机首屏断言同步至 Research Assistant 与 4 张意图模板卡契约",
+      "guard": "checks/smoke/product-boot.entry.mjs",
+      "oracleType": "smoke-only",
+      "status": "closed",
+      "redRecipe": "恢复旧版 badge:'多智能体' 或将模板下限改回更高阈值的断言 → product-boot 冒烟红"
+    },
+    {
+      "id": "BUG-537",
+      "mechanism": "cockpit-locale openGuide 通过 dockkit addTab 打开目标指引页签并锁定 [data-research-face] 主体采集文本",
+      "guard": "checks/smoke/cockpit-locale.entry.mjs",
+      "oracleType": "smoke-only",
+      "status": "closed",
+      "redRecipe": "把 openGuide 判据改回宽泛 [data-sidebar-right-tab] 并直接拼接全 tab 文本 → S29 误读终稿并红"
+    },
+    {
+      "id": "BUG-538",
+      "mechanism": "deck-html 与 BriefView 将 Entity/Metric/Trap/Breakdown/Tier 全量接入双语字典并用 slideNumber padStart 格式化 >=10 页码",
+      "guard": "tests/cockpit/lib/run/brief-deck.spec.mjs",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "在 deck-html 恢复硬编码 Entity/Breakdown 或 `0${n}` 拼接 → BUG-538 用例红"
+    },
+    {
+      "id": "BUG-539",
+      "mechanism": "ResearchHubPanel 优先按 retainedBy.mainView > 0 锁定当前主会话，其次读存储键值，杜绝扫描错工作区",
+      "guard": "tests/cockpit/client/research-hub-panel.spec.mjs",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "删掉 retainedBy.mainView > 0 优先遍历 → BUG-539 用例红"
+    },
+    {
+      "id": "BUG-540",
+      "mechanism": "runs-catalog deriveStatus 在 location === 'archive' 处早返回 'archived'，不被 delivered/verdict 覆写",
+      "guard": "tests/cockpit/lib/workspace/runs-catalog.spec.mjs",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "把 archive 判定退回到 verdict 分支之后 → BUG-540 用例红"
+    },
+    {
+      "id": "BUG-541",
+      "mechanism": "deck-html @media print 末页追加 .slide:last-child { page-break-after: auto; break-after: auto } 消除末尾多余空白页",
+      "guard": "tests/cockpit/lib/run/brief-deck.spec.mjs",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "删除 @media print 中的 .slide:last-child 规则 → BUG-541 用例红"
+    },
+    {
+      "id": "BUG-542",
+      "mechanism": "citation-linkify 尊重奇偶反斜杠转义（isEscapedAt）且仅在真正 [label](url) 外链处切块，不再撕裂 \\[ 前缀",
+      "guard": "tests/cockpit/lib/run/citation-linkify.spec.mjs",
+      "oracleType": "self-referential",
+      "status": "provisional",
+      "trigger": "若后续引入 Markdown AST 解析器或新增引用格式，补充真实 AST 解析对照升为 canonical",
+      "redRecipe": "恢复 plain.indexOf('[') 切分与无转义感知的 flushPlain → BUG-542 用例红"
+    },
+    {
+      "id": "BUG-543",
+      "mechanism": "ResearchFinalTab Studio 模式下仅在 !showingBrief && TOC headings >= 2 时渲染左栏并使用 studioShellNoToc 收缩左列",
+      "guard": "tests/cockpit/client/research-final/brief-view.spec.mjs",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "恢复 showingBrief ? <div /> 占位与单一三列 studioShell 类 → BUG-543 用例红"
+    },
+    {
+      "id": "BUG-544",
+      "mechanism": "将侧栏 selectedWorkspacePath 提升到 wiring 共享 Observable，使 Shell / HeaderLeading / Hub / session.new 同步沿用所选工作区",
+      "guard": "tests/cockpit/client/research-sidebar.spec.mjs",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "退回组件局部 useState 且 startResearch 不传 getSidebarWorkspacePath → BUG-544 用例红"
+    },
+    {
+      "id": "BUG-545",
+      "mechanism": "buildStartResearchOptions 即使无 prompt 也显式传入 agentPreset: 'lead'，阻止 ui-workspace 复用 scout/analyst/critic 空白草稿",
+      "guard": "tests/cockpit/client/product-startup.spec.mjs",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "无 prompt 时改回 return undefined → BUG-545 用例红"
+    },
+    {
+      "id": "BUG-546",
+      "mechanism": "ResearchFinalTab 通过 briefNoticeKeyOf 对坏/空/不可读 brief 发 role=\"alert\" 告警、切出失效 brief 视图并联合监控 brief 版本及切回自动校验",
+      "guard": "tests/cockpit/client/research-final/brief-view.spec.mjs",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "移除 briefNoticeKeyOf、resolveLoadedView 切出或 visible 跳变重载 → BUG-546 用例红"
+    },
+    {
+      "id": "BUG-547",
+      "mechanism": "单工作区搜索仅命中已归档条目时边沿自动展开已归档抽屉并在已归档标题栏保留搜索切换钮",
+      "guard": "tests/cockpit/client/research-sidebar.spec.mjs",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "删除 searchTogglePlacedInArchived 或 archivedExpanded 自动展开逻辑 → BUG-547 用例红"
+    },
+    {
+      "id": "BUG-548",
+      "mechanism": "ClaimsAuditView 按稳定 docKey 重置筛选，不因后台轮询刷新 summary.rows 引用而丢失风险筛选态",
+      "guard": "tests/cockpit/client/research-final/final-studio-sub.spec.mjs",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "把 useEffect 依赖从 [docKey] 改回 [summary?.rows] → BUG-548 用例红"
+    },
+    {
+      "id": "BUG-549",
+      "mechanism": "TrackRail 把扩展锚点 anchors.slice(2) 插入当前进行步骤之后、anchor-2 与交付节点之前，避免阶段卡在终局后渲染",
+      "guard": "tests/cockpit/client/research-status/protocol-radar.spec.mjs",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "把 anchors.slice(2) 放回 steps.slice(6) 之后 → BUG-549 用例红"
+    },
+    {
+      "id": "BUG-550",
+      "mechanism": "ProtocolCard 独立展示 effort.nodesMax 并补充渲染 output（形态/受众/篇幅）与 deviations 偏离项",
+      "guard": "tests/cockpit/client/research-status/protocol-radar.spec.mjs",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "移除 protocolOutputSummary/deviations 或 nodesMax 独立分支 → BUG-550 用例红"
+    },
+    {
+      "id": "BUG-551",
+      "mechanism": "promoteSession 检查会话 agentPreset，非 lead 会话改为在源工作区新开 lead 会话并预填上下文提示，不再错发 Lead 指令",
+      "guard": "tests/cockpit/client/research-sidebar.spec.mjs",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "删除 preset !== 'lead' 重开分支、直接向原会话调 sendInstruction → BUG-551 用例红"
+    },
+    {
+      "id": "BUG-552",
+      "mechanism": "BrowserSessionRow 区分 persistedTitle 与回退显示标题，仅当输入未改且 persistedTitle 已存在时跳过 rename RPC",
+      "guard": "tests/cockpit/client/research-sidebar.spec.mjs",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "在 useSidebarSessionActions 中改回比较 renameTarget.title → BUG-552 用例红"
+    },
+    {
+      "id": "BUG-553",
+      "mechanism": "Host /research-defaults 描述收敛纯英文真值，client research-commands 按当前 locale 动态本地化 slash 菜单 label/description",
+      "guard": "tests/cockpit/client/research-commands-shortcuts.spec.mjs",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "恢复 Host 混写或删除 commandUi.candidates 本地化装饰 → BUG-553 用例红"
+    },
+    {
+      "id": "BUG-554",
+      "mechanism": "session-title-fallback 剥离 <system_notice> 与前导 Markdown #，并将「新研究/未命名研究」及英文对应项纳入占位不可用标题集",
+      "guard": "tests/pack/contract/session-title-fallback.spec.mjs",
+      "oracleType": "structured",
+      "status": "closed",
+      "redRecipe": "移除 INLINE_SYSTEM_TAG_RE/MARKDOWN_HEADING_RE 或删掉新研究占位集 → BUG-554 用例红"
+    },
+    {
+      "id": "BUG-555",
+      "mechanism": "FinalToolbar 导出 HTML 按钮带下载图标与 aria-label，680px 以下隐藏文字标签收紧间距保证 575px 右栏单行不折行",
+      "guard": "tests/cockpit/client/research-final/final-studio-sub.spec.mjs",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "去掉 .exportHtmlLabel display:none 或移除下载图标/aria-label → BUG-555 用例红"
+    },
+    {
+      "id": "BUG-556",
+      "mechanism": "我的库自定义条目经 mineEntryKeys 生成同名防撞唯一键并用引用/实例键驱动选中，不再互相高亮或永远跳回第一条",
+      "guard": "tests/cockpit/client/method-library/method-library-views.spec.mjs",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "我的库列表改回 key={entry.name} 且 selected={selectedName === entry.name} → BUG-556 用例红"
     }
   ]
 }

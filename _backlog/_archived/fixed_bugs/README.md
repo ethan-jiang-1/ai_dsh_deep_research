@@ -6,6 +6,31 @@
 
 | Bug | 标题 | 修复 commit | 日期 |
 |---|---|---|---|
+| [BUG-556](BUG-556-method-library-duplicate-name-react-key-and-selection-bug.md) | mineEntryKeys + selectedKey 分离同名自定义方法条目的 React key 与选中实例（不碰 builtin） | （method-library-model.spec + method-library-views.spec BUG-556） | 2026-12-04 |
+| [BUG-555](BUG-555-final-toolbar-wraps-two-rows-at-standard-sidebar-width.md) | FinalToolbar Export HTML 图标化与 @container (max-width: 680px) 单行收紧布局 | （final-studio-sub.spec BUG-555） | 2026-12-04 |
+| [BUG-554](BUG-554-session-title-fallback-leaks-xml-md-and-misses-xin-yanjiu.md) | cleanMessageTextForTitle 剥离 system_notice / Markdown # 并扩展冷会话占位标题集合 | （session-title-fallback.spec BUG-554） | 2026-12-04 |
+| [BUG-553](BUG-553-research-defaults-slash-command-hardcoded-bilingual.md) | Host 命令描述纯英文化并在客户端 commandUi.candidates 动态覆写当前语言 label/description | （research-commands-shortcuts.spec + defaults-effect.spec BUG-553） | 2026-12-04 |
+| [BUG-552](BUG-552-confirm-rename-skips-saving-unpersisted-fallback-title.md) | BrowserSessionRow.persistedTitle 与展示 fallback 分离，允许直接落盘未持久化回退名 | （research-sidebar.spec BUG-552） | 2026-12-04 |
+| [BUG-551](BUG-551-promote-session-sends-lead-kickoff-to-non-lead-preset.md) | promoteSession 检查 agentPreset，非 lead 改为源 cwd 新开 lead 并预填上下文 | （research-sidebar.spec BUG-551） | 2026-12-04 |
+| [BUG-550](BUG-550-protocol-card-drops-output-deviations-and-bandless-effort.md) | ProtocolCard 渲染 bandless nodesMax、SHAPE_LABEL 交付形态/受众/篇幅及 deviations | （protocol-radar.spec BUG-550） | 2026-12-04 |
+| [BUG-549](BUG-549-track-rail-places-midway-anchor-after-final.md) | TrackRail 把 anchors.slice(2) 锚入主轨当前步骤之后、anchor-2 之前 | （protocol-radar.spec BUG-549） | 2026-12-04 |
+| [BUG-548](BUG-548-claims-audit-filter-resets-on-rerender.md) | ClaimsAuditView 依赖稳定 docKey 重置筛选而免受轮询 summary.rows 新引用影响 | （final-studio-sub.spec BUG-548） | 2026-12-04 |
+| [BUG-547](BUG-547-single-ws-search-archived-only-blank-void.md) | searchTogglePlacedInArchived 与边沿自动展开 archivedExpanded 修复单工作区搜索死区 | （research-sidebar.spec BUG-547） | 2026-12-04 |
+| [BUG-546](BUG-546-final-tab-silent-on-invalid-brief-and-stale-cache.md) | briefNoticeKeyOf + resolveLoadedView + fetchWatchVersion 与 tab.visible 边沿重载闭环 | （brief-view.spec BUG-546） | 2026-12-04 |
+| [BUG-545](BUG-545-start-research-reuses-non-lead-blank-session.md) | buildStartResearchOptions 恒定带 agentPreset: lead 避免误复用到子角色空白草稿 | （product-startup.spec BUG-545） | 2026-12-04 |
+| [BUG-544](BUG-544-start-research-ignores-selected-sidebar-workspace.md) | selectedWorkspacePath 提升至 wiring Observable 并回流入 startResearch | （research-sidebar.spec BUG-544） | 2026-12-04 |
+| [BUG-543](BUG-543-final-studio-brief-empty-220px-left-column.md) | shouldShowStudioToc 判定无左栏时省略空 <div> 并使用 studioShellNoToc 两列网格 | （brief-view.spec BUG-543） | 2026-12-04 |
+| [BUG-542](BUG-542-citation-linkify-breaks-escaped-brackets.md) | replaceCitationsAvoidingLinks 用 isEscapedAt 且仅沿真外链切片，完整保留 \[ 转义语法 | （citation-linkify.spec BUG-542） | 2026-12-04 |
+| [BUG-541](BUG-541-deck-html-short-row-cells-column-mismatch.md) | 导出 HTML 通过 alignComparisonTable 齐整行格宽并在 @media print 尾页取消分页 | （brief-deck.spec BUG-541） | 2026-12-04 |
+| [BUG-540](BUG-540-runs-catalog-archived-delivered-marked-delivered.md) | deriveStatus 将 location === archive 早返回 archived，不被交付或审查态掩盖 | （runs-catalog.spec BUG-540） | 2026-12-04 |
+| [BUG-539](BUG-539-research-hub-shows-wrong-workspace-on-switch.md) | ResearchHubPanel 优先匹配 retainedBy.mainView > 0 的活跃主会话再查存储键与首项 | （research-hub-panel.spec BUG-539） | 2026-12-04 |
+| [BUG-538](BUG-538-brief-view-missing-metric-th-column-mismatch.md) | BriefView 与 deck-html 共享 alignComparisonTable 补全 Metric 表头与本地化 Tier | （brief-view.spec + brief-deck.spec BUG-538） | 2026-12-04 |
+| [BUG-537](BUG-537-cockpit-locale-s29-red-after-auto-final.md) | openGuide 支持先点 [data-dockkit-add-tab] 开指引并锁定 [data-research-face] 主体采集文本 | （cockpit-locale.entry.mjs） | 2026-12-04 |
+| [BUG-536](BUG-536-product-boot-smoke-red-after-ux-overhaul.md) | product-boot.entry.mjs 对齐 4 张起题卡、研究助手徽标与当前起步副标题 | （product-boot.entry.mjs） | 2026-12-04 |
+| [BUG-535](BUG-535-deck-html-hardcoded-en-010-print-blank.md) | deck-html 本地化 Entity/Metric/Trap/Breakdown + >=10 幻灯片 padStart 双位序号与对齐表格 | （brief-deck.spec + brief-view.spec BUG-535） | 2026-12-04 |
+| [BUG-534](BUG-534-sidebar-orphan-treeitem-and-rename-input-a11y.md) | scrollArea 挂 role="tree"、三分组挂 role="group"，重命名与搜索 input 补 aria-label | （research-sidebar.spec BUG-534） | 2026-12-04 |
+| [BUG-533](BUG-533-sidebar-shortcuts-silent-consume-in-hub.md) | Hub 打开态消费 rename/archive 发提示阻断后台误归档，非适用态与空白会话不无端吞键 | （research-sidebar.spec BUG-533） | 2026-12-04 |
+| [BUG-532](BUG-532-session-shortcuts-bypass-hub-leave-guard.md) | observeFixedInput 拦截 Hub 激活时 session.new/fork 并接入 canLeaveActivePanel 离页守卫 | （research-sidebar.spec BUG-532） | 2026-12-04 |
 | [BUG-531](BUG-531-sidebar-stale-workspace-filter-and-frozen-relative-time.md) | 多工作区删选自动回落全部空间不露原始 path，wide 态 60s `setInterval` 自动刷新相对时间并清理定时器 | （research-sidebar.spec BUG-531） | 2026-12-04 |
 | [BUG-530](BUG-530-sidebar-shortcuts-sync-snapshot-and-workspace-add-noop.md) | 响应式订阅 `shortcuts` 解决晚挂载丢失快捷键提示，经 `observeFixedInput` 统一接管 `workspace.add`（带失败记录） | （research-sidebar.spec BUG-530） | 2026-12-04 |
 | [BUG-529](BUG-529-sidebar-shell-declares-panellist-actions-slot-unrendered.md) | wiring 订阅 `sidebar.panellist.actions` 与 `unpinnedPanels`，`ResearchSidebarShell` 按需渲染 `PanelMoreMenu` | （research-sidebar.spec BUG-529） | 2026-12-04 |

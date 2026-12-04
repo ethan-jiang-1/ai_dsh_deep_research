@@ -194,3 +194,38 @@ test('BUG-459 preferredFinalPathOf：优先选择可读读者版/审计版再回
     null,
   )
 })
+
+// 负例留证 2026-12-04：BUG-540——deriveStatus 先判 delivered/verdict 后判 location === 'archive'，导致归档包误标为 delivered/reviewed_pass；红配方：把 archive 判定放回 verdict 之后 → BUG-540 用例红。
+test('BUG-540 scanRunsCatalog：archive/ 目录下已交付或审查通过的档案必须保持 status === archived', async () => {
+  const source = makeMemoryRunSource({
+    drt_live: {
+      'question.md': '实时在途交付',
+      'delivered.json': '{}',
+      final: { 'v1.md': '# v1' },
+      'final.md': '# final',
+      'review.md': 'readiness: PASS\n',
+    },
+    archive: {
+      drt_done_arch: {
+        'question.md': '归档的已交付报告',
+        'delivered.json': '{}',
+        final: { 'v1.md': '# v1', 'readable-v1.md': '# readable' },
+        'final.md': '# final',
+        'review.md': 'readiness: PASS\n',
+      },
+      drt_review_arch: {
+        'question.md': '归档的已审查未交付报告',
+        'final.md': '# draft',
+        'review.md': 'readiness: FAIL\n',
+      },
+    },
+  })
+  const { runs } = await scanRunsCatalog(source)
+  const doneArch = runs.find((r) => r.slug === 'done_arch')
+  const reviewArch = runs.find((r) => r.slug === 'review_arch')
+  const liveRun = runs.find((r) => r.slug === 'live')
+  assert.equal(doneArch?.location, 'archive')
+  assert.equal(doneArch?.status, 'archived', 'BUG-540：archive/ 下含 final/review 的 run 必须归类为 archived，不得被覆写为 delivered/reviewed_pass')
+  assert.equal(reviewArch?.status, 'archived', 'BUG-540：archive/ 下审查 Fail 的 run 也必须保持 archived')
+  assert.equal(liveRun?.status, 'delivered', '正例对照组：工作区根目录下交付物仍为 delivered')
+})

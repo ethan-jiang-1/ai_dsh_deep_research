@@ -239,11 +239,12 @@
 | method-library | `method-library/useRunSourcePicker` | `tests/cockpit/lib/method-library/run-source-picker.spec.mjs` |
 | method-library | `method-library/views` | `tests/cockpit/client/method-library/locales.spec.mjs`<br>`tests/cockpit/client/method-library/method-library-selection.spec.mjs`<br>`tests/cockpit/client/method-library/method-library-views.spec.mjs` |
 | (root) | `MethodLibraryToolCard` | `tests/cockpit/client/method-library/method-library-tool-card.spec.mjs` |
-| (root) | `MethodLibraryView` | `tests/cockpit/client/method-library/method-library-queue.spec.mjs` |
+| (root) | `MethodLibraryView` | `tests/cockpit/client/method-library/method-library-queue.spec.mjs`<br>`tests/cockpit/client/method-library/method-library-views.spec.mjs` |
 | (root) | `research-commands` | `tests/cockpit/client/research-commands-shortcuts.spec.mjs` |
 | research-config | `research-config/config-model` | `tests/cockpit/shared/i18n.spec.mjs` |
 | research-config | `research-config/section-labels` | `tests/cockpit/shared/client-pure-logic.spec.mjs` |
 | research-config | `research-config/useConfigFeed` | `tests/cockpit/client/research-config/config-feed-behavior.spec.mjs`<br>`tests/cockpit/client/research-config/config-feed-poll.spec.mjs`<br>`tests/cockpit/client/research-config/config-feed-session.spec.mjs` |
+| research-final | `research-final/brief-status` | `tests/cockpit/client/research-final/final-studio-sub.spec.mjs` |
 | research-final | `research-final/BriefView` | `tests/cockpit/client/research-final/brief-view.spec.mjs` |
 | research-final | `research-final/CitationHoverLayer` | `tests/cockpit/client/research-final/final-studio-sub.spec.mjs` |
 | research-final | `research-final/ClaimsAuditView` | `tests/cockpit/client/research-final/final-studio-sub.spec.mjs` |

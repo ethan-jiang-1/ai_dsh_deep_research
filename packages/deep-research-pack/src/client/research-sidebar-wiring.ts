@@ -70,7 +70,7 @@ function matchCatalogShortcut(
 }
 
 export interface RegisterResearchSidebarDeps {
-  readonly startResearch: (preferredCwd?: string) => void
+  readonly startResearch: (preferredCwd?: string, prompt?: string) => void
   readonly openSession: (sessionId: SessionId) => void
   readonly openSessionFinal: (sessionId: SessionId, path: string) => void
   readonly backToChat: () => boolean | void
@@ -81,11 +81,29 @@ export interface RegisterResearchSidebarDeps {
   readonly t: (key: DeepResearchPackLocaleKey, params?: Record<string, string>) => string
 }
 
+interface SidebarSessionRecordLike {
+  readonly id: SessionId
+  readonly title?: string
+  readonly displayTitle?: string
+  readonly blank?: boolean
+  readonly cwd?: string
+  readonly retainedBy?: { readonly mainView?: number }
+  readonly projectionValues?: { readonly agentPreset?: unknown }
+}
+
+interface SidebarSessionsServiceLike {
+  readonly list?: HostObservable<{
+    readonly ids: readonly SessionId[]
+    readonly byId: Readonly<Record<string, SidebarSessionRecordLike | undefined>>
+    readonly projectionsBySession?: Readonly<Record<string, { readonly values?: { readonly agentPreset?: unknown } } | undefined>>
+  }>
+}
+
 /** 挂载研究侧栏薄壳（替代 `ui-sidebar`）与参谋台列表（`sidebar.workspaces` `priority: -1`）。 */
 export function registerResearchSidebar(
   scoped: ClientContext,
   deps: RegisterResearchSidebarDeps,
-): void {
+): { readonly selectedWorkspacePath: HostObservable<string | null> } {
   const layout = scoped.layout
   const sidebarPanels = createLocalSnapshot<readonly SidebarPanelMetadata[]>([])
   const unpinnedPanels = createLocalSnapshot<readonly string[]>([])
@@ -119,7 +137,33 @@ export function registerResearchSidebar(
   const searchRequests = createLocalSnapshot(0)
   const renameRequests = createLocalSnapshot(0)
   const archiveRequests = createLocalSnapshot(0)
+  const selectedWorkspacePath = createLocalSnapshot<string | null>(null)
   const actionNotices = createLocalSnapshot<{ readonly seq: number; readonly message: string } | null>(null)
+  let currentSessions: SidebarSessionsServiceLike | undefined
+  ;(scoped as unknown as {
+    inject(names: readonly string[], callback: (withSessions: ClientContext & { readonly sessions?: SidebarSessionsServiceLike }) => void): void
+  }).inject(['sessions'], (withSessions) => {
+    currentSessions = withSessions.sessions
+    withSessions.effect(() => () => { currentSessions = undefined }, 'deep-research-pack: sidebar sessions snapshot ref')
+  })
+
+  const pushNotice = (message: string): void => {
+    const prevSeq = actionNotices.getSnapshot()?.seq ?? 0
+    actionNotices.set({ seq: prevSeq + 1, message })
+  }
+  const currentMainSession = (): SidebarSessionRecordLike | undefined => {
+    const snap = currentSessions?.list?.getSnapshot()
+    if (snap === undefined) return undefined
+    for (const id of snap.ids) {
+      const row = snap.byId[id]
+      if (row !== undefined && (row.retainedBy?.mainView ?? 0) > 0) return row
+    }
+    return undefined
+  }
+  const isPanelActive = (): boolean => {
+    const activePanelId = (layout as { readonly activePanelId?: HostObservable<MainPanelId | null> }).activePanelId?.getSnapshot?.()
+    return activePanelId !== null && activePanelId !== undefined
+  }
 
   ;(scoped as unknown as {
     inject(names: readonly string[], callback: (withShortcuts: ClientContext & { readonly shortcuts: Shortcuts }) => void): void
@@ -143,6 +187,19 @@ export function registerResearchSidebar(
       if (input.gesture.composing || input.gesture.defaultPrevented || input.gesture.repeat) return
       if (input.context.modal !== null || input.context.region === 'terminal') return
       const rows = svc.catalog?.getSnapshot()
+      const panelActive = isPanelActive()
+      if (matchCatalogShortcut(input.gesture, rows, 'session.new')) {
+        input.consume()
+        if (panelActive && deps.backToChat() === false) return
+        deps.startResearch(selectedWorkspacePath.getSnapshot() ?? undefined)
+        return
+      }
+      if (matchCatalogShortcut(input.gesture, rows, 'session.fork')) {
+        if (panelActive && deps.backToChat() === false) {
+          input.consume()
+        }
+        return
+      }
       if (matchCatalogShortcut(input.gesture, rows, 'session.search')) {
         input.consume()
         searchRequests.set(searchRequests.getSnapshot() + 1)
@@ -151,17 +208,30 @@ export function registerResearchSidebar(
       if (matchCatalogShortcut(input.gesture, rows, 'workspace.add')) {
         input.consume()
         void deps.chooseWorkspace().catch((cause: unknown) => {
-          const prevSeq = actionNotices.getSnapshot()?.seq ?? 0
-          actionNotices.set({ seq: prevSeq + 1, message: errorDetailOf(cause) })
+          pushNotice(errorDetailOf(cause))
         })
         return
       }
       if (matchCatalogShortcut(input.gesture, rows, 'session.rename')) {
+        if (panelActive) {
+          input.consume()
+          pushNotice(deps.t('sidebarShortcutInPanelNotice'))
+          return
+        }
+        const target = currentMainSession()
+        if (currentSessions?.list !== undefined && (target === undefined || target.blank === true)) return
         input.consume()
         renameRequests.set(renameRequests.getSnapshot() + 1)
         return
       }
       if (matchCatalogShortcut(input.gesture, rows, 'session.archive')) {
+        if (panelActive) {
+          input.consume()
+          pushNotice(deps.t('sidebarShortcutInPanelNotice'))
+          return
+        }
+        const target = currentMainSession()
+        if (currentSessions?.list !== undefined && (target === undefined || target.blank === true)) return
         input.consume()
         archiveRequests.set(archiveRequests.getSnapshot() + 1)
       }
@@ -191,7 +261,7 @@ export function registerResearchSidebar(
       [RESEARCH_SIDEBAR_FOOTER_ACTION_SLOT]: { kind: 'list', scope: 'root' },
     },
     inject: () => ({
-      startResearch: () => { deps.startResearch() },
+      startResearch: () => { deps.startResearch(selectedWorkspacePath.getSnapshot() ?? undefined) },
       toggleSidebar: () => { layout.toggleSidebar() },
       selectPanel: (id: MainPanelId) => { layout.selectPanel(id) },
       setPinned: setPinnedPanel,
@@ -208,7 +278,7 @@ export function registerResearchSidebar(
     name: RESEARCH_SHELL_LEADING_SLOT,
     locale: 'deepResearchPack',
     inject: () => ({
-      startResearch: () => { deps.startResearch() },
+      startResearch: () => { deps.startResearch(selectedWorkspacePath.getSnapshot() ?? undefined) },
       toggleSidebar: () => { layout.toggleSidebar() },
       hooks: { shortcuts: shortcutsObservable },
     }),
@@ -243,6 +313,19 @@ export function registerResearchSidebar(
       renameSession: deps.renameSession,
       promoteSession: async (sessionId: SessionId) => {
         if (deps.backToChat() === false) return
+        const snap = currentSessions?.list?.getSnapshot()
+        const row = snap?.byId[sessionId]
+        const livePreset = snap?.projectionsBySession?.[sessionId]?.values?.agentPreset
+        const presetRaw = livePreset ?? row?.projectionValues?.agentPreset
+        const preset = typeof presetRaw === 'string' ? presetRaw : undefined
+        if (preset !== undefined && preset !== 'lead') {
+          const title = (row?.title ?? row?.displayTitle ?? '').trim() || sessionId
+          deps.startResearch(
+            typeof row?.cwd === 'string' ? row.cwd : undefined,
+            deps.t('sidebarPromoteFromOtherPrompt', { role: preset, title }),
+          )
+          return
+        }
         deps.openSession(sessionId)
         if (deps.ensureSessionReady !== undefined) {
           await deps.ensureSessionReady(sessionId)
@@ -251,10 +334,12 @@ export function registerResearchSidebar(
         if (!res.ok) throw new Error(res.detail || deps.t('unknownError'))
       },
       chooseWorkspace: deps.chooseWorkspace,
-      hooks: { searchRequests, renameRequests, archiveRequests, actionNotices },
+      onSelectWorkspacePath: (next: string | null) => { selectedWorkspacePath.set(next) },
+      hooks: { searchRequests, renameRequests, archiveRequests, actionNotices, selectedWorkspacePath },
     }),
   }, ResearchSidebarBrowser)), 'deep-research-pack: research sidebar browser')
 
   syncSidebarPanels()
   syncEntryActions()
+  return { selectedWorkspacePath }
 }

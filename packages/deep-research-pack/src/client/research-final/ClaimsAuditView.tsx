@@ -27,16 +27,17 @@ function statusLabelOf(status: ClaimVerdictStatus, t: TranslateNS<'deepResearchP
  * 终稿「核查清单」视图：逐条展示 `claims.json × verdicts.json` 状态、风险筛选胶囊、反证摘录与证据卡分屏入口。
  */
 export function ClaimsAuditView(props: {
+  readonly docKey?: string | undefined
   readonly summary: ClaimsAuditSummary | null
   readonly onOpenEvidence: (relPath: string) => void
   readonly onRetry: () => void
   readonly t: TranslateNS<'deepResearchPack'>
 }): ReactNode {
-  const { summary, onOpenEvidence, onRetry, t } = props
+  const { docKey, summary, onOpenEvidence, onRetry, t } = props
   const [filter, setFilter] = useState<ClaimRiskFilter>('all')
   useEffect(() => {
     setFilter('all')
-  }, [summary?.rows])
+  }, [docKey])
 
   const riskCount = summary === null ? 0 : countRiskClaims(summary.counts)
   const visibleRows = useMemo(
