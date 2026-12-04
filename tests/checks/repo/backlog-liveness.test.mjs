@@ -366,6 +366,27 @@ test('D52：目标 Note 不在场时不误报；前置反引号/#fragment/多目
     issue(f, READY_ISSUE_TEXT.replace(/> 去向：[^\n]*/, line), READY_ISSUE);
     assert.ok(f.check().some((p) => p.includes('Note 与卡关闭同变更')), `${label} 不得绕过 D52`);
   }
+
+  // 四审防回归：D52 只拦真实 notes/implemented/*.md Note 文件，不误报目录 / README / archived / 待复活 rejected
+  mkdirSync(join(f.repo, 'notes', 'implemented', 'process'), { recursive: true });
+  writeFileSync(join(f.repo, 'notes', 'README.md'), '# Notes\n');
+  mkdirSync(join(f.repo, 'notes', 'archived', 'architecture'), { recursive: true });
+  writeFileSync(join(f.repo, 'notes', 'archived', 'architecture', '2026-09-24-old.md'), '# Old\n');
+  mkdirSync(join(f.repo, 'notes', 'rejected', 'feature'), { recursive: true });
+  writeFileSync(join(f.repo, 'notes', 'rejected', 'feature', '2026-09-24-ui-skin.md'), '# Rej\n');
+  for (const [label, line] of [
+    ['目录路径', '> 去向：implemented — 交付时写进 `notes/implemented/process/`'],
+    ['notes/README.md', '> 去向：implemented — `notes/implemented/process/2099-01-01-new.md`（见 [README](../../notes/README.md)）'],
+    ['notes/archived/', '> 去向：implemented — `notes/implemented/process/2099-01-01-new.md`（参考 `notes/archived/architecture/2026-09-24-old.md`）'],
+    ['待复活 rejected', '> 去向：implemented — `notes/implemented/feature/2099-01-01-skin.md`（同变更核销 [ui-skin](../../notes/rejected/feature/2026-09-24-ui-skin.md)）'],
+  ]) {
+    issue(f, READY_ISSUE_TEXT.replace(/> 去向：[^\n]*/, line), READY_ISSUE);
+    assert.equal(
+      f.check().filter((p) => p.includes('Note 与卡关闭同变更')).length,
+      0,
+      `${label} 不得触发 D52 Note 早写误报`,
+    );
+  }
 });
 
 test('D55 补强：活跃 修复落地 卡禁借旧 opened 日期走散文绕过，且活跃/已归档结构化 guard.path 必须在盘存活', (t) => {

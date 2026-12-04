@@ -300,21 +300,25 @@ export function runC() {
 // 为什么：md-links/md-anchors 只扫 tracked .md 的 Markdown 链接语法，**非 .md 文件里的指针逃检**
 // ——2026-09-26 清扫实测 13 处已 404 的 notes/proposed/ 指针（presets 头注 ×4、dev ×3、scripts ×3、
 // tests ×1、alignment-ledger ×1）全部从这条缝漏过；preset 头注还随包分发。
-// 范围：tracked 且**排除 notes/ 历史层**（历史层保留过去时指针是合法的，如"原 RFC：…（已离场）"）
-// 与 vendor/。扫描集合空即红；当前没有 proposed 指针是合法的，若有指针则每个必须解析。
+// 范围：tracked 且**排除 notes/ 历史层**（历史层保留过去时指针是合法的，如"原 RFC：…（已离场）"）、
+// `_backlog/` 卡片/调研/归档区（与 doc-paths 同口径，仍保留 `_backlog/methods/` 与 `_backlog/triggers.md` 活指令面；
+// `待落地` 卡片允许预先规划 `notes/proposed/<class>/...` 路径）与 vendor/；`notes/proposed/{AGENTS,README}.md` 是目录指南而非 RFC 指针。
+// 扫描集合空即红；当前没有 proposed 指针是合法的，若有指针则每个必须解析。
 // 反证形态：把任一头注里的 notes/implemented/ 改回 notes/proposed/ → 本门禁红 → 还原绿。
 {
   const gate = 'proposed-pointer-live';
   // 枚举四件套收口（形态正本 = trackedFiles 助手头注）；范围与防空语料措辞是本门禁自己的。
   const files = trackedFiles({
     gate,
-    exclude: (f) => f.startsWith('vendor/') || f.startsWith('notes/') || f === 'pnpm-lock.yaml',
+    exclude: (f) => f.startsWith('vendor/') || f.startsWith('notes/') || f === 'pnpm-lock.yaml'
+      || (f.startsWith('_backlog/') && !f.startsWith('_backlog/methods/') && f !== '_backlog/triggers.md'),
     emptyMsg: '防空语料：未扫到任何 live 文件——范围被收窄或 git ls-files 失效',
   });
   if (files) {
     let checked = 0;
     for (const { rel, text } of files) {
       for (const m of text.matchAll(/notes\/proposed\/(?:[a-z-]+\/)?[A-Za-z0-9._-]+\.md/g)) {
+        if (/^notes\/proposed\/(?:AGENTS|README)\.md$/.test(m[0])) continue;
         checked++;
         if (!existsSync(join(ROOT, m[0]))) {
           const line = text.slice(0, m.index).split('\n').length;

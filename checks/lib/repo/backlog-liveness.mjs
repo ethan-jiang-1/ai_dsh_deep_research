@@ -375,7 +375,7 @@ export function backlogLivenessProblems(backlogRoot, trackedFiles) {
                 const relTarget = target.kind === 'link' || target.value.startsWith('../')
                   ? posix.normalize(posix.join(posix.dirname(`_backlog/${rel}`), target.value))
                   : posix.normalize(target.value);
-                if (!relTarget.startsWith('notes/') || seen.has(relTarget)) continue;
+                if (!/^notes\/implemented\/.+\.md$/.test(relTarget) || /\/(?:AGENTS|README)\.md$/.test(relTarget) || seen.has(relTarget)) continue;
                 seen.add(relTarget);
                 if (existsSync(resolve(backlogRoot, '..', relTarget)))
                   problems.push(`${loc} 待落地 但 去向：implemented 的目标已存在（${relTarget}）——Note 与卡关闭同变更：先交付，或把卡翻到已结`);
