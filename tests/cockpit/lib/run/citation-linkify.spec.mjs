@@ -53,3 +53,11 @@ test('BUG-542 citation-linkify：反斜杠转义 \\[ 不被视为引用或链接
   assert.ok(out.includes('\\\\[来源: evidence/real.md](evidence/real.md)'), `BUG-542：双反斜杠转义反斜杠本身后应正常 linkify，实际=${out}`)
   assert.ok(out.includes('\\[注] 后方的正常引用 [来源: evidence/after.md](evidence/after.md)'), `BUG-542：前置转义方括号不得破坏后续引用，实际=${out}`)
 })
+
+// 负例留证 2026-12-04：BUG-586——citation-linkify.ts 正则仅认小写 `.md`，大写 `.MD` / `.Md` 退化为纯文本。
+test('BUG-586 citation-linkify：支持大小写混合的 .MD/.Md 证据卡扩展名', () => {
+  const md = '详见报告 [来源: evidence/SEC-10K.MD] 与补充 [evidence/BENCH.Md]。'
+  const out = linkifyEvidenceCitations(md)
+  assert.ok(out.includes('[来源: evidence/SEC-10K.MD](evidence/SEC-10K.MD)'), `BUG-586：.MD 应被 linkify，实际=${out}`)
+  assert.ok(out.includes('[evidence/BENCH.Md](evidence/BENCH.Md)'), `BUG-586：.Md 应被 linkify，实际=${out}`)
+})

@@ -72,20 +72,21 @@ function buildDefaultsOptions(
   const curShape = current?.output?.shape ?? null
   const curAuth = current?.source?.authority ?? null
   return [
-    { id: 'depth:quick', label: t('defaultsDepthQuick'), detail: 'effort: quick', group: depthGroup, active: curEffort === 'quick' },
-    { id: 'depth:standard', label: t('defaultsDepthStandard'), detail: 'effort: standard', group: depthGroup, active: curEffort === 'standard' },
-    { id: 'depth:deep', label: t('defaultsDepthDeep'), detail: 'effort: deep', group: depthGroup, active: curEffort === 'deep' },
-    { id: 'depth:auto', label: t('defaultsDepthAuto'), detail: 'unset effort', group: depthGroup, active: curEffort === null },
-    { id: 'output:full_report', label: t('defaultsShapeFullReport'), detail: 'full_report', group: outputGroup, active: curShape === 'full_report' },
-    { id: 'output:one_page_memo', label: t('defaultsShapeOnePageMemo'), detail: 'one_page_memo', group: outputGroup, active: curShape === 'one_page_memo' },
-    { id: 'output:comparison_table', label: t('defaultsShapeComparisonTable'), detail: 'comparison_table', group: outputGroup, active: curShape === 'comparison_table' },
-    { id: 'output:landscape_map', label: t('defaultsShapeLandscapeMap'), detail: 'landscape_map', group: outputGroup, active: curShape === 'landscape_map' },
-    { id: 'output:timeline', label: t('defaultsShapeTimeline'), detail: 'timeline', group: outputGroup, active: curShape === 'timeline' },
-    { id: 'output:quick_answer', label: t('defaultsShapeQuickAnswer'), detail: 'quick_answer', group: outputGroup, active: curShape === 'quick_answer' },
-    { id: 'output:auto', label: t('defaultsShapeAuto'), detail: 'unset output', group: outputGroup, active: curShape === null },
-    { id: 'source:primary', label: t('defaultsAuthorityPrimary'), detail: 'primary', group: sourceGroup, active: curAuth === 'primary' },
-    { id: 'source:secondary', label: t('defaultsAuthoritySecondary'), detail: 'secondary', group: sourceGroup, active: curAuth === 'secondary' },
-    { id: 'source:any', label: t('defaultsAuthorityAny'), detail: 'any', group: sourceGroup, active: curAuth === 'any' },
+    { id: 'depth:quick', label: t('defaultsDepthQuick'), detail: t('cmdDefaultsDetailDepthQuick'), group: depthGroup, active: curEffort === 'quick' },
+    { id: 'depth:standard', label: t('defaultsDepthStandard'), detail: t('cmdDefaultsDetailDepthStandard'), group: depthGroup, active: curEffort === 'standard' },
+    { id: 'depth:deep', label: t('defaultsDepthDeep'), detail: t('cmdDefaultsDetailDepthDeep'), group: depthGroup, active: curEffort === 'deep' },
+    { id: 'depth:auto', label: t('defaultsDepthAuto'), detail: t('cmdDefaultsDetailDepthAuto'), group: depthGroup, active: curEffort === null },
+    { id: 'output:full_report', label: t('defaultsShapeFullReport'), detail: t('cmdDefaultsDetailOutputFullReport'), group: outputGroup, active: curShape === 'full_report' },
+    { id: 'output:one_page_memo', label: t('defaultsShapeOnePageMemo'), detail: t('cmdDefaultsDetailOutputOnePageMemo'), group: outputGroup, active: curShape === 'one_page_memo' },
+    { id: 'output:comparison_table', label: t('defaultsShapeComparisonTable'), detail: t('cmdDefaultsDetailOutputComparisonTable'), group: outputGroup, active: curShape === 'comparison_table' },
+    { id: 'output:landscape_map', label: t('defaultsShapeLandscapeMap'), detail: t('cmdDefaultsDetailOutputLandscapeMap'), group: outputGroup, active: curShape === 'landscape_map' },
+    { id: 'output:timeline', label: t('defaultsShapeTimeline'), detail: t('cmdDefaultsDetailOutputTimeline'), group: outputGroup, active: curShape === 'timeline' },
+    { id: 'output:quick_answer', label: t('defaultsShapeQuickAnswer'), detail: t('cmdDefaultsDetailOutputQuickAnswer'), group: outputGroup, active: curShape === 'quick_answer' },
+    { id: 'output:auto', label: t('defaultsShapeAuto'), detail: t('cmdDefaultsDetailOutputAuto'), group: outputGroup, active: curShape === null },
+    { id: 'source:primary', label: t('defaultsAuthorityPrimary'), detail: t('cmdDefaultsDetailSourcePrimary'), group: sourceGroup, active: curAuth === 'primary' },
+    { id: 'source:secondary', label: t('defaultsAuthoritySecondary'), detail: t('cmdDefaultsDetailSourceSecondary'), group: sourceGroup, active: curAuth === 'secondary' },
+    { id: 'source:any', label: t('defaultsAuthorityAny'), detail: t('cmdDefaultsDetailSourceAny'), group: sourceGroup, active: curAuth === 'any' },
+    { id: 'source:auto', label: t('defaultsAuthorityAuto'), detail: t('cmdDefaultsDetailSourceAuto'), group: sourceGroup, active: curAuth === null },
     { id: 'reset:clear', label: t('defaultsClear'), detail: t('cmdDefaultsClearDetail'), group: resetGroup },
   ]
 }
@@ -234,7 +235,12 @@ export function registerResearchCommands(ctx: ClientContext, deps: ResearchComma
           return rows
         },
         onSelect: (option, session) => {
-          const prompt = buildMethodDraftInstruction(option.label, t)
+          const methodName = option.id.startsWith('custom:')
+            ? option.id.slice('custom:'.length)
+            : option.id.startsWith('builtin:')
+              ? option.id.slice('builtin:'.length)
+              : option.label
+          const prompt = buildMethodDraftInstruction(methodName, t)
           appendDraftAfterTokenConsume(ctx, session.sessionId, prompt)
         },
       },

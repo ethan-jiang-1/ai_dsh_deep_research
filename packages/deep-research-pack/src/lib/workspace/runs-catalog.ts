@@ -10,7 +10,7 @@
  */
 import { questionBodyLineOf, isEvidenceCardName } from '../run/artifact-content.ts'
 import { readArtifact, type JsonDecoder } from '../run/artifact-read.ts'
-import { finalVersionOf, readableVersionOf } from '../run/final-target.ts'
+import { decodeDeliveredReceipt, deliveryFromReceipt, finalVersionOf, readableVersionOf } from '../run/final-target.ts'
 import { openRun, type RunSource, type RunView } from '../run/run-context.ts'
 import { readinessOfSources, reviewVerdictOf, type ReviewVerdict } from '../review/review-readiness.ts'
 
@@ -154,11 +154,22 @@ export async function scanRunsCatalog(source: RunSource, signal?: AbortSignal): 
       }
 
       const view = opened.value
-      const delivered = hasFileEntry(view, 'delivered.json')
       const hasFinalMd = hasFileEntry(view, 'final.md')
 
       let title = slug
       let unreadableError: string | undefined
+      let delivered = false
+      if (hasFileEntry(view, 'delivered.json')) {
+        const receiptRead = await readArtifact(view, 'delivered.json', {
+          ...listOpts,
+          decoder: decodeDeliveredReceipt,
+        })
+        if (receiptRead.state === 'ok') {
+          delivered = deliveryFromReceipt(receiptRead.value, slug) !== null
+        } else if (receiptRead.state === 'unreadable') {
+          unreadableError = 'delivered.json unreadable'
+        }
+      }
 
       if (hasFileEntry(view, 'question.md')) {
         const qRead = await readArtifact(view, 'question.md', listOpts)

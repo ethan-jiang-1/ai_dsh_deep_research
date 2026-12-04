@@ -202,3 +202,30 @@ test('BUG-535 & BUG-538 & BUG-541 deck-html：表格列对齐无参columns补the
   // BUG-541：@media print 末页禁分页
   assert.match(html, /\.slide:last-child\s*\{[^}]*page-break-after:\s*auto/i, 'BUG-541：@media print 必须避免末页尾部多余空白分页')
 })
+
+// 负例留证 2026-12-04：BUG-580 / BUG-587——deck-html 未转义脚本内的 `slideOf`（可闭合 </script>），且 bars barPct 未钳制 [0, 100]。
+test('BUG-580 & BUG-587 deck-html：script 内 JSON.stringify 转义 </script> 防脚本注入，barPct 钳制 [0, 100]', () => {
+  const parsed = parseBriefDocument(JSON.stringify({
+    ...SAMPLE,
+    comparisons: [{
+      title: 'Out of bounds bars',
+      kind: 'bars',
+      rows: [
+        { name: 'Neg', metricValue: '-15%', barPct: -15 },
+        { name: 'Over', metricValue: '240%', barPct: 240 },
+      ],
+    }],
+  }))
+  assert.equal(parsed.ok, true)
+  if (!parsed.ok) return
+  const html = renderDeckHtml(parsed.value, {
+    ...DEFAULT_DECK_LABELS,
+    slideOf: 'Slide {current}/{total}</script><script>alert(1)</script>',
+  })
+  const scriptSection = html.slice(html.lastIndexOf('<script>'))
+  assert.equal(scriptSection.includes('</script><script>'), false, 'BUG-580：labels.slideOf 中的 </script> 必须转为 \\u003c')
+  assert.ok(scriptSection.includes('\\u003c/script\\u003e'), 'BUG-580：脚本安全字面量应使用 Unicode 转义 <')
+  assert.ok(html.includes('style="width:0%"'), 'BUG-587：负 barPct 必须钳制为 width:0%')
+  assert.ok(html.includes('style="width:100%"'), 'BUG-587：超 100 barPct 必须钳制为 width:100%')
+  assert.equal(html.includes('width:240%'), false)
+})

@@ -23,6 +23,22 @@ function statusLabelOf(status: ClaimVerdictStatus, t: TranslateNS<'deepResearchP
   }
 }
 
+function verdictsWarnKeyOf(state: ClaimsAuditSummary['verdictsState']):
+  | 'finalVerdictsMissing'
+  | 'finalVerdictsUnreadable'
+  | 'finalVerdictsInvalid'
+  | 'finalVerdictsEmpty' {
+  switch (state) {
+    case 'unreadable': return 'finalVerdictsUnreadable'
+    case 'invalid': return 'finalVerdictsInvalid'
+    case 'empty': return 'finalVerdictsEmpty'
+    case 'absent':
+    case 'ok':
+    default:
+      return 'finalVerdictsMissing'
+  }
+}
+
 /**
  * 终稿「核查清单」视图：逐条展示 `claims.json × verdicts.json` 状态、风险筛选胶囊、反证摘录与证据卡分屏入口。
  */
@@ -57,7 +73,10 @@ export function ClaimsAuditView(props: {
   return (
     <div data-testid="final-claims-audit-view" className={css.claimsList}>
       {summary.verdictsState !== 'ok' && (
-        <div className={css.claimsWarn}>{t('finalVerdictsMissing')}</div>
+        <div className={css.claimsWarn}>
+          <span>{t(verdictsWarnKeyOf(summary.verdictsState))}</span>
+          <Button variant="outline" size="sm" onClick={onRetry}>{t('retry')}</Button>
+        </div>
       )}
       <div className={css.claimsFilterBar} role="group" aria-label={t('finalClaimsFilterAria')} data-testid="claims-filter-bar">
         <Pill

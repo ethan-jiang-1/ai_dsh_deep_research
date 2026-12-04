@@ -83,7 +83,6 @@ export function ResearchHeaderPill(props: ResearchHeaderPillProps): ReactNode {
         if (controller.signal.aborted || !opened.ok) return
         const hasReceipt = opened.value.entries.some((e) => e.name === 'delivered.json' && e.type === 'file')
         if (!hasReceipt) return
-        const fallbackPath = `${opened.value.dir}/final.md`
         const art = await readArtifact(opened.value, 'delivered.json', { signal: controller.signal, decoder: decodeDeliveredReceipt })
         if (controller.signal.aborted) return
         if (art.state === 'ok') {
@@ -93,7 +92,6 @@ export function ResearchHeaderPill(props: ResearchHeaderPillProps): ReactNode {
             return
           }
         }
-        setDiskDelivered(fallbackPath)
       } catch {
         /* @silent-catch: disk receipt check for pill badge fails soft */
       }

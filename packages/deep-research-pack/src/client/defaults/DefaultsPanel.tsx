@@ -52,6 +52,7 @@ function receiptOf(state: DefaultsSnapshot, t: PackTranslate): { tone: 'ok' | 'w
   if (outcome.code === 'stale') return { tone: 'warn', text: t('defaultsStale') }
   if (outcome.code === 'io') return { tone: 'error', text: t('defaultsIoError', { detail: outcome.detail ?? '' }) }
   if (outcome.code === 'invalid') return { tone: 'error', text: t('defaultsInvalidField') }
+  if (outcome.code === 'unknown-keys') return { tone: 'error', text: t('defaultsUnknownKeysReceipt', { detail: outcome.detail ?? '' }) }
   return { tone: 'error', text: outcome.detail ?? outcome.code ?? '' }
 }
 
@@ -82,6 +83,8 @@ export function DefaultsPanel({ sessionId, store, t, onOpenMethodLibrary, layout
   const recency = source?.recency
   const problems = state.problems
   const warnings = state.warnings
+  const unknownKeysPresent = warnings.some((item) => item.code === 'unknown')
+  const controlsDisabled = busy || state.phase === 'unreadable' || unknownKeysPresent
   const receipt = receiptOf(state, t)
 
   const apply = (patch: DefaultsPatch): void => { setConfirmClear(false); void store.setPatch(sessionId, patch) }
@@ -173,7 +176,7 @@ export function DefaultsPanel({ sessionId, store, t, onOpenMethodLibrary, layout
             testId="defaults-depth"
             ariaLabel={t('defaultsDepth')}
             value={state.value.effort ?? 'auto'}
-            disabled={busy}
+            disabled={controlsDisabled}
             options={[
               { value: 'auto', label: t('defaultsDepthAuto') },
               { value: 'quick', label: t('defaultsDepthQuick') },
@@ -195,7 +198,7 @@ export function DefaultsPanel({ sessionId, store, t, onOpenMethodLibrary, layout
               testId="defaults-output-shape"
               ariaLabel={t('defaultsOutput')}
               value={shape ?? 'auto'}
-              disabled={busy}
+              disabled={controlsDisabled}
               className={css.controlFixed}
               options={[
                 { value: 'auto', label: t('defaultsShapeAuto') },
@@ -216,7 +219,7 @@ export function DefaultsPanel({ sessionId, store, t, onOpenMethodLibrary, layout
               aria-label={t('defaultsAudience')}
               placeholder={t('defaultsAudiencePlaceholder')}
               value={audience}
-              disabled={busy}
+              disabled={controlsDisabled}
               maxLength={200}
               onChange={(event) => setAudience(event.currentTarget.value)}
               onBlur={commitAudience}
@@ -247,7 +250,7 @@ export function DefaultsPanel({ sessionId, store, t, onOpenMethodLibrary, layout
                   data-testid={`defaults-source-${family}`}
                   aria-pressed={selected}
                   aria-label={t(FAMILY_LABEL[family])}
-                  disabled={busy}
+                  disabled={controlsDisabled}
                   onClick={() => changeFamilies(family)}
                 >
                   {t(FAMILY_LABEL[family])}
@@ -258,7 +261,7 @@ export function DefaultsPanel({ sessionId, store, t, onOpenMethodLibrary, layout
               variant="ghost"
               size="sm"
               data-testid="defaults-source-auto"
-              disabled={busy}
+              disabled={controlsDisabled}
               onClick={() => applySource(undefined, authority, recency)}
             >
               {t('defaultsSourceAuto')}
@@ -272,7 +275,7 @@ export function DefaultsPanel({ sessionId, store, t, onOpenMethodLibrary, layout
             testId="defaults-authority"
             ariaLabel={t('defaultsAuthority')}
             value={authority ?? 'auto'}
-            disabled={busy}
+            disabled={controlsDisabled}
             className={css.controlAuthority}
             options={[
               { value: 'auto', label: t('defaultsAuthorityAuto') },
@@ -287,7 +290,7 @@ export function DefaultsPanel({ sessionId, store, t, onOpenMethodLibrary, layout
             testId="defaults-recency"
             ariaLabel={t('defaultsRecency')}
             value={recency ?? 'auto'}
-            disabled={busy}
+            disabled={controlsDisabled}
             className={css.controlGrow}
             options={[
               { value: 'auto', label: t('defaultsRecencyAuto') },

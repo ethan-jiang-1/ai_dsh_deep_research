@@ -10,7 +10,7 @@
 
 import { scanMarkdownFences } from '../shared/markdown-mask.ts'
 
-const CITATION_RE = /\[(?:来源|Source)\s*[:：]\s*(evidence\/[^\]\s)]+\.md)\](?!\()|\[(evidence\/[^\]\s)]+\.md)\](?!\()/g
+const CITATION_RE = /\[(?:来源|Source)\s*[:：]\s*(evidence\/[^\]\s)]+\.[mM][dD])\](?!\()|\[(evidence\/[^\]\s)]+\.[mM][dD])\](?!\()/g
 
 function isEscapedAt(str: string, pos: number): boolean {
   let slashes = 0

@@ -36,7 +36,19 @@ export function decodeMultiFrameZstd(buffer: Buffer): string {
 
   while (offset < buffer.length) {
     const start = offset
-    if (buffer.length - offset < 4 || bufMagicMismatch(buffer, offset)) {
+    if (buffer.length - offset < 4) {
+      break
+    }
+    const magic = buffer.readUInt32LE(offset)
+    // Zstd skippable frames (0x184D2A50..0x184D2A5F): skip 4-byte magic + 4-byte LE size + payload.
+    if (magic >= 0x184d2a50 && magic <= 0x184d2a5f) {
+      if (buffer.length - offset < 8) break
+      const skipSize = buffer.readUInt32LE(offset + 4)
+      if (buffer.length - (offset + 8) < skipSize) break
+      offset += 8 + skipSize
+      continue
+    }
+    if (magic !== ZSTD_MAGIC) {
       break
     }
     offset += 4
@@ -89,10 +101,6 @@ export function decodeMultiFrameZstd(buffer: Buffer): string {
   }
 
   return chunks.join('')
-}
-
-function bufMagicMismatch(buffer: Buffer, offset: number): boolean {
-  return buffer.readUInt32LE(offset) !== ZSTD_MAGIC
 }
 
 export interface SessionFallbackOptions {
@@ -206,6 +214,14 @@ export function readRawSessionFallback(
  * 构造供 `coldSnapshot` 安全重放的连续 `seq` 最小事件前缀，并按需附加兜底 `session/title`。
  * 仅在完整原始事件因缺序或损坏无标题导致常规路径不可写回时使用。
  */
+const RESEARCH_PROJECTION_SAFE_EVENTS = new Set([
+  'tool/call',
+  'tool/result',
+  'deliverables/presented',
+  'agent-preset/selected',
+  'goal/change',
+])
+
 export function buildProjectionSafeEvents(
   header: SessionHeaderLike,
   events: readonly SessionEventLike[],
@@ -236,6 +252,8 @@ export function buildProjectionSafeEvents(
     } else if (event.type === 'turn/start' || event.type === 'turn/end') {
       hasTurn = true
       lastPromptTime = time
+      push(event.type, time, event.data)
+    } else if (RESEARCH_PROJECTION_SAFE_EVENTS.has(event.type)) {
       push(event.type, time, event.data)
     } else if (event.type === 'session/title') {
       const data = event.data as { readonly title?: unknown } | undefined

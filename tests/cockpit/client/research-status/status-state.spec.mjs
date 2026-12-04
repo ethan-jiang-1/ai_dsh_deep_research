@@ -136,3 +136,37 @@ test('collectStatusNotices：七路工件异常与 unreadable 单条合并收敛
   assert.equal(receiptIssueKeyOf('ok'), null)
   assert.equal(planIssueKeyOf('unreadable'), 'statusPlanReadFailed')
 })
+
+// 负例留证 2026-12-04：BUG-581 / BUG-590——unsettled-trust 残留 reviewVerdict/reviewDetail/error；planIssueKeyOf 漏报 plan.md table.status='invalid'。
+test('BUG-581 & BUG-590 status-state：unsettled-trust 清空 reviewVerdict/error，plan 表畸形报 statusPlanInvalid', () => {
+  const dirty = reduceStatusFeed(INITIAL_STATUS_FEED_STATE, {
+    kind: 'scan-succeeded',
+    reads: { ...ABSENT_READS, bundle: 'ok', question: 'ok', review: 'ok' },
+    face: {
+      questionLine: 'Q', questionIssue: null, hasQuestion: true, leadsIssue: null, findingsIssue: null,
+      evidenceIssue: null, steps: [], evidenceCount: 1, delivered: false, versions: 1, reviewFail: true,
+      planText: null, planSnapshotNames: [], questionText: 'Q', finalFileNames: [], hasFinal: false,
+    },
+    receiptDelivery: null,
+    reviewVerdict: 'fail',
+    reviewDetail: 'critical unverified',
+  })
+  const withErr = reduceStatusFeed(dirty, { kind: 'journal-error', message: 'stale stream err' })
+  const unsettled = reduceStatusFeed(withErr, { kind: 'unsettled-trust', trust: { kind: 'unbound' } })
+  assert.equal(unsettled.reviewVerdict, 'absent', 'BUG-581：unsettled-trust 必须清空残留 reviewVerdict')
+  assert.equal(unsettled.reviewDetail, null, 'BUG-581：unsettled-trust 必须清空残留 reviewDetail')
+  assert.equal(unsettled.error, null, 'BUG-581：unsettled-trust 必须清空残留 error')
+
+  assert.equal(planIssueKeyOf('ok', '# Plan\nno table here'), 'statusPlanInvalid', 'BUG-590：无节点表的 plan.md 应报 statusPlanInvalid')
+  assert.equal(planIssueKeyOf('ok', '| id | kind |\n|---|---|\n| W1 | scout |\n'), null, '合法节点表不应误报')
+  const notices = collectStatusNotices({
+    face: {
+      questionLine: 'Q', questionIssue: null, hasQuestion: true, leadsIssue: null, findingsIssue: null,
+      evidenceIssue: null, steps: [], evidenceCount: 1, delivered: false, versions: 1, reviewFail: null,
+      planText: '# Plan\nnot a valid plan table', planSnapshotNames: [], questionText: 'Q', finalFileNames: [], hasFinal: false,
+    },
+    reads: { ...ABSENT_READS, bundle: 'ok', question: 'ok', plan: 'ok' },
+    reviewVerdict: 'absent',
+  })
+  assert.ok(notices.some((n) => n.id === 'plan' && n.key === 'statusPlanInvalid'), 'BUG-590：statusNotices 必须收录 statusPlanInvalid')
+})

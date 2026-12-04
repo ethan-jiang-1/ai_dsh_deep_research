@@ -110,7 +110,7 @@ export function parseTopicsLenses(markdown: string | null | undefined): readonly
     }
     const lensMatch = /^[-*+]\s*(?:\*\*|__)?lenses(?:\*\*|__)?\s*[:：]\s*(.+)$/i.exec(trimmed)
     if (lensMatch?.[1] !== undefined) {
-      current = { ...current, lenses: parseInlineArray(lensMatch[1]) }
+      current = { ...current, lenses: parseInlineArray(lensMatch[1]).map((lens) => lens.toLowerCase()) }
     }
   }
   flush()
@@ -128,14 +128,27 @@ export function parseEvidenceMeta(filename: string, raw: string | null | undefin
   const match = FRONTMATTER_BLOCK_RE.exec(raw)
   if (match?.[1] === undefined) return null
   const fields: Record<string, string> = {}
+  const supportsList: string[] = []
+  let activeBlockList: 'supports' | null = null
   for (const line of match[1].split(/\r?\n/)) {
     const trimmed = line.trim()
     if (trimmed === '' || trimmed.startsWith('#')) continue
+    if (activeBlockList === 'supports' && /^\s+[-*]\s+(.+)$/.test(line)) {
+      const itemMatch = /^\s+[-*]\s+(.+)$/.exec(line)
+      if (itemMatch?.[1] !== undefined) {
+        for (const item of parseInlineArray(itemMatch[1])) supportsList.push(item)
+      }
+      continue
+    }
     const sep = trimmed.indexOf(':')
-    if (sep <= 0) continue
+    if (sep <= 0) {
+      activeBlockList = null
+      continue
+    }
     const key = trimmed.slice(0, sep).trim()
     const val = stripInlineComment(trimmed.slice(sep + 1))
     if (key !== '') fields[key] = val
+    activeBlockList = key === 'supports' && val === '' ? 'supports' : null
   }
   const hasKnownKey = ['source_url', 'retrieved_at', 'quality', 'found_by', 'supports', 'lens', 'source_tier', 'publisher']
     .some((key) => Object.hasOwn(fields, key))
@@ -143,8 +156,10 @@ export function parseEvidenceMeta(filename: string, raw: string | null | undefin
   const body = match[2] ?? ''
   const titleMatch = /^\s*#\s+(.+)$/m.exec(body)
   const supportsRaw = fields.supports
-  const supports = supportsRaw !== undefined && supportsRaw !== '' ? parseInlineArray(supportsRaw) : []
-  const lens = fields.lens !== undefined && fields.lens !== '' ? fields.lens : null
+  const supports = supportsList.length > 0
+    ? supportsList
+    : (supportsRaw !== undefined && supportsRaw !== '' ? parseInlineArray(supportsRaw) : [])
+  const lens = fields.lens !== undefined && fields.lens !== '' ? fields.lens.toLowerCase() : null
   const publisher = fields.publisher !== undefined && fields.publisher !== '' ? fields.publisher.toLowerCase() : null
   return {
     file: filename,

@@ -246,3 +246,24 @@ test('BUG-376 mixed 未知键：合法 effort 生效，未知键只进 warnings'
   assert.deepEqual(r.problems, []);
   assert.ok(r.warnings.some((w) => w.field === 'unknown' && w.code === 'unknown'));
 });
+
+// 负例留证 2026-12-04：BUG-568——缺省可选 schema 与空/坏 updatedAt 写入 warnings 导致所有写操作被未知键门禁误杀。
+// 红配方：把 warnings.push(problem('schema', 'default', ...)) / warnings.push(problem('updatedAt', 'invalid', ...)) 加回 → 本例红。
+test('BUG-568 parseDefaults：省略可选 schema 或空/非字符串 updatedAt 不进入 warnings，仅真实未知键告警', () => {
+  const noSchema = parseDefaults(JSON.stringify({ effort: 'deep' }))
+  assert.deepEqual(noSchema.problems, [])
+  assert.deepEqual(noSchema.warnings, [])
+  assert.equal(noSchema.value.effort, 'deep')
+
+  const emptyUpdatedAt = parseDefaults(JSON.stringify({ schema: 1, revision: 2, updatedAt: '', effort: 'quick' }))
+  assert.deepEqual(emptyUpdatedAt.problems, [])
+  assert.deepEqual(emptyUpdatedAt.warnings, [])
+  assert.equal(emptyUpdatedAt.value.effort, 'quick')
+
+  // 负控：不支持的 schema 版本与真未知键仍各自拦截/告警
+  const badSchema = parseDefaults(JSON.stringify({ schema: 99, effort: 'quick' }))
+  assert.equal(badSchema.problems[0]?.code, 'schema')
+  const withUnknown = parseDefaults(JSON.stringify({ effort: 'deep', bogus: 1 }))
+  assert.equal(withUnknown.warnings.length, 1)
+  assert.equal(withUnknown.warnings[0]?.code, 'unknown')
+})

@@ -384,3 +384,62 @@ test('BUG-522：StartCard 点过模板后再经用户手动编辑，再次点选
     rtl.cleanup()
   }
 })
+
+// 负例留证 2026-12-04：BUG-567——StartCard 用 `row.title ?? row.displayTitle ?? slug` 处理最近研究标题，
+// 当 row.title 为 "" 或空白串时跳过回退，直接渲染空链接标题。
+test('BUG-567 StartCard：recentRuns 遇到空串或纯空白 title 时回退到 displayTitle 或 drt_<slug>', async () => {
+  const rtl = await loadRtl()
+  const sessionsBlank = {
+    ids: ['s1', 's-empty-title', 's-ws-title'],
+    byId: {
+      s1: { id: 's1', cwd: '/tmp/ws1', blank: true },
+      's-empty-title': {
+        id: 's-empty-title',
+        cwd: '/tmp/ws1',
+        title: '',
+        displayTitle: '',
+        running: false,
+        projectionValues: {
+          researchRun: { schemaVersion: 1, slug: 'fallback-slug', phase: 'running', hitlKind: null, deliveredPath: null, updatedAt: 500 },
+        },
+      },
+      's-ws-title': {
+        id: 's-ws-title',
+        cwd: '/tmp/ws1',
+        title: '   ',
+        displayTitle: '来自 displayTitle 的课题',
+        running: false,
+        projectionValues: {
+          researchRun: { schemaVersion: 1, slug: 'disp-slug', phase: 'running', hitlKind: null, deliveredPath: null, updatedAt: 400 },
+        },
+      },
+    },
+    projectionsBySession: {},
+  }
+  const workspacesBlank = {
+    items: [{ workspaceId: 'ws-1', title: 'ws1', path: '/tmp/ws1', sessionIds: ['s1', 's-empty-title', 's-ws-title'] }],
+    archivedSessionIds: [],
+    pinnedSessionIds: [],
+  }
+  const { container } = rtl.render(createElement(StartCard, propsOf({
+    workspaceTitle: 'WS1',
+    workspacePath: '/tmp/ws1',
+    useSessions: (sel) => sel(sessionsBlank),
+    useWorkspaces: (sel) => sel(workspacesBlank),
+  })))
+  try {
+    await rtl.waitFor(() => {
+      if (container.querySelector('[data-recent-slug="fallback-slug"]') === null) throw new Error('wait recent')
+    })
+    assert.ok(
+      container.querySelector('[data-recent-slug="fallback-slug"]').textContent?.includes('drt_fallback-slug'),
+      'BUG-567：title 与 displayTitle 均为空白时须回退到 drt_fallback-slug',
+    )
+    assert.ok(
+      container.querySelector('[data-recent-slug="disp-slug"]').textContent?.includes('来自 displayTitle 的课题'),
+      'BUG-567：title 为空白串时须回退到非空 displayTitle',
+    )
+  } finally {
+    rtl.cleanup()
+  }
+})

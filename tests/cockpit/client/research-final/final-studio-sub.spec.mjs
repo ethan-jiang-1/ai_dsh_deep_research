@@ -420,3 +420,57 @@ test('brief-status：完备故障降级提示键、Studio大纲判定、失效�
   assert.equal(bars[1].alert, true)
   assert.ok(bars[1].text.includes('brief-v1.json'))
 })
+
+// 负例留证 2026-12-04：BUG-564——finalToolbarMetaOf 在 showingBrief=true 时误压制 decisionNotice，导致降级/重跑原因提示横幅在简报视图消失。
+// 负例留证 2026-12-04：BUG-578——ClaimsAuditView 把 verdicts 的 absent/unreadable/invalid/empty 全部塌陷为缺失文案且无重试按钮。
+test('BUG-564 & BUG-578 FinalToolbar / ClaimsAuditView：简报模式保留 decisionNotice，verdicts 故障分状态提示并提供重试按钮', async () => {
+  const { finalToolbarMetaOf } = await import('../../../../packages/deep-research-pack/src/client/research-final/FinalToolbar.tsx')
+  const { ClaimsAuditView } = await import('../../../../packages/deep-research-pack/src/client/research-final/ClaimsAuditView.tsx')
+
+  const briefMeta = finalToolbarMetaOf({
+    view: 'reader',
+    showingBrief: true,
+    showingReader: false,
+    hasReader: true,
+    fallback: false,
+    versions: 1,
+    hasDraft: false,
+    shownVersion: 1,
+    reviewVerdict: 'pass',
+    decisionNotice: 'fallback-version',
+    t: tZh,
+  })
+  assert.ok(briefMeta.noticeKey !== null, 'BUG-564：showingBrief=true 时不得吞掉 decisionNotice')
+
+  const cases = [
+    ['absent', zh.finalVerdictsMissing],
+    ['unreadable', zh.finalVerdictsUnreadable],
+    ['invalid', zh.finalVerdictsInvalid],
+    ['empty', zh.finalVerdictsEmpty],
+  ]
+  for (const [verdictsState, expectedText] of cases) {
+    assert.ok(expectedText, `缺少 ${verdictsState} 文案键`)
+    let retried = 0
+    const view = render(createElement(ClaimsAuditView, {
+      summary: {
+        claimsState: 'ok',
+        verdictsState,
+        counts: { total: 1, supported: 0, partial: 0, unsupported: 0, insufficient: 0, unverified: 1 },
+        rows: [
+          { claimId: 'C1', text: 'Claim 1', status: 'UNVERIFIED', critical: true, evidence: [], reason: null, quote: null },
+        ],
+      },
+      onOpenEvidence: () => {},
+      onRetry: () => { retried += 1 },
+      t: tZh,
+    }))
+    const warn = view.container.querySelector('[class*="claimsWarn"]')
+    assert.ok(warn, `${verdictsState} 应渲染 verdicts 警告栏`)
+    assert.ok(warn.textContent?.includes(expectedText), `BUG-578：${verdictsState} 必须显示对应文案，实际=${warn.textContent}`)
+    const retryBtn = [...warn.querySelectorAll('button')].find((b) => b.textContent === zh.retry)
+    assert.ok(retryBtn, `BUG-578：${verdictsState} 警告栏应内联提供重试按钮`)
+    fireEvent.click(retryBtn)
+    assert.equal(retried, 1)
+    cleanup()
+  }
+})

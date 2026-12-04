@@ -51,6 +51,11 @@ export function resolveLoadedView(
   return base === 'brief' && parsedBrief === null ? 'reader' : base
 }
 
+/** 根据目标版本号推导预期 brief 路径，挂载时即使 brief 尚未生成也可纳入版本监控（BUG-563）。 */
+export function expectedBriefNameOf(version: number | null): string {
+  return version !== null ? `final/brief-v${String(version)}.json` : 'final/brief.json'
+}
+
 /** 联合探测主视图文件与 brief 文件版本，任一变化即触发 stale / 重载。 */
 export async function fetchWatchVersion(
   source: RunSource,

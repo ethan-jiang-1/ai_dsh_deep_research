@@ -328,3 +328,45 @@ test('BUG-514 host-session-titles ④：优先使用 Host dshHomePath，缺 home
     rmSync(customHome, { recursive: true, force: true })
   }
 })
+
+// 负例留证 2026-12-04：BUG-589——① decodeMultiFrameZstd 遇到 Zstd skippable frame(0x184D2A50..5F) 时直接 break，
+// 丢弃后续压缩帧事件；② buildProjectionSafeEvents 过滤掉 tool/call、tool/result、deliverables/presented、agent-preset/selected、goal/change，
+// 导致损坏日志冷重建后丢失研究运行态投影。
+test('BUG-589 session-log-fallback：跳过 Zstd skippable 帧并保留研究投影事件（tool/call、deliverables/presented 等）', async () => {
+  const { buildProjectionSafeEvents, readRawSessionFallback } = await import('../../../packages/deep-research-pack/src/session-log-fallback.ts')
+  const header = { id: 's-zst-skip', formatVersion: 4, createdAt: 6000, cwd: '/tmp/ws', agentPreset: 'lead' }
+
+  const events = [
+    { type: 'agent-preset/selected', seq: 0, time: 6001, data: { agentPreset: 'lead' } },
+    { type: 'goal/change', seq: 1, time: 6002, data: { goal: { objective: '评估固态电池量产进度' } } },
+    { type: 'turn/start', seq: 2, time: 6003 },
+    { type: 'tool/call', seq: 3, time: 6004, data: { name: 'write_file', arguments: { path: 'drt_ssb/question.md' } } },
+    { type: 'tool/result', seq: 4, time: 6005, data: { toolName: 'write_file', isError: false } },
+    { type: 'deliverables/presented', seq: 5, time: 6006, data: { files: [{ path: 'drt_ssb/final/v1.md' }] } },
+    { type: 'turn/end', seq: 6, time: 6007 },
+  ]
+  const safe = buildProjectionSafeEvents(header, events, true)
+  const safeTypes = new Set(safe.map((e) => e.type))
+  for (const requiredType of ['agent-preset/selected', 'goal/change', 'tool/call', 'tool/result', 'deliverables/presented']) {
+    assert.ok(safeTypes.has(requiredType), `BUG-589：buildProjectionSafeEvents 必须保留 ${requiredType}`)
+  }
+
+  const fakeHome = mkdtempSync(join(tmpdir(), 'bug589-zstd-skip-'))
+  try {
+    const sessDir = join(fakeHome, 'sessions', '--tmp-ws--', header.id)
+    mkdirSync(sessDir, { recursive: true })
+    const frame1 = zstdCompressSync(Buffer.from(`${JSON.stringify({ type: 'session', version: 4, id: header.id, createdAt: 6000, cwd: header.cwd })}\n${JSON.stringify(events[0])}\n`))
+    const skipPayload = Buffer.from('metadata-checkpoint')
+    const skipHeader = Buffer.alloc(8)
+    skipHeader.writeUInt32LE(0x184D2A52, 0)
+    skipHeader.writeUInt32LE(skipPayload.length, 4)
+    const frame2 = zstdCompressSync(Buffer.from(`${JSON.stringify(events[5])}\n`))
+    writeFileSync(join(sessDir, 'session.v4.jsonl.zstd'), Buffer.concat([frame1, skipHeader, skipPayload, frame2]))
+
+    const recovered = readRawSessionFallback(header.id, { dshHome: fakeHome })
+    assert.ok(recovered !== undefined)
+    assert.ok(recovered.events.some((e) => e.type === 'deliverables/presented'), 'BUG-589：skippable frame 之后的第二帧必须成功解压恢复')
+  } finally {
+    rmSync(fakeHome, { recursive: true, force: true })
+  }
+})

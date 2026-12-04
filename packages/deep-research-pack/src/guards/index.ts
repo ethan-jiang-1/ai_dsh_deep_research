@@ -165,7 +165,7 @@ export function apply(ctx: Context, deps: { io?: GuardDiskIo } = {}): void {
           return '[guard:method-editor-readonly] Method Editor 仅维护研究方法库，禁止写入任何 drt_<slug>/ 研究 bundle 文件。'
         }
         if (target !== null && callerIsCritic(ctx, exec) && isCriticRestrictedTarget(target, cwd)) {
-          return '[guard:critic-readonly] Critic / claim-verdict 角色对 final.md、final/* 与 evidence/*.md 仅只读；请将核查结果写入 review.md / review/readiness.json 或直接输出 JSON 裁决，禁止修改证据或终稿。'
+          return '[guard:critic-readonly] Critic / claim-verdict 角色在 drt_<slug>/ 内仅允许写入 review.md 或 review/readiness.json（其余 bundle 工件、计划、证据与终稿均只读）。'
         }
       }
       if (exec.name === 'present') {

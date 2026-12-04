@@ -28,6 +28,16 @@ const failureOf = (event: unknown): string | null => {
       const text = (block as { type?: unknown; text?: unknown } | null)?.text
       if (typeof text === 'string' && /^\s*Error:/i.test(text)) return text.trim().slice(0, 200)
     }
+    const toolErr = record.data?.error
+    const toolErrMsg = typeof toolErr === 'string' ? toolErr : (toolErr as { message?: unknown } | null | undefined)?.message
+    if (typeof toolErrMsg === 'string' && toolErrMsg.trim() !== '') return toolErrMsg.trim().slice(0, 200)
+    if (record.data?.isError === true) {
+      for (const block of blocks) {
+        const text = (block as { type?: unknown; text?: unknown } | null)?.text
+        if (typeof text === 'string' && text.trim() !== '') return text.trim().slice(0, 200)
+      }
+      return 'tool error'
+    }
   }
   if (record.type === 'llm/retry') {
     const failure = record.data?.failure as { message?: unknown; code?: unknown } | undefined

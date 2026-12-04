@@ -104,7 +104,10 @@ export function ResearchConfigTab(props: ResearchConfigTabProps): ReactNode {
           </div>
         )}
         {adoption.kind === 'missing' && (
-          <div className={css.thisRunMuted}>{props.t('configMissingQuestion')}</div>
+          <div className={css.thisRunMuted}>
+            {props.t('configMissingQuestion')}
+            {methodPicker(props.t('pickMethodForLead'))}
+          </div>
         )}
         {adoption.kind === 'question-unreadable' && (
           <div className={css.warnRow}>
@@ -119,10 +122,16 @@ export function ResearchConfigTab(props: ResearchConfigTabProps): ReactNode {
           </div>
         )}
         {adoption.kind === 'unrecorded' && (
-          <div className={css.thisRunMuted}>{props.t('configUnrecorded')}</div>
+          <div className={css.thisRunMuted}>
+            {props.t('configUnrecorded')}
+            {methodPicker(props.t('pickMethodForLead'))}
+          </div>
         )}
         {adoption.kind === 'unparsable' && (
-          <div className={css.thisRunMuted}>{props.t('configUnparsable')}</div>
+          <div className={css.thisRunMuted}>
+            {props.t('configUnparsable')}
+            {methodPicker(props.t('pickMethodForLead'))}
+          </div>
         )}
         {adoption.kind === 'recorded' && adoption.requirements !== null && (
           <div className={css.reqLine}>{props.t('configRequirements', { text: adoption.requirements })}</div>

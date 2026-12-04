@@ -93,6 +93,36 @@ test('BUG-088 readLibrary：1001 行库分两页读到第 1001 行', async () =>
   assert.equal(call, 2);
 });
 
+// 负例留证 2026-12-04：BUG-585——workspace-files.ts 对 result.error 与 catch(cause) 用 String(...)，
+// 对象错误变成字面量 "[object Object]"。
+test('BUG-585 workspace-files：对象型 RPC error 与 reject cause 经 errorDetailOf 提取可读文本（不退化为 [object Object]）', async () => {
+  const errObj = { code: 'EACCES', message: 'permission denied on workspace file' };
+  const wf = createWorkspaceFiles({
+    list: async () => ({ ok: false, error: errObj }),
+    read: async () => ({ ok: false, error: errObj }),
+  });
+  const libErr = await wf.readLibrary('s1', 'method-library.md', signal);
+  assert.equal(libErr.kind, 'error');
+  assert.doesNotMatch(libErr.detail, /\[object Object\]/, 'BUG-585：readLibrary 不得输出 [object Object]');
+  assert.match(libErr.detail, /permission denied/, 'BUG-585：readLibrary 应提取对象 message');
+
+  const prevErr = await wf.readPreview('s1', 'review.md', signal);
+  assert.equal(prevErr.kind, 'error');
+  assert.doesNotMatch(prevErr.detail, /\[object Object\]/, 'BUG-585：readPreview 不得输出 [object Object]');
+  assert.match(prevErr.detail, /permission denied/, 'BUG-585：readPreview 应提取对象 message');
+
+  const thrownWf = createWorkspaceFiles({
+    list: async () => null,
+    read: async () => { throw { code: 'EIO', detail: 'disk read I/O failure' }; },
+  });
+  const libThrown = await thrownWf.readLibrary('s1', 'method-library.md', signal);
+  assert.equal(libThrown.kind, 'error');
+  assert.doesNotMatch(libThrown.detail, /\[object Object\]/);
+  const prevThrown = await thrownWf.readPreview('s1', 'review.md', signal);
+  assert.equal(prevThrown.kind, 'error');
+  assert.doesNotMatch(prevThrown.detail, /\[object Object\]/);
+});
+
 // 负例留证 2026-11-27：BUG-448——快速切会话时 AbortController 取消旧请求返回的 gateway/cancelled
 // 被 listDir / readText 当真故障打进 console.error，污染控制台零报错门。
 // 红配方：去掉 workspace-files.ts 的 isCancelled 豁免 → 取消场景打出 console.error 红。

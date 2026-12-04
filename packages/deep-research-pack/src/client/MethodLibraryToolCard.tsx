@@ -7,6 +7,8 @@ import { DisclosureRow, StateDot, type StateDotState } from '@deepseek-ai/dsh-cl
 import type { PropsLocale } from '@deepseek-ai/dsh-client-ui-slots'
 import type { ToolCallViewProps } from '@deepseek-ai/dsh-client-ui-tool/client'
 import { cardStateOf, parseArgsObject, stringFieldOfArgsRaw } from '../lib/events/tool-card.ts'
+import { parseMethodHeading } from '../lib/method-library/library-fold.ts'
+import { linesOf } from '../lib/shared/text-fold.ts'
 import { METHOD_LIBRARY_DEFAULT, METHOD_LIBRARY_REMOVE } from './keys.ts'
 import css from './MethodLibraryToolCard.module.css'
 
@@ -37,9 +39,10 @@ export function MethodLibraryToolCard(props: MethodLibraryToolCardProps): ReactN
   // 只有 upsert 的 entry 才带 `## 标题`——用 entry 取 remove 名会恒空退化成「方法条目」（BUG-400）。
   // 运行态入参是流式前缀（parseArgsObject 返回 null），字段从原文尽力提取（BUG-411）。
   const nameField = typeof args?.name === 'string' ? args.name.trim() : (stringFieldOfArgsRaw(argsRaw, 'name') ?? '')
-  const name = removing
-    ? nameField
-    : (/^##\s+(.+?)(?:（|〔|\n|$)/m.exec(entry)?.[1]?.trim() ?? '')
+  const headingName = entry === ''
+    ? ''
+    : linesOf(entry).reduce<string>((found, line) => (found !== '' ? found : parseMethodHeading(line)?.name ?? ''), '')
+  const name = removing ? nameField : headingName
   // 动作三态：只有真读到 set/clear 才指方向；读不到 = 未知（中性文案），绝不冒充一个方向。
   const rawAction = args?.action === 'set' || args?.action === 'clear' ? args.action : stringFieldOfArgsRaw(argsRaw, 'action')
   const defaultAction: 'set' | 'clear' | null = rawAction === 'set' ? 'set' : rawAction === 'clear' ? 'clear' : null

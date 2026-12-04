@@ -9,6 +9,21 @@
  */
 import type { BriefDocument, BriefBlindspotStatus, BriefTrend } from './brief-schema.ts'
 
+/** 将柱状进度条百分比钳制到 `[0, 100]`（未提供或非有限数默认 50）。 */
+export function clampBarPct(value: number | undefined): number {
+  if (value === undefined || !Number.isFinite(value)) return 50
+  return Math.min(100, Math.max(0, value))
+}
+
+function safeJsonForHtmlScript(value: unknown): string {
+  return JSON.stringify(value)
+    .replace(/</g, '\\u003c')
+    .replace(/>/g, '\\u003e')
+    .replace(/&/g, '\\u0026')
+    .replace(/\u2028/g, '\\u2028')
+    .replace(/\u2029/g, '\\u2029')
+}
+
 export interface DeckHtmlLabels {
   readonly lang: 'zh-CN' | 'en'
   readonly modeBrief: string
@@ -210,7 +225,7 @@ export function renderDeckHtml(brief: BriefDocument, labels: DeckHtmlLabels = DE
 
     const bodyHtml = isBars
       ? `<div class="bars-list">${comp.rows.map((row) => {
-          const pct = row.barPct ?? 50
+          const pct = clampBarPct(row.barPct)
           const tone = row.barTone ?? 'accent'
           return `
             <div class="bar-row">
@@ -494,7 +509,7 @@ export function renderDeckHtml(brief: BriefDocument, labels: DeckHtmlLabels = DE
       const btnNext = document.getElementById('btn-next');
       const btnPrint = document.getElementById('btn-print');
       const counter = document.getElementById('slide-counter');
-      const tpl = ${JSON.stringify(labels.slideOf)};
+      const tpl = ${safeJsonForHtmlScript(labels.slideOf)};
       const show = (next) => {
         idx = Math.max(0, Math.min(total - 1, next));
         slides.forEach((s, i) => s.classList.toggle('active', i === idx));

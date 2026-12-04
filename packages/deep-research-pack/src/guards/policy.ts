@@ -133,10 +133,23 @@ export function isCriticRole(input: {
   return Boolean(input.loadedSkills?.some((s) => s === 'claim-verdict' || s === 'adversarial-review'))
 }
 
+const CRITIC_ALLOWED_BUNDLE_REL_RE = /^(?:review\.md|review\/readiness\.json)$/i
+const CRITIC_RESTRICTED_BARE_REL_RE = /^(?:question\.md|protocol\.json|delivered\.json|plan\.md|plan\/.*|findings\.md|leads\.md|topics\.md|review\/claims\.json|final\.md|final\/.*|evidence\/.*)$/i
+
+/**
+ * Critic / claim-verdict 在 run bundle 内实行白名单写护栏：
+ * 只允许写 `review.md` 与 `review/readiness.json`，阻止修改 `question.md` / `protocol.json` /
+ * `delivered.json` / `plan*` / `findings.md` / `leads.md` / `topics.md` / `review/claims.json` /
+ * `final*` / `evidence/*` 等上游生产工件与证据（BUG-569）。
+ */
 export function isCriticRestrictedTarget(pathStr: string, cwd?: string): boolean {
   const norm = normalizeGuardPath(pathStr, cwd)
   if (norm === null || isRepoScaffoldPath(norm, cwd)) return false
-  return /(?:^|\/)(?:final\.md|final\/[^/]+|evidence\/[^/]+)$/i.test(norm)
+  const inBundle = /(?:^|\/)(?:archive\/|_abandoned\/)?drt_[\w.-]+\/(.+)$/i.exec(norm)
+  if (inBundle?.[1] !== undefined) {
+    return !CRITIC_ALLOWED_BUNDLE_REL_RE.test(inBundle[1])
+  }
+  return CRITIC_RESTRICTED_BARE_REL_RE.test(norm)
 }
 
 const TEAM_LEAD_ONLY_TOOLS = new Set(['spawn_teammate', 'wait_agent'])

@@ -291,3 +291,55 @@ test('BUG-519（类修）DefaultsPanel：受众输入框在 IME 组合态按 Ent
     store.dispose()
   }
 })
+
+// 负例留证 2026-12-04：BUG-583 / BUG-588——未知键阻断写入时 3 轴控件仍可点击（点击→报错→再点仍报错死循环）且 unknown-keys 回执缺本地化映射。
+test('BUG-583 / BUG-588 DefaultsPanel：未知键存在时禁用 3 轴控件但保留清除可恢复，unknown-keys 回执本地化', async () => {
+  const rtl = await loadRtl()
+  const { en } = await import('../../../../packages/deep-research-pack/src/client/locales.ts')
+  const tEn = makeTranslator(en)
+  const sent = []
+  let fileContent = JSON.stringify({ schema: 1, revision: 1, effort: 'deep', bogusField: 'x' })
+  const store = createDefaultsStore({
+    readText: async () => fileContent,
+    listDir: async () => [{ type: 'file', name: 'research-defaults.json' }],
+    readLibrary: async () => ({ kind: 'absent', path: 'method-library.md' }),
+    execute: async (_sid, line) => {
+      sent.push(line)
+      if (line.startsWith('/research-defaults clear')) {
+        fileContent = null
+        return { ok: true, value: { result: { kind: 'success', text: 'ok' } } }
+      }
+      return { ok: true, value: { result: { kind: 'error', text: 'error unknown-keys bogusField=unknown' } } }
+    },
+  })
+  const { container } = rtl.render(createElement(DefaultsPanel, { sessionId: 's-unk', store, t: tEn }))
+  try {
+    await rtl.waitFor(() => {
+      if (!container.querySelector('[data-testid="defaults-warnings"]')) throw new Error('wait unknown banner')
+    })
+    for (const tid of [
+      'defaults-depth',
+      'defaults-output-shape',
+      'defaults-audience',
+      'defaults-source-official',
+      'defaults-source-auto',
+      'defaults-authority',
+      'defaults-recency',
+    ]) {
+      const el = container.querySelector(`[data-testid="${tid}"]`)
+      assert.equal(el?.disabled, true, `BUG-588：存在未知键时 ${tid} 必须禁用避免死循环报错`)
+    }
+    const clearBtn = container.querySelector('[data-testid="defaults-clear"]')
+    assert.equal(clearBtn?.disabled, false, 'BUG-588：清除按钮必须保持可用以便一键恢复')
+
+    // 若发生 unknown-keys 写回执（例如并发引入），receipt 不得漏出硬编码中文或原始 code
+    await rtl.act(async () => { await store.setPatch('s-unk', { effort: 'quick' }) })
+    const receipt = container.querySelector('[data-testid="defaults-receipt"]')
+    assert.ok(receipt, '应显示 unknown-keys 回执')
+    assert.doesNotMatch(receipt.textContent ?? '', /[\u4e00-\u9fa5]/, 'BUG-583：英文模式下 unknown-keys 回执不得泄漏中文')
+    assert.doesNotMatch(receipt.textContent ?? '', /^bogusField=unknown$/, 'BUG-583：unknown-keys 回执应走本地化句式而非裸详情')
+  } finally {
+    rtl.cleanup()
+    store.dispose()
+  }
+})

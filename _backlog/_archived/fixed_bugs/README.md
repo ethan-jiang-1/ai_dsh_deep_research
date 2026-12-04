@@ -6,6 +6,44 @@
 
 | Bug | 标题 | 修复 commit | 日期 |
 |---|---|---|---|
+| [BUG-594](BUG-594-research-hub-tabsbar-min-width-overflows-narrow-viewport.md) | hub.module.css 将 .tabsControl 改为 min-width: 0; overflow-x: auto，窄屏下保持可滑访问零溢出 | （research-hub-panel BUG-594） | 2026-12-04 |
+| [BUG-593](BUG-593-fetch-fallback-swallows-api-error-on-dual-failure.md) | orchestrate.ts 补 catch 路径状态码判断，并在状态码回退腿 API 非取消抛错时抛 classifyApiError | （fetch-fallback-orchestration BUG-593） | 2026-12-04 |
+| [BUG-592](BUG-592-session-title-fallback-truncates-lens-and-method-boilerplate.md) | session-title-fallback.ts 使用 DRAFT_TEMPLATE_PREFIX_RES 循环清理 /lens /method 与模板样板后截取首句 | （session-title-fallback BUG-592） | 2026-12-04 |
+| [BUG-591](BUG-591-evidence-matrix-misses-yaml-multiline-supports-list.md) | evidence-matrix.ts 解析 supports: 后缩进的 - 值行直到退出块并汇入 Topic 矩阵覆盖统计 | （evidence-matrix BUG-591） | 2026-12-04 |
+| [BUG-590](BUG-590-research-status-tab-silent-on-invalid-plan-table.md) | status-state.ts planIssueKeyOf(plan, planText) 检测无效表返回 statusPlanInvalid 并在状态页呈现告警 | （status-state BUG-590） | 2026-12-04 |
+| [BUG-589](BUG-589-session-log-fallback-strips-research-binding-and-skips-zstd-frames.md) | decodeMultiFrameZstd 识别并跳过 0x184D2A50..5F 帧；buildProjectionSafeEvents 透传绑定相关结构化事件 | （host-session-titles BUG-589） | 2026-12-04 |
+| [BUG-588](BUG-588-defaults-invalid-updated-at-misreported-as-unknown-keys-deadlock.md) | research-defaults.ts 将空 updatedAt 视为无更新时间；command.ts 与 DefaultsPanel 不再将结构告警误报为 unknown-keys | （defaults-panel-confirm BUG-588） | 2026-12-04 |
+| [BUG-587](BUG-587-deck-html-renders-unclamped-bar-width.md) | deck-html.ts 导出 clampBarPct（有限数钳制 0..100，非有限回落 50）与 BriefView 共用 | （brief-deck BUG-587） | 2026-12-04 |
+| [BUG-586](BUG-586-citation-linkify-misses-uppercase-md-extension.md) | citation-linkify.ts 将 CITATION_RE 扩展名由 \.md 放宽为 \.[mM][dD] | （citation-linkify BUG-586） | 2026-12-04 |
+| [BUG-585](BUG-585-workspace-files-renders-object-object-on-structured-error.md) | workspace-files.ts 对 RPC 错误调用 shared errorDetailOf，避免展示 [object Object] | （workspace-files BUG-585） | 2026-12-04 |
+| [BUG-584](BUG-584-graph-version-rail-diffs-against-same-version-snapshot.md) | useGraphFeed.ts 读取 plan/vN.md 时按 version < planVersion 过滤，避免同号 v2 与 v2 自己做 diff | （graph-feed-behavior BUG-584） | 2026-12-04 |
+| [BUG-583](BUG-583-defaults-missing-schema-triggers-write-deadlock.md) | research-defaults.ts 缺 schema 静默补 1；defaults/command.ts 按 code===unknown 精准判阻断 | （defaults-command BUG-583） | 2026-12-04 |
+| [BUG-582](BUG-582-research-header-pill-green-delivered-on-corrupt-or-failed-receipt.md) | ResearchHeaderPill.tsx 删掉回执解码失败仍降级检查磁盘路径并 setDiskDelivered 亮绿的分支 | （runs-view-ownership BUG-582） | 2026-12-04 |
+| [BUG-581](BUG-581-status-state-unsettled-trust-leaks-stale-review-verdict.md) | status-state.ts unsettled-trust 迁移清空 reviewVerdict: absent, reviewDetail: null, error: null | （status-state BUG-581） | 2026-12-04 |
+| [BUG-580](BUG-580-deck-html-raw-json-stringify-allows-script-breakout.md) | deck-html.ts 内联 script 标签序列化标签改用 safeJsonForHtmlScript 阻止 </script> 闭合逃逸 | （brief-deck BUG-580） | 2026-12-04 |
+| [BUG-579](BUG-579-brief-view-clickable-button-for-invalid-evidence-ref.md) | BriefView.tsx 抽离 BriefEvidenceRef 校验相对路径，越界/非法 ref 仅输出 data-invalid-evidence-ref 文本 | （brief-view BUG-579） | 2026-12-04 |
+| [BUG-578](BUG-578-claims-verdicts-corrupt-latest-wipes-prior-and-audit-hides-error.md) | claims-verdicts.ts 增量保留有效 round 并标 worstError；ClaimsAuditView 渲染读故障提示与 Retry | （claims-verdicts BUG-578） | 2026-12-04 |
+| [BUG-577](BUG-577-research-references-and-triggers-reject-n-series-plan-nodes.md) | PLAN_ID 正则扩展为 [WN][1-9]\d*(?:\.[1-9]\d*)*，覆盖参考解析器与命令候选提取 | （research-references BUG-577） | 2026-12-04 |
+| [BUG-576](BUG-576-method-library-tool-card-leaks-ascii-paren-provenance.md) | MethodLibraryToolCard.tsx 删掉本地窄正则，改调 library-fold.parseMethodHeading + text-fold.linesOf | （method-library-tool-card BUG-576） | 2026-12-04 |
+| [BUG-575](BUG-575-research-hub-ignores-sidebar-selected-workspace.md) | selectedWorkspacePath 传入 ResearchHubPanel 与 index.ts，选定工作区优先过滤当前主视图及 Hub 会话 | （research-hub-panel BUG-575） | 2026-12-04 |
+| [BUG-574](BUG-574-run-health-ignores-tool-result-iserror-without-prefix.md) | health.ts failureOf 读取 data.error 及 isError===true（剥离 Error: 前缀或回退标准失败文） | （health BUG-574） | 2026-12-04 |
+| [BUG-573](BUG-573-runs-catalog-trusts-corrupt-or-failed-gate-delivered-json.md) | runs-catalog.ts 仅在 delivered.json 通过严格解码且 gate===PASS 时标 delivered = true | （runs-catalog BUG-573） | 2026-12-04 |
+| [BUG-572](BUG-572-run-version-misses-english-plan-version.md) | run-version.ts planVersionsOf 扩展为 /(?:图版本|plan_version)\s*[：:]/gi | （run-version BUG-572） | 2026-12-04 |
+| [BUG-571](BUG-571-plan-index-over-rejects-appendix-table-and-escaped-pipe.md) | plan-index.ts 收紧候选表识别防附录表误杀，并在 splitRow 正确反转义 \| 与移除 unsupported-escaped-pipe | （plan-index BUG-571） | 2026-12-04 |
+| [BUG-570](BUG-570-research-config-hides-method-picker-when-question-missing-or-unrecorded.md) | ResearchConfigTab 为 missing/unrecorded/unparsable 状态挂出 methodPicker 与本地化提示 | （config-feed-behavior BUG-570） | 2026-12-04 |
+| [BUG-569](BUG-569-critic-write-guard-allows-question-protocol-delivered-findings.md) | isCriticRestrictedTarget 改为研究工作区内白名单（仅允许 review.md / review/readiness.json），拦截 bare 相对路径 | （guards-effect BUG-569） | 2026-12-04 |
+| [BUG-568](BUG-568-defaults-unknown-keys-ui-deadlock-and-raw-chinese-error.md) | defaults/command.ts 按 unknown 过滤与洁净出错；DefaultsPanel 映射 defaultsUnknownKeysReceipt 并开放 Clear | （research-defaults BUG-568） | 2026-12-04 |
+| [BUG-567](BUG-567-startcard-recent-runs-empty-title-not-falling-back.md) | StartCard.tsx 对 row.title / row.displayTitle 做非空 trim 判别后再兜底 drt_<slug> | （start-card BUG-567） | 2026-12-04 |
+| [BUG-566](BUG-566-quality-radar-hides-error-reason-when-evidence-dir-unreadable.md) | QualityRadar 新增 matrix.state===unreadable 分支渲染 statusRadarUnreadable 本地化提示 | （protocol-radar BUG-566） | 2026-12-04 |
+| [BUG-565](BUG-565-evidence-matrix-case-sensitive-lens-splits-radar-columns.md) | evidence-matrix.ts 的 parseTopicsLenses 与 parseEvidenceMeta 均将 lens 归一为小写 | （evidence-matrix BUG-565） | 2026-12-04 |
+| [BUG-564](BUG-564-final-toolbar-suppresses-artifact-error-notice-in-brief-view.md) | FinalToolbar 移除 !showingBrief 门控，在简报视图下保留 final/reader 产物错误告警 | （final-studio-sub BUG-564） | 2026-12-04 |
+| [BUG-563](BUG-563-final-watch-misses-brief-json-created-after-mount.md) | brief-status.ts 导出 expectedBriefNameOf，ResearchFinalTab 轮询恒传目标 brief 文件名 | （brief-view BUG-563） | 2026-12-04 |
+| [BUG-562](BUG-562-promote-cold-non-lead-session-bypasses-fork-guard.md) | promoteSession 经 openSession+ensureSessionReady 后复读 agentPreset，冷态非 lead 改走 startResearch | （research-sidebar BUG-562） | 2026-12-04 |
+| [BUG-561](BUG-561-method-slash-command-inserts-localized-display-name.md) | /method onSelect 剥离 option.id 的 custom:/builtin: 前缀提取 canonical 名而非 label | （research-commands-shortcuts BUG-561） | 2026-12-04 |
+| [BUG-560](BUG-560-research-defaults-popup-hardcoded-english-details.md) | zh-cockpit.ts / en-cockpit.ts 新增 cmdDefaultsDetail* 并在 research-commands.ts 移除英文硬编码 | （research-commands-shortcuts BUG-560） | 2026-12-04 |
+| [BUG-559](BUG-559-research-defaults-slash-missing-source-auto-option.md) | research-references.ts 与 research-commands.ts 新增 source:auto 并翻译为 /research-defaults unset source | （research-commands-shortcuts BUG-559） | 2026-12-04 |
+| [BUG-558](BUG-558-method-coach-panel-ready-and-stale-state-on-draft-switch.md) | coach.tsx 随 sessionId/draftKey 变更重置 coach/started/startBusy/error 且 readyLabel 严格绑定 coach && !error | （coach-panel BUG-558） | 2026-12-04 |
+| [BUG-557](BUG-557-method-library-selectmine-cancel-desyncs-selectedkey.md) | useDraftState.selectMine 改为返回确认布尔，MethodLibraryView 仅在返回 true 时更新 selectedKey | （method-library-views BUG-557） | 2026-12-04 |
 | [BUG-556](BUG-556-method-library-duplicate-name-react-key-and-selection-bug.md) | mineEntryKeys + selectedKey 分离同名自定义方法条目的 React key 与选中实例（不碰 builtin） | （method-library-model.spec + method-library-views.spec BUG-556） | 2026-12-04 |
 | [BUG-555](BUG-555-final-toolbar-wraps-two-rows-at-standard-sidebar-width.md) | FinalToolbar Export HTML 图标化与 @container (max-width: 680px) 单行收紧布局 | （final-studio-sub.spec BUG-555） | 2026-12-04 |
 | [BUG-554](BUG-554-session-title-fallback-leaks-xml-md-and-misses-xin-yanjiu.md) | cleanMessageTextForTitle 剥离 system_notice / Markdown # 并扩展冷会话占位标题集合 | （session-title-fallback.spec BUG-554） | 2026-12-04 |

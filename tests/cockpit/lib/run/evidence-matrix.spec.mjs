@@ -156,3 +156,61 @@ test('EXP-032/033 evidence-matrix：支持 */+ 列表/大写 Lenses/HTML 注释�
   assert.equal(matrix.validCards, 1, '无 frontmatter / 无合法键的损坏卡不得计入 validCards')
   assert.equal(matrix.invalidCards, 2, '损坏卡必须计入 invalidCards')
 })
+
+// 负例留证 2026-12-04：BUG-565 / BUG-591——evidence-matrix 未将 lens 归一为小写（Official 与 official 拆两列），
+// 且 parseEvidenceMeta 不支持 YAML 多行缩进 `- item` supports 列表。
+test('BUG-565 / BUG-591 evidence-matrix：lens 大小写归一与 YAML 多行 supports 列表解析', () => {
+  const topicsMd = [
+    '## T1: Theme One',
+    '- lenses: [Official, Quant]',
+    '## T2: Theme Two',
+    '- lenses: [official]',
+  ].join('\n')
+  const cardMultiline = [
+    '---',
+    'source_url: https://example.org/a',
+    'retrieved_at: 2026-12-04',
+    'quality: A',
+    'found_by: scout-1',
+    'supports:',
+    '  - T1',
+    '  - T2',
+    'lens: Official',
+    'source_tier: primary',
+    'publisher: example.org',
+    '---',
+    '',
+    '# Multiline supports',
+  ].join('\n')
+  const cardLower = [
+    '---',
+    'source_url: https://example.org/b',
+    'retrieved_at: 2026-12-04',
+    'quality: B',
+    'found_by: scout-2',
+    'supports: [T1]',
+    'lens: official',
+    'source_tier: secondary',
+    'publisher: example.com',
+    '---',
+    '',
+    '# Lowercase lens',
+  ].join('\n')
+
+  const parsedMulti = parseEvidenceMeta('e-multi.md', cardMultiline)
+  assert.deepEqual(parsedMulti?.supports, ['T1', 'T2'], 'BUG-591：多行 YAML 列表 supports 必须解析为数组')
+  assert.equal(parsedMulti?.lens, 'official', 'BUG-565：lens 必须归一为小写')
+
+  const matrix = foldEvidenceMatrix({
+    topicsState: 'ok',
+    topicsText: topicsMd,
+    evidenceState: 'ok',
+    cards: [
+      { name: 'e-multi.md', state: 'ok', text: cardMultiline },
+      { name: 'e-lower.md', state: 'ok', text: cardLower },
+    ],
+  })
+  assert.deepEqual(matrix.lenses, ['official', 'quant'], 'BUG-565：Official 与 official 必须合并为单个 official 列')
+  assert.equal(matrix.cells.T1?.official, 2, 'BUG-565/591：T1×official 应累计两张卡')
+  assert.equal(matrix.cells.T2?.official, 1, 'BUG-591：T2×official 应计入多行 supports 卡')
+})

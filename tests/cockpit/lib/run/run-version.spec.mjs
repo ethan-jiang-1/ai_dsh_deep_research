@@ -204,3 +204,9 @@ test('BUG-125 无 ## 的 plan：头部 v2 + 正文旧 v1 → current=2', () => {
   const text = ['# Plan', '', '图版本：v2', '', '旧版图版本：v1 已废弃', ''].join('\n')
   assert.equal(runVersionFaceOf({ delivered: false, finalFileNames: [], planText: text }).currentPlanVersion, 2)
 })
+
+// 负例留证 2026-12-04：BUG-572——run-version.ts 只认 `图版本：vN` 漏掉英文 `plan_version: vN`（plan-index 已支持）。
+test('BUG-572 runVersionFaceOf：识别英文头声明 plan_version: vN（并与正文旧版隔离）', () => {
+  const text = ['# Plan', '', 'plan_version: v3', '', '## Notes', 'plan_version: v1 deprecated', ''].join('\n')
+  assert.equal(runVersionFaceOf({ delivered: false, finalFileNames: [], planText: text }).currentPlanVersion, 3)
+})

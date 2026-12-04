@@ -71,7 +71,7 @@ export function finalToolbarMetaOf(input: {
     stateText,
     stateWarn: reviewStateCopy !== null,
     draftToggleLabel,
-    noticeKey: showingBrief || decisionNotice === null ? null : NOTICE_KEY[decisionNotice],
+    noticeKey: decisionNotice === null ? null : NOTICE_KEY[decisionNotice],
     reviewNoticeKey: REVIEW_NOTICE_KEY[reviewVerdict],
   }
 }

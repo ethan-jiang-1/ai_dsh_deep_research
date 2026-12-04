@@ -115,7 +115,7 @@ function planVersionsOf(planText: string | null | undefined): {
   const headerBlock = hasHeading
     ? (withoutComments.split(/^##\s/m)[0] ?? '')
     : withoutComments.split('\n').filter((line) => !/^\s*>/.test(line)).join('\n')
-  const headerMatches = [...headerBlock.matchAll(/图版本\s*[：:]\s*v?(\d+)/g)]
+  const headerMatches = [...headerBlock.matchAll(/(?:图版本|plan_version)\s*[：:]\s*v?(\d+)/gi)]
   // 有分节：头部最后一个声明；无分节（旧形态）：全文**首个**声明（BUG-125，不再取 last）。
   let header: number | null = headerMatches.length === 0
     ? null

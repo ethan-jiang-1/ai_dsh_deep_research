@@ -400,8 +400,7 @@ export function MethodLibraryView(props: MethodLibraryViewProps): ReactNode {
                   selected={segment === 'mine' && selected === entry}
                   t={props.t}
                   onSelect={() => {
-                    selectMine(entry)
-                    setSelectedKey(entryKeys.get(entry) ?? null)
+                    if (selectMine(entry)) setSelectedKey(entryKeys.get(entry) ?? null)
                   }}
                 />
               ))}

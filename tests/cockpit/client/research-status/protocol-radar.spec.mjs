@@ -233,3 +233,27 @@ test('BUG-549 & BUG-550 TrackRail / ProtocolCard：中段扩展锚点不落在�
   assert.ok(cardHtml.includes(tZh('defaultsShapeComparisonTable')) && cardHtml.includes('工程VP') && cardHtml.includes('1500–2500 字'), 'BUG-550：必须渲染 output 形态、受众与篇幅区间')
   assert.ok(cardHtml.includes('跳过海外专利库') && cardHtml.includes('仅覆盖近12个月'), 'BUG-550：必须渲染 deviations 偏离说明')
 })
+
+// 负例留证 2026-12-04：BUG-566——QualityRadar 在 matrix.state === 'unreadable' 且 unreadableCards===0 时不显示原因，仅剩「0 个独立域名 + 重试」。
+test('BUG-566 QualityRadar：matrix.state=unreadable 且卡计数全 0 时显性展示失败原因', () => {
+  const html = renderToStaticMarkup(createElement(QualityRadar, {
+    matrix: {
+      state: 'unreadable',
+      topicsState: 'unreadable',
+      evidenceState: 'unreadable',
+      topics: [],
+      lenses: [],
+      cells: {},
+      validCards: 0,
+      invalidCards: 0,
+      emptyCards: 0,
+      unreadableCards: 0,
+      byTier: { primary: 0, secondary: 0, tertiary: 0, weak: 0, unknown: 0 },
+      byQuality: { A: 0, B: 0, C: 0, D: 0, unknown: 0 },
+      uniquePublishers: 0,
+    },
+    onRetry: () => {},
+    t: tZh,
+  }))
+  assert.ok(zh.statusRadarUnreadable && html.includes(zh.statusRadarUnreadable), 'BUG-566：必须显示 statusRadarUnreadable 明确提示雷达数据读取失败')
+})

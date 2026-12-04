@@ -228,8 +228,8 @@ export function parseDefaults(text: string | null | undefined): ParsedDefaults {
 
   const problems: DefaultsProblem[] = []
   const warnings: DefaultsProblem[] = []
-  if (parsed.schema === undefined) warnings.push(problem('schema', 'default', 'schema missing; treated as 1'))
-  else if (parsed.schema !== DEFAULTS_SCHEMA) {
+  // 缺省可选 schema 时静默按 v1 解释；只有显式存在且不是 1 才拒绝，避免误触发 unknown-keys 写锁（BUG-568）。
+  if (parsed.schema !== undefined && parsed.schema !== DEFAULTS_SCHEMA) {
     return {
       ...empty,
       problems: [problem('schema', 'schema', `unsupported schema: ${String(parsed.schema)}`)],
@@ -243,10 +243,8 @@ export function parseDefaults(text: string | null | undefined): ParsedDefaults {
     } else revision = parsed.revision
   }
   let updatedAt: string | undefined
-  if (parsed.updatedAt !== undefined) {
-    if (typeof parsed.updatedAt !== 'string' || parsed.updatedAt.trim() === '') {
-      warnings.push(problem('updatedAt', 'invalid', 'updatedAt must be a string'))
-    } else updatedAt = parsed.updatedAt
+  if (typeof parsed.updatedAt === 'string' && parsed.updatedAt.trim() !== '') {
+    updatedAt = parsed.updatedAt
   }
 
   let effort: EffortBand | undefined

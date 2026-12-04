@@ -279,9 +279,13 @@ export function StartCard(props: StartCardProps): ReactElement | null {
       if (proj === null || proj.phase === 'idle' || proj.slug === null) continue
       const rowCwd = normalizePath(row.cwd)
       if (targetCwd !== null && rowCwd !== null && rowCwd !== targetCwd) continue
+      const cleanTitle = (s?: string): string | null => {
+        const trimmed = s?.trim() ?? ''
+        return trimmed === '' ? null : trimmed
+      }
       items.push({
         sessionId: id,
-        title: row.title ?? row.displayTitle ?? `drt_${proj.slug}`,
+        title: cleanTitle(row.title) ?? cleanTitle(row.displayTitle) ?? `drt_${proj.slug}`,
         running: row.running === true,
         projection: proj,
       })

@@ -25,7 +25,7 @@ import { evidenceAddressOf, isEvidenceAddress, normalizeEvidenceRelPath } from '
 import type { EvidencePreviewEntry } from '../lib/run/evidence-preview.ts'
 import { linkifyEvidenceCitations } from '../lib/run/citation-linkify.ts'
 import { BriefView, downloadBriefDeckHtml } from './research-final/BriefView.tsx'
-import { buildFinalBars, fetchWatchVersion, resolveLoadedView, shouldShowStudioToc } from './research-final/brief-status.ts'
+import { buildFinalBars, expectedBriefNameOf, fetchWatchVersion, resolveLoadedView, shouldShowStudioToc } from './research-final/brief-status.ts'
 import { CitationHoverLayer } from './research-final/CitationHoverLayer.tsx'
 import { ClaimsAuditView } from './research-final/ClaimsAuditView.tsx'
 import { FinalFollowupFooter } from './research-final/FinalFollowupFooter.tsx'
@@ -104,7 +104,7 @@ export function ResearchFinalTab(props: ResearchFinalTabProps): ReactNode {
   const [inspectedRel, setInspectedRel] = useState<string | null>(null)
   const [inspectedEntry, setInspectedEntry] = useState<EvidencePreviewEntry | null>(null)
   const targetRef = useRef<{ dir: string; name: string } | null>(null)
-  const targetNamesRef = useRef<{ audit: string; readerName: string | null; briefName: string | null }>({ audit: '', readerName: null, briefName: null })
+  const targetNamesRef = useRef<{ audit: string; readerName: string | null; briefName: string | null; watchBriefName: string | null }>({ audit: '', readerName: null, briefName: null, watchBriefName: null })
   const bodyRef = useRef<HTMLDivElement | null>(null)
   const assignBodyEl = useCallback((el: HTMLDivElement | null): void => { bodyRef.current = el; setBodyEl(el) }, [])
 
@@ -163,7 +163,8 @@ export function ResearchFinalTab(props: ResearchFinalTabProps): ReactNode {
       ? 'absent'
       : briefArt.state === 'ok' && parsedBrief === null ? 'invalid' : briefArt.state
     const nextView = resolveLoadedView(userSelectedViewRef.current, viewRef.current, parsedBrief)
-    targetNamesRef.current = { audit: target.audit, readerName: target.reader, briefName: resolvedBriefName }
+    const watchBriefName = resolvedBriefName ?? expectedBriefNameOf(target.version)
+    targetNamesRef.current = { audit: target.audit, readerName: target.reader, briefName: resolvedBriefName, watchBriefName }
     const effectiveView = nextView === 'claims' ? 'audit' : nextView
     const primaryName = watchTargetOf({
       view: effectiveView, body: bodyArt.state, reader: readerArt?.state ?? 'absent', brief: nextBriefState,
@@ -179,9 +180,7 @@ export function ResearchFinalTab(props: ResearchFinalTabProps): ReactNode {
     setReaderText(readerArt?.state === 'ok' ? readerArt.text : null)
     setBriefDoc(parsedBrief)
     setClaimsSummary(joinClaimsVerdicts(claimsTuple.claims, claimsTuple.verdicts))
-    setReaderName(target.reader)
-    setBriefName(resolvedBriefName)
-    setShownVersion(target.version)
+    setReaderName(target.reader); setBriefName(resolvedBriefName); setShownVersion(target.version)
     setFallback(target.fallback)
     setVersions(latest)
     if (nextView !== viewRef.current) {
@@ -194,7 +193,7 @@ export function ResearchFinalTab(props: ResearchFinalTabProps): ReactNode {
     const reading = readinessOfSources({ reviewText, declarationText, hasReviewDir: viewIo.names.has('review') })
     setReviewVerdict(reviewVerdictOf(reading, { review: reviewArt.state, readiness: readinessArt.state }))
     setReviewDetail(reading.detail ?? null)
-    const token = await fetchWatchVersion(io.runSource(sessionId), viewIo.dir, primaryName, resolvedBriefName, signal)
+    const token = await fetchWatchVersion(io.runSource(sessionId), viewIo.dir, primaryName, watchBriefName, signal)
     if (isStale()) return
     if (token !== null) versionRef.current = token
     setLoading(false)
@@ -210,7 +209,7 @@ export function ResearchFinalTab(props: ResearchFinalTabProps): ReactNode {
     const controller = new AbortController()
     setText(null); setReaderText(null); setBriefDoc(null); setDraftText(null); setReaderName(null); setBriefName(null); setShownVersion(null)
     setFallback(false); setBodyState('absent'); setReaderState('absent'); setBriefState('absent'); setReviewVerdict('absent'); setReviewDetail(null)
-    targetNamesRef.current = { audit: '', readerName: null, briefName: null }
+    targetNamesRef.current = { audit: '', readerName: null, briefName: null, watchBriefName: null }
     setStale(false); setResolved(null); setView('reader'); setInspectedRel(null); setInspectedEntry(null); setPrefilledCopy(null)
     userSelectedViewRef.current = false
     viewRef.current = 'reader'; targetRef.current = null; versionRef.current = null
@@ -239,7 +238,7 @@ export function ResearchFinalTab(props: ResearchFinalTabProps): ReactNode {
     const controller = new AbortController()
     void (async () => {
       const token = await fetchWatchVersion(
-        ioRef.current.runSource(sessionId), targetRef.current!.dir, name, names.briefName, controller.signal,
+        ioRef.current.runSource(sessionId), targetRef.current!.dir, name, names.watchBriefName, controller.signal,
       )
       if (!controller.signal.aborted && token !== null) versionRef.current = token
     })()
@@ -256,7 +255,7 @@ export function ResearchFinalTab(props: ResearchFinalTabProps): ReactNode {
       const target = targetRef.current
       if (target === null) return
       const token = await fetchWatchVersion(
-        ioRef.current.runSource(sessionId), target.dir, target.name, targetNamesRef.current.briefName, controller.signal,
+        ioRef.current.runSource(sessionId), target.dir, target.name, targetNamesRef.current.watchBriefName, controller.signal,
       )
       if (controller.signal.aborted || token === null || versionRef.current === token) return
       versionRef.current = token
@@ -273,7 +272,7 @@ export function ResearchFinalTab(props: ResearchFinalTabProps): ReactNode {
         const target = targetRef.current
         if (target === null) return
         const token = await fetchWatchVersion(
-          ioRef.current.runSource(sessionId), target.dir, target.name, targetNamesRef.current.briefName, controller.signal,
+          ioRef.current.runSource(sessionId), target.dir, target.name, targetNamesRef.current.watchBriefName, controller.signal,
         )
         if (controller.signal.aborted || token === null) return
         if (versionRef.current === null) { versionRef.current = token; return }

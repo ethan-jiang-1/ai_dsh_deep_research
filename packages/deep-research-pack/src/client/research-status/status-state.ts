@@ -9,6 +9,7 @@ import type { ReviewVerdict } from '../../lib/review/review-readiness.ts'
 import { assertNever, artifactReadIssueOf, type ArtifactState, type StatusReads } from '../../lib/run/artifact-read.ts'
 import type { BindingTrust } from '../../lib/run/binding-trust.ts'
 import type { deliveryFromReceipt } from '../../lib/run/final-target.ts'
+import { planIndex } from '../../lib/plan/plan-index.ts'
 import type { DeepResearchPackLocaleKey } from '../locales.ts'
 import type { BundleFace } from './types.ts'
 
@@ -116,6 +117,9 @@ export function reduceStatusFeed(state: StatusFeedState, action: StatusFeedActio
         receiptDelivery: null,
         receiptDangling: false,
         reads: ABSENT_READS,
+        reviewVerdict: 'absent',
+        reviewDetail: null,
+        error: null,
         scanSettled: false,
         retrying: false,
         retryFeedback: null,
@@ -186,10 +190,13 @@ export function receiptIssueKeyOf(receipt: ArtifactState): DeepResearchPackLocal
   return null
 }
 
-export function planIssueKeyOf(plan: ArtifactState): DeepResearchPackLocaleKey | null {
+export function planIssueKeyOf(plan: ArtifactState, planText?: string | null): DeepResearchPackLocaleKey | null {
   const issue = artifactReadIssueOf(plan)
   if (issue === 'unreadable') return 'statusPlanReadFailed'
   if (issue === 'empty') return 'statusPlanEmpty'
+  if (plan === 'ok' && planText !== undefined && planText !== null && planIndex(planText).table.status === 'invalid') {
+    return 'statusPlanInvalid'
+  }
   return null
 }
 
@@ -226,7 +233,7 @@ export function collectStatusNotices(input: {
       : reads.review === 'empty'
         ? 'statusReviewEmpty'
         : reviewVerdict === 'unconfirmed' ? 'statusReviewUnconfirmed' : null
-  const planKey = planIssueKeyOf(reads.plan)
+  const planKey = planIssueKeyOf(reads.plan, face?.planText)
   // final/ 目录读失败与工作稿 final.md 读失败是两件事（BUG-389）：目录不可读 → 版本/入口失效；
   // 工作稿不可读 → 正文暂不可用。两者都要显性。
   const finalKey: DeepResearchPackLocaleKey | null = reads.final === 'unreadable'

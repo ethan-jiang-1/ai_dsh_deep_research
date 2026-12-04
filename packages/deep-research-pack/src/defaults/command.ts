@@ -168,7 +168,8 @@ function runSet(input: RunDefaultsCommandInput, target: string, raw: string): Co
     const current = readCurrent(target)
     if (isFailure(current)) return current
     if (current.problems.length > 0) return failure(`error invalid ${problemText(current.problems)}`)
-    if (current.warnings.length > 0) return failure(`error unknown-keys ${warningText(current.warnings)}——请先修正 research-defaults.json（未知键不会被静默删除）`)
+    const unknownKeys = current.warnings.filter((item) => item.code === 'unknown')
+    if (unknownKeys.length > 0) return failure(`error unknown-keys ${warningText(unknownKeys)}`)
     if (expected !== undefined && expected !== current.value.revision) return failure(`error stale revision=${current.value.revision}`)
 
     const merged = withRevision(mergeDefaults(current.value, sanitized.patch), current.value.revision + 1, input.now ?? (() => new Date()))
@@ -190,7 +191,8 @@ function runUnset(input: RunDefaultsCommandInput, target: string, raw: string): 
     const current = readCurrent(target)
     if (isFailure(current)) return current
     if (current.problems.length > 0) return failure(`error invalid ${problemText(current.problems)}`)
-    if (current.warnings.length > 0) return failure(`error unknown-keys ${warningText(current.warnings)}——请先修正 research-defaults.json（未知键不会被静默删除）`)
+    const unknownKeys = current.warnings.filter((item) => item.code === 'unknown')
+    if (unknownKeys.length > 0) return failure(`error unknown-keys ${warningText(unknownKeys)}`)
     if (!current.exists) return success('ok revision=0')
     if (parsedRevision.revision !== undefined && parsedRevision.revision !== current.value.revision) {
       return failure(`error stale revision=${current.value.revision}`)

@@ -177,28 +177,32 @@ export interface ClaimsVerdictsView extends ArtifactView {
 function mergeVerdictsDocuments(
   docs: readonly { readonly round: number; readonly doc: DecodedArtifactResult<VerdictsDocument> }[],
 ): DecodedArtifactResult<VerdictsDocument> {
-  for (const item of docs) {
-    if (item.doc.state !== 'ok' || item.doc.value === null) return item.doc
-  }
   const merged = new Map<string, VerdictRecord>()
   let latestVersion: number | null = null
   let latestRound: number | null = null
   let latestText: string | null = null
+  let firstError: DecodedArtifactResult<VerdictsDocument> | null = null
   for (const item of docs) {
-    const val = item.doc.value!
+    if (item.doc.state !== 'ok' || item.doc.value === null) {
+      if (firstError === null) firstError = item.doc
+      continue
+    }
+    const val = item.doc.value
     latestVersion = val.version ?? latestVersion
     latestRound = val.round ?? item.round
     latestText = item.doc.text
     for (const v of val.verdicts) merged.set(v.claimId, v)
   }
+  const mergedValue: VerdictsDocument | null = merged.size > 0 || firstError === null
+    ? { version: latestVersion, round: latestRound, verdicts: [...merged.values()] }
+    : null
+  if (firstError !== null) {
+    return { state: firstError.state, text: firstError.text, value: mergedValue }
+  }
   return {
     state: 'ok',
     text: latestText,
-    value: {
-      version: latestVersion,
-      round: latestRound,
-      verdicts: [...merged.values()],
-    },
+    value: mergedValue,
   }
 }
 
@@ -271,7 +275,7 @@ export function joinClaimsVerdicts(
 ): ClaimsAuditSummary {
   const claimsList = claimsArt.state === 'ok' && claimsArt.value !== null ? claimsArt.value.claims : []
   const verdictMap = new Map<string, VerdictRecord>()
-  if (verdictsArt.state === 'ok' && verdictsArt.value !== null) {
+  if (verdictsArt.value !== null) {
     for (const v of verdictsArt.value.verdicts) verdictMap.set(v.claimId, v)
   }
 

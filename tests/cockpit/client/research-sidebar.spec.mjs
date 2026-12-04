@@ -956,6 +956,65 @@ test('BUG-532 & BUG-533 & BUG-544 & BUG-551：registerResearchSidebar 快捷键 
   }
 })
 
+// 负例留证 2026-12-04：BUG-562——冷非 Lead 会话（打开前 preset === undefined）经 ensureSessionReady 水合出 agentPreset='scout' 后，
+// promoteSession 仍沿用开前 preset=undefined 直接向该 scout 会话发送 Lead 指令，污染非 Lead 会话。
+test('BUG-562 registerResearchSidebar：冷态非 Lead 会话经 ensureSessionReady 水合后同样重开 Lead 而非错发指令', async () => {
+  const rtl = await loadRtl()
+  const ctxCold = new Context()
+  try {
+    const sessionsSnap = {
+      ids: ['s-cold-scout'],
+      byId: {
+        's-cold-scout': {
+          id: 's-cold-scout',
+          title: '冷态未水合侦察',
+          blank: false,
+          cwd: '/ws/b',
+        },
+      },
+      projectionsBySession: {},
+    }
+    ctxCold.provide('locale', new LocaleRuntime(ctxCold))
+    ctxCold.provide('sessions', { list: { getSnapshot: () => sessionsSnap, subscribe: () => () => {} } })
+    ctxCold.provide('layout', { toggleSidebar: () => {}, selectPanel: () => {} })
+    ctxCold.provide('uiWorkspace', { pinSession: async () => {}, unpinSession: async () => {}, archiveSession: async () => {} })
+    await ctxCold.plugin(SlotRegistry).await()
+    const slotsCold = ctxCold.get('slots')
+    const dColdRoot = slotsCold.register({
+      name: 'root',
+      children: {
+        [RESEARCH_SIDEBAR_SLOT]: { kind: 'single', scope: 'root' },
+        [RESEARCH_SHELL_LEADING_SLOT]: { kind: 'single', scope: 'root' },
+      },
+    }, () => null)
+    const coldSent = []
+    const coldStarted = []
+    registerResearchSidebar(ctxCold, {
+      startResearch: (cwd, prompt) => { coldStarted.push({ cwd, prompt }) },
+      openSession: () => {},
+      openSessionFinal: () => {},
+      backToChat: () => true,
+      renameSession: async () => {},
+      ensureSessionReady: async (sid) => {
+        sessionsSnap.projectionsBySession[sid] = { values: { agentPreset: 'scout' } }
+      },
+      sendInstruction: async (id, text) => { coldSent.push({ id, text }); return { ok: true } },
+      chooseWorkspace: async () => {},
+      t: tZh,
+    })
+    const coldInjected = slotsCold.entriesOfSlot(RESEARCH_SIDEBAR_WORKSPACES_SLOT)[0].inject()
+    await coldInjected.promoteSession('s-cold-scout')
+    assert.equal(coldSent.length, 0, 'BUG-562：冷会话水合为 scout 后绝不得向原会话发送 Lead 指令')
+    assert.equal(coldStarted.length, 1, 'BUG-562：冷 scout 会话深挖应重开 Lead 会话')
+    assert.equal(coldStarted[0]?.cwd, '/ws/b')
+    assert.match(coldStarted[0]?.prompt ?? '', /冷态未水合侦察/)
+    dColdRoot()
+  } finally {
+    rtl.cleanup()
+    await ctxCold.fiber.dispose()
+  }
+})
+
 // 负例留证 2026-12-04：BUG-534——SidebarBrowserSections 缺 role="tree" 祖先容器且重命名框无 aria-label；红配方：移除 role="tree" 或 aria-label → BUG-534 用例红。
 // 负例留证 2026-12-04：BUG-547——单工作区搜索仅命中已归档时未自动展开且搜索切换钮消失；红配方：移除 searchTogglePlacedInArchived 或 archivedExpanded 自动展开 → BUG-547 用例红。
 // 负例留证 2026-12-04：BUG-552——persistedTitle 混用回退显示标题导致不改字保存被跳过；红配方：改回比较 renameTarget.title → BUG-552 用例红。

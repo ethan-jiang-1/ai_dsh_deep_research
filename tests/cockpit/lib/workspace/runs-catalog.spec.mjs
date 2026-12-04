@@ -81,7 +81,13 @@ test('scanRunsCatalog：扫描三位置、提取 question 标题、证据计数�
       evidence: { 'e1.md': 'ok', 'e2.md': 'ok', '_failed.md': 'skip' },
       final: { 'v1.md': 'draft1', 'v2.md': 'draft2', 'readable-v2.md': 'r2' },
       'final.md': 'main final',
-      'delivered.json': '{"ok":true}',
+      'delivered.json': JSON.stringify({
+        version: 1,
+        slug: 'drt_active',
+        acceptedAt: '2026-12-01T00:00:00Z',
+        gate: { status: 'PASS' },
+        present: { path: 'drt_active/final/readable-v2.md', version: 2 },
+      }),
       'review.md': '# Review\nreadiness: PASS\n',
       review: {
         'readiness.json': JSON.stringify({
@@ -200,7 +206,13 @@ test('BUG-540 scanRunsCatalog：archive/ 目录下已交付或审查通过的档
   const source = makeMemoryRunSource({
     drt_live: {
       'question.md': '实时在途交付',
-      'delivered.json': '{}',
+      'delivered.json': JSON.stringify({
+        version: 1,
+        slug: 'drt_live',
+        acceptedAt: '2026-12-01T00:00:00Z',
+        gate: { status: 'PASS' },
+        present: { path: 'drt_live/final/v1.md', version: 1 },
+      }),
       final: { 'v1.md': '# v1' },
       'final.md': '# final',
       'review.md': 'readiness: PASS\n',
@@ -208,7 +220,13 @@ test('BUG-540 scanRunsCatalog：archive/ 目录下已交付或审查通过的档
     archive: {
       drt_done_arch: {
         'question.md': '归档的已交付报告',
-        'delivered.json': '{}',
+        'delivered.json': JSON.stringify({
+          version: 1,
+          slug: 'drt_done_arch',
+          acceptedAt: '2026-12-01T00:00:00Z',
+          gate: { status: 'PASS' },
+          present: { path: 'archive/drt_done_arch/final/v1.md', version: 1 },
+        }),
         final: { 'v1.md': '# v1', 'readable-v1.md': '# readable' },
         'final.md': '# final',
         'review.md': 'readiness: PASS\n',
@@ -228,4 +246,42 @@ test('BUG-540 scanRunsCatalog：archive/ 目录下已交付或审查通过的档
   assert.equal(doneArch?.status, 'archived', 'BUG-540：archive/ 下含 final/review 的 run 必须归类为 archived，不得被覆写为 delivered/reviewed_pass')
   assert.equal(reviewArch?.status, 'archived', 'BUG-540：archive/ 下审查 Fail 的 run 也必须保持 archived')
   assert.equal(liveRun?.status, 'delivered', '正例对照组：工作区根目录下交付物仍为 delivered')
+})
+
+// 负例留证 2026-12-04：BUG-573——scanRunsCatalog 仅凭 hasFileEntry(view, 'delivered.json') 即判 delivered=true，
+// 损坏 JSON / gate FAIL / slug 不匹配全部伪标为 delivered。
+test('BUG-573 scanRunsCatalog：损坏、FAIL 或错 slug 的 delivered.json 不得判为 delivered', async () => {
+  const source = makeMemoryRunSource({
+    drt_corrupt: {
+      'question.md': '坏回执',
+      'delivered.json': '{not json',
+    },
+    drt_failgate: {
+      'question.md': '门禁未过回执',
+      'delivered.json': JSON.stringify({
+        version: 1,
+        slug: 'drt_failgate',
+        acceptedAt: '2026-12-01T00:00:00Z',
+        gate: { status: 'FAIL' },
+        present: { path: 'drt_failgate/final/v1.md', version: 1 },
+      }),
+    },
+    drt_wrongslug: {
+      'question.md': '错目录回执',
+      'delivered.json': JSON.stringify({
+        version: 1,
+        slug: 'drt_other',
+        acceptedAt: '2026-12-01T00:00:00Z',
+        gate: { status: 'PASS' },
+        present: { path: 'drt_other/final/v1.md', version: 1 },
+      }),
+    },
+  })
+  const { runs } = await scanRunsCatalog(source)
+  for (const slug of ['corrupt', 'failgate', 'wrongslug']) {
+    const row = runs.find((r) => r.slug === slug)
+    assert.ok(row, `缺少 ${slug}`)
+    assert.equal(row.delivered, false, `BUG-573：${slug} 不合法回执不得标记 delivered=true`)
+    assert.notEqual(row.status, 'delivered', `BUG-573：${slug} 状态不得伪报 delivered`)
+  }
 })

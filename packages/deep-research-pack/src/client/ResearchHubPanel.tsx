@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
 import type {} from '@deepseek-ai/dsh-client-ui-sidebar/client'
 import type {} from '@deepseek-ai/dsh-client-ui-session/client'
 import type { PropsLocale, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots'
@@ -41,6 +41,21 @@ export interface ResearchHubInjected {
   readonly startResearch: (prompt?: string) => void
   readonly readStoredSessionId?: () => string | null
   readonly registerLeaveGuard?: (guard: (() => boolean) | null) => void
+  readonly selectedWorkspacePath?: {
+    readonly getSnapshot: () => string | null
+    readonly subscribe: (listener: () => void) => () => void
+  }
+}
+
+const EMPTY_WS_OBSERVABLE = {
+  getSnapshot: (): string | null => null,
+  subscribe: (): (() => void) => () => {},
+}
+
+function normalizeHubCwd(path: string | null | undefined): string | null {
+  if (typeof path !== 'string') return null
+  const normalized = path.replace(/\\/g, '/').replace(/\/+$/, '').trim()
+  return normalized === '' ? null : normalized
 }
 
 function useEmptyWorkspaces<T>(selector: (state: { readonly archivedSessionIds: readonly string[] }) => T): T {
@@ -63,7 +78,7 @@ export function ResearchHubPanel(props: ResearchHubPanelProps): ReactNode {
   const {
     t, useSessions, runSource, methodLibrary, defaultsStore, requestedTab,
     openSession, openStatus, openFinal, backToChat, startResearch, readStoredSessionId,
-    registerLeaveGuard,
+    registerLeaveGuard, selectedWorkspacePath,
   } = props
   const sessions = useSessions((state) => state)
   const useWorkspacesHook = (props as {
@@ -71,24 +86,31 @@ export function ResearchHubPanel(props: ResearchHubPanelProps): ReactNode {
   }).useWorkspaces ?? useEmptyWorkspaces
   const archivedSessionIds = useWorkspacesHook((state) => state.archivedSessionIds)
   const archivedSet = useMemo(() => new Set<string>(archivedSessionIds), [archivedSessionIds])
+  const selectedWsObs = selectedWorkspacePath ?? EMPTY_WS_OBSERVABLE
+  const selectedWorkspaceRaw = useSyncExternalStore(selectedWsObs.subscribe, selectedWsObs.getSnapshot, selectedWsObs.getSnapshot)
+  const targetWorkspaceCwd = normalizeHubCwd(selectedWorkspaceRaw)
   const storedId = readStoredSessionId?.() ?? null
   const activeSessionId: SessionId | null = (() => {
     const subagentKind = RESEARCH_TOOL_KEYS[3]
+    const matchesTargetWs = (cwd: string | undefined): boolean =>
+      targetWorkspaceCwd === null || normalizeHubCwd(cwd) === targetWorkspaceCwd
     for (const id of sessions.ids) {
       if (archivedSet.has(id)) continue
       const row = sessions.byId[id] as {
-        readonly id: SessionId; readonly origin?: string; readonly retainedBy?: { readonly mainView?: number }
+        readonly id: SessionId; readonly origin?: string; readonly cwd?: string; readonly retainedBy?: { readonly mainView?: number }
       } | undefined
-      if (row !== undefined && row.origin !== subagentKind && (row.retainedBy?.mainView ?? 0) > 0) return row.id
+      if (row !== undefined && row.origin !== subagentKind && (row.retainedBy?.mainView ?? 0) > 0 && matchesTargetWs(row.cwd)) {
+        return row.id
+      }
     }
     if (storedId !== null && !archivedSet.has(storedId)) {
       const row = sessions.byId[storedId as SessionId]
-      if (row !== undefined && row.origin !== subagentKind) return row.id
+      if (row !== undefined && row.origin !== subagentKind && matchesTargetWs(row.cwd)) return row.id
     }
     for (const id of sessions.ids) {
       if (archivedSet.has(id)) continue
       const row = sessions.byId[id]
-      if (row !== undefined && row.origin !== subagentKind) return row.id
+      if (row !== undefined && row.origin !== subagentKind && matchesTargetWs(row.cwd)) return row.id
     }
     return null
   })()

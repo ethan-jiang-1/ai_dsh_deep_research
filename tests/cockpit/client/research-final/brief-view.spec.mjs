@@ -304,4 +304,103 @@ test('BUG-535 & BUG-543 & BUG-546 ResearchFinalTab + BriefView：矩阵对齐+Ti
   const alertBar = view.container.querySelector('[role="alert"]')
   assert.ok(alertBar && alertBar.textContent?.includes(zh.finalBriefInvalidFallback.replace('{name}', 'final/brief-v1.json')), 'BUG-546：损坏 brief 必须显示显式 role="alert" 提示')
   assert.ok(view.container.textContent?.includes('精简内容'), 'BUG-546：必须自动切出 brief 视图并呈现读者版')
+  view.unmount()
+})
+
+// 负例留证 2026-12-04：BUG-563——挂载时无 brief-v1.json，ResearchFinalTab 向 fetchWatchVersion 传 resolvedBriefName=null，
+// 后续 brief-v1.json 落盘时版本探测跳过检查、永远无法检测到新简报到达。
+test('BUG-563 ResearchFinalTab：挂载时无 brief 后补齐 brief-v1.json，切回 tab 能感知并切换到简报视图', async () => {
+  const treeWithoutBrief = () => ({
+    drt_brief: {
+      'final.md': '# 审计草案\n',
+      final: {
+        'v1.md': '# 审计终稿\n正文。\n',
+        'readable-v1.md': '# 读者版\n先读正文。\n',
+      },
+    },
+  })
+  const treeWithBrief = () => ({
+    drt_brief: {
+      'final.md': '# 审计草案\n',
+      final: {
+        'v1.md': '# 审计终稿\n正文。\n',
+        'readable-v1.md': '# 读者版\n先读正文。\n',
+        'brief-v1.json': JSON.stringify(SAMPLE_BRIEF),
+      },
+    },
+  })
+  let tabVisible = true
+  const run = makeMaliciousRunSource({
+    tree: treeWithoutBrief(),
+    versions: { 'drt_brief/final/readable-v1.md': 'r1', 'drt_brief/final/v1.md': 'a1' },
+  })
+  const makeProps = () => ({
+    sessionId: 's1',
+    t: tZh,
+    useTabInfo: () => ({
+      tab: {
+        navigation: { address: 'dsh-resource://file/session/s1/drt_brief/final.md' },
+        visible: tabVisible,
+        actions: { openTab: () => {}, openResource: () => {}, bindCommands: () => () => {} },
+      },
+    }),
+    runSource: () => run.source,
+  })
+  const view = render(createElement(ResearchFinalTab, makeProps()))
+  await flushUi(act)
+  await flushUi(act)
+  assert.equal(view.container.querySelector('[data-testid="final-brief-view"]'), null, '无 brief 时应显示读者版')
+
+  tabVisible = false
+  view.rerender(createElement(ResearchFinalTab, makeProps()))
+  await flushUi(act)
+  run.update({
+    tree: treeWithBrief(),
+    versions: { 'drt_brief/final/readable-v1.md': 'r1', 'drt_brief/final/brief-v1.json': 'b1', 'drt_brief/final/v1.md': 'a1' },
+  })
+  tabVisible = true
+  view.rerender(createElement(ResearchFinalTab, makeProps()))
+  await flushUi(act)
+  await flushUi(act)
+
+  assert.ok(view.container.querySelector('[data-testid="final-brief-view"]'), 'BUG-563：后补 brief-v1.json 后切回页签必须触发重载并呈现 BriefView')
+  view.unmount()
+})
+
+// 负例留证 2026-12-04：BUG-579 / BUG-587——BriefView 对非法 evidenceRef 仍渲染可点击 button，且 barPct 未钳制 [0,100]。
+test('BUG-579 / BUG-587 BriefView：非法 evidenceRef 降级为不可点击文本，barPct 越界值钳制在 0%~100%', async () => {
+  const { BriefView } = await import('../../../../packages/deep-research-pack/src/client/research-final/BriefView.tsx')
+  const clicked = []
+  const { container } = render(createElement(BriefView, {
+    brief: {
+      ...SAMPLE_BRIEF,
+      kpis: [
+        { ...SAMPLE_BRIEF.kpis[0], evidenceRef: '../../etc/passwd' },
+      ],
+      tensions: [{ ...SAMPLE_BRIEF.tensions[0], evidenceRef: 'invalid/bad.txt' }],
+      comparisons: [{
+        title: '越界条形图',
+        kind: 'bars',
+        rows: [
+          { name: 'Low', metricValue: '-25%', barPct: -25 },
+          { name: 'High', metricValue: '180%', barPct: 180 },
+        ],
+      }],
+      decisions: [{ ...SAMPLE_BRIEF.decisions[0], evidenceRef: 'evidence/e1.md' }],
+    },
+    onOpenEvidence: (ref) => { clicked.push(ref) },
+    t: tZh,
+  }))
+  const buttons = [...container.querySelectorAll('button[class*="refButton"]')]
+  assert.equal(buttons.length, 1, 'BUG-579：只有合法 evidence/e1.md 允许渲染为可点击溯源按钮')
+  const invalidChips = container.querySelectorAll('[data-invalid-evidence-ref]')
+  assert.equal(invalidChips.length, 2, 'BUG-579：非法 evidenceRef 应渲染为不可点击占位标签')
+  fireEvent.click(invalidChips[0])
+  assert.deepEqual(clicked, [], 'BUG-579：点击非法路径标签不得触发 onOpenEvidence')
+
+  const fills = [...container.querySelectorAll('[class*="barFill"]')]
+  assert.equal(fills.length, 2)
+  assert.equal(fills[0].style.width, '0%', 'BUG-587：负 barPct 必须钳制为 0%')
+  assert.equal(fills[1].style.width, '100%', 'BUG-587：超出 100 的 barPct 必须钳制为 100%')
+  cleanup()
 })

@@ -303,6 +303,36 @@ test('guards ①：Critic / claim-verdict 单调守卫阻断写 final 与 eviden
   }
 })
 
+// 负例留证 2026-12-04：BUG-569——isCriticRestrictedTarget 用不完整黑名单，放行 Critic 写 question.md/protocol.json/delivered.json/plan.md/findings.md/leads.md/topics.md/review/claims.json。
+test('BUG-569 guards ①b：Critic / claim-verdict bundle 白名单守卫拦截所有非 review.md / readiness.json 工件', async () => {
+  const cwd = makeWorkspace()
+  const { ctx, counts, makeAgent, runTool } = await createRuntimeHarness(cwd)
+  try {
+    const criticPreset = makeAgent('a-critic-preset', { preset: 'critic' })
+    const claimVerdictSession = makeAgent('a-claim-skill', { preset: 'analyst', loadedSkill: 'claim-verdict' })
+    for (const forbiddenRel of [
+      'drt_demo/question.md',
+      'drt_demo/protocol.json',
+      'drt_demo/delivered.json',
+      'drt_demo/plan.md',
+      'drt_demo/plan/v1.md',
+      'drt_demo/findings.md',
+      'drt_demo/leads.md',
+      'drt_demo/topics.md',
+      'drt_demo/review/claims.json',
+    ]) {
+      const blocked = await runTool('write', { file_path: forbiddenRel, content: 'tamper' }, criticPreset)
+      assert.equal(blocked.isError, true, `BUG-569：Critic 不得写入 ${forbiddenRel}`)
+      assert.match(blocked.error?.message ?? '', /\[guard:critic-readonly\]/, `BUG-569：${forbiddenRel} 拦截报错须带 [guard:critic-readonly]`)
+    }
+    const verdictClaimSession = await runTool('write', { file_path: 'drt_demo/plan.md', content: 'tamper' }, claimVerdictSession)
+    assert.equal(verdictClaimSession.isError, true, 'BUG-569：claim-verdict 持有者同样不得修改 plan.md')
+    assert.equal(counts.write, 0, 'blocked writes must short-circuit before tool body')
+  } finally {
+    await ctx.fiber.dispose()
+  }
+})
+
 test('guards ②：present 前置单调守卫核验 final/vN + readable-vN + PASS readiness + HITL2（含 quick_factual 豁免）', async () => {
   const cwd = makeWorkspace()
   const { ctx, counts, makeAgent, runTool } = await createRuntimeHarness(cwd)

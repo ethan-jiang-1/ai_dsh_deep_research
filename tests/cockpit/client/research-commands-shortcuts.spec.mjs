@@ -178,6 +178,11 @@ test('registerResearchTriggers / researchReferenceRule：@ 补全证据卡与计
 
   assert.equal(src.openReference({ sessionId: 's1' }, { ref: '@drt_alpha/W1', appearance: 'file' }), true)
   assert.deepEqual(openedGraph, ['W1'], 'BUG-479：点击计划节点 @ 引用必须向 openGraph 透传 nodeId')
+  assert.equal(src.openReference({ sessionId: 's1' }, { ref: '@drt_alpha/N2.1', appearance: 'file' }), true)
+  assert.deepEqual(openedGraph, ['W1', 'N2.1'], 'BUG-577：点击 N 系列计划节点 @ 引用同样直达 openGraph')
+  const nRule = researchReferenceRule.match('核对 @drt_alpha/N2.1 的依赖', 0)
+  assert.equal(nRule?.data.kind, 'plan_node')
+  assert.equal(nRule?.data.nodeId, 'N2.1')
 
   const node = researchReferenceRule.match('请复核 @drt_alpha/evidence/sec-10k.md 的口径', 0)
   assert.equal(node?.id, 'researchRef')
@@ -304,4 +309,67 @@ test('BUG-553 registerResearchCommands × CommandUiRuntime：/ 菜单内 researc
   } finally {
     await ctx.fiber.dispose()
   }
+})
+
+// 负例留证 2026-12-04：BUG-559 / BUG-560 / BUG-561——/research-defaults 缺 source:auto 且 detail 硬编码英文，
+// /method 传 option.label（英文场景下把本地化显示名当规范名写入提示词）。
+test('BUG-559 / BUG-560 / BUG-561 registerResearchCommands：source:auto、双语 detail 与 /method 规范名', async () => {
+  const registered = new Map()
+  const decorated = new Map()
+  const appended = []
+  let activeT = tZh
+  const ctx = makeFakeContext({
+    commandUi: {
+      register: (def) => { registered.set(def.name, def); return () => {} },
+      decorate: (def) => { decorated.set(def.name, def); return () => {} },
+    },
+    sessions: {
+      binding: (sid) => ({ session: { id: sid } }),
+    },
+    conversation: {
+      input: {
+        requestDraftInitialization: (binding, opts) => {
+          appended.push({ sid: binding.session.id, text: opts.prompt })
+        },
+      },
+    },
+  })
+  registerResearchCommands(ctx, {
+    t: (k, p) => activeT(k, p),
+    defaultsStore: {
+      getSnapshot: () => ({ phase: 'ready', value: { effort: 'deep' }, revision: 2 }),
+      refresh: async () => {},
+    },
+    readLibrary: async () => ({ state: 'ok', entries: [] }),
+    executeDefaultsCommand: async () => ({ ok: true }),
+    openHubTab: () => {},
+  })
+
+  const zhDefaults = await decorated.get('research-defaults').ui.options({ sessionId: 's1' }, new AbortController().signal)
+  const zhSourceAuto = zhDefaults.find((o) => o.id === 'source:auto')
+  assert.ok(zhSourceAuto, 'BUG-559：/research-defaults 必须包含 source:auto 选项')
+  assert.equal(zhSourceAuto.active, true, 'source.authority 未设时 source:auto 应标记 active')
+  for (const opt of zhDefaults) {
+    assert.ok(opt.detail && opt.detail.length > 0, `${opt.id} detail 不能为空`)
+    assert.doesNotMatch(opt.detail, /effort:|shape:|^(?:primary|secondary|any)$/, `BUG-560：中文 detail 不得硬编码英文：${opt.id}=${opt.detail}`)
+  }
+
+  activeT = tEn
+  const enDefaults = await decorated.get('research-defaults').ui.options({ sessionId: 's1' }, new AbortController().signal)
+  for (const opt of enDefaults) {
+    assert.doesNotMatch(opt.detail ?? '', /[\u4e00-\u9fa5]/, `BUG-560：英文 detail 不得残留中文：${opt.id}=${opt.detail}`)
+    const zhMatch = zhDefaults.find((z) => z.id === opt.id)
+    assert.notEqual(opt.detail, zhMatch?.detail, `BUG-560：${opt.id} 的中英文 detail 必须分别本地化`)
+  }
+
+  const enMethodCmd = registered.get('method')
+  const enMethodOpts = await enMethodCmd.ui.options({ sessionId: 's1' }, new AbortController().signal)
+  const landscapeOpt = enMethodOpts.find((o) => o.id === 'builtin:领域地图')
+  assert.ok(landscapeOpt, 'builtin 选项应保留 canonical option.id')
+  assert.notEqual(landscapeOpt.label, '领域地图', '英文 locale 下展示 label 应为英文')
+  enMethodCmd.ui.onSelect(landscapeOpt, { sessionId: 's1' })
+  await new Promise((resolve) => setTimeout(resolve, 25))
+  assert.equal(appended.length, 1)
+  assert.match(appended[0].text, /领域地图/, 'BUG-561：/method 写入草稿指令必须引用 canonical 名称「领域地图」而非翻译后 label')
+  assert.doesNotMatch(appended[0].text, new RegExp(landscapeOpt.label.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')), 'BUG-561：不得把翻译显示名写进规范方法名')
 })

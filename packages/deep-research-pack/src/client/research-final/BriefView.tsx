@@ -11,8 +11,29 @@ import type {
   BriefEvidenceTier,
   BriefTrend,
 } from '../../lib/run/brief-schema.ts'
-import { alignComparisonTable, renderDeckHtml, type DeckHtmlLabels } from '../../lib/run/deck-html.ts'
+import { alignComparisonTable, clampBarPct, renderDeckHtml, type DeckHtmlLabels } from '../../lib/run/deck-html.ts'
+import { normalizeEvidenceRelPath } from '../../lib/run/evidence-card.ts'
 import css from './BriefView.module.css'
+
+function BriefEvidenceRef(props: {
+  readonly refPath: string
+  readonly label: string
+  readonly onOpenEvidence: (relPath: string) => void
+}): ReactNode {
+  const safePath = normalizeEvidenceRelPath(props.refPath)
+  if (safePath === null) {
+    return <span className={css.trapPill} data-invalid-evidence-ref="">{props.label}</span>
+  }
+  return (
+    <button
+      type="button"
+      className={css.refButton}
+      onClick={() => { props.onOpenEvidence(safePath) }}
+    >
+      {props.label}
+    </button>
+  )
+}
 
 export interface BriefViewProps {
   readonly brief: BriefDocument
@@ -137,13 +158,7 @@ export function BriefView({ brief, onOpenEvidence, t }: BriefViewProps): ReactNo
               </div>
               <p className={css.kpiContext}>{kpi.context}</p>
               {kpi.evidenceRef !== undefined && (
-                <button
-                  type="button"
-                  className={css.refButton}
-                  onClick={() => { onOpenEvidence(kpi.evidenceRef!) }}
-                >
-                  {t('finalBriefOpenSource', { ref: kpi.evidenceRef })}
-                </button>
+                <BriefEvidenceRef refPath={kpi.evidenceRef} label={t('finalBriefOpenSource', { ref: kpi.evidenceRef })} onOpenEvidence={onOpenEvidence} />
               )}
             </article>
           ))}
@@ -174,13 +189,7 @@ export function BriefView({ brief, onOpenEvidence, t }: BriefViewProps): ReactNo
                 </div>
                 {item.impact !== '' && <div className={css.impactNote}>{item.impact}</div>}
                 {item.evidenceRef !== undefined && (
-                  <button
-                    type="button"
-                    className={css.refButton}
-                    onClick={() => { onOpenEvidence(item.evidenceRef!) }}
-                  >
-                    {t('finalBriefOpenSource', { ref: item.evidenceRef })}
-                  </button>
+                  <BriefEvidenceRef refPath={item.evidenceRef} label={t('finalBriefOpenSource', { ref: item.evidenceRef })} onOpenEvidence={onOpenEvidence} />
                 )}
               </article>
             ))}
@@ -214,18 +223,12 @@ export function BriefView({ brief, onOpenEvidence, t }: BriefViewProps): ReactNo
                     <div className={css.barTrack}>
                       <div
                         className={`${css.barFill} ${barToneClassOf(row.barTone)}`}
-                        style={{ width: `${String(row.barPct ?? 50)}%` }}
+                        style={{ width: `${String(clampBarPct(row.barPct))}%` }}
                       />
                     </div>
                     {row.trap !== undefined && <span className={css.trapPill}>{row.trap}</span>}
                     {row.evidenceRef !== undefined && (
-                      <button
-                        type="button"
-                        className={css.refButton}
-                        onClick={() => { onOpenEvidence(row.evidenceRef!) }}
-                      >
-                        {t('finalBriefOpenSource', { ref: row.evidenceRef })}
-                      </button>
+                      <BriefEvidenceRef refPath={row.evidenceRef} label={t('finalBriefOpenSource', { ref: row.evidenceRef })} onOpenEvidence={onOpenEvidence} />
                     )}
                   </div>
                 ))}
@@ -251,13 +254,7 @@ export function BriefView({ brief, onOpenEvidence, t }: BriefViewProps): ReactNo
                               {row.tier !== undefined && <> <Tag tone={tierToneOf(row.tier)}>{row.tier}</Tag></>}
                               {row.evidenceRef !== undefined && (
                                 <div>
-                                  <button
-                                    type="button"
-                                    className={css.refButton}
-                                    onClick={() => { onOpenEvidence(row.evidenceRef!) }}
-                                  >
-                                    {row.evidenceRef}
-                                  </button>
+                                  <BriefEvidenceRef refPath={row.evidenceRef} label={row.evidenceRef} onOpenEvidence={onOpenEvidence} />
                                 </div>
                               )}
                             </td>
@@ -301,13 +298,7 @@ export function BriefView({ brief, onOpenEvidence, t }: BriefViewProps): ReactNo
                   <span>{item.triggerToFlip}</span>
                 </div>
                 {item.evidenceRef !== undefined && (
-                  <button
-                    type="button"
-                    className={css.refButton}
-                    onClick={() => { onOpenEvidence(item.evidenceRef!) }}
-                  >
-                    {t('finalBriefOpenSource', { ref: item.evidenceRef })}
-                  </button>
+                  <BriefEvidenceRef refPath={item.evidenceRef} label={t('finalBriefOpenSource', { ref: item.evidenceRef })} onOpenEvidence={onOpenEvidence} />
                 )}
               </article>
             ))}

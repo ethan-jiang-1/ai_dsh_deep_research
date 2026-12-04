@@ -89,3 +89,13 @@ test('BUG-481 默认偏好工具卡结算态三态：未知 action 渲染中性�
   const clearDone = render('method_library_set_default', JSON.stringify({ action: 'clear' }), true)
   assert.match(clearDone, /已清除默认偏好/)
 })
+
+// 负例留证 2026-12-04：BUG-576——MethodLibraryToolCard 自写 /^##\s+(.+?)(?:（|〔|\n|$)/m 漏掉英文半角 `(date)` 注记，
+// 导致英文条目卡标题把 `(2026-12-03, user)` 一并塞进名称。
+// 红配方：把 parseMethodHeading 换回仅认全角括号的正则 → 本用例红。
+test('BUG-576 保存卡：英文半角括号注记标题只提取规范方法名（与 parseMethodHeading 对齐）', () => {
+  const entry = '## Domain Map (2026-12-03, user)\n- 找来源: a\n- 怎么核实: b\n- 报告怎么写: c\n- 不承诺: d\n'
+  const markup = render('method_library_upsert', JSON.stringify({ entry }), true)
+  assert.match(markup, /已写入库：Domain Map/)
+  assert.doesNotMatch(markup, /2026-12-03/, '半角来源注记不得混入工具卡显示名称')
+})

@@ -433,3 +433,34 @@ test('BUG-476 useConfigFeed：use-now 完成后重读 adoption，且异步读 re
     process.off('unhandledRejection', onUnhandled)
   }
 })
+
+// 负例留证 2026-12-04：BUG-570——ResearchConfigTab 在 question 缺失(missing)、未记录(unrecorded)、不可解析(unparsable)
+// 三态不渲染 methodPicker，用户无快捷方式选方法让 Lead 补采用。
+test('BUG-570 ResearchConfigTab：missing / unrecorded / unparsable 三态同样提供挑方法入口', async () => {
+  const cases = [
+    ['missing', {}],
+    ['unrecorded', { 'question.md': '# Q\n\n纯正文，无研究方法段落。\n' }],
+    ['unparsable', { 'question.md': '# Q\n\n## 研究方法（本次实际采用）\n- 采用:    \n' }],
+  ]
+  for (const [label, bundle] of cases) {
+    const run = makeMaliciousRunSource({ tree: { drt_cfg: bundle } })
+    const { container, unmount } = render(createElement(ResearchConfigTab, {
+      sessionId: 's1',
+      t: tZh,
+      readFile: async () => null,
+      readLibrary: async () => ({ kind: 'ok', text: LIB_ENTRY_A }),
+      runSource: () => run.source,
+      listDir: async () => [],
+      follow: async function* (_target, signal) {
+        yield { kind: 'history', events: [toolCall({ name: 'write_file', arguments: { path: 'drt_cfg/plan.md' } })] }
+        await new Promise((resolve) => signal.addEventListener('abort', resolve, { once: true }))
+      },
+      sendInstruction: async () => ({ ok: true, detail: 'ok' }),
+      defaults: makeDummyDefaults(),
+    }))
+    await flushUi(act)
+    const picker = [...container.querySelectorAll('button')].find((b) => b.textContent === zh.pickMethodForLead)
+    assert.ok(picker, `BUG-570：adoption=${label} 时必须显示「${zh.pickMethodForLead}」按钮`)
+    unmount()
+  }
+})

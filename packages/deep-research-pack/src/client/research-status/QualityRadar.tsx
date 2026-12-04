@@ -99,6 +99,9 @@ export function QualityRadar(props: {
           })}
         </div>
       )}
+      {matrix.state === 'unreadable' && matrix.unreadableCards === 0 && matrix.invalidCards === 0 && (
+        <div className={css.warnText}>{t('statusRadarUnreadable')}</div>
+      )}
 
       {(tiers.length > 0 || qualities.length > 0) && (
         <div className={css.radarTags}>

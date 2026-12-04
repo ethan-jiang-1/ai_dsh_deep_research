@@ -5,6 +5,7 @@
 //   · 其他错误码/通道异常 → 打 console（冒烟可抓）+ 返回 null，不静默吞。
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import { joinMethodLibraryPages, type MethodLibraryReadResult } from '../lib/method-library/method-library-read.ts'
+import { errorDetailOf } from '../lib/shared/error-detail.ts'
 
 type ReadPage = { readonly text: string; readonly lines: number; readonly eof: boolean }
 
@@ -54,7 +55,7 @@ export function createWorkspaceFiles(remote: WorkspaceFilesRemote) {
         const result = await remote.read(sessionId, path, { offset, limit: 1000 }, signal)
         if (!result.ok) {
           if (codeOf(result.error) === 'workspace-file/not-found') return { kind: 'absent' }
-          return { kind: 'error', detail: String(result.error ?? 'workspace read failed') }
+          return { kind: 'error', detail: errorDetailOf(result.error, 'workspace read failed') }
         }
         const page = result.value
         pages.push({ text: page.text, lines: page.lines, eof: page.eof })
@@ -64,7 +65,7 @@ export function createWorkspaceFiles(remote: WorkspaceFilesRemote) {
         offset += page.lines
       } catch (cause) {
         if (signal.aborted) return { kind: 'error', detail: 'read cancelled' }
-        return { kind: 'error', detail: String(cause) }
+        return { kind: 'error', detail: errorDetailOf(cause) }
       }
     }
     return { kind: 'error', detail: 'method-library.md exceeds 20000 lines' }
@@ -77,7 +78,7 @@ export function createWorkspaceFiles(remote: WorkspaceFilesRemote) {
         if (isCancelled(signal, result.error)) return { kind: 'cancelled' as const }
         return codeOf(result.error) === 'workspace-file/not-found'
           ? { kind: 'absent' as const }
-          : { kind: 'error' as const, detail: String(result.error ?? 'workspace read failed') }
+          : { kind: 'error' as const, detail: errorDetailOf(result.error, 'workspace read failed') }
       }
       const { text, eof } = result.value
       if (typeof text !== 'string' || typeof eof !== 'boolean') return { kind: 'error' as const, detail: 'workspace preview response was malformed' }
@@ -85,7 +86,7 @@ export function createWorkspaceFiles(remote: WorkspaceFilesRemote) {
     } catch (cause) {
       return signal.aborted
         ? { kind: 'cancelled' as const }
-        : { kind: 'error' as const, detail: String(cause) }
+        : { kind: 'error' as const, detail: errorDetailOf(cause) }
     }
   }
 

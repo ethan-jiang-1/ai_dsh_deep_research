@@ -61,6 +61,22 @@ test('formatEvidenceMention / formatPlanNodeMention：生成稳定双向可解�
   assert.equal(parseResearchRefToken(node)?.kind, 'plan_node')
 })
 
+// 负例留证 2026-12-04：BUG-577——research-references 正则写死 `W` 前缀，导致 `N` 系列计划节点 @ 引用无法解析与点开。
+test('BUG-577 research-references：同时支持 W 与 N 系列计划节点 ID', () => {
+  assert.deepEqual(parseResearchRefToken('@drt_ai-2026/N2.1'), {
+    kind: 'plan_node',
+    slug: 'ai-2026',
+    nodeId: 'N2.1',
+    raw: '@drt_ai-2026/N2.1',
+  })
+  const first = findNextResearchRef('核对 @drt_demo/N1 与 drt_demo/N3.2 边界', 0)
+  assert.equal(first?.target.kind, 'plan_node')
+  assert.equal(first?.target.nodeId, 'N1')
+  const second = findNextResearchRef('核对 @drt_demo/N1 与 drt_demo/N3.2 边界', first.end)
+  assert.equal(second?.target.kind, 'plan_node')
+  assert.equal(second?.target.nodeId, 'N3.2')
+})
+
 // 负例留证 2026-11-28：BUG-470——defaultsCommandLineForOption 对全部 12 项 set 选项未包 {"patch":...} 外壳，
 // 直接喂给真 Host runDefaultsCommand 100% 触发 error bad-request patch。
 // 红配方：把 set 选项改回裸 patch（如 {"effort":"deep"}）→ 本例红（kind='error', text='error bad-request patch'）。
@@ -120,6 +136,24 @@ test('defaultsCommandLineForOption：映射深度/输出/来源/重置并携带 
   assert.equal(defaultsCommandLineForOption('source:primary', 1), '/research-defaults set {"patch":{"source":{"authority":"primary"}},"expectedRevision":1}')
   assert.equal(defaultsCommandLineForOption('reset:clear', 5), '/research-defaults clear revision=5')
   assert.equal(defaultsCommandLineForOption('unknown:id', 5), null)
+})
+
+// 负例留证 2026-12-04：BUG-559——defaultsCommandLineForOption 漏掉 source:auto 映射。
+// 红配方：删除 case 'source:auto' → 本例红（line === null）。
+test('BUG-559 defaultsCommandLineForOption：source:auto 映射到 unset source 并可在真 Host 清空 source', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'dr-bug559-'))
+  try {
+    const setup = runDefaultsCommand({ cwd: dir, rawInput: 'set {"patch":{"source":{"authority":"primary"}}}' })
+    assert.equal(setup.kind, 'success')
+    const line = defaultsCommandLineForOption('source:auto', 1)
+    assert.equal(line, '/research-defaults unset source revision=1')
+    const res = runDefaultsCommand({ cwd: dir, rawInput: line.replace(/^\/research-defaults\s+/, '') })
+    assert.equal(res.kind, 'success', res.text)
+    const disk = JSON.parse(readFileSync(join(dir, 'research-defaults.json'), 'utf8'))
+    assert.equal(disk.source, undefined, 'source:auto 必须清掉 source 约束')
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
 })
 
 test('buildLensDraftInstruction / buildMethodDraftInstruction：生成非空双语草稿指令', () => {

@@ -156,3 +156,63 @@ test('BUG-481 MethodCoachPanel：Portal 异步插入 [data-conversation-scroll] 
     rtl.cleanup()
   }
 })
+
+// 负例留证 2026-12-04：BUG-558——MethodCoachPanel 无条件渲染 readyLabel，且 draftKey/sessionId 变化时
+// 不重置 coach/started/startBusy/error，loading/error 期间仍显示「访谈已就绪」或沿用旧草稿按钮态。
+// 红配方：把 `{coach !== null && error === null && <span>{readyLabel}</span>}` 改回无条件渲染，或删 effect 开头重置。
+test('BUG-558 MethodCoachPanel：loading/error 时不显示 readyLabel，切换 draftKey 立即清零旧状态', async () => {
+  const rtl = await loadRtl()
+  let resolveD2
+  const { container, rerender } = rtl.render(createElement(MethodCoachPanel, baseProps({
+    draftKey: 'd1',
+    ensure: async (_sid, dk) => {
+      if (dk === 'd1') return { id: 'coach-d1', reference: reference() }
+      return await new Promise((resolve) => { resolveD2 = resolve })
+    },
+    onStartInterview: async () => ({ ok: true }),
+  })))
+  try {
+    // d1 尚未 resolve 时（若同步首帧）或切换 d2 进入 pending 时都不应出现 readyLabel；
+    // 先等待 d1 就绪并开始访谈
+    await rtl.waitFor(() => {
+      if (container.querySelector('[data-method-coach-start]') === null) throw new Error('wait d1 btn')
+    })
+    assert.ok((container.textContent ?? '').includes(zh.interviewReady), '就绪后应显示 readyLabel')
+    rtl.fireEvent.click(container.querySelector('[data-method-coach-start]'))
+    await rtl.waitFor(() => {
+      if (container.querySelector('[data-method-coach-start]').textContent !== zh.interviewStarted) throw new Error('wait d1 started')
+    })
+
+    // 切换到新草稿 d2（ensure 处于 pending）：旧 coach / started / readyLabel 必须立即清零
+    rerender(createElement(MethodCoachPanel, baseProps({
+      draftKey: 'd2',
+      ensure: (_sid, _dk) => new Promise((resolve) => { resolveD2 = resolve }),
+      onStartInterview: async () => ({ ok: true }),
+    })))
+    await rtl.waitFor(() => {
+      if (container.querySelector('[data-method-coach-start]') !== null) throw new Error('stale coach button still present')
+    })
+    assert.equal((container.textContent ?? '').includes(zh.interviewReady), false, 'BUG-558：loading 期间不得渲染「访谈已就绪」')
+
+    // resolve d2 后：started 必须重置为未开始，按钮可点击
+    resolveD2({ id: 'coach-d2', reference: reference() })
+    await rtl.waitFor(() => {
+      if (container.querySelector('[data-method-coach-start]') === null) throw new Error('wait d2 btn')
+    })
+    const btn2 = container.querySelector('[data-method-coach-start]')
+    assert.equal(btn2.textContent, zh.startInterview, 'BUG-558：切草稿后 started 必须清零')
+    assert.equal(btn2.disabled, false)
+
+    // 切到 failing 草稿 d3：error 期间也不得渲染 readyLabel
+    rerender(createElement(MethodCoachPanel, baseProps({
+      draftKey: 'd3',
+      ensure: async () => { throw new Error('d3 ensure failed') },
+    })))
+    await rtl.waitFor(() => {
+      if (!(container.textContent ?? '').includes('d3 ensure failed')) throw new Error('wait d3 error')
+    })
+    assert.equal((container.textContent ?? '').includes(zh.interviewReady), false, 'BUG-558：error 期间不得渲染「访谈已就绪」')
+  } finally {
+    rtl.cleanup()
+  }
+})

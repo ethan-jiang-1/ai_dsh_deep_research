@@ -140,37 +140,40 @@ test('BUG-437 readClaimsAndVerdicts：优先读规范 review/claims.json + 最�
   assert.equal(dirErr.verdicts.state, 'unreadable')
 })
 
+const CLAIMS_4 = {
+  version: 2,
+  finalRef: 1,
+  claims: [
+    { id: 'C1', text: '主张 1', critical: true, topics: ['T1'], evidence: ['evidence/e1.md'], urls: [] },
+    { id: 'C2', text: '主张 2', critical: true, topics: ['T1'], evidence: ['evidence/e1.md'], urls: [] },
+    { id: 'C3', text: '主张 3', critical: true, topics: ['T2'], evidence: ['evidence/e2.md'], urls: [] },
+    { id: 'C4', text: '主张 4', critical: true, topics: ['T2'], evidence: ['evidence/e2.md'], urls: [] },
+  ],
+}
+const R1_VERDICTS = {
+  version: 1,
+  round: 1,
+  verdicts: [
+    { claim_id: 'C1', verdict: 'supported', quote: 'q1', reason: 'r1', rechecked_urls: [], source_tier_ok: true },
+    { claim_id: 'C2', verdict: 'partially_supported', quote: 'q2-old', reason: 'r2-old', rechecked_urls: [], source_tier_ok: true },
+  ],
+}
+const R2_VERDICTS = {
+  version: 1,
+  round: 2,
+  verdicts: [
+    { claim_id: 'C2', verdict: 'supported', quote: 'q2-new', reason: 'r2-new', rechecked_urls: [], source_tier_ok: true },
+    { claim_id: 'C3', verdict: 'supported', quote: 'q3', reason: 'r3', rechecked_urls: [], source_tier_ok: true },
+    { claim_id: 'C4', verdict: 'partially_supported', quote: 'q4', reason: 'r4', rechecked_urls: [], source_tier_ok: true },
+  ],
+}
+
 // 负例留证 2026-11-28：BUG-463——readLatestVerdicts 只读最高轮 verdicts-r<N>.json，多批拆文件
 // （r1=C1..C5、r2=C6..C10）或增量复审（r2 只覆写部分 claim）时前批裁决被静默丢弃成 UNVERIFIED。
 // 红配方：把 readLatestVerdicts 改回只读 rounds[0] → 本例 C1/C2 退回 UNVERIFIED 实红。
 test('BUG-463 readClaimsAndVerdicts：按轮次升序合并多个 verdicts-r<N>.json（高轮覆盖同 id，不丢弃前批；坏文件 fail-loud）', async () => {
-  const CLAIMS_4 = {
-    version: 2,
-    finalRef: 1,
-    claims: [
-      { id: 'C1', text: '主张 1', critical: true, topics: ['T1'], evidence: ['evidence/e1.md'], urls: [] },
-      { id: 'C2', text: '主张 2', critical: true, topics: ['T1'], evidence: ['evidence/e1.md'], urls: [] },
-      { id: 'C3', text: '主张 3', critical: true, topics: ['T2'], evidence: ['evidence/e2.md'], urls: [] },
-      { id: 'C4', text: '主张 4', critical: true, topics: ['T2'], evidence: ['evidence/e2.md'], urls: [] },
-    ],
-  }
-  const R1 = {
-    version: 1,
-    round: 1,
-    verdicts: [
-      { claim_id: 'C1', verdict: 'supported', quote: 'q1', reason: 'r1', rechecked_urls: [], source_tier_ok: true },
-      { claim_id: 'C2', verdict: 'partially_supported', quote: 'q2-old', reason: 'r2-old', rechecked_urls: [], source_tier_ok: true },
-    ],
-  }
-  const R2 = {
-    version: 1,
-    round: 2,
-    verdicts: [
-      { claim_id: 'C2', verdict: 'supported', quote: 'q2-new', reason: 'r2-new', rechecked_urls: [], source_tier_ok: true },
-      { claim_id: 'C3', verdict: 'supported', quote: 'q3', reason: 'r3', rechecked_urls: [], source_tier_ok: true },
-      { claim_id: 'C4', verdict: 'partially_supported', quote: 'q4', reason: 'r4', rechecked_urls: [], source_tier_ok: true },
-    ],
-  }
+  const R1 = R1_VERDICTS
+  const R2 = R2_VERDICTS
   const view = {
     list: async (dir) => (dir === 'review'
       ? {
@@ -224,4 +227,34 @@ test('BUG-463 readClaimsAndVerdicts：按轮次升序合并多个 verdicts-r<N>.
   }
   const brokenRes = await readClaimsAndVerdicts(brokenEarlierView)
   assert.equal(brokenRes.verdicts.state, 'invalid', '早期 verdicts 文件损坏必须显性判 invalid')
+})
+
+// 负例留证 2026-12-04：BUG-578——r1 有效而 r2 损坏时 mergeVerdictsDocuments 若在 errors 存在时把 value 清空为 null，
+// 会连同之前已完成核查的 r1 verdicts 一起丢失，claims-audit 把所有断言打回 UNVERIFIED。
+// 红配方：把 claims-verdicts.ts 的 mergeVerdictsDocuments 在 worstError 存在时改回返回 value: null → 本例 partialRes.verdicts.value === null 实红。
+test('BUG-578 readClaimsAndVerdicts：r1 有效而 r2 损坏时保留已核查判决且维持 state=invalid（fail-loud 不静默清零）', async () => {
+  const r1OkR2BrokenView = {
+    list: async (dir) => (dir === 'review'
+      ? {
+          ok: true,
+          value: [
+            { name: 'claims.json', type: 'file' },
+            { name: 'verdicts-r2.json', type: 'file' },
+            { name: 'verdicts-r1.json', type: 'file' },
+          ],
+        }
+      : { ok: false, reason: 'missing' }),
+    read: async (name) => {
+      if (name === 'review/claims.json') return { ok: true, value: { text: JSON.stringify(CLAIMS_4) } }
+      if (name === 'review/verdicts-r1.json') return { ok: true, value: { text: JSON.stringify(R1_VERDICTS) } }
+      if (name === 'review/verdicts-r2.json') return { ok: true, value: { text: '{broken r2' } }
+      return { ok: false, reason: 'missing' }
+    },
+  }
+  const partialRes = await readClaimsAndVerdicts(r1OkR2BrokenView)
+  assert.equal(partialRes.verdicts.state, 'invalid', '存在损坏轮次时 state 仍须保留 invalid')
+  assert.ok(partialRes.verdicts.value !== null, 'BUG-578：前轮有效判决不得因后续轮次损坏而被整体清零')
+  const partialSummary = joinClaimsVerdicts(partialRes.claims, partialRes.verdicts)
+  const c1 = partialSummary.rows.find((r) => r.claimId === 'C1')
+  assert.equal(c1?.status, 'supported', 'BUG-578：r1 中 C1 的 supported 判决必须在 join 后保留')
 })

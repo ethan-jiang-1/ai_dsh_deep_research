@@ -188,6 +188,10 @@ export function MethodCoachPanel(props: MethodCoachPanelProps): ReactNode {
   useEffect(() => {
     let cancelled = false
     let held: CoachSessionReference | null = null
+    setCoach(null)
+    setStarted(false)
+    setStartBusy(false)
+    setError(null)
     void (async () => {
       try {
         const result = await ensure(sessionId, draftKey)
@@ -258,7 +262,7 @@ export function MethodCoachPanel(props: MethodCoachPanelProps): ReactNode {
       <div className={css.coachHeader}>
         <div className={css.coachTitleRow}>
           <strong className={css.coachTitle}>{title}</strong>
-          <span className={css.coachReady}>{readyLabel}</span>
+          {coach !== null && error === null && <span className={css.coachReady}>{readyLabel}</span>}
         </div>
         <div className={css.coachActions}>
           {coach !== null && <button type="button" data-method-coach-start="" disabled={started || startBusy} onClick={startInterview} className={css.coachStartBtn}>{started ? startedLabel : startBusy ? pendingLabel : startLabel}</button>}

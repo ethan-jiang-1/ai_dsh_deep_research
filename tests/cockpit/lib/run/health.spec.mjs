@@ -186,3 +186,18 @@ test('EXP-022/023 runHealthOf：turn/end 正常收口清空同回合已恢复 re
   assert.equal(hDangling.lastTurnError, 'ENOENT tool error', 'tool/result 的 data.error 不得被吞')
   assert.equal(hDangling.stalled, true, 'follow snapshot 尾随 session/end-seed 等非活动事件不得掩盖 tool/result 悬空')
 })
+
+// 负例留证 2026-12-04：BUG-574——health.ts failureOf 只认 `/^Error:/` 文本，忽略 `tool/result.data.isError === true`。
+test('BUG-574 runHealthOf：识别 data.isError === true 的 tool/result 错误（无 Error: 前缀）', () => {
+  const events = [
+    event('turn/start', T - DEFAULT_STALL_MS - 120_000),
+    event('tool/result', T - DEFAULT_STALL_MS - 90_000, {
+      toolName: 'web_search',
+      isError: true,
+      message: { role: 'tool', content: [{ type: 'text', text: 'Rate limit reached (429)' }] },
+    }),
+  ]
+  const health = runHealthOf(events, { now: T })
+  assert.equal(health.stalled, true, 'BUG-574：isError=true 的工具失败超静默阈值应判 stalled')
+  assert.match(health.lastTurnError ?? '', /Rate limit reached/, 'BUG-574：必须提取 isError=true 工具错误详情')
+})

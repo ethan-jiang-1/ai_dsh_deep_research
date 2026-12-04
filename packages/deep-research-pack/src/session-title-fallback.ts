@@ -67,6 +67,14 @@ function normalizeText(raw: string): string {
 const SYSTEM_TEXT_PREFIX_RE = /^(?:<system-reminder>|<system_notice>|<goal_|Team message from |Background subagent )/
 const INLINE_SYSTEM_TAG_RE = /<(?:system-reminder|system_notice|goal_round)>[\s\S]*?<\/(?:system-reminder|system_notice|goal_round)>/gi
 const MARKDOWN_HEADING_RE = /^#{1,6}\s+/
+const DRAFT_TEMPLATE_PREFIX_RES: readonly RegExp[] = [
+  /^\[Research Lens\][^:]*:\s*/,
+  /^【研究视角】[^：:]*[：:]\s*/,
+  /^Please apply the "[^"]+" \([^)]+\) research lens to investigate:\s*/,
+  /^请结合「[^」]+」(?:（[^）]+）)?研究透镜协助深度调研[：:]\s*/,
+  /^\[Research Method\][^:]*:\s*/,
+  /^【(?:采用方法|研究方法)】[^：:]*[：:]\s*/,
+]
 
 const UNUSABLE_SESSION_TITLES = new Set([
   '未命名',
@@ -78,10 +86,15 @@ const UNUSABLE_SESSION_TITLES = new Set([
 ])
 
 function cleanMessageTextForTitle(raw: string): string {
-  const withoutTags = raw.replace(INLINE_SYSTEM_TAG_RE, ' ')
-  const collapsed = normalizeText(withoutTags)
-  const strippedHeading = collapsed.replace(MARKDOWN_HEADING_RE, '')
-  return normalizeText(strippedHeading)
+  let cur = normalizeText(raw.replace(INLINE_SYSTEM_TAG_RE, ' '))
+  for (let pass = 0; pass < 4; pass += 1) {
+    const before = cur
+    cur = cur.replace(MARKDOWN_HEADING_RE, '')
+    for (const prefixRe of DRAFT_TEMPLATE_PREFIX_RES) cur = cur.replace(prefixRe, '')
+    cur = normalizeText(cur)
+    if (cur === before) break
+  }
+  return cur
 }
 
 function isNonSystemText(text: string): boolean {

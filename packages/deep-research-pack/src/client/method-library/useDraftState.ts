@@ -195,8 +195,8 @@ export function useDraftState(deps: DraftStateDeps) {
     setLibraryOpen(false)
   }
 
-  const selectMine = (entry: LibraryEntry): void => {
-    if (operationLocked() || !confirmDiscard()) return
+  const selectMine = (entry: LibraryEntry): boolean => {
+    if (operationLocked() || !confirmDiscard()) return false
     setSegment('mine')
     setSelectedName(entry.name)
     setMode('read')
@@ -206,6 +206,7 @@ export function useDraftState(deps: DraftStateDeps) {
     clearCoachFill()
     releaseCoachIfIdle()
     setLibraryOpen(false)
+    return true
   }
 
   const selectBuiltin = (name: string): void => {

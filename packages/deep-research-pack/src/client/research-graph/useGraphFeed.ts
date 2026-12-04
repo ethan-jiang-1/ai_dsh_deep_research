@@ -198,8 +198,9 @@ export function useGraphFeed(props: ResearchGraphTabProps, leadSessionId: Sessio
     return () => { stopped = true; controller.abort(); if (timer !== undefined) clearInterval(timer) }
   }, [leadSessionId, activeBoundSlug, runSource, retryTick])
 
-  // 旧图快照按需读（没有快照就不读；`plan/vN.md` 不在场就如实 missing）。
-  const latestSnapshot = snapshots.length > 0 ? (snapshots[snapshots.length - 1] ?? null) : null
+  // 旧图快照按需读（只选用严格早于当前图版本的最高旧快照，排除同号/超前异常快照）。
+  const priorSnapshots = planVersion !== null ? snapshots.filter((v) => v < planVersion) : snapshots
+  const latestSnapshot = priorSnapshots.length > 0 ? (priorSnapshots[priorSnapshots.length - 1] ?? null) : null
   useEffect(() => {
     if (graphView !== 'diff' && !showSnapshotPlan) { dispatch({ kind: 'snapshot-idle' }); return }
     const view = viewRef.current

@@ -529,7 +529,7 @@ test('BUG-391 图谱：旧图快照 unreadable → 差异卡报错并可重试�
   const run = makeMaliciousRunSource({
     tree: {
       drt_demo: {
-        'plan.md': '图版本：v2\n| id | kind |\n|---|---|\n| W1.1 | broad-scan |\n',
+        'plan.md': '图版本：v3\n| id | kind |\n|---|---|\n| W1.1 | broad-scan |\n',
         plan: { 'v1.md': '| id | kind |\n|---|---|\n| W1.1 | broad-scan |\n', 'v2.md': '| id | kind |\n|---|---|\n| W1.1 | broad-scan |\n| W1.2 | broad-scan |\n' },
       },
     },
@@ -605,8 +605,8 @@ test('BUG-404 终稿：审计版重读后 watcher 仍盯审计版（不被硬编
   fireEvent.click(reloadButton)
   await flushUi(act)
   const versionPaths = run.calls.filter((call) => call[0] === 'version').map((call) => call[1])
-  assert.ok(versionPaths.length > 0, '重读必须重设 watcher 基线')
-  assert.ok(versionPaths.every((path) => path.endsWith('final/v1.md')), `watcher 基线必须是审计版，实际：${versionPaths.join(', ')}`)
+  assert.ok(versionPaths.some((path) => path.endsWith('final/v1.md')), `重读必须重设审计版 watcher 基线，实际：${versionPaths.join(', ')}`)
+  assert.equal(versionPaths.some((path) => path.includes('readable')), false, `watcher 基线不得被 reader 抢回，实际：${versionPaths.join(', ')}`)
 })
 
 // 负例留证 2026-11-24：BUG-408——question.md 读失败/空横幅的「重试」错调库文件 reload()。

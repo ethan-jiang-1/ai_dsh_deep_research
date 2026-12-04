@@ -252,3 +252,71 @@ test('BUG-556 MethodLibraryView：我的库存在重复条目名时不报 key �
     rtl.cleanup()
   }
 })
+
+// 负例留证 2026-12-04：BUG-557——selectMine 被 confirmDiscard()=false 拦截后仍无条件 setSelectedKey，
+// 导致左栏高亮跳到条目 B、取消编辑后回落错条目。
+// 红配方：把 MethodLibraryView 里 `if (selectMine(entry)) setSelectedKey(...)` 改回无条件调用。
+test('BUG-557 MethodLibraryView：有未保存草稿时 confirmDiscard()=false 不得切走左栏 selectedKey', async () => {
+  const { MethodLibraryView } = await import('../../../../packages/deep-research-pack/src/client/MethodLibraryView.tsx')
+  const { flushUi, loadRtl } = await import('../../client-dom-helpers.mjs')
+  const rtl = await loadRtl()
+  const twoEntries = [
+    '## 条目甲（2026-12-01，用户）',
+    '- 找来源: 甲来源',
+    '- 怎么核实: v1',
+    '- 报告怎么写: r1',
+    '- 不承诺: l1',
+    '',
+    '## 条目乙（2026-12-01，用户）',
+    '- 找来源: 乙来源',
+    '- 怎么核实: v2',
+    '- 报告怎么写: r2',
+    '- 不承诺: l2',
+  ].join('\n')
+
+  const origConfirm = window.confirm
+  let confirmCalls = 0
+  window.confirm = () => { confirmCalls += 1; return false }
+  try {
+    const view = rtl.render(createElement(MethodLibraryView, {
+      sessionId: 's1',
+      t: tZh,
+      readLibrary: async () => ({ kind: 'ok', text: twoEntries, path: 'method-library.md' }),
+      ensureCoach: async () => ({ id: 'c1', reference: { release() {} } }),
+      sendCoach: async () => ({ ok: true }),
+      watchCoach: async () => {},
+      listDir: async () => [],
+      readPreview: async () => ({ kind: 'absent', path: '' }),
+    }))
+    await flushUi(rtl.act)
+    await flushUi(rtl.act)
+
+    const editBtn = [...view.container.querySelectorAll('button')].find((b) => b.textContent === zh.continueInterview)
+    assert.ok(editBtn, '应有编辑入口按钮')
+    rtl.fireEvent.click(editBtn)
+    await flushUi(rtl.act)
+
+    const formBtn = [...view.container.querySelectorAll('button')].find((b) => b.textContent === zh.formCheck)
+    assert.ok(formBtn, '应有检查表单按钮')
+    rtl.fireEvent.click(formBtn)
+    await flushUi(rtl.act)
+    const textarea = view.container.querySelector('textarea')
+    assert.ok(textarea, '表单区应有 textarea 以制造脏草稿')
+    rtl.fireEvent.change(textarea, { target: { value: '甲来源（已修改未保存）' } })
+    await flushUi(rtl.act)
+
+    const rowB = [...view.container.querySelectorAll('#method-library-library-pane button')].find((b) => b.textContent?.includes('条目乙'))
+    assert.ok(rowB, '左栏应有条目乙')
+    rtl.fireEvent.click(rowB)
+    await flushUi(rtl.act)
+
+    assert.equal(confirmCalls, 1, '有脏草稿切行时必须触发 confirmDiscard')
+    const rowAAfter = [...view.container.querySelectorAll('#method-library-library-pane button')].find((b) => b.textContent?.includes('条目甲'))
+    const rowBAfter = [...view.container.querySelectorAll('#method-library-library-pane button')].find((b) => b.textContent?.includes('条目乙'))
+    assert.equal(rowAAfter.getAttribute('aria-current'), 'true', 'BUG-557：取消放弃后左栏高亮必须留在条目甲')
+    assert.equal(rowBAfter.getAttribute('aria-current'), null, 'BUG-557：取消放弃后条目乙不得被误标为选中')
+  } finally {
+    window.confirm = origConfirm
+    rtl.cleanup()
+  }
+})

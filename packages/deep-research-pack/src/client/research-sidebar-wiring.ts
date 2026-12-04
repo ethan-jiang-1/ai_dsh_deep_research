@@ -313,22 +313,35 @@ export function registerResearchSidebar(
       renameSession: deps.renameSession,
       promoteSession: async (sessionId: SessionId) => {
         if (deps.backToChat() === false) return
-        const snap = currentSessions?.list?.getSnapshot()
-        const row = snap?.byId[sessionId]
-        const livePreset = snap?.projectionsBySession?.[sessionId]?.values?.agentPreset
-        const presetRaw = livePreset ?? row?.projectionValues?.agentPreset
-        const preset = typeof presetRaw === 'string' ? presetRaw : undefined
-        if (preset !== undefined && preset !== 'lead') {
+        const readMeta = (id: SessionId) => {
+          const snap = currentSessions?.list?.getSnapshot()
+          const row = snap?.byId[id]
+          const livePreset = snap?.projectionsBySession?.[id]?.values?.agentPreset
+          const presetRaw = livePreset ?? row?.projectionValues?.agentPreset
+          const preset = typeof presetRaw === 'string' ? presetRaw : undefined
+          return { row, preset }
+        }
+        const forkToLead = (row: ReturnType<typeof readMeta>['row'], role: string): void => {
           const title = (row?.title ?? row?.displayTitle ?? '').trim() || sessionId
           deps.startResearch(
             typeof row?.cwd === 'string' ? row.cwd : undefined,
-            deps.t('sidebarPromoteFromOtherPrompt', { role: preset, title }),
+            deps.t('sidebarPromoteFromOtherPrompt', { role, title }),
           )
+        }
+        const before = readMeta(sessionId)
+        if (before.preset !== undefined && before.preset !== 'lead') {
+          forkToLead(before.row, before.preset)
           return
         }
         deps.openSession(sessionId)
         if (deps.ensureSessionReady !== undefined) {
           await deps.ensureSessionReady(sessionId)
+        }
+        // BUG-562：冷会话在 open + ensureSessionReady 后才水合出真实 agentPreset，发送前二次校验防止误向非 Lead 会话投喂 Lead 指令。
+        const after = readMeta(sessionId)
+        if (after.preset !== undefined && after.preset !== 'lead') {
+          forkToLead(after.row ?? before.row, after.preset)
+          return
         }
         const res = await deps.sendInstruction(sessionId, deps.t('sidebarPromotePrompt'))
         if (!res.ok) throw new Error(res.detail || deps.t('unknownError'))

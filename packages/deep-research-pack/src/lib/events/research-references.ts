@@ -26,11 +26,11 @@ export interface DefaultsCommandOptionSpec {
 }
 
 const EVIDENCE_TOKEN_RE = /^@?(?:archive\/|_abandoned\/)?drt_([\w.-]+)\/evidence\/([^/\s]+\.md)$/
-const PLAN_NODE_TOKEN_RE = /^@?(?:archive\/|_abandoned\/)?drt_([\w.-]+)\/(W[1-9]\d*(?:\.[1-9]\d*)*)$/
-const INLINE_REF_RE = /@?(?:archive\/|_abandoned\/)?drt_([\w.-]+)\/(?:evidence\/([^/\s.,;:!?()[\]{}"'`]+?\.md)|(W[1-9]\d*(?:\.[1-9]\d*)*))/g
+const PLAN_NODE_TOKEN_RE = /^@?(?:archive\/|_abandoned\/)?drt_([\w.-]+)\/([WN][1-9]\d*(?:\.[1-9]\d*)*)$/
+const INLINE_REF_RE = /@?(?:archive\/|_abandoned\/)?drt_([\w.-]+)\/(?:evidence\/([^/\s.,;:!?()[\]{}"'`]+?\.md)|([WN][1-9]\d*(?:\.[1-9]\d*)*))/g
 
 /**
- * 解析单条研究引用（支持 `@drt_<slug>/evidence/<card>.md` 与 `@drt_<slug>/W<n>[.<m>]`，可省略 `@`）。
+ * 解析单条研究引用（支持 `@drt_<slug>/evidence/<card>.md` 与 `@drt_<slug>/W<n>[.<m>]` / `N<n>[.<m>]`，可省略 `@`）。
  * 拒绝路径穿越与 `_failed.md`。
  */
 export function parseResearchRefToken(raw: string): ResearchRefTarget | null {
@@ -116,6 +116,7 @@ export function defaultsCommandLineForOption(optionId: string, revision: number 
     case 'source:primary': return setDefaultsCommandLine({ source: { authority: 'primary' } }, revision)
     case 'source:secondary': return setDefaultsCommandLine({ source: { authority: 'secondary' } }, revision)
     case 'source:any': return setDefaultsCommandLine({ source: { authority: 'any' } }, revision)
+    case 'source:auto': return `/research-defaults unset source${revSuffix}`
     case 'reset:clear': return `/research-defaults clear${revSuffix}`
     default: return null
   }

@@ -269,3 +269,36 @@ test('BUG-482 RunsView HITL2 不被 reviewed_pass 门禁锁死；ResearchHeaderP
     rtl.cleanup()
   }
 })
+
+// 负例留证 2026-12-04：BUG-582——delivered.json 损坏或 gate=FAIL 时 ResearchHeaderPill 兜底 setDiskDelivered(final.md)，伪报已交付。
+test('BUG-582 ResearchHeaderPill：损坏或 gate=FAIL 的 delivered.json 不得回退 final.md 伪报已交付', async () => {
+  const rtl = await loadRtl()
+  const { ResearchHeaderPill } = await import('../../../packages/deep-research-pack/src/client/ResearchHeaderPill.tsx')
+  for (const [label, receiptBody] of [
+    ['corrupt-json', '{broken'],
+    ['fail-gate', JSON.stringify({ version: 1, slug: 'drt_bad-pill', acceptedAt: '2026-12-04T00:00:00Z', gate: { status: 'FAIL' }, present: { path: 'drt_bad-pill/final/v1.md', version: 1 } })],
+  ]) {
+    const badSource = makeRunSource({ 'drt_bad-pill': { 'delivered.json': receiptBody, 'final.md': '# draft' } })
+    const badFollow = async function* () {
+      yield {
+        kind: 'history',
+        events: [{ type: 'tool/call', data: { name: 'write', arguments: JSON.stringify({ file_path: 'drt_bad-pill/question.md' }) } }],
+      }
+    }
+    try {
+      const { container } = rtl.render(createElement(ResearchHeaderPill, {
+        sessionId: `s-bad-${label}`,
+        follow: badFollow,
+        openStatus: () => {},
+        openFinal: () => {},
+        runSource: () => badSource,
+        t,
+      }))
+      await new Promise((r) => setTimeout(r, 40))
+      const text = container.querySelector('[data-testid="research-header-pill"]')?.textContent ?? ''
+      assert.doesNotMatch(text, new RegExp(zh.pillDelivered), `BUG-582：${label} 回执不得伪报「${zh.pillDelivered}」`)
+    } finally {
+      rtl.cleanup()
+    }
+  }
+})

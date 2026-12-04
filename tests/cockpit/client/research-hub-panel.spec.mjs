@@ -554,3 +554,70 @@ test('BUG-539 ResearchHubPanel：优先选取 retainedBy.mainView > 0 的当前�
 
   assert.equal(seenSessions[0], 's-active-main', 'BUG-539：必须优先扫描 retainedBy.mainView > 0 的当前主会话，而非列表首项 s-idle-first')
 })
+
+// 负例留证 2026-12-04：BUG-575 & BUG-594——ResearchHubPanel 无视侧栏 selectedWorkspacePath，总扫描原 retained 主会话；
+// 且 hub.module.css .tabsControl 硬编码 min-width: 360px 在 375px 窄视口撑破 335px 内容区。
+test('BUG-575 & BUG-594 ResearchHubPanel：响应侧栏 selectedWorkspacePath 切换扫描工作区，且 tabsControl 不设 360px 硬最小宽', async () => {
+  const seenSessions = []
+  const runA = makeMaliciousRunSource({
+    tree: { drt_ws_a: { 'question.md': '# Q\nWorkspace A 课题\n' } },
+  })
+  const runB = makeMaliciousRunSource({
+    tree: { drt_ws_b: { 'question.md': '# Q\nWorkspace B 课题\n' } },
+  })
+  const runSource = (sessionId) => {
+    seenSessions.push(sessionId)
+    return sessionId === 's-b' ? runB.source : runA.source
+  }
+  const sessionsMultiWs = (selector) => selector({
+    ids: ['s-a', 's-b'],
+    byId: {
+      's-a': { id: 's-a', displayTitle: 'Main A', cwd: '/ws/a', retainedBy: { mainView: 1 }, blank: false, updatedAt: 20 },
+      's-b': { id: 's-b', displayTitle: 'Chat B', cwd: '/ws/b', blank: false, updatedAt: 10 },
+    },
+    phase: 'ready',
+    projectionsBySession: {},
+  })
+
+  let currentWsPath = '/ws/a'
+  const wsListeners = new Set()
+  const selectedWorkspacePath = {
+    getSnapshot: () => currentWsPath,
+    subscribe: (fn) => { wsListeners.add(fn); return () => { wsListeners.delete(fn) } },
+  }
+
+  const panel = render(createElement(ResearchHubPanel, {
+    useSessions: sessionsMultiWs,
+    runSource,
+    selectedWorkspacePath,
+    methodLibrary: STUB_METHOD_LIBRARY,
+    openSession: () => {},
+    openStatus: () => {},
+    openFinal: () => {},
+    backToChat: () => {},
+    startResearch: () => {},
+    t: tZh,
+  }))
+  await flushUi(act)
+  assert.ok(panel.container.textContent?.includes('Workspace A 课题'))
+
+  seenSessions.length = 0
+  currentWsPath = '/ws/b'
+  await act(async () => {
+    for (const fn of wsListeners) fn()
+    await Promise.resolve()
+  })
+  await flushUi(act)
+  assert.equal(seenSessions[0], 's-b', 'BUG-575：侧栏切换到 /ws/b 后 Hub 必须切换扫描所属会话 s-b')
+  assert.ok(panel.container.textContent?.includes('Workspace B 课题'), 'BUG-575：Hub 应渲染 /ws/b 下的 Runs 列表')
+
+  const { readFileSync } = await import('node:fs')
+  const { fileURLToPath } = await import('node:url')
+  const hubCss = readFileSync(
+    fileURLToPath(new URL('../../../packages/deep-research-pack/src/client/research-hub/hub.module.css', import.meta.url)),
+    'utf8',
+  )
+  const blockMatch = hubCss.match(/\.tabsControl\s*\{([^}]*)\}/)
+  assert.ok(blockMatch)
+  assert.doesNotMatch(blockMatch[1], /min-width:\s*360px/, 'BUG-594：.tabsControl 不得硬编码 min-width: 360px 导致 375px 窄屏溢出')
+})

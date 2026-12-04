@@ -388,6 +388,7 @@ export function apply(ctx: ClientContext): void {
         startResearch: (prompt?: string) => { startResearch(prompt) },
         readStoredSessionId: () => readCurrentSessionId(localStorage.getItem(CURRENT_SESSION_KEY)),
         registerLeaveGuard: registerHubLeaveGuard,
+        selectedWorkspacePath: sidebarWiring.selectedWorkspacePath,
       }),
     }, ResearchHubPanel)), 'deep-research-pack: research hub main panel')
 

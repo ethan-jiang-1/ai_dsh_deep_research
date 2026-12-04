@@ -330,3 +330,49 @@ test('EXP-030 useGraphFeed：切到新 leadSessionId 首帧不得拿新 sid 扫�
     '切到 lead-2 首帧不得携带 lead-1 的 drt_alpha 去调 openRun(lead-2, drt_alpha)',
   )
 })
+
+// 负例留证 2026-12-04：BUG-584——useGraphFeed 未按 < planVersion 过滤快照，当 plan/v2.md 与 plan.md(v2) 同号时自差得零。
+test('BUG-584 useGraphFeed：latestSnapshot 仅选择严格小于 currentPlanVersion 的旧图快照', async () => {
+  const run = makeMaliciousRunSource({
+    tree: {
+      drt_ver: {
+        'plan.md': [
+          '图版本：v2',
+          '| id | parent | lifecycle | kind | question | ownerRole | deps | output |',
+          '|---|---|---|---|---|---|---|---|',
+          '| W1 | — | active | broad-scan | q | Scout-1 | — | leads |',
+        ].join('\n'),
+        plan: {
+          'v1.md': '图版本：v1\n| id | kind |\n|---|---|\n| W0 | broad-scan |\n',
+          'v2.md': '图版本：v2\n| id | kind |\n|---|---|\n| W1 | broad-scan |\n',
+          'v3.md': '图版本：v3\n| id | kind |\n|---|---|\n| W9 | broad-scan |\n',
+        },
+      },
+    },
+  })
+  const follow = (_sid, signal) => ({
+    async *[Symbol.asyncIterator]() {
+      yield { kind: 'history', events: [toolCall({ name: 'write_file', arguments: { path: 'drt_ver/plan.md' } })] }
+      await new Promise((resolve) => signal.addEventListener('abort', resolve, { once: true }))
+    },
+  })
+  let latestFeed
+  const view = render(createElement(Harness, {
+    props: {
+      sessionId: 'lead-v',
+      t: (k) => k,
+      useSession: () => undefined,
+      useSessions: () => undefined,
+      useSessionStatus: () => undefined,
+      follow,
+      runSource: () => run.source,
+      visible: true,
+    },
+    leadSessionId: 'lead-v',
+    onFeed: (f) => { latestFeed = f },
+  }))
+  await act(async () => { await flushMicrotasks(15) })
+  assert.equal(latestFeed.planVersion, 2)
+  assert.equal(latestFeed.latestSnapshot, 1, 'BUG-584：v2 与 v3 异常快照不得压过前置快照 v1')
+  view.unmount()
+})

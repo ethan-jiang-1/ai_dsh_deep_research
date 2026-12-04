@@ -151,7 +151,7 @@ export function ResearchStatusTab(props: ResearchStatusTabProps): ReactNode {
   })()
 
   const receiptIssue = receiptDangling ? 'statusReceiptDangling' : receiptIssueKeyOf(reads.receipt)
-  const planIssueKey = planIssueKeyOf(reads.plan)
+  const planIssueKey = planIssueKeyOf(reads.plan, face?.planText)
   const [activityOpen, setActivityOpen] = useState(true)
   const [openMembers, setOpenMembers] = useState<Readonly<Record<string, boolean>>>({})
   useEffect(() => {

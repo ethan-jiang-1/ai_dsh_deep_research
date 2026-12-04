@@ -235,3 +235,20 @@ test('写盘加固：拒绝 hardlink、独立 .research-defaults.lock 不被方�
   assert.match(locked.text, /项目默认/)
   assert.doesNotMatch(locked.text, /方法库/)
 })
+
+// 负例留证 2026-12-04：BUG-568 / BUG-583——缺 schema / 空 updatedAt 的手编文件不得阻断 set/unset，
+// 且真未知键阻断错误不得夹带中文文案（由客户端本地化提示）。
+test('BUG-568 / BUG-583 缺 schema/空 updatedAt 放行写盘；真 unknown-keys 仅返回干净机器码与字段列表', () => {
+  const dir = workspace()
+  writeFileSync(join(dir, DEFAULTS_FILE), JSON.stringify({ effort: 'quick', updatedAt: '' }))
+  const updated = run(dir, 'set {"patch":{"output":{"shape":"timeline"}}}')
+  assert.equal(updated.kind, 'success', `BUG-568：手编合法 defaults 不应被误拦：${updated.text}`)
+  const cleared = run(dir, 'unset effort')
+  assert.equal(cleared.kind, 'success', `BUG-568：unset 不应被误拦：${cleared.text}`)
+
+  writeFileSync(join(dir, DEFAULTS_FILE), JSON.stringify({ schema: 1, effort: 'quick', bogus: 1 }))
+  const blocked = run(dir, 'set {"patch":{"effort":"deep"}}')
+  assert.equal(blocked.kind, 'error')
+  assert.match(blocked.text, /^error unknown-keys bogus=unknown$/)
+  assert.doesNotMatch(blocked.text, /[\u4e00-\u9fa5]/, 'BUG-583：命令错误不得夹带硬编码中文文案')
+})

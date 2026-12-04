@@ -8,7 +8,7 @@
 
 import { errorDetailOf } from '../lib/shared/error-detail.ts'
 import {
-  errorCodeOf, fallbackForError, fallbackNotice, fallbackStatusMatches, legBudget, remainingAfterLocal,
+  NEVER_FALLBACK_ERROR_CODES, errorCodeOf, fallbackForError, fallbackNotice, fallbackStatusMatches, legBudget, remainingAfterLocal,
 } from './policy.ts'
 
 /** Structural subset of `WebFetchResult` the orchestration needs (no vendor import). */
@@ -95,6 +95,31 @@ function isAbortLikeCode(code: string | undefined): boolean {
   return code === undefined || code === 'WEB_ABORTED' || code === 'TimeoutError'
 }
 
+function errorStatusOf(error: unknown): number | undefined {
+  if (typeof error !== 'object' || error === null) return undefined
+  const rec = error as { readonly statusCode?: unknown; readonly status?: unknown }
+  const raw = typeof rec.statusCode === 'number' ? rec.statusCode : rec.status
+  return typeof raw === 'number' && Number.isInteger(raw) && raw >= 100 && raw < 600 ? raw : undefined
+}
+
+function classifyApiError(
+  deps: FallbackDeps,
+  apiError: unknown,
+  apiSignal: AbortSignal,
+  callerAborted: boolean,
+  remaining: number,
+): { readonly apiCode: string; readonly normalizedApiError: unknown } {
+  const rawApiCode = errorCodeOf(apiError)
+  const apiTimedOut = !callerAborted && apiSignal.aborted && isAbortLikeCode(rawApiCode)
+  const apiCode = apiTimedOut
+    ? 'WEB_FETCH_TIMEOUT'
+    : (rawApiCode ?? (callerAborted ? 'WEB_ABORTED' : 'WEB_PROVIDER_ERROR'))
+  const normalizedApiError = apiTimedOut
+    ? deps.makeError(`DeepSeek Fetch API timed out after ${remaining}ms`, 'WEB_FETCH_TIMEOUT', apiError)
+    : apiError
+  return { apiCode, normalizedApiError }
+}
+
 /**
  * Run one fetch with the local-first fallback policy.
  * @param deps - injected legs, clock, deadline, and error factory.
@@ -131,7 +156,10 @@ export async function fetchWithFallback(
     const normalizedLocalError = localTimedOut
       ? deps.makeError(`web fetch timed out for ${request.url} after ${budget.local}ms`, 'WEB_FETCH_TIMEOUT', localError)
       : localError
-    if (!fallbackForError(code)) {
+    const localStatus = errorStatusOf(localError)
+    const canRescue = (code === undefined || !NEVER_FALLBACK_ERROR_CODES.has(code))
+      && (fallbackForError(code) || (localStatus !== undefined && fallbackStatusMatches(localStatus, settings.fallbackOnStatus)))
+    if (!canRescue) {
       emitTrace(deps.log, 'warn', 'fallback_skipped', { reason: 'policy', url: safeUrl, localCode: code ?? 'UNKNOWN', localMs })
       throw normalizedLocalError
     }
@@ -148,16 +176,10 @@ export async function fetchWithFallback(
       rescued = await deps.api(request, apiSignal, remaining, detail)
     } catch (apiError) {
       const totalMs = Math.max(0, deps.now() - startedAt)
-      const rawApiCode = errorCodeOf(apiError)
-      const apiTimedOut = !callerAborted() && apiSignal.aborted && isAbortLikeCode(rawApiCode)
-      const apiCode = apiTimedOut
-        ? 'WEB_FETCH_TIMEOUT'
-        : (rawApiCode ?? (callerAborted() ? 'WEB_ABORTED' : 'WEB_PROVIDER_ERROR'))
-      const normalizedApiError = apiTimedOut
-        ? deps.makeError(`DeepSeek Fetch API timed out after ${remaining}ms`, 'WEB_FETCH_TIMEOUT', apiError)
-        : apiError
-      emitTrace(deps.log, 'warn', 'fallback_fail', { url: safeUrl, localCode: code ?? 'UNKNOWN', apiCode, localMs, totalMs, aborted: callerAborted() })
-      if (callerAborted()) throw apiError
+      const aborted = callerAborted()
+      const { apiCode, normalizedApiError } = classifyApiError(deps, apiError, apiSignal, aborted, remaining)
+      emitTrace(deps.log, 'warn', 'fallback_fail', { url: safeUrl, localCode: code ?? 'UNKNOWN', apiCode, localMs, totalMs, aborted })
+      if (aborted) throw apiError
       throw deps.makeError(
         `web fetch failed for ${request.url}: local retrieval failed (${detail}); `
         + `DeepSeek Fetch API fallback also failed (${describeFailure(normalizedApiError)})`,
@@ -198,14 +220,16 @@ export async function fetchWithFallback(
     return markRescued(rescued, `HTTP ${localOutcome.statusCode}`)
   } catch (apiError) {
     const totalMs = Math.max(0, deps.now() - startedAt)
-    const rawApiCode = errorCodeOf(apiError)
-    const apiTimedOut = !callerAborted() && apiSignal.aborted && isAbortLikeCode(rawApiCode)
-    const apiCode = apiTimedOut
-      ? 'WEB_FETCH_TIMEOUT'
-      : (rawApiCode ?? (callerAborted() ? 'WEB_ABORTED' : 'WEB_PROVIDER_ERROR'))
-    emitTrace(deps.log, 'warn', 'fallback_fail', { url: safeUrl, localStatus: localOutcome.statusCode, apiCode, localMs, totalMs, aborted: callerAborted() })
-    if (callerAborted()) throw deps.makeError(`web fetch aborted for ${request.url}`, 'WEB_ABORTED', apiError)
-    return localOutcome
+    const aborted = callerAborted()
+    const { apiCode, normalizedApiError } = classifyApiError(deps, apiError, apiSignal, aborted, remaining)
+    emitTrace(deps.log, 'warn', 'fallback_fail', { url: safeUrl, localStatus: localOutcome.statusCode, apiCode, localMs, totalMs, aborted })
+    if (aborted) throw deps.makeError(`web fetch aborted for ${request.url}`, 'WEB_ABORTED', apiError)
+    throw deps.makeError(
+      `web fetch failed for ${request.url}: local retrieval failed (HTTP ${localOutcome.statusCode}); `
+      + `DeepSeek Fetch API fallback also failed (${describeFailure(normalizedApiError)})`,
+      apiCode,
+      apiError,
+    )
   }
 }
 

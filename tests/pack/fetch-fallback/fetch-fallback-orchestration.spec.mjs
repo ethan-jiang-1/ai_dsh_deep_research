@@ -348,3 +348,41 @@ test('BUG-488：本地 deadline 超时被底层判成 WEB_ABORTED 时按 WEB_FET
   );
   assert.deepEqual(hCancel.calls, { local: 1, api: 0 });
 });
+
+// 负例留证 2026-12-04：BUG-593——① fallbackOnStatus 匹配且 API 腿非取消抛错时，208 行静默吞错返回本地 5xx 页；
+// ② localError 虽携可救 HTTP statusCode 但携带非白名单错误码（如 WEB_HTTP_ERROR）时不触发回退。
+test('BUG-593：状态码回退腿 API 失败必须抛合并双腿错误；抛错携带匹配 statusCode 同样触发回退', async () => {
+  const url = 'https://example.com/report';
+  const hStatusBothFail = harness({
+    local: async () => text('server 503', 503),
+    api: async () => { throw failure('WEB_PROVIDER_ERROR', 'api timeout or 502'); },
+  });
+  await assert.rejects(
+    () => fetchWithFallback(hStatusBothFail.deps, settings(), { url }),
+    (error) => {
+      assert.ok(error instanceof Error);
+      assert.match(error.message, /HTTP 503/);
+      assert.match(error.message, /WEB_PROVIDER_ERROR/);
+      return true;
+    },
+  );
+  assert.deepEqual(hStatusBothFail.calls, { local: 1, api: 1 });
+
+  const hThrownHttp = harness({
+    local: async () => {
+      throw Object.assign(failure('WEB_HTTP_ERROR', 'upstream 503'), { statusCode: 503 });
+    },
+  });
+  const rescued = await fetchWithFallback(hThrownHttp.deps, settings(), { url });
+  assert.match(rescued.body.content, /^> 回退：本地抓取失败（WEB_HTTP_ERROR/);
+  assert.deepEqual(hThrownHttp.calls, { local: 1, api: 1 });
+
+  // 负控：安全拒绝即使强带 statusCode=503 也绝不回退
+  const blocked = Object.assign(failure('WEB_BLOCKED_URL', 'ssrf blocked'), { statusCode: 503 });
+  const hBlocked = harness({ local: async () => { throw blocked; } });
+  await assert.rejects(
+    () => fetchWithFallback(hBlocked.deps, settings(), { url: 'http://127.0.0.1/' }),
+    (error) => error === blocked,
+  );
+  assert.deepEqual(hBlocked.calls, { local: 1, api: 0 });
+});

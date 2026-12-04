@@ -263,9 +263,8 @@ test('表事实：空表/错列/重复语义列/多表/转义管道 → invalid 
   assert.deepEqual(twoTables.nodes, [])
 
   const escaped = planIndex('| id | budget | task_id |\n|---|---|---|\n| W1.1 | — | task\\|x |\n')
-  assert.equal(escaped.table.status, 'invalid')
-  assert.ok(escaped.table.diagnostics.some((item) => item.code === 'unsupported-escaped-pipe'))
-  assert.deepEqual(escaped.nodes, [])
+  assert.equal(escaped.table.status, 'decoded', 'BUG-571：转义管道符 \\| 应解码为单元格内字面管道而非整表报废')
+  assert.equal(escaped.nodes[0]?.taskId, 'task|x')
 })
 
 test('表事实：数据行丢失行首管道 → row-arity，不静默截断', () => {
@@ -332,4 +331,27 @@ test('表事实：注释/围栏内的伪表不夺权，真表仍 decoded', () =>
   const index = planIndex(text)
   assert.equal(index.table.status, 'decoded')
   assert.deepEqual(index.nodes.map((node) => node.id), ['W1.1'])
+})
+
+// 负例留证 2026-12-04：BUG-571——plan.md 附录含 id 列的普通说明表触发 ambiguous-table，且 \| 转义管道整表失败。
+test('BUG-571 planIndex：忽略含 id 列的附录说明表（真双节点表仍拒），并支持 \\| 转义与连续 \\\\| 尾管道', () => {
+  const withAppendix = [
+    '## 节点表',
+    '| id | kind | owner_role | deps | output |',
+    '|---|---|---|---|---|',
+    '| W1 | scout | Scout-1 | — | leads |',
+    '',
+    '## 附录：指标说明',
+    '| id | metric | notes |',
+    '|---|---|---|',
+    '| M1 | P99 | ms\\|unit |',
+  ].join('\n')
+  const okAppendix = planIndex(withAppendix)
+  assert.equal(okAppendix.table.status, 'decoded', 'BUG-571：附录普通说明表含 id 列不得触发 ambiguous-table')
+  assert.deepEqual(okAppendix.nodes.map((n) => n.id), ['W1'])
+
+  const pipeCases = planIndex('| id | kind | question | owner_role | deps | output |\n|---|---|---|---|---|---|\n| N1.1 | dive | Q \\| alt | A | — | o\\| |\n')
+  assert.equal(pipeCases.table.status, 'decoded')
+  assert.equal(pipeCases.nodes[0]?.question, 'Q | alt')
+  assert.equal(pipeCases.nodes[0]?.output, 'o|')
 })

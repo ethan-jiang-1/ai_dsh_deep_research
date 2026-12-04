@@ -30,7 +30,7 @@ export interface PlanCell {
   readonly column?: number
 }
 
-type PlanTableProblem = 'empty-source' | 'table-missing' | 'empty-table' | 'duplicate-column' | 'ambiguous-table' | 'row-arity' | 'unsupported-escaped-pipe' | 'missing-id'
+type PlanTableProblem = 'empty-source' | 'table-missing' | 'empty-table' | 'duplicate-column' | 'ambiguous-table' | 'row-arity' | 'missing-id'
 export interface PlanTableDiagnostic {
   readonly code: PlanTableProblem
   readonly line: number
@@ -137,12 +137,37 @@ function emptyPlanIndex(table: PlanTable, version?: string): PlanIndex {
   }
 }
 
-/** 一行 markdown 表格 → 单元格（非表格行 → 空数组）。 */
+/** 一行 markdown 表格 → 单元格（非表格行 → 空数组；支持 `\|` 转义管道符）。 */
 function splitRow(line: string): readonly string[] {
   const trimmed = line.trim()
   if (!trimmed.startsWith('|')) return []
-  const body = trimmed.replace(/^\|/, '').replace(/\|$/, '')
-  return body.split('|').map((cell) => cell.trim())
+  let body = trimmed.slice(1)
+  if (/(?:^|[^\\])(?:\\\\)*\|$/.test(trimmed)) body = body.slice(0, -1)
+  const cells: string[] = []
+  let cur = ''
+  for (let i = 0; i < body.length; i += 1) {
+    const ch = body[i]!
+    if (ch === '\\' && body[i + 1] === '|') {
+      cur += '|'
+      i += 1
+      continue
+    }
+    if (ch === '|') {
+      cells.push(cur.trim())
+      cur = ''
+      continue
+    }
+    cur += ch
+  }
+  cells.push(cur.trim())
+  return cells
+}
+
+/** 只有同时包含 `id` 与至少另一个规范计划列（kind/budget/task_id/…）的表头才视作计划节点表，避免误伤附录普通表。 */
+function isCandidatePlanHeader(cells: readonly string[]): boolean {
+  const normalized = cells.map(normalizeHeader)
+  if (!normalized.includes('id')) return false
+  return normalized.filter((name) => (PLAN_COLUMNS as readonly string[]).includes(name)).length >= 2
 }
 
 /** 表头归一：去 markdown 标记、小写、去空白/下划线/连字符（`task_id` → `taskid`）。 */
@@ -165,7 +190,7 @@ function tableOf(text: string | null | undefined): PlanTable {
   // 表从第一个含 id 列的行开始，到第一个非表格行为止；之后若再出现含 id 列的候选表 → 多表。
   let start = -1
   for (let at = 0; at < lines.length; at += 1) {
-    if (splitRow(lines[at]!).map(normalizeHeader).includes('id')) { start = at; break }
+    if (isCandidatePlanHeader(splitRow(lines[at]!))) { start = at; break }
   }
   if (start === -1) return { source: 'present', status: 'invalid', rows, diagnostics: [{ code: 'table-missing', line: 1 }] }
   let end = start + 1
@@ -176,7 +201,7 @@ function tableOf(text: string | null | undefined): PlanTable {
     diagnostics.push({ code: 'row-arity', line: end + 1 })
   }
   for (let at = end + 1; at < lines.length; at += 1) {
-    if (splitRow(lines[at]!).map(normalizeHeader).includes('id')) {
+    if (isCandidatePlanHeader(splitRow(lines[at]!))) {
       return { source: 'present', status: 'invalid', rows, diagnostics: [{ code: 'ambiguous-table', line: start + 1 }, { code: 'ambiguous-table', line: at + 1 }] }
     }
   }
@@ -188,12 +213,10 @@ function tableOf(text: string | null | undefined): PlanTable {
     if (columns.has(name)) diagnostics.push({ code: 'duplicate-column', line: header.at + 1, column: at + 1 })
     else columns.set(name, at)
   })
-  if (lines[header.at]?.includes('\\|')) diagnostics.push({ code: 'unsupported-escaped-pipe', line: header.at + 1 })
   for (let at = header.at + 1; at < end; at += 1) {
     const line = lines[at]!
     const cells = splitRow(line)
     if (isSeparator(cells)) continue
-    if (line.includes('\\|')) diagnostics.push({ code: 'unsupported-escaped-pipe', line: at + 1 })
     if (cells.length !== header.cells.length) diagnostics.push({ code: 'row-arity', line: at + 1 })
     const facts = Object.fromEntries(PLAN_COLUMNS.map((name) => {
       const column = columns.get(name)

@@ -141,3 +141,42 @@ test('BUG-554 deriveFallbackSessionTitle & shouldRenameColdUntitled：剥离 sys
     )
   }
 })
+
+// 负例留证 2026-12-04：BUG-592——/lens、/method、Hub Lenses 模板前缀长达 50~90 字符，直接截断后侧边栏全显示 `[Research Lens] Please prioritize...`。
+// 红配方：删 cleanMessageTextForTitle 中的透镜/方法草稿前缀剥离 → 本例红。
+test('BUG-592 deriveFallbackSessionTitle：剥离 /lens /method 与 Hub 透镜模板前缀保留真实研究题目', () => {
+  const header = { id: 's-592', createdAt: 1796263000000, cwd: '/tmp/ws', agentPreset: 'lead' }
+  const cases = [
+    [
+      '[Research Lens] Please prioritize the "Adversarial" (adversarial) lens for sourcing, verification, and framing: 2026 EU AI Act compliance gaps',
+      '2026 EU AI Act compliance gaps',
+    ],
+    [
+      '【研究视角】本次研究请优先应用「官方一手（official）」透镜的检索、核实与呈现口径：英伟达 Blackwell 功耗实测',
+      '英伟达 Blackwell 功耗实测',
+    ],
+    [
+      'Please apply the "Official" (official) research lens to investigate: HBM4 yield outlook',
+      'HBM4 yield outlook',
+    ],
+    [
+      '请结合「定量对比」（quant）研究透镜协助深度调研：开源大模型推理吞吐对比',
+      '开源大模型推理吞吐对比',
+    ],
+    [
+      '【采用方法】本次研究请按「方案比较」方法执行：向量数据库选型',
+      '向量数据库选型',
+    ],
+    [
+      '[Research Method] Please run this research using the "Fact Verification" method: Q3 cloud capex claims',
+      'Q3 cloud capex claims',
+    ],
+  ]
+  for (const [text, expected] of cases) {
+    assert.equal(
+      deriveFallbackSessionTitle(header, [{ type: 'user/message', seq: 1, data: { content: text } }]),
+      expected,
+      `BUG-592：标题应剥离模板前缀，仅留真实题目：${text}`,
+    )
+  }
+})
