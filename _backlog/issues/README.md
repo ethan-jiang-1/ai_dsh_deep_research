@@ -7,6 +7,7 @@
 | 卡 | 状态 | 一句话 |
 |---|---|---|
 | [2026-12-04-manager-research-sidebar-ux.md](2026-12-04-manager-research-sidebar-ux.md) | 待落地 | 面向非 AI 专家管理者的「无痛研究参谋台」体验重塑：纯 DSH 原生机制落地左侧栏三段隔离、去黑话、首屏减负与先聊后研闭环 |
+| [2026-12-04-adr-lineage-dsh-native-ssot.md](2026-12-04-adr-lineage-dsh-native-ssot.md) | 待落地 | ADR 脉络与全仓统一找法（兼容 `vendor/dsh` 原生 SSOT）：`decisions.md` 宪法化分域、`.rgignore` 隔离归档、`note-owner` 扩至 `rejected/`、全仓 8 处找法与 `issue-to-note` 负知识吐出闭环 |
 
 已结卡见 [_archived/settled_issues](../_archived/settled_issues/README.md)。
 

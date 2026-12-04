@@ -184,6 +184,7 @@ status——材料的状态就是题的状态。
 
 | 研究题 | 一句话 |
 |---|---|
+| [adr-lineage-and-disclosure/](adr-lineage-and-disclosure/README.md) | `docs/decisions.md` 与 `notes/` 的 ADR 脉络诊断、`vendor/dsh` 原生 SSOT 架构定案、全仓统一找法协议与 `issue-to-note` 负知识吐出蓝图 |
 | [sidebar-research-ux/](sidebar-research-ux/README.md) | 左侧栏研究心智重塑（「新探索/新研究」入口、正式研究与临时对话显著隔离及转正生命周期 + 可交互 HTML 原型） |
 
 最近归档 = [测试资产、Harness 治理与 Agent 评测演进](../_archived/research/eval-and-harness-evolution/README.md)（2026-11-29）。
