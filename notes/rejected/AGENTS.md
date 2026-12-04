@@ -23,7 +23,7 @@
 
 ## 状态与形状
 
-第 3 行 `Status: rejected — <一行理由>`（全文件唯一）。正文写原方案、否决理由、复活条件；
+第 1–4 行固定为 `# Agent Note: <标题>` / 空 / `Status: rejected — <一行理由>` / 空（全文件唯一）；正文须满足 `note-format` 强骨架：`## Problem` 开篇 + `## Proposal`（原方案）+ `## Alternatives considered` + `## 重启条件`（复活条件，完整格式正本 = [notes/README §文件格式](../README.md#文件格式)）。
 复活条件被满足并落地后，本条目不再是否决——局部复活时原地收窄并与新 owner 互链，完整复活时把独有理由吸收进新 owner 后删除，并**同变更清理活 `docs/` 入链**（`md-links` 把守）。
 
 ## 阅读契约

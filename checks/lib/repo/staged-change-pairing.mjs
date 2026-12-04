@@ -12,8 +12,8 @@
 //
 // 边界：`staged` 由调用方从 `git diff --cached --name-status -M` 解析（不在本件跑 git）；
 // `read`/`exists` 由调用方注入（keyless 测试不触盘）。
-import { dirname, join, normalize } from 'node:path'
-import { dispositionTargetsOf } from './backlog-liveness.mjs'
+import { posix } from 'node:path'
+import { dispositionOf, dispositionTargetsOf } from './backlog-liveness.mjs'
 import { fixGuardOf } from './fix-evidence.mjs'
 import { fixChangePathsOf, fixEvidenceProblems } from './fix-evidence.mjs'
 
@@ -46,24 +46,31 @@ export function stagedChangePairingProblems({ staged, read, exists, readHead }) 
   const statusOf = new Map()
   for (const entry of staged) {
     if (entry.status === 'D') continue
-    for (const path of entry.paths) { present.add(path); statusOf.set(path, entry.status) }
+    const dest = entry.paths.at(-1)
+    if (dest !== undefined) present.add(dest)
+    for (const path of entry.paths) statusOf.set(path, entry.status)
   }
 
-  // ① 归档卡 ↔ Note 同暂存集
+  // ① 新归档卡（R/A）↔ Note 同暂存集（M 为已归档旧卡的链接/措辞维护，不倒查已冻结 Note）
+  const ACTIVE_NOTE_RE = /^notes\/(?:implemented|rejected|proposed)\/.+\.md$/
   for (const entry of staged) {
-    if (entry.status === 'D') continue
+    if (!/^[RA]/.test(entry.status)) continue
     const card = entry.paths.at(-1)
     if (card === undefined || !/^_backlog\/_archived\/settled_issues\/[^/]+\.md$/.test(card)) continue
+    if (card.endsWith('/README.md')) continue
     const text = read(card)
     if (text === null) continue
+    const disposition = dispositionOf(text)
     const seen = new Set()
     for (const target of dispositionTargetsOf(text)) {
       if (target.value.startsWith('http')) continue
-      const targetPath = target.kind === 'link'
-        ? normalize(join(dirname(card), target.value))
-        : normalize(target.value)
-      if (targetPath.startsWith('..') || !targetPath.startsWith('notes/') || seen.has(targetPath)) continue
+      const targetPath = target.kind === 'link' || target.value.startsWith('../')
+        ? posix.normalize(posix.join(posix.dirname(card), target.value))
+        : posix.normalize(target.value)
+      if (targetPath.startsWith('..') || !ACTIVE_NOTE_RE.test(targetPath) || /\/(?:AGENTS|README)\.md$/.test(targetPath) || seen.has(targetPath)) continue
       seen.add(targetPath)
+      // none / deferred 引用既有已存在的非 rejected Note 时不要求无故修改该 Note；伴生 rejected Note 仍必须同暂存。
+      if ((disposition === 'none' || disposition === 'deferred') && !targetPath.startsWith('notes/rejected/') && exists(targetPath)) continue
       if (!present.has(targetPath)) {
         const hint = targetPath.startsWith('notes/rejected/')
           ? '并挂入所属活 docs/'

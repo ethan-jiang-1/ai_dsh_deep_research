@@ -33,6 +33,20 @@ test('implemented：合法出链或现行面入链通过；零承接边或仅围
     exists: ALL_EXIST,
   });
   assert.match(badFenced.problems.join('\n'), /无现行 owner 承接边/);
+
+  // 三审防回归：implemented 的入链同样只认 IMPL_OWNER_TARGET（_backlog/notes/docs README/reference 不算承接边）
+  const badImplIn = noteOwnerProblems({
+    implemented: [{ rel: IMPL_NOTE, text: '无出链正文。\n' }],
+    rejected: [],
+    liveDocs: [
+      { rel: '_backlog/issues/2026-12-04-x.md', text: `[r](../../${IMPL_NOTE})\n` },
+      { rel: 'notes/implemented/process/2026-12-04-other.md', text: `[r](../../../${IMPL_NOTE})\n` },
+      { rel: 'docs/README.md', text: `[r](../${IMPL_NOTE})\n` },
+      { rel: 'docs/reference/glossary.md', text: `[r](../../${IMPL_NOTE})\n` },
+    ],
+    exists: ALL_EXIST,
+  });
+  assert.match(badImplIn.problems.join('\n'), /无现行 owner 承接边/);
 });
 
 test('rejected：四态矩阵——0 入链 / 仅自身出链 / 仅非活 docs 链均红；活 docs/ 入链绿', () => {
@@ -70,6 +84,7 @@ test('rejected：四态矩阵——0 入链 / 仅自身出链 / 仅非活 docs �
         rel: 'docs/contracts/roles.md',
         text: '```md\n' + `[fenced](../../${REJ_NOTE})\n` + '```\n'
           + `\`[inline](../../${REJ_NOTE})\`\n`
+          + `\`\`[double-tick](../../${REJ_NOTE})\`\`\n`
           + `<!-- [comment](../../${REJ_NOTE}) -->\n`,
       },
     ],
@@ -102,6 +117,22 @@ test('rejected：四态矩阵——0 入链 / 仅自身出链 / 仅非活 docs �
       exists: ALL_EXIST,
     });
     assert.deepEqual(ok.problems, [], `${docRel} 入链应放行`);
+  }
+
+  // 三审防回归：含单反引号的双反引号代码段不吞真链；带 "title" / <url> / ?query 的合法 CommonMark 链接均放行
+  for (const [label, text] of [
+    ['双反引号内含单反引号', `用 \`\`foo \` bar\`\` 说明，见 [真链](../../${REJ_NOTE})，另见 \`baz\`。\n`],
+    ['带 title 链接', `见 [真链](../../${REJ_NOTE} "否决理由")。\n`],
+    ['尖括号 <url>', `见 [真链](<../../${REJ_NOTE}>)。\n`],
+    ['带 ?query#hash', `见 [真链](../../${REJ_NOTE}?v=1#problem)。\n`],
+  ]) {
+    const ok = noteOwnerProblems({
+      implemented: [OK_IMPL],
+      rejected: [{ rel: REJ_NOTE, text: '正文。\n' }],
+      liveDocs: [{ rel: 'docs/contracts/roles.md', text }],
+      exists: ALL_EXIST,
+    });
+    assert.deepEqual(ok.problems, [], `${label} 应正常识别为有效入链`);
   }
 });
 

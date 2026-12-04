@@ -122,6 +122,84 @@ test('去向行链接后附带反引号注释或链接文本含反引号时仍�
     }),
     [],
   )
+
+  // 三审防回归（A）：none / deferred 引用既有 Note 或 notes/README.md 不假红；但同行的伴生 rejected Note 仍必配对
+  const existingNote = 'notes/implemented/process/2026-11-10-existing.md'
+  const noneReadmeCard = `---\nstatus: 已结\nopened: 2026-12-04\n---\n\n# N\n> 状态：已结 ｜ 可关闭：是\n> 去向：none — 规则住在 [notes/README](../../../notes/README.md#何时写一篇)\n`
+  assert.deepEqual(
+    stagedChangePairingProblems({
+      staged: changes([['A', CARD]]),
+      ...harness(new Map([[CARD, noneReadmeCard], ['notes/README.md', '# R\n']])),
+    }),
+    [],
+    '去向 none 指向 notes/README.md 不得假红',
+  )
+  const deferredExistingCard = `---\nstatus: 已结\nopened: 2026-12-04\n---\n\n# D\n> 状态：已结 ｜ 可关闭：是\n> 去向：deferred — 触发见 [既有 Note](../../../${existingNote})\n`
+  assert.deepEqual(
+    stagedChangePairingProblems({
+      staged: changes([['A', CARD]]),
+      ...harness(new Map([[CARD, deferredExistingCard], [existingNote, '# Old\n']])),
+    }),
+    [],
+    '去向 deferred 指向已存在的 owning Note 不得假红',
+  )
+  const deferredWithCompanionRej = `---\nstatus: 已结\nopened: 2026-12-04\n---\n\n# D2\n> 状态：已结 ｜ 可关闭：是\n> 去向：deferred — 触发见 [既有 Note](../../../${existingNote}) · 否决见 [伴生否决](../../../${rejNote})\n`
+  assert.equal(
+    stagedChangePairingProblems({
+      staged: changes([['A', CARD]]),
+      ...harness(new Map([[CARD, deferredWithCompanionRej], [existingNote, '# Old\n']])),
+    }).length,
+    1,
+    'deferred 卡附带伴生 rejected Note 未暂存时必须判红',
+  )
+
+  // 三审防回归（B）：已归档旧卡的 M（维护链接/修错字）不倒查历史 Note；R 搬走目标 Note 不得放行
+  assert.deepEqual(
+    stagedChangePairingProblems({
+      staged: changes([['M', CARD]]),
+      ...harness(new Map([[CARD, cardText]])),
+    }),
+    [],
+    '已归档卡 M 维护不得要求重改历史/封印 Note',
+  )
+  const renameAway = stagedChangePairingProblems({
+    staged: changes([['A', CARD], ['R100', NOTE, 'notes/archived/2026-11-13-x.md']]),
+    ...harness(new Map([[CARD, cardText], ['notes/archived/2026-11-13-x.md', '# Frozen\n']])),
+  })
+  assert.equal(renameAway.length, 1, '目标 Note 被 R 搬离原路径时不得误当在场放行')
+
+  // 三审防回归（C）：相对 ../ 行内代码、带 "title" / <url> 链接、反引号内假链接、粗体去向与嵌套方括号
+  for (const [label, line] of [
+    ['相对 ../ 行内代码', `> 去向：rejected — \`../../../${rejNote}\``],
+    ['带 title 链接', `> 去向：rejected — [否决](../../../${rejNote} "标题")`],
+    ['尖括号 <url>', `> 去向：rejected — [否决](<../../../${rejNote}>)`],
+    ['粗体去向头', `> **去向**：rejected — [否决](../../../${rejNote})`],
+    ['嵌套方括号链接文本', `> 去向：rejected — [[ADR] 否决](../../../${rejNote})`],
+  ]) {
+    const txt = `---\nstatus: 已结\nopened: 2026-12-04\n---\n\n# Edge\n> 状态：已结 ｜ 可关闭：是\n${line}\n`
+    assert.equal(
+      stagedChangePairingProblems({ staged: changes([['A', CARD]]), ...harness(new Map([[CARD, txt]])) }).length,
+      1,
+      `${label}：未暂存目标 Note 必红`,
+    )
+    assert.deepEqual(
+      stagedChangePairingProblems({
+        staged: changes([['A', CARD], ['A', rejNote]]),
+        ...harness(new Map([[CARD, txt], [rejNote, '# R\n']])),
+      }),
+      [],
+      `${label}：同暂存目标 Note 必绿`,
+    )
+  }
+  const codeFakeLinkCard = `---\nstatus: 已结\nopened: 2026-12-04\n---\n\n# Edge2\n> 状态：已结 ｜ 可关闭：是\n> 去向：implemented — 替换 \`[old](../../../notes/implemented/old.md)\` 为 [New](../../../${NOTE})\n`
+  assert.deepEqual(
+    stagedChangePairingProblems({
+      staged: changes([['A', CARD], ['A', NOTE]]),
+      ...harness(new Map([[CARD, codeFakeLinkCard], [NOTE, '# N\n']])),
+    }),
+    [],
+    '行内反引号里的假链接不得触发假红',
+  )
 })
 
 test('ui.expected 变更：snapshot 未暂存 → 红；why 空 → 红；载体不存在 → 红；齐全 → 绿', () => {

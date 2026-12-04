@@ -244,7 +244,7 @@ fresh clone 一次性准备（submodule / `pnpm install` / `source tools/env.sh`
 收尾前置（§0 验收门 + 反馈门③）：按本轮授权与已有验收判据逐项核对；适用判据全部有实际证据，未运行或受阻项明确列出。存在 RFC 时同时确认实现没有偏离获批内容。存在 `_backlog` 卡时，收尾与卡的去向/载体同变更：`待落地` 只选去向（不写 Note）；先按 [收件判据](../../notes/README.md#何时写一篇) 选载体——无独有规则则 `none`，`implemented` 才与交付同变更写 Note 并归档，`proposed` 与 RFC 成立同变更归档（RFC 毕业才写 implemented），具防复犯价值的否决（`rejected`）须同变更写否决 Note、挂入所属活 `docs/` 并归档。
 
 1. docs 只写 now：改过的语义面同步对应文档（合同随代码同 diff；新持久决策默认落 `notes/` + 所属合同页挂链，不新开 D 号）；
-2. 若有 proposed RFC 且决定理由需长期保留，将正文改写为已交付事实后迁 `notes/implemented/`。该 Note 含状态行/决定/输掉的方案/实际跑过的验证/环境状态；正文改写与状态格式见 [notes/AGENTS](../../notes/AGENTS.md)，并非每项交付都要求 Note；
+2. 若本次交付承载持久决定理由（直接落盘，或由 `proposed/` RFC 毕业改写为已交付事实），同变更写/迁 `notes/implemented/<class>/`。骨架遵循 [notes/README §文件格式](../../notes/README.md#文件格式)（`# Agent Note:` / `Status: implemented` / `## Problem` / `## Decision` / `## Alternatives considered` / `## Consequences`，按需附现在时 `## Verification`），取代与复活核销见 [notes/AGENTS](../../notes/AGENTS.md)；并非每项交付都要求 Note；
 3. `pnpm verify` + `pnpm test` 全绿（涉及面按 §2 加跑；跨面、门禁或发布锚改动按 `reviewing-a-delivery` 独立复核并反向验证「打完本版 tag 后下一轮升版是否死锁」）；
 4. 入口链探针（条目改动面含根/子树 AGENTS 或入口链时必跑，否则按节奏）——机械版：`source tools/env.sh && node probes/behavior/entry-chain-probe.mjs`（真模型档；真值机械抽取 + 软断言；无凭据时退化为语义版人工）；
 5. commit（窄证据切片：只提交本条目相关改动；pre-commit 钩子自动复跑 verify+tests 拦红灯——§3）。

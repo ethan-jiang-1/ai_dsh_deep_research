@@ -340,6 +340,13 @@ function checkAdrLookupSurfaces({ rgignore, agents, docsReadme, decisions, backl
   const problems = []
   if (rgignore === null || !/^\/notes\/archived\/\s*$/m.test(rgignore)) {
     problems.push('.rgignore 缺席或未排除 /notes/archived/')
+  } else {
+    if (/^\/?notes\/?\s*$/m.test(rgignore)) {
+      problems.push('.rgignore 误整树屏蔽了活跃 notes/')
+    }
+    if (/^!\/?notes\/archived\/?\s*$/m.test(rgignore)) {
+      problems.push('.rgignore 反排除 !/notes/archived/ 抵消了冻结层屏蔽')
+    }
   }
 
   const searchLine = agents.split('\n').find((l) => l.includes('搜索限定'))
@@ -347,8 +354,10 @@ function checkAdrLookupSurfaces({ rgignore, agents, docsReadme, decisions, backl
   if (!includeClause.includes('notes/')) {
     problems.push('AGENTS.md 搜索限定（不扫之前）未纳入活跃 notes/')
   }
-  if (!agents.includes('notes/rejected/')) {
-    problems.push('AGENTS.md 缺 notes/rejected/ 找法指针')
+  const hardIdx = agents.indexOf('## 硬红线')
+  const hardSection = hardIdx >= 0 ? agents.slice(hardIdx) : ''
+  if (!hardSection.includes('notes/rejected/')) {
+    problems.push('AGENTS.md §硬红线 缺 notes/rejected/ 找法指针')
   }
 
   const quickStartStart = docsReadme.indexOf('## 30 秒按问题找入口')
@@ -366,8 +375,10 @@ function checkAdrLookupSurfaces({ rgignore, agents, docsReadme, decisions, backl
     problems.push('docs/decisions.md 页首读法（## 已定之前）缺三步找法与 notes/rejected/ 指引')
   }
 
-  if (!backlogAgents.includes('notes/rejected/') || !backlogAgents.includes('decisions.md')) {
-    problems.push('_backlog/AGENTS.md 缺 decisions.md 与 notes/rejected/ 推敲前查证指引')
+  const backlogHeadEnd = backlogAgents.indexOf('\n## ')
+  const backlogHeader = backlogHeadEnd >= 0 ? backlogAgents.slice(0, backlogHeadEnd) : backlogAgents
+  if (!backlogHeader.includes('notes/rejected/') || !backlogHeader.includes('decisions.md')) {
+    problems.push('_backlog/AGENTS.md 页首缺 decisions.md 与 notes/rejected/ 推敲前查证指引')
   }
 
   const supStart = notesAgents.indexOf('## 每新增一篇 Note')
@@ -376,15 +387,18 @@ function checkAdrLookupSurfaces({ rgignore, agents, docsReadme, decisions, backl
   const supSection = supStart >= 0
     ? (supNext >= 0 ? notesAgents.slice(supStart, supStart + 1 + supNext) : notesAgents.slice(supStart))
     : ''
-  if (!supSection.includes('rejected/') || !/(?:复活|重启)/.test(supSection)) {
+  // 剥去标题行后逐条检查 bullet 正文，防止标题自带「复活」+ 首段带 `rejected/` 掩盖删除否决核销条款。
+  const supBodyLines = supSection.split('\n').slice(1)
+  const hasRejBullet = supBodyLines.some((l) => /^\s*-\s+/.test(l) && l.includes('rejected/') && /(?:复活|重启)/.test(l))
+  if (!hasRejBullet) {
     problems.push('notes/AGENTS.md §每新增一篇 Note 取代检查缺 rejected/ 复活核销条款')
   }
 
   return problems
 }
 
-// 负例留证 2026-12-04：ADR SSOT Slice 2 + 独立对抗复核硬化（修复未切片断言被 D18 / 生命周期宪章误绿的空转缺陷）——
-// 下方变异矩阵逐一破坏 6 处表面（同时保留 D18 否决链接与 notes 生命周期宪章）均独立判红。
+// 负例留证 2026-12-04：ADR SSOT Slice 2 + 两轮独立对抗复核硬化（区段切片 + .rgignore 整树/反排除防呆 +
+// 剥离标题行防自满足）——下方变异矩阵逐一破坏 6 处表面（保留 D18 与生命周期宪章）均独立判红。
 test('全仓 ADR 找法与 .rgignore 守卫：归档排除 + 五处常驻入口均指明 ADR 与 notes/rejected/ 找法', () => {
   const rgignorePath = join(ROOT, '.rgignore')
   const problems = checkAdrLookupSurfaces({
@@ -401,19 +415,25 @@ test('全仓 ADR 找法与 .rgignore 守卫：归档排除 + 五处常驻入口�
 test('全仓 ADR 找法守卫变异矩阵：六处表面逐一破坏（保留 D18 与生命周期宪章）必红', () => {
   const base = {
     rgignore: '/notes/archived/\n',
-    agents: '搜索限定 `packages/`、`docs/` 与活跃 `notes/`，不扫 `vendor/`。\n查 `notes/rejected/`。\n',
+    agents: '## 布局\n搜索限定 `packages/`、`docs/` 与活跃 `notes/`，不扫 `vendor/`。\n## 硬红线\n查 `notes/rejected/`。\n',
     docsReadme: '## 30 秒按问题找入口\n| 查 ADR | [decisions.md](./decisions.md) · [notes/rejected/](../notes/rejected/AGENTS.md) |\n## 文档地图\n',
     decisions: '# 架构决策\n读法：先看合同页 → 本表 → `notes/rejected/`。\n## 已定\n| D18 | 禁区 | [ui-skin](../notes/rejected/feature/2026-09-24-ui-skin.md) |\n',
-    backlogAgents: '查合同页 → `docs/decisions.md` → `notes/rejected/`。\n',
-    notesAgents: '## 每新增一篇 Note：取代与复活核销检查\n- `notes/rejected/` 命中重启/复活条件须同变更核销。\n## 生命周期宪章\n- [rejected/AGENTS.md](rejected/AGENTS.md)\n',
+    backlogAgents: '> 查合同页 → `docs/decisions.md` → `notes/rejected/`。\n## 状态\n',
+    notesAgents: '## 每新增一篇 Note：取代与复活核销检查\n先看 `notes/rejected/`。\n- `notes/rejected/` 命中重启/复活条件须同变更核销。\n## 生命周期宪章\n- [rejected/AGENTS.md](rejected/AGENTS.md)\n',
   }
   assert.deepEqual(checkAdrLookupSurfaces(base), [])
 
   assert.match(checkAdrLookupSurfaces({ ...base, rgignore: null }).join('\n'), /\.rgignore/)
   assert.match(checkAdrLookupSurfaces({ ...base, rgignore: 'runtime/\n' }).join('\n'), /\.rgignore/)
+  assert.match(checkAdrLookupSurfaces({ ...base, rgignore: '/notes/\n/notes/archived/\n' }).join('\n'), /整树屏蔽/)
+  assert.match(checkAdrLookupSurfaces({ ...base, rgignore: '/notes/archived/\n!/notes/archived/\n' }).join('\n'), /反排除/)
   assert.match(
-    checkAdrLookupSurfaces({ ...base, agents: '搜索限定 `packages/`、`docs/`，不扫 `vendor/`、`notes/`。\n查 `notes/rejected/`。\n' }).join('\n'),
+    checkAdrLookupSurfaces({ ...base, agents: '## 布局\n搜索限定 `packages/`、`docs/`，不扫 `vendor/`、`notes/`。\n## 硬红线\n查 `notes/rejected/`。\n' }).join('\n'),
     /不扫之前/,
+  )
+  assert.match(
+    checkAdrLookupSurfaces({ ...base, agents: '## 布局\n`notes/rejected/` 搜索限定 `packages/`、`docs/` 与 `notes/`，不扫 `vendor/`。\n## 硬红线\n无。\n' }).join('\n'),
+    /§硬红线/,
   )
   assert.match(
     checkAdrLookupSurfaces({ ...base, docsReadme: '## 30 秒按问题找入口\n| 其他 | x |\n## 文档地图\nnotes/rejected/ decisions.md\n' }).join('\n'),
@@ -423,9 +443,12 @@ test('全仓 ADR 找法守卫变异矩阵：六处表面逐一破坏（保留 D1
     checkAdrLookupSurfaces({ ...base, decisions: '# 架构决策\n\n## 已定\n| D18 | 禁区 | [ui-skin](../notes/rejected/feature/2026-09-24-ui-skin.md) |\n' }).join('\n'),
     /页首读法/,
   )
-  assert.match(checkAdrLookupSurfaces({ ...base, backlogAgents: '仅查 docs/README.md\n' }).join('\n'), /_backlog\/AGENTS\.md/)
   assert.match(
-    checkAdrLookupSurfaces({ ...base, notesAgents: '## 每新增一篇 Note\n只查 implemented。\n## 生命周期宪章\n- [rejected/AGENTS.md](rejected/AGENTS.md)\n' }).join('\n'),
+    checkAdrLookupSurfaces({ ...base, backlogAgents: '> 仅查 docs/README.md\n## 状态\ndecisions.md notes/rejected/\n' }).join('\n'),
+    /_backlog\/AGENTS\.md 页首/,
+  )
+  assert.match(
+    checkAdrLookupSurfaces({ ...base, notesAgents: '## 每新增一篇 Note：取代与复活核销检查\n先看 `notes/rejected/`。\n- 只查 implemented。\n## 生命周期宪章\n- [rejected/AGENTS.md](rejected/AGENTS.md)\n' }).join('\n'),
     /取代检查缺 rejected\//,
   )
 })

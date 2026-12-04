@@ -22,7 +22,7 @@ vendor/dsh/                    pinned submodule（只读铁律；tag 与钉 comm
 **`研究报告 = harness(bundle)`**——全仓最高分层不变量：
 
 - **harness（框架）= 只读函数**：`packages/deep-research-pack/**`（preset + skills + bundle 行 + `content/` 只读手册与模板，由 `src/content` 注入）与 `docs/`、`notes/`。对任何一次研究是同一份，不持 per-run 状态，run 期间零写入；演进只走开发环，由 run 复盘证据驱动。
-- **run bundle = 一次调研的全部变量**：`<workspace>/drt_<slug>/`（dev 实例 = `research-workspace/drt_<slug>/`；drt = Deep Research Topic）——包含 `question.md`（定稿 / HITL1 快照 / `## Decisions` append-only）、`topics`、`leads`、`evidence`、`findings`、`review`、`drafts`、`final/`（版本化交付）与 `journal.md`。恢复本次研究所需即 bundle 变量；交付后 bundle 冻结为只读证据。
+- **run bundle = 一次调研的全部变量**：`<workspace>/drt_<slug>/`（dev 实例 = `research-workspace/drt_<slug>/`；drt = Deep Research Topic）——包含 `question.md`（定稿 / HITL1 快照 / `## Decisions` append-only）、`topics`、`leads`、`evidence`、`findings`、`review`、`drafts`、`final/`（版本化交付）与 `journal.md`。恢复本次研究所需即 bundle 变量；交付副本（`final/vN`）不可变，bundle 本身可显式 rerun/续跑（非冻结，见 [D28](./decisions.md#d28)）。
 - **rerun 三分语义**（源头 DEEP_RESEARCH_HARNESS post-final-recovery 对齐）：表述性微调在当前版原位更新（版本号不变）；证据扩张落同 bundle `final/` 下一版；结构性另起建新 bundle（sibling 预检 + 用户同意）。不搬 CLI 状态引擎与 per-bundle `BUNDLE_MAP`。
 - **消歧**：DSH 语境"bundle 行"（`cordis.patch.yml` 配置行）≠ run bundle（研究实例容器）——后者两词连用，禁缩写成裸 "bundle"。
 

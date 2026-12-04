@@ -19,7 +19,47 @@ export const IMPL_OWNER_TARGET = /^(?:AGENTS\.md|docs\/(?:decisions|testing|poli
 export const REJECTED_LIVE_DOC = /^docs\/(?:(?:architecture|testing|policy|decisions)\.md|(?:contracts|guides)\/.+\.md)$/;
 
 /**
- * 从 Markdown 正文（剥除围栏与反引号内联代码）抽取仓内相对链接目标。
+ * 按 CommonMark 等长反引号规则剥除单行内联代码跨度（防 ``[fake](...)`` 绕过及 ``a ` b`` 误吞真链）。
+ * @param {string} line
+ * @returns {string}
+ */
+function stripInlineCodeSpans(line) {
+  let out = '';
+  let i = 0;
+  while (i < line.length) {
+    if (line[i] !== '`') {
+      out += line[i];
+      i += 1;
+      continue;
+    }
+    let ticks = 0;
+    while (i + ticks < line.length && line[i + ticks] === '`') ticks += 1;
+    const openEnd = i + ticks;
+    let close = -1;
+    let j = openEnd;
+    while (j < line.length) {
+      if (line[j] === '`') {
+        let run = 0;
+        while (j + run < line.length && line[j + run] === '`') run += 1;
+        if (run === ticks) { close = j; break; }
+        j += run;
+      } else {
+        j += 1;
+      }
+    }
+    if (close !== -1) {
+      i = close + ticks;
+    } else {
+      out += line.slice(i, openEnd);
+      i = openEnd;
+    }
+  }
+  return out;
+}
+
+/**
+ * 从 Markdown 正文（剥除围栏、HTML 注释与等长反引号内联代码）抽取仓内相对链接目标。
+ * 支持 CommonMark 尖括号 `<url>`、可选 `"title"` / `'title'` 及 `?query#fragment`。
  * @param {string} fromRel 源文件相对仓根的 POSIX 路径
  * @param {string} text 源文件全文
  * @param {(repoRel: string) => boolean} exists 路径存在谓词
@@ -29,10 +69,11 @@ export function extractExistingLinks(fromRel, text, exists) {
   const fromDir = posix.dirname(fromRel);
   /** @type {string[]} */
   const out = [];
+  const LINK_DEST = /\]\(\s*(?:<([^>\n]+)>|([^)\s]+))(?:\s+(?:"[^"]*"|'[^']*'))?\s*\)/g;
   for (const line of maskFencedCode(text)) {
-    const bare = line.replace(/`[^`\n]*`/g, '');
-    for (const match of bare.matchAll(/\]\(([^)\s]+)\)/g)) {
-      const raw = (match[1] ?? '').split('#')[0];
+    const bare = stripInlineCodeSpans(line);
+    for (const match of bare.matchAll(LINK_DEST)) {
+      const raw = (match[1] ?? match[2] ?? '').trim().replace(/[?#].*$/, '');
       if (!raw || /^[a-z]+:/i.test(raw)) continue;
       const resolved = posix.normalize(fromDir === '.' ? raw : posix.join(fromDir, raw));
       if (resolved.startsWith('..')) continue;
@@ -78,9 +119,10 @@ export function noteOwnerProblems({ implemented, rejected, liveDocs, exists }) {
   const rejectedAnchored = new Set();
   for (const doc of liveDocs) {
     const targets = extractExistingLinks(doc.rel, doc.text, exists);
+    const isImplOwner = IMPL_OWNER_TARGET.test(doc.rel);
     const isRejectedAnchor = REJECTED_LIVE_DOC.test(doc.rel);
     for (const target of targets) {
-      if (implSet.has(target)) implOwned.add(target);
+      if (isImplOwner && implSet.has(target)) implOwned.add(target);
       if (isRejectedAnchor && rejectedSet.has(target)) rejectedAnchored.add(target);
     }
   }

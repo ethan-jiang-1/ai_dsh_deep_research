@@ -355,6 +355,17 @@ test('D52：目标 Note 不在场时不误报；前置反引号/#fragment/多目
     f.check().some((p) => p.includes('Note 与卡关闭同变更')),
     '带前置反引号与 #fragment 的 Note 已存在时必须被 D52 判红',
   );
+
+  // 三审防回归：相对 ../ 行内代码、带 title / <url> 链接、粗体去向头均不得绕过 D52
+  for (const [label, line] of [
+    ['相对 ../ 行内代码', '> 去向：implemented — `../../notes/implemented/2026-10-08-ready.md`'],
+    ['带 title 链接', '> 去向：implemented — [Note](../../notes/implemented/2026-10-08-ready.md "早写")'],
+    ['尖括号 <url>', '> 去向：implemented — [Note](<../../notes/implemented/2026-10-08-ready.md>)'],
+    ['粗体去向头', '> **去向**：implemented — [Note](../../notes/implemented/2026-10-08-ready.md)'],
+  ]) {
+    issue(f, READY_ISSUE_TEXT.replace(/> 去向：[^\n]*/, line), READY_ISSUE);
+    assert.ok(f.check().some((p) => p.includes('Note 与卡关闭同变更')), `${label} 不得绕过 D52`);
+  }
 });
 
 test('D55 补强：活跃 修复落地 卡禁借旧 opened 日期走散文绕过，且活跃/已归档结构化 guard.path 必须在盘存活', (t) => {

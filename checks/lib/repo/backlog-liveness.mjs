@@ -96,34 +96,99 @@ function reproProblems(text) {
   const hasCommand = fencedBlocksOf(body).some((block) => block.split('\n').some((line) => REPRO_COMMAND_HEAD.test(line)));
   return hasCommand ? [] : ['修复就绪 requires a replayable command inside a fenced block in ## 复现 (or 复现状态：未复现 + 读法协议)'];
 }
-const dispositionOf = (text) => /^>\s*去向[：:]\s*(none|rejected|proposed|implemented|deferred)\b/m
-  .exec(headOf(text))?.[1];
-/** 去向行的全部目标（链接剥离 #fragment；路径形态行内代码，跳过链接文本内嵌反引号）。 */
+/** 提取去向行的闭集处置值（容忍加粗 `> **去向**：`）。 */
+export const dispositionOf = (text) => {
+  const line = /^>\s*\*{0,2}去向\*{0,2}[：:][^\n]*/m.exec(headOf(text))?.[0];
+  if (line === undefined) return undefined;
+  return /^>\s*去向[：:]\s*(none|rejected|proposed|implemented|deferred)\b/.exec(line.replaceAll('**', ''))?.[1];
+};
+
+/**
+ * 单遍扫描去向行正文，按 CommonMark 反引号等长语义与链接语法抽取全部目标：
+ * - 反引号跨度优先消费（含 `[old](...)` 或 `[` 不干扰链接解析），仅收路径形态（含 `/` 且无空白）；
+ * - Markdown 链接支持嵌套 `[]`、链接文本内反引号、`<url>` 与 `"title"` / `'title'`，剥离 `[?#].*$`。
+ * @param {string} text
+ * @returns {Array<{ kind: 'link' | 'code', value: string }>}
+ */
 export const dispositionTargetsOf = (text) => {
-  const line = /^>\s*去向[：:][^\n]*/m.exec(headOf(text))?.[0];
-  if (line === undefined) return [];
-  const rest = line.replace(/^>\s*去向[：:]\s*/, '');
-  /** @type {Array<{ index: number, kind: 'link' | 'code', value: string }>} */
-  const found = [];
-  /** @type {Array<[number, number]>} */
-  const linkSpans = [];
-  for (const m of rest.matchAll(/\[[^\]]*\]\(([^)]+)\)/g)) {
-    const start = m.index ?? 0;
-    linkSpans.push([start, start + m[0].length]);
-    const value = (m[1] ?? '').trim().split('#')[0];
-    if (value) found.push({ index: start, kind: 'link', value });
-  }
-  for (const m of rest.matchAll(/`([^`]+)`/g)) {
-    const start = m.index ?? 0;
-    if (linkSpans.some(([s, e]) => start >= s && start < e)) continue;
-    const value = (m[1] ?? '').trim().split('#')[0];
-    // 只收路径形态（含 `/` 且无空白）的行内代码，避免前置说明词（如 `rejected`、`foo`）遮蔽目标。
-    if (value && value.includes('/') && !/\s/.test(value)) {
-      found.push({ index: start, kind: 'code', value });
+  const rawLine = /^>\s*\*{0,2}去向\*{0,2}[：:][^\n]*/m.exec(headOf(text))?.[0];
+  if (rawLine === undefined) return [];
+  const rest = rawLine.replaceAll('**', '').replace(/^>\s*去向[：:]\s*/, '');
+  /** @type {Array<{ kind: 'link' | 'code', value: string }>} */
+  const out = [];
+  let i = 0;
+  while (i < rest.length) {
+    if (rest[i] === '`') {
+      let ticks = 0;
+      while (i + ticks < rest.length && rest[i + ticks] === '`') ticks += 1;
+      const openEnd = i + ticks;
+      let close = -1;
+      let j = openEnd;
+      while (j < rest.length) {
+        if (rest[j] === '`') {
+          let run = 0;
+          while (j + run < rest.length && rest[j + run] === '`') run += 1;
+          if (run === ticks) { close = j; break; }
+          j += run;
+        } else {
+          j += 1;
+        }
+      }
+      if (close !== -1) {
+        const inner = rest.slice(openEnd, close).trim().replace(/[?#].*$/, '');
+        if (inner && inner.includes('/') && !/\s/.test(inner)) {
+          out.push({ kind: 'code', value: inner });
+        }
+        i = close + ticks;
+      } else {
+        i = openEnd;
+      }
+      continue;
     }
+    if (rest[i] === '[') {
+      let depth = 1;
+      let j = i + 1;
+      while (j < rest.length && depth > 0) {
+        if (rest[j] === '`') {
+          let ticks = 0;
+          while (j + ticks < rest.length && rest[j + ticks] === '`') ticks += 1;
+          const afterTicks = j + ticks;
+          let k = afterTicks;
+          let foundClose = -1;
+          while (k < rest.length) {
+            if (rest[k] === '`') {
+              let run = 0;
+              while (k + run < rest.length && rest[k + run] === '`') run += 1;
+              if (run === ticks) { foundClose = k + run; break; }
+              k += run;
+            } else {
+              k += 1;
+            }
+          }
+          j = foundClose !== -1 ? foundClose : afterTicks;
+        } else if (rest[j] === '[') {
+          depth += 1;
+          j += 1;
+        } else if (rest[j] === ']') {
+          depth -= 1;
+          j += 1;
+        } else {
+          j += 1;
+        }
+      }
+      if (depth === 0 && rest[j] === '(') {
+        const destMatch = /^\(\s*(?:<([^>\n]+)>|([^)\s]+))(?:\s+(?:"[^"]*"|'[^']*'))?\s*\)/.exec(rest.slice(j));
+        if (destMatch !== null) {
+          const rawUrl = (destMatch[1] ?? destMatch[2] ?? '').trim().replace(/[?#].*$/, '');
+          if (rawUrl) out.push({ kind: 'link', value: rawUrl });
+          i = j + destMatch[0].length;
+          continue;
+        }
+      }
+    }
+    i += 1;
   }
-  found.sort((a, b) => a.index - b.index);
-  return found.map(({ kind, value }) => ({ kind, value }));
+  return out;
 };
 /** 去向行的主目标（兼容既有单目标调用方）。 */
 export const dispositionTargetOf = (text) => dispositionTargetsOf(text)[0] ?? null;
@@ -307,7 +372,7 @@ export function backlogLivenessProblems(backlogRoot, trackedFiles) {
               const seen = new Set();
               for (const target of dispositionTargetsOf(text)) {
                 if (target.value.startsWith('http')) continue;
-                const relTarget = target.kind === 'link'
+                const relTarget = target.kind === 'link' || target.value.startsWith('../')
                   ? posix.normalize(posix.join(posix.dirname(`_backlog/${rel}`), target.value))
                   : posix.normalize(target.value);
                 if (!relTarget.startsWith('notes/') || seen.has(relTarget)) continue;

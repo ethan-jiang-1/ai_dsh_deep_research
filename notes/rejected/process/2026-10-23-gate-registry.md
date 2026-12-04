@@ -1,40 +1,33 @@
-# Agent Note: 门禁 registry（停在定向扫描，未做全量重构）
+# Agent Note: 门禁 registry（不做全量 descriptor 重排）
 
-Status: rejected — 定向扫描已把 verify 暖跑降到 1.42s、gates.e2e 2m28s 且只在改门禁时跑，全量 registry 重排的收益是加门禁少改两处与案例跑得快，代价是可能把 43 条门禁这层最强安全网改红；注册漂移已有 gate-ledger-sync 与 verify-gates 机械对账，半吊子 --gate 无足够杠杆
+Status: rejected — 按域文件拆解 + `--only`/`--gate` + 生成式台账已吃掉维护与速度痛点，全量 `{ name, why, check() }` descriptor registry 大爆炸重排风险与收益不对称
 
 ## Problem
 
-门禁的注册面是散开的：43 条门禁、1712 行，`gates` 数组、evaluation 表、`CASES` 与 `verify-gates` 静态对账四处各记一份，加一条门禁要改多处，`gates.e2e` 的 77 个注入案例还是每个案例 spawn 整账。把 43 条门禁抽成 descriptor + runner 能把这四处收成一处并让 `--gate` 只跑目标门禁，但它是一次大爆炸式重排：收益是「加门禁少改两处 + 案例跑得快」，代价是可能把门禁本身改红，而当前 43 条门禁正是最强的安全网。2026-10-23 定向扫描落地后，`verify` 暖跑中位已从 3.5s 降到 1.42s，`gates.e2e` 2m28s 且只在改门禁时跑，全树 walk 成本已由 `walkMany` + 惰性 `allFiles` 消掉；不先钉清这条边界，就会为已经付掉的成本再做一次全量重构。
+2026-10-23 时门禁集中在单文件（43 条、1712 行），注册面散落四处，`gates.e2e` 跑 77 个案例耗时 2m28s。后续已通过**渐进式按域拆文件**（`checks/verify/gates/a-docs.mjs`..`f-repo.mjs`、`--only=<gate[,gate]>` 域跳过）、`gates.e2e --gate/--case` + 4-worker 夹具池，以及自动生成台账 [gates-ledger.generated.md](../../../docs/reference/gates-ledger.generated.md)（`gate-ledger-sync` + `verify-gates` 双向对账）解决绝大部分痛点。本篇保留对「把全部 L0 门禁（现已达 63 条）改写成统一 `{ name, why, check() → findings[] }` descriptor registry + 单案例独立 spawn 引擎」这一全量重排方案的否决边界。
 
 ## Proposal
 
-把 43 条门禁抽成 `{ name, why, check() → findings[] }` 的 descriptor + runner，支持
-`--gate <name>` / `--json`；`gates-cases` 的 77 个注入案例只跑目标门禁 + 对照，而不是每个案例
-spawn 整账；`gates` 数组、evaluation 表、`CASES`、`verify-gates` 静态对账从四处收成一处。
-先抽 5 条验证，再决定是否全量。
+把全部 L0 门禁重写为 `{ name, why, check() → findings[] }` 的声明式 descriptor + 统一 runner，由单份 registry 自动驱动执行、`--json` 输出与 per-case 注入隔离。
 
 <!-- agent-note-format: alternatives-not-recorded (pre-format Agent Note) -->
 
-## 否决理由
+## 否决理由与现况（2026-12-04 校准）
 
-- **测量不支持**：2026-10-23 定向扫描落地后，`verify` 暖跑中位 **1.42s**（改前 3.5s）；
-  `gates.e2e` **2m28s**（77 案例 + 4 对照），只在改门禁时跑，不在 pre-commit 热路径。
-  真正的全树 walk 成本已在 P2 用 `walkMany` + 惰性 `allFiles` 消掉。
-- **风险不对称**：43 条门禁 / 1712 行是当前最强的安全网；registry 是一次大爆炸式重排，
-  收益是“加门禁少改两处 + 案例跑得快”，代价是可能把门禁本身改红。
-- **半吊子 `--gate` 不划算**：不先做 registry 的话，要让 43 个匿名块逐个加条件，仍是 43 处编辑；
-  做了 registry 又等于全量重构。中间态没有足够杠杆。
-- **注册漂移已有机械对账**：`gate-ledger-sync`（数组 ↔ evaluation 表）与 `verify-gates`
-  （案例 ↔ 数组）已经拦住主要漂移；尚未出现这两道没拦住的真实事故。
+- **渐进方案已吸收主要收益**：
+  - 2026-10-23 定向扫描先将 `verify` 暖跑中位压至 1.42s；随后按 A–F 域文件拆出 `checks/verify/gates/*.mjs` 并支持 `--only=<gate[,gate]>` 域跳过；
+  - `gates.e2e.mjs` 已支持 `--gate=<name>` / `--case=<id>` 与 4-worker 夹具池，日常改单条门禁秒级闭环，全量只在发布/nightly 跑；
+  - `docs/reference/gates-ledger.generated.md` 由脚本直接从源码生成，`gate-ledger-sync` 与 `verify-gates` 机械封死注册漂移。
+- **风险不对称仍然成立**：L0 门禁（现 63 条）是仓库最强的安全网；为了「少改 1–2 处注册点或出统一 JSON 协议」把 63 条门禁重写进新 descriptor 框架，引入框架抽象税与漏报风险，收益不对称。
 
 ## 复活条件
 
-- 门禁数增长到 > 60，或 `gates.e2e` 超过 5 分钟、被纳入每次提交；
-- 出现一次真实的注册面漏改事故（evaluation 表 / `CASES` / 数组不同步）且现有对账门禁没拦住；
-- 需要单门禁 CI、JSON 报告或第三方消费门禁结果。
+- 新增一条常规门禁需要改动 > 3 处且无法通过现有 `gate-ledger-sync` / `verify-gates` 自动对账，或出现一次真实注册面漏改事故逃过两道对账门禁；
+- 暖跑全量 `pnpm verify` 超过 5 秒，或单门禁 `gates.e2e --gate=<name>` 无法满足本地开发节奏、全量 `gates.e2e` 超过 5 分钟；
+- 出现明确外部消费需求（如统一单门禁 CI 矩阵或机器消费的门禁 JSON 报告协议）。
 
 ## Related
 
 >
-> 首提 2026-10-23 ｜ 测量对象 [verify.mjs](../../../checks/verify/verify.mjs) ·
-> [gates.e2e.mjs](../../../checks/smoke/gates.e2e.mjs) ｜ 台账 [evaluation §L0](../../../docs/testing.md)
+> 首提 2026-10-23 ｜ 2026-12-04 按现行分域架构收窄校准 ｜ 现行入口 [verify.mjs](../../../checks/verify/verify.mjs) ·
+> [context.mjs](../../../checks/verify/context.mjs) · [gates.e2e.mjs](../../../checks/smoke/gates.e2e.mjs) ｜ 台账 [gates-ledger.generated.md](../../../docs/reference/gates-ledger.generated.md) · [testing §L0](../../../docs/testing.md)

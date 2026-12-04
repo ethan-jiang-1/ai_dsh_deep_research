@@ -701,6 +701,7 @@ export const CASES = [
   } },
   // note-owner（2026-12-04 扩至 rejected/）：仅自身出链 docs/ 或零入链的活跃否决件必须红。
   { id: 'note-owner-rejected-orphan', gate: 'note-owner', mutate: (dir) => {
+    mkdirSync(join(dir, 'notes', 'rejected', 'process'), { recursive: true });
     writeFileSync(join(dir, 'notes', 'rejected', 'process', '2099-01-01-unanchored-rejected-probe.md'),
       '# Agent Note: unanchored rejected probe\n\nStatus: rejected — 探针\n\n## Problem\nprobe\n\n## Proposal\n见 [architecture](../../../docs/architecture.md)\n\n## Alternatives considered\nprobe\n');
   } },

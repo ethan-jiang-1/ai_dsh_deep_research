@@ -136,7 +136,8 @@ export function runC() {
   const live = trackedFiles({
     gate,
     glob: '*.md',
-    exclude: (f) => !(f === 'AGENTS.md' || f.startsWith('docs/') || f.startsWith('tests/') || f.startsWith('checks/')),
+    exclude: (f) => f.startsWith('tests/fixtures/')
+      || !(f === 'AGENTS.md' || f.startsWith('docs/') || f.startsWith('tests/') || f.startsWith('checks/')),
     emptyMsg: '防空语料：未扫到任何现行面 .md',
   });
   if (live) {
@@ -313,7 +314,7 @@ export function runC() {
   if (files) {
     let checked = 0;
     for (const { rel, text } of files) {
-      for (const m of text.matchAll(/notes\/proposed\/[A-Za-z0-9._-]+\.md/g)) {
+      for (const m of text.matchAll(/notes\/proposed\/(?:[a-z-]+\/)?[A-Za-z0-9._-]+\.md/g)) {
         checked++;
         if (!existsSync(join(ROOT, m[0]))) {
           const line = text.slice(0, m.index).split('\n').length;

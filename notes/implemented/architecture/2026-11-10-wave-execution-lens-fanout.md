@@ -1,4 +1,4 @@
-# Agent Note: Wave 执行：analyst 承载的 lens-fanout（D45）
+# Agent Note: Wave 执行：`research-wave` 承载的 lens-fanout（D45 / D47）
 
 Status: implemented
 
@@ -7,7 +7,7 @@ Status: implemented
 同质 deep-dive 取证是研究 run 里最重复的一层：topic × lens 的取证 cell 若靠人工逐个派发，角色方法、证据字段与对账都要靠 brief 重带，规模一上来就不可控。
 两个备选都不划算——新增独立 `wave-runner` preset 要付 D2 角色数、roster/UI、l4-lite PROMPTS 与 snapshot 角色集的连锁成本，child 还得不到 analyst 的 evidence-extraction 方法；挂到 Lead 上则 child 是 Lead 克隆，带 ask/present/goal 并丢掉 analyst 方法，HITL 语义最脏。
 约束是把这一层脚本化时必须留住隔离与对账：child 写八字段证据、executor 对账写 `waves/<wave>.json`、HITL 仍是两点、`team + 1 executor + N child ≤ 8` 的容量不能破。
-本决定因此只脚本化 `lens-fanout`，把它做成 analyst 挂 `workflow-ptc` + `tool-workflow` 的固定配方，scan、claim 级验证、综合、审查与交付都不脚本化。
+本决定因此只脚本化 `lens-fanout`，将其做成固定 workflow 配方（初版挂于 analyst，后续由 D47 收口到独立非研究 worker `research-wave`），scan、claim 级验证、综合、审查与交付都不脚本化。
 
 ## Decision
 
@@ -25,8 +25,7 @@ Status: implemented
   [2026-11-10-workflow-wave-executor](../../../_backlog/_archived/settled_issues/2026-11-10-workflow-wave-executor.md) + [HITL2 Note](../bug-fix/2026-11-10-goal-hitl-alignment.md)）。
 - **容量**：`team + 1 executor + N child ≤ 8`；N=4 → team ≤3。不要按组队矩阵先招 4 人再跑 4 child。
 - **测试资产**：配方 VM 契约、模型可见文本契约、preset 挂载/容量句、真模型 wave 探针。
-- **探针**：`probes/behavior/wave-execution-probe.mjs`（单 analyst + 单 child；六判据；红对照
-  `--role scout`）——改配方/挂载/skill 时跑它，不跑全量 run。
+- **探针**：`probes/behavior/wave-execution-probe.mjs`（现行默认 `research-wave` + 单 child；六判据；红对照 `--role analyst` / `--role scout`）——改配方/挂载/skill 时跑它，不跑全量 run。
 
 ## Alternatives considered
 
@@ -104,7 +103,7 @@ Status: implemented
 
 ## Consequences
 
-- pack：`content/waves/lens-fanout.js`、analyst workflow group、`wave-execution` skill、
+- pack：`content/waves/lens-fanout.js`、`workers/research-wave.patch.yml` workflow 挂点（D47 迁出 analyst）、`wave-execution` skill、
   Lead `research-planning`/`team-assembly`/`research-brief`、plan 模板 `## Wave 执行`、
   `package.json` peerDeps、`docs/contracts/roles.md`、D45、`docs/contracts/presets.md`、pack README 已知限制。
 - 测试：`tests/pack/wave-recipes.spec.mjs`、`wave-contract.spec.mjs`、`presets.spec.mjs`；

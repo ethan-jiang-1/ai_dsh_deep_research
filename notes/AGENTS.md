@@ -21,7 +21,7 @@ Agent Note 本质是 agent 写的决策记录/RFC：保住**决定理由、输�
 
 进入哪一层就加载哪一层的条款，不必靠"记得去读"：
 
-- [proposed/AGENTS.md](proposed/AGENTS.md) — 待评审提案的收件门与状态词表；
+- [proposed/AGENTS.md](proposed/AGENTS.md) — 待评审提案的收件门与状态约束；
 - [implemented/AGENTS.md](implemented/AGENTS.md) — 已交付决定的事实保真义务；
 - [rejected/AGENTS.md](rejected/AGENTS.md) — 否决件的保留判据与重启条件；
 - [archived/AGENTS.md](archived/AGENTS.md) — **冻结层**：永不编辑、不作当前权威。

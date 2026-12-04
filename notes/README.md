@@ -161,8 +161,8 @@ Status: <status>
 
 **`rejected/`**
 
-被冻结的提案：保留它当时的提案期章节（含 `## Acceptance criteria` 或 `## Plan`），裁决写在 `Status:` 行上。
-只有头部块、`## Problem` 开篇、`## Proposal` 一节与下面的"输掉的方案"强制条款适用。
+被否决的方案（可由 `proposed/` 迁入或由 `_backlog/` 推敲直接吐出）：裁决写在 `Status: rejected — <一行理由>`；
+头部块、`## Problem` 开篇、`## Proposal`（原方案）、`## Alternatives considered` 强制条款适用，并须写清可观察的 `## 重启条件`（复活条件，见 [rejected/AGENTS.md](rejected/AGENTS.md)）。
 
 ### 输掉的方案——强制
 
@@ -181,7 +181,7 @@ Status: <status>
 搬家 = 同一变更里改 `Status:` 行并重新满足目标目录的骨架，否则门禁判红。具体地：
 `proposed/` → `implemented/` 要把 `## Proposal` 改写成现在时的 `## Decision`，把 `## Acceptance criteria` 与
 `## Risks` 折进 `## Consequences`（或一个现在时的 `## Verification`/`## Testing` 节，说明什么在钉住行为），
-并把计划换成已交付的事实；`proposed/` → `rejected/` 改 `Status: rejected — <理由>` 并同变更在所属活 `docs/` 挂入链（`note-owner` 把守）。
+并把计划换成已交付的事实；`proposed/` → `rejected/` 改 `Status: rejected — <理由>`、补齐可观察的 `## 重启条件`，并同变更在所属活 `docs/` 挂入链（`note-owner` 把守）。
 
 ## 与上游的差异
 

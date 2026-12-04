@@ -20,9 +20,15 @@ test('change-scope-route: 路由器声明的所有 verify 门禁均真实登记�
   assert.ok(gateSet.size >= 50, 'gates-ledger.generated.md 解析到的门禁数过少');
   const scenarios = [
     ['docs/policy.md'],
+    ['notes/rejected/architecture/2026-09-30-workflow-adoption.md'],
+    ['.agents/skills/archiving-a-note/SKILL.md'],
     ['packages/deep-research-pack/src/client/index.ts'],
     ['packages/deep-research-pack/presets/lead.patch.yml'],
     ['checks/verify/gates/f-repo.mjs'],
+    ['checks/verify/gates/c-notes.mjs'],
+    ['checks/lib/repo/note-owner.mjs'],
+    ['checks/lib/repo/backlog-liveness.mjs'],
+    ['checks/lib/repo/staged-change-pairing.mjs'],
     ['package.json'],
   ];
   for (const staged of scenarios) {
@@ -122,21 +128,47 @@ test('change-scope-route: 改 packages/deep-research-pack/src/** 在 pre-commit 
   }
 });
 
-test('change-scope-route: 单改 .rgignore 路由 docs-consistency；单改 docs/decisions.md 路由 decisions-now', () => {
+test('change-scope-route: 单改 .rgignore 路由 docs-consistency；单改 docs/decisions.md 或 docs/testing.md 路由 decisions-now', () => {
   const rgPlan = routePreCommitScope(['.rgignore']);
   assert.ok(
     rgPlan.testPatterns.includes('tests/checks/repo/docs-consistency.test.mjs'),
     '.rgignore 改动必须路由 docs-consistency（防删 /notes/archived/ 逃过 pre-commit）',
   );
-  const decPlan = routePreCommitScope(['docs/decisions.md']);
-  assert.ok(
-    decPlan.testPatterns.includes('tests/checks/repo/decisions-now.test.mjs'),
-    'docs/decisions.md 改动必须路由 decisions-now（守多域分表与单行密度）',
-  );
+  for (const decFile of ['docs/decisions.md', 'docs/testing.md']) {
+    const decPlan = routePreCommitScope([decFile]);
+    assert.ok(
+      decPlan.testPatterns.includes('tests/checks/repo/decisions-now.test.mjs'),
+      `${decFile} 改动必须路由 decisions-now`,
+    );
+  }
   const otherDocPlan = routePreCommitScope(['docs/policy.md']);
   assert.equal(
     otherDocPlan.testPatterns.includes('tests/checks/repo/decisions-now.test.mjs'),
     false,
     '普通文档改动不应无故拉起 decisions-now',
   );
+});
+
+test('change-scope-route: SKILL.md 路由 skill-golden；c-notes / note-owner / backlog-liveness / staged-change-pairing 路由各自门禁与单测', () => {
+  for (const skillFile of [
+    '.agents/skills/archiving-a-note/SKILL.md',
+    'packages/deep-research-pack/presets/lead/skills/research-brief/SKILL.md',
+  ]) {
+    const p = routePreCommitScope([skillFile]);
+    assert.ok(p.testPatterns.includes('tests/checks/shared/skill-golden.test.mjs'), `${skillFile} 必须路由 skill-golden`);
+  }
+
+  for (const noteCode of ['checks/lib/repo/note-owner.mjs', 'checks/verify/gates/c-notes.mjs']) {
+    const p = routePreCommitScope([noteCode]);
+    assert.ok(p.verifyGates.includes('note-owner'), `${noteCode} 必须路由 note-owner 门禁`);
+    assert.ok(p.testPatterns.includes('tests/checks/repo/note-owner.test.mjs'), `${noteCode} 必须路由 note-owner.test.mjs`);
+    assert.ok(p.testPatterns.includes('tests/checks/shared/note-scan.test.mjs'), `${noteCode} 必须路由 shared/note-scan.test.mjs`);
+  }
+
+  for (const backlogCode of ['checks/lib/repo/backlog-liveness.mjs', 'checks/lib/repo/staged-change-pairing.mjs']) {
+    const p = routePreCommitScope([backlogCode]);
+    assert.ok(p.verifyGates.includes('backlog-liveness'), `${backlogCode} 必须路由 backlog-liveness 门禁`);
+    assert.ok(p.testPatterns.includes('tests/checks/repo/backlog-liveness.test.mjs'), `${backlogCode} 必须路由 backlog-liveness.test.mjs`);
+    assert.ok(p.testPatterns.includes('tests/checks/repo/staged-change-pairing.test.mjs'), `${backlogCode} 必须路由 staged-change-pairing.test.mjs`);
+  }
 });

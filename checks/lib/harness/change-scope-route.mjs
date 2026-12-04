@@ -110,7 +110,10 @@ export function routePreCommitScope(stagedFiles, opts = {}) {
   let hasDoc = false;
   let hasDecisions = false;
   let hasNoteOrSkill = false;
+  let hasSkillGolden = false;
   let hasBacklog = false;
+  let hasNoteCode = false;
+  let hasBacklogCode = false;
   let hasPack = false;
   let hasPackClient = false;
   let hasPackContent = false;
@@ -125,9 +128,20 @@ export function routePreCommitScope(stagedFiles, opts = {}) {
   for (const f of files) {
     if (f.endsWith('.md') || f === '.rgignore') hasDoc = true;
     if (f.startsWith('docs/')) hasDoc = true;
-    if (f === 'docs/decisions.md') hasDecisions = true;
+    if (f === 'docs/decisions.md' || f === 'docs/testing.md') hasDecisions = true;
     if (f.startsWith('notes/') || f.startsWith('.agents/skills/')) { hasDoc = true; hasNoteOrSkill = true; }
+    if (f.startsWith('.agents/skills/') || /^packages\/deep-research-pack\/presets\/.*\/SKILL\.md$/.test(f)) {
+      hasSkillGolden = true;
+    }
     if (f.startsWith('_backlog/')) { hasDoc = true; hasBacklog = true; }
+    if (f === 'checks/verify/gates/c-notes.mjs' || /^checks\/lib\/repo\/note-.*\.mjs$/.test(f)) {
+      hasNoteOrSkill = true;
+      hasNoteCode = true;
+    }
+    if (f === 'checks/lib/repo/backlog-liveness.mjs' || f === 'checks/lib/repo/staged-change-pairing.mjs') {
+      hasBacklog = true;
+      hasBacklogCode = true;
+    }
     if (
       f === 'tools/hooks/pre-commit'
       || f === 'tools/hooks/write-boundary-check.mjs'
@@ -179,11 +193,22 @@ export function routePreCommitScope(stagedFiles, opts = {}) {
   }
   if (hasNoteOrSkill) {
     for (const g of NOTE_GATES) gates.add(g);
-    tests.add('tests/checks/repo/note-scan.test.mjs');
+    tests.add('tests/checks/shared/note-scan.test.mjs');
+    if (hasNoteCode) {
+      tests.add('tests/checks/repo/note-owner.test.mjs');
+      tests.add('tests/checks/repo/note-tree.test.mjs');
+      tests.add('tests/checks/repo/note-paths.test.mjs');
+    }
+  }
+  if (hasSkillGolden) {
+    tests.add('tests/checks/shared/skill-golden.test.mjs');
   }
   if (hasBacklog) {
     gates.add('backlog-liveness');
     tests.add('tests/checks/repo/backlog-liveness.test.mjs');
+    if (hasBacklogCode) {
+      tests.add('tests/checks/repo/staged-change-pairing.test.mjs');
+    }
   }
   if (hasPack) {
     for (const g of PACK_GATES) gates.add(g);
