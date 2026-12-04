@@ -169,4 +169,4 @@ node tools/channel/run-driver.mjs up --bootstrap # 准备 + 起通道 + 浏览�
 - 不承诺 Desktop / Windows 的完整路径；正式 npm 发布前 tarball 是主分发形态。
 - 共享 `$DSH_HOME` 时 Web UI 会显示该 home 下其他 Workspace/Session；需要干净环境用 `DSH_HOME=<dir>`。
 
-> 决定理由、技术决定与历史 = [D40](../decisions.md#d40)（技术决定）与 [D41](../decisions.md#d41)（术语/交付模型收口）。
+> 决定理由、技术决定与历史 = [D40](../decisions.md#d40)（技术决定）、[D41](../decisions.md#d41)（术语/交付模型收口）与 [run-form-contract](../../notes/implemented/architecture/2026-10-25-run-form-contract.md)（运行形态与冷启动合同依据）。

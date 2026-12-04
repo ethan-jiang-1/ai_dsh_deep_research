@@ -40,8 +40,7 @@ substitute. The [method index](README.md) gives the source repository, audited r
 
 ## 1. Establish scope and a card
 
-Read the [charter](../README.md), [issues contract](../issues/README.md) and relevant existing decisions
-and owner docs. Search by domain concept for an existing card, implementation or rejection.
+Read the [charter](../README.md), [issues contract](../issues/README.md), and the owning contract page first (3-step ADR lookup: owning `docs/contracts/*.md` / `docs/architecture.md` / `docs/testing.md` / `docs/policy.md` → [docs/decisions.md](../../docs/decisions.md) & [notes/rejected/](../../notes/rejected/AGENTS.md) → active [notes/](../../notes/AGENTS.md)). Search by domain concept for an existing card, implementation or rejection.
 Record the trigger, user-visible outcome and completion condition in the existing or new
 `YYYY-MM-DD-slug.md` card; update its ledger entry. Separate facts, assumptions and unanswered questions.
 
@@ -58,7 +57,7 @@ and decisions. Follow their frontier/round protocol; pending lookups block only 
 Capture answers, attribution, alternatives and costs in the card as they settle, not at the end.
 Record only alternatives actually considered; a fixed constraint need not generate fake candidates.
 
-Override glossary/ADR defaults before running: tentative terms and choices stay on the issue. Use [docs/README.md](../../docs/README.md) for canonical project terminology and decisions, [docs/architecture.md](../../docs/architecture.md) for system structure, and the relevant owner README or source for module terms. Update current owners only for authorized, effective facts; delivered persistent rationale follows [notes](../../notes/README.md). Do not create parallel glossary or ADR directories.
+Override glossary/ADR defaults before running: tentative terms and choices stay on the issue. For canonical decisions and rejected paths, follow the repo's 3-step ADR lookup: read the owning [contracts](../../docs/README.md#2-系统与领域契约contracts) (and [docs/architecture.md](../../docs/architecture.md) / [docs/testing.md](../../docs/testing.md) / [docs/policy.md](../../docs/policy.md)) first, then [docs/decisions.md](../../docs/decisions.md) and [notes/rejected/](../../notes/rejected/AGENTS.md), then active [notes/](../../notes/AGENTS.md) (`.rgignore` excludes `notes/archived/`). Use [glossary](../../docs/reference/glossary.md) and the relevant owner README or source for canonical project and module terms. Update current owners only for authorized, effective facts; delivered persistent rationale follows [notes](../../notes/README.md). Do not create parallel glossary or ADR directories.
 
 **Done or waiting:** confirmed requirements and new unknowns are on the card. An empty ready frontier
 with pending facts/answers is waiting, not a completed interview. For evidence gaps, read

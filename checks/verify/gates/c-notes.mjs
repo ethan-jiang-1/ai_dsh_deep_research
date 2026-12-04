@@ -4,9 +4,10 @@
 // ../context.mjs。改本域门禁只需读本文件——域切分 = docs/testing.md §L0 表的 A–F 分组。
 
 import { readFileSync, readdirSync, existsSync } from 'node:fs';
-import { dirname, join, relative, resolve, sep } from 'node:path';
+import { join } from 'node:path';
 import { ROOT, fail, note, trackedFiles } from '../context.mjs';
 import { maskFencedCode } from '../../lib/repo/note-scan.mjs';
+import { noteOwnerProblems } from '../../lib/repo/note-owner.mjs';
 import { NOTE_ARCHIVE, NOTE_CLASSES, NOTE_LIFECYCLES, walkNoteTree } from '../../lib/repo/note-tree.mjs';
 import { sealProblems } from '../../../tools/record/record-archive-seal.mjs';
 import { scanMarkdownFences } from '../../../packages/deep-research-pack/src/lib/shared/markdown-mask.ts';
@@ -117,27 +118,21 @@ export function runC() {
   }
 }
 
-// ── note-owner（每篇 implemented Note 必须有一条可解析的承接边——2026-11-30 C3/C6）──
-// 阶段二（C6，2026-11-30）：判据 = 「出链」或「现行面入链」任一：出链指向 docs/decisions|contracts|guides|testing|policy|architecture、
-// tests/、checks/、根 AGENTS.md；入链来自同一批现行面。Note→Note 与卡/Note-only 入链不计（互链不能自证有主）。
-// 只证「有承接边且可解析」，不证「承接得对」——后者归 review 抽样。
+// ── note-owner（implemented 承接边 + rejected 活 docs/ 入链——2026-11-30 C3/C6；2026-12-04 扩至 rejected/）──
+// 判据正本 = checks/lib/repo/note-owner.mjs：
+//   ① implemented：出链指向现行面（docs/AGENTS/tests/checks）或现行面入链任一（Note→Note 与卡-only 不计）；
+//   ② rejected：必须被活 docs/（architecture/testing/policy/decisions 或 contracts/guides）入链（单向出链或
+//      _backlog/Note 互链不计），杜绝活跃否决件成为隐身孤岛。
+// 只证「有边且可解析」，不证「语义承接得对」——后者归 reviewing-a-delivery 自审。
 {
   const gate = 'note-owner';
-  const OWNER = /^(?:AGENTS\.md|docs\/(?:decisions|contracts|guides|testing|policy|architecture)\.md|docs\/(?:contracts|guides)\/|tests\/|checks\/)/;
   const { notes: noteItems } = walkNoteTree(join(ROOT, 'notes'));
-  const active = noteItems.filter((item) => item.lifecycle === 'implemented');
-  if (active.length === 0) fail(gate, 'notes/implemented/ 为零——承接边检查失去对象（防空语料）');
-  const relOf = (fromRel, target) => relative(ROOT, resolve(dirname(join(ROOT, fromRel)), target)).split(sep).join('/');
-  const linksOf = (fromRel, text) => maskFencedCode(text)
-    .flatMap((line) => [...line.replace(/`[^`\n]*`/g, '').matchAll(/\]\(([^)\s]+)\)/g)])
-    .map((m) => m[1].split('#')[0])
-    .filter((raw) => raw && !/^[a-z]+:/i.test(raw))
-    .filter((raw) => existsSync(resolve(dirname(join(ROOT, fromRel)), raw)))
-    .map((raw) => relOf(fromRel, raw));
-  const owned = new Set();
-  for (const item of active) {
-    if (linksOf(item.rel, readFileSync(item.abs, 'utf8')).some((p) => OWNER.test(p))) owned.add(item.rel);
-  }
+  const implemented = noteItems
+    .filter((item) => item.lifecycle === 'implemented')
+    .map((item) => ({ rel: item.rel, text: readFileSync(item.abs, 'utf8') }));
+  const rejected = noteItems
+    .filter((item) => item.lifecycle === 'rejected')
+    .map((item) => ({ rel: item.rel, text: readFileSync(item.abs, 'utf8') }));
   const live = trackedFiles({
     gate,
     glob: '*.md',
@@ -145,20 +140,19 @@ export function runC() {
     emptyMsg: '防空语料：未扫到任何现行面 .md',
   });
   if (live) {
-    const activeSet = new Set(active.map((item) => item.rel));
-    for (const { rel, text } of live) {
-      for (const p of linksOf(rel, text)) if (activeSet.has(p)) owned.add(p);
-    }
-    const missing = active.filter((item) => !owned.has(item.rel));
-    for (const item of missing) {
-      fail(gate, `${item.rel}: 无现行 owner 承接边——正文没有指向 docs/contracts|guides|testing|decisions、tests/、checks/ 的链接，也没有现行面链回它；补 owner 或归档`);
-    }
-    if (missing.length === 0) {
+    const { problems, implementedCount, rejectedCount } = noteOwnerProblems({
+      implemented,
+      rejected,
+      liveDocs: live,
+      exists: (rel) => existsSync(join(ROOT, rel)),
+    });
+    for (const problem of problems) fail(gate, problem);
+    if (problems.length === 0) {
       const ACTIVE_NOTE_WARN = 145;
-      if (active.length > ACTIVE_NOTE_WARN) {
-        note(gate, `${active.length} 篇活跃 Note 均有现行 owner 承接边（> ${ACTIVE_NOTE_WARN} 预警线——建议按 archiving-a-note 做一轮代谢筛选）`);
+      if (implementedCount > ACTIVE_NOTE_WARN) {
+        note(gate, `${implementedCount} 篇 implemented + ${rejectedCount} 篇 rejected 均已承接/入链（> ${ACTIVE_NOTE_WARN} 预警线——建议按 archiving-a-note 做一轮代谢筛选）`);
       } else {
-        note(gate, `${active.length} 篇活跃 Note 均有现行 owner 承接边（出链或现行面入链）`);
+        note(gate, `${implementedCount} 篇 implemented（出/入链）与 ${rejectedCount} 篇 rejected（活 docs/ 入链）全部就位`);
       }
     }
   }

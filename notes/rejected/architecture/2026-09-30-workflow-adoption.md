@@ -52,16 +52,14 @@ Status: rejected — 内核为角色协作而非管道编排，one-shot 裸子�
 
 据此，否决理由的现况：**内核错位与 HITL 无落点仍然成立**（否决主通道采纳的依据不变）；**载体倒转被实质削弱**——workflow 可作为角色 preset 内的受控扇出内线存在而不倒转 D3/D16。重启辨析分双轨：
 
-- **主通道轨**（维持原条件）：workflow 引擎出现 continuable/teammate 子代理、人格挂载或 HITL 感知语义（workflow 与 teams 融合）；
-- **受控内线轨**（2026-10-02 新写，三条同时满足才开）：
-  1. **受控内线**：仅在某角色 preset 显式声明 `workflow-ptc + tool-workflow` 两行（后台另加 tool-jobs 行），只作该角色的扇出内线，不进主流程、不替代任务板主通道（机制依据：可见性由 preset 行控制）；
-  2. **封闭子任务域**：仅用于无需人裁决的封闭扇出（批量检索/审计/反例扫描），一切 HITL 停点留根会话（机制依据：DELEGATED_CALLER + approval never + 零停点）；
-  3. **实证疼痛**：run 实证扇出段载体疼痛（如 scout 多源检索串行成瓶颈、teammate 深度预算挡住合法扇出）——无疼痛不采纳（维持原"无疼痛即无窄用理由"判据）；采纳时显式设 maxTotalAgents 收紧预算（引擎默认 1000 agents/并发 16，深度预算对 workflow 通道无效）。
+- **主通道轨（仍否决，维持原条件）**：workflow 引擎出现 continuable/teammate 子代理、人格挂载或 HITL 感知语义（workflow 与 teams 融合）；
+- **受控内线轨（已于 2026-11-10 满足并落地，见 [D45](../../../docs/decisions.md#d45) 与 [wave-execution-lens-fanout](../../implemented/architecture/2026-11-10-wave-execution-lens-fanout.md)）**：三条条件同时满足后仅用于同质 `lens-fanout` 取证层（`research-wave` worker profile，见 [D47](../../../docs/decisions.md#d47)）：
+  1. **受控内线**：仅在 `research-wave` 显式声明 `workflow-ptc + tool-workflow` 两行（`maxConcurrentAgents: 4` / `maxTotalAgents: 8`），只作同质取证扇出内线，不进主流程、不替代 Agent Teams 任务板主通道；
+  2. **封闭子任务域**：仅用于无需人裁决的封闭 topic×lens 扇出，一切 HITL 停点仍留根 Lead 会话；
+  3. **实证疼痛与硬预算**：带显式 `maxTotalAgents` 上限，不放开 scan / claim 复核 / 综合 / 审查进入 workflow。
 
-附带事实：`workflow` 三包不在本仓 pack 的 bundle/preset 任何行中，本否决不产生行变更；
-语义上更近"固定新代理循环"的 `tool-ralph` 出厂默认禁用，同样不在采纳面。
+附带事实：主通道与四研究角色（Lead / Scout / Analyst / Critic）及 Method Editor 均不挂 `workflow` 行（仅非研究 worker `research-wave` 挂载受控内线，见 [D47](../../../docs/decisions.md#d47)），本篇对「用 workflow 替代 Agent Teams 主通道」的否决持续生效；语义上更近「固定新代理循环」的 `tool-ralph` 出厂默认禁用，同样不在采纳面。
 
 ## Related
 
-归宿：本 Note 拥有否决理由与重启条件；采纳目录扫描见 [plugin-shelf-adoption](../../archived/feature/2026-09-30-plugin-shelf-adoption.md)；调研全文 = 辨析子代理报告
-（2026-09-30，vendor `dsh-v0.2.0-rc.2` 源码逐行核对），本 Note 存蒸馏结论与重启条件。
+归宿：本 Note 拥有「主通道不采纳 workflow」的否决理由与重启条件；受控内线轨的落地实现与边界见 [D45](../../../docs/decisions.md#d45) 与 [wave-execution-lens-fanout](../../implemented/architecture/2026-11-10-wave-execution-lens-fanout.md)；采纳目录扫描见 [plugin-shelf-adoption](../../archived/feature/2026-09-30-plugin-shelf-adoption.md)。

@@ -3,6 +3,7 @@
 > 只收需澄清/查证/判断的工作；不是实施前置门，不授予实施授权（D19/D24）。用户直派按其范围执行。
 > 本页 = agent 协议：frontmatter、状态机、下一步、审查、归档。工作路径/目录归属 = [README.md](README.md)；
 > 卡片模板/初始 frontmatter = [issues/README.md](issues/README.md) · [bugs/README.md](bugs/README.md) · [research/README.md](research/README.md)；方法 = [methods/](methods/README.md)。
+> **推敲前先核历史 ADR（全仓三步找法）**：① 读受影响域的 `docs/contracts/*.md`（或 `architecture/testing/policy`，顺手看清域内 `implemented/` 与 `notes/rejected/` 指针）；② 查 [docs/decisions.md](../docs/decisions.md) 对应领域小节 + 扫 `notes/rejected/` 目录树（防词汇漂移重踩旧坑）；③ 搜活跃 `notes/`（仓根 `.rgignore` 默认屏蔽 `notes/archived/`）。推敲中消化掉的诱人错路按 [issue-to-note](methods/issue-to-note.md) 吐出至 `notes/rejected/` 或 owning Note，勿沉死在归档卡。
 
 ## frontmatter（status 首字段）
 

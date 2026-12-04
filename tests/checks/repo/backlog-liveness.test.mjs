@@ -329,11 +329,32 @@ test('D52：待落地 + 去向 implemented 的目标 Note 已存在 → 红', (t
   assert.ok(problems.some((p) => p.includes('Note 与卡关闭同变更')), problems.join('\n'));
 });
 
-test('D52：目标 Note 不在场时不误报', (t) => {
+test('D52：目标 Note 不在场时不误报；前置反引号/#fragment/多目标仍准确拦早写且不误报 docs/', (t) => {
   const f = fixture(t);
   issue(f, READY_ISSUE_TEXT, READY_ISSUE);
   const problems = f.check();
   assert.equal(problems.filter((p) => p.includes('Note 与卡关闭同变更')).length, 0, problems.join('\n'));
+
+  // 即使去向行前置非路径反引号或附带已存在的 docs/ 路径，也不得遮蔽真实 Note 或误报 docs/
+  mkdirSync(join(f.repo, 'docs'), { recursive: true });
+  writeFileSync(join(f.repo, 'docs', 'policy.md'), '# Policy\n');
+  const notePath = join(f.repo, 'notes', 'implemented', '2026-10-08-ready.md');
+  const fancyCard = READY_ISSUE_TEXT.replace(
+    /> 去向：[^\n]*/,
+    '> 去向：implemented — 先看 `docs/policy.md` 与 `foo`，再落 [Note](../../notes/implemented/2026-10-08-ready.md#decision)',
+  );
+  issue(f, fancyCard, READY_ISSUE);
+  assert.equal(
+    f.check().filter((p) => p.includes('Note 与卡关闭同变更')).length,
+    0,
+    '已存在的 docs/policy.md 不应触发 Note 早写误报',
+  );
+  mkdirSync(dirname(notePath), { recursive: true });
+  writeFileSync(notePath, '# Note\n');
+  assert.ok(
+    f.check().some((p) => p.includes('Note 与卡关闭同变更')),
+    '带前置反引号与 #fragment 的 Note 已存在时必须被 D52 判红',
+  );
 });
 
 test('D55 补强：活跃 修复落地 卡禁借旧 opened 日期走散文绕过，且活跃/已归档结构化 guard.path 必须在盘存活', (t) => {

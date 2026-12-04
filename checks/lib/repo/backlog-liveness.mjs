@@ -2,7 +2,7 @@
 // 闭集头 / 状态行镜像互查 / 池成员索引点名 / ready 门工件）。消费 = verify 门禁 backlog-liveness 与
 // tests/backlog-liveness.test；规则正本 = _backlog/AGENTS（状态机）+ _backlog/README（工作路径/关闭）。
 import { existsSync, lstatSync, readFileSync } from 'node:fs';
-import { dirname, join, resolve } from 'node:path';
+import { join, posix, resolve } from 'node:path';
 import { fixEvidenceProblems, fixGuardOf } from './fix-evidence.mjs';
 import { indexRedirects, resolveRedirect } from './redirect-ledger.mjs';
 
@@ -98,16 +98,35 @@ function reproProblems(text) {
 }
 const dispositionOf = (text) => /^>\s*去向[：:]\s*(none|rejected|proposed|implemented|deferred)\b/m
   .exec(headOf(text))?.[1];
-/** 去向行的目标（inline code 或相对链接）；用于「Note 是否早写」。 */
-export const dispositionTargetOf = (text) => {
+/** 去向行的全部目标（链接剥离 #fragment；路径形态行内代码，跳过链接文本内嵌反引号）。 */
+export const dispositionTargetsOf = (text) => {
   const line = /^>\s*去向[：:][^\n]*/m.exec(headOf(text))?.[0];
-  if (line === undefined) return null;
-  const code = /`([^`]+)`/.exec(line);
-  if (code !== null) return { kind: 'code', value: code[1].trim() };
-  const link = /\]\(([^)]+)\)/.exec(line);
-  if (link !== null) return { kind: 'link', value: link[1].trim() };
-  return null;
+  if (line === undefined) return [];
+  const rest = line.replace(/^>\s*去向[：:]\s*/, '');
+  /** @type {Array<{ index: number, kind: 'link' | 'code', value: string }>} */
+  const found = [];
+  /** @type {Array<[number, number]>} */
+  const linkSpans = [];
+  for (const m of rest.matchAll(/\[[^\]]*\]\(([^)]+)\)/g)) {
+    const start = m.index ?? 0;
+    linkSpans.push([start, start + m[0].length]);
+    const value = (m[1] ?? '').trim().split('#')[0];
+    if (value) found.push({ index: start, kind: 'link', value });
+  }
+  for (const m of rest.matchAll(/`([^`]+)`/g)) {
+    const start = m.index ?? 0;
+    if (linkSpans.some(([s, e]) => start >= s && start < e)) continue;
+    const value = (m[1] ?? '').trim().split('#')[0];
+    // 只收路径形态（含 `/` 且无空白）的行内代码，避免前置说明词（如 `rejected`、`foo`）遮蔽目标。
+    if (value && value.includes('/') && !/\s/.test(value)) {
+      found.push({ index: start, kind: 'code', value });
+    }
+  }
+  found.sort((a, b) => a.index - b.index);
+  return found.map(({ kind, value }) => ({ kind, value }));
 };
+/** 去向行的主目标（兼容既有单目标调用方）。 */
+export const dispositionTargetOf = (text) => dispositionTargetsOf(text)[0] ?? null;
 const conclusionOf = (text) => /^>\s*结论[：:]\s*(.*)$/m.exec(text)?.[1]?.trim();
 
 /** Check current backlog structure over tracked files; empty active shelves are deliberately legal. */
@@ -285,13 +304,16 @@ export function backlogLivenessProblems(backlogRoot, trackedFiles) {
               problems.push(`${loc} 待落地 requires 去向：proposed|implemented`);
             // Note 与卡关闭同变更（D52）：待落地 阶段目标 Note 已存在 = 提前写了 Note，红。
             if (disposition === 'implemented') {
-              const target = dispositionTargetOf(text);
-              if (target !== null && !target.value.startsWith('http')) {
-                const targetPath = target.kind === 'link'
-                  ? resolve(dirname(join(backlogRoot, rel)), target.value)
-                  : resolve(backlogRoot, '..', target.value);
-                if (existsSync(targetPath))
-                  problems.push(`${loc} 待落地 但 去向：implemented 的目标已存在（${target.value}）——Note 与卡关闭同变更：先交付，或把卡翻到已结`);
+              const seen = new Set();
+              for (const target of dispositionTargetsOf(text)) {
+                if (target.value.startsWith('http')) continue;
+                const relTarget = target.kind === 'link'
+                  ? posix.normalize(posix.join(posix.dirname(`_backlog/${rel}`), target.value))
+                  : posix.normalize(target.value);
+                if (!relTarget.startsWith('notes/') || seen.has(relTarget)) continue;
+                seen.add(relTarget);
+                if (existsSync(resolve(backlogRoot, '..', relTarget)))
+                  problems.push(`${loc} 待落地 但 去向：implemented 的目标已存在（${relTarget}）——Note 与卡关闭同变更：先交付，或把卡翻到已结`);
               }
             }
           }

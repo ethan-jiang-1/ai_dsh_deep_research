@@ -168,7 +168,7 @@
       "lane": "checks",
       "class": "check-gate",
       "cost": "fast-inproc",
-      "uniqueClaim": "decisions-now.test.mjs — 决策台账只写当前决定（2026-11-03 七维卫生审计 D1-7）。",
+      "uniqueClaim": "decisions-now.test.mjs — 决策台账纯路由判据（D56；2026-12-04 升级为多域分表 + 单行密度守卫）。",
       "oracleType": "canonical",
       "sunset": "随门禁/台账合同退役"
     },
@@ -290,6 +290,16 @@
       "cost": "fast-inproc",
       "uniqueClaim": "减法契约：scripts / dev / tests / pack src 里不得留下未使用的 import binding 或未导出的顶层声明。",
       "oracleType": "external",
+      "sunset": "随门禁/台账合同退役"
+    },
+    {
+      "path": "tests/checks/repo/note-owner.test.mjs",
+      "domain": "checks",
+      "lane": "checks",
+      "class": "check-gate",
+      "cost": "fast-inproc",
+      "uniqueClaim": "note-owner.test.mjs — Agent Note 承接边纯判据回归（implemented 双向承接 + rejected 活 docs/ 入链）。",
+      "oracleType": "self-referential",
       "sunset": "随门禁/台账合同退役"
     },
     {

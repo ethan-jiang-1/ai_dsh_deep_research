@@ -9,7 +9,7 @@
 1. **入口与范围：** 找到相关 [issue](issues/README.md)；确认是缺陷且本次不修的，使用 [bug](bugs/README.md)——当场修掉的不建档（边界细则见该页「边界」节）。没有合适的记录才新建。直派实现任务可直接按用户授权执行。
 2. **澄清与证据：** 缺事实时读代码、查来源或做可逆试验；缺用户判断时提交清楚的选择与影响。短结论回卡，较长依据放 [research](research/README.md)。方法步骤见 [methods](methods/README.md)。
 3. **综合与定性：** 记录真实考虑过的选项、取舍、结论、范围与关闭条件。`现在做` 写非空 `## 验收标准`，票齐后翻 `待落地`（准备进开发，**不是授权**）；延后或不做的事项记录条件或理由，不伪造实现计划。
-4. **去向与关闭：** 在 `待落地` 按 [结论去向](methods/issue-to-note.md) 选 `去向`（`proposed` RFC / `implemented` Note；`none`/`deferred`/`rejected` 为关闭出口），在卡上记一行 `去向：` 与目标。交接期目标写计划路径（inline code），关闭/载体成立时换 live link；`implemented` 留到交付并与 Note 同变更关闭，满足关闭条件后归档。
+4. **去向与关闭：** 在 `待落地` 按 [结论去向](methods/issue-to-note.md) 选 `去向`（`proposed` RFC / `implemented` Note；`none`/`deferred`/`rejected` 为关闭出口），在卡上记一行 `去向：` 与目标。交接期目标写计划路径（inline code），关闭/载体成立时换 live link；`implemented` 留到交付并与 Note 同变更关闭，`rejected` 须同变更写否决 Note 并挂入所属活 `docs/`（`并入已有`/`以后做` 实证否决诱人错路时亦按 `issue-to-note` 吐出负知识），满足关闭条件后归档。
 
 ## 入口两张票
 

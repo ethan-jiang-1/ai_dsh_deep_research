@@ -20,8 +20,8 @@ description: Use when archiving, deleting, merging, or auditing Agent Notes in t
 
 ## 先读合同（不要凭记忆）
 
-- 时态与清理规则：[notes/README.md](../../../notes/README.md) §主动清理、§决定覆盖与取代检查；
-- 收件与写入时机：[notes/AGENTS.md](../../../notes/AGENTS.md)；
+- 时态与清理规则：[notes/README.md](../../../notes/README.md) §主动清理；
+- 收件、写入时机与取代/复活核销：[notes/AGENTS.md](../../../notes/AGENTS.md) §每新增一篇 Note：取代与复活核销检查；
 - 冻结层的进门条件与冻结纪律：[notes/archived/AGENTS.md](../../../notes/archived/AGENTS.md)；
 - 活跃层维护义务：[notes/implemented/AGENTS.md](../../../notes/implemented/AGENTS.md)。
 
@@ -37,10 +37,10 @@ description: Use when archiving, deleting, merging, or auditing Agent Notes in t
 | **部分取代：留活跃 + 互链** | 结论只被局部推翻，仍有现在时事实在指导工作 | 两篇互链、更新仍有效的事实；**没有第三态**（`> 历史注记：` 已随 2026-11-30 对齐退役，不要再写） |
 | **合并到 owner** | 同一决定多个 owner / 重复记账 | 新 owner 吸收旧篇全部独有的理由、输掉的方案、验证、环境状态后才删旧 |
 | **删除** | 纯机械 / 小 UI 记录；或完整取代后无独有内容 | 先于"保留/归档"判定；本地 bug fix、性能、新能力不因实现小而删 |
-| **归档** | 完整交付、理由不再指导未来、但仍有历史价值 | 冻结后正文不再改；`rejected/` 与 `proposed/` **永不归档**——过时提案驳回，否决条只在还能防重犯时保留 |
+| **归档** | 完整交付、理由不再指导未来、但仍有历史价值 | 冻结后正文不再改；**底层架构边界、持久化/线协议语义、防复犯负保证，以及仍被活跃 `D#` 或活 `docs/` 合同页直接引用的 Note，不论年龄与字数一律留活跃层**（若确需归档，先确保生效边界已被活合同/新 Note 完整吸收再改指）；`rejected/` 与 `proposed/` **永不归档**——过时提案驳回，否决条只在还能防重犯时保留 |
 
 `rejected/` 的保留条件：输掉的方案仍是**诱人的、有意义的错误**，且这篇说明它为什么输；
-否则整篇删。`proposed/` 过时 → 加一句理由驳回，不进归档。
+否则整篇删（**同 diff 清理活 `docs/` 入链**，免触发 `md-links` 红）。`proposed/` 过时 → 加一句理由驳回，不进归档。
 
 ## 取证程序（判断"未来价值"之前）
 

@@ -147,7 +147,7 @@ node tools/channel/run-e2e.mjs --attach <session-id> [--auto-hitl2] [--json /tmp
   同 home 不同 state/profile 也保守串行，独立 home/state 才可并发（实例变量见 [contracts/run-forms.md §7](../contracts/run-forms.md#7-独立环境与多实例)）。
   锁在场即拒绝进入；没有 stale/PID/TTL 自动接管，owner 元数据缺失或损坏同样阻断。crash 或无法证明子进程组静默时
   保留锁；旧 `boot-run.lock` / `run-driver-up.lock` 也要求离线恢复。先确认该 home/state 的所有相关进程全部停止，
-  再核对 canonical 路径与残留内容后人工恢复；不要在线删锁，也不要把 PID 消失或经过一段时间当成可接管证明。
+  再核对 canonical 路径与残留内容后人工恢复；不要在线删锁，也不要把 PID 消失或经过一段时间当成可接管证明。严禁以「外部守护进程重启宿主 + 反复注入续跑」做通道自愈（撤回裁决与未来硬要求见 [channel-restart-selfheal 否决](../../notes/rejected/process/2026-10-12-channel-restart-selfheal.md)）。
 - **单跑模式**：`--prepare-profile` 只准备/校验，`--drift-check` 检查端口且可补装 profile/生成 dev overlay，
   两者都由 supervisor 持锁执行到退出。`bash tools/channel/boot-run.sh --drift-only` 不取启动锁，可与活通道并发，
   不检查端口、不安装、不改活 profile、不起 web；它会确保 home/state 目录，miss 时写 npm cache 并以临时文件 + rename

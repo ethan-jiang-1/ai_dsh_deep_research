@@ -121,3 +121,22 @@ test('change-scope-route: 改 packages/deep-research-pack/src/** 在 pre-commit 
     assert.equal(plan.testPatterns.includes('tests/checks/repo/semantic-guardrails.test.mjs'), false, `${nonSrcFile} 不应拉起 semantic-guardrails`);
   }
 });
+
+test('change-scope-route: 单改 .rgignore 路由 docs-consistency；单改 docs/decisions.md 路由 decisions-now', () => {
+  const rgPlan = routePreCommitScope(['.rgignore']);
+  assert.ok(
+    rgPlan.testPatterns.includes('tests/checks/repo/docs-consistency.test.mjs'),
+    '.rgignore 改动必须路由 docs-consistency（防删 /notes/archived/ 逃过 pre-commit）',
+  );
+  const decPlan = routePreCommitScope(['docs/decisions.md']);
+  assert.ok(
+    decPlan.testPatterns.includes('tests/checks/repo/decisions-now.test.mjs'),
+    'docs/decisions.md 改动必须路由 decisions-now（守多域分表与单行密度）',
+  );
+  const otherDocPlan = routePreCommitScope(['docs/policy.md']);
+  assert.equal(
+    otherDocPlan.testPatterns.includes('tests/checks/repo/decisions-now.test.mjs'),
+    false,
+    '普通文档改动不应无故拉起 decisions-now',
+  );
+});

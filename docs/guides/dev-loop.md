@@ -36,7 +36,7 @@
 
 | 情况 | 读什么 | 读完应知道 | 卡住怎么办 |
 |---|---|---|---|
-| 所有改仓工作 | 根 `AGENTS.md`、`docs/README.md` | 仓库形态、相关 owner、现行决策 | 只问仓库概况时，到此为止 |
+| 所有改仓工作 | 根 `AGENTS.md`、`docs/README.md` + 受影响 `docs/contracts/*.md` | 仓库形态、相关 owner、现行决策与 ADR 三步找法（合同页挂链 → `decisions.md` 域节 + `notes/rejected/` → 搜活跃 `notes/`） | 只问仓库概况时，到此为止 |
 | 改文档 / 审文档 | [docs/AGENTS.md](../AGENTS.md) | 层级归属、写作规则、slop 清单、预算处置序 | 规则与当前文档冲突时先修规则，再改文档 |
 | 需澄清或查证 | 对应 [_backlog/issues/](../../_backlog/issues/README.md)、按需 methods/research | 目标、范围、已知事实、未决问题、下一步；卡到 `待落地` = 准备进开发（不是授权） | 暂停依赖未决点的判断；独立且已授权的工作照常继续 |
 | 持久决定需显式评审 | 对应 [notes/proposed/](../../notes/proposed/) RFC | 被评审的决定、备选与验收 | 不需显式评审时无需创建 RFC |
@@ -60,7 +60,7 @@
 
 ### 1.2 六步闭环
 
-1. 读取本轮授权与对应 owner；存在 backlog 问题时读卡片及其直接证据；存在 RFC 时按其范围执行；语义变更先按 §1.3 准备验收；
+1. 读取本轮授权、对应 owner 合同与历史 ADR（三步找法：受影响合同页挂链 → [decisions.md](../decisions.md) 域节 + `notes/rejected/` → 搜活跃 `notes/`，`.rgignore` 默认屏蔽 `notes/archived/`）；存在 backlog 问题时读卡片及其直接证据；存在 RFC 时按其范围执行；语义变更先按 §1.3 准备验收；
 2. 复杂的多步实施列 todo（一 concrete step 一条，完成即更新）；
 3. 改动（源码/文档/配置同 diff 维护"现在为真"）；
 4. 按改动面选跑验证（§2 面选择表 + 任务型路由表）；
@@ -241,9 +241,9 @@ fresh clone 一次性准备（submodule / `pnpm install` / `source tools/env.sh`
 
 ## 4. 收尾程序（同 diff，五件）
 
-收尾前置（§0 验收门 + 反馈门③）：按本轮授权与已有验收判据逐项核对；适用判据全部有实际证据，未运行或受阻项明确列出。存在 RFC 时同时确认实现没有偏离获批内容。存在 `_backlog` 卡时，收尾与卡的去向/载体同变更：`待落地` 只选去向（不写 Note）；先按 [收件判据](../../notes/README.md#何时写一篇) 选载体——无独有规则则 `none`，`implemented` 才与交付同变更写 Note 并归档；`proposed` 与 RFC 成立同变更归档，RFC 毕业才写 implemented。
+收尾前置（§0 验收门 + 反馈门③）：按本轮授权与已有验收判据逐项核对；适用判据全部有实际证据，未运行或受阻项明确列出。存在 RFC 时同时确认实现没有偏离获批内容。存在 `_backlog` 卡时，收尾与卡的去向/载体同变更：`待落地` 只选去向（不写 Note）；先按 [收件判据](../../notes/README.md#何时写一篇) 选载体——无独有规则则 `none`，`implemented` 才与交付同变更写 Note 并归档，`proposed` 与 RFC 成立同变更归档（RFC 毕业才写 implemented），具防复犯价值的否决（`rejected`）须同变更写否决 Note、挂入所属活 `docs/` 并归档。
 
-1. docs 只写 now：改过的语义面同步对应文档（合同随代码同 diff）；
+1. docs 只写 now：改过的语义面同步对应文档（合同随代码同 diff；新持久决策默认落 `notes/` + 所属合同页挂链，不新开 D 号）；
 2. 若有 proposed RFC 且决定理由需长期保留，将正文改写为已交付事实后迁 `notes/implemented/`。该 Note 含状态行/决定/输掉的方案/实际跑过的验证/环境状态；正文改写与状态格式见 [notes/AGENTS](../../notes/AGENTS.md)，并非每项交付都要求 Note；
 3. `pnpm verify` + `pnpm test` 全绿（涉及面按 §2 加跑；跨面、门禁或发布锚改动按 `reviewing-a-delivery` 独立复核并反向验证「打完本版 tag 后下一轮升版是否死锁」）；
 4. 入口链探针（条目改动面含根/子树 AGENTS 或入口链时必跑，否则按节奏）——机械版：`source tools/env.sh && node probes/behavior/entry-chain-probe.mjs`（真模型档；真值机械抽取 + 软断言；无凭据时退化为语义版人工）；

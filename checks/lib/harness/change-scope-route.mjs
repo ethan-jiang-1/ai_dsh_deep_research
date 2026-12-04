@@ -108,6 +108,7 @@ export function routePreCommitScope(stagedFiles, opts = {}) {
   const tests = new Set();
 
   let hasDoc = false;
+  let hasDecisions = false;
   let hasNoteOrSkill = false;
   let hasBacklog = false;
   let hasPack = false;
@@ -122,8 +123,9 @@ export function routePreCommitScope(stagedFiles, opts = {}) {
   let hasTests = false;
 
   for (const f of files) {
-    if (f.endsWith('.md')) hasDoc = true;
+    if (f.endsWith('.md') || f === '.rgignore') hasDoc = true;
     if (f.startsWith('docs/')) hasDoc = true;
+    if (f === 'docs/decisions.md') hasDecisions = true;
     if (f.startsWith('notes/') || f.startsWith('.agents/skills/')) { hasDoc = true; hasNoteOrSkill = true; }
     if (f.startsWith('_backlog/')) { hasDoc = true; hasBacklog = true; }
     if (
@@ -171,6 +173,9 @@ export function routePreCommitScope(stagedFiles, opts = {}) {
     tests.add('tests/checks/repo/navigability-contract.test.mjs');
     tests.add('tests/checks/repo/docs-reference.test.mjs');
     tests.add('tests/checks/shared/runtime-layout.test.mjs');
+  }
+  if (hasDecisions) {
+    tests.add('tests/checks/repo/decisions-now.test.mjs');
   }
   if (hasNoteOrSkill) {
     for (const g of NOTE_GATES) gates.add(g);

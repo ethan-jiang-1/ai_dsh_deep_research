@@ -13,7 +13,7 @@
 // 边界：`staged` 由调用方从 `git diff --cached --name-status -M` 解析（不在本件跑 git）；
 // `read`/`exists` 由调用方注入（keyless 测试不触盘）。
 import { dirname, join, normalize } from 'node:path'
-import { dispositionTargetOf } from './backlog-liveness.mjs'
+import { dispositionTargetsOf } from './backlog-liveness.mjs'
 import { fixGuardOf } from './fix-evidence.mjs'
 import { fixChangePathsOf, fixEvidenceProblems } from './fix-evidence.mjs'
 
@@ -56,14 +56,21 @@ export function stagedChangePairingProblems({ staged, read, exists, readHead }) 
     if (card === undefined || !/^_backlog\/_archived\/settled_issues\/[^/]+\.md$/.test(card)) continue
     const text = read(card)
     if (text === null) continue
-    const target = dispositionTargetOf(text)
-    if (target === null || target.value.startsWith('http')) continue
-    const targetPath = target.kind === 'link'
-      ? normalize(join(dirname(card), target.value))
-      : normalize(target.value)
-    if (targetPath.startsWith('..')) continue // 逃出仓根：md-links 管，不在这里重复判
-    if (targetPath.startsWith('notes/') && !present.has(targetPath))
-      problems.push(`${card} 归档但其去向 Note ${targetPath} 不在同一暂存集——卡关闭与 Note 必须同变更（先补 Note 的验证节再提交）`)
+    const seen = new Set()
+    for (const target of dispositionTargetsOf(text)) {
+      if (target.value.startsWith('http')) continue
+      const targetPath = target.kind === 'link'
+        ? normalize(join(dirname(card), target.value))
+        : normalize(target.value)
+      if (targetPath.startsWith('..') || !targetPath.startsWith('notes/') || seen.has(targetPath)) continue
+      seen.add(targetPath)
+      if (!present.has(targetPath)) {
+        const hint = targetPath.startsWith('notes/rejected/')
+          ? '并挂入所属活 docs/'
+          : '先补 Note 的验证节再提交'
+        problems.push(`${card} 归档但其去向 Note ${targetPath} 不在同一暂存集——卡关闭与 Note 必须同变更（${hint}）`)
+      }
+    }
   }
 
   // ③ bug 修复卡：同暂存集必须有卡内「改动」声明的代码/测试/文档变更，且红证/绿证在场。

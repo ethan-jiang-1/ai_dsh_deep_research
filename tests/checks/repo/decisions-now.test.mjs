@@ -1,19 +1,18 @@
-// decisions-now.test.mjs — 决策台账只写当前决定（2026-11-03 七维卫生审计 D1-7）。
+// decisions-now.test.mjs — 决策台账纯路由判据（D56；2026-12-04 升级为多域分表 + 单行密度守卫）。
 //
-// 合同（D56 纯路由台账）：`docs/decisions.md` 每行 = ≤100 可见字的定性结论 + ≤120 可见字的路由列，
-// 且每个已定行至少一条「可解析、已跟踪、非冻结」的活载体链接；参数归 docs/ 合同，理由归 notes/。
+// 合同：
+//   - `docs/decisions.md` 承担跨切面宪法短锚（按领域分表），每行 = ≤100 可见字的定性结论 + ≤120 可见字的路由列；
+//   - 每个已定行至少一条「可解析、已跟踪、非冻结」的活载体链接；参数归 docs/ 合同，完整 ADR 理由与输掉的方案归 notes/；
+//   - 取消固定全文件字节硬顶（对齐 vendor `2026-07-04-doc-tiers-and-budgets`：单行密度防散文倾倒，
+//     严准入控源头增速；>32 KB 拆域重议条件登记在 `_backlog/triggers.md`）。
 // 判据 = 纯函数 validateDecisionsLedger(text, { exists, isTracked })，变异矩阵在本文件下半。
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
-import { posix } from 'node:path';
+import { dirname, join, posix } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
-// 2026-11-30 升顶 16 → 20 KB（D63 同变更登记）：HEAD 时台账已 16349 B、余量 35 B（0.2%，远低于 ≥5% 规则），
-// 任何新 D 行必超——「上限过低是预算 bug」（docs/AGENTS.md 处置序第 3 条）。20 KB 对升顶时 16630 B 留 23% 余量。
-const BYTE_CEILING = 20 * 1024;
 const DECISION_MAX = 100;
 const REFS_MAX = 120;
 const MIN_LAST_D = 56;
@@ -46,14 +45,16 @@ function sectionOf(text, from, to) {
   return text.slice(start, end === -1 ? undefined : end);
 }
 
-/** 一节里的唯一连续表：返回 { rows, problems }；rows = 三列单元数组（含行文本）。 */
-function tableOf(label, block, problems) {
+/** 单张连续表解析：返回三列行数组，表后孤立管道行（表内空行打断渲染）报红。 */
+function singleTableOf(label, block, problems) {
   const lines = block.split('\n');
   const hdr = lines.findIndex((l) => l.startsWith('| # |'));
   if (hdr < 0) {
     problems.push(`${label}节缺表头`);
     return [];
   }
+  const strayBefore = lines.slice(0, hdr).filter((l) => l.trim().startsWith('|'));
+  if (strayBefore.length > 0) problems.push(`${label}表头前出现孤立管道行：${strayBefore[0].slice(0, 32)}`);
   if (!/^\|---\|---\|---\|$/.test(lines[hdr + 1] ?? '')) problems.push(`${label}表缺三列分隔行`);
   let end = hdr + 2;
   const rows = [];
@@ -71,6 +72,36 @@ function tableOf(label, block, problems) {
   const stray = lines.slice(end).filter((l) => l.trim().startsWith('|'));
   if (stray.length > 0) problems.push(`${label}表尾后仍有孤立管道行（表内空行会打断渲染）：${stray[0].slice(0, 32)}`);
   return rows;
+}
+
+/**
+ * 解析节内表：支持单表或 `### <领域>` 多子表（每子节恰一张连续表，防止子节内表被空行打断）。
+ */
+function tablesOf(label, block, problems) {
+  const lines = block.split('\n');
+  const subStarts = [];
+  for (let i = 0; i < lines.length; i += 1) {
+    if (lines[i].startsWith('### ')) subStarts.push(i);
+  }
+  if (subStarts.length === 0) return singleTableOf(label, block, problems);
+
+  const preamble = lines.slice(0, subStarts[0]);
+  const strayBefore = preamble.filter((l) => l.trim().startsWith('|'));
+  if (strayBefore.length > 0) {
+    problems.push(`${label}节在首个领域小节之前出现孤立管道行：${strayBefore[0].slice(0, 32)}`);
+  }
+
+  const allRows = [];
+  for (let i = 0; i < subStarts.length; i += 1) {
+    const start = subStarts[i];
+    const next = subStarts[i + 1] ?? lines.length;
+    const title = lines[start].replace(/^###\s+/, '').trim();
+    const subBlock = lines.slice(start, next).join('\n');
+    const subRows = singleTableOf(`${label}/${title}`, subBlock, problems);
+    if (subRows.length === 0) problems.push(`${label}/${title}小节为空表`);
+    allRows.push(...subRows);
+  }
+  return allRows;
 }
 
 function fileLinks(refs) {
@@ -93,14 +124,12 @@ function anchorLinks(refs) {
  */
 export function validateDecisionsLedger(text, { exists, isTracked }) {
   const problems = [];
-  const bytes = Buffer.byteLength(text, 'utf8');
-  if (bytes > BYTE_CEILING) problems.push(`台账 ${bytes} bytes 超过 ${BYTE_CEILING} 硬顶`);
   const active = sectionOf(text, '## 已定', '## 已退役');
   const retired = sectionOf(text, '## 已退役', '### 待定');
   if (active === null || retired === null) return [...problems, '缺「## 已定」或「## 已退役」节'];
   if (active.split('\n').some((l) => l.startsWith('>'))) problems.push('已定节含引用块（版本/安装事实横幅属于合同，不属于台账）');
-  const activeRows = tableOf('已定', active, problems);
-  const retiredRows = tableOf('已退役', retired, problems);
+  const activeRows = tablesOf('已定', active, problems);
+  const retiredRows = singleTableOf('已退役', retired, problems);
   const all = [...activeRows, ...retiredRows];
   const counts = new Map();
   for (const { number } of all) counts.set(number, (counts.get(number) ?? 0) + 1);
@@ -118,7 +147,7 @@ export function validateDecisionsLedger(text, { exists, isTracked }) {
     if (activeRows.some((r) => r.number === n)) problems.push(`D${n} 仍在已定表`);
   }
 
-  const lengthProblems = (kind, { number, decision, refs }) => {
+  const lengthProblems = ({ number, decision, refs }) => {
     const out = [];
     const d = visibleText(decision).length;
     const r = visibleText(refs).length;
@@ -127,11 +156,11 @@ export function validateDecisionsLedger(text, { exists, isTracked }) {
     for (const f of fileLinks(refs)) {
       if (!exists(f)) out.push(`D${number} 链接目标不存在：${f}`);
     }
-    return kind === 'active' ? out : out;
+    return out;
   };
 
   for (const row of activeRows) {
-    problems.push(...lengthProblems('active', row));
+    problems.push(...lengthProblems(row));
     const { number, decision, refs } = row;
     if (/20\d{2}-\d{2}-\d{2}\s*修订/.test(decision)) problems.push(`D${number} 含日期化修订标记`);
     if (/已退役/.test(decision)) problems.push(`D${number} 已退役却仍在已定表`);
@@ -140,7 +169,7 @@ export function validateDecisionsLedger(text, { exists, isTracked }) {
     if (live.length === 0) problems.push(`D${number} 路由列无可解析的活载体（须 ≥1 条已跟踪、非冻结文件链接）`);
   }
   for (const row of retiredRows) {
-    problems.push(...lengthProblems('retired', row));
+    problems.push(...lengthProblems(row));
     const { number, refs } = row;
     if (anchorLinks(refs).length === 0) problems.push(`D${number} 退役行缺 #dN 取代者锚点`);
     if (fileLinks(refs).length === 0) problems.push(`D${number} 退役行缺文件链接`);
@@ -164,7 +193,7 @@ const REAL_FS = {
   isTracked: (p) => !/^(runtime|node_modules|vendor|_dist\/.*\.tgz)/.test(p) && !p.endsWith('.tgz'),
 };
 
-test('真台账通过纯路由判据：长度上限、活载体、连续 D 号、16KB 硬顶', () => {
+test('真台账通过纯路由与多域分表判据：单行长度上限、活载体、连续 D 号', () => {
   assert.deepEqual(validateDecisionsLedger(TEXT, REAL_FS), []);
 });
 
@@ -179,7 +208,7 @@ test('宪法锚点 D53–D56 在册并路由到各自权威合同与 Note', () =
     53: ['testing.md', '2026-11-13-test-naming-lanes.md'],
     54: ['testing.md', '2026-11-13-test-strategy-operating-model.md'],
     55: ['testing.md', '2026-11-14-verification-oracle-hardening.md'],
-    56: ['./AGENTS.md', '2026-11-14-decisions-routing-ledger.md'],
+    56: ['./AGENTS.md', '2026-11-14-decisions-routing-ledger.md', '2026-12-04-adr-lineage-dsh-native-ssot.md'],
   };
   for (const [n, parts] of Object.entries(want)) {
     const refs = rowOf(n)[2];
@@ -200,18 +229,38 @@ test('D53/D54 的制度词住在权威合同里（台账只路由，不复述）
 // ───────────────────────── 变异矩阵 ─────────────────────────
 
 const GOOD_ROW = (n, decision = '**结论**：一句话', refs = '[合同](./a.md)') => `| <a id="d${n}"></a>D${n} | ${decision} | ${refs} |`;
-function ledger({ rows, retired, last = 56, extra = '' } = {}) {
-  const active = rows ?? Array.from({ length: last }, (_, i) => i + 1).filter((n) => !RETIRED_NUMBERS.includes(n)).map((n) => GOOD_ROW(n));
+/**
+ * @param {{ rows?: string[], groups?: Array<[string, string[]]>, retired?: string[], last?: number, extra?: string }} [opts]
+ */
+function ledger({ rows, groups, retired, last = 56, extra = '' } = {}) {
+  const activeNums = Array.from({ length: last }, (_, i) => i + 1).filter((n) => !RETIRED_NUMBERS.includes(n));
   const gone = retired ?? RETIRED_NUMBERS.map((n) => `| <a id="d${n}"></a>D${n} | 旧决定 | 由 [D40](#d40) 取代——[Note](./a.md) |`);
+  let activeBody;
+  if (groups) {
+    activeBody = groups.flatMap(([title, gRows]) => [
+      `### ${title}`, '', '| # | 决定 | 依据/出处 |', '|---|---|---|', ...gRows, '',
+    ]);
+  } else {
+    const active = rows ?? activeNums.map((n) => GOOD_ROW(n));
+    activeBody = ['| # | 决定 | 依据/出处 |', '|---|---|---|', ...active, ''];
+  }
   return [
-    '# t', '', '## 已定', '', extra, '| # | 决定 | 依据/出处 |', '|---|---|---|', ...active, '',
+    '# t', '', '## 已定', '', extra, ...activeBody,
     '## 已退役', '', '| # | 决定（退役） | 现行为 |', '|---|---|---|', ...gone, '', '### 待定', '', '无。', '',
   ].join('\n');
 }
 const FS_OK = { exists: () => true, isTracked: () => true };
 
-test('变异基线：合成合法台账零问题', () => {
+test('变异基线：单表与多域分表合法台账均零问题', () => {
   assert.deepEqual(validateDecisionsLedger(ledger(), FS_OK), []);
+  const nums = Array.from({ length: 56 }, (_, i) => i + 1).filter((n) => !RETIRED_NUMBERS.includes(n));
+  const grouped = ledger({
+    groups: [
+      ['域一', nums.slice(0, 25).map((n) => GOOD_ROW(n))],
+      ['域二', nums.slice(25).map((n) => GOOD_ROW(n))],
+    ],
+  });
+  assert.deepEqual(validateDecisionsLedger(grouped, FS_OK), []);
 });
 
 test('变异 a：决定列 105 字 = 红', () => {
@@ -238,12 +287,17 @@ test('变异 d：仅链冻结 notes/archived 或未跟踪/不存在文件 = 红'
   assert.match(validateDecisionsLedger(ledger(), { exists: () => false, isTracked: () => true }).join('\n'), /链接目标不存在/);
 });
 
-test('变异 e：缺号 / 重复号 / 未转义竖线多列 / 末号不足 = 红', () => {
+test('变异 e：缺号 / 跨表重号 / 未转义竖线多列 / 末号不足 = 红', () => {
   const nums = Array.from({ length: 56 }, (_, i) => i + 1).filter((n) => !RETIRED_NUMBERS.includes(n));
   const gap = validateDecisionsLedger(ledger({ rows: nums.filter((n) => n !== 20).map((n) => GOOD_ROW(n)) }), FS_OK).join('\n');
   assert.match(gap, /缺 D20/);
-  const dup = validateDecisionsLedger(ledger({ rows: [...nums.map((n) => GOOD_ROW(n)), GOOD_ROW(10)] }), FS_OK).join('\n');
-  assert.match(dup, /D 号重复：D10/);
+  const crossDup = validateDecisionsLedger(ledger({
+    groups: [
+      ['域一', nums.slice(0, 25).map((n) => GOOD_ROW(n))],
+      ['域二', [GOOD_ROW(10), ...nums.slice(25).map((n) => GOOD_ROW(n))]],
+    ],
+  }), FS_OK).join('\n');
+  assert.match(crossDup, /D 号重复：D10/);
   const pipe = validateDecisionsLedger(ledger({ rows: nums.map((n) => (n === 5 ? GOOD_ROW(5, 'a | b') : GOOD_ROW(n))) }), FS_OK).join('\n');
   assert.match(pipe, /列数 ≠ 3/);
   const escaped = validateDecisionsLedger(ledger({ rows: nums.map((n) => (n === 5 ? GOOD_ROW(5, 'a \\| b') : GOOD_ROW(n))) }), FS_OK);
@@ -251,13 +305,45 @@ test('变异 e：缺号 / 重复号 / 未转义竖线多列 / 末号不足 = 红
   assert.match(validateDecisionsLedger(ledger({ last: 40 }), FS_OK).join('\n'), /最大 D 号 40 < 56/);
 });
 
-test('变异 f：> 20KB、版本横幅、表内空行、退役行缺取代者锚点 = 红', () => {
-  assert.match(validateDecisionsLedger(`${ledger()}\n${'x'.repeat(BYTE_CEILING)}`, FS_OK).join('\n'), /超过 20480 硬顶/);
+test('变异 f：版本横幅、表内空行、孤立管道行、空子表、退役行缺取代者锚点 = 红；合法长多表不再因固定 20KB 误红', () => {
+  const longNums = Array.from({ length: 120 }, (_, i) => i + 1).filter((n) => !RETIRED_NUMBERS.includes(n));
+  const mkLongRow = (n) => GOOD_ROW(
+    n,
+    `**宪法级架构决定 ${n}**：保持单一事实源、边界显式且可机械验证`,
+    `[合同](./contracts/roles.md) · [Note](../notes/implemented/architecture/2026-11-11-worker-profiles.md)`,
+  );
+  const longValid = ledger({
+    groups: [
+      ['域一', longNums.slice(0, 40).map(mkLongRow)],
+      ['域二', longNums.slice(40, 80).map(mkLongRow)],
+      ['域三', longNums.slice(80).map(mkLongRow)],
+    ],
+  });
+  assert.ok(Buffer.byteLength(longValid, 'utf8') > 20 * 1024, '防空语料：合成合法多表台账须大于 20KB');
+  assert.deepEqual(validateDecisionsLedger(longValid, FS_OK), [], '单行合规的长多表台账不因总字节误红');
   assert.match(validateDecisionsLedger(ledger({ extra: '> **当前安装事实**：x' }), FS_OK).join('\n'), /引用块/);
   const nums = Array.from({ length: 56 }, (_, i) => i + 1).filter((n) => !RETIRED_NUMBERS.includes(n));
-  const rows = nums.map((n) => GOOD_ROW(n));
-  rows.splice(10, 0, '');
-  assert.match(validateDecisionsLedger(ledger({ rows }), FS_OK).join('\n'), /孤立管道行/);
+  const brokenGroup = ledger({
+    groups: [
+      ['域一', [...nums.slice(0, 10).map((n) => GOOD_ROW(n)), '', ...nums.slice(10, 25).map((n) => GOOD_ROW(n))]],
+      ['域二', nums.slice(25).map((n) => GOOD_ROW(n))],
+    ],
+  });
+  assert.match(validateDecisionsLedger(brokenGroup, FS_OK).join('\n'), /孤立管道行/);
+  const strayBeforeSingle = ledger({ extra: '| 孤立 | 行 | 表格前 |' });
+  assert.match(validateDecisionsLedger(strayBeforeSingle, FS_OK).join('\n'), /表头前出现孤立管道行/);
+  const strayBeforeGroup = ledger({
+    extra: '| 孤立 | 行 | 首个小节前 |',
+    groups: [['域一', nums.map((n) => GOOD_ROW(n))]],
+  });
+  assert.match(validateDecisionsLedger(strayBeforeGroup, FS_OK).join('\n'), /首个领域小节之前出现孤立管道行/);
+  const emptySubTable = ledger({
+    groups: [
+      ['域一', []],
+      ['域二', nums.map((n) => GOOD_ROW(n))],
+    ],
+  });
+  assert.match(validateDecisionsLedger(emptySubTable, FS_OK).join('\n'), /为空表/);
   const retired = RETIRED_NUMBERS.map((n) => `| <a id="d${n}"></a>D${n} | 旧 | 去向 [Note](./a.md) |`);
   assert.match(validateDecisionsLedger(ledger({ retired }), FS_OK).join('\n'), /退役行缺 #dN/);
 });

@@ -46,12 +46,20 @@ A shared root cause is not a note trigger. The batch index is the cluster on the
 | Disposition | Use when | Write now | Close when |
 |---|---|---|---|
 | `none` | The card, `docs/`, a test or an existing decision already owns the rationale. The default for bugs and mechanical/local work. | Nothing; link the carrier. | The link is on the card; the carrier's owner owns the quality bar. |
-| `rejected` | The conclusion is "do not do" and the negative knowledge can prevent a tempting recurrence. | `notes/rejected/<date>-<topic>.md` | The note exists and is linked; the user owns the decision. |
-| `proposed` | The conclusion needs explicit review before implementation. | `notes/proposed/<date>-<topic>.md` RFC | The RFC exists and is linked; the card closes in the same change; the reviewer/user owns approval (card closed ≠ approved). |
-| `implemented` | A durable rule (not the change record) must persist, and the card's conclusion constrains future changes. | `notes/implemented/<date>-<topic>.md` in the same change | The note exists, links the card, its verification cites or lists the quality contract, and the quality owner in §2 has accepted. |
-| `deferred` | The conclusion is "do later"; no note now. | Only the trigger owner. | The trigger owner is recorded; the user owns the deferral. |
+| `rejected` | The conclusion is "do not do", or deliberation empirically killed a tempting wrong path whose negative knowledge prevents recurrence. | `notes/rejected/<class>/<date>-<topic>.md` + owning live `docs/` inbound pointer (`note-owner` gate) | Both the note and its live `docs/` inbound pointer exist and are linked; the user owns the decision. |
+| `proposed` | The conclusion needs explicit review before implementation. | `notes/proposed/<class>/<date>-<topic>.md` RFC | The RFC exists and is linked; the card closes in the same change; the reviewer/user owns approval (card closed ≠ approved). |
+| `implemented` | A durable rule (not the change record) must persist, and the card's conclusion constrains future changes. | `notes/implemented/<class>/<date>-<topic>.md` in the same change | The note exists, links the card, its verification cites or lists the quality contract, and the quality owner in §2 has accepted. |
+| `deferred` | The conclusion is "do later"; no note now (unless deliberation also killed a tempting wrong path — see below). | Only the trigger owner. | The trigger owner is recorded; the user owns the deferral. |
 
-Mapping from the card's `结论倾向`: `现在做` → `proposed` when review is needed, otherwise `implemented` at delivery; `以后做` → `deferred`; `不做` → `rejected` when the reason has future value, otherwise `none`; `并入已有` → `none`; `未定` is not closeable.
+Mapping from the card's `结论倾向`: `现在做` → `proposed` when review is needed, otherwise `implemented` at delivery; `以后做` → `deferred` (or `rejected` if a tempting wrong path was killed); `不做` → `rejected` when the reason has future value, otherwise `none`; `并入已有` → `none` (or `rejected` when deliberation proved a tempting alternative wrong); `未定` is not closeable.
+
+### Negative knowledge / `rejected` emission check (before closing any card)
+
+Many ideas are digested inside `_backlog/` and never produce a code diff. Before closing a card into `_backlog/_archived/settled_issues/` (which is excluded from routine reading), ask: **did this deliberation empirically rule out a tempting path that a future contributor could plausibly re-propose?**
+
+- **`不做` with preventive value:** emit `notes/rejected/<class>/YYYY-MM-DD-<topic>.md` (original proposal, why it lost, and observable revisit/resurrection conditions) AND add a short inbound pointer from the owning live `docs/` page (prefer domain `docs/contracts/*.md` or `docs/guides/*.md`, or top-level `docs/{architecture,testing,policy,decisions}.md` — enforced by `note-owner`). Choose `none` only when no future contributor would be tempted to re-propose it.
+- **`并入已有` / `以后做` that killed a tempting wrong path:** do **not** bury that finding under a blanket `none` inside an archived backlog card. Either append the rejected option and evidence to the existing active owning Note's `## Alternatives considered`, OR emit a standalone `notes/rejected/<class>/YYYY-MM-DD-<topic>.md` + live `docs/` inbound pointer (recording `> 去向：rejected — [...]` on the card, which `staged-change-pairing` pairs automatically; for `以后做`, still register any observable revisit trigger in `_backlog/triggers.md` or the Note itself).
+- **`现在做` (`implemented` / `proposed`):** ordinary losing options belong in the main Note's `## Alternatives considered`. If deliberation also ruled out an **independent, high-temptation direction** likely to be re-proposed separately later, emit a companion `notes/rejected/<class>/YYYY-MM-DD-<topic>.md`, cross-link it with the main Note, and anchor it in the owning live `docs/` page.
 
 `deferred` trigger owner, in order: `triggers.md` when the condition is observable in normal work; the owning note when the deferral is part of a delivered decision; otherwise write `none` on the card, keep the reason there, and do not claim the condition is tracked.
 
@@ -60,7 +68,8 @@ Mapping from the card's `结论倾向`: `现在做` → `proposed` when review i
 Add one line under the status line when the card closes; an implementation-bound card may record the planned target at `待落地`:
 
 ```
-> 去向：implemented — `notes/implemented/<date>-<topic>.md`；业务验收：用户
+> 去向：implemented — `notes/implemented/<class>/<date>-<topic>.md`；业务验收：用户
+> 去向：rejected — `notes/rejected/<class>/<date>-<topic>.md`（归档时换相对链接，并挂入所属活 docs）
 > 去向：none — `docs/guides/dev-loop.md`
 > 去向：deferred — `_backlog/triggers.md`
 ```
@@ -81,6 +90,6 @@ When a target moves later (`proposed` → `implemented`, `implemented` → `arch
 - A bug card is not a note by default; a batch of bugs is not a note by default.
 - A note is not a delivery report: no file inventory, per-card table, or copied test log.
 - Quality ownership does not transfer: `none` / `deferred` / `rejected` still need the user's business disposition; the note carries technical evidence, not business acceptance.
-- `待落地` is a carrier-selection point, not a Note trigger; `none` / `deferred` do not enter notes, `rejected` enters only with preventive value.
+- `待落地` is a carrier-selection point, not a Note trigger; `none` / `deferred` do not open new notes unless the negative-knowledge check above justifies emitting `rejected` or updating an owning Note's `## Alternatives considered`, and `rejected` enters only with preventive value + a live `docs/` inbound pointer.
 - Bugs: apply the table at `修复落地` / `已修` and record the disposition in `修复关联`; mechanical or local fixes are `none`.
 - Carrier admission rules are owned by [notes/AGENTS](../../notes/AGENTS.md); this method does not restate them.

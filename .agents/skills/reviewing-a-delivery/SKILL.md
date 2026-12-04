@@ -86,8 +86,8 @@ description: Use when preparing delivery, when a cross-surface diff (pack, docs,
 **状态与计量（7–8）**
 
 7. **derived state / cache / UI echo / replay 来自 authoritative success point**：
-   派生值不能各自推导同一事实。本仓实例：`docs/` 的"D 号台账"与 `notes/` 的 Note
-   是**不同事实**（决定史 vs 当前合同）；`tools/record/research.overlay.yml` 是**生成物**
+   派生值不能各自推导同一事实。本仓实例：`docs/decisions.md` 是**跨切面宪法短锚**，
+   `notes/` 是**唯一 ADR 理由正本**（合同页只放链接指针，不复述推理正文）；`tools/record/research.overlay.yml` 是**生成物**
    （源 = pack patch 行，手改即漂移，由 `overlay-fresh` 咬）；`client` 观察面显示的
    run 状态必须来自 `runStateOf` 单点而非各自重算。
    查：新增的缓存/回显/replay 面，其值是否取自唯一的权威成功点。
@@ -117,10 +117,7 @@ description: Use when preparing delivery, when a cross-surface diff (pack, docs,
 
 - **生成物链**：pack 源 → overlay → 安装镜像 → 工作区种子，链条上每一环同步了吗
   （生成物是重生成而非手改；机械侧 = `overlay-fresh` / `pack-workspace-fresh`）；
-- **旧 Note 一致性**：本次决定是否让同机制旧 Note 的现在时结论变假？被取代者是否同 diff 处置
-  （局部取代 = 两篇互链并更新仍有效的事实；完整取代 = 吸收后删或搬进冻结层并重录封印；
-  **没有第三态**——`> 历史注记：` 已随 2026-11-30 对齐退役，规则 =
-  [notes/README §主动清理](../../../notes/README.md)）？只改新篇不改旧篇 = 旧结论继续打架。
+- **旧 Note 与 `rejected/` 一致性**：本次决定是否让同机制旧 Note 的现在时结论变假，或触碰/满足了受影响合同挂链（及全仓 `notes/rejected/`）中某篇否决件的重启条件？被取代的 `implemented` 须同 diff 处置（局部取代 = 两篇互链并更新仍有效的事实；完整取代 = 吸收后删或搬进冻结层并重录封印；**没有第三态**——`> 历史注记：` 已随 2026-11-30 对齐退役，规则 = [notes/README §主动清理](../../../notes/README.md)）；被部分或全部复活的 `rejected/` 须同 diff 收窄或删除（同步清活 `docs/` 入链）并在新 Note 互链——只改新篇不改旧篇 = 旧结论继续打架。
 - **live 文档**：计数、时变状态、变更叙事有没有混进"只写 now"的层
   （机械侧 = `count-free` / `doc-now-only`；本轮实证：`discipline-map` 写错 fixtures
   组数、`testing.md` 声称未跑过的形态数——**计数是陈旧的高发处**）。

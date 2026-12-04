@@ -10,8 +10,8 @@
 |---|---|---|
 | 根 [AGENTS.md](../AGENTS.md) | 每轮常驻指令（1 跳直链架构/枢纽/包 AGENTS/验证/启动，每条 1–3 行） | 教程、历史故事、情境化长流程 |
 | 子树 `AGENTS.md`（本文件、`checks/`、`packages/*`、`notes/`、`tests/`、`_backlog`） | 只属于该子树的指令 | 根已承载的仓级规则 |
-| 顶层 6 锚点（`README` / `AGENTS` / `architecture` / `decisions` / `testing` / `policy`） | 全局导航、写作标准、总架构、纯路由 D 账、验证宪法、治理与维护面合同 | 变更史、具体模块清单、大张手抄注册表 |
-| `docs/contracts/` | 系统与领域**现行合同**（为什么这样组成、不变量、边界；每篇顶部统一带 `> **读法**：...`） | 操作教程、决策演变史、当前 API 逐字段手抄表 |
+| 顶层 6 锚点（`README` / `AGENTS` / `architecture` / `decisions` / `testing` / `policy`） | 全局导航、写作标准、总架构、按域分节的跨切面宪法 D 锚（新决策默认落 `notes/` + 合同挂链，不新开 D 号）、验证宪法、治理与维护面合同 | 变更史、具体模块清单、大张手抄注册表 |
+| `docs/contracts/` | 系统与领域**现行合同**（为什么这样组成、不变量、边界；每篇顶部统一带 `> **读法**：...`，并用极短链接挂靠本域核心 `notes/implemented/` 与全部活跃 `notes/rejected/`） | 操作教程、决策演变史、长篇备选推理正文、当前 API 逐字段手抄表 |
 | `docs/guides/` | 任务型操作手册（怎么启动/开发/跑 run/写插件/写探针） | 架构设计理由（→ `notes/implemented/`）、全局治理规则（→ `policy.md`） |
 | `docs/reference/` | 纯查表字典（`commands` / `glossary` / `discipline-matrix` / `external`）与自动生成真相源（`*.generated.md`、`alignment-ledger.json`） | 手写维护的可扫描清单（能从盘面生成的必须进生成器） |
 | `notes/` | 为什么这样决定、放弃了什么、跑了什么验证（`docs/` 可依赖它，禁链 `_backlog/_archived/` 或具体方法，只链 `_backlog/triggers.md` 与池入口） | 当前合同（→ `docs/`） |
@@ -48,7 +48,7 @@
 - 历史叙事：`之前/现在/不再/曾经/改名/移动`、PR 号、commit 号；
 - 实现状态注记（"已实现！"、"未来：…"）；
 - 手抄的清单/目录（源码或 `*.generated.md` 才是权威时）；
-- 推理过程转述（实现步骤叙事、显然分支的证明、测试走读、被否掉的局部备选）；
+- 推理过程转述（实现步骤叙事、显然分支的证明、测试走读、长篇局部备选论证；合同页允许且要求用一行链接指针挂靠本域 `notes/implemented/` 依据与 `notes/rejected/` 已否决禁区）；
 - 段落墙（单行 >350 字塞多条规则 + 括号旁白）；
 - 强调通胀（满篇粗体 = 没有重点）；
 - implemented Note 里的规格腔（"应该"、迁移计划、验收清单）——已交付的 Note 只写"是什么"。

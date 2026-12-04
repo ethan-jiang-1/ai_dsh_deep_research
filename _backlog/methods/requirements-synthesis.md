@@ -31,7 +31,7 @@ implementation or acceptance to have happened.
 
 ## 2. Compare approaches and steps where needed
 
-Compare genuine candidates against the confirmed requirements, costs and evidence. Prefer behavior and
+Compare genuine candidates against the confirmed requirements, costs and evidence. Before recommending an approach, check the owning contract's linked boundaries, [docs/decisions.md](../../docs/decisions.md), and [notes/rejected/](../../notes/rejected/AGENTS.md): if a candidate revives a rejected path, state explicitly which revisit/resurrection condition is now met and plan to settle the old `rejected` Note in the same change. When comparison empirically rules out a tempting wrong path, preserve the reason and observable revisit condition on the card so [issue-to-note](issue-to-note.md) can emit durable negative knowledge. Prefer behavior and
 contract descriptions over brittle line-by-line implementation recipes. Keep source paths and assertion
 targets where they make a fact or acceptance criterion checkable.
 

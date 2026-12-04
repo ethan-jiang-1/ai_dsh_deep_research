@@ -43,3 +43,8 @@ dev 实例 = `research-workspace/`。角色与审计不得把它们当研究事�
 ## 交付判定
 
 "研究完成"的唯一依据 = 文件事实链，**判据逐字正本 = [研究手册 §完成判据](../../packages/deep-research-pack/content/manual.md) 与 [NODES 交付行](../../packages/deep-research-pack/presets/lead/skills/nodes-contract/SKILL.md)**——本页不复述件数与清单（缺件以那两处为准）。机械把守 = node-gate（门②③④ + 门A 交付完整性 + 门C 读者版合同）+ `run-accept` 回执。口头宣告、观察面显示、任务板状态都不是交付依据。
+
+## 关键决策依据（ADR 指针）
+
+- 宪章与数据面收口：[run-bundle-charter](../../notes/implemented/architecture/2026-10-23-run-bundle-charter.md) · [data-plane-hardening](../../notes/implemented/architecture/2026-10-28-data-plane-hardening.md) · [release-data-contract](../../notes/implemented/architecture/2026-10-27-release-data-contract.md)
+- Schema、版本面与哈希归属：[schema-debt-clearance](../../notes/implemented/architecture/2026-09-29-schema-debt-clearance.md) · [rerun-version-face](../../notes/implemented/feature/2026-10-23-rerun-version-face.md) · [provenance-hash-contract](../../notes/implemented/architecture/2026-11-11-provenance-hash-contract.md) · [pack-production-prevention](../../notes/implemented/architecture/2026-11-20-pack-production-prevention.md)

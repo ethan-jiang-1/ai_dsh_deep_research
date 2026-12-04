@@ -14,6 +14,7 @@
 
 | 名头 | 材料 | 历史消费者 | 产出的卡 | 归档 |
 |---|---|---|---|---|
+| [adr-lineage-and-disclosure/](adr-lineage-and-disclosure/README.md) · ADR 脉络、否决记忆与渐进式披露机制调研 | 2 份 | [ADR 脉络与 DSH 原生 SSOT 卡](../settled_issues/2026-12-04-adr-lineage-dsh-native-ssot.md) | [同左](../settled_issues/2026-12-04-adr-lineage-dsh-native-ssot.md)（已结）、[Note](../../../notes/implemented/process/2026-12-04-adr-lineage-dsh-native-ssot.md) | 2026-12-04 |
 | [notes-signal-to-noise/](notes-signal-to-noise/README.md) · notes 信噪比：三症状体检与四存储目标形态 | 1 份 | 用户 2026-11-30 直派；计划卡 + C1–C6 | [计划卡](../settled_issues/2026-11-30-notes-signal-to-noise-program.md)（已结）、[规则/表面 Note](../../../notes/implemented/process/2026-11-30-notes-rule-surface-contract.md) | 2026-11-30 |
 | [eval-and-harness-evolution/](eval-and-harness-evolution/README.md) · 测试资产、Harness 治理与 Agent 评测演进 | 2 份 | [Agent 本体评测、硬边界与代谢演进卡](../settled_issues/2026-11-29-agent-eval-and-harness-evolution.md) | [同左](../settled_issues/2026-11-29-agent-eval-and-harness-evolution.md)（已结）、[Note](../../../notes/implemented/testing/2026-11-29-agent-eval-and-harness-evolution.md) | 2026-11-29 |
 | [cockpit-ux-v2/](cockpit-ux-v2/README.md) · 研究驾驶舱 UX/UI 二期深水区重塑与 DSH 原生能力深度挖掘 | 3 份 | 用户 2026-11-28 二期 UX/UI 调研与 [二期与 DSH 标杆示范卡](../settled_issues/2026-11-28-cockpit-ux-v2-and-dsh-showcase.md) | [二期与 DSH 标杆示范卡](../settled_issues/2026-11-28-cockpit-ux-v2-and-dsh-showcase.md)（已结）、[Note](../../../notes/implemented/feature/2026-11-28-cockpit-ux-v2-and-dsh-showcase.md) | 2026-11-28 |

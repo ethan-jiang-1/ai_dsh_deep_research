@@ -36,7 +36,7 @@ DSH Deep Research 插件：唯一自写包 [`packages/deep-research-pack`](packa
 | `vendor/dsh/` | pinned submodule（tag `dsh-v0.2.1-rc.5` @ `b830ec950f`，**只读铁律**；机制唯一权威） |
 | `runtime/` · `_dist/` | `runtime/`（纯 gitignored 运行态，契约 = [runtime-layout.md](docs/contracts/runtime-layout.md)）；`_dist/`（tracked [`安装手册.md`](_dist/安装手册.md) 与 `market.json` + gitignored tgz） |
 
-子树 `AGENTS.md` 六份（`docs/` · `checks/` · `notes/` · `packages/deep-research-pack/` · `tests/` · `_backlog/`）只放该子树专属指令。搜索限定 `packages/`、`tests/`、`checks/`、`docs/`，不扫 `vendor/`、`runtime/`、`packages/*/lib/`。
+子树 `AGENTS.md` 六份（`docs/` · `checks/` · `notes/` · `packages/deep-research-pack/` · `tests/` · `_backlog/`）只放该子树专属指令。搜索限定 `packages/`、`tests/`、`checks/`、`docs/` 与活跃 `notes/`（仓根 `.rgignore` 默认排除 `notes/archived/`），不扫 `vendor/`、`runtime/`、`packages/*/lib/`。
 
 ## 最小命令表（fresh clone 详序 = [docs/guides/bootstrap.md](docs/guides/bootstrap.md)；全量字典 = [docs/reference/commands.md](docs/reference/commands.md)）
 
@@ -56,7 +56,7 @@ DSH Deep Research 插件：唯一自写包 [`packages/deep-research-pack`](packa
 1. **`vendor/dsh/` 只读铁律**：`vendor/dsh/`（tag `dsh-v0.2.1-rc.5` @ `b830ec950f`）是唯一机制权威，严禁就地改写（`vendor-pin` / `vendor-clean` 把守）；全局 `which dsh` 不作依据；仓外参考仓登记在 [docs/reference/external.md](docs/reference/external.md)。
 2. **双 home 隔离与凭据红线**：`source tools/env.sh` 把开发态锁进 `runtime/harness-home/`，不动日用 `~/.dsh`；永不提交凭据。
    **keyless** = 无凭据可跑（含 `preset.e2e` 真挂载与 `release.entry --install-only`）；**真模型档**闭集正本 = [smoke-contract.test.mjs](tests/checks/shared/smoke-contract.test.mjs)（`REAL_MODEL`），凭据配在 `runtime/harness-home/.credentials.yaml`（`DEEPSEEK_API_KEY` 同时服务 chat 与 web 搜索）。
-3. **开工先查 `notes/`，按需写 Note**：改代码前按机制名查 `notes/`；只有承载持久决定理由的变更才**同一变更**写 Note（机械与局部编辑豁免）；取代检查、格式与毕业改写见 [notes/AGENTS.md](notes/AGENTS.md)。
+3. **全仓 ADR 三步找法与按需写 Note**：开工查“选了什么 + 为何不选别的”一律走三步——① 读受影响域的 `docs/contracts/*.md` 或顶层合同（`docs/{architecture,testing,policy}.md`，含域内 `implemented/` 与 `notes/rejected/` 指针）；② 查 [docs/decisions.md](docs/decisions.md) 对应领域宪法短锚 + 扫 `notes/rejected/`；③ 搜活跃 `notes/`（`.rgignore` 屏蔽 `archived/`）。只有承载持久决定理由的变更才**同一变更**写 Note（新决策默认落 `notes/` + 挂靠合同页，不新开 D 号；机械/局部编辑豁免）；取代/复活核销与毕业改写见 [notes/AGENTS.md](notes/AGENTS.md)。
 4. **DSH 全局纪律与证据匹配**：全量逐源三态正本 = [docs/reference/discipline-matrix.md](docs/reference/discipline-matrix.md)（fail-loud · model-visible ⟺ logged · registrations are effects · plugins not loop changes · verify the world · 新门禁/契约测试先红后绿 · 未跑 ≠ 通过）。
    证据路由 = [dev-loop.md §2](docs/guides/dev-loop.md)，单点机制先看 [probes/](probes/README.md)，**命名即车道**（[D53](docs/decisions.md#d53)），研发宪章 = [CONTRIBUTING §Development charter](CONTRIBUTING.md#development-charter)。
 5. **编辑本文件与预算红线**：根 `AGENTS.md` 只留每轮常驻指令（不建 `.claude/` 或 `CLAUDE.md`），常驻文档 **UTF-8 字节上限**由 [checks/doc-budgets.json](checks/doc-budgets.json) 把守（超限处置序：下放 → 压缩 → 同变更登记理由升顶，正本 = [docs/AGENTS.md](docs/AGENTS.md)）。术语速查见 [docs/reference/glossary.md](docs/reference/glossary.md)。

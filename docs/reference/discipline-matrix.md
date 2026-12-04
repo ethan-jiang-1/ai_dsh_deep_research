@@ -76,8 +76,8 @@
 
 | DSH 做法 | 本仓落点 | 状态 |
 |---|---|---|
-| Agent Note 生命周期（proposed/implemented/rejected + archived 冻结） | notes/ 四目录全在场：proposed/ · implemented/ · **[archived/](../../notes/archived/AGENTS.md)**（冻结快照，2026-09-27 用户指令启用；含事故复盘）· rejected/；`postmortem/` 已于 2026-10-30 退役（事故复盘冻结进 archived/）；冻结纪律 = archived/README | 照搬 |
-| Every new Note triggers a supersession check（同决定搜树：更新/互链/吸收后删） | AGENTS §notes 取代检查 bullet + notes/README §决定覆盖与取代检查（SDLC reference 01 吸纳） | 照搬 |
+| Agent Note 生命周期（proposed/implemented/rejected + archived 冻结） | notes/ 四目录全在场：proposed/ · implemented/ · **[archived/](../../notes/archived/AGENTS.md)**（冻结快照，含事故复盘；仓根 `.rgignore` 默认屏蔽检索，核心负知识留活跃）· rejected/（`note-owner` 强制活 `docs/` 入链）；`postmortem/` 已退役迁入 `archived/`；冻结纪律 = archived/AGENTS | 照搬 |
+| Every new Note triggers a supersession check（同决定搜树：更新/互链/吸收后删） | [notes/AGENTS.md](../../notes/AGENTS.md) §每新增一篇 Note：取代与复活核销检查 + [notes/README.md](../../notes/README.md) §主动清理（SDLC reference 01 吸纳） | 照搬 |
 | Alternatives considered mandatory（没记击败了什么 = 会重开讼） | guides/dev-loop.md §4 骨架 + note-format 门禁（## 输掉的方案在场断言） | 照搬 |
 | Implemented Note 保持 current（路径/默认值随实现同 diff；逆转写新 Note 互链） | [notes/implemented/AGENTS.md](../../notes/implemented/AGENTS.md) 头注 + [notes/README.md](../../notes/README.md) 时态表；毕业 = 正文改写（guides/dev-loop.md §4）。（根 AGENTS §notes 已压成指针，具体条文在子树——2026-10-19 复核修正） | 照搬 |
 | Note 格式机械化（verify-agent-note-format） | verify 门禁 note-format（regex 版 + grandfather 条款——本仓轻量适配） | 带证据适配 |

@@ -65,7 +65,7 @@ skill = 盘上目录本身**（单一事实源：`ls packages/deep-research-pack
 跨角色硬契约（证据 frontmatter 等）住[研究手册](../../packages/deep-research-pack/content/manual.md)。
 
 **脚本层（D45）**：analyst 的 `wave-execution` skill 承载同质 wave 执行器——Lead 用
-`subagent(agent_preset=research-wave)` 派它（D47），child 继承薄 worker 组合（无 Team/goal/ask-user/present/subagent，不会递归 workflow）；只做 deep-dive 的 lens×topic 取证，child 写 evidence、executor 对账写 `waves/<wave>.json`。它不是研究角色，也不计入 `presets/` 角色清单；`spawn_teammate` 不能替代（队友 composeFrom Lead，没有 `research-wave` 的 workflow 组合）。
+`subagent(agent_preset=research-wave)` 派它（D47），child 继承薄 worker 组合（无 Team/goal/ask-user/present/subagent，不会递归 workflow）；只做 deep-dive 的 lens×topic 取证，child 写 evidence、executor 对账写 `waves/<wave>.json`。它不是研究角色，也不计入 `presets/` 角色清单；`spawn_teammate` 不能替代（队友 composeFrom Lead，没有 `research-wave` 的 workflow 组合）。主通道编排仍禁走 workflow，详见 [workflow-adoption 否决](../../notes/rejected/architecture/2026-09-30-workflow-adoption.md)。
 
 ## 3. 信噪比策略落点（L3 判据 4：显式机制，不靠模型自觉）
 

@@ -5,7 +5,7 @@ intent: 沉淀上游源码考古、双源冲突排雷、最终架构定案、全
 
 # ADR 架构定案：兼容 `vendor/dsh` 原生 SSOT 与全仓 ADR 检索协议
 
-> 本文件承接首轮诊断报告 [2026-12-04-adr-lineage-and-progressive-disclosure.md](2026-12-04-adr-lineage-and-progressive-disclosure.md)，记录二轮深入推敲、上游 `vendor/dsh` 一手机制考古、备选方案排雷，以及**用户确认的最终架构定案**。后续实施由问题卡 [2026-12-04-adr-lineage-dsh-native-ssot.md](../../issues/2026-12-04-adr-lineage-dsh-native-ssot.md) 承接推进。
+> 本文件承接首轮诊断报告 [2026-12-04-adr-lineage-and-progressive-disclosure.md](2026-12-04-adr-lineage-and-progressive-disclosure.md)，记录二轮深入推敲、上游 `vendor/dsh` 一手机制考古、备选方案排雷，以及**用户确认的最终架构定案**。后续实施由问题卡 [2026-12-04-adr-lineage-dsh-native-ssot.md](../../settled_issues/2026-12-04-adr-lineage-dsh-native-ssot.md) 承接推进。
 
 ---
 
@@ -27,13 +27,13 @@ intent: 沉淀上游源码考古、双源冲突排雷、最终架构定案、全
    - 决定列：7,179 B（40.2%）；
    - 路由列：7,842 B（43.9%），其中**仅相对 URL 路径字符就占 5,716 B（占整文件 32.0%）**。
 2. **预算位置与指标错配**：
-   - [docs/decisions.md](../../../docs/decisions.md) **不在** [checks/doc-budgets.json](../../../checks/doc-budgets.json) 的常驻文档预算表中；其 `20 KB` 硬顶仅硬编码在 [decisions-now.test.mjs](../../../tests/checks/repo/decisions-now.test.mjs)（`BYTE_CEILING = 20 * 1024`）。
+   - [docs/decisions.md](../../../../docs/decisions.md) **不在** [checks/doc-budgets.json](../../../../checks/doc-budgets.json) 的常驻文档预算表中；其 `20 KB` 硬顶仅硬编码在 [decisions-now.test.mjs](../../../../tests/checks/repo/decisions-now.test.mjs)（`BYTE_CEILING = 20 * 1024`）。
    - 该上限原意是防 D56 前单行写 250 字散文墙，但单行密度已由 `DECISION_MAX = 100` / `REFS_MAX = 120` 把守；给单调递增的 $\Omega(N)$ 编号表加固定 $O(1)$ 总字节硬顶在数学上必然反复撞墙（16 KB → 20 KB 仅隔两周）。
 3. **全仓 `D#` 外部引用实测（共 247 处）**：
    - 分布：`docs/` 82 处、`_backlog/` 87 处（含 `_archived/`）、`notes/` 65 处、`checks/tests/` 4 处、其余 9 处；
    - **冷热分化极严重**：`D41`(14)、`D40`(11)、`D18`(10)、`D60`(9)、`D53`(9)、`D56`(8) 是高频跨切面宪法锚点；但有 **28 / 65 条 D 号（43%）在全仓外部仅被引用 0–1 次**，大量局部功能或单次缺陷修复规则（如 `D49`、`D64`、`D65`）缺乏准入门槛而持续挤占总表。
 4. **关联文档约束实测**：
-   - [docs/README.md](../../../docs/README.md) 已达 **8,158 / 8,192 B（99.6%，仅余 34 B）**，且 [docs-consistency.test.mjs](../../../tests/checks/repo/docs-consistency.test.mjs) 要求 `docs/` 下每个 tracked `.md` 必须在 `docs/README.md §文档地图` 登记；
+   - [docs/README.md](../../../../docs/README.md) 已达 **8,158 / 8,192 B（99.6%，仅余 34 B）**，且 [docs-consistency.test.mjs](../../../../tests/checks/repo/docs-consistency.test.mjs) 要求 `docs/` 下每个 tracked `.md` 必须在 `docs/README.md §文档地图` 登记；
    - `notes/archived/` 176 篇已做 sha256 封印（`note-seal`），永不可编辑；`md-links` 与 `md-anchors` 已免扫 `notes/archived/*.md` 出链，但仍校验活面与 `_backlog/_archived/` 的链接与 `#dN` 锚点。
 
 ---
@@ -92,7 +92,7 @@ intent: 沉淀上游源码考古、双源冲突排雷、最终架构定案、全
 |---|---|---|---|
 | **现行合同与域级入口** | `docs/architecture.md` · `docs/testing.md` · `docs/policy.md` · 9 份 `docs/contracts/*.md` | 当前行为、不变量、架构边界；以及**指向本域核心 `notes/implemented/` 与全部活跃 `notes/rejected/` 的指针链接** | 只放极短链接指针（一句话边界 + 相对链接），**绝不复述**备选推理正文 |
 | **唯一 ADR 正本** | `notes/{proposed,implemented,rejected}/<class>/*.md`（+ 冻结 `archived/`） | 完整 `## Problem`、`## Decision`/`## Proposal`、`## Alternatives considered`（为何不选 Y）、重启/复活条件与验证实录 | 沿用上游 `note-tree` 与 `note-format`，不加自定义 `Domain:` 头、不建 `notes/INDEX.md` |
-| **跨切面宪法短锚** | [docs/decisions.md](../../../docs/decisions.md) | 仅登记全仓跨切面、需短码高频引用的宪法级决定（承接既有 `D1–D65` 锚点零断链），**按 6 域分节** | **新决策默认不再发 D 号**；只锁单行密度与活载体，不设固定总字节死顶 |
+| **跨切面宪法短锚** | [docs/decisions.md](../../../../docs/decisions.md) | 仅登记全仓跨切面、需短码高频引用的宪法级决定（承接既有 `D1–D65` 锚点零断链），**按 6 域分节** | **新决策默认不再发 D 号**；只锁单行密度与活载体，不设固定总字节死顶 |
 
 ### 4.2 全仓统一的「ADR 标准找法协议」（必须让整个 repo 明白怎么找）
 
@@ -101,7 +101,7 @@ intent: 沉淀上游源码考古、双源冲突排雷、最终架构定案、全
 1. **第一步 · 查所属域的现行合同页（最优先、免猜关键词）**：
    - 先打开受影响子系统的合同页（`docs/architecture.md` / `docs/contracts/*.md` / `docs/testing.md` / `docs/policy.md`），顺手读完该页挂出的**本域核心 `notes/implemented/` 决定理由**与**本域全部 `notes/rejected/` 已否决禁区**。
 2. **第二步 · 查宪法短锚与全局禁区（防跨切面撞红线）**：
-   - 打开 [docs/decisions.md](../../../docs/decisions.md)，直接定位到对应**领域小节**（6 域之一）速扫跨切面宪法约束；
+   - 打开 [docs/decisions.md](../../../../docs/decisions.md)，直接定位到对应**领域小节**（6 域之一）速扫跨切面宪法约束；
    - 提出新方案或改架构前，扫一眼 `notes/rejected/` 目录树（活跃否决件极少，3 秒全览标题与 `Status:` 裁决，**彻底免疫 `workflow` vs `wave` 这类词汇漂移**）。
 3. **第三步 · 检索活跃 `notes/`（默认屏蔽历史噪音）**：
    - 直接在默认检索范围搜索活跃 `notes/`（仓根 `.rgignore` 默认排除 `/notes/archived/`，只搜高信噪的 `implemented/`、`rejected/`、`proposed/`）；
@@ -111,19 +111,19 @@ intent: 沉淀上游源码考古、双源冲突排雷、最终架构定案、全
 
 | # | 触达面 | 必须承载的清晰指引 |
 |---|---|---|
-| 1 | 根 [AGENTS.md](../../../AGENTS.md) | 布局表默认搜索范围**纳入 `notes/`**（注明 `.rgignore` 默认排除 `notes/archived/`）；硬红线 §3 浓缩写入「ADR 三步找法：合同页直链 → `decisions.md` 域节 → 活跃 `notes/` 与 `notes/rejected/`」（严守 16 KB 预算） |
-| 2 | [docs/README.md](../../../docs/README.md) | 30 秒速查表**单列一行**「查决策理由 / 为何不选别的 / 已否决路线 → `docs/decisions.md` + 对应合同页 + `notes/{implemented,rejected}/`」；文档地图明示 `notes/` 为唯一 ADR 理由正本（收紧冗余措辞，严守 8,192 B 预算） |
-| 3 | [docs/AGENTS.md](../../../docs/AGENTS.md) | 明确两层正本分工与 D 号严准入红线；精确澄清 slop 清单第 5 条——禁复述局部备选推理过程，**允许且要求合同页用一行链接挂靠本域 `notes/implemented/` 与 `notes/rejected/`** |
-| 4 | [docs/decisions.md](../../../docs/decisions.md) | 页首读法宣告全仓 ADR 分工与找法（宪法短锚 vs `notes/` 正本 vs `docs/contracts/` 域挂靠）及新 D 号严准入；全表按 **6 域分节**（`总架构与 seam` / `角色与方法论` / `运行态、数据与交付` / `研究驾驶舱` / `验证与评测` / `工程治理与文档`），保留全部 `<a id="dN"></a>` |
+| 1 | 根 [AGENTS.md](../../../../AGENTS.md) | 布局表默认搜索范围**纳入 `notes/`**（注明 `.rgignore` 默认排除 `notes/archived/`）；硬红线 §3 浓缩写入「ADR 三步找法：合同页直链 → `decisions.md` 域节 → 活跃 `notes/` 与 `notes/rejected/`」（严守 16 KB 预算） |
+| 2 | [docs/README.md](../../../../docs/README.md) | 30 秒速查表**单列一行**「查决策理由 / 为何不选别的 / 已否决路线 → `docs/decisions.md` + 对应合同页 + `notes/{implemented,rejected}/`」；文档地图明示 `notes/` 为唯一 ADR 理由正本（收紧冗余措辞，严守 8,192 B 预算） |
+| 3 | [docs/AGENTS.md](../../../../docs/AGENTS.md) | 明确两层正本分工与 D 号严准入红线；精确澄清 slop 清单第 5 条——禁复述局部备选推理过程，**允许且要求合同页用一行链接挂靠本域 `notes/implemented/` 与 `notes/rejected/`** |
+| 4 | [docs/decisions.md](../../../../docs/decisions.md) | 页首读法宣告全仓 ADR 分工与找法（宪法短锚 vs `notes/` 正本 vs `docs/contracts/` 域挂靠）及新 D 号严准入；全表按 **6 域分节**（`总架构与 seam` / `角色与方法论` / `运行态、数据与交付` / `研究驾驶舱` / `验证与评测` / `工程治理与文档`），保留全部 `<a id="dN"></a>` |
 | 5 | 9 份 `docs/contracts/*.md` + `docs/{architecture,testing,policy}.md` | 补齐 100% 活跃 `notes/rejected/` 入链 + 补齐 18 篇此前漏出 `docs/` 的 `implemented/{architecture,feature}` 核心 Note 挂靠（顶部读法或尾部极简 `## 关键决策与已否决路线` 指针区） |
-| 6 | 仓根 `.rgignore` + [notes/AGENTS.md](../../../notes/AGENTS.md) + [notes/README.md](../../../notes/README.md) | 新增仓根 `.rgignore` 屏蔽 `/notes/archived/`（对齐 `vendor/dsh/.rgignore`）；`notes/AGENTS.md` §取代检查明确展开为 `implemented/` + **`rejected/`（含复活核销闭环）** + `docs/decisions.md`（若触及 D 号） |
-| 7 | [`_backlog/AGENTS.md`](../../AGENTS.md) + [`_backlog/issues/README.md`](../../issues/README.md) + `_backlog/methods/{requirements-elicitation,requirements-synthesis,issue-to-note}.md` | 统一写入三步 ADR 找法；开卡骨架 `## 已知与未决` 增设软提示项「**历史 ADR 与否决边界核对**」；修正 `requirements-elicitation.md:61` 直指合同页、`decisions.md` 与 `notes/rejected/`；`requirements-synthesis.md` 对比方案时显式核对 `rejected/` 重启条件；**升级 `issue-to-note.md` 建立「负知识 / `rejected` 吐出机制」（见 §4.4）** |
-| 8 | [docs/guides/dev-loop.md](../../../docs/guides/dev-loop.md) + [.agents/skills/reviewing-a-delivery/SKILL.md](../../../.agents/skills/reviewing-a-delivery/SKILL.md) + [.agents/skills/archiving-a-note/SKILL.md](../../../.agents/skills/archiving-a-note/SKILL.md) | `dev-loop.md` 开工核对影响面指向三步找法；`reviewing-a-delivery` 交付自审补「是否打破合同页挂出的 `rejected/` 或触发其重启条件」；`archiving-a-note` 对齐上游归档红线（仍被活跃 D 号/合同页/负知识引用的核心 Note 不论年龄一律留活跃） |
+| 6 | 仓根 `.rgignore` + [notes/AGENTS.md](../../../../notes/AGENTS.md) + [notes/README.md](../../../../notes/README.md) | 新增仓根 `.rgignore` 屏蔽 `/notes/archived/`（对齐 `vendor/dsh/.rgignore`）；`notes/AGENTS.md` §取代检查明确展开为 `implemented/` + **`rejected/`（含复活核销闭环）** + `docs/decisions.md`（若触及 D 号） |
+| 7 | [`_backlog/AGENTS.md`](../../../AGENTS.md) + [`_backlog/issues/README.md`](../../../issues/README.md) + `_backlog/methods/{requirements-elicitation,requirements-synthesis,issue-to-note}.md` | 统一写入三步 ADR 找法；开卡骨架 `## 已知与未决` 增设软提示项「**历史 ADR 与否决边界核对**」；修正 `requirements-elicitation.md:61` 直指合同页、`decisions.md` 与 `notes/rejected/`；`requirements-synthesis.md` 对比方案时显式核对 `rejected/` 重启条件；**升级 `issue-to-note.md` 建立「负知识 / `rejected` 吐出机制」（见 §4.4）** |
+| 8 | [docs/guides/dev-loop.md](../../../../docs/guides/dev-loop.md) + [.agents/skills/reviewing-a-delivery/SKILL.md](../../../../.agents/skills/reviewing-a-delivery/SKILL.md) + [.agents/skills/archiving-a-note/SKILL.md](../../../../.agents/skills/archiving-a-note/SKILL.md) | `dev-loop.md` 开工核对影响面指向三步找法；`reviewing-a-delivery` 交付自审补「是否打破合同页挂出的 `rejected/` 或触发其重启条件」；`archiving-a-note` 对齐上游归档红线（仍被活跃 D 号/合同页/负知识引用的核心 Note 不论年龄一律留活跃） |
 
 ### 4.3 五条防漂移机械与制度闭环
 
 1. **`note-owner` 门禁对称扩到 `notes/rejected/`（最硬防线）**：
-   - 在 [c-notes.mjs](../../../checks/verify/gates/c-notes.mjs) 中扩展 `note-owner`：每篇活跃 `notes/rejected/` 必须拥有**至少一条来自活 `docs/`（`architecture/testing/policy/decisions/contracts/guides`）的入链**（不是单向出链，而是**活文档入链**！）。
+   - 在 [c-notes.mjs](../../../../checks/verify/gates/c-notes.mjs) 中扩展 `note-owner`：每篇活跃 `notes/rejected/` 必须拥有**至少一条来自活 `docs/`（`architecture/testing/policy/decisions/contracts/guides`）的入链**（不是单向出链，而是**活文档入链**！）。
    - 效果：否决件物理上不可能成为孤岛；复活删除否决件时，`md-links` 自动逼迫合同页同步摘链，双向闭环！
 2. **重构 `decisions-now.test.mjs` + 登记 `_backlog/triggers.md` 重议阈值**：
    - `tableOf` 支持 `## 已定` 下按 `### <领域>` 分表汇总解析（继续强制 D 号 `1..max` 连续、无重号、全锚点在首列、单行 `≤100`/`≤120` 字、至少 1 条活载体链接、退役行带 `#dN` 取代者）；
@@ -131,19 +131,19 @@ intent: 沉淀上游源码考古、双源冲突排雷、最终架构定案、全
 3. **新增全仓找法防回归守卫（`docs-consistency.test.mjs`）**：
    - 机械断言：仓根 `.rgignore` 存在且含 `/notes/archived/`；根 `AGENTS.md` 默认搜索范围纳入 `notes/`；`docs/README.md`、`docs/decisions.md`、`_backlog/AGENTS.md`、`notes/AGENTS.md` 均保留清晰的 ADR / `notes/rejected/` 找法指针（防后续文档压缩时悄悄删丢）。
 4. **现存 `workflow-adoption` vs `D45` 脱节清偿**：
-   - 核对 [2026-09-30-workflow-adoption.md](../../../notes/rejected/architecture/2026-09-30-workflow-adoption.md) 与 [2026-11-10-wave-execution-lens-fanout.md](../../../notes/implemented/architecture/2026-11-10-wave-execution-lens-fanout.md)（[D45](../../../docs/decisions.md#d45)）：把「主通道轨仍否决（不替代 Agent Teams）、受控内线轨已由 D45 满足落地」的边界对齐并互链（或在吸收全部独有负知识后收口旧件），消除现存文档自相矛盾。
+   - 核对 [2026-09-30-workflow-adoption.md](../../../../notes/rejected/architecture/2026-09-30-workflow-adoption.md) 与 [2026-11-10-wave-execution-lens-fanout.md](../../../../notes/implemented/architecture/2026-11-10-wave-execution-lens-fanout.md)（[D45](../../../../docs/decisions.md#d45)）：把「主通道轨仍否决（不替代 Agent Teams）、受控内线轨已由 D45 满足落地」的边界对齐并互链（或在吸收全部独有负知识后收口旧件），消除现存文档自相矛盾。
 5. **9 条仅链 `notes/archived/` 的 D 号边界核验**：
    - 冻结件一字节不动；逐条核对 `D4, D9, D14, D15, D17, D21, D22, D23, D27` 对应的活合同页，确保其仍然生效的核心“为何不选 Y”边界已清楚落在活面合同中。
 
 ### 4.4 `_backlog/methods/issue-to-note.md` 的负知识（`rejected`）吐出闭环
 
-大量极具价值的否决论证其实在 `_backlog/` 推敲阶段就被“消化掉”了（没写一行代码就排除了诱人错路）。现行 [issue-to-note.md](../../methods/issue-to-note.md) 存在三个盲区：① `并入已有` 硬映射到 `none`、`不做` 轻易走 `none`，导致高价值负知识沉死在 `_backlog/_archived/settled_issues/`，对活面 ADR 不可见；② `现在做` 只写主线 `implemented` Note，未提示检查是否伴生了需要独立成篇的 `rejected` 路线；③ 路径示例缺少必填 `<class>/` 目录（且未要求吐出 `rejected` 后同步挂链到所属活 `docs/` 合同页）。
+大量极具价值的否决论证其实在 `_backlog/` 推敲阶段就被“消化掉”了（没写一行代码就排除了诱人错路）。现行 [issue-to-note.md](../../../methods/issue-to-note.md) 存在三个盲区：① `并入已有` 硬映射到 `none`、`不做` 轻易走 `none`，导致高价值负知识沉死在 `_backlog/_archived/settled_issues/`，对活面 ADR 不可见；② `现在做` 只写主线 `implemented` Note，未提示检查是否伴生了需要独立成篇的 `rejected` 路线；③ 路径示例缺少必填 `<class>/` 目录（且未要求吐出 `rejected` 后同步挂链到所属活 `docs/` 合同页）。
 
 定案升级规则（归卡关闭前必过一次**「负知识吐出检视」**）：
 
 | 卡的结论倾向 | 推敲中若否决了“不记住就会重犯的诱人方案” | 吐出落点与同步动作 |
 |---|---|---|
-| **不做** | 满足 [notes/rejected/AGENTS.md](../../../notes/rejected/AGENTS.md) 进门两条（明确否决 + 易被重提） | **必须吐出** `notes/rejected/<class>/YYYY-MM-DD-<topic>.md`（含原方案 / 否决理由 / 重启条件），并**同变更挂入所属活 `docs/` 合同页**（`note-owner` 机械兜底），不走 `none` 沉死在归档卡 |
+| **不做** | 满足 [notes/rejected/AGENTS.md](../../../../notes/rejected/AGENTS.md) 进门两条（明确否决 + 易被重提） | **必须吐出** `notes/rejected/<class>/YYYY-MM-DD-<topic>.md`（含原方案 / 否决理由 / 重启条件），并**同变更挂入所属活 `docs/` 合同页**（`note-owner` 机械兜底），不走 `none` 沉死在归档卡 |
 | **并入已有 / 以后做** | 虽未新写代码，但通过实证/考古排除了一条诱人错误路径（例如决定维持现状而非自造机制） | **不默认吞进 `none`**：已有同决定 owner Note → 把输掉的方案与证据**回写进该 owner Note 的 `## Alternatives considered`**；若属于独立诱人路线且无现成 owner → **吐出独立 `notes/rejected/<class>/YYYY-MM-DD-<topic>.md`** 并挂入所属活 `docs/` 合同页（若推敲无防复犯价值才选 `none`/`deferred`） |
 | **现在做**（落 `implemented` / `proposed`） | ① 常规同题备选方案<br>② 推敲中同时正式否决了另一条**独立成题、极可能被单独重提**的路线 | ① 常规备选统一吐进主线 `implemented` Note 的 `## Alternatives considered`（不另开 `rejected/`）；<br>② 独立成题的重大否决允许**拆分吐出伴生 `notes/rejected/<class>/...`** 并挂入对应活 `docs/` 合同页（先例：`frontmatter-caliber-gate.md` 从 `data-caliber` RFC 独立析出） |
 

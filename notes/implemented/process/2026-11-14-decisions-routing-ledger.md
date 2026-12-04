@@ -25,9 +25,9 @@ Status: implemented
 
 ## 判据形状
 
-- 权威：`docs/decisions.md` 的 GFM 表（结构化）+ 盘上文件 + git 跟踪集（`git ls-files`）。
-- 读取方：`tests/checks/decisions-now.test.mjs` 的纯函数 `validateDecisionsLedger(text, { exists, isTracked })`；谓词注入，因此变异输入不依赖真盘。
-- 坏输入：决定列 >100 字；路由列 >120 字或为空；纯散文 / 仅 `#dN` 路由；仅链冻结层、未跟踪或不存在的文件；缺号 / 重号 / 末号不足；未转义 `|` 造成列数 ≠3；表内空行；已定节出现引用块横幅；退役行缺取代者锚点；超字节硬顶。
+- 权威：`docs/decisions.md` 的 GFM 表（结构化，按领域分节，见后续演进 [ADR 脉络与 DSH 原生 SSOT Note](./2026-12-04-adr-lineage-dsh-native-ssot.md)）+ 盘上文件 + git 跟踪集（`git ls-files`）。
+- 读取方：`tests/checks/repo/decisions-now.test.mjs` 的纯函数 `validateDecisionsLedger(text, { exists, isTracked })`；谓词注入，因此变异输入不依赖真盘。
+- 坏输入：决定列 >100 字；路由列 >120 字或为空；纯散文 / 仅 `#dN` 路由；仅链冻结层、未跟踪或不存在的文件；缺号 / 重号 / 末号不足；未转义 `|` 造成列数 ≠3；表内空行；已定节出现引用块横幅；退役行缺取代者锚点。（原 16/20 KB 固定全文件字节死顶已由 [ADR 脉络与 DSH 原生 SSOT Note](./2026-12-04-adr-lineage-dsh-native-ssot.md) 演进为「严控新 D 号宪法准入 + 单格密度硬门 + `_backlog/triggers.md` `>32 KB` 拆分触发器」。）
 - 旧形态：以 `split(' | ')` 切列、`n <= 54` 硬编码；已转为转义感知三列解析与动态 `1..max`，不留兼容分支。
 - 反证：同文件 6 组变异（a–f）逐个红；真台账在旧文本上红（见下）。
 
@@ -55,6 +55,6 @@ Status: implemented
 
 ## Related
 
-> 关联：[D56](../../../docs/decisions.md#d56)；[docs/AGENTS.md](../../../docs/AGENTS.md)；
+> 关联：[D56](../../../docs/decisions.md#d56)；后续演进 [ADR 脉络与 DSH 原生 SSOT Note](./2026-12-04-adr-lineage-dsh-native-ssot.md)；[docs/AGENTS.md](../../../docs/AGENTS.md)；
 > [决策台账](../../../docs/decisions.md)；[judgment-design](../../../_backlog/methods/judgment-design.md)；
 > 跨仓建议来源 = `ai_dsh_company` 的 2026-11-14 deep-research decisions proposal（作者本地材料，吸收结果见本 Note）。

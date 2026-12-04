@@ -18,14 +18,14 @@
   - **`implemented/`** — 决定已交付。本篇记录决定了什么、输掉了什么，并且**与真实落点保持同步**：
     代码后来移动了文件、改了包名或默认值，Note 在**同一个变更**里跟着改（事实面：路径、名称、结构；
     **不是**改决定）。见 [implemented/AGENTS.md](implemented/AGENTS.md)。
-  - **`rejected/`** — 提案被考虑并否决。只在它的理由能防止一个诱人的、有意义的错误时保留，否则删整篇。
+  - **`rejected/`** — 提案被考虑并否决。只在它的理由能防止一个诱人的、有意义的错误时保留，否则删整篇；每篇活跃否决件须有所属活 `docs/` 入链指针（`note-owner` 把守）。
 - **Class**（嵌套目录）是决定的**种类**——见 [§分类](#分类)。
 
 文件名里的日期是**主题首次被提出**的日期（按 git 历史）。Note 之间的互引一律用相对 Markdown 链接
 （相对链接写法：`[topic]` 指向 `…/implemented/architecture/<日期>-<slug>.md`），**不写裸文字或编号**——链接可被机械检查，
 且随搬家自动正确。
 
-活跃树就是工作清单：按 lifecycle/class 浏览，或在仓里检索。**不建 `notes/INDEX.md`**：索引重复路径
+活跃树就是工作清单：按 lifecycle/class 浏览，或在仓里检索（仓根 [`.rgignore`](../.rgignore) 自动排除 `notes/archived/`）。**不建 `notes/INDEX.md`**：索引重复路径
 元数据，还让所有无关的 Note 变更争抢同一个生成文件。仍有历史决策价值、但已不大可能指导未来工作的
 Note 搬到冻结树 [`archived/`](archived/AGENTS.md)。
 
@@ -181,7 +181,7 @@ Status: <status>
 搬家 = 同一变更里改 `Status:` 行并重新满足目标目录的骨架，否则门禁判红。具体地：
 `proposed/` → `implemented/` 要把 `## Proposal` 改写成现在时的 `## Decision`，把 `## Acceptance criteria` 与
 `## Risks` 折进 `## Consequences`（或一个现在时的 `## Verification`/`## Testing` 节，说明什么在钉住行为），
-并把计划换成已交付的事实；`proposed/` → `rejected/` 只加状态行的理由并冻结。
+并把计划换成已交付的事实；`proposed/` → `rejected/` 改 `Status: rejected — <理由>` 并同变更在所属活 `docs/` 挂入链（`note-owner` 把守）。
 
 ## 与上游的差异
 
@@ -206,7 +206,7 @@ Status: <status>
 ## 主动清理：把"隔一阵子清一次"变成同 diff 动作
 
 判定只看**"还指不指导当前工作"**，不看年龄。触发点三个：
-1. **写时**：新增或修订 D 号、换 pin、改角色/机制的同 diff——搜同机制旧 Note；被取代者按 §何时写一篇 处置。
+1. **写时**：新增或修订 D 号、换 pin、改角色/机制的同 diff——搜同机制旧 Note 与 `notes/rejected/`（核对是否命中重启条件）；被取代或复活者按 [notes/AGENTS](AGENTS.md) 与 §何时写一篇 处置。
 2. **审时**：[reviewing-a-delivery](../.agents/skills/reviewing-a-delivery/SKILL.md) 的跨面自审加一条：
    这次决定是否让某篇旧 Note 的现在时结论变假？
 3. **发布前 / 换 pin 后**：按机制名抽查旧 Note（不按年龄、不通读），只处理"现在时结论已假"的。

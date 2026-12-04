@@ -44,6 +44,86 @@ test('归档卡的去向是 inline code 也认；指向 notes/ 以外的目标�
   assert.deepEqual(green, [])
 })
 
+// 负例留证 2026-12-04：ADR SSOT 独立对抗复核检出类级漏洞——原 dispositionTargetOf 先匹配任意行内代码再看链接，
+// 导致「> 去向：rejected — [Note](../../../notes/rejected/...)（已挂入所属活 `docs/`）」或链接文本含反引号时
+// 误取 `docs/`，静默放过未暂存的 Note。现按行内最先出现者解析（完整 `[text](url)` 优先于内嵌反引号）。
+test('去向行链接后附带反引号注释或链接文本含反引号时仍准确锁住 Note 配对（防 fail-open）', () => {
+  const rejNote = 'notes/rejected/architecture/2026-12-04-foo.md'
+  const trailingCodeCard = `---\nstatus: 已结\nopened: 2026-12-04\n---\n\n# Foo\n> 状态：已结 ｜ 可关闭：是\n> 去向：rejected — [否决 Note](../../../${rejNote})（已挂入所属活 \`docs/\`）\n`
+  const red1 = stagedChangePairingProblems({
+    staged: changes([['A', CARD]]),
+    ...harness(new Map([[CARD, trailingCodeCard]])),
+  })
+  assert.equal(red1.length, 1, '链接后的反引号 `docs/` 不得遮蔽前面真正的 Note 链接')
+  assert.match(red1[0], /notes\/rejected\/architecture\/2026-12-04-foo\.md/)
+
+  const green1 = stagedChangePairingProblems({
+    staged: changes([['A', CARD], ['A', rejNote]]),
+    ...harness(new Map([[CARD, trailingCodeCard], [rejNote, '# Agent Note\n']])),
+  })
+  assert.deepEqual(green1, [])
+
+  const codeInLinkTextCard = `---\nstatus: 已结\nopened: 2026-12-04\n---\n\n# Foo\n> 状态：已结 ｜ 可关闭：是\n> 去向：rejected — [\`foo-reject\`](../../../${rejNote})\n`
+  const red2 = stagedChangePairingProblems({
+    staged: changes([['A', CARD]]),
+    ...harness(new Map([[CARD, codeInLinkTextCard]])),
+  })
+  assert.equal(red2.length, 1, '链接文本内的反引号不得遮蔽该链接的目标路径')
+  assert.match(red2[0], /notes\/rejected\/architecture\/2026-12-04-foo\.md/)
+
+  const codeFirstCard = `---\nstatus: 已结\nopened: 2026-12-04\n---\n\n# Foo\n> 状态：已结 ｜ 可关闭：是\n> 去向：implemented — \`${NOTE}\`（关联 [合同](../../../docs/policy.md)）\n`
+  const red3 = stagedChangePairingProblems({
+    staged: changes([['A', CARD]]),
+    ...harness(new Map([[CARD, codeFirstCard]])),
+  })
+  assert.equal(red3.length, 1, '行内代码目标在前、说明链接在后时仍锁住行内代码目标')
+  assert.match(red3[0], /notes\/implemented\/2026-11-13-x\.md/)
+
+  // 前置非路径反引号（如 `rejected` / `foo`）不得遮蔽后续 Note 链接
+  const leadingCodeCard = `---\nstatus: 已结\nopened: 2026-12-04\n---\n\n# Foo\n> 状态：已结 ｜ 可关闭：是\n> 去向：\`rejected\` — 否决 \`foo\`，见 [否决 Note](../../../${rejNote})\n`
+  const red4 = stagedChangePairingProblems({
+    staged: changes([['A', CARD]]),
+    ...harness(new Map([[CARD, leadingCodeCard]])),
+  })
+  assert.equal(red4.length, 1, '前置反引号说明词不得遮蔽真正的 Note 链接')
+  assert.match(red4[0], /notes\/rejected\/architecture\/2026-12-04-foo\.md/)
+
+  // 链接带 #fragment 时须剥离锚点：已暂存 → 绿，未暂存 → 红
+  const fragmentCard = `---\nstatus: 已结\nopened: 2026-12-04\n---\n\n# Foo\n> 状态：已结 ｜ 可关闭：是\n> 去向：implemented — [Note](../../../${NOTE}#decision)\n`
+  assert.deepEqual(
+    stagedChangePairingProblems({
+      staged: changes([['A', CARD], ['A', NOTE]]),
+      ...harness(new Map([[CARD, fragmentCard], [NOTE, '# Note\n']])),
+    }),
+    [],
+    '带 #anchor 的合法链接在 Note 已暂存时不得假红',
+  )
+  assert.equal(
+    stagedChangePairingProblems({
+      staged: changes([['A', CARD]]),
+      ...harness(new Map([[CARD, fragmentCard]])),
+    }).length,
+    1,
+    '带 #anchor 的链接在 Note 未暂存时必须判红',
+  )
+
+  // 同行多目标（主 implemented Note + 伴生 rejected Note）：任一未暂存必红，全部暂存才绿
+  const companionCard = `---\nstatus: 已结\nopened: 2026-12-04\n---\n\n# Foo\n> 状态：已结 ｜ 可关闭：是\n> 去向：implemented — [主 Note](../../../${NOTE}) · [伴生否决](../../../${rejNote})\n`
+  const redCompanion = stagedChangePairingProblems({
+    staged: changes([['A', CARD], ['A', NOTE]]),
+    ...harness(new Map([[CARD, companionCard], [NOTE, '# Note\n']])),
+  })
+  assert.equal(redCompanion.length, 1, '伴生 rejected Note 未暂存时必须判红')
+  assert.match(redCompanion[0], /notes\/rejected\/architecture\/2026-12-04-foo\.md/)
+  assert.deepEqual(
+    stagedChangePairingProblems({
+      staged: changes([['A', CARD], ['A', NOTE], ['A', rejNote]]),
+      ...harness(new Map([[CARD, companionCard], [NOTE, '# Note\n'], [rejNote, '# Reject\n']])),
+    }),
+    [],
+  )
+})
+
 test('ui.expected 变更：snapshot 未暂存 → 红；why 空 → 红；载体不存在 → 红；齐全 → 绿', () => {
   const expected = 'snapshots/replay/face/ui.expected.md'
   const snapshot = 'snapshots/replay/face/snapshot.json'

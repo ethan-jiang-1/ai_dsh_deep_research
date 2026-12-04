@@ -46,13 +46,13 @@ vendor/dsh/                    pinned submodule（只读铁律；tag 与钉 comm
 | present（交付） | `tool-present`（bundle + lead preset） | 成品声明：`final.md` / `final/vN` 是唯一成品 | 非 lead 的 present 仅作过程稿展示 |
 
 - **根角色身份（BUG-071）**：`tool-agent-team` 在 profile 级启用，vendor 无 per-preset 开关，所有根会话都会看到 `team:identity` 与 Team 工具。三个非 lead 角色的 persona 明确禁止调用 `spawn_teammate` / `team_task_*` / `wait_agent`。
-- **worker profiles（[D47](./decisions.md#d47)）**：`workers/research-worker.patch.yml`（叶子：fs/fs-search/skill/todo/web）与 `workers/research-wave.patch.yml`（叶子 + workflow engine/tool）。两者是非研究角色，不计入 `presets/` 角色清单。
+- **worker profiles（[D47](./decisions.md#d47)）**：`workers/research-worker.patch.yml`（叶子：fs/fs-search/skill/todo/web）与 `workers/research-wave.patch.yml`（叶子 + workflow engine/tool）。两者是非研究角色，不计入 `presets/` 角色清单；主通道不采纳 workflow 管道编排（否决边界与重启条件见 [workflow-adoption 否决](../notes/rejected/architecture/2026-09-30-workflow-adoption.md)）。
 - **团队层版本派生**：profile 安装 `@deepseek-ai/dsh-agent-team-profile@<运行中的 DSH 版本>`——安装侧取 DSH 安装锚版本，dev 通道 `tools/channel/boot-run.sh` 从运行中 `dsh --version` 派生，严禁用 `engines.dsh` 范围替代 exact 版本。
 
 ## 4. 工具面（四研究角色共同基座 + 差异；方法编辑见 D37）
 
 - **工具底座与角色差异**：全角色共持 `tool-fs` / `tool-fs-search` / `tool-skill` / `tool-todo`；**`tool-web`** 随非 Lead 研究角色（Scout/Analyst/Critic）与 workers 挂载（Lead 刻意不挂，不代跑搜索；`fetch: true`、`searchTimeoutMs`、`fetchTimeoutMs: 45000` 为抓取两腿兜底，正本见 preset 源与 [D9](./decisions.md#d9)）。
-- **检索底座与 provider 选择**：web providers 归 dsh-base 的 host 面出厂行，不进本包 bundle；bundle 的 `- id: web` 替换行固定搜索为 `deepseek-search-api`、抓取为本包回退 provider `deepseek-fallback-fetch`（先本地 http，取不到再走 Fetch API，[D30](./decisions.md#d30) / [D31](./decisions.md#d31)）。Search/Fetch API 与 chat 共用 `DEEPSEEK_API_KEY`。
+- **检索底座与 provider 选择**：web providers 归 dsh-base 的 host 面出厂行，不进本包 bundle；bundle 的 `- id: web` 替换行固定搜索为 `deepseek-search-api`、抓取为本包回退 provider `deepseek-fallback-fetch`（先本地 http，取不到再走 Fetch API，[D30](./decisions.md#d30) / [D31](./decisions.md#d31)；web seam 为单 provider 语义、pack 层不做搜索降级的负向证明见 [search-fallback-seam](../notes/implemented/architecture/2026-09-27-search-fallback-seam.md)）。Search/Fetch API 与 chat 共用 `DEEPSEEK_API_KEY`；实验性 `browser-use` 族暂不采纳（理由与重启判据见 [browser-use 否决](../notes/rejected/feature/2026-09-30-browser-use-adoption.md)）。
 - **lead 独有**：`tool-ask-user`（HITL 两点交互唯一持有人）+ `tool-present`（成品声明权）。
 - **lead / scout / analyst**：`tool-subagent`（`maxDepth: 2` + `allowedAgentPresets` 见 §3）。
 - **critic 刻意无**（root critic preset）：无 `ask-user` 与 `subagent`——这是 root preset 的机器边界；teammate 会话继承 Lead 组合，角色边界靠派发合同与人工验收，HITL 仍仅由 Lead 发起。

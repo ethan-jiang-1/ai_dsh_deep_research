@@ -699,6 +699,11 @@ export const CASES = [
     writeFileSync(join(dir, 'notes', 'implemented', 'process', '2099-01-01-fenced-ghost-probe.md'),
       '# Agent Note: fenced ghost probe\n\nStatus: implemented\n\n## Problem\nprobe\n\n## Decision\n```md\n[fenced](../../../docs/decisions.md)\n```\n[ghost](../../../docs/nonexistent-owner.md)\n\n## Alternatives considered\nprobe\n\n## Consequences\nprobe\n');
   } },
+  // note-owner（2026-12-04 扩至 rejected/）：仅自身出链 docs/ 或零入链的活跃否决件必须红。
+  { id: 'note-owner-rejected-orphan', gate: 'note-owner', mutate: (dir) => {
+    writeFileSync(join(dir, 'notes', 'rejected', 'process', '2099-01-01-unanchored-rejected-probe.md'),
+      '# Agent Note: unanchored rejected probe\n\nStatus: rejected — 探针\n\n## Problem\nprobe\n\n## Proposal\n见 [architecture](../../../docs/architecture.md)\n\n## Alternatives considered\nprobe\n');
+  } },
   // note-seal（2026-11-30 冻结封印）：任何字节改动与清单缺席都必须红。
   { id: 'note-seal-tamper', gate: 'note-seal', mutate: (dir) => {
     appendFileSync(firstNoteOfLifecycle(dir, 'archived'), '\n篡改探针\n');

@@ -11,7 +11,7 @@
     },
     {
       "path": ".agents/skills/archiving-a-note/SKILL.md",
-      "sha256": "d3c0744ea8602f9a70e0f8ebbbb39912d44ee4179e8dd8bc1aff46fdf8f76a25"
+      "sha256": "7ba507d3f84fde572c8af9486ff831a054913eceff82df716974059496ce6165"
     },
     {
       "path": ".agents/skills/bumping-vendor-pin/SKILL.md",
@@ -35,7 +35,7 @@
     },
     {
       "path": ".agents/skills/reviewing-a-delivery/SKILL.md",
-      "sha256": "06bf50ef4902f78af57a2d23fbcc50112e564cecd7d79aa9bbc85a665e2e5796"
+      "sha256": "030ac0a66d381b898f47c373b3765a5139c5d8f03d0fce9c77f1d645e1d4aedd"
     },
     {
       "path": ".agents/skills/running-a-research-run/SKILL.md",

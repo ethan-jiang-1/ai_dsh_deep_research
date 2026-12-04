@@ -7,7 +7,6 @@
 | 卡 | 状态 | 一句话 |
 |---|---|---|
 | [2026-12-04-manager-research-sidebar-ux.md](2026-12-04-manager-research-sidebar-ux.md) | 待落地 | 面向非 AI 专家管理者的「无痛研究参谋台」体验重塑：纯 DSH 原生机制落地左侧栏三段隔离、去黑话、首屏减负与先聊后研闭环 |
-| [2026-12-04-adr-lineage-dsh-native-ssot.md](2026-12-04-adr-lineage-dsh-native-ssot.md) | 待落地 | ADR 脉络与全仓统一找法（兼容 `vendor/dsh` 原生 SSOT）：`decisions.md` 宪法化分域、`.rgignore` 隔离归档、`note-owner` 扩至 `rejected/`、全仓 8 处找法与 `issue-to-note` 负知识吐出闭环 |
 
 已结卡见 [_archived/settled_issues](../_archived/settled_issues/README.md)。
 
@@ -38,6 +37,8 @@ opened: YYYY-MM-DD
 
 ## 已知与未决
 
+- **历史 ADR 与否决边界核对：** 受影响合同页（`docs/contracts/...`）· 相关 D 号（`docs/decisions.md`）· `notes/rejected/` 核对结果
+
 ## 方案与取舍
 
 ## 判据形状（引入/修改判据时必填；否则写「不适用」）
@@ -60,9 +61,9 @@ opened: YYYY-MM-DD
 | 倾向 | 关闭时在场 | 典型去向 |
 |---|---|---|
 | 现在做 | `## 验收标准`（[验收设计](../methods/validation-design.md)）+ 方案与取舍 | `proposed`（需实施前评审）或 `implemented`（交付时） |
-| 以后做 | 延后理由 + 可观察的重议条件 | `deferred`（owner = [triggers](../triggers.md) / owning note / 明确 none） |
-| 不做 | 理由与适用范围 | `rejected`（有防复犯价值）或 `none` |
-| 并入已有 | 指向已有决定或当前合同的链接 | `none` |
+| 以后做 | 延后理由 + 可观察的重议条件 | `deferred`（owner = [triggers](../triggers.md) / owning note / 明确 none；若同时实证否决了诱人错路，回写 owning Note 或另出 `rejected`） |
+| 不做 | 理由与适用范围 | `rejected`（有防复犯价值 → 写 `notes/rejected/<class>/` 并挂入所属活 `docs/`）或 `none` |
+| 并入已有 | 指向已有决定或当前合同的链接 | `none`（若推敲实证否决了诱人错路，改选 `rejected` 或回写既有 owning Note `## Alternatives considered`） |
 | 未定 | 推敲未到出口时的常态 | 不可关闭 |
 
 `## 验收标准` 描述下游做成什么样算合格；backlog 关闭不要求这些未来检查已执行。业务验收归用户，技术证据归 agent——去向只决定理由住哪，不转移质量责任。具体选择与记录格式 = [结论去向](../methods/issue-to-note.md)。**`现在做` 且票齐 → `待落地`**：准备进开发，不是授权；交付/载体成立后归档。

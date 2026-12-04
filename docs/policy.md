@@ -47,8 +47,8 @@
 | [`_backlog/triggers.md`](../_backlog/triggers.md) | [_backlog/README](../_backlog/README.md) | 工作中可直接观察到的重议条件 | 仅当遗漏会导致重犯，且触发能在正常工作中遇到 | 条件到场后按新决定重进；否则由 owner 保留结论 |
 | [`notes/proposed/`](../notes/proposed/) RFC | [notes/AGENTS](../notes/AGENTS.md) | 需要显式评审的持久决定提案 | 该决定需在实现前持久化并评审；不是所有工作都需要 | 经批准实施后正文改写并迁 `implemented/`；否决则入 `rejected/` |
 | [`notes/implemented/`](../notes/implemented/) | [notes/README](../notes/README.md) | 已交付决定理由及验证 | 持久决定理由不能由代码、测试或现有文档说明 | 不再指导未来变更时冻结归档至 `archived/` |
-| [`notes/archived/`](../notes/archived/AGENTS.md) 冻结层 | [notes/archived/AGENTS](../notes/archived/AGENTS.md) | 已冻结历史记忆 | 仅作历史上下文，不再指导未来决策 | **免扫出链**（`md-links` / `md-anchors` 跳过目录内单篇出链）；活面入链由 `archived-note-pointer` 与 `checks/archived-note-pointers.json` 把守；`_backlog/triggers.md` 与已停用触发项按减法代谢纪律定期清理 |
-| `notes/rejected/` | [notes/README](../notes/README.md) | 有防复犯价值的否决决定 | 需要保留的否决理由 | 复活通过新 Note 引用旧篇；历史保持不变 |
+| [`notes/archived/`](../notes/archived/AGENTS.md) 冻结层 | [notes/archived/AGENTS](../notes/archived/AGENTS.md) | 已冻结历史记忆 | 仅作历史上下文，不再指导未来决策 | **免扫出链**（`md-links` / `md-anchors` 跳过单篇出链），仓根 `.rgignore` 屏蔽默认搜索；活面入链由 `archived-note-pointer` 与 `checks/archived-note-pointers.json` 把守；核心架构负知识留活跃不按年龄归档 |
+| `notes/rejected/` | [notes/rejected/AGENTS](../notes/rejected/AGENTS.md) | 有防复犯价值的否决决定（含重启条件） | 明确否决且极可能被重提的诱人方案 | 须被所属活 `docs/` 入链（`note-owner` 把守，杜绝孤岛）；局部复活时原地收窄并与新 owner 互链，完整复活落地后吸收独有理由、删除旧件并同步清理合同入链 |
 | 事故复盘（冻结在 `notes/archived/`） | [notes/README §事故复盘](../notes/README.md) | 事故叙事唯一入口：症状 / 为什么没早发现 / 根因 / 修复 / 新增防线 | 达到“bug 到达了不该到达的地方”；已结案 | 防线落 [testing.md](./testing.md) / `triggers.md` 后冻结进 `archived/` |
 | 代码 `TODO` / degraded 观察项 | 所属代码文件 | 局部实现缺口 | 具体、局部且不需要跨轮问题分析 | 修复后移除 |
 | 用户直派 | 当前请求 | 当轮授权范围 | 用户明确提出工作 | 按授权范围交付；持久决定按 notes 规则记录 |
@@ -64,8 +64,9 @@
                                                ├─ 决定本身是交付物 → implemented Note → 卡归档
                                                ├─ 决定绑定实施 → 卡留活跃 → 交付变更 → implemented Note → 卡归档
                                                ├─ 需实施前评审 → proposed RFC → 毕业 → implemented
-                                               ├─ 不做 → rejected（有防复犯价值）/ none
-                                               └─ 延后 → deferred（triggers.md / owning note / 明确 none）
+                                               ├─ 不做 → rejected（有防复犯价值 → 同变更挂活 docs/）/ none
+                                               ├─ 并入已有 → none（若实证否决诱人错路 → 回写 owning Note 或另出 rejected）
+                                               └─ 延后 → deferred（triggers.md / owning note / 明确 none；伴生否决同上）
 ```
 
 Backlog 不是实施前置门，RFC 不是普遍实施要求；未裁决的推敲留在 backlog。卡的交接门 = `待落地`（准备进开发，不是授权）；`proposed` 卡在 RFC 成立时归档、`implemented` 卡留到交付并与 Note 同变更。结论去向不转移质量责任：业务验收与产品可接受性（P0/触面例外）归用户；严重级分诊与技术证据归 agent。状态机 = [_backlog/AGENTS](../_backlog/AGENTS.md)；收件规则 = [notes/AGENTS](../notes/AGENTS.md)。
