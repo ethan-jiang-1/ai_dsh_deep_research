@@ -109,7 +109,7 @@ export function artifactPolicyOf(name: string): ArtifactPolicy | null {
   const fixed = ARTIFACT_POLICY[name]
   if (fixed !== undefined) return fixed
   if (/^plan\/v[1-9]\d{0,5}\.md$/.test(name)) return { nonEmpty: true, json: false }
-  if (/^evidence\/[^/]+\.md$/.test(name)) return { nonEmpty: true, json: false }
+  if (/^evidence\/[^/]+\.md$/i.test(name)) return { nonEmpty: true, json: false }
   if (/^review\/verdicts-r[1-9]\d{0,3}\.json$/.test(name)) return { nonEmpty: true, json: true }
   if (/^final\/v[1-9]\d{0,5}\.md$/.test(name)) return { nonEmpty: true, json: false }
   if (/^final\/readable(?:-v[1-9]\d{0,5})?\.md$/.test(name)) return { nonEmpty: true, json: false }
@@ -240,13 +240,14 @@ export async function readArtifact<T>(
   const text = outcome.ok ? outcome.value.text : null
   if (decoder === undefined) return { state: 'ok', text }
   if (text === null) return { state: 'invalid', text: null, value: null }
+  const jsonText = text.replace(/^\uFEFF/, '')
   let parsed: unknown
   try {
-    parsed = JSON.parse(text)
+    parsed = JSON.parse(jsonText)
   } catch {
     return { state: 'invalid', text: null, value: null }
   }
-  const decoded = decoder(parsed, text)
+  const decoded = decoder(parsed, jsonText)
   if (!decoded.ok) return { state: 'invalid', text: null, value: null }
   return { state: 'ok', text, value: decoded.value }
 }

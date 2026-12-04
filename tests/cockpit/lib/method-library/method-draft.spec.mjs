@@ -82,3 +82,19 @@ test('coach patch applies only to its turn base or the last accepted patch revis
   assert.equal(coachPatchAppliesToDraft({ currentRevision: 0, baseRevision: null, acceptedRevision: null }), false)
   assert.equal(coachPatchAppliesToDraft({ currentRevision: 0, baseRevision: 0, acceptedRevision: 0 }), true)
 })
+
+// 负例留证 2026-12-05：BUG-598——edit 模式下 lockName=true 时，mergeCoachDraft 不得覆盖固定名称。
+// 红配方：去掉 lockName 分支 → merged.name 被改写为 '机房选型尽调 v2'。
+test('BUG-598 merge：lockName=true 时忽略 coach 草稿新名称并保持原名', () => {
+  const next = parseMethodDraft(`\`\`\`method-draft\n${ENTRY.replace('机房选型尽调', '机房选型尽调 v2')}\n\`\`\``)
+  const merged = mergeCoachDraft({
+    name: '机房选型尽调',
+    lockName: true,
+    sections: { source: null, verify: null, report: null, limit: null },
+    manual: new Set(),
+    base: null,
+  }, next)
+  assert.equal(merged.name, '机房选型尽调')
+  assert.equal(merged.coachFields.has('name'), false)
+  assert.equal(merged.activeField, 'source')
+})

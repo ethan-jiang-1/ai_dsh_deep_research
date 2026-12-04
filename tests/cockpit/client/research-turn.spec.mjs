@@ -182,3 +182,41 @@ test('BUG-440 researchTurnDefinition：单次多文件 deliverables/presented �
   assert.equal(data.value.milestones[0]?.kind, 'delivered')
   assert.equal(data.value.milestones[0]?.path, 'drt_x/final/readable-v1.md')
 })
+
+// 负例留证 2026-12-05：BUG-621——researchTurnDefinition 忽略 tool/result isError 失败写入、
+// 允许 tests/fixtures/drt_fake/ 等非研究束容器路径触发里程碑，且 deliverables/presented 先选草稿 final.md 于 vN.md 之前。
+// 红配方：去掉 tool/result 撤回、去掉非束容器剔除或回落 candidates[0] → 三条断言全红。
+test('BUG-621 researchTurnDefinition：失败 tool/result 不发射完成里程碑、排除 tests/fixtures 路径且 delivered 优先 final/vN.md', () => {
+  let state = researchTurnDefinition.start({}, { event: { type: 'turn/start', seq: 1, data: { turn: 2 } }, role: 'start', location: { kind: 'session' } }, { previous: () => undefined })
+
+  const reviewCall = { type: 'tool/call', seq: 2, data: { turn: 2, callId: 'c1', name: 'write', arguments: { file_path: 'drt_x/review.md' } } }
+  const reviewFail = {
+    type: 'tool/result',
+    seq: 3,
+    data: {
+      turn: 2,
+      step: 1,
+      message: {
+        id: 'm1',
+        role: 'user',
+        content: [{ type: 'tool-result', toolCallId: 'c1', isError: true, content: [{ type: 'text', text: 'Error: blocked by gate' }] }],
+        source: { kind: 'tool', callId: 'c1', name: 'write' },
+      },
+    },
+  }
+  assert.ok(researchTurnDefinition.match(reviewFail) !== null, 'tool/result 必须纳入 match 流以撤回失败写入里程碑')
+  state = researchTurnDefinition.update({ state }, { event: reviewCall, role: 'update', location: { kind: 'session' } })
+  state = researchTurnDefinition.update({ state }, { event: reviewFail, role: 'update', location: { kind: 'session' } })
+  state = researchTurnDefinition.update({ state }, {
+    event: { type: 'tool/call', seq: 4, data: { turn: 2, callId: 'c2', name: 'write', arguments: { file_path: 'tests/fixtures/drt_fake/protocol.json' } } },
+    role: 'update',
+    location: { kind: 'session' },
+  })
+  state = researchTurnDefinition.update({ state }, {
+    event: { type: 'deliverables/presented', seq: 5, data: { turn: 2, files: [{ path: 'drt_x/final.md' }, { path: 'drt_x/final/v1.md' }] } },
+    role: 'update',
+    location: { kind: 'session' },
+  })
+  const data = researchTurnDefinition.buildLocationData({ state }, 'turn', null)
+  assert.deepEqual(data?.value.milestones.map((m) => [m.kind, m.path]), [['delivered', 'drt_x/final/v1.md']])
+})

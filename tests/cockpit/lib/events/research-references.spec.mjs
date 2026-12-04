@@ -19,6 +19,7 @@ import { translateZh } from '../../../../packages/deep-research-pack/src/lib/sha
 test('parseResearchRefToken：识别证据卡与计划节点，拒绝路径穿越与 _failed.md', () => {
   assert.deepEqual(parseResearchRefToken('@drt_ai-2026/evidence/sec-10k.md'), {
     kind: 'evidence',
+    runDir: 'drt_ai-2026',
     slug: 'ai-2026',
     cardName: 'sec-10k.md',
     relPath: 'evidence/sec-10k.md',
@@ -26,6 +27,7 @@ test('parseResearchRefToken：识别证据卡与计划节点，拒绝路径穿�
   })
   assert.deepEqual(parseResearchRefToken('archive/drt_ai-2026/W2.1'), {
     kind: 'plan_node',
+    runDir: 'archive/drt_ai-2026',
     slug: 'ai-2026',
     nodeId: 'W2.1',
     raw: 'archive/drt_ai-2026/W2.1',
@@ -65,6 +67,7 @@ test('formatEvidenceMention / formatPlanNodeMention：生成稳定双向可解�
 test('BUG-577 research-references：同时支持 W 与 N 系列计划节点 ID', () => {
   assert.deepEqual(parseResearchRefToken('@drt_ai-2026/N2.1'), {
     kind: 'plan_node',
+    runDir: 'drt_ai-2026',
     slug: 'ai-2026',
     nodeId: 'N2.1',
     raw: '@drt_ai-2026/N2.1',
@@ -162,4 +165,69 @@ test('buildLensDraftInstruction / buildMethodDraftInstruction：生成非空双�
   assert.match(lensText, /反例/)
   const methodText = buildMethodDraftInstruction('方案比较', translateZh)
   assert.match(methodText, /方案比较/)
+})
+
+// 负例留证 2026-12-05：BUG-630——parseResearchRefToken 用非捕获分组丢弃 archive/ / _abandoned/ 前缀，
+// 且 INLINE_REF_RE 禁止主干含 `.`，导致 ev-1.2.md 正文匹配失败。
+test('BUG-630 research-references：完整保留 archive/ / _abandoned/ runDir 且正文匹配含点号证据卡', () => {
+  const archived = parseResearchRefToken('@archive/drt_topic/evidence/ev-01.md')
+  assert.equal(archived?.runDir, 'archive/drt_topic')
+  const abandoned = parseResearchRefToken('@_abandoned/drt_topic/evidence/ev-1.2.md')
+  assert.equal(abandoned?.runDir, '_abandoned/drt_topic')
+  assert.equal(abandoned?.cardName, 'ev-1.2.md')
+
+  const hit = findNextResearchRef('See @drt_topic/evidence/ev-1.2.md for details', 0)
+  assert.ok(hit, 'BUG-630：必须匹配正文中的 ev-1.2.md')
+  assert.equal(hit.target.kind, 'evidence')
+  assert.equal(hit.target.cardName, 'ev-1.2.md')
+  assert.equal(hit.target.runDir, 'drt_topic')
+
+  const withPeriod = findNextResearchRef('见 @_abandoned/drt_topic/evidence/ev-1.2.md。', 0)
+  assert.ok(withPeriod)
+  assert.equal(withPeriod.target.runDir, '_abandoned/drt_topic')
+  assert.equal(withPeriod.target.cardName, 'ev-1.2.md')
+})
+
+// 负例留证 2026-12-05：BUG-628——defaultsCommandLineForOption 对 output:* / source:* 只发单字段 patch，
+// 触发 mergeDefaults 整块替换清空 output.audience 与 source.families / source.recency。
+test('BUG-628 defaultsCommandLineForOption：传入现值时保留同组 output/source 兄弟字段', () => {
+  const current = {
+    schema: 1,
+    revision: 3,
+    effort: 'deep',
+    output: { shape: 'full_report', audience: 'executives' },
+    source: {
+      authority: 'primary',
+      families: ['official', 'regulatory'],
+      recency: '12m',
+    },
+  }
+  const dir = mkdtempSync(join(tmpdir(), 'dr-defaults-628-'))
+  try {
+    const setup = runDefaultsCommand({
+      cwd: dir,
+      rawInput: `set ${JSON.stringify({ patch: { effort: current.effort, output: current.output, source: current.source } })}`,
+    })
+    assert.equal(setup.kind, 'success', setup.text)
+
+    const outLine = defaultsCommandLineForOption('output:one_page_memo', 1, current)
+    assert.ok(outLine?.includes('"audience":"executives"'), 'BUG-628：切换 output.shape 时必须保留 audience')
+    const r1 = runDefaultsCommand({ cwd: dir, rawInput: outLine.replace(/^\/research-defaults\s+/, '') })
+    assert.equal(r1.kind, 'success', r1.text)
+
+    const srcLine = defaultsCommandLineForOption('source:secondary', 2, current)
+    assert.ok(srcLine?.includes('"families":["official","regulatory"]'), 'BUG-628：切换 source.authority 时必须保留 families')
+    assert.ok(srcLine?.includes('"recency":"12m"'), 'BUG-628：切换 source.authority 时必须保留 recency')
+    const r2 = runDefaultsCommand({ cwd: dir, rawInput: srcLine.replace(/^\/research-defaults\s+/, '') })
+    assert.equal(r2.kind, 'success', r2.text)
+
+    const disk = JSON.parse(readFileSync(join(dir, 'research-defaults.json'), 'utf8'))
+    assert.equal(disk.output.shape, 'one_page_memo')
+    assert.equal(disk.output.audience, 'executives')
+    assert.equal(disk.source.authority, 'secondary')
+    assert.deepEqual(disk.source.families, ['official', 'regulatory'])
+    assert.equal(disk.source.recency, '12m')
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
 })

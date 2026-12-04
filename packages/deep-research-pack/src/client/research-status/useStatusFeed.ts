@@ -20,7 +20,7 @@ import type { MemberActivitySummary } from '../../lib/events/member-activity.ts'
 import { bindingTrust, type BindingTrust } from '../../lib/run/binding-trust.ts'
 import { openRun } from '../../lib/run/run-context.ts'
 import { streamFailureOf } from '../../lib/events/stream-failure.ts'
-import { decodeDeliveredReceipt, deliveryFromReceipt, finalVersionOfPath, latestFinalDelivery, latestPresentedFinalVersion, receiptDeclaredVersionOf } from '../../lib/run/final-target.ts'
+import { decodeDeliveredReceipt, deliveryFromReceipt, finalVersionOfPath, latestFinalDeliveryForSlug, latestPresentedFinalVersionForSlug, receiptDeclaredVersionOf } from '../../lib/run/final-target.ts'
 import { runHealthOf } from '../../lib/run/health.ts'
 import { runVersionFaceOf, type RunVersionFace } from '../../lib/run/run-version.ts'
 import { parseReadinessDeclaration, readinessOfSources, reviewVerdictOf, type ReviewVerdict } from '../../lib/review/review-readiness.ts'
@@ -59,7 +59,7 @@ export interface StatusFeed {
   readonly memberSummaries: Readonly<Record<string, MemberActivitySummary>>
   readonly team: TeamProjection | undefined
   readonly members: TeamProjection['members']
-  readonly delivery: ReturnType<typeof latestFinalDelivery>
+  readonly delivery: ReturnType<typeof latestFinalDeliveryForSlug>
   readonly streamFailure: ReturnType<typeof streamFailureOf>
   readonly anchors: ReturnType<typeof deriveAnchors>
   readonly health: ReturnType<typeof runHealthOf> | null
@@ -223,7 +223,7 @@ export function useStatusFeed(props: ResearchStatusTabProps): StatusFeed {
         if (stopped || signal.aborted) return
         const evidenceState = readStateOf(evidenceDir)
         const evidenceEntries = evidenceState === 'ok' && evidenceDir !== null && evidenceDir.ok
-          ? evidenceDir.value.filter((entry) => entry.type === 'file' && entry.name.endsWith('.md'))
+          ? evidenceDir.value.filter((entry) => entry.type === 'file')
           : []
         const evidenceFailedLog = evidenceEntries.some((entry) => entry.name === '_failed.md')
         const cardEntries = evidenceEntries.filter((item) => isEvidenceCardName(item.name))
@@ -301,6 +301,7 @@ export function useStatusFeed(props: ResearchStatusTabProps): StatusFeed {
           : evidenceCount === 0 && (evidenceEntries.length > 0 || evidenceFailedLog)
             ? (evidenceUnreadableCount > 0 ? 'unreadable' : evidenceFailedLog && evidenceEmptyCount === 0 ? 'failed-only' : 'empty')
             : null
+        const finalBodyIssue = artifactBodyIssueOf(finalArt.state, finalBody)
         const stepInputs: RunStepInputs = {
           question: questionIssue !== null ? 'unknown' : (questionArt.state === 'ok' && questionBody !== null ? 'present' : 'absent'),
           team: questionArt.state === 'ok' && questionBody !== null ? 'present' : 'absent',
@@ -310,7 +311,7 @@ export function useStatusFeed(props: ResearchStatusTabProps): StatusFeed {
           review: nextReviewVerdict === 'unconfirmed' || nextReviewVerdict === 'conflict'
             ? 'unknown'
             : (nextReviewVerdict === 'pass' || nextReviewVerdict === 'fail' ? 'present' : 'absent'),
-          final: finalBody ? 'present' : 'absent',
+          final: finalBodyIssue !== null ? 'unknown' : (finalBody ? 'present' : 'absent'),
         }
         dispatch({
           kind: 'scan-succeeded',
@@ -341,7 +342,7 @@ export function useStatusFeed(props: ResearchStatusTabProps): StatusFeed {
             evidenceIssue,
             // 部分卡读失败不得因为「至少有一张可读」被吞掉（BUG-388）：计数照给可读卡，另记缺口数。
             evidenceUnreadable: evidenceUnreadableCount,
-            finalBodyIssue: artifactBodyIssueOf(finalArt.state, finalBody),
+            finalBodyIssue,
             steps: deriveSteps(stepInputs),
             stepInputs,
             evidenceCount,
@@ -371,12 +372,49 @@ export function useStatusFeed(props: ResearchStatusTabProps): StatusFeed {
 
   // 交付事实（issue 2026-10-19）：`present` 声明 = 交付的机械判据（node-gate 门②）；`final.md`
   // 在场只说明"有终稿可审"（综合步就落盘），两者不可互相顶替——⑤ 的措辞与门都由此分流。
+  // 作用域仅限当前 boundSlug（跨 run 不继承旧交付），且 v2+ rerun 在飞期间不得以旧交付假绿并吞报错（BUG-601）。
   const cwd = props.sessionId === undefined ? undefined : props.runSource(props.sessionId).root
-  const delivery = useMemo(() => latestFinalDelivery(journalEvents, cwd) ?? receiptDelivery, [journalEvents, cwd, receiptDelivery])
+  const activeBoundSlug = activeTrust.kind === 'bound' ? activeTrust.slug : null
+  const rawDelivery = useMemo(
+    () => (activeBoundSlug === null ? null : (latestFinalDeliveryForSlug(journalEvents, cwd, activeBoundSlug) ?? receiptDelivery)),
+    [journalEvents, cwd, activeBoundSlug, receiptDelivery],
+  )
+  const rawDeliveredVersion = useMemo(
+    () => (activeBoundSlug === null ? null : (latestPresentedFinalVersionForSlug(journalEvents, cwd, activeBoundSlug) ?? finalVersionOfPath(rawDelivery?.path))),
+    [journalEvents, cwd, activeBoundSlug, rawDelivery],
+  )
 
-  // 本地化文案投影（BUG-475 / BUG-512）：t 与 delivery 只进入 useMemo，切语言不重连流也不重扫磁盘；
-  // 只有 delivery 成立时，在场的末步 final 才由 current 收口为 done。
   const rows = useMemo(() => foldActivityRows(journalEvents, t), [journalEvents, t])
+  const streamFailure = useMemo(() => streamFailureOf(journalEvents), [journalEvents])
+  useEffect(() => {
+    const timer = setInterval(() => setNowTick(Date.now()), 30_000)
+    return () => clearInterval(timer)
+  }, [])
+  const health = useMemo(() => (journalEvents.length === 0 ? null : runHealthOf(journalEvents, { now: nowTick })), [journalEvents, nowTick])
+  const rawAnchors = useMemo(
+    () => deriveAnchors(journalEvents, rawFace !== null ? { question: rawFace.hasQuestion, delivered: rawDelivery !== null } : undefined, t),
+    [journalEvents, rawFace, rawDelivery, t],
+  )
+
+  // rerun 版本面（只读投影）：交付版本由 present 见证 + `final/vN` 版本账推定；
+  // `final.md` 是工作稿，不冒充已交付；交付由 `deliverables/presented` + final/vN 见证（D28）。
+  const hitl2Pending = rawAnchors.find((a) => a.key === 'anchor-2')?.state === 'pending'
+  const versionFace: RunVersionFace | null = useMemo(
+    () => rawFace === null
+      ? null
+      : runVersionFaceOf({
+        planText: rawFace.planText,
+        planSnapshotNames: rawFace.planSnapshotNames,
+        finalFileNames: rawFace.finalFileNames,
+        questionText: rawFace.questionText,
+        delivered: rawDelivery !== null,
+        deliveredVersion: rawDeliveredVersion,
+        hitlPending: hitl2Pending,
+        draftPresent: rawFace.hasFinal,
+      }, props.t),
+    [rawFace, rawDelivery, rawDeliveredVersion, hitl2Pending, props.t],
+  )
+  const delivery = versionFace !== null && versionFace.state === 'rerun-in-progress' ? null : rawDelivery
   const face = useMemo(
     () => (rawFace === null
       ? null
@@ -385,37 +423,9 @@ export function useStatusFeed(props: ResearchStatusTabProps): StatusFeed {
         : { ...rawFace, steps: deriveSteps(rawFace.stepInputs, t, { delivered: delivery !== null }) }),
     [rawFace, t, delivery],
   )
-
-  // 流畸形死亡（BUG-023 修复①）：journal 尾窗折算，与 HITL 挂起互斥显示（挂起时主横幅让位）。
-  const streamFailure = useMemo(() => streamFailureOf(journalEvents), [journalEvents])
-  // 停摆判据（BUG-348）：派生自事件流，不写文件；与 watch-run 同一 fold。
-  useEffect(() => {
-    const timer = setInterval(() => setNowTick(Date.now()), 30_000)
-    return () => clearInterval(timer)
-  }, [])
-  const health = useMemo(() => (journalEvents.length === 0 ? null : runHealthOf(journalEvents, { now: nowTick })), [journalEvents, nowTick])
   const anchors = useMemo(
     () => deriveAnchors(journalEvents, face !== null ? { question: face.hasQuestion, delivered: delivery !== null } : undefined, t),
     [journalEvents, face, delivery, t],
-  )
-
-  // rerun 版本面（只读投影）：交付版本由 present 见证 + `final/vN` 版本账推定；
-  // `final.md` 是工作稿，不冒充已交付；交付由 `deliverables/presented` + final/vN 见证（D28）。
-  const hitl2Pending = anchors.find((a) => a.key === 'anchor-2')?.state === 'pending'
-  const versionFace: RunVersionFace | null = useMemo(
-    () => face === null
-      ? null
-      : runVersionFaceOf({
-        planText: face.planText,
-        planSnapshotNames: face.planSnapshotNames,
-        finalFileNames: face.finalFileNames,
-        questionText: face.questionText,
-        delivered: delivery !== null,
-        deliveredVersion: latestPresentedFinalVersion(journalEvents, cwd) ?? finalVersionOfPath(delivery?.path),
-        hitlPending: hitl2Pending,
-        draftPresent: face.hasFinal,
-      }, props.t),
-    [face, delivery, hitl2Pending, journalEvents, props.t, cwd],
   )
 
   return {

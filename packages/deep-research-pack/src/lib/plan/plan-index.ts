@@ -316,7 +316,10 @@ export function planIndex(text: string | null | undefined): PlanIndex {
   const byTaskId = new Map<string, PlanNode>()
   for (const node of staged) {
     if (!byId.has(node.id)) byId.set(node.id, node)
-    if (node.taskId !== undefined && !byTaskId.has(node.taskId)) byTaskId.set(node.taskId, node)
+    // 墓碑节点（superseded_by / retired / merged_into）不得占据 task_id，避免遮蔽接替活节点（BUG-602）。
+    if (node.taskId !== undefined && isActivePlanNode(node) && !byTaskId.has(node.taskId)) {
+      byTaskId.set(node.taskId, node)
+    }
   }
   const topLevel = staged.filter((node) => node.parent === undefined && isActivePlanNode(node))
   const childrenByParent = new Map<string, PlanNode[]>()

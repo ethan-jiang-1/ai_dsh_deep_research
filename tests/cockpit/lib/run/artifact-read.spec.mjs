@@ -166,3 +166,37 @@ test('BUG-436 readPolicyOf：全部 canonical 工件（含 protocol.json / topic
   assert.equal(res.state, 'ok', '超过 40 行的真实 protocol.json 不得因截断误判为 unreadable')
   assert.equal(res.value?.status, 'draft')
 })
+
+// 负例留证 2026-12-05：BUG-605——readArtifact 与 parseBriefDocument 在 JSON.parse 前未剥除 UTF-8 BOM(\uFEFF)，
+// 导致带 BOM 的 review/readiness.json / claims.json / verdicts-r1.json / brief-v1.json 全部判 invalid。
+// 红配方：去掉 readArtifact 与 parseBriefDocument 的前导 \uFEFF 剥离 → 下列四项均返回 invalid/ok:false 红。
+test('BUG-605 readArtifact & parseBriefDocument：JSON.parse 前剥除 UTF-8 BOM（\\uFEFF）', async () => {
+  const { parseReadinessDeclaration } = await import('../../../../packages/deep-research-pack/src/lib/review/review-readiness.ts')
+  const { parseBriefDocument } = await import('../../../../packages/deep-research-pack/src/lib/run/brief-schema.ts')
+  const { decodeClaims, decodeVerdicts } = await import('../../../../packages/deep-research-pack/src/lib/run/claims-verdicts.ts')
+
+  const bom = '\uFEFF'
+  const files = {
+    'review/readiness.json': bom + JSON.stringify({ version: 2, readiness: 'FAIL', conditional: false, counts: { critical: 2, major: 0, minor: 0, unverified: 0, rechecked_urls: 0 } }),
+    'review/claims.json': bom + JSON.stringify({ version: 2, finalRef: 1, claims: [{ id: 'C1', text: 'Claim', critical: true, topics: ['T1'], evidence: [], urls: [] }] }),
+    'review/verdicts-r1.json': bom + JSON.stringify({ version: 1, round: 1, verdicts: [{ claim_id: 'C1', verdict: 'unsupported', quote: 'q', reason: 'r', rechecked_urls: [], source_tier_ok: false }] }),
+    'final/brief-v1.json': bom + JSON.stringify({ schemaVersion: 1, title: 'T', subtitle: 'S', thesis: { headline: 'H', verdict: 'V', stance: 'split' }, kpis: [], tensions: [], comparisons: [], decisions: [], boundaries: { verifiedCount: 1, blindspots: [] } }),
+  }
+  const view = { read: async (name) => ({ ok: true, value: { text: files[name] } }) }
+
+  const rReadiness = await readArtifact(view, 'review/readiness.json', { decoder: (_r, t) => parseReadinessDeclaration(t) })
+  assert.equal(rReadiness.state, 'ok')
+  assert.equal(rReadiness.value?.readiness, 'FAIL', '带 BOM 的 FAIL readiness 不得退化成 invalid')
+  assert.equal((await readArtifact(view, 'review/claims.json', { decoder: decodeClaims })).state, 'ok')
+  assert.equal((await readArtifact(view, 'review/verdicts-r1.json', { decoder: decodeVerdicts })).state, 'ok')
+  assert.equal((await readArtifact(view, 'final/brief-v1.json', { decoder: (_r, t) => parseBriefDocument(t) })).state, 'ok')
+  assert.equal(parseBriefDocument(files['final/brief-v1.json']).ok, true, 'parseBriefDocument 直调也必须容忍 BOM')
+})
+
+// 负例留证 2026-12-05：BUG-606——artifactPolicyOf 与 CitationHoverLayer 对证据卡扩展名大小写敏感，
+// 导致 evidence/SEC-10K.MD 被判 null/invalid 且悬停正则不匹配。
+// 红配方：去掉 artifactPolicyOf /^evidence\/...\.md$/ 的 i 标志 → policy===null 红。
+test('BUG-606 artifactPolicyOf：支持混合大小写 .MD/.Md 证据卡路径', async () => {
+  assert.deepEqual(artifactPolicyOf('evidence/SEC-10K.MD'), { nonEmpty: true, json: false })
+  assert.deepEqual(artifactPolicyOf('evidence/Sub.Md'), { nonEmpty: true, json: false })
+})

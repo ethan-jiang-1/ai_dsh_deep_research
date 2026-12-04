@@ -123,9 +123,10 @@ const clientBundle = readFileSync(join(PACK, 'lib', 'client.js'), 'utf8')
 const clientRequires = [...new Set([...clientBundle.matchAll(/require\("(@deepseek-ai\/[^"]+)"\)/g)].map((match) => match[1]))]
 const inject = new Set(pkg.dsh?.client?.inject ?? [])
 check(clientRequires.length > 0, 'client 模块表：构建产物含可检查的 @deepseek-ai require')
+// BUG-608：所有 client 运行时 require 的 @deepseek-ai/* 宿主模块须同时声明在 dsh.client.inject 与 peerDependencies。
 for (const name of clientRequires) {
-  check(inject.has(name), `client 运行时 require ${name} 已在 dsh.client.inject`)
-  check(Object.hasOwn(pkg.peerDependencies ?? {}, name), `client inject ${name} 已在 peerDependencies`)
+  check(inject.has(name), `client 运行时 require ${name} 已在 dsh.client.inject（BUG-608）`)
+  check(Object.hasOwn(pkg.peerDependencies ?? {}, name), `client inject ${name} 已在 peerDependencies（BUG-608）`)
 }
 const manual = join(ROOT, '_dist', '安装手册.md')
 const tgz = join(ROOT, '_dist', `dsh-deep-research-pack-${pkg.version}.tgz`)

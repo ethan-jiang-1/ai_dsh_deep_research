@@ -171,7 +171,12 @@ export function useConfigFeed(props: ConfigFeedInput) {
         const opened = await openRun(runSource(sid), `drt_${slug}`, { signal: controller.signal })
         if (stopped) return
         if (!opened.ok) {
-          setAdoption(foldMethodAdoption(null, { bundle: opened.reason !== 'missing', question: false }))
+          const missing = opened.reason === 'missing'
+          setAdoption(foldMethodAdoption(null, {
+            bundle: !missing,
+            question: !missing,
+            questionState: missing ? 'absent' : 'unreadable',
+          }))
           return
         }
         const view = opened.value

@@ -23,6 +23,7 @@ import { basename, join } from 'node:path'
 import { hasFinalVersion } from '../shared/final-version.mjs'
 import { localDateStr } from '../shared/local-date.mjs'
 import { stripEvidenceVerbatimQuotes } from '../shared/path-hygiene.mjs'
+import { isEvidenceCardName } from '../../../packages/deep-research-pack/src/lib/run/artifact-content.ts'
 import { runTypeFromQuestionText } from '../../../packages/deep-research-pack/src/lib/review/review-readiness.ts'
 
 const CONTRACT_DATE = '2026-09-29'
@@ -269,7 +270,7 @@ export function scanBundle(bundleDir) {
   }
   const evDir = join(bundleDir, 'evidence')
   if (!existsSync(evDir)) core.push('evidence/ 缺席（节点4）')
-  else if (!readdirSync(evDir).some((f) => f.endsWith('.md'))) core.push('evidence/ 空（节点4）')
+  else if (!readdirSync(evDir).some((f) => isEvidenceCardName(f))) core.push('evidence/ 空（节点4）')
   const tail = ['journal.md', 'final/v1.md', 'audit.md', 'node-gate.md'].filter((f) => !has(f))
   return { slug, core, exempt, warn, tail }
 }

@@ -38,6 +38,7 @@ import {
 
 export interface ResearchRefNodeData {
   readonly kind: 'evidence' | 'plan_node'
+  readonly runDir?: string
   readonly slug: string
   readonly label: string
   readonly raw: string
@@ -62,6 +63,7 @@ export const researchReferenceRule: UserTextRule<'researchRef'> = {
     const data: ResearchRefNodeData = target.kind === 'evidence'
       ? {
         kind: 'evidence',
+        runDir: target.runDir,
         slug: target.slug,
         label: target.cardName,
         raw: target.raw,
@@ -69,6 +71,7 @@ export const researchReferenceRule: UserTextRule<'researchRef'> = {
       }
       : {
         kind: 'plan_node',
+        runDir: target.runDir,
         slug: target.slug,
         label: target.nodeId,
         raw: target.raw,
@@ -94,10 +97,10 @@ type ResearchRefChipProps = UserTextNodeProps<'researchRef'>
 
 /** 已发送消息中的研究引用胶囊（点击直达证据卡或研究图谱，复制/编辑保留原文）。 */
 export function ResearchRefChip({ node, raw, interactive, sessionId, openEvidence, openGraph }: ResearchRefChipProps): ReactNode {
-  const { kind, slug, label, cardName, nodeId } = node.data
+  const { kind, runDir, slug, label, cardName, nodeId } = node.data
   const activate = () => {
     if (kind === 'evidence' && cardName !== undefined && sessionId !== undefined) {
-      openEvidence(sessionId, `drt_${slug}`, cardName)
+      openEvidence(sessionId, runDir ?? `drt_${slug}`, cardName)
       return
     }
     openGraph(nodeId)
@@ -231,7 +234,7 @@ export function registerResearchTriggers(ctx: ClientContext, deps: ResearchTrigg
         const parsed = parseResearchRefToken(ref)
         if (parsed === null) return false
         if (parsed.kind === 'evidence') {
-          openEvidence(session.sessionId, `drt_${parsed.slug}`, parsed.cardName)
+          openEvidence(session.sessionId, parsed.runDir, parsed.cardName)
           return true
         }
         openGraph(parsed.nodeId)

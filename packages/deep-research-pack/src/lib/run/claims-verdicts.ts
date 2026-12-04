@@ -236,12 +236,10 @@ async function readLatestVerdicts(
     return readArtifact(view, 'verdicts.json', { ...signalOpts, decoder: decodeVerdicts })
   }
   const fallbackDocs: { readonly round: number; readonly doc: DecodedArtifactResult<VerdictsDocument> }[] = []
-  for (const [round, candidate] of [
-    [1, 'review/verdicts-r1.json'],
-    [2, 'review/verdicts-r2.json'],
-  ] as const) {
-    const res = await readArtifact(view, candidate, { ...signalOpts, decoder: decodeVerdicts })
+  for (let round = 1; round <= 64; round += 1) {
+    const res = await readArtifact(view, `review/verdicts-r${round}.json`, { ...signalOpts, decoder: decodeVerdicts })
     if (res.state !== 'absent') fallbackDocs.push({ round, doc: res })
+    else if (round >= 2) break
   }
   if (fallbackDocs.length > 0) return mergeVerdictsDocuments(fallbackDocs)
   return readArtifact(view, 'verdicts.json', { ...signalOpts, decoder: decodeVerdicts })

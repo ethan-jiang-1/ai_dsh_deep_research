@@ -38,12 +38,14 @@ export function dynamicImportsOf(text) {
   return out
 }
 
-/** `.d.ts` 里的 external import（`from '…'`；相对路径与 node: 过滤）。 */
+/** JS/TS/.d.ts 里的静态 ESM import/re-export（`import … from '…'`、`export … from '…'`、`import '…'`；相对路径与 node: 过滤，不误匹配字符串字面量）。 */
 export function externalImportsOf(text) {
   const out = []
-  for (const m of String(text ?? '').matchAll(/(?:from|import)\s*\(?\s*['"]([^'"]+)['"]/g)) {
-    const name = packageNameOf(m[1])
-    if (name !== null) out.push({ spec: m[1], name })
+  const src = String(text ?? '')
+  for (const m of src.matchAll(/(?:^|[;\n])[ \t]*(?:import(?:\s+type)?[ \t]*['"]([^'"]+)['"]|(?:import|export)(?:\s+type)?\s+[\w$*,{}\s]+?\s+from\s*['"]([^'"]+)['"])/g)) {
+    const spec = m[1] ?? m[2]
+    const name = packageNameOf(spec)
+    if (name !== null) out.push({ spec, name })
   }
   return out
 }
@@ -140,7 +142,7 @@ export function peerRangeIssues(pkg, { tagPrefix = '@deepseek-ai/dsh-' } = {}) {
 export function packDepsIssues({ pkg, jsTexts = [], dtsTexts = [], yamlTexts = [] }) {
   const peers = pkg?.peerDependencies ?? {}
   const requires = jsTexts.flatMap((text) => [...requiresOf(text), ...dynamicImportsOf(text)])
-  const imports = dtsTexts.flatMap((text) => externalImportsOf(text))
+  const imports = [...jsTexts, ...dtsTexts].flatMap((text) => externalImportsOf(text))
   const declaredYaml = new Set(yamlTexts.flatMap((text) => [...declaredNamesOf(text)]))
   return [
     ...forwardDepIssues({ peers, requires, imports }),

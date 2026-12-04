@@ -7,7 +7,7 @@ import assert from 'node:assert/strict'
 import { accessSync, existsSync, linkSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, utimesSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { mutateMethodLibrary, readLibraryFile, safeMethodLibraryPath, withMethodLibraryLock, writeLibraryFileAtomic } from '../../../packages/deep-research-pack/src/method-library-io.ts'
+import { mutateMethodLibrary, readLibraryFile, safeMethodLibraryPath, withMethodLibraryLock, withWorkspaceFileLock, writeLibraryFileAtomic } from '../../../packages/deep-research-pack/src/method-library-io.ts'
 
 const root = () => mkdtempSync(join(tmpdir(), 'method-library-io-'))
 
@@ -114,4 +114,26 @@ test('路径形态：空格/CJK/多层缺席目录/空库正常；目录当文�
     mkdirSync(join(base, 'as-dir', 'method-library.md'), { recursive: true })
     assert.throws(() => readLibraryFile(join(base, 'as-dir')), /普通文件/)
   } finally { rmSync(base, { recursive: true, force: true }) }
+})
+
+// 负例留证 2026-12-05：BUG-617——pid<=0 误判存活死锁，且死锁抢占在 check-then-rm 之间存在 TOCTOU 竞态删掉新活锁。
+// 红配方：去掉 pid<=0 守卫或去掉 reclaim 重验直接 rmSync → 本例红。
+test('BUG-617 withWorkspaceFileLock：pid<=0 不得误判存活，且死锁抢占不得删除并发写入者刚创建的新活锁', () => {
+  const dir = root()
+  const lock = join(dir, '.method-library.lock')
+  try {
+    for (const badPid of [0, -1]) {
+      writeFileSync(lock, JSON.stringify({ pid: badPid, token: `bad-${badPid}`, at: new Date().toISOString() }))
+      assert.equal(withMethodLibraryLock(dir, () => 'taken'), 'taken', `pid=${badPid} 必须视为死锁可抢占`)
+    }
+    // 模拟 TOCTOU：旧锁是死 pid，但在抢占确认前另一并发者已完成接管并写入新活锁
+    writeFileSync(lock, JSON.stringify({ pid: 999999, token: 'stale-token', at: new Date().toISOString() }))
+    assert.throws(() => withWorkspaceFileLock(dir, '.method-library.lock', '方法库', () => 'must-not-enter', {
+      beforeStaleReclaim: () => {
+        writeFileSync(lock, JSON.stringify({ pid: process.pid, token: 'winner-live-token', at: new Date().toISOString() }))
+      },
+    }), /正在进行/)
+    const current = JSON.parse(readFileSync(lock, 'utf8'))
+    assert.equal(current.token, 'winner-live-token', '并发抢占者不得删除已属于另一活进程的锁')
+  } finally { rmSync(dir, { recursive: true, force: true }) }
 })

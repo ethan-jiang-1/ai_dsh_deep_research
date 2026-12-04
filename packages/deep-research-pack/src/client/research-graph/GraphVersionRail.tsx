@@ -22,14 +22,14 @@ export function GraphVersionRail(props: {
   readonly snapshotPlan: PlanIndex | null
   readonly t: TranslateNS<'deepResearchPack'>
 }): ReactNode {
-  const { hasPlan, planVersion, snapshots, latestSnapshot, showSnapshotPlan, setShowSnapshotPlan, graphView, setGraphView, snapshotState, snapshotPlan, snapshotsState, t } = props
+  const { hasPlan, planVersion, latestSnapshot, showSnapshotPlan, setShowSnapshotPlan, graphView, setGraphView, snapshotState, snapshotPlan, snapshotsState, t } = props
   return (
     <>
       {/* 版本轨（rerun 版本面，只读）：只切观察，不改图/不派工。 */}
       {hasPlan && (
         <div className={styles.versionRailRow}>
           {t('graphVersionRailTitle', { version: planVersion !== null ? `v${String(planVersion)}` : t('graphVersionUnset') })}
-          {snapshots.length > 0 ? (
+          {latestSnapshot !== null ? (
             <>
               <button type="button" className={styles.actionButton} onClick={() => { setGraphView('current'); setShowSnapshotPlan(false) }}>{t('graphCurrent')}</button>
               <button type="button" className={styles.actionButton} onClick={() => { setShowSnapshotPlan((current) => !current) }}>

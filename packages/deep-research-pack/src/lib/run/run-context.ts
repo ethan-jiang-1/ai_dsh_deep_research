@@ -166,6 +166,17 @@ export function bundleCandidates(ref: string): readonly string[] {
   return order.map((bucket) => bundleDir(bucket, parsed.slug))
 }
 
+const NON_BUNDLE_CONTAINERS = new Set(['notes', 'drafts', 'src', 'tests', 'fixtures', 'backups'])
+
+/** 判断路径是否指向合法 run bundle（根 / archive / _abandoned）顶层产物，排除夹具/笔记/草稿/备份等嵌套目录（BUG-621）。 */
+export function isBundleTopLevelFile(path: string, filename: string): boolean {
+  const normalized = path.replace(/\\/g, '/').replace(/^(?:\.\/)+/, '')
+  const parts = normalized.split('/').filter((p) => p !== '')
+  if (parts.length < 2 || parts[parts.length - 1] !== filename) return false
+  if (!/^drt_[\w.-]+$/.test(parts[parts.length - 2]!)) return false
+  return !parts.slice(0, -2).some((seg) => NON_BUNDLE_CONTAINERS.has(seg))
+}
+
 /**
  * 打开一个 run bundle：按根 → archive → _abandoned 找第一个存在的目录。
  * 显式桶路径（archive/… / _abandoned/…）先查该桶，再回退其余桶（present 记录的旧位置）。

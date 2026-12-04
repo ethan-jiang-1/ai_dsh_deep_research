@@ -7,7 +7,7 @@
 // 红配方：删掉 `[sessionId]` 复位效应与代次守卫；把 `errorDetailOf` 换回 `(error as Error).message`。
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { createElement } from 'react'
+import { createElement, useSyncExternalStore } from 'react'
 import { loadRtl, makeTranslator } from '../client-dom-helpers.mjs'
 import { zh } from '../../../packages/deep-research-pack/src/client/locales.ts'
 import { StartCard } from '../../../packages/deep-research-pack/src/client/StartCard.tsx'
@@ -439,6 +439,82 @@ test('BUG-567 StartCard：recentRuns 遇到空串或纯空白 title 时回退到
       container.querySelector('[data-recent-slug="disp-slug"]').textContent?.includes('来自 displayTitle 的课题'),
       'BUG-567：title 为空白串时须回退到非空 displayTitle',
     )
+  } finally {
+    rtl.cleanup()
+  }
+})
+
+// 负例留证 2026-12-05：BUG-616——client/index.ts:280 对同一 (entry,sessionId) 只跑一次 inject()，
+// 当 workspaces 处于 pending 时 workspacePath=null 被永久缓存：既误显目录选择框，又因 targetCwd=null
+// 跳过跨工作区过滤泄漏其他工作区 recentRuns。
+test('BUG-616 StartCard：workspaces 从 pending 就绪后响应更新工作区且 targetCwd=null 绝不泄漏他区 recentRuns', async () => {
+  const rtl = await loadRtl()
+  let workspacesState = { phase: 'pending', items: [], archivedSessionIds: [] }
+  const wsListeners = new Set()
+  const useWorkspaces = (sel) => {
+    const snap = useSyncExternalStore(
+      (fn) => { wsListeners.add(fn); return () => wsListeners.delete(fn) },
+      () => workspacesState,
+    )
+    return sel(snap)
+  }
+  const sessionsState = {
+    ids: ['s1', 's-other', 's-mine'],
+    byId: {
+      s1: { id: 's1' },
+      's-other': {
+        id: 's-other',
+        cwd: '/tmp/ws-other',
+        title: '他区研究',
+        projectionValues: {
+          researchRun: { schemaVersion: 1, slug: 'other-run', phase: 'running', hitlKind: null, deliveredPath: null, updatedAt: 500 },
+        },
+      },
+      's-mine': {
+        id: 's-mine',
+        cwd: '/tmp/ws1',
+        title: '本区研究',
+        projectionValues: {
+          researchRun: { schemaVersion: 1, slug: 'mine-run', phase: 'delivered', hitlKind: null, deliveredPath: 'drt_mine-run/final/v1.md', updatedAt: 400 },
+        },
+      },
+    },
+    projectionsBySession: {},
+  }
+
+  // 模拟 DSH sessionInjectCache：props.workspacePath / props.workspaceTitle 首次被冻结为 null
+  const { container } = rtl.render(createElement(StartCard, propsOf({
+    workspaceTitle: null,
+    workspacePath: null,
+    useSessions: (sel) => sel(sessionsState),
+    useWorkspaces,
+  })))
+
+  try {
+    await rtl.waitFor(() => {
+      if (container.querySelector('[data-testid=deep-research-start]') === null) throw new Error('wait start')
+    })
+    assert.equal(
+      container.querySelector('[data-recent-slug="other-run"]') === null,
+      true,
+      'BUG-616：workspacePath 未知时绝不得跳过 cwd 过滤泄漏他区 recentRuns',
+    )
+
+    // workspaces 从 pending 就绪且绑定 s1 -> /tmp/ws1（props.workspacePath 依然为旧 null）
+    await rtl.act(async () => {
+      workspacesState = {
+        phase: 'ready',
+        items: [{ workspaceId: 'ws1', title: 'WS1', path: '/tmp/ws1', sessionIds: ['s1'] }],
+        archivedSessionIds: [],
+      }
+      for (const fn of wsListeners) fn()
+    })
+
+    await rtl.waitFor(() => {
+      if (chooseButton(container) !== null) throw new Error('BUG-616：workspaces 就绪后应立即隐藏选择目录提示')
+      if (container.querySelector('[data-recent-slug="mine-run"]') === null) throw new Error('BUG-616：就绪后应展示本区 recentRuns')
+    })
+    assert.equal(container.querySelector('[data-recent-slug="other-run"]') === null, true, '他区 run 仍不得泄漏')
   } finally {
     rtl.cleanup()
   }

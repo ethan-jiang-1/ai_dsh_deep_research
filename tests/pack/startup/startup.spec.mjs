@@ -230,3 +230,41 @@ test('EXP-027 workspaceProblem：symlink 指向受保护目录（dshHome / home 
     cleanup(base)
   }
 })
+
+// 负例留证 2026-12-05：BUG-635——runStartup 忽略 workspaceRegistry.create 返回的规范 workspace.path，
+// 仍拿 resolved.path（含 symlink/别名）调 sessions.create 与 settings.json，导致重开无法命中 savedSessionId。
+// 红配方：把 sessions.create / previous.workspace 比对与 writeSettings 改回 resolved.path → 本例红。
+test('BUG-635 runStartup：workspaceRegistry.create 返回规范路径后，复用匹配/sessions.create/writeSettings 均使用 canonical workspace.path', async () => {
+  const home = temp()
+  const base = temp()
+  const realDir = join(base, 'real-ws')
+  const linkDir = join(base, 'link-ws')
+  mkdirSync(realDir, { recursive: true })
+  const { symlinkSync } = await import('node:fs')
+  symlinkSync(realDir, linkDir)
+  try {
+    mkdirSync(join(home, 'deep-research'), { recursive: true })
+    writeFileSync(join(home, 'deep-research', 'settings.json'),
+      JSON.stringify({ schemaVersion: 2, workspace: realDir, sessionId: 'saved-canonical-session' }))
+
+    const sessions = []
+    const ctx = {
+      logger: { info() {}, warn() {} },
+      get(name) { return name === 'sessionController' ? ctx.sessionController : undefined },
+      workspaceRegistry: {
+        create: async () => ({ path: realDir, workspaceId: 'ws-canonical' }),
+      },
+      sessionController: {
+        create: async (input) => { sessions.push(input); return { sessionId: input.sessionId ?? 'new-s' } },
+      },
+    }
+    await withEnv(workspaceEnv(linkDir, home), () => runStartup(/** @type {any} */ (ctx), new AbortController().signal))
+    assert.deepEqual(sessions, [{ cwd: realDir, agentPreset: 'lead', sessionId: 'saved-canonical-session' }],
+      'sessions.create 必须用 registry.create 返回的规范路径 realDir 并命中 saved-canonical-session')
+    const saved = JSON.parse(readFileSync(join(home, 'deep-research', 'settings.json'), 'utf8'))
+    assert.equal(saved.workspace, realDir, 'settings.json 须记录规范路径 realDir')
+  } finally {
+    cleanup(home)
+    cleanup(base)
+  }
+})

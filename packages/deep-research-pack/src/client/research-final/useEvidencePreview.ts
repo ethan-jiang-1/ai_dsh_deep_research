@@ -15,13 +15,14 @@ import {
 
 export function useEvidencePreview(args: {
   readonly sessionId: SessionId | undefined
+  readonly cacheEpoch?: number
   readonly getBundleDir: () => string | null
   readonly runSource: (sessionId: SessionId) => RunSource
 }): {
   readonly getCached: (relPath: string) => EvidencePreviewEntry | undefined
   readonly loadPreview: (relPath: string, forceRetry?: boolean) => Promise<EvidencePreviewEntry>
 } {
-  const { sessionId, getBundleDir, runSource } = args
+  const { sessionId, cacheEpoch = 0, getBundleDir, runSource } = args
   const cacheRef = useRef(createEvidencePreviewCache(48))
   const inflightRef = useRef(new Map<string, Promise<EvidencePreviewEntry>>())
   const sessionEpochRef = useRef(0)
@@ -34,7 +35,7 @@ export function useEvidencePreview(args: {
     sessionEpochRef.current += 1
     cacheRef.current.clear()
     inflightRef.current.clear()
-  }, [sessionId])
+  }, [sessionId, cacheEpoch])
 
   const keyOf = (relPath: string): string => {
     const dir = bundleDirRef.current() ?? ''

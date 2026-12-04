@@ -87,6 +87,7 @@ export function ResearchFinalTab(props: ResearchFinalTabProps): ReactNode {
   const [readerState, setReaderState] = useState<ArtifactState>('absent')
   const [briefState, setBriefState] = useState<ArtifactState>('absent')
   const [loading, setLoading] = useState(true)
+  const [loadEpoch, setLoadEpoch] = useState(0)
   const [versions, setVersions] = useState(0)
   const [shownVersion, setShownVersion] = useState<number | null>(null)
   const [fallback, setFallback] = useState(false)
@@ -198,6 +199,7 @@ export function ResearchFinalTab(props: ResearchFinalTabProps): ReactNode {
     if (token !== null) versionRef.current = token
     setLoading(false)
     setStale(false)
+    setLoadEpoch((prev) => prev + 1)
   }, [sessionId, plan, failLoad])
 
   useEffect(() => {
@@ -258,7 +260,7 @@ export function ResearchFinalTab(props: ResearchFinalTabProps): ReactNode {
         ioRef.current.runSource(sessionId), target.dir, target.name, targetNamesRef.current.watchBriefName, controller.signal,
       )
       if (controller.signal.aborted || token === null || versionRef.current === token) return
-      versionRef.current = token
+      // versionRef 仅在 load() 完成后提交（BUG-607）：此处提前赋值会导致切页 abort 后永久错过更新。
       void load(controller.signal)
     })()
     return () => controller.abort()
@@ -277,9 +279,12 @@ export function ResearchFinalTab(props: ResearchFinalTabProps): ReactNode {
         if (controller.signal.aborted || token === null) return
         if (versionRef.current === null) { versionRef.current = token; return }
         if (token === versionRef.current) return
-        versionRef.current = token
-        if (visibleRef.current) setStale(true)
-        else void load(controller.signal)
+        if (visibleRef.current) {
+          versionRef.current = token
+          setStale(true)
+        } else {
+          void load(controller.signal)
+        }
       })()
     }, REFRESH_MS)
     return () => { clearInterval(timer); controller.abort() }
@@ -299,7 +304,7 @@ export function ResearchFinalTab(props: ResearchFinalTabProps): ReactNode {
   }, [tab.tab.actions, reloadManually])
 
   const { getCached: getCachedEvidence, loadPreview: loadEvidencePreview } = useEvidencePreview({
-    sessionId, getBundleDir: () => targetRef.current?.dir ?? plan?.dir ?? null, runSource: props.runSource,
+    sessionId, cacheEpoch: loadEpoch, getBundleDir: () => targetRef.current?.dir ?? plan?.dir ?? null, runSource: props.runSource,
   })
 
   const inspectInStudio = useCallback((relPath: string, forceRetry = false): void => {
@@ -368,8 +373,8 @@ export function ResearchFinalTab(props: ResearchFinalTabProps): ReactNode {
   }, [displayed, text])
 
   if (file === null || plan === null) return <div className={css.message}>{props.t('notFinalFile')}</div>
-  if (loading && text === null && readerText === null) return <div className={css.message}>{props.t('finalLoading')}</div>
-  if (failure !== null && text === null && readerText === null) {
+  if (loading && text === null && readerText === null && !hasBrief) return <div className={css.message}>{props.t('finalLoading')}</div>
+  if (failure !== null && text === null && readerText === null && !hasBrief) {
     return (
       <div className={css.message}>
         {props.t(failure)}
@@ -379,7 +384,7 @@ export function ResearchFinalTab(props: ResearchFinalTabProps): ReactNode {
       </div>
     )
   }
-  if (displayed === null && view !== 'claims') return <div className={css.message}>{props.t('finalUnread')}</div>
+  if (displayed === null && !showingBrief && view !== 'claims') return <div className={css.message}>{props.t('finalUnread')}</div>
   const displayedPath = showingBrief && briefName !== null
     ? briefName
     : showingReader && readerName !== null
@@ -456,23 +461,13 @@ export function ResearchFinalTab(props: ResearchFinalTabProps): ReactNode {
         {...(props.toggleFullscreen !== undefined ? { onToggleFullscreen: props.toggleFullscreen } : {})}
         t={props.t}
       />
-
       {studioActive && view !== 'claims' ? (
-        <div
-          key="studio-shell"
-          className={showStudioToc ? css.studioShell : `${css.studioShell} ${css.studioShellNoToc ?? ''}`}
-          data-testid="final-studio-shell"
-        >
+        <div key="studio-shell" className={showStudioToc ? css.studioShell : `${css.studioShell} ${css.studioShellNoToc ?? ''}`} data-testid="final-studio-shell">
           {showStudioToc && <FinalToc markdown={linkifiedMarkdown} bodyRef={bodyRef} bodyEl={bodyEl} mode="sticky" t={props.t} />}
           <div ref={assignBodyEl} className={`${css.body} ${css.studioBody}`}>
             <div className={css.studioProse}>{proseContent}</div>
           </div>
-          <StudioInspectorPane
-            docKey={docKey} mode={studioTab} onChangeMode={setStudioTab} claimsSummary={claimsSummary}
-            inspectedRelPath={inspectedRel} inspectedEntry={inspectedEntry}
-            onInspectEvidence={(rel) => { inspectInStudio(rel) }} onOpenEvidenceSplit={openEvidenceSplit}
-            onRetryEvidence={() => { if (inspectedRel !== null) inspectInStudio(inspectedRel, true) }} onRetryClaims={reloadManually} t={props.t}
-          />
+          <StudioInspectorPane docKey={docKey} mode={studioTab} onChangeMode={setStudioTab} claimsSummary={claimsSummary} inspectedRelPath={inspectedRel} inspectedEntry={inspectedEntry} onInspectEvidence={(rel) => { inspectInStudio(rel) }} onOpenEvidenceSplit={openEvidenceSplit} onRetryEvidence={() => { if (inspectedRel !== null) inspectInStudio(inspectedRel, true) }} onRetryClaims={reloadManually} t={props.t} />
         </div>
       ) : (
         <div key="sidebar-body" ref={assignBodyEl} className={css.body}>
@@ -484,14 +479,8 @@ export function ResearchFinalTab(props: ResearchFinalTabProps): ReactNode {
           ) : proseContent}
         </div>
       )}
-
       {view !== 'claims' && (
-        <CitationHoverLayer
-          containerEl={bodyEl} docKey={displayedPath} loadPreview={loadEvidencePreview} getCached={getCachedEvidence}
-          onOpenSplit={openEvidenceSplit}
-          {...(studioActive ? { onInspectInStudio: (rel: string) => { inspectInStudio(rel) } } : {})}
-          t={props.t}
-        />
+        <CitationHoverLayer containerEl={bodyEl} docKey={displayedPath} loadPreview={loadEvidencePreview} getCached={getCachedEvidence} onOpenSplit={openEvidenceSplit} {...(studioActive ? { onInspectInStudio: (rel: string) => { inspectInStudio(rel) } } : {})} t={props.t} />
       )}
     </div>
   )

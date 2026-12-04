@@ -94,11 +94,17 @@ test('BUG-514 host-session-titles ①：冷缓存缺失时用 coldSnapshot 恢�
       rename: async ({ sessionId, title }) => {
         renamed.push({ sessionId, title })
         const prev = cacheStore.get(sessionId)
-        cacheStore.set(sessionId, {
+        const nextSnap = {
           asOfSeq: (prev?.asOfSeq ?? 0) + 1,
           values: { ...prev?.values, title },
+        }
+        cacheStore.set(sessionId, nextSnap)
+        rawCtx.emit('api-session/added', {
+          sessionId,
+          agentAvailable: true,
+          projections: { kind: 'live', ...nextSnap },
         })
-        return { title, seq: (prev?.asOfSeq ?? 0) + 1 }
+        return { title, seq: nextSnap.asOfSeq }
       },
     })
 
@@ -143,6 +149,7 @@ test('BUG-514 host-session-titles ②：活会话 turn/end 缺标题时兜底命
       snapshotEvents: () => [{ type: 'user/message', data: { content: [{ type: 'image', mediaId: 'm1' }] } }, { type: 'turn/start' }],
     }
     rawCtx.emit('session/event', noTitleSession, { type: 'turn/end', seq: 3 })
+    await Promise.resolve()
     assert.deepEqual(liveRenames, [{ id: 's-no-title', title: 'Deep Research Scout · research-workspace' }])
 
     // 2. 已有标题会话 → 不重命名
@@ -178,6 +185,7 @@ test('BUG-514 host-session-titles ②：活会话 turn/end 缺标题时兜底命
       header: { id: 'method-coach-pure', createdAt: 1, cwd: '/tmp/research-workspace', agentPreset: 'method-editor' },
       snapshotEvents: () => [{ type: 'user/message', data: { content: [{ type: 'text', text: '访谈开始' }] } }, { type: 'turn/start' }],
     }, { type: 'turn/end', seq: 4 })
+    await Promise.resolve()
 
     assert.equal(liveRenames.length, 2)
     assert.deepEqual(liveRenames[1], { id: 'method-coach-hijack', title: '2026年工业自动化格局' })
@@ -368,5 +376,164 @@ test('BUG-589 session-log-fallback：跳过 Zstd skippable 帧并保留研究投
     assert.ok(recovered.events.some((e) => e.type === 'deliverables/presented'), 'BUG-589：skippable frame 之后的第二帧必须成功解压恢复')
   } finally {
     rmSync(fakeHome, { recursive: true, force: true })
+  }
+})
+
+// 负例留证 2026-12-05：BUG-631——live turn/end 监听器在 session/event 发布栈内同步调用 sessionTitle.rename，
+// 触发 Session.publicationEntry() 重入崩溃并 supersede 中止在途 LLM 命名。
+// 红配方：在 session/event 内同步调用 scoped.sessionTitle.rename() → 本例红（warn 报错 + 标题未写入 / LLM 命名被中止）。
+test('BUG-631 host-session-titles：真实 SessionStore + SessionTitleService 下 turn/end 异步兜底不重入崩溃，也不中止在途 LLM 命名', async () => {
+  const { default: SessionStore, SessionId } = await import('../../../vendor/dsh/packages/core/session/src/index.ts')
+  const { default: SessionProjectionRegistry } = await import('../../../vendor/dsh/packages/session/session-projection/src/index.ts')
+  const { default: SessionTitleService, SessionTitleProviderId } = await import('../../../vendor/dsh/packages/session/session-title/lib/index.js')
+  const { createUserMessage } = await import('../../../vendor/dsh/packages/llm/llm/src/index.ts')
+
+  const ctx = new Context()
+  /** @type {string[]} */
+  const warns = []
+  const rawCtx = /** @type {any} */ (ctx)
+  rawCtx.logger = () => ({ warn: (/** @type {unknown} */ m) => warns.push(String(m)), info: () => {} })
+  try {
+    await rawCtx.plugin(SessionStore).await()
+    await rawCtx.plugin(SessionProjectionRegistry).await()
+    await rawCtx.plugin(SessionTitleService, { fallbackMaxWords: 5, fallbackMaxBytes: 40, maxTitleBytes: 80 }).await()
+
+    /** @type {(() => void) | undefined} */
+    let resolveLlm
+    let llmAborted = false
+    const providerDispose = rawCtx.sessionTitle.register({
+      id: SessionTitleProviderId('test-llm'),
+      automatic: 'first-prompt',
+      generate(/** @type {{ messages: Array<{ seq: number }>, signal: AbortSignal }} */ { messages, signal }) {
+        signal.addEventListener('abort', () => { llmAborted = true }, { once: true })
+        return new Promise((resolve) => {
+          resolveLlm = () => resolve({ title: 'LLM 自动归纳标题', messageSeqs: messages.map((m) => m.seq) })
+        })
+      },
+    })
+
+    await rawCtx.plugin({ inject: [...inject], apply }).await()
+    await flushAsync()
+
+    // 场景1：image-only 首问 + turn/end → 不能同步重入崩溃，异步微任务后应落兜底标题
+    const sImg = rawCtx.sessions.create(SessionId('s-bug631-img'), { meta: { cwd: '/tmp/ws', agentPreset: 'lead' } })
+    sImg.append('user/message', createUserMessage(/** @type {any} */ ({
+      content: [{ type: 'image', attachment: { id: 'a1', mediaType: 'image/png', bytes: 10, sha256: '00' } }],
+      source: { kind: 'user' },
+    })), { surfaceOp: 'append' })
+    sImg.append('turn/start', { turn: 1 })
+    sImg.append('turn/end', { turn: 1 })
+    await flushAsync()
+    assert.deepEqual(warns.filter((w) => w.includes('live session title fallback failed')), [], '不得触发 session append 重入异常')
+    assert.ok(rawCtx.sessionTitle.get(sImg)?.title?.startsWith('Deep Research Lead'), `图消息 turn/end 后应完成兜底命名: ${rawCtx.sessionTitle.get(sImg)?.title}`)
+
+    // 场景2：占位「方法编辑」切换成 research 运行中触发自动 LLM 命名，turn/end 兜底不得中止在途 LLM 请求
+    const sInFlight = rawCtx.sessions.create(SessionId('s-bug631-inflight'), { meta: { cwd: '/tmp/ws', agentPreset: 'method-editor' } })
+    sInFlight.append('agent-preset/selected', { agentPreset: 'lead' })
+    sInFlight.append('goal/change', { goal: { objective: '完成「量子计算」调研' } })
+    sInFlight.append('user/message', createUserMessage({ content: [{ type: 'text', text: '启动研究' }], source: { kind: 'user' } }), { surfaceOp: 'append' })
+    void rawCtx.sessionTitle.refresh(sInFlight).catch(() => {})
+    await Promise.resolve()
+    sInFlight.append('turn/start', { turn: 1 })
+    sInFlight.append('turn/end', { turn: 1 })
+    await flushAsync()
+    assert.equal(llmAborted, false, 'turn/end 兜底不得 supersede 中止在途 LLM 命名请求')
+    resolveLlm?.()
+    await flushAsync()
+    assert.equal(rawCtx.sessionTitle.get(sInFlight)?.title, 'LLM 自动归纳标题', 'LLM 命名完成后应顺利生效（未被 fallback 锁死或中止）')
+    await providerDispose()
+  } finally {
+    await ctx.fiber.dispose()
+  }
+})
+
+// 负例留证 2026-12-05：BUG-633——buildProjectionSafeEvents 原样传递缺失 source 的旧格式 user/message，
+// 触发 real coldSnapshot ZodError；且 fallback coldSnapshot 缺外层 try/catch 导致后续正常会话被跳过。
+// 红配方：去掉 legacy user/message source 补齐或去掉 fallback coldSnapshot 隔离 → 本例红。
+test('BUG-633 session-log-fallback & reconcileColdSessions：补齐缺失 source 的旧 user/message 且单条 fallback 失败不阻断后续对账', async () => {
+  const { buildProjectionSafeEvents } = await import('../../../packages/deep-research-pack/src/session-log-fallback.ts')
+  const { SessionProjectionRegistry } = await import('../../../vendor/dsh/packages/session/session-projection/src/index.ts')
+  const header = { id: 's-legacy-633', formatVersion: 4, createdAt: 1000, cwd: '/tmp/ws', agentPreset: 'lead' }
+  const safe = buildProjectionSafeEvents(header, /** @type {any} */ ([
+    { type: 'user/message', seq: 0, time: 1001, data: { content: [{ type: 'text', text: '旧消息' }] } },
+    { type: 'turn/start', seq: 1, time: 1002 },
+  ]), true)
+  const legacyUser = /** @type {any} */ (safe.find((e) => e.type === 'user/message'))
+  assert.equal(legacyUser?.data?.source?.kind, 'user', 'buildProjectionSafeEvents 必须为缺失 source 的旧 user/message 补齐 { kind: "user" }')
+  void SessionProjectionRegistry
+
+  // 第二条健康记录即使在第一条 fallback coldSnapshot 抛错时仍须继续对账
+  const ctx = new Context()
+  try {
+    const records = [
+      { header: { id: 's-bad-633', formatVersion: 4, createdAt: 1000, cwd: '/ws', agentPreset: 'lead' }, formatStatus: 'current' },
+      { header: { id: 's-good-633', formatVersion: 4, createdAt: 2000, cwd: '/ws', agentPreset: 'lead' }, formatStatus: 'current' },
+    ]
+    const cacheStore = new Map()
+    const rawCtx = /** @type {any} */ (ctx)
+    rawCtx.logger = { warn: () => {}, info: () => {} }
+    ctx.provide('sessionQuery', { listSessions: async () => records })
+    ctx.provide('sessionProjectionCache', {
+      cachedSnapshot: (/** @type {{ id: string }} */ m) => cacheStore.get(m.id),
+      coldSnapshot: (/** @type {{ id: string }} */ meta) => {
+        if (meta.id === 's-bad-633') throw new Error('fallback coldSnapshot boom')
+        const snap = { asOfSeq: 1, values: { sessionListMetadata: { blank: false, lastPromptAt: 2001 }, title: '好会话' } }
+        cacheStore.set(meta.id, snap)
+        return snap
+      },
+    })
+    ctx.provide('sessionController', {
+      inspect: async (/** @type {string} */ id) => ({
+        meta: records.find((r) => r.header.id === id)?.header,
+        inheritedEventCount: 0,
+        events: [{ type: 'turn/start', seq: 0 }],
+      }),
+      rename: async (/** @type {{ title: string }} */ { title }) => ({ title, seq: 2 }),
+    })
+    await rawCtx.plugin({ inject: [...inject], apply }).await()
+    await flushAsync()
+    assert.equal(cacheStore.get('s-good-633')?.values?.title, '好会话', '第一条 fallback coldSnapshot 抛错不得阻断第二条会话对账')
+  } finally {
+    await ctx.fiber.dispose()
+  }
+})
+
+// 负例留证 2026-12-05：BUG-634——reconcileColdSessions 调 sessionController.rename 激活活会话后，
+// 又无条件发出 buildColdSessionSummary（agentAvailable: false, kind: "cached"）覆盖在线状态。
+// 红配方：在已 renameBranch 路径仍执行 host.emit("api-session/added", buildColdSessionSummary(...)) → 本例红。
+test('BUG-634 reconcileColdSessions：sessionController.rename 唤醒并广播 live 状态后不得再发 agentAvailable:false 缓存摘要覆盖', async () => {
+  const ctx = new Context()
+  try {
+    const header = { id: 's-bug634', formatVersion: 4, createdAt: 1000, cwd: '/ws/proj', agentPreset: 'lead' }
+    const cacheStore = new Map()
+    /** @type {Array<{ sessionId: string, agentAvailable: boolean, kind: string | undefined }>} */
+    const emitted = []
+    const rawCtx = /** @type {any} */ (ctx)
+    rawCtx.on('api-session/added', (/** @type {any} */ summary) => emitted.push({ sessionId: summary.sessionId, agentAvailable: summary.agentAvailable, kind: summary.projections?.kind }))
+    ctx.provide('sessionQuery', { listSessions: async () => [{ header, formatStatus: 'current' }] })
+    ctx.provide('sessionProjectionCache', {
+      cachedSnapshot: (/** @type {{ id: string }} */ m) => cacheStore.get(m.id),
+      coldSnapshot: (/** @type {{ id: string }} */ meta) => {
+        const snap = { asOfSeq: 2, values: { sessionListMetadata: { blank: false, lastPromptAt: 1002 } } }
+        cacheStore.set(meta.id, snap)
+        return snap
+      },
+    })
+    ctx.provide('sessionController', {
+      inspect: async () => ({
+        meta: header,
+        inheritedEventCount: 0,
+        events: [{ type: 'user/message', seq: 0, time: 1001, data: { content: [{ type: 'text', text: '调研目标' }], source: { kind: 'user' } } }, { type: 'turn/start', seq: 1, time: 1002 }],
+      }),
+      rename: async (/** @type {{ sessionId: string, title: string }} */ { sessionId, title }) => {
+        rawCtx.emit('api-session/added', { sessionId, agentAvailable: true, projections: { kind: 'live', asOfSeq: 3, values: { title } } })
+        return { title, seq: 3 }
+      },
+    })
+    await rawCtx.plugin({ inject: [...inject], apply }).await()
+    await flushAsync()
+    assert.deepEqual(emitted, [{ sessionId: 's-bug634', agentAvailable: true, kind: 'live' }], `rename 后不得被 agentAvailable:false/cached 二次覆写: ${JSON.stringify(emitted)}`)
+  } finally {
+    await ctx.fiber.dispose()
   }
 })

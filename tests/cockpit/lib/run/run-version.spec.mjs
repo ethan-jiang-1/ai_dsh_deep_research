@@ -210,3 +210,46 @@ test('BUG-572 runVersionFaceOf：识别英文头声明 plan_version: vN（并与
   const text = ['# Plan', '', 'plan_version: v3', '', '## Notes', 'plan_version: v1 deprecated', ''].join('\n')
   assert.equal(runVersionFaceOf({ delivered: false, finalFileNames: [], planText: text }).currentPlanVersion, 3)
 })
+
+// 负例留证 2026-12-05：BUG-620——rerunDeclarationOf 只取首条 > rerun: 行且拒绝一切含 `<` 的触发原因（如 P99 < 100ms），
+// 将进行中的 v3 重跑与含比较符的重跑误判为 delivered。
+// 红配方：改回单次 .exec() 或 rest.includes('<') → 两例均错判 state='delivered' 红。
+test('BUG-620 runVersionFaceOf：多轮 > rerun: 取最高版本，且支持触发原因中的数学 <（不误当模板占位符）', () => {
+  const qMulti = [
+    '# Question — demo',
+    '',
+    '<!-- > rerun: v99 · structural · 2026-01-01 · 触发：<占位示例> -->',
+    '> rerun: v2 · evidence-expansion · 2026-12-01 · 触发：首轮补证据',
+    '> rerun: v3 · evidence-expansion · 2026-12-04 · 触发：再补第二轮证据',
+  ].join('\n')
+  const face1 = runVersionFaceOf({
+    planText: '图版本：v3',
+    finalFileNames: ['v1.md', 'v2.md'],
+    questionText: qMulti,
+    delivered: true,
+    deliveredVersion: 2,
+    draftPresent: true,
+  })
+  assert.equal(face1.rerun?.version, 3, '多轮 > rerun: 必须命中最新版本 v3（且跳过 HTML 注释）')
+  assert.notEqual(face1.state, 'delivered', 'v3 重跑在飞不得误判为 v2 已交付')
+
+  const qLess = [
+    '# Question — demo',
+    '',
+    '> rerun: v2 · evidence-expansion · 2026-12-04 · 触发：补充 P99 < 100ms 基准测试',
+  ].join('\n')
+  const face2 = runVersionFaceOf({
+    planText: '图版本：v2',
+    finalFileNames: ['v1.md'],
+    questionText: qLess,
+    delivered: true,
+    deliveredVersion: 1,
+    draftPresent: true,
+  })
+  assert.equal(face2.rerun?.version, 2, '触发原因含 `< 100ms` 比较符不得被整行丢弃')
+  assert.notEqual(face2.state, 'delivered')
+
+  // 负控：真正的模板占位符 <YYYY-MM-DD> / <trigger> 仍须拒绝
+  const qTpl = ['# Q', '', '> rerun: v2 · polish · 2026-12-04 · <trigger>'].join('\n')
+  assert.equal(runVersionFaceOf({ delivered: false, finalFileNames: [], planText: '', questionText: qTpl }).rerun, null)
+})

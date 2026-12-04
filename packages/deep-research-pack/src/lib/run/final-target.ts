@@ -194,14 +194,15 @@ function normalizeAbsolute(path: string): string {
  * 相对路径沿用 `finalPathOf` 语义（由调用方按 cwd 解读）。
  */
 export function finalPathOfWithin(raw: unknown, cwd: string | undefined): string | null {
-  const relative = finalPathOf(raw)
-  if (relative === null) return null
-  if (typeof raw !== 'string' || !raw.replace(/\\/g, '/').startsWith('/')) return relative
+  if (typeof raw !== 'string') return null
+  const normalizedRaw = raw.replace(/\\/g, '/')
+  if (!normalizedRaw.startsWith('/')) return finalPathOf(raw)
   if (typeof cwd !== 'string' || cwd.trim() === '') return null
   const base = normalizeAbsolute(cwd.replace(/\\/g, '/'))
-  const target = normalizeAbsolute(raw.replace(/\\/g, '/'))
-  if (target !== base && !target.startsWith(`${base}/`)) return null
-  return relative
+  const target = normalizeAbsolute(normalizedRaw)
+  if (!target.startsWith(`${base}/`)) return null
+  // 落入 cwd 内的绝对路径统一剥除 cwd 前缀后再按相对路径规则校验，拒绝 backups/drt_x 等嵌套子目录（BUG-624）。
+  return finalPathOf(target.slice(base.length + 1))
 }
 
 /** 终稿族内的显示优先级：读者版 > 版本副本 > 工作稿（自动打开先开人读的那份）。 */
@@ -209,6 +210,78 @@ function familyRank(path: string): number {
   if (path.includes('/final/readable')) return 3
   if (finalVersionOf(path.slice(path.lastIndexOf('/') + 1)) !== null) return 2
   return 1
+}
+
+/** 事件流 → 归属到当前 activeSlug 的最后一条终稿交付（BUG-601）。 */
+export function latestFinalDeliveryForSlug(
+  events: readonly unknown[],
+  cwd: string | undefined,
+  activeSlug: string | null | undefined,
+): FinalDelivery | null {
+  if (typeof activeSlug !== 'string' || activeSlug === '') return null
+  const prefix = `drt_${activeSlug}/`
+  const archivePrefix = `archive/${prefix}`
+  const abandonedPrefix = `_abandoned/${prefix}`
+  const belongsToSlug = (relPath: string): boolean =>
+    relPath.startsWith(prefix) || relPath.startsWith(archivePrefix) || relPath.startsWith(abandonedPrefix)
+
+  let latest: FinalDelivery | null = null
+  for (const event of events) {
+    if (typeof event !== 'object' || event === null) continue
+    const record = event as { type?: unknown; data?: unknown }
+    if (record.type !== 'deliverables/presented') continue
+    if (typeof record.data !== 'object' || record.data === null) continue
+    const data = record.data as { turn?: unknown; callId?: unknown; files?: unknown }
+    if (typeof data.callId !== 'string' || data.callId === '') continue
+    const turn = typeof data.turn === 'number' ? data.turn : 0
+    if (!Array.isArray(data.files)) continue
+    let best: { path: string; rank: number } | null = null
+    for (const entry of data.files) {
+      if (typeof entry !== 'object' || entry === null) continue
+      const path = finalPathOfWithin((entry as { path?: unknown }).path, cwd)
+      if (path === null || !belongsToSlug(path)) continue
+      const rank = familyRank(path)
+      if (best === null || rank > best.rank) best = { path, rank }
+    }
+    if (best !== null) latest = { path: best.path, turn, callId: data.callId }
+  }
+  return latest
+}
+
+/** 仅统计当前 activeSlug 的最后一次已交付版本号（BUG-601）。 */
+export function latestPresentedFinalVersionForSlug(
+  events: readonly unknown[],
+  cwd: string | undefined,
+  activeSlug: string | null | undefined,
+): number | null {
+  if (typeof activeSlug !== 'string' || activeSlug === '') return null
+  const prefix = `drt_${activeSlug}/`
+  const archivePrefix = `archive/${prefix}`
+  const abandonedPrefix = `_abandoned/${prefix}`
+  const belongsToSlug = (relPath: string): boolean =>
+    relPath.startsWith(prefix) || relPath.startsWith(archivePrefix) || relPath.startsWith(abandonedPrefix)
+
+  let latest: number | null = null
+  for (const event of events) {
+    if (typeof event !== 'object' || event === null) continue
+    const record = event as { type?: unknown; data?: unknown }
+    if (record.type !== 'deliverables/presented') continue
+    if (typeof record.data !== 'object' || record.data === null) continue
+    const data = record.data as { files?: unknown }
+    if (!Array.isArray(data.files)) continue
+    let roundMax: number | null = null
+    let sawFinal = false
+    for (const entry of data.files) {
+      if (typeof entry !== 'object' || entry === null) continue
+      const path = finalPathOfWithin((entry as { path?: unknown }).path, cwd)
+      if (path === null || !belongsToSlug(path)) continue
+      sawFinal = true
+      const v = finalVersionOfPath(path)
+      if (v !== null && (roundMax === null || v > roundMax)) roundMax = v
+    }
+    if (sawFinal) latest = roundMax
+  }
+  return latest
 }
 
 /** 事件流 → 最后一条指向终稿族的交付；同一声明多份时取读者版优先。无 / 畸形 → null。 */

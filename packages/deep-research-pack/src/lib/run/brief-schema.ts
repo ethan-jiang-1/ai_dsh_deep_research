@@ -149,9 +149,10 @@ function parseBlindspotStatus(raw: unknown): BriefBlindspotStatus {
 export function parseBriefDocument(
   rawText: string,
 ): { readonly ok: true; readonly value: BriefDocument } | { readonly ok: false; readonly error: string } {
+  const cleanText = rawText.replace(/^\uFEFF/, '')
   let parsed: unknown
   try {
-    parsed = JSON.parse(rawText)
+    parsed = JSON.parse(cleanText)
   } catch (cause) {
     return { ok: false, error: `invalid json: ${cause instanceof Error ? cause.message : String(cause)}` }
   }

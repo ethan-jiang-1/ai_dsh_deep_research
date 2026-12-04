@@ -58,7 +58,13 @@ function normalizeHubCwd(path: string | null | undefined): string | null {
   return normalized === '' ? null : normalized
 }
 
-function useEmptyWorkspaces<T>(selector: (state: { readonly archivedSessionIds: readonly string[] }) => T): T {
+interface HubWorkspacesStateLike {
+  readonly phase?: string
+  readonly items?: readonly { readonly path: string }[]
+  readonly archivedSessionIds: readonly string[]
+}
+
+function useEmptyWorkspaces<T>(selector: (state: HubWorkspacesStateLike) => T): T {
   return selector({ archivedSessionIds: [] })
 }
 
@@ -82,14 +88,35 @@ export function ResearchHubPanel(props: ResearchHubPanelProps): ReactNode {
   } = props
   const sessions = useSessions((state) => state)
   const useWorkspacesHook = (props as {
-    readonly useWorkspaces?: <T>(selector: (state: { readonly archivedSessionIds: readonly string[] }) => T) => T
+    readonly useWorkspaces?: <T>(selector: (state: HubWorkspacesStateLike) => T) => T
   }).useWorkspaces ?? useEmptyWorkspaces
-  const archivedSessionIds = useWorkspacesHook((state) => state.archivedSessionIds)
+  const workspacesState = useWorkspacesHook((state) => state)
+  const archivedSessionIds = workspacesState.archivedSessionIds
   const archivedSet = useMemo(() => new Set<string>(archivedSessionIds), [archivedSessionIds])
   const selectedWsObs = selectedWorkspacePath ?? EMPTY_WS_OBSERVABLE
   const selectedWorkspaceRaw = useSyncExternalStore(selectedWsObs.subscribe, selectedWsObs.getSnapshot, selectedWsObs.getSnapshot)
-  const targetWorkspaceCwd = normalizeHubCwd(selectedWorkspaceRaw)
+  const rawTargetWorkspaceCwd = normalizeHubCwd(selectedWorkspaceRaw)
+  const targetWorkspaceCwd = (() => {
+    if (rawTargetWorkspaceCwd === null) return null
+    const items = workspacesState.items
+    if (!Array.isArray(items) || workspacesState.phase === 'pending') return rawTargetWorkspaceCwd
+    if (items.length <= 1) return null
+    return items.some((ws) => normalizeHubCwd(ws.path) === rawTargetWorkspaceCwd) ? rawTargetWorkspaceCwd : null
+  })()
   const storedId = readStoredSessionId?.() ?? null
+  const mainMountedSessionId: SessionId | null = (() => {
+    const subagentKind = RESEARCH_TOOL_KEYS[3]
+    for (const id of sessions.ids) {
+      if (archivedSet.has(id)) continue
+      const row = sessions.byId[id] as {
+        readonly id: SessionId; readonly origin?: string; readonly retainedBy?: { readonly mainView?: number }
+      } | undefined
+      if (row !== undefined && row.origin !== subagentKind && (row.retainedBy?.mainView ?? 0) > 0) {
+        return row.id
+      }
+    }
+    return null
+  })()
   const activeSessionId: SessionId | null = (() => {
     const subagentKind = RESEARCH_TOOL_KEYS[3]
     const matchesTargetWs = (cwd: string | undefined): boolean =>
@@ -305,7 +332,9 @@ export function ResearchHubPanel(props: ResearchHubPanelProps): ReactNode {
               onOpenFinal={(finalPath, ownerSessionId) => {
                 const targetSessionId = ownerSessionId ?? activeSessionId
                 if (targetSessionId === null) return
-                if (ownerSessionId !== null) openSession?.(ownerSessionId)
+                const shouldActivateSession = ownerSessionId !== null
+                  || (mainMountedSessionId !== null && mainMountedSessionId !== targetSessionId)
+                if (shouldActivateSession) openSession?.(targetSessionId)
                 backToChat()
                 openFinal(targetSessionId, finalPath)
               }}

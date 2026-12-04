@@ -68,9 +68,11 @@ export async function runStartup(ctx: Context, signal: AbortSignal): Promise<voi
   }
   const title = workspaceTitleFor(basename(resolved.path))
   if (cancelled()) return
+  let canonicalPath = resolved.path
   try {
     const workspace = await registry.create(resolved.path, title)
-    ctx.logger.info(`deep-research: workspace registered: ${workspace.path}`)
+    canonicalPath = workspace.path
+    ctx.logger.info(`deep-research: workspace registered: ${canonicalPath}`)
   } catch (error) {
     ctx.logger.warn(`deep-research: 工作区登记失败（${(error as Error).message}）；继续启动`)
     return
@@ -83,19 +85,19 @@ export async function runStartup(ctx: Context, signal: AbortSignal): Promise<voi
   if (sessions === undefined || cancelled()) return
   const previous = readSettings(process.env)
   // 只复用同一工作区的会话：跨工作区的 sessionId 会让 controller 重新建会话（或撞身份）。
-  const savedSessionId = previous.ok && previous.value.workspace === resolved.path
+  const savedSessionId = previous.ok && (previous.value.workspace === canonicalPath || previous.value.workspace === resolved.path)
     ? previous.value.sessionId
     : undefined
   try {
     const created = await sessions.create({
-      cwd: resolved.path,
+      cwd: canonicalPath,
       agentPreset: 'lead',
       ...(savedSessionId === undefined ? {} : { sessionId: savedSessionId }),
     })
     // 记录 last-used workspace + sessionId：env 仍是下一次启动的覆盖源，这里只让“同一工作区”
     // 的下一次启动能复用会话，不再每次 mint 一个新的 blank Lead 会话。
     try {
-      writeSettings({ workspace: resolved.path, sessionId: created.sessionId })
+      writeSettings({ workspace: canonicalPath, sessionId: created.sessionId })
     } catch (error) {
       ctx.logger.warn(`deep-research: 会话已建，但设置写入失败（${(error as Error).message}）；下次启动可能新建会话`)
     }

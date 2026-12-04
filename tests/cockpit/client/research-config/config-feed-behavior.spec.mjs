@@ -464,3 +464,33 @@ test('BUG-570 ResearchConfigTab：missing / unrecorded / unparsable 三态同样
     unmount()
   }
 })
+
+// 负例留证 2026-12-05：BUG-623——openRun 返回 reason:'unreadable' 时 useConfigFeed 未传 questionState:'unreadable'，
+// 导致折叠落进 missing（「尚未生成 question.md」）并吞掉重试按钮。
+// 红配方：去掉 !opened.ok 时的 questionState:'unreadable' 传递 → showsMissing=true, showsReadFailed=false 红。
+test('BUG-623 ResearchConfigTab：bundle dir unreadable 时必须报读取失败并提供重试钮而非误报缺 question.md', async () => {
+  const run = makeMaliciousRunSource({
+    tree: { drt_cfg: { 'question.md': '# Q\n\n## 研究方法（本次实际采用）\n- 采用: 事实核查\n' } },
+    dirFaults: { drt_cfg: 'unreadable' },
+  })
+  const view = render(createElement(ResearchConfigTab, {
+    sessionId: 's-623',
+    t: tZh,
+    readFile: async () => null,
+    readLibrary: async () => ({ kind: 'absent', text: null, path: 'method-library.md' }),
+    runSource: () => run.source,
+    listDir: async () => [],
+    follow: async function* (_target, signal) {
+      yield { kind: 'history', events: [toolCall({ name: 'write', arguments: { file_path: 'drt_cfg/question.md' } })] }
+      await new Promise((resolve) => signal.addEventListener('abort', resolve, { once: true }))
+    },
+    sendInstruction: async () => ({ ok: true, detail: 'ok' }),
+    defaults: makeDummyDefaults(),
+    visible: true,
+  }))
+  await flushUi(act)
+  const text = view.container.textContent ?? ''
+  assert.equal(text.includes('question.md 不在'), false, `dir unreadable 不得误报 question.md 不在: ${text}`)
+  assert.match(text, /读取失败/, `dir unreadable 须显示读取失败: ${text}`)
+  view.unmount()
+})

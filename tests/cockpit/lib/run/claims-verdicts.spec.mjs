@@ -258,3 +258,21 @@ test('BUG-578 readClaimsAndVerdicts：r1 有效而 r2 损坏时保留已核查�
   const c1 = partialSummary.rows.find((r) => r.claimId === 'C1')
   assert.equal(c1?.status, 'supported', 'BUG-578：r1 中 C1 的 supported 判决必须在 join 后保留')
 })
+
+// 负例留证 2026-12-05：BUG-625——readLatestVerdicts 缺少 view.list 时硬编码只读 verdicts-r1/r2，
+// 忽略 verdicts-r3.json+ 致第 3 轮+ CRITICAL unsupported 驳回丢失。
+// 红配方：回退分支改回只查 r1/r2 两位元组 → 本例 round=2、C1 误报 supported 红。
+test('BUG-625 readLatestVerdicts：无 view.list 时仍连续探测 r3+ 并以高轮次驳回覆盖前轮结论', async () => {
+  const claims = { version: 2, finalRef: 1, claims: [{ id: 'C1', text: 'Key metric', critical: true, topics: ['T1'], evidence: [], urls: [] }] }
+  const files = {
+    'review/claims.json': JSON.stringify(claims),
+    'review/verdicts-r1.json': JSON.stringify({ version: 1, round: 1, verdicts: [{ claim_id: 'C1', verdict: 'supported', quote: 'q1', reason: 'ok', rechecked_urls: [], source_tier_ok: true }] }),
+    'review/verdicts-r2.json': JSON.stringify({ version: 1, round: 2, verdicts: [{ claim_id: 'C1', verdict: 'supported', quote: 'q2', reason: 'ok', rechecked_urls: [], source_tier_ok: true }] }),
+    'review/verdicts-r3.json': JSON.stringify({ version: 1, round: 3, verdicts: [{ claim_id: 'C1', verdict: 'unsupported', quote: 'q3', reason: 'falsified in r3', rechecked_urls: [], source_tier_ok: false }] }),
+  }
+  const noListView = { read: async (name) => (files[name] ? { ok: true, value: { text: files[name] } } : { ok: false, reason: 'missing' }) }
+  const res = await readClaimsAndVerdicts(noListView)
+  assert.equal(res.verdicts.value?.round, 3, '无 view.list 时必须读取到 verdicts-r3.json')
+  const summary = joinClaimsVerdicts(res.claims, res.verdicts)
+  assert.equal(summary.rows[0]?.status, 'unsupported', 'r3 的 unsupported 驳回必须覆盖前轮 supported')
+})

@@ -104,7 +104,15 @@ function goalFromQuestion(question: BriefQuestionState, t: PackTranslate): { rea
 export function deriveBusinessBrief(inputs: BriefInputs, t: PackTranslate = translateZh): BusinessBrief {
   const { goal, goalKnown } = goalFromQuestion(inputs.question, t)
   const needless = t('briefActionNone')
-  const reviewIsFail = inputs.kind === 'bound' && inputs.review.kind === 'fail'
+  const hitl2ReviewUnknownLine = inputs.kind !== 'bound'
+    ? null
+    : inputs.review.kind === 'fail'
+      ? t('briefUnknownHitl2')
+      : inputs.review.kind === 'conflict'
+        ? t('briefUnknownReviewConflict')
+        : inputs.review.kind === 'unconfirmed'
+          ? t('briefUnknownReviewUnconfirmed')
+          : null
 
   switch (inputs.hitl.kind) {
     case 'pending': {
@@ -115,7 +123,7 @@ export function deriveBusinessBrief(inputs: BriefInputs, t: PackTranslate = tran
           goal, goalKnown,
           stageLine: t('briefStageHitl2'),
           knownLine: t('briefKnownHitl2'),
-          unknownLine: reviewIsFail ? t('briefUnknownHitl2') : null,
+          unknownLine: hitl2ReviewUnknownLine,
           actionLine: t('briefActionHitl2'),
           userActionNeeded: true,
         }

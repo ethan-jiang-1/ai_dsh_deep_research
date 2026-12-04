@@ -6,6 +6,51 @@
 
 | Bug | 标题 | 修复 commit | 日期 |
 |---|---|---|---|
+| [BUG-639](BUG-639-review-contract-coverage-row-join-exempts-unexplained-blank-lens-cells.md) | review-contract coverageIssues 仅用当前单元格自身文本判定 gap/n/a 豁免 | （review-contract BUG-639） | 2026-12-05 |
+| [BUG-638](BUG-638-doctor-dump-config-ignores-install-anchor-uses-path-only.md) | findDshExecutableForAnchor 按显式安装锚优先解析 DSH 可执行文件并接入 doctor 第 2b 步 | （install-anchor BUG-638） | 2026-12-05 |
+| [BUG-637](BUG-637-run-driver-drops-dsh-allow-stale-profile-env-on-spawn.md) | driverSubprocessEnv 统一构造 run-driver 子进程环境并完整透传 DSH_ALLOW_STALE_PROFILE/profile/home/state | （run-driver-contract BUG-637） | 2026-12-05 |
+| [BUG-636](BUG-636-stop-web-crashes-on-undefined-in-cold-start-finally.md) | stopWeb 处理 null/undefined/已退出子进程安全返回 true，cold-start finally 隔离清理异常 | （clean-room-policy BUG-636） | 2026-12-05 |
+| [BUG-635](BUG-635-run-startup-ignores-canonical-workspace-path-breaks-symlink-match.md) | runStartup 统一使用 workspaceRegistry.create 返回的 canonical workspace.path | （startup BUG-635） | 2026-12-05 |
+| [BUG-634](BUG-634-cold-rename-emits-stale-agent-available-false-summary.md) | reconcileColdSessions 在 sessionController.rename 后不发射 agentAvailable:false 缓存摘要覆盖 live 态 | （host-session-titles BUG-634） | 2026-12-05 |
+| [BUG-633](BUG-633-cold-fallback-build-safe-events-crashes-on-legacy-user-message.md) | buildProjectionSafeEvents 补齐缺失 source 的旧 user/message 且冷对账隔离单条 fallback 异常 | （host-session-titles BUG-633） | 2026-12-05 |
+| [BUG-632](BUG-632-guards-remediation-impersonates-user-message-source.md) | guards 后置纠偏消息使用专属 { kind: "deep-research-guard" } source，不再冒充 user | （guards-effect BUG-632） | 2026-12-05 |
+| [BUG-631](BUG-631-live-turn-end-title-fallback-crashes-on-session-append-reentrancy.md) | Host turn/end 兜底命名改用 queueMicrotask 写 fallback 事件，避免重入崩溃与中止 LLM 命名 | （host-session-titles BUG-631） | 2026-12-05 |
+| [BUG-630](BUG-630-research-triggers-drops-archive-prefix-and-misses-dotted-evidence.md) | parseResearchRefToken 保留 archive/ / _abandoned/ 前缀至 runDir 且 INLINE_REF_RE 匹配含点号文件名 | （research-commands-shortcuts BUG-630） | 2026-12-05 |
+| [BUG-629](BUG-629-research-defaults-popup-never-refreshes-on-ready-or-stale.md) | /research-defaults 弹窗打开时始终 refresh 且执行失败后立即 refresh 同步 revision | （research-commands-shortcuts BUG-629） | 2026-12-05 |
+| [BUG-628](BUG-628-research-defaults-slash-popup-wipes-sibling-output-and-source-fields.md) | defaultsCommandLineForOption 合并现值保留同组 output/source 兄弟子字段 | （research-commands-shortcuts BUG-628） | 2026-12-05 |
+| [BUG-627](BUG-627-derive-business-brief-hides-conflict-and-unconfirmed-review-in-hitl2.md) | deriveBusinessBrief 在 HITL2 待拍板遇 review conflict/unconfirmed 时于 unknownLine 告警 | （brief-fold BUG-627） | 2026-12-05 |
+| [BUG-626](BUG-626-use-evidence-preview-cache-not-invalidated-on-final-tab-reload.md) | ResearchFinalTab 将 refreshNonce/bundleDir 传入 useEvidencePreview 依赖并重载清缓存 | （final-studio-r2 BUG-626） | 2026-12-05 |
+| [BUG-625](BUG-625-read-latest-verdicts-without-list-ignores-round-3-plus.md) | readLatestVerdicts 无 view.list 时按 r1,r2,r3... 连续探测并以高轮次覆盖低轮次结论 | （claims-verdicts BUG-625） | 2026-12-05 |
+| [BUG-624](BUG-624-final-path-of-within-aliases-nested-cwd-subdirs-to-root-bundle.md) | finalPathOfWithin 严格限定根与单层 archive/、_abandoned/ 容器，拒绝嵌套子目录 | （final-target BUG-624） | 2026-12-05 |
+| [BUG-623](BUG-623-use-config-feed-misreports-unreadable-bundle-as-missing-question.md) | useConfigFeed 在 run/bundle 目录 unreadable 时置显性读取错误态与重试入口 | （config-feed-behavior BUG-623） | 2026-12-05 |
+| [BUG-622](BUG-622-graph-version-rail-renders-vnull-and-noop-diff-on-same-version.md) | GraphVersionRail 当 latestSnapshot===null 时隐藏旧图对比与差异按钮避免看 vnull | （tabs-fault-matrix BUG-622） | 2026-12-05 |
+| [BUG-621](BUG-621-research-turn-false-milestones-on-failed-writes-and-draft-final.md) | research-turn 过滤失败写入与非束目录并复用 isBundleTopLevelFile；delivered 优先 final/vN.md | （research-turn BUG-621） | 2026-12-05 |
+| [BUG-620](BUG-620-rerun-declaration-picks-first-line-and-rejects-angle-bracket.md) | runVersionFaceOf 取末条有效 > rerun: 声明且允许触发原因包含数学 < | （run-version BUG-620） | 2026-12-05 |
+| [BUG-619](BUG-619-method-library-set-default-leaves-dual-defaults-on-non-wellformed-heading.md) | stripDefaultMarkerFromHeading 剥除非规范旧默认标题后缀并维持单默认不变量 | （method-library-write BUG-619） | 2026-12-05 |
+| [BUG-618](BUG-618-method-library-watch-coach-drop-leaves-sending-wedged.md) | MethodLibraryView 在 watchCoach 断流报错立即清理 queued/inFlight pending 与复位状态 | （method-library-queue BUG-618） | 2026-12-05 |
+| [BUG-617](BUG-617-with-workspace-file-lock-stale-takeover-toctou-race.md) | withWorkspaceFileLock 拦截 pid<=0 假活并以 .reclaim 序列化原子接管消除 TOCTOU | （method-library-io BUG-617） | 2026-12-05 |
+| [BUG-616](BUG-616-start-card-freezes-null-workspace-on-first-inject-cache-hit.md) | StartCard 订阅 useWorkspaces/useSessions 响应式解析工作区且 targetCwd=null 禁泄 recentRuns | （start-card BUG-616） | 2026-12-05 |
+| [BUG-615](BUG-615-hub-open-final-for-orphan-archive-skips-open-session.md) | ResearchHubPanel 打开跨工作区 orphan 终稿且 mainView 停留他会话时先调 openSession | （runs-view-ownership BUG-615） | 2026-12-05 |
+| [BUG-614](BUG-614-deleted-workspace-leaves-stale-selected-path-locks-hub.md) | 选中工作区移除或退化单工作区时复位 shared selectedWorkspacePath 且 Hub 自愈 | （research-sidebar BUG-614） | 2026-12-05 |
+| [BUG-613](BUG-613-is-panel-active-reads-nonexistent-layout-active-panel-id.md) | research-sidebar-wiring.ts isPanelActive() 读取 layout.panelInfo.activePanelId | （research-sidebar BUG-613） | 2026-12-05 |
+| [BUG-612](BUG-612-run-accept-only-checks-exists-for-claims-json-under-light-critic.md) | run-accept.mjs 在 critic=light 下强制校验 claims.json 与 verdicts-rN.json 完整结构 | （verdict-audit BUG-612） | 2026-12-05 |
+| [BUG-611](BUG-611-gates-treat-evidence-failed-sentinel-as-evidence-card.md) | schema-scan、evidence-audit、review-contract 等门禁共享 isEvidenceCardName 排除 _failed.md 与支持 .MD | （evidence-audit BUG-611） | 2026-12-05 |
+| [BUG-610](BUG-610-pack-deps-ignores-static-esm-imports-in-js-bundles.md) | pack-deps.mjs 精确解析静态 ESM/CJS 导入并全量扫描 lib/*.js 产物 | （pack-deps BUG-610） | 2026-12-05 |
+| [BUG-609](BUG-609-channel-start-e2e-fixture-missing-rebuild-guard-crashes.md) | channel-start.e2e.mjs 用 collectChannelClosure 自动追踪传递脚本闭包并对齐 mirrorDrift ENV | （channel-start BUG-609） | 2026-12-05 |
+| [BUG-608](BUG-608-package-json-missing-dsh-client-ui-slots-breaks-pack-e2e.md) | package.json 声明 @deepseek-ai/dsh-client-ui-slots 的 peerDependencies 与 dsh.client.inject | （pack BUG-608） | 2026-12-05 |
+| [BUG-607](BUG-607-final-tab-eager-version-ref-commit-strands-stale-artifact-on-abort.md) | ResearchFinalTab 仅在 load 成功后提交 versionRef，避免切页中止滞留旧终稿 | （final-studio-r2 BUG-607） | 2026-12-05 |
+| [BUG-606](BUG-606-artifact-policy-case-sensitive-md-breaks-uppercase-evidence-cards.md) | artifactPolicyOf 与 CitationHoverLayer 证据卡正则支持大小写混合 .MD/.Md | （final-evidence BUG-606） | 2026-12-05 |
+| [BUG-605](BUG-605-read-artifact-bom-before-json-parse-breaks-review-and-brief.md) | readArtifact 与 parseBriefDocument 在 JSON.parse 前统一剥除 UTF-8 BOM | （artifact-read BUG-605） | 2026-12-05 |
+| [BUG-604](BUG-604-final-tab-bricks-to-final-unread-when-brief-and-reader-valid-but-body-absent.md) | ResearchFinalTab 在 brief 与 readable-vN 有效时直接渲染简报工作台 | （final-studio-r2 BUG-604） | 2026-12-05 |
+| [BUG-603](BUG-603-status-feed-unreadable-final-renders-pending-instead-of-unknown.md) | useStatusFeed 将 unreadable 或空 final.md 映射为 unknown 而非 pending | （status-feed-behavior BUG-603） | 2026-12-05 |
+| [BUG-602](BUG-602-plan-index-tombstone-task-id-shadows-active-node.md) | planIndex 与 planNodeOf 保护活跃节点不被退场墓碑节点覆盖 | （plan-index BUG-602） | 2026-12-05 |
+| [BUG-601](BUG-601-status-feed-false-delivered-across-runs-and-v2-rerun.md) | useStatusFeed 按当前 boundSlug 与 rerun 状态作用域计算交付态并复位旧回执 | （status-feed-behavior BUG-601） | 2026-12-05 |
+| [BUG-600](BUG-600-header-pill-false-green-on-suppressed-kickoff-and-dangling-receipt.md) | ResearchHeaderPill 忽略 suppressed 立项预读并核验悬空回执文件后才亮绿标 | （research-tabs BUG-600） | 2026-12-05 |
+| [BUG-599](BUG-599-health-misses-canonical-dsh-tool-result-errors.md) | health.ts 解包规范 DSH tool/result.data.result 内 isError / content[] / data.error.code | （health BUG-599） | 2026-12-05 |
+| [BUG-598](BUG-598-method-library-coach-draft-overwrites-readonly-name-in-edit.md) | edit 模式设 lockName=true，阻止 coach method-draft 覆盖只读方法名 | （method-library-queue BUG-598） | 2026-12-05 |
+| [BUG-597](BUG-597-method-library-upsert-provenance-default-marker-corrupts-disk.md) | method-library-write 使用 parseMethodHeading()?.isDefault 严格识别默认段落 | （method-library-write BUG-597） | 2026-12-05 |
+| [BUG-596](BUG-596-method-library-release-coach-on-failure-bricks-save-retry.md) | releaseCoachIfIdle(force=false) 在 edit/new 失败仍停留编辑页时保活已挂载教练 | （method-library-queue BUG-596） | 2026-12-05 |
+| [BUG-595](BUG-595-method-library-turn-end-aborts-tool-result-read-locks-ui.md) | useOperationQueue 设 settlingRef 延后置空 pendingOperation 并隔离内部 abort 释放 UI | （method-library-queue BUG-595） | 2026-12-05 |
 | [BUG-594](BUG-594-research-hub-tabsbar-min-width-overflows-narrow-viewport.md) | hub.module.css 将 .tabsControl 改为 min-width: 0; overflow-x: auto，窄屏下保持可滑访问零溢出 | （research-hub-panel BUG-594） | 2026-12-04 |
 | [BUG-593](BUG-593-fetch-fallback-swallows-api-error-on-dual-failure.md) | orchestrate.ts 补 catch 路径状态码判断，并在状态码回退腿 API 非取消抛错时抛 classifyApiError | （fetch-fallback-orchestration BUG-593） | 2026-12-04 |
 | [BUG-592](BUG-592-session-title-fallback-truncates-lens-and-method-boilerplate.md) | session-title-fallback.ts 使用 DRAFT_TEMPLATE_PREFIX_RES 循环清理 /lens /method 与模板样板后截取首句 | （session-title-fallback BUG-592） | 2026-12-04 |

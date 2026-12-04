@@ -373,3 +373,158 @@ test('BUG-559 / BUG-560 / BUG-561 registerResearchCommands：source:auto、双�
   assert.match(appended[0].text, /领域地图/, 'BUG-561：/method 写入草稿指令必须引用 canonical 名称「领域地图」而非翻译后 label')
   assert.doesNotMatch(appended[0].text, new RegExp(landscapeOpt.label.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')), 'BUG-561：不得把翻译显示名写进规范方法名')
 })
+
+// 负例留证 2026-12-05：BUG-628 / BUG-629——/research-defaults 的 onSelect 忽略现值兄弟字段，
+// 且 popup 在 ready 态从不 refresh，失败后也不刷新 revision 导致持续 409 冲突。
+test('BUG-628 & BUG-629 registerResearchCommands：切 output/source 保留兄弟字段；ready 态重开与冲突失败后自动 refresh', async () => {
+  const { mkdtempSync, rmSync, writeFileSync, readFileSync } = await import('node:fs')
+  const { tmpdir } = await import('node:os')
+  const { join } = await import('node:path')
+  const { runDefaultsCommand } = await import('../../../packages/deep-research-pack/src/defaults/command.ts')
+  const { parseDefaults } = await import('../../../packages/deep-research-pack/src/lib/workspace/research-defaults.ts')
+
+  const ws = mkdtempSync(join(tmpdir(), 'dr-cmd-628-629-'))
+  const file = join(ws, 'research-defaults.json')
+  try {
+    writeFileSync(file, JSON.stringify({
+      schema: 1,
+      revision: 1,
+      updatedAt: '2026-12-05T00:00:00Z',
+      effort: 'quick',
+      output: { shape: 'full_report', audience: 'board' },
+      source: { authority: 'primary', families: ['official'], recency: '12m' },
+    }), 'utf8')
+
+    let snap = { phase: 'loading', error: null }
+    const syncFromDisk = () => {
+      const parsed = parseDefaults(readFileSync(file, 'utf8'))
+      snap = { phase: 'ready', value: parsed.value, revision: parsed.value.revision }
+    }
+    syncFromDisk()
+
+    let refreshCalls = 0
+    const decorated = new Map()
+    const ctx = makeFakeContext({
+      commandUi: {
+        register: () => () => {},
+        decorate: (def) => { decorated.set(def.name, def); return () => {} },
+      },
+    })
+    registerResearchCommands(ctx, {
+      t: tZh,
+      defaultsStore: {
+        getSnapshot: () => snap,
+        refresh: async () => {
+          refreshCalls += 1
+          syncFromDisk()
+        },
+      },
+      readLibrary: async () => ({ state: 'ok', entries: [] }),
+      executeDefaultsCommand: async (_sid, line) => {
+        const res = runDefaultsCommand({ cwd: ws, rawInput: line.replace(/^\/research-defaults\s+/, '') })
+        if (res.kind !== 'success') return { ok: false, error: res.text }
+        return { ok: true }
+      },
+      openHubTab: () => {},
+    })
+
+    // 1. BUG-629a：外部文件升版至 revision=2 & effort=deep，store 仍停留在 ready rev=1 时重开 popup 必须 refresh
+    writeFileSync(file, JSON.stringify({
+      schema: 1,
+      revision: 2,
+      updatedAt: '2026-12-05T00:01:00Z',
+      effort: 'deep',
+      output: { shape: 'full_report', audience: 'board' },
+      source: { authority: 'primary', families: ['official'], recency: '12m' },
+    }), 'utf8')
+
+    const dec = decorated.get('research-defaults')
+    const opts = await dec.ui.options({ sessionId: 's1' }, new AbortController().signal)
+    assert.equal(refreshCalls, 1, 'BUG-629：ready 态打开 /research-defaults popup 也必须 refresh')
+    assert.equal(opts.find((o) => o.id === 'depth:deep')?.active, true, 'BUG-629：刷新后必须反映磁盘最新 effort=deep')
+
+    // 2. BUG-628：选 output:one_page_memo 与 source:secondary 必须保留兄弟字段
+    await dec.ui.onSelect({ id: 'output:one_page_memo' }, { sessionId: 's1' })
+    await new Promise((r) => setTimeout(r, 15))
+    const diskAfterOut = parseDefaults(readFileSync(file, 'utf8')).value
+    assert.equal(diskAfterOut.output?.shape, 'one_page_memo')
+    assert.equal(diskAfterOut.output?.audience, 'board', 'BUG-628：选 output:one_page_memo 不得抹掉 audience')
+
+    await dec.ui.onSelect({ id: 'source:secondary' }, { sessionId: 's1' })
+    await new Promise((r) => setTimeout(r, 15))
+    const diskAfterSrc = parseDefaults(readFileSync(file, 'utf8')).value
+    assert.equal(diskAfterSrc.source?.authority, 'secondary')
+    assert.deepEqual(diskAfterSrc.source?.families, ['official'], 'BUG-628：选 source:secondary 不得抹掉 families')
+    assert.equal(diskAfterSrc.source?.recency, '12m')
+
+    // 3. BUG-629b：popup 打开后外部再次改写文件制造 revision 冲突，首击抛错同时自动 refresh，使紧随其后的重试一次成功
+    const latestRev = diskAfterSrc.revision
+    writeFileSync(file, JSON.stringify({
+      ...JSON.parse(readFileSync(file, 'utf8')),
+      revision: latestRev + 1,
+      effort: 'quick',
+    }), 'utf8')
+    let firstErr = null
+    try {
+      await dec.ui.onSelect({ id: 'depth:standard' }, { sessionId: 's1' })
+    } catch (err) {
+      firstErr = err
+    }
+    assert.ok(firstErr !== null, '冲突时首击应显性报错')
+    assert.equal(snap.revision, latestRev + 1, 'BUG-629：冲突失败后必须立即 refresh 更新 store revision')
+    await dec.ui.onSelect({ id: 'depth:standard' }, { sessionId: 's1' })
+    const finalDisk = parseDefaults(readFileSync(file, 'utf8')).value
+    assert.equal(finalDisk.effort, 'standard', 'BUG-629：自动刷新 revision 后重试必须成功落盘')
+  } finally {
+    rmSync(ws, { recursive: true, force: true })
+  }
+})
+
+// 负例留证 2026-12-05：BUG-630——ResearchRefChip 与 openReference 硬编码 `drt_${slug}` 丢弃 archive/ / _abandoned/ 前缀。
+test('BUG-630 research-triggers：点击归档/放弃态 @ 引用芯片透传完整 runDir 与含点号文件名', async () => {
+  const React = await import('react')
+  const { loadRtl } = await import('../client-dom-helpers.mjs')
+  const { ResearchRefChip } = await import('../../../packages/deep-research-pack/src/client/research-triggers.tsx')
+  const rtl = await loadRtl()
+  const opened = []
+  let registeredSource = null
+  const ctx = makeFakeContext({
+    inputTriggers: {
+      registerSource: (src) => { registeredSource = src; return () => {} },
+    },
+  })
+  try {
+    registerResearchTriggers(ctx, {
+      t: tZh,
+      runSource: () => makeMaliciousRunSource({}),
+      openEvidence: (sid, runDir, cardFile) => opened.push({ sid, runDir, cardFile }),
+      openGraph: () => {},
+    })
+    const node = researchReferenceRule.match('见 @archive/drt_topic/evidence/ev-1.2.md', 0)
+    assert.ok(node, 'BUG-630：rules 必须命中 archive 下的含点号证据卡')
+    const view = rtl.render(React.createElement(ResearchRefChip, {
+      node,
+      raw: '@archive/drt_topic/evidence/ev-1.2.md',
+      interactive: true,
+      sessionId: 's1',
+      openEvidence: (sid, runDir, cardFile) => opened.push({ sid, runDir, cardFile }),
+      openGraph: () => {},
+    }))
+    rtl.fireEvent.click(view.getByRole('button'))
+    assert.deepEqual(opened[0], {
+      sid: 's1',
+      runDir: 'archive/drt_topic',
+      cardFile: 'ev-1.2.md',
+    }, 'BUG-630：ResearchRefChip 点击必须保留 archive/ 前缀')
+
+    const handled = registeredSource.openReference({ sessionId: 's1' }, { ref: '@_abandoned/drt_topic/evidence/ev-1.2.md' })
+    assert.equal(handled, true)
+    assert.deepEqual(opened[1], {
+      sid: 's1',
+      runDir: '_abandoned/drt_topic',
+      cardFile: 'ev-1.2.md',
+    }, 'BUG-630：openReference 必须保留 _abandoned/ 前缀')
+  } finally {
+    rtl.cleanup()
+  }
+})

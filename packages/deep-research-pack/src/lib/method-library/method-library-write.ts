@@ -45,7 +45,7 @@ export function upsertMethodEntry(
     throw new Error(`已存在同名条目但标题格式不可识别（第 ${String((folded[0]?.offset ?? 0) + 1)} 行附近）——先规范化标题再编辑`)
   }
   if (options.defaultAction !== 'set' && defaultCount(text) > 1) throw new Error('库里存在多个默认偏好，拒绝普通保存')
-  const makeDefault = options.defaultAction !== 'set' && target[0]?.line.includes('〔默认偏好〕') === true
+  const makeDefault = options.defaultAction !== 'set' && target[0] !== undefined && parseMethodHeading(target[0].line)?.isDefault === true
   const legacy = entry.legacyText !== null && entry.legacyText.trim() !== '' ? entry.legacyText.trim() : null
   const block = [
     renderLibraryEntry({ name, sections: entry.sections, provenance: entry.provenance, isDefault: makeDefault }),
@@ -89,16 +89,26 @@ export function setDefaultMethodEntry(rawText: string, name: string): { readonly
   return { text: setDefaultText(text, target) }
 }
 
+/** 从非规范 heading 行仅剥离 `〔默认偏好〕` 标记，保留其余尾缀/括注（BUG-619）。 */
+function stripDefaultMarkerFromHeading(line: string): string {
+  const firstSegment = line.search(/[（(〔]/)
+  if (firstSegment === -1) return line
+  const head = line.slice(0, firstSegment)
+  const tail = line.slice(firstSegment).replace(/\s*〔默认偏好〕/g, '')
+  return `${head}${tail}`.trimEnd()
+}
+
 /** Clear all default markers; zero-default libraries are valid. */
 export function clearDefaultMethodEntry(rawText: string): { readonly changed: boolean; readonly text: string } {
   const text = normalizeLibraryText(rawText)
   let changed = false
   const next = text.split('\n').map((line) => {
     const parsed = parseMethodHeading(line)
-    if (parsed === null || !parsed.wellFormed || !parsed.isDefault) return line
+    if (parsed === null || !parsed.isDefault) return line
     changed = true
-    return renderMethodHeading({ ...parsed, isDefault: false })
+    return parsed.wellFormed ? renderMethodHeading({ ...parsed, isDefault: false }) : stripDefaultMarkerFromHeading(line)
   }).join('\n')
+  if (defaultCount(next) !== 0) throw new Error('清除默认后仍残留默认标记，拒绝写入')
   return { changed, text: next }
 }
 
@@ -106,7 +116,7 @@ function defaultCount(text: string): number {
   let count = 0
   for (const line of text.split('\n')) {
     const parsed = parseMethodHeading(line)
-    if (parsed !== null && parsed.wellFormed && parsed.isDefault) count += 1
+    if (parsed !== null && parsed.isDefault) count += 1
   }
   return count
 }
@@ -115,7 +125,10 @@ function setDefaultText(text: string, name: string): string {
   let targetCount = 0
   const lines = text.split('\n').map((line) => {
     const parsed = parseMethodHeading(line)
-    if (parsed === null || !parsed.wellFormed) return line
+    if (parsed === null) return line
+    if (!parsed.wellFormed) {
+      return parsed.isDefault ? stripDefaultMarkerFromHeading(line) : line
+    }
     if (parsed.name === name) {
       targetCount += 1
       return renderMethodHeading({ ...parsed, isDefault: true })
@@ -123,7 +136,9 @@ function setDefaultText(text: string, name: string): string {
     return parsed.isDefault ? renderMethodHeading({ ...parsed, isDefault: false }) : line
   })
   if (targetCount !== 1) throw new Error(`库里${targetCount === 0 ? '没有' : '有重名方法'}「${name}」，拒绝设为默认`)
-  return lines.join('\n')
+  const out = lines.join('\n')
+  if (defaultCount(out) !== 1) throw new Error('设默认后默认偏好不唯一，拒绝写入')
+  return out
 }
 
 /** 同名标题行（codec 单点解析；`wellFormed` 过滤非法尾缀，BUG-138）。 */

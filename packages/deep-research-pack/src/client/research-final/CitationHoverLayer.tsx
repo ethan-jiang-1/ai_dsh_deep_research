@@ -19,7 +19,7 @@ const CARD_WIDTH = 336
 const CARD_MARGIN = 12
 const CARD_GAP = 8
 const FALLBACK_CARD_HEIGHT = 210
-const EVIDENCE_REL_RE = /(?:^|\/)(evidence\/[^/\s]+\.md)$/
+const EVIDENCE_REL_RE = /(?:^|\/)(evidence\/[^/\s]+\.md)$/i
 
 function extractEvidenceRelFromElement(target: EventTarget | null): { readonly button: HTMLButtonElement; readonly relPath: string } | null {
   if (!(target instanceof Element)) return null

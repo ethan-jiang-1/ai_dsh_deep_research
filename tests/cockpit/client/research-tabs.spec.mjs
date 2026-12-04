@@ -136,3 +136,76 @@ test('BUG-439 ResearchHeaderPill：HoverCard 使用 inline 主题随动表面（
     rtl.cleanup()
   }
 })
+
+// 负例留证 2026-12-05：BUG-600——ResearchHeaderPill 对 suppressed 启动态透传 slug 读取旧 delivered.json，
+// 且消费 delivered.json 时未核验 final/vN.md 在盘存在，导致两种未交付场景均亮假绿「报告已就绪」。
+// 红配方：slug 对 suppressed 放行或去掉 final/vN.md 在场核验 → 本例亮「报告已就绪」且误开旧/缺失终稿红。
+test('BUG-600 ResearchHeaderPill：suppressed 立项预读与悬空 delivered.json 均不得亮「已就绪」或跳旧终稿', async () => {
+  const rtl = await loadRtl()
+  const { makeMaliciousRunSource } = await import('../client-dom-helpers.mjs')
+  const run = makeMaliciousRunSource({
+    tree: {
+      drt_old: {
+        final: { 'v1.md': '# Old\n\nDone\n' },
+        'delivered.json': JSON.stringify({ version: 1, slug: 'drt_old', acceptedAt: '2026-12-01T00:00:00Z', gate: { status: 'PASS', exit: 0 }, final: { version: 1 }, present: { path: 'drt_old/final/v1.md', version: 1, callId: 'c-old' } }),
+      },
+      drt_dangling: {
+        'question.md': '# Q\n\nBody\n',
+        final: {},
+        'delivered.json': JSON.stringify({ version: 1, slug: 'drt_dangling', acceptedAt: '2026-12-01T00:00:00Z', gate: { status: 'PASS', exit: 0 }, final: { version: 9 }, present: { path: 'drt_dangling/final/v9.md', version: 9, callId: 'c-9' } }),
+      },
+    },
+  })
+  try {
+    const openedA = []
+    const followA = async function* (_sid, signal) {
+      yield {
+        kind: 'history',
+        events: [
+          { type: 'tool/call', seq: 1, time: 1, data: { name: 'skill', callId: 's1', arguments: { name: 'research-brief' } } },
+          { type: 'tool/call', seq: 2, time: 2, data: { name: 'read', callId: 'r1', arguments: { file_path: 'drt_old/final.md' } } },
+        ],
+      }
+      await new Promise((r) => signal.addEventListener('abort', r, { once: true }))
+    }
+    const { flushUi } = await import('../client-dom-helpers.mjs')
+    const viewA = rtl.render(createElement(ResearchHeaderPill, {
+      sessionId: 's-600-kickoff',
+      t: tZh,
+      follow: followA,
+      openStatus: () => {},
+      openFinal: (sid, p) => openedA.push([sid, p]),
+      runSource: () => run.source,
+    }))
+    await flushUi(rtl.act)
+    const pillA = viewA.container.querySelector('[data-testid="research-header-pill"]')
+    assert.ok(pillA !== null)
+    rtl.fireEvent.click(pillA)
+    assert.notEqual(pillA.textContent, zh.pillDelivered, 'suppressed 启动态不得亮绿色报告已就绪')
+    assert.deepEqual(openedA, [], 'suppressed 点击不得打开 drt_old 终稿')
+    viewA.unmount()
+
+    const openedB = []
+    const followB = async function* (_sid, signal) {
+      yield { kind: 'history', events: [{ type: 'tool/call', seq: 1, time: 1, data: { name: 'write', callId: 'w1', arguments: { file_path: 'drt_dangling/question.md' } } }] }
+      await new Promise((r) => signal.addEventListener('abort', r, { once: true }))
+    }
+    const viewB = rtl.render(createElement(ResearchHeaderPill, {
+      sessionId: 's-600-dangling',
+      t: tZh,
+      follow: followB,
+      openStatus: () => {},
+      openFinal: (sid, p) => openedB.push([sid, p]),
+      runSource: () => run.source,
+    }))
+    await flushUi(rtl.act)
+    const pillB = viewB.container.querySelector('[data-testid="research-header-pill"]')
+    assert.ok(pillB !== null)
+    rtl.fireEvent.click(pillB)
+    assert.notEqual(pillB.textContent, zh.pillDelivered, '悬空 delivered.json（缺 final/v9.md）不得亮报告已就绪')
+    assert.deepEqual(openedB, [], '悬空回执点击不得跳转到不存在的 final/v9.md')
+    viewB.unmount()
+  } finally {
+    rtl.cleanup()
+  }
+})

@@ -5,11 +5,11 @@
  */
 import { isEvidenceCardName } from '../run/artifact-content.ts'
 import type { PackTranslate } from '../shared/i18n.ts'
-import { parseCommandOutcome } from '../workspace/research-defaults.ts'
+import { parseCommandOutcome, type DefaultsValue } from '../workspace/research-defaults.ts'
 
 export type ResearchRefTarget =
-  | { readonly kind: 'evidence'; readonly slug: string; readonly cardName: string; readonly relPath: string; readonly raw: string }
-  | { readonly kind: 'plan_node'; readonly slug: string; readonly nodeId: string; readonly raw: string }
+  | { readonly kind: 'evidence'; readonly runDir: string; readonly slug: string; readonly cardName: string; readonly relPath: string; readonly raw: string }
+  | { readonly kind: 'plan_node'; readonly runDir: string; readonly slug: string; readonly nodeId: string; readonly raw: string }
 
 export interface ResearchRefMatch {
   readonly start: number
@@ -25,9 +25,9 @@ export interface DefaultsCommandOptionSpec {
   readonly activeField?: { readonly field: 'effort' | 'outputShape' | 'sourceAuthority'; readonly value: string | null }
 }
 
-const EVIDENCE_TOKEN_RE = /^@?(?:archive\/|_abandoned\/)?drt_([\w.-]+)\/evidence\/([^/\s]+\.md)$/
-const PLAN_NODE_TOKEN_RE = /^@?(?:archive\/|_abandoned\/)?drt_([\w.-]+)\/([WN][1-9]\d*(?:\.[1-9]\d*)*)$/
-const INLINE_REF_RE = /@?(?:archive\/|_abandoned\/)?drt_([\w.-]+)\/(?:evidence\/([^/\s.,;:!?()[\]{}"'`]+?\.md)|([WN][1-9]\d*(?:\.[1-9]\d*)*))/g
+const EVIDENCE_TOKEN_RE = /^@?((?:archive\/|_abandoned\/)?drt_([\w.-]+))\/evidence\/([^/\s]+\.md)$/
+const PLAN_NODE_TOKEN_RE = /^@?((?:archive\/|_abandoned\/)?drt_([\w.-]+))\/([WN][1-9]\d*(?:\.[1-9]\d*)*)$/
+const INLINE_REF_RE = /@?(?:archive\/|_abandoned\/)?drt_([\w.-]+)\/(?:evidence\/([^\s/,;:!?()[\]{}"'`]+?\.md)(?=$|\.(?![A-Za-z0-9_-])|[\s,;:!?()[\]{}"'`]|[^ -~])|([WN][1-9]\d*(?:\.[1-9]\d*)*))/g
 
 /**
  * 解析单条研究引用（支持 `@drt_<slug>/evidence/<card>.md` 与 `@drt_<slug>/W<n>[.<m>]` / `N<n>[.<m>]`，可省略 `@`）。
@@ -38,22 +38,24 @@ export function parseResearchRefToken(raw: string): ResearchRefTarget | null {
   const trimmed = raw.trim()
   if (trimmed === '' || trimmed.includes('..')) return null
   const ev = EVIDENCE_TOKEN_RE.exec(trimmed)
-  if (ev?.[1] !== undefined && ev[2] !== undefined) {
-    if (!isEvidenceCardName(ev[2])) return null
+  if (ev?.[1] !== undefined && ev[2] !== undefined && ev[3] !== undefined) {
+    if (!isEvidenceCardName(ev[3])) return null
     return {
       kind: 'evidence',
-      slug: ev[1],
-      cardName: ev[2],
-      relPath: `evidence/${ev[2]}`,
+      runDir: ev[1],
+      slug: ev[2],
+      cardName: ev[3],
+      relPath: `evidence/${ev[3]}`,
       raw: trimmed,
     }
   }
   const node = PLAN_NODE_TOKEN_RE.exec(trimmed)
-  if (node?.[1] !== undefined && node[2] !== undefined) {
+  if (node?.[1] !== undefined && node[2] !== undefined && node[3] !== undefined) {
     return {
       kind: 'plan_node',
-      slug: node[1],
-      nodeId: node[2],
+      runDir: node[1],
+      slug: node[2],
+      nodeId: node[3],
       raw: trimmed,
     }
   }
@@ -96,27 +98,56 @@ function setDefaultsCommandLine(patch: Record<string, unknown>, revision: number
   return `/research-defaults set ${JSON.stringify(payload)}`
 }
 
-/** 将 `/research-defaults` popupSelect 选项 id 翻译为 Host `/research-defaults` 命令行。 */
-export function defaultsCommandLineForOption(optionId: string, revision: number | null): string | null {
+/** 将 `/research-defaults` popupSelect 选项 id 翻译为 Host `/research-defaults` 命令行；传入 `current` 时保留同组兄弟子字段（BUG-628）。 */
+export function defaultsCommandLineForOption(
+  optionId: string,
+  revision: number | null,
+  current?: DefaultsValue | null,
+): string | null {
   const revSuffix = revision !== null && Number.isInteger(revision) && revision >= 0
     ? ` revision=${String(revision)}`
     : ''
+  const mergeOutputShape = (shape: string) => {
+    const out: Record<string, unknown> = { ...current?.output, shape }
+    return setDefaultsCommandLine({ output: out }, revision)
+  }
+  const unsetOutputShape = () => {
+    const audience = current?.output?.audience
+    if (typeof audience === 'string' && audience.trim() !== '') {
+      return setDefaultsCommandLine({ output: { audience } }, revision)
+    }
+    return `/research-defaults unset output${revSuffix}`
+  }
+  const mergeSourceAuthority = (authority: string) => {
+    const src: Record<string, unknown> = { ...current?.source, authority }
+    return setDefaultsCommandLine({ source: src }, revision)
+  }
+  const unsetSourceAuthority = () => {
+    const curSource = current?.source
+    if (curSource !== undefined && (curSource.families !== undefined || curSource.recency !== undefined)) {
+      const rest: Record<string, unknown> = {}
+      if (curSource.families !== undefined) rest.families = curSource.families
+      if (curSource.recency !== undefined) rest.recency = curSource.recency
+      return setDefaultsCommandLine({ source: rest }, revision)
+    }
+    return `/research-defaults unset source${revSuffix}`
+  }
   switch (optionId) {
     case 'depth:quick': return setDefaultsCommandLine({ effort: 'quick' }, revision)
     case 'depth:standard': return setDefaultsCommandLine({ effort: 'standard' }, revision)
     case 'depth:deep': return setDefaultsCommandLine({ effort: 'deep' }, revision)
     case 'depth:auto': return `/research-defaults unset effort${revSuffix}`
-    case 'output:full_report': return setDefaultsCommandLine({ output: { shape: 'full_report' } }, revision)
-    case 'output:one_page_memo': return setDefaultsCommandLine({ output: { shape: 'one_page_memo' } }, revision)
-    case 'output:comparison_table': return setDefaultsCommandLine({ output: { shape: 'comparison_table' } }, revision)
-    case 'output:landscape_map': return setDefaultsCommandLine({ output: { shape: 'landscape_map' } }, revision)
-    case 'output:timeline': return setDefaultsCommandLine({ output: { shape: 'timeline' } }, revision)
-    case 'output:quick_answer': return setDefaultsCommandLine({ output: { shape: 'quick_answer' } }, revision)
-    case 'output:auto': return `/research-defaults unset output${revSuffix}`
-    case 'source:primary': return setDefaultsCommandLine({ source: { authority: 'primary' } }, revision)
-    case 'source:secondary': return setDefaultsCommandLine({ source: { authority: 'secondary' } }, revision)
-    case 'source:any': return setDefaultsCommandLine({ source: { authority: 'any' } }, revision)
-    case 'source:auto': return `/research-defaults unset source${revSuffix}`
+    case 'output:full_report': return mergeOutputShape('full_report')
+    case 'output:one_page_memo': return mergeOutputShape('one_page_memo')
+    case 'output:comparison_table': return mergeOutputShape('comparison_table')
+    case 'output:landscape_map': return mergeOutputShape('landscape_map')
+    case 'output:timeline': return mergeOutputShape('timeline')
+    case 'output:quick_answer': return mergeOutputShape('quick_answer')
+    case 'output:auto': return unsetOutputShape()
+    case 'source:primary': return mergeSourceAuthority('primary')
+    case 'source:secondary': return mergeSourceAuthority('secondary')
+    case 'source:any': return mergeSourceAuthority('any')
+    case 'source:auto': return unsetSourceAuthority()
     case 'reset:clear': return `/research-defaults clear${revSuffix}`
     default: return null
   }

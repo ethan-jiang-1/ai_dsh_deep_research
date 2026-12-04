@@ -355,3 +355,27 @@ test('BUG-571 planIndex：忽略含 id 列的附录说明表（真双节点表�
   assert.equal(pipeCases.nodes[0]?.question, 'Q | alt')
   assert.equal(pipeCases.nodes[0]?.output, 'o|')
 })
+
+// 负例留证 2026-12-05：BUG-602——planIndex 按行序把 superseded_by/retired/merged_into 墓碑行先塞进 byTaskId，
+// 遮蔽接替活节点（如 W2.1 沿用 task-1），导致 planMappingOf 把活节点标成 duplicate、task-1 溢出进 tasksOutsidePlan。
+// 红配方：去掉 byTaskId 优先/仅索引活跃节点 → 本例 W2.1 state='duplicate' 红。
+test('BUG-602 planIndex & planNodeOf：墓碑节点（superseded_by）不得遮蔽共享 task_id 的活跃节点', async () => {
+  const { planMappingOf } = await import('../../../../packages/deep-research-pack/src/lib/plan/graph-model.ts')
+  const md = [
+    '# Plan — demo',
+    '',
+    '图版本：v2',
+    '',
+    '## 节点表',
+    '',
+    '| id | parent | lifecycle | kind | question | owner_role | deps | output | acceptance | budget | depth | task_id |',
+    '|---|---|---|---|---|---|---|---|---|---|---|---|',
+    '| W1.1 | — | superseded_by:W2.1 | broad-scan | old scan | scout | — | leads.md | ok | 1 | L1 | task-1 |',
+    '| W2.1 | — | active | deep-dive | new dive | analyst | — | evidence/e1.md | ok | 1 | L1 | task-1 |',
+  ].join('\n')
+  const idx = planIndex(md)
+  assert.equal(idx.byTaskId.get('task-1')?.id, 'W2.1', 'byTaskId 必须指向活跃节点 W2.1 而非墓碑 W1.1')
+  const mapped = planMappingOf(idx, [{ id: 'task-1', status: 'completed', ready: true, blockedBy: [] }])
+  assert.equal(mapped.mapping.get('W2.1')?.state, 'mapped', '接替活节点 W2.1 不得被墓碑判为 duplicate')
+  assert.deepEqual(mapped.tasksOutsidePlan, [], 'task-1 已被 W2.1 接替，不得溢出到 tasksOutsidePlan')
+})

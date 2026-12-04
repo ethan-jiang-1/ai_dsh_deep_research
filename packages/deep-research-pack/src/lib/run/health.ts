@@ -24,19 +24,36 @@ const failureOf = (event: unknown): string | null => {
   if (record.type === 'tool/result') {
     const message = record.data?.message as { content?: unknown } | undefined
     const blocks = Array.isArray(message?.content) ? message.content : []
+    const texts: string[] = []
+    let blockIsError = false
     for (const block of blocks) {
-      const text = (block as { type?: unknown; text?: unknown } | null)?.text
-      if (typeof text === 'string' && /^\s*Error:/i.test(text)) return text.trim().slice(0, 200)
-    }
-    const toolErr = record.data?.error
-    const toolErrMsg = typeof toolErr === 'string' ? toolErr : (toolErr as { message?: unknown } | null | undefined)?.message
-    if (typeof toolErrMsg === 'string' && toolErrMsg.trim() !== '') return toolErrMsg.trim().slice(0, 200)
-    if (record.data?.isError === true) {
-      for (const block of blocks) {
-        const text = (block as { type?: unknown; text?: unknown } | null)?.text
-        if (typeof text === 'string' && text.trim() !== '') return text.trim().slice(0, 200)
+      if (block === null || typeof block !== 'object') continue
+      const item = block as { type?: unknown; text?: unknown; isError?: unknown; content?: unknown }
+      if (item.isError === true) blockIsError = true
+      if (typeof item.text === 'string' && item.text.trim() !== '') texts.push(item.text.trim())
+      if (Array.isArray(item.content)) {
+        for (const inner of item.content) {
+          if (inner === null || typeof inner !== 'object') continue
+          const innerText = (inner as { text?: unknown }).text
+          if (typeof innerText === 'string' && innerText.trim() !== '') texts.push(innerText.trim())
+        }
       }
-      return 'tool error'
+    }
+    const prefixedErr = texts.find((text) => /^\s*Error:/i.test(text))
+    if (prefixedErr !== undefined) return prefixedErr.slice(0, 200)
+    const isErr = record.data?.isError === true || blockIsError
+    if (isErr && texts[0] !== undefined) return texts[0].slice(0, 200)
+    const toolErr = record.data?.error
+    const toolErrMsg = typeof toolErr === 'string'
+      ? toolErr
+      : (toolErr as { message?: unknown; code?: unknown; name?: unknown } | null | undefined)?.message
+    if (typeof toolErrMsg === 'string' && toolErrMsg.trim() !== '') return toolErrMsg.trim().slice(0, 200)
+    if (isErr || (toolErr !== undefined && toolErr !== null)) {
+      if (texts[0] !== undefined) return texts[0].slice(0, 200)
+      const errObj = toolErr as { code?: unknown; name?: unknown } | null | undefined
+      if (typeof errObj?.code === 'string' && errObj.code.trim() !== '') return errObj.code.trim().slice(0, 200)
+      if (typeof errObj?.name === 'string' && errObj.name.trim() !== '') return errObj.name.trim().slice(0, 200)
+      if (isErr) return 'tool error'
     }
   }
   if (record.type === 'llm/retry') {

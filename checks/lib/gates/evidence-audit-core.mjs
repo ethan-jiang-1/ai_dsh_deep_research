@@ -11,6 +11,7 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { basename, join } from 'node:path'
 import { splitFrontmatter } from '../shared/frontmatter.mjs'
 import { linesOf } from '../../../packages/deep-research-pack/src/lib/shared/text-fold.ts'
+import { isEvidenceCardName } from '../../../packages/deep-research-pack/src/lib/run/artifact-content.ts'
 import { provenanceOf, sha256OfFile } from './provenance.mjs'
 import { lensScanOf } from './protocol-core.mjs'
 import { parseTopicsReport } from './findings-core.mjs'
@@ -264,7 +265,7 @@ export function auditBundle(bundleDir, sessionsRoot, { readLog = skipUnreadableL
   const topicsLenses = topicsText === '' ? [] : lensScanOf(topicsText).ids
   const topicIds = topicsText === '' ? new Set() : new Set(parseTopicsReport(topicsText).topics.keys())
   if (existsSync(evDir)) {
-    for (const f of readdirSync(evDir).filter((x) => x.endsWith('.md')).sort()) {
+    for (const f of readdirSync(evDir).filter((x) => isEvidenceCardName(x)).sort()) {
       const raw = readFileSync(join(evDir, f), 'utf8')
       const { fm, body } = splitFrontmatter(raw)
       /** @type {{ file: string, fm: Record<string, any> | null, claimedUrls: string[], quotes: string[], shortQuotes: string[] }} */

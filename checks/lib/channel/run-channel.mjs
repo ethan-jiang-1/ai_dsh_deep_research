@@ -147,3 +147,39 @@ export function artifactServedVerdict({ graph, packId, expectedRev }) {
   if (row.rev === expectedRev) return { ok: true, detail: `rev=${row.rev}`, rev: row.rev };
   return { ok: false, detail: `served rev=${row.rev} ≠ 期望 ${expectedRev}（热载尚未发布）`, rev: row.rev };
 }
+
+/**
+ * 统一构造 run-driver 拉起子进程（start-channel / boot-run.sh）的环境变量，
+ * 确保 `--allow-stale-profile` / profile / home / state 在所有子进程间一致透传（BUG-637）。
+ * @param {{
+ *   baseEnv?: NodeJS.ProcessEnv,
+ *   devHome?: string,
+ *   stateDir?: string,
+ *   profile?: string,
+ *   allowStaleProfile?: boolean,
+ *   workspace?: string,
+ *   port?: number|string,
+ * }} [input]
+ * @returns {NodeJS.ProcessEnv}
+ */
+export function driverSubprocessEnv({
+  baseEnv = process.env,
+  devHome,
+  stateDir,
+  profile,
+  allowStaleProfile = false,
+  workspace,
+  port,
+} = {}) {
+  const env = { ...baseEnv };
+  if (devHome !== undefined) env.DSH_DEV_HOME = devHome;
+  if (stateDir !== undefined) env.DSH_RUN_STATE_DIR = stateDir;
+  if (profile !== undefined) env.DSH_RUN_PROFILE = profile;
+  if (allowStaleProfile) env.DSH_ALLOW_STALE_PROFILE = '1';
+  if (workspace !== undefined) {
+    env.DSH_RUN_WORKSPACE = workspace;
+    env.DEEP_RESEARCH_WORKSPACE = workspace;
+  }
+  if (port !== undefined) env.DSH_RUN_PORT = String(port);
+  return env;
+}

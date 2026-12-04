@@ -302,3 +302,66 @@ test('BUG-582 ResearchHeaderPill：损坏或 gate=FAIL 的 delivered.json 不得
     }
   }
 })
+
+// 负例留证 2026-12-05：BUG-615——多工作区过滤下 mainView 停留于 s-b，Hub 按 selectedWorkspacePath 扫描 /ws/a（activeSessionId=s-a），
+// 点击无本地会话归属（orphan, ownerSessionId=null）的 archive 终稿时漏调 openSession('s-a')，导致把 s-b 误切到 s-a 的终稿。
+test('BUG-615 ResearchHubPanel：跨工作区 orphan 终稿当 mainView 停留他会话时先切 openSession(targetSessionId)', async () => {
+  const rtl = await loadRtl()
+  const trace = []
+  const sessionsState = {
+    ids: ['s-b', 's-a'],
+    byId: {
+      's-b': { id: 's-b', cwd: '/ws/b', retainedBy: { mainView: 1 } },
+      's-a': { id: 's-a', cwd: '/ws/a', retainedBy: { mainView: 0 } },
+    },
+    projectionsBySession: {},
+  }
+  const sourceA = makeRunSource({
+    archive: {
+      'drt_orphan-a': {
+        'question.md': '# Orphan A',
+        'delivered.json': JSON.stringify({
+          version: 1,
+          slug: 'drt_orphan-a',
+          acceptedAt: '2026-12-05T00:00:00Z',
+          gate: { status: 'PASS' },
+          present: { path: 'archive/drt_orphan-a/final/v1.md', version: 1 },
+        }),
+        final: { 'v1.md': '# Final V1' },
+      },
+    },
+  })
+  const selectedWorkspacePath = {
+    getSnapshot: () => '/ws/a',
+    subscribe: () => () => {},
+  }
+  try {
+    const { container } = rtl.render(createElement(ResearchHubPanel, {
+      t,
+      useSessions: (sel) => sel(sessionsState),
+      runSource: (sid) => {
+        if (sid !== 's-a') throw new Error(`unexpected runSource sid=${sid}`)
+        return sourceA
+      },
+      methodLibrary: STUB_METHOD_LIBRARY,
+      openSession: (sid) => { trace.push(['openSession', sid]) },
+      openStatus: () => {},
+      openFinal: (sid, p) => { trace.push(['openFinal', sid, p]) },
+      backToChat: () => { trace.push(['backToChat']) },
+      startResearch: () => {},
+      selectedWorkspacePath,
+    }))
+    await rtl.waitFor(() => {
+      if (container.querySelector('[data-hub-run-slug="orphan-a"]') === null) throw new Error('wait orphan-a')
+    })
+    const card = container.querySelector('[data-hub-run-slug="orphan-a"]')
+    rtl.fireEvent.click(card.querySelector('[data-testid="hub-open-final"]'))
+    assert.deepEqual(trace, [
+      ['openSession', 's-a'],
+      ['backToChat'],
+      ['openFinal', 's-a', 'archive/drt_orphan-a/final/v1.md'],
+    ], 'BUG-615：mainView 停留 s-b 时打开 /ws/a 的 orphan 终稿必须先 openSession(s-a)')
+  } finally {
+    rtl.cleanup()
+  }
+})

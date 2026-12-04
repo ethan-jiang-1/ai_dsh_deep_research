@@ -133,3 +133,39 @@ test('EXP-024 BOM 与 CRLF：含 UTF-8 BOM 的 method-library.md 原地更新/�
   assert.equal(del.removed, true)
   assert.equal(foldLibrary(del.text).length, 0)
 })
+
+// 负例留证 2026-12-05：BUG-597——provenance 括号内包含 `〔默认偏好〕` 子串时，upsertMethodEntry 误判旧条目为默认并写出双默认。
+// 红配方：将 parseMethodHeading(line)?.isDefault 改回 line.includes('〔默认偏好〕') → 本例红。
+test('BUG-597 upsertMethodEntry：来源含〔默认偏好〕子串的普通条目不得被误设为默认产生双默认', () => {
+  const lib = [
+    '## 方法B（2026-12-01，用户）〔默认偏好〕',
+    '- 找来源: b1', '- 怎么核实: b2', '- 报告怎么写: b3', '- 不承诺: b4',
+    '',
+    '## 方法A（参考〔默认偏好〕调整）',
+    '- 找来源: a1', '- 怎么核实: a2', '- 报告怎么写: a3', '- 不承诺: a4',
+  ].join('\n')
+  const res = upsertMethodEntry(lib, entry('方法A', { provenance: '参考〔默认偏好〕调整' }), { defaultAction: 'preserve' })
+  const defaults = foldLibrary(res.text).filter((item) => item.isDefault).map((item) => item.name)
+  assert.deepEqual(defaults, ['方法B'], `provenance 含〔默认偏好〕不得污染默认标记: ${JSON.stringify(defaults)}`)
+})
+
+// 负例留证 2026-12-05：BUG-619——旧默认标题含非规范尾段时，setDefaultMethodEntry/clearDefaultMethodEntry 跳过不清除，留下双默认。
+// 红配方：setDefaultText/clearDefaultMethodEntry 继续跳过 !parsed.wellFormed 行 → 本例红。
+test('BUG-619 setDefault/clearDefault：旧默认标题含非规范尾段时仍须正确剥除旧默认标记，维持单默认不变量', async () => {
+  const { setDefaultMethodEntry, clearDefaultMethodEntry } = await import('../../../../packages/deep-research-pack/src/lib/method-library/method-library-write.ts')
+  const lib = [
+    '## 方法B〔默认偏好〕〔备注〕',
+    '- 找来源: b1', '- 怎么核实: b2', '- 报告怎么写: b3', '- 不承诺: b4',
+    '',
+    '## 方法A',
+    '- 找来源: a1', '- 怎么核实: a2', '- 报告怎么写: a3', '- 不承诺: a4',
+  ].join('\n')
+  const setRes = setDefaultMethodEntry(lib, '方法A')
+  const setDefaults = foldLibrary(setRes.text).filter((item) => item.isDefault).map((item) => item.name)
+  assert.deepEqual(setDefaults, ['方法A'], `切默认后全库只能有方法A一个默认: ${setRes.text}`)
+  assert.match(setRes.text, /## 方法B〔备注〕/, '非默认其它括注应原样保留')
+
+  const cleared = clearDefaultMethodEntry(lib)
+  assert.equal(cleared.changed, true)
+  assert.deepEqual(foldLibrary(cleared.text).filter((item) => item.isDefault), [], '清除默认必须一并清掉非规范标题上的默认标记')
+})

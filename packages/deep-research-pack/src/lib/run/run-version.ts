@@ -137,15 +137,22 @@ function planVersionsOf(planText: string | null | undefined): {
  */
 function rerunDeclarationOf(questionText: string | null | undefined): RerunDeclaration | null {
   if (typeof questionText !== 'string' || questionText === '') return null
-  const match = /^[ \t]*>[ \t]*rerun[ \t]*[：:][ \t]*v?(\d+)[ \t]*·[ \t]*(evidence-expansion|polish|structural)(?=\s|·|$)([^\n]*)/mi.exec(questionText)
-  if (match === null) return null
-  const version = INT(match[1])
-  const kind = match[2] as RerunKind | undefined
-  const rest = match[3] ?? ''
-  // 模板里的示例行也长这样（且常被写成注释/占位符）——**必须有真实日期、不能带占位符**才算声明。
-  const date = /(\d{4}-\d{2}-\d{2})/.exec(rest)?.[1]
-  if (version === null || kind === undefined || date === undefined || rest.includes('<')) return null
-  return { version, kind, date }
+  const withoutComments = questionText.replace(/<!--[\s\S]*?-->/g, '')
+  let best: RerunDeclaration | null = null
+  for (const match of withoutComments.matchAll(/^[ \t]*>[ \t]*rerun[ \t]*[：:][ \t]*v?(\d+)[ \t]*·[ \t]*(evidence-expansion|polish|structural)(?=\s|·|$)([^\n]*)/gmi)) {
+    const version = INT(match[1])
+    const kind = match[2] as RerunKind | undefined
+    const rest = match[3] ?? ''
+    // 模板里的示例带尖括号占位符（如 `<YYYY-MM-DD>` / `<trigger>`）；数学比较如 `P99 < 100ms` 放行（BUG-620）。
+    const date = /(\d{4}-\d{2}-\d{2})/.exec(rest)?.[1]
+    if (version === null || kind === undefined || date === undefined || /<[a-zA-Z\u4e00-\u9fff][a-zA-Z0-9_\u4e00-\u9fff-]*>/.test(rest)) {
+      continue
+    }
+    if (best === null || version >= best.version) {
+      best = { version, kind, date }
+    }
+  }
+  return best
 }
 
 /** 目录文件名 → vN 版本号（升序去重）。 */

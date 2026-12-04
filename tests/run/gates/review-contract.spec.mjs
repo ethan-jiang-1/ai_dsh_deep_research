@@ -260,3 +260,40 @@ test('EXP-041/045/073 coverageIssues：漏必需 lens 列必红，HTML 注释/�
     assert.deepEqual(coverageIssues(dir), [], '修饰列头/注释围栏跳过/\\| 与内联 gap：reason 均应合法通过')
   } finally { rmSync(dir, { recursive: true, force: true }) }
 })
+
+// 负例留证 2026-12-05：BUG-639——coverageIssues 对整行 row.join(' ') 做 /gap|n\/a|不适用/i，
+// 导致议题标题含 gap 或同行的另一列含 gap 时直接放行未解释的空/— lens 格。
+// 红配方：把单元格检测改回 row.join(' ') → 两例假绿。
+test('BUG-639 coverageIssues：仅当前单元格本身的 gap/n-a 说明有效，议题名或邻列含 gap 不得豁免空/—格', () => {
+  const dir = fixture()
+  try {
+    writeFileSync(join(dir, 'topics.md'), '# Topics\n\n## T1：能力覆盖\n\n- scope_role: primary\n- lenses: [official, academic]\n')
+    writeFileSync(join(dir, 'review.md'), [
+      '# Review',
+      '',
+      '## 覆盖表',
+      '',
+      '| topic | official | academic |',
+      '|---|---|---|',
+      '| T1 (gap analysis) | 1 卡（A1/B0） evidence/ev-a.md | — |',
+    ].join('\n'))
+    assert.ok(
+      coverageIssues(dir).some((i) => i.includes('没有 gap/n-a')),
+      '第 0 列议题标题含 gap 不得豁免 academic 的 — 空格',
+    )
+
+    writeFileSync(join(dir, 'review.md'), [
+      '# Review',
+      '',
+      '## 覆盖表',
+      '',
+      '| topic | official | academic |',
+      '|---|---|---|',
+      '| T1 | gap: no docs |  |',
+    ].join('\n'))
+    assert.ok(
+      coverageIssues(dir).some((i) => i.includes('没有 gap/n-a')),
+      '邻列 official 写 gap: no docs 不得豁免 academic 的空白格',
+    )
+  } finally { rmSync(dir, { recursive: true, force: true }) }
+})

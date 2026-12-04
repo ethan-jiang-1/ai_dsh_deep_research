@@ -406,3 +406,141 @@ test('BUG-473 ResearchFinalTab / useEvidencePreview / FinalToc：手动重试跨
   assert.doesNotMatch(container.textContent ?? '', /报告 A 正文/)
   cleanup()
 })
+
+// 负例留证 2026-12-05：BUG-604——brief-v1.json 与 readable-v1.md 有效但 v1.md 缺席时，
+// showingReader=false 且 displayed=null 命中 finalUnread 早退，把有效简报与工具栏整页锁死。
+// 红配方：382 行不豁免 showingBrief && briefDoc !== null → 渲染「终稿未能读取」红。
+test('BUG-604 ResearchFinalTab：brief-v1 与 readable-v1 有效但正本 v1.md 缺席时正常展示简报工作台', async () => {
+  const brief = {
+    schemaVersion: 1,
+    title: 'Executive Brief Title',
+    subtitle: 'Subtitle',
+    thesis: { headline: 'Headline', verdict: 'Verdict', stance: 'split' },
+    kpis: [{ label: 'KPI', value: '42%', context: 'Context' }],
+    tensions: [],
+    comparisons: [],
+    decisions: [],
+    boundaries: { verifiedCount: 3, blindspots: [] },
+  }
+  const run = makeMaliciousRunSource({
+    tree: { drt_demo: { final: { 'readable-v1.md': '# Reader\n\nValid reader content\n', 'brief-v1.json': JSON.stringify(brief) } } },
+  })
+  const { container } = render(createElement(ResearchFinalTab, {
+    sessionId: 's-604',
+    t: tZh,
+    useTabInfo: () => ({ tab: { navigation: { address: 'dsh-resource://file/session/s-604/drt_demo/final/readable-v1.md' }, visible: true, actions: { openTab: () => {}, openResource: () => {}, bindCommands: () => () => {} } } }),
+    runSource: () => run.source,
+    visible: true,
+  }))
+  await flushUi(act)
+  await flushUi(act)
+  assert.ok(container.querySelector('[data-testid="final-brief-view"]') !== null, '应正常渲染简报视图')
+  assert.ok(container.querySelector('[data-testid="final-toolbar"]') !== null, '应正常渲染工具栏')
+  assert.doesNotMatch(container.textContent ?? '', /终稿未能读取/)
+  cleanup()
+})
+
+// 负例留证 2026-12-05：BUG-607——visible 切回时在 load() 完成前提前写入 versionRef.current=token，
+// 切页 abort 后再次切回被误判“已是最新”，永久滞留 STALE_V1_READER 且无更新横幅。
+// 红配方：在 load(controller.signal) 调用前保留 versionRef.current = token → hasFresh=false 红。
+test('BUG-607 ResearchFinalTab：切回触发新版加载期间被切走 abort，再切回必须成功拉取最新 v2 内容', async () => {
+  let releaseSlowRead = null
+  let gateSlowRead = false
+  const base = makeMaliciousRunSource({
+    tree: { drt_demo: { final: { 'v1.md': '# Report\n\nSTALE_V1_BODY\n', 'readable-v1.md': '# Reader\n\nSTALE_V1_READER\n' } } },
+    versions: { 'drt_demo/final/v1.md': 'ver-1', 'drt_demo/final/readable-v1.md': 'rver-1' },
+  })
+  const source = {
+    ...base.source,
+    read: async (path, opts) => {
+      if (gateSlowRead && path.endsWith('final/v1.md')) {
+        await new Promise((r) => { releaseSlowRead = r })
+      }
+      return base.source.read(path, opts)
+    },
+  }
+  let visible = true
+  const makeProps = () => ({
+    sessionId: 's-607',
+    t: tZh,
+    useTabInfo: () => ({ tab: { navigation: { address: 'dsh-resource://file/session/s-607/drt_demo/final.md' }, visible, actions: { openTab: () => {}, openResource: () => {}, bindCommands: () => () => {} } } }),
+    runSource: () => source,
+  })
+  const view = render(createElement(ResearchFinalTab, makeProps()))
+  await flushUi(act)
+  assert.ok(view.container.textContent?.includes('STALE_V1_READER'))
+
+  visible = false
+  view.rerender(createElement(ResearchFinalTab, makeProps()))
+  await flushUi(act)
+
+  base.update({
+    tree: { drt_demo: { final: { 'v1.md': '# Report\n\nFRESH_V2_BODY\n', 'readable-v1.md': '# Reader\n\nFRESH_V2_READER\n' } } },
+    versions: { 'drt_demo/final/v1.md': 'ver-2', 'drt_demo/final/readable-v1.md': 'rver-2' },
+  })
+  gateSlowRead = true
+  visible = true
+  view.rerender(createElement(ResearchFinalTab, makeProps()))
+  await flushUi(act)
+
+  // 中途切走 abort
+  visible = false
+  view.rerender(createElement(ResearchFinalTab, makeProps()))
+  await flushUi(act)
+  gateSlowRead = false
+  releaseSlowRead?.()
+  await flushUi(act)
+
+  // 再次切回：应重新加载出 FRESH_V2_READER
+  visible = true
+  view.rerender(createElement(ResearchFinalTab, makeProps()))
+  await flushUi(act)
+  await flushUi(act)
+  assert.ok(view.container.textContent?.includes('FRESH_V2_READER'), `切回后必须加载出 FRESH_V2_READER: ${view.container.textContent}`)
+  assert.equal(view.container.textContent?.includes('STALE_V1_READER'), false)
+  cleanup()
+})
+
+// 负例留证 2026-12-05：BUG-626——useEvidencePreview 仅按 sessionId 清缓存，终稿重载后仍命中旧证据卡缓存。
+// 红配方：useEvidencePreview 忽略 cacheEpoch / ResearchFinalTab 不推进 previewEpoch → 刷新后仍呈 OLD_BODY 红。
+test('BUG-626 ResearchFinalTab & useEvidencePreview：终稿刷新重载后必须失效证据 previews 缓存并呈最新内容', async () => {
+  const run = makeMaliciousRunSource({
+    tree: {
+      drt_demo: {
+        final: { 'v1.md': '# Report\n\n## Sec 1\nClaim [来源: evidence/e1.md].\n\n## Sec 2\nEnd.\n' },
+        evidence: { 'e1.md': '---\nquality: C\n---\n# Old Evidence\nOLD-EVIDENCE-BODY\n' },
+      },
+    },
+  })
+  let boundRefresh = null
+  const { container } = render(createElement(ResearchFinalTab, {
+    sessionId: 's-626',
+    t: tZh,
+    useTabInfo: () => ({
+      sidebar: { fullscreen: true },
+      tab: { navigation: { address: 'dsh-resource://file/session/s-626/drt_demo/final/v1.md' }, visible: true, actions: { openTab: () => {}, openResource: () => {}, bindCommands: (cmds) => { boundRefresh = cmds.refresh; return () => {} } } },
+    }),
+    runSource: () => run.source,
+  }))
+  await flushUi(act)
+  fireEvent.click(container.querySelector('button[title*="evidence/e1.md"]'))
+  await flushUi(act)
+  assert.match(container.querySelector('[data-testid="final-studio-inspector"]')?.textContent ?? '', /OLD-EVIDENCE-BODY/)
+
+  run.update({
+    tree: {
+      drt_demo: {
+        final: { 'v1.md': '# Report\n\n## Sec 1\nUpdated [来源: evidence/e1.md].\n\n## Sec 2\nEnd.\n' },
+        evidence: { 'e1.md': '---\nquality: A\n---\n# Updated Evidence\nNEW-EVIDENCE-BODY\n' },
+      },
+    },
+  })
+  act(() => { boundRefresh() })
+  await flushUi(act)
+  fireEvent.click(container.querySelector('button[title*="evidence/e1.md"]'))
+  await flushUi(act)
+  const after = container.querySelector('[data-testid="final-studio-inspector"]')?.textContent ?? ''
+  assert.match(after, /NEW-EVIDENCE-BODY/, `刷新终稿后证据速览必须更新为 NEW-EVIDENCE-BODY: ${after}`)
+  assert.match(after, /质量 A/, `刷新后质量评级应更新为 质量 A: ${after}`)
+  cleanup()
+})

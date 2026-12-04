@@ -20,6 +20,7 @@ import { existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { finalVersionsIn } from '../lib/shared/final-version.mjs'
+import { isEvidenceCardName } from '../../packages/deep-research-pack/src/lib/run/artifact-content.ts'
 import { epochDateOf, runType } from '../lib/gates/schema-scan-core.mjs'
 import { findSessionDir, resolveSessionLog } from '../lib/shared/session-log.mjs'
 import { auditClaimVerdicts, CLAIMS_CONTRACT_DATE, parseClaims, parseSessionFacts, parseVerdicts } from '../lib/gates/verdict-audit-core.mjs'
@@ -189,7 +190,7 @@ if (isMain(import.meta.url)) {
     readinessPass: readinessOfBundle(bundle).pass,
     topicsText: readIf(join(bundle, 'topics.md')),
     bundleFiles: existsSync(join(bundle, 'evidence'))
-      ? readdirSync(join(bundle, 'evidence')).filter((name) => name.endsWith('.md')).map((name) => `evidence/${name}`)
+      ? readdirSync(join(bundle, 'evidence')).filter((name) => isEvidenceCardName(name)).map((name) => `evidence/${name}`)
       : [],
     sessions,
   })

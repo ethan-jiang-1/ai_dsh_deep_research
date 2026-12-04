@@ -508,7 +508,6 @@ export function auditClaimVerdicts({
       continue
     }
     if (!CONCLUSIVE_VERDICTS.has(verdict.verdict)) {
-      // 非法值已在逐轮纪律里报 verdict-invalid；这里只补「它不算覆盖」，不冒充 unverifiable。
       add('coverage-gap', `${claim.id}（critical）的裁决值非法/不是四值之一，不算覆盖`)
       continue
     }
@@ -520,29 +519,28 @@ export function auditClaimVerdicts({
   stats.unsupported = unsupported
   stats.verdicts = latestVerdicts.length
 
-  // 终局 PASS 的读法**不在这里另写一份**：判据正本 = 门禁同源的 readinessOf（末条行首判定行生效，历史引用不夺权）。
-  const passClaimed = readinessPass !== null
-    ? readinessPass === true
-    : typeof reviewText === 'string' && readinessOf(reviewText).pass
+  // 终局 PASS 判据正本 = node-gate readinessOf（末条行首判定行生效，历史引用不夺权）。
+  const passClaimed = readinessPass !== null ? readinessPass === true : typeof reviewText === 'string' && readinessOf(reviewText).pass
   if (typeof reviewText !== 'string' || reviewText.trim() === '') {
     if (required) add('review-missing', 'review.md 缺席/空——交付需要 readiness 裁决，不能以「无法核」通过')
     else warn('review-missing', 'review.md 不可读——readiness 与轮次引用未核')
   } else {
-    if (!new RegExp(`verdicts-r${latest.round}\\b`, 'u').test(reviewText)) {
-      add('review-round-ref', `review.md 没有引用最新一轮 verdicts-r${latest.round}——终局块要指向当前裁决`)
-    }
-    // 误诊分流（BUG-501）：只有「终局判定行读不出」才 warn。声明件 invalid 导致 readinessPass=false
-    // 而终局行可读时，错在声明件（node-gate 门② 已红），warn 文案不得把人引向判定行写法。
-    const terminalReadable = readinessOf(reviewText).pass
-    if (!passClaimed && !terminalReadable && /readiness[^\n]{0,16}[:：]\s*\*{0,2}PASS/u.test(reviewText)) {
+    if (!new RegExp(`verdicts-r${latest.round}\\b`, 'u').test(reviewText)) add('review-round-ref', `review.md 没有引用最新一轮 verdicts-r${latest.round}——终局块要指向当前裁决`)
+    // BUG-501：仅「终局判定行读不出」才 warn；声明件 invalid 时由门② 报红，不误导修判定行写法。
+    if (!passClaimed && !readinessOf(reviewText).pass && /readiness[^\n]{0,16}[:：]\s*\*{0,2}PASS/u.test(reviewText)) {
       warn('readiness-unparsed', 'review.md 出现 readiness…PASS，但不是门禁认的终局判定行（末条行首判定行）——pass 相关检查未做（形状口径 = node-gate readinessOf）')
     }
   }
-  if (passClaimed && unverified > 0) {
-    add('pass-with-unverified', `review.md 写 PASS，但 ${unverified} 条 critical 判 unverifiable——不能把「带缺口的 PASS」写成 PASS（readiness 只能 FAIL）`)
-  }
-  if (passClaimed && unsupported > 0) {
-    add('pass-with-unsupported', `review.md 写 PASS，但 ${unsupported} 条 critical 判 unsupported——报告仍带着验证者判否的结论`)
-  }
+  if (passClaimed && unverified > 0) add('pass-with-unverified', `review.md 写 PASS，但 ${unverified} 条 critical 判 unverifiable——不能把「带缺口的 PASS」写成 PASS（readiness 只能 FAIL）`)
+  if (passClaimed && unsupported > 0) add('pass-with-unsupported', `review.md 写 PASS，但 ${unsupported} 条 critical 判 unsupported——报告仍带着验证者判否的结论`)
   return { problems, warnings, stats }
+}
+
+/** 轻量 critic（`critic === 'light'` 且 `claim_verification === 'on'`）的最低 claims/verdicts 结构校验。
+ * @param {{ claimsText: string | null, roundTexts?: Array<{ round: number, text: string }> }} input */
+export function lightClaimsProblems({ claimsText, roundTexts = [] }) {
+  if (typeof claimsText !== 'string') return ['protocol.gates.critic=light 要求 review/claims.json 在场（轻量审查仍要有 claim 清单），但文件缺席']
+  const problems = parseClaims(claimsText).problems.map((p) => `review/claims.json: ${p.detail}`)
+  for (const entry of roundTexts) for (const p of parseVerdicts(entry.text).problems) problems.push(`review/verdicts-r${entry.round}.json: ${p.detail}`)
+  return problems
 }

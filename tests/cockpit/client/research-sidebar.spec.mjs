@@ -1103,3 +1103,239 @@ test('BUG-534 & BUG-547 & BUG-552：侧栏 ARIA tree/输入框无障碍命名、
     rtl.cleanup()
   }
 })
+
+// 负例留证 2026-12-05：BUG-613——isPanelActive() 读错为 layout.activePanelId，官方 panelInfo.activePanelId 被忽略，
+// 导致主面板激活时快捷键误触发侧栏重命名且新研究不先退出面板。
+test('BUG-613 registerResearchSidebar：从 layout.panelInfo.activePanelId 读取主面板激活态拦截快捷键', async () => {
+  const rtl = await loadRtl()
+  const { ResearchHubPanel } = await import('../../../packages/deep-research-pack/src/client/ResearchHubPanel.tsx')
+  void ResearchHubPanel
+  let panelInfoValue = { activePanelId: 'deep-research-hub' }
+  const layoutListeners = new Set()
+  const panelInfoObs = {
+    getSnapshot: () => panelInfoValue,
+    subscribe: (fn) => { layoutListeners.add(fn); return () => layoutListeners.delete(fn) },
+  }
+  const shortcutsCatalog = {
+    getSnapshot: () => [
+      { id: 'session.new', binding: { code: 'KeyN', modifiers: ['control', 'shift'] }, issue: null, conflicts: [] },
+      { id: 'session.rename', binding: { code: 'F2', modifiers: [] }, issue: null, conflicts: [] },
+    ],
+    subscribe: () => () => {},
+  }
+  let fixedInputHandler = null
+  const notices = []
+  const renameReqs = []
+  let wsSlotInjected = null
+  let backCalls = 0
+  let startedCount = 0
+
+  const ctx = new Context()
+  const locale = new LocaleRuntime(ctx)
+  ctx.provide('locale', locale)
+  ctx.provide('layout', { panelInfo: panelInfoObs })
+  ctx.provide('sessions', {
+    list: {
+      getSnapshot: () => ({ ids: ['s1'], byId: { s1: { id: 's1', blank: false, retainedBy: { mainView: 1 } } }, projectionsBySession: {} }),
+      subscribe: () => () => {},
+    },
+  })
+  ctx.provide('shortcuts', {
+    catalog: shortcutsCatalog,
+    observeFixedInput: (fn) => { fixedInputHandler = fn; return () => { fixedInputHandler = null } },
+  })
+  await ctx.plugin(SlotRegistry).await()
+  const slots = ctx.get('slots')
+  const dRoot = slots.register({
+    name: 'root',
+    children: {
+      [RESEARCH_SIDEBAR_SLOT]: { kind: 'single', scope: 'root' },
+      [RESEARCH_SHELL_LEADING_SLOT]: { kind: 'single', scope: 'root' },
+    },
+  }, () => null)
+
+  try {
+    registerResearchSidebar(ctx, {
+      t: tZh,
+      isResearchPanelOpen: () => true,
+      openHubTab: () => {},
+      backToChat: () => { backCalls += 1; return true },
+      startResearch: () => { startedCount += 1 },
+      chooseWorkspace: async () => {},
+      archiveSession: async () => {},
+      renameSession: async () => {},
+      setSessionPinned: async () => {},
+      openSession: () => {},
+      openSessionStatus: () => {},
+      openSessionFinal: () => {},
+      canStartDeepDive: () => false,
+      startDeepDive: () => {},
+    })
+    await Promise.resolve()
+    wsSlotInjected = slots.entriesOfSlot(RESEARCH_SIDEBAR_WORKSPACES_SLOT)[0]?.inject()
+
+    assert.ok(fixedInputHandler, '必须注册 observeFixedInput')
+    assert.ok(wsSlotInjected, '必须注册侧栏 workspaces 槽位')
+    const offNotice = wsSlotInjected.hooks.actionNotices.subscribe(() => {
+      const latest = wsSlotInjected.hooks.actionNotices.getSnapshot()
+      if (latest !== null) notices.push(latest.message)
+    })
+    const offRename = wsSlotInjected.hooks.renameRequests.subscribe(() => {
+      renameReqs.push(wsSlotInjected.hooks.renameRequests.getSnapshot())
+    })
+
+    let consumedRename = false
+    fixedInputHandler({
+      type: 'keydown',
+      gesture: { code: 'F2', control: false, alt: false, shift: false, meta: false, composing: false, defaultPrevented: false, repeat: false },
+      context: { modal: null, region: 'sidebar' },
+      consume: () => { consumedRename = true },
+    })
+    assert.equal(consumedRename, true, 'BUG-613：panelInfo.activePanelId 非空时应拦截 session.rename')
+    assert.equal(renameReqs.length, 0, 'BUG-613：主面板激活时不得弹出侧栏重命名')
+    assert.equal(notices[0], zh.sidebarShortcutInPanelNotice, 'BUG-613：应提示先回到会话')
+
+    fixedInputHandler({
+      type: 'keydown',
+      gesture: { code: 'KeyN', control: true, alt: false, shift: true, meta: false, composing: false, defaultPrevented: false, repeat: false },
+      context: { modal: null, region: 'main' },
+      consume: () => {},
+    })
+    assert.equal(backCalls, 1, 'BUG-613：panelInfo.activePanelId 非空时按下 session.new 必须先退出面板 backToChat')
+    assert.equal(startedCount, 1)
+
+    panelInfoValue = { activePanelId: null }
+    fixedInputHandler({
+      type: 'keydown',
+      gesture: { code: 'F2', control: false, alt: false, shift: false, meta: false, composing: false, defaultPrevented: false, repeat: false },
+      context: { modal: null, region: 'sidebar' },
+      consume: () => {},
+    })
+    assert.equal(renameReqs.length, 1, '当 panelInfo.activePanelId === null 时正常放行重命名')
+    offNotice()
+    offRename()
+  } finally {
+    dRoot()
+    await ctx.fiber.dispose()
+    rtl.cleanup()
+  }
+})
+
+// 负例留证 2026-12-05：BUG-614——选中工作区被移除或退化为单工作区后，shared selectedWorkspacePath 卡死已删路径，
+// 导致 ResearchHubPanel 继续用幽灵路径过滤而无法恢复剩余工作区。
+test('BUG-614 ResearchSidebarBrowser & ResearchHubPanel：工作区被删除或退化单工作区后共享 selectedWorkspacePath 复位且 Hub 恢复扫描', async () => {
+  const rtl = await loadRtl()
+  const { ResearchHubPanel } = await import('../../../packages/deep-research-pack/src/client/ResearchHubPanel.tsx')
+
+  let selectedPath = '/ws/b'
+  const pathListeners = new Set()
+  const selectedObs = {
+    getSnapshot: () => selectedPath,
+    subscribe: (fn) => { pathListeners.add(fn); return () => pathListeners.delete(fn) },
+    set: (next) => { selectedPath = next; for (const fn of pathListeners) fn() },
+  }
+
+  let wsSnap = {
+    items: [
+      { workspaceId: 'ws-a', title: 'WS-A', path: '/ws/a', sessionIds: ['s-a'] },
+      { workspaceId: 'ws-b', title: 'WS-B', path: '/ws/b', sessionIds: ['s-b'] },
+    ],
+    archivedSessionIds: [],
+    pinnedSessionIds: [],
+    state: 'idle',
+    phase: 'ready',
+    error: null,
+  }
+  const wsListeners = new Set()
+  const useWorkspaces = (sel) => {
+    const snap = useSyncExternalStore(
+      (fn) => { wsListeners.add(fn); return () => wsListeners.delete(fn) },
+      () => wsSnap,
+    )
+    return sel(snap)
+  }
+  const sessionsSnap = {
+    ids: ['s-a', 's-b'],
+    byId: {
+      's-a': {
+        id: 's-a', title: 'A 研究', blank: false, updatedAt: NOW - 1000, cwd: '/ws/a',
+        projectionValues: { researchRun: { schemaVersion: 1, slug: 'run-a', phase: 'active', hitlKind: null, deliveredPath: null, updatedAt: NOW - 1000 } },
+      },
+      's-b': {
+        id: 's-b', title: 'B 研究', blank: false, updatedAt: NOW - 500, cwd: '/ws/b',
+        projectionValues: { researchRun: { schemaVersion: 1, slug: 'run-b', phase: 'active', hitlKind: null, deliveredPath: null, updatedAt: NOW - 500 } },
+      },
+    },
+    projectionsBySession: {},
+  }
+  const useSessions = (sel) => sel(sessionsSnap)
+
+  function makeWsSource(dirMap) {
+    return {
+      async list(p) {
+        if (p === '.' || p === '') return { ok: true, value: Object.keys(dirMap).map((name) => ({ name, type: 'directory' })) }
+        const node = dirMap[p]
+        if (!node) return { ok: false, reason: 'missing' }
+        return { ok: true, value: Object.keys(node).map((name) => ({ name, type: 'file' })) }
+      },
+      async read(p) {
+        const [dir, file] = p.split('/')
+        const txt = dirMap[dir]?.[file]
+        return txt === undefined ? { ok: false, reason: 'missing' } : { ok: true, value: { text: txt, lines: 1, eof: true } }
+      },
+      async version() { return { ok: false, reason: 'missing' } },
+    }
+  }
+  const sourceA = makeWsSource({ drt_a: { 'question.md': '# Q-A' } })
+  const sourceB = makeWsSource({ drt_b: { 'question.md': '# Q-B' } })
+
+  try {
+    rtl.render(createElement(ResearchSidebarBrowser, {
+      ...makeBrowserProps({ useWorkspaces, useSessions }),
+      useSelectedWorkspacePath: (sel) => sel(useSyncExternalStore(selectedObs.subscribe, selectedObs.getSnapshot)),
+      onSelectWorkspacePath: (next) => selectedObs.set(next),
+    }))
+    const hubView = rtl.render(createElement(ResearchHubPanel, {
+      t: tZh,
+      useSessions,
+      useWorkspaces,
+      runSource: (sid) => (sid === 's-b' ? sourceB : sourceA),
+      methodLibrary: {
+        readLibrary: async () => ({ kind: 'absent' }),
+        ensureCoach: async () => ({ ok: false, reason: 'stub' }),
+        sendCoach: async () => ({ ok: false, detail: 'stub' }),
+        watchCoach: () => () => {},
+        listDir: async () => [],
+        readFile: async () => ({ ok: false, reason: 'missing' }),
+      },
+      openSession: () => {},
+      openFinal: () => {},
+      backToChat: () => {},
+      startResearch: () => {},
+      selectedWorkspacePath: selectedObs,
+    }))
+
+    // 当前选中 /ws/b 时，Hub 展示 drt_b
+    await rtl.waitFor(() => {
+      if (hubView.container.querySelector('[data-hub-run-slug="b"]') === null) throw new Error('wait hub drt_b')
+    })
+
+    // 删除 /ws/b，工作区列表收缩为单工作区 /ws/a
+    await rtl.act(async () => {
+      wsSnap = {
+        ...wsSnap,
+        items: [{ workspaceId: 'ws-a', title: 'WS-A', path: '/ws/a', sessionIds: ['s-a'] }],
+      }
+      for (const fn of wsListeners) fn()
+    })
+
+    await rtl.waitFor(() => {
+      assert.equal(selectedObs.getSnapshot(), null, 'BUG-614：被删工作区移出后共享 selectedWorkspacePath 必须复位为 null')
+      if (hubView.container.querySelector('[data-hub-run-slug="a"]') === null) {
+        throw new Error('BUG-614：Hub 必须立即恢复扫描剩余工作区 drt_a')
+      }
+    })
+  } finally {
+    rtl.cleanup()
+  }
+})

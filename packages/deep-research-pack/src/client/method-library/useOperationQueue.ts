@@ -127,6 +127,7 @@ export function useOperationQueue(deps: OperationQueueDeps) {
   const queueControllerRef = useRef<AbortController | null>(null)
   const refreshControllerRef = useRef<AbortController | null>(null)
   const preparingTokenRef = useRef<symbol | null>(null)
+  const settlingRef = useRef<{ readonly operation: PendingMethodOperation; readonly kind: OperationOutcome['kind']; readonly promise: Promise<void> } | null>(null)
   useEffect(() => () => {
     preparingTokenRef.current = null
     queueControllerRef.current?.abort()
@@ -163,89 +164,107 @@ export function useOperationQueue(deps: OperationQueueDeps) {
     setReceipt({ ok: false, detail: t('operationUnknown') })
   }
 
-  const settleOperation = async (operation: PendingMethodOperation, outcome: OperationOutcome): Promise<void> => {
-    if (pendingOperationRef.current !== operation) return
-    let current: MethodLibraryReadResult
-    try {
-      current = await readLibrary(operation.sourceSessionId, LIBRARY_PATH, nextQueueSignal())
-    } catch (cause) {
-      markOperationUnknown(operation)
-      setLoadError(String(cause))
-      return
-    }
-    if (pendingOperationRef.current !== operation) return
-    if (current.kind === 'error') {
-      if (sessionId === operation.sourceSessionId) applyLibraryRead(current)
-      markOperationUnknown(operation)
-      return
-    }
-    const currentText = current.kind === 'ok' ? current.text : null
-    if (sessionId === operation.sourceSessionId) applyLibraryRead(current)
-    const reached = methodLibraryMatchesSnapshot(currentText, operation.expected)
-    const unchanged = JSON.stringify(methodLibrarySnapshot(currentText)) === JSON.stringify(methodLibrarySnapshot(operation.priorText))
-    const metadataMatches = outcome.kind === 'tool-result' && operationMetadataMatches(operation, outcome.result)
-    const settlement = methodLibrarySettlement({
-      outcome: outcome.kind === 'tool-result' ? outcome.failed ? 'tool-error' : 'tool-success' : outcome.kind,
-      targetReached: reached,
-      unchanged,
-      metadataMatches,
-      callIdObserved: operation.callId !== undefined,
-    })
-    if (settlement === 'unknown') {
-      clearTimeout(operation.timeout)
-      operationUnknownRef.current = true
-      setOperationUnknown(true)
-      setSending(false)
-      setReceipt({ ok: false, detail: (outcome.kind === 'turn-end' || outcome.kind === 'refresh') && reached
-        ? t('operationTargetMatchesUnknown')
-        : t('operationUnknown') })
-      return
-    }
-    if (settlement === 'verified') {
-      clearTimeout(operation.timeout)
-      pendingOperationRef.current = null
-      operationUnknownRef.current = false
-      if (sessionId !== operation.sourceSessionId) return
-      setOperationUnknown(false)
-      setSending(false)
-      releaseCoachIfIdle()
-      if (operation.action === 'remove') {
-        setPendingDelete(null)
-        setSelectedName(null)
-        setMode('read')
-        setDraft(null)
-        releaseCoachIfIdle()
-        setReceipt({ ok: true, detail: t('removed', { name: operation.name ?? '' }) })
-      } else if (operation.action === 'save' || operation.action === 'save-and-set-default') {
-        setMode('read')
-        setSelectedName(operation.name ?? null)
-        setDraft(null)
-        releaseCoachIfIdle()
-        setReceipt({
-          ok: true,
-          detail: operation.action === 'save-and-set-default'
-            ? t('defaultSet', { name: operation.name ?? '' })
-            : t('saved', { name: operation.name ?? '' }),
-        })
-      } else if (operation.action === 'set-default') {
-        setReceipt({ ok: true, detail: t('defaultSet', { name: operation.name ?? '' }) })
-      } else {
-        setReceipt({ ok: true, detail: t('defaultCleared') })
+  const settleOperation = (operation: PendingMethodOperation, outcome: OperationOutcome): Promise<void> => {
+    if (pendingOperationRef.current !== operation) return Promise.resolve()
+    const inflight = settlingRef.current
+    if (inflight !== null && inflight.operation === operation) {
+      // 同一操作已有回读结算在途：turn-end / refresh 合并等待，绝不中止 tool-result 权威回读（BUG-595）。
+      if (outcome.kind !== 'tool-result' || inflight.kind === 'tool-result') {
+        return inflight.promise
       }
-      return
     }
-    if (settlement === 'rejected') {
-      clearTimeout(operation.timeout)
-      pendingOperationRef.current = null
-      operationUnknownRef.current = false
-      if (sessionId !== operation.sourceSessionId) return
-      setOperationUnknown(false)
-      setSending(false)
-      releaseCoachIfIdle()
-      setReceipt({ ok: false, detail: t('noVerifiedChange') })
-      return
-    }
-    markOperationUnknown(operation)
+    const promise = (async () => {
+      const signal = nextQueueSignal()
+      let current: MethodLibraryReadResult
+      try {
+        current = await readLibrary(operation.sourceSessionId, LIBRARY_PATH, signal)
+      } catch (cause) {
+        if (signal.aborted) return
+        markOperationUnknown(operation)
+        setLoadError(String(cause))
+        return
+      }
+      if (signal.aborted || pendingOperationRef.current !== operation) return
+      if (current.kind === 'error') {
+        if (sessionId === operation.sourceSessionId) applyLibraryRead(current)
+        markOperationUnknown(operation)
+        return
+      }
+      const currentText = current.kind === 'ok' ? current.text : null
+      if (sessionId === operation.sourceSessionId) applyLibraryRead(current)
+      const reached = methodLibraryMatchesSnapshot(currentText, operation.expected)
+      const unchanged = JSON.stringify(methodLibrarySnapshot(currentText)) === JSON.stringify(methodLibrarySnapshot(operation.priorText))
+      const metadataMatches = outcome.kind === 'tool-result' && operationMetadataMatches(operation, outcome.result)
+      const settlement = methodLibrarySettlement({
+        outcome: outcome.kind === 'tool-result' ? outcome.failed ? 'tool-error' : 'tool-success' : outcome.kind,
+        targetReached: reached,
+        unchanged,
+        metadataMatches,
+        callIdObserved: operation.callId !== undefined,
+      })
+      if (settlement === 'unknown') {
+        clearTimeout(operation.timeout)
+        operationUnknownRef.current = true
+        setOperationUnknown(true)
+        setSending(false)
+        setReceipt({ ok: false, detail: (outcome.kind === 'turn-end' || outcome.kind === 'refresh') && reached
+          ? t('operationTargetMatchesUnknown')
+          : t('operationUnknown') })
+        return
+      }
+      if (settlement === 'verified') {
+        clearTimeout(operation.timeout)
+        pendingOperationRef.current = null
+        operationUnknownRef.current = false
+        if (sessionId !== operation.sourceSessionId) return
+        setOperationUnknown(false)
+        setSending(false)
+        if (operation.action === 'remove') {
+          setPendingDelete(null)
+          setSelectedName(null)
+          modeRef.current = 'read'
+          setMode('read')
+          setDraft(null)
+          releaseCoachIfIdle()
+          setReceipt({ ok: true, detail: t('removed', { name: operation.name ?? '' }) })
+        } else if (operation.action === 'save' || operation.action === 'save-and-set-default') {
+          modeRef.current = 'read'
+          setMode('read')
+          setSelectedName(operation.name ?? null)
+          setDraft(null)
+          releaseCoachIfIdle()
+          setReceipt({
+            ok: true,
+            detail: operation.action === 'save-and-set-default'
+              ? t('defaultSet', { name: operation.name ?? '' })
+              : t('saved', { name: operation.name ?? '' }),
+          })
+        } else if (operation.action === 'set-default') {
+          releaseCoachIfIdle()
+          setReceipt({ ok: true, detail: t('defaultSet', { name: operation.name ?? '' }) })
+        } else {
+          releaseCoachIfIdle()
+          setReceipt({ ok: true, detail: t('defaultCleared') })
+        }
+        return
+      }
+      if (settlement === 'rejected') {
+        clearTimeout(operation.timeout)
+        pendingOperationRef.current = null
+        operationUnknownRef.current = false
+        if (sessionId !== operation.sourceSessionId) return
+        setOperationUnknown(false)
+        setSending(false)
+        releaseCoachIfIdle()
+        setReceipt({ ok: false, detail: t('noVerifiedChange') })
+        return
+      }
+      markOperationUnknown(operation)
+    })().finally(() => {
+      if (settlingRef.current?.promise === promise) settlingRef.current = null
+    })
+    settlingRef.current = { operation, kind: outcome.kind, promise }
+    return promise
   }
 
   const runOperation = async (input: MethodLibraryOperationRequest, resume = false): Promise<void> => {
@@ -430,50 +449,20 @@ export function useOperationQueue(deps: OperationQueueDeps) {
       return
     }
     if (existingEntries.length === 1 && mode === 'new') {
-      const confirmed = typeof window === 'undefined'
-        ? true
-        : window.confirm(t('overwriteConfirm', { name }))
-      if (!confirmed) {
-        setReceipt({ ok: false, detail: t('unsavedDuplicate', { name }) })
-        return
-      }
+      const confirmed = typeof window === 'undefined' ? true : window.confirm(t('overwriteConfirm', { name }))
+      if (!confirmed) { setReceipt({ ok: false, detail: t('unsavedDuplicate', { name }) }); return }
     }
     const entryText = [
       renderLibraryEntry({ name, sections: draft.sections, provenance: draft.provenance }),
       ...(draft.legacyText !== null && draft.legacyText.trim() !== '' ? [draft.legacyText.trim()] : []),
     ].join('\n')
     const saveAction = setDefault ? 'save-and-set-default' : 'save'
-    await runOperation({
-      action: saveAction,
-      name,
-      entryText,
-      confirmOverwrite: existingEntries.length === 1 && mode === 'new',
-      instruction: saveOperationInstruction({ name, entryText, setDefault, mode }),
-    })
+    await runOperation({ action: saveAction, name, entryText, confirmOverwrite: existingEntries.length === 1 && mode === 'new', instruction: saveOperationInstruction({ name, entryText, setDefault, mode }) })
   }
 
-  const remove = async (entry: LibraryEntry): Promise<void> => {
-    await runOperation({
-      action: 'remove',
-      name: entry.name,
-      instruction: removeOperationInstruction(entry.name),
-    })
-  }
-
-  const setDefault = async (entry: LibraryEntry): Promise<void> => {
-    await runOperation({
-      action: 'set-default',
-      name: entry.name,
-      instruction: setDefaultOperationInstruction(entry.name),
-    })
-  }
-
-  const clearDefault = async (): Promise<void> => {
-    await runOperation({
-      action: 'clear-default',
-      instruction: clearDefaultOperationInstruction(),
-    })
-  }
+  const remove = (entry: LibraryEntry) => runOperation({ action: 'remove', name: entry.name, instruction: removeOperationInstruction(entry.name) })
+  const setDefault = (entry: LibraryEntry) => runOperation({ action: 'set-default', name: entry.name, instruction: setDefaultOperationInstruction(entry.name) })
+  const clearDefault = () => runOperation({ action: 'clear-default', instruction: clearDefaultOperationInstruction() })
 
   const refresh = (): void => {
     refreshControllerRef.current?.abort()
@@ -483,13 +472,9 @@ export function useOperationQueue(deps: OperationQueueDeps) {
     void (async () => {
       const result = await load(controller.signal)
       const operation = pendingOperationRef.current
-      if (operation !== null && operationUnknownRef.current && result !== null) {
-        await settleOperation(operation, { kind: 'refresh' })
-      }
+      if (operation !== null && operationUnknownRef.current && result !== null) await settleOperation(operation, { kind: 'refresh' })
     })()
   }
 
-  return {
-    settleOperation, runOperation, save, remove, setDefault, clearDefault, refresh,
-  }
+  return { settleOperation, runOperation, save, remove, setDefault, clearDefault, refresh }
 }

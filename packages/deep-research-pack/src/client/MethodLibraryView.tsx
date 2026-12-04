@@ -41,6 +41,7 @@ import {
   type MethodLibraryLeaveStatus, type MethodLibraryOperationRequest, type Mode,
 } from './method-library/model.ts'
 import { useContainerWidth } from './useContainerWidth.ts'
+import { errorDetailOf } from '../lib/shared/error-detail.ts'
 import css from './method-library/library.module.css'
 
 export interface MethodLibraryInjected {
@@ -287,7 +288,13 @@ export function MethodLibraryView(props: MethodLibraryViewProps): ReactNode {
       const current = draftRef.current
       if (entry === null || current === null) return
       const merged = mergeCoachDraft(
-        { name: current.name, sections: current.sections, manual: manualRef.current, base: coachBaseRef.current },
+        {
+          name: current.name,
+          lockName: modeRef.current === 'edit',
+          sections: current.sections,
+          manual: manualRef.current,
+          base: coachBaseRef.current,
+        },
         entry,
       )
       previousRef.current = {
@@ -319,10 +326,22 @@ export function MethodLibraryView(props: MethodLibraryViewProps): ReactNode {
       }
     }).catch((cause) => {
       if (controller.signal.aborted) return
-      // 建连失败 = 排队操作永远等不到 onReady：清队列 + 释放 sending，再如实报错（BUG-401）。
-      const hadQueued = clearQueuedOperation()
-      if (hadQueued) setSending(false)
-      setReceipt({ ok: false, detail: t('operationFailed', { detail: String(cause) }) })
+      // 断流退出必须同时清理排队项与在途 pending，复位 coach 句柄与重连标志，否则写按钮卡死 120s（BUG-401 / BUG-618）。
+      clearQueuedOperation()
+      const inFlight = pendingOperationRef.current
+      if (inFlight !== null) {
+        clearTimeout(inFlight.timeout)
+        pendingOperationRef.current = null
+      }
+      coachRetryRef.current = true
+      coachIdRef.current = null
+      setCoachId(null)
+      coachReadyRef.current = false
+      setCoachReady(false)
+      setInterviewStarted(false)
+      setCoachVisible(false)
+      setSending(false)
+      setReceipt({ ok: false, detail: t('operationFailed', { detail: errorDetailOf(cause) }) })
     })
     return () => controller.abort()
   // oxlint-disable-next-line react-hooks/exhaustive-deps -- sibling-hook refs/setters are stable; watch stream rebinds only when coachId/callbacks change
@@ -426,28 +445,15 @@ export function MethodLibraryView(props: MethodLibraryViewProps): ReactNode {
           id="method-library-workbench-pane"
           data-method-library-pane="workbench"
           className={css.workbenchMain}
-          style={{
-            display: narrowPane && libraryOpen ? 'none' : 'flex',
-            paddingRight: narrowPane ? 0 : 12,
-          }}
+          style={{ display: narrowPane && libraryOpen ? 'none' : 'flex', paddingRight: narrowPane ? 0 : 12 }}
         >
           {(mode === 'edit' || mode === 'new') && workbenchStage !== 'source' && draft !== null && (
             <MethodSummaryView
-              draft={draft}
-              mode={mode}
-              existingNames={entries.map((entry) => entry.name)}
-              stage={workbenchStage}
-              manualFields={manual}
-              coachFields={coachFields}
-              sourceFields={sourceFields}
-              onStageChange={setWorkbenchStage}
-              onFocusField={(field) => { setActiveField(field); setWorkbenchStage('form-check') }}
-              onRestartSource={restartSource}
-              onCancel={cancel}
-              canSave={canSaveDraft}
-              sending={sending || operationUnknown}
-              onSave={(asDefault) => { void save(asDefault) }}
-              t={props.t}
+              draft={draft} mode={mode} existingNames={entries.map((entry) => entry.name)} stage={workbenchStage}
+              manualFields={manual} coachFields={coachFields} sourceFields={sourceFields}
+              onStageChange={setWorkbenchStage} onFocusField={(field) => { setActiveField(field); setWorkbenchStage('form-check') }}
+              onRestartSource={restartSource} onCancel={cancel} canSave={canSaveDraft} sending={sending || operationUnknown}
+              onSave={(asDefault) => { void save(asDefault) }} t={props.t}
             />
           )}
           <div className={css.workbenchInner} style={{ overflowY: mode === 'read' || workbenchStage !== 'interview' ? 'auto' : 'hidden' }}>
@@ -455,27 +461,15 @@ export function MethodLibraryView(props: MethodLibraryViewProps): ReactNode {
             {mode === 'read' && segment === 'mine' && selected !== null && <ReadMineView entry={selected} pendingDelete={pendingDelete} sending={sending || operationUnknown} onEdit={beginEdit} onPendingDelete={setPendingDelete} onRemove={(entry) => { void remove(entry) }} onSetDefault={(entry) => { void setDefault(entry) }} onClearDefault={() => { void clearDefault() }} t={props.t} />}
             {mode === 'read' && segment === 'mine' && selected === null && (
               <div className={css.mutedPadTop}>
-                {loadState === 'absent'
-                  ? props.t('noMethodsHint')
-                  : query.trim() !== '' ? props.t('noMatchingMethods') : props.t('pickMethodFromLeft')}
+                {loadState === 'absent' ? props.t('noMethodsHint') : query.trim() !== '' ? props.t('noMatchingMethods') : props.t('pickMethodFromLeft')}
               </div>
             )}
             {mode === 'new' && workbenchStage === 'source' && <SourceSelectionView
               builtinChoices={BUILTIN_PREFERENCES.map((entry) => builtinLibraryEntry(entry, props.t('builtinReadOnly')))}
-              runNames={runNames}
-              runState={runState}
-              selectedRunLoading={selectedRunLoading}
-              onCancelRunRead={cancelRunRead}
-              selectedBuiltin={selectedBuiltinSource}
-              selectedRun={selectedRunSource}
-              onSelectBuiltin={setSelectedBuiltinSource}
-              onSelectRun={selectRunSource}
-              onLoadRuns={loadRunNames}
-              onStartBlank={startBlank}
-              onStartBuiltin={startBuiltinSource}
-              onStartRun={startRunSource}
-              onCancel={cancel}
-              t={props.t}
+              runNames={runNames} runState={runState} selectedRunLoading={selectedRunLoading} onCancelRunRead={cancelRunRead}
+              selectedBuiltin={selectedBuiltinSource} selectedRun={selectedRunSource}
+              onSelectBuiltin={setSelectedBuiltinSource} onSelectRun={selectRunSource} onLoadRuns={loadRunNames}
+              onStartBlank={startBlank} onStartBuiltin={startBuiltinSource} onStartRun={startRunSource} onCancel={cancel} t={props.t}
             />}
             {(mode === 'edit' || mode === 'new') && workbenchStage === 'form-check' && <EditorView draft={draft} mode={mode} existingNames={entries.map((entry) => entry.name)} sending={sending || operationUnknown} t={props.t} onNameChange={onNameChange} onSectionChange={updateSection} onSave={(asDefault) => { void save(asDefault) }} onCancel={cancel} coachFields={coachFields} manualFields={manual} activeField={activeField} coachUpdated={coachBase !== null} onUndoCoach={undoCoach} />}
             {sessionId !== undefined && (coachVisible || (mode !== 'read' && workbenchStage !== 'source')) && (

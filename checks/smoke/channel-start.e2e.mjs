@@ -12,7 +12,7 @@ import { spawn, spawnSync } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { createServer } from 'node:net'
-import { dirname, join, resolve } from 'node:path'
+import { dirname, join, relative, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { setTimeout as delay } from 'node:timers/promises'
 import { performance } from 'node:perf_hooks'
@@ -21,15 +21,32 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..')
 const mutation = process.argv.slice(2).find(arg => arg.startsWith('--mutate='))?.slice(9) ?? null
 const allowed = new Set(['drop-home-lock', 'bypass-wrapper'])
 const unknown = process.argv.slice(2).filter(arg => !arg.startsWith('--mutate='))
-const required = [
+const CHANNEL_SEEDS = [
   'tools/env.sh', 'tools/channel/boot-run.sh', 'tools/channel/boot-run-body.sh',
   'tools/channel/start-channel.mjs', 'tools/channel/run-driver.mjs',
-  'tools/channel/llm-socket-isolation.cjs', 'checks/lib/channel/start-lock.mjs',
-  'checks/lib/channel/channel-cache.mjs', 'checks/lib/channel/profile-guard.mjs',
-  'checks/lib/channel/run-channel.mjs', 'checks/lib/channel/mirror-sync.mjs', 'checks/lib/shared/cli-entry.mjs',
-  'checks/lib/shared/sandbox-capability.mjs', 'checks/lib/shared/port.mjs',
-  'checks/lib/shared/web-harness.mjs', 'checks/lib/shared/web-banner.mjs', 'checks/lib/shared/startup-hint.mjs',
+  'tools/channel/llm-socket-isolation.cjs',
 ]
+// BUG-609：按种子脚本传递闭包动态收集需拷贝进隔离夹具的通道模块（避免静态列表漏掉新建/新增依赖如 rebuild-guard.mjs）。
+function collectChannelClosure(seeds) {
+  const seen = new Set()
+  const queue = [...seeds]
+  while (queue.length > 0) {
+    const rel = queue.shift()
+    if (seen.has(rel)) continue
+    seen.add(rel)
+    const abs = join(ROOT, rel)
+    if (!existsSync(abs)) continue
+    const source = readFileSync(abs, 'utf8')
+    for (const m of source.matchAll(/(?:from|import|require\()\s*['"](\.\.?\/[^'"]+)['"]/g)) {
+      const dep = relative(ROOT, resolve(dirname(abs), m[1])).replaceAll('\\', '/')
+      if (!dep.startsWith('vendor/') && !dep.startsWith('..') && !seen.has(dep) && existsSync(join(ROOT, dep))) {
+        queue.push(dep)
+      }
+    }
+  }
+  return [...seen].sort()
+}
+const required = collectChannelClosure(CHANNEL_SEEDS)
 let archive
 const children = new Set()
 const instances = []
@@ -364,26 +381,26 @@ async function scenarios() {
   if (earlyDashboardPid) assert(!live(earlyDashboardPid), 'body group cleanup also terminates dashboard')
   report('body exit / inherited pipe', 'real body exits before close; group TERM then KILL stops pipe holder before releasing both locks')
 
-  const relative = await instance('relative-caller-paths', { ready: false })
-  relative.cwd = relative.area
-  relative.env.DSH_DEV_HOME = './home'
-  relative.env.DSH_RUN_WORKSPACE = './workspace'
-  const relativeDriver = driver(relative)
-  const relativeVendorPid = await entered(relative)
-  const relativeOwnerPid = assertOwned(relative)
-  assert.equal(Number(text(join(relative.state, 'run-driver.pid'))), relativeOwnerPid, 'relative caller driver uses expected absolute home')
-  assert.equal(text(join(relative.fixture, 'vendor-cwd')), join(relative.area, 'workspace'), 'real body starts external vendor in caller-relative workspace')
-  const relativeContender = direct(relative)
+  const relInst = await instance('relative-caller-paths', { ready: false })
+  relInst.cwd = relInst.area
+  relInst.env.DSH_DEV_HOME = './home'
+  relInst.env.DSH_RUN_WORKSPACE = './workspace'
+  const relativeDriver = driver(relInst)
+  const relativeVendorPid = await entered(relInst)
+  const relativeOwnerPid = assertOwned(relInst)
+  assert.equal(Number(text(join(relInst.state, 'run-driver.pid'))), relativeOwnerPid, 'relative caller driver uses expected absolute home')
+  assert.equal(text(join(relInst.fixture, 'vendor-cwd')), join(relInst.area, 'workspace'), 'real body starts external vendor in caller-relative workspace')
+  const relativeContender = direct(relInst)
   assert.equal(await exited(relativeContender, 'relative direct contender'), 2, relativeContender.output)
   assert.match(relativeContender.output, /持锁|ownership|busy|残留/i)
-  assert.equal(assertOwned(relative), relativeOwnerPid, 'both public entries resolve relative home to the same resource')
+  assert.equal(assertOwned(relInst), relativeOwnerPid, 'both public entries resolve relative home to the same resource')
   relativeDriver.child.kill('SIGTERM')
-  await until('relative driver cancel reaches vendor', () => existsSync(join(relative.fixture, 'terminating')))
-  assert.equal(assertOwned(relative), relativeOwnerPid)
-  put(join(relative.fixture, 'allow-stop'), '')
+  await until('relative driver cancel reaches vendor', () => existsSync(join(relInst.fixture, 'terminating')))
+  assert.equal(assertOwned(relInst), relativeOwnerPid)
+  put(join(relInst.fixture, 'allow-stop'), '')
   assert.equal(await exited(relativeDriver, 'relative driver cleanup'), 143, relativeDriver.output)
   await until('relative supervisor gone', () => !live(relativeOwnerPid))
-  assert(owners(relative).every(value => value === null))
+  assert(owners(relInst).every(value => value === null))
   assert(!live(relativeVendorPid))
   report('caller-relative paths', 'driver and foreground entry use the same caller-relative home; real body uses caller-relative workspace')
 

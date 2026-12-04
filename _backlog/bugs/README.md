@@ -17,8 +17,13 @@
 ## 活跃列表
 
 | 卡 | 状态 | 严重级 | 一句话 |
-|---
+|---|---|---|---|
+|（当前无活跃缺陷卡）| — | — | 全部 45 张活跃缺陷卡（`BUG-595`–`BUG-639`）已修复归档至 [fixed 池](../_archived/fixed_bugs/README.md) |
+---
+
 ## 最近归档
+
+- 2026-12-05：[打包门禁、方法库并发、Host 生命周期、纯折算与驾驶舱全量批（BUG-595…639）](../_archived/settled_issues/2026-12-05-cockpit-host-gates-full-bug-batch.md)（批 Note = [2026-12-05-cockpit-host-gates-full-bug-batch](../../notes/implemented/bug-fix/2026-12-05-cockpit-host-gates-full-bug-batch.md)；全量 45 卡完成红→绿修复与归档至 [fixed 池](../_archived/fixed_bugs/README.md)）
 
 - 2026-12-04：[方法库、默认指令、终稿雷达、图谱配置、侧栏 Hub 与 Host 守卫全量批（BUG-557…594）](../_archived/settled_issues/2026-12-04-cockpit-host-guards-full-bug-batch.md)（批 Note = [2026-12-04-cockpit-host-guards-full-bug-batch](../../notes/implemented/bug-fix/2026-12-04-cockpit-host-guards-full-bug-batch.md)；全量 38 卡完成红→绿修复与归档至 [fixed 池](../_archived/fixed_bugs/README.md)）
 - 2026-12-04：[驾驶舱终稿、侧栏快捷键、状态轨道、方法库与冒烟缺陷批（BUG-532…556）](../_archived/settled_issues/2026-12-04-cockpit-final-sidebar-method-bug-batch.md)（批 Note = [2026-12-04-cockpit-final-sidebar-method-bug-batch](../../notes/implemented/bug-fix/2026-12-04-cockpit-final-sidebar-method-bug-batch.md)；全量完成红→绿修复与归档至 [fixed 池](../_archived/fixed_bugs/README.md)）

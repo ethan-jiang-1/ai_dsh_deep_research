@@ -522,3 +522,39 @@ test('BUG-482 ResearchFinalTab / ClaimsAuditView：长证据路径单行省略�
   assert.equal(evBtn.getAttribute('title'), longRef, '截断后的长路径胶囊须在 title 中保留完整路径')
   assert.match(evBtn.className, /\bclaimRefPill\b/, '长路径胶囊须挂载 claimRefPill 单行省略类')
 })
+
+// 负例留证 2026-12-05：BUG-606（client 侧）——大写/混合大小写扩展名 evidence/SEC-10K.MD 点击打开不得判 invalid，悬停浮卡同样生效。
+// 红配方：去掉 CitationHoverLayer.tsx EVIDENCE_REL_RE 或 artifactPolicyOf 的 /i 标志 → 本例红。
+test('BUG-606 ResearchEvidenceTab & CitationHoverLayer：大小写混合扩展名 evidence/SEC-10K.MD 正常打开与悬停预览', async () => {
+  const { isEvidenceAddress } = await import('../../../packages/deep-research-pack/src/lib/run/evidence-card.ts')
+  const { artifactPolicyOf } = await import('../../../packages/deep-research-pack/src/lib/run/artifact-read.ts')
+  const { readFileSync } = await import('node:fs')
+  const { fileURLToPath } = await import('node:url')
+
+  assert.equal(isEvidenceAddress('dsh-resource://file/session/s1/drt_demo/evidence/SEC-10K.MD'), true)
+  assert.ok(artifactPolicyOf('evidence/SEC-10K.MD') !== null)
+  const hoverSrc = readFileSync(
+    fileURLToPath(new URL('../../../packages/deep-research-pack/src/client/research-final/CitationHoverLayer.tsx', import.meta.url)),
+    'utf8',
+  )
+  assert.match(hoverSrc, /EVIDENCE_REL_RE\s*=.*\/i/, 'CitationHoverLayer.tsx 的 EVIDENCE_REL_RE 必须大小写不敏感')
+
+  const run = makeMaliciousRunSource({
+    tree: {
+      drt_demo: {
+        evidence: {
+          'SEC-10K.MD': '---\nsource_url: https://sec.gov/10k\nretrieved_at: 2026-12-01\nquality: A\nfound_by: scout\nsupports: T1\nlens: official\nsource_tier: primary\npublisher: sec.gov\n---\n# SEC 10-K\nValid body.\n',
+        },
+      },
+    },
+  })
+  const { container } = render(createElement(ResearchEvidenceTab, {
+    sessionId: 's1',
+    t: tZh,
+    useTabInfo: () => ({ tab: { navigation: { address: 'dsh-resource://file/session/s1/drt_demo/evidence/SEC-10K.MD' }, visible: true, actions: { openTab: () => {} } } }),
+    runSource: () => run.source,
+    visible: true,
+  }))
+  await flushUi(act)
+  assert.equal(container.querySelector('[data-evidence-state]')?.getAttribute('data-evidence-state'), 'ok', `大写 .MD 证据卡应正常打开: ${container.textContent}`)
+})

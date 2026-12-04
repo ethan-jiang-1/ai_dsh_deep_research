@@ -705,3 +705,106 @@ test('BUG-512 / BUG-513 ResearchStatusTab：交付后轨道 final 为 done；重
   assert.equal(view.container.querySelector('[data-step-key="final"]')?.getAttribute('data-step-state'), 'done')
   assert.match(view.container.textContent ?? '', /已重新扫描：已确认交付/)
 })
+
+// 负例留证 2026-12-05：BUG-601——useStatusFeed 对 latestFinalDelivery 不按当前 boundSlug 截断，
+// 且在 v2 rerun 进行中继续复用旧 delivered=true，导致切换新 run 或 v2 rerun 崩溃时仍亮假绿「delivered」并压制停摆横幅。
+// 红配方：去掉 boundSlug 隔离与 rerun-in-progress 对 delivery 的抑制 → 下面两场景均误判 focusPhase=delivered 且吞掉停摆横幅。
+test('BUG-601 ResearchStatusTab：跨 run 切换与 v2 rerun 进行中不得延续旧交付态压制停摆报错', async () => {
+  const oldTs = Date.now() - 40 * 60_000
+  const run = makeMaliciousRunSource({
+    tree: {
+      drt_run1: { 'question.md': '# R1\n\nOld\n', final: { 'v1.md': '# v1\n\nOld\n' } },
+      drt_run2: { 'question.md': '# R2\n\nNew\n' },
+      drt_v2_rerun: {
+        'question.md': '# Rerun\n> rerun: v2 · evidence-expansion · 2026-12-04 · 触发：补证据\n\nBody\n',
+        'leads.md': '# L\n\n- L1\n',
+        evidence: { 'e1.md': '# E\n\nBody\n' },
+        'findings.md': '# F\n\nBody\n',
+        'review.md': '# R\nreadiness: PASS\n',
+        'final.md': '# Draft\n\nDraft\n',
+        final: { 'v1.md': '# v1\n\nBody\n' },
+        'delivered.json': JSON.stringify({ version: 1, slug: 'drt_v2_rerun', acceptedAt: '2026-12-01T00:00:00Z', gate: { status: 'PASS', exit: 0 }, final: { version: 1 }, present: { path: 'drt_v2_rerun/final/v1.md', version: 1, callId: 'c1' } }),
+      },
+    },
+  })
+
+  // 场景A：从已交付 drt_run1 切换到 drt_run2 并停摆报错 provider 500
+  const openedA = []
+  const viewA = render(createElement(ResearchStatusTab, {
+    ...makeBaseProps({
+      sessionId: 's-601-a',
+      openFinal: (s, p) => { openedA.push([s, p]) },
+      follow: (_t, signal) => ({
+        async *[Symbol.asyncIterator]() {
+          yield {
+            kind: 'history',
+            events: [
+              { type: 'tool/call', seq: 1, time: oldTs - 5000, data: { name: 'write', callId: 'w1', arguments: { file_path: 'drt_run1/question.md' } } },
+              { type: 'deliverables/presented', seq: 2, time: oldTs - 4000, data: { turn: 1, callId: 'p1', files: [{ path: 'drt_run1/final/v1.md' }] } },
+              { type: 'turn/start', seq: 3, time: oldTs - 1000, data: { turn: 2 } },
+              { type: 'tool/call', seq: 4, time: oldTs - 500, data: { name: 'write', callId: 'w2', arguments: { file_path: 'drt_run2/question.md' } } },
+              { type: 'turn/end', seq: 5, time: oldTs, data: { turn: 2, reason: { kind: 'error', error: { message: 'provider 500', code: 'UPSTREAM' } } } },
+            ],
+          }
+          await new Promise((resolve) => signal.addEventListener('abort', resolve, { once: true }))
+        },
+      }),
+      runSource: () => run.source,
+    }),
+  }))
+  await flushUi(act)
+  assert.notEqual(viewA.container.querySelector('[data-testid="research-focus-hero"]')?.getAttribute('data-focus-phase'), 'delivered', '切换 drt_run2 后不得继承 drt_run1 delivered 态')
+  assert.match(viewA.container.textContent ?? '', /provider 500/, 'provider 500 停摆横幅必须显现')
+  viewA.unmount()
+
+  // 场景B：drt_v2_rerun 有 v1 回执但正在跑 v2 rerun 且崩溃 → 不能报 delivered/done，须显露 v2 crashed 横幅
+  const viewB = render(createElement(ResearchStatusTab, {
+    ...makeBaseProps({
+      sessionId: 's-601-b',
+      follow: (_t, signal) => ({
+        async *[Symbol.asyncIterator]() {
+          yield {
+            kind: 'history',
+            events: [
+              { type: 'tool/call', seq: 1, time: oldTs - 2000, data: { name: 'write', callId: 'w1', arguments: { file_path: 'drt_v2_rerun/question.md' } } },
+              { type: 'turn/start', seq: 2, time: oldTs - 1000, data: { turn: 2 } },
+              { type: 'turn/end', seq: 3, time: oldTs, data: { turn: 2, reason: { kind: 'error', error: { message: 'v2 crashed', code: 'UPSTREAM' } } } },
+            ],
+          }
+          await new Promise((resolve) => signal.addEventListener('abort', resolve, { once: true }))
+        },
+      }),
+      runSource: () => run.source,
+    }),
+  }))
+  await flushUi(act)
+  assert.notEqual(viewB.container.querySelector('[data-testid="research-focus-hero"]')?.getAttribute('data-focus-phase'), 'delivered')
+  assert.notEqual(viewB.container.querySelector('[data-step-key="final"]')?.getAttribute('data-step-state'), 'done')
+  assert.match(viewB.container.textContent ?? '', /v2 crashed/, 'v2 rerun 停摆错误横幅不得被旧 v1 回执压制')
+  viewB.unmount()
+})
+
+// 负例留证 2026-12-05：BUG-603——useStatusFeed 计算 stepInputs.final 只看 finalBody ? 'present' : 'absent'，
+// 当 drt_x/final.md 发生 unreadable 或 empty 读故障时误渲染 pending 而非 unknown。
+// 红配方：final 步骤忽略 finalBodyIssue → finalStep data-step-state='pending' 红。
+test('BUG-603 ResearchStatusTab：final.md unreadable 或空文件时步骤条 final 须呈 unknown（而非 pending）', async () => {
+  const run = makeMaliciousRunSource({
+    tree: { drt_x: { 'question.md': '# Q\n\nBody\n', 'leads.md': '# L\n\nBody\n', evidence: { 'e1.md': '# E\n\nBody\n' }, 'findings.md': '# F\n\nBody\n', 'review.md': '# R\nreadiness: PASS\n', 'final.md': '' } },
+    readFaults: { 'drt_x/final.md': 'unreadable' },
+  })
+  const view = render(createElement(ResearchStatusTab, {
+    ...makeBaseProps({
+      sessionId: 's-603',
+      follow: (_t, signal) => ({
+        async *[Symbol.asyncIterator]() {
+          yield { kind: 'history', events: [{ type: 'tool/call', seq: 1, time: 1, data: { name: 'write', callId: 'w1', arguments: { file_path: 'drt_x/question.md' } } }] }
+          await new Promise((resolve) => signal.addEventListener('abort', resolve, { once: true }))
+        },
+      }),
+      runSource: () => run.source,
+    }),
+  }))
+  await flushUi(act)
+  assert.equal(view.container.querySelector('[data-step-key="final"]')?.getAttribute('data-step-state'), 'unknown', 'final.md unreadable 时不得静默呈 pending')
+  view.unmount()
+})

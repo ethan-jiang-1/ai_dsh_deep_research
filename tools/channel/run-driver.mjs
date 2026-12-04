@@ -41,7 +41,7 @@ import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, statSync, wr
 import { dirname, join, resolve as resolvePath } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { hasCliFlag, isMain, readCliFlag } from '../../checks/lib/shared/cli-entry.mjs';
-import { guiUrlFromWebLog, probeFailureVerdict, runDriverVerdict, bootGraphFromHtml, expectedArtifactRev, artifactServedVerdict } from '../../checks/lib/channel/run-channel.mjs';
+import { artifactServedVerdict, bootGraphFromHtml, driverSubprocessEnv, expectedArtifactRev, guiUrlFromWebLog, probeFailureVerdict, runDriverVerdict } from '../../checks/lib/channel/run-channel.mjs';
 import { profileGuardDecision } from '../../checks/lib/channel/profile-guard.mjs';
 import { inFlightBlockersOf, rebuildDecision } from '../../checks/lib/channel/rebuild-guard.mjs';
 import { clientArtifactRel } from '../../checks/lib/channel/mirror-sync.mjs';
@@ -141,8 +141,7 @@ function channelState() {
 async function startOwnedChannel({ port, profile }) {
   const child = fork(join(ROOT, 'tools/channel/start-channel.mjs'), ['--background'], {
     cwd: ROOT, detached: true, stdio: ['ignore', 'ignore', 'ignore', 'ipc'],
-    env: { ...process.env, DSH_DEV_HOME: DEV_HOME, DSH_RUN_WORKSPACE: RUN_WORKSPACE,
-      DEEP_RESEARCH_WORKSPACE: RUN_WORKSPACE, DSH_RUN_PORT: port, DSH_RUN_PROFILE: profile, DSH_RUN_STATE_DIR: STATE_DIR },
+    env: driverSubprocessEnv({ devHome: DEV_HOME, stateDir: STATE_DIR, profile, allowStaleProfile, workspace: RUN_WORKSPACE, port }),
   });
   return new Promise((resolve) => {
     let generation;
@@ -290,8 +289,11 @@ function probeFace(url, expectFace, screenshotPath = undefined, htmlPath = undef
 
 /** 镜像一致性取证 = boot-run 的只读模式（不碰端口/不安装/不起 web）。红 = 当前通道加载的
  *  不是当前 pack 源；此时浏览器面再绿也只是旧页面的绿。 */
-function mirrorDrift() {
-  const r = spawnSync('bash', [join(ROOT, 'tools', 'channel', 'boot-run.sh'), '--drift-only'], { encoding: 'utf8', cwd: ROOT, timeout: 180_000 });
+function mirrorDrift(profile = requestedProfile) {
+  const r = spawnSync('bash', [join(ROOT, 'tools', 'channel', 'boot-run.sh'), '--drift-only'], {
+    encoding: 'utf8', cwd: ROOT, timeout: 180_000,
+    env: driverSubprocessEnv({ devHome: DEV_HOME, stateDir: STATE_DIR, profile, allowStaleProfile }),
+  });
   // env.sh 的启动提示与自检绿行不是判据；只留 boot-run 的漂移/修复行，避免把 600 字预算
   // 花在每次都会出现的前缀上（实测 detail 曾从半行 "ile 镜像不一致" 开始）。
   const lines = `${r.stderr ?? ''}\n${r.stdout ?? ''}`.split('\n')
@@ -314,10 +316,10 @@ function mirrorDrift() {
 /** BUG-435 恢复快路径：client/文档漂移 → boot-run --sync-mirror 原子同步（不重启、不换 token；
  *  vendor client-hmr stat-poll 热载）。host 漂移由 body 拒绝（exit 1）→ 调用方回退重建处方。
  *  不取启动锁，与活通道并发；显式传 home/state，多实例下同步正确的 profile。 */
-function syncMirror() {
+function syncMirror(profile = requestedProfile) {
   const r = spawnSync('bash', [join(ROOT, 'tools', 'channel', 'boot-run.sh'), '--sync-mirror'], {
     encoding: 'utf8', cwd: ROOT, timeout: 180_000,
-    env: { ...process.env, DSH_DEV_HOME: DEV_HOME, DSH_RUN_STATE_DIR: STATE_DIR },
+    env: driverSubprocessEnv({ devHome: DEV_HOME, stateDir: STATE_DIR, profile, allowStaleProfile }),
   });
   const output = `${r.stderr ?? ''}\n${r.stdout ?? ''}`.split('\n')
     .filter((line) => line.startsWith('boot-run:')).slice(-8).join('\n');

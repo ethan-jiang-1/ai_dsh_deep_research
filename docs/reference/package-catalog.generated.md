@@ -82,6 +82,7 @@
 
 - `@deepseek-ai/dsh-api-remotes`
 - `@deepseek-ai/dsh-client-ui-primitives`
+- `@deepseek-ai/dsh-client-ui-slots`
 - `@deepseek-ai/dsh-client-ui-layout`
 - `@deepseek-ai/dsh-client-ui-renderer`
 - `@deepseek-ai/dsh-client-ui-session`

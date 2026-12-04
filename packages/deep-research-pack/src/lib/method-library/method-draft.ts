@@ -63,6 +63,8 @@ export function coachPatchAppliesToDraft(input: {
 /** 合并前的页面态：当前草稿、手改集合、上一轮 coach 草稿。 */
 interface CoachDraftState {
   readonly name: string
+  /** edit 模式下名称只读锁定，coach 不得覆盖当前方法名（BUG-598）。 */
+  readonly lockName?: boolean
   readonly sections: import('./library-fold.ts').LibrarySections
   readonly manual: ReadonlySet<DraftField>
   readonly base: LibraryEntry | null
@@ -85,18 +87,20 @@ interface CoachDraftMerge {
  */
 export function mergeCoachDraft(state: CoachDraftState, entry: LibraryEntry): CoachDraftMerge {
   const coachFields = new Set<DraftField>()
-  if (entry.name.trim() !== '') coachFields.add('name')
+  if (state.lockName !== true && entry.name.trim() !== '') coachFields.add('name')
   for (const key of ['source', 'verify', 'report', 'limit'] as const) {
     if (entry.sections[key] !== null) coachFields.add(key)
   }
   const activeField = FIELD_ORDER.find((field) => {
-    if (field === 'name') return entry.name.trim() !== '' && entry.name !== (state.base?.name ?? '')
+    if (field === 'name') {
+      return state.lockName !== true && entry.name.trim() !== '' && entry.name !== (state.base?.name ?? '')
+    }
     return entry.sections[field] !== null && entry.sections[field] !== (state.base?.sections[field] ?? null)
   }) ?? null
   const pick = (key: 'source' | 'verify' | 'report' | 'limit'): string | null =>
     state.manual.has(key) ? state.sections[key] : entry.sections[key]
   return {
-    name: state.manual.has('name') ? state.name : entry.name,
+    name: state.lockName === true || state.manual.has('name') ? state.name : entry.name,
     sections: { source: pick('source'), verify: pick('verify'), report: pick('report'), limit: pick('limit') },
     coachFields,
     activeField,

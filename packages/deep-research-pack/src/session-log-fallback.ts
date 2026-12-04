@@ -248,7 +248,19 @@ export function buildProjectionSafeEvents(
 
     if (event.type === 'user/message' || event.type === 'agent/inbox/spliced' || event.type === 'assistant/message') {
       lastPromptTime = time
-      push(event.type, time, event.data)
+      if (event.type === 'user/message') {
+        const rawData = typeof event.data === 'object' && event.data !== null && !Array.isArray(event.data)
+          ? event.data as Record<string, unknown>
+          : {}
+        const rawSource = rawData.source as { readonly kind?: unknown } | undefined
+        const source = rawSource !== undefined && rawSource !== null && typeof rawSource === 'object' && typeof rawSource.kind === 'string'
+          ? rawData.source
+          : { kind: 'user' }
+        const content = Array.isArray(rawData.content) ? rawData.content : []
+        push(event.type, time, { ...rawData, source, content })
+      } else {
+        push(event.type, time, event.data)
+      }
     } else if (event.type === 'turn/start' || event.type === 'turn/end') {
       hasTurn = true
       lastPromptTime = time

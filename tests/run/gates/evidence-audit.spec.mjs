@@ -509,3 +509,15 @@ test('EXP-072/044 evidence-audit：支持 YAML 行内 # 注释、引号 URL #fra
     rmSync(base, { recursive: true, force: true });
   }
 }));
+
+// 负例留证 2026-12-05：BUG-611——evidence/_failed.md 失败登记哨兵被当成证据卡审计，触发虚假 MAJOR 与 CRITICAL 伪造链接。
+// 红配方：将 isEvidenceCardName 换回 x.endsWith('.md') → 本例红。
+test('BUG-611 evidence-audit：跳过 _failed.md 失败哨兵（不报 MAJOR/CRITICAL），并审计大写 .MD 证据卡', () => withTmpCleanup(() => {
+  const { bundle, sessions } = fixture();
+  writeFileSync(join(bundle, 'evidence', '_failed.md'), '# Failed\n- https://failed.example.invalid/404\n');
+  writeFileSync(join(bundle, 'evidence', 'EV-UPPER.MD'), '---\nsource_url: https://example.com/spec/xeon-4314\nretrieved_at: 2026-09-25\nquality: A\nfound_by: analyst\nsupports: T1\nlens: official\nsource_tier: primary\npublisher: example.com\n---\n\n# Upper\n\n## 原文摘录\n\n> SPECrate2017_int_base = 228 见 https://example.com/spec/xeon-4314\n');
+  const r = auditBundle(bundle, sessions);
+  assert.deepEqual(r.findings.filter((f) => f.file === '_failed.md'), [], `_failed.md 哨兵不得产生审计发现: ${JSON.stringify(r.findings)}`);
+  assert.equal(r.criticalCount, 0, `不应因 _failed.md 误报 CRITICAL: ${JSON.stringify(r.findings)}`);
+  assert.equal(r.stats.urlTotal, 3, `大写 .MD 证据卡应纳入审计统计: ${JSON.stringify(r.stats)}`);
+}));

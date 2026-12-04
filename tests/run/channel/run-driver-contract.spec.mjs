@@ -252,3 +252,39 @@ test('BUG-435 接线：up 复用遇漂移先 --sync-mirror；sync 模式不取�
   const guide = read('docs/guides/run-ops.md');
   assert.ok(guide.includes('--sync-mirror'), 'guides/run-ops.md 未登记 --sync-mirror');
 });
+
+// 负例留证 2026-12-05：BUG-637——run-driver.mjs 接收 --allow-stale-profile 却在 startOwnedChannel /
+// mirrorDrift / syncMirror 子进程 env 构造时丢掉 DSH_ALLOW_STALE_PROFILE=1（非默认 profile 启动 exit 2 拒停）。
+// 红配方：去掉 driverSubprocessEnv 或在 run-driver.mjs 子进程 env 构造处漏传 allowStaleProfile → 本例红。
+test('BUG-637 driverSubprocessEnv & run-driver 接线：透传 DSH_ALLOW_STALE_PROFILE / profile / home / state', async () => {
+  const mod = await import('../../../checks/lib/channel/run-channel.mjs');
+  assert.equal(typeof mod.driverSubprocessEnv, 'function', 'run-channel 须导出 driverSubprocessEnv');
+  const withStale = mod.driverSubprocessEnv({
+    baseEnv: { PATH: '/usr/bin' },
+    devHome: '/tmp/h',
+    stateDir: '/tmp/s',
+    profile: 'custom',
+    allowStaleProfile: true,
+    workspace: '/tmp/w',
+    port: '3198',
+  });
+  assert.equal(withStale.DSH_ALLOW_STALE_PROFILE, '1');
+  assert.equal(withStale.DSH_RUN_PROFILE, 'custom');
+  assert.equal(withStale.DSH_DEV_HOME, '/tmp/h');
+  assert.equal(withStale.DSH_RUN_STATE_DIR, '/tmp/s');
+  assert.equal(withStale.DSH_RUN_WORKSPACE, '/tmp/w');
+  assert.equal(withStale.DSH_RUN_PORT, '3198');
+  const withoutStale = mod.driverSubprocessEnv({
+    baseEnv: { PATH: '/usr/bin' },
+    devHome: '/tmp/h',
+    stateDir: '/tmp/s',
+    profile: 'deep-research',
+    allowStaleProfile: false,
+  });
+  assert.equal(withoutStale.DSH_ALLOW_STALE_PROFILE, undefined);
+
+  const src = read('tools/channel/run-driver.mjs');
+  assert.ok(src.includes('driverSubprocessEnv('), 'run-driver.mjs 必须通过 driverSubprocessEnv 统一构造子进程 env');
+  const calls = src.match(/driverSubprocessEnv\(/g) ?? [];
+  assert.ok(calls.length >= 3, `startOwnedChannel / mirrorDrift / syncMirror 三处均须调用 driverSubprocessEnv（实见 ${calls.length} 次）`);
+});

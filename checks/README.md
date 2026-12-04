@@ -233,7 +233,7 @@
 | lib/analyze/run-dashboard-core.mjs | evaluation-contract.test、run-dashboard、run-dashboard-html、run-dashboard.spec | M2 run 观察面解析/场景/模型纯管线（全 fail-soft；HTML 渲染 = run-dashboard-html，CLI/watch/写盘归壳） |
 | lib/analyze/run-dashboard-html.mjs | run-dashboard、run-dashboard.spec | M2 run 观察面 HTML 渲染薄壳（纯字符串拼接；矩阵/统计来自 core，不读盘） |
 | lib/gates/evidence-audit-core.mjs | evidence-audit、evidence-audit.spec、provenance.spec、skill-parser-contract.spec、template-contract.spec、text-encoding-equivalence.spec | 证据溯源审计判据核心（readLog 注入同上） |
-| lib/gates/verdict-audit-core.mjs | verdict-audit、verdict-audit.spec、verdict-audit-fixture.spec、skill-parser-contract.spec、text-encoding-equivalence.spec | claim 级裁决判据核心：claims/verdicts 形状与键集、覆盖（critical 全有结论性裁决）、raw 原文重解析（raw 带 ```json 围栏时只剥一层解析，原文比对不放宽）、逐字一致（跨轮单调）、child preset/depth/只读；`parseSessionFacts` = 真实 v4 日志线形 → 会话事实（CLI 只做定位/解压），readiness 读法复用 node-gate 同源 |
+| lib/gates/verdict-audit-core.mjs | verdict-audit、run-accept、verdict-audit.spec、verdict-audit-fixture.spec、skill-parser-contract.spec、text-encoding-equivalence.spec | claim 级裁决判据核心：claims/verdicts 形状与键集、覆盖（critical 全有结论性裁决）、raw 原文重解析（raw 带 ```json 围栏时只剥一层解析，原文比对不放宽）、逐字一致（跨轮单调）、child preset/depth/只读；`parseSessionFacts` = 真实 v4 日志线形 → 会话事实（CLI 只做定位/解压），readiness 读法复用 node-gate 同源 |
 | lib/gates/provenance.mjs | evidence-audit-core、provenance.spec | 离线来源证明：kind/URL/路径 + sha256 + 时间 + 通道 + 切片；local-file 哈希核对 |
 | lib/analyze/run-inventory-core.mjs | run-inventory、run-inventory.spec | 只读保留期折算（逐场文件数/字节/最老；合计；1024 进制格式化） |
 | lib/channel/runtime-clean-core.mjs | runtime-clean、runtime-clean.spec、runtime-layout.test | 运行区布局闭集与清理/审计纯判据：四桶契约 + 白名单容器/缓存/滚动/实验根 + 子树最新 mtime 保留期；在飞锁/symlink/未知名/穿越 fail-closed |

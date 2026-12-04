@@ -640,3 +640,63 @@ test('EXP-018/019/020/021 guards：symlink / 大小写变体 / 加粗研究类�
     '工作区在 content/templates/ 下时 drt_demo/final.md 仍受 critic-readonly 守卫',
   )
 })
+
+// 负例留证 2026-12-05：BUG-632——guards makeRemediationContext 构造 source: { kind: 'user' } 伪装真人消息，
+// 污染 DSH 会话标题与 sessionListMetadata.lastPromptAt。
+// 红配方：把 makeRemediationContext 的 source 改回 { kind: 'user' } → 本例红。
+test('BUG-632 guards：post-execute 纠偏注入不得伪装 source.kind="user" 污染会话标题与 lastPromptAt', async () => {
+  const { default: SessionStore } = await import('../../../vendor/dsh/packages/core/session/src/index.ts')
+  const { default: SessionProjectionRegistry } = await import('../../../vendor/dsh/packages/session/session-projection/src/index.ts')
+  const { default: SessionTitleService } = await import('../../../vendor/dsh/packages/session/session-title/lib/index.js')
+  const { applySessionListMetadata } = await import('../../../vendor/dsh/packages/api/session-controller/src/list.ts')
+
+  const cwd = makeWorkspace()
+  const ctx = new Context()
+  const rawCtx = /** @type {any} */ (ctx)
+  try {
+    await rawCtx.plugin(SessionStore).await()
+    await rawCtx.plugin(SystemPrompt, {}).await()
+    await rawCtx.plugin(ToolRuntime).await()
+    await rawCtx.plugin(SessionProjectionRegistry).await()
+    await rawCtx.plugin(SessionTitleService, { fallbackMaxWords: 5, fallbackMaxBytes: 40, maxTitleBytes: 80 }).await()
+    rawCtx.sessionProjections.register({
+      key: 'sessionListMetadata',
+      stateSchema: { parse: (v) => v },
+      init: () => ({ blank: true, lastPromptAt: null }),
+      apply: applySessionListMetadata,
+      wire: { viewSchema: { parse: (v) => v }, view: (s) => s },
+      stateVersion: 1,
+    })
+    rawCtx.tools.register(defineTool({
+      name: 'write',
+      description: 'write',
+      parameters: { file_path: { type: 'string', required: true }, content: { type: 'string', required: true } },
+      output: {
+        schema: { type: 'object', additionalProperties: false, properties: { path: { type: 'string', required: true }, after: { type: 'string', required: true } } },
+        render: (_a, v) => [{ type: 'text', text: v.path }],
+      },
+      async execute(args) { return { path: args.file_path, after: args.content } },
+    }))
+    apply(rawCtx)
+
+    const session = rawCtx.sessions.create(SessionId('s-bug632'), { meta: { cwd, agentPreset: 'lead' } })
+    session.append('turn/start', { turn: 1 })
+    const res = await rawCtx.tools.execute({
+      callId: ToolCallId('c-632'),
+      name: 'write',
+      arguments: { file_path: 'drt_demo/leads.md', content: 'bad leads format' },
+      agent: { id: session.id, session, ctx },
+      signal: new AbortController().signal,
+    })
+    assert.ok((res.additionalContexts?.length ?? 0) > 0, 'leads.md 结构错误应产出纠偏 context')
+    for (const msg of res.additionalContexts ?? []) {
+      assert.notEqual(msg.source.kind, 'user', 'guards 纠偏消息不得冒充 source.kind="user"')
+      session.append('user/message', msg, { surfaceOp: 'append' })
+    }
+    await new Promise((r) => setTimeout(r, 25))
+    assert.equal(rawCtx.sessionTitle.get(session)?.title, undefined, '纠偏消息不得触发 fallback 标题生成')
+    assert.equal(rawCtx.sessionProjections.stateOf(session, 'sessionListMetadata')?.lastPromptAt, null, '纠偏消息不得污染 lastPromptAt')
+  } finally {
+    await ctx.fiber.dispose()
+  }
+})

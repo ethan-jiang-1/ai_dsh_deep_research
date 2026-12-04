@@ -383,3 +383,216 @@ test('EXP-074 useOperationQueue：readLibrary 预检在途期间双击保存不�
     rtl.cleanup()
   }
 })
+
+// 负例留证 2026-12-05：BUG-595——tool-result 后紧随 turn-end 二次调 settleOperation，
+// nextQueueSignal() 中止第一次 readLibrary 并落进 operationUnknown 锁死 UI。
+// 红配方：去掉 settleOperation 对同操作 tool-result 的在途去重/合并或中止时不忽略 abort → 本例红。
+test('BUG-595 MethodLibraryView：tool-result 回读在途期间到达 turn-end 不得中止回读或锁死 UI', async () => {
+  const rtl = await loadRtl()
+  const t = makeTranslator(zh)
+  let onEventRef = null
+  let resolveSettleRead = null
+  let readCount = 0
+  const UPDATED = '## Alpha（2026-11-23，用户）〔默认偏好〕\n- 找来源: a\n- 怎么核实: b\n- 报告怎么写: c\n- 不承诺: d\n'
+  const utils = rtl.render(createElement(MethodLibraryView, {
+    sessionId: 's-595',
+    t,
+    readLibrary: async (_sid, _path, signal) => {
+      readCount += 1
+      if (readCount <= 2) return { kind: 'ok', text: LIBRARY, path: 'method-library.md' }
+      return await new Promise((resolve, reject) => {
+        signal.addEventListener('abort', () => reject(new Error('read cancelled')), { once: true })
+        resolveSettleRead = () => resolve({ kind: 'ok', text: UPDATED, path: 'method-library.md' })
+      })
+    },
+    readPreview: async () => ({ kind: 'absent' }),
+    listDir: async () => [],
+    ensureCoach: async () => ({ id: 'coach-595', reference: { ready: Promise.resolve(), release: () => {} } }),
+    watchCoach: async (_id, signal, onEvent, onReady) => {
+      onEventRef = onEvent
+      onReady()
+      await new Promise((resolve) => signal.addEventListener('abort', resolve, { once: true }))
+    },
+    sendCoach: async (_cid, envelope, requestId) => {
+      const opId = /"operationId":"([^"]+)"/.exec(envelope)?.[1]
+      queueMicrotask(() => {
+        onEventRef({ kind: 'turn-start', turn: 1 })
+        onEventRef({ kind: 'user-rpc', requestId })
+        onEventRef({ kind: 'tool-call', turn: 1, name: 'method_library_set_default', callId: 'c1', args: { operationId: opId } })
+        onEventRef({ kind: 'tool-result', turn: 1, callId: 'c1', failed: false, result: { operationId: opId, action: 'set', name: 'Alpha', changed: true, defaults: ['Alpha'] } })
+        onEventRef({ kind: 'turn-end', turn: 1 })
+      })
+      return { ok: true }
+    },
+  }))
+  try {
+    await rtl.waitFor(() => { if (!utils.container.textContent?.includes('Alpha')) throw new Error('wait') })
+    rtl.fireEvent.click([...utils.container.querySelectorAll('button')].find((b) => b.textContent?.includes('Alpha')))
+    await rtl.waitFor(() => { if (buttonWithText(utils.container, t('setDefault')) === undefined) throw new Error('wait btn') })
+    rtl.fireEvent.click(buttonWithText(utils.container, t('setDefault')))
+    await rtl.waitFor(() => { if (resolveSettleRead === null) throw new Error('wait settle readLibrary') })
+    // 即使在 readLibrary 完成后，也必须以 verified 正常解锁，不能被 turn-end 抢占成 operationUnknown
+    resolveSettleRead()
+    await flushUi(rtl.act)
+    const statusText = utils.container.querySelector('[role="status"]')?.textContent ?? ''
+    assert.ok(statusText.includes('Alpha'), `应成功回执已设默认: ${statusText}`)
+    assert.equal(statusText.includes(t('operationUnknown')), false, `不得落入 operationUnknown: ${statusText}`)
+    assert.equal(buttonWithText(utils.container, t('clearDefault'))?.disabled, false, '操作完成后写按钮必须解锁')
+  } finally {
+    rtl.cleanup()
+  }
+})
+
+// 负例留证 2026-12-05：BUG-596——edit 模式保存失败后 releaseCoachIfIdle() 清空 coachId/coachReady，
+// 但 MethodCoachPanel 未卸载重挂载，重试永久卡死 30s 超时。
+// 红配方：在 edit/form-check 态失败时清空 coachId/coachReady 且不重挂载 MethodCoachPanel → 本例红。
+test('BUG-596 MethodLibraryView：edit 态保存失败后立即重试 Save 不得卡死在 Waiting for Method Editor', async () => {
+  const rtl = await loadRtl()
+  const t = makeTranslator(zh)
+  let sendCalls = 0
+  let onEventRef = null
+  const utils = rtl.render(createElement(MethodLibraryView, {
+    sessionId: 's-596',
+    t,
+    readLibrary: async () => ({ kind: 'ok', text: LIBRARY, path: 'method-library.md' }),
+    readPreview: async () => ({ kind: 'absent' }),
+    listDir: async () => [],
+    ensureCoach: async (_sid, dk) => ({ id: `coach-${dk}`, reference: { ready: Promise.resolve(), release: () => {} } }),
+    watchCoach: async (_id, signal, onEvent, onReady) => {
+      onEventRef = onEvent
+      onReady()
+      await new Promise((resolve) => signal.addEventListener('abort', resolve, { once: true }))
+    },
+    sendCoach: async (_cid, envelope, requestId) => {
+      sendCalls += 1
+      if (sendCalls === 1) return { ok: false, detail: 'transient' }
+      const opId = /"operationId":"([^"]+)"/.exec(envelope)?.[1]
+      queueMicrotask(() => {
+        onEventRef({ kind: 'turn-start', turn: 2 })
+        onEventRef({ kind: 'user-rpc', requestId })
+        onEventRef({ kind: 'tool-call', turn: 2, name: 'method_library_upsert', callId: 'c2', args: { operationId: opId } })
+        onEventRef({ kind: 'tool-result', turn: 2, callId: 'c2', failed: false, result: { operationId: opId, name: 'Alpha', action: 'updated', isDefault: false, defaults: [] } })
+      })
+      return { ok: true }
+    },
+  }))
+  try {
+    await rtl.waitFor(() => { if (!utils.container.textContent?.includes('Alpha')) throw new Error('wait') })
+    rtl.fireEvent.click([...utils.container.querySelectorAll('button')].find((b) => b.textContent?.includes('Alpha')))
+    await rtl.waitFor(() => { if (buttonWithText(utils.container, t('continueInterview')) === undefined) throw new Error('wait edit') })
+    rtl.fireEvent.click(buttonWithText(utils.container, t('continueInterview')))
+    await rtl.waitFor(() => { if (buttonWithText(utils.container, t('save')) === undefined) throw new Error('wait save') })
+    rtl.fireEvent.click(buttonWithText(utils.container, t('save')))
+    await rtl.waitFor(() => { if (sendCalls < 1) throw new Error('wait send 1') })
+    await flushUi(rtl.act)
+    const saveBtn = buttonWithText(utils.container, t('save'))
+    assert.ok(saveBtn !== undefined && saveBtn.disabled === false, '首次失败后 Save 按钮立即可点')
+    rtl.fireEvent.click(saveBtn)
+    await rtl.waitFor(() => { if (sendCalls < 2) throw new Error('wait send 2') })
+    assert.equal(sendCalls, 2, '重试 Save 必须立即直发第二次 sendCoach，不能重新排队等 30s 超时')
+  } finally {
+    rtl.cleanup()
+  }
+})
+
+// 负例留证 2026-12-05：BUG-618——sendCoach 成功进入 pendingOperation 后若 watchCoach 断流 reject，
+// .catch 只在 hadQueued 时 setSending(false)，写按钮卡死 120s 且 coachReady 不复位。
+// 红配方：watchCoach .catch 保持 if (hadQueued) setSending(false) 且不清理在途 pending/coachReady → 本例红。
+test('BUG-618 MethodLibraryView：在途 pending 期间 watchCoach 断流报错必须立即解锁按钮并允许重连重试', async () => {
+  const rtl = await loadRtl()
+  const t = makeTranslator(zh)
+  let rejectWatch = null
+  let watchCount = 0
+  let sendCalls = 0
+  const utils = rtl.render(createElement(MethodLibraryView, {
+    sessionId: 's-618',
+    t,
+    readLibrary: async () => ({ kind: 'ok', text: LIBRARY, path: 'method-library.md' }),
+    readPreview: async () => ({ kind: 'absent' }),
+    listDir: async () => [],
+    ensureCoach: async (_sid, dk) => ({ id: `coach-${dk}-${watchCount}`, reference: { ready: Promise.resolve(), release: () => {} } }),
+    watchCoach: async (_id, signal, _onEvent, onReady) => {
+      watchCount += 1
+      onReady()
+      if (watchCount === 1) {
+        await new Promise((_resolve, reject) => { rejectWatch = reject })
+      } else {
+        await new Promise((resolve) => signal.addEventListener('abort', resolve, { once: true }))
+      }
+    },
+    sendCoach: async () => {
+      sendCalls += 1
+      return { ok: true }
+    },
+  }))
+  try {
+    await rtl.waitFor(() => { if (!utils.container.textContent?.includes('Alpha')) throw new Error('wait') })
+    rtl.fireEvent.click([...utils.container.querySelectorAll('button')].find((b) => b.textContent?.includes('Alpha')))
+    await rtl.waitFor(() => { if (buttonWithText(utils.container, t('continueInterview')) === undefined) throw new Error('wait edit') })
+    rtl.fireEvent.click(buttonWithText(utils.container, t('continueInterview')))
+    await rtl.waitFor(() => { if (buttonWithText(utils.container, t('save')) === undefined) throw new Error('wait save') })
+    rtl.fireEvent.click(buttonWithText(utils.container, t('save')))
+    await rtl.waitFor(() => { if (sendCalls < 1 || rejectWatch === null) throw new Error('wait pending') })
+    await rtl.act(async () => { rejectWatch(new Error('SSE stream disconnected')) })
+    await flushUi(rtl.act)
+    const saveBtn = buttonWithText(utils.container, t('save'))
+    assert.ok(saveBtn !== undefined, '断流报错后 Save 按钮应退出 saving 文案')
+    assert.equal(saveBtn.disabled, false, '断流报错后 Save 按钮必须立即可用')
+    assert.equal(utils.container.querySelector('[data-method-new]')?.disabled, false, '断流报错后 New 按钮必须解锁')
+    rtl.fireEvent.click(saveBtn)
+    await rtl.waitFor(() => { if (sendCalls < 2) throw new Error('wait reconnect send') })
+    assert.equal(sendCalls, 2, '断流解锁后重试 Save 应能触发重连并完成发送')
+  } finally {
+    rtl.cleanup()
+  }
+})
+
+// 负例留证 2026-12-05：BUG-598——edit 模式下 coach 输出含改名 method-draft，mergeCoachDraft 覆写 readOnly 的 draft.name。
+// 红配方：去掉 mergeCoachDraft 的 lockName 保护 → 本例红。
+test('BUG-598 MethodLibraryView：edit 模式下 coach 输出改名 method-draft 不得覆盖只读方法名并阻断保存', async () => {
+  const rtl = await loadRtl()
+  const t = makeTranslator(zh)
+  let onEventRef = null
+  let sentEnvelope = null
+  const utils = rtl.render(createElement(MethodLibraryView, {
+    sessionId: 's-598',
+    t,
+    readLibrary: async () => ({ kind: 'ok', text: LIBRARY, path: 'method-library.md' }),
+    readPreview: async () => ({ kind: 'absent' }),
+    listDir: async () => [],
+    ensureCoach: async () => ({ id: 'coach-598', reference: { ready: Promise.resolve(), release: () => {} } }),
+    watchCoach: async (_id, signal, onEvent, onReady) => {
+      onEventRef = onEvent
+      onReady()
+      await new Promise((resolve) => signal.addEventListener('abort', resolve, { once: true }))
+    },
+    sendCoach: async (_cid, envelope) => {
+      sentEnvelope = envelope
+      return { ok: true }
+    },
+  }))
+  try {
+    await rtl.waitFor(() => { if (!utils.container.textContent?.includes('Alpha')) throw new Error('wait') })
+    rtl.fireEvent.click([...utils.container.querySelectorAll('button')].find((b) => b.textContent?.includes('Alpha')))
+    await rtl.waitFor(() => { if (buttonWithText(utils.container, t('continueInterview')) === undefined) throw new Error('wait edit') })
+    rtl.fireEvent.click(buttonWithText(utils.container, t('continueInterview')))
+    await rtl.waitFor(() => { if (onEventRef === null) throw new Error('wait coach') })
+    await rtl.act(async () => {
+      onEventRef({ kind: 'turn-start', turn: 1 })
+      onEventRef({
+        kind: 'assistant-text',
+        turn: 1,
+        seq: 1,
+        text: '```method-draft\n## Alpha v2\n- 找来源: a-updated\n- 怎么核实: b\n- 报告怎么写: c\n- 不承诺: d\n```',
+      })
+    })
+    const saveBtn = buttonWithText(utils.container, t('save'))
+    assert.ok(saveBtn !== undefined)
+    rtl.fireEvent.click(saveBtn)
+    await flushUi(rtl.act)
+    assert.ok(sentEnvelope !== null, 'edit 模式下方法名保持 Alpha 不变，Save 不得被 renameInEdit 拦截')
+    assert.ok(sentEnvelope.includes('"name":"Alpha"'), `保存载荷名必须仍是 Alpha: ${sentEnvelope}`)
+  } finally {
+    rtl.cleanup()
+  }
+})

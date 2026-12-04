@@ -97,3 +97,23 @@ test('真实 manifest：React peer 在场、DSH-tag 范围 = engines.dsh（BUG-2
   assert.deepEqual(peerRangeIssues(PKG), [], 'DSH-tag peer 范围必须等于 engines.dsh')
   assert.equal(PKG.engines.dsh, '>=0.2.1-rc.2 <=0.2.1-rc.5')
 })
+
+// 负例留证 2026-12-05：BUG-610——`packDepsIssues` 仅对 `dtsTexts` 调 `externalImportsOf`，
+// 对 `"type": "module"` 的 `jsTexts` 只扫 `require` 与动态 `import()`；未声明静态 ESM import 逃逸且合法 ESM 依赖被误判死 peer。
+// 红配方：把 `jsTexts` 从 `externalImportsOf` 移回仅 `dtsTexts` → 本例红。
+test('静态 ESM import 进入 packDepsIssues：未声明依赖判红、合法 ESM peer 不误报死 peer（BUG-610）', () => {
+  const issues = packDepsIssues({
+    pkg: {
+      engines: { dsh: '>=0.2.1-rc.2 <=0.2.1-rc.5' },
+      peerDependencies: { '@deepseek-ai/schemastery': '^3.18.5' },
+    },
+    jsTexts: [
+      "import z from '@deepseek-ai/schemastery';\nimport { secret } from 'unlisted-esm-runtime-dep';\nexport { x } from 'unlisted-reexport-dep';\nconst prose = \"do not import from 'fake-prose-pkg'\";\n",
+    ],
+    dtsTexts: [],
+  })
+  assert.ok(issues.some((issue) => issue.includes('unlisted-esm-runtime-dep')), `静态 ESM import 未声明 peer 必须判出: ${JSON.stringify(issues)}`)
+  assert.ok(issues.some((issue) => issue.includes('unlisted-reexport-dep')), `静态 ESM re-export 未声明 peer 必须判出: ${JSON.stringify(issues)}`)
+  assert.equal(issues.some((issue) => issue.includes('@deepseek-ai/schemastery')), false, `被 jsTexts 静态 import 的 peer 不得误报死 peer: ${JSON.stringify(issues)}`)
+  assert.equal(issues.some((issue) => issue.includes('fake-prose-pkg')), false, `字符串字面量内的 from '…' 不得误判依赖: ${JSON.stringify(issues)}`)
+})

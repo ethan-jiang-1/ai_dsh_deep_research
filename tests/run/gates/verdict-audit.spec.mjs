@@ -15,6 +15,7 @@ import { fileURLToPath } from 'node:url'
 import {
   auditClaimVerdicts,
   CLAIMS_CONTRACT_DATE,
+  lightClaimsProblems,
   MAX_ROUNDS,
   normalizeVerbatim,
   parseClaims,
@@ -456,4 +457,16 @@ test('EXP-043/047 verdict-audit：U+2060 WORD JOINER 不误报 not-verbatim，�
 
   const resEmptyFinal = auditClaimVerdicts(fixture({ finalText: '' }))
   assert.ok(codes(resEmptyFinal).includes('claim-not-in-final'), 'final/v1.md 为空串时必须报 claim-not-in-final 红，不得只给 final-missing 警告')
+})
+
+// 负例留证 2026-12-05：BUG-612——protocol.gates.critic='light' 且 claim_verification='on' 时，
+// run-accept 只用 existsSync 检查 review/claims.json，对损坏 JSON 仍 exit 0。
+// 红配方：删除 lightClaimsProblems 对 parseClaims/parseVerdicts 的结构校验 → 本例与 run-accept.e2e 红。
+test('BUG-612 lightClaimsProblems：critic=light 下缺失、损坏 claims.json 或损坏 verdicts-r1.json 必须判红', () => {
+  assert.ok(lightClaimsProblems({ claimsText: null }).length > 0, '缺失 claims.json 必须判红')
+  assert.ok(lightClaimsProblems({ claimsText: '{NOT VALID JSON!!!' }).length > 0, '损坏 claims.json 必须判红')
+  assert.ok(lightClaimsProblems({ claimsText: JSON.stringify({ version: 2, finalRef: 1, claims: [] }) }).length > 0, '空 claims[] 必须判红')
+  const validClaims = JSON.stringify({ version: 2, finalRef: 1, claims: [{ id: 'C1', text: 'x', critical: true }] })
+  assert.deepEqual(lightClaimsProblems({ claimsText: validClaims, roundTexts: [] }), [], '合法 claims.json 无 verdicts 时必须绿')
+  assert.ok(lightClaimsProblems({ claimsText: validClaims, roundTexts: [{ round: 1, text: '{bad json' }] }).length > 0, '若存在损坏 verdicts-r1.json 必须判红')
 })

@@ -83,8 +83,8 @@ try {
   console.error(`cold-start.entry: 红 — ${String(error?.message ?? error).split('\n').slice(0, 12).join('\n')}`)
   exitCode = 1
 } finally {
-  await stopWeb(web?.child)
-  await reclaimPort(PORT)
-  rmSync(home, { recursive: true, force: true })
+  try { await stopWeb(web?.child) } catch (cleanupErr) { console.error(`cold-start.entry: 停 web 失败 — ${String(cleanupErr)}`) }
+  try { await reclaimPort(PORT) } catch (cleanupErr) { console.error(`cold-start.entry: 收割端口失败 — ${String(cleanupErr)}`) }
+  try { rmSync(home, { recursive: true, force: true }) } catch (cleanupErr) { console.error(`cold-start.entry: 清理 home 失败 — ${String(cleanupErr)}`) }
 }
 process.exit(exitCode)

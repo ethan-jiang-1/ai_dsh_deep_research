@@ -80,8 +80,9 @@ export function writeLibraryFileAtomic(cwd: string, text: string): void {
   writeWorkspaceFileAtomic(cwd, LIBRARY_FILE, text, { createDir: true })
 }
 
-/** 锁属主存活：ESRCH = 死；EPERM = 活（无权限也视为活，不接管）。 */
+/** 锁属主存活：pid <= 0 非合法进程号直接判死（避开 kill(0,0) 同组假活）；ESRCH = 死；EPERM = 活。 */
 function pidAlive(pid: number): boolean {
+  if (!Number.isInteger(pid) || pid <= 0) return false
   try { process.kill(pid, 0); return true } catch (error) { return (error as NodeJS.ErrnoException).code === 'EPERM' }
 }
 
@@ -91,8 +92,67 @@ function lockOwnerOf(lock: string): LockOwner | null {
   try { return JSON.parse(readFileSync(lock, 'utf8')) as LockOwner } catch { return null }
 }
 
+function lockAgeMs(path: string): number {
+  try { return Date.now() - statSync(path).mtimeMs } catch { return Infinity }
+}
+
+function isStaleLockState(owner: LockOwner | null, age: number): boolean {
+  const pid = typeof owner?.pid === 'number' ? owner.pid : null
+  if (pid !== null && pidAlive(pid)) return false
+  return pid === null ? age > LOCK_STALE_MS : true
+}
+
+/**
+ * 原子抢占陈旧锁（BUG-617）：用排他 `.reclaim` 门闩串行化抢占窗口，重读确认仍是同一具死锁后再删，
+ * 防止两个并发进程交替删除彼此刚创建的新活锁。
+ */
+function tryReclaimStaleLock(
+  lock: string,
+  expectedOwner: LockOwner | null,
+  beforeStaleReclaim?: () => void,
+): void {
+  const reclaimPath = `${lock}.reclaim`
+  const reclaimToken = randomUUID()
+  const acquireReclaim = (allowSteal: boolean): boolean => {
+    try {
+      const fd = openSync(reclaimPath, 'wx', 0o600)
+      writeFileSync(fd, JSON.stringify({ pid: process.pid, token: reclaimToken }), 'utf8')
+      closeSync(fd)
+      return true
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== 'EEXIST') return false
+      if (!allowSteal) return false
+      const owner = lockOwnerOf(reclaimPath)
+      if (!isStaleLockState(owner, lockAgeMs(reclaimPath))) return false
+      rmSync(reclaimPath, { force: true })
+      return acquireReclaim(false)
+    }
+  }
+  if (!acquireReclaim(true)) return
+  try {
+    beforeStaleReclaim?.()
+    const currentOwner = lockOwnerOf(lock)
+    const currentAge = lockAgeMs(lock)
+    if (!isStaleLockState(currentOwner, currentAge)) return
+    const expectedPid = typeof expectedOwner?.pid === 'number' ? expectedOwner.pid : null
+    const currentPid = typeof currentOwner?.pid === 'number' ? currentOwner.pid : null
+    const expectedToken = typeof expectedOwner?.token === 'string' ? expectedOwner.token : null
+    const currentToken = typeof currentOwner?.token === 'string' ? currentOwner.token : null
+    if (currentPid !== expectedPid || currentToken !== expectedToken) return
+    rmSync(lock, { force: true })
+  } finally {
+    if (lockOwnerOf(reclaimPath)?.token === reclaimToken) rmSync(reclaimPath, { force: true })
+  }
+}
+
 /** 跨进程写锁（通用工作区锁）：token 属主 + pid 存活；只有「死 pid 且超龄」或坏锁超龄才接管。 */
-export function withWorkspaceFileLock<T>(cwd: string, lockFile: string, label: string, fn: () => T): T {
+export function withWorkspaceFileLock<T>(
+  cwd: string,
+  lockFile: string,
+  label: string,
+  fn: () => T,
+  options?: { readonly beforeStaleReclaim?: () => void },
+): T {
   mkdirSync(cwd, { recursive: true })
   const lock = join(cwd, lockFile)
   const token = randomUUID()
@@ -106,7 +166,7 @@ export function withWorkspaceFileLock<T>(cwd: string, lockFile: string, label: s
       if ((error as NodeJS.ErrnoException).code !== 'EEXIST') throw error
       const owner = lockOwnerOf(lock)
       const pid = typeof owner?.pid === 'number' ? owner.pid : null
-      const age = (() => { try { return Date.now() - statSync(lock).mtimeMs } catch { return Infinity } })()
+      const age = lockAgeMs(lock)
       // 活 pid：不自动接管（长写/暂停不是死亡），但给出可恢复的明确错误（BUG-130）。
       if (pid !== null && pidAlive(pid)) {
         if (age > LOCK_LIVE_SUSPECT_MS) {
@@ -114,9 +174,14 @@ export function withWorkspaceFileLock<T>(cwd: string, lockFile: string, label: s
         }
         throw new Error(`另一个${label}写入正在进行（pid ${pid}；锁文件 ${lock}）——请稍后重试；确认没有其它写入后可删除该锁文件`)
       }
-      if (retry && (pid === null ? age > LOCK_STALE_MS : true)) {
-        rmSync(lock, { force: true })
+      if (retry && isStaleLockState(owner, age)) {
+        tryReclaimStaleLock(lock, owner, options?.beforeStaleReclaim)
         return acquire(false)
+      }
+      const latestOwner = lockOwnerOf(lock)
+      const latestPid = typeof latestOwner?.pid === 'number' ? latestOwner.pid : null
+      if (latestPid !== null && pidAlive(latestPid)) {
+        throw new Error(`另一个${label}写入正在进行（pid ${latestPid}；锁文件 ${lock}）——请稍后重试；确认没有其它写入后可删除该锁文件`)
       }
       throw new Error(`另一个${label}写入正在进行，请稍后重试（未写入）`)
     }

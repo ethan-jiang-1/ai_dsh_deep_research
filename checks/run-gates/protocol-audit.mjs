@@ -21,6 +21,7 @@ import { evaluateBundle, methodLibraryEntryOf, requiredByProtocolContract } from
 import { parseJsonNoBom, splitFrontmatter } from '../lib/shared/frontmatter.mjs'
 import { finalTextFromBundle } from '../lib/shared/final-version.mjs'
 import { isMain } from '../lib/shared/cli-entry.mjs'
+import { isEvidenceCardName } from '../../packages/deep-research-pack/src/lib/run/artifact-content.ts'
 import { stripBom } from '../../packages/deep-research-pack/src/lib/shared/text-fold.ts'
 
 const readIf = (path) => (existsSync(path) ? stripBom(readFileSync(path, 'utf8')) : '')
@@ -159,7 +160,7 @@ if (isMain(import.meta.url)) {
   const snapshot = snapshots.length > 0 ? snapshots[snapshots.length - 1].value : null
   const evidenceDir = join(bundle, 'evidence')
   const evidences = existsSync(evidenceDir)
-    ? readdirSync(evidenceDir).filter((f) => f.endsWith('.md')).map((file) => {
+    ? readdirSync(evidenceDir).filter((f) => isEvidenceCardName(f)).map((file) => {
       const { fm } = splitFrontmatter(readIf(join(evidenceDir, file)))
       return { file: 'evidence/' + file, quality: fm?.quality ?? '' }
     })

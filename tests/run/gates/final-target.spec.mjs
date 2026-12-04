@@ -336,3 +336,16 @@ test('BUG-371 watchTargetOf：盯当前显示件（reader/audit/draft）', () =>
   assert.equal(watchTargetOf({ view: 'reader', body: 'empty', reader: 'ok', ...names }), 'final/readable-v1.md');
   assert.equal(watchTargetOf({ view: 'reader', body: 'absent', reader: 'absent', readerName: null, ...names }), 'final/v1.md');
 });
+
+// 负例留证 2026-12-05：BUG-624——finalPathOfWithin 只检 target 在 cwd 下却未用 cwd 相对路径再过 finalPathOf，
+// 导致工作区内嵌套目录 /ws/backups/drt_x/final/v1.md、/ws/notes/sub/drt_x/final/v1.md 被错绑为根 drt_x/final/v1.md。
+// 红配方：finalPathOfWithin 对 cwd 内绝对路径直接返回尾匹配 relative → 两嵌套例返回 drt_x/final/... 红。
+test('BUG-624 finalPathOfWithin：工作区内嵌套子目录 backups/drt_x 与 notes/sub/drt_x 必须返回 null', () => {
+  const cwd = '/Users/me/ws';
+  assert.equal(finalPathOf('backups/drt_x/final/v1.md'), null);
+  assert.equal(finalPathOfWithin('/Users/me/ws/backups/drt_x/final/v1.md', cwd), null);
+  assert.equal(finalPathOfWithin('/Users/me/ws/notes/sub/drt_x/final/v1.md', cwd), null);
+  assert.equal(latestPresentedFinalVersion([presented([{ path: '/Users/me/ws/backups/drt_x/final/v9.md' }])], cwd), null);
+  assert.equal(finalPathOfWithin('/Users/me/ws/drt_x/final/v1.md', cwd), 'drt_x/final/v1.md');
+  assert.equal(finalPathOfWithin('/Users/me/ws/archive/drt_x/final/v1.md', cwd), 'archive/drt_x/final/v1.md');
+});

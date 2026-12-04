@@ -98,3 +98,13 @@ test('EXP-068 repoLeaksOf：root 经由 symlink 时仍准确识别仓内依赖�
     rmSync(base, { recursive: true, force: true })
   }
 })
+
+// 负例留证 2026-12-05：BUG-636——stopWeb(child) 仅判断 child === null，cold-start 启动失败传入 undefined 时抛 TypeError 并泄漏清理。
+// 红配方：clean-room-policy/clean-room 的 stopWeb 退回 child === null → 本例红。
+test('BUG-636 stopWeb：undefined / null / 已退出子进程均安全返回 true 且不抛错', async () => {
+  const mod = await import('../../../checks/lib/harness/clean-room-policy.mjs')
+  assert.equal(typeof mod.stopWeb, 'function', 'clean-room-policy 须导出可供 harness 复用及单测直达的 stopWeb')
+  assert.equal(await mod.stopWeb(undefined), true)
+  assert.equal(await mod.stopWeb(null), true)
+  assert.equal(await mod.stopWeb({ exitCode: 0 }), true)
+})

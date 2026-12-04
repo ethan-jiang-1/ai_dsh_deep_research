@@ -185,6 +185,15 @@ export function ResearchSidebarBrowser({
     return workspacesState.items.some((ws) => ws.path === selectedWorkspacePath) ? selectedWorkspacePath : null
   }, [workspacesState.items, selectedWorkspacePath])
 
+  const workspacesPhase = (workspacesState as { readonly phase?: string }).phase
+  useEffect(() => {
+    if (workspacesPhase === 'pending') return
+    if (selectedWorkspacePath !== null && effectiveWorkspaceCwd === null) {
+      setLocalWorkspacePath(null)
+      onSelectWorkspacePath?.(null)
+    }
+  }, [workspacesPhase, selectedWorkspacePath, effectiveWorkspaceCwd, onSelectWorkspacePath])
+
   const partitioned = useMemo(() => partitionSidebarSessions(rows, {
     query: searchQuery, workspaceCwd: effectiveWorkspaceCwd, archivedIds: archivedSet, pinnedIds: pinnedSet, nowMs,
   }), [rows, searchQuery, effectiveWorkspaceCwd, archivedSet, pinnedSet, nowMs])

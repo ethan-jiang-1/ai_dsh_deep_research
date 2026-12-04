@@ -230,3 +230,22 @@ test('BUG-369 审查冲突：交付/未交付都点名冲突，不说单边通�
   assert.match(open.stageLine, /声明与 review\.md 冲突/);
   assert.match(open.actionLine, /修正/);
 });
+
+// 负例留证 2026-12-05：BUG-627——deriveBusinessBrief 在 HITL2 等待拍板时只把 review.kind==='fail'
+// 映射进 unknownLine，conflict 与 unconfirmed 时返回 unknownLine: null 静默隐匿审查告警。
+// 红配方：HITL2 分支仅检查 review.kind === 'fail' → conflict/unconfirmed 的 unknownLine 为 null 红。
+test('BUG-627 deriveBusinessBrief：HITL2 待拍板遇 review conflict/unconfirmed 时 unknownLine 必须显式告警', () => {
+  const conflictBrief = deriveBusinessBrief({
+    ...base,
+    hitl: { kind: 'pending', target: 'hitl2', questions: 0 },
+    review: { kind: 'conflict' },
+  });
+  assert.ok(conflictBrief.unknownLine !== null && conflictBrief.unknownLine.includes('不一致'), `HITL2 conflict 须给出告警: ${String(conflictBrief.unknownLine)}`);
+
+  const unconfirmedBrief = deriveBusinessBrief({
+    ...base,
+    hitl: { kind: 'pending', target: 'hitl2', questions: 0 },
+    review: { kind: 'unconfirmed' },
+  });
+  assert.ok(unconfirmedBrief.unknownLine !== null && unconfirmedBrief.unknownLine.includes('未定'), `HITL2 unconfirmed 须给出告警: ${String(unconfirmedBrief.unknownLine)}`);
+});

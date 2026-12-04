@@ -58,3 +58,13 @@ export function moduleLeakOf({ home, profile, root, names }) {
   }
   return repoLeaksOf(root, resolvedPaths)
 }
+
+/** 停止 web（SIGTERM → 有界等待 → SIGKILL），空值与已退出子进程安全返回 true（BUG-636）。 */
+export async function stopWeb(child, { graceMs = 5000 } = {}) {
+  if (child === null || child === undefined || child.exitCode !== null) return true
+  return new Promise((resolveStopped) => {
+    const killer = setTimeout(() => { try { child.kill('SIGKILL') } catch { /* 已退出 */ } }, graceMs)
+    child.once('exit', () => { clearTimeout(killer); resolveStopped(true) })
+    try { child.kill('SIGTERM') } catch { clearTimeout(killer); resolveStopped(true) }
+  })
+}

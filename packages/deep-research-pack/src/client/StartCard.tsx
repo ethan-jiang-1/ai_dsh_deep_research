@@ -129,7 +129,17 @@ function useAbsentSession<T>(selector: (state: StartCardSessionSnapshotLike | un
   return selector(undefined)
 }
 
-function useEmptyWorkspaces<T>(selector: (state: { readonly archivedSessionIds: readonly string[] }) => T): T {
+interface StartCardWorkspacesStateLike {
+  readonly phase?: string
+  readonly items?: readonly {
+    readonly title?: string
+    readonly path: string
+    readonly sessionIds?: readonly string[]
+  }[]
+  readonly archivedSessionIds: readonly string[]
+}
+
+function useEmptyWorkspaces<T>(selector: (state: StartCardWorkspacesStateLike) => T): T {
   return selector({ archivedSessionIds: [] })
 }
 
@@ -168,15 +178,30 @@ export function StartCard(props: StartCardProps): ReactElement | null {
   }).useSessions ?? useEmptySessions
   const sessionsSnap = useSessionsHook((state) => state)
   const useWorkspacesHook = (props as {
-    useWorkspaces?: <T>(selector: (state: { readonly archivedSessionIds: readonly string[] }) => T) => T
+    useWorkspaces?: <T>(selector: (state: StartCardWorkspacesStateLike) => T) => T
   }).useWorkspaces ?? useEmptyWorkspaces
-  const archivedIds = useWorkspacesHook((state) => state.archivedSessionIds)
+  const workspacesState = useWorkspacesHook((state) => state)
+  const archivedIds = workspacesState.archivedSessionIds
   const useInputHook = (props as {
     useInput?: <T>(selector: (state: { readonly draft?: string }) => T) => T
   }).useInput ?? useAbsentInput
   const currentDraft = useInputHook((state) => state?.draft)
 
-  const currentSessionRow = sessionsSnap.byId[sessionId] as { readonly blank?: boolean } | undefined
+  const currentSessionRow = sessionsSnap.byId[sessionId] as { readonly blank?: boolean; readonly cwd?: string } | undefined
+  const sessionRowCwd = normalizePath(currentSessionRow?.cwd)
+  const liveSessionCwd = normalizePath((liveSession as { readonly cwd?: string } | undefined)?.cwd)
+  const liveWorkspaceItem = useMemo(() => {
+    const items = workspacesState.items
+    if (!Array.isArray(items) || items.length === 0) return null
+    const bySessionId = items.find((ws) => Array.isArray(ws.sessionIds) && ws.sessionIds.includes(sessionId))
+    if (bySessionId !== undefined) return bySessionId
+    const candidateCwd = liveSessionCwd ?? sessionRowCwd
+    if (candidateCwd !== null) {
+      return items.find((ws) => normalizePath(ws.path) === candidateCwd) ?? null
+    }
+    return null
+  }, [workspacesState.items, sessionId, liveSessionCwd, sessionRowCwd])
+  const resolvedWorkspacePath = liveWorkspaceItem?.path ?? liveSessionCwd ?? sessionRowCwd ?? workspacePath
   const summaryBlank = typeof currentSessionRow?.blank === 'boolean' ? currentSessionRow.blank : undefined
   const currentProjection = selectSessionResearchProjection(sessionsSnap, sessionId)
   const hasResearchRunActivity = currentProjection !== null && currentProjection.phase !== 'idle'
@@ -256,13 +281,15 @@ export function StartCard(props: StartCardProps): ReactElement | null {
       cancelled = true
       controller.abort()
     }
-  }, [sessionId, liveAllowed, listDir, hasUserMessage])
+  }, [sessionId, liveAllowed, listDir, hasUserMessage, resolvedWorkspacePath])
 
   const archivedSet = useMemo(() => new Set<string>(archivedIds), [archivedIds])
 
+  const liveSessionIds = liveWorkspaceItem?.sessionIds
   const recentRuns: readonly RecentRunItem[] = useMemo(() => {
     if (sessionsSnap === null) return []
-    const targetCwd = normalizePath(workspacePath)
+    const targetCwd = normalizePath(resolvedWorkspacePath)
+    if (targetCwd === null) return []
     const items: RecentRunItem[] = []
     for (const id of sessionsSnap.ids) {
       if (id === sessionId || archivedSet.has(id)) continue
@@ -278,7 +305,9 @@ export function StartCard(props: StartCardProps): ReactElement | null {
       const proj = selectSessionResearchProjection(sessionsSnap, id)
       if (proj === null || proj.phase === 'idle' || proj.slug === null) continue
       const rowCwd = normalizePath(row.cwd)
-      if (targetCwd !== null && rowCwd !== null && rowCwd !== targetCwd) continue
+      const inTargetWorkspace = rowCwd === targetCwd
+        || (rowCwd === null && Array.isArray(liveSessionIds) && liveSessionIds.includes(id))
+      if (!inTargetWorkspace) continue
       const cleanTitle = (s?: string): string | null => {
         const trimmed = s?.trim() ?? ''
         return trimmed === '' ? null : trimmed
@@ -296,7 +325,7 @@ export function StartCard(props: StartCardProps): ReactElement | null {
       return b.projection.updatedAt - a.projection.updatedAt
     })
     return items.slice(0, 2)
-  }, [sessionsSnap, sessionId, workspacePath, archivedSet])
+  }, [sessionsSnap, sessionId, resolvedWorkspacePath, archivedSet, liveSessionIds])
 
   const currentProbe = probe.sessionId === sessionId ? probe : null
   const isVisible = liveAllowed
@@ -308,7 +337,7 @@ export function StartCard(props: StartCardProps): ReactElement | null {
     })
   if (!isVisible) return null
   const diskRunCount = currentProbe.diskRunCount
-  const hasValidWorkspace = normalizePath(workspacePath) !== null
+  const hasValidWorkspace = normalizePath(resolvedWorkspacePath) !== null
 
   return (
     <section data-testid="deep-research-start" aria-label={t('startAria')} className={css.root}>

@@ -3588,6 +3588,366 @@
       "oracleType": "canonical",
       "status": "closed",
       "redRecipe": "在 hub.module.css .tabsControl 加回 min-width: 360px → BUG-594 用例红"
+    },
+    {
+      "id": "BUG-595",
+      "mechanism": "useOperationQueue 用 settlingRef + finally 保持收口在途与 abort 隔离，turn-end 不提前解除 tool-result 回读且不永久锁死按钮",
+      "guard": "tests/cockpit/client/method-library/method-library-queue.spec.mjs",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "在 useOperationQueue 撤销 settlingRef 延迟置空或在 signal.aborted 时跳过 busy 释放 → BUG-595 用例红"
+    },
+    {
+      "id": "BUG-596",
+      "mechanism": "releaseCoachIfIdle(force=false) 在 edit/new 失败仍停留编辑界面时保留已就绪 coach 会话，重试 Save 无需等待重建",
+      "guard": "tests/cockpit/client/method-library/method-library-queue.spec.mjs",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "saveOrDelete catch 无条件 releaseCoachIfIdle(true) → BUG-596 用例红"
+    },
+    {
+      "id": "BUG-597",
+      "mechanism": "method-library-write 使用 parseMethodHeading()?.isDefault===true 严格判定默认段落，排除普通条目中〔默认偏好〕子串",
+      "guard": "tests/cockpit/lib/method-library/method-library-write.spec.mjs",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "改回 heading.includes('〔默认偏好〕') → BUG-597 用例红"
+    },
+    {
+      "id": "BUG-598",
+      "mechanism": "edit 模式下设 lockName: modeRef.current === 'edit'，MethodLibraryView 与 merge 共同阻止 coach 输出改名只读条目",
+      "guard": "tests/cockpit/client/method-library/method-library-queue.spec.mjs",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "移除 lockName 或 merge 时直接覆盖 name → BUG-598 用例红"
+    },
+    {
+      "id": "BUG-599",
+      "mechanism": "health.ts failureOf 读取规范 DSH tool/result.data.message.content（嵌套 tool-result 块内 isError/content[].text）及 data.error.code/isError",
+      "guard": "tests/cockpit/lib/run/health.spec.mjs",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "只读顶层 tool/result 字段跳过 data.message.content 嵌套解包与 data.error.code → BUG-599 用例红"
+    },
+    {
+      "id": "BUG-600",
+      "mechanism": "ResearchHeaderPill 忽略 suppressed 立项预读，并校验 delivered.json declaredVersion 与在场 final 文件后才亮已就绪",
+      "guard": "tests/cockpit/client/research-tabs.spec.mjs",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "跳过 suppressed 过滤或放行悬空 delivered.json → BUG-600 用例红"
+    },
+    {
+      "id": "BUG-601",
+      "mechanism": "useStatusFeed 切新 slug/rerun 时同步复位上一轮 diskDelivery 与 receiptDangling 状态",
+      "guard": "tests/cockpit/client/research-status/status-feed-behavior.spec.mjs",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "不按 activeSlug 作用域/复位 diskDelivery 状态 → BUG-601 用例红"
+    },
+    {
+      "id": "BUG-602",
+      "mechanism": "planIndex 与 planNodeOf 保留活跃节点不被同 id 已取代墓碑节点（superseded_by）覆盖",
+      "guard": "tests/cockpit/lib/plan/plan-index.spec.mjs",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "nodesById 无条件用后扫到的 superseded_by 节点覆写活跃节点 → BUG-602 用例红"
+    },
+    {
+      "id": "BUG-603",
+      "mechanism": "deriveSteps 对 final.md unreadable / empty 返回 unknown 而非 pending（区分读取异常与尚未开工）",
+      "guard": "tests/cockpit/client/research-status/status-feed-behavior.spec.mjs",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "把 final.md empty/unreadable 塌陷成 false/pending → BUG-603 用例红"
+    },
+    {
+      "id": "BUG-604",
+      "mechanism": "ResearchFinalTab 在 brief-vN 与 readable-vN 有效时直接展示简报工作台，不因正本 vN.md 缺席退回空白",
+      "guard": "tests/cockpit/client/final-studio-r2.spec.mjs",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "强要求正本 vN.md 必须存在才渲染 Studio → BUG-604 用例红"
+    },
+    {
+      "id": "BUG-605",
+      "mechanism": "readArtifact 与 parseBriefDocument 在 JSON.parse 前统一以 replace(/^\\uFEFF/, '') 剥离 UTF-8 BOM",
+      "guard": "tests/cockpit/lib/run/artifact-read.spec.mjs",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "移除 .replace(/^\\uFEFF/, '') BOM 剥离 → BUG-605 用例红"
+    },
+    {
+      "id": "BUG-606",
+      "mechanism": "artifactPolicyOf 与 CitationHoverLayer 证据卡正则增加大小写不敏感 /i 标志支持 .MD/.Md",
+      "guard": "tests/cockpit/client/final-evidence.spec.mjs",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "移除 /i 标志 → BUG-606 用例红"
+    },
+    {
+      "id": "BUG-607",
+      "mechanism": "ResearchFinalTab 在 tab.tab.visible useEffect + load() 中延后至读取成功才提交 versionRef，切走中止再切回时重新加载最新 v2 内容",
+      "guard": "tests/cockpit/client/final-studio-r2.spec.mjs",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "load 完成/未中止前提前写入 versionRef 导致切回误判已加载 → BUG-607 用例红"
+    },
+    {
+      "id": "BUG-608",
+      "mechanism": "packages/deep-research-pack package.json 声明 @deepseek-ai/dsh-client-ui-slots 的 peerDependencies/peerDependenciesMeta/dsh.client.inject",
+      "guard": "checks/smoke/pack.e2e.mjs",
+      "oracleType": "smoke-only",
+      "status": "closed",
+      "redRecipe": "从 package.json 删掉 dsh-client-ui-slots 声明 → pack.e2e 3 项校验红"
+    },
+    {
+      "id": "BUG-609",
+      "mechanism": "channel-start.e2e.mjs 用 collectChannelClosure 动态计算渠道脚本传递闭包，mirrorDrift 同步校验 ENV",
+      "guard": "checks/smoke/channel-start.e2e.mjs",
+      "oracleType": "smoke-only",
+      "status": "closed",
+      "redRecipe": "恢复静态写死 required 列表遗漏传递依赖 → channel-start 漂移红"
+    },
+    {
+      "id": "BUG-610",
+      "mechanism": "pack-deps.mjs 精确解析静态 ESM/CJS import/require 并扫描 lib/*.js 发布产物，不误匹配字符串字面量",
+      "guard": "tests/checks/repo/pack-deps.test.mjs",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "改回宽松正则匹配字符串内文本或漏扫 jsTexts → BUG-610 用例红"
+    },
+    {
+      "id": "BUG-611",
+      "mechanism": "schema-scan-core、evidence-audit-core、review-contract 等门禁复用 isEvidenceCardName，排除 _failed.md 且支持大写 .MD",
+      "guard": "tests/run/gates/evidence-audit.spec.mjs",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "改回 endsWith('.md') 放行 _failed.md 且漏审计 .MD → BUG-611 用例红"
+    },
+    {
+      "id": "BUG-612",
+      "mechanism": "verdict-audit-core 新增 lightClaimsProblems 并在 run-accept.mjs 对 critic=light 强制校验 claims.json 与 verdicts-rN.json 完整性",
+      "guard": "tests/run/gates/verdict-audit.spec.mjs",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "从 run-accept.mjs 移除 lightClaimsProblems 检查 → BUG-612 用例红"
+    },
+    {
+      "id": "BUG-613",
+      "mechanism": "research-sidebar-wiring.ts isPanelActive() 读取 layout.panelInfo.getSnapshot().activePanelId 并向下兼容旧 activePanelId",
+      "guard": "tests/cockpit/client/research-sidebar.spec.mjs",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "只读废弃 layout.activePanelId → BUG-613 用例红"
+    },
+    {
+      "id": "BUG-614",
+      "mechanism": "ResearchSidebarBrowser 在选中工作区消失或退化单工作区时复位 shared selectedWorkspacePath，ResearchHubPanel 同步过滤幽灵路径",
+      "guard": "tests/cockpit/client/research-sidebar.spec.mjs",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "去掉 selectedWorkspacePath 复位效应与 Hub items 校验 → BUG-614 用例红"
+    },
+    {
+      "id": "BUG-615",
+      "mechanism": "ResearchHubPanel 打开跨工作区无主归档终稿且 mainView 停留他会话时先调用 openSession(targetSessionId)",
+      "guard": "tests/cockpit/client/runs-view-ownership.spec.mjs",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "仅 ownerSessionId !== null 时调 openSession → BUG-615 用例红"
+    },
+    {
+      "id": "BUG-616",
+      "mechanism": "StartCard 订阅 useWorkspaces/useSessions/useSession 响应式解析当前工作区，且 targetCwd=null 时返回空 recentRuns 不泄漏他区研究",
+      "guard": "tests/cockpit/client/start-card.spec.mjs",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "仅依赖冻结 props.workspacePath 且 targetCwd=null 时跳过过滤 → BUG-616 用例红"
+    },
+    {
+      "id": "BUG-617",
+      "mechanism": "method-library-io.ts pidAlive 对 pid<=0 返 false 且仅按 .reclaim 序列化 CAS 原子接管死锁避免误删新活锁",
+      "guard": "tests/pack/contract/method-library-io.spec.mjs",
+      "oracleType": "structured",
+      "status": "closed",
+      "redRecipe": "对 pid<=0 调 process.kill(0) 或直接 unlink 竞争锁 → BUG-617 用例红"
+    },
+    {
+      "id": "BUG-618",
+      "mechanism": "watchCoach 断流报错立即清空 queued 与 inFlight pending、复位 coach 状态并允许重连重试而不死循环重挂载",
+      "guard": "tests/cockpit/client/method-library/method-library-queue.spec.mjs",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "watchCoach onError 不清空 inFlight pending 或在 error 中触发无限 remount → BUG-618 用例红"
+    },
+    {
+      "id": "BUG-619",
+      "mechanism": "stripDefaultMarkerFromHeading 清除旧默认标记并保障单默认不变量（即使旧标题尾段非规范）",
+      "guard": "tests/cockpit/lib/method-library/method-library-write.spec.mjs",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "仅精确剥除固定后缀导致非规范默认标记残留双默认 → BUG-619 用例红"
+    },
+    {
+      "id": "BUG-620",
+      "mechanism": "runVersionFaceOf 取末条有效 `> rerun:` 版本块，先剥 HTML 注释并仅滤 `<tag>` 占位符保留触发原因中的数学 `<`",
+      "guard": "tests/cockpit/lib/run/run-version.spec.mjs",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "只读首个 rerun 块或粗暴过滤含 < 的触发原因 → BUG-620 用例红"
+    },
+    {
+      "id": "BUG-621",
+      "mechanism": "researchTurnDefinition 过滤失败 tool/result 与非束路径并复用 isBundleTopLevelFile，delivered 时通过 candidates.find 优先可读版与 final/vN.md",
+      "guard": "tests/cockpit/client/research-turn.spec.mjs",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "忽略 tool/result.isError 或无条件取首个写盘路径 → BUG-621 用例红"
+    },
+    {
+      "id": "BUG-622",
+      "mechanism": "GraphVersionRail 在 latestSnapshot===null 时隐藏旧图对比与差异按钮，仅显示不可用说明避免「看 vnull」",
+      "guard": "tests/cockpit/client/tabs-fault-matrix.spec.mjs",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "始终渲染 `看 v${String(latestSnapshot)} 旧图` → BUG-622 用例红"
+    },
+    {
+      "id": "BUG-623",
+      "mechanism": "useConfigFeed 与 ResearchConfigTab 在 run 根或目录 unreadable 时显式呈现读取错误与重试钮而非伪报缺失 question.md",
+      "guard": "tests/cockpit/client/research-config/config-feed-behavior.spec.mjs",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "忽略 listDir/bundle unreadable 错直接判缺 question.md → BUG-623 用例红"
+    },
+    {
+      "id": "BUG-624",
+      "mechanism": "finalPathOfWithin 仅放行根目录 drt_* 与一层 archive/drt_*、_abandoned/drt_*，拒绝深层嵌套 backups/drt_*",
+      "guard": "tests/run/gates/final-target.spec.mjs",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "用无锚定递归扫描接受任意深度 drt_* → BUG-624 用例红"
+    },
+    {
+      "id": "BUG-625",
+      "mechanism": "readLatestVerdicts 在无 view.list 权限时按 r1, r2, r3... 连续探测并用高轮次驳回覆盖低轮次结论",
+      "guard": "tests/cockpit/lib/run/claims-verdicts.spec.mjs",
+      "oracleType": "structured",
+      "status": "closed",
+      "redRecipe": "缺 list 时停在 r2 或保留先读低轮次结论 → BUG-625 用例红"
+    },
+    {
+      "id": "BUG-626",
+      "mechanism": "ResearchFinalTab 将 loadEpoch / cacheEpoch 传入 useEvidencePreview 依赖并在手动重载时递增失效证据 previews 缓存",
+      "guard": "tests/cockpit/client/final-studio-r2.spec.mjs",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "useEvidencePreview 缓存 key 缺 cacheEpoch → BUG-626 用例红"
+    },
+    {
+      "id": "BUG-627",
+      "mechanism": "deriveBusinessBrief 在 HITL2 待拍板遇 review conflict/unconfirmed 时于 unknownLine 显式输出告警且不亮假绿 PASS",
+      "guard": "tests/cockpit/lib/run/brief-fold.spec.mjs",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "仅在 review===fail 时置告警行忽略 conflict/unconfirmed → BUG-627 用例红"
+    },
+    {
+      "id": "BUG-628",
+      "mechanism": "defaultsCommandLineForOption 接收现值合并同组 output/source 兄弟字段；research-commands onSelect 传入 snap.value",
+      "guard": "tests/cockpit/client/research-commands-shortcuts.spec.mjs",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "onSelect 调 2 参 defaultsCommandLineForOption 覆盖整组 output/source → BUG-628 用例红"
+    },
+    {
+      "id": "BUG-629",
+      "mechanism": "research-commands 在 /research-defaults options 打开时始终 refresh 并在执行失败时立即 refresh 更新 revision",
+      "guard": "tests/cockpit/client/research-commands-shortcuts.spec.mjs",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "仅在 snap.phase==='loading' 时 refresh 且失败后不刷新 → BUG-629 用例红"
+    },
+    {
+      "id": "BUG-630",
+      "mechanism": "parseResearchRefToken 保留 archive/ / _abandoned/ 前缀至 runDir 并沿用于 ResearchRefChip/openReference；INLINE_REF_RE 匹配含点号 .md",
+      "guard": "tests/cockpit/client/research-commands-shortcuts.spec.mjs",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "非捕获丢弃前缀并在 INLINE_REF_RE 主干排除 `.` → BUG-630 用例红"
+    },
+    {
+      "id": "BUG-631",
+      "mechanism": "host turn/end 标题兜底改用 queueMicrotask 脱离同步发布栈并写 { kind: 'fallback' } 避免 supersede 中止在途 LLM 命名",
+      "guard": "tests/pack/contract/host-session-titles.spec.mjs",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "在 session/event 监听内同步调 sessionTitle.rename() → BUG-631 用例红"
+    },
+    {
+      "id": "BUG-632",
+      "mechanism": "guards post-execute 纠偏上下文使用专属 { kind: 'deep-research-guard' } source 而非冒充 kind:'user'",
+      "guard": "tests/pack/guards/guards-effect.spec.mjs",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "makeRemediationContext 改回 source: { kind: 'user' } → BUG-632 用例红"
+    },
+    {
+      "id": "BUG-633",
+      "mechanism": "session-log-fallback 为缺失 source/content 的旧 user/message 兜底补齐且 reconcileColdSessions 对单条异常 isolate/continue",
+      "guard": "tests/pack/contract/host-session-titles.spec.mjs",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "去掉旧消息 source 兜底与循环 try/catch 隔离 → BUG-633 用例红"
+    },
+    {
+      "id": "BUG-634",
+      "mechanism": "reconcileColdSessions 在 sessionController.rename 广播活跃 live summary 后禁止再发射 agentAvailable:false 缓存摘要覆盖",
+      "guard": "tests/pack/contract/host-session-titles.spec.mjs",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "rename 后无条件调 emitSummary(buildColdSessionSummary) → BUG-634 用例红"
+    },
+    {
+      "id": "BUG-635",
+      "mechanism": "startup 使用 workspaceRegistry.create 返回的 canonical workspace.path 统一驱动复用匹配、sessions.create 与 writeSettings",
+      "guard": "tests/pack/startup/startup.spec.mjs",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "拿未规范化的入参 resolvedDir 当 cwd/settings key → BUG-635 用例红"
+    },
+    {
+      "id": "BUG-636",
+      "mechanism": "clean-room-policy.mjs stopWeb 检查 null/undefined/exitCode 边界并在 cold-start.entry.mjs finally 隔离资源清理异常",
+      "guard": "tests/checks/harness/clean-room-policy.test.mjs",
+      "oracleType": "structured",
+      "status": "closed",
+      "redRecipe": "stopWeb 对 undefined 直接解构 child.killed → BUG-636 用例红"
+    },
+    {
+      "id": "BUG-637",
+      "mechanism": "driverSubprocessEnv 统一构建子进程环境并在 run-driver 三条子进程路径完整透传 DSH_ALLOW_STALE_PROFILE / profile / home / state",
+      "guard": "tests/run/channel/run-driver-contract.spec.mjs",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "从子进程 env 构造移除 DSH_ALLOW_STALE_PROFILE 透传 → BUG-637 用例红"
+    },
+    {
+      "id": "BUG-638",
+      "mechanism": "install-anchor findDshExecutableForAnchor 优先锚点周边 node_modules/.bin/dsh 与 manifest bin 并接入 doctor.mjs 检查",
+      "guard": "tests/pack/scripts/install-anchor.spec.mjs",
+      "oracleType": "structured",
+      "status": "closed",
+      "redRecipe": "忽略锚点 bin 直接落到全局 which dsh → BUG-638 用例红"
+    },
+    {
+      "id": "BUG-639",
+      "mechanism": "review-contract coverageIssues 仅用当前单元格自身文本判定 gap/n/a 豁免，禁止行级整 row 误豁免邻列空白格",
+      "guard": "tests/run/gates/review-contract.spec.mjs",
+      "oracleType": "structured",
+      "status": "closed",
+      "redRecipe": "将 !/gap|n\\/a|不适用/i.test(cell) 改回 test(row.join(' ')) → BUG-639 用例红"
     }
   ]
 }

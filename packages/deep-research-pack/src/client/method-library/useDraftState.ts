@@ -66,9 +66,18 @@ export function useDraftState(deps: DraftStateDeps) {
   } = deps
   const [internalMode, setInternalMode] = useState<Mode>('read')
   const mode = deps.mode ?? internalMode
-  const setMode = deps.setMode ?? setInternalMode
+  const setModeState = deps.setMode ?? setInternalMode
   const modeRef = useRef<Mode>(mode)
-  const [workbenchStage, setWorkbenchStage] = useState<WorkbenchStage>('interview')
+  const [workbenchStage, setWorkbenchStageState] = useState<WorkbenchStage>('interview')
+  const workbenchStageRef = useRef<WorkbenchStage>(workbenchStage)
+  const setMode = (next: Mode): void => {
+    modeRef.current = next
+    setModeState(next)
+  }
+  const setWorkbenchStage = (next: WorkbenchStage): void => {
+    workbenchStageRef.current = next
+    setWorkbenchStageState(next)
+  }
   const [draft, setDraft] = useState<Draft | null>(null)
   const [draftRevision, setDraftRevision] = useState(0)
   const draftRevisionRef = useRef(0)
@@ -100,6 +109,7 @@ export function useDraftState(deps: DraftStateDeps) {
   activeRef.current = activeField
   coachBaseRef.current = coachBase
   modeRef.current = mode
+  workbenchStageRef.current = workbenchStage
 
   const bumpDraftRevision = (): number => {
     const next = draftRevisionRef.current + 1
@@ -142,9 +152,11 @@ export function useDraftState(deps: DraftStateDeps) {
     releaseCoachIfIdle()
   }
 
-  const releaseCoachIfIdle = (): void => {
+  const releaseCoachIfIdle = (force = false): void => {
     setCoachVisible(false)
     if (pendingOperationRef.current !== null) return
+    // edit/new 非 source 阶段 MethodCoachPanel 保持挂载且不重跑 ensureCoach：失败重试不能清空其句柄（BUG-596）。
+    if (!force && modeRef.current !== 'read' && workbenchStageRef.current !== 'source') return
     coachIdRef.current = null
     setCoachId(null)
     coachReadyRef.current = false
@@ -154,7 +166,7 @@ export function useDraftState(deps: DraftStateDeps) {
 
   const beginNew = (): void => {
     if (operationLocked() || !confirmDiscard()) return
-    releaseCoachIfIdle()
+    releaseCoachIfIdle(true)
     resetDraftRevision()
     setSegment('mine')
     setSelectedName(null)
@@ -176,7 +188,7 @@ export function useDraftState(deps: DraftStateDeps) {
 
   const beginEdit = (entry: LibraryEntry): void => {
     if (operationLocked() || !confirmDiscard()) return
-    releaseCoachIfIdle()
+    releaseCoachIfIdle(true)
     resetDraftRevision()
     setSegment('mine')
     setSelectedName(entry.name)
@@ -228,7 +240,7 @@ export function useDraftState(deps: DraftStateDeps) {
     const draftKey = crypto.randomUUID()
     activeDraftKeyRef.current = draftKey
     setActiveDraftKey(draftKey)
-    releaseCoachIfIdle()
+    releaseCoachIfIdle(true)
     setMode('new')
     setDraft({ name: '', sections: emptySections(), provenance: null, legacyText: null })
     setSourceFields(new Set())
@@ -245,7 +257,7 @@ export function useDraftState(deps: DraftStateDeps) {
     const draftKey = crypto.randomUUID()
     activeDraftKeyRef.current = draftKey
     setActiveDraftKey(draftKey)
-    releaseCoachIfIdle()
+    releaseCoachIfIdle(true)
     abortRunRead()
     resetDraftRevision()
     setSegment('mine')

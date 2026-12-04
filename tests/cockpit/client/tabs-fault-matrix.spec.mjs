@@ -708,3 +708,39 @@ test('BUG-424 状态：回执声明的终稿版本不在场 → 不宣布已交�
   assert.equal(dangling.container.querySelector('[data-testid="status-delivered-badge"]'), null, '声明版本不在场时不得宣布已交付')
   assert.match(text, /回执|交付回执/, '必须显性说明回执与盘上不符')
 })
+
+// 负例留证 2026-12-05：BUG-622——GraphVersionRail 仅判断 snapshots.length > 0 而非 latestSnapshot !== null，
+// 当 plan/v1.md 与 plan.md(v1) 同版本时渲染坏标签「看 vnull 旧图」与空转「看差异」钮。
+// 红配方：GraphVersionRail 改回判断 snapshots.length > 0 → 按钮出现「vnull」红。
+test('BUG-622 ResearchGraphTab / GraphVersionRail：仅有同版本或超前快照（latestSnapshot=null）时不得渲染「看 vnull 旧图」或空转差异钮', async () => {
+  const planV1 = [
+    '# Plan — demo',
+    '',
+    '图版本：v1',
+    '',
+    '## 节点表',
+    '',
+    '| id | parent | lifecycle | kind | question | owner_role | deps | output | acceptance | budget | depth | task_id |',
+    '|---|---|---|---|---|---|---|---|---|---|---|---|',
+    '| W1.1 | — | active | broad-scan | q1 | scout | — | leads.md | ok | 1 | L1 | task-1 |',
+  ].join('\n')
+  const run = makeMaliciousRunSource({ tree: { drt_g: { 'plan.md': planV1, plan: { 'v1.md': planV1 } } } })
+  const { container } = render(createElement(ResearchGraphTab, {
+    sessionId: 's-622',
+    t: tZh,
+    useSession: () => undefined,
+    useSessions: (sel) => sel({ projectionsBySession: {} }),
+    useSessionStatus: (sel) => sel(new Map()),
+    openOwner: () => {},
+    follow: async function* (_sid, signal) {
+      yield { kind: 'history', events: [{ type: 'tool/call', seq: 1, time: 1, data: { name: 'write', callId: 'w1', arguments: { file_path: 'drt_g/plan.md' } } }] }
+      await new Promise((resolve) => signal.addEventListener('abort', resolve, { once: true }))
+    },
+    runSource: () => run.source,
+    visible: true,
+  }))
+  await flushUi(act)
+  const buttons = [...container.querySelectorAll('button')].map((b) => b.textContent ?? '')
+  assert.equal(buttons.some((b) => b.includes('vnull')), false, `不得渲染「vnull」按钮: ${JSON.stringify(buttons)}`)
+  assert.equal(buttons.includes(zh.graphShowDiff), false, 'latestSnapshot=null 时不得渲染空转「看差异」按钮')
+})

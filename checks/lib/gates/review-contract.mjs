@@ -10,6 +10,7 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { splitFrontmatter } from '../shared/frontmatter.mjs'
 import { parseTopicsOf } from './findings-core.mjs'
+import { isEvidenceCardName } from '../../../packages/deep-research-pack/src/lib/run/artifact-content.ts'
 import { maskMarkdownLines } from '../../../packages/deep-research-pack/src/lib/shared/markdown-mask.ts'
 
 const scalarOf = (value) => String(value ?? '').trim().replace(/^['"]|['"]$/g, '')
@@ -104,7 +105,7 @@ export function coverageIssues(bundleDir) {
     map.set(key, bucket)
   }
   if (existsSync(evidenceDir)) {
-    for (const file of readdirSync(evidenceDir).filter((n) => n.endsWith('.md'))) {
+    for (const file of readdirSync(evidenceDir).filter((n) => isEvidenceCardName(n))) {
       const { fm } = splitFrontmatter(readFileSync(join(evidenceDir, file), 'utf8'))
       if (fm === null) continue
       const lens = scalarOf(fm.lens)
@@ -152,7 +153,7 @@ export function coverageIssues(bundleDir) {
     for (const { col: columnLens, i } of lensColumns) {
       const cell = scalarOf(row[i])
       if (cell === '' || /^[—-]/.test(cell)) {
-        if (!/gap|n\/a|不适用/i.test(row.join(' '))) issues.push(`${id} 的 lens 格为空/— 但没有 gap/n-a 解释`)
+        if (!/gap|n\/a|不适用/i.test(cell)) issues.push(`${id} 的 lens 格为空/— 但没有 gap/n-a 解释`)
         continue
       }
       // 内联 n/a 或 gap 格（带理由）：与「— + 行内注」同义的无卡声明——不逼人迁就判据表示法（BUG-494 / EXP-073）。

@@ -18,7 +18,7 @@ import { homedir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { resolveDshHome, resolvePathInput } from './lib/dsh-home.mjs'
-import { findDshExecutable, inferInstallAnchor } from './lib/install-anchor.mjs'
+import { findDshExecutableForAnchor, inferInstallAnchor } from './lib/install-anchor.mjs'
 import { credentialStatus } from './lib/credentials-status.mjs'
 import {
   PACK_NAME, WEB_APP_BUNDLE, checkEngines, installedPackVersion, packManifest,
@@ -127,7 +127,12 @@ if (manifest === null) {
 // roster 认了本包 ≠ 行真挂载：`patch: entry "…" not found` 与行整块丢失只有 effective config
 // 看得见。这里只断言**行在场**，不冒充真挂载（Loader ACTIVE 仍归 L1/L2 真会话断言）。
 if (manifest !== null && existsSync(join(profileDir, 'cordis.yml'))) {
-  const bin = findDshExecutable()
+  const bin = findDshExecutableForAnchor({
+    anchorPath: anchor?.path ?? null,
+    anchorManifest: anchor?.manifest ?? null,
+    explicit: argValue('install-anchor') ?? process.env.DSH_INSTALL_ANCHOR ?? null,
+    env: process.env,
+  })
   if (bin === null) {
     warn('挂载行', 'PATH 上找不到 dsh 可执行文件——跳过 --dump-config 对账（未验证 ≠ 通过）')
   } else {

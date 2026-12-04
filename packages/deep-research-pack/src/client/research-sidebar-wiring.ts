@@ -161,7 +161,13 @@ export function registerResearchSidebar(
     return undefined
   }
   const isPanelActive = (): boolean => {
-    const activePanelId = (layout as { readonly activePanelId?: HostObservable<MainPanelId | null> }).activePanelId?.getSnapshot?.()
+    const withPanelInfo = layout as {
+      readonly panelInfo?: HostObservable<{ readonly activePanelId: MainPanelId | null }>
+      readonly activePanelId?: HostObservable<MainPanelId | null>
+    }
+    const activePanelId = withPanelInfo.panelInfo?.getSnapshot?.()?.activePanelId
+      ?? withPanelInfo.activePanelId?.getSnapshot?.()
+      ?? null
     return activePanelId !== null && activePanelId !== undefined
   }
 

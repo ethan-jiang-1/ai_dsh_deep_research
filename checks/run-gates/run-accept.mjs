@@ -14,7 +14,7 @@
 //       `--no-write` = 只跑预检、不写 bundle（绿也退出 0）；不带它则绿后给两个门 --write 落盘，
 //       再写 delivered.json/manifest.json/acceptance.md；`--archive` 才移入 archive/。
 // 退出码：0 = 验收绿（或 --no-write 预检绿）；1 = 验收红；2 = 用法/前置/未知参数。
-import { existsSync, readFileSync, renameSync, statSync, writeFileSync } from 'node:fs'
+import { existsSync, readdirSync, readFileSync, renameSync, statSync, writeFileSync } from 'node:fs'
 import { basename, dirname, join, resolve } from 'node:path'
 import { spawnSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
@@ -25,6 +25,7 @@ import { presentedInLogs } from '../lib/shared/node-gate-session-gates.mjs'
 import { finalVersionsIn } from '../lib/shared/final-version.mjs'
 import { epochDateOf, runSchemaOf } from '../lib/gates/schema-scan-core.mjs'
 import { claimPolicyOf } from '../lib/gates/protocol-core.mjs'
+import { lightClaimsProblems } from '../lib/gates/verdict-audit-core.mjs'
 import { buildDelivered, buildManifest, corpusRootLabel, renderAcceptance, repairReceiptPaths, sha256Text, shouldWriteReceipts, withManualEvidence } from '../lib/shared/run-receipt.mjs'
 import { readZstdText } from '../lib/shared/zstd-read.mjs'
 
@@ -109,9 +110,24 @@ const claimPolicy = protocolGates === null ? 'full' : claimPolicyOf(protocolGate
 const verifyClaims = claimPolicy === 'full'
 const claimsRequired = claimPolicy === 'claims'
 const requireReview = protocolGates?.gates?.critic !== 'none'
-if (claimsRequired && !existsSync(join(bundle, 'review', 'claims.json'))) {
-  console.error('run-accept: RED——protocol.gates.critic=light 要求 review/claims.json 在场（轻量审查仍要有 claim 清单），但文件缺席')
-  process.exit(1)
+if (claimsRequired) {
+  const reviewDir = join(bundle, 'review')
+  const claimsPath = join(reviewDir, 'claims.json')
+  const claimsText = existsSync(claimsPath) ? readFileSync(claimsPath, 'utf8') : null
+  const roundTexts = existsSync(reviewDir)
+    ? readdirSync(reviewDir)
+      .flatMap((name) => {
+        const match = /^verdicts-r(\d+)\.json$/.exec(name)
+        return match ? [{ name, round: Number(match[1]) }] : []
+      })
+      .sort((a, b) => a.round - b.round)
+      .map((entry) => ({ round: entry.round, text: readFileSync(join(reviewDir, entry.name), 'utf8') }))
+    : []
+  const lightProblems = lightClaimsProblems({ claimsText, roundTexts })
+  if (lightProblems.length > 0) {
+    console.error(`run-accept: RED——${lightProblems.join('；')}`)
+    process.exit(1)
+  }
 }
 if (!verifyClaims || !requireReview) {
   const basis = String(protocolGates?.approval_basis ?? '').trim()

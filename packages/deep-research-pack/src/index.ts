@@ -174,16 +174,25 @@ async function reconcileColdSessions(
             false,
             titleOptions,
           )
-          snapshot = host.sessionProjectionCache.coldSnapshot(
-            header,
-            0 as SessionLogOffset,
-            safeEvents as unknown as readonly SessionEvent[],
-          ) as ProjectionSnapshotLike
+          try {
+            snapshot = host.sessionProjectionCache.coldSnapshot(
+              header,
+              0 as SessionLogOffset,
+              safeEvents as unknown as readonly SessionEvent[],
+            ) as ProjectionSnapshotLike
+          } catch (fallbackColdError) {
+            warnHost(host, 'BUG-514 coldSnapshot safe fallback failed', {
+              sessionId: header.id,
+              error: String(fallbackColdError),
+            })
+            continue
+          }
         }
         warmed += 1
         touched = true
       }
 
+      let renamedLive = false
       if (shouldRenameColdUntitled(header, snapshot)) {
         if (!inspectFailed) {
           try {
@@ -203,13 +212,21 @@ async function reconcileColdSessions(
             ?? readFallback(header.id)?.events
             ?? []
           const safeEvents = buildProjectionSafeEvents(header, rawEvents, true, titleOptions)
-          snapshot = host.sessionProjectionCache.coldSnapshot(
-            header,
-            0 as SessionLogOffset,
-            safeEvents as unknown as readonly SessionEvent[],
-          ) as ProjectionSnapshotLike
-          renamedCount += 1
-          touched = true
+          try {
+            snapshot = host.sessionProjectionCache.coldSnapshot(
+              header,
+              0 as SessionLogOffset,
+              safeEvents as unknown as readonly SessionEvent[],
+            ) as ProjectionSnapshotLike
+            renamedCount += 1
+            touched = true
+          } catch (fallbackColdError) {
+            warnHost(host, 'BUG-514 cold rename safe fallback failed', {
+              sessionId: header.id,
+              error: String(fallbackColdError),
+            })
+            continue
+          }
         } else if (inspected !== undefined) {
           const fallbackTitle = deriveFallbackSessionTitle(
             inspected.meta,
@@ -221,6 +238,7 @@ async function reconcileColdSessions(
             title: fallbackTitle,
           })
           if (signal.aborted) return
+          renamedLive = true
           const cachedAfterRename = host.sessionProjectionCache.cachedSnapshot(header) as ProjectionSnapshotLike | undefined
           snapshot = {
             asOfSeq: cachedAfterRename?.asOfSeq ?? renamed.seq ?? snapshot.asOfSeq,
@@ -237,7 +255,7 @@ async function reconcileColdSessions(
         }
       }
 
-      if (touched && snapshot.values.sessionListMetadata?.blank !== true) {
+      if (touched && !renamedLive && snapshot.values.sessionListMetadata?.blank !== true) {
         host.emit('api-session/added', buildColdSessionSummary(header, record.formatStatus, snapshot) as unknown as SessionSummary)
       }
     } catch (error) {
@@ -366,8 +384,9 @@ export function apply(ctx: Context): void {
   // 才以确定性文本/角色+工作区命名补写，绝不抢占 LLM 自动命名与 subagent。
   ctx.inject(['sessionTitle'], (scoped) => {
     scoped.effect(
-      () =>
-        scoped.on('session/event', (session, sessionEvent) => {
+      () => {
+        let disposed = false
+        const disposeListener = scoped.on('session/event', (session, sessionEvent) => {
           if (sessionEvent.type !== 'turn/end') {
             return
           }
@@ -375,28 +394,51 @@ export function apply(ctx: Context): void {
           if (!header.cwd || header.parentSession !== undefined || header.origin === 'subagent') {
             return
           }
-          const existingTitle = scoped.sessionTitle.get(session)
-          const events = session.snapshotEvents() as unknown as readonly SessionEventLike[]
-          const existingText = existingTitle?.title
-          const needsPlaceholderUpgrade = isPlaceholderCoachTitle(existingText)
-            && isResearchRunActiveInEvents(header, events)
-          if (existingTitle !== undefined && !needsPlaceholderUpgrade) {
-            return
-          }
-          const fallbackTitle = deriveFallbackSessionTitle(header, events, titleOptions)
-          if (existingText !== undefined && existingText.trim() === fallbackTitle) {
-            return
-          }
-          try {
-            scoped.sessionTitle.rename(session, fallbackTitle)
-          } catch (error) {
-            warnHost(scoped, 'BUG-514 live session title fallback failed', {
-              sessionId: session.id,
-              eventType: sessionEvent.type,
-              error: String(error),
-            })
-          }
-        }),
+          // 必须离开 session/event 同步发布栈再写回同一 session，否则 DSH Session.publicationEntry() 抛重入错；
+          // 真会话写 non-pinning `{ kind: 'fallback' }` 事件而非 sessionTitle.rename()，避免 supersede 中止在途 LLM 命名（BUG-631）。
+          queueMicrotask(() => {
+            if (disposed) return
+            const liveSessions = (scoped as unknown as { get?(name: string): { get?(id: typeof session.id): unknown } | undefined }).get?.('sessions')
+            if (liveSessions?.get !== undefined && liveSessions.get(session.id) !== session) {
+              return
+            }
+            const existingTitle = scoped.sessionTitle.get(session)
+            const events = session.snapshotEvents() as unknown as readonly SessionEventLike[]
+            const existingText = existingTitle?.title
+            const needsPlaceholderUpgrade = isPlaceholderCoachTitle(existingText)
+              && isResearchRunActiveInEvents(header, events)
+            if (existingTitle !== undefined && !needsPlaceholderUpgrade) {
+              return
+            }
+            const fallbackTitle = deriveFallbackSessionTitle(header, events, titleOptions)
+            if (existingText !== undefined && existingText.trim() === fallbackTitle) {
+              return
+            }
+            try {
+              const appender = (session as unknown as { append?: (type: string, data: unknown) => unknown }).append
+              if (typeof appender === 'function') {
+                appender.call(session, 'session/title', {
+                  title: fallbackTitle,
+                  messageSeqs: [],
+                  source: { kind: 'fallback' },
+                })
+              } else {
+                scoped.sessionTitle.rename(session, fallbackTitle)
+              }
+            } catch (error) {
+              warnHost(scoped, 'BUG-514 live session title fallback failed', {
+                sessionId: session.id,
+                eventType: sessionEvent.type,
+                error: String(error),
+              })
+            }
+          })
+        })
+        return () => {
+          disposed = true
+          disposeListener()
+        }
+      },
       'deep-research-pack: live session title fallback',
     )
   })

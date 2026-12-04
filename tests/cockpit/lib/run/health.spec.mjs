@@ -201,3 +201,43 @@ test('BUG-574 runHealthOf：识别 data.isError === true 的 tool/result 错误�
   assert.equal(health.stalled, true, 'BUG-574：isError=true 的工具失败超静默阈值应判 stalled')
   assert.match(health.lastTurnError ?? '', /Rate limit reached/, 'BUG-574：必须提取 isError=true 工具错误详情')
 })
+
+// 负例留证 2026-12-05：BUG-599——health.ts 只检查扁平 block.text/data.isError/data.error.message，
+// 对规范 DSH wire 格式的 tool/result（isError 在 message.content[0].isError，文本在嵌套 content[].text，data.error 仅有 code/name）静默漏报或丢失错误文本。
+// 红配方：去掉嵌套 tool-result 块与 data.error.code 读取 → 本例 lastTurnError=null 红。
+test('BUG-599 runHealthOf：识别规范 DSH tool/result 嵌套 tool-result 块内 isError/content[].text 及 data.error.code', () => {
+  const canonicalErrEvent = event('tool/result', T - DEFAULT_STALL_MS - 90_000, {
+    turn: 1,
+    step: 1,
+    error: { name: 'ToolError', code: 'TOOL_EXECUTION_FAILED' },
+    message: {
+      id: 'm-599',
+      role: 'user',
+      content: [
+        {
+          type: 'tool-result',
+          toolCallId: 'c1',
+          isError: true,
+          content: [{ type: 'text', text: 'upstream search timeout' }],
+        },
+      ],
+      source: { kind: 'tool', callId: 'c1', name: 'web_search' },
+    },
+  })
+  const h1 = runHealthOf([
+    event('turn/start', T - DEFAULT_STALL_MS - 120_000),
+    canonicalErrEvent,
+    event('step/end', T - DEFAULT_STALL_MS - 80_000, { turn: 1, step: 1 }),
+  ], { now: T })
+  assert.equal(h1.lastTurnError, 'upstream search timeout', '嵌套 tool-result 文本不得被吞掉（即使无 Error: 前缀）')
+  assert.equal(h1.stalled, true, '携带规范 tool/result 失败后停在 step/end 超静默阈值须判 stalled')
+
+  const noTextErrEvent = event('tool/result', T - DEFAULT_STALL_MS - 90_000, {
+    error: { name: 'ToolError', code: 'TOOL_EXECUTION_FAILED' },
+    message: {
+      content: [{ type: 'tool-result', toolCallId: 'c2', isError: true, content: [] }],
+    },
+  })
+  const h2 = runHealthOf([event('turn/start', T - DEFAULT_STALL_MS - 120_000), noTextErrEvent], { now: T })
+  assert.equal(h2.lastTurnError, 'TOOL_EXECUTION_FAILED', '无文本但有 data.error.code 时须回退可读错误码')
+})

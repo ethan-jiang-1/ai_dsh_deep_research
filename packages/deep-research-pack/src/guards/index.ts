@@ -132,7 +132,8 @@ function makeRemediationContext(text: string): UserMessage {
     id: randomUUID() as unknown as UserMessage['id'],
     role: 'user',
     content: [{ type: 'text', text }],
-    source: { kind: 'user' },
+    // @deepseek-ai/dsh-llm 属 dsh-session 传递依赖，DSH UI 按 merge-extensible sum type 透传未知 producer kind。
+    source: { kind: 'deep-research-guard' } as unknown as UserMessage['source'],
   }
 }
 

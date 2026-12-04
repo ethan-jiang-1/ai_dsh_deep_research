@@ -136,11 +136,8 @@ export function registerResearchCommands(ctx: ClientContext, deps: ResearchComma
           noResults: t('cmdNoResults'),
         }),
         options: async (session) => {
-          let snap = defaultsStore.getSnapshot(session.sessionId)
-          if (snap.phase === 'loading') {
-            await defaultsStore.refresh(session.sessionId)
-            snap = defaultsStore.getSnapshot(session.sessionId)
-          }
+          await defaultsStore.refresh(session.sessionId)
+          const snap = defaultsStore.getSnapshot(session.sessionId)
           return buildDefaultsOptions(t, snap.phase === 'ready' ? snap.value : null)
         },
         onSelect: async (option, session) => {
@@ -150,10 +147,16 @@ export function registerResearchCommands(ctx: ClientContext, deps: ResearchComma
             snap = defaultsStore.getSnapshot(session.sessionId)
           }
           const revision = snap.phase === 'ready' ? snap.revision : null
-          const line = defaultsCommandLineForOption(option.id, revision)
+          const currentValue = snap.phase === 'ready' ? snap.value : null
+          const line = defaultsCommandLineForOption(option.id, revision, currentValue)
           if (line === null) return
           const res = await executeDefaultsCommand(session.sessionId, line)
-          if (!res.ok) throw new Error(res.error ?? 'research-defaults failed')
+          if (!res.ok) {
+            await defaultsStore.refresh(session.sessionId).catch(() => {
+              /* @silent-catch: revision sync refresh is best-effort before surfacing command conflict */
+            })
+            throw new Error(res.error ?? 'research-defaults failed')
+          }
           void defaultsStore.refresh(session.sessionId)
         },
       },

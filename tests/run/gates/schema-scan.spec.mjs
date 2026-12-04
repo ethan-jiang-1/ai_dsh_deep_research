@@ -492,3 +492,22 @@ test('EXP-053 schema-scan：空 final.md 与 review.md PASS | FAIL 占位模板�
     if (dirname(dir) === base && basename(dir).startsWith('schema-053-')) rmSync(dir, { recursive: true, force: true })
   }
 })
+
+// 负例留证 2026-12-05：BUG-611——evidence/ 仅含抓包失败哨兵 _failed.md 时，旧实现仅用 .endsWith('.md') 放行假绿。
+// 红配方：把 isEvidenceCardName 换回 f.endsWith('.md') → 本例红。
+test('BUG-611 schema-scan：evidence/ 仅有 _failed.md 哨兵时判空违约；大写 .MD 真实证据卡合法', () => {
+  const { dir, cleanup } = mkSchemaRun('- schema: 2\n- created: 2026-12-01')
+  try {
+    rmSync(join(dir, 'evidence'), { recursive: true, force: true })
+    mkdirSync(join(dir, 'evidence'), { recursive: true })
+    writeFileSync(join(dir, 'evidence', '_failed.md'), '# Failed\n- https://failed.example.invalid/404\n')
+    const failedOnly = scanAll([dir], { dates: {} })
+    assert.equal(failedOnly.red, true, '只有 _failed.md 哨兵、零张真实证据卡不得假绿')
+    assert.ok(failedOnly.rows[0].core.some((c) => c.includes('evidence/ 空')), `应明确报 evidence/ 空: ${JSON.stringify(failedOnly.rows[0].core)}`)
+
+    // 互补正控：真实证据卡使用大写 .MD 扩展名应视为有效证据卡
+    writeFileSync(join(dir, 'evidence', 'SEC-10K.MD'), '---\nsource_url: https://example.com\n---\n\n> quote\n')
+    const withReal = scanAll([dir], { dates: {} })
+    assert.equal(withReal.rows[0].core.some((c) => c.includes('evidence/ 空')), false, '真实 .MD 证据卡不得被判空')
+  } finally { cleanup() }
+})

@@ -8,7 +8,9 @@ import type { PropsLocale, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import { foldHitlPending } from '../lib/events/hitl-fold.ts'
 import { bindingTrust } from '../lib/run/binding-trust.ts'
-import { decodeDeliveredReceipt, deliveryFromReceipt, latestFinalDelivery } from '../lib/run/final-target.ts'
+import {
+  decodeDeliveredReceipt, deliveryFromReceipt, latestFinalDeliveryForSlug, receiptDeclaredVersionOf,
+} from '../lib/run/final-target.ts'
 import { openRun, type RunSource } from '../lib/run/run-context.ts'
 import { readArtifact } from '../lib/run/artifact-read.ts'
 import { streamFailureOf } from '../lib/events/stream-failure.ts'
@@ -69,9 +71,9 @@ export function ResearchHeaderPill(props: ResearchHeaderPillProps): ReactNode {
   const trust = bindingTrust(events)
   const hitl = foldHitlPending(events)
   const cwd = sessionId === undefined ? undefined : runSource?.(sessionId).root
-  const delivery = latestFinalDelivery(events, cwd)
+  const slug = trust.kind === 'bound' ? trust.slug : null
+  const delivery = slug === null ? null : latestFinalDeliveryForSlug(events, cwd, slug)
   const failure = streamFailureOf(events)
-  const slug = trust.kind === 'bound' || trust.kind === 'suppressed' ? trust.slug : null
 
   useEffect(() => {
     setDiskDelivered(null)
@@ -87,10 +89,17 @@ export function ResearchHeaderPill(props: ResearchHeaderPillProps): ReactNode {
         if (controller.signal.aborted) return
         if (art.state === 'ok') {
           const fromReceipt = deliveryFromReceipt(art.value, slug)
-          if (fromReceipt !== null) {
-            setDiskDelivered(fromReceipt.path)
-            return
-          }
+          if (fromReceipt === null) return
+          // 回执声明的终稿版本文件必须在 final/ 中真实存在，悬空回执不得亮绿色已就绪（BUG-600）。
+          if (!opened.value.names.has('final')) return
+          const finalDir = await opened.value.list('final', { signal: controller.signal })
+          if (controller.signal.aborted || !finalDir.ok) return
+          const finalNames = new Set(finalDir.value.filter((e) => e.type === 'file').map((e) => e.name))
+          const declaredVersion = receiptDeclaredVersionOf(art.value)
+          if (declaredVersion !== null && !finalNames.has(`v${declaredVersion}.md`)) return
+          const targetIdx = fromReceipt.path.lastIndexOf('/final/')
+          if (targetIdx !== -1 && !finalNames.has(fromReceipt.path.slice(targetIdx + '/final/'.length))) return
+          setDiskDelivered(fromReceipt.path)
         }
       } catch {
         /* @silent-catch: disk receipt check for pill badge fails soft */

@@ -21,7 +21,7 @@ import { join } from 'node:path'
 import { scrubbedEnv } from '../shared/env.mjs'
 import { dshVersionOfOutput, engineVersionIssues, isOutsideRepo } from './clean-room-policy.mjs'
 
-export { isOutsideRepo, moduleLeakOf } from './clean-room-policy.mjs'
+export { isOutsideRepo, moduleLeakOf, stopWeb } from './clean-room-policy.mjs'
 
 /** 仓外 mkdtemp home（不在仓库祖先链上）。 */
 export function cleanHome(root, prefix) {
@@ -120,12 +120,4 @@ export function startWeb({ bin, home, profile, port, cwd, timeoutMs = 120_000 })
   })
 }
 
-/** 停止 web（SIGTERM → 有界等待 → SIGKILL），返回是否确认退出。 */
-export async function stopWeb(child, { graceMs = 5000 } = {}) {
-  if (child === null || child.exitCode !== null) return true
-  return new Promise((resolveStopped) => {
-    const killer = setTimeout(() => { try { child.kill('SIGKILL') } catch { /* 已退出 */ } }, graceMs)
-    child.once('exit', () => { clearTimeout(killer); resolveStopped(true) })
-    try { child.kill('SIGTERM') } catch { clearTimeout(killer); resolveStopped(true) }
-  })
-}
+// stopWeb 由 clean-room-policy.mjs 导出与维护，确保空值安全且可供 headless 测试直达。

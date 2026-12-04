@@ -13,7 +13,7 @@
  */
 import { accessSync, constants as fsConstants, existsSync, readFileSync, realpathSync, statSync } from 'node:fs'
 import { createRequire } from 'node:module'
-import { delimiter, dirname, join, resolve } from 'node:path'
+import { basename, delimiter, dirname, join, resolve } from 'node:path'
 import { homedir } from 'node:os'
 import { resolvePathInput } from './dsh-home.mjs'
 
@@ -83,6 +83,76 @@ export function findDshExecutable({ pathEnv = process.env.PATH ?? '', platform =
     }
   }
   return null
+}
+
+function isExecutableFile(candidate, platform) {
+  try {
+    if (!statSync(candidate).isFile()) return false
+    if (platform !== 'win32') accessSync(candidate, fsConstants.X_OK)
+    return true
+  } catch {
+    return false
+  }
+}
+
+/**
+ * 解析 DSH 可执行文件：若提供了显式安装锚（--install-anchor / DSH_INSTALL_ANCHOR），
+ * 优先查找锚目录自带的 `node_modules/.bin/dsh`、清单声明的 `bin.dsh` 或其所在安装的 `.bin/dsh`，
+ * 未命中时再回退全局 PATH（BUG-638）。
+ * @param {{
+ *   anchorPath?: string | null,
+ *   anchorManifest?: Record<string, any> | null,
+ *   explicit?: string | null,
+ *   env?: NodeJS.ProcessEnv,
+ *   pathEnv?: string,
+ *   platform?: NodeJS.Platform,
+ *   home?: string,
+ * }} [options]
+ * @returns {string | null}
+ */
+export function findDshExecutableForAnchor({
+  anchorPath = null,
+  anchorManifest = null,
+  explicit = null,
+  env = process.env,
+  pathEnv = env?.PATH ?? process.env.PATH ?? '',
+  platform = process.platform,
+  home = homedir(),
+} = {}) {
+  const names = platform === 'win32' ? ['dsh.cmd', 'dsh.exe', 'dsh'] : ['dsh']
+  const candidates = []
+  const addBinDirs = (baseDir) => {
+    for (const name of names) {
+      candidates.push(join(baseDir, 'node_modules', '.bin', name))
+      candidates.push(join(baseDir, 'bin', name))
+    }
+  }
+  if (typeof explicit === 'string' && explicit.trim().length > 0) {
+    const raw = resolvePathInput(explicit.trim(), home)
+    const expDir = existsSync(raw) && statSync(raw).isDirectory() ? raw : dirname(raw)
+    addBinDirs(expDir)
+  }
+  if (typeof anchorPath === 'string' && anchorPath.trim().length > 0) {
+    const anchorDir = dirname(resolve(anchorPath))
+    const binField = anchorManifest?.bin
+    if (typeof binField === 'string' && binField.trim() !== '') {
+      candidates.push(resolve(anchorDir, binField.trim()))
+    } else if (binField !== null && typeof binField === 'object' && typeof binField.dsh === 'string' && binField.dsh.trim() !== '') {
+      candidates.push(resolve(anchorDir, binField.dsh.trim()))
+    }
+    addBinDirs(anchorDir)
+    if (basename(anchorDir) === 'dsh' && basename(dirname(anchorDir)) === '@deepseek-ai' && basename(dirname(dirname(anchorDir))) === 'node_modules') {
+      const nodeModulesDir = dirname(dirname(anchorDir))
+      for (const name of names) {
+        candidates.push(join(nodeModulesDir, '.bin', name))
+        candidates.push(join(dirname(nodeModulesDir), 'bin', name))
+      }
+    }
+  }
+  for (const candidate of new Set(candidates)) {
+    if (isExecutableFile(candidate, platform)) return resolve(candidate)
+  }
+  return findDshExecutable({ pathEnv, platform })
 }
 
 /**
