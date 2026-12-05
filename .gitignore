@@ -11,20 +11,15 @@
 # ── ① 位置性运行区（可按需 ! 再包含夹具）──
 # runtime/ 纯运行态区（零 tracked 文件，四桶契约 = docs/contracts/runtime-layout.md）
 runtime/
-# 研究运行时状态：run bundle（drt_<slug>/，含桥接 symlink——无尾斜杠使 pattern 同时覆盖
-# 目录与符号链接，防 symlink 误入 git）内容是 runtime truth，不进版本控制
-research-workspace/drt_*
-research-workspace/archive/
-research-workspace/_abandoned/
-# 用户方法库（D25）：工作区本地用户数据——README 明载「无版本史」；内容是 runtime truth，
-# 不进版本控制（进库的只有 pack 侧格式正本 = lead 的 research-brief skill）。
+# 研究工作区（dev 实例 = research-workspace/）：**整树是运行态占位（placeholder），一律不入库**
+# ——run bundle（drt_<slug>/，含桥接 symlink）、archive/、_abandoned/、method-library.md（D25
+# 用户数据，无版本史）、drafts/ 过程稿（2026-12-05 起连「开发证据」草稿也不再 track，旧稿仍在
+# git 历史可考；理由与输掉的方案 = notes/implemented/process/2026-12-05-workspace-placeholder.md，
+# 边界正本 = docs/contracts/git-boundary.md）。git 不跟踪空目录：本目录不在树内预置，dev 由
+# run 通道前置补登（run-kickoff workspace/create），用户工作区 = 任意目录。
 # 安装方无根 .gitignore，本文件不作用于用户工作区；包不携带工作区规则种子（D40：交付 =
 # bundle + 用户自建 profile，无 launcher/scaffold），工作区目录约定 = 研究手册「目录约定」。
-research-workspace/method-library.md
-# 研究工作区的跟踪面：本仓 track 工作区**资产**（手册/NODES/判型库/run 模板）与 drafts/ 下的
-# **开发证据**，其余（run 产物、探针稿、用户数据）不入库。drafts/ 自身规则 = 其内 .gitignore
-# （* + 白名单；嵌套 gitignore 的 ! 须排在 * 之后才生效）；开发草稿不进安装包。
-# 规则正本 = 研究手册「目录约定」
+research-workspace/
 # 运行时临时区（codex harness 教训：临时区随 run 走，不是版本控制对象）
 _tmp/
 _cache/

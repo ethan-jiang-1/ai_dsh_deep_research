@@ -9,7 +9,8 @@
   `package.json` 的 `files` 白名单决定，`tests/`、`docs/`、`notes/`、`_backlog/`、`runtime/`
   都不随包。
 - **贡献者** clone 的是整个开发仓库；`vendor/dsh` 是 pinned submodule，`runtime/` 是本地运行态，
-  `research-workspace/` 是开发通道的运行场实例；产品工作区 = 任意目录（首屏选择/`DEEP_RESEARCH_WORKSPACE`）。
+  `research-workspace/` 是开发通道的运行场实例（**整树不入库的本地占位**——run 通道前置补登/按需自建）；
+  产品工作区 = 任意目录（首屏选择/`DEEP_RESEARCH_WORKSPACE`）。
 - 因此“用户不装垃圾”靠 pack `files` + 发布冒烟；“仓库不反复打扫”靠 `.gitignore` +
   入库判据 + 门禁。两者不是同一件事。
 
@@ -41,8 +42,10 @@
 
 - 凭据：`.credentials.yaml`、`.env*`（`.env.example` 除外）、`.envrc`、`*.pem`、`*.key`
 - 运行态：`runtime/` 全目录整棵忽略（零 tracked 文件；四桶布局、写入隔离与清理边界见 [runtime-layout.md](./runtime-layout.md)）
-- 研究数据：`<workspace>/drt_*`、`archive/`、`_abandoned/`、`method-library.md`（dev 实例 = `research-workspace/`）
-  （用户数据，无版本史；pack 侧只有格式正本）
+- 研究工作区整树（dev 实例 = `research-workspace/`；2026-12-05 起连 `drafts/` 过程稿也不 track——
+  理由与输掉的方案 = [workspace-placeholder Note](../../notes/implemented/process/2026-12-05-workspace-placeholder.md)）：
+  `<workspace>/drt_*`、`archive/`、`_abandoned/`、`method-library.md`、`drafts/`
+  （用户数据/本机真值，无版本史；pack 侧只有格式正本；旧「开发证据」草稿仍在 git 历史可考）
 - 依赖/构建：`node_modules/`、`.pnpm-store/`、`packages/deep-research-pack/lib/`、`*.tgz`
 - 临时/缓存/日志：`*.log`、`*.tmp`、`.tmp*/`、`_tmp/`、`_cache/`、`coverage/`
 - OS/编辑器/本机：`.DS_Store`、`Thumbs.db`、`Desktop.ini`、`.idea/`、`.vscode/`、`.cursor/`、`*.local`、`*.swp`（且本仓不用 Claude Code，禁建 `.claude/` 或 `CLAUDE.md`）
@@ -78,7 +81,9 @@
 ## 执行面
 
 - [`.gitignore`](../../.gitignore) 两段式：位置性运行区（中部）与绝不进库置底段（末尾）。
-- `secrets-untracked`：tracked 清单零凭据/依赖/日志/临时目录/构建中间产物。
+- `secrets-untracked`：tracked 清单零凭据/依赖/日志/临时目录/构建中间产物/研究工作区项
+  （`research-workspace/` 整树占位不入库——2026-12-05 决定，理由 =
+  [workspace-placeholder Note](../../notes/implemented/process/2026-12-05-workspace-placeholder.md)）。
 - `host-paths`：live 文档/源码/随包内容零绝对 home 路径（历史 `notes/`、`_backlog/`、
   `snapshots/`、`tests/fixtures/` 豁免）。
 - `overlay-fresh` / `dist-manual-version`：tracked 生成物不漂移。

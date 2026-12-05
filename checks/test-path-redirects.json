@@ -2110,6 +2110,21 @@
       "from": "notes/implemented/process/2026-11-14-decisions-routing-ledger.md",
       "to": "notes/archived/process/2026-11-14-decisions-routing-ledger.md",
       "reason": "2026-12-04 完整被 retire-decisions-ledger 取代并归档冻结，历史出处链经账本解析"
+    },
+    {
+      "from": "research-workspace/drafts/2026-09-29-hitl1-intake-routing-survey.md",
+      "to": "notes/implemented/process/2026-12-05-workspace-placeholder.md",
+      "reason": "2026-12-05 research-workspace 整树降级为运行态占位（用户指令）：tracked 退场，旧稿在 git 历史可考；冻结层出处链经本簿落至决定 Note"
+    },
+    {
+      "from": "research-workspace/drafts/2026-10-11-decision-report-samples.md",
+      "to": "notes/implemented/process/2026-12-05-workspace-placeholder.md",
+      "reason": "2026-12-05 research-workspace 整树降级为运行态占位（用户指令）：tracked 退场，旧稿在 git 历史可考；冻结层出处链经本簿落至决定 Note"
+    },
+    {
+      "from": "research-workspace/drafts/self-growing-pattern-library-research.md",
+      "to": "notes/implemented/process/2026-12-05-workspace-placeholder.md",
+      "reason": "2026-12-05 research-workspace 整树降级为运行态占位（用户指令）：tracked 退场，旧稿在 git 历史可考；冻结层出处链经本簿落至决定 Note"
     }
   ]
 }

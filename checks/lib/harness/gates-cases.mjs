@@ -623,6 +623,13 @@ export const CASES = [
     appendFileSync(join(dir, '.gitignore'), '\n!.cursor/\n!.cursor/probe\n');
     writeFileSync(join(dir, '.cursor', 'probe'), 'probe\n');
   } },
+  { id: 'secrets-untracked-workspace-leak', gate: 'secrets-untracked', mutate: (dir) => {
+    // 研究工作区整树占位（2026-12-05）：解除整树忽略再落盘，驱动壳 git add -A 收进 index → 红。
+    // 同款形态先例 = pack-lib-leak（父目录排除时需先负向再含父目录本身）。
+    mkdirSync(join(dir, 'research-workspace', 'drafts'), { recursive: true });
+    appendFileSync(join(dir, '.gitignore'), '\n!research-workspace/\n!research-workspace/drafts/probe.md\n');
+    writeFileSync(join(dir, 'research-workspace', 'drafts', 'probe.md'), 'probe\n');
+  } },
   { id: 'host-paths-home-leak', gate: 'host-paths', mutate: (dir) => {
     // live 文档注入本机绝对 home 路径——跨环境不可解析，必须红。
     // 路径拼接而非字面量：本文件也在 host-paths 的 live 扫描面内，字面量会让门禁自咬。

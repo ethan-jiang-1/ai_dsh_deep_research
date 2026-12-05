@@ -35,9 +35,11 @@ test('开发技能清单覆盖盘上目录（2026-10-20 审计 P1-1 反证）', 
 // 覆盖盘上目录"先例）。
 //
 // 2026-11-03：**不再扫本机 research-workspace/**。`drt_*`/`archive/`/`_abandoned/`/
-// `method-library.md` 是 gitignored 运行态；CI fresh clone 只有 tracked 的 `drafts/`，
-// 扫盘会把 keyless 回归绑到开发机现场（实测 CI 红：根实体 1 < 5）。契约以常量枚举钉住，
-// 只对 tracked 的 `drafts/` 做存在性校验——运行区不参与 L0（checks/AGENTS 范围纪律）。
+// `method-library.md` 是 gitignored 运行态；扫盘会把 keyless 回归绑到开发机现场
+//（实测 CI 红：根实体 1 < 5）。契约以常量枚举钉住——运行区不参与 L0（checks/AGENTS 范围纪律）。
+// 2026-12-05：research-workspace/ 整树降级为运行态占位（连 drafts/ 也不 track；边界正本 =
+// docs/contracts/git-boundary.md）。「tracked 清单为空」的机械断言住 verify 门禁
+// secrets-untracked（tests/ 层禁 spawnSync——layering BUG-010 守卫；git 态归 judge 面管）。
 const WORKSPACE_ROOT_ENTITIES = ['method-library.md', 'drt_<slug>', 'archive/', '_abandoned/', 'drafts/']
 test('根 AGENTS 布局表覆盖工作区根实体与 pack 种子（2026-10-21 卫生轮，BUG-042）', () => {
   const agents = read('AGENTS.md')
@@ -50,7 +52,6 @@ test('根 AGENTS 布局表覆盖工作区根实体与 pack 种子（2026-10-21 �
   for (const name of WORKSPACE_ROOT_ENTITIES) {
     assert.ok(layout.includes(name), `根布局未点名 research-workspace/${name}——契约实体必须进布局枚举`)
   }
-  assert.ok(existsSync(join(ROOT, 'research-workspace', 'drafts')), 'tracked 的 research-workspace/drafts 不在场')
   // pack 内容：content/ 是随包只读的研究手册与模板（D40；不再有 workspace/ 种子）
   const contentRoot = join(ROOT, 'packages', 'deep-research-pack', 'content')
   const entries = readdirSync(contentRoot).filter((n) => !n.startsWith('.'))

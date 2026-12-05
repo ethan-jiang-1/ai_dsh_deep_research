@@ -47,6 +47,11 @@ export function runF() {
       || /\.log$/i.test(f)
       || f.endsWith('.DS_Store'));
     for (const f of bad) fail(gate, `敏感/残留物已被 tracked：${f}（gitignore 管不住已跟踪文件，须 git rm --cached）`);
+    // 研究工作区整树占位（2026-12-05，用户指令）：目录本身只是 placeholder，tracked 清单零项。
+    // 红证 = gates.e2e secrets-untracked-workspace-leak 注入；决定理由 =
+    // notes/implemented/process/2026-12-05-workspace-placeholder.md。
+    const ws = r.stdout.split('\n').filter(Boolean).filter((f) => f.startsWith('research-workspace/'));
+    for (const f of ws) fail(gate, `研究工作区文件已被 tracked：${f}——整树是运行态占位，不得入库（git rm --cached 退场；边界正本 = docs/contracts/git-boundary.md）`);
   }
 }
 
