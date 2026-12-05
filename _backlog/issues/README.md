@@ -6,7 +6,6 @@
 
 | 卡 | 状态 | 一句话 |
 |---|---|---|
-| [2026-12-05-dev-tab-blackbox-and-lock-diagnostics.md](2026-12-05-dev-tab-blackbox-and-lock-diagnostics.md) | 推敲中 | 借鉴兄弟仓开发态 Tab 黑匣子探针（dev-overlay 侧挂 + 一键活态现场）与沙箱 `ps EPERM` 回退 / `session.lock` 撞锁诊断 |
 
 已结卡见 [_archived/settled_issues](../_archived/settled_issues/README.md)。
 

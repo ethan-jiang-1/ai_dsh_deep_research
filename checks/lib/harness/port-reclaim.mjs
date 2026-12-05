@@ -7,14 +7,49 @@
 // checks/smoke/release.entry.mjs（⑤ 安装域冒烟后的释放验证——preset.e2e 被外层超时击杀
 // 时其 finally 不及跑，web 孙进程独立进程组会漏占端口）。
 import { spawnSync } from 'node:child_process';
+import { realpathSync } from 'node:fs';
 import { createServer } from 'node:net';
-import { isOwnListener, reapBootedWeb, resolveProbePort } from './port-reclaim-policy.mjs';
+import { dirname, join, resolve as resolvePath } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import {
+  decidePortListenerOwnership,
+  parseLsofPidHandles,
+  reapBootedWeb,
+  resolveProbePort,
+} from './port-reclaim-policy.mjs';
 
-const commandOf = (pid) => {
-  const r = spawnSync('ps', ['-o', 'command=', '-p', String(pid)], { encoding: 'utf8' })
-  if (r.error !== undefined || r.status !== 0) return null
-  return r.stdout.trim()
-}
+const DEFAULT_REPO_ROOT = resolvePath(dirname(fileURLToPath(import.meta.url)), '../../..');
+
+/**
+ * 读取进程命令行，保留 EPERM/status/stderr 供沙箱回退判据区分"已退出"与"权限拦截"。
+ * @param {string | number} pid
+ * @returns {{ ok: true, command: string } | { ok: false, status: number | null, errorCode: string | null, stderr: string }}
+ */
+const inspectCommandOf = (pid) => {
+  const r = spawnSync('ps', ['-o', 'command=', '-p', String(pid)], { encoding: 'utf8' });
+  const errCode = /** @type {NodeJS.ErrnoException | undefined} */ (r.error)?.code ?? null;
+  if (r.error !== undefined || r.status !== 0) {
+    return { ok: false, status: r.status, errorCode: errCode, stderr: String(r.stderr ?? '') };
+  }
+  return { ok: true, command: r.stdout.trim() };
+};
+
+/**
+ * 读取指定 PID 的打开句柄与监听端口（仅在 `ps` 报 EPERM 时作二次核验）。
+ * @param {string | number} pid
+ */
+const readLsofHandles = (pid) => {
+  const r = spawnSync('lsof', ['-p', String(pid), '-nP', '-F', 'pcnT'], { encoding: 'utf8' });
+  if (r.error !== undefined || (r.status !== 0 && r.status !== 1)) {
+    const code = /** @type {NodeJS.ErrnoException | undefined} */ (r.error)?.code ?? `exit ${String(r.status)}`;
+    return { ok: false, reason: `lsof 失败（${code}）` };
+  }
+  const handles = parseLsofPidHandles(r.stdout);
+  if (handles.paths.length === 0 && handles.listensPorts.length === 0) {
+    return { ok: false, reason: 'lsof 未读到有效句柄' };
+  }
+  return { ok: true, handles };
+};
 
 export const listenersOn = (port) => {
   const p = Number(port)
@@ -28,20 +63,36 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 // 返回 null = 端口已释放；非 null = 残留/降级描述（fail-loud 依据——lsof 缺席同样返回描述，
 // 与 preset.e2e 既有语义一致：无法校验就不宣称已释放）。
-export const reclaimPort = async (port) => {
+const canonicalDir = (dir) => {
+  try { return realpathSync(dir); } catch { return resolvePath(dir); }
+};
+
+/**
+ * @param {number} port
+ * @param {{ repoRoot?: string, homeDir?: string }} [options]
+ */
+export const reclaimPort = async (port, options = {}) => {
+  const repoRoot = canonicalDir(options.repoRoot ?? DEFAULT_REPO_ROOT);
+  const homeDir = canonicalDir(options.homeDir ?? process.env.DSH_HOME ?? process.env.DSH_DEV_HOME ?? join(repoRoot, 'runtime/harness-home'));
   for (let attempt = 0; attempt < 3; attempt++) {
     const pids = listenersOn(port);
     if (pids === null) return `lsof 缺席，跳过端口 ${port} 收割校验（本机无 lsof）`;
     if (pids.length === 0) return null;
     for (const pid of pids) {
-      const command = commandOf(pid)
-      if (command === null) {
-        if ((listenersOn(port) ?? []).includes(pid)) {
-          return `端口 ${port} 的 listener pid ${pid} 身份不可读——拒绝收割（未确认 ≠ 本仓进程）`
-        }
-        continue
-      }
-      if (!isOwnListener(command)) return `端口 ${port} 被非本仓进程占用（pid ${pid}：${command.slice(0, 160)}）——换端口或人工处理，拒绝 SIGKILL`
+      const decision = decidePortListenerOwnership({
+        pid,
+        port,
+        psResult: inspectCommandOf(pid),
+        readLsofHandles,
+        stillListening: (targetPid, targetPort) => {
+          const current = listenersOn(targetPort);
+          return current === null ? true : current.includes(String(targetPid));
+        },
+        repoRoot,
+        homeDir,
+      });
+      if (decision.action === 'gone') continue;
+      if (decision.action === 'refuse') return decision.reason;
       try { process.kill(Number(pid), 'SIGKILL') } catch { /* 已死 */ }
     }
     await sleep(800);

@@ -84,7 +84,7 @@ const runtimeFingerprint = () => {
 };
 // dev 外壳指纹：决定被探测页面内容的 overlay / boot 序列 / 渲染器。pack 没动但外壳变了也必须
 // miss（BUG-065：旧键只有 pack+runtime，会拿 30 分钟前的 GREEN 冒充当前页面）。
-const DEV_SHELL_FILES = ['tools/record/research.overlay.yml', 'tools/channel/boot-run.sh', 'tools/channel/boot-run-body.sh', 'tools/channel/start-channel.mjs', 'tools/record/render-overlay.mjs'];
+const DEV_SHELL_FILES = ['tools/record/research.overlay.yml', 'tools/channel/boot-run.sh', 'tools/channel/boot-run-body.sh', 'tools/channel/start-channel.mjs', 'tools/channel/check-session-locks.mjs', 'tools/channel/dev-tab-diag/index.mjs', 'tools/channel/dev-tab-diag/client.js', 'tools/record/render-overlay.mjs'];
 const devShellFingerprint = () => {
   const hash = createHash('sha256');
   for (const rel of DEV_SHELL_FILES) {

@@ -25,6 +25,9 @@ const CHANNEL_SEEDS = [
   'tools/env.sh', 'tools/channel/boot-run.sh', 'tools/channel/boot-run-body.sh',
   'tools/channel/start-channel.mjs', 'tools/channel/run-driver.mjs',
   'tools/channel/llm-socket-isolation.cjs',
+  'tools/channel/check-session-locks.mjs',
+  'tools/channel/dev-tab-diag/index.mjs',
+  'tools/channel/dev-tab-diag/client.js',
 ]
 // BUG-609：按种子脚本传递闭包动态收集需拷贝进隔离夹具的通道模块（避免静态列表漏掉新建/新增依赖如 rebuild-guard.mjs）。
 function collectChannelClosure(seeds) {

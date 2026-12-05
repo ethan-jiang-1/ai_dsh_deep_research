@@ -6,7 +6,13 @@ import assert from 'node:assert/strict'
 import { existsSync, readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { isOwnListener } from '../../../checks/lib/harness/port-reclaim-policy.mjs'
+import {
+  decidePortListenerOwnership,
+  isOwnListener,
+  isOwnListenerFromLsof,
+  isPsPermissionError,
+  parseLsofPidHandles,
+} from '../../../checks/lib/harness/port-reclaim-policy.mjs'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..')
 
@@ -96,4 +102,129 @@ test('EXP-058/060/061/062/067/070 harness 与入口边界守卫', () => {
 
   const handoffSrc = readFileSync(join(ROOT, 'tools/release/export-handoff.mjs'), 'utf8')
   assert.match(handoffSrc, /readCliFlag/, 'export-handoff 必须接入 readCliFlag 支持 --out=dir 且不吞后续开关')
+})
+
+test('port-reclaim 沙箱 ps EPERM 回退：仅确认本仓 DSH 句柄 + 目标监听端口才放行，绝不误杀无关 PID', () => {
+  const repoRoot = '/repo/ai_dsh_deep_research'
+  const homeDir = '/repo/ai_dsh_deep_research/runtime/harness-home'
+
+  assert.equal(isPsPermissionError({ errorCode: 'EPERM', status: null, stderr: '' }), true)
+  assert.equal(isPsPermissionError({ errorCode: null, status: 1, stderr: 'ps: Operation not permitted\n' }), true)
+  assert.equal(isPsPermissionError({ errorCode: null, status: 1, stderr: '' }), false, '普通退出无权限报错不应误判 EPERM')
+
+  const ownLsof = [
+    'p1234',
+    'cnode',
+    'fcwd',
+    `n${repoRoot}`,
+    'f12',
+    `n${repoRoot}/vendor/dsh/apps/cli/lib/bin.js`,
+    'f13',
+    'n127.0.0.1:3083',
+    'TST=LISTEN',
+  ].join('\n')
+  const parsedOwn = parseLsofPidHandles(ownLsof)
+  assert.deepEqual(parsedOwn.commands, ['node'])
+  assert.deepEqual(parsedOwn.listensPorts, [3083])
+  assert.equal(isOwnListenerFromLsof(parsedOwn, { port: 3083, repoRoot, homeDir }), true)
+  assert.equal(isOwnListenerFromLsof(parsedOwn, { port: 3099, repoRoot, homeDir }), false, '监听端口不匹配不得回收')
+
+  // 无关进程（例如同仓 cwd 下的测试进程/普通 node 服务）绝不误杀
+  const unrelatedHandles = parseLsofPidHandles([
+    'p5555',
+    'cnode',
+    'fcwd',
+    `n${repoRoot}`,
+    'f10',
+    `n${repoRoot}/checks/my-unrelated-server.mjs`,
+    'f11',
+    'n127.0.0.1:3083',
+    'TST=LISTEN',
+  ].join('\n'))
+  assert.equal(isOwnListenerFromLsof(unrelatedHandles, { port: 3083, repoRoot, homeDir }), false)
+
+  // 伪装成 python 但读了某个 vendor 文本也拒杀
+  const pythonHandles = parseLsofPidHandles([
+    'p6666',
+    'cpython3',
+    'f3',
+    `n${repoRoot}/vendor/dsh/README.md`,
+    'f4',
+    'n127.0.0.1:3083',
+    'TST=LISTEN',
+  ].join('\n'))
+  assert.equal(isOwnListenerFromLsof(pythonHandles, { port: 3083, repoRoot, homeDir }), false)
+
+  // 端到端纯决策树：ps EPERM + DSH 句柄 → lsof-fallback 放行
+  assert.deepEqual(
+    decidePortListenerOwnership({
+      pid: 1234,
+      port: 3083,
+      psResult: { ok: false, status: 1, errorCode: null, stderr: 'Operation not permitted' },
+      readLsofHandles: () => ({ ok: true, handles: parsedOwn }),
+      repoRoot,
+      homeDir,
+    }),
+    { action: 'reclaim', via: 'lsof-fallback' },
+  )
+
+  // ps EPERM + dsh-native- 安装副本句柄 → lsof-fallback 放行
+  const nativeHandles = parseLsofPidHandles([
+    'p2345',
+    'cnode',
+    'f9',
+    `n${homeDir}/profiles/deep-research/node_modules/dsh-native-addon/index.node`,
+    'f10',
+    'n*:3083',
+    'TST=LISTEN',
+  ].join('\n'))
+  assert.deepEqual(
+    decidePortListenerOwnership({
+      pid: 2345,
+      port: 3083,
+      psResult: { ok: false, status: null, errorCode: 'EPERM', stderr: '' },
+      readLsofHandles: () => ({ ok: true, handles: nativeHandles }),
+      repoRoot,
+      homeDir,
+    }),
+    { action: 'reclaim', via: 'lsof-fallback' },
+  )
+
+  // ps EPERM + vendor/dsh/native/system.node 句柄 → lsof-fallback 放行
+  const nativeAddonHandles = parseLsofPidHandles([
+    'p2346',
+    'cnode',
+    'f9',
+    `n${repoRoot}/vendor/dsh/native/system.node`,
+    'f10',
+    'n127.0.0.1:3083',
+    'TST=LISTEN',
+  ].join('\n'))
+  assert.equal(isOwnListenerFromLsof(nativeAddonHandles, { port: 3083, repoRoot, homeDir }), true)
+
+  // ps EPERM + 无关进程 → refuse
+  const refused = decidePortListenerOwnership({
+    pid: 5555,
+    port: 3083,
+    psResult: { ok: false, status: 1, errorCode: null, stderr: 'Operation not permitted' },
+    readLsofHandles: () => ({ ok: true, handles: unrelatedHandles }),
+    stillListening: () => true,
+    repoRoot,
+    homeDir,
+  })
+  assert.equal(refused.action, 'refuse')
+
+  // ps 普通退出（进程已消逝）且不再监听 → gone
+  assert.deepEqual(
+    decidePortListenerOwnership({
+      pid: 7777,
+      port: 3083,
+      psResult: { ok: false, status: 1, errorCode: null, stderr: '' },
+      readLsofHandles: () => { throw new Error('非 EPERM 不得调用 lsof') },
+      stillListening: () => false,
+      repoRoot,
+      homeDir,
+    }),
+    { action: 'gone' },
+  )
 })

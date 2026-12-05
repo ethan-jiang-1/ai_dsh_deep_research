@@ -2323,6 +2323,16 @@
       "sunset": "随被测模块删除"
     },
     {
+      "path": "tests/run/analyze/live-incident-core.spec.mjs",
+      "domain": "run",
+      "lane": "spec",
+      "class": "unit-pure",
+      "cost": "fast-inproc",
+      "uniqueClaim": "live-incident-core.spec.mjs — 活态现场聚合与脱敏渲染纯核单测（keyless）。",
+      "oracleType": "self-referential",
+      "sunset": "随被测模块删除"
+    },
+    {
       "path": "tests/run/analyze/provider-errors.spec.mjs",
       "domain": "run",
       "lane": "spec",
@@ -2429,6 +2439,36 @@
       "class": "unit-pure",
       "cost": "fast-inproc",
       "uniqueClaim": "tests/run/channel/channel-cache.spec.mjs — 启动加速缓存的 keyless 契约",
+      "oracleType": "structured",
+      "sunset": "随被测模块删除"
+    },
+    {
+      "path": "tests/run/channel/dev-blackbox.spec.mjs",
+      "domain": "run",
+      "lane": "spec",
+      "class": "unit-pure",
+      "cost": "fast-inproc",
+      "uniqueClaim": "dev-blackbox.spec.mjs — dev 黑匣子脱敏、有界环形缓冲、轮转落盘与耐损回读单测（keyless）。",
+      "oracleType": "structured",
+      "sunset": "随被测模块删除"
+    },
+    {
+      "path": "tests/run/channel/dev-tab-diag-client.spec.mjs",
+      "domain": "run",
+      "lane": "spec",
+      "class": "unit-pure",
+      "cost": "fast-inproc",
+      "uniqueClaim": "dev-tab-diag-client.spec.mjs — 在 node:vm 沙箱下直测 tools/channel/dev-tab-diag/client.js 行为（keyless）。",
+      "oracleType": "canonical",
+      "sunset": "随被测模块删除"
+    },
+    {
+      "path": "tests/run/channel/dev-tab-diag-plugin.spec.mjs",
+      "domain": "run",
+      "lane": "spec",
+      "class": "unit-pure",
+      "cost": "fast-inproc",
+      "uniqueClaim": "dev-tab-diag-plugin.spec.mjs — 进程内直测 Host dev-tab-diag 插件（零网络/子进程，keyless）。",
       "oracleType": "structured",
       "sunset": "随被测模块删除"
     },
@@ -2550,6 +2590,16 @@
       "cost": "fast-inproc",
       "uniqueClaim": "runtime-clean-core 回归：白名单/保留期/缓存/滚动/在飞锁保护/harness-home 审计 + 真实临时目录树与 symlink 验证。",
       "oracleType": "structured",
+      "sunset": "随被测模块删除"
+    },
+    {
+      "path": "tests/run/channel/session-lock-scan.spec.mjs",
+      "domain": "run",
+      "lane": "spec",
+      "class": "unit-pure",
+      "cost": "fast-inproc",
+      "uniqueClaim": "session-lock-scan.spec.mjs — 隔离 DSH_HOME `session.lock` 活持锁扫描与撞锁格式化单测（keyless）。",
+      "oracleType": "self-referential",
       "sunset": "随被测模块删除"
     },
     {

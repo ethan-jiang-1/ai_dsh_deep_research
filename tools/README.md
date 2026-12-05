@@ -33,6 +33,9 @@
 | channel/run-e2e.mjs | **无人值守跑完一次 run（agent 驱动编排）**：隔离实例派生 home/state/workspace/端口 → run-driver 起/复用通道 → kickoff 或 `--attach` → watch-run 分轮盯场 → HITL 代答（交付卡默认停下，`--auto-hitl2` 才先跑 run 门再答）→ 收口跑 node-gate / evidence-audit / silent-zone-audit → `summary.json`；exit 0 收口且门绿 / 1 未收口或需人 / 2 未跑。判据 = `checks/lib/channel/run-e2e.mjs`（`tests/run/channel/run-e2e.spec.mjs`）|
 | channel/run-kickoff.mjs | run 会话驱动：建 lead 会话 + 发 kickoff（GUI 的 RPC 替代入口） |
 | channel/hitl-answer.mjs | HITL 代答（代理模拟；answerer 在浏览器客户端，先盘侧谓词自拒） |
+| channel/check-session-locks.mjs | 启动前隔离 `DSH_HOME/sessions/**/session.lock` 活持锁预检（fail-loud 报出 PID/端口/sessionId 与人手停止命令，绝不盲杀或触碰 `~/.dsh`；由 `boot-run-body.sh` 启动前调用） |
+| channel/dev-tab-diag/index.mjs | dev-only 黑匣子 Host 侧 Cordis 插件（非面驱动，仅经 `dev-overlay.yml` 挂载，`DSH_DEV_DIAG=0` 关闭）：挂载 `/dev-diag/client.js`、Cordis logger WARN/ERROR exporter、受鉴权 `/api/dev-diag/{event,snapshot}` 与 `$STATE_DIR/dev-blackbox.jsonl` 轮转落盘 |
+| channel/dev-tab-diag/client.js | dev-only 零依赖浏览器探针（非面驱动）：标题前置 `[dr:<port>]`、捕获 `[role="alert"]`/错误 Toast、非 2xx fetch 与 JS 异常，本地脱敏后 POST `/api/dev-diag/event`（失败静默降级） |
 | channel/llm-socket-isolation.cjs | api.deepseek.com socket 隔离预载（NODE_OPTIONS，非面驱动）：LLM 流与 web_search 两类请求均每请求一次性连接、永不复用；上游边缘对长命复用连接有相位性故障（[postmortem](../notes/archived/bug-fix/2026-10-13-llm-stream-malformed-storm.md)），移除 = 摘 boot-run 一行 |
 
 ## build/（环境冷启动与 vendor 构建）
@@ -117,6 +120,7 @@
 | 重建 | `plugin add/remove` 增量 + 重启 | supervisor 持锁后对缺件组合重建；已加载的 profile 须先停服务，人工恢复先核实目标与进程 | 允许差异（可重复） |
 | 观测 | 无 | probe / 仪表盘 / 日志 / LLM socket 隔离预载 | 允许差异（调试必需） |
 | dev-only 工具行 | 无 | MCP Playwright（`--patch` 覆盖层，`MCP_PLAYWRIGHT=0` 可拆） | 允许差异（dev 工具） |
+| dev-only 黑匣子诊断 | 无 | `dev-tab-diag`（`--patch` 覆盖层，`DSH_DEV_DIAG=0` 可关；日志 `$STATE_DIR/dev-blackbox.jsonl`） | 允许差异（dev 观测） |
 
 `tools/record/research.overlay.yml` 是**源码域冒烟 harness**（`--profile web --patch`，preset.e2e 用），
 不是用户载入路径，也不进上面的同形列——它不经过 bundle/tarball，判据只对 L1 挂载面有效。

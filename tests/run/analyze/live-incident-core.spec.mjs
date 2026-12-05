@@ -1,0 +1,129 @@
+// live-incident-core.spec.mjs — 活态现场聚合与脱敏渲染纯核单测（keyless）。
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import {
+  evaluateControlPlane,
+  parseWebLogSummary,
+  renderLiveIncident,
+  summarizeActiveSessions,
+} from '../../../checks/lib/analyze/live-incident-core.mjs'
+
+test('parseWebLogSummary 取最后横幅并彻底脱敏 token', () => {
+  const log = [
+    'dsh web: http://127.0.0.1:3083/?token=oldSecretTok111',
+    '[llm-socket-isolation] 预载已生效 pid=100',
+    'WARN something minor',
+    'dsh web: http://127.0.0.1:3089/?token=newSecretTok999',
+  ].join('\n')
+  const parsed = parseWebLogSummary(log, { tailLines: 3 })
+  assert.equal(parsed.exists, true)
+  assert.equal(parsed.port, 3089)
+  assert.equal(parsed.token, 'newSecretTok999')
+  assert.equal(parsed.redactedUrl, 'http://127.0.0.1:3089/?token=[REDACTED]')
+  assert.equal(parsed.isolationAnnounced, true)
+  assert.equal(parsed.warnErrorLines.length, 1)
+  assert.doesNotMatch(parsed.tail.join('\n'), /oldSecretTok111|newSecretTok999/)
+})
+
+test('evaluateControlPlane 识别幽灵监听与健康通道，renderLiveIncident 零 token 泄漏', () => {
+  const ghost = evaluateControlPlane({
+    expectedPort: 3083,
+    driverPid: null,
+    driverAlive: false,
+    stateLock: { exists: false, owners: [] },
+    homeLock: { exists: false, owners: [] },
+    listenersOk: true,
+    listeners: [{ pid: 8888, command: 'node', port: 3083, address: '127.0.0.1:3083' }],
+    bannerPort: 3083,
+  })
+  assert.equal(ghost.healthy, false)
+  assert.ok(ghost.anomalies.some((a) => /幽灵监听/.test(a)))
+
+  const healthy = evaluateControlPlane({
+    expectedPort: 3083,
+    driverPid: 1234,
+    driverAlive: true,
+    stateLock: { exists: true, owners: [{ pid: 1234, at: '2026-12-05T00:00:00Z' }] },
+    homeLock: { exists: true, owners: [{ pid: 1234, at: '2026-12-05T00:00:00Z' }] },
+    listenersOk: true,
+    listeners: [{ pid: 1235, command: 'node', port: 3083, address: '127.0.0.1:3083' }],
+    bannerPort: 3083,
+  })
+  assert.equal(healthy.healthy, true)
+  assert.deepEqual(healthy.anomalies, [])
+
+  // 前台 boot-run.sh 形态（无 run-driver.pid，但 stateLockAlive=true）必须判定健康且无告警
+  const fgHealthy = evaluateControlPlane({
+    expectedPort: 3083,
+    driverPid: null,
+    driverAlive: false,
+    stateLock: { exists: true, owners: [{ pid: 2001, at: '2026-12-05T00:00:00Z' }] },
+    homeLock: { exists: true, owners: [{ pid: 2001, at: '2026-12-05T00:00:00Z' }] },
+    stateLockAlive: true,
+    listenersOk: true,
+    listeners: [{ pid: 2002, command: 'node', port: 3083, address: '127.0.0.1:3083' }],
+    bannerPort: 3083,
+  })
+  assert.equal(fgHealthy.healthy, true)
+  assert.deepEqual(fgHealthy.anomalies, [])
+
+  // 持锁 owner 已死亡但仍有监听 → healthy=false 且 anomalies 非空（绝不无声矛盾）
+  const deadOwner = evaluateControlPlane({
+    expectedPort: 3083,
+    driverPid: null,
+    driverAlive: false,
+    stateLock: { exists: true, owners: [{ pid: 2999, at: '2026-12-05T00:00:00Z' }] },
+    homeLock: { exists: true, owners: [{ pid: 2999, at: '2026-12-05T00:00:00Z' }] },
+    stateLockAlive: false,
+    listenersOk: true,
+    listeners: [{ pid: 3000, command: 'node', port: 3083, address: '127.0.0.1:3083' }],
+    bannerPort: 3083,
+  })
+  assert.equal(deadOwner.healthy, false)
+  assert.ok(deadOwner.anomalies.length >= 1)
+
+  // 长会话（早期事件才提及 drt_<slug>，末尾已 deliverables/presented）也能识别 slug 与 phase=delivered
+  const earlyEvents = [
+    { type: 'turn/start', time: 1_700_000_000_000, data: { turn: 1 } },
+    { type: 'tool/call', time: 1_700_000_001_000, data: { name: 'fs_write', arguments: { path: 'drt_ai-test/plan.md' } } },
+    ...Array.from({ length: 70 }, (_, idx) => ({ type: 'turn/start', time: 1_700_000_002_000 + idx, data: { turn: idx + 2 } })),
+    { type: 'deliverables/presented', time: 1_700_000_099_000, data: { path: 'drt_ai-test/final/v1.md' } },
+  ]
+  const sessions = summarizeActiveSessions([
+    {
+      sessionId: 'sess-1',
+      group: '--rw--',
+      mtimeMs: 1_700_000_000_000,
+      readable: true,
+      title: '<system-reminder> Deep Research Lead sk-proj-secretTitleToken1234567890',
+      events: earlyEvents,
+    },
+  ], { workspaceSlugSet: new Set(['drt_ai-test']), now: 1_700_000_100_000 })
+  assert.equal(sessions[0].slug, 'drt_ai-test')
+  assert.equal(sessions[0].phase, 'delivered')
+  assert.match(sessions[0].title, /^Deep Research Lead /)
+  assert.doesNotMatch(sessions[0].title, /secretTitleToken1234567890/)
+
+  const rendered = renderLiveIncident({
+    generatedAt: '2026-12-05T10:00:00Z',
+    homeDir: '/repo/runtime/harness-home',
+    stateDir: '/repo/runtime/smoke-workspace',
+    workspaceDir: '/repo/research-workspace',
+    controlPlane: ghost,
+    driverPid: null,
+    driverAlive: false,
+    stateLock: { exists: false, path: '/repo/runtime/smoke-workspace/channel-start.lock', owners: [] },
+    homeLock: { exists: false, path: '/repo/runtime/harness-home/channel-start.lock', owners: [] },
+    sessionLocks: { status: 'conflict', holders: [{ pid: 8888, command: 'node', ports: [3083], sessionId: 'sess-1', group: '--rw--' }], reason: '1 holder' },
+    blackbox: { source: 'live-api', events: [{ iso: '2026-12-05T10:00:00Z', source: 'client', kind: 'ui/alert', level: 'error', sessionId: 'sess-1', message: '当前会话已被占用' }] },
+    sessions,
+    webLog: { exists: true, port: 3083, redactedUrl: 'http://127.0.0.1:3083/?token=[REDACTED]', isolationAnnounced: true, warnErrorLines: [], tail: ['line 1'] },
+  })
+  assert.match(rendered, /## 1\. 控制面与端口监听对照/)
+  assert.match(rendered, /## 2\. session\.lock 活持锁扫描/)
+  assert.match(rendered, /## 3\. Dev Tab 黑匣子快照/)
+  assert.match(rendered, /## 4\. 最近活跃会话尾部/)
+  assert.match(rendered, /## 5\. web\.log 尾部/)
+  assert.match(rendered, /当前会话已被占用/)
+  assert.match(rendered, /\[drt_ai-test\]/)
+})

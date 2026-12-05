@@ -188,6 +188,7 @@ node tools/channel/run-driver.mjs up          # **run 通道驱动入口（常�
 node tools/channel/run-e2e.mjs --prompt "<研究问题>"   # 无人值守跑完一次 run（隔离实例；盯场 + HITL 代答 + 收口跑门；exit 0/1/2 = 收口且门绿/未收口或需人/未跑）
 bash tools/channel/boot-run.sh                  # run 通道底层启动面：自检→组合检查/必要补装→漂移门；仪表盘后台观察、web 前台 3083；用法 = guides/run-ops.md（驱动入口内部调它）
 node probes/analyze/stream-diagnostics.mjs --recent N   # 流失败归因诊断（尝试时间线/失败密度/provider 实名；出问题第一步）
+node probes/analyze/live-incident.mjs [--instance <name>] [--json]   # 一键活态现场探针（keyless，严格隔离 home/state：控制面/幽灵监听对照 + session.lock 活持锁 + dev 黑匣子快照 + 活跃会话与 web.log 尾部）
 node --import tsx/esm probes/analyze/run-dashboard.mjs --latest --out <html>   # run 只读投影（多场扫描 + 步骤条 + HITL 等待横幅；--watch 持续再生成）
 node probes/analyze/plan-card-stats.mjs   # 计划确认卡字数跨场分布（keyless，须先 source；升硬门前置 = 连续多场 ≤200 字达标）
 node probes/analyze/provider-error-stats.mjs   # 上游流错误（回合被终结）跨场分布——BUG-022 的"可数"面（keyless，须先 source）

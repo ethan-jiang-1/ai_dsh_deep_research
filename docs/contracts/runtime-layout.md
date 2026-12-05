@@ -1,7 +1,7 @@
 # 运行态目录契约（`runtime/` 布局、写入隔离与清理边界）
 
 > **读法**：本页拥有本仓本地运行态目录 `runtime/` 的布局闭集、写入隔离纪律与清理边界（只写 now）；具体命令行参数与操作入口归 [tools/clean](../../tools/clean/README.md)，Git 入库三问归 [git-boundary.md](./git-boundary.md)，多实例变量与启动锁归 [run-forms.md §7](./run-forms.md#7-独立环境与多实例)。
-> 决定理由与历史清理教训 = [runtime 布局与清理 Note](../../notes/implemented/process/2026-12-03-runtime-layout-and-cleanup.md)。
+> 决定理由与历史清理教训 = [runtime 布局与清理 Note](../../notes/implemented/process/2026-12-03-runtime-layout-and-cleanup.md) · [dev 黑匣子与锁诊断 Note](../../notes/implemented/process/2026-12-05-dev-tab-blackbox-and-lock-diagnostics.md)。
 
 ## 1. 纯运行态边界（零 tracked 文件）
 
@@ -12,7 +12,7 @@
 | 顶层桶 | 生命周期 | 谁写入 | 清理边界 |
 |---|---|---|---|
 | `runtime/harness-home/` | **持久开发态 `DSH_HOME`**（凭据 `.credentials.yaml`、活跃 `deep-research` profile、主工作区 `research-workspace/` 会话与 `storages/workspace.json`） | `tools/env.sh` 指向后的开发 `dsh` 进程 | 默认永不自动删；仅允许显式 `--prune-home` 清理历史留尸、弃用 profile 与 smoke 污染会话组 |
-| `runtime/smoke-workspace/` | **默认通道运行态 + 短寿命验证区**（在飞通道控制面 `web.log` / `run-driver.pid` / `channel-start.lock` / `dev-overlay.yml` / `run-pack/` / `dashboard.html` + 缓存 `npm-cache/` / `pnpm-store/` + 滚动 `run-verdicts/` + 临时沙箱/探针产物） | `run-driver`、`boot-run`、`smoke`、`probe`、`run-silent` | 在飞时锁保护控制面；缓存可用 `--cache` 清；`run-verdicts/` 滚动保留最新 N 份；其余按子树最新 mtime 过期清理 |
+| `runtime/smoke-workspace/` | **默认通道运行态 + 短寿命验证区**（在飞通道控制面 `web.log` / `dev-blackbox.jsonl`（含单备 `.1`）/ `run-driver.pid` / `channel-start.lock` / `dev-overlay.yml` / `run-pack/` / `dashboard.html` + 缓存 `npm-cache/` / `pnpm-store/` + 滚动 `run-verdicts/` + 临时沙箱/探针产物） | `run-driver`、`boot-run`、`smoke`、`probe`、`run-silent` | 在飞时锁保护控制面；缓存可用 `--cache` 清；`run-verdicts/` 滚动保留最新 N 份；其余按子树最新 mtime 过期清理 |
 | `runtime/instances/` | **独立多实例沙箱**（`<name>/{home,state,workspace,runs}`，全套自包含，与 `harness-home/` 隔离） | `tools/channel/run-e2e.mjs` | 整实例按子树最新 mtime 过期清理；存在活锁或活 PID 时跳过 |
 | `runtime/scenes/` | **人工/回放五件套场景包**（每包目录仅含 `page.png` / `page.html` / `body.txt` / `console.txt` / `meta.json`；token 脱敏；读取判据 = `checks/lib/analyze/scene-pack.mjs`） | `probes/analyze/scene-capture.mjs`、`probes/analyze/session-replay.mjs` | 不自动 GC，人工分拣清理；有长期回归价值者迁入 `snapshots/` |
 

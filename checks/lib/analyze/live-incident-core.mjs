@@ -1,0 +1,279 @@
+// live-incident-core.mjs — 单命令活态现场聚合、控制面诊断与脱敏报告渲染纯核（keyless；零子进程/网络）。
+//
+// 为什么存在：切回 Agent 问「刚才页面发生了什么」时，此前需要人手串联 web.log、
+// session-events、lsof 与端口检查。本核把 5 路只读观测收敛为单份一屏报告（同时输出
+// 脱敏摘要，绝不把 web.log 启动横幅 token 泄漏给 stdout 或 --json）。
+import { redactBlackboxText } from '../channel/dev-blackbox.mjs'
+import { formatEventLine, readableTitle, stuckOf, tailEvents } from './session-events-core.mjs'
+
+const BANNER_RE = /dsh web:\s*(https?:\/\/\S+)/g
+const SLUG_RE = /\bdrt_([A-Za-z0-9._-]+)/g
+
+/**
+ * 解析 `web.log`：提取最后一条启动横幅（内部换 cookie 用 token 单独返回，展示字段全脱敏）、
+ * socket 隔离标记与尾部日志。
+ * @param {string} text
+ * @param {{ tailLines?: number }} [opts]
+ */
+export function parseWebLogSummary(text, { tailLines = 20 } = {}) {
+  const raw = String(text ?? '')
+  if (raw === '') {
+    return {
+      exists: false,
+      port: /** @type {number | null} */ (null),
+      token: /** @type {string | null} */ (null),
+      redactedUrl: /** @type {string | null} */ (null),
+      isolationAnnounced: false,
+      tail: /** @type {string[]} */ ([]),
+      warnErrorLines: /** @type {string[]} */ ([]),
+    }
+  }
+  let latestUrl = /** @type {URL | null} */ (null)
+  for (const match of raw.matchAll(BANNER_RE)) {
+    try {
+      const candidate = new URL(match[1])
+      if (candidate.searchParams.has('token')) latestUrl = candidate
+    } catch { /* ignore malformed banner */ }
+  }
+  const port = latestUrl && latestUrl.port ? Number(latestUrl.port) : null
+  const token = latestUrl ? latestUrl.searchParams.get('token') : null
+  const redactedUrl = latestUrl
+    ? `${latestUrl.protocol}//${latestUrl.host}${latestUrl.pathname}?token=[REDACTED]`
+    : null
+
+  const lines = raw.split(/\r?\n/).filter((l) => l !== '')
+  const tail = lines.slice(-tailLines).map((l) => redactBlackboxText(l, 400))
+  const warnErrorLines = lines
+    .filter((l) => /\b(?:error|warn|EADDRINUSE|EPERM|Unhandled|fatal)\b/i.test(l))
+    .slice(-10)
+    .map((l) => redactBlackboxText(l, 400))
+
+  return {
+    exists: true,
+    port: port !== null && Number.isInteger(port) ? port : null,
+    token,
+    redactedUrl,
+    isolationAnnounced: /llm-socket-isolation/.test(raw),
+    tail,
+    warnErrorLines,
+  }
+}
+
+/**
+ * 综合 `run-driver.pid`、`channel-start.lock`、`web.log` 与 `lsof` 实际 TCP LISTEN 对照出控制面真态与幽灵进程。
+ * @param {{
+ *   expectedPort: number | null,
+ *   driverPid: number | null,
+ *   driverAlive: boolean,
+ *   stateLock: { exists: boolean, owners: Array<{ pid?: number, at?: string, malformed?: boolean }> },
+ *   homeLock: { exists: boolean, owners: Array<{ pid?: number, at?: string, malformed?: boolean }> },
+ *   stateLockAlive?: boolean,
+ *   listenersOk: boolean,
+ *   listenersReason?: string | null,
+ *   listeners: Array<{ pid: number, command: string, port: number, address: string }>,
+ *   bannerPort: number | null,
+ *   homeLockSameAsState?: boolean,
+ * }} input
+ */
+export function evaluateControlPlane({
+  expectedPort,
+  driverPid,
+  driverAlive,
+  stateLock,
+  homeLock,
+  stateLockAlive = false,
+  listenersOk,
+  listenersReason = null,
+  listeners,
+  bannerPort,
+  homeLockSameAsState = false,
+}) {
+  const effectivePort = expectedPort ?? bannerPort
+  const portListeners = effectivePort !== null
+    ? listeners.filter((l) => l.port === effectivePort)
+    : []
+  const ownerAlive = driverAlive || stateLockAlive
+
+  /** @type {string[]} */
+  const anomalies = []
+  if (driverPid !== null && !driverAlive) {
+    anomalies.push(`run-driver.pid=${driverPid} 已不存在（疑似僵死控制面残留）`)
+  }
+  if (!stateLock.exists && portListeners.length > 0) {
+    anomalies.push(`端口 ${String(effectivePort)} 存在监听进程（pid=${portListeners.map((l) => l.pid).join(',')}），但 state channel-start.lock 缺席（脱离 supervisor 管理的幽灵监听）`)
+  }
+  if (stateLock.exists && portListeners.length > 0 && !ownerAlive) {
+    anomalies.push(`state channel-start.lock 存在，但控制面持锁进程（${stateLock.owners.map((o) => `pid=${o.pid ?? '?'}`).join(',') || '无有效 PID'}）已不存在`)
+  }
+  if (stateLock.exists && portListeners.length === 0 && !ownerAlive) {
+    anomalies.push('state channel-start.lock 存在，但无存活控制面 PID 且目标端口未见监听（疑似崩溃遗留启动锁）')
+  }
+  if (stateLock.owners.some((o) => o.malformed)) {
+    anomalies.push('state channel-start.lock 含损坏 owner 元数据')
+  }
+  if (!homeLockSameAsState && homeLock.owners.some((o) => o.malformed)) {
+    anomalies.push('home channel-start.lock 含损坏 owner 元数据')
+  }
+  if (!listenersOk) {
+    anomalies.push(`TCP 监听探测降级（${listenersReason ?? 'lsof 不可用'}）`)
+  }
+
+  return {
+    effectivePort,
+    portListeners,
+    anomalies,
+    healthy: anomalies.length === 0,
+  }
+}
+
+/**
+ * 从已解码会话列表提取尾部摘要并尽量关联工作区 `drt_<slug>`。
+ * @param {Array<{
+ *   sessionId: string,
+ *   group: string,
+ *   mtimeMs: number,
+ *   readable: boolean,
+ *   title?: string | null,
+ *   events?: any[],
+ * }>} sessionEntries
+ * @param {{ workspaceSlugSet?: ReadonlySet<string>, now?: number, eventTail?: number }} [opts]
+ */
+export function summarizeActiveSessions(sessionEntries, {
+  workspaceSlugSet = new Set(),
+  now = Date.now(),
+  eventTail = 4,
+} = {}) {
+  return sessionEntries.map((entry) => {
+    if (!entry.readable || !Array.isArray(entry.events)) {
+      return {
+        sessionId: entry.sessionId,
+        group: entry.group,
+        mtimeIso: new Date(entry.mtimeMs).toISOString(),
+        readable: false,
+        title: redactBlackboxText(readableTitle(entry.title ?? ''), 200),
+        slug: null,
+        phase: null,
+        stuck: null,
+        tailLines: ['（日志不可读或帧损坏）'],
+      }
+    }
+    /** @type {string | null} */
+    let slug = null
+    let hasDelivered = false
+    for (let i = entry.events.length - 1; i >= 0; i -= 1) {
+      const ev = entry.events[i]
+      if (ev?.type === 'deliverables/presented') hasDelivered = true
+      if (slug === null) {
+        const serialized = JSON.stringify(ev ?? '')
+        for (const m of serialized.matchAll(SLUG_RE)) {
+          const cand = `drt_${m[1]}`
+          if (workspaceSlugSet.size === 0 || workspaceSlugSet.has(cand)) {
+            slug = cand
+            break
+          }
+        }
+      }
+    }
+    const stuck = stuckOf(entry.events, now)
+    const phase = hasDelivered ? 'delivered' : (stuck?.reason ?? null)
+    const tailLines = tailEvents(entry.events, eventTail).map((ev) => redactBlackboxText(formatEventLine(ev), 220))
+    return {
+      sessionId: entry.sessionId,
+      group: entry.group,
+      mtimeIso: new Date(entry.mtimeMs).toISOString(),
+      readable: true,
+      title: redactBlackboxText(readableTitle(entry.title ?? ''), 200),
+      slug,
+      phase,
+      stuck,
+      tailLines,
+    }
+  })
+}
+
+/**
+ * 渲染一屏人读活态现场诊断报告（五节：控制面、session.lock、黑匣子、活跃会话、web.log）。
+ * @param {{
+ *   generatedAt: string,
+ *   homeDir: string,
+ *   stateDir: string,
+ *   workspaceDir: string,
+ *   controlPlane: ReturnType<typeof evaluateControlPlane>,
+ *   driverPid: number | null,
+ *   driverAlive: boolean,
+ *   stateLock: { exists: boolean, path: string, owners: Array<{ pid?: number, at?: string, malformed?: boolean }> },
+ *   homeLock: { exists: boolean, path: string, owners: Array<{ pid?: number, at?: string, malformed?: boolean }> },
+ *   sessionLocks: { status: string, holders: Array<{ pid: number, command: string, ports?: number[], sessionId: string, group: string }>, reason: string | null },
+ *   blackbox: { source: 'live-api' | 'disk-fallback' | 'absent', totalRecorded?: number, writeErrors?: number, parseErrors?: number, events: any[], note?: string },
+ *   sessions: ReturnType<typeof summarizeActiveSessions>,
+ *   webLog: { exists: boolean, port: number | null, redactedUrl: string | null, isolationAnnounced: boolean, warnErrorLines: string[], tail: string[] },
+ * }} report
+ */
+export function renderLiveIncident(report) {
+  const lines = [
+    `# Live Incident Snapshot (${report.generatedAt})`,
+    `- home: ${report.homeDir}`,
+    `- state: ${report.stateDir}`,
+    `- workspace: ${report.workspaceDir}`,
+    '',
+    '## 1. 控制面与端口监听对照',
+    `- driver.pid: ${report.driverPid ?? '（无）'} (${report.driverPid === null ? 'absent' : (report.driverAlive ? 'alive' : 'dead')})`,
+    `- state lock: ${report.stateLock.exists ? `present (${report.stateLock.owners.map((o) => `pid=${o.pid ?? '?'}`).join(', ') || 'empty'})` : 'absent'}`,
+    `- home lock: ${report.homeLock.exists ? `present (${report.homeLock.owners.map((o) => `pid=${o.pid ?? '?'}`).join(', ') || 'empty'})` : 'absent'}`,
+    `- web banner: ${report.webLog.redactedUrl ?? '（无）'} | isolation=${report.webLog.isolationAnnounced ? 'yes' : 'no'}`,
+    `- port ${report.controlPlane.effectivePort ?? '?'} listeners: ${
+      report.controlPlane.portListeners.length > 0
+        ? report.controlPlane.portListeners.map((l) => `pid=${l.pid} (${l.command}) ${l.address}`).join('; ')
+        : '（无）'
+    }`,
+  ]
+  if (report.controlPlane.anomalies.length > 0) {
+    lines.push('- ⚠ 控制面告警:')
+    for (const a of report.controlPlane.anomalies) lines.push(`  - ${a}`)
+  }
+
+  lines.push('', '## 2. session.lock 活持锁扫描')
+  lines.push(`- status: ${report.sessionLocks.status}${report.sessionLocks.reason ? ` (${report.sessionLocks.reason})` : ''}`)
+  if (report.sessionLocks.holders.length > 0) {
+    for (const h of report.sessionLocks.holders) {
+      const ports = h.ports && h.ports.length > 0 ? ` ports=[${h.ports.join(',')}]` : ''
+      lines.push(`  - pid=${h.pid} (${h.command})${ports} group=${h.group} session=${h.sessionId}`)
+    }
+  }
+
+  lines.push('', '## 3. Dev Tab 黑匣子快照')
+  lines.push(`- source: ${report.blackbox.source}${report.blackbox.note ? ` (${report.blackbox.note})` : ''}`)
+  if (report.blackbox.events.length === 0) {
+    lines.push('  （无近期黑匣子事件）')
+  } else {
+    for (const ev of report.blackbox.events) {
+      lines.push(`  - [${ev.iso ?? '?'}] ${ev.source}/${ev.kind} (${ev.level}) ${ev.sessionId ? `[${ev.sessionId}] ` : ''}${ev.message}`)
+    }
+  }
+
+  lines.push('', '## 4. 最近活跃会话尾部')
+  if (report.sessions.length === 0) {
+    lines.push('  （无会话日志）')
+  } else {
+    for (const s of report.sessions) {
+      const slugTag = s.slug ? ` [${s.slug}]` : ''
+      const phaseTag = s.phase ? ` | phase=${s.phase}` : ''
+      lines.push(`- ${s.sessionId}${slugTag} (${s.group}${phaseTag}) title="${s.title}"`)
+      for (const l of s.tailLines) lines.push(`    ${l}`)
+    }
+  }
+
+  lines.push('', '## 5. web.log 尾部（已脱敏）')
+  if (!report.webLog.exists) {
+    lines.push('  （web.log 缺席）')
+  } else {
+    if (report.webLog.warnErrorLines.length > 0) {
+      lines.push('- 近期警告/错误行:')
+      for (const w of report.webLog.warnErrorLines) lines.push(`  ! ${w}`)
+    }
+    lines.push('- 尾部:')
+    for (const t of report.webLog.tail) lines.push(`  ${t}`)
+  }
+
+  return `${lines.join('\n')}\n`
+}

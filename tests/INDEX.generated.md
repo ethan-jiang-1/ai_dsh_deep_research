@@ -9,6 +9,7 @@
 |---|---|---|
 | analyze | `checks/lib/analyze/bundle-sessions` | `tests/run/analyze/bundle-sessions.spec.mjs` |
 | analyze | `checks/lib/analyze/first-attempt` | `tests/run/analyze/first-attempt.spec.mjs`<br>`tests/run/probes/agent-eval.spec.mjs` |
+| analyze | `checks/lib/analyze/live-incident-core` | `tests/run/analyze/live-incident-core.spec.mjs` |
 | analyze | `checks/lib/analyze/provider-errors` | `tests/run/analyze/provider-errors.spec.mjs` |
 | analyze | `checks/lib/analyze/run-dashboard-core` | `tests/checks/analyze/evaluation-contract.test.mjs`<br>`tests/run/analyze/run-dashboard.spec.mjs` |
 | analyze | `checks/lib/analyze/run-dashboard-html` | `tests/run/analyze/run-dashboard.spec.mjs` |
@@ -21,6 +22,7 @@
 | analyze | `checks/lib/analyze/unconsumed-evidence` | `tests/run/analyze/unconsumed-evidence.spec.mjs` |
 | channel | `checks/lib/channel/ask-drive` | `tests/run/channel/ask-drive.spec.mjs` |
 | channel | `checks/lib/channel/channel-cache` | `tests/run/channel/channel-cache.spec.mjs` |
+| channel | `checks/lib/channel/dev-blackbox` | `tests/run/channel/dev-blackbox.spec.mjs` |
 | channel | `checks/lib/channel/hitl-card-driver` | `tests/run/channel/ask-drive.spec.mjs` |
 | channel | `checks/lib/channel/inject-reconcile` | `tests/run/channel/inject-reconcile.spec.mjs` |
 | channel | `checks/lib/channel/mirror-sync` | `tests/run/channel/mirror-sync.spec.mjs` |
@@ -30,6 +32,7 @@
 | channel | `checks/lib/channel/run-channel` | `tests/run/channel/run-driver-contract.spec.mjs` |
 | channel | `checks/lib/channel/run-e2e` | `tests/run/channel/run-e2e.spec.mjs` |
 | channel | `checks/lib/channel/runtime-clean-core` | `tests/checks/shared/runtime-layout.test.mjs`<br>`tests/run/channel/runtime-clean.spec.mjs` |
+| channel | `checks/lib/channel/session-lock-scan` | `tests/run/channel/session-lock-scan.spec.mjs` |
 | channel | `checks/lib/channel/start-lock` | `tests/checks/channel/start-lock.test.mjs` |
 | gates | `checks/lib/gates/acceptance-check` | `tests/run/gates/acceptance-check.spec.mjs` |
 | gates | `checks/lib/gates/bundle-date-sanity` | `tests/run/gates/bundle-date-sanity.spec.mjs` |
@@ -67,6 +70,7 @@
 | harness | `checks/lib/harness/role-picker` | `tests/checks/harness/role-picker.test.mjs` |
 | harness | `checks/lib/harness/run-accept-fixture` | `tests/run/harness/run-accept-fixture.spec.mjs` |
 | harness | `checks/lib/harness/run-lock` | `tests/run/harness/run-lock.spec.mjs` |
+| harness | `checks/lib/harness/session-lock-probe` | — |
 | harness | `checks/lib/harness/snapshot-mode` | `tests/checks/harness/snapshot-readonly.test.mjs` |
 | harness | `checks/lib/harness/vendor-artifacts` | `tests/run/harness/vendor-artifacts.spec.mjs` |
 | harness | `checks/lib/harness/write-boundary` | `tests/checks/harness/write-boundary.test.mjs` |

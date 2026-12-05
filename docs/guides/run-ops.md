@@ -55,7 +55,7 @@
   `node tools/channel/run-driver.mjs probe`。probe/up 复用通道时先跑镜像门（`boot-run --drift-only`，可并发，
   不修改活 profile，但会写原子发布清单缓存，详见 §0.1）：
   通道镜像 ≠ 当前 pack 源时，`up` 对纯 client/文档漂移自动 `--sync-mirror` 原子同步（不重启、不换 token）再验；
-  host 侧漂移仍 **exit 2 未跑**（不是绿）——旧页面验不出当前代码，先重建/重启再验。
+  host 侧漂移仍 **exit 2 未跑**（不是绿）——旧页面验不出当前代码，先重建/重启再验。若 `boot-run` 启动前在 `session.lock` 活持锁检查处报错，说明存在脱离启动锁的进程正持有 `<DSH_HOME>/sessions/**/session.lock`，先用 `node probes/analyze/live-incident.mjs` 确认现场并显式停进程（不盲杀、不删 `session.lock`）。dev 黑匣子插件随 `--patch "$DEV_OVERLAY"` 默认挂载（`DSH_DEV_DIAG=0` 可关闭）。
   URL/token 的唯一来源仍是最后一条启动横幅；旧横幅 = 旧 token；
 - **启动三分支（先判"通道活没活 + 镜像一不一致"，再动手）**（实测 2026-11-05：缓存热复用 ≈0.5s，
   冷启动缓存命中 ≈10s，缓存过期后真验 ≈20–25s，冷重建 ≈2–3 min；2026-11-26 BUG-435：client 漂移
@@ -401,6 +401,7 @@ flowchart TD
 
 | 现象 | 先看 | 定位下一步 |
 |---|---|---|
+| 浏览器刚弹完 Toast/报错或报「当前会话已被占用」 | [live-incident](../../probes/analyze/live-incident.mjs)（`node probes/analyze/live-incident.mjs`；可用 `--instance <name>` 指定沙箱） | 一屏核对幽灵监听、`session.lock` 活持锁 PID/端口、`dev-blackbox` 快照与 `web.log` 尾部 |
 | 无法启动/镜像漂移 | 本次 [boot-run](../../tools/channel/boot-run.sh) 终端报错；进入 web 启动后再看 `runtime/smoke-workspace/web.log` | 环境/构建/组合/镜像检查；修复入口见本页 §0.1 |
 | 页面能开但页签或交互坏 | 浏览器加载/console 与 [client-load.entry](../../checks/smoke/client-load.entry.mjs)；随手抓现场 = [scene-capture](../../probes/analyze/scene-capture.mjs) | [client-ui](../contracts/client-ui.md) 装配与数据通道；HITL 行为另用真模型证据 |
 | 要看某次 `up`/`probe` 的现场 | `runtime/smoke-workspace/run-verdicts/<ts>-<kind>/`：`verdict.json` + `page.png`（打开过页面另写 `page.html`；NOT-RUN 无页面） | `latest-verdict.json` 指向最近一次；每次判定独立归档 |

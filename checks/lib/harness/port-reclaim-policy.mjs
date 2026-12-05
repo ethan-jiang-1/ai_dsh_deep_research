@@ -2,15 +2,173 @@
 //
 // 只认**真正在跑 DSH web** 的命令行（BUG-104/113）：node + vendor/安装副本的 CLI 入口，
 // 或 `dsh` 可执行；仓库路径子串、tail、任意 node 脚本都不算（否则仓库里的用户服务会被杀）。
+// 当沙箱拦截 `/bin/ps` 报 EPERM 时，回退 `lsof -p <pid> -nP -F pcnT` 句柄 + 监听端口校验。
 // 另承载 BUG-136 的纯编排核：预收割被外部进程拒杀时回落临时空闲端口，finally 整组 SIGKILL + 端口复收割。
 const DSH_ENTRY = /(?:^|\s)(?:\S*[\\/])?(?:node|nodejs)(?:\.exe)?\s+[^\n]*(?:vendor[\\/]dsh[\\/]apps[\\/]cli[\\/](?:src[\\/]bin\.ts|lib[\\/]bin\.js)|@deepseek-ai[\\/]dsh[\\/]apps[\\/]cli[\\/](?:src[\\/]bin\.ts|lib[\\/]bin\.js))/i
 const DSH_BIN = /(?:^|\s)(?:\S*[\\/])?dsh\s+(?:web\b|--profile\b)/i
-const NON_DSH = /^\s*(?:tail|cat|less|more|grep|rg|vim|nano|code|python|ruby|perl)\b/i
+const NON_DSH = /^\s*(?:tail|cat|less|more|grep|rg|vim|nano|code|python|python3|ruby|perl)\b/i
 
 export const isOwnListener = (command) => {
   if (typeof command !== 'string' || command.trim() === '') return false
   if (NON_DSH.test(command)) return false
   return DSH_ENTRY.test(command) || DSH_BIN.test(command)
+}
+
+/**
+ * 判断 `ps` 失败是否源于沙箱权限拒绝（EPERM / Operation not permitted）。
+ * 正常退出进程（status=1 且无权限报错）返回 false，避免误触发回退。
+ * @param {{ status?: number | null, errorCode?: string | null, stderr?: string | null } | null | undefined} psResult
+ */
+export const isPsPermissionError = (psResult) => {
+  if (!psResult || typeof psResult !== 'object') return false
+  if (psResult.errorCode === 'EPERM' || psResult.errorCode === 'EACCES') return true
+  const stderr = typeof psResult.stderr === 'string' ? psResult.stderr : ''
+  return /operation not permitted|permission denied|\bEPERM\b|\bEACCES\b/i.test(stderr)
+}
+
+/**
+ * 解析 `lsof -p <pid> -nP -F pcnT`（或 `-Fn`）输出为结构化句柄。
+ * @param {string} lsofOutput
+ * @returns {{ commands: string[], paths: string[], listensPorts: number[] }}
+ */
+export const parseLsofPidHandles = (lsofOutput) => {
+  /** @type {string[]} */
+  const commands = []
+  /** @type {string[]} */
+  const paths = []
+  /** @type {Set<number>} */
+  const listensPorts = new Set()
+  let lastSocketPort = /** @type {number | null} */ (null)
+
+  for (const rawLine of String(lsofOutput ?? '').split('\n')) {
+    const line = rawLine.replace(/\r$/, '')
+    if (line === '') continue
+    const tag = line[0]
+    const value = line.slice(1)
+    if (tag === 'c') {
+      if (value !== '') commands.push(value)
+      lastSocketPort = null
+    } else if (tag === 'f' || tag === 'p') {
+      lastSocketPort = null
+    } else if (tag === 'n') {
+      if (value.startsWith('/')) {
+        paths.push(value.replace(/\\/g, '/'))
+        lastSocketPort = null
+      } else if (!value.includes('->')) {
+        const listenMatch = /^[^ ]*:(\d+)(?:\s*\(LISTEN\))?$/.exec(value)
+        if (listenMatch !== null) {
+          const port = Number(listenMatch[1])
+          if (Number.isInteger(port) && port >= 1 && port <= 65535) {
+            if (value.includes('(LISTEN)')) {
+              listensPorts.add(port)
+              lastSocketPort = null
+            } else {
+              lastSocketPort = port
+            }
+          }
+        } else {
+          lastSocketPort = null
+        }
+      } else {
+        lastSocketPort = null
+      }
+    } else if (tag === 'T') {
+      if (value === 'ST=LISTEN' && lastSocketPort !== null) {
+        listensPorts.add(lastSocketPort)
+        lastSocketPort = null
+      }
+    }
+  }
+
+  return {
+    commands: [...new Set(commands)],
+    paths: [...new Set(paths)],
+    listensPorts: [...listensPorts].sort((a, b) => a - b),
+  }
+}
+
+const normSlash = (p) => (typeof p === 'string' ? p.replace(/\\/g, '/').replace(/\/+$/, '') : '')
+
+/**
+ * `ps` 遇 EPERM 时基于 `lsof` 句柄与监听端口判定是否确为本仓 DSH listener。
+ * 必须同时满足：正在监听目标端口 + 命令行非已知无关工具 + 打开句柄含强 DSH 运行时锚点
+ * （`vendor/dsh/`、`dsh-native-`、`@deepseek-ai/dsh` 或隔离 `homeDir/profiles/`）。
+ * 仅有 repo cwd（如测试进程本身或仓内普通服务）绝不放行。
+ * @param {{ commands: string[], paths: string[], listensPorts: number[] }} handles
+ * @param {{ port: number, repoRoot?: string, homeDir?: string }} ctx
+ */
+export const isOwnListenerFromLsof = (handles, { port, repoRoot = '', homeDir = '' }) => {
+  if (!handles || !Array.isArray(handles.listensPorts) || !handles.listensPorts.includes(Number(port))) {
+    return false
+  }
+  const cmds = Array.isArray(handles.commands) ? handles.commands : []
+  if (cmds.some((cmd) => NON_DSH.test(cmd))) return false
+
+  const normRepo = normSlash(repoRoot)
+  const normHome = normSlash(homeDir)
+  const paths = Array.isArray(handles.paths) ? handles.paths : []
+  return paths.some((rawPath) => {
+    const p = normSlash(rawPath)
+    if (normRepo !== '' && p.startsWith(`${normRepo}/vendor/dsh/`)) return true
+    if (/(?:^|\/)vendor\/dsh\/(?:apps\/cli|packages|native)\//.test(p)) return true
+    if (/dsh-native-|@deepseek-ai\/dsh/.test(p)) return true
+    if (normHome !== '' && p.startsWith(`${normHome}/profiles/`)) return true
+    return false
+  })
+}
+
+/**
+ * 纯决策核：综合 `ps` 结果与（仅 EPERM 时的）`lsof` 回退决定端口占用进程能否收割。
+ * @param {{
+ *   pid: string | number,
+ *   port: number,
+ *   psResult: { ok: true, command: string } | { ok: false, status?: number | null, errorCode?: string | null, stderr?: string | null },
+ *   readLsofHandles?: (pid: string | number) => { ok: boolean, handles?: { commands: string[], paths: string[], listensPorts: number[] }, reason?: string },
+ *   stillListening?: (pid: string | number, port: number) => boolean,
+ *   repoRoot?: string,
+ *   homeDir?: string,
+ * }} input
+ * @returns {{ action: 'reclaim', via: 'ps' | 'lsof-fallback' } | { action: 'refuse', reason: string } | { action: 'gone' }}
+ */
+export const decidePortListenerOwnership = ({
+  pid,
+  port,
+  psResult,
+  readLsofHandles,
+  stillListening = () => true,
+  repoRoot = '',
+  homeDir = '',
+}) => {
+  if (psResult.ok) {
+    if (isOwnListener(psResult.command)) return { action: 'reclaim', via: 'ps' }
+    return {
+      action: 'refuse',
+      reason: `端口 ${port} 被非本仓进程占用（pid ${pid}：${psResult.command.slice(0, 160)}）——换端口或人工处理，拒绝 SIGKILL`,
+    }
+  }
+
+  if (isPsPermissionError(psResult) && typeof readLsofHandles === 'function') {
+    const lsof = readLsofHandles(pid)
+    if (lsof.ok && lsof.handles && isOwnListenerFromLsof(lsof.handles, { port, repoRoot, homeDir })) {
+      return { action: 'reclaim', via: 'lsof-fallback' }
+    }
+    if (stillListening(pid, port)) {
+      const detail = lsof.ok ? '句柄无本仓 DSH 运行时特征或未监听目标端口' : (lsof.reason ?? 'lsof 不可读')
+      return {
+        action: 'refuse',
+        reason: `端口 ${port} 的 listener pid ${pid} ps 受限且 lsof 校验未通过（${detail}）——拒绝 SIGKILL`,
+      }
+    }
+    return { action: 'gone' }
+  }
+
+  if (stillListening(pid, port)) {
+    return {
+      action: 'refuse',
+      reason: `端口 ${port} 的 listener pid ${pid} 身份不可读——拒绝收割（未确认 ≠ 本仓进程）`,
+    }
+  }
+  return { action: 'gone' }
 }
 
 /**

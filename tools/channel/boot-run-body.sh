@@ -192,6 +192,13 @@ if command -v lsof >/dev/null 2>&1 && lsof -nP -iTCP:"$PORT" -sTCP:LISTEN >/dev/
   exit 1
 fi
 
+# 启动前 session.lock 活持锁预检（fail-loud，不自动盲杀）：若脱离 channel-start.lock 的
+# 残余进程仍持有 <DSH_HOME>/sessions/**/session.lock，新起 web 一发消息就会在浏览器撞出
+# 「当前会话已被占用」，提前报出持锁 PID/端口/sessionId 与人手停止命令。
+if [ "${1:-}" != "--drift-check" ] && [ "${1:-}" != "--prepare-profile" ]; then
+  node "$ROOT/tools/channel/check-session-locks.mjs" --home "$DSH_HOME" --state "$STATE_DIR"
+fi
+
 # runtime 选择（2026-11-05 加速）：默认 vendor **构建产物** lib/bin.js（同一 pin 源码编译，≈3s 启动）；
 # DSH_RUN_RUNTIME=source 退回 tsx 源码（≈13s，机制核对/调试用）；产物缺席自动退回源码并提示。
 # 两者都走同一条 `--profile deep-research` 启动面与同一 roster——只换二进制，不换启动次序。
@@ -279,10 +286,26 @@ if grep -qF "$MCP_MARK_BEGIN" "$PROFDIR/cordis.patch.yml" 2>/dev/null; then
 fi
 
 PATCH_ARGS=()
+DEV_OVERLAY_ITEMS=()
 if [ "${MCP_PLAYWRIGHT:-1}" = "1" ]; then
-  cat > "$DEV_OVERLAY" <<MCPROW
-$MCP_MARK_BEGIN
-- insert:
+  DEV_OVERLAY_ITEMS+=("mcp")
+  echo "boot-run: MCP Playwright 通道 → dev 覆盖层（${DEV_OVERLAY}；拆 = MCP_PLAYWRIGHT=0 重跑本脚本）"
+else
+  echo "boot-run: MCP Playwright 通道已关（MCP_PLAYWRIGHT=0）"
+fi
+if [ "${DSH_DEV_DIAG:-1}" = "1" ]; then
+  DEV_OVERLAY_ITEMS+=("diag")
+  echo "boot-run: dev 黑匣子诊断 → dev 覆盖层（${DEV_OVERLAY}；日志 = ${STATE_DIR}/dev-blackbox.jsonl；关 = DSH_DEV_DIAG=0）"
+else
+  echo "boot-run: dev 黑匣子诊断已关（DSH_DEV_DIAG=0）"
+fi
+
+if [ "${#DEV_OVERLAY_ITEMS[@]}" -gt 0 ]; then
+  {
+    printf -- '- insert:\n'
+    if [ "${MCP_PLAYWRIGHT:-1}" = "1" ]; then
+      cat <<MCPROW
+    $MCP_MARK_BEGIN
     - id: mcp-playwright
       name: '@deepseek-ai/dsh-mcp-client'
       config:
@@ -293,13 +316,24 @@ $MCP_MARK_BEGIN
         env:
           npm_config_cache: '$STATE_DIR/npm-cache'
         failOnStartupError: true
-$MCP_MARK_END
+    $MCP_MARK_END
 MCPROW
+    fi
+    if [ "${DSH_DEV_DIAG:-1}" = "1" ]; then
+      cat <<DIAGROW
+    # BEGIN dev-tab-diag-block
+    - id: dev-tab-diag
+      name: '$ROOT/tools/channel/dev-tab-diag/index.mjs'
+      config:
+        tag: dr
+        logPath: '$STATE_DIR/dev-blackbox.jsonl'
+    # END dev-tab-diag-block
+DIAGROW
+    fi
+  } > "$DEV_OVERLAY"
   PATCH_ARGS=(--patch "$DEV_OVERLAY")
-  echo "boot-run: MCP Playwright 通道 → dev 覆盖层（${DEV_OVERLAY}；拆 = MCP_PLAYWRIGHT=0 重跑本脚本）"
 else
   rm -f "$DEV_OVERLAY"
-  echo "boot-run: MCP Playwright 通道已关（MCP_PLAYWRIGHT=0）"
 fi
 
 # 旧模式保留（可初始化 profile/MCP patch；测试/CI 用，不起 web）。新的只读检查走 --drift-only。

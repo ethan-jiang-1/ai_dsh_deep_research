@@ -26,6 +26,8 @@ const ROLLING_PARENTS = new Set(['run-verdicts'])
 /** 默认通道在飞时必须保护的 smoke-workspace 控制面与最新产物。 */
 export const LIVE_CHANNEL_CHILD_NAMES = new Set([
   'web.log',
+  'dev-blackbox.jsonl',
+  'dev-blackbox.jsonl.1',
   'run-driver.pid',
   'channel-start.lock',
   'dev-overlay.yml',
