@@ -117,6 +117,18 @@ export interface SidebarRightResourceHost {
   }
   isExpanded?: () => boolean
   toggleExpanded?: () => void
+  /** 某会话已提交的页签（`tabsIn`，vendor 公开读面）：单例页签去重的事实源（BUG-655）。 */
+  tabsIn?: (sessionId: never) => readonly SidebarRightTabRecordLike[]
+  /** 聚焦既有页签（并切到它所在分屏）。 */
+  focus?: (tabId: never) => void
+}
+
+/** 页签记录的结构子集（vendor `TabRecord`：id / kind / contentId / title）。 */
+export interface SidebarRightTabRecordLike {
+  readonly id: string
+  readonly kind: string
+  readonly contentId?: string
+  readonly title?: string
 }
 
 export interface SidebarRightMountWaitOptions {

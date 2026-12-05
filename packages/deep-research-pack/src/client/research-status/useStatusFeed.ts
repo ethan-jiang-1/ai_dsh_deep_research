@@ -27,6 +27,7 @@ import { parseReadinessDeclaration, readinessOfSources, reviewVerdictOf, type Re
 import type { TeamProjection } from '@deepseek-ai/dsh-experimental-agent-team/client'
 import { useMemberActivity } from './useMemberActivity.ts'
 import { ABSENT_READS, INITIAL_STATUS_FEED_STATE, reduceStatusFeed } from './status-state.ts'
+import { useObservedSessionId } from '../session-observation.ts'
 import type { BundleFace, ResearchStatusTabProps } from './types.ts'
 
 /** 30s 重扫间隔（bundle 文件变化不高频；团队面板同款节奏）。 */
@@ -69,7 +70,10 @@ export interface StatusFeed {
 }
 
 export function useStatusFeed(props: ResearchStatusTabProps): StatusFeed {
-  const { sessionId, follow, runSource, revealStatusTab, t, useSessions } = props
+  const { sessionId: ownSessionId, follow, runSource, revealStatusTab, t, useSessions } = props
+  // BUG-653：队员子会话没有自己的 journal / run bundle；观察面统一回溯持久父 Lead 会话，
+  // 否则 `follow(childId)` 直接被 host 守卫拒（subagent Sessions require their durable parent address）。
+  const sessionId = useObservedSessionId(props.useSession, ownSessionId)
   const [state, dispatch] = useReducer(reduceStatusFeed, INITIAL_STATUS_FEED_STATE)
   const {
     hitl, journalEvents, face: rawFace, unbound, trust, journalSeen, receiptDelivery, receiptDangling,
@@ -373,7 +377,7 @@ export function useStatusFeed(props: ResearchStatusTabProps): StatusFeed {
   // 交付事实（issue 2026-10-19）：`present` 声明 = 交付的机械判据（node-gate 门②）；`final.md`
   // 在场只说明"有终稿可审"（综合步就落盘），两者不可互相顶替——⑤ 的措辞与门都由此分流。
   // 作用域仅限当前 boundSlug（跨 run 不继承旧交付），且 v2+ rerun 在飞期间不得以旧交付假绿并吞报错（BUG-601）。
-  const cwd = props.sessionId === undefined ? undefined : props.runSource(props.sessionId).root
+  const cwd = sessionId === undefined ? undefined : props.runSource(sessionId).root
   const activeBoundSlug = activeTrust.kind === 'bound' ? activeTrust.slug : null
   const rawDelivery = useMemo(
     () => (activeBoundSlug === null ? null : (latestFinalDeliveryForSlug(journalEvents, cwd, activeBoundSlug) ?? receiptDelivery)),

@@ -62,8 +62,10 @@ import { ResearchHeaderPill } from './ResearchHeaderPill.tsx'
 import { researchTurnDefinition } from './research-turn.ts'
 import { ResearchMilestoneCard } from './ResearchMilestoneCard.tsx'
 import { createWorkspaceBoot } from './workspace-boot.ts'
-import { installHeroHeadlineOverrideStyles, installMethodCoachPortalStyles, installMethodLibrarySelectionStyles, installQuestionCardNarrowFix } from './styles.ts'
+import { installCockpitStylePatches } from './styles.ts'
 import { createWorkspaceFiles } from './workspace-files.ts'
+import { installSessionNewOwnership } from './session-start-ownership.ts'
+import { createDirectoryBrowse } from './directory-browse-wiring.ts'
 import { createCoachSessions } from './coach-sessions.ts'
 import { watchDelivery } from './delivery-watch.ts'
 import { createLeadPrompt } from './lead-prompt.ts'
@@ -115,11 +117,14 @@ export function apply(ctx: ClientContext): void {
     const follow = streamStore.follow
     scoped.effect(() => () => streamStore.dispose(), 'deep-research-pack: session stream store')
 
+    // BUG-644：browse 宿主没有 native 文件框；包内目录浏览弹窗只在 pick 以「能力不可用」失败时接手。
+    const directoryBrowse = createDirectoryBrowse(scoped, 'deep-research-pack: directory browse dialog')
     const boot = createWorkspaceBoot({
       workspaces: clientWorkspacesOf(scoped),
       sessions: clientSessionsOf(scoped),
       uiWorkspace: clientUiWorkspaceOf(scoped),
       storage: localStorage,
+      ...(directoryBrowse.browse !== undefined ? { browse: directoryBrowse.browse } : {}),
     })
     const { chooseWorkspace, ensureProductWorkspace, workspaceOf } = boot
     const workspaceFiles = scoped.remote.workspaceFiles
@@ -193,10 +198,7 @@ export function apply(ctx: ClientContext): void {
     }), 'deep-research-pack: research-evidence tab type')
 
     // ── 样式补丁（严格有界、零主输入框隐藏 hack） ──
-    scoped.effect(() => installQuestionCardNarrowFix(), 'deep-research-pack: question card narrow-column fix')
-    scoped.effect(() => installMethodCoachPortalStyles(), 'deep-research-pack: method-coach portal focus styles')
-    scoped.effect(() => installMethodLibrarySelectionStyles(), 'deep-research-pack: method-library row states')
-    scoped.effect(() => installHeroHeadlineOverrideStyles(), 'deep-research-pack: hero headline override styles')
+    scoped.effect(() => installCockpitStylePatches(), 'deep-research-pack: cockpit page style patches')
 
     // ── 品牌槽（Orca） ──
     scoped.effect(() => scoped.slots.inject(RESEARCH_BRAND_MARK_SLOT, () => [
@@ -215,7 +217,7 @@ export function apply(ctx: ClientContext): void {
     const {
       openFinal, openEvidence, openSession: rawOpenSession, openMember,
       revealStatusTab, revealGraphTab, openSessionFinal: rawOpenSessionFinal, toggleRightFullscreen, dispose: disposeRightbarNav,
-    } = createRightbarNav(scoped.sidebarRight, uiWorkspaceNav, backToChat)
+    } = createRightbarNav(scoped.sidebarRight, uiWorkspaceNav, backToChat, () => canLeaveActivePanel())
     const openSession = (sessionId: SessionId): void => { if (canLeaveActivePanel()) rawOpenSession(sessionId) }
     const openSessionFinal = (sessionId: SessionId, path: string): void => {
       if (canLeaveActivePanel()) rawOpenSessionFinal(sessionId, path)
@@ -254,10 +256,15 @@ export function apply(ctx: ClientContext): void {
       },
       sendInstruction,
       chooseWorkspace,
+      canLeaveActivePanel: () => canLeaveActivePanel(),
       t,
     })
     getSidebarWorkspacePath = () => sidebarWiring.selectedWorkspacePath.getSnapshot()
 
+    // BUG-646：原生命令无法注册同名命令——把 `session.new` 的执行体（裸 `startSession()`）收归研究侧。
+    scoped.effect(() => installSessionNewOwnership(clientUiWorkspaceOf(scoped), () => {
+      startResearch(undefined, getSidebarWorkspacePath?.() ?? undefined)
+    }), 'deep-research-pack: native session.new ownership')
     // ── Composer / 首屏 / 左栏会话行槽位 ──
     scoped.effect(() => scoped.slots.inject(RESEARCH_DEFAULTS_SLOT, () => scoped.slots.register({
       name: RESEARCH_DEFAULTS_SLOT,
@@ -341,7 +348,7 @@ export function apply(ctx: ClientContext): void {
         ResearchFinalTab,
       ),
       scoped.slots.register(
-        { name: RESEARCH_PANE_SLOT, key: RESEARCH_EVIDENCE_TAB_KEY, locale: 'deepResearchPack', inject: () => ({ runSource }) },
+        { name: RESEARCH_PANE_SLOT, key: RESEARCH_EVIDENCE_TAB_KEY, locale: 'deepResearchPack', inject: () => ({ runSource, toggleFullscreen: toggleRightFullscreen }) },
         ResearchEvidenceTab,
       ),
     ]), 'deep-research-pack: research-pane tabs')
@@ -382,7 +389,9 @@ export function apply(ctx: ClientContext): void {
         defaultsStore,
         requestedTab: requestedHubTab,
         openSession,
-        openStatus: revealStatusTab,
+        // BUG-652：回调注入必须收窄参数面——带可选参数的 revealStatusTab 若直接透传，
+        // 组件里的 `onClick={props.openStatus}` 会把 React 事件对象当成 expectedSessionId。
+        openStatus: (expectedSessionId?: SessionId) => { revealStatusTab(expectedSessionId) },
         openFinal,
         backToChat: () => { layout.selectPanel(null) },
         startResearch: (prompt?: string) => { startResearch(prompt) },
@@ -457,7 +466,7 @@ export function apply(ctx: ClientContext): void {
       id: RESEARCH_HEADER_PILL_ID,
       order: 15,
       locale: 'deepResearchPack',
-      inject: () => ({ follow, openStatus: revealStatusTab, openFinal, runSource }),
+      inject: () => ({ follow, openStatus: (expectedSessionId?: SessionId) => { revealStatusTab(expectedSessionId) }, openFinal, runSource }),
     }, ResearchHeaderPill)), 'deep-research-pack: research header pill')
 
     scoped.effect(() => scoped.uiConversation.events.register(researchTurnDefinition), 'deep-research-pack: milestone turn definition')
@@ -467,7 +476,7 @@ export function apply(ctx: ClientContext): void {
       id: RESEARCH_TURN_TAIL_ID,
       order: 20,
       locale: 'deepResearchPack',
-      inject: () => ({ openStatus: revealStatusTab, openFinal }),
+      inject: () => ({ openStatus: () => { revealStatusTab() }, openFinal }),
     }, ResearchMilestoneCard)), 'deep-research-pack: turn tail milestone card')
 
     scoped.effect(() => watchDelivery({
@@ -475,6 +484,11 @@ export function apply(ctx: ClientContext): void {
       openFinal,
       mounted: scoped.sidebarRight.mounted,
       cwdOf: (sessionId) => workspaceOf(sessionId)?.path,
+      // BUG-653：队员子会话不是研究锚点——不给它开交付流（裸子会话 id 会被 host 守卫拒）。
+      isObserverOnly: (sessionId) => {
+        const row = sessionsController.list.getSnapshot().byId[sessionId]
+        return row?.origin === RESEARCH_TOOL_KEYS[3]
+      },
     }), 'deep-research-pack: final delivery watcher')
 
     scoped.effect(() => {

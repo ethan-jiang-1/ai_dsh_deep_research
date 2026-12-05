@@ -19,6 +19,9 @@
 | `src/client/defaults/SelectMenu.tsx` | SelectMenu.tsx — 项目默认面板下拉控件，使用 DSH 原生 Menu 原语替换原生 <select>。 |
 | `src/client/defaults/store.ts` | client/defaults/store — 项目研究默认的按 session 读/写状态（按钮与面板共用同一份）。 |
 | `src/client/delivery-watch.ts` | delivery-watch.ts — 交付监听：live present 指向终稿 → 打开终稿页签。 |
+| `src/client/directory-browse-wiring.ts` | directory-browse-wiring.ts —— browse 能力目录选择弹窗的装配（BUG-644）。 |
+| `src/client/directory-browse.ts` | directory-browse.ts —— browse 能力下的目录选择（BUG-644）。 |
+| `src/client/DirectoryBrowseDialog.tsx` | DirectoryBrowseDialog.tsx —— browse 能力下的包内目录浏览弹窗（BUG-644，shell.overlay 列表槽）。 |
 | `src/client/dsh-seam.ts` | client/dsh-seam.ts — 客户端与 DSH 宿主服务契约的唯一受审防腐缝层（Anti-Corruption Layer）。 |
 | `src/client/HeroResearchOptions.tsx` | HeroResearchOptions.tsx —— 空白会话 Hero 控件行右侧单枚克制偏好入口（conversation.hero.options）。 |
 | `src/client/index.ts` | 浏览器半 = **研究驾驶舱（Research Cockpit）** —— 观察面 client 套件的唯一装配入口。 |
@@ -55,6 +58,8 @@
 | `src/client/research-final/FinalFollowupFooter.tsx` | FinalFollowupFooter.tsx — 终稿底部的只读续研引导： |
 | `src/client/research-final/FinalToc.tsx` | — |
 | `src/client/research-final/FinalToolbar.tsx` | FinalToolbar.tsx —— 终稿页签合一单条工具栏（左：视图分段 + 版本状态；右：目录 / 分屏 / 全屏 / 过程）。 |
+| `src/client/research-final/panel-state.ts` | research-final/panel-state.ts —— 终稿页签里必须跨「studio ↔ sidebar」重挂存活的阅读态。 |
+| `src/client/research-final/prefill.ts` | research-final/prefill.ts —— 「填入草稿」的**非破坏性**预填决策（BUG-640）。 |
 | `src/client/research-final/StudioInspectorPane.tsx` | StudioInspectorPane.tsx —— 全屏三栏精读台右侧常驻对照栏（证据卡速览 / Critic 核查清单）。 |
 | `src/client/research-final/useEvidencePreview.ts` | useEvidencePreview.ts —— 终稿行内悬停与全屏右栏对照共用的证据卡懒加载与 LRU 缓存 hook。 |
 | `src/client/research-graph/DagMap.tsx` | DagMap.tsx — 研究图谱的 DAG 小图（纯展示：吃 GraphNodeView[]，画 SVG，回调选中；支持全屏宽画布舒展）。 |
@@ -97,6 +102,8 @@
 | `src/client/rightbar-nav.ts` | rightbar-nav.ts — 右栏跨会话资源/页签导航闭包工厂（BUG-459 / BUG-471 / BUG-479）。 |
 | `src/client/run-source-browser.ts` | run-source-browser.ts —— RunSource 的浏览器适配器（run-context 的 client 半）。 |
 | `src/client/session-follow.ts` | session-follow.ts — journal follow 的装配层（wire 帧 → 观察面领域帧）。 |
+| `src/client/session-observation.ts` | session-observation.ts —— 观察面的会话解算：队员子会话 → 持久父 Lead 会话（BUG-653）。 |
+| `src/client/session-start-ownership.ts` | session-start-ownership.ts —— 研究产品接管「裸 startSession()」（BUG-646）。 |
 | `src/client/session-stream-store.ts` | session-stream-store.ts —— 按 sessionId 引用计数复用单条 remote.session.follow 流。 |
 | `src/client/SidebarBrowserSections.tsx` | SidebarBrowserSections.tsx —— 左侧栏参谋台各分组渲染段（进行中 / 研究报告 / 其他对话 / 已归档）。 |
 | `src/client/SidebarRowMenu.tsx` | SidebarRowMenu.tsx —— 左侧栏参谋台行级原生操作菜单与弹窗（100% 复用 DSH Menu / Modal / Button）。 |

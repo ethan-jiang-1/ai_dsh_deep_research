@@ -5,7 +5,7 @@
 // 选择器仍在页面上生效。作用域仍是"整页匹配 vendor 稳定钩子 / 契约锚点"；fail-soft：vendor 删钩子时规则只是不再命中。
 // 移除条件：vendor 卡头自带换行/最小宽后移除问卡补丁；上游 ui-conversation 暴露 conversation.hero.brand.name / headline 后移除 Hero 补丁。
 
-import { RESEARCH_HERO_BRAND_MARK_SLOT } from './keys.ts'
+import { RESEARCH_HERO_BRAND_MARK_SLOT, RESEARCH_HERO_OPTIONS_SLOT } from './keys.ts'
 
 const MARKER = 'data-dsh-deep-research'
 let installed = 0
@@ -79,4 +79,43 @@ export function installHeroHeadlineOverrideStyles(): () => void {
   acquire()
   document.head.appendChild(style)
   return () => { style.remove(); release() }
+}
+
+/**
+ * 空白会话 Hero 控件行的窄视口收口（BUG-642）。
+ *
+ * 上游 `ConversationRoot.module.css` 把 `.heroWorkspaceRow` 钉为不换行的 `display:flex`、`.heroOptions`
+ * 为 `flex:none;margin-left:auto`——390px 窄视口扣掉 55px rail 后中间列仅约 335px，
+ * WorkspaceChip + AgentPresetChip + 完整文案的「自动托管 · 偏好」之和超出该宽度，
+ * 偏好入口被右边界裁掉且 `elementFromPoint` 落空。包内以契约锚点
+ * `[data-slot="conversation.hero.options"]` 收口：允许该行换行、允许槽位自身收缩，
+ * 具体按钮的省略号裁剪住 `HeroResearchOptions.module.css`（`.chip` / `.chipLabel`）。
+ * 移除条件：上游 ui-conversation 为 hero 控件行提供有界换行/压缩策略后删除本函数。
+ */
+export function installHeroOptionsNarrowStyles(): () => void {
+  const style = document.createElement('style')
+  style.setAttribute(MARKER, 'hero-options-narrow')
+  style.textContent = [
+    `html[${MARKER}] :has(> [data-slot="${RESEARCH_HERO_OPTIONS_SLOT}"]){flex-wrap:wrap;row-gap:6px;min-width:0;max-width:100%}`,
+    `html[${MARKER}] [data-slot="${RESEARCH_HERO_OPTIONS_SLOT}"]{flex:0 1 auto;min-width:0;max-width:100%;margin-left:0}`,
+  ].join('\n')
+  acquire()
+  document.head.appendChild(style)
+  return () => { style.remove(); release() }
+}
+
+/**
+ * 驾驶舱页面级样式补丁的单一装配口：五段各自独立 `<style>` + refcount 标记，
+ * 入口只需一个 `scoped.effect`（拆开注册曾让 index.ts 越过 500 行客户单文件上限）。
+ * @returns 组合 disposer（按反向顺序移除，refcount 归零时摘掉 `<html>` 归属标记）。
+ */
+export function installCockpitStylePatches(): () => void {
+  const disposers = [
+    installQuestionCardNarrowFix(),
+    installMethodCoachPortalStyles(),
+    installMethodLibrarySelectionStyles(),
+    installHeroHeadlineOverrideStyles(),
+    installHeroOptionsNarrowStyles(),
+  ]
+  return () => { for (const dispose of disposers.reverse()) dispose() }
 }

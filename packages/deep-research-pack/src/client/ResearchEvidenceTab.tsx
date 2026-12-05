@@ -27,6 +27,8 @@ const BUILTIN_LENS_IDS = new Set([
 
 export interface ResearchEvidenceTabInjected {
   readonly runSource: (sessionId: SessionId) => RunSource
+  /** 退出/切换右栏全屏（BUG-654）：全屏阅读证据卡时插入引用必须退全屏才能看见主输入框。 */
+  readonly toggleFullscreen?: () => void
 }
 
 export type ResearchEvidenceTabProps = PropsRuntime<'sidebar.right.pane.tab'>
@@ -151,6 +153,8 @@ export function ResearchEvidenceTab(props: ResearchEvidenceTabProps): ReactNode 
     if (inputActions === undefined) return
     const span = inputActions.captureInsertion()
     if (!inputActions.insertText(`${mentionText} `, span)) return
+    // BUG-654：插入成功即退出全屏——否则全屏遮罩继续盖住输入框与左栏，用户看不到刚填的草稿。
+    if (tab.sidebar?.fullscreen === true) props.toggleFullscreen?.()
     setInserted(true)
     if (feedbackTimerRef.current !== null) clearTimeout(feedbackTimerRef.current)
     feedbackTimerRef.current = setTimeout(() => setInserted(false), 1600)

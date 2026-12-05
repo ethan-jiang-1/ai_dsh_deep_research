@@ -3,12 +3,18 @@
   align-items: center;
   gap: 6px;
   flex-wrap: wrap;
+  /* BUG-642：窄视口下槽位可能只剩几十 px，按钮必须能收缩并按需换行，而不是顶出右边界。 */
+  min-width: 0;
+  max-width: 100%;
+  justify-content: flex-end;
 }
 
 .chip {
   display: inline-flex;
   align-items: center;
   gap: 5px;
+  min-width: 0;
+  max-width: 100%;
   padding: 4px 10px;
   border-radius: 999px;
   border: 0.5px solid var(--dsw-alias-border-l2);
@@ -18,6 +24,19 @@
   line-height: 1.2;
   cursor: pointer;
   transition: border-color 120ms ease, color 120ms ease, background-color 120ms ease;
+}
+
+.chip > svg {
+  flex: none;
+}
+
+/* 文案是唯一可裁的部分：图标与箭头保持固定宽，标题超长走省略号。 */
+.chipLabel {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .chip:hover {

@@ -74,6 +74,21 @@ function activePhaseRank(phase: ResearchRunPhase | undefined): number {
   }
 }
 
+/**
+ * 内部方法编辑会话（`method-editor` 预设或 `method-coach-*` id）：**不得**充当研究工作台锚点。
+ * 与 `isInternalMethodCoach` 的区别：这里不做 run 投影豁免——锚点选择没有「先当教练再用作研究」的
+ * 过渡态，任何命中都直接排除（BUG-648）。
+ */
+export function isInternalMethodSession(row: {
+  readonly id: string
+  readonly agentPreset?: string
+  readonly projectionValues?: Readonly<Record<string, unknown>>
+}): boolean {
+  const projected = row.projectionValues?.agentPreset
+  const preset = row.agentPreset ?? (typeof projected === 'string' ? projected : undefined)
+  return preset === 'method-editor' || row.id.startsWith('method-coach-')
+}
+
 function isInternalMethodCoach(item: SidebarSessionItem): boolean {
   const proj = item.projection
   if (proj !== null && (proj.phase !== 'idle' || proj.slug !== null)) return false

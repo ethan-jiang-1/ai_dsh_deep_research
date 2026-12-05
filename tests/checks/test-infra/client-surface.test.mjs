@@ -28,6 +28,8 @@ const CLIENT_SMOKE_ONLY = {
   'locales/en-fold': '字典折算内部件：经 locales.ts 间接覆盖，键集由 client-locale 契约对账',
   'locales/zh-fold': '字典折算内部件：经 locales.ts 间接覆盖，键集由 client-locale 契约对账',
   'useContainerWidth': 'React ResizeObserver DOM hook：经 ResearchFinalTab / ResearchGraphTab / MethodLibraryView 窄容器测试与真浏览器覆盖',
+  'research-final/panel-state': 'React 状态 hook（16:9 演示态提升）：行为由 prefill.spec 的终稿全屏重挂用例与 ResearchFinalTab 直测覆盖，无独立纯逻辑',
+  'directory-browse-wiring': 'SlotRegistry 装配件：注册 shell.overlay 弹窗，行为由 research-bugs-640-656.spec 的 browse 用例与真挂载冒烟覆盖',
 }
 
 const TSX_SMOKE_ONLY = '所有 .tsx 组件归真浏览器装配面（client-load.entry）；组件逻辑抽到 src/lib 或 src/client 纯件后由本契约接管'

@@ -117,12 +117,6 @@ export function ResearchGraphTab(props: ResearchGraphTabProps): ReactNode {
     return bind({ refresh: retry })
   }, [tabInfo, retry])
   useEffect(() => {
-    if (navNodeId !== null && navNodeId !== '') {
-      setGraphView('current')
-      setExpandedId(navNodeId)
-    }
-  }, [navNodeId, navRevision, setGraphView])
-  useEffect(() => {
     if (scrollRequest === null || graphView !== 'current') return
     const target = cardRefs.current.get(`selected:${scrollRequest.id}`)
       ?? cardRefs.current.get(`list:${scrollRequest.id}`)
@@ -154,6 +148,29 @@ export function ResearchGraphTab(props: ResearchGraphTabProps): ReactNode {
   const counts = countsOf(tasks, memberStatus)
   const planNodes: readonly PlanNode[] = plan?.nodes ?? []
   const planNodeById = new Map(planNodes.map((node) => [node.id, node]))
+  // 引用 id → 顶层可展开节点：已是顶层即原样，子节点沿 parent 上溯（防环）。
+  const navTopId: string | null = (() => {
+    if (navNodeId === null || navNodeId === '') return null
+    let current = navNodeId
+    const seen = new Set<string>()
+    while (!seen.has(current)) {
+      seen.add(current)
+      const parent = planNodeById.get(current)?.parent
+      if (parent === undefined || parent === null || parent === '' || !planNodeById.has(parent)) return current
+      current = parent
+    }
+    return current
+  })()
+
+  // 依赖数组在渲染期求值，故本 effect 必须排在 `navTopId` 之后（BUG-651）。
+  // BUG-651 (解算见上)：`@drt_<slug>/W3.1.1` 这类复合子节点引用必须落到它所属的顶层节点卡片——
+  // 顶层图只画 `topPlanNodes`，直接 `setExpandedId('W3.1.1')` 会让 `selectedNode` 永远为 null。
+  // 解算链沿 `parent` 上溯到最顶祖先（带环保护），展开父卡后子节点明细随卡片一起可见。
+  useEffect(() => {
+    if (navNodeId === null || navNodeId === '') return
+    setGraphView('current')
+    setExpandedId(navTopId)
+  }, [navNodeId, navRevision, navTopId, setGraphView])
   const topPlanNodes: readonly PlanNode[] = (plan?.topLevel ?? planNodes)
     .filter((node, index, all) => all.findIndex((candidate) => candidate.id === node.id) === index)
   const childrenByParent = plan?.childrenByParent ?? new Map<string, readonly PlanNode[]>()

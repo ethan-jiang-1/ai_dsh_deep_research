@@ -60,6 +60,8 @@ export interface ResearchSidebarBrowserInjected {
   readonly useActionNotices?: (<T>(selector: (note: { readonly seq: number; readonly message: string } | null) => T) => T) | undefined
   readonly useSelectedWorkspacePath?: (<T>(selector: (path: string | null) => T) => T) | undefined
   readonly onSelectWorkspacePath?: ((next: string | null) => void) | undefined
+  /** 离场门控（BUG-649）：方法库脏草稿/写盘在途时切工作区必须先问过 Hub 守卫。 */
+  readonly guardLeave?: (() => boolean) | undefined
 }
 
 const useZeroRequests = <T,>(selector: (count: number) => T): T => selector(0)
@@ -83,6 +85,7 @@ export function ResearchSidebarBrowser({
   useActionNotices = useNullNotices,
   useSelectedWorkspacePath = useNullWorkspacePath,
   onSelectWorkspacePath,
+  guardLeave,
   t,
 }: ResearchSidebarBrowserProps): ReactNode {
   const sessionsState = useSessions((state) => state)
@@ -103,6 +106,7 @@ export function ResearchSidebarBrowser({
   const [localWorkspacePath, setLocalWorkspacePath] = useState<string | null>(null)
   const selectedWorkspacePath = onSelectWorkspacePath !== undefined ? sharedWorkspacePath : localWorkspacePath
   const selectWorkspacePath = (next: string | null): void => {
+    if (guardLeave !== undefined && !guardLeave()) return
     setLocalWorkspacePath(next)
     onSelectWorkspacePath?.(next)
   }

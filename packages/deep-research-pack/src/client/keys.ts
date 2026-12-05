@@ -104,6 +104,10 @@ export const RESEARCH_TURN_DATA_KEY = 'deep-research-milestone'
 
 /** 全局「研究工作台（Research Hub）」左侧导航入口与 main keyed 面板（M6）。 */
 export const RESEARCH_HUB_MAIN_SLOT = 'main'
+/** 帧级覆盖层列表槽（对话框/提示；`shell.overlay`）。 */
+export const RESEARCH_SHELL_OVERLAY_SLOT = 'shell.overlay'
+/** 包内目录浏览弹窗在覆盖层里的条目 id（`browse` 能力下选择工作区目录，BUG-644）。 */
+export const RESEARCH_DIRECTORY_BROWSE_ID = 'deep-research-directory-browse'
 export const RESEARCH_HUB_PANEL_SLOT = 'sidebar.panellist'
 export const RESEARCH_HUB_PANEL_ID = 'deep-research-hub'
 

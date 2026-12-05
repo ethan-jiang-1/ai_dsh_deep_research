@@ -12,6 +12,7 @@ import { instructionOf } from '../lib/method-library/library-fold.ts'
 import { BUILTIN_PREFERENCES } from '../lib/shared/config-tables.ts'
 import { displayNameOf } from './builtin-display.ts'
 import { useConfigFeed, type ResearchConfigTabInjected } from './research-config/useConfigFeed.ts'
+import { useObservedSessionId } from './session-observation.ts'
 import { DefaultsPanel } from './defaults/DefaultsPanel.tsx'
 import css from './research-config/config.module.css'
 
@@ -27,10 +28,12 @@ export function ResearchConfigTab(props: ResearchConfigTabProps): ReactNode {
   const tabInfo = typeof (props as { useTabInfo?: () => { tab?: { actions?: { bindCommands?: (c: { refresh: () => void }) => () => void } } } }).useTabInfo === 'function'
     ? (props as { useTabInfo: () => { tab?: { actions?: { bindCommands?: (c: { refresh: () => void }) => () => void } } } }).useTabInfo()
     : undefined
+  // BUG-653：队员子会话不再当研究锚点——读面与「选方法（发给 Lead）」统一回溯父 Lead 会话，
+  // 否则 follow/写读全被 host 的 subagent 地址守卫拒，且会把 Lead 指令误发进只读路由子会话。
+  const sessionId = useObservedSessionId(props.useSession, props.sessionId)
   const {
     entries, switchOpen, setSwitchOpen, sending, receipt, send, adoption, retryAdoption, libraryRead, reload,
-  } = useConfigFeed(props)
-  const sessionId = props.sessionId
+  } = useConfigFeed({ ...props, sessionId })
   const { defaults } = props
   useEffect(() => {
     const bind = tabInfo?.tab?.actions?.bindCommands

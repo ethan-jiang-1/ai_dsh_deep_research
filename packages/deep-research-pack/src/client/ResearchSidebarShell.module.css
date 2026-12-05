@@ -420,6 +420,80 @@
   gap: 4px;
 }
 
+/* ── BUG-645：Windows 桌面标题栏对等规则（逐条镜像 ui-sidebar `SidebarRoot.module.css` 的
+   `:global([data-windows-titlebar])` 族）。AppFrame 在 `data-windows-titlebar` 收起态把
+   `.sidebarCol` 压到 `width: 0; overflow: hidden` 且不挂 `shell.leading`，展开钮与「新研究」
+   只能靠这些 `position: fixed` 规则浮到标题栏左侧；漏迁即两者一并消失、鼠标无法恢复侧栏。── */
+:global([data-windows-titlebar]) .root .logoRow {
+  height: 40px;
+  margin: 0;
+  padding: 0;
+}
+
+:global([data-windows-titlebar]) .iconButton.toggle {
+  position: fixed;
+  top: calc((var(--dsh-windows-titlebar-height) - 28px) / 2);
+  left: 12px;
+  z-index: 30;
+  -webkit-app-region: no-drag;
+}
+
+:global([data-windows-titlebar]) .root.collapsed .logoRow {
+  height: 0;
+}
+
+:global([data-windows-titlebar]) .root:not(.collapsed) .brand {
+  padding-left: 4px;
+}
+
+:global([data-windows-titlebar]) .root.collapsed {
+  padding: 0;
+}
+
+:global([data-windows-titlebar]) .root:not(.collapsed) .newResearch {
+  margin-top: 8px;
+  margin-left: 0;
+}
+
+:global([data-windows-titlebar]) .collapsed .panelList,
+:global([data-windows-titlebar]) .collapsed .regionArea,
+:global([data-windows-titlebar]) .collapsed .footArea {
+  display: none;
+}
+
+:global(html[data-windows-titlebar]:has([data-sidebar-collapsed='true'])) {
+  --dsh-windows-menu-start: 84px;
+}
+
+:global([data-windows-titlebar]) .collapsed .newResearch {
+  position: fixed;
+  top: calc((var(--dsh-windows-titlebar-height) - 28px) / 2);
+  left: 48px;
+  margin: 0;
+  padding: 0;
+  border: none;
+  z-index: 30;
+  -webkit-app-region: no-drag;
+}
+
+:global([data-windows-titlebar]) .railIn .iconButton,
+:global([data-windows-titlebar]) .railIn .newResearch {
+  animation: none;
+}
+
+:global([data-windows-titlebar]) .collapsed .iconButton.toggle,
+:global([data-windows-titlebar]) .collapsed .newResearch {
+  width: 28px;
+  height: 28px;
+  border-radius: var(--dsw-radius-sm);
+  color: var(--dsw-alias-label-secondary);
+}
+
+/* 上游在标题栏收起态恢复面板图标（通用 `.collapsed .toggle .panelIcon` 的 display:none 不再适用）。 */
+:global([data-windows-titlebar]) .collapsed .toggle .panelIcon {
+  display: inline;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .wide,
   .fading > *,

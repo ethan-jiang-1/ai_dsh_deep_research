@@ -39,6 +39,14 @@ export interface BriefViewProps {
   readonly brief: BriefDocument
   readonly onOpenEvidence: (relPath: string) => void
   readonly t: TranslateNS<'deepResearchPack'>
+  /**
+   * 受控的演示模式与页码（BUG-656）：全屏切换会重挂本组件，状态必须由页签体持有才有连续性。
+   * 三件都不传 = 自持局部状态（既有调用点与单测不受影响）。
+   */
+  readonly slideMode?: boolean
+  readonly slideIndex?: number
+  readonly onSlideModeChange?: (mode: boolean) => void
+  readonly onSlideIndexChange?: (index: number) => void
 }
 
 function tierToneOf(tier: BriefEvidenceTier): TagTone {
@@ -123,9 +131,21 @@ export function downloadBriefDeckHtml(
   setTimeout(() => { URL.revokeObjectURL(url) }, 1000)
 }
 
-export function BriefView({ brief, onOpenEvidence, t }: BriefViewProps): ReactNode {
-  const [slideMode, setSlideMode] = useState(false)
-  const [slideIndex, setSlideIndex] = useState(0)
+export function BriefView({ brief, onOpenEvidence, t, slideMode, slideIndex, onSlideModeChange, onSlideIndexChange }: BriefViewProps): ReactNode {
+  const [localSlideMode, setLocalSlideMode] = useState(false)
+  const [localSlideIndex, setLocalSlideIndex] = useState(0)
+  const controlled = slideMode !== undefined || slideIndex !== undefined
+  const mode = slideMode ?? localSlideMode
+  const index = slideIndex ?? localSlideIndex
+  const setSlideMode = (next: boolean): void => {
+    if (slideMode !== undefined) onSlideModeChange?.(next)
+    else setLocalSlideMode(next)
+  }
+  const setSlideIndex = (next: number | ((prev: number) => number)): void => {
+    const value = typeof next === 'function' ? next(index) : next
+    if (slideIndex !== undefined) onSlideIndexChange?.(value)
+    else setLocalSlideIndex(value)
+  }
 
   const slides: Array<{ readonly id: string; readonly render: () => ReactNode }> = []
 
@@ -360,25 +380,26 @@ export function BriefView({ brief, onOpenEvidence, t }: BriefViewProps): ReactNo
   }
 
   const totalSlides = slides.length
-  const safeIndex = Math.max(0, Math.min(totalSlides - 1, slideIndex))
+  const safeIndex = Math.max(0, Math.min(totalSlides - 1, index))
 
+  // 非受控时文档变化才回到第一页；受控时复位归页签体（重挂不得清零，BUG-656）。
   useEffect(() => {
-    setSlideIndex(0)
-  }, [brief])
+    if (!controlled) setLocalSlideIndex(0)
+  }, [brief, controlled])
 
-  const visibleSlides = slideMode ? [slides[safeIndex]!] : slides
+  const visibleSlides = mode ? [slides[safeIndex]!] : slides
 
   return (
-    <div className={css.root} data-testid="final-brief-view" data-brief-mode={slideMode ? 'slides' : 'scroll'}>
+    <div className={css.root} data-testid="final-brief-view" data-brief-mode={mode ? 'slides' : 'scroll'}>
       <div className={css.modeBar}>
-        <Pill active={!slideMode} onClick={() => { setSlideMode(false) }}>
+        <Pill active={!mode} onClick={() => { setSlideMode(false) }}>
           {t('finalBriefModeScroll')}
         </Pill>
-        <Pill active={slideMode} data-testid="brief-slide-mode-toggle" onClick={() => { setSlideMode(true) }}>
+        <Pill active={mode} data-testid="brief-slide-mode-toggle" onClick={() => { setSlideMode(true) }}>
           {t('finalBriefModeSlides')}
         </Pill>
         <span className={css.modeSpacer} />
-        {slideMode && (
+        {mode && (
           <div className={css.slideNav}>
             <Button
               variant="outline"
@@ -408,7 +429,7 @@ export function BriefView({ brief, onOpenEvidence, t }: BriefViewProps): ReactNo
           <section
             key={s.id}
             data-brief-slide={s.id}
-            className={`${css.slide} ${slideMode ? (css.slideDeckActive ?? '') : ''}`}
+            className={`${css.slide} ${mode ? (css.slideDeckActive ?? '') : ''}`}
           >
             {s.render()}
           </section>

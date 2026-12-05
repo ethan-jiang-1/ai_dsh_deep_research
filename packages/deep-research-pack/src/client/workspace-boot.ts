@@ -6,6 +6,7 @@ import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import {
   CURRENT_SESSION_KEY, PRODUCT_WORKSPACE_KEY, needsProductSwitch, pickProductWorkspace, readCurrentSessionId,
 } from './startup.ts'
+import { isNativePickUnavailable } from './directory-browse.ts'
 
 /** vendor uiWorkspace 的导航面（本包不新增 peer）。 */
 export interface UiWorkspaceLike {
@@ -30,12 +31,20 @@ export interface SessionsLike {
   readonly list: { getSnapshot(): { readonly phase: 'pending' | 'ready'; readonly byId: Record<string, { readonly cwd?: string } | undefined> } }
 }
 
+/** browse 能力下的目录选择面（BUG-644：native pick 不可用时的包内浏览弹窗）。 */
+export interface WorkspaceDirectoryBrowse {
+  /** 打开浏览弹窗并等用户选定；取消 = null。 */
+  pick(): Promise<string | null>
+}
+
 /** 注入位：storage 缺省 = localStorage（测试传内存实现）。 */
 export interface WorkspaceBootDeps {
   readonly workspaces: WorkspacesLike
   readonly sessions: SessionsLike
   readonly uiWorkspace: UiWorkspaceLike
   readonly storage?: Pick<Storage, 'getItem' | 'setItem'>
+  /** 可选：browse 能力下的目录浏览（缺省 = 只有 native 一条路）。 */
+  readonly browse?: WorkspaceDirectoryBrowse
 }
 
 /** 等列表就绪（pending → ready）；超时返回当前快照（不抛——调用方用快照继续）。 */
@@ -52,10 +61,23 @@ export async function waitReady<T extends { readonly phase: 'pending' | 'ready' 
 }
 
 /** 建启动期动作：chooseWorkspace（首屏选目录）/ ensureProductWorkspace（恢复记忆）/ workspaceOf（卡片路径）。 */
-export function createWorkspaceBoot({ workspaces, sessions, uiWorkspace, storage = localStorage }: WorkspaceBootDeps) {
+export function createWorkspaceBoot({ workspaces, sessions, uiWorkspace, storage = localStorage, browse }: WorkspaceBootDeps) {
+  /**
+   * 取一个目录：native 文件框优先；只有「宿主只提供 browse 能力」这一种失败退回包内浏览弹窗，
+   * 其它失败原样上抛（BUG-644：不把权限/网络错误伪装成可浏览）。
+   */
+  const pickDirectoryPath = async (): Promise<string | null> => {
+    try {
+      return await uiWorkspace.pickDirectory()
+    } catch (cause) {
+      if (browse === undefined || !isNativePickUnavailable(cause)) throw cause
+      return await browse.pick()
+    }
+  }
+
   /** 首屏 onboarding：选目录 → 登记 Workspace → 记住 id → 开 Lead 会话。 */
   const chooseWorkspace = async (): Promise<void> => {
-    const path = await uiWorkspace.pickDirectory()
+    const path = await pickDirectoryPath()
     if (path === null) return
     const workspace = await workspaces.create({ path })
     storage.setItem(PRODUCT_WORKSPACE_KEY, workspace.workspaceId)

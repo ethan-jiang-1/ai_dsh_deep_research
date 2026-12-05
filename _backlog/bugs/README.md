@@ -16,12 +16,13 @@
 
 ## 活跃列表
 
-| 卡 | 状态 | 严重级 | 一句话 |
-|---|---|---|---|
-|（当前无活跃缺陷卡）| — | — | 全部 45 张活跃缺陷卡（`BUG-595`–`BUG-639`）已修复归档至 [fixed 池](../_archived/fixed_bugs/README.md) |
+（当前零活跃缺陷卡。2026-12-05 的 17 张 P1（BUG-640…656）已全部修复归档到 [fixed 池](../_archived/fixed_bugs/README.md)。）
+
 ---
 
 ## 最近归档
+
+- 2026-12-05：[驾驶舱快捷键所有权、离场守卫、全屏/分屏、草稿安全与引用导航批（BUG-640…656）](../_archived/settled_issues/2026-12-05-cockpit-shortcuts-fs-refs-17-bug-batch.md)（批 Note = [2026-12-05-cockpit-shortcuts-fs-refs-17-bug-batch](../../notes/implemented/bug-fix/2026-12-05-cockpit-shortcuts-fs-refs-17-bug-batch.md)；17 卡全部红→绿修复并归档至 [fixed 池](../_archived/fixed_bugs/README.md)，残余 = 646 桌面端四条命令的上游接管面、641/642/645 真机几何复测）
 
 - 2026-12-05：[打包门禁、方法库并发、Host 生命周期、纯折算与驾驶舱全量批（BUG-595…639）](../_archived/settled_issues/2026-12-05-cockpit-host-gates-full-bug-batch.md)（批 Note = [2026-12-05-cockpit-host-gates-full-bug-batch](../../notes/implemented/bug-fix/2026-12-05-cockpit-host-gates-full-bug-batch.md)；全量 45 卡完成红→绿修复与归档至 [fixed 池](../_archived/fixed_bugs/README.md)）
 

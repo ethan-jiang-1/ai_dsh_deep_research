@@ -301,6 +301,7 @@ export function SidebarWorkspaceBar({
   return (
     <div className={css.wsBar}>
       <Menu
+        className={css.wsPickerRoot}
         open={open}
         onClose={() => { setOpen(false) }}
         items={[

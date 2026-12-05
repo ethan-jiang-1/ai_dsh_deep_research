@@ -447,4 +447,12 @@ export const enCockpit: Record<CockpitLocaleKey, string> = {
   statusProtocolLengthMax: 'up to {max} {unit}',
   cmdDefaultsLabel: 'Project defaults',
   cmdDefaultsDesc: 'Project research defaults',
+  directoryBrowseTitle: 'Select workspace directory',
+  directoryBrowseDesc: 'This host offers in-app browsing only (no native file dialog): drill into the target folder, then choose "Use this folder".',
+  directoryBrowsePick: 'Use this folder',
+  directoryBrowseHome: 'Home',
+  directoryBrowseLoading: 'Loading…',
+  directoryBrowseEmpty: 'No subfolders here',
+  directoryBrowseTruncated: 'Too many subfolders; only the beginning is shown.',
+  directoryBrowseShowHidden: 'Show hidden folders',
 }

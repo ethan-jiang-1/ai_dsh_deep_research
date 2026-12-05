@@ -25,6 +25,8 @@ import { evidenceAddressOf, isEvidenceAddress, normalizeEvidenceRelPath } from '
 import type { EvidencePreviewEntry } from '../lib/run/evidence-preview.ts'
 import { linkifyEvidenceCitations } from '../lib/run/citation-linkify.ts'
 import { BriefView, downloadBriefDeckHtml } from './research-final/BriefView.tsx'
+import { useDraftPrefill, type DraftSelectorHook } from './research-final/prefill.ts'
+import { useBriefSlides } from './research-final/panel-state.ts'
 import { buildFinalBars, expectedBriefNameOf, fetchWatchVersion, resolveLoadedView, shouldShowStudioToc } from './research-final/brief-status.ts'
 import { CitationHoverLayer } from './research-final/CitationHoverLayer.tsx'
 import { ClaimsAuditView } from './research-final/ClaimsAuditView.tsx'
@@ -96,7 +98,16 @@ export function ResearchFinalTab(props: ResearchFinalTabProps): ReactNode {
   const [reviewVerdict, setReviewVerdict] = useState<ReviewVerdict>('absent')
   const [reviewDetail, setReviewDetail] = useState<string | null>(null)
   const [claimsSummary, setClaimsSummary] = useState<ClaimsAuditSummary | null>(null)
-  const [prefilledCopy, setPrefilledCopy] = useState<string | null>(null)
+  // BUG-656：16:9 演示模式与页码住页签体——全屏切换会重挂 `BriefView`，状态留在子组件里就会被清零。
+  const briefSlides = useBriefSlides(file === null ? '' : `${sessionId ?? ''}:${plan?.dir ?? ''}:${file.path}`)
+  // BUG-640：预填必须能看见「框里现在是什么」——读不到草稿时只追加，绝不整框替换。
+  const draftSurface = props as { inputActions?: InputActions; useInput?: DraftSelectorHook }
+  const { prefilledCopy, prefillDraft, resetPrefill } = useDraftPrefill({
+    inputActions: draftSurface.inputActions,
+    useInput: draftSurface.useInput,
+    isFullscreen,
+    toggleFullscreen: props.toggleFullscreen,
+  })
   const [stale, setStale] = useState(false)
   const [resolved, setResolved] = useState<string | null>(null)
   const [view, setView] = useState<FinalView>('reader')
@@ -212,7 +223,7 @@ export function ResearchFinalTab(props: ResearchFinalTabProps): ReactNode {
     setText(null); setReaderText(null); setBriefDoc(null); setDraftText(null); setReaderName(null); setBriefName(null); setShownVersion(null)
     setFallback(false); setBodyState('absent'); setReaderState('absent'); setBriefState('absent'); setReviewVerdict('absent'); setReviewDetail(null)
     targetNamesRef.current = { audit: '', readerName: null, briefName: null, watchBriefName: null }
-    setStale(false); setResolved(null); setView('reader'); setInspectedRel(null); setInspectedEntry(null); setPrefilledCopy(null)
+    setStale(false); setResolved(null); setView('reader'); setInspectedRel(null); setInspectedEntry(null); resetPrefill()
     userSelectedViewRef.current = false
     viewRef.current = 'reader'; targetRef.current = null; versionRef.current = null
     void load(controller.signal)
@@ -224,7 +235,7 @@ export function ResearchFinalTab(props: ResearchFinalTabProps): ReactNode {
       manualControllerRef.current?.abort()
       manualControllerRef.current = null
     }
-  }, [load])
+  }, [load, resetPrefill])
 
   useEffect(() => {
     const names = targetNamesRef.current
@@ -339,18 +350,7 @@ export function ResearchFinalTab(props: ResearchFinalTabProps): ReactNode {
     else openEvidenceSplit(rawPath)
   }, [sessionId, plan, studioActive, inspectInStudio, openEvidenceSplit])
 
-  const inputActions = (props as { inputActions?: InputActions }).inputActions
-  const prefillDraft = (copyText: string): void => {
-    if (inputActions === undefined) return
-    if (isFullscreen) props.toggleFullscreen?.()
-    if (prefilledCopy !== null) {
-      inputActions.setDraft(copyText)
-    } else {
-      const span = inputActions.captureInsertion()
-      if (!inputActions.insertText(copyText, span)) inputActions.setDraft(copyText)
-    }
-    setPrefilledCopy(copyText)
-  }
+  const inputActions = draftSurface.inputActions
 
   const requested = view === 'draft' || view === 'claims' || view === 'brief' ? 'audit' : view
   const decision = finalViewOf({ body: bodyState, reader: readerState, requested })
@@ -401,7 +401,15 @@ export function ResearchFinalTab(props: ResearchFinalTabProps): ReactNode {
 
   const proseContent = showingBrief && briefDoc !== null ? (
     <>
-      <BriefView brief={briefDoc} onOpenEvidence={openEvidence} t={props.t} />
+      <BriefView
+        brief={briefDoc}
+        onOpenEvidence={openEvidence}
+        t={props.t}
+        slideMode={briefSlides.slides.mode}
+        slideIndex={briefSlides.slides.index}
+        onSlideModeChange={briefSlides.setMode}
+        onSlideIndexChange={briefSlides.setIndex}
+      />
       {followupFooter}
     </>
   ) : (

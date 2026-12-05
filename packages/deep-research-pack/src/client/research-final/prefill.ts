@@ -1,0 +1,96 @@
+/**
+ * research-final/prefill.ts —— 「填入草稿」的**非破坏性**预填决策（BUG-640）。
+ *
+ * 事故形态：`ResearchFinalTab` 用组件局部 `prefilledCopy !== null` 判断「输入框整框等于上次预填」，
+ * 二次点击或后续回合直接 `setDraft`（vendor 内部 `$getRoot().clear()` + 整段替换），
+ * 静默抹掉用户正在编写的草稿。这里的决策只看**三件可以被观察到的事实**：
+ * 当前草稿文本、上次预填的副本、这次要填的文案——不再假设整框内容。
+ *
+ * 三种动作：
+ *   - `replace`：框里什么都没有 / 框里恰好就是上次预填的那一份 → 整框替换是安全的（也是无缝切换的唯一情形）；
+ *   - `append`：框里有用户自己的内容 → 只在光标处插入，绝不整框覆盖；
+ *   - `skip`：同一条文案已经填过且仍是当前形态 → 不重复叠加。
+ */
+import { useCallback, useState } from 'react'
+
+export type PrefillAction = 'replace' | 'append' | 'skip'
+
+export interface PrefillInput {
+  /** 输入框当前草稿（投影文本）；读不到时传 null（此时一律走 append）。 */
+  readonly currentDraft: string | null
+  /** 上一次「填入草稿」写入的整段文案；从未填过 = null。 */
+  readonly prefilledCopy: string | null
+  /** 本次要填入的文案。 */
+  readonly copyText: string
+}
+
+/** 决定这次「填入草稿」该替换、追加还是跳过。 */
+export function prefillActionOf({ currentDraft, prefilledCopy, copyText }: PrefillInput): PrefillAction {
+  if (copyText === '') return 'skip'
+  if (currentDraft === null) {
+    // 读不到草稿 = 不能判断整框内容：替换有丢失风险，只能追加。
+    return copyText === prefilledCopy ? 'skip' : 'append'
+  }
+  const current = currentDraft.trimEnd()
+  // 同一条文案再点一次 = 无事可做（且整框重写会丢掉用户挂在草稿里的引用胶囊）。
+  if (copyText === prefilledCopy) return 'skip'
+  if (current === '') return 'replace'
+  if (prefilledCopy !== null && current === prefilledCopy.trimEnd()) return 'replace'
+  return 'append'
+}
+
+/** 草稿投影选择器（Session 标准 props 的 `useInput` 结构子集）。 */
+export type DraftSelectorHook = (selector: (state: { readonly draft: string }) => string) => string
+
+/** 宿主没给 `useInput` 时的兜底：读不到草稿 = 决策层只会追加，永不整框替换。 */
+const EMPTY_DRAFT_HOOK: DraftSelectorHook = () => ''
+
+/** 「填入草稿」需要的最小输入面（从页签体注入，便于单测）。 */
+export interface DraftPrefillOptions {
+  readonly inputActions: {
+    captureInsertion(): unknown
+    insertText(text: string, span: never): boolean
+    setDraft(text: string): void
+  } | undefined
+  readonly useInput: DraftSelectorHook | undefined
+  readonly isFullscreen: boolean
+  readonly toggleFullscreen: (() => void) | undefined
+}
+
+/** 预填状态与动作（非受控：本 hook 自持 `prefilledCopy`）。 */
+export interface DraftPrefill {
+  readonly prefilledCopy: string | null
+  readonly prefillDraft: (copyText: string) => void
+  /** 文档重新载入时忘掉上次副本（否则会误判「整框等于上次预填」）。 */
+  readonly resetPrefill: () => void
+}
+
+/**
+ * 「填入草稿」的非破坏性执行器（BUG-640 的组件侧）。
+ * 决策归 `prefillActionOf`；这里只做「替换 / 追加 / 跳过」的落地与状态回报。
+ * @param options - 输入动作、草稿读取、全屏态与退全屏动作。
+ * @returns 上次预填副本（供 UI 判断按钮态）与执行器。
+ */
+export function useDraftPrefill(options: DraftPrefillOptions): DraftPrefill {
+  const [prefilledCopy, setPrefilledCopy] = useState<string | null>(null)
+  const draftHook = options.useInput ?? EMPTY_DRAFT_HOOK
+  const currentDraft = draftHook((state) => state.draft)
+  const { inputActions, isFullscreen, toggleFullscreen } = options
+  const resetPrefill = useCallback((): void => { setPrefilledCopy(null) }, [])
+  const prefillDraft = useCallback((copyText: string): void => {
+    if (inputActions === undefined) return
+    if (isFullscreen) toggleFullscreen?.()
+    const action = prefillActionOf({ currentDraft, prefilledCopy, copyText })
+    if (action === 'skip') return
+    if (action === 'replace') {
+      inputActions.setDraft(copyText)
+      setPrefilledCopy(copyText)
+      return
+    }
+    // 追加失败 = 草稿已被改动或提交锁；什么都不做，**不得**回退成 setDraft 抹掉用户全文。
+    const span = inputActions.captureInsertion() as never
+    if (!inputActions.insertText(copyText, span)) return
+    setPrefilledCopy(copyText)
+  }, [inputActions, isFullscreen, toggleFullscreen, currentDraft, prefilledCopy])
+  return { prefilledCopy, prefillDraft, resetPrefill }
+}

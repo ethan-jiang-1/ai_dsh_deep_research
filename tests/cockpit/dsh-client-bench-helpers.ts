@@ -56,23 +56,37 @@ export function makeObservable<T>(initial: T): MutableObservable<T> {
   }
 }
 
+export interface ShortcutsBenchOptions {
+  /** 输入运行时（`dom.ts` 的 native/web 分支事实源；缺省 web）。 */
+  readonly runtime?: 'web' | 'desktop'
+  /** 平台（macOS Web 的 `Dead` 键判据需要）。 */
+  readonly platform?: 'macos' | 'windows' | 'linux'
+}
+
 export interface ShortcutsBench {
   readonly catalog: MutableObservable<readonly ShortcutCatalogEntry[]>
+  readonly runtime: 'web' | 'desktop'
+  readonly platform: 'macos' | 'windows' | 'linux'
   readonly observeFixedInput: (listener: (input: ShortcutFixedInput) => void) => () => void
   fireKey(
     code: string,
     modifiers?: readonly ShortcutModifierName[],
-    context?: { readonly modal?: string | null; readonly region?: string },
+    context?: { readonly modal?: string | null; readonly region?: string; readonly composing?: boolean },
   ): boolean
   hasListeners(): boolean
 }
 
-/** 创建可控 shortcuts 服务替身（匹配真实 `Shortcuts` 的 `catalog` + `observeFixedInput` 契约）。 */
-export function makeShortcutsBench(initialRows: readonly ShortcutCatalogEntry[] = []): ShortcutsBench {
+/** 创建可控 shortcuts 服务替身（匹配真实 `Shortcuts` 的 `catalog` + `observeFixedInput` + runtime/platform 契约）。 */
+export function makeShortcutsBench(
+  initialRows: readonly ShortcutCatalogEntry[] = [],
+  options: ShortcutsBenchOptions = {},
+): ShortcutsBench {
   const catalog = makeObservable<readonly ShortcutCatalogEntry[]>(initialRows)
   const listeners = new Set<(input: ShortcutFixedInput) => void>()
   return {
     catalog,
+    runtime: options.runtime ?? 'web',
+    platform: options.platform ?? 'macos',
     observeFixedInput(listener: (input: ShortcutFixedInput) => void): () => void {
       listeners.add(listener)
       return () => { listeners.delete(listener) }
@@ -80,7 +94,7 @@ export function makeShortcutsBench(initialRows: readonly ShortcutCatalogEntry[] 
     fireKey(
       code: string,
       modifiers: readonly ShortcutModifierName[] = [],
-      context: { readonly modal?: string | null; readonly region?: string } = {},
+      context: { readonly modal?: string | null; readonly region?: string; readonly composing?: boolean } = {},
     ): boolean {
       let consumed = false
       const gesture: ShortcutGesture = {
@@ -89,7 +103,7 @@ export function makeShortcutsBench(initialRows: readonly ShortcutCatalogEntry[] 
         alt: modifiers.includes('alt'),
         shift: modifiers.includes('shift'),
         meta: modifiers.includes('meta'),
-        composing: false,
+        composing: context.composing === true,
         defaultPrevented: false,
         repeat: false,
       }
@@ -151,7 +165,7 @@ export interface DshClientBench {
   readonly sessionsList: MutableObservable<SessionsListState> | null
   readonly workspacesState: MutableObservable<NonNullable<DshClientBenchOptions['workspaces']>> | null
   readonly shortcuts: ShortcutsBench | null
-  readonly provideShortcuts: (rows?: readonly ShortcutCatalogEntry[]) => ShortcutsBench
+  readonly provideShortcuts: (rows?: readonly ShortcutCatalogEntry[], options?: ShortcutsBenchOptions) => ShortcutsBench
   readonly selectMainPanel: (panelId: string | null) => void
   readonly dispose: () => Promise<void>
 }
@@ -274,11 +288,13 @@ export async function createDshClientBench(options: DshClientBenchOptions = {}):
   }
 
   let shortcuts: ShortcutsBench | null = null
-  const provideShortcuts = (rows: readonly ShortcutCatalogEntry[] = []): ShortcutsBench => {
-    shortcuts = makeShortcutsBench(rows)
+  const provideShortcuts = (rows: readonly ShortcutCatalogEntry[] = [], benchOptions: ShortcutsBenchOptions = {}): ShortcutsBench => {
+    shortcuts = makeShortcutsBench(rows, benchOptions)
     rawCtx.provide('shortcuts', {
       catalog: shortcuts.catalog,
       observeFixedInput: shortcuts.observeFixedInput,
+      runtime: shortcuts.runtime,
+      platform: shortcuts.platform,
     })
     return shortcuts
   }

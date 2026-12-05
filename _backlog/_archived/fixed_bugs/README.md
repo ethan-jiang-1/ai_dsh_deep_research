@@ -6,6 +6,23 @@
 
 | Bug | 标题 | 修复 commit | 日期 |
 |---|---|---|---|
+| [BUG-656](BUG-656-final-fullscreen-toggle-unmounts-brief-slide-mode.md) | 终稿全屏切换重挂 BriefView 丢失 16:9 演示模式与页码 | （BUG-656 批） | 2026-12-05 |
+| [BUG-655](BUG-655-hitl-pending-reveal-status-hijacks-split-final-pane-duplicates-tab.md) | HITL 显性化优先复用兄弟分屏既有状态页签，不再劫持终稿分屏重复新开 | （BUG-655 批） | 2026-12-05 |
+| [BUG-654](BUG-654-evidence-tab-insert-ref-stays-trapped-in-fullscreen.md) | 证据卡全屏插入 @ 引用后自动退出全屏 | （BUG-654 批） | 2026-12-05 |
+| [BUG-653](BUG-653-open-member-child-session-breaks-status-pill-watch-config-with-remote-error.md) | 观察面统一回溯父 Lead 会话（session-observation），交付监听跳过队员会话 | （BUG-653 批） | 2026-12-05 |
+| [BUG-652](BUG-652-milestone-card-open-status-passes-mouse-event-as-session-id.md) | openStatus 注入零参闭包，React 事件不再被当 expectedSessionId | （BUG-652 批） | 2026-12-05 |
+| [BUG-651](BUG-651-graph-tab-drops-composite-child-at-ref-selection.md) | 图谱把复合子节点引用解析到顶层祖先并展开 | （BUG-651 批） | 2026-12-05 |
+| [BUG-650](BUG-650-sidebar-select-panel-bypasses-hub-leave-guard.md) | selectPanel 与 openMember 同受 Hub 离场守卫 | （BUG-650 批） | 2026-12-05 |
+| [BUG-649](BUG-649-workspace-switch-while-method-library-dirty-wipes-draft.md) | 侧栏切工作区先过离场守卫 | （BUG-649 批） | 2026-12-05 |
+| [BUG-648](BUG-648-hub-active-session-fallback-picks-method-coach-resets-workbench.md) | Hub 锚点排除 method-editor / method-coach 内部会话 | （BUG-648 批） | 2026-12-05 |
+| [BUG-647](BUG-647-macos-web-option-cmd-n-dead-key-bypasses-research-sidebar.md) | macOS Web Dead 键按命令手势接住并消费 | （BUG-647 批） | 2026-12-05 |
+| [BUG-646](BUG-646-electron-desktop-shortcuts-bypass-research-sidebar-wiring.md) | 桌面端 session.new 归研究侧（裸 startSession 接管），残余记卡 | （BUG-646 批） | 2026-12-05 |
+| [BUG-645](BUG-645-research-sidebar-shell-misses-windows-titlebar-collapsed-rules.md) | 侧栏壳补 Windows 标题栏收起态固定定位规则族 | （BUG-645 批） | 2026-12-05 |
+| [BUG-644](BUG-644-choose-workspace-fails-under-browse-capability.md) | browse 宿主退回包内目录浏览弹窗（native 优先） | （BUG-644 批） | 2026-12-05 |
+| [BUG-643](BUG-643-blank-session-archive-shortcut-leaks-to-ui-workspace.md) | 空白会话快捷键命中即消费，回漏 ui-workspace 修复 | （BUG-643 批） | 2026-12-05 |
+| [BUG-642](BUG-642-hero-research-options-clips-offscreen-narrow-viewport.md) | hero 控件行窄视口换行与收缩收口 | （BUG-642 批） | 2026-12-05 |
+| [BUG-641](BUG-641-multi-workspace-bar-overflows-sidebar-clips-search.md) | 工作区切换条 flex 收缩，搜索钮不再被挤出 | （BUG-641 批） | 2026-12-05 |
+| [BUG-640](BUG-640-final-prefill-draft-overwrites-existing-composer-draft.md) | 终稿预填三态决策（replace/append/skip），不再整框清空草稿 | （BUG-640 批） | 2026-12-05 |
 | [BUG-639](BUG-639-review-contract-coverage-row-join-exempts-unexplained-blank-lens-cells.md) | review-contract coverageIssues 仅用当前单元格自身文本判定 gap/n/a 豁免 | （review-contract BUG-639） | 2026-12-05 |
 | [BUG-638](BUG-638-doctor-dump-config-ignores-install-anchor-uses-path-only.md) | findDshExecutableForAnchor 按显式安装锚优先解析 DSH 可执行文件并接入 doctor 第 2b 步 | （install-anchor BUG-638） | 2026-12-05 |
 | [BUG-637](BUG-637-run-driver-drops-dsh-allow-stale-profile-env-on-spawn.md) | driverSubprocessEnv 统一构造 run-driver 子进程环境并完整透传 DSH_ALLOW_STALE_PROFILE/profile/home/state | （run-driver-contract BUG-637） | 2026-12-05 |

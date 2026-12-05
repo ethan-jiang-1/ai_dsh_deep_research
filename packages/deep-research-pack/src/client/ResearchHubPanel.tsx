@@ -25,6 +25,7 @@ import {
   type SharedWorkspacesStateLike,
 } from './cross-panel-state.ts'
 import { RESEARCH_TOOL_KEYS } from './keys.ts'
+import { isInternalMethodSession } from '../lib/workspace/sidebar-partition.ts'
 import { RunsView } from './research-hub/RunsView.tsx'
 import { LensesView } from './research-hub/LensesView.tsx'
 import css from './research-hub/hub.module.css'
@@ -90,9 +91,11 @@ export function ResearchHubPanel(props: ResearchHubPanelProps): ReactNode {
     for (const id of sessions.ids) {
       if (archivedSet.has(id)) continue
       const row = sessions.byId[id] as {
-        readonly id: SessionId; readonly origin?: string; readonly retainedBy?: { readonly mainView?: number }
+        readonly id: SessionId; readonly origin?: string; readonly agentPreset?: string
+        readonly retainedBy?: { readonly mainView?: number }
+        readonly projectionValues?: Readonly<Record<string, unknown>>
       } | undefined
-      if (row !== undefined && row.origin !== subagentKind && (row.retainedBy?.mainView ?? 0) > 0) {
+      if (row !== undefined && row.origin !== subagentKind && !isInternalMethodSession(row) && (row.retainedBy?.mainView ?? 0) > 0) {
         return row.id
       }
     }
@@ -105,20 +108,22 @@ export function ResearchHubPanel(props: ResearchHubPanelProps): ReactNode {
     for (const id of sessions.ids) {
       if (archivedSet.has(id)) continue
       const row = sessions.byId[id] as {
-        readonly id: SessionId; readonly origin?: string; readonly cwd?: string; readonly retainedBy?: { readonly mainView?: number }
+        readonly id: SessionId; readonly origin?: string; readonly cwd?: string; readonly agentPreset?: string
+        readonly retainedBy?: { readonly mainView?: number }
+        readonly projectionValues?: Readonly<Record<string, unknown>>
       } | undefined
-      if (row !== undefined && row.origin !== subagentKind && (row.retainedBy?.mainView ?? 0) > 0 && matchesTargetWs(row.cwd)) {
+      if (row !== undefined && row.origin !== subagentKind && !isInternalMethodSession(row) && (row.retainedBy?.mainView ?? 0) > 0 && matchesTargetWs(row.cwd)) {
         return row.id
       }
     }
     if (storedId !== null && !archivedSet.has(storedId)) {
       const row = sessions.byId[storedId as SessionId]
-      if (row !== undefined && row.origin !== subagentKind && matchesTargetWs(row.cwd)) return row.id
+      if (row !== undefined && row.origin !== subagentKind && !isInternalMethodSession(row) && matchesTargetWs(row.cwd)) return row.id
     }
     for (const id of sessions.ids) {
       if (archivedSet.has(id)) continue
       const row = sessions.byId[id]
-      if (row !== undefined && row.origin !== subagentKind && matchesTargetWs(row.cwd)) return row.id
+      if (row !== undefined && row.origin !== subagentKind && !isInternalMethodSession(row) && matchesTargetWs(row.cwd)) return row.id
     }
     return null
   })()

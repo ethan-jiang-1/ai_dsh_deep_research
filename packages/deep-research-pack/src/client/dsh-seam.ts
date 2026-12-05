@@ -14,8 +14,9 @@ import type { DraftInitializationOptions } from '@deepseek-ai/dsh-client-ui-conv
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import type { SessionsLike, UiWorkspaceLike, WorkspacesLike } from './workspace-boot.ts'
 import type { WorkspaceNavLike } from './rightbar-nav.ts'
+import type { DirectoryBrowseFace, DirectoryListingLike } from './directory-browse.ts'
 
-/** 客户端扩展 `uiWorkspace` 操作面（兼容 `UiWorkspaceLike`、`WorkspaceNavLike` 与侧栏行操作）。 */
+/** 客户端扩展 `uiWorkspace` 操作面（兼容 `UiWorkspaceLike`、`WorkspaceNavLike`、browse 目录原语与侧栏行操作）。 */
 export interface ClientUiWorkspaceSeam {
   startSession(workspaceId?: string, options?: DraftInitializationOptions & { readonly agentPreset?: string }): void
   openDirectoryPicker(): Promise<string | null>
@@ -24,11 +25,16 @@ export interface ClientUiWorkspaceSeam {
   unpinSession(sessionId: SessionId): Promise<void>
   archiveSession(sessionId: SessionId, options?: { readonly stopActivity?: boolean }): Promise<void>
   unarchiveSession?(sessionId: SessionId): Promise<void>
+  /** browse 能力原语（宿主只提供 browse 时存在，native 宿主同样可读）。 */
+  listDirectory?(path?: string, signal?: AbortSignal): Promise<DirectoryListingLike>
+  createDirectory?(path: string, name: string): Promise<string>
 }
 
 export interface ClientSessionRowSeam {
   readonly id: SessionId
   readonly blank?: boolean
+  /** 会话来源（`subagent` = 队员子会话；BUG-653 的观察面解算依据）。 */
+  readonly origin?: string
   readonly cwd?: string
   readonly title?: string
   readonly displayTitle?: string
@@ -60,6 +66,24 @@ export function isLayoutPanelActive(layout: ILayout): boolean {
 /** 从客户端 `scoped` 读取已注入的 `uiWorkspace` 服务。 */
 export function clientUiWorkspaceOf(scoped: ClientContext): ClientUiWorkspaceSeam & UiWorkspaceLike & WorkspaceNavLike {
   return (scoped as unknown as { readonly uiWorkspace: ClientUiWorkspaceSeam & UiWorkspaceLike & WorkspaceNavLike }).uiWorkspace
+}
+
+/**
+ * 取 browse 目录原语面；宿主没有 `listDirectory` 时返回 null（调用方据此保持 native-only 行为）。
+ * @param scoped - 已注入 `uiWorkspace` 的客户端上下文。
+ * @returns 结构化的 browse 面，或 null。
+ */
+export function clientDirectoryBrowseOf(scoped: ClientContext): DirectoryBrowseFace | null {
+  const uiWorkspace = clientUiWorkspaceOf(scoped)
+  const listDirectory = uiWorkspace.listDirectory
+  if (typeof listDirectory !== 'function') return null
+  const createDirectory = uiWorkspace.createDirectory
+  return {
+    listDirectory: (path, signal) => listDirectory.call(uiWorkspace, path, signal),
+    ...(typeof createDirectory === 'function'
+      ? { createDirectory: (path: string, name: string) => createDirectory.call(uiWorkspace, path, name) }
+      : {}),
+  }
 }
 
 /** 从客户端 `scoped` 读取 `workspaces` 服务。 */

@@ -1003,6 +1003,16 @@
       "sunset": "随被测模块删除"
     },
     {
+      "path": "tests/cockpit/client/research-bugs-640-656.spec.mjs",
+      "domain": "cockpit",
+      "lane": "spec",
+      "class": "unit-pure",
+      "cost": "fast-inproc",
+      "uniqueClaim": "research-bugs-640-656.spec.mjs — BUG-640…656 批修复的类级守卫（每例测试名带卡号，`--test-name-pattern` 可单卡重放）。",
+      "oracleType": "canonical",
+      "sunset": "随被测模块删除"
+    },
+    {
       "path": "tests/cockpit/client/research-commands-shortcuts.spec.mjs",
       "domain": "cockpit",
       "lane": "spec",
@@ -1079,6 +1089,16 @@
       "class": "unit-pure",
       "cost": "fast-inproc",
       "uniqueClaim": "final-studio-sub.spec.mjs — research-final 子模块（CitationHoverLayer / useEvidencePreview / FinalToc）直测回归（BUG-472 / BUG-473）。",
+      "oracleType": "canonical",
+      "sunset": "随被测模块删除"
+    },
+    {
+      "path": "tests/cockpit/client/research-final/prefill.spec.mjs",
+      "domain": "cockpit",
+      "lane": "spec",
+      "class": "unit-pure",
+      "cost": "fast-inproc",
+      "uniqueClaim": "prefill.spec.mjs — 「填入草稿」非破坏性决策（BUG-640）与 research-final 面板阅读态（BUG-656）。",
       "oracleType": "canonical",
       "sunset": "随被测模块删除"
     },

@@ -38,6 +38,7 @@ import { ProtocolCard } from './research-status/ProtocolCard.tsx'
 import { QualityRadar } from './research-status/QualityRadar.tsx'
 import { collectStatusNotices, planIssueKeyOf, receiptIssueKeyOf } from './research-status/status-state.ts'
 import { useStatusFeed } from './research-status/useStatusFeed.ts'
+import { useObservedSessionId } from './session-observation.ts'
 import css from './research-status/status.module.css'
 export type { FollowTarget, JournalFrame, ResearchStatusTabInjected, ResearchStatusTabProps, ResearchStatusTitleInjected } from './research-status/types.ts'
 
@@ -58,6 +59,9 @@ function renderActivityGlyph(rawIcon: string): ReactNode {
  * @returns 研究状态面板。
  */
 export function ResearchStatusTab(props: ResearchStatusTabProps): ReactNode {
+  // BUG-653：队员子会话（openMember）观察其持久父 Lead 会话——页签自身的 openFinal / openEvidence /
+  // openMember 与 useStatusFeed 必须用同一个解算结果，否则「查看终稿/证据」会指向不存在的研究锚点。
+  const observedSessionId = useObservedSessionId(props.useSession, props.sessionId)
   const tabInfo = typeof (props as { useTabInfo?: () => { tab?: { actions?: { bindCommands?: (c: { refresh: () => void }) => () => void } } } }).useTabInfo === 'function'
     ? (props as { useTabInfo: () => { tab?: { actions?: { bindCommands?: (c: { refresh: () => void }) => () => void } } } }).useTabInfo()
     : undefined
@@ -157,7 +161,7 @@ export function ResearchStatusTab(props: ResearchStatusTabProps): ReactNode {
   useEffect(() => {
     setActivityOpen(true)
     setOpenMembers({})
-  }, [props.sessionId])
+  }, [observedSessionId])
   const statusNotices = collectStatusNotices({ face, reads, reviewVerdict })
   const hasEvidenceNotice = statusNotices.some((n) => n.id === 'evidence')
   const stalledBanner = stalledBannerOf(
@@ -184,8 +188,8 @@ export function ResearchStatusTab(props: ResearchStatusTabProps): ReactNode {
   const activeMembers = members.filter((m) => m.phase === 'active')
   const runDir = face?.runDir ?? (trust.kind === 'bound' ? `drt_${trust.slug}` : null)
   const reviewDraftPath = face !== null && face.hasFinal && runDir !== null ? `${runDir}/final.md` : null
-  const showReviewFinal = focusPhase === 'hitl2' && reviewDraftPath !== null && props.sessionId !== undefined
-  const showOpenFinal = !showReviewFinal && delivery !== null && props.sessionId !== undefined
+  const showReviewFinal = focusPhase === 'hitl2' && reviewDraftPath !== null && observedSessionId !== undefined
+  const showOpenFinal = !showReviewFinal && delivery !== null && observedSessionId !== undefined
 
   return (
     <div
@@ -239,7 +243,7 @@ export function ResearchStatusTab(props: ResearchStatusTabProps): ReactNode {
                 variant="primary"
                 size="sm"
                 data-testid="status-hero-review-final"
-                onClick={() => { props.openFinal(props.sessionId as NonNullable<typeof props.sessionId>, reviewDraftPath) }}
+                onClick={() => { props.openFinal(observedSessionId as NonNullable<typeof observedSessionId>, reviewDraftPath) }}
               >
                 {props.t('statusReviewFinal')}
               </Button>
@@ -249,7 +253,7 @@ export function ResearchStatusTab(props: ResearchStatusTabProps): ReactNode {
                 variant="primary"
                 size="sm"
                 data-testid="status-hero-open-final"
-                onClick={() => { props.openFinal(props.sessionId as NonNullable<typeof props.sessionId>, delivery.path) }}
+                onClick={() => { props.openFinal(observedSessionId as NonNullable<typeof observedSessionId>, delivery.path) }}
               >
                 {props.t('statusOpenFinal')}
               </Button>
@@ -336,10 +340,10 @@ export function ResearchStatusTab(props: ResearchStatusTabProps): ReactNode {
           matrix={face.evidenceMatrix}
           onRetry={retry}
           retrying={retrying}
-          {...(props.sessionId !== undefined && runDir !== null && props.openEvidence !== undefined
+          {...(observedSessionId !== undefined && runDir !== null && props.openEvidence !== undefined
             ? {
                 onOpenEvidence: (cardFile: string) => {
-                  props.openEvidence?.(props.sessionId as NonNullable<typeof props.sessionId>, runDir, cardFile)
+                  props.openEvidence?.(observedSessionId as NonNullable<typeof observedSessionId>, runDir, cardFile)
                 },
               }
             : {})}
@@ -360,7 +364,7 @@ export function ResearchStatusTab(props: ResearchStatusTabProps): ReactNode {
 
       {/* 第 3 层：矢量图标化聚合动态流 + 队员折叠区与子会话直达 */}
       <div className={css.activityList}>
-        {rows.length === 0 && props.sessionId !== undefined && <span className={css.activityEmpty}>{props.t('statusNoActivity')}</span>}
+        {rows.length === 0 && observedSessionId !== undefined && <span className={css.activityEmpty}>{props.t('statusNoActivity')}</span>}
         {rows.length > 0 && (
           <DisclosureRow
             icon={<StateDot state={activityDotState} />}
@@ -412,7 +416,7 @@ export function ResearchStatusTab(props: ResearchStatusTabProps): ReactNode {
                       </span>
                     </span>
                   )}
-                  headerAccessory={props.sessionId !== undefined && props.openMember !== undefined ? (
+                  headerAccessory={observedSessionId !== undefined && props.openMember !== undefined ? (
                     <button
                       type="button"
                       className={css.memberJumpBtn}
@@ -420,7 +424,7 @@ export function ResearchStatusTab(props: ResearchStatusTabProps): ReactNode {
                       title={props.t('statusOpenMemberSession', { name: m.name })}
                       aria-label={props.t('statusOpenMemberSession', { name: m.name })}
                       onClick={() => {
-                        props.openMember?.(props.sessionId as NonNullable<typeof props.sessionId>, m.id)
+                        props.openMember?.(observedSessionId as NonNullable<typeof observedSessionId>, m.id)
                       }}
                     >
                       <IconRightUpOutlineRegular size={12} />
@@ -457,7 +461,9 @@ export function ResearchStatusTitle(
   props: PropsRuntime<'sidebar.right.pane.tab.title'> & Partial<PropsLocale<'deepResearchPack'>> & ResearchStatusTitleInjected,
 ): ReactNode {
   const [hitl, setHitl] = useState<HitlState>({ pending: false, since: undefined })
-  const { sessionId, follow } = props
+  const { sessionId: ownSessionId, follow } = props
+  // BUG-653：队员子会话的活标题同样观察父 Lead 会话。
+  const sessionId = useObservedSessionId(props.useSession, ownSessionId)
   useEffect(() => {
     setHitl({ pending: false, since: undefined })
     if (sessionId === undefined) return

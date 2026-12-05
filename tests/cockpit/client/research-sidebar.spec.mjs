@@ -822,10 +822,15 @@ test('BUG-532 & BUG-533 & BUG-544 & BUG-551：registerResearchSidebar 快捷键 
       'BUG-544：侧栏选中工作区过滤后，Shell、HeaderLeading 与 session.new 必须沿用选中的 /ws/b',
     )
 
-    // BUG-533：无可用非空白会话时 session.rename / session.archive 不应吞键
+    // BUG-643（行为变更，2026-12-05）：空白会话下 rename / archive 命中后**必须先消费**——
+    // 旧断言「不无端消费」正是回漏 ui-workspace 的成因（ui-workspace 的 session.archive 不查 blank，
+    // 会直接归档空白会话并弹含死按钮的旧 Toast）。现在：消费但不请求（更好的是不动作）。
     sessionsSnap.byId['s-scout'] = { ...sessionsSnap.byId['s-scout'], blank: true }
-    assert.equal(fireKey('KeyG', ['alt', 'meta']), false, 'BUG-533：当前仅空白会话时 session.rename 不应无端消费输入')
-    assert.equal(fireKey('KeyA', ['alt', 'meta']), false, 'BUG-533：当前仅空白会话时 session.archive 不应无端消费输入')
+    const shortcutHooks = /** @type {any} */ (wsInjected).hooks
+    assert.equal(fireKey('KeyG', ['alt', 'meta']), true, 'BUG-643：空白会话时 session.rename 也必须消费（不得回漏 ui-workspace）')
+    assert.equal(fireKey('KeyA', ['alt', 'meta']), true, 'BUG-643：空白会话时 session.archive 也必须消费（否则 ui-workspace 会归档空白会话）')
+    assert.equal(shortcutHooks.renameRequests.getSnapshot(), 0, 'BUG-643：消费不等于请求重命名')
+    assert.equal(shortcutHooks.archiveRequests.getSnapshot(), 0, 'BUG-643：消费不等于请求归档')
 
     // BUG-551：对 scout 非 Lead 会话点「深挖」禁止向原 scout 会话发 Lead 指令，改为在同工作区重开 Lead 并预填来源上下文
     await wsInjected.promoteSession('s-scout')

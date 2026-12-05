@@ -55,7 +55,7 @@ export function ResearchMilestoneCard(props: ResearchMilestoneCardProps): ReactN
                 {props.t('milestoneOpenFinal')}
               </Button>
             ) : (
-              <Button variant="ghost" size="sm" onClick={props.openStatus}>
+              <Button variant="ghost" size="sm" onClick={() => { props.openStatus() }}>
                 {props.t('milestoneOpenStatus')}
               </Button>
             )}

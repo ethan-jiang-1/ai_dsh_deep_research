@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "scope": "失败类普查 D-1（24）+ D-2（17）+ 探索批 A–F（BUG-160..208，49）+ 批 G（BUG-209..218）全量闭集；oracleType 与 asset-ledger 同源双向对账；反向：守卫标题声称的 BUG-nnn（≥191）必须入账；另收新批守卫 BUG-491（静默区播报门禁，provisional——卡未归档）",
+  "scope": "失败类普查 D-1（24）+ D-2（17）+ 探索批 A–F（BUG-160..208，49）+ 批 G（BUG-209..218）全量闭集；oracleType 与 asset-ledger 同源双向对账；反向：守卫标题声称的 BUG-nnn（≥191）必须入账；另收新批守卫 BUG-491（静默区播报门禁，provisional——卡未归档）；2026-12-05 批 BUG-640..656（17 张，含 655 的分屏去重）",
   "bugs": [
     {
       "id": "BUG-001",
@@ -3957,6 +3957,142 @@
       "oracleType": "structured",
       "status": "closed",
       "redRecipe": "将 !/gap|n\\/a|不适用/i.test(cell) 改回 test(row.join(' ')) → BUG-639 用例红"
+    },
+    {
+      "id": "BUG-640",
+      "mechanism": "终稿预填用陈旧局部状态判断整框内容，二次点击 setDraft 整段清空用户草稿",
+      "guard": "tests/cockpit/client/research-final/prefill.spec.mjs",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "删 prefillActionOf 的手改分支退回 `prefilledCopy !== null → setDraft` → 预填例红"
+    },
+    {
+      "id": "BUG-641",
+      "mechanism": "SidebarWorkspaceBar 的 Menu 包裹层无 min-width:0，长工作区名把搜索钮挤出 overflow-x:hidden 侧栏",
+      "guard": "tests/cockpit/client/research-bugs-640-656.spec.mjs",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "删 .wsPickerRoot 规则与 Menu className → 布局例红"
+    },
+    {
+      "id": "BUG-642",
+      "mechanism": "空白首屏 hero 控件行不换行且 options 槽位 flex:none，窄视口把偏好入口裁出屏幕",
+      "guard": "tests/cockpit/client/research-bugs-640-656.spec.mjs",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "删 installHeroOptionsNarrowStyles 及挂载 → 布局例红"
+    },
+    {
+      "id": "BUG-643",
+      "mechanism": "空白会话归档快捷键早期 return 未 consume，手势回漏 ui-workspace 后台归档空白会话",
+      "guard": "tests/cockpit/client/research-bugs-640-656.spec.mjs",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "把 archive/rename 的 input.consume() 移回「非空白才消费」→ 快捷键例红"
+    },
+    {
+      "id": "BUG-644",
+      "mechanism": "chooseWorkspace 硬调 native pickDirectory，browse 能力宿主全部目录入口报错",
+      "guard": "tests/cockpit/client/research-bugs-640-656.spec.mjs",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "把 chooseWorkspace 恢复成无条件 pickDirectory → browse 例红"
+    },
+    {
+      "id": "BUG-645",
+      "mechanism": "ResearchSidebarShell 漏迁 [data-windows-titlebar] 收起态固定定位规则，Windows 展开钮不可点",
+      "guard": "tests/cockpit/client/research-bugs-640-656.spec.mjs",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "删 ResearchSidebarShell 的 data-windows-titlebar 规则族 → 布局例红"
+    },
+    {
+      "id": "BUG-646",
+      "mechanism": "桌面端 native 快捷绕过 observeFixedInput，session.new 裸开会话无视工作区与离场守卫",
+      "guard": "tests/cockpit/client/research-bugs-640-656.spec.mjs",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "删 installSessionNewOwnership 接管（裸 startSession 直接透传）→ 快捷键例红"
+    },
+    {
+      "id": "BUG-647",
+      "mechanism": "macOS Web Option+Cmd+N 的 Dead 键在 fixed 通道仍标 composing，被丢弃后回漏 ui-workspace",
+      "guard": "tests/cockpit/client/research-bugs-640-656.spec.mjs",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "把 composing 早退恢复成无条件 return → Dead 键例红"
+    },
+    {
+      "id": "BUG-648",
+      "mechanism": "Hub 回退选中 activeSessionId 未排除 method-editor / method-coach 内部会话，方法库自毁复位",
+      "guard": "tests/cockpit/client/research-bugs-640-656.spec.mjs",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "删 isInternalMethodSession 过滤 → Hub 锚点例红"
+    },
+    {
+      "id": "BUG-649",
+      "mechanism": "侧栏切工作区不经 canLeaveActivePanel，方法库脏草稿被静默清空",
+      "guard": "tests/cockpit/client/research-bugs-640-656.spec.mjs",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "删侧栏 onSelectWorkspacePath / guardLeave 的离场门 → 离场例红"
+    },
+    {
+      "id": "BUG-650",
+      "mechanism": "侧栏 selectPanel 与右栏 openMember 裸通道绕过 hubLeaveGuard",
+      "guard": "tests/cockpit/client/research-bugs-640-656.spec.mjs",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "把 selectPanel 改回裸 layout.selectPanel 并删 rightbar-nav 门控 → 离场例红"
+    },
+    {
+      "id": "BUG-651",
+      "mechanism": "图谱 navNodeId 直接把复合子节点当顶层展开，selectedNode 恒为 null",
+      "guard": "tests/cockpit/client/research-bugs-640-656.spec.mjs",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "把 navTopId 换回 navNodeId → 图谱例红"
+    },
+    {
+      "id": "BUG-652",
+      "mechanism": "onClick 直传带可选参数的 revealStatusTab，React 事件被当成 expectedSessionId",
+      "guard": "tests/cockpit/client/research-bugs-640-656.spec.mjs",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "把 onClick 改回 onClick={props.openStatus} 且 openStatus 直接透传 → 里程碑例红"
+    },
+    {
+      "id": "BUG-653",
+      "mechanism": "队员子会话裸 id 调 follow，host 地址守卫抛 RemoteError 崩掉状态/配置/胶囊/交付监听",
+      "guard": "tests/cockpit/client/research-bugs-640-656.spec.mjs",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "把 useObservedSessionId 换回裸 sessionId → 队员观察例红"
+    },
+    {
+      "id": "BUG-654",
+      "mechanism": "证据卡全屏态插入引用不退全屏，输入框被全屏遮罩锁死",
+      "guard": "tests/cockpit/client/research-bugs-640-656.spec.mjs",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "删 insertRef 的全屏退出分支 → 证据例红"
+    },
+    {
+      "id": "BUG-655",
+      "mechanism": "HITL 显性化无参 openTab 只在活动分屏去重，劫持终稿分屏并重复开状态页签",
+      "guard": "tests/cockpit/client/research-bugs-640-656.spec.mjs",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "把 revealStatusTab 改回无条件 openTabWhenMounted → 分屏例红"
+    },
+    {
+      "id": "BUG-656",
+      "mechanism": "终稿全屏切换 studio/sidebar 换容器 key 重挂 BriefView，丢失 16:9 模式与页码",
+      "guard": "tests/cockpit/client/research-bugs-640-656.spec.mjs",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "让 BriefView 重新自持 slideMode/slideIndex → 全屏例红"
     }
   ]
 }

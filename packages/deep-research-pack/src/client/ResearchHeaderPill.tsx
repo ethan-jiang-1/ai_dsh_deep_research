@@ -15,6 +15,7 @@ import { openRun, type RunSource } from '../lib/run/run-context.ts'
 import { readArtifact } from '../lib/run/artifact-read.ts'
 import { streamFailureOf } from '../lib/events/stream-failure.ts'
 import type { Follow } from './session-follow.ts'
+import { sessionRunningOf, useObservedSessionId, type SessionSnapshotHook } from './session-observation.ts'
 import { deliveredPathOf } from './cross-panel-state.ts'
 import css from './ResearchHeaderPill.module.css'
 
@@ -40,12 +41,14 @@ function hasOpenTurn(events: readonly unknown[]): boolean {
 }
 
 export function ResearchHeaderPill(props: ResearchHeaderPillProps): ReactNode {
-  const { sessionId, follow, openStatus, openFinal, runSource, t } = props
+  const { sessionId: ownSessionId, follow, openStatus, openFinal, runSource, t } = props
   const [events, setEvents] = useState<readonly unknown[]>([])
   const [diskDelivered, setDiskDelivered] = useState<string | null>(null)
-  const sessionRunning = (props as {
-    readonly useSession?: (selector: (s: { readonly running?: boolean } | undefined) => boolean) => boolean
-  }).useSession?.((s) => s?.running === true) ?? false
+  // BUG-653：队员子会话观察其父 Lead 会话（裸子会话 id 会被 host 地址守卫拒）。
+  // 会话标准 props 只在部分槽位有静态类型：本件用一处结构化读取收口（映射逻辑住 session-observation）。
+  const sessionHook = (props as { readonly useSession?: SessionSnapshotHook }).useSession
+  const sessionId = useObservedSessionId(sessionHook, ownSessionId)
+  const sessionRunning = sessionHook?.((snapshot) => sessionRunningOf(snapshot)) ?? false
 
   useEffect(() => {
     setEvents([])

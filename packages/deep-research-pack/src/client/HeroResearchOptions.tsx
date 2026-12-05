@@ -54,7 +54,7 @@ export function HeroResearchOptions({ openHubTab, t }: HeroResearchOptionsProps)
             onClick={() => { setOpen((prev) => !prev) }}
           >
             <IconSlidersTwoOutlineRegular size={13} />
-            <span>{t('heroOptionAutoTrigger')}</span>
+            <span className={css.chipLabel}>{t('heroOptionAutoTrigger')}</span>
             <IconChevronDownOutlineRegular size={12} />
           </button>
         )}

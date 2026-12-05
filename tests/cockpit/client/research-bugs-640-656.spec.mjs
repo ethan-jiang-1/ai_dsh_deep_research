@@ -1,0 +1,892 @@
+// research-bugs-640-656.spec.mjs — BUG-640…656 批修复的类级守卫（每例测试名带卡号，`--test-name-pattern` 可单卡重放）。
+//
+// 本文件只放**可机械重放**的判据：
+//   · 纯函数 / 派生层（预填决策、会话过滤、导航参数解算）用真实导出直测；
+//   · 组件面用 JSDOM + 真实 DSH 原语（SlotRegistry / LayoutController / ShortcutRegistry 夹具）；
+//   · 布局/样式面用**源码契约扫描**（DSH 客户端 CSS 在 JSDOM 无几何，真机几何证据留在卡上）。
+//
+// 负例留证 2026-12-05：本批 17 张卡的红证配方（逐条把该处改回旧实现 → 对应用例如实红；
+// 实测 exit=1 的输出见各卡 `json fix-evidence.red`）——
+// BUG-640（守卫住 tests/cockpit/client/research-final/prefill.spec.mjs）删掉 prefillActionOf 的分支退回 `prefilledCopy !== null → setDraft`；
+// BUG-641 删掉 .wsPickerRoot 规则与 Menu className；
+// BUG-642 删掉 installHeroOptionsNarrowStyles 及 index.ts 的挂载；
+// BUG-643 把 archive/rename 的 input.consume() 移回「非空白才消费」；
+// BUG-644 把 chooseWorkspace 恢复成无条件 pickDirectory（删 browse 回退）；
+// BUG-645 删掉 ResearchSidebarShell 的 [data-windows-titlebar] 规则族；
+// BUG-646 删掉 installSessionNewOwnership 接管（裸 startSession 直接透传）；
+// BUG-647 把 composing 早退恢复成无条件 return；
+// BUG-648 删掉 isInternalMethodSession 过滤；
+// BUG-649 删掉侧栏 onSelectWorkspacePath / guardLeave 的离场门；
+// BUG-650 把 selectPanel 改回裸 layout.selectPanel、删 rightbar-nav 的门控参数；
+// BUG-651 把 navTopId 换回 navNodeId；
+// BUG-652 把 onClick 改回 `onClick={props.openStatus}` 且 openStatus 直接透传 revealStatusTab；
+// BUG-653 把 useObservedSessionId 换回裸 sessionId；
+// BUG-654 删掉 insertRef 里的全屏退出分支；
+// BUG-655 把 revealStatusTab 改回无条件 openTabWhenMounted（不查兄弟分屏既有页签）；
+// BUG-656 让 BriefView 重新自持 slideMode/slideIndex（删受控 props 分支）。
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import { dirname, join } from 'node:path'
+import { fileURLToPath } from 'node:url'
+
+const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..')
+const CLIENT = join(ROOT, 'packages', 'deep-research-pack', 'src', 'client')
+
+function readClient(name) {
+  return readFileSync(join(CLIENT, name), 'utf8')
+}
+
+// ── F 簇：布局 / 样式对等（641 / 642 / 645） ────────────────────────────────────────────
+
+test('BUG-641 SidebarWorkspaceBar：Menu 包裹层与工作区名参与 flex 收缩，搜索钮不被挤出 280px 侧栏', () => {
+  // 红配方：删掉 `.wsPickerRoot` 规则或 `className={css.wsPickerRoot}`，本例如实红。
+  const css = readClient('ResearchSidebarBrowser.module.css')
+  const menuBlock = /\.wsPickerRoot\s*\{([\s\S]*?)\}/.exec(css)
+  assert.ok(menuBlock !== null, '缺少 .wsPickerRoot：Menu 的 <span> 包裹层必须承担收缩约束')
+  assert.match(menuBlock?.[1] ?? '', /min-width:\s*0/, '.wsPickerRoot 必须 min-width:0，否则长工作区名按 min-content 撑开整行')
+  assert.match(menuBlock?.[1] ?? '', /flex:\s*1 1 auto/, '.wsPickerRoot 必须 flex:1 1 auto 吃掉剩余宽度')
+  const btnBlock = /\.wsPickerBtn\s*\{([\s\S]*?)\}/.exec(css)
+  assert.ok(btnBlock !== null)
+  assert.match(btnBlock?.[1] ?? '', /max-width:\s*100%/, '.wsPickerBtn 必须 max-width:100%')
+  const nameBlock = /\.wsName\s*\{([\s\S]*?)\}/.exec(css)
+  assert.ok(nameBlock !== null)
+  assert.match(nameBlock?.[1] ?? '', /min-width:\s*0/, '.wsName 必须 min-width:0 才能触发省略号')
+  assert.match(nameBlock?.[1] ?? '', /text-overflow:\s*ellipsis/)
+  const barBlock = /\.wsBar\s*\{([\s\S]*?)\}/.exec(css)
+  assert.ok(barBlock !== null)
+  assert.match(barBlock?.[1] ?? '', /max-width:\s*100%/, '.wsBar 必须 max-width:100%')
+  const rowMenu = readClient('SidebarRowMenu.tsx')
+  assert.match(rowMenu, /<Menu\s+className=\{css\.wsPickerRoot\}/, 'SidebarWorkspaceBar 必须把收缩类交给 Menu')
+})
+
+test('BUG-642 空白首屏 hero 偏好入口：窄视口允许换行 + 槽位可收缩 + 文案省略号', () => {
+  // 红配方：删掉 installHeroOptionsNarrowStyles 或 index.ts 的注册行 → 本例如实红。
+  const styles = readClient('styles.ts')
+  assert.match(styles, /export function installHeroOptionsNarrowStyles/, '缺少 hero 窄视口收口补丁')
+  assert.match(styles, /:has\(> \[data-slot="\$\{RESEARCH_HERO_OPTIONS_SLOT\}"\]\)\{[^}]*flex-wrap:wrap/, '必须允许 hero 控件行换行')
+  assert.match(styles, /\[data-slot="\$\{RESEARCH_HERO_OPTIONS_SLOT\}"\]\{[^}]*min-width:0/, 'options 槽位必须可收缩')
+  const index = readClient('index.ts')
+  assert.match(index, /installCockpitStylePatches\(\)/, 'index.ts 必须挂载驾驶舱样式补丁')
+  assert.match(styles, /installHeroOptionsNarrowStyles\(\),/, '组合补丁必须包含 hero 窄视口收口')
+  const heroCss = readClient('HeroResearchOptions.module.css')
+  assert.match(heroCss, /\.chipLabel\s*\{[^}]*text-overflow:\s*ellipsis/, '偏好按钮文案必须走省略号裁剪')
+  assert.match(heroCss, /\.chip\s*\{[^}]*max-width:\s*100%/, '偏好按钮必须 max-width:100%')
+})
+
+test('BUG-645 ResearchSidebarShell：完整继承 ui-sidebar 的 data-windows-titlebar 收起态固定定位规则', () => {
+  // 红配方：删掉任一条 [data-windows-titlebar] 规则（尤其 toggle / collapsed .newResearch 的 fixed）→ 本例红。
+  const css = readClient('ResearchSidebarShell.module.css')
+  const required = [
+    /:global\(\[data-windows-titlebar\]\) \.root \.logoRow/,
+    /:global\(\[data-windows-titlebar\]\) \.iconButton\.toggle\s*\{[^}]*position:\s*fixed[^}]*left:\s*12px/,
+    /:global\(\[data-windows-titlebar\]\) \.root\.collapsed \.logoRow\s*\{[^}]*height:\s*0/,
+    /:global\(\[data-windows-titlebar\]\) \.root\.collapsed\s*\{[^}]*padding:\s*0/,
+    /:global\(\[data-windows-titlebar\]\) \.root:not\(\.collapsed\) \.newResearch\s*\{[^}]*margin-top:\s*8px/,
+    /:global\(\[data-windows-titlebar\]\) \.collapsed \.panelList,[\s\S]*?\.collapsed \.regionArea,[\s\S]*?\.collapsed \.footArea\s*\{[^}]*display:\s*none/,
+    /:global\(html\[data-windows-titlebar\]:has\(\[data-sidebar-collapsed='true'\]\)\)\s*\{[^}]*--dsh-windows-menu-start:\s*84px/,
+    /:global\(\[data-windows-titlebar\]\) \.collapsed \.newResearch\s*\{[^}]*position:\s*fixed[^}]*left:\s*48px/,
+    /:global\(\[data-windows-titlebar\]\) \.railIn \.iconButton/,
+    /:global\(\[data-windows-titlebar\]\) \.collapsed \.newResearch\s*\{[\s\S]*?width:\s*28px/,
+  ]
+  for (const pattern of required) {
+    assert.match(css, pattern, `ResearchSidebarShell 缺少 Windows 标题栏对等规则: ${String(pattern)}`)
+  }
+})
+
+// ── G 簇：能力面 / 引用 / 回调（644 / 651 / 652） ─────────────────────────────────────
+
+test('BUG-651 研究图谱：复合子节点引用（W3.1.1）解析到顶层父节点卡片并展开', async () => {
+  // 红配方：把 navTopId 换回 navNodeId（旧实现）→ `graph-selected-node` 缺席，本例红。
+  const { createElement } = /** @type {any} */ (await import('react'))
+  const { flushUi, loadRtl, makeMaliciousRunSource } = /** @type {any} */ (await import('../client-dom-helpers.mjs'))
+  const { zh } = /** @type {any} */ (await import('../../../packages/deep-research-pack/src/client/locales.ts'))
+  const { makeTranslator } = /** @type {any} */ (await import('../client-dom-helpers.mjs'))
+  const rtl = await loadRtl()
+  const tZh = makeTranslator(zh)
+  const { ResearchGraphTab } = /** @type {any} */ (await import('../../../packages/deep-research-pack/src/client/ResearchGraphTab.tsx'))
+  const { toolCall } = /** @type {any} */ (await import('../../fixtures/events.mjs'))
+
+  const PLAN = [
+    '图版本：v1',
+    '| id | parent | lifecycle | kind | question | owner_role | deps | output | task_id |',
+    '|---|---|---|---|---|---|---|---|---|',
+    '| W1 | — | active | broad-scan | 初始侦察 | Scout-1 | — | leads.md | task-1 |',
+    '| W1.1 | W1 | active | deep-read | 子节点细读 | Scout-1 | — | evidence/e1.md | task-1-1 |',
+    '| W2 | — | active | synthesis | 汇总 | Analyst-1 | W1 | final.md | task-2 |',
+  ].join('\n')
+  const run = makeMaliciousRunSource({ tree: { drt_demo: { 'plan.md': PLAN, plan: { 'v1.md': PLAN } } } })
+  const follow = (_sid, signal) => ({
+    async *[Symbol.asyncIterator]() {
+      yield { kind: 'history', events: [toolCall({ name: 'write_file', arguments: { path: 'drt_demo/plan.md' } })] }
+      await new Promise((resolve) => signal.addEventListener('abort', resolve, { once: true }))
+    },
+  })
+  const makeProps = (navNodeId) => ({
+    sessionId: 's-graph',
+    t: tZh,
+    useSession: () => undefined,
+    useSessions: (selector) => selector({ projectionsBySession: {} }),
+    useSessionStatus: (selector) => selector(new Map()),
+    useTabInfo: () => ({ sidebar: { fullscreen: false }, tab: { navigation: { params: { nodeId: navNodeId } } } }),
+    follow,
+    runSource: () => run.source,
+    visible: true,
+  })
+
+  try {
+    const view = rtl.render(createElement(ResearchGraphTab, makeProps('W1.1')))
+    await flushUi(rtl.act, 6)
+    const selected = view.container.querySelector('[data-testid="graph-selected-node"]')
+    assert.ok(selected !== null, '点击复合子节点引用后必须有节点被选中/展开')
+    const text = selected.textContent ?? ''
+    assert.match(text, /W1/, '应展开子节点所属的顶层父节点 W1')
+    assert.match(text, /W1\.1/, '父节点卡片应展示被引用子节点 W1.1 的明细')
+    rtl.cleanup()
+
+    // 顶层节点引用仍直接命中（不得因解算多绕一层）
+    const top = rtl.render(createElement(ResearchGraphTab, makeProps('W1')))
+    await flushUi(rtl.act, 6)
+    const topSelected = top.container.querySelector('[data-testid="graph-selected-node"]')
+    assert.ok(topSelected !== null)
+    assert.match(topSelected.textContent ?? '', /W1/)
+  } finally {
+    rtl.cleanup()
+  }
+})
+
+test('BUG-652 里程碑卡「查看状态」：回调按 DOM 事件绑定也只用零参调用', async () => {
+  // 红配方：把 `<Button onClick={() => { props.openStatus() }}>` 改回 `onClick={props.openStatus}` → 本例红。
+  const { createElement } = /** @type {any} */ (await import('react'))
+  const { flushUi, loadRtl, makeTranslator } = /** @type {any} */ (await import('../client-dom-helpers.mjs'))
+  const { zh } = /** @type {any} */ (await import('../../../packages/deep-research-pack/src/client/locales.ts'))
+  const { ResearchMilestoneCard } = /** @type {any} */ (await import('../../../packages/deep-research-pack/src/client/ResearchMilestoneCard.tsx'))
+  const { researchTurnDefinition } = /** @type {any} */ (await import('../../../packages/deep-research-pack/src/client/research-turn.ts'))
+  const rtl = await loadRtl()
+  const calls = []
+  const turnData = new Map([[researchTurnDefinition.kind, {
+    milestones: [{ seq: 1, kind: 'protocol', path: 'drt_demo/protocol.json' }],
+  }]])
+  const view = rtl.render(createElement(ResearchMilestoneCard, {
+    t: makeTranslator(zh),
+    sessionId: 's-1',
+    seq: 3,
+    turn: { data: turnData, end: { seq: 2 } },
+    openStatus: (...args) => { calls.push(args) },
+    openFinal: () => {},
+  }))
+  await flushUi(rtl.act)
+  const button = view.container.querySelector('button')
+  assert.ok(button !== null, 'protocol 里程碑必须渲染「查看状态」按钮')
+  rtl.fireEvent.click(button)
+  assert.equal(calls.length, 1, '点击必须调用一次 openStatus')
+  assert.equal(calls[0].length, 0, 'openStatus 不得收到 DOM 事件对象（BUG-652 的根因）')
+  rtl.cleanup()
+
+  const index = readClient('index.ts')
+  assert.doesNotMatch(index, /openStatus: revealStatusTab/, '注入的 openStatus 不得直接透传带可选参数的回调')
+})
+
+test('BUG-644 browse 宿主：pick 能力不可用才退回包内目录浏览，其它失败原样上抛', async () => {
+  // 红配方：让 chooseWorkspace 恢复无条件 `pickDirectory()`（删掉 browse 分支）→ 本题必红。
+  const { isNativePickUnavailable, createDirectoryBrowseStore } = /** @type {any} */ (await import('../../../packages/deep-research-pack/src/client/directory-browse.ts'))
+  const { createWorkspaceBoot } = /** @type {any} */ (await import('../../../packages/deep-research-pack/src/client/workspace-boot.ts'))
+
+  assert.equal(isNativePickUnavailable(new Error('directory picker failed: directoryPicker.pick needs the native capability; the composed picker serves "browse"')), true)
+  assert.equal(isNativePickUnavailable(new Error('directory-picker/unavailable: nope')), true)
+  assert.equal(isNativePickUnavailable(new Error('network down')), false)
+  assert.equal(isNativePickUnavailable('permission denied'), false)
+
+  // 请求存储：open 挂起 → pick 解析；重复 open 先结掉上一个（不叠弹窗）
+  const store = createDirectoryBrowseStore()
+  const first = store.open()
+  assert.equal(store.getSnapshot().open, true)
+  const second = store.open()
+  assert.equal(await first, null, '重复打开时上一个请求必须收口为取消')
+  store.pick('/ws/browse')
+  assert.equal(await second, '/ws/browse')
+  assert.equal(store.getSnapshot().open, false)
+
+  const created = []
+  const started = []
+  const made = []
+  const deps = {
+    workspaces: {
+      list: { getSnapshot: () => ({ phase: 'ready', items: [] }) },
+      create: async ({ path }) => { created.push(path); return { workspaceId: `ws-${made.length}` } },
+    },
+    sessions: { list: { getSnapshot: () => ({ phase: 'ready', byId: {} }) } },
+    uiWorkspace: {
+      startSession: (id, options) => { started.push({ id, options }) },
+      openSession: () => {},
+      pickDirectory: async () => { throw new Error('directory picker failed: directoryPicker.pick needs the native capability; the composed picker serves "browse"') },
+    },
+    storage: { getItem: () => null, setItem: (k, v) => { made.push([k, v]) } },
+    browse: { pick: async () => '/ws/browse' },
+  }
+  const boot = createWorkspaceBoot(deps)
+  await boot.chooseWorkspace()
+  assert.deepEqual(created, ['/ws/browse'], 'browse 回退必须把浏览弹窗选中的目录登记为工作区')
+  assert.equal(started.length, 1, '登记后必须开 Lead 会话')
+  assert.deepEqual(started[0].options, { agentPreset: 'lead' })
+
+  // 非能力错误不得伪装成「可以改用浏览」
+  let browseCalls = 0
+  const failing = createWorkspaceBoot({
+    ...deps,
+    uiWorkspace: { ...deps.uiWorkspace, pickDirectory: async () => { throw new Error('EACCES: permission denied') } },
+    browse: { pick: async () => { browseCalls += 1; return '/ws/x' } },
+  })
+  await assert.rejects(failing.chooseWorkspace(), /permission denied/)
+  assert.equal(browseCalls, 0, '权限/网络失败必须原样上抛，不得静默改走浏览')
+
+  // native 成功路径不碰浏览
+  let nativeBrowseCalls = 0
+  const native = createWorkspaceBoot({
+    ...deps,
+    uiWorkspace: { ...deps.uiWorkspace, pickDirectory: async () => '/ws/native' },
+    browse: { pick: async () => { nativeBrowseCalls += 1; return null } },
+  })
+  await native.chooseWorkspace()
+  assert.equal(nativeBrowseCalls, 0, 'native 可用时不得打开浏览弹窗')
+  assert.equal(created.at(-1), '/ws/native')
+
+  const wiring = readClient('directory-browse-wiring.ts')
+  assert.match(wiring, /DirectoryBrowseDialog/, '装配件必须把包内目录浏览弹窗挂进覆盖层')
+  assert.match(wiring, /clientDirectoryBrowseOf\(scoped\)/, '必须从宿主服务取 browse 原语面')
+  const index = readClient('index.ts')
+  assert.match(index, /createDirectoryBrowse\(scoped/, 'index.ts 必须装配 browse 目录选择')
+  assert.match(index, /directoryBrowse\.browse !== undefined \? \{ browse: directoryBrowse\.browse \}/, 'boot 必须只在宿主有 browse 原语时接管 pick 失败')
+})
+
+// ── E 簇：草稿非破坏性（640） ────────────────────────────────────────────────────────
+
+// ── D 簇：全屏 / 分屏态（654 / 656） ─────────────────────────────────────────────────
+
+function makeEvidenceProps({ fullscreen, toggleFullscreen, inputActions }) {
+  const address = 'dsh-resource://file/session/s-ev/drt_demo/evidence/e1.md'
+  return {
+    sessionId: 's-ev',
+    t: undefined,
+    useTabInfo: () => ({ sidebar: { fullscreen }, tab: { navigation: { address }, actions: { openResource: () => {}, bindCommands: () => () => {} } } }),
+    runSource: () => ({ root: '', read: async () => ({ ok: false, reason: 'missing' }), list: async () => ({ ok: false, reason: 'missing' }) }),
+    toggleFullscreen,
+    inputActions,
+  }
+}
+
+test('BUG-654 证据卡插入引用：全屏态必须退出全屏，非全屏态不触发切换', async () => {
+  // 红配方：删掉 insertRef 里的 `if (tab.sidebar?.fullscreen === true) props.toggleFullscreen?.()` → 本例红。
+  const { createElement } = /** @type {any} */ (await import('react'))
+  const { flushUi, loadRtl, makeMaliciousRunSource, makeTranslator } = /** @type {any} */ (await import('../client-dom-helpers.mjs'))
+  const { zh } = /** @type {any} */ (await import('../../../packages/deep-research-pack/src/client/locales.ts'))
+  const { ResearchEvidenceTab } = /** @type {any} */ (await import('../../../packages/deep-research-pack/src/client/ResearchEvidenceTab.tsx'))
+  const rtl = await loadRtl()
+  const run = makeMaliciousRunSource({
+    tree: {
+      drt_demo: {
+        evidence: {
+          'e1.md': '---\nsource_url: https://example.com\nretrieved_at: 2026-12-01\nquality: A\n---\n\n证据正文。\n',
+        },
+      },
+    },
+  })
+  const makeInputActions = () => {
+    const inserted = []
+    return {
+      inserted,
+      actions: {
+        captureInsertion: () => ({ from: 0, to: 0, revision: 0 }),
+        insertText: (text) => { inserted.push(text); return true },
+        setDraft: () => { throw new Error('证据卡预填不得整框 setDraft') },
+        persistDraft: () => {},
+        addAttachments: () => false,
+        removeAttachment: () => {},
+        pruneAttachments: () => {},
+        submit: () => {},
+      },
+    }
+  }
+
+  try {
+    let toggles = 0
+    const io = makeInputActions()
+    const view = rtl.render(createElement(ResearchEvidenceTab, {
+      ...makeEvidenceProps({ fullscreen: true, toggleFullscreen: () => { toggles += 1 }, inputActions: io.actions }),
+      t: makeTranslator(zh),
+      runSource: () => run.source,
+    }))
+    await flushUi(rtl.act, 6)
+    const insertButton = view.container.querySelector('[data-testid="evidence-insert-ref"]')
+    assert.ok(insertButton !== null, '证据卡必须渲染「插入 @ 引用」')
+    rtl.fireEvent.click(insertButton)
+    await flushUi(rtl.act)
+    assert.equal(io.inserted.length, 1, '插入必须落到草稿')
+    assert.equal(toggles, 1, '全屏态插入引用后必须退出全屏')
+    rtl.cleanup()
+
+    let plainToggles = 0
+    const io2 = makeInputActions()
+    const view2 = rtl.render(createElement(ResearchEvidenceTab, {
+      ...makeEvidenceProps({ fullscreen: false, toggleFullscreen: () => { plainToggles += 1 }, inputActions: io2.actions }),
+      t: makeTranslator(zh),
+      runSource: () => run.source,
+    }))
+    await flushUi(rtl.act, 6)
+    rtl.fireEvent.click(view2.container.querySelector('[data-testid="evidence-insert-ref"]'))
+    await flushUi(rtl.act)
+    assert.equal(plainToggles, 0, '非全屏态不得切换全屏')
+  } finally {
+    rtl.cleanup()
+  }
+})
+
+test('BUG-656 简报 16:9 演示：进/退全屏（studio ↔ sidebar 重挂）后模式与页码不丢', async () => {
+  // 红配方：让 BriefView 重新自持 slideMode/slideIndex（删掉受控 props 分支）→ 全屏切换后归零，本例红。
+  const { createElement } = /** @type {any} */ (await import('react'))
+  const { flushUi, loadRtl, makeMaliciousRunSource, makeTranslator } = /** @type {any} */ (await import('../client-dom-helpers.mjs'))
+  const { zh } = /** @type {any} */ (await import('../../../packages/deep-research-pack/src/client/locales.ts'))
+  const { ResearchFinalTab } = /** @type {any} */ (await import('../../../packages/deep-research-pack/src/client/ResearchFinalTab.tsx'))
+  const rtl = await loadRtl()
+  const tZh = makeTranslator(zh)
+
+  const BRIEF = {
+    schemaVersion: 1,
+    title: '夹具简报',
+    subtitle: '',
+    thesis: { headline: '论点', verdict: '裁决', stance: 'split' },
+    kpis: [{ label: 'K1', value: '1', context: 'ctx' }],
+    tensions: [],
+    comparisons: [],
+    decisions: [],
+    boundaries: { verifiedCount: 1, reviewRounds: 1, tierBreakdown: 'A 1', blindspots: [], nextPriorities: [] },
+  }
+  const run = makeMaliciousRunSource({
+    tree: {
+      drt_demo: {
+        'final.md': '# 审计草案\n',
+        final: {
+          'v1.md': '# 审计终稿\n\n## 第一节\n核心结论\n',
+          'readable-v1.md': '# 读者版终稿\n\n## 一句话结论\n精简版\n',
+          'brief-v1.json': JSON.stringify(BRIEF),
+        },
+        evidence: { 'e1.md': '---\nsource_url: https://example.org/x\nretrieved_at: 2026-12-01\nquality: A\n---\n\n证据。\n' },
+      },
+    },
+  })
+  const makeProps = (fullscreen) => ({
+    sessionId: 's-656',
+    t: tZh,
+    useTabInfo: () => ({
+      sidebar: { fullscreen },
+      tab: {
+        navigation: { address: 'dsh-resource://file/session/s-656/drt_demo/final/v1.md' },
+        visible: true,
+        actions: { openTab: () => {}, openResource: () => {}, bindCommands: () => () => {} },
+      },
+    }),
+    useSession: () => undefined,
+    useSessions: () => undefined,
+    useSessionStatus: () => undefined,
+    runSource: () => run.source,
+    visible: true,
+    toggleFullscreen: () => {},
+  })
+
+  try {
+    const view = rtl.render(createElement(ResearchFinalTab, makeProps(false)))
+    await flushUi(rtl.act, 6)
+    const slideToggle = view.container.querySelector('[data-testid="brief-slide-mode-toggle"]')
+    assert.ok(slideToggle !== null, '简报视图必须提供 16:9 演示切换')
+    rtl.fireEvent.click(slideToggle)
+    await flushUi(rtl.act)
+    assert.equal(view.container.querySelector('[data-testid="final-brief-view"]')?.getAttribute('data-brief-mode'), 'slides')
+    const next = view.container.querySelector('[data-testid="brief-slide-next"]')
+    assert.ok(next !== null, '演示模式必须有下一页按钮')
+    rtl.fireEvent.click(next)
+    await flushUi(rtl.act)
+    const beforeCounter = view.container.querySelector('[data-testid="brief-slide-counter"]')?.textContent ?? ''
+    assert.match(beforeCounter, /2/, '翻到第 2 页')
+
+    // 全屏切换：studio↔sidebar 两条分支容器 key 不同 → 子组件重挂
+    await rtl.act(async () => {
+      view.rerender(createElement(ResearchFinalTab, makeProps(true)))
+      await Promise.resolve()
+    })
+    await flushUi(rtl.act, 6)
+    const afterMode = view.container.querySelector('[data-testid="final-brief-view"]')?.getAttribute('data-brief-mode')
+    assert.equal(afterMode, 'slides', '进入全屏后必须仍停留在 16:9 演示模式（不得被踢回滚动模式）')
+    assert.match(view.container.querySelector('[data-testid="brief-slide-counter"]')?.textContent ?? '', /2/, '进入全屏后页码必须保持')
+
+    // 退出全屏同样保持
+    await rtl.act(async () => {
+      view.rerender(createElement(ResearchFinalTab, makeProps(false)))
+      await Promise.resolve()
+    })
+    await flushUi(rtl.act, 6)
+    assert.equal(view.container.querySelector('[data-testid="final-brief-view"]')?.getAttribute('data-brief-mode'), 'slides', '退出全屏后演示模式必须保持')
+    assert.match(view.container.querySelector('[data-testid="brief-slide-counter"]')?.textContent ?? '', /2/, '退出全屏后页码必须保持')
+  } finally {
+    rtl.cleanup()
+  }
+})
+
+// ── C 簇：subagent 会话 ID 解算（653） ───────────────────────────────────────────────
+
+const SUBAGENT_SNAPSHOT = { subagent: { address: { parentSessionId: 'ses_lead' } } }
+
+test('BUG-653 队员子会话：观察面回溯父 Lead 会话（顶栏胶囊 / 状态 / 配置 / 交付监听）', async () => {
+  // 红配方：把 useObservedSessionId 换回裸 sessionId（旧实现）→ follow 收到子会话 id，本例红。
+  const { createElement } = /** @type {any} */ (await import('react'))
+  const { flushUi, loadRtl, makeMaliciousRunSource, makeTranslator } = /** @type {any} */ (await import('../client-dom-helpers.mjs'))
+  const { zh } = /** @type {any} */ (await import('../../../packages/deep-research-pack/src/client/locales.ts'))
+  const { ResearchHeaderPill } = /** @type {any} */ (await import('../../../packages/deep-research-pack/src/client/ResearchHeaderPill.tsx'))
+  const { ResearchStatusTab } = /** @type {any} */ (await import('../../../packages/deep-research-pack/src/client/ResearchStatusTab.tsx'))
+  const { useObservedSessionId } = /** @type {any} */ (await import('../../../packages/deep-research-pack/src/client/session-observation.ts'))
+  const { watchDelivery } = /** @type {any} */ (await import('../../../packages/deep-research-pack/src/client/delivery-watch.ts'))
+  const rtl = await loadRtl()
+  const tZh = makeTranslator(zh)
+
+  // ① 解算契约
+  assert.equal(useObservedSessionId((sel) => sel(SUBAGENT_SNAPSHOT), 'ses_child'), 'ses_lead')
+  assert.equal(useObservedSessionId((sel) => sel({}), 'ses_child'), 'ses_child')
+  assert.equal(useObservedSessionId(undefined, 'ses_child'), 'ses_child')
+
+  // ② 顶栏胶囊：follow/runSource 必须打到父会话
+  const followed = []
+  const runRoots = []
+  const follow = (sid, signal) => ({
+    async *[Symbol.asyncIterator]() {
+      followed.push(sid)
+      await new Promise((resolve) => signal.addEventListener('abort', resolve, { once: true }))
+    },
+  })
+  try {
+    rtl.render(createElement(ResearchHeaderPill, {
+      sessionId: 'ses_child',
+      t: tZh,
+      useSession: (sel) => sel(SUBAGENT_SNAPSHOT),
+      follow,
+      runSource: (sid) => { runRoots.push(sid); return makeMaliciousRunSource({ tree: {} }).source },
+      openStatus: () => {},
+      openFinal: () => {},
+    }))
+    await flushUi(rtl.act, 4)
+    assert.deepEqual(followed, ['ses_lead'], '顶栏胶囊必须观察父 Lead 会话（裸子会话 id 会被 host 地址守卫拒）')
+    rtl.cleanup()
+
+    followed.length = 0
+    rtl.render(createElement(ResearchStatusTab, {
+      sessionId: 'ses_child',
+      t: tZh,
+      useSession: (sel) => sel(SUBAGENT_SNAPSHOT),
+      useSessions: (sel) => sel({ projectionsBySession: {} }),
+      useSessionStatus: (sel) => sel(new Map()),
+      useTabInfo: () => ({ sidebar: { fullscreen: false }, tab: { navigation: { address: '' }, actions: { openResource: () => {} } } }),
+      follow,
+      runSource: () => makeMaliciousRunSource({ tree: {} }).source,
+      revealStatusTab: () => {},
+      openFinal: () => {},
+    }))
+    await flushUi(rtl.act, 4)
+    assert.ok(followed.length > 0, '研究状态页签必须开流')
+    assert.ok(followed.every((sid) => sid === 'ses_lead'), `研究状态页签必须全部观察父会话，实际: ${followed.join(',')}`)
+    rtl.cleanup()
+  } finally {
+    rtl.cleanup()
+  }
+
+  // ③ 交付监听：队员子会话不开流（不是研究锚点）
+  const watched = []
+  const mounted = { getSnapshot: () => 'ses_child', subscribe: () => () => {} }
+  const dispose = watchDelivery({
+    follow: (sid, signal) => {
+      watched.push(sid)
+      return { async *[Symbol.asyncIterator]() { await new Promise((resolve) => signal.addEventListener('abort', resolve, { once: true })) } }
+    },
+    openFinal: () => {},
+    mounted,
+    isObserverOnly: (sid) => sid === 'ses_child',
+  })
+  assert.deepEqual(watched, [], '队员子会话不得开交付流')
+  dispose()
+
+  // ④ 源码契约：四个面都走统一解算
+  for (const file of ['research-status/useStatusFeed.ts', 'ResearchConfigTab.tsx', 'ResearchHeaderPill.tsx', 'ResearchStatusTab.tsx']) {
+    assert.match(readClient(file), /useObservedSessionId/, `${file} 必须用统一父会话解算（BUG-653）`)
+  }
+})
+
+// ── B 簇：Hub 离场守卫通道覆盖（648 / 649 / 650） ───────────────────────────────────
+
+test('BUG-648 研究工作台锚点：method-coach / method-editor 内部会话不得被选为研究会话', async () => {
+  // 红配方：删掉 isInternalMethodSession 过滤 → activeSessionId 命中 method-coach-*，本例红。
+  const { createElement } = /** @type {any} */ (await import('react'))
+  const { flushUi, loadRtl, makeMaliciousRunSource, makeTranslator } = /** @type {any} */ (await import('../client-dom-helpers.mjs'))
+  const { zh } = /** @type {any} */ (await import('../../../packages/deep-research-pack/src/client/locales.ts'))
+  const { ResearchHubPanel } = /** @type {any} */ (await import('../../../packages/deep-research-pack/src/client/ResearchHubPanel.tsx'))
+  const { isInternalMethodSession } = /** @type {any} */ (await import('../../../packages/deep-research-pack/src/lib/workspace/sidebar-partition.ts'))
+  const rtl = await loadRtl()
+  const tZh = makeTranslator(zh)
+
+  assert.equal(isInternalMethodSession({ id: 'method-coach-draft-1' }), true)
+  assert.equal(isInternalMethodSession({ id: 's-1', agentPreset: 'method-editor' }), true)
+  assert.equal(isInternalMethodSession({ id: 's-1', projectionValues: { agentPreset: 'method-editor' } }), true)
+  assert.equal(isInternalMethodSession({ id: 's-1', agentPreset: 'lead' }), false)
+
+  const sessionsState = {
+    ids: ['method-coach-draft-1', 's-real'],
+    byId: {
+      'method-coach-draft-1': { id: 'method-coach-draft-1', cwd: '/ws/a', blank: true, agentPreset: 'method-editor', retainedBy: { mainView: 1 } },
+      's-real': { id: 's-real', cwd: '/ws/a', blank: false, agentPreset: 'lead', retainedBy: { mainView: 1 } },
+    },
+    projectionsBySession: {},
+  }
+  const workspacesState = {
+    phase: 'ready',
+    items: [{ workspaceId: 'ws-a', title: 'ws-a', path: '/ws/a', sessionIds: ['s-real'] }],
+    archivedSessionIds: [],
+  }
+  const coachCalls = []
+  const run = makeMaliciousRunSource({ tree: {} })
+  const methodLibrary = {
+    readLibrary: async () => ({ kind: 'ok', text: '# Lib\n\n## Alpha〔默认偏好〕\n- 找来源: src\n- 怎么核实: ver\n- 报告怎么写: rep\n- 不承诺: lim\n' }),
+    ensureCoach: async (sid, draftKey) => {
+      coachCalls.push([sid, draftKey])
+      return {
+        id: `method-coach-${draftKey}`,
+        reference: { release: () => {}, ready: Promise.resolve(), binding: { session: { getSnapshot: () => ({ openState: 'open' }) } } },
+      }
+    },
+    sendCoach: async () => ({ ok: true }),
+    watchCoach: async () => {},
+    listDir: async () => [],
+    readPreview: async () => ({ kind: 'absent', path: '' }),
+  }
+  const props = {
+    t: tZh,
+    useSessions: (sel) => sel(sessionsState),
+    useWorkspaces: (sel) => sel(workspacesState),
+    runSource: () => run.source,
+    methodLibrary,
+    openFinal: () => {},
+    backToChat: () => {},
+    startResearch: () => {},
+    selectedWorkspacePath: { getSnapshot: () => '/ws/a', subscribe: () => () => {} },
+  }
+  try {
+    const view = rtl.render(createElement(ResearchHubPanel, props))
+    await flushUi(rtl.act, 4)
+    rtl.fireEvent.click(view.container.querySelector('#hub-tab-methods'))
+    await flushUi(rtl.act, 2)
+    rtl.fireEvent.click(view.container.querySelector('[data-method-new]'))
+    await flushUi(rtl.act, 2)
+    const fromZero = [...view.container.querySelectorAll('[data-method-source-selection] button')]
+      .find((button) => /从零开始/.test(button.textContent ?? ''))
+    assert.ok(fromZero !== undefined, '方法库必须提供「从零开始」入口')
+    await rtl.act(async () => { rtl.fireEvent.click(fromZero) })
+    await flushUi(rtl.act, 4)
+    assert.ok(coachCalls.length > 0, '新建方法必须创建 coach 会话')
+    assert.equal(coachCalls[0][0], 's-real', '方法库锚点会话必须是真实研究会话，不得是 method-coach-* 内部会话')
+  } finally {
+    rtl.cleanup()
+  }
+})
+
+test('BUG-649 离场守卫：方法库脏草稿期切侧栏工作区必须先问过 Hub 守卫', async () => {
+  // 红配方：删掉 wiring 的 onSelectWorkspacePath / guardLeave 离场门 → 本例红。
+  const { createDshClientBench } = /** @type {any} */ (await import('../dsh-client-bench-helpers.ts'))
+  const { makeTranslator } = /** @type {any} */ (await import('../client-dom-helpers.mjs'))
+  const { zh } = /** @type {any} */ (await import('../../../packages/deep-research-pack/src/client/locales.ts'))
+  const { registerResearchSidebar } = /** @type {any} */ (await import('../../../packages/deep-research-pack/src/client/research-sidebar-wiring.ts'))
+  const { RESEARCH_SIDEBAR_WORKSPACES_SLOT } = /** @type {any} */ (await import('../../../packages/deep-research-pack/src/client/keys.ts'))
+  const tZh = makeTranslator(zh)
+
+  let allowLeave = false
+  let guardCalls = 0
+  const bench = await createDshClientBench({
+    mainPanels: ['deep-research-hub', 'other-panel'],
+    initialPanelId: 'deep-research-hub',
+    sessions: {
+      phase: 'ready',
+      ids: ['s-main'],
+      byId: { 's-main': { id: 's-main', cwd: '/ws/a', retainedBy: { mainView: 1 } } },
+      projectionsBySession: {},
+    },
+    workspaces: { phase: 'ready', items: [{ workspaceId: 'wa', title: 'A', path: '/ws/a', sessionIds: [] }] },
+  })
+  try {
+    registerResearchSidebar(bench.ctx, {
+      startResearch: () => {},
+      openSession: () => {},
+      openSessionFinal: () => {},
+      backToChat: () => {},
+      renameSession: async () => {},
+      sendInstruction: async () => ({ ok: true }),
+      chooseWorkspace: async () => {},
+      canLeaveActivePanel: () => { guardCalls += 1; return allowLeave },
+      t: tZh,
+    })
+    await Promise.resolve()
+
+    const wsInjected = bench.slots.entriesOfSlot(RESEARCH_SIDEBAR_WORKSPACES_SLOT)[0].inject()
+    wsInjected.onSelectWorkspacePath('/ws/other')
+    assert.equal(wsInjected.hooks.selectedWorkspacePath.getSnapshot(), null, '守卫拒绝时不得切工作区（BUG-649）')
+    assert.equal(wsInjected.guardLeave(), false, '侧栏必须向工作区切换条暴露同一守卫（BUG-649）')
+
+    // 允许后切工作区放行
+    allowLeave = true
+    wsInjected.onSelectWorkspacePath('/ws/other')
+    assert.equal(wsInjected.hooks.selectedWorkspacePath.getSnapshot(), '/ws/other', '守卫放行后切工作区必须生效')
+  } finally {
+    await bench.dispose()
+  }
+})
+
+test('BUG-650 离场守卫：侧栏切主面板与右栏打开队员会话都不得绕过 Hub 守卫', async () => {
+  // 红配方：把 `selectPanel` 改回裸 `layout.selectPanel(id)`、或删 rightbar-nav 的门控 → 本例红。
+  const { createDshClientBench } = /** @type {any} */ (await import('../dsh-client-bench-helpers.ts'))
+  const { makeTranslator } = /** @type {any} */ (await import('../client-dom-helpers.mjs'))
+  const { zh } = /** @type {any} */ (await import('../../../packages/deep-research-pack/src/client/locales.ts'))
+  const { registerResearchSidebar } = /** @type {any} */ (await import('../../../packages/deep-research-pack/src/client/research-sidebar-wiring.ts'))
+  const { createRightbarNav } = /** @type {any} */ (await import('../../../packages/deep-research-pack/src/client/rightbar-nav.ts'))
+  const { RESEARCH_SIDEBAR_SLOT } = /** @type {any} */ (await import('../../../packages/deep-research-pack/src/client/keys.ts'))
+
+  let allowLeave = false
+  let guardCalls = 0
+  const bench = await createDshClientBench({
+    mainPanels: ['deep-research-hub', 'other-panel'],
+    initialPanelId: 'deep-research-hub',
+    sessions: {
+      phase: 'ready',
+      ids: ['s-main'],
+      byId: { 's-main': { id: 's-main', cwd: '/ws/a', retainedBy: { mainView: 1 } } },
+      projectionsBySession: {},
+    },
+    workspaces: { phase: 'ready', items: [{ workspaceId: 'wa', title: 'A', path: '/ws/a', sessionIds: [] }] },
+  })
+  try {
+    registerResearchSidebar(bench.ctx, {
+      startResearch: () => {},
+      openSession: () => {},
+      openSessionFinal: () => {},
+      backToChat: () => {},
+      renameSession: async () => {},
+      sendInstruction: async () => ({ ok: true }),
+      chooseWorkspace: async () => {},
+      canLeaveActivePanel: () => { guardCalls += 1; return allowLeave },
+      t: makeTranslator(zh),
+    })
+    await Promise.resolve()
+
+    const shellInjected = bench.slots.entriesOfSlot(RESEARCH_SIDEBAR_SLOT)[0].inject()
+    shellInjected.selectPanel('other-panel')
+    assert.equal(bench.panelInfo.getSnapshot().activePanelId, 'deep-research-hub', '守卫拒绝时不得切主面板（BUG-650）')
+    assert.ok(guardCalls > 0, '切主面板必须先经过 Hub 离场守卫')
+
+    allowLeave = true
+    shellInjected.selectPanel('other-panel')
+    assert.equal(bench.panelInfo.getSnapshot().activePanelId, 'other-panel', '守卫放行后切主面板必须生效')
+  } finally {
+    await bench.dispose()
+  }
+
+  // openMember 门控
+  const opened = []
+  const nav = createRightbarNav(
+    { openResource: () => {}, mounted: { getSnapshot: () => undefined }, isExpanded: () => true, toggleExpanded: () => {} },
+    { openSession: (target) => { opened.push(target) } },
+    () => {},
+    () => allowMember,
+  )
+  let allowMember = false
+  nav.openMember('ses_lead', 'ses_scout')
+  assert.deepEqual(opened, [], '守卫拒绝时不得打开队员会话（BUG-650）')
+  allowMember = true
+  nav.openMember('ses_lead', 'ses_scout')
+  assert.equal(opened.length, 1, '守卫放行后必须打开队员会话')
+  assert.deepEqual(opened[0], { parentSessionId: 'ses_lead', childSessionId: 'ses_scout', mode: 'continuable' })
+})
+
+// ── A 簇：快捷键所有权（643 / 646 / 647） ───────────────────────────────────────────
+
+const SHORTCUT_ROWS = [
+  { id: 'session.new', binding: { code: 'KeyN', modifiers: ['alt', 'meta'] }, issue: null, conflicts: [], keys: ['⌥', '⌘', 'N'], aria: 'Alt+Meta+N' },
+  { id: 'session.search', binding: { code: 'KeyK', modifiers: ['alt', 'meta'] }, issue: null, conflicts: [], keys: ['⌥', '⌘', 'K'], aria: 'Alt+Meta+K' },
+  { id: 'session.rename', binding: { code: 'KeyG', modifiers: ['alt', 'meta'] }, issue: null, conflicts: [], keys: ['⌥', '⌘', 'G'], aria: 'Alt+Meta+G' },
+  { id: 'session.archive', binding: { code: 'KeyA', modifiers: ['alt', 'meta'] }, issue: null, conflicts: [], keys: ['⌥', '⌘', 'A'], aria: 'Alt+Meta+A' },
+]
+
+function makeShortcutBenchSessions(blank) {
+  return {
+    phase: 'ready',
+    ids: ['s-main'],
+    byId: { 's-main': { id: 's-main', cwd: '/ws/a', blank, retainedBy: { mainView: 1 } } },
+    projectionsBySession: {},
+  }
+}
+
+test('BUG-643 空白会话归档快捷键：必须先消费手势，绝不回漏给 ui-workspace 的后台归档', async () => {
+  // 红配方：把 archive 分支的 `input.consume()` 移回「非空白才消费」（旧实现）→ 本例红。
+  const { createDshClientBench } = /** @type {any} */ (await import('../dsh-client-bench-helpers.ts'))
+  const { makeTranslator } = /** @type {any} */ (await import('../client-dom-helpers.mjs'))
+  const { zh } = /** @type {any} */ (await import('../../../packages/deep-research-pack/src/client/locales.ts'))
+  const { registerResearchSidebar } = /** @type {any} */ (await import('../../../packages/deep-research-pack/src/client/research-sidebar-wiring.ts'))
+  const { RESEARCH_SIDEBAR_WORKSPACES_SLOT } = /** @type {any} */ (await import('../../../packages/deep-research-pack/src/client/keys.ts'))
+
+  const bench = await createDshClientBench({
+    sessions: makeShortcutBenchSessions(true),
+    shortcuts: SHORTCUT_ROWS,
+  })
+  try {
+    registerResearchSidebar(bench.ctx, {
+      startResearch: () => {},
+      openSession: () => {},
+      openSessionFinal: () => {},
+      backToChat: () => true,
+      renameSession: async () => {},
+      sendInstruction: async () => ({ ok: true }),
+      chooseWorkspace: async () => {},
+      t: makeTranslator(zh),
+    })
+    await Promise.resolve()
+    const wsInjected = bench.slots.entriesOfSlot(RESEARCH_SIDEBAR_WORKSPACES_SLOT)[0].inject()
+    assert.equal(bench.shortcuts.fireKey('KeyA', ['alt', 'meta']), true, '空白会话下 session.archive 必须被消费（否则 ui-workspace 直接归档空白会话并弹死按钮 Toast）')
+    assert.equal(wsInjected.hooks.archiveRequests.getSnapshot(), 0, '空白会话不得请求归档')
+    assert.equal(bench.shortcuts.fireKey('KeyG', ['alt', 'meta']), true, '空白会话下 session.rename 同样必须先消费（早期 return 不得漏键）')
+    assert.equal(wsInjected.hooks.renameRequests.getSnapshot(), 0)
+  } finally {
+    await bench.dispose()
+  }
+})
+
+test('BUG-647 macOS Web Option+Cmd+N（Dead 键）：按命令手势接住并消费，不回漏 ui-workspace', async () => {
+  // 红配方：把 composing 早退恢复成无条件 `if (input.gesture.composing) return` → 本例红。
+  const { createDshClientBench } = /** @type {any} */ (await import('../dsh-client-bench-helpers.ts'))
+  const { makeTranslator } = /** @type {any} */ (await import('../client-dom-helpers.mjs'))
+  const { zh } = /** @type {any} */ (await import('../../../packages/deep-research-pack/src/client/locales.ts'))
+  const { registerResearchSidebar } = /** @type {any} */ (await import('../../../packages/deep-research-pack/src/client/research-sidebar-wiring.ts'))
+  const { RESEARCH_SIDEBAR_WORKSPACES_SLOT } = /** @type {any} */ (await import('../../../packages/deep-research-pack/src/client/keys.ts'))
+
+  const started = []
+  const bench = await createDshClientBench({ sessions: makeShortcutBenchSessions(false) })
+  bench.provideShortcuts(SHORTCUT_ROWS, { runtime: 'web', platform: 'macos' })
+  try {
+    registerResearchSidebar(bench.ctx, {
+      startResearch: (cwd) => { started.push(cwd) },
+      openSession: () => {},
+      openSessionFinal: () => {},
+      backToChat: () => true,
+      renameSession: async () => {},
+      sendInstruction: async () => ({ ok: true }),
+      chooseWorkspace: async () => {},
+      t: makeTranslator(zh),
+    })
+    await Promise.resolve()
+    const wsInjected = bench.slots.entriesOfSlot(RESEARCH_SIDEBAR_WORKSPACES_SLOT)[0].inject()
+    wsInjected.hooks.selectedWorkspacePath.set?.('/ws/target')
+
+    // vendor dom.ts 给 fixed 通道的 gesture 在 Dead 键上仍是 composing=true
+    assert.equal(
+      bench.shortcuts.fireKey('KeyN', ['meta', 'alt'], { composing: true }),
+      true,
+      'macOS Web 的 Option+Cmd+N 必须被研究侧消费（否则回漏 ui-workspace 的 session.new）',
+    )
+    assert.deepEqual(started, ['/ws/target'], '新建研究必须使用侧栏选中的工作区')
+
+    // 真正的组合输入（非该组合）仍必须让路
+    assert.equal(bench.shortcuts.fireKey('KeyN', ['shift'], { composing: true }), false, '普通组合输入不得被吞')
+  } finally {
+    await bench.dispose()
+  }
+})
+
+test('BUG-646 桌面端 session.new：裸 startSession() 归研究侧，显式工作区调用原样透传', async () => {
+  // 红配方：删掉 installSessionNewOwnership 接管（回到裸透传）→ 本例红。
+  const { installSessionNewOwnership } = /** @type {any} */ (await import('../../../packages/deep-research-pack/src/client/session-start-ownership.ts'))
+  const calls = []
+  const target = { startSession: (workspaceId, options) => { calls.push([workspaceId, options]) } }
+  let researchStarts = 0
+  const dispose = installSessionNewOwnership(target, () => { researchStarts += 1 })
+
+  // 原生菜单 / 快捷键 `session.new` 的执行体 = 无参 startSession()
+  target.startSession()
+  assert.equal(researchStarts, 1, '裸 startSession() 必须交给研究侧（选中工作区 + 离场守卫 + Lead 预设）')
+  assert.deepEqual(calls, [], '裸调用不得再落到 ui-workspace 的默认行为')
+
+  // 本包自己的显式调用（chooseWorkspace / 启动恢复 / 研究开跑）必须原样透传
+  target.startSession('ws-1', { agentPreset: 'lead' })
+  assert.deepEqual(calls, [['ws-1', { agentPreset: 'lead' }]], '显式 workspaceId 必须透传')
+
+  dispose()
+  target.startSession()
+  assert.equal(researchStarts, 1, 'dispose 后不再接管')
+  assert.deepEqual(calls.at(-1), [undefined, undefined], 'dispose 后回到原始方法')
+
+  // 装配面：入口必须真的装上这个接管（否则桌面端仍旧裸透传）
+  const index = readClient('index.ts')
+  assert.match(index, /installSessionNewOwnership\(clientUiWorkspaceOf\(scoped\)/, '入口必须为 uiWorkspace 装上 session.new 接管')
+  assert.match(index, /startResearch\(undefined, getSidebarWorkspacePath\?\.\(\)/, '裸 session.new 必须按侧栏选中工作区开研究')
+})
+
+// ── D 簇（续）：HITL 显性化不得劫持兄弟分屏（655） ──────────────────────────────────
+
+test('BUG-655 状态页签显性化：兄弟分屏已开 research-status 时聚焦既有页签，不再新开第二个', async () => {
+  // 红配方：把 revealStatusTab 改回无条件 openTabWhenMounted（不查 tabsIn）→ openTab 被再次调用，本例红。
+  const { createRightbarNav } = /** @type {any} */ (await import('../../../packages/deep-research-pack/src/client/rightbar-nav.ts'))
+  const { RESEARCH_STATUS_TAB_KIND } = /** @type {any} */ (await import('../../../packages/deep-research-pack/src/client/keys.ts'))
+  const focused = []
+  let openTabCalls = 0
+  const sidebarRight = {
+    openResource: () => {},
+    openTab: () => { openTabCalls += 1 },
+    mounted: { getSnapshot: () => 's-main' },
+    isExpanded: () => false,
+    toggleExpanded: () => {},
+    tabsIn: (sessionId) => (sessionId === 's-main'
+      ? [
+        { id: 'tab-final', kind: 'research-final' },
+        { id: 'tab-status-sibling', kind: RESEARCH_STATUS_TAB_KIND },
+      ]
+      : []),
+    focus: (tabId) => { focused.push(tabId) },
+  }
+  const nav = createRightbarNav(sidebarRight, { openSession: () => {} }, () => {})
+  nav.revealStatusTab()
+  assert.deepEqual(focused, ['tab-status-sibling'], '必须聚焦兄弟分屏里已有的研究状态页签')
+  assert.equal(openTabCalls, 0, '已有状态页签时不得再新开（否则终稿分屏被劫持并出现两个「状态 · 待拍板」）')
+  nav.dispose()
+
+  // 没有既有页签时才新开
+  const opened = []
+  const sidebarRight2 = {
+    ...sidebarRight,
+    tabsIn: () => [{ id: 'tab-final', kind: 'research-final' }],
+    openTab: (kind) => { opened.push(kind) },
+  }
+  const nav2 = createRightbarNav(sidebarRight2, { openSession: () => {} }, () => {})
+  nav2.revealStatusTab()
+  assert.deepEqual(opened, [RESEARCH_STATUS_TAB_KIND], '没有既有页签时必须正常新开研究状态')
+  nav2.dispose()
+
+  // 目标会话尚未挂载（Hub 运行卡片 openSession 后立刻 openStatus）：即使它在旧布局里
+  // 有过状态页签，也不得走 focus（focus 只作用于当前挂载面，会静默吞掉显性化）。
+  const opened3 = []
+  const focused3 = []
+  let mounted3 = 's-other'
+  const sidebarRight3 = {
+    ...sidebarRight,
+    mounted: { getSnapshot: () => mounted3 },
+    tabsIn: (sessionId) => (sessionId === 's-target' ? [{ id: 'tab-stale', kind: RESEARCH_STATUS_TAB_KIND }] : []),
+    focus: (tabId) => { focused3.push(tabId) },
+    openTab: (kind) => { opened3.push(kind) },
+  }
+  const nav3 = createRightbarNav(sidebarRight3, { openSession: () => {} }, () => {})
+  nav3.revealStatusTab('s-target')
+  assert.deepEqual(focused3, [], '目标会话未挂载时不得 focus 旧布局里的页签（focus 只作用于当前挂载面）')
+  assert.deepEqual(opened3, [], '未挂载时先等挂载，不得立刻新开')
+  mounted3 = 's-target'
+  await new Promise((resolve) => setTimeout(resolve, 60))
+  assert.deepEqual(opened3, [RESEARCH_STATUS_TAB_KIND], '目标会话挂载后必须新开研究状态页签')
+  nav3.dispose()
+})

@@ -52,6 +52,18 @@ function createLocalSnapshot<T>(initial: T): HostObservable<T> & { set(next: T):
   }
 }
 
+/**
+ * macOS Web 的 `Option+Cmd+N` 被浏览器报成 `Dead` 键：vendor `dom.ts` 只为 dispatch 通道豁免 composing，
+ * 给 fixed 通道的 gesture 仍是 `composing: true`。这里用同一份判据把它识别成命令手势（BUG-647）。
+ */
+export function isMacOsWebCommandDeadKey(
+  service: { readonly runtime?: string; readonly platform?: string },
+  gesture: Pick<ShortcutGesture, 'code' | 'control' | 'alt' | 'shift' | 'meta'>,
+): boolean {
+  return service.runtime === 'web' && service.platform === 'macos'
+    && gesture.code === 'KeyN' && gesture.meta && gesture.alt && !gesture.control && !gesture.shift
+}
+
 /** 判定物理键盘手势是否命中已规范化的 DSH 快捷键绑定（复用 `ctx.shortcuts.catalog` 有效键位）。 */
 export function matchesNormalizedBinding(
   gesture: Pick<ShortcutGesture, 'code' | 'control' | 'alt' | 'shift' | 'meta'>,
@@ -85,6 +97,8 @@ export interface RegisterResearchSidebarDeps {
   readonly ensureSessionReady?: (sessionId: SessionId) => Promise<void>
   readonly sendInstruction: (sessionId: SessionId, text: string) => Promise<{ readonly ok: boolean; readonly detail?: string }>
   readonly chooseWorkspace: () => Promise<void>
+  /** 离场门控（Hub 方法库脏草稿 / 写盘在途）；缺省 = 不阻挡（测试直传）。 */
+  readonly canLeaveActivePanel?: () => boolean
   readonly t: (key: DeepResearchPackLocaleKey, params?: Record<string, string>) => string
 }
 
@@ -158,6 +172,7 @@ export function registerResearchSidebar(
     return undefined
   }
   const isPanelActive = (): boolean => isLayoutPanelActive(layout)
+  const canLeave = (): boolean => deps.canLeaveActivePanel?.() ?? true
 
   injectClientShortcuts(scoped, (withShortcuts) => {
     const svc = withShortcuts.shortcuts
@@ -176,7 +191,12 @@ export function registerResearchSidebar(
     if (typeof svc.observeFixedInput !== 'function') return
     withShortcuts.effect(() => svc.observeFixedInput((input: ShortcutFixedInput) => {
       if (input.type !== 'keydown') return
-      if (input.gesture.composing || input.gesture.defaultPrevented || input.gesture.repeat) return
+      if (input.gesture.defaultPrevented || input.gesture.repeat) return
+      // BUG-647：macOS Web 的 `Option+Cmd+N` 在浏览器里是 `Dead` 键（vendor `dom.ts` 给 fixed 通道
+      // 的 gesture 仍标 composing=true，只在 dispatch 通道放行）。把它当作命令手势处理并消费，
+      // 否则事件回漏给 ui-workspace 的 `session.new`（无视侧栏选中工作区、绕过 Hub 离场守卫）。
+      const commandDeadKey = isMacOsWebCommandDeadKey(svc, input.gesture)
+      if (input.gesture.composing && !commandDeadKey) return
       if (input.context.modal !== null || input.context.region === 'terminal') return
       const rows = svc.catalog?.getSnapshot()
       const panelActive = isPanelActive()
@@ -205,26 +225,26 @@ export function registerResearchSidebar(
         return
       }
       if (matchCatalogShortcut(input.gesture, rows, 'session.rename')) {
+        // BUG-643：命中即消费——早期 return 不消费会把事件漏回被遮蔽的 ui-workspace 命令层。
+        input.consume()
         if (panelActive) {
-          input.consume()
           pushNotice(deps.t('sidebarShortcutInPanelNotice'))
           return
         }
         const target = currentMainSession()
         if (currentSessions?.list !== undefined && (target === undefined || target.blank === true)) return
-        input.consume()
         renameRequests.set(renameRequests.getSnapshot() + 1)
         return
       }
       if (matchCatalogShortcut(input.gesture, rows, 'session.archive')) {
+        input.consume()
         if (panelActive) {
-          input.consume()
           pushNotice(deps.t('sidebarShortcutInPanelNotice'))
           return
         }
         const target = currentMainSession()
+        // 空白会话不得归档（ui-workspace 的 session.archive 不查 blank）——键已消费，绝不回漏。
         if (currentSessions?.list !== undefined && (target === undefined || target.blank === true)) return
-        input.consume()
         archiveRequests.set(archiveRequests.getSnapshot() + 1)
       }
     }), 'deep-research-pack: sidebar shortcuts handoff')
@@ -255,7 +275,8 @@ export function registerResearchSidebar(
     inject: () => ({
       startResearch: () => { deps.startResearch(selectedWorkspacePath.getSnapshot() ?? undefined) },
       toggleSidebar: () => { layout.toggleSidebar() },
-      selectPanel: (id: MainPanelId) => { layout.selectPanel(id) },
+      // BUG-650：切主面板会卸载 Hub / 方法库，必须与「返回对话」同受离场守卫。
+      selectPanel: (id: MainPanelId) => { if (canLeave()) layout.selectPanel(id) },
       setPinned: setPinnedPanel,
       hooks: {
         panels: sidebarPanels,
@@ -332,7 +353,12 @@ export function registerResearchSidebar(
         if (!res.ok) throw new Error(res.detail || deps.t('unknownError'))
       },
       chooseWorkspace: deps.chooseWorkspace,
-      onSelectWorkspacePath: (next: string | null) => { selectedWorkspacePath.set(next) },
+      // BUG-649：切工作区会换掉方法库锚点会话（草稿随之销毁），先过离场守卫。
+      guardLeave: canLeave,
+      onSelectWorkspacePath: (next: string | null) => {
+        if (!canLeave()) return
+        selectedWorkspacePath.set(next)
+      },
       hooks: { searchRequests, renameRequests, archiveRequests, actionNotices, selectedWorkspacePath },
     }),
   }, ResearchSidebarBrowser)), 'deep-research-pack: research sidebar browser')

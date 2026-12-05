@@ -136,6 +136,8 @@
 | `RESEARCH_TURN_TAIL_ID` | `'deep-research-milestone'` |
 | `RESEARCH_TURN_DATA_KEY` | `'deep-research-milestone'` |
 | `RESEARCH_HUB_MAIN_SLOT` | `'main'` |
+| `RESEARCH_SHELL_OVERLAY_SLOT` | `'shell.overlay'` |
+| `RESEARCH_DIRECTORY_BROWSE_ID` | `'deep-research-directory-browse'` |
 | `RESEARCH_HUB_PANEL_SLOT` | `'sidebar.panellist'` |
 | `RESEARCH_HUB_PANEL_ID` | `'deep-research-hub'` |
 | `RESEARCH_TAB_MENU_ITEM_SLOT` | `'sidebar.right.tab.menu.item'` |

@@ -23,12 +23,17 @@ export interface DeliveryWatchDeps {
   readonly activeElement?: () => Element | null
   /** 会话工作区根路径（用于绝对路径 present 校验，防跨工作区串台）。 */
   readonly cwdOf?: (sessionId: SessionId) => string | undefined
+  /**
+   * 是否为「只读观察对象」（队员子会话，BUG-653）：裸子会话 id 会被 host 地址守卫拒
+   * （subagent Sessions require their durable parent address），故不为其开流。
+   */
+  readonly isObserverOnly?: (sessionId: SessionId) => boolean
   /** 失败日志出口（缺省 console.error）。 */
   readonly onError?: (message: string) => void
 }
 
 /** 建监听并启动；返回 disposer（退订 + abort 当前流）。 */
-export function watchDelivery({ follow, openFinal, mounted, activeElement, cwdOf, onError }: DeliveryWatchDeps): () => void {
+export function watchDelivery({ follow, openFinal, mounted, activeElement, cwdOf, isObserverOnly, onError }: DeliveryWatchDeps): () => void {
   const opened = new Set<string>()
   let followed: SessionId | undefined
   let controller: AbortController | undefined
@@ -59,7 +64,7 @@ export function watchDelivery({ follow, openFinal, mounted, activeElement, cwdOf
   }
   const sync = () => {
     const sessionId = mounted.getSnapshot()
-    if (sessionId === undefined) stop()
+    if (sessionId === undefined || isObserverOnly?.(sessionId) === true) stop()
     else watch(sessionId)
   }
   const unsubscribe = mounted.subscribe(sync)

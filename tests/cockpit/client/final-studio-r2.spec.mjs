@@ -329,7 +329,10 @@ test('BUG-473 / BUG-479 ResearchFinalTab：证据对照慢返回不覆盖快返�
   assert.equal(toggledFs, 1, '全屏态预填草稿必须调用 toggleFullscreen 退出全屏')
   assert.equal(drafted.length, 1)
   fireEvent.click(prefillBtn)
-  assert.equal(drafted[1]?.startsWith('set:'), true, '重复点击预填应使用 setDraft 替换而非再次拼接')
+  // BUG-640 起：重复点击同一条预填是幂等 no-op（既不拼接也不整框重写——整框 setDraft 会丢掉
+  // 用户挂在草稿里的引用胶囊）。不变量不变：**不得再次拼接**。
+  const secondWrite = drafted[1]
+  assert.ok(secondWrite === undefined || secondWrite.startsWith('set:'), '重复点击预填不得再次拼接')
 })
 
 // 负例留证 2026-11-28：BUG-473——手动 reload 报告 A 在切去报告 B 后晚到 resolve 覆盖报告 B；

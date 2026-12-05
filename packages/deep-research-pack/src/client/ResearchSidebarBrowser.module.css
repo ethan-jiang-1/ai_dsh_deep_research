@@ -39,6 +39,16 @@
   justify-content: space-between;
   gap: 4px;
   padding: 2px 6px 6px 6px;
+  min-width: 0;
+  max-width: 100%;
+}
+
+/* BUG-641：`Menu` 的包裹 `<span>` 才是这一行的 flex 子项。不给它 min-width:0 / flex:1，
+   长工作区名按 min-content 撑开整行，把右侧搜索钮挤出 280px 侧栏的 overflow-x:hidden 裁切区。 */
+.wsPickerRoot {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
 }
 
 .wsPickerBtn {
@@ -46,6 +56,9 @@
   align-items: center;
   gap: 6px;
   min-width: 0;
+  max-width: 100%;
+  width: 100%;
+  flex: 1 1 auto;
   padding: 4px 8px;
   border: none;
   border-radius: var(--dsw-radius-sm);
@@ -62,9 +75,16 @@
 }
 
 .wsName {
+  flex: 1 1 auto;
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+/* 图标不参与收缩：省略号只吃工作区名，不把箭头/文件夹挤成半个。 */
+.wsPickerBtn > svg {
+  flex: none;
 }
 
 .searchBox {

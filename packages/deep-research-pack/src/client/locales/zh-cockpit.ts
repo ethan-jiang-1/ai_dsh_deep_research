@@ -445,6 +445,15 @@ export const zhCockpit = {
   statusProtocolLengthMax: '不超过 {max} {unit}',
   cmdDefaultsLabel: '研究默认值',
   cmdDefaultsDesc: '查看或修改当前工作区项目研究默认配置',
+  directoryBrowseTitle: '选择工作区目录',
+  directoryBrowseDesc: '当前宿主只提供目录浏览（无系统文件框）：逐层进入目标目录后点「选择此目录」。',
+  directoryBrowsePick: '选择此目录',
+  directoryBrowseHome: '主目录',
+  directoryBrowseLoading: '正在读取…',
+  directoryBrowseEmpty: '该目录下没有子目录',
+  directoryBrowseTruncated: '子目录过多，仅显示开头部分。',
+  directoryBrowseShowHidden: '显示隐藏目录',
 } as const
+
 
 export type CockpitLocaleKey = keyof typeof zhCockpit

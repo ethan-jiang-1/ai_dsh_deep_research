@@ -93,6 +93,8 @@ export function createRightbarNav(
   sidebarRight: SidebarRightResourceHost,
   uiWorkspace: WorkspaceNavLike,
   backToChat: () => void,
+  /** 离场门控（BUG-650）：打开队员会话同样会切走 Hub / 方法库，必须先过守卫。 */
+  canLeaveActivePanel?: () => boolean,
 ): RightbarNav {
   let cancelFinal: (() => void) | null = null
   let cancelEvidence: (() => void) | null = null
@@ -114,9 +116,32 @@ export function createRightbarNav(
   }
   const openSession = (sessionId: SessionId): void => { uiWorkspace.openSession(sessionId) }
   const openMember = (leadSessionId: SessionId, memberId: SessionId): void => {
+    if (canLeaveActivePanel !== undefined && !canLeaveActivePanel()) return
     uiWorkspace.openSession(buildMemberSessionTarget(leadSessionId, memberId))
   }
+  /**
+   * 显性化「研究状态」页签（BUG-655）。
+   *
+   * `openTab` 只在**当前活动分屏**内去重——兄弟分屏已开同种页签时会在用户正在读的终稿分屏里
+   * 再开第二个「状态 · 待拍板」。这里先查该会话全部已提交页签：已有 `research-status` 就
+   * `focus` 它（并展开右栏），只有真没有时才新开。
+   */
   const revealStatusTab = (expectedSessionId?: SessionId): void => {
+    const mountedSession = sidebarRight.mounted?.getSnapshot()
+    const targetSession = expectedSessionId ?? mountedSession
+    // 只在「目标会话已挂载」时复用既有页签：`tabsIn` 能读到未挂载会话的布局，
+    // 而 `focus` 只作用于当前挂载面——跨会话误判会让显性化静默失效（BUG-655 的边界）。
+    const reuseAllowed = targetSession !== undefined
+      && (mountedSession === undefined || mountedSession === targetSession)
+    const tabs = reuseAllowed ? sidebarRight.tabsIn?.(targetSession as never) : undefined
+    const existing = tabs?.find((tab) => tab.kind === RESEARCH_STATUS_TAB_KIND)
+    if (existing !== undefined && sidebarRight.focus !== undefined) {
+      cancelTab?.()
+      cancelTab = null
+      sidebarRight.focus(existing.id as never)
+      if (sidebarRight.isExpanded?.() === false) sidebarRight.toggleExpanded?.()
+      return
+    }
     cancelTab?.()
     cancelTab = openTabWhenMounted(sidebarRight, RESEARCH_STATUS_TAB_KIND, {
       ...(expectedSessionId !== undefined ? { expectedSessionId } : {}),
