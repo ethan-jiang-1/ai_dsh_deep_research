@@ -78,11 +78,11 @@ export interface WorkspaceNavLike {
 }
 
 export interface RightbarNav {
-  readonly openFinal: (sessionId: SessionId, path: string) => void
-  readonly openEvidence: (sessionId: SessionId, runDir: string, cardFile: string) => void
+  readonly openFinal: (sessionId: SessionId, path: string, expectedSessionId?: SessionId) => void
+  readonly openEvidence: (sessionId: SessionId, runDir: string, cardFile: string, expectedSessionId?: SessionId) => void
   readonly openSession: (sessionId: SessionId) => void
   readonly openMember: (leadSessionId: SessionId, memberId: SessionId) => void
-  readonly revealStatusTab: (expectedSessionId?: SessionId) => void
+  readonly revealStatusTab: (expectedSessionId?: SessionId, opts?: { readonly preferNewPane?: boolean; readonly avoidFullscreenOcclusion?: boolean }) => void
   readonly revealGraphTab: (nodeId?: string) => void
   readonly openSessionFinal: (sessionId: SessionId, path: string) => void
   readonly toggleRightFullscreen: () => void
@@ -100,17 +100,17 @@ export function createRightbarNav(
   let cancelEvidence: (() => void) | null = null
   let cancelTab: (() => void) | null = null
 
-  const openFinal = (sessionId: SessionId, path: string): void => {
+  const openFinal = (sessionId: SessionId, path: string, expectedSessionId: SessionId = sessionId): void => {
     cancelFinal?.()
     cancelFinal = openResourceWhenMounted(sidebarRight, finalAddressOf(sessionId, path), {
-      expectedSessionId: sessionId,
+      expectedSessionId,
       onError: (cause) => { console.error('[research-final] openResource 失败', String(cause)) },
     })
   }
-  const openEvidence = (sessionId: SessionId, runDir: string, cardFile: string): void => {
+  const openEvidence = (sessionId: SessionId, runDir: string, cardFile: string, expectedSessionId: SessionId = sessionId): void => {
     cancelEvidence?.()
     cancelEvidence = openResourceWhenMounted(sidebarRight, evidenceAddressOf(sessionId, runDir, cardFile), {
-      expectedSessionId: sessionId,
+      expectedSessionId,
       onError: (cause) => { console.error('[research-evidence] openResource 失败', String(cause)) },
     })
   }
@@ -126,11 +126,17 @@ export function createRightbarNav(
    * 再开第二个「状态 · 待拍板」。这里先查该会话全部已提交页签：已有 `research-status` 就
    * `focus` 它（并展开右栏），只有真没有时才新开。
    */
-  const revealStatusTab = (expectedSessionId?: SessionId): void => {
+  const revealStatusTab = (expectedSessionId?: SessionId, opts?: { readonly preferNewPane?: boolean; readonly avoidFullscreenOcclusion?: boolean }): void => {
     const mountedSession = sidebarRight.mounted?.getSnapshot()
     const targetSession = expectedSessionId ?? mountedSession
+    const isNarrow = typeof window !== 'undefined' && window.innerWidth < 768
+    const avoidOcclusion = opts?.avoidFullscreenOcclusion === true
+    if (avoidOcclusion && !isNarrow && typeof document !== 'undefined' && document.querySelector('[data-sidebar-right-panel="fullscreen"]') !== null) {
+      toggleRightFullscreen()
+    }
+    const suppressExpand = avoidOcclusion && isNarrow
     // 只在「目标会话已挂载」时复用既有页签：`tabsIn` 能读到未挂载会话的布局，
-    // 而 `focus` 只作用于当前挂载面——跨会话误判会让显性化静默失效（BUG-655 的边界）。
+    // 而 `focus` 只作用于当前挂载面——跨会话误判会让显性化静默失效（BUG-655 的边界 / BUG-668 跨窗格去重）。
     const reuseAllowed = targetSession !== undefined
       && (mountedSession === undefined || mountedSession === targetSession)
     const tabs = reuseAllowed ? sidebarRight.tabsIn?.(targetSession as never) : undefined
@@ -139,12 +145,21 @@ export function createRightbarNav(
       cancelTab?.()
       cancelTab = null
       sidebarRight.focus(existing.id as never)
-      if (sidebarRight.isExpanded?.() === false) sidebarRight.toggleExpanded?.()
+      if (!suppressExpand && sidebarRight.isExpanded?.() === false) sidebarRight.toggleExpanded?.()
+      return
+    }
+    // vendor openContent 会无条件将 expanded 置 true：窄屏（<768px）收起态且尚无状态页签时，
+    // 直接跳过 openTab 以避免弹出 100vw 全屏右栏压盖 QuestionComposer（BUG-673）。
+    if (suppressExpand && sidebarRight.isExpanded?.() === false) {
+      cancelTab?.()
+      cancelTab = null
       return
     }
     cancelTab?.()
     cancelTab = openTabWhenMounted(sidebarRight, RESEARCH_STATUS_TAB_KIND, {
       ...(expectedSessionId !== undefined ? { expectedSessionId } : {}),
+      ...(opts?.preferNewPane !== undefined ? { preferNewPane: opts.preferNewPane } : {}),
+      ...(suppressExpand ? { suppressExpand: true } : {}),
       onError: (cause) => { console.error('[research-status] openTab 失败', String(cause)) },
     })
   }

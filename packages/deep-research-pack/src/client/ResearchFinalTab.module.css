@@ -246,7 +246,8 @@
 }
 
 .tocDetails {
-  margin-bottom: 10px;
+  flex-shrink: 0;
+  margin: 0 12px 8px;
   padding: 6px 10px;
   border: 0.5px solid var(--dsw-alias-border-l2);
   border-radius: var(--dsw-radius-sm);
@@ -264,6 +265,11 @@
   margin-top: 6px;
   display: grid;
   gap: 3px;
+}
+
+.tocDetails .tocList {
+  max-height: min(36vh, 220px);
+  overflow-y: auto;
 }
 
 .tocItem,

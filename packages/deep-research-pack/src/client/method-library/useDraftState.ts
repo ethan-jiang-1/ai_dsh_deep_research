@@ -48,6 +48,7 @@ export interface DraftStateDeps {
   /** 方法编辑会话与写操作的生命周期仍归组件：这里只借用 ref/setter（时序与内联版一致）。 */
   readonly pendingOperationRef: MutableRefObject<PendingMethodOperation | null>
   readonly queuedOperationRef: MutableRefObject<MethodLibraryOperationRequest | null>
+  readonly operationUnknownRef?: MutableRefObject<boolean>
   readonly coachIdRef: MutableRefObject<SessionId | null>
   readonly setCoachId: (id: SessionId | null) => void
   readonly coachReadyRef: MutableRefObject<boolean>
@@ -61,7 +62,7 @@ export function useDraftState(deps: DraftStateDeps) {
     t, segment, entries, selected, setSegment, setSelectedName,
     selectedBuiltinSource, setSelectedBuiltinSource, selectedRunSource, setSelectedRunSource, setSelectedRunLoading,
     abortRunRead, setReceipt, setPendingDelete, setLibraryOpen,
-    pendingOperationRef, queuedOperationRef, coachIdRef, setCoachId, coachReadyRef, setCoachReady,
+    pendingOperationRef, queuedOperationRef, operationUnknownRef, coachIdRef, setCoachId, coachReadyRef, setCoachReady,
     setCoachVisible, activeTurnRef,
   } = deps
   const [internalMode, setInternalMode] = useState<Mode>('read')
@@ -134,7 +135,7 @@ export function useDraftState(deps: DraftStateDeps) {
 
   const operationLocked = (): boolean => {
     if (pendingOperationRef.current === null && queuedOperationRef.current === null) return false
-    setReceipt({ ok: false, detail: t('operationInProgress') })
+    setReceipt({ ok: false, detail: t(operationUnknownRef?.current === true ? 'operationUnknown' : 'operationInProgress') })
     return true
   }
 

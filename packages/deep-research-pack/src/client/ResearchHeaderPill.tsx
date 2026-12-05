@@ -2,17 +2,19 @@
  * ResearchHeaderPill — 会话顶栏研究状态胶囊（conversation.session.header.actions）。
  * 共享 SessionStreamStore 单条 journal 流；仅在会话有研究活动/绑定时渲染，普通闲聊零干扰。
  */
-import { useEffect, useState, type ReactNode } from 'react'
+import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { HoverCard, StateDot, TextShimmer, type StateDotState } from '@deepseek-ai/dsh-client-ui-primitives'
 import type { PropsLocale, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import { foldHitlPending } from '../lib/events/hitl-fold.ts'
 import { bindingTrust } from '../lib/run/binding-trust.ts'
 import {
-  decodeDeliveredReceipt, deliveryFromReceipt, latestFinalDeliveryForSlug, receiptDeclaredVersionOf,
+  decodeDeliveredReceipt, deliveryFromReceipt, finalVersionOfPath,
+  latestFinalDeliveryForSlug, latestPresentedFinalVersionForSlug, receiptDeclaredVersionOf,
 } from '../lib/run/final-target.ts'
 import { openRun, type RunSource } from '../lib/run/run-context.ts'
 import { readArtifact } from '../lib/run/artifact-read.ts'
+import { isRerunPendingDelivery } from '../lib/run/run-version.ts'
 import { streamFailureOf } from '../lib/events/stream-failure.ts'
 import type { Follow } from './session-follow.ts'
 import { sessionRunningOf, useObservedSessionId, type SessionSnapshotHook } from './session-observation.ts'
@@ -22,7 +24,7 @@ import css from './ResearchHeaderPill.module.css'
 export interface ResearchHeaderPillInjected {
   readonly follow: Follow
   readonly openStatus: () => void
-  readonly openFinal: (sessionId: SessionId, path: string) => void
+  readonly openFinal: (sessionId: SessionId, path: string, expectedSessionId?: SessionId) => void
   readonly runSource?: (sessionId: SessionId) => RunSource
 }
 
@@ -44,6 +46,8 @@ export function ResearchHeaderPill(props: ResearchHeaderPillProps): ReactNode {
   const { sessionId: ownSessionId, follow, openStatus, openFinal, runSource, t } = props
   const [events, setEvents] = useState<readonly unknown[]>([])
   const [diskDelivered, setDiskDelivered] = useState<string | null>(null)
+  const [diskDeliveredVersion, setDiskDeliveredVersion] = useState<number | null>(null)
+  const [questionText, setQuestionText] = useState<string | null>(null)
   // BUG-653：队员子会话观察其父 Lead 会话（裸子会话 id 会被 host 地址守卫拒）。
   // 会话标准 props 只在部分槽位有静态类型：本件用一处结构化读取收口（映射逻辑住 session-observation）。
   const sessionHook = (props as { readonly useSession?: SessionSnapshotHook }).useSession
@@ -53,6 +57,8 @@ export function ResearchHeaderPill(props: ResearchHeaderPillProps): ReactNode {
   useEffect(() => {
     setEvents([])
     setDiskDelivered(null)
+    setDiskDeliveredVersion(null)
+    setQuestionText(null)
     if (sessionId === undefined) return
     const controller = new AbortController()
     let active = true
@@ -77,18 +83,41 @@ export function ResearchHeaderPill(props: ResearchHeaderPillProps): ReactNode {
   const cwd = sessionId === undefined ? undefined : runSource?.(sessionId).root
   const slug = trust.kind === 'bound' ? trust.slug : null
   const delivery = slug === null ? null : latestFinalDeliveryForSlug(events, cwd, slug)
+  const journalDeliveredVersion = slug === null
+    ? null
+    : (latestPresentedFinalVersionForSlug(events, cwd, slug) ?? finalVersionOfPath(delivery?.path))
   const failure = streamFailureOf(events)
+  const scanTrigger = useMemo(() => {
+    let presentedOrTurns = 0
+    for (const raw of events) {
+      const type = (raw as { readonly type?: unknown } | null)?.type
+      if (type === 'deliverables/presented' || type === 'turn/start' || type === 'turn/end' || type === 'tool/result') presentedOrTurns += 1
+    }
+    return `${presentedOrTurns}:${String(sessionRunning)}`
+  }, [events, sessionRunning])
 
   useEffect(() => {
-    setDiskDelivered(null)
-    if (sessionId === undefined || slug === null || delivery !== null || runSource === undefined) return undefined
+    setQuestionText(null)
+  }, [sessionId, slug])
+
+  useEffect(() => {
+    if (delivery !== null) {
+      setDiskDelivered(null)
+      setDiskDeliveredVersion(null)
+    }
+    if (sessionId === undefined || slug === null || runSource === undefined) return undefined
     const controller = new AbortController()
     void (async () => {
       try {
         const opened = await openRun(runSource(sessionId), slug, { signal: controller.signal })
         if (controller.signal.aborted || !opened.ok) return
+        const qArt = await readArtifact(opened.value, 'question.md', { signal: controller.signal })
+        if (controller.signal.aborted) return
+        if (qArt.state === 'ok') setQuestionText(qArt.text)
+        else if (qArt.state === 'absent') setQuestionText(null)
+        if (delivery !== null) return
         const hasReceipt = opened.value.entries.some((e) => e.name === 'delivered.json' && e.type === 'file')
-        if (!hasReceipt) return
+        if (!hasReceipt) { setDiskDelivered(null); setDiskDeliveredVersion(null); return }
         const art = await readArtifact(opened.value, 'delivered.json', { signal: controller.signal, decoder: decodeDeliveredReceipt })
         if (controller.signal.aborted) return
         if (art.state === 'ok') {
@@ -104,19 +133,25 @@ export function ResearchHeaderPill(props: ResearchHeaderPillProps): ReactNode {
           const targetIdx = fromReceipt.path.lastIndexOf('/final/')
           if (targetIdx !== -1 && !finalNames.has(fromReceipt.path.slice(targetIdx + '/final/'.length))) return
           setDiskDelivered(fromReceipt.path)
+          setDiskDeliveredVersion(declaredVersion ?? finalVersionOfPath(fromReceipt.path))
         }
       } catch {
-        /* @silent-catch: disk receipt check for pill badge fails soft */
+        /* @silent-catch: disk receipt & rerun check for pill badge fails soft */
       }
     })()
     return () => { controller.abort() }
-  }, [sessionId, slug, delivery, runSource])
+  }, [sessionId, slug, delivery, scanTrigger, runSource])
+
+  const deliveredVersion = journalDeliveredVersion ?? diskDeliveredVersion
+  const rerunPending = isRerunPendingDelivery(questionText, deliveredVersion)
 
   if (trust.kind === 'unbound' && !hitl.pending && delivery === null && diskDelivered === null && !failure.dead) {
     return null
   }
 
-  const deliveredPath = deliveredPathOf(delivery !== null ? { deliveredPath: delivery.path } : null, diskDelivered)
+  const deliveredPath = rerunPending
+    ? null
+    : deliveredPathOf(delivery !== null ? { deliveredPath: delivery.path } : null, diskDelivered)
   const isOngoing = !hitl.pending && deliveredPath === null && !failure.dead && (sessionRunning || hasOpenTurn(events))
 
   const dotState: StateDotState = hitl.pending || failure.dead
@@ -156,7 +191,7 @@ export function ResearchHeaderPill(props: ResearchHeaderPillProps): ReactNode {
           data-testid="research-header-pill"
           className={pillClass}
           onClick={() => {
-            if (!hitl.pending && !failure.dead && deliveredPath !== null && sessionId !== undefined) openFinal(sessionId, deliveredPath)
+            if (!hitl.pending && !failure.dead && deliveredPath !== null && sessionId !== undefined) openFinal(sessionId, deliveredPath, ownSessionId)
             else openStatus()
           }}
         >

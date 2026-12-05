@@ -155,6 +155,20 @@ function rerunDeclarationOf(questionText: string | null | undefined): RerunDecla
   return best
 }
 
+/**
+ * 当前 `question.md` 是否声明了尚未交付的 rerun 版本（覆盖运行期与 HITL2 待审期，BUG-674）。
+ * @param questionText - `question.md` 全文。
+ * @param deliveredFinalVersion - 已交付终稿版本号（未知时传 `null`）。
+ */
+export function isRerunPendingDelivery(
+  questionText: string | null | undefined,
+  deliveredFinalVersion: number | null | undefined,
+): boolean {
+  const rerun = rerunDeclarationOf(questionText)
+  if (rerun === null) return false
+  return deliveredFinalVersion === null || deliveredFinalVersion === undefined || rerun.version > deliveredFinalVersion
+}
+
 /** 目录文件名 → vN 版本号（升序去重）。 */
 function versionsOf(names: readonly string[] | null | undefined): number[] {
   const out = new Set<number>()

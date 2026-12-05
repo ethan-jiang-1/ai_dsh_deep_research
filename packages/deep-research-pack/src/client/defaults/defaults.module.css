@@ -156,9 +156,18 @@
 
 .rowFlex {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 6px;
   min-width: 0;
+}
+
+.audienceGroup {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: 1 1 180px;
+  min-width: min(100%, 170px);
 }
 
 .rowWrap {
@@ -233,7 +242,9 @@
 }
 
 .controlFixed {
-  flex: 0 0 150px;
+  flex: 0 1 150px;
+  min-width: 110px;
+  max-width: 100%;
 }
 
 .controlAuthority {
@@ -241,8 +252,9 @@
 }
 
 .controlGrow {
-  flex: 1 1 auto;
-  min-width: 0;
+  flex: 1 1 120px;
+  min-width: 120px;
+  max-width: 100%;
 }
 
 .methodText {

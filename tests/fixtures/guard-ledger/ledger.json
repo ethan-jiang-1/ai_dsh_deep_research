@@ -4093,6 +4093,190 @@
       "oracleType": "canonical",
       "status": "closed",
       "redRecipe": "让 BriefView 重新自持 slideMode/slideIndex → 全屏例红"
+    },
+    {
+      "id": "BUG-657",
+      "mechanism": "styles.ts :has(> [data-slot]) 未命中包裹层 .heroWorkspaceRow（> * > [data-slot]），且强制 margin-left: 0 破坏桌面右对齐",
+      "guard": "tests/cockpit/shared/research-bugs-657-679.spec.mjs",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "把 styles.ts :has(> * > [data-slot=...]) 改回 :has(> [data-slot=...]) → BUG-657 红"
+    },
+    {
+      "id": "BUG-658",
+      "mechanism": "MethodCoachPanel 与 MethodLibraryView 把 t/onCoach/onError 放进 effect 依赖，切语言隐藏访谈宿主并重启流",
+      "guard": "tests/cockpit/shared/research-bugs-657-679.spec.mjs",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "把 coach.tsx / MethodLibraryView.tsx 的 t 放回 effect 依赖 → BUG-658 红"
+    },
+    {
+      "id": "BUG-659",
+      "mechanism": "MethodLibraryView operationUnknown 被 leaveStatusRef 判成 blocked-saving 且无显式解锁钮，永久锁死 Hub 离场门控",
+      "guard": "tests/cockpit/shared/research-bugs-657-679.spec.mjs",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "让 leaveStatusRef 不排除 operationUnknownRef 或删解锁钮 → BUG-659 红"
+    },
+    {
+      "id": "BUG-660",
+      "mechanism": "侧栏归档与整理 stale 对话跳过 canLeave/guardLeave，拒绝离开时仍调用 archiveSession 并弹已归档 Toast",
+      "guard": "tests/cockpit/shared/research-bugs-657-679.spec.mjs",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "删 sidebar archiveSession / requestArchive / executeSweepStaleOther 的守卫 → BUG-660 红"
+    },
+    {
+      "id": "BUG-661",
+      "mechanism": "RunsView 按同 slug 匹配活会话投影覆写 archive/ 与 _abandoned/ 历史卡片为 hitl_pending 并升格进入会话主钮",
+      "guard": "tests/cockpit/shared/research-bugs-657-679.spec.mjs",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "去掉 RunsView 的 isLiveLocation = run.location === 'active' 限定 → BUG-661 红"
+    },
+    {
+      "id": "BUG-662",
+      "mechanism": "library.module.css .workbenchMain overflow: hidden 且网格 38/62 锁高在窄/矮视口压扁 .coachHost",
+      "guard": "tests/cockpit/shared/research-bugs-657-679.spec.mjs",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "把 .workbenchMain 改回 overflow: hidden 并删 .coachHost min-height → BUG-662 红"
+    },
+    {
+      "id": "BUG-663",
+      "mechanism": "ResearchHubPanel 切工作区不清旧目录且缺加载态，mainMountedSessionId 为 null 时打开孤立终稿跳过 openSession",
+      "guard": "tests/cockpit/shared/research-bugs-657-679.spec.mjs",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "删扫描前 clear catalog 或恢复 mainMountedSessionId === null 跳过 openSession → BUG-663 红"
+    },
+    {
+      "id": "BUG-664",
+      "mechanism": "startResearch 调被 hook 篡改的 uiWs.startSession(undefined) 触发无限递归爆栈并丢弃 prompt",
+      "guard": "tests/cockpit/shared/research-bugs-657-679.spec.mjs",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "把 startResearch 改回直接调 patched uiWs.startSession 且删重入守卫 → BUG-664 红"
+    },
+    {
+      "id": "BUG-665",
+      "mechanism": "DirectoryBrowseDialog 不渲染 crumbs 面包屑无法脱离 home，且首载报错时无不可用与重试按钮",
+      "guard": "tests/cockpit/shared/research-bugs-657-679.spec.mjs",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "删 DirectoryBrowseDialog crumbs 面包屑与不可用重试分支 → BUG-665 红"
+    },
+    {
+      "id": "BUG-666",
+      "mechanism": "DefaultsPanel controlsDisabled 含 state.pending，导致受众 onBlur 写盘期间禁用兄弟控件吞掉点击与清除未清本地受众",
+      "guard": "tests/cockpit/shared/research-bugs-657-679.spec.mjs",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "恢复 controlsDisabled 包含 state.pending → BUG-666 红"
+    },
+    {
+      "id": "BUG-667",
+      "mechanism": "defaults.module.css .rowFlex 不换行把 300px 右栏内的目标读者标签和输入框挤压压扁",
+      "guard": "tests/cockpit/shared/research-bugs-657-679.spec.mjs",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "删 .rowFlex flex-wrap: wrap 与 .audienceGroup → BUG-667 红"
+    },
+    {
+      "id": "BUG-668",
+      "mechanism": "FinalToolbar 分屏看状态/过程直调 tab.actions.openTab 绕过跨窗格去重，在终稿窗格重复覆盖状态页签",
+      "guard": "tests/cockpit/shared/research-bugs-657-679.spec.mjs",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "把 FinalToolbar onOpenSplitStatus/onOpenProcess 改回裸 openTab → BUG-668 红"
+    },
+    {
+      "id": "BUG-669",
+      "mechanism": "prefillActionOf skip 抢先于空草稿判断、EMPTY_DRAFT_HOOK 返回空串及 skip 前退全屏导致发送清空后按钮永久失效",
+      "guard": "tests/cockpit/shared/research-bugs-657-679.spec.mjs",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "把 copyText === prefilledCopy 移回 current === '' 之前 → BUG-669 红"
+    },
+    {
+      "id": "BUG-670",
+      "mechanism": "非全屏 ResearchFinalTab 把可折叠 TOC 放在 .body 滚动体顶部，向下滚动后点击工具栏 TOC 在视口外展开",
+      "guard": "tests/cockpit/shared/research-bugs-657-679.spec.mjs",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "把 FinalToc 放回 .body 滚动容器内部 → BUG-670 红"
+    },
+    {
+      "id": "BUG-671",
+      "mechanism": "deck-html.ts @media print 未重置深色 :root 变量，深色模式下打印/PDF 出现白底浅字",
+      "guard": "tests/cockpit/shared/research-bugs-657-679.spec.mjs",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "删 deck-html.ts @media print 里的 :root 浅底深字变量覆盖 → BUG-671 红"
+    },
+    {
+      "id": "BUG-672",
+      "mechanism": "队员子会话内 openFinal/openEvidence 把 leadSessionId 当成 expectedSessionId 导致 600ms 超时，ResearchFinalTab 也误读 props.sessionId",
+      "guard": "tests/cockpit/shared/research-bugs-657-679.spec.mjs",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "合并 openFinal 参数只传 leadId 或 ResearchFinalTab 改回只读 props.sessionId → BUG-672 红"
+    },
+    {
+      "id": "BUG-673",
+      "mechanism": "全屏与 <768px 窄视口 HITL 触发 revealStatusTab 用 100vw 右栏盖住 QuestionComposer 且横幅无前往对话出口",
+      "guard": "tests/cockpit/shared/research-bugs-657-679.spec.mjs",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "删 revealStatusTab avoidFullscreenOcclusion 与 status-hitl-back-to-chat → BUG-673 红"
+    },
+    {
+      "id": "BUG-674",
+      "mechanism": "v2+ rerun 运行期与 HITL2 待审期，ResearchHeaderPill 与 useStatusFeed 漏判 rerun 未达标并亮出旧 v1 绿色已交付",
+      "guard": "tests/cockpit/shared/research-bugs-657-679.spec.mjs",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "恢复 useStatusFeed 只看 state === 'rerun-in-progress' 且移除 Pill rerun 检查 → BUG-674 红"
+    },
+    {
+      "id": "BUG-675",
+      "mechanism": "research-turn addTrackedMilestone 去重未排除 failedCallIds，同回合 write protocol.json/review.md 失败后重试仍被丢弃",
+      "guard": "tests/cockpit/shared/research-bugs-657-679.spec.mjs",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "恢复 addTrackedMilestone 不排除 failedCallIds → BUG-675 红"
+    },
+    {
+      "id": "BUG-676",
+      "mechanism": "workspace.add 快捷键与侧栏「添加研究目录…」绕过 Hub 离场守卫直接打开选择弹窗",
+      "guard": "tests/cockpit/shared/research-bugs-657-679.spec.mjs",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "删 workspace.add 快捷键与 SidebarWorkspaceBar.onAdd 的 canLeave/guardLeave → BUG-676 红"
+    },
+    {
+      "id": "BUG-677",
+      "mechanism": "侧栏点选切换工作区双调 guardLeave 连弹两次 confirm，且外部删除工作区触发被动效应误弹确认并残留死路径",
+      "guard": "tests/cockpit/shared/research-bugs-657-679.spec.mjs",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "恢复 selectWorkspacePath 双调 guardLeave 并删 onReconcileWorkspacePath → BUG-677 红"
+    },
+    {
+      "id": "BUG-678",
+      "mechanism": "侧栏折叠态（!wide）的 actionNotice 写入未渲染的 noticeBar 导致反馈丢失并在展开后延迟回放",
+      "guard": "tests/cockpit/shared/research-bugs-657-679.spec.mjs",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "恢复 !wide 期间把 notice 写进未渲染 noticeBar → BUG-678 红"
+    },
+    {
+      "id": "BUG-679",
+      "mechanism": "research-commands.ts 先让 DSH baseFn 按内部名过滤后再本地化显示标题，导致按中文或 project 搜索不到 /research-defaults",
+      "guard": "tests/cockpit/shared/research-bugs-657-679.spec.mjs",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "恢复 research-commands.ts 非空查询直接调 baseFn.call 再 map → BUG-679 红"
     }
   ]
 }

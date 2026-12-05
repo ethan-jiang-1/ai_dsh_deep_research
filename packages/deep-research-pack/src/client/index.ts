@@ -64,7 +64,7 @@ import { ResearchMilestoneCard } from './ResearchMilestoneCard.tsx'
 import { createWorkspaceBoot } from './workspace-boot.ts'
 import { installCockpitStylePatches } from './styles.ts'
 import { createWorkspaceFiles } from './workspace-files.ts'
-import { installSessionNewOwnership } from './session-start-ownership.ts'
+import { installSessionNewOwnership, startSessionUnwrapped } from './session-start-ownership.ts'
 import { createDirectoryBrowse } from './directory-browse-wiring.ts'
 import { createCoachSessions } from './coach-sessions.ts'
 import { watchDelivery } from './delivery-watch.ts'
@@ -237,7 +237,7 @@ export function apply(ctx: ClientContext): void {
         ? snap.items.find((item) => item.path === activePath)?.workspaceId
         : undefined
       layout.selectPanel(null)
-      uiWs.startSession(pickStartWorkspaceId(snap.items, currentWsId, savedId), buildStartResearchOptions(prompt))
+      startSessionUnwrapped(uiWs, pickStartWorkspaceId(snap.items, currentWsId, savedId), buildStartResearchOptions(prompt))
     }
 
     const sessionsController = clientSessionsOf(scoped)
@@ -332,7 +332,7 @@ export function apply(ctx: ClientContext): void {
     // ── 右栏页签体与活标题 ──
     scoped.effect(() => scoped.slots.inject(RESEARCH_PANE_SLOT, () => [
       scoped.slots.register(
-        { name: RESEARCH_PANE_SLOT, key: RESEARCH_TAB_KEY, locale: 'deepResearchPack', inject: () => ({ follow, runSource, revealStatusTab, openFinal, openEvidence, openMember }) },
+        { name: RESEARCH_PANE_SLOT, key: RESEARCH_TAB_KEY, locale: 'deepResearchPack', inject: () => ({ follow, runSource, revealStatusTab: (opts?: { readonly avoidFullscreenOcclusion?: boolean }) => { revealStatusTab(undefined, opts) }, openFinal, openEvidence, openMember, toggleFullscreen: toggleRightFullscreen }) },
         ResearchStatusTab,
       ),
       scoped.slots.register(
@@ -344,7 +344,7 @@ export function apply(ctx: ClientContext): void {
         ResearchGraphTab,
       ),
       scoped.slots.register(
-        { name: RESEARCH_PANE_SLOT, key: RESEARCH_FINAL_TAB_KEY, locale: 'deepResearchPack', inject: () => ({ runSource, toggleFullscreen: toggleRightFullscreen }) },
+        { name: RESEARCH_PANE_SLOT, key: RESEARCH_FINAL_TAB_KEY, locale: 'deepResearchPack', inject: () => ({ runSource, openStatus: (opts?: { readonly preferNewPane?: boolean }) => { revealStatusTab(undefined, opts) }, toggleFullscreen: toggleRightFullscreen }) },
         ResearchFinalTab,
       ),
       scoped.slots.register(

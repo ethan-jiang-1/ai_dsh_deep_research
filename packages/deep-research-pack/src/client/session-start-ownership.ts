@@ -20,6 +20,8 @@ export interface SessionStartTarget {
   startSession(workspaceId?: string, options?: unknown): void
 }
 
+const originalStartByTarget = new WeakMap<SessionStartTarget, SessionStartTarget['startSession']>()
+
 /**
  * 安装「裸 startSession 归研究侧」接管。
  * @param uiWorkspace - `ui-workspace` 的服务实例（本包已依赖的公开服务）。
@@ -31,9 +33,16 @@ export function installSessionNewOwnership(
   onBareStart: () => void,
 ): () => void {
   const original = uiWorkspace.startSession
+  originalStartByTarget.set(uiWorkspace, original)
+  let inBareStart = false
   const patched = function patchedStartSession(this: SessionStartTarget, workspaceId?: string, startOptions?: unknown): void {
-    if (workspaceId === undefined) {
-      onBareStart()
+    if (workspaceId === undefined && !inBareStart) {
+      inBareStart = true
+      try {
+        onBareStart()
+      } finally {
+        inBareStart = false
+      }
       return
     }
     original.call(this, workspaceId, startOptions)
@@ -42,6 +51,21 @@ export function installSessionNewOwnership(
   return () => {
     if (uiWorkspace.startSession === (patched as SessionStartTarget['startSession'])) {
       uiWorkspace.startSession = original
+      originalStartByTarget.delete(uiWorkspace)
     }
   }
+}
+
+/**
+ * 直通调用未包装前的原始 `uiWorkspace.startSession`（BUG-664）。
+ * 当 `startResearch` 的目标工作区解析为 `undefined` 时，直接落回宿主原始 `startSession`
+ * （保留 `prompt` 等 options 且绝不再递归跳回 `onBareStart()`）。
+ */
+export function startSessionUnwrapped(
+  uiWorkspace: SessionStartTarget,
+  workspaceId?: string,
+  startOptions?: unknown,
+): void {
+  const direct = originalStartByTarget.get(uiWorkspace) ?? uiWorkspace.startSession
+  direct.call(uiWorkspace, workspaceId, startOptions)
 }

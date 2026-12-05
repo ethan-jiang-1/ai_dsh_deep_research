@@ -10,7 +10,7 @@
  * `index.ts`（registrations are effects）。
  */
 import { errorDetailOf } from '../../lib/shared/error-detail.ts'
-import { useEffect, useState, useSyncExternalStore } from 'react'
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import type { ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
@@ -185,6 +185,13 @@ export function MethodCoachPanel(props: MethodCoachPanelProps): ReactNode {
     }
   }, [host, coach?.id])
 
+  const onCoachRef = useRef(onCoach)
+  onCoachRef.current = onCoach
+  const onErrorRef = useRef(onError)
+  onErrorRef.current = onError
+  const tRef = useRef(t)
+  tRef.current = t
+
   useEffect(() => {
     let cancelled = false
     let held: CoachSessionReference | null = null
@@ -203,12 +210,12 @@ export function MethodCoachPanel(props: MethodCoachPanelProps): ReactNode {
         await held.ready
         if (cancelled) return
         const openState = held.binding?.session.getSnapshot().openState
-        if (openState !== undefined && openState !== 'open') throw new Error(t('coachHistoryNotReady', { state: openState }))
+        if (openState !== undefined && openState !== 'open') throw new Error(tRef.current('coachHistoryNotReady', { state: openState }))
         if (cancelled) return
         setCoach(result)
         // 成功即清错：否则面板会同时说「就绪」与「暂不可用」（BUG-418）。
         setError(null)
-        onCoach?.(result.id)
+        onCoachRef.current?.(result.id)
       } catch (cause) {
         if (held !== null) {
           const reference = held
@@ -217,7 +224,7 @@ export function MethodCoachPanel(props: MethodCoachPanelProps): ReactNode {
         }
         if (!cancelled) {
           setError(errorDetailOf(cause))
-          onError?.(cause)
+          onErrorRef.current?.(cause)
         }
       }
     })()
@@ -229,7 +236,7 @@ export function MethodCoachPanel(props: MethodCoachPanelProps): ReactNode {
         setTimeout(() => { reference.release() }, 0)
       }
     }
-  }, [sessionId, draftKey, ensure, onCoach, onError, t])
+  }, [sessionId, draftKey, ensure])
 
   useEffect(() => {
     if (coach === null || host === null) return undefined

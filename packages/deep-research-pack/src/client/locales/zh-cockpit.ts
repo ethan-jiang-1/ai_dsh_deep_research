@@ -450,9 +450,13 @@ export const zhCockpit = {
   directoryBrowsePick: '选择此目录',
   directoryBrowseHome: '主目录',
   directoryBrowseLoading: '正在读取…',
+  directoryBrowseUnavailable: '目录列表暂不可用',
+  directoryBrowseCrumbsAria: '目录路径导航',
   directoryBrowseEmpty: '该目录下没有子目录',
   directoryBrowseTruncated: '子目录过多，仅显示开头部分。',
   directoryBrowseShowHidden: '显示隐藏目录',
+  operationUnknownUnlock: '忽略并解锁',
+  statusHitlBackToChat: '前往对话作答',
 } as const
 
 

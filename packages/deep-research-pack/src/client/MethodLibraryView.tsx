@@ -112,6 +112,8 @@ export function MethodLibraryView(props: MethodLibraryViewProps): ReactNode {
     setCoachVisible(true)
     coachRetryRef.current = false
   }, [])
+  const tRef = useRef(t)
+  tRef.current = t
   const onCoachError = useCallback((cause: unknown): void => {
     coachRetryRef.current = true
     coachIdRef.current = null
@@ -125,8 +127,8 @@ export function MethodLibraryView(props: MethodLibraryViewProps): ReactNode {
     queuedOperationRef.current = null
     setSending(false)
     setCoachVisible(false)
-    setReceipt({ ok: false, detail: t('operationFailed', { detail: String(cause) }) })
-  }, [queuedOperationRef, queuedOperationTimeoutRef, setReceipt, setSending, t])
+    setReceipt({ ok: false, detail: tRef.current('operationFailed', { detail: String(cause) }) })
+  }, [queuedOperationRef, queuedOperationTimeoutRef, setReceipt, setSending])
   const [leftWidth, setLeftWidth] = useState(270)
   const {
     modeRef, workbenchStage, setWorkbenchStage,
@@ -145,6 +147,7 @@ export function MethodLibraryView(props: MethodLibraryViewProps): ReactNode {
     selectedRunSource, setSelectedRunSource, setSelectedRunLoading,
     abortRunRead, setReceipt, setPendingDelete, setLibraryOpen,
     pendingOperationRef, queuedOperationRef,
+    operationUnknownRef,
     coachIdRef, setCoachId, coachReadyRef, setCoachReady, setCoachVisible, activeTurnRef,
   })
   const {
@@ -179,8 +182,19 @@ export function MethodLibraryView(props: MethodLibraryViewProps): ReactNode {
 
   const leaveStatusRef = useRef<() => MethodLibraryLeaveStatus>(() => 'allow')
   leaveStatusRef.current = () => {
-    if (sending || pendingOperationRef.current !== null || queuedOperationRef.current !== null) return 'blocked-saving'
-    return dirty ? 'confirm-discard' : 'allow'
+    if (sending || queuedOperationRef.current !== null || (pendingOperationRef.current !== null && !operationUnknownRef.current)) {
+      return 'blocked-saving'
+    }
+    return dirty || operationUnknownRef.current ? 'confirm-discard' : 'allow'
+  }
+  const acknowledgeUnknown = (): void => {
+    if (pendingOperationRef.current !== null) clearTimeout(pendingOperationRef.current.timeout)
+    pendingOperationRef.current = null
+    operationUnknownRef.current = false
+    setOperationUnknown(false)
+    setSending(false)
+    setReceipt(null)
+    releaseCoachIfIdle()
   }
   useEffect(() => {
     if (registerLeaveGuard === undefined) return undefined
@@ -341,11 +355,11 @@ export function MethodLibraryView(props: MethodLibraryViewProps): ReactNode {
       setInterviewStarted(false)
       setCoachVisible(false)
       setSending(false)
-      setReceipt({ ok: false, detail: t('operationFailed', { detail: errorDetailOf(cause) }) })
+      setReceipt({ ok: false, detail: tRef.current('operationFailed', { detail: errorDetailOf(cause) }) })
     })
     return () => controller.abort()
-  // oxlint-disable-next-line react-hooks/exhaustive-deps -- sibling-hook refs/setters are stable; watch stream rebinds only when coachId/callbacks change
-  }, [coachId, watchCoach, t])
+  // oxlint-disable-next-line react-hooks/exhaustive-deps -- sibling-hook refs/setters are stable; watch stream rebinds only when coachId/watchCoach changes
+  }, [coachId, watchCoach])
 
   // 手改 diff 回传：仅访谈已启动且无在途写盘时，停下 900ms 后同步改动字段给方法编辑（BUG-480）。
   useEffect(() => {
@@ -369,21 +383,19 @@ export function MethodLibraryView(props: MethodLibraryViewProps): ReactNode {
         <span className={css.muted}>{props.t('librarySharedHint')}</span>
         <span className={css.spacer} />
         {narrowPane && (
-          <button
-            type="button"
-            data-method-library-toggle=""
-            aria-expanded={libraryOpen}
-            aria-controls="method-library-library-pane"
-            className={css.button}
-            onClick={() => { setLibraryOpen((open) => !open) }}
-          >{libraryOpen ? props.t('workbenchPane') : props.t('libraryPane')}</button>
+          <button type="button" data-method-library-toggle="" aria-expanded={libraryOpen} aria-controls="method-library-library-pane" className={css.button} onClick={() => { setLibraryOpen((open) => !open) }}>
+            {libraryOpen ? props.t('workbenchPane') : props.t('libraryPane')}
+          </button>
         )}
         <button type="button" className={css.button} onClick={refresh}>{props.t('refresh')}</button>
         <button type="button" data-method-new="" className={css.primaryButton} disabled={sending || operationUnknown} onClick={beginNew}>{props.t('newAction')}</button>
       </div>
       {receipt !== null && (
         <div role="status" aria-live="polite" className={receipt.ok ? css.receiptOk : css.receiptError}>
-          {receipt.ok ? '✓' : '✕'} {receipt.detail}
+          <span>{receipt.ok ? '✓' : '✕'} {receipt.detail}</span>
+          {operationUnknown && (
+            <button type="button" data-method-unlock-unknown="" className={css.button} onClick={acknowledgeUnknown}>{props.t('operationUnknownUnlock')}</button>
+          )}
         </div>
       )}
       <div className={css.body}>
@@ -456,7 +468,10 @@ export function MethodLibraryView(props: MethodLibraryViewProps): ReactNode {
               onSave={(asDefault) => { void save(asDefault) }} t={props.t}
             />
           )}
-          <div className={css.workbenchInner} style={{ overflowY: mode === 'read' || workbenchStage !== 'interview' ? 'auto' : 'hidden' }}>
+          <div
+            className={`${css.workbenchInner}${mode !== 'read' && workbenchStage === 'interview' ? ` ${css.workbenchInnerInterview}` : ''}`}
+            style={{ overflowY: mode === 'read' || workbenchStage !== 'interview' ? 'auto' : 'hidden' }}
+          >
             {mode === 'read' && segment === 'builtin' && builtin !== null && <BuiltinView entry={builtin} onUse={() => { applyBuiltinReference(builtin) }} useLabel={props.t('useBuiltin')} t={props.t} />}
             {mode === 'read' && segment === 'mine' && selected !== null && <ReadMineView entry={selected} pendingDelete={pendingDelete} sending={sending || operationUnknown} onEdit={beginEdit} onPendingDelete={setPendingDelete} onRemove={(entry) => { void remove(entry) }} onSetDefault={(entry) => { void setDefault(entry) }} onClearDefault={() => { void clearDefault() }} t={props.t} />}
             {mode === 'read' && segment === 'mine' && selected === null && (

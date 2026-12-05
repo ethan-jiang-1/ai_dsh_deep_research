@@ -477,8 +477,21 @@ export function renderDeckHtml(brief: BriefDocument, labels: DeckHtmlLabels = DE
   .priorities-box ul { margin: 6px 0 0; padding-left: 18px; }
   .deck-footer { text-align: center; font-size: 11.5px; color: var(--muted); padding-bottom: 24px; }
   @media print {
+    :root {
+      --bg: #ffffff;
+      --surface: #ffffff;
+      --surface-2: #f1f5f9;
+      --border: rgba(15, 23, 42, 0.22);
+      --text: #0f172a;
+      --muted: #334155;
+      --accent: #1d4ed8;
+      --positive: #047857;
+      --warning: #b45309;
+      --danger: #b91c1c;
+    }
+    body { background: #ffffff; color: #0f172a; }
     .topbar { display: none !important; }
-    .slide { display: block !important; page-break-after: always; break-after: page; box-shadow: none; }
+    .slide { display: block !important; page-break-after: always; break-after: page; box-shadow: none; border-color: rgba(15, 23, 42, 0.22); }
     .slide:last-child { page-break-after: auto; break-after: auto; }
   }
 </style>

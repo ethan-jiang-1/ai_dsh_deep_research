@@ -64,7 +64,7 @@ test('BUG-642 空白首屏 hero 偏好入口：窄视口允许换行 + 槽位可
   // 红配方：删掉 installHeroOptionsNarrowStyles 或 index.ts 的注册行 → 本例如实红。
   const styles = readClient('styles.ts')
   assert.match(styles, /export function installHeroOptionsNarrowStyles/, '缺少 hero 窄视口收口补丁')
-  assert.match(styles, /:has\(> \[data-slot="\$\{RESEARCH_HERO_OPTIONS_SLOT\}"\]\)\{[^}]*flex-wrap:wrap/, '必须允许 hero 控件行换行')
+  assert.match(styles, /:has\(> \* > \[data-slot="\$\{RESEARCH_HERO_OPTIONS_SLOT\}"\]\)\{[^}]*flex-wrap:wrap/, '必须允许 hero 控件行换行')
   assert.match(styles, /\[data-slot="\$\{RESEARCH_HERO_OPTIONS_SLOT\}"\]\{[^}]*min-width:0/, 'options 槽位必须可收缩')
   const index = readClient('index.ts')
   assert.match(index, /installCockpitStylePatches\(\)/, 'index.ts 必须挂载驾驶舱样式补丁')

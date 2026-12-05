@@ -41,6 +41,7 @@ import css from './ResearchFinalTab.module.css'
 
 export interface ResearchFinalTabInjected {
   readonly runSource: (sessionId: SessionId) => RunSource
+  readonly openStatus?: (opts?: { readonly preferNewPane?: boolean }) => void
   readonly toggleFullscreen?: () => void
 }
 
@@ -57,10 +58,10 @@ const markdownLabels = (t: ResearchFinalTabProps['t']) => ({
 export function ResearchFinalTab(props: ResearchFinalTabProps): ReactNode {
   const tab = props.useTabInfo()
   const isFullscreen = (tab.sidebar as { readonly fullscreen?: boolean } | undefined)?.fullscreen === true
-  const sessionId = props.sessionId
   const address = tab.tab.navigation.address
   const markdownLabelsMemo = useMemo(() => markdownLabels(props.t), [props.t])
   const file = useMemo(() => sessionFileOf(address), [address])
+  const sessionId = (file?.sessionId as typeof props.sessionId | undefined) ?? props.sessionId
   const plan = useMemo(() => (file === null ? null : finalReadPlan(file.path)), [file])
 
   const ioRef = useRef(props)
@@ -235,7 +236,7 @@ export function ResearchFinalTab(props: ResearchFinalTabProps): ReactNode {
       manualControllerRef.current?.abort()
       manualControllerRef.current = null
     }
-  }, [load, resetPrefill])
+  }, [load, resetPrefill, props.sessionId])
 
   useEffect(() => {
     const names = targetNamesRef.current
@@ -415,9 +416,6 @@ export function ResearchFinalTab(props: ResearchFinalTabProps): ReactNode {
   ) : (
     <>
       <MarkdownDelegateProvider openFile={(path) => { openEvidence(path) }}>
-        {!studioActive && (
-          <FinalToc markdown={linkifiedMarkdown} bodyRef={bodyRef} bodyEl={bodyEl} open={tocOpen} onToggleOpen={setTocOpen} t={props.t} />
-        )}
         <MarkdownText text={linkifiedMarkdown} labels={markdownLabelsMemo} />
       </MarkdownDelegateProvider>
       {failure !== null && <div className={css.errorNote}>{props.t(failure)}</div>}
@@ -463,12 +461,15 @@ export function ResearchFinalTab(props: ResearchFinalTabProps): ReactNode {
         onChangeView={(next) => { userSelectedViewRef.current = true; setView(next) }}
         onToggleDraft={() => { userSelectedViewRef.current = true; setView(view === 'draft' ? 'audit' : 'draft') }}
         onToggleToc={() => { setTocOpen((prev) => !prev) }}
-        onOpenSplitStatus={() => { tab.tab.actions.openTab(RESEARCH_STATUS_TAB_KIND, { preferNewPane: true }) }}
-        onOpenProcess={() => { tab.tab.actions.openTab(RESEARCH_STATUS_TAB_KIND) }}
+        onOpenSplitStatus={() => { if (props.openStatus !== undefined) props.openStatus({ preferNewPane: true }); else tab.tab.actions.openTab(RESEARCH_STATUS_TAB_KIND, { preferNewPane: true }) }}
+        onOpenProcess={() => { if (props.openStatus !== undefined) props.openStatus(); else tab.tab.actions.openTab(RESEARCH_STATUS_TAB_KIND) }}
         {...(hasBrief ? { onExportHtml: exportDeckHtml } : {})}
         {...(props.toggleFullscreen !== undefined ? { onToggleFullscreen: props.toggleFullscreen } : {})}
         t={props.t}
       />
+      {!studioActive && view !== 'claims' && !showingBrief && (
+        <FinalToc markdown={linkifiedMarkdown} bodyRef={bodyRef} bodyEl={bodyEl} open={tocOpen} onToggleOpen={setTocOpen} t={props.t} />
+      )}
       {studioActive && view !== 'claims' ? (
         <div key="studio-shell" className={showStudioToc ? css.studioShell : `${css.studioShell} ${css.studioShellNoToc ?? ''}`} data-testid="final-studio-shell">
           {showStudioToc && <FinalToc markdown={linkifiedMarkdown} bodyRef={bodyRef} bodyEl={bodyEl} mode="sticky" t={props.t} />}

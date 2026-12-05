@@ -75,6 +75,7 @@ export function DefaultsPanel({ sessionId, store, t, onOpenMethodLibrary, layout
     setConfirmClear(false)
   }, [sessionId])
   const busy = state.pending || state.phase === 'loading'
+  const loadBlocked = state.phase === 'loading' || state.phase === 'unreadable'
   const output = state.value.output
   const shape = output?.shape
   const source = state.value.source
@@ -84,7 +85,8 @@ export function DefaultsPanel({ sessionId, store, t, onOpenMethodLibrary, layout
   const problems = state.problems
   const warnings = state.warnings
   const unknownKeysPresent = warnings.some((item) => item.code === 'unknown')
-  const controlsDisabled = busy || state.phase === 'unreadable' || unknownKeysPresent
+  // BUG-666：store 已用 writeQueues 串行排队，pending 期间不得把兄弟控件整块置灰吞掉 onBlur 后的点击。
+  const controlsDisabled = loadBlocked || unknownKeysPresent
   const receipt = receiptOf(state, t)
 
   const apply = (patch: DefaultsPatch): void => { setConfirmClear(false); void store.setPatch(sessionId, patch) }
@@ -205,36 +207,40 @@ export function DefaultsPanel({ sessionId, store, t, onOpenMethodLibrary, layout
                 ...OUTPUT_SHAPES.map((item) => ({ value: item, label: t(SHAPE_LABEL[item]) })),
               ]}
               onChange={(value) => {
+                const pendingAudience = audience.trim()
+                const effectiveAudience = pendingAudience === '' ? undefined : pendingAudience
                 if (value === 'auto') {
-                  if (output?.audience === undefined) unset(['output'])
-                  else apply({ output: { audience: output.audience } })
+                  if (effectiveAudience === undefined) unset(['output'])
+                  else apply({ output: { audience: effectiveAudience } })
                   return
                 }
-                apply({ output: { shape: value as OutputShape, ...output?.audience === undefined ? {} : { audience: output.audience } } })
+                apply({ output: { shape: value as OutputShape, ...effectiveAudience === undefined ? {} : { audience: effectiveAudience } } })
               }}
             />
-            <span className={css.labelNowrap}>{t('defaultsAudience')}</span>
-            <Input
-              data-testid="defaults-audience"
-              aria-label={t('defaultsAudience')}
-              placeholder={t('defaultsAudiencePlaceholder')}
-              value={audience}
-              disabled={controlsDisabled}
-              maxLength={200}
-              onChange={(event) => setAudience(event.currentTarget.value)}
-              onBlur={commitAudience}
-              onCompositionStart={() => { audienceComposingRef.current = true }}
-              onCompositionEnd={() => { audienceComposingRef.current = false }}
-              onKeyDown={(event) => {
-                const composing = audienceComposingRef.current
-                  || event.nativeEvent.isComposing
-                  || Reflect.get(event.nativeEvent, 'keyCode') === 229
-                if (event.key !== 'Enter' || composing) return
-                event.preventDefault()
-                event.currentTarget.blur()
-              }}
-              className={css.controlGrow ?? ''}
-            />
+            <div className={css.audienceGroup}>
+              <span className={css.labelNowrap}>{t('defaultsAudience')}</span>
+              <Input
+                data-testid="defaults-audience"
+                aria-label={t('defaultsAudience')}
+                placeholder={t('defaultsAudiencePlaceholder')}
+                value={audience}
+                disabled={controlsDisabled}
+                maxLength={200}
+                onChange={(event) => setAudience(event.currentTarget.value)}
+                onBlur={commitAudience}
+                onCompositionStart={() => { audienceComposingRef.current = true }}
+                onCompositionEnd={() => { audienceComposingRef.current = false }}
+                onKeyDown={(event) => {
+                  const composing = audienceComposingRef.current
+                    || event.nativeEvent.isComposing
+                    || Reflect.get(event.nativeEvent, 'keyCode') === 229
+                  if (event.key !== 'Enter' || composing) return
+                  event.preventDefault()
+                  event.currentTarget.blur()
+                }}
+                className={css.controlGrow ?? ''}
+              />
+            </div>
           </div>
         </div>
 
@@ -318,10 +324,11 @@ export function DefaultsPanel({ sessionId, store, t, onOpenMethodLibrary, layout
           variant={confirmClear ? 'primary' : 'outline'}
           size="sm"
           data-testid="defaults-clear"
-          disabled={busy || (!confirmClear && state.value.effort === undefined && state.value.output === undefined && state.value.source === undefined && problems.length === 0 && warnings.length === 0)}
+          disabled={loadBlocked || (!confirmClear && state.value.effort === undefined && state.value.output === undefined && state.value.source === undefined && problems.length === 0 && warnings.length === 0 && audience.trim() === '')}
           onClick={() => {
             if (!confirmClear) { setConfirmClear(true); return }
             setConfirmClear(false)
+            setAudience('')
             void store.clear(sessionId)
           }}
           onKeyDown={(event) => {
@@ -339,7 +346,7 @@ export function DefaultsPanel({ sessionId, store, t, onOpenMethodLibrary, layout
             variant="ghost"
             size="sm"
             data-testid="defaults-clear-cancel"
-            disabled={busy}
+            disabled={loadBlocked}
             onClick={() => { setConfirmClear(false) }}
           >
             {t('cancel')}

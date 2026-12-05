@@ -452,7 +452,11 @@ export const enCockpit: Record<CockpitLocaleKey, string> = {
   directoryBrowsePick: 'Use this folder',
   directoryBrowseHome: 'Home',
   directoryBrowseLoading: 'Loading…',
+  directoryBrowseUnavailable: 'Directory listing unavailable',
+  directoryBrowseCrumbsAria: 'Directory breadcrumb',
   directoryBrowseEmpty: 'No subfolders here',
   directoryBrowseTruncated: 'Too many subfolders; only the beginning is shown.',
   directoryBrowseShowHidden: 'Show hidden folders',
+  operationUnknownUnlock: 'Dismiss & unlock',
+  statusHitlBackToChat: 'Answer in chat',
 }

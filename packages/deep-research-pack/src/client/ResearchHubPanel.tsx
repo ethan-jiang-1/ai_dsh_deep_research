@@ -26,6 +26,7 @@ import {
 } from './cross-panel-state.ts'
 import { RESEARCH_TOOL_KEYS } from './keys.ts'
 import { isInternalMethodSession } from '../lib/workspace/sidebar-partition.ts'
+import { asRecord } from '../lib/shared/text-fold.ts'
 import { RunsView } from './research-hub/RunsView.tsx'
 import { LensesView } from './research-hub/LensesView.tsx'
 import css from './research-hub/hub.module.css'
@@ -86,6 +87,9 @@ export function ResearchHubPanel(props: ResearchHubPanelProps): ReactNode {
     resolveEffectiveWorkspacePath(selectedWorkspaceRaw, workspacesState.items, workspacesState.phase),
   )
   const storedId = readStoredSessionId?.() ?? null
+  const hasMainViewInfo = Object.values(sessions.byId).some(
+    (row) => typeof asRecord(asRecord(row)?.retainedBy)?.mainView === 'number',
+  )
   const mainMountedSessionId: SessionId | null = (() => {
     const subagentKind = RESEARCH_TOOL_KEYS[3]
     for (const id of sessions.ids) {
@@ -205,6 +209,7 @@ export function ResearchHubPanel(props: ResearchHubPanelProps): ReactNode {
     }
     const controller = new AbortController()
     setLoading(true)
+    setCatalog({ runs: [], dirErrors: [] })
     void scanRunsCatalog(runSource(activeSessionId), controller.signal).then(
       (res) => {
         if (!controller.signal.aborted) {
@@ -318,8 +323,10 @@ export function ResearchHubPanel(props: ResearchHubPanelProps): ReactNode {
               onOpenFinal={(finalPath, ownerSessionId) => {
                 const targetSessionId = ownerSessionId ?? activeSessionId
                 if (targetSessionId === null) return
-                const shouldActivateSession = ownerSessionId !== null
-                  || (mainMountedSessionId !== null && mainMountedSessionId !== targetSessionId)
+                const needsMountActivation = mainMountedSessionId !== null
+                  ? mainMountedSessionId !== targetSessionId
+                  : (hasMainViewInfo || storedId !== targetSessionId)
+                const shouldActivateSession = ownerSessionId !== null || needsMountActivation
                 if (shouldActivateSession) openSession?.(targetSessionId)
                 backToChat()
                 openFinal(targetSessionId, finalPath)

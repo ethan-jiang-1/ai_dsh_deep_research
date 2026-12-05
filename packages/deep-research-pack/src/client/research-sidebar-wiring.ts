@@ -219,6 +219,7 @@ export function registerResearchSidebar(
       }
       if (matchCatalogShortcut(input.gesture, rows, 'workspace.add')) {
         input.consume()
+        if (!canLeave()) return
         void deps.chooseWorkspace().catch((cause: unknown) => {
           pushNotice(errorDetailOf(cause))
         })
@@ -310,8 +311,10 @@ export function registerResearchSidebar(
       onArchivedCurrent: (preferredCwd?: string) => { deps.startResearch(preferredCwd) },
       pinSession: (sessionId: SessionId) => uiWorkspaceActions.pinSession(sessionId),
       unpinSession: (sessionId: SessionId) => uiWorkspaceActions.unpinSession(sessionId),
-      archiveSession: (sessionId: SessionId, options?: { readonly stopActivity?: boolean }) =>
-        uiWorkspaceActions.archiveSession(sessionId, options),
+      archiveSession: (sessionId: SessionId, options?: { readonly stopActivity?: boolean }) => {
+        if (!canLeave()) return Promise.reject(new Error(deps.t('hubMethodSavingBlocked')))
+        return uiWorkspaceActions.archiveSession(sessionId, options)
+      },
       unarchiveSession: (sessionId: SessionId) =>
         typeof uiWorkspaceActions.unarchiveSession === 'function'
           ? uiWorkspaceActions.unarchiveSession(sessionId)
@@ -357,6 +360,9 @@ export function registerResearchSidebar(
       guardLeave: canLeave,
       onSelectWorkspacePath: (next: string | null) => {
         if (!canLeave()) return
+        selectedWorkspacePath.set(next)
+      },
+      onReconcileWorkspacePath: (next: string | null) => {
         selectedWorkspacePath.set(next)
       },
       hooks: { searchRequests, renameRequests, archiveRequests, actionNotices, selectedWorkspacePath },

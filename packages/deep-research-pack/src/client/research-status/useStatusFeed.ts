@@ -22,7 +22,7 @@ import { openRun } from '../../lib/run/run-context.ts'
 import { streamFailureOf } from '../../lib/events/stream-failure.ts'
 import { decodeDeliveredReceipt, deliveryFromReceipt, finalVersionOfPath, latestFinalDeliveryForSlug, latestPresentedFinalVersionForSlug, receiptDeclaredVersionOf } from '../../lib/run/final-target.ts'
 import { runHealthOf } from '../../lib/run/health.ts'
-import { runVersionFaceOf, type RunVersionFace } from '../../lib/run/run-version.ts'
+import { isRerunPendingDelivery, runVersionFaceOf, type RunVersionFace } from '../../lib/run/run-version.ts'
 import { parseReadinessDeclaration, readinessOfSources, reviewVerdictOf, type ReviewVerdict } from '../../lib/review/review-readiness.ts'
 import type { TeamProjection } from '@deepseek-ai/dsh-experimental-agent-team/client'
 import { useMemberActivity } from './useMemberActivity.ts'
@@ -123,7 +123,7 @@ export function useStatusFeed(props: ResearchStatusTabProps): StatusFeed {
           const next = foldHitlPending(events)
           // 挂起信号显性化（RFC right-pane-ux-debt）：false→true 迁移时打开本页签——
           // openTab 落定时右栏同步骤展开；页签体折叠态保持挂载，观察者常在。
-          if (next.pending && !prevPending.current) revealStatusTab()
+          if (next.pending && !prevPending.current) revealStatusTab({ avoidFullscreenOcclusion: true })
           prevPending.current = next.pending
           const nextTrust = bindingTrust(events)
           dispatch({
@@ -418,7 +418,8 @@ export function useStatusFeed(props: ResearchStatusTabProps): StatusFeed {
       }, props.t),
     [rawFace, rawDelivery, rawDeliveredVersion, hitl2Pending, props.t],
   )
-  const delivery = versionFace !== null && versionFace.state === 'rerun-in-progress' ? null : rawDelivery
+  const rerunPending = versionFace !== null && isRerunPendingDelivery(rawFace?.questionText, versionFace.deliveredFinalVersion)
+  const delivery = rerunPending ? null : rawDelivery
   const face = useMemo(
     () => (rawFace === null
       ? null

@@ -62,9 +62,10 @@ export function ResearchStatusTab(props: ResearchStatusTabProps): ReactNode {
   // BUG-653：队员子会话（openMember）观察其持久父 Lead 会话——页签自身的 openFinal / openEvidence /
   // openMember 与 useStatusFeed 必须用同一个解算结果，否则「查看终稿/证据」会指向不存在的研究锚点。
   const observedSessionId = useObservedSessionId(props.useSession, props.sessionId)
-  const tabInfo = typeof (props as { useTabInfo?: () => { tab?: { actions?: { bindCommands?: (c: { refresh: () => void }) => () => void } } } }).useTabInfo === 'function'
-    ? (props as { useTabInfo: () => { tab?: { actions?: { bindCommands?: (c: { refresh: () => void }) => () => void } } } }).useTabInfo()
+  const tabInfo = typeof (props as { useTabInfo?: () => { tab?: { actions?: { bindCommands?: (c: { refresh: () => void }) => () => void } }; sidebar?: { readonly fullscreen?: boolean } } }).useTabInfo === 'function'
+    ? (props as { useTabInfo: () => { tab?: { actions?: { bindCommands?: (c: { refresh: () => void }) => () => void } }; sidebar?: { readonly fullscreen?: boolean } } }).useTabInfo()
     : undefined
+  const isFullscreen = tabInfo?.sidebar?.fullscreen === true
   const {
     rows, hitl, face, unbound, trust, kickoffHold, error, reads, reviewVerdict, scanSettled, retrying, retryFeedback, retry,
     memberSummaries, members, delivery, streamFailure, anchors, health, versionFace, receiptDangling,
@@ -199,10 +200,15 @@ export function ResearchStatusTab(props: ResearchStatusTabProps): ReactNode {
       {/* 最高优先级告警横幅：HITL 挂起 / 流死亡 / 停摆 / 绑定读失败 */}
       {hitl.pending && (
         <div className={css.bannerWarn}>
-          {props.t('hitlBanner', {
+          <span>{props.t('hitlBanner', {
             label: pendingAnchor?.label ?? props.t('decideLabel'),
             count: pendingAnchor !== undefined && pendingAnchor.questions > 0 ? countText(props.t, pendingAnchor.questions, 'questionCountOne', 'questionCountOther') : '',
-          })}
+          })}</span>
+          {isFullscreen && props.toggleFullscreen !== undefined && (
+            <button type="button" data-testid="status-hitl-back-to-chat" className={css.retryLink} onClick={props.toggleFullscreen}>
+              {props.t('statusHitlBackToChat')}
+            </button>
+          )}
         </div>
       )}
       {streamFailure.dead && !hitl.pending && (
@@ -243,7 +249,7 @@ export function ResearchStatusTab(props: ResearchStatusTabProps): ReactNode {
                 variant="primary"
                 size="sm"
                 data-testid="status-hero-review-final"
-                onClick={() => { props.openFinal(observedSessionId as NonNullable<typeof observedSessionId>, reviewDraftPath) }}
+                onClick={() => { props.openFinal(observedSessionId as NonNullable<typeof observedSessionId>, reviewDraftPath, props.sessionId) }}
               >
                 {props.t('statusReviewFinal')}
               </Button>
@@ -253,7 +259,7 @@ export function ResearchStatusTab(props: ResearchStatusTabProps): ReactNode {
                 variant="primary"
                 size="sm"
                 data-testid="status-hero-open-final"
-                onClick={() => { props.openFinal(observedSessionId as NonNullable<typeof observedSessionId>, delivery.path) }}
+                onClick={() => { props.openFinal(observedSessionId as NonNullable<typeof observedSessionId>, delivery.path, props.sessionId) }}
               >
                 {props.t('statusOpenFinal')}
               </Button>
@@ -343,7 +349,7 @@ export function ResearchStatusTab(props: ResearchStatusTabProps): ReactNode {
           {...(observedSessionId !== undefined && runDir !== null && props.openEvidence !== undefined
             ? {
                 onOpenEvidence: (cardFile: string) => {
-                  props.openEvidence?.(observedSessionId as NonNullable<typeof observedSessionId>, runDir, cardFile)
+                  props.openEvidence?.(observedSessionId as NonNullable<typeof observedSessionId>, runDir, cardFile, props.sessionId)
                 },
               }
             : {})}

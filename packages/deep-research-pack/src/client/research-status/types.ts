@@ -31,13 +31,15 @@ export interface ResearchStatusTabInjected {
   /** 以当前会话打开的 run bundle 读面（位置/在场/读策略/翻页归 lib）。 */
   readonly runSource: (sessionId: SessionId) => RunSource
   /** 挂起显性化：pending 迁移时由页签体调用（openTab——右栏同步骤展开）。 */
-  readonly revealStatusTab: () => void
-  /** 终稿门：按会话 + 终稿相对路径打开「终稿」页签（文件地址；同地址幂等，已开则聚焦）。 */
-  readonly openFinal: (sessionId: SessionId, path: string) => void
+  readonly revealStatusTab: (opts?: { readonly avoidFullscreenOcclusion?: boolean }) => void
+  /** 终稿门：按会话 + 终稿相对路径打开「终稿」页签（可选 expectedSessionId 区分队员挂载）。 */
+  readonly openFinal: (sessionId: SessionId, path: string, expectedSessionId?: SessionId) => void
   /** 证据卡门：从质量雷达点击直达对应证据卡页签。 */
-  readonly openEvidence?: (sessionId: SessionId, runDir: string, cardFile: string) => void
+  readonly openEvidence?: (sessionId: SessionId, runDir: string, cardFile: string, expectedSessionId?: SessionId) => void
   /** 队员直达：从队员动态行一键切入队员子会话。 */
   readonly openMember?: (leadSessionId: SessionId, memberId: SessionId) => void
+  /** 退出全屏 / 收起窄屏遮挡直达对话问卡（BUG-673）。 */
+  readonly toggleFullscreen?: () => void
 }
 
 /** 活标题注入面：只需要 journal 流（挂起谓词）——标题不读文件、不开面。 */

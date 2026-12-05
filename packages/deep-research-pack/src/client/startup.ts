@@ -135,6 +135,7 @@ export interface SidebarRightMountWaitOptions {
   readonly expectedSessionId?: string
   readonly intervalMs?: number
   readonly maxAttempts?: number
+  readonly suppressExpand?: boolean
   readonly onError?: (cause: unknown) => void
 }
 
@@ -175,7 +176,7 @@ function whenSessionMounted(
     }
     try {
       runAction()
-      if (sidebarRight.isExpanded?.() === false) sidebarRight.toggleExpanded?.()
+      if (!opts?.suppressExpand && sidebarRight.isExpanded?.() === false) sidebarRight.toggleExpanded?.()
       done = true
       cleanup()
     } catch (cause) {
@@ -224,9 +225,14 @@ export function openResourceWhenMounted(
 export function openTabWhenMounted(
   sidebarRight: SidebarRightResourceHost,
   kind: string,
-  opts?: SidebarRightMountWaitOptions & { readonly params?: Record<string, unknown> },
+  opts?: SidebarRightMountWaitOptions & { readonly params?: Record<string, unknown>; readonly preferNewPane?: boolean },
 ): () => void {
-  const openOpts = opts?.params !== undefined ? { params: opts.params } : undefined
+  const openOpts = opts?.params !== undefined || opts?.preferNewPane !== undefined
+    ? {
+        ...(opts.params !== undefined ? { params: opts.params } : {}),
+        ...(opts.preferNewPane !== undefined ? { preferNewPane: opts.preferNewPane } : {}),
+      }
+    : undefined
   return whenSessionMounted(sidebarRight, () => {
     // 必须保留 sidebarRight 作为方法调用接收者：DSH SidebarRightController.openTab 内部访问 this.require()，
     // 拆离成裸函数引用会导致 this === undefined 抛 TypeError 并吞掉所有自动展开/页签跳转。

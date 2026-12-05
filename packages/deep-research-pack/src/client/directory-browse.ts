@@ -22,6 +22,7 @@ export interface DirectoryEntryLike {
 export interface DirectoryListingLike {
   readonly path: string
   readonly home: string
+  readonly crumbs?: readonly DirectoryEntryLike[]
   readonly entries: readonly DirectoryEntryLike[]
   readonly truncated: boolean
 }

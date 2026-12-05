@@ -57,8 +57,13 @@ function visibleMilestonesOf(tracked: readonly TrackedMilestone[], failedCallIds
 function addTrackedMilestone(
   tracked: readonly TrackedMilestone[],
   next: TrackedMilestone,
+  failedCallIds: readonly string[] = [],
 ): readonly TrackedMilestone[] {
-  if (tracked.some((item) => item.milestone.kind === next.milestone.kind && item.milestone.path === next.milestone.path)) {
+  const failedSet = failedCallIds.length === 0 ? null : new Set(failedCallIds)
+  if (tracked.some((item) => {
+    if (failedSet !== null && item.callId !== undefined && failedSet.has(item.callId)) return false
+    return item.milestone.kind === next.milestone.kind && item.milestone.path === next.milestone.path
+  })) {
     return tracked
   }
   return [...tracked, next]
@@ -149,7 +154,7 @@ export const researchTurnDefinition: ConversationNodeDefinition<ResearchTurnStat
       const tracked = addTrackedMilestone(prevTracked, {
         milestone: { kind: nextKind, path, seq },
         ...(callId === undefined ? {} : { callId }),
-      })
+      }, prevFailed)
       if (tracked === prevTracked) return context.state
       return {
         ...context.state,
@@ -169,7 +174,7 @@ export const researchTurnDefinition: ConversationNodeDefinition<ResearchTurnStat
         ?? candidates.find((p) => /\/final\/v[1-9]\d*\.md$/.test(p))
         ?? candidates[0]!
       const withoutPrevDelivered = prevTracked.filter((m) => m.milestone.kind !== 'delivered')
-      const tracked = addTrackedMilestone(withoutPrevDelivered, { milestone: { kind: 'delivered', path: chosen, seq } })
+      const tracked = addTrackedMilestone(withoutPrevDelivered, { milestone: { kind: 'delivered', path: chosen, seq } }, prevFailed)
       return {
         ...context.state,
         tracked,

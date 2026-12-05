@@ -32,18 +32,18 @@ export function prefillActionOf({ currentDraft, prefilledCopy, copyText }: Prefi
     return copyText === prefilledCopy ? 'skip' : 'append'
   }
   const current = currentDraft.trimEnd()
-  // 同一条文案再点一次 = 无事可做（且整框重写会丢掉用户挂在草稿里的引用胶囊）。
-  if (copyText === prefilledCopy) return 'skip'
+  // 空框说明已发送或清空：必须优先整框填入，不能被陈旧 prefilledCopy 锁死（BUG-669）。
   if (current === '') return 'replace'
+  if (copyText === prefilledCopy && current.includes(copyText.trimEnd())) return 'skip'
   if (prefilledCopy !== null && current === prefilledCopy.trimEnd()) return 'replace'
   return 'append'
 }
 
 /** 草稿投影选择器（Session 标准 props 的 `useInput` 结构子集）。 */
-export type DraftSelectorHook = (selector: (state: { readonly draft: string }) => string) => string
+export type DraftSelectorHook = (selector: (state: { readonly draft: string }) => string) => string | null
 
 /** 宿主没给 `useInput` 时的兜底：读不到草稿 = 决策层只会追加，永不整框替换。 */
-const EMPTY_DRAFT_HOOK: DraftSelectorHook = () => ''
+const EMPTY_DRAFT_HOOK: DraftSelectorHook = () => null
 
 /** 「填入草稿」需要的最小输入面（从页签体注入，便于单测）。 */
 export interface DraftPrefillOptions {
@@ -75,13 +75,17 @@ export function useDraftPrefill(options: DraftPrefillOptions): DraftPrefill {
   const [prefilledCopy, setPrefilledCopy] = useState<string | null>(null)
   const draftHook = options.useInput ?? EMPTY_DRAFT_HOOK
   const currentDraft = draftHook((state) => state.draft)
+  const effectivePrefilledCopy = currentDraft !== null
+    && (currentDraft.trimEnd() === '' || (prefilledCopy !== null && !currentDraft.includes(prefilledCopy.trimEnd())))
+    ? null
+    : prefilledCopy
   const { inputActions, isFullscreen, toggleFullscreen } = options
   const resetPrefill = useCallback((): void => { setPrefilledCopy(null) }, [])
   const prefillDraft = useCallback((copyText: string): void => {
     if (inputActions === undefined) return
-    if (isFullscreen) toggleFullscreen?.()
     const action = prefillActionOf({ currentDraft, prefilledCopy, copyText })
     if (action === 'skip') return
+    if (isFullscreen) toggleFullscreen?.()
     if (action === 'replace') {
       inputActions.setDraft(copyText)
       setPrefilledCopy(copyText)
@@ -92,5 +96,5 @@ export function useDraftPrefill(options: DraftPrefillOptions): DraftPrefill {
     if (!inputActions.insertText(copyText, span)) return
     setPrefilledCopy(copyText)
   }, [inputActions, isFullscreen, toggleFullscreen, currentDraft, prefilledCopy])
-  return { prefilledCopy, prefillDraft, resetPrefill }
+  return { prefilledCopy: effectivePrefilledCopy, prefillDraft, resetPrefill }
 }

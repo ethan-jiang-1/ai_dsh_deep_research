@@ -22,6 +22,7 @@ export interface UseSidebarSessionActionsOptions {
   readonly renameRequestCount: number
   readonly archiveRequestCount: number
   readonly t: PropsLocale<'deepResearchPack'>['t']
+  readonly guardLeave?: (() => boolean) | undefined
   readonly onNotice: (message: string | null) => void
   readonly onOpenChat: (sessionId: SessionId) => void
   readonly onArchivedCurrent?: ((preferredCwd?: string) => void) | undefined
@@ -40,6 +41,7 @@ export function useSidebarSessionActions({
   renameRequestCount,
   archiveRequestCount,
   t,
+  guardLeave,
   onNotice,
   onOpenChat,
   onArchivedCurrent,
@@ -94,6 +96,7 @@ export function useSidebarSessionActions({
   }
 
   const requestArchive = (item: BrowserSessionRow): void => {
+    if (guardLeave !== undefined && !guardLeave()) return
     const wasCurrent = item.id === currentSessionId
     onNotice(null)
     void archiveSession(item.id)
@@ -140,6 +143,7 @@ export function useSidebarSessionActions({
   }
 
   const executeSweepStaleOther = (): void => {
+    if (guardLeave !== undefined && !guardLeave()) return
     const targets = [...staleOtherIds]
     if (targets.length === 0 || sweeping) return
     const currentRow = currentSessionId !== undefined ? rows.find((row) => row.id === currentSessionId) : undefined

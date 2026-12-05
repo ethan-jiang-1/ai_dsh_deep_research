@@ -18,6 +18,11 @@
   background: color-mix(in srgb, var(--dsw-alias-state-warn-primary) 12%, transparent);
   border: 0.5px solid color-mix(in srgb, var(--dsw-alias-state-warn-primary) 36%, transparent);
   color: var(--dsw-alias-label-primary);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
 }
 
 .bannerError {

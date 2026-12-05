@@ -30,11 +30,13 @@ export function DirectoryBrowseDialog(props: DirectoryBrowseDialogProps): ReactN
   const [showHidden, setShowHidden] = useState(false)
   const controllerRef = useRef<AbortController | null>(null)
   const seqRef = useRef(state.seq)
+  const lastPathRef = useRef<string | undefined>(undefined)
 
   const load = useCallback((path?: string): void => {
     controllerRef.current?.abort()
     const controller = new AbortController()
     controllerRef.current = controller
+    lastPathRef.current = path
     setBusy(true)
     setError(null)
     void face.listDirectory(path, controller.signal).then(
@@ -55,6 +57,7 @@ export function DirectoryBrowseDialog(props: DirectoryBrowseDialogProps): ReactN
   useEffect(() => {
     if (!state.open || state.seq === seqRef.current) return
     seqRef.current = state.seq
+    lastPathRef.current = undefined
     setListing(null)
     setError(null)
     setShowHidden(false)
@@ -67,6 +70,13 @@ export function DirectoryBrowseDialog(props: DirectoryBrowseDialogProps): ReactN
     () => (listing === null ? [] : listing.entries.filter((entry) => showHidden || !entry.hidden)),
     [listing, showHidden],
   )
+  const crumbs = listing?.crumbs ?? []
+  const parentCrumb = crumbs.length >= 2 ? crumbs[crumbs.length - 2] : undefined
+  const pathLabel = listing !== null
+    ? listing.path
+    : error !== null && !busy
+      ? t('directoryBrowseUnavailable')
+      : t('directoryBrowseLoading')
 
   if (!state.open) return null
 
@@ -94,7 +104,31 @@ export function DirectoryBrowseDialog(props: DirectoryBrowseDialogProps): ReactN
     >
       <div className={css.root} data-testid="directory-browse-dialog">
         <div className={css.pathRow}>
-          <span className={css.path} title={listing?.path ?? ''}>{listing?.path ?? t('directoryBrowseLoading')}</span>
+          {crumbs.length > 0 ? (
+            <nav className={css.crumbs} aria-label={t('directoryBrowseCrumbsAria')}>
+              {crumbs.map((crumb, idx) => {
+                const isCurrent = idx === crumbs.length - 1
+                const sep = idx > 0 && crumbs[idx - 1]?.name !== '/' ? '/' : null
+                return (
+                  <span key={crumb.path} className={css.crumbItem}>
+                    {sep !== null && <span className={css.crumbSep} aria-hidden="true">{sep}</span>}
+                    <button
+                      type="button"
+                      data-testid="directory-browse-crumb"
+                      className={css.crumbBtn}
+                      disabled={busy || isCurrent}
+                      aria-current={isCurrent ? 'location' : undefined}
+                      onClick={() => { load(crumb.path) }}
+                    >
+                      {crumb.name}
+                    </button>
+                  </span>
+                )
+              })}
+            </nav>
+          ) : (
+            <span className={css.path} title={listing?.path ?? ''}>{pathLabel}</span>
+          )}
           <label className={css.hiddenToggle}>
             <input
               type="checkbox"
@@ -104,13 +138,34 @@ export function DirectoryBrowseDialog(props: DirectoryBrowseDialogProps): ReactN
             <span>{t('directoryBrowseShowHidden')}</span>
           </label>
         </div>
-        {error !== null && <div className={css.error} role="alert">{error}</div>}
+        {error !== null && (
+          <div className={css.errorRow}>
+            <div className={css.error} role="alert">{error}</div>
+            <Button
+              variant="outline"
+              size="sm"
+              data-testid="directory-browse-retry"
+              disabled={busy}
+              onClick={() => { load(lastPathRef.current) }}
+            >
+              {t('retry')}
+            </Button>
+          </div>
+        )}
         <ul className={css.list} role="listbox" aria-label={t('directoryBrowseTitle')}>
           {listing !== null && listing.home !== listing.path && (
             <li>
               <button type="button" className={css.row} onClick={() => { load(listing.home) }}>
                 <IconFolderCloseRegular size={14} />
                 <span className={css.rowName}>{t('directoryBrowseHome')}</span>
+              </button>
+            </li>
+          )}
+          {parentCrumb !== undefined && (
+            <li>
+              <button type="button" data-testid="directory-browse-parent" className={css.row} onClick={() => { load(parentCrumb.path) }}>
+                <IconFolderCloseRegular size={14} />
+                <span className={css.rowName}>..</span>
               </button>
             </li>
           )}

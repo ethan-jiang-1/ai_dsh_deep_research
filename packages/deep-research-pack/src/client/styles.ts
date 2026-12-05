@@ -96,8 +96,9 @@ export function installHeroOptionsNarrowStyles(): () => void {
   const style = document.createElement('style')
   style.setAttribute(MARKER, 'hero-options-narrow')
   style.textContent = [
-    `html[${MARKER}] :has(> [data-slot="${RESEARCH_HERO_OPTIONS_SLOT}"]){flex-wrap:wrap;row-gap:6px;min-width:0;max-width:100%}`,
-    `html[${MARKER}] [data-slot="${RESEARCH_HERO_OPTIONS_SLOT}"]{flex:0 1 auto;min-width:0;max-width:100%;margin-left:0}`,
+    `html[${MARKER}] :has(> * > [data-slot="${RESEARCH_HERO_OPTIONS_SLOT}"]){flex-wrap:wrap;row-gap:6px;min-width:0;max-width:100%}`,
+    `html[${MARKER}] :has(> [data-slot="${RESEARCH_HERO_OPTIONS_SLOT}"]){flex:0 1 auto;min-width:0;max-width:100%}`,
+    `html[${MARKER}] [data-slot="${RESEARCH_HERO_OPTIONS_SLOT}"]{flex:0 1 auto;min-width:0;max-width:100%}`,
   ].join('\n')
   acquire()
   document.head.appendChild(style)

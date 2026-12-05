@@ -15,6 +15,7 @@ import {
   IconBrowseOutlineRegular,
   IconInspectOutlineRegular,
   IconSkillOutlineRegular,
+  rankByName,
 } from '@deepseek-ai/dsh-client-ui-primitives'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import { BUILTIN_PREFERENCES } from '../lib/shared/config-tables.ts'
@@ -99,23 +100,44 @@ export function registerResearchCommands(ctx: ClientContext, deps: ResearchComma
   }).inject(['commandUi'], (scoped) => {
     scoped.effect(() => {
       const ui = scoped.commandUi as unknown as {
-        candidates?: (session: unknown, req: unknown) => Promise<readonly { readonly name: string; readonly label?: string; readonly description?: string }[]>
+        candidates?: (
+          session: unknown,
+          req: { readonly query?: string; readonly position?: string; readonly signal?: AbortSignal } | undefined,
+        ) => Promise<readonly { readonly name: string; readonly label?: string; readonly description?: string; readonly section?: string }[]>
       }
       const hasOwn = Object.prototype.hasOwnProperty.call(ui, 'candidates')
       const origDesc = hasOwn ? Object.getOwnPropertyDescriptor(ui, 'candidates') : undefined
       const proto = Object.getPrototypeOf(ui) as typeof ui | null
       const baseFn = hasOwn ? ui.candidates : proto?.candidates
       if (typeof baseFn !== 'function') return () => {}
+      const localizeRow = <T extends { readonly name: string; readonly label?: string; readonly description?: string }>(row: T): T => (
+        row.name === RESEARCH_CMD_DEFAULTS
+          ? { ...row, label: t('cmdDefaultsLabel'), description: t('cmdDefaultsDesc') }
+          : row
+      )
+      const stripSection = <T extends { readonly section?: unknown }>(row: T): Omit<T, 'section'> => {
+        if (!('section' in row)) return row
+        const { section: _section, ...rest } = row
+        return rest
+      }
       Object.defineProperty(ui, 'candidates', {
         configurable: true,
         writable: true,
-        value: async function localizedDefaultsCandidate(this: unknown, session: unknown, req: unknown) {
-          const rows = await baseFn.call(this, session, req)
-          return rows.map((row) => (
-            row.name === RESEARCH_CMD_DEFAULTS
-              ? { ...row, label: t('cmdDefaultsLabel'), description: t('cmdDefaultsDesc') }
-              : row
-          ))
+        value: async function localizedDefaultsCandidate(
+          this: unknown,
+          session: unknown,
+          req: { readonly query?: string; readonly position?: string; readonly signal?: AbortSignal } | undefined,
+        ) {
+          const query = typeof req?.query === 'string' ? req.query : ''
+          if (query === '') {
+            const rows = await baseFn.call(this, session, req)
+            return rows.map(localizeRow)
+          }
+          // BUG-679：CommandUiRuntime.candidates 会先用英文内部名跑 rankByName，因此非空查询先取全量可见项，
+          // 剥除空查询 section 并在本地化后再用同源 rankByName 排序筛选，确保 `/研究`、`/project` 等可命中。
+          const allRows = await baseFn.call(this, session, { ...req, query: '' })
+          const localized = allRows.map((row) => stripSection(localizeRow(row)))
+          return rankByName(localized, query)
         },
       })
       return () => {

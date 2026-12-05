@@ -60,6 +60,8 @@ export interface ResearchSidebarBrowserInjected {
   readonly useActionNotices?: (<T>(selector: (note: { readonly seq: number; readonly message: string } | null) => T) => T) | undefined
   readonly useSelectedWorkspacePath?: (<T>(selector: (path: string | null) => T) => T) | undefined
   readonly onSelectWorkspacePath?: ((next: string | null) => void) | undefined
+  /** 外部删工作区时的无确认状态和解重置（BUG-677）。 */
+  readonly onReconcileWorkspacePath?: ((next: string | null) => void) | undefined
   /** 离场门控（BUG-649）：方法库脏草稿/写盘在途时切工作区必须先问过 Hub 守卫。 */
   readonly guardLeave?: (() => boolean) | undefined
 }
@@ -85,6 +87,7 @@ export function ResearchSidebarBrowser({
   useActionNotices = useNullNotices,
   useSelectedWorkspacePath = useNullWorkspacePath,
   onSelectWorkspacePath,
+  onReconcileWorkspacePath,
   guardLeave,
   t,
 }: ResearchSidebarBrowserProps): ReactNode {
@@ -106,11 +109,24 @@ export function ResearchSidebarBrowser({
   const [localWorkspacePath, setLocalWorkspacePath] = useState<string | null>(null)
   const selectedWorkspacePath = onSelectWorkspacePath !== undefined ? sharedWorkspacePath : localWorkspacePath
   const selectWorkspacePath = (next: string | null): void => {
+    if (onSelectWorkspacePath !== undefined) {
+      onSelectWorkspacePath(next)
+      return
+    }
     if (guardLeave !== undefined && !guardLeave()) return
     setLocalWorkspacePath(next)
-    onSelectWorkspacePath?.(next)
   }
   const [notice, setNotice] = useState<string | null>(null)
+  const [noticeToast, setNoticeToast] = useState<{ readonly seq: number; readonly text: string } | null>(null)
+  const noticeToastSeqRef = useRef(0)
+  const wideRef = useRef(wide)
+  wideRef.current = wide
+  const pushUiNotice = (message: string | null): void => {
+    if (message === null) { setNotice(null); return }
+    if (wideRef.current) { setNotice(message); return }
+    setNotice(null)
+    setNoticeToast({ seq: ++noticeToastSeqRef.current, text: message })
+  }
   const [nowMs, setNowMs] = useState(() => Date.now())
   const searchInputRef = useRef<HTMLInputElement>(null)
   const pendingSearchFocusRef = useRef(false)
@@ -134,7 +150,7 @@ export function ResearchSidebarBrowser({
   useEffect(() => {
     if (actionNotice === null || actionNotice.seq === lastActionNoticeSeqRef.current) return
     lastActionNoticeSeqRef.current = actionNotice.seq
-    setNotice(actionNotice.message)
+    pushUiNotice(actionNotice.message)
   }, [actionNotice])
 
   useEffect(() => {
@@ -198,9 +214,10 @@ export function ResearchSidebarBrowser({
     if (workspacesPhase === 'pending') return
     if (selectedWorkspacePath !== null && effectiveWorkspaceCwd === null) {
       setLocalWorkspacePath(null)
-      onSelectWorkspacePath?.(null)
+      if (onReconcileWorkspacePath !== undefined) onReconcileWorkspacePath(null)
+      else if (onSelectWorkspacePath !== undefined && guardLeave === undefined) onSelectWorkspacePath(null)
     }
-  }, [workspacesPhase, selectedWorkspacePath, effectiveWorkspaceCwd, onSelectWorkspacePath])
+  }, [workspacesPhase, selectedWorkspacePath, effectiveWorkspaceCwd, onReconcileWorkspacePath, onSelectWorkspacePath, guardLeave])
 
   const partitioned = useMemo(() => partitionSidebarSessions(rows, {
     query: searchQuery, workspaceCwd: effectiveWorkspaceCwd, archivedIds: archivedSet, pinnedIds: pinnedSet, nowMs,
@@ -244,7 +261,8 @@ export function ResearchSidebarBrowser({
     renameRequestCount,
     archiveRequestCount,
     t,
-    onNotice: setNotice,
+    guardLeave,
+    onNotice: pushUiNotice,
     onOpenChat: openChat,
     onArchivedCurrent,
     pinSession,
@@ -312,7 +330,10 @@ export function ResearchSidebarBrowser({
           searchToggle={searchToggleButton}
           t={t}
           onSelect={selectWorkspacePath}
-          onAdd={() => { actions.runSafe(chooseWorkspace) }}
+          onAdd={() => {
+            if (guardLeave !== undefined && !guardLeave()) return
+            actions.runSafe(chooseWorkspace)
+          }}
         />
       )}
 
@@ -361,12 +382,24 @@ export function ResearchSidebarBrowser({
         onOpenChat={openChat}
         onOpenReport={openReport}
         onToggleOther={() => { setOtherExpanded((prev) => !prev) }}
-        onOpenSweepConfirm={() => { actions.setSweepConfirmOpen(true) }}
+        onOpenSweepConfirm={() => {
+          if (guardLeave !== undefined && !guardLeave()) return
+          actions.setSweepConfirmOpen(true)
+        }}
         onRunPromote={actions.runPromote}
         onToggleArchived={() => { setArchivedExpanded((prev) => !prev) }}
         onRestoreArchived={(id) => { actions.restoreArchived(id) }}
       />
         </div>
+      )}
+
+      {noticeToast !== null && (
+        <Toast
+          key={`notice-${noticeToast.seq}`}
+          text={noticeToast.text}
+          holdMs={5000}
+          onDone={() => { setNoticeToast(null) }}
+        />
       )}
 
       {actions.archiveToast !== null && (

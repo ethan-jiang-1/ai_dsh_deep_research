@@ -6,6 +6,29 @@
 
 | Bug | 标题 | 修复 commit | 日期 |
 |---|---|---|---|
+| [BUG-679](BUG-679-research-defaults-slash-command-unsearchable-by-localized-label.md) | research-commands 非空查询先向 baseFn 取全量并在本地化显示标题后走 rankByName 过滤 | （BUG-657…679 第二轮批） | 2026-12-05 |
+| [BUG-678](BUG-678-collapsed-sidebar-silently-drops-notices-and-replays-stale-on-expand.md) | Toast 移出 !wide 分支即时在折叠侧栏弹出提示且展开不再延迟回放陈旧 noticeBar | （BUG-657…679 第二轮批） | 2026-12-05 |
+| [BUG-677](BUG-677-workspace-switch-double-confirms-and-delete-effect-spontaneously-prompts.md) | 工作区点选切仅触发单次 guardLeave，外部删除走只清零不弹确认的 onReconcileWorkspacePath | （BUG-657…679 第二轮批） | 2026-12-05 |
+| [BUG-676](BUG-676-workspace-add-shortcut-and-button-bypass-hub-leave-guard.md) | workspace.add 快捷键与侧栏「添加研究目录…」接入 Hub 离场守卫 | （BUG-657…679 第二轮批） | 2026-12-05 |
+| [BUG-675](BUG-675-research-turn-failed-write-poisons-retry-milestone-dedup.md) | research-turn addTrackedMilestone 去重排除 failedCallIds 允许同回合写入失败后重试显卡 | （BUG-657…679 第二轮批） | 2026-12-05 |
+| [BUG-674](BUG-674-v2-rerun-shows-stale-green-delivered-in-pill-and-hitl2-status.md) | 新增 isRerunPendingDelivery 统一屏蔽 v2 rerun 运行期与 HITL2 待审期的旧 v1 绿色已交付 | （BUG-657…679 第二轮批） | 2026-12-05 |
+| [BUG-673](BUG-673-hitl-reveal-status-occludes-question-card-in-fullscreen-and-narrow.md) | 全屏自动退分栏、窄屏收起态不强盖且状态横幅新增前往对话作答直达问卡 | （BUG-657…679 第二轮批） | 2026-12-05 |
+| [BUG-672](BUG-672-subagent-session-open-final-evidence-times-out-600ms.md) | 分离 resourceSessionId 与 expectedSessionId 且 ResearchFinalTab 优先读地址 sessionId | （BUG-657…679 第二轮批） | 2026-12-05 |
+| [BUG-671](BUG-671-exported-html-deck-prints-white-text-on-white-paper-in-dark-mode.md) | deck-html.ts @media print 显式重置 :root 为白底深字高对比度颜色令牌 | （BUG-657…679 第二轮批） | 2026-12-05 |
+| [BUG-670](BUG-670-final-toolbar-toc-toggle-opens-offscreen-above-scroll.md) | ResearchFinalTab 非全屏 TOC 固定在 FinalToolbar 与 .body 之间为有界可滚抽屉 | （BUG-657…679 第二轮批） | 2026-12-05 |
+| [BUG-669](BUG-669-final-prefill-dead-and-false-filled-after-send-or-clear.md) | prefillActionOf 空草稿优先 replace、EMPTY_DRAFT_HOOK 返 null、skip 不误退全屏 | （BUG-657…679 第二轮批） | 2026-12-05 |
+| [BUG-668](BUG-668-final-toolbar-split-status-duplicates-tab-in-report-pane.md) | FinalToolbar 分屏看状态与过程改走跨窗格去重 revealStatusTab 避免覆盖终稿分屏 | （BUG-657…679 第二轮批） | 2026-12-05 |
+| [BUG-667](BUG-667-defaults-panel-audience-input-crushed-in-300px-rightbar.md) | defaults.module.css .rowFlex 允许换行且 .audienceGroup 成组保护 300px 右栏输入框宽度 | （BUG-657…679 第二轮批） | 2026-12-05 |
+| [BUG-666](BUG-666-defaults-panel-blur-disables-controls-swallows-sibling-clicks.md) | DefaultsPanel 不因 state.pending 禁用兄弟控件、blur 按实时输入发命令且清除同步清受众 | （BUG-657…679 第二轮批） | 2026-12-05 |
+| [BUG-665](BUG-665-directory-browse-dialog-traps-inside-home-and-stuck-loading-on-error.md) | DirectoryBrowseDialog 渲染 crumbs 面包屑脱离 home，首载失败展示不可用与重试 | （BUG-657…679 第二轮批） | 2026-12-05 |
+| [BUG-664](BUG-664-start-research-undefined-workspace-infinite-recursion-crash.md) | session-start-ownership 拆出 startSessionUnwrapped 与可重入守卫消除无限递归并保住 prompt | （BUG-657…679 第二轮批） | 2026-12-05 |
+| [BUG-663](BUG-663-research-hub-stale-catalog-and-null-mounted-open-final-timeout.md) | ResearchHubPanel 切工作区立即清空旧目录进加载态，无 mainMountedSessionId 时先 openSession | （BUG-657…679 第二轮批） | 2026-12-05 |
+| [BUG-662](BUG-662-method-library-narrow-short-viewport-crushes-coach-host.md) | library.module.css 开放 .workbenchMain 纵滚并担保 .coachHost >= 240px 最小高度 | （BUG-657…679 第二轮批） | 2026-12-05 |
+| [BUG-661](BUG-661-runs-view-overwrites-archived-abandoned-badge-with-hitl-pending.md) | RunsView 仅限 active 位置允许活会话 HITL 覆写与升格进入研究会话 | （BUG-657…679 第二轮批） | 2026-12-05 |
+| [BUG-660](BUG-660-sidebar-archive-bypasses-hub-leave-guard-destroys-draft.md) | 侧栏行归档与整理 stale 对话全部受 Hub 离场守卫保护，拒绝时不调用 archiveSession | （BUG-657…679 第二轮批） | 2026-12-05 |
+| [BUG-659](BUG-659-method-library-operation-unknown-deadlocks-all-hub-navigation.md) | operationUnknown 仅触发 confirm-discard 不永久锁死 Hub 离场并提供显式解锁按钮 | （BUG-657…679 第二轮批） | 2026-12-05 |
+| [BUG-658](BUG-658-method-coach-locale-switch-hides-live-interview-chat.md) | MethodCoachPanel 与 MethodLibraryView 通过 ref 持稳 t/onCoach/onError 脱离流 effect 依赖 | （BUG-657…679 第二轮批） | 2026-12-05 |
+| [BUG-657](BUG-657-hero-options-still-clips-offscreen-narrow-viewport.md) | styles.ts :has(> * > [data-slot]) 命中包裹层 .heroWorkspaceRow 并保留桌面右对齐 | （BUG-657…679 第二轮批） | 2026-12-05 |
 | [BUG-656](BUG-656-final-fullscreen-toggle-unmounts-brief-slide-mode.md) | 终稿全屏切换重挂 BriefView 丢失 16:9 演示模式与页码 | （BUG-656 批） | 2026-12-05 |
 | [BUG-655](BUG-655-hitl-pending-reveal-status-hijacks-split-final-pane-duplicates-tab.md) | HITL 显性化优先复用兄弟分屏既有状态页签，不再劫持终稿分屏重复新开 | （BUG-655 批） | 2026-12-05 |
 | [BUG-654](BUG-654-evidence-tab-insert-ref-stays-trapped-in-fullscreen.md) | 证据卡全屏插入 @ 引用后自动退出全屏 | （BUG-654 批） | 2026-12-05 |
