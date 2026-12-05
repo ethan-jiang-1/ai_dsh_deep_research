@@ -8,7 +8,7 @@ import type { Context as ClientContext } from '@deepseek-ai/cordis'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import type { MainPanelId } from '@deepseek-ai/dsh-client-ui-layout/client'
 import type { SidebarPanelMetadata } from '@deepseek-ai/dsh-client-ui-sidebar/client'
-import type { ShortcutCatalogEntry, ShortcutFixedInput, ShortcutGesture, Shortcuts } from '@deepseek-ai/dsh-client-shortcuts/client'
+import type { ShortcutCatalogEntry, ShortcutFixedInput, ShortcutGesture } from '@deepseek-ai/dsh-client-shortcuts/client'
 import type {} from '@deepseek-ai/dsh-client-ui-renderer/client'
 import type {} from '@deepseek-ai/dsh-client-locale/client'
 import { resolveSlotLabel, type HostObservable } from '@deepseek-ai/dsh-client-ui-slots'
@@ -27,6 +27,13 @@ import {
 } from './keys.ts'
 import { ResearchHeaderLeading, ResearchSidebarShell } from './ResearchSidebarShell.tsx'
 import { ResearchSidebarBrowser } from './ResearchSidebarBrowser.tsx'
+import {
+  clientUiWorkspaceOf,
+  injectClientSessions,
+  injectClientShortcuts,
+  isLayoutPanelActive,
+  type ClientSessionsSeam,
+} from './dsh-seam.ts'
 import type { DeepResearchPackLocaleKey } from './locales.ts'
 
 function createLocalSnapshot<T>(initial: T): HostObservable<T> & { set(next: T): void } {
@@ -88,15 +95,7 @@ interface SidebarSessionRecordLike {
   readonly blank?: boolean
   readonly cwd?: string
   readonly retainedBy?: { readonly mainView?: number }
-  readonly projectionValues?: { readonly agentPreset?: unknown }
-}
-
-interface SidebarSessionsServiceLike {
-  readonly list?: HostObservable<{
-    readonly ids: readonly SessionId[]
-    readonly byId: Readonly<Record<string, SidebarSessionRecordLike | undefined>>
-    readonly projectionsBySession?: Readonly<Record<string, { readonly values?: { readonly agentPreset?: unknown } } | undefined>>
-  }>
+  readonly projectionValues?: Readonly<Record<string, unknown>>
 }
 
 /** 挂载研究侧栏薄壳（替代 `ui-sidebar`）与参谋台列表（`sidebar.workspaces` `priority: -1`）。 */
@@ -139,10 +138,8 @@ export function registerResearchSidebar(
   const archiveRequests = createLocalSnapshot(0)
   const selectedWorkspacePath = createLocalSnapshot<string | null>(null)
   const actionNotices = createLocalSnapshot<{ readonly seq: number; readonly message: string } | null>(null)
-  let currentSessions: SidebarSessionsServiceLike | undefined
-  ;(scoped as unknown as {
-    inject(names: readonly string[], callback: (withSessions: ClientContext & { readonly sessions?: SidebarSessionsServiceLike }) => void): void
-  }).inject(['sessions'], (withSessions) => {
+  let currentSessions: ClientSessionsSeam | undefined
+  injectClientSessions(scoped, (withSessions) => {
     currentSessions = withSessions.sessions
     withSessions.effect(() => () => { currentSessions = undefined }, 'deep-research-pack: sidebar sessions snapshot ref')
   })
@@ -160,20 +157,9 @@ export function registerResearchSidebar(
     }
     return undefined
   }
-  const isPanelActive = (): boolean => {
-    const withPanelInfo = layout as {
-      readonly panelInfo?: HostObservable<{ readonly activePanelId: MainPanelId | null }>
-      readonly activePanelId?: HostObservable<MainPanelId | null>
-    }
-    const activePanelId = withPanelInfo.panelInfo?.getSnapshot?.()?.activePanelId
-      ?? withPanelInfo.activePanelId?.getSnapshot?.()
-      ?? null
-    return activePanelId !== null && activePanelId !== undefined
-  }
+  const isPanelActive = (): boolean => isLayoutPanelActive(layout)
 
-  ;(scoped as unknown as {
-    inject(names: readonly string[], callback: (withShortcuts: ClientContext & { readonly shortcuts: Shortcuts }) => void): void
-  }).inject(['shortcuts'], (withShortcuts) => {
+  injectClientShortcuts(scoped, (withShortcuts) => {
     const svc = withShortcuts.shortcuts
     const catalog = svc.catalog
     if (catalog !== undefined) {
@@ -290,14 +276,7 @@ export function registerResearchSidebar(
     }),
   }, ResearchHeaderLeading)), 'deep-research-pack: research shell leading controls')
 
-  const uiWorkspaceActions = (scoped as unknown as {
-    uiWorkspace: {
-      pinSession(sessionId: SessionId): Promise<void>
-      unpinSession(sessionId: SessionId): Promise<void>
-      archiveSession(sessionId: SessionId, options?: { readonly stopActivity?: boolean }): Promise<void>
-      unarchiveSession?(sessionId: SessionId): Promise<void>
-    }
-  }).uiWorkspace
+  const uiWorkspaceActions = clientUiWorkspaceOf(scoped)
 
   scoped.effect(() => scoped.slots.inject(RESEARCH_SIDEBAR_WORKSPACES_SLOT, () => scoped.slots.register({
     name: RESEARCH_SIDEBAR_WORKSPACES_SLOT,

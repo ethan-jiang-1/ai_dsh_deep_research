@@ -29,6 +29,8 @@ const CANONICAL_LIBS = new Set([
   'tests/pack/handbook-surface-helpers.mjs',
   'tests/pack/preset-helpers.mjs',
   'tests/pack/template-files-helpers.mjs',
+  'tests/cockpit/dsh-client-bench-helpers.ts',
+  'tests/pack/dsh-host-bench-helpers.ts',
   'packages/deep-research-pack/src/client/locales.ts',
   'packages/deep-research-pack/src/client/research-graph/state-note.ts',
   'packages/deep-research-pack/src/lib/run/brief-fold.ts',
@@ -146,12 +148,15 @@ export function oracleTypeOf(text, { relPath, root }) {
   }
   walk(sf)
 
-  const prodImports = [...new Set(localRels.filter((r) => r.startsWith('packages/') || r.startsWith('checks/lib/')))]
+  const hasVendorPrimitive = localRels.some((r) => r.startsWith('vendor/dsh/'))
+  const hasPackProd = localRels.some((r) => r.startsWith('packages/'))
+  const hasChecksProd = localRels.some((r) => r.startsWith('checks/lib/'))
   if (
     relPath.startsWith('tests/contracts/') ||
     relPath.startsWith('tests/vendor/') ||
+    hasVendorPrimitive ||
     localRels.some((r) => CANONICAL_LIBS.has(r)) ||
-    prodImports.length >= 2 ||
+    (hasPackProd && hasChecksProd) ||
     (usesFsRead && !usesTempDir) ||
     (usesFsRead && /\bROOT\b|import\.meta\.url/.test(text) && /packages\/|docs\/|checks\/|snapshots\/|_backlog\/|notes\/|vendor\//.test(text))
   ) {

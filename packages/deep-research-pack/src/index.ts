@@ -10,12 +10,20 @@ import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import type { Context } from '@deepseek-ai/cordis'
 import type {} from '@deepseek-ai/dsh-app-boot'
-import type { SessionSummary } from '@deepseek-ai/dsh-api-session-controller'
 import type { SessionEvent, SessionHeader, SessionLogOffset } from '@deepseek-ai/dsh-session'
 import type { ProjectionDefinition } from '@deepseek-ai/dsh-session-projection'
 import type {} from '@deepseek-ai/dsh-session-projection-cache'
 import type {} from '@deepseek-ai/dsh-session-query'
 import type {} from '@deepseek-ai/dsh-session-title'
+import {
+  appendFallbackSessionTitle,
+  isLiveHostSession,
+  toResearchRunStateSchema,
+  toResearchRunViewSchema,
+  toSessionEventLikes,
+  toSessionEvents,
+  toSessionSummary,
+} from './host/dsh-seam.ts'
 import {
   RESEARCH_RUN_PROJECTION_KEY,
   applyResearchRunEvent,
@@ -34,7 +42,6 @@ import {
   shouldRenameColdUntitled,
   type DeriveFallbackTitleOptions,
   type ProjectionSnapshotLike,
-  type SessionEventLike,
 } from './session-title-fallback.ts'
 import {
   buildProjectionSafeEvents,
@@ -152,7 +159,7 @@ async function reconcileColdSessions(
           inspected = {
             meta: header,
             inheritedEventCount: fallback.inheritedEventCount as SessionLogOffset,
-            events: fallback.events as unknown as readonly SessionEvent[],
+            events: toSessionEvents(fallback.events),
           }
         }
         if (signal.aborted) return
@@ -170,7 +177,7 @@ async function reconcileColdSessions(
           })
           const safeEvents = buildProjectionSafeEvents(
             header,
-            inspected.events as unknown as readonly SessionEventLike[],
+            toSessionEventLikes(inspected.events),
             false,
             titleOptions,
           )
@@ -178,7 +185,7 @@ async function reconcileColdSessions(
             snapshot = host.sessionProjectionCache.coldSnapshot(
               header,
               0 as SessionLogOffset,
-              safeEvents as unknown as readonly SessionEvent[],
+              toSessionEvents(safeEvents),
             ) as ProjectionSnapshotLike
           } catch (fallbackColdError) {
             warnHost(host, 'BUG-514 coldSnapshot safe fallback failed', {
@@ -208,15 +215,15 @@ async function reconcileColdSessions(
         if (signal.aborted) return
 
         if (inspectFailed) {
-          const rawEvents = (inspected?.events as unknown as readonly SessionEventLike[] | undefined)
-            ?? readFallback(header.id)?.events
-            ?? []
+          const rawEvents = inspected !== undefined
+            ? toSessionEventLikes(inspected.events)
+            : (readFallback(header.id)?.events ?? [])
           const safeEvents = buildProjectionSafeEvents(header, rawEvents, true, titleOptions)
           try {
             snapshot = host.sessionProjectionCache.coldSnapshot(
               header,
               0 as SessionLogOffset,
-              safeEvents as unknown as readonly SessionEvent[],
+              toSessionEvents(safeEvents),
             ) as ProjectionSnapshotLike
             renamedCount += 1
             touched = true
@@ -230,7 +237,7 @@ async function reconcileColdSessions(
         } else if (inspected !== undefined) {
           const fallbackTitle = deriveFallbackSessionTitle(
             inspected.meta,
-            inspected.events as unknown as readonly SessionEventLike[],
+            toSessionEventLikes(inspected.events),
             titleOptions,
           )
           const renamed = await host.sessionController.rename({
@@ -256,7 +263,7 @@ async function reconcileColdSessions(
       }
 
       if (touched && !renamedLive && snapshot.values.sessionListMetadata?.blank !== true) {
-        host.emit('api-session/added', buildColdSessionSummary(header, record.formatStatus, snapshot) as unknown as SessionSummary)
+        host.emit('api-session/added', toSessionSummary(buildColdSessionSummary(header, record.formatStatus, snapshot)))
       }
     } catch (error) {
       if (signal.aborted) return
@@ -344,11 +351,11 @@ function parseResearchRunView(raw: unknown): ResearchRunProjection {
 const researchRunProjectionDefinition = {
   key: RESEARCH_RUN_PROJECTION_KEY,
   stateVersion: 1,
-  stateSchema: { parse: parseResearchRunState } as unknown as ProjectionDefinition<typeof RESEARCH_RUN_PROJECTION_KEY, ResearchRunProjectionState>['stateSchema'],
+  stateSchema: toResearchRunStateSchema(parseResearchRunState),
   init: (header) => initialResearchRunState(header),
   apply: (state, event) => applyResearchRunEvent(state, event),
   wire: {
-    viewSchema: { parse: parseResearchRunView } as unknown as NonNullable<ProjectionDefinition<typeof RESEARCH_RUN_PROJECTION_KEY, ResearchRunProjectionState>['wire']>['viewSchema'],
+    viewSchema: toResearchRunViewSchema(parseResearchRunView),
     view: projectResearchRunView,
   },
 } satisfies ProjectionDefinition<typeof RESEARCH_RUN_PROJECTION_KEY, ResearchRunProjectionState>
@@ -398,12 +405,11 @@ export function apply(ctx: Context): void {
           // 真会话写 non-pinning `{ kind: 'fallback' }` 事件而非 sessionTitle.rename()，避免 supersede 中止在途 LLM 命名（BUG-631）。
           queueMicrotask(() => {
             if (disposed) return
-            const liveSessions = (scoped as unknown as { get?(name: string): { get?(id: typeof session.id): unknown } | undefined }).get?.('sessions')
-            if (liveSessions?.get !== undefined && liveSessions.get(session.id) !== session) {
+            if (!isLiveHostSession(scoped, session)) {
               return
             }
             const existingTitle = scoped.sessionTitle.get(session)
-            const events = session.snapshotEvents() as unknown as readonly SessionEventLike[]
+            const events = toSessionEventLikes(session.snapshotEvents())
             const existingText = existingTitle?.title
             const needsPlaceholderUpgrade = isPlaceholderCoachTitle(existingText)
               && isResearchRunActiveInEvents(header, events)
@@ -415,14 +421,7 @@ export function apply(ctx: Context): void {
               return
             }
             try {
-              const appender = (session as unknown as { append?: (type: string, data: unknown) => unknown }).append
-              if (typeof appender === 'function') {
-                appender.call(session, 'session/title', {
-                  title: fallbackTitle,
-                  messageSeqs: [],
-                  source: { kind: 'fallback' },
-                })
-              } else {
+              if (!appendFallbackSessionTitle(session, fallbackTitle)) {
                 scoped.sessionTitle.rename(session, fallbackTitle)
               }
             } catch (error) {

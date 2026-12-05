@@ -13,6 +13,7 @@ import {
 import { randomUUID } from 'node:crypto'
 import { basename, dirname, join, sep } from 'node:path'
 
+import { stripBom } from './lib/shared/text-fold.ts'
 export const LIBRARY_FILE = 'method-library.md'
 const LOCK_FILE = '.method-library.lock'
 const LOCK_STALE_MS = 30_000
@@ -89,7 +90,7 @@ function pidAlive(pid: number): boolean {
 interface LockOwner { readonly pid?: unknown; readonly token?: unknown; readonly at?: unknown }
 
 function lockOwnerOf(lock: string): LockOwner | null {
-  try { return JSON.parse(readFileSync(lock, 'utf8')) as LockOwner } catch { return null }
+  try { return JSON.parse(stripBom(readFileSync(lock, 'utf8'))) as LockOwner } catch { return null }
 }
 
 function lockAgeMs(path: string): number {

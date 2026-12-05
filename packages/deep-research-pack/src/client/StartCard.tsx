@@ -25,6 +25,11 @@ import {
   type ResearchSessionsSnapshotLike,
 } from '../lib/events/research-projection.ts'
 import { RESEARCH_TOOL_KEYS } from './keys.ts'
+import {
+  deliveredPathOf,
+  useEmptySharedWorkspaces,
+  type SharedWorkspacesStateLike,
+} from './cross-panel-state.ts'
 import css from './StartCard.module.css'
 
 /** `conversation.input.dock` 运行时由 DSH 注入的 SessionSnapshot 子集。 */
@@ -48,6 +53,13 @@ export interface StartCardInjected {
   openSession?: (sessionId: SessionId) => void
   openSessionFinal?: (sessionId: SessionId, path: string) => void
   openHub?: () => void
+  readonly inputActions?: InputActions
+  readonly session?: StartCardSessionSnapshotLike
+  readonly useSession?: <T>(selector: (state: StartCardSessionSnapshotLike | undefined) => T) => T
+  readonly useConversation?: <T>(selector: (state: { readonly activeTargets: ReadonlySet<string> }) => T) => T
+  readonly useSessions?: <T>(selector: (state: ResearchSessionsSnapshotLike) => T) => T
+  readonly useWorkspaces?: <T>(selector: (state: SharedWorkspacesStateLike) => T) => T
+  readonly useInput?: <T>(selector: (state: { readonly draft?: string }) => T) => T
 }
 
 /** Dock 组件的完整 props。 */
@@ -129,20 +141,6 @@ function useAbsentSession<T>(selector: (state: StartCardSessionSnapshotLike | un
   return selector(undefined)
 }
 
-interface StartCardWorkspacesStateLike {
-  readonly phase?: string
-  readonly items?: readonly {
-    readonly title?: string
-    readonly path: string
-    readonly sessionIds?: readonly string[]
-  }[]
-  readonly archivedSessionIds: readonly string[]
-}
-
-function useEmptyWorkspaces<T>(selector: (state: StartCardWorkspacesStateLike) => T): T {
-  return selector({ archivedSessionIds: [] })
-}
-
 function useAbsentInput<T>(selector: (state: { readonly draft?: string }) => T): T {
   return selector({})
 }
@@ -162,29 +160,23 @@ export function StartCard(props: StartCardProps): ReactElement | null {
   const {
     sessionId, workspacePath, listDir, hasUserMessage, chooseWorkspace,
     openSession, openSessionFinal, openHub, t,
+    inputActions, session: propSession,
+    useSession: useSessionProp,
+    useConversation: useConversationProp,
+    useSessions: useSessionsProp,
+    useWorkspaces: useWorkspacesProp,
+    useInput: useInputProp,
   } = props
-  const inputActions = (props as { inputActions?: InputActions }).inputActions
-  const propSession = (props as { readonly session?: StartCardSessionSnapshotLike }).session
-  const useSessionHook = (props as {
-    readonly useSession?: <T>(selector: (state: StartCardSessionSnapshotLike | undefined) => T) => T
-  }).useSession ?? useAbsentSession
+  const useSessionHook = useSessionProp ?? useAbsentSession
   const liveSession = useSessionHook((state) => state) ?? propSession
-  const useConversationHook = (props as {
-    readonly useConversation?: <T>(selector: (state: { readonly activeTargets: ReadonlySet<string> }) => T) => T
-  }).useConversation ?? useEmptyConversation
+  const useConversationHook = useConversationProp ?? useEmptyConversation
   const hasActiveConversationTarget = useConversationHook((state) => state.activeTargets.size > 0)
-  const useSessionsHook = (props as {
-    useSessions?: <T>(selector: (state: ResearchSessionsSnapshotLike) => T) => T
-  }).useSessions ?? useEmptySessions
+  const useSessionsHook = useSessionsProp ?? useEmptySessions
   const sessionsSnap = useSessionsHook((state) => state)
-  const useWorkspacesHook = (props as {
-    useWorkspaces?: <T>(selector: (state: StartCardWorkspacesStateLike) => T) => T
-  }).useWorkspaces ?? useEmptyWorkspaces
-  const workspacesState = useWorkspacesHook((state) => state)
+  const useWorkspacesHook = useWorkspacesProp ?? useEmptySharedWorkspaces
+  const workspacesState: SharedWorkspacesStateLike = useWorkspacesHook((state) => state)
   const archivedIds = workspacesState.archivedSessionIds
-  const useInputHook = (props as {
-    useInput?: <T>(selector: (state: { readonly draft?: string }) => T) => T
-  }).useInput ?? useAbsentInput
+  const useInputHook = useInputProp ?? useAbsentInput
   const currentDraft = useInputHook((state) => state?.draft)
 
   const currentSessionRow = sessionsSnap.byId[sessionId] as { readonly blank?: boolean; readonly cwd?: string } | undefined
@@ -400,7 +392,7 @@ export function StartCard(props: StartCardProps): ReactElement | null {
           <span className={css.recentLabel}>{t('startRecentRunsLabel')}</span>
           <div className={css.recentList}>
             {recentRuns.map((item) => {
-              const deliveredPath = item.projection.deliveredPath
+              const deliveredPath = deliveredPathOf(item.projection)
               const dotState = resolveSessionDotState(item.projection, item.running)
               return (
                 <button

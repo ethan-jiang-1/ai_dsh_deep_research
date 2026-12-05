@@ -268,3 +268,25 @@ test('BUG-635 runStartup：workspaceRegistry.create 返回规范路径后，复�
     cleanup(base)
   }
 })
+
+// 负例留证 2026-12-05：BUG-605 兄弟面——readSettings 直接 JSON.parse(raw) 未剥离 UTF-8 BOM，
+// 导致带 BOM 的 settings.json 被误判 corrupt。红配方：去掉 src/startup/settings.ts 的 stripBom() → 本例红。
+test('readSettings：允许带 UTF-8 BOM 前缀的 settings.json，不误判 corrupt（BUG-605 兄弟面）', () => {
+  const home = temp()
+  try {
+    mkdirSync(join(home, 'deep-research'), { recursive: true })
+    writeFileSync(
+      join(home, 'deep-research', 'settings.json'),
+      `\uFEFF${JSON.stringify({ schemaVersion: 2, workspace: '/tmp/ws-bom', sessionId: 's-bom' })}`,
+      'utf8',
+    )
+    const res = readSettings({ DSH_HOME: home })
+    assert.equal(res.ok, true, `UTF-8 BOM settings.json 必须正常解析: ${JSON.stringify(res)}`)
+    if (res.ok) {
+      assert.equal(res.value.workspace, '/tmp/ws-bom')
+      assert.equal(res.value.sessionId, 's-bom')
+    }
+  } finally {
+    cleanup(home)
+  }
+})

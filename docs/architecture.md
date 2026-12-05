@@ -1,6 +1,6 @@
 # 架构：repo 形态、组合层与通道选型
 
-> 层：顶层总架构（为什么这样分层与组合）。工程范式照搬 `ai_dsh_company`（解剖报告见 [dsh-plugin-repo-anatomy](../notes/archived/process/2026-09-24-dsh-plugin-repo-anatomy.md)）；DSH 机制的权威在本仓 `vendor/dsh/` pinned submodule（tag 与钉 commit 正本 = [AGENTS.md](../AGENTS.md) + `.gitmodules`；只读铁律由 `vendor-pin`/`vendor-clean` 把守，[vendor-submodule Note](../notes/implemented/process/2026-09-24-vendor-submodule.md)）。
+> 层：顶层总架构（为什么这样分层与组合）。工程范式照搬 `ai_dsh_company`（解剖报告见 [dsh-plugin-repo-anatomy](../notes/archived/process/2026-09-24-dsh-plugin-repo-anatomy.md)）；DSH 机制的权威在本仓 `vendor/dsh/` pinned submodule（tag 与钉 commit 正本 = [AGENTS.md](../AGENTS.md) + `.gitmodules`；绝对只读铁律由 `vendor-pin`/`vendor-clean` + pre-commit 写边界把守，仅人类显性要求下同步官方上游调整，[vendor-submodule Note](../notes/implemented/process/2026-09-24-vendor-submodule.md)）。
 > 读完去哪：角色契约 = [contracts/roles.md](./contracts/roles.md)；运行状态 = [contracts/data-model.md](./contracts/data-model.md)；研究驾驶舱 = [contracts/client-ui.md](./contracts/client-ui.md)。
 
 ## 1. repo 形态
@@ -14,7 +14,7 @@ packages/deep-research-pack/   唯一自写包：presets/<role>/ + cordis.patch.
 research-workspace/            dev 工作区实例：角色会话 cwd（drt_<slug>/ + method-library.md + 可选 research-defaults.json）；
                                用户工作区 = 任意目录（首屏选择 / DEEP_RESEARCH_WORKSPACE）
 docs/ notes/ checks/ tests/ probes/ tools/   文档/决策/门禁/回归/探针/运维（分层原则见 docs/README.md 与 docs/policy.md）
-vendor/dsh/                    pinned submodule（只读铁律；tag 与钉 commit 正本 = AGENTS.md；pnpm dsh 从此起）
+vendor/dsh/                    pinned submodule（绝对只读铁律：仅人类显性要求下同步官方上游调整；正本 = AGENTS.md；pnpm dsh 从此起）
 ```
 
 ### 第一性分层：harness / run bundle

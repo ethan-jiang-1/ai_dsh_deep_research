@@ -1,0 +1,62 @@
+/**
+ * host/dsh-seam.ts — Host 半与 DSH 宿主会话/投影服务的唯一受审防腐缝层（Anti-Corruption Layer）。
+ *
+ * 集中收敛 `SessionEvent` / `SessionSummary` / `ProjectionDefinition` schema 与活会话 `append` 适配，
+ * 避免主插件入口等业务文件散落匿名 `as unknown as` 强转。
+ */
+import type { Context } from '@deepseek-ai/cordis'
+import type { SessionSummary } from '@deepseek-ai/dsh-api-session-controller'
+import type { Session, SessionEvent, SessionId } from '@deepseek-ai/dsh-session'
+import type { ProjectionDefinition } from '@deepseek-ai/dsh-session-projection'
+import type { RESEARCH_RUN_PROJECTION_KEY, ResearchRunProjectionState } from '../lib/events/research-projection.ts'
+import type { SessionEventLike } from '../session-title-fallback.ts'
+
+/** 将 DSH `SessionEvent[]` 投射为纯标题兜底函数消费的只读事件切片。 */
+export function toSessionEventLikes(events: readonly SessionEvent[] | undefined): readonly SessionEventLike[] {
+  return (events ?? []) as unknown as readonly SessionEventLike[]
+}
+
+/** 将冷恢复安全事件前缀投射回 DSH `coldSnapshot` 所需的 `SessionEvent[]`。 */
+export function toSessionEvents(events: readonly SessionEventLike[]): readonly SessionEvent[] {
+  return events as unknown as readonly SessionEvent[]
+}
+
+/** 将冷态构造的摘要收窄为 `api-session/added` 广播所需的 `SessionSummary`。 */
+export function toSessionSummary(raw: unknown): SessionSummary {
+  return raw as unknown as SessionSummary
+}
+
+type ResearchRunStateSchema = ProjectionDefinition<typeof RESEARCH_RUN_PROJECTION_KEY, ResearchRunProjectionState>['stateSchema']
+type ResearchRunViewSchema = NonNullable<ProjectionDefinition<typeof RESEARCH_RUN_PROJECTION_KEY, ResearchRunProjectionState>['wire']>['viewSchema']
+
+/** 适配轻量手写 `parse` 解码器至 `researchRun` 的 stateSchema 槽位。 */
+export function toResearchRunStateSchema(parse: (raw: unknown) => ResearchRunProjectionState): ResearchRunStateSchema {
+  return { parse } as unknown as ResearchRunStateSchema
+}
+
+/** 适配轻量手写 `parse` 解码器至 `researchRun` 的 viewSchema 槽位。 */
+export function toResearchRunViewSchema<T>(parse: (raw: unknown) => T): ResearchRunViewSchema {
+  return { parse } as unknown as ResearchRunViewSchema
+}
+
+/**
+ * 验证活会话是否仍注册在可选 `sessions` 服务中（避免 turn/end 微任务对已关闭/已替换会话追加事件）。
+ * 无 `sessions` 服务时返回 true（兼容精简/无 sessions 测试壳）；存在 `sessions.get` 时必须严格命中同一实例。
+ */
+export function isLiveHostSession(scoped: Context, session: Session): boolean {
+  const registry = (scoped as unknown as { get?(name: string): { get?(sessionId: SessionId): unknown } | undefined }).get?.('sessions')
+  if (registry === undefined || typeof registry.get !== 'function') return true
+  return registry.get(session.id) === session
+}
+
+/** 安全判断并调用活会话 `session.append('session/title', ...)`（非重入微任务内调用，BUG-631）。 */
+export function appendFallbackSessionTitle(session: Session, title: string): boolean {
+  const appender = (session as unknown as { append?: (type: string, data: unknown) => unknown }).append
+  if (typeof appender !== 'function') return false
+  appender.call(session, 'session/title', {
+    title,
+    messageSeqs: [],
+    source: { kind: 'fallback' },
+  })
+  return true
+}

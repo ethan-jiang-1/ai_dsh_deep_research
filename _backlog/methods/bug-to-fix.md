@@ -123,6 +123,8 @@ Answer the template's required question: **同机制第 <N> 次**; from the 2nd 
 
 If the class is unclear, use [judgment-design](judgment-design.md) to make it decidable before writing a matrix; if the fix is instance-only, say what makes the class not worth a matrix now. The six guard shapes and the anti-patterns are in [class-level-guards](class-level-guards.md).
 
+**Sibling Call-Site Sweep & Real Benches (Quality Architecture v2):** When fixing a structural bug class (BOM/encoding, `.md` case sensitivity, cross-process file lock, degraded/unreadable artifact state), run a repo-wide `rg` across `packages/deep-research-pack/src/` and `checks/` and clean up all sibling call sites in the same change (or promote into `semantic-guardrails.test.mjs`). For client/host boundary tests, mount the shared real-DSH benches (`tests/cockpit/dsh-client-bench-helpers.ts`, `tests/pack/dsh-host-bench-helpers.ts`) instead of hand-writing shadow stubs.
+
 ## 6. Write the fix approach and criterion
 
 Write `## 修法`: the chosen approach, the layer that owns it (pack source / generated artifact / install form / vendor seam), why the alternatives were rejected, and any follow-up split. A generated artifact is never hand-edited: fix the pack and re-render; a profile mirror is rebuilt by `boot-run`, not patched.

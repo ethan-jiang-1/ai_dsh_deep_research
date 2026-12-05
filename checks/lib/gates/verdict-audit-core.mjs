@@ -323,7 +323,7 @@ export function auditClaimVerdicts({
   const topicIds = new Set([...String(topicsText ?? '').matchAll(/^##\s*(T\d+)/gm)].map((match) => match[1]))
   for (const claim of claims) {
     for (const evidence of claim.evidence) {
-      if (typeof evidence !== 'string' || evidence.trim() === '' || evidence.startsWith('/') || evidence.split('/').includes('..') || !evidence.endsWith('.md')) {
+      if (typeof evidence !== 'string' || evidence.trim() === '' || evidence.startsWith('/') || evidence.split('/').includes('..') || !evidence.toLowerCase().endsWith('.md')) {
         problems.push({ code: 'claim-evidence', detail: `${claim.id} 的 evidence 不是安全的 bundle 内 .md 相对路径：${String(evidence)}` })
       } else if (Array.isArray(bundleFiles) && !bundleFiles.includes(evidence)) {
         problems.push({ code: 'claim-evidence', detail: `${claim.id} 的 evidence 指向不存在的文件：${evidence}` })

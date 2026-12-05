@@ -11,6 +11,7 @@
 | `src/client/BrandMark.tsx` | 研究通道品牌（虎鲸 Orca）——注册进宿主 sidebar.brand.mark / sidebar.brand.name |
 | `src/client/builtin-display.ts` | builtin-display.ts — 内置打法内容的**显示投影层**（BUG-069）。 |
 | `src/client/coach-sessions.ts` | coach-sessions.ts — 方法编辑（Method Editor）会话的生命周期与发送。 |
+| `src/client/cross-panel-state.ts` | cross-panel-state.ts — 跨面板共享客户端状态的单一权威选择器与和解器（M3.2）。 |
 | `src/client/css-modules.d.ts` | — |
 | `src/client/defaults/DefaultsButton.tsx` | client/defaults/DefaultsButton — composer 左侧的「研究默认」状态按钮（D50）。 |
 | `src/client/defaults/DefaultsPanel.tsx` | client/defaults/DefaultsPanel — 「研究配置」页签顶部的「项目默认」块（D50）。 |
@@ -18,6 +19,7 @@
 | `src/client/defaults/SelectMenu.tsx` | SelectMenu.tsx — 项目默认面板下拉控件，使用 DSH 原生 Menu 原语替换原生 <select>。 |
 | `src/client/defaults/store.ts` | client/defaults/store — 项目研究默认的按 session 读/写状态（按钮与面板共用同一份）。 |
 | `src/client/delivery-watch.ts` | delivery-watch.ts — 交付监听：live present 指向终稿 → 打开终稿页签。 |
+| `src/client/dsh-seam.ts` | client/dsh-seam.ts — 客户端与 DSH 宿主服务契约的唯一受审防腐缝层（Anti-Corruption Layer）。 |
 | `src/client/HeroResearchOptions.tsx` | HeroResearchOptions.tsx —— 空白会话 Hero 控件行右侧单枚克制偏好入口（conversation.hero.options）。 |
 | `src/client/index.ts` | 浏览器半 = **研究驾驶舱（Research Cockpit）** —— 观察面 client 套件的唯一装配入口。 |
 | `src/client/keys.ts` | 观察面 client 的 keyed 常量（唯一正本）。 |

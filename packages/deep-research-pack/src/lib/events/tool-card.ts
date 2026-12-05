@@ -5,6 +5,7 @@
 
 import { argsObjectOf, normalizeQueries } from './journal-wire.ts'
 import { translateZh, type PackTranslate } from '../shared/i18n.ts'
+import { asRecord } from '../shared/text-fold.ts'
 
 /**
  * vendor 崩溃恢复的合成 `tool/result` 错误码（正本 = DSH session 包的 repair 模块
@@ -62,9 +63,10 @@ export type ToolCardRichBody =
 /** 从 call/result 切片推导卡片状态（settled 前 running；interrupted → stopped）。 */
 export function cardStateOf(block: object): CardState {
   if (!('kind' in block)) return 'running'
-  const b = block as { kind?: unknown; error?: { code?: unknown }; isError?: boolean }
-  if (b.error?.code === TOOL_OUTCOME_UNKNOWN || b.error?.code === TOOL_NOT_STARTED || b.error?.code === 'interrupted') return 'stopped'
-  return b.isError ? 'error' : 'ok'
+  const b = asRecord(block)
+  const errCode = asRecord(b?.error)?.code
+  if (errCode === TOOL_OUTCOME_UNKNOWN || errCode === TOOL_NOT_STARTED || errCode === 'interrupted') return 'stopped'
+  return b?.isError === true ? 'error' : 'ok'
 }
 
 /** 解析入参 JSON；截断前缀 → null（调用方回退原文）。 */
@@ -144,16 +146,17 @@ function parseMetaSources(raw: unknown): readonly ToolWebSourceItem[] | null {
 }
 
 function extractResultText(block: object): string {
-  if (!('content' in block)) return ''
-  const content = (block as { readonly content?: unknown }).content
+  const b = asRecord(block)
+  if (b === null || !('content' in b)) return ''
+  const content = b.content
   if (typeof content === 'string') return content.trim()
   if (!Array.isArray(content)) return ''
   const parts: string[] = []
   for (const part of content) {
     if (typeof part === 'string' && part.trim() !== '') parts.push(part.trim())
-    else if (typeof part === 'object' && part !== null && 'text' in part && typeof (part as { text?: unknown }).text === 'string') {
-      const txt = ((part as { text: string }).text).trim()
-      if (txt !== '') parts.push(txt)
+    else {
+      const text = asRecord(part)?.text
+      if (typeof text === 'string' && text.trim() !== '') parts.push(text.trim())
     }
   }
   return parts.join('\n').trim()
@@ -214,14 +217,13 @@ export function toolResultBodyOf(
   argsRaw: string,
 ): ToolCardRichBody | null {
   const settled = 'kind' in block
-  const rec = block as { readonly isError?: boolean; readonly meta?: unknown; readonly error?: { readonly message?: unknown } }
-  const meta = typeof rec.meta === 'object' && rec.meta !== null && !Array.isArray(rec.meta)
-    ? (rec.meta as Record<string, unknown>)
-    : null
+  const rec = asRecord(block)
+  const meta = asRecord(rec?.meta)
 
-  if (settled && rec.isError === true) {
-    const errMsg = typeof rec.error?.message === 'string' && rec.error.message.trim() !== ''
-      ? rec.error.message.trim()
+  if (settled && rec?.isError === true) {
+    const errRec = asRecord(rec.error)
+    const errMsg = typeof errRec?.message === 'string' && errRec.message.trim() !== ''
+      ? errRec.message.trim()
       : extractResultText(block)
     return errMsg !== '' ? { kind: 'fallback', text: errMsg.slice(0, 400) } : null
   }

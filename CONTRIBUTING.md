@@ -18,9 +18,7 @@ in this repository uses the isolated `deep-research` profile, `research-workspac
 
 Four principles govern extension and mechanism choices:
 
-1. **Follow DSH, do not invent.** The pinned `vendor/dsh` source is the mechanism authority
-   (read-only). Prefer an existing DSH carrier; a self-built mechanism needs evidence that no
-   carrier fits. The per-source ledger is [`docs/reference/discipline-matrix.md`](./docs/reference/discipline-matrix.md).
+1. **Follow DSH, do not invent (`vendor/dsh` is strictly read-only).** The pinned `vendor/dsh` submodule is the mechanism authority and **must never be modified locally** (enforced by `vendor-pin`, `vendor-clean`, and pre-commit write-boundary guards). Adjustments to `vendor/dsh` are permitted **only upon an explicit, deterministic human directive** and **only by syncing with upstream `deepseek-ai/deepseek-harness`** via `bumping-vendor-pin` (no local commits, forks, or patches). Prefer an existing DSH carrier; a self-built mechanism needs evidence that no carrier fits. The per-source ledger is [`docs/reference/discipline-matrix.md`](./docs/reference/discipline-matrix.md).
 2. **Solve autonomously, borrow from mature work.** Check how established DSH plugins solve a
    problem first (adoption is a signal); resolve what can be resolved without asking. The author's
    local reference repos are not required for public contributors.
@@ -54,8 +52,7 @@ git submodule update --init
 pnpm install
 ```
 
-The pinned DSH source lives in `vendor/dsh` (read-only; do not edit it). It is the
-mechanism baseline for this repository — start there when checking harness behavior.
+The pinned DSH source lives in `vendor/dsh` (strictly read-only; never edit, fork, or patch it locally; adjusted only on explicit human directive by syncing upstream `deepseek-ai/deepseek-harness`). It is the mechanism baseline for this repository — start there when checking harness behavior.
 
 ## From source to first run
 

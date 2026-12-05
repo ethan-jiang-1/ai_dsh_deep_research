@@ -1,7 +1,7 @@
 // host-health — 真浏览器冒烟的主机健康判据（client-load 的 NOT-RUN 归因）。
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { availableMemoryMBFromMeminfo, availableMemoryMBFromVmStat, classifyHostHealth, HOST_HEALTH_THRESHOLDS, isHostUnhealthyVerdict } from '../../../checks/lib/harness/host-health.mjs'
+import { availableMemoryMBFromMeminfo, availableMemoryMBFromVmStat, classifyHostHealth, HOST_HEALTH_THRESHOLDS, isHostUnhealthyVerdict, shouldSkipClientLoadStartup } from '../../../checks/lib/harness/host-health.mjs'
 
 test('健康主机：free 与 load/cpu 都在阈值内', () => {
   const h = classifyHostHealth({ freeMB: 2048, load1: 2, cpuCount: 8 })
@@ -51,8 +51,14 @@ test('NOT-RUN 覆盖不健康主机的连接死亡与断言失败（BUG-152）',
   assert.equal(isHostUnhealthyVerdict({ hasFailures: true, hostHealth: unhealthy, connectionDeath: false, pageLost: true }), true)
   assert.equal(isHostUnhealthyVerdict({ hasFailures: false, hostHealth: unhealthy, connectionDeath: true, pageLost: true }), false)
   assert.equal(isHostUnhealthyVerdict({ hasFailures: true, hostHealth: healthy, connectionDeath: true, pageLost: true }), false)
-  assert.equal(isHostUnhealthyVerdict({ hasFailures: true, hostHealth: unhealthy, connectionDeath: false, pageLost: false }), true, '不健康主机 + 断言失败 = NOT-RUN（BUG-152）')
+  assert.equal(isHostUnhealthyVerdict({ hasFailures: true, hostHealth: unhealthy, connectionDeath: false, pageLost: false }), true, '内存耗尽主机 + 断言失败 = NOT-RUN（BUG-152）')
   assert.equal(isHostUnhealthyVerdict({ hasFailures: true, hostHealth: null, connectionDeath: true, pageLost: true }), false)
+
+  // 反静默吞红：内存充足、无连接死亡时，仅因高 CPU load 导致的断言失败必须保持 exit 1 产品红
+  const busyCpuOkMem = classifyHostHealth({ freeMB: 4096, load1: 40, cpuCount: 8 })
+  assert.equal(busyCpuOkMem.unhealthy, true)
+  assert.equal(isHostUnhealthyVerdict({ hasFailures: true, hostHealth: busyCpuOkMem, connectionDeath: false, pageLost: false }), false, '高 CPU 但内存充足且无连接死亡时，产品断言失败不得被吞成 NOT-RUN')
+  assert.equal(isHostUnhealthyVerdict({ hasFailures: true, hostHealth: busyCpuOkMem, connectionDeath: true, pageLost: false }), true, '高 CPU 且连接死亡仍按 NOT-RUN 归因')
 })
 
 // 负例留证 2026-11-11：BUG-060——修复前 client-load 用 node:os 的 freemem()（只算 free pages），
@@ -99,4 +105,16 @@ test('EXP-059 classifyHostHealth：null / 空字符串指标按 unknown 判不�
   assert.equal(h.unhealthy, true)
   assert.ok(h.reasons.some((r) => /free unknown/.test(r)), JSON.stringify(h.reasons))
   assert.ok(h.reasons.some((r) => /load\/cpu unknown/.test(r)), JSON.stringify(h.reasons))
+})
+
+test('shouldSkipClientLoadStartup：高负载但内存充足不早退，低内存或内存未知才在启动前短路', () => {
+  const highLoadOkMem = classifyHostHealth({ freeMB: 4096, load1: 35, cpuCount: 10 })
+  assert.equal(highLoadOkMem.unhealthy, true)
+  assert.equal(shouldSkipClientLoadStartup(highLoadOkMem), false, '高负载+内存充足应允许继续实跑浏览器')
+
+  const lowMem = classifyHostHealth({ freeMB: 256, load1: 1, cpuCount: 10 })
+  assert.equal(shouldSkipClientLoadStartup(lowMem), true, '内存不足应启动前短路')
+
+  const unknownMem = classifyHostHealth({ freeMB: /** @type {any} */ (null), load1: 1, cpuCount: 10 })
+  assert.equal(shouldSkipClientLoadStartup(unknownMem), true, '内存未知应 fail-closed 启动前短路')
 })

@@ -1,0 +1,13 @@
+{
+  // tsx 运行期统一门面（pnpm test / test:coverage / run-silent / src-coverage 共用）：
+  // 继承 vendor/dsh/tsconfig.base.client.json，保留全量 vendor 源码 paths 映射，且不设 include/files，
+  // 使 packages/deep-research-pack/src/**、tests/** 与 vendor/dsh/packages/client/**/*.tsx 均按 react-jsx 编译，
+  // 保证 fresh clone 与 CI keyless（无 vendor-build.sh / 无 vendor/dsh/**/lib/）全量直达源码。
+  "extends": "./vendor/dsh/tsconfig.base.client.json",
+  "compilerOptions": {
+    "jsx": "react-jsx",
+    "composite": false,
+    "incremental": false,
+    "noEmit": true
+  }
+}

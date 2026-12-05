@@ -49,7 +49,7 @@ function runNodeTest({ files, withCssHelpers, namePattern }) {
   args.push(...files);
   const env = {
     ...process.env,
-    TSX_TSCONFIG_PATH: join(ROOT, 'packages', 'deep-research-pack', 'tsconfig.client.json'),
+    TSX_TSCONFIG_PATH: join(ROOT, 'tsconfig.tsx.json'),
   };
   return spawnSync(process.execPath, args, { cwd: ROOT, env, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
 }

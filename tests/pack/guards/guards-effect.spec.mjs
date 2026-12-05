@@ -647,7 +647,7 @@ test('EXP-018/019/020/021 guards：symlink / 大小写变体 / 加粗研究类�
 test('BUG-632 guards：post-execute 纠偏注入不得伪装 source.kind="user" 污染会话标题与 lastPromptAt', async () => {
   const { default: SessionStore } = await import('../../../vendor/dsh/packages/core/session/src/index.ts')
   const { default: SessionProjectionRegistry } = await import('../../../vendor/dsh/packages/session/session-projection/src/index.ts')
-  const { default: SessionTitleService } = await import('../../../vendor/dsh/packages/session/session-title/lib/index.js')
+  const { default: SessionTitleService } = await import('../../../vendor/dsh/packages/session/session-title/src/index.ts')
   const { applySessionListMetadata } = await import('../../../vendor/dsh/packages/api/session-controller/src/list.ts')
 
   const cwd = makeWorkspace()

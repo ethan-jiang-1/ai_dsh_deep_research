@@ -23,7 +23,7 @@ import { authenticate, bootWeb, makeRpc } from '../lib/shared/web-harness.mjs'
 import { assertVendorArtifacts, ARTIFACT_REMEDY } from '../lib/harness/vendor-artifacts.mjs'
 import { SMOKE_LOCALE, launchChromium, loadChromium } from '../lib/harness/playwright.mjs'
 import { clientHistoryWindow, projectKey, readSessionEvents, researchWorkspaceGroup } from '../lib/shared/session-log.mjs'
-import { availableMemoryMBFromMeminfo, availableMemoryMBFromVmStat, classifyHostHealth, HOST_HEALTH_HINT, isHostUnhealthyVerdict } from '../lib/harness/host-health.mjs'
+import { availableMemoryMBFromMeminfo, availableMemoryMBFromVmStat, classifyHostHealth, HOST_HEALTH_HINT, isHostUnhealthyVerdict, shouldSkipClientLoadStartup } from '../lib/harness/host-health.mjs'
 import { acquireRunLock, releaseRunLock } from '../lib/harness/run-lock.mjs'
 import { assertBlankHeroBrand, dismissCredentialOnboarding, materializeSeedHome, resolveSeedFixture, seedFixtureSize } from './client-load-seed.support.mjs'
 import { prepareClientLoadReference } from './client-load-reference.support.mjs'
@@ -113,13 +113,16 @@ function hostFreeMB() {
 {
   const startupHost = { load1: Number(loadavg()[0].toFixed(2)), freeMB: hostFreeMB(), cpuCount: cpus().length }
   const startupHealth = classifyHostHealth(startupHost)
-  if (startupHealth.unhealthy && process.env.DSH_CLIENT_LOAD_ALLOW_UNHEALTHY !== '1') {
-    console.error(`client-load.entry: NOT-RUN — 主机不健康（${startupHealth.reasons.join('；')}）\n${HOST_HEALTH_HINT}`)
+  if (shouldSkipClientLoadStartup(startupHealth) && process.env.DSH_CLIENT_LOAD_ALLOW_UNHEALTHY !== '1') {
+    console.error(`client-load.entry: NOT-RUN — 主机内存不足或未知（${startupHealth.reasons.join('；')}）\n${HOST_HEALTH_HINT}`)
     try {
       mkdirSync(dirname(LATEST), { recursive: true })
       writeFileSync(LATEST, JSON.stringify({ at: new Date().toISOString(), status: 'NOT-RUN', dir: null, failures: [], skipped: [], host: { ...startupHost, ...startupHealth } }, null, 2))
     } catch { /* ignore */ }
     process.exit(2)
+  }
+  if (startupHealth.unhealthy) {
+    console.warn(`client-load.entry: WARN — 主机高负载（${startupHealth.reasons.join('；')}），内存充足（${startupHealth.freeMB}MB），继续实跑真浏览器`)
   }
 }
 
@@ -490,6 +493,14 @@ try {
         const fitsNarrow = await fits()
         await page.setViewportSize(initVp)
         step(fitsWide && fitsNarrow, '方法库在常规与 480px 窄屏均无横向溢出（真 CSS 几何）', `wide=${fitsWide} narrow=${fitsNarrow}`)
+      }
+      const backBtn = hub.getByRole('button', { name: /返回对话|Back to chat/i }).first()
+      const backBtnVisible = await backBtn.isVisible({ timeout: 5_000 }).catch(() => false)
+      step(backBtnVisible, '工作台「返回对话」按钮在场')
+      if (backBtnVisible) {
+        await backBtn.click({ timeout: 5_000 }).catch(() => {})
+        const hubClosed = await hub.waitFor({ state: 'hidden', timeout: 5_000 }).then(() => true).catch(() => false)
+        step(hubClosed, '工作台「返回对话」正常退出主面板返回会话视图')
       }
     }
   }

@@ -11,6 +11,7 @@ import { randomUUID } from 'node:crypto'
 import { chmodSync, closeSync, existsSync, fsyncSync, mkdirSync, openSync, readFileSync, realpathSync, renameSync, rmSync, statSync, writeSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path'
+import { stripBom } from '../lib/shared/text-fold.ts'
 
 /** 仅限当前用户读写（0600）并强制落盘刷新。 */
 function writeRestrictedFile(filePath: string, content: string): void {
@@ -98,7 +99,7 @@ export function readSettings(
   }
   let parsed: unknown
   try {
-    parsed = JSON.parse(raw)
+    parsed = JSON.parse(stripBom(raw))
   } catch {
     if (options.quarantineCorrupt === true) {
       // 坏文件先留证据再让写入方覆写；不静默覆盖用户内容。

@@ -10,9 +10,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { createElement, useSyncExternalStore } from 'react'
 import { loadRtl, makeTranslator } from '../client-dom-helpers.mjs'
-import { Context } from '../../../vendor/dsh/vendor/cordis/src/index.ts'
-import { LocaleRuntime } from '../../../vendor/dsh/packages/client/locale/src/client/index.ts'
-import { SlotRegistry } from '../../../vendor/dsh/packages/client/ui-renderer/src/client/index.ts'
+import { createDshClientBench } from '../dsh-client-bench-helpers.ts'
 import { zh, en } from '../../../packages/deep-research-pack/src/client/locales.ts'
 import { ResearchSidebarShell } from '../../../packages/deep-research-pack/src/client/ResearchSidebarShell.tsx'
 import { ResearchSidebarBrowser } from '../../../packages/deep-research-pack/src/client/ResearchSidebarBrowser.tsx'
@@ -304,25 +302,9 @@ test('matchesNormalizedBinding：精确匹配物理键与修饰键组合', () =>
 })
 
 test('registerResearchSidebar 真实 SlotRegistry 装配：sidebar+shell.leading 声明 8 子槽且与 ui-workspace 并存零冲突', async () => {
-  const ctx = new Context()
+  const bench = await createDshClientBench()
   try {
-    const locale = new LocaleRuntime(ctx)
-    ctx.provide('locale', locale)
-    ctx.provide('layout', { toggleSidebar: () => {}, selectPanel: () => {} })
-    ctx.provide('uiWorkspace', {
-      pinSession: async () => {},
-      unpinSession: async () => {},
-      archiveSession: async () => {},
-    })
-    await ctx.plugin(SlotRegistry).await()
-    const slots = ctx.get('slots')
-    const dRoot = slots.register({
-      name: 'root',
-      children: {
-        [RESEARCH_SIDEBAR_SLOT]: { kind: 'single', scope: 'root' },
-        [RESEARCH_SHELL_LEADING_SLOT]: { kind: 'single', scope: 'root' },
-      },
-    }, () => null)
+    const { ctx, slots } = bench
 
     registerResearchSidebar(ctx, {
       startResearch: () => {},
@@ -354,9 +336,8 @@ test('registerResearchSidebar 真实 SlotRegistry 装配：sidebar+shell.leading
     assert.equal(entries[0].options.priority, -1, '本包参谋台必须以 priority -1 胜出')
 
     dUpstreamWs()
-    dRoot()
   } finally {
-    await ctx.fiber.dispose()
+    await bench.dispose()
   }
 })
 
@@ -588,30 +569,10 @@ test('BUG-517 / BUG-518 / BUG-519 / BUG-521 / BUG-525 / BUG-526 / BUG-528 / BUG-
 // 负例留证 2026-12-04：BUG-525 / BUG-529 / BUG-530——红配方：品牌按钮复用 newResearchLabel、ResearchSidebarShell 省略 PanelMoreMenu 或 wiring 同步抓拍 shortcuts 且不拦 workspace.add。
 test('BUG-525 & BUG-529 & BUG-530：唯一品牌 aria-label、sidebar.panellist.actions 渲染与响应式 shortcuts/workspace.add 接管', async () => {
   const rtl = await loadRtl()
-  const ctx = new Context()
+  const bench = await createDshClientBench()
   try {
-    const locale = new LocaleRuntime(ctx)
-    ctx.provide('locale', locale)
-    ctx.provide('layout', { toggleSidebar: () => {}, selectPanel: () => {} })
-    ctx.provide('uiWorkspace', { pinSession: async () => {}, unpinSession: async () => {}, archiveSession: async () => {} })
-    await ctx.plugin(SlotRegistry).await()
-    const slots = ctx.get('slots')
-    const dRoot = slots.register({
-      name: 'root',
-      children: {
-        [RESEARCH_SIDEBAR_SLOT]: { kind: 'single', scope: 'root' },
-        [RESEARCH_SHELL_LEADING_SLOT]: { kind: 'single', scope: 'root' },
-      },
-    }, () => null)
-
+    const { ctx, slots } = bench
     let chosenWs = 0
-    let fixedListener = null
-    const listeners = new Set()
-    let catalogRows = []
-    const catalogStore = {
-      getSnapshot: () => catalogRows,
-      subscribe: (fn) => { listeners.add(fn); return () => { listeners.delete(fn) } },
-    }
 
     registerResearchSidebar(ctx, {
       startResearch: () => {},
@@ -628,28 +589,14 @@ test('BUG-525 & BUG-529 & BUG-530：唯一品牌 aria-label、sidebar.panellist.
     })
 
     // BUG-530：晚挂载提供 shortcuts 服务并动态更新 catalog，随后触发 workspace.add
-    catalogRows = [{ id: 'workspace.add', binding: { code: 'KeyO', modifiers: ['alt', 'meta'] }, issue: null, conflicts: [], keys: ['⌥', '⌘', 'O'], aria: 'Alt+Meta+O' }]
-    ctx.provide('shortcuts', {
-      catalog: catalogStore,
-      observeFixedInput: (fn) => { fixedListener = fn; return () => { fixedListener = null } },
-    })
+    const shortcutsBench = bench.provideShortcuts([
+      { id: 'workspace.add', binding: { code: 'KeyO', modifiers: ['alt', 'meta'] }, issue: null, conflicts: [], keys: ['⌥', '⌘', 'O'], aria: 'Alt+Meta+O' },
+    ])
     await Promise.resolve()
-    assert.ok(fixedListener, '晚挂载 shortcuts 后应自动桥接 observeFixedInput')
-    let consumed = false
-    fixedListener({
-      type: 'keydown',
-      gesture: { code: 'KeyO', control: false, alt: true, shift: false, meta: true, composing: false, defaultPrevented: false, repeat: false },
-      context: { modal: null, region: 'page' },
-      consume: () => { consumed = true },
-    })
-    assert.equal(consumed, true, 'BUG-530：workspace.add 快捷键必须被消费')
+    assert.equal(shortcutsBench.hasListeners(), true, '晚挂载 shortcuts 后应自动桥接 observeFixedInput')
+    assert.equal(shortcutsBench.fireKey('KeyO', ['alt', 'meta']), true, 'BUG-530：workspace.add 快捷键必须被消费')
     assert.equal(chosenWs, 1, 'BUG-530：workspace.add 快捷键必须触发 chooseWorkspace')
-    fixedListener({
-      type: 'keydown',
-      gesture: { code: 'KeyO', control: false, alt: true, shift: false, meta: true, composing: false, defaultPrevented: false, repeat: false },
-      context: { modal: null, region: 'page' },
-      consume: () => {},
-    })
+    shortcutsBench.fireKey('KeyO', ['alt', 'meta'])
     await Promise.resolve()
     const wsInjected = slots.entriesOfSlot(RESEARCH_SIDEBAR_WORKSPACES_SLOT)[0].inject()
     assert.equal(wsInjected.hooks.actionNotices.getSnapshot()?.message, 'picker-failed', 'BUG-530：workspace.add 异步失败必须传入 actionNotices 状态')
@@ -689,35 +636,21 @@ test('BUG-525 & BUG-529 & BUG-530：唯一品牌 aria-label、sidebar.panellist.
     assert.ok(document.querySelector('[data-testid="injected-panel-action"]'), 'BUG-529：打开更多菜单后必须渲染注册项')
 
     dMoreAction()
-    dRoot()
   } finally {
     rtl.cleanup()
-    await ctx.fiber.dispose()
+    await bench.dispose()
   }
 })
 
 // 负例留证 2026-12-04：BUG-526 / BUG-531——红配方：promoteSession 丢弃 { ok: false } 或 ResearchSidebarBrowser 去掉 60s 相对时间刷新定时器。
 test('BUG-526 & BUG-531：registerResearchSidebar promoteSession 返回 { ok: false } 必抛错，且相对时间随 60s 定时器刷新', async () => {
   const rtl = await loadRtl()
-  const ctx = new Context()
+  const bench = await createDshClientBench()
   const origSetInterval = globalThis.setInterval
   const origClearInterval = globalThis.clearInterval
   const origDateNow = Date.now
   try {
-    const locale = new LocaleRuntime(ctx)
-    ctx.provide('locale', locale)
-    ctx.provide('layout', { toggleSidebar: () => {}, selectPanel: () => {} })
-    ctx.provide('uiWorkspace', { pinSession: async () => {}, unpinSession: async () => {}, archiveSession: async () => {} })
-    await ctx.plugin(SlotRegistry).await()
-    const slots = ctx.get('slots')
-    const dRoot = slots.register({
-      name: 'root',
-      children: {
-        [RESEARCH_SIDEBAR_SLOT]: { kind: 'single', scope: 'root' },
-        [RESEARCH_SHELL_LEADING_SLOT]: { kind: 'single', scope: 'root' },
-      },
-    }, () => null)
-
+    const { ctx, slots } = bench
     const order = []
     registerResearchSidebar(ctx, {
       startResearch: () => {},
@@ -786,13 +719,12 @@ test('BUG-526 & BUG-531：registerResearchSidebar promoteSession 返回 { ok: fa
     assert.match(view.container.querySelector('[data-row-key="session:s-just"]')?.textContent ?? '', /1分钟/, 'BUG-531：静置超过 1 分钟后相对时间应自动刷新')
     view.unmount()
     assert.ok(cleared.includes(intervals[0]), 'BUG-531：卸载后必须清理定时器')
-    dRoot()
   } finally {
     Date.now = origDateNow
     globalThis.setInterval = origSetInterval
     globalThis.clearInterval = origClearInterval
     rtl.cleanup()
-    await ctx.fiber.dispose()
+    await bench.dispose()
   }
 })
 
@@ -802,57 +734,32 @@ test('BUG-526 & BUG-531：registerResearchSidebar promoteSession 返回 { ok: fa
 // 负例留证 2026-12-04：BUG-551——promoteSession 对非 lead 角色直接发 Lead 指令；红配方：移除 preset !== 'lead' 重开分支 → BUG-551 用例红。
 test('BUG-532 & BUG-533 & BUG-544 & BUG-551：registerResearchSidebar 快捷键 Hub 护栏、工作区过滤透传、非 Lead 深挖重开 Lead', async () => {
   const rtl = await loadRtl()
-  const ctx = new Context()
+  const started = []
+  const opened = []
+  const sent = []
+  const catalogRows = [
+    { id: 'session.new', binding: { code: 'KeyN', modifiers: ['alt', 'meta'] }, issue: null, conflicts: [], keys: ['⌥', '⌘', 'N'], aria: 'Alt+Meta+N' },
+    { id: 'session.fork', binding: { code: 'KeyF', modifiers: ['shift', 'meta'] }, issue: null, conflicts: [], keys: ['⇧', '⌘', 'F'], aria: 'Shift+Meta+F' },
+    { id: 'session.rename', binding: { code: 'KeyG', modifiers: ['alt', 'meta'] }, issue: null, conflicts: [], keys: ['⌥', '⌘', 'G'], aria: 'Alt+Meta+G' },
+    { id: 'session.archive', binding: { code: 'KeyA', modifiers: ['alt', 'meta'] }, issue: null, conflicts: [], keys: ['⌥', '⌘', 'A'], aria: 'Alt+Meta+A' },
+  ]
+  const sessionsSnap = {
+    phase: 'ready',
+    ids: ['s-scout', 's-lead'],
+    byId: {
+      's-scout': { id: 's-scout', title: '半导体首轮检索', blank: false, cwd: '/ws/b', retainedBy: { mainView: 1 }, projectionValues: { agentPreset: 'scout' } },
+      's-lead': { id: 's-lead', title: '主研究讨论', blank: false, cwd: '/ws/a', projectionValues: { agentPreset: 'lead' } },
+    },
+    projectionsBySession: {},
+  }
+  const bench = await createDshClientBench({
+    mainPanels: ['deep-research-hub'],
+    initialPanelId: 'deep-research-hub',
+    sessions: sessionsSnap,
+    shortcuts: catalogRows,
+  })
   try {
-    let activePanelId = 'deep-research-hub'
-    const panelListeners = new Set()
-    const started = []
-    const opened = []
-    const sent = []
-    let fixedListener = null
-    const catalogRows = [
-      { id: 'session.new', binding: { code: 'KeyN', modifiers: ['alt', 'meta'] }, issue: null, conflicts: [], keys: ['⌥', '⌘', 'N'], aria: 'Alt+Meta+N' },
-      { id: 'session.fork', binding: { code: 'KeyF', modifiers: ['shift', 'meta'] }, issue: null, conflicts: [], keys: ['⇧', '⌘', 'F'], aria: 'Shift+Meta+F' },
-      { id: 'session.rename', binding: { code: 'KeyG', modifiers: ['alt', 'meta'] }, issue: null, conflicts: [], keys: ['⌥', '⌘', 'G'], aria: 'Alt+Meta+G' },
-      { id: 'session.archive', binding: { code: 'KeyA', modifiers: ['alt', 'meta'] }, issue: null, conflicts: [], keys: ['⌥', '⌘', 'A'], aria: 'Alt+Meta+A' },
-    ]
-    const sessionsSnap = {
-      ids: ['s-scout', 's-lead'],
-      byId: {
-        's-scout': { id: 's-scout', title: '半导体首轮检索', blank: false, cwd: '/ws/b', retainedBy: { mainView: 1 }, projectionValues: { agentPreset: 'scout' } },
-        's-lead': { id: 's-lead', title: '主研究讨论', blank: false, cwd: '/ws/a', projectionValues: { agentPreset: 'lead' } },
-      },
-      projectionsBySession: {},
-    }
-
-    const locale = new LocaleRuntime(ctx)
-    ctx.provide('locale', locale)
-    ctx.provide('sessions', {
-      list: { getSnapshot: () => sessionsSnap, subscribe: () => () => {} },
-    })
-    ctx.provide('layout', {
-      toggleSidebar: () => {},
-      selectPanel: (id) => { activePanelId = id },
-      activePanelId: {
-        getSnapshot: () => activePanelId,
-        subscribe: (fn) => { panelListeners.add(fn); return () => { panelListeners.delete(fn) } },
-      },
-    })
-    ctx.provide('uiWorkspace', { pinSession: async () => {}, unpinSession: async () => {}, archiveSession: async () => {} })
-    ctx.provide('shortcuts', {
-      catalog: { getSnapshot: () => catalogRows, subscribe: () => () => {} },
-      observeFixedInput: (fn) => { fixedListener = fn; return () => { fixedListener = null } },
-    })
-    await ctx.plugin(SlotRegistry).await()
-    const slots = ctx.get('slots')
-    const dRoot = slots.register({
-      name: 'root',
-      children: {
-        [RESEARCH_SIDEBAR_SLOT]: { kind: 'single', scope: 'root' },
-        [RESEARCH_SHELL_LEADING_SLOT]: { kind: 'single', scope: 'root' },
-      },
-    }, () => null)
-
+    const { ctx, slots, shortcuts } = bench
     let allowLeave = false
     registerResearchSidebar(ctx, {
       startResearch: (cwd, prompt) => { started.push({ cwd, prompt }) },
@@ -867,27 +774,9 @@ test('BUG-532 & BUG-533 & BUG-544 & BUG-551：registerResearchSidebar 快捷键 
     await Promise.resolve()
 
     const wsInjected = slots.entriesOfSlot(RESEARCH_SIDEBAR_WORKSPACES_SLOT)[0].inject()
-    const fireKey = (code, mods) => {
-      let consumed = false
-      fixedListener({
-        type: 'keydown',
-        gesture: {
-          code,
-          control: false,
-          alt: mods.includes('alt'),
-          shift: mods.includes('shift'),
-          meta: mods.includes('meta'),
-          composing: false,
-          defaultPrevented: false,
-          repeat: false,
-        },
-        context: { modal: null, region: 'page' },
-        consume: () => { consumed = true },
-      })
-      return consumed
-    }
+    const fireKey = (code, mods) => shortcuts.fireKey(code, mods)
 
-    // BUG-532：Hub 激活且禁止离页时，session.new 与 session.fork 必须被拦截并消费，不得透传 ui-workspace
+    // BUG-532：Hub 激活（真实 LayoutController.panelInfo）且禁止离页时，session.new 与 session.fork 必须被拦截并消费，不得透传 ui-workspace
     assert.equal(fireKey('KeyN', ['alt', 'meta']), true, 'BUG-532：Hub 态 session.new 必须被消费，阻止透传 ui-workspace')
     assert.equal(started.length, 0, 'BUG-532：backToChat()=false 时 session.new 不得强开新会话')
     assert.equal(fireKey('KeyF', ['shift', 'meta']), true, 'BUG-532：Hub 态 session.fork 必须被消费，阻止绕过离页守卫')
@@ -902,7 +791,7 @@ test('BUG-532 & BUG-533 & BUG-544 & BUG-551：registerResearchSidebar 快捷键 
     assert.equal(wsInjected.hooks.actionNotices.getSnapshot()?.message, zh.sidebarShortcutInPanelNotice)
 
     // BUG-544：在 ResearchSidebarBrowser 选中工作区 /ws/b 后，Shell / HeaderLeading / session.new 均携带 /ws/b
-    activePanelId = null
+    bench.selectMainPanel(null)
     allowLeave = true
     const browserView = rtl.render(createElement(ResearchSidebarBrowser, makeBrowserProps({
       useWorkspaces: (sel) => sel({
@@ -948,11 +837,9 @@ test('BUG-532 & BUG-533 & BUG-544 & BUG-551：registerResearchSidebar 快捷键 
     await wsInjected.promoteSession('s-lead')
     assert.deepEqual(sent, [{ id: 's-lead', text: zh.sidebarPromotePrompt }])
     assert.ok(opened.includes('s-lead'))
-
-    dRoot()
   } finally {
     rtl.cleanup()
-    await ctx.fiber.dispose()
+    await bench.dispose()
   }
 })
 
@@ -960,36 +847,25 @@ test('BUG-532 & BUG-533 & BUG-544 & BUG-551：registerResearchSidebar 快捷键 
 // promoteSession 仍沿用开前 preset=undefined 直接向该 scout 会话发送 Lead 指令，污染非 Lead 会话。
 test('BUG-562 registerResearchSidebar：冷态非 Lead 会话经 ensureSessionReady 水合后同样重开 Lead 而非错发指令', async () => {
   const rtl = await loadRtl()
-  const ctxCold = new Context()
+  const sessionsSnap = {
+    phase: 'ready',
+    ids: ['s-cold-scout'],
+    byId: {
+      's-cold-scout': {
+        id: 's-cold-scout',
+        title: '冷态未水合侦察',
+        blank: false,
+        cwd: '/ws/b',
+      },
+    },
+    projectionsBySession: {},
+  }
+  const bench = await createDshClientBench({ sessions: sessionsSnap })
   try {
-    const sessionsSnap = {
-      ids: ['s-cold-scout'],
-      byId: {
-        's-cold-scout': {
-          id: 's-cold-scout',
-          title: '冷态未水合侦察',
-          blank: false,
-          cwd: '/ws/b',
-        },
-      },
-      projectionsBySession: {},
-    }
-    ctxCold.provide('locale', new LocaleRuntime(ctxCold))
-    ctxCold.provide('sessions', { list: { getSnapshot: () => sessionsSnap, subscribe: () => () => {} } })
-    ctxCold.provide('layout', { toggleSidebar: () => {}, selectPanel: () => {} })
-    ctxCold.provide('uiWorkspace', { pinSession: async () => {}, unpinSession: async () => {}, archiveSession: async () => {} })
-    await ctxCold.plugin(SlotRegistry).await()
-    const slotsCold = ctxCold.get('slots')
-    const dColdRoot = slotsCold.register({
-      name: 'root',
-      children: {
-        [RESEARCH_SIDEBAR_SLOT]: { kind: 'single', scope: 'root' },
-        [RESEARCH_SHELL_LEADING_SLOT]: { kind: 'single', scope: 'root' },
-      },
-    }, () => null)
+    const { ctx, slots } = bench
     const coldSent = []
     const coldStarted = []
-    registerResearchSidebar(ctxCold, {
+    registerResearchSidebar(ctx, {
       startResearch: (cwd, prompt) => { coldStarted.push({ cwd, prompt }) },
       openSession: () => {},
       openSessionFinal: () => {},
@@ -1002,16 +878,15 @@ test('BUG-562 registerResearchSidebar：冷态非 Lead 会话经 ensureSessionRe
       chooseWorkspace: async () => {},
       t: tZh,
     })
-    const coldInjected = slotsCold.entriesOfSlot(RESEARCH_SIDEBAR_WORKSPACES_SLOT)[0].inject()
+    const coldInjected = slots.entriesOfSlot(RESEARCH_SIDEBAR_WORKSPACES_SLOT)[0].inject()
     await coldInjected.promoteSession('s-cold-scout')
     assert.equal(coldSent.length, 0, 'BUG-562：冷会话水合为 scout 后绝不得向原会话发送 Lead 指令')
     assert.equal(coldStarted.length, 1, 'BUG-562：冷 scout 会话深挖应重开 Lead 会话')
     assert.equal(coldStarted[0]?.cwd, '/ws/b')
     assert.match(coldStarted[0]?.prompt ?? '', /冷态未水合侦察/)
-    dColdRoot()
   } finally {
     rtl.cleanup()
-    await ctxCold.fiber.dispose()
+    await bench.dispose()
   }
 })
 
@@ -1106,75 +981,43 @@ test('BUG-534 & BUG-547 & BUG-552：侧栏 ARIA tree/输入框无障碍命名、
 
 // 负例留证 2026-12-05：BUG-613——isPanelActive() 读错为 layout.activePanelId，官方 panelInfo.activePanelId 被忽略，
 // 导致主面板激活时快捷键误触发侧栏重命名且新研究不先退出面板。
-test('BUG-613 registerResearchSidebar：从 layout.panelInfo.activePanelId 读取主面板激活态拦截快捷键', async () => {
+test('BUG-613 registerResearchSidebar：经真实 LayoutController.panelInfo 读取主面板激活态拦截快捷键', async () => {
   const rtl = await loadRtl()
-  const { ResearchHubPanel } = await import('../../../packages/deep-research-pack/src/client/ResearchHubPanel.tsx')
-  void ResearchHubPanel
-  let panelInfoValue = { activePanelId: 'deep-research-hub' }
-  const layoutListeners = new Set()
-  const panelInfoObs = {
-    getSnapshot: () => panelInfoValue,
-    subscribe: (fn) => { layoutListeners.add(fn); return () => layoutListeners.delete(fn) },
-  }
-  const shortcutsCatalog = {
-    getSnapshot: () => [
-      { id: 'session.new', binding: { code: 'KeyN', modifiers: ['control', 'shift'] }, issue: null, conflicts: [] },
-      { id: 'session.rename', binding: { code: 'F2', modifiers: [] }, issue: null, conflicts: [] },
+  const bench = await createDshClientBench({
+    mainPanels: ['deep-research-hub'],
+    initialPanelId: 'deep-research-hub',
+    sessions: {
+      phase: 'ready',
+      ids: ['s1'],
+      byId: { s1: { id: 's1', blank: false, retainedBy: { mainView: 1 } } },
+      projectionsBySession: {},
+    },
+    shortcuts: [
+      { id: 'session.new', binding: { code: 'KeyN', modifiers: ['control', 'shift'] }, issue: null, conflicts: [], keys: [], aria: '' },
+      { id: 'session.rename', binding: { code: 'F2', modifiers: [] }, issue: null, conflicts: [], keys: [], aria: '' },
     ],
-    subscribe: () => () => {},
-  }
-  let fixedInputHandler = null
+  })
   const notices = []
   const renameReqs = []
-  let wsSlotInjected = null
   let backCalls = 0
   let startedCount = 0
 
-  const ctx = new Context()
-  const locale = new LocaleRuntime(ctx)
-  ctx.provide('locale', locale)
-  ctx.provide('layout', { panelInfo: panelInfoObs })
-  ctx.provide('sessions', {
-    list: {
-      getSnapshot: () => ({ ids: ['s1'], byId: { s1: { id: 's1', blank: false, retainedBy: { mainView: 1 } } }, projectionsBySession: {} }),
-      subscribe: () => () => {},
-    },
-  })
-  ctx.provide('shortcuts', {
-    catalog: shortcutsCatalog,
-    observeFixedInput: (fn) => { fixedInputHandler = fn; return () => { fixedInputHandler = null } },
-  })
-  await ctx.plugin(SlotRegistry).await()
-  const slots = ctx.get('slots')
-  const dRoot = slots.register({
-    name: 'root',
-    children: {
-      [RESEARCH_SIDEBAR_SLOT]: { kind: 'single', scope: 'root' },
-      [RESEARCH_SHELL_LEADING_SLOT]: { kind: 'single', scope: 'root' },
-    },
-  }, () => null)
-
   try {
+    const { ctx, slots, shortcuts } = bench
     registerResearchSidebar(ctx, {
       t: tZh,
-      isResearchPanelOpen: () => true,
-      openHubTab: () => {},
       backToChat: () => { backCalls += 1; return true },
       startResearch: () => { startedCount += 1 },
       chooseWorkspace: async () => {},
-      archiveSession: async () => {},
       renameSession: async () => {},
-      setSessionPinned: async () => {},
+      sendInstruction: async () => ({ ok: true }),
       openSession: () => {},
-      openSessionStatus: () => {},
       openSessionFinal: () => {},
-      canStartDeepDive: () => false,
-      startDeepDive: () => {},
     })
     await Promise.resolve()
-    wsSlotInjected = slots.entriesOfSlot(RESEARCH_SIDEBAR_WORKSPACES_SLOT)[0]?.inject()
+    const wsSlotInjected = slots.entriesOfSlot(RESEARCH_SIDEBAR_WORKSPACES_SLOT)[0]?.inject()
 
-    assert.ok(fixedInputHandler, '必须注册 observeFixedInput')
+    assert.equal(shortcuts.hasListeners(), true, '必须注册 observeFixedInput')
     assert.ok(wsSlotInjected, '必须注册侧栏 workspaces 槽位')
     const offNotice = wsSlotInjected.hooks.actionNotices.subscribe(() => {
       const latest = wsSlotInjected.hooks.actionNotices.getSnapshot()
@@ -1184,39 +1027,21 @@ test('BUG-613 registerResearchSidebar：从 layout.panelInfo.activePanelId 读�
       renameReqs.push(wsSlotInjected.hooks.renameRequests.getSnapshot())
     })
 
-    let consumedRename = false
-    fixedInputHandler({
-      type: 'keydown',
-      gesture: { code: 'F2', control: false, alt: false, shift: false, meta: false, composing: false, defaultPrevented: false, repeat: false },
-      context: { modal: null, region: 'sidebar' },
-      consume: () => { consumedRename = true },
-    })
-    assert.equal(consumedRename, true, 'BUG-613：panelInfo.activePanelId 非空时应拦截 session.rename')
+    assert.equal(shortcuts.fireKey('F2', [], { region: 'sidebar' }), true, 'BUG-613：真实 LayoutController.panelInfo 非空时应拦截 session.rename')
     assert.equal(renameReqs.length, 0, 'BUG-613：主面板激活时不得弹出侧栏重命名')
     assert.equal(notices[0], zh.sidebarShortcutInPanelNotice, 'BUG-613：应提示先回到会话')
 
-    fixedInputHandler({
-      type: 'keydown',
-      gesture: { code: 'KeyN', control: true, alt: false, shift: true, meta: false, composing: false, defaultPrevented: false, repeat: false },
-      context: { modal: null, region: 'main' },
-      consume: () => {},
-    })
-    assert.equal(backCalls, 1, 'BUG-613：panelInfo.activePanelId 非空时按下 session.new 必须先退出面板 backToChat')
+    shortcuts.fireKey('KeyN', ['control', 'shift'], { region: 'main' })
+    assert.equal(backCalls, 1, 'BUG-613：真实 LayoutController.panelInfo 非空时按下 session.new 必须先退出面板 backToChat')
     assert.equal(startedCount, 1)
 
-    panelInfoValue = { activePanelId: null }
-    fixedInputHandler({
-      type: 'keydown',
-      gesture: { code: 'F2', control: false, alt: false, shift: false, meta: false, composing: false, defaultPrevented: false, repeat: false },
-      context: { modal: null, region: 'sidebar' },
-      consume: () => {},
-    })
-    assert.equal(renameReqs.length, 1, '当 panelInfo.activePanelId === null 时正常放行重命名')
+    bench.selectMainPanel(null)
+    shortcuts.fireKey('F2', [], { region: 'sidebar' })
+    assert.equal(renameReqs.length, 1, '当真实 LayoutController.panelInfo.activePanelId === null 时正常放行重命名')
     offNotice()
     offRename()
   } finally {
-    dRoot()
-    await ctx.fiber.dispose()
+    await bench.dispose()
     rtl.cleanup()
   }
 })

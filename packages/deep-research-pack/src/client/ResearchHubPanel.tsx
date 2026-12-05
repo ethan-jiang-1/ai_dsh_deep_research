@@ -16,6 +16,14 @@ import type { MethodLibraryLeaveStatus } from './method-library/model.ts'
 import { DefaultsPanel } from './defaults/DefaultsPanel.tsx'
 import type { DefaultsStore } from './defaults/store.ts'
 import { OrcaMark } from './BrandMark.tsx'
+import {
+  EMPTY_SELECTED_WORKSPACE_OBSERVABLE,
+  archivedSessionSetOf,
+  normalizeWorkspacePath,
+  resolveEffectiveWorkspacePath,
+  useEmptySharedWorkspaces,
+  type SharedWorkspacesStateLike,
+} from './cross-panel-state.ts'
 import { RESEARCH_TOOL_KEYS } from './keys.ts'
 import { RunsView } from './research-hub/RunsView.tsx'
 import { LensesView } from './research-hub/LensesView.tsx'
@@ -47,27 +55,6 @@ export interface ResearchHubInjected {
   }
 }
 
-const EMPTY_WS_OBSERVABLE = {
-  getSnapshot: (): string | null => null,
-  subscribe: (): (() => void) => () => {},
-}
-
-function normalizeHubCwd(path: string | null | undefined): string | null {
-  if (typeof path !== 'string') return null
-  const normalized = path.replace(/\\/g, '/').replace(/\/+$/, '').trim()
-  return normalized === '' ? null : normalized
-}
-
-interface HubWorkspacesStateLike {
-  readonly phase?: string
-  readonly items?: readonly { readonly path: string }[]
-  readonly archivedSessionIds: readonly string[]
-}
-
-function useEmptyWorkspaces<T>(selector: (state: HubWorkspacesStateLike) => T): T {
-  return selector({ archivedSessionIds: [] })
-}
-
 export type ResearchHubPanelProps = PropsRuntime<'main'> & PropsLocale<'deepResearchPack'> & ResearchHubInjected
 
 /** 左侧栏全局入口图标（`sidebar.panellist`）。 */
@@ -88,21 +75,15 @@ export function ResearchHubPanel(props: ResearchHubPanelProps): ReactNode {
   } = props
   const sessions = useSessions((state) => state)
   const useWorkspacesHook = (props as {
-    readonly useWorkspaces?: <T>(selector: (state: HubWorkspacesStateLike) => T) => T
-  }).useWorkspaces ?? useEmptyWorkspaces
+    readonly useWorkspaces?: <T>(selector: (state: SharedWorkspacesStateLike) => T) => T
+  }).useWorkspaces ?? useEmptySharedWorkspaces
   const workspacesState = useWorkspacesHook((state) => state)
-  const archivedSessionIds = workspacesState.archivedSessionIds
-  const archivedSet = useMemo(() => new Set<string>(archivedSessionIds), [archivedSessionIds])
-  const selectedWsObs = selectedWorkspacePath ?? EMPTY_WS_OBSERVABLE
+  const archivedSet = useMemo(() => archivedSessionSetOf(workspacesState), [workspacesState])
+  const selectedWsObs = selectedWorkspacePath ?? EMPTY_SELECTED_WORKSPACE_OBSERVABLE
   const selectedWorkspaceRaw = useSyncExternalStore(selectedWsObs.subscribe, selectedWsObs.getSnapshot, selectedWsObs.getSnapshot)
-  const rawTargetWorkspaceCwd = normalizeHubCwd(selectedWorkspaceRaw)
-  const targetWorkspaceCwd = (() => {
-    if (rawTargetWorkspaceCwd === null) return null
-    const items = workspacesState.items
-    if (!Array.isArray(items) || workspacesState.phase === 'pending') return rawTargetWorkspaceCwd
-    if (items.length <= 1) return null
-    return items.some((ws) => normalizeHubCwd(ws.path) === rawTargetWorkspaceCwd) ? rawTargetWorkspaceCwd : null
-  })()
+  const targetWorkspaceCwd = normalizeWorkspacePath(
+    resolveEffectiveWorkspacePath(selectedWorkspaceRaw, workspacesState.items, workspacesState.phase),
+  )
   const storedId = readStoredSessionId?.() ?? null
   const mainMountedSessionId: SessionId | null = (() => {
     const subagentKind = RESEARCH_TOOL_KEYS[3]
@@ -120,7 +101,7 @@ export function ResearchHubPanel(props: ResearchHubPanelProps): ReactNode {
   const activeSessionId: SessionId | null = (() => {
     const subagentKind = RESEARCH_TOOL_KEYS[3]
     const matchesTargetWs = (cwd: string | undefined): boolean =>
-      targetWorkspaceCwd === null || normalizeHubCwd(cwd) === targetWorkspaceCwd
+      targetWorkspaceCwd === null || normalizeWorkspacePath(cwd) === targetWorkspaceCwd
     for (const id of sessions.ids) {
       if (archivedSet.has(id)) continue
       const row = sessions.byId[id] as {

@@ -3,6 +3,8 @@
 // 改 pack src/ 时单独带上 semantic-guardrails ~6.8s 防回退），同时绝不绕过安全/卫生/暂存配对守卫。
 
 export const ALWAYS_VERIFY_GATES = [
+  'vendor-pin',
+  'vendor-clean',
   'secrets-untracked',
   'host-paths',
   'no-wide-suppress',
@@ -10,6 +12,19 @@ export const ALWAYS_VERIFY_GATES = [
   'hooks-active',
   'test-placement',
   'guard-red-record',
+];
+
+const VENDOR_GATES = [
+  'vendor-pin',
+  'vendor-clean',
+  'pin-agreement',
+  'align-ledger',
+  'discipline-na-trigger',
+  'discipline-state-vocab',
+  'pack-bundle-compat',
+  'gate-ledger-sync',
+  'repo-conventions',
+  'vendor-links',
 ];
 
 const DOC_GATES = [
@@ -44,6 +59,7 @@ const PACK_GATES = [
   'pack-bundle-compat',
   'client-half',
   'row-deps',
+  'pack-deps',
   'pack-contract-sync',
   'role-list-sync',
   'client-keys',
@@ -120,10 +136,20 @@ export function routePreCommitScope(stagedFiles, opts = {}) {
   let hasPackSrc = false;
   let hasChecksOrTools = false;
   let hasCiOrRoot = false;
+  let hasVendor = false;
   let hasWriteBoundary = false;
   let hasTests = false;
 
   for (const f of files) {
+    if (
+      f === 'vendor/dsh'
+      || f.startsWith('vendor/dsh/')
+      || f === '.gitmodules'
+      || f === 'docs/reference/alignment-ledger.json'
+      || f === 'docs/reference/discipline-matrix.md'
+    ) {
+      hasVendor = true;
+    }
     if (f.endsWith('.md') || f === '.rgignore') hasDoc = true;
     if (f.startsWith('docs/')) hasDoc = true;
     if (f.startsWith('notes/') || f.startsWith('.agents/skills/')) { hasDoc = true; hasNoteOrSkill = true; }
@@ -207,7 +233,7 @@ export function routePreCommitScope(stagedFiles, opts = {}) {
   if (hasPack) {
     for (const g of PACK_GATES) gates.add(g);
     if (hasPackClient) {
-      tests.add('tests/cockpit/client/*.spec.mjs');
+      tests.add('tests/cockpit/client/**/*.spec.mjs');
       tests.add('tests/checks/test-infra/client-surface.test.mjs');
       tests.add('tests/checks/repo/client-file-size.test.mjs');
     }
@@ -249,6 +275,11 @@ export function routePreCommitScope(stagedFiles, opts = {}) {
     tests.add('tests/checks/test-infra/ci-workflow.test.mjs');
     tests.add('tests/checks/test-infra/ci-jobs.test.mjs');
     tests.add('tests/checks/repo/docs-reference.test.mjs');
+  }
+  if (hasVendor) {
+    for (const g of VENDOR_GATES) gates.add(g);
+    tests.add('tests/checks/harness/write-boundary.test.mjs');
+    tests.add('tests/checks/repo/docs-consistency.test.mjs');
   }
   if (hasWriteBoundary) {
     tests.add('tests/checks/harness/write-boundary.test.mjs');

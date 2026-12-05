@@ -3,12 +3,14 @@
 // 未标注静默 catch、useStatusFeed.ts:211 & useOperationQueue.ts:417 & ResearchFinalTab.tsx 的未 abort AbortController；并由虚拟程序变异测试常驻自证。
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
+import { readdirSync, readFileSync } from 'node:fs'
 import { dirname, join, relative } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import ts from 'typescript'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..')
 const PACK = join(ROOT, 'packages', 'deep-research-pack')
+const TYPE_ESCAPE_BASELINE = JSON.parse(readFileSync(join(ROOT, 'checks', 'type-escape-baseline.json'), 'utf8'))
 const CANONICAL_RUNVIEW_READER = 'src/lib/run/artifact-read.ts'
 // G21 已清零：useGraphFeed.ts 已迁至 readArtifact，RunView.read/hasFile 逃逸预算归零。
 const LEGACY_RUNVIEW_CALLS = new Map()
@@ -146,8 +148,15 @@ export function scanPrograms(programs, packRoot = PACK) {
     homedirDshLeak: [],
     /** @type {string[]} */
     unsafeInjectCast: [],
+    /** @type {string[]} */
+    typeEscapeCast: [],
+    /** @type {string[]} */
+    rawJsonRead: [],
+    /** @type {string[]} */
+    caseSensitiveMdExt: [],
   }
   const legacyCounts = new Map()
+  const typeEscapeCounts = new Map()
 
   for (const program of programs) {
     const checker = program.getTypeChecker()
@@ -162,6 +171,7 @@ export function scanPrograms(programs, packRoot = PACK) {
 
       let hasHomedirCall = false
       let hasDshPathLiteral = false
+      const rawReadVars = new Set()
       const visit = (node) => {
         // 1. RunView.read / RunView.hasFile boundary
         if (ts.isCallExpression(node) && ts.isPropertyAccessExpression(node.expression)) {
@@ -339,6 +349,61 @@ export function scanPrograms(programs, packRoot = PACK) {
           }
         }
 
+        // 7. Type-escape cast ratchet: `as any` / `as unknown as T` / `as { ... }`
+        if (ts.isAsExpression(node)) {
+          const isAny = node.type.kind === ts.SyntaxKind.AnyKeyword
+          const isTypeLit = ts.isTypeLiteralNode(node.type)
+          let innerExpr = node.expression
+          while (ts.isParenthesizedExpression(innerExpr)) innerExpr = innerExpr.expression
+          const isDoubleUnknown = ts.isAsExpression(innerExpr) && innerExpr.type.kind === ts.SyntaxKind.UnknownKeyword
+          if (isAny || isTypeLit || isDoubleUnknown) {
+            typeEscapeCounts.set(rel, (typeEscapeCounts.get(rel) ?? 0) + 1)
+          }
+        }
+
+        // 8. Forbid raw JSON.parse(readFileSync(...)) / JSON.parse(await readFile(...)) and 2-line raw = readFileSync(...) -> JSON.parse(raw) without BOM strip
+        if (ts.isVariableDeclaration(node) && ts.isIdentifier(node.name) && node.initializer) {
+          const initText = node.initializer.getText(sf)
+          if (/\breadFile(?:Sync)?\s*\(/.test(initText) && !/stripBom|readUtf8NoBom|replace\([^)]*\\uFEFF/i.test(initText)) {
+            rawReadVars.add(node.name.text)
+          }
+        }
+        if (ts.isBinaryExpression(node) && node.operatorToken.kind === ts.SyntaxKind.EqualsToken && ts.isIdentifier(node.left)) {
+          const rhsText = node.right.getText(sf)
+          if (/\breadFile(?:Sync)?\s*\(/.test(rhsText) && !/stripBom|readUtf8NoBom|replace\([^)]*\\uFEFF/i.test(rhsText)) {
+            rawReadVars.add(node.left.text)
+          }
+        }
+        if (ts.isCallExpression(node)
+          && ts.isPropertyAccessExpression(node.expression)
+          && ts.isIdentifier(node.expression.expression)
+          && node.expression.expression.text === 'JSON'
+          && node.expression.name.text === 'parse'
+          && node.arguments.length >= 1) {
+          const arg = node.arguments[0]
+          const argText = arg.getText(sf)
+          const isInlineRawRead = /\breadFile(?:Sync)?\s*\(/.test(argText) && !/stripBom|readUtf8NoBom|replace\([^)]*\\uFEFF/i.test(argText)
+          const isTrackedRawVar = ts.isIdentifier(arg) && rawReadVars.has(arg.text)
+          if (isInlineRawRead || isTrackedRawVar) {
+            const lc = sf.getLineAndCharacterOfPosition(node.getStart(sf))
+            issues.rawJsonRead.push(`${rel}:${lc.line + 1} 禁止裸 JSON.parse(readFile[Sync](...)) 绕过 UTF-8 BOM 剥离——先经 stripBom()`)
+          }
+        }
+
+        // 9. Forbid case-sensitive `.endsWith('.md')` without `.toLowerCase()` (BUG-586/606/611)
+        if (ts.isCallExpression(node)
+          && ts.isPropertyAccessExpression(node.expression)
+          && node.expression.name.text === 'endsWith'
+          && node.arguments.length === 1
+          && ts.isStringLiteral(node.arguments[0])
+          && node.arguments[0].text === '.md') {
+          const recvText = node.expression.expression.getText(sf)
+          if (!/toLowerCase\(\)\s*$/.test(recvText)) {
+            const lc = sf.getLineAndCharacterOfPosition(node.getStart(sf))
+            issues.caseSensitiveMdExt.push(`${rel}:${lc.line + 1} 禁止大小写敏感 .endsWith('.md')——改用 hasMdExtension() 或 .toLowerCase().endsWith('.md')`)
+          }
+        }
+
         ts.forEachChild(node, visit)
       }
       visit(sf)
@@ -353,6 +418,17 @@ export function scanPrograms(programs, packRoot = PACK) {
     const count = legacyCounts.get(file) ?? 0
     if (count > max) {
       issues.runViewBoundary.push(`${file}: legacy RunView.read 计数 ${count} > 上限 ${max}`)
+    }
+  }
+
+  const seamCaps = TYPE_ESCAPE_BASELINE.seamCaps ?? {}
+  const fileCaps = TYPE_ESCAPE_BASELINE.files ?? {}
+  for (const [rel, count] of typeEscapeCounts) {
+    const cap = Object.hasOwn(seamCaps, rel)
+      ? seamCaps[rel]
+      : (Object.hasOwn(fileCaps, rel) ? fileCaps[rel] : 0)
+    if (count > cap) {
+      issues.typeEscapeCast.push(`${rel}: 类型逃逸强转（as any / as unknown as / as {...}）计数 ${count} > 基线上限 ${cap}——迁回真实 vendor/dsh 类型、asRecord() 或唯一 dsh-seam.ts`)
     }
   }
 
@@ -407,6 +483,8 @@ function scanVirtualSource(relPath, code) {
 }
 
 test('semantic-guardrails：packages/deep-research-pack/src 领域语义门禁全绿', () => {
+  const baselineFilesSum = Object.values(TYPE_ESCAPE_BASELINE.files ?? {}).reduce((sum, n) => sum + Number(n), 0)
+  assert.equal(TYPE_ESCAPE_BASELINE.totalNonSeam, baselineFilesSum, `checks/type-escape-baseline.json totalNonSeam (${TYPE_ESCAPE_BASELINE.totalNonSeam}) 必须等于 files 之和 (${baselineFilesSum})`)
   const result = scanPrograms(loadPackPrograms())
   assert.ok(result.fileCount >= 90, `防空语料：只扫描到 ${result.fileCount} 个源文件（预期 >= 90）`)
   const all = [
@@ -416,8 +494,48 @@ test('semantic-guardrails：packages/deep-research-pack/src 领域语义门禁�
     ...result.issues.unabortedController,
     ...result.issues.homedirDshLeak,
     ...result.issues.unsafeInjectCast,
+    ...result.issues.typeEscapeCast,
+    ...result.issues.rawJsonRead,
+    ...result.issues.caseSensitiveMdExt,
   ]
   assert.equal(all.length, 0, `领域语义守卫发现 ${all.length} 处违约：\n${all.join('\n')}`)
+})
+
+test('semantic-guardrails：checks/lib/gates 零大小写敏感 .endsWith(".md") 与全仓文件锁双正本契约', () => {
+  const gatesDir = join(ROOT, 'checks', 'lib', 'gates')
+  const gateFiles = readdirSync(gatesDir).filter((f) => f.endsWith('.mjs'))
+  assert.ok(gateFiles.length >= 10, `防空语料：gates 核过少（${gateFiles.length}）`)
+  const badMd = []
+  for (const f of gateFiles) {
+    const abs = join(gatesDir, f)
+    const text = readFileSync(abs, 'utf8')
+    const sf = ts.createSourceFile(abs, text, ts.ScriptTarget.Latest, true)
+    const walk = (n) => {
+      if (ts.isCallExpression(n)
+        && ts.isPropertyAccessExpression(n.expression)
+        && n.expression.name.text === 'endsWith'
+        && n.arguments.length === 1
+        && ts.isStringLiteral(n.arguments[0])
+        && n.arguments[0].text === '.md') {
+        const recv = n.expression.expression.getText(sf)
+        if (!/toLowerCase\(\)\s*$/.test(recv)) {
+          const lc = sf.getLineAndCharacterOfPosition(n.getStart(sf))
+          badMd.push(`checks/lib/gates/${f}:${lc.line + 1}`)
+        }
+      }
+      ts.forEachChild(n, walk)
+    }
+    walk(sf)
+  }
+  assert.deepEqual(badMd, [], `checks/lib/gates 存在大小写敏感 .endsWith('.md')（BUG-606/611 兄弟面）：${badMd.join(', ')}`)
+
+  // 跨进程文件锁同构不变式：run-lock.mjs 与 method-library-io.ts 均须带原子抢占目录锁与 pid>0 判活（EXP-055 / BUG-617）
+  const runLock = readFileSync(join(ROOT, 'checks', 'lib', 'harness', 'run-lock.mjs'), 'utf8')
+  const methodLock = readFileSync(join(PACK, 'src', 'method-library-io.ts'), 'utf8')
+  assert.ok(runLock.includes('.takeover'), 'run-lock.mjs 必须保留 .takeover 原子接管锁（EXP-055）')
+  assert.ok(/pid\s*<=\s*0|pid\s*>\s*0/.test(runLock), 'run-lock.mjs 必须拒绝 pid <= 0 假活（EXP-055）')
+  assert.ok(methodLock.includes('.reclaim'), 'method-library-io.ts 必须保留 .reclaim 原子接管锁（BUG-617）')
+  assert.ok(/pid\s*<=\s*0|pid\s*>\s*0/.test(methodLock), 'method-library-io.ts 必须拒绝 pid <= 0 假活（BUG-617）')
 })
 
 test('semantic-guardrails 反证：四类变异注入必须各自转红（虚拟 TypeChecker 程序，不依赖正则）', () => {
@@ -462,6 +580,32 @@ test('semantic-guardrails 反证：四类变异注入必须各自转红（虚拟
   assert.equal(v6a.issues.unsafeInjectCast.length, 1, 'ctx.inject(... as never) 必须红')
   assert.equal(v6b.issues.unsafeInjectCast.length, 1, 'ctx.inject(... as any) 必须红')
   assert.equal(v6ok.issues.unsafeInjectCast.length, 0, '强类型 ctx.inject([...]) 不得误伤')
+
+  // 7. 新文件新增类型逃逸强转（as any / as unknown as / (x as unknown) as / as { ... }）0 容忍
+  const v7a = scanVirtualSource('src/client/new-feature.ts', 'export const bad = (x: unknown) => (x as { activePanelId?: string }).activePanelId')
+  const v7b = scanVirtualSource('src/client/new-feature.ts', 'export const bad = (x: unknown) => (x as unknown as { a: number }).a')
+  const v7c = scanVirtualSource('src/client/new-feature.ts', 'export const bad = (x: unknown) => (x as any).foo')
+  const v7d = scanVirtualSource('src/client/new-feature.ts', 'export const bad = (x: unknown) => ((x as unknown) as string).length')
+  const v7ok = scanVirtualSource('src/client/new-feature.ts', 'export const ok = (x: unknown) => typeof x === "string" ? x : null')
+  assert.equal(v7a.issues.typeEscapeCast.length, 1, '新文件匿名 as {...} 强转必须红（防 BUG-613）')
+  assert.equal(v7b.issues.typeEscapeCast.length, 1, '新文件 as unknown as 强转必须红')
+  assert.equal(v7c.issues.typeEscapeCast.length, 1, '新文件 as any 强转必须红')
+  assert.equal(v7d.issues.typeEscapeCast.length, 1, '括号包裹的 (x as unknown) as T 强转必须红')
+  assert.equal(v7ok.issues.typeEscapeCast.length, 0, '正常类型收窄不得误伤')
+
+  // 8. 禁止裸 JSON.parse(readFileSync(...)) 与两行 raw = readFileSync(...); JSON.parse(raw) 绕过 BOM 剥离（防 BUG-605）
+  const v8a = scanVirtualSource('src/lib/run/new-reader.ts', 'declare function readFileSync(p: string, e: string): string; export const f = (p: string) => JSON.parse(readFileSync(p, "utf8"))')
+  const v8b = scanVirtualSource('src/lib/run/new-reader.ts', 'declare function readFileSync(p: string, e: string): string; export const f = (p: string) => { const raw = readFileSync(p, "utf8"); return JSON.parse(raw) }')
+  const v8ok = scanVirtualSource('src/lib/run/new-reader.ts', 'declare function readFileSync(p: string, e: string): string; declare function stripBom(s: string): string; export const f = (p: string) => { const raw = readFileSync(p, "utf8"); return JSON.parse(stripBom(raw)) }')
+  assert.equal(v8a.issues.rawJsonRead.length, 1, '裸 JSON.parse(readFileSync) 必须红（防 BUG-605）')
+  assert.equal(v8b.issues.rawJsonRead.length, 1, '两行 raw = readFileSync; JSON.parse(raw) 必须红（防 settings.ts 同类漏网）')
+  assert.equal(v8ok.issues.rawJsonRead.length, 0, '经 stripBom 的 JSON.parse 不得误伤')
+
+  // 9. 禁止大小写敏感 .endsWith(".md")（防 BUG-606/586/611）
+  const v9a = scanVirtualSource('src/lib/run/new-reader.ts', 'export const isMd = (name: string) => name.endsWith(".md")')
+  const v9ok = scanVirtualSource('src/lib/run/new-reader.ts', 'export const isMd = (name: string) => name.toLowerCase().endsWith(".md")')
+  assert.equal(v9a.issues.caseSensitiveMdExt.length, 1, '大小写敏感 .endsWith(".md") 必须红（防 BUG-606）')
+  assert.equal(v9ok.issues.caseSensitiveMdExt.length, 0, '大小写无关 .toLowerCase().endsWith(".md") 不得误伤')
 })
 
 test('semantic-guardrails 负例：readArtifact/deriveSteps/deriveBusinessBrief 非法组合编译期即红', () => {

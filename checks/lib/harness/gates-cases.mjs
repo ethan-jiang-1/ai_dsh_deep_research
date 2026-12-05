@@ -945,6 +945,15 @@ export const CASES = [
       const p = join(dir, 'packages', 'deep-research-pack', 'package.json');
       writeFileSync(p, readFileSync(p, 'utf8').replace(/.*"@deepseek-ai\/dsh-agent-preset": "[^"]*",\n/, ''));
     } },
+  // pack-deps（BUG-608 历史真回归）：删掉 @deepseek-ai/dsh-client-ui-slots 的 inject 与 peer 声明，
+  // 源码层 L0 门禁在无 lib/ 的副本上即须立刻报红，不等 nightly pack.e2e。
+  { id: 'pack-deps-client-inject-missing', gate: 'pack-deps', mutate: (dir) => {
+      const p = join(dir, 'packages', 'deep-research-pack', 'package.json');
+      const next = readFileSync(p, 'utf8')
+        .replace(/^\s*"@deepseek-ai\/dsh-client-ui-slots":\s*"[^"]*",?\n/m, '')
+        .replace(/^\s*"@deepseek-ai\/dsh-client-ui-slots",?\n/m, '');
+      writeFileSync(p, next);
+    } },
   // overlay-fresh：改生成物一字节（registry 默认 preset 指向）——手改生成物 = 与渲染器漂移。
   { id: 'overlay-fresh-stale-byte', gate: 'overlay-fresh', mutate: (dir) => {
       const p = join(dir, 'tools', 'record', 'research.overlay.yml');

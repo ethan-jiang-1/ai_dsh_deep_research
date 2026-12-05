@@ -5,6 +5,11 @@ description: Use when upgrading the vendored DSH pin (vendor/dsh submodule tag/c
 
 # 换 vendor pin（升基线）
 
+> **绝对前置（宪章红线）**：
+> 1. **人类确定性显性授权**：严禁任何 Agent 主动、顺手或推理性触发本技能；只有当**人类发出确定性、显性化的明确要求**时才可执行。
+> 2. **唯一合法手段 = 同步官方上游**：只允许同步官方上游 `https://github.com/deepseek-ai/deepseek-harness.git` 的上游 tag/commit（严禁任何本地修改、自建 commit、fork 分叉、私有补丁或改指非上游源）。
+> 3. **受控提交开关**：`pre-commit` 写边界默认拦截一切 `vendor/dsh` 与 `.gitmodules` 暂存改动；仅在确认满足上述两条前置且 `vendor/dsh` 工作树零未提交修改时，最终 `git commit` 才显式带 `ALLOW_VENDOR_PIN_BUMP=1`。
+
 本技能是 **guidance，不是 checklist**：按实际 diff 与风险选择动作，完成判据在各步末。相关：
 [guides/dev-loop.md §2 换 vendor pin 路由行](../../../docs/guides/dev-loop.md)（必跑面正本）、
 [discipline-matrix §重审触发路径](../../../docs/reference/discipline-matrix.md)（逐源重审清单正本）。

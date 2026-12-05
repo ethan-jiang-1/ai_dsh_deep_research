@@ -23,7 +23,7 @@ function walkMd(dir, out = []) {
   for (const entry of readdirSync(dir, { withFileTypes: true })) {
     const p = join(dir, entry.name)
     if (entry.isDirectory()) walkMd(p, out)
-    else if (entry.isFile() && entry.name.endsWith('.md')) out.push(p)
+    else if (entry.isFile() && entry.name.toLowerCase().endsWith('.md')) out.push(p)
   }
   return out
 }

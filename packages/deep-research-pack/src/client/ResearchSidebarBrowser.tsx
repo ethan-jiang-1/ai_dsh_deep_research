@@ -24,6 +24,11 @@ import {
   type ResearchSessionsSnapshotLike,
 } from '../lib/events/research-projection.ts'
 import { partitionSidebarSessions } from '../lib/workspace/sidebar-partition.ts'
+import {
+  archivedSessionSetOf,
+  deliveredPathOf,
+  resolveEffectiveWorkspacePath,
+} from './cross-panel-state.ts'
 import { SidebarBrowserSections, type BrowserSessionRow } from './SidebarBrowserSections.tsx'
 import { useSidebarSessionActions } from './useSidebarSessionActions.ts'
 import {
@@ -150,7 +155,7 @@ export function ResearchSidebarBrowser({
     return undefined
   }, [panelActive, sessionsState.byId, sessionsState.ids])
 
-  const archivedSet = useMemo(() => new Set<string>(workspacesState.archivedSessionIds), [workspacesState.archivedSessionIds])
+  const archivedSet = useMemo(() => archivedSessionSetOf(workspacesState), [workspacesState])
   const pinnedSet = useMemo(() => new Set<string>(workspacesState.pinnedSessionIds), [workspacesState.pinnedSessionIds])
 
   const rows = useMemo<readonly BrowserSessionRow[]>(() => {
@@ -180,12 +185,11 @@ export function ResearchSidebarBrowser({
     return out
   }, [sessionsState, pinnedSet, t])
 
-  const effectiveWorkspaceCwd = useMemo(() => {
-    if (workspacesState.items.length <= 1 || selectedWorkspacePath === null) return null
-    return workspacesState.items.some((ws) => ws.path === selectedWorkspacePath) ? selectedWorkspacePath : null
-  }, [workspacesState.items, selectedWorkspacePath])
-
   const workspacesPhase = (workspacesState as { readonly phase?: string }).phase
+  const effectiveWorkspaceCwd = useMemo(
+    () => resolveEffectiveWorkspacePath(selectedWorkspacePath, workspacesState.items, workspacesPhase),
+    [workspacesState.items, selectedWorkspacePath, workspacesPhase],
+  )
   useEffect(() => {
     if (workspacesPhase === 'pending') return
     if (selectedWorkspacePath !== null && effectiveWorkspaceCwd === null) {
@@ -224,7 +228,7 @@ export function ResearchSidebarBrowser({
     openSession(id)
   }
   const openReport = (item: BrowserSessionRow): void => {
-    const path = item.projection?.deliveredPath ?? null
+    const path = deliveredPathOf(item.projection)
     if (path !== null) openSessionFinal(item.id, path)
     else openChat(item.id)
   }

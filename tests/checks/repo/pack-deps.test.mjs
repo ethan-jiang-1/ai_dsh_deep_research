@@ -12,8 +12,9 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import {
-  declaredNamesOf, dynamicImportsOf, externalImportsOf, forwardDepIssues, HOST_ROW_PEERS,
-  hostRowIssues, packageNameOf, packDepsIssues, peerRangeIssues, requiresOf, unusedPeerIssues,
+  clientInjectIssues, declaredNamesOf, dynamicImportsOf, externalImportsOf, forwardDepIssues, HOST_ROW_PEERS,
+  hostRowIssues, packageNameOf, packDepsIssues, peerRangeIssues, requiresOf, runtimeExternalImportsOf,
+  sourcePackDepsIssues, unusedPeerIssues,
 } from '../../../checks/lib/repo/pack-deps.mjs'
 
 const PKG = JSON.parse(readFileSync(new URL('../../../packages/deep-research-pack/package.json', import.meta.url), 'utf8'))
@@ -116,4 +117,58 @@ test('静态 ESM import 进入 packDepsIssues：未声明依赖判红、合法 E
   assert.ok(issues.some((issue) => issue.includes('unlisted-reexport-dep')), `静态 ESM re-export 未声明 peer 必须判出: ${JSON.stringify(issues)}`)
   assert.equal(issues.some((issue) => issue.includes('@deepseek-ai/schemastery')), false, `被 jsTexts 静态 import 的 peer 不得误报死 peer: ${JSON.stringify(issues)}`)
   assert.equal(issues.some((issue) => issue.includes('fake-prose-pkg')), false, `字符串字面量内的 from '…' 不得误判依赖: ${JSON.stringify(issues)}`)
+})
+
+test('源码层依赖闭包：区分 import type 与运行时 import，拦截 client 漏声明 dsh.client.inject 与 peer', () => {
+  const src = [
+    "// import { fake } from '@deepseek-ai/from-comment'",
+    "import type { Foo } from '@deepseek-ai/dsh-type-only'",
+    "import { type Bar, type Baz } from '@deepseek-ai/dsh-inline-type-only'",
+    "import { resolveSlotLabel } from '@deepseek-ai/dsh-client-ui-slots'",
+    "import { useState } from 'react'",
+  ].join('\n')
+  const runtime = runtimeExternalImportsOf(src)
+  assert.deepEqual(runtime.map((r) => r.name), ['@deepseek-ai/dsh-client-ui-slots', 'react'])
+
+  const missingPkg = {
+    engines: { dsh: '>=0.2.1-rc.2 <=0.2.1-rc.5' },
+    peerDependencies: { react: '^18.2.0' },
+    dsh: { client: { inject: [] } },
+  }
+  const injectIssues = clientInjectIssues({ pkg: missingPkg, clientImports: runtime })
+  assert.equal(injectIssues.length, 2, `漏声明 inject 与 peer 应双报红：${JSON.stringify(injectIssues)}`)
+  const srcIssues = sourcePackDepsIssues({ pkg: missingPkg, srcTexts: [], clientSrcTexts: [src] })
+  assert.ok(srcIssues.some((i) => i.includes('dsh.client.inject')), JSON.stringify(srcIssues))
+  assert.ok(srcIssues.some((i) => i.includes('peerDependencies')), JSON.stringify(srcIssues))
+})
+
+test('runtimeExternalImportsOf 边界：export type 不跨语句吞下一行 import/export；忽略字符串字面量；识别 import().then 链', () => {
+  // 1. export type Foo = ... 紧跟运行时 import
+  const case1 = [
+    'export type Foo = { a: string }',
+    "import { bar } from '@deepseek-ai/dsh-client-ui-slots'",
+  ].join('\n')
+  assert.deepEqual(runtimeExternalImportsOf(case1).map((r) => r.name), ['@deepseek-ai/dsh-client-ui-slots'])
+
+  // 2. export type Bar = ... 紧跟运行时 re-export
+  const case2 = [
+    'export type Bar = string',
+    "export { baz } from '@deepseek-ai/unlisted-reexport'",
+  ].join('\n')
+  assert.deepEqual(runtimeExternalImportsOf(case2).map((r) => r.name), ['@deepseek-ai/unlisted-reexport'])
+
+  // 3. export const 后字符串字面量含 from 'evil-pkg' 不得误报
+  const case3 = [
+    'export const x = 1',
+    "const s = \"hello from 'evil-pkg'\"",
+    "const t = `import { y } from 'evil-tpl-pkg'`",
+  ].join('\n')
+  assert.deepEqual(runtimeExternalImportsOf(case3), [])
+
+  // 4. 运行时 import('pkg').then(...) 必须捕获，而 TS 类型位置 import('pkg').Type 跳过
+  const case4 = [
+    "type ReqId = import('@deepseek-ai/dsh-api-remotes/client').SessionRequestId",
+    "const load = () => import('@deepseek-ai/unlisted-dynamic').then((m) => m.default)",
+  ].join('\n')
+  assert.deepEqual(runtimeExternalImportsOf(case4).map((r) => r.name), ['@deepseek-ai/unlisted-dynamic'])
 })

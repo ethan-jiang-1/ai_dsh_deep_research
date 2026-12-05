@@ -72,3 +72,15 @@ export function linesOf(text: string | null | undefined): string[] {
   if (typeof text !== 'string' || text === '') return []
   return stripBom(text).split(/\r\n|\r|\n/)
 }
+
+/** 唯一非空对象记录守卫：把未知外部载荷收窄为 `Record<string, unknown>`，替代散落各处的匿名 `as { ... }` 强转。 */
+export function asRecord(value: unknown): Record<string, unknown> | null {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+    ? (value as Record<string, unknown>)
+    : null
+}
+
+/** 大小写无关 `.md` 后缀唯一原语（防 macOS 大写 `.MD` 漏判，BUG-586/606/611）。 */
+export function hasMdExtension(name: string): boolean {
+  return typeof name === 'string' && name.toLowerCase().endsWith('.md')
+}

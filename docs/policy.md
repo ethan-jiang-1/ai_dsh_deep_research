@@ -8,7 +8,7 @@
 
 ## 一、DSH 纪律载体分工与自定纪律
 
-源头 = `vendor/dsh` pinned submodule（tag `dsh-v0.2.1-rc.5`，只读铁律）。全部源面逐条三态（照搬 / 带证据适配 / 不适用+触发）与升 pin 重审清单见 [reference/discipline-matrix.md](./reference/discipline-matrix.md)。
+源头 = `vendor/dsh` pinned submodule（tag `dsh-v0.2.1-rc.5`，绝对只读铁律；仅可在人类确定性显性要求下通过同步官方上游调整，正本 = [AGENTS §硬红线](../AGENTS.md#dsh-源码机制权威在哪)）。全部源面逐条三态（照搬 / 带证据适配 / 不适用+触发）与升 pin 重审清单见 [reference/discipline-matrix.md](./reference/discipline-matrix.md)。
 
 ### 1.1 载体分工（规则改在哪，不复制）
 

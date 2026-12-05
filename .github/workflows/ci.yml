@@ -117,8 +117,11 @@ jobs:
       - name: Typecheck (pack dual halves + scripts)
         run: pnpm typecheck
 
-      - name: Build pack (for L1 preset mount smoke)
+      - name: Build pack (for L1 preset mount smoke & built pack-deps closure)
         run: pnpm build
+
+      - name: Verify built pack-deps closure (L0 + lib/ ESM/CJS + client.inject)
+        run: node checks/verify/verify.mjs --only=pack-deps
 
       - name: L1 preset smoke (real mount, keyless)
         run: source tools/env.sh && DSH_SMOKE_REAL=1 node checks/smoke/preset.e2e.mjs

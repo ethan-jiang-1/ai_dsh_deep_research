@@ -15,7 +15,7 @@
     },
     {
       "path": ".agents/skills/bumping-vendor-pin/SKILL.md",
-      "sha256": "971ea55cb3b20d83daed60ac2dc385bb3ede83d277e78ec5d81d937c29458a98"
+      "sha256": "e45655e59121a65692507f768e00f0a2472f4c9a6a40e0648b20c7557e3c74c0"
     },
     {
       "path": ".agents/skills/changing-node-topology/SKILL.md",
@@ -27,7 +27,7 @@
     },
     {
       "path": ".agents/skills/exploratory-verification/SKILL.md",
-      "sha256": "94ed26cfaf873a6691765d69bda71586c9baeec44b91ecb0da2ae8fb651a4f12"
+      "sha256": "3403c4218d41b42bb675473ffc1fce0c2f999588912d094f00ba7f3cea13b8fd"
     },
     {
       "path": ".agents/skills/reproducing-a-failure/SKILL.md",

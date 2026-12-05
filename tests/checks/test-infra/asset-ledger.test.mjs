@@ -96,6 +96,24 @@ test('AST 推导负控：无外部解析器 import 不得归为 external；单�
     "test('real ast', () => { fromMarkdown('# h') })",
   ].join('\n')
   assert.equal(oracleTypeOf(realExternal, { relPath: 'tests/checks/fake.test.mjs', root: ROOT }), 'external')
+
+  // 负控（M0 校准）：同域仅 import 两个 pack 模块 + 手写字面量 stub 不得自动虚升为 canonical；
+  // 真实直挂 vendor/dsh 生产原语则判为 canonical。
+  const twoPackStubbed = [
+    "import { test } from 'node:test'",
+    "import assert from 'node:assert/strict'",
+    "import { a } from '../../../packages/deep-research-pack/src/lib/a.ts'",
+    "import { b } from '../../../packages/deep-research-pack/src/lib/b.ts'",
+    "test('hand stub only', () => { assert.ok(a && b) })",
+  ].join('\n')
+  assert.equal(oracleTypeOf(twoPackStubbed, { relPath: 'tests/cockpit/client/fake.spec.mjs', root: ROOT }), 'self-referential')
+
+  const realVendorPrimitive = [
+    "import { test } from 'node:test'",
+    "import { Context } from '../../../vendor/dsh/vendor/cordis/src/index.ts'",
+    "test('real vendor context', () => { new Context() })",
+  ].join('\n')
+  assert.equal(oracleTypeOf(realVendorPrimitive, { relPath: 'tests/cockpit/client/fake.spec.mjs', root: ROOT }), 'canonical')
 })
 
 test('自指资产与显式 oracle 资产双侧可见（迁移面不隐藏）', () => {

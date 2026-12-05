@@ -479,3 +479,69 @@ test('全仓 ADR 二步找法守卫变异矩阵：五处表面破坏与 decision
     /残留已退役/,
   )
 })
+
+/**
+ * 纯函数守卫：核验 vendor/dsh 绝对只读铁律在五大宪章/指令载体上不稀释、不缺项：
+ * ① 绝对只读禁改；② 仅人类确定性显性要求下可调整；③ 唯一手段 = 同步官方上游（deepseek-ai/deepseek-harness）。
+ * @param {{ agents: string, packAgents: string, contributing: string, skill: string, policy: string }} surfaces
+ * @returns {string[]}
+ */
+function checkVendorReadOnlyCharter({ agents, packAgents, contributing, skill, policy }) {
+  const problems = []
+  const hardIdx = agents.indexOf('## 硬红线')
+  const hardSection = hardIdx >= 0 ? agents.slice(hardIdx) : ''
+  if (!hardSection.includes('vendor/dsh') || !/绝对只读/.test(hardSection)) {
+    problems.push('AGENTS.md §硬红线 缺「vendor/dsh 绝对只读」宪章条款')
+  }
+  if (!/人类.*显性/.test(hardSection) || !/ALLOW_VENDOR_PIN_BUMP/.test(hardSection)) {
+    problems.push('AGENTS.md §硬红线 缺「仅人类确定性显性要求可调整 / 禁止擅自 ALLOW_VENDOR_PIN_BUMP」条款')
+  }
+  if (!/deepseek-ai\/deepseek-harness/.test(hardSection) || !/同步.*上游/.test(hardSection)) {
+    problems.push('AGENTS.md §硬红线 缺「唯一手段 = 同步官方上游 deepseek-ai/deepseek-harness」条款')
+  }
+
+  if (!packAgents.includes('vendor/dsh') || !/绝对只读/.test(packAgents) || !/人类.*显性/.test(packAgents) || !/同步.*上游/.test(packAgents)) {
+    problems.push('packages/deep-research-pack/AGENTS.md 缺 vendor/dsh 绝对只读与仅人类显性要求同步上游条款')
+  }
+
+  if (!contributing.includes('vendor/dsh') || !/explicit human/i.test(contributing) || !/deepseek-ai\/deepseek-harness/.test(contributing)) {
+    problems.push('CONTRIBUTING.md §Development charter 缺 read-only + explicit human directive + upstream sync only 条款')
+  }
+
+  if (!/人类.*显性/.test(skill) || !/deepseek-ai\/deepseek-harness/.test(skill) || !/ALLOW_VENDOR_PIN_BUMP=1/.test(skill)) {
+    problems.push('.agents/skills/bumping-vendor-pin/SKILL.md 缺人类显性前置、唯一上游同步源或 ALLOW_VENDOR_PIN_BUMP=1 约束')
+  }
+
+  if (!policy.includes('vendor/dsh') || !/绝对只读/.test(policy) || !/人类.*显性/.test(policy) || !/同步.*上游/.test(policy)) {
+    problems.push('docs/policy.md 缺 vendor/dsh 绝对只读、人类显性要求与同步上游条款')
+  }
+
+  return problems
+}
+
+test('vendor/dsh 绝对只读宪章守卫：五大载体齐备人类显性前置与唯一上游同步条款', () => {
+  const problems = checkVendorReadOnlyCharter({
+    agents: read('AGENTS.md'),
+    packAgents: read('packages/deep-research-pack/AGENTS.md'),
+    contributing: read('CONTRIBUTING.md'),
+    skill: read('.agents/skills/bumping-vendor-pin/SKILL.md'),
+    policy: read('docs/policy.md'),
+  })
+  assert.deepEqual(problems, [])
+})
+
+test('vendor/dsh 绝对只读宪章守卫变异矩阵：稀释任一载体或条款即红', () => {
+  const base = {
+    agents: '## 硬红线\n1. `vendor/dsh/` 绝对只读铁律：禁止擅自使用 ALLOW_VENDOR_PIN_BUMP=1，仅人类确定性显性要求下同步官方上游 deepseek-ai/deepseek-harness。\n',
+    packAgents: '## 改这个包时\n- `vendor/dsh/` 绝对只读铁律：仅人类显性要求下同步官方上游调整。\n',
+    contributing: '1. Follow DSH: `vendor/dsh` is strictly read-only; adjusted only on explicit human directive and only by syncing upstream `deepseek-ai/deepseek-harness`.\n',
+    skill: '前置：仅人类确定性显性要求可触发，只能同步官方上游 deepseek-ai/deepseek-harness，提交时显式带 ALLOW_VENDOR_PIN_BUMP=1。\n',
+    policy: '源头 = `vendor/dsh` pinned submodule（绝对只读铁律；仅人类显性要求下同步官方上游调整）。\n',
+  }
+  assert.deepEqual(checkVendorReadOnlyCharter(base), [])
+  assert.match(checkVendorReadOnlyCharter({ ...base, agents: '## 硬红线\n1. `vendor/dsh/` 只读。\n' }).join('\n'), /AGENTS\.md/)
+  assert.match(checkVendorReadOnlyCharter({ ...base, packAgents: '## 改这个包时\n- `vendor/dsh/` 只读。\n' }).join('\n'), /deep-research-pack\/AGENTS\.md/)
+  assert.match(checkVendorReadOnlyCharter({ ...base, contributing: '1. `vendor/dsh` is read-only.\n' }).join('\n'), /CONTRIBUTING\.md/)
+  assert.match(checkVendorReadOnlyCharter({ ...base, skill: '# 换 pin\n' }).join('\n'), /bumping-vendor-pin\/SKILL\.md/)
+  assert.match(checkVendorReadOnlyCharter({ ...base, policy: '源头 = vendor/dsh。\n' }).join('\n'), /docs\/policy\.md/)
+})

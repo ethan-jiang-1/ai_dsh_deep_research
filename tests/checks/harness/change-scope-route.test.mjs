@@ -163,3 +163,25 @@ test('change-scope-route: SKILL.md 路由 skill-golden；c-notes / note-owner / 
     assert.ok(p.testPatterns.includes('tests/checks/repo/staged-change-pairing.test.mjs'), `${backlogCode} 必须路由 staged-change-pairing.test.mjs`);
   }
 });
+
+test('change-scope-route: ALWAYS_VERIFY_GATES 常驻包含 vendor-pin 与 vendor-clean；改 vendor/dsh 或 .gitmodules 路由全套 vendor 对齐门', () => {
+  assert.ok(ALWAYS_VERIFY_GATES.includes('vendor-pin'), 'ALWAYS_VERIFY_GATES 必须常驻 vendor-pin');
+  assert.ok(ALWAYS_VERIFY_GATES.includes('vendor-clean'), 'ALWAYS_VERIFY_GATES 必须常驻 vendor-clean');
+
+  for (const target of ['vendor/dsh', '.gitmodules']) {
+    const plan = routePreCommitScope([target]);
+    for (const gate of ['vendor-pin', 'vendor-clean', 'pin-agreement', 'align-ledger', 'discipline-na-trigger', 'discipline-state-vocab', 'pack-bundle-compat', 'gate-ledger-sync']) {
+      assert.ok(plan.verifyGates.includes(gate), `${target} 改动必须路由 ${gate}`);
+    }
+  }
+});
+
+test('change-scope-route: 改 src/client/** 必须路由嵌套子目录 tests/cockpit/client/**/*.spec.mjs 与 pack-deps 门禁', () => {
+  const plan = routePreCommitScope(['packages/deep-research-pack/src/client/research-final/BriefView.tsx']);
+  assert.ok(plan.verifyGates.includes('pack-deps'), 'pack 改动必须路由 pack-deps 门禁');
+  assert.ok(
+    plan.testPatterns.includes('tests/cockpit/client/**/*.spec.mjs'),
+    `client 改动必须路由嵌套子目录 glob，当前=${JSON.stringify(plan.testPatterns)}`,
+  );
+  assert.equal(plan.testPatterns.includes('tests/cockpit/client/*.spec.mjs'), false, '禁止单星 glob 漏跑子目录测试');
+});

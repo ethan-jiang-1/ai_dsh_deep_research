@@ -10,6 +10,7 @@ import { join } from 'node:path'
 import { zstdCompressSync } from 'node:zlib'
 import { Context } from '../../../vendor/dsh/vendor/cordis/src/index.ts'
 import { apply, inject } from '../../../packages/deep-research-pack/src/index.ts'
+import { createDshHostBench, createUserMessage, SessionId } from '../dsh-host-bench-helpers.ts'
 
 function flushAsync() {
   return new Promise((resolve) => setTimeout(resolve, 25))
@@ -383,67 +384,55 @@ test('BUG-589 session-log-fallback：跳过 Zstd skippable 帧并保留研究投
 // 触发 Session.publicationEntry() 重入崩溃并 supersede 中止在途 LLM 命名。
 // 红配方：在 session/event 内同步调用 scoped.sessionTitle.rename() → 本例红（warn 报错 + 标题未写入 / LLM 命名被中止）。
 test('BUG-631 host-session-titles：真实 SessionStore + SessionTitleService 下 turn/end 异步兜底不重入崩溃，也不中止在途 LLM 命名', async () => {
-  const { default: SessionStore, SessionId } = await import('../../../vendor/dsh/packages/core/session/src/index.ts')
-  const { default: SessionProjectionRegistry } = await import('../../../vendor/dsh/packages/session/session-projection/src/index.ts')
-  const { default: SessionTitleService, SessionTitleProviderId } = await import('../../../vendor/dsh/packages/session/session-title/lib/index.js')
-  const { createUserMessage } = await import('../../../vendor/dsh/packages/llm/llm/src/index.ts')
-
-  const ctx = new Context()
-  /** @type {string[]} */
-  const warns = []
-  const rawCtx = /** @type {any} */ (ctx)
-  rawCtx.logger = () => ({ warn: (/** @type {unknown} */ m) => warns.push(String(m)), info: () => {} })
+  const bench = await createDshHostBench()
   try {
-    await rawCtx.plugin(SessionStore).await()
-    await rawCtx.plugin(SessionProjectionRegistry).await()
-    await rawCtx.plugin(SessionTitleService, { fallbackMaxWords: 5, fallbackMaxBytes: 40, maxTitleBytes: 80 }).await()
-
-    /** @type {(() => void) | undefined} */
-    let resolveLlm
-    let llmAborted = false
-    const providerDispose = rawCtx.sessionTitle.register({
-      id: SessionTitleProviderId('test-llm'),
-      automatic: 'first-prompt',
-      generate(/** @type {{ messages: Array<{ seq: number }>, signal: AbortSignal }} */ { messages, signal }) {
-        signal.addEventListener('abort', () => { llmAborted = true }, { once: true })
-        return new Promise((resolve) => {
-          resolveLlm = () => resolve({ title: 'LLM 自动归纳标题', messageSeqs: messages.map((m) => m.seq) })
-        })
-      },
-    })
-
-    await rawCtx.plugin({ inject: [...inject], apply }).await()
-    await flushAsync()
+    const llm = bench.registerControlledLlmTitleProvider('test-llm')
+    await bench.flush()
 
     // 场景1：image-only 首问 + turn/end → 不能同步重入崩溃，异步微任务后应落兜底标题
-    const sImg = rawCtx.sessions.create(SessionId('s-bug631-img'), { meta: { cwd: '/tmp/ws', agentPreset: 'lead' } })
+    const sImg = bench.sessions.create(SessionId('s-bug631-img'), { meta: { cwd: '/tmp/ws', agentPreset: 'lead' } })
     sImg.append('user/message', createUserMessage(/** @type {any} */ ({
       content: [{ type: 'image', attachment: { id: 'a1', mediaType: 'image/png', bytes: 10, sha256: '00' } }],
       source: { kind: 'user' },
     })), { surfaceOp: 'append' })
     sImg.append('turn/start', { turn: 1 })
-    sImg.append('turn/end', { turn: 1 })
-    await flushAsync()
-    assert.deepEqual(warns.filter((w) => w.includes('live session title fallback failed')), [], '不得触发 session append 重入异常')
-    assert.ok(rawCtx.sessionTitle.get(sImg)?.title?.startsWith('Deep Research Lead'), `图消息 turn/end 后应完成兜底命名: ${rawCtx.sessionTitle.get(sImg)?.title}`)
+    sImg.append('turn/end', { turn: 1, reason: { kind: 'completed' } })
+    await bench.flush()
+    assert.deepEqual(bench.warns.filter((w) => w.includes('live session title fallback failed')), [], '不得触发 session append 重入异常')
+    assert.ok(bench.getTitle(sImg)?.title?.startsWith('Deep Research Lead'), `图消息 turn/end 后应完成兜底命名: ${bench.getTitle(sImg)?.title}`)
 
     // 场景2：占位「方法编辑」切换成 research 运行中触发自动 LLM 命名，turn/end 兜底不得中止在途 LLM 请求
-    const sInFlight = rawCtx.sessions.create(SessionId('s-bug631-inflight'), { meta: { cwd: '/tmp/ws', agentPreset: 'method-editor' } })
-    sInFlight.append('agent-preset/selected', { agentPreset: 'lead' })
-    sInFlight.append('goal/change', { goal: { objective: '完成「量子计算」调研' } })
+    const sInFlight = bench.sessions.create(SessionId('s-bug631-inflight'), { meta: { cwd: '/tmp/ws', agentPreset: 'method-editor' } })
+    bench.appendCustomEvent(sInFlight, 'agent-preset/selected', { agentPreset: 'lead' })
+    bench.appendCustomEvent(sInFlight, 'goal/change', { goal: { objective: '完成「量子计算」调研' } })
     sInFlight.append('user/message', createUserMessage({ content: [{ type: 'text', text: '启动研究' }], source: { kind: 'user' } }), { surfaceOp: 'append' })
-    void rawCtx.sessionTitle.refresh(sInFlight).catch(() => {})
+    void bench.refreshTitle(sInFlight).catch(() => {})
     await Promise.resolve()
     sInFlight.append('turn/start', { turn: 1 })
-    sInFlight.append('turn/end', { turn: 1 })
-    await flushAsync()
-    assert.equal(llmAborted, false, 'turn/end 兜底不得 supersede 中止在途 LLM 命名请求')
-    resolveLlm?.()
-    await flushAsync()
-    assert.equal(rawCtx.sessionTitle.get(sInFlight)?.title, 'LLM 自动归纳标题', 'LLM 命名完成后应顺利生效（未被 fallback 锁死或中止）')
-    await providerDispose()
+    sInFlight.append('turn/end', { turn: 1, reason: { kind: 'completed' } })
+    await bench.flush()
+    assert.equal(llm.abortedCount(), 0, 'turn/end 兜底不得 supersede 中止在途 LLM 命名请求')
+    llm.resolveAll('LLM 自动归纳标题')
+    await bench.flush()
+    assert.equal(bench.getTitle(sInFlight)?.title, 'LLM 自动归纳标题', 'LLM 命名完成后应顺利生效（未被 fallback 锁死或中止）')
+
+    // 场景3：turn/end 同步关闭/注销会话后，延迟微任务不得对已关闭会话写入标题
+    const sClosed = bench.sessions.prepare(SessionId('s-bug631-closed'), { meta: { cwd: '/tmp/ws', agentPreset: 'lead' } })
+    const detachClosed = bench.sessions.enter(sClosed)
+    bench.sessions.announce(sClosed)
+    sClosed.append('user/message', createUserMessage(/** @type {any} */ ({
+      content: [{ type: 'image', attachment: { id: 'a2', mediaType: 'image/png', bytes: 10, sha256: '11' } }],
+      source: { kind: 'user' },
+    })), { surfaceOp: 'append' })
+    sClosed.append('turn/start', { turn: 1 })
+    sClosed.append('turn/end', { turn: 1, reason: { kind: 'completed' } })
+    detachClosed()
+    await bench.flush()
+    assert.equal(bench.sessions.get(sClosed.id), undefined, 'detachClosed 应已将 sClosed 移出活 SessionStore')
+    assert.equal(bench.getTitle(sClosed), undefined, '已注销/关闭会话绝不得被延迟微任务追加标题')
+    assert.deepEqual(bench.warns.filter((w) => w.includes('live session title fallback failed')), [], '关闭会话跳过兜底不得产生异常告警')
   } finally {
-    await ctx.fiber.dispose()
+    await bench.dispose()
   }
 })
 

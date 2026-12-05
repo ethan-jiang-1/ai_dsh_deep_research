@@ -77,11 +77,39 @@ test('write-boundary 放行正常研发改动、合法归档迁移与 .env.examp
   assert.equal(ok.ok, true, `合法变更不应被拦：${ok.reasons.join('；')}`)
 
   const allowedBump = evaluateStagedWriteBoundary({
-    stagedEntries: [{ status: 'M', path: 'vendor/dsh' }],
+    stagedEntries: [
+      { status: 'M', path: 'vendor/dsh' },
+      { status: 'M', path: '.gitmodules' },
+    ],
     vendorDirty: '',
     allowVendorPinBump: true,
   })
   assert.equal(allowedBump.ok, true)
+})
+
+test('vendor/dsh 绝对只读守卫：dirty 子模块、子路径文件与未授权 .gitmodules 即使带 ALLOW_VENDOR_PIN_BUMP=1 也受约束', () => {
+  const dirtyEvenWithBump = evaluateStagedWriteBoundary({
+    stagedEntries: [{ status: 'M', path: 'vendor/dsh' }],
+    vendorDirty: ' M apps/cli/src/bin.ts',
+    allowVendorPinBump: true,
+  })
+  assert.equal(dirtyEvenWithBump.ok, false, 'ALLOW_VENDOR_PIN_BUMP=1 绝不能豁免 vendor/dsh 工作树未提交改动')
+  assert.match(dirtyEvenWithBump.reasons.join('\n'), /只读铁律/)
+
+  const subpathEvenWithBump = evaluateStagedWriteBoundary({
+    stagedEntries: [{ status: 'A', path: 'vendor/dsh/README.md' }],
+    vendorDirty: '',
+    allowVendorPinBump: true,
+  })
+  assert.equal(subpathEvenWithBump.ok, false, '绝不允许向 vendor/dsh/ 子路径直接暂存文件')
+  assert.match(subpathEvenWithBump.reasons.join('\n'), /vendor\/dsh\//)
+
+  const gitmodulesWithoutBump = evaluateStagedWriteBoundary({
+    stagedEntries: [{ status: 'M', path: '.gitmodules' }],
+    vendorDirty: '',
+  })
+  assert.equal(gitmodulesWithoutBump.ok, false, '未经 ALLOW_VENDOR_PIN_BUMP=1 不得暂存 .gitmodules 改动')
+  assert.match(gitmodulesWithoutBump.reasons.join('\n'), /\.gitmodules/)
 })
 
 test('EXP-002 write-boundary 拦截把冻结 Note 用 git mv 移出 notes/archived/', () => {

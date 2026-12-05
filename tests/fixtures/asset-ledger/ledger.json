@@ -489,7 +489,7 @@
       "class": "check-gate",
       "cost": "fast-inproc",
       "uniqueClaim": "cli-exit-contract.test.mjs — 退出码契约的纯函数核（checks/lib/shared/cli-exit.mjs）。",
-      "oracleType": "canonical",
+      "oracleType": "self-referential",
       "sunset": "随门禁/台账合同退役"
     },
     {
@@ -813,6 +813,16 @@
       "sunset": "随被测模块删除"
     },
     {
+      "path": "tests/cockpit/client/cross-panel-state-machine.spec.mjs",
+      "domain": "cockpit",
+      "lane": "spec",
+      "class": "unit-pure",
+      "cost": "fast-inproc",
+      "uniqueClaim": "cross-panel-state-machine.spec.mjs — M3 ③ 侧栏 × ResearchHubPanel × 快捷键 跨面板工作区/归档/离页交错状态机属性测试。",
+      "oracleType": "canonical",
+      "sunset": "随被测模块删除"
+    },
+    {
       "path": "tests/cockpit/client/defaults/defaults-panel-confirm.spec.mjs",
       "domain": "cockpit",
       "lane": "spec",
@@ -943,6 +953,16 @@
       "sunset": "随被测模块删除"
     },
     {
+      "path": "tests/cockpit/client/method-library/method-library-state-machine.spec.mjs",
+      "domain": "cockpit",
+      "lane": "spec",
+      "class": "unit-pure",
+      "cost": "fast-inproc",
+      "uniqueClaim": "method-library-state-machine.spec.mjs — M3 ① MethodLibrary 操作队列 + 草稿/教练合并交错状态机属性测试。",
+      "oracleType": "canonical",
+      "sunset": "随被测模块删除"
+    },
+    {
       "path": "tests/cockpit/client/method-library/method-library-tool-card.spec.mjs",
       "domain": "cockpit",
       "lane": "spec",
@@ -969,7 +989,7 @@
       "class": "unit-pure",
       "cost": "fast-inproc",
       "uniqueClaim": "product-startup — GUI 侧工作区记忆的纯谓词（D40）；不碰 DOM/localStorage。",
-      "oracleType": "canonical",
+      "oracleType": "self-referential",
       "sunset": "随被测模块删除"
     },
     {
@@ -1039,6 +1059,16 @@
       "class": "unit-pure",
       "cost": "fast-inproc",
       "uniqueClaim": "brief-view.spec.mjs — BriefView / FinalToolbar / ResearchFinalTab 简报总览、16:9 演示、证据联动与 HTML 导出回归。",
+      "oracleType": "canonical",
+      "sunset": "随被测模块删除"
+    },
+    {
+      "path": "tests/cockpit/client/research-final/final-loading-state-machine.spec.mjs",
+      "domain": "cockpit",
+      "lane": "spec",
+      "class": "unit-pure",
+      "cost": "fast-inproc",
+      "uniqueClaim": "final-loading-state-machine.spec.mjs — M3 ② ResearchFinalTab 多产物（body/reader/brief/verdicts）加载与中止交错状态机属性测试。",
       "oracleType": "canonical",
       "sunset": "随被测模块删除"
     },
@@ -1199,7 +1229,7 @@
       "class": "unit-pure",
       "cost": "fast-inproc",
       "uniqueClaim": "run-source-browser 回归 —— `remote.workspaceFiles` → RunSource 的 wire 映射（keyless）。",
-      "oracleType": "canonical",
+      "oracleType": "self-referential",
       "sunset": "随被测模块删除"
     },
     {
@@ -1259,7 +1289,7 @@
       "class": "unit-pure",
       "cost": "fast-inproc",
       "uniqueClaim": "workspace-boot.spec.mjs — 启动期工作区选择/恢复的纯逻辑契约（2026-11-03 P4 拆分）。",
-      "oracleType": "canonical",
+      "oracleType": "structured",
       "sunset": "随被测模块删除"
     },
     {
@@ -1289,7 +1319,7 @@
       "class": "unit-pure",
       "cost": "fast-inproc",
       "uniqueClaim": "parseResearchRefToken：识别证据卡与计划节点，拒绝路径穿越与 _failed.md",
-      "oracleType": "canonical",
+      "oracleType": "structured",
       "sunset": "随被测模块删除"
     },
     {
@@ -1319,7 +1349,7 @@
       "class": "unit-pure",
       "cost": "fast-inproc",
       "uniqueClaim": "library-heading-codec.spec.mjs — 方法库 heading 的单一 codec（D51 迁移 II·S2）。",
-      "oracleType": "canonical",
+      "oracleType": "self-referential",
       "sunset": "随被测模块删除"
     },
     {
@@ -1329,7 +1359,7 @@
       "class": "unit-pure",
       "cost": "fast-inproc",
       "uniqueClaim": "类级守卫：同一段方法库标题文本，fold（读字段）与 upsert（定位行）必须同源。",
-      "oracleType": "canonical",
+      "oracleType": "structured",
       "sunset": "随被测模块删除"
     },
     {
@@ -1349,7 +1379,7 @@
       "class": "unit-pure",
       "cost": "fast-inproc",
       "uniqueClaim": "Method-library command authorization fold: UI owner prompt -> one matching tool call.",
-      "oracleType": "canonical",
+      "oracleType": "structured",
       "sunset": "随被测模块删除"
     },
     {
@@ -1379,7 +1409,7 @@
       "class": "unit-pure",
       "cost": "fast-inproc",
       "uniqueClaim": "Method Library workspace reads are complete only when the final page reaches EOF.",
-      "oracleType": "canonical",
+      "oracleType": "self-referential",
       "sunset": "随被测模块删除"
     },
     {
@@ -1389,7 +1419,7 @@
       "class": "unit-pure",
       "cost": "fast-inproc",
       "uniqueClaim": "方法库 upsert 回归（keyless）：保存闭环的写盘纯函数——同名覆盖、库头/其它条目保留、默认唯一。",
-      "oracleType": "canonical",
+      "oracleType": "structured",
       "sunset": "随被测模块删除"
     },
     {
@@ -1469,7 +1499,7 @@
       "class": "unit-pure",
       "cost": "fast-inproc",
       "uniqueClaim": "artifact-content 回归 — G25/G26 内容谓词与 BOM/CRLF 归一 PBT（R4 升级为 canonical）。",
-      "oracleType": "canonical",
+      "oracleType": "self-referential",
       "sunset": "随被测模块删除"
     },
     {
@@ -1489,7 +1519,7 @@
       "class": "unit-pure",
       "cost": "fast-inproc",
       "uniqueClaim": "brief-deck.spec.mjs — 视觉简报 JSON契约（brief-schema）+ 独立 HTML Deck 渲染器（deck-html）+ briefTargetOf 守卫。",
-      "oracleType": "canonical",
+      "oracleType": "structured",
       "sunset": "随被测模块删除"
     },
     {
@@ -1579,7 +1609,7 @@
       "class": "unit-pure",
       "cost": "fast-inproc",
       "uniqueClaim": "回执三态与落盘对账回归（receipt-fold）——子卡① ①-2（总卡发现 4：回执 ≠ 落地）。",
-      "oracleType": "canonical",
+      "oracleType": "self-referential",
       "sunset": "随被测模块删除"
     },
     {
@@ -1719,7 +1749,7 @@
       "class": "unit-pure",
       "cost": "fast-inproc",
       "uniqueClaim": "client 纯逻辑直测（W0-4 / S1）——测试资产围栏研究点名的 6 个无直测/无路径件：",
-      "oracleType": "canonical",
+      "oracleType": "self-referential",
       "sunset": "随被测模块删除"
     },
     {
@@ -1729,7 +1759,7 @@
       "class": "unit-pure",
       "cost": "fast-inproc",
       "uniqueClaim": "defaults-ui.spec.mjs — 项目默认按钮/面板的静态渲染（keyless；组件行为之外的最便宜截面）。",
-      "oracleType": "canonical",
+      "oracleType": "structured",
       "sunset": "随被测模块删除"
     },
     {
@@ -1839,7 +1869,7 @@
       "class": "unit-pure",
       "cost": "fast-inproc",
       "uniqueClaim": "content-effect.spec.mjs — 内容注入行挂载真实 DSH Cordis Context（D60 / R4 从手写 fake ctx 升级为真原语）。",
-      "oracleType": "self-referential",
+      "oracleType": "canonical",
       "sunset": "随被测模块删除"
     },
     {
@@ -1923,6 +1953,16 @@
       "sunset": "随被测模块删除"
     },
     {
+      "path": "tests/pack/contract/host-title-state-machine.spec.mjs",
+      "domain": "pack",
+      "lane": "spec",
+      "class": "unit-pure",
+      "cost": "fast-inproc",
+      "uniqueClaim": "host-title-state-machine.spec.mjs — M3 ④ Host 活/冷会话标题与恢复交错状态机属性测试。",
+      "oracleType": "canonical",
+      "sunset": "随被测模块删除"
+    },
+    {
       "path": "tests/pack/contract/lenses.spec.mjs",
       "domain": "pack",
       "lane": "spec",
@@ -1949,7 +1989,7 @@
       "class": "unit-pure",
       "cost": "fast-inproc",
       "uniqueClaim": "method-library-tool（host 半）的默认操作回归：`method_library_set_default` 的核对与回执",
-      "oracleType": "canonical",
+      "oracleType": "structured",
       "sunset": "随被测模块删除"
     },
     {
@@ -1959,7 +1999,7 @@
       "class": "unit-pure",
       "cost": "fast-inproc",
       "uniqueClaim": "method-library-tool-hmr.spec.mjs — `method-library-tool` 的注册生命周期（DSH 台阶三「Every registry gets an",
-      "oracleType": "self-referential",
+      "oracleType": "canonical",
       "sunset": "随被测模块删除"
     },
     {
@@ -2089,7 +2129,7 @@
       "class": "unit-pure",
       "cost": "fast-inproc",
       "uniqueClaim": "defaults-command.spec.mjs — `/research-defaults` 的核心：原子写、revision、stale、路径安全。",
-      "oracleType": "canonical",
+      "oracleType": "structured",
       "sunset": "随被测模块删除"
     },
     {
@@ -2099,7 +2139,7 @@
       "class": "unit-pure",
       "cost": "fast-inproc",
       "uniqueClaim": "defaults-effect.spec.mjs — host 行注册合同：context 名/order/插值 + 命令名/描述 + effect 回收。",
-      "oracleType": "canonical",
+      "oracleType": "structured",
       "sunset": "随被测模块删除"
     },
     {
@@ -2139,7 +2179,7 @@
       "class": "unit-pure",
       "cost": "fast-inproc",
       "uniqueClaim": "fetch-fallback policy — 本地抓取失败 → DeepSeek Fetch API 回退的纯判据（D31）。",
-      "oracleType": "canonical",
+      "oracleType": "self-referential",
       "sunset": "随被测模块删除"
     },
     {
@@ -2179,7 +2219,7 @@
       "class": "unit-pure",
       "cost": "fast-inproc",
       "uniqueClaim": "dsh-home 解析件 — pack 的 scaffold/preflight 与 DSH 上游 util/home-paths 差分契约（R4）。",
-      "oracleType": "self-referential",
+      "oracleType": "canonical",
       "sunset": "随被测模块删除"
     },
     {
@@ -2229,7 +2269,7 @@
       "class": "unit-pure",
       "cost": "fast-inproc",
       "uniqueClaim": "startup — 产品 Host 启动行（D40）：env/设置 → 登记工作区 → best-effort Lead 会话。",
-      "oracleType": "canonical",
+      "oracleType": "structured",
       "sunset": "随被测模块删除"
     },
     {
@@ -2249,7 +2289,7 @@
       "class": "unit-pure",
       "cost": "fast-inproc",
       "uniqueClaim": "first-attempt.spec.mjs — 穿透 Retry-Masking 的首次尝试指标与 dsh-session-stats 口径回归。",
-      "oracleType": "canonical",
+      "oracleType": "structured",
       "sunset": "随被测模块删除"
     },
     {
@@ -2269,7 +2309,7 @@
       "class": "unit-pure",
       "cost": "fast-inproc",
       "uniqueClaim": "run-dashboard 回归 — RFC notes/archived/feature/2026-09-24-m2-run-dashboard.md 的 keyless 验收：",
-      "oracleType": "canonical",
+      "oracleType": "structured",
       "sunset": "随被测模块删除"
     },
     {
@@ -2349,7 +2389,7 @@
       "class": "unit-pure",
       "cost": "fast-inproc",
       "uniqueClaim": "ask-drive 回归 — ask 卡代答驱动策略与裁决（keyless；BUG-004/BUG-005 的契约钉）。",
-      "oracleType": "canonical",
+      "oracleType": "structured",
       "sunset": "随被测模块删除"
     },
     {
@@ -2569,7 +2609,7 @@
       "class": "unit-pure",
       "cost": "fast-inproc",
       "uniqueClaim": "findings-contract.spec.mjs — findings gap 四态 / lens_gaps 消费者 / scope_role 闭集（BUG-252 / 256 / 253）。",
-      "oracleType": "canonical",
+      "oracleType": "structured",
       "sunset": "随被测模块删除"
     },
     {
@@ -2589,7 +2629,7 @@
       "class": "unit-pure",
       "cost": "fast-inproc",
       "uniqueClaim": "node-gate-contracts 回归 — D28 契约纪元：run.md 的 contract 优先于 mtime；旧场才回退交付日。",
-      "oracleType": "canonical",
+      "oracleType": "structured",
       "sunset": "随被测模块删除"
     },
     {
@@ -2599,7 +2639,7 @@
       "class": "unit-pure",
       "cost": "fast-inproc",
       "uniqueClaim": "node-gate-delivery —— 交付相关门：门②/③/④、门A、终局 readiness、D28/读者版边界。",
-      "oracleType": "canonical",
+      "oracleType": "structured",
       "sunset": "随被测模块删除"
     },
     {
@@ -2609,7 +2649,7 @@
       "class": "unit-pure",
       "cost": "fast-inproc",
       "uniqueClaim": "node-gate-leads —— 门L（leads.md 方向/分级/覆盖/断代）与 BUG-038 分级判据。",
-      "oracleType": "canonical",
+      "oracleType": "structured",
       "sunset": "随被测模块删除"
     },
     {
@@ -2629,7 +2669,7 @@
       "class": "unit-pure",
       "cost": "fast-inproc",
       "uniqueClaim": "node-gate-session —— 会话面门：门①（HITL1 签名/绑定/断代）与门R（标题重复退化）。",
-      "oracleType": "canonical",
+      "oracleType": "structured",
       "sunset": "随被测模块删除"
     },
     {
@@ -2689,7 +2729,7 @@
       "class": "unit-pure",
       "cost": "fast-inproc",
       "uniqueClaim": "provenance 回归 — local-file 哈希/孤儿/绝对路径；离线审计在无语料时以 provenance 为准。",
-      "oracleType": "canonical",
+      "oracleType": "structured",
       "sunset": "随被测模块删除"
     },
     {
@@ -2749,7 +2789,7 @@
       "class": "unit-pure",
       "cost": "fast-inproc",
       "uniqueClaim": "run-context 回归 —— run bundle 的读面（keyless）：三位置发现、同名优先级、分页到 eof、",
-      "oracleType": "canonical",
+      "oracleType": "self-referential",
       "sunset": "随被测模块删除"
     },
     {
@@ -2819,7 +2859,7 @@
       "class": "unit-pure",
       "cost": "fast-inproc",
       "uniqueClaim": "topics 值解析回归（BUG-428 / BUG-429）：`lenses` 与 `depends_on` 的**值文法**只有一份实现。",
-      "oracleType": "canonical",
+      "oracleType": "self-referential",
       "sunset": "随被测模块删除"
     },
     {
@@ -3159,7 +3199,7 @@
       "class": "unit-pure",
       "cost": "fast-inproc",
       "uniqueClaim": "run-fold 回归 — 观察面共享步骤条与回边版本折算 + PBT 状态机单调性质（R4 升级为 canonical）。",
-      "oracleType": "canonical",
+      "oracleType": "self-referential",
       "sunset": "随被测模块删除"
     },
     {

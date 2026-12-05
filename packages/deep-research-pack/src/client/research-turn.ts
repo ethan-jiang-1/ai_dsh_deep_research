@@ -9,6 +9,7 @@ import type {
 } from '@deepseek-ai/dsh-client-ui-conversation/client'
 import { primaryPathOfToolArgs, WRITE_TOOLS } from '../lib/events/journal-wire.ts'
 import { finalPathOf } from '../lib/run/final-target.ts'
+import { asRecord } from '../lib/shared/text-fold.ts'
 import { isBundleTopLevelFile } from '../lib/run/run-context.ts'
 import { RESEARCH_TURN_DATA_KEY } from './keys.ts'
 
@@ -66,26 +67,20 @@ function addTrackedMilestone(
 // 合法 bundle 顶层容器校验统一委托 lib/run/run-context.ts#isBundleTopLevelFile，保持单一路径事实源（BUG-621）。
 
 function toolResultOutcomeOf(data: unknown): { readonly callId: string | null; readonly failed: boolean } {
-  if (typeof data !== 'object' || data === null) return { callId: null, failed: false }
-  const d = data as {
-    readonly callId?: unknown
-    readonly isError?: unknown
-    readonly error?: unknown
-    readonly message?: {
-      readonly source?: { readonly callId?: unknown }
-      readonly content?: unknown
-    }
-  }
+  const d = asRecord(data)
+  if (d === null) return { callId: null, failed: false }
+  const message = asRecord(d.message)
+  const source = asRecord(message?.source)
   let callId: string | null = typeof d.callId === 'string' && d.callId !== ''
     ? d.callId
-    : typeof d.message?.source?.callId === 'string' && d.message.source.callId !== ''
-      ? d.message.source.callId
+    : typeof source?.callId === 'string' && source.callId !== ''
+      ? source.callId
       : null
   let failed = d.isError === true || (d.error !== undefined && d.error !== null)
-  const blocks = Array.isArray(d.message?.content) ? d.message.content : []
+  const blocks = Array.isArray(message?.content) ? message.content : []
   for (const block of blocks) {
-    if (typeof block !== 'object' || block === null) continue
-    const b = block as { readonly toolCallId?: unknown; readonly isError?: unknown }
+    const b = asRecord(block)
+    if (b === null) continue
     if (callId === null && typeof b.toolCallId === 'string' && b.toolCallId !== '') {
       callId = b.toolCallId
     }
@@ -112,41 +107,40 @@ export function selectResearchMilestones(owner: { readonly turn: TurnLocation; r
 export const researchTurnDefinition: ConversationNodeDefinition<ResearchTurnState> = {
   kind: RESEARCH_TURN_DATA_KEY,
   match: (event) => {
-    const rec = event as { type: string; data?: { turn?: number } }
-    if (rec.type === 'turn/start' && typeof rec.data?.turn === 'number') {
-      return { id: String(rec.data.turn), role: 'start' }
+    const rec = asRecord(event)
+    const data = asRecord(rec?.data)
+    if (rec?.type === 'turn/start' && typeof data?.turn === 'number') {
+      return { id: String(data.turn), role: 'start' }
     }
-    if ((rec.type === 'tool/call' || rec.type === 'tool/result' || rec.type === 'deliverables/presented') && typeof rec.data?.turn === 'number') {
-      return { id: String(rec.data.turn), role: 'update' }
+    if ((rec?.type === 'tool/call' || rec?.type === 'tool/result' || rec?.type === 'deliverables/presented') && typeof data?.turn === 'number') {
+      return { id: String(data.turn), role: 'update' }
     }
     return null
   },
   start: (_context, match) => {
-    const rec = match.event as { type: string; data?: { turn?: number } }
-    return { turn: rec.data?.turn ?? 0, milestones: [], tracked: [], failedCallIds: [] }
+    const data = asRecord(asRecord(match.event)?.data)
+    return { turn: typeof data?.turn === 'number' ? data.turn : 0, milestones: [], tracked: [], failedCallIds: [] }
   },
   update: (context, match) => {
-    const rec = match.event as {
-      type: string
-      seq?: number
-      data?: { name?: string; callId?: unknown; arguments?: unknown; files?: readonly { path?: unknown }[] }
-    }
+    const rec = asRecord(match.event)
+    if (rec === null) return context.state
+    const data = asRecord(rec.data)
     const seq = typeof rec.seq === 'number' ? rec.seq : 0
     const prevTracked = context.state.tracked ?? context.state.milestones.map((milestone) => ({ milestone }))
     const prevFailed = context.state.failedCallIds ?? []
 
     if (rec.type === 'tool/result') {
-      const { callId, failed } = toolResultOutcomeOf(rec.data)
+      const { callId, failed } = toolResultOutcomeOf(data)
       if (!failed || callId === null || prevFailed.includes(callId)) return context.state
       const failedCallIds = [...prevFailed, callId]
       const milestones = visibleMilestonesOf(prevTracked, failedCallIds)
       return { ...context.state, tracked: prevTracked, failedCallIds, milestones }
     }
 
-    if (rec.type === 'tool/call' && typeof rec.data?.name === 'string' && WRITE_TOOLS.has(rec.data.name)) {
-      const path = primaryPathOfToolArgs(rec.data.arguments)
+    if (rec.type === 'tool/call' && typeof data?.name === 'string' && WRITE_TOOLS.has(data.name)) {
+      const path = primaryPathOfToolArgs(data.arguments)
       if (path === null) return context.state
-      const callId = typeof rec.data.callId === 'string' && rec.data.callId !== '' ? rec.data.callId : undefined
+      const callId = typeof data.callId === 'string' && data.callId !== '' ? data.callId : undefined
       if (callId !== undefined && prevFailed.includes(callId)) return context.state
       let nextKind: ResearchMilestoneKind | null = null
       if (isBundleTopLevelFile(path, 'protocol.json')) nextKind = 'protocol'
@@ -165,9 +159,9 @@ export const researchTurnDefinition: ConversationNodeDefinition<ResearchTurnStat
       }
     }
 
-    if (rec.type === 'deliverables/presented' && Array.isArray(rec.data?.files)) {
-      const candidates = rec.data.files
-        .map((f) => finalPathOf(f?.path))
+    if (rec.type === 'deliverables/presented' && Array.isArray(data?.files)) {
+      const candidates = data.files
+        .map((f) => finalPathOf(asRecord(f)?.path))
         .filter((p): p is string => p !== null)
       if (candidates.length === 0) return context.state
       // 单次多文件交付优先读者版，其次正式定稿 vN.md，最后才回落工作草稿 final.md（BUG-440 / BUG-621）。

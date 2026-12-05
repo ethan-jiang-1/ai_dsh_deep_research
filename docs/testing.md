@@ -2,7 +2,7 @@
 
 > 性质：**合同**（评估怎么判、改动配什么证据、检查落哪一层；只写 now）。改评估标准本身须同变更落决策 Note 进 `notes/`，不悄悄改；时变状态不住本文件。
 > L0 全量门禁逐条台账 = [reference/gates-ledger.generated.md](./reference/gates-ledger.generated.md)（自动生成）；全量命令字典 = [reference/commands.md](./reference/commands.md)。
-> 制度依据 = [测试命名四车道 Note](../notes/implemented/testing/2026-11-13-test-naming-lanes.md) · [三环四账五关 Note](../notes/implemented/testing/2026-11-13-test-strategy-operating-model.md) · [制度化交付 Note](../notes/implemented/testing/2026-11-13-test-strategy-institutionalization.md) · [验证层 Oracle 独立化 Note](../notes/implemented/testing/2026-11-14-verification-oracle-hardening.md) · [守卫契约加固 Note](../notes/implemented/bug-fix/2026-11-16-guard-contract-hardening.md) · [E2E 发现雷达与 DSH 原语下沉 Note](../notes/implemented/testing/2026-11-29-e2e-as-radar-dsh-native-assets.md) · [场景证据层对齐 Note](../notes/implemented/testing/2026-11-30-snapshots-vendor-alignment.md)。
+> 制度依据 = [测试命名四车道 Note](../notes/implemented/testing/2026-11-13-test-naming-lanes.md) · [三环四账五关 Note](../notes/implemented/testing/2026-11-13-test-strategy-operating-model.md) · [制度化交付 Note](../notes/implemented/testing/2026-11-13-test-strategy-institutionalization.md) · [验证层 Oracle 独立化 Note](../notes/implemented/testing/2026-11-14-verification-oracle-hardening.md) · [守卫契约加固 Note](../notes/implemented/bug-fix/2026-11-16-guard-contract-hardening.md) · [E2E 发现雷达与 DSH 原语下沉 Note](../notes/implemented/testing/2026-11-29-e2e-as-radar-dsh-native-assets.md) · [场景证据层对齐 Note](../notes/implemented/testing/2026-11-30-snapshots-vendor-alignment.md) · [质量架构 v2 Note](../notes/implemented/testing/2026-12-05-quality-architecture-v2.md)。
 
 ## 0. 一句话与权威血缘
 
@@ -202,6 +202,17 @@
 3. **Judge 校准与防抵消漂移**：生产 Critic 不在提示词挂载误报偏好；对照 [埋雷校准集](../tests/fixtures/critic-calibration/README.md) 与 [judge-calibration](../checks/lib/probes/judge-calibration.mjs) 拆报 `TPR`、`TNR`、`leniency` 与 `Youden J`，联合门控 `|ΔJ|` / `|ΔTPR|` / `|ΔTNR|`，堵住双侧反向抵消。
 4. **独立上下文复核与连续两次盲修熔断**：触及跨面架构、验证入口、宪章或评测语料时，交付审查须由[独立上下文子代理](../.agents/skills/reviewing-a-delivery/SKILL.md)执行；同一断言连续两轮未取得清晰根因归因即触发盲修熔断，停手复核架构而不是继续碰运气试错。
 5. **周期减法代谢与带分母逃逸率**：定期按 DSH `dsh-find-simplifications` 对 `self-referential` 用例与冗余静态检查执行减法代谢（详情归 [guide/dev-loop](./guides/dev-loop.md) 与 [逃逸率台账](./reference/escape-rate-ledger.md)）；任何缺陷复盘或长期趋势统计必须显式列出窗口提交/运行分母，严禁只报绝对故障计数。
+
+### 2.6 质量工程架构 v2：真契约、成功之坑与反虚荣北极星
+
+<a id="quality-architecture-v2"></a>
+
+基于 `BUG-515..639` 六波探索逃逸复盘（依据 = [质量架构 v2 Note](../notes/implemented/testing/2026-12-05-quality-architecture-v2.md)），本仓在 D54–D62 基础上追加四条工程铁律并冻结新增纯文档/元数据 L0 门禁：
+
+1. **编译器语义墙与唯一防腐缝（`dsh-seam.ts`）**：`pack-deps` 进 L0 `verify` 与 Push CI 产物闭包；`semantic-guardrails` 经真实 `ts.TypeChecker` 锁死 `src/` 类型逃逸棘轮（`checks/type-escape-baseline.json`，新文件与增量 0 容忍；外部 DSH 适配集中于受审 `src/{client,host}/dsh-seam.ts`）、BOM-safe JSON 读入口、大小写无关 `.md` 判定与跨进程文件锁同构契约。
+2. **成功之坑（真 DSH 运行时夹具 + 双面类型棘轮）**：新增客户端/Host 测试优先装配 [dsh-client-bench-helpers.ts](../tests/cockpit/dsh-client-bench-helpers.ts)（真 `LayoutController` / `SlotRegistry` / `LocaleRuntime`）与 [dsh-host-bench-helpers.ts](../tests/pack/dsh-host-bench-helpers.ts)（真 `SessionStore` / `SessionTitleService` + 经 `session-format-v0-to-v1` 校验的规范 wire 事件构造器），禁止手写虚构宿主字段的影子 Stub；`tests/cockpit/**` 由 `tsconfig.tests-client.json` + `checks/checkjs-client-baseline.json` 独立棘轮把守（新文件 0 诊断），高危交互机以 `fast-check` 操作序列属性测试锁死不变量。
+3. **诚实仪表盘与覆盖率雷达**：`asset-ledger` 的 `canonical` 判据必须命中真实 `vendor/dsh` 原语/规范语料/契约层/盘面正本（已取消 `prodImports.length >= 2` 虚高捷径）；`pnpm test:coverage:src` 按 `packages/deep-research-pack/src/**` 输出 per-file 覆盖率雷达（纯诊断，不设盲目百分比硬红线）；`client-load.entry` 仅在真实 OOM 风险时预检早退，常态高负载只告警不误判 `NOT-RUN`。
+4. **四条反虚荣北极星指标**：长期质量演进只盯 ① `src/` 非缝层类型逃逸数（只降不升）；② 真 DSH 原语测试占比；③ 合入后 7 天 P0/P1 逃逸密度（每千净增行）；④ 验证资产效率比 `LOC(tests+checks)/LOC(src)`（只控不涨，冻结纯文档/元数据 L0 门禁）。
 
 #### DSH 原生测试武器库（5 类现成武器，覆盖 `vendor/dsh/packages/test-support/` 全家桶，零新依赖）
 

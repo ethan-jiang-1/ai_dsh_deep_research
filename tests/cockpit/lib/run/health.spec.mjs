@@ -11,6 +11,15 @@ import { fileURLToPath } from 'node:url'
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..', '..')
 import assert from 'node:assert/strict'
 import { runHealthOf, stalledBannerOf, DEFAULT_STALL_MS } from '../../../../packages/deep-research-pack/src/lib/run/health.ts'
+import {
+  canonicalLlmRetry,
+  canonicalStepEnd,
+  canonicalStepStart,
+  canonicalToolCall,
+  canonicalToolResult,
+  canonicalTurnEnd,
+  canonicalTurnStart,
+} from '../../../pack/dsh-host-bench-helpers.ts'
 
 const T = 1_800_000_000_000
 const event = (type, time, data = {}) => ({ type, time, data })
@@ -24,7 +33,10 @@ test('无事件：不告警，未知保持 null', () => {
 })
 
 test('静默超阈值 + 最后回合错误 → stalled', () => {
-  const events = [event('turn/start', T - DEFAULT_STALL_MS - 60_000), event('llm/retry', T - DEFAULT_STALL_MS - 30_000, { failure: { message: 'DeepSeek Messages stream idle timeout', code: 'TIMEOUT' } })]
+  const events = [
+    canonicalTurnStart({ seq: 1, time: T - DEFAULT_STALL_MS - 60_000, turn: 1 }),
+    canonicalLlmRetry({ seq: 2, time: T - DEFAULT_STALL_MS - 30_000, turn: 1, step: 1, message: 'DeepSeek Messages stream idle timeout', code: 'TIMEOUT' }),
+  ]
   const health = runHealthOf(events, { now: T })
   assert.equal(health.lastTurnError, 'DeepSeek Messages stream idle timeout')
   assert.equal(health.quietMs, DEFAULT_STALL_MS + 30_000)
@@ -102,13 +114,17 @@ test('BUG-351：时间推进面在位（hook 以 tick 驱动 now，不冻结在 
 // 红配方：去掉 health.ts 的悬空回合判据 → 下面第一例红（false !== true）；还原 → 绿。
 test('BUG-507：回合悬空（tool/result 后再无活动）超阈值 → stalled（静默死亡必须可见）', () => {
   const events = [
-    event('turn/start', T - DEFAULT_STALL_MS - 120_000),
-    event('step/start', T - DEFAULT_STALL_MS - 110_000, { turn: 7, step: 6 }),
-    event('tool/call', T - DEFAULT_STALL_MS - 100_000, { turn: 7, step: 6, name: 'ask_user_question' }),
-    event('tool/result', T - DEFAULT_STALL_MS - 90_000, {
+    canonicalTurnStart({ seq: 1, time: T - DEFAULT_STALL_MS - 120_000, turn: 7 }),
+    canonicalStepStart({ seq: 2, time: T - DEFAULT_STALL_MS - 110_000, turn: 7, step: 6 }),
+    canonicalToolCall({ seq: 3, time: T - DEFAULT_STALL_MS - 100_000, turn: 7, step: 6, callId: 'c-ask', name: 'ask_user_question' }),
+    canonicalToolResult({
+      seq: 4,
+      time: T - DEFAULT_STALL_MS - 90_000,
       turn: 7,
       step: 6,
-      message: { role: 'tool', content: [{ type: 'text', text: 'Error: ask_user_question was aborted before the user answered' }] },
+      callId: 'c-ask',
+      isError: true,
+      text: 'Error: ask_user_question was aborted before the user answered',
     }),
   ]
   const health = runHealthOf(events, { now: T })
@@ -141,8 +157,10 @@ test('BUG-507 负控：最后事件是 tool/call（长工具在飞）→ 不判�
 // 红配方：删掉 health.ts 的 reason 分支 → 本例红（stalled false / lastTurnError null）。
 test('BUG-509：turn/end 的 reason.error 计入最后回合错误并触发停摆', () => {
   const events = [
-    event('turn/start', T - DEFAULT_STALL_MS - 120_000),
-    event('turn/end', T - DEFAULT_STALL_MS - 90_000, {
+    canonicalTurnStart({ seq: 1, time: T - DEFAULT_STALL_MS - 120_000, turn: 1 }),
+    canonicalTurnEnd({
+      seq: 2,
+      time: T - DEFAULT_STALL_MS - 90_000,
       turn: 1,
       reason: { kind: 'error', error: { message: 'llm-deepseek: no API key for provider route "deepseek-official"', code: 'MISSING_CREDENTIAL' } },
     }),
@@ -206,38 +224,54 @@ test('BUG-574 runHealthOf：识别 data.isError === true 的 tool/result 错误�
 // 对规范 DSH wire 格式的 tool/result（isError 在 message.content[0].isError，文本在嵌套 content[].text，data.error 仅有 code/name）静默漏报或丢失错误文本。
 // 红配方：去掉嵌套 tool-result 块与 data.error.code 读取 → 本例 lastTurnError=null 红。
 test('BUG-599 runHealthOf：识别规范 DSH tool/result 嵌套 tool-result 块内 isError/content[].text 及 data.error.code', () => {
-  const canonicalErrEvent = event('tool/result', T - DEFAULT_STALL_MS - 90_000, {
+  const canonicalErrEvent = canonicalToolResult({
+    seq: 2,
+    time: T - DEFAULT_STALL_MS - 90_000,
     turn: 1,
     step: 1,
+    messageId: 'm-599',
+    callId: 'c1',
+    isError: true,
+    text: 'upstream search timeout',
     error: { name: 'ToolError', code: 'TOOL_EXECUTION_FAILED' },
-    message: {
-      id: 'm-599',
-      role: 'user',
-      content: [
-        {
-          type: 'tool-result',
-          toolCallId: 'c1',
-          isError: true,
-          content: [{ type: 'text', text: 'upstream search timeout' }],
-        },
-      ],
-      source: { kind: 'tool', callId: 'c1', name: 'web_search' },
-    },
   })
   const h1 = runHealthOf([
-    event('turn/start', T - DEFAULT_STALL_MS - 120_000),
+    canonicalTurnStart({ seq: 1, time: T - DEFAULT_STALL_MS - 120_000, turn: 1 }),
     canonicalErrEvent,
-    event('step/end', T - DEFAULT_STALL_MS - 80_000, { turn: 1, step: 1 }),
+    canonicalStepEnd({ seq: 3, time: T - DEFAULT_STALL_MS - 80_000, turn: 1, step: 1 }),
   ], { now: T })
   assert.equal(h1.lastTurnError, 'upstream search timeout', '嵌套 tool-result 文本不得被吞掉（即使无 Error: 前缀）')
   assert.equal(h1.stalled, true, '携带规范 tool/result 失败后停在 step/end 超静默阈值须判 stalled')
 
-  const noTextErrEvent = event('tool/result', T - DEFAULT_STALL_MS - 90_000, {
+  const noTextErrEvent = canonicalToolResult({
+    seq: 2,
+    time: T - DEFAULT_STALL_MS - 90_000,
+    turn: 1,
+    step: 1,
+    callId: 'c2',
+    isError: true,
+    contentBlocks: [],
     error: { name: 'ToolError', code: 'TOOL_EXECUTION_FAILED' },
-    message: {
-      content: [{ type: 'tool-result', toolCallId: 'c2', isError: true, content: [] }],
-    },
   })
-  const h2 = runHealthOf([event('turn/start', T - DEFAULT_STALL_MS - 120_000), noTextErrEvent], { now: T })
+  const h2 = runHealthOf([
+    canonicalTurnStart({ seq: 1, time: T - DEFAULT_STALL_MS - 120_000, turn: 1 }),
+    noTextErrEvent,
+  ], { now: T })
   assert.equal(h2.lastTurnError, 'TOOL_EXECUTION_FAILED', '无文本但有 data.error.code 时须回退可读错误码')
+
+  const isErrorOnlyEvent = canonicalToolResult({
+    seq: 2,
+    time: T - DEFAULT_STALL_MS - 90_000,
+    turn: 1,
+    step: 1,
+    callId: 'c3',
+    isError: true,
+    text: 'nested isError without data.error',
+  })
+  const h3 = runHealthOf([
+    canonicalTurnStart({ seq: 1, time: T - DEFAULT_STALL_MS - 120_000, turn: 1 }),
+    isErrorOnlyEvent,
+  ], { now: T })
+  assert.equal(h3.lastTurnError, 'nested isError without data.error', '仅靠嵌套 tool-result.isError=true（无 data.error）也必须提取嵌套文本')
+  assert.equal(h3.stalled, true)
 })

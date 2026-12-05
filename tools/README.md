@@ -88,7 +88,8 @@
 |---|---|
 | test/run-silent.mjs | 测试输出背压包装（`pnpm test:silent`）：全绿单行汇总、失败全量倾倒并写 `runtime/smoke-workspace/run-silent.last.log`；解析 `executed_tests > 0` 与 `skipped == 0`，拦 0 用例空跑与过滤零命中 |
 | test/pre-commit-scope.mjs | 消费 `checks/lib/harness/change-scope-route.mjs` 解析暂存区路径并展开对应测试文件清单，供 `hooks/pre-commit` 把日常 commit 控制在 `<15s` 量级 |
-| test/checkjs-baseline.mjs | 测试件 `checkJs` 棘轮基线维护（`pnpm typecheck:tests`）：报告总量 vs 基线、回归与新文件；`--lower` 只在总量下降时重写 `checks/checkjs-baseline.json`，拒绝上调 |
+| test/checkjs-baseline.mjs | 测试件 `checkJs` 棘轮基线维护（`pnpm typecheck:tests`）：报告总量 vs 基线、回归与新文件；`--lower` 只在总量下降时重写 `checks/checkjs-baseline.json`（`--client` 维护 `checks/checkjs-client-baseline.json`），拒绝上调 |
+| test/src-coverage.mjs | `packages/deep-research-pack/src/**` per-file V8 覆盖率诊断雷达（`pnpm test:coverage:src`）：按分支覆盖率升序输出低覆盖文件，纯诊断不立盲目硬红线 |
 
 ## 根级配置（非面）
 

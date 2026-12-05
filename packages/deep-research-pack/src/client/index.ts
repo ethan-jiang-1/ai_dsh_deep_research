@@ -11,7 +11,7 @@ import type { MainPanelId } from '@deepseek-ai/dsh-client-ui-layout/client'
 import type {} from '@deepseek-ai/dsh-client-ui-renderer/client'
 import type {} from '@deepseek-ai/dsh-client-ui-session/client'
 import type {} from '@deepseek-ai/dsh-client-ui-sidebar-right/client'
-import type { DraftInitializationOptions } from '@deepseek-ai/dsh-client-ui-conversation/client'
+import type {} from '@deepseek-ai/dsh-client-ui-conversation/client'
 import type {} from '@deepseek-ai/dsh-client-locale/client'
 import type {} from '@deepseek-ai/dsh-client-ui-sidebar/client'
 import { en, zh, type DeepResearchPackLocaleKey } from './locales.ts'
@@ -61,7 +61,7 @@ import { createSessionStreamStore } from './session-stream-store.ts'
 import { ResearchHeaderPill } from './ResearchHeaderPill.tsx'
 import { researchTurnDefinition } from './research-turn.ts'
 import { ResearchMilestoneCard } from './ResearchMilestoneCard.tsx'
-import { createWorkspaceBoot, type SessionsLike, type UiWorkspaceLike, type WorkspacesLike } from './workspace-boot.ts'
+import { createWorkspaceBoot } from './workspace-boot.ts'
 import { installHeroHeadlineOverrideStyles, installMethodCoachPortalStyles, installMethodLibrarySelectionStyles, installQuestionCardNarrowFix } from './styles.ts'
 import { createWorkspaceFiles } from './workspace-files.ts'
 import { createCoachSessions } from './coach-sessions.ts'
@@ -73,10 +73,16 @@ import { createDefaultsStore } from './defaults/store.ts'
 import { ResearchHubIcon, ResearchHubPanel } from './ResearchHubPanel.tsx'
 import { registerResearchSidebar } from './research-sidebar-wiring.ts'
 import {
+  clientServiceGetterOf,
+  clientSessionsOf,
+  clientUiWorkspaceOf,
+  clientWorkspacesOf,
+} from './dsh-seam.ts'
+import {
   CURRENT_SESSION_KEY, PRODUCT_WORKSPACE_KEY,
   buildStartResearchOptions, pickStartWorkspaceId, readCurrentSessionId,
 } from './startup.ts'
-import { createHubNavControl, createRightbarNav, type WorkspaceNavLike } from './rightbar-nav.ts'
+import { createHubNavControl, createRightbarNav } from './rightbar-nav.ts'
 import { isFinalAddress } from '../lib/run/final-target.ts'
 import { interpretDefaultsCommandResult } from '../lib/events/research-references.ts'
 import { isEvidenceAddress } from '../lib/run/evidence-card.ts'
@@ -110,9 +116,9 @@ export function apply(ctx: ClientContext): void {
     scoped.effect(() => () => streamStore.dispose(), 'deep-research-pack: session stream store')
 
     const boot = createWorkspaceBoot({
-      workspaces: scoped.workspaces as unknown as WorkspacesLike,
-      sessions: scoped.sessions as unknown as SessionsLike,
-      uiWorkspace: (scoped as unknown as { uiWorkspace: UiWorkspaceLike }).uiWorkspace,
+      workspaces: clientWorkspacesOf(scoped),
+      sessions: clientSessionsOf(scoped),
+      uiWorkspace: clientUiWorkspaceOf(scoped),
       storage: localStorage,
     })
     const { chooseWorkspace, ensureProductWorkspace, workspaceOf } = boot
@@ -134,7 +140,7 @@ export function apply(ctx: ClientContext): void {
 
     const { sendInstruction } = createLeadPrompt({ prompt: (input, signal) => remoteSession.prompt(input as never, signal) }, t)
     const { ensureCoachSession, sendCoach, migrateKnownCoachTitles } = createCoachSessions(
-      scoped as unknown as { get(name: string): unknown },
+      clientServiceGetterOf(scoped),
       {
         rename: (input) => remoteSession.rename(input),
         prompt: (input, signal) => remoteSession.prompt(input as never, signal),
@@ -205,7 +211,7 @@ export function apply(ctx: ClientContext): void {
 
     // ── 导航与资源打开闭包 ──
     const runSource = (sessionId: SessionId) => browserRunSource(workspaceFiles, sessionId, workspaceOf(sessionId)?.path)
-    const uiWorkspaceNav = (scoped as unknown as { uiWorkspace: WorkspaceNavLike }).uiWorkspace
+    const uiWorkspaceNav = clientUiWorkspaceOf(scoped)
     const {
       openFinal, openEvidence, openSession: rawOpenSession, openMember,
       revealStatusTab, revealGraphTab, openSessionFinal: rawOpenSessionFinal, toggleRightFullscreen, dispose: disposeRightbarNav,
@@ -219,12 +225,8 @@ export function apply(ctx: ClientContext): void {
     let getSidebarWorkspacePath: (() => string | null) | undefined
     const startResearch = (prompt?: string, preferredCwd?: string) => {
       if (!canLeaveActivePanel()) return
-      const uiWs = (scoped as unknown as {
-        uiWorkspace: UiWorkspaceLike & {
-          startSession(workspaceId?: string, options?: DraftInitializationOptions & { readonly agentPreset?: string }): void
-        }
-      }).uiWorkspace
-      const snap = (scoped.workspaces as unknown as WorkspacesLike).list.getSnapshot()
+      const uiWs = clientUiWorkspaceOf(scoped)
+      const snap = clientWorkspacesOf(scoped).list.getSnapshot()
       const savedId = typeof localStorage !== 'undefined' ? localStorage.getItem(PRODUCT_WORKSPACE_KEY) : null
       const activeSid = scoped.sidebarRight.mounted.getSnapshot()
         ?? (readCurrentSessionId(typeof localStorage !== 'undefined' ? localStorage.getItem(CURRENT_SESSION_KEY) : null) as SessionId | null)
@@ -236,9 +238,7 @@ export function apply(ctx: ClientContext): void {
       uiWs.startSession(pickStartWorkspaceId(snap.items, currentWsId, savedId), buildStartResearchOptions(prompt))
     }
 
-    const sessionsController = scoped.sessions as unknown as {
-      using?: (id: SessionId, opts: { readonly source: string }, fn: () => Promise<void>) => Promise<unknown>
-    }
+    const sessionsController = clientSessionsOf(scoped)
     const sidebarWiring = registerResearchSidebar(scoped, {
       startResearch: (preferredCwd?: string, prompt?: string) => { startResearch(prompt, preferredCwd) },
       openSession,

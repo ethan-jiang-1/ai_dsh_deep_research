@@ -1,0 +1,27 @@
+{
+  // 客户端测试类型面与 tsx 源码解析门面（补齐 D62 留待另轮的 tests/cockpit 欠账）：
+  // 直接继承 vendor/dsh/tsconfig.base.client.json（保留全量 vendor 源码 paths 映射 + DOM / JSX 面），
+  // 保证 fresh clone 与 CI keyless（无 vendor-build.sh / 无 vendor/dsh/**/lib/）下 tsx 与 tsc 均直达源码。
+  // 新写入的 tests/cockpit/**/* 文件必须零诊断；历史 .mjs 受独立棘轮（checks/checkjs-client-baseline.json）只降不升把守。
+  "extends": "./vendor/dsh/tsconfig.base.client.json",
+  "compilerOptions": {
+    "rootDir": ".",
+    "jsx": "react-jsx",
+    "composite": false,
+    "incremental": false,
+    "allowJs": true,
+    "checkJs": true,
+    "strictNullChecks": true,
+    "noImplicitAny": false,
+    "useUnknownInCatchVariables": false,
+    "allowImportingTsExtensions": true,
+    "skipLibCheck": true,
+    "noEmit": true,
+    "types": ["node"]
+  },
+  "include": [
+    "tests/cockpit/**/*.mjs",
+    "tests/cockpit/**/*.ts",
+    "tests/cockpit/**/*.tsx"
+  ]
+}

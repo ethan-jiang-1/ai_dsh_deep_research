@@ -14,6 +14,7 @@
 | `pnpm test:silent` | keyless（进程内） | 跑静默背压测试包装（`tools/test/run-silent.mjs`：绿灯单行汇总、失败倾倒完整日志并写盘、强判 `executed_tests > 0` 且 `skipped == 0`） |
 | `pnpm test:vendor` | keyless（fresh clone 可跑） | 跑 `tests/vendor/*.vendor.spec.mjs` vendor 源码组合层与导出契约 |
 | `pnpm test:coverage` | keyless（观察面） | 以 `test:spec` 同一 TSX 配置运行 `--experimental-test-coverage` 覆盖率采样 |
+| `pnpm test:coverage:src` | keyless（观察面） | 按 `packages/deep-research-pack/src/**` 聚合 per-file 语句/分支覆盖率，定位 0% 退化分支与死代码（不设硬阈值） |
 | `pnpm test:e2e` | 慢车道（真进程，经 `checks/test/run-lane.mjs e2e`） | 按 `checks/smoke/registry.json` 跑 `*.e2e.mjs`（默认 `ci ∪ nightly`；`--all` 含 dev-only） |
 | `pnpm test:entry` | 慢车道（真浏览器/profile/tarball） | 按 `checks/smoke/registry.json` 跑 `*.entry.mjs`（支持 `--only <substr>`、`--list`） |
 | `pnpm build` | 需 vendor 构建产物 | 构建 `packages/deep-research-pack` 双半产物（`tsc -b . && tsdown` → `lib/`） |

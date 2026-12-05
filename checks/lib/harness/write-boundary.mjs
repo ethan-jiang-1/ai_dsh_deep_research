@@ -53,17 +53,22 @@ export function evaluateStagedWriteBoundary(input) {
   const allowVendor = Boolean(input.allowVendorPinBump)
   const allowArchived = Boolean(input.allowArchivedEdit)
 
-  if (vendorDirty !== '' && !allowVendor) {
-    reasons.push(`vendor/dsh 存在未提交改动（只读铁律）：${vendorDirty.split('\n')[0]}`)
+  if (vendorDirty !== '') {
+    reasons.push(`vendor/dsh 存在未提交改动（绝对只读铁律，即使 ALLOW_VENDOR_PIN_BUMP=1 也不豁免）：${vendorDirty.split('\n')[0]}`)
   }
 
   for (const item of staged) {
     const rel = String(item.path ?? '').replaceAll('\\', '/')
     if (!rel) continue
 
-    if (rel === 'vendor/dsh' || rel.startsWith('vendor/dsh/')) {
+    if (rel.startsWith('vendor/dsh/')) {
+      reasons.push(`绝对禁止向 vendor/dsh/ 子路径暂存文件（绝对只读铁律）：${rel}`)
+      continue
+    }
+
+    if (rel === 'vendor/dsh' || rel === '.gitmodules') {
       if (!allowVendor) {
-        reasons.push(`禁止未经 ALLOW_VENDOR_PIN_BUMP=1 暂存 vendor/dsh 改动：${rel}（请先确认走 bumping-vendor-pin 流程）`)
+        reasons.push(`vendor/dsh 绝对只读铁律：禁止未经 ALLOW_VENDOR_PIN_BUMP=1 暂存 ${rel}（仅可在人类明确显性要求下通过同步官方上游调整，走 bumping-vendor-pin 流程）`)
       }
       continue
     }

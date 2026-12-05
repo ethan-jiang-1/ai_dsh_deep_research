@@ -11,6 +11,7 @@ import { displayMetaTargetsOf, packSpecifiersOf, readmeUserSectionIssues } from 
 import { cockpitRegistryProblems } from '../../lib/repo/docs-reference.mjs';
 import { ROOT, PACK, PRESETS, VENDOR_TAG, fail, walk, walkMany, trackedFiles } from '../context.mjs';
 import { runPackLint } from './b-pack-lint.mjs';
+import { runPackDeps } from './b-pack-deps.mjs';
 
 export function runB() {
 // ── preset-structure（0.1.7 形态：presets/<role>.patch.yml 一条 @deepseek-ai/dsh-agent-preset
@@ -160,6 +161,9 @@ export function runB() {
     }
   }
 }
+
+// ── pack-deps（源码与构建产物依赖闭包 = peerDependencies ∪ dsh.client.inject——BUG-608/610 升格 L0）──
+runPackDeps();
 
 // ── pack-contract-sync（pack 的 tracked yml/md 零 runs/ 旧契约路径——persona
 //    经系统提示注入、skill 经加载注入，携带已废目录契约即污染 run；D17 事故 2：pack

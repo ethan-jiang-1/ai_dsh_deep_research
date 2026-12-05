@@ -20,6 +20,7 @@
 | `pack-bundle-compat` | `checks/verify/gates/b-pack.mjs` | dsh.bundle.patch 指向真实文件；engines.dsh 覆盖当前 vendor tag | `pack-bundle-compat-preset-unlisted`、`pack-bundle-compat-worker-unlisted`、`pack-bundle-compat-engines-drift`、`pack-bundle-compat-engines-copy-drift` 等 |
 | `client-half` | `checks/verify/gates/b-pack.mjs` | pack 的 client 半声明闭环——release.entry-hardening 件⑤a | `client-half-no-export`、`client-half-no-decl` |
 | `row-deps` | `checks/verify/gates/b-pack.mjs` | preset 与 bundle 行引用的 @deepseek-ai/* 包必须在 peerDependencies | `row-deps-peer-missing` |
+| `pack-deps` | `checks/verify/gates/b-pack.mjs` | 源码与构建产物依赖闭包 = peerDependencies ∪ dsh.client.inject——BUG-608/610 升格 L0 | `pack-deps-client-inject-missing` |
 | `pack-contract-sync` | `checks/verify/gates/b-pack.mjs` | pack 的 tracked yml/md 零 runs/ 旧契约路径——persona | `pack-contract-sync-runs-path` |
 | `role-list-sync` | `checks/verify/gates/b-pack.mjs` | 角色清单单一事实源 = 盘上 presets/；代码里出现角色清单字面量 → 红 | `role-list-sync-roster-literal`、`role-list-sync-src-object-literal` |
 | `client-keys` | `checks/verify/gates/b-pack.mjs` | 观察面 client 的 keyed 字面量单一正本——company 坑 1： | `client-keys-nested-client-key-literal`、`client-keys-nested-spaced-client-key`、`client-keys-symlink-module-key-literal` |

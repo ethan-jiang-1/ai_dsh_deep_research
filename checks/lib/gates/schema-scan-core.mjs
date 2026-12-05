@@ -170,7 +170,7 @@ export function hygieneOf(bundleDir) {
       if (ent.isDirectory()) { walk(p); continue }
       if (INSTRUCTION_FILES.has(ent.name)) { core.push(`${rel} 是指令文件（D28 新 run 禁：数据区不开第二指令通道）`); continue }
       if (SCRIPT_FILE_RE.test(ent.name)) { core.push(`${rel} 是脚本（D28 新 run 禁：bundle 只放研究数据）`); continue }
-      if (!ent.name.endsWith('.md') || OPS_ARTIFACTS.has(ent.name)) continue
+      if (!ent.name.toLowerCase().endsWith('.md') || OPS_ARTIFACTS.has(ent.name)) continue
       const text = readFileSync(p, 'utf8')
       const hyText = stripEvidenceVerbatimQuotes(rel, text)
       if (ABS_PATH_RE.test(hyText)) core.push(`${rel} 含绝对路径（D28 新 run 禁）`)
@@ -185,7 +185,7 @@ export function hygieneOf(bundleDir) {
   }
   const leadsDir = join(bundleDir, 'leads')
   if (existsSync(leadsDir)) {
-    for (const f of readdirSync(leadsDir).filter((x) => x.endsWith('.md'))) {
+    for (const f of readdirSync(leadsDir).filter((x) => x.toLowerCase().endsWith('.md'))) {
       if (!leadsText.includes(`leads/${f}`) && !leadsText.includes(f)) core.push(`leads/${f} 未登记分片（RFC §11：分片必须在 leads.md 登记）`)
     }
   }

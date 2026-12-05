@@ -1,6 +1,7 @@
 // health.ts — run 停摆的派生判据（BUG-348）：只从会话事件算，不写任何文件。
 // 判据 = 超过阈值没有新事件 **且** 最后回合留下了错误；只看静默不告警（长回合合法），
 // 只看错误也不告警（已恢复的 retry 正常）。观察面（驾驶舱横幅 / watch-run）共同消费。
+import { asRecord } from '../shared/text-fold.ts'
 export interface RunHealth {
   readonly lastActivityAt: number | null
   readonly lastTurnError: string | null
@@ -11,68 +12,67 @@ export interface RunHealth {
 export const DEFAULT_STALL_MS = 30 * 60_000
 
 const timeOf = (event: unknown): number | null => {
-  const time = (event as { time?: unknown } | null)?.time
+  const time = asRecord(event)?.time
   return typeof time === 'number' && Number.isFinite(time) ? time : null
 }
 
 /** 最后一条可读的失败信号（provider retry / turn 终局错误）；没有 = null。 */
 const failureOf = (event: unknown): string | null => {
-  const record = event as { type?: unknown; data?: Record<string, unknown> } | null
-  if (record === null || typeof record !== 'object') return null
+  const record = asRecord(event)
+  if (record === null) return null
+  const data = asRecord(record.data)
   // BUG-507：工具结果里的失败（如 ask_user_question 被取消后返回的 `Error: …`）同样是
   // 「最后一回合留下的错误」——此前只读 llm/retry 与 data.error，悬空回合因此永远不进停摆判据。
   if (record.type === 'tool/result') {
-    const message = record.data?.message as { content?: unknown } | undefined
+    const message = asRecord(data?.message)
     const blocks = Array.isArray(message?.content) ? message.content : []
     const texts: string[] = []
     let blockIsError = false
     for (const block of blocks) {
-      if (block === null || typeof block !== 'object') continue
-      const item = block as { type?: unknown; text?: unknown; isError?: unknown; content?: unknown }
+      const item = asRecord(block)
+      if (item === null) continue
       if (item.isError === true) blockIsError = true
       if (typeof item.text === 'string' && item.text.trim() !== '') texts.push(item.text.trim())
       if (Array.isArray(item.content)) {
         for (const inner of item.content) {
-          if (inner === null || typeof inner !== 'object') continue
-          const innerText = (inner as { text?: unknown }).text
+          const innerText = asRecord(inner)?.text
           if (typeof innerText === 'string' && innerText.trim() !== '') texts.push(innerText.trim())
         }
       }
     }
     const prefixedErr = texts.find((text) => /^\s*Error:/i.test(text))
     if (prefixedErr !== undefined) return prefixedErr.slice(0, 200)
-    const isErr = record.data?.isError === true || blockIsError
+    const isErr = data?.isError === true || blockIsError
     if (isErr && texts[0] !== undefined) return texts[0].slice(0, 200)
-    const toolErr = record.data?.error
-    const toolErrMsg = typeof toolErr === 'string'
-      ? toolErr
-      : (toolErr as { message?: unknown; code?: unknown; name?: unknown } | null | undefined)?.message
+    const toolErr = data?.error
+    const errObj = asRecord(toolErr)
+    const toolErrMsg = typeof toolErr === 'string' ? toolErr : errObj?.message
     if (typeof toolErrMsg === 'string' && toolErrMsg.trim() !== '') return toolErrMsg.trim().slice(0, 200)
     if (isErr || (toolErr !== undefined && toolErr !== null)) {
       if (texts[0] !== undefined) return texts[0].slice(0, 200)
-      const errObj = toolErr as { code?: unknown; name?: unknown } | null | undefined
       if (typeof errObj?.code === 'string' && errObj.code.trim() !== '') return errObj.code.trim().slice(0, 200)
       if (typeof errObj?.name === 'string' && errObj.name.trim() !== '') return errObj.name.trim().slice(0, 200)
       if (isErr) return 'tool error'
     }
   }
   if (record.type === 'llm/retry') {
-    const failure = record.data?.failure as { message?: unknown; code?: unknown } | undefined
+    const failure = asRecord(data?.failure)
     if (typeof failure?.message === 'string' && failure.message.trim() !== '') return failure.message
     if (typeof failure?.code === 'string' && failure.code.trim() !== '') return failure.code
   }
   // BUG-509：终结回合的错误住 `turn/end.data.reason.error`（不是 `data.error`）——
   // 只读顶层等于把「回合以错误结束」整类信号丢掉，静默停在无人告警。
-  const reason = record.data?.reason as { kind?: unknown; error?: unknown; failure?: unknown } | undefined
-  if (reason !== undefined && reason !== null) {
+  const reason = asRecord(data?.reason)
+  if (reason !== null) {
     const nested = reason.error ?? reason.failure
-    const message = typeof nested === 'string' ? nested : (nested as { message?: unknown } | null | undefined)?.message
+    const message = typeof nested === 'string' ? nested : asRecord(nested)?.message
     if (typeof message === 'string' && message.trim() !== '') return message.trim().slice(0, 200)
   }
-  const error = record.data?.error
+  const error = data?.error
   if (typeof error === 'string' && error.trim() !== '') return error
-  if (typeof error === 'object' && error !== null) {
-    const message = (error as { message?: unknown }).message
+  const errorRec = asRecord(error)
+  if (errorRec !== null) {
+    const message = errorRec.message
     if (typeof message === 'string' && message.trim() !== '') return message
   }
   return null
@@ -93,7 +93,7 @@ const ACTIVITY_TYPES = new Set([
   'deliverables/presented',
 ])
 const isAgentActivity = (event: unknown): boolean => {
-  const type = (event as { type?: unknown } | null)?.type
+  const type = asRecord(event)?.type
   return typeof type === 'string' && ACTIVITY_TYPES.has(type)
 }
 
@@ -103,7 +103,7 @@ export function runHealthOf(events: readonly unknown[], { now = Date.now(), stal
   let turnOpen = false
   let lastEventType: string | null = null
   for (const event of events) {
-    const record = event as { type?: unknown } | null
+    const record = asRecord(event)
     const type = typeof record?.type === 'string' ? record.type : null
     const time = timeOf(event)
     if (time !== null && isAgentActivity(event) && (lastActivityAt === null || time > lastActivityAt)) lastActivityAt = time

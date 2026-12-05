@@ -79,14 +79,33 @@ export function classifyHostHealth(metrics, thresholds = {}) {
 }
 
 /**
- * 冒烟收口判据：只有“有失败 + 主机不健康 + 连接死亡/页面丢失”同时成立才判 NOT-RUN；
- * 健康主机上的连接死亡仍是产品红（exit 1）。
- * @param {{ hasFailures: boolean, hostHealth: { unhealthy?: boolean } | null, connectionDeath: boolean, pageLost: boolean }} input
+ * 启动前短路判据（M0 重校）：仅在可用内存缺失或低于 `minFreeMB`（真实 OOM 风险）时才在启动浏览器前早退；
+ * 多核开发机常态 `load/cpu > 1.5` 但内存充足时仅打印告警并照常实跑（若实跑失败再由 `isHostUnhealthyVerdict` 归因）。
+ * @param {{ freeMB: number | null }} hostHealth
+ * @param {Partial<typeof HOST_HEALTH_THRESHOLDS>} [thresholds]
  * @returns {boolean}
  */
-export function isHostUnhealthyVerdict({ hasFailures, hostHealth, connectionDeath: _connectionDeath, pageLost: _pageLost }) {
-  // 主机不健康 + 断言失败即判 NOT-RUN（不再要求连接死亡）；健康主机的断言红仍是产品红（BUG-152）。
-  return hasFailures === true && hostHealth?.unhealthy === true
+export function shouldSkipClientLoadStartup(hostHealth, thresholds = {}) {
+  const limits = { ...HOST_HEALTH_THRESHOLDS, ...thresholds }
+  return hostHealth?.freeMB === null || !Number.isFinite(hostHealth?.freeMB) || hostHealth.freeMB < limits.minFreeMB
+}
+
+/**
+ * 冒烟收口判据：有失败 + 主机不健康，且满足以下至少一条时才归因主机 NOT-RUN：
+ *   - 出现连接死亡或页面丢失（`connectionDeath || pageLost`）；或
+ *   - 主机可用内存缺失或低于 `minFreeMB`（真实 OOM / 渲染超时，BUG-152）。
+ * 内存充足且无连接死亡时，单纯高 CPU 负载下的逻辑断言失败仍判产品红（exit 1），不得静默吞红。
+ * @param {{ hasFailures: boolean, hostHealth: { unhealthy?: boolean, freeMB?: number | null } | null, connectionDeath?: boolean, pageLost?: boolean }} input
+ * @param {Partial<typeof HOST_HEALTH_THRESHOLDS>} [thresholds]
+ * @returns {boolean}
+ */
+export function isHostUnhealthyVerdict({ hasFailures, hostHealth, connectionDeath = false, pageLost = false }, thresholds = {}) {
+  if (hasFailures !== true) return false
+  if (hostHealth?.unhealthy !== true) return false
+  const limits = { ...HOST_HEALTH_THRESHOLDS, ...thresholds }
+  const freeMB = hostHealth.freeMB
+  const memoryExhausted = typeof freeMB !== 'number' || !Number.isFinite(freeMB) || freeMB < limits.minFreeMB
+  return connectionDeath === true || pageLost === true || memoryExhausted
 }
 
 /** NOT-RUN 时的可执行清理提示：先辨 stale repo dev web，再动 load；保留当前 GUI。 */

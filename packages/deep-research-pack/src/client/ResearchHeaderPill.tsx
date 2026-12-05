@@ -15,6 +15,7 @@ import { openRun, type RunSource } from '../lib/run/run-context.ts'
 import { readArtifact } from '../lib/run/artifact-read.ts'
 import { streamFailureOf } from '../lib/events/stream-failure.ts'
 import type { Follow } from './session-follow.ts'
+import { deliveredPathOf } from './cross-panel-state.ts'
 import css from './ResearchHeaderPill.module.css'
 
 export interface ResearchHeaderPillInjected {
@@ -112,7 +113,7 @@ export function ResearchHeaderPill(props: ResearchHeaderPillProps): ReactNode {
     return null
   }
 
-  const deliveredPath = delivery?.path ?? diskDelivered
+  const deliveredPath = deliveredPathOf(delivery !== null ? { deliveredPath: delivery.path } : null, diskDelivered)
   const isOngoing = !hitl.pending && deliveredPath === null && !failure.dead && (sessionRunning || hasOpenTurn(events))
 
   const dotState: StateDotState = hitl.pending || failure.dead

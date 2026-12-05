@@ -11,7 +11,8 @@ import assert from 'node:assert/strict'
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 import {
-  BASELINE_PATH, INCLUDE_ROOTS, PLANE_EXEMPT, collectCheckJsDiagnostics, judgeRatchet, loadBaseline, nextBaseline, parseTsDiagnostics,
+  BASELINE_PATH, CLIENT_BASELINE_PATH, CLIENT_INCLUDE_ROOTS, INCLUDE_ROOTS, PLANE_EXEMPT,
+  collectCheckJsDiagnostics, collectClientCheckJsDiagnostics, judgeRatchet, loadBaseline, nextBaseline, parseTsDiagnostics,
 } from '../../../checks/lib/test-infra/checkjs-ratchet.mjs'
 
 /** @type {ReturnType<typeof collectCheckJsDiagnostics> | null} */
@@ -48,9 +49,28 @@ test('tests-typecheck：tsconfig.tests.json 的 include 根与 INCLUDE_ROOTS 同
   const includeBlock = /"include"\s*:\s*\[([\s\S]*?)\]/.exec(raw)
   assert.ok(includeBlock !== null, 'tsconfig.tests.json 缺 include 段')
   const globs = [...includeBlock[1].matchAll(/"([^"]+)"/g)].map((m) => m[1])
-  const roots = globs.map((glob) => glob.split('/**')[0])
+  const roots = [...new Set(globs.map((glob) => glob.split('/**')[0]))]
   assert.deepEqual([...roots].sort(), [...INCLUDE_ROOTS].sort(),
     'tsconfig.tests.json 的 include 根与 checkjs-ratchet INCLUDE_ROOTS 不一致——改一处须同改另一处')
+})
+
+test('tests-typecheck：客户端测试面棘轮（tsconfig.tests-client.json；只降不升；新文件零诊断）', () => {
+  assert.ok(existsSync(CLIENT_BASELINE_PATH), '客户端基线件缺席：checks/checkjs-client-baseline.json')
+  const baseline = loadBaseline(CLIENT_BASELINE_PATH)
+  const { counts, fileCount, samples } = collectClientCheckJsDiagnostics()
+  assert.ok(fileCount >= 80, `防空语料：tsconfig.tests-client.json 只匹配到 ${fileCount} 个文件`)
+  const verdict = judgeRatchet(counts, baseline)
+  const lines = [
+    ...verdict.regressions.map((r) => `回归 ${r.file}: ${r.baseline} → ${r.current}`),
+    ...verdict.newFiles.map((n) => `新文件 ${n.file}: ${n.count} 条（新文件须零诊断）`),
+  ]
+  assert.ok(
+    verdict.ok,
+    `客户端 checkJs 棘轮红了（当前 ${verdict.total} / 基线 ${verdict.baselineTotal}）：\n${lines.join('\n')}\n`
+    + `修法：新写入的 tests/cockpit/**/* 测试与夹具必须零诊断；存量历史项修掉后跑 node tools/test/checkjs-baseline.mjs --client --lower 降基线。\n`
+    + `样例：\n${samples.slice(0, 8).join('\n')}`,
+  )
+  assert.deepEqual(CLIENT_INCLUDE_ROOTS, ['tests/cockpit'])
 })
 
 test('tests-typecheck：判据本身（合成输入）——回归 / 新文件 / 总量三条都咬人', () => {

@@ -9,6 +9,7 @@
   "include": [
     "tests/run/**/*.mjs",
     "tests/pack/**/*.mjs",
+    "tests/pack/**/*.ts",
     "tests/checks/**/*.mjs",
     "tests/contracts/**/*.mjs",
     "tests/vendor/**/*.mjs",

@@ -135,6 +135,284 @@ export function peerRangeIssues(pkg, { tagPrefix = '@deepseek-ai/dsh-' } = {}) {
   return issues
 }
 
+const REGEX_PREV_KEYWORDS = new Set([
+  'return', 'case', 'in', 'of', 'typeof', 'void', 'delete', 'throw', 'new', 'yield', 'await', 'else', 'do',
+])
+
+/**
+ * 零外部依赖的轻量 JS/TS 词法切分器：跳过注释、字符串与模板内容，仅输出标识符、字面量串与标点。
+ * 供 `runtimeExternalImportsOf` 做语句级解析，避免正则跨语句误吞或字符串字面量误报。
+ * @param {string} source
+ * @returns {Array<{ kind: 'id' | 'str' | 'tpl' | 'punct', value: string }>}
+ */
+function tokenizeJs(source) {
+  const s = String(source ?? '')
+  /** @type {Array<{ kind: 'id' | 'str' | 'tpl' | 'punct', value: string }>} */
+  const tokens = []
+  let i = 0
+  const canStartRegex = () => {
+    const prev = tokens[tokens.length - 1]
+    if (!prev) return true
+    if (prev.kind === 'id') return REGEX_PREV_KEYWORDS.has(prev.value)
+    if (prev.kind === 'str' || prev.kind === 'tpl') return false
+    return prev.value !== ')' && prev.value !== ']' && prev.value !== '<' && prev.value !== '}'
+  }
+  while (i < s.length) {
+    const ch = s[i]
+    const next = s[i + 1]
+    if (ch === ' ' || ch === '\t' || ch === '\r' || ch === '\n') { i += 1; continue }
+    if (ch === '/' && next === '/') {
+      i += 2
+      while (i < s.length && s[i] !== '\n') i += 1
+      continue
+    }
+    if (ch === '/' && next === '*') {
+      i += 2
+      while (i < s.length && !(s[i] === '*' && s[i + 1] === '/')) i += 1
+      i += 2
+      continue
+    }
+    if (ch === '/' && canStartRegex()) {
+      let j = i + 1
+      let inClass = false
+      let closed = false
+      while (j < s.length && s[j] !== '\n') {
+        if (s[j] === '\\') { j += 2; continue }
+        if (s[j] === '[') { inClass = true; j += 1; continue }
+        if (s[j] === ']') { inClass = false; j += 1; continue }
+        if (s[j] === '/' && !inClass) { closed = true; j += 1; break }
+        j += 1
+      }
+      if (closed) {
+        while (j < s.length && /[a-zA-Z]/.test(s[j])) j += 1
+        tokens.push({ kind: 'tpl', value: '' })
+        i = j
+        continue
+      }
+    }
+    if (ch === "'" || ch === '"') {
+      const quote = ch
+      let val = ''
+      i += 1
+      while (i < s.length) {
+        const c = s[i]
+        i += 1
+        if (c === '\\' && i < s.length) { val += s[i]; i += 1; continue }
+        if (c === quote) break
+        val += c
+      }
+      tokens.push({ kind: 'str', value: val })
+      continue
+    }
+    if (ch === '`') {
+      i += 1
+      while (i < s.length) {
+        const c = s[i]
+        i += 1
+        if (c === '\\' && i < s.length) { i += 1; continue }
+        if (c === '`') break
+      }
+      tokens.push({ kind: 'tpl', value: '' })
+      continue
+    }
+    if (/[A-Za-z_$]/.test(ch)) {
+      let j = i + 1
+      while (j < s.length && /[A-Za-z0-9_$]/.test(s[j])) j += 1
+      tokens.push({ kind: 'id', value: s.slice(i, j) })
+      i = j
+      continue
+    }
+    tokens.push({ kind: 'punct', value: ch })
+    i += 1
+  }
+  return tokens
+}
+
+/** 判 `{ ... }` 具名导入/导出列表是否全为 inline `type` 说明符（例如 `{ type A, type B as C }`）。 */
+function isAllInlineTypeSpecifiers(tokens, openBraceIdx, closeBraceIdx) {
+  /** @type {Array<Array<{ kind: string, value: string }>>} */
+  const groups = []
+  let cur = []
+  for (let k = openBraceIdx + 1; k < closeBraceIdx; k += 1) {
+    if (tokens[k].kind === 'punct' && tokens[k].value === ',') {
+      if (cur.length > 0) groups.push(cur)
+      cur = []
+    } else {
+      cur.push(tokens[k])
+    }
+  }
+  if (cur.length > 0) groups.push(cur)
+  return groups.length > 0 && groups.every((g) => g[0]?.kind === 'id' && g[0].value === 'type' && g[1]?.kind === 'id' && g[1].value !== 'as')
+}
+
+const RUNTIME_PROMISE_METHODS = new Set(['then', 'catch', 'finally'])
+
+/**
+ * 从 TS/TSX 源码提取真实运行时外部依赖（过滤 `import type`、`export type` 与全 `type` 具名导入）。
+ * 纯函数、零第三方依赖，供 L0 `pack-deps` 门禁在无 `lib/` 的 fresh clone 下即时拦截 `BUG-608` 类依赖漏配。
+ */
+export function runtimeExternalImportsOf(text) {
+  const tokens = tokenizeJs(text)
+  const out = []
+  const pushSpec = (spec) => {
+    const name = packageNameOf(spec)
+    if (name !== null) out.push({ spec, name })
+  }
+
+  for (let i = 0; i < tokens.length; i += 1) {
+    const tok = tokens[i]
+    const prev = tokens[i - 1]
+    if (tok.kind !== 'id') continue
+    if (prev?.kind === 'punct' && prev.value === '.') continue
+
+    // CJS require('pkg')
+    if (tok.value === 'require') {
+      if (tokens[i + 1]?.value === '(' && tokens[i + 2]?.kind === 'str' && tokens[i + 3]?.value === ')') {
+        pushSpec(tokens[i + 2].value)
+        i += 3
+      }
+      continue
+    }
+
+    if (tok.value === 'import') {
+      const next = tokens[i + 1]
+      if (!next) continue
+      // 动态 import('pkg') — 跳过 TS 类型位置 `import('pkg').Type`，但保留 `.then/.catch/.finally` 链式调用
+      if (next.kind === 'punct' && next.value === '(') {
+        if (tokens[i + 2]?.kind === 'str' && tokens[i + 3]?.value === ')') {
+          const after = tokens[i + 4]
+          const prop = tokens[i + 5]
+          const isTypePosition = after?.kind === 'punct' && after.value === '.'
+            && !(prop?.kind === 'id' && RUNTIME_PROMISE_METHODS.has(prop.value))
+          if (!isTypePosition) pushSpec(tokens[i + 2].value)
+          i += 3
+        }
+        continue
+      }
+      // 副作用导入：import 'pkg'
+      if (next.kind === 'str') {
+        pushSpec(next.value)
+        i += 1
+        continue
+      }
+      // import type ...（但 `import type from 'pkg'` 中 `type` 是默认导入名）
+      if (next.kind === 'id' && next.value === 'type' && !(tokens[i + 2]?.kind === 'id' && tokens[i + 2].value === 'from')) {
+        continue
+      }
+      // 仅具名导入：import { ... } from 'pkg'
+      if (next.kind === 'punct' && next.value === '{') {
+        let j = i + 2
+        while (j < tokens.length && !(tokens[j].kind === 'punct' && tokens[j].value === '}')) j += 1
+        if (tokens[j]?.value === '}' && tokens[j + 1]?.kind === 'id' && tokens[j + 1].value === 'from' && tokens[j + 2]?.kind === 'str') {
+          if (!isAllInlineTypeSpecifiers(tokens, i + 1, j)) pushSpec(tokens[j + 2].value)
+          i = j + 2
+        }
+        continue
+      }
+      // 默认/命名空间/混合导入：import X from 'pkg' / import * as X from 'pkg' / import X, { ... } from 'pkg'
+      if (next.kind === 'id' || (next.kind === 'punct' && next.value === '*')) {
+        let j = i + 1
+        let depth = 0
+        while (j < tokens.length) {
+          const cur = tokens[j]
+          if (cur.kind === 'punct' && cur.value === '{') depth += 1
+          else if (cur.kind === 'punct' && cur.value === '}') depth = Math.max(0, depth - 1)
+          else if (depth === 0 && cur.kind === 'punct' && cur.value === ';') break
+          else if (depth === 0 && cur.kind === 'id' && (cur.value === 'import' || cur.value === 'export')) break
+          else if (depth === 0 && cur.kind === 'id' && cur.value === 'from' && tokens[j + 1]?.kind === 'str') {
+            pushSpec(tokens[j + 1].value)
+            i = j + 1
+            break
+          }
+          j += 1
+        }
+      }
+      continue
+    }
+
+    if (tok.value === 'export') {
+      const next = tokens[i + 1]
+      if (!next) continue
+      // export type ... 永远不产生运行时依赖（既过滤 export type { ... } from，也绝不跨语句扫到下一行 import）
+      if (next.kind === 'id' && next.value === 'type') continue
+      // export { ... } from 'pkg'
+      if (next.kind === 'punct' && next.value === '{') {
+        let j = i + 2
+        while (j < tokens.length && !(tokens[j].kind === 'punct' && tokens[j].value === '}')) j += 1
+        if (tokens[j]?.value === '}' && tokens[j + 1]?.kind === 'id' && tokens[j + 1].value === 'from' && tokens[j + 2]?.kind === 'str') {
+          if (!isAllInlineTypeSpecifiers(tokens, i + 1, j)) pushSpec(tokens[j + 2].value)
+          i = j + 2
+        }
+        continue
+      }
+      // export * [as ns] from 'pkg'
+      if (next.kind === 'punct' && next.value === '*') {
+        let j = i + 2
+        if (tokens[j]?.kind === 'id' && tokens[j].value === 'as' && tokens[j + 1]?.kind === 'id') j += 2
+        if (tokens[j]?.kind === 'id' && tokens[j].value === 'from' && tokens[j + 1]?.kind === 'str') {
+          pushSpec(tokens[j + 1].value)
+          i = j + 1
+        }
+      }
+    }
+  }
+  return out
+}
+
+const HOST_EXTERNAL_RE = /^@deepseek-ai\//
+const CLIENT_INJECT_RE = /^@deepseek-ai\/(?:dsh-client-|dsh-api-)/
+const CLIENT_PEER_RE = /^(?:react|react-dom|@deepseek-ai\/)/
+
+/**
+ * client 运行时外部 `@deepseek-ai/dsh-{client,api}-*` 导入必须同时在 `dsh.client.inject` 与 `peerDependencies`（BUG-608）。
+ * @param {{ pkg: any, clientImports?: Array<{ spec: string, name?: string }> }} input
+ */
+export function clientInjectIssues({ pkg, clientImports = [] }) {
+  const inject = new Set(pkg?.dsh?.client?.inject ?? [])
+  const peers = new Set(Object.keys(pkg?.peerDependencies ?? {}))
+  const seen = new Set()
+  const issues = []
+  for (const item of clientImports) {
+    const name = item.name ?? packageNameOf(item.spec)
+    if (!name || !CLIENT_INJECT_RE.test(name) || seen.has(name)) continue
+    seen.add(name)
+    if (!inject.has(name)) issues.push(`client 运行时依赖「${name}」未声明进 dsh.client.inject（BUG-608）`)
+    if (!peers.has(name)) issues.push(`client 运行时依赖「${name}」未声明进 peerDependencies（BUG-608）`)
+  }
+  return issues
+}
+
+/**
+ * 源码层依赖闭包对账（fresh clone 无 `lib/` 可秒级运行，匹配 `tsdown.config.ts` 外置契约）：
+ *   - 源码运行时导入的 `@deepseek-ai/*`（及 client 的 `react`/`react-dom`）⊆ `peerDependencies`；
+ *   - client 源码运行时导入的 `@deepseek-ai/dsh-{client,api}-*` ⊆ `dsh.client.inject` ∩ `peerDependencies`；
+ *   - `hostRowIssues` + `peerRangeIssues` 同步校验。
+ * @param {{ pkg: any, srcTexts?: string[], clientSrcTexts?: string[] }} input
+ */
+export function sourcePackDepsIssues({ pkg, srcTexts = [], clientSrcTexts = [] }) {
+  const peers = pkg?.peerDependencies ?? {}
+  const hostImports = srcTexts
+    .flatMap((t) => runtimeExternalImportsOf(t))
+    .filter((entry) => HOST_EXTERNAL_RE.test(entry.name))
+  const clientImports = clientSrcTexts
+    .flatMap((t) => runtimeExternalImportsOf(t))
+    .filter((entry) => CLIENT_PEER_RE.test(entry.name))
+  const dedup = (arr) => {
+    const seen = new Set()
+    return arr.filter((item) => {
+      if (seen.has(item.name)) return false
+      seen.add(item.name)
+      return true
+    })
+  }
+  return [
+    ...forwardDepIssues({ peers, imports: dedup([...hostImports, ...clientImports]) }),
+    ...clientInjectIssues({ pkg, clientImports }),
+    ...hostRowIssues(pkg),
+    ...peerRangeIssues(pkg),
+  ]
+}
+
 /**
  * 汇总：消费方传发布物文本与已解析 YAML 声明名。
  * @param {{ pkg: any, jsTexts?: string[], dtsTexts?: string[], yamlTexts?: string[] }} input

@@ -46,7 +46,7 @@
       "id": "BUG-012",
       "mechanism": "仪表盘复用 pack 的 HITL/步骤折算，不造第二状态机",
       "guard": "tests/run/analyze/run-dashboard.spec.mjs",
-      "oracleType": "canonical",
+      "oracleType": "structured",
       "status": "closed",
       "redRecipe": "让 dashboard 手算状态而不调共享折算 → 对账红"
     },
@@ -142,7 +142,7 @@
       "id": "BUG-031",
       "mechanism": "HITL 代答按题面意图匹配选项，预选不符先改选再点 Submit",
       "guard": "tests/run/channel/ask-drive.spec.mjs",
-      "oracleType": "canonical",
+      "oracleType": "structured",
       "status": "closed",
       "redRecipe": "退回 Submit 可用即直接点击 → 预选偏离意图例红"
     },
@@ -150,7 +150,7 @@
       "id": "BUG-032",
       "mechanism": "HITL 代答完成必须以盘侧 session 事件 settled 为准，禁信 UI 卡消失自报",
       "guard": "tests/run/channel/ask-drive.spec.mjs",
-      "oracleType": "canonical",
+      "oracleType": "structured",
       "status": "closed",
       "redRecipe": "放宽 driveVerdict 允许无盘侧结果过关 → 未落定假绿例红"
     },
@@ -182,7 +182,7 @@
       "id": "BUG-037",
       "mechanism": "侧栏未扫到挂起会话时必须先走标题搜索兜底，禁直接判会话缺失",
       "guard": "tests/run/channel/ask-drive.spec.mjs",
-      "oracleType": "canonical",
+      "oracleType": "structured",
       "status": "closed",
       "redRecipe": "删 sidebarMissVerdict 的 search 分支直接报失 → 懒渲染漏扫例红"
     },
@@ -390,7 +390,7 @@
       "id": "BUG-167",
       "mechanism": "方法库标题读写统一剥离并拒绝 Unicode 格式控制字符（\\p{Cf}），防视觉同名幽灵条目",
       "guard": "tests/cockpit/lib/method-library/library-heading-consistency.spec.mjs",
-      "oracleType": "canonical",
+      "oracleType": "structured",
       "status": "closed",
       "redRecipe": "去掉格式字符剥离或写路径拒绝 → ZWSP 同名新建例红"
     },
@@ -494,7 +494,7 @@
       "id": "BUG-180",
       "mechanism": "方法库标题含重复来源段、重复默认段或未知括号段时标记不可改写并写路径 fail-loud",
       "guard": "tests/cockpit/lib/method-library/library-heading-consistency.spec.mjs",
-      "oracleType": "canonical",
+      "oracleType": "structured",
       "status": "closed",
       "redRecipe": "删段唯一性与未知段拒绝分支 → upsert 静默丢段例红"
     },
@@ -734,17 +734,19 @@
       "id": "BUG-217",
       "mechanism": "车道无匹配条目的失败信息缺修正入口（--all 是带 dev-only 的唯一开关）",
       "guard": "tests/checks/shared/cli-exit-contract.test.mjs",
-      "oracleType": "canonical",
-      "status": "closed",
-      "redRecipe": "删 noMatchMessage 的 --all/--list 提示 → 消息用例红；真入口红证 = checks/smoke/cli-exit.e2e.mjs"
+      "oracleType": "self-referential",
+      "status": "provisional",
+      "redRecipe": "删 noMatchMessage 的 --all/--list 提示 → 消息用例红；真入口红证 = checks/smoke/cli-exit.e2e.mjs",
+      "trigger": "校准 asset-ledger 后显露为单模块内联守卫；迁入真 DSH 运行时夹具或共享原语守卫时转 closed"
     },
     {
       "id": "BUG-218",
       "mechanism": "车道全 SKIP（一条都没跑）时 runner 仍 exit 0，证据命令被误读为通过",
       "guard": "tests/checks/shared/cli-exit-contract.test.mjs",
-      "oracleType": "canonical",
-      "status": "closed",
-      "redRecipe": "verdictOf 改回「只按 FAIL 数退出」→ 全 SKIP 用例红；真进程红证 = checks/smoke/cli-exit.e2e.mjs"
+      "oracleType": "self-referential",
+      "status": "provisional",
+      "redRecipe": "verdictOf 改回「只按 FAIL 数退出」→ 全 SKIP 用例红；真进程红证 = checks/smoke/cli-exit.e2e.mjs",
+      "trigger": "校准 asset-ledger 后显露为单模块内联守卫；迁入真 DSH 运行时夹具或共享原语守卫时转 closed"
     },
     {
       "id": "BUG-215",
@@ -1033,7 +1035,7 @@
       "id": "BUG-252",
       "mechanism": "findings gap 四态只查非空",
       "guard": "tests/run/gates/findings-contract.spec.mjs",
-      "oracleType": "canonical",
+      "oracleType": "structured",
       "status": "closed",
       "redRecipe": "把 gap 改成 maybe → findings 用例红"
     },
@@ -1041,7 +1043,7 @@
       "id": "BUG-253",
       "mechanism": "scope_role 未知值静默逃出覆盖门",
       "guard": "tests/run/gates/findings-contract.spec.mjs",
-      "oracleType": "canonical",
+      "oracleType": "structured",
       "status": "closed",
       "redRecipe": "把 scope_role 改成 Primary → 门 L 红"
     },
@@ -1065,7 +1067,7 @@
       "id": "BUG-256",
       "mechanism": "findings lens_gaps 无消费者",
       "guard": "tests/run/gates/findings-contract.spec.mjs",
-      "oracleType": "canonical",
+      "oracleType": "structured",
       "status": "closed",
       "redRecipe": "lens_gaps 写 [] 或与差集不符 → 用例红"
     },
@@ -1097,7 +1099,7 @@
       "id": "BUG-260",
       "mechanism": "findings 支撑证据存在性被 lens 条件吞掉",
       "guard": "tests/run/gates/findings-contract.spec.mjs",
-      "oracleType": "canonical",
+      "oracleType": "structured",
       "status": "closed",
       "redRecipe": "无 lens + missing evidence → 红"
     },
@@ -1105,7 +1107,7 @@
       "id": "BUG-261",
       "mechanism": "lens_gaps 存在性用文件级正则，缺行块被掩盖",
       "guard": "tests/run/gates/findings-contract.spec.mjs",
-      "oracleType": "canonical",
+      "oracleType": "structured",
       "status": "closed",
       "redRecipe": "F2 缺 lens_gaps → 红"
     },
@@ -1113,7 +1115,7 @@
       "id": "BUG-262",
       "mechanism": "lens_gaps [] 文件级误伤其他「无」块",
       "guard": "tests/run/gates/findings-contract.spec.mjs",
-      "oracleType": "canonical",
+      "oracleType": "structured",
       "status": "closed",
       "redRecipe": "F1 [] / F2 无 → 只报 F1"
     },
@@ -1121,7 +1123,7 @@
       "id": "BUG-263",
       "mechanism": "重复 F# 不报",
       "guard": "tests/run/gates/findings-contract.spec.mjs",
-      "oracleType": "canonical",
+      "oracleType": "structured",
       "status": "closed",
       "redRecipe": "两个 F1 → 红"
     },
@@ -1609,7 +1611,7 @@
       "id": "BUG-341",
       "mechanism": "findings 只认 `## F<n>：` 块；一行式/无冒号标题报错点名形态",
       "guard": "tests/run/gates/findings-contract.spec.mjs",
-      "oracleType": "canonical",
+      "oracleType": "structured",
       "status": "closed",
       "redRecipe": "回退旧解析器 → 一行式/无冒号只报「无 F# 块」（1 例红）"
     },
@@ -1913,9 +1915,10 @@
       "id": "BUG-385",
       "mechanism": "run-context canonical 研究工件纳入 eof 读策略（500 行/页 × 64 页上限），避免真实长度工件被 40/80 行窗截断成 unreadable",
       "guard": "tests/run/gates/run-context.spec.mjs",
-      "oracleType": "canonical",
-      "status": "closed",
-      "redRecipe": "把 final/readable-v1.md 或 leads.md 退回 40 行上限 → run-context.spec.mjs 与 tabs-fault-matrix.spec.mjs 必红"
+      "oracleType": "self-referential",
+      "status": "provisional",
+      "redRecipe": "把 final/readable-v1.md 或 leads.md 退回 40 行上限 → run-context.spec.mjs 与 tabs-fault-matrix.spec.mjs 必红",
+      "trigger": "校准 asset-ledger 后显露为单模块内联守卫；迁入真 DSH 运行时夹具或共享原语守卫时转 closed"
     },
     {
       "id": "BUG-395",
@@ -1946,7 +1949,7 @@
       "id": "BUG-402",
       "mechanism": "run-dashboard-core 解析 topics/leads/findings 只认半角冒号，中文模板的全角「：」产出被漏算为 0",
       "guard": "tests/run/analyze/run-dashboard.spec.mjs",
-      "oracleType": "canonical",
+      "oracleType": "structured",
       "status": "closed",
       "redRecipe": "把 parseFindings/parseTopics/parseLeads 的 `[:：]` 改回 `:` → BUG-402 用例红"
     },
@@ -2018,7 +2021,7 @@
       "id": "BUG-396",
       "mechanism": "method_library_set_default 用插件名常量核对与回传方法名（合法 set 写盘后必抛）",
       "guard": "tests/pack/contract/method-library-tool-defaults.spec.mjs",
-      "oracleType": "canonical",
+      "oracleType": "structured",
       "status": "closed",
       "redRecipe": "把 execute 里的 requestedName/target 改回模块级 name → BUG-396 用例红"
     },
@@ -2178,7 +2181,7 @@
       "id": "BUG-421",
       "mechanism": "topics 缺 scope_role 时覆盖门 requiredCount=0（空门），删一个字段即可让覆盖缺口永不报警",
       "guard": "tests/run/gates/node-gate-leads.spec.mjs",
-      "oracleType": "canonical",
+      "oracleType": "structured",
       "status": "closed",
       "redRecipe": "删掉 leadsGate/topicsContractIssues 的 scope_role 必填判据 → 空门用例红"
     },
@@ -2186,7 +2189,7 @@
       "id": "BUG-422",
       "mechanism": "findingsGate 不校验「gap: supported 却零支撑证据」，无证据的结论与有证据同判 PASS",
       "guard": "tests/run/gates/findings-contract.spec.mjs",
-      "oracleType": "canonical",
+      "oracleType": "structured",
       "status": "closed",
       "redRecipe": "删掉 findingsContractIssues 的 supported-无证据判据 → 用例红"
     },
@@ -2218,9 +2221,10 @@
       "id": "BUG-419",
       "mechanism": "legBudget 把「本地已耗时」当「预留」重复计入，API 腿被多扣一个 localTimeout（本地越慢回退预算越少）",
       "guard": "tests/pack/fetch-fallback/fetch-fallback.spec.mjs",
-      "oracleType": "canonical",
-      "status": "closed",
-      "redRecipe": "把 remainingAfterLocal 换回 `legBudget(..., elapsed).fallback` → 预算用例红"
+      "oracleType": "self-referential",
+      "status": "provisional",
+      "redRecipe": "把 remainingAfterLocal 换回 `legBudget(..., elapsed).fallback` → 预算用例红",
+      "trigger": "校准 asset-ledger 后显露为单模块内联守卫；迁入真 DSH 运行时夹具或共享原语守卫时转 closed"
     },
     {
       "id": "BUG-424",
@@ -2242,7 +2246,7 @@
       "id": "BUG-426",
       "mechanism": "isDeliveryReviewCard 只认中文字面，英文/结构化 id 的 HITL2 卡判 false（交付代答闸 fail-open）",
       "guard": "tests/run/channel/ask-drive.spec.mjs",
-      "oracleType": "canonical",
+      "oracleType": "structured",
       "status": "closed",
       "redRecipe": "把 isDeliveryReviewCard 改回中文字面判据（不调 askKindOf）→ 英文卡用例红"
     },
@@ -2258,23 +2262,25 @@
       "id": "BUG-428",
       "mechanism": "lenses 行三套读法（lensScanOf 严格 vs parseTopicsReport 宽松且只认 `-`），等价书写静默丢 lens 义务",
       "guard": "tests/run/gates/topics-parsing.spec.mjs",
-      "oracleType": "canonical",
-      "status": "closed",
-      "redRecipe": "把 parseTopicsReport 的 lens 行改回 `- lenses:` 字面 + listOf → 等价书写/坏括号用例红"
+      "oracleType": "self-referential",
+      "status": "provisional",
+      "redRecipe": "把 parseTopicsReport 的 lens 行改回 `- lenses:` 字面 + listOf → 等价书写/坏括号用例红",
+      "trigger": "校准 asset-ledger 后显露为单模块内联守卫；迁入真 DSH 运行时夹具或共享原语守卫时转 closed"
     },
     {
       "id": "BUG-429",
       "mechanism": "depends_on 的括注被当成 topic id（`无（说明）`/全角逗号注记造假悬空）",
       "guard": "tests/run/gates/topics-parsing.spec.mjs",
-      "oracleType": "canonical",
-      "status": "closed",
-      "redRecipe": "把 dependsOnValueOf 改回裸 listOf → 括注用例红"
+      "oracleType": "self-referential",
+      "status": "provisional",
+      "redRecipe": "把 dependsOnValueOf 改回裸 listOf → 括注用例红",
+      "trigger": "校准 asset-ledger 后显露为单模块内联守卫；迁入真 DSH 运行时夹具或共享原语守卫时转 closed"
     },
     {
       "id": "BUG-430",
       "mechanism": "findings/topics/plan 三门无契约纪元豁免，历史 bundle 一律 RED（同族五门都有）",
       "guard": "tests/run/gates/node-gate-contracts.spec.mjs",
-      "oracleType": "canonical",
+      "oracleType": "structured",
       "status": "closed",
       "redRecipe": "删掉三门 isPreContract 分支 → 契约前 bundle 用例红（RED 而非 PRE-CONTRACT）"
     },
@@ -2290,7 +2296,7 @@
       "id": "BUG-432",
       "mechanism": "门① 的 HITL1 签名只认中文字面「研究类型」，英文/结构化 id 的合规 run 判 RED",
       "guard": "tests/run/gates/node-gate-session.spec.mjs",
-      "oracleType": "canonical",
+      "oracleType": "structured",
       "status": "closed",
       "redRecipe": "把 hitlAskGate 的签名判据改回 `/研究类型/.test(args)` → 英文/结构化 id 用例红"
     },
@@ -2306,7 +2312,7 @@
       "id": "BUG-433",
       "mechanism": "门② present 见证的路径正则不认 readable*（只收 final.md / final/vN.md），只声明读者版的交付被判缺席",
       "guard": "tests/run/gates/node-gate-session.spec.mjs",
-      "oracleType": "canonical",
+      "oracleType": "structured",
       "status": "closed",
       "redRecipe": "把 scanWitnessLogs 的路径判定改回 final(?:/vN)?.md 正则 → 读者版 present 用例红"
     },
@@ -2531,7 +2537,7 @@
       "id": "BUG-462",
       "mechanism": "DefaultsButton 同时套用自定义 <Tooltip> 与原生 <button title={tooltip}>，悬停触发双重提示浮窗",
       "guard": "tests/cockpit/shared/defaults-ui.spec.mjs",
-      "oracleType": "canonical",
+      "oracleType": "structured",
       "status": "closed",
       "redRecipe": "在 DefaultsButton <button> 恢复 title={tooltip} → BUG-462 用例红"
     },
@@ -2571,7 +2577,7 @@
       "id": "BUG-467",
       "mechanism": "leadsGate 只匹配单行 - 支持来源: 导致缩进多行子列表漏扫 A–D 分级误红",
       "guard": "tests/run/gates/node-gate-leads.spec.mjs",
-      "oracleType": "canonical",
+      "oracleType": "structured",
       "status": "closed",
       "redRecipe": "把 leadsGate 支持来源采集退回单行 match → BUG-467 多行子列表用例红"
     },
@@ -2603,9 +2609,10 @@
       "id": "BUG-471",
       "mechanism": "跨会话打开终稿与状态页未校验 sidebarRight.mounted === expectedSessionId 导致错开在旧会话或抛 no session surface is mounted，且 openMember 丢弃 parentSessionId",
       "guard": "tests/cockpit/client/product-startup.spec.mjs",
-      "oracleType": "canonical",
-      "status": "closed",
-      "redRecipe": "去掉 openResourceWhenMounted/openTabWhenMounted 的 expectedSessionId 校验或 buildMemberSessionTarget 的 parentSessionId → BUG-471 用例红"
+      "oracleType": "self-referential",
+      "status": "provisional",
+      "redRecipe": "去掉 openResourceWhenMounted/openTabWhenMounted 的 expectedSessionId 校验或 buildMemberSessionTarget 的 parentSessionId → BUG-471 用例红",
+      "trigger": "校准 asset-ledger 后显露为单模块内联守卫；迁入真 DSH 运行时夹具或共享原语守卫时转 closed"
     },
     {
       "id": "BUG-472",
@@ -2923,9 +2930,10 @@
       "id": "BUG-512",
       "mechanism": "交付完成后 deriveSteps({ delivered: true }) 必须将末步 final 推为 done，且 delivered.json 须带可定位指针与完整模板",
       "guard": "tests/run/shared/run-fold.spec.mjs",
-      "oracleType": "canonical",
-      "status": "closed",
-      "redRecipe": "去掉 run-fold.ts deriveSteps 对 opts?.delivered === true 的终态推进后，末尾 final 步返回 'current' 而非 'done'"
+      "oracleType": "self-referential",
+      "status": "provisional",
+      "redRecipe": "去掉 run-fold.ts deriveSteps 对 opts?.delivered === true 的终态推进后，末尾 final 步返回 'current' 而非 'done'",
+      "trigger": "校准 asset-ledger 后显露为单模块内联守卫；迁入真 DSH 运行时夹具或共享原语守卫时转 closed"
     },
     {
       "id": "BUG-513",
@@ -3107,7 +3115,7 @@
       "id": "BUG-535",
       "mechanism": "BriefView 与 deck-html 共用 alignComparisonTable 补齐缺省 columns 表头与 ragged cells 占位列",
       "guard": "tests/cockpit/lib/run/brief-deck.spec.mjs",
-      "oracleType": "canonical",
+      "oracleType": "structured",
       "status": "closed",
       "redRecipe": "移除 alignComparisonTable 对缺省 columns 和短行 cells 的补齐 → BUG-535 用例红"
     },
@@ -3131,7 +3139,7 @@
       "id": "BUG-538",
       "mechanism": "deck-html 与 BriefView 将 Entity/Metric/Trap/Breakdown/Tier 全量接入双语字典并用 slideNumber padStart 格式化 >=10 页码",
       "guard": "tests/cockpit/lib/run/brief-deck.spec.mjs",
-      "oracleType": "canonical",
+      "oracleType": "structured",
       "status": "closed",
       "redRecipe": "在 deck-html 恢复硬编码 Entity/Breakdown 或 `0${n}` 拼接 → BUG-538 用例红"
     },
@@ -3155,7 +3163,7 @@
       "id": "BUG-541",
       "mechanism": "deck-html @media print 末页追加 .slide:last-child { page-break-after: auto; break-after: auto } 消除末尾多余空白页",
       "guard": "tests/cockpit/lib/run/brief-deck.spec.mjs",
-      "oracleType": "canonical",
+      "oracleType": "structured",
       "status": "closed",
       "redRecipe": "删除 @media print 中的 .slide:last-child 规则 → BUG-541 用例红"
     },
@@ -3188,9 +3196,10 @@
       "id": "BUG-545",
       "mechanism": "buildStartResearchOptions 即使无 prompt 也显式传入 agentPreset: 'lead'，阻止 ui-workspace 复用 scout/analyst/critic 空白草稿",
       "guard": "tests/cockpit/client/product-startup.spec.mjs",
-      "oracleType": "canonical",
-      "status": "closed",
-      "redRecipe": "无 prompt 时改回 return undefined → BUG-545 用例红"
+      "oracleType": "self-referential",
+      "status": "provisional",
+      "redRecipe": "无 prompt 时改回 return undefined → BUG-545 用例红",
+      "trigger": "校准 asset-ledger 后显露为单模块内联守卫；迁入真 DSH 运行时夹具或共享原语守卫时转 closed"
     },
     {
       "id": "BUG-546",
@@ -3445,7 +3454,7 @@
       "id": "BUG-577",
       "mechanism": "research-references 与 research-triggers 同时放行 W 与 N 系列计划节点 ID（[WN][1-9]\\d*）",
       "guard": "tests/cockpit/lib/events/research-references.spec.mjs",
-      "oracleType": "canonical",
+      "oracleType": "structured",
       "status": "closed",
       "redRecipe": "把 [WN] 改回 W → BUG-577 用例红"
     },
@@ -3469,7 +3478,7 @@
       "id": "BUG-580",
       "mechanism": "deck-html 内联脚本用 safeJsonForHtmlScript 转义 < / > / & / 行分隔符防止 labels.slideOf 闭合 </script>",
       "guard": "tests/cockpit/lib/run/brief-deck.spec.mjs",
-      "oracleType": "canonical",
+      "oracleType": "structured",
       "status": "closed",
       "redRecipe": "换回裸 JSON.stringify(labels.slideOf) → BUG-580 用例红"
     },
@@ -3494,7 +3503,7 @@
       "id": "BUG-583",
       "mechanism": "defaults/command.ts 仅因 unknown 键拒写并返回干净机器码串，未知键提示由 DefaultsPanel unknown-keys 映射本地化文案",
       "guard": "tests/pack/defaults/defaults-command.spec.mjs",
-      "oracleType": "canonical",
+      "oracleType": "structured",
       "status": "closed",
       "redRecipe": "拒绝全部 warnings 或在 command.ts 拼接硬编码中文文案 → BUG-583 用例红"
     },
@@ -3527,7 +3536,7 @@
       "id": "BUG-587",
       "mechanism": "deck-html 导出共享 clampBarPct(0..100)，deck-html 与 BriefView 统一钳制越界横向柱宽",
       "guard": "tests/cockpit/lib/run/brief-deck.spec.mjs",
-      "oracleType": "canonical",
+      "oracleType": "structured",
       "status": "closed",
       "redRecipe": "移除 clampBarPct 改回 row.barPct ?? 50 → BUG-587 用例红"
     },
@@ -3609,7 +3618,7 @@
       "id": "BUG-597",
       "mechanism": "method-library-write 使用 parseMethodHeading()?.isDefault===true 严格判定默认段落，排除普通条目中〔默认偏好〕子串",
       "guard": "tests/cockpit/lib/method-library/method-library-write.spec.mjs",
-      "oracleType": "canonical",
+      "oracleType": "structured",
       "status": "closed",
       "redRecipe": "改回 heading.includes('〔默认偏好〕') → BUG-597 用例红"
     },
@@ -3785,7 +3794,7 @@
       "id": "BUG-619",
       "mechanism": "stripDefaultMarkerFromHeading 清除旧默认标记并保障单默认不变量（即使旧标题尾段非规范）",
       "guard": "tests/cockpit/lib/method-library/method-library-write.spec.mjs",
-      "oracleType": "canonical",
+      "oracleType": "structured",
       "status": "closed",
       "redRecipe": "仅精确剥除固定后缀导致非规范默认标记残留双默认 → BUG-619 用例红"
     },
@@ -3913,7 +3922,7 @@
       "id": "BUG-635",
       "mechanism": "startup 使用 workspaceRegistry.create 返回的 canonical workspace.path 统一驱动复用匹配、sessions.create 与 writeSettings",
       "guard": "tests/pack/startup/startup.spec.mjs",
-      "oracleType": "canonical",
+      "oracleType": "structured",
       "status": "closed",
       "redRecipe": "拿未规范化的入参 resolvedDir 当 cwd/settings key → BUG-635 用例红"
     },

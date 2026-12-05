@@ -18,6 +18,7 @@
  */
 import type { ArtifactState } from './artifact-read.ts'
 import { FINAL_BRIEF_NAME, briefVersionOf } from './brief-schema.ts'
+import { asRecord } from '../shared/text-fold.ts'
 export { FINAL_BRIEF_NAME, briefVersionOf }
 
 /** 交付事件：一条 `present` 声明里指向终稿的那一条。 */
@@ -227,18 +228,18 @@ export function latestFinalDeliveryForSlug(
 
   let latest: FinalDelivery | null = null
   for (const event of events) {
-    if (typeof event !== 'object' || event === null) continue
-    const record = event as { type?: unknown; data?: unknown }
-    if (record.type !== 'deliverables/presented') continue
-    if (typeof record.data !== 'object' || record.data === null) continue
-    const data = record.data as { turn?: unknown; callId?: unknown; files?: unknown }
+    const record = asRecord(event)
+    if (record === null || record.type !== 'deliverables/presented') continue
+    const data = asRecord(record.data)
+    if (data === null) continue
     if (typeof data.callId !== 'string' || data.callId === '') continue
     const turn = typeof data.turn === 'number' ? data.turn : 0
     if (!Array.isArray(data.files)) continue
     let best: { path: string; rank: number } | null = null
     for (const entry of data.files) {
-      if (typeof entry !== 'object' || entry === null) continue
-      const path = finalPathOfWithin((entry as { path?: unknown }).path, cwd)
+      const entryRec = asRecord(entry)
+      if (entryRec === null) continue
+      const path = finalPathOfWithin(entryRec.path, cwd)
       if (path === null || !belongsToSlug(path)) continue
       const rank = familyRank(path)
       if (best === null || rank > best.rank) best = { path, rank }
@@ -263,17 +264,16 @@ export function latestPresentedFinalVersionForSlug(
 
   let latest: number | null = null
   for (const event of events) {
-    if (typeof event !== 'object' || event === null) continue
-    const record = event as { type?: unknown; data?: unknown }
-    if (record.type !== 'deliverables/presented') continue
-    if (typeof record.data !== 'object' || record.data === null) continue
-    const data = record.data as { files?: unknown }
-    if (!Array.isArray(data.files)) continue
+    const record = asRecord(event)
+    if (record === null || record.type !== 'deliverables/presented') continue
+    const data = asRecord(record.data)
+    if (data === null || !Array.isArray(data.files)) continue
     let roundMax: number | null = null
     let sawFinal = false
     for (const entry of data.files) {
-      if (typeof entry !== 'object' || entry === null) continue
-      const path = finalPathOfWithin((entry as { path?: unknown }).path, cwd)
+      const entryRec = asRecord(entry)
+      if (entryRec === null) continue
+      const path = finalPathOfWithin(entryRec.path, cwd)
       if (path === null || !belongsToSlug(path)) continue
       sawFinal = true
       const v = finalVersionOfPath(path)
@@ -288,14 +288,13 @@ export function latestPresentedFinalVersionForSlug(
 export function latestFinalDelivery(events: readonly unknown[], cwd?: string): FinalDelivery | null {
   let latest: FinalDelivery | null = null
   for (const event of events) {
-    if (typeof event !== 'object' || event === null) continue
-    const record = event as { type?: unknown; data?: unknown }
-    if (record.type !== 'deliverables/presented') continue
-    const data = record.data as { turn?: unknown; callId?: unknown; files?: unknown } | null | undefined
-    if (typeof data !== 'object' || data === null || !Array.isArray(data.files)) continue
+    const record = asRecord(event)
+    if (record === null || record.type !== 'deliverables/presented') continue
+    const data = asRecord(record.data)
+    if (data === null || !Array.isArray(data.files)) continue
     let best: { path: string; rank: number } | null = null
     for (const file of data.files) {
-      const path = finalPathOfWithin((file as { path?: unknown } | null | undefined)?.path, cwd)
+      const path = finalPathOfWithin(asRecord(file)?.path, cwd)
       if (path === null) continue
       const rank = familyRank(path)
       if (best === null || rank > best.rank) best = { path, rank }
@@ -322,15 +321,14 @@ export function latestFinalDelivery(events: readonly unknown[], cwd?: string): F
 export function latestPresentedFinalVersion(events: readonly unknown[], cwd?: string): number | null {
   let latest: number | null = null
   for (const event of events) {
-    if (typeof event !== 'object' || event === null) continue
-    const record = event as { type?: unknown; data?: unknown }
-    if (record.type !== 'deliverables/presented') continue
-    const data = record.data as { files?: unknown } | null | undefined
-    if (typeof data !== 'object' || data === null || !Array.isArray(data.files)) continue
+    const record = asRecord(event)
+    if (record === null || record.type !== 'deliverables/presented') continue
+    const data = asRecord(record.data)
+    if (data === null || !Array.isArray(data.files)) continue
     const versions: number[] = []
     let finalFamily = false
     for (const file of data.files) {
-      const path = finalPathOfWithin((file as { path?: unknown } | null | undefined)?.path, cwd)
+      const path = finalPathOfWithin(asRecord(file)?.path, cwd)
       if (path === null) continue // 非终稿族（notes/final/v9.md 等）不算交付版本（BUG-101）
       finalFamily = true
       const versionMatch = /(?:^|\/)final\/(?:(?:v|readable-v)([1-9]\d{0,5})\.md|brief-v([1-9]\d{0,5})\.json)$/.exec(path)
@@ -381,33 +379,46 @@ export interface DeliveredReceiptData {
 
 /** 边界 Schema 解码器：验证 `delivered.json` 必须具备 `version=1`、非空 `slug/acceptedAt`、`gate.status=PASS` 与可定位的 `present`/`final` 目标。 */
 export function decodeDeliveredReceipt(raw: unknown): { readonly ok: true; readonly value: DeliveredReceiptData } | { readonly ok: false; readonly detail: string } {
-  if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) {
+  const record = asRecord(raw)
+  if (record === null) {
     return { ok: false, detail: 'delivered.json root must be an object' }
   }
-  const record = raw as { version?: unknown; slug?: unknown; acceptedAt?: unknown; gate?: unknown; present?: unknown; final?: unknown }
   if (record.version !== 1) return { ok: false, detail: 'delivered.json version must be 1' }
   const slug = typeof record.slug === 'string' && bareBundleSlugOf(record.slug) !== null ? record.slug : null
   if (slug === null) return { ok: false, detail: 'delivered.json missing valid slug' }
   if (typeof record.acceptedAt !== 'string' || record.acceptedAt.trim() === '') {
     return { ok: false, detail: 'delivered.json missing acceptedAt' }
   }
-  const gate = typeof record.gate === 'object' && record.gate !== null ? record.gate as { status?: unknown } : null
+  const gate = asRecord(record.gate)
   if (gate?.status !== 'PASS') return { ok: false, detail: 'delivered.json gate.status must be PASS' }
-  const present = typeof record.present === 'object' && record.present !== null
-    ? record.present as { path?: unknown; version?: unknown }
-    : null
-  const final = typeof record.final === 'object' && record.final !== null
-    ? record.final as { version?: unknown }
-    : null
+  const present = asRecord(record.present)
+  const final = asRecord(record.final)
   const hasPresentPath = typeof present?.path === 'string' && present.path.trim() !== ''
   const hasPresentVersion = typeof present?.version === 'number' && Number.isSafeInteger(present.version) && present.version > 0
   const hasFinalVersion = typeof final?.version === 'number' && Number.isSafeInteger(final.version) && final.version > 0
   if (!hasPresentPath && !hasPresentVersion && !hasFinalVersion) {
     return { ok: false, detail: 'delivered.json missing present/final delivery target' }
   }
+  const decodedPresent = present !== null
+    ? {
+        ...(typeof present.path === 'string' ? { path: present.path } : {}),
+        ...(typeof present.callId === 'string' ? { callId: present.callId } : {}),
+        ...(typeof present.version === 'number' ? { version: present.version } : {}),
+      }
+    : undefined
+  const decodedFinal = final !== null
+    ? { ...(typeof final.version === 'number' ? { version: final.version } : {}) }
+    : undefined
   return {
     ok: true,
-    value: record as DeliveredReceiptData,
+    value: {
+      version: 1,
+      slug,
+      acceptedAt: record.acceptedAt,
+      gate: { status: 'PASS' },
+      ...(decodedPresent === undefined ? {} : { present: decodedPresent }),
+      ...(decodedFinal === undefined ? {} : { final: decodedFinal }),
+    },
   }
 }
 
@@ -418,10 +429,10 @@ export function decodeDeliveredReceipt(raw: unknown): { readonly ok: true; reado
  * @returns 正整数版本号或 null。
  */
 export function receiptDeclaredVersionOf(raw: unknown): number | null {
-  if (typeof raw !== 'object' || raw === null) return null
-  const record = raw as { readonly present?: unknown; readonly final?: unknown }
-  const present = typeof record.present === 'object' && record.present !== null ? record.present as { readonly version?: unknown } : null
-  const final = typeof record.final === 'object' && record.final !== null ? record.final as { readonly version?: unknown } : null
+  const record = asRecord(raw)
+  if (record === null) return null
+  const present = asRecord(record.present)
+  const final = asRecord(record.final)
   const raw_version = typeof present?.version === 'number' ? present.version : final?.version
   return typeof raw_version === 'number' && Number.isSafeInteger(raw_version) && raw_version > 0 ? raw_version : null
 }

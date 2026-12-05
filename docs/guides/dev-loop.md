@@ -75,6 +75,11 @@
 
 普通改名、唯一写方的闭集常量投影或保持上述语义不变的整理，沿原任务型验证即可；更名若改变解析、发现或消费者可达性，仍按语义变更处理。记录沿用当前 issue/验收说明/交付报告，不新增必填字段或独立总账；交付核对由[语义自审](../../.agents/skills/reviewing-a-delivery/SKILL.md#从什么开始)承担。
 
+**三项高杠杆常驻纪律（质量架构 v2）**：
+- **原生表面替换 Parity 清单**：凡在 `cordis.patch.yml` 禁用或覆写 DSH 原生表面（如 `ui-sidebar`、`sidebar.workspaces`），实施前必须盘点 `vendor/dsh` 对应包的测试不变量（快捷键、归档撤销、确认弹窗、无障碍角色、错误回执），逐项显式声明「已继承 / 有意裁剪」。
+- **高风险薄片合入前独立探索**：单批净增 >500 行、涉及原生表面替换或 Host 会话生命周期改动时，合入前须由独立上下文子代理执行 1 轮轻量对抗探索（不限于合入后救火）。
+- **修 Bug 兄弟调用点全仓清零**：修复编码/BOM、`.md` 大小写、文件锁、空态/退化态等结构性缺陷时，必须同变更 `rg` 全仓所有同类调用点一并收口或升格 `semantic-guardrails`，严禁单点止血留兄弟雷。
+
 ## 2. 面选择、任务型路由与全档命令（运行时入口）
 
 > 选测试证据（失败类 → 最低可见层；五关/四账）= [testing.md](../testing.md)。
@@ -113,7 +118,7 @@
 | 查/加探针（真实边界单点证据） | `probes/` 头注 + `probes/INDEX.generated.md` | `node probes/_index.mjs --write` → 跑探针本体 | L0 + 目标探针（真模型档需凭据） | 头注/索引变更才写 | 索引门绿 + 探针红→绿 |
 | 改研究工作区手册 / 模板（结构性调整：模板增删 / 路径与格式修正；**手册正文文本 = 模型可见，走上行〔改 persona / skill / 手册文本〕**） | `packages/deep-research-pack/content/` | 无生成器 | L0 + `content-shape` | — | `content-shape` 绿 |
 | 改部署面（doctor / 发布集） | pack `checks/` + `package.json` 的 files/bin | — | L0 + L2 | 部署 Note | `release.entry` ALL PASS |
-| 换 vendor pin | `.gitmodules` + 运行中 dsh 的 exact 版本（兼容矩阵字段已删，见 D41） | `vendor-build.sh`（含 host 半补建 + 前端壳重建）→ 逐条重审（含 agent-team 合同 diff 与货架增量对账——正本 = [discipline-matrix §重审触发路径](../reference/discipline-matrix.md)） | L0 + L1 + L2 + client-load.entry + L4-lite（0.2.0 轮实证：漏跑观察面 = client bundle 的 build-time externals 漂移漏网） | 升 pin 毕业 Note（重审结论正本） | 全档绿 + 重审入 Note |
+| 换 vendor pin（**硬前置**：仅人类确定性显性要求下且只通过同步官方上游执行） | `.gitmodules` + 运行中 dsh 的 exact 版本（兼容矩阵字段已删，见 D41） | `vendor-build.sh`（含 host 半补建 + 前端壳重建）→ 逐条重审（含 agent-team 合同 diff 与货架增量对账——正本 = [discipline-matrix §重审触发路径](../reference/discipline-matrix.md)） | L0 + L1 + L2 + client-load.entry + L4-lite（0.2.0 轮实证：漏跑观察面 = client bundle 的 build-time externals 漂移漏网） | 升 pin 毕业 Note（重审结论正本） | 全档绿 + 重审入 Note |
 | 纯文档 / 卫生 | 文档自身 | — | L0；改动面含 AGENTS/入口链时加跑 `entry-chain-probe`（真模型档；无凭据退化为语义版人工） | 仅持久决定理由才写 | 门禁绿 |
 | **用户直派** | 按本轮授权直接执行；如需跨步排序使用会话内 todo；仅需显式评审的持久决定才建立 RFC；交付后按 notes 规则决定是否记录决定理由 | 同对应任务型 | 同对应任务型 | 同对应任务型 | 同对应任务型 |
 

@@ -20,6 +20,12 @@ export const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..',
 /** 基线文件（数据件；生成器 = tools/test/checkjs-baseline.mjs --lower）。 */
 export const BASELINE_PATH = resolve(ROOT, 'checks', 'checkjs-baseline.json');
 
+/** 客户端测试面基线文件（生成器 = tools/test/checkjs-baseline.mjs --client --lower）。 */
+export const CLIENT_BASELINE_PATH = resolve(ROOT, 'checks', 'checkjs-client-baseline.json');
+
+/** 客户端测试面诊断根（与 tsconfig.tests-client.json 的 include 根一致）。 */
+export const CLIENT_INCLUDE_ROOTS = ['tests/cockpit'];
+
 /** 诊断只在这些根下计数（与 tsconfig.tests.json 的 include 根一致；改一处须同改另一处，由 tests-typecheck 对账）。 */
 export const INCLUDE_ROOTS = ['tests/run', 'tests/pack', 'tests/checks', 'tests/contracts', 'tests/vendor', 'tests/fixtures', 'checks/smoke', 'probes'];
 
@@ -61,6 +67,8 @@ export function parseTsDiagnostics(text, roots = INCLUDE_ROOTS) {
 /** 用 TS 编译器 API 直接收集（不起子进程；与 scripts-typecheck.test 同一形态）。 */
 export function collectCheckJsDiagnostics(configPath = resolve(ROOT, 'tsconfig.tests.json'), options = {}) {
   const applyScope = options.applyScope !== false;
+  const roots = options.roots ?? INCLUDE_ROOTS;
+  const exempt = options.exempt ?? PLANE_EXEMPT;
   const configFile = ts.readConfigFile(configPath, ts.sys.readFile);
   if (configFile.error !== undefined) {
     throw new Error(`读取 ${relative(ROOT, configPath)} 失败: ${ts.flattenDiagnosticMessageText(configFile.error.messageText, ' ')}`);
@@ -76,9 +84,9 @@ export function collectCheckJsDiagnostics(configPath = resolve(ROOT, 'tsconfig.t
   for (const d of ts.getPreEmitDiagnostics(program)) {
     if (d.file === undefined || d.start === undefined) continue;
     const rel = relative(ROOT, d.file.fileName).replace(/\\/g, '/');
-    if (!INCLUDE_ROOTS.some((root) => rel === root || rel.startsWith(`${root}/`))) continue;
+    if (!roots.some((root) => rel === root || rel.startsWith(`${root}/`))) continue;
     rawCounts.set(rel, (rawCounts.get(rel) ?? 0) + 1);
-    if (applyScope && !inScope(rel)) continue;
+    if (applyScope && exempt.has(rel)) continue;
     counts.set(rel, (counts.get(rel) ?? 0) + 1);
     if (samples.length < 12) {
       const lc = d.file.getLineAndCharacterOfPosition(d.start);
@@ -86,6 +94,11 @@ export function collectCheckJsDiagnostics(configPath = resolve(ROOT, 'tsconfig.t
     }
   }
   return { counts, rawCounts, samples, fileCount: parsed.fileNames.length };
+}
+
+/** 收集客户端测试面（tsconfig.tests-client.json / tests/cockpit/**）的类型诊断。 */
+export function collectClientCheckJsDiagnostics(configPath = resolve(ROOT, 'tsconfig.tests-client.json')) {
+  return collectCheckJsDiagnostics(configPath, { roots: CLIENT_INCLUDE_ROOTS, exempt: new Map() });
 }
 
 export function loadBaseline(path = BASELINE_PATH) {
