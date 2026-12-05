@@ -1,12 +1,12 @@
 ---
-status: 待落地
+status: 已结
 opened: 2026-12-04
 ---
 
 # 推敲：面向管理者的「无痛研究参谋台」体验重塑（纯 DSH 原生机制落地）
 
-> 立卡：2026-12-04 ｜ 状态：待落地 ｜ 类型：Feature ｜ 结论倾向：现在做 ｜ 可关闭：否
-> 去向：implemented — `notes/implemented/feature/2026-12-04-manager-research-sidebar-ux.md`（业务验收：用户）
+> 立卡：2026-12-04 ｜ 状态：已结（2026-12-05，Slice 1+2 与 UI 一键升格已落地并经多轮加固，Slice 3 模型面延后入 triggers） ｜ 类型：Feature ｜ 结论倾向：现在做 ｜ 可关闭：是
+> 去向：implemented — [manager-research-sidebar-ux](../../../notes/implemented/feature/2026-12-04-manager-research-sidebar-ux.md)（业务验收：用户 2026-12-05 授权收口；Slice 3 模型面 deferred → [triggers](../../triggers.md)）
 
 **问题与期望结果：** 当前实机界面停留在通用聊天底座与 Agent 工程师心智：顶栏按钮与空行写死「新会话」，正式深度研究与普通问答平铺混排在 `research-workspace` 目录下（仅靠 8px 圆点区分），表层暴露 `HITL1 / W2 / drt_<slug> / 证据卡数 / 多智能体` 等内部黑话，且侧栏「研究工作台」与会话列表职责重叠、空白首屏旋钮过多。面向**非 AI Agent 专家的管理者**，期望在**完全借用 DSH 原生能力与原生机制、不改 `vendor/dsh`、零自造轮子**的前提下，重塑左侧栏为「参谋台」（「新研究」主钮 + 进行中/研究报告/折叠其他对话三段隔离 + 点击已交付报告直达右栏简报）、完成表层去黑话与首屏减负，并打通“先聊思路 → 零弹窗立项”的真实分流闭环。
 
@@ -37,12 +37,12 @@ opened: 2026-12-04
 
 ### 已核验的 `vendor/dsh` 真实机制事实
 
-1. **`ui-sidebar` 可安全经 Loader `disabled: true` 替换**：核查 `vendor/dsh/packages/client/ui-sidebar/src/client/index.ts` 及全仓引用，确认 `ui-sidebar` 不提供任何 Cordis service，也无其他启用插件依赖其 `sidebar` 词典；它只注册 `sidebar`（含 8 个子槽）与 `shell.leading`（`HeaderLeadingControls`，折叠态/桌面端展开与新建按钮）。本包接管时须同时注册 `sidebar` 与 `shell.leading` 两槽，并同步更新 [bundle-composition.vendor.spec.mjs](../../tests/vendor/bundle-composition.vendor.spec.mjs) 的 `SURFACE_HIDDEN` 契约与 [docs/contracts/client-ui.md](../../docs/contracts/client-ui.md) §2.0 出厂面白名单。
+1. **`ui-sidebar` 可安全经 Loader `disabled: true` 替换**：核查 `vendor/dsh/packages/client/ui-sidebar/src/client/index.ts` 及全仓引用，确认 `ui-sidebar` 不提供任何 Cordis service，也无其他启用插件依赖其 `sidebar` 词典；它只注册 `sidebar`（含 8 个子槽）与 `shell.leading`（`HeaderLeadingControls`，折叠态/桌面端展开与新建按钮）。本包接管时须同时注册 `sidebar` 与 `shell.leading` 两槽，并同步更新 [bundle-composition.vendor.spec.mjs](../../../tests/vendor/bundle-composition.vendor.spec.mjs) 的 `SURFACE_HIDDEN` 契约与 [docs/contracts/client-ui.md](../../../docs/contracts/client-ui.md) §2.0 出厂面白名单。
 2. **`SlotCore` 单声明铁律（关键防坑）**：核查 `vendor/dsh/packages/client/ui-slots/src/index.ts` 与 `vendor/dsh/packages/client/ui-renderer/src/client/scoped-slots.tsx`，同一子槽名只能被单个 registrant 声明（重声明会在启动期抛 `slot "..." is already declared`），且组件只能 `renderSlot` 自己声明的子槽。因此：
    - 替换 `sidebar.workspaces`（`priority: -1`）且保持 `ui-workspace` 启用时，**不得**重复声明 `ui-workspace` 的 5 个子槽，行菜单与行操作直接调原生 `uiWorkspace` / `sessions` / `workspaces` / `remote.session` 服务并用 `ui-primitives` 的 `Menu` / `Modal` / `Tooltip` 渲染；
    - 替换 `sidebar` 时因已通过 `disabled: true` 关闭 `ui-sidebar`，本包薄壳可以且必须原样声明全部 8 个 `sidebar.*` 子槽，使 `BrandMark`、`ResearchHubPanel`、`sidebar.workspaces`、`sidebar.settings`、`sidebar.footer.action` 全量无缝挂载。
-3. **Host `researchRun` 投影已就绪**：[research-projection.ts](../../packages/deep-research-pack/src/lib/events/research-projection.ts) 已随 `useSessions` 增量下发 `{ slug, phase, hitlKind, deliveredPath, updatedAt }`，零新后端协议、零 N+1 `follow` 请求。
-4. **Lead 真实行为约束**：[lead.patch.yml](../../packages/deep-research-pack/presets/lead.patch.yml) 现行规定“HITL1 零例外”，且 Lead 刻意不挂 `tool-web`。因此把“左侧栏与人话体验改造（Slice 1/2）”和“Lead 纯思路轻问答边界放宽（Slice 3）”解耦，避免未验证模型行为前阻塞前端体验交付。
+3. **Host `researchRun` 投影已就绪**：[research-projection.ts](../../../packages/deep-research-pack/src/lib/events/research-projection.ts) 已随 `useSessions` 增量下发 `{ slug, phase, hitlKind, deliveredPath, updatedAt }`，零新后端协议、零 N+1 `follow` 请求。
+4. **Lead 真实行为约束**：[lead.patch.yml](../../../packages/deep-research-pack/presets/lead.patch.yml) 现行规定“HITL1 零例外”，且 Lead 刻意不挂 `tool-web`。因此把“左侧栏与人话体验改造（Slice 1/2）”和“Lead 纯思路轻问答边界放宽（Slice 3）”解耦，避免未验证模型行为前阻塞前端体验交付。
 
 ### 排除项（本卡不做）
 
@@ -116,7 +116,7 @@ opened: 2026-12-04
 
 ### Slice 1（P0）验收
 
-1. **组合层与出厂面契约**：[bundle-composition.vendor.spec.mjs](../../tests/vendor/bundle-composition.vendor.spec.mjs) 更新 `SURFACE_HIDDEN` 纳入 `ui-sidebar` 且断言零跳过、零误关，运行 `pnpm test` 全绿。
+1. **组合层与出厂面契约**：[bundle-composition.vendor.spec.mjs](../../../tests/vendor/bundle-composition.vendor.spec.mjs) 更新 `SURFACE_HIDDEN` 纳入 `ui-sidebar` 且断言零跳过、零误关，运行 `pnpm test` 全绿。
 2. **纯分区状态机回归**：新增 keyless 单元测试 `tests/cockpit/lib/workspace/sidebar-partition.spec.mjs` 覆盖上述全部判据与反证矩阵（先红后绿）。
 3. **DSH 原生装配与无冲突验证**：
    - `pnpm verify`（含 `client-keys` / `client-effect-wrap` / `client-tokens` / `cockpit-doc-registry`）与 `pnpm typecheck && pnpm lint` 全绿；
@@ -130,13 +130,13 @@ opened: 2026-12-04
 
 ### Slice 3（P1）验收
 
-6. [presets.spec.mjs](../../tests/pack/scripts/presets.spec.mjs) 与既有 `run-gates` 全绿；新增真模型行为探针覆盖双分支——① 明确研究请求 100% 触发 HITL1（门①零逃逸）；② 纯思路探讨/轻问答 1 轮自然回应不强弹三问考卷并留在「其他对话」。
+6. [presets.spec.mjs](../../../tests/pack/scripts/presets.spec.mjs) 与既有 `run-gates` 全绿；新增真模型行为探针覆盖双分支——① 明确研究请求 100% 触发 HITL1（门①零逃逸）；② 纯思路探讨/轻问答 1 轮自然回应不强弹三问考卷并留在「其他对话」。
 
 ---
 
 ## 关闭条件
 
 - Slice 1–3 全部按验收标准通过（或经用户明确拆出/延后后续切片并登记去向）；
-- 同步更新现行合同文档 [docs/contracts/client-ui.md](../../docs/contracts/client-ui.md)（§2.0 出厂面白名单 + 左侧栏与首屏节）；
+- 同步更新现行合同文档 [docs/contracts/client-ui.md](../../../docs/contracts/client-ui.md)（§2.0 出厂面白名单 + 左侧栏与首屏节）；
 - 落成实现 Note `notes/implemented/feature/2026-12-04-manager-research-sidebar-ux.md`，经用户完成实机业务验收；
 - 与本卡归档至 `_backlog/_archived/settled_issues/` 及研究目录 [sidebar-research-ux](../research/sidebar-research-ux/README.md) 归档同一变更完成。

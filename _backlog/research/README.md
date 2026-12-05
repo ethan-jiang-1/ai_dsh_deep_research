@@ -184,9 +184,8 @@ status——材料的状态就是题的状态。
 
 | 研究题 | 一句话 |
 |---|---|
-| [sidebar-research-ux/](sidebar-research-ux/README.md) | 左侧栏研究心智重塑（「新探索/新研究」入口、正式研究与临时对话显著隔离及转正生命周期 + 可交互 HTML 原型） |
 
-最近归档 = [探索性缺陷大面积逃逸复盘](../_archived/research/exploratory-bug-escape-postmortem/README.md)（2026-12-05）。
+最近归档 = [左侧栏研究心智重塑与隔离 UX](../_archived/research/sidebar-research-ux/README.md)（2026-12-05）。
 
 归档题名见 [_archived/research/README.md](../_archived/research/README.md)；本页只列活跃题名，不重复逐文件清单，也不抄状态（状态正本 = 题名页）。
 

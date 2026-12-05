@@ -20,7 +20,7 @@ intent: 从项目 Owner 视角针对非 AI 专家管理者重构左侧栏、去�
 2. **过度强调“分流机制”反而制造心智负担**：空白页让用户二选一（「随手聊」vs「正式研究」）、进普通对话挂唠叨横幅（“别担心，不会污染正式列表”）、点击转正还弹窗逼用户手填“正式课题名称”——这都在强迫管理者理解我们的分类规则，而不是让助手安静替他收拾好。
 3. **入口与档案职责撞车**：侧栏顶部 `研究工作台 (4 份档案)` 紧挨着下方 `研究课题 (4)`，同一份课题列表上下出现两次，管理者不知道看报告该点哪。
 4. **首屏旋钮过载**：当前实机空白页同屏暴露了 `工作区` + `Deep Research Lead` + `方法` + `视角` + `工作台` + `研究默认：自动` + `6 张模板卡`，一进门就像走进飞机驾驶舱。
-5. **系统表里断点**：真实源码 [presets/lead.patch.yml](../../../packages/deep-research-pack/presets/lead.patch.yml) 现行规则是 **HITL1 零例外**，[research-projection.ts](../../../packages/deep-research-pack/src/lib/events/research-projection.ts) 只要看到 `ask_user_question` 就判定为 `hitl_pending`。若不校准判定线与 Lead 轻问答边界，原型里“先聊两句再立项”的自然分流在实机跑起来会穿帮（每一句提问都会瞬间触发三问考卷并占坑正式区）。
+5. **系统表里断点**：真实源码 [presets/lead.patch.yml](../../../../packages/deep-research-pack/presets/lead.patch.yml) 现行规则是 **HITL1 零例外**，[research-projection.ts](../../../../packages/deep-research-pack/src/lib/events/research-projection.ts) 只要看到 `ask_user_question` 就判定为 `hitl_pending`。若不校准判定线与 Lead 轻问答边界，原型里“先聊两句再立项”的自然分流在实机跑起来会穿帮（每一句提问都会瞬间触发三问考卷并占坑正式区）。
 
 ---
 

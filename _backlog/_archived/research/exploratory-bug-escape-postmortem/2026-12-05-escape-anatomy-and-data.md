@@ -120,7 +120,7 @@ intent: 用仓库真实提交、缺陷卡、台账与源码扫描数据还原 20
 
 ### 链 3：接管原生插件缺 Parity 清单链（UI/UX 大爆雷核心）
 - `ec8e8462` 禁用原生 `ui-sidebar` 并以 `priority: -1` 覆盖 `sidebar.workspaces`，直接导致原生 `ui-sidebar` + `WorkspaceBrowser` 隐式提供的 12+ 宿主契约一夜断裂：`BUG-515`（P0：无撤销 Toast、无已归档恢复抽屉、在途会话无「停止并归档」确认、归档当前会话陷死空屏并抛 `Session reference is released`）、`BUG-529`（`sidebar.panellist.actions` 声明未渲染）、`BUG-530/532/533`（快捷键同步抓拍/漏 `workspace.add`/绕过 Hub 守卫）、`BUG-517/519/525/534`（A11y `tree`/`treeitem`/键盘冒泡/IME Enter）、`BUG-545/551/562`（`agentPreset: 'lead'` 隔离丢失）。
-- 复核原始实施卡 [`_backlog/issues/2026-12-04-manager-research-sidebar-ux.md`](../../../issues/2026-12-04-manager-research-sidebar-ux.md) 可见：全卡只为纯函数 `sidebar-partition.ts` 写了 `## 判据形状`，对被替换的宿主交互面零 Parity 盘点。
+- 复核原始实施卡 [`_backlog/_archived/settled_issues/2026-12-04-manager-research-sidebar-ux.md`](../../settled_issues/2026-12-04-manager-research-sidebar-ux.md) 可见：全卡只为纯函数 `sidebar-partition.ts` 写了 `## 判据形状`，对被替换的宿主交互面零 Parity 盘点。
 
 ### 链 4：跨面板共享状态缺单一 Owner 链（4 波反复撕裂）
 - **`selectedWorkspacePath` 4 波 5 修**：局部留在 `ResearchSidebarBrowser` → `BUG-531`（删目录残留幽灵路径）→ `BUG-544`（点新研究忽略选中工作区）→ `BUG-575`（Hub 忽略选中工作区）→ `BUG-614`（删工作区锁死 Hub）→ `BUG-616`（`StartCard` 首次 `inject` 冻结 `null` 跨区泄漏）。

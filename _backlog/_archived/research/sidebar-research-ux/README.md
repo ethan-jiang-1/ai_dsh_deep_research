@@ -6,9 +6,10 @@ opened: 2026-12-03
 # 左侧栏研究心智重塑与「正式研究 / 临时对话」隔离 UX 调研
 
 > 状态：已定性（2026-12-04，经 Owner 定案与用户确认产出实施卡）
+> 归档：2026-12-05
 > 问题：如何消除 DSH 通用底座「新会话」与扁平聊天列表带来的工程感与视觉噪音，在左侧栏建立清晰的「正式研究课题」与「临时对话 / 随手聊」显著隔离及自然“转正（Promotion）”体验，并在不改 `vendor/dsh/` 的约束下给出可落地的架构取舍？
-> 消费者：[2026-12-04-manager-research-sidebar-ux.md](../../issues/2026-12-04-manager-research-sidebar-ux.md)
-> 产出的卡：[2026-12-04-manager-research-sidebar-ux.md](../../issues/2026-12-04-manager-research-sidebar-ux.md)
+> 消费者：[2026-12-04-manager-research-sidebar-ux.md](../../settled_issues/2026-12-04-manager-research-sidebar-ux.md)
+> 产出的卡：[2026-12-04-manager-research-sidebar-ux.md](../../settled_issues/2026-12-04-manager-research-sidebar-ux.md)
 > 结论：定型为面向非 AI 专家管理者的「参谋台」方案（见 [Owner 定案](2026-12-04-owner-manager-ux-decision.md)）：严格借用 DSH 原生机制（Loader `disabled: true` 替薄 `sidebar`+`shell.leading` 壳、保持 `ui-workspace` 启用并以 `priority: -1` 接管 `sidebar.workspaces` 零重声明子槽、点击已交付报告复用既有原生 `openSessionFinal` 右栏简报），拆 Slice 1–3 垂直落地。
 
 ## 本方向范围与约束
