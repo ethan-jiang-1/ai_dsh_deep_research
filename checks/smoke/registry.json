@@ -78,6 +78,17 @@
     "sunset": "并入 client-load 主模块后退役",
     "lane": "support"
   },
+  "client-load-audit.support.mjs": {
+    "tier": "dev-only",
+    "reason": "client-load 通用物理几何、活 DOM 命中率与 @media print 对比度审计支援件",
+    "cost": "medium",
+    "uniqueClaim": "Chromium DOM 物理几何与宿主样式活 DOM 命中率审计封装",
+    "oracle": [
+      "tests/run/harness/viewport-geometry.spec.mjs"
+    ],
+    "sunset": "Chromium 通用审计下沉 DSH 宿主测试套件后退役",
+    "lane": "support"
+  },
   "client-load.entry.mjs": {
     "tier": "nightly",
     "cost": "slow",

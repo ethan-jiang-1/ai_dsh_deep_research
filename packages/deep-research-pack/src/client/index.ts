@@ -109,7 +109,7 @@ export function apply(ctx: ClientContext): void {
     const remoteSession = scoped.remote.session
     const HUB_PANEL_ID = RESEARCH_HUB_PANEL_ID as MainPanelId
     const {
-      registerHubLeaveGuard, canLeaveActivePanel, backToChat,
+      registerHubLeaveGuard, canLeaveActivePanel, backToChat, closePanelUnchecked, openHub,
       requestedHubTab, openHubTab, openMethodLibrary,
     } = createHubNavControl(layout, HUB_PANEL_ID)
     const rawFollow = createFollow({ session: { follow: (input, signal) => remoteSession.follow({ address: input.address as never }, signal) } })
@@ -216,7 +216,7 @@ export function apply(ctx: ClientContext): void {
     const uiWorkspaceNav = clientUiWorkspaceOf(scoped)
     const {
       openFinal, openEvidence, openSession: rawOpenSession, openMember,
-      revealStatusTab, revealGraphTab, openSessionFinal: rawOpenSessionFinal, toggleRightFullscreen, dispose: disposeRightbarNav,
+      revealStatusTab, revealGraphTab, openConfigTab, openSessionFinal: rawOpenSessionFinal, toggleRightFullscreen, dispose: disposeRightbarNav,
     } = createRightbarNav(scoped.sidebarRight, uiWorkspaceNav, backToChat, () => canLeaveActivePanel())
     const openSession = (sessionId: SessionId): void => { if (canLeaveActivePanel()) rawOpenSession(sessionId) }
     const openSessionFinal = (sessionId: SessionId, path: string): void => {
@@ -236,7 +236,7 @@ export function apply(ctx: ClientContext): void {
       const currentWsId = activePath !== undefined
         ? snap.items.find((item) => item.path === activePath)?.workspaceId
         : undefined
-      layout.selectPanel(null)
+      closePanelUnchecked()
       startSessionUnwrapped(uiWs, pickStartWorkspaceId(snap.items, currentWsId, savedId), buildStartResearchOptions(prompt))
     }
 
@@ -274,7 +274,7 @@ export function apply(ctx: ClientContext): void {
       inject: (sessionId: SessionId): DefaultsButtonInjected => ({
         sessionId,
         store: defaultsStore,
-        openConfig: () => scoped.sidebarRight.openTab(RESEARCH_CONFIG_TAB_KIND),
+        openConfig: openConfigTab,
       }),
     }, DefaultsButton)), 'deep-research-pack: project defaults button')
 
@@ -393,7 +393,7 @@ export function apply(ctx: ClientContext): void {
         // 组件里的 `onClick={props.openStatus}` 会把 React 事件对象当成 expectedSessionId。
         openStatus: (expectedSessionId?: SessionId) => { revealStatusTab(expectedSessionId) },
         openFinal,
-        backToChat: () => { layout.selectPanel(null) },
+        backToChat: closePanelUnchecked,
         startResearch: (prompt?: string) => { startResearch(prompt) },
         readStoredSessionId: () => readCurrentSessionId(localStorage.getItem(CURRENT_SESSION_KEY)),
         registerLeaveGuard: registerHubLeaveGuard,
@@ -406,7 +406,7 @@ export function apply(ctx: ClientContext): void {
       id: RESEARCH_TAB_MENU_HUB_ID,
       order: 20,
       locale: 'deepResearchPack',
-      inject: () => ({ openHub: () => { layout.selectPanel(HUB_PANEL_ID) } }),
+      inject: () => ({ openHub }),
     }, ResearchTabMenuItem)), 'deep-research-pack: right-tab menu open-hub item')
 
     scoped.effect(() => scoped.slots.inject(METHOD_COACH_PORTAL, () => scoped.slots.register({

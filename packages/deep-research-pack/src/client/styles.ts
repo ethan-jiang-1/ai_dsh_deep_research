@@ -20,14 +20,70 @@ function release(): void {
   if (installed === 0) document.documentElement.removeAttribute(MARKER)
 }
 
+function selectorOfRule(rule: string): string {
+  const brace = rule.lastIndexOf('{')
+  return brace === -1 ? rule : rule.slice(0, brace)
+}
+
+const QUESTION_CARD_NARROW_RULES = [
+  `html[${MARKER}] [data-question-key] header{flex-wrap:wrap;row-gap:6px}`,
+  `html[${MARKER}] [data-question-key] header>div:first-child{flex:1 1 14em}`,
+] as const
+
+const METHOD_COACH_PORTAL_RULES = [
+  `html[${MARKER}] [data-method-coach-portal] [data-preview]{display:none !important}`,
+  `html[${MARKER}] [data-method-coach-portal] [data-tool="skill"]{display:none !important}`,
+] as const
+
+const METHOD_LIBRARY_ROW_RULES = [
+  `html[${MARKER}] [data-method-library-row]{background:transparent;transition:background-color .12s ease,border-color .12s ease}`,
+  `html[${MARKER}] [data-method-library-row]:not([aria-current="true"]):hover{background:var(--dsw-alias-interactive-bg-hover)}`,
+  `html[${MARKER}] [data-method-library-row]:focus-visible{outline:2px solid color-mix(in srgb, var(--dsw-alias-state-business-primary) 70%, transparent);outline-offset:2px}`,
+  `html[${MARKER}] [data-method-library-row]:focus:not(:focus-visible){outline:none}`,
+] as const
+
+const HERO_HEADLINE_OVERRIDE_RULES = [
+  `html[${MARKER}] span:has(> [data-slot="${RESEARCH_HERO_BRAND_MARK_SLOT}"]){flex:0 1 auto;min-width:0;max-width:100%}`,
+  `html[${MARKER}] span:has(> [data-slot="${RESEARCH_HERO_BRAND_MARK_SLOT}"]) + span:not([data-slot]):not(:has([data-slot])){display:none}`,
+] as const
+
+const HERO_OPTIONS_NARROW_RULES = [
+  `html[${MARKER}] :has(> * > [data-slot="${RESEARCH_HERO_OPTIONS_SLOT}"]){flex-wrap:wrap;row-gap:6px;min-width:0;max-width:100%}`,
+  `html[${MARKER}] :has(> [data-slot="${RESEARCH_HERO_OPTIONS_SLOT}"]){flex:0 1 auto;min-width:0;max-width:100%}`,
+  `html[${MARKER}] [data-slot="${RESEARCH_HERO_OPTIONS_SLOT}"]{flex:0 1 auto;min-width:0;max-width:100%}`,
+] as const
+
+/**
+ * 驾驶舱跨宿主 CSS 覆盖选择器的单一权威清单（从上方规则字符串同源派生）。
+ * 供真实 Chromium 巡检断言「每条宿主样式补丁在对应场景必须命中 >= 1 个活 DOM 节点」，
+ * 防止上游 DSH 调整包裹层后出现 BUG-657 式「源码正则绿但真实浏览 0 命中」假绿。
+ */
+export const COCKPIT_HOST_OVERRIDE_SELECTORS = {
+  'blank-hero': [
+    selectorOfRule(HERO_HEADLINE_OVERRIDE_RULES[0]),
+    selectorOfRule(HERO_HEADLINE_OVERRIDE_RULES[1]),
+    selectorOfRule(HERO_OPTIONS_NARROW_RULES[0]),
+    selectorOfRule(HERO_OPTIONS_NARROW_RULES[1]),
+    selectorOfRule(HERO_OPTIONS_NARROW_RULES[2]),
+  ],
+  'method-library': [
+    selectorOfRule(METHOD_LIBRARY_ROW_RULES[0]),
+  ],
+  'question-card': [
+    selectorOfRule(QUESTION_CARD_NARROW_RULES[0]),
+    selectorOfRule(QUESTION_CARD_NARROW_RULES[1]),
+  ],
+  'method-coach': [
+    selectorOfRule(METHOD_COACH_PORTAL_RULES[0]),
+    selectorOfRule(METHOD_COACH_PORTAL_RULES[1]),
+  ],
+} as const
+
 /** 问卡窄列修复：右栏展开后标题不塌成一字一行（2026-10-21 实测）。 */
 export function installQuestionCardNarrowFix(): () => void {
   const style = document.createElement('style')
   style.setAttribute(MARKER, 'question-card-narrow')
-  style.textContent = [
-    `html[${MARKER}] [data-question-key] header{flex-wrap:wrap;row-gap:6px}`,
-    `html[${MARKER}] [data-question-key] header>div:first-child{flex:1 1 14em}`,
-  ].join('\n')
+  style.textContent = QUESTION_CARD_NARROW_RULES.join('\n')
   acquire()
   document.head.appendChild(style)
   return () => { style.remove(); release() }
@@ -37,10 +93,7 @@ export function installQuestionCardNarrowFix(): () => void {
 export function installMethodCoachPortalStyles(): () => void {
   const style = document.createElement('style')
   style.setAttribute(MARKER, 'method-coach-portal')
-  style.textContent = [
-    `html[${MARKER}] [data-method-coach-portal] [data-preview]{display:none !important}`,
-    `html[${MARKER}] [data-method-coach-portal] [data-tool="skill"]{display:none !important}`,
-  ].join('\n')
+  style.textContent = METHOD_COACH_PORTAL_RULES.join('\n')
   acquire()
   document.head.appendChild(style)
   return () => { style.remove(); release() }
@@ -51,12 +104,7 @@ export function installMethodCoachPortalStyles(): () => void {
 export function installMethodLibrarySelectionStyles(): () => void {
   const style = document.createElement('style')
   style.setAttribute(MARKER, 'method-library-row-states')
-  style.textContent = [
-    `html[${MARKER}] [data-method-library-row]{background:transparent;transition:background-color .12s ease,border-color .12s ease}`,
-    `html[${MARKER}] [data-method-library-row]:not([aria-current="true"]):hover{background:var(--dsw-alias-interactive-bg-hover)}`,
-    `html[${MARKER}] [data-method-library-row]:focus-visible{outline:2px solid color-mix(in srgb, var(--dsw-alias-state-business-primary) 70%, transparent);outline-offset:2px}`,
-    `html[${MARKER}] [data-method-library-row]:focus:not(:focus-visible){outline:none}`,
-  ].join('\n')
+  style.textContent = METHOD_LIBRARY_ROW_RULES.join('\n')
   acquire()
   document.head.appendChild(style)
   return () => { style.remove(); release() }
@@ -72,10 +120,7 @@ export function installMethodLibrarySelectionStyles(): () => void {
 export function installHeroHeadlineOverrideStyles(): () => void {
   const style = document.createElement('style')
   style.setAttribute(MARKER, 'hero-headline-override')
-  style.textContent = [
-    `html[${MARKER}] span:has(> [data-slot="${RESEARCH_HERO_BRAND_MARK_SLOT}"]){flex:0 1 auto;min-width:0;max-width:100%}`,
-    `html[${MARKER}] span:has(> [data-slot="${RESEARCH_HERO_BRAND_MARK_SLOT}"]) + span:not([data-slot]):not(:has([data-slot])){display:none}`,
-  ].join('\n')
+  style.textContent = HERO_HEADLINE_OVERRIDE_RULES.join('\n')
   acquire()
   document.head.appendChild(style)
   return () => { style.remove(); release() }
@@ -95,11 +140,7 @@ export function installHeroHeadlineOverrideStyles(): () => void {
 export function installHeroOptionsNarrowStyles(): () => void {
   const style = document.createElement('style')
   style.setAttribute(MARKER, 'hero-options-narrow')
-  style.textContent = [
-    `html[${MARKER}] :has(> * > [data-slot="${RESEARCH_HERO_OPTIONS_SLOT}"]){flex-wrap:wrap;row-gap:6px;min-width:0;max-width:100%}`,
-    `html[${MARKER}] :has(> [data-slot="${RESEARCH_HERO_OPTIONS_SLOT}"]){flex:0 1 auto;min-width:0;max-width:100%}`,
-    `html[${MARKER}] [data-slot="${RESEARCH_HERO_OPTIONS_SLOT}"]{flex:0 1 auto;min-width:0;max-width:100%}`,
-  ].join('\n')
+  style.textContent = HERO_OPTIONS_NARROW_RULES.join('\n')
   acquire()
   document.head.appendChild(style)
   return () => { style.remove(); release() }

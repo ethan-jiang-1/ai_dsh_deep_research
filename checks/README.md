@@ -60,6 +60,7 @@
 | client-load.entry.mjs | 驾驶舱真浏览器薄装配冒烟（D60，≤550 行：`--seed <dir\|name>` 从 tests/fixtures/client-load-home 自建 home，磁盘参考 = client-load-reference.support.mjs）：lib/client.js 实载、角色选择器、Host researchRun 标与顶栏胶囊、右栏状态/图谱/配置页签与 `/research-defaults` 写盘往返、终稿真 CSS 滚动口与全屏精读台、全局研究工作台与方法库 480px 窄屏零横向溢出、全程零 `pageerror`/console/非预期 HTTP 错；逻辑/坏回执/活流故障已下沉至 `browser-plugin.spec` / `cockpit-truth-matrix.spec` / `remote-stream-cockpit.spec`；失败留现场（png/html/console/meta），主机不健康 = exit 2 NOT-RUN | keyless（浏览器） |
 | cockpit-locale.entry.mjs | 观察面英文真实 CSS 截断几何验证（S30，BUG-380）：主 tab 完整可读无 `scrollWidth > clientWidth` 截断；S29 单数计数及原 S1–S28 事实矩阵已下沉至 `tests/cockpit/client/cockpit-truth-matrix.spec.mjs` | keyless（真浏览器 + en locale overlay；先 `pnpm build`，构建过期 = exit 2） |
 | client-load-seed.support.mjs | client-load.entry（`--seed`）、cockpit-locale.entry | 种子夹具 materialize：会话组名 = projectKey(种子工作区) 现算、zstd 两帧（header 单帧）、mtime 回拨 2h、`__WORKSPACE__`/`__REPO_ROOT__` 替换；不写仓内 research-workspace | 支援件（fixture → runtime） |
+| client-load-audit.support.mjs | client-load.entry | 真浏览器通用物理几何、宿主覆盖选择器活 DOM 命中率、终稿 TOC 视口及暗色 `@media print` 对比度审计封装（使 client-load.entry 保持 ≤550 行） | 支援件（Chromium audit） |
 | method-library-tool.e2e.mjs | 真 Loader + Method Editor Agent + Host Tool：验证 UI 操作 claim、内容摘要拒绝、默认/删除写入及 workspace 回读 | keyless（临时 workspace 与确定性 mock LLM） |
 | model-experience.e2e.mjs | 真 Loader 捕获 Lead/Scout 组装首请求（persona + 手册 runtime context + skill 目录 + 工具 schema），token-meter 计价工具 schema token 与手册占比；包 README Model Experience 数字的生成命令 | keyless（临时 home 与确定性 mock LLM；需 native system.node，开发档） |
 | snapshot-replay.entry.mjs | 场景 manifest 驱动的角色面组装回放（persona/header 全序列/四处注入，含时钟序列；research-face = 四研究角色 + 方法编辑）+ 声明的渲染金标准；场景集 = `snapshots/replay/` 下含 snapshot.json 的全部目录（发现式，`--face <name>` 定向单集） | keyless（RPC/解压子进程，无模型；A/B 进 CI `snapshot-replay`，`--layers a,b`；C 本地已复验（需 Chromium）；须先 source tools/env.sh） |
@@ -252,6 +253,7 @@
 | lib/repo/wide-suppress.mjs | f-repo、wide-suppress.test | 词法注释级宽抑制检查核（跳过字符串/模板/正则字面量；拦截 `eslint-disable`/`oxlint-disable` 块抑制、`@ts-nocheck`/`@ts-ignore` 与无规则行内抑制） |
 | lib/test-infra/run-silent-core.mjs | run-silent、run-silent-core.test | `node --test` TAP/Spec 解析与防空跑判据：`executed_tests > 0`、`fail/cancelled == 0`、`skipped/todo == 0`，剔除 `--test-name-pattern` 零命中空文件包装 |
 | lib/harness/change-scope-route.mjs | pre-commit-scope、change-scope-route.test | `pre-commit` 暂存改动面路由器：按改动目录选跑 `--only` 门禁与域内快速测试（重型全仓 TS Compiler 与全量类型门留 Push CI） |
+| lib/harness/viewport-geometry.mjs | client-load-audit.support、viewport-geometry.spec | 真浏览器物理几何（水平溢出/右缘裁切/压扁/`elementFromPoint` 遮挡）、活 DOM 选择器命中率与 `@media print` 对比度纯裁决核 |
 | lib/analyze/first-attempt.mjs | agent-eval.spec、first-attempt.spec、run-trajectory-core | 穿透 Retry-Masking 的首次尝试成功率核（工件一次成型/URL 首访/Critic r1→终态/aligned timings） |
 | lib/probes/eval-stats.mjs | agent-eval.spec、eval-stats.spec、probe-runs | 无偏 pass@k / pass^k U-statistic、Wilson 95% CI、版本三元组锁与定分母 M_old 条件 NFR 纯核 |
 | lib/probes/collateral-check.mjs | eval-stats.spec、wave-execution-probe | 目标外工作区文件附带损伤检查（before/after 哈希 + dsh-workspace-changes 日志对账，`Mb = 0`） |

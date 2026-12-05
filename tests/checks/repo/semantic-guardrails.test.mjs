@@ -154,9 +154,16 @@ export function scanPrograms(programs, packRoot = PACK) {
     rawJsonRead: [],
     /** @type {string[]} */
     caseSensitiveMdExt: [],
+    /** @type {string[]} */
+    uiChokePointBypass: [],
+    /** @type {string[]} */
+    localeInIoEffect: [],
+    /** @type {string[]} */
+    unsafeOnClickArg: [],
   }
   const legacyCounts = new Map()
   const typeEscapeCounts = new Map()
+  const rawOpenTabFinalCount = { count: 0 }
 
   for (const program of programs) {
     const checker = program.getTypeChecker()
@@ -404,6 +411,81 @@ export function scanPrograms(programs, packRoot = PACK) {
           }
         }
 
+        // 10. UI/UX Choke-Point Enforcement (v3): forbid raw navigation / destructive / tab calls outside audited coordinators
+        if (rel.startsWith('src/client/')
+          && ts.isCallExpression(node)
+          && ts.isPropertyAccessExpression(node.expression)) {
+          const method = node.expression.name.text
+          const lc = sf.getLineAndCharacterOfPosition(node.getStart(sf))
+          if (method === 'selectPanel'
+            && rel !== 'src/client/rightbar-nav.ts'
+            && rel !== 'src/client/research-sidebar-wiring.ts') {
+            issues.uiChokePointBypass.push(`${rel}:${lc.line + 1} 禁止在协调器外直接调用 *.selectPanel()——收口至 rightbar-nav.ts / research-sidebar-wiring.ts`)
+          } else if (method === 'openSession') {
+            const recvText = node.expression.expression.getText(sf)
+            const isGuardedWireDep = rel === 'src/client/research-sidebar-wiring.ts' && recvText === 'deps'
+            if (rel !== 'src/client/rightbar-nav.ts' && !isGuardedWireDep) {
+              issues.uiChokePointBypass.push(`${rel}:${lc.line + 1} 禁止在 rightbar-nav.ts 外直接调用 *.openSession()——收口至唯一门面`)
+            }
+          } else if (method === 'archiveSession' && rel !== 'src/client/research-sidebar-wiring.ts') {
+            issues.uiChokePointBypass.push(`${rel}:${lc.line + 1} 禁止在 research-sidebar-wiring.ts 外直接调用 *.archiveSession()——必须走离场守卫门面`)
+          } else if ((method === 'openDirectoryPicker' || method === 'pickDirectory')
+            && rel !== 'src/client/dsh-seam.ts'
+            && rel !== 'src/client/workspace-boot.ts'
+            && rel !== 'src/client/index.ts'
+            && rel !== 'src/client/startup.ts') {
+            issues.uiChokePointBypass.push(`${rel}:${lc.line + 1} 禁止在 workspace-boot/dsh-seam 外直接调用 *.${method}()`)
+          } else if (method === 'openTab') {
+            if (rel === 'src/client/ResearchFinalTab.tsx') {
+              rawOpenTabFinalCount.count += 1
+              if (rawOpenTabFinalCount.count > 2) {
+                issues.uiChokePointBypass.push(`${rel}:${lc.line + 1} ResearchFinalTab.tsx 仅保留 2 处无注入测试兜底 openTab——禁止新增裸 openTab()`)
+              }
+            } else if (rel !== 'src/client/rightbar-nav.ts' && rel !== 'src/client/startup.ts') {
+              issues.uiChokePointBypass.push(`${rel}:${lc.line + 1} 禁止在 rightbar-nav.ts / startup.ts 外直接调用 *.openTab()——必须走跨窗格去重与防遮挡门面`)
+            }
+          }
+        }
+
+        // 11. Forbid locale `t` in I/O/subscription/timer useEffect deps (BUG-476 / BUG-658)
+        if (rel.startsWith('src/client/')
+          && ts.isCallExpression(node)
+          && ts.isIdentifier(node.expression)
+          && node.expression.text === 'useEffect'
+          && node.arguments.length >= 2
+          && ts.isArrayLiteralExpression(node.arguments[1])) {
+          const hasTDep = node.arguments[1].elements.some((el) => ts.isIdentifier(el) && el.text === 't')
+          if (hasTDep) {
+            const bodyText = node.arguments[0].getText(sf)
+            if (/\b(?:follow|watchCoach|ensureCoach|subscribe|fetch|readArtifact|listDir|readFile|readLibrary|AbortController|setInterval|setTimeout|openSession|sendInstruction|sendCoach)\b/.test(bodyText)) {
+              const lc = sf.getLineAndCharacterOfPosition(node.getStart(sf))
+              issues.localeInIoEffect.push(`${rel}:${lc.line + 1} 禁止把 locale \`t\` 放进含流/I/O/定时器副作用的 useEffect 依赖（BUG-658）——改用 ref 持稳`)
+            }
+          }
+        }
+
+        // 12. Forbid bare `onClick={fn}` when fn's first param is a non-Event business type (BUG-652)
+        if (rel.startsWith('src/client/')
+          && ts.isJsxAttribute(node)
+          && node.name.getText(sf) === 'onClick'
+          && node.initializer
+          && ts.isJsxExpression(node.initializer)
+          && node.initializer.expression
+          && !ts.isArrowFunction(node.initializer.expression)
+          && !ts.isFunctionExpression(node.initializer.expression)) {
+          const expr = node.initializer.expression
+          const fnType = checker.getTypeAtLocation(expr)
+          const sigs = fnType.getCallSignatures()
+          if (sigs.length > 0 && sigs.every((sig) => {
+            if (sig.parameters.length === 0) return false
+            const p0Type = checker.typeToString(checker.getTypeOfSymbolAtLocation(sig.parameters[0], expr))
+            return !/MouseEvent|SyntheticEvent|Event|unknown|any|never/.test(p0Type)
+          })) {
+            const lc = sf.getLineAndCharacterOfPosition(node.getStart(sf))
+            issues.unsafeOnClickArg.push(`${rel}:${lc.line + 1} onClick={${expr.getText(sf)}} 会把 React 点击事件传给非 Event 首参（BUG-652）——改写为 () => ${expr.getText(sf)}()`)
+          }
+        }
+
         ts.forEachChild(node, visit)
       }
       visit(sf)
@@ -458,6 +540,7 @@ function scanVirtualSource(relPath, code) {
     target: ts.ScriptTarget.ES2022,
     module: ts.ModuleKind.NodeNext,
     moduleResolution: ts.ModuleResolutionKind.NodeNext,
+    ...(relPath.endsWith('.tsx') ? { jsx: ts.JsxEmit.ReactJSX } : {}),
     strict: true,
     noEmit: true,
   }
@@ -466,6 +549,9 @@ function scanVirtualSource(relPath, code) {
     'export interface RunView { slug: string; dir: string; bucket: string; hasFile(name: string): boolean; read(name: string): Promise<unknown> }',
     "export type ArtifactState = 'ok' | 'absent' | 'unreadable' | 'empty' | 'invalid'",
     'export function assertNever(x: never): never { throw new Error(String(x)) }',
+    ...(relPath.endsWith('.tsx') ? [
+      'declare namespace JSX { interface IntrinsicElements { button: { onClick?: unknown } } }',
+    ] : []),
   ].join('\n')
   const sources = new Map([
     [fileName, `${stubPrelude}\n${code}`],
@@ -497,6 +583,9 @@ test('semantic-guardrails：packages/deep-research-pack/src 领域语义门禁�
     ...result.issues.typeEscapeCast,
     ...result.issues.rawJsonRead,
     ...result.issues.caseSensitiveMdExt,
+    ...result.issues.uiChokePointBypass,
+    ...result.issues.localeInIoEffect,
+    ...result.issues.unsafeOnClickArg,
   ]
   assert.equal(all.length, 0, `领域语义守卫发现 ${all.length} 处违约：\n${all.join('\n')}`)
 })
@@ -606,6 +695,30 @@ test('semantic-guardrails 反证：四类变异注入必须各自转红（虚拟
   const v9ok = scanVirtualSource('src/lib/run/new-reader.ts', 'export const isMd = (name: string) => name.toLowerCase().endsWith(".md")')
   assert.equal(v9a.issues.caseSensitiveMdExt.length, 1, '大小写敏感 .endsWith(".md") 必须红（防 BUG-606）')
   assert.equal(v9ok.issues.caseSensitiveMdExt.length, 0, '大小写无关 .toLowerCase().endsWith(".md") 不得误伤')
+
+  // 10. UI 唯一门面禁绕过（selectPanel / openSession / archiveSession / openTab）
+  const v10a = scanVirtualSource('src/client/RogueView.ts', 'declare const layout: { selectPanel(id: string): void }; layout.selectPanel("hub")')
+  const v10b = scanVirtualSource('src/client/RogueView.ts', 'declare const ws: { openSession(id: string): void; archiveSession(id: string): void }; ws.openSession("s1"); ws.archiveSession("s1")')
+  const v10c = scanVirtualSource('src/client/RogueView.ts', 'declare const tab: { openTab(k: string): void }; tab.openTab("status")')
+  const v10ok = scanVirtualSource('src/client/rightbar-nav.ts', 'declare const layout: { selectPanel(id: string): void }; layout.selectPanel("hub")')
+  assert.equal(v10a.issues.uiChokePointBypass.length, 1, '协调器外直调 selectPanel 必须红（防 BUG-650）')
+  assert.equal(v10b.issues.uiChokePointBypass.length, 2, '协调器外直调 openSession/archiveSession 必须红（防 BUG-650/660）')
+  assert.equal(v10c.issues.uiChokePointBypass.length, 1, '协调器外直调 openTab 必须红（防 BUG-668）')
+  assert.equal(v10ok.issues.uiChokePointBypass.length, 0, 'rightbar-nav.ts 内合法门面调用不得误伤')
+
+  // 11. 禁止在含流/I/O/定时器副作用的 useEffect 依赖数组放入 `t`（防 BUG-476/658）
+  const v11a = scanVirtualSource('src/client/Coach.ts', 'declare function useEffect(fn: () => void, deps: unknown[]): void; declare function follow(id: string): void; declare function t(k: string): string; function C(sid: string) { useEffect(() => { follow(sid); t("x") }, [sid, t]) }')
+  const v11ok = scanVirtualSource('src/client/Coach.ts', 'declare function useEffect(fn: () => void, deps: unknown[]): void; declare function emit(v: string): void; declare function t(k: string): string; function C() { useEffect(() => { emit(t("x")) }, [t]) }')
+  assert.equal(v11a.issues.localeInIoEffect.length, 1, 'I/O useEffect 依赖 t 必须红（防 BUG-658）')
+  assert.equal(v11ok.issues.localeInIoEffect.length, 0, '纯投影重算 useEffect 不得误伤')
+
+  // 12. 禁止 onClick={fn} 把鼠标事件传给非 Event 首参（防 BUG-652）
+  const v12a = scanVirtualSource('src/client/Card.tsx', 'export function Card({ openStatus }: { openStatus: (expectedSessionId?: string) => void }) { return <button onClick={openStatus} /> }')
+  const v12ok = scanVirtualSource('src/client/Card.tsx', 'export function Card({ openStatus, onMouse }: { openStatus: (expectedSessionId?: string) => void; onMouse: (e: MouseEvent) => void }) { return <button onClick={() => openStatus()} />; }')
+  const v12ok2 = scanVirtualSource('src/client/Card.tsx', 'export function Card({ onMouse }: { onMouse: (e: MouseEvent) => void }) { return <button onClick={onMouse} /> }')
+  assert.equal(v12a.issues.unsafeOnClickArg.length, 1, 'onClick={openStatus} 非 Event 首参必须红（防 BUG-652）')
+  assert.equal(v12ok.issues.unsafeOnClickArg.length, 0, '箭头包装 () => openStatus() 不得误伤')
+  assert.equal(v12ok2.issues.unsafeOnClickArg.length, 0, '合法 MouseEvent 处理器不得误伤')
 })
 
 test('semantic-guardrails 负例：readArtifact/deriveSteps/deriveBusinessBrief 非法组合编译期即红', () => {

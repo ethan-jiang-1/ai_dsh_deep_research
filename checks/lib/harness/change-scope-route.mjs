@@ -234,6 +234,7 @@ export function routePreCommitScope(stagedFiles, opts = {}) {
     for (const g of PACK_GATES) gates.add(g);
     if (hasPackClient) {
       tests.add('tests/cockpit/client/**/*.spec.mjs');
+      tests.add('tests/cockpit/shared/ui-perturbation-contract.spec.mjs');
       tests.add('tests/checks/test-infra/client-surface.test.mjs');
       tests.add('tests/checks/repo/client-file-size.test.mjs');
     }

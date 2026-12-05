@@ -27,9 +27,11 @@ import { availableMemoryMBFromMeminfo, availableMemoryMBFromVmStat, classifyHost
 import { acquireRunLock, releaseRunLock } from '../lib/harness/run-lock.mjs'
 import { assertBlankHeroBrand, dismissCredentialOnboarding, materializeSeedHome, resolveSeedFixture, seedFixtureSize } from './client-load-seed.support.mjs'
 import { prepareClientLoadReference } from './client-load-reference.support.mjs'
+import { auditBlankHeroScene, auditDomGeometry, auditFinalTocAndPrint, auditMethodLibraryViewports } from './client-load-audit.support.mjs'
 import { dismissPreviewNotice, expandGroup, openSessionById, SIDEBAR_GROUP_CANDIDATES, TAB_TEXT, tabTitleIndex } from '../lib/shared/web-ui-nav.mjs'
 import { deriveAnchors } from '../../packages/deep-research-pack/src/lib/events/hitl-fold.ts'
 import { deliveryFromReceipt, latestFinalDelivery } from '../../packages/deep-research-pack/src/lib/run/final-target.ts'
+import { COCKPIT_HOST_OVERRIDE_SELECTORS } from '../../packages/deep-research-pack/src/client/styles.ts'
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..')
 const arg = (name, fallback) => {
@@ -197,6 +199,7 @@ const consoleErrors = []
 const pageErrors = []
 const httpFailures = []
 let artifactsSaved = null
+/** @type {{ reasons?: string[] } | null} */
 let lastHostHealth = null
 
 const writeLatest = (status, dir = null) => {
@@ -304,6 +307,7 @@ try {
   // 空白新会话 Hero 品牌标题：OrcaHeroBrand 在场，且原生「探索未至之境 / 预览版」已被契约锚点样式隐藏
   const heroCheck = await assertBlankHeroBrand(page, { title: 'Orca 深度研究', badge: '研究助手' })
   step(heroCheck.ok, '空白首屏 Hero 显示 Orca 深度研究 · 研究助手且隐藏原生探索未至之境/预览版', heroCheck.detail)
+  await auditBlankHeroScene(page, COCKPIT_HOST_OVERRIDE_SELECTORS['blank-hero'], step, wait)
   const newBtnOk = await page.locator('[data-testid="research-sidebar-new"]').first().isVisible({ timeout: 5_000 }).catch(() => false)
   const browserOk = await page.locator('[data-testid="research-sidebar-browser"]').first().isVisible({ timeout: 5_000 }).catch(() => false)
   step(newBtnOk && browserOk, '左栏研究薄壳「新研究」主钮与三段式参谋台已挂载', `new=${newBtnOk} browser=${browserOk}`)
@@ -398,6 +402,7 @@ try {
                 return { ok: overflows && scroller.scrollTop > 0, why: `sh=${scroller.scrollHeight} ch=${scroller.clientHeight} top=${scroller.scrollTop}` }
               })
               step(scrollProbe.ok, '终稿页签真 CSS 滚动口可滚不被裁', scrollProbe.why)
+              await auditFinalTocAndPrint(page, browser, step, wait)
               const fsToggle = page.locator('[data-testid="final-fullscreen-toggle"]').first()
               if (await fsToggle.isVisible().catch(() => false)) {
                 await fsToggle.click({ timeout: 5_000 }).catch(() => {})
@@ -425,6 +430,7 @@ try {
         const panelVisible = await panel.waitFor({ state: 'visible', timeout: 8_000 }).then(() => true).catch(() => false)
         const openLibVisible = await page.getByTestId('config-open-method-library').first().isVisible().catch(() => false)
         step(panelVisible && openLibVisible, '项目默认按钮直达「研究配置」页签（含默认块与工作台入口）')
+        if (panelVisible) await auditDomGeometry(page, '[data-testid="defaults-panel"]', 'defaults-panel', step)
         if (panelVisible && seed !== null) {
           const defaultsFile = join(workspacePath, 'research-defaults.json')
           const pickOpt = async (trigger, pattern) => {
@@ -435,8 +441,7 @@ try {
           }
           const depth = page.getByTestId('defaults-depth').first()
           await pickOpt(depth, /^深度档$|^Deep$/)
-          const saved = await waitForJsonFile(defaultsFile, (v) => v.effort === 'deep' && v.revision === 1)
-          step(saved !== null, '项目默认 UI → Host /research-defaults 真实写盘（effort=deep）')
+          step((await waitForJsonFile(defaultsFile, (v) => v.effort === 'deep' && v.revision === 1)) !== null, '项目默认 UI → Host /research-defaults 真实写盘（effort=deep）')
           await pickOpt(depth, /^自动|^Auto/)
           const cleared = await waitForJsonFile(defaultsFile, (v) => v.effort === undefined && v.revision === 2)
           step(cleared !== null && !JSON.stringify(cleared).includes('"auto"'), '项目默认 unset 恢复自动且无 auto sentinel')
@@ -481,19 +486,7 @@ try {
       const libVisible = await libRoot.waitFor({ state: 'visible', timeout: 6_000 }).then(() => true).catch(() => false)
       const builtinVisible = await page.getByRole('button', { name: /^(内置参考|Built-in references)$/ }).first().isVisible().catch(() => false)
       step(libVisible && builtinVisible, '工作台方法库页可访问并渲染内置参考')
-      if (libVisible) {
-        const fits = () => page.evaluate(() => {
-          const el = document.querySelector('[data-method-library]')
-          return el !== null && el.scrollWidth <= el.clientWidth + 1
-        })
-        const initVp = page.viewportSize() ?? { width: 1280, height: 720 }
-        const fitsWide = await fits()
-        await page.setViewportSize({ width: 480, height: 800 })
-        await wait(250)
-        const fitsNarrow = await fits()
-        await page.setViewportSize(initVp)
-        step(fitsWide && fitsNarrow, '方法库在常规与 480px 窄屏均无横向溢出（真 CSS 几何）', `wide=${fitsWide} narrow=${fitsNarrow}`)
-      }
+      if (libVisible) await auditMethodLibraryViewports(page, COCKPIT_HOST_OVERRIDE_SELECTORS['method-library'], step, wait)
       const backBtn = hub.getByRole('button', { name: /返回对话|Back to chat/i }).first()
       const backBtnVisible = await backBtn.isVisible({ timeout: 5_000 }).catch(() => false)
       step(backBtnVisible, '工作台「返回对话」按钮在场')
@@ -542,7 +535,7 @@ if (failures.length === 0) {
   console.log('\nclient-load.entry: ALL PASS（驾驶舱薄装配真浏览器加载绿）')
 } else if (hostNotRun) {
   writeLatest('NOT-RUN', artifactsSaved)
-  console.log(`\nclient-load.entry: NOT-RUN — 主机不健康（${lastHostHealth.reasons.join('；')}）\n${HOST_HEALTH_HINT}`)
+  console.log(`\nclient-load.entry: NOT-RUN — 主机不健康（${(/** @type {{ reasons?: string[] } | null} */ (lastHostHealth)?.reasons ?? []).join('；')}）\n${HOST_HEALTH_HINT}`)
 } else {
   console.log(`\nclient-load.entry: ${failures.length} FAILURE(S)\n${failures.join('\n')}`)
 }

@@ -221,6 +221,15 @@
 3. **诚实仪表盘与覆盖率雷达**：`asset-ledger` 的 `canonical` 判据必须命中真实 `vendor/dsh` 原语/规范语料/契约层/盘面正本（已取消 `prodImports.length >= 2` 虚高捷径）；`pnpm test:coverage:src` 按 `packages/deep-research-pack/src/**` 输出 per-file 覆盖率雷达（纯诊断，不设盲目百分比硬红线）；`client-load.entry` 仅在真实 OOM 风险时预检早退，常态高负载只告警不误判 `NOT-RUN`。
 4. **四条反虚荣北极星指标**：长期质量演进只盯 ① `src/` 非缝层类型逃逸数（只降不升）；② 真 DSH 原语测试占比；③ 合入后 7 天 P0/P1 逃逸密度（每千净增行）；④ 验证资产效率比 `LOC(tests+checks)/LOC(src)`（只控不涨，冻结纯文档/元数据 L0 门禁）。
 
+### 2.7 UI/UX 变动不变量防线（v3）
+
+为根治 UI/UX 大改后反复成批漏出 P0/P1 缺陷（[v3 Note](../notes/implemented/testing/2026-12-05-ui-ux-invariant-defense-v3.md)），驾驶舱改动除继续受 v2 契约约束外，加设四道正交物理/语义不变量：
+
+1. **编译器唯一门面 + 语义护栏（`L0`）**：`semantic-guardrails.test.mjs` 强制 `selectPanel` / `openSession` / `archiveSession` / `openDirectoryPicker` / `openTab` 走唯一门面函数，禁止异步 I/O `useEffect` 依赖 `t`（防切语言断流），禁止 `onClick` 直传非 `Event` 形参回调；`styles.ts` 通过 `COCKPIT_HOST_OVERRIDE_SELECTORS` 同源导出跨宿主 CSS 覆盖选择器正本。
+2. **真 Chromium 通用几何神谕 + 活 DOM 命中率（`client-load.entry.mjs` + `.github/workflows/client-ui.yml`）**：禁止以源码 CSS 正则作为布局/裁切/打印闭环；PR 触及 `src/client/**` 或简报样式时触发 `client-ui.yml`，在 `1280×720` / `1024×600` / `480×800` / `390×844` / `350×844` 与暗色 `@media print` 下实检溢出/压扁/`elementFromPoint` 可达性/选择器活 DOM `>= 1` 命中。
+3. **永恒 UI 扰动契约（[`ui-perturbation-contract.spec.mjs`](../tests/cockpit/shared/ui-perturbation-contract.spec.mjs)）与 7 维宿主能力矩阵（[`host-capability-matrix.spec.mjs`](../tests/cockpit/client/host-capability-matrix.spec.mjs)）**：固定检验切语言保草稿、布局切换保页码与即时 Toast、非破坏性预填、并发兄弟隔离、全离场门卫与 `{web, desktop} × {macos, windows} × {blank, active-lead, panel-open}`、wrapper 重入隔离。
+4. **抑制按 `BUG-*` 编号堆叠回归**：新 UI 缺陷优先补充到通用不变量或正交能力矩阵，而非单开散装回归脚本拉高 `LOC(tests+checks)/LOC(src)`。
+
 #### DSH 原生测试武器库（5 类现成武器，覆盖 `vendor/dsh/packages/test-support/` 全家桶，零新依赖）
 
 <a id="dsh-native-test-weapons"></a>

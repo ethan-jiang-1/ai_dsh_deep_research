@@ -1,0 +1,109 @@
+# client-ui — 条件触发的驾驶舱 UI/UX 真浏览器物理几何与样式活命中率门禁（v3）。
+# 仅当 client/lib 代码或 client-load 夹具发生改动时在 push/PR 自动运行，
+# 用种子夹具跑通真实 Chromium 几何/可达性/对比度/styles.ts 命中率巡检；非 UI 改动 0 耗时。
+name: client-ui
+
+on:
+  push:
+    branches: [master]
+    paths:
+      - 'packages/deep-research-pack/src/client/**'
+      - 'packages/deep-research-pack/src/lib/**'
+      - 'packages/deep-research-pack/package.json'
+      - 'checks/smoke/client-load*'
+      - 'checks/lib/harness/viewport-geometry.mjs'
+      - '.github/workflows/client-ui.yml'
+  pull_request:
+    branches: [master]
+    paths:
+      - 'packages/deep-research-pack/src/client/**'
+      - 'packages/deep-research-pack/src/lib/**'
+      - 'packages/deep-research-pack/package.json'
+      - 'checks/smoke/client-load*'
+      - 'checks/lib/harness/viewport-geometry.mjs'
+      - '.github/workflows/client-ui.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: client-ui-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  client-ui-geometry:
+    name: client-ui (seeded Chromium geometry + selector hits)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout (with pinned DSH submodule)
+        uses: actions/checkout@v5
+        with:
+          submodules: recursive
+          fetch-depth: 0
+
+      - name: Set up pnpm
+        uses: pnpm/action-setup@v6
+        with:
+          version: 11.7.0
+          run_install: false
+
+      - name: Set up Node
+        uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install
+        run: pnpm install --frozen-lockfile
+
+      - name: Read vendor pin
+        id: pin
+        run: echo "sha=$(git rev-parse HEAD:vendor/dsh)" >> "$GITHUB_OUTPUT"
+
+      - name: Cache vendor build (pin tree)
+        id: vendor-cache
+        uses: actions/cache@v4
+        with:
+          path: |
+            vendor/dsh/packages/*/*/lib
+            vendor/dsh/vendor/*/lib
+            vendor/dsh/apps/web/dist
+            vendor/dsh/native/system/packages/*/bin
+          key: ${{ runner.os }}-vendor-v2-${{ steps.pin.outputs.sha }}
+
+      - name: Build vendor (pin tree)
+        if: steps.vendor-cache.outputs.cache-hit != 'true'
+        run: bash tools/build/vendor-build.sh
+
+      - name: Build pack (dual halves)
+        run: pnpm build
+
+      - name: Install chromium
+        run: pnpm --dir vendor/dsh/packages/experimental/inspector exec playwright install --with-deps chromium
+
+      - name: Client UI geometry oracle (seed fixture)
+        run: source tools/env.sh && node --import tsx/esm checks/smoke/client-load.entry.mjs --seed tests/fixtures/client-load-home --port 3109
+
+      - name: Upload failure scene
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: client-ui-artifacts
+          path: runtime/smoke-workspace/client-load-*
+          if-no-files-found: warn
+
+  all-checks-passed:
+    name: all checks passed
+    if: always()
+    needs: [client-ui-geometry]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Fail if any needed job did not succeed
+        if: contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') || contains(needs.*.result, 'skipped')
+        run: |
+          echo "::error::Needed job results: ${{ join(needs.*.result, ', ') }}"
+          exit 1
+      - name: All checks passed
+        run: echo "All needed jobs succeeded (${{ join(needs.*.result, ', ') }})"

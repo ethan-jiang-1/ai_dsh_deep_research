@@ -158,10 +158,17 @@ test('YAML 畸形或重复键 fail-closed（不静默取一个 job 凑绿）', (
 })
 
 test('写入侧规范 run: 门：真实 ci.yml 与 model-smoke.yml 零违规，歧义 shell 包装判红', () => {
-  for (const file of ['ci.yml', 'model-smoke.yml']) {
+  for (const file of ['ci.yml', 'model-smoke.yml', 'client-ui.yml']) {
     const content = readFileSync(join(ROOT, '.github', 'workflows', file), 'utf8')
     assert.deepEqual(ciWorkflowRunProblems(content, file), [], `${file} 必须满足规范 smoke run: 形状`)
   }
+  const clientUiText = readFileSync(join(ROOT, '.github', 'workflows', 'client-ui.yml'), 'utf8')
+  const clientUiKeys = eventKeys(parseWorkflow(clientUiText))
+  assert.ok(clientUiKeys.includes('push') && clientUiKeys.includes('pull_request') && clientUiKeys.includes('workflow_dispatch'),
+    `client-ui.yml 必须由 push/pull_request/workflow_dispatch 触发：${clientUiKeys.join(', ')}`)
+  assert.ok(!clientUiKeys.includes('pull_request_target'), 'client-ui.yml 禁止 pull_request_target')
+  assert.ok(clientUiText.includes('packages/deep-research-pack/src/client/**'), 'client-ui.yml 必须按 client 路径条件触发')
+  assert.ok(executedSmokeFiles(clientUiText).has('client-load.entry.mjs'), 'client-ui.yml 必须真实执行 client-load.entry.mjs 并进 all-checks-passed')
   const badCases = [
     ['or-swallow', 'jobs:\n  k:\n    steps:\n      - run: node checks/smoke/a.e2e.mjs || true\n'],
     ['semicolon-chain', 'jobs:\n  k:\n    steps:\n      - run: node checks/smoke/a.e2e.mjs; echo ok\n'],

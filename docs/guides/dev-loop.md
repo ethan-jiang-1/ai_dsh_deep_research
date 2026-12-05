@@ -86,6 +86,7 @@
 - **原生表面替换 Parity 清单**：凡在 `cordis.patch.yml` 禁用或覆写 DSH 原生表面（如 `ui-sidebar`、`sidebar.workspaces`），实施前必须盘点 `vendor/dsh` 对应包的测试不变量（快捷键、归档撤销、确认弹窗、无障碍角色、错误回执），逐项显式声明「已继承 / 有意裁剪」。
 - **高风险薄片合入前独立探索**：单批净增 >500 行、涉及原生表面替换或 Host 会话生命周期改动时，合入前须由独立上下文子代理执行 1 轮轻量对抗探索（不限于合入后救火）。
 - **修 Bug 兄弟调用点全仓清零**：修复编码/BOM、`.md` 大小写、文件锁、空态/退化态等结构性缺陷时，必须同变更 `rg` 全仓所有同类调用点一并收口或升格 `semantic-guardrails`，严禁单点止血留兄弟雷。
+- **UI/UX 变动走不变量防线（v3，[Note](../../notes/implemented/testing/2026-12-05-ui-ux-invariant-defense-v3.md)）**：禁止用 `readFileSync` CSS 正则闭环布局/裁切/遮挡/打印问题（必须实跑真浏览器几何或活 DOM 命中率）；禁止按 `BUG-*` 编号堆叠散装回归文件，优先扩展通用扰动/能力矩阵并以竖向切片交付与核验；涉及 [client-ui §5.2 高危接缝](../contracts/client-ui.md) 必附重入与多平台矩阵证据。
 
 ## 2. 面选择、任务型路由与全档命令（运行时入口）
 
@@ -116,7 +117,7 @@
 |---|---|---|---|---|---|
 | 改 preset 结构（角色/工具行/roster 接线；新增 skill 文件按下行） | pack 源 `presets/` | **`render-overlay` 先于 L1**（L1 挂的是 overlay，不是 pack 源） | L0 + L1 | 行为/发布集变才写 Note | 全部 preset 真挂载绿 + 文档同步 |
 | 改 persona / skill / 手册文本（模型可见） | pack 源（`presets/`、`workers/`、`content/`） | `render-overlay` 先于 L1 → L1 → snapshot-replay B 层（CI `snapshot-replay` job 自动跑；本地 `--layers a,b` 定向；细则 = 表后脚注①）→ 重启 run 通道（web 缓存 boot 时文本） | L0 + L1 + L4-lite | 同上 | 真模型档证据 + L1 绿 + CI B 绿 |
-| **改驾驶舱**（观察面 client 面——`src/client/` 套件，[构成正本](../contracts/client-ui.md)） | `src/client/` + tsconfig include + `dsh.client.inject` + keyed 字面量进 `keys.ts` + **可见文案 zh/en 键**（任何界面文本 day-one 双语，步骤 = [changing-ui-copy](../../.agents/skills/changing-ui-copy/SKILL.md)） | `pnpm test`（含 DSH 生产 `SlotRegistry`/`LocaleRuntime` 的 `browser-plugin.spec.mjs` + S1–S29 观察面真实性矩阵 `cockpit-truth-matrix.spec.mjs`）→ `pnpm build` → `client-load.entry`（改挂起显性化再跑 `client-hitl.entry`；改英文主 tab CSS 宽度再跑 `cockpit-locale.entry`） | L0 + client-load.entry（CSS 截断加跑 cockpit-locale.entry） | 同上 | 快速装配/矩阵与真浏览器断言全绿 |
+| **改驾驶舱**（观察面 client 面——`src/client/` 套件，[构成正本](../contracts/client-ui.md)） | `src/client/` + tsconfig include + `dsh.client.inject` + keyed 字面量进 `keys.ts` + 唯一门面与高危接缝约束（禁 `t` 进异步 `useEffect` deps、`onClick` 禁误接 Event、跨宿主 CSS 进 `COCKPIT_HOST_OVERRIDE_SELECTORS`）+ **可见文案 zh/en 键**（步骤 = [changing-ui-copy](../../.agents/skills/changing-ui-copy/SKILL.md)） | `pnpm test`（含 `browser-plugin.spec.mjs`、`cockpit-truth-matrix.spec.mjs`、`ui-perturbation-contract.spec.mjs`、`host-capability-matrix.spec.mjs` 与 `semantic-guardrails.test.mjs`）→ `pnpm build` → `client-load.entry`（通用物理几何、活 DOM 选择器命中率与 `@media print`；PR 触及由 `.github/workflows/client-ui.yml` 门禁；改挂起再跑 `client-hitl.entry`；改英文主 tab CSS 宽度再跑 `cockpit-locale.entry`） | L0 + client-load.entry（CSS 截断加跑 cockpit-locale.entry） | 同上 | 快速装配/扰动/矩阵与真浏览器物理几何全绿 |
 | 改 `src/lib/` 纯函数 / 类型面（pack 两半的编译面） | 对应 `src/lib` / `src/client` 类型位 | `pnpm typecheck` → `pnpm test`（typecheck 前置 = vendor 构建产物在场） | L0 + typecheck | 同上 | typecheck + 对应测试绿 |
 | **新增/修改机器判据**（门禁/审计/交付决定从散文里判值） | 设计卡 `## 判据形状` + 判据测试（不变量+矩阵） | 先写变异矩阵（红）→ 实现 → L0 | L0 + 判据测试 | 判据形状 + 反证 | 歧义会红 + 矩阵绿 |
 | 加 / 改机械门禁（步骤 = [writing-a-gate](../../.agents/skills/writing-a-gate/SKILL.md)） | `context.mjs` gates 数组 + 该域 `verify/gates/<域>.mjs` + `pnpm docs:gen` 刷新 `gates-ledger.generated.md`（案例表有增删再动 `gates-cases.mjs`） | **注入回归红 → 还原 → 绿** → `gates.e2e --gate=<改的门禁>` | L0 + `gates.e2e --gate=<改的门禁>`（日常只跑该门禁的案例；全量 = 发布档，见下） | 带反证记录 | 红证实跑 + `gate-ledger-sync` 绿 + `--gate` 绿 |

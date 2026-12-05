@@ -7,7 +7,7 @@ import type { MainPanelId } from '@deepseek-ai/dsh-client-ui-layout/client'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import { finalAddressOf } from '../lib/run/final-target.ts'
 import { evidenceAddressOf } from '../lib/run/evidence-card.ts'
-import { RESEARCH_GRAPH_TAB_KIND, RESEARCH_STATUS_TAB_KIND } from './keys.ts'
+import { RESEARCH_CONFIG_TAB_KIND, RESEARCH_GRAPH_TAB_KIND, RESEARCH_STATUS_TAB_KIND } from './keys.ts'
 import type { HubTab } from './ResearchHubPanel.tsx'
 import {
   buildMemberSessionTarget,
@@ -52,10 +52,16 @@ export function createHubNavControl(layout: HubLayoutLike, hubPanelId: MainPanel
       return () => { hubTabListeners.delete(listener) }
     },
   }
+  const openHub = (): void => {
+    layout.selectPanel(hubPanelId)
+  }
+  const closePanelUnchecked = (): void => {
+    layout.selectPanel(null)
+  }
   const openHubTab = (tab: HubTab): void => {
     pendingHubTab = tab
     for (const listener of hubTabListeners) listener()
-    layout.selectPanel(hubPanelId)
+    openHub()
   }
   const openMethodLibrary = (): void => { openHubTab('methods') }
 
@@ -63,6 +69,8 @@ export function createHubNavControl(layout: HubLayoutLike, hubPanelId: MainPanel
     registerHubLeaveGuard,
     canLeaveActivePanel,
     backToChat,
+    closePanelUnchecked,
+    openHub,
     requestedHubTab,
     openHubTab,
     openMethodLibrary,
@@ -84,6 +92,7 @@ export interface RightbarNav {
   readonly openMember: (leadSessionId: SessionId, memberId: SessionId) => void
   readonly revealStatusTab: (expectedSessionId?: SessionId, opts?: { readonly preferNewPane?: boolean; readonly avoidFullscreenOcclusion?: boolean }) => void
   readonly revealGraphTab: (nodeId?: string) => void
+  readonly openConfigTab: () => void
   readonly openSessionFinal: (sessionId: SessionId, path: string) => void
   readonly toggleRightFullscreen: () => void
   readonly dispose: () => void
@@ -170,6 +179,9 @@ export function createRightbarNav(
       onError: (cause) => { console.error('[research-graph] openTab 失败', String(cause)) },
     })
   }
+  const openConfigTab = (): void => {
+    sidebarRight.openTab?.(RESEARCH_CONFIG_TAB_KIND as never)
+  }
   const openSessionFinal = (sessionId: SessionId, path: string): void => {
     openSession(sessionId)
     backToChat()
@@ -196,6 +208,7 @@ export function createRightbarNav(
     openMember,
     revealStatusTab,
     revealGraphTab,
+    openConfigTab,
     openSessionFinal,
     toggleRightFullscreen,
     dispose,
