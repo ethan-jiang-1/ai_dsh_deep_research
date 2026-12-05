@@ -7,6 +7,7 @@
 | 卡 | 状态 | 一句话 |
 |---|---|---|
 | [2026-12-04-manager-research-sidebar-ux.md](2026-12-04-manager-research-sidebar-ux.md) | 待落地 | 面向非 AI 专家管理者的「无痛研究参谋台」体验重塑：纯 DSH 原生机制落地左侧栏三段隔离、去黑话、首屏减负与先聊后研闭环 |
+| [2026-12-05-dev-tab-blackbox-and-lock-diagnostics.md](2026-12-05-dev-tab-blackbox-and-lock-diagnostics.md) | 推敲中 | 借鉴兄弟仓开发态 Tab 黑匣子探针（dev-overlay 侧挂 + 一键活态现场）与沙箱 `ps EPERM` 回退 / `session.lock` 撞锁诊断 |
 
 已结卡见 [_archived/settled_issues](../_archived/settled_issues/README.md)。
 
