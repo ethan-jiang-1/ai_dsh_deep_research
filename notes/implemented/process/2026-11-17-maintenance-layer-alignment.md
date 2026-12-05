@@ -59,7 +59,7 @@ Status: implemented
 
 ## 残余风险
 
-- `packages/deep-research-pack/src/lib/review/review-readiness.ts` 的注释仍指 `checks/lib/ops/run-dashboard-core.mjs`；
+- `packages/deep-research-pack/src/lib/review/review-readiness.ts` 的注释仍指 `checks/lib/analyze/run-dashboard-core.mjs`；
   修它要同步 repack 已发布 0.3.6，故随下一次 pack 版本变更同 diff 修（不改已发布工件）。
 - 合同桶改名与 `client-load.entry`（1366 行）拆分已登记 [triggers](../../../_backlog/triggers.md)，有可观察重议条件。
 - `call-surface` 只认命令词开头/头注内的路径；模板字符串与变量拼接段仍不在车道内（与 `smoke-child-paths` 同边界）。

@@ -19,7 +19,7 @@ tag 升级时无从机械校验。
    `dsh` 从钉住源码起会话（替代 env.sh 的 company 借用路径）；
 3. verify 新门禁两条：**vendor-pin**（submodule 在位 + 指向钉住 commit）与
    **vendor-clean**（只读纪律：无未提交改动）；红绿反证按门禁规矩；
-4. 机制权威切换：dev/env.sh 的 dsh 别名与 preset.e2e/release.entry 的 DSH_SRC
+4. 机制权威切换：tools/env.sh 的 dsh 别名与 preset.e2e/release.entry 的 DSH_SRC
    从 company checkout 切到本仓 vendor（D14 的源码域/安装域双通道随之切）；
 5. D10 偏离登记簿销账（AGENTS.md 偏离表 + design/10 头注同步）。
 

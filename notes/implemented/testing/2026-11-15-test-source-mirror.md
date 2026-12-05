@@ -15,7 +15,7 @@ Status: implemented
    `tests/cockpit` 切 `client/`（`src/client` 纯逻辑）与 `lib/`（pack `src/lib` 折算）。
 3. **入口目录不搬**：`scripts/{verify,smoke,run-gates,run-ops,dist,test}`、`dev/`、`probes/` 的对应物是
    车道与登记簿；`tests/checks` 平铺（门禁车道）、`tests/contracts` 不动。
-4. **冻结层不改写**：`scripts/test-path-redirects.json` 登记旧→新；`md-links` 对缺失目标查簿
+4. **冻结层不改写**：`checks/test-path-redirects.json` 登记旧→新；`md-links` 对缺失目标查簿
    （条目失真 / 目标悬空 / 未跟踪 = 红）。
 5. **索引**：`tests/INDEX.generated.md`（生成器 `tools/record/render-test-index.mjs`，对账
    `tests/checks/test-infra/test-index.test.mjs`）；镜像契约 `tests/checks/shared/test-owner-mirror.test.mjs`
@@ -46,7 +46,7 @@ Status: implemented
 
 ## 残余风险与重议条件
 
-- owner 随消费关系漂移 → 重跑 `node dev/render-test-index.mjs`；索引/镜像门禁红即提醒。
+- owner 随消费关系漂移 → 重跑 `node tools/record/render-test-index.mjs`；索引/镜像门禁红即提醒。
 - `shared/` 27 个模块（31%）；超过 50% 时重估二级桶（`shared/<子簇>/`）。
 - `pack src/lib` 家族化（原 Step 3）未做：它已 84% 同名，收益最小；触发 = 该树出现第二个跨域证据
   或名字漂移。

@@ -104,7 +104,7 @@ Status: implemented
 ## Consequences
 
 - **代价 = 11 件搬家 + 全量引用同步**：docs、AGENTS 布局、三处门户 README、`.agents/skills`、
-  `runtime/README`、`dev/boot-run.sh` / `run-driver.mjs`、smoke 与 b-pack/e-workspace 门禁、gates-cases
+  `runtime/README`、`tools/channel/boot-run.sh` / `run-driver.mjs`、smoke 与 b-pack/e-workspace 门禁、gates-cases
   夹具、tests 与 CI 都要跟着改，且首跑真红过三处（`doc-paths` / `navigability-contract` /
   `smoke-imports` 的静态 import）；换来的是目录名与动词一致（`scripts/run-ops/` 消失，show 归
   `probes/run/`、验收件归 `scripts/run-gates/`），且搬家零行为改动——每个搬走的 CLI 退出码语义不变
@@ -113,7 +113,7 @@ Status: implemented
   18 条新增 redirect 成为长期维护面；换来的是冻结证据不被搬家污染，旧链接仍可解析（`_dist/` 生成物
   无内容 diff，手册源搬家后导出器输出一致）。
 - **代价 = 目录名这次不改，读者仍要学面表**：`scripts/` 与 `dev/` 保留原名——改名要动全量 tracked
-  文件的外部引用（含冻结归档区）、`scripts/AGENTS.md` 的目录注入面、旧链重定向与 `dev/env.sh` 的
+  文件的外部引用（含冻结归档区）、`scripts/AGENTS.md` 的目录注入面、旧链重定向与 `tools/env.sh` 的
   `core.hooksPath`；换来的是面刚拆完的这个 diff 只改「家」不改「门牌」，一次 diff 不同时动两件事。
 - **代价 = 面声明不由门禁生成**：新增或搬动入口的人要在 `docs/policy.md` §5 登记，`probe-registry`
   只按目录扫、不看面，面判对与否仍靠人写与例外表；换来的是判据可判——按名字判面（`run-ops` →

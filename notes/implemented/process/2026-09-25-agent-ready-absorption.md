@@ -107,11 +107,11 @@ Status: implemented
 ## Consequences
 
 - 门禁 **17 → 20**；`docs/testing.md` §L0 登记表同步（三条新行各带反证记录指向本 Note）。
-- 新增文件：项目开发技能、`docs/guides/62-plugin-authoring.md`、
+- 新增文件：项目开发技能、`docs/guides/plugin-authoring.md`、
   `notes/implemented/README.md`、`notes/research/README.md`。
-- 改动文件：`AGENTS.md`（布局 + notes 节，仍在 entry-budget 内）、`docs/00-index.md`
-  （文档地图 + 术语映射 + 外部研究材料登记）、`docs/discipline-map.md`（源 6–8 + 载体分工）、
-  `docs/guides/60-dev-loop.md`（§2 三条纪律）、`notes/README.md`（时态地图重写）、
+- 改动文件：`AGENTS.md`（布局 + notes 节，仍在 entry-budget 内）、`docs/README.md`
+  （文档地图 + 术语映射 + 外部研究材料登记）、`docs/reference/discipline-matrix.md`（源 6–8 + 载体分工）、
+  `docs/guides/dev-loop.md`（§2 三条纪律）、`notes/README.md`（时态地图重写）、
   `notes/proposed/README.md`（空目录常态）、`notes/{rejected,postmortem}/README.md`（时态行）、
   `notes/research/*`（四个状态行）、`checks/verify/verify.mjs`（三条门禁）。
 - 未落地（登记为后续触发）：`.agents/notes/` 路径对齐、`implemented/` class 分层、`archived/`

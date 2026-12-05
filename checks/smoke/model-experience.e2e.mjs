@@ -56,6 +56,12 @@ for (const role of result.roles) {
 assert.ok(Number.isInteger(result.manualTokens) && result.manualTokens > 0, 'manual.md token estimate must be positive')
 assert.ok(result.manualShareOfLeadMessages > 0 && result.manualShareOfLeadMessages <= 1, 'manual share of Lead messages out of range')
 const byRole = Object.fromEntries(result.roles.map((r) => [r.role, r]))
+// 运行态上下文膨胀防线（token 上限棘轮：防常驻手册与角色首请求无声膨胀）
+assert.ok(result.manualTokens <= 2500, `manual.md token 膨胀 (${result.manualTokens} > 2500)`)
+for (const r of result.roles) {
+  const cap = r.role === 'lead' ? 12000 : r.role === 'method-editor' ? 7500 : 10500
+  assert.ok(r.total <= cap, `${r.role} first-request token 膨胀 (${r.total} > ${cap})`)
+}
 const summary = expectedRoles
   .map((id) => `${id} ${byRole[id].total} (tools ${byRole[id].toolTokens})`)
   .join('; ')

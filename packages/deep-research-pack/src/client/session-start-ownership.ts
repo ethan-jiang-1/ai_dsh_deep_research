@@ -34,9 +34,10 @@ export function installSessionNewOwnership(
 ): () => void {
   const original = uiWorkspace.startSession
   originalStartByTarget.set(uiWorkspace, original)
+  let active = true
   let inBareStart = false
   const patched = function patchedStartSession(this: SessionStartTarget, workspaceId?: string, startOptions?: unknown): void {
-    if (workspaceId === undefined && !inBareStart) {
+    if (active && workspaceId === undefined && !inBareStart) {
       inBareStart = true
       try {
         onBareStart()
@@ -49,6 +50,7 @@ export function installSessionNewOwnership(
   }
   uiWorkspace.startSession = patched as SessionStartTarget['startSession']
   return () => {
+    active = false
     if (uiWorkspace.startSession === (patched as SessionStartTarget['startSession'])) {
       uiWorkspace.startSession = original
       originalStartByTarget.delete(uiWorkspace)

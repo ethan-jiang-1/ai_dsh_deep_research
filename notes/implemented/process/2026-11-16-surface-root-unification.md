@@ -19,7 +19,7 @@ Status: implemented
 | `probes/` | show | behavior/ browser/ 探针、analyze/ 只读取证投影、stream/ 预载仪器 | 裁决入口（→ checks/）、持久改动（→ tools/） |
 | `tools/` | operate | run 通道与构建、release/ 导出与手册源、runtime-clean、hooks/（judge 例外） | 裁决（→ checks/）、只读投影（→ probes/） |
 | `tests/` | oracle（非面） | pnpm test runner 的回归与门禁自测 | 不是第四面 |
-| 启动配置 | 非面 | tools/env.sh、tools/research.overlay.yml 等 sourced 环境/生成物 | 不是入口 |
+| 启动配置 | 非面 | tools/env.sh、tools/record/research.overlay.yml 等 sourced 环境/生成物 | 不是入口 |
 
 - 本轮动作 = 根改名：`scripts/` → `checks/`、`dev/` → `tools/`、`probes/run/` → `probes/analyze/`
   （骨架推荐名；上一轮的中间态 `probes/run/` 退役）。内部子组名本仓自定，动词纯度不许破。
@@ -44,7 +44,7 @@ Status: implemented
 - 门禁字面量与正则：b-pack / md-links / doc-budgets / doc-paths ROOTS / navigability / smoke-contract /
   smoke-child-paths / dev-parity / dev-runtime-clean / repo-conventions / hooks-active / ci-workflow /
   fix-evidence / layering / asset-ledger 的根前缀、join 段、转义正则同步。
-- 生成物重生成：probes INDEX、tests INDEX、tools/research.overlay.yml、资产账、CI oracle、`_dist/`。
+- 生成物重生成：probes INDEX、tests INDEX、tools/record/research.overlay.yml、资产账、CI oracle、`_dist/`。
 
 ## 判据形状
 

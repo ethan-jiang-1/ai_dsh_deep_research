@@ -23,8 +23,8 @@ Status: implemented
 
 - **权威事实**：bug 卡 `## 修复落地` 的 `改动`/`红证`/`绿证` 文本 + pre-commit 的 `git diff --cached` 暂存集；没有第二份清单。
 - **读取方**：`backlog-liveness`（活跃 `修复落地` 的证据）；`staged-change-pairing`（活跃 `修复落地` 与
-  新归档 `R`/`A` 的同暂存集 + 证据）；`tests/checks/fix-evidence.test.mjs` 与
-  `tests/checks/staged-change-pairing.test.mjs` 直测纯函数。
+  新归档 `R`/`A` 的同暂存集 + 证据）；`tests/checks/repo/fix-evidence.test.mjs` 与
+  `tests/checks/repo/staged-change-pairing.test.mjs` 直测纯函数。
 - **坏输入**：缺 `改动`/`红证`/`绿证` → 红；`改动` 无仓内路径 → 红；红证不可重放且无测试/门禁资产
   → 红；声明的非 `_backlog/` 文件不在同一暂存集 → 红（假修）；归档卡 status 非 `已修` → 红。
 - **反证**：删掉活跃 `修复落地` 规则 → 1 例红；删掉 backlog 证据检查 → `gates.e2e` 案例红；

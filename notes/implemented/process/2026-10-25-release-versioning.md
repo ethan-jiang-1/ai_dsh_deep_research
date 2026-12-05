@@ -19,7 +19,7 @@ Status: implemented
   `dist-manual-version` 门禁对账。
 - **发布顺序**（正本 = [guides/64](../../../docs/contracts/release.md)）：改两处版本 →
   重导出 `_dist` → `pnpm verify && pnpm test && pnpm typecheck` →
-  `node scripts/dist/release-check.mjs` → commit → `git tag -a X.Y.Z` → push branch + tag →
+  `node checks/release/release-check.mjs` → commit → `git tag -a X.Y.Z` → push branch + tag →
   npm publish → 核对 `npm view`。
 - **`release-check` 只读检查**：root = pack；HEAD 的 tag 若存在必须 = version 且类型为 tag
   （annotated）；未打 tag 是合法的发布前态。它补上 CI 不能假定的 tag 面。

@@ -4,6 +4,13 @@
 > L0 全量门禁逐条台账 = [reference/gates-ledger.generated.md](./reference/gates-ledger.generated.md)（自动生成）；全量命令字典 = [reference/commands.md](./reference/commands.md)。
 > 制度依据 = [测试命名四车道 Note](../notes/implemented/testing/2026-11-13-test-naming-lanes.md) · [三环四账五关 Note](../notes/implemented/testing/2026-11-13-test-strategy-operating-model.md) · [制度化交付 Note](../notes/implemented/testing/2026-11-13-test-strategy-institutionalization.md) · [验证层 Oracle 独立化 Note](../notes/implemented/testing/2026-11-14-verification-oracle-hardening.md) · [守卫契约加固 Note](../notes/implemented/bug-fix/2026-11-16-guard-contract-hardening.md) · [E2E 发现雷达与 DSH 原语下沉 Note](../notes/implemented/testing/2026-11-29-e2e-as-radar-dsh-native-assets.md) · [场景证据层对齐 Note](../notes/implemented/testing/2026-11-30-snapshots-vendor-alignment.md) · [质量架构 v2 Note](../notes/implemented/testing/2026-12-05-quality-architecture-v2.md)。
 
+| 想找什么 | 直达节 |
+|---|---|
+| L0–L4 五面定义与最小真检查 | [§1. 五个评估面](#1-五个评估面l0l4) |
+| 选哪一层测 / 四账五关 / Oracle 独立化 | [§2. 测试策略](#2-测试策略三环四账五关与-oracle-独立化) |
+| 命名即车道与新检查落家顺序 | [§3. 词汇桥与落家序](#3-词汇桥owner-轴与新检查落家序) |
+| 负面判据与里程碑门矩阵 | [§4. 负面判据](#4-负面判据任一出现--框架不合理触发重构而非堆功能) · [§5. 里程碑矩阵](#5-里程碑--面-矩阵与-goal-续驶判定) |
+
 ## 0. 一句话与权威血缘
 
 证据要匹配**失败类**，不是匹配「测试金字塔」或「改了几个文件」。先归类，再选最便宜但确实能看见该失败类的层；先证明它会红，再交付绿；拿不准就写「显式未覆盖」，不拿绿冒充充分。

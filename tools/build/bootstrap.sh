@@ -121,6 +121,12 @@ if command -v lsof >/dev/null 2>&1; then ok "lsof 在场（端口检查）"; els
 if command -v pgrep >/dev/null 2>&1; then ok "pgrep 在场（boot 并发检查）"; else warn "pgrep 缺席——run-driver 的 boot 并发检查不可用"; fi
 
 echo "ok   本次实例：profile=${DSH_RUN_PROFILE:-deep-research} port=${DSH_RUN_PORT:-3083} state=${DSH_RUN_STATE_DIR:-$ROOT/runtime/smoke-workspace} workspace=${DSH_RUN_WORKSPACE:-$ROOT/research-workspace}"
+_check_profile="${DSH_RUN_PROFILE:-deep-research}"
+if [ -f "$DSH_HOME/profiles/${_check_profile}/package.json" ]; then
+  ok "profile ${_check_profile} 已装配"
+else
+  echo "note profile ${_check_profile} 尚未装配（源码通道由 run-driver.mjs up 自动补装；直接运行 doctor.mjs 前需先装配）"
+fi
 echo "note 团队层需 registry（或预装）；Playwright MCP 首次需 npx 拉取——离线环境先预置"
 if [ "$missing" -gt 0 ]; then
   echo "bootstrap: $missing 项未就绪（见上）" >&2

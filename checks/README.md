@@ -6,6 +6,13 @@
 >
 > 职责分组：`verify/`、`smoke/`、`test/`、`run-gates/`、`release/` + `lib/` 支撑库（show 件住 `probes/analyze/`、operate 件住 `tools/`——拆分后本目录只留 judge）；每个盘上入口一行：类 / 证明什么 / 档位。命令与前置正本 = [guides/dev-loop.md §2](../docs/guides/dev-loop.md)；档位列申报凭据/调用模式，不替代 guides/dev-loop.md 的 `source` 前置；子树纪律 = [AGENTS.md](AGENTS.md)；测试资产分层 = [tests/fixtures taxonomy](../tests/fixtures/README.md)。本索引不改脚本路径与命令。
 
+| 快速直达 | 目标节 |
+|---|---|
+| 目录职责分层与 L0 结构门禁 | [维护面（组级）](#维护面组级) · [verify/](#verifyl0-结构门禁) |
+| 分级冒烟（L1/L2/L4 入口索引） | [smoke/（分级冒烟）](#smoke分级冒烟) · [分发/安装失败面](#分发安装失败面--资产) |
+| run bundle 机械门、发布锚与车道 | [run-gates/](#run-gatesrun-bundle-机械门与审计) · [release/](#release发布前裁决) · [test/](#test测试车道-runner) |
+| 公共支撑库检索表 | [lib/（支撑库）](#lib支撑库) |
+
 ## 维护面（组级）
 
 判据 = 主要产出什么：裁决 → judge，证据 → show，持久状态 → operate；规则与逐件例外 =

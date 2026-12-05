@@ -109,11 +109,11 @@ discipline-map + project-map + guides/60–62 + tests·scripts·notes 三份子�
 
 ## Consequences
 
-- 新增：`.agents/skills/reviewing-a-delivery/SKILL.md`、`scripts/smoke/gates.e2e.mjs`、
-  `tests/checks/verify-gates.test.mjs`、`_backlog/bugs/BUG-016-fresh-clone-mdlinks-runtime-links.md`。
-- 改动：`docs/evaluation.md`（完成判断四分离节）、`docs/00-index.md`（术语映射三行 + 外部材料
-  登记）、`docs/discipline-map.md`（源 11）、`docs/project-map.md`（证据表
-  门禁自测行）、`docs/guides/60-dev-loop.md`（全档命令 + 任务型路由行）、`scripts/README.md`
+- 新增：`.agents/skills/reviewing-a-delivery/SKILL.md`、`checks/smoke/gates.e2e.mjs`、
+  `tests/checks/harness/verify-gates.test.mjs`、`_backlog/bugs/BUG-016-fresh-clone-mdlinks-runtime-links.md`。
+- 改动：`docs/testing.md`（完成判断四分离节）、`docs/README.md`（术语映射三行 + 外部材料
+  登记）、`docs/reference/discipline-matrix.md`（源 11）、`docs/guides/run-ops.md`（证据表
+  门禁自测行）、`docs/guides/dev-loop.md`（全档命令 + 任务型路由行）、`checks/README.md`
   （smoke 表）、`scripts/AGENTS.md`（门禁自测条款，压缩后入预算）、根 `AGENTS.md`（布局树
   smoke 行）、`_backlog/bugs/README.md`（活跃列表）、`_backlog/_done/README.md`（Next BUG ID）。
 - 队列：本条目毕业离队，恢复 parked 态。

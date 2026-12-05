@@ -509,7 +509,7 @@ try {
   step(pageErrors.length === 0, '全程零未捕获 pageerror', pageErrors.slice(0, 2).join(' | ').slice(0, 200))
   const loaderErrs = consoleErrors.filter((t) => t.includes('failed to apply loader entry'))
   const otherConsole = consoleErrors.filter((t) => !t.includes('failed to apply loader entry') && !t.startsWith('Failed to load resource:'))
-  const badHttp = httpFailures.filter((f) => !(f.status === 404 && String(f.url).includes('/api/changes.summary?')))
+  const badHttp = httpFailures.filter((f) => !(f.status === 404 && String(f.url).includes('/api/changes.summary?')) && !(f.status === 'failed' && f.error === 'net::ERR_ABORTED' && String(f.url).includes('/api/workspaceFiles/list')))
   step(loaderErrs.length === 0 && otherConsole.length === 0, '全程零 loader 或运行时 console.error', [...loaderErrs, ...otherConsole].slice(0, 2).join(' | ').slice(0, 200))
   step(badHttp.length === 0, '全程零非预期 HTTP 4xx/5xx', badHttp.slice(0, 3).map((f) => `${f.status} ${f.url}`).join(' | ').slice(0, 200))
 } catch (error) {

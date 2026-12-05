@@ -55,6 +55,6 @@ Status: implemented
 ## Consequences
 
 - **代价 = 入库要逐件回答三问**：① 是不是源/合同/确定性种子/门禁消费的证据；② 能否只由 tracked 源 + lockfile + 生成器确定性重建；③ 是否只对某台机器/某个人/某次 run 为真；② 或 ③ 是就不进；换来的是入库有可复述的判据，不再靠每次打扫。
-- **代价 = tracked 生成物必须三件齐**：生成器 + 新鲜度门禁 + 「为什么必须在树内」的理由，缺门禁的生成物不进 git；换来的是 `_dist/安装手册.md`、`dev/research.overlay.yml`、pack `workspace/` 种子各有对应门禁，生成物不会悄悄失鲜。
+- **代价 = tracked 生成物必须三件齐**：生成器 + 新鲜度门禁 + 「为什么必须在树内」的理由，缺门禁的生成物不进 git；换来的是 `_dist/安装手册.md`、`tools/record/research.overlay.yml`、pack `workspace/` 种子各有对应门禁，生成物不会悄悄失鲜。
 - **代价 = live 面禁本机绝对路径**：新增 `host-paths` 扫随包内容/当前文档/脚本/CI/工作区种子，`secrets-untracked` 扩编辑器/OS/缓存残留；换来的是历史 `notes/`、`_backlog/`、`snapshots/`、`tests/fixtures/` 豁免仍保留旧证据，新内容不得再写。
 - **残留风险**：历史证据不追溯，旧 JSONL/旧 Note 里的 `/Users/...` 仍在树内；例外要 track 的本机/生成内容必须同 diff 写 Note（消费者、生成器、门禁、跨环境替代），否则只能靠人守。

@@ -72,7 +72,7 @@ Status: implemented
   终稿目标只认地址；不做第二份手写事实。
 - **读取方**：`useStatusFeed`（装配三态 + retry）、`deriveBusinessBrief`（五问 + 优先级）、
   `deriveSteps` / `TrackRail`（四态）、`ResearchFinalTab`（地址目标）、
-  `checks/smoke/cockpit-truth.entry.mjs`（用户可见结果）、四组纯函数测试。
+  `tests/cockpit/client/cockpit-truth-matrix.spec.mjs`（用户可见结果）、四组纯函数测试。
 - **坏输入**：bundle `missing` 与 `unreadable` 分开；review `absent`（真没有）≠ `unreadable`（在而读不到）
   ≠ `FAIL`（读到但不过）；evidence `absent` / `unreadable` / `ok(0)` 三态分开；`final/vN` 目标缺失
   → 失败态，不换文件/版本；已交付 + review FAIL 是合法共存。
@@ -102,5 +102,5 @@ Status: implemented
 - **代价 = 读态从二值变三态并贯穿三个数据面**：`SourceRead = ok | absent | unreadable`、`StatusReads` 同时携带 bundle / review / evidence、`RunStep.state` 增 `unknown`；换来的是失败态与空态分开，读失败显示失败 + 重试而不是「证据 0 份」。
 - **代价 = 地址目标优先于版本账**：`finalTargetOf` 让 `final/vN.md` / `readable-vN.md` 点名的版本成为正文身份，目标缺失即失败态，只有 `final.md` / `readable.md` 通用地址才回退；换来的是不再拿最高号覆盖用户点开的版本。
 - **代价 = 交付×审查矩阵独立分支**：已交付 + review FAIL 走「已交付版本仍可用 + 新审查发现问题」，未交付 + FAIL 保留「报告不交付」；换来的是交付历史与复审失败合法共存，不被压成单态。
-- **代价 = 守卫从一次性夹具升格为可提交入口**：`brief-fold` / `useStatusFeed` / `final-target` 的纯函数测试加 `checks/smoke/cockpit-truth.entry.mjs`（S1/S1b/S2–S5，keyless，dev-only），`runtime/e2e/*` 只作诊断现场；换来的是干净 clone 与下一轮都能复跑。
+- **代价 = 守卫从一次性夹具升格为可提交入口**：`brief-fold` / `useStatusFeed` / `final-target` 的纯函数测试加 `tests/cockpit/client/cockpit-truth-matrix.spec.mjs`（S1/S1b/S2–S5，keyless，dev-only），`runtime/e2e/*` 只作诊断现场；换来的是干净 clone 与下一轮都能复跑。
 - **残留风险**：`cockpit-truth.entry.mjs` 仍 dev-only、未进 CI/nightly，重议条件 = 连续两轮发布/nightly 稳定后升 nightly，或 client-load 相位吸收五场景；en 浏览器装配面未跑、本批不覆盖 `final.md` 通用地址的「当前工作稿 vs 最新版本」产品取舍——详见 `## 残余与未证边界`。

@@ -4,7 +4,7 @@ Status: implemented
 
 ## Problem
 
-`docs/` 会反向链接 `_backlog/_archived/` 历史探索卡与 `_backlog/methods/` 具体方法文件，已交付合同因此依赖探索层，探索层一动合同链接就漂。阅读入口没有「先按目标选起点」的导向，文档地图也不分层；实盘上 `docs/design/20-roles.md` §2 与 D47 不一致，`terms.md` / `evaluation.md` 留着旧扁平路径，`design/70` 还写着过期的静态字符数与阶段流水账，`guides/67` 有逐 BUG 流水表与倒序节号。没有一条单向依赖边界与机械防回潮守卫，这批越界链接（实测 76 条）会继续被搬回来。本决定把 `docs/` 只留系统核心思想主干与当前合同，并让 `_backlog/` 指针只走 `triggers.md` 与各池入口文档。
+`docs/` 会反向链接 `_backlog/_archived/` 历史探索卡与 `_backlog/methods/` 具体方法文件，已交付合同因此依赖探索层，探索层一动合同链接就漂。阅读入口没有「先按目标选起点」的导向，文档地图也不分层；实盘上 `docs/contracts/roles.md` §2 与 D47 不一致，`terms.md` / `evaluation.md` 留着旧扁平路径，`design/70` 还写着过期的静态字符数与阶段流水账，`guides/67` 有逐 BUG 流水表与倒序节号。没有一条单向依赖边界与机械防回潮守卫，这批越界链接（实测 76 条）会继续被搬回来。本决定把 `docs/` 只留系统核心思想主干与当前合同，并让 `_backlog/` 指针只走 `triggers.md` 与各池入口文档。
 
 ## Decision
 
@@ -40,7 +40,7 @@ Status: implemented
 
 - **代价 = `docs/` 里大量 `_backlog/` 链接要迁走**：原链接改指活跃/归档 `notes/`、现行合同章节或类级守卫规则，并在 `checks/archived-note-pointers.json` 补登指针；换来的是 `docs/` 对 `_backlog/` 单向依赖，`checkDocsBacklogLinks` 能拦住任何新增越界链接（真仓合同首跑即捕获 76 条）。
 - **代价 = 只保留两类合法指针**：`_backlog/triggers.md` 与各池入口文档（README / AGENTS / issues / bugs / research / methods）；换来的是历史探索卡不再被正文引用，重议条件仍有可观察入口。
-- **代价 = 阅读入口要重排**：`docs/00-index.md` 在预算内新增「怎么读（先按目标选起点）」并把文档地图分四层，`design/70` 的过期预算段落改指生成器与 Note；换来的是 `00-index.md` 85 行（≤120）、`docs/AGENTS.md` 85 行（≤85），地图按目标可达。
+- **代价 = 阅读入口要重排**：`docs/README.md` 在预算内新增「怎么读（先按目标选起点）」并把文档地图分四层，`design/70` 的过期预算段落改指生成器与 Note；换来的是 `00-index.md` 85 行（≤120）、`docs/AGENTS.md` 85 行（≤85），地图按目标可达。
 - **残留风险**：`design/40` 的逐文件注册表与 `cockpit-doc-registry` 门禁结构本轮未切生成索引，`design/60` 未重命名/搬迁；换来的是既有门禁结构保持稳定，文件注册表继续膨胀时的切换留待独立决定。
 
 ## Related

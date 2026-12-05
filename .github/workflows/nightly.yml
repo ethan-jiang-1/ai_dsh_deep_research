@@ -268,9 +268,7 @@ jobs:
       # 交付回执链（合成 bundle + 合成会话日志，真 CLI）：归一/幂等/外部 present/秘密/repair
       - name: Receipt chain (run-accept end-to-end)
         run: source tools/env.sh && node checks/smoke/run-accept.e2e.mjs
-
-      - name: Tarball shape
-        run: node checks/smoke/pack.e2e.mjs
+      # （T0 pack.e2e 已升格进 push ci.yml typecheck job，不再在 nightly 重复执行）
 
   all-checks-passed:
     name: all checks passed

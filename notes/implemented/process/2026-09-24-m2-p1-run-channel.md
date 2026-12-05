@@ -26,7 +26,7 @@ M2 的完成定义 = 一次完整 run（L4 全量四判据），但 **run 的启
 
 - **转正而非新建**：research profile 从"冒烟副产品"变成文档化的常设 run 通道
   （名字语义对、形状对、凭据走 home 级已配）；
-- 开跑就绪脚本 **`node dev/run-driver.mjs up`（内部 `dev/boot-run.sh`，幂等）**：source dev/env.sh → 校验 profile 组合
+- 开跑就绪脚本 **`node tools/channel/run-driver.mjs up`（内部 `tools/channel/boot-run.sh`，幂等）**：source tools/env.sh → 校验 profile 组合
   在位（roster 四角色 + presets；缺则 pack → `plugin add file:` 补装）→
   `dsh web --profile research -- --port 3083 --no-open` → 打印入口步骤（与操作指南
   同源一句话版）；
@@ -55,7 +55,7 @@ M2 的完成定义 = 一次完整 run（L4 全量四判据），但 **run 的启
   档预检。**若叠加实测翻车 → 回退 B + 抄 vendor 配置值进本仓行（语义自组），
   登记双家风险。**
 
-### 3. 操作指南一页（docs/guides/61-run-playbook.md，编号顺 60）
+### 3. 操作指南一页（docs/guides/run-ops.md，编号顺 60）
 
 四件内容，全部有出处零发明：
 
@@ -98,7 +98,7 @@ M2 的完成定义 = 一次完整 run（L4 全量四判据），但 **run 的启
 1. **A / B 定案**（推荐 A，理由见 §2）；
 2. research profile 转正 vs 新建（推荐转正；反方理由 = 它是冒烟副产品出身，无文档
    血统——若在意可新建并删旧）；
-3. 操作指南位置：默认 docs/guides/61-run-playbook.md（研究发起人的用户侧入口，
+3. 操作指南位置：默认 docs/guides/run-ops.md（研究发起人的用户侧入口，
    编号顺 dev-loop 60）；
 4. boot 脚本预留仪表盘开关吗：仪表盘是 m2-run-dashboard 第 ③ 件未落地，先只 boot +
    打印；落地后加 `--dashboard`（其 RFC 开放问题 2 已挂此钩子）。

@@ -101,6 +101,35 @@ test('BUG-664 startResearch × installSessionNewOwnership：undefined 工作区�
   assert.match(indexSrc, /startSessionUnwrapped\(uiWs,\s*pickStartWorkspaceId\(/, 'index.ts startResearch 必须走 startSessionUnwrapped')
 })
 
+test('installSessionNewOwnership：非 LIFO 卸载后不得再拦截后续原生 startSession(undefined)', async () => {
+  const { installSessionNewOwnership } = await import(
+    '../../../packages/deep-research-pack/src/client/session-start-ownership.ts'
+  )
+  /** @type {Array<[string | undefined, unknown]>} */
+  const originalCalls = []
+  let bareStarts = 0
+  const uiWs = {
+    startSession(/** @type {string | undefined} */ workspaceId, /** @type {unknown} */ options) {
+      originalCalls.push([workspaceId, options])
+    },
+  }
+  const disposeOurs = installSessionNewOwnership(uiWs, () => { bareStarts += 1 })
+  // 第二个插件 B 在其后继续包装 startSession
+  const prevStart = uiWs.startSession
+  /** @type {Array<[string | undefined, unknown]>} */
+  const pluginBCalls = []
+  uiWs.startSession = function pluginBStart(workspaceId, options) {
+    pluginBCalls.push([workspaceId, options])
+    prevStart.call(this, workspaceId, options)
+  }
+  // 非 LIFO：先卸载本包，pluginB 仍在链顶
+  disposeOurs()
+  uiWs.startSession(undefined, { source: 'plugin-b' })
+  assert.equal(bareStarts, 0, '卸载本包后即使处于非 LIFO 包装链也不得再调用已销毁的 onBareStart')
+  assert.deepEqual(pluginBCalls, [[undefined, { source: 'plugin-b' }]])
+  assert.deepEqual(originalCalls, [[undefined, { source: 'plugin-b' }]])
+})
+
 // ── 簇 1：首屏、目录浏览与默认设置（657 / 665 / 666 / 667） ─────────────────────────────
 
 test('BUG-657 styles.ts：Hero 控件行补丁精确命中 .heroWorkspaceRow（> * > [data-slot]）并保留桌面右对齐', () => {

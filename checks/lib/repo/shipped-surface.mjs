@@ -34,6 +34,7 @@ export const AMBIGUOUS_DEV_ROOTS = Object.freeze({
   runtime: /^(?:harness-home|smoke-workspace|instances|scenes|ci-home|ci-state|build)(?:[/.]|$)/,
   vendor: /^dsh(?:[/.]|$)/,
   snapshots: /^(?:replay|README)(?:[/.]|$)/,
+  drafts: /^[A-Za-z0-9._-]+\.(?:md|json|mjs|ts|sh)$/,
 })
 
 const ALL_ROOTS = [...FREE_DEV_ROOTS, ...Object.keys(AMBIGUOUS_DEV_ROOTS)]
@@ -61,6 +62,7 @@ const tokenIsDevRef = (token) => {
   if (root === 'research-workspace') return true
   if (FREE_DEV_ROOTS.includes(root)) return true
   if (rest === '') return false // 歧义根的裸目录名是讨论，不是引用
+  if (root === 'drafts' && rest === 'final.md') return false // run bundle 合法过程中的 drafts/final.md
   // 歧义根：只认本仓真实子目录，或根下直接的文件（docs/foo.md —— 避免把 release notes/ 当路径）。
   return AMBIGUOUS_DEV_ROOTS[root].test(rest) || /^[A-Za-z0-9_-]+\.(?:md|json|mjs|ts|sh)$/.test(rest)
 }

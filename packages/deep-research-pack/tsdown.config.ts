@@ -19,13 +19,7 @@ const CSS_VIRTUAL_PREFIX = '\0dsh-css:'
 const CSS_VIRTUAL_SUFFIX = '.mjs'
 
 function loadLightningCss(): { transform: (opts: { filename: string; code: Uint8Array; cssModules: { pattern: string }; minify: boolean }) => { code: Uint8Array; exports?: Record<string, { name: string }> } } {
-  const vendorRequire = createRequire(resolve(PACKAGE_DIR, '../../vendor/dsh/package.json'))
-  try {
-    return vendorRequire('lightningcss')
-  } catch {
-    /* @silent-catch: fallback to package-local resolution when running outside repo monorepo */
-    return createRequire(import.meta.url)('lightningcss')
-  }
+  return createRequire(import.meta.url)('lightningcss')
 }
 
 const { transform: transformCss } = loadLightningCss()

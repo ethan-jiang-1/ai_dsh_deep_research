@@ -17,6 +17,7 @@ import { readArtifact } from '../lib/run/artifact-read.ts'
 import { isRerunPendingDelivery } from '../lib/run/run-version.ts'
 import { streamFailureOf } from '../lib/events/stream-failure.ts'
 import type { Follow } from './session-follow.ts'
+import { reportClientSoftError } from './dsh-seam.ts'
 import { sessionRunningOf, useObservedSessionId, type SessionSnapshotHook } from './session-observation.ts'
 import { deliveredPathOf } from './cross-panel-state.ts'
 import css from './ResearchHeaderPill.module.css'
@@ -71,8 +72,8 @@ export function ResearchHeaderPill(props: ResearchHeaderPillProps): ReactNode {
           else current = [...current, frame.event]
           setEvents(current)
         }
-      } catch {
-        /* @silent-catch: header pill follow fails soft when session stream closes */
+      } catch (error) {
+        if (!controller.signal.aborted) reportClientSoftError('header-pill.follow', error)
       }
     })()
     return () => { active = false; controller.abort() }
@@ -135,8 +136,8 @@ export function ResearchHeaderPill(props: ResearchHeaderPillProps): ReactNode {
           setDiskDelivered(fromReceipt.path)
           setDiskDeliveredVersion(declaredVersion ?? finalVersionOfPath(fromReceipt.path))
         }
-      } catch {
-        /* @silent-catch: disk receipt & rerun check for pill badge fails soft */
+      } catch (error) {
+        if (!controller.signal.aborted) reportClientSoftError('header-pill.diskReceipt', error)
       }
     })()
     return () => { controller.abort() }

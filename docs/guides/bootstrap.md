@@ -17,7 +17,7 @@ pnpm verify && pnpm test
 
 - `pnpm install` 以 `link:vendor/dsh/...` 解析工作区依赖（受 `vendor-links` 门禁校验）。
 - `source tools/env.sh` 幂等完成三件事：① 将 `DSH_HOME` 指向 `runtime/harness-home`（数据面隔离，不动日用 `~/.dsh`）；② 拦截裸 `dsh` 指向本仓 `vendor/dsh` 源码（代码面隔离）；③ 激活 `tools/hooks/pre-commit`（`hooks-active` 门禁校验）。
-- **一键预检**：`bash tools/build/bootstrap.sh --check` 检查 Node/pnpm/git、submodule、依赖、vendor 与本包构建产物、`node-addon-require-builtin` 原生插件、env 与凭据状态；不带 `--check` 时幂等补齐缺件。
+- **一键预检**：`bash tools/build/bootstrap.sh --check` 检查 Node/pnpm/git、submodule、依赖、vendor 与本包构建产物、`node-addon-require-builtin` 原生插件、env 与凭据状态；不带 `--check` 时幂等补齐缺件。注意 `bootstrap.sh --check` 检查的是**源码开发态就绪度**（profile 由 `run-driver.mjs up` 首次装配），而 `dsh-deep-research-doctor` 检查的是**已装配 profile** 的完整性。
 
 ## 2. 构建 vendor 与插件包产物（L1 / L2 / `pnpm typecheck` / `pnpm dsh` / run 通道前置）
 

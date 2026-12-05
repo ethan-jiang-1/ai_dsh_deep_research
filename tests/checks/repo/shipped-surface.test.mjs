@@ -123,6 +123,8 @@ test('dev 引用判据的边界：前缀归一、裸根、反斜杠、开发实�
   assert.deepEqual(refs("ctx.on('tools/post-execute', cb)"), [], 'DSH 工具事件名不是仓内 tools/ 路径')
   assert.equal(refs('see tools/release/export-dist.mjs')[0], 'tools/release/export-dist.mjs')
   assert.equal(refs('正本 = docs/contracts/data-model.md')[0], 'docs/contracts/data-model.md')
+  assert.equal(refs('see drafts/self-growing-pattern-library-research.md')[0], 'drafts/self-growing-pattern-library-research.md')
+  assert.deepEqual(refs('过程稿放 drafts/ 或 drafts/final.md'), [])
 })
 
 test('README 用户段判据：折叠区外开发命令红，折叠区内维护者语境绿（BUG-220 负控）', () => {

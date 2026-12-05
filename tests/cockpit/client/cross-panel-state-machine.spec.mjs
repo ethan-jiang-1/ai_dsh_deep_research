@@ -24,7 +24,7 @@ import {
   normalizeWorkspacePath,
   resolveEffectiveWorkspacePath,
 } from '../../../packages/deep-research-pack/src/client/cross-panel-state.ts'
-import { isLayoutPanelActive } from '../../../packages/deep-research-pack/src/client/dsh-seam.ts'
+import { isLayoutPanelActive, reportClientSoftError } from '../../../packages/deep-research-pack/src/client/dsh-seam.ts'
 import {
   RESEARCH_HUB_PANEL_ID,
   RESEARCH_SIDEBAR_WORKSPACES_SLOT,
@@ -325,4 +325,27 @@ test('M3.2 跨面板共享态单一所有者（cross-panel-state）：工作区�
   assert.equal(deliveredPathOf(null, '   '), null)
   assert.equal(isLayoutPanelActive(/** @type {any} */ ({ panelInfo: { getSnapshot: () => ({ activePanelId: 'deep-research-hub' }) } })), true)
   assert.equal(isLayoutPanelActive(/** @type {any} */ ({ panelInfo: { getSnapshot: () => ({ activePanelId: null }) } })), false)
+})
+
+test('reportClientSoftError：非 AbortError 记录诊断且永不抛错，AbortError 静默跳过', () => {
+  /** @type {unknown[][]} */
+  const calls = []
+  const origDebug = console.debug
+  console.debug = (...args) => { calls.push(args) }
+  try {
+    reportClientSoftError('coach-sessions.test', new Error('boom'))
+    assert.equal(calls.length, 1)
+    assert.deepEqual(calls[0], ['[deep-research-pack]', 'coach-sessions.test', 'boom'])
+
+    const abortErr = new Error('cancelled')
+    abortErr.name = 'AbortError'
+    reportClientSoftError('header-pill.test', abortErr)
+    assert.equal(calls.length, 1, 'AbortError 不应产生调试噪声')
+
+    reportClientSoftError('triggers.test', 'plain-string')
+    assert.equal(calls.length, 2)
+    assert.deepEqual(calls[1], ['[deep-research-pack]', 'triggers.test', 'plain-string'])
+  } finally {
+    console.debug = origDebug
+  }
 })

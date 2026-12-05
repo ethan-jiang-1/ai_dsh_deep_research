@@ -155,3 +155,25 @@ test('③ 异源评委路由（@deepseek-ai/dsh-llm-pi-ai）：叠加后零跳�
   const badRow = badTree.find((e) => e.id === 'llm-pi-ai')
   assert.throws(() => resolveProfiles(badRow?.config?.providers, 'strict'), /api|baseURL|catalog|protocol/i)
 })
+
+test('④ 上游补偿退出契约（vendor 升级复核）：三处运行时补偿的宿主条件仍在位', () => {
+  // 1) shortcuts.register 无公开注销/替换他人命令 API + ui-workspace 暴露 startSession 供 session.new 接管
+  const shortcutsTypes = readFileSync(join(ROOT, 'vendor/dsh/packages/client/shortcuts/src/client/types.ts'), 'utf8')
+  const uiWsShortcuts = readFileSync(join(ROOT, 'vendor/dsh/packages/client/ui-workspace/src/client/shortcuts.ts'), 'utf8')
+  assert.match(shortcutsTypes, /register\(command:\s*ShortcutCommand\):\s*\(\)\s*=>\s*void/)
+  assert.doesNotMatch(shortcutsTypes, /\b(?:unregister|replaceCommand|removeCommand)\s*\(/)
+  assert.match(uiWsShortcuts, /register\('session\.new'[\s\S]*startSession/)
+
+  // 2) ui-conversation 仍仅暴露 conversation.hero.brand.mark / options，未提供 brand.name / headline 公开槽
+  const convApply = readFileSync(join(ROOT, 'vendor/dsh/packages/client/ui-conversation/src/client/apply.ts'), 'utf8')
+  const emptyHero = readFileSync(join(ROOT, 'vendor/dsh/packages/client/ui-conversation/src/client/skeleton/EmptyHero.tsx'), 'utf8')
+  assert.match(convApply, /'conversation\.hero\.brand\.mark'/)
+  assert.match(convApply, /'conversation\.hero\.options'/)
+  assert.doesNotMatch(convApply, /'conversation\.hero\.brand\.(?:name|headline)'/)
+  assert.match(emptyHero, /renderSlot\('conversation\.hero\.brand\.mark'/)
+
+  // 3) session-projection-cache 仍暴露 cachedSnapshot / coldSnapshot 供冷会话标题/投影补偿
+  const projCache = readFileSync(join(ROOT, 'vendor/dsh/packages/session/session-projection-cache/src/index.ts'), 'utf8')
+  assert.match(projCache, /\bcachedSnapshot\s*\(/)
+  assert.match(projCache, /\bcoldSnapshot\s*\(/)
+})

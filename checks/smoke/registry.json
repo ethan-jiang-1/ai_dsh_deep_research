@@ -114,7 +114,7 @@
     "tier": "nightly",
     "reason": "干净室安装（仓外 home + tarball）——nightly 跑，失败可诊断",
     "cost": "slow",
-    "uniqueClaim": "干净室（仓外 home + 钉版 dsh + _dist tarball）安装 + web 启动 + 解析不落仓根",
+    "uniqueClaim": "干净室（仓外 home + 钉版 dsh + _dist tarball）安装 + web 启动 + token 换 cookie + 解析不落仓根",
     "oracle": [
       "tests/checks/harness/clean-room-policy.test.mjs"
     ],
@@ -213,8 +213,8 @@
     "lane": "e2e"
   },
   "pack.e2e.mjs": {
-    "tier": "nightly",
-    "job": "deploy",
+    "tier": "ci",
+    "job": "typecheck",
     "cost": "medium",
     "uniqueClaim": "tarball 条目/模块表/sha/无 symlink/无安装脚本 + 发布集合（顶层 / 类型 = exports.types 可达闭包）+ 随包文本零 dev 引用（含 src/packages）+ manifest 零 devDeps/workspace/scripts + 依赖闭包 = peers（require ∪ import() ∪ d.ts；host allowlist）",
     "oracle": [
@@ -250,7 +250,7 @@
     "tier": "dev-only",
     "reason": "干净室 L2 安装档（--dev-home 回退仓内）；需真宿主子进程",
     "cost": "slow",
-    "uniqueClaim": "干净室（仓外 home + 钉版 dsh）安装 _dist tarball → 安装域挂载 → 端口释放",
+    "uniqueClaim": "干净室（仓外 home + 钉版 dsh）安装 _dist tarball → doctor 自检 → 安装域 preset.e2e 全角色挂载 → 端口释放",
     "oracle": [
       "tests/checks/harness/clean-room-policy.test.mjs"
     ],

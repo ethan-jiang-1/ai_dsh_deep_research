@@ -120,3 +120,15 @@ export function injectClientShortcuts(
     inject(names: readonly string[], cb: (ctx: ClientContext & { readonly shortcuts: Shortcuts }) => void): void
   }).inject(['shortcuts'], callback)
 }
+
+/**
+ * 记录客户端 fail-soft 降级路径的可观测诊断，避免静默吞错掩盖真实故障。
+ * 忽略正常生命周期取消产生的 AbortError；永不向外抛错。
+ */
+export function reportClientSoftError(scope: string, error: unknown): void {
+  if (error instanceof Error && error.name === 'AbortError') return
+  const detail = error instanceof Error ? error.message : String(error)
+  if (typeof console !== 'undefined' && typeof console.debug === 'function') {
+    console.debug('[deep-research-pack]', scope, detail)
+  }
+}

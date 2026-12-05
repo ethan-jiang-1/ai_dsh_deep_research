@@ -35,6 +35,7 @@ import {
   RESEARCH_TRIGGER_SOURCE,
   RESEARCH_USER_TEXT_NODE_KEY,
 } from './keys.ts'
+import { reportClientSoftError } from './dsh-seam.ts'
 
 export interface ResearchRefNodeData {
   readonly kind: 'evidence' | 'plan_node'
@@ -136,8 +137,8 @@ function parsePickValue(raw: string | undefined): ParsedPickValue | null {
       && typeof parsed.mention === 'string' && typeof parsed.label === 'string') {
       return { kind: parsed.kind, mention: parsed.mention, label: parsed.label }
     }
-  } catch {
-    /* @silent-catch: malformed pick payload ignored */
+  } catch (error) {
+    reportClientSoftError('research-triggers.parsePickValue', error)
   }
   return null
 }

@@ -4,7 +4,7 @@ Status: implemented
 
 ## Problem
 
-`scripts/verify/verify.mjs` 的失败分支原先用 `process.exit(1)` 收尾。POSIX 下管道写是异步的，`process.exit()` 会丢弃尚未排空的 stdout：同一棵树下实测重定向得到 75,522 B，管道捕获只剩 11,401 B。
+`checks/verify/verify.mjs` 的失败分支原先用 `process.exit(1)` 收尾。POSIX 下管道写是异步的，`process.exit()` 会丢弃尚未排空的 stdout：同一棵树下实测重定向得到 75,522 B，管道捕获只剩 11,401 B。
 
 被截掉的恰好是失败清单末尾的报因——`gates.e2e` 用 `out.includes(expect)` 判「门禁是否以本案例的报因红了」，9 个中文 expect 案例的报因正排在末尾，于是长期表现为「门禁报了红但非本案例报因」，且失败案例随截断长度轮换；macOS 时序不同，暖树绿掩盖了 Linux 红。若不改退出方式，证据丢失会继续被读成门禁不稳定，而不是 verify 自己的缺陷。
 

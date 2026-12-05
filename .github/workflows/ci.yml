@@ -123,6 +123,9 @@ jobs:
       - name: Verify built pack-deps closure (L0 + lib/ ESM/CJS + client.inject)
         run: node checks/verify/verify.mjs --only=pack-deps
 
+      - name: T0 pack tarball closure (keyless)
+        run: node checks/smoke/pack.e2e.mjs
+
       - name: L1 preset smoke (real mount, keyless)
         run: source tools/env.sh && DSH_SMOKE_REAL=1 node checks/smoke/preset.e2e.mjs
 

@@ -15,7 +15,7 @@
     },
     {
       "path": ".agents/skills/bumping-vendor-pin/SKILL.md",
-      "sha256": "e45655e59121a65692507f768e00f0a2472f4c9a6a40e0648b20c7557e3c74c0"
+      "sha256": "37c300d5f1ed5b3db22b27a6584b643af3ca4eed7293563f64970d687928a6b4"
     },
     {
       "path": ".agents/skills/changing-node-topology/SKILL.md",
@@ -71,7 +71,7 @@
     },
     {
       "path": "packages/deep-research-pack/presets/lead/skills/question-patterns/SKILL.md",
-      "sha256": "bdb382a3c02b1fb1aa53effeb2559ffc00f2ad3fc7884953c4cca3b20d673cb1"
+      "sha256": "d73872b546a0f022b650f9a58940e885186083c8e081a519db0a141973fd68ce"
     },
     {
       "path": "packages/deep-research-pack/presets/lead/skills/reader-final/SKILL.md",

@@ -75,7 +75,7 @@ Status: implemented
 改动面六处实现 = research-brief skill（四预设内容/映射/确认落格/用户方法库协议）+ lead.patch
 persona（立项读库/计划卡方法行）+ question.md 模板（方法节 + Snapshot 行）+ NODES 立项行 +
 team-assembly 派发点名方法动作 + critic 方法承诺核查节（4 节新增，原 4/5 顺延为 5/6）；种子
-（`packages/.../workspace/`）与 `dev/research.overlay.yml` 为**重生成非手改**（生成器 =
+（`packages/.../workspace/`）与 `tools/record/research.overlay.yml` 为**重生成非手改**（生成器 =
 sync-pack-workspace / render-overlay，两门禁把守）。运行中 web 进程缓存 boot 时文本——下次
 boot run 通道时新 persona/skill 自然生效。三卡状态翻转 推敲中→**等人拍板**（实施完成待
 review）；长期卡记为最小形态已实施、Settings 路径保持活跃待裁定。

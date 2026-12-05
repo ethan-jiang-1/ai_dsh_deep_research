@@ -5,6 +5,7 @@
 // 服务经 `ctx.get` 读取（Cordis：直接属性访问会触发 inject 守卫）。
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import { translateZh, type PackTranslate } from '../lib/shared/i18n.ts'
+import { reportClientSoftError } from './dsh-seam.ts'
 import { en, zh } from './locales.ts'
 
 /** 会话服务最小面（vendor sessions）。 */
@@ -93,7 +94,7 @@ export async function migrateCoachTitles(
     if (isMigratedToResearchSession(row)) continue
     const next = coachTitleMigrationOf(row?.title, current)
     if (next === null) continue
-    try { await remote.rename({ sessionId: id as SessionId, title: next }) } catch { /* @silent-catch: title migration is best-effort display polish */ }
+    try { await remote.rename({ sessionId: id as SessionId, title: next }) } catch (error) { reportClientSoftError('coach-sessions.migrateKnown', error) }
   }
 }
 
@@ -107,7 +108,7 @@ export function createCoachSessions(ctx: { get(name: string): unknown }, remote:
     const existing = row?.title
     const next = coachTitleMigrationOf(existing, t('methodEditorTitle'))
     if (next === null) return
-    try { await remote.rename({ sessionId, title: next }) } catch { /* @silent-catch: title migration is best-effort display polish */ }
+    try { await remote.rename({ sessionId, title: next }) } catch (error) { reportClientSoftError('coach-sessions.migrateOne', error) }
   }
 
   /** locale 切换时调用：扫全会话列表里本包的自动标题（见 migrateCoachTitles）。 */
@@ -141,7 +142,7 @@ export function createCoachSessions(ctx: { get(name: string): unknown }, remote:
       ...(workspaceId === undefined && cwd !== undefined ? { cwd } : {}),
       agentPreset: 'method-editor',
     })
-    try { await remote.rename({ sessionId: created, title: t('methodEditorTitle') }) } catch { /* @silent-catch: initial title rename is best-effort display polish */ }
+    try { await remote.rename({ sessionId: created, title: t('methodEditorTitle') }) } catch (error) { reportClientSoftError('coach-sessions.initialRename', error) }
     return { id: created, reference: sessions.retain(created, { source: 'methodCoach' }) }
   }
 

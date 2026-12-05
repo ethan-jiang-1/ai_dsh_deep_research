@@ -10,16 +10,78 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'
+import { pathToFileURL } from 'node:url'
+import { Worker } from 'node:worker_threads'
 import {
   BASELINE_PATH, CLIENT_BASELINE_PATH, CLIENT_INCLUDE_ROOTS, INCLUDE_ROOTS, PLANE_EXEMPT,
-  collectCheckJsDiagnostics, collectClientCheckJsDiagnostics, judgeRatchet, loadBaseline, nextBaseline, parseTsDiagnostics,
+  collectCheckJsDiagnostics, judgeRatchet, loadBaseline, nextBaseline, parseTsDiagnostics,
 } from '../../../checks/lib/test-infra/checkjs-ratchet.mjs'
 
-/** @type {ReturnType<typeof collectCheckJsDiagnostics> | null} */
+/** @typedef {{ counts: Map<string, number>, rawCounts: Map<string, number>, samples: string[], fileCount: number }} CheckJsReport */
+
+const RATCHET_URL = pathToFileURL(join(import.meta.dirname, '../../../checks/lib/test-infra/checkjs-ratchet.mjs')).href
+
+/** @returns {Promise<CheckJsReport>} */
+function runClientCheckJsInWorker() {
+  return new Promise((resolvePromise, rejectPromise) => {
+    const code = `
+      import { parentPort, workerData } from 'node:worker_threads';
+      const mod = await import(workerData.ratchetUrl);
+      const report = mod.collectClientCheckJsDiagnostics();
+      parentPort.postMessage({
+        counts: [...report.counts.entries()],
+        rawCounts: [...report.rawCounts.entries()],
+        samples: report.samples,
+        fileCount: report.fileCount,
+      });
+    `
+    const worker = new Worker(code, { eval: true, workerData: { ratchetUrl: RATCHET_URL } })
+    let settled = false
+    worker.once('message', (payload) => {
+      settled = true
+      resolvePromise({
+        counts: new Map(payload.counts),
+        rawCounts: new Map(payload.rawCounts),
+        samples: payload.samples,
+        fileCount: payload.fileCount,
+      })
+    })
+    worker.once('error', (err) => {
+      if (!settled) { settled = true; rejectPromise(err) }
+    })
+    worker.once('exit', (exitCode) => {
+      if (!settled && exitCode !== 0) {
+        settled = true
+        rejectPromise(new Error(`client checkJs worker exited with code ${exitCode}`))
+      }
+    })
+  })
+}
+
+/** @type {CheckJsReport | null} */
 let cachedReport = null
+/** @type {Promise<CheckJsReport> | null} */
+let cachedClientPromise = null
+
+function ensureStarted() {
+  if (cachedClientPromise === null) {
+    cachedClientPromise = runClientCheckJsInWorker()
+  }
+  if (cachedReport === null) {
+    cachedReport = collectCheckJsDiagnostics()
+  }
+}
+
 function defaultReport() {
-  if (cachedReport === null) cachedReport = collectCheckJsDiagnostics()
+  ensureStarted()
+  if (cachedReport === null) throw new Error('defaultReport failed to initialize')
   return cachedReport
+}
+
+function clientReport() {
+  ensureStarted()
+  if (cachedClientPromise === null) throw new Error('clientReport failed to initialize')
+  return cachedClientPromise
 }
 
 test('tests-typecheck：测试件棘轮在基线内（只降不升；新文件零诊断）', () => {
@@ -54,10 +116,10 @@ test('tests-typecheck：tsconfig.tests.json 的 include 根与 INCLUDE_ROOTS 同
     'tsconfig.tests.json 的 include 根与 checkjs-ratchet INCLUDE_ROOTS 不一致——改一处须同改另一处')
 })
 
-test('tests-typecheck：客户端测试面棘轮（tsconfig.tests-client.json；只降不升；新文件零诊断）', () => {
+test('tests-typecheck：客户端测试面棘轮（tsconfig.tests-client.json；只降不升；新文件零诊断）', async () => {
   assert.ok(existsSync(CLIENT_BASELINE_PATH), '客户端基线件缺席：checks/checkjs-client-baseline.json')
   const baseline = loadBaseline(CLIENT_BASELINE_PATH)
-  const { counts, fileCount, samples } = collectClientCheckJsDiagnostics()
+  const { counts, fileCount, samples } = await clientReport()
   assert.ok(fileCount >= 80, `防空语料：tsconfig.tests-client.json 只匹配到 ${fileCount} 个文件`)
   const verdict = judgeRatchet(counts, baseline)
   const lines = [
