@@ -96,6 +96,7 @@ export const METHOD_LIBRARY_DEFAULT = 'method_library_set_default'
 /** 会话顶栏研究状态胶囊槽与 entry id。 */
 export const RESEARCH_HEADER_PILL_SLOT = 'conversation.session.header.actions'
 export const RESEARCH_HEADER_PILL_ID = 'deep-research-status-pill'
+export const RESEARCH_NON_LEAD_BADGE_ID = 'deep-research-pack/non-lead-preset-badge'
 
 /** 会话回合尾研究里程碑卡槽、entry id 与 Turn data key。 */
 export const RESEARCH_TURN_TAIL_SLOT = 'conversation.chat.turnTail'

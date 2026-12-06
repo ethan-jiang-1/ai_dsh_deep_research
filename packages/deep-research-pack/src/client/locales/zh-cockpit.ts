@@ -457,6 +457,12 @@ export const zhCockpit = {
   directoryBrowseShowHidden: '显示隐藏目录',
   operationUnknownUnlock: '忽略并解锁',
   statusHitlBackToChat: '前往对话作答',
+  nonLeadPresetStandard: '通用对话',
+  nonLeadPresetPtc: '批量代码模式',
+  nonLeadPresetMinimal: '极简终端模式',
+  nonLeadPresetCordis: '插件开发模式',
+  nonLeadPresetUnknown: '非研究模式：{id}',
+  nonLeadPresetHint: '当前会话运行在「{role}」，不走主研究流程；如需正式深度研究，请在左侧「其他对话」点击发起深度研究或新建研究。',
 } as const
 
 

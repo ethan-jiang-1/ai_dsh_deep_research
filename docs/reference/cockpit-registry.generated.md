@@ -31,6 +31,7 @@
 | `src/client/locales/en-cockpit.ts` | en-cockpit.ts —— English copy for cockpit native UX/UI upgrades (M2–M6; merged by en.ts). |
 | `src/client/locales/en-fold.ts` | en-fold.ts —— 数据面（fold 层）UI 文案的英文译文（键集由 zh-fold.ts 约束）。 |
 | `src/client/locales/en.ts` | English UI dictionary; keys are constrained by the zh owner. Fold-layer copy lives in en-fold.t… |
+| `src/client/locales/preset-fallback.ts` | preset-fallback.ts —— settings.agentPreset 兜底字典（zh / en）。 |
 | `src/client/locales/zh-cockpit.ts` | zh-cockpit.ts —— 驾驶舱原生 UX/UI 升级新增中文文案（M2–M6；由 zh.ts 汇总导出）。 |
 | `src/client/locales/zh-fold.ts` | zh-fold.ts —— 数据面（fold 层）生成的 UI 文案（中文正本；en-fold.ts 逐键对齐）。 |
 | `src/client/locales/zh.ts` | 中文 UI 字典（唯一正本；en 由它约束键集）。数据面（fold 层）文案住 zh-fold.ts。 |
@@ -47,6 +48,8 @@
 | `src/client/method-library/views.tsx` | method-library/views.tsx — 方法库的详情、来源选择、摘要、访谈/表单表面。 |
 | `src/client/MethodLibraryToolCard.tsx` | 方法库写库工具卡：method_library_upsert / method_library_remove / method_library_set_default |
 | `src/client/MethodLibraryView.tsx` | 主界面「方法库」tab（2026-10-21 方法库管理计划 Phase 1/2）。 |
+| `src/client/NonLeadHeaderBadge.tsx` | NonLeadHeaderBadge.tsx —— 会话顶栏异常态预设提示标（conversation.session.header.actions）。 |
+| `src/client/preset-surface.ts` | preset-surface.ts —— 单用户入口（Lead）零选择器架构的三处极小客户端收口： |
 | `src/client/research-commands.ts` | research-commands.ts —— Composer 原生 / 研究指令流（ctx.commandUi）。 |
 | `src/client/research-config/config-model.ts` | config-model.ts — 研究配置页签的常量与详情态（从 ResearchConfigTab.tsx 拆出，2026-11-03 审计 P4）。 |
 | `src/client/research-config/section-labels.ts` | section-labels.ts — 四字段标签的 UI 取词（file-format 标签住 library-fold / config-tables； |

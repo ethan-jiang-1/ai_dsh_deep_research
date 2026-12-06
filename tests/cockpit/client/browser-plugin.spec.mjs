@@ -32,6 +32,7 @@ import {
   RESEARCH_HEADER_PILL_ID, RESEARCH_HEADER_PILL_SLOT,
   RESEARCH_HERO_BRAND_MARK_SLOT, RESEARCH_HERO_OPTIONS_ID, RESEARCH_HERO_OPTIONS_SLOT,
   RESEARCH_HUB_MAIN_SLOT, RESEARCH_HUB_PANEL_ID, RESEARCH_HUB_PANEL_SLOT,
+  RESEARCH_NON_LEAD_BADGE_ID,
   RESEARCH_PANE_SLOT, RESEARCH_SESSION_MENU_ITEM_SLOT, RESEARCH_SESSION_MENU_OPEN_FINAL_ID,
   RESEARCH_SESSION_ROW_HOVER_ID, RESEARCH_SESSION_ROW_HOVER_SLOT,
   RESEARCH_SESSION_ROW_LEADING_ID, RESEARCH_SESSION_ROW_LEADING_SLOT,
@@ -323,8 +324,13 @@ test('browser-plugin ①：在真实 DSH SlotRegistry / LocaleRuntime / SidebarR
   ].sort())
 
   assert.equal(b.slots.entries(RESEARCH_USER_TEXT_NODE_SLOT).filter((e) => e.options?.key === RESEARCH_USER_TEXT_NODE_KEY).length, 1)
-  assert.equal(b.slots.entries(RESEARCH_HEADER_PILL_SLOT).filter((e) => e.options?.id === RESEARCH_HEADER_PILL_ID).length, 1)
+  const headerEntries = b.slots.entries(RESEARCH_HEADER_PILL_SLOT)
+  assert.equal(headerEntries.filter((e) => e.options?.id === RESEARCH_HEADER_PILL_ID).length, 1)
+  assert.equal(headerEntries.filter((e) => e.options?.id === RESEARCH_NON_LEAD_BADGE_ID).length, 1)
   assert.equal(b.slots.entries(RESEARCH_TURN_TAIL_SLOT).filter((e) => e.options?.id === RESEARCH_TURN_TAIL_ID).length, 1)
+  assert.equal(b.locale.bind('settings.agentPreset')('presetStandardName'), 'Standard mode')
+  b.locale.setLocale('zh')
+  assert.equal(b.locale.bind('settings.agentPreset')('presetStandardName'), '标准模式')
 
   // 4) userText / conversation events / 命令 / 触发器 / 快捷键 / 样式表
   assert.ok(b.userTextRules.has(RESEARCH_USER_TEXT_NODE_KEY))
@@ -359,6 +365,7 @@ test('browser-plugin ②：DSH HMR-safety — fiber.dispose() 彻底撤回全部
   assert.equal(document.documentElement.hasAttribute('data-dsh-deep-research'), false, 'dispose 后 <html> marker 残留')
   // 词典撤回后回落为原始 key
   assert.equal(b.locale.bind('deepResearchPack')('tabStatus'), 'tabStatus')
+  assert.equal(b.locale.bind('settings.agentPreset')('presetStandardName'), 'presetStandardName')
 })
 
 test('browser-plugin ③：Cordis 依赖服务重载（含内层 scoped 销毁重建）不得泄漏或重复注册 commands/triggers/shortcuts', async () => {
@@ -386,7 +393,7 @@ test('browser-plugin ③：Cordis 依赖服务重载（含内层 scoped 销毁�
 test('browser-plugin ④：宿主槽位坍塌与重声明（slots.inject 合同）自动撤回并洁净重挂', async () => {
   const b = await createBench()
   assert.equal(b.slots.entries(RESEARCH_PANE_SLOT).length, 5)
-  assert.equal(b.slots.entries(RESEARCH_HEADER_PILL_SLOT).length, 1)
+  assert.equal(b.slots.entries(RESEARCH_HEADER_PILL_SLOT).length, 2)
 
   b.collapseRoot()
   assert.equal(b.slots.entries(RESEARCH_PANE_SLOT).length, 0)
@@ -395,7 +402,7 @@ test('browser-plugin ④：宿主槽位坍塌与重声明（slots.inject 合同�
   b.redeclareRoot()
   await Promise.resolve()
   assert.equal(b.slots.entries(RESEARCH_PANE_SLOT).length, 5, '宿主槽位重声明后 5 个右栏页签应自动重挂')
-  assert.equal(b.slots.entries(RESEARCH_HEADER_PILL_SLOT).length, 1, '宿主槽位重声明后顶栏胶囊应自动重挂')
+  assert.equal(b.slots.entries(RESEARCH_HEADER_PILL_SLOT).length, 2, '宿主槽位重声明后顶栏胶囊与异常预设标应自动重挂')
   assert.equal(b.slots.entries(RESEARCH_HUB_MAIN_SLOT).length, 1, '宿主槽位重声明后工作台主面板应自动重挂')
 })
 

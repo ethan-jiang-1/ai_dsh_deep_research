@@ -19,6 +19,8 @@
   disabled: true
 - id: ui-sidebar
   disabled: true
+- id: ui-agent-preset
+  disabled: true
 - id: locale
   config:
     preference: zh

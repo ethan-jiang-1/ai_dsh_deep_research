@@ -261,3 +261,94 @@ export async function auditMethodLibraryViewports(page, selectors, step, wait) {
     await page.setViewportSize(initVp)
   }
 }
+
+/**
+ * 零选择器产品面巡检：Host preset 名册健康、全新未污染零写入、Hero 零角色选择器、Settings 移除「Agent 预设」且「插件列表」无裸 key。
+ * @param {any} page
+ * @param {{ hostPresets: readonly any[]; rolePickerIssues: (names: readonly string[]) => string[]; rpc?: (base: string, cookie: string, endpoint: string, args: any) => Promise<any>; base?: string; cookie?: string; step: (ok: boolean, label: string, info?: string) => void; wait: (ms: number) => Promise<void> }} opts
+ */
+export async function auditZeroPresetSurface(page, { hostPresets, rolePickerIssues, rpc, base, cookie, step, wait }) {
+  const roleIssues = rolePickerIssues(hostPresets.map((p) => p.name ?? p.id))
+  const brokenPresets = hostPresets.filter((p) => p.broken !== undefined).map((p) => `${p.id}:${p.broken}`)
+  const defaultPreset = hostPresets.find((p) => p.isDefault)?.id ?? null
+  step(
+    roleIssues.length === 0 && brokenPresets.length === 0 && defaultPreset === 'lead',
+    'Host preset 名册健康（4 研究角色 + Method Editor 零 broken，default=lead）',
+    roleIssues.concat(brokenPresets).join('；') || `count=${hostPresets.length} default=${defaultPreset}`,
+  )
+
+  if (rpc && base && cookie) {
+    const desc0 = await rpc(base, cookie, 'settings/describe', {})
+    const ns0 = (desc0?.namespaces ?? []).find((n) => n.ns === 'agent-preset-registry')
+    const initialSelected = ns0?.user?.selectedDefault ?? ns0?.value?.selectedDefault
+    step(
+      ns0 !== undefined && initialSelected === undefined,
+      '全新态 agent-preset-registry selectedDefault 保持缺席（零额外写盘）',
+      `selectedDefault=${String(initialSelected)}`,
+    )
+  }
+
+  const seatCount = await page.locator('[class*="seatLabel"]').count().catch(() => -1)
+  const heroPresetText = await page.locator('[data-slot="conversation.hero.agentPreset"]').innerText().catch(() => '')
+  step(
+    seatCount === 0 && heroPresetText.trim() === '',
+    '首页空白会话零角色选择器（Hero 行不渲染 AgentPresetSeat）',
+    `seatCount=${seatCount} text=${JSON.stringify(heroPresetText)}`,
+  )
+
+  const directSettingsBtn = page.locator('[data-slot="sidebar.settings"] button[aria-haspopup="dialog"]').first()
+  const accountMenuBtn = page.locator('[data-slot="sidebar.settings"] button[aria-haspopup="menu"]').first()
+  if (await directSettingsBtn.isVisible({ timeout: 3_000 }).catch(() => false)) {
+    await directSettingsBtn.click({ timeout: 5_000 }).catch(() => {})
+  } else if (await accountMenuBtn.isVisible({ timeout: 3_000 }).catch(() => false)) {
+    await accountMenuBtn.click({ timeout: 5_000 }).catch(() => {})
+    const menuSettingsItem = page.getByRole('menuitem', { name: /^(设置|Settings)/i }).first()
+    if (await menuSettingsItem.isVisible({ timeout: 3_000 }).catch(() => false)) {
+      await menuSettingsItem.click({ timeout: 5_000 }).catch(() => {})
+    }
+  } else {
+    const fallbackBtn = page.getByRole('button', { name: /^(设置|Settings)$/i }).first()
+    if (await fallbackBtn.isVisible({ timeout: 2_000 }).catch(() => false)) {
+      await fallbackBtn.click({ timeout: 5_000 }).catch(() => {})
+    }
+  }
+  const settingsDialog = page.locator('[data-shortcut-modal="settings"]').first()
+  const settingsOpen = await settingsDialog.waitFor({ state: 'visible', timeout: 5_000 }).then(() => true).catch(() => false)
+  step(settingsOpen, 'Settings 弹窗可打开（验证无 Agent 预设且内置插件无裸 key）')
+  if (!settingsOpen) return
+  const agentPresetNavCount = await settingsDialog.getByRole('button', { name: /^(Agent 预设|Agent presets)$/i }).count().catch(() => -1)
+  step(agentPresetNavCount === 0, 'Settings 导航移除「Agent 预设」页签（零后门）', `count=${agentPresetNavCount}`)
+  const pluginsNav = settingsDialog.getByRole('button', { name: /^(内置插件|Built-in plugins)$/i }).first()
+  const pluginsNavVisible = await pluginsNav.isVisible({ timeout: 3_000 }).catch(() => false)
+  step(pluginsNavVisible, 'Settings「内置插件」导航入口在场')
+  if (pluginsNavVisible) {
+    await pluginsNav.click({ timeout: 5_000 }).catch(() => {})
+    const invTab = settingsDialog.getByRole('tab', { name: /^(插件列表|Plugin list)$/i }).first()
+    if (await invTab.isVisible({ timeout: 1_500 }).catch(() => false)) {
+      await invTab.click({ timeout: 5_000 }).catch(() => {})
+    }
+    const presetGroup = settingsDialog.locator('[data-plugin-scope="preset"]').first()
+    const groupVisible = await presetGroup.waitFor({ state: 'visible', timeout: 5_000 }).then(() => true).catch(() => false)
+    let menuText = ''
+    if (groupVisible) {
+      const switcher = presetGroup.locator('button[aria-haspopup="menu"]').first()
+      if (await switcher.isVisible({ timeout: 2_000 }).catch(() => false)) {
+        await switcher.click({ timeout: 3_000 }).catch(() => {})
+        await wait(400)
+        menuText = (await page.locator('[role="menu"]').last().innerText().catch(() => ''))
+        await page.keyboard.press('Escape').catch(() => {})
+        await wait(200)
+      }
+    }
+    const combinedText = `${await settingsDialog.innerText().catch(() => '')}\n${menuText}`
+    const rawKeys = ['presetStandardName', 'presetPtcName', 'presetMinimalName', 'presetCordisName'].filter((k) => combinedText.includes(k))
+    const hasTranslatedBuiltIn = /标准模式|Standard mode/.test(menuText)
+    step(
+      groupVisible && hasTranslatedBuiltIn && rawKeys.length === 0,
+      'Settings「内置插件 → 插件列表」内置预设已翻译且无 preset*Name 裸 key',
+      `group=${groupVisible} translated=${hasTranslatedBuiltIn} raw=${rawKeys.join(',') || 'none'}`,
+    )
+  }
+  await page.keyboard.press('Escape').catch(() => {})
+  await settingsDialog.waitFor({ state: 'hidden', timeout: 5_000 }).catch(() => {})
+}

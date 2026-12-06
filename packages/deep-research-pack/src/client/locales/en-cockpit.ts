@@ -459,4 +459,10 @@ export const enCockpit: Record<CockpitLocaleKey, string> = {
   directoryBrowseShowHidden: 'Show hidden folders',
   operationUnknownUnlock: 'Dismiss & unlock',
   statusHitlBackToChat: 'Answer in chat',
+  nonLeadPresetStandard: 'General chat',
+  nonLeadPresetPtc: 'Batch code mode',
+  nonLeadPresetMinimal: 'Minimal terminal mode',
+  nonLeadPresetCordis: 'Plugin creator mode',
+  nonLeadPresetUnknown: 'Non-research mode: {id}',
+  nonLeadPresetHint: 'This session runs in "{role}" outside the primary research workflow; start a new research session or promote it from "Other chats" for a full report.',
 }

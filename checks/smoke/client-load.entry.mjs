@@ -3,7 +3,7 @@
 // 逻辑/状态机/坏回执/活流已下沉至秒级进程内回归（`browser-plugin.spec` / `cockpit-truth-matrix.spec` / `remote-stream-cockpit.spec`）。
 // 本入口只守真 Chromium + DSH Web 进程组装后的 7 条边界：
 //   ① boot 零 "Failed to load plugins" / 零 pageerror / 零 console·HTTP 错 + lib/client.js 实载；
-//   ② 首屏 Preview Notice + seed 凭据 onboarding 可关 + 角色选择器四研究角色连续 + Method Editor；
+//   ② 首屏 Preview Notice + seed 凭据 onboarding 可关 + 零选择器装配合同（Host 名册/零写盘/无选择器）；
 //   ③ 绑定会话（openSessionById）：无 StartCard + Host researchRun 标 + 顶栏胶囊 + 右栏「研究状态」真 CSS 轨道/磁盘对账；
 //   ④ 「终稿」页签：交付门直开 + 合一工具栏 + 真 CSS 滚动口（scrollHeight > clientHeight 且 scrollTop 可动）+ 全屏精读台；
 //   ⑤ 「研究图谱」页签 + 「研究配置」页签（含 `--seed` 下真实 UI → `/research-defaults` 写盘/unset 往返）；
@@ -27,7 +27,7 @@ import { availableMemoryMBFromMeminfo, availableMemoryMBFromVmStat, classifyHost
 import { acquireRunLock, releaseRunLock } from '../lib/harness/run-lock.mjs'
 import { assertBlankHeroBrand, dismissCredentialOnboarding, materializeSeedHome, resolveSeedFixture, seedFixtureSize } from './client-load-seed.support.mjs'
 import { prepareClientLoadReference } from './client-load-reference.support.mjs'
-import { auditBlankHeroScene, auditDomGeometry, auditFinalTocAndPrint, auditMethodLibraryViewports } from './client-load-audit.support.mjs'
+import { auditBlankHeroScene, auditDomGeometry, auditFinalTocAndPrint, auditMethodLibraryViewports, auditZeroPresetSurface } from './client-load-audit.support.mjs'
 import { dismissPreviewNotice, expandGroup, openSessionById, SIDEBAR_GROUP_CANDIDATES, TAB_TEXT, tabTitleIndex } from '../lib/shared/web-ui-nav.mjs'
 import { deriveAnchors } from '../../packages/deep-research-pack/src/lib/events/hitl-fold.ts'
 import { deliveryFromReceipt, latestFinalDelivery } from '../../packages/deep-research-pack/src/lib/run/final-target.ts'
@@ -312,21 +312,9 @@ try {
   const browserOk = await page.locator('[data-testid="research-sidebar-browser"]').first().isVisible({ timeout: 5_000 }).catch(() => false)
   step(newBtnOk && browserOk, '左栏研究薄壳「新研究」主钮与三段式参谋台已挂载', `new=${newBtnOk} browser=${browserOk}`)
 
-  // ── ② 角色选择器装配 ────────────────────────────────────────────────────────────
-  const readRoleNames = async () => {
-    const seat = page.locator('[class*="seatLabel"]').first()
-    if (!(await seat.isVisible({ timeout: 15_000 }).catch(() => false))) return null
-    await seat.click({ timeout: 6_000 }).catch(() => {})
-    await wait(1_200)
-    const names = await page.locator('[role="menuitem"], [role="option"], li').allInnerTexts()
-      .then((all) => all.map((s) => s.split('\n')[0].trim()).filter((s) => s !== ''))
-    await page.keyboard.press('Escape').catch(() => {})
-    return names
-  }
-  let roleNames = await readRoleNames()
-  if (roleNames === null || roleNames.length === 0) { await wait(2_000); roleNames = await readRoleNames() }
-  const roleIssues = roleNames === null ? ['角色 seat 缺席'] : roleNames.length === 0 ? ['零 preset'] : rolePickerIssues(roleNames)
-  step(roleIssues.length === 0, '角色选择器：四研究 preset 连续相邻 + Method Editor', roleIssues.join('；') || `count=${roleNames.length}`)
+  // ── ② 零选择器装配 + Host 全量注册健康检查 ─────────────────────────────────────────
+  const hostRoster = await rpc(base, cookie, 'agentPresets/list', {})
+  await auditZeroPresetSurface(page, { hostPresets: hostRoster?.presets ?? [], rolePickerIssues, rpc, base, cookie, step, wait })
 
   // ── ③ 绑定会话：Host 投影标 + 顶栏胶囊 + 右栏「研究状态」真 CSS 轨道与磁盘对账 ──
   const boundOk = boundSession !== null && expectedFace !== null
@@ -342,6 +330,8 @@ try {
       step(Boolean(rowPhase), '左栏 Host researchRun 投影状态标在场', `phase=${rowPhase ?? '缺'}`)
       const pill = page.locator('[data-testid="research-header-pill"]').first()
       step(await pill.isVisible().catch(() => false), '顶栏研究进度胶囊在场')
+      const nonLeadBadgeCount = await page.locator('[data-testid="non-lead-preset-badge"]').count().catch(() => -1)
+      step(nonLeadBadgeCount === 0, '正常 Lead 会话顶栏不渲染异常预设提示标', `count=${nonLeadBadgeCount}`)
 
       const statusOpened = await openRightTab(page, TAB_TEXT.status)
       step(statusOpened, '「研究状态」页签可打开')
@@ -461,6 +451,12 @@ try {
     const negFace = await page.evaluate(() => document.querySelector('[data-research-face]')?.getAttribute('data-research-face') ?? '')
     const negText = segFrom(await bodyTextOf(page), 'status')
     step(negFace !== 'bound' && /未绑定|not bound/i.test(negText), '未绑定会话如实展示未绑定态（零跨会话串台）', `face=${negFace}`)
+    if (seed !== null && unboundCandidates[0] !== undefined) {
+      const negBadge = page.locator('[data-testid="non-lead-preset-badge"]').first()
+      const negBadgePreset = await negBadge.getAttribute('data-non-lead-preset').catch(() => null)
+      const negBadgeText = await negBadge.innerText().catch(() => '')
+      step(negBadgePreset === 'scout' && negBadgeText.trim().length > 0, '非 Lead 顶层历史会话顶栏渲染只读预设提示标', `preset=${negBadgePreset ?? '缺'} text=${JSON.stringify(negBadgeText)}`)
+    }
   }
 
   // ── ⑦ 全局「研究工作台」+ 方法库真 Chromium 宽/窄屏零横向溢出 ──────────────────

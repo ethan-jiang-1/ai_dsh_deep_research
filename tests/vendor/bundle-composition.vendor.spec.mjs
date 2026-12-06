@@ -49,6 +49,8 @@ const SURFACE_HIDDEN = [
   'ui-plugin-manager',
   // 左栏通用壳：由本包 research-client 极薄研究侧栏壳（sidebar + shell.leading）替代，原样声明 8 个标准子槽并把「新会话」改为「新研究」。
   'ui-sidebar',
+  // 首页空白会话角色选择器 / 会话顶栏预设标 / Settings「Agent 预设」页：单用户入口（lead）无需选角色，避免 11 项混排与创造模式后门。
+  'ui-agent-preset',
 ]
 
 /** 出厂面契约的另一半：必须留下的出厂面（真被误关就红——收窄不等于把界面掏空）。 */

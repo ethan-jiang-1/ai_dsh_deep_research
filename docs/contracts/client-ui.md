@@ -31,6 +31,7 @@
 | 左栏 更多 / 右栏 更多工具 | `entry-customization` | 关 | 取消固定与 `cordis` 创建插件流程不属于深研工作台 |
 | 左栏 插件管理 | `ui-plugin-manager` | 关 | 研究 profile 的插件装卸统一走 CLI，界面保持纯研究导航 |
 | 左栏 通用壳 | `ui-sidebar` | 关 | 由本包极薄研究侧栏壳（`ResearchSidebarShell` + `ResearchHeaderLeading`）替代，原样声明 8 个标准子槽，主入口改为「新研究」 |
+| 预设选择器与设置页 | `ui-agent-preset` | 关 | 单用户入口（`lead`）无需选角色；关面后 Hero 静默退场、移除 Settings「Agent 预设」及 `cordis` 后门，Host 11 个预设保持原生注册 |
 | 主区 对话 | `ui-chat` | 留 | 研究的入口与出口 |
 | 右栏 文件树 | `ui-sidebar-files` | 留 | 终稿页签读 `workspaceFiles`；保留盘上可见性 |
 | 右栏 浏览器 | `ui-sidebar-browser` | 上游关（非 desktop） | 沿用 DSH profile 关面机制 |
@@ -58,6 +59,7 @@
 | 挂起显性化与装配入口 | index.ts | `scoped.effect` 装配全部槽位；挂起时自动展开右栏 | [§2.7](#cockpit-14) |
 | keyed 常量 | keys.ts | 全部槽名/页签键/命令/快捷键/wire 工具名族的唯一正本（`client-keys` 把守） | [§2.7](#cockpit-15) |
 | 意图首屏与 Hero 选配 | StartCard.tsx / HeroResearchOptions.tsx | 空白会话 Hero 同行选配胶囊 + 标签化起题灵感卡与最近 Run 续接条 | [§2.8](#cockpit-17) |
+| 单入口预设面收口 | preset-surface.ts / NonLeadHeaderBadge.tsx / preset-fallback.ts | `settings.agentPreset` 8 条双语兜底字典、脏 `selectedDefault` 幂等自愈回 `lead`、非 Lead 顶层会话只读提示标 | [§2.8](#cockpit-17) |
 | 启动工作区恢复 | startup.ts | 挂载后选/切研究工作区与空白 Lead 会话 | [§2.8](#cockpit-18) |
 
 ### 「研究状态」页签 3 层阶段自适应架构（自上而下）
@@ -118,7 +120,8 @@
 <a id="cockpit-17"></a><a id="cockpit-18"></a>
 ### 2.8 意图首屏与启动工作区恢复（[run-forms.md §6](./run-forms.md)）
 
-- `HeroResearchOptions.tsx` 挂在 `conversation.hero.options`，在空白会话角色选择栏右侧同行收口为单枚克制的「自动托管 · 偏好」原生 `<Menu>` 触发器（内含「研究方法 / 分析视角 / 方法与归档」直达项）。
+- `HeroResearchOptions.tsx` 挂在 `conversation.hero.options`，在空白会话右侧同行收口为单枚克制的「自动托管 · 偏好」原生 `<Menu>` 触发器（内含「研究方法 / 分析视角 / 方法与归档」直达项）；因 `ui-agent-preset` 已通过 Loader `disabled: true` 关闭，`conversation.hero.agentPreset` 空槽静默退场，Hero 控件行自然收口为 `WorkspaceChip`（左）+ `HeroResearchOptions`（右）。
+- `preset-surface.ts`、`NonLeadHeaderBadge.tsx` 与 `locales/preset-fallback.ts` 承担零选择器架构的三处边界收口：① 注册 `'settings.agentPreset'` 8 条 zh/en 兜底字典，保证 `ui-settings-plugin-inventory` 正常显示内置编码模式名而不出现裸 key；② 监听 `remote.settings`（`agent-preset-registry`）与 `connection/reset`，仅当 `writable === true` 且 `selectedDefault` 明确存在且非 `'lead'` 时幂等写回 `'lead'`（新安装零写入，遇 `settings/conflict` 至多重试 1 次）；③ `NonLeadHeaderBadge` 挂入 `conversation.session.header.actions`（`order: -10`），仅对顶层非 `lead` 会话显示只读双语提示标，`lead` / `undefined` / `subagent` 观测会话均返回 `null`。
 - `StartCard.tsx` 挂在 `conversation.input.dock`，响应 DSH 原生 `session` / `useConversation` / `useSessions` 空白会话生命周期：仅在空白新会话展示极简副标题、4 张高频业务场景起题卡（点击 `inputActions.insertText`）与最近 Run 快捷续接条，首条发送/进入对话即同步收起；会话已绑定有效研究工作区时不再重复渲染大号工作区路径框，未绑定时突出引导目录选择。
 - `startup.ts` 在挂载后按「已保存 `workspaceId` → 唯一 `Deep Research — ` 标题」恢复研究工作区并切到对应 Lead 会话。
 
@@ -184,5 +187,5 @@
 选型与输掉的方案住 `notes/`：
 
 - 早期演进（冻结快照）：[ui-observability-surfaces](../../notes/archived/feature/2026-09-24-ui-observability-surfaces.md) → [research-status-ui](../../notes/archived/feature/2026-09-25-research-status-ui.md) → [bundle-face-wiring](../../notes/archived/bug-fix/2026-09-26-bundle-face-wiring.md) → [right-pane-ux-debt](../../notes/archived/bug-fix/2026-09-28-right-pane-ux-debt.md) → [cockpit-naming](../../notes/archived/architecture/2026-09-28-cockpit-naming.md)
-- 现行核心决策：[observability-gui](../../notes/implemented/feature/2026-09-24-observability-gui.md) · [research-config-tab](../../notes/implemented/feature/2026-10-12-research-config-tab.md) · [research-config-explicitness](../../notes/implemented/feature/2026-10-18-research-config-explicitness.md) · [method-library-workbench](../../notes/implemented/feature/2026-10-29-method-library-workbench.md) · [cockpit-i18n-coverage](../../notes/implemented/architecture/2026-11-11-cockpit-i18n-coverage.md) · [default-locale-zh](../../notes/implemented/feature/2026-11-12-default-locale-zh.md) · [project-research-defaults](../../notes/implemented/feature/2026-11-12-project-research-defaults.md) · [state-machine-and-contract-architecture](../../notes/implemented/architecture/2026-11-23-state-machine-and-contract-architecture.md) · [cockpit-ux-ui-native-upgrade](../../notes/implemented/feature/2026-11-26-cockpit-ux-ui-native-upgrade.md) · [cockpit-ux-v2-and-dsh-showcase](../../notes/implemented/feature/2026-11-28-cockpit-ux-v2-and-dsh-showcase.md) · [hero-headline-harness-branding](../../notes/implemented/feature/2026-12-03-hero-headline-harness-branding.md) · [manager-research-sidebar-ux](../../notes/implemented/feature/2026-12-04-manager-research-sidebar-ux.md) · [快捷键所有权·离场守卫·全屏分屏批（BUG-640…656）](../../notes/implemented/bug-fix/2026-12-05-cockpit-shortcuts-fs-refs-17-bug-batch.md) · [第二轮 UI/UX 与跨面闭环批（BUG-657…679）](../../notes/implemented/bug-fix/2026-12-05-cockpit-round2-23-bug-batch.md) · [UI/UX 变动不变量防线（v3）](../../notes/implemented/testing/2026-12-05-ui-ux-invariant-defense-v3.md)
+- 现行核心决策：[observability-gui](../../notes/implemented/feature/2026-09-24-observability-gui.md) · [research-config-tab](../../notes/implemented/feature/2026-10-12-research-config-tab.md) · [research-config-explicitness](../../notes/implemented/feature/2026-10-18-research-config-explicitness.md) · [method-library-workbench](../../notes/implemented/feature/2026-10-29-method-library-workbench.md) · [cockpit-i18n-coverage](../../notes/implemented/architecture/2026-11-11-cockpit-i18n-coverage.md) · [default-locale-zh](../../notes/implemented/feature/2026-11-12-default-locale-zh.md) · [project-research-defaults](../../notes/implemented/feature/2026-11-12-project-research-defaults.md) · [state-machine-and-contract-architecture](../../notes/implemented/architecture/2026-11-23-state-machine-and-contract-architecture.md) · [cockpit-ux-ui-native-upgrade](../../notes/implemented/feature/2026-11-26-cockpit-ux-ui-native-upgrade.md) · [cockpit-ux-v2-and-dsh-showcase](../../notes/implemented/feature/2026-11-28-cockpit-ux-v2-and-dsh-showcase.md) · [hero-headline-harness-branding](../../notes/implemented/feature/2026-12-03-hero-headline-harness-branding.md) · [manager-research-sidebar-ux](../../notes/implemented/feature/2026-12-04-manager-research-sidebar-ux.md) · [single-entry-preset-surface](../../notes/implemented/feature/2026-12-06-single-entry-preset-surface.md) · [快捷键所有权·离场守卫·全屏分屏批（BUG-640…656）](../../notes/implemented/bug-fix/2026-12-05-cockpit-shortcuts-fs-refs-17-bug-batch.md) · [第二轮 UI/UX 与跨面闭环批（BUG-657…679）](../../notes/implemented/bug-fix/2026-12-05-cockpit-round2-23-bug-batch.md) · [UI/UX 变动不变量防线（v3）](../../notes/implemented/testing/2026-12-05-ui-ux-invariant-defense-v3.md)
 - 已否决路线：[ui-skin（品牌皮肤）](../../notes/rejected/feature/2026-09-24-ui-skin.md)

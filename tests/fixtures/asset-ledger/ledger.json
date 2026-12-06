@@ -993,6 +993,16 @@
       "sunset": "随被测模块删除"
     },
     {
+      "path": "tests/cockpit/client/preset-surface.spec.mjs",
+      "domain": "cockpit",
+      "lane": "spec",
+      "class": "unit-pure",
+      "cost": "fast-inproc",
+      "uniqueClaim": "preset-surface — 单入口（Lead）零选择器三处边界收口（兜底字典 / 脏默认自愈 / 异常态顶栏标）回归。",
+      "oracleType": "canonical",
+      "sunset": "随被测模块删除"
+    },
+    {
       "path": "tests/cockpit/client/product-startup.spec.mjs",
       "domain": "cockpit",
       "lane": "spec",

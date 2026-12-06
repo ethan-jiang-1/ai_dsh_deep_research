@@ -34,6 +34,11 @@
 - id: ui-sidebar
   disabled: true
 
+# 预设选择器 ui-agent-preset：单用户入口（lead）无需选角色；关面后 Hero 行空槽静默退场、
+# Settings「Agent 预设」与创造模式后门一并消除，Host 11 个 preset 保持原生注册不动。
+- id: ui-agent-preset
+  disabled: true
+
 # ── 默认界面语言（2026-11-12 用户定调）：产品面向中文用户，首次启动即中文；用户仍可在
 #    设置里切 English（显式选择写进 settings，覆盖这里的缺省）。web-app 的 locale 行缺省跟随
 #    浏览器语言——浏览器报 en/US 时会落到英文，故这里把缺省钉到 zh。──

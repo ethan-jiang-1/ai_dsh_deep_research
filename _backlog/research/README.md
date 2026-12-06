@@ -185,7 +185,7 @@ status——材料的状态就是题的状态。
 | 研究题 | 一句话 |
 |---|---|
 
-最近归档 = [UI/UX 变动防爆雷：四波复盘与长效防线设计](../_archived/research/ui-ux-change-bug-prevention/README.md)（2026-12-05）。
+最近归档 = [单用户入口（Lead）深研产品的 Preset 零选择器架构与原生能力复用](../_archived/research/preset-surface-and-visibility/README.md)（2026-12-06）。
 
 归档题名见 [_archived/research/README.md](../_archived/research/README.md)；本页只列活跃题名，不重复逐文件清单，也不抄状态（状态正本 = 题名页）。
 

@@ -51,6 +51,7 @@ import {
   ResearchSessionOpenFinalMenuItem,
 } from './ResearchSessionRow.tsx'
 import { HeroResearchOptions } from './HeroResearchOptions.tsx'
+import { registerPresetSurface } from './preset-surface.ts'
 import { registerResearchCommands } from './research-commands.ts'
 import { ResearchRefChip, registerResearchTriggers, researchReferenceRule } from './research-triggers.tsx'
 import { registerResearchShortcuts } from './research-shortcuts.ts'
@@ -162,7 +163,6 @@ export function apply(ctx: ClientContext): void {
       title: () => t('tabStatus'),
       guide: [{ id: RESEARCH_TAB_KEY, order: 1, title: () => t('tabStatus'), description: () => t('tabStatusGuide'), icon: IconGaugeOutlineRegular }],
     }), 'deep-research-pack: research-status tab type')
-
     scoped.effect(() => scoped.sidebarRightTabs.register({
       id: RESEARCH_CONFIG_TAB_KEY,
       kind: RESEARCH_CONFIG_TAB_KIND,
@@ -170,7 +170,6 @@ export function apply(ctx: ClientContext): void {
       title: () => t('tabConfig'),
       guide: [{ id: RESEARCH_CONFIG_TAB_KEY, order: 2, title: () => t('tabConfig'), description: () => t('tabConfigGuide'), icon: IconSettingsOutlineRegular }],
     }), 'deep-research-pack: research-config tab type')
-
     scoped.effect(() => scoped.sidebarRightTabs.register({
       id: RESEARCH_GRAPH_TAB_KEY,
       kind: RESEARCH_GRAPH_TAB_KIND,
@@ -329,6 +328,7 @@ export function apply(ctx: ClientContext): void {
       inject: () => ({ openSessionFinal }),
     }, ResearchSessionOpenFinalMenuItem)), 'deep-research-pack: session menu open final')
 
+    registerPresetSurface(scoped)
     // ── 右栏页签体与活标题 ──
     scoped.effect(() => scoped.slots.inject(RESEARCH_PANE_SLOT, () => [
       scoped.slots.register(

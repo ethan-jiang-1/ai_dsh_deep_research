@@ -63,7 +63,7 @@
 
 | 操作 | 行 ID |
 |---|---|
-| 替换 / 关闭（`- id:`） | `ui-trajectory`、`ui-sidebar-terminal`、`ui-schedule`、`entry-customization`、`ui-plugin-manager`、`ui-sidebar`、`locale`、`agent-preset-registry`、`session-query-sqlite`、`llm-deepseek`、`web`、`permission` |
+| 替换 / 关闭（`- id:`） | `ui-trajectory`、`ui-sidebar-terminal`、`ui-schedule`、`entry-customization`、`ui-plugin-manager`、`ui-sidebar`、`ui-agent-preset`、`locale`、`agent-preset-registry`、`session-query-sqlite`、`llm-deepseek`、`web`、`permission` |
 | 新增（`- insert:`） | `research-fetch-fallback`、`tool-present`、`research-content`、`research-defaults`、`research-client`、`research-startup`、`research-guards` |
 
 ## 角色预设与 Worker Profiles
@@ -132,6 +132,7 @@
 | `METHOD_LIBRARY_DEFAULT` | `'method_library_set_default'` |
 | `RESEARCH_HEADER_PILL_SLOT` | `'conversation.session.header.actions'` |
 | `RESEARCH_HEADER_PILL_ID` | `'deep-research-status-pill'` |
+| `RESEARCH_NON_LEAD_BADGE_ID` | `'deep-research-pack/non-lead-preset-badge'` |
 | `RESEARCH_TURN_TAIL_SLOT` | `'conversation.chat.turnTail'` |
 | `RESEARCH_TURN_TAIL_ID` | `'deep-research-milestone'` |
 | `RESEARCH_TURN_DATA_KEY` | `'deep-research-milestone'` |

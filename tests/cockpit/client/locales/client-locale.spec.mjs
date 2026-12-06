@@ -12,11 +12,21 @@ import { fileURLToPath } from 'node:url';
 import { en, zh } from '../../../../packages/deep-research-pack/src/client/locales.ts';
 import { zhCockpit } from '../../../../packages/deep-research-pack/src/client/locales/zh-cockpit.ts';
 import { enCockpit } from '../../../../packages/deep-research-pack/src/client/locales/en-cockpit.ts';
+import {
+  AGENT_PRESET_LOCALE_NS,
+  agentPresetFallbackEn,
+  agentPresetFallbackZh,
+} from '../../../../packages/deep-research-pack/src/client/locales/preset-fallback.ts';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..', '..');
 const INDEX = readFileSync(join(ROOT, 'packages', 'deep-research-pack', 'src', 'client', 'index.ts'), 'utf8');
 
 test('locale 字典：zh 与 en 键集一致，无空值', () => {
+  assert.equal(AGENT_PRESET_LOCALE_NS, 'settings.agentPreset');
+  assert.deepEqual(Object.keys(agentPresetFallbackEn).sort(), Object.keys(agentPresetFallbackZh).sort(), 'preset-fallback 键集必须一致');
+  for (const [k, v] of Object.entries(agentPresetFallbackEn)) {
+    assert.doesNotMatch(v, /[\u4e00-\u9fff]/, `agentPresetFallbackEn.${k} 不得含中文`);
+  }
   assert.deepEqual(Object.keys(enCockpit).sort(), Object.keys(zhCockpit).sort(), 'zhCockpit/enCockpit 键集必须一致');
   const zhKeys = Object.keys(zh).sort();
   const enKeys = Object.keys(en).sort();

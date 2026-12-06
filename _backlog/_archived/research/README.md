@@ -14,6 +14,7 @@
 
 | 名头 | 材料 | 历史消费者 | 产出的卡 | 归档 |
 |---|---|---|---|---|
+| [preset-surface-and-visibility/](preset-surface-and-visibility/README.md) · 单用户入口（Lead）深研产品的 Preset 零选择器架构与原生能力复用 | 1 份 | [单入口 Preset 零选择器卡](../settled_issues/2026-12-06-single-entry-preset-surface.md) | [同左](../settled_issues/2026-12-06-single-entry-preset-surface.md)（已结）、[Note](../../../notes/implemented/feature/2026-12-06-single-entry-preset-surface.md) | 2026-12-06 |
 | [sidebar-research-ux/](sidebar-research-ux/README.md) · 左侧栏研究心智重塑与「正式研究 / 临时对话」隔离 UX 调研 | 2 份 + HTML 原型 | [管理者无痛研究参谋台卡](../settled_issues/2026-12-04-manager-research-sidebar-ux.md) | [同左](../settled_issues/2026-12-04-manager-research-sidebar-ux.md)（已结，Slice 3 模型面转 triggers）、[Note](../../../notes/implemented/feature/2026-12-04-manager-research-sidebar-ux.md) | 2026-12-05 |
 | [exploratory-bug-escape-postmortem/](exploratory-bug-escape-postmortem/README.md) · 探索性缺陷大面积逃逸复盘：为何 88K 行测试与 62 道门禁仍漏出 205 个 Bug | 3 份 | [质量工程架构升级 v2 卡](../settled_issues/2026-12-05-quality-architecture-v2-typed-seams-and-rebalance.md) | [同左](../settled_issues/2026-12-05-quality-architecture-v2-typed-seams-and-rebalance.md)（已结）、[Note](../../../notes/implemented/testing/2026-12-05-quality-architecture-v2.md) | 2026-12-05 |
 | [ui-ux-change-bug-prevention/](ui-ux-change-bug-prevention/README.md) · UI/UX 变动防爆雷：四波复盘与长效防线设计（含 v2 后 BUG-640..679） | 2 份 | Owner 决策直接落地 | [UI/UX 变动不变量防线（v3）Note](../../../notes/implemented/testing/2026-12-05-ui-ux-invariant-defense-v3.md) | 2026-12-05 |
