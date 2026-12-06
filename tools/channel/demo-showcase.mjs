@@ -58,7 +58,7 @@ function encodeSessionLog(text) {
   const header = text.slice(0, nl + 1)
   const rest = text.slice(nl + 1)
   if (typeof zlib.zstdCompressSync !== 'function') {
-    throw new Error('demo-showcase: 当前 Node 缺少 zlib.zstdCompressSync（需要 Node ^22.19 || >=24）')
+    throw new Error('demo-showcase: 当前 Node 缺少 zlib.zstdCompressSync（需要 Node >=24.9.0）')
   }
   const frames = [zlib.zstdCompressSync(Buffer.from(header, 'utf8'))]
   if (rest.length > 0) frames.push(zlib.zstdCompressSync(Buffer.from(rest, 'utf8')))

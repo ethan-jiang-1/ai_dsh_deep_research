@@ -164,8 +164,16 @@ try {
 
   // 场景助手（全部走 JS 派发——本工具存在的理由）
   const clickRowByText = async (text) => {
-    const dispatch = evaluate(`(() => {
+    const tryClickRow = async () => (await evaluate(`(() => {
       const t = ${JSON.stringify(text)};
+      const byKey = Array.from(document.querySelectorAll('[data-row-key^="session:"]')).filter(el => {
+        const r = el.getBoundingClientRect();
+        return r.x < 256 && r.width > 0 && (el.textContent ?? '').trim().includes(t)
+      });
+      if (byKey.length > 0) {
+        byKey[0].dispatchEvent(new MouseEvent('click', { bubbles: true }));
+        return true
+      }
       const all = Array.from(document.querySelectorAll('span,div')).filter(el => {
         const r = el.getBoundingClientRect();
         return r.x < 256 && r.width > 0 && (el.textContent ?? '').trim().includes(t)
@@ -175,26 +183,26 @@ try {
       if (target === null) return false;
       target.dispatchEvent(new MouseEvent('click', { bubbles: true }));
       return true
-    })()`) === true;
-    if (dispatch) return true;
-    // 行不可见的最常见原因 = 「Show N more sessions」折叠（组内 65+ 会话）→ 点开重试。
-    // 文本模式正本 = lib/web-ui-nav.SHOW_MORE_SESSIONS_PATTERN（纯常量——CDP evaluate
-    // 字符串形态无法共用 page 鸭子类型接口，保留薄 CDP 适配层，但选择器策略从 lib 取）。
+    })()`)) === true;
+    if (await tryClickRow()) return true;
+    // V5.5 侧栏「其他对话」(overflow:other-chats) 或折叠工作区组 (workspace:*) 先展开重试。
+    const expandedSections = await evaluate(`(() => {
+      const btns = Array.from(document.querySelectorAll('[data-row-key^="overflow:"][aria-expanded="false"], [data-row-key^="workspace:"][aria-expanded="false"]')).filter(el => {
+        const r = el.getBoundingClientRect();
+        return r.x < 256 && r.width > 0
+      });
+      for (const b of btns) b.click();
+      return btns.length > 0
+    })()`);
+    if (expandedSections === true) {
+      await new Promise((resolve) => { setTimeout(resolve, 800) });
+      if (await tryClickRow()) return true;
+    }
+    // 另一常见原因 = 「Show N more sessions」折叠（组内 65+ 会话）→ 点开重试。
     const expanded = await evaluate(`(() => { const m = Array.from(document.querySelectorAll('button,span')).find(x => new RegExp(${JSON.stringify(SHOW_MORE_SESSIONS_PATTERN)}).test(x.textContent ?? '')); if (m) { m.click(); return true } return false })()`);
-    if (expanded !== true) console.error('cdp-probe: 「展开更多会话」未命中（expand=not-found）——目标行可能仍在折叠组里');
+    if (expanded !== true && expandedSections !== true) console.error('cdp-probe: 「展开更多会话」未命中（expand=not-found）——目标行可能仍在折叠组里');
     await new Promise((resolve) => { setTimeout(resolve, 2500) });
-    return evaluate(`(() => {
-      const t = ${JSON.stringify(text)};
-      const all = Array.from(document.querySelectorAll('span,div')).filter(el => {
-        const r = el.getBoundingClientRect();
-        return r.x < 256 && r.width > 0 && (el.textContent ?? '').trim().includes(t)
-      });
-      let target = null;
-      for (const el of all) { if (target === null || el.querySelectorAll('*').length < target.querySelectorAll('*').length) target = el }
-      if (target === null) return false;
-      target.dispatchEvent(new MouseEvent('click', { bubbles: true }));
-      return true
-    })()`) === true;
+    return await tryClickRow();
   };
   // 页签选择/打开判据 = checks/lib/shared/probe-status-tab.mjs（纯函数，keyless 钉住）。页面只读 DOM，
   // 选谁与判绿归纯函数——旧版有两个缺陷（2026-10-19 run-driver 落地时实测）：①点右栏后只等
@@ -313,7 +321,7 @@ try {
   // 在飞 turn，故这里显式匹配 send 家族并对 stop 设防。
   // ask 不再以 sessionOpened 为门（会话可能已在前台，标题行点不中≠没有输入面）——改为以
   // composer 在场为门，缺席时 fail-loud 报 no-composer，不再落进"未见模型回复"的误导分支。
-  if (ask !== undefined) {
+  if (ask !== undefined && !(openSessionTitle !== undefined && verdict.sessionOpened !== true)) {
     verdict.askQuestion = ask;
     const before = (await evaluate(`document.body?.innerText ?? ''`)) ?? '';
     verdict.typed = await evaluate(`(() => {
@@ -450,9 +458,12 @@ try {
       ? '首屏 Preview Notice 遮罩关不掉（Continue 未命中或未消失）——人打开 URL 会撞上全屏遮罩，DOM 在位不等于页面可用'
       : '首屏遮罩状态未取证（overlayCleared 非 true）——未跑 ≠ 通过';
   }
+  if (openSessionTitle !== undefined && verdict.sessionOpened !== true) {
+    verdict.failed = `--open-session 未命中目标会话行「${openSessionTitle}」（sessionOpened=false）——拒绝向未知前台会话继续操作`;
+  }
   if (expectFace !== undefined && verdict.expectFaceHeld !== true) verdict.failed = `expect-face 未命中: ${expectFace}`;
   if (expectNoLeak !== undefined && verdict.expectNoLeakHeld !== true) verdict.failed = `expect-no-leak 失守: ${expectNoLeak}`;
-  if (ask !== undefined && verdict.answered !== true) {
+  if (verdict.failed === undefined && ask !== undefined && verdict.answered !== true) {
     // fail-loud：区分「没发出去」「发出去了没落盘」「落了盘但没等到回复」——旧版一律报最后一种，
     // 把真因盖掉，是 BUG-021 症状"静默失效"的直接来源。
     const rc = verdict.reconcile ?? {};

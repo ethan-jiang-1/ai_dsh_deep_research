@@ -1,12 +1,13 @@
 ---
-status: 修复就绪
+status: 已修
 severity: P2
 opened: 2026-12-07
+closed: 2026-12-07
 ---
 
 # BUG-684：client-hitl.entry 仍使用 V5.5 之前的按钮文案选择器定位研究状态引导入口，导致真模型 HITL 冒烟红灯
 
-> 严重级别：P2｜发现：2026-12-07｜状态：修复就绪
+> 严重级别：P2｜发现：2026-12-07｜状态：已修 — client-hitl.entry 对齐 V5.5 guide-open-status 与自动拉起状态页签，去向：none — 冒烟选择器对齐，审查：agent（2026-12-07）
 
 ## 症状
 
@@ -56,3 +57,29 @@ node --import tsx/esm checks/smoke/client-hitl.entry.mjs --port 3173
 
 1. `source tools/env.sh && node --import tsx/esm checks/smoke/client-hitl.entry.mjs --port 3173` 退出 0，步骤 ①–⑤ 全绿且零 `pageerror`；
 2. `tests/checks/repo/scripts-typecheck.test.mjs` 与 `pnpm verify` 全绿。
+
+## 修复关联
+
+- 落地：`checks/smoke/client-hitl.entry.mjs` 步骤 ④ 改为先认已自动拉起的 `[data-research-face]`，否则优先点 `[data-testid="guide-open-status"]`（回退旧按钮）。真模型端到端复验步骤 ①–⑤ 全绿。
+
+## 修复落地（2026-12-07）
+
+```json fix-evidence
+{
+  "changes": [
+    "checks/smoke/client-hitl.entry.mjs"
+  ],
+  "red": {
+    "command": "source tools/env.sh && node --import tsx/esm checks/smoke/client-hitl.entry.mjs --port 3173",
+    "exit": 1,
+    "output": "FAIL 「研究状态」guide 胶囊在场"
+  },
+  "green": {
+    "command": "source tools/env.sh && node --import tsx/esm checks/smoke/client-hitl.entry.mjs --port 3173",
+    "exit": 0
+  },
+  "guard": {
+    "path": "checks/smoke/client-hitl.entry.mjs"
+  }
+}
+```

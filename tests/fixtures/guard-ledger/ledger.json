@@ -4277,6 +4277,54 @@
       "oracleType": "canonical",
       "status": "closed",
       "redRecipe": "恢复 research-commands.ts 非空查询直接调 baseFn.call 再 map → BUG-679 红"
+    },
+    {
+      "id": "BUG-680",
+      "mechanism": "0.2.2 headless loader-smoke 夹具禁用 headless-startup 后漏写 sandbox-policy（inject: []）覆盖行，导致 22 条服务挂死",
+      "guard": "tests/checks/repo/smoke-child-paths.test.mjs",
+      "oracleType": "external",
+      "status": "closed",
+      "redRecipe": "删掉 tests/fixtures/{method-library-tool,model-experience}/cordis.patch.yml 的 sandbox-policy 覆盖行 → BUG-680 用例红"
+    },
+    {
+      "id": "BUG-681",
+      "mechanism": "silent-zone-core 的 defaultReadLogOf 仅走两层 findSessionDir，未回落 scanWitnessLogs 扫到的单层 --sessions/<sessionId> 日志路径导致 run-accept.e2e 误判 UNATTESTED",
+      "guard": "tests/run/gates/silent-zone-core.spec.mjs",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "移除 silent-zone-core defaultReadLogOf 的 scannedLogPath 回落 → BUG-681 用例红"
+    },
+    {
+      "id": "BUG-682",
+      "mechanism": "session-title-fallback 未按 source.kind 过滤 0.2.2 time-context 与多块 agent-message/subagent-settled 注入，导致系统文本泄漏为会话标题",
+      "guard": "tests/pack/contract/session-title-fallback.spec.mjs",
+      "oracleType": "structured",
+      "status": "closed",
+      "redRecipe": "移除 session-title-fallback.ts 的 isNonUserMessageSource 或 Time sampled while preparing 前缀拦截 → BUG-682 用例红"
+    },
+    {
+      "id": "BUG-683",
+      "mechanism": "ResearchGraphTab.resolveExec 忽略 0.2.2 TeamTaskView.ownerId 且未在 useSessionStatus 缺失时回退 summaries.byId[id].running",
+      "guard": "tests/cockpit/client/research-graph/dag-map.spec.mjs",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "移除 ResearchGraphTab 的 memberById 解析或 summaries.byId[id].running 回退 → BUG-683 用例红"
+    },
+    {
+      "id": "BUG-685",
+      "mechanism": "cdp-probe clickRowByText 两次漏写 await（evaluate() Promise === true 恒假）且未展开 V5.5 overflow: 折叠组，也未对 --open-session 失手显红",
+      "guard": "tests/checks/repo/smoke-child-paths.test.mjs",
+      "oracleType": "external",
+      "status": "closed",
+      "redRecipe": "去掉 cdp-probe.mjs clickRowByText 的 await 或移除 overflow: 折叠展开与 --open-session 失手守卫 → BUG-685 用例红"
+    },
+    {
+      "id": "BUG-686",
+      "mechanism": "全部 5 份 CI 工作流（8 job）、bootstrap.sh 与 doctor 均停留在 Node 22 口径，未与 0.2.2 engines.node >=24.9.0 对齐",
+      "guard": "tests/checks/test-infra/ci-jobs.test.mjs",
+      "oracleType": "external",
+      "status": "closed",
+      "redRecipe": "任一 .github/workflows/*.yml 改回 node-version: 22 → BUG-686 用例红"
     }
   ]
 }

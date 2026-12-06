@@ -12,6 +12,7 @@ import {
   missingInstalledFiles,
   requiredInstalledFilesOf,
 } from '../../../packages/deep-research-pack/scripts/lib/doctor-core.mjs'
+import { checkNodeEngine, packManifest } from '../../../packages/deep-research-pack/scripts/lib/profile-read.mjs'
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../../..')
 const PACK = join(ROOT, 'packages', 'deep-research-pack')
@@ -64,4 +65,18 @@ test('evaluateSettingsJson：schema 2 正常、缺 workspace、旧 schema 与坏
   assert.match(evaluateSettingsJson('{"schemaVersion":2}', 's.json').warning ?? '', /没有 workspace/)
   assert.match(evaluateSettingsJson('{"schemaVersion":1,"workspace":"/tmp/ws"}', 's.json').warning ?? '', /schemaVersion=1/)
   assert.match(evaluateSettingsJson('{bad json', 's.json').warning ?? '', /不可读\/坏 JSON/)
+})
+
+// 负例留证 2026-12-07：BUG-686——doctor 升级前不校验 engines.node；负控 `checkNodeEngine({ nodeVersion: '22.21.0' })` 与 `'24.8.0'` 返回 `ok: false`；红配方：放宽 checkNodeEngine 主/次版本比较 → 本用例红。
+test('BUG-686 checkNodeEngine：校验当前 Node 版本满足 engines.node（拒绝 22.x 与 24.8，放行 >=24.9.0）', () => {
+  const manifest = packManifest(PACK)
+  assert.equal(manifest.enginesNode, '>=24.9.0')
+  assert.equal(checkNodeEngine({ packVersion: manifest.version, enginesNode: manifest.enginesNode, nodeVersion: '24.9.0' }).ok, true)
+  assert.equal(checkNodeEngine({ packVersion: manifest.version, enginesNode: manifest.enginesNode, nodeVersion: 'v24.23.0' }).ok, true)
+  const low22 = checkNodeEngine({ packVersion: manifest.version, enginesNode: manifest.enginesNode, nodeVersion: '22.21.0' })
+  assert.equal(low22.ok, false)
+  assert.match(low22.error ?? '', /engines\.node=/)
+  const low248 = checkNodeEngine({ packVersion: manifest.version, enginesNode: manifest.enginesNode, nodeVersion: '24.8.0' })
+  assert.equal(low248.ok, false)
+  assert.match(low248.error ?? '', /24\.8\.0/)
 })

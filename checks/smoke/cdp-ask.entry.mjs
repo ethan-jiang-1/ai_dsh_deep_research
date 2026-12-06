@@ -63,15 +63,16 @@ if (!existsSync(BIN)) {
   }
 }
 
-const TITLE = 'cdp-ask.entry 临时会话';
+const RUN_TS = Date.now();
+const TITLE = `cdp-ask.entry 临时会话 ${RUN_TS}`;
 const PROBE = join(ROOT, 'probes', 'browser', 'cdp-probe.mjs');
 if (!existsSync(PROBE)) {
   console.error(`cdp-ask.entry: cdp-probe 探针缺席（PROBE=${PROBE}）——路径搬家未跟；本次未跑（exit 2）`);
   process.exit(2);
 }
-// 每次跑用全新 workspace：侧栏里只有这一个会话，按标题点开不可能落到别的会话上
-// （2026-10-11 实测教训：同名会话撞车会让消息进旧会话而对账盯新会话 → 假红）。
-const WORKSPACE = join(ROOT, 'runtime', 'smoke-workspace', `cdp-ask-${Date.now()}`);
+// 每次跑用全新 workspace + 唯一标题：V5.5 侧栏「其他对话」默认跨 workspace 汇总展示，
+// 静态标题会与历史失败遗留会话撞车（2026-10-11 同款教训：同名会话撞车会让消息进旧会话而对账盯新会话）。
+const WORKSPACE = join(ROOT, 'runtime', 'smoke-workspace', `cdp-ask-${RUN_TS}`);
 mkdirSync(WORKSPACE, { recursive: true });
 // 0.2.2 起 agent-team / tool-agent-team 由 dsh-base 原生提供，直接使用 research.overlay.yml 即可。
 const PATCH = join(ROOT, 'runtime', 'smoke-workspace', 'cdp-ask.overlay.yml');
@@ -129,18 +130,18 @@ try {
     return { code, verdict, perr };
   };
 
-  // ── 阶段①：空闲态 → Send message ──
-  const A = await runProbe('探针连通性测试：请只回复「探针收到」四个字，不要做任何其他事，不要读写任何文件。');
-  console.log('=== 阶段①（空闲态）verdict 节选 ===');
-  console.log(JSON.stringify({ sent: A.verdict?.sent, sentBy: A.verdict?.sentBy, landed: A.verdict?.landed, answered: A.verdict?.answered, reconcile: A.verdict?.reconcile, failed: A.verdict?.failed }, null, 1));
-  check('① probe 退出码 0', A.code === 0);
-  check('① sentBy ∈ 空闲态 send 家族（Send message / 发送消息）',
-    typeof A.verdict?.sentBy === 'string' && IDLE_SEND_LABELS.includes(A.verdict.sentBy));
-  check('① landed = true（journal 对账命中）', A.verdict?.landed === true);
-  check('① 对账打在本会话日志上（自动探测 id 与建会话一致）', A.verdict?.reconcile?.sessionId === sessionId);
-  check('① logPath 指向本会话', typeof A.verdict?.reconcile?.logPath === 'string' && A.verdict.reconcile.logPath.includes(sessionId));
+  const findLog = () => {
+    for (const g of readdirSync(sessionsRoot, { withFileTypes: true })) {
+      if (!g.isDirectory()) continue;
+      const d = join(sessionsRoot, g.name, sessionId);
+      if (existsSync(d)) return resolveSessionLog(d);
+    }
+    return null;
+  };
 
-  // ── 阶段②：续跑唤醒（既有会话注入 + journal 对账）──
+  // ── 阶段②（前置兼续跑唤醒）：既有会话注入 + journal 对账 ──
+  // V5.5 侧栏按设计隐藏 blank===true 的空白草稿会话；先以 run-kickoff 注入首轮短答并等回合闭合，
+  // 既证明续跑唤醒不新建会话，又让本会话以非空白空闲态出现在侧栏供阶段①按标题打开。
   const RESUME = '恢复指令测试：请只回复「恢复收到」四个字，不要做任何其他事。';
   const resumeRun = await new Promise((res) => {
     const proc = spawn(process.execPath, [join(ROOT, 'tools', 'channel', 'run-kickoff.mjs'), '--port', String(PORT), '--token', token, '--session', sessionId, '--prompt', RESUME], { cwd: ROOT, env: scrubbedEnv(), stdio: ['ignore', 'pipe', 'pipe'] });
@@ -158,6 +159,22 @@ try {
   // 不再在冒烟里写第二份轮询（同一判据两版实现 = 本仓反复吃过的漂移）。
   check('② 续跑模式 exit 0（= 工具自报"送达已对账"）', resumeRun.code === 0);
   check('② 续跑模式回报的就是既有会话 id（未新建）', resumeRun.outText.trim() === sessionId);
+  for (let i = 0; i < 30; i++) {
+    const lp = findLog();
+    if (lp !== null && runStateOf({ logPath: lp, wsRoot: WORKSPACE }).turnOpen === false) break;
+    await sleep(1_500);
+  }
+
+  // ── 阶段①：空闲态 → Send message ──
+  const A = await runProbe('探针连通性测试：请只回复「探针收到」四个字，不要做任何其他事，不要读写任何文件。');
+  console.log('=== 阶段①（空闲态）verdict 节选 ===');
+  console.log(JSON.stringify({ sent: A.verdict?.sent, sentBy: A.verdict?.sentBy, landed: A.verdict?.landed, answered: A.verdict?.answered, reconcile: A.verdict?.reconcile, failed: A.verdict?.failed }, null, 1));
+  check('① probe 退出码 0', A.code === 0);
+  check('① sentBy ∈ 空闲态 send 家族（Send message / 发送消息）',
+    typeof A.verdict?.sentBy === 'string' && IDLE_SEND_LABELS.includes(A.verdict.sentBy));
+  check('① landed = true（journal 对账命中）', A.verdict?.landed === true);
+  check('① 对账打在本会话日志上（自动探测 id 与建会话一致）', A.verdict?.reconcile?.sessionId === sessionId);
+  check('① logPath 指向本会话', typeof A.verdict?.reconcile?.logPath === 'string' && A.verdict.reconcile.logPath.includes(sessionId));
 
   // ── 阶段③：在飞态 → Queue message（生产现场形态）──
   await rpc('session/prompt', { request: { requestId: randomUUID(), sessionId, mode: 'queue', content: [{ type: 'text', text: '请立刻 spawn 一个名为 cdp-ask-holder 的 teammate，让它写一份 600 字以上的中文《文件命名规范》说明（越详细越好），然后你等它返回并汇报要点。不要问我任何问题。' }] } });
@@ -165,14 +182,6 @@ try {
   // 前置显式检查（2026-10-21 教训）：Queue 标签的前提是 turn 仍 open。若模型没组队 / 提前收尾，
   // 前置就不成立——那必须记「未跑」（exit 2），不能把前置漂移伪装成探针红（D16 后本 smoke 曾
   // 因缺 tool-agent-team 行静默失准：lead 退回 subagent、turn 3 立即闭合，而冒烟报的是标签红）。
-  const findLog = () => {
-    for (const g of readdirSync(sessionsRoot, { withFileTypes: true })) {
-      if (!g.isDirectory()) continue;
-      const d = join(sessionsRoot, g.name, sessionId);
-      if (existsSync(d)) return resolveSessionLog(d);
-    }
-    return null;
-  };
   const logPath3 = findLog();
   const pre3 = logPath3 === null ? { readable: false, turnOpen: null } : runStateOf({ logPath: logPath3, wsRoot: WORKSPACE });
   if (pre3.turnOpen !== true) {

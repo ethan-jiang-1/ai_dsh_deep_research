@@ -293,3 +293,73 @@ test('BUG-478：复合子节点准确投影活跃/失败/卡住态（不误报 o
   assert.doesNotMatch(view2.container.textContent ?? '', /vnull/, 'plan 缺失后绝不能残留 vnull 差异视图')
   assert.doesNotMatch(view2.container.textContent ?? '', /结构差异/, 'plan 缺失后应退回 current 视图退出差异卡')
 })
+
+// 负例留证 2026-12-07：BUG-683——修复前 `ResearchGraphTab.resolveExec` 只查 ownerName 且未回退 summaries.byId[id].running，本用例先红报 `W1.1 ... ● 进行中（owner 未知） owner：未指派`；红配方：移除 memberById / summaries 回退 → 本用例红。
+test('BUG-683：0.2.2 仅带 ownerId 的 TeamTaskView 也能解析 subagentCatalog 成员、复用 summaries.running 并提供打开负责人入口', async () => {
+  const opened = []
+  const snapshot = {
+    byId: { 'child-scout': { id: 'child-scout', running: true } },
+    projectionsBySession: {
+      'lead-683': {
+        values: {
+          subagentCatalog: [{ id: 'child-scout', name: 'scout-1', label: '侦察', mode: 'continuable' }],
+          agentTeam: {
+            enabled: true,
+            tasks: [
+              {
+                id: 'W1.1',
+                revision: 1,
+                subject: '宽搜核心赛道',
+                description: '',
+                status: 'in_progress',
+                blockedBy: [],
+                writeScopes: [],
+                ownerId: 'child-scout',
+                ready: true,
+                writeScopeWarnings: [],
+              },
+              {
+                id: 'W1.2',
+                revision: 1,
+                subject: '待认领任务',
+                description: '',
+                status: 'pending',
+                blockedBy: [],
+                writeScopes: [],
+                ready: true,
+                writeScopeWarnings: [],
+              },
+            ],
+          },
+        },
+      },
+    },
+  }
+  const props683 = /** @type {any} */ ({
+    sessionId: 'lead-683',
+    useSession: (sel) => sel({ subagent: null }),
+    useSessions: (sel) => sel(snapshot),
+    useSessionStatus: (sel) => sel(new Map()),
+    follow: async function* () {},
+    readFile: async () => ({ ok: false, reason: 'absent' }),
+    listDir: async () => ({ ok: false, reason: 'absent' }),
+    openOwner: (leadId, memberId) => { opened.push([leadId, memberId]) },
+    t: tZh,
+  })
+  const view = render(createElement(ResearchGraphTab, props683))
+  await act(async () => { await flushMicrotasks(10) })
+
+  const text = view.container.textContent ?? ''
+  assert.match(text, /scout-1/, '仅带 ownerId 的任务必须解析并展示目录成员名 scout-1')
+  assert.doesNotMatch(text, /W1\.1[\s\S]*未分配/, '有 ownerId 的任务不得误标未分配')
+  assert.match(text, /进行中/, 'useSessionStatus 为空时必须回退 summaries.byId[id].running 显示进行中')
+
+  // 展开 W1.1 卡片，点击打开负责人按钮应直达 child-scout；W1.2 无 owner 不应有打开负责人按钮
+  const w11Btn = [...view.container.querySelectorAll('button')].find((b) => (b.textContent ?? '').includes('W1.1'))
+  assert.ok(w11Btn !== undefined, '应渲染 W1.1 节点展开钮')
+  fireEvent.click(w11Btn)
+  const openOwnerBtn = [...view.container.querySelectorAll('button')].find((b) => (b.textContent ?? '').includes(zh.graphOpenOwner))
+  assert.ok(openOwnerBtn !== undefined, 'BUG-683：仅带 ownerId 的任务必须提供打开负责人入口')
+  fireEvent.click(openOwnerBtn)
+  assert.deepEqual(opened, [['lead-683', 'child-scout']])
+})

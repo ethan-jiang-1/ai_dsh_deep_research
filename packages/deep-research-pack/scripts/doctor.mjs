@@ -21,7 +21,7 @@ import { resolveDshHome, resolvePathInput } from './lib/dsh-home.mjs'
 import { findDshExecutableForAnchor, inferInstallAnchor } from './lib/install-anchor.mjs'
 import { credentialStatus } from './lib/credentials-status.mjs'
 import {
-  PACK_NAME, WEB_APP_BUNDLE, checkEngines, installedPackVersion, packManifest,
+  PACK_NAME, WEB_APP_BUNDLE, checkEngines, checkNodeEngine, installedPackVersion, packManifest,
   profileBundles, profileDirectory, readProfileManifest, validateProfileName,
 } from './lib/profile-read.mjs'
 import { installedLegacyTeamVersion, LEGACY_TEAM_LAYER } from './lib/team-layer.mjs'
@@ -82,6 +82,8 @@ const workspaceArg = argValue('workspace')
 // 1) pack manifest + engines
 const pack = packManifest(PACK)
 record(pack.version === String(pkg.version), 'pack 版本', `${pack.version}`)
+const nodeEngine = checkNodeEngine({ packVersion: pack.version, enginesNode: pack.enginesNode, nodeVersion: process.versions.node })
+record(nodeEngine.ok, 'engines.node', nodeEngine.error ?? `Node ${process.versions.node} 满足 ${pack.enginesNode}`)
 let anchor = null
 try {
   anchor = inferInstallAnchor({ explicit: argValue('install-anchor'), env: process.env })

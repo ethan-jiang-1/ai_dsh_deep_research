@@ -126,12 +126,14 @@ export function ResearchGraphTab(props: ResearchGraphTabProps): ReactNode {
   const tasks: readonly TeamTaskView[] = team?.tasks ?? []
   const members: readonly DerivedTeamMember<SessionId>[] = deriveTeamMembers(subagentCatalog, statuses, summaries)
   const memberByName = new Map<string, DerivedTeamMember<SessionId>>()
+  const memberById = new Map<string, DerivedTeamMember<SessionId>>()
   const memberStatus = new Map<string, MemberStatus>()
   for (const member of members) {
     const status: MemberStatus = { phase: member.phase, running: member.running }
     memberStatus.set(member.name, status)
     memberStatus.set(member.id, status)
     memberByName.set(member.name, member)
+    memberById.set(member.id, member)
   }
   const attention = attentionOf(tasks, memberStatus, Date.now(), DEFAULT_ATTENTION_THRESHOLDS, props.t)
   const counts = countsOf(tasks, memberStatus)
@@ -172,9 +174,13 @@ export function ResearchGraphTab(props: ResearchGraphTabProps): ReactNode {
   const coverageWarning = coverageWarningOf(coverage, props.t)
   const unmappedTasks = planNodes.length > 0 ? mappingIndex.tasksOutsidePlan : []
   const resolveExec = (task: TeamTaskView | undefined, fallbackOwner?: string) => {
-    const owner = task?.ownerName ?? fallbackOwner
-    const member = owner !== undefined ? memberByName.get(owner) : undefined
-    const running = member !== undefined ? statuses.get(member.id)?.running : undefined
+    const member = (task?.ownerId !== undefined ? memberById.get(task.ownerId) : undefined)
+      ?? (task?.ownerName !== undefined ? memberByName.get(task.ownerName) : undefined)
+      ?? (fallbackOwner !== undefined ? memberByName.get(fallbackOwner) : undefined)
+    const owner = task?.ownerName ?? member?.name ?? fallbackOwner
+    const running = member !== undefined
+      ? (statuses.get(member.id)?.running ?? summaries[member.id]?.running)
+      : undefined
     const attentionItem = task !== undefined ? attention.find((entry) => entry.taskId === task.id) : undefined
     return { owner, member, running, attentionItem }
   }
@@ -468,7 +474,7 @@ export function ResearchGraphTab(props: ResearchGraphTabProps): ReactNode {
           <div className={styles.waveTitle}>{props.t('graphUnplannedTasks')}</div>
           {unmappedTasks.map((task) => (
             <div key={task.id} className={`${styles.cardBox} ${styles.diffSummary}`}>
-              <strong>{task.id}</strong> · {shortLabel(task.subject ?? task.id, 60)} · {props.t('graphOwner', { name: task.ownerName ?? props.t('unassigned') })} · {task.status}
+              <strong>{task.id}</strong> · {shortLabel(task.subject ?? task.id, 60)} · {props.t('graphOwner', { name: task.ownerName ?? (task.ownerId !== undefined ? memberById.get(task.ownerId)?.name : undefined) ?? props.t('unassigned') })} · {task.status}
             </div>
           ))}
         </section>

@@ -197,7 +197,7 @@ export function silentZoneOfLog(logText, { contract = SILENT_ZONE_CONTRACT_DATE 
  * @param {string} sessionsRoot 会话根（$DSH_HOME/sessions）
  * @param {string} slug bundle 名（drt_<slug> 或裸 slug）
  * @param {{ readLog?: (p: string) => string | null, contract?: string | null,
- *           readLogOf?: (sessionsRoot: string, sessionId: string) => string | null }} [opts]
+ *           readLogOf?: (sessionsRoot: string, sessionId: string, scannedLogPath?: string) => string | null }} [opts]
  *   readLog = 走查 reader（zstd 解压由壳注入）；readLogOf = 按会话 id 取日志（缺省用 session-log 正本）。
  * @returns {{ status: 'PASS'|'RED'|'MAJOR'|'N/A'|'PRE-CONTRACT'|'UNATTESTED', detail: string,
  *            sessions: Array<{ sessionId: string, status: string, violations: Array, detail: string }> }}
@@ -225,8 +225,8 @@ export function auditSilentZone(sessionsRoot, slug, opts = {}) {
   let zoneless = 0
   let preContract = 0
   let unreadable = 0
-  for (const { sessionId } of scan.boundSessions) {
-    const logText = readOne(sessionsRoot, sessionId)
+  for (const { sessionId, logPath } of scan.boundSessions) {
+    const logText = readOne(sessionsRoot, sessionId, logPath)
     const unread = logText === null || logText === ''
     const r = unread
       ? { status: 'N/A', zoneStart: null, hitl2At: null, violations: [], interactive: 0, narration: 0, invisibleOnly: 0, exemptTurns: 0, created: null, detail: '绑定会话日志不可读——按无证据处理，不静默放行' }
@@ -271,12 +271,15 @@ export function auditSilentZone(sessionsRoot, slug, opts = {}) {
     + `${invisibleOnly > 0 ? `（零宽占位 ${invisibleOnly} 条不计）` : ''}`, sessions }
 }
 
-/** 缺省 readLogOf：session-log 正本（findSessionDir + resolveSessionLog）定位，readLog 读内容。 */
+/** 缺省 readLogOf：session-log 正本（findSessionDir + resolveSessionLog）定位，
+ *  单层 --sessions 目录（<sessionsRoot>/<sessionId>/session.jsonl）回落 scanWitnessLogs 扫到的 logPath，readLog 读内容。 */
 function defaultReadLogOf(readLog) {
-  return (sessionsRoot, sessionId) => {
+  return (sessionsRoot, sessionId, scannedLogPath) => {
+    if (typeof readLog !== 'function') return null
     const dir = findSessionDir(sessionsRoot, sessionId)
-    if (dir === null) return null
-    const logPath = resolveSessionLog(dir)
-    return logPath === null || typeof readLog !== 'function' ? null : readLog(logPath)
+    const logPath = dir === null
+      ? (typeof scannedLogPath === 'string' && scannedLogPath !== '' ? scannedLogPath : null)
+      : resolveSessionLog(dir)
+    return logPath === null ? null : readLog(logPath)
   }
 }

@@ -1,12 +1,13 @@
 ---
-status: 修复就绪
+status: 已修
 severity: P1
 opened: 2026-12-07
+closed: 2026-12-07
 ---
 
 # BUG-680：0.2.2 headless loader-smoke 夹具禁用 headless-startup 后未覆盖 sandbox-policy，导致 method-library-tool 与 model-experience 冒烟挂死
 
-> 严重级别：P1｜发现：2026-12-07｜状态：修复就绪
+> 严重级别：P1｜发现：2026-12-07｜状态：已修 — 夹具补齐 0.2.2 sandbox-policy 覆盖行，去向：none — 测试夹具局部适配，审查：agent（2026-12-07）
 
 ## 症状
 
@@ -64,3 +65,31 @@ node checks/smoke/model-experience.e2e.mjs
 1. `node checks/smoke/method-library-tool.e2e.mjs` 退出 0，stderr 为空，`checks >= 10` 全绿；
 2. `node checks/smoke/model-experience.e2e.mjs` 退出 0，stderr 为空，全部 5 角色首请求 token 与 `manual.md` 占比通过上限棘轮；
 3. 全仓 `git grep "headless-startup" tests/ checks/` 确认所有禁用 `headless-startup` 的夹具均已覆盖 `sandbox-policy`。
+
+## 修复关联
+
+- 落地：两份 headless loader-smoke 夹具按上游 `goal.patch.yml` 补齐 `sandbox-policy`（`inject: []` + `mode` / `workspaceRoot`）；全仓横切核查无第三处遗漏。
+
+## 修复落地（2026-12-07）
+
+```json fix-evidence
+{
+  "changes": [
+    "tests/fixtures/method-library-tool/cordis.patch.yml",
+    "tests/fixtures/model-experience/cordis.patch.yml",
+    "tests/checks/repo/smoke-child-paths.test.mjs"
+  ],
+  "red": {
+    "command": "node checks/smoke/method-library-tool.e2e.mjs",
+    "exit": 1,
+    "output": "warning: 22 entries did not activate (sandbox-policy pending waiting for service: headlessStartup); RemoteError: agent-preset/invalid"
+  },
+  "green": {
+    "command": "node --test tests/checks/repo/smoke-child-paths.test.mjs && node checks/smoke/method-library-tool.e2e.mjs && node checks/smoke/model-experience.e2e.mjs",
+    "exit": 0
+  },
+  "guard": {
+    "path": "tests/checks/repo/smoke-child-paths.test.mjs"
+  }
+}
+```

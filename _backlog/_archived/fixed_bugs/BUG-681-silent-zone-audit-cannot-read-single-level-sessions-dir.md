@@ -1,12 +1,13 @@
 ---
-status: 修复就绪
+status: 已修
 severity: P1
 opened: 2026-12-07
+closed: 2026-12-07
 ---
 
 # BUG-681：silent-zone-core 的 defaultReadLogOf 只扫两层目录，导致 --sessions 指向单层会话目录时 run-accept.e2e 报 UNATTESTED
 
-> 严重级别：P1｜发现：2026-12-07｜状态：修复就绪
+> 严重级别：P1｜发现：2026-12-07｜状态：已修 — defaultReadLogOf 兼容单层 --sessions 扫描路径并保 UNATTESTED 负控，去向：none — 局部寻址一致性修复，审查：agent（2026-12-07）
 
 ## 症状
 
@@ -54,3 +55,31 @@ node checks/smoke/run-accept.e2e.mjs
 1. `tests/run/gates/silent-zone-core.spec.mjs` 新增 1 层 `--sessions` 目录正例（PASS / RED 正常判出）+ 日志确实不可读仍返 `UNATTESTED` 负控；
 2. `node checks/smoke/run-accept.e2e.mjs` 退出 0 全绿；
 3. `pnpm test` 保持全绿。
+
+## 修复关联
+
+- 落地：`scanWitnessLogs` 在 `boundSessions` 保留已扫描的物理 `logPath`，`silent-zone-core` `defaultReadLogOf` 优先走 `findSessionDir`，单层目录回落 `scannedLogPath`；真不可读仍 fail-closed 判 `UNATTESTED`。
+
+## 修复落地（2026-12-07）
+
+```json fix-evidence
+{
+  "changes": [
+    "checks/lib/shared/node-gate-session-gates.mjs",
+    "checks/lib/gates/silent-zone-core.mjs",
+    "tests/run/gates/silent-zone-core.spec.mjs"
+  ],
+  "red": {
+    "command": "TSX_TSCONFIG_PATH=\"$(pwd -P)/tsconfig.tsx.json\" node --import tsx/esm --test tests/run/gates/silent-zone-core.spec.mjs",
+    "exit": 1,
+    "output": "AssertionError: 单层会话目录不应误判 UNATTESTED: UNATTESTED !== PASS"
+  },
+  "green": {
+    "command": "TSX_TSCONFIG_PATH=\"$(pwd -P)/tsconfig.tsx.json\" node --import tsx/esm --test tests/run/gates/silent-zone-core.spec.mjs && node checks/smoke/run-accept.e2e.mjs",
+    "exit": 0
+  },
+  "guard": {
+    "path": "tests/run/gates/silent-zone-core.spec.mjs"
+  }
+}
+```

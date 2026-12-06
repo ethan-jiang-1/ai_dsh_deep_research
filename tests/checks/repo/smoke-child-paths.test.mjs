@@ -104,3 +104,34 @@ test('负控：分段路径指向不存在文件必红，运行期/生成区路�
   const vendorLib = scanChildPaths([['synthetic.mjs', "const p = join(ROOT, 'vendor', 'dsh', 'apps', 'cli', 'lib', 'bin.js')\n"]], () => false)
   assert.deepEqual(vendorLib.checked, [], 'vendor 构建产物 lib/ 须豁免（fresh clone 无 vendor 构建）')
 })
+
+// 负例留证 2026-12-07：BUG-685——修复前 `cdp-probe.mjs` 的 `clickRowByText` 两次漏写 `await`（`evaluate(...) === true` 恒为 false），本用例先红报 `clickRowByText 中每次调用 evaluate() 必须紧跟 await`；红配方：去掉 `await` 或移除 `overflow:` 折叠展开 → 本用例红。
+test('BUG-685 cdp-probe：clickRowByText 禁止未 await 的 evaluate() 布尔比较，且覆盖 V5.5 折叠区与 --open-session 失手显红', () => {
+  const src = readFileSync(join(ROOT, 'probes/browser/cdp-probe.mjs'), 'utf8')
+  const clickStart = src.indexOf('const clickRowByText')
+  assert.ok(clickStart >= 0, 'cdp-probe.mjs 必须保留 clickRowByText')
+  const clickSlice = src.slice(clickStart, src.indexOf('const readStatusDom', clickStart))
+  assert.doesNotMatch(clickSlice, /(?<!await\s)evaluate\s*\(/,
+    'clickRowByText 中每次调用 evaluate() 必须紧跟 await，禁止对 Promise 做 === true 比较')
+  assert.match(clickSlice, /overflow:/, 'clickRowByText 必须展开 V5.5 overflow: 折叠组（如「其他对话」）')
+  assert.match(clickSlice, /data-row-key\^="session:"/, 'clickRowByText 应优先按 data-row-key="session:*" 定位会话行')
+  assert.match(src, /openSessionTitle !== undefined && verdict\.sessionOpened !== true/,
+    '--open-session 显式指定但未点中时必须显红，禁止静默向错误会话发送 --ask')
+})
+
+// 负例留证 2026-12-07：BUG-680——0.2.2 headless loader-smoke 夹具禁用 headless-startup 后漏掉 sandbox-policy 覆盖行，method-library-tool.e2e 与 model-experience.e2e 均先红报 `warning: 22 entries did not activate (sandbox-policy waiting for service: headlessStartup)`；红配方：删掉任一夹具的 `- id: sandbox-policy` 覆盖行 → 本用例红。
+test('BUG-680：禁用 headless-startup 的测试夹具 cordis.patch.yml 必须显式覆盖 sandbox-policy（inject: []）', () => {
+  const fixtureDir = join(ROOT, 'tests', 'fixtures')
+  const patches = []
+  for (const ent of readdirSync(fixtureDir, { withFileTypes: true })) {
+    if (!ent.isDirectory()) continue
+    const p = join(fixtureDir, ent.name, 'cordis.patch.yml')
+    if (existsSync(p)) patches.push([`tests/fixtures/${ent.name}/cordis.patch.yml`, readFileSync(p, 'utf8')])
+  }
+  assert.ok(patches.length >= 2, `防空语料：headless 测试夹具数过少（${patches.length}）`)
+  for (const [rel, text] of patches) {
+    if (!/id:\s*headless-startup[\s\S]{0,80}disabled:\s*true/.test(text)) continue
+    assert.match(text, /id:\s*sandbox-policy[\s\S]{0,120}inject:\s*\[\]/,
+      `${rel} 禁用了 headless-startup，必须同步覆盖 sandbox-policy（inject: []）`)
+  }
+})

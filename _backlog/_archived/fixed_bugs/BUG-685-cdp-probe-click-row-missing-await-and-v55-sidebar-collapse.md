@@ -1,12 +1,13 @@
 ---
-status: 修复就绪
+status: 已修
 severity: P1
 opened: 2026-12-07
+closed: 2026-12-07
 ---
 
 # BUG-685：cdp-probe 的 clickRowByText 漏写 await 且未兼容 V5.5 折叠侧栏，导致 cdp-ask.entry 切会话失效并向新空白会话误发消息
 
-> 严重级别：P1｜发现：2026-12-07｜状态：修复就绪
+> 严重级别：P1｜发现：2026-12-07｜状态：已修 — cdp-probe 补齐 await/V5.5 折叠区展开与 --open-session 失手显红，cdp-ask.entry 9/9 全绿，去向：none — 探针与冒烟修复，审查：agent（2026-12-07）
 
 ## 症状
 
@@ -60,3 +61,31 @@ node --import tsx/esm checks/smoke/cdp-ask.entry.mjs --port 3175
 1. `probes/browser/cdp-probe.mjs` 无裸 `evaluate(...) === true` 漏 `await` 形态，且切会话失败时拒发 `--ask`；
 2. `source tools/env.sh && node --import tsx/esm checks/smoke/cdp-ask.entry.mjs --port 3175` 阶段 ①②③ 全绿退出 0（或阶段 ③ 在模型未开子代理时诚实 exit 2，绝不误发到别家会话）；
 3. `pnpm verify` 与 `pnpm test` 全绿。
+
+## 修复关联
+
+- 落地：`probes/browser/cdp-probe.mjs` 修复 `clickRowByText` 两处漏 `await`、优先按 `[data-row-key^="session:"]` 定位并展开 V5.5 `overflow:` / `workspace:` 折叠区，且 `--open-session` 失手时显红拒发 `--ask`；`cdp-ask.entry.mjs` 改用时间戳唯一标题并先以续跑唤醒让新会话退出 V5.5 隐藏的 `blank` 草稿态，再完整验收空闲态与在飞态（9/9 PASS）。
+
+## 修复落地（2026-12-07）
+
+```json fix-evidence
+{
+  "changes": [
+    "probes/browser/cdp-probe.mjs",
+    "checks/smoke/cdp-ask.entry.mjs",
+    "tests/checks/repo/smoke-child-paths.test.mjs"
+  ],
+  "red": {
+    "command": "node --test tests/checks/repo/smoke-child-paths.test.mjs",
+    "exit": 1,
+    "output": "AssertionError: clickRowByText 中每次调用 evaluate() 必须紧跟 await"
+  },
+  "green": {
+    "command": "node --test tests/checks/repo/smoke-child-paths.test.mjs && source tools/env.sh && node --import tsx/esm checks/smoke/cdp-ask.entry.mjs --port 3177",
+    "exit": 0
+  },
+  "guard": {
+    "path": "tests/checks/repo/smoke-child-paths.test.mjs"
+  }
+}
+```

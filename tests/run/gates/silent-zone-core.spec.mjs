@@ -275,3 +275,33 @@ test('EXP-015 auditSilentZone：未显式传入 readLog 时仍用默认 .jsonl r
     assert.equal(r.status, 'PASS', `缺省 readLog 不应退化成不可读 UNATTESTED: ${r.detail}`)
   } finally { rmSync(root, { recursive: true, force: true }) }
 })
+
+// 负例留证 2026-12-07：BUG-681——修复前 `defaultReadLogOf` 仅走两层 `findSessionDir`，本用例对单层 `<sessionsRoot>/<sessionId>` 先红报 `UNATTESTED !== PASS`；红配方：移除 `scannedLogPath` 回落 → 本用例红。
+test('BUG-681 auditSilentZone：单层 --sessions/<sessionId> 目录可正常判 PASS/MAJOR，真不可读仍 fail-closed 判 UNATTESTED', () => {
+  const root = mkdtempSync(join(tmpdir(), 'sz-single-level-'))
+  try {
+    const cleanDir = join(root, 'sess-flat-clean')
+    mkdirSync(cleanDir, { recursive: true })
+    seq = 0
+    writeFileSync(
+      join(cleanDir, 'session.v4.jsonl'),
+      [headerOf('sess-flat-clean', T), turnStart(1), writeCall('flat-ok'), hitl1(), planCard()].map((l) => JSON.stringify(l)).join('\n') + '\n',
+    )
+    const okRes = auditSilentZone(root, 'flat-ok')
+    assert.equal(okRes.status, 'PASS', `单层会话目录不应误判 UNATTESTED: ${okRes.detail}`)
+
+    const dirtyDir = join(root, 'sess-flat-dirty')
+    mkdirSync(dirtyDir, { recursive: true })
+    seq = 0
+    writeFileSync(
+      join(dirtyDir, 'session.v4.jsonl'),
+      [headerOf('sess-flat-dirty', T), turnStart(1), writeCall('flat-red'), hitl1(), planCard(), assistantText(1, REAL_B1)].map((l) => JSON.stringify(l)).join('\n') + '\n',
+    )
+    const redRes = auditSilentZone(root, 'flat-red')
+    assert.equal(redRes.status, 'MAJOR', `单层目录存在静默区播报必须判 MAJOR: ${redRes.detail}`)
+
+    // 负控：读取回调显式返回空时仍 fail-closed 判 UNATTESTED
+    const unreadRes = auditSilentZone(root, 'flat-ok', { readLogOf: () => '' })
+    assert.equal(unreadRes.status, 'UNATTESTED', '不可读日志必须继续 fail-closed 判 UNATTESTED')
+  } finally { rmSync(root, { recursive: true, force: true }) }
+})

@@ -9,7 +9,7 @@
 //   红配方：删掉聚合 job 的一个 need 或注入未纳入 needs 的 `zz_probe_job` → 本文件红；还原 → 绿。
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { readFileSync } from 'node:fs'
+import { readFileSync, readdirSync } from 'node:fs'
 import { join, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { parseWorkflow, executedSmokeFiles } from '../../../checks/lib/test-infra/ci-workflow.mjs'
@@ -66,6 +66,24 @@ test('重冒烟：在 ci.yml 或 nightly.yml 里按正确参数执行（snapshot
     if (file === 'snapshot-replay.entry.mjs') {
       assert.match(runs, /--read-only/, 'snapshot 在 CI 时必须只读')
       assert.match(runs, /--layers a,b,c\b/, 'snapshot 在 nightly 时必须跑完整 A/B/C 三层')
+    }
+  }
+})
+
+// 负例留证 2026-12-07：BUG-686——5 份工作流（8 job）升级前仍钉 node-version: 22，本测试先红报 `ci.yml 存在过时 node-version: 22（< engines.node 主版本 24）`；红配方：任一工作流改回 node-version: 22 → 本用例红。
+test('BUG-686：全部 CI 工作流 setup-node 的 node-version 必须满足根 package.json engines.node 主版本下限', () => {
+  const pkg = JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8'))
+  const minMajor = Number(/>=(\d+)/.exec(String(pkg.engines?.node ?? ''))?.[1] ?? '0')
+  assert.ok(minMajor >= 24, `根 package.json engines.node 必须声明 >=24.x，实际：${pkg.engines?.node}`)
+  const workflowsDir = join(ROOT, '.github', 'workflows')
+  const files = readdirSync(workflowsDir).filter((f) => f.endsWith('.yml')).sort()
+  assert.ok(files.length >= 5, `工作流文件数过少：${files.length}`)
+  for (const file of files) {
+    const content = readFileSync(join(workflowsDir, file), 'utf8')
+    const versions = [...content.matchAll(/node-version:\s*['"]?(\d+)/g)].map((m) => Number(m[1]))
+    assert.ok(versions.length > 0, `${file} 缺少 node-version 声明`)
+    for (const v of versions) {
+      assert.ok(v >= minMajor, `${file} 存在过时 node-version: ${v}（< engines.node 主版本 ${minMajor}）`)
     }
   }
 })

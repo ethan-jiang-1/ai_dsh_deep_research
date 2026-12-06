@@ -68,12 +68,35 @@ export function installedPackVersion(profileDir) {
 /**
  * 从 pack 的 package.json 读版本/engines。
  * @param {string} packDir
- * @returns {{ version: string, enginesDsh: string | undefined }}
+ * @returns {{ version: string, enginesDsh: string | undefined, enginesNode: string | undefined }}
  */
 export function packManifest(packDir) {
   const manifest = readJson(join(packDir, 'package.json'))
   if (manifest === null) throw new Error(`pack manifest 不可读：${join(packDir, 'package.json')}`)
-  return { version: String(manifest.version ?? ''), enginesDsh: manifest.engines?.dsh }
+  return {
+    version: String(manifest.version ?? ''),
+    enginesDsh: manifest.engines?.dsh,
+    enginesNode: manifest.engines?.node,
+  }
+}
+
+/**
+ * 检查当前 Node.js 版本是否满足 pack 的 engines.node。
+ * @param {{ packVersion: string, enginesNode: string | undefined, nodeVersion: string | null }} options
+ * @returns {{ ok: boolean, warning: string | null, error: string | null }}
+ */
+export function checkNodeEngine({ packVersion, enginesNode, nodeVersion }) {
+  if (typeof enginesNode !== 'string' || enginesNode.trim() === '') return { ok: true, warning: null, error: null }
+  if (nodeVersion === null || nodeVersion.trim() === '') {
+    return { ok: true, warning: `无法确认运行中的 Node.js 版本（pack ${packVersion}；engines.node=${enginesNode}）`, error: null }
+  }
+  const clean = nodeVersion.replace(/^v/, '')
+  if (satisfiesVersion(clean, enginesNode)) return { ok: true, warning: null, error: null }
+  return {
+    ok: false,
+    warning: null,
+    error: `Node.js ${clean} 不满足 pack ${packVersion} 的 engines.node=${enginesNode}；请升级 Node.js`,
+  }
 }
 
 /**

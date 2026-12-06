@@ -1,12 +1,13 @@
 ---
-status: 修复就绪
+status: 已修
 severity: P2
 opened: 2026-12-07
+closed: 2026-12-07
 ---
 
 # BUG-683：ResearchGraphTab.resolveExec 忽略 0.2.2 TeamTaskView.ownerId 且未复用 member.running 回退
 
-> 严重级别：P2｜发现：2026-12-07｜状态：修复就绪
+> 严重级别：P2｜发现：2026-12-07｜状态：已修 — ResearchGraphTab 与 plan-graph 补齐 ownerId 解析与 summaries.running 回退，去向：none — 局部 UI 成员关联修复，审查：agent（2026-12-07）
 
 ## 症状
 
@@ -83,3 +84,31 @@ assert.ok(html.includes("scout-1") || html.includes("打开"), "expected ownerId
 1. 仅带 `ownerId`（无 `ownerName`）或 `ownerName` 为路径前缀的 `TeamTaskView` 均能解析到目录成员、展示正确运行态并渲染 `onOpenOwner` 入口；
 2. 负控：`ownerId` 与 `ownerName` 均缺席的未分配任务不误绑定任何成员；
 3. `pnpm test` 与 `pnpm typecheck` 全绿。
+
+## 修复关联
+
+- 落地：`ResearchGraphTab.tsx` 新增 `memberById` 查找并优先消费 `task.ownerId`，`running` 回退 `summaries[member.id]?.running`，同时修复未映射任务区与 `plan-graph.ts:331` 兄弟点。
+
+## 修复落地（2026-12-07）
+
+```json fix-evidence
+{
+  "changes": [
+    "packages/deep-research-pack/src/client/ResearchGraphTab.tsx",
+    "packages/deep-research-pack/src/lib/plan/plan-graph.ts",
+    "tests/cockpit/client/research-graph/dag-map.spec.mjs"
+  ],
+  "red": {
+    "command": "TSX_TSCONFIG_PATH=\"$(pwd -P)/tsconfig.tsx.json\" node --import tsx/esm --import ./tests/cockpit/css-module-helpers.mjs --test tests/cockpit/client/research-graph/dag-map.spec.mjs",
+    "exit": 1,
+    "output": "AssertionError: 仅带 ownerId 的任务必须解析并展示目录成员名 scout-1 (W1.1 ... owner：未指派)"
+  },
+  "green": {
+    "command": "TSX_TSCONFIG_PATH=\"$(pwd -P)/tsconfig.tsx.json\" node --import tsx/esm --import ./tests/cockpit/css-module-helpers.mjs --test tests/cockpit/client/research-graph/dag-map.spec.mjs",
+    "exit": 0
+  },
+  "guard": {
+    "path": "tests/cockpit/client/research-graph/dag-map.spec.mjs"
+  }
+}
+```

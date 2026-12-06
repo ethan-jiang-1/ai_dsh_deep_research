@@ -694,7 +694,7 @@
     },
     {
       "source": "docs/development.md",
-      "owns": "Node.js 支持 22.19+ 与 24+；CI 覆盖 22.19、24、26。",
+      "owns": "Node.js 要求 >=24.9.0（不再支持 Node 22）；CI 覆盖 Node 24+。",
       "verdict": "adapted",
       "landing": [
         "docs/guides/dev-loop.md"

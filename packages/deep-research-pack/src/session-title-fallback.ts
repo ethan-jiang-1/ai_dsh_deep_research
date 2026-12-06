@@ -64,7 +64,7 @@ function normalizeText(raw: string): string {
   return raw.replace(/\s+/g, ' ').trim()
 }
 
-const SYSTEM_TEXT_PREFIX_RE = /^(?:<system-reminder>|<system_notice>|<goal_|Team message from |Background subagent |Agent [^\n:]+ sent a message:)/
+const SYSTEM_TEXT_PREFIX_RE = /^(?:<system-reminder>|<system_notice>|<goal_|Team message from |Background subagent |Agent [^\n:]+ sent a message:|Time sampled while preparing )/
 const INLINE_SYSTEM_TAG_RE = /<(?:system-reminder|system_notice|goal_round)>[\s\S]*?<\/(?:system-reminder|system_notice|goal_round)>/gi
 const MARKDOWN_HEADING_RE = /^#{1,6}\s+/
 const DRAFT_TEMPLATE_PREFIX_RES: readonly RegExp[] = [
@@ -95,6 +95,11 @@ function cleanMessageTextForTitle(raw: string): string {
     if (cur === before) break
   }
   return cur
+}
+
+function isNonUserMessageSource(source: unknown): boolean {
+  if (!isRecord(source)) return false
+  return typeof source.kind === 'string' && source.kind !== 'user'
 }
 
 function isNonSystemText(text: string): boolean {
@@ -147,9 +152,18 @@ function extractTextFromContent(content: unknown): string | undefined {
     return cleaned.length > 0 ? cleaned : undefined
   }
   if (!Array.isArray(content)) return undefined
+  let sawFirstText = false
   const parts: string[] = []
   for (const block of content) {
     if (!isRecord(block) || block.type !== 'text' || typeof block.text !== 'string') continue
+    const rawTrimmed = normalizeText(block.text)
+    if (!sawFirstText && rawTrimmed.length > 0) {
+      sawFirstText = true
+      if (SYSTEM_TEXT_PREFIX_RE.test(rawTrimmed)) {
+        const cleanedFirst = cleanMessageTextForTitle(block.text)
+        if (!isNonSystemText(cleanedFirst)) return undefined
+      }
+    }
     const cleaned = cleanMessageTextForTitle(block.text)
     if (isNonSystemText(cleaned)) {
       parts.push(cleaned)
@@ -163,7 +177,7 @@ function extractTextFromContent(content: unknown): string | undefined {
 function extractInboxText(data: unknown): string | undefined {
   if (!isRecord(data) || !Array.isArray(data.inserted)) return undefined
   for (const item of data.inserted) {
-    if (!isRecord(item)) continue
+    if (!isRecord(item) || isNonUserMessageSource(item.source)) continue
     const fromContent = extractTextFromContent(item.content)
     if (fromContent) return fromContent
     if (typeof item.text === 'string') {
@@ -230,6 +244,7 @@ export function deriveFallbackSessionTitle(
       const goalTitle = extractGoalObjectiveTitle(event.data)
       if (isUsableTitle(goalTitle) && !isPlaceholderCoachTitle(goalTitle)) latestGoalTitle = goalTitle
     } else if (event.type === 'user/message' && firstUser === undefined) {
+      if (isRecord(event.data) && isNonUserMessageSource(event.data.source)) continue
       const text = isRecord(event.data) ? extractTextFromContent(event.data.content) : undefined
       if (isUsableTitle(text) && !isPlaceholderCoachTitle(text)) firstUser = text
     } else if (event.type === 'agent/inbox/spliced' && firstInbox === undefined) {

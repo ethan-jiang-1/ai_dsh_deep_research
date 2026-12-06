@@ -180,16 +180,22 @@ try {
     await sleep(4_000)
   }
 
-  // ④ 展右栏 → 点「研究状态」胶囊 → 等活标题翻转 + 横幅行。
+  // ④ 展右栏 → 打开「研究状态」页签（V5.5 引导页主按钮 data-testid="guide-open-status"；
+  //    若 HITL 挂起已自动拉起状态页签则直接认领）→ 等活标题翻转 + 横幅行。
   const expand = page.getByRole('button', { name: /Open right sidebar|打开右侧边栏/i })
   if (await expand.count() > 0) await expand.first().click({ timeout: 8_000 }).catch(() => {})
   await sleep(1_500)
-  const capsule = page.getByRole('button', { name: TAB_TEXT.status }).first()
-  const capOk = await capsule.isVisible({ timeout: 12_000 }).catch(() => false)
-  step(capOk, '「研究状态」guide 胶囊在场')
+  const statusAlreadyOpen = await page.locator('[data-research-face]').first().isVisible({ timeout: 2_000 }).catch(() => false)
+  const guideStatusBtn = page.locator('[data-testid="guide-open-status"]').first()
+  const legacyCapsule = page.getByRole('button', { name: TAB_TEXT.status }).first()
+  const guideBtnOk = !statusAlreadyOpen && await guideStatusBtn.isVisible({ timeout: 10_000 }).catch(() => false)
+  const legacyCapOk = !statusAlreadyOpen && !guideBtnOk && await legacyCapsule.isVisible({ timeout: 4_000 }).catch(() => false)
+  const capOk = statusAlreadyOpen || guideBtnOk || legacyCapOk
+  step(capOk, '「研究状态」页签入口在场（自动拉起或 guide-open-status）', statusAlreadyOpen ? 'already-open' : (guideBtnOk ? 'guide-open-status' : 'legacy-capsule'))
   step(pageErrors.length === 0, '页面无未捕获 pageerror', pageErrors.slice(0, 2).join(' | ').slice(0, 200))
   if (capOk) {
-    await capsule.click({ timeout: 5_000 }).catch(() => {})
+    if (guideBtnOk) await guideStatusBtn.click({ timeout: 5_000 }).catch(() => {})
+    else if (legacyCapOk) await legacyCapsule.click({ timeout: 5_000 }).catch(() => {})
     let titleFlipped = false
     let bannerShown = false
     let diagPrinted = false

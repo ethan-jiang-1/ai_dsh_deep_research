@@ -173,7 +173,7 @@ const collectLabels = (o, labels) => {
  * 子 agent 会话、只在用户消息里被提及，都不构成见证。`contract` = 契约纪元
  * （YYYY-MM-DD）：早于它的事件不计（删后重开同名 slug 不继承旧见证）。
  * @param {string} sessionsRoot @param {string} slug @param {{ readLog?: (path: string) => string | null, contract?: string | null }} [opts]
- * @returns {{logs:number, boundLogs:number, presented:Array, replies:Array, stalePresented:number, staleReplies:number, boundSessions:Array<{sessionId:string, group:string}>, latestAsk?:any, latestReply?:any}}
+ * @returns {{logs:number, boundLogs:number, presented:Array, replies:Array, stalePresented:number, staleReplies:number, boundSessions:Array<{sessionId:string, group:string, logPath:string}>, latestAsk?:any, latestReply?:any}}
  */
 export function scanWitnessLogs(sessionsRoot, slug, { readLog = emptyOnUnreadableLogReader, contract = null } = {}) {
   const out = /** @type {any} */ ({ logs: 0, boundLogs: 0, presented: [], replies: [], stalePresented: 0, staleReplies: 0, boundSessions: [], latestAsk: undefined, latestReply: null })
@@ -196,7 +196,7 @@ export function scanWitnessLogs(sessionsRoot, slug, { readLog = emptyOnUnreadabl
       const sessionId = basename(dirname(p))
       const group = basename(dirname(dirname(p)))
       if (!out.boundSessions.some((s) => s.sessionId === sessionId)) {
-        out.boundSessions.push({ sessionId, group })
+        out.boundSessions.push({ sessionId, group, logPath: p })
       }
       const asks = new Map()
       for (const e of events) {

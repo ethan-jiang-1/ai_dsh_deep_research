@@ -16,18 +16,13 @@
 
 ## 活跃列表
 
-| 卡 | 级别 | 状态 | 一句话 |
-|---|---|---|---|
-| [BUG-680](BUG-680-headless-loader-smoke-fixtures-missing-sandbox-policy-override.md) | P1 | 修复就绪 | 0.2.2 headless loader-smoke 夹具禁用 `headless-startup` 后未覆盖 `sandbox-policy`，导致 `method-library-tool.e2e` 与 `model-experience.e2e` 22 行挂起失败 |
-| [BUG-681](BUG-681-silent-zone-audit-cannot-read-single-level-sessions-dir.md) | P1 | 修复就绪 | `silent-zone-core` 的 `defaultReadLogOf` 只扫两层目录，导致 `--sessions` 指向单层会话目录时 `run-accept.e2e` 报 `UNATTESTED` |
-| [BUG-682](BUG-682-session-title-fallback-leaks-022-time-context-and-multiblock-agent-messages.md) | P1 | 修复就绪 | `session-title-fallback` 未按 `source.kind` 过滤非用户注入，导致 0.2.2 `time-context` 与多块 `agent-message`/`subagent-settled` 泄漏为会话标题 |
-| [BUG-683](BUG-683-research-graph-resolve-exec-ignores-task-owner-id-and-summary-running.md) | P2 | 修复就绪 | `ResearchGraphTab.resolveExec` 忽略 0.2.2 `TeamTaskView.ownerId` 且未复用 `member.running` 回退 |
-| [BUG-684](BUG-684-client-hitl-smoke-uses-pre-v55-guide-button-selector.md) | P2 | 修复就绪 | `client-hitl.entry` 仍用 V5.5 之前按钮文案选择器定位研究状态入口，导致真模型 HITL 冒烟失败 |
-| [BUG-685](BUG-685-cdp-probe-click-row-missing-await-and-v55-sidebar-collapse.md) | P1 | 修复就绪 | `cdp-probe` 的 `clickRowByText` 漏写 `await` 且未展开 V5.5 折叠侧栏，导致 `cdp-ask.entry` 切会话失效并向空白会话误发消息 |
+（当前无活跃缺陷卡；全部 0.2.2 迁移与探索性测试缺陷 `BUG-680`–`BUG-686` 已修复并归档至 [`../_archived/fixed_bugs/`](../_archived/fixed_bugs/README.md)。）
 
 ---
 
 ## 最近归档
+
+- 2026-12-07：DSH 0.2.2 迁移回归、探索性测试与 Node 24 打包对齐批（BUG-680…686：7 卡全量先红后绿修复并归档至 [fixed 池](../_archived/fixed_bugs/README.md)）
 
 - 2026-12-05：第二轮驾驶舱 UI/UX 与跨面闭环批（BUG-657…679）（批 Note = [2026-12-05-cockpit-round2-23-bug-batch](../../notes/implemented/bug-fix/2026-12-05-cockpit-round2-23-bug-batch.md)；23 卡全量红→绿修复并归档至 [fixed 池](../_archived/fixed_bugs/README.md)）
 

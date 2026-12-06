@@ -94,7 +94,7 @@ export function encodeSessionLog(text) {
   if (newline === -1) throw new Error('seed-home: 会话日志缺少 header 行（首行没有换行符）')
   const header = text.slice(0, newline + 1)
   const rest = text.slice(newline + 1)
-  if (!zlib.zstdCompressSync) throw new Error('seed-home: 当前 Node 缺 zlib.zstdCompressSync（需 node >= 22.15；本仓 engines = ^22.19 || >=24）')
+  if (!zlib.zstdCompressSync) throw new Error('seed-home: 当前 Node 缺 zlib.zstdCompressSync（本仓 engines.node = >=24.9.0）')
   const frames = [zlib.zstdCompressSync(Buffer.from(header, 'utf8'))]
   if (rest.length > 0) frames.push(zlib.zstdCompressSync(Buffer.from(rest, 'utf8')))
   return Buffer.concat(frames)

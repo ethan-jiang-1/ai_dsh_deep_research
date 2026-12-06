@@ -29,10 +29,10 @@ bad() { echo "FAIL $*" >&2; missing=$((missing + 1)); }
 would() { echo "todo $*（--check 只读；去掉 --check 执行）"; missing=$((missing + 1)); }
 
 # ① 解释器与包管理器
-if command -v node >/dev/null 2>&1 && node -e 'const [m,n]=process.versions.node.split(".").map(Number); process.exit(m>=24||(m===22&&n>=19)?0:1)' 2>/dev/null; then
-  ok "Node $(node --version)（满足 ^22.19.0 || >=24.0.0）"
+if command -v node >/dev/null 2>&1 && node -e 'const [m,n]=process.versions.node.split(".").map(Number); process.exit(m>24||(m===24&&n>=9)?0:1)' 2>/dev/null; then
+  ok "Node $(node --version)（满足 >=24.9.0）"
 else
-  bad "Node 不满足 ^22.19.0 || >=24.0.0（当前 $(node --version 2>/dev/null || echo '不可用')）——升级 Node"
+  bad "Node 不满足 >=24.9.0（当前 $(node --version 2>/dev/null || echo '不可用')）——升级 Node"
 fi
 if command -v pnpm >/dev/null 2>&1; then
   ok "pnpm $(pnpm --version)"

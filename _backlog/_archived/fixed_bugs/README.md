@@ -6,6 +6,13 @@
 
 | Bug | 标题 | 修复 commit | 日期 |
 |---|---|---|---|
+| [BUG-686](BUG-686-ci-workflows-and-bootstrap-still-pin-node-22-against-022-node-24-requirement.md) | 全部 5 份 CI 工作流（8 job）、bootstrap.sh 与 doctor 对齐 0.2.2 Node >=24.9.0 要求并补齐机械守卫 | （BUG-680…686 0.2.2 迁移回归批） | 2026-12-07 |
+| [BUG-685](BUG-685-cdp-probe-click-row-missing-await-and-v55-sidebar-collapse.md) | cdp-probe clickRowByText 补齐 await/V5.5 折叠区展开与 --open-session 失手显红，cdp-ask.entry 9/9 全绿 | （BUG-680…686 0.2.2 迁移回归批） | 2026-12-07 |
+| [BUG-684](BUG-684-client-hitl-smoke-uses-pre-v55-guide-button-selector.md) | client-hitl.entry 对齐 V5.5 guide-open-status 与自动拉起状态页签，真模型 HITL 冒烟全绿 | （BUG-680…686 0.2.2 迁移回归批） | 2026-12-07 |
+| [BUG-683](BUG-683-research-graph-resolve-exec-ignores-task-owner-id-and-summary-running.md) | ResearchGraphTab 与 plan-graph 补齐 0.2.2 TeamTaskView.ownerId 解析与 summaries.running 回退 | （BUG-680…686 0.2.2 迁移回归批） | 2026-12-07 |
+| [BUG-682](BUG-682-session-title-fallback-leaks-022-time-context-and-multiblock-agent-messages.md) | session-title-fallback 补齐 source.kind 白名单与多块首块系统前缀熔断，阻止 0.2.2 系统注入泄漏 | （BUG-680…686 0.2.2 迁移回归批） | 2026-12-07 |
+| [BUG-681](BUG-681-silent-zone-audit-cannot-read-single-level-sessions-dir.md) | silent-zone-core defaultReadLogOf 兼容单层 --sessions 扫描路径并保 UNATTESTED 负控，run-accept.e2e 全绿 | （BUG-680…686 0.2.2 迁移回归批） | 2026-12-07 |
+| [BUG-680](BUG-680-headless-loader-smoke-fixtures-missing-sandbox-policy-override.md) | 两份 headless loader-smoke 夹具补齐 0.2.2 sandbox-policy 覆盖行，method-library-tool 与 model-experience 全绿 | （BUG-680…686 0.2.2 迁移回归批） | 2026-12-07 |
 | [BUG-679](BUG-679-research-defaults-slash-command-unsearchable-by-localized-label.md) | research-commands 非空查询先向 baseFn 取全量并在本地化显示标题后走 rankByName 过滤 | （BUG-657…679 第二轮批） | 2026-12-05 |
 | [BUG-678](BUG-678-collapsed-sidebar-silently-drops-notices-and-replays-stale-on-expand.md) | Toast 移出 !wide 分支即时在折叠侧栏弹出提示且展开不再延迟回放陈旧 noticeBar | （BUG-657…679 第二轮批） | 2026-12-05 |
 | [BUG-677](BUG-677-workspace-switch-double-confirms-and-delete-effect-spontaneously-prompts.md) | 工作区点选切仅触发单次 guardLeave，外部删除走只清零不弹确认的 onReconcileWorkspacePath | （BUG-657…679 第二轮批） | 2026-12-05 |

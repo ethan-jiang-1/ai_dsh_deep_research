@@ -189,3 +189,105 @@ test('0.2.2 send_message 署名「Agent <name> sent a message:」不得被误采
   ])
   assert.equal(title, '评估 2026 年 HBM4 良率格局')
 })
+
+// 负例留证 2026-12-07：BUG-682——修复前未按 `source.kind` 过滤也未拦截 `Time sampled while preparing `，本用例先红报 `'Time sampled while preparing turn 1, st…' !== 'lead · research'`；红配方：移除 `isNonUserMessageSource` 或 `Time sampled while preparing ` 前缀规则 → 本用例红。
+test('BUG-682：0.2.2 time-context 与多块 agent-message / subagent-settled 绝不泄漏为会话标题，普通多块人类消息仍正常采纳', () => {
+  const header = { id: 's-682', createdAt: 1000, cwd: '/ws/research', agentPreset: 'lead' }
+  const fallbackOnly = deriveFallbackSessionTitle(header, [
+    {
+      type: 'user/message',
+      seq: 1,
+      data: {
+        source: { kind: 'time-context', form: 'snapshot' },
+        content: [{ type: 'text', text: 'Time sampled while preparing turn 1, step 1: 2026-12-07T00:12:48+08:00' }],
+      },
+    },
+    {
+      type: 'user/message',
+      seq: 2,
+      data: {
+        source: { kind: 'agent-message', form: 'relay', senderSessionId: 'c1' },
+        content: [
+          { type: 'text', text: 'Agent probe-analyst sent a message: ' },
+          { type: 'text', text: '预检就绪-ANALYST' },
+        ],
+      },
+    },
+    {
+      type: 'user/message',
+      seq: 3,
+      data: {
+        source: { kind: 'subagent-settled', form: 'notice', senderSessionId: 'c1' },
+        content: [
+          { type: 'text', text: 'Background subagent probe-analyst finished.' },
+          { type: 'text', text: 'Its closing message:' },
+          { type: 'text', text: '已完成全部核验' },
+        ],
+      },
+    },
+    {
+      type: 'agent/inbox/spliced',
+      seq: 4,
+      data: {
+        inserted: [
+          {
+            source: { kind: 'agent-message', form: 'relay' },
+            content: [
+              { type: 'text', text: 'Agent probe-scout sent a message: ' },
+              { type: 'text', text: '预检就绪-SCOUT' },
+            ],
+          },
+        ],
+      },
+    },
+  ])
+  assert.equal(fallbackOnly, 'lead · research', `系统/代理消息不应泄漏为标题，实际：${fallbackOnly}`)
+
+  // 无 source 旧形态多块：首块命中系统前缀时，后续正文块也不得穿透
+  const legacyMultiblock = deriveFallbackSessionTitle(header, [
+    {
+      type: 'user/message',
+      seq: 1,
+      data: {
+        content: [
+          { type: 'text', text: 'Agent scout-1 sent a message: ' },
+          { type: 'text', text: '不应穿透的队员正文' },
+        ],
+      },
+    },
+    {
+      type: 'user/message',
+      seq: 2,
+      data: {
+        content: [
+          { type: 'text', text: 'Time sampled while preparing turn 1, step 1: 2026-12-07' },
+        ],
+      },
+    },
+  ])
+  assert.equal(legacyMultiblock, 'lead · research')
+
+  // 正例：真实多块人类消息（source.kind === 'user' 或无 source）正常采纳
+  const realHuman = deriveFallbackSessionTitle(header, [
+    {
+      type: 'user/message',
+      seq: 1,
+      data: {
+        source: { kind: 'time-context', form: 'snapshot' },
+        content: [{ type: 'text', text: 'Time sampled while preparing turn 1, step 1: 2026-12-07' }],
+      },
+    },
+    {
+      type: 'user/message',
+      seq: 2,
+      data: {
+        source: { kind: 'user', rpcId: 'r1' },
+        content: [
+          { type: 'text', text: '对比 2026 年' },
+          { type: 'text', text: '开源推理引擎吞吐' },
+        ],
+      },
+    },
+  ])
+  assert.equal(realHuman, '对比 2026 年 开源推理引擎吞吐')
+})

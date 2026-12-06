@@ -328,7 +328,8 @@ export function attentionOf(
 
     if (status === 'pending') {
       const blockedBy = task.blockedBy ?? []
-      if (task.ready === true && owner === undefined) {
+      const hasOwner = owner !== undefined || (typeof task.ownerId === 'string' && task.ownerId.trim() !== '')
+      if (task.ready === true && !hasOwner) {
         items.push({
           taskId: task.id,
           reason: 'unassigned',

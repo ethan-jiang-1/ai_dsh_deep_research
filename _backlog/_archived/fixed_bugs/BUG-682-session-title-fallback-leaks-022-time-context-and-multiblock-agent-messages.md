@@ -1,12 +1,13 @@
 ---
-status: 修复就绪
+status: 已修
 severity: P1
 opened: 2026-12-07
+closed: 2026-12-07
 ---
 
 # BUG-682：session-title-fallback 未按 source.kind 过滤非用户注入，导致 0.2.2 time-context 与多块 agent-message / subagent-settled 泄漏为会话标题
 
-> 严重级别：P1｜发现：2026-12-07｜状态：修复就绪
+> 严重级别：P1｜发现：2026-12-07｜状态：已修 — 补齐 source.kind 白名单与多块首块系统前缀熔断，去向：none — 纯函数局部加固，审查：agent（2026-12-07）
 
 ## 症状
 
@@ -73,3 +74,30 @@ assert.ok(!t3.includes("Its closing message"), `subagent-settled block[1] leaked
 1. 上述 3 类 0.2.2 系统注入（含带/不带 `source.kind` 及多块 `content[]` 变体）均不污染标题，回退到真实用户消息或 `preset · workspace`；
 2. 负控/正例：真实多块人类用户消息（`source: { kind: 'user' }` 或无 `source`）仍正常提取首条标题；
 3. `tests/pack/contract/session-title-fallback.spec.mjs` 与 `pnpm test` 全绿。
+
+## 修复关联
+
+- 落地：`session-title-fallback.ts` 对 `user/message` 与 `agent/inbox/spliced` 按 `isNonUserMessageSource` 过滤非 `user` 源，并增加 `Time sampled while preparing ` 前缀与多块首块熔断。
+
+## 修复落地（2026-12-07）
+
+```json fix-evidence
+{
+  "changes": [
+    "packages/deep-research-pack/src/session-title-fallback.ts",
+    "tests/pack/contract/session-title-fallback.spec.mjs"
+  ],
+  "red": {
+    "command": "TSX_TSCONFIG_PATH=\"$(pwd -P)/tsconfig.tsx.json\" node --import tsx/esm --test tests/pack/contract/session-title-fallback.spec.mjs",
+    "exit": 1,
+    "output": "AssertionError: 'Time sampled while preparing turn 1, st…' !== 'lead · research'"
+  },
+  "green": {
+    "command": "TSX_TSCONFIG_PATH=\"$(pwd -P)/tsconfig.tsx.json\" node --import tsx/esm --test tests/pack/contract/session-title-fallback.spec.mjs",
+    "exit": 0
+  },
+  "guard": {
+    "path": "tests/pack/contract/session-title-fallback.spec.mjs"
+  }
+}
+```
