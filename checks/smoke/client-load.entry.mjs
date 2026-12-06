@@ -38,8 +38,7 @@ const arg = (name, fallback) => {
   const i = process.argv.indexOf(`--${name}`)
   return i === -1 ? fallback : process.argv[i + 1]
 }
-const PORT_ARG = arg('port', null)
-const parsedPort = PORT_ARG === null ? null : parsePort(PORT_ARG)
+const parsedPort = arg('port', null) === null ? null : parsePort(arg('port', null))
 if (parsedPort !== null && !parsedPort.ok) { console.error(`client-load.entry: --port ${parsedPort.error}`); process.exit(2) }
 const EXPLICIT_PORT = parsedPort === null ? null : parsedPort.port
 let PORT = EXPLICIT_PORT === null ? await pickFreePort() : EXPLICIT_PORT
@@ -153,10 +152,10 @@ if (isolatedHome !== null) {
   }
 }
 
-const TEAM_ROW = '\n    - id: agent-team\n      name: \'@deepseek-ai/dsh-experimental-agent-team\'\n      config: { maxMembers: 8, maxTasks: 256, maxPendingMessagesPerMember: 64, maxMessageBytes: 65536, disposalTimeoutMs: 5000 }\n    - id: ui-agent-team\n      name: \'@deepseek-ai/dsh-experimental-client-ui-agent-team\'\n'
+// 0.2.2 起 agent-team / ui-agent-team 由 dsh-base 与 dsh-web-app 原生内置，无需再手拼 TEAM_ROW。
 const teamPatchPath = join(ROOT, 'runtime', 'smoke-workspace', 'client-load-team.overlay.yml')
 mkdirSync(dirname(teamPatchPath), { recursive: true })
-writeFileSync(teamPatchPath, readFileSync(join(ROOT, 'tools', 'record', 'research.overlay.yml'), 'utf8') + TEAM_ROW, 'utf8')
+writeFileSync(teamPatchPath, readFileSync(join(ROOT, 'tools', 'record', 'research.overlay.yml'), 'utf8'), 'utf8')
 
 const rpc = makeRpc({ prefix: 'cls-', errorOf: (ep, body) => `${ep} 失败：${JSON.stringify(body?.result?.error ?? body).slice(0, 200)}` })
 
@@ -399,9 +398,10 @@ try {
         if (graphSegOk) {
           await graphSeg.click({ timeout: 4_000 }).catch(() => {})
           const embGraphOk = await page.locator('[data-testid="status-embedded-graph"]').first().waitFor({ state: 'visible', timeout: 5_000 }).then(() => true).catch(() => false)
+          await page.locator('[data-testid="status-embedded-graph"] [data-dag-mode]').first().waitFor({ state: 'visible', timeout: 5_000 }).catch(() => {})
+          await wait(300)
           step(embGraphOk, '状态页签内切换至嵌入式「推理脉络」图谱成功')
-          const overviewSeg = page.locator('[data-testid="status-view-switch"]').getByRole('tab', { name: /进度与覆盖|Progress & coverage/ }).first()
-          await overviewSeg.click({ timeout: 4_000 }).catch(() => {})
+          await page.locator('[data-testid="status-view-switch"]').getByRole('tab', { name: /进度与覆盖|Progress & coverage/ }).first().click({ timeout: 4_000 }).catch(() => {})
           await wait(250)
         }
 

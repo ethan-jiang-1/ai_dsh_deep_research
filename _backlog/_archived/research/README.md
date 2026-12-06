@@ -14,6 +14,7 @@
 
 | 名头 | 材料 | 历史消费者 | 产出的卡 | 归档 |
 |---|---|---|---|---|
+| [dsh-022-upgrade-assessment/](dsh-022-upgrade-assessment/README.md) · DSH 0.2.1 → 0.2.2 升级评估与风险摸底 | 2 份 | [DSH 0.2.2 迁移发版卡](../settled_issues/2026-12-06-upgrade-dsh-022.md) | [同左](../settled_issues/2026-12-06-upgrade-dsh-022.md)（已结）、[Note](../../../notes/implemented/process/2026-12-06-vendor-pin-bump-022rc5.md) | 2026-12-06 |
 | [zero-confusion-native-research-ux/](zero-confusion-native-research-ux/README.md) · V5.5 零困惑原生研究 UX：四幕式决策可信度工作室与 DSH 零误伤底座收口 | 1 份 + HTML 原型 | [V5.5 零困惑原生研究 UX 卡](../settled_issues/2026-12-06-v55-zero-confusion-native-research-ux.md) | [同左](../settled_issues/2026-12-06-v55-zero-confusion-native-research-ux.md)（已结）、[Note](../../../notes/implemented/feature/2026-12-06-v55-zero-confusion-native-research-ux.md) | 2026-12-06 |
 | [preset-surface-and-visibility/](preset-surface-and-visibility/README.md) · 单用户入口（Lead）深研产品的 Preset 零选择器架构与原生能力复用 | 1 份 | [单入口 Preset 零选择器卡](../settled_issues/2026-12-06-single-entry-preset-surface.md) | [同左](../settled_issues/2026-12-06-single-entry-preset-surface.md)（已结）、[Note](../../../notes/implemented/feature/2026-12-06-single-entry-preset-surface.md) | 2026-12-06 |
 | [sidebar-research-ux/](sidebar-research-ux/README.md) · 左侧栏研究心智重塑与「正式研究 / 临时对话」隔离 UX 调研 | 2 份 + HTML 原型 | [管理者无痛研究参谋台卡](../settled_issues/2026-12-04-manager-research-sidebar-ux.md) | [同左](../settled_issues/2026-12-04-manager-research-sidebar-ux.md)（已结，Slice 3 模型面转 triggers）、[Note](../../../notes/implemented/feature/2026-12-04-manager-research-sidebar-ux.md) | 2026-12-05 |

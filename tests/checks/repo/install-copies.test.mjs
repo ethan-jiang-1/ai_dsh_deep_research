@@ -29,18 +29,17 @@ const versionDocs = [
 
 const PROFILE = /--from-default-profile\s+web\s+--dump-default-config/
 const PACK_ADD = /dsh plugin --profile deep-research add\s+(?:file:|"?dsh-deep-research-pack@)/
-const TEAM_ADD = /dsh plugin --profile deep-research add\s+"?@deepseek-ai\/dsh-experimental-agent-team-profile@/
+const LEGACY_TEAM_ADD = /dsh plugin --profile deep-research add\s+"?@deepseek-ai\/dsh-experimental-agent-team-profile@/
 const LATEST_CMD = /^[ \t]*dsh plugin --profile deep-research add[^\n]*@latest/m
 
-test('live install docs: profile bootstrap before pack add, pack before team layer, zero @latest', () => {
+test('live install docs: profile bootstrap before pack add, zero legacy agent-team-profile add, zero @latest', () => {
   for (const rel of installDocs) {
     const text = readFileSync(join(ROOT, rel), 'utf8')
     const profile = text.search(PROFILE)
     const packIdx = text.search(PACK_ADD)
-    const team = text.search(TEAM_ADD)
     assert.ok(profile >= 0, `${rel}: 缺 --from-default-profile web --dump-default-config`)
     assert.ok(packIdx > profile, `${rel}: pack add 不在 profile bootstrap 之后`)
-    assert.ok(team > packIdx, `${rel}: 团队层不在 pack add 之后`)
+    assert.doesNotMatch(text, LEGACY_TEAM_ADD, `${rel}: 0.2.2 已原生内置 Agent Teams，不得再教安装已退役的 agent-team-profile`)
     assert.doesNotMatch(text, LATEST_CMD, `${rel}: 出现 @latest 安装命令`)
   }
 })

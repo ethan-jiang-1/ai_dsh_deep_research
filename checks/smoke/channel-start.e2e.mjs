@@ -147,8 +147,8 @@ async function instance(name, { home, state, ready: allowReady = true, fail = fa
     put(join(mirror, rel), readFileSync(join(source, rel)))
   }
   put(join(profile, 'package.json'), JSON.stringify({
-    dependencies: { 'dsh-deep-research-pack': 'file:fixture', '@deepseek-ai/dsh-experimental-agent-team-profile': '1.0.0' },
-    dsh: { profile: { bundles: ['dsh-deep-research-pack', '@deepseek-ai/dsh-experimental-agent-team-profile'] } },
+    dependencies: { 'dsh-deep-research-pack': 'file:fixture' },
+    dsh: { profile: { bundles: ['dsh-deep-research-pack'] } },
   }))
   put(join(profile, 'cordis.patch.yml'), '[]\n')
   if (allowReady) put(join(fixture, 'allow-ready'), '')

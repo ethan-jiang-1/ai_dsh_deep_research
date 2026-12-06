@@ -105,3 +105,15 @@ test('位置门禁的未知落点有常驻注入案例（BUG-191）', () => {
   assert.ok(caseIds.has('test-placement-symlink-dir'),
     'BUG-207：缺 symlink 注入案例——tests/ 下的不可执行链接目录没有反证');
 });
+
+test('pin-agreement 历史层豁免：_backlog/_archived/ 与历史 notes/ 豁免，活跃 _backlog/ 与 AGENTS/README 仍受检', async () => {
+  const { isPinAgreementExcluded } = await import('../../../checks/lib/harness/gates-cases.mjs');
+  assert.equal(isPinAgreementExcluded('_backlog/_archived/settled_issues/2026-12-06-example.md'), true);
+  assert.equal(isPinAgreementExcluded('_backlog/_archived/research/demo/README.md'), true);
+  assert.equal(isPinAgreementExcluded('notes/implemented/process/2026-11-01-old.md'), true);
+  assert.equal(isPinAgreementExcluded('_backlog/issues/2026-12-06-active.md'), false, '活跃 issue 必须受 pin-agreement 检查');
+  assert.equal(isPinAgreementExcluded('_backlog/methods/class-level-guards.md'), false, '活跃 methods 必须受 pin-agreement 检查');
+  assert.equal(isPinAgreementExcluded('notes/README.md'), false);
+  assert.equal(isPinAgreementExcluded('notes/AGENTS.md'), false);
+  assert.equal(isPinAgreementExcluded('AGENTS.md'), false);
+});

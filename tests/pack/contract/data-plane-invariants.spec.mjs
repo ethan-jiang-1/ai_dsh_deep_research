@@ -79,10 +79,10 @@ test('回执三态：手册两处副本都写明 install-only 降级（不可履
   }
 })
 
-test('README 保留 secret/portability 说明，且 N2 承重依赖已披露', () => {
+test('README 保留 secret/portability 说明，且 N1 原生团队依赖已披露（0.2.2 零 N2 experimental 依赖）', () => {
   const readme = readFileSync(join(PACK, 'README.md'), 'utf8')
   assert.match(readme, /Secrets exist only in DSH credentials/, '数据卡缺秘密面说明')
   assert.match(readme, /Run bundles, the method library, and project research defaults travel with the\s+workspace/, '数据卡缺可移植说明')
-  assert.match(readme, /N2 experimental/, 'N2 实验依赖未披露')
-  assert.match(readme, /experimental-client-ui-agent-team/, 'client 侧 N2 peer 未披露')
+  assert.match(readme, /@deepseek-ai\/dsh-client-ui-agent-team/, 'client 侧原生团队 peer 未披露')
+  assert.match(readme, /no N2 experimental/, '0.2.2 零 N2 experimental 声明缺席')
 })

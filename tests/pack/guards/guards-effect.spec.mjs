@@ -7,6 +7,7 @@ import { join } from 'node:path'
 import { Context } from '../../../vendor/dsh/vendor/cordis/src/index.ts'
 import SystemPrompt from '../../../vendor/dsh/packages/core/system-prompt/src/index.ts'
 import ToolRuntime, { defineTool } from '../../../vendor/dsh/packages/core/tools/src/index.ts'
+import * as NativeToolExecutor from '../../../vendor/dsh/packages/core/tool-executor-native/src/index.ts'
 import { SESSION_FORMAT_VERSION, Session, SessionId } from '../../../vendor/dsh/packages/core/session/src/index.ts'
 import { createMessage, ToolCallId } from '../../../vendor/dsh/packages/llm/llm/src/index.ts'
 import { apply, inject, name as guardsPluginName } from '../../../packages/deep-research-pack/src/guards/index.ts'
@@ -95,8 +96,9 @@ async function createRuntimeHarness(cwd) {
   const ctx = new Context()
   await ctx.plugin(SystemPrompt, {})
   await ctx.plugin(ToolRuntime)
+  await ctx.plugin(/** @type {any} */ (NativeToolExecutor))
 
-  const counts = { write: 0, edit: 0, present: 0, spawn_teammate: 0, team_task_update: 0, wait_agent: 0 }
+  const counts = { write: 0, edit: 0, present: 0, ask_user_question: 0, create_goal: 0, team_task_update: 0, wait_agent: 0, send_message: 0 }
   ctx.tools.register(defineTool({
     name: 'write',
     description: 'write file',
@@ -173,7 +175,7 @@ async function createRuntimeHarness(cwd) {
     },
   }))
 
-  for (const teamTool of ['spawn_teammate', 'team_task_update', 'wait_agent']) {
+  for (const teamTool of ['ask_user_question', 'create_goal', 'team_task_update', 'wait_agent', 'send_message']) {
     ctx.tools.register(defineTool({
       name: teamTool,
       description: teamTool,
@@ -190,24 +192,33 @@ async function createRuntimeHarness(cwd) {
   }
 
   const presetMap = new WeakMap()
-  const memberMap = new WeakMap()
-  const projState = new WeakMap()
+  const sessionPresetMap = new WeakMap()
+  const rootMap = new WeakMap()
+  const nameMap = new WeakMap()
 
   ctx.provide('workingDirectory', { get: () => cwd })
-  ctx.provide('agentPresets', { composedPreset: (agentCtx) => presetMap.get(agentCtx) })
-  ctx.provide('agentTeams', { tryMembership: (agent) => memberMap.get(agent) })
-  ctx.provide('sessionProjections', { stateOf: (session, key) => (key === 'agentPreset' ? projState.get(session) : undefined) })
+  ctx.provide('agentPresets', {
+    composedPreset: (agentCtx) => presetMap.get(agentCtx),
+    presetForSession: (session) => sessionPresetMap.get(session) ?? null,
+  })
+  ctx.provide('subagents', {
+    rootOf: (agent) => rootMap.get(agent) ?? agent,
+    namesOf: (agent) => nameMap.get(agent) ?? { self: 'lead', parent: undefined },
+  })
 
   const fiber = ctx.plugin({ name: guardsPluginName, inject: [...inject], apply })
   await fiber.await()
 
-  function makeAgent(id, { preset, teamMemberName, teamRole, loadedSkill } = {}) {
+  function makeAgent(id, { preset, teamMemberName, parentAgent, loadedSkill } = {}) {
+    const isChild = parentAgent !== undefined || teamMemberName !== undefined
     const session = Session.create(SessionId(id), [], {
       version: SESSION_FORMAT_VERSION,
       id: SessionId(id),
       createdAt: Date.now(),
       cwd,
       isSeeded: false,
+      ...(preset === undefined ? {} : { agentPreset: preset }),
+      ...(isChild ? { origin: 'subagent' } : {}),
     })
     if (loadedSkill) {
       const msg = createMessage({
@@ -225,23 +236,35 @@ async function createRuntimeHarness(cwd) {
     const agentCtx = new Context()
     if (preset !== undefined) {
       presetMap.set(agentCtx, preset)
-      projState.set(session, preset)
+      sessionPresetMap.set(session, preset)
     }
     const agent = { id: SessionId(id), ctx: agentCtx, session }
-    if (teamMemberName !== undefined || teamRole !== undefined) {
-      memberMap.set(agent, { name: teamMemberName ?? id, role: teamRole ?? teamMemberName })
+    if (isChild) {
+      rootMap.set(agent, parentAgent ?? { id: SessionId('root-lead') })
+      nameMap.set(agent, { self: teamMemberName ?? id, parent: 'lead' })
+    } else {
+      rootMap.set(agent, agent)
+      nameMap.set(agent, { self: 'lead', parent: undefined })
     }
     return agent
   }
 
   async function runTool(toolName, args, agent) {
-    return ctx.tools.execute({
+    const callId = ToolCallId(`call-${toolName}-${Math.random().toString(36).slice(2)}`)
+    const batch = await ctx.tools.execute({
       signal: new AbortController().signal,
-      callId: ToolCallId(`call-${toolName}-${Math.random().toString(36).slice(2)}`),
-      name: toolName,
-      arguments: args,
+      calls: [{
+        type: 'tool-call',
+        id: callId,
+        name: toolName,
+        arguments: JSON.stringify(args),
+      }],
       ...(agent === undefined ? {} : { agent }),
     })
+    return {
+      ...batch.results[0].result,
+      ...(batch.additionalContexts.length > 0 ? { additionalContexts: batch.additionalContexts } : {}),
+    }
   }
 
   return { ctx, fiber, counts, makeAgent, runTool }
@@ -516,39 +539,59 @@ test('guards ④：HMR fiber.dispose() 彻底撤回 guard 与 post-execute 钩�
   }
 })
 
-test('guards ⑤：非 Lead 角色禁用 Team 编排工具；Teammate 禁再建队但可更新任务板；Method Editor 禁写 drt_*', async () => {
+test('guards ⑤：0.2.2 结构化权限矩阵（Lead 根 / 角色队友子代理 / worker 子代理 / Method Editor / 独立非 Lead 根 / 未来角色零硬编码）', async () => {
   const cwd = makeWorkspace()
   const { ctx, counts, makeAgent, runTool } = await createRuntimeHarness(cwd)
   try {
-    const lead = makeAgent('a-lead', { preset: 'lead', teamRole: 'lead' })
-    const critic = makeAgent('a-critic', { preset: 'critic' })
+    const lead = makeAgent('a-lead', { preset: 'lead' })
+    const standaloneCritic = makeAgent('a-critic-root', { preset: 'critic' })
     const editor = makeAgent('a-editor', { preset: 'method-editor' })
-    const teammate = makeAgent('a-mate', { preset: 'lead', teamMemberName: 'analyst-1', teamRole: 'teammate' })
+    const analystMate = makeAgent('a-analyst-mate', { preset: 'analyst', teamMemberName: 'analyst-1', parentAgent: lead })
+    const workerChild = makeAgent('a-worker-child', { preset: 'research-worker', teamMemberName: 'agent-1', parentAgent: lead })
+    const waveChild = makeAgent('a-wave-child', { preset: 'research-wave', teamMemberName: 'wave-1', parentAgent: lead })
+    const futureRoleMate = makeAgent('a-future-mate', { preset: 'historian', teamMemberName: 'historian-1', parentAgent: lead })
 
-    // Lead 允许调用全部 Team 编排工具
-    assert.equal((await runTool('spawn_teammate', {}, lead)).isError, false)
+    // 1) Lead 根会话：允许全部编排与任务板工具
     assert.equal((await runTool('wait_agent', {}, lead)).isError, false)
     assert.equal((await runTool('team_task_update', {}, lead)).isError, false)
-    assert.equal(counts.spawn_teammate, 1)
+    assert.equal((await runTool('send_message', {}, lead)).isError, false)
+    assert.equal(counts.team_task_update, 1)
 
-    // 独立非 Lead preset 禁止调用 spawn_teammate / wait_agent / team_task_*
-    for (const toolName of ['spawn_teammate', 'wait_agent', 'team_task_update']) {
-      const r1 = await runTool(toolName, {}, critic)
-      assert.equal(r1.isError, true, `critic 调用 ${toolName} 应被拦截`)
+    // 2) 独立非 Lead 根会话（critic / method-editor）：禁止 wait_agent / team_task_*
+    for (const toolName of ['wait_agent', 'team_task_update']) {
+      const r1 = await runTool(toolName, {}, standaloneCritic)
+      assert.equal(r1.isError, true, `独立 critic 根调用 ${toolName} 应被拦截`)
       assert.match(r1.error?.message ?? '', /\[guard:team-channel\]/)
       const r2 = await runTool(toolName, {}, editor)
       assert.equal(r2.isError, true, `method-editor 调用 ${toolName} 应被拦截`)
       assert.match(r2.error?.message ?? '', /\[guard:team-channel\]/)
     }
 
-    // Teammate 禁止再次 spawn_teammate，但允许 team_task_update
-    const mateSpawn = await runTool('spawn_teammate', {}, teammate)
-    assert.equal(mateSpawn.isError, true)
-    assert.match(mateSpawn.error?.message ?? '', /\[guard:teammate-boundary\]/)
-    const mateTask = await runTool('team_task_update', {}, teammate)
-    assert.equal(mateTask.isError, false, 'teammate 更新任务板应放行')
+    // 3) Lead 下角色队友（analyst-1）与未来新研究角色（historian-1）：允许 team_task_update 与 send_message，
+    //    禁止 ask_user_question / create_goal / present / wait_agent（零硬编码角色名清单）
+    for (const mate of [analystMate, futureRoleMate]) {
+      assert.equal((await runTool('team_task_update', {}, mate)).isError, false, `${mate.id} 队友更新任务板应放行`)
+      assert.equal((await runTool('send_message', {}, mate)).isError, false, `${mate.id} 队友发信应放行`)
+      for (const forbidden of ['ask_user_question', 'create_goal', 'wait_agent']) {
+        const res = await runTool(forbidden, {}, mate)
+        assert.equal(res.isError, true, `${mate.id} 队友调用 ${forbidden} 应被拦截`)
+        assert.match(res.error?.message ?? '', /\[guard:teammate-boundary\]/)
+      }
+      const presentRes = await runTool('present', { files: [{ path: 'drt_demo/final/v1.md' }] }, mate)
+      assert.equal(presentRes.isError, true, `${mate.id} 队友不得调 present`)
+      assert.match(presentRes.error?.message ?? '', /\[guard:teammate-boundary\]/)
+    }
 
-    // Method Editor 禁止写入 drt_* bundle
+    // 4) Lead 下非角色 worker（research-worker / research-wave）：禁止 team_task_update 与 wait_agent
+    for (const worker of [workerChild, waveChild]) {
+      for (const blocked of ['team_task_update', 'wait_agent']) {
+        const res = await runTool(blocked, {}, worker)
+        assert.equal(res.isError, true, `${worker.id} 调用 ${blocked} 应被拦截`)
+        assert.match(res.error?.message ?? '', /\[guard:team-channel\]/)
+      }
+    }
+
+    // 5) Method Editor 禁止写入 drt_* bundle
     const editorWrite = await runTool('write', { file_path: 'drt_demo/run.md', content: 'x' }, editor)
     assert.equal(editorWrite.isError, true)
     assert.match(editorWrite.error?.message ?? '', /\[guard:method-editor-readonly\]/)
@@ -646,6 +689,7 @@ test('EXP-018/019/020/021 guards：symlink / 大小写变体 / 加粗研究类�
 // 红配方：把 makeRemediationContext 的 source 改回 { kind: 'user' } → 本例红。
 test('BUG-632 guards：post-execute 纠偏注入不得伪装 source.kind="user" 污染会话标题与 lastPromptAt', async () => {
   const { default: SessionStore } = await import('../../../vendor/dsh/packages/core/session/src/index.ts')
+  const { AgentRegistry } = await import('../../../vendor/dsh/packages/core/agent/src/index.ts')
   const { default: SessionProjectionRegistry } = await import('../../../vendor/dsh/packages/session/session-projection/src/index.ts')
   const { default: SessionTitleService } = await import('../../../vendor/dsh/packages/session/session-title/src/index.ts')
   const { applySessionListMetadata } = await import('../../../vendor/dsh/packages/api/session-controller/src/list.ts')
@@ -655,11 +699,13 @@ test('BUG-632 guards：post-execute 纠偏注入不得伪装 source.kind="user" 
   const rawCtx = /** @type {any} */ (ctx)
   try {
     await rawCtx.plugin(SessionStore).await()
+    await rawCtx.plugin(AgentRegistry).await()
     await rawCtx.plugin(SystemPrompt, {}).await()
     await rawCtx.plugin(ToolRuntime).await()
+    await rawCtx.plugin(NativeToolExecutor).await()
     await rawCtx.plugin(SessionProjectionRegistry).await()
     await rawCtx.plugin(SessionTitleService, { fallbackMaxWords: 5, fallbackMaxBytes: 40, maxTitleBytes: 80 }).await()
-    rawCtx.sessionProjections.register({
+    const listMetaHandle = await rawCtx.sessionProjections.register({
       key: 'sessionListMetadata',
       stateSchema: { parse: (v) => v },
       init: () => ({ blank: true, lastPromptAt: null }),
@@ -682,9 +728,12 @@ test('BUG-632 guards：post-execute 纠偏注入不得伪装 source.kind="user" 
     const session = rawCtx.sessions.create(SessionId('s-bug632'), { meta: { cwd, agentPreset: 'lead' } })
     session.append('turn/start', { turn: 1 })
     const res = await rawCtx.tools.execute({
-      callId: ToolCallId('c-632'),
-      name: 'write',
-      arguments: { file_path: 'drt_demo/leads.md', content: 'bad leads format' },
+      calls: [{
+        type: 'tool-call',
+        id: ToolCallId('c-632'),
+        name: 'write',
+        arguments: JSON.stringify({ file_path: 'drt_demo/leads.md', content: 'bad leads format' }),
+      }],
       agent: { id: session.id, session, ctx },
       signal: new AbortController().signal,
     })
@@ -695,7 +744,7 @@ test('BUG-632 guards：post-execute 纠偏注入不得伪装 source.kind="user" 
     }
     await new Promise((r) => setTimeout(r, 25))
     assert.equal(rawCtx.sessionTitle.get(session)?.title, undefined, '纠偏消息不得触发 fallback 标题生成')
-    assert.equal(rawCtx.sessionProjections.stateOf(session, 'sessionListMetadata')?.lastPromptAt, null, '纠偏消息不得污染 lastPromptAt')
+    assert.equal(listMetaHandle.stateOf(session)?.lastPromptAt, null, '纠偏消息不得污染 lastPromptAt')
   } finally {
     await ctx.fiber.dispose()
   }

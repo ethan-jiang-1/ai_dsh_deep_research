@@ -33,13 +33,20 @@ const LIBRARY = [
 ].join('\n')
 
 /** 注册三个工具并取出 defineTool 定义的 apply 结果（不启动真 ctx）。 */
-function toolDefs() {
+async function toolDefs() {
   const defs = new Map()
   const ctx = {
-    sessionProjections: { register() {}, stateOf: () => state },
+    effect: (fn) => fn(),
+    sessionProjections: {
+      register: async () => ({
+        stateOf: () => state,
+        dispose() {},
+      }),
+      stateOf: () => state,
+    },
     tools: { register: (def) => { defs.set(def.name, def) } },
   }
-  apply(ctx)
+  await apply(ctx)
   return defs
 }
 
@@ -63,7 +70,7 @@ test('BUG-396 set_default：核对与回执都用请求名，写盘后不误抛�
   const dir = mkdtempSync(join(tmpdir(), 'ml-tool-'))
   try {
     writeFileSync(join(dir, 'method-library.md'), LIBRARY, 'utf8')
-    const defs = toolDefs()
+    const defs = await toolDefs()
     const setDefault = defs.get('method_library_set_default')
     assert.ok(setDefault !== undefined, '未注册 method_library_set_default')
 
@@ -87,7 +94,7 @@ test('BUG-396 set_default：clear 回执名称为空、默认清零（负控：�
       '- 不承诺: 不做排名\n\n〔默认标记在标题上〕',
     ), 'utf8')
     writeFileSync(join(dir, 'method-library.md'), LIBRARY.replace('## 事实核查（2026-11-21，用户）', '## 事实核查（2026-11-21，用户）〔默认偏好〕'), 'utf8')
-    const defs = toolDefs()
+    const defs = await toolDefs()
     const setDefault = defs.get('method_library_set_default')
     claimFor({ operationId: 'op-2', action: 'clear-default', name: undefined, callId: 'call-2' })
     const value = await setDefault.execute(
@@ -105,7 +112,7 @@ test('BUG-396 set_default：未声明的目标名不得写盘（claim 名称不�
   try {
     writeFileSync(join(dir, 'method-library.md'), LIBRARY, 'utf8')
     const before = readFileSync(join(dir, 'method-library.md'), 'utf8')
-    const defs = toolDefs()
+    const defs = await toolDefs()
     const setDefault = defs.get('method_library_set_default')
     claimFor({ operationId: 'op-3', action: 'set-default', name: '方案比较', callId: 'call-3' })
     await assert.rejects(
@@ -124,9 +131,13 @@ test('原生运行留痕：method-library 工具成功记 info、拒写记 warn'
     writeFileSync(join(dir, 'method-library.md'), LIBRARY, 'utf8')
     const logs = []
     const defs = new Map()
-    apply({
+    await apply({
+      effect: (fn) => fn(),
       logger: { info: (m) => logs.push({ level: 'info', m }), warn: (m) => logs.push({ level: 'warn', m }) },
-      sessionProjections: { register() {}, stateOf: () => state },
+      sessionProjections: {
+        register: async () => ({ stateOf: () => state, dispose() {} }),
+        stateOf: () => state,
+      },
       tools: { register: (def) => { defs.set(def.name, def) } },
     })
     const setDefault = defs.get('method_library_set_default')
@@ -154,7 +165,7 @@ test('EXP-025 method_library_upsert：字段含连续空格时写盘与回读核
   const dir = mkdtempSync(join(tmpdir(), 'ml-upsert-'))
   try {
     writeFileSync(join(dir, 'method-library.md'), LIBRARY, 'utf8')
-    const defs = toolDefs()
+    const defs = await toolDefs()
     const upsert = defs.get('method_library_upsert')
     assert.ok(upsert !== undefined)
     const entryText = [

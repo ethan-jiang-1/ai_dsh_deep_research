@@ -6,8 +6,8 @@
   "sessionFormat": 4,
   "mcp": false,
   "lastRewrite": {
-    "why": "_backlog/_archived/settled_issues/2026-12-03-12dim-health-remediation-and-anti-drift-discipline.md",
-    "at": "2026-12-03T04:55:57.455Z"
+    "why": "_backlog/_archived/settled_issues/2026-12-06-upgrade-dsh-022.md",
+    "at": "2026-12-06T16:08:23.256Z"
   },
   "roleFace": [
     "lead",
@@ -26,12 +26,12 @@
         "tools": "tool-schemas.expected.json"
       },
       "source": {
-        "codeAnchor": "32c9f256f9d74128ddfd537d8d66b262b83333f6",
-        "vendor": "b830ec950faba0a46dda564be3e2d854afed94f1",
-        "recordedAt": "2026-12-03T04:53:07Z",
+        "codeAnchor": "3780d7b45f57a51255ebcfe91f5756e7eb7b692d",
+        "vendor": "9c2670d3bce5275e0d1610272958121af87787bb",
+        "recordedAt": "2026-12-06T15:51:00Z",
         "recording": "live",
         "locale": "zh-CN",
-        "note": "2026-12-03 re-record: aligned to manual.md offload (<8,500 chars) and 0.3.10 pack."
+        "note": "2026-12-06 0.2.2-rc.5 re-record: native Lead-only Agent Teams + tool-subagent-control(interrupt=true) + 0.4.0 pack."
       }
     },
     {
@@ -45,12 +45,12 @@
       "renderExpected": "ui.expected.md",
       "workspaceFinal": true,
       "source": {
-        "codeAnchor": "32c9f256f9d74128ddfd537d8d66b262b83333f6",
-        "vendor": "b830ec950faba0a46dda564be3e2d854afed94f1",
-        "recordedAt": "2026-12-03T04:53:07Z",
+        "codeAnchor": "3780d7b45f57a51255ebcfe91f5756e7eb7b692d",
+        "vendor": "9c2670d3bce5275e0d1610272958121af87787bb",
+        "recordedAt": "2026-12-06T15:51:00Z",
         "recording": "live",
         "locale": "zh-CN",
-        "note": "2026-12-03 re-record: aligned to manual.md offload (<8,500 chars) and 0.3.10 pack (Scout owns ui.expected.md)."
+        "note": "2026-12-06 0.2.2-rc.5 re-record: tool-subagent-control(interrupt=false) + Lead-only team isolation + 0.4.0 pack (Scout owns ui.expected.md)."
       }
     },
     {
@@ -62,12 +62,12 @@
         "tools": "analyst/tool-schemas.expected.json"
       },
       "source": {
-        "codeAnchor": "32c9f256f9d74128ddfd537d8d66b262b83333f6",
-        "vendor": "b830ec950faba0a46dda564be3e2d854afed94f1",
-        "recordedAt": "2026-12-03T04:53:07Z",
+        "codeAnchor": "3780d7b45f57a51255ebcfe91f5756e7eb7b692d",
+        "vendor": "9c2670d3bce5275e0d1610272958121af87787bb",
+        "recordedAt": "2026-12-06T15:51:00Z",
         "recording": "live",
         "locale": "zh-CN",
-        "note": "2026-12-03 re-record: aligned to manual.md offload (<8,500 chars) and 0.3.10 pack."
+        "note": "2026-12-06 0.2.2-rc.5 re-record: tool-subagent-control(interrupt=false) + Lead-only team isolation + 0.4.0 pack."
       }
     },
     {
@@ -79,12 +79,12 @@
         "tools": "critic/tool-schemas.expected.json"
       },
       "source": {
-        "codeAnchor": "32c9f256f9d74128ddfd537d8d66b262b83333f6",
-        "vendor": "b830ec950faba0a46dda564be3e2d854afed94f1",
-        "recordedAt": "2026-12-03T04:53:07Z",
+        "codeAnchor": "3780d7b45f57a51255ebcfe91f5756e7eb7b692d",
+        "vendor": "9c2670d3bce5275e0d1610272958121af87787bb",
+        "recordedAt": "2026-12-06T15:51:00Z",
         "recording": "live",
         "locale": "zh-CN",
-        "note": "2026-12-03 re-record: aligned to manual.md offload (<8,500 chars) and 0.3.10 pack."
+        "note": "2026-12-06 0.2.2-rc.5 re-record: tool-subagent-control(interrupt=false) + Lead-only team isolation + 0.4.0 pack."
       }
     },
     {
@@ -96,12 +96,12 @@
         "tools": "method-editor/tool-schemas.expected.json"
       },
       "source": {
-        "codeAnchor": "2e26aa8632ee47a5f44a18159f1ce3a7b1394c9b",
-        "vendor": "b830ec950faba0a46dda564be3e2d854afed94f1",
-        "recordedAt": "2026-11-30T00:11:00Z",
+        "codeAnchor": "3780d7b45f57a51255ebcfe91f5756e7eb7b692d",
+        "vendor": "9c2670d3bce5275e0d1610272958121af87787bb",
+        "recordedAt": "2026-12-06T15:51:00Z",
         "recording": "live",
         "locale": "zh-CN",
-        "note": "2026-11-30 W2 re-record: method-editor skips 17 KB research:manual runtime context injection (-2,507 tokens)."
+        "note": "2026-12-06 0.2.2-rc.5 re-record: zero team tools / zero subagent pollution + 0.4.0 pack."
       }
     }
   ]

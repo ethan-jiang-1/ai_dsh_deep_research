@@ -7,7 +7,10 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
+import { installClientDom } from '../client-dom-helpers.mjs'
 import { DefaultsButton } from '../../../packages/deep-research-pack/src/client/defaults/DefaultsButton.tsx'
+
+installClientDom()
 import { DefaultsPanel } from '../../../packages/deep-research-pack/src/client/defaults/DefaultsPanel.tsx'
 import { emptyDefaults, parseDefaults } from '../../../packages/deep-research-pack/src/lib/workspace/research-defaults.ts'
 import { zh } from '../../../packages/deep-research-pack/src/client/locales/zh.ts'

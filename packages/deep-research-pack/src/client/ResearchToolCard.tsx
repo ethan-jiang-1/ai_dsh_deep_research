@@ -17,9 +17,9 @@ import {
 } from '@deepseek-ai/dsh-client-ui-primitives'
 import type { PropsLocale } from '@deepseek-ai/dsh-client-ui-slots'
 import type { ToolCallViewProps } from '@deepseek-ai/dsh-client-ui-tool/client'
-import type { TeamProjection } from '@deepseek-ai/dsh-experimental-agent-team/client'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import { cardStateOf, cardTitleOf, parseArgsObject, toolResultBodyOf } from '../lib/events/tool-card.ts'
+import { deriveTeamMembers, matchCatalogMember, type SubagentCatalogEntryLike } from '../lib/events/team-members.ts'
 import css from './ResearchToolCard.module.css'
 
 export interface ResearchToolCardInjected {
@@ -31,7 +31,7 @@ type ResearchToolCardProps = ToolCallViewProps
   & ResearchToolCardInjected
   & {
     readonly useSessions?: <T>(selector: (state: {
-      readonly projectionsBySession?: Readonly<Record<string, { readonly values?: { readonly agentTeam?: TeamProjection } }>>
+      readonly projectionsBySession?: Readonly<Record<string, { readonly values?: { readonly subagentCatalog?: readonly SubagentCatalogEntryLike[] } }>>
     }) => T) => T
   }
 
@@ -42,8 +42,8 @@ const DOT_STATE: Record<string, StateDotState | undefined> = {
   stopped: 'warning',
 }
 
-function useEmptyTeam<T>(selector: (state: {
-  readonly projectionsBySession?: Readonly<Record<string, { readonly values?: { readonly agentTeam?: TeamProjection } }>>
+function useEmptyCatalog<T>(selector: (state: {
+  readonly projectionsBySession?: Readonly<Record<string, { readonly values?: { readonly subagentCatalog?: readonly SubagentCatalogEntryLike[] } }>>
 }) => T): T {
   return selector({})
 }
@@ -64,9 +64,9 @@ export function ResearchToolCard(props: ResearchToolCardProps): ReactNode {
     () => (unknown ? null : toolResultBodyOf(props.toolName, props.block, parsedArgs, argsRaw)),
     [unknown, props.toolName, props.block, parsedArgs, argsRaw],
   )
-  const useSessionsHook = props.useSessions ?? useEmptyTeam
-  const team: TeamProjection | undefined = useSessionsHook(
-    (s) => props.sessionId === undefined ? undefined : s.projectionsBySession?.[props.sessionId]?.values?.agentTeam,
+  const useSessionsHook = props.useSessions ?? useEmptyCatalog
+  const catalog = useSessionsHook(
+    (s) => props.sessionId === undefined ? undefined : s.projectionsBySession?.[props.sessionId]?.values?.subagentCatalog,
   )
 
   const webLabels: WebBlockLabels = useMemo(() => ({
@@ -88,8 +88,8 @@ export function ResearchToolCard(props: ResearchToolCardProps): ReactNode {
     },
   }), [t])
 
-  const matchedMember = richBody?.kind === 'delegation' && team !== undefined
-    ? team.members.find((m) => m.name === richBody.roleName)
+  const matchedMember = richBody?.kind === 'delegation'
+    ? matchCatalogMember(deriveTeamMembers(catalog), richBody.roleName)
     : undefined
 
   const expandable = richBody !== null
@@ -139,7 +139,7 @@ export function ResearchToolCard(props: ResearchToolCardProps): ReactNode {
                   variant="ghost"
                   size="sm"
                   data-testid="tool-card-open-member"
-                  onClick={() => props.openMember?.(props.sessionId as SessionId, matchedMember.id)}
+                  onClick={() => props.openMember?.(props.sessionId as SessionId, matchedMember.id as SessionId)}
                 >
                   <IconRightUpOutlineRegular size={12} />
                   <span>{props.t('statusOpenMemberSession', { name: richBody.roleName })}</span>

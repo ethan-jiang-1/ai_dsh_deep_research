@@ -33,7 +33,7 @@ DSH Deep Research 插件：唯一自写包 [`packages/deep-research-pack`](packa
 | [`tests/`](tests/AGENTS.md) | **oracle** 回归层（keyless `node:test`：`*.spec.mjs` + `tests/checks/*/*.test.mjs`；layering 五件套守卫；索引 = [`tests/INDEX.generated.md`](tests/INDEX.generated.md)） |
 | [`snapshots/`](snapshots/README.md) | 场景证据层：录制会话与 `snapshot.json`（消费 = `snapshot-replay.entry`） |
 | `research-workspace/` | dev 工作区实例（角色会话 cwd；用户工作区 = 任意目录；gitignored 整树占位，不入库——边界 = [git-boundary.md](docs/contracts/git-boundary.md)）：`method-library.md`、`drt_<slug>/`、`archive/`、`_abandoned/`、`drafts/` |
-| `vendor/dsh/` | pinned submodule（tag `dsh-v0.2.1-rc.5` @ `b830ec950f`，**绝对只读铁律**；仅人类显性要求下同步上游调整；机制唯一权威） |
+| `vendor/dsh/` | pinned submodule（tag `dsh-v0.2.2-rc.5` @ `9c2670d3bc`，**绝对只读铁律**；仅人类显性要求下同步上游调整；机制唯一权威） |
 | `runtime/` · `_dist/` | `runtime/`（纯 gitignored 运行态，契约 = [runtime-layout.md](docs/contracts/runtime-layout.md)）；`_dist/`（tracked [`安装手册.md`](_dist/安装手册.md) 与 `market.json` + gitignored tgz） |
 
 子树 `AGENTS.md` 六份（`docs/` · `checks/` · `notes/` · `packages/deep-research-pack/` · `tests/` · `_backlog/`）只放该子树专属指令。搜索限定 `packages/`、`tests/`、`checks/`、`docs/` 与活跃 `notes/`（仓根 `.rgignore` 默认排除 `notes/archived/`），不扫 `vendor/`、`runtime/`、`packages/*/lib/`。
@@ -53,7 +53,7 @@ DSH Deep Research 插件：唯一自写包 [`packages/deep-research-pack`](packa
 ## 硬红线（只读、隔离、密钥、Notes 与纪律）
 
 <a id="dsh-源码机制权威在哪"></a>
-1. **`vendor/dsh/` 绝对只读铁律（最高宪章）**：`vendor/dsh/`（tag `dsh-v0.2.1-rc.5` @ `b830ec950f`）是唯一机制权威，**绝对不论如何不许碰 `vendor/dsh/` 任何文件或擅自更改其钉版**（`vendor-pin` / `vendor-clean` + pre-commit 写边界守卫把守）。
+1. **`vendor/dsh/` 绝对只读铁律（最高宪章）**：`vendor/dsh/`（tag `dsh-v0.2.2-rc.5` @ `9c2670d3bc`）是唯一机制权威，**绝对不论如何不许碰 `vendor/dsh/` 任何文件或擅自更改其钉版**（`vendor-pin` / `vendor-clean` + pre-commit 写边界守卫把守）。
    对 `vendor/dsh/` 的任何调整**必须且只能**同时满足：① **人类提出确定性、显性化的明确要求**（严禁 Agent 自行决定调整、打补丁或擅用 `ALLOW_VENDOR_PIN_BUMP=1`）；② **唯一允许手段 = 同步官方上游 `https://github.com/deepseek-ai/deepseek-harness.git`**（[bumping-vendor-pin](.agents/skills/bumping-vendor-pin/SKILL.md)，严禁任何本地提交、fork 分叉、私有补丁或改指非上游源）。全局 `which dsh` 不作依据；仓外参考仓登记在 [docs/reference/external.md](docs/reference/external.md)。
 2. **双 home 隔离与凭据红线**：`source tools/env.sh` 把开发态锁进 `runtime/harness-home/`，不动日用 `~/.dsh`；永不提交凭据。
    **keyless** = 无凭据可跑（含 `preset.e2e` 真挂载与 `release.entry --install-only`）；**真模型档**闭集正本 = [smoke-contract.test.mjs](tests/checks/shared/smoke-contract.test.mjs)（`REAL_MODEL`），凭据配在 `runtime/harness-home/.credentials.yaml`（`DEEPSEEK_API_KEY` 同时服务 chat 与 web 搜索）。

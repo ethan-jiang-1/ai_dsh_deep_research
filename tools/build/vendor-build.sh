@@ -40,32 +40,17 @@ if [[ "${1:-}" == "--clean" ]]; then
   find . -name '*.tsbuildinfo' -not -path '*/node_modules/*' -delete 2>/dev/null || true
 fi
 
-echo "② tsc host 遍（逐包 lib/types）…"
-node --max-old-space-size=8192 ./node_modules/typescript/bin/tsc -b tsconfig.host.json
+echo "② source-only Typert 产物（0.2.2 前置于 tsc，先产出 lib/typert.host.* 与 remote-client.d.ts）…"
+"$VENDOR/node_modules/.bin/tsx" scripts/generate-typert.ts
 
-echo "③ typert host 产物（本仓驱动：按 manifest 过滤后逐包生成）…"
-node "$ROOT/tools/build/vendor-typert-emit.mjs" host
+echo "③ tsc host 包项目遍（仅编译 tsconfig.host.json 引用的包，不碰聚合 tests）…"
+"$VENDOR/node_modules/.bin/tsx" scripts/compile-referenced-projects.ts host
 
-echo "④ tsc client 遍（叶项目 lib/types 发射；聚合自身 = noEmit 纯 typecheck）…"
-if ! node --max-old-space-size=8192 ./node_modules/typescript/bin/tsc -b tsconfig.client.json; then
-  # 0.2.0 实测（升 pin Note 记档）：聚合程序的 tests 夹具红 TS2883（@vitest/spy Procedure
-  # 不可命名——tests 靠上游单层安装的 hoist 解析 vitest，本仓双层安装下不可命名），而本步
-  # 真正需要的叶项目 lib/types 发射先于聚合程序完成。fail-loud：金丝雀叶产物缺失 = 真失败。
-  canary='packages/client/ui-sidebar-right/lib/types/index.d.ts'
-  if [ ! -f "$canary" ]; then
-    echo "tsc client 红：叶产物缺失（$canary）——真构建失败，中止" >&2
-    exit 1
-  fi
-  echo "  聚合 typecheck 红（TS2883，tests 夹具，上游面偏差）——叶 lib/types 发射齐全，继续"
-fi
+echo "④ root host bundle 遍（tsdown host 单元；必须在 client 编译前产出 host 半产物）…"
+"$VENDOR/node_modules/.bin/tsdown" --config-loader native --env.DSH_BUILD_FACE host
 
-# ④a root host 遍（**0.2.1 轮新增步骤**）：上游把 host 半产物交给了 root tsdown 的 workspace
-#    单元集合——自带 `tsdown.config.ts` 的包（hostPhase / 双 bundle / CSS 面）只由这一遍产出，
-#    本仓 ⑤ 的逐包补建**故意不碰**它们（用无插件配置补建会覆盖包配置）。少了这一遍，安装态
-#    profile 的 `dsh plugin add @deepseek-ai/dsh-web-app` 解析不到 tool-ask-user / tool-goal 等
-#    peer（0.2.1 轮 release.entry 首红症状）。放在 ④ 之后：它吃 client 遍发射的 lib/types。
-echo "④a root host 遍（tsdown workspace 单元；自带 tsdown 配置的包由此产出 host 半）…"
-npx tsdown --env.DSH_BUILD_FACE host
+echo "④b tsc client 包项目遍（仅编译 tsconfig.client.json 引用的包，跳过聚合 tests）…"
+"$VENDOR/node_modules/.bin/tsx" scripts/compile-referenced-projects.ts client
 
 # ⑤ host 半补建（tsc host 遍早夭的残留）：root 单元红会让 200+ 个包的 host 半 lib/index.js
 #   从未产出，而 client 遍的 clientBundle 助手对"纯折"依赖**能解析才内联**——目标包缺
@@ -106,7 +91,7 @@ fi
 #     manifest 声明的入口断言，才是与发布形状同构的判据。
 
 echo "⑥ client 面 bundle（client-modules 组合要求 lib/client.js；依赖内联前提 = ⑤ 已补齐）…"
-npx tsdown --env.DSH_BUILD_FACE client
+"$VENDOR/node_modules/.bin/tsdown" --config-loader native --env.DSH_BUILD_FACE client
 
 # ⑥b 入口产物后置断言（0.2.1 轮新增）：**workspace 里每个包 manifest 声明的主入口必须真存在**。
 #     为什么需要：上游的 host/client 两遍各自只覆盖自己那批单元（包级 tsdown.config.ts 通过

@@ -41,3 +41,12 @@ test('多回合：先成功后死亡 → dead；先死亡后成功 → 不 dead�
   assert.equal(streamFailureOf([okTurnEnd(10), malformedTurnEnd(20, 2)]).dead, true);
   assert.equal(streamFailureOf([malformedTurnEnd(10), okTurnEnd(20, 2)]).dead, false);
 });
+
+test('0.2.2 CONTENT_REFUSED 内容拒绝触发显式流失败提示（不静默吞掉）', () => {
+  const s = streamFailureOf([
+    { type: 'turn/end', seq: 20, data: { turn: 1, reason: { kind: 'error', error: { code: 'CONTENT_REFUSED', message: 'response refused by safety filter' } } } },
+  ]);
+  assert.equal(s.dead, true);
+  assert.equal(s.code, 'CONTENT_REFUSED');
+  assert.match(s.message ?? '', /refused/);
+});

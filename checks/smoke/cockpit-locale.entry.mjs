@@ -31,19 +31,6 @@ const RUN_DIR = join(ROOT, 'runtime', 'smoke-workspace', 'cockpit-locale')
 const HOME = join(RUN_DIR, 'home')
 const WORKSPACE_ROOT = join(RUN_DIR, 'root')
 const PATCH = join(RUN_DIR, 'cockpit-locale.overlay.yml')
-const TEAM_ROW = `
-    - id: agent-team
-      name: '@deepseek-ai/dsh-experimental-agent-team'
-      config:
-        maxMembers: 8
-        maxTasks: 256
-        maxPendingMessagesPerMember: 64
-        maxMessageBytes: 65536
-        disposalTimeoutMs: 5000
-
-    - id: ui-agent-team
-      name: '@deepseek-ai/dsh-experimental-client-ui-agent-team'
-`
 
 const results = []
 const SCENARIO_ARG = (() => {
@@ -100,7 +87,7 @@ const LOCALE_ROW = `
 
 function writePatch() {
   mkdirSync(dirname(PATCH), { recursive: true })
-  writeFileSync(PATCH, readFileSync(join(ROOT, 'tools', 'record', 'research.overlay.yml'), 'utf8') + TEAM_ROW + LOCALE_ROW, 'utf8')
+  writeFileSync(PATCH, readFileSync(join(ROOT, 'tools', 'record', 'research.overlay.yml'), 'utf8') + LOCALE_ROW, 'utf8')
 }
 
 async function dismissOnboarding(page, budget = 12) {

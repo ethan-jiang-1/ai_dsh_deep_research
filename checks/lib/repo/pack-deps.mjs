@@ -89,8 +89,9 @@ export function forwardDepIssues({ peers, requires = [], imports = [] }) {
  */
 export const HOST_ROW_PEERS = Object.freeze({
   '@deepseek-ai/dsh-agent': 'preset 行依赖的 agent 主行（base 提供，本包按 id replace/config）',
+  '@deepseek-ai/dsh-agent-team': 'Agent Teams 会话级模式与任务板服务行（base 原生提供，本包按 Lead-only 自动开启）',
   '@deepseek-ai/dsh-api-session-controller': '驾驶舱数据通道依赖的 session controller 行（base web 组合）',
-  '@deepseek-ai/dsh-experimental-client-ui-agent-team': '团队层 Web 可视面由团队 profile 提供（D18 有界例外）',
+  '@deepseek-ai/dsh-client-ui-agent-team': '团队任务板 Web 可视面由 web-app 原生提供（D18 有界例外）',
   '@deepseek-ai/dsh-workspace': 'workspace 服务行（startup 半登记工作区所依赖的 base 行）',
   '@deepseek-ai/dsh-session': 'session 服务行（preset 行按 id 依赖的 base 行）',
   '@deepseek-ai/dsh-session-projection': '会话投影服务行（驾驶舱数据面按 id 依赖的 base 行）',

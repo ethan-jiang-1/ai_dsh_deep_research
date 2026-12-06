@@ -309,7 +309,7 @@
     "tier": "dev-only",
     "reason": "真模型档：需要 DEEPSEEK_API_KEY；CI keyless 不跑",
     "cost": "slow",
-    "uniqueClaim": "spawn_teammate 组队 + 成员组合画像",
+    "uniqueClaim": "0.2.2 具名 subagent(agent_preset=...) 组队 + 角色 preset 组合画像 + send_message 回报",
     "oracle": [
       "none: 真模型行为，无 keyless oracle"
     ],

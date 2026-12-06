@@ -1,6 +1,6 @@
 # Run 操作与排障指南（研究发起人入口）
 
-> 层：指南（怎么操作、怎么追踪运行与排障）。通道 = run 通道（安装域 `deep-research` profile：本包 + vendor `agent-team-profile` 层，[毕业 Note](../../notes/implemented/process/2026-09-24-m2-p1-run-channel.md)）。
+> 层：指南（怎么操作、怎么追踪运行与排障）。通道 = run 通道（安装域 `deep-research` profile：本包单包 + DSH 0.2.2 原生 Agent Teams，[毕业 Note](../../notes/implemented/process/2026-09-24-m2-p1-run-channel.md)）。
 > **作用域**：本页服务 M2 开发通道（仓内 `deep-research` profile + `research-workspace/` + run-driver）与运行态排障。安装用户（`dsh --profile deep-research` + 任意工作区）看 [pack README](../../packages/deep-research-pack/README.md)、[`_dist/安装手册.md`](../../_dist/安装手册.md) 与 [contracts/run-forms.md](../contracts/run-forms.md)。
 > 跨角色纪律与文件契约 = [研究手册](../../packages/deep-research-pack/content/manual.md)；节点 I/O 正本 = [NODES](../../packages/deep-research-pack/presets/lead/skills/nodes-contract/SKILL.md)；四类运行状态合同 = [contracts/data-model.md](../contracts/data-model.md)；2026-09-24 历史快照 = [m2-run-mechanics](../../notes/archived/architecture/2026-09-24-m2-run-mechanics.md)。
 

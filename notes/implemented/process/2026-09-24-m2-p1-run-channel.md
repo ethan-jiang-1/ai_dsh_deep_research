@@ -34,6 +34,8 @@ M2 的完成定义 = 一次完整 run（L4 全量四判据），但 **run 的启
 
 ### 2. 核心决策：agent-team-profile 复用 vs 自组（请用户定案）
 
+（0.2.2 后续演进：自 DSH `0.2.2-rc.5` / `0.4.0` 起，上游已将 Agent Teams 转正并合流进 `dsh-base`/`dsh-web-app`，外部实验包 `@deepseek-ai/dsh-experimental-agent-team-profile` 已退役；本节历史决定已由 [2026-12-06-vendor-pin-bump-022rc5.md](./2026-12-06-vendor-pin-bump-022rc5.md) 取代，run 通道现为单包安装。）
+
 实物对照（vendor patch + 本仓 bundle/presets 亲读）：
 
 | | vendor agent-team-profile 层 | 本仓自组现状（bundle 团队三行） |

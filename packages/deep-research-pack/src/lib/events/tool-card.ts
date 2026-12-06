@@ -25,6 +25,7 @@ export interface ToolCardArgs {
   readonly queries?: unknown
   readonly url?: unknown
   readonly subagent_type?: unknown
+  readonly agent_preset?: unknown
 }
 
 export interface ToolWebSourceItem {
@@ -111,9 +112,13 @@ export function cardTitleOf(toolName: string, args: ToolCardArgs | null, argsRaw
       return t('toolCardFetchUrl', { url: compact })
     }
     if (toolName === 'subagent') {
-      const role = typeof args.subagent_type === 'string' && args.subagent_type.trim() !== ''
-        ? args.subagent_type.trim()
-        : (typeof args.name === 'string' ? args.name.trim() : '')
+      const role = typeof args.name === 'string' && args.name.trim() !== ''
+        ? args.name.trim()
+        : (typeof args.agent_preset === 'string' && args.agent_preset.trim() !== ''
+          ? args.agent_preset.trim()
+          : (typeof args.subagent_type === 'string' && args.subagent_type.trim() !== ''
+            ? args.subagent_type.trim()
+            : ''))
       const desc = typeof args.description === 'string'
         ? args.description.trim()
         : typeof args.prompt === 'string'
@@ -218,7 +223,7 @@ export function toolResultBodyOf(
 ): ToolCardRichBody | null {
   const settled = 'kind' in block
   const rec = asRecord(block)
-  const meta = asRecord(rec?.meta)
+  const meta = asRecord(rec?.meta) ?? asRecord(rec?.presentationMeta)
 
   if (settled && rec?.isError === true) {
     const errRec = asRecord(rec.error)
@@ -275,12 +280,30 @@ export function toolResultBodyOf(
   }
 
   if (toolName === 'spawn_teammate' || toolName === 'subagent') {
-    const mode = toolName === 'spawn_teammate' ? 'teammate' : 'worker'
+    const presetArg = typeof args?.agent_preset === 'string' ? args.agent_preset.trim() : ''
+    const subTypeArg = typeof args?.subagent_type === 'string' ? args.subagent_type.trim() : ''
+    const isWorkerTarget = presetArg === 'research-worker'
+      || presetArg === 'research-wave'
+      || subTypeArg === 'research-worker'
+      || subTypeArg === 'research-wave'
+    const metaName = settled && meta !== null && typeof meta.name === 'string' && meta.name.trim() !== ''
+      ? meta.name.trim()
+      : ''
+    const startedMatch = settled ? /^started subagent\s+([a-z0-9/_-]+)$/i.exec(extractResultText(block)) : null
+    const startedName = startedMatch?.[1] ?? ''
+    const argName = typeof args?.name === 'string' ? args.name.trim() : ''
+    const mode = toolName === 'spawn_teammate'
+      ? 'teammate'
+      : (isWorkerTarget || (presetArg === '' && argName === '' && metaName === '') ? 'worker' : 'teammate')
     const roleRaw = toolName === 'spawn_teammate'
-      ? (typeof args?.name === 'string' ? args.name.trim() : '')
-      : (typeof args?.subagent_type === 'string' && args.subagent_type.trim() !== ''
-        ? args.subagent_type.trim()
-        : (typeof args?.name === 'string' ? args.name.trim() : ''))
+      ? argName
+      : (metaName !== ''
+        ? metaName
+        : (argName !== ''
+          ? argName
+          : (startedName !== ''
+            ? startedName
+            : (presetArg !== '' ? presetArg : subTypeArg))))
     const goalRaw = typeof args?.description === 'string' && args.description.trim() !== ''
       ? args.description.trim()
       : (typeof args?.prompt === 'string' ? args.prompt.trim() : '')
@@ -290,7 +313,7 @@ export function toolResultBodyOf(
         kind: 'delegation',
         mode,
         roleName,
-        waveHint: detectWaveHint(roleName, goalRaw),
+        waveHint: detectWaveHint(subTypeArg !== '' ? subTypeArg : (presetArg !== '' ? presetArg : roleName), goalRaw),
         goalSummary: cleanGoalLines(goalRaw),
       }
     }

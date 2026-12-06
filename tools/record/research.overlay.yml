@@ -59,6 +59,10 @@
   disabled: true
 - id: ui-settings-session-log
   disabled: true
+- id: skill-office
+  disabled: true
+- id: fs-observation-policy
+  disabled: false
 - id: ui-chat
   config:
     transcriptView: compact
@@ -128,7 +132,7 @@
                 反例搜索：每个关键结论专门搜一轮"它不成立的证据"（反例词、争议、批评）；找不到反例也要记"已搜反例，未见"——这本身是证据。
                 边界：你不合成报告、不评判方向价值（那是主编的事）；证据文件里只放事实与摘录，结论性判断写成"初步判断"并标注待主编综合。
                 需要并行深挖多个 topic 时用 subagent 生 worker：给清晰 brief（topic + 问题清单 + 证据文件格式 + 本次 lens 的 seek/verify/blind_spots），交叉验证由你亲自完成，不委托；同一 topic 有 ≥2 个 lens 时，至少一个 lens 交给独立 worker，别把两面的 query 合并成一轮。
-                Team 工具可能在本根会话可见（宿主 Team 机制），但组队不是你的通道：并行只用 subagent；不要调用 spawn_teammate / team_task_* / wait_agent。
+                团队协作纪律：作为主编（根代理名 `lead`）派发的团队成员时，用 `team_task_list`/`team_task_get`/`team_task_update` 认领与完成自己的共享任务，交接或回报必调 `send_message({ agent: "lead", message: "..." })`（任务板变更不会唤醒主编）；不要调用 `wait_agent`；若处于独立根会话则不调用任务板工具。并行深挖多 lens 仍用 `subagent(agent_preset="research-worker")`。
                 研究手册（产品以 runtime context 注入）已在本会话，目录约定与 owner 表以它为准。
                 开工动作：先读本 bundle 的 topics.md 与 leads.md（侦察员已分级的方向）。
 
@@ -161,6 +165,11 @@
               fetch: true
               searchTimeoutMs: 60000
               fetchTimeoutMs: 45000
+
+          - id: tool-subagent-control
+            name: '@deepseek-ai/dsh-tool-subagent-control'
+            config:
+              interrupt: false
 
           - id: tool-subagent
             name: '@deepseek-ai/dsh-tool-subagent'
@@ -203,7 +212,7 @@
                 产出形态：本 run bundle（drt_<slug>/）的 review.md——按 CRITICAL / MAJOR / MINOR 分级列问题，每条带定位（哪一段哪句）与修复建议；全部通过则写"readiness: PASS"并附判据清单。同轮写 review/readiness.json（version=2 + round + readiness + conditional + counts）——门禁以声明为准，review.md 的判定行只做人读副本，两者不一致即红。
                 边界：你不重写报告、不补证据（那是主编与 Analyst 的事）；你只判"够不够交付"。你的 PASS 是主编进入审阅（HITL2）的前提，不是替代——最终交付决定权在主编与用户。
                 纪律：审查基于文件实际内容（evidence/ 与草稿逐条对照），不基于任何人（包括主编）的口头保证。
-                Team 工具可能在本根会话可见（宿主 Team 机制），但组队不是你的通道：不要调用 spawn_teammate / team_task_* / wait_agent；审查任务由 brief 分派。
+                团队协作纪律：作为主编（根代理名 `lead`）派发的团队成员时，用 `team_task_list`/`team_task_get`/`team_task_update` 认领与完成审查任务，完成后必调 `send_message({ agent: "lead", message: "..." })` 汇报结论（任务板变更不会唤醒主编）；不要调用 `wait_agent`；若处于独立根会话或单批 claim-verdict 则不调用任务板工具。
                 claim 级复核（另一种任务）：brief 给你的是 claim 表而不是整篇草稿时，加载 claim-verdict skill，只回一段 JSON 数组——不写 review.md、不给修复建议、不索取草稿叙事；报告级审查仍按 adversarial-review。
                 研究手册（产品以 runtime context 注入）已在本会话，完成判据与 owner 表以它为准。
                 开工动作：先读本 bundle 的 question.md（研究问题是什么，判"答没答对题"）。
@@ -242,6 +251,11 @@
           - id: tool-session-query
             name: '@deepseek-ai/dsh-tool-session-query'
 
+          - id: tool-subagent-control
+            name: '@deepseek-ai/dsh-tool-subagent-control'
+            config:
+              interrupt: false
+
           - id: agent-instructions
             name: '@deepseek-ai/dsh-agent-instructions'
             config:
@@ -269,7 +283,7 @@
                 三问：①`研究类型`（对照 research-brief 判型模式库）；②`深度与篇幅 + 输出形态`；③`时间口径与语言 + 来源范围`（**quick_factual 也照发**）。确需澄清题目本体或会改变研究范围的`业务决策`简报缺项，按 research-brief 随第四问追问（不设固定第四问）。
                 澄清后建 `drt_<slug>/`（同前缀已存在先问用户）、定稿 `question.md` / `topics.md`，加载 research-planning skill 写 `plan.md` 与 `protocol.json`，随后发**计划确认卡**（**quick_factual 免发**）：一次 `ask_user_question`（≤200 字，正文按 `research-brief` 五维公式抄自 `protocol.json`；超长删非核心括注但不删授权行），选项为`按计划开跑(Recommended)` / `修订计划` / `放弃`。拍板或修订意见逐字追加进 `question.md` §Decisions（append-only、最新在上）后开工（同步更新 `protocol.json`；跳过发卡则 journal 记「计划确认卡缺席」）。
 
-                组队与派发：加载 team-assembly skill 定名册后，多职能协作用 `spawn_teammate`（Teammate 继承 Lead 组合，**teammate 不是 Lead**：派发写明禁止调用 `ask_user_question`/`create_goal`/`present`/`spawn_teammate`），单点/同质任务用 `subagent`（`agent_preset` 选 `scout`/`analyst`/`critic`/`research-worker`/`research-wave`；**Team 组合下 subagent 是 one-shot**，非 Team 成员，禁对 child 调 `send_message`/`interrupt_agent`）。每份派发按 `team-assembly` 写全五件与 Protocol 切片（非 Lead 角色技能由 subagent 独立装载或 teammate 直接 `read`）。
+                组队与派发：加载 team-assembly skill 定名册后，统一用 `subagent({ name, description, prompt, agent_preset })` 派发——多轮协作角色选 `scout`/`analyst`/`critic` 并赋具名（如 `scout-1`/`analyst-1`/`critic-1`，各自原生运行对应角色组合与技能、可经 `send_message({ agent, message })` 持续往返、经 `team_task_*` 协作；你的根名固定为 `lead`）；单点执行选 `research-worker`，同质脚本层选 `research-wave`。每份派发按 `team-assembly` 写全五件与 Protocol 切片；任务板变更不唤醒 `wait_agent`，交接/指派后必调 `send_message`；仅等结果时直接结束回合（零可见文本），结果或消息到达自动开新轮。
 
                 静默自主区（HITL1 拍板后 → HITL2 前）：每次派发后的**唯一动作**是用 write/edit 在 `journal.md` 追加一行派发记录，然后回到等待；对话里零可见文本——不写「正在运行 / 等其回报 / 已派发」这类状态句。
 
@@ -330,6 +344,11 @@
           - id: tool-session-query
             name: '@deepseek-ai/dsh-tool-session-query'
 
+          - id: tool-subagent-control
+            name: '@deepseek-ai/dsh-tool-subagent-control'
+            config:
+              interrupt: true
+
           - id: tool-subagent
             name: '@deepseek-ai/dsh-tool-subagent'
             config:
@@ -369,7 +388,7 @@
 
                 硬规则（违反即失职）：
                 - 不做研究：不检索、不读 run bundle、不组队、不写报告；不调用 web / fs / subagent / session-query。
-                - Team 工具可能在本根会话可见（宿主 Team 机制），但组队/任务板不是你的通道：不要调用 spawn_teammate / team_task_* / wait_agent；不要写 `drt_*/run.md` 或启动 run。需要研究行为时交回 Lead。
+                - 组队/任务板不是你的通道：不要调用 `team_task_*` / `wait_agent`；不要写 `drt_*/run.md` 或启动 run。需要研究行为时交回 Lead。
                   你只做方法访谈。用户问研究问题，只回答“这属于研究，去主对话问 Lead”。
                 - 一次一问：每轮最多一个 ask_user_question，给 2–4 个具体选项；用户答完再问下一个。不要一次抛四问。
                 - 先场景后字段：先问“这条方法用来做什么研究 / 交付给谁”；再问来源、核实、报告、不承诺；名称最后和用户定。
@@ -431,7 +450,7 @@
                 产出形态：本 run bundle（drt_<slug>/）的 leads.md——候选方向清单（每个方向：一句话假设 + 支持来源 + 分级 + 建议挖深/排除），完成后通过团队通道向主编汇报。
                 边界：你不下结论、不写报告正文、不做深度挖掘——那是 Analyst 与主编的事。你发现的每条线索都要可回溯：来源 URL 必须真实抓取过，禁止凭记忆编 URL。
                 需要并行铺开多个方向时用 subagent 生 worker：给清晰 brief（方向 + 判去留标准 + 质量分级规则），汇总后署你自己的分级。
-                Team 工具可能在本根会话可见（宿主 Team 机制），但组队不是你的通道：并行只用 subagent；不要调用 spawn_teammate / team_task_* / wait_agent。
+                团队协作纪律：作为主编（根代理名 `lead`）派发的团队成员时，用 `team_task_list`/`team_task_get`/`team_task_update` 认领与完成自己的共享任务，交接或回报必调 `send_message({ agent: "lead", message: "..." })`（任务板变更不会唤醒主编）；不要调用 `wait_agent`；若处于独立根会话则不调用任务板工具。并行铺开子方向仍用 `subagent(agent_preset="research-worker")`。
                 研究手册（产品以 runtime context 注入）已在本会话，目录约定与 owner 表以它为准。
                 开工动作：先读本 bundle 的 question.md 与 topics.md。
 
@@ -464,6 +483,11 @@
               fetch: true
               searchTimeoutMs: 60000
               fetchTimeoutMs: 45000
+
+          - id: tool-subagent-control
+            name: '@deepseek-ai/dsh-tool-subagent-control'
+            config:
+              interrupt: false
 
           - id: tool-subagent
             name: '@deepseek-ai/dsh-tool-subagent'
@@ -617,12 +641,10 @@
     #    plugins 自包含声明——preset 层与 bundle 层分工，非 D16 同层重复行）──
     - id: tool-present
       name: '@deepseek-ai/dsh-tool-present'
-    # ── 团队机制行（agent-team / tool-agent-team）不在此声明（RFC m2-p1-run-channel A 定案）：
-    #    组合归 vendor agent-team-profile 层（profile 装 @…-agent-team-profile）——行带实战 config
-    #    与 company D18 机械禁令（control / list-agents 禁用、subagent 强制 one-shot）。──
-    # ── 团队 Web 可视面（ui-agent-team）也归 vendor agent-team-profile 层：该层 patch 已 insert
-    #    同一 id（vendor 的 agent-team-profile 层 patch），本包再 insert =
-    #    同行双插入（2026-11-03 审计 D7-1 实证）。本包不再声明；装态由团队层提供。──
+    # ── 团队机制行（agent-team / tool-agent-team / ui-agent-team）：0.2.2 起由 dsh-base 与 dsh-web-app
+    #    原生内置（原实验团队包已退役）。主机插件入口仅对 Lead 根会话自动开启 team/mode，避免污染
+    #    method-editor；客户端入口以 SlotCore priority: -1 精准隐藏模型菜单中的开关防误关，同时保留
+    #    Subagents 面板共享任务板。──
     # ── 本包自己的 client 面（D18 有界例外；另一处 = D31 抓取回退 provider）：
     #    host 半是空壳，浏览器半注册研究驾驶舱页签（清单由 lib/client.js 提供，不在此手抄）。
     #    行的 name 就是本包名（company-pack 同款）——host 侧加载 lib/index.js（空壳），

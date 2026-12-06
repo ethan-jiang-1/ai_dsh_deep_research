@@ -80,6 +80,8 @@ const SURFACE_HIDDEN = [
   // 隐藏快捷键开发者设置页，保留底层 shortcuts 服务供全局研究快捷键使用。
   'ui-shortcuts',
   'ui-settings-session-log',
+  // 0.2.2 web-app 新增全局 Python Office 技能（4 个 office* 技能绕过 preset 技能隔离）；禁用技能同时保留 office-kit 预览。
+  'skill-office',
 ]
 
 /** 出厂面契约的另一半：必须留下的出厂面（真被误关就红——收窄不等于把界面掏空）。 */
@@ -92,6 +94,11 @@ const SURFACE_REQUIRED = [
   'ui-sidebar-right',
   // 右栏文件树：终稿页签读的就是 workspaceFiles，砍掉等于让人看不见盘上真东西。
   'ui-sidebar-files',
+  // 0.2.2 原生 Agent Teams 与 Office 预览底座必须保持启用。
+  'agent-team',
+  'tool-agent-team',
+  'ui-agent-team',
+  'office-kit',
 ]
 
 function loadPatchList(rel) {
@@ -165,6 +172,10 @@ test('② 出厂面契约：该藏的出厂入口 disabled，该留的出厂面�
   const webRow = row('web')
   assert.equal(webRow?.disabled ?? false, false, 'Host web 服务必须保持启用')
   assert.equal(webRow?.config?.fetchProvider, 'deepseek-fallback-fetch', 'Host web 抓取回退必须保持 D31 deepseek-fallback-fetch')
+  // 0.2.2 多代理并发写 drt_<slug>/ bundle 必须显式保住 fs-observation-policy 先读后写护栏。
+  const fsObsRow = row('fs-observation-policy')
+  assert.ok(fsObsRow !== undefined, 'fs-observation-policy 行必须在组合树里')
+  assert.equal(fsObsRow.disabled, false, '0.2.2 须在 cordis.patch.yml 显式启用 fs-observation-policy（disabled: false）')
   const leadPreset = row('preset-lead')
   assert.ok(leadPreset !== undefined && leadPreset.disabled !== true, 'Host preset-lead 必须保持启用')
   const leadRaw = readFileSync(join(PACK, 'presets', 'lead.patch.yml'), 'utf8')

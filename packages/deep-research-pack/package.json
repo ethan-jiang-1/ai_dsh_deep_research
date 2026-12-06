@@ -1,9 +1,9 @@
 {
   "name": "dsh-deep-research-pack",
-  "version": "0.3.10",
+  "version": "0.4.0",
   "private": false,
   "type": "module",
-  "description": "Deep Research multi-role plugin pack: 4 research role presets (Lead / Scout / Analyst / Critic) + 1 method-editor preset + 2 non-role worker profiles (Research Worker / Research Wave Executor) + host bundle rows (preset roster, deliverables, team UI). Team mechanics come from the dsh-experimental-agent-team-profile layer installed per profile. Methodology kernel from codex Deep Research harness. Repository docs: https://github.com/ethan-jiang-1/ai_dsh_deep_research",
+  "description": "Deep Research multi-role plugin pack for DSH 0.2.2: 4 research role presets (Lead / Scout / Analyst / Critic) + 1 method-editor preset + 2 non-role worker profiles (Research Worker / Research Wave Executor) + host bundle rows (preset roster, deliverables, Lead-only Agent Teams wiring, research cockpit). Methodology kernel from codex Deep Research harness. Repository docs: https://github.com/ethan-jiang-1/ai_dsh_deep_research",
   "license": "MIT",
   "author": "The ai_dsh_deep_research authors",
   "repository": {
@@ -27,8 +27,8 @@
     "access": "public"
   },
   "engines": {
-    "node": "^22.19.0 || >=24.0.0",
-    "dsh": ">=0.2.1-rc.2 <=0.2.1-rc.5"
+    "node": ">=24.9.0",
+    "dsh": ">=0.2.2-rc.5 <=0.2.2"
   },
   "icon": "./icon.svg",
   "files": [
@@ -67,37 +67,39 @@
   ],
   "peerDependencies": {
     "@deepseek-ai/cordis": "^4.0.5",
-    "@deepseek-ai/dsh-agent": ">=0.2.1-rc.2 <=0.2.1-rc.5",
-    "@deepseek-ai/dsh-agent-instructions": ">=0.2.1-rc.2 <=0.2.1-rc.5",
-    "@deepseek-ai/dsh-agent-preset": ">=0.2.1-rc.2 <=0.2.1-rc.5",
-    "@deepseek-ai/dsh-agent-preset-registry": ">=0.2.1-rc.2 <=0.2.1-rc.5",
-    "@deepseek-ai/dsh-api-session-controller": ">=0.2.1-rc.2 <=0.2.1-rc.5",
-    "@deepseek-ai/dsh-client-ui-primitives": ">=0.2.1-rc.2 <=0.2.1-rc.5",
-    "@deepseek-ai/dsh-client-ui-slots": ">=0.2.1-rc.2 <=0.2.1-rc.5",
-    "@deepseek-ai/dsh-experimental-client-ui-agent-team": ">=0.2.1-rc.2 <=0.2.1-rc.5",
-    "@deepseek-ai/dsh-persona": ">=0.2.1-rc.2 <=0.2.1-rc.5",
-    "@deepseek-ai/dsh-session": ">=0.2.1-rc.2 <=0.2.1-rc.5",
-    "@deepseek-ai/dsh-session-projection": ">=0.2.1-rc.2 <=0.2.1-rc.5",
-    "@deepseek-ai/dsh-session-query-sqlite": ">=0.2.1-rc.2 <=0.2.1-rc.5",
-    "@deepseek-ai/dsh-skill-filesystem": ">=0.2.1-rc.2 <=0.2.1-rc.5",
-    "@deepseek-ai/dsh-time-context": ">=0.2.1-rc.2 <=0.2.1-rc.5",
-    "@deepseek-ai/dsh-tool-ask-user": ">=0.2.1-rc.2 <=0.2.1-rc.5",
-    "@deepseek-ai/dsh-tool-fs": ">=0.2.1-rc.2 <=0.2.1-rc.5",
-    "@deepseek-ai/dsh-tool-fs-search": ">=0.2.1-rc.2 <=0.2.1-rc.5",
-    "@deepseek-ai/dsh-tool-goal": ">=0.2.1-rc.2 <=0.2.1-rc.5",
-    "@deepseek-ai/dsh-tool-present": ">=0.2.1-rc.2 <=0.2.1-rc.5",
-    "@deepseek-ai/dsh-tool-session-query": ">=0.2.1-rc.2 <=0.2.1-rc.5",
-    "@deepseek-ai/dsh-tool-skill": ">=0.2.1-rc.2 <=0.2.1-rc.5",
-    "@deepseek-ai/dsh-tool-subagent": ">=0.2.1-rc.2 <=0.2.1-rc.5",
-    "@deepseek-ai/dsh-tool-todo": ">=0.2.1-rc.2 <=0.2.1-rc.5",
-    "@deepseek-ai/dsh-tool-web": ">=0.2.1-rc.2 <=0.2.1-rc.5",
-    "@deepseek-ai/dsh-tool-workflow": ">=0.2.1-rc.2 <=0.2.1-rc.5",
-    "@deepseek-ai/dsh-tools": ">=0.2.1-rc.2 <=0.2.1-rc.5",
-    "@deepseek-ai/dsh-web": ">=0.2.1-rc.2 <=0.2.1-rc.5",
-    "@deepseek-ai/dsh-web-deepseek-api": ">=0.2.1-rc.2 <=0.2.1-rc.5",
-    "@deepseek-ai/dsh-web-fetch-http": ">=0.2.1-rc.2 <=0.2.1-rc.5",
-    "@deepseek-ai/dsh-workflow-ptc": ">=0.2.1-rc.2 <=0.2.1-rc.5",
-    "@deepseek-ai/dsh-workspace": ">=0.2.1-rc.2 <=0.2.1-rc.5",
+    "@deepseek-ai/dsh-agent": ">=0.2.2-rc.5 <=0.2.2",
+    "@deepseek-ai/dsh-agent-instructions": ">=0.2.2-rc.5 <=0.2.2",
+    "@deepseek-ai/dsh-agent-preset": ">=0.2.2-rc.5 <=0.2.2",
+    "@deepseek-ai/dsh-agent-preset-registry": ">=0.2.2-rc.5 <=0.2.2",
+    "@deepseek-ai/dsh-agent-team": ">=0.2.2-rc.5 <=0.2.2",
+    "@deepseek-ai/dsh-api-session-controller": ">=0.2.2-rc.5 <=0.2.2",
+    "@deepseek-ai/dsh-client-ui-agent-team": ">=0.2.2-rc.5 <=0.2.2",
+    "@deepseek-ai/dsh-client-ui-primitives": ">=0.2.2-rc.5 <=0.2.2",
+    "@deepseek-ai/dsh-client-ui-slots": ">=0.2.2-rc.5 <=0.2.2",
+    "@deepseek-ai/dsh-persona": ">=0.2.2-rc.5 <=0.2.2",
+    "@deepseek-ai/dsh-session": ">=0.2.2-rc.5 <=0.2.2",
+    "@deepseek-ai/dsh-session-projection": ">=0.2.2-rc.5 <=0.2.2",
+    "@deepseek-ai/dsh-session-query-sqlite": ">=0.2.2-rc.5 <=0.2.2",
+    "@deepseek-ai/dsh-skill-filesystem": ">=0.2.2-rc.5 <=0.2.2",
+    "@deepseek-ai/dsh-time-context": ">=0.2.2-rc.5 <=0.2.2",
+    "@deepseek-ai/dsh-tool-ask-user": ">=0.2.2-rc.5 <=0.2.2",
+    "@deepseek-ai/dsh-tool-fs": ">=0.2.2-rc.5 <=0.2.2",
+    "@deepseek-ai/dsh-tool-fs-search": ">=0.2.2-rc.5 <=0.2.2",
+    "@deepseek-ai/dsh-tool-goal": ">=0.2.2-rc.5 <=0.2.2",
+    "@deepseek-ai/dsh-tool-present": ">=0.2.2-rc.5 <=0.2.2",
+    "@deepseek-ai/dsh-tool-session-query": ">=0.2.2-rc.5 <=0.2.2",
+    "@deepseek-ai/dsh-tool-skill": ">=0.2.2-rc.5 <=0.2.2",
+    "@deepseek-ai/dsh-tool-subagent": ">=0.2.2-rc.5 <=0.2.2",
+    "@deepseek-ai/dsh-tool-subagent-control": ">=0.2.2-rc.5 <=0.2.2",
+    "@deepseek-ai/dsh-tool-todo": ">=0.2.2-rc.5 <=0.2.2",
+    "@deepseek-ai/dsh-tool-web": ">=0.2.2-rc.5 <=0.2.2",
+    "@deepseek-ai/dsh-tool-workflow": ">=0.2.2-rc.5 <=0.2.2",
+    "@deepseek-ai/dsh-tools": ">=0.2.2-rc.5 <=0.2.2",
+    "@deepseek-ai/dsh-web": ">=0.2.2-rc.5 <=0.2.2",
+    "@deepseek-ai/dsh-web-deepseek-api": ">=0.2.2-rc.5 <=0.2.2",
+    "@deepseek-ai/dsh-web-fetch-http": ">=0.2.2-rc.5 <=0.2.2",
+    "@deepseek-ai/dsh-workflow-ptc": ">=0.2.2-rc.5 <=0.2.2",
+    "@deepseek-ai/dsh-workspace": ">=0.2.2-rc.5 <=0.2.2",
     "@deepseek-ai/schemastery": "^3.18.5",
     "react": "^18.2.0",
     "react-dom": "^18.2.0"
@@ -203,6 +205,7 @@
     "@deepseek-ai/dsh-client-ui-conversation": "workspace:*",
     "@deepseek-ai/dsh-client-ui-input-trigger": "workspace:*",
     "@deepseek-ai/dsh-client-ui-layout": "workspace:*",
+    "@deepseek-ai/dsh-client-ui-model-selection": "workspace:*",
     "@deepseek-ai/dsh-client-ui-primitives": "workspace:*",
     "@deepseek-ai/dsh-client-ui-renderer": "workspace:*",
     "@deepseek-ai/dsh-client-ui-session": "workspace:*",
@@ -211,7 +214,7 @@
     "@deepseek-ai/dsh-client-ui-slots": "workspace:*",
     "@deepseek-ai/dsh-client-ui-tool": "workspace:*",
     "@deepseek-ai/dsh-client-ui-workspace": "workspace:*",
-    "@deepseek-ai/dsh-experimental-agent-team": "workspace:*",
+    "@deepseek-ai/dsh-agent-team": "workspace:*",
     "@deepseek-ai/dsh-session": "workspace:*",
     "@deepseek-ai/dsh-session-projection": "workspace:*",
     "@deepseek-ai/dsh-session-projection-cache": "workspace:*",
@@ -226,7 +229,7 @@
     "lightningcss": "^1.33.0",
     "react": "^18.2.0",
     "react-dom": "^18.2.0",
-    "zod": "^4.4.3"
+    "zod": "^4.6.6"
   },
   "bin": {
     "dsh-deep-research-doctor": "./scripts/doctor.mjs"
@@ -247,16 +250,19 @@
     "@deepseek-ai/dsh-agent-preset-registry": {
       "optional": true
     },
+    "@deepseek-ai/dsh-agent-team": {
+      "optional": true
+    },
     "@deepseek-ai/dsh-api-session-controller": {
+      "optional": true
+    },
+    "@deepseek-ai/dsh-client-ui-agent-team": {
       "optional": true
     },
     "@deepseek-ai/dsh-client-ui-primitives": {
       "optional": true
     },
     "@deepseek-ai/dsh-client-ui-slots": {
-      "optional": true
-    },
-    "@deepseek-ai/dsh-experimental-client-ui-agent-team": {
       "optional": true
     },
     "@deepseek-ai/dsh-persona": {
@@ -299,6 +305,9 @@
       "optional": true
     },
     "@deepseek-ai/dsh-tool-subagent": {
+      "optional": true
+    },
+    "@deepseek-ai/dsh-tool-subagent-control": {
       "optional": true
     },
     "@deepseek-ai/dsh-tool-todo": {

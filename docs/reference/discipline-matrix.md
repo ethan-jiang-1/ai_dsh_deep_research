@@ -1,7 +1,7 @@
 # DSH 纪律全量矩阵（逐源三态表）
 
 > 层：参考查表。治理摘要、载体分工与维护面合同住 [policy.md](../policy.md)；本表是 [AGENTS.md](../../AGENTS.md) §纪律的**全量三态明细**（首轮清点实录 = [dsh-discipline Note](../../notes/archived/process/2026-09-24-dsh-discipline.md)）。
-> 每行三态：**照搬**（原样继承，带本仓落点）/ **带证据适配**（语义保留、载体改造，带证据）/ **不适用**（带可判定重估触发——受 `discipline-na-trigger` 与 `discipline-state-vocab` 门禁把守）。源头 = `vendor/dsh` submodule（tag `dsh-v0.2.1-rc.5`，只读铁律）。
+> 每行三态：**照搬**（原样继承，带本仓落点）/ **带证据适配**（语义保留、载体改造，带证据）/ **不适用**（带可判定重估触发——受 `discipline-na-trigger` 与 `discipline-state-vocab` 门禁把守）。源头 = `vendor/dsh` submodule（tag `dsh-v0.2.2-rc.5`，只读铁律）。
 
 ## 源目录（按需查询入口）
 
@@ -249,9 +249,10 @@ vendor 根部其余结构面的处置（二轮逐项登记，避免"没抄=遗�
 - `.agents/notes/{README,AGENTS,implemented/AGENTS,archived/AGENTS}.md`；
 - `.agents/skills/**`（清单与 frontmatter 约定）；
 - `snapshots/AGENTS.md`、`vendor/dsh/README.md`、`.github/AGENTS.md`；
-- `packages/experimental/` 的 agent-team 四包（agent-team · tool-agent-team · agent-team-profile ·
-  client-ui-agent-team）src 与 README——协作主通道押在 experimental 合同上（D3/D16 赖以立论，
-  官方无稳定性承诺），逐 tag diff，变化对照 D3/D16 与研究手册 team 用法；
+- `packages/team/` 的原生 agent-team 三包（`agent-team` · `tool-agent-team` · `ui-agent-team`）与
+  `packages/subagent/`（`subagent` · `tool-subagent` · `tool-subagent-control`）src 与 README——
+  0.2.2 起协作主通道已从原 `packages/experimental/` 合流为官方 N1 原生能力，换 pin 时逐 tag 复核
+  `team/mode`、`subagentCatalog` 与 `ROOT_AGENT_NAME` 合同；
 - 上游 `packages/` 组清单（`packages/README.md` + 组目录）逐 tag diff——**新增包/组对照研究
   场景做增量货架收口**，结论进该轮升 pin Note（2026-10-02 教训：mcp-client 漏出 2026-09-30
   全量盘点——它在语料中不归研究显眼类；语料 `_digested/plugin-inventory/` 随新基线更新后
@@ -289,4 +290,4 @@ vendor 根部其余结构面的处置（二轮逐项登记，避免"没抄=遗�
   `不适用` 当成永久免检区 = 依据静默腐烂**（同上教训）；
 - 每轮重校的**重审命中与逐条结论**写进该轮「升 pin 重校」流程记录（本表不建维护页、
   不带版本变更史）——流程与逐轮结论 = [bumping-vendor-pin 技能](../../.agents/skills/bumping-vendor-pin/SKILL.md) §3 +
-  [021rc2 Note](../../notes/archived/process/2026-10-19-vendor-pin-bump-021rc2.md)；历史轮次见归档。
+  [022rc5 Note](../../notes/implemented/process/2026-12-06-vendor-pin-bump-022rc5.md)（历史轮次如 [021rc2 Note](../../notes/archived/process/2026-10-19-vendor-pin-bump-021rc2.md) 见归档）。

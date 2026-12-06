@@ -19,7 +19,6 @@ import { assertBlankHeroBrand } from './client-load-seed.support.mjs'
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..')
 const PACK = join(ROOT, 'packages', 'deep-research-pack')
 const PROFILE = 'product-boot'
-const TEAM = '@deepseek-ai/dsh-experimental-agent-team-profile'
 const TEMP_ROOT = join(ROOT, 'runtime', 'smoke-workspace', `product-boot.entry-${process.pid}`)
 const PORT = Number(process.env.PRODUCT_BOOT_PORT ?? '3137')
 
@@ -74,11 +73,8 @@ function makeSandbox() {
 function runSetup(sandbox) {
   const init = spawnSync(sandbox.dsh, ['--profile', PROFILE, '--from-default-profile', 'web', '--dump-default-config'], { cwd: sandbox.ws, env: sandbox.env, encoding: 'utf8', timeout: 300_000 })
   const add = spawnSync(sandbox.dsh, ['plugin', '--profile', PROFILE, 'add', `file:${PACK}`], { cwd: sandbox.ws, env: sandbox.env, encoding: 'utf8', timeout: 300_000 })
-  const versionText = String(spawnSync(sandbox.dsh, ['--version'], { encoding: 'utf8', env: sandbox.env }).stdout ?? '')
-  const version = versionText.match(/\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?/)?.[0] ?? null
-  const team = version === null ? null : spawnSync(sandbox.dsh, ['plugin', '--profile', PROFILE, 'add', `${TEAM}@${version}`], { cwd: sandbox.ws, env: sandbox.env, encoding: 'utf8', timeout: 300_000 })
-  const status = init.status === 0 && add.status === 0 && team !== null && team.status === 0 ? 0 : 1
-  return { status, stdout: `${init.stdout ?? ''}${add.stdout ?? ''}${team?.stdout ?? ''}`, stderr: `${init.stderr ?? ''}${add.stderr ?? ''}${team?.stderr ?? ''}` }
+  const status = init.status === 0 && add.status === 0 ? 0 : 1
+  return { status, stdout: `${init.stdout ?? ''}${add.stdout ?? ''}`, stderr: `${init.stderr ?? ''}${add.stderr ?? ''}` }
 }
 
 function firstSessionHeader(home) {

@@ -15,9 +15,9 @@ import {
 } from '@deepseek-ai/dsh-client-ui-primitives'
 import type { TranslateNS } from '@deepseek-ai/dsh-client-ui-slots'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
-import type { TeamProjection } from '@deepseek-ai/dsh-experimental-agent-team/client'
 import type { ActivityRow } from '../../lib/events/activity-fold.ts'
 import type { MemberActivitySummary } from '../../lib/events/member-activity.ts'
+import type { DerivedTeamMember } from '../../lib/events/team-members.ts'
 import css from './status.module.css'
 
 function renderActivityGlyph(rawIcon: string): ReactNode {
@@ -34,7 +34,7 @@ export interface StatusActivitySectionProps {
   readonly rows: readonly ActivityRow[]
   readonly activityDotState: 'done' | 'warning' | 'ongoing' | 'idle'
   readonly activityRunning: boolean
-  readonly members: TeamProjection['members']
+  readonly members: readonly DerivedTeamMember[]
   readonly memberSummaries: Readonly<Record<string, MemberActivitySummary>>
   readonly openMember?: ((leadSessionId: SessionId, memberId: SessionId) => void) | undefined
   readonly t: TranslateNS<'deepResearchPack'>
@@ -81,8 +81,8 @@ export function StatusActivitySection(props: StatusActivitySectionProps): ReactN
           {members.map((m) => {
             const summary = memberSummaries[m.id]
             const isOpen = openMembers[m.id] === true
-            const running = m.phase === 'active'
-            const dotState = m.phase === 'active' ? 'ongoing' : m.phase === 'failed' ? 'error' : 'idle'
+            const running = m.running
+            const dotState = m.running ? 'ongoing' : 'idle'
             return (
               <div key={m.id} className={css.memberItem}>
                 <DisclosureRow
@@ -108,7 +108,7 @@ export function StatusActivitySection(props: StatusActivitySectionProps): ReactN
                       data-testid="status-open-member"
                       title={t('statusOpenMemberSession', { name: m.name })}
                       aria-label={t('statusOpenMemberSession', { name: m.name })}
-                      onClick={() => { openMember(observedSessionId, m.id) }}
+                      onClick={() => { openMember(observedSessionId, m.id as SessionId) }}
                     >
                       <IconRightUpOutlineRegular size={12} />
                     </button>

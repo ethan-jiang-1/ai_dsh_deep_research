@@ -7,8 +7,8 @@ is `packages/deep-research-pack`.
 ## Install form vs development
 
 The package is a DSH bundle installed into a user-created custom profile (`deep-research`). Create
-the profile from the shipped web template, then install the current local tarball plus the
-experimental team layer with `dsh plugin --profile deep-research add …` (commands =
+the profile from the shipped web template, then install the current local tarball with
+`dsh plugin --profile deep-research add …` (DSH 0.2.2 includes native Agent Teams; no separate experimental team layer is needed; commands =
 [`_dist/安装手册.md`](_dist/安装手册.md)); the Plugins page becomes the primary install path after
 npm publication. There is no custom installer and no launcher. Development
 in this repository uses the isolated `deep-research` profile, `research-workspace/` and
@@ -33,7 +33,7 @@ Four principles govern extension and mechanism choices:
 
 ## Prerequisites
 
-- Node.js `^22.19.0 || >=24.0.0` (the range is pinned in `package.json`)
+- Node.js `>=24.9.0` (the range is pinned in `package.json`)
 - pnpm `11.7.0` (`corepack enable` is the simplest way to get it)
 - Git, with submodule support
 
@@ -75,13 +75,12 @@ whose pre-commit hook is not activated. That red names its own fix and is expect
 dsh --profile deep-research --from-default-profile web --dump-default-config
 TGZ="_dist/dsh-deep-research-pack-$(node -p "require('./packages/deep-research-pack/package.json').version").tgz"
 dsh plugin --profile deep-research add "file:$PWD/$TGZ"
-dsh plugin --profile deep-research add "@deepseek-ai/dsh-experimental-agent-team-profile@$(dsh --version)"
 dsh --profile deep-research
 ```
 
-`--from-default-profile` is destructive: use it only for a new profile. The team-layer
-version must equal `dsh --version`. The install/upgrade/uninstall contract is owned by
-[`_dist/安装手册.md`](_dist/安装手册.md).
+`--from-default-profile` is destructive: use it only for a new profile. DSH 0.2.2 includes native
+Agent Teams, so installing `dsh-deep-research-pack` alone is sufficient. The install/upgrade/uninstall
+contract is owned by [`_dist/安装手册.md`](_dist/安装手册.md).
 
 ## Handoff
 

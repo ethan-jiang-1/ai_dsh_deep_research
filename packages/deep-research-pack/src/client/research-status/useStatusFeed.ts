@@ -24,7 +24,8 @@ import { decodeDeliveredReceipt, deliveryFromReceipt, finalVersionOfPath, latest
 import { runHealthOf } from '../../lib/run/health.ts'
 import { isRerunPendingDelivery, runVersionFaceOf, type RunVersionFace } from '../../lib/run/run-version.ts'
 import { parseReadinessDeclaration, readinessOfSources, reviewVerdictOf, type ReviewVerdict } from '../../lib/review/review-readiness.ts'
-import type { TeamProjection } from '@deepseek-ai/dsh-experimental-agent-team/client'
+import type { TeamProjection } from '@deepseek-ai/dsh-agent-team/client'
+import { deriveTeamMembers, type DerivedTeamMember } from '../../lib/events/team-members.ts'
 import { useMemberActivity } from './useMemberActivity.ts'
 import { ABSENT_READS, INITIAL_STATUS_FEED_STATE, reduceStatusFeed } from './status-state.ts'
 import { useObservedSessionId } from '../session-observation.ts'
@@ -59,7 +60,7 @@ export interface StatusFeed {
   readonly retry: () => void
   readonly memberSummaries: Readonly<Record<string, MemberActivitySummary>>
   readonly team: TeamProjection | undefined
-  readonly members: TeamProjection['members']
+  readonly members: readonly DerivedTeamMember[]
   readonly delivery: ReturnType<typeof latestFinalDeliveryForSlug>
   readonly streamFailure: ReturnType<typeof streamFailureOf>
   readonly anchors: ReturnType<typeof deriveAnchors>
@@ -67,6 +68,11 @@ export interface StatusFeed {
   readonly versionFace: RunVersionFace | null
   /** 回执声明版本不在场（BUG-424）：视图用显性告警替代「已交付」。 */
   readonly receiptDangling: boolean
+}
+
+const EMPTY_STATUSES: ReadonlyMap<string, { readonly running?: boolean }> = new Map()
+function useEmptyStatuses<U>(selector: (state: ReadonlyMap<string, { readonly running?: boolean }>) => U): U {
+  return selector(EMPTY_STATUSES)
 }
 
 export function useStatusFeed(props: ResearchStatusTabProps): StatusFeed {
@@ -103,8 +109,22 @@ export function useStatusFeed(props: ResearchStatusTabProps): StatusFeed {
   const team: TeamProjection | undefined = useSessions((sessionsState) => sessionId === undefined
     ? undefined
     : sessionsState.projectionsBySession[sessionId]?.values.agentTeam)
-  const members = team?.members.filter((m) => m.role === 'teammate') ?? []
-  const memberIds = members.map((m) => m.id).sort().join(',')
+  const subagentCatalog = useSessions((sessionsState) => sessionId === undefined
+    ? undefined
+    : sessionsState.projectionsBySession[sessionId]?.values.subagentCatalog)
+  const summaries = useSessions((sessionsState) => sessionsState.byId)
+  const useSessionStatusHook = typeof props.useSessionStatus === 'function' ? props.useSessionStatus : useEmptyStatuses
+  const statuses = useSessionStatusHook((statusState) => statusState)
+  const members = useMemo(
+    () => deriveTeamMembers(subagentCatalog, statuses, summaries),
+    [subagentCatalog, statuses, summaries],
+  )
+  // external 子代理没有本地子会话（0.2.2 projection-types 契约），不发起 session/follow。
+  const memberIds = members
+    .filter((m) => m.mode !== 'external')
+    .map((m) => m.id)
+    .sort()
+    .join(',')
 
   // ① journal 流 → 活动行 + HITL 谓词 + 会话绑定输入
   useEffect(() => {

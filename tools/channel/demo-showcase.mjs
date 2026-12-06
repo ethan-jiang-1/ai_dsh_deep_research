@@ -21,20 +21,6 @@ const COLD_MS = 2 * 60 * 60_000
 const BOOT_TIMEOUT_MS = 120_000
 const KEY_ENVS = ['DEEPSEEK_API_KEY', 'OPENAI_API_KEY', 'ANTHROPIC_API_KEY', 'DSH_API_KEY']
 
-const TEAM_OVERLAY_TAIL = `
-    - id: agent-team
-      name: '@deepseek-ai/dsh-experimental-agent-team'
-      config:
-        maxMembers: 8
-        maxTasks: 256
-        maxPendingMessagesPerMember: 64
-        maxMessageBytes: 65536
-        disposalTimeoutMs: 5000
-
-    - id: ui-agent-team
-      name: '@deepseek-ai/dsh-experimental-client-ui-agent-team'
-`
-
 /**
  * 与 vendor session-persistence-jsonl 同形的会话组目录名。
  * @param {string} cwd
@@ -187,7 +173,7 @@ function materializeShowcase(fixtureDir) {
 
   const overlayPath = join(ROOT, 'runtime', 'smoke-workspace', 'showcase.overlay.yml')
   const baseOverlay = join(ROOT, 'tools', 'record', 'research.overlay.yml')
-  writeFileSync(overlayPath, readFileSync(baseOverlay, 'utf8') + TEAM_OVERLAY_TAIL, 'utf8')
+  writeFileSync(overlayPath, readFileSync(baseOverlay, 'utf8'), 'utf8')
   return { home, workspace, group, overlayPath, sessionIds }
 }
 

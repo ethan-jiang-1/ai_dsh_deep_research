@@ -11,6 +11,7 @@
  *     （专杀 BUG-599 扁平手写假 `tool/result`）
  */
 import { Context } from '../../vendor/dsh/vendor/cordis/src/index.ts'
+import { AgentRegistry } from '../../vendor/dsh/packages/core/agent/src/index.ts'
 import SessionStore, { SessionId, type Session } from '../../vendor/dsh/packages/core/session/src/index.ts'
 import SessionProjectionRegistry from '../../vendor/dsh/packages/session/session-projection/src/index.ts'
 import SessionTitleService, { SessionTitleProviderId } from '../../vendor/dsh/packages/session/session-title/src/index.ts'
@@ -266,6 +267,7 @@ export async function createDshHostBench(options: DshHostBenchOptions = {}): Pro
   })
 
   await rawCtx.plugin(SessionStore).await()
+  await rawCtx.plugin(AgentRegistry).await()
   await rawCtx.plugin(SessionProjectionRegistry).await()
   await rawCtx.plugin(SessionTitleService, {
     fallbackMaxWords: options.titleOptions?.fallbackMaxWords ?? 5,

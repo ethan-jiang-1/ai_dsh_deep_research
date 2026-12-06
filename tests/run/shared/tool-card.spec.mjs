@@ -148,4 +148,31 @@ test('toolResultBodyOf：spawn_teammate / subagent 解析角色、波次标记�
   assert.equal(waveBody?.kind, 'delegation')
   assert.equal(waveBody.mode, 'worker')
   assert.equal(waveBody.waveHint, 'research-wave')
+
+  // 0.2.2 具名 subagent（agent_preset + presentationMeta.name）识别为 teammate 并提取真实成员名
+  const namedTeammate = toolResultBodyOf('subagent', {
+    kind: 'tool-result',
+    isError: false,
+    presentationMeta: { kind: 'activation', name: 'scout-1' },
+    content: [{ type: 'text', text: 'started subagent scout-1' }],
+  }, parseArgsObject(JSON.stringify({
+    agent_preset: 'scout',
+    description: '宽搜核心方向',
+  })), '')
+  assert.equal(namedTeammate?.kind, 'delegation')
+  assert.equal(namedTeammate.mode, 'teammate')
+  assert.equal(namedTeammate.roleName, 'scout-1')
+  assert.match(namedTeammate.goalSummary, /宽搜核心方向/)
+
+  const workerPreset = toolResultBodyOf('subagent', {
+    kind: 'tool-result',
+    isError: false,
+    presentationMeta: { kind: 'activation', name: 'agent-1' },
+  }, parseArgsObject(JSON.stringify({
+    agent_preset: 'research-worker',
+    description: '单点核实指标',
+  })), '')
+  assert.equal(workerPreset?.kind, 'delegation')
+  assert.equal(workerPreset.mode, 'worker')
+  assert.equal(workerPreset.roleName, 'agent-1')
 })

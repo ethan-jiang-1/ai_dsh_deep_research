@@ -103,6 +103,16 @@
 - id: ui-settings-session-log
   disabled: true
 
+# 0.2.2 web-app 新增全局 Python Office 技能（4 个 office* 技能会穿透所有 preset 的 includeDefaultRoots: false）；
+# 禁用全局技能同时保留 office-kit 以支持右栏原生 Office 文档预览。
+- id: skill-office
+  disabled: true
+
+# 0.2.2 base 默认关闭 fs-observation-policy；深研是多代理并发写同一 drt_<slug>/ bundle，
+# 显式保持启用以守住「先读后写 / 过时版本拦截」防盲写覆盖护栏。
+- id: fs-observation-policy
+  disabled: false
+
 # ── 静默自主研究降噪（V5.5）：中栏对话默认以 compact 密度启动，避免 5–20 分钟刷出工具瀑布 ──
 - id: ui-chat
   config:
@@ -210,12 +220,10 @@
     #    plugins 自包含声明——preset 层与 bundle 层分工，非 D16 同层重复行）──
     - id: tool-present
       name: '@deepseek-ai/dsh-tool-present'
-    # ── 团队机制行（agent-team / tool-agent-team）不在此声明（RFC m2-p1-run-channel A 定案）：
-    #    组合归 vendor agent-team-profile 层（profile 装 @…-agent-team-profile）——行带实战 config
-    #    与 company D18 机械禁令（control / list-agents 禁用、subagent 强制 one-shot）。──
-    # ── 团队 Web 可视面（ui-agent-team）也归 vendor agent-team-profile 层：该层 patch 已 insert
-    #    同一 id（vendor 的 agent-team-profile 层 patch），本包再 insert =
-    #    同行双插入（2026-11-03 审计 D7-1 实证）。本包不再声明；装态由团队层提供。──
+    # ── 团队机制行（agent-team / tool-agent-team / ui-agent-team）：0.2.2 起由 dsh-base 与 dsh-web-app
+    #    原生内置（原实验团队包已退役）。主机插件入口仅对 Lead 根会话自动开启 team/mode，避免污染
+    #    method-editor；客户端入口以 SlotCore priority: -1 精准隐藏模型菜单中的开关防误关，同时保留
+    #    Subagents 面板共享任务板。──
     # ── 本包自己的 client 面（D18 有界例外；另一处 = D31 抓取回退 provider）：
     #    host 半是空壳，浏览器半注册研究驾驶舱页签（清单由 lib/client.js 提供，不在此手抄）。
     #    行的 name 就是本包名（company-pack 同款）——host 侧加载 lib/index.js（空壳），

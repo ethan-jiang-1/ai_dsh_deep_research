@@ -42,7 +42,7 @@
 | `note-owner` | `checks/verify/gates/c-notes.mjs` | implemented 承接边 + rejected 活 docs/ 入链——2026-11-30 C3/C6；2026-12-04 扩至 rejected/ | `note-owner-orphan`、`note-owner-fenced-ghost`、`note-owner-rejected-orphan` |
 | `dev-skill-format` | `checks/verify/gates/c-notes.mjs` | .agents/skills/ 开发技能的形状——vendor .agents/skills/ | `dev-skill-format-name-mismatch` |
 | `proposed-pointer-live` | `checks/verify/gates/c-notes.mjs` | live 文件里指向 notes/proposed/<x>.md 的具体指针必须存在 | `proposed-pointer-dangling` |
-| `vendor-pin` | `checks/verify/gates/d-vendor.mjs` | vendor/dsh submodule 在位且钉住 dsh-v0.2.1-rc.5 = b830ec950f； | NO_CASE：断言对象 = submodule 钉身份（副本不含 submodule 内容，基线即红） |
+| `vendor-pin` | `checks/verify/gates/d-vendor.mjs` | vendor/dsh submodule 在位且钉住 dsh-v0.2.2-rc.5 = 9c2670d3bc； | NO_CASE：断言对象 = submodule 钉身份（副本不含 submodule 内容，基线即红） |
 | `vendor-clean` | `checks/verify/gates/d-vendor.mjs` | vendor/dsh 只读铁律：零未提交改动——机制权威不许就地改 | NO_CASE：断言对象 = submodule 的 git status（副本无此仓库） |
 | `pin-agreement` | `checks/verify/gates/d-vendor.mjs` | live 文件里的钉身份必须与 submodule 实际状态一致 | NO_CASE：真串读取在 submodule 一步 fail-loud，注入的伪串永不到达扫描步 |
 | `align-ledger` | `checks/verify/gates/d-vendor.mjs` | 对齐台账机读对账——docs/reference/alignment-ledger.json 与 vendor 本体、 | `align-ledger-na-liveness-appears`、`align-ledger-na-liveness-decorative`、`align-ledger-na-liveness-glob`、`align-ledger-na-capability-undefended` 等 |

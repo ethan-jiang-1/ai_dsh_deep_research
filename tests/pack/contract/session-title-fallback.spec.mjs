@@ -180,3 +180,12 @@ test('BUG-592 deriveFallbackSessionTitle：剥离 /lens /method 与 Hub 透镜�
     )
   }
 })
+
+test('0.2.2 send_message 署名「Agent <name> sent a message:」不得被误采为会话标题', () => {
+  const header = { id: 's-msg-022', createdAt: 1000, cwd: '/ws/research', agentPreset: 'lead' }
+  const title = deriveFallbackSessionTitle(header, [
+    { type: 'user/message', seq: 1, data: { content: 'Agent scout-1 sent a message:\n已完成宽搜' } },
+    { type: 'user/message', seq: 2, data: { content: '评估 2026 年 HBM4 良率格局' } },
+  ])
+  assert.equal(title, '评估 2026 年 HBM4 良率格局')
+})

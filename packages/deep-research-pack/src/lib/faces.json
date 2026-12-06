@@ -57,6 +57,7 @@
     "sidebar-partition.ts",
     "start-card.ts",
     "stream-failure.ts",
+    "team-members.ts",
     "tool-card.ts"
   ]
 }

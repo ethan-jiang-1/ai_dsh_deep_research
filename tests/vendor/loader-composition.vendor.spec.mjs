@@ -125,7 +125,7 @@ test('loader-composition ③：条目 fiber 生命周期——dispose 该条目�
 
   const leaked = TOOL_NAMES.filter((toolName) => ctx.tools.get(toolName) !== undefined)
   assert.deepEqual(leaked, [], `dispose 条目 fiber 后仍有工具残留：${leaked.join(', ')}`)
-  assert.equal(ctx.get('sessionProjections').registrations.has(PROJECTION_KEY), false,
-    'dispose 条目 fiber 后投影仍残留')
+  assert.equal((ctx.get('sessionProjections').registrations.get(PROJECTION_KEY)?.refs ?? 0) > 0, false,
+    'dispose 条目 fiber 后投影仍处于活跃注册（refs > 0）')
   assert.ok(ctx.tools, 'dispose 条目 fiber 不得连带拆掉 ToolRuntime')
 })

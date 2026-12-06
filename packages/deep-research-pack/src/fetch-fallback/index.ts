@@ -57,9 +57,24 @@ export function apply(ctx: Context, config: ConfigShape): void {
   }
 
   const api = new DeepSeekFetchApiProvider((): DeepSeekFetchApiOptions => ({
-    apiKeyEnv: config.apiKeyEnv as unknown as NonNullable<DeepSeekFetchApiOptions['apiKeyEnv']>,
-    baseURL: config.baseURL,
-    resolveApiKey,
+    auth: {
+      sources: [{
+        kind: 'api-key',
+        baseURL: config.baseURL,
+        key: {
+          ref: config.apiKeyEnv as unknown as Extract<DeepSeekFetchApiOptions['auth']['sources'][number], { kind: 'api-key' }>['key'] extends string | infer RefKey ? (RefKey extends { ref: infer R } ? R : never) : never,
+          configured: async () => (await resolveApiKey()) !== undefined,
+          resolve: resolveApiKey,
+        },
+      }],
+    },
+    guidance: {
+      subject: 'Fetch',
+      plugin: 'research-fetch-fallback',
+      custom: true,
+      baseURLField: 'baseURL',
+      apiKeyEnvField: 'apiKeyEnv',
+    },
   }))
 
   // volatile 字段每次调用现取（Loader 把 volatile 修改提交到运行中的引用）；

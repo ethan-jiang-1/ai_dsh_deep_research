@@ -30,7 +30,7 @@ test('host-projection ①：headless（无 sessionProjections）时 apply 优雅
   const ctx = new Context()
   try {
     assert.deepEqual(inject, [])
-    const fiber = ctx.plugin({ inject: [...inject], apply })
+    const fiber = /** @type {any} */ (ctx).plugin({ inject: [...inject], apply })
     await fiber.await()
     await fiber.dispose()
   } finally {
@@ -92,16 +92,20 @@ test('host-projection ②：在真实 DSH SessionProjectionRegistry 上注册、
     assert.equal(deliveredView.phase, 'delivered')
     assert.equal(deliveredView.deliveredPath, 'drt_demo/final/v1.md')
 
-    // DSH HMR-safety：dispose 后从真实 registry 撤回，再次挂载不冲突
+    // DSH HMR-safety（0.2.2 projection-released-checkpoint）：dispose 后从活跃驱动退出
+    // （summaryKeys 撤回且 refs 归零；已释放单元保留为前任供关停 checkpoint，不推进新会话），再次挂载不冲突。
+    assert.equal(registry.summaryKeys().has(RESEARCH_RUN_PROJECTION_KEY), true, '前置：researchRun 应在 summaryKeys 中活跃')
     await hostFiber.dispose()
-    assert.equal(registry.registrations.has(RESEARCH_RUN_PROJECTION_KEY), false, 'dispose 后 registration 必须彻底清除')
+    assert.equal(registry.summaryKeys().has(RESEARCH_RUN_PROJECTION_KEY), false, 'dispose 后 researchRun 必须退出 summaryKeys 活跃驱动')
+    assert.equal(registry.registrations.get(RESEARCH_RUN_PROJECTION_KEY)?.refs ?? 0, 0, 'dispose 后 registration refs 必须归零')
 
     const remount = ctx.plugin({ inject: [...inject], apply })
     await remount.await()
     await Promise.resolve()
-    assert.equal(registry.registrations.has(RESEARCH_RUN_PROJECTION_KEY), true, '重挂必须洁净恢复')
+    assert.equal(registry.summaryKeys().has(RESEARCH_RUN_PROJECTION_KEY), true, '重挂必须洁净恢复')
     await remount.dispose()
-    assert.equal(registry.registrations.has(RESEARCH_RUN_PROJECTION_KEY), false)
+    assert.equal(registry.summaryKeys().has(RESEARCH_RUN_PROJECTION_KEY), false)
+    assert.equal(registry.registrations.get(RESEARCH_RUN_PROJECTION_KEY)?.refs ?? 0, 0)
   } finally {
     await ctx.fiber.dispose()
   }
@@ -112,9 +116,9 @@ test('host-projection ③：stateSchema 与 viewSchema 严格 fail-closed（未�
   try {
     let def = null
     ctx.provide('sessionProjections', {
-      register: (d) => { def = d; return () => {} },
+      register: async (d) => { def = d; return { stateOf: () => undefined, readerFor: () => () => undefined, dispose: async () => {} } },
     })
-    const fiber = ctx.plugin({ inject: [...inject], apply })
+    const fiber = /** @type {any} */ (ctx).plugin({ inject: [...inject], apply })
     await fiber.await()
     await Promise.resolve()
     assert.ok(def !== null)
@@ -170,6 +174,99 @@ test('host-projection ③：stateSchema 与 viewSchema 严格 fail-closed（未�
     for (const bad of badViews) {
       assert.throws(() => def.wire.viewSchema.parse(bad), `viewSchema 必须拒绝畸形输入: ${JSON.stringify(bad)}`)
     }
+  } finally {
+    await ctx.fiber.dispose()
+  }
+})
+
+test('host-projection ④：异步 sessionProjections.register 晚于 fiber.dispose 解析时自动撤回，无 HMR 泄漏', async () => {
+  const ctx = new Context()
+  try {
+    /** @type {((handle: { dispose: () => Promise<void> }) => void) | undefined} */
+    let resolveRegister
+    let handleDisposed = 0
+    ctx.provide('sessionProjections', {
+      register: () => new Promise((resolve) => {
+        resolveRegister = resolve
+      }),
+    })
+    const fiber = /** @type {any} */ (ctx).plugin({ inject: [...inject], apply })
+    await fiber.await()
+    await Promise.resolve()
+    assert.ok(resolveRegister !== undefined, '前置：apply 必须发起 sessionProjections.register')
+
+    // 在 register 尚未 resolve 前就卸载 fiber
+    await fiber.dispose()
+    resolveRegister({
+      dispose: async () => {
+        handleDisposed += 1
+      },
+    })
+    await new Promise((r) => setTimeout(r, 10))
+    assert.equal(handleDisposed, 1, 'fiber 先于 register 解析而卸载时，迟到句柄必须被自动 dispose')
+  } finally {
+    await ctx.fiber.dispose()
+  }
+})
+
+test('host-projection ⑤：仅 Lead 根会话自动启用 Agent Teams（method-editor/非 Lead/subagent 零污染；resume 尊重显式关；HMR 卸载清监听）', async () => {
+  const ctx = new Context()
+  try {
+    /** @type {Array<{ id: string, enabled: boolean }>} */
+    const calls = []
+    const presetBySession = new Map()
+    ctx.provide('agentTeams', {
+      isEnabled: () => false,
+      setEnabled: async (/** @type {any} */ agent, /** @type {boolean} */ enabled) => {
+        calls.push({ id: agent.id, enabled })
+      },
+    })
+    ctx.provide('agentPresets', {
+      presetForSession: (/** @type {any} */ session) => presetBySession.get(session.id) ?? session.header?.agentPreset ?? null,
+    })
+
+    const rawCtx = /** @type {any} */ (ctx)
+    const fiber = rawCtx.plugin({ inject: [...inject], apply })
+    await fiber.await()
+
+    /** @param {string} id @param {{ preset?: string, origin?: string, events?: readonly unknown[] }} opts */
+    const makeAgent = (id, { preset, origin, events = [] }) => {
+      if (preset !== undefined) presetBySession.set(id, preset)
+      return {
+        id,
+        session: {
+          id,
+          header: { id, agentPreset: preset, ...(origin === undefined ? {} : { origin }) },
+          snapshotEvents: () => events,
+        },
+      }
+    }
+
+    // 1) Lead 根会话 startup → 自动开启
+    await rawCtx.serial('agent/created', { agent: makeAgent('s-lead-1', { preset: 'lead' }), source: 'startup' })
+    // 2) method-editor 根会话 startup → 绝不开启
+    await rawCtx.serial('agent/created', { agent: makeAgent('s-me-1', { preset: 'method-editor' }), source: 'startup' })
+    // 3) scout 独立根会话 startup → 绝不开启
+    await rawCtx.serial('agent/created', { agent: makeAgent('s-scout-1', { preset: 'scout' }), source: 'startup' })
+    // 4) subagent（即使 preset=lead）→ 绝不开启
+    await rawCtx.serial('agent/created', { agent: makeAgent('s-sub-1', { preset: 'lead', origin: 'subagent' }), source: 'startup' })
+    // 5) 历史 0.2.1 Lead 恢复（无 team/mode 事件）→ 自动开启
+    await rawCtx.serial('agent/created', { agent: makeAgent('s-lead-legacy', { preset: 'lead', events: [{ type: 'turn/start', seq: 0 }] }), source: 'resume' })
+    // 6) 显式关过 team/mode: false 的 Lead 恢复 → 尊重关闭，不翻回 true
+    await rawCtx.serial('agent/created', {
+      agent: makeAgent('s-lead-off', { preset: 'lead', events: [{ type: 'team/mode', seq: 0, data: { enabled: false } }] }),
+      source: 'resume',
+    })
+
+    assert.deepEqual(calls, [
+      { id: 's-lead-1', enabled: true },
+      { id: 's-lead-legacy', enabled: true },
+    ])
+
+    // 7) HMR 卸载后监听必须撤销
+    await fiber.dispose()
+    await rawCtx.serial('agent/created', { agent: makeAgent('s-lead-after-dispose', { preset: 'lead' }), source: 'startup' })
+    assert.equal(calls.length, 2, 'fiber.dispose 后不得继续监听 agent/created')
   } finally {
     await ctx.fiber.dispose()
   }

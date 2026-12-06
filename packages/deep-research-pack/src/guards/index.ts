@@ -39,14 +39,12 @@ interface WorkingDirectoryLike {
 
 interface AgentPresetsLike {
   composedPreset?(ctx: Context): string | undefined
+  presetForSession?(session: Session): string | null
 }
 
-interface SessionProjectionsLike {
-  stateOf?(session: Session, key: string): unknown
-}
-
-interface AgentTeamLike {
-  tryMembership?(agent: unknown): { name?: string; role?: string } | undefined
+interface SubagentsLike {
+  rootOf?(agent: unknown): unknown
+  namesOf?(agent: unknown): { readonly self?: string; readonly parent?: string }
 }
 
 const NODE_DISK_IO: GuardDiskIo = {
@@ -96,23 +94,31 @@ function sessionCwdOf(ctx: Context, exec: Readonly<ToolExecution>): string | und
 
 function callerIdentity(ctx: Context, exec: Readonly<ToolExecution>): {
   readonly preset?: string | null
+  readonly isSubagent: boolean
   readonly teamMemberName?: string
-  readonly teamMemberRole?: string
 } {
   const agent = exec.agent
-  if (agent === undefined) return {}
+  if (agent === undefined) return { isSubagent: false }
   const presets = ctx.get('agentPresets' as never) as AgentPresetsLike | undefined
-  const proj = ctx.get('sessionProjections' as never) as SessionProjectionsLike | undefined
-  const team = ctx.get('agentTeams' as never) as AgentTeamLike | undefined
+  const subagents = ctx.get('subagents' as never) as SubagentsLike | undefined
   const headerPreset = (agent.session?.header as { agentPreset?: unknown } | undefined)?.agentPreset
+  const headerOrigin = (agent.session?.header as { origin?: unknown } | undefined)?.origin
   const preset = presets?.composedPreset?.(agent.ctx)
-    ?? (proj?.stateOf?.(agent.session, 'agentPreset') as string | null | undefined)
+    ?? presets?.presetForSession?.(agent.session)
     ?? (typeof headerPreset === 'string' ? headerPreset : undefined)
-  const membership = team?.tryMembership?.(agent)
+  let root: unknown = agent
+  let selfName: string | undefined
+  try {
+    if (subagents?.rootOf !== undefined) root = subagents.rootOf(agent)
+    selfName = subagents?.namesOf?.(agent)?.self
+  } catch {
+    /* @silent-catch: 独立恢复的子代理无活跃根时，rootOf/namesOf 抛 UNAUTHORIZED，回退 header.origin 判定 */
+  }
+  const isSubagent = headerOrigin === 'subagent' || (root !== undefined && root !== agent)
   return {
     ...(preset === undefined ? {} : { preset }),
-    ...(membership?.name === undefined ? {} : { teamMemberName: membership.name }),
-    ...(membership?.role === undefined ? {} : { teamMemberRole: membership.role }),
+    isSubagent,
+    ...(isSubagent && typeof selfName === 'string' && selfName !== '' ? { teamMemberName: selfName } : {}),
   }
 }
 
@@ -151,7 +157,7 @@ export function apply(ctx: Context, deps: { io?: GuardDiskIo } = {}): void {
       const teamBlock = validateTeamToolGuard({
         toolName: exec.name,
         ...(id.preset === undefined ? {} : { preset: id.preset }),
-        ...(id.teamMemberRole === undefined ? {} : { teamMemberRole: id.teamMemberRole }),
+        isSubagent: id.isSubagent,
       })
       if (teamBlock !== null) return teamBlock
 

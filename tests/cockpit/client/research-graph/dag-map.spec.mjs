@@ -109,11 +109,6 @@ function makeTabHarness({
   statusesMap,
 } = {}) {
   const defaultTeam = teamOverride ?? {
-    members: [
-      { id: 'm-scout', name: 'Scout-1', role: 'teammate', phase: 'active' },
-      { id: 'm-critic', name: 'Critic-1', role: 'teammate', phase: 'failed' },
-      { id: 'm-analyst', name: 'Analyst-1', role: 'teammate', phase: 'idle' },
-    ],
     tasks: [
       { id: 'task-1', subject: 'W1 侦察', status: 'completed', ownerName: 'Scout-1', blockedBy: [], revision: 1, ready: false },
       { id: 'task-2', subject: 'W2 深度分析', status: 'in_progress', ownerName: 'Analyst-1', blockedBy: ['task-1'], revision: 1, ready: false },
@@ -121,6 +116,16 @@ function makeTabHarness({
       { id: 'task-2-2', subject: '子任务失败', status: 'in_progress', ownerName: 'Critic-1', blockedBy: [], revision: 1, ready: false },
       { id: 'task-2-3', subject: '子任务卡住', status: 'in_progress', ownerName: 'Analyst-1', blockedBy: [], revision: 1, ready: false },
     ],
+  }
+  const defaultCatalog = [
+    { id: 'm-scout', createdAt: 1000, mode: 'continuable', name: 'Scout-1', label: '侦察' },
+    { id: 'm-critic', createdAt: 2000, mode: 'continuable', name: 'Critic-1', label: '复核' },
+    { id: 'm-analyst', createdAt: 3000, mode: 'continuable', name: 'Analyst-1', label: '深挖' },
+  ]
+  const defaultSummaries = {
+    'm-scout': { running: true },
+    'm-critic': { running: false, projectionValues: { subagentTiming: { lastTurnCompleted: false } } },
+    'm-analyst': { running: false, projectionValues: { subagentTiming: { lastTurnCompleted: true } } },
   }
   const statuses = statusesMap ?? new Map([
     ['m-scout', { running: true }],
@@ -140,8 +145,9 @@ function makeTabHarness({
     t: tZh,
     useSession: () => undefined,
     useSessions: (selector) => selector({
+      byId: defaultSummaries,
       projectionsBySession: {
-        [sessionId]: { values: { agentTeam: defaultTeam } },
+        [sessionId]: { values: { agentTeam: defaultTeam, subagentCatalog: defaultCatalog } },
       },
     }),
     useSessionStatus: (selector) => selector(statuses),

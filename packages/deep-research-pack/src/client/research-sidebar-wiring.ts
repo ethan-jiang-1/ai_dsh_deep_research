@@ -7,7 +7,7 @@
 import type { Context as ClientContext } from '@deepseek-ai/cordis'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import type { MainPanelId } from '@deepseek-ai/dsh-client-ui-layout/client'
-import type { SidebarPanelMetadata } from '@deepseek-ai/dsh-client-ui-sidebar/client'
+import type { SidebarPanelMetadata, SidebarSectionInjected } from '@deepseek-ai/dsh-client-ui-sidebar/client'
 import type { ShortcutCatalogEntry, ShortcutFixedInput, ShortcutGesture } from '@deepseek-ai/dsh-client-shortcuts/client'
 import type {} from '@deepseek-ai/dsh-client-ui-renderer/client'
 import type {} from '@deepseek-ai/dsh-client-locale/client'
@@ -260,6 +260,10 @@ export function registerResearchSidebar(
     }
   }
 
+  const sidebarSectionInject: SidebarSectionInjected = {
+    hooks: { sectionScroller: (_standard, { useSectionScroller }) => useSectionScroller },
+  }
+
   scoped.effect(() => scoped.slots.inject(RESEARCH_SIDEBAR_SLOT, () => scoped.slots.register({
     name: RESEARCH_SIDEBAR_SLOT,
     locale: 'deepResearchPack',
@@ -269,7 +273,7 @@ export function registerResearchSidebar(
       [RESEARCH_SIDEBAR_TOGGLE_BADGE_SLOT]: { kind: 'single', scope: 'root' },
       [RESEARCH_HUB_PANEL_SLOT]: { kind: 'list', scope: 'root' },
       [RESEARCH_SIDEBAR_PANEL_ACTIONS_SLOT]: { kind: 'list', scope: 'root' },
-      [RESEARCH_SIDEBAR_WORKSPACES_SLOT]: { kind: 'single', scope: 'root' },
+      [RESEARCH_SIDEBAR_WORKSPACES_SLOT]: { kind: 'single', scope: 'root', inject: sidebarSectionInject },
       [RESEARCH_SIDEBAR_SETTINGS_SLOT]: { kind: 'single', scope: 'root' },
       [RESEARCH_SIDEBAR_FOOTER_ACTION_SLOT]: { kind: 'list', scope: 'root' },
     },

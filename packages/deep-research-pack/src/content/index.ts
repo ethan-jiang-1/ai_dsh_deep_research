@@ -48,10 +48,7 @@ interface AgentLike {
 
 interface AgentPresetsLike {
   composedPreset?(ctx: Context): string | undefined
-}
-
-interface SessionProjectionsLike {
-  stateOf?(session: unknown, key: string): unknown
+  presetForSession?(session: unknown): string | null
 }
 
 /** 不做研究、不读 run bundle 的角色无需注入 17 KB 研究手册。 */
@@ -68,11 +65,10 @@ function resolveAssemblyPreset(ctx: Context, assembleContext: unknown): string |
   if (agent === undefined) return undefined
   const get = (ctx as unknown as { get?(name: string): unknown }).get
   const presets = typeof get === 'function' ? (get.call(ctx, 'agentPresets') as AgentPresetsLike | undefined) : undefined
-  const proj = typeof get === 'function' ? (get.call(ctx, 'sessionProjections') as SessionProjectionsLike | undefined) : undefined
   const fromComposed = agent.ctx !== undefined ? presets?.composedPreset?.(agent.ctx) : undefined
   if (typeof fromComposed === 'string' && fromComposed !== '') return fromComposed
-  const fromProj = agent.session !== undefined ? proj?.stateOf?.(agent.session, 'agentPreset') : undefined
-  if (typeof fromProj === 'string' && fromProj !== '') return fromProj
+  const fromSession = agent.session !== undefined ? presets?.presetForSession?.(agent.session) : undefined
+  if (typeof fromSession === 'string' && fromSession !== '') return fromSession
   return agent.session?.header?.agentPreset
 }
 

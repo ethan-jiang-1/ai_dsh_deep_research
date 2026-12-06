@@ -73,31 +73,9 @@ if (!existsSync(PROBE)) {
 // （2026-10-11 实测教训：同名会话撞车会让消息进旧会话而对账盯新会话 → 假红）。
 const WORKSPACE = join(ROOT, 'runtime', 'smoke-workspace', `cdp-ask-${Date.now()}`);
 mkdirSync(WORKSPACE, { recursive: true });
-// team 行（镜像 vendor agent-team-profile 层）：**host 行 + 工具行缺一不可**——D16 把团队
-// 组合下沉到 profile 层后，只注入 agent-team host 不会暴露 spawn_teammate，模型会退回
-// `subagent`（立即返回、turn 随即闭合），而"running 且非挂起"的长时 turn 才是 Queue 标签的
-// 触发条件（挂起态的 primary 是 Stop，不是 send）。
-// 2026-10-21 实证：本 smoke 长期未跑，阶段③ 因缺 tool-agent-team 行而前置不成立——lead 在
-// 会话里如实报告「我的工具箱里没有 spawn_teammate」，改用 subagent 后 turn 3 立即 completed，
-// 探针看到的是空闲态 Send message（红的是前置，不是探针）。补工具行 = 恢复 D16 前的组合语义。
-const TEAM_ROW = `
-    - id: agent-team
-      name: '@deepseek-ai/dsh-experimental-agent-team'
-      config:
-        maxMembers: 8
-        maxTasks: 256
-        maxPendingMessagesPerMember: 64
-        maxMessageBytes: 65536
-        disposalTimeoutMs: 5000
-
-    - id: tool-agent-team
-      name: '@deepseek-ai/dsh-experimental-tool-agent-team'
-      config:
-        freshProvider: spawn
-        forkProvider: fork
-`;
+// 0.2.2 起 agent-team / tool-agent-team 由 dsh-base 原生提供，直接使用 research.overlay.yml 即可。
 const PATCH = join(ROOT, 'runtime', 'smoke-workspace', 'cdp-ask.overlay.yml');
-writeFileSync(PATCH, readFileSync(join(ROOT, 'tools', 'record', 'research.overlay.yml'), 'utf8') + TEAM_ROW, 'utf8');
+writeFileSync(PATCH, readFileSync(join(ROOT, 'tools', 'record', 'research.overlay.yml'), 'utf8'), 'utf8');
 
 const checks = [];
 const check = (name, ok) => checks.push([name, ok === true]);

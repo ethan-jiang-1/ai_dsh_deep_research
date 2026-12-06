@@ -1333,6 +1333,16 @@
       "sunset": "随被测模块删除"
     },
     {
+      "path": "tests/cockpit/lib/events/team-members.spec.mjs",
+      "domain": "cockpit",
+      "lane": "spec",
+      "class": "unit-pure",
+      "cost": "fast-inproc",
+      "uniqueClaim": "team-members.spec.mjs — 0.2.2 subagentCatalog + useSessionStatus 共享成员折算与工具卡匹配单测（keyless 纯函数）。",
+      "oracleType": "self-referential",
+      "sunset": "随被测模块删除"
+    },
+    {
       "path": "tests/cockpit/lib/method-library/library-fold.spec.mjs",
       "domain": "cockpit",
       "lane": "spec",

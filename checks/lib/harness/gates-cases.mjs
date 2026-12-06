@@ -6,6 +6,20 @@
 import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { dirname, join, relative } from 'node:path';
 
+/**
+ * `pin-agreement` 门禁的排除面单一正本：冻结历史快照层（notes 历史件 / `_backlog/_archived/` /
+ * 录制流夹具）不随换 pin 篡改，活跃 `_backlog/`、`notes/{README,AGENTS}.md` 与根文档始终受检。
+ * @param {string} f
+ */
+export function isPinAgreementExcluded(f) {
+  return f.startsWith('vendor/')
+    || f === 'pnpm-lock.yaml'
+    || (f.startsWith('notes/') && f !== 'notes/README.md' && f !== 'notes/AGENTS.md')
+    || f.startsWith('_backlog/_archived/')
+    || f.startsWith('tests/fixtures/run-state/')
+    || f.startsWith('snapshots/replay/');
+}
+
 // ── 注入手法（每条 = 该门禁负责拦的真实回归；静态契约测试对账 gate 名 ↔ verify gates 数组）──
 
 const appendTo = (rel, text) => (dir) => appendFileSync(join(dir, rel), text);
@@ -814,18 +828,20 @@ export const CASES = [
   } },
   // 同一版本范围的 6 处人类副本必须同步；只改包 README 不改 package.json → 点名包 README。
   { id: 'pack-bundle-compat-engines-copy-drift', gate: 'pack-bundle-compat', mutate: (dir) => {
+    const expected = JSON.parse(readFileSync(join(dir, 'packages', 'deep-research-pack', 'package.json'), 'utf8')).engines.dsh;
     const p = join(dir, 'packages', 'deep-research-pack', 'README.md');
     const text = readFileSync(p, 'utf8');
-    if (!text.includes('>=0.2.1-rc.2 <=0.2.1-rc.5')) throw new Error('夹具包 README 无 engines 范围——案例失效');
-    writeFileSync(p, text.replace('>=0.2.1-rc.2 <=0.2.1-rc.5', '>=0.2.1-rc.2 <=0.2.1-rc.4'));
+    if (!text.includes(expected)) throw new Error('夹具包 README 无 engines 范围——案例失效');
+    writeFileSync(p, text.replace(expected, '>=0.2.1-rc.2 <=0.2.1-rc.4'));
   } },
   // 中文包 README 是同一版本范围的第六份人类副本（2026-11-25 接手诊断：它停在 rc.3 + 假称
   // rc.5 首屏失败，而门禁副本表漏了它 → 漂移可长期存活）。改 zh 不改 package.json → 点名 zh。
   { id: 'pack-bundle-compat-engines-zh-drift', gate: 'pack-bundle-compat', mutate: (dir) => {
+    const expected = JSON.parse(readFileSync(join(dir, 'packages', 'deep-research-pack', 'package.json'), 'utf8')).engines.dsh;
     const p = join(dir, 'packages', 'deep-research-pack', 'README.zh.md');
     const text = readFileSync(p, 'utf8');
-    if (!text.includes('>=0.2.1-rc.2 <=0.2.1-rc.5')) throw new Error('夹具中文 README 无 engines 范围——案例失效');
-    writeFileSync(p, text.replace('>=0.2.1-rc.2 <=0.2.1-rc.5', '>=0.2.1-rc.2 <=0.2.1-rc.3'));
+    if (!text.includes(expected)) throw new Error('夹具中文 README 无 engines 范围——案例失效');
+    writeFileSync(p, text.replace(expected, '>=0.2.1-rc.2 <=0.2.1-rc.3'));
   } },
   // guard-red-record（tests 面反证义务机械化）：标题声明无留证 / 悬空编号双形态。
   { id: 'guard-red-record-no-record', gate: 'guard-red-record', mutate: (dir) => {
@@ -1072,9 +1088,9 @@ export const CASES = [
   { id: 'dev-parity-body-runtime-version', gate: 'dev-parity', mutate: (dir) => {
     const p = join(dir, 'tools', 'channel', 'boot-run-body.sh');
     const text = readFileSync(p, 'utf8');
-    const before = /^LAYER_VER=.*$/m;
-    if (!before.test(text)) throw new Error('夹具 body 缺团队层版本派生——案例失效');
-    writeFileSync(p, text.replace(before, 'LAYER_VER="0.0.0"'));
+    const before = /^RUNTIME_VER=.*$/m;
+    if (!before.test(text)) throw new Error('夹具 body 缺 runtime 版本派生——案例失效');
+    writeFileSync(p, text.replace(before, 'RUNTIME_VER="0.0.0"'));
   } },
   { id: 'dev-parity-body-deleted-version-field', gate: 'dev-parity', mutate: (dir) => {
     appendFileSync(join(dir, 'tools', 'channel', 'boot-run-body.sh'),

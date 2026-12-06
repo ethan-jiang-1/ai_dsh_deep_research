@@ -64,7 +64,7 @@ function normalizeText(raw: string): string {
   return raw.replace(/\s+/g, ' ').trim()
 }
 
-const SYSTEM_TEXT_PREFIX_RE = /^(?:<system-reminder>|<system_notice>|<goal_|Team message from |Background subagent )/
+const SYSTEM_TEXT_PREFIX_RE = /^(?:<system-reminder>|<system_notice>|<goal_|Team message from |Background subagent |Agent [^\n:]+ sent a message:)/
 const INLINE_SYSTEM_TAG_RE = /<(?:system-reminder|system_notice|goal_round)>[\s\S]*?<\/(?:system-reminder|system_notice|goal_round)>/gi
 const MARKDOWN_HEADING_RE = /^#{1,6}\s+/
 const DRAFT_TEMPLATE_PREFIX_RES: readonly RegExp[] = [
@@ -130,7 +130,7 @@ export function isResearchRunActiveInEvents(
     if (event.type === 'goal/change') return true
     if (event.type === 'tool/call' && isRecord(event.data)) {
       const name = event.data.name
-      if (name === 'spawn_teammate' || name === 'present') return true
+      if (name === 'spawn_teammate' || name === 'subagent' || name === 'present') return true
     }
   }
   return false
@@ -141,7 +141,7 @@ function extractTextFromContent(content: unknown): string | undefined {
     const rawTrimmed = normalizeText(content)
     if (!isNonSystemText(rawTrimmed)) {
       const cleaned = cleanMessageTextForTitle(content)
-      return isUsableTitle(cleaned) ? cleaned : undefined
+      return isNonSystemText(cleaned) && isUsableTitle(cleaned) ? cleaned : undefined
     }
     const cleaned = cleanMessageTextForTitle(content)
     return cleaned.length > 0 ? cleaned : undefined

@@ -263,12 +263,11 @@ try {
 
   const dump = run(['--profile', PROFILE, '--dump-config'])
   const dumpText = `${dump.stdout ?? ''}`
-  // 本包自己的行由随包 YAML 单一正本派生（5 preset + 2 worker + 6 bundle insert = 13 行）。
-  // `ui-agent-team` 归团队机制层（agent-team-profile），本 smoke 不装该层，故不在此列。
+  // 本包自己的行由随包 YAML 单一正本派生；0.2.2 起 `ui-agent-team` 归 dsh-web-app 原生内置。
   const ours = EXPECTED_ROWS
   const missing = ours.filter((id) => !dumpText.includes(id))
   check(`③ dump 有本包 ${ours.length} 行`, missing.length === 0, `缺：${missing.join(', ')}`)
-  check('③ 未装团队层：dump 无 ui-agent-team（可选层缺席不阻断本包）', !dumpText.includes('ui-agent-team'), '团队层未装却出现 ui-agent-team 行——可选层归属/组合漂移')
+  check('③ 0.2.2 单包即含原生 ui-agent-team（归 dsh-web-app 内置）', dumpText.includes('ui-agent-team'), '0.2.2 web-app 组合缺少原生 ui-agent-team 行')
   check('③ dump 无 entry not found', !/patch: entry ".*" not found/.test(`${dumpText}${dump.stderr ?? ''}`), tail(dump))
 
   const installedPack = join(home, 'profiles', PROFILE, 'node_modules', 'dsh-deep-research-pack')

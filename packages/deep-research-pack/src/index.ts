@@ -9,9 +9,10 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import type { Context } from '@deepseek-ai/cordis'
+import type {} from '@deepseek-ai/dsh-agent-team'
 import type {} from '@deepseek-ai/dsh-app-boot'
 import type { SessionEvent, SessionHeader, SessionLogOffset } from '@deepseek-ai/dsh-session'
-import type { ProjectionDefinition } from '@deepseek-ai/dsh-session-projection'
+import type { ProjectionDefinition, ProjectionHandle } from '@deepseek-ai/dsh-session-projection'
 import type {} from '@deepseek-ai/dsh-session-projection-cache'
 import type {} from '@deepseek-ai/dsh-session-query'
 import type {} from '@deepseek-ai/dsh-session-title'
@@ -146,9 +147,26 @@ async function reconcileColdSessions(
       let inspectFailed = false
       let touched = false
 
+      const observeCold = async (): Promise<{
+        readonly meta: SessionHeader
+        readonly inheritedEventCount: SessionLogOffset
+        readonly events: readonly SessionEvent[]
+      }> => {
+        const observation = await host.sessionQuery.observeSession(header.id, { signal, projectionMode: 'none' })
+        try {
+          return {
+            meta: observation.header,
+            inheritedEventCount: observation.inheritedEventCount,
+            events: observation.events,
+          }
+        } finally {
+          observation[Symbol.dispose]()
+        }
+      }
+
       if (snapshot === undefined) {
         try {
-          inspected = await host.sessionController.inspect(header.id, signal)
+          inspected = await observeCold()
         } catch (inspectError) {
           if (signal.aborted) return
           inspectFailed = true
@@ -203,7 +221,7 @@ async function reconcileColdSessions(
       if (shouldRenameColdUntitled(header, snapshot)) {
         if (!inspectFailed) {
           try {
-            inspected ??= await host.sessionController.inspect(header.id, signal)
+            inspected ??= await observeCold()
           } catch (inspectError) {
             inspectFailed = true
             warnHost(host, 'BUG-514 cold session inspect before rename failed', {
@@ -368,9 +386,53 @@ export function apply(ctx: Context): void {
   const titleOptions: DeriveFallbackTitleOptions = { presetLabels: loadPresetDisplayLabels() }
 
   ctx.inject(['sessionProjections'], (scoped) => {
+    scoped.effect(() => {
+      let disposed = false
+      let handle: ProjectionHandle<ResearchRunProjectionState> | undefined
+      void scoped.sessionProjections.register(researchRunProjectionDefinition).then(
+        (registered) => {
+          if (disposed) {
+            void registered.dispose().catch((error: unknown) => {
+              warnHost(scoped, 'researchRun late projection dispose failed', { error: String(error) })
+            })
+            return
+          }
+          handle = registered
+        },
+        (error: unknown) => {
+          if (!disposed) warnHost(scoped, 'researchRun projection register failed', { error: String(error) })
+        },
+      )
+      return () => {
+        disposed = true
+        const current = handle
+        handle = undefined
+        if (current !== undefined) {
+          return current.dispose()
+        }
+        return undefined
+      }
+    }, 'deep-research-pack: researchRun session projection')
+  })
+
+  // 仅对 Lead 根会话自动开启 Agent Teams（避免 defaultEnabled: true 污染 method-editor 等独立会话；
+  // 历史 0.2.1 Lead 会话若无 team/mode 事件也无缝自动开启，已显式关过 team/mode: false 的会话则尊重用户选择）。
+  ctx.inject(['agentTeams'], (scoped) => {
     scoped.effect(
-      () => scoped.sessionProjections.register(researchRunProjectionDefinition),
-      'deep-research-pack: researchRun session projection',
+      () => scoped.on('agent/created', async ({ agent, source, signal }) => {
+        if (agent.session.header.origin === 'subagent') return
+        const presets = scoped.get('agentPresets' as never) as { presetForSession?(session: unknown): string | null } | undefined
+        const preset = presets?.presetForSession?.(agent.session) ?? agent.session.header.agentPreset
+        if (preset !== 'lead') return
+        if (source !== 'startup') {
+          if (source !== 'resume') return
+          const hasExplicitMode = agent.session.snapshotEvents().some((event) => event.type === 'team/mode')
+          if (hasExplicitMode) return
+        }
+        if (scoped.agentTeams.isEnabled(agent)) return
+        await scoped.agentTeams.setEnabled(agent, true, signal)
+      }),
+      'deep-research-pack: auto-enable Agent Teams for Lead root sessions',
     )
   })
 

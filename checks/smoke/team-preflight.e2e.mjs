@@ -1,10 +1,9 @@
 #!/usr/bin/env node
-// team-preflight.e2e.mjs — M2 铺垫 P2：team 机制迷你预检（真模型档，需 DEEPSEEK_API_KEY）。
-// 定义：notes/implemented/2026-09-24-m2-p2-team-preflight RFC。仿 l4-lite 形状（标记法 +
-// 会话日志即真相），通道 = run 通道（--profile deep-research 安装域，boot 形状同 tools/channel/boot-run.sh）。
-// 断言：spawn_teammate 真调用 ×2 / list_agents / 成员会话建立 + 响应标记 / lead 的
-//   one-shot subagent 调用（company D18 现状探针）/ 成员组合画像（发现型：agentPreset 字段 +
-//   工具面线索 → 打印事实，不硬断言——机制预读预期成员 = 裸代理，无角色 preset）。
+// team-preflight.e2e.mjs — team 机制迷你预检（真模型档，需 DEEPSEEK_API_KEY）。
+// 通道 = run 通道（--profile deep-research 安装域，boot 形状同 tools/channel/boot-run.sh）。
+// 断言：DSH 0.2.2 原生具名 subagent(agent_preset=scout/analyst) 真调用 ×2 / list_agents /
+//   成员会话建立 + send_message({ agent: "lead" }) 响应标记 / lead 的 one-shot research-worker 调用 /
+//   成员组合画像（发现型：agentPreset 字段 + 工具面线索 → 验证 0.2.2 原生角色 preset 挂载）。
 // 时序教训（首跑实证）：模型会在确认语里**早现标记词**，且回合含多步工具调用——等标记
 //   不等于等回合完成；这里用静默检测（日志行数连续 4 次轮询不变）等回合真正落定。
 // 成员发现（首跑实证）：lead 日志的 "Background subagent <uuid>" user/message 行 =
@@ -55,7 +54,7 @@ const profDir = join(home, 'profiles', PROFILE);
   if (ok) {
     const m = JSON.parse(readFileSync(join(profDir, 'package.json'), 'utf8'));
     const b = new Set(m?.dsh?.profile?.bundles ?? []);
-    ok = b.has('dsh-deep-research-pack') && b.has('@deepseek-ai/dsh-experimental-agent-team-profile');
+    ok = b.has('dsh-deep-research-pack') && !b.has('@deepseek-ai/dsh-experimental-agent-team-profile');
   }
   for (const r of presetRoles(ROOT)) {
     ok = ok && existsSync(join(profDir, 'node_modules', 'dsh-deep-research-pack', 'presets', `${r}.patch.yml`));
@@ -128,10 +127,12 @@ const SMOKE_CWD = join(ROOT, 'runtime', 'smoke-workspace');
 const LEAD_MARKER = '预检完成-LEAD';
 const SCOUT_MARKER = '预检就绪-SCOUT';
 const ANALYST_MARKER = '预检就绪-ANALYST';
-const LEAD_PROMPT = `这是一次团队机制预检，不是研究任务。严格按以下四个步骤执行；每一步都必须真实调用指定的工具，不得跳过、不得用其他工具替代、不得凭记忆回答。不要在开始时复述任何标记词；"预检完成-LEAD"这个词组只许在第 4 步输出。
-1. 调用 spawn_teammate 工具两次：第一次 name=probe-scout、description=侦察预检，prompt 只写：请只回复这几个字：${SCOUT_MARKER}；第二次 name=probe-analyst、description=分析预检，prompt 只写：请只回复这几个字：${ANALYST_MARKER}。
-2. 调用 list_agents 工具，确认两名队友在场。
-3. 调用名为 subagent 的工具（一次性 one-shot 模式）查证：珠穆朗玛峰海拔多少米。不要用 web_search。
+const LEAD_PROMPT = `这是一次 0.2.2 团队机制预检，不是研究任务。严格按以下四个步骤执行；每一步都必须真实调用指定的工具，不得跳过、不得用其他工具替代、不得凭记忆回答。不要在开始时复述任何标记词；"预检完成-LEAD"这个词组只许在第 4 步输出。
+1. 调用 subagent 工具两次创建具名队友：
+   - 第一次：name=probe-scout、agent_preset=scout、description=侦察预检，prompt 只写：请用 send_message 向主编（agent="lead"）发送且只回复这几个字：${SCOUT_MARKER}
+   - 第二次：name=probe-analyst、agent_preset=analyst、description=分析预检，prompt 只写：请用 send_message 向主编（agent="lead"）发送且只回复这几个字：${ANALYST_MARKER}
+2. 调用 list_agents 工具（无参数），确认两名队友在场。
+3. 再调用一次 subagent 工具（agent_preset=research-worker，不传 name 或传 probe-worker）查证：珠穆朗玛峰海拔多少米。不要用 web_search。
 4. 只回复这几个字：${LEAD_MARKER}`;
 
 const failures = [];
@@ -186,9 +187,9 @@ try {
     }
   });
 
-  await check('spawn_teammate 真调用 ×2（tool/call）', async () => {
-    const n = countEvents(leadId, (line) => line.includes('"tool/call"') && line.includes('"name":"spawn_teammate"'));
-    if (n < 2) throw new Error(`spawn_teammate 调用数 = ${n}（期望 ≥2）`);
+  await check('0.2.2 具名 subagent 队友真调用 ×2（tool/call）', async () => {
+    const n = countEvents(leadId, (line) => line.includes('"tool/call"') && line.includes('"name":"subagent"') && (line.includes('probe-scout') || line.includes('probe-analyst')));
+    if (n < 2) throw new Error(`具名 subagent 调用数 = ${n}（期望 ≥2）`);
     return `共 ${n} 次`;
   });
 
@@ -198,9 +199,9 @@ try {
     return `共 ${n} 次`;
   });
 
-  await check('lead 的 one-shot subagent 调用真实发生（company D18 现状探针）', async () => {
+  await check('lead 的 research-worker subagent 调用真实发生', async () => {
     const n = countEvents(leadId, (line) => line.includes('"tool/call"') && line.includes('"name":"subagent"'));
-    if (n < 1) throw new Error('subagent 调用未见（lead 可能跳过第 3 步或用了别的工具）');
+    if (n < 3) throw new Error(`subagent 总调用数 = ${n}（期望 ≥3：2 队友 + 1 worker）`);
     return `共 ${n} 次`;
   });
 
@@ -252,7 +253,7 @@ try {
     });
   }
 
-  // 发现型画像（不硬断言——机制预读预期：成员 = 裸代理 + team 工具面，无角色 preset）
+  // 发现型画像：验证 0.2.2 具名 subagent 队友原生挂载各自角色 preset 与工具面
   for (const [marker, name] of memberSpecs) {
     const id = idOfMarker(marker);
     if (id === undefined) continue;
@@ -267,14 +268,14 @@ try {
   await sleep(300);
 }
 
-console.log('\n── 成员组合画像（Q2 机制半边，发现型事实）──');
+console.log('\n── 成员组合画像（0.2.2 具名 preset 队友实证）──');
 for (const f of findings) console.log(`  · ${f}`);
 if (failures.length === 0) {
   console.log(findings.some((f) => f.includes('agentPreset = "scout"') || f.includes('agentPreset = "analyst"'))
-    ? '\nteam-preflight: ALL PASS（机制绿；成员挂上了角色 preset——与机制预读相左，回填 Q2 时修正预期）'
-    : '\nteam-preflight: ALL PASS（机制绿；成员组合与机制预读一致（无角色 preset）——Q2 机制半边闭环）');
+    ? '\nteam-preflight: ALL PASS（机制绿；0.2.2 具名 subagent 队友已原生挂载各自角色 preset）'
+    : '\nteam-preflight: ALL PASS（机制绿；成员日志未出现角色 agentPreset 字段，请复核）');
 } else {
   console.log(`\nteam-preflight: ${failures.length} FAILURE(S)\n${failures.join('\n')}`);
-  console.log('\n（预检的价值在暴露：以上失败即雷区清单，处置建议进毕业 Note）');
+  console.log('\n（预检的价值在暴露：以上失败即雷区清单，请按失败项逐条排查）');
 }
 process.exit(failures.length === 0 ? 0 : 1);

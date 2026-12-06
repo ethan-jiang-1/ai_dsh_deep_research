@@ -44,7 +44,7 @@ test('Lead skills：planning / team-assembly / brief 都点名脚本层', () => 
   assert.match(planning, /脚本层不建 Team task/, 'research-planning 缺「脚本层不建 Team task」');
   assert.match(planning, /task_id=plan-only/, 'research-planning 缺 plan-only');
   assert.match(team, /workflow（脚本层执行器/, 'team-assembly 缺 workflow 通道行');
-  assert.match(team, /不要用 `spawn_teammate`/, 'team-assembly 未钉脚本层唯一通道');
+  assert.match(team, /不要用普通具名队友替代脚本层/, 'team-assembly 未钉脚本层唯一通道');
   assert.match(team, /不要用 `wait_agent`/, 'team-assembly 未钉 subagent 等法（completion notice）');
   assert.match(team, /有脚本层时先算槽再组队/, 'team-assembly 未钉脚本层容量公式');
   assert.match(team, /team \+ worker \+ executor \+ N child ≤ 8/, 'team-assembly 未钉全 run 8 槽公式');

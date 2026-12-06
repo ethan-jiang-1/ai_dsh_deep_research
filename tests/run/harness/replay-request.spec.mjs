@@ -260,7 +260,11 @@ test('runtime tool inventory and approval truth are compared even when workspace
   const content = byKind(actual, 'runtime-context').data.content[0];
   content.text = content.text.replace('read, write, edit', 'read');
   assert.equal(verdict(expected, actual, 'runtime-context').ok, false);
-  content.text = context.content[0].text.replace('Approval policy: ask', 'Approval policy: never');
+  content.text = context.content[0].text.replace(
+    'Approval prompts are enabled in this session',
+    'Approval prompts are disabled in this session',
+  );
+  assert.notEqual(content.text, context.content[0].text, 'fixture runtime-context must contain approval prompt line');
   assert.equal(verdict(expected, actual, 'runtime-context').ok, false);
 });
 

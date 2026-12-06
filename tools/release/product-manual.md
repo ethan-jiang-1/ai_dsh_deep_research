@@ -6,7 +6,7 @@
 | 安装包 | `{{tarballName}}`（与本手册同目录） |
 | 打包日期 | {{date}} |
 | sha256 | `{{sha256}}` |
-| 兼容基线 | DSH `engines.dsh`（当前 `{{dshEngine}}`）+ Node `^22.19.0 \|\| >=24.0.0` |
+| 兼容基线 | DSH `engines.dsh`（当前 `{{dshEngine}}`）+ Node `>=24.9.0` |
 | 平台 | macOS 已验证；Linux 预期可用；Windows 与完整 Desktop 路径未承诺 |
 
 > 当前发布形态 = 本地 tarball（§四 C）。npm / Plugins 页 / 市场 Discover 是 staged：本包还没发布到 npm，先按本手册装。
@@ -24,8 +24,8 @@ Deep Research 是装在 **DeepSeek Harness（DSH）** 里的一套研究班子�
 | 项 | 要求 |
 |---|---|
 | 运行时 | 你自己的 `dsh`（npm 全局安装或官方 Desktop 内置）。`dsh --version` 必须在 `engines.dsh` 范围内（当前 `{{dshEngine}}`）。本包不提供、不升级、不签名 `dsh` |
-| Node | 满足 `engines.node`（`^22.19.0 \|\| >=24.0.0`） |
-| CLI 安装 | PATH 上有 `pnpm`；团队层需要可访问的 registry（或已缓存/预装） |
+| Node | 满足 `engines.node`（`>=24.9.0`） |
+| CLI 安装 | PATH 上有 `pnpm`（DSH 0.2.2 已原生内置 Agent Teams，无需额外团队层） |
 | 模型凭据 | 安装与首启不调用模型；跑研究需要 DeepSeek API key 或账号登录 |
 | 工作区 | 可写目录；不要指向 `$HOME`、`$DSH_HOME`、安装树或它们的祖先 |
 | home | 下文用默认 `DSH_HOME`（`~/.dsh`）；自定义 home 时替换。要干净环境：`DSH_HOME=<dir> dsh --profile deep-research` |
@@ -74,8 +74,7 @@ dsh --profile deep-research --from-default-profile web --dump-default-config
 1. 已有 `deep-research` profile（仅首次需要本节开头那条命令；不要重复）。
 2. `dsh --profile deep-research` 启动。
 3. 打开 Plugins 页，安装 `dsh-deep-research-pack@{{version}}`（来自包名或已配置的索引）。
-4. 同页找到 `agent-team-profile`（标记 official/optional），打开；完整多角色研究需要它（doctor 把缺失记为硬失败；只做快问快答可跳过，但团队任务不可用）。
-5. 重启 profile，让新装的插件生效。
+4. 重启 profile，让新装的插件生效（DSH 0.2.2 已原生内置 Agent Teams，无需另装团队层）。
 
 Desktop 的 Plugins 页管理 application-owned `desktop` profile，装进去是互操作形态，不是 `deep-research` 主路径。npm/source `dsh` 不能管理 `desktop`；Desktop 自带的 carrier 可以，但第三方说明默认不把它当用户路径。
 
@@ -84,23 +83,15 @@ Desktop 的 Plugins 页管理 application-owned `desktop` profile，装进去是
 前置 = 本节开头的 profile。CLI 安装是面绑定的：npm/source `dsh` 不能管理 `desktop`；headless/SDK/ACP 没有 Plugins 页，用显式 profile 走同一条命令。面向 Web GUI 用户时，CLI 仅 `dsh web` 自动化：
 
 ```sh
-# 团队层版本必须等于运行中的 dsh --version
-DSH_VER="$(dsh --version)"
 dsh plugin --profile deep-research add dsh-deep-research-pack@{{version}}
-dsh plugin --profile deep-research add "@deepseek-ai/dsh-experimental-agent-team-profile@$DSH_VER"
 ```
-
-不要用 `@latest` 装团队层：它在 registry 上的 `latest` 不指向当前 DSH 版本线，CLI 侧只认 exact 版本。
 
 ### C. 本地 tarball（当前唯一发布形态）
 
 {{version}} 现在就走这段；npm 发布前不要走包名或 Plugins 页。
 
 ```sh
-# 团队层版本必须等于运行中的 dsh --version
-DSH_VER="$(dsh --version)"
 dsh plugin --profile deep-research add file:/path/to/{{tarballName}}
-dsh plugin --profile deep-research add "@deepseek-ai/dsh-experimental-agent-team-profile@$DSH_VER"
 ```
 
 - 把 `/path/to/{{tarballName}}` 换成你下载的安装包（与本手册同目录）。
@@ -207,7 +198,6 @@ npm 发布后也可以用 Plugins 页的 Update，或 `dsh plugin --profile deep
 
 ```sh
 dsh plugin --profile deep-research remove dsh-deep-research-pack
-dsh plugin --profile deep-research remove @deepseek-ai/dsh-experimental-agent-team-profile  # 不需要团队层时
 rm -rf "$DSH_HOME/profiles/deep-research" "$DSH_HOME/deep-research"                         # 要删 profile/设置时
 ```
 
@@ -231,7 +221,7 @@ rm -rf "$DSH_HOME/profiles/deep-research" "$DSH_HOME/deep-research"             
 | 装完界面没变化 | 没重启 profile，或装进了别的 profile | 重启；`dsh --profile deep-research --dump-config` 确认 roster |
 | 安装命令 127 / 失败 | pnpm 缺失或 registry 不通 | 先装 pnpm；看输出末尾 `diagnostics: …/pnpm.log` |
 | `engines.dsh` 不匹配 | 宿主版本超出包声明的范围；registry/path 可能装前拒绝，tarball/git 可能装后判定并修复 | 升级/切换 DSH，或装匹配的包版本；不要默认用 exemption |
-| 团队工具缺席 | 团队层没开 | Plugins 页打开 `agent-team-profile`，重启 |
+| 团队工具缺席 | profile 为旧版 0.2.1 遗留或未重启 | 升级 DSH 至 `>=0.2.2-rc.5`，按 §四重建或重启 profile（若残留旧版 `agent-team-profile` 可执行 `dsh plugin remove` 清理） |
 | 没有模型 key | 首屏凭据提示 | Web 里用账号登录，或配 `DEEPSEEK_API_KEY`；搜索可用、抓取回退降级为本地 |
 | 端口占用 | listener 报 EADDRINUSE | `dsh --profile deep-research -- --port <free>` |
 | profile 半装 | 上次安装中断 | `dsh plugin --profile deep-research remove dsh-deep-research-pack` 后重试 |

@@ -5,6 +5,7 @@
  *   3. 历史脏 `selectedDefault` 幂等自愈（仅当明确写入了非 `'lead'` 值时写回 `'lead'`，全新用户零写入）。
  */
 import type { Context as ClientContext } from '@deepseek-ai/cordis'
+import type {} from '@deepseek-ai/dsh-client-ui-model-selection/client'
 import type {
   RemoteResult,
   SettingsDescribeValue,
@@ -12,6 +13,8 @@ import type {
 } from '@deepseek-ai/dsh-api-remotes/client'
 import { reportClientSoftError } from './dsh-seam.ts'
 import {
+  MODEL_OPTIONS_AGENT_TEAM_ID,
+  MODEL_OPTIONS_SLOT,
   RESEARCH_HEADER_PILL_SLOT,
   RESEARCH_NON_LEAD_BADGE_ID,
   SETTINGS_ACTION_SLOT,
@@ -148,6 +151,15 @@ export function registerPresetSurface(scoped: ClientContext): void {
     priority: -1,
     order: 15,
   }, NullSlotOccupant)), 'deep-research-pack: shadow settings developer-tools toggle')
+
+  // 0.2.2 Agent Teams 自动由 Host 仅对 Lead 开启；用 SlotCore priority: -1 精准隐藏模型菜单中的开关防误关，
+  // 同时保留 ui-agent-team 在 Subagents 面板下的共享任务板。
+  scoped.effect(() => scoped.slots.inject(MODEL_OPTIONS_SLOT, () => scoped.slots.register({
+    name: MODEL_OPTIONS_SLOT,
+    id: MODEL_OPTIONS_AGENT_TEAM_ID,
+    priority: -1,
+    order: 0,
+  }, NullSlotOccupant)), 'deep-research-pack: shadow model-menu agent-team toggle')
 
   scoped.inject(['remote.settings'], (withSettings) => {
     withSettings.effect(() => {

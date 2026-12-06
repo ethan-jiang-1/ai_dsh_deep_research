@@ -468,23 +468,27 @@ test('V5.5 消费级设置原生 SlotCore 遮蔽（阶段③ 生命周期）：p
   const NativeOpenDoc = () => 'NATIVE_OPEN_DOC'
   const NativeDevTools = () => 'NATIVE_DEV_TOOLS'
   const NativeVersion = () => 'NATIVE_VERSION'
+  const NativeTeamToggle = () => 'NATIVE_TEAM_TOGGLE'
   slots.register({
     name: 'root',
     children: {
       [RESEARCH_HEADER_PILL_SLOT]: { kind: 'list', scope: 'session' },
       [SETTINGS_ACTION_SLOT]: { kind: 'list', scope: 'root' },
       [SETTINGS_GENERAL_ITEM_SLOT]: { kind: 'list', scope: 'root' },
+      'conversation.input.model.options': { kind: 'list', scope: 'session' },
     },
   }, () => null)
   slots.register({ name: SETTINGS_ACTION_SLOT, id: SETTINGS_OPEN_DOCUMENT_ID, order: 10 }, NativeOpenDoc)
   slots.register({ name: SETTINGS_GENERAL_ITEM_SLOT, id: SETTINGS_DEVELOPER_TOOLS_ID, order: 15 }, NativeDevTools)
   slots.register({ name: SETTINGS_GENERAL_ITEM_SLOT, id: 'current-version', order: 100 }, NativeVersion)
+  slots.register({ name: 'conversation.input.model.options', id: 'agent-team', order: 10 }, NativeTeamToggle)
 
   const readSlotById = (/** @type {string} */ slotName, /** @type {string} */ id) =>
     slots.entries(slotName).find((/** @type {any} */ e) => e.options.id === id)
 
   assert.equal(readSlotById(SETTINGS_ACTION_SLOT, SETTINGS_OPEN_DOCUMENT_ID)?.component, NativeOpenDoc)
   assert.equal(readSlotById(SETTINGS_GENERAL_ITEM_SLOT, SETTINGS_DEVELOPER_TOOLS_ID)?.component, NativeDevTools)
+  assert.equal(readSlotById('conversation.input.model.options', 'agent-team')?.component, NativeTeamToggle)
 
   const fiber = ctx.plugin({
     inject: ['slots', 'locale'],
@@ -496,13 +500,16 @@ test('V5.5 消费级设置原生 SlotCore 遮蔽（阶段③ 生命周期）：p
 
   const shadowedDoc = readSlotById(SETTINGS_ACTION_SLOT, SETTINGS_OPEN_DOCUMENT_ID)
   const shadowedDev = readSlotById(SETTINGS_GENERAL_ITEM_SLOT, SETTINGS_DEVELOPER_TOOLS_ID)
+  const shadowedTeam = readSlotById('conversation.input.model.options', 'agent-team')
   const keptVer = readSlotById(SETTINGS_GENERAL_ITEM_SLOT, 'current-version')
-  assert.ok(shadowedDoc !== undefined && shadowedDev !== undefined)
+  assert.ok(shadowedDoc !== undefined && shadowedDev !== undefined && shadowedTeam !== undefined)
   assert.equal(shadowedDoc.component(), null, 'open-document 必须被 priority -1 空占位遮蔽返回 null')
   assert.equal(shadowedDev.component(), null, 'developer-tools 必须被 priority -1 空占位遮蔽返回 null')
+  assert.equal(shadowedTeam.component(), null, '0.2.2 模型菜单 agent-team 开关必须被 priority -1 空占位遮蔽返回 null')
   assert.equal(keptVer?.component, NativeVersion, '同槽其他消费设置项（current-version）不得被误伤')
 
   await fiber.dispose()
   assert.equal(readSlotById(SETTINGS_ACTION_SLOT, SETTINGS_OPEN_DOCUMENT_ID)?.component, NativeOpenDoc, 'dispose 后原生 open-document 必须洁净复现')
   assert.equal(readSlotById(SETTINGS_GENERAL_ITEM_SLOT, SETTINGS_DEVELOPER_TOOLS_ID)?.component, NativeDevTools, 'dispose 后原生 developer-tools 必须洁净复现')
+  assert.equal(readSlotById('conversation.input.model.options', 'agent-team')?.component, NativeTeamToggle, 'dispose 后原生 agent-team 开关必须洁净复现')
 })

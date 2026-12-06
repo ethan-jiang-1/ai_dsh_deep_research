@@ -23,13 +23,8 @@ subagent 派活），角色分工天然对齐研究波的语义。第 5 个 pres
 **事实的 owner 全表**住[研究手册](../../packages/deep-research-pack/content/manual.md)——一处事实一个家，
 L3 判据 2 的载体；任何两类事实不得双 owner 或无 owner。
 
-**teammate 的组合继承语义**（company presets.md 四形态矩阵，钉版复核 2026-10-09 登记）：
-teammate 会话加载的是 **Lead 的组合**（composeFrom ⇒ lead preset），成员身份来自成员名 + 任务书
-+ 工作区手册注入，而**不是**成员角色自己的 preset——名册角色名 ≠ 该会话加载的 preset。各自 role
-preset 只在**根会话**（直接以该角色开新会话）时生效；**depth-2 worker 例外**：teammate 用
-`subagent(agent_preset=…)` 派出的 worker 可挂载独立角色 preset（spawn only），角色工具面因此是
-精确的。**角色边界因此是派发合同 + 人工验收，不是 preset 机器边界**：根 scout/analyst/critic 也会看到 Team Lead 身份与 Team 工具（vendor profile 级启用），persona 明写「可见但不是通道、并行用 subagent、不要调用组队工具」；critic teammate 看得到
-`ask_user_question` / `subagent`，但不该用——HITL 只由 Lead 发起，subagent 只在任务明确要求时用。
+**0.2.2 具名队友的独立 preset 组合语义**（[022rc5 Note](../../notes/implemented/process/2026-12-06-vendor-pin-bump-022rc5.md)）：
+Lead 通过 `subagent({ name, description, prompt, agent_preset })` 派生 `scout`/`analyst`/`critic` 具名队友，每个队友原生运行**对应角色自己的独立 preset 组合**与 `presets/<role>/skills`（直接用 `skill` 工具加载，不再克隆 Lead 组合或手工 `read SKILL.md`），挂载 `tool-subagent-control`（`interrupt: false`）通过 `send_message({ agent: "lead", message })` 回报主编，并共享 `team_task_*` 任务板。角色边界由**组合层物理隔离**（非 Lead 角色无 `tool-ask-user`/`tool-goal`/`tool-present`/`interrupt_agent`）与 **Host `guards` 结构化守卫**双重把守；仅 `lead` 根会话自动开启 `team/mode`，非 `lead` 独立根会话与 `method-editor` 默认不开 Team。
 
 ## 0.1 worker profiles（非研究角色，[worker-profiles Note](../../notes/implemented/architecture/2026-11-11-worker-profiles.md)）
 
@@ -41,10 +36,7 @@ preset 只在**根会话**（直接以该角色开新会话）时生效；**dept
 | `research-wave` | 同上 + workflow engine/tool（4/8 caps、无后台） | 同质 wave executor；child 继承此薄组合 |
 
 它们**不计入** `presets/` 角色清单，也不进 run 生命周期的角色 owner 表；路由矩阵住
-`team-assembly`：一次性角色工作走 `subagent(agent_preset=…)`，多轮协作留 Team，同质 wave 用
-`research-wave`。Lead 只挂 `presets/lead/skills` 且不挂 `tool-web`；角色 skill 目录留在各自 preset
-与 worker profile（`research-worker` / `research-wave`）中，subagent/worker 直接用 `skill` 加载，Team
-teammate 通过 `read` 读取 `presets/<role>/skills/*/SKILL.md` 或经 `subagent` 委派执行；Lead 仍只发起 HITL。
+`team-assembly`：多轮协作队友走具名 `subagent(agent_preset=scout|analyst|critic)`，单点执行用 `research-worker`，同质 wave 用 `research-wave`。Lead 只挂 `presets/lead/skills` 且不挂 `tool-web`；角色 skill 目录留在各自 preset 与 worker profile 中，由对应角色会话直接用 `skill` 工具原生加载；HITL 仍仅由 Lead 发起。
 
 ## 1. persona 要素（每角色 prefix 必含）
 
@@ -65,7 +57,7 @@ skill = 盘上目录本身**（单一事实源：`ls packages/deep-research-pack
 跨角色硬契约（证据 frontmatter 等）住[研究手册](../../packages/deep-research-pack/content/manual.md)。
 
 **脚本层（[wave-execution Note](../../notes/implemented/architecture/2026-11-10-wave-execution-lens-fanout.md)）**：analyst 的 `wave-execution` skill 承载同质 wave 执行器——Lead 用
-`subagent(agent_preset=research-wave)` 派它，child 继承薄 worker 组合（无 Team/goal/ask-user/present/subagent，不会递归 workflow）；只做 deep-dive 的 lens×topic 取证，child 写 evidence、executor 对账写 `waves/<wave>.json`。它不是研究角色，也不计入 `presets/` 角色清单；`spawn_teammate` 不能替代（队友 composeFrom Lead，没有 `research-wave` 的 workflow 组合）。主通道编排仍禁走 workflow，详见 [workflow-adoption 否决](../../notes/rejected/architecture/2026-09-30-workflow-adoption.md)。
+`subagent(agent_preset=research-wave)` 派它，child 继承薄 worker 组合（无 Team/goal/ask-user/present/subagent，不会递归 workflow）；只做 deep-dive 的 lens×topic 取证，child 写 evidence、executor 对账写 `waves/<wave>.json`。它不是研究角色，也不计入 `presets/` 角色清单；普通具名队友不能替代脚本层（各研究角色 preset 不挂载 `workflow-ptc`/`tool-workflow`）。主通道编排仍禁走 workflow，详见 [workflow-adoption 否决](../../notes/rejected/architecture/2026-09-30-workflow-adoption.md)。
 
 ## 3. 信噪比策略落点（L3 判据 4：显式机制，不靠模型自觉）
 

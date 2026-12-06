@@ -131,17 +131,18 @@ test('ResearchToolCard：web_search / spawn_teammate 渲染结构化富语义展
 
   const jumped = []
   const { container: teamContainer } = render(createElement(ResearchToolCard, {
-    toolName: 'spawn_teammate',
+    toolName: 'subagent',
     sessionId: 'lead-1',
     t: tZh,
     openMember: (leadId, memberId) => { jumped.push([leadId, memberId]) },
     useSessions: (selector) => selector({
+      byId: { 'member-scout-1': { running: true } },
       projectionsBySession: {
         'lead-1': {
           values: {
-            agentTeam: {
-              members: [{ id: 'member-scout-1', name: 'scout-1', role: 'teammate', phase: 'active' }],
-            },
+            subagentCatalog: [
+              { id: 'member-scout-1', createdAt: 1000, mode: 'continuable', name: 'scout-1', label: '负责 W1.2 公开财报侦察' },
+            ],
           },
         },
       },
@@ -149,7 +150,7 @@ test('ResearchToolCard：web_search / spawn_teammate 渲染结构化富语义展
     block: {
       kind: 'tool-result',
       isError: false,
-      call: { argsRaw: JSON.stringify({ name: 'scout-1', description: '负责 W1.2 公开财报侦察' }) },
+      call: { argsRaw: JSON.stringify({ name: 'scout-1', agent_preset: 'scout', description: '负责 W1.2 公开财报侦察' }) },
     },
   }))
   const teamBtn = teamContainer.querySelector('[role="button"], button')

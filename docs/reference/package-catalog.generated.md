@@ -9,9 +9,9 @@
 | 字段 | 值 |
 |---|---|
 | 包名 | `dsh-deep-research-pack` |
-| 版本 | `0.3.10` |
-| DSH 兼容范围（`engines.dsh`） | `>=0.2.1-rc.2 <=0.2.1-rc.5` |
-| Node 范围（`engines.node`） | `^22.19.0 \|\| >=24.0.0` |
+| 版本 | `0.4.0` |
+| DSH 兼容范围（`engines.dsh`） | `>=0.2.2-rc.5 <=0.2.2` |
+| Node 范围（`engines.node`） | `>=24.9.0` |
 | Client 平台 | `web` |
 | 只读诊断 CLI（`bin`） | `dsh-deep-research-doctor` → `packages/deep-research-pack/scripts/doctor.mjs` |
 
@@ -63,18 +63,18 @@
 
 | 操作 | 行 ID |
 |---|---|
-| 替换 / 关闭（`- id:`） | `ui-trajectory`、`ui-sidebar-terminal`、`ui-schedule`、`entry-customization`、`ui-plugin-manager`、`ui-sidebar`、`ui-agent-preset`、`ui-goal`、`ui-settings-web-search`、`ui-permission`、`ui-skill`、`ui-plan`、`ui-cordis`、`ui-jobs`、`ui-workflow-run`、`session-log-download`、`command-feedback`、`ui-message-feedback`、`ui-open-in-app`、`ui-settings-plugins`、`ui-settings-plugin-inventory`、`ui-settings-shell`、`ui-settings-agent-loop`、`ui-settings-subagent`、`ui-shortcuts`、`ui-settings-session-log`、`ui-chat`、`locale`、`agent-preset-registry`、`session-query-sqlite`、`llm-deepseek`、`web`、`permission` |
+| 替换 / 关闭（`- id:`） | `ui-trajectory`、`ui-sidebar-terminal`、`ui-schedule`、`entry-customization`、`ui-plugin-manager`、`ui-sidebar`、`ui-agent-preset`、`ui-goal`、`ui-settings-web-search`、`ui-permission`、`ui-skill`、`ui-plan`、`ui-cordis`、`ui-jobs`、`ui-workflow-run`、`session-log-download`、`command-feedback`、`ui-message-feedback`、`ui-open-in-app`、`ui-settings-plugins`、`ui-settings-plugin-inventory`、`ui-settings-shell`、`ui-settings-agent-loop`、`ui-settings-subagent`、`ui-shortcuts`、`ui-settings-session-log`、`skill-office`、`fs-observation-policy`、`ui-chat`、`locale`、`agent-preset-registry`、`session-query-sqlite`、`llm-deepseek`、`web`、`permission` |
 | 新增（`- insert:`） | `research-fetch-fallback`、`tool-present`、`research-content`、`research-defaults`、`research-client`、`research-startup`、`research-guards` |
 
 ## 角色预设与 Worker Profiles
 
 | 类型 | ID | 名称 | 工具行 | Skills |
 |---|---|---|---|---|
-| preset | `analyst` | Deep Research Analyst | `dsh-tool-fs`、`dsh-tool-fs-search`、`dsh-tool-skill`、`dsh-tool-subagent`、`dsh-tool-todo`、`dsh-tool-web` | `evidence-extraction`、`wave-execution` |
-| preset | `critic` | Deep Research Critic | `dsh-tool-fs`、`dsh-tool-fs-search`、`dsh-tool-session-query`、`dsh-tool-skill`、`dsh-tool-todo`、`dsh-tool-web` | `adversarial-review`、`claim-verdict` |
-| preset | `lead` | Deep Research Lead | `dsh-tool-ask-user`、`dsh-tool-fs`、`dsh-tool-fs-search`、`dsh-tool-goal`、`dsh-tool-present`、`dsh-tool-session-query`、`dsh-tool-skill`、`dsh-tool-subagent`、`dsh-tool-todo` | `nodes-contract`、`question-patterns`、`reader-final`、`rerun-triage`、`research-brief`、`research-planning`、`synthesis`、`team-assembly` |
+| preset | `analyst` | Deep Research Analyst | `dsh-tool-fs`、`dsh-tool-fs-search`、`dsh-tool-skill`、`dsh-tool-subagent`、`dsh-tool-subagent-control`、`dsh-tool-todo`、`dsh-tool-web` | `evidence-extraction`、`wave-execution` |
+| preset | `critic` | Deep Research Critic | `dsh-tool-fs`、`dsh-tool-fs-search`、`dsh-tool-session-query`、`dsh-tool-skill`、`dsh-tool-subagent-control`、`dsh-tool-todo`、`dsh-tool-web` | `adversarial-review`、`claim-verdict` |
+| preset | `lead` | Deep Research Lead | `dsh-tool-ask-user`、`dsh-tool-fs`、`dsh-tool-fs-search`、`dsh-tool-goal`、`dsh-tool-present`、`dsh-tool-session-query`、`dsh-tool-skill`、`dsh-tool-subagent`、`dsh-tool-subagent-control`、`dsh-tool-todo` | `nodes-contract`、`question-patterns`、`reader-final`、`rerun-triage`、`research-brief`、`research-planning`、`synthesis`、`team-assembly` |
 | preset | `method-editor` | Method Editor | `dsh-tool-ask-user`、`dsh-tool-skill`、`dsh-deep-research-pack/method-library-tool` | `method-from-run`、`method-interview` |
-| preset | `scout` | Deep Research Scout | `dsh-tool-fs`、`dsh-tool-fs-search`、`dsh-tool-skill`、`dsh-tool-subagent`、`dsh-tool-todo`、`dsh-tool-web` | `lead-mapping` |
+| preset | `scout` | Deep Research Scout | `dsh-tool-fs`、`dsh-tool-fs-search`、`dsh-tool-skill`、`dsh-tool-subagent`、`dsh-tool-subagent-control`、`dsh-tool-todo`、`dsh-tool-web` | `lead-mapping` |
 | worker | `research-wave` | Research Wave Executor | `dsh-tool-fs`、`dsh-tool-fs-search`、`dsh-tool-skill`、`dsh-tool-todo`、`dsh-tool-web`、`dsh-tool-workflow` | 按 brief 跨角色加载 |
 | worker | `research-worker` | Research Worker | `dsh-tool-fs`、`dsh-tool-fs-search`、`dsh-tool-skill`、`dsh-tool-todo`、`dsh-tool-web` | 按 brief 跨角色加载 |
 
@@ -163,6 +163,8 @@
 | `RESEARCH_SIDEBAR_WORKSPACES_SLOT` | `'sidebar.workspaces'` |
 | `RESEARCH_SIDEBAR_SETTINGS_SLOT` | `'sidebar.settings'` |
 | `RESEARCH_SIDEBAR_FOOTER_ACTION_SLOT` | `'sidebar.footer.action'` |
+| `MODEL_OPTIONS_SLOT` | `'conversation.input.model.options'` |
+| `MODEL_OPTIONS_AGENT_TEAM_ID` | `'agent-team'` |
 | `RESEARCH_SHORTCUT_STATUS` | `'deepResearch.status'` |
 | `RESEARCH_SHORTCUT_GRAPH` | `'deepResearch.graph'` |
 | `RESEARCH_SHORTCUT_HUB` | `'deepResearch.hub'` |

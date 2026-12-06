@@ -124,3 +124,43 @@ test('行里出现的 agentPreset / allowedAgentPresets 都指向盘上角色', 
     }
   }
 });
+
+test('0.2.2 协作控制面：lead 挂 tool-subagent-control(interrupt=true)，队友角色挂 interrupt=false，method-editor 与 worker 不挂', () => {
+  for (const role of ROLES) {
+    const preset = loadPreset(role);
+    const control = rowById(preset.rows, 'tool-subagent-control');
+    if (role === 'lead') {
+      assert.ok(control, 'lead 必须显式挂载 tool-subagent-control');
+      assert.equal(control.name, '@deepseek-ai/dsh-tool-subagent-control');
+      assert.equal(control.config?.interrupt, true, 'lead 的 tool-subagent-control 须启用 interrupt: true');
+    } else if (role === 'method-editor') {
+      assert.equal(control, undefined, 'method-editor 不得挂载 tool-subagent-control');
+    } else {
+      assert.ok(control, `${role} 作为 0.2.2 原生具名队友必须挂载 tool-subagent-control`);
+      assert.equal(control.name, '@deepseek-ai/dsh-tool-subagent-control');
+      assert.equal(control.config?.interrupt, false, `${role} 的 tool-subagent-control 须设 interrupt: false`);
+    }
+  }
+  for (const workerId of WORKER_IDS) {
+    const worker = loadWorker(workerId);
+    assert.equal(rowById(worker.rows, 'tool-subagent-control'), undefined, `${workerId} 不得挂载 tool-subagent-control`);
+  }
+});
+
+test('0.2.2 协议净空：所有 presets 与 skills 零残留 spawn_teammate / agent-team-profile / agent: "root"', () => {
+  for (const role of ROLES) {
+    const patchPath = join(PACK, 'presets', `${role}.patch.yml`);
+    const texts = [
+      { label: `presets/${role}.patch.yml`, text: readFileSync(patchPath, 'utf8') },
+      ...skillsOf(role).map((skill) => ({
+        label: `presets/${role}/skills/${skill}/SKILL.md`,
+        text: readFileSync(join(PACK, 'presets', role, 'skills', skill, 'SKILL.md'), 'utf8'),
+      })),
+    ];
+    for (const { label, text } of texts) {
+      assert.doesNotMatch(text, /\bspawn_teammate\b/, `${label} 仍残留已删工具 spawn_teammate`);
+      assert.doesNotMatch(text, /agent-team-profile/, `${label} 仍残留退役实验包 agent-team-profile`);
+      assert.doesNotMatch(text, /agent:\s*['"]root['"]/, `${label} 误写根代理名为 "root"（0.2.2 ROOT_AGENT_NAME = "lead"）`);
+    }
+  }
+});

@@ -30,7 +30,7 @@ function collectPackRuntimeFiles(packDir) {
     }
   }
   for (const dir of ['content', 'presets', 'workers']) walk(dir)
-  for (const built of ['lib/content.js', 'lib/defaults.js', 'lib/method-library-tool.js', 'lib/fetch-fallback.js']) {
+  for (const built of ['lib/index.js', 'lib/guards.js', 'lib/client.js', 'lib/content.js', 'lib/defaults.js', 'lib/method-library-tool.js', 'lib/fetch-fallback.js']) {
     if (existsSync(join(packDir, built))) rels.push(built)
   }
   return rels.sort()
@@ -55,14 +55,16 @@ function packMirrorDrift(packDir, mirrorDir) {
 
 /**
  * profile 版本面与（可选）pack 镜像新鲜度问题（空数组 = 可启动）。
- * @param {{profileDir: string, runtimeVersion: string, profileName?: string, layer?: string, packDir?: string}} input
+ * 0.2.2 起 Agent Teams 已合流进 dsh-base/web-app，profile 仅需 `dsh-deep-research-pack` 且不得残留退役的
+ * `@deepseek-ai/dsh-experimental-agent-team-profile`。
+ * @param {{profileDir: string, runtimeVersion: string, profileName?: string, legacyLayer?: string, packDir?: string}} input
  * @returns {string[]}
  */
 export function profileLayerIssues({
   profileDir,
   runtimeVersion,
   profileName = 'deep-research',
-  layer = '@deepseek-ai/dsh-experimental-agent-team-profile',
+  legacyLayer = '@deepseek-ai/dsh-experimental-agent-team-profile',
   packDir,
 }) {
   const manifest = join(profileDir, 'package.json')
@@ -71,11 +73,14 @@ export function profileLayerIssues({
   try { pkg = JSON.parse(readFileSync(manifest, 'utf8')) } catch (error) {
     return [`profile 清单不可解析：${manifest}（${String(error?.message ?? error)}）`]
   }
-  const actual = pkg?.dependencies?.[layer]
-  if (actual === undefined) return [`profile 缺团队层 ${layer}——${profileName === 'deep-research' ? '先跑 tools/channel/boot-run.sh 重建' : `${profileName} 档已弃用，消费方改用 deep-research`}`]
   if (typeof runtimeVersion !== 'string' || runtimeVersion === '') return [`读不到运行中 dsh 版本，拒绝用猜的版本门`]
-  if (actual !== runtimeVersion) {
-    return [`${layer} ${String(actual)} ≠ runtime ${runtimeVersion}——profile 未随 pin 重钉；${profileName === 'deep-research' ? '先跑 tools/channel/boot-run.sh 重建' : `${profileName} 档已弃用，消费方改用 deep-research（boot-run 只维护 deep-research）`}`]
+  const bundles = Array.isArray(pkg?.dsh?.profile?.bundles) ? pkg.dsh.profile.bundles : []
+  if (pkg?.dependencies?.[legacyLayer] !== undefined || bundles.includes(legacyLayer)) {
+    return [`检测到已退役的 0.2.1 实验层 ${legacyLayer}（runtime ${runtimeVersion}）——profile 未随 0.2.2 pin 重建；${profileName === 'deep-research' ? '先跑 tools/channel/boot-run.sh 重建' : `${profileName} 档已弃用，消费方改用 deep-research（boot-run 只维护 deep-research）`}`]
+  }
+  const hasPack = pkg?.dependencies?.['dsh-deep-research-pack'] !== undefined || bundles.includes('dsh-deep-research-pack')
+  if (!hasPack) {
+    return [`profile 缺 dsh-deep-research-pack——${profileName === 'deep-research' ? '先跑 tools/channel/boot-run.sh 重建' : `${profileName} 档已弃用，消费方改用 deep-research`}`]
   }
   if (typeof packDir === 'string' && packDir !== '' && existsSync(packDir)) {
     const mirrorDir = join(profileDir, 'node_modules', 'dsh-deep-research-pack')

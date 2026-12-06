@@ -7,13 +7,14 @@ import { readFileSync, readdirSync, existsSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { ROOT, fail, note, allFiles, gitOnce, trackedFiles, matchSimpleGlob } from '../context.mjs';
+import { isPinAgreementExcluded } from '../../lib/harness/gates-cases.mjs';
 
 export function runD() {
-// ── vendor-pin（vendor/dsh submodule 在位且钉住 dsh-v0.2.1-rc.5 = b830ec950f；
+// ── vendor-pin（vendor/dsh submodule 在位且钉住 dsh-v0.2.2-rc.5 = 9c2670d3bc；
 //    D10 销账的机械面——机制权威自持）──
 {
   const gate = 'vendor-pin';
-  const PIN = 'b830ec950faba0a46dda564be3e2d854afed94f1';
+  const PIN = '9c2670d3bce5275e0d1610272958121af87787bb';
   if (!existsSync(join(ROOT, '.gitmodules'))) fail(gate, '.gitmodules 缺席');
   else {
     const gm = readFileSync(join(ROOT, '.gitmodules'), 'utf8');
@@ -24,7 +25,7 @@ export function runD() {
   const r = gitOnce(['submodule', 'status', 'vendor/dsh']);
   const m = r.stdout ? /^[-+ ]?([0-9a-f]{40})/.exec(r.stdout.trim()) : null;
   if (!m) fail(gate, 'submodule status 不可读——检查 git submodule init/update');
-  else if (m[1] !== PIN) fail(gate, `vendor/dsh 钉在 ${m[1].slice(0, 8)}——应为 ${PIN.slice(0, 8)}（dsh-v0.2.1-rc.5）`);
+  else if (m[1] !== PIN) fail(gate, `vendor/dsh 钉在 ${m[1].slice(0, 8)}——应为 ${PIN.slice(0, 8)}（dsh-v0.2.2-rc.5）`);
 }
 
 // ── vendor-clean（vendor/dsh 只读铁律：零未提交改动——机制权威不许就地改）──
@@ -74,9 +75,9 @@ export function runD() {
       // ——那是 vendor 规范化契约说的"挥发性身份"与历史证据身份，不是本仓的钉声明；钉死在
       // 录制流上会与每次重录打架。run-state 夹具（同为录制日志投影）与 snapshots/replay/ 场景
       // 声明（codeAnchor 记录制 git 身份）同由本条覆盖；snapshots/ 其余文件（如 README）仍受检。
-      exclude: (f) => f.startsWith('vendor/') || f === 'pnpm-lock.yaml'
-        || (f.startsWith('notes/') && f !== 'notes/README.md' && f !== 'notes/AGENTS.md')
-        || f.startsWith('tests/fixtures/run-state/') || f.startsWith('snapshots/replay/'),
+      // _backlog/_archived/ 与历史 notes/ 同属冻结历史快照（升 pin 不篡改历史记录），仅豁免归档子树；
+      // 活跃 _backlog/{issues,bugs,research,methods} 与 notes/{README,AGENTS}.md 仍受检。
+      exclude: isPinAgreementExcluded,
     });
     let hexes = 0, tags = 0, skipped = 0;
     if (files) for (const { rel, text } of files) {

@@ -6,7 +6,7 @@ whenToUse: A bug/incident is fixed and the adjacent variants should fail too; a 
 
 # 类级守卫形态库：一个 BUG 怎么变成咬住邻接变体的守卫
 
-> **口径**：DSH 侧取 `vendor/dsh/`（pin `dsh-v0.2.1-rc.5` @ `b830ec950f`）一手源，引到文件:行；
+> **口径**：DSH 侧取 `vendor/dsh/`（pin `dsh-v0.2.2-rc.5` @ `9c2670d3bc`）一手源，引到文件:行；
 > 本仓侧引到文件:行。**未运行任何测试**——本文全部为读码/读文档所得的静态事实；凡需实跑的数字
 > 均标出处（仓内既有记录）或标「估算」。不修改任何 tracked 文件。
 > **结构**：§0 给可判定的定义（否则「类级」会变成形容词）→ A 上游形态 → B 本仓样本解剖 →

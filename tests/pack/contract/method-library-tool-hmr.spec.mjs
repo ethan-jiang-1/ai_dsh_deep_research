@@ -63,8 +63,8 @@ test('method-library ②：fiber.dispose() 撤回全部 4 条贡献，服务 bui
     const leakedTools = TOOL_NAMES.filter((toolName) => ctx.tools.get(toolName) !== undefined)
     assert.deepEqual(leakedTools, [],
       `dispose 后这些工具仍留在真 ToolRuntime 里（HMR 残留，热重载会二次注册冲突）：${leakedTools.join(', ')}`)
-    assert.equal(registry.registrations.has(PROJECTION_KEY), false,
-      `dispose 后投影 ${PROJECTION_KEY} 仍留在真 SessionProjectionRegistry 里（HMR 残留）`)
+    assert.equal((registry.registrations.get(PROJECTION_KEY)?.refs ?? 0) > 0, false,
+      `dispose 后投影 ${PROJECTION_KEY} 仍处于活跃注册（refs > 0，HMR 残留）`)
 
     // 服务自身的 built-in 必须还在——dispose 贡献 fiber 不等于拆服务。
     assert.ok(ctx.tools, 'dispose 贡献 fiber 不得连带拆掉 ToolRuntime 服务本身')

@@ -49,8 +49,7 @@ dsh plugin --profile deep-research add "@deepseek-ai/dsh-experimental-schedule-b
 # 2) 动态渲染网页深抓：叠加浏览器控制插件（需本机浏览器环境）
 dsh plugin --profile deep-research add "@deepseek-ai/dsh-browser-use@$DSH_VER"
 
-# 3) 交付文档格式转换：叠加文档处理插件
-dsh plugin --profile deep-research add "@deepseek-ai/dsh-office-to-pdf@$DSH_VER"
+# 3) 交付文档转换与预览：DSH 0.2.2 已内置 office-kit 预览；如需全局 Office 技能可在用户 profile patch 中把 skill-office 改回 disabled: false
 ```
 
 也可以在用户自持的 `$DSH_HOME/profiles/deep-research/cordis.patch.yml` 中做精细覆写（例如切换默认界面语言为英文或调优抓取超时）：

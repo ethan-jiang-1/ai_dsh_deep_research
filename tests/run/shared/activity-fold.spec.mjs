@@ -72,3 +72,16 @@ test('畸形输入 fail-soft 不崩', () => {
   // queries 非字符串成员 → 过滤后空 → 不出行
   assert.equal(foldActivityRows([call('web_search', { queries: [42, null] })]).length, 0);
 });
+
+test('0.2.2 具名 subagent 委派折叠为 👥 派出成员行（兼容缺 name 回退 agent_preset）', () => {
+  const rows = foldActivityRows([
+    call('subagent', { name: 'scout-1', agent_preset: 'scout', description: '宽搜一线财报来源' }),
+    call('subagent', { agent_preset: 'research-worker', description: '单点查证 GPU 报价' }),
+  ]);
+  assert.equal(rows.length, 2);
+  assert.equal(rows[0].icon, '👥');
+  assert.match(rows[0].text, /scout-1/);
+  assert.match(rows[0].text, /宽搜一线财报来源/);
+  assert.equal(rows[1].icon, '👥');
+  assert.match(rows[1].text, /research-worker/);
+});

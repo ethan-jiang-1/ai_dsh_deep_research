@@ -211,34 +211,26 @@ else
   DSH_BOOT_LABEL="vendor 源码 tsx（DSH_RUN_RUNTIME=source 或构建产物缺席）"
 fi
 
-# 层版本钉住：与**运行中的 dsh** 同版本（= 安装手册里"与 dsh --version 同版本"那一句）。
-# 版本必须从**实际启动的那个二进制**派生（构建产物/源码二选一），不许从包清单猜。
-# vendor 源码只是机制基线；从包清单派生会让 dev 测到用户不会有的组合。读不到版本就 fail-loud。
-LAYER_VER="$("${DSH_BOOT[@]}" --version 2>/dev/null | grep -oE '[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?' | head -1)"
-[ -n "$LAYER_VER" ] || { echo "boot-run: 读不到运行中 dsh 的版本（runtime --version）——拒绝用猜的版本门" >&2; exit 1; }
-LAYER="@deepseek-ai/dsh-experimental-agent-team-profile@$LAYER_VER"
+# 运行中 dsh 版本确认（fail-loud；0.2.2 起 Agent Teams 已内置进 dsh-base/web-app，不再单独装实验团队层）。
+RUNTIME_VER="$("${DSH_BOOT[@]}" --version 2>/dev/null | grep -oE '[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?' | head -1)"
+[ -n "$RUNTIME_VER" ] || { echo "boot-run: 读不到运行中 dsh 的版本（runtime --version）——拒绝用猜的版本门" >&2; exit 1; }
 
-# 组合在位 = bundles 含本包与 vendor 层 + 安装副本每个盘上角色 preset 在位。
-# 角色清单从本仓 pack 盘上目录枚举（单一事实源——基础整治 §3.2；硬编码清单会让
-# profile_ok 在新增角色后永远返回假，幂等静默失效、每次调用都走重建分支）。
+# 组合在位 = bundles 含本包、不含已退役的 0.2.1 实验团队层 + 安装副本版本与每个盘上角色 preset 在位。
+# 角色清单从本仓 pack 盘上目录枚举（单一事实源——基础整治 §3.2）。
 profile_ok() {
   [ -f "$PROFDIR/package.json" ] || return 1
-  # 版本面同一函数内查（2026-10-19 换 pin 实红）：只查 bundles 在场会把**旧 pin 的**组合判成
-  # 在位（幂等跳过重建），随后新 runtime 拒绝加载旧版 team 层——报「plugin version
-  # 0.2.0-rc.2 is incompatible with dsh 0.2.1-rc.2 … Exact-version exemption: not active」
-  # 并卡在启动横幅（表现 = snapshot-replay / run 通道超时，根因在 profile 未随 pin 重钉）。
-  # 故 deps 里两层版本必须逐字等于本次期望：pack 副本版本 + LAYER_VER。
   node -e '
-    const [profileDir, packDir, layerVersion] = process.argv.slice(1);
+    const [profileDir, packDir] = process.argv.slice(1);
     const pkg = require(profileDir + "/package.json");
     const b = new Set(pkg.dsh?.profile?.bundles ?? []);
     const packWant = require(packDir + "/package.json").version;
-    const okBundles = b.has("dsh-deep-research-pack") && b.has("@deepseek-ai/dsh-experimental-agent-team-profile");
+    const legacy = "@deepseek-ai/dsh-experimental-agent-team-profile";
+    const okBundles = b.has("dsh-deep-research-pack") && !b.has(legacy);
     const okPack = pkg.dependencies?.["dsh-deep-research-pack"] !== undefined
       && require(profileDir + "/node_modules/dsh-deep-research-pack/package.json").version === packWant;
-    const okLayer = pkg.dependencies?.["@deepseek-ai/dsh-experimental-agent-team-profile"] === layerVersion;
-    process.exit(okBundles && okPack && okLayer ? 0 : 1);
-  ' "$PROFDIR" "$PACKDIR" "$LAYER_VER" || return 1
+    const noLegacyDep = pkg.dependencies?.[legacy] === undefined;
+    process.exit(okBundles && okPack && noLegacyDep ? 0 : 1);
+  ' "$PROFDIR" "$PACKDIR" || return 1
   local r
   for r in "$PACKDIR"/presets/*.patch.yml; do
     r="${r##*/}"; r="${r%.patch.yml}"
@@ -252,7 +244,7 @@ profile_ok() {
 if profile_ok; then
   echo "boot-run: research profile 组合在位（幂等跳过安装）"
 else
-  echo "boot-run: research profile 组合不完整或缺席——重建（web 模板 → pack → vendor 层）…"
+  echo "boot-run: research profile 组合不完整或缺席——重建（web 模板 → pack 单包）…"
   rm -rf "$PROFDIR" "$RUNTMP"
   mkdir -p "$RUNTMP"
   dsh --profile "$PROFILE" --from-default-profile web --dump-config >/dev/null
@@ -263,7 +255,6 @@ else
   (cd "$PACKDIR" && npm pack --cache "$STATE_DIR/npm-cache" --pack-destination "$RUNTMP" >/dev/null)
   TGZ="$RUNTMP/$(ls "$RUNTMP")"
   dsh plugin --profile "$PROFILE" add "file:$TGZ"
-  dsh plugin --profile "$PROFILE" add "$LAYER"
   profile_ok || { echo "boot-run: 重建后组合校验仍不过——fail-loud，检查上方安装输出" >&2; exit 1; }
 fi
 

@@ -15,8 +15,7 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..')
 const PACK = join(ROOT, 'packages', 'deep-research-pack')
 const DOCTOR = join(PACK, 'scripts', 'doctor.mjs')
 const TEMP = join(ROOT, 'runtime', 'smoke-workspace', `doctor.e2e-${process.pid}`)
-const ANCHOR_VERSION = '0.2.1-rc.2'
-const TEAM = '@deepseek-ai/dsh-experimental-agent-team-profile'
+const ANCHOR_VERSION = '0.2.2-rc.5'
 
 const failures = []
 const check = (name, ok, detail = '') => {
@@ -35,7 +34,7 @@ function sandbox() {
   const ws = join(TEMP, 'ws')
   const profile = join(home, 'profiles', 'deep-research')
   for (const dir of [home, anchor, ws, profile, join(profile, 'node_modules', 'dsh-deep-research-pack'),
-    join(profile, 'node_modules', ...TEAM.split('/')), join(home, 'deep-research')]) {
+    join(home, 'deep-research')]) {
     mkdirSync(dir, { recursive: true })
   }
   writeFileSync(join(anchor, 'package.json'), JSON.stringify({ name: '@deepseek-ai/dsh', version: ANCHOR_VERSION, type: 'module' }))
@@ -58,17 +57,16 @@ function sandbox() {
     writeFileSync(join(installed, localeDir, 'en.json'), '{}')
     writeFileSync(join(installed, localeDir, 'zh.json'), '{}')
   }
-  writeFileSync(join(profile, 'node_modules', ...TEAM.split('/'), 'package.json'), JSON.stringify({ name: TEAM, version: ANCHOR_VERSION }))
   writeFileSync(join(home, 'deep-research', 'settings.json'), JSON.stringify({ schemaVersion: 2, workspace: ws, updatedAt: new Date().toISOString() }))
   return { home, anchor, ws, profile }
 }
 
 function writeProfile(profile, { withPack = true } = {}) {
-  const bundles = ['@deepseek-ai/dsh-base', '@deepseek-ai/dsh-web-app', TEAM]
+  const bundles = ['@deepseek-ai/dsh-base', '@deepseek-ai/dsh-web-app']
   if (withPack) bundles.push('dsh-deep-research-pack')
   writeFileSync(join(profile, 'package.json'), JSON.stringify({
     name: 'deep-research',
-    dependencies: { 'dsh-deep-research-pack': packVersion, [TEAM]: ANCHOR_VERSION },
+    dependencies: { 'dsh-deep-research-pack': packVersion },
     dsh: { profile: { bundles } },
   }))
 }
@@ -94,7 +92,7 @@ try {
   writeProfile(box.profile)
   const ok = runDoctor(box)
   check('齐全：doctor 通过', ok.status === 0 && ok.stdout.includes('doctor: 通过'), `${ok.status}\n${ok.stdout}\n${ok.stderr}`)
-  check('齐全：输出 profile/工作区/团队层', /profile 含本包/.test(ok.stdout) && /工作区/.test(ok.stdout) && /团队层版本/.test(ok.stdout), ok.stdout)
+  check('齐全：输出 profile/工作区/原生团队能力', /profile 含本包/.test(ok.stdout) && /工作区/.test(ok.stdout) && /原生团队能力/.test(ok.stdout), ok.stdout)
 
   writeProfile(box.profile, { withPack: false })
   const missing = runDoctor(box)

@@ -33,7 +33,7 @@
 | 左栏 通用壳 | `ui-sidebar` | 关 | 由本包极薄研究侧栏壳（`ResearchSidebarShell` + `ResearchHeaderLeading`）替代，原样声明 8 个标准子槽，主入口改为「新研究」 |
 | 预设选择器与设置页 | `ui-agent-preset` | 关 | 单用户入口（`lead`）无需选角色；关面后 Hero 静默退场、移除 Settings「Agent 预设」及 `cordis` 后门，Host 11 个预设保持原生注册 |
 | 目标条 / 联网设置 / 权限切换（P0 护栏） | `ui-goal`、`ui-settings-web-search`、`ui-permission` | 关 | 保留 Host `tool-goal`、D31 `deepseek-fallback-fetch` 与 `workspace-write`，堵死前端暂停击穿状态机、保存覆写抓取回退与误切只读三条 P0 暗门 |
-| 内部 SOP 技能、工程画布与顶栏外链 | `ui-skill`、`ui-plan`、`ui-cordis`、`ui-jobs`、`ui-workflow-run`、`session-log-download`、`command-feedback`、`ui-message-feedback`、`ui-open-in-app` | 关 | 隐藏内部英文 SOP 技能（保 Host `tool-skill`）、开发者命令与会话顶栏外部应用入口，使 `/` 收口于纯研究指令 |
+| 内部 SOP 技能、工程画布与顶栏外链 | `ui-skill`、`skill-office`、`ui-plan`、`ui-cordis`、`ui-jobs`、`ui-workflow-run`、`session-log-download`、`command-feedback`、`ui-message-feedback`、`ui-open-in-app` | 关 | 隐藏内部英文 SOP 技能与全局 Office 技能（保留 Host `tool-skill` 与右栏 `office-kit` 预览；详见 [0.2.2 升 pin Note](../../notes/implemented/process/2026-12-06-vendor-pin-bump-022rc5.md)）、开发者命令与会话顶栏外部应用入口，使 `/` 与技能目录收口于纯研究面 |
 | 开发者与系统设置页 | `ui-settings-plugins`、`ui-settings-plugin-inventory`、`ui-settings-shell`、`ui-settings-agent-loop`、`ui-settings-subagent`、`ui-shortcuts`、`ui-settings-session-log` | 关 | 设置弹窗收敛为「通用设置 + 模型」消费级双栏（保留底层 `shortcuts` 服务与 `preset-fallback.ts` 零副作用兜底字典）；通用设置内 `open-document` 与 `developer-tools` 由 `preset-surface.ts` 借原生 `SlotCore priority: -1` 遮蔽 |
 | 主区 对话 | `ui-chat` | 留（`compact`） | 研究的入口与出口；bundle patch 声明 `transcriptView: compact` 与 `performanceUsage: compact`，静默研究期避免工具瀑布刷屏 |
 | 右栏 文件树 | `ui-sidebar-files` | 留 | 终稿页签读 `workspaceFiles`；保留盘上可见性 |
@@ -183,7 +183,7 @@
 - **失败态与空态严格分流**：新增观察面读取路径必须沿用 `ArtifactState` 五态，严禁 `catch` 后落回空态；终稿版本账（`final/vN`）≠ 交付凭证（`present`）；`task_id` 空白的 plan 节点固定显式报「状态未知」。
 - **右栏会话绑定与范围**：会话须建在研究工作区才有渐进面；vendor 切会话后右栏偶发滞留上一会话需收起重开；`present` 见证仅覆盖最近 journal 窗口；G6 跨会话串联归 vendor UI（历史链 = [cockpit-flow-face](../../notes/archived/feature/2026-09-28-cockpit-flow-face.md)）。
 - **归档指针说明**：队员动态折叠区首验记录见 [member-activity-first-validation](../../notes/archived/architecture/2026-10-11-member-activity-first-validation.md)。
-- **版本兼容**：`engines.dsh` = `>=0.2.1-rc.2 <=0.2.1-rc.5`（已测基线 `0.2.1-rc.2` / `rc.3` / `rc.5`；`rc.4` 在区间内未单独取证）。
+- **版本兼容**：`engines.dsh` = `>=0.2.2-rc.5 <=0.2.2`（已测基线 `0.2.2-rc.5`）。
 
 ## 7. 演进链（指针，不是设计合同）
 

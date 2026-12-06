@@ -24,7 +24,7 @@ import {
   PACK_NAME, WEB_APP_BUNDLE, checkEngines, installedPackVersion, packManifest,
   profileBundles, profileDirectory, readProfileManifest, validateProfileName,
 } from './lib/profile-read.mjs'
-import { installedTeamVersion, TEAM_LAYER } from './lib/team-layer.mjs'
+import { installedLegacyTeamVersion, LEGACY_TEAM_LAYER } from './lib/team-layer.mjs'
 import {
   evaluateDumpConfig, evaluateSettingsJson, expectedPackRowsOf, missingInstalledFiles,
 } from './lib/doctor-core.mjs'
@@ -108,13 +108,14 @@ if (manifest === null) {
   record(bundles.includes('@deepseek-ai/dsh-base'), 'profile base bundle', bundles.join(', '))
   record(bundles.includes(WEB_APP_BUNDLE), 'profile web-app bundle', WEB_APP_BUNDLE)
   record(bundles.includes(PACK_NAME), 'profile 含本包', `${PACK_NAME}；装法 = dsh plugin --profile ${profile} add file:/path/to/dsh-deep-research-pack-${pack.version}.tgz（npm/Plugins 未发布时；完整 = 包 README 的 Install into a profile 节）`)
-  record(bundles.includes(TEAM_LAYER), 'profile 含团队层', TEAM_LAYER)
+  const legacyTeam = installedLegacyTeamVersion(profileDir)
+  if (bundles.includes(LEGACY_TEAM_LAYER) || legacyTeam !== null) {
+    warn('遗留团队层', `检测到已退役的 ${LEGACY_TEAM_LAYER}${legacyTeam === null ? '' : `@${legacyTeam}`}；DSH 0.2.2 已原生内置 Agent Teams，建议执行 \`dsh plugin --profile ${profile} remove ${LEGACY_TEAM_LAYER}\``)
+  } else {
+    record(true, '原生团队能力', 'DSH 0.2.2 内置 Agent Teams（无需额外团队层）')
+  }
   const installed = installedPackVersion(profileDir)
   record(installed === pack.version, '安装副本版本', `${installed ?? '未安装'}（pack ${pack.version}）`)
-  const team = installedTeamVersion(profileDir)
-  if (team === null) warn('团队层版本', '未安装；README §部署 的 dsh plugin 命令会补')
-  else if (anchor !== null && team !== anchor.version) warn('团队层版本', `${team} ≠ DSH ${anchor.version}`)
-  else record(true, '团队层版本', `${team}`)
   // 半装/旧装：profile 认了本包，但安装副本缺 patch/client 产物时 roster 会空或驾驶舱白屏。
   const installedRoot = join(profileDir, 'node_modules', PACK_NAME)
   if (installed !== null && existsSync(installedRoot)) {

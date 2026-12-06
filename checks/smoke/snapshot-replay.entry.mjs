@@ -246,6 +246,9 @@ for (const { face, scene } of SCENES) {
       bin, cwd: dshSrc, profile: PROFILE, patchPath, port,
       env: scrubbedEnv({
         DSH_HOME: REPLAY_HOME,
+        // 0.2.2 web-search-credential-modes：有占位凭据才注册 web_search 工具，与实录装配面对齐；
+        // REPLAY_NETWORK_OFFLINE=1 在进程内阻断全部出网，回放全程保持零真实凭据、零网络。
+        DEEPSEEK_API_KEY: 'sk-replay-offline-placeholder',
         PATH: process.env.PATH,
         REPLAY_NETWORK_OFFLINE: '1',
         NODE_OPTIONS: [process.env.NODE_OPTIONS, `--require ${OFFLINE_PRELOAD}`].filter(Boolean).join(' '),
@@ -523,7 +526,7 @@ for (const { face, scene } of SCENES) {
           const expand = page.getByRole('button', { name: /Open right sidebar|打开右侧边栏/i });
           if (await expand.count() > 0) await expand.first().click({ timeout: 8000 }).catch(() => {});
           await sleep(1500);
-          const capsule = page.getByRole('button', { name: /研究状态|Research Status/i }).first();
+          const capsule = page.locator('[data-testid="guide-open-status"]').or(page.getByRole('button', { name: /研究状态|Research Status|查看当前研究进度/i })).first();
           const capOk = await capsule.isVisible({ timeout: 12000 }).catch(() => false);
           const capDiag = capOk ? '' : await page.evaluate(() => {
             const buttons = Array.from(document.querySelectorAll('button'))
@@ -550,6 +553,11 @@ for (const { face, scene } of SCENES) {
           let paneRows = [];
           if (capOk) {
             await capsule.click({ timeout: 5000 }).catch(() => {});
+            // V5.5 活动流默认折叠于 ResearchStatusTab（[data-research-face]）内的 DisclosureRow：限定右栏作用域展开后再采样 [data-activity-row]。
+            const activityToggle = page.locator('[data-research-face] [data-disclosure-row][aria-expanded="false"]').first();
+            if (await activityToggle.isVisible({ timeout: 8000 }).catch(() => false)) {
+              await activityToggle.click({ timeout: 5000 }).catch(() => {});
+            }
             // 活动流异步到齐（会话 follow/history）：固定 sleep 在负载下会漏抓末行 → 金标准假红
             // （实测同一输入两次运行一次 2 行一次 1 行）。等待显式稳定态：连续两次采样一致且非空；
             // 20s 死线后按当时实得捕获，C5 仍以逐字比对判红（等待不放宽断言）。

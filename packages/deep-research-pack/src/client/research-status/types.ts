@@ -5,7 +5,7 @@
 import type { InputActions } from '@deepseek-ai/dsh-client-ui-conversation/client'
 import type { PropsLocale, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
-import type { RESEARCH_TOOL_KEYS } from '../keys.ts'
+import type { SUBAGENT_ORIGIN_KEY } from '../keys.ts'
 import type { DefaultsStore } from '../defaults/store.ts'
 import type { RunSource } from '../../lib/run/run-context.ts'
 import type { RunStep, RunStepInputs } from '../../lib/run/run-fold.ts'
@@ -25,7 +25,7 @@ export type JournalFrame =
  *  vendor SessionAddress。 */
 export type FollowTarget =
   | SessionId
-  | { readonly kind: (typeof RESEARCH_TOOL_KEYS)[3]; readonly parentSessionId: SessionId; readonly childSessionId: SessionId; readonly mode: 'unknown' }
+  | { readonly kind: typeof SUBAGENT_ORIGIN_KEY; readonly parentSessionId: SessionId; readonly childSessionId: SessionId; readonly mode: 'unknown' }
 
 /** 态势台内部子视图（进度与覆盖 ↔ 推理脉络）外部跳转请求存储。 */
 export interface StatusViewRequest {

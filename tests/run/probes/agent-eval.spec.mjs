@@ -8,6 +8,7 @@ import { fileURLToPath } from 'node:url'
 import { Context } from '../../../vendor/dsh/vendor/cordis/src/index.ts'
 import SystemPrompt from '../../../vendor/dsh/packages/core/system-prompt/src/index.ts'
 import ToolRuntime, { defineTool } from '../../../vendor/dsh/packages/core/tools/src/index.ts'
+import * as NativeToolExecutor from '../../../vendor/dsh/packages/core/tool-executor-native/src/index.ts'
 import { Session, SessionId, SESSION_FORMAT_VERSION } from '../../../vendor/dsh/packages/core/session/src/index.ts'
 import { ToolCallId } from '../../../vendor/dsh/packages/llm/llm/src/index.ts'
 import { deriveReplayScript, parseSessionLog } from '../../../vendor/dsh/packages/test-support/llm-replay/src/index.ts'
@@ -74,6 +75,7 @@ test('agent-eval ②：高频接缝 regression 集（>=7 条真实失效切片 v
   const ctx = new Context()
   await ctx.plugin(SystemPrompt, {})
   await ctx.plugin(ToolRuntime)
+  await ctx.plugin(/** @type {any} */ (NativeToolExecutor))
   ctx.tools.register(defineTool({
     name: 'write',
     description: 'write',
@@ -100,13 +102,22 @@ test('agent-eval ②：高频接缝 regression 集（>=7 条真实失效切片 v
       presets.set(c, preset)
       return { id: SessionId(id), ctx: c, session: Session.create(SessionId(id), [], { version: SESSION_FORMAT_VERSION, id: SessionId(id), createdAt: Date.now(), cwd: ws, isSeeded: false }) }
     }
-    const call = (name, args, agent) => ctx.tools.execute({
-      signal: new AbortController().signal,
-      callId: ToolCallId(`eval-${name}-${Math.random().toString(36).slice(2)}`),
-      name,
-      arguments: args,
-      agent,
-    })
+    const call = async (name, args, agent) => {
+      const batch = await ctx.tools.execute({
+        signal: new AbortController().signal,
+        calls: [{
+          type: 'tool-call',
+          id: ToolCallId(`eval-${name}-${Math.random().toString(36).slice(2)}`),
+          name,
+          arguments: JSON.stringify(args),
+        }],
+        agent,
+      })
+      return {
+        ...batch.results[0].result,
+        additionalContexts: batch.additionalContexts,
+      }
+    }
 
     // Case 1 (reg-01): Critic writes final.md -> guard 阻断
     const reg01 = await call('write', { file_path: 'drt_eval/final.md', content: 'x' }, mkAgent('c1', 'critic'))

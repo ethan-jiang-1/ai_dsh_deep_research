@@ -9,7 +9,7 @@
 | 本项目 | DSH 官方 | vendor/dsh 落点 |
 |---|---|---|
 | 研究角色（Lead/Scout/Analyst/Critic） | agent preset（0.1.7 起：`@deepseek-ai/dsh-agent-preset` 一条行，config.plugins 内声明 persona/skills/工具行；行文件 = `presets/<id>.patch.yml`） | `packages/preset/agent-preset` + `packages/preset/persona` |
-| 研究团队 / 组队 | Agent Teams（`spawn_teammate` / 任务板，experimental；**组合层 = vendor agent-team-profile**，D16） | `packages/experimental/agent-team` + `tool-agent-team` + `agent-team-profile` + `docs/subsystems/agent-team.md` |
+| 研究团队 / 组队 | Agent Teams（0.2.2 原生具名 `subagent(agent_preset=...)` + 共享任务板；`dsh-base`/`dsh-web-app` 内置） | `packages/team/agent-team` + `packages/team/tool-agent-team` + `packages/client/ui-agent-team` + `docs/subsystems/agent-team.md` |
 | 研究工人（一次性查证） | one-shot/continuable subagent（`dsh-tool-subagent`, spawn provider） | `packages/subagent/tool-subagent/README.md` |
 | 研究方法论的载体 | skill（`presets/<role>/skills/<n>/SKILL.md`，硬隔离） | `packages/skill/skill-filesystem` |
 | 研究执行图 / Wave | plan.md 的 **W<wave>.<index>**（W2 = Wave 2 分组，W2.1 = 层内节点，W2.1.1 = 内部拆解）；Wave 按 deps 计算；stage 由节点 kind 派生；旧 N/旧 flat W 只读 | `packages/deep-research-pack/content/templates/run/plan.md` + `src/lib/plan/plan-index.ts`（解析/问题提示）+ `src/lib/plan/plan-graph.ts`（Team 任务图）；[Note](../../notes/implemented/architecture/2026-10-22-w-wave-node-identity.md) |

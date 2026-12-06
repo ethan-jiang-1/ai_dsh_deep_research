@@ -97,7 +97,7 @@ DSH 的规则（上游正本 = `vendor/dsh/docs/user/develop/basic/publish.md`�
 |---|---|---|
 | DSH 本体 | 平台（`@deepseek-ai/dsh-base` + `dsh-web-app` 两个 bundle） | 用户装 DSH |
 | 本包 | 一个 bundle（`dsh-deep-research-pack`） | 本仓 |
-| 团队机制层 | 另一个 bundle（`@deepseek-ai/dsh-experimental-agent-team-profile`，**N2 experimental**：上游可改/撤，风险与层级表见 pack README §Compatibility） | vendor（本包**故意不声明**团队行——组合与实战 config 归该层，RFC m2-p1-run-channel A 定案） |
+| 团队机制层 | DSH 0.2.2 原生内置（`agent-team` / `tool-agent-team` / `ui-agent-team`，**N1 原生插件**，原实验层已合流退役） | vendor（本包**故意不重复 insert** 团队行——Host 仅对 `lead` 根会话开启 `team/mode`） |
 | 研究工作区 | 会话 cwd 的目录；只承载研究产物（`drt_*`/`archive/`/`_abandoned/`/`method-library.md`）；用户任意目录，开发实例 = `research-workspace/` | 用户目录（首屏选择/`DEEP_RESEARCH_WORKSPACE`） |
 | 内容注入 + 启动行 | `src/content`：把 `content/manual.md` 以 runtime context 注入；`src/startup`：读 `$DSH_HOME/deep-research/settings.json`/登记工作区/best-effort 会话 | 本包（D40） |
 | 项目研究默认 | `src/defaults`：`research:defaults` runtime context + `/research-defaults` host command；`research-defaults.json` 住 workspace | 本包（D50） |

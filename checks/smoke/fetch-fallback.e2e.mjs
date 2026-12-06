@@ -18,9 +18,11 @@
 // 负例留证 2026-11-28：BUG-488——去掉 orchestrate.ts 里 `localSignal.aborted && !callerAborted()` 的
 // WEB_FETCH_TIMEOUT 归一化 → 本脚本场景① 报 `WebError: web fetch aborted`（apiCalls === 0）exit 1；修复后 exit 0。
 import assert from 'node:assert/strict'
+import { createServer } from 'node:http'
 import { Context } from '../../vendor/dsh/vendor/cordis/src/index.ts'
 import WebRuntime, { WebError } from '../../vendor/dsh/packages/web/web/src/index.ts'
 import { HttpFetchProvider } from '../../vendor/dsh/packages/web/web-fetch-http/src/provider.ts'
+import { apply as applyFetchFallback } from '../../packages/deep-research-pack/src/fetch-fallback/index.ts'
 import { fetchWithFallback, withDeadline } from '../../packages/deep-research-pack/src/fetch-fallback/orchestrate.ts'
 
 function hangingResolver(_hostname, signal) {
@@ -152,6 +154,67 @@ async function run() {
 
     await ctx.fiber.dispose()
     console.log('PASS  fetch-fallback.e2e #3: provider 注册是 effect 域的——dispose 撤回、重挂洁净、服务不被连带拆除')
+  }
+
+  // 4) 0.2.2 DeepSeekFetchApiOptions（auth/guidance）真接线：本地 HTTP 403 → 回退打 mock /fetch 带 Bearer → 救回正文；缺 key 显式 fallback unavailable
+  {
+    const seenAuth = []
+    const server = createServer((req, res) => {
+      if (req.url === '/page') {
+        res.writeHead(403, { 'content-type': 'text/plain' })
+        res.end('blocked')
+        return
+      }
+      if (req.url === '/v1/tools/fetch' && req.method === 'POST') {
+        seenAuth.push(req.headers.authorization ?? '')
+        res.writeHead(200, { 'content-type': 'application/json' })
+        res.end(JSON.stringify({ content: 'rescued-via-022-auth' }))
+        return
+      }
+      res.writeHead(404)
+      res.end('not found')
+    })
+    await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve))
+    const addr = server.address()
+    const port = typeof addr === 'object' && addr !== null ? addr.port : 0
+    const base = `http://127.0.0.1:${port}`
+    const ctx = new Context()
+    try {
+      await ctx.plugin(WebRuntime).await()
+      let currentKey = 'test-secret-022'
+      ctx.provide('credentials', {
+        resolve: async () => (currentKey === undefined ? undefined : { value: currentKey }),
+      })
+      const fiber = ctx.plugin({
+        name: 'fetch-fallback',
+        inject: ['web'],
+        apply: (inner) => applyFetchFallback(inner, {
+          enabled: { get: () => true },
+          localTimeoutMs: 2_000,
+          totalBudgetMs: 5_000,
+          fallbackOnStatus: [403, 429, 500, 502, 503, 504],
+          apiKeyEnv: 'TEST_FETCH_FALLBACK_KEY_022',
+          baseURL: `${base}/v1/tools`,
+        }),
+      })
+      await fiber.await()
+      const provider = ctx.web.fetchProviders.get('deepseek-fallback-fetch')
+      assert.ok(provider, 'applyFetchFallback 必须注册 deepseek-fallback-fetch')
+      const rescued = await provider.fetch({ url: `${base}/page` })
+      assert.deepEqual(seenAuth, ['Bearer test-secret-022'], '0.2.2 DeepSeekFetchApiProvider 必须用 Bearer 发送凭据')
+      assert.match(rescued.body.content, /rescued-via-022-auth/)
+
+      // 负控：缺凭据时不调用 API，原样返回本地 403 响应
+      currentKey = undefined
+      const noKey = await provider.fetch({ url: `${base}/page` })
+      assert.equal(noKey.statusCode, 403, '缺凭据时应返回原本地 403 响应')
+      assert.equal(seenAuth.length, 1, '缺凭据不得发起 API 请求')
+      await fiber.dispose()
+      console.log('PASS  fetch-fallback.e2e #4: 0.2.2 DeepSeekFetchApiOptions(auth/guidance) 真回退与缺凭据降级')
+    } finally {
+      await ctx.fiber.dispose()
+      await new Promise((resolve) => server.close(resolve))
+    }
   }
 }
 

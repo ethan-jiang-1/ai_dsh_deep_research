@@ -96,7 +96,7 @@ test('真实 manifest：React peer 在场、DSH-tag 范围 = engines.dsh（BUG-2
     assert.ok(Object.hasOwn(PKG.peerDependencies, name), `${name} 必须在 peerDependencies（client bundle 运行时 require）`)
   }
   assert.deepEqual(peerRangeIssues(PKG), [], 'DSH-tag peer 范围必须等于 engines.dsh')
-  assert.equal(PKG.engines.dsh, '>=0.2.1-rc.2 <=0.2.1-rc.5')
+  assert.equal(PKG.engines.dsh, '>=0.2.2-rc.5 <=0.2.2')
 })
 
 // 负例留证 2026-12-05：BUG-610——`packDepsIssues` 仅对 `dtsTexts` 调 `externalImportsOf`，

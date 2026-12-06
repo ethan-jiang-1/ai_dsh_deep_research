@@ -8,7 +8,8 @@
 import type { PropsLocale, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import type { RunSource } from '../../lib/run/run-context.ts'
-import type { TeamMemberProjection, TeamTaskView } from '@deepseek-ai/dsh-experimental-agent-team/client'
+import type { TeamTaskView } from '@deepseek-ai/dsh-agent-team/client'
+import type { DerivedTeamMember } from '../../lib/events/team-members.ts'
 import type { AttentionItem } from '../../lib/plan/plan-graph.ts'
 import type { PlanNode } from '../../lib/plan/plan-index.ts'
 import type { GraphNodeState } from '../../lib/plan/graph-model.ts'
@@ -51,7 +52,7 @@ export interface GraphNodeView {
   readonly blockedBy: readonly string[]
   readonly task?: TeamTaskView
   readonly planNode?: PlanNode
-  readonly member?: TeamMemberProjection
+  readonly member?: DerivedTeamMember<SessionId>
   readonly running?: boolean
   readonly attention?: AttentionItem
   readonly state: GraphNodeState

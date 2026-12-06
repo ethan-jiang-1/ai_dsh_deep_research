@@ -78,20 +78,21 @@ test('bundle patch：registry 替换行 + present insert 行在位；团队行�
   // insert 行：present（web 行实证结论 = base 出厂行，不进本包——RFC web-tool-rows）
   const insertBlock = yml.split(/^- insert:$/m).slice(1).join('\n');
   assert.match(insertBlock, /^\s*- id: tool-present$/m, 'insert 行缺失: tool-present')
-  // ui-agent-team 归 vendor agent-team-profile 层（该层 patch 已 insert 同一 id；本包再 insert =
-  // 同行双插入，2026-11-03 审计 D7-1）。两边一起断言：本包不插，且层里在——UI 仍随团队层发行。
-  assert.doesNotMatch(insertBlock, /^\s*- id: ui-agent-team$/m, 'ui-agent-team 不应由本包 insert（归团队层，重复插入）')
-  const layer = readFileSync(join(ROOT, 'vendor', 'dsh', 'packages', 'experimental', 'agent-team-profile', 'cordis.patch.yml'), 'utf8')
-  assert.match(layer, /^\s*- id: ui-agent-team$/m, '团队层未提供 ui-agent-team——本包删行后 UI 会缺失')
+  // ui-agent-team 与 agent-team/tool-agent-team 自 0.2.2 起归 vendor dsh-base / dsh-web-app 原生内置。
+  // 两边一起断言：本包不重复 insert，且 vendor 原生层仍在位——任务板与团队机制随宿主发行。
+  assert.doesNotMatch(insertBlock, /^\s*- id: ui-agent-team$/m, 'ui-agent-team 不应由本包 insert（归 vendor web-app，重复插入）')
+  const webApp = readFileSync(join(ROOT, 'vendor', 'dsh', 'packages', 'bundle', 'web-app', 'cordis.patch.yml'), 'utf8')
+  assert.match(webApp, /^\s*- id: ui-agent-team$/m, 'vendor web-app 未提供 ui-agent-team——本包删行后 UI 会缺失')
   // 回归守卫：web 四行的 **insert** 形态不得出现在本包 bundle（insert 会与 web-app surface 的
   // preset-scoping 打架；provider 选择走下面的 `- id: web` 替换行——D30）
   for (const row of ['tool-web', 'web-search', 'web-fetch', 'web']) {
     assert.doesNotMatch(insertBlock, new RegExp(`^\\s*- id: ${row}$`, 'm'), `web 行 ${row} 不应以 insert 形态进 bundle（base 出厂行）`);
   }
-  // 回归守卫：团队机制行不得出现在本包 bundle（与 vendor agent-team-profile 层同行 id
-  // 双 insert = 重复行，实证见 RFC m2-p1-run-channel Phase 0；团队组合的家 = vendor 层）
+  // 回归守卫：团队机制行不得出现在本包 bundle（0.2.2 已由 vendor dsh-base 原生提供，重复 insert = 冲突）
+  const dshBase = readFileSync(join(ROOT, 'vendor', 'dsh', 'packages', 'bundle', 'base', 'cordis.patch.yml'), 'utf8')
   for (const row of ['agent-team', 'tool-agent-team']) {
-    assert.doesNotMatch(insertBlock, new RegExp(`^\\s*- id: ${row}$`, 'm'), `团队行 ${row} 不应进 bundle（归 vendor agent-team-profile 层）`);
+    assert.doesNotMatch(insertBlock, new RegExp(`^\\s*- id: ${row}$`, 'm'), `团队行 ${row} 不应进 bundle（归 vendor dsh-base）`);
+    assert.match(dshBase, new RegExp(`^\\s*- id: ${row}$`, 'm'), `vendor dsh-base 未提供 ${row}`);
   }
 });
 
@@ -134,11 +135,11 @@ test('delegating preset subagent = maxDepth 2 + allowedAgentPresets；无 stale 
   assert.ok(rootRole !== undefined, 'bundle 未声明 preset registry default');
   // 方法编辑是页内共创角色，不作 subagent 候选（child 不能弹原生问卡）。
   const allowedRoles = RESEARCH_ROLES.filter((role) => role !== rootRole);
-  const delegating = ROLES.filter((r) => ymlOf(r).includes('- id: tool-subagent'));
+  const delegating = ROLES.filter((r) => /^\s*- id: tool-subagent$/m.test(ymlOf(r)));
   assert.ok(delegating.length > 0, '至少一个角色声明 tool-subagent');
   for (const r of delegating) {
     const yml = ymlOf(r);
-    assert.match(yml, /- id: tool-subagent[\s\S]*?maxDepth: 2/, `${r}: tool-subagent 缺 maxDepth: 2`);
+    assert.match(yml, /- id: tool-subagent\n[\s\S]*?maxDepth: 2/, `${r}: tool-subagent 缺 maxDepth: 2`);
     const allowed = yml.slice(yml.indexOf('allowedAgentPresets:'));
     for (const role of allowedRoles) {
       assert.match(allowed, new RegExp(`(?:^|\\n)\\s*- ${role}\\s*(?:\\n|$)`), `${r}: allowedAgentPresets 缺 ${role}`);
@@ -146,7 +147,7 @@ test('delegating preset subagent = maxDepth 2 + allowedAgentPresets；无 stale 
     assert.doesNotMatch(yml, /backgroundMode/, `${r}: stale backgroundMode 仍在（当前 pin 不支持，静默无效）`);
   }
   for (const r of ROLES.filter((role) => !delegating.includes(role))) {
-    assert.doesNotMatch(ymlOf(r), /- id: tool-subagent/, `${r} 不应有 subagent（聚焦独行）`);
+    assert.doesNotMatch(ymlOf(r), /^\s*- id: tool-subagent$/m, `${r} 不应有 subagent（聚焦独行）`);
   }
 });
 
@@ -169,14 +170,16 @@ test('清单只带 DSH 读的 dsh.* 键：bundle 与 client，无自造兼容矩
     'dsh.* 只允许 DSH 消费的 bundle 与 client；版本合同只在 engines.dsh');
 });
 
-test('engines.dsh 覆盖已测基线（rc.2–rc.5 在范围内；0.2.2 不在）', () => {
+test('engines.dsh 覆盖已测基线（0.2.2-rc.5 至 0.2.2 在范围内；0.2.1 与 0.2.3 不在）', () => {
   const pkg = JSON.parse(readFileSync(join(PACK, 'package.json'), 'utf8'));
-  assert.match(pkg.engines?.dsh ?? '', /^>=0\.2\.1-rc\.2 <=0\.2\.1-rc\.5$/,
-    'engines.dsh 必须钉在已有安装/首屏/客户端证据的版本带上');
-  for (const baseline of ['0.2.1-rc.2', '0.2.1-rc.3', '0.2.1-rc.4', '0.2.1-rc.5']) {
+  assert.match(pkg.engines?.dsh ?? '', /^>=0\.2\.2-rc\.5 <=0\.2\.2$/,
+    'engines.dsh 必须钉在 0.2.2-rc.5 至 0.2.2 版本带上');
+  for (const baseline of ['0.2.2-rc.5', '0.2.2-rc.6', '0.2.2']) {
     assert.ok(satisfiesVersion(baseline, pkg.engines.dsh), `已测基线 ${baseline} 不在 engines.dsh 范围内`);
   }
-  assert.equal(satisfiesVersion('0.2.2', pkg.engines.dsh), false, '未测的 0.2.2 不得被声明支持');
+  for (const out of ['0.2.1-rc.5', '0.2.2-rc.4', '0.2.3-alpha.1', '0.2.3']) {
+    assert.equal(satisfiesVersion(out, pkg.engines.dsh), false, `未支持版本 ${out} 不得被声明支持`);
+  }
 });
 
 test('critic adversarial-review 钉 leads 交接狩猎（BUG-008 契约：状态词漂移不可穿透交付）', () => {
@@ -188,16 +191,14 @@ test('critic adversarial-review 钉 leads 交接狩猎（BUG-008 契约：状态
 });
 
 
-// 负例留证 2026-11-12：BUG-071——非 lead 根角色被注入 Team Lead 身份与 Team 工具；
-// 修复 = persona 显式纠偏（可见但不是通道）。还原法 = 删三份 persona 的纠偏句。
-test('BUG-071 非 lead 根会话：Team 工具可见，但 persona 明示不是组队通道', () => {
+// 负例留证 2026-11-12：BUG-071——非 lead 研究角色不自行组队，作为队友统一回报 agent: "lead"（0.2.2 升级后由 Host Lead-only Team + persona 协同守卫）；还原法 = 删非 lead persona 的回报/禁组队边界句。
+test('BUG-071 非 lead 研究角色：不自行组队，作为队友统一通过 send_message({ agent: "lead" }) 回报主编', () => {
   for (const role of RESEARCH_ROLES.filter((item) => item !== 'lead')) {
     const yml = readFileSync(join(PRESETS, `${role}.patch.yml`), 'utf8');
-    assert.match(yml, /Team 工具可能在本根会话可见/, `${role}: 缺 Team 可见性纠偏句`);
-    assert.match(yml, /不要调用 spawn_teammate/, `${role}: 缺禁用组队工具句`);
-    assert.match(yml, /subagent|brief 分派/, `${role}: 未给出替代通道`);
+    assert.match(yml, /agent:\s*"lead"/, `${role}: 缺向 lead 回报契约`);
+    assert.match(yml, /若处于独立根会话则不调用任务板工具|不要调用 `wait_agent`/, `${role}: 缺独立根会话不调用任务板工具边界句`);
   }
-  assert.doesNotMatch(readFileSync(join(PRESETS, 'lead.patch.yml'), 'utf8'), /Team 工具可能在本根会话可见/, 'lead 是 Team 通道，不应纠偏');
+  assert.doesNotMatch(readFileSync(join(PRESETS, 'lead.patch.yml'), 'utf8'), /若处于独立根会话则不调用任务板工具/, 'lead 是 Team 主编，不应禁任务板');
 });
 
 test('lead persona 钉 HITL1 零例外（BUG-006 契约：快路径自我豁免不可见即违法）', () => {
@@ -340,22 +341,21 @@ test('claim 级复核：critic claim-verdict 契约 + lead 派工纪律（覆盖
   assert.match(manual, /verdict-audit/, '手册完成判据缺 verdict-audit 覆盖门');
 });
 
-test('Team 组合 subagent one-shot 合同：team-assembly + persona + architecture.md 限定', () => {
+test('0.2.2 具名 subagent + Agent Teams 合同：team-assembly + persona + architecture.md 对齐', () => {
   const team = readFileSync(join(PRESETS, 'lead', 'skills', 'team-assembly', 'SKILL.md'), 'utf8');
   const lead = readFileSync(join(PRESETS, 'lead.patch.yml'), 'utf8');
   const design = readFileSync(join(ROOT, 'docs', 'architecture.md'), 'utf8');
-  // team-assembly：namespace + one-shot + settlement + 全 run 8 槽 + 角色边界
-  assert.match(team, /child \*\*不是 Team 成员\*\*/, 'team-assembly 缺 child 不是 Team 成员的 namespace 句');
-  assert.match(team, /settlement notice/, 'team-assembly 缺 settlement notice 结果通道');
-  assert.match(team, /不要对 child id/, 'team-assembly 缺「不要对 child id 调 send_message」');
+  // team-assembly：具名 subagent + send_message 唤醒 + 全 run 8 槽 + 角色边界
+  assert.match(team, /agent_preset/, 'team-assembly 缺具名 subagent(agent_preset=...) 主通道句');
+  assert.match(team, /send_message\(\{ agent, message \}\)/, 'team-assembly 缺显式 send_message 唤醒纪律');
   assert.match(team, /全 run 8 槽预算/, 'team-assembly 缺全 run 8 槽公式');
-  assert.match(team, /角色边界（teammate 不是 Lead）/, 'team-assembly 缺角色边界块');
+  assert.match(team, /角色边界（队友不是 Lead）/, 'team-assembly 缺角色边界块');
   // persona：模型每次请求都看得到的最强钉
-  assert.match(lead, /Team 组合下 subagent 是 one-shot/, 'lead persona 缺 subagent one-shot 钉');
-  assert.match(lead, /teammate 不是 Lead/, 'lead persona 缺 teammate 角色边界钉');
-  // architecture.md：不再把 provider continuable 写成控制面可达，也不把 teammate 写成机器边界
-  assert.match(design, /provider 可续但 Team 控制面不可达/, 'architecture.md 缺 one-shot 的实际语义限定');
-  assert.match(design, /root preset 的机器边界/, 'architecture.md 未区分 root preset 与 teammate 会话');
+  assert.match(lead, /subagent\(\{ name, description, prompt, agent_preset \}\)/, 'lead persona 缺 0.2.2 具名 subagent 合同');
+  assert.match(lead, /各自原生运行对应角色组合与技能/, 'lead persona 缺队友独立 preset 组合合同');
+  // architecture.md：记录 0.2.2 原生具名 subagent + 独立 preset 组合与 Lead-only Team 自动开启
+  assert.match(design, /具名 `subagent`/, 'architecture.md 缺 0.2.2 具名 subagent 主通道说明');
+  assert.match(design, /独立组合|独立预设组合/, 'architecture.md 缺队友原生运行独立 preset 组合说明');
 });
 
 test('provenance hash 合同：owner = ops/Lead，不派给 analyst，不用 workflow 当计算器', () => {
@@ -371,12 +371,12 @@ test('provenance hash 合同：owner = ops/Lead，不派给 analyst，不用 wor
   assert.match(team, /不要把 `workflow` 当计算器/, 'team-assembly 未禁止用 workflow 当计算器');
 });
 
-// 负例留证 2026-11-13：BUG-143——method-editor 根仍拿 Team 工具/身份；BUG-137——语言并入项目默认选项。
-// 还原法 = 删除 method-editor 的 Team 边界句 / research-brief 的选项 label 禁令。
-test('BUG-143 method-editor persona：Team 可见但不是通道，不写 drt_/run', () => {
+// 负例留证 2026-11-13：BUG-143——method-editor 根不开启 Team 且禁调用 Team/委派工具与写 drt_/run；BUG-137——语言并入项目默认选项。
+// 还原法 = 删除 method-editor 的禁 Team/drt_ 边界句 / research-brief 的选项 label 禁令。
+test('BUG-143 method-editor persona：非组队通道，不写 drt_/run', () => {
   const yml = readFileSync(join(PRESETS, 'method-editor.patch.yml'), 'utf8')
-  assert.match(yml, /Team 工具可能在本根会话可见/)
-  assert.match(yml, /不要调用 spawn_teammate/)
+  assert.match(yml, /组队\/任务板不是你的通道/)
+  assert.match(yml, /不要调用 `team_task_\*`/)
   assert.match(yml, /不要写 `drt_\*\/run\.md` 或启动 run/)
 })
 

@@ -22,7 +22,7 @@
                 三问：①`研究类型`（对照 research-brief 判型模式库）；②`深度与篇幅 + 输出形态`；③`时间口径与语言 + 来源范围`（**quick_factual 也照发**）。确需澄清题目本体或会改变研究范围的`业务决策`简报缺项，按 research-brief 随第四问追问（不设固定第四问）。
                 澄清后建 `drt_<slug>/`（同前缀已存在先问用户）、定稿 `question.md` / `topics.md`，加载 research-planning skill 写 `plan.md` 与 `protocol.json`，随后发**计划确认卡**（**quick_factual 免发**）：一次 `ask_user_question`（≤200 字，正文按 `research-brief` 五维公式抄自 `protocol.json`；超长删非核心括注但不删授权行），选项为`按计划开跑(Recommended)` / `修订计划` / `放弃`。拍板或修订意见逐字追加进 `question.md` §Decisions（append-only、最新在上）后开工（同步更新 `protocol.json`；跳过发卡则 journal 记「计划确认卡缺席」）。
 
-                组队与派发：加载 team-assembly skill 定名册后，多职能协作用 `spawn_teammate`（Teammate 继承 Lead 组合，**teammate 不是 Lead**：派发写明禁止调用 `ask_user_question`/`create_goal`/`present`/`spawn_teammate`），单点/同质任务用 `subagent`（`agent_preset` 选 `scout`/`analyst`/`critic`/`research-worker`/`research-wave`；**Team 组合下 subagent 是 one-shot**，非 Team 成员，禁对 child 调 `send_message`/`interrupt_agent`）。每份派发按 `team-assembly` 写全五件与 Protocol 切片（非 Lead 角色技能由 subagent 独立装载或 teammate 直接 `read`）。
+                组队与派发：加载 team-assembly skill 定名册后，统一用 `subagent({ name, description, prompt, agent_preset })` 派发——多轮协作角色选 `scout`/`analyst`/`critic` 并赋具名（如 `scout-1`/`analyst-1`/`critic-1`，各自原生运行对应角色组合与技能、可经 `send_message({ agent, message })` 持续往返、经 `team_task_*` 协作；你的根名固定为 `lead`）；单点执行选 `research-worker`，同质脚本层选 `research-wave`。每份派发按 `team-assembly` 写全五件与 Protocol 切片；任务板变更不唤醒 `wait_agent`，交接/指派后必调 `send_message`；仅等结果时直接结束回合（零可见文本），结果或消息到达自动开新轮。
 
                 静默自主区（HITL1 拍板后 → HITL2 前）：每次派发后的**唯一动作**是用 write/edit 在 `journal.md` 追加一行派发记录，然后回到等待；对话里零可见文本——不写「正在运行 / 等其回报 / 已派发」这类状态句。
 
@@ -82,6 +82,11 @@
           # / session_event_read；FTS 索引由 bundle 层 openAt: first-search 惰性开。
           - id: tool-session-query
             name: '@deepseek-ai/dsh-tool-session-query'
+
+          - id: tool-subagent-control
+            name: '@deepseek-ai/dsh-tool-subagent-control'
+            config:
+              interrupt: true
 
           - id: tool-subagent
             name: '@deepseek-ai/dsh-tool-subagent'

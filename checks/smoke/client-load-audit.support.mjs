@@ -331,6 +331,29 @@ export async function auditZeroPresetSurface(page, { hostPresets, rolePickerIssu
     `goal=${goalBarCount} openInApp=${openInAppCount}`,
   )
 
+  const modelTrigger = page.locator('button[aria-haspopup="menu"][aria-label*="选择模型"], button[aria-haspopup="menu"][aria-label*="Select model"]').first()
+  const modelTriggerVisible = await modelTrigger.isVisible({ timeout: 3_000 }).catch(() => false)
+  if (modelTriggerVisible) {
+    await modelTrigger.click({ timeout: 5_000 }).catch(() => {})
+    const modelMenu = page.locator('[aria-label="模型与推理等级"], [aria-label="Model and reasoning effort"]').first()
+    const modelMenuOpen = await modelMenu.waitFor({ state: 'visible', timeout: 5_000 }).then(() => true).catch(() => false)
+    const modelMenuRole = modelMenuOpen ? await modelMenu.getAttribute('role').catch(() => '') : ''
+    const modelMenuText = modelMenuOpen ? await modelMenu.innerText().catch(() => '') : ''
+    const teamToggleCount = modelMenuOpen ? await modelMenu.locator('[role="switch"]').count().catch(() => -1) : -1
+    const hasTeamCopy = /智能体团队协作|agent teamwork/i.test(modelMenuText)
+    step(
+      modelMenuOpen && !hasTeamCopy && teamToggleCount === 0,
+      'DSH 0.2.2 模型菜单零智能体团队协作开关暴露（SlotCore priority:-1 遮蔽生效）',
+      `open=${modelMenuOpen} role=${modelMenuRole} hasTeamCopy=${hasTeamCopy} switches=${teamToggleCount}`,
+    )
+    if (modelMenuOpen) {
+      await page.keyboard.press('Escape').catch(() => {})
+      await modelMenu.waitFor({ state: 'hidden', timeout: 5_000 }).catch(() => {})
+    }
+  } else {
+    step(false, 'DSH 0.2.2 模型菜单触发器可见（验证 Team 开关遮蔽）', 'model selector trigger not visible')
+  }
+
   const { opened: settingsOpen, dialog: settingsDialog, text: settingsText } = await openSettingsDialog(page)
   step(settingsOpen, 'Settings 弹窗可打开（验证 V5.5 消费级双项设置与开发者条目遮蔽）')
   if (!settingsOpen) return

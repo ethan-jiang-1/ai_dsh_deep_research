@@ -294,18 +294,18 @@ test('useMemberActivity：teammate follow 必须携带持久 subagent 父地址�
 test('BUG-475 ResearchStatusTab：running 队员仅渲染 1 枚跳转钮且置于 headerAccessory，键盘 Enter/Space 不折叠行', async () => {
   const ctrl = makeStreamController()
   const openedMembers = []
-  const team = {
-    members: [
-      { id: 'lead-1', name: 'Lead', role: 'lead', phase: 'active' },
-      { id: 'm1', name: 'Scout-1', role: 'teammate', phase: 'active' },
-    ],
-  }
+  const subagentCatalog = [
+    { id: 'm1', createdAt: 1000, mode: 'continuable', name: 'Scout-1', label: '宽搜来源' },
+  ]
+  const statuses = new Map([['m1', { running: true }]])
   const props = makeBaseProps({
     sessionId: 'lead-1',
     follow: (target, signal) => ctrl.follow(target, signal),
     useSessions: (selector) => selector({
-      projectionsBySession: { 'lead-1': { values: { agentTeam: team } } },
+      byId: { m1: { running: true } },
+      projectionsBySession: { 'lead-1': { values: { subagentCatalog } } },
     }),
+    useSessionStatus: (selector) => selector(statuses),
     openMember: (leadId, memberId) => { openedMembers.push([leadId, memberId]) },
   })
 
@@ -369,11 +369,10 @@ test('BUG-475 useStatusFeed / useMemberActivity：切换 t 不重连 follow、�
       drt_alpha: { 'question.md': '# 主题\n\n真实研究问题\n' },
     },
   })
-  const team = {
-    members: [
-      { id: 'm1', name: 'Scout-1', role: 'teammate', phase: 'active' },
-    ],
-  }
+  const subagentCatalog = [
+    { id: 'm1', createdAt: 1000, mode: 'continuable', name: 'Scout-1', label: '宽搜来源' },
+  ]
+  const statuses = new Map([['m1', { running: true }]])
   const follow = (target, signal) => {
     followCalls += 1
     return ctrl.follow(target, signal)
@@ -381,8 +380,10 @@ test('BUG-475 useStatusFeed / useMemberActivity：切换 t 不重连 follow、�
   const revealStatusTab = () => { revealCount += 1 }
   const runSource = () => run.source
   const useSessions = (selector) => selector({
-    projectionsBySession: { s1: { values: { agentTeam: team } } },
+    byId: { m1: { running: true } },
+    projectionsBySession: { s1: { values: { subagentCatalog } } },
   })
+  const useSessionStatus = (selector) => selector(statuses)
 
   let latestFeed
   const baseProps = makeBaseProps({
@@ -392,6 +393,7 @@ test('BUG-475 useStatusFeed / useMemberActivity：切换 t 不重连 follow、�
     runSource,
     revealStatusTab,
     useSessions,
+    useSessionStatus,
   })
   const view = render(createElement(Harness, { props: baseProps, onFeed: (f) => { latestFeed = f } }))
 
@@ -807,4 +809,57 @@ test('BUG-603 ResearchStatusTab：final.md unreadable 或空文件时步骤条 f
   await flushUi(act)
   assert.equal(view.container.querySelector('[data-step-key="final"]')?.getAttribute('data-step-state'), 'unknown', 'final.md unreadable 时不得静默呈 pending')
   view.unmount()
+})
+
+test('0.2.2 subagentCatalog：external 成员不发起 follow；subagent/not-found 静默降级；意外传输错误仍报 console.error', async () => {
+  const followed = []
+  const errors = []
+  const origError = console.error
+  console.error = (...args) => { errors.push(args.map(String).join(' ')) }
+  try {
+    const view = render(createElement(Harness, {
+      props: makeBaseProps({
+        sessionId: 'lead-ext',
+        useSessions: (selector) => selector({
+          byId: {},
+          projectionsBySession: {
+            'lead-ext': {
+              values: {
+                subagentCatalog: [
+                  { id: 'ext-1', createdAt: 1, mode: 'external', name: 'ext-worker' },
+                  { id: 'gone-1', createdAt: 2, mode: 'continuable', name: 'scout-gone', label: 'gone' },
+                  { id: 'boom-1', createdAt: 3, mode: 'continuable', name: 'analyst-boom', label: 'boom' },
+                ],
+              },
+            },
+          },
+        }),
+        follow: (target, signal) => ({
+          async *[Symbol.asyncIterator]() {
+            const key = typeof target === 'string' ? target : target.childSessionId
+            followed.push(key)
+            if (key === 'gone-1') {
+              const err = new Error('subagent is unavailable')
+              Object.assign(err, { code: 'subagent/not-found' })
+              throw err
+            }
+            if (key === 'boom-1') {
+              throw new Error('transport exploded')
+            }
+            await new Promise((resolve) => signal.addEventListener('abort', resolve, { once: true }))
+          },
+        }),
+      }),
+      onFeed: () => {},
+    }))
+    await flushUi(act)
+    assert.equal(followed.includes('ext-1'), false, 'external 子代理不得发起 follow')
+    assert.equal(followed.includes('gone-1'), true)
+    assert.equal(followed.includes('boom-1'), true)
+    assert.equal(errors.some((e) => e.includes('gone-1')), false, 'subagent/not-found 属预期不可达，不得刷 console.error')
+    assert.equal(errors.some((e) => e.includes('boom-1') && e.includes('transport exploded')), true, '非预期传输故障仍必须报 console.error')
+    view.unmount()
+  } finally {
+    console.error = origError
+  }
 })

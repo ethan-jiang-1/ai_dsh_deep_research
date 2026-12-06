@@ -66,13 +66,27 @@ test('BUG-514 host-session-titles ①：冷缓存缺失时用 coldSnapshot 恢�
 
     const cacheStore = new Map()
     const coldCalls = []
+    const disposedIds = []
     const renamed = []
     const addedEvents = []
 
     /** @type {any} */
     const rawCtx = ctx
     rawCtx.on('api-session/added', (summary) => addedEvents.push(summary))
-    ctx.provide('sessionQuery', { listSessions: async () => records })
+    ctx.provide('sessionQuery', {
+      listSessions: async () => records,
+      observeSession: async (id) => {
+        const entry = inspectedById[id]
+        return {
+          source: 'prepared',
+          header: entry.meta,
+          inheritedEventCount: entry.inheritedEventCount,
+          events: entry.events,
+          cursor: entry.events.length - 1,
+          [Symbol.dispose]() { disposedIds.push(id) },
+        }
+      },
+    })
     ctx.provide('sessionProjectionCache', {
       cachedSnapshot: (header) => cacheStore.get(header.id),
       coldSnapshot: (meta, _inherited, events) => {
@@ -91,7 +105,6 @@ test('BUG-514 host-session-titles ①：冷缓存缺失时用 coldSnapshot 恢�
       },
     })
     ctx.provide('sessionController', {
-      inspect: async (id) => inspectedById[id],
       rename: async ({ sessionId, title }) => {
         renamed.push({ sessionId, title })
         const prev = cacheStore.get(sessionId)
@@ -114,6 +127,7 @@ test('BUG-514 host-session-titles ①：冷缓存缺失时用 coldSnapshot 恢�
     await flushAsync()
 
     assert.deepEqual(coldCalls, ['s-cached-miss-titled', 's-blank-shell', 's-untitled-turn'])
+    assert.deepEqual(disposedIds, ['s-cached-miss-titled', 's-blank-shell', 's-untitled-turn'], '每次 observeSession 租约必须经 Symbol.dispose 释放')
     assert.deepEqual(renamed, [{ sessionId: 's-untitled-turn', title: '团队任务启动指令' }])
     assert.equal(cacheStore.get('s-blank-shell')?.values?.sessionListMetadata?.blank, true)
     assert.equal(cacheStore.get('s-cached-miss-titled')?.values?.title, 'E2E 审查缺省')
@@ -195,7 +209,7 @@ test('BUG-514 host-session-titles ②：活会话 turn/end 缺标题时兜底命
   }
 })
 
-test('BUG-514 host-session-titles ③：sessionController.inspect 报历史 v4 校验错时，从多帧 zstd 原日志恢复标题与投影缓存', async () => {
+test('BUG-514 host-session-titles ③：sessionQuery.observeSession 报历史 v4 校验错时，从多帧 zstd 原日志恢复标题与投影缓存', async () => {
   const fakeHome = mkdtempSync(join(tmpdir(), 'bug514-zstd-'))
   const prevHome = process.env.DSH_HOME
   process.env.DSH_HOME = fakeHome
@@ -217,7 +231,10 @@ test('BUG-514 host-session-titles ③：sessionController.inspect 报历史 v4 �
     /** @type {any} */
     const rawCtx = ctx
     rawCtx.on('api-session/added', (summary) => addedEvents.push(summary))
-    ctx.provide('sessionQuery', { listSessions: async () => [{ header, formatStatus: 'current' }] })
+    ctx.provide('sessionQuery', {
+      listSessions: async () => [{ header, formatStatus: 'current' }],
+      observeSession: async () => { throw new Error('SESSION_QUERY_CORRUPT_SESSION') },
+    })
     ctx.provide('sessionProjectionCache', {
       cachedSnapshot: (meta) => cacheStore.get(meta.id),
       coldSnapshot: (meta, _inherited, events) => {
@@ -235,7 +252,6 @@ test('BUG-514 host-session-titles ③：sessionController.inspect 报历史 v4 �
       },
     })
     ctx.provide('sessionController', {
-      inspect: async () => { throw new Error('SESSION_QUERY_CORRUPT_SESSION') },
       rename: async () => { throw new Error('should not call remote rename on corrupt log') },
     })
 
@@ -288,6 +304,7 @@ test('BUG-514 host-session-titles ④：优先使用 Host dshHomePath，缺 home
             listCalls += 1
             return [{ header, formatStatus: 'current' }]
           },
+          observeSession: async () => { throw new Error('SESSION_QUERY_CORRUPT_SESSION') },
         })
       },
     })
@@ -310,7 +327,6 @@ test('BUG-514 host-session-titles ④：优先使用 Host dshHomePath，缺 home
       },
     })
     ctx.provide('sessionController', {
-      inspect: async () => { throw new Error('SESSION_QUERY_CORRUPT_SESSION') },
       rename: async () => { throw new Error('should not rename') },
     })
 
@@ -461,7 +477,17 @@ test('BUG-633 session-log-fallback & reconcileColdSessions：补齐缺失 source
     const cacheStore = new Map()
     const rawCtx = /** @type {any} */ (ctx)
     rawCtx.logger = { warn: () => {}, info: () => {} }
-    ctx.provide('sessionQuery', { listSessions: async () => records })
+    ctx.provide('sessionQuery', {
+      listSessions: async () => records,
+      observeSession: async (/** @type {string} */ id) => ({
+        source: 'prepared',
+        header: records.find((r) => r.header.id === id)?.header,
+        inheritedEventCount: 0,
+        events: [{ type: 'turn/start', seq: 0 }],
+        cursor: 0,
+        [Symbol.dispose]() {},
+      }),
+    })
     ctx.provide('sessionProjectionCache', {
       cachedSnapshot: (/** @type {{ id: string }} */ m) => cacheStore.get(m.id),
       coldSnapshot: (/** @type {{ id: string }} */ meta) => {
@@ -472,11 +498,6 @@ test('BUG-633 session-log-fallback & reconcileColdSessions：补齐缺失 source
       },
     })
     ctx.provide('sessionController', {
-      inspect: async (/** @type {string} */ id) => ({
-        meta: records.find((r) => r.header.id === id)?.header,
-        inheritedEventCount: 0,
-        events: [{ type: 'turn/start', seq: 0 }],
-      }),
       rename: async (/** @type {{ title: string }} */ { title }) => ({ title, seq: 2 }),
     })
     await rawCtx.plugin({ inject: [...inject], apply }).await()
@@ -499,7 +520,18 @@ test('BUG-634 reconcileColdSessions：sessionController.rename 唤醒并广播 l
     const emitted = []
     const rawCtx = /** @type {any} */ (ctx)
     rawCtx.on('api-session/added', (/** @type {any} */ summary) => emitted.push({ sessionId: summary.sessionId, agentAvailable: summary.agentAvailable, kind: summary.projections?.kind }))
-    ctx.provide('sessionQuery', { listSessions: async () => [{ header, formatStatus: 'current' }] })
+    let disposed634 = 0
+    ctx.provide('sessionQuery', {
+      listSessions: async () => [{ header, formatStatus: 'current' }],
+      observeSession: async () => ({
+        source: 'prepared',
+        header,
+        inheritedEventCount: 0,
+        events: [{ type: 'user/message', seq: 0, time: 1001, data: { content: [{ type: 'text', text: '调研目标' }], source: { kind: 'user' } } }, { type: 'turn/start', seq: 1, time: 1002 }],
+        cursor: 1,
+        [Symbol.dispose]() { disposed634 += 1 },
+      }),
+    })
     ctx.provide('sessionProjectionCache', {
       cachedSnapshot: (/** @type {{ id: string }} */ m) => cacheStore.get(m.id),
       coldSnapshot: (/** @type {{ id: string }} */ meta) => {
@@ -509,11 +541,6 @@ test('BUG-634 reconcileColdSessions：sessionController.rename 唤醒并广播 l
       },
     })
     ctx.provide('sessionController', {
-      inspect: async () => ({
-        meta: header,
-        inheritedEventCount: 0,
-        events: [{ type: 'user/message', seq: 0, time: 1001, data: { content: [{ type: 'text', text: '调研目标' }], source: { kind: 'user' } } }, { type: 'turn/start', seq: 1, time: 1002 }],
-      }),
       rename: async (/** @type {{ sessionId: string, title: string }} */ { sessionId, title }) => {
         rawCtx.emit('api-session/added', { sessionId, agentAvailable: true, projections: { kind: 'live', asOfSeq: 3, values: { title } } })
         return { title, seq: 3 }
@@ -521,6 +548,7 @@ test('BUG-634 reconcileColdSessions：sessionController.rename 唤醒并广播 l
     })
     await rawCtx.plugin({ inject: [...inject], apply }).await()
     await flushAsync()
+    assert.equal(disposed634, 1, 'observeSession 租约必须释放')
     assert.deepEqual(emitted, [{ sessionId: 's-bug634', agentAvailable: true, kind: 'live' }], `rename 后不得被 agentAvailable:false/cached 二次覆写: ${JSON.stringify(emitted)}`)
   } finally {
     await ctx.fiber.dispose()

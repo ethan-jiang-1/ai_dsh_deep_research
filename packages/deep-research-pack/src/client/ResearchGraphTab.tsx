@@ -9,7 +9,9 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import type { InputActions } from '@deepseek-ai/dsh-client-ui-conversation/client'
 import { countText } from '../lib/shared/i18n.ts'
-import type { TeamMemberProjection, TeamProjection, TeamTaskView } from '@deepseek-ai/dsh-experimental-agent-team/client'
+import type { TeamProjection, TeamTaskView } from '@deepseek-ai/dsh-agent-team/client'
+import type { SessionId } from '@deepseek-ai/dsh-session/types'
+import { deriveTeamMembers, type DerivedTeamMember } from '../lib/events/team-members.ts'
 import { formatPlanNodeMention, parseResearchRefToken } from '../lib/events/research-references.ts'
 import {
   DEFAULT_ATTENTION_THRESHOLDS,
@@ -66,6 +68,8 @@ export function ResearchGraphTab(props: ResearchGraphTabProps): ReactNode {
   // 当前会话若是 teammate，读 Lead 的团队投影（TeamAction 同款；队员自己的投影没有整队视图）。
   const leadSessionId = props.useSession((snapshot) => snapshot.subagent?.address.parentSessionId) ?? props.sessionId
   const team: TeamProjection | undefined = props.useSessions((state) => state.projectionsBySession[leadSessionId]?.values.agentTeam)
+  const subagentCatalog = props.useSessions((state) => state.projectionsBySession[leadSessionId]?.values.subagentCatalog)
+  const summaries = props.useSessions((state) => state.byId)
   const statuses = props.useSessionStatus((state) => state)
   const [rootEl, setRootEl] = useState<HTMLDivElement | null>(null)
   const rootWidth = useContainerWidth(rootEl)
@@ -120,12 +124,11 @@ export function ResearchGraphTab(props: ResearchGraphTabProps): ReactNode {
   // read 弱绑定在立项/挂起期不可信（binding-trust 单一政策）；write 命中后才显示 plan。
   const teamReady = team !== undefined
   const tasks: readonly TeamTaskView[] = team?.tasks ?? []
-  const members: readonly TeamMemberProjection[] = team?.members ?? []
-  const memberByName = new Map<string, TeamMemberProjection>()
+  const members: readonly DerivedTeamMember<SessionId>[] = deriveTeamMembers(subagentCatalog, statuses, summaries)
+  const memberByName = new Map<string, DerivedTeamMember<SessionId>>()
   const memberStatus = new Map<string, MemberStatus>()
   for (const member of members) {
-    const running = statuses.get(member.id)?.running
-    const status: MemberStatus = { phase: member.phase, running }
+    const status: MemberStatus = { phase: member.phase, running: member.running }
     memberStatus.set(member.name, status)
     memberStatus.set(member.id, status)
     memberByName.set(member.name, member)
@@ -248,7 +251,7 @@ export function ResearchGraphTab(props: ResearchGraphTabProps): ReactNode {
     const node = nodeByTaskId.get(taskId)
     focusNode(node?.id ?? taskId)
   }
-  const openOwner = (member: TeamMemberProjection): void => {
+  const openOwner = (member: DerivedTeamMember<SessionId>): void => {
     const opener = props.openOwner
     if (typeof opener !== 'function') return
     try {
@@ -309,7 +312,7 @@ export function ResearchGraphTab(props: ResearchGraphTabProps): ReactNode {
       onCopy={() => { copyReference(node) }}
       inserted={insertedId === node.id}
       {...(canInsertReference(node.id) ? { onInsertRef: () => { insertReference(node) } } : {})}
-      {...(node.member !== undefined ? { onOpenOwner: () => { openOwner(node.member as TeamMemberProjection) } } : {})}
+      {...(node.member !== undefined ? { onOpenOwner: () => { openOwner(node.member as DerivedTeamMember<SessionId>) } } : {})}
       cardRef={(el) => { registerCardRef(`${slot}:${node.id}`, el) }}
       children={node.planNode !== undefined ? childrenByParent.get(node.planNode.id) ?? [] : []}
       childStateOf={childStateOf}

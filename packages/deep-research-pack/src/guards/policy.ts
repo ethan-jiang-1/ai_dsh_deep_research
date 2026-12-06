@@ -152,30 +152,36 @@ export function isCriticRestrictedTarget(pathStr: string, cwd?: string): boolean
   return CRITIC_RESTRICTED_BARE_REL_RE.test(norm)
 }
 
-const TEAM_LEAD_ONLY_TOOLS = new Set(['spawn_teammate', 'wait_agent'])
-const TEAMMATE_FORBIDDEN_TOOLS = new Set(['spawn_teammate', 'ask_user_question', 'create_goal', 'present'])
+const TEAM_LEAD_ONLY_TOOLS = new Set(['wait_agent'])
+const TEAMMATE_FORBIDDEN_TOOLS = new Set(['ask_user_question', 'create_goal', 'present', 'wait_agent'])
+/** 非研究角色执行器与方法编辑（不参与团队任务板协作；不硬编码研究角色预设名以守住 role-list-sync 单一事实源）。 */
+const NON_TEAM_PRESETS = new Set(['research-worker', 'research-wave', 'method-editor'])
 
 /**
- * 校验 Team 编排与角色写边界（从纯散文劝说下沉为单调硬守卫）：
- * - Teammate（`teamMemberRole === 'teammate'`）：允许 `team_task_*` 协作，禁止 `spawn_teammate` / `ask_user_question` / `create_goal` / `present`；
- * - 独立非 Lead preset（`critic` / `scout` / `analyst` / `method-editor` / `research-worker` / `research-wave`）：禁止 `spawn_teammate` / `wait_agent` / `team_task_*`。
+ * 0.2.2 结构化校验 Team 编排与角色写边界（零硬编码 presets/ 角色名清单）：
+ * - 非角色 worker（`research-worker` / `research-wave`）与 `method-editor`：无论根或子代理一律禁 `team_task_*` 与 `wait_agent`；
+ * - Lead 协作树下的角色子代理（`isSubagent === true` 且不在 `NON_TEAM_PRESETS`）：允许 `team_task_*` 与 `send_message`，
+ *   单调阻断 `ask_user_question` / `create_goal` / `present` / `wait_agent`；
+ * - 独立非 Lead 根会话（`!isSubagent` 且 `preset !== 'lead'`）：禁止 `wait_agent` 与 `team_task_*`。
  */
 export function validateTeamToolGuard(input: {
   readonly toolName: string
   readonly preset?: string | null
-  readonly teamMemberRole?: string | null
+  readonly isSubagent?: boolean
 }): string | null {
-  if (input.teamMemberRole === 'teammate') {
+  const preset = typeof input.preset === 'string' ? input.preset.trim() : ''
+  const isTaskOrWait = TEAM_LEAD_ONLY_TOOLS.has(input.toolName) || input.toolName.startsWith('team_task_')
+  if (NON_TEAM_PRESETS.has(preset) && isTaskOrWait) {
+    return `[guard:team-channel] 角色 ${preset} 不参与 Team 任务板/等待通道，禁止调用 ${input.toolName}。`
+  }
+  if (input.isSubagent === true) {
     if (TEAMMATE_FORBIDDEN_TOOLS.has(input.toolName)) {
-      return `[guard:teammate-boundary] Teammate 禁止调用 ${input.toolName}（组队、人机问答、目标管理与交付仅归 Lead）。`
+      return `[guard:teammate-boundary] Teammate 禁止调用 ${input.toolName}（人机问答、目标管理、交付与等待编排仅归 Lead）。`
     }
     return null
   }
-  const preset = typeof input.preset === 'string' ? input.preset.trim() : ''
-  if (preset !== '' && preset !== 'lead') {
-    if (TEAM_LEAD_ONLY_TOOLS.has(input.toolName) || input.toolName.startsWith('team_task_')) {
-      return `[guard:team-channel] 角色 ${preset} 不是 Team Lead，禁止调用组队/任务板工具 ${input.toolName}。`
-    }
+  if (preset !== '' && preset !== 'lead' && isTaskOrWait) {
+    return `[guard:team-channel] 角色 ${preset} 不是 Team Lead，禁止调用组队/任务板工具 ${input.toolName}。`
   }
   return null
 }

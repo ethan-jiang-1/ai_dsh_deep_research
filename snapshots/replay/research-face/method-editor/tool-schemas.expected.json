@@ -2,7 +2,7 @@
   "initial": [
     {
       "name": "ask_user_question",
-      "description": "Ask the user a concise question when you need confirmation, a choice, or missing information before proceeding.",
+      "description": "Ask the user a concise question when you need confirmation, a choice, or missing information before proceeding. An answer item with empty selected and no custom means the user skipped that question: continue without it, do not ask it again, and do not treat the skip as permission.",
       "parameters": {
         "type": "object",
         "properties": {
@@ -61,30 +61,6 @@
         "required": [
           "questions"
         ]
-      }
-    },
-    {
-      "name": "interrupt_agent",
-      "description": "Interrupt one teammate's current turn while preserving its pending inbox. Team Lead only.",
-      "parameters": {
-        "type": "object",
-        "properties": {
-          "target": {
-            "type": "string",
-            "description": "Teammate target returned by spawn_teammate or list_agents."
-          }
-        },
-        "required": [
-          "target"
-        ]
-      }
-    },
-    {
-      "name": "list_agents",
-      "description": "List the Lead and every durable teammate with an addressable target and current availability. inactive means no turn is executing, not a task result. provisioning and failed describe member creation.",
-      "parameters": {
-        "type": "object",
-        "properties": {}
       }
     },
     {
@@ -174,7 +150,7 @@
     },
     {
       "name": "present",
-      "description": "Declare existing files as final deliverables for the user. Use it when the user needs a separate file, especially Office documents, spreadsheets, and slide decks; prefer your final response when that suffices. The user opens the current files; their contents are not copied.",
+      "description": "Declare existing files as final deliverables for the user. Hosts may show presented files only after your turn ends, so call it once the files are final. If the user needs to review files earlier, such as before a tool call that waits for their answer, link them in your message instead. Use it when the user needs a separate file, especially Office documents, spreadsheets, and slide decks; prefer your final response when that suffices. The user opens the current files; their contents are not copied.",
       "parameters": {
         "type": "object",
         "properties": {
@@ -206,27 +182,6 @@
       }
     },
     {
-      "name": "send_message",
-      "description": "Send one message to another Team member. A running target receives it at the nearest step boundary; an inactive target starts or resumes a turn.",
-      "parameters": {
-        "type": "object",
-        "properties": {
-          "target": {
-            "type": "string",
-            "description": "Member target returned by spawn_teammate or list_agents, including lead."
-          },
-          "message": {
-            "type": "string",
-            "description": "Self-contained message for the target."
-          }
-        },
-        "required": [
-          "target",
-          "message"
-        ]
-      }
-    },
-    {
       "name": "skill",
       "description": "Load the full instructions for a skill. Call it before acting on a task that names or clearly matches a skill in the session skill catalog.",
       "parameters": {
@@ -240,200 +195,6 @@
         "required": [
           "name"
         ]
-      }
-    },
-    {
-      "name": "spawn_teammate",
-      "description": "Create one named, durable teammate. Only the Team Lead may call this tool.",
-      "parameters": {
-        "type": "object",
-        "properties": {
-          "name": {
-            "type": "string",
-            "description": "Unique lower-kebab-case teammate name."
-          },
-          "description": {
-            "type": "string",
-            "description": "Short description of the delegated responsibility."
-          },
-          "prompt": {
-            "type": "string",
-            "description": "Complete initial task for the teammate."
-          },
-          "context": {
-            "type": "string",
-            "description": "fresh starts without Lead history; fork inherits completed Lead turns. Defaults to fresh.",
-            "enum": [
-              "fresh",
-              "fork"
-            ]
-          }
-        },
-        "required": [
-          "name",
-          "description",
-          "prompt"
-        ]
-      }
-    },
-    {
-      "name": "team_task_create",
-      "description": "Create one unowned pending task on the shared Team task board.",
-      "parameters": {
-        "type": "object",
-        "properties": {
-          "subject": {
-            "type": "string",
-            "description": "Concise task title."
-          },
-          "description": {
-            "type": "string",
-            "description": "Complete task details and acceptance criteria."
-          },
-          "blocked_by": {
-            "type": "array",
-            "description": "Task ids that must complete first.",
-            "items": {
-              "type": "string"
-            }
-          },
-          "write_scopes": {
-            "type": "array",
-            "description": "Advisory workspace-relative file or directory prefixes this task expects to modify.",
-            "items": {
-              "type": "string"
-            }
-          }
-        },
-        "required": [
-          "subject",
-          "description"
-        ]
-      }
-    },
-    {
-      "name": "team_task_get",
-      "description": "Read the complete latest value of one shared task before changing or executing it.",
-      "parameters": {
-        "type": "object",
-        "properties": {
-          "task_id": {
-            "type": "string",
-            "description": "Shared task id."
-          }
-        },
-        "required": [
-          "task_id"
-        ]
-      }
-    },
-    {
-      "name": "team_task_list",
-      "description": "List shared tasks, including readiness, owner, revision, blockers, and write-scope warnings.",
-      "parameters": {
-        "type": "object",
-        "properties": {
-          "status": {
-            "type": "string",
-            "description": "Optional exact status filter.",
-            "enum": [
-              "pending",
-              "in_progress",
-              "completed"
-            ]
-          },
-          "owner": {
-            "type": "string",
-            "description": "Optional member target from spawn_teammate or list_agents, matching ownerName; use unowned for tasks without an owner."
-          },
-          "ready": {
-            "type": "boolean",
-            "description": "Optional readiness filter."
-          },
-          "cursor": {
-            "type": "integer",
-            "description": "Zero-based result offset. Defaults to 0."
-          },
-          "limit": {
-            "type": "integer",
-            "description": "Number of rows, 1 through 100. Defaults to 50."
-          }
-        }
-      }
-    },
-    {
-      "name": "team_task_update",
-      "description": "Compare-and-set a shared task action using the latest revision from team_task_get or team_task_list.",
-      "parameters": {
-        "type": "object",
-        "properties": {
-          "task_id": {
-            "type": "string",
-            "description": "Shared task id."
-          },
-          "expected_revision": {
-            "type": "integer",
-            "description": "Current task revision used as the CAS precondition."
-          },
-          "action": {
-            "type": "string",
-            "description": "Task transition to apply.",
-            "enum": [
-              "claim",
-              "release",
-              "edit",
-              "set_dependencies",
-              "complete",
-              "reopen",
-              "reassign",
-              "delete"
-            ]
-          },
-          "subject": {
-            "type": "string",
-            "description": "Replacement title for edit."
-          },
-          "description": {
-            "type": "string",
-            "description": "Replacement details for edit."
-          },
-          "blocked_by": {
-            "type": "array",
-            "description": "Complete blocker list for set_dependencies.",
-            "items": {
-              "type": "string"
-            }
-          },
-          "write_scopes": {
-            "type": "array",
-            "description": "Replacement advisory write scopes for edit.",
-            "items": {
-              "type": "string"
-            }
-          },
-          "owner": {
-            "type": "string",
-            "description": "Member target from spawn_teammate or list_agents for Lead-only reassign; omit to unassign."
-          }
-        },
-        "required": [
-          "task_id",
-          "expected_revision",
-          "action"
-        ]
-      }
-    },
-    {
-      "name": "wait_agent",
-      "description": "Wait for the next teammate status, message, or shared-task change after this call starts. This never wakes inactive members and returns noProgress immediately when no other member is running or provisioning. Re-list after wakeup or timeout instead of polling.",
-      "parameters": {
-        "type": "object",
-        "properties": {
-          "timeout_ms": {
-            "type": "integer",
-            "description": "Wait duration in milliseconds, from 10000 through 3600000. Defaults to 30000."
-          }
-        }
       }
     },
     {

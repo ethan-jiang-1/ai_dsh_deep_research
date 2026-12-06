@@ -29,10 +29,9 @@ overrides:
   '@deepseek-ai/cordis': 'link:vendor/dsh/vendor/cordis'
   '@deepseek-ai/cosmokit': 'link:vendor/dsh/vendor/cosmokit'
   '@deepseek-ai/schemastery': 'link:vendor/dsh/vendor/schemastery'
-  # 双层安装对齐：root 解析曾把 pi-ai 升到 1.3.0、vitest 升到 4.1.12，而 vendor 树自锁
-  # 1.1.0 / 4.1.11；vendor 源码的 compat gate 与 apps/web 类型对不上。先钉回 vendor 自锁版本，
+  # 双层安装对齐：与 vendor/dsh 0.2.2-rc.5 自锁版本对齐（pi-ai 1.3.0 / vitest 4.1.11）；
   # 根治（单层安装）另立触发；改这里必须同 diff 跑 vendor-build + pnpm test。
-  '@earendil-works/pi-ai': '1.1.0'
+  '@earendil-works/pi-ai': '1.3.0'
   'vitest': '4.1.11'
   '@vitest/runner': '4.1.11'
   '@vitest/expect': '4.1.11'
@@ -60,12 +59,21 @@ allowBuilds:
 patchedDependencies:
   # 只镜像闭包内实际命中的补丁；@yao-pkg/pkg（vendor 打单文件 exe 用）不在本 repo
   # 闭包，声明了会被 ERR_PNPM_UNUSED_PATCH 硬拒（company 2026-09-21 实证）。
+  '@botiverse/oar@0.67.0': vendor/dsh/patches/@botiverse__oar@0.67.0.patch
+  '@earendil-works/pi-ai@1.3.0': vendor/dsh/patches/@earendil-works__pi-ai@1.3.0.patch
+  lexical@0.49.0: vendor/dsh/patches/lexical@0.49.0.patch
+  mdast-util-gfm-autolink-literal@2.0.1: vendor/dsh/patches/mdast-util-gfm-autolink-literal@2.0.1.patch
+  micromark-extension-gfm-autolink-literal@2.1.0: vendor/dsh/patches/micromark-extension-gfm-autolink-literal@2.1.0.patch
   node-pty@1.2.0-beta.15: vendor/dsh/patches/node-pty@1.2.0-beta.15.patch
 
 minimumReleaseAgeExclude:
-  - '@deepseek-ai/libreoffice-kit-darwin-arm64@0.1.1'
-  - '@deepseek-ai/libreoffice-kit-darwin-x64@0.1.1'
-  - '@deepseek-ai/libreoffice-kit-wasm@0.1.1'
-  - '@deepseek-ai/libreoffice-kit-win32-arm64@0.1.1'
-  - '@deepseek-ai/libreoffice-kit-win32-x64@0.1.1'
-  - '@deepseek-ai/libreoffice-kit@0.1.1'
+  - '@botiverse/oar@0.67.0'
+  - '@browserbasehq/stagehand@4.4.0'
+  - '@deepseek-ai/libreoffice-kit-darwin-arm64@0.2.3'
+  - '@deepseek-ai/libreoffice-kit-darwin-x64@0.2.3'
+  - '@deepseek-ai/libreoffice-kit-wasm@0.2.3'
+  - '@deepseek-ai/libreoffice-kit-win32-arm64@0.2.3'
+  - '@deepseek-ai/libreoffice-kit-win32-x64@0.2.3'
+  - '@deepseek-ai/libreoffice-kit@0.2.3'
+  - '@earendil-works/pi-ai@1.3.0'
+  - '@earendil-works/pi-telemetry@1.3.0'

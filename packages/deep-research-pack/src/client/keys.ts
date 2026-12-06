@@ -66,8 +66,12 @@ export const RESEARCH_TOOLVIEW_SLOT = 'tool.call.toolview'
 
 /** 研究语义工具卡的 wire 工具名族（toolview 槽的 keyed key——必须与 wire 注册名逐字一致，
  *  拼错不报错、永不渲染）。族正本住这里（审计 P3 件①收口：曾住 ResearchToolCard.tsx，
- *  门禁 client-keys 规则③④⑤把守单一正本）。新增研究语义工具卡时在族尾追加 wire 名。 */
+ *  门禁 client-keys 规则③④⑤把守单一正本）。新增研究语义工具卡时在族尾追加 wire 名。
+ *  注：`'spawn_teammate'` 刻意保留，仅作历史 0.2.1 会话日志的只读渲染兼容（0.2.2 新会话不再发出）。 */
 export const RESEARCH_TOOL_KEYS = ['spawn_teammate', 'web_search', 'web_fetch', 'subagent'] as const
+
+/** subagent origin / follow 地址标识（命名导出，避免消费方硬编码 RESEARCH_TOOL_KEYS 下标）。 */
+export const SUBAGENT_ORIGIN_KEY = RESEARCH_TOOL_KEYS[3]
 
 /** 方法编辑对话：根级 portal 宿主座位（shell.overlay；会话树在 main 之外，DOM teleport 进页内右栏）。 */
 export const METHOD_COACH_PORTAL = 'shell.overlay'
@@ -141,6 +145,10 @@ export const RESEARCH_SIDEBAR_PANEL_ACTIONS_SLOT = 'sidebar.panellist.actions'
 export const RESEARCH_SIDEBAR_WORKSPACES_SLOT = 'sidebar.workspaces'
 export const RESEARCH_SIDEBAR_SETTINGS_SLOT = 'sidebar.settings'
 export const RESEARCH_SIDEBAR_FOOTER_ACTION_SLOT = 'sidebar.footer.action'
+
+/** 0.2.2 模型菜单扩展项槽位与原生 Agent Teams 开关 id（由 preset-surface 以 priority: -1 遮蔽防误关）。 */
+export const MODEL_OPTIONS_SLOT = 'conversation.input.model.options'
+export const MODEL_OPTIONS_AGENT_TEAM_ID = 'agent-team'
 
 /** 跨平台全局快捷键 ID（遵循 DSH `a.b` 命名格式）。 */
 export const RESEARCH_SHORTCUT_STATUS = 'deepResearch.status'

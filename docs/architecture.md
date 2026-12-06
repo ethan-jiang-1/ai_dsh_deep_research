@@ -32,22 +32,22 @@ vendor/dsh/                    pinned submodule（绝对只读铁律：仅人类
 
 | 层 | 载体 | 放什么 | 教义 |
 |---|---|---|---|
-| bundle 层 | `cordis.patch.yml` | host 共享行：preset roster（`default: lead`）、检索底座（[deepseek-search](../notes/implemented/feature/2026-10-27-deepseek-search-api-retrieval.md) / [fetch-fallback](../notes/implemented/architecture/2026-10-27-fetch-fallback-provider.md)）、present；团队层与 `ui-agent-team` 归 vendor `agent-team-profile`（[Note](../notes/implemented/process/2026-09-24-m2-p1-run-channel.md)）；provider 行归 base 出厂行（守卫 = [presets.spec.mjs](../tests/pack/scripts/presets.spec.mjs)） | `- id:` 只替换已有行；**新增必须 `- insert:`**；`baseUrl` = profile 目录，路径写错会 ENOENT 静默空 |
+| bundle 层 | `cordis.patch.yml` | host 共享行：preset roster（`default: lead`）、检索底座（[deepseek-search](../notes/implemented/feature/2026-10-27-deepseek-search-api-retrieval.md) / [fetch-fallback](../notes/implemented/architecture/2026-10-27-fetch-fallback-provider.md)）、present、`fs-observation-policy`；团队行与 `ui-agent-team` 由 0.2.2 `dsh-base`/`dsh-web-app` 原生内置（[Note](../notes/implemented/process/2026-09-24-m2-p1-run-channel.md)）；provider 行归 base 出厂行（守卫 = [presets.spec.mjs](../tests/pack/scripts/presets.spec.mjs)） | `- id:` 只替换已有行；**新增必须 `- insert:`**；`baseUrl` = profile 目录，路径写错会 ENOENT 静默空 |
 | preset 层 | `presets/<role>.patch.yml`（单行 `@deepseek-ai/dsh-agent-preset`，`config.plugins` 内声明子插件；`presets/<role>/` 只放 `skills/`） | 角色组合：persona + 时钟（`time-context`）+ 硬隔离 skills + 工具面 + `agent-instructions` | **preset 自包含**（DSH 无 patch 继承）：角色要用的行必须自己声明 |
 
 `tool-todo` 行若显式声明，`allowParallelInProgress` 是**必填 config**（漏抄会导致挂载炸且 UI 吞错，四研究角色 preset 已全部带上）。
 
-## 3. 协作通道（多角色 + Agent Teams）
+## 3. 协作通道（多角色 + DSH 0.2.2 原生具名 `subagent` / Agent Teams）
 
 | 通道 | 载体 | 用途 | 边界依据 |
 |---|---|---|---|
-| **Agent Teams（主通道）** | `agent-team` + `tool-agent-team`（vendor `agent-team-profile` 层，禁用全局 `control` / `list-agents`；[m2-p1-run-channel](../notes/implemented/process/2026-09-24-m2-p1-run-channel.md)） | 持续对话、任务板、多轮往返：scout 汇报 → analyst 接力 → critic 审查 → analyst 补证 | 续驶语义归 team；subagent 工具仍在但 provider 可续但 Team 控制面不可达，实际 one-shot（合同见 `team-assembly`） |
-| subagent（工人） | `tool-subagent`（`maxDepth: 2`、`allowedAgentPresets: [scout, analyst, critic, research-worker, research-wave]`、默认 `research-worker`，[worker-profiles](../notes/implemented/architecture/2026-11-11-worker-profiles.md)） | 单点快捷查证、并行铺方向/深挖；role work 显式指定 `agent_preset`；wave 显式用 `research-wave` | 每次 delegation 是一次 activation；worker 工具表可见 Team 工具但调不通（vendor known limitation），派工方须显式禁用 |
-| present（交付） | `tool-present`（bundle + lead preset） | 成品声明：`final.md` / `final/vN` 是唯一成品 | 非 lead 的 present 仅作过程稿展示 |
+| **Agent Teams + 具名 `subagent`（主通道）** | `dsh-base` / `dsh-web-app` 原生内置 `agent-team` + `tool-agent-team` + `ui-agent-team`，配合 `tool-subagent` + `tool-subagent-control`（[m2-p1-run-channel](../notes/implemented/process/2026-09-24-m2-p1-run-channel.md)） | Lead 用 `subagent({ name, description, prompt, agent_preset })` 派生具名角色队友（`scout`/`analyst`/`critic`），跨轮 `send_message` 与共享任务板协同 | 0.2.2 起队友原生运行各自角色的独立预设组合与 `presets/<role>/skills`；Lead-only `team/mode` 由 host 插件在 `agent/created` 按 preset 自动开启，不污染 `method-editor` |
+| 单点 worker / wave | `tool-subagent`（`maxDepth: 2`、`allowedAgentPresets: [scout, analyst, critic, research-worker, research-wave]`、默认 `research-worker`，[worker-profiles](../notes/implemented/architecture/2026-11-11-worker-profiles.md)） | 单点快捷查证（`research-worker`）或同质脚本层扇出（`research-wave`） | 每次委派占用 1 个 Activation（全 run 上限 8）；worker 与 wave 均不挂 `tool-subagent-control` |
+| present（交付） | `tool-present`（bundle + lead preset） | 成品声明：`final.md` / `final/vN` 是唯一成品 | 仅 Lead 持有 `tool-present`，非 Lead 角色无此工具 |
 
-- **根角色身份（BUG-071）**：`tool-agent-team` 在 profile 级启用，vendor 无 per-preset 开关，所有根会话都会看到 `team:identity` 与 Team 工具。三个非 lead 角色的 persona 明确禁止调用 `spawn_teammate` / `team_task_*` / `wait_agent`。
+- **Lead-only Team 隔离（BUG-071 / BUG-143）**：0.2.2 起 `agent-team` / `tool-agent-team` 改为会话级 `team/mode` opt-in。本包 host 插件仅对 `lead` 根会话自动开启 `team/mode`，非 `lead` 根会话与 `method-editor` 默认不开 Team，避免身份/工具污染。
 - **worker profiles（[worker-profiles Note](../notes/implemented/architecture/2026-11-11-worker-profiles.md)）**：`workers/research-worker.patch.yml`（叶子：fs/fs-search/skill/todo/web）与 `workers/research-wave.patch.yml`（叶子 + workflow engine/tool）。两者是非研究角色，不计入 `presets/` 角色清单；主通道不采纳 workflow 管道编排（否决边界与重启条件见 [workflow-adoption 否决](../notes/rejected/architecture/2026-09-30-workflow-adoption.md)）。
-- **团队层版本派生**：profile 安装 `@deepseek-ai/dsh-agent-team-profile@<运行中的 DSH 版本>`——安装侧取 DSH 安装锚版本，dev 通道 `tools/channel/boot-run.sh` 从运行中 `dsh --version` 派生，严禁用 `engines.dsh` 范围替代 exact 版本。
+- **单包安装（无外部实验团队层）**：0.2.2 起原实验层 `@deepseek-ai/dsh-experimental-agent-team-profile` 已随上游合流退役，profile 只需安装 `dsh-deep-research-pack` 单包即可开箱即用（0.2.2-rc.5 全量迁移决策见 [vendor-pin-bump-022rc5 Note](../notes/implemented/process/2026-12-06-vendor-pin-bump-022rc5.md)）。
 
 ## 4. 工具面（四研究角色共同基座 + 差异；方法编辑见 [roles.md §5](./contracts/roles.md)）
 
@@ -55,7 +55,7 @@ vendor/dsh/                    pinned submodule（绝对只读铁律：仅人类
 - **检索底座与 provider 选择**：web providers 归 dsh-base 的 host 面出厂行，不进本包 bundle；bundle 的 `- id: web` 替换行固定搜索为 `deepseek-search-api`（[deepseek-search Note](../notes/implemented/feature/2026-10-27-deepseek-search-api-retrieval.md)）、抓取为本包回退 provider `deepseek-fallback-fetch`（先本地 http，取不到再走 Fetch API，[fetch-fallback Note](../notes/implemented/architecture/2026-10-27-fetch-fallback-provider.md)；web seam 为单 provider 语义、pack 层不做搜索降级的负向证明见 [search-fallback-seam](../notes/implemented/architecture/2026-09-27-search-fallback-seam.md)）。Search/Fetch API 与 chat 共用 `DEEPSEEK_API_KEY`；实验性 `browser-use` 族暂不采纳（理由与重启判据见 [browser-use 否决](../notes/rejected/feature/2026-09-30-browser-use-adoption.md)）。
 - **lead 独有**：`tool-ask-user`（HITL 两点交互唯一持有人）+ `tool-present`（成品声明权）。
 - **lead / scout / analyst**：`tool-subagent`（`maxDepth: 2` + `allowedAgentPresets` 见 §3）。
-- **critic 刻意无**（root critic preset）：无 `ask-user` 与 `subagent`——这是 root preset 的机器边界；teammate 会话继承 Lead 组合，角色边界靠派发合同与人工验收，HITL 仍仅由 Lead 发起。
+- **critic 刻意无**（独立 preset 组合）：无 `ask-user` 与 `subagent`，仅挂载 `tool-subagent-control`（`interrupt: false`）以便回报 Lead——0.2.2 起队友直接运行对应角色的独立预设组合，角色边界同时由组合层与 Host guards 双重守住，HITL 仍仅由 Lead 发起。
 
 ## 5. 环境与验证
 
@@ -68,5 +68,5 @@ vendor/dsh/                    pinned submodule（绝对只读铁律：仅人类
 
 - **包默认零自写 JS、零构建的有界例外**：仅允许研究驾驶舱双半（[contracts/client-ui.md](./contracts/client-ui.md) · [observability-gui Note](../notes/implemented/feature/2026-09-24-observability-gui.md)）、抓取回退 provider（[fetch-fallback Note](../notes/implemented/architecture/2026-10-27-fetch-fallback-provider.md)）与必要启动/内容/默认/守卫行；仓级维护脚本不受限。
 - **测试栈偏离 vendor（`node:test` 而非 `vitest`）**：本仓回归使用原生 `node:test` 与静态校验（[tests/AGENTS.md](../tests/AGENTS.md) · [vendor-submodule Note](../notes/implemented/process/2026-09-24-vendor-submodule.md)）。
-- **Team 默认通道 = 部署层预授权**：vendor 官方 POLICY 是 opt-in（`packages/experimental/tool-agent-team/src/index.ts`）；本产品即该显式要求的物化，preset 钉默认通道。
+- **Team 默认通道 = Lead-only 预授权**：vendor 官方 POLICY 是会话级 opt-in（`packages/team/tool-agent-team/src/index.ts`）；本产品仅在 `lead` 根会话自动开启 `team/mode` 并隐藏模型菜单开关防误关，非 `lead` 会话保持默认关闭。
 - **对外交付零外部依赖**：pack 采纳面不得引入用户侧外部账号 / API key / 付费订阅；mcp-client 通道选本地 Playwright MCP 而非需账号的远程抓取服务。

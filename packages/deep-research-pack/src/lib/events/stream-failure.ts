@@ -5,8 +5,8 @@
  * 不打扰）。死亡时观察面给人话恢复指引；上游窗口本身本仓修不了（见 BUG-023 卡候选②）。
  */
 
-/** 触发恢复指引的流失败码（当前仅上游畸形签名；同族可扩）。 */
-const STREAM_FAILURE_CODES: readonly string[] = ['MALFORMED_RESPONSE']
+/** 触发恢复指引的流失败码（上游畸形签名 + 0.2.2 DeepSeek 内容拒绝，均不进自动重试集）。 */
+const STREAM_FAILURE_CODES: readonly string[] = ['MALFORMED_RESPONSE', 'CONTENT_REFUSED']
 
 /** 流畸形死亡状态。 */
 interface StreamFailure {

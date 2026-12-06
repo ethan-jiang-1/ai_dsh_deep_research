@@ -98,25 +98,16 @@ L2 触发（任一）：关键 claim 单源/只有二手、口径缺失、矛盾
    `task-N`，要么显式写 `plan-only`（脚本层/内部拆解等不挂任务的节点）——**不留 `—` 或空白**。留空的节点在
    研究图谱上是「状态未知（未映射 task_id）」，既不是未执行也不是完成；恢复会话重建任务后旧
    `task_id` 会失效，按同一规则重绑。**task_id 只是当前会话映射**；canonical 引用始终是 `W2.1`。
-4. 把所有 ready 且无 owner 的 task `team_task_update action=reassign` 给 owner；owner 不在线就
-   `send_message` 唤醒。
-5. **脚本层不建 Team task**：executor = Lead `subagent(agent_preset=research-wave)`（spawn，depth 1），
-   不是 Team 成员；该层节点 `task_id=plan-only`，`## Wave 执行` 节记录 cells/executor/报告路径。
-   不要为脚本层建 task 或 reassign；Team 板只镜像对话层节点。
+4. 把所有 ready 且无主（`team_task_list({ ready: true, unowned: true })`）的 task 用 `team_task_update(action="reassign", owner="<agent-name>")` 指派给 owner，并**立即调 `send_message({ agent: "<agent-name>", message: "..." })` 通知接手**（0.2.2 任务板变更不自动启动空闲队友）。
+5. **脚本层不建 Team task**：executor = Lead `subagent(agent_preset=research-wave)`（spawn，depth 1），不进 Team 任务板；该层节点 `task_id=plan-only`，`## Wave 执行` 节记录 cells/executor/报告路径。不要为脚本层建 task 或 reassign；Team 板只镜像对话层节点。
 
 ## 5. 调度循环（Lead 的常驻动作）
 
-1. 建/改图后立即派发所有 ready 任务。
-2. `wait_agent`（60–120s）；返回后 `team_task_list({ready:true})`。
-3. 有新的 ready → 回到派发；没有 ready 但有 running → 回到等待；没有 ready 也没有 running →
-   做 Lead 自己的 synthesis/收口。
-4. teammate 失败/卡住 → `interrupt_agent` + `reassign`（或 reopen）；journal 记原因。
-5. **静默区纪律（HITL1 拍板后 → HITL2 前）**：不问"要不要继续"、不汇报进度、不等确认，也不发
-   "等待中/正在做 X/稍后"类播报安抚。回合可以收尾（`wait_agent` 返回而活未收齐时），但**末条
-   assistant 消息不输出任何用户可见文本**——只有 reasoning 与工具调用；新回合由后台完成通知或
-   goal 轮自动唤醒，继续本循环。进度与计数写 `journal.md`（用户可见性走驾驶舱文件投影，非聊天
-   流）。全 run 仅 HITL1/HITL2 卡、交付 present、对用户主动消息的直接回答可出可见文本——答完
-   即回静默。
+1. 建/改图后立即派发所有 ready 任务（`subagent` 启动新队友或 `send_message({ agent, message })` 唤醒已有队友）。
+2. 派发完成后如无本地工作，**直接结束当前回合（零可见文本）**等待完成通知或队友 `send_message` 自动唤醒新轮（`goal-round-driver` 会原生等待子树活动；切勿用 `wait_agent` 盲等任务板变更，因任务板变更不唤醒 `wait_agent`）。新轮醒来后查 `team_task_list({ ready: true })` 与盘上产物。
+3. 有新的 ready → 回到派发；没有 ready 但有 running → 结束回合继续等待；没有 ready 也没有 running → 做 Lead 自己的 synthesis/收口。
+4. 队友失败/卡住 → `interrupt_agent({ agent })` + `reassign`（或 reopen）并 `send_message` 交接；journal 记原因。
+5. **静默区纪律（HITL1 拍板后 → HITL2 前）**：不问"要不要继续"、不汇报进度、不等确认，也不发"等待中/正在做 X/稍后"类播报安抚。回合收尾时**末条 assistant 消息不输出任何用户可见文本**——只有 reasoning 与工具调用；新回合由后台完成通知、队友消息或 goal 轮自动唤醒，继续本循环。进度与计数写 `journal.md`（用户可见性走驾驶舱文件投影，非聊天流）。全 run 仅 HITL1/HITL2 卡、交付 present、对用户主动消息的直接回答可出可见文本——答完即回静默。
    **可执行的下一步（2026-12-01，BUG-508）**：每次派发 subagent / teammate / 脚本层之后，立刻用
    `write`/`edit` 在 `journal.md` 追加一行（`- <ISO 时间> | lead | 派发 | <对象> <任务一句话>`），
    然后回到等待循环。这是这条路径上唯一允许产生的"输出"；不要在对话里写派发状态、进度或安抚。

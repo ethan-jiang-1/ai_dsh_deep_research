@@ -68,9 +68,11 @@ export function foldActivityRows(events: readonly unknown[], t: PackTranslate = 
         // wire 权威形状 = queries 数组（vendor tool-web search schema；录制流实证——2026-09-27
         // 快照 lane 首个战果：旧代码读 query 单串，真实 web_search 行从未出过 🔍 行）。
         const list = normalizeQueries(argValueOf(e.data?.arguments, 'queries'))
-        if (list.length > 0) rows.push({ icon: '🔍', text: t('activitySearch', { queries: list.join(' · ').slice(0, 40) }), time })
-      } else if (name === 'spawn_teammate') {
-        const n = argOf(e.data?.arguments, 'name') ?? t('activitySpawnUnnamed')
+        if (list.length > 0) rows.push({ icon: '🔍', text: t('activitySearch', { queries: list.join(' · ').slice(0, 40).trim() }), time })
+      } else if (name === 'spawn_teammate' || name === 'subagent') {
+        const n = argOf(e.data?.arguments, 'name')
+          ?? argOf(e.data?.arguments, 'agent_preset')
+          ?? t('activitySpawnUnnamed')
         const d = argOf(e.data?.arguments, 'description') ?? ''
         rows.push({ icon: '👥', text: d === '' ? t('activitySpawn', { name: n }) : t('activitySpawnDetail', { name: n, detail: d.slice(0, 30) }), time })
       } else if (name === 'present') {

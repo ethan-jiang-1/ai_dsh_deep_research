@@ -10,7 +10,7 @@
 
 | 形态 | 谁在用 | 入口 | 边界 |
 |---|---|---|---|
-| **M1 安装形态** | 外部用户 | ① custom profile 首次由 CLI 引导（仅首次、破坏性）② `dsh --profile deep-research` 启动 ③ 本地 tarball 装包（当前唯一发布形态；npm/Plugins 为 staged）+ 团队层开关；首屏选项目目录 | 用户自己的 `DSH_HOME` + 自选工作区；包内容在包内，产物在工作区；**没有 launcher / scaffold / 自定义安装器** |
+| **M1 安装形态** | 外部用户 | ① custom profile 首次由 CLI 引导（仅首次、破坏性）② `dsh --profile deep-research` 启动 ③ 本地 tarball 装包（当前唯一发布形态；npm/Plugins 为 staged；DSH 0.2.2 已原生内置 Agent Teams）；首屏选项目目录 | 用户自己的 `DSH_HOME` + 自选工作区；包内容在包内，产物在工作区；**没有 launcher / scaffold / 自定义安装器** |
 | **M1 互操作** | 已有 DSH Web/Desktop 的用户 | 把同一个 bundle 装进现有 profile（Plugins 页或显式 CLI） | bundle 自足，首屏照样问工作区；但没有 `deep-research` 的 profile 身份；Desktop 装进 `desktop` = 互操作 |
 | **M2 独立开发形态** | 贡献者 / 本地验证 | 本仓 + `bash tools/build/bootstrap.sh` + `node tools/channel/run-driver.mjs up --bootstrap` | 默认仓内 `runtime/harness-home` + `research-workspace/`；可用 `DSH_DEV_HOME` 指到仓外 |
 | **M3 移交形态** | 交给另一人或另一台机器 | `tools/release/export-handoff.mjs`（源码，包内 HANDOFF 给 clone / tar 两条接收路径）或 `export-dist.mjs`（插件） | 不是复制工作树；运行态/凭据/run 数据不随包 |
@@ -165,7 +165,7 @@ node tools/channel/run-driver.mjs up --bootstrap # 准备 + 起通道 + 浏览�
 - 浏览器提示键是设备/源级的：换浏览器或清站点数据后需要重选项目目录；权威 Workspace 仍在 DSH registry。
 - Host 建会话是 best-effort（webserver 无 readiness gate）；client 用首选 blank / onboarding 兜底。
 - `pickDirectory` 只覆盖 native chooser；browse-only 部署的目录浏览入口未做专门 UI（报错可见，不假装成功）。
-- 团队机制层是 N2 experimental：上游可能改 API 或撤能力；版本必须与运行中的 DSH 一致。
+- DSH 0.2.2 起 Agent Teams 已合流为 N1 原生能力，单包安装即可启用（旧版 `0.2.1` 遗留的 `agent-team-profile` 可直接移除）。
 - 不承诺 Desktop / Windows 的完整路径；正式 npm 发布前 tarball 是主分发形态。
 - 共享 `$DSH_HOME` 时 Web UI 会显示该 home 下其他 Workspace/Session；需要干净环境用 `DSH_HOME=<dir>`。
 

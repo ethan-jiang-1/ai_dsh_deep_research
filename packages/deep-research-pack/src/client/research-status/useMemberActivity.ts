@@ -64,7 +64,15 @@ export function useMemberActivity({ memberIds, sessionId, follow, t, setMemberSu
           emitSummaries()
         }
       } catch (cause) {
-        if (!controller.signal.aborted) console.error('[research-status] 队员流失败', id, String(cause))
+        // 0.2.2 历史/已清理子会话（未落盘或描述符缺席）在父 subagentCatalog 仍留名，
+        // 宿主按契约抛 subagent/not-found / subagent/catalog-diagnostic，属预期不可达而非运行时故障。
+        const code = typeof cause === 'object' && cause !== null && 'code' in cause ? cause.code : undefined
+        const expectedUnavailable = code === 'subagent/not-found'
+          || code === 'subagent/catalog-diagnostic'
+          || /subagent is unavailable|subagent descriptor is (?:unavailable|corrupt)/i.test(String(cause))
+        if (!controller.signal.aborted && !expectedUnavailable) {
+          console.error('[research-status] 队员流失败', id, String(cause))
+        }
       }
     }))
     return () => { alive = false; controller.abort() }

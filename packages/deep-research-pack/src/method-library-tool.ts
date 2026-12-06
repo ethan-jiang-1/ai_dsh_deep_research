@@ -56,8 +56,9 @@ export const inject = ['tools', 'sessionProjections']
  * 注册 `method_library_upsert`：唯一写 `method-library.md` 的工具。
  * @param ctx - host context。
  */
-export function apply(ctx: Context): void {
-  ctx.sessionProjections.register(methodLibraryOperationProjection)
+export async function apply(ctx: Context): Promise<void> {
+  const operationProjection = await ctx.sessionProjections.register(methodLibraryOperationProjection)
+  ctx.effect(() => () => operationProjection.dispose(), 'method-library-tool: operation projection lifecycle')
   ctx.tools.register(defineTool({
     name: 'method_library_upsert',
     description: '把一条研究方法条目写入当前工作区的 method-library.md（同名覆盖；新建或更新）。只在方法库页的保存动作里调用。entry 必须是完整库条目 Markdown：`## 名称（日期，来源）` + 四行（- 找来源: / - 怎么核实: / - 报告怎么写: / - 不承诺:）；四行都必须有内容。',
@@ -93,7 +94,7 @@ export function apply(ctx: Context): void {
           throw new Error('method_library_upsert 只允许 Method Editor owning session')
         }
         if (digestText(args.entry) !== args.operationHash) throw new Error('方法条目内容摘要不匹配，拒绝写入')
-        const operationState = ctx.sessionProjections.stateOf(session, 'method-library-operation')
+        const operationState = operationProjection.stateOf(session)
         if (operationState === undefined || !hasMethodLibraryClaim(operationState, {
           operationId: args.operationId,
           action: args.defaultAction === 'set' ? 'save-and-set-default' : 'save',
@@ -172,7 +173,7 @@ export function apply(ctx: Context): void {
           throw new Error('method_library_set_default 只允许 Method Editor owning session')
         }
         const requestedName = args.action === 'set' ? args.name : undefined
-        const state = ctx.sessionProjections.stateOf(session, 'method-library-operation')
+        const state = operationProjection.stateOf(session)
         if (state === undefined || !hasMethodLibraryClaim(state, {
           operationId: args.operationId,
           action: args.action === 'set' ? 'set-default' : 'clear-default',
@@ -236,7 +237,7 @@ export function apply(ctx: Context): void {
         if (session === undefined || session.header.agentPreset !== 'method-editor') {
           throw new Error('method_library_remove 只允许 Method Editor owning session')
         }
-        const operationState = ctx.sessionProjections.stateOf(session, 'method-library-operation')
+        const operationState = operationProjection.stateOf(session)
         if (operationState === undefined || !hasMethodLibraryClaim(operationState, {
           operationId: args.operationId,
           action: 'remove',
