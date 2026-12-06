@@ -1,6 +1,7 @@
 # Agent Note: 搬家残差 II：owner 六分与发布面残余（批 J：BUG-240…249）
 
 Status: implemented
+Archived: 2026-12-07
 
 ## Problem
 

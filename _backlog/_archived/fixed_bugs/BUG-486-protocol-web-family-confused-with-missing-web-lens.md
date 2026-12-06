@@ -45,7 +45,7 @@ Error: cannot read "/Users/bowhead/ai_dsh_deep_research/runtime/harness-home/pro
 
 ## 修复关联
 
-去向：implemented — [2026-11-28-run-fidelity-and-gate-accuracy-fixes](../../../notes/implemented/bug-fix/2026-11-28-run-fidelity-and-gate-accuracy-fixes.md)
+去向：implemented — [2026-11-28-run-fidelity-and-gate-accuracy-fixes](../../../notes/archived/bug-fix/2026-11-28-run-fidelity-and-gate-accuracy-fixes.md)
 审查：agent（2026-11-28）
 
 ## 修复落地（2026-11-28）

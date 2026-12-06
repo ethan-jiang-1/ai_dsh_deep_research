@@ -7,7 +7,7 @@ closed: 2026-12-04
 # 推敲：方法库、默认指令、终稿简报、状态雷达、图谱配置、侧栏 Hub 与 Host 守卫全量批修复（BUG-557…594）
 
 > 立卡：2026-12-04 ｜ 结项：2026-12-04 ｜ 状态：已结 ｜ 类型：Task ｜ 结论倾向：现在做 ｜ 可关闭：是
-> 去向：implemented — `notes/implemented/bug-fix/2026-12-04-cockpit-host-guards-full-bug-batch.md`（用户 2026-12-04 授权 owner 自主全量闭环）
+> 去向：implemented — `notes/archived/bug-fix/2026-12-04-cockpit-host-guards-full-bug-batch.md`（用户 2026-12-04 授权 owner 自主全量闭环）
 > 对象：`_backlog/bugs/` 中 `BUG-557`–`BUG-594` 全部 38 张活跃缺陷卡。
 
 **问题与期望结果：** 按根因聚类系统收口 7 组跨面缺陷：方法库确认护栏与教练/工具卡渲染、`/research-defaults` 与 `/method` 命令解析与未知键/可选字段死锁、终稿与简报联合版本/失败告警/转义安全、运行目录/雷达/健康态/交付回执单真源校验、Plan DAG/版本轨/`@` 引用节点与配置切换、侧栏 Hub 工作区过滤与分叉保护、以及 Critic 写保护白名单/zstd 多帧/抓取回退双腿报错。全量以红→绿回归与 L0 全门禁校验闭环归档。
@@ -57,7 +57,7 @@ closed: 2026-12-04
 
 ## 方案与取舍
 
-见批 Note [2026-12-04-cockpit-host-guards-full-bug-batch](../../../notes/implemented/bug-fix/2026-12-04-cockpit-host-guards-full-bug-batch.md)。
+见批 Note [2026-12-04-cockpit-host-guards-full-bug-batch](../../../notes/archived/bug-fix/2026-12-04-cockpit-host-guards-full-bug-batch.md)。
 
 ## 判据形状（引入/修改判据时必填；否则写「不适用」）
 

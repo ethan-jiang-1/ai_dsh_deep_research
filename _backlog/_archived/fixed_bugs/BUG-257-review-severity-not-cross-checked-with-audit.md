@@ -9,7 +9,7 @@ opened: 2026-11-18
 > 严重级别：P2 ｜ 发现：2026-11-18 ｜ 状态：已修（2026-11-18）
 >
 > 结论：review CRITICAL 与 readiness 严格交叉；resolved-critical 结构化解释
-> 去向：implemented — [批 Note](../../../notes/implemented/bug-fix/2026-11-18-model-visible-semantics.md)
+> 去向：implemented — [批 Note](../../../notes/archived/bug-fix/2026-11-18-model-visible-semantics.md)
 > 审查：agent — 红证回放 + 全量 verify/test/pack.e2e
 >
 > 位置：交付门 = [checks/lib/gates/node-gate-delivery-gate.mjs](../../../checks/lib/gates/node-gate-delivery-gate.mjs)

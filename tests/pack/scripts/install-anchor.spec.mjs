@@ -139,3 +139,20 @@ test('BUG-638 findDshExecutableForAnchor：显式 anchor/node_modules/.bin/dsh �
   })
   assert.equal(resolvedPreferAnchor, anchorBin, '即使 PATH 上有全局 dsh，显式 anchor 自带可执行文件必须优先')
 })
+
+// 负例留证 2026-12-07：源码接手时传 --install-anchor vendor/dsh 曾因根 package.json 非 @deepseek-ai/dsh 报错。
+// 红配方：删除 explicitAnchor 的 apps/cli/package.json 探测分支 → 本例红。
+test('inferInstallAnchor：源码 monorepo 根目录自动识别 apps/cli/package.json，非 DSH 根目录仍 fail-loud', (t) => {
+  const root = fixture(t)
+  const repo = join(root, 'dsh-repo')
+  writeManifest(repo, { name: 'deepseek-harness', private: true })
+  writeManifest(join(repo, 'apps', 'cli'), { name: '@deepseek-ai/dsh', version: '0.2.2-rc.5' })
+  const resolved = inferInstallAnchor({ explicit: repo })
+  assert.equal(resolved?.path, join(repo, 'apps', 'cli', 'package.json'))
+  assert.equal(resolved?.version, '0.2.2-rc.5')
+  assert.equal(resolved?.source, 'explicit')
+
+  const otherRepo = join(root, 'unrelated-repo')
+  writeManifest(otherRepo, { name: 'unrelated', private: true })
+  assert.throws(() => inferInstallAnchor({ explicit: otherRepo }), /@deepseek-ai\/dsh/)
+})

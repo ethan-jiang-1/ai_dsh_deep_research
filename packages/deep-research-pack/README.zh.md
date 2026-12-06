@@ -62,10 +62,11 @@ dsh --profile deep-research --from-default-profile web --dump-default-config
 dsh plugin --profile deep-research add file:/path/to/dsh-deep-research-pack-<version>.tgz
 ```
 
-已安装的组合包立即出现在 Plugins 页的 **Installed plugins**；市场入口（Plugins → Add plugin）在 npm
-发布后才出现。在 Desktop 上它管理应用自有的 `desktop` profile；那是一种互操作形态，不是
-`deep-research` custom profile。本包是针对 Web surface 开发和验证的。完整安装/升级/卸载序列的 owner =
-安装手册；本节只是包级摘要。
+本包在 `deep-research` profile 中默认禁用 `ui-plugin-manager` 以保持纯研究导航，安装验收请跑
+`dsh-deep-research-doctor` 或 `dsh --profile deep-research --dump-config`。在保留插件管理页的 profile
+（如 Desktop 管理其应用自有 `desktop` profile 的互操作形态）中，已安装的组合包出现在 Plugins 页的
+**Installed plugins**，市场入口在 npm 发布后可用。本包是针对 Web surface 开发和验证的。完整安装/升级/卸载序列的
+owner = 安装手册；本节只是包级摘要。
 
 **4. CLI 安装（包名形式，发布后；也用于 Web 自动化或离线）。** `dsh plugin --profile` 转发给 pnpm；
 0.4.0 当前安装走第 3 步的本地 tarball，下面的包名形式在 npm 发布后以及 Web 自动化/离线时使用。
@@ -170,7 +171,7 @@ dsh plugin --profile deep-research remove dsh-deep-research-pack
 | 事实 | 归属 | 权威 | 来源 | 机制/路径 | 范围/键 | 读者 | 写者 | 可重建性 | 保留/删除 |
 |---|---|---|---|---|---|---|---|---|---|
 | preset、skill、手册、模板、启动行 | 本包 | 包版本 | 包构建 | 安装副本 `node_modules/dsh-deep-research-pack/` | profile 安装 | 模型（注入）、用户 | 运行时无写者 | 重装 | 随包删除 |
-| `deep-research` profile 组合 + 团队层 | 用户 / DSH | profile manifest | profile 初始化 + plugin add | `$DSH_HOME/profiles/deep-research/` | profile | DSH、用户 | DSH、插件命令 | 重建 profile | 用户删除；卸载本包会保留 |
+| `deep-research` profile 组合 | 用户 / DSH | profile manifest | profile 初始化 + plugin add | `$DSH_HOME/profiles/deep-research/` | profile | DSH、用户 | DSH、插件命令 | 重建 profile | 用户删除；卸载本包会保留 |
 | Deep Research 设置（工作区、上次会话） | 本包 / 用户 | 文件 | 启动行、用户 | `$DSH_HOME/deep-research/settings.json` | home | 启动行、doctor、用户 | 启动行、用户 | 重选工作区 | 删除目录；卸载本包会保留 |
 | 浏览器工作区提示 | 浏览器 | DSH Workspace registry | client | `localStorage['dsh.deep-research.workspaceId.v1']` | 设备/源 | client | client | 重选工作区 | 清除站点数据 |
 | 诊断残迹（设置备份 + 工作区写锁） | 本包 / 用户 | 文件 | 启动行、Method Editor 工具、`/research-defaults` | `$DSH_HOME/deep-research/settings.json.corrupt`、`<workspace>/.method-library.lock`、`<workspace>/.research-defaults.lock` | home / 工作区 | doctor、工具 | 启动行、工具 | 重建 / 每次写重建 | 随被保护的数据一起删 |
@@ -181,7 +182,7 @@ dsh plugin --profile deep-research remove dsh-deep-research-pack
 | 交付与审计回执 | run / ops | 文件 + 会话日志 | `present`、ops | `delivered.json`, `manifest.json`, `acceptance.md`, `audit.md`, `node-gate.md` | run | 用户、ops | ops | ops 重跑 | 随 run bundle 走；审计需要本地会话 |
 | 会话日志 | DSH | DSH 会话日志 | 会话 | `$DSH_HOME/sessions/` | 会话 | 模型、用户 | DSH | 否 | DSH 管理；卸载本包会保留 |
 | 凭据 | DSH / provider | provider | 用户 | `$DSH_HOME/.credentials.yaml`、环境变量 | home | provider、按引用取用的插件 | 用户、DSH | 重新录入 | DSH 管理；永不导出 |
-| Agent Teams 层 | vendor experimental | 已安装的包 | Plugins 页 / CLI | profile 依赖 + 组合包行 | profile | 用户、插件 | 用户、DSH | 重装 | 用户卸载；卸载本包会保留 |
+| 原生 Agent Teams（`agent-team`） | DSH 内置 | `dsh-base` / `dsh-web-app` | 随 DSH 0.2.2+ 内置 | 内置组合行（本包 Host 入口仅对 Lead 根会话自动开启 `team/mode`） | profile / 会话 | 用户、插件 | DSH、Host 入口 | 内置 | 随 DSH 内置；卸载本包不影响 base |
 | 侧栏布局 | vendor / 浏览器 | 浏览器 | client | `localStorage['dsh.sidebar-right.v1.<sessionId>']` | 设备 | client | client | 重置 | 清除站点数据 |
 
 **秘密与可迁移性。** 秘密只存在于 DSH 凭据中；本包既不存也不转发任何秘密。run bundle 与方法库随

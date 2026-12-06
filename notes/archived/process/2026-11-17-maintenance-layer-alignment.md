@@ -1,6 +1,7 @@
 # Agent Note: 维护层对齐：四目录整理与搬家安全（2026-11-17）
 
 Status: implemented
+Archived: 2026-12-07
 
 ## Problem
 

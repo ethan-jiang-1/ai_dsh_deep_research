@@ -6,7 +6,7 @@ opened: 2026-11-15
 
 # BUG-191：位置门禁只枚举已知子树——未知落点 + 重生成资产账 = 全绿
 
-> 严重级别：P2 ｜ 发现：2026-11-15 ｜ 状态：已修 — 落点补集门禁 `test-placement` + `pack-mirror` 正规则；账本重生成不再吸收（去向：implemented — [批 E Note](../../../notes/implemented/bug-fix/2026-11-15-move-side-effect-guards.md)，审查：agent — 门禁自测 + 三格红绿）（2026-11-16）
+> 严重级别：P2 ｜ 发现：2026-11-15 ｜ 状态：已修 — 落点补集门禁 `test-placement` + `pack-mirror` 正规则；账本重生成不再吸收（去向：implemented — [批 E Note](../../../notes/archived/bug-fix/2026-11-15-move-side-effect-guards.md)，审查：agent — 门禁自测 + 三格红绿）（2026-11-16）
 >
 > 位置：[tests/checks/pack-mirror.test.mjs](../../../tests/checks/pack-mirror.test.mjs)、
 > [tests/checks/test-owner-mirror.test.mjs](../../../tests/checks/test-owner-mirror.test.mjs)、
@@ -90,7 +90,7 @@ rm -rf tests/cockpit/misc && git checkout -- tests/fixtures/asset-ledger/ledger.
 
 ## 修复关联
 
-去向：implemented — [批 E 搬家副作用 Note](../../../notes/implemented/bug-fix/2026-11-15-move-side-effect-guards.md)。
+去向：implemented — [批 E 搬家副作用 Note](../../../notes/archived/bug-fix/2026-11-15-move-side-effect-guards.md)。
 修复已进树；本卡同变更归档。门禁 = `test-placement`（L0）+ `pack-mirror` 的全集−已知子集断言；
 gates.e2e 案例 = `test-placement-unknown-subtree`。
 

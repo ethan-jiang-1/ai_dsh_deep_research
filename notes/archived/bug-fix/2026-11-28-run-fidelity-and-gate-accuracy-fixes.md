@@ -1,6 +1,7 @@
 # Agent Note: 真实长 Run 门禁准确度、模板单一真相与读者版回查收口
 
 Status: implemented
+Archived: 2026-12-07
 
 ## Problem
 

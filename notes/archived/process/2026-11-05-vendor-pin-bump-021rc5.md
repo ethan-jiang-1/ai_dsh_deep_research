@@ -1,6 +1,7 @@
 # Agent Note: vendor pin 升到 dsh-v0.2.1-rc.5——兼容带扩到 rc.5 与用户形态证据
 
 Status: implemented
+Archived: 2026-12-07
 
 ## Problem
 

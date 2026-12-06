@@ -74,7 +74,7 @@ Status: implemented
 ## Related
 
 - 总卡与 74 项映射表：[exploratory-sbte-hardening-program](../../../_backlog/_archived/settled_issues/2026-12-03-exploratory-sbte-hardening-program.md)
-- 前置关联 Note：[gate-cli-parsing-and-session-local-state](./2026-11-24-gate-cli-parsing-and-session-local-state.md) · [encoding-equivalence-and-gate-prerequisites](./2026-11-24-encoding-equivalence-and-gate-prerequisites.md) · [guard-contract-hardening](./2026-11-16-guard-contract-hardening.md) · [verification-oracle-hardening](../testing/2026-11-14-verification-oracle-hardening.md)
+- 前置关联 Note：[gate-cli-parsing-and-session-local-state](./2026-11-24-gate-cli-parsing-and-session-local-state.md) · [encoding-equivalence-and-gate-prerequisites](../../archived/bug-fix/2026-11-24-encoding-equivalence-and-gate-prerequisites.md) · [guard-contract-hardening](./2026-11-16-guard-contract-hardening.md) · [verification-oracle-hardening](../testing/2026-11-14-verification-oracle-hardening.md)
 - 现行 Owner 与核心守卫：[docs/testing.md](../../../docs/testing.md) · [gate-cli-args.spec.mjs](../../../tests/run/gates/gate-cli-args.spec.mjs) · [guards-effect.spec.mjs](../../../tests/pack/guards/guards-effect.spec.mjs) · [review-contract.spec.mjs](../../../tests/run/gates/review-contract.spec.mjs) · [evidence-matrix.spec.mjs](../../../tests/cockpit/lib/run/evidence-matrix.spec.mjs) · [session-stream-store.spec.mjs](../../../tests/cockpit/client/session-stream-store.spec.mjs) · [run-lock.spec.mjs](../../../tests/run/harness/run-lock.spec.mjs)
 
 ## Consequences

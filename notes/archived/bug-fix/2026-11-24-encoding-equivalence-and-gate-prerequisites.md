@@ -1,6 +1,7 @@
 # Agent Note: 编码等价与门禁判据前提（BUG-412…423）：同一文本的等价书写必须同判、判据前提为空必须红
 
 Status: implemented
+Archived: 2026-12-07
 
 ## Problem
 

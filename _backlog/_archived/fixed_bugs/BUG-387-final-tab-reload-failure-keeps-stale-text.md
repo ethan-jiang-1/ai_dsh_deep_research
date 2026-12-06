@@ -6,7 +6,7 @@ opened: 2026-11-23
 
 # BUG-387：ResearchFinalTab 重载失败后保留陈旧正文，失败分支被 text !== null 遮蔽
 
-> 严重级别：P2 ｜ 发现：2026-11-23 ｜ 状态：已修 — 结论：失败出口 failLoad 原子清展示态，重读失败不再残留旧正文；去向：implemented — 批 Note [2026-11-23-observation-read-failure-and-async-closeout](../../../notes/implemented/bug-fix/2026-11-23-observation-read-failure-and-async-closeout.md)；审查：agent — 机械门禁（lint/typecheck/spec/checks/verify）+ 定向回归；修复落地记录见下。
+> 严重级别：P2 ｜ 发现：2026-11-23 ｜ 状态：已修 — 结论：失败出口 failLoad 原子清展示态，重读失败不再残留旧正文；去向：implemented — 批 Note [2026-11-23-observation-read-failure-and-async-closeout](../../../notes/archived/bug-fix/2026-11-23-observation-read-failure-and-async-closeout.md)；审查：agent — 机械门禁（lint/typecheck/spec/checks/verify）+ 定向回归；修复落地记录见下。
 
 ## 症状
 

@@ -6,7 +6,7 @@ opened: 2026-11-23
 
 # BUG-389：useStatusFeed 读取 final.md 后丢弃 unreadable/invalid 状态，工作稿读失败零告警
 
-> 严重级别：P2 ｜ 发现：2026-11-23 ｜ 状态：已修 — 结论：BundleFace.finalBodyIssue 独立成态，statusFinalReadFailed 显性提示；去向：implemented — 批 Note [2026-11-23-observation-read-failure-and-async-closeout](../../../notes/implemented/bug-fix/2026-11-23-observation-read-failure-and-async-closeout.md)；审查：agent — 机械门禁（lint/typecheck/spec/checks/verify）+ 定向回归；修复落地记录见下。
+> 严重级别：P2 ｜ 发现：2026-11-23 ｜ 状态：已修 — 结论：BundleFace.finalBodyIssue 独立成态，statusFinalReadFailed 显性提示；去向：implemented — 批 Note [2026-11-23-observation-read-failure-and-async-closeout](../../../notes/archived/bug-fix/2026-11-23-observation-read-failure-and-async-closeout.md)；审查：agent — 机械门禁（lint/typecheck/spec/checks/verify）+ 定向回归；修复落地记录见下。
 
 ## 症状
 

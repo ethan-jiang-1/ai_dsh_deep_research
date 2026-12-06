@@ -645,10 +645,9 @@
     #    原生内置（原实验团队包已退役）。主机插件入口仅对 Lead 根会话自动开启 team/mode，避免污染
     #    method-editor；客户端入口以 SlotCore priority: -1 精准隐藏模型菜单中的开关防误关，同时保留
     #    Subagents 面板共享任务板。──
-    # ── 本包自己的 client 面（D18 有界例外；另一处 = D31 抓取回退 provider）：
-    #    host 半是空壳，浏览器半注册研究驾驶舱页签（清单由 lib/client.js 提供，不在此手抄）。
-    #    行的 name 就是本包名（company-pack 同款）——host 侧加载 lib/index.js（空壳），
-    #    浏览器侧经 exports["./client"] 取 lib/client.js（ModuleLoader 外壳）。──
+    # ── 本包自己的双半主入口（D18 驾驶舱 + Host 投影/Lead 团队模式/标题兜底）：
+    #    host 侧加载 lib/index.js（注册 researchRun 会话投影、仅对 Lead 根会话自动开启 agentTeams、
+    #    冷/热会话标题兜底），浏览器侧经 exports["./client"] 加载 lib/client.js（ModuleLoader 外壳）。──
     # ── 产品内容注入行（D40）：把包内 content/manual.md 以 runtime context 注入每个 agent；
     #    并注册 research_pack_root 变量供手册/模板路径插值。不落工作区、不写文件。──
     - id: research-content

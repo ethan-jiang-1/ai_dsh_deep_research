@@ -1,6 +1,7 @@
 # Agent Note: 观察面残余与跨面事实一致性（BUG-369…376）：共享派生、显示件 watcher 与 376 证伪
 
 Status: implemented
+Archived: 2026-12-07
 
 ## Problem
 

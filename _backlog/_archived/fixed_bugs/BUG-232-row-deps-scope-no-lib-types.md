@@ -6,7 +6,7 @@ opened: 2026-11-17
 
 # BUG-232：`row-deps` 只查 preset/bundle 行——`lib/*.js` 的 require 与 `.d.ts` 的 import 不在 peer 对账面
 
-> 严重级别：P2 ｜ 发现：2026-11-17 ｜ 状态：已修（用户 2026-11-17 放行门禁触面；发布物 require / .d.ts import ↔ peers 双向对账） — 结论：pack-deps 双向对账（require/.d.ts import ⊆ peers；死 peer；范围=engines），pack.e2e 在真 tarball 上跑；去向：implemented — [批 Note](../../../notes/implemented/bug-fix/2026-11-17-runtime-deps-install-boundary.md)；审查：agent — 红证回放 + 全量 verify/test/pack.e2e + 干净室三入口（2026-11-17）
+> 严重级别：P2 ｜ 发现：2026-11-17 ｜ 状态：已修（用户 2026-11-17 放行门禁触面；发布物 require / .d.ts import ↔ peers 双向对账） — 结论：pack-deps 双向对账（require/.d.ts import ⊆ peers；死 peer；范围=engines），pack.e2e 在真 tarball 上跑；去向：implemented — [批 Note](../../../notes/archived/bug-fix/2026-11-17-runtime-deps-install-boundary.md)；审查：agent — 红证回放 + 全量 verify/test/pack.e2e + 干净室三入口（2026-11-17）
 >
 > 位置：[checks/verify/gates/b-pack.mjs](../../../checks/verify/gates/b-pack.mjs) 的 `row-deps`（第 142–159 行）；
 > 缺口实例 = [BUG-229](BUG-229-client-bundle-react-peer-missing.md) / [BUG-230](BUG-230-shipped-surface-devref-lookbehind-bypass.md) /

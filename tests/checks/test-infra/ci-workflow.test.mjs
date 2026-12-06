@@ -10,7 +10,7 @@
 //   不剥离 `${{ }}` 外壳 → skipped/continued 例假绿或 `${{ always() }}` 例假红；还原 → 绿。
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { readFileSync } from 'node:fs'
+import { readdirSync, readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { ciWorkflowRunProblems, eventKeys, executedSmokeFiles, jobIds, parseWorkflow } from '../../../checks/lib/test-infra/ci-workflow.mjs'
@@ -60,6 +60,7 @@ test('parseWorkflow：jobs 键含下划线/大写，needs 与 on: 键集合可�
   assert.deepEqual(jobIds(workflow), ['keyless', 'deploy', 'orphan', 'all-checks-passed'])
   assert.deepEqual(eventKeys(workflow), ['workflow_dispatch', 'pull_request_target'])
   const aggregate = workflow.jobs.find((job) => job.id === 'all-checks-passed')
+  assert.ok(aggregate !== undefined)
   assert.deepEqual(aggregate.needs, ['keyless', 'deploy'])
   assert.deepEqual(eventKeys(parseWorkflow('on: [push, workflow_dispatch]\n')), ['push', 'workflow_dispatch'])
   assert.deepEqual(eventKeys(parseWorkflow('on: workflow_dispatch\n')), ['workflow_dispatch'])
@@ -191,5 +192,75 @@ test('on: flow mapping / key 前空格（BUG-190）', () => {
   ]) {
     const expected = text.includes('pull_request_target') ? ['workflow_dispatch', 'pull_request_target'] : ['workflow_dispatch']
     assert.deepEqual(eventKeys(parseWorkflow(text)), expected, text)
+  }
+})
+
+// 负例留证 2026-12-07：共享同一 actions/cache key 的工作流若 path 集合不同（实测 ci.yml 漏 vendor/*/lib，
+// nightly/client-ui 漏 apps/*/lib 且共用 vendor-v2-<sha>），先跑的工作流会污染缓存键导致后跑工作流缺件。
+// 红配方：删掉任一工作流里的 vendor/dsh/vendor/*/lib 或 vendor/dsh/apps/*/lib → 本用例红。
+function extractVendorCaches(ymlText) {
+  const caches = []
+  const lines = ymlText.split('\n')
+  for (let i = 0; i < lines.length; i++) {
+    if (!/uses:\s*actions\/cache@/.test(lines[i])) continue
+    const indent = lines[i].match(/^(\s*)/)[1].length
+    let key = null
+    const paths = []
+    let inPath = false
+    let pathIndent = -1
+    for (let j = i + 1; j < lines.length; j++) {
+      const line = lines[j]
+      if (line.trim() === '' || line.trim().startsWith('#')) continue
+      const curIndent = line.match(/^(\s*)/)[1].length
+      if (curIndent <= indent && /^\s*-\s/.test(line)) break
+      if (curIndent < indent) break
+      if (/^\s*path:\s*\|/.test(line)) {
+        inPath = true
+        pathIndent = curIndent
+        continue
+      }
+      if (inPath) {
+        if (curIndent > pathIndent) {
+          paths.push(line.trim())
+          continue
+        }
+        inPath = false
+      }
+      const keyMatch = /^\s*key:\s*(.+?)\s*$/.exec(line)
+      if (keyMatch !== null) key = keyMatch[1]
+    }
+    if (key !== null && paths.some((p) => p.startsWith('vendor/dsh/'))) {
+      caches.push({ key, paths: [...paths].sort() })
+    }
+  }
+  return caches
+}
+
+test('CI vendor 缓存键路径一致性：共享同一 vendor cache key 的工作流必须缓存完全一致的产物集合', () => {
+  const workflowsDir = join(ROOT, '.github', 'workflows')
+  const files = readdirSync(workflowsDir).filter((f) => f.endsWith('.yml')).sort()
+  const byKey = new Map()
+  let totalVendorCaches = 0
+  for (const file of files) {
+    const text = readFileSync(join(workflowsDir, file), 'utf8')
+    for (const entry of extractVendorCaches(text)) {
+      totalVendorCaches += 1
+      assert.ok(entry.paths.includes('vendor/dsh/vendor/*/lib'), `${file} vendor 缓存缺少 vendor/dsh/vendor/*/lib`)
+      assert.ok(entry.paths.includes('vendor/dsh/apps/*/lib'), `${file} vendor 缓存缺少 vendor/dsh/apps/*/lib`)
+      const list = byKey.get(entry.key) ?? []
+      list.push({ file, paths: entry.paths })
+      byKey.set(entry.key, list)
+    }
+  }
+  assert.ok(totalVendorCaches >= 4, `防空语料：只扫描到 ${totalVendorCaches} 处 vendor 缓存块（预期 >= 4）`)
+  for (const [key, entries] of byKey) {
+    const baseline = JSON.stringify(entries[0].paths)
+    for (const item of entries.slice(1)) {
+      assert.equal(
+        JSON.stringify(item.paths),
+        baseline,
+        `共享缓存键 ${key} 的路径集漂移：${entries[0].file} vs ${item.file}`,
+      )
+    }
   }
 })

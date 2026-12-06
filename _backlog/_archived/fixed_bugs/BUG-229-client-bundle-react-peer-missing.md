@@ -6,7 +6,7 @@ opened: 2026-11-17
 
 # BUG-229：发布 client bundle `require("react")` / `react-dom`，但 peerDependencies 没有 React
 
-> 严重级别：P2 ｜ 发现：2026-11-17 ｜ 状态：已修（用户 2026-11-17 放行 pack 触面并拍板：React 加 peer，不进 bundle） — 结论：client bundle 的 React 运行期 require 进 peers（^18.2.0，optional）；依赖闭包守卫正向红证；去向：implemented — [批 Note](../../../notes/implemented/bug-fix/2026-11-17-runtime-deps-install-boundary.md)；审查：agent — 红证回放 + 全量 verify/test/pack.e2e + 干净室三入口（2026-11-17）
+> 严重级别：P2 ｜ 发现：2026-11-17 ｜ 状态：已修（用户 2026-11-17 放行 pack 触面并拍板：React 加 peer，不进 bundle） — 结论：client bundle 的 React 运行期 require 进 peers（^18.2.0，optional）；依赖闭包守卫正向红证；去向：implemented — [批 Note](../../../notes/archived/bug-fix/2026-11-17-runtime-deps-install-boundary.md)；审查：agent — 红证回放 + 全量 verify/test/pack.e2e + 干净室三入口（2026-11-17）
 >
 > 位置：`packages/deep-research-pack/lib/client.js` 第 8–10 行（构建产物，随 tarball 发布）；
 > 构建外置规则 = `packages/deep-research-pack/tsdown.config.ts`（`external: ['react','react-dom','react/jsx-runtime', ...]`）；

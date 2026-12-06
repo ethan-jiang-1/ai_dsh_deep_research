@@ -33,9 +33,9 @@ dsh --profile deep-research
 
 > 从源码交付（手里没有现成 tgz 时）：`git clone --recurse-submodules` → `pnpm install` →
 > `bash tools/build/vendor-build.sh` → `node tools/release/export-dist.mjs`，再按手册装 `_dist/` 新生成的 tgz；
-> 完整命令、profile 与团队层安装 = [CONTRIBUTING §From source to first run](CONTRIBUTING.md#from-source-to-first-run)。
+> 完整源码首跑与 profile 说明 = [CONTRIBUTING §From source to first run](CONTRIBUTING.md#from-source-to-first-run)。
 
-装好的标志：Plugins 页 → **Installed plugins** 出现「深度研究 / Deep Research」（市场入口在 npm 发布后才出现）。打开一个会话后，左栏会话带实时研究状态标，右栏有「研究状态 / 研究配置 / 研究图谱」（终稿在交付后自动出现），左侧有全局「研究工作台」（档案 / 方法库 / 研究透镜）。更新插件后要重启 profile（Ctrl-C 停掉，再跑 `dsh --profile deep-research`）。
+装好的标志：运行 `dsh-deep-research-doctor` 全绿（或 `dsh --profile deep-research --dump-config` 出现 `research-*` 与 `preset-*` 行；本包已禁用左栏插件管理页以保持纯研究导航）。打开一个会话后，左栏会话带实时研究状态标、左侧有全局「研究工作台」（档案 / 方法库 / 研究透镜），右栏有「研究状态」（顶部可切推理脉络，终稿与证据卡按需自动打开）。更新插件后要重启 profile（Ctrl-C 停掉，再跑 `dsh --profile deep-research`）。
 
 ![Plugins 页里的 Deep Research](docs/assets/readme-plugins.png)
 

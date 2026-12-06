@@ -6,7 +6,7 @@ opened: 2026-11-18
 
 # BUG-249：发布 tarball 的 `package.json` 仍带开发 `scripts`（`build` / `prepack: pnpm build`）——manifest 只剥了 devDependencies
 
-> 严重级别：P2 ｜ 发现：2026-11-18 ｜ 状态：已修（2026-11-18）— 结论：发布 manifest 删除 scripts（build/prepack 不随包）；tarball 断言；去向：implemented — [批 Note](../../../notes/implemented/bug-fix/2026-11-18-move-residuals-ii.md)；审查：agent — 红证回放 + 全量 verify/test/pack.e2e + 三干净室入口
+> 严重级别：P2 ｜ 发现：2026-11-18 ｜ 状态：已修（2026-11-18）— 结论：发布 manifest 删除 scripts（build/prepack 不随包）；tarball 断言；去向：implemented — [批 Note](../../../notes/archived/bug-fix/2026-11-18-move-residuals-ii.md)；审查：agent — 红证回放 + 全量 verify/test/pack.e2e + 三干净室入口
 >
 > 位置：`_dist/dsh-deep-research-pack-0.3.6.tgz` 内 `package/package.json` 的 `scripts`；
 > 收口实现 = [checks/lib/repo/publish-manifest.mjs](../../../checks/lib/repo/publish-manifest.mjs)（只 `stripDevDependencies`）。

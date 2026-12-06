@@ -6,7 +6,7 @@ opened: 2026-11-23
 
 # BUG-386：ResearchFinalTab 吞掉 final/ 目录不可读，静默回落展示工作稿 final.md
 
-> 严重级别：P1 ｜ 发现：2026-11-23 ｜ 状态：已修 — 结论：final/ 目录 unreadable = 显式失败 + 重试（finalDirUnreadable）；absent 才回落 final.md；去向：implemented — 批 Note [2026-11-23-observation-read-failure-and-async-closeout](../../../notes/implemented/bug-fix/2026-11-23-observation-read-failure-and-async-closeout.md)；审查：agent — 机械门禁（lint/typecheck/spec/checks/verify）+ 定向回归；修复落地记录见下。
+> 严重级别：P1 ｜ 发现：2026-11-23 ｜ 状态：已修 — 结论：final/ 目录 unreadable = 显式失败 + 重试（finalDirUnreadable）；absent 才回落 final.md；去向：implemented — 批 Note [2026-11-23-observation-read-failure-and-async-closeout](../../../notes/archived/bug-fix/2026-11-23-observation-read-failure-and-async-closeout.md)；审查：agent — 机械门禁（lint/typecheck/spec/checks/verify）+ 定向回归；修复落地记录见下。
 
 ## 症状
 

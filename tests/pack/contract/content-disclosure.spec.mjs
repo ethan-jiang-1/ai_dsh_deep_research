@@ -16,6 +16,8 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { genericFiles, manualT0 } from '../handbook-surface-helpers.mjs';
 import { PACK, loadPreset } from '../preset-helpers.mjs';
+import { manualTextForPreset } from '../../../packages/deep-research-pack/src/content/index.ts';
+import { yaml } from '../../../checks/lib/test-infra/workspace-parsers.mjs';
 import { presetRoles } from '../../../checks/lib/shared/roles.mjs';
 import {
   estimateFixedDensity,
@@ -133,5 +135,30 @@ test('generic 文件不依赖未注册插值', () => {
     const text = readFileSync(join(GENERIC, file), 'utf8');
     assert.equal(/\{\{[^}]+\}\}/.test(text), false,
       `generic/${file} 含 {{…}} 插值——generic 是 fs 按需读，不像 T0 那样被注入解析`);
+  }
+});
+
+// 负例留证 2026-12-07：worker 常驻上下文与 KV-cache 静态性守卫（不把时间戳塞进静态前缀，worker 手册节流 ≥30%）。
+// 红配方：取消 worker 裁剪或向 worker persona 注入超 1,200 字符/动态时间占位 → 本组红。
+test('worker persona 预算与运行态 KV-cache 静态性 + worker 手册节流 ≥30%', () => {
+  const workersDir = join(PACK, 'workers');
+  for (const worker of ['research-worker', 'research-wave']) {
+    const doc = yaml.parseDocument(readFileSync(join(workersDir, `${worker}.patch.yml`), 'utf8')).toJS();
+    const plugins = doc?.[0]?.insert?.[0]?.config?.plugins ?? [];
+    const prefix = plugins.find((p) => p?.id === 'persona')?.config?.prefix ?? '';
+    assert.equal(typeof prefix, 'string');
+    assert.ok(prefix.length > 50 && prefix.length <= 1200, `${worker} persona 长度 ${prefix.length} 超出薄 worker 上限 1200 字符`);
+    assert.equal(/\{\{\s*(?:now|date|timestamp|uuid|session_id)\s*\}\}/i.test(prefix), false,
+      `${worker} persona 含动态每轮占位符会击穿 KV cache（时钟一律走 time-context）`);
+  }
+  const fullManual = manualT0();
+  assert.equal(/\{\{\s*(?:now|date|timestamp|uuid|session_id)\s*\}\}/i.test(fullManual), false,
+    'manual.md 含动态每轮占位符会击穿 KV cache');
+  const fullBytes = Buffer.byteLength(fullManual, 'utf8');
+  for (const worker of ['research-worker', 'research-wave']) {
+    const scoped = manualTextForPreset(fullManual, worker);
+    const scopedBytes = Buffer.byteLength(scoped, 'utf8');
+    const saved = 1 - scopedBytes / fullBytes;
+    assert.ok(saved >= 0.3, `${worker} 手册裁剪仅节省 ${(saved * 100).toFixed(1)}%（预期 ≥30%）`);
   }
 });

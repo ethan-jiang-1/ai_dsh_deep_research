@@ -1,6 +1,7 @@
 # Agent Note: 模型可见语义：模板/技能声明接上机械消费者（批 K：BUG-250…259）
 
 Status: implemented
+Archived: 2026-12-07
 
 ## Problem
 

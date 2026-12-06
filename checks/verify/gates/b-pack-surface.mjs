@@ -130,4 +130,15 @@ export function runPackSurface() {
       fail(gate, `${label} 漏披露 cordis.patch.yml 的 host 级禁用行：${missingInReadme.join(', ')}`);
     }
   }
+
+  // 当 ui-plugin-manager 已被禁用时，根 README 不得再用「装好的标志：Plugins 页 → Installed plugins」误导用户验收。
+  if (disabledSet.has('ui-plugin-manager')) {
+    const rootReadmePath = join(ROOT, 'README.md');
+    if (existsSync(rootReadmePath)) {
+      const rootReadme = readFileSync(rootReadmePath, 'utf8');
+      if (/装好的标志[:：][^\n]*Plugins\s*页[^\n]*Installed plugins/.test(rootReadme)) {
+        fail(gate, 'README.md 仍以「Plugins 页 → Installed plugins」作为装好标志，但 cordis.patch.yml 已禁用 ui-plugin-manager（改指 dsh-deep-research-doctor / --dump-config）');
+      }
+    }
+  }
 }

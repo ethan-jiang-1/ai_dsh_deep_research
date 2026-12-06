@@ -6,7 +6,7 @@ opened: 2026-11-24
 
 # BUG-423：plan 表缺 `deps` 列时依赖图静默扁平化——planGate 仍 PASS 且零诊断
 
-> 严重级别：P2 ｜ 发现：2026-11-24 ｜ 状态：已修 — 结论：plan 缺 deps/parent 列 = RED（缺列 ≠ 全空；门不得自称验证过依赖图）；去向：implemented — 批 Note [2026-11-24-encoding-equivalence-and-gate-prerequisites](../../../notes/implemented/bug-fix/2026-11-24-encoding-equivalence-and-gate-prerequisites.md)；审查：agent — 机械门禁（lint / typecheck / spec / checks / verify）+ 定向回归；修复落地记录见下。
+> 严重级别：P2 ｜ 发现：2026-11-24 ｜ 状态：已修 — 结论：plan 缺 deps/parent 列 = RED（缺列 ≠ 全空；门不得自称验证过依赖图）；去向：implemented — 批 Note [2026-11-24-encoding-equivalence-and-gate-prerequisites](../../../notes/archived/bug-fix/2026-11-24-encoding-equivalence-and-gate-prerequisites.md)；审查：agent — 机械门禁（lint / typecheck / spec / checks / verify）+ 定向回归；修复落地记录见下。
 
 ## 症状
 

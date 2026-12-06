@@ -65,9 +65,11 @@ install/upgrade/uninstall sequence is owned by the installation manual.
 dsh plugin --profile deep-research add file:/path/to/dsh-deep-research-pack-<version>.tgz
 ```
 
-An installed bundle appears under **Installed plugins** immediately; the Plugins page **market entry** (install/update from the page) becomes available after the package is published to npm. On Desktop that page
-manages the application-owned `desktop` profile; that is an interoperability form, not the
-`deep-research` custom profile. This package is developed and verified against the Web surface.
+Because this bundle disables `ui-plugin-manager` (`cordis.patch.yml`) to keep the `deep-research`
+sidebar focused, verify installation with `dsh-deep-research-doctor` or `dsh --profile deep-research --dump-config`.
+On profiles where `ui-plugin-manager` remains enabled (such as Desktop interop managing the application-owned
+`desktop` profile), the installed bundle appears under **Installed plugins** immediately, and the Plugins page
+**market entry** becomes available after npm publication. This package is developed and verified against the Web surface.
 
 **4. CLI installation (package-name form, post-publish; also Web automation or offline).**
 `dsh plugin --profile` forwards to pnpm. For 0.4.0 the current install is the local tarball in
@@ -176,7 +178,7 @@ them into one label.
 | Fact | Owner | Authority | Source | Mechanism/path | Scope/key | Readers | Writers | Rebuildability | Retention/deletion |
 |---|---|---|---|---|---|---|---|---|---|
 | Presets, skills, manual, templates, startup rows | Package | Package version | Package build | Install copy `node_modules/dsh-deep-research-pack/` | Profile install | Model (injected), user | None at runtime | Reinstall | Removed with package |
-| `deep-research` profile composition + team layer | User / DSH | Profile manifest | Profile init + plugin add | `$DSH_HOME/profiles/deep-research/` | Profile | DSH, user | DSH, plugin commands | Recreate profile | User deletes; package removal keeps it |
+| `deep-research` profile composition | User / DSH | Profile manifest | Profile init + plugin add | `$DSH_HOME/profiles/deep-research/` | Profile | DSH, user | DSH, plugin commands | Recreate profile | User deletes; package removal keeps it |
 | Deep Research settings (workspace, last session) | Package / user | File | Startup row, user | `$DSH_HOME/deep-research/settings.json` | Home | Startup row, doctor, user | Startup row, user | Re-select workspace | Delete directory; package removal keeps it |
 | Browser workspace hint | Browser | DSH Workspace registry | Client | `localStorage['dsh.deep-research.workspaceId.v1']` | Device/origin | Client | Client | Re-select workspace | Clear site data |
 | Diagnostic residue (settings backup + workspace write locks) | Package / user | File | Startup row, Method Editor tools, `/research-defaults` | `$DSH_HOME/deep-research/settings.json.corrupt`, `<workspace>/.method-library.lock`, `<workspace>/.research-defaults.lock` | Home / workspace | Doctor, tools | Startup row, tools | Re-created | Delete with the data it guards |
@@ -187,7 +189,7 @@ them into one label.
 | Delivery and audit receipts | Run / ops | Files + session log | `present`, ops | `delivered.json`, `manifest.json`, `acceptance.md`, `audit.md`, `node-gate.md` | Run | User, ops | Ops | Ops re-run | Follows bundle; audit needs local sessions |
 | Session logs | DSH | DSH session log | Session | `$DSH_HOME/sessions/` | Session | Model, user | DSH | No | DSH manages; package removal keeps it |
 | Credentials | DSH / provider | Provider | User | `$DSH_HOME/.credentials.yaml`, environment | Home | Provider, plugin by reference | User, DSH | Re-enter | DSH manages; never exported |
-| Agent Teams layer | Vendor experimental | Installed package | Plugins page / CLI | Profile dependency + bundle rows | Profile | User, plugin | User, DSH | Reinstall | User removes; package removal keeps it |
+| Native Agent Teams (`agent-team`) | DSH built-in | `dsh-base` / `dsh-web-app` | Shipped with DSH 0.2.2+ | Built-in bundle rows (Lead `team/mode` auto-enabled by host entry) | Profile / session | User, plugin | DSH, host entry | Built-in | Shipped with DSH; package removal leaves base intact |
 | Sidebar layout | Vendor / browser | Browser | Client | `localStorage['dsh.sidebar-right.v1.<sessionId>']` | Device | Client | Client | Reset | Clear site data |
 
 **Secrets and portability.** Secrets exist only in DSH credentials; the package stores none and

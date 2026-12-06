@@ -1,6 +1,7 @@
 # Agent Note: 观察面工件真实性（BUG-361…368）：五态、读取点收口与可见回退
 
 Status: implemented
+Archived: 2026-12-07
 
 ## Problem
 

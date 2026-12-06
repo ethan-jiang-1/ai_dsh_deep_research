@@ -69,7 +69,7 @@ opened: 2026-11-17
 6. **P5**：批 Note、11 卡归档、issue 收口、全量验收 + 语义自审。
 
 **收口（2026-11-17）**：10 张卡 + 复核发现的回归 239 全部 `已修` 并归档到 [fixed 池](../fixed_bugs/README.md)；
-批 Note = [2026-11-17-runtime-deps-install-boundary](../../../notes/implemented/bug-fix/2026-11-17-runtime-deps-install-boundary.md)。
+批 Note = [2026-11-17-runtime-deps-install-boundary](../../../notes/archived/bug-fix/2026-11-17-runtime-deps-install-boundary.md)。
 依赖闭包 = `checks/lib/repo/pack-deps.mjs`（pack.e2e 真 tarball 上正/反/范围三面）；
 干净室 = `checks/lib/harness/clean-room.mjs` + 三入口（cold-start/release/lifecycle）；
 发布 manifest = staging 剥离 devDependencies（tarball 零 workspace 协议）；类型面 = 可达闭包 11 文件。

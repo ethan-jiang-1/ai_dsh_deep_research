@@ -62,5 +62,5 @@ HTML 内联 `<script>` 模板误以为 `JSON.stringify` 等价于 HTML script-sa
 
 ## 修复关联
 
-- 批 Note：[2026-12-04-cockpit-host-guards-full-bug-batch](../../../notes/implemented/bug-fix/2026-12-04-cockpit-host-guards-full-bug-batch.md)
+- 批 Note：[2026-12-04-cockpit-host-guards-full-bug-batch](../../../notes/archived/bug-fix/2026-12-04-cockpit-host-guards-full-bug-batch.md)
 - 批总卡：[2026-12-04-cockpit-host-guards-full-bug-batch](../settled_issues/2026-12-04-cockpit-host-guards-full-bug-batch.md)

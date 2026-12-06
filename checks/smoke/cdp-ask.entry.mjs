@@ -190,16 +190,18 @@ try {
       + 'Queue 标签的前提不在场，不判探针；按 verdict 契约计「未跑 ≠ 通过」。');
   }
   const B = phase3NotRun ? null : await runProbe('第二条（排队注入）：请只回复「探针收到」四个字，不要做任何其他事。');
-  if (!phase3NotRun) console.log('=== 阶段③（在飞态）verdict 节选 ===');
-  if (!phase3NotRun) console.log(JSON.stringify({ sent: B.verdict?.sent, sentBy: B.verdict?.sentBy, landed: B.verdict?.landed, answered: B.verdict?.answered, reconcile: B.verdict?.reconcile, failed: B.verdict?.failed }, null, 1));
-  if (!phase3NotRun) check('③ sentBy ∈ 在飞态 send 家族（Queue / Steer × 双语）——旧探针在此构造性零命中',
-    typeof B.verdict?.sentBy === 'string' && INFLIGHT_SEND_LABELS.includes(B.verdict.sentBy));
-  if (!phase3NotRun) check('③ 对账目标 = 本会话（自动探测拿到的是本会话 id）', B.verdict?.reconcile?.sessionId === sessionId);
-  // ③ 的落盘**不作硬判据**：排队消息由服务端在 turn 取用时才写日志，时机可能远超探针的 18s 轮询窗
-  // （实测同代码两次跑一次 landed 一次 not-landed）。"发出并落盘"这条链已由阶段①（空闲态）硬证；
-  // 本阶段证的是**在飞态标签被命中**——那正是生产现场旧探针构造性零命中的那一层。
-  if (!phase3NotRun) console.log(`（信息）阶段③ landed=${String(B.verdict?.landed)}（reconcile=${B.verdict?.reconcile?.status ?? 'null'}）——排队落盘时机由服务端定，不作为判据。`);
-  if (!phase3NotRun && B.verdict?.answered !== true) console.log('（信息）阶段③ answered=false 与判据无关：本阶段判"标签是否被命中"，不是等模型回复。');
+  if (B !== null) {
+    console.log('=== 阶段③（在飞态）verdict 节选 ===');
+    console.log(JSON.stringify({ sent: B.verdict?.sent, sentBy: B.verdict?.sentBy, landed: B.verdict?.landed, answered: B.verdict?.answered, reconcile: B.verdict?.reconcile, failed: B.verdict?.failed }, null, 1));
+    check('③ sentBy ∈ 在飞态 send 家族（Queue / Steer × 双语）——旧探针在此构造性零命中',
+      typeof B.verdict?.sentBy === 'string' && INFLIGHT_SEND_LABELS.includes(B.verdict.sentBy));
+    check('③ 对账目标 = 本会话（自动探测拿到的是本会话 id）', B.verdict?.reconcile?.sessionId === sessionId);
+    // ③ 的落盘**不作硬判据**：排队消息由服务端在 turn 取用时才写日志，时机可能远超探针的 18s 轮询窗
+    // （实测同代码两次跑一次 landed 一次 not-landed）。"发出并落盘"这条链已由阶段①（空闲态）硬证；
+    // 本阶段证的是**在飞态标签被命中**——那正是生产现场旧探针构造性零命中的那一层。
+    console.log(`（信息）阶段③ landed=${String(B.verdict?.landed)}（reconcile=${B.verdict?.reconcile?.status ?? 'null'}）——排队落盘时机由服务端定，不作为判据。`);
+    if (B.verdict?.answered !== true) console.log('（信息）阶段③ answered=false 与判据无关：本阶段判"标签是否被命中"，不是等模型回复。');
+  }
 } catch (error) {
   console.error(`cdp-ask.entry: 运行期失败——${error.message}`);
   checks.push(['运行期无异常', false]);

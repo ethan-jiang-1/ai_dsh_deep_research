@@ -17,7 +17,7 @@ pnpm verify && pnpm test
 
 - `pnpm install` 以 `link:vendor/dsh/...` 解析工作区依赖（受 `vendor-links` 门禁校验）。
 - `source tools/env.sh` 幂等完成三件事：① 将 `DSH_HOME` 指向 `runtime/harness-home`（数据面隔离，不动日用 `~/.dsh`）；② 拦截裸 `dsh` 指向本仓 `vendor/dsh` 源码（代码面隔离）；③ 激活 `tools/hooks/pre-commit`（`hooks-active` 门禁校验）。
-- **一键预检**：`bash tools/build/bootstrap.sh --check` 检查 Node/pnpm/git、submodule、依赖、vendor 与本包构建产物、`node-addon-require-builtin` 原生插件、env 与凭据状态；不带 `--check` 时幂等补齐缺件。注意 `bootstrap.sh --check` 检查的是**源码开发态就绪度**（profile 由 `run-driver.mjs up` 首次装配），而 `dsh-deep-research-doctor` 检查的是**已装配 profile** 的完整性。
+- **一键预检**：`bash tools/build/bootstrap.sh --check` 检查 Node/pnpm/git、submodule、依赖、vendor 与本包构建产物、`node-addon-require-builtin` 原生插件、env 与凭据状态；不带 `--check` 时幂等补齐缺件。注意 `bootstrap.sh --check` 检查的是**源码开发态就绪度**（profile 由 `run-driver.mjs up` 首次装配），而 `dsh-deep-research-doctor` 检查的是**已装配 profile** 的完整性（源码态验证可运行 `node packages/deep-research-pack/scripts/doctor.mjs --home runtime/harness-home --install-anchor vendor/dsh`）。
 
 ## 2. 构建 vendor 与插件包产物（L1 / L2 / `pnpm typecheck` / `pnpm dsh` / run 通道前置）
 
@@ -51,4 +51,4 @@ node tools/channel/run-driver.mjs up
 | 开发 home | `runtime/harness-home/`（可用 `DSH_DEV_HOME` 覆盖） | 与日用 `~/.dsh` 彻底隔离崩溃半径 |
 | 机制基线 CLI | `pnpm dsh` 或 `source tools/env.sh` 后的 `dsh` | 钉住 `vendor/dsh` 源码，全局 `which dsh` 不作依据 |
 | 端口分配 | `3080` 开发 GUI · `3081` 让渡外部项目（勿占） · `3083` run 通道缺省 · `3084` 观察窗 | 防止本地并发撞口（冒烟端口由 `port-exclusive` 把守） |
-| 提交门禁 | `tools/hooks/pre-commit`（`git diff --cached --check` + `pnpm verify` + `pnpm test`） | 红灯拦 commit；应急 `--no-verify` 须在 commit message 写明理由 |
+| 提交门禁 | `tools/hooks/pre-commit`（`git diff --cached --check` + 写边界守卫 + 暂存面路由门禁/测试；`PRE_COMMIT_FULL=1` 强制全量） | 红灯拦 commit；应急 `--no-verify` 须在 commit message 写明理由 |

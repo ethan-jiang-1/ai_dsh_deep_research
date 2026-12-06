@@ -1,6 +1,7 @@
 # Agent Note: 2026-11-16 · CI 快慢分层：分钟级重冒烟移出 push 门禁
 
 Status: implemented
+Archived: 2026-12-07
 
 ## Problem
 

@@ -1,6 +1,7 @@
 # Agent Note: 运行时依赖与安装边界（批 I：BUG-229…239）
 
 Status: implemented
+Archived: 2026-12-07
 
 ## Problem
 

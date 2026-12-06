@@ -99,7 +99,7 @@ pack 指纹内容哈希；旧场只严新交付。
 ## 收口（2026-11-18）
 
 20 张卡全部 `已修` 并归档到 [fixed 池](../fixed_bugs/README.md)；批 Note =
-[2026-11-18-low-confidence-20-round2](../../../notes/implemented/bug-fix/2026-11-18-low-confidence-20-round2.md)。
+[2026-11-18-low-confidence-20-round2](../../../notes/archived/bug-fix/2026-11-18-low-confidence-20-round2.md)。
 plan 门加固、critical_exemption/critic light/覆盖表卡数/方法库路径、skill 金标准含 .agents、
 C 场景级边界、role picker 含 method-editor、probe 键身份与 pack 内容哈希全部落地。
 `pnpm verify` / `pnpm test` / `pack.e2e` 绿；红证回放见各卡 `fix-evidence`。

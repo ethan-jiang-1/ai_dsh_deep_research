@@ -1,6 +1,7 @@
 # Agent Note: 修复证据：红→绿 + 同暂存集
 
 Status: implemented
+Archived: 2026-12-07
 
 ## Problem
 

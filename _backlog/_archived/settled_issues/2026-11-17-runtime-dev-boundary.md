@@ -94,7 +94,7 @@ P1–P5 顺序推进；219/228（发布清单）、227（守卫）同批评审�
 5. **P5**：批 Note、十卡归档、issue 收口、全量 verify/test/typecheck/pack.e2e 绿 + 语义自审。
 
 **收口（2026-11-17）**：10 张卡全部 `已修` 并归档到 [fixed 池](../fixed_bugs/README.md)；批 Note =
-[2026-11-17-shipped-boundary-self-contained](../../../notes/implemented/process/2026-11-17-shipped-boundary-self-contained.md)。
+[2026-11-17-shipped-boundary-self-contained](../../../notes/archived/process/2026-11-17-shipped-boundary-self-contained.md)。
 发布面判据 = `checks/lib/repo/shipped-surface.mjs`（文本 + 集合两 oracle），消费方 =
 `tests/checks/shipped-surface.test.mjs`（keyless）+ `checks/smoke/pack.e2e.mjs`（真 tarball）+ `readme-shape`。
 tarball 186 → 82 条目，`lib/types` 111 → 7 个公开入口；随包文本与构建产物零 dev 引用。

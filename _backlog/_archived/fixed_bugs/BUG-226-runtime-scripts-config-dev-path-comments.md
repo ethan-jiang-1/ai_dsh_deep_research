@@ -6,7 +6,7 @@ opened: 2026-11-17
 
 # BUG-226：发布物脚本与配置注释带开发面路径——`scripts/lib/*` 的 `tests/`、`cordis/presets` 的 `_backlog`/`notes`/`docs`
 
-> 严重级别：P2 ｜ 发现：2026-11-17 ｜ 状态：已修（自授权 P2：改注释 + 加扫描） — 结论：scripts/lib 与 cordis/presets 注释清 dev 路径；运行期理由保留；去向：implemented — [批 Note](../../../notes/implemented/process/2026-11-17-shipped-boundary-self-contained.md)；审查：agent — 红证回放 + 全量 verify/test/pack.e2e（2026-11-17）
+> 严重级别：P2 ｜ 发现：2026-11-17 ｜ 状态：已修（自授权 P2：改注释 + 加扫描） — 结论：scripts/lib 与 cordis/presets 注释清 dev 路径；运行期理由保留；去向：implemented — [批 Note](../../../notes/archived/process/2026-11-17-shipped-boundary-self-contained.md)；审查：agent — 红证回放 + 全量 verify/test/pack.e2e（2026-11-17）
 >
 > 位置：[packages/deep-research-pack/scripts/lib](../../../packages/deep-research-pack/scripts/lib)（随包 runtime 脚本）·
 > [cordis.patch.yml](../../../packages/deep-research-pack/cordis.patch.yml) ·

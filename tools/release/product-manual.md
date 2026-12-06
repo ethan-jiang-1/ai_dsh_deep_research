@@ -206,7 +206,7 @@ rm -rf "$DSH_HOME/profiles/deep-research" "$DSH_HOME/deep-research"             
 | 事实 | owner | 卸载后 |
 |---|---|---|
 | presets / skills / 手册 / 模板 / 启动行 | 包 | 删除（随包） |
-| `deep-research` profile + 团队层 | 用户 / DSH | 保留；显式删 profile 才消失 |
+| `deep-research` profile | 用户 / DSH | 保留；显式删 profile 才消失 |
 | `$DSH_HOME/deep-research/settings.json` | 包 / 用户 | 保留；删目录即重置 |
 | 工作区 `drt_*` / `archive/` / `_abandoned/` / `method-library.md` / `research-defaults.json` | 用户 | 保留；用户自己删 |
 | 会话 / 凭据 / Workspace 登记 | DSH | 保留（DSH 语义） |
@@ -243,12 +243,12 @@ DSH 的配置层从低到高：Config schema 默认值 → bundle patch（本包
 - **整份替换**：patch 对目标 row 的 `config` 是整份替换，不是字段合并。只写 `port` 会丢 `host` 等必填字段，required plugin 可能在 boot 时失败；要么写全，要么只覆盖非必填字段。
 - **`!!js` 表达式**：row 保留表达式时，`--port` 等 app 参数才能压过 config；用户 patch 换成字面值后，参数会被静默忽略。
 - **Settings 页**：只有 `research-fetch-fallback.enabled` 标了 `.volatile()`，可即时生效；超时等其余字段不是 volatile。
-- **组合树（`--dump-config`）**：应出现 `preset-{lead,scout,analyst,critic,method-editor}`、`preset-{research-worker,research-wave}`、`research-content`、`research-defaults`、`research-guards`、`research-client`、`research-startup`、`research-fetch-fallback`、`tool-present`、`session-query-sqlite`；同时改写 base 的 `web`（检索）、`llm-deepseek`（重试）、`session-query-sqlite`（会话检索）与 `agent-preset-registry`（默认 preset = lead）。打开团队层时还会有 `ui-agent-team`；stderr 不应有 `patch: entry "…" not found`。
+- **组合树（`--dump-config`）**：应出现 `preset-{lead,scout,analyst,critic,method-editor}`、`preset-{research-worker,research-wave}`、`research-content`、`research-defaults`、`research-guards`、`research-client`、`research-startup`、`research-fetch-fallback`、`tool-present`、`session-query-sqlite` 以及 DSH 0.2.2 原生内置的 `agent-team` / `ui-agent-team`；同时改写 base 的 `web`（检索）、`llm-deepseek`（重试）、`session-query-sqlite`（会话检索）与 `agent-preset-registry`（默认 preset = lead）；stderr 不应有 `patch: entry "…" not found`。
 
 ## 已知限制与延后工作
 
 - 首屏工作区是 best-effort；浏览器已有 saved Session 时可能打开上次工作区，client 会尝试切回。
-- 首屏「选择项目目录」走 native chooser；browse-only 部署没有专门的目录浏览 UI。
-- 团队机制层是 experimental：上游可能改 API 或撤能力；版本必须匹配运行中的 DSH。
+- 首屏「选择项目目录」优先走 native chooser；browse-only 宿主不支持原生目录框时自动回落到包内目录浏览弹窗。
+- 原生 Agent Teams 随 DSH `>=0.2.2-rc.5` 内置在 `dsh-base` / `dsh-web-app` 中，无需再装独立实验团队层（旧 0.2.1 profile 升级后建议卸载遗留的 `@deepseek-ai/dsh-experimental-agent-team-profile`）。
 - 一个工作区一条 pack 版本线；run bundle 无自动 GC，删除是用户显式动作。
 - 本包不使用 attachments / spill / KB-RAG / storage domain；会话删除与附件 GC 是 DSH 边界。

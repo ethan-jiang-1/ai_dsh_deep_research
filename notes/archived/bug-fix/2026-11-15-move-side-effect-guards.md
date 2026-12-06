@@ -1,6 +1,7 @@
 # Agent Note: 搬家副作用的类级收口（批 E：BUG-191…198）
 
 Status: implemented
+Archived: 2026-12-07
 
 ## Problem
 

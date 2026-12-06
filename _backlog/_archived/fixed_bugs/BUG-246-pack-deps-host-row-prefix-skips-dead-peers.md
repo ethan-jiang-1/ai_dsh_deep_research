@@ -6,7 +6,7 @@ opened: 2026-11-18
 
 # BUG-246：`pack-deps` 反向检查跳过所有 `@deepseek-ai/dsh-*`——死 host peer 无法被发现
 
-> 严重级别：P2 ｜ 发现：2026-11-18 ｜ 状态：已修（2026-11-18）— 结论：去掉 @deepseek-ai/dsh-* 前缀豁免；HOST_ROW_PEERS 逐条理由 allowlist + 腐烂检查；去向：implemented — [批 Note](../../../notes/implemented/bug-fix/2026-11-18-move-residuals-ii.md)；审查：agent — 红证回放 + 全量 verify/test/pack.e2e + 三干净室入口
+> 严重级别：P2 ｜ 发现：2026-11-18 ｜ 状态：已修（2026-11-18）— 结论：去掉 @deepseek-ai/dsh-* 前缀豁免；HOST_ROW_PEERS 逐条理由 allowlist + 腐烂检查；去向：implemented — [批 Note](../../../notes/archived/bug-fix/2026-11-18-move-residuals-ii.md)；审查：agent — 红证回放 + 全量 verify/test/pack.e2e + 三干净室入口
 >
 > 位置：[checks/lib/repo/pack-deps.mjs](../../../checks/lib/repo/pack-deps.mjs) 的 `unusedPeerIssues`（第 75–83 行，
 > `hostRowPrefix = '@deepseek-ai/dsh-'` 过滤）；实例 = `peerDependencies` 里的

@@ -1227,6 +1227,10 @@ export const CASES = [
     const p = join(dir, 'packages/deep-research-pack/cordis.patch.yml');
     writeFileSync(p, `${readFileSync(p, 'utf8')}\n- id: shortcuts\n  disabled: true\n`);
   } },
+  { id: 'surface-disabled-sync-readme-plugins-claim', gate: 'surface-disabled-sync', mutate: (dir) => {
+    const p = join(dir, 'README.md');
+    writeFileSync(p, `${readFileSync(p, 'utf8')}\n装好的标志：Plugins 页 → **Installed plugins** 出现本包。\n`);
+  } },
   // client-tokens：注入裸 hex 或幽灵 --dsh-* 变量 → 门禁必须报红。
   { id: 'client-tokens-raw-hex', gate: 'client-tokens', mutate: (dir) => {
     const p = join(dir, 'packages/deep-research-pack/src/client/StartCard.module.css');

@@ -1929,7 +1929,7 @@
       "class": "unit-pure",
       "cost": "fast-inproc",
       "uniqueClaim": "content-disclosure — manual T0 与 generic 按需细则的披露缝（keyless）。",
-      "oracleType": "canonical",
+      "oracleType": "external",
       "sunset": "随被测模块删除"
     },
     {
@@ -3390,6 +3390,16 @@
       "cost": "fast-inproc",
       "uniqueClaim": "bundle-composition — 组合层断言：我们 bundle 里每一条 `- id:` override 都必须真的命中一行。",
       "oracleType": "canonical",
+      "sunset": "随 vendor 换 pin 重校"
+    },
+    {
+      "path": "tests/vendor/client-primitives.vendor.spec.mjs",
+      "domain": "vendor",
+      "lane": "vendor",
+      "class": "vendor-compat",
+      "cost": "fast-inproc",
+      "uniqueClaim": "客户端上游原语导出契约守卫（vendor 源码契约层，跑 `pnpm test:vendor`）。",
+      "oracleType": "external",
       "sunset": "随 vendor 换 pin 重校"
     },
     {

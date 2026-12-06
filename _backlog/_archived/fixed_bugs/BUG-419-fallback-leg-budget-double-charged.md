@@ -6,7 +6,7 @@ opened: 2026-11-24
 
 # BUG-419：抓取回退把本地腿配额重复扣一次，API 腿预算被砍掉最多 10s（慢站点救不回）
 
-> 严重级别：P2 ｜ 发现：2026-11-24 ｜ 状态：已修 — 结论：legBudget 只做初始切分；新增 remainingAfterLocal（已耗时只扣一次）；去向：implemented — 批 Note [2026-11-24-encoding-equivalence-and-gate-prerequisites](../../../notes/implemented/bug-fix/2026-11-24-encoding-equivalence-and-gate-prerequisites.md)；审查：agent — 机械门禁（lint / typecheck / spec / checks / verify）+ 定向回归；修复落地记录见下。
+> 严重级别：P2 ｜ 发现：2026-11-24 ｜ 状态：已修 — 结论：legBudget 只做初始切分；新增 remainingAfterLocal（已耗时只扣一次）；去向：implemented — 批 Note [2026-11-24-encoding-equivalence-and-gate-prerequisites](../../../notes/archived/bug-fix/2026-11-24-encoding-equivalence-and-gate-prerequisites.md)；审查：agent — 机械门禁（lint / typecheck / spec / checks / verify）+ 定向回归；修复落地记录见下。
 
 ## 症状
 

@@ -9,7 +9,7 @@ opened: 2026-11-23
 > 结论：八卡已修归档（377–384）；批 Note = [2026-11-23-observation-substance](../../../notes/implemented/bug-fix/2026-11-23-observation-substance.md)。
 > 去向：implemented — [2026-11-23-observation-substance](../../../notes/implemented/bug-fix/2026-11-23-observation-substance.md)
 > 对象：8 张活跃 P2 卡（377–384），全部有真浏览器 verdict；现场 = `runtime/e2e/*verdict.json` + `*.png`（gitignored）。
-> 上一批 = [观察面残余 Note](../../../notes/implemented/bug-fix/2026-11-23-observation-residuals.md) · [程序卡](../settled_issues/2026-11-23-observation-residuals-program.md)；
+> 上一批 = [观察面残余 Note](../../../notes/archived/bug-fix/2026-11-23-observation-residuals.md) · [程序卡](../settled_issues/2026-11-23-observation-residuals-program.md)；
 > 本批是同一观察面的**第五批**（351–355、356–360、361–368、369–376 之后），第一次把「非空」与「有实质内容」分开。
 > 方法 = [bug-to-fix §2 批模式](../../methods/bug-to-fix.md)；状态机 = [bugs/README](../../bugs/README.md)；证据主人 = [guides/60](../../../docs/guides/60-dev-loop.md)。
 

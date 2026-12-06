@@ -6,7 +6,7 @@ opened: 2026-11-24
 
 # BUG-415：JSON 工件统一不剥 BOM，readiness / delivered / claims / verdicts 四处误判无效或不可读
 
-> 严重级别：P2 ｜ 发现：2026-11-24 ｜ 状态：已修 — 结论：四处 JSON 工件解析前剥 BOM（RFC 8259 §8.1）；编码差异不再被说成声明非法/回执损坏；去向：implemented — 批 Note [2026-11-24-encoding-equivalence-and-gate-prerequisites](../../../notes/implemented/bug-fix/2026-11-24-encoding-equivalence-and-gate-prerequisites.md)；审查：agent — 机械门禁（lint / typecheck / spec / checks / verify）+ 定向回归；修复落地记录见下。
+> 严重级别：P2 ｜ 发现：2026-11-24 ｜ 状态：已修 — 结论：四处 JSON 工件解析前剥 BOM（RFC 8259 §8.1）；编码差异不再被说成声明非法/回执损坏；去向：implemented — 批 Note [2026-11-24-encoding-equivalence-and-gate-prerequisites](../../../notes/archived/bug-fix/2026-11-24-encoding-equivalence-and-gate-prerequisites.md)；审查：agent — 机械门禁（lint / typecheck / spec / checks / verify）+ 定向回归；修复落地记录见下。
 
 ## 症状
 

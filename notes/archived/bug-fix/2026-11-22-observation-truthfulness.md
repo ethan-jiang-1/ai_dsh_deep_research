@@ -1,6 +1,7 @@
 # Agent Note: 观察面事实真实性（BUG-356…360）：读失败三态、地址目标与交付×审查矩阵
 
 Status: implemented
+Archived: 2026-12-07
 
 ## Problem
 

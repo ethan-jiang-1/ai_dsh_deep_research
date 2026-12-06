@@ -82,7 +82,7 @@ closed: 2026-12-04
 
 ## 修复关联
 
-- 批 Note：[2026-12-04-cockpit-final-sidebar-method-bug-batch](../../../notes/implemented/bug-fix/2026-12-04-cockpit-final-sidebar-method-bug-batch.md)
+- 批 Note：[2026-12-04-cockpit-final-sidebar-method-bug-batch](../../../notes/archived/bug-fix/2026-12-04-cockpit-final-sidebar-method-bug-batch.md)
 - 批总卡：[2026-12-04-cockpit-final-sidebar-method-bug-batch](../settled_issues/2026-12-04-cockpit-final-sidebar-method-bug-batch.md)
 - 去向：implemented
 - 审查：agent 对抗交付审校（2026-12-04）

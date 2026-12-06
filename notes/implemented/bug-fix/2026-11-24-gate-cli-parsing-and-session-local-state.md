@@ -96,7 +96,7 @@ Status: implemented
 >
 > 批索引/证据 = 逐卡 `json fix-evidence`（归档池 `_backlog/_archived/fixed_bugs/`）；
 > 本 Note 记决定理由、输掉的方案、实际验证与未证边界。
-> 前置批 = [2026-11-23 读失败与异步收尾](./2026-11-23-observation-read-failure-and-async-closeout.md)。
+> 前置批 = [2026-11-23 读失败与异步收尾](../../archived/bug-fix/2026-11-23-observation-read-failure-and-async-closeout.md)。
 
 - Owner: [gate-cli-args.spec.mjs](../../../tests/run/gates/gate-cli-args.spec.mjs) — Constrains gate shells to cliArgsOf positional/value-flag separation.
 

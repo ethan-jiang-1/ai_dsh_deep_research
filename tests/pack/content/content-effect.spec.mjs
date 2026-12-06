@@ -31,10 +31,13 @@ function mountContentHarness() {
   return { ctx, vars, contexts, events }
 }
 
+/** @type {any} */
+const contentPlugin = { apply }
+
 test('content.apply：真实 Cordis fiber.dispose() 完整回收 variable 与 context（HMR 零泄漏）', async () => {
   const { ctx, vars, contexts, events } = mountContentHarness()
   try {
-    const fork = ctx.plugin({ apply }, { packRoot: '/fixture/pack', manual: '# Research manual\n' })
+    const fork = ctx.plugin(contentPlugin, { packRoot: '/fixture/pack', manual: '# Research manual\n' })
     await fork.await()
     assert.equal(vars.has('research_pack_root'), true, 'variable 未挂载')
     assert.equal(contexts.has('research:manual'), true, 'manual context 未挂载')
@@ -54,7 +57,7 @@ test('嵌套沙箱：runtime context 追加脚本层不可用提示（真 Cordis
   const previous = process.env.DSH_SANDBOX_UNAVAILABLE
   try {
     delete process.env.DSH_SANDBOX_UNAVAILABLE
-    const f1 = ctx.plugin({ apply }, { packRoot: '/fixture/pack', manual: '# Manual\n' })
+    const f1 = ctx.plugin(contentPlugin, { packRoot: '/fixture/pack', manual: '# Manual\n' })
     await f1.await()
     const raw1 = contexts.get('research:manual')
     const text1 = typeof raw1 === 'function' ? raw1({ agent: { session: { header: { agentPreset: 'lead' } } } }) : raw1
@@ -62,7 +65,7 @@ test('嵌套沙箱：runtime context 追加脚本层不可用提示（真 Cordis
     await f1.dispose()
 
     process.env.DSH_SANDBOX_UNAVAILABLE = '1'
-    const f2 = ctx.plugin({ apply }, { packRoot: '/fixture/pack', manual: '# Manual\n' })
+    const f2 = ctx.plugin(contentPlugin, { packRoot: '/fixture/pack', manual: '# Manual\n' })
     await f2.await()
     const raw = contexts.get('research:manual')
     const rendered = typeof raw === 'function' ? raw({ agent: { session: { header: { agentPreset: 'lead' } } } }) : raw
@@ -78,7 +81,7 @@ test('嵌套沙箱：runtime context 追加脚本层不可用提示（真 Cordis
 test('content.apply：按 preset 过滤研究手册（method-editor 不注入 17 KB 手册，研究角色照常注入）', async () => {
   const { ctx, contexts } = mountContentHarness()
   try {
-    const fork = ctx.plugin({ apply }, { packRoot: '/fixture/pack', manual: '# Research manual\n' })
+    const fork = ctx.plugin(contentPlugin, { packRoot: '/fixture/pack', manual: '# Research manual\n' })
     await fork.await()
     const entry = contexts.get('research:manual')
     assert.equal(typeof entry, 'function', 'research:manual 应使用动态回调按 preset 过滤')
@@ -86,6 +89,49 @@ test('content.apply：按 preset 过滤研究手册（method-editor 不注入 17
     assert.equal(entry({ agent: { session: { header: { agentPreset: 'lead' } } } }), '# Research manual\n')
     assert.equal(entry({ agent: { session: { header: { agentPreset: 'critic' } } } }), '# Research manual\n')
     assert.equal(entry({}), '# Research manual\n', '无 agent 信息时默认保留手册（向后兼容）')
+    await fork.dispose()
+  } finally {
+    await ctx.fiber.dispose()
+  }
+})
+
+// 负例留证 2026-12-07：research-worker / research-wave 此前无差别注入 Lead 专有 HITL/交付/恢复段。
+// 红配方：把 manualTextForPreset 的 WORKER_SCOPED_PRESETS 置空 → worker 仍收到「交互纪律」与「完成判据」红。
+test('content.apply：research-worker / research-wave 仅注入共享核，剥离 Lead 专有 HITL/交付段且保留能力提示', async () => {
+  const { ctx, contexts } = mountContentHarness()
+  const sampleManual = [
+    '# 研究手册',
+    '## 分层铁律',
+    '核心铁律正文',
+    '## 状态头、读序与恢复（D28）',
+    '仅 Lead 恢复流程',
+    '## 证据文件契约（evidence/ 下的硬格式）',
+    '八字段证据卡正文',
+    '## 交付与审查终局（D28）',
+    '终局交付规则',
+    '## 交付物三态',
+    '成品三态',
+    '## 交互纪律（两点交互）',
+    'HITL1/HITL2 规则',
+    '## 完成判据（verify the world）',
+    '交付完成判据',
+    '',
+  ].join('\n')
+  try {
+    const fork = ctx.plugin(contentPlugin, { packRoot: '/fixture/pack', manual: sampleManual })
+    await fork.await()
+    const entry = contexts.get('research:manual')
+    for (const worker of ['research-worker', 'research-wave']) {
+      const rendered = entry({ agent: { session: { header: { agentPreset: worker } } } })
+      assert.equal(rendered.includes('## 分层铁律'), true, `${worker} 应保留共享铁律`)
+      assert.equal(rendered.includes('## 证据文件契约'), true, `${worker} 应保留证据文件契约`)
+      assert.equal(rendered.includes('## 交互纪律'), false, `${worker} 不应收到 Lead 专有交互纪律段`)
+      assert.equal(rendered.includes('## 完成判据'), false, `${worker} 不应收到 Lead 专有完成判据段`)
+      assert.equal(rendered.includes('## 交付与审查终局'), false, `${worker} 不应收到交付终局段`)
+      assert.equal(rendered.includes('## 状态头、读序与恢复'), false, `${worker} 不应收到恢复段`)
+    }
+    const leadRendered = entry({ agent: { session: { header: { agentPreset: 'lead' } } } })
+    assert.equal(leadRendered.includes('## 交互纪律'), true, 'lead 必须保留完整手册')
     await fork.dispose()
   } finally {
     await ctx.fiber.dispose()

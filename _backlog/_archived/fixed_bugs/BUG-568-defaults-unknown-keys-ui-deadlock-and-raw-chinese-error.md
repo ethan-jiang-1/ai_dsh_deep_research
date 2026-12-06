@@ -83,5 +83,5 @@ Host 命令把面向用户的提示中文塞进 code-like 返回值，前端又�
 
 ## 修复关联
 
-- 批 Note：[2026-12-04-cockpit-host-guards-full-bug-batch](../../../notes/implemented/bug-fix/2026-12-04-cockpit-host-guards-full-bug-batch.md)
+- 批 Note：[2026-12-04-cockpit-host-guards-full-bug-batch](../../../notes/archived/bug-fix/2026-12-04-cockpit-host-guards-full-bug-batch.md)
 - 批总卡：[2026-12-04-cockpit-host-guards-full-bug-batch](../settled_issues/2026-12-04-cockpit-host-guards-full-bug-batch.md)

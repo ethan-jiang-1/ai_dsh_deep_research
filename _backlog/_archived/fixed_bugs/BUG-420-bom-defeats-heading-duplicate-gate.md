@@ -6,7 +6,7 @@ opened: 2026-11-24
 
 # BUG-420：final.md 带 BOM 时 headingGate 少算一条标题，退化输出（同一节重复 ≥4 次）被判 PASS
 
-> 严重级别：P1 ｜ 发现：2026-11-24 ｜ 状态：已修 — 结论：headingGate 逐行走 linesOf；退化输出的阈值不被编码前缀移动；去向：implemented — 批 Note [2026-11-24-encoding-equivalence-and-gate-prerequisites](../../../notes/implemented/bug-fix/2026-11-24-encoding-equivalence-and-gate-prerequisites.md)；审查：agent — 机械门禁（lint / typecheck / spec / checks / verify）+ 定向回归；修复落地记录见下。
+> 严重级别：P1 ｜ 发现：2026-11-24 ｜ 状态：已修 — 结论：headingGate 逐行走 linesOf；退化输出的阈值不被编码前缀移动；去向：implemented — 批 Note [2026-11-24-encoding-equivalence-and-gate-prerequisites](../../../notes/archived/bug-fix/2026-11-24-encoding-equivalence-and-gate-prerequisites.md)；审查：agent — 机械门禁（lint / typecheck / spec / checks / verify）+ 定向回归；修复落地记录见下。
 
 ## 症状
 

@@ -121,5 +121,5 @@ tests/cockpit/client/runs-view-ownership.spec.mjs BUG-615 红→绿，且既有 
 
 ## 修复关联
 
-- 批 Note：[2026-12-05-cockpit-host-gates-full-bug-batch](../../../notes/implemented/bug-fix/2026-12-05-cockpit-host-gates-full-bug-batch.md)
+- 批 Note：[2026-12-05-cockpit-host-gates-full-bug-batch](../../../notes/archived/bug-fix/2026-12-05-cockpit-host-gates-full-bug-batch.md)
 - 批总卡：[2026-12-05-cockpit-host-gates-full-bug-batch](../settled_issues/2026-12-05-cockpit-host-gates-full-bug-batch.md)

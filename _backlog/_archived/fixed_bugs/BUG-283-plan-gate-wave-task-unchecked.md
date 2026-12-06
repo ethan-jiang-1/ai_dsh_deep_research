@@ -6,7 +6,7 @@ opened: 2026-11-18
 
 # BUG-283：plan 的 `## Wave 执行` / task_id / plan-only 约定没有门禁
 
-> 严重级别：P2 ｜ 发现：2026-11-18 ｜ 状态：已修（2026-11-18）— 结论：Wave 执行表头/task_id 唯一/plan-only 约定进门 P；去向：implemented — [批 Note](../../../notes/implemented/bug-fix/2026-11-18-low-confidence-20-round2.md)；审查：agent — 红证回放 + 全量 verify/test/pack.e2e
+> 严重级别：P2 ｜ 发现：2026-11-18 ｜ 状态：已修（2026-11-18）— 结论：Wave 执行表头/task_id 唯一/plan-only 约定进门 P；去向：implemented — [批 Note](../../../notes/archived/bug-fix/2026-11-18-low-confidence-20-round2.md)；审查：agent — 红证回放 + 全量 verify/test/pack.e2e
 >
 > 探索轮 = [低置信区 20 卡（第 7 轮）](../settled_issues/2026-11-18-low-confidence-20-round2.md)。
 

@@ -7,7 +7,7 @@ closed: 2026-12-04
 # 推敲：驾驶舱终稿、侧栏快捷键、状态轨道、方法库与冒烟缺陷批修复（BUG-532…556）
 
 > 立卡：2026-12-04 ｜ 结项：2026-12-04 ｜ 状态：已结 ｜ 类型：Task ｜ 结论倾向：现在做 ｜ 可关闭：是
-> 去向：implemented — `notes/implemented/bug-fix/2026-12-04-cockpit-final-sidebar-method-bug-batch.md`（用户 2026-12-04 授权 owner 自主全量闭环）
+> 去向：implemented — `notes/archived/bug-fix/2026-12-04-cockpit-final-sidebar-method-bug-batch.md`（用户 2026-12-04 授权 owner 自主全量闭环）
 > 对象：`_backlog/bugs/` 中 `BUG-532`–`BUG-556` 全量活跃缺陷卡。
 
 **问题与期望结果：** 经代码审查与真浏览器探索发现跨越侧栏快捷键接缝、终稿/简报双渲染、状态与数据折算、方法库及冒烟门禁的多组真实缺陷。按根因聚类一次性实现红→绿修复、双半构建、L0 全量校验与真浏览器冒烟，并在同次归档清零。
@@ -44,7 +44,7 @@ closed: 2026-12-04
 
 ## 方案与取舍
 
-见批 Note [2026-12-04-cockpit-final-sidebar-method-bug-batch](../../../notes/implemented/bug-fix/2026-12-04-cockpit-final-sidebar-method-bug-batch.md)。
+见批 Note [2026-12-04-cockpit-final-sidebar-method-bug-batch](../../../notes/archived/bug-fix/2026-12-04-cockpit-final-sidebar-method-bug-batch.md)。
 
 ## 判据形状（引入/修改判据时必填；否则写「不适用」）
 

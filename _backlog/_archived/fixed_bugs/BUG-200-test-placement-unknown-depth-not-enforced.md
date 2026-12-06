@@ -10,7 +10,7 @@ opened: 2026-11-16
 >
 > 位置：[scripts/lib/repo/test-placement.mjs](../../../scripts/lib/repo/test-placement.mjs)（`placementIssues`）；
 > 文档声明 = [docs/evaluation.md](../../../docs/evaluation.md) 的 `test-placement` 行与
-> [批 E Note](../../../notes/implemented/bug-fix/2026-11-15-move-side-effect-guards.md)；
+> [批 E Note](../../../notes/archived/bug-fix/2026-11-15-move-side-effect-guards.md)；
 > 负控矩阵 = [tests/checks/test-placement.test.mjs](../../../tests/checks/test-placement.test.mjs)。
 
 ## 症状

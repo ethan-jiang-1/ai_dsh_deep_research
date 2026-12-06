@@ -6,7 +6,7 @@ opened: 2026-11-23
 
 # BUG-392：useConfigFeed.send() 20×3s 对账轮询跨会话改写 epoch、中止新会话 reload 并串染库列表
 
-> 严重级别：P1 ｜ 发现：2026-11-23 ｜ 状态：已修 — 结论：send 的后台对账绑定发起会话 + AbortController；切会话立即退出，不触碰新会话 epoch；去向：implemented — 批 Note [2026-11-23-observation-read-failure-and-async-closeout](../../../notes/implemented/bug-fix/2026-11-23-observation-read-failure-and-async-closeout.md)；审查：agent — 机械门禁（lint/typecheck/spec/checks/verify）+ 定向回归；修复落地记录见下。
+> 严重级别：P1 ｜ 发现：2026-11-23 ｜ 状态：已修 — 结论：send 的后台对账绑定发起会话 + AbortController；切会话立即退出，不触碰新会话 epoch；去向：implemented — 批 Note [2026-11-23-observation-read-failure-and-async-closeout](../../../notes/archived/bug-fix/2026-11-23-observation-read-failure-and-async-closeout.md)；审查：agent — 机械门禁（lint/typecheck/spec/checks/verify）+ 定向回归；修复落地记录见下。
 
 ## 症状
 

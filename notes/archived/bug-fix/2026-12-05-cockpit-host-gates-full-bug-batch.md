@@ -1,6 +1,7 @@
 # Agent Note: 打包门禁、方法库并发、Host 生命周期、纯折算、驾驶舱与触发器全量批修复（BUG-595..639）
 
 Status: implemented
+Archived: 2026-12-07
 
 ## Problem
 

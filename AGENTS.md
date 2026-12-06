@@ -22,7 +22,7 @@ DSH Deep Research 插件：唯一自写包 [`packages/deep-research-pack`](packa
 | 路径 | 职责与直达入口 |
 |---|---|
 | [`README.md`](README.md) · [`CONTRIBUTING.md`](CONTRIBUTING.md) | 人类门面与开源贡献指南（完整安装合同 = [`_dist/安装手册.md`](_dist/安装手册.md)） |
-| [`packages/deep-research-pack/`](packages/deep-research-pack/AGENTS.md) | 唯一自写包：`presets/` + `workers/` + `content/`（随包只读研究手册与 run 模板）+ `cordis.patch.yml` + `src/{content,startup,defaults,fetch-fallback,guards,client,lib,method-library-tool.ts}`（驾驶舱正本 = [client-ui.md](docs/contracts/client-ui.md)）+ `scripts/doctor.mjs`（只读） |
+| [`packages/deep-research-pack/`](packages/deep-research-pack/AGENTS.md) | 唯一自写包：`presets/` + `workers/` + `content/`（随包只读研究手册与 run 模板）+ `cordis.patch.yml` + `src/{index.ts,host,content,startup,defaults,fetch-fallback,guards,client,lib,method-library-tool.ts,method-library-io.ts,session-log-fallback.ts,session-title-fallback.ts}`（驾驶舱正本 = [client-ui.md](docs/contracts/client-ui.md)）+ `scripts/doctor.mjs`（只读） |
 | [`docs/`](docs/README.md) | 现行架构与合同（最大 2 层、零数字前缀）：顶层 5 锚点（`README` / `AGENTS` / `architecture` / `testing` / `policy`）+ `contracts/` + `guides/` + `reference/`（含 3 份 `.generated.md` 自动参考） |
 | [`notes/`](notes/AGENTS.md) | 开发记忆与决策理由：`proposed/`（需评审 RFC）→ `implemented/`（活决定）→ `archived/`（冻结，含事故复盘）；`rejected/`（否决+重启条件） |
 | [`_backlog/`](_backlog/AGENTS.md) | 问题澄清与证据池：`issues/`、`bugs/`、`research/`、`methods/`、[`triggers.md`](_backlog/triggers.md)、`_archived/`（手册 = [_backlog/README.md](_backlog/README.md)） |

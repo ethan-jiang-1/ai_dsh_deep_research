@@ -6,7 +6,7 @@ opened: 2026-11-28
 
 # BUG-463：claims-verdicts 仅读最高轮 `verdicts-r<N>.json`，多批拆文件时前批裁决在驾驶舱变 `UNVERIFIED`
 
-> 严重级别：P0｜发现：2026-11-28｜状态：已修 — `claims-verdicts.ts` 按轮次升序合并多文件裁决（高轮覆盖同 ID、坏文件 fail-loud）、`verdicts.json` 模板改双批单轮、`verdict-audit-core.mjs` 补批/轮歧义诊断，去向：implemented — [2026-11-28-run-fidelity-and-gate-accuracy-fixes](../../../notes/implemented/bug-fix/2026-11-28-run-fidelity-and-gate-accuracy-fixes.md)，审查：agent（2026-11-28）
+> 严重级别：P0｜发现：2026-11-28｜状态：已修 — `claims-verdicts.ts` 按轮次升序合并多文件裁决（高轮覆盖同 ID、坏文件 fail-loud）、`verdicts.json` 模板改双批单轮、`verdict-audit-core.mjs` 补批/轮歧义诊断，去向：implemented — [2026-11-28-run-fidelity-and-gate-accuracy-fixes](../../../notes/archived/bug-fix/2026-11-28-run-fidelity-and-gate-accuracy-fixes.md)，审查：agent（2026-11-28）
 
 ## 症状
 
@@ -20,7 +20,7 @@ opened: 2026-11-28
 - DSH 不变量：fail-loud
 - 触及面：pack 公共行为 — 影响所有多批 claim 复核的运行态 bundle 投影
 - 授权：等人拍板（用户 2026-11-28 直派放行）
-- 批：2026-11-28-run-fidelity-batch — 同批卡：[BUG-464](./BUG-464-review-contract-false-red-on-table-major-and-bold-waiver.md)、[BUG-465](./BUG-465-plan-template-suggests-check-kind-and-lead-skips-backfill.md)、[BUG-466](./BUG-466-evidence-audit-misses-web-fetch-spills-and-inline-noise.md)、[BUG-467](./BUG-467-leads-gate-single-line-only-and-findings-contract-bypass.md)、[BUG-468](./BUG-468-reader-final-reintroduces-critic-rejected-claim.md)、[BUG-469](./BUG-469-long-run-compliance-drift-math-sections-and-batch-fetch.md)；批 Note：[2026-11-28-run-fidelity-and-gate-accuracy-fixes](../../../notes/implemented/bug-fix/2026-11-28-run-fidelity-and-gate-accuracy-fixes.md)
+- 批：2026-11-28-run-fidelity-batch — 同批卡：[BUG-464](./BUG-464-review-contract-false-red-on-table-major-and-bold-waiver.md)、[BUG-465](./BUG-465-plan-template-suggests-check-kind-and-lead-skips-backfill.md)、[BUG-466](./BUG-466-evidence-audit-misses-web-fetch-spills-and-inline-noise.md)、[BUG-467](./BUG-467-leads-gate-single-line-only-and-findings-contract-bypass.md)、[BUG-468](./BUG-468-reader-final-reintroduces-critic-rejected-claim.md)、[BUG-469](./BUG-469-long-run-compliance-drift-math-sections-and-batch-fetch.md)；批 Note：[2026-11-28-run-fidelity-and-gate-accuracy-fixes](../../../notes/archived/bug-fix/2026-11-28-run-fidelity-and-gate-accuracy-fixes.md)
 
 ## 复现
 
@@ -63,7 +63,7 @@ console.log(joinClaimsVerdicts(cv.claims, cv.verdicts).rows.map(r => r.status));
 
 ## 修复关联
 
-去向：implemented — [2026-11-28-run-fidelity-and-gate-accuracy-fixes](../../../notes/implemented/bug-fix/2026-11-28-run-fidelity-and-gate-accuracy-fixes.md)
+去向：implemented — [2026-11-28-run-fidelity-and-gate-accuracy-fixes](../../../notes/archived/bug-fix/2026-11-28-run-fidelity-and-gate-accuracy-fixes.md)
 
 ## 修复落地（2026-11-28）
 

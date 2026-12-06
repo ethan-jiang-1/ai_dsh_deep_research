@@ -6,7 +6,7 @@ opened: 2026-11-24
 
 # BUG-425：交付门只验回执哈希，`version≠1` / `gate.status=FAIL` / `slug` 不符一律放行（与观察面判据分叉）
 
-> 严重级别：P2 ｜ 发现：2026-11-24 ｜ 状态：已修 — 结论：交付门复用 pack 解码器判 schema + slug 对账（不再比驾驶舱更宽松），哈希对账保留；去向：implemented — 批 Note [2026-11-24-single-source-receipt-signature-topics](../../../notes/implemented/bug-fix/2026-11-24-single-source-receipt-signature-topics.md)；审查：agent — 机械门禁（lint / typecheck / spec / checks / verify）+ 定向回归；修复落地记录见下。
+> 严重级别：P2 ｜ 发现：2026-11-24 ｜ 状态：已修 — 结论：交付门复用 pack 解码器判 schema + slug 对账（不再比驾驶舱更宽松），哈希对账保留；去向：implemented — 批 Note [2026-11-24-single-source-receipt-signature-topics](../../../notes/archived/bug-fix/2026-11-24-single-source-receipt-signature-topics.md)；审查：agent — 机械门禁（lint / typecheck / spec / checks / verify）+ 定向回归；修复落地记录见下。
 
 ## 症状
 

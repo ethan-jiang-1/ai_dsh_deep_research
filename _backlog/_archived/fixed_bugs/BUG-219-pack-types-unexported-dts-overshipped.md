@@ -6,7 +6,7 @@ opened: 2026-11-17
 
 # BUG-219：tarball 的 `lib/types` 111 个 `.d.ts` 只有 7 个是 exports 类型入口——104 个内部类型随发布物出货
 
-> 严重级别：P2 ｜ 发现：2026-11-17 ｜ 状态：已修（用户 2026-11-17 放行 pack 触面并拍板：公开类型面 = exports.types 7 入口，内部 104 个不进包） — 结论：公开类型面收窄到 exports.types 7 入口；tarball 186→82 条目，104 个内部 d.ts 不再随包；去向：implemented — [批 Note](../../../notes/implemented/process/2026-11-17-shipped-boundary-self-contained.md)；审查：agent — 红证回放 + 全量 verify/test/pack.e2e（2026-11-17）
+> 严重级别：P2 ｜ 发现：2026-11-17 ｜ 状态：已修（用户 2026-11-17 放行 pack 触面并拍板：公开类型面 = exports.types 7 入口，内部 104 个不进包） — 结论：公开类型面收窄到 exports.types 7 入口；tarball 186→82 条目，104 个内部 d.ts 不再随包；去向：implemented — [批 Note](../../../notes/archived/process/2026-11-17-shipped-boundary-self-contained.md)；审查：agent — 红证回放 + 全量 verify/test/pack.e2e（2026-11-17）
 >
 > 位置：[packages/deep-research-pack/package.json](../../../packages/deep-research-pack/package.json) 的
 > `files`（`lib/**` + 仅 `!lib/types/**/*.js`）与 `exports.*.types`（7 个入口）；

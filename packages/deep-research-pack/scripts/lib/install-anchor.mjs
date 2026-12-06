@@ -156,7 +156,8 @@ export function findDshExecutableForAnchor({
 }
 
 /**
- * 规范化显式锚：目录补 package.json；文件可为任意 package.json。
+ * 规范化显式锚：目录依次检查 `<dir>/package.json` 与源码仓布局 `<dir>/apps/cli/package.json`；
+ * 文件须为 `@deepseek-ai/dsh` 安装清单。
  * @param {string} value - 用户输入（支持 `~`）。
  * @param {string} [home]
  * @returns {{ path: string, manifest: object, version: string, source: 'explicit' | 'env' }}
@@ -164,7 +165,19 @@ export function findDshExecutableForAnchor({
  */
 function explicitAnchor(value, source, home = homedir()) {
   const raw = resolvePathInput(value, home)
-  const path = existsSync(raw) && statSync(raw).isDirectory() ? join(raw, 'package.json') : raw
+  const isDir = existsSync(raw) && statSync(raw).isDirectory()
+  const path = isDir ? join(raw, 'package.json') : raw
+  if (isDir) {
+    const directManifest = existsSync(path) ? readManifest(path) : null
+    if (isDshAppManifest(directManifest)) {
+      return { path, manifest: directManifest, version: directManifest.version, source }
+    }
+    const monorepoCliPath = join(raw, 'apps', 'cli', 'package.json')
+    const monorepoManifest = existsSync(monorepoCliPath) ? readManifest(monorepoCliPath) : null
+    if (isDshAppManifest(monorepoManifest)) {
+      return { path: monorepoCliPath, manifest: monorepoManifest, version: monorepoManifest.version, source }
+    }
+  }
   if (!existsSync(path)) {
     throw new Error(`install anchor 不存在：${path}（需要 @deepseek-ai/dsh 安装目录或其 package.json）`)
   }

@@ -6,7 +6,7 @@ opened: 2026-11-18
 
 # BUG-290：skill 正文金标准只覆盖随包 15 个 SKILL.md——`.agents/skills` 开发技能无金标准
 
-> 严重级别：P2 ｜ 发现：2026-11-18 ｜ 状态：已修（2026-11-18）— 结论：skill 金标准含 .agents/skills（26 份）；去向：implemented — [批 Note](../../../notes/implemented/bug-fix/2026-11-18-low-confidence-20-round2.md)；审查：agent — 红证回放 + 全量 verify/test/pack.e2e
+> 严重级别：P2 ｜ 发现：2026-11-18 ｜ 状态：已修（2026-11-18）— 结论：skill 金标准含 .agents/skills（26 份）；去向：implemented — [批 Note](../../../notes/archived/bug-fix/2026-11-18-low-confidence-20-round2.md)；审查：agent — 红证回放 + 全量 verify/test/pack.e2e
 >
 > 探索轮 = [低置信区 20 卡（第 7 轮）](../settled_issues/2026-11-18-low-confidence-20-round2.md)。
 

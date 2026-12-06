@@ -6,7 +6,7 @@ opened: 2026-11-18
 
 # BUG-241：clean-room 的泄漏检查只硬编码 3 个包名——新增 peer 不会进入干净室判据
 
-> 严重级别：P2 ｜ 发现：2026-11-18 ｜ 状态：已修（2026-11-18）— 结论：探测集从 peerDependencies 全量派生（peerNamesOf）；三入口共用，新增 peer 自动覆盖；去向：implemented — [批 Note](../../../notes/implemented/bug-fix/2026-11-18-move-residuals-ii.md)；审查：agent — 红证回放 + 全量 verify/test/pack.e2e + 三干净室入口
+> 严重级别：P2 ｜ 发现：2026-11-18 ｜ 状态：已修（2026-11-18）— 结论：探测集从 peerDependencies 全量派生（peerNamesOf）；三入口共用，新增 peer 自动覆盖；去向：implemented — [批 Note](../../../notes/archived/bug-fix/2026-11-18-move-residuals-ii.md)；审查：agent — 红证回放 + 全量 verify/test/pack.e2e + 三干净室入口
 >
 > 位置：[checks/smoke/cold-start.entry.mjs](../../../checks/smoke/cold-start.entry.mjs) 第 51 行 ·
 > [checks/smoke/release.entry.mjs](../../../checks/smoke/release.entry.mjs) 第 243 行 ·

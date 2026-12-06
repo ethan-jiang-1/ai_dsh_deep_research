@@ -1,6 +1,7 @@
 # Agent Note: 预防性提交门与 CI 防退化闭环（防绿→黄/红滑坡）
 
 Status: implemented
+Archived: 2026-12-07
 
 ## Problem
 

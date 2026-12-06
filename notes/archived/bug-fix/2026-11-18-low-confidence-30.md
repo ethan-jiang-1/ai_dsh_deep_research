@@ -1,6 +1,7 @@
 # Agent Note: 低置信区第 8 轮：plan 门剩余/方法库 N/A/缓存身份/并发与端口（批 N：BUG-300…319）
 
 Status: implemented
+Archived: 2026-12-07
 
 ## Problem
 

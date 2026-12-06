@@ -6,7 +6,7 @@ opened: 2026-11-24
 
 # BUG-412：parseTopicsReport 的缩进子项正则缺 m 旗标，CRLF topics.md 的 must_answer 全丢→合规 run 被判 RED
 
-> 严重级别：P1 ｜ 发现：2026-11-24 ｜ 状态：已修 — 结论：逐行解析统一走 linesOf（剥 BOM + CRLF/CR 归一）；topics 在四种书写下同判；去向：implemented — 批 Note [2026-11-24-encoding-equivalence-and-gate-prerequisites](../../../notes/implemented/bug-fix/2026-11-24-encoding-equivalence-and-gate-prerequisites.md)；审查：agent — 机械门禁（lint / typecheck / spec / checks / verify）+ 定向回归；修复落地记录见下。
+> 严重级别：P1 ｜ 发现：2026-11-24 ｜ 状态：已修 — 结论：逐行解析统一走 linesOf（剥 BOM + CRLF/CR 归一）；topics 在四种书写下同判；去向：implemented — 批 Note [2026-11-24-encoding-equivalence-and-gate-prerequisites](../../../notes/archived/bug-fix/2026-11-24-encoding-equivalence-and-gate-prerequisites.md)；审查：agent — 机械门禁（lint / typecheck / spec / checks / verify）+ 定向回归；修复落地记录见下。
 
 ## 症状
 

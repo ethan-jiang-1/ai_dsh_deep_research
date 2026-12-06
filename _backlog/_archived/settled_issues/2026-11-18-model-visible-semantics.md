@@ -127,7 +127,7 @@ opened: 2026-11-18
 ## 收口（2026-11-18）
 
 10 张卡全部 `已修` 并归档到 [fixed 池](../fixed_bugs/README.md)；批 Note =
-[2026-11-18-model-visible-semantics](../../../notes/implemented/bug-fix/2026-11-18-model-visible-semantics.md)。
+[2026-11-18-model-visible-semantics](../../../notes/archived/bug-fix/2026-11-18-model-visible-semantics.md)。
 evidence 八字段/值域、findings gap/lens_gaps、scope_role、review 覆盖表/severity、
 protocol→final 映射、skill 正文 hash、probe 缓存键全部接上机械消费者。
 `pnpm verify` / `pnpm test` / `pack.e2e` 绿；红证回放见各卡 `fix-evidence`。

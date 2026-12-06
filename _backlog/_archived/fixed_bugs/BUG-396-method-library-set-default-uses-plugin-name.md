@@ -6,7 +6,7 @@ opened: 2026-11-23
 
 # BUG-396：method_library_set_default 的 action=set 分支误用插件名变量 name 对账，写盘后必抛错
 
-> 严重级别：P1 ｜ 发现：2026-11-23 ｜ 状态：已修 — 结论：set_default 的核对与回执只用请求名；未声明目标名不写盘；去向：implemented — 批 Note [2026-11-23-observation-read-failure-and-async-closeout](../../../notes/implemented/bug-fix/2026-11-23-observation-read-failure-and-async-closeout.md)；审查：agent — 机械门禁（lint / typecheck / spec / checks / verify）+ 定向回归；修复落地记录见下。
+> 严重级别：P1 ｜ 发现：2026-11-23 ｜ 状态：已修 — 结论：set_default 的核对与回执只用请求名；未声明目标名不写盘；去向：implemented — 批 Note [2026-11-23-observation-read-failure-and-async-closeout](../../../notes/archived/bug-fix/2026-11-23-observation-read-failure-and-async-closeout.md)；审查：agent — 机械门禁（lint / typecheck / spec / checks / verify）+ 定向回归；修复落地记录见下。
 
 ## 症状
 

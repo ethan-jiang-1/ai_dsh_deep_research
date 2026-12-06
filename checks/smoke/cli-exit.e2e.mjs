@@ -18,6 +18,11 @@ import { fileURLToPath } from 'node:url'
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..')
 const failures = []
 
+/**
+ * @param {string} label
+ * @param {string[]} args
+ * @param {{ env?: NodeJS.ProcessEnv, expect?: number, check?: (out: string) => string | null }} [opts]
+ */
 const run = (label, args, { env = process.env, expect, check } = {}) => {
   const result = spawnSync(process.execPath, args, { cwd: ROOT, encoding: 'utf8', env, timeout: 30000 })
   const out = `${result.stdout ?? ''}${result.stderr ?? ''}`.trim()

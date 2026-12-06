@@ -6,7 +6,7 @@ opened: 2026-11-23
 
 # BUG-393：method-of-question.ts 不兼容 CRLF / 全角冒号 / * 列表符，合法 question.md 退化成 unrecorded
 
-> 严重级别：P2 ｜ 发现：2026-11-23 ｜ 状态：已修 — 结论：方法节解析对齐 library-fold 口径（CRLF/BOM/全角冒号/列表符/加粗键）；去向：implemented — 批 Note [2026-11-23-observation-read-failure-and-async-closeout](../../../notes/implemented/bug-fix/2026-11-23-observation-read-failure-and-async-closeout.md)；审查：agent — 机械门禁（lint / typecheck / spec / checks / verify）+ 定向回归；修复落地记录见下。
+> 严重级别：P2 ｜ 发现：2026-11-23 ｜ 状态：已修 — 结论：方法节解析对齐 library-fold 口径（CRLF/BOM/全角冒号/列表符/加粗键）；去向：implemented — 批 Note [2026-11-23-observation-read-failure-and-async-closeout](../../../notes/archived/bug-fix/2026-11-23-observation-read-failure-and-async-closeout.md)；审查：agent — 机械门禁（lint / typecheck / spec / checks / verify）+ 定向回归；修复落地记录见下。
 
 ## 症状
 

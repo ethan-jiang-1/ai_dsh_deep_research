@@ -1,6 +1,7 @@
 # Agent Note: 通道镜像漂移的恢复快路径：client 产物标记同步 + 热载就绪判据
 
 Status: implemented
+Archived: 2026-12-07
 
 ## Problem
 

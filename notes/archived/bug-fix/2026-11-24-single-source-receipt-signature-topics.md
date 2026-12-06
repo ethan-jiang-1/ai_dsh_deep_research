@@ -1,6 +1,7 @@
 # Agent Note: 回执、判型与 topics 值解析的单一正本（BUG-424…430）：声称 ≠ 事实、同一签名同判、文法等价
 
 Status: implemented
+Archived: 2026-12-07
 
 ## Problem
 

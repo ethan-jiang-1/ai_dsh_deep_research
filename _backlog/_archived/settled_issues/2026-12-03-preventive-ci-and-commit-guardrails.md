@@ -6,7 +6,7 @@ closed: 2026-12-03
 
 # 推敲：预防性提交门与 CI/趋势预警闭环（防绿→黄/红滑坡）
 
-> 立卡：2026-12-03 ｜ 状态：已结 ｜ 类型：Process ｜ 结论倾向：现在做 ｜ 可关闭：是 ｜ 毕业载体：[2026-12-03-preventive-ci-and-commit-guardrails](../../../notes/implemented/process/2026-12-03-preventive-ci-and-commit-guardrails.md)
+> 立卡：2026-12-03 ｜ 状态：已结 ｜ 类型：Process ｜ 结论倾向：现在做 ｜ 可关闭：是 ｜ 毕业载体：[2026-12-03-preventive-ci-and-commit-guardrails](../../../notes/archived/process/2026-12-03-preventive-ci-and-commit-guardrails.md)
 
 **问题与期望结果：** 在 `bfb3ec46` 完成 12 维收口与 `0.3.10` 升版后，继续落地把“事后体检抓回退”前移到“日常提交与 CI 即时拦截”的预防性四步闭环：改 `src/` 提交时必过 `semantic-guardrails`、CI 必跑 `release:check` + `docs:check`、`verify` 提前打出近阈 `note` 预警、工程指令沉淀反回退与升版反向复核清单。
 
@@ -25,4 +25,4 @@ closed: 2026-12-03
 
 ## 关闭条件
 
-全部验收标准与独立对抗复核通过，持久化理由与权衡落入 [2026-12-03-preventive-ci-and-commit-guardrails](../../../notes/implemented/process/2026-12-03-preventive-ci-and-commit-guardrails.md)，本卡状态翻为 `已结`、`可关闭：是` 并直接归档于 `_backlog/_archived/settled_issues/`。
+全部验收标准与独立对抗复核通过，持久化理由与权衡落入 [2026-12-03-preventive-ci-and-commit-guardrails](../../../notes/archived/process/2026-12-03-preventive-ci-and-commit-guardrails.md)，本卡状态翻为 `已结`、`可关闭：是` 并直接归档于 `_backlog/_archived/settled_issues/`。

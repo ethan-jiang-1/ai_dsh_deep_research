@@ -111,7 +111,7 @@
 | profile 初始化 | `--from-default-profile web` | 同一条命令 | 同形 |
 | 安装源 | registry / tarball | `npm pack` 出的 tarball（`dsh plugin --profile <p> add file:`） | 同形 |
 | roster 写入者 | `dsh plugin --profile <p> add/remove` | 同一个命令（脚本不手写 `dsh.profile.bundles`） | 同形 |
-| 团队层版本 | 与 `dsh --version` 同 exact 版本 | 同（`LAYER_VER` 从**实际启动的 runtime** 派生） | 同形 |
+| 原生团队能力 | DSH 0.2.2 内置 Agent Teams（`dsh-base`/`dsh-web-app`） | 同（启动前核验 runtime 版本并清理遗留实验团队层） | 同形 |
 | profile 用户层 | 用户/设置页写 `cordis.patch.yml` | dev 不写；dev-only 行走 `--patch` 覆盖层 | 同形 |
 | 启动命令 | `dsh --profile deep-research` | 同一条（run-driver 只是驱动：漂移门 + probe + 呈交） | 同形 |
 | runtime | npm 全局 `dsh` | vendor **构建产物** `lib/bin.js`（同 pin 源码编译，≈3s；`DSH_RUN_RUNTIME=source` 退回 tsx 源码 ≈13s；`tools/env.sh` 拦截裸 dsh） | 允许差异（调试必需；同一 `--profile` 启动面） |

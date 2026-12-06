@@ -6,7 +6,7 @@
 # `node tools/channel/run-driver.mjs up --bootstrap`（或 `bash tools/channel/boot-run.sh`）。
 #
 # 多实例：DSH_DEV_HOME（隔离 home）、DSH_RUN_PROFILE、DSH_RUN_PORT、DSH_RUN_STATE_DIR。
-# 离线：团队层需 registry（或预装）、Playwright MCP 需 npx 首次拉取；本脚本不伪装离线可用。
+# 离线：Playwright MCP 需 npx 首次拉取（DSH 0.2.2 已原生内置 Agent Teams，无需额外团队层）；本脚本不伪装离线可用。
 #
 # 用法：bash tools/build/bootstrap.sh [--check]
 # --check 严格只读预检：不安装、不构建、不创建目录、不改写 git config。
@@ -127,7 +127,7 @@ if [ -f "$DSH_HOME/profiles/${_check_profile}/package.json" ]; then
 else
   echo "note profile ${_check_profile} 尚未装配（源码通道由 run-driver.mjs up 自动补装；直接运行 doctor.mjs 前需先装配）"
 fi
-echo "note 团队层需 registry（或预装）；Playwright MCP 首次需 npx 拉取——离线环境先预置"
+echo "note DSH 0.2.2 已原生内置 Agent Teams（无需额外团队层）；Playwright MCP 首次需 npx 拉取——离线环境先预置"
 if [ "$missing" -gt 0 ]; then
   echo "bootstrap: $missing 项未就绪（见上）" >&2
   exit 1

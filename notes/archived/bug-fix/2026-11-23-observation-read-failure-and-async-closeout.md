@@ -1,6 +1,7 @@
 # Agent Note: 观察面读失败、解析宽容与异步收尾（BUG-385…403）：读不到 ≠ 没有、放宽容错、失败出口必须解锁
 
 Status: implemented
+Archived: 2026-12-07
 
 ## Problem
 

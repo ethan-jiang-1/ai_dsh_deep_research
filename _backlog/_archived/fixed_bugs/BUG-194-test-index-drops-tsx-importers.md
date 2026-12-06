@@ -6,7 +6,7 @@ opened: 2026-11-15
 
 # BUG-194：test-index 的 importer 抓取漏掉 `.tsx`——6 个 client 模块在索引里永远「—」
 
-> 严重级别：P2 ｜ 发现：2026-11-15 ｜ 状态：已修 — importer 扩展名闭集加 `.tsx` + 独立非空抽查（去向：implemented — [批 E Note](../../../notes/implemented/bug-fix/2026-11-15-move-side-effect-guards.md)，审查：agent — 独立抽查红绿）（2026-11-16）
+> 严重级别：P2 ｜ 发现：2026-11-15 ｜ 状态：已修 — importer 扩展名闭集加 `.tsx` + 独立非空抽查（去向：implemented — [批 E Note](../../../notes/archived/bug-fix/2026-11-15-move-side-effect-guards.md)，审查：agent — 独立抽查红绿）（2026-11-16）
 >
 > 位置：[scripts/lib/tools/test-index.mjs](../../../scripts/lib/tools/test-index.mjs) 的 `importersUnder`；
 > 生成物 = [tests/INDEX.generated.md](../../../tests/INDEX.generated.md)；对账 =
@@ -80,7 +80,7 @@ grep -n 'method-library/views' tests/INDEX.generated.md
 
 ## 修复关联
 
-去向：implemented — [批 E 搬家副作用 Note](../../../notes/implemented/bug-fix/2026-11-15-move-side-effect-guards.md)。
+去向：implemented — [批 E 搬家副作用 Note](../../../notes/archived/bug-fix/2026-11-15-move-side-effect-guards.md)。
 修复已进树；本卡同变更归档。守卫 = `tests/checks/test-index.test.mjs` 的独立 `.tsx` 抽查
 （不复用生成器的 importer 过滤器）。
 

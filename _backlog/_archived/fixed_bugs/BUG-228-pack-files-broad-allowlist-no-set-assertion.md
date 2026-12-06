@@ -6,7 +6,7 @@ opened: 2026-11-17
 
 # BUG-228：`files` 是广白名单 + 负模式，`pack.e2e` 只验必需件在场——tarball 集合没有对账
 
-> 严重级别：P2 ｜ 发现：2026-11-17 ｜ 状态：已修（用户 2026-11-17 放行 pack 触面；files 显式允许集 + 集合断言） — 结论：files 显式允许集 + pack.e2e 集合断言（顶层/类型 = 公开合同反投影）；去向：implemented — [批 Note](../../../notes/implemented/process/2026-11-17-shipped-boundary-self-contained.md)；审查：agent — 红证回放 + 全量 verify/test/pack.e2e（2026-11-17）
+> 严重级别：P2 ｜ 发现：2026-11-17 ｜ 状态：已修（用户 2026-11-17 放行 pack 触面；files 显式允许集 + 集合断言） — 结论：files 显式允许集 + pack.e2e 集合断言（顶层/类型 = 公开合同反投影）；去向：implemented — [批 Note](../../../notes/archived/process/2026-11-17-shipped-boundary-self-contained.md)；审查：agent — 红证回放 + 全量 verify/test/pack.e2e（2026-11-17）
 >
 > 位置：[packages/deep-research-pack/package.json](../../../packages/deep-research-pack/package.json) 的 `files`；
 > [checks/smoke/pack.e2e.mjs](../../../checks/smoke/pack.e2e.mjs) 的 `required` 列表。

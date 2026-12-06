@@ -145,7 +145,7 @@ const boot = async () => {
   } catch (e) {
     // 启动失败（横幅超时 / web 早退）也不能留活口——原版直接 throw，child 成孤儿
     if (child !== null) {
-      try { process.kill(-child.pid, 'SIGKILL') } catch { child.kill('SIGKILL') }
+      try { if (child.pid !== undefined) process.kill(-child.pid, 'SIGKILL'); else child.kill('SIGKILL') } catch { child.kill('SIGKILL') }
     }
     const leak = await reclaimPort(PORT);
     if (leak !== null) console.error(`[preset.e2e] ${leak}`);
@@ -220,9 +220,9 @@ try {
   }
 } finally {
   // 双保险：先按进程拓扑杀（组杀），再按**端口**收割并验证——后者才是本修复的判据
-  try { process.kill(-child.pid, 'SIGTERM') } catch { child.kill('SIGTERM') }
+  try { if (child.pid !== undefined) process.kill(-child.pid, 'SIGTERM'); else child.kill('SIGTERM') } catch { child.kill('SIGTERM') }
   await sleep(300);
-  try { process.kill(-child.pid, 'SIGKILL') } catch { child.kill('SIGKILL') }
+  try { if (child.pid !== undefined) process.kill(-child.pid, 'SIGKILL'); else child.kill('SIGKILL') } catch { child.kill('SIGKILL') }
   const leak = await reclaimPort(PORT);
   if (leak !== null) { failures.push(leak); console.log(`  FAIL ${leak}`); }
   if (isolatedHome !== null) {

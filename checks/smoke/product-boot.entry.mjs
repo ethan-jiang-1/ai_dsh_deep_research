@@ -209,11 +209,11 @@ try {
   exitCode = 1
 } finally {
   if (child !== null) {
-    try { process.kill(-child.pid, 'SIGTERM') } catch { /* already gone */ }
+    try { if (child.pid !== undefined) process.kill(-child.pid, 'SIGTERM'); else child.kill('SIGTERM') } catch { /* already gone */ }
     if (child.exitCode === null) {
       await new Promise((resolveExit) => {
-        const timer = setTimeout(resolveExit, 3000)
-        child.once('exit', () => { clearTimeout(timer); resolveExit() })
+        const timer = setTimeout(() => resolveExit(undefined), 3000)
+        child.once('exit', () => { clearTimeout(timer); resolveExit(undefined) })
       })
     }
   }

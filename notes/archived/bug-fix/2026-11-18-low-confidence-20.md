@@ -1,6 +1,7 @@
 # Agent Note: 低置信区 20 卡：run 合同的字段/值域/外键/浅检（批 L：BUG-260…279）
 
 Status: implemented
+Archived: 2026-12-07
 
 ## Problem
 

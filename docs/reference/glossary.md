@@ -19,7 +19,7 @@
 | 读者版终稿 | reader-facing final（本仓原生；canonical 的派生压缩，不是第二份事实） | `final/readable.md` → `final/readable-vN.md`（同版交付件）+ lead 的 `reader-final` skill + node-gate 门C + [contracts/client-ui.md](../contracts/client-ui.md) 终稿页签双视图 |
 | 研究工作区 | workspace / Session `cwd` | 用户目录；run bundle/方法库/归档在此；[contracts/run-forms.md](../contracts/run-forms.md) |
 | 研究手册注入（content） | `ctx.systemPrompt.context()` 的 runtime context（包内文本） | `packages/deep-research-pack/src/content/` → `content/manual.md`；用户项目自己的 `AGENTS.md` 仍走 `agent-instructions`（冲突时项目优先） |
-| custom profile | 用户自建的具名组装（`dsh.profile`） | `deep-research`：`--from-default-profile web` → 本包 → 团队层；不发布 profile 目录；D40/D41 |
+| custom profile | 用户自建的具名组装（`dsh.profile`） | `deep-research`：`--from-default-profile web` → 本包（DSH 0.2.2 已内置原生 Agent Teams）；不发布 profile 目录；D40/D41 |
 | shipped template / application-owned profile | DSH profile 归属 | `web`/`headless`/`sdk` 等随 DSH 提供；`desktop` 归官方 Desktop；本包只用 custom profile |
 | app surface | profile 起的 surface | 本包 = Web（`dsh.client.platform: web`）；Desktop 仅互操作；headless/SDK/ACP 不支持 |
 | 启动行（startup row） | Host 插件行（bundle insert） | `packages/deep-research-pack/src/startup/`：读 `DEEP_RESEARCH_WORKSPACE`/设置文件 → 登记 Workspace → best-effort Lead 会话；D40 |

@@ -6,7 +6,7 @@ opened: 2026-11-18
 
 # BUG-287：protocol `gates.critic: light` 与 report 同判，没有轻量审查行为
 
-> 严重级别：P2 ｜ 发现：2026-11-18 ｜ 状态：已修（2026-11-18）— 结论：claimPolicyOf：light=claims only，report/none 不要求 claims；去向：implemented — [批 Note](../../../notes/implemented/bug-fix/2026-11-18-low-confidence-20-round2.md)；审查：agent — 红证回放 + 全量 verify/test/pack.e2e
+> 严重级别：P2 ｜ 发现：2026-11-18 ｜ 状态：已修（2026-11-18）— 结论：claimPolicyOf：light=claims only，report/none 不要求 claims；去向：implemented — [批 Note](../../../notes/archived/bug-fix/2026-11-18-low-confidence-20-round2.md)；审查：agent — 红证回放 + 全量 verify/test/pack.e2e
 >
 > 探索轮 = [低置信区 20 卡（第 7 轮）](../settled_issues/2026-11-18-low-confidence-20-round2.md)。
 

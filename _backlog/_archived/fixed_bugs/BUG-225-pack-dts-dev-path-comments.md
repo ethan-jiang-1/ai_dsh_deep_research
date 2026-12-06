@@ -6,7 +6,7 @@ opened: 2026-11-17
 
 # BUG-225：发布物 `lib/types/**/*.d.ts` 10 个文件带开发面路径注释（`tests/`、`checks/`、`_backlog/`）
 
-> 严重级别：P2 ｜ 发现：2026-11-17 ｜ 状态：已修（自授权 P2：改源注释 + 加扫描） — 结论：.d.ts 开发面注释清零；类型集合收窄后仅 7 个公开入口；去向：implemented — [批 Note](../../../notes/implemented/process/2026-11-17-shipped-boundary-self-contained.md)；审查：agent — 红证回放 + 全量 verify/test/pack.e2e（2026-11-17）
+> 严重级别：P2 ｜ 发现：2026-11-17 ｜ 状态：已修（自授权 P2：改源注释 + 加扫描） — 结论：.d.ts 开发面注释清零；类型集合收窄后仅 7 个公开入口；去向：implemented — [批 Note](../../../notes/archived/process/2026-11-17-shipped-boundary-self-contained.md)；审查：agent — 红证回放 + 全量 verify/test/pack.e2e（2026-11-17）
 >
 > 位置：`packages/deep-research-pack/lib/types` 下 10 个
 > `.d.ts`（随 tarball 发布）；源 = `packages/deep-research-pack/src/**`。

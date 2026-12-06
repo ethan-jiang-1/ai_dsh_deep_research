@@ -25,6 +25,7 @@
     "build": "node checks/lib/harness/vendor-artifacts.mjs && pnpm --filter dsh-deep-research-pack build",
     "lint": "oxlint --report-unused-disable-directives-severity=error packages/deep-research-pack/src checks tools tests",
     "typecheck": "tsc -b packages/deep-research-pack --pretty false && tsc -p tsconfig.scripts.json --pretty false",
+    "typecheck:noemit": "tsc --noEmit -p packages/deep-research-pack/tsconfig.host.json --pretty false && tsc --noEmit -p packages/deep-research-pack/tsconfig.client.json --pretty false && tsc --noEmit -p tsconfig.scripts.json --pretty false",
     "release:check": "node checks/release/release-check.mjs",
     "dsh": "node --import tsx/esm vendor/dsh/apps/cli/src/bin.ts",
     "demo": "node tools/channel/demo-showcase.mjs",

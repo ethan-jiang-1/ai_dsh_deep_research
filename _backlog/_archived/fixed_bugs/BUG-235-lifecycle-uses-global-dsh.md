@@ -6,7 +6,7 @@ opened: 2026-11-17
 
 # BUG-235：`lifecycle.entry` 用 PATH 上的全局 `dsh`/`pnpm`——peer 缺口由全局 DSH 兜底，pinned 版本未验
 
-> 严重级别：P2 ｜ 发现：2026-11-17 ｜ 状态：已修（自授权 P2：测试边界） — 结论：lifecycle 默认钉版 dsh + dsh --version ∈ engines.dsh；--global-dsh 仅对照；去向：implemented — [批 Note](../../../notes/implemented/bug-fix/2026-11-17-runtime-deps-install-boundary.md)；审查：agent — 红证回放 + 全量 verify/test/pack.e2e + 干净室三入口（2026-11-17）
+> 严重级别：P2 ｜ 发现：2026-11-17 ｜ 状态：已修（自授权 P2：测试边界） — 结论：lifecycle 默认钉版 dsh + dsh --version ∈ engines.dsh；--global-dsh 仅对照；去向：implemented — [批 Note](../../../notes/archived/bug-fix/2026-11-17-runtime-deps-install-boundary.md)；审查：agent — 红证回放 + 全量 verify/test/pack.e2e + 干净室三入口（2026-11-17）
 >
 > 位置：[checks/smoke/lifecycle.entry.mjs](../../../checks/smoke/lifecycle.entry.mjs) 第 12 行
 > （「前置：PATH 上有 `dsh` 与 `pnpm`」）、第 84–89 行（`mkdtemp(tmpdir())` + `spawn` `dsh`）、

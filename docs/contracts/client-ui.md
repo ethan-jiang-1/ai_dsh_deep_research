@@ -164,6 +164,7 @@
 | Honor public contracts on BOTH sides | `readArtifact` 为唯一 `RunView.read` 入口且 JSON 强制传 `{ decoder }`；Skill/模板样例与门禁 parser 双向对账 | `semantic-guardrails.test.mjs` + `skill-parser-contract.spec.mjs` |
 | Identity, initial state & disposal | 异步状态收进纯 Reducer + 原子 `reset-session`；`AbortController` 必 `.abort()` 回收；`catch` 禁静默吞错（例外标 `@silent-catch:`） | `semantic-guardrails.test.mjs` + Reducer/Feed 行为测试 |
 | Narrow injection face / Timing correctness / Choke points | 页签组件通过 `*Injected` 窄接口注入；面板/会话/目录动作走 `rightbar-nav` / `hubNav` / `directory-browse` 唯一门面；异步 I/O `useEffect` 禁把 `t` 放进 deps；JSX `follow`/`runSource` 禁传内联箭头/函数表达式防重渲染流撕裂；`onClick` 禁直传非 `Event` 参数；宿主覆盖 CSS 选择器经 `COCKPIT_HOST_OVERRIDE_SELECTORS` 同源导出 | `client-keys` / `semantic-guardrails.test.mjs` / `client-load.entry` |
+| Native UI primitives upgrade boundary | 驾驶舱刻意复用 `@deepseek-ai/dsh-client-ui-primitives` 与 `@deepseek-ai/dsh-client-ui-slots` 以保持原生外观与 `--dsw-*` token 一致；因上游 `dsh-doc/practices.md` 提示原语导出可随小版本调整，全部运行时具名导入必须受真实 vendor TypeChecker 值导出契约守卫（换 pin 即秒级捕获移除/改签） | `tests/vendor/client-primitives.vendor.spec.mjs` + `pack-deps` + `client-load.entry` |
 
 ### 5.2 高危接缝登记表（Seam Hazard Register）
 

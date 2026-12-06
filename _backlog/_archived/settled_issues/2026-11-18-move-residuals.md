@@ -116,7 +116,7 @@ opened: 2026-11-18
 ## 收口（2026-11-18）
 
 10 张卡全部 `已修` 并归档到 [fixed 池](../fixed_bugs/README.md)；批 Note =
-[2026-11-18-move-residuals-ii](../../../notes/implemented/bug-fix/2026-11-18-move-residuals-ii.md)。
+[2026-11-18-move-residuals-ii](../../../notes/archived/bug-fix/2026-11-18-move-residuals-ii.md)。
 干净室按 profile 解析 + peer 全量探测；run-driver/boot-run 守卫覆盖直起入口；发布面 dev-root 补
 `src`/`packages` 并清掉 24 个源文件注释；pack-deps 抽动态 import + host allowlist；owner 规则走
 helper 间接闭包；发布 manifest 删除 scripts。`pnpm verify` / `pnpm test` / `pack.e2e` /

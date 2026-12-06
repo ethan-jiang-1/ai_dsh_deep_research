@@ -20,6 +20,7 @@
 | `pnpm build` | 需 vendor 构建产物 | 构建 `packages/deep-research-pack` 双半产物（`tsc -b . && tsdown` → `lib/`） |
 | `pnpm lint` | keyless | 运行 `oxlint --report-unused-disable-directives-severity=error` 扫描 pack `src/`、`checks/`、`tools/` 与 `tests/` |
 | `pnpm typecheck` | pack 半需 vendor 构建产物 | 运行 `tsc -b packages/deep-research-pack` + `tsc -p tsconfig.scripts.json`（含脚本 `checkJs`） |
+| `pnpm typecheck:noemit` | pack 半需 vendor 构建产物（纯只读） | 纯 `--noEmit` 校验 pack host/client 双半与脚本 `checkJs`（不写 `lib/types` 或 `.tsbuildinfo`） |
 | `pnpm typecheck:tests` | keyless（只读报告） | 测试件 `checkJs` 棘轮（`tools/test/checkjs-baseline.mjs`：报总量 vs 基线、回归与新文件；`--lower` 只降不升） |
 | `pnpm release:check` | keyless（只读） | 发布/移交锚检查（`node checks/release/release-check.mjs`；支持 `--handoff` / `--receiver`） |
 | `pnpm dsh` | 需 vendor 构建产物 | 直接从钉版 `vendor/dsh` 源码运行机制基线 CLI（等价 `tools/env.sh` 的 `dsh` 函数） |

@@ -6,7 +6,7 @@ opened: 2026-11-17
 
 # BUG-231：`shipped-surface.test` 的源侧扫描漏 `content/**/*.js` 与 `locale*`——push 绿，nightly 才红
 
-> 严重级别：P2 ｜ 发现：2026-11-17 ｜ 状态：已修（自授权 P2：测试覆盖） — 结论：源侧扫描集由 files 允许集派生（覆盖 content/**/*.js 与 locale*），pack.e2e 断言发布文本集 ⊆ 源侧集；去向：implemented — [批 Note](../../../notes/implemented/bug-fix/2026-11-17-runtime-deps-install-boundary.md)；审查：agent — 红证回放 + 全量 verify/test/pack.e2e + 干净室三入口（2026-11-17）
+> 严重级别：P2 ｜ 发现：2026-11-17 ｜ 状态：已修（自授权 P2：测试覆盖） — 结论：源侧扫描集由 files 允许集派生（覆盖 content/**/*.js 与 locale*），pack.e2e 断言发布文本集 ⊆ 源侧集；去向：implemented — [批 Note](../../../notes/archived/bug-fix/2026-11-17-runtime-deps-install-boundary.md)；审查：agent — 红证回放 + 全量 verify/test/pack.e2e + 干净室三入口（2026-11-17）
 >
 > 位置：[tests/checks/shipped-surface.test.mjs](../../../tests/checks/shipped-surface.test.mjs) 的
 > `shippedSources()`（第 38–42 行）；对照 = [checks/smoke/pack.e2e.mjs](../../../checks/smoke/pack.e2e.mjs)

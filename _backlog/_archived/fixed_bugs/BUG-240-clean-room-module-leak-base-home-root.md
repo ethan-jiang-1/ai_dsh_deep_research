@@ -6,7 +6,7 @@ opened: 2026-11-18
 
 # BUG-240：clean-room 的 moduleLeakOf 从 `home` 根解析——profile 里的仓内依赖泄漏永远看不见
 
-> 严重级别：P2 ｜ 发现：2026-11-18 ｜ 状态：已修（2026-11-18）— 结论：moduleLeakOf 解析基改 home/profiles/<profile>；profile 缺席红；home 根泄漏仍可达（向上解析）；去向：implemented — [批 Note](../../../notes/implemented/bug-fix/2026-11-18-move-residuals-ii.md)；审查：agent — 红证回放 + 全量 verify/test/pack.e2e + 三干净室入口
+> 严重级别：P2 ｜ 发现：2026-11-18 ｜ 状态：已修（2026-11-18）— 结论：moduleLeakOf 解析基改 home/profiles/<profile>；profile 缺席红；home 根泄漏仍可达（向上解析）；去向：implemented — [批 Note](../../../notes/archived/bug-fix/2026-11-18-move-residuals-ii.md)；审查：agent — 红证回放 + 全量 verify/test/pack.e2e + 三干净室入口
 >
 > 位置：[checks/lib/harness/clean-room.mjs](../../../checks/lib/harness/clean-room.mjs) 的 `moduleLeakOf`（第 66–73 行）；
 > 消费方 = `checks/smoke/{cold-start,release,lifecycle}.entry.mjs`。

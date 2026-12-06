@@ -1,6 +1,7 @@
 # Agent Note: 抓取回退本地超时分类修复与协议自定义节跨语言收口
 
 Status: implemented
+Archived: 2026-12-07
 
 ## Problem
 

@@ -1,6 +1,7 @@
 # Agent Note: 驾驶舱侧栏/快捷键、终稿与简报、研究状态、方法库与默认指令跨面故障收口（BUG-532..556）
 
 Status: implemented
+Archived: 2026-12-07
 
 ## Problem
 

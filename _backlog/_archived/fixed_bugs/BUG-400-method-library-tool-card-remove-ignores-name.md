@@ -6,7 +6,7 @@ opened: 2026-11-23
 
 # BUG-400：MethodLibraryToolCard 对 method_library_remove 只读 args.entry 忽略 args.name，卡片名称永远退化成「方法条目」
 
-> 严重级别：P2 ｜ 发现：2026-11-23 ｜ 状态：已修 — 结论：remove 卡从 args.name 取名称；upsert 仍从 entry 标题取（负控）；去向：implemented — 批 Note [2026-11-23-observation-read-failure-and-async-closeout](../../../notes/implemented/bug-fix/2026-11-23-observation-read-failure-and-async-closeout.md)；审查：agent — 机械门禁（lint / typecheck / spec / checks / verify）+ 定向回归；修复落地记录见下。
+> 严重级别：P2 ｜ 发现：2026-11-23 ｜ 状态：已修 — 结论：remove 卡从 args.name 取名称；upsert 仍从 entry 标题取（负控）；去向：implemented — 批 Note [2026-11-23-observation-read-failure-and-async-closeout](../../../notes/archived/bug-fix/2026-11-23-observation-read-failure-and-async-closeout.md)；审查：agent — 机械门禁（lint / typecheck / spec / checks / verify）+ 定向回归；修复落地记录见下。
 
 ## 症状
 

@@ -30,7 +30,7 @@ opened: 2026-11-17
 
 - **结构事实**：三根（`checks/` judge、`probes/` show、`tools/` operate）+ 子组；`scripts/`、`dev/`、
   `probes/run/` 只作为退役名活在 `checks/test-path-redirects.json`；测试镜像保留、合同桶不改名、结构冻结
-  （[维护层对齐 Note](../../../notes/implemented/process/2026-11-17-maintenance-layer-alignment.md)）。
+  （[维护层对齐 Note](../../../notes/archived/process/2026-11-17-maintenance-layer-alignment.md)）。
 - **兼容层**：账本 append-only + 链式解析（预扫时 575 条，本次归档 +1；57 条两跳；`md-links` 实跑
   307 条链接经账本解析）；活文档不得依赖账本，账本只服务冻结层（[guides/68 §6](../../../docs/guides/68-surface-contract.md)）。
 - **证据频率**：push 门 = `keyless`（verify + test，0 条 smoke）；nightly = 11 条 `tier: ci` smoke

@@ -6,7 +6,7 @@ opened: 2026-11-23
 
 # BUG-403：protocol-audit.mjs 自写方法库影子解析使用 startsWith('## ' + name) 前缀撞库，且缺库时误将 undefined 吞成 null
 
-> 严重级别：P2 ｜ 发现：2026-11-23 ｜ 状态：已修 — 结论：条目解析复用 foldLibrary 精确匹配；未提供/undefined/null 三态按 hasOwnProperty 区分；去向：implemented — 批 Note [2026-11-23-observation-read-failure-and-async-closeout](../../../notes/implemented/bug-fix/2026-11-23-observation-read-failure-and-async-closeout.md)；审查：agent — 机械门禁（lint / typecheck / spec / checks / verify）+ 定向回归；修复落地记录见下。
+> 严重级别：P2 ｜ 发现：2026-11-23 ｜ 状态：已修 — 结论：条目解析复用 foldLibrary 精确匹配；未提供/undefined/null 三态按 hasOwnProperty 区分；去向：implemented — 批 Note [2026-11-23-observation-read-failure-and-async-closeout](../../../notes/archived/bug-fix/2026-11-23-observation-read-failure-and-async-closeout.md)；审查：agent — 机械门禁（lint / typecheck / spec / checks / verify）+ 定向回归；修复落地记录见下。
 
 ## 症状
 

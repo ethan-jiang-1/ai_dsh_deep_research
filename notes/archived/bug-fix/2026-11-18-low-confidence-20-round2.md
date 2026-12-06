@@ -1,6 +1,7 @@
 # Agent Note: 低置信区第 7 轮：plan 门/覆盖金标准/缓存身份（批 M：BUG-280…299）
 
 Status: implemented
+Archived: 2026-12-07
 
 ## Problem
 

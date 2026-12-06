@@ -6,7 +6,7 @@ opened: 2026-11-24
 
 # BUG-421：topics 缺 `scope_role` 时侦察覆盖门变成空门（删一个字段即可让覆盖缺口永不报警）
 
-> 严重级别：P1 ｜ 发现：2026-11-24 ｜ 状态：已修 — 结论：scope_role 缺失 = RED（判据前提不得为空）；显式 synthesis 仍免覆盖要求；去向：implemented — 批 Note [2026-11-24-encoding-equivalence-and-gate-prerequisites](../../../notes/implemented/bug-fix/2026-11-24-encoding-equivalence-and-gate-prerequisites.md)；审查：agent — 机械门禁（lint / typecheck / spec / checks / verify）+ 定向回归；修复落地记录见下。
+> 严重级别：P1 ｜ 发现：2026-11-24 ｜ 状态：已修 — 结论：scope_role 缺失 = RED（判据前提不得为空）；显式 synthesis 仍免覆盖要求；去向：implemented — 批 Note [2026-11-24-encoding-equivalence-and-gate-prerequisites](../../../notes/archived/bug-fix/2026-11-24-encoding-equivalence-and-gate-prerequisites.md)；审查：agent — 机械门禁（lint / typecheck / spec / checks / verify）+ 定向回归；修复落地记录见下。
 
 ## 症状
 

@@ -6,7 +6,7 @@ opened: 2026-11-24
 
 # BUG-416：run-kickoff 用 UTC 切片写 §Decisions 日期，本地 00:00–08:00 窗口记账成前一天
 
-> 严重级别：P2 ｜ 发现：2026-11-24 ｜ 状态：已修 — 结论：人读日期统一走 localDateStr（run-kickoff / runtime-clean）；UTC 切片守卫扫 tools/checks；去向：implemented — 批 Note [2026-11-24-encoding-equivalence-and-gate-prerequisites](../../../notes/implemented/bug-fix/2026-11-24-encoding-equivalence-and-gate-prerequisites.md)；审查：agent — 机械门禁（lint / typecheck / spec / checks / verify）+ 定向回归；修复落地记录见下。
+> 严重级别：P2 ｜ 发现：2026-11-24 ｜ 状态：已修 — 结论：人读日期统一走 localDateStr（run-kickoff / runtime-clean）；UTC 切片守卫扫 tools/checks；去向：implemented — 批 Note [2026-11-24-encoding-equivalence-and-gate-prerequisites](../../../notes/archived/bug-fix/2026-11-24-encoding-equivalence-and-gate-prerequisites.md)；审查：agent — 机械门禁（lint / typecheck / spec / checks / verify）+ 定向回归；修复落地记录见下。
 
 ## 症状
 

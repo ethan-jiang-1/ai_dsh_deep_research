@@ -1,6 +1,7 @@
 # Agent Note: 方法库、默认指令、终稿雷达、图谱配置与 Host 守卫跨面缺陷收口（BUG-557..594）
 
 Status: implemented
+Archived: 2026-12-07
 
 ## Problem
 

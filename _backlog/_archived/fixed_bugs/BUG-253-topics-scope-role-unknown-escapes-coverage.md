@@ -9,7 +9,7 @@ opened: 2026-11-18
 > 严重级别：P2 ｜ 发现：2026-11-18 ｜ 状态：已修（2026-11-18）
 >
 > 结论：scope_role 四值先校验再算覆盖；未知/大小写错红
-> 去向：implemented — [批 Note](../../../notes/implemented/bug-fix/2026-11-18-model-visible-semantics.md)
+> 去向：implemented — [批 Note](../../../notes/archived/bug-fix/2026-11-18-model-visible-semantics.md)
 > 审查：agent — 红证回放 + 全量 verify/test/pack.e2e
 >
 > 位置：[checks/lib/gates/node-gate-run-gates.mjs](../../../checks/lib/gates/node-gate-run-gates.mjs) 第 99–128 行

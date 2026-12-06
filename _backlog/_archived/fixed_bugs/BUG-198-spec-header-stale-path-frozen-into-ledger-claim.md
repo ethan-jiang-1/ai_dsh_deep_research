@@ -6,7 +6,7 @@ opened: 2026-11-15
 
 # BUG-198：搬家后 7 个 spec 的头注仍写旧路径，并被资产账的 uniqueClaim 固化成「不存在的事实」
 
-> 严重级别：P2 ｜ 发现：2026-11-15 ｜ 状态：已修 — 7 处头注改现路径 + asset-ledger claim 存在性判据（去向：implemented — [批 E Note](../../../notes/implemented/bug-fix/2026-11-15-move-side-effect-guards.md)，审查：agent — 假 claim 红 / 重生成绿）（2026-11-16）
+> 严重级别：P2 ｜ 发现：2026-11-15 ｜ 状态：已修 — 7 处头注改现路径 + asset-ledger claim 存在性判据（去向：implemented — [批 E Note](../../../notes/archived/bug-fix/2026-11-15-move-side-effect-guards.md)，审查：agent — 假 claim 红 / 重生成绿）（2026-11-16）
 >
 > 位置：7 个 spec 的首行自指注释（下表）；生成物 =
 > [tests/fixtures/asset-ledger/ledger.json](../../../tests/fixtures/asset-ledger/ledger.json) 的 `uniqueClaim`；
@@ -87,7 +87,7 @@ PY
 
 ## 修复关联
 
-去向：implemented — [批 E 搬家副作用 Note](../../../notes/implemented/bug-fix/2026-11-15-move-side-effect-guards.md)。
+去向：implemented — [批 E 搬家副作用 Note](../../../notes/archived/bug-fix/2026-11-15-move-side-effect-guards.md)。
 修复已进树；本卡同变更归档。7 处头注逐条等于现路径；`asset-ledger.test` 的 claim 路径检查
 常驻（防空 ≥10 条 claim）。
 

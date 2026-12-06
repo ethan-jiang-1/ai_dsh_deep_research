@@ -1,6 +1,7 @@
 # Agent Note: 发布面自足（批 H：BUG-219…228）
 
 Status: implemented
+Archived: 2026-12-07
 
 ## Problem
 

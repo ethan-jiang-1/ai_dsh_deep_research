@@ -6,7 +6,7 @@ opened: 2026-11-17
 
 # BUG-220：pack README 的用户段让用户跑 `node checks/smoke/…`——`checks/` 不在 tarball 里
 
-> 严重级别：P2 ｜ 发现：2026-11-17 ｜ 状态：已修（用户 2026-11-17 放行 pack/文档触面：用户段零 dev 命令，维护者折叠段保留） — 结论：README 用户段（折叠区外）零开发命令/路径；readme-shape 与 keyless 测试消费同一判据；去向：implemented — [批 Note](../../../notes/implemented/process/2026-11-17-shipped-boundary-self-contained.md)；审查：agent — 红证回放 + 全量 verify/test/pack.e2e（2026-11-17）
+> 严重级别：P2 ｜ 发现：2026-11-17 ｜ 状态：已修（用户 2026-11-17 放行 pack/文档触面：用户段零 dev 命令，维护者折叠段保留） — 结论：README 用户段（折叠区外）零开发命令/路径；readme-shape 与 keyless 测试消费同一判据；去向：implemented — [批 Note](../../../notes/archived/process/2026-11-17-shipped-boundary-self-contained.md)；审查：agent — 红证回放 + 全量 verify/test/pack.e2e（2026-11-17）
 >
 > 位置：[packages/deep-research-pack/README.md](../../../packages/deep-research-pack/README.md) 第 250/264 行
 > （zh 对应 [README.zh.md](../../../packages/deep-research-pack/README.zh.md) 第 234/248 行）；

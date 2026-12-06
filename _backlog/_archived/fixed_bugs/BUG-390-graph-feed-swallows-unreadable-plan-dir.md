@@ -6,7 +6,7 @@ opened: 2026-11-23
 
 # BUG-390：useGraphFeed 吞掉 plan/ 目录不可读，伪造「无旧图快照，不能 diff」
 
-> 严重级别：P2 ｜ 发现：2026-11-23 ｜ 状态：已修 — 结论：GraphFeedState.snapshotsState 区分 absent/unreadable；读失败不再伪装「无旧图快照」；去向：implemented — 批 Note [2026-11-23-observation-read-failure-and-async-closeout](../../../notes/implemented/bug-fix/2026-11-23-observation-read-failure-and-async-closeout.md)；审查：agent — 机械门禁（lint/typecheck/spec/checks/verify）+ 定向回归；修复落地记录见下。
+> 严重级别：P2 ｜ 发现：2026-11-23 ｜ 状态：已修 — 结论：GraphFeedState.snapshotsState 区分 absent/unreadable；读失败不再伪装「无旧图快照」；去向：implemented — 批 Note [2026-11-23-observation-read-failure-and-async-closeout](../../../notes/archived/bug-fix/2026-11-23-observation-read-failure-and-async-closeout.md)；审查：agent — 机械门禁（lint/typecheck/spec/checks/verify）+ 定向回归；修复落地记录见下。
 
 ## 症状
 

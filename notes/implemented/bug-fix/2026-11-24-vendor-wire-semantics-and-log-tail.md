@@ -92,7 +92,7 @@ Status: implemented
 >
 > 批索引/证据 = 逐卡 `json fix-evidence`（归档池 `_backlog/_archived/fixed_bugs/`）；
 > 本 Note 记决定理由、输掉的方案、实际验证与未证边界。
-> 前置批 = [2026-11-24 回执/判型/topics 单一正本](./2026-11-24-single-source-receipt-signature-topics.md)。
+> 前置批 = [2026-11-24 回执/判型/topics 单一正本](../../archived/bug-fix/2026-11-24-single-source-receipt-signature-topics.md)。
 
 ## Consequences
 

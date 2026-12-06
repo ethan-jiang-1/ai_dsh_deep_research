@@ -6,8 +6,8 @@ opened: 2026-11-22
 # 观察面真实性修复程序：BUG-356…360 的次序、流程与系统修法
 
 > 立卡：2026-11-22 ｜ 状态：已结 ｜ 类型：Task ｜ 结论倾向：现在做 ｜ 可关闭：是
-> 结论：五卡已修归档（356–360）；批 Note = [2026-11-22-observation-truthfulness](../../../notes/implemented/bug-fix/2026-11-22-observation-truthfulness.md)。
-> 去向：implemented — [2026-11-22-observation-truthfulness](../../../notes/implemented/bug-fix/2026-11-22-observation-truthfulness.md)
+> 结论：五卡已修归档（356–360）；批 Note = [2026-11-22-observation-truthfulness](../../../notes/archived/bug-fix/2026-11-22-observation-truthfulness.md)。
+> 去向：implemented — [2026-11-22-observation-truthfulness](../../../notes/archived/bug-fix/2026-11-22-observation-truthfulness.md)
 > 对象：5 张活跃 P2 卡（356–360），全部真浏览器已复现；现场 = `runtime/e2e/*-verdict.json` + `*.png`（gitignored）。
 > 执行载体 = 后续 goal 按 §4 阶段推进；本卡 = 批索引 + 决定账 + 卡→用例映射。
 > 方法 = [bug-to-fix §2 批模式](../../methods/bug-to-fix.md)；状态机 = [bugs/README](../../bugs/README.md)；证据主人 = [guides/60](../../../docs/guides/60-dev-loop.md)；
@@ -158,7 +158,7 @@ opened: 2026-11-22
 
 1. 全量/定向复跑：`pnpm verify`、`pnpm test`、`pnpm typecheck`、`pnpm build`、新浏览器入口 5 场景；
    `reviewing-a-delivery` 技能做跨面语义自审（**机械门禁不跳**）。
-2. 写批 Note（`notes/implemented/bug-fix/2026-11-22-observation-truthfulness.md`）：决定、输掉的方案、实际验证、判据形状、未证边界。
+2. 写批 Note（`notes/archived/bug-fix/2026-11-22-observation-truthfulness.md`）：决定、输掉的方案、实际验证、判据形状、未证边界。
 3. 同一次变更：5 卡 `fix-evidence` + `git mv` 到 `_archived/fixed_bugs/`；`bugs/README` 活跃/最近归档；
    批 Note；本卡 `已结` + `git mv` 到 `_archived/settled_issues/` + `issues/README`；`triggers.md` 的未证边界。
 4. `pnpm verify` 复跑（`staged-change-pairing` 要求卡与代码/测试同暂存集）；结束。
@@ -340,6 +340,6 @@ node --import tsx/esm checks/smoke/client-load.entry.mjs --seed tests/fixtures/c
 ### P3 收口
 
 - 语义自审：docs/design/40 四态与三态事实、guides/60 驾驶舱行、evaluation 加跑面、旧批 Note 互链同变更。
-- 批 Note = [2026-11-22-observation-truthfulness](../../../notes/implemented/bug-fix/2026-11-22-observation-truthfulness.md)。
+- 批 Note = [2026-11-22-observation-truthfulness](../../../notes/archived/bug-fix/2026-11-22-observation-truthfulness.md)。
 - 五卡 `已修` 归档 fixed 池；本卡 `已结` 归档；triggers 记 dev-only/en 装配/下一次 client-load 复跑。
 - 未跑边界：L2 安装/首启、真模型/snapshot、en 浏览器装配（见批 Note §残余）。

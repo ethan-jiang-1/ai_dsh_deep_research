@@ -6,7 +6,7 @@ opened: 2026-11-15
 
 # BUG-193：cdp-ask.entry 启动搬家前的探针路径——真模型档的干预面 spawn 不到文件
 
-> 严重级别：P2 ｜ 发现：2026-11-15 ｜ 状态：已修 — 探针改 `probes/browser/cdp-probe.mjs` + spawn 前缺失 exit 2；分段路径静态守卫（去向：implemented — [批 E Note](../../../notes/implemented/bug-fix/2026-11-15-move-side-effect-guards.md)，审查：agent — 前置红证 + 静态守卫红绿）（2026-11-16）
+> 严重级别：P2 ｜ 发现：2026-11-15 ｜ 状态：已修 — 探针改 `probes/browser/cdp-probe.mjs` + spawn 前缺失 exit 2；分段路径静态守卫（去向：implemented — [批 E Note](../../../notes/archived/bug-fix/2026-11-15-move-side-effect-guards.md)，审查：agent — 前置红证 + 静态守卫红绿）（2026-11-16）
 >
 > 位置：[scripts/smoke/cdp-ask.entry.mjs](../../../scripts/smoke/cdp-ask.entry.mjs) 第 131 行；
 > 真件 = [probes/browser/cdp-probe.mjs](../../../probes/browser/cdp-probe.mjs)（2026-11-10 `960f3b88` 探针迁根）。
@@ -72,7 +72,7 @@ git ls-files | grep cdp-probe
 
 ## 修复关联
 
-去向：implemented — [批 E 搬家副作用 Note](../../../notes/implemented/bug-fix/2026-11-15-move-side-effect-guards.md)。
+去向：implemented — [批 E 搬家副作用 Note](../../../notes/archived/bug-fix/2026-11-15-move-side-effect-guards.md)。
 修复已进树；本卡同变更归档。真模型档未跑（Y9 未授权）；本卡证据 = 前置负控（常量指回
 `scripts/probe/cdp-probe.mjs` → `cdp-ask.entry: cdp-probe 探针缺席（PROBE=…）——路径搬家未跟；
 本次未跑（exit 2）`，exit 2）+ 静态守卫红绿。

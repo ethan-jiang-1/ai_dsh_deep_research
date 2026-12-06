@@ -6,7 +6,7 @@ opened: 2026-11-24
 
 # BUG-428：`topics.md` 的 `lenses` 有三套读法——换一个 bullet 字符就静默丢掉全部 lens 义务
 
-> 严重级别：P2 ｜ 发现：2026-11-24 ｜ 状态：已修 — 结论：lenses 行文法单一正本 lensDeclarationOf（bullet/大小写/严格括号），lensScanOf 与其同源；去向：implemented — 批 Note [2026-11-24-single-source-receipt-signature-topics](../../../notes/implemented/bug-fix/2026-11-24-single-source-receipt-signature-topics.md)；审查：agent — 机械门禁（lint / typecheck / spec / checks / verify）+ 定向回归；修复落地记录见下。
+> 严重级别：P2 ｜ 发现：2026-11-24 ｜ 状态：已修 — 结论：lenses 行文法单一正本 lensDeclarationOf（bullet/大小写/严格括号），lensScanOf 与其同源；去向：implemented — 批 Note [2026-11-24-single-source-receipt-signature-topics](../../../notes/archived/bug-fix/2026-11-24-single-source-receipt-signature-topics.md)；审查：agent — 机械门禁（lint / typecheck / spec / checks / verify）+ 定向回归；修复落地记录见下。
 
 ## 症状
 

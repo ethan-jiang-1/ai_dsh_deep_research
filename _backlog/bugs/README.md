@@ -28,10 +28,10 @@
 
 - 2026-12-05：[驾驶舱快捷键所有权、离场守卫、全屏/分屏、草稿安全与引用导航批（BUG-640…656）](../_archived/settled_issues/2026-12-05-cockpit-shortcuts-fs-refs-17-bug-batch.md)（批 Note = [2026-12-05-cockpit-shortcuts-fs-refs-17-bug-batch](../../notes/implemented/bug-fix/2026-12-05-cockpit-shortcuts-fs-refs-17-bug-batch.md)；17 卡全部红→绿修复并归档至 [fixed 池](../_archived/fixed_bugs/README.md)，残余 = 646 桌面端四条命令的上游接管面、641/642/645 真机几何复测）
 
-- 2026-12-05：[打包门禁、方法库并发、Host 生命周期、纯折算与驾驶舱全量批（BUG-595…639）](../_archived/settled_issues/2026-12-05-cockpit-host-gates-full-bug-batch.md)（批 Note = [2026-12-05-cockpit-host-gates-full-bug-batch](../../notes/implemented/bug-fix/2026-12-05-cockpit-host-gates-full-bug-batch.md)；全量 45 卡完成红→绿修复与归档至 [fixed 池](../_archived/fixed_bugs/README.md)）
+- 2026-12-05：[打包门禁、方法库并发、Host 生命周期、纯折算与驾驶舱全量批（BUG-595…639）](../_archived/settled_issues/2026-12-05-cockpit-host-gates-full-bug-batch.md)（批 Note = [2026-12-05-cockpit-host-gates-full-bug-batch](../../notes/archived/bug-fix/2026-12-05-cockpit-host-gates-full-bug-batch.md)；全量 45 卡完成红→绿修复与归档至 [fixed 池](../_archived/fixed_bugs/README.md)）
 
-- 2026-12-04：[方法库、默认指令、终稿雷达、图谱配置、侧栏 Hub 与 Host 守卫全量批（BUG-557…594）](../_archived/settled_issues/2026-12-04-cockpit-host-guards-full-bug-batch.md)（批 Note = [2026-12-04-cockpit-host-guards-full-bug-batch](../../notes/implemented/bug-fix/2026-12-04-cockpit-host-guards-full-bug-batch.md)；全量 38 卡完成红→绿修复与归档至 [fixed 池](../_archived/fixed_bugs/README.md)）
-- 2026-12-04：[驾驶舱终稿、侧栏快捷键、状态轨道、方法库与冒烟缺陷批（BUG-532…556）](../_archived/settled_issues/2026-12-04-cockpit-final-sidebar-method-bug-batch.md)（批 Note = [2026-12-04-cockpit-final-sidebar-method-bug-batch](../../notes/implemented/bug-fix/2026-12-04-cockpit-final-sidebar-method-bug-batch.md)；全量完成红→绿修复与归档至 [fixed 池](../_archived/fixed_bugs/README.md)）
+- 2026-12-04：[方法库、默认指令、终稿雷达、图谱配置、侧栏 Hub 与 Host 守卫全量批（BUG-557…594）](../_archived/settled_issues/2026-12-04-cockpit-host-guards-full-bug-batch.md)（批 Note = [2026-12-04-cockpit-host-guards-full-bug-batch](../../notes/archived/bug-fix/2026-12-04-cockpit-host-guards-full-bug-batch.md)；全量 38 卡完成红→绿修复与归档至 [fixed 池](../_archived/fixed_bugs/README.md)）
+- 2026-12-04：[驾驶舱终稿、侧栏快捷键、状态轨道、方法库与冒烟缺陷批（BUG-532…556）](../_archived/settled_issues/2026-12-04-cockpit-final-sidebar-method-bug-batch.md)（批 Note = [2026-12-04-cockpit-final-sidebar-method-bug-batch](../../notes/archived/bug-fix/2026-12-04-cockpit-final-sidebar-method-bug-batch.md)；全量完成红→绿修复与归档至 [fixed 池](../_archived/fixed_bugs/README.md)）
 - 2026-12-03：[BUG-514](../_archived/fixed_bugs/BUG-514-cold-cache-miss-and-empty-sessions-render-untitled.md)（`已修` — Host 半插件启动冷对账（含历史 v4 `SESSION_QUERY_CORRUPT_SESSION` 多帧 zstd 原日志回退）+ 非空无标题重命名 + 活会话 `turn/end` 兜底，零修改 `vendor/dsh/`）、[BUG-512](../_archived/fixed_bugs/BUG-512-delivery-step-never-done-and-receipt-template.md)（`已修` — 交付后轨道终步推进 `done` + `delivered.json` 模板与定位指针校验）、[BUG-513](../_archived/fixed_bugs/BUG-513-status-retry-silent-and-stale-receipt-read.md)（`已修` — 重试在途禁用与双语结果反馈 + 过期中止扫描屏蔽）
 （2026-12-01 单张〔508〕：[508](../_archived/fixed_bugs/BUG-508-silent-zone-broadcast-recurrence-after-fix.md) 机制（派发后写 journal、对话零可见文本）+ 守卫入树后 3 场复测 = 2×PASS 0 + 1×narration；按卡上裁定落 D65 （interactive RED / narration MAJOR，均 exit 1）；守卫 = template-contract + silent-zone-core 22 例。
 
@@ -48,7 +48,7 @@
 
 ## 最近归档
 
-（2026-11-28 抓取回退超时归类与协议自定义节收口批〔2 张，488–489〕，批 Note = [2026-11-28-fetch-fallback-timeout-and-protocol-sections](../../notes/implemented/bug-fix/2026-11-28-fetch-fallback-timeout-and-protocol-sections.md)：
+（2026-11-28 抓取回退超时归类与协议自定义节收口批〔2 张，488–489〕，批 Note = [2026-11-28-fetch-fallback-timeout-and-protocol-sections](../../notes/archived/bug-fix/2026-11-28-fetch-fallback-timeout-and-protocol-sections.md)：
 [488](../_archived/fixed_bugs/BUG-488-fetch-fallback-local-timeout-misclassified-as-web-aborted.md) `fetch-fallback` 区分 `localSignal.aborted` 腿超时与 `callerAborted()`，归一 `WEB_FETCH_TIMEOUT`、补齐 URL 上下文并补真 `HttpFetchProvider` 零外网契约测试；
 [489](../_archived/fixed_bugs/BUG-489-protocol-audit-full-report-custom-sections-still-red.md) `research-brief` 约定 `output.sections` 仅用 6 内置键或交付语言 H2 节名，`protocol-audit-core` 对中文报告自定义英文 slug 在剩余中文 H2 数足够时降级 `final-sections-unmapped` warning。
 ）
@@ -69,7 +69,7 @@
 [482](../_archived/fixed_bugs/BUG-482-runsview-hitl2-gated-and-narrow-panel-layout-overflows.md) 解除 RunsView HITL2 门禁、新 slug 清旧交付、HeaderPill 读真回执与多面板容器响应式防溢。
 ）
 
-（2026-11-28 真实长 Run 门禁准确度与模板契约修复批〔12 张，463–469 / 483–487〕，批 Note = [2026-11-28-run-fidelity-and-gate-accuracy-fixes](../../notes/implemented/bug-fix/2026-11-28-run-fidelity-and-gate-accuracy-fixes.md)：
+（2026-11-28 真实长 Run 门禁准确度与模板契约修复批〔12 张，463–469 / 483–487〕，批 Note = [2026-11-28-run-fidelity-and-gate-accuracy-fixes](../../notes/archived/bug-fix/2026-11-28-run-fidelity-and-gate-accuracy-fixes.md)：
 [463](../_archived/fixed_bugs/BUG-463-claims-verdicts-drops-earlier-batch-files.md) 多批 verdicts*.json 升序合并与真模板对齐；
 [464](../_archived/fixed_bugs/BUG-464-review-contract-false-red-on-table-major-and-bold-waiver.md) review-contract 覆盖表首列、当轮 CRITICAL 节与加粗豁免对齐；
 [465](../_archived/fixed_bugs/BUG-465-plan-template-suggests-check-kind-and-lead-skips-backfill.md) plan.md 模板对齐 PLAN_KINDS 闭集并强化 task_id/剩余工作回填；
@@ -100,7 +100,7 @@
 [455](../_archived/fixed_bugs/BUG-455-config-ui-strings-render-raw-markdown-asterisks.md) 去纯文本星号；
 [456](../_archived/fixed_bugs/BUG-456-method-summary-shows-empty-incomplete-fields-on-name-issue.md) 名称校验/防空补齐；
 [457](../_archived/fixed_bugs/BUG-457-track-rail-rerun-arrow-misaligned-from-reentry-step.md) TrackRail ↺ 随步徽标；
-另 [435](../_archived/fixed_bugs/BUG-435-channel-drift-recovery-full-rebuild-only.md) 镜像快速同步归档，Note = [2026-11-26-channel-mirror-sync-fast-path](../../notes/implemented/process/2026-11-26-channel-mirror-sync-fast-path.md)。
+另 [435](../_archived/fixed_bugs/BUG-435-channel-drift-recovery-full-rebuild-only.md) 镜像快速同步归档，Note = [2026-11-26-channel-mirror-sync-fast-path](../../notes/archived/process/2026-11-26-channel-mirror-sync-fast-path.md)。
 ）
 
 （2026-11-27 驾驶舱 UX/UI 全量核查修复批〔15 张，436–450〕，批 Note = [2026-11-27-cockpit-ux-ui-audit-fixes](../../notes/archived/bug-fix/2026-11-27-cockpit-ux-ui-audit-fixes.md)：
@@ -137,7 +137,7 @@
 [384](../_archived/fixed_bugs/BUG-384-empty-plan-status-silent.md) 空 plan。
 ）
 
-（2026-11-23 观察面残余与跨面事实一致性批（8 张，369–376），批 Note = [2026-11-23-observation-residuals](../../notes/implemented/bug-fix/2026-11-23-observation-residuals.md)：
+（2026-11-23 观察面残余与跨面事实一致性批（8 张，369–376），批 Note = [2026-11-23-observation-residuals](../../notes/archived/bug-fix/2026-11-23-observation-residuals.md)：
 [369](../_archived/fixed_bugs/BUG-369-status-readiness-mismatch-misdiagnosed.md) 审查冲突；
 [370](../_archived/fixed_bugs/BUG-370-graph-empty-snapshot-blank-panel.md) 空快照；
 [371](../_archived/fixed_bugs/BUG-371-final-reader-stale-watch-audit-only.md) 显示件 watcher；
@@ -148,7 +148,7 @@
 [376](../_archived/fixed_bugs/BUG-376-defaults-valid-field-lost-on-unknown-key.md) defaults mixed（P0 复核 not-a-bug）。
 ）
 
-（2026-11-22 观察面工件真实性批（8 张，361–368），批 Note = [2026-11-22-observation-artifact-truth](../../notes/implemented/bug-fix/2026-11-22-observation-artifact-truth.md)：
+（2026-11-22 观察面工件真实性批（8 张，361–368），批 Note = [2026-11-22-observation-artifact-truth](../../notes/archived/bug-fix/2026-11-22-observation-artifact-truth.md)：
 [361](../_archived/fixed_bugs/BUG-361-status-question-read-failure-as-pending.md) question 读失败；
 [362](../_archived/fixed_bugs/BUG-362-status-receipt-read-failure-as-absent.md) 回执读失败；
 [363](../_archived/fixed_bugs/BUG-363-status-readiness-missing-false-green.md) readiness 未定；
@@ -159,7 +159,7 @@
 [368](../_archived/fixed_bugs/BUG-368-final-reader-unreadable-silent-fallback.md) 读者版读失败。
 ）
 
-（2026-11-22 观察面真实性批（5 张，356–360），批 Note = [2026-11-22-observation-truthfulness](../../notes/implemented/bug-fix/2026-11-22-observation-truthfulness.md)：
+（2026-11-22 观察面真实性批（5 张，356–360），批 Note = [2026-11-22-observation-truthfulness](../../notes/archived/bug-fix/2026-11-22-observation-truthfulness.md)：
 [356](../_archived/fixed_bugs/BUG-356-final-tab-ignores-delivered-version.md) 终稿地址版本；
 [357](../_archived/fixed_bugs/BUG-357-delivered-review-fail-contradiction.md) 交付×审查矩阵；
 [358](../_archived/fixed_bugs/BUG-358-status-bundle-read-failure-as-progress.md) bundle 读取失败；
@@ -170,37 +170,37 @@
 （2026-11-21 不再修的 12 张迁入[暂停池](../_archived/suspended_bugs/README.md)：320/321/322/323/324/325/326/330/331/332/337/339——8 张被 `71010fef` 的新启动所有权取代、2 张实现已入树而最终反控未跑、1 张为获批合同取向、1 张（330）已由 BUG-313 修复；用户直派，不按缺陷修，也不为它们制造修复证据。）
 
 （2026-11-19 批 N 第 8 轮（300–319），批 Note =
-[2026-11-18-low-confidence-30](../../notes/implemented/bug-fix/2026-11-18-low-confidence-30.md)：
+[2026-11-18-low-confidence-30](../../notes/archived/bug-fix/2026-11-18-low-confidence-30.md)：
 [300](../_archived/fixed_bugs/BUG-300-plan-owner-role-missing.md) [301](../_archived/fixed_bugs/BUG-301-plan-kind-missing.md) [302](../_archived/fixed_bugs/BUG-302-plan-task-id-missing.md) [303](../_archived/fixed_bugs/BUG-303-plan-remaining-none-with-active.md) [304](../_archived/fixed_bugs/BUG-304-plan-wave-section-nodes-unchecked.md) [305](../_archived/fixed_bugs/BUG-305-plan-snapshot-content-version-only.md) [306](../_archived/fixed_bugs/BUG-306-plan-plan-only-outside-wave.md) [307](../_archived/fixed_bugs/BUG-307-method-library-entry-undefined-na.md) [308](../_archived/fixed_bugs/BUG-308-probe-cache-mcp-omitted.md) [309](../_archived/fixed_bugs/BUG-309-run-driver-no-up-lock.md) [310](../_archived/fixed_bugs/BUG-310-boot-run-no-start-lock.md) [311](../_archived/fixed_bugs/BUG-311-review-coverage-count-evidence-only.md) [312](../_archived/fixed_bugs/BUG-312-evidence-threshold-all-evidence.md) [313](../_archived/fixed_bugs/BUG-313-output-length-heuristic.md) [314](../_archived/fixed_bugs/BUG-314-cold-start-not-nightly.md) [315](../_archived/fixed_bugs/BUG-315-cold-start-fixed-port.md) [316](../_archived/fixed_bugs/BUG-316-snapshot-fixed-port.md) [317](../_archived/fixed_bugs/BUG-317-client-load-fixed-port.md) [318](../_archived/fixed_bugs/BUG-318-channel-cache-symlink-ignored.md) [319](../_archived/fixed_bugs/BUG-319-probe-cache-write-nonatomic.md)。
 ）
 
 （2026-11-18 批 M 低置信区第 7 轮（280–299），批 Note =
-[2026-11-18-low-confidence-20-round2](../../notes/implemented/bug-fix/2026-11-18-low-confidence-20-round2.md)：
+[2026-11-18-low-confidence-20-round2](../../notes/archived/bug-fix/2026-11-18-low-confidence-20-round2.md)：
 [280](../_archived/fixed_bugs/BUG-280-plan-gate-malformed-table-pass.md) [281](../_archived/fixed_bugs/BUG-281-plan-gate-version-absent.md) [282](../_archived/fixed_bugs/BUG-282-plan-gate-columns-unchecked.md) [283](../_archived/fixed_bugs/BUG-283-plan-gate-wave-task-unchecked.md) [284](../_archived/fixed_bugs/BUG-284-plan-gate-remaining-content-shallow.md) [285](../_archived/fixed_bugs/BUG-285-plan-gate-snapshot-content-unchecked.md) [286](../_archived/fixed_bugs/BUG-286-claims-critical-exemption-any-string.md) [287](../_archived/fixed_bugs/BUG-287-protocol-critic-light-no-behavior.md) [288](../_archived/fixed_bugs/BUG-288-review-coverage-structural-only.md) [289](../_archived/fixed_bugs/BUG-289-method-library-path-bundle-parent.md) [290](../_archived/fixed_bugs/BUG-290-skill-golden-pack-only.md) [291](../_archived/fixed_bugs/BUG-291-snapshot-c-only-lead.md) [292](../_archived/fixed_bugs/BUG-292-client-load-role-picker-only.md) [293](../_archived/fixed_bugs/BUG-293-agents-skill-golden-missing.md) [294](../_archived/fixed_bugs/BUG-294-snapshot-render-cases-only-lead.md) [295](../_archived/fixed_bugs/BUG-295-client-load-method-editor-missing.md) [296](../_archived/fixed_bugs/BUG-296-probe-cache-profile-omitted.md) [297](../_archived/fixed_bugs/BUG-297-probe-cache-bootstrap-omitted.md) [298](../_archived/fixed_bugs/BUG-298-channel-cache-mtime-size-only.md) [299](../_archived/fixed_bugs/BUG-299-probe-cache-workspace-omitted.md)。
 ）
 
 （2026-11-18 批 L 低置信区 20 卡闭环（260–279），批 Note =
-[2026-11-18-low-confidence-20](../../notes/implemented/bug-fix/2026-11-18-low-confidence-20.md)：
+[2026-11-18-low-confidence-20](../../notes/archived/bug-fix/2026-11-18-low-confidence-20.md)：
 [260](../_archived/fixed_bugs/BUG-260-findings-support-evidence-existence-skips-without-lens.md) [261](../_archived/fixed_bugs/BUG-261-findings-lens-gaps-presence-file-global.md) [262](../_archived/fixed_bugs/BUG-262-findings-lens-gaps-empty-file-global-false-red.md) [263](../_archived/fixed_bugs/BUG-263-findings-duplicate-f-id.md) [264](../_archived/fixed_bugs/BUG-264-topics-duplicate-t-id-overwrite.md) [265](../_archived/fixed_bugs/BUG-265-topics-depends-on-no-consumer.md) [266](../_archived/fixed_bugs/BUG-266-topics-must-answer-count-ungated.md) [267](../_archived/fixed_bugs/BUG-267-plan-graph-issues-ui-only.md) [268](../_archived/fixed_bugs/BUG-268-plan-fields-owner-kind-lifecycle-ungated.md) [269](../_archived/fixed_bugs/BUG-269-run-state-phase-field-cross-checks.md) [270](../_archived/fixed_bugs/BUG-270-claims-verdict-urls-not-validated.md) [271](../_archived/fixed_bugs/BUG-271-protocol-evidence-threshold-unenforced.md) [272](../_archived/fixed_bugs/BUG-272-protocol-output-length-unenforced.md) [273](../_archived/fixed_bugs/BUG-273-protocol-gates-claim-verification-unused.md) [274](../_archived/fixed_bugs/BUG-274-verdict-duplicate-conflict-warn-only.md) [275](../_archived/fixed_bugs/BUG-275-claims-zero-critical-warn-only.md) [276](../_archived/fixed_bugs/BUG-276-method-library-sha-unverified.md) [277](../_archived/fixed_bugs/BUG-277-topics-lenses-unknown-id.md) [278](../_archived/fixed_bugs/BUG-278-protocol-waves-max-warn-only.md) [279](../_archived/fixed_bugs/BUG-279-evidence-supports-unknown-topic.md)。
 ）
 
 （2026-11-18 批 K 模型可见语义闭环（10 张，250–259），批 Note =
-[2026-11-18-model-visible-semantics](../../notes/implemented/bug-fix/2026-11-18-model-visible-semantics.md)：
+[2026-11-18-model-visible-semantics](../../notes/archived/bug-fix/2026-11-18-model-visible-semantics.md)：
 [250](../_archived/fixed_bugs/BUG-250-evidence-lens-field-not-audited.md) [251](../_archived/fixed_bugs/BUG-251-evidence-quality-tier-value-domains.md) [252](../_archived/fixed_bugs/BUG-252-findings-gap-four-states-ungated.md) [253](../_archived/fixed_bugs/BUG-253-topics-scope-role-unknown-escapes-coverage.md) [254](../_archived/fixed_bugs/BUG-254-review-lens-coverage-table-ungated.md) [255](../_archived/fixed_bugs/BUG-255-protocol-output-sections-not-in-final.md) [256](../_archived/fixed_bugs/BUG-256-findings-lens-gaps-no-consumer.md) [257](../_archived/fixed_bugs/BUG-257-review-severity-not-cross-checked-with-audit.md) [258](../_archived/fixed_bugs/BUG-258-snapshot-skill-body-not-covered.md) [259](../_archived/fixed_bugs/BUG-259-probe-cache-key-excludes-driver.md)。
 ）
 
 （2026-11-18 批 J 搬家残差 II 闭环（10 张，240–249），批 Note =
-[2026-11-18-move-residuals-ii](../../notes/implemented/bug-fix/2026-11-18-move-residuals-ii.md)：
+[2026-11-18-move-residuals-ii](../../notes/archived/bug-fix/2026-11-18-move-residuals-ii.md)：
 [240](../_archived/fixed_bugs/BUG-240-clean-room-module-leak-base-home-root.md) [241](../_archived/fixed_bugs/BUG-241-clean-room-leak-names-hardcoded.md) [242](../_archived/fixed_bugs/BUG-242-run-driver-profile-flag-bypasses-guard.md) [243](../_archived/fixed_bugs/BUG-243-boot-run-direct-profile-guard-bypass.md) [244](../_archived/fixed_bugs/BUG-244-pack-client-bundle-src-path-comments.md) [245](../_archived/fixed_bugs/BUG-245-shipped-surface-misses-src-packages-roots.md) [246](../_archived/fixed_bugs/BUG-246-pack-deps-host-row-prefix-skips-dead-peers.md) [247](../_archived/fixed_bugs/BUG-247-pack-deps-dynamic-import-blind.md) [248](../_archived/fixed_bugs/BUG-248-test-owner-mirror-helper-indirection.md) [249](../_archived/fixed_bugs/BUG-249-tarball-dev-scripts-in-published-manifest.md)。
 ）
 
 （2026-11-17 批 I 运行时依赖/安装边界闭环（11 张，229–239），批 Note =
-[2026-11-17-runtime-deps-install-boundary](../../notes/implemented/bug-fix/2026-11-17-runtime-deps-install-boundary.md)：
+[2026-11-17-runtime-deps-install-boundary](../../notes/archived/bug-fix/2026-11-17-runtime-deps-install-boundary.md)：
 [BUG-229](../_archived/fixed_bugs/BUG-229-client-bundle-react-peer-missing.md) [BUG-230](../_archived/fixed_bugs/BUG-230-shipped-surface-devref-lookbehind-bypass.md) [BUG-231](../_archived/fixed_bugs/BUG-231-shipped-surface-source-scan-gaps.md) [BUG-232](../_archived/fixed_bugs/BUG-232-row-deps-scope-no-lib-types.md) [BUG-233](../_archived/fixed_bugs/BUG-233-cold-start-inside-repo-not-clean-room.md) [BUG-234](../_archived/fixed_bugs/BUG-234-release-entry-pins-dev-dsh-home.md) [BUG-235](../_archived/fixed_bugs/BUG-235-lifecycle-uses-global-dsh.md) [BUG-236](../_archived/fixed_bugs/BUG-236-tarball-workspace-dev-dependencies.md) [BUG-237](../_archived/fixed_bugs/BUG-237-stale-dev-home-profiles.md) [BUG-238](../_archived/fixed_bugs/BUG-238-peer-range-wider-than-engines.md) [BUG-239](../_archived/fixed_bugs/BUG-239-public-type-entry-relative-imports-unshipped.md)。
 ）
 
 （2026-11-17 批 H 发布面自足闭环（10 张，219–228），批 Note =
-[2026-11-17-shipped-boundary-self-contained](../../notes/implemented/process/2026-11-17-shipped-boundary-self-contained.md)：
+[2026-11-17-shipped-boundary-self-contained](../../notes/archived/process/2026-11-17-shipped-boundary-self-contained.md)：
 [BUG-219](../_archived/fixed_bugs/BUG-219-pack-types-unexported-dts-overshipped.md) [BUG-220](../_archived/fixed_bugs/BUG-220-pack-readme-user-section-dev-smokes.md) [BUG-221](../_archived/fixed_bugs/BUG-221-runtime-skill-references-dev-check-file.md) [BUG-222](../_archived/fixed_bugs/BUG-222-runtime-skill-references-dev-design-doc.md) [BUG-223](../_archived/fixed_bugs/BUG-223-runtime-skill-hardcodes-dev-workspace.md) [BUG-224](../_archived/fixed_bugs/BUG-224-pack-client-bundle-dev-path-comments.md) [BUG-225](../_archived/fixed_bugs/BUG-225-pack-dts-dev-path-comments.md) [BUG-226](../_archived/fixed_bugs/BUG-226-runtime-scripts-config-dev-path-comments.md) [BUG-227](../_archived/fixed_bugs/BUG-227-pack-boundary-no-shipped-dev-ref-gate.md) [BUG-228](../_archived/fixed_bugs/BUG-228-pack-files-broad-allowlist-no-set-assertion.md)。
 ）
 
@@ -233,7 +233,7 @@
 ）
 
 （2026-11-16 批 E 搬家副作用修复闭环（8 张，191–198），批 Note =
-[2026-11-15-move-side-effect-guards](../../notes/implemented/bug-fix/2026-11-15-move-side-effect-guards.md)：
+[2026-11-15-move-side-effect-guards](../../notes/archived/bug-fix/2026-11-15-move-side-effect-guards.md)：
 [191](../_archived/fixed_bugs/BUG-191-placement-gates-unknown-subtree-unruled.md) 位置门禁补集；
 [192](../_archived/fixed_bugs/BUG-192-snapshot-replay-offline-preload-stale-path.md) 离线预载路径；
 [193](../_archived/fixed_bugs/BUG-193-cdp-ask-spawns-moved-probe-path.md) 探针路径；
@@ -394,7 +394,7 @@ BUG-043 已于 2026-10-23 修复归档到 [fixed 池](../_archived/fixed_bugs/BU
 
 1. **建卡（排查中）**：先写症状，再写 `## 分诊与授权`（严重级 + 表面/边界 + DSH 不变量 + 触及面 + 授权），然后写复现、根因**假设**、牵出的失败类。边界 = 能看见该症状的最低真实面（② 行为 / ③ 注册 / ④ 真挂载 / L1 / L2 / 浏览器 / snapshot B/C / L4-lite / 真 run；表 = [方法](../methods/bug-to-fix.md)）；低边界的绿不算修好。根因是假设，直到证据确认（session bundle、git 历史、对照实验、真实入口）；被证伪的假设连撤回记录一起留在卡上——撤回是证据，不是噪声。
 2. **修复就绪**：复现状态 + 根因证据 + 类决策（同机制第 N 次 / 类修或实例修 + why）+ 修法 + `## 修复判据` 写就 + 分诊授权。该翻转是入口票（正本 = [入口](../README.md)）**也是修复授权**（用户裁定 2026-10-12）：P1/P2 修理型修复凭卡自授权落地，当轮交付记录即落地凭证；P0 缺陷，或修复触及入口链、门禁与验收合同、文档合同、pack 公共行为或已记录决定（D 号）的，不自授权——卡转 `等人拍板`，修复按用户指示或随 issue RFC 落地。`## 修复判据` 可写明验证搭车的工作（复跑、他卡落地）——搭车依赖写进该段，不用即兴散文。
-3. **修复落地**：红证（同边界、exit≠0、红因正确）→ 绿证（同一命令 exit 0）→ 守卫（同边界；纯函数守卫不守 L1/L2），修复已进树；`## 修复判据`、验收证据与审查尚未过——这是 bug 的审查/证据位，不新增 `待审`。卡内 `## 修复落地` 必须有一个 `json fix-evidence` 块（`changes` + `red{command,exit,output?}` + `green{command,exit}` + `guard{path|notMechanizable,trigger}`；`exit` 是 oracle；红证不可重放时 `changes` 须含测试/门禁资产；guard 缺 = 红）；旧卡（opened < 2026-11-15）无块时 grandfather。翻 `修复落地` 即由 `backlog-liveness` 检查；归档时 `changes` 与代码/测试变更同暂存集（`staged-change-pairing`；决定理由 = [红绿证据 Note](../../notes/implemented/process/2026-11-14-bug-fix-red-green-evidence.md) 的历史注记 + [oracle issue](../_archived/settled_issues/2026-11-14-verification-oracle.md)）。
+3. **修复落地**：红证（同边界、exit≠0、红因正确）→ 绿证（同一命令 exit 0）→ 守卫（同边界；纯函数守卫不守 L1/L2），修复已进树；`## 修复判据`、验收证据与审查尚未过——这是 bug 的审查/证据位，不新增 `待审`。卡内 `## 修复落地` 必须有一个 `json fix-evidence` 块（`changes` + `red{command,exit,output?}` + `green{command,exit}` + `guard{path|notMechanizable,trigger}`；`exit` 是 oracle；红证不可重放时 `changes` 须含测试/门禁资产；guard 缺 = 红）；旧卡（opened < 2026-11-15）无块时 grandfather。翻 `修复落地` 即由 `backlog-liveness` 检查；归档时 `changes` 与代码/测试变更同暂存集（`staged-change-pairing`；决定理由 = [红绿证据 Note](../../notes/archived/process/2026-11-14-bug-fix-red-green-evidence.md) 的历史注记 + [oracle issue](../_archived/settled_issues/2026-11-14-verification-oracle.md)）。
 4. **已修**：修复判据满足、证据已记录、审查或跳过已记，且四分离对账（能加载 / 有行为证据 / 能安装 / 已获批准各归其面）——状态行追加结论，`git mv` 进 fixed 池，同次变更。修复后回归 = 引用旧卡的新卡，不重开已修卡。
 
 **批修复。** 多张活跃卡同批修时，先做批聚类（卡 → 症状 → 表面/边界 → 共同根因候选），按根因决定一次修/拆修；共同根因或共享决定 → 一篇批 Note，每卡记 `去向：implemented — 批 Note`，卡与 Note 同变更归档；每卡仍有自己的 `fix-evidence` 与复现例，共享守卫不能替代单卡证据（细则 = [方法 §批模式](../methods/bug-to-fix.md)）。

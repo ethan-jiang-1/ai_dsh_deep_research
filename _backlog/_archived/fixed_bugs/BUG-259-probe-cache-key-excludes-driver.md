@@ -6,7 +6,7 @@ opened: 2026-11-18
 
 # BUG-259：probe 缓存键只含 3 个 dev-shell 文件——run-driver 的探针逻辑变化仍命中旧 GREEN
 
-> 严重级别：P2 ｜ 发现：2026-11-18 ｜ 状态：已修（2026-11-18）— 结论：probe 缓存键 = run-driver 本地 import 闭包；驱动/缓存实现变即 miss；去向：implemented — [批 Note](../../../notes/implemented/bug-fix/2026-11-18-model-visible-semantics.md)；审查：agent — 红证回放 + 全量 verify/test + pack.e2e
+> 严重级别：P2 ｜ 发现：2026-11-18 ｜ 状态：已修（2026-11-18）— 结论：probe 缓存键 = run-driver 本地 import 闭包；驱动/缓存实现变即 miss；去向：implemented — [批 Note](../../../notes/archived/bug-fix/2026-11-18-model-visible-semantics.md)；审查：agent — 红证回放 + 全量 verify/test + pack.e2e
 >
 > 位置：[tools/channel/run-driver.mjs](../../../tools/channel/run-driver.mjs) 第 54–78 行
 > （`PROBE_CACHE` / `DEV_SHELL_FILES`）；键实现 = [checks/lib/channel/channel-cache.mjs](../../../checks/lib/channel/channel-cache.mjs)。

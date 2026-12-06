@@ -6,7 +6,7 @@ opened: 2026-11-17
 
 # BUG-224：发布物 `lib/client.js` 带 12+ 条开发面路径注释（`tests/`、`checks/`、`_backlog/`）
 
-> 严重级别：P2 ｜ 发现：2026-11-17 ｜ 状态：已修（自授权 P2：改源注释/构建剥离 + 加扫描） — 结论：12+ 条 dev 路径注释改行为/契约描述；构建产物与源码同扫；去向：implemented — [批 Note](../../../notes/implemented/process/2026-11-17-shipped-boundary-self-contained.md)；审查：agent — 红证回放 + 全量 verify/test/pack.e2e（2026-11-17）
+> 严重级别：P2 ｜ 发现：2026-11-17 ｜ 状态：已修（自授权 P2：改源注释/构建剥离 + 加扫描） — 结论：12+ 条 dev 路径注释改行为/契约描述；构建产物与源码同扫；去向：implemented — [批 Note](../../../notes/archived/process/2026-11-17-shipped-boundary-self-contained.md)；审查：agent — 红证回放 + 全量 verify/test/pack.e2e（2026-11-17）
 >
 > 位置：`packages/deep-research-pack/lib/client.js`（构建产物，gitignored；随 tarball 发布）
 > （构建产物，随 tarball 发布）；源 = `packages/deep-research-pack/src/**`。

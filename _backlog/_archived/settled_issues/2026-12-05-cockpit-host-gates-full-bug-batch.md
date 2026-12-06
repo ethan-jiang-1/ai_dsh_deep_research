@@ -7,7 +7,7 @@ closed: 2026-12-05
 # 推敲：打包门禁、方法库并发、Host 生命周期、纯折算与驾驶舱跨面批修复（BUG-595…639）
 
 > 立卡：2026-12-05 ｜ 结项：2026-12-05 ｜ 状态：已结 ｜ 类型：Task ｜ 结论倾向：现在做 ｜ 可关闭：是
-> 去向：implemented — `notes/implemented/bug-fix/2026-12-05-cockpit-host-gates-full-bug-batch.md`（用户本轮直派按照仓库流程修复全部活跃缺陷并静默自主推动）
+> 去向：implemented — `notes/archived/bug-fix/2026-12-05-cockpit-host-gates-full-bug-batch.md`（用户本轮直派按照仓库流程修复全部活跃缺陷并静默自主推动）
 > 对象：`_backlog/bugs/` 中 `BUG-595`–`BUG-639` 全部 45 张活跃缺陷卡。
 
 **问题与期望结果：** 按六个根因簇系统收口 45 处真实缺陷（含 1 张 P0 打包注入缺失、8 张门禁/冒烟/清理/锚点契约缺陷、7 张方法库并发/教练状态与锁编解码缺陷、5 张 Host 会话生命周期/冷恢复/守卫/路径规范化缺陷、8 张纯运行件解析与折叠计算缺陷、9 张驾驶舱状态/回合/终稿/图谱/配置流缺陷、7 张侧栏/Hub/首屏/命令与 `@` 引用缺陷）。全量以红→绿回归、永久守卫与台账对账、构建/类型/静态检查与全量验证闭环归档。
@@ -64,7 +64,7 @@ closed: 2026-12-05
 
 ## 方案与取舍
 
-见批 Note [2026-12-05-cockpit-host-gates-full-bug-batch](../../../notes/implemented/bug-fix/2026-12-05-cockpit-host-gates-full-bug-batch.md)。
+见批 Note [2026-12-05-cockpit-host-gates-full-bug-batch](../../../notes/archived/bug-fix/2026-12-05-cockpit-host-gates-full-bug-batch.md)。
 
 ## 判据形状（引入/修改判据时必填；否则写「不适用」）
 
