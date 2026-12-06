@@ -82,7 +82,51 @@
   min-height: 0;
   display: flex;
   flex-direction: column;
+  gap: 12px;
+  padding: 12px 20px 20px;
+  overflow-y: auto;
+}
+
+.methodLibrarySlot {
+  flex: 1 0 380px;
+  min-height: 380px;
+  display: flex;
+  flex-direction: column;
+  border-radius: var(--dsw-radius-md);
+  border: 0.5px solid var(--dsw-alias-border-l2);
+  background: var(--dsw-alias-bg-layer-1);
   overflow: hidden;
+}
+
+.lensesDrawer {
+  flex: 0 0 auto;
+  border-radius: var(--dsw-radius-md);
+  border: 0.5px solid var(--dsw-alias-border-l2);
+  background: var(--dsw-alias-bg-layer-1);
+  padding: 10px 14px;
+}
+
+.lensesSummary {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  cursor: pointer;
+  user-select: none;
+}
+
+.lensesSummaryTitle {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--dsw-alias-label-primary);
+}
+
+.lensesSummaryHint {
+  font-size: 11.5px;
+  color: var(--dsw-alias-label-secondary);
+}
+
+.lensesDrawerBody {
+  margin-top: 12px;
 }
 
 .toolbar {
@@ -215,7 +259,7 @@
 }
 
 .defaultsSection {
-  margin-bottom: 14px;
+  flex: 0 0 auto;
   padding: 10px 14px;
   border-radius: var(--dsw-radius-md);
   border: 0.5px solid var(--dsw-alias-border-l2);
@@ -240,6 +284,9 @@
   }
   .panelBody {
     padding: 12px 14px 20px;
+  }
+  .methodsBody {
+    padding: 10px 14px 18px;
   }
   .grid {
     grid-template-columns: 1fr;

@@ -12,6 +12,8 @@ import { fileURLToPath } from 'node:url';
 import { en, zh } from '../../../../packages/deep-research-pack/src/client/locales.ts';
 import { zhCockpit } from '../../../../packages/deep-research-pack/src/client/locales/zh-cockpit.ts';
 import { enCockpit } from '../../../../packages/deep-research-pack/src/client/locales/en-cockpit.ts';
+import { zhV55 } from '../../../../packages/deep-research-pack/src/client/locales/zh-v55.ts';
+import { enV55 } from '../../../../packages/deep-research-pack/src/client/locales/en-v55.ts';
 import {
   AGENT_PRESET_LOCALE_NS,
   agentPresetFallbackEn,
@@ -28,6 +30,10 @@ test('locale 字典：zh 与 en 键集一致，无空值', () => {
     assert.doesNotMatch(v, /[\u4e00-\u9fff]/, `agentPresetFallbackEn.${k} 不得含中文`);
   }
   assert.deepEqual(Object.keys(enCockpit).sort(), Object.keys(zhCockpit).sort(), 'zhCockpit/enCockpit 键集必须一致');
+  assert.deepEqual(Object.keys(enV55).sort(), Object.keys(zhV55).sort(), 'zhV55/enV55 键集必须一致');
+  for (const [k, v] of Object.entries(enV55)) {
+    assert.doesNotMatch(v, /[\u4e00-\u9fff]/, `enV55.${k} 不得含中文`);
+  }
   const zhKeys = Object.keys(zh).sort();
   const enKeys = Object.keys(en).sort();
   assert.ok(zhKeys.length >= 50, `防空语料：字典只有 ${zhKeys.length} 个键`);
@@ -47,7 +53,7 @@ test('驾驶舱 chrome：页签标题/guide 描述不再写死字面量（走 t(
   const offenders = [];
   for (const m of INDEX.matchAll(/^\s*(title|description): \(\) => '([^']*)'/gm)) offenders.push(`${m[1]}: '${m[2]}'`);
   assert.deepEqual(offenders, [], `发现写死的 chrome 文案（改用 t('key')）：${offenders.join('、')}`);
-  for (const key of ['tabStatus', 'tabConfig', 'tabGraph', 'tabFinal']) {
+  for (const key of ['tabStatus', 'tabFinal', 'tabEvidence']) {
     assert.ok(INDEX.includes(`t('${key}')`), `index.ts 未使用 locale 键 ${key}`);
   }
   const STATUS_TAB = readFileSync(new URL('../../../../packages/deep-research-pack/src/client/ResearchStatusTab.tsx', import.meta.url), 'utf8');

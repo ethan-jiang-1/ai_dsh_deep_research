@@ -75,15 +75,19 @@ test('ResearchFinalTab：全屏态自动展开三栏精读布局（Sticky TOC + 
   assert.ok(container.querySelector('[data-testid="final-studio-toc"]') !== null, '左侧常驻 Sticky TOC 应在场')
   assert.ok(container.querySelector('[data-testid="final-studio-inspector"]') !== null, '右侧常驻对照栏应在场')
 
-  // 全屏右侧默认显示核查清单，支持风险筛选胶囊
-  assert.equal(container.querySelectorAll('[data-claim-status]').length, 3, '默认展示全部 3 条主张')
+  // 全屏右侧默认采用风险前置核查（存在风险/待核主张时默认选中 risk 筛选），可自由切换至全部与已支持
   const riskPill = container.querySelector('[data-testid="claims-filter-risk"]')
   assert.ok(riskPill !== null, '应存在存疑/未核查筛选胶囊')
-  fireEvent.click(riskPill)
-  await flushUi(act)
-  assert.equal(riskPill.getAttribute('aria-pressed'), 'true')
-  assert.equal(container.querySelectorAll('[data-claim-status]').length, 2, '风险筛选应仅保留 partial + UNVERIFIED 共 2 条')
+  assert.equal(riskPill.getAttribute('aria-pressed'), 'true', '存在风险主张时默认优先聚焦风险项')
+  assert.equal(container.querySelectorAll('[data-claim-status]').length, 2, '风险前置默认应展示 partial + UNVERIFIED 共 2 条')
   assert.doesNotMatch(container.querySelector('[data-testid="final-claims-audit-view"]')?.textContent ?? '', /已证实的核心指标/)
+
+  const allPill = container.querySelector('[data-testid="claims-filter-all"]')
+  assert.ok(allPill !== null, '应存在全部筛选胶囊')
+  fireEvent.click(allPill)
+  await flushUi(act)
+  assert.equal(allPill.getAttribute('aria-pressed'), 'true')
+  assert.equal(container.querySelectorAll('[data-claim-status]').length, 3, '切回全部应展示 3 条主张')
 
   const supportedPill = container.querySelector('[data-testid="claims-filter-supported"]')
   assert.ok(supportedPill !== null)

@@ -39,6 +39,76 @@
 - id: ui-agent-preset
   disabled: true
 
+# ── V5.5 P0 引擎护栏与工程噪声面收口（保 Host 服务，禁前端误操作与开发者设置）──
+# 3 条 P0 护栏：
+# - ui-goal：Lead 依赖 Host tool-goal 续轮，但前端 GoalBar pause/clear 会击穿 GOAL_TOOL_RESUME_PAUSED 状态机；
+# - ui-settings-web-search：开关硬编码写 deepseek-fetch-api/http，保存一次即摧毁 D31 deepseek-fallback-fetch；
+# - ui-permission：Host 钉死默认 workspace-write，禁止前端下拉误切只读瘫痪写盘。
+- id: ui-goal
+  disabled: true
+
+- id: ui-settings-web-search
+  disabled: true
+
+- id: ui-permission
+  disabled: true
+
+# 主画布与命令净化：隐藏 8 个 Lead 内部英文 SOP skill（保 Host tool-skill）、Plan/Cordis/Jobs/Workflow/Export/Feedback 及顶栏外部应用打开（D1）。
+- id: ui-skill
+  disabled: true
+
+- id: ui-plan
+  disabled: true
+
+- id: ui-cordis
+  disabled: true
+
+- id: ui-jobs
+  disabled: true
+
+- id: ui-workflow-run
+  disabled: true
+
+- id: session-log-download
+  disabled: true
+
+- id: command-feedback
+  disabled: true
+
+- id: ui-message-feedback
+  disabled: true
+
+- id: ui-open-in-app
+  disabled: true
+
+# 开发者设置全家桶净化：设置弹窗收口为「通用设置 + 模型」消费级双栏（保留底层 shortcuts 服务）。
+- id: ui-settings-plugins
+  disabled: true
+
+- id: ui-settings-plugin-inventory
+  disabled: true
+
+- id: ui-settings-shell
+  disabled: true
+
+- id: ui-settings-agent-loop
+  disabled: true
+
+- id: ui-settings-subagent
+  disabled: true
+
+- id: ui-shortcuts
+  disabled: true
+
+- id: ui-settings-session-log
+  disabled: true
+
+# ── 静默自主研究降噪（V5.5）：中栏对话默认以 compact 密度启动，避免 5–20 分钟刷出工具瀑布 ──
+- id: ui-chat
+  config:
+    transcriptView: compact
+    performanceUsage: compact
+
 # ── 默认界面语言（2026-11-12 用户定调）：产品面向中文用户，首次启动即中文；用户仍可在
 #    设置里切 English（显式选择写进 settings，覆盖这里的缺省）。web-app 的 locale 行缺省跟随
 #    浏览器语言——浏览器报 en/US 时会落到英文，故这里把缺省钉到 zh。──

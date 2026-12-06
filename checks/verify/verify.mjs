@@ -18,6 +18,7 @@
 import { gates, configureOnly, activeOnly, failures, notes } from './context.mjs';
 import { runA } from './gates/a-docs.mjs';
 import { runB } from './gates/b-pack.mjs';
+import { runPackSurface } from './gates/b-pack-surface.mjs';
 import { runClientTokens } from './gates/b-pack-tokens.mjs';
 import { runC } from './gates/c-notes.mjs';
 import { runD } from './gates/d-vendor.mjs';
@@ -45,6 +46,7 @@ if (only !== null) {
 const DOMAIN_RUNNERS = [
   [runA, ['md-utf8-newline', 'md-links', 'md-anchors', 'doc-paths', 'archived-note-pointer', 'count-free', 'doc-now-only', 'doc-budgets', 'surface-claims', 'docs-reference-fresh']],
   [runB, ['preset-structure', 'pack-bundle-compat', 'client-half', 'row-deps', 'pack-deps', 'pack-contract-sync', 'role-list-sync', 'client-keys', 'client-effect-wrap', 'pack-lint', 'cockpit-doc-registry', 'run-context-single-source', 'pack-manifest', 'market-index', 'readme-shape', 'release-vocab']],
+  [runPackSurface, ['surface-disabled-sync']],
   [runClientTokens, ['client-tokens']],
   [runC, ['note-tree', 'note-format', 'note-status', 'note-seal', 'note-graduation-rewrite', 'note-owner', 'dev-skill-format', 'proposed-pointer-live']],
   [runD, ['vendor-pin', 'vendor-clean', 'pin-agreement', 'align-ledger', 'discipline-na-trigger', 'discipline-state-vocab', 'repo-conventions', 'vendor-links']],

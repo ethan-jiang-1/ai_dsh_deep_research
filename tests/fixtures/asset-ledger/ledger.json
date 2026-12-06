@@ -1043,46 +1043,6 @@
       "sunset": "随被测模块删除"
     },
     {
-      "path": "tests/cockpit/client/research-config-source.spec.mjs",
-      "domain": "cockpit",
-      "lane": "spec",
-      "class": "unit-pure",
-      "cost": "fast-inproc",
-      "uniqueClaim": "research-config-source.spec.mjs — 「研究配置」页签的 keyless 源面合同。",
-      "oracleType": "canonical",
-      "sunset": "随被测模块删除"
-    },
-    {
-      "path": "tests/cockpit/client/research-config/config-feed-behavior.spec.mjs",
-      "domain": "cockpit",
-      "lane": "spec",
-      "class": "unit-pure",
-      "cost": "fast-inproc",
-      "uniqueClaim": "config-feed-behavior.spec.mjs — useConfigFeed 的 JSDOM/React 异步行为测试（补强静态源码测试）。",
-      "oracleType": "canonical",
-      "sunset": "随被测模块删除"
-    },
-    {
-      "path": "tests/cockpit/client/research-config/config-feed-poll.spec.mjs",
-      "domain": "cockpit",
-      "lane": "spec",
-      "class": "unit-pure",
-      "cost": "fast-inproc",
-      "uniqueClaim": "config feed 的「发送后对账轮询」会话代际回归（BUG-392）。",
-      "oracleType": "canonical",
-      "sunset": "随被测模块删除"
-    },
-    {
-      "path": "tests/cockpit/client/research-config/config-feed-session.spec.mjs",
-      "domain": "cockpit",
-      "lane": "spec",
-      "class": "unit-pure",
-      "cost": "fast-inproc",
-      "uniqueClaim": "config feed 会话切换：reload epoch + 交互态复位（BUG-086 / BUG-108）。",
-      "oracleType": "canonical",
-      "sunset": "随被测模块删除"
-    },
-    {
       "path": "tests/cockpit/client/research-final/brief-view.spec.mjs",
       "domain": "cockpit",
       "lane": "spec",
@@ -1829,6 +1789,16 @@
       "class": "unit-pure",
       "cost": "fast-inproc",
       "uniqueClaim": "ui-perturbation-contract.spec.mjs — 跨面板五大永恒扰动契约（v3，替代按 BUG 编号堆点状用例）。",
+      "oracleType": "canonical",
+      "sunset": "随被测模块删除"
+    },
+    {
+      "path": "tests/cockpit/shared/v55-studio-contracts.spec.mjs",
+      "domain": "cockpit",
+      "lane": "spec",
+      "class": "unit-pure",
+      "cost": "fast-inproc",
+      "uniqueClaim": "v55-studio-contracts.spec.mjs — V5.5 零困惑原生研究 UX（四幕决策可信度工作室 + 退役不变量）确定性合同回归。",
       "oracleType": "canonical",
       "sunset": "随被测模块删除"
     },

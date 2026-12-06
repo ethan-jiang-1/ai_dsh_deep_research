@@ -1,25 +1,14 @@
 /**
- * 「研究状态」页签体（阶段自适应 3 层驾驶舱）。
- *
- * 三层结构（严格对齐 DSH 克制中性发丝线体系）：
- *   1. 顶层 · 告警置顶 + 当前态势焦点卡（Focus Hero）：按立项(HITL1) / 推进(Running) /
- *      审阅(HITL2) / 已交付(Delivered) 只突出当下唯一焦点与主 CTA；
- *   2. 中层 · 紧凑流程轨道 + 证据摘要 + 可交互 `QualityRadar`（点击命中格直钻证据卡，缺口格悬停盲区提示）；
- *   3. 底层 · 矢量图标化动态流 + 队员折叠区（含一键跳转队员子会话）。
+ * 「研究状态」页签体（V5.5 一眼三看高管态势台 + 内置推理脉络切换）。
+ * 三看：免打扰安心条/自愈/自救 + 2A 继承基线/2B 顾问蓝图 + 信源含金量比例条与真议题矩阵 + 折叠动态流与嵌入式推理脉络。
  */
-import { useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import type { PropsLocale, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots'
 import {
   Button,
-  DisclosureRow,
-  IconBrowseOutlineRegular,
-  IconGlobeOutlineRegular,
-  IconInfoOutlineRegular,
-  IconRightUpOutlineRegular,
-  IconSearchOutlineRegular,
-  IconUsersOutlineRegular,
   IconWarningOutlineRegular,
+  SegmentedControl,
   StateDot,
   Tag,
   TextShimmer,
@@ -34,24 +23,20 @@ import { statusFaceMarker } from '../lib/run/binding-trust.ts'
 import { stalledBannerOf } from '../lib/run/health.ts'
 import type { ResearchStatusTabProps, ResearchStatusTitleInjected } from './research-status/types.ts'
 import { TrackRail } from './research-status/TrackRail.tsx'
+import { InheritedBaselineCard } from './research-status/InheritedBaselineCard.tsx'
 import { ProtocolCard } from './research-status/ProtocolCard.tsx'
 import { QualityRadar } from './research-status/QualityRadar.tsx'
-import { collectStatusNotices, planIssueKeyOf, receiptIssueKeyOf } from './research-status/status-state.ts'
+import { StatusActivitySection } from './research-status/StatusActivitySection.tsx'
+import { StatusRecoveryBanners } from './research-status/StatusRecoveryBanners.tsx'
+import { blueprintTracksOf, collectStatusNotices, criticHealingStateOf, planIssueKeyOf, receiptIssueKeyOf } from './research-status/status-state.ts'
 import { useStatusFeed } from './research-status/useStatusFeed.ts'
+import { ResearchGraphTab } from './ResearchGraphTab.tsx'
 import { useObservedSessionId } from './session-observation.ts'
 import css from './research-status/status.module.css'
-export type { FollowTarget, JournalFrame, ResearchStatusTabInjected, ResearchStatusTabProps, ResearchStatusTitleInjected } from './research-status/types.ts'
+export type { FollowTarget, JournalFrame, RequestedStatusViewStore, ResearchStatusTabInjected, ResearchStatusTabProps, ResearchStatusTitleInjected, StatusViewRequest } from './research-status/types.ts'
 
 type FocusPhase = 'hitl1' | 'hitl2' | 'hitl_other' | 'delivered' | 'running' | 'idle'
-
-function renderActivityGlyph(rawIcon: string): ReactNode {
-  if (rawIcon.includes('🔍')) return <IconSearchOutlineRegular size={13} />
-  if (rawIcon.includes('🌐')) return <IconGlobeOutlineRegular size={13} />
-  if (rawIcon.includes('👥')) return <IconUsersOutlineRegular size={13} />
-  if (rawIcon.includes('⚠')) return <IconWarningOutlineRegular size={13} />
-  if (rawIcon.includes('📦') || rawIcon.includes('📄')) return <IconBrowseOutlineRegular size={13} />
-  return <IconInfoOutlineRegular size={13} />
-}
+type StatusSubView = 'overview' | 'graph'
 
 /**
  * 「研究状态」页签体。
@@ -59,22 +44,54 @@ function renderActivityGlyph(rawIcon: string): ReactNode {
  * @returns 研究状态面板。
  */
 export function ResearchStatusTab(props: ResearchStatusTabProps): ReactNode {
-  // BUG-653：队员子会话（openMember）观察其持久父 Lead 会话——页签自身的 openFinal / openEvidence /
-  // openMember 与 useStatusFeed 必须用同一个解算结果，否则「查看终稿/证据」会指向不存在的研究锚点。
+  const viewSwitchId = useId()
+  // BUG-653：队员子会话观察其持久父 Lead 会话，与 useStatusFeed 保持同源解算。
   const observedSessionId = useObservedSessionId(props.useSession, props.sessionId)
   const tabInfo = typeof (props as { useTabInfo?: () => { tab?: { actions?: { bindCommands?: (c: { refresh: () => void }) => () => void } }; sidebar?: { readonly fullscreen?: boolean } } }).useTabInfo === 'function'
     ? (props as { useTabInfo: () => { tab?: { actions?: { bindCommands?: (c: { refresh: () => void }) => () => void } }; sidebar?: { readonly fullscreen?: boolean } } }).useTabInfo()
     : undefined
   const isFullscreen = tabInfo?.sidebar?.fullscreen === true
+  const inputActions = props.inputActions
   const {
     rows, hitl, face, unbound, trust, kickoffHold, error, reads, reviewVerdict, scanSettled, retrying, retryFeedback, retry,
     memberSummaries, members, delivery, streamFailure, anchors, health, versionFace, receiptDangling,
   } = useStatusFeed(props)
+  const [subView, setSubView] = useState<StatusSubView>('overview')
+  const [graphFocus, setGraphFocus] = useState<{ readonly nodeId: string | null; readonly seq: number }>({ nodeId: null, seq: 0 })
+  const subViewRef = useRef<StatusSubView>('overview')
+  subViewRef.current = subView
+  const graphRefreshRef = useRef<(() => void) | null>(null)
+  const registerGraphRefresh = useCallback((fn: (() => void) | null): void => { graphRefreshRef.current = fn }, [])
+  const refreshActiveView = useCallback((): void => {
+    if (subViewRef.current === 'graph' && graphRefreshRef.current !== null) graphRefreshRef.current()
+    else retry()
+  }, [retry])
   useEffect(() => {
     const bind = tabInfo?.tab?.actions?.bindCommands
     if (typeof bind !== 'function') return undefined
-    return bind({ refresh: retry })
-  }, [tabInfo, retry])
+    return bind({ refresh: refreshActiveView })
+  }, [tabInfo, refreshActiveView])
+  const requestedView = props.requestedView
+  const prevObservedSessionRef = useRef(observedSessionId)
+  useEffect(() => {
+    if (prevObservedSessionRef.current === observedSessionId) return
+    prevObservedSessionRef.current = observedSessionId
+    if (requestedView?.get() !== null) return
+    setSubView('overview')
+    setGraphFocus({ nodeId: null, seq: 0 })
+  }, [observedSessionId, requestedView])
+  useEffect(() => {
+    if (requestedView === undefined) return undefined
+    const applyRequest = (): void => {
+      const req = requestedView.get()
+      if (req === null) return
+      setSubView(req.view)
+      if (req.view === 'graph') setGraphFocus({ nodeId: req.nodeId ?? null, seq: req.seq })
+      requestedView.clear()
+    }
+    applyRequest()
+    return requestedView.subscribe(applyRequest)
+  }, [requestedView])
 
   const passedCount = anchors.filter((a) => a.state === 'passed').length
   const pendingAnchor = anchors.find((a) => a.state === 'pending')
@@ -144,7 +161,10 @@ export function ResearchStatusTab(props: ResearchStatusTabProps): ReactNode {
     return 'idle'
   })()
 
+  const criticHealing = criticHealingStateOf({ focusPhase, reviewVerdict, delivered: delivery !== null })
+
   const phaseBadge: { readonly label: string; readonly tone: TagTone } = (() => {
+    if (criticHealing === 'healing') return { label: props.t('statusCriticHealingTag'), tone: 'warning' }
     switch (focusPhase) {
       case 'hitl1': return { label: props.t('statusFocusHitl1'), tone: 'warning' }
       case 'hitl2': return { label: props.t('statusFocusHitl2'), tone: 'warning' }
@@ -157,12 +177,6 @@ export function ResearchStatusTab(props: ResearchStatusTabProps): ReactNode {
 
   const receiptIssue = receiptDangling ? 'statusReceiptDangling' : receiptIssueKeyOf(reads.receipt)
   const planIssueKey = planIssueKeyOf(reads.plan, face?.planText)
-  const [activityOpen, setActivityOpen] = useState(true)
-  const [openMembers, setOpenMembers] = useState<Readonly<Record<string, boolean>>>({})
-  useEffect(() => {
-    setActivityOpen(true)
-    setOpenMembers({})
-  }, [observedSessionId])
   const statusNotices = collectStatusNotices({ face, reads, reviewVerdict })
   const hasEvidenceNotice = statusNotices.some((n) => n.id === 'evidence')
   const stalledBanner = stalledBannerOf(
@@ -172,7 +186,7 @@ export function ResearchStatusTab(props: ResearchStatusTabProps): ReactNode {
   const activityRunning = focusPhase === 'running' && !streamFailure.dead && stalledBanner === null && error === null && !unbound
   const activityDotState = delivery !== null
     ? 'done'
-    : (hitl.pending || streamFailure.dead || stalledBanner !== null || error !== null)
+    : (hitl.pending || streamFailure.dead || stalledBanner !== null || error !== null || criticHealing === 'healing')
       ? 'warning'
       : activityRunning
         ? 'ongoing'
@@ -191,272 +205,264 @@ export function ResearchStatusTab(props: ResearchStatusTabProps): ReactNode {
   const reviewDraftPath = face !== null && face.hasFinal && runDir !== null ? `${runDir}/final.md` : null
   const showReviewFinal = focusPhase === 'hitl2' && reviewDraftPath !== null && observedSessionId !== undefined
   const showOpenFinal = !showReviewFinal && delivery !== null && observedSessionId !== undefined
+  const blueprintTracks = useMemo(
+    () => blueprintTracksOf(face?.planText, face?.evidenceMatrix?.topics),
+    [face?.planText, face?.evidenceMatrix?.topics],
+  )
+
+  // Act 4A 单次跨幕自动直达预审终稿（主权铁律 1 & 2）：
+  // 仅当本会话已就绪并从非 HITL2 态实时推进到 HITL2 时自动展开预审终稿一次（历史会话打开/手动切回状态页签不反抢；窄屏 <768px 不抢占决策卡）。
+  const hitl2AutoOpenedRef = useRef<string | null>(null)
+  const hitl2ArmedSessionRef = useRef<string | null>(null)
+  const openFinalRef = useRef(props.openFinal)
+  openFinalRef.current = props.openFinal
+  useEffect(() => {
+    if (observedSessionId === undefined) return
+    if (hitl2ArmedSessionRef.current !== null && hitl2ArmedSessionRef.current !== observedSessionId) {
+      hitl2ArmedSessionRef.current = null
+    }
+    if (!showReviewFinal) {
+      if (scanSettled) hitl2ArmedSessionRef.current = observedSessionId
+      return
+    }
+    if (hitl2ArmedSessionRef.current !== observedSessionId || reviewDraftPath === null) return
+    const key = `${observedSessionId}:${reviewDraftPath}:${hitl.since ?? ''}:${String(face?.versions ?? 0)}`
+    if (hitl2AutoOpenedRef.current === key) return
+    hitl2AutoOpenedRef.current = key
+    if (typeof window !== 'undefined' && window.innerWidth < 768) return
+    openFinalRef.current(observedSessionId, reviewDraftPath, props.sessionId)
+  }, [showReviewFinal, scanSettled, reviewDraftPath, hitl.since, face?.versions, observedSessionId, props.sessionId])
+
+  const askLeadForStatus = useCallback((): void => {
+    if (inputActions === undefined) return
+    const text = props.t('statusRecoveryAskPrompt')
+    const span = inputActions.captureInsertion()
+    if (!inputActions.insertText(text, span)) return
+    if (isFullscreen) props.toggleFullscreen?.()
+  }, [inputActions, isFullscreen, props])
+
+  const showViewToggle = trust.kind === 'bound' || subView === 'graph'
 
   return (
     <div
       data-research-face={statusFaceMarker({ trust, unbound, kickoffHold, hasError: error !== null || (scanSettled && trust.kind === 'bound' && reads.bundle !== 'ok'), hasFace: face !== null })}
       className={css.root}
     >
-      {/* 最高优先级告警横幅：HITL 挂起 / 流死亡 / 停摆 / 绑定读失败 */}
-      {hitl.pending && (
-        <div className={css.bannerWarn}>
-          <span>{props.t('hitlBanner', {
-            label: pendingAnchor?.label ?? props.t('decideLabel'),
-            count: pendingAnchor !== undefined && pendingAnchor.questions > 0 ? countText(props.t, pendingAnchor.questions, 'questionCountOne', 'questionCountOther') : '',
-          })}</span>
-          {isFullscreen && props.toggleFullscreen !== undefined && (
-            <button type="button" data-testid="status-hitl-back-to-chat" className={css.retryLink} onClick={props.toggleFullscreen}>
-              {props.t('statusHitlBackToChat')}
-            </button>
-          )}
-        </div>
-      )}
-      {streamFailure.dead && !hitl.pending && (
-        <div className={css.bannerError}>{props.t('streamFailureBanner')}</div>
-      )}
-      {stalledBanner !== null && (
-        <div className={css.bannerError}>{stalledBanner}</div>
-      )}
-      {scanSettled && trust.kind === 'bound' && reads.bundle !== 'ok' && (
-        <div className={`${css.bannerError} ${css.bannerErrorText}`}>
-          {props.t('statusReadFailed')}
-          <button type="button" disabled={retrying} onClick={retry} className={css.retryLink}>{retryLabel}</button>
-          {retryFeedbackText !== null && <span className={css.retryFeedback} data-testid="status-retry-feedback">{retryFeedbackText}</span>}
+      {showViewToggle && (
+        <div className={css.subViewBar} data-testid="status-view-switch">
+          <SegmentedControl<StatusSubView>
+            id={`research-status-subview-${viewSwitchId}`}
+            label={props.t('statusViewSwitchAria')}
+            className={css.subViewControl ?? ''}
+            value={subView}
+            options={[
+              { value: 'overview', label: props.t('statusViewOverview') },
+              { value: 'graph', label: props.t('statusViewGraph') },
+            ]}
+            onChange={(next) => { setSubView(next) }}
+          />
         </div>
       )}
 
-      {/* 第 1 层：阶段自适应态势焦点卡（Focus Hero） */}
-      <section
-        className={`${css.focusHero}${focusPhase === 'hitl1' || focusPhase === 'hitl2' || focusPhase === 'hitl_other' ? ` ${css.focusHeroWarn}` : focusPhase === 'delivered' ? ` ${css.focusHeroSuccess}` : ''}`}
-        data-testid="research-focus-hero"
-        data-focus-phase={focusPhase}
-      >
-        <div className={css.focusTop}>
-          <div className={css.focusBadges}>
-            <Tag tone={phaseBadge.tone}>{phaseBadge.label}</Tag>
-            {focusPhase === 'running' && activeMembers.length > 0 && (
-              <span className={css.focusShimmer}>
-                <TextShimmer active>{props.t('statusActiveRoleHint', { roles: activeMembers.map((m) => m.name).join(' · ') })}</TextShimmer>
-              </span>
-            )}
-            {versionFace !== null && receiptIssue === null && reads.final !== 'unreadable' && planIssueKey === null && (face?.hasFinal || versionFace.ledgerFinalVersion >= 1) && (
-              <Tag tone="outline">{versionFace.label}</Tag>
-            )}
-          </div>
-          <div className={css.focusCta}>
-            {showReviewFinal && (
-              <Button
-                variant="primary"
-                size="sm"
-                data-testid="status-hero-review-final"
-                onClick={() => { props.openFinal(observedSessionId as NonNullable<typeof observedSessionId>, reviewDraftPath, props.sessionId) }}
-              >
-                {props.t('statusReviewFinal')}
-              </Button>
-            )}
-            {showOpenFinal && (
-              <Button
-                variant="primary"
-                size="sm"
-                data-testid="status-hero-open-final"
-                onClick={() => { props.openFinal(observedSessionId as NonNullable<typeof observedSessionId>, delivery.path, props.sessionId) }}
-              >
-                {props.t('statusOpenFinal')}
-              </Button>
-            )}
-          </div>
+      {subView === 'graph' ? (
+        <div className={css.embeddedGraphWrap} data-testid="status-embedded-graph">
+          <ResearchGraphTab
+            {...props}
+            runSource={props.runSource}
+            follow={props.follow}
+            embedded
+            onRegisterRefresh={registerGraphRefresh}
+            {...(props.openMember !== undefined ? { openOwner: props.openMember } : {})}
+            {...(props.toggleFullscreen !== undefined ? { toggleFullscreen: props.toggleFullscreen } : {})}
+            focusNodeId={graphFocus.nodeId}
+            focusRevision={graphFocus.seq}
+          />
         </div>
+      ) : (
+        <>
+          <StatusRecoveryBanners
+            hitlPending={hitl.pending}
+            pendingLabel={pendingAnchor?.label ?? props.t('decideLabel')}
+            pendingQuestions={pendingAnchor?.questions ?? 0}
+            isFullscreen={isFullscreen}
+            toggleFullscreen={props.toggleFullscreen}
+            criticHealing={criticHealing}
+            streamDead={streamFailure.dead}
+            stalledBanner={stalledBanner}
+            bundleReadFailed={scanSettled && trust.kind === 'bound' && reads.bundle !== 'ok'}
+            retrying={retrying}
+            retryLabel={retryLabel}
+            retryFeedbackText={retryFeedbackText}
+            onRetry={retry}
+            onAskLead={inputActions !== undefined ? askLeadForStatus : undefined}
+            t={props.t}
+          />
 
-        <div className={css.briefGoal}>{brief.goal}</div>
-        <div className={css.focusMeta}>
-          <span>{brief.stageLine}</span>
-          <span className={css.briefKnown}>{brief.knownLine}</span>
-          {brief.unknownLine !== null && <span className={css.warnText}>{brief.unknownLine}</span>}
-          <span className={brief.userActionNeeded ? css.briefActionUrgent : css.briefAction}>{brief.actionLine}</span>
-        </div>
-        {statusNotices.length > 0 && (
-          <div className={css.noticeList}>
-            {statusNotices.map((notice) => (
-              <div key={notice.id} className={css.warnRow}>
-                <IconWarningOutlineRegular size={13} />
-                <span className={css.warnText}>{props.t(notice.key)}</span>
-                <button type="button" disabled={retrying} onClick={retry} className={css.retryLink}>{retryLabel}</button>
-              </div>
-            ))}
-          </div>
-        )}
-      </section>
-
-      {/* HITL1 立项期把契约卡提至焦点正下方 */}
-      {focusPhase === 'hitl1' && face?.protocol !== undefined && (
-        <ProtocolCard protocol={face.protocol} hitlPending onRetry={retry} t={props.t} />
-      )}
-
-      {/* 第 2 层：紧凑流程轨道 + 证据摘要条 + 可交互质量雷达 */}
-      <TrackRail anchors={anchors} steps={steps} faceVersions={face?.versions ?? null} hitlPending={hitl.pending} t={props.t} />
-
-      {focusPhase !== 'hitl1' && face?.protocol !== undefined && (
-        <ProtocolCard protocol={face.protocol} hitlPending={false} onRetry={retry} t={props.t} />
-      )}
-
-      {passedCount > 0 && (
-        <div className={css.decisionsLine}>
-          {countText(props.t, passedCount, 'statusDecisionStopsOne', 'statusDecisionStopsOther')}
-        </div>
-      )}
-
-      {face !== null && (
-        <div className={css.evidenceBar}>
-          {reads.evidence === 'unreadable' ? (
-            hasEvidenceNotice ? null : (
-              <span className={css.warnText}>
-                {props.t('statusEvidenceReadFailed')}
-                <button type="button" disabled={retrying} onClick={retry} className={css.retryLink}>{retryLabel}</button>
-              </span>
-            )
-          ) : (
-            <span className={css.evidenceMetric}>{countText(props.t, face.evidenceCount, 'statusEvidenceCountOne', 'statusEvidenceCountOther')}</span>
-          )}
-          {' '}
-          {receiptIssue !== null && (
-            <span className={css.warnText}>
-              {props.t(receiptIssue)}
-              <button type="button" disabled={retrying} onClick={retry} data-testid="status-receipt-retry" className={css.retryLink}>{retryLabel}</button>
-            </span>
-          )}
-          {delivery !== null && receiptIssue === null && (
-            <span className={css.delivered} data-testid="status-delivered-badge">
-              <StateDot state="done" size={8} />
-              {' '}
-              <span>{props.t('statusDelivered')}</span>
-            </span>
-          )}
-          {delivery === null && receiptIssue === null && <span className={css.mutedInline}>{props.t('statusFinalAfterDelivery')}</span>}
-          {planIssueKey !== null && (
-            <span className={css.planUnknown}>{props.t('statusPlanVersionUnknown')}</span>
-          )}
-          {retryFeedbackText !== null && (
-            <span className={css.retryFeedback} data-testid="status-retry-feedback">{retryFeedbackText}</span>
-          )}
-        </div>
-      )}
-
-      {face?.evidenceMatrix !== undefined && (
-        <QualityRadar
-          matrix={face.evidenceMatrix}
-          onRetry={retry}
-          retrying={retrying}
-          {...(observedSessionId !== undefined && runDir !== null && props.openEvidence !== undefined
-            ? {
-                onOpenEvidence: (cardFile: string) => {
-                  props.openEvidence?.(observedSessionId as NonNullable<typeof observedSessionId>, runDir, cardFile, props.sessionId)
-                },
-              }
-            : {})}
-          t={props.t}
-        />
-      )}
-
-      {unbound && <div className={css.unboundHint}>{props.t('statusUnbound')}</div>}
-      {kickoffHold && (
-        <div className={css.kickoffHold}>
-          {props.t('statusKickoffHold', { slug: trust.kind === 'suppressed' ? trust.slug : '' })}
-        </div>
-      )}
-      {!unbound && !kickoffHold && face === null && trust.kind === 'suppressed' && trust.reason === 'pending' && (
-        <div className={css.unboundHint}>{props.t('statusPendingBinding')}</div>
-      )}
-      {error !== null && <div className={css.errorText}>{error}</div>}
-
-      {/* 第 3 层：矢量图标化聚合动态流 + 队员折叠区与子会话直达 */}
-      <div className={css.activityList}>
-        {rows.length === 0 && observedSessionId !== undefined && <span className={css.activityEmpty}>{props.t('statusNoActivity')}</span>}
-        {rows.length > 0 && (
-          <DisclosureRow
-            icon={<StateDot state={activityDotState} />}
-            title={props.t('statusActivityStream', { count: String(rows.length) })}
-            open={activityOpen}
-            expandable
-            running={activityRunning}
-            expandOnRowClick
-            onToggle={() => setActivityOpen((current) => !current)}
-          >
-            <div className={css.activityRows}>
-              {rows.map((r, i) => (
-                <div key={i} className={css.activityRow} data-activity-row="" data-activity-icon={r.icon}>
-                  <span className={css.activityGlyph} aria-hidden="true">{renderActivityGlyph(r.icon)}</span>
-                  <span className={css.activityText}>{r.text}</span>
-                </div>
-              ))}
+          {activityRunning && criticHealing === 'none' && (
+            <div className={css.quietReassurance} data-testid="status-quiet-reassurance">
+              <StateDot state="ongoing" size={8} />
+              <span>{props.t('statusQuietReassurance')}</span>
             </div>
-          </DisclosureRow>
-        )}
-      </div>
+          )}
 
-      {members.length > 0 && (
-        <div className={css.membersSection}>
-          <div className={css.membersTitle}>{props.t('statusMembersTitle')}</div>
-          {members.map((m) => {
-            const summary = memberSummaries[m.id]
-            const isOpen = openMembers[m.id] === true
-            const running = m.phase === 'active'
-            const dotState = m.phase === 'active' ? 'ongoing' : m.phase === 'failed' ? 'error' : 'idle'
-            const searchCount = summary?.searchCount ?? 0
-            const fetchCount = summary?.fetchCount ?? 0
-            const errorCount = summary?.errorCount ?? 0
-            return (
-              <div key={m.id} className={css.memberItem}>
-                <DisclosureRow
-                  icon={<StateDot state={dotState} />}
-                  title={m.name}
-                  collapsedContent={(
-                    <span className={css.memberCounters}>
-                      <span className={css.memberCounterGroup}>
-                        <span className={css.memberCounter}><IconSearchOutlineRegular size={11} />{searchCount}</span>
-                        <span className={css.memberCounter}><IconGlobeOutlineRegular size={11} />{fetchCount}</span>
-                        {errorCount > 0 && (
-                          <span className={`${css.memberCounter} ${css.memberCounterWarn}`}>
-                            <IconWarningOutlineRegular size={11} />{errorCount}
-                          </span>
-                        )}
-                      </span>
-                    </span>
-                  )}
-                  headerAccessory={observedSessionId !== undefined && props.openMember !== undefined ? (
-                    <button
-                      type="button"
-                      className={css.memberJumpBtn}
-                      data-testid="status-open-member"
-                      title={props.t('statusOpenMemberSession', { name: m.name })}
-                      aria-label={props.t('statusOpenMemberSession', { name: m.name })}
-                      onClick={() => {
-                        props.openMember?.(observedSessionId as NonNullable<typeof observedSessionId>, m.id)
-                      }}
-                    >
-                      <IconRightUpOutlineRegular size={12} />
-                    </button>
-                  ) : undefined}
-                  keepContentWhenOpen
-                  open={isOpen}
-                  expandable
-                  running={running}
-                  expandOnRowClick
-                  onToggle={() => setOpenMembers((prev) => ({ ...prev, [m.id]: !isOpen }))}
-                >
-                  <div className={css.memberRows}>
-                    {(summary?.rows ?? []).map((r, i) => (
-                      <div key={i} className={css.activityRow}>
-                        <span className={css.activityGlyph} aria-hidden="true">{renderActivityGlyph(r.icon)}</span>
-                        <span className={css.activityText}>{r.text}</span>
-                      </div>
-                    ))}
-                    {(summary?.rows ?? []).length === 0 && <span className={css.activityEmpty}>{props.t('statusNoMemberActivity')}</span>}
-                  </div>
-                </DisclosureRow>
+          {/* 第一看：阶段自适应态势焦点卡 */}
+          <section
+            className={`${css.focusHero}${focusPhase === 'hitl1' || focusPhase === 'hitl2' || focusPhase === 'hitl_other' || criticHealing === 'healing' ? ` ${css.focusHeroWarn}` : focusPhase === 'delivered' ? ` ${css.focusHeroSuccess}` : ''}`}
+            data-testid="research-focus-hero"
+            data-focus-phase={focusPhase}
+          >
+            <div className={css.focusTop}>
+              <div className={css.focusBadges}>
+                <Tag tone={phaseBadge.tone}>{phaseBadge.label}</Tag>
+                {focusPhase === 'running' && activeMembers.length > 0 && (
+                  <span className={css.focusShimmer}>
+                    <TextShimmer active>{props.t('statusActiveRoleHint', { roles: activeMembers.map((m) => m.name).join(' · ') })}</TextShimmer>
+                  </span>
+                )}
+                {versionFace !== null && receiptIssue === null && reads.final !== 'unreadable' && planIssueKey === null && (face?.hasFinal || versionFace.ledgerFinalVersion >= 1) && (
+                  <Tag tone="outline">{versionFace.label}</Tag>
+                )}
               </div>
-            )
-          })}
-        </div>
+              <div className={css.focusCta}>
+                {showReviewFinal && (
+                  <Button
+                    variant="primary"
+                    size="sm"
+                    data-testid="status-hero-review-final"
+                    onClick={() => { props.openFinal(observedSessionId as NonNullable<typeof observedSessionId>, reviewDraftPath, props.sessionId) }}
+                  >
+                    {props.t('statusReviewFinal')}
+                  </Button>
+                )}
+                {showOpenFinal && (
+                  <Button
+                    variant="primary"
+                    size="sm"
+                    data-testid="status-hero-open-final"
+                    onClick={() => { props.openFinal(observedSessionId as NonNullable<typeof observedSessionId>, delivery.path, props.sessionId) }}
+                  >
+                    {props.t('statusOpenFinal')}
+                  </Button>
+                )}
+              </div>
+            </div>
+
+            <div className={css.briefGoal}>{brief.goal}</div>
+            <div className={css.focusMeta}>
+              <span>{brief.stageLine}</span>
+              <span className={css.briefKnown}>{brief.knownLine}</span>
+              {brief.unknownLine !== null && criticHealing === 'none' && <span className={css.warnText}>{brief.unknownLine}</span>}
+              <span className={brief.userActionNeeded ? css.briefActionUrgent : css.briefAction}>{brief.actionLine}</span>
+            </div>
+            {statusNotices.length > 0 && (
+              <div className={css.noticeList}>
+                {statusNotices.map((notice) => (
+                  <div key={notice.id} className={css.warnRow}>
+                    <IconWarningOutlineRegular size={13} />
+                    <span className={css.warnText}>{props.t(notice.key)}</span>
+                    <button type="button" disabled={retrying} onClick={retry} className={css.retryLink}>{retryLabel}</button>
+                  </div>
+                ))}
+              </div>
+            )}
+          </section>
+
+          {props.defaultsStore !== undefined && observedSessionId !== undefined && delivery === null && (face === null || face.protocol === undefined || face.protocol.state === 'absent') && (
+            <InheritedBaselineCard store={props.defaultsStore} sessionId={observedSessionId} t={props.t} />
+          )}
+
+          {focusPhase === 'hitl1' && face?.protocol !== undefined && (
+            <ProtocolCard protocol={face.protocol} hitlPending questionLine={face.questionLine} tracks={blueprintTracks} onRetry={retry} t={props.t} />
+          )}
+
+          {/* 第二看：7 阶微轨 + 证据摘要 + 可视化信源含金量与真议题覆盖矩阵 */}
+          <TrackRail anchors={anchors} steps={steps} faceVersions={face?.versions ?? null} hitlPending={hitl.pending} t={props.t} />
+
+          {focusPhase !== 'hitl1' && face?.protocol !== undefined && (
+            <ProtocolCard protocol={face.protocol} hitlPending={false} questionLine={face.questionLine} tracks={blueprintTracks} onRetry={retry} t={props.t} />
+          )}
+
+          {passedCount > 0 && (
+            <div className={css.decisionsLine}>
+              {countText(props.t, passedCount, 'statusDecisionStopsOne', 'statusDecisionStopsOther')}
+            </div>
+          )}
+
+          {face !== null && (
+            <div className={css.evidenceBar}>
+              {reads.evidence === 'unreadable' ? (
+                hasEvidenceNotice ? null : (
+                  <span className={css.warnText}>
+                    {props.t('statusEvidenceReadFailed')}
+                    <button type="button" disabled={retrying} onClick={retry} className={css.retryLink}>{retryLabel}</button>
+                  </span>
+                )
+              ) : (
+                <span className={css.evidenceMetric}>{countText(props.t, face.evidenceCount, 'statusEvidenceCountOne', 'statusEvidenceCountOther')}</span>
+              )}
+              {' '}
+              {receiptIssue !== null && (
+                <span className={css.warnText}>
+                  {props.t(receiptIssue)}
+                  <button type="button" disabled={retrying} onClick={retry} data-testid="status-receipt-retry" className={css.retryLink}>{retryLabel}</button>
+                </span>
+              )}
+              {delivery !== null && receiptIssue === null && (
+                <span className={css.delivered} data-testid="status-delivered-badge">
+                  <StateDot state="done" size={8} />
+                  {' '}
+                  <span>{props.t('statusDelivered')}</span>
+                </span>
+              )}
+              {delivery === null && receiptIssue === null && <span className={css.mutedInline}>{props.t('statusFinalAfterDelivery')}</span>}
+              {planIssueKey !== null && (
+                <span className={css.planUnknown}>{props.t('statusPlanVersionUnknown')}</span>
+              )}
+              {retryFeedbackText !== null && (
+                <span className={css.retryFeedback} data-testid="status-retry-feedback">{retryFeedbackText}</span>
+              )}
+            </div>
+          )}
+
+          {face?.evidenceMatrix !== undefined && (
+            <QualityRadar
+              matrix={face.evidenceMatrix}
+              onRetry={retry}
+              retrying={retrying}
+              {...(observedSessionId !== undefined && runDir !== null && props.openEvidence !== undefined
+                ? {
+                    onOpenEvidence: (cardFile: string) => {
+                      props.openEvidence?.(observedSessionId as NonNullable<typeof observedSessionId>, runDir, cardFile, props.sessionId)
+                    },
+                  }
+                : {})}
+              t={props.t}
+            />
+          )}
+
+          {unbound && <div className={css.unboundHint}>{props.t('statusUnbound')}</div>}
+          {kickoffHold && (
+            <div className={css.kickoffHold}>
+              {props.t('statusKickoffHold', { slug: trust.kind === 'suppressed' ? trust.slug : '' })}
+            </div>
+          )}
+          {!unbound && !kickoffHold && face === null && trust.kind === 'suppressed' && trust.reason === 'pending' && (
+            <div className={css.unboundHint}>{props.t('statusPendingBinding')}</div>
+          )}
+          {error !== null && <div className={css.errorText}>{error}</div>}
+
+          {/* 第三看：折叠态动态流与队员直达 */}
+          <StatusActivitySection
+            observedSessionId={observedSessionId}
+            rows={rows}
+            activityDotState={activityDotState}
+            activityRunning={activityRunning}
+            members={members}
+            memberSummaries={memberSummaries}
+            openMember={props.openMember}
+            t={props.t}
+          />
+        </>
       )}
     </div>
   )
@@ -468,7 +474,6 @@ export function ResearchStatusTitle(
 ): ReactNode {
   const [hitl, setHitl] = useState<HitlState>({ pending: false, since: undefined })
   const { sessionId: ownSessionId, follow } = props
-  // BUG-653：队员子会话的活标题同样观察父 Lead 会话。
   const sessionId = useObservedSessionId(props.useSession, ownSessionId)
   useEffect(() => {
     setHitl({ pending: false, since: undefined })

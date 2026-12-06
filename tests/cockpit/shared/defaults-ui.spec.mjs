@@ -42,8 +42,9 @@ const button = (value) => renderToStaticMarkup(createElement(DefaultsButton, {
   sessionId: 's1', store: storeOf(value), openConfig: () => {}, t,
 }))
 
-test('按钮四态：自动 / 方法 X / 已设 N 项 / 需检查', () => {
-  assert.match(button(snapshot()), /研究默认：自动/)
+test('按钮四态：纯自动静默隐身 / 方法 X / 已设 N 项 / 需检查', () => {
+  assert.equal(button(snapshot()), '', 'V5.5 零困惑原则：纯默认自动态不在输入框旁挂噪音胶囊')
+  assert.equal(button(snapshot({ phase: 'loading' })), '', '加载中无异常时不闪烁展示胶囊')
   assert.match(button(snapshot({ methodDefault: '格局调研' })), /研究默认：方法 格局调研/)
   const parsed = parseDefaults(JSON.stringify({ schema: 1, effort: 'deep', output: { shape: 'full_report' } }))
   assert.match(button(snapshot({ value: parsed.value, revision: 1 })), /研究默认：已设 2 项/)

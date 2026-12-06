@@ -291,8 +291,10 @@ test('BUG-548 & BUG-555 ClaimsAuditView / FinalToolbar：同会话核查过滤�
     onRetry: () => {},
     t: tZh,
   }))
-  fireEvent.click(view.container.querySelector('[data-testid="claims-filter-risk"]'))
+  // V5.5 风险前置：含风险主张时默认选中 risk；用户手动切到 supported 后轮询不得清零
   assert.equal(view.container.querySelector('[data-testid="claims-filter-risk"]')?.getAttribute('aria-pressed'), 'true')
+  fireEvent.click(view.container.querySelector('[data-testid="claims-filter-supported"]'))
+  assert.equal(view.container.querySelector('[data-testid="claims-filter-supported"]')?.getAttribute('aria-pressed'), 'true')
 
   // 模拟后台 30s 轮询返回新 summary 引用但同 docKey
   view.rerender(createElement(ClaimsAuditView, {
@@ -303,12 +305,12 @@ test('BUG-548 & BUG-555 ClaimsAuditView / FinalToolbar：同会话核查过滤�
     t: tZh,
   }))
   assert.equal(
-    view.container.querySelector('[data-testid="claims-filter-risk"]')?.getAttribute('aria-pressed'),
+    view.container.querySelector('[data-testid="claims-filter-supported"]')?.getAttribute('aria-pressed'),
     'true',
-    'BUG-548：同 docKey 轮询刷新不得清零用户选中的风险筛选胶囊',
+    'BUG-548：同 docKey 轮询刷新不得清零用户选中的核查筛选胶囊',
   )
 
-  // 切换 docKey 时重置为 all
+  // 切换 docKey 时按新文档默认筛选重置（含风险→risk，零风险→all）
   view.rerender(createElement(ClaimsAuditView, {
     docKey: 's2:drt_b',
     summary: makeSummary('3'),
@@ -317,9 +319,26 @@ test('BUG-548 & BUG-555 ClaimsAuditView / FinalToolbar：同会话核查过滤�
     t: tZh,
   }))
   assert.equal(
+    view.container.querySelector('[data-testid="claims-filter-risk"]')?.getAttribute('aria-pressed'),
+    'true',
+    'BUG-548：切换 docKey 必须重置核查筛选至新文档默认态（含风险为 risk）',
+  )
+  view.rerender(createElement(ClaimsAuditView, /** @type {any} */ ({
+    docKey: 's3:drt_c',
+    summary: {
+      claimsState: 'ok',
+      verdictsState: 'ok',
+      counts: { total: 1, supported: 1, partial: 0, unsupported: 0, insufficient: 0, unverified: 0, critical: 1 },
+      rows: [{ claimId: 'C1-4', text: 'A', status: 'supported', critical: true, topics: [], evidence: [], reason: null, quote: null, recheckedUrls: [], sourceTierOk: null }],
+    },
+    onOpenEvidence: () => {},
+    onRetry: () => {},
+    t: tZh,
+  })))
+  assert.equal(
     view.container.querySelector('[data-testid="claims-filter-all"]')?.getAttribute('aria-pressed'),
     'true',
-    'BUG-548：切换 docKey 必须重置核查筛选至 all',
+    'BUG-548：切换零风险 docKey 必须重置核查筛选至 all',
   )
   cleanup()
 

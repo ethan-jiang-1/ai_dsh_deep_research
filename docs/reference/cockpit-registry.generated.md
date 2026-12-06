@@ -13,8 +13,8 @@
 | `src/client/coach-sessions.ts` | coach-sessions.ts — 方法编辑（Method Editor）会话的生命周期与发送。 |
 | `src/client/cross-panel-state.ts` | cross-panel-state.ts — 跨面板共享客户端状态的单一权威选择器与和解器（M3.2）。 |
 | `src/client/css-modules.d.ts` | — |
-| `src/client/defaults/DefaultsButton.tsx` | client/defaults/DefaultsButton — composer 左侧的「研究默认」状态按钮（D50）。 |
-| `src/client/defaults/DefaultsPanel.tsx` | client/defaults/DefaultsPanel — 「研究配置」页签顶部的「项目默认」块（D50）。 |
+| `src/client/defaults/DefaultsButton.tsx` | client/defaults/DefaultsButton — composer 左侧的「研究默认」状态按钮（D50 / V5.5 零困惑显性条件）。 |
+| `src/client/defaults/DefaultsPanel.tsx` | client/defaults/DefaultsPanel — 全局「研究工作台 › 研究打法与偏好」顶部的「项目默认」块（D50 / V5.5）。 |
 | `src/client/defaults/labels.ts` | client/defaults/labels — 项目默认 id → 字典 key 的显示投影（按钮/面板共用）。 |
 | `src/client/defaults/SelectMenu.tsx` | SelectMenu.tsx — 项目默认面板下拉控件，使用 DSH 原生 Menu 原语替换原生 <select>。 |
 | `src/client/defaults/store.ts` | client/defaults/store — 项目研究默认的按 session 读/写状态（按钮与面板共用同一份）。 |
@@ -28,12 +28,14 @@
 | `src/client/keys.ts` | 观察面 client 的 keyed 常量（唯一正本）。 |
 | `src/client/lead-prompt.ts` | lead-prompt.ts — 管理指令发送（D25 期 1）：steer 优先、失败降级 queue，两态如实回执。 |
 | `src/client/locales.ts` | locales.ts — cockpit UI 字典的稳定入口：zh 拥有键集，en 逐键对齐；本文件只做再导出。 |
-| `src/client/locales/en-cockpit.ts` | en-cockpit.ts —— English copy for cockpit native UX/UI upgrades (M2–M6; merged by en.ts). |
+| `src/client/locales/en-cockpit.ts` | en-cockpit.ts —— English copy for cockpit native UX/UI upgrades (M2–M6 + V5.5; merged by en.ts). |
 | `src/client/locales/en-fold.ts` | en-fold.ts —— 数据面（fold 层）UI 文案的英文译文（键集由 zh-fold.ts 约束）。 |
+| `src/client/locales/en-v55.ts` | en-v55.ts —— English copy for V5.5 zero-confusion native research UX (merged by en-cockpit.ts). |
 | `src/client/locales/en.ts` | English UI dictionary; keys are constrained by the zh owner. Fold-layer copy lives in en-fold.t… |
 | `src/client/locales/preset-fallback.ts` | preset-fallback.ts —— settings.agentPreset 兜底字典（zh / en）。 |
-| `src/client/locales/zh-cockpit.ts` | zh-cockpit.ts —— 驾驶舱原生 UX/UI 升级新增中文文案（M2–M6；由 zh.ts 汇总导出）。 |
+| `src/client/locales/zh-cockpit.ts` | zh-cockpit.ts —— 驾驶舱原生 UX/UI 升级新增中文文案（M2–M6 + V5.5；由 zh.ts 汇总导出）。 |
 | `src/client/locales/zh-fold.ts` | zh-fold.ts —— 数据面（fold 层）生成的 UI 文案（中文正本；en-fold.ts 逐键对齐）。 |
+| `src/client/locales/zh-v55.ts` | zh-v55.ts —— V5.5 零困惑原生研究 UX 新增中文文案（由 zh-cockpit.ts 汇总导出）。 |
 | `src/client/locales/zh.ts` | 中文 UI 字典（唯一正本；en 由它约束键集）。数据面（fold 层）文案住 zh-fold.ts。 |
 | `src/client/method-library/coach-prompts.ts` | coach-prompts.ts — 发给「方法编辑」模型的内部指令面（不是 UI，保持中文原文）。 |
 | `src/client/method-library/coach.tsx` | 方法库页「方法编辑」对话面板（阶段 1：页内三栏 + 独立会话 + portal）。 |
@@ -51,14 +53,12 @@
 | `src/client/NonLeadHeaderBadge.tsx` | NonLeadHeaderBadge.tsx —— 会话顶栏异常态预设提示标（conversation.session.header.actions）。 |
 | `src/client/preset-surface.ts` | preset-surface.ts —— 单用户入口（Lead）零选择器架构的三处极小客户端收口： |
 | `src/client/research-commands.ts` | research-commands.ts —— Composer 原生 / 研究指令流（ctx.commandUi）。 |
-| `src/client/research-config/config-model.ts` | config-model.ts — 研究配置页签的常量与详情态（从 ResearchConfigTab.tsx 拆出，2026-11-03 审计 P4）。 |
-| `src/client/research-config/section-labels.ts` | section-labels.ts — 四字段标签的 UI 取词（file-format 标签住 library-fold / config-tables； |
-| `src/client/research-config/useConfigFeed.ts` | useConfigFeed — 「研究配置」页签的取数与折算（2026-11-03 审计 G-13：492 行页签体拆分）。 |
 | `src/client/research-final/brief-status.ts` | brief-status.ts —— 终稿简报失败态分类、TOC 显示判定与主稿+简报联合版本探测辅助。 |
 | `src/client/research-final/BriefView.tsx` | BriefView.tsx —— 结构化视觉简报与 16:9 演示 / 独立 HTML 导出视图。 |
 | `src/client/research-final/CitationHoverLayer.tsx` | CitationHoverLayer.tsx —— 终稿正文行内 [来源: evidence/*.md] 150ms 悬停溯源浮卡。 |
 | `src/client/research-final/ClaimsAuditView.tsx` | — |
 | `src/client/research-final/FinalFollowupFooter.tsx` | FinalFollowupFooter.tsx — 终稿底部的只读续研引导： |
+| `src/client/research-final/FinalStatusBanners.tsx` | FinalStatusBanners.tsx —— 终稿顶部横幅、独立核查背书带与 Markdown 本地化标签工厂（从 ResearchFinalTab 拆出）。 |
 | `src/client/research-final/FinalToc.tsx` | — |
 | `src/client/research-final/FinalToolbar.tsx` | FinalToolbar.tsx —— 终稿页签合一单条工具栏（左：视图分段 + 版本状态；右：目录 / 分屏 / 全屏 / 过程）。 |
 | `src/client/research-final/panel-state.ts` | research-final/panel-state.ts —— 终稿页签里必须跨「studio ↔ sidebar」重挂存活的阅读态。 |
@@ -80,26 +80,29 @@
 | `src/client/research-hub/RunsView.tsx` | — |
 | `src/client/research-shortcuts.ts` | research-shortcuts.ts —— 跨平台研究工作台快捷键注册（ctx.shortcuts）。 |
 | `src/client/research-sidebar-wiring.ts` | research-sidebar-wiring.ts —— 左侧栏研究薄壳（sidebar + shell.leading）与参谋台列表（sidebar.workspaces）装配器。 |
+| `src/client/research-status/InheritedBaselineCard.tsx` | InheritedBaselineCard.tsx —— Act 2A 立项对齐期的「继承研究基线」淡雅卡片（V5.5）。 |
 | `src/client/research-status/ProtocolCard.tsx` | — |
 | `src/client/research-status/QualityRadar.tsx` | — |
 | `src/client/research-status/status-state.ts` | status-state.ts — 「研究状态」页签纯状态机与通知列表派生（从 useStatusFeed / ResearchStatusTab 抽出）。 |
+| `src/client/research-status/StatusActivitySection.tsx` | StatusActivitySection.tsx —— 「研究状态」折叠态动态流与队员动态折叠区（从 ResearchStatusTab 拆出）。 |
+| `src/client/research-status/StatusRecoveryBanners.tsx` | StatusRecoveryBanners.tsx —— 「研究状态」顶部告警、Critic 严谨自愈安心卡与断流/停摆冷静双键自救条。 |
 | `src/client/research-status/TrackRail.tsx` | TrackRail.tsx — 「研究状态」页签的紧凑流程轨道：◆立项确认 + 主轨 + ◆交付审阅 + 交付。 |
 | `src/client/research-status/types.ts` | types.ts — research-status client 半的领域类型（journal 帧投影、follow 目标、页签注入面）。 |
 | `src/client/research-status/useMemberActivity.ts` | useMemberActivity.ts — 订阅队员 journal 流并折算每人动态摘要的 React hook（client 半）。 |
 | `src/client/research-status/useStatusFeed.ts` | useStatusFeed.ts —— 「研究状态」页签的**数据装配**（journal follow / bundle 扫描 / 绑定可信性 / |
 | `src/client/research-triggers.tsx` | research-triggers.tsx —— Composer @ 研究上下文触发源 + 已发送消息 ReferenceChip 渲染器。 |
 | `src/client/research-turn.ts` | research-turn.ts —— Turn 级研究里程碑投影（uiConversation.events Definition + selector）。 |
-| `src/client/ResearchConfigTab.tsx` | 「研究配置」页签体。 |
 | `src/client/ResearchEvidenceTab.tsx` | ResearchEvidenceTab — 证据卡专属阅读页签（认领 drt_<slug>/evidence/*.md）。 |
 | `src/client/ResearchFinalTab.tsx` | 「终稿」页签体（学术/投研级单栏 & 全屏三栏精读台）。 |
-| `src/client/ResearchGraphTab.tsx` | 「研究图谱」页签体（2026-10-21 UX 重做）：**只读观察面**，不是任务板、也不是操作台。 |
+| `src/client/ResearchGraphTab.tsx` | 「研究图谱 / 推理脉络」观察组件（V5.5 嵌入「研究状态」顶部 进度与覆盖 ↔ 推理脉络 切换）：只读观察面。 |
+| `src/client/ResearchGuideTab.tsx` | ResearchGuideTab — 右栏官方空白引导页替代实现（sidebar.right.tab.guide chain 槽；V5.5）。 |
 | `src/client/ResearchHeaderPill.tsx` | ResearchHeaderPill — 会话顶栏研究状态胶囊（conversation.session.header.actions）。 |
 | `src/client/ResearchHubPanel.tsx` | — |
 | `src/client/ResearchMilestoneCard.tsx` | ResearchMilestoneCard — 对话流回合尾研究里程碑卡（conversation.chat.turnTail）。 |
 | `src/client/ResearchSessionRow.tsx` | ResearchSessionRow.tsx —— 左栏会话行的三处原生槽位 occupant，消费 Host researchRun 投影。 |
 | `src/client/ResearchSidebarBrowser.tsx` | ResearchSidebarBrowser.tsx —— 面向管理者的左侧栏「参谋台」（sidebar.workspaces 单槽 priority: -1）。 |
 | `src/client/ResearchSidebarShell.tsx` | ResearchSidebarShell.tsx —— 替代通用 ui-sidebar 的极薄研究侧栏壳（sidebar + shell.leading）。 |
-| `src/client/ResearchStatusTab.tsx` | 「研究状态」页签体（阶段自适应 3 层驾驶舱）。 |
+| `src/client/ResearchStatusTab.tsx` | 「研究状态」页签体（V5.5 一眼三看高管态势台 + 内置推理脉络切换）。 |
 | `src/client/ResearchTabMenuItem.tsx` | ResearchTabMenuItem.tsx — 右栏研究页签动作菜单尾部项（sidebar.right.tab.menu.item）： |
 | `src/client/ResearchToolCard.tsx` | 研究语义工具卡（S2 + R2.3 富语义升级）： |
 | `src/client/rightbar-nav.ts` | rightbar-nav.ts — 右栏跨会话资源/页签导航闭包工厂（BUG-459 / BUG-471 / BUG-479）。 |

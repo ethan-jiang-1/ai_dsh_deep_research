@@ -213,3 +213,42 @@ test('BUG-107 pending 期间的第二次写排队执行，不丢改动', async (
   await second
   assert.equal(state.commands.length, 2, '排队后的第二次写必须执行')
 })
+
+test('并发 refresh 合并在飞读请求（防多组件同帧挂载互掐 abort 引发 ERR_ABORTED）；写后刷新仍强制读新值', async () => {
+  const sid = /** @type {any} */ ('s1')
+  let readCalls = 0
+  let abortedCount = 0
+  /** @type {Array<() => void>} */
+  const resolvers = []
+  let fileContent = JSON.stringify({ schema: 1, revision: 1, effort: 'deep' })
+  const store = createDefaultsStore({
+    readText: (_sid, _path, signal) => new Promise((resolve) => {
+      readCalls += 1
+      signal.addEventListener('abort', () => { abortedCount += 1 }, { once: true })
+      resolvers.push(() => resolve(fileContent))
+    }),
+    listDir: async () => [{ type: 'file', name: DEFAULTS }],
+    readLibrary: async () => ({ kind: 'absent' }),
+    execute: async () => {
+      fileContent = JSON.stringify({ schema: 1, revision: 2, effort: 'standard' })
+      return { ok: true, value: { result: { kind: 'success', text: 'ok revision=2' } } }
+    },
+  })
+
+  // 两个组件（如 DefaultsButton + InheritedBaselineCard）同帧挂载触发 refresh
+  const p1 = store.refresh(sid)
+  const p2 = store.refresh(sid)
+  assert.equal(readCalls, 1, '在飞期间的第二次并发 refresh 必须复用同一次读请求')
+  assert.equal(abortedCount, 0, '并发 refresh 不得 abort 首次在飞请求')
+  resolvers.shift()?.()
+  await Promise.all([p1, p2])
+  assert.equal(store.getSnapshot(sid).value.effort, 'deep')
+
+  // 写后刷新（force=true）即使存在在飞只读请求，也必须发起新读拿到写后最新值
+  const staleRead = store.refresh(sid)
+  const writePromise = store.setPatch(sid, { effort: 'standard' })
+  await flush()
+  while (resolvers.length > 0) resolvers.shift()?.()
+  await Promise.all([staleRead, writePromise])
+  assert.equal(store.getSnapshot(sid).value.effort, 'standard', '写后强制刷新必须拿到写入后的新值')
+})

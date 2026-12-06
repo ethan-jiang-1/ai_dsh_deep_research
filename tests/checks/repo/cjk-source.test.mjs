@@ -143,11 +143,8 @@ test('BUG-069 内置内容的显示位必须经 builtin-display（定向源面�
   assert.doesNotMatch(sourceView, /\{entry\.name\}<\/button>/, '内置候选项不得直接渲染 canonical name')
   assert.doesNotMatch(sourceView, /\{selectedBuiltin\.(name|sections)/, '内置预览不得直接渲染 canonical name/sections')
 
-  // ③ 研究配置页签：选择器内置项与本次采用显示走投影；指令载荷仍用 canonical。
-  const config = read('client/ResearchConfigTab.tsx')
-  assert.match(config, /displayNameOf\(b\.name, props\.t\)/, '研究配置内置选择器必须走 displayNameOf')
-  assert.match(config, /displayNameOf\(adoption\.adopted, props\.t\)/, '本次采用方法名必须走 displayNameOf')
-  assert.match(config, /instructionOf\('use-now', b\.name\)/, '面板动作指令仍用 canonical name')
+  // ③ 研究配置页签已于 V5.5 彻底退役（偏好与打法收归 ResearchHubPanel），确认不再残留。
+  assert.equal(existsSync(join(SRC, 'client/ResearchConfigTab.tsx')), false, '已退役的 ResearchConfigTab.tsx 不得残留')
   assert.equal(existsSync(join(SRC, 'client/research-config/LegacyManagementPane.tsx')), false, '已退役的 LegacyManagementPane.tsx 不得残留')
 
   // ⑤ 草稿预填：显示副本进草稿，选择仍留 canonical（喂模型面）。

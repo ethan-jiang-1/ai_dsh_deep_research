@@ -1,5 +1,5 @@
 /**
- * client/defaults/DefaultsPanel — 「研究配置」页签顶部的「项目默认」块（D50）。
+ * client/defaults/DefaultsPanel — 全局「研究工作台 › 研究打法与偏好」顶部的「项目默认」块（D50 / V5.5）。
  *
  * 方法行只读（默认住方法库）；深度/输出/来源可改；无保存按钮：select 变更即发 host command，
  * 文本框 blur/Enter 发送；按钮与面板共用 `DefaultsStore`。自动 = 字段省略 = Lead 判断。
@@ -18,7 +18,7 @@ import { AUTHORITY_LABEL, FAMILY_LABEL, RECENCY_LABEL, SHAPE_LABEL } from './lab
 import { SelectMenu } from './SelectMenu.tsx'
 import css from './defaults.module.css'
 
-/** 面板 props：由 ResearchConfigTab 或 ResearchHubPanel 注入。 */
+/** 面板 props：由 ResearchHubPanel 注入。 */
 export interface DefaultsPanelProps {
   readonly sessionId: SessionId
   readonly store: DefaultsStore

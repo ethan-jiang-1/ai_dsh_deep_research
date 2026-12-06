@@ -5,9 +5,9 @@
 //   ① boot 零 "Failed to load plugins" / 零 pageerror / 零 console·HTTP 错 + lib/client.js 实载；
 //   ② 首屏 Preview Notice + seed 凭据 onboarding 可关 + 零选择器装配合同（Host 名册/零写盘/无选择器）；
 //   ③ 绑定会话（openSessionById）：无 StartCard + Host researchRun 标 + 顶栏胶囊 + 右栏「研究状态」真 CSS 轨道/磁盘对账；
-//   ④ 「终稿」页签：交付门直开 + 合一工具栏 + 真 CSS 滚动口（scrollHeight > clientHeight 且 scrollTop 可动）+ 全屏精读台；
-//   ⑤ 「研究图谱」页签 + 「研究配置」页签（含 `--seed` 下真实 UI → `/research-defaults` 写盘/unset 往返）；
-//   ⑥ 未绑定会话负例：无跨会话串台；⑦ 全局「研究工作台」：Runs Host 归属 / Lenses 默认块 / Methods 宽+480px 窄屏零横向溢出。
+//   ④ 「终稿」页签：Act 4B 自动宽幕精读 + `← 返回对话分屏` + 合一工具栏 + 真 CSS 滚动口 + 核查清单；
+//   ⑤ ContextMeter C1 活 DOM 隐藏命中 + 纯自动态默认胶囊静默隐身；右栏官方引导页与嵌入式「推理脉络」切换；
+//   ⑥ 未绑定会话负例：无跨会话串台；⑦ 全局二段式「研究工作台」：全部研究智库 + 研究打法与偏好（含 `--seed` `/research-defaults` 写盘往返、8 视角抽屉与 3 视口几何）。
 // 用法：node --import tsx/esm checks/smoke/client-load.entry.mjs [--port <free>] [--session <标题>] [--seed <dir|name>]
 import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { execFileSync } from 'node:child_process'
@@ -27,7 +27,7 @@ import { availableMemoryMBFromMeminfo, availableMemoryMBFromVmStat, classifyHost
 import { acquireRunLock, releaseRunLock } from '../lib/harness/run-lock.mjs'
 import { assertBlankHeroBrand, dismissCredentialOnboarding, materializeSeedHome, resolveSeedFixture, seedFixtureSize } from './client-load-seed.support.mjs'
 import { prepareClientLoadReference } from './client-load-reference.support.mjs'
-import { auditBlankHeroScene, auditDomGeometry, auditFinalTocAndPrint, auditMethodLibraryViewports, auditZeroPresetSurface } from './client-load-audit.support.mjs'
+import { auditBlankHeroScene, auditContextMeterAndAutoDefaults, auditFinalTocAndPrint, auditHubMethodsTab, auditZeroPresetSurface } from './client-load-audit.support.mjs'
 import { dismissPreviewNotice, expandGroup, openSessionById, SIDEBAR_GROUP_CANDIDATES, TAB_TEXT, tabTitleIndex } from '../lib/shared/web-ui-nav.mjs'
 import { deriveAnchors } from '../../packages/deep-research-pack/src/lib/events/hitl-fold.ts'
 import { deliveryFromReceipt, latestFinalDelivery } from '../../packages/deep-research-pack/src/lib/run/final-target.ts'
@@ -235,13 +235,25 @@ async function openRightTab(p, tabPattern) {
   if (await expand.isVisible().catch(() => false)) { await expand.click({ timeout: 6_000 }).catch(() => {}); await wait(800) }
   const existingTab = p.getByRole('tab', { name: tabPattern }).first()
   if (await existingTab.isVisible().catch(() => false)) { await existingTab.click({ timeout: 5_000 }).catch(() => {}); await wait(600); return true }
+  const tryGuideStatus = async () => {
+    if (tabPattern !== TAB_TEXT.status) return false
+    const guideBtn = p.locator('[data-testid="guide-open-status"]').first()
+    if (await guideBtn.isVisible({ timeout: 3_000 }).catch(() => false)) {
+      await guideBtn.click({ timeout: 5_000 }).catch(() => {})
+      await wait(1_000)
+      return true
+    }
+    return false
+  }
+  if (await tryGuideStatus()) return true
   const capsule = p.getByRole('button', { name: tabPattern }).first()
-  if (await capsule.isVisible({ timeout: 4_000 }).catch(() => false)) { await capsule.click({ timeout: 5_000 }).catch(() => {}); await wait(1_000); return true }
+  if (await capsule.isVisible({ timeout: 2_000 }).catch(() => false)) { await capsule.click({ timeout: 5_000 }).catch(() => {}); await wait(1_000); return true }
   const addTab = p.getByRole('button', { name: /New tab|新标签页/i }).first()
   if (await addTab.isVisible().catch(() => false)) {
     await addTab.click({ timeout: 5_000 }).catch(() => {})
     await wait(1_000)
-    if (await capsule.isVisible({ timeout: 6_000 }).catch(() => false)) { await capsule.click({ timeout: 5_000 }).catch(() => {}); await wait(1_000); return true }
+    if (await tryGuideStatus()) return true
+    if (await capsule.isVisible({ timeout: 4_000 }).catch(() => false)) { await capsule.click({ timeout: 5_000 }).catch(() => {}); await wait(1_000); return true }
   }
   return false
 }
@@ -311,6 +323,9 @@ try {
   const newBtnOk = await page.locator('[data-testid="research-sidebar-new"]').first().isVisible({ timeout: 5_000 }).catch(() => false)
   const browserOk = await page.locator('[data-testid="research-sidebar-browser"]').first().isVisible({ timeout: 5_000 }).catch(() => false)
   step(newBtnOk && browserOk, '左栏研究薄壳「新研究」主钮与三段式参谋台已挂载', `new=${newBtnOk} browser=${browserOk}`)
+  const startOutcomes = await page.locator('[data-testid^="start-card-outcome-"]').count().catch(() => -1)
+  const blankDefaultsCount = await page.getByTestId('deep-research-defaults').count().catch(() => -1)
+  step(startOutcomes === 4 && blankDefaultsCount === 0, '空白首屏展示 4 张产出微标签起题卡且纯自动态隐藏项目默认胶囊', `outcomes=${startOutcomes} defaultsBtn=${blankDefaultsCount}`)
 
   // ── ② 零选择器装配 + Host 全量注册健康检查 ─────────────────────────────────────────
   const hostRoster = await rpc(base, cookie, 'agentPresets/list', {})
@@ -324,6 +339,14 @@ try {
     step(opened, '绑定会话经 openSessionById 可开', boundSession.title)
     if (opened) {
       await wait(2_000)
+      // V5.5 Act 4B：左栏点击已交付报告自动进入全屏三栏精读台，点「返回对话分屏」单次退出回分屏对话。
+      const autoBackBtn = page.locator('[data-testid="final-back-to-chat"]').first()
+      if (await autoBackBtn.isVisible({ timeout: 2_000 }).catch(() => false)) {
+        const autoLayout = await page.locator('[data-final-layout]').first().getAttribute('data-final-layout').catch(() => null)
+        step(autoLayout === 'studio', 'V5.5 Act 4B：点击已交付报告自动进入宽幕精读台并展示「返回对话分屏」', `layout=${autoLayout}`)
+        await autoBackBtn.click({ timeout: 5_000 }).catch(() => {})
+        await wait(500)
+      }
       const startCount = await page.locator('[data-testid="deep-research-start"]').count().catch(() => -1)
       step(startCount === 0, '历史会话不渲染首屏 StartCard', `count=${startCount}`)
       const rowPhase = await page.locator('[data-research-row-phase]').first().getAttribute('data-research-row-phase').catch(() => null)
@@ -369,6 +392,19 @@ try {
         const evMatch = seg.match(/证据 (\d+) 份/)
         step(Number(evMatch?.[1]) === expectedFace.evidenceCount, '证据计数与磁盘真值一致', `UI=${evMatch?.[1] ?? '缺'} disk=${expectedFace.evidenceCount}`)
 
+        // V5.5 嵌入式推理脉络切换（替代原独立「研究图谱」页签）
+        const graphSeg = page.locator('[data-testid="status-view-switch"]').getByRole('tab', { name: /推理脉络|Reasoning graph/ }).first()
+        const graphSegOk = await graphSeg.isVisible({ timeout: 4_000 }).catch(() => false)
+        step(graphSegOk, '「研究状态」顶部存在「进度与覆盖 ↔ 推理脉络」切换')
+        if (graphSegOk) {
+          await graphSeg.click({ timeout: 4_000 }).catch(() => {})
+          const embGraphOk = await page.locator('[data-testid="status-embedded-graph"]').first().waitFor({ state: 'visible', timeout: 5_000 }).then(() => true).catch(() => false)
+          step(embGraphOk, '状态页签内切换至嵌入式「推理脉络」图谱成功')
+          const overviewSeg = page.locator('[data-testid="status-view-switch"]').getByRole('tab', { name: /进度与覆盖|Progress & coverage/ }).first()
+          await overviewSeg.click({ timeout: 4_000 }).catch(() => {})
+          await wait(250)
+        }
+
         // ── ④ 「终稿」页签：交付门 → 真 CSS 滚动口 + 全屏三栏精读台 ──────────
         if (delivered) {
           const door = page.getByRole('button', { name: /读终稿|Open final/ }).first()
@@ -398,8 +434,10 @@ try {
                 await fsToggle.click({ timeout: 5_000 }).catch(() => {})
                 await wait(500)
                 const layout = await page.locator('[data-final-layout]').first().getAttribute('data-final-layout').catch(() => null)
-                step(layout === 'studio', '终稿全屏切换为三栏精读台（studio）', `layout=${layout}`)
-                await fsToggle.click({ timeout: 5_000 }).catch(() => {})
+                const backToChatBtn = page.locator('[data-testid="final-back-to-chat"]').first()
+                const backVisible = await backToChatBtn.isVisible().catch(() => false)
+                step(layout === 'studio' && backVisible, '终稿全屏切换为三栏精读台（studio）并显示「返回对话分屏」', `layout=${layout} back=${backVisible}`)
+                await (backVisible ? backToChatBtn : fsToggle).click({ timeout: 5_000 }).catch(() => {})
                 await wait(300)
               }
             }
@@ -407,36 +445,8 @@ try {
         }
       }
 
-      // ── ⑤ 「研究图谱」 + 「研究配置」+ 项目默认真实 Host 写盘往返 ──────────
-      const graphOpened = await openRightTab(page, TAB_TEXT.graph)
-      step(graphOpened, '「研究图谱」页签可打开并渲染')
-
-      const defaultsBtn = page.getByTestId('deep-research-defaults').first()
-      const btnVisible = await defaultsBtn.isVisible({ timeout: 6_000 }).catch(() => false)
-      step(btnVisible, 'composer 项目默认按钮在场')
-      if (btnVisible) {
-        await defaultsBtn.click({ timeout: 5_000 }).catch(() => {})
-        const panel = page.getByTestId('defaults-panel').first()
-        const panelVisible = await panel.waitFor({ state: 'visible', timeout: 8_000 }).then(() => true).catch(() => false)
-        const openLibVisible = await page.getByTestId('config-open-method-library').first().isVisible().catch(() => false)
-        step(panelVisible && openLibVisible, '项目默认按钮直达「研究配置」页签（含默认块与工作台入口）')
-        if (panelVisible) await auditDomGeometry(page, '[data-testid="defaults-panel"]', 'defaults-panel', step)
-        if (panelVisible && seed !== null) {
-          const defaultsFile = join(workspacePath, 'research-defaults.json')
-          const pickOpt = async (trigger, pattern) => {
-            await trigger.click({ timeout: 5_000 }).catch(() => {})
-            const item = page.getByRole('menuitem', { name: pattern }).first()
-            await item.waitFor({ state: 'visible', timeout: 5_000 }).catch(() => {})
-            await item.click({ timeout: 5_000 }).catch(() => {})
-          }
-          const depth = page.getByTestId('defaults-depth').first()
-          await pickOpt(depth, /^深度档$|^Deep$/)
-          step((await waitForJsonFile(defaultsFile, (v) => v.effort === 'deep' && v.revision === 1)) !== null, '项目默认 UI → Host /research-defaults 真实写盘（effort=deep）')
-          await pickOpt(depth, /^自动|^Auto/)
-          const cleared = await waitForJsonFile(defaultsFile, (v) => v.effort === undefined && v.revision === 2)
-          step(cleared !== null && !JSON.stringify(cleared).includes('"auto"'), '项目默认 unset 恢复自动且无 auto sentinel')
-        }
-      }
+      // ── ⑤ ContextMeter C1 语义隐藏 + 纯自动态默认胶囊隐身 ──────────
+      await auditContextMeterAndAutoDefaults(page, COCKPIT_HOST_OVERRIDE_SELECTORS['context-meter'], step, seed !== null)
     }
   }
 
@@ -473,16 +483,17 @@ try {
     if (hubVisible) {
       await hub.locator('[data-hub-run-ownership="owned"]').first().waitFor({ state: 'visible', timeout: 8_000 }).catch(() => {})
       const ownedCards = await hub.locator('[data-hub-run-ownership="owned"]').count().catch(() => 0)
-      step(ownedCards >= 1, '工作台 Runs 档案卡经 Host researchRun 精确归属', `owned=${ownedCards}`)
-      await page.getByRole('tab', { name: /研究透镜|Lenses/ }).first().click({ timeout: 5_000 }).catch(() => {})
-      const lensesDefaults = await page.locator('[data-testid="hub-lenses-defaults"]').first().waitFor({ state: 'visible', timeout: 5_000 }).then(() => true).catch(() => false)
-      step(lensesDefaults, '工作台透镜页展示工作区项目默认')
-      await page.getByRole('tab', { name: /方法库|Methods/ }).first().click({ timeout: 5_000 }).catch(() => {})
-      const libRoot = page.locator('[data-method-library]').first()
-      const libVisible = await libRoot.waitFor({ state: 'visible', timeout: 6_000 }).then(() => true).catch(() => false)
-      const builtinVisible = await page.getByRole('button', { name: /^(内置参考|Built-in references)$/ }).first().isVisible().catch(() => false)
-      step(libVisible && builtinVisible, '工作台方法库页可访问并渲染内置参考')
-      if (libVisible) await auditMethodLibraryViewports(page, COCKPIT_HOST_OVERRIDE_SELECTORS['method-library'], step, wait)
+      step(ownedCards >= 1, '工作台「全部研究智库」档案卡经 Host researchRun 精确归属', `owned=${ownedCards}`)
+      const hubTabCount = await hub.locator('#hub-tab-runs, #hub-tab-methods').count().catch(() => 0)
+      step(hubTabCount === 2, 'V5.5 全局研究工作台收口为两段（全部研究智库 / 研究打法与偏好）', `tabs=${hubTabCount}`)
+      await auditHubMethodsTab(page, {
+        workspacePath,
+        seed,
+        methodSelectors: COCKPIT_HOST_OVERRIDE_SELECTORS['method-library'],
+        waitForJsonFile,
+        step,
+        wait,
+      })
       const backBtn = hub.getByRole('button', { name: /返回对话|Back to chat/i }).first()
       const backBtnVisible = await backBtn.isVisible({ timeout: 5_000 }).catch(() => false)
       step(backBtnVisible, '工作台「返回对话」按钮在场')

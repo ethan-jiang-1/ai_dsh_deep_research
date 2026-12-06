@@ -31,6 +31,11 @@ export interface ResearchGraphInjected {
   readonly openOwner?: (sessionId: SessionId, childSessionId: SessionId) => void
   /** 退出/切换右栏全屏（可选；全屏态插入草稿引用时自动退出以露出输入框）。 */
   readonly toggleFullscreen?: () => void
+  /** 嵌入态势台「推理脉络」子视图时传入目标节点 ID、触发序号及嵌入态标记（避免抢占父页签 refresh 命令绑定）。 */
+  readonly focusNodeId?: string | null | undefined
+  readonly focusRevision?: number | undefined
+  readonly embedded?: boolean | undefined
+  readonly onRegisterRefresh?: ((fn: (() => void) | null) => void) | undefined
 }
 
 /** 槽标准 props + 注入面。 */

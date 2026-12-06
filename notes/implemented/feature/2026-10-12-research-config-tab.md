@@ -8,9 +8,9 @@ Status: implemented
 
 ## Decision
 
-现行位置 = 研究工作台 ›「方法库」tab（2026-10-21 起；右栏只留摘要面）；方法库写入自 2026-10-28/29 起扩为 Method Editor 经窄 host 工具。前文的四偏好条数以 [研究配置面板显式化](./2026-10-18-research-config-explicitness.md) 为准（现行五条）。
+现行位置 = 全局「研究工作台 › 研究打法与偏好」（V5.5 起右栏独立配置页已彻底退役，见 [V5.5 零困惑原生研究 UX](./2026-12-06-v55-zero-confusion-native-research-ux.md) 部分取代说明）；方法库写入自 2026-10-28/29 起扩为 Method Editor 经窄 host 工具。本篇保留的现行有效原则为「偏好只读投影不直写库文件、纯函数折算住 `library-fold.ts`、内置偏好三方同钉不造第二正本、四字段格式与旧格式只读兼容」；前文的四偏好条数以 [研究配置面板显式化](./2026-10-18-research-config-explicitness.md) 为准（现行五条）。
 
-1. **研究配置页签**（现住「方法库」tab；2026-10-21 前在右栏，与「研究状态」并列）——内置偏好只读 +
+1. **偏好投影与管理面**（原右栏「研究配置」页签已于 V5.5 退役并收归全局「研究工作台 › 研究打法与偏好」）——内置偏好只读 +
    「我的偏好库」实时投影（读工作区 `method-library.md`，与磁盘对账）+ 管理操作（用于本次 /
    设为默认 / 编辑 / 删除）；
 2. **面板不直写任何文件**：写路径唯一 = Lead，指令经 `remote.session.prompt` 中继
@@ -102,7 +102,7 @@ Status: implemented
 
 ## Related
 
-- 现行构成 = [client-ui §2.6–2.7](../../../docs/contracts/client-ui.md)；右栏摘要面 = 本次研究 + 换一条 + 方法库入口。
+- 现行构成 = [client-ui §2.3–2.4](../../../docs/contracts/client-ui.md)；右栏独立配置页载体已由 [V5.5 零困惑原生研究 UX](./2026-12-06-v55-zero-confusion-native-research-ux.md) 部分取代并收归全局「研究工作台 › 研究打法与偏好」。
 
 出处 = [长期管理卡](../../../_backlog/_archived/settled_issues/2026-10-12-research-method-profile-management.md) 期 1
 （用户 2026-10-12 拍板「做期 1：显示 + 一键指令」）；架构依据 = **D25**（D7/D18 有界

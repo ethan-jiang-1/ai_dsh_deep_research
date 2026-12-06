@@ -11,7 +11,14 @@ import type {
   SettingsNamespaceView,
 } from '@deepseek-ai/dsh-api-remotes/client'
 import { reportClientSoftError } from './dsh-seam.ts'
-import { RESEARCH_HEADER_PILL_SLOT, RESEARCH_NON_LEAD_BADGE_ID } from './keys.ts'
+import {
+  RESEARCH_HEADER_PILL_SLOT,
+  RESEARCH_NON_LEAD_BADGE_ID,
+  SETTINGS_ACTION_SLOT,
+  SETTINGS_DEVELOPER_TOOLS_ID,
+  SETTINGS_GENERAL_ITEM_SLOT,
+  SETTINGS_OPEN_DOCUMENT_ID,
+} from './keys.ts'
 import {
   AGENT_PRESET_LOCALE_NS,
   agentPresetFallbackEn,
@@ -105,7 +112,11 @@ export async function reconcileSelectedDefault(
   return 'failed'
 }
 
-/** 在 `research-client` 的 `scoped` 内挂载单入口预设收口能力（全量受 `scoped.effect` 清理）。 */
+function NullSlotOccupant(): null {
+  return null
+}
+
+/** 在 `research-client` 的 `scoped` 内挂载单入口预设与消费级设置收口能力（全量受 `scoped.effect` 清理）。 */
 export function registerPresetSurface(scoped: ClientContext): void {
   scoped.effect(() => {
     const offZh = scoped.locale.register(AGENT_PRESET_LOCALE_NS, 'zh', agentPresetFallbackZh)
@@ -122,6 +133,21 @@ export function registerPresetSurface(scoped: ClientContext): void {
     order: -10,
     locale: 'deepResearchPack',
   }, NonLeadHeaderBadge)), 'deep-research-pack: non-lead header badge')
+
+  // V5.5 消费级设置收口：经原生 SlotCore list 槽 priority: -1 遮蔽 ui-settings-general 的两项开发者条目
+  // （「打开配置文件」与「显示代码工作视图」），不依赖 CSS :has 或本地化文本匹配，随 fiber dispose 自动还原。
+  scoped.effect(() => scoped.slots.inject(SETTINGS_ACTION_SLOT, () => scoped.slots.register({
+    name: SETTINGS_ACTION_SLOT,
+    id: SETTINGS_OPEN_DOCUMENT_ID,
+    priority: -1,
+    order: 0,
+  }, NullSlotOccupant)), 'deep-research-pack: shadow settings open-document action')
+  scoped.effect(() => scoped.slots.inject(SETTINGS_GENERAL_ITEM_SLOT, () => scoped.slots.register({
+    name: SETTINGS_GENERAL_ITEM_SLOT,
+    id: SETTINGS_DEVELOPER_TOOLS_ID,
+    priority: -1,
+    order: 15,
+  }, NullSlotOccupant)), 'deep-research-pack: shadow settings developer-tools toggle')
 
   scoped.inject(['remote.settings'], (withSettings) => {
     withSettings.effect(() => {

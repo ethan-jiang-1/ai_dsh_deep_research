@@ -1,0 +1,1664 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Orca 深度研究 · V5.5 决策可信度工作室原型 (v3)</title>
+  <style>
+    :root {
+      --bg-canvas: #ebedf2;
+      --bg-base: #ffffff;
+      --bg-sidebar: #f6f7fa;
+      --bg-layer-1: #ffffff;
+      --bg-layer-2: #f1f3f7;
+      --bg-hover: rgba(15, 23, 42, 0.045);
+      --border-l1: rgba(15, 23, 42, 0.075);
+      --border-l2: rgba(15, 23, 42, 0.125);
+      --border-l3: rgba(15, 23, 42, 0.22);
+      --text-1: #111827;
+      --text-2: #4b5563;
+      --text-3: #838d9f;
+      --accent: #3162d4;
+      --accent-tint: rgba(49, 98, 212, 0.085);
+      --accent-line: rgba(49, 98, 212, 0.28);
+      --ok: #15803d;
+      --ok-tint: rgba(22, 163, 74, 0.09);
+      --ok-line: rgba(22, 163, 74, 0.28);
+      --warn: #b45309;
+      --warn-tint: rgba(217, 119, 6, 0.095);
+      --warn-line: rgba(217, 119, 6, 0.30);
+      --danger: #dc2626;
+      --danger-tint: rgba(220, 38, 38, 0.08);
+      --danger-line: rgba(220, 38, 38, 0.36);
+      --calm-bg: #f3f7ff;
+      --calm-line: rgba(49, 98, 212, 0.22);
+      --btn-fill: #111827;
+      --btn-fg: #ffffff;
+      --shadow-card: 0 1px 3px rgba(15, 23, 42, 0.04);
+      --shadow-pop: 0 12px 32px rgba(15, 23, 42, 0.14);
+      --shadow-win: 0 24px 60px rgba(15, 23, 42, 0.11), 0 2px 10px rgba(15, 23, 42, 0.04);
+      --font: -apple-system, BlinkMacSystemFont, "Inter", "SF Pro Text", "PingFang SC", "Hiragino Sans GB", sans-serif;
+      --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+    }
+
+    body.dark {
+      --bg-canvas: #090c12;
+      --bg-base: #12161f;
+      --bg-sidebar: #0e121a;
+      --bg-layer-1: #181d28;
+      --bg-layer-2: #1f2533;
+      --bg-hover: rgba(255, 255, 255, 0.055);
+      --border-l1: rgba(255, 255, 255, 0.07);
+      --border-l2: rgba(255, 255, 255, 0.12);
+      --border-l3: rgba(255, 255, 255, 0.21);
+      --text-1: #f3f4f6;
+      --text-2: #b4bccb;
+      --text-3: #7c879c;
+      --accent: #6c99ff;
+      --accent-tint: rgba(108, 153, 255, 0.14);
+      --accent-line: rgba(108, 153, 255, 0.34);
+      --ok: #4ade80;
+      --ok-tint: rgba(74, 222, 128, 0.12);
+      --ok-line: rgba(74, 222, 128, 0.28);
+      --warn: #fbbf24;
+      --warn-tint: rgba(251, 191, 36, 0.12);
+      --warn-line: rgba(251, 191, 36, 0.32);
+      --danger: #f87171;
+      --danger-tint: rgba(248, 113, 113, 0.12);
+      --danger-line: rgba(248, 113, 113, 0.42);
+      --calm-bg: rgba(108, 153, 255, 0.08);
+      --calm-line: rgba(108, 153, 255, 0.26);
+      --btn-fill: #f3f4f6;
+      --btn-fg: #111827;
+      --shadow-card: 0 2px 10px rgba(0, 0, 0, 0.26);
+      --shadow-pop: 0 14px 36px rgba(0, 0, 0, 0.55);
+      --shadow-win: 0 28px 70px rgba(0, 0, 0, 0.65);
+    }
+
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0; padding: 0; height: 100%;
+      font-family: var(--font); background: var(--bg-canvas); color: var(--text-1);
+      font-size: 13.5px; line-height: 1.55; -webkit-font-smoothing: antialiased;
+    }
+    button, input, textarea { font-family: inherit; color: inherit; }
+    code {
+      font-family: var(--mono); font-size: 0.9em; padding: 1px 5px; border-radius: 5px;
+      background: var(--bg-layer-2); border: 1px solid var(--border-l1);
+    }
+
+    /* ── Prototype Shell ── */
+    .proto-shell { display: flex; flex-direction: column; height: 100vh; padding: 10px 14px 14px; gap: 10px; }
+    .proto-bar {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap;
+      padding: 8px 12px; border-radius: 12px; background: #141923; color: #e5e7eb;
+      border: 1px solid rgba(255,255,255,0.10); box-shadow: 0 6px 20px rgba(0,0,0,0.16); flex-shrink: 0;
+    }
+    .proto-left { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .proto-title { display: flex; align-items: center; gap: 7px; font-size: 12.5px; font-weight: 600; color: #f9fafb; white-space: nowrap; }
+    .proto-badge {
+      font-size: 10.5px; font-weight: 600; padding: 2px 7px; border-radius: 999px;
+      background: rgba(49,98,212,0.28); color: #93c5fd; border: 1px solid rgba(147,197,253,0.34);
+    }
+    .proto-lineage { font-size: 10.5px; color: #9ca3af; font-family: var(--mono); }
+    .proto-nav { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }
+    .proto-btn {
+      border: 1px solid rgba(255,255,255,0.12); background: rgba(255,255,255,0.04);
+      color: #d1d5db; border-radius: 8px; padding: 4px 9px; font-size: 11.5px;
+      font-weight: 500; cursor: pointer; transition: all .14s; white-space: nowrap;
+    }
+    .proto-btn:hover { background: rgba(255,255,255,0.11); color: #fff; }
+    .proto-btn.active { background: #3162d4; border-color: #6c99ff; color: #fff; box-shadow: 0 1px 6px rgba(49,98,212,0.45); }
+    .proto-actions { display: flex; align-items: center; gap: 6px; }
+
+    /* ── Desktop Frame ── */
+    .app-frame {
+      flex: 1; min-height: 0; display: flex; overflow: hidden;
+      background: var(--bg-base); border-radius: 15px;
+      border: 1px solid var(--border-l2); box-shadow: var(--shadow-win); position: relative;
+    }
+
+    /* ── Left Sidebar (Study Studio) ── */
+    .sidebar {
+      width: 248px; flex-shrink: 0; background: var(--bg-sidebar);
+      border-right: 1px solid var(--border-l1); display: flex; flex-direction: column;
+      padding: 12px 10px 10px; gap: 8px; overflow: hidden;
+    }
+    .sb-brand-row { display: flex; align-items: center; justify-content: space-between; padding: 2px 6px 4px; }
+    .sb-brand {
+      display: flex; align-items: center; gap: 8px; font-size: 13.5px; font-weight: 600;
+      cursor: pointer; border: none; background: transparent; padding: 2px 4px; border-radius: 7px;
+    }
+    .sb-brand:hover { background: var(--bg-hover); }
+    .orca-svg { width: 20px; height: 20px; color: var(--text-1); flex-shrink: 0; }
+    .sb-new-btn {
+      width: 100%; display: flex; align-items: center; gap: 8px; padding: 7px 10px; border-radius: 9px;
+      border: 1px solid var(--border-l2); background: var(--bg-layer-1); color: var(--text-1);
+      font-size: 12.5px; font-weight: 600; cursor: pointer; box-shadow: var(--shadow-card);
+    }
+    .sb-new-btn:hover { background: var(--bg-hover); border-color: var(--border-l3); }
+    .sb-search {
+      display: flex; align-items: center; gap: 6px; padding: 5px 9px; border-radius: 8px;
+      border: 1px solid var(--border-l1); background: var(--bg-layer-2); font-size: 12px; color: var(--text-3);
+    }
+    .sb-search input { border: none; background: transparent; outline: none; width: 100%; font-size: 12px; color: var(--text-1); }
+    .sb-scroll { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; }
+    .sb-sec-title {
+      display: flex; align-items: center; justify-content: space-between;
+      font-size: 11px; font-weight: 600; color: var(--text-3); padding: 2px 8px;
+    }
+    .sb-count { font-size: 10.5px; padding: 0 5px; border-radius: 999px; background: var(--bg-layer-2); color: var(--text-2); }
+    .sb-row-wrap { position: relative; display: flex; align-items: center; }
+    .sb-item {
+      width: 100%; text-align: left; border: 1px solid transparent; background: transparent;
+      border-radius: 8px; padding: 7px 8px; cursor: pointer; display: flex; align-items: flex-start; gap: 8px;
+    }
+    .sb-item:hover { background: var(--bg-hover); }
+    .sb-item.active { background: var(--bg-layer-1); border-color: var(--border-l2); box-shadow: var(--shadow-card); }
+    .sb-item-body { flex: 1; min-width: 0; }
+    .sb-item-title { font-size: 12.5px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .sb-item-sub { font-size: 11px; color: var(--text-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .sb-item-sub.warn { color: var(--warn); font-weight: 500; }
+    .sb-row-action {
+      position: absolute; right: 5px; top: 8px; opacity: 0; border: 1px solid var(--border-l2);
+      background: var(--bg-layer-1); border-radius: 6px; padding: 1px 6px; font-size: 10.5px;
+      cursor: pointer; color: var(--text-2); transition: opacity .12s;
+    }
+    .sb-row-wrap:hover .sb-row-action { opacity: 1; }
+    .sb-row-action:hover { color: var(--text-1); border-color: var(--border-l3); }
+    .dot { width: 8px; height: 8px; border-radius: 999px; flex-shrink: 0; margin-top: 5px; }
+    .dot.warn { background: var(--warn); box-shadow: 0 0 0 3px var(--warn-tint); }
+    .dot.ongoing { background: var(--accent); box-shadow: 0 0 0 3px var(--accent-tint); animation: pulse 1.8s infinite; }
+    .dot.done { background: var(--ok); }
+    .dot.idle { background: var(--text-3); opacity: 0.55; }
+    @keyframes pulse { 0%,100% { opacity: 1; } 50% { opacity: .45; } }
+    .sb-footer { border-top: 1px solid var(--border-l1); padding-top: 8px; display: flex; flex-direction: column; gap: 3px; }
+    .sb-nav-entry {
+      width: 100%; display: flex; align-items: center; justify-content: space-between;
+      padding: 7px 9px; border-radius: 8px; border: 1px solid transparent; background: transparent;
+      cursor: pointer; font-size: 12.5px; font-weight: 500; color: var(--text-2);
+    }
+    .sb-nav-entry:hover { background: var(--bg-hover); color: var(--text-1); }
+    .sb-nav-entry.active { background: var(--bg-layer-1); border-color: var(--border-l2); color: var(--text-1); font-weight: 600; }
+
+    /* ── Spatial Choreography Columns ── */
+    .stage-wrap { flex: 1; min-width: 0; display: flex; overflow: hidden; position: relative; }
+    .main-col {
+      flex: 1; min-width: 0; display: flex; flex-direction: column; position: relative;
+      background: var(--bg-base); transition: all .18s ease;
+    }
+    .main-col.narrow-decision { flex: 0 0 375px; border-right: 1px solid var(--border-l1); }
+    .main-col.hidden-doc { display: none; }
+
+    .right-pane {
+      width: 445px; flex-shrink: 0; border-left: 1px solid var(--border-l1); background: var(--bg-sidebar);
+      display: flex; flex-direction: column; overflow: hidden; transition: all .18s ease;
+    }
+    .right-pane.collapsed { display: none; }
+    .right-pane.wide-review { flex: 1; width: auto; border-left: none; background: var(--bg-base); }
+    .right-pane.doc-studio { flex: 1; width: auto; border-left: none; background: var(--bg-base); }
+
+    .pane-header {
+      height: 46px; flex-shrink: 0; border-bottom: 1px solid var(--border-l1);
+      padding: 0 16px; display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    }
+    .pane-title { font-size: 13.5px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+    .chat-scroll { flex: 1; min-height: 0; overflow-y: auto; padding: 18px 22px; display: flex; flex-direction: column; align-items: center; }
+    .chat-inner { width: 100%; max-width: 720px; display: flex; flex-direction: column; gap: 14px; }
+
+    /* ── Shared Primitives ── */
+    .btn {
+      padding: 5px 11px; border-radius: 8px; font-size: 12px; font-weight: 500;
+      border: 1px solid var(--border-l2); background: var(--bg-layer-1); color: var(--text-1);
+      cursor: pointer; display: inline-flex; align-items: center; gap: 5px; white-space: nowrap;
+    }
+    .btn:hover { background: var(--bg-hover); border-color: var(--border-l3); }
+    .btn.primary { background: var(--btn-fill); color: var(--btn-fg); border-color: transparent; }
+    .btn.primary:hover { opacity: 0.9; }
+    .btn.accent { background: var(--accent); color: #fff; border-color: transparent; }
+    .btn.accent:hover { opacity: 0.92; }
+    .btn.sm { padding: 4px 9px; font-size: 11.5px; }
+    .tag {
+      display: inline-flex; align-items: center; gap: 4px; font-size: 10.5px; font-weight: 600;
+      padding: 1px 7px; border-radius: 999px; border: 1px solid var(--border-l2);
+      background: var(--bg-layer-2); color: var(--text-2); white-space: nowrap;
+    }
+    .tag.accent { background: var(--accent-tint); border-color: var(--accent-line); color: var(--accent); }
+    .tag.ok { background: var(--ok-tint); border-color: var(--ok-line); color: var(--ok); }
+    .tag.warn { background: var(--warn-tint); border-color: var(--warn-line); color: var(--warn); }
+    .tag.danger { background: var(--danger-tint); border-color: var(--danger-line); color: var(--danger); }
+
+    .card {
+      border: 1px solid var(--border-l2); background: var(--bg-layer-1);
+      border-radius: 12px; padding: 13px 15px; box-shadow: var(--shadow-card);
+    }
+    .seg-tabs {
+      display: inline-flex; padding: 2px; border-radius: 8px;
+      background: var(--bg-layer-2); border: 1px solid var(--border-l1); gap: 2px;
+    }
+    .seg-tab {
+      border: none; background: transparent; padding: 4px 10px; border-radius: 6px;
+      font-size: 11.5px; font-weight: 500; color: var(--text-2); cursor: pointer; white-space: nowrap;
+    }
+    .seg-tab.active { background: var(--bg-layer-1); color: var(--text-1); font-weight: 600; box-shadow: var(--shadow-card); }
+
+    /* ── Act 1 Hero ── */
+    .hero-wrap { display: flex; flex-direction: column; align-items: center; text-align: center; padding: 24px 0 6px; gap: 10px; }
+    .hero-brand { display: flex; align-items: center; gap: 10px; }
+    .hero-title { font-size: 22px; font-weight: 700; letter-spacing: -0.02em; }
+    .hero-sub { font-size: 13px; color: var(--text-2); max-width: 520px; }
+    .hero-controls { width: 100%; max-width: 720px; display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 4px; }
+    .chip-btn {
+      display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px; border-radius: 999px;
+      border: 1px solid var(--border-l2); background: var(--bg-layer-1); color: var(--text-2); font-size: 12px; cursor: pointer;
+    }
+    .chip-btn:hover { background: var(--bg-hover); color: var(--text-1); }
+    .starter-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+    .starter-card {
+      text-align: left; padding: 12px 13px; border-radius: 11px; border: 1px solid var(--border-l1);
+      background: var(--bg-layer-1); cursor: pointer; display: flex; flex-direction: column; gap: 5px;
+      transition: border-color .14s, background .14s, transform .12s;
+    }
+    .starter-card:hover { border-color: var(--accent-line); background: var(--accent-tint); transform: translateY(-1px); }
+
+    /* ── Intake & Blueprint ── */
+    .q-card { border-color: var(--warn-line); background: linear-gradient(180deg, var(--warn-tint), var(--bg-layer-1) 36%); }
+    .q-opt {
+      padding: 5px 10px; border-radius: 8px; border: 1px solid var(--border-l2);
+      background: var(--bg-layer-1); font-size: 12px; cursor: pointer;
+    }
+    .q-opt.selected { background: var(--accent-tint); border-color: var(--accent); color: var(--accent); font-weight: 600; }
+    .bp-promise {
+      padding: 10px 12px; border-radius: 9px; background: var(--bg-layer-2);
+      border: 1px solid var(--border-l1); font-size: 12px; line-height: 1.6;
+    }
+    .branch-pill {
+      padding: 8px 10px; border-radius: 8px; border: 1px solid var(--border-l1);
+      background: var(--bg-layer-1); display: flex; justify-content: space-between; align-items: center; font-size: 12px;
+    }
+
+    /* ── Quiet Stream & High-Trust Right Dashboard ── */
+    .msg-user {
+      align-self: flex-end; max-width: 86%; background: var(--bg-layer-2);
+      border: 1px solid var(--border-l1); border-radius: 13px 13px 4px 13px; padding: 10px 14px; font-size: 13px;
+    }
+    .compact-row { border: 1px solid var(--border-l1); background: var(--bg-layer-2); border-radius: 10px; overflow: hidden; }
+    .compact-trigger {
+      width: 100%; border: none; background: transparent; padding: 8px 12px;
+      display: flex; align-items: center; justify-content: space-between; cursor: pointer; font-size: 12px; color: var(--text-2);
+    }
+    .compact-steps {
+      border-top: 1px solid var(--border-l1); padding: 9px 12px; background: var(--bg-layer-1);
+      display: flex; flex-direction: column; gap: 5px; font-size: 11.5px; color: var(--text-2);
+    }
+    .calm-banner {
+      padding: 11px 13px; border-radius: 10px; background: var(--calm-bg); border: 1px solid var(--calm-line);
+      font-size: 12px; display: flex; flex-direction: column; gap: 5px;
+    }
+    .heal-banner {
+      padding: 11px 13px; border-radius: 10px; background: var(--warn-tint); border: 1px solid var(--warn-line);
+      font-size: 12px; display: flex; flex-direction: column; gap: 6px;
+    }
+    .stall-banner {
+      padding: 11px 13px; border-radius: 10px; background: var(--bg-layer-2); border: 1px solid var(--border-l3);
+      font-size: 12px; display: flex; flex-direction: column; gap: 7px;
+    }
+    .track-rail {
+      display: grid; grid-template-columns: repeat(7, 1fr); gap: 3px; padding: 6px;
+      border-radius: 9px; border: 1px solid var(--border-l1); background: var(--bg-layer-1);
+    }
+    .track-step { text-align: center; font-size: 10.5px; padding: 4px 2px; border-radius: 6px; color: var(--text-3); }
+    .track-step.done { color: var(--ok); background: var(--ok-tint); font-weight: 600; }
+    .track-step.current { color: var(--accent); background: var(--accent-tint); font-weight: 600; }
+    .track-step.recheck { color: var(--warn); background: var(--warn-tint); font-weight: 600; }
+
+    /* Visual Authority Bar */
+    .auth-bar { height: 8px; border-radius: 999px; overflow: hidden; display: flex; background: var(--bg-layer-2); margin: 6px 0; }
+    .auth-seg-p { background: var(--ok); }
+    .auth-seg-s { background: var(--accent); }
+    .auth-seg-w { background: var(--warn); }
+
+    .radar-table {
+      width: 100%; border-collapse: collapse; font-size: 11.5px;
+      background: var(--bg-layer-1); border-radius: 9px; overflow: hidden; border: 1px solid var(--border-l1);
+    }
+    .radar-table th, .radar-table td { padding: 7px 6px; border-bottom: 1px solid var(--border-l1); text-align: center; }
+    .radar-table th:first-child, .radar-table td:first-child { text-align: left; padding-left: 10px; font-weight: 500; max-width: 136px; }
+    .radar-hit {
+      display: inline-block; min-width: 24px; padding: 1px 7px; border-radius: 6px;
+      background: var(--ok-tint); color: var(--ok); font-weight: 600; cursor: pointer; border: 1px solid var(--ok-line);
+    }
+    .radar-gap {
+      display: inline-block; min-width: 24px; padding: 1px 7px; border-radius: 6px;
+      background: var(--bg-layer-2); color: var(--text-3); cursor: help;
+    }
+
+    /* Epistemic Zoom & Citations */
+    .seal-strip {
+      padding: 9px 12px; border-radius: 10px; background: var(--ok-tint); border: 1px solid var(--ok-line);
+      display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 12px; flex-wrap: wrap;
+    }
+    .cite-pill {
+      display: inline-flex; align-items: center; gap: 3px; padding: 0 6px; border-radius: 5px;
+      font-size: 11px; font-weight: 600; cursor: pointer; position: relative;
+      background: var(--ok-tint); color: var(--ok); border: 1px solid var(--ok-line);
+    }
+    .cite-pill.warn { background: var(--warn-tint); color: var(--warn); border-color: var(--warn-line); }
+    .cite-hover-card {
+      position: fixed; z-index: 90; width: 310px; padding: 10px 12px; border-radius: 10px;
+      background: var(--bg-layer-1); border: 1px solid var(--border-l2); box-shadow: var(--shadow-pop);
+      font-size: 11.5px; pointer-events: none; display: none;
+    }
+    .cite-hover-card.visible { display: block; }
+
+    .studio-grid { display: grid; grid-template-columns: 185px minmax(0, 1fr) 275px; gap: 14px; flex: 1; min-height: 0; }
+    .studio-col { border: 1px solid var(--border-l1); border-radius: 11px; background: var(--bg-layer-1); padding: 16px; overflow-y: auto; }
+    .reader-measure { max-width: 66ch; margin: 0 auto; line-height: 1.78; font-size: 13.8px; }
+    .honest-footer-bar {
+      border-top: 1px solid var(--border-l1); padding: 9px 18px; background: var(--bg-sidebar);
+      display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; flex-shrink: 0;
+    }
+
+    /* Composer */
+    .composer-wrap { width: 100%; max-width: 720px; margin: 0 auto 12px; padding: 0 22px; position: relative; flex-shrink: 0; }
+    .composer-box {
+      border: 1px solid var(--border-l2); background: var(--bg-layer-1); border-radius: 14px;
+      padding: 9px 12px 8px; box-shadow: var(--shadow-card); display: flex; flex-direction: column; gap: 7px;
+      transition: box-shadow .18s, border-color .18s;
+    }
+    .composer-box:focus-within { border-color: var(--accent-line); box-shadow: 0 0 0 3px var(--accent-tint); }
+    .composer-box.flash { border-color: var(--accent); box-shadow: 0 0 0 4px var(--accent-tint); }
+    .composer-input { width: 100%; border: none; background: transparent; resize: none; outline: none; font-size: 13px; line-height: 1.5; min-height: 34px; max-height: 110px; }
+    .composer-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+    .composer-left, .composer-right { display: flex; align-items: center; gap: 6px; position: relative; }
+    .plus-btn {
+      width: 27px; height: 27px; border-radius: 8px; border: 1px solid var(--border-l2); background: var(--bg-layer-2);
+      font-size: 15px; display: inline-flex; align-items: center; justify-content: center; cursor: pointer;
+    }
+    .defaults-pill {
+      display: inline-flex; align-items: center; gap: 5px; padding: 3px 9px; border-radius: 999px;
+      font-size: 11px; font-weight: 500; border: 1px solid var(--accent-line); background: var(--accent-tint); color: var(--accent); cursor: pointer;
+    }
+    .defaults-pill.invalid { border-color: var(--danger-line); background: var(--danger-tint); color: var(--danger); }
+    .ctx-meter {
+      display: inline-flex; align-items: center; gap: 4px; font-size: 11px; color: var(--text-3);
+      padding: 2px 7px; border-radius: 999px; border: 1px solid var(--border-l1);
+    }
+    .send-btn {
+      width: 27px; height: 27px; border-radius: 8px; border: none; background: var(--btn-fill); color: var(--btn-fg);
+      display: inline-flex; align-items: center; justify-content: center; cursor: pointer; font-weight: 700;
+    }
+    .popover {
+      position: absolute; bottom: calc(100% + 8px); left: 0; width: 295px;
+      background: var(--bg-layer-1); border: 1px solid var(--border-l2); border-radius: 11px;
+      box-shadow: var(--shadow-pop); padding: 6px; z-index: 50; display: none;
+    }
+    .popover.right { left: auto; right: 0; width: 265px; }
+    .popover.open { display: block; }
+    .pop-item {
+      width: 100%; border: none; background: transparent; text-align: left; padding: 7px 9px; border-radius: 7px;
+      cursor: pointer; display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 12px;
+    }
+    .pop-item:hover { background: var(--bg-hover); }
+    .pop-note { padding: 6px 9px; font-size: 11px; color: var(--text-3); border-top: 1px solid var(--border-l1); margin-top: 4px; }
+
+    /* Toast */
+    .toast {
+      position: absolute; bottom: 72px; left: 50%; transform: translateX(-50%); z-index: 95;
+      background: #111827; color: #f9fafb; border: 1px solid rgba(255,255,255,0.16);
+      padding: 8px 14px; border-radius: 10px; font-size: 12px; box-shadow: var(--shadow-pop);
+      display: none; align-items: center; gap: 8px; max-width: 90%;
+    }
+    .toast.show { display: flex; }
+
+    /* Modals */
+    .modal-mask {
+      position: absolute; inset: 0; background: rgba(15, 23, 42, 0.45); backdrop-filter: blur(2px);
+      display: none; align-items: center; justify-content: center; z-index: 80; padding: 20px;
+    }
+    .modal-mask.open { display: flex; }
+    .modal-box {
+      width: 790px; max-width: 100%; max-height: 92%; background: var(--bg-base);
+      border: 1px solid var(--border-l2); border-radius: 14px; box-shadow: var(--shadow-win);
+      display: flex; flex-direction: column; overflow: hidden;
+    }
+    .dag-svg { width: 100%; height: 200px; border-radius: 10px; border: 1px solid var(--border-l1); background: var(--bg-layer-1); }
+    .dag-node { cursor: pointer; }
+    .dag-node rect { fill: var(--bg-layer-2); stroke: var(--border-l2); stroke-width: 1.2; rx: 8; }
+    .dag-node.selected rect { stroke: var(--accent); fill: var(--accent-tint); stroke-width: 1.8; }
+  </style>
+</head>
+<body>
+<div class="proto-shell">
+  <header class="proto-bar">
+    <div class="proto-left">
+      <div class="proto-title">
+        <span>Orca 深度研究</span>
+        <span class="proto-badge">V5.5 · v3 诚实态</span>
+      </div>
+      <span class="proto-lineage">V1→V2→V3→V4→V5→V5.1→V5.5</span>
+    </div>
+    <nav class="proto-nav" id="actNav">
+      <button class="proto-btn active" data-act="act1">① 起题首屏</button>
+      <button class="proto-btn" data-act="act2a">②A 三问对齐</button>
+      <button class="proto-btn" data-act="act2b">②B 蓝图拍板</button>
+      <button class="proto-btn" data-act="act3">③ 静默态势台</button>
+      <button class="proto-btn" data-act="act4">④ 审阅(HITL2)</button>
+      <button class="proto-btn" data-act="act5">⑤ 宽幕精读闭环</button>
+      <button class="proto-btn" data-act="hub">📚 智库与打法</button>
+    </nav>
+    <div class="proto-actions">
+      <button class="proto-btn" id="auditFoundationBtn">🛡 底座净化与纠偏录</button>
+      <button class="proto-btn" id="openSettingsBtn">⚙ 净化设置</button>
+      <button class="proto-btn" id="themeToggle">🌙 暗色</button>
+    </div>
+  </header>
+
+  <div class="app-frame">
+    <!-- Left Sidebar -->
+    <aside class="sidebar">
+      <div class="sb-brand-row">
+        <button class="sb-brand" onclick="switchAct('act1')">
+          <svg class="orca-svg" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+            <path d="M21 5c-2.6 0-4.4 1.3-5.6 2.8-1-.7-2.4-1.2-4-1.2-4.4 0-7.8 3.2-7.8 7.2 0 2.9 1.9 5.3 4.8 6.4 2.4.9 5.5.4 7.7-1.6 1.5-1.3 2.5-3.4 2.9-6 1.4-.4 2.6-1.5 3-3.1.2-.8-.3-1.6-1-1.8-.8-.2-1.4.4-1.7 1.1-.4-.9-1.1-1.6-2-2 .7-.7 1.6-1.1 2.7-1.1.6 0 1-.4 1-1s-.4-1.7-1-1.7zm-9.4 7.5a1 1 0 1 1 0-2 1 1 0 0 1 0 2z"/>
+          </svg>
+          <span>Orca 深度研究</span>
+        </button>
+      </div>
+
+      <button class="sb-new-btn" onclick="switchAct('act1')">＋ 新研究</button>
+
+      <div class="sb-search">
+        <span>⌕</span>
+        <input type="text" placeholder="搜索研究报告或对话…" />
+      </div>
+
+      <div class="sb-scroll">
+        <div>
+          <div class="sb-sec-title"><span>进行中</span><span class="sb-count">3</span></div>
+          <div class="sb-row-wrap">
+            <button class="sb-item" id="sb-act2a" onclick="switchAct('act2a')">
+              <span class="dot warn"></span>
+              <span class="sb-item-body">
+                <div class="sb-item-title">国产推理芯片算力成本对比</div>
+                <div class="sb-item-sub warn">2A · 3 问待回答</div>
+              </span>
+            </button>
+          </div>
+          <div class="sb-row-wrap">
+            <button class="sb-item" id="sb-act2b" onclick="switchAct('act2b')">
+              <span class="dot warn"></span>
+              <span class="sb-item-body">
+                <div class="sb-item-title">芯片成本对比 · 蓝图待拍板</div>
+                <div class="sb-item-sub warn">2B · 按计划开跑前最后确认</div>
+              </span>
+            </button>
+          </div>
+          <div class="sb-row-wrap">
+            <button class="sb-item" id="sb-act3" onclick="switchAct('act3')">
+              <span class="dot ongoing"></span>
+              <span class="sb-item-body">
+                <div class="sb-item-title">AI Agent 沙箱方案工程尽调</div>
+                <div class="sb-item-sub">自主核验中 · 预计 2–3 分钟</div>
+              </span>
+            </button>
+          </div>
+        </div>
+
+        <div>
+          <div class="sb-sec-title"><span>研究报告</span><span class="sb-count">2</span></div>
+          <div class="sb-row-wrap">
+            <button class="sb-item" id="sb-act5" onclick="state.act5Mode='doc';switchAct('act5')">
+              <span class="dot done"></span>
+              <span class="sb-item-body">
+                <div class="sb-item-title">全球端侧大模型部署现状简报</div>
+                <div class="sb-item-sub">v2 已交付 · 点击宽幕精读</div>
+              </span>
+            </button>
+            <button class="sb-row-action" title="铁律3：兼顾多轮长程对比，直接回到分屏对话" onclick="state.act5Mode='split';switchAct('act5')">回对话</button>
+          </div>
+          <div class="sb-row-wrap">
+            <button class="sb-item" id="sb-act4" onclick="switchAct('act4')">
+              <span class="dot warn"></span>
+              <span class="sb-item-body">
+                <div class="sb-item-title">端侧推理部署 · HITL2 待拍板</div>
+                <div class="sb-item-sub warn">终稿待审阅 · 同屏拍板</div>
+              </span>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <div class="sb-footer">
+        <button class="sb-nav-entry" id="sb-hub" onclick="switchAct('hub')">
+          <span>📚 智库与打法</span>
+          <span class="tag">全局</span>
+        </button>
+        <button class="sb-nav-entry" onclick="openSettings()">
+          <span>⚙ 设置</span>
+          <span style="font-size:11px; color:var(--ok);">● 已连接</span>
+        </button>
+      </div>
+    </aside>
+
+    <!-- Spatial Choreography Stage -->
+    <div class="stage-wrap" id="stageWrap">
+      <main class="main-col" id="mainCol"></main>
+      <aside class="right-pane" id="rightPane"></aside>
+    </div>
+
+    <!-- Toast & Floating Citation -->
+    <div class="toast" id="toastBox"></div>
+    <div class="cite-hover-card" id="citeHoverCard"></div>
+
+    <!-- Foundation & Honesty Audit Modal -->
+    <div class="modal-mask" id="foundationMask" onclick="if(event.target===this) closeModal('foundationMask')">
+      <div class="modal-box" style="padding:18px 20px; overflow-y:auto; gap:12px;">
+        <div style="display:flex; justify-content:space-between; align-items:center;">
+          <div>
+            <strong style="font-size:15px;">🛡 V5.5 底座净化、诚实自审纠偏与边界拍板</strong>
+            <div style="font-size:12px; color:var(--text-3);">零修改 vendor/dsh/ · 所有交互均可直接由现有包能力 100% 实装</div>
+          </div>
+          <button class="btn sm" onclick="closeModal('foundationMask')">✕ 关闭</button>
+        </div>
+
+        <div class="card" style="border-color:var(--accent-line); background:var(--calm-bg);">
+          <strong style="font-size:12.5px; color:var(--accent);">第三轮源码自审纠偏（Honesty Audit）</strong>
+          <ul style="margin:6px 0 0 18px; padding:0; font-size:12px; line-height:1.65;">
+            <li><strong>2A → 2B 诚实拆幕</strong>：<code>ui-user-questions</code> 未提交勾选锁在私有 <code>draft-store</code> 且 <code>protocol.json</code> 提交后才落盘；因此 2A 右栏不伪装实时同步，2B「确认研究方案」时才亮出真实读盘的顾问蓝图。</li>
+            <li><strong>4B 全屏不伪造输入框</strong>：DSH 右栏全屏覆罩主对话列，观察面严守 D18 只读；点击「发起 v2 补查 / 对此段追问」即按 <code>BUG-654</code> 真实退出全屏，把引文填入左侧真实原生输入框并聚焦。</li>
+            <li><strong>Critic 自愈与风险前置</strong>：推进期 Critic 退回重查转为琥珀色「严谨自愈中」；核查清单风险项默认置顶、隐藏表层 <code>C01</code> 与裸路径。</li>
+          </ul>
+        </div>
+
+        <div class="card" style="border-color:var(--danger-line); background:var(--danger-tint);">
+          <strong style="font-size:12.5px; color:var(--danger);">三条 P0 引擎与检索底座护栏</strong>
+          <ul style="margin:6px 0 0 18px; padding:0; font-size:12px; line-height:1.65;">
+            <li><strong>保 Host <code>tool-goal</code>，禁前端 <code>ui-goal</code></strong>：禁用会触发 <code>GOAL_TOOL_RESUME_PAUSED</code> 破坏状态机的暂停/清除条。</li>
+            <li><strong>禁 <code>ui-settings-web-search</code></strong>：防止设置开关写死 <code>deepseek-fetch-api/http</code> 而静默摧毁 D31 <code>deepseek-fallback-fetch</code>。</li>
+            <li><strong>保 Host <code>workspace-write</code>，禁前端 <code>ui-permission</code></strong>：防止误选 <code>仅可查看</code> 瘫痪 <code>drt_&lt;slug&gt;/</code> 写盘。</li>
+          </ul>
+        </div>
+
+        <div class="card" id="microDecisionCard"></div>
+      </div>
+    </div>
+
+    <!-- Settings Modal -->
+    <div class="modal-mask" id="settingsMask" onclick="if(event.target===this) closeModal('settingsMask')">
+      <div class="modal-box" style="flex-direction:row; height:480px;">
+        <div style="width:185px; background:var(--bg-sidebar); border-right:1px solid var(--border-l1); padding:14px 10px; display:flex; flex-direction:column; gap:4px;">
+          <div style="font-size:14px; font-weight:700; padding:4px 10px 10px;">设置</div>
+          <button class="sb-nav-entry" id="setNavGen" onclick="setSettingsTab('general')">通用设置</button>
+          <button class="sb-nav-entry" id="setNavMod" onclick="setSettingsTab('models')">模型</button>
+        </div>
+        <div style="flex:1; display:flex; flex-direction:column; min-width:0;">
+          <div class="pane-header">
+            <strong id="setTitle">通用设置（消费级净版）</strong>
+            <button class="btn sm" onclick="closeModal('settingsMask')">✕ 关闭</button>
+          </div>
+          <div id="setBody" style="flex:1; overflow-y:auto; padding:14px 18px; display:flex; flex-direction:column; gap:10px;"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+const TOPIC_EVIDENCE = {
+  '冷启动延迟与架构': '【一手官方 · 质量 A】Firecracker v1.10 微虚拟机冷启动实测 P95 为 125ms；gVisor 依托用户态 Sentry 拦截系统调用，容器级启停约 90ms 但高 I/O 吞吐下降约 28%。',
+  'GPU 与内核挂载限制': '【一手官方 · 质量 A】Firecracker 明确不支持 PCIe GPU 直通，仅面向 CPU/API 沙箱；Docker Sandboxes 与 Kata 可配合 VFIO 实现 GPU 透传。',
+  '一线生产故障与反例': '【一线复盘 · 质量 B】GitHub Issue 实录：大规模并发启动下若未限制宿主机页缓存与 cgroup 内存超售，gVisor 高负载易触发突发 OOM。'
+};
+
+let state = {
+  act: 'act1',
+  act1GuideOpen: false,
+  act3Scenario: 'normal', // 'normal' | 'critic_heal' | 'stalled'
+  act3SubView: 'status',  // 'status' | 'reasoning'
+  act5Mode: 'doc',        // 'doc' (fullscreen studio) | 'split' (split chat + report)
+  reportVersion: 'v2',    // 'v2' | 'v1'
+  zoomLayer: 'brief',     // 'brief' | 'reader' | 'risks' | 'audit'
+  claimsFilter: 'risk',   // 'risk' | 'all' | 'supported' (defaults to risk!)
+  slideMode: false,
+  slideIdx: 0,
+  compactOpen: false,
+  selectedMatrixTopic: null,
+  selectedBranch: 'B2',
+  pinnedEvidence: { title: '依据 #03 · Apple MLX 官方基准（一手 · 质量 A）', body: 'M3 Max 128GB 上 Llama-3-8B Q4 自回归生成 154 tok/s，统一内存零拷贝路径已核验一致。', quote: '针对「依据 #03 Apple MLX 官方基准（统一内存优势）」请补充最新 M4 系列实测对比：' },
+  hubTab: 'archive',      // 'archive' | 'methods'
+  coachOpen: false,
+  lensesOpen: false,
+  dark: false,
+  settingsTab: 'general',
+  slashOpen: false,
+  modelMenuOpen: false,
+  modelPane: 'root',
+  modelName: 'DeepSeek Reasoner',
+  effort: 'Low',
+  defaultsDepth: 'auto',
+  defaultsShape: 'auto',
+  defaultsAnomaly: false,
+  hideContextMeter: true, // Decision C1 preview
+  hideOpenInApp: true,    // Decision D1 preview
+  composerFlash: false,
+  draftText: '',
+  q1: '多维对比与工程选型',
+  q2: '标准报告 · 10秒决策简报',
+  q3: '近12个月 · 严格一手+反例交叉'
+};
+
+let toastTimer = null;
+function showToast(msg) {
+  const el = document.getElementById('toastBox');
+  el.textContent = msg;
+  el.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.classList.remove('show'), 3600);
+}
+
+function defaultsPillHtml() {
+  if (state.defaultsAnomaly) {
+    return `<button class="defaults-pill invalid" onclick="switchAct('hub','methods')">⚠ 默认配置需检查</button>`;
+  }
+  const parts = [];
+  if (state.defaultsDepth !== 'auto') parts.push(state.defaultsDepth === 'deep' ? '深度档' : '快答档');
+  if (state.defaultsShape !== 'auto') parts.push(state.defaultsShape === 'memo' ? '一页备忘' : '完整报告');
+  if (!parts.length) return '';
+  return `<button class="defaults-pill" onclick="switchAct('hub','methods')">默认：${parts.join(' · ')}</button>`;
+}
+
+function renderComposer(placeholderText) {
+  const pill = defaultsPillHtml();
+  const ph = placeholderText || (state.act === 'act1'
+    ? '描述你想要构建的内容, / 调用指令, @ 文件或对话（注：此默认占位属上游边界）'
+    : '继续追问、补充约束，或输入 / 调用研究指令…');
+  return `
+    <div class="composer-wrap">
+      <div class="composer-box ${state.composerFlash ? 'flash' : ''}">
+        <textarea id="composerInput" class="composer-input" placeholder="${ph}" oninput="onDraft(this.value)">${state.draftText}</textarea>
+        <div class="composer-toolbar">
+          <div class="composer-left">
+            <button class="plus-btn" onclick="toggleSlash()" title="添加文件或研究指令 (/)">＋</button>
+            ${pill}
+            <div class="popover ${state.slashOpen ? 'open' : ''}">
+              <button class="pop-item" onclick="pickSlash('【附件】')"><strong>📎 添加文件</strong><span style="color:var(--text-3);">/file</span></button>
+              <button class="pop-item" onclick="pickSlash('【采用打法】请按「方案比较」口径执行：')"><strong>📋 研究方法打法</strong><span style="color:var(--text-3);">/method</span></button>
+              <button class="pop-item" onclick="pickSlash('【审视视角】请强化「反例与证伪」：')"><strong>🔎 分析视角</strong><span style="color:var(--text-3);">/lens</span></button>
+              <button class="pop-item" onclick="toggleSlash();switchAct('hub','methods')"><strong>⚙ 项目默认偏好</strong><span style="color:var(--text-3);">/research-defaults</span></button>
+              <button class="pop-item" onclick="toggleSlash();toggleModelMenu()"><strong>🧠 切换模型</strong><span style="color:var(--text-3);">/model</span></button>
+              <div class="pop-note">已净化：移除 8 个内部英文 SOP /skill、/export、/feedback、/permission</div>
+            </div>
+          </div>
+          <div class="composer-right">
+            ${!state.hideContextMeter ? `<span class="ctx-meter" title="决策 C2 保留时可见">上下文 14%</span>` : ''}
+            <button class="btn sm" style="border:none; background:transparent; color:var(--text-2);" onclick="toggleModelMenu()">🧠 ${state.modelName} · ${state.effort} ▾</button>
+            <button class="send-btn" onclick="showToast('原型演示：指令已交付给主理研究员（真实运行时按 D18 由用户手点发送）。')">↑</button>
+            <div class="popover right ${state.modelMenuOpen ? 'open' : ''}">
+              ${state.modelPane === 'root' ? `
+                <button class="pop-item" onclick="state.modelPane='model';renderAll()"><span>模型</span><span>${state.modelName} ›</span></button>
+                <button class="pop-item" onclick="state.modelPane='effort';renderAll()"><span>思考力度</span><span>${state.effort} ›</span></button>
+                <div class="pop-note">模型思考力度 ≠ 研究投入深度（后者在立项与默认偏好决定）。</div>
+              ` : state.modelPane === 'model' ? `
+                <button class="pop-item" onclick="state.modelPane='root';renderAll()"><strong>‹ 返回</strong></button>
+                <button class="pop-item" onclick="state.modelName='DeepSeek Reasoner';state.modelMenuOpen=false;renderAll()"><span>DeepSeek Reasoner</span><span>${state.modelName==='DeepSeek Reasoner'?'✓':''}</span></button>
+                <button class="pop-item" onclick="state.modelName='DeepSeek Chat';state.modelMenuOpen=false;renderAll()"><span>DeepSeek Chat</span><span>${state.modelName==='DeepSeek Chat'?'✓':''}</span></button>
+              ` : `
+                <button class="pop-item" onclick="state.modelPane='root';renderAll()"><strong>‹ 返回</strong></button>
+                ${['Low','Medium','High'].map(e => `<button class="pop-item" onclick="state.effort='${e}';state.modelMenuOpen=false;renderAll()"><span>${e}</span><span>${state.effort===e?'✓':''}</span></button>`).join('')}
+              `}
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+function renderAll() {
+  document.querySelectorAll('#actNav .proto-btn').forEach(b => b.classList.toggle('active', b.dataset.act === state.act));
+  ['sb-act2a','sb-act2b','sb-act3','sb-act4','sb-act5','sb-hub'].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.classList.toggle('active', id === 'sb-' + state.act);
+  });
+
+  const main = document.getElementById('mainCol');
+  const right = document.getElementById('rightPane');
+  main.className = 'main-col';
+  right.className = 'right-pane';
+
+  if (state.act === 'act1') {
+    if (!state.act1GuideOpen) right.classList.add('collapsed');
+    main.innerHTML = renderAct1Main();
+    right.innerHTML = renderAct1Right();
+  } else if (state.act === 'act2a') {
+    if (state.defaultsDepth === 'auto' && state.defaultsShape === 'auto' && !state.defaultsAnomaly) right.classList.add('collapsed');
+    main.innerHTML = renderAct2AMain();
+    right.innerHTML = renderAct2ABaseline();
+  } else if (state.act === 'act2b') {
+    right.classList.add('wide-review');
+    main.classList.add('narrow-decision');
+    main.innerHTML = renderAct2BMain();
+    right.innerHTML = renderAct2BBlueprint();
+  } else if (state.act === 'act3') {
+    main.innerHTML = renderAct3Main();
+    right.innerHTML = renderAct3Dashboard();
+  } else if (state.act === 'act4') {
+    main.classList.add('narrow-decision');
+    right.classList.add('wide-review');
+    main.innerHTML = renderAct4ReviewChat();
+    right.innerHTML = renderReportWorkspace(false);
+  } else if (state.act === 'act5') {
+    if (state.act5Mode === 'doc') {
+      main.classList.add('hidden-doc');
+      right.classList.add('doc-studio');
+      right.innerHTML = renderReportWorkspace(true);
+    } else {
+      main.innerHTML = renderAct5SplitChat();
+      right.classList.add('wide-review');
+      right.innerHTML = renderReportWorkspace(false);
+    }
+  } else {
+    right.classList.add('collapsed');
+    main.innerHTML = renderHub();
+  }
+  renderMicroDecisions();
+}
+
+function openInAppChip() {
+  return state.hideOpenInApp ? '' : `<button class="btn sm" title="决策 D2 保留时可见">在 VS Code 打开</button>`;
+}
+
+function renderAct1Main() {
+  return `
+    <div class="pane-header">
+      <span class="pane-title">新研究</span>
+      <div style="display:flex; gap:8px; align-items:center;">
+        ${openInAppChip()}
+        <button class="btn sm" onclick="state.act1GuideOpen=!state.act1GuideOpen;renderAll()">${state.act1GuideOpen?'收起右栏速览':'展开研究速览'}</button>
+      </div>
+    </div>
+    <div class="chat-scroll">
+      <div class="chat-inner">
+        <div class="hero-wrap">
+          <div class="hero-brand">
+            <svg class="orca-svg" style="width:30px;height:30px;" viewBox="0 0 24 24" fill="currentColor"><path d="M21 5c-2.6 0-4.4 1.3-5.6 2.8-1-.7-2.4-1.2-4-1.2-4.4 0-7.8 3.2-7.8 7.2 0 2.9 1.9 5.3 4.8 6.4 2.4.9 5.5.4 7.7-1.6 1.5-1.3 2.5-3.4 2.9-6 1.4-.4 2.6-1.5 3-3.1.2-.8-.3-1.6-1-1.8-.8-.2-1.4.4-1.7 1.1-.4-.9-1.1-1.6-2-2 .7-.7 1.6-1.1 2.7-1.1.6 0 1-.4 1-1s-.4-1.7-1-1.7zm-9.4 7.5a1 1 0 1 1 0-2 1 1 0 0 1 0 2z"/></svg>
+            <span class="hero-title">Orca 深度研究</span>
+            <span class="tag">决策可信度工作室</span>
+          </div>
+          <div class="hero-sub">告诉我你要做的高 stakes 决策或复杂课题——先对齐方案蓝图，再多路查证并交付可溯源简报</div>
+          <div class="hero-controls">
+            <button class="chip-btn" title="深研工作区承载研究档案与模板库，合法保留">📁 research-workspace ▾</button>
+            <button class="chip-btn" onclick="switchAct('hub','methods')">🎛 默认偏好与打法 ▾</button>
+          </div>
+        </div>
+        <div class="starter-grid">
+          <button class="starter-card" onclick="state.draftText='请系统调研「主题」的行业格局、主要参与者、核心壁垒与近12个月关键变化。';renderAll()">
+            <div style="display:flex;justify-content:space-between;align-items:center;"><strong>行业格局与竞争对比</strong><span class="tag">全景图 + 阵营表</span></div>
+            <span style="font-size:12px;color:var(--text-2);">三路交叉摸清玩家位置与结构变化</span>
+          </button>
+          <button class="starter-card" onclick="state.draftText='请对「目标方案 / 项目」做工程与风险尽调，重点核查一手限制与一线负面案例。';renderAll()">
+            <div style="display:flex;justify-content:space-between;align-items:center;"><strong>标的 / 方案尽调</strong><span class="tag">反证清单 + 边界</span></div>
+            <span style="font-size:12px;color:var(--text-2);">正反对称取证，拒绝报喜不报忧</span>
+          </button>
+          <button class="starter-card" onclick="state.draftText='请围绕「选型目标」，拉齐口径对比方案 A / B / C 的性能、成本与适用边界。';renderAll()">
+            <div style="display:flex;justify-content:space-between;align-items:center;"><strong>多方案选型对比</strong><span class="tag">口径对齐矩阵</span></div>
+            <span style="font-size:12px;color:var(--text-2);">单位与条件对齐，绝不强行下偏好结论</span>
+          </button>
+          <button class="starter-card" onclick="state.draftText='请检索正反一手信源，逐条核查关于「待核陈述」的事实依据与争议点。';renderAll()">
+            <div style="display:flex;justify-content:space-between;align-items:center;"><strong>事实核查与争议拆解</strong><span class="tag">逐条核查表</span></div>
+            <span style="font-size:12px;color:var(--text-2);">追回原始出处，清晰标出尚待核实边界</span>
+          </button>
+        </div>
+      </div>
+    </div>
+    ${renderComposer()}
+  `;
+}
+
+function renderAct1Right() {
+  return `
+    <div class="pane-header"><span class="pane-title">当前研究速览</span><span class="tag accent">官方 guide 槽接管</span></div>
+    <div style="padding:14px; display:flex; flex-direction:column; gap:10px; overflow-y:auto; flex:1;">
+      <div class="card">
+        <strong style="font-size:13px;">从问题到可信简报的节律</strong>
+        <div style="display:flex; flex-direction:column; gap:7px; margin-top:8px; font-size:12px; color:var(--text-2);">
+          <div style="padding:7px 9px; border-radius:8px; background:var(--bg-layer-2);"><strong>① 对齐与拍板：</strong>3 问对齐 → 审核可读「立项蓝图」后开跑</div>
+          <div style="padding:7px 9px; border-radius:8px; background:var(--bg-layer-2);"><strong>② 静默核验：</strong>主区安静不刷屏，右栏一眼看清含金量与盲区</div>
+          <div style="padding:7px 9px; border-radius:8px; background:var(--bg-layer-2);"><strong>③ 宽幕精读：</strong>10 秒简报 → 悬停溯源 → 风险挑刺一键补查</div>
+        </div>
+        <div style="margin-top:10px; padding-top:8px; border-top:1px solid var(--border-l1); display:flex; justify-content:space-between; align-items:center;">
+          <span style="font-size:11px; color:var(--text-3);">磁盘原始目录兜底</span>
+          <button class="btn sm" onclick="showToast('原型演示：切换至 ui-sidebar-files 浏览原始研究目录')">浏览原始档案文件 ›</button>
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+/* ── Act 2A: Honest Pre-Submit 3-Question Alignment ── */
+function renderAct2AMain() {
+  return `
+    <div class="pane-header">
+      <span class="pane-title">国产推理芯片算力成本对比</span>
+      <div style="display:flex; gap:8px; align-items:center;">
+        ${openInAppChip()}
+        <span class="tag warn">2A · 三问对齐中</span>
+      </div>
+    </div>
+    <div class="chat-scroll">
+      <div class="chat-inner">
+        <div class="msg-user">帮我对比主流国产推理芯片在 70B 模型推理下的真实每百万 Token 综合成本与软件生态门槛。</div>
+        <div class="card q-card">
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+            <strong style="font-size:13px;">📋 确认研究口径（提交后生成可读立项蓝图供你拍板）</strong>
+            <span class="tag warn">原生 QuestionComposer</span>
+          </div>
+          <p style="font-size:11.5px; color:var(--text-2); margin:0 0 8px;">
+            诚实机制边界：提交前右栏保持安静（不伪造未提交单选的虚假联动），提交后立即在右栏展开真实落盘的《立项承诺书与调研支线》。
+          </p>
+          <div style="padding:7px 0; border-top:1px solid var(--border-l1);">
+            <div style="font-size:12px; font-weight:600; margin-bottom:5px;">1. 这次最关心的研究重心？</div>
+            <div style="display:flex; flex-wrap:wrap; gap:6px;">
+              ${['多维对比与工程选型','深度尽调（含客户故障）','仅核查公开价目'].map(o => `<button class="q-opt ${state.q1===o?'selected':''}" onclick="state.q1='${o}';renderAll()">${o}</button>`).join('')}
+            </div>
+          </div>
+          <div style="padding:7px 0; border-top:1px solid var(--border-l1);">
+            <div style="font-size:12px; font-weight:600; margin-bottom:5px;">2. 投入深度与交付形态？</div>
+            <div style="display:flex; flex-wrap:wrap; gap:6px;">
+              ${['标准报告 · 10秒决策简报','深度调研 · 含强对抗核查','快速短答'].map(o => `<button class="q-opt ${state.q2===o?'selected':''}" onclick="state.q2='${o}';renderAll()">${o}</button>`).join('')}
+            </div>
+          </div>
+          <div style="padding:7px 0; border-top:1px solid var(--border-l1);">
+            <div style="font-size:12px; font-weight:600; margin-bottom:5px;">3. 时间窗口与核验严格度？</div>
+            <div style="display:flex; flex-wrap:wrap; gap:6px;">
+              ${['近12个月 · 严格一手+反例交叉','近6个月 · 只认官方实测','不限时间'].map(o => `<button class="q-opt ${state.q3===o?'selected':''}" onclick="state.q3='${o}';renderAll()">${o}</button>`).join('')}
+            </div>
+          </div>
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-top:10px;">
+            <span style="font-size:11px; color:var(--text-3);">提交后主理研究员写入 question/plan/protocol 再交你确认开跑</span>
+            <button class="btn primary" onclick="switchAct('act2b');showToast('三问已提交！Lead 已写入 plan.md / protocol.json，右栏自动展开顾问蓝图。')">提交回答，生成研究方案 ›</button>
+          </div>
+        </div>
+      </div>
+    </div>
+    ${renderComposer()}
+  `;
+}
+
+function renderAct2ABaseline() {
+  return `
+    <div class="pane-header"><span class="pane-title">当前继承的研究基线</span><span class="tag">已设项目默认</span></div>
+    <div style="padding:14px; display:flex; flex-direction:column; gap:10px; flex:1;">
+      <div class="card">
+        <strong style="font-size:12.5px;">工作区偏好生效中</strong>
+        <p style="font-size:12px; color:var(--text-2); margin:6px 0 0;">当前配置将作为缺省基线写入后续立项蓝图（你在左侧 3 问中的选择优先级更高）。</p>
+      </div>
+    </div>
+  `;
+}
+
+/* ── Act 2B: Real Disk-Backed Plan Confirmation + Blueprint ── */
+function renderAct2BMain() {
+  return `
+    <div class="pane-header">
+      <span class="pane-title">方案确认（HITL 计划拍板）</span>
+      <span class="tag warn">2B · 等待拍板开跑</span>
+    </div>
+    <div class="chat-scroll" style="padding:14px;">
+      <div style="display:flex; flex-direction:column; gap:12px; width:100%;">
+        <div class="card q-card">
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+            <strong style="font-size:13px;">🧭 研究方案已拟定，确认按右栏蓝图开跑吗？</strong>
+            <span class="tag ok">已落盘真实蓝图</span>
+          </div>
+          <p style="font-size:12px; color:var(--text-2); margin:0 0 10px;">
+            右侧已自动打开依据 <code>question.md</code>、<code>topics.md</code> 与 <code>plan.md</code> 生成的顾问立项承诺书与调研支线预览。确认无误即可静默开跑：
+          </p>
+          <div style="display:flex; flex-direction:column; gap:7px;">
+            <button class="q-opt selected" style="text-align:left;" onclick="switchAct('act3');showToast('已拍板按计划开跑！进入 5–20 分钟静默自主研究与高管态势台。')">✅ 按计划开跑（进入静默多路核验 →）</button>
+            <button class="q-opt" style="text-align:left;" onclick="switchAct('act2a')">✏ 修订口径或回退重答 3 问</button>
+            <button class="q-opt" style="text-align:left;" onclick="switchAct('act1')">✕ 放弃本次立项</button>
+          </div>
+        </div>
+      </div>
+    </div>
+    ${renderComposer('补充硬约束（例如：必须排除某系列芯片）…')}
+  `;
+}
+
+function renderAct2BBlueprint() {
+  const isDeep = state.q2.includes('深度');
+  const isFast = state.q2.includes('快速');
+  const anti = state.q3.includes('反例') || isDeep;
+  const eta = isDeep ? '8–14 分钟' : isFast ? '1–2 分钟' : '3–6 分钟';
+  const routes = isFast ? '单路直查' : isDeep ? '3 路广度 + 深度深挖 + 独立核查' : '2 路对比查证 + 交叉复核';
+  return `
+    <div class="pane-header">
+      <div style="display:flex; align-items:center; gap:8px;">
+        <span class="pane-title">顾问立项承诺书与调研蓝图</span>
+        <span class="tag ok">实读 plan.md + protocol.json</span>
+      </div>
+      <span class="tag accent">预计耗时 ${eta}</span>
+    </div>
+    <div style="padding:18px 22px; display:flex; flex-direction:column; gap:12px; overflow-y:auto; flex:1;">
+      <div class="card">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+          <strong style="font-size:14px;">三句高管立项承诺书</strong>
+          <span class="tag">零 ≤24 节点工程密码</span>
+        </div>
+        <div style="display:flex; flex-direction:column; gap:9px;">
+          <div class="bp-promise"><strong>1. 我们要查清什么：</strong>聚焦「${state.q1}」，拉齐主流国产芯片在 70B 模型推理下的实际吞吐、显存带宽、卡间互联与真实每百万 Token 折旧成本；<strong>排除项：</strong>不采信无负载说明的厂商峰值宣传。</div>
+          <div class="bp-promise"><strong>2. 我们怎么防偏与核验：</strong>采用 <strong>${routes}</strong>（窗口口径：${state.q3}）；${anti ? '强制开启独立反例对抗核查，专门搜寻客户部署踩坑、算子编译缺失与显存瓶颈反馈。' : '优先官方公告与权威实测文档，单源数据显式标待核。'}</div>
+          <div class="bp-promise"><strong>3. 最终交付给你什么：</strong>「${state.q2}」，含口径对齐成本矩阵、一键悬停溯源原文与未证实风险前置清单。</div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+          <strong style="font-size:13px;">拟启动的调研支线预览（来自 plan.md）</strong>
+          <span class="tag accent">并行分工</span>
+        </div>
+        <div style="display:flex; flex-direction:column; gap:7px;">
+          <div class="branch-pill"><span><strong>支线 A · 实测吞吐与单卡 TCO</strong>（FP8 / INT4 真实延迟与功耗口径拉齐）</span><span class="tag">广度侦察</span></div>
+          <div class="branch-pill"><span><strong>支线 B · 软件栈与算子迁移成本</strong>（vLLM / SGLang 适配度与生态壁垒）</span><span class="tag">深度核查</span></div>
+          <div class="branch-pill"><span><strong>支线 C · 客户故障与交付反例</strong>（批量部署降频、编译器报错与退单线索）</span><span class="tag ok">独立复核</span></div>
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+/* ── Act 3: Quiet Autonomous Flow + Executive Dashboard + Unhappy Paths ── */
+function renderAct3Main() {
+  return `
+    <div class="pane-header">
+      <span class="pane-title">AI Agent 沙箱方案工程尽调</span>
+      <div style="display:flex; gap:8px; align-items:center;">
+        ${openInAppChip()}
+        <span class="tag ${state.act3Scenario==='critic_heal'?'warn':state.act3Scenario==='stalled'?'':'accent'}">
+          ${state.act3Scenario==='critic_heal'?'严谨自愈中':state.act3Scenario==='stalled'?'记录流暂默':'自主查证中'}
+        </span>
+      </div>
+    </div>
+    <div class="chat-scroll">
+      <div class="chat-inner">
+        <div style="display:flex; justify-content:space-between; align-items:center; padding:8px 12px; border-radius:10px; background:var(--bg-layer-2); border:1px solid var(--border-l1); font-size:12px;">
+          <span><strong>演示态势切换（验证正常态 & 逆境美学）：</strong></span>
+          <div class="seg-tabs">
+            <button class="seg-tab ${state.act3Scenario==='normal'?'active':''}" onclick="state.act3Scenario='normal';renderAll()">常规推进</button>
+            <button class="seg-tab ${state.act3Scenario==='critic_heal'?'active':''}" onclick="state.act3Scenario='critic_heal';renderAll()">Critic 缺口自愈</button>
+            <button class="seg-tab ${state.act3Scenario==='stalled'?'active':''}" onclick="state.act3Scenario='stalled';renderAll()">记录流暂默自救</button>
+          </div>
+        </div>
+
+        <div class="msg-user">请对 Firecracker、gVisor、Docker Sandboxes 与 E2B 做工程尽调，重点核查冷启动延迟、GPU 挂载限制与一线生产事故。</div>
+        <div class="card" style="display:flex; justify-content:space-between; align-items:center;">
+          <div style="display:flex; align-items:center; gap:8px;">
+            <span class="dot done" style="margin:0;"></span>
+            <strong>已锁定立项承诺与查证边界</strong>
+            <span class="tag ok">已拍板</span>
+          </div>
+          <button class="btn sm" onclick="state.act3SubView='reasoning';renderAll()">查看推理脉络</button>
+        </div>
+
+        <div class="compact-row">
+          <button class="compact-trigger" onclick="state.compactOpen=!state.compactOpen;renderAll()">
+            <span><span class="dot ${state.act3Scenario==='critic_heal'?'warn':'ongoing'}" style="display:inline-block;margin:0 6px 0 0;"></span><strong>静默呼吸流（ui-chat: compact）：</strong>${state.act3Scenario==='critic_heal'?'独立核查发现 2 处证据不足，已自动退回补搜复验':'已完成 28 次公开检索与交叉核验（告别 40 行瀑布）'}</span>
+            <span>${state.compactOpen ? '▴ 收起' : '▾ 展开'}</span>
+          </button>
+          ${state.compactOpen ? `
+            <div class="compact-steps">
+              <div>🔍 广度侦察 · 检索 4 类沙箱官方架构文档与基准表（已完成）</div>
+              <div>🌐 深度核查 · 抓取 Firecracker v1.10 与 gVisor release notes（已完成）</div>
+              <div>⚖ 独立核查 · ${state.act3Scenario==='critic_heal'?'发现 gVisor 并发 OOM 缺一手复盘链接，已派路定向补证中…':'正交叉比对各方案实测冷启动曲线（进行中）'}</div>
+            </div>
+          ` : ''}
+        </div>
+      </div>
+    </div>
+    ${renderComposer()}
+  `;
+}
+
+function renderAct3Dashboard() {
+  const header = `
+    <div class="pane-header">
+      <span class="pane-title">高管态势台</span>
+      <div class="seg-tabs">
+        <button class="seg-tab ${state.act3SubView==='status'?'active':''}" onclick="state.act3SubView='status';renderAll()">进度与覆盖</button>
+        <button class="seg-tab ${state.act3SubView==='reasoning'?'active':''}" onclick="state.act3SubView='reasoning';renderAll()">推理脉络</button>
+      </div>
+    </div>
+  `;
+
+  if (state.act3SubView === 'reasoning') {
+    return header + `
+      <div style="padding:14px; display:flex; flex-direction:column; gap:12px; overflow-y:auto; flex:1;">
+        <div class="card">
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+            <strong style="font-size:12.5px;">逻辑推理与分工脉络</strong>
+            <span class="tag">点击分支可纠偏</span>
+          </div>
+          <svg class="dag-svg" viewBox="0 0 380 190">
+            <line x1="92" y1="95" x2="142" y2="45" stroke="var(--border-l3)" stroke-width="1.5"/>
+            <line x1="92" y1="95" x2="142" y2="140" stroke="var(--accent)" stroke-width="1.8"/>
+            <line x1="252" y1="45" x2="290" y2="95" stroke="var(--border-l3)" stroke-width="1.5"/>
+            <line x1="252" y1="140" x2="290" y2="95" stroke="var(--accent)" stroke-width="1.8"/>
+
+            <g class="dag-node ${state.selectedBranch==='B1'?'selected':''}" onclick="state.selectedBranch='B1';renderAll()">
+              <rect x="10" y="72" width="82" height="46" />
+              <text x="51" y="92" text-anchor="middle" font-size="11" font-weight="600" fill="currentColor">核心问题</text>
+              <text x="51" y="108" text-anchor="middle" font-size="9.5" fill="var(--text-2)">已确认范围</text>
+            </g>
+            <g class="dag-node ${state.selectedBranch==='B2'?'selected':''}" onclick="state.selectedBranch='B2';renderAll()">
+              <rect x="142" y="22" width="110" height="46" />
+              <text x="197" y="42" text-anchor="middle" font-size="11" font-weight="600" fill="currentColor">主线：冷启动与GPU</text>
+              <text x="197" y="58" text-anchor="middle" font-size="9.5" fill="var(--ok)">● 已采信 6 份一手</text>
+            </g>
+            <g class="dag-node ${state.selectedBranch==='B3'?'selected':''}" onclick="state.selectedBranch='B3';renderAll()">
+              <rect x="142" y="117" width="110" height="46" />
+              <text x="197" y="137" text-anchor="middle" font-size="11" font-weight="600" fill="currentColor">主线：一线故障反例</text>
+              <text x="197" y="153" text-anchor="middle" font-size="9.5" fill="var(--accent)">◐ 核查进行中</text>
+            </g>
+            <g class="dag-node ${state.selectedBranch==='B4'?'selected':''}" onclick="state.selectedBranch='B4';renderAll()">
+              <rect x="290" y="72" width="80" height="46" />
+              <text x="330" y="92" text-anchor="middle" font-size="11" font-weight="600" fill="currentColor">独立复核</text>
+              <text x="330" y="108" text-anchor="middle" font-size="9.5" fill="var(--text-3)">○ 待命</text>
+            </g>
+          </svg>
+          <div style="margin-top:10px; padding:10px; border-radius:8px; background:var(--bg-layer-2); font-size:12px;">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:4px; gap:8px;">
+              <strong>当前选中：${state.selectedBranch==='B2'?'主线：冷启动与 GPU 限制':'主线：一线生产故障反例'}</strong>
+              <button class="btn sm accent" onclick="prefillInline('针对「${state.selectedBranch==='B2'?'冷启动与 GPU 限制':'一线故障反例'}」这一路，请补充核查：')">针对此路追问 / 纠偏</button>
+            </div>
+            <div style="color:var(--text-2); font-size:11.5px;">按钮只预填不偷发（D18 观察边界），不中断并行搜证。</div>
+          </div>
+        </div>
+      </div>
+    `;
+  }
+
+  let topBanner = '';
+  if (state.act3Scenario === 'critic_heal') {
+    topBanner = `
+      <div class="heal-banner">
+        <div style="display:flex; align-items:center; justify-content:space-between;">
+          <strong style="color:var(--warn);">🛡 严谨自愈中（质量拦截生效）· 无需你介入</strong>
+          <span class="tag warn">自动补搜复验第 2 轮</span>
+        </div>
+        <div style="color:var(--text-2); line-height:1.55;">
+          独立反例核查发现 2 处证据尚缺一手出处（<code>gVisor 高负载 OOM 阈值</code> 与 <code>E2B GPU 隔离口径</code>）。系统已自动驳回旧草稿并增派补搜，完成后再交付更高可信度版本。
+        </div>
+      </div>
+    `;
+  } else if (state.act3Scenario === 'stalled') {
+    topBanner = `
+      <div class="stall-banner">
+        <div style="display:flex; align-items:center; justify-content:space-between;">
+          <strong>⏸ 记录流暂时静默 · 已落盘产物全部安全</strong>
+          <span class="tag">网络/长考等待</span>
+        </div>
+        <div style="color:var(--text-2);">已保存的 16 份一手依据与立项草稿不受影响。可先重新对表，或向主理研究员发送进度探针：</div>
+        <div style="display:flex; gap:8px; flex-wrap:wrap;">
+          <button class="btn sm primary" onclick="state.act3Scenario='normal';renderAll();showToast('已重新同步磁盘与运行状态：一切正常推进中。')">↻ 重新同步进度</button>
+          <button class="btn sm" onclick="prefillInline('请汇报目前各调研支线的实际进展与预计剩余耗时，无需重跑已完成部分。')">向主理研究员询问进展 →</button>
+        </div>
+      </div>
+    `;
+  } else {
+    topBanner = `
+      <div class="calm-banner">
+        <div style="display:flex; align-items:center; justify-content:space-between;">
+          <strong style="color:var(--accent);">● 静默自主查证中 · 无需你操作</strong>
+          <span class="tag accent">预计还需 2–3 分钟</span>
+        </div>
+        <div style="color:var(--text-2);">需要拍板或交付完成时会自动提醒；当前分工：广度侦察 2 路(已完) · 深度核查 1 路(进行中) · 独立复核(待命)</div>
+      </div>
+    `;
+  }
+
+  const topics = ['冷启动延迟与架构', 'GPU 与内核挂载限制', '一线生产故障与反例'];
+  return header + `
+    <div style="padding:14px; display:flex; flex-direction:column; gap:11px; overflow-y:auto; flex:1;">
+      ${topBanner}
+
+      <div class="track-rail">
+        ${['立项','组队','侦察','挖掘','综合','核查','交付'].map((s,i) => {
+          const cls = state.act3Scenario === 'critic_heal'
+            ? (i < 5 ? 'done' : i === 5 ? 'recheck' : '')
+            : (i < 3 ? 'done' : i === 3 ? 'current' : '');
+          return `<div class="track-step ${cls}">${s}</div>`;
+        }).join('')}
+      </div>
+
+      <div class="card">
+        <div style="display:flex; justify-content:space-between; align-items:center;">
+          <strong style="font-size:12.5px;">信源含金量与议题覆盖</strong>
+          <span style="font-size:11px; color:var(--ok); font-weight:600;">一手官方与实测占比 72%</span>
+        </div>
+        <div class="auth-bar" title="一手官方/实测 72% · 权威二手 22% · 社区线索 6%">
+          <div class="auth-seg-p" style="width:72%;"></div>
+          <div class="auth-seg-s" style="width:22%;"></div>
+          <div class="auth-seg-w" style="width:6%;"></div>
+        </div>
+        <div style="display:flex; gap:10px; font-size:11px; color:var(--text-3); margin-bottom:10px;">
+          <span>● 绿：一手官方/实测 (11)</span>
+          <span>● 蓝：权威二手 (4)</span>
+          <span>● 橙：社区线索 (1)</span>
+        </div>
+
+        <table class="radar-table">
+          <thead><tr><th>核心议题</th><th>官方口径</th><th>定量对比</th><th>反例证伪</th></tr></thead>
+          <tbody>
+            <tr>
+              <td>冷启动延迟与架构</td>
+              <td><span class="radar-hit" onclick="toggleMatrix('${topics[0]}')">4</span></td>
+              <td><span class="radar-hit" onclick="toggleMatrix('${topics[0]}')">3</span></td>
+              <td><span class="radar-hit" onclick="toggleMatrix('${topics[0]}')">2</span></td>
+            </tr>
+            <tr>
+              <td>GPU 与内核挂载限制</td>
+              <td><span class="radar-hit" onclick="toggleMatrix('${topics[1]}')">2</span></td>
+              <td><span class="radar-gap" title="待补盲区：多云 GPU 透传成本尚缺独立横向数据">0</span></td>
+              <td><span class="radar-hit" onclick="toggleMatrix('${topics[1]}')">1</span></td>
+            </tr>
+            <tr>
+              <td>一线生产故障与反例</td>
+              <td><span class="radar-gap" title="待补盲区：官方故障通告尚未收录，正从社区/Issue 交叉">0</span></td>
+              <td><span class="radar-hit" onclick="toggleMatrix('${topics[2]}')">2</span></td>
+              <td><span class="radar-hit" onclick="toggleMatrix('${topics[2]}')">2</span></td>
+            </tr>
+          </tbody>
+        </table>
+        ${state.selectedMatrixTopic ? `
+          <div style="margin-top:9px; padding:9px 10px; border-radius:8px; background:var(--bg-layer-2); font-size:11.5px;">
+            <div style="display:flex; justify-content:space-between; margin-bottom:4px;">
+              <strong>${state.selectedMatrixTopic}</strong>
+              <button class="btn sm" onclick="state.selectedMatrixTopic=null;renderAll()">收起</button>
+            </div>
+            <div style="color:var(--text-2);">${TOPIC_EVIDENCE[state.selectedMatrixTopic]}</div>
+          </div>
+        ` : `<div style="margin-top:6px; font-size:11px; color:var(--text-3);">提示：点击绿色数字展开一手证据摘录，悬停 0 格查看当前盲区。</div>`}
+      </div>
+    </div>
+  `;
+}
+
+/* ── Act 4 (HITL2) & Act 5 (Fullscreen Studio <-> Split Chat) ── */
+function renderAct4ReviewChat() {
+  return `
+    <div class="pane-header">
+      <span class="pane-title">终稿待审阅 · 同屏拍板（HITL2）</span>
+      <button class="btn sm" onclick="switchAct('act5');state.act5Mode='doc';renderAll()">直接看交付全屏 ›</button>
+    </div>
+    <div class="chat-scroll" style="padding:14px;">
+      <div style="display:flex; flex-direction:column; gap:12px; width:100%;">
+        <div class="card q-card">
+          <strong style="font-size:13px;">📌 终稿已就绪，请拍板交付口径</strong>
+          <p style="font-size:12px; color:var(--text-2); margin:6px 0 10px;">
+            已按立项承诺完成查证（17/18 条核心结论多源证实，1 项闭源芯片温控降频已标待核）。右侧已直达预审视图，无需跨 4 处页面跳转：
+          </p>
+          <div style="display:flex; flex-direction:column; gap:6px;">
+            <button class="q-opt selected" style="text-align:left;" onclick="state.act5Mode='doc';switchAct('act5');showToast('已定稿交付！自动进入宽幕文档优先精读模式。')">✅ 定稿交付（归档至研究报告书架并进入宽幕精读 →）</button>
+            <button class="q-opt" style="text-align:left;" onclick="state.zoomLayer='risks';state.claimsFilter='risk';renderAll()">🔍 先在右侧查看 1 项待核风险再决定是否补研究</button>
+            <button class="q-opt" style="text-align:left;" onclick="prefillInline('结论整体可接受，请只精简第二章表述并加强执行摘要可操作性，不必重跑检索。')">✏ 只调整表述措辞（预填至输入框）</button>
+          </div>
+        </div>
+      </div>
+    </div>
+    ${renderComposer('告诉研究员你的调整要求…')}
+  `;
+}
+
+function renderAct5SplitChat() {
+  return `
+    <div class="pane-header">
+      <span class="pane-title">分屏伴读 · 对话与追问</span>
+      <button class="btn sm accent" onclick="state.act5Mode='doc';renderAll()">⛶ 回到宽幕精读</button>
+    </div>
+    <div class="chat-scroll" style="padding:14px;">
+      <div class="chat-inner">
+        <div class="msg-user">帮我系统调研全球端侧大模型在手机与桌面端的真实部署性能、框架取舍与硬件瓶颈。</div>
+        <div class="card">
+          <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:6px;">
+            <strong style="font-size:13px;">已交付「全球端侧大模型部署现状简报（${state.reportVersion}）」</strong>
+            <span class="tag ok">多轮演进可追溯</span>
+          </div>
+          <p style="font-size:12px; color:var(--text-2); margin:0;">
+            ${state.reportVersion === 'v2'
+              ? '本版已吸收你对 Apple M4 实测数据的追加要求更新至 v2；所有对风险项的补查指令均会预填至下方真实输入框，由你确认后发出。'
+              : '当前正对照历史 v1 初版；点击右上「v2 最新版」可对比补查后更新内容。'}
+          </p>
+        </div>
+      </div>
+    </div>
+    ${renderComposer('确认或补充下方的追问草稿，回车发送…')}
+  `;
+}
+
+function renderReportWorkspace(isFullscreen) {
+  const showBackToSplit = state.act === 'act5' && isFullscreen;
+  const header = `
+    <div class="pane-header">
+      <div style="display:flex; align-items:center; gap:9px; min-width:0;">
+        ${showBackToSplit ? `<button class="btn sm" onclick="state.act5Mode='split';renderAll()">← 返回对话分屏</button>` : ''}
+        <span class="pane-title">全球端侧大模型部署现状简报</span>
+        <div class="seg-tabs" title="v1 → v2 版本演进对比">
+          <button class="seg-tab ${state.reportVersion==='v2'?'active':''}" onclick="state.reportVersion='v2';renderAll()">v2 最新（已补查）</button>
+          <button class="seg-tab ${state.reportVersion==='v1'?'active':''}" onclick="state.reportVersion='v1';renderAll()">v1 初版</button>
+        </div>
+      </div>
+      <div style="display:flex; align-items:center; gap:8px;">
+        ${state.act === 'act5' ? `
+          <div class="seg-tabs">
+            <button class="seg-tab ${state.act5Mode==='doc'?'active':''}" onclick="state.act5Mode='doc';renderAll()">宽幕精读</button>
+            <button class="seg-tab ${state.act5Mode==='split'?'active':''}" onclick="state.act5Mode='split';renderAll()">分屏伴读</button>
+          </div>
+        ` : `<span class="tag warn">HITL2 预审态</span>`}
+      </div>
+    </div>
+  `;
+
+  const zoomBar = `
+    <div style="padding:10px 18px; border-bottom:1px solid var(--border-l1); display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap; background:var(--bg-sidebar);">
+      <div class="seg-tabs">
+        <button class="seg-tab ${state.zoomLayer==='brief'?'active':''}" onclick="state.zoomLayer='brief';renderAll()">10秒决策简报</button>
+        <button class="seg-tab ${state.zoomLayer==='reader'?'active':''}" onclick="state.zoomLayer='reader';renderAll()">3分钟深度正文</button>
+        <button class="seg-tab ${state.zoomLayer==='risks'?'active':''}" onclick="state.zoomLayer='risks';renderAll()">10秒挑刺 · 风险与核查 (1)</button>
+        <button class="seg-tab ${state.zoomLayer==='audit'?'active':''}" onclick="state.zoomLayer='audit';renderAll()">审计底稿</button>
+      </div>
+      ${state.zoomLayer==='brief' ? `
+        <div class="seg-tabs">
+          <button class="seg-tab ${!state.slideMode?'active':''}" onclick="state.slideMode=false;renderAll()">简报总览</button>
+          <button class="seg-tab ${state.slideMode?'active':''}" onclick="state.slideMode=true;renderAll()">16:9 演示</button>
+        </div>
+      ` : ''}
+    </div>
+  `;
+
+  let body = '';
+  if (state.zoomLayer === 'brief') {
+    const inner = state.slideMode ? (() => {
+      const slides = [
+        { title: '核心判断：端侧 7B 模型瓶颈在内存带宽而非 NPU 峰值算力', text: '旗舰手机 LPDDR5X 带宽约 68GB/s，决定 4-bit 7B 模型生成上限约 12–15 tok/s；桌面端统一内存优势显著。' },
+        { title: '框架选型矩阵：llama.cpp / MLX / ExecuTorch', text: '跨端通用首选 llama.cpp；纯 Apple Silicon 高吞吐首选 MLX（领先约 28%）；紧耦合 PyTorch 算子图选 ExecuTorch。' }
+      ];
+      const sl = slides[state.slideIdx % slides.length];
+      return `
+        <div class="card" style="max-width:740px; margin:0 auto; aspect-ratio:16/9; display:flex; flex-direction:column; justify-content:space-between; padding:26px;">
+          <div style="display:flex; justify-content:space-between; font-size:11.5px; color:var(--text-3);"><span>16:9 高管演示模式（${state.reportVersion}）</span><span>${(state.slideIdx%2)+1} / 2</span></div>
+          <div><h2 style="margin:0 0 10px; font-size:20px;">${sl.title}</h2><p style="margin:0; font-size:14px; color:var(--text-2);">${sl.text}</p></div>
+          <div style="display:flex; justify-content:flex-end; gap:8px;">
+            <button class="btn sm" onclick="state.slideIdx=(state.slideIdx+1)%2;renderAll()">上一页</button>
+            <button class="btn primary sm" onclick="state.slideIdx=(state.slideIdx+1)%2;renderAll()">下一页</button>
+          </div>
+        </div>
+      `;
+    })() : `
+      <div style="max-width:860px; margin:0 auto; display:flex; flex-direction:column; gap:12px;">
+        <div class="seal-strip">
+          <div><strong>🛡 可信度印章（${state.reportVersion}）：</strong>${state.reportVersion==='v2'?'18 份证据 · 75% 一手官方与实测 · 已纳入 M4 补查':'18 份证据 · 72% 一手源 · 初版交付'}</div>
+          <button class="btn sm" onclick="state.zoomLayer='risks';state.claimsFilter='risk';renderAll()">查看 1 项待核边界 ›</button>
+        </div>
+        <div class="card">
+          <div style="font-size:11px; color:var(--accent); font-weight:600; margin-bottom:4px;">01 · 核心判断</div>
+          <h3 style="margin:0 0 6px; font-size:16px;">端侧大模型推理上限由内存带宽决定，而非 NPU 标称 TOPS</h3>
+          <p style="margin:0; font-size:12.5px; color:var(--text-2);">4-bit 量化后 7B 模型权重约 4.2GB，自回归解码阶段完全受限于内存带宽（Memory-bound）。${state.reportVersion==='v2'?' v2 补查核实 M4 Max 546GB/s 统一内存进一步将实测推高至 62 tok/s。':''}</p>
+        </div>
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px;">
+          <div class="card">
+            <div style="font-size:11px; color:var(--warn); font-weight:600; margin-bottom:4px;">02 · 常识迷思 vs 实证真相</div>
+            <p style="margin:0; font-size:12px;"><strong>常见误区：</strong>NPU 达到 45 TOPS 即可流畅运行 14B 模型。<br/><strong>实证发现：</strong>内存通道未翻倍前，NPU 长期处于等数据空转状态。</p>
+          </div>
+          <div class="card">
+            <div style="font-size:11px; color:var(--ok); font-weight:600; margin-bottom:4px;">03 · 决策翻转开关</div>
+            <p style="margin:0; font-size:12px;">若目标机型仅需覆盖 Apple M 系列（≥16GB 统一内存），直接选 MLX 可节省 30% 工程适配工期。</p>
+          </div>
+        </div>
+      </div>
+    `;
+    body = `<div style="flex:1; overflow-y:auto; padding:18px 22px;">${inner}</div>`;
+  } else if (state.zoomLayer === 'reader') {
+    const content = `
+      <div class="reader-measure">
+        <h3 style="margin-top:0;">一、端侧推理框架真实吞吐对比</h3>
+        <p>
+          在 Apple Silicon 桌面端，MLX 凭借统一内存零拷贝与定制 Metal 内核，在单路自回归生成阶段领先通用底座约 28%
+          <span class="cite-pill" onmouseenter="showCite(event,'依据 #03 · 一手官方 (质量 A)','Apple MLX 官方基准测试：M3 Max 128GB 上 Llama-3-8B Q4 实测生成速率对比表。')" onmouseleave="hideCite()" onclick="pinCite('依据 #03 · Apple MLX 官方基准（一手 · 质量 A）','M3 Max 128GB 上 Llama-3-8B Q4 自回归生成 154 tok/s，统一内存零拷贝路径已核验一致。','针对「依据 #03 Apple MLX 官方基准」请补充与最新 llama.cpp Metal 后端的差距分析：')">一手 #03</span>；
+          而在 Android 异构芯片上，<code>llama.cpp</code> 的 Vulkan / OpenCL 通用兼容面最为稳健
+          <span class="cite-pill" onmouseenter="showCite(event,'依据 #07 · 一手官方 (质量 A)','llama.cpp Release Notes b4120：跨厂商 GPU 通用后端兼容性列表。')" onmouseleave="hideCite()" onclick="pinCite('依据 #07 · llama.cpp 官方发布说明（一手 · 质量 A）','Release Notes b4120 详列 Adreno / Mali Vulkan 后端兼容性与量化支持矩阵。','针对「依据 #07 llama.cpp 官方发布说明」请补充移动端量化精度损失对比：')">一手 #07</span>。
+        </p>
+        <h3>二、未证实边界提醒</h3>
+        <p>
+          某国产手机芯片宣传的闭源 NPU 专有加速格式，在连续 15 分钟高压负载下的降频曲线目前仅见厂商自述，尚缺独立第三方复测
+          <span class="cite-pill warn" onmouseenter="showCite(event,'依据 #18 · 待核单源 (质量 C)','仅见厂商发布会 PPT 自报数据，尚缺独立开发者实测曲线。')" onmouseleave="hideCite()" onclick="pinCite('依据 #18 · 厂商自述待第三方复测（单源 · 质量 C）','当前仅命中发布会 PPT 自报数据，缺少 15 分钟持续热降频实测曲线。','针对「闭源 NPU 连续 15 分钟温控降频曲线缺少独立第三方实测」发起 v2 补查，补充社区/独立评测证据后更新报告。')">待核 #18</span>。
+        </p>
+      </div>
+    `;
+    if (isFullscreen) {
+      body = `
+        <div style="flex:1; min-height:0; padding:16px 20px; display:flex; flex-direction:column;">
+          <div class="studio-grid">
+            <div class="studio-col">
+              <strong style="font-size:12px;">章节目录</strong>
+              <div style="margin-top:10px; font-size:12px; color:var(--text-2); display:flex; flex-direction:column; gap:7px;">
+                <div style="color:var(--accent); font-weight:600;">一、推理框架对比</div>
+                <div>二、未证实边界提醒</div>
+                <div>三、硬件带宽门槛</div>
+              </div>
+            </div>
+            <div class="studio-col">${content}</div>
+            <div class="studio-col">
+              <strong style="font-size:12px;">精读证据对照栏</strong>
+              <p style="font-size:11.5px; color:var(--text-3); margin:6px 0 10px;">悬停胶囊 150ms 即预览，点击任意胶囊固定于此：</p>
+              <div class="card" style="padding:11px; font-size:12px;">
+                <strong>${state.pinnedEvidence.title}</strong>
+                <p style="margin:6px 0 10px; color:var(--text-2); font-size:11.5px;">${state.pinnedEvidence.body}</p>
+                <button class="btn sm accent" style="width:100%; justify-content:center;" onclick="exitFullscreenAndPrefill('${state.pinnedEvidence.quote}')">针对此依据追问 →</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      `;
+    } else {
+      body = `<div style="flex:1; overflow-y:auto; padding:16px 20px;"><div class="card">${content}</div></div>`;
+    }
+  } else if (state.zoomLayer === 'risks') {
+    body = `
+      <div style="flex:1; overflow-y:auto; padding:18px 22px;">
+        <div style="max-width:780px; margin:0 auto; display:flex; flex-direction:column; gap:10px;">
+          <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+            <div class="seg-tabs">
+              <button class="seg-tab ${state.claimsFilter==='risk'?'active':''}" onclick="state.claimsFilter='risk';renderAll()">仅看风险/待核 (1) · 默认置顶</button>
+              <button class="seg-tab ${state.claimsFilter==='supported'?'active':''}" onclick="state.claimsFilter='supported';renderAll()">已证实 (17)</button>
+              <button class="seg-tab ${state.claimsFilter==='all'?'active':''}" onclick="state.claimsFilter='all';renderAll()">全部 (18)</button>
+            </div>
+            <span style="font-size:11px; color:var(--text-3);">表层已隐藏裸 C01 与文件路径（悬停可查）</span>
+          </div>
+
+          ${state.claimsFilter !== 'supported' ? `
+            <div class="card" title="审计索引：C18 · 证据文件：evidence/ev_18_npu_thermal.md" style="border-color:var(--warn-line); background:linear-gradient(180deg,var(--warn-tint),var(--bg-layer-1) 45%);">
+              <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
+                <div><span class="tag warn">尚待核实 · 置顶提醒</span> <strong style="margin-left:6px;">闭源 NPU 连续 15 分钟温控降频曲线缺少独立第三方实测</strong></div>
+                <button class="btn accent sm" onclick="exitFullscreenAndPrefill('针对「闭源 NPU 连续 15 分钟温控降频曲线缺少独立第三方实测」发起 v2 补查，补充社区/独立评测证据后更新报告。')">针对此缺口发起 v2 补查 →</button>
+              </div>
+              <p style="margin:8px 0 0; font-size:12px; color:var(--text-2);">原因：当前仅命中厂商发布会单源数字，独立开发者长测结果未披露。不把厂商自报当作已证真。</p>
+            </div>
+          ` : ''}
+
+          ${state.claimsFilter !== 'risk' ? `
+            <div class="card" title="审计索引：C01–C17 · 多源交叉">
+              <span class="tag ok">已多源证实 (17/18)</span>
+              <p style="margin:6px 0 0; font-size:12px; color:var(--text-2);">包括 MLX 统一内存吞吐优势、llama.cpp Vulkan 跨平台支持、LPDDR5X 带宽天花板等核心主张均已通过 ≥2 个独立一手信源交叉印证。</p>
+            </div>
+          ` : ''}
+        </div>
+      </div>
+    `;
+  } else {
+    body = `
+      <div style="flex:1; overflow-y:auto; padding:18px 22px;">
+        <div class="card" style="max-width:740px; margin:0 auto;">
+          <strong>审计底稿（工程级路径与 ID 完整留存层）</strong>
+          <div style="margin-top:8px; font-family:var(--mono); font-size:12px; color:var(--text-2); display:flex; flex-direction:column; gap:5px;">
+            <div>档案目录：drt_edge-llm-deployment/</div>
+            <div>终稿版本：final/${state.reportVersion}.md（独立对抗核查：PASS）</div>
+            <div>审查记录：review.md · review/readiness.json · claims.json (C01–C18)</div>
+            <div>待核依据路径：evidence/ev_18_npu_thermal.md（仅在审计层展示裸路径）</div>
+          </div>
+        </div>
+      </div>
+    `;
+  }
+
+  /* Honest D18 + BUG-654 Footer in Fullscreen: NO fake native composer! */
+  const honestFooter = isFullscreen ? `
+    <div class="honest-footer-bar">
+      <div style="font-size:12px; color:var(--text-2);">
+        <strong>只读精读模式（严守 D18）：</strong>全屏时不伪造第二套原生输入框，点击右侧任一指令将按 <code>BUG-654</code> 自动退回分屏并预填至真实输入框。
+      </div>
+      <div style="display:flex; gap:8px; flex-wrap:wrap;">
+        <button class="btn sm" onclick="exitFullscreenAndPrefill('请针对这份报告的核查方法补充说明：')">对此报告继续追问 →</button>
+        <button class="btn sm accent" onclick="exitFullscreenAndPrefill('请基于「全球端侧大模型部署现状简报（v2）」对 Android 旗舰机型补充一轮最新实测并更新：')">基于报告发起新研究 →</button>
+      </div>
+    </div>
+  ` : '';
+
+  return header + zoomBar + body + honestFooter;
+}
+
+function renderHub() {
+  return `
+    <div style="flex:1; overflow-y:auto; padding:22px 26px; display:flex; flex-direction:column; gap:14px;">
+      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
+        <div>
+          <h2 style="margin:0; font-size:18px;">智库与打法</h2>
+          <div style="font-size:12px; color:var(--text-3);">跨课题全局中心（已退役右栏「研究配置」，DefaultsButton 异常告警直达此页）</div>
+        </div>
+        <div style="display:flex; gap:8px;">
+          <button class="btn" onclick="switchAct('act1')">返回研究</button>
+          <button class="btn primary" onclick="state.hubTab='methods';state.coachOpen=!state.coachOpen;renderAll()">${state.coachOpen?'收起方法共创台':'＋ 从好报告沉淀模板'}</button>
+        </div>
+      </div>
+
+      <div class="seg-tabs" style="align-self:flex-start;">
+        <button class="seg-tab ${state.hubTab==='archive'?'active':''}" onclick="state.hubTab='archive';renderAll()">全部研究智库</button>
+        <button class="seg-tab ${state.hubTab==='methods'?'active':''}" onclick="state.hubTab='methods';renderAll()">研究打法与偏好</button>
+      </div>
+
+      ${state.hubTab === 'archive' ? `
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px;">
+          <div class="card">
+            <div style="display:flex; justify-content:space-between; margin-bottom:4px;"><strong>全球端侧大模型部署现状简报</strong><span class="tag ok">已交付 v2（已补查）</span></div>
+            <div style="font-size:12px; color:var(--text-2); margin-bottom:10px;">18 份证据 · 75% 一手源 · 支持 v1→v2 演化对照</div>
+            <div style="display:flex; gap:8px;">
+              <button class="btn sm primary" onclick="state.act5Mode='doc';switchAct('act5')">宽幕精读 ›</button>
+              <button class="btn sm" onclick="state.act5Mode='split';switchAct('act5')">回原始对话</button>
+            </div>
+          </div>
+          <div class="card">
+            <div style="display:flex; justify-content:space-between; margin-bottom:4px;"><strong>AI Agent 沙箱方案工程尽调</strong><span class="tag accent">进行中</span></div>
+            <div style="font-size:12px; color:var(--text-2); margin-bottom:10px;">28 次检索已完成 · 可演练 Critic 自愈与断流自救</div>
+            <button class="btn sm" onclick="switchAct('act3')">进入态势台 ›</button>
+          </div>
+        </div>
+      ` : `
+        ${state.coachOpen ? `
+          <div class="card" style="border-color:var(--accent-line); background:var(--calm-bg);">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+              <strong style="font-size:13px;">三栏方法共创向导（按需展开，平时折叠零压迫）</strong>
+              <button class="btn sm" onclick="state.coachOpen=false;renderAll()">完成并收起</button>
+            </div>
+            <div style="font-size:12px; color:var(--text-2);">左栏挑选高评价报告样本 · 中栏与方法教练对谈提炼口径 · 右栏实时预览结构化方法卡并一键入库。</div>
+          </div>
+        ` : ''}
+
+        <div class="card">
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px; flex-wrap:wrap; gap:8px;">
+            <strong style="font-size:13.5px;">工作区默认偏好（纯自动静默隐身；设值或异常时在输入框左下亮出胶囊）</strong>
+            <button class="btn sm" onclick="state.defaultsAnomaly=!state.defaultsAnomaly;renderAll()">${state.defaultsAnomaly?'恢复正常配置':'模拟配置异常'}</button>
+          </div>
+          <div style="display:flex; gap:18px; flex-wrap:wrap;">
+            <div>
+              <div style="font-size:11.5px; font-weight:600; margin-bottom:4px;">默认研究深度</div>
+              <div class="seg-tabs">
+                <button class="seg-tab ${state.defaultsDepth==='auto'?'active':''}" onclick="state.defaultsDepth='auto';renderAll()">自动</button>
+                <button class="seg-tab ${state.defaultsDepth==='quick'?'active':''}" onclick="state.defaultsDepth='quick';renderAll()">快答档</button>
+                <button class="seg-tab ${state.defaultsDepth==='deep'?'active':''}" onclick="state.defaultsDepth='deep';renderAll()">深度档</button>
+              </div>
+            </div>
+            <div>
+              <div style="font-size:11.5px; font-weight:600; margin-bottom:4px;">默认输出形态</div>
+              <div class="seg-tabs">
+                <button class="seg-tab ${state.defaultsShape==='auto'?'active':''}" onclick="state.defaultsShape='auto';renderAll()">自动</button>
+                <button class="seg-tab ${state.defaultsShape==='memo'?'active':''}" onclick="state.defaultsShape='memo';renderAll()">一页备忘</button>
+                <button class="seg-tab ${state.defaultsShape==='full'?'active':''}" onclick="state.defaultsShape='full';renderAll()">完整报告</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px;">
+          <div class="card">
+            <div style="display:flex; justify-content:space-between;"><strong>投研尽调（示范）</strong><span class="tag">开箱即用</span></div>
+            <p style="font-size:12px; color:var(--text-2); margin:6px 0 10px;">监管披露与三表勾稽优先，先列红旗与杀手条件再看亮点。</p>
+            <button class="btn sm" onclick="state.draftText='请按「投研尽调」打法评估：';switchAct('act1')">以此打法发起研究</button>
+          </div>
+          <div class="card">
+            <div style="display:flex; justify-content:space-between;"><strong>方案比较</strong><span class="tag">开箱即用</span></div>
+            <p style="font-size:12px; color:var(--text-2); margin:6px 0 10px;">同口径拉齐对比指标，区分可核查事实与主观取舍。</p>
+            <button class="btn sm" onclick="state.draftText='请按「方案比较」打法横向对比：';switchAct('act1')">以此打法发起研究</button>
+          </div>
+        </div>
+
+        <div class="card">
+          <button style="width:100%; border:none; background:transparent; display:flex; justify-content:space-between; align-items:center; cursor:pointer; padding:0;" onclick="state.lensesOpen=!state.lensesOpen;renderAll()">
+            <strong>🔎 系统内置 8 种专业审视视角参考（由研究员自动调度，无需手动配置）</strong>
+            <span>${state.lensesOpen ? '▴ 收起' : '▾ 展开参考'}</span>
+          </button>
+          ${state.lensesOpen ? `
+            <div style="display:grid; grid-template-columns:repeat(4,1fr); gap:8px; margin-top:10px; font-size:11.5px;">
+              ${['官方口径','学术方法','反例证伪','数字口径','一线实践','时间演化','结构格局','监管合规'].map(l => `<div style="padding:7px 9px; border-radius:8px; background:var(--bg-layer-2);">${l}</div>`).join('')}
+            </div>
+          ` : ''}
+        </div>
+      `}
+      ${renderComposer('测试上方默认偏好对输入栏条件显性胶囊的联动效果…')}
+    </div>
+  `;
+}
+
+function renderMicroDecisions() {
+  const el = document.getElementById('microDecisionCard');
+  if (!el) return;
+  el.innerHTML = `
+    <strong style="font-size:12.5px;">2 处待人类微决策（实时预览切换） & 上游边界</strong>
+    <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-top:8px; font-size:12px;">
+      <div style="padding:9px; border-radius:8px; background:var(--bg-layer-2);">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:4px;">
+          <strong>决策 C · ContextMeter 圆环</strong>
+          <button class="btn sm" onclick="state.hideContextMeter=!state.hideContextMeter;renderAll()">${state.hideContextMeter?'C1 隐藏中(推荐)':'C2 保留中'}</button>
+        </div>
+        <div style="color:var(--text-2); font-size:11.5px;">切换后可直接在左下输入栏工具条看到效果。</div>
+      </div>
+      <div style="padding:9px; border-radius:8px; background:var(--bg-layer-2);">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:4px;">
+          <strong>决策 D · 在 VS Code 打开</strong>
+          <button class="btn sm" onclick="state.hideOpenInApp=!state.hideOpenInApp;renderAll()">${state.hideOpenInApp?'D1 禁用中(推荐)':'D2 保留中'}</button>
+        </div>
+        <div style="color:var(--text-2); font-size:11.5px;">切换后可在「① 起题首屏 / ②A」顶栏看到效果。</div>
+      </div>
+    </div>
+    <div style="margin-top:8px; font-size:11.5px; color:var(--text-3);">
+      诚实上游边界：空白首屏 <code>placeholder.hero</code>（“描述你想要构建的内容…”）与 <code>@</code> 引用拉出子代理会话，严格遵守不改 <code>vendor/dsh/</code> 边界。
+    </div>
+  `;
+}
+
+function renderSettingsBody() {
+  const title = document.getElementById('setTitle');
+  const body = document.getElementById('setBody');
+  document.getElementById('setNavGen').classList.toggle('active', state.settingsTab === 'general');
+  document.getElementById('setNavMod').classList.toggle('active', state.settingsTab === 'models');
+  if (state.settingsTab === 'models') {
+    title.textContent = '模型（已移除会毁 D31 回退的网页搜索开关）';
+    body.innerHTML = `
+      <div class="card" style="display:flex; justify-content:space-between; align-items:center;">
+        <div><strong>DeepSeek API 凭据</strong><div style="font-size:11.5px; color:var(--text-3);">同时服务研究对话与 D31 本地优先检索回退</div></div>
+        <span class="tag ok">已就绪</span>
+      </div>
+      <div class="card" style="display:flex; justify-content:space-between; align-items:center;">
+        <div><strong>默认模型</strong><div style="font-size:11.5px; color:var(--text-3);">新建研究默认使用的推理底座</div></div>
+        <span class="tag">${state.modelName}</span>
+      </div>
+    `;
+    return;
+  }
+  title.textContent = '通用设置（消费级净版）';
+  const rows = [
+    ['外观主题', '浅色 / 深色 / 跟随系统', state.dark ? '深色' : '浅色'],
+    ['界面语言', '简体中文 / English', '简体中文'],
+    ['工作步骤展示', 'V5.5 声明式设为「简洁 (compact)」', '简洁（默认）'],
+    ['工作步骤收起时机', '完成后立即折叠 / 下一条输入时', '完成后立即'],
+    ['性能与用量', 'V5.5 默认收紧为「紧凑 (compact)」', '紧凑（默认）'],
+    ['网页链接打开方式', '新标签页 / 内置面板', '新标签页'],
+    ['繁忙时的发送行为', '排队发送 / 插话发送', '排队发送'],
+    ['当前版本', 'Orca 深度研究 0.3.10 · DSH 底座', 'v0.3.10']
+  ];
+  body.innerHTML = rows.map(r => `
+    <div style="display:flex; justify-content:space-between; align-items:center; padding-bottom:8px; border-bottom:1px solid var(--border-l1);">
+      <div><strong style="font-size:12.5px;">${r[0]}</strong><div style="font-size:11.5px; color:var(--text-3);">${r[1]}</div></div>
+      <span class="tag">${r[2]}</span>
+    </div>
+  `).join('') + `<div style="font-size:11.5px; color:var(--text-3);">已隐藏/禁用：打开配置文件、显示代码工作视图、内置插件全家桶、快捷键、上传 Session Log</div>`;
+}
+
+function switchAct(act, subTab) {
+  state.act = act;
+  state.slashOpen = false;
+  state.modelMenuOpen = false;
+  if (act === 'hub' && subTab) state.hubTab = subTab;
+  renderAll();
+}
+function toggleSlash() { state.slashOpen = !state.slashOpen; state.modelMenuOpen = false; renderAll(); }
+function pickSlash(t) { state.draftText = (state.draftText ? state.draftText + ' ' : '') + t; state.slashOpen = false; renderAll(); }
+function onDraft(v) { state.draftText = v; if (v.endsWith('/')) { state.slashOpen = true; renderAll(); } }
+function toggleModelMenu() { state.modelMenuOpen = !state.modelMenuOpen; state.modelPane = 'root'; state.slashOpen = false; renderAll(); }
+function toggleMatrix(topic) { state.selectedMatrixTopic = state.selectedMatrixTopic === topic ? null : topic; renderAll(); }
+function pinCite(title, body, quote) { state.pinnedEvidence = { title, body, quote }; renderAll(); }
+function showCite(ev, title, desc) {
+  const el = document.getElementById('citeHoverCard');
+  el.innerHTML = `<strong>${title}</strong><div style="color:var(--text-2); margin-top:4px;">${desc}</div>`;
+  el.style.left = Math.min(window.innerWidth - 330, ev.clientX + 10) + 'px';
+  el.style.top = (ev.clientY + 14) + 'px';
+  el.classList.add('visible');
+}
+function hideCite() { document.getElementById('citeHoverCard').classList.remove('visible'); }
+
+function prefillInline(promptText) {
+  state.draftText = promptText;
+  state.composerFlash = true;
+  renderAll();
+  setTimeout(() => {
+    const inp = document.getElementById('composerInput');
+    if (inp) { inp.focus(); inp.setSelectionRange(inp.value.length, inp.value.length); }
+    setTimeout(() => { state.composerFlash = false; renderAll(); }, 1100);
+  }, 30);
+}
+
+/* True BUG-654 + D18 exit-fullscreen-and-prefill closure */
+function exitFullscreenAndPrefill(promptText) {
+  state.draftText = promptText;
+  if (state.act === 'act5') state.act5Mode = 'split';
+  state.composerFlash = true;
+  renderAll();
+  showToast('已按 D18 + BUG-654 退出全屏并预填至左侧真实输入框，确认后即可发送。');
+  setTimeout(() => {
+    const inp = document.getElementById('composerInput');
+    if (inp) { inp.focus(); inp.setSelectionRange(inp.value.length, inp.value.length); }
+    setTimeout(() => { state.composerFlash = false; }, 1100);
+  }, 40);
+}
+
+function openSettings() { document.getElementById('settingsMask').classList.add('open'); renderSettingsBody(); }
+function setSettingsTab(tab) { state.settingsTab = tab; renderSettingsBody(); }
+function closeModal(id) { document.getElementById(id).classList.remove('open'); }
+
+document.getElementById('actNav').addEventListener('click', e => {
+  const btn = e.target.closest('.proto-btn');
+  if (btn && btn.dataset.act) switchAct(btn.dataset.act);
+});
+document.getElementById('auditFoundationBtn').addEventListener('click', () => document.getElementById('foundationMask').classList.add('open'));
+document.getElementById('openSettingsBtn').addEventListener('click', openSettings);
+document.getElementById('themeToggle').addEventListener('click', () => {
+  state.dark = !state.dark;
+  document.body.classList.toggle('dark', state.dark);
+  document.getElementById('themeToggle').textContent = state.dark ? '☀ 亮色' : '🌙 暗色';
+});
+
+renderAll();
+</script>
+</body>
+</html>

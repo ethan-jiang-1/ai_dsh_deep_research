@@ -15,7 +15,7 @@ Status: implemented
 - **唯一写路径 = `/research-defaults` host command**（`show` / `set <json>` / `unset <fields> [revision=N]` / `clear [revision=N]`）：原子写（temp+rename）、revision+1、expectedRevision stale、写后回读、symlink/目录/相对 cwd 拒绝；结果 code-like，面板映射 locale 文案。面板不直写盘，Lead 不写文件。
 - **注入 = `research:defaults` `systemPrompt.context`（order 206，手册 205 之后）**：每次 assembly 从 `agent.session.header.cwd` 读两个文件；只列已设置字段，明写「未列出的维度 = 自动：由你（Lead）判断，不要当成系统默认」；无值 → 空串；非法字段不注入并给忽略行；方法库默认只进方法行。
 - **消费 = `research-brief`**：HITL1 三问照发；显式值首推并标「项目默认」；自动维度按判型/映射推荐并标「Lead 判断」；用户本次优先；覆盖项目默认记 §Decisions，不自动进 `protocol.deviations`；protocol 批准后的偏离才进。
-- **界面 = composer 左侧 `conversation.input.left` 状态按钮 + 现有「研究配置」页签顶部「项目默认」块**：按钮文案 = 自动 / 方法 X / 已设 N 项 / 需检查；点击开配置页签；面板方法行只读（写仍归方法库 D25/D37），深度/输出/来源可改；无保存按钮，select/blur 即发 command；失效/stale/清除三态；zh/en 字典。
+- **界面 = composer 左侧 `conversation.input.left` 条件显性状态按钮 + 全局「研究工作台 › 研究打法与偏好」顶部「项目默认」块**（V5.5 起退役右栏独立配置页并收口条件显性化，见 [V5.5 零困惑原生研究 UX](./2026-12-06-v55-zero-confusion-native-research-ux.md)）：按钮在纯自动且读取正常时静默隐身，设过库默认 / 项目默认 / 校验异常时显性渲染「方法 X / 已设 N 项 / 需检查」并点击直达工作台「研究打法与偏好」；面板方法行只读（写仍归方法库 D25/D37），深度/输出/来源可改；无保存按钮，select/blur 即发 command；失效/stale/清除三态；zh/en 字典。
 - **新 host 行** `src/defaults/`（`name = deep-research-defaults`）：`inject=['systemPrompt']`；命令面用 `ctx.inject(['commands'])` 等 service 出现（不是 `ctx.get`——Loader 不保证 commands 先 mount；实测 `ctx.get` 为 undefined 导致命令永不注册）。
 - D50 登记；D40 工作区形状增补 `research-defaults.json`；D25 写路径由本行 host command 承接（不是 client 直写）；不做 D48/O2 的策略优先 UI，不做硬强制。
 
@@ -67,7 +67,7 @@ Status: implemented
 ## Related
 
 >
-> 关联：[卡（已归档）](../../../_backlog/_archived/settled_issues/2026-11-12-project-research-defaults.md) · [run-forms.md](../../../docs/contracts/run-forms.md) · [client-ui.md](../../../docs/contracts/client-ui.md) · [蓝图（已归档）](../../../_backlog/_archived/research/startup-preferences/2026-11-12-project-defaults-design.md) · [现状材料](../../../_backlog/_archived/research/startup-preferences/2026-11-12-settings-inventory.md)
+> 关联：[卡（已归档）](../../../_backlog/_archived/settled_issues/2026-11-12-project-research-defaults.md) · [V5.5 零困惑原生研究 UX](./2026-12-06-v55-zero-confusion-native-research-ux.md) · [run-forms.md](../../../docs/contracts/run-forms.md) · [client-ui.md](../../../docs/contracts/client-ui.md) · [蓝图（已归档）](../../../_backlog/_archived/research/startup-preferences/2026-11-12-project-defaults-design.md) · [现状材料](../../../_backlog/_archived/research/startup-preferences/2026-11-12-settings-inventory.md)
 
 ## Consequences
 

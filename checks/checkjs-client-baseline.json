@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "note": "客户端测试面（tsconfig.tests-client.json / tests/cockpit/**）checkJs 棘轮基线：只降不升，新文件零诊断（M2 补齐 D62 欠账）。",
-  "total": 1604,
+  "total": 1565,
   "files": {
     "tests/cockpit/client-dom-helpers.mjs": 4,
     "tests/cockpit/client/browser-plugin.spec.mjs": 68,
@@ -23,9 +23,6 @@
     "tests/cockpit/client/product-startup.spec.mjs": 3,
     "tests/cockpit/client/remote-stream-cockpit.spec.mjs": 12,
     "tests/cockpit/client/research-commands-shortcuts.spec.mjs": 24,
-    "tests/cockpit/client/research-config/config-feed-behavior.spec.mjs": 30,
-    "tests/cockpit/client/research-config/config-feed-poll.spec.mjs": 6,
-    "tests/cockpit/client/research-config/config-feed-session.spec.mjs": 3,
     "tests/cockpit/client/research-final/brief-view.spec.mjs": 30,
     "tests/cockpit/client/research-final/final-studio-sub.spec.mjs": 29,
     "tests/cockpit/client/research-graph/dag-map.spec.mjs": 18,

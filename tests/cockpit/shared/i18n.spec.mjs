@@ -24,7 +24,8 @@ import { graphStateNote } from '../../../packages/deep-research-pack/src/client/
 import { rerunTriageRowsOf } from '../../../packages/deep-research-pack/src/lib/run/rerun-triage.ts'
 import { cardTitleOf } from '../../../packages/deep-research-pack/src/lib/events/tool-card.ts'
 import { libraryDiff, receiptOf } from '../../../packages/deep-research-pack/src/lib/run/receipt-fold.ts'
-import { fieldExecutionRowsOf, specimenSkeletonsOf } from '../../../packages/deep-research-pack/src/client/research-config/config-model.ts'
+import { endorsementSummaryOf, formatClaimFollowupDraft } from '../../../packages/deep-research-pack/src/lib/run/evidence-preview.ts'
+import { AUTHORITY_LABEL, DEPTH_LABEL, FAMILY_LABEL, RECENCY_LABEL, SHAPE_LABEL } from '../../../packages/deep-research-pack/src/client/defaults/labels.ts'
 
 const CJK = /[\u4e00-\u9fa5]/
 /** 与 DSH translate 同形的英文翻译器（缺参原样留 `{k}`）。 */
@@ -128,10 +129,25 @@ test('数据面：rerun 三改法 / 工具卡 / 回执 / 配置执行面与标�
   const receipt = receiptOf({ ok: true, detail: '', replied: false, diff }, tEn)
   assertNoCjk('receiptOf', [receipt.text])
 
-  const execution = fieldExecutionRowsOf(tEn)
-  assertNoCjk('fieldExecutionRowsOf', execution.flatMap((row) => [row.who, row.where, row.cannot]))
-  const specimens = specimenSkeletonsOf(tEn)
-  assertNoCjk('specimenSkeletonsOf', Object.values(specimens).flat())
+  const endorsement = endorsementSummaryOf({
+    claimsState: 'ok',
+    verdictsState: 'ok',
+    counts: { total: 4, supported: 3, partial: 1, unsupported: 0, insufficient: 0, unverified: 0, critical: 1 },
+    rows: [],
+  })
+  assert.deepEqual(endorsement, { total: 4, supported: 3, risk: 1 })
+  const followupDraft = formatClaimFollowupDraft(
+    { claimId: 'C2', text: 'Latency drops by 30%', status: 'partial', critical: true, topics: [], evidence: [], reason: 'single benchmark', quote: null, recheckedUrls: [], sourceTierOk: null },
+    tEn,
+  )
+  assertNoCjk('formatClaimFollowupDraft', [followupDraft])
+  assertNoCjk('defaults/labels', [
+    ...Object.values(DEPTH_LABEL),
+    ...Object.values(SHAPE_LABEL),
+    ...Object.values(FAMILY_LABEL),
+    ...Object.values(AUTHORITY_LABEL),
+    ...Object.values(RECENCY_LABEL),
+  ].map((key) => tEn(key)))
 })
 
 // 负例留证 2026-11-23：BUG-379——en 计数固定复数；countText 必须按 1 选单数。

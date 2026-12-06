@@ -149,6 +149,43 @@ export function filterClaimRows(
   return rows.filter((row) => isRiskClaimStatus(row.status))
 }
 
+/** 核查清单默认筛选态（V5.5 风险前置）：存在待核/风险主张时默认先看 `risk`，否则看 `all`。 */
+export function defaultClaimFilterOf(summary: ClaimsAuditSummary | null): ClaimRiskFilter {
+  if (summary === null || summary.claimsState !== 'ok') return 'all'
+  return countRiskClaims(summary.counts) > 0 ? 'risk' : 'all'
+}
+
+export interface AuditEndorsementSummary {
+  readonly supported: number
+  readonly total: number
+  readonly risk: number
+}
+
+/**
+ * 独立核查背书摘要（fail-closed）：仅在 claims 与 verdicts 均可读有效且至少有 1 条主张时产出，
+ * 避免 verdicts 缺失/损坏时伪造「通过背书」。
+ */
+export function endorsementSummaryOf(summary: ClaimsAuditSummary | null): AuditEndorsementSummary | null {
+  if (summary === null || summary.claimsState !== 'ok' || summary.verdictsState !== 'ok') return null
+  if (summary.counts.total <= 0) return null
+  return {
+    supported: summary.counts.supported,
+    total: summary.counts.total,
+    risk: countRiskClaims(summary.counts),
+  }
+}
+
+/** 生成单条待核主张的 v2 补查预填草稿（表层零内部编号，仅用于预填输入框、不自动发送）。 */
+export function formatClaimFollowupDraft(
+  row: ClaimAuditRow,
+  t: (key: 'finalClaimFollowupPrompt' | 'finalClaimFollowupPromptWithReason', params: Readonly<Record<string, string>>) => string,
+): string {
+  const claim = row.text.trim()
+  const reason = row.reason?.trim() ?? ''
+  if (reason !== '') return t('finalClaimFollowupPromptWithReason', { claim, reason })
+  return t('finalClaimFollowupPrompt', { claim })
+}
+
 function findMatchingBracket(raw: string, openIndex: number): number {
   let depth = 0
   for (let i = openIndex; i < raw.length; i += 1) {

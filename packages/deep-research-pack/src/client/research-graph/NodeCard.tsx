@@ -122,7 +122,7 @@ export function NodeCard(props: {
                   className={styles.actionButton}
                   data-testid="graph-insert-ref"
                   onClick={onInsertRef}
-                >{inserted ? t('graphInsertedRef') : t('graphInsertRef')}</button>
+                >{inserted ? t('graphInsertedRef') : t('graphFollowupBranch')}</button>
               )}
               <button
                 type="button"

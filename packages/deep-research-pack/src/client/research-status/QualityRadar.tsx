@@ -1,7 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { Button, IconCloseOutlineRegular, LinkIconMedium, Tag, Tooltip } from '@deepseek-ai/dsh-client-ui-primitives'
 import type { TranslateNS } from '@deepseek-ai/dsh-client-ui-slots'
-import type { EvidenceMatrix, EvidenceMeta } from '../../lib/run/evidence-matrix.ts'
+import { sourceTierBreakdownOf, type EvidenceMatrix, type EvidenceMeta, type EvidenceTier } from '../../lib/run/evidence-matrix.ts'
 import { safeExternalUrl } from '../../lib/run/evidence-card.ts'
 import { countText } from '../../lib/shared/i18n.ts'
 import type { CockpitLocaleKey } from '../locales/zh-cockpit.ts'
@@ -27,10 +27,29 @@ function lensBlindSpotOf(lens: string, t: TranslateNS<'deepResearchPack'>): stri
   return t('statusRadarGapGeneric', { lens })
 }
 
+function tierSegmentClassOf(tier: Exclude<EvidenceTier, 'unknown'>): string {
+  switch (tier) {
+    case 'primary': return css.tierSegPrimary ?? ''
+    case 'secondary': return css.tierSegSecondary ?? ''
+    case 'tertiary': return css.tierSegTertiary ?? ''
+    case 'weak': return css.tierSegWeak ?? ''
+  }
+}
+
+function tierDotClassOf(tier: Exclude<EvidenceTier, 'unknown'>): string {
+  switch (tier) {
+    case 'primary': return css.tierDotPrimary ?? ''
+    case 'secondary': return css.tierDotSecondary ?? ''
+    case 'tertiary': return css.tierDotTertiary ?? ''
+    case 'weak': return css.tierDotWeak ?? ''
+  }
+}
+
 /**
- * 交互式质量雷达：`topics.md × evidence/*.md` 的 Topic × Lens 覆盖矩阵、Quality A–D 与 source_tier 分布。
- * - 点击命中格展开对应证据卡微列表（质量等级 A–D、来源站点图标、标题，点击直开证据卡页签）；
- * - 悬停缺口格（0）经 DSH 原生 Tooltip 说明对应透镜盲区。
+ * 交互式信源含金量比例条与议题覆盖矩阵（V5.5）：
+ * - 用可视化信源比例条与人话图例取代 `P:5 S:3` 工程密码；
+ * - 矩阵左侧直接展示可读议题短名（悬停保留完整 ID 与标题）；
+ * - 点击命中格就地展开证据摘录直开证据卡，悬停缺口格（0）经 Tooltip 说明盲区。
  */
 export function QualityRadar(props: {
   readonly matrix: EvidenceMatrix
@@ -47,12 +66,8 @@ export function QualityRadar(props: {
     if (count <= 0) setSelectedCell(null)
   }, [matrix, selectedCell])
   if (matrix.state === 'absent') return null
-  const tiers = [
-    { key: 'primary' as const, label: 'P', count: matrix.byTier.primary },
-    { key: 'secondary' as const, label: 'S', count: matrix.byTier.secondary },
-    { key: 'tertiary' as const, label: 'T', count: matrix.byTier.tertiary },
-    { key: 'weak' as const, label: 'W', count: matrix.byTier.weak },
-  ].filter((item) => item.count > 0)
+
+  const tierBreakdown = sourceTierBreakdownOf(matrix.byTier)
   const qualities = (['A', 'B', 'C', 'D'] as const)
     .map((grade) => ({ grade, count: matrix.byQuality[grade] }))
     .filter((item) => item.count > 0)
@@ -60,7 +75,7 @@ export function QualityRadar(props: {
   if (
     matrix.state === 'ok'
     && !hasMatrix
-    && tiers.length === 0
+    && tierBreakdown.total === 0
     && qualities.length === 0
     && matrix.uniquePublishers === 0
     && matrix.unreadableCards === 0
@@ -103,15 +118,41 @@ export function QualityRadar(props: {
         <div className={css.warnText}>{t('statusRadarUnreadable')}</div>
       )}
 
-      {(tiers.length > 0 || qualities.length > 0) && (
+      {/* 可视化信源含金量比例条（取代 P:5 S:3 密码） */}
+      {tierBreakdown.total > 0 && (
+        <div className={css.tierBarWrap} data-testid="radar-tier-bar">
+          <div className={css.tierBarTop}>
+            <span className={css.tierPrimaryHeadline}>
+              {t('statusRadarPrimaryRatio', { pct: String(tierBreakdown.primaryPct) })}
+            </span>
+          </div>
+          <div className={css.tierBarTrack} role="img" aria-label={t('statusRadarTierBarAria')}>
+            {tierBreakdown.segments.map((seg) => (
+              <span
+                key={seg.tier}
+                className={`${css.tierBarSeg} ${tierSegmentClassOf(seg.tier)}`}
+                style={{ width: `${String(seg.pct)}%` }}
+                title={`${t(`evidenceTier_${seg.tier}` as CockpitLocaleKey)}: ${String(seg.count)} (${String(seg.pct)}%)`}
+              />
+            ))}
+          </div>
+          <div className={css.tierLegend}>
+            {tierBreakdown.segments.map((seg) => (
+              <span key={seg.tier} className={css.tierLegendItem}>
+                <span className={`${css.tierDot} ${tierDotClassOf(seg.tier)}`} aria-hidden="true" />
+                {t('statusRadarTierLegend', { tier: t(`evidenceTier_${seg.tier}` as CockpitLocaleKey), count: String(seg.count) })}
+              </span>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {qualities.length > 0 && (
         <div className={css.radarTags}>
           {qualities.map((q) => (
             <Tag key={q.grade} tone={q.grade === 'A' ? 'success' : q.grade === 'B' ? 'info' : 'outline'}>
-              {q.grade}: {String(q.count)}
+              {t('statusRadarQualityLegend', { grade: q.grade, count: String(q.count) })}
             </Tag>
-          ))}
-          {tiers.map((tier) => (
-            <Tag key={tier.key} tone="outline">{tier.label}: {String(tier.count)}</Tag>
           ))}
         </div>
       )}
@@ -132,9 +173,13 @@ export function QualityRadar(props: {
             <tbody>
               {matrix.topics.map((topic) => {
                 const row = matrix.cells[topic.id] ?? {}
+                const topicDisplay = topic.title.trim() !== '' ? topic.title.trim() : topic.id
+                const topicTitleAttr = topic.title.trim() !== '' ? `${topic.id} · ${topic.title.trim()}` : topic.id
                 return (
                   <tr key={topic.id}>
-                    <td title={topic.title}>{topic.id}</td>
+                    <td title={topicTitleAttr} data-topic-id={topic.id} className={css.matrixTopicCell}>
+                      {topicDisplay}
+                    </td>
                     {matrix.lenses.map((lens) => {
                       const required = topic.lenses.includes(lens)
                       const count = row[lens] ?? 0
@@ -150,7 +195,7 @@ export function QualityRadar(props: {
                               className={css.matrixHitBtn}
                               data-radar-cell={`${topic.id}:${lens}`}
                               aria-pressed={isSelected}
-                              title={t(count === 1 ? 'statusRadarCellDrillHintOne' : 'statusRadarCellDrillHintOther', { topic: topic.id, lens: lensLabelOf(lens, t), count: String(count) })}
+                              title={t(count === 1 ? 'statusRadarCellDrillHintOne' : 'statusRadarCellDrillHintOther', { topic: topicDisplay, lens: lensLabelOf(lens, t), count: String(count) })}
                               onClick={() => {
                                 setSelectedCell((current) =>
                                   current?.topicId === topic.id && current.lens === lens ? null : { topicId: topic.id, lens },
@@ -194,8 +239,8 @@ export function QualityRadar(props: {
       {selectedCell !== null && (
         <div className={css.radarDrawer} data-testid="radar-cell-drawer">
           <div className={css.radarDrawerHeader}>
-            <span className={css.radarDrawerTitle}>
-              {selectedCell.topicId}{selectedTopic !== null && selectedTopic.title !== '' ? ` · ${selectedTopic.title}` : ''} / {lensLabelOf(selectedCell.lens, t)}
+            <span className={css.radarDrawerTitle} title={selectedCell.topicId}>
+              {selectedTopic !== null && selectedTopic.title.trim() !== '' ? selectedTopic.title.trim() : selectedCell.topicId} / {lensLabelOf(selectedCell.lens, t)}
             </span>
             <button
               type="button"

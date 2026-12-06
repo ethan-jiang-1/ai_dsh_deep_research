@@ -6,20 +6,14 @@
 /** 「研究状态」页签：sidebarRightTabs.register 的 id 与 sidebar.right.pane.tab 槽的 key。 */
 export const RESEARCH_TAB_KEY = 'dsh-deep-research-pack/research-status'
 
-/** 「研究配置」页签（D25 管理中继面）：同槽第二 key。 */
-export const RESEARCH_CONFIG_TAB_KEY = 'dsh-deep-research-pack/research-config'
-
 /** 「研究状态」页签的 kind（openTab 用；同页签类型注册的 discriminator）。 */
 export const RESEARCH_STATUS_TAB_KIND = 'research-status'
 
-/** 「研究配置」页签的 kind（openTab 用）。 */
-export const RESEARCH_CONFIG_TAB_KIND = 'research-config'
+/** 右栏官方空白引导页替代槽（chain，替代 shipped 指南针；V5.5）。 */
+export const RESEARCH_GUIDE_SLOT = 'sidebar.right.tab.guide'
 
-/** 「研究图谱」页签（plan/依赖/worker/attention 观察面）：同槽第三 key。 */
-export const RESEARCH_GRAPH_TAB_KEY = 'dsh-deep-research-pack/research-graph'
-
-/** 「研究图谱」页签的 kind（openTab 用）。 */
-export const RESEARCH_GRAPH_TAB_KIND = 'research-graph'
+/** DSH 内置文件浏览页签 kind（供引导页底部的「查看底层研究文件」回退入口调用）。 */
+export const DSH_FILES_TAB_KIND = 'files'
 
 /** 「终稿」页签：接管 `drt_<slug>/final.md` 文件地址的页签类型 id（= 槽体 key）。 */
 export const RESEARCH_FINAL_TAB_KEY = 'dsh-deep-research-pack/research-final'
@@ -152,3 +146,9 @@ export const RESEARCH_SIDEBAR_FOOTER_ACTION_SLOT = 'sidebar.footer.action'
 export const RESEARCH_SHORTCUT_STATUS = 'deepResearch.status'
 export const RESEARCH_SHORTCUT_GRAPH = 'deepResearch.graph'
 export const RESEARCH_SHORTCUT_HUB = 'deepResearch.hub'
+
+/** 通用设置开发者残余条目槽位与 ID（经原生 SlotCore priority: -1 遮蔽，零 CSS hack；V5.5）。 */
+export const SETTINGS_ACTION_SLOT = 'settings.action'
+export const SETTINGS_OPEN_DOCUMENT_ID = 'open-document'
+export const SETTINGS_GENERAL_ITEM_SLOT = 'settings.general.item'
+export const SETTINGS_DEVELOPER_TOOLS_ID = 'developer-tools'

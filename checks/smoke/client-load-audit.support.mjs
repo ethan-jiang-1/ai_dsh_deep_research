@@ -263,11 +263,39 @@ export async function auditMethodLibraryViewports(page, selectors, step, wait) {
 }
 
 /**
+ * 打开 Settings 弹窗（兼容直开 dialog 钮、账户 menu 下拉项与兜底按钮）。
+ * @param {any} page
+ * @returns {Promise<{ opened: boolean; dialog: any; text: string }>}
+ */
+export async function openSettingsDialog(page) {
+  const directSettingsBtn = page.locator('[data-slot="sidebar.settings"] button[aria-haspopup="dialog"]').first()
+  const accountMenuBtn = page.locator('[data-slot="sidebar.settings"] button[aria-haspopup="menu"]').first()
+  if (await directSettingsBtn.isVisible({ timeout: 3_000 }).catch(() => false)) {
+    await directSettingsBtn.click({ timeout: 5_000 }).catch(() => {})
+  } else if (await accountMenuBtn.isVisible({ timeout: 3_000 }).catch(() => false)) {
+    await accountMenuBtn.click({ timeout: 5_000 }).catch(() => {})
+    const menuSettingsItem = page.getByRole('menuitem', { name: /^(设置|Settings)/i }).first()
+    if (await menuSettingsItem.isVisible({ timeout: 3_000 }).catch(() => false)) {
+      await menuSettingsItem.click({ timeout: 5_000 }).catch(() => {})
+    }
+  } else {
+    const fallbackBtn = page.getByRole('button', { name: /^(设置|Settings)$/i }).first()
+    if (await fallbackBtn.isVisible({ timeout: 2_000 }).catch(() => false)) {
+      await fallbackBtn.click({ timeout: 5_000 }).catch(() => {})
+    }
+  }
+  const dialog = page.locator('[data-shortcut-modal="settings"]').first()
+  const opened = await dialog.waitFor({ state: 'visible', timeout: 5_000 }).then(() => true).catch(() => false)
+  const text = opened ? await dialog.innerText().catch(() => '') : ''
+  return { opened, dialog, text }
+}
+
+/**
  * 零选择器产品面巡检：Host preset 名册健康、全新未污染零写入、Hero 零角色选择器、Settings 移除「Agent 预设」且「插件列表」无裸 key。
  * @param {any} page
- * @param {{ hostPresets: readonly any[]; rolePickerIssues: (names: readonly string[]) => string[]; rpc?: (base: string, cookie: string, endpoint: string, args: any) => Promise<any>; base?: string; cookie?: string; step: (ok: boolean, label: string, info?: string) => void; wait: (ms: number) => Promise<void> }} opts
+ * @param {{ hostPresets: readonly any[]; rolePickerIssues: (names: readonly string[]) => string[]; rpc?: (base: string, cookie: string, endpoint: string, args: any) => Promise<any>; base?: string; cookie?: string; step: (ok: boolean, label: string, info?: string) => void; wait?: (ms: number) => Promise<void> }} opts
  */
-export async function auditZeroPresetSurface(page, { hostPresets, rolePickerIssues, rpc, base, cookie, step, wait }) {
+export async function auditZeroPresetSurface(page, { hostPresets, rolePickerIssues, rpc, base, cookie, step }) {
   const roleIssues = rolePickerIssues(hostPresets.map((p) => p.name ?? p.id))
   const brokenPresets = hostPresets.filter((p) => p.broken !== undefined).map((p) => `${p.id}:${p.broken}`)
   const defaultPreset = hostPresets.find((p) => p.isDefault)?.id ?? null
@@ -295,60 +323,97 @@ export async function auditZeroPresetSurface(page, { hostPresets, rolePickerIssu
     '首页空白会话零角色选择器（Hero 行不渲染 AgentPresetSeat）',
     `seatCount=${seatCount} text=${JSON.stringify(heroPresetText)}`,
   )
+  const goalBarCount = await page.locator('[data-goal-bar], [data-testid="goal-bar"]').count().catch(() => -1)
+  const openInAppCount = await page.getByRole('button', { name: /Open in|在.*打开/i }).count().catch(() => -1)
+  step(
+    goalBarCount === 0 && openInAppCount === 0,
+    'V5.5 出厂面收口：首页零 GoalBar、零 Open-in-App 工程入口',
+    `goal=${goalBarCount} openInApp=${openInAppCount}`,
+  )
 
-  const directSettingsBtn = page.locator('[data-slot="sidebar.settings"] button[aria-haspopup="dialog"]').first()
-  const accountMenuBtn = page.locator('[data-slot="sidebar.settings"] button[aria-haspopup="menu"]').first()
-  if (await directSettingsBtn.isVisible({ timeout: 3_000 }).catch(() => false)) {
-    await directSettingsBtn.click({ timeout: 5_000 }).catch(() => {})
-  } else if (await accountMenuBtn.isVisible({ timeout: 3_000 }).catch(() => false)) {
-    await accountMenuBtn.click({ timeout: 5_000 }).catch(() => {})
-    const menuSettingsItem = page.getByRole('menuitem', { name: /^(设置|Settings)/i }).first()
-    if (await menuSettingsItem.isVisible({ timeout: 3_000 }).catch(() => false)) {
-      await menuSettingsItem.click({ timeout: 5_000 }).catch(() => {})
-    }
-  } else {
-    const fallbackBtn = page.getByRole('button', { name: /^(设置|Settings)$/i }).first()
-    if (await fallbackBtn.isVisible({ timeout: 2_000 }).catch(() => false)) {
-      await fallbackBtn.click({ timeout: 5_000 }).catch(() => {})
-    }
-  }
-  const settingsDialog = page.locator('[data-shortcut-modal="settings"]').first()
-  const settingsOpen = await settingsDialog.waitFor({ state: 'visible', timeout: 5_000 }).then(() => true).catch(() => false)
-  step(settingsOpen, 'Settings 弹窗可打开（验证无 Agent 预设且内置插件无裸 key）')
+  const { opened: settingsOpen, dialog: settingsDialog, text: settingsText } = await openSettingsDialog(page)
+  step(settingsOpen, 'Settings 弹窗可打开（验证 V5.5 消费级双项设置与开发者条目遮蔽）')
   if (!settingsOpen) return
-  const agentPresetNavCount = await settingsDialog.getByRole('button', { name: /^(Agent 预设|Agent presets)$/i }).count().catch(() => -1)
-  step(agentPresetNavCount === 0, 'Settings 导航移除「Agent 预设」页签（零后门）', `count=${agentPresetNavCount}`)
-  const pluginsNav = settingsDialog.getByRole('button', { name: /^(内置插件|Built-in plugins)$/i }).first()
-  const pluginsNavVisible = await pluginsNav.isVisible({ timeout: 3_000 }).catch(() => false)
-  step(pluginsNavVisible, 'Settings「内置插件」导航入口在场')
-  if (pluginsNavVisible) {
-    await pluginsNav.click({ timeout: 5_000 }).catch(() => {})
-    const invTab = settingsDialog.getByRole('tab', { name: /^(插件列表|Plugin list)$/i }).first()
-    if (await invTab.isVisible({ timeout: 1_500 }).catch(() => false)) {
-      await invTab.click({ timeout: 5_000 }).catch(() => {})
-    }
-    const presetGroup = settingsDialog.locator('[data-plugin-scope="preset"]').first()
-    const groupVisible = await presetGroup.waitFor({ state: 'visible', timeout: 5_000 }).then(() => true).catch(() => false)
-    let menuText = ''
-    if (groupVisible) {
-      const switcher = presetGroup.locator('button[aria-haspopup="menu"]').first()
-      if (await switcher.isVisible({ timeout: 2_000 }).catch(() => false)) {
-        await switcher.click({ timeout: 3_000 }).catch(() => {})
-        await wait(400)
-        menuText = (await page.locator('[role="menu"]').last().innerText().catch(() => ''))
-        await page.keyboard.press('Escape').catch(() => {})
-        await wait(200)
-      }
-    }
-    const combinedText = `${await settingsDialog.innerText().catch(() => '')}\n${menuText}`
-    const rawKeys = ['presetStandardName', 'presetPtcName', 'presetMinimalName', 'presetCordisName'].filter((k) => combinedText.includes(k))
-    const hasTranslatedBuiltIn = /标准模式|Standard mode/.test(menuText)
-    step(
-      groupVisible && hasTranslatedBuiltIn && rawKeys.length === 0,
-      'Settings「内置插件 → 插件列表」内置预设已翻译且无 preset*Name 裸 key',
-      `group=${groupVisible} translated=${hasTranslatedBuiltIn} raw=${rawKeys.join(',') || 'none'}`,
-    )
-  }
+  const forbiddenNavs = [
+    /Agent 预设|Agent presets/i,
+    /内置插件|Built-in plugins/i,
+    /快捷键|Shortcuts/i,
+    /Session Log|会话日志/i,
+    /打开配置文件|Open configuration/i,
+    /显示代码工作视图|Show coding view|Developer tools/i,
+  ].filter((re) => re.test(settingsText))
+  const hasGeneral = /通用设置|General/i.test(settingsText)
+  const hasModels = /模型|Models/i.test(settingsText)
+  step(
+    hasGeneral && hasModels && forbiddenNavs.length === 0,
+    'Settings 仅保留消费级设置（通用设置 + 模型），零开发者/工程页签与遮蔽条目',
+    `general=${hasGeneral} models=${hasModels} leaked=${forbiddenNavs.map(String).join(',') || 'none'}`,
+  )
   await page.keyboard.press('Escape').catch(() => {})
   await settingsDialog.waitFor({ state: 'hidden', timeout: 5_000 }).catch(() => {})
+}
+
+/**
+ * 审计 V5.5 决策 C1（ContextMeter 零可见暴露）与纯默认自动态 composer 胶囊静默隐藏。
+ * @param {any} page
+ * @param {readonly string[]} contextMeterSelectors
+ * @param {(ok: boolean, label: string, info?: string) => void} step
+ * @param {boolean} [requireMatch=false] - 有真实轮次统计的种子会话必须实际命中活 DOM 节点（防选择器漂移假绿）。
+ */
+export async function auditContextMeterAndAutoDefaults(page, contextMeterSelectors, step, requireMatch = false) {
+  const cmAudit = await page.evaluate((/** @type {readonly string[]} */ sels) => {
+    const matched = sels.reduce((n, s) => n + document.querySelectorAll(s).length, 0)
+    const visibleMeters = [...document.querySelectorAll('button[aria-haspopup="dialog"][aria-label*="上下文已用"], button[aria-haspopup="dialog"][aria-label*="of context used"]')]
+      .filter((el) => getComputedStyle(el).display !== 'none' && el.getBoundingClientRect().width > 0).length
+    return { matched, visibleMeters }
+  }, [...contextMeterSelectors])
+  step(
+    cmAudit.visibleMeters === 0 && (!requireMatch || cmAudit.matched >= 1),
+    'V5.5 决策 C1：输入框下方 ContextMeter 零可见暴露（且活 DOM 命中非零）',
+    `matched=${cmAudit.matched} visible=${cmAudit.visibleMeters} requireMatch=${requireMatch}`,
+  )
+  const autoDefaultsCount = await page.getByTestId('deep-research-defaults').count().catch(() => -1)
+  step(autoDefaultsCount === 0, 'V5.5 纯默认自动态下 composer 项目默认胶囊保持静默隐藏', `count=${autoDefaultsCount}`)
+}
+
+/**
+ * 审计 V5.5 两段式工作台「研究打法与偏好」内的项目默认真实写盘往返、方法库三视口几何与 8 视角抽屉。
+ * @param {any} page
+ * @param {{ workspacePath: string; seed: string | null; methodSelectors: readonly string[]; waitForJsonFile: (p: string, pred: (v: any) => boolean) => Promise<any>; step: (ok: boolean, label: string, info?: string) => void; wait: (ms: number) => Promise<void> }} opts
+ */
+export async function auditHubMethodsTab(page, { workspacePath, seed, methodSelectors, waitForJsonFile, step, wait }) {
+  const { join } = await import('node:path')
+  await page.getByRole('tab', { name: /研究打法与偏好|Methods & Preferences/ }).first().click({ timeout: 5_000 }).catch(() => {})
+  const methodsDefaults = await page.locator('[data-testid="hub-methods-defaults"]').first().waitFor({ state: 'visible', timeout: 6_000 }).then(() => true).catch(() => false)
+  step(methodsDefaults, '工作台「研究打法与偏好」顶部展示工作区项目默认面板')
+  if (methodsDefaults) {
+    await auditDomGeometry(page, '[data-testid="defaults-panel"]', 'defaults-panel', step)
+    if (seed !== null) {
+      const defaultsFile = join(workspacePath, 'research-defaults.json')
+      /** @param {any} trigger @param {RegExp} pattern */
+      const pickOpt = async (trigger, pattern) => {
+        await trigger.click({ timeout: 5_000 }).catch(() => {})
+        const item = page.getByRole('menuitem', { name: pattern }).first()
+        await item.waitFor({ state: 'visible', timeout: 5_000 }).catch(() => {})
+        await item.click({ timeout: 5_000 }).catch(() => {})
+      }
+      const depth = page.getByTestId('defaults-depth').first()
+      await pickOpt(depth, /^深度档$|^Deep$/)
+      step((await waitForJsonFile(defaultsFile, (v) => v.effort === 'deep' && v.revision === 1)) !== null, '项目默认 UI → Host /research-defaults 真实写盘（effort=deep）')
+      await pickOpt(depth, /^自动|^Auto/)
+      const cleared = await waitForJsonFile(defaultsFile, (v) => v.effort === undefined && v.revision === 2)
+      step(cleared !== null && !JSON.stringify(cleared).includes('"auto"'), '项目默认 unset 恢复自动且无 auto sentinel')
+    }
+  }
+  const libRoot = page.locator('[data-method-library]').first()
+  const libVisible = await libRoot.waitFor({ state: 'visible', timeout: 6_000 }).then(() => true).catch(() => false)
+  const builtinVisible = await page.getByRole('button', { name: /^(内置参考|Built-in references)$/ }).first().isVisible().catch(() => false)
+  step(libVisible && builtinVisible, '工作台「研究打法与偏好」内嵌方法库并渲染内置参考')
+  if (libVisible) await auditMethodLibraryViewports(page, methodSelectors, step, wait)
+  const lensesSummary = page.locator('[data-testid="hub-lenses-drawer-summary"]').first()
+  if (await lensesSummary.isVisible().catch(() => false)) {
+    await lensesSummary.click({ timeout: 4_000 }).catch(() => {})
+    const lensArticles = await page.locator('[data-testid="hub-lenses-drawer"] article').count().catch(() => 0)
+    step(lensArticles === 8, '工作台折叠抽屉展开 8 种专业分析视角参考', `count=${lensArticles}`)
+  }
 }

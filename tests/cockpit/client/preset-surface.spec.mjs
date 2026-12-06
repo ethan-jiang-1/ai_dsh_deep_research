@@ -23,7 +23,14 @@ import {
   resolveNonLeadPreset,
 } from '../../../packages/deep-research-pack/src/client/NonLeadHeaderBadge.tsx'
 import { en, zh } from '../../../packages/deep-research-pack/src/client/locales.ts'
-import { RESEARCH_HEADER_PILL_SLOT, RESEARCH_NON_LEAD_BADGE_ID } from '../../../packages/deep-research-pack/src/client/keys.ts'
+import {
+  RESEARCH_HEADER_PILL_SLOT,
+  RESEARCH_NON_LEAD_BADGE_ID,
+  SETTINGS_ACTION_SLOT,
+  SETTINGS_DEVELOPER_TOOLS_ID,
+  SETTINGS_GENERAL_ITEM_SLOT,
+  SETTINGS_OPEN_DOCUMENT_ID,
+} from '../../../packages/deep-research-pack/src/client/keys.ts'
 
 /** @typedef {import('../../../packages/deep-research-pack/src/client/preset-surface.ts').PresetSettingsRemoteLike} PresetSettingsRemoteLike */
 /** @typedef {import('../../../packages/deep-research-pack/src/client/NonLeadHeaderBadge.tsx').NonLeadHeaderBadgeProps} NonLeadHeaderBadgeProps */
@@ -234,8 +241,16 @@ test('registerPresetSurface：真 Cordis 事件联动与 HMR 卸载（仅目标 
   const slotReg = /** @type {any} */ (slots)
   slotReg.register({
     name: 'root',
-    children: { [RESEARCH_HEADER_PILL_SLOT]: { kind: 'list', scope: 'session' } },
+    children: {
+      [RESEARCH_HEADER_PILL_SLOT]: { kind: 'list', scope: 'session' },
+      [SETTINGS_ACTION_SLOT]: { kind: 'list', scope: 'root' },
+      [SETTINGS_GENERAL_ITEM_SLOT]: { kind: 'list', scope: 'root' },
+    },
   }, () => null)
+  const upstreamOpenDoc = () => 'upstream-open-doc'
+  const upstreamDevTools = () => 'upstream-dev-tools'
+  slotReg.register({ name: SETTINGS_ACTION_SLOT, id: SETTINGS_OPEN_DOCUMENT_ID, order: 0 }, upstreamOpenDoc)
+  slotReg.register({ name: SETTINGS_GENERAL_ITEM_SLOT, id: SETTINGS_DEVELOPER_TOOLS_ID, order: 15 }, upstreamDevTools)
 
   /** @type {string | undefined} */
   let selectedDefault = 'standard'
@@ -286,6 +301,12 @@ test('registerPresetSurface：真 Cordis 事件联动与 HMR 卸载（仅目标 
   assert.equal(updateCalls.length, 1, '挂载时应自动将脏 standard 自愈回 lead')
   assert.equal(selectedDefault, LEAD_PRESET_ID)
   assert.equal(slots.entries(RESEARCH_HEADER_PILL_SLOT).filter((e) => e.options?.id === RESEARCH_NON_LEAD_BADGE_ID).length, 1)
+  const actionWinner = slotReg.entriesOfSlot(SETTINGS_ACTION_SLOT).find((/** @type {any} */ e) => e.options?.id === SETTINGS_OPEN_DOCUMENT_ID)
+  const devToolsWinner = slotReg.entriesOfSlot(SETTINGS_GENERAL_ITEM_SLOT).find((/** @type {any} */ e) => e.options?.id === SETTINGS_DEVELOPER_TOOLS_ID)
+  assert.equal(actionWinner?.options?.priority, -1, 'open-document 必须被 priority: -1 遮蔽')
+  assert.equal(actionWinner?.component?.(), null)
+  assert.equal(devToolsWinner?.options?.priority, -1, 'developer-tools 必须被 priority: -1 遮蔽')
+  assert.equal(devToolsWinner?.component?.(), null)
 
   selectedDefault = 'ptc'
   for (const fn of listeners.get('settings/document-updated') ?? []) fn('ui-theme', 2)
@@ -306,6 +327,8 @@ test('registerPresetSurface：真 Cordis 事件联动与 HMR 卸载（仅目标 
   await pluginFiber.dispose()
   assert.equal((listeners.get('settings/document-updated') ?? new Set()).size, 0)
   assert.equal(slots.entries(RESEARCH_HEADER_PILL_SLOT).length, 0)
+  assert.equal(slotReg.entriesOfSlot(SETTINGS_ACTION_SLOT).find((/** @type {any} */ e) => e.options?.id === SETTINGS_OPEN_DOCUMENT_ID)?.component, upstreamOpenDoc, 'dispose 后应自动还原上游 open-document')
+  assert.equal(slotReg.entriesOfSlot(SETTINGS_GENERAL_ITEM_SLOT).find((/** @type {any} */ e) => e.options?.id === SETTINGS_DEVELOPER_TOOLS_ID)?.component, upstreamDevTools, 'dispose 后应自动还原上游 developer-tools')
 
   // 中途 dispose 取消保护：挂起的 describe 返回后不应继续写入 update，且 dispose 应正常收敛。
   /** @type {(value: any) => void} */
@@ -433,4 +456,53 @@ test('NonLeadHeaderBadge & resolveNonLeadPreset：lead / 缺省 / 子代理静�
     dict: zh,
   })))
   assert.match(unknownHtml, /非研究模式：legacy-x/)
+})
+
+test('V5.5 消费级设置原生 SlotCore 遮蔽（阶段③ 生命周期）：priority -1 遮蔽 open-document 与 developer-tools，保留同槽其余项，dispose 后原样恢复', async () => {
+  const ctx = new Context()
+  activeContexts.push(ctx)
+  ctx.provide('locale', new LocaleRuntime(ctx))
+  await ctx.plugin(SlotRegistry).await()
+  const slots = /** @type {any} */ (ctx.get('slots'))
+
+  const NativeOpenDoc = () => 'NATIVE_OPEN_DOC'
+  const NativeDevTools = () => 'NATIVE_DEV_TOOLS'
+  const NativeVersion = () => 'NATIVE_VERSION'
+  slots.register({
+    name: 'root',
+    children: {
+      [RESEARCH_HEADER_PILL_SLOT]: { kind: 'list', scope: 'session' },
+      [SETTINGS_ACTION_SLOT]: { kind: 'list', scope: 'root' },
+      [SETTINGS_GENERAL_ITEM_SLOT]: { kind: 'list', scope: 'root' },
+    },
+  }, () => null)
+  slots.register({ name: SETTINGS_ACTION_SLOT, id: SETTINGS_OPEN_DOCUMENT_ID, order: 10 }, NativeOpenDoc)
+  slots.register({ name: SETTINGS_GENERAL_ITEM_SLOT, id: SETTINGS_DEVELOPER_TOOLS_ID, order: 15 }, NativeDevTools)
+  slots.register({ name: SETTINGS_GENERAL_ITEM_SLOT, id: 'current-version', order: 100 }, NativeVersion)
+
+  const readSlotById = (/** @type {string} */ slotName, /** @type {string} */ id) =>
+    slots.entries(slotName).find((/** @type {any} */ e) => e.options.id === id)
+
+  assert.equal(readSlotById(SETTINGS_ACTION_SLOT, SETTINGS_OPEN_DOCUMENT_ID)?.component, NativeOpenDoc)
+  assert.equal(readSlotById(SETTINGS_GENERAL_ITEM_SLOT, SETTINGS_DEVELOPER_TOOLS_ID)?.component, NativeDevTools)
+
+  const fiber = ctx.plugin({
+    inject: ['slots', 'locale'],
+    apply(scoped) {
+      registerPresetSurface(scoped)
+    },
+  })
+  await fiber.await()
+
+  const shadowedDoc = readSlotById(SETTINGS_ACTION_SLOT, SETTINGS_OPEN_DOCUMENT_ID)
+  const shadowedDev = readSlotById(SETTINGS_GENERAL_ITEM_SLOT, SETTINGS_DEVELOPER_TOOLS_ID)
+  const keptVer = readSlotById(SETTINGS_GENERAL_ITEM_SLOT, 'current-version')
+  assert.ok(shadowedDoc !== undefined && shadowedDev !== undefined)
+  assert.equal(shadowedDoc.component(), null, 'open-document 必须被 priority -1 空占位遮蔽返回 null')
+  assert.equal(shadowedDev.component(), null, 'developer-tools 必须被 priority -1 空占位遮蔽返回 null')
+  assert.equal(keptVer?.component, NativeVersion, '同槽其他消费设置项（current-version）不得被误伤')
+
+  await fiber.dispose()
+  assert.equal(readSlotById(SETTINGS_ACTION_SLOT, SETTINGS_OPEN_DOCUMENT_ID)?.component, NativeOpenDoc, 'dispose 后原生 open-document 必须洁净复现')
+  assert.equal(readSlotById(SETTINGS_GENERAL_ITEM_SLOT, SETTINGS_DEVELOPER_TOOLS_ID)?.component, NativeDevTools, 'dispose 后原生 developer-tools 必须洁净复现')
 })

@@ -54,7 +54,6 @@ import {
 } from '../client-dom-helpers.mjs'
 
 const { ResearchFinalTab } = await import('../../../packages/deep-research-pack/src/client/ResearchFinalTab.tsx')
-const { ResearchConfigTab } = await import('../../../packages/deep-research-pack/src/client/ResearchConfigTab.tsx')
 
 const { render, fireEvent, cleanup, screen, act } = await loadRtl()
 
@@ -419,28 +418,15 @@ test('S15/S16/S17/S18/S19/S20/S22（BUG-369 / BUG-370 / BUG-371 / BUG-372 / BUG-
   assert.match(s19.container.textContent ?? '', /计划读取失败|计划版本未知/)
   cleanup()
 
-  // S20（BUG-372）：ResearchConfigTab 读取 question.md 失败 → 显性读取失败，不显示「不在/被移走」
-  const READY_DEFAULTS_SNAP = { phase: 'ready', value: {}, problems: [], warnings: [], methodDefault: null, methodConflict: false, methodRead: 'absent', revision: 0, pending: false, outcome: null }
-  const dummyDefaults = {
-    subscribe: () => () => {},
-    getSnapshot: () => READY_DEFAULTS_SNAP,
-    refresh: async () => {},
-    setPatch: async () => {},
-    unset: async () => {},
-    clear: async () => {},
-    dispose: () => {},
-  }
+  // S20（BUG-372）：ResearchConfigTab 已于 V5.5 退役；同源验证 ResearchStatusTab 读取 question.md 失败 → 显性读取失败，不冒充缺失
   const s20Run = makeMaliciousRunSource({ tree: baseBundle(), fileFaults: { 'drt_demo/question.md': 'unreadable' } })
-  const s20 = render(createElement(ResearchConfigTab, {
+  const s20 = render(createElement(ResearchStatusTab, {
     sessionId: 's-s20',
     t: tZh,
-    readFile: async () => null,
-    readLibrary: async () => ({ kind: 'absent' }),
     runSource: () => s20Run.source,
-    listDir: async () => [],
     follow: followEvents(WRITE_ONLY_EVENTS),
-    sendInstruction: async () => ({ ok: true, detail: 'ok' }),
-    defaults: dummyDefaults,
+    revealStatusTab: () => {},
+    openFinal: () => {},
     useSession: () => undefined,
     useSessions: () => undefined,
     useSessionStatus: () => undefined,

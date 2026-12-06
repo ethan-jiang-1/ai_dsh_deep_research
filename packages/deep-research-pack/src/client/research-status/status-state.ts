@@ -9,7 +9,8 @@ import type { ReviewVerdict } from '../../lib/review/review-readiness.ts'
 import { assertNever, artifactReadIssueOf, type ArtifactState, type StatusReads } from '../../lib/run/artifact-read.ts'
 import type { BindingTrust } from '../../lib/run/binding-trust.ts'
 import type { deliveryFromReceipt } from '../../lib/run/final-target.ts'
-import { planIndex } from '../../lib/plan/plan-index.ts'
+import { isActivePlanNode, planIndex } from '../../lib/plan/plan-index.ts'
+import type { TopicSpec } from '../../lib/run/evidence-matrix.ts'
 import type { DeepResearchPackLocaleKey } from '../locales.ts'
 import type { BundleFace } from './types.ts'
 
@@ -250,4 +251,59 @@ export function collectStatusNotices(input: {
     finalKey !== null ? { id: 'final', key: finalKey } : null,
   ]
   return candidates.filter((notice): notice is StatusNotice => notice !== null)
+}
+
+export type CriticHealingState = 'healing' | 'none'
+
+/**
+ * 推进期 Critic `FAIL` 语境分流（V5.5 逆境自愈美学）：
+ * 仅在自主推进期内（`focusPhase === 'running'` 且未交付）出现 `reviewVerdict === 'fail'` 时判为严谨自愈；
+ * HITL2、已交付或 conflict/unconfirmed/absent/pass 一律返回 `'none'`（严守 fail-closed）。
+ */
+export function criticHealingStateOf(input: {
+  readonly focusPhase: string
+  readonly reviewVerdict: ReviewVerdict
+  readonly delivered: boolean
+}): CriticHealingState {
+  if (input.focusPhase === 'running' && !input.delivered && input.reviewVerdict === 'fail') return 'healing'
+  return 'none'
+}
+
+export interface BlueprintTrack {
+  readonly id: string
+  readonly label: string
+}
+
+const EXPLORATION_KINDS = new Set(['broad-scan', 'deep-dive', 'cross-check', 'search', 'fetch'])
+
+/**
+ * 从真实落盘的 `plan.md` 顶层调研节点提取并行调研支线（最多 4 条），缺失/无效时回退 `topics.md` 标题，绝不虚构。
+ */
+export function blueprintTracksOf(
+  planText: string | null | undefined,
+  topics: readonly TopicSpec[] | undefined,
+): readonly BlueprintTrack[] {
+  if (typeof planText === 'string' && planText.trim() !== '') {
+    const parsed = planIndex(planText)
+    if (parsed.table.status === 'decoded' && parsed.topLevel.length > 0) {
+      const tracks: BlueprintTrack[] = []
+      for (const node of parsed.topLevel) {
+        if (!isActivePlanNode(node)) continue
+        const kind = (node.kind ?? '').toLowerCase()
+        if (kind !== '' && !EXPLORATION_KINDS.has(kind)) continue
+        const label = (node.question ?? node.output ?? '').trim()
+        if (label === '') continue
+        tracks.push({ id: node.id, label })
+        if (tracks.length >= 4) break
+      }
+      if (tracks.length > 0) return tracks
+    }
+  }
+  if (topics !== undefined && topics.length > 0) {
+    return topics
+      .filter((topic) => topic.title.trim() !== '')
+      .slice(0, 4)
+      .map((topic) => ({ id: topic.id, label: topic.title.trim() }))
+  }
+  return []
 }

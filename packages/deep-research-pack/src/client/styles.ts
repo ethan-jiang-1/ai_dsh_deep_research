@@ -53,6 +53,10 @@ const HERO_OPTIONS_NARROW_RULES = [
   `html[${MARKER}] [data-slot="${RESEARCH_HERO_OPTIONS_SLOT}"]{flex:0 1 auto;min-width:0;max-width:100%}`,
 ] as const
 
+const CONTEXT_METER_HIDE_RULES = [
+  `html[${MARKER}] span:has(> button[aria-haspopup="dialog"][aria-label^="\\004E0A\\004E0B\\006587\\005DF2\\007528"]), html[${MARKER}] span:has(> button[aria-haspopup="dialog"][aria-label$="of context used"]){display:none !important}`,
+] as const
+
 /**
  * 驾驶舱跨宿主 CSS 覆盖选择器的单一权威清单（从上方规则字符串同源派生）。
  * 供真实 Chromium 巡检断言「每条宿主样式补丁在对应场景必须命中 >= 1 个活 DOM 节点」，
@@ -76,6 +80,9 @@ export const COCKPIT_HOST_OVERRIDE_SELECTORS = {
   'method-coach': [
     selectorOfRule(METHOD_COACH_PORTAL_RULES[0]),
     selectorOfRule(METHOD_COACH_PORTAL_RULES[1]),
+  ],
+  'context-meter': [
+    selectorOfRule(CONTEXT_METER_HIDE_RULES[0]),
   ],
 } as const
 
@@ -147,7 +154,22 @@ export function installHeroOptionsNarrowStyles(): () => void {
 }
 
 /**
- * 驾驶舱页面级样式补丁的单一装配口：五段各自独立 `<style>` + refcount 标记，
+ * 输入框下方 ContextMeter 百分比圆环语义隐藏（V5.5 决策 C1，不改上游 DSH）。
+ * 上游 ui-conversation 的 ContextMeter 直接内联渲染于 InputBar 且暂未提供关闭配置项；
+ * 仅按双语 `context.aria`（`上下文已用…` / `…of context used`）+ `aria-haspopup="dialog"` 隐藏外层 span，
+ * 消除面向管理者的 Token 焦虑。移除条件：上游开放隐藏上下文占用指示器配置开关后删除本函数。
+ */
+export function installContextMeterHideStyles(): () => void {
+  const style = document.createElement('style')
+  style.setAttribute(MARKER, 'context-meter-hide')
+  style.textContent = CONTEXT_METER_HIDE_RULES.join('\n')
+  acquire()
+  document.head.appendChild(style)
+  return () => { style.remove(); release() }
+}
+
+/**
+ * 驾驶舱页面级样式补丁的单一装配口：六段各自独立 `<style>` + refcount 标记，
  * 入口只需一个 `scoped.effect`（拆开注册曾让 index.ts 越过 500 行客户单文件上限）。
  * @returns 组合 disposer（按反向顺序移除，refcount 归零时摘掉 `<html>` 归属标记）。
  */
@@ -158,6 +180,7 @@ export function installCockpitStylePatches(): () => void {
     installMethodLibrarySelectionStyles(),
     installHeroHeadlineOverrideStyles(),
     installHeroOptionsNarrowStyles(),
+    installContextMeterHideStyles(),
   ]
   return () => { for (const dispose of disposers.reverse()) dispose() }
 }

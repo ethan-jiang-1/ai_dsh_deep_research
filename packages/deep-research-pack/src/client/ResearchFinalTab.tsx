@@ -13,7 +13,7 @@ import type { InputActions } from '@deepseek-ai/dsh-client-ui-conversation/clien
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import { extractNextVersionPriorities, rerunTriageRowsOf } from '../lib/run/rerun-triage.ts'
 import {
-  FINAL_BRIEF_NAME, FINAL_LEDGER_DIR, FINAL_NAME, FINAL_REVIEW_NAME, briefTargetOf, finalReadPlan, finalTargetOf, finalViewOf, sessionFileOf, watchTargetOf,
+  FINAL_BRIEF_NAME, FINAL_LEDGER_DIR, FINAL_NAME, FINAL_REVIEW_NAME, briefTargetOf, finalReadPlan, finalTargetOf, finalVersionOf, finalViewOf, sessionFileOf, watchTargetOf,
 } from '../lib/run/final-target.ts'
 import { parseBriefDocument, type BriefDocument } from '../lib/run/brief-schema.ts'
 import { readArtifact, readStateOf, type ArtifactState } from '../lib/run/artifact-read.ts'
@@ -22,7 +22,7 @@ import { latestRunVersion } from '../lib/run/run-fold.ts'
 import { parseReadinessDeclaration, readinessOfSources, reviewVerdictOf, type ReviewVerdict } from '../lib/review/review-readiness.ts'
 import { joinClaimsVerdicts, readClaimsAndVerdicts, type ClaimsAuditSummary } from '../lib/run/claims-verdicts.ts'
 import { evidenceAddressOf, isEvidenceAddress, normalizeEvidenceRelPath } from '../lib/run/evidence-card.ts'
-import type { EvidencePreviewEntry } from '../lib/run/evidence-preview.ts'
+import { endorsementSummaryOf, type EvidencePreviewEntry } from '../lib/run/evidence-preview.ts'
 import { linkifyEvidenceCitations } from '../lib/run/citation-linkify.ts'
 import { BriefView, downloadBriefDeckHtml } from './research-final/BriefView.tsx'
 import { useDraftPrefill, type DraftSelectorHook } from './research-final/prefill.ts'
@@ -31,6 +31,7 @@ import { buildFinalBars, expectedBriefNameOf, fetchWatchVersion, resolveLoadedVi
 import { CitationHoverLayer } from './research-final/CitationHoverLayer.tsx'
 import { ClaimsAuditView } from './research-final/ClaimsAuditView.tsx'
 import { FinalFollowupFooter } from './research-final/FinalFollowupFooter.tsx'
+import { FinalStatusBanners, finalMarkdownLabels } from './research-final/FinalStatusBanners.tsx'
 import { FinalToc } from './research-final/FinalToc.tsx'
 import { FinalToolbar, finalToolbarMetaOf, type FinalToolbarView } from './research-final/FinalToolbar.tsx'
 import { StudioInspectorPane, type StudioInspectorTab } from './research-final/StudioInspectorPane.tsx'
@@ -50,19 +51,24 @@ export type ResearchFinalTabProps = PropsRuntime<'sidebar.right.pane.tab'> & Pro
 const REFRESH_MS = 30_000
 type FinalView = FinalToolbarView
 
-const markdownLabels = (t: ResearchFinalTabProps['t']) => ({
-  code: { copyLabel: t('copy'), copiedLabel: t('copied'), toolbarLabels: { codeLabel: t('codeLabel'), wrapLabel: t('wrapLabel'), unwrapLabel: t('unwrapLabel') } },
-  footnotes: t('footnotes'),
-})
-
 export function ResearchFinalTab(props: ResearchFinalTabProps): ReactNode {
   const tab = props.useTabInfo()
   const isFullscreen = (tab.sidebar as { readonly fullscreen?: boolean } | undefined)?.fullscreen === true
   const address = tab.tab.navigation.address
-  const markdownLabelsMemo = useMemo(() => markdownLabels(props.t), [props.t])
+  const markdownLabelsMemo = useMemo(() => finalMarkdownLabels(props.t), [props.t])
   const file = useMemo(() => sessionFileOf(address), [address])
   const sessionId = (file?.sessionId as typeof props.sessionId | undefined) ?? props.sessionId
-  const plan = useMemo(() => (file === null ? null : finalReadPlan(file.path)), [file])
+  const [selectedVersion, setSelectedVersion] = useState<number | null>(null)
+  const [availableVersions, setAvailableVersions] = useState<readonly number[]>([])
+  const basePlan = useMemo(() => (file === null ? null : finalReadPlan(file.path)), [file])
+  const plan = useMemo(() => (
+    basePlan === null
+      ? null
+      : selectedVersion === null
+        ? basePlan
+        : (finalReadPlan(`${basePlan.dir.replace(/\/+$/, '')}/${FINAL_LEDGER_DIR}/v${String(selectedVersion)}.md`) ?? basePlan)
+  ), [basePlan, selectedVersion])
+  useEffect(() => { setSelectedVersion(null); setAvailableVersions([]) }, [address, sessionId])
 
   const ioRef = useRef(props)
   ioRef.current = props
@@ -100,7 +106,7 @@ export function ResearchFinalTab(props: ResearchFinalTabProps): ReactNode {
   const [reviewDetail, setReviewDetail] = useState<string | null>(null)
   const [claimsSummary, setClaimsSummary] = useState<ClaimsAuditSummary | null>(null)
   // BUG-656：16:9 演示模式与页码住页签体——全屏切换会重挂 `BriefView`，状态留在子组件里就会被清零。
-  const briefSlides = useBriefSlides(file === null ? '' : `${sessionId ?? ''}:${plan?.dir ?? ''}:${file.path}`)
+  const briefSlides = useBriefSlides(file === null ? '' : `${sessionId ?? ''}:${plan?.dir ?? ''}:${plan?.target ?? file.path}`)
   // BUG-640：预填必须能看见「框里现在是什么」——读不到草稿时只追加，绝不整框替换。
   const draftSurface = props as { inputActions?: InputActions; useInput?: DraftSelectorHook }
   const { prefilledCopy, prefillDraft, resetPrefill } = useDraftPrefill({
@@ -149,6 +155,8 @@ export function ResearchFinalTab(props: ResearchFinalTabProps): ReactNode {
       return
     }
     const versionNames = listed.ok ? listed.value.filter((entry) => entry.type === 'file').map((entry) => entry.name) : []
+    const sortedVersions = [...new Set(versionNames.map(finalVersionOf).filter((v): v is number => v !== null))].sort((a, b) => a - b)
+    setAvailableVersions(sortedVersions)
     const latest = latestRunVersion(versionNames)
     const target = finalTargetOf(plan, versionNames)
     if (target === null) {
@@ -379,9 +387,7 @@ export function ResearchFinalTab(props: ResearchFinalTabProps): ReactNode {
     return (
       <div className={css.message}>
         {props.t(failure)}
-        <div className={css.retryBox}>
-          <button type="button" className={css.linkButton} onClick={reloadManually}>{props.t('retry')}</button>
-        </div>
+        <div className={css.retryBox}><button type="button" className={css.linkButton} onClick={reloadManually}>{props.t('retry')}</button></div>
       </div>
     )
   }
@@ -402,22 +408,12 @@ export function ResearchFinalTab(props: ResearchFinalTabProps): ReactNode {
 
   const proseContent = showingBrief && briefDoc !== null ? (
     <>
-      <BriefView
-        brief={briefDoc}
-        onOpenEvidence={openEvidence}
-        t={props.t}
-        slideMode={briefSlides.slides.mode}
-        slideIndex={briefSlides.slides.index}
-        onSlideModeChange={briefSlides.setMode}
-        onSlideIndexChange={briefSlides.setIndex}
-      />
+      <BriefView brief={briefDoc} onOpenEvidence={openEvidence} t={props.t} slideMode={briefSlides.slides.mode} slideIndex={briefSlides.slides.index} onSlideModeChange={briefSlides.setMode} onSlideIndexChange={briefSlides.setIndex} />
       {followupFooter}
     </>
   ) : (
     <>
-      <MarkdownDelegateProvider openFile={(path) => { openEvidence(path) }}>
-        <MarkdownText text={linkifiedMarkdown} labels={markdownLabelsMemo} />
-      </MarkdownDelegateProvider>
+      <MarkdownDelegateProvider openFile={(path) => { openEvidence(path) }}><MarkdownText text={linkifiedMarkdown} labels={markdownLabelsMemo} /></MarkdownDelegateProvider>
       {failure !== null && <div className={css.errorNote}>{props.t(failure)}</div>}
       {followupFooter}
     </>
@@ -425,24 +421,23 @@ export function ResearchFinalTab(props: ResearchFinalTabProps): ReactNode {
 
   const docKey = sessionId !== undefined ? `${sessionId}:${plan.dir}` : undefined
   const showStudioToc = shouldShowStudioToc(showingBrief, linkifiedMarkdown)
-  const bars = buildFinalBars({
-    stale,
-    noticeKey,
-    briefState,
-    briefName: briefName ?? FINAL_BRIEF_NAME,
-    reviewNoticeKey,
-    reviewDetail,
-    t: props.t,
-  })
+  const endorsement = endorsementSummaryOf(claimsSummary)
+  const jumpToRiskClaims = (): void => {
+    if (studioActive) setStudioTab('claims')
+    else { userSelectedViewRef.current = true; setView('claims') }
+  }
+  const bars = buildFinalBars({ stale, noticeKey, briefState, briefName: briefName ?? FINAL_BRIEF_NAME, reviewNoticeKey, reviewDetail, t: props.t })
 
   return (
     <div ref={setRootEl} className={css.root} data-final-layout={studioActive ? 'studio' : 'sidebar'}>
-      {bars.map((bar) => (
-        <div key={bar.key} className={css.bar} role={bar.alert ? 'alert' : undefined} title={bar.title}>
-          <span className={css.barText}>{bar.text}</span>
-          <button type="button" className={css.linkButton} onClick={reloadManually}>{bar.btn}</button>
-        </div>
-      ))}
+      <FinalStatusBanners
+        bars={bars}
+        endorsement={endorsement}
+        showJumpRisk={endorsement !== null && endorsement.risk > 0 && view !== 'claims'}
+        onReload={reloadManually}
+        onJumpRisk={jumpToRiskClaims}
+        t={props.t}
+      />
 
       <FinalToolbar
         displayedPath={displayedPath}
@@ -458,6 +453,10 @@ export function ResearchFinalTab(props: ResearchFinalTabProps): ReactNode {
         draftToggleLabel={draftToggleLabel}
         isFullscreen={isFullscreen}
         showTocToggle={!studioActive && view !== 'claims' && !showingBrief}
+        versions={versions}
+        availableVersions={availableVersions}
+        shownVersion={shownVersion}
+        onSelectVersion={(ver) => { setSelectedVersion(ver) }}
         onChangeView={(next) => { userSelectedViewRef.current = true; setView(next) }}
         onToggleDraft={() => { userSelectedViewRef.current = true; setView(view === 'draft' ? 'audit' : 'draft') }}
         onToggleToc={() => { setTocOpen((prev) => !prev) }}
@@ -476,13 +475,13 @@ export function ResearchFinalTab(props: ResearchFinalTabProps): ReactNode {
           <div ref={assignBodyEl} className={`${css.body} ${css.studioBody}`}>
             <div className={css.studioProse}>{proseContent}</div>
           </div>
-          <StudioInspectorPane docKey={docKey} mode={studioTab} onChangeMode={setStudioTab} claimsSummary={claimsSummary} inspectedRelPath={inspectedRel} inspectedEntry={inspectedEntry} onInspectEvidence={(rel) => { inspectInStudio(rel) }} onOpenEvidenceSplit={openEvidenceSplit} onRetryEvidence={() => { if (inspectedRel !== null) inspectInStudio(inspectedRel, true) }} onRetryClaims={reloadManually} t={props.t} />
+          <StudioInspectorPane docKey={docKey} mode={studioTab} onChangeMode={setStudioTab} claimsSummary={claimsSummary} inspectedRelPath={inspectedRel} inspectedEntry={inspectedEntry} onInspectEvidence={(rel) => { inspectInStudio(rel) }} onOpenEvidenceSplit={openEvidenceSplit} onFollowupClaim={inputActions !== undefined ? prefillDraft : undefined} prefilledCopy={prefilledCopy} onRetryEvidence={() => { if (inspectedRel !== null) inspectInStudio(inspectedRel, true) }} onRetryClaims={reloadManually} t={props.t} />
         </div>
       ) : (
         <div key="sidebar-body" ref={assignBodyEl} className={css.body}>
           {view === 'claims' ? (
             <div className={isFullscreen ? css.claimsFullscreenWrap : undefined}>
-              <ClaimsAuditView docKey={docKey} summary={claimsSummary} onOpenEvidence={openEvidenceSplit} onRetry={reloadManually} t={props.t} />
+              <ClaimsAuditView docKey={docKey} summary={claimsSummary} onOpenEvidence={openEvidenceSplit} onFollowupClaim={inputActions !== undefined ? prefillDraft : undefined} prefilledCopy={prefilledCopy} onRetry={reloadManually} t={props.t} />
               {followupFooter}
             </div>
           ) : proseContent}

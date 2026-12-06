@@ -1,8 +1,8 @@
 /**
- * client/defaults/DefaultsButton — composer 左侧的「研究默认」状态按钮（D50）。
+ * client/defaults/DefaultsButton — composer 左侧的「研究默认」状态按钮（D50 / V5.5 零困惑显性条件）。
  *
- * 文案是当前状态（自动 / 方法 X / 已设 N 项 / 需检查），不是「设置」；点击打开现有
- * 「研究配置」页签的「项目默认」块。无 session 不渲染（槽本身 session scope）。
+ * 规则：纯默认自动态（且无异常）静默隐身，不把「研究默认：自动」挂在每条新消息旁；
+ * 仅当存在显式默认方法 / 已设 N 项工作区默认 / 配置异常需检查时才浮现，点击直达 Hub「研究打法与偏好」。
  */
 import type { ReactNode } from 'react'
 import { Tooltip } from '@deepseek-ai/dsh-client-ui-primitives'
@@ -52,10 +52,21 @@ function tooltipOf(
   return lines.join('\n')
 }
 
+/** 纯判定：仅在存在非自动生效默认或配置异常时显示按钮；纯自动/加载中静默隐藏。 */
+export function shouldShowDefaultsButton(input: {
+  readonly phase: DefaultsSnapshot['phase']
+  readonly buttonKind: ReturnType<typeof defaultsButtonState>['kind']
+  readonly invalid: boolean
+}): boolean {
+  if (input.invalid) return true
+  if (input.phase === 'loading') return false
+  return input.buttonKind !== 'auto'
+}
+
 /**
  * 状态按钮。
  * @param props - slot props + locale + 注入面。
- * @returns 按钮或无（loading 也渲染 loading 态）。
+ * @returns 生效默认/异常胶囊，纯自动态返回 null。
  */
 export function DefaultsButton(props: DefaultsButtonProps): ReactNode {
   const state = useDefaults(props.store, props.sessionId)
@@ -66,6 +77,7 @@ export function DefaultsButton(props: DefaultsButtonProps): ReactNode {
   })
   const loading = state.phase === 'loading'
   const invalid = state.phase === 'unreadable' || state.problems.length > 0 || state.methodConflict || state.methodRead === 'error'
+  if (!shouldShowDefaultsButton({ phase: state.phase, buttonKind: button.kind, invalid })) return null
   const label = loading
     ? props.t('defaultsButtonLoading')
     : invalid

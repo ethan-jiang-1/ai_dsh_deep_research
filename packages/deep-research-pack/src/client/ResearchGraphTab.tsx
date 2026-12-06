@@ -1,30 +1,9 @@
 /**
- * 「研究图谱」页签体（2026-10-21 UX 重做）：**只读观察面**，不是任务板、也不是操作台。
+ * 「研究图谱 / 推理脉络」观察组件（V5.5 嵌入「研究状态」顶部 `进度与覆盖 ↔ 推理脉络` 切换）：只读观察面。
  *
- * 布局：
- *   ① 头部：plan/task 计数 + 「只读观察」标记；
- *   ② 真正的 DAG 小图（SVG：**顶层** plan 节点或 Team 任务，边 = plan deps / blocked_by；
- *      按最长路径分层，同层并行节点横排；复合节点标 `+N`，状态用颜色/圆点，点节点选中）；
- *   ③ 诚实降级：plan 缺席 / Team 板无 blocked_by 时**不画假图**，明确说「没有依赖边可画」，
- *      只给任务快照；旧 run 因此不会被伪装成 Wave 0；
- *   ④ 顶层节点列表 + 选中详情（description 高度上限；复合子节点 W3.1… 在父节点详情展开；
- *      `复制引用` 只复制 `drt_<slug>/W3.1`，不发送）；
- *   ⑤ plan.md 原文（只读折叠）+ plan↔task 映射计数 + 未进 plan 的 Team 任务；
- *      重号/悬空 parent/deps 显示只读结构提示。
- *
- * 交互边界（用户 2026-10-21 定调）：**这里只观察**。不提供「让 Lead 调整」这类动作——
- * 用户要调整时应回到对话/rerun，而不是在一个观察面里发一条不知道调整什么的指令。
- * 唯一动作是「打开负责人」（跳转观察队员会话）与「复制引用」，都不修改 Team 板。
- *
- * 数据面（全部既有投影，零新 RPC）：
- *   - 当前会话若是 teammate → `useSession(subagent.address.parentSessionId)` 找 Lead，读 **Lead**
- *     的 `agentTeam` 投影（`useSessions`；vendor `TeamAction` 同款）；
- *   - 队员忙闲 = `useSessionStatus`；worker chips = 每个队员会话的 `subagentCatalog`；
- *   - plan.md = 先 follow journal 做 `bindingTrust` 找可信的 `drt_<slug>/`，再按根/archive/_abandoned
- *     三位置读 `plan.md`，30s 重读；缺文件合法；不按 workspace 根读。
- *
- * 折算住 `plan-graph 折算件`（Team 图）与 `plan-index 折算件`（plan.md 解析）；本组件只画。fail-soft：空投影/空任务/缺 plan
- * 都退化为如实空态，不 throw。
+ * 形态：头部计数 + SVG DAG 小图（按最长路径分层，缺依赖边时不画假图）+ 节点详情与「针对此路追问 / 复制引用」
+ * + plan.md 折叠原文 + plan↔task 映射提示（未映射显式标「状态未知」）。
+ * 数据面：全部沿用既有 `agentTeam` 投影、`useSessionStatus` 与 `useGraphFeed`（三位置读取 `plan.md`）。
  */
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
@@ -79,10 +58,11 @@ export function ResearchGraphTab(props: ResearchGraphTabProps): ReactNode {
   const tabInfoHost = props as unknown as { readonly useTabInfo?: () => GraphTabInfo }
   const tabInfo = typeof tabInfoHost.useTabInfo === 'function' ? tabInfoHost.useTabInfo() : undefined
   const isFullscreen = tabInfo?.sidebar?.fullscreen === true
-  const navNodeId = typeof tabInfo?.tab?.navigation?.params?.nodeId === 'string'
+  const rawNavNodeId = props.focusNodeId ?? (typeof tabInfo?.tab?.navigation?.params?.nodeId === 'string'
     ? tabInfo.tab.navigation.params.nodeId
-    : null
-  const navRevision = tabInfo?.tab?.navigation?.revision ?? 0
+    : null)
+  const navNodeId = rawNavNodeId !== null && rawNavNodeId !== '' ? rawNavNodeId : null
+  const navRevision = props.focusRevision ?? tabInfo?.tab?.navigation?.revision ?? 0
   // 当前会话若是 teammate，读 Lead 的团队投影（TeamAction 同款；队员自己的投影没有整队视图）。
   const leadSessionId = props.useSession((snapshot) => snapshot.subagent?.address.parentSessionId) ?? props.sessionId
   const team: TeamProjection | undefined = props.useSessions((state) => state.projectionsBySession[leadSessionId]?.values.agentTeam)
@@ -111,11 +91,17 @@ export function ResearchGraphTab(props: ResearchGraphTabProps): ReactNode {
     setInsertedId(null)
     setScrollRequest(null)
   }, [leadSessionId, boundSlug, navNodeId])
+  const isEmbedded = props.embedded === true
+  const registerEmbeddedRefresh = props.onRegisterRefresh
   useEffect(() => {
+    if (isEmbedded) {
+      registerEmbeddedRefresh?.(retry)
+      return () => { registerEmbeddedRefresh?.(null) }
+    }
     const bind = tabInfo?.tab?.actions?.bindCommands
     if (typeof bind !== 'function') return undefined
     return bind({ refresh: retry })
-  }, [tabInfo, retry])
+  }, [isEmbedded, registerEmbeddedRefresh, tabInfo, retry])
   useEffect(() => {
     if (scrollRequest === null || graphView !== 'current') return
     const target = cardRefs.current.get(`selected:${scrollRequest.id}`)
@@ -162,10 +148,7 @@ export function ResearchGraphTab(props: ResearchGraphTabProps): ReactNode {
     return current
   })()
 
-  // 依赖数组在渲染期求值，故本 effect 必须排在 `navTopId` 之后（BUG-651）。
-  // BUG-651 (解算见上)：`@drt_<slug>/W3.1.1` 这类复合子节点引用必须落到它所属的顶层节点卡片——
-  // 顶层图只画 `topPlanNodes`，直接 `setExpandedId('W3.1.1')` 会让 `selectedNode` 永远为 null。
-  // 解算链沿 `parent` 上溯到最顶祖先（带环保护），展开父卡后子节点明细随卡片一起可见。
+  // BUG-651：复合子节点引用沿 parent 上溯到顶层节点卡片再展开。
   useEffect(() => {
     if (navNodeId === null || navNodeId === '') return
     setGraphView('current')

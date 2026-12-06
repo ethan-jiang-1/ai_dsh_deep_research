@@ -7,8 +7,9 @@ import type { MainPanelId } from '@deepseek-ai/dsh-client-ui-layout/client'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import { finalAddressOf } from '../lib/run/final-target.ts'
 import { evidenceAddressOf } from '../lib/run/evidence-card.ts'
-import { RESEARCH_CONFIG_TAB_KIND, RESEARCH_GRAPH_TAB_KIND, RESEARCH_STATUS_TAB_KIND } from './keys.ts'
+import { DSH_FILES_TAB_KIND, RESEARCH_STATUS_TAB_KIND } from './keys.ts'
 import type { HubTab } from './ResearchHubPanel.tsx'
+import type { RequestedStatusViewStore, StatusViewRequest } from './research-status/types.ts'
 import {
   buildMemberSessionTarget,
   openResourceWhenMounted,
@@ -85,15 +86,23 @@ export interface WorkspaceNavLike {
   }): void
 }
 
+/** 引导页专用替代打开门面（收口在 rightbar-nav.ts 内，禁止业务组件散落直调 *.openTab）。 */
+export function openGuideReplacementTab(
+  tab: { readonly actions: { openTab: (kind: string, options?: { readonly replaceTab?: boolean }) => void } },
+  kind: typeof RESEARCH_STATUS_TAB_KIND | typeof DSH_FILES_TAB_KIND,
+): void {
+  tab.actions.openTab(kind, { replaceTab: true })
+}
+
 export interface RightbarNav {
-  readonly openFinal: (sessionId: SessionId, path: string, expectedSessionId?: SessionId) => void
+  readonly openFinal: (sessionId: SessionId, path: string, expectedSessionId?: SessionId, opts?: { readonly preferFullscreen?: boolean }) => void
   readonly openEvidence: (sessionId: SessionId, runDir: string, cardFile: string, expectedSessionId?: SessionId) => void
   readonly openSession: (sessionId: SessionId) => void
   readonly openMember: (leadSessionId: SessionId, memberId: SessionId) => void
   readonly revealStatusTab: (expectedSessionId?: SessionId, opts?: { readonly preferNewPane?: boolean; readonly avoidFullscreenOcclusion?: boolean }) => void
   readonly revealGraphTab: (nodeId?: string) => void
-  readonly openConfigTab: () => void
-  readonly openSessionFinal: (sessionId: SessionId, path: string) => void
+  readonly requestedStatusView: RequestedStatusViewStore
+  readonly openSessionFinal: (sessionId: SessionId, path: string, opts?: { readonly preferFullscreen?: boolean }) => void
   readonly toggleRightFullscreen: () => void
   readonly dispose: () => void
 }
@@ -108,11 +117,46 @@ export function createRightbarNav(
   let cancelFinal: (() => void) | null = null
   let cancelEvidence: (() => void) | null = null
   let cancelTab: (() => void) | null = null
+  let pendingStatusView: StatusViewRequest | null = null
+  let statusViewSeq = 0
+  const statusViewListeners = new Set<() => void>()
+  const requestedStatusView: RequestedStatusViewStore = {
+    get: (): StatusViewRequest | null => pendingStatusView,
+    clear: (): void => { pendingStatusView = null },
+    subscribe: (listener: () => void): (() => void) => {
+      statusViewListeners.add(listener)
+      return () => { statusViewListeners.delete(listener) }
+    },
+  }
 
-  const openFinal = (sessionId: SessionId, path: string, expectedSessionId: SessionId = sessionId): void => {
+  // 单次跨幕宽幕精读触发（V5.5 主权铁律 1 & 2）：
+  // 仅当由左栏「研究报告」、首屏或 Hub 点击且宽视口（>=1024px）且当前非全屏且无待答问询时进入宽幕全屏；
+  // 同一报告重复点击或用户已手动退出后不再强拉。
+  let lastAutoFullscreenKey: string | null = null
+  const maybeAutoFullscreen = (sessionId: SessionId, path: string): void => {
+    const key = `${sessionId}:${path}`
+    if (lastAutoFullscreenKey === key) return
+    if (typeof window !== 'undefined' && window.innerWidth < 1024) return
+    if (typeof document !== 'undefined') {
+      if (document.querySelector('[data-sidebar-right-panel="fullscreen"]') !== null) return
+      if (document.querySelector('[data-question-key]') !== null) return
+    }
+    const mounted = sidebarRight.mounted?.getSnapshot()
+    if (mounted !== undefined && mounted !== sessionId) return
+    lastAutoFullscreenKey = key
+    toggleRightFullscreen()
+  }
+
+  const openFinal = (
+    sessionId: SessionId,
+    path: string,
+    expectedSessionId: SessionId = sessionId,
+    opts?: { readonly preferFullscreen?: boolean },
+  ): void => {
     cancelFinal?.()
     cancelFinal = openResourceWhenMounted(sidebarRight, finalAddressOf(sessionId, path), {
       expectedSessionId,
+      ...(opts?.preferFullscreen === true ? { onOpened: () => { maybeAutoFullscreen(expectedSessionId, path) } } : {}),
       onError: (cause) => { console.error('[research-final] openResource 失败', String(cause)) },
     })
   }
@@ -173,19 +217,19 @@ export function createRightbarNav(
     })
   }
   const revealGraphTab = (nodeId?: string): void => {
-    cancelTab?.()
-    cancelTab = openTabWhenMounted(sidebarRight, RESEARCH_GRAPH_TAB_KIND, {
-      ...(nodeId !== undefined && nodeId !== '' ? { params: { nodeId } } : {}),
-      onError: (cause) => { console.error('[research-graph] openTab 失败', String(cause)) },
-    })
+    statusViewSeq += 1
+    pendingStatusView = {
+      view: 'graph',
+      ...(nodeId !== undefined && nodeId !== '' ? { nodeId } : {}),
+      seq: statusViewSeq,
+    }
+    for (const listener of statusViewListeners) listener()
+    revealStatusTab()
   }
-  const openConfigTab = (): void => {
-    sidebarRight.openTab?.(RESEARCH_CONFIG_TAB_KIND as never)
-  }
-  const openSessionFinal = (sessionId: SessionId, path: string): void => {
+  const openSessionFinal = (sessionId: SessionId, path: string, opts?: { readonly preferFullscreen?: boolean }): void => {
     openSession(sessionId)
     backToChat()
-    openFinal(sessionId, path)
+    openFinal(sessionId, path, sessionId, opts)
   }
   const toggleRightFullscreen = (): void => {
     const sr = sidebarRight as unknown as {
@@ -208,7 +252,7 @@ export function createRightbarNav(
     openMember,
     revealStatusTab,
     revealGraphTab,
-    openConfigTab,
+    requestedStatusView,
     openSessionFinal,
     toggleRightFullscreen,
     dispose,

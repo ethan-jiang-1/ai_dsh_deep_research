@@ -292,11 +292,11 @@
     },
     {
       "id": "BUG-108",
-      "mechanism": "研究配置页签切换会话时同步复位回执、弹窗、菜单与发送态并校验 reload epoch",
-      "guard": "tests/cockpit/client/research-config/config-feed-session.spec.mjs",
+      "mechanism": "ResearchConfigTab 已于 V5.5 彻底退役；等价偏好面板会话隔离与写队列由 DefaultsStore + ResearchHubPanel 守卫",
+      "guard": "tests/cockpit/shared/v55-studio-contracts.spec.mjs",
       "oracleType": "canonical",
       "status": "closed",
-      "redRecipe": "删 epochRef 会话比对或任一交互态复位 → 串会话回写例红"
+      "redRecipe": "恢复独立 ResearchConfigTab 或去掉 DefaultsStore 会话写队列 → BUG-108 用例红"
     },
     {
       "id": "BUG-112",
@@ -2011,11 +2011,11 @@
     },
     {
       "id": "BUG-392",
-      "mechanism": "useConfigFeed.send() 对账轮询跨会话改写 epoch、中止新会话 reload 并串染库列表",
-      "guard": "tests/cockpit/client/research-config/config-feed-poll.spec.mjs",
+      "mechanism": "useConfigFeed 已于 V5.5 随 ResearchConfigTab 退役；等价跨会话隔离与串行写队列由 DefaultsStore 守卫",
+      "guard": "tests/cockpit/shared/v55-studio-contracts.spec.mjs",
       "oracleType": "canonical",
       "status": "closed",
-      "redRecipe": "把 send 的会话守卫/中止接线删掉（只检查 aliveRef）→ BUG-392 用例红"
+      "redRecipe": "恢复 research-config 目录或去掉 DefaultsStore 写队列 → BUG-392 用例红"
     },
     {
       "id": "BUG-396",
@@ -2471,11 +2471,11 @@
     },
     {
       "id": "BUG-454",
-      "mechanism": "ResearchConfigTab 「换一条」<Menu> 未传 portal 与最大高度滚动类名，在 1280x720 视口下向下溢出被裁切",
-      "guard": "tests/cockpit/client/research-config-source.spec.mjs",
+      "mechanism": "ResearchConfigTab 已于 V5.5 退役；偏好面板下拉菜单 SelectMenu 保持 portal 渲染防视口裁切",
+      "guard": "tests/cockpit/shared/v55-studio-contracts.spec.mjs",
       "oracleType": "canonical",
       "status": "closed",
-      "redRecipe": "从 ResearchConfigTab methodPicker <Menu> 移除 portal 或 listClassName → BUG-454 用例红"
+      "redRecipe": "从 DefaultsPanel SelectMenu 移除 portal 或恢复 ResearchConfigTab → BUG-454 用例红"
     },
     {
       "id": "BUG-455",
@@ -3396,11 +3396,11 @@
     },
     {
       "id": "BUG-570",
-      "mechanism": "ResearchConfigTab 在 missing / unrecorded / unparsable 三态同样渲染 methodPicker 入口",
-      "guard": "tests/cockpit/client/research-config/config-feed-behavior.spec.mjs",
+      "mechanism": "ResearchConfigTab 已于 V5.5 退役；方法管理统一收归 ResearchHubPanel「研究打法与偏好」，且读错态显性告警",
+      "guard": "tests/cockpit/shared/v55-studio-contracts.spec.mjs",
       "oracleType": "canonical",
       "status": "closed",
-      "redRecipe": "从 missing/unrecorded/unparsable 分支删掉 methodPicker → BUG-570 用例红"
+      "redRecipe": "恢复 ResearchConfigTab 或移除状态流 unreadable 显性分级 → BUG-570 用例红"
     },
     {
       "id": "BUG-571",
@@ -3824,11 +3824,11 @@
     },
     {
       "id": "BUG-623",
-      "mechanism": "useConfigFeed 与 ResearchConfigTab 在 run 根或目录 unreadable 时显式呈现读取错误与重试钮而非伪报缺失 question.md",
-      "guard": "tests/cockpit/client/research-config/config-feed-behavior.spec.mjs",
+      "mechanism": "useConfigFeed 与 ResearchConfigTab 已于 V5.5 退役；状态面板读错显性告警与重试守卫保持在位",
+      "guard": "tests/cockpit/shared/v55-studio-contracts.spec.mjs",
       "oracleType": "canonical",
       "status": "closed",
-      "redRecipe": "忽略 listDir/bundle unreadable 错直接判缺 question.md → BUG-623 用例红"
+      "redRecipe": "恢复 research-config 目录或移除 useStatusFeed unreadable 处理 → BUG-623 用例红"
     },
     {
       "id": "BUG-624",

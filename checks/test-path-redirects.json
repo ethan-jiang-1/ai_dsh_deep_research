@@ -2125,6 +2125,46 @@
       "from": "research-workspace/drafts/self-growing-pattern-library-research.md",
       "to": "notes/implemented/process/2026-12-05-workspace-placeholder.md",
       "reason": "2026-12-05 research-workspace 整树降级为运行态占位（用户指令）：tracked 退场，旧稿在 git 历史可考；冻结层出处链经本簿落至决定 Note"
+    },
+    {
+      "from": "packages/deep-research-pack/src/client/ResearchConfigTab.tsx",
+      "to": "packages/deep-research-pack/src/client/ResearchHubPanel.tsx",
+      "reason": "2026-12-06 V5.5 收口：退役右栏独立「研究配置」页签，项目默认与方法管理统一收归全局 ResearchHubPanel「研究打法与偏好」"
+    },
+    {
+      "from": "packages/deep-research-pack/src/client/research-config/useConfigFeed.ts",
+      "to": "packages/deep-research-pack/src/client/ResearchHubPanel.tsx",
+      "reason": "2026-12-06 V5.5 随 ResearchConfigTab 一并退役，配置/偏好聚合收归 ResearchHubPanel + DefaultsStore"
+    },
+    {
+      "from": "packages/deep-research-pack/src/client/research-config/config-model.ts",
+      "to": "packages/deep-research-pack/src/client/ResearchHubPanel.tsx",
+      "reason": "2026-12-06 V5.5 随 ResearchConfigTab 一并退役"
+    },
+    {
+      "from": "packages/deep-research-pack/src/client/research-config/section-labels.ts",
+      "to": "packages/deep-research-pack/src/client/MethodLibraryView.tsx",
+      "reason": "2026-12-06 V5.5 随 ResearchConfigTab 一并退役，四字段标签渲染归 MethodLibraryView"
+    },
+    {
+      "from": "tests/cockpit/client/research-config-source.spec.mjs",
+      "to": "tests/cockpit/shared/v55-studio-contracts.spec.mjs",
+      "reason": "2026-12-06 V5.5 ResearchConfigTab 退役，退役不变量与 Hub 替代守卫迁入 shared/v55-studio-contracts.spec.mjs"
+    },
+    {
+      "from": "tests/cockpit/client/research-config/config-feed-behavior.spec.mjs",
+      "to": "tests/cockpit/shared/v55-studio-contracts.spec.mjs",
+      "reason": "2026-12-06 V5.5 ResearchConfigTab/useConfigFeed 退役，退役不变量与等价守卫迁入 shared/v55-studio-contracts.spec.mjs"
+    },
+    {
+      "from": "tests/cockpit/client/research-config/config-feed-poll.spec.mjs",
+      "to": "tests/cockpit/shared/v55-studio-contracts.spec.mjs",
+      "reason": "2026-12-06 V5.5 useConfigFeed 退役，退役不变量与等价守卫迁入 shared/v55-studio-contracts.spec.mjs"
+    },
+    {
+      "from": "tests/cockpit/client/research-config/config-feed-session.spec.mjs",
+      "to": "tests/cockpit/shared/v55-studio-contracts.spec.mjs",
+      "reason": "2026-12-06 V5.5 useConfigFeed 退役，退役不变量与等价守卫迁入 shared/v55-studio-contracts.spec.mjs"
     }
   ]
 }

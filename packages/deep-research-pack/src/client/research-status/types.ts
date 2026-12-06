@@ -2,9 +2,11 @@
 // 被谁消费：本目录 useMemberActivity.ts 与 ResearchStatusTab 件 两消费方。
 // 怎么不改坏：FollowTarget 的 subagent 父地址形态是 host 守卫要求（纯 id 被拒——2026-10-11
 // 实测），改形状须连 follow 调用方与 vendor sessionAddress() 语义一起重校。
+import type { InputActions } from '@deepseek-ai/dsh-client-ui-conversation/client'
 import type { PropsLocale, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import type { RESEARCH_TOOL_KEYS } from '../keys.ts'
+import type { DefaultsStore } from '../defaults/store.ts'
 import type { RunSource } from '../../lib/run/run-context.ts'
 import type { RunStep, RunStepInputs } from '../../lib/run/run-fold.ts'
 import type { ProtocolFace } from '../../lib/run/protocol-fold.ts'
@@ -25,6 +27,19 @@ export type FollowTarget =
   | SessionId
   | { readonly kind: (typeof RESEARCH_TOOL_KEYS)[3]; readonly parentSessionId: SessionId; readonly childSessionId: SessionId; readonly mode: 'unknown' }
 
+/** 态势台内部子视图（进度与覆盖 ↔ 推理脉络）外部跳转请求存储。 */
+export interface StatusViewRequest {
+  readonly view: 'overview' | 'graph'
+  readonly nodeId?: string | undefined
+  readonly seq: number
+}
+
+export interface RequestedStatusViewStore {
+  get(): StatusViewRequest | null
+  clear(): void
+  subscribe(listener: () => void): () => void
+}
+
 /** 页签体注入面：journal 流 + 文件读取闭包（绑定 remote.workspaceFiles）+ 挂起显性化入口。 */
 export interface ResearchStatusTabInjected {
   readonly follow: (target: FollowTarget, signal: AbortSignal) => AsyncGenerator<JournalFrame>
@@ -40,6 +55,12 @@ export interface ResearchStatusTabInjected {
   readonly openMember?: (leadSessionId: SessionId, memberId: SessionId) => void
   /** 退出全屏 / 收起窄屏遮挡直达对话问卡（BUG-673）。 */
   readonly toggleFullscreen?: () => void
+  /** 外部请求态势台切至推理脉络视图并高亮指定节点（Primary+Shift+G / `@W3.1`）。 */
+  readonly requestedView?: RequestedStatusViewStore
+  /** 可选输入框草稿预填面（供冷静自救「向主理研究员询问进展」及嵌入式图谱追问；D18 绝不自动提交）。 */
+  readonly inputActions?: InputActions
+  /** 可选项目默认只读源（Act 2A 立项对齐期在存在已设偏好时淡雅呈现继承基线；无默认时静默）。 */
+  readonly defaultsStore?: DefaultsStore
 }
 
 /** 活标题注入面：只需要 journal 流（挂起谓词）——标题不读文件、不开面。 */

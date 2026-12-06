@@ -2,12 +2,12 @@
 //
 // 归属：住 tests/cockpit/client/ 根层，只 import src/client/* 根组件与 locales.ts（遵守 pack-mirror）。
 // 覆盖边界：
-//   ① ResearchConfigTab / ResearchFinalTab 在不改 `package.json test:spec` 的前提下穿透 primitives `.css` 渲染；
+//   ① ResearchGuideTab / ResearchFinalTab 在不改 `package.json test:spec` 的前提下穿透 primitives `.css` 渲染；
 //   ② 通用恶意 RunSource 故障矩阵（bundle / question / leads / findings / evidence / review /
 //      review-readiness / plan / final / delivered × {missing, unreadable, truncated, empty,
 //      headings-only, invalid-json, conflict}）驱动 ResearchStatusTab，断言「零伪造完成/已交付 + 显性警告 + 可点重试」；
 //   ③ ResearchFinalTab 视图切换（读者版/审计版）、缺席降级条、review 冲突徽标与 30s stale 重读条；
-//   ④ ResearchConfigTab 换一条弹窗与 DefaultsPanel 挂载；ResearchGraphTab 故障提示、版本 diff 与节点展开。
+//   ④ ResearchGuideTab 空态三步节律与一键打开；ResearchGraphTab 故障提示、版本 diff 与节点展开。
 //
 // 红证：删任一页签的故障提示、让缺失/冲突工件呈现为「已交付」、或删 retry 点击重扫 → 本文件对应测试红。
 import { afterEach, test } from 'node:test'
@@ -28,7 +28,7 @@ import {
 
 // 在 client-dom-helpers 安装好 .css ESM loader 后再加载依赖 ui-primitives (.css) 的页签
 const { ResearchFinalTab } = await import('../../../packages/deep-research-pack/src/client/ResearchFinalTab.tsx')
-const { ResearchConfigTab } = await import('../../../packages/deep-research-pack/src/client/ResearchConfigTab.tsx')
+const { ResearchGuideTab } = await import('../../../packages/deep-research-pack/src/client/ResearchGuideTab.tsx')
 
 const { render, fireEvent, cleanup, screen, act } = await loadRtl()
 const tZh = makeTranslator(zh)
@@ -228,46 +228,42 @@ test('ResearchFinalTab（CSS 模块）：读者/审计切换、降级通知条�
   assert.match(container.textContent ?? '', /仅有审计正文/)
 })
 
-test('ResearchConfigTab（CSS 模块）：渲染采用态、打开换一条弹窗并挂载 DefaultsPanel', async () => {
-  const run = makeMaliciousRunSource({ tree: structuredClone(FULL_VALID_BUNDLE) })
-  const snap = {
-    phase: 'ready', value: {}, problems: [], warnings: [],
-    methodDefault: null, methodConflict: false, methodRead: 'absent', revision: 0, pending: false, outcome: null,
-  }
-  const dummyDefaults = {
-    subscribe: () => () => {},
-    getSnapshot: () => snap,
-    refresh: async () => {},
-    setPatch: async () => {},
-    unset: async () => {},
-    clear: async () => {},
-    dispose: () => {},
-  }
-  const props = {
-    sessionId: 's-cfg',
+test('ResearchGuideTab（V5.5 替代指南针）：渲染三步研究节奏并把主入口/底层文件回退路由到 openTab replaceTab', async () => {
+  /** @type {{ kind: string; opts: unknown }[]} */
+  const opened = []
+  const { container } = render(createElement(ResearchGuideTab, /** @type {any} */ ({
     t: tZh,
-    readFile: async () => null,
-    readLibrary: async () => ({ kind: 'ok', text: '## 我的打法\n### 找来源\n- a\n### 怎么核实\n- b\n### 报告怎么写\n- c\n### 不承诺\n- d\n' }),
-    runSource: () => run.source,
-    listDir: async () => [],
-    follow: followWithWrite('demo'),
-    sendInstruction: async () => ({ ok: true, detail: 'ok' }),
-    defaults: dummyDefaults,
-    useSession: () => undefined,
-    useSessions: () => undefined,
-    useSessionStatus: () => undefined,
-    visible: true,
-  }
-  const { container } = render(createElement(ResearchConfigTab, props))
-  await flushUi(act)
-
-  assert.match(container.textContent ?? '', /研究偏好/)
-  assert.match(container.textContent ?? '', /项目默认/)
-  const switchBtn = screen.getByRole('button', { name: zh.switchMethod })
-  fireEvent.click(switchBtn)
-  await flushUi(act)
-  assert.match(document.body.textContent ?? '', /我的打法/)
-  assert.match(document.body.textContent ?? '', /事实核查/)
+    useTabInfo: () => ({
+      sidebar: { expanded: true, fullscreen: false },
+      panel: { id: 'p1' },
+      tab: {
+        id: 't-guide',
+        kind: 'guide',
+        contentId: 'guide',
+        title: 'Guide',
+        visible: true,
+        navigation: { address: 'guide', params: undefined, revision: 0 },
+        signal: new AbortController().signal,
+        actions: {
+          bindCommands: () => () => {},
+          openResource: () => {},
+          openTab: (/** @type {string} */ kind, /** @type {unknown} */ opts) => { opened.push({ kind, opts }) },
+          close: () => {},
+        },
+      },
+    }),
+  })))
+  assert.ok(container.querySelector('[data-testid="deep-research-guide"]') !== null)
+  assert.match(container.textContent ?? '', /三步节奏/)
+  const statusBtn = container.querySelector('[data-testid="guide-open-status"]')
+  const filesBtn = container.querySelector('[data-testid="guide-open-files"]')
+  assert.ok(statusBtn !== null && filesBtn !== null)
+  fireEvent.click(statusBtn)
+  fireEvent.click(filesBtn)
+  assert.deepEqual(opened, [
+    { kind: 'research-status', opts: { replaceTab: true } },
+    { kind: 'files', opts: { replaceTab: true } },
+  ])
 })
 
 test('ResearchGraphTab：followError 如实报警、版本轨看差异与节点展开', async () => {
@@ -613,36 +609,26 @@ test('BUG-404 终稿：审计版重读后 watcher 仍盯审计版（不被硬编
 // 红配方：把两处 onClick 改回 `reload(sessionId)`（adoption 不再重读）。
 test('BUG-408 配置：question.md 读失败横幅的重试真正重读 question.md', async () => {
   const run = makeMaliciousRunSource({
-    tree: { drt_cfg: { 'question.md': '# Q\n\n## 研究方法（本次实际采用）\n- 采用：事实核查\n' } },
+    tree: { drt_cfg: { 'question.md': '# 恢复后的研究课题\n\n## 研究方法（本次实际采用）\n- 采用：事实核查\n' } },
     fileFaults: { 'drt_cfg/question.md': 'unreadable' },
   })
-  const snap = {
-    phase: 'ready', value: {}, problems: [], warnings: [],
-    methodDefault: null, methodConflict: false, methodRead: 'absent', revision: 0, pending: false, outcome: null,
-  }
   const props = {
     sessionId: 's-408',
     t: tZh,
-    readFile: async () => null,
-    readLibrary: async () => ({ kind: 'ok', text: '## 我的打法\n- 找来源: a\n' }),
     runSource: () => run.source,
-    listDir: async () => [],
     follow: followWithWrite('cfg'),
-    sendInstruction: async () => ({ ok: true, detail: 'ok' }),
-    defaults: {
-      subscribe: () => () => {}, getSnapshot: () => snap, refresh: async () => {},
-      setPatch: async () => {}, unset: async () => {}, clear: async () => {}, dispose: () => {},
-    },
+    revealStatusTab: () => {},
+    openFinal: () => {},
     useSession: () => undefined,
     useSessions: () => undefined,
     useSessionStatus: () => undefined,
     visible: true,
   }
-  const { container } = render(createElement(ResearchConfigTab, props))
+  const { container } = render(createElement(ResearchStatusTab, props))
   await flushUi(act)
   assert.match(container.textContent ?? '', /读取失败/, '前置：question.md 读失败横幅在路上')
 
-  // 文件恢复：点横幅里的重试
+  // 文件恢复：点横幅里的重试（ResearchConfigTab 已于 V5.5 退役，同一不变量由 ResearchStatusTab 守卫）
   run.update({ fileFaults: {} })
   run.calls.length = 0
   const retryButtons = [...container.querySelectorAll('button')].filter((b) => b.textContent === zh.retry)
@@ -650,7 +636,7 @@ test('BUG-408 配置：question.md 读失败横幅的重试真正重读 question
   fireEvent.click(retryButtons[0])
   await flushUi(act)
   assert.ok(run.calls.some((c) => c[0] === 'read' && c[1] === 'drt_cfg/question.md'), `重试必须重读 question.md，实际读：${JSON.stringify(run.calls.map((c) => c[1]))}`)
-  assert.match(container.textContent ?? '', /事实核查/, '重读成功后应显示采用态')
+  assert.match(container.textContent ?? '', /事实核查/, '重读成功后应显示恢复后的研究问题')
   assert.doesNotMatch(container.textContent ?? '', /读取失败/)
 })
 

@@ -1,8 +1,15 @@
-import { useEffect, useMemo, useState, type ReactNode } from 'react'
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Button, Pill, Tag, type TagTone } from '@deepseek-ai/dsh-client-ui-primitives'
 import type { TranslateNS } from '@deepseek-ai/dsh-client-ui-slots'
 import type { ClaimVerdictStatus, ClaimsAuditSummary } from '../../lib/run/claims-verdicts.ts'
-import { countRiskClaims, filterClaimRows, type ClaimRiskFilter } from '../../lib/run/evidence-preview.ts'
+import {
+  countRiskClaims,
+  defaultClaimFilterOf,
+  filterClaimRows,
+  formatClaimFollowupDraft,
+  isRiskClaimStatus,
+  type ClaimRiskFilter,
+} from '../../lib/run/evidence-preview.ts'
 import css from '../ResearchFinalTab.module.css'
 
 const STATUS_TONE: Record<ClaimVerdictStatus, TagTone> = {
@@ -40,20 +47,40 @@ function verdictsWarnKeyOf(state: ClaimsAuditSummary['verdictsState']):
 }
 
 /**
- * 终稿「核查清单」视图：逐条展示 `claims.json × verdicts.json` 状态、风险筛选胶囊、反证摘录与证据卡分屏入口。
+ * 终稿「核查清单」视图（V5.5）：
+ * - 风险前置：存在待核/存疑主张时默认激活 `risk` 筛选，全绿回落 `all`；用户手动切换后轮询不覆盖（BUG-548）；
+ * - 去表层工程编号：隐藏裸 `claimId` 与文件路径，保留在 `title` / `data-claim-id` 供悬停与审计；
+ * - 闭环直连补查：每条风险主张配「针对此缺口发起 v2 补查 →」，经 `useDraftPrefill`（BUG-654 退全屏）回填真输入框。
  */
 export function ClaimsAuditView(props: {
   readonly docKey?: string | undefined
   readonly summary: ClaimsAuditSummary | null
   readonly onOpenEvidence: (relPath: string) => void
+  readonly onFollowupClaim?: ((draftText: string) => void) | undefined
+  readonly prefilledCopy?: string | null | undefined
   readonly onRetry: () => void
   readonly t: TranslateNS<'deepResearchPack'>
 }): ReactNode {
-  const { docKey, summary, onOpenEvidence, onRetry, t } = props
-  const [filter, setFilter] = useState<ClaimRiskFilter>('all')
+  const { docKey, summary, onOpenEvidence, onFollowupClaim, prefilledCopy = null, onRetry, t } = props
+  const defaultFilter = defaultClaimFilterOf(summary)
+  const [filter, setFilter] = useState<ClaimRiskFilter>(defaultFilter)
+  const userOverrodeRef = useRef(false)
+  const prevDocKeyRef = useRef(docKey)
+
   useEffect(() => {
-    setFilter('all')
-  }, [docKey])
+    if (prevDocKeyRef.current !== docKey) {
+      prevDocKeyRef.current = docKey
+      userOverrodeRef.current = false
+      setFilter(defaultFilter)
+      return
+    }
+    if (!userOverrodeRef.current) setFilter(defaultFilter)
+  }, [docKey, defaultFilter])
+
+  const selectFilter = (next: ClaimRiskFilter): void => {
+    userOverrodeRef.current = true
+    setFilter(next)
+  }
 
   const riskCount = summary === null ? 0 : countRiskClaims(summary.counts)
   const visibleRows = useMemo(
@@ -80,26 +107,26 @@ export function ClaimsAuditView(props: {
       )}
       <div className={css.claimsFilterBar} role="group" aria-label={t('finalClaimsFilterAria')} data-testid="claims-filter-bar">
         <Pill
-          active={filter === 'all'}
-          aria-pressed={filter === 'all'}
-          data-testid="claims-filter-all"
-          onClick={() => { setFilter('all') }}
-        >
-          {t('finalClaimsFilterAll', { count: String(summary.counts.total) })}
-        </Pill>
-        <Pill
           active={filter === 'risk'}
           aria-pressed={filter === 'risk'}
           data-testid="claims-filter-risk"
-          onClick={() => { setFilter('risk') }}
+          onClick={() => { selectFilter('risk') }}
         >
           {t('finalClaimsFilterRisk', { count: String(riskCount) })}
+        </Pill>
+        <Pill
+          active={filter === 'all'}
+          aria-pressed={filter === 'all'}
+          data-testid="claims-filter-all"
+          onClick={() => { selectFilter('all') }}
+        >
+          {t('finalClaimsFilterAll', { count: String(summary.counts.total) })}
         </Pill>
         <Pill
           active={filter === 'supported'}
           aria-pressed={filter === 'supported'}
           data-testid="claims-filter-supported"
-          onClick={() => { setFilter('supported') }}
+          onClick={() => { selectFilter('supported') }}
         >
           {t('finalClaimsFilterSupported', { count: String(summary.counts.supported) })}
         </Pill>
@@ -113,27 +140,57 @@ export function ClaimsAuditView(props: {
       </div>
       {visibleRows.length === 0 ? (
         <div className={css.claimsMessage} data-testid="claims-filter-empty">{t('finalClaimsFilterEmpty')}</div>
-      ) : visibleRows.map((row, rowIdx) => (
-        <article key={`${row.claimId}:${rowIdx}`} className={css.claimCard} data-claim-status={row.status}>
-          <div className={css.claimHeader}>
-            <strong>{row.claimId}</strong>
-            <Tag tone={STATUS_TONE[row.status]}>{statusLabelOf(row.status, t)}</Tag>
-            {row.critical && <Tag tone="info">{t('finalClaimCritical')}</Tag>}
-          </div>
-          <div className={css.claimText}>{row.text}</div>
-          {row.reason !== null && <div className={css.claimReason}>{row.reason}</div>}
-          {row.quote !== null && <blockquote className={css.claimQuote}>{row.quote}</blockquote>}
-          {row.evidence.length > 0 && (
-            <div className={css.claimRefs}>
-              {row.evidence.map((ref, refIdx) => (
-                <Pill key={`${ref}:${refIdx}`} title={ref} className={css.claimRefPill} onClick={() => onOpenEvidence(ref)}>
-                  <span className={css.claimRefText}>{ref}</span>
-                </Pill>
-              ))}
+      ) : visibleRows.map((row, rowIdx) => {
+        const isRisk = isRiskClaimStatus(row.status)
+        const draftPrompt = isRisk && onFollowupClaim !== undefined ? formatClaimFollowupDraft(row, t) : null
+        const alreadyDrafted = draftPrompt !== null && prefilledCopy === draftPrompt
+        return (
+          <article
+            key={`${row.claimId}:${rowIdx}`}
+            className={css.claimCard}
+            data-claim-status={row.status}
+            data-claim-id={row.claimId}
+            title={row.claimId}
+          >
+            <div className={css.claimHeader}>
+              <Tag tone={STATUS_TONE[row.status]}>{statusLabelOf(row.status, t)}</Tag>
+              {row.critical && <Tag tone="info">{t('finalClaimCritical')}</Tag>}
             </div>
-          )}
-        </article>
-      ))}
+            <div className={css.claimText}>{row.text}</div>
+            {row.reason !== null && <div className={css.claimReason}>{row.reason}</div>}
+            {row.quote !== null && <blockquote className={css.claimQuote}>{row.quote}</blockquote>}
+            {(row.evidence.length > 0 || draftPrompt !== null) && (
+              <div className={css.claimActionsRow}>
+                {row.evidence.length > 0 && (
+                  <div className={css.claimRefs}>
+                    {row.evidence.map((ref, refIdx) => (
+                      <Pill
+                        key={`${ref}:${refIdx}`}
+                        title={ref}
+                        data-claim-ref={ref}
+                        className={css.claimRefPill}
+                        onClick={() => onOpenEvidence(ref)}
+                      >
+                        <span className={css.claimRefText}>{t('finalClaimSourceCount', { index: String(refIdx + 1) })}</span>
+                      </Pill>
+                    ))}
+                  </div>
+                )}
+                {draftPrompt !== null && onFollowupClaim !== undefined && (
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    data-testid="claim-followup-btn"
+                    onClick={() => { onFollowupClaim(draftPrompt) }}
+                  >
+                    {alreadyDrafted ? t('finalClaimFollowupPrefilled') : t('finalClaimFollowupBtn')}
+                  </Button>
+                )}
+              </div>
+            )}
+          </article>
+        )
+      })}
     </div>
   )
 }

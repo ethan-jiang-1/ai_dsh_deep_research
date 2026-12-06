@@ -160,6 +160,8 @@ export function scanPrograms(programs, packRoot = PACK) {
     localeInIoEffect: [],
     /** @type {string[]} */
     unsafeOnClickArg: [],
+    /** @type {string[]} */
+    inlineStreamProp: [],
   }
   const legacyCounts = new Map()
   const typeEscapeCounts = new Map()
@@ -486,6 +488,20 @@ export function scanPrograms(programs, packRoot = PACK) {
           }
         }
 
+        // 13. Forbid inline arrow/function expressions passed to `follow={...}` or `runSource={...}` JSX props
+        // (V5.5 adversarial catch: `follow={(sid, sig) => props.follow(sid, sig)}` recreates function identity on every
+        // parent render and tears down/resubscribes child stream effects in a loop).
+        if (rel.startsWith('src/client/')
+          && ts.isJsxAttribute(node)
+          && (node.name.getText(sf) === 'follow' || node.name.getText(sf) === 'runSource')
+          && node.initializer
+          && ts.isJsxExpression(node.initializer)
+          && node.initializer.expression
+          && (ts.isArrowFunction(node.initializer.expression) || ts.isFunctionExpression(node.initializer.expression))) {
+          const lc = sf.getLineAndCharacterOfPosition(node.getStart(sf))
+          issues.inlineStreamProp.push(`${rel}:${lc.line + 1} 禁止在 JSX 属性 ${node.name.getText(sf)}={...} 传入内联函数——每次父重渲染都会重置引用并撕毁子组件流订阅/扫描（请直传稳定引用或 useCallback）`)
+        }
+
         ts.forEachChild(node, visit)
       }
       visit(sf)
@@ -586,6 +602,7 @@ test('semantic-guardrails：packages/deep-research-pack/src 领域语义门禁�
     ...result.issues.uiChokePointBypass,
     ...result.issues.localeInIoEffect,
     ...result.issues.unsafeOnClickArg,
+    ...result.issues.inlineStreamProp,
   ]
   assert.equal(all.length, 0, `领域语义守卫发现 ${all.length} 处违约：\n${all.join('\n')}`)
 })
@@ -719,6 +736,12 @@ test('semantic-guardrails 反证：四类变异注入必须各自转红（虚拟
   assert.equal(v12a.issues.unsafeOnClickArg.length, 1, 'onClick={openStatus} 非 Event 首参必须红（防 BUG-652）')
   assert.equal(v12ok.issues.unsafeOnClickArg.length, 0, '箭头包装 () => openStatus() 不得误伤')
   assert.equal(v12ok2.issues.unsafeOnClickArg.length, 0, '合法 MouseEvent 处理器不得误伤')
+
+  // 13. 禁止 JSX 属性 follow / runSource 传入内联箭头/函数表达式（防父重渲染撕毁子组件流订阅）
+  const v13a = scanVirtualSource('src/client/HostTab.tsx', 'function Child(_p: { follow: (id: string) => void; runSource: (id: string) => void }) { return null }\nexport function HostTab(p: { follow: (id: string) => void; runSource: (id: string) => void }) { return <Child follow={(id) => p.follow(id)} runSource={(id) => p.runSource(id)} /> }')
+  const v13ok = scanVirtualSource('src/client/HostTab.tsx', 'function Child(_p: { follow: (id: string) => void; runSource: (id: string) => void }) { return null }\nexport function HostTab(p: { follow: (id: string) => void; runSource: (id: string) => void }) { return <Child follow={p.follow} runSource={p.runSource} /> }')
+  assert.equal(v13a.issues.inlineStreamProp.length, 2, 'JSX 内联 follow/runSource 箭头函数必须红')
+  assert.equal(v13ok.issues.inlineStreamProp.length, 0, '直传稳定 follow/runSource 引用不得误伤')
 })
 
 test('semantic-guardrails 负例：readArtifact/deriveSteps/deriveBusinessBrief 非法组合编译期即红', () => {

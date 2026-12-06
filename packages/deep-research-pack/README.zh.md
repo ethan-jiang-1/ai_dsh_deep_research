@@ -112,9 +112,9 @@ dsh --profile deep-research --no-open --port 0
 `patch: entry "…" not found`。真实启动必须打印一个 `dsh web:` token URL，且不含
 `did not activate` 或 `ERR_MODULE_NOT_FOUND`。在 UI 中，本包以“深度研究”出现并带图标；
 左侧会话列表自带 Host `researchRun` 投影状态标，空白首屏提供意图起题卡与 Hero 轻选配；
-顶栏提供状态胶囊，右侧栏提供研究状态（阶段自适应焦点卡与可下钻质量雷达）、配置、图谱（全屏宽画布 DAG）、
-终稿（全屏三栏精读、150ms 悬停证据溯源与 Claim 风险过滤）和证据卡阅读页签；输入框支持 `/lens`、
-`/method`、`/research-defaults`、`/hub` 与 `@` 证据/计划引用胶囊及快捷键；全局研究工作台提供跨会话防串台的档案、方法库与研究透镜。
+顶栏提供状态胶囊，右侧栏提供研究状态（阶段自适应焦点卡、可下钻质量雷达与内置推理脉络切换）、
+终稿（全屏三栏精读、150ms 悬停证据溯源、风险前置核查清单与版本切换）、证据卡阅读页签及研究引导页；输入框支持 `/lens`、
+`/method`、`/research-defaults`、`/hub` 与 `@` 证据/计划引用胶囊及快捷键；全局研究工作台提供全部研究智库与研究打法偏好。
 
 ### 配置
 
@@ -128,12 +128,12 @@ dsh --profile deep-research --no-open --port 0
 - **工作区与上次会话**位于 `$DSH_HOME/deep-research/settings.json`，这是包自有的 home 文件，不是
   DSH 全局设置。解析顺序：`DEEP_RESEARCH_WORKSPACE` → 该文件 → 首屏选择器。
 - **项目研究默认**在 `<workspace>/research-defaults.json`，只影响下一场研究的 HITL1 推荐。入口 =
-  composer 的「研究默认」按钮、研究配置页签，或 `/research-defaults`。字段缺席 = 自动：由 Lead
+  composer 的「研究默认」按钮（仅非自动或异常时显示）、全局工作台「研究打法与偏好」，或 `/research-defaults`。字段缺席 = 自动：由 Lead
   按题型判断；文件不写 `auto`。方法默认仍住 `method-library.md`。
 - **凭据**来自 DSH：Models 页、凭据服务、环境变量，或 `$DSH_HOME/.credentials.yaml`。本包从不打包
   或转发 key。搜索使用 `DEEPSEEK_API_KEY`；抓取回退解析同一个 ref，缺失时报告
   `fallback unavailable`。
-- **本 bundle 还会动到的 host 级行**：关闭 base 的 `ui-trajectory`、`ui-sidebar-terminal`、`ui-schedule`、`entry-customization`、`ui-plugin-manager`、`ui-sidebar` 与 `ui-agent-preset`（以极薄研究侧栏壳替代通用侧栏，并为单入口 Lead 移除预设选择器）、把 profile 缺省语言钉到 `zh`（`locale`）、把 `lead` 设为预设默认（`agent-preset-registry`）、给 `llm-deepseek` 的有界重试并入 `MALFORMED_RESPONSE`、把 `web` 的搜索/抓取钉到 `deepseek-search-api` / `deepseek-fallback-fetch`，让 `session-query-sqlite` 走 `:memory:` + 首次搜索开索引，并把 `permission` 收窄到 `read-only` / `workspace-write` 两档、缺省 `workspace-write`（删除 vendor 的 `danger-full-access` 预设——不再存在一键免审批的宿主全权）；这些对**整个 profile** 生效，不只本包的会话。
+- **本 bundle 还会动到的 host 级行**：关闭 base 侧开发与工程 UI 面 `ui-trajectory`、`ui-sidebar-terminal`、`ui-schedule`、`entry-customization`、`ui-plugin-manager`、`ui-sidebar`、`ui-agent-preset`、`ui-goal`、`ui-settings-web-search`、`ui-permission`、`ui-skill`、`ui-plan`、`ui-cordis`、`ui-jobs`、`ui-workflow-run`、`session-log-download`、`command-feedback`、`ui-message-feedback`、`ui-open-in-app`、`ui-settings-plugins`、`ui-settings-plugin-inventory`、`ui-settings-shell`、`ui-settings-agent-loop`、`ui-settings-subagent`、`ui-shortcuts` 与 `ui-settings-session-log`（以极薄研究侧栏壳替代通用侧栏、单入口 Lead 零预设选择器、设置页收敛为通用 + 模型，并保留底层快捷键服务 `shortcuts`），把 `ui-chat` 设为紧凑会话与性能展示（`transcriptView: compact`、`performanceUsage: compact`）、把 profile 缺省语言钉到 `zh`（`locale`）、把 `lead` 设为预设默认（`agent-preset-registry`）、给 `llm-deepseek` 的有界重试并入 `MALFORMED_RESPONSE`、把 `web` 的搜索/抓取钉到 `deepseek-search-api` / `deepseek-fallback-fetch`，让 `session-query-sqlite` 走 `:memory:` + 首次搜索开索引，并把 `permission` 收窄到 `read-only` / `workspace-write` 两档、缺省 `workspace-write`（删除 vendor 的 `danger-full-access` 预设——不再存在一键免审批的宿主全权）；这些对**整个 profile** 生效，不只本包的会话。
 
 ### 升级与回退
 

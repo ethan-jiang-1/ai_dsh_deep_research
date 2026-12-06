@@ -21,6 +21,8 @@ export interface StudioInspectorPaneProps {
   readonly inspectedEntry: EvidencePreviewEntry | null
   readonly onInspectEvidence: (relPath: string) => void
   readonly onOpenEvidenceSplit: (relPath: string) => void
+  readonly onFollowupClaim?: ((draftText: string) => void) | undefined
+  readonly prefilledCopy?: string | null | undefined
   readonly onRetryEvidence: () => void
   readonly onRetryClaims: () => void
   readonly t: TranslateNS<'deepResearchPack'>
@@ -29,7 +31,7 @@ export interface StudioInspectorPaneProps {
 export function StudioInspectorPane(props: StudioInspectorPaneProps): ReactNode {
   const {
     docKey, mode, onChangeMode, claimsSummary, inspectedRelPath, inspectedEntry,
-    onInspectEvidence, onOpenEvidenceSplit, onRetryEvidence, onRetryClaims, t,
+    onInspectEvidence, onOpenEvidenceSplit, onFollowupClaim, prefilledCopy, onRetryEvidence, onRetryClaims, t,
   } = props
   const controlId = useId()
   return (
@@ -56,6 +58,8 @@ export function StudioInspectorPane(props: StudioInspectorPaneProps): ReactNode 
               onInspectEvidence(rel)
               onChangeMode('evidence')
             }}
+            onFollowupClaim={onFollowupClaim}
+            prefilledCopy={prefilledCopy}
             onRetry={onRetryClaims}
             t={t}
           />

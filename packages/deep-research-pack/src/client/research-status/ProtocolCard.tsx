@@ -5,6 +5,7 @@ import type { ProtocolFace } from '../../lib/run/protocol-fold.ts'
 import type { Authority, EffortBand, OutputShape, Recency, SourceFamily } from '../../lib/workspace/research-defaults.ts'
 import { displayNameOf } from '../builtin-display.ts'
 import { AUTHORITY_LABEL, DEPTH_LABEL, FAMILY_LABEL, RECENCY_LABEL, SHAPE_LABEL } from '../defaults/labels.ts'
+import type { BlueprintTrack } from './status-state.ts'
 import css from './status.module.css'
 
 function protocolStatusText(status: string, t: TranslateNS<'deepResearchPack'>): string {
@@ -84,16 +85,19 @@ function protocolCriticText(critic: string, t: TranslateNS<'deepResearchPack'>):
 }
 
 /**
- * HITL1 研究契约摘要卡：展示 `protocol.json` 解码后的研究方法、信源范围、深度预算与质量门槛；
- * 当读取异常/空/非法时显性降级并带重试入口。
+ * Act 2B 顾问立项蓝图卡：
+ * 表层呈现 3 句高管立项承诺（查清什么 / 怎么防偏核验 / 交付给你什么）+ 真实读盘解析的并行调研支线；
+ * 完整 `protocol.json` 工程参数收进可展开详情；读异常/空/非法维持严格五态降级与重试。
  */
 export function ProtocolCard(props: {
   readonly protocol: ProtocolFace
   readonly hitlPending: boolean
+  readonly questionLine?: string | null
+  readonly tracks?: readonly BlueprintTrack[]
   readonly onRetry: () => void
   readonly t: TranslateNS<'deepResearchPack'>
 }): ReactNode {
-  const { protocol, hitlPending, onRetry, t } = props
+  const { protocol, hitlPending, questionLine = null, tracks = [], onRetry, t } = props
   if (protocol.state === 'absent') {
     if (!hitlPending) return null
     return (
@@ -139,6 +143,10 @@ export function ProtocolCard(props: {
       ? c.method.libraryName
       : displayNameOf(c.method.id, t))
   const effortText = c.effort !== null ? protocolEffortSummary(c.effort, t) : null
+  const effortBandOnly = c.effort?.band !== null && c.effort?.band !== undefined
+    ? protocolEffortText(c.effort.band, t)
+    : null
+  const scopeText = c.sourceScope !== null ? protocolScopeText(c.sourceScope, t) : null
   const outputText = c.output !== null ? protocolOutputSummary(c.output, t) : null
   const gateParts = c.gates === null
     ? []
@@ -147,6 +155,16 @@ export function ProtocolCard(props: {
         c.gates.claimVerification === 'on' ? t('statusProtocolClaimsOn') : null,
         c.gates.critic !== null ? protocolCriticText(c.gates.critic, t) : null,
       ].filter((item): item is string => item !== null && item !== '')
+  const humanVerifyParts = [
+    scopeText !== null && scopeText !== t('statusProtocolAuto') ? scopeText : null,
+    c.gates?.critic !== null && c.gates?.critic !== undefined ? protocolCriticText(c.gates.critic, t) : null,
+    c.gates?.claimVerification === 'on' ? t('statusProtocolClaimsOn') : null,
+  ].filter((item): item is string => item !== null && item !== '')
+  const scopePromise = (questionLine !== null && questionLine.trim() !== '' ? questionLine.trim() : null) ?? methodLabel
+  const verifyPromise = humanVerifyParts.length > 0 ? humanVerifyParts.join(' · ') : t('statusBlueprintVerifyAuto')
+  const deliverPromise = [outputText, effortBandOnly].filter((item): item is string => item !== null && item !== '').join(' · ')
+    || t('statusBlueprintDeliverAuto')
+
   return (
     <div className={css.protocolCard} data-testid="research-protocol-card" data-protocol-state="ok">
       <div className={css.protocolHeader}>
@@ -154,36 +172,74 @@ export function ProtocolCard(props: {
         <Tag tone={statusTone}>{protocolStatusText(c.status, t)}</Tag>
         {c.version !== null && <span className={css.versionTag}>v{String(c.version)}</span>}
       </div>
-      <div className={css.protocolGrid}>
-        {methodLabel !== null && (
-          <div><span className={css.protocolKey}>{t('statusProtocolMethod')}</span> {methodLabel}</div>
-        )}
-        {effortText !== null && (
-          <div>
-            <span className={css.protocolKey}>{t('statusProtocolEffort')}</span> {effortText}
+
+      {/* 表层：3 句高管立项承诺 */}
+      <div className={css.blueprintPromises} data-testid="protocol-promises">
+        {scopePromise !== null && (
+          <div className={css.promiseRow}>
+            <span className={css.promiseLabel}>{t('statusBlueprintPromiseScope')}</span>
+            <span className={css.promiseText}>{scopePromise}</span>
           </div>
         )}
-        {c.sourceScope !== null && (
-          <div>
-            <span className={css.protocolKey}>{t('statusProtocolScope')}</span> {protocolScopeText(c.sourceScope, t)}
-          </div>
-        )}
-        {outputText !== null && (
-          <div data-testid="protocol-output">
-            <span className={css.protocolKey}>{t('statusProtocolOutput')}</span> {outputText}
-          </div>
-        )}
-        {gateParts.length > 0 && (
-          <div>
-            <span className={css.protocolKey}>{t('statusProtocolGates')}</span> {gateParts.join(' · ')}
-          </div>
-        )}
-        {c.deviations.length > 0 && (
-          <div data-testid="protocol-deviations">
-            <span className={css.protocolKey}>{t('statusProtocolDeviations')}</span> {c.deviations.join(' · ')}
-          </div>
-        )}
+        <div className={css.promiseRow}>
+          <span className={css.promiseLabel}>{t('statusBlueprintPromiseVerify')}</span>
+          <span className={css.promiseText}>{verifyPromise}</span>
+        </div>
+        <div className={css.promiseRow}>
+          <span className={css.promiseLabel}>{t('statusBlueprintPromiseDeliver')}</span>
+          <span className={css.promiseText}>{deliverPromise}</span>
+        </div>
       </div>
+
+      {/* 真实读盘解析的并行调研支线（plan.md / topics.md；缺失时不虚构） */}
+      {tracks.length > 0 && (
+        <div className={css.blueprintTracks} data-testid="protocol-tracks">
+          <div className={css.blueprintTracksTitle}>{t('statusBlueprintTracksTitle')}</div>
+          <ul className={css.blueprintTrackList}>
+            {tracks.map((track) => (
+              <li key={track.id} className={css.blueprintTrackItem} title={track.id}>
+                <span className={css.blueprintTrackDot} aria-hidden="true" />
+                <span>{track.label}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+
+      {/* 完整协议参数渐进披露（保留全部字段供审计与高阶核对） */}
+      <details className={css.protocolDetails}>
+        <summary className={css.protocolDetailsSummary}>{t('statusBlueprintDetailsToggle')}</summary>
+        <div className={css.protocolGrid}>
+          {methodLabel !== null && (
+            <div><span className={css.protocolKey}>{t('statusProtocolMethod')}</span> {methodLabel}</div>
+          )}
+          {effortText !== null && (
+            <div>
+              <span className={css.protocolKey}>{t('statusProtocolEffort')}</span> {effortText}
+            </div>
+          )}
+          {scopeText !== null && (
+            <div>
+              <span className={css.protocolKey}>{t('statusProtocolScope')}</span> {scopeText}
+            </div>
+          )}
+          {outputText !== null && (
+            <div data-testid="protocol-output">
+              <span className={css.protocolKey}>{t('statusProtocolOutput')}</span> {outputText}
+            </div>
+          )}
+          {gateParts.length > 0 && (
+            <div>
+              <span className={css.protocolKey}>{t('statusProtocolGates')}</span> {gateParts.join(' · ')}
+            </div>
+          )}
+          {c.deviations.length > 0 && (
+            <div data-testid="protocol-deviations">
+              <span className={css.protocolKey}>{t('statusProtocolDeviations')}</span> {c.deviations.join(' · ')}
+            </div>
+          )}
+        </div>
+      </details>
     </div>
   )
 }

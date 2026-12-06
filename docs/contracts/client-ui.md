@@ -21,7 +21,7 @@
 <a id="cockpit-surface"></a>
 ### 2.0 出厂面契约（哪些出厂入口在、哪些不在）
 
-研究界面是**一张白名单**，用 Loader 第一类语义（后置 bundle 层按 id `disabled: true`）关面，不用 CSS 隐藏。机检守卫 = [bundle-composition](../../tests/vendor/bundle-composition.vendor.spec.mjs)（零跳过 + 白名单两侧）；像素面归真 Web 证据。
+研究界面是**一张白名单**，用 Loader 第一类语义（后置 bundle 层按 id `disabled: true`）关面，不用 CSS 隐藏。机检守卫 = L0 `surface-disabled-sync`（`cordis.patch.yml` ↔ `SURFACE_HIDDEN` ↔ 本节 ↔ 双语包 README 四方全等 + Host 引擎不可禁用护栏）+ [bundle-composition](../../tests/vendor/bundle-composition.vendor.spec.mjs)（真 Loader 零跳过 + 两侧白名单与 Host 共存实检）；像素面归真 Web 证据。
 
 | 面 | 出厂行 | 状态 | 为什么 |
 |---|---|---|---|
@@ -32,7 +32,10 @@
 | 左栏 插件管理 | `ui-plugin-manager` | 关 | 研究 profile 的插件装卸统一走 CLI，界面保持纯研究导航 |
 | 左栏 通用壳 | `ui-sidebar` | 关 | 由本包极薄研究侧栏壳（`ResearchSidebarShell` + `ResearchHeaderLeading`）替代，原样声明 8 个标准子槽，主入口改为「新研究」 |
 | 预设选择器与设置页 | `ui-agent-preset` | 关 | 单用户入口（`lead`）无需选角色；关面后 Hero 静默退场、移除 Settings「Agent 预设」及 `cordis` 后门，Host 11 个预设保持原生注册 |
-| 主区 对话 | `ui-chat` | 留 | 研究的入口与出口 |
+| 目标条 / 联网设置 / 权限切换（P0 护栏） | `ui-goal`、`ui-settings-web-search`、`ui-permission` | 关 | 保留 Host `tool-goal`、D31 `deepseek-fallback-fetch` 与 `workspace-write`，堵死前端暂停击穿状态机、保存覆写抓取回退与误切只读三条 P0 暗门 |
+| 内部 SOP 技能、工程画布与顶栏外链 | `ui-skill`、`ui-plan`、`ui-cordis`、`ui-jobs`、`ui-workflow-run`、`session-log-download`、`command-feedback`、`ui-message-feedback`、`ui-open-in-app` | 关 | 隐藏内部英文 SOP 技能（保 Host `tool-skill`）、开发者命令与会话顶栏外部应用入口，使 `/` 收口于纯研究指令 |
+| 开发者与系统设置页 | `ui-settings-plugins`、`ui-settings-plugin-inventory`、`ui-settings-shell`、`ui-settings-agent-loop`、`ui-settings-subagent`、`ui-shortcuts`、`ui-settings-session-log` | 关 | 设置弹窗收敛为「通用设置 + 模型」消费级双栏（保留底层 `shortcuts` 服务与 `preset-fallback.ts` 零副作用兜底字典）；通用设置内 `open-document` 与 `developer-tools` 由 `preset-surface.ts` 借原生 `SlotCore priority: -1` 遮蔽 |
+| 主区 对话 | `ui-chat` | 留（`compact`） | 研究的入口与出口；bundle patch 声明 `transcriptView: compact` 与 `performanceUsage: compact`，静默研究期避免工具瀑布刷屏 |
 | 右栏 文件树 | `ui-sidebar-files` | 留 | 终稿页签读 `workspaceFiles`；保留盘上可见性 |
 | 右栏 浏览器 | `ui-sidebar-browser` | 上游关（非 desktop） | 沿用 DSH profile 关面机制 |
 
@@ -43,33 +46,33 @@
 | Host 研究态势投影 | src/index.ts / research-projection.ts | Host `sessionProjections` 纯增量折算 `researchRun` 跨会话态势 | [§2.1](#cockpit-1) |
 | 左栏研究侧栏壳与参谋台 | ResearchSidebarShell.tsx / ResearchSidebarBrowser.tsx / SidebarBrowserSections.tsx / useSidebarSessionActions.ts / sidebar-partition.ts | 极薄 `sidebar`+`shell.leading` 壳（「新研究」+ `sidebar.panellist.actions` 更多菜单）+ `sidebar.workspaces`（`priority: -1`）三段隔离（进行中 / 研究报告直达简报 / 折叠其他对话）+ 可恢复已归档抽屉 | [§2.1](#cockpit-1) |
 | 左栏会话研究态 | ResearchSessionRow.tsx | `sidebar.session.row.leading` / `hover` 状态标与右键开终稿 | [§2.1](#cockpit-1) |
-| 研究状态页签 | ResearchStatusTab.tsx / QualityRadar.tsx | 3 层阶段自适应焦点卡 + 可下钻质量雷达 + 矢量活动流 | [§2.1](#cockpit-1) |
+| 研究状态页签 | ResearchStatusTab.tsx / ProtocolCard.tsx / InheritedBaselineCard.tsx / QualityRadar.tsx / StatusRecoveryBanners.tsx / StatusActivitySection.tsx | 一眼三看态势台（2A 继承研究基线 + 2B 顾问立项蓝图 + 信源含金量比例条 + 真议题雷达 + Critic 严谨自愈卡 + 断流双键冷静自救 + 顶部 `进度与覆盖 ↔ 推理脉络` 嵌入切换） | [§2.1](#cockpit-1) |
 | 流失败恢复指引 | stream-failure.ts | 上游流畸形死亡的人话恢复横幅 | [§2.1](#cockpit-1) |
 | 品牌（虎鲸 Orca） | BrandMark.tsx | 侧栏与空首屏 Hero 品牌标/品牌名槽 | [§2.2](#cockpit-4) |
 | 面板数据面 | config-tables.ts | 内置打法、判型映射、底线与领域示范纯常量 | [§2.3](#cockpit-6) |
-| 研究配置页签 | ResearchConfigTab.tsx | 右栏精简摘要页签 + 项目默认面板（[research-config-tab](../../notes/implemented/feature/2026-10-12-research-config-tab.md) / [project-research-defaults](../../notes/implemented/feature/2026-11-12-project-research-defaults.md)） | [§2.3](#cockpit-6) |
-| 项目默认按钮 | DefaultsButton.tsx | composer 左侧状态按钮与 store 同步 | [§2.3](#cockpit-6) |
-| 全局研究工作台与方法库 | ResearchHubPanel.tsx / RunsView.tsx / MethodLibraryView.tsx | 全局唯一 Hub（Runs 按归属会话跳转 / 方法库 / 透镜）+ Method Editor 写库队列 | [§2.4](#cockpit-7) |
-| 研究图谱页签 | ResearchGraphTab.tsx / DagMap.tsx | 右栏只读 SVG DAG（含子问题摘要、角色标识与全屏宽画布）、版本轨与覆盖率 | [§2.5](#cockpit-8) |
-| 终稿精读台 | ResearchFinalTab.tsx / FinalToolbar.tsx / BriefView.tsx / CitationHoverLayer.tsx / StudioInspectorPane.tsx | 单工具栏 + 视觉简报/16:9 演示与独立 HTML 导出 + 全屏三栏精读 + 150ms 悬停证据溯源 + Claim 风险过滤 | [§2.6](#cockpit-9) |
+| 右栏研究引导页 | ResearchGuideTab.tsx | 官方 `sidebar.right.tab.guide` 链槽替代 shipped 指南针，三步研究节奏 + 底层文件回退 | [§2.1](#cockpit-1) |
+| 项目默认与按钮 | DefaultsPanel.tsx / DefaultsButton.tsx | 工作区项目默认面板（收归全局工作台「研究打法与偏好」）+ 条件显性 composer 胶囊（[project-research-defaults](../../notes/implemented/feature/2026-11-12-project-research-defaults.md)） | [§2.3](#cockpit-6) |
+| 全局研究工作台与方法库 | ResearchHubPanel.tsx / RunsView.tsx / MethodLibraryView.tsx | 全局两段式 Hub（全部研究智库 / 研究打法与偏好含 8 视角抽屉）+ Method Editor 写库队列 | [§2.4](#cockpit-7) |
+| 推理脉络（嵌入式图谱） | ResearchGraphTab.tsx / DagMap.tsx | 并入「研究状态」顶部 `进度与覆盖 ↔ 推理脉络` 切换的只读 SVG DAG、版本轨与追问预填 | [§2.5](#cockpit-8) |
+| 终稿精读台 | ResearchFinalTab.tsx / FinalToolbar.tsx / FinalStatusBanners.tsx / BriefView.tsx / CitationHoverLayer.tsx / StudioInspectorPane.tsx | 独立核查背书带 + 稀疏版本切换（`v1 → v2`）+ 宽幕精读自动单次进入与 `← 返回对话分屏` + 150ms 悬停证据溯源 + 风险前置核查与退全屏补查闭环 | [§2.6](#cockpit-9) |
 | 证据卡阅读页签 | ResearchEvidenceTab.tsx | 认领 `evidence/*.md`，展示 8 字段与 Question List | [§2.6](#cockpit-9) |
 | Composer 指令流与快捷键 | research-commands.ts / research-triggers.tsx / research-shortcuts.ts | `/` 模糊命令弹窗、`@` 证据/计划引用胶囊与跨平台快捷键 | [§2.7](#cockpit-10) |
 | 浏览器 RunSource 适配器 | run-source-browser.ts | `workspaceFiles` → `RunSource`（含工作区 `root`、区分 missing 与 unreadable） | [§2.7](#cockpit-10) |
 | 研究语义工具卡 | ResearchToolCard.tsx | 原生 `<WebBlock>` 检索/抓取结果卡 + 组队/波次扇出卡 | [§2.7](#cockpit-13) |
 | 挂起显性化与装配入口 | index.ts | `scoped.effect` 装配全部槽位；挂起时自动展开右栏 | [§2.7](#cockpit-14) |
 | keyed 常量 | keys.ts | 全部槽名/页签键/命令/快捷键/wire 工具名族的唯一正本（`client-keys` 把守） | [§2.7](#cockpit-15) |
-| 意图首屏与 Hero 选配 | StartCard.tsx / HeroResearchOptions.tsx | 空白会话 Hero 同行选配胶囊 + 标签化起题灵感卡与最近 Run 续接条 | [§2.8](#cockpit-17) |
-| 单入口预设面收口 | preset-surface.ts / NonLeadHeaderBadge.tsx / preset-fallback.ts | `settings.agentPreset` 8 条双语兜底字典、脏 `selectedDefault` 幂等自愈回 `lead`、非 Lead 顶层会话只读提示标 | [§2.8](#cockpit-17) |
+| 意图首屏与 Hero 选配 | StartCard.tsx / HeroResearchOptions.tsx | 空白会话 Hero 同行选配胶囊 + 带预期产出微标的起题灵感卡与最近 Run 续接条 | [§2.8](#cockpit-17) |
+| 单入口预设面与消费设置收口 | preset-surface.ts / NonLeadHeaderBadge.tsx / preset-fallback.ts | 原生 `SlotCore priority: -1` 遮蔽通用设置工程项、`settings.agentPreset` 双语兜底字典、脏 `selectedDefault` 幂等自愈回 `lead`、非 Lead 顶层会话只读提示标 | [§2.8](#cockpit-17) |
 | 启动工作区恢复 | startup.ts | 挂载后选/切研究工作区与空白 Lead 会话 | [§2.8](#cockpit-18) |
 
 ### 「研究状态」页签 3 层阶段自适应架构（自上而下）
 
 | 层 | 职责 |
 |---|---|
-| 异常与告警置顶 | HITL 挂起横幅 / 流失败恢复横幅 / 工件读异常提示保留最高优先级置顶 |
-| 顶层 · 阶段焦点卡（Focus Hero） | 按阶段只突出当下唯一焦点：立项期置顶 `ProtocolCard` 契约草案；推进期展示紧凑 `TrackRail` + 当前波次与有效证据计数；审阅期展示 Critic 核查就绪度与分屏审阅主按钮；已交付展示交付印章与「沉浸精读终稿」主按钮 |
-| 中层 · 交互式 `QualityRadar` | Topic × Lens 质量矩阵；点击命中单元格就地展开证据微列表（质量等级 `A–D`、`LinkIconMedium` 站点图标、标题，点击直开 `ResearchEvidenceTab`）；缺口格悬停 `Tooltip` 说明盲区透镜 |
-| 底层 · 矢量活动流与队员直达 | 以 `ui-primitives` 矢量图标与 `StateDot` 分组呈现检索/抓取/组队/交付动态，支持点击产物跳转；经 `agentTeam` 投影提供队员动态折叠区与一键跳转队员子会话 |
+| 顶部切换与异常/安心置顶 | 顶部 `SegmentedControl` 提供 `进度与覆盖 ↔ 推理脉络` 嵌入式视图切换；HITL 挂起横幅 / Critic 严谨自愈琥珀卡（自主推进期未交付且 `reviewVerdict === 'fail'` 时不误报红字警戒） / 断流与停摆双键冷静自救卡（承诺盘上证据安全，提供「重新同步进度」与「向主理研究员询问进展 →」预填） / 静默推进免打扰安心条 |
+| 顶层 · 阶段焦点卡与 2A/2B 立项卡 | 2A 期若工作区存在生效项目默认或库默认，由 `InheritedBaselineCard` 淡雅列出「本次将继承的研究基线」（纯自动态保持完全静默，严守不伪造未提交问答草稿）；2B 期真实读盘 `question.md`/`plan.md`/`topics.md`/`protocol.json` 展示 `ProtocolCard` 3 句高管承诺与中文并行支线（原始参数收进 `<details>`）；推进期展示紧凑 `TrackRail` 与分工；审阅期实时跃迁至 HITL2 时单次自动直达预审终稿（窄屏 `<768px` 与历史会话回看让路）；已交付展示交付印章与精读主按钮 |
+| 中层 · 可视化 `QualityRadar` | 顶部可视化一手/二手/三手/弱源含金量比例条（取代裸工程缩写）+ 真中文议题名 × Lens 质量矩阵；点击命中单元格就地展开证据微列表，缺口格悬停说明盲区 |
+| 底层 · 折叠矢量活动流与队员直达 | `StatusActivitySection` 折叠呈现检索/抓取/组队/交付动态与 `agentTeam` 队员子会话跳转；空白无页签时由 `ResearchGuideTab.tsx` 经官方 `sidebar.right.tab.guide` chain 槽承载三步研究节律与底层文件回退 |
 
 <a id="cockpit-1"></a>
 ### 2.1 Host 态势投影、左栏会话标与研究状态页签
@@ -85,30 +88,30 @@
 `BrandMark.tsx` 占领 `sidebar.brand.mark`（`OrcaMark`）、`sidebar.brand.name`（`OrcaName`，zh `Orca 深度研究` / en `Orca Deep Research`）与 `conversation.hero.brand.mark`（`OrcaHeroBrand`，随 locale 渲染虎鲸标 + zh `Orca 深度研究 · 研究助手` / en `Orca Deep Research · Research Assistant`，并由 `styles.ts` 经 `[data-slot="conversation.hero.brand.mark"]` 契约锚点隐藏同级原生 `.titleGroup`）。
 
 <a id="cockpit-6"></a>
-### 2.3 研究配置页签与项目默认
+### 2.3 项目默认与条件显性按钮（右栏独立配置页已退役）
 
-- **摘要页签（[research-config-tab Note](../../notes/implemented/feature/2026-10-12-research-config-tab.md)）**：`ResearchConfigTab.tsx` 仅保留当前研究摘要（`method-of-question.ts` 七态，判不了绝不回落默认打法）与指向左侧全局「研究工作台 → 方法库」的统一入口；管理指令经 `session/prompt` 交 Lead。
-- **项目默认（[project-research-defaults Note](../../notes/implemented/feature/2026-11-12-project-research-defaults.md)）**：顶部 `DefaultsPanel.tsx`、composer 左侧 `DefaultsButton.tsx` 与 `/research-defaults` 命令弹窗共用 `src/client/defaults/store.ts`；只存 `depth` / `output` / `source`（首项「自动」= 字段省略 = Lead 判断），经 `/research-defaults` host command 原子写 `<workspace>/research-defaults.json`，面板不直写盘。
+- **右栏配置页退役（[v55-zero-confusion-native-research-ux Note](../../notes/implemented/feature/2026-12-06-v55-zero-confusion-native-research-ux.md) · 部分取代 [research-config-tab Note](../../notes/implemented/feature/2026-10-12-research-config-tab.md)）**：V5.5 彻底移除右栏独立 `ResearchConfigTab.tsx` 与 `RESEARCH_CONFIG_TAB_KIND`，避免偏好在首屏/输入框/右栏/工作台四处套娃；方法与项目默认全部归口全局「研究工作台 › 研究打法与偏好」。
+- **项目默认与条件显性胶囊（[project-research-defaults Note](../../notes/implemented/feature/2026-11-12-project-research-defaults.md)）**：工作台顶部 `DefaultsPanel.tsx`、composer 左侧 `DefaultsButton.tsx` 与 `/research-defaults` 命令弹窗共用 `src/client/defaults/store.ts`；只存 `depth` / `output` / `source`（首项「自动」= 字段省略 = Lead 判断），经 `/research-defaults` host command 原子写 `<workspace>/research-defaults.json`，面板不直写盘。`DefaultsButton.tsx` 采用条件显性化（`shouldShowDefaultsButton`）：纯自动且加载正常时静默隐藏，设过项目默认/库默认或读取校验异常时强制亮出并路由至 `openHubTab('methods')`。
 
 <a id="cockpit-7"></a>
 ### 2.4 全局研究工作台与方法库（`ResearchHubPanel` + `MethodLibraryView`）
 
-- 经 `sidebar.panellist` + `main` 注册全局唯一「研究工作台」（零 `:has(...)` CSS 隐藏补丁），任何时刻均可切换 **Runs（三位置 `drt_*` 研究档案）/ 方法库 / 研究透镜（8 条内置透镜 + 项目默认）**；右栏研究页签经 `sidebar.right.tab.menu.item` 注入「打开研究工作台」并响应 `tab.actions.bindCommands({ refresh })`。
-- **会话归属精确反查**：`RunsView.tsx` 结合 `researchRun` Host 投影与工作区 `cwd` 精确关联会话——进行中档案支持「进入研究会话」，已交付档案点「打开终稿」先切回所属会话再展开终稿页签，杜绝跨会话串台；本地无关联历史会话的目录显式标为只读归档并安全打开，绝不伪造归属。
+- 经 `sidebar.panellist` + `main` 注册全局唯一两段式「研究工作台」（零 `:has(...)` CSS 隐藏补丁），任何时刻均可正交切换 **全部研究智库（三位置 `drt_*` 研究档案，含宽幕精读直达）/ 研究打法与偏好（顶部 `DefaultsPanel` 轻量偏好 + 中部内嵌 `MethodLibraryView` 与按需展开的 Method Editor 共创台 + 底部可折叠 `<details>` 8 种专业分析视角抽屉）**；右栏研究页签经 `sidebar.right.tab.menu.item` 注入「打开研究工作台」并响应 `tab.actions.bindCommands({ refresh })`。
+- **会话归属精确反查**：`RunsView.tsx` 结合 `researchRun` Host 投影与工作区 `cwd` 精确关联会话——进行中档案支持「进入研究会话」，已交付档案点「打开终稿」先切回所属会话再以单次宽幕精读展开终稿页签，杜绝跨会话串台；本地无关联历史会话的目录显式标为只读归档并安全打开，绝不伪造归属。
 - 方法编辑走第 5 个 preset（`shell.overlay` portal，[roles.md §5](./roles.md) · [method-library-workbench Note](../../notes/implemented/feature/2026-10-29-method-library-workbench.md)）；写库唯一路径 = Method Editor 窄 host 工具 + `useOperationQueue.ts` 串行队列与回读三态回执。
 
 <a id="cockpit-8"></a>
-### 2.5 研究图谱页签
+### 2.5 嵌入式推理脉络（`ResearchGraphTab`）
 
-- `ResearchGraphTab.tsx` + `DagMap.tsx`（CSS Modules + `--dsw-*` 语义令牌）把顶层 `plan.md` 节点与 `agentTeam` 任务画成只读交互式 SVG DAG，节点卡展示子问题摘要与负责角色标识，并在 `sidebar.fullscreen` 下自适应展开宽画布；支持点击高亮上下游依存边、展开复合子节点、一键「插入 @ 引用」预填草稿（守只读观察边界，不自动发送）、复制 `drt_<slug>/W3.1` 引用及 `plan/vN` 版本轨 diff（`plan-diff.ts`）。
+- `ResearchGraphTab.tsx` + `DagMap.tsx`（CSS Modules + `--dsw-*` 语义令牌）已并入「研究状态」顶部 `进度与覆盖 ↔ 推理脉络` 嵌入式切换（不再作为独立右栏页签占位），通过 `embedded` + `onRegisterRefresh` 共享父页签 `bindCommands({ refresh })` 与稳定 `follow` 流；`Primary+Shift+G`、`revealGraphTab(nodeId?)` 与 `@plan-node` 引用经 `requestedStatusView` 透明直达态势台「推理脉络」视图并高亮目标节点。节点卡展示子问题摘要与负责角色标识，支持一键「针对此路追问 / 纠偏」预填草稿（守 D18 只读观察边界，不自动发送）、复制引用及 `plan/vN` 版本轨 diff（`plan-diff.ts`）。
 - 映射四态（`mapped` / `unmapped` / `stale` / `plan-only`）由 `graph-model.ts` 折算：未映射节点明确显示「状态未知」，绝不假称「未执行」；无依赖边时只显示任务快照并说明原因。
 
 <a id="cockpit-9"></a>
 ### 2.6 终稿精读台与证据卡阅读页签
 
-- `ResearchFinalTab.tsx` 认领 `drt_<slug>/` 终稿地址族（`final.md`、`final/vN.md`、`final/readable*.md`、`final/brief*.json`，由 `final-target.ts` 严格过滤），顶部合并为单条工具栏 `FinalToolbar.tsx`（左：`SegmentedControl` 切换 **简报 / 读者版 / 审计版 / 核查清单**；右：目录开关、分屏审阅、独立 HTML 导出、全屏切换）。存在合法 `final/brief*.json` 时默认打开 `BriefView.tsx`（简报总览 ↔ 16:9 演示切换 + 点击溯源直开证据卡），并在无第三方 CDN 依赖下导出独立 HTML（`deck-html.ts`）。
-- **全屏三栏精读**：监听 `useTabInfo().sidebar.fullscreen`，常规窄栏保持单列清爽；全屏且宽视口下自动展开「左常驻滚动同步 `FinalToc` + 中舒适列宽正文 + 右 `StudioInspectorPane`（证据卡/Critic 核查对照）」。
-- **150ms 悬停溯源与风险筛选**：经内存 `citation-linkify.ts`（不改磁盘 `final*.md`）与 `CitationHoverLayer.tsx`（共享 `HoverCardGroup` + 有界 LRU 缓存 `evidence-preview.ts`），悬停或聚焦 `[来源: evidence/xx.md]` 150ms 即可预览质量等级、信源层级、站点图标与摘录前 3 行，并支持全屏下「在右侧固定打开」（直切右栏 `StudioInspectorPane` 证据速览）/ 常规侧栏下「分屏打开」或直访外链（读取异常按五态显性提示并支持重试）；`ClaimsAuditView.tsx` 顶部提供可点击筛选 `Pill`（全部 / 仅看风险 / 已支持）。
+- `ResearchFinalTab.tsx` 认领 `drt_<slug>/` 终稿地址族（`final.md`、`final/vN.md`、`final/readable*.md`、`final/brief*.json`，由 `final-target.ts` 严格过滤），顶部由 `FinalStatusBanners.tsx` 呈现独立核查背书带（`endorsementSummaryOf` 仅在 `claims` 与 `verdicts` 均 `ok` 时渲染，含一键跳转风险主张）与单条工具栏 `FinalToolbar.tsx`（左：`SegmentedControl` 切换 **简报 / 读者版 / 审计版 / 核查清单** 与基于实际存在版本的稀疏切换器 `v1 → v2`；右：目录开关、分屏审阅、独立 HTML 导出、全屏态 `← 返回对话分屏` 与全屏切换）。存在合法 `final/brief*.json` 时默认打开 `BriefView.tsx` 并支持离线独立 HTML 导出（`deck-html.ts`）。
+- **宽幕单次跃迁与用户主权**：左栏「研究报告」与工作台打开已交付报告经 `rightbar-nav.ts`（`preferFullscreen` + `startup.ts` `onOpened` 挂载后回调）在宽视口（`≥1024px`）且无挂起问卡时单次自动进入全屏三栏精读（左常驻 `FinalToc` + 中舒适列宽正文 + 右 `StudioInspectorPane`）；同一报告重复打开或用户手动退出后不强拉回，左栏行尾菜单保留「回到原始对话」分流，`<768px` 与 HITL 挂起严守 `BUG-673` 让路原则。
+- **150ms 悬停溯源与风险前置补查闭环**：经内存 `citation-linkify.ts` 与 `CitationHoverLayer.tsx` 悬停/聚焦 `[来源: evidence/xx.md]` 预览质量、层级与摘录；`ClaimsAuditView.tsx` 在存在风险主张时默认优先激活「仅看风险」筛选（不覆写用户手动切换）、表层隐藏裸 `claimId` 与原始路径（保留在悬停与审计底稿），并为每条风险主张直配「针对此缺口发起 v2 补查 →」（经 `useDraftPrefill` 与 `BUG-654` 退出全屏守卫回填左侧真实原生输入框，绝不自造假输入框或越权自动发送）。
 - 页脚 `FinalFollowupFooter` 从「下一版优先项」生成点击预填按钮（经 `inputActions.insertText` 不自动发送），守住只读观察边界。
 
 <a id="cockpit-10"></a><a id="cockpit-13"></a><a id="cockpit-14"></a><a id="cockpit-15"></a><a id="cockpit-16"></a>
@@ -121,8 +124,8 @@
 ### 2.8 意图首屏与启动工作区恢复（[run-forms.md §6](./run-forms.md)）
 
 - `HeroResearchOptions.tsx` 挂在 `conversation.hero.options`，在空白会话右侧同行收口为单枚克制的「自动托管 · 偏好」原生 `<Menu>` 触发器（内含「研究方法 / 分析视角 / 方法与归档」直达项）；因 `ui-agent-preset` 已通过 Loader `disabled: true` 关闭，`conversation.hero.agentPreset` 空槽静默退场，Hero 控件行自然收口为 `WorkspaceChip`（左）+ `HeroResearchOptions`（右）。
-- `preset-surface.ts`、`NonLeadHeaderBadge.tsx` 与 `locales/preset-fallback.ts` 承担零选择器架构的三处边界收口：① 注册 `'settings.agentPreset'` 8 条 zh/en 兜底字典，保证 `ui-settings-plugin-inventory` 正常显示内置编码模式名而不出现裸 key；② 监听 `remote.settings`（`agent-preset-registry`）与 `connection/reset`，仅当 `writable === true` 且 `selectedDefault` 明确存在且非 `'lead'` 时幂等写回 `'lead'`（新安装零写入，遇 `settings/conflict` 至多重试 1 次）；③ `NonLeadHeaderBadge` 挂入 `conversation.session.header.actions`（`order: -10`），仅对顶层非 `lead` 会话显示只读双语提示标，`lead` / `undefined` / `subagent` 观测会话均返回 `null`。
-- `StartCard.tsx` 挂在 `conversation.input.dock`，响应 DSH 原生 `session` / `useConversation` / `useSessions` 空白会话生命周期：仅在空白新会话展示极简副标题、4 张高频业务场景起题卡（点击 `inputActions.insertText`）与最近 Run 快捷续接条，首条发送/进入对话即同步收起；会话已绑定有效研究工作区时不再重复渲染大号工作区路径框，未绑定时突出引导目录选择。
+- `preset-surface.ts`、`NonLeadHeaderBadge.tsx` 与 `locales/preset-fallback.ts` 承担单入口与消费设置的边界收口：① 以原生 `SlotCore` 列表槽 `priority: -1` 空占位遮蔽通用设置中的 `open-document`（`settings.action`）与 `developer-tools`（`settings.general.item`），使设置弹窗无需 CSS hack 即纯净收敛为「通用设置 + 模型」；② 注册 `'settings.agentPreset'` 兜底字典，兼容自定义 profile 启用 `ui-settings-plugin-inventory` 时不现裸 key；③ 监听 `remote.settings`（`agent-preset-registry`）与 `connection/reset`，仅当 `writable === true` 且 `selectedDefault` 明确存在且非 `'lead'` 时幂等写回 `'lead'`（新安装零写入，遇 `settings/conflict` 至多重试 1 次）；④ `NonLeadHeaderBadge` 挂入 `conversation.session.header.actions`（`order: -10`），仅对顶层非 `lead` 会话显示只读双语提示标，`lead` / `undefined` / `subagent` 观测会话均返回 `null`。
+- `StartCard.tsx` 挂在 `conversation.input.dock`，响应 DSH 原生 `session` / `useConversation` / `useSessions` 空白会话生命周期：仅在空白新会话展示极简副标题、带预期产出形态微标的起题灵感卡（点击 `inputActions.insertText`）与最近 Run 快捷续接条，首条发送/进入对话即同步收起；会话已绑定有效研究工作区时不再重复渲染大号工作区路径框，未绑定时突出引导目录选择。
 - `startup.ts` 在挂载后按「已保存 `workspaceId` → 唯一 `Deep Research — ` 标题」恢复研究工作区并切到对应 Lead 会话。
 
 ## 3. 数据通道与接线
@@ -136,7 +139,7 @@
 
 - **折算进 `src/lib` 纯函数 + keyless 单测；组件薄渲染**（全量 `src/lib/` 列表见 [cockpit-registry.generated.md](../reference/cockpit-registry.generated.md)）。
 - **keyed 字面量单一正本** `keys.ts`（`client-keys` 门禁把守）；全部注册包裹 `scoped.effect`（`client-effect-wrap` 把守）；样式颜色严守 `--dsw-alias-*` 令牌（`client-tokens` 把守）。
-- **界面文案 day-one 双语**：任何用户可见文本必须同时有 zh/en——chrome 住 `src/client/locales/{zh,en}.ts`，折层住 `{zh,en}-fold.ts`，驾驶舱扩展住 `{zh,en}-cockpit.ts`；canonical 内容不动，UI 经 `builtin-display.ts` 投影取词；模型面 prompt 不翻译。
+- **界面文案 day-one 双语**：任何用户可见文本必须同时有 zh/en——chrome 住 `src/client/locales/{zh,en}.ts`，折层住 `{zh,en}-fold.ts`，驾驶舱扩展住 `{zh,en}-cockpit.ts` 与 `{zh,en}-v55.ts`；canonical 内容不动，UI 经 `builtin-display.ts` 投影取词；模型面 prompt 不翻译。
   守卫 = `tests/cockpit/client/builtin-display.spec.mjs`、`tests/cockpit/client/locales/client-locale.spec.mjs`、`tests/cockpit/client/method-library/locales.spec.mjs`、`tests/cockpit/shared/i18n.spec.mjs`、`tests/checks/repo/cjk-source.test.mjs`；步骤 = [changing-ui-copy](../../.agents/skills/changing-ui-copy/SKILL.md)。
 - **默认语言 = 中文（[default-locale-zh Note](../../notes/implemented/feature/2026-11-12-default-locale-zh.md)）**：bundle patch 钉 `locale.preference: zh`，用户可在 profile patch 切 English。
 - **页签自带滚动口**：vendor `.tabBody` 为定高 `overflow: hidden`，页签根必须 `flex: 1; minHeight: 0` + 内容区 `overflowY: auto`。
@@ -160,7 +163,7 @@
 | One value states one fact | `ArtifactState` / `StepSignal` / `BriefInputs` 等判别联合；禁止用 `null`/`undefined` 混指未查询/缺席/读失败/非法 | `semantic-guardrails.test.mjs` + `tsc` |
 | Honor public contracts on BOTH sides | `readArtifact` 为唯一 `RunView.read` 入口且 JSON 强制传 `{ decoder }`；Skill/模板样例与门禁 parser 双向对账 | `semantic-guardrails.test.mjs` + `skill-parser-contract.spec.mjs` |
 | Identity, initial state & disposal | 异步状态收进纯 Reducer + 原子 `reset-session`；`AbortController` 必 `.abort()` 回收；`catch` 禁静默吞错（例外标 `@silent-catch:`） | `semantic-guardrails.test.mjs` + Reducer/Feed 行为测试 |
-| Narrow injection face / Timing correctness / Choke points | 页签组件通过 `*Injected` 窄接口注入；面板/会话/目录动作走 `rightbar-nav` / `hubNav` / `directory-browse` 唯一门面；异步 I/O `useEffect` 禁把 `t` 放进 deps；`onClick` 禁直传非 `Event` 参数；宿主覆盖 CSS 选择器经 `COCKPIT_HOST_OVERRIDE_SELECTORS` 同源导出 | `client-keys` / `semantic-guardrails.test.mjs` / `client-load.entry` |
+| Narrow injection face / Timing correctness / Choke points | 页签组件通过 `*Injected` 窄接口注入；面板/会话/目录动作走 `rightbar-nav` / `hubNav` / `directory-browse` 唯一门面；异步 I/O `useEffect` 禁把 `t` 放进 deps；JSX `follow`/`runSource` 禁传内联箭头/函数表达式防重渲染流撕裂；`onClick` 禁直传非 `Event` 参数；宿主覆盖 CSS 选择器经 `COCKPIT_HOST_OVERRIDE_SELECTORS` 同源导出 | `client-keys` / `semantic-guardrails.test.mjs` / `client-load.entry` |
 
 ### 5.2 高危接缝登记表（Seam Hazard Register）
 
@@ -168,7 +171,7 @@
 
 | 接缝文件 | 耦合宿主边界 | 高危风险与强制配对守卫 |
 |---|---|---|
-| `src/client/styles.ts` | DSH `ui-conversation` DOM 包裹层级与 `:has()` 覆盖补丁 | 上游 DOM 改层导致选择器静默 0 命中或窄屏失效（`BUG-642/657`）→ 由 `COCKPIT_HOST_OVERRIDE_SELECTORS` + `client-load.entry` 活 DOM 命中率与 `390px/350px` 物理几何实检把关 |
+| `src/client/styles.ts` | DSH `ui-conversation` DOM 包裹层级与 `:has()` 覆盖补丁（含 V5.5 决策 C1 `CONTEXT_METER_HIDE_RULES` 隐藏输入框下方 `ContextMeter` 百分比圆环） | 上游 DOM 改层导致选择器静默 0 命中或窄屏失效（`BUG-642/657`）→ 由 `COCKPIT_HOST_OVERRIDE_SELECTORS`（含 `'context-meter'`）+ `client-load.entry` 活 DOM 命中率（种子会话强制 `matched >= 1 && visible === 0`）与 `390px/350px` 物理几何实检把关 |
 | `src/client/session-start-ownership.ts` | 运行时包裹 `uiWorkspace.startSession` 所有权分发 | 同参重入 / HMR 双重包裹栈溢出（`BUG-664`）→ 由 `host-capability-matrix.spec.mjs` 强制配对重入与 `startSessionUnwrapped` 原始句柄隔离测试 |
 | `src/client/research-sidebar-wiring.ts` | `shortcuts.observeFixedInput` 跨运行态全局键盘拦截 | Web/Desktop × macOS/Windows Dead 键、空白态与 Panel 脏阻止漏消费（`BUG-643/646/647`）→ 由 `host-capability-matrix.spec.mjs` 多平台状态矩阵把关 |
 
@@ -176,7 +179,7 @@
 
 - **项目默认只存 `depth`/`output`/`source`**：方法默认仍在方法库；lens/语言/跨 workspace 默认留 v2；启动空会话不自动复用（触发 = [_backlog/triggers.md](../../_backlog/triggers.md)）。
 - **独立 oracle 保留**：`run-dashboard` 与 `client-load-reference.support` 保持独立，不复用 `run-context`（[run-context Note](../../notes/implemented/architecture/2026-10-23-run-context.md)）。
-- **问卡窄列与 Hero 标题补丁**：`src/client/styles.ts` 按 `data-question-key` 注入窄列换行规则（vendor 卡头自带换行后移除）；按 `[data-slot="conversation.hero.brand.mark"]` 契约锚点隐藏原生 `.titleGroup`（上游 `ui-conversation` 开放 `conversation.hero.brand.name` / `headline` 槽位后迁移并移除）。
+- **问卡窄列、Hero 标题与 `ContextMeter` 补丁**：`src/client/styles.ts` 按 `data-question-key` 注入窄列换行规则（vendor 卡头自带换行后移除）；按 `[data-slot="conversation.hero.brand.mark"]` 契约锚点隐藏原生 `.titleGroup`（上游 `ui-conversation` 开放 `conversation.hero.brand.name` / `headline` 槽位后迁移并移除）；按 `CONTEXT_METER_HIDE_RULES`（V5.5 决策 C1，CSS Unicode 转义适配中英 `aria-label`）隐藏输入框下方 `ContextMeter` 百分比圆环（上游 `ui-conversation` 开放 `ContextMeter` 显示开关后迁移并移除）。
 - **失败态与空态严格分流**：新增观察面读取路径必须沿用 `ArtifactState` 五态，严禁 `catch` 后落回空态；终稿版本账（`final/vN`）≠ 交付凭证（`present`）；`task_id` 空白的 plan 节点固定显式报「状态未知」。
 - **右栏会话绑定与范围**：会话须建在研究工作区才有渐进面；vendor 切会话后右栏偶发滞留上一会话需收起重开；`present` 见证仅覆盖最近 journal 窗口；G6 跨会话串联归 vendor UI（历史链 = [cockpit-flow-face](../../notes/archived/feature/2026-09-28-cockpit-flow-face.md)）。
 - **归档指针说明**：队员动态折叠区首验记录见 [member-activity-first-validation](../../notes/archived/architecture/2026-10-11-member-activity-first-validation.md)。
@@ -187,5 +190,5 @@
 选型与输掉的方案住 `notes/`：
 
 - 早期演进（冻结快照）：[ui-observability-surfaces](../../notes/archived/feature/2026-09-24-ui-observability-surfaces.md) → [research-status-ui](../../notes/archived/feature/2026-09-25-research-status-ui.md) → [bundle-face-wiring](../../notes/archived/bug-fix/2026-09-26-bundle-face-wiring.md) → [right-pane-ux-debt](../../notes/archived/bug-fix/2026-09-28-right-pane-ux-debt.md) → [cockpit-naming](../../notes/archived/architecture/2026-09-28-cockpit-naming.md)
-- 现行核心决策：[observability-gui](../../notes/implemented/feature/2026-09-24-observability-gui.md) · [research-config-tab](../../notes/implemented/feature/2026-10-12-research-config-tab.md) · [research-config-explicitness](../../notes/implemented/feature/2026-10-18-research-config-explicitness.md) · [method-library-workbench](../../notes/implemented/feature/2026-10-29-method-library-workbench.md) · [cockpit-i18n-coverage](../../notes/implemented/architecture/2026-11-11-cockpit-i18n-coverage.md) · [default-locale-zh](../../notes/implemented/feature/2026-11-12-default-locale-zh.md) · [project-research-defaults](../../notes/implemented/feature/2026-11-12-project-research-defaults.md) · [state-machine-and-contract-architecture](../../notes/implemented/architecture/2026-11-23-state-machine-and-contract-architecture.md) · [cockpit-ux-ui-native-upgrade](../../notes/implemented/feature/2026-11-26-cockpit-ux-ui-native-upgrade.md) · [cockpit-ux-v2-and-dsh-showcase](../../notes/implemented/feature/2026-11-28-cockpit-ux-v2-and-dsh-showcase.md) · [hero-headline-harness-branding](../../notes/implemented/feature/2026-12-03-hero-headline-harness-branding.md) · [manager-research-sidebar-ux](../../notes/implemented/feature/2026-12-04-manager-research-sidebar-ux.md) · [single-entry-preset-surface](../../notes/implemented/feature/2026-12-06-single-entry-preset-surface.md) · [快捷键所有权·离场守卫·全屏分屏批（BUG-640…656）](../../notes/implemented/bug-fix/2026-12-05-cockpit-shortcuts-fs-refs-17-bug-batch.md) · [第二轮 UI/UX 与跨面闭环批（BUG-657…679）](../../notes/implemented/bug-fix/2026-12-05-cockpit-round2-23-bug-batch.md) · [UI/UX 变动不变量防线（v3）](../../notes/implemented/testing/2026-12-05-ui-ux-invariant-defense-v3.md)
+- 现行核心决策：[observability-gui](../../notes/implemented/feature/2026-09-24-observability-gui.md) · [research-config-tab](../../notes/implemented/feature/2026-10-12-research-config-tab.md) · [research-config-explicitness](../../notes/implemented/feature/2026-10-18-research-config-explicitness.md) · [method-library-workbench](../../notes/implemented/feature/2026-10-29-method-library-workbench.md) · [cockpit-i18n-coverage](../../notes/implemented/architecture/2026-11-11-cockpit-i18n-coverage.md) · [default-locale-zh](../../notes/implemented/feature/2026-11-12-default-locale-zh.md) · [project-research-defaults](../../notes/implemented/feature/2026-11-12-project-research-defaults.md) · [state-machine-and-contract-architecture](../../notes/implemented/architecture/2026-11-23-state-machine-and-contract-architecture.md) · [cockpit-ux-ui-native-upgrade](../../notes/implemented/feature/2026-11-26-cockpit-ux-ui-native-upgrade.md) · [cockpit-ux-v2-and-dsh-showcase](../../notes/implemented/feature/2026-11-28-cockpit-ux-v2-and-dsh-showcase.md) · [hero-headline-harness-branding](../../notes/implemented/feature/2026-12-03-hero-headline-harness-branding.md) · [manager-research-sidebar-ux](../../notes/implemented/feature/2026-12-04-manager-research-sidebar-ux.md) · [single-entry-preset-surface](../../notes/implemented/feature/2026-12-06-single-entry-preset-surface.md) · [v55-zero-confusion-native-research-ux](../../notes/implemented/feature/2026-12-06-v55-zero-confusion-native-research-ux.md) · [快捷键所有权·离场守卫·全屏分屏批（BUG-640…656）](../../notes/implemented/bug-fix/2026-12-05-cockpit-shortcuts-fs-refs-17-bug-batch.md) · [第二轮 UI/UX 与跨面闭环批（BUG-657…679）](../../notes/implemented/bug-fix/2026-12-05-cockpit-round2-23-bug-batch.md) · [UI/UX 变动不变量防线（v3）](../../notes/implemented/testing/2026-12-05-ui-ux-invariant-defense-v3.md)
 - 已否决路线：[ui-skin（品牌皮肤）](../../notes/rejected/feature/2026-09-24-ui-skin.md)

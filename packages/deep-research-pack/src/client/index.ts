@@ -16,8 +16,7 @@ import type {} from '@deepseek-ai/dsh-client-locale/client'
 import type {} from '@deepseek-ai/dsh-client-ui-sidebar/client'
 import { en, zh, type DeepResearchPackLocaleKey } from './locales.ts'
 import {
-  RESEARCH_TAB_KEY, RESEARCH_CONFIG_TAB_KEY, RESEARCH_STATUS_TAB_KIND, RESEARCH_CONFIG_TAB_KIND,
-  RESEARCH_GRAPH_TAB_KEY, RESEARCH_GRAPH_TAB_KIND,
+  RESEARCH_TAB_KEY, RESEARCH_STATUS_TAB_KIND, RESEARCH_GUIDE_SLOT,
   RESEARCH_FINAL_TAB_KEY, RESEARCH_FINAL_KIND, RESEARCH_FINAL_PATTERN,
   RESEARCH_FINAL_PATTERN_LEDGER, RESEARCH_FINAL_PATTERN_READER,
   RESEARCH_EVIDENCE_TAB_KEY, RESEARCH_EVIDENCE_KIND, RESEARCH_EVIDENCE_PATTERN,
@@ -35,13 +34,12 @@ import {
   RESEARCH_HERO_OPTIONS_SLOT, RESEARCH_HERO_OPTIONS_ID,
   RESEARCH_USER_TEXT_NODE_SLOT, RESEARCH_USER_TEXT_NODE_KEY,
 } from './keys.ts'
-import { IconBranchOutlineRegular, IconGaugeOutlineRegular, IconSettingsOutlineRegular } from '@deepseek-ai/dsh-client-ui-primitives'
+import { IconGaugeOutlineRegular } from '@deepseek-ai/dsh-client-ui-primitives'
 import { ResearchToolCard } from './ResearchToolCard.tsx'
 import { MethodLibraryToolCard } from './MethodLibraryToolCard.tsx'
 import { ResearchStatusTab, ResearchStatusTitle } from './ResearchStatusTab.tsx'
-import { ResearchConfigTab } from './ResearchConfigTab.tsx'
+import { ResearchGuideTab } from './ResearchGuideTab.tsx'
 import { MethodCoachPortal, CoachChat } from './method-library/coach.tsx'
-import { ResearchGraphTab } from './ResearchGraphTab.tsx'
 import { ResearchFinalTab } from './ResearchFinalTab.tsx'
 import { ResearchEvidenceTab } from './ResearchEvidenceTab.tsx'
 import { ResearchTabMenuItem } from './ResearchTabMenuItem.tsx'
@@ -111,7 +109,7 @@ export function apply(ctx: ClientContext): void {
     const HUB_PANEL_ID = RESEARCH_HUB_PANEL_ID as MainPanelId
     const {
       registerHubLeaveGuard, canLeaveActivePanel, backToChat, closePanelUnchecked, openHub,
-      requestedHubTab, openHubTab, openMethodLibrary,
+      requestedHubTab, openHubTab,
     } = createHubNavControl(layout, HUB_PANEL_ID)
     const rawFollow = createFollow({ session: { follow: (input, signal) => remoteSession.follow({ address: input.address as never }, signal) } })
     const streamStore = createSessionStreamStore(rawFollow)
@@ -155,7 +153,7 @@ export function apply(ctx: ClientContext): void {
     )
     scoped.effect(() => scoped.locale.subscribe(() => { void migrateKnownCoachTitles() }), 'deep-research-pack: method-editor title locale sync')
 
-    // ── 右栏页签类型注册 ──
+    // ── 右栏页签类型注册（V5.5：收口为研究状态 [含推理脉络切换] / 终稿 / 证据卡，官方引导页替代指南针） ──
     scoped.effect(() => scoped.sidebarRightTabs.register({
       id: RESEARCH_TAB_KEY,
       kind: RESEARCH_STATUS_TAB_KIND,
@@ -163,20 +161,13 @@ export function apply(ctx: ClientContext): void {
       title: () => t('tabStatus'),
       guide: [{ id: RESEARCH_TAB_KEY, order: 1, title: () => t('tabStatus'), description: () => t('tabStatusGuide'), icon: IconGaugeOutlineRegular }],
     }), 'deep-research-pack: research-status tab type')
-    scoped.effect(() => scoped.sidebarRightTabs.register({
-      id: RESEARCH_CONFIG_TAB_KEY,
-      kind: RESEARCH_CONFIG_TAB_KIND,
-      priority: 'extension',
-      title: () => t('tabConfig'),
-      guide: [{ id: RESEARCH_CONFIG_TAB_KEY, order: 2, title: () => t('tabConfig'), description: () => t('tabConfigGuide'), icon: IconSettingsOutlineRegular }],
-    }), 'deep-research-pack: research-config tab type')
-    scoped.effect(() => scoped.sidebarRightTabs.register({
-      id: RESEARCH_GRAPH_TAB_KEY,
-      kind: RESEARCH_GRAPH_TAB_KIND,
-      priority: 'extension',
-      title: () => t('tabGraph'),
-      guide: [{ id: RESEARCH_GRAPH_TAB_KEY, order: 3, title: () => t('tabGraph'), description: () => t('tabGraphGuide'), icon: IconBranchOutlineRegular }],
-    }), 'deep-research-pack: research-graph tab type')
+
+    scoped.effect(() => scoped.slots.inject(RESEARCH_GUIDE_SLOT, () => scoped.slots.register({
+      name: RESEARCH_GUIDE_SLOT,
+      priority: -1,
+      select: () => true,
+      locale: 'deepResearchPack',
+    }, ResearchGuideTab)), 'deep-research-pack: research guide tab replacement')
 
     scoped.effect(() => scoped.sidebarRightTabs.register({
       id: RESEARCH_FINAL_TAB_KEY,
@@ -215,11 +206,11 @@ export function apply(ctx: ClientContext): void {
     const uiWorkspaceNav = clientUiWorkspaceOf(scoped)
     const {
       openFinal, openEvidence, openSession: rawOpenSession, openMember,
-      revealStatusTab, revealGraphTab, openConfigTab, openSessionFinal: rawOpenSessionFinal, toggleRightFullscreen, dispose: disposeRightbarNav,
+      revealStatusTab, revealGraphTab, requestedStatusView, openSessionFinal: rawOpenSessionFinal, toggleRightFullscreen, dispose: disposeRightbarNav,
     } = createRightbarNav(scoped.sidebarRight, uiWorkspaceNav, backToChat, () => canLeaveActivePanel())
     const openSession = (sessionId: SessionId): void => { if (canLeaveActivePanel()) rawOpenSession(sessionId) }
     const openSessionFinal = (sessionId: SessionId, path: string): void => {
-      if (canLeaveActivePanel()) rawOpenSessionFinal(sessionId, path)
+      if (canLeaveActivePanel()) rawOpenSessionFinal(sessionId, path, { preferFullscreen: true })
     }
     scoped.effect(() => disposeRightbarNav, 'deep-research-pack: pending rightbar navigation cleanup')
 
@@ -273,7 +264,7 @@ export function apply(ctx: ClientContext): void {
       inject: (sessionId: SessionId): DefaultsButtonInjected => ({
         sessionId,
         store: defaultsStore,
-        openConfig: openConfigTab,
+        openConfig: () => { openHubTab('methods') },
       }),
     }, DefaultsButton)), 'deep-research-pack: project defaults button')
 
@@ -332,16 +323,8 @@ export function apply(ctx: ClientContext): void {
     // ── 右栏页签体与活标题 ──
     scoped.effect(() => scoped.slots.inject(RESEARCH_PANE_SLOT, () => [
       scoped.slots.register(
-        { name: RESEARCH_PANE_SLOT, key: RESEARCH_TAB_KEY, locale: 'deepResearchPack', inject: () => ({ follow, runSource, revealStatusTab: (opts?: { readonly avoidFullscreenOcclusion?: boolean }) => { revealStatusTab(undefined, opts) }, openFinal, openEvidence, openMember, toggleFullscreen: toggleRightFullscreen }) },
+        { name: RESEARCH_PANE_SLOT, key: RESEARCH_TAB_KEY, locale: 'deepResearchPack', inject: () => ({ follow, runSource, revealStatusTab: (opts?: { readonly avoidFullscreenOcclusion?: boolean }) => { revealStatusTab(undefined, opts) }, openFinal, openEvidence, openMember, toggleFullscreen: toggleRightFullscreen, requestedView: requestedStatusView, defaultsStore }) },
         ResearchStatusTab,
-      ),
-      scoped.slots.register(
-        { name: RESEARCH_PANE_SLOT, key: RESEARCH_CONFIG_TAB_KEY, locale: 'deepResearchPack', inject: () => ({ readFile, readLibrary, listDir, follow, runSource, sendInstruction, defaults: defaultsStore, openMethodLibrary }) },
-        ResearchConfigTab,
-      ),
-      scoped.slots.register(
-        { name: RESEARCH_PANE_SLOT, key: RESEARCH_GRAPH_TAB_KEY, locale: 'deepResearchPack', inject: () => ({ runSource, follow, openOwner: openMember, toggleFullscreen: toggleRightFullscreen }) },
-        ResearchGraphTab,
       ),
       scoped.slots.register(
         { name: RESEARCH_PANE_SLOT, key: RESEARCH_FINAL_TAB_KEY, locale: 'deepResearchPack', inject: () => ({ runSource, openStatus: (opts?: { readonly preferNewPane?: boolean }) => { revealStatusTab(undefined, opts) }, toggleFullscreen: toggleRightFullscreen }) },
@@ -392,7 +375,7 @@ export function apply(ctx: ClientContext): void {
         // BUG-652：回调注入必须收窄参数面——带可选参数的 revealStatusTab 若直接透传，
         // 组件里的 `onClick={props.openStatus}` 会把 React 事件对象当成 expectedSessionId。
         openStatus: (expectedSessionId?: SessionId) => { revealStatusTab(expectedSessionId) },
-        openFinal,
+        openFinal: (targetSessionId: SessionId, path: string) => { openFinal(targetSessionId, path, targetSessionId, { preferFullscreen: true }) },
         backToChat: closePanelUnchecked,
         startResearch: (prompt?: string) => { startResearch(prompt) },
         readStoredSessionId: () => readCurrentSessionId(localStorage.getItem(CURRENT_SESSION_KEY)),

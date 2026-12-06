@@ -33,6 +33,8 @@ import css from './research-hub/hub.module.css'
 
 export type HubTab = 'runs' | 'methods' | 'lenses'
 
+type VisualHubTab = 'runs' | 'methods'
+
 export interface HubTabRequest {
   readonly get: () => HubTab | null
   readonly clear: () => void
@@ -133,14 +135,16 @@ export function ResearchHubPanel(props: ResearchHubPanelProps): ReactNode {
   })()
   const activeWorkspaceCwd = activeSessionId !== null ? (sessions.byId[activeSessionId]?.cwd ?? null) : null
 
-  const [tab, setTab] = useState<HubTab>(() => {
+  const initialReqRef = useRef<HubTab | null | undefined>(undefined)
+  if (initialReqRef.current === undefined) {
     const req = requestedTab?.get() ?? null
-    if (req !== null) {
-      requestedTab?.clear()
-      return req
-    }
-    return 'runs'
-  })
+    if (req !== null) requestedTab?.clear()
+    initialReqRef.current = req
+  }
+  const [tab, setTab] = useState<VisualHubTab>(() => (
+    initialReqRef.current === 'methods' || initialReqRef.current === 'lenses' ? 'methods' : 'runs'
+  ))
+  const [lensesOpen, setLensesOpen] = useState<boolean>(() => initialReqRef.current === 'lenses')
   const [loading, setLoading] = useState(false)
   const [catalog, setCatalog] = useState<RunCatalogResult>({ runs: [], dirErrors: [] })
   const [refreshTick, setRefreshTick] = useState(0)
@@ -170,7 +174,7 @@ export function ResearchHubPanel(props: ResearchHubPanelProps): ReactNode {
     registerLeaveGuard(() => canLeaveMethodsRef.current())
     return () => { registerLeaveGuard(null) }
   }, [registerLeaveGuard])
-  const handleTabChange = useCallback((next: HubTab): void => {
+  const handleTabChange = useCallback((next: VisualHubTab): void => {
     if (next === tab) return
     if (!canLeaveMethods()) return
     setTab(next)
@@ -190,7 +194,14 @@ export function ResearchHubPanel(props: ResearchHubPanelProps): ReactNode {
       const next = requestedTab.get()
       if (next !== null) {
         requestedTab.clear()
-        if (next === 'methods' || canLeaveMethodsRef.current()) setTab(next)
+        if (next === 'lenses') {
+          setTab('methods')
+          setLensesOpen(true)
+        } else if (next === 'methods') {
+          setTab('methods')
+        } else if (canLeaveMethodsRef.current()) {
+          setTab('runs')
+        }
       }
     }
     consume()
@@ -246,12 +257,11 @@ export function ResearchHubPanel(props: ResearchHubPanelProps): ReactNode {
   }, [catalog.runs, sessions, activeWorkspaceCwd, activeSessionId, archivedSet])
 
   const tabItems: [
-    { value: HubTab; label: string; id: string; panelId: string },
-    ...{ value: HubTab; label: string; id: string; panelId: string }[],
+    { value: VisualHubTab; label: string; id: string; panelId: string },
+    ...{ value: VisualHubTab; label: string; id: string; panelId: string }[],
   ] = [
     { value: 'runs', label: t('hubTabRuns'), id: 'hub-tab-runs', panelId: 'hub-panel-runs' },
     { value: 'methods', label: t('hubTabMethods'), id: 'hub-tab-methods', panelId: 'hub-panel-methods' },
-    { value: 'lenses', label: t('hubTabLenses'), id: 'hub-tab-lenses', panelId: 'hub-panel-lenses' },
   ]
 
   return (
@@ -288,66 +298,75 @@ export function ResearchHubPanel(props: ResearchHubPanelProps): ReactNode {
 
       {tab === 'methods' ? (
         <div id="hub-panel-methods" role="tabpanel" aria-labelledby="hub-tab-methods" className={css.methodsBody}>
-          {activeSessionId !== null ? (
-            <MethodLibraryView
-              {...({ ...props, sessionId: activeSessionId, ...methodLibrary, registerLeaveGuard: registerMethodLeaveGuard } as unknown as MethodLibraryViewProps)}
-            />
-          ) : (
-            <div className={css.panelBody}>
-              <div className={css.emptyState}>
-                <div>{t('hubMethodsNeedSession')}</div>
-                <Button variant="primary" size="sm" onClick={() => { handleStartResearch() }}>{t('hubNewResearch')}</Button>
-              </div>
-            </div>
+          {activeSessionId !== null && defaultsStore !== undefined && (
+            <section className={css.defaultsSection} data-testid="hub-methods-defaults" aria-label={t('hubDefaultsSectionTitle')}>
+              <DefaultsPanel sessionId={activeSessionId} store={defaultsStore} t={t} layout="compact" />
+            </section>
           )}
+          <div className={css.methodLibrarySlot}>
+            {activeSessionId !== null ? (
+              <MethodLibraryView
+                {...({ ...props, sessionId: activeSessionId, ...methodLibrary, registerLeaveGuard: registerMethodLeaveGuard } as unknown as MethodLibraryViewProps)}
+              />
+            ) : (
+              <div className={css.panelBody}>
+                <div className={css.emptyState}>
+                  <div>{t('hubMethodsNeedSession')}</div>
+                  <Button variant="primary" size="sm" onClick={() => { handleStartResearch() }}>{t('hubNewResearch')}</Button>
+                </div>
+              </div>
+            )}
+          </div>
+          <details
+            className={css.lensesDrawer}
+            data-testid="hub-lenses-drawer"
+            open={lensesOpen}
+            onToggle={(event) => { setLensesOpen(event.currentTarget.open) }}
+          >
+            <summary className={css.lensesSummary} data-testid="hub-lenses-drawer-summary">
+              <span className={css.lensesSummaryTitle}>{t('hubLensesDrawerTitle')}</span>
+              <span className={css.lensesSummaryHint}>{t('hubLensesDrawerHint')}</span>
+            </summary>
+            <div className={css.lensesDrawerBody}>
+              <LensesView
+                onDraftWithLens={(prompt) => { handleStartResearch(prompt) }}
+                t={t}
+              />
+            </div>
+          </details>
         </div>
       ) : (
         <div
-          id={tab === 'runs' ? 'hub-panel-runs' : 'hub-panel-lenses'}
+          id="hub-panel-runs"
           role="tabpanel"
-          aria-labelledby={tab === 'runs' ? 'hub-tab-runs' : 'hub-tab-lenses'}
+          aria-labelledby="hub-tab-runs"
           className={css.panelBody}
         >
-          {tab === 'runs' && (
-            <RunsView
-              hasSession={activeSessionId !== null}
-              loading={loading}
-              result={catalog}
-              sessionMatches={sessionMatchByRootPath}
-              onRefresh={reloadRuns}
-              onEnterSession={(targetSessionId) => {
-                openSession?.(targetSessionId)
-                backToChat()
-                openStatus?.(targetSessionId)
-              }}
-              onOpenFinal={(finalPath, ownerSessionId) => {
-                const targetSessionId = ownerSessionId ?? activeSessionId
-                if (targetSessionId === null) return
-                const needsMountActivation = mainMountedSessionId !== null
-                  ? mainMountedSessionId !== targetSessionId
-                  : (hasMainViewInfo || storedId !== targetSessionId)
-                const shouldActivateSession = ownerSessionId !== null || needsMountActivation
-                if (shouldActivateSession) openSession?.(targetSessionId)
-                backToChat()
-                openFinal(targetSessionId, finalPath)
-              }}
-              onStartResearch={() => { startResearch() }}
-              t={t}
-            />
-          )}
-          {tab === 'lenses' && (
-            <>
-              {activeSessionId !== null && defaultsStore !== undefined && (
-                <section className={css.defaultsSection} data-testid="hub-lenses-defaults" aria-label={t('hubDefaultsSectionTitle')}>
-                  <DefaultsPanel sessionId={activeSessionId} store={defaultsStore} t={t} layout="compact" onOpenMethodLibrary={() => { setTab('methods') }} />
-                </section>
-              )}
-              <LensesView
-                onDraftWithLens={(prompt) => { startResearch(prompt) }}
-                t={t}
-              />
-            </>
-          )}
+          <RunsView
+            hasSession={activeSessionId !== null}
+            loading={loading}
+            result={catalog}
+            sessionMatches={sessionMatchByRootPath}
+            onRefresh={reloadRuns}
+            onEnterSession={(targetSessionId) => {
+              openSession?.(targetSessionId)
+              backToChat()
+              openStatus?.(targetSessionId)
+            }}
+            onOpenFinal={(finalPath, ownerSessionId) => {
+              const targetSessionId = ownerSessionId ?? activeSessionId
+              if (targetSessionId === null) return
+              const needsMountActivation = mainMountedSessionId !== null
+                ? mainMountedSessionId !== targetSessionId
+                : (hasMainViewInfo || storedId !== targetSessionId)
+              const shouldActivateSession = ownerSessionId !== null || needsMountActivation
+              if (shouldActivateSession) openSession?.(targetSessionId)
+              backToChat()
+              openFinal(targetSessionId, finalPath)
+            }}
+            onStartResearch={() => { startResearch() }}
+            t={t}
+          />
         </div>
       )}
     </section>

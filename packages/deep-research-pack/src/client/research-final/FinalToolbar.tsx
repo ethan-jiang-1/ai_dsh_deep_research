@@ -90,6 +90,10 @@ export interface FinalToolbarProps {
   readonly draftToggleLabel: string | null
   readonly isFullscreen: boolean
   readonly showTocToggle?: boolean
+  readonly versions?: number
+  readonly availableVersions?: readonly number[]
+  readonly shownVersion?: number | null
+  readonly onSelectVersion?: ((version: number) => void) | undefined
   readonly onChangeView: (next: FinalToolbarView) => void
   readonly onToggleDraft: () => void
   readonly onToggleToc: () => void
@@ -103,9 +107,13 @@ export interface FinalToolbarProps {
 export function FinalToolbar(props: FinalToolbarProps): ReactNode {
   const {
     displayedPath, view, showingBrief = false, showingReader, hasBrief = false, hasReader, hasAudit, claimsCount,
-    stateText, stateWarn, draftToggleLabel, isFullscreen, showTocToggle,
+    stateText, stateWarn, draftToggleLabel, isFullscreen, showTocToggle, versions = 0, availableVersions, shownVersion = null, onSelectVersion,
     onChangeView, onToggleDraft, onToggleToc, onOpenSplitStatus, onOpenProcess, onExportHtml, onToggleFullscreen, t,
   } = props
+  const versionOptions = availableVersions !== undefined
+    ? availableVersions
+    : (versions >= 2 ? Array.from({ length: versions }, (_, idx) => idx + 1) : [])
+  const latestOption = versionOptions[versionOptions.length - 1] ?? versions
   const controlId = useId()
   const tocToggleVisible = showTocToggle ?? (!isFullscreen && view !== 'claims' && !showingBrief)
   const segmentedValue: FinalToolbarView = view === 'claims'
@@ -136,6 +144,28 @@ export function FinalToolbar(props: FinalToolbarProps): ReactNode {
         />
       </div>
       <span className={stateWarn ? css.stateWarn : css.stateLabel}>{stateText}</span>
+      {versionOptions.length >= 2 && onSelectVersion !== undefined && (
+        <div className={css.versionSwitcher} role="group" aria-label={t('finalVersionSwitchAria')} data-testid="final-version-switcher">
+          {versionOptions.map((ver) => {
+            const active = (shownVersion ?? latestOption) === ver
+            const isLatestUpdated = ver === latestOption && versionOptions.length >= 2
+            return (
+              <button
+                key={ver}
+                type="button"
+                className={`${css.versionBtn}${active ? ` ${css.versionBtnActive}` : ''}`}
+                aria-pressed={active}
+                data-version-option={ver}
+                onClick={() => { onSelectVersion(ver) }}
+              >
+                {isLatestUpdated && active
+                  ? t('finalVersionEvolution', { version: String(ver) })
+                  : t('finalVersionOption', { version: String(ver) })}
+              </button>
+            )
+          })}
+        </div>
+      )}
       {draftToggleLabel !== null && (
         <button
           type="button"
@@ -186,6 +216,16 @@ export function FinalToolbar(props: FinalToolbarProps): ReactNode {
             <span className={css.exportHtmlLabel}>{t('finalExportHtml')}</span>
           </Button>
         </Tooltip>
+      )}
+      {isFullscreen && onToggleFullscreen !== undefined && (
+        <Button
+          variant="outline"
+          size="sm"
+          data-testid="final-back-to-chat"
+          onClick={onToggleFullscreen}
+        >
+          {t('finalBackToSplitChat')}
+        </Button>
       )}
       {onToggleFullscreen !== undefined && (
         <Tooltip label={isFullscreen ? t('finalExitFullscreen') : t('finalEnterFullscreen')} side="bottom">

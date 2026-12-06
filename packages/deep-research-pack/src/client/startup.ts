@@ -136,6 +136,7 @@ export interface SidebarRightMountWaitOptions {
   readonly intervalMs?: number
   readonly maxAttempts?: number
   readonly suppressExpand?: boolean
+  readonly onOpened?: () => void
   readonly onError?: (cause: unknown) => void
 }
 
@@ -179,6 +180,7 @@ function whenSessionMounted(
       if (!opts?.suppressExpand && sidebarRight.isExpanded?.() === false) sidebarRight.toggleExpanded?.()
       done = true
       cleanup()
+      opts?.onOpened?.()
     } catch (cause) {
       const msg = cause instanceof Error ? cause.message : String(cause)
       if (/no session surface is mounted/i.test(msg) && attempts < maxAttempts) {

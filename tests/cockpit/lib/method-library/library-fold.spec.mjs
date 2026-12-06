@@ -25,7 +25,7 @@ const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..', '..
 // 解析器 = checks/lib/test-infra/method-presets.mjs（与 client-load.entry 共用的唯一解析入口；防第四份
 // 手写副本漂移——总卡发现 14）。本文件只负责"客户端常量 ↔ skill 表 ↔ 期望"三方对钉。
 const METHOD_PRESETS_SKILL = join(ROOT, METHOD_PRESETS_SKILL_PATH);
-const CLIENT_PREFERENCES_SOURCE = join(ROOT, 'packages/deep-research-pack/src/client/ResearchConfigTab.tsx');
+// COPY_PINS 文案正本现全量住 locales/zh.ts + zh-fold.ts（ResearchConfigTab 已于 V5.5 退役）。
 
 // Expected projection is deliberately independent from the client constant and parsed from the canonical skill.
 const EXPECTED_BUILTIN_PREFERENCES = [
@@ -336,9 +336,8 @@ const COPY_PINS = [
 ];
 
 test('面板关键文案静态钉：术语表/影响范围/底线区别/按钮语义在场（探针三处高风险错读）', () => {
-  // 文案已迁到 locales/zh.ts（BUG-055 双语化）：面板文案的 home = 字典 zh 值 + 仍留在组件里的句子。
-  const source = readFileSync(CLIENT_PREFERENCES_SOURCE, 'utf8')
-    + readFileSync(join(ROOT, 'packages/deep-research-pack/src/client/locales/zh.ts'), 'utf8')
+  // 文案已迁到 locales/zh.ts（BUG-055 双语化）；ResearchConfigTab 已于 V5.5 退役。
+  const source = readFileSync(join(ROOT, 'packages/deep-research-pack/src/client/locales/zh.ts'), 'utf8')
     + readFileSync(join(ROOT, 'packages/deep-research-pack/src/client/locales/zh-fold.ts'), 'utf8');
   const missing = COPY_PINS.filter((pin) => !source.includes(pin));
   assert.deepEqual(missing, [], `以下关键文案不在场（删改即红——它们是零上下文探针点出的防错读句）：${missing.join('、')}`);

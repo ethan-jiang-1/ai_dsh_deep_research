@@ -63,7 +63,7 @@
 
 | 操作 | 行 ID |
 |---|---|
-| 替换 / 关闭（`- id:`） | `ui-trajectory`、`ui-sidebar-terminal`、`ui-schedule`、`entry-customization`、`ui-plugin-manager`、`ui-sidebar`、`ui-agent-preset`、`locale`、`agent-preset-registry`、`session-query-sqlite`、`llm-deepseek`、`web`、`permission` |
+| 替换 / 关闭（`- id:`） | `ui-trajectory`、`ui-sidebar-terminal`、`ui-schedule`、`entry-customization`、`ui-plugin-manager`、`ui-sidebar`、`ui-agent-preset`、`ui-goal`、`ui-settings-web-search`、`ui-permission`、`ui-skill`、`ui-plan`、`ui-cordis`、`ui-jobs`、`ui-workflow-run`、`session-log-download`、`command-feedback`、`ui-message-feedback`、`ui-open-in-app`、`ui-settings-plugins`、`ui-settings-plugin-inventory`、`ui-settings-shell`、`ui-settings-agent-loop`、`ui-settings-subagent`、`ui-shortcuts`、`ui-settings-session-log`、`ui-chat`、`locale`、`agent-preset-registry`、`session-query-sqlite`、`llm-deepseek`、`web`、`permission` |
 | 新增（`- insert:`） | `research-fetch-fallback`、`tool-present`、`research-content`、`research-defaults`、`research-client`、`research-startup`、`research-guards` |
 
 ## 角色预设与 Worker Profiles
@@ -101,11 +101,9 @@
 | 导出常量 | 字面量值 |
 |---|---|
 | `RESEARCH_TAB_KEY` | `'dsh-deep-research-pack/research-status'` |
-| `RESEARCH_CONFIG_TAB_KEY` | `'dsh-deep-research-pack/research-config'` |
 | `RESEARCH_STATUS_TAB_KIND` | `'research-status'` |
-| `RESEARCH_CONFIG_TAB_KIND` | `'research-config'` |
-| `RESEARCH_GRAPH_TAB_KEY` | `'dsh-deep-research-pack/research-graph'` |
-| `RESEARCH_GRAPH_TAB_KIND` | `'research-graph'` |
+| `RESEARCH_GUIDE_SLOT` | `'sidebar.right.tab.guide'` |
+| `DSH_FILES_TAB_KIND` | `'files'` |
 | `RESEARCH_FINAL_TAB_KEY` | `'dsh-deep-research-pack/research-final'` |
 | `RESEARCH_FINAL_KIND` | `'research-final'` |
 | `RESEARCH_FINAL_PATTERN` | `'final.md'` |
@@ -168,3 +166,7 @@
 | `RESEARCH_SHORTCUT_STATUS` | `'deepResearch.status'` |
 | `RESEARCH_SHORTCUT_GRAPH` | `'deepResearch.graph'` |
 | `RESEARCH_SHORTCUT_HUB` | `'deepResearch.hub'` |
+| `SETTINGS_ACTION_SLOT` | `'settings.action'` |
+| `SETTINGS_OPEN_DOCUMENT_ID` | `'open-document'` |
+| `SETTINGS_GENERAL_ITEM_SLOT` | `'settings.general.item'` |
+| `SETTINGS_DEVELOPER_TOOLS_ID` | `'developer-tools'` |

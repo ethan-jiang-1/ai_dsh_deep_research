@@ -673,3 +673,261 @@
   align-items: center;
   padding-right: 30px;
 }
+
+/* ── V5.5 态势台视图切换 / 免打扰安心条 / Critic 自愈卡 / 冷静双键自救 / 蓝图承诺 / 信源比例条 ── */
+
+.subViewBar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.subViewControl {
+  flex: 1;
+}
+
+.embeddedGraphWrap {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.quietReassurance {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 10px;
+  border-radius: var(--dsw-radius-sm);
+  background: color-mix(in srgb, var(--dsw-alias-state-business-primary) 8%, transparent);
+  border: 0.5px solid color-mix(in srgb, var(--dsw-alias-state-business-primary) 24%, transparent);
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--dsw-alias-label-secondary);
+}
+
+.healingCard {
+  padding: 9px 12px;
+  border-radius: var(--dsw-radius-sm);
+  background: color-mix(in srgb, var(--dsw-alias-state-warn-primary) 10%, transparent);
+  border: 0.5px solid color-mix(in srgb, var(--dsw-alias-state-warn-primary) 34%, transparent);
+  display: grid;
+  gap: 5px;
+}
+
+.healingHeader {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.healingBody {
+  font-size: 12px;
+  line-height: 1.55;
+  color: var(--dsw-alias-label-primary);
+}
+
+.recoveryHead {
+  font-weight: 600;
+  color: var(--dsw-alias-label-primary);
+}
+
+.recoverySafeNote {
+  margin-top: 4px;
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--dsw-alias-label-secondary);
+}
+
+.recoveryActions {
+  margin-top: 8px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.blueprintPromises {
+  display: grid;
+  gap: 6px;
+}
+
+.promiseRow {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 8px;
+  align-items: baseline;
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.promiseLabel {
+  color: var(--dsw-alias-label-tertiary);
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.promiseText {
+  color: var(--dsw-alias-label-primary);
+  min-width: 0;
+}
+
+.blueprintTracks {
+  display: grid;
+  gap: 4px;
+  padding-top: 6px;
+  border-top: 0.5px solid var(--dsw-alias-border-l1);
+}
+
+.blueprintTracksTitle {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--dsw-alias-label-secondary);
+}
+
+.blueprintTrackList {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 4px;
+}
+
+.blueprintTrackItem {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--dsw-alias-label-primary);
+}
+
+.blueprintTrackDot {
+  width: 5px;
+  height: 5px;
+  border-radius: 999px;
+  flex: none;
+  background: var(--dsw-alias-state-business-primary);
+}
+
+.protocolDetails {
+  padding-top: 4px;
+  border-top: 0.5px solid var(--dsw-alias-border-l1);
+  font-size: 11.5px;
+}
+
+.protocolDetailsSummary {
+  cursor: pointer;
+  user-select: none;
+  color: var(--dsw-alias-label-tertiary);
+  margin-bottom: 4px;
+}
+
+.tierBarWrap {
+  display: grid;
+  gap: 5px;
+}
+
+.tierBarTop {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.tierPrimaryHeadline {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--dsw-alias-label-primary);
+}
+
+.tierBarTrack {
+  display: flex;
+  height: 7px;
+  border-radius: 999px;
+  overflow: hidden;
+  background: var(--dsw-alias-bg-layer-2);
+  gap: 1px;
+}
+
+.tierBarSeg {
+  height: 100%;
+  min-width: 4px;
+}
+
+.tierSegPrimary,
+.tierDotPrimary {
+  background: var(--dsw-alias-state-success-primary);
+}
+
+.tierSegSecondary,
+.tierDotSecondary {
+  background: var(--dsw-alias-state-business-primary);
+}
+
+.tierSegTertiary,
+.tierDotTertiary {
+  background: var(--dsw-alias-state-warn-primary);
+}
+
+.tierSegWeak,
+.tierDotWeak {
+  background: var(--dsw-alias-border-l2);
+}
+
+.tierLegend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  font-size: 11px;
+  color: var(--dsw-alias-label-secondary);
+}
+
+.tierLegendItem {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.tierDot {
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  flex: none;
+}
+
+.matrixTopicCell {
+  max-width: 150px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.inheritedBaselineCard {
+  display: grid;
+  gap: 6px;
+  padding: 10px 12px;
+  border-radius: var(--dsw-radius-md);
+  border: 0.5px solid var(--dsw-alias-border-l2);
+  background: var(--dsw-alias-bg-layer-1);
+}
+
+.inheritedBaselineHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.inheritedBaselineTitle {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--dsw-alias-label-secondary);
+}
+
+.inheritedBaselineTags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}

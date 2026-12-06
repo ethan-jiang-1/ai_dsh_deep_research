@@ -51,6 +51,35 @@ const SURFACE_HIDDEN = [
   'ui-sidebar',
   // 首页空白会话角色选择器 / 会话顶栏预设标 / Settings「Agent 预设」页：单用户入口（lead）无需选角色，避免 11 项混排与创造模式后门。
   'ui-agent-preset',
+  // ── V5.5 P0 引擎护栏（保 Host 服务，禁前端误操作控件）──
+  // 输入框上方 GoalBar：Lead 依赖 Host tool-goal 续轮，但前端 pause/clear 会击穿 GOAL_TOOL_RESUME_PAUSED 状态机。
+  'ui-goal',
+  // 设置 → 网页搜索开关：硬编码写 deepseek-fetch-api/http，保存一次即静默永久摧毁 D31 deepseek-fallback-fetch。
+  'ui-settings-web-search',
+  // 输入框权限预设下拉：Host 固定默认 workspace-write，禁止前端误切只读瘫痪写盘。
+  'ui-permission',
+  // ── V5.5 主画布与命令净化（仅留 5 条纯研究指令）──
+  // `/` 技能列表：隐藏 8 个 Lead 内部英文 SOP skill，Host tool-skill 照常服务模型。
+  'ui-skill',
+  // 通用 Plan 模式入口、Cordis 运行时检查器、后台任务面板、工作流回放、会话导出与反馈组件。
+  'ui-plan',
+  'ui-cordis',
+  'ui-jobs',
+  'ui-workflow-run',
+  'session-log-download',
+  'command-feedback',
+  'ui-message-feedback',
+  // 会话顶栏「在 VS Code 等外部应用打开」（V5.5 D1）：保持顶栏仅留极简研究态势胶囊。
+  'ui-open-in-app',
+  // ── V5.5 开发者设置全家桶净化（设置弹窗收口为「通用设置 + 模型」消费级双栏）──
+  'ui-settings-plugins',
+  'ui-settings-plugin-inventory',
+  'ui-settings-shell',
+  'ui-settings-agent-loop',
+  'ui-settings-subagent',
+  // 隐藏快捷键开发者设置页，保留底层 shortcuts 服务供全局研究快捷键使用。
+  'ui-shortcuts',
+  'ui-settings-session-log',
 ]
 
 /** 出厂面契约的另一半：必须留下的出厂面（真被误关就红——收窄不等于把界面掏空）。 */
@@ -122,6 +151,25 @@ test('② 出厂面契约：该藏的出厂入口 disabled，该留的出厂面�
   assert.deepEqual(missing, [], `这些出厂面在组合树里缺席：${missing.join(', ')}——上游删行或层序变了`)
   const wronglyOff = SURFACE_REQUIRED.filter((id) => row(id).disabled === true)
   assert.deepEqual(wronglyOff, [], `这些出厂面被关掉了：${wronglyOff.join(', ')}——收窄收过头，研究界面被掏空`)
+
+  // V5.5 静默自主研究降噪：ui-chat 默认以 compact 密度启动，避免 5–20 分钟刷出工具瀑布；
+  // 底层 shortcuts 服务继续保留，确保 Primary+Shift+U/G/D 快捷键生效；
+  // 且三条 P0 引擎护栏的 Host 侧引擎必须全部存活（绝不因禁用 ui-* 前端而误伤底层能力）。
+  const chatRow = row('ui-chat')
+  assert.equal(chatRow?.config?.transcriptView, 'compact', 'ui-chat 须声明 transcriptView: compact')
+  assert.equal(chatRow?.config?.performanceUsage, 'compact', 'ui-chat 须声明 performanceUsage: compact')
+  assert.equal(row('shortcuts')?.disabled ?? false, false, '底层 shortcuts 服务必须保持启用')
+  const permRow = row('permission')
+  assert.equal(permRow?.disabled ?? false, false, 'Host permission 服务必须保持启用')
+  assert.equal(permRow?.config?.defaultPreset, 'workspace-write', 'Host permission 默认档必须钉死 workspace-write')
+  const webRow = row('web')
+  assert.equal(webRow?.disabled ?? false, false, 'Host web 服务必须保持启用')
+  assert.equal(webRow?.config?.fetchProvider, 'deepseek-fallback-fetch', 'Host web 抓取回退必须保持 D31 deepseek-fallback-fetch')
+  const leadPreset = row('preset-lead')
+  assert.ok(leadPreset !== undefined && leadPreset.disabled !== true, 'Host preset-lead 必须保持启用')
+  const leadRaw = readFileSync(join(PACK, 'presets', 'lead.patch.yml'), 'utf8')
+  assert.match(leadRaw, /@deepseek-ai\/dsh-tool-goal/, 'Lead 必须保留 Host tool-goal 以驱动长程自主续轮')
+  assert.match(leadRaw, /@deepseek-ai\/dsh-skill-filesystem|@deepseek-ai\/dsh-tool-skill/, 'Lead 必须保留 Host skill 能力')
 })
 
 test('③ 异源评委路由（@deepseek-ai/dsh-llm-pi-ai）：叠加后零跳过且通过 llm-pi-ai 真实 resolveProfiles 校验', () => {
@@ -178,4 +226,21 @@ test('④ 上游补偿退出契约（vendor 升级复核）：三处运行时补
   const projCache = readFileSync(join(ROOT, 'vendor/dsh/packages/session/session-projection-cache/src/index.ts'), 'utf8')
   assert.match(projCache, /\bcachedSnapshot\s*\(/)
   assert.match(projCache, /\bcoldSnapshot\s*\(/)
+
+  // 4) ui-settings-general 仍注册 settings.action/open-document 与 settings.general.item/developer-tools（供 preset-surface 原生 SlotCore 遮蔽）
+  const settingsIdx = readFileSync(join(ROOT, 'vendor/dsh/packages/client/ui-settings-general/src/client/index.ts'), 'utf8')
+  assert.match(settingsIdx, /name:\s*'settings\.action'[\s\S]*?id:\s*'open-document'/)
+  assert.match(settingsIdx, /name:\s*'settings\.general\.item'[\s\S]*?id:\s*'developer-tools'/)
+
+  // 5) ui-conversation ContextMeter 双语 aria-label 与 styles.ts 的 CSS Unicode 转义精确同源（零漂移）
+  const convLocales = readFileSync(join(ROOT, 'vendor/dsh/packages/client/ui-conversation/src/client/locales.ts'), 'utf8')
+  const zhContextUsed = /'context\.used':\s*'([^']+)'/.exec(convLocales)?.[1]
+  const enContextUsed = [...convLocales.matchAll(/'context\.used':\s*'([^']+)'/g)][1]?.[1]
+  assert.ok(zhContextUsed && enContextUsed, 'vendor ui-conversation locales.ts 须保留中英 context.used 词条')
+  const stylesSrc = readFileSync(join(PACK, 'src', 'client', 'styles.ts'), 'utf8')
+  const escapedZh = /aria-label\^="((?:\\\\[0-9A-Fa-f]{4,6})+)"/.exec(stylesSrc)?.[1]
+  assert.ok(escapedZh !== undefined, 'styles.ts 必须以 CSS Unicode 转义编码中文 ContextMeter aria-label')
+  const decodedZh = escapedZh.replace(/\\\\([0-9A-Fa-f]{4,6})/g, (_, hex) => String.fromCodePoint(Number.parseInt(hex, 16)))
+  assert.equal(decodedZh, zhContextUsed, 'styles.ts CSS Unicode 转义解码值必须逐字等于 vendor zh context.used')
+  assert.ok(stylesSrc.includes(`aria-label$="${enContextUsed}"`), 'styles.ts 必须逐字匹配 vendor en context.used')
 })

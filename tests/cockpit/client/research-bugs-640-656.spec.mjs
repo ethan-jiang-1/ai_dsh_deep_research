@@ -511,8 +511,8 @@ test('BUG-653 队员子会话：观察面回溯父 Lead 会话（顶栏胶囊 / 
   assert.deepEqual(watched, [], '队员子会话不得开交付流')
   dispose()
 
-  // ④ 源码契约：四个面都走统一解算
-  for (const file of ['research-status/useStatusFeed.ts', 'ResearchConfigTab.tsx', 'ResearchHeaderPill.tsx', 'ResearchStatusTab.tsx']) {
+  // ④ 源码契约：活跃观察面均走统一解算（ResearchConfigTab 已于 V5.5 退役）
+  for (const file of ['research-status/useStatusFeed.ts', 'ResearchHeaderPill.tsx', 'ResearchStatusTab.tsx']) {
     assert.match(readClient(file), /useObservedSessionId/, `${file} 必须用统一父会话解算（BUG-653）`)
   }
 })

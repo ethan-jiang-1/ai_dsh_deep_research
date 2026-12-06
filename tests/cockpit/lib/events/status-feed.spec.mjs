@@ -116,10 +116,12 @@ test('BUG-358/359/360/361…368 视图：失败/未定/空 keys 与数据驱动 
   assert.ok(notices.some((n) => n.key === 'statusPlanReadFailed'))
 
   const tabSource = readFileSync(join(ROOT, 'packages/deep-research-pack/src/client/ResearchStatusTab.tsx'), 'utf8')
+  const bannersSource = readFileSync(join(ROOT, 'packages/deep-research-pack/src/client/research-status/StatusRecoveryBanners.tsx'), 'utf8')
   const stateSource = readFileSync(join(ROOT, 'packages/deep-research-pack/src/client/research-status/status-state.ts'), 'utf8')
-  const combined = `${tabSource}\n${stateSource}`
+  const viewSource = `${tabSource}\n${bannersSource}`
+  const combined = `${viewSource}\n${stateSource}`
   for (const key of ['statusReadFailed', 'statusEvidenceReadFailed']) {
-    assert.ok(tabSource.includes(`props.t('${key}')`), `视图缺 ${key}`)
+    assert.ok(viewSource.includes(`t('${key}')`), `视图缺 ${key}`)
   }
   for (const key of ['statusReviewReadFailed', 'statusReviewEmpty', 'statusReviewUnconfirmed', 'statusReviewConflict', 'statusPlanReadFailed', 'statusPlanEmpty', 'statusPlanVersionUnknown', 'statusFinalDirReadFailed', 'statusReceiptReadFailed', 'statusReceiptInvalid', 'statusQuestionReadFailed', 'statusQuestionEmpty', 'statusQuestionBodyEmpty', 'statusLeadsEmpty', 'statusLeadsReadFailed', 'statusFindingsEmpty', 'statusFindingsReadFailed', 'statusEvidenceEmpty', 'statusEvidenceFailedOnly']) {
     assert.ok(combined.includes(`'${key}'`), `状态/视图缺 ${key}`)

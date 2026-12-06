@@ -15,7 +15,6 @@ import { createLeadPrompt } from '../../../packages/deep-research-pack/src/clien
 import { shortLabel, severityIcon } from '../../../packages/deep-research-pack/src/client/research-graph/format.ts'
 import { coachContextOf, coachStartAction, manualEditPrompt } from '../../../packages/deep-research-pack/src/client/method-library/coach-prompts.ts'
 import { saveOperationInstruction, removeOperationInstruction, setDefaultOperationInstruction, clearDefaultOperationInstruction } from '../../../packages/deep-research-pack/src/client/method-library/operation-prompts.ts'
-import { sectionLabelOf } from '../../../packages/deep-research-pack/src/client/research-config/section-labels.ts'
 import { DEPTH_LABEL, SHAPE_LABEL, FAMILY_LABEL, AUTHORITY_LABEL, RECENCY_LABEL } from '../../../packages/deep-research-pack/src/client/defaults/labels.ts'
 import { EFFORT_BANDS, OUTPUT_SHAPES, SOURCE_FAMILIES, AUTHORITIES, RECENCIES } from '../../../packages/deep-research-pack/src/lib/workspace/research-defaults.ts'
 
@@ -125,14 +124,6 @@ test('operation-prompts：写库指令逐字含动作/工具/operation 契约；
   assert.match(setDefaultOperationInstruction('方法A'), /action=set/)
   assert.match(clearDefaultOperationInstruction(), /action=clear/)
   assert.match(clearDefaultOperationInstruction(), /不传 name/)
-})
-
-test('section-labels：四字段各取一个独立字典键', () => {
-  const t = (key) => `t:${key}`
-  assert.equal(sectionLabelOf(t, 'source'), 't:sectionSource')
-  assert.equal(sectionLabelOf(t, 'verify'), 't:sectionVerify')
-  assert.equal(sectionLabelOf(t, 'report'), 't:sectionReport')
-  assert.equal(sectionLabelOf(t, 'limit'), 't:sectionLimit')
 })
 
 test('defaults/labels：五张标签表与 enum 数组一一覆盖，无缺无多', () => {

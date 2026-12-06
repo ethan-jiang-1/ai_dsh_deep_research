@@ -1201,6 +1201,16 @@ export const CASES = [
     if (!existsSync(p)) throw new Error('夹具缺 .oxlintrc.json——案例失效');
     rmSync(p);
   } },
+  // surface-disabled-sync（V5.5 出厂面四方对账与 Host 引擎保活）：
+  // 注入未同步到 SURFACE_HIDDEN/合同/README 的禁用行，或误禁用受保护 Host 服务 shortcuts → 门禁必须点名报红。
+  { id: 'surface-disabled-sync-undocumented', gate: 'surface-disabled-sync', mutate: (dir) => {
+    const p = join(dir, 'packages/deep-research-pack/cordis.patch.yml');
+    writeFileSync(p, `${readFileSync(p, 'utf8')}\n- id: ui-phantom-surface\n  disabled: true\n`);
+  } },
+  { id: 'surface-disabled-sync-host-engine', gate: 'surface-disabled-sync', mutate: (dir) => {
+    const p = join(dir, 'packages/deep-research-pack/cordis.patch.yml');
+    writeFileSync(p, `${readFileSync(p, 'utf8')}\n- id: shortcuts\n  disabled: true\n`);
+  } },
   // client-tokens：注入裸 hex 或幽灵 --dsh-* 变量 → 门禁必须报红。
   { id: 'client-tokens-raw-hex', gate: 'client-tokens', mutate: (dir) => {
     const p = join(dir, 'packages/deep-research-pack/src/client/StartCard.module.css');

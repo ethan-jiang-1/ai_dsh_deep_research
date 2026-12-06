@@ -297,3 +297,33 @@ export function foldEvidenceMatrix(input: {
     uniquePublishers: publishers.size,
   }
 }
+
+export interface SourceTierSegment {
+  readonly tier: Exclude<EvidenceTier, 'unknown'>
+  readonly count: number
+  readonly pct: number
+}
+
+export interface SourceTierBreakdown {
+  readonly total: number
+  readonly primaryPct: number
+  readonly segments: readonly SourceTierSegment[]
+}
+
+const KNOWN_TIER_ORDER = ['primary', 'secondary', 'tertiary', 'weak'] as const
+
+/**
+ * 计算可视化信源含金量比例分布（跳过 unknown 与 0 计数分段，确保比例条直观无密码感）。
+ */
+export function sourceTierBreakdownOf(byTier: Readonly<Record<EvidenceTier, number>>): SourceTierBreakdown {
+  const total = KNOWN_TIER_ORDER.reduce((sum, tier) => sum + Math.max(0, byTier[tier] ?? 0), 0)
+  if (total === 0) return { total: 0, primaryPct: 0, segments: [] }
+  const segments: SourceTierSegment[] = []
+  for (const tier of KNOWN_TIER_ORDER) {
+    const count = Math.max(0, byTier[tier] ?? 0)
+    if (count === 0) continue
+    segments.push({ tier, count, pct: Math.round((count / total) * 100) })
+  }
+  const primaryPct = Math.round((Math.max(0, byTier.primary ?? 0) / total) * 100)
+  return { total, primaryPct, segments }
+}

@@ -26,9 +26,9 @@ import {
   METHOD_LIBRARY_DEFAULT, METHOD_LIBRARY_REMOVE, METHOD_LIBRARY_TOOL,
   RESEARCH_BRAND_MARK_SLOT, RESEARCH_BRAND_NAME_SLOT,
   RESEARCH_CMD_DEFAULTS, RESEARCH_CMD_HUB, RESEARCH_CMD_LENS, RESEARCH_CMD_METHOD,
-  RESEARCH_CONFIG_TAB_KEY, RESEARCH_CONFIG_TAB_KIND, RESEARCH_DEFAULTS_BUTTON_ID, RESEARCH_DEFAULTS_SLOT,
+  RESEARCH_DEFAULTS_BUTTON_ID, RESEARCH_DEFAULTS_SLOT,
   RESEARCH_EVIDENCE_KIND, RESEARCH_EVIDENCE_TAB_KEY, RESEARCH_FINAL_KIND, RESEARCH_FINAL_TAB_KEY,
-  RESEARCH_GRAPH_TAB_KEY, RESEARCH_GRAPH_TAB_KIND,
+  RESEARCH_GUIDE_SLOT,
   RESEARCH_HEADER_PILL_ID, RESEARCH_HEADER_PILL_SLOT,
   RESEARCH_HERO_BRAND_MARK_SLOT, RESEARCH_HERO_OPTIONS_ID, RESEARCH_HERO_OPTIONS_SLOT,
   RESEARCH_HUB_MAIN_SLOT, RESEARCH_HUB_PANEL_ID, RESEARCH_HUB_PANEL_SLOT,
@@ -66,6 +66,7 @@ const HOST_SLOT_CHILDREN = {
   [RESEARCH_SESSION_MENU_ITEM_SLOT]: { kind: 'list', scope: 'session' },
   [RESEARCH_PANE_SLOT]: { kind: 'keyed', scope: 'session' },
   [RESEARCH_TITLE_SLOT]: { kind: 'keyed', scope: 'session' },
+  [RESEARCH_GUIDE_SLOT]: { kind: 'chain', scope: 'session' },
   [RESEARCH_TAB_MENU_ITEM_SLOT]: { kind: 'list', scope: 'session' },
   [RESEARCH_HUB_PANEL_SLOT]: { kind: 'list', scope: 'global' },
   [RESEARCH_HUB_MAIN_SLOT]: { kind: 'keyed', scope: 'global' },
@@ -290,10 +291,13 @@ test('browser-plugin ①：在真实 DSH SlotRegistry / LocaleRuntime / SidebarR
   assert.equal(inject.length, 13)
   assert.ok(inject.includes('slots') && inject.includes('sidebarRightTabs') && inject.includes('locale'))
 
-  // 2) 5 个右栏页签类型注册在真实 SidebarRightTabRegistry 上
-  for (const kind of [RESEARCH_STATUS_TAB_KIND, RESEARCH_CONFIG_TAB_KIND, RESEARCH_GRAPH_TAB_KIND, RESEARCH_FINAL_KIND, RESEARCH_EVIDENCE_KIND]) {
+  // 2) 3 个右栏页签类型注册在真实 SidebarRightTabRegistry 上（V5.5 退役独立配置/图谱页签，注册官方 guide 替代槽）
+  for (const kind of [RESEARCH_STATUS_TAB_KIND, RESEARCH_FINAL_KIND, RESEARCH_EVIDENCE_KIND]) {
     assert.ok(b.tabs.get(kind), `缺失右栏页签类型: ${kind}`)
   }
+  assert.equal(b.tabs.get('research-config'), undefined, '独立 research-config 页签已退役')
+  assert.equal(b.tabs.get('research-graph'), undefined, '独立 research-graph 页签已退役（并入状态页签内部切换）')
+  assert.equal(b.slots?.entries(RESEARCH_GUIDE_SLOT).length, 1, '官方 sidebar.right.tab.guide 链槽应注册研究引导页')
 
   // 3) 全部槽位注册在真实 SlotRegistry 上
   assert.equal(b.slots.entries(RESEARCH_BRAND_MARK_SLOT).length, 1)
@@ -309,7 +313,7 @@ test('browser-plugin ①：在真实 DSH SlotRegistry / LocaleRuntime / SidebarR
 
   const paneKeys = b.slots.entries(RESEARCH_PANE_SLOT).map((e) => e.options?.key).sort()
   assert.deepEqual(paneKeys, [
-    RESEARCH_CONFIG_TAB_KEY, RESEARCH_EVIDENCE_TAB_KEY, RESEARCH_FINAL_TAB_KEY, RESEARCH_GRAPH_TAB_KEY, RESEARCH_TAB_KEY,
+    RESEARCH_EVIDENCE_TAB_KEY, RESEARCH_FINAL_TAB_KEY, RESEARCH_TAB_KEY,
   ].sort())
   assert.equal(b.slots.entries(RESEARCH_TITLE_SLOT).filter((e) => e.options?.key === RESEARCH_TAB_KEY).length, 1)
   assert.equal(b.slots.entries(RESEARCH_HUB_PANEL_SLOT).filter((e) => e.options?.id === RESEARCH_HUB_PANEL_ID).length, 1)
@@ -340,7 +344,7 @@ test('browser-plugin ①：在真实 DSH SlotRegistry / LocaleRuntime / SidebarR
   assert.deepEqual(b.activeTriggers.map((s) => s.id ?? s.name), [RESEARCH_TRIGGER_SOURCE])
   assert.deepEqual(b.activeShortcuts.map((s) => s.id).sort(), [RESEARCH_SHORTCUT_GRAPH, RESEARCH_SHORTCUT_HUB, RESEARCH_SHORTCUT_STATUS].sort())
   // 5 = 问卡窄列 / 方法编辑 portal / 方法库行态 / hero 标题组 / hero 控件行窄视口（BUG-642）
-  assert.equal(document.head.querySelectorAll('style[data-dsh-deep-research]').length, 5)
+  assert.equal(document.head.querySelectorAll('style[data-dsh-deep-research]').length, 6)
   assert.equal(document.documentElement.hasAttribute('data-dsh-deep-research'), true)
 })
 
@@ -352,7 +356,7 @@ test('browser-plugin ②：DSH HMR-safety — fiber.dispose() 彻底撤回全部
     assert.equal(b.slots.entries(slotName).length, 0, `dispose 后槽位残留: ${slotName}`)
   }
   assert.equal(b.slots.entries(METHOD_COACH_CHAT).length, 0)
-  for (const kind of [RESEARCH_STATUS_TAB_KIND, RESEARCH_CONFIG_TAB_KIND, RESEARCH_GRAPH_TAB_KIND, RESEARCH_FINAL_KIND, RESEARCH_EVIDENCE_KIND]) {
+  for (const kind of [RESEARCH_STATUS_TAB_KIND, RESEARCH_FINAL_KIND, RESEARCH_EVIDENCE_KIND]) {
     assert.equal(b.tabs.get(kind), undefined, `dispose 后右栏页签残留: ${kind}`)
   }
   assert.equal(b.userTextRules.size, 0)
@@ -387,12 +391,12 @@ test('browser-plugin ③：Cordis 依赖服务重载（含内层 scoped 销毁�
   assert.equal(b.activeCommands.length, 3, 'layout 重载后 commandUi.register 必须仍为 3（不可叠加重复）')
   assert.equal(b.activeTriggers.length, 1, 'layout 重载后 inputTriggers 必须仍为 1（不可叠加重复）')
   assert.equal(b.activeShortcuts.length, 3, 'layout 重载后 shortcuts 必须仍为 3（不可叠加重复）')
-  assert.equal(document.head.querySelectorAll('style[data-dsh-deep-research]').length, 5, '重载后 <style> 不可叠加')
+  assert.equal(document.head.querySelectorAll('style[data-dsh-deep-research]').length, 6, '重载后 <style> 不可叠加')
 })
 
 test('browser-plugin ④：宿主槽位坍塌与重声明（slots.inject 合同）自动撤回并洁净重挂', async () => {
   const b = await createBench()
-  assert.equal(b.slots.entries(RESEARCH_PANE_SLOT).length, 5)
+  assert.equal(b.slots.entries(RESEARCH_PANE_SLOT).length, 3)
   assert.equal(b.slots.entries(RESEARCH_HEADER_PILL_SLOT).length, 2)
 
   b.collapseRoot()
@@ -401,7 +405,7 @@ test('browser-plugin ④：宿主槽位坍塌与重声明（slots.inject 合同�
 
   b.redeclareRoot()
   await Promise.resolve()
-  assert.equal(b.slots.entries(RESEARCH_PANE_SLOT).length, 5, '宿主槽位重声明后 5 个右栏页签应自动重挂')
+  assert.equal(b.slots.entries(RESEARCH_PANE_SLOT).length, 3, '宿主槽位重声明后 3 个右栏页签应自动重挂')
   assert.equal(b.slots.entries(RESEARCH_HEADER_PILL_SLOT).length, 2, '宿主槽位重声明后顶栏胶囊与异常预设标应自动重挂')
   assert.equal(b.slots.entries(RESEARCH_HUB_MAIN_SLOT).length, 1, '宿主槽位重声明后工作台主面板应自动重挂')
 })
@@ -428,11 +432,13 @@ test('browser-plugin ⑤：真实 inject() 工厂与导航/默认写盘/快捷�
   assert.equal(b.startedSessions[0].opts.prompt, '比较三家向量数据库')
   assert.equal('initialPrompt' in b.startedSessions[0].opts, false)
 
-  // DefaultsButton 注入面：openConfig 打开配置页签；命令返回 ok:true 但 value:undefined 须显性报错不崩溃
+  // DefaultsButton 注入面：openConfig 打开全局工作台「研究打法与偏好」；命令返回 ok:true 但 value:undefined 须显性报错不崩溃
   const defaultsEntry = b.slots.entries(RESEARCH_DEFAULTS_SLOT).find((e) => e.options?.id === RESEARCH_DEFAULTS_BUTTON_ID)
   const defaultsInjected = defaultsEntry.inject('s-lead')
-  defaultsInjected.openConfig()
-  assert.equal(b.openedTabs.at(-1)?.kind, 'research-config')
+  hubInjected?.requestedTab?.clear()
+  defaultsInjected?.openConfig()
+  assert.equal(b.selectedPanels.at(-1), RESEARCH_HUB_PANEL_ID)
+  assert.equal(hubInjected?.requestedTab?.get(), 'methods')
 
   await defaultsInjected.store.refresh('s-lead')
   b.setCommandResult({ ok: true, value: undefined })
@@ -529,4 +535,30 @@ test('browser-plugin ⑦：DSH 原生 RemoteMock（W4）驱动活流 session/fol
   assert.equal(received[2]?.kind, 'error')
   assert.match(received[2]?.message ?? '', /sse dropped/)
   mock.assertNoUnmatched()
+})
+
+test('V5.5 决策 C1：installContextMeterHideStyles 挂载/回收生命周期与中英活 DOM 选择器精确命中（且不误伤无关弹窗按钮）', async () => {
+  installClientDom()
+  const { COCKPIT_HOST_OVERRIDE_SELECTORS, installContextMeterHideStyles } = await import('../../../packages/deep-research-pack/src/client/styles.ts')
+  const selector = COCKPIT_HOST_OVERRIDE_SELECTORS['context-meter'][0]
+  assert.ok(typeof selector === 'string' && selector.length > 0)
+
+  const host = document.createElement('div')
+  host.innerHTML = [
+    '<span id="zh-wrap"><button aria-haspopup="dialog" aria-label="上下文已用 42%">42%</button></span>',
+    '<span id="en-wrap"><button aria-haspopup="dialog" aria-label="42% of context used">42%</button></span>',
+    '<span id="safe-wrap"><button aria-haspopup="dialog" aria-label="设置">设置</button></span>',
+  ].join('')
+  document.body.appendChild(host)
+  const dispose = installContextMeterHideStyles()
+  try {
+    assert.ok(document.documentElement.hasAttribute('data-dsh-deep-research'), '挂载后应标上所有权标记')
+    assert.ok(document.head.querySelector('style[data-dsh-deep-research="context-meter-hide"]') !== null)
+    const matchedIds = [...document.querySelectorAll(selector)].map((el) => el.id).sort()
+    assert.deepEqual(matchedIds, ['en-wrap', 'zh-wrap'], '中英 ContextMeter 外层 span 必须双双命中且不误伤无关设置弹窗按钮')
+  } finally {
+    dispose()
+    host.remove()
+  }
+  assert.equal(document.head.querySelector('style[data-dsh-deep-research="context-meter-hide"]'), null, 'dispose 后必须彻底移除注入 style 节点')
 })

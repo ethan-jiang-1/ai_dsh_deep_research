@@ -179,7 +179,8 @@ test('BUG-471 openResourceWhenMounted / openTabWhenMounted / buildMemberSessionT
     'sessionB',
   ])
   assert.equal(navBackCount, 1)
-  assert.deepEqual(openedTabs.at(-1), ['sessionB', 'research-graph', { params: { nodeId: 'W2.1' } }])
+  assert.deepEqual(openedTabs.at(-1), ['sessionB', 'research-status', undefined])
+  assert.deepEqual(nav.requestedStatusView.get(), { view: 'graph', nodeId: 'W2.1', seq: 1 })
 })
 
 // 负例留证 2026-11-28：BUG-479——startResearch 忽略当前工作区硬取旧 localStorage PRODUCT_WORKSPACE_KEY，

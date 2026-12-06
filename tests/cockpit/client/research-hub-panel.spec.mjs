@@ -128,13 +128,15 @@ test('ResearchHubPanel：研究透镜中英文切换、过滤与起草预填', a
   }))
   await flushUi(act)
 
-  fireEvent.click(zhPanel.getByRole('tab', { name: zh.hubTabLenses }))
-  assert.equal(zhPanel.container.querySelectorAll('article').length, 8)
-  assert.ok(zhPanel.getByTestId('hub-lenses-defaults'))
+  fireEvent.click(zhPanel.getByRole('tab', { name: zh.hubTabMethods }))
+  assert.ok(zhPanel.getByTestId('hub-methods-defaults'))
   assert.ok(zhPanel.getByTestId('defaults-panel'))
+  const zhDrawer = zhPanel.getByTestId('hub-lenses-drawer')
+  fireEvent.click(zhPanel.getByTestId('hub-lenses-drawer-summary'))
+  assert.equal(zhDrawer.querySelectorAll('article').length, 8)
   defaultsStore.dispose()
   fireEvent.change(zhPanel.getByPlaceholderText(zh.hubSearchLenses), { target: { value: '监管' } })
-  assert.equal(zhPanel.container.querySelectorAll('article').length, 1)
+  assert.equal(zhDrawer.querySelectorAll('article').length, 1)
   fireEvent.click(zhPanel.getByText(zh.hubLensApply))
   assert.equal(started.length, 1)
   assert.match(started[0], /监管与合规/)
@@ -150,8 +152,9 @@ test('ResearchHubPanel：研究透镜中英文切换、过滤与起草预填', a
     startResearch: (prompt) => { started.push(prompt ?? '') },
   }))
   await flushUi(act)
-  fireEvent.click(enPanel.getByRole('tab', { name: en.hubTabLenses }))
-  assert.equal(enPanel.container.querySelectorAll('article').length, 8)
+  fireEvent.click(enPanel.getByRole('tab', { name: en.hubTabMethods }))
+  fireEvent.click(enPanel.getByTestId('hub-lenses-drawer-summary'))
+  assert.equal(enPanel.getByTestId('hub-lenses-drawer').querySelectorAll('article').length, 8)
   assert.match(enPanel.container.textContent ?? '', /Adversarial/)
 })
 
@@ -181,7 +184,8 @@ test('BUG-446 ResearchHubPanel：RunsView 与 LensesView 搜索 Input 必须挂�
   const runsInputWrap = panel.getByPlaceholderText(zh.hubSearchRuns).parentElement
   assert.ok(runsInputWrap !== null && /\bsearchInput\b/.test(runsInputWrap.className), `RunsView 搜索框缺少 searchInput 类：${runsInputWrap?.className}`)
 
-  fireEvent.click(panel.getByRole('tab', { name: zh.hubTabLenses }))
+  fireEvent.click(panel.getByRole('tab', { name: zh.hubTabMethods }))
+  fireEvent.click(panel.getByTestId('hub-lenses-drawer-summary'))
   const lensesInputWrap = panel.getByPlaceholderText(zh.hubSearchLenses).parentElement
   assert.ok(lensesInputWrap !== null && /\bsearchInput\b/.test(lensesInputWrap.className), `LensesView 搜索框缺少 searchInput 类：${lensesInputWrap?.className}`)
 })
@@ -224,24 +228,30 @@ test('BUG-452 ResearchHubPanel：Lenses 内点击「方法库 ›」按钮切换
     clear: async () => {},
     dispose: () => {},
   }
-  const panel = render(createElement(ResearchHubPanel, {
+  /** @type {import('../../../packages/deep-research-pack/src/client/ResearchHubPanel.tsx').HubTab | null} */
+  let pendingReq = 'lenses'
+  const requestedTab = {
+    get: () => pendingReq,
+    clear: () => { pendingReq = null },
+    subscribe: () => () => {},
+  }
+  const panel = render(createElement(ResearchHubPanel, /** @type {any} */ ({
     t: tZh,
     useSessions: ONE_SESSION,
     runSource: () => run.source,
     methodLibrary: STUB_METHOD_LIBRARY,
     defaultsStore,
+    requestedTab,
     openFinal: () => {},
     backToChat: () => {},
     startResearch: () => {},
-  }))
+  })))
   await flushUi(act)
 
-  fireEvent.click(panel.getByRole('tab', { name: zh.hubTabLenses }))
-  const linkBtn = panel.container.querySelector('[data-testid="defaults-method-library-link"]')
-  assert.ok(linkBtn !== null && linkBtn.tagName === 'BUTTON', 'DefaultsPanel 必须渲染可点击 <button data-testid="defaults-method-library-link">')
-  fireEvent.click(linkBtn)
-  await flushUi(act)
-  assert.ok(panel.container.querySelector('#hub-panel-methods') !== null, '点击方法库按钮后 Hub 必须切到 methods 页签')
+  assert.ok(panel.container.querySelector('#hub-panel-methods') !== null, 'requestedTab=lenses 应直达两段式 Hub「研究打法与偏好」页签')
+  assert.ok(panel.getByTestId('hub-methods-defaults') !== null, '项目默认面板应收归「研究打法与偏好」页签顶部')
+  assert.equal(panel.getByTestId('hub-lenses-drawer').hasAttribute('open'), true, 'requestedTab=lenses 应自动展开 8 种专业分析视角参考抽屉')
+  assert.equal(panel.container.querySelector('[data-testid="defaults-method-library-link"]'), null, 'BUG-452：同页已内嵌方法库，不再渲染多余跳转伪链')
 })
 
 // 负例留证 2026-11-27：BUG-459——ResearchHub 点击归档 run「打开终稿」时曾先调 openFinal（此时 Hub 未关闭、
@@ -416,7 +426,7 @@ test('BUG-480 ResearchHubPanel：方法库有未保存草稿时切页签/返回�
     fireEvent.click(setDefaultBtn)
     await flushUi(act)
 
-    fireEvent.click(panel.getByRole('tab', { name: zh.hubTabLenses }))
+    fireEvent.click(panel.getByRole('tab', { name: zh.hubTabRuns }))
     assert.ok(panel.container.querySelector('#hub-panel-methods') !== null, '写盘进行中切页签必须被阻断')
     assert.match(panel.container.textContent ?? '', new RegExp(zh.hubMethodSavingBlocked), '必须展示保存中禁止切换提示')
 

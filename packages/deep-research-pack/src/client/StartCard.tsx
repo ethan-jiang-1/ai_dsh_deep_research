@@ -66,10 +66,10 @@ export interface StartCardInjected {
 export type StartCardProps = PropsRuntime<'conversation.input.dock'> & PropsLocale<'deepResearchPack'> & StartCardInjected
 
 const STARTER_TEMPLATES = [
-  { id: 'landscape', badgeKey: 'startBadgeLandscape', titleKey: 'startTplLandscapeTitle', promptKey: 'startTplLandscapePrompt' },
-  { id: 'diligence', badgeKey: 'startBadgeDiligence', titleKey: 'startTplDiligenceTitle', promptKey: 'startTplDiligencePrompt' },
-  { id: 'compare', badgeKey: 'startBadgeCompare', titleKey: 'startTplCompareTitle', promptKey: 'startTplComparePrompt' },
-  { id: 'fact-check', badgeKey: 'startBadgeFactCheck', titleKey: 'startTplFactCheckTitle', promptKey: 'startTplFactCheckPrompt' },
+  { id: 'landscape', badgeKey: 'startBadgeLandscape', titleKey: 'startTplLandscapeTitle', promptKey: 'startTplLandscapePrompt', outcomeKey: 'startOutcomeLandscape' },
+  { id: 'diligence', badgeKey: 'startBadgeDiligence', titleKey: 'startTplDiligenceTitle', promptKey: 'startTplDiligencePrompt', outcomeKey: 'startOutcomeDiligence' },
+  { id: 'compare', badgeKey: 'startBadgeCompare', titleKey: 'startTplCompareTitle', promptKey: 'startTplComparePrompt', outcomeKey: 'startOutcomeCompare' },
+  { id: 'fact-check', badgeKey: 'startBadgeFactCheck', titleKey: 'startTplFactCheckTitle', promptKey: 'startTplFactCheckPrompt', outcomeKey: 'startOutcomeFactCheck' },
 ] as const
 
 interface RecentRunItem {
@@ -382,6 +382,9 @@ export function StartCard(props: StartCardProps): ReactElement | null {
                 <Tag tone="outline">{t(tpl.badgeKey)}</Tag>
               </div>
               <div className={css.intentPreview}>{promptText}</div>
+              <div className={css.intentOutcome} data-testid={`start-card-outcome-${tpl.id}`}>
+                {t(tpl.outcomeKey)}
+              </div>
             </button>
           )
         })}

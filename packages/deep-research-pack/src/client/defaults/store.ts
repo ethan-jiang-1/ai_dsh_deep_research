@@ -146,6 +146,7 @@ export function createDefaultsStore(deps: DefaultsStoreDeps): DefaultsStore {
   const snapshots = new Map<SessionId, DefaultsSnapshot>()
   const listeners = new Set<() => void>()
   const controllers = new Map<SessionId, AbortController>()
+  const inFlight = new Map<SessionId, Promise<void>>()
   const sequences = new Map<SessionId, number>()
   const writeQueues = new Map<SessionId, Promise<void>>()
 
@@ -167,7 +168,9 @@ export function createDefaultsStore(deps: DefaultsStoreDeps): DefaultsStore {
     setState(sessionId, { ...stateOf(sessionId), ...patch })
   }
 
-  const refresh = async (sessionId: SessionId): Promise<void> => {
+  const refresh = (sessionId: SessionId, force = false): Promise<void> => {
+    const existing = inFlight.get(sessionId)
+    if (!force && existing !== undefined) return existing
     const sequence = (sequences.get(sessionId) ?? 0) + 1
     sequences.set(sessionId, sequence)
     controllers.get(sessionId)?.abort()
@@ -176,47 +179,56 @@ export function createDefaultsStore(deps: DefaultsStoreDeps): DefaultsStore {
     const signal = controller.signal
     const current = stateOf(sessionId)
 
-    const [text, library, entries] = await Promise.all([
-      deps.readText(sessionId, DEFAULTS_FILE, signal, 200, true).catch(() => null),
-      deps.readLibrary(sessionId, 'method-library.md', signal).catch(() => ({ kind: 'error' as const, detail: 'read failed' })),
-      deps.listDir(sessionId, '.', signal).catch(() => null),
-    ])
-    if (signal.aborted || sequences.get(sessionId) !== sequence) return
+    const task = (async (): Promise<void> => {
+      try {
+        const [text, library, entries] = await Promise.all([
+          deps.readText(sessionId, DEFAULTS_FILE, signal, 200, true).catch(() => null),
+          deps.readLibrary(sessionId, 'method-library.md', signal).catch(() => ({ kind: 'error' as const, detail: 'read failed' })),
+          deps.listDir(sessionId, '.', signal).catch(() => null),
+        ])
+        if (signal.aborted || sequences.get(sessionId) !== sequence) return
 
-    // 列表与读文本双 null = 工作区通道不可达，不能当「文件缺席 = 自动」（BUG-092）。
-    const channelDown = entries === null && text === null
-    const exists = entries === null
-      ? text !== null
-      : entries.some((entry) => entry.name === DEFAULTS_FILE && entry.type === 'file')
-    const parsed = parseDefaults(text)
-    const unreadable = channelDown || (text === null && exists)
-    const problems: readonly DefaultsProblem[] = unreadable
-      ? [{ field: 'file', code: 'io', detail: channelDown ? 'workspace unreachable' : `${DEFAULTS_FILE} exists but could not be read` }]
-      : parsed.problems
-    const methodRead: 'ok' | 'absent' | 'error' = library.kind === 'ok' ? 'ok' : library.kind
-    const methodEntries = library.kind === 'ok' ? foldLibrary(library.text) : []
-    const defaults = methodEntries.filter((entry) => entry.isDefault)
-    const methodDefault = library.kind === 'ok' ? findDefaultMethod(library.text) : null
-    const phase: DefaultsSnapshot['phase'] = unreadable ? 'unreadable' : 'ready'
-    const nextOutcome = current.outcome !== null
-      && current.outcome.kind === 'ok'
-      && current.outcome.revision !== undefined
-      && current.outcome.revision !== parsed.value.revision
-      ? null
-      : current.outcome
-    const next: DefaultsSnapshot = {
-      phase,
-      value: parsed.value,
-      problems,
-      warnings: parsed.warnings,
-      methodDefault,
-      methodConflict: defaults.length > 1,
-      methodRead,
-      revision: parsed.value.revision,
-      pending: current.pending,
-      outcome: nextOutcome,
-    }
-    setState(sessionId, next)
+        // 列表与读文本双 null = 工作区通道不可达，不能当「文件缺席 = 自动」（BUG-092）。
+        const channelDown = entries === null && text === null
+        const exists = entries === null
+          ? text !== null
+          : entries.some((entry) => entry.name === DEFAULTS_FILE && entry.type === 'file')
+        const parsed = parseDefaults(text)
+        const unreadable = channelDown || (text === null && exists)
+        const problems: readonly DefaultsProblem[] = unreadable
+          ? [{ field: 'file', code: 'io', detail: channelDown ? 'workspace unreachable' : `${DEFAULTS_FILE} exists but could not be read` }]
+          : parsed.problems
+        const methodRead: 'ok' | 'absent' | 'error' = library.kind === 'ok' ? 'ok' : library.kind
+        const methodEntries = library.kind === 'ok' ? foldLibrary(library.text) : []
+        const defaults = methodEntries.filter((entry) => entry.isDefault)
+        const methodDefault = library.kind === 'ok' ? findDefaultMethod(library.text) : null
+        const phase: DefaultsSnapshot['phase'] = unreadable ? 'unreadable' : 'ready'
+        const nextOutcome = current.outcome !== null
+          && current.outcome.kind === 'ok'
+          && current.outcome.revision !== undefined
+          && current.outcome.revision !== parsed.value.revision
+          ? null
+          : current.outcome
+        const next: DefaultsSnapshot = {
+          phase,
+          value: parsed.value,
+          problems,
+          warnings: parsed.warnings,
+          methodDefault,
+          methodConflict: defaults.length > 1,
+          methodRead,
+          revision: parsed.value.revision,
+          pending: current.pending,
+          outcome: nextOutcome,
+        }
+        setState(sessionId, next)
+      } finally {
+        if (sequences.get(sessionId) === sequence) inFlight.delete(sessionId)
+        if (controllers.get(sessionId) === controller) controllers.delete(sessionId)
+      }
+    })()
+    inFlight.set(sessionId, task)
+    return task
   }
 
   /** 同会话写串行化：pending 期间的第二次写排队，不静默丢弃（BUG-107）。 */
@@ -240,7 +252,7 @@ export function createDefaultsStore(deps: DefaultsStoreDeps): DefaultsStore {
     const outcome = outcomeOf(result)
     if (outcome.kind === 'error') console.error('[defaults] write failed', outcome.code ?? 'error', outcome.detail ?? '')
     if (outcome.kind === 'ok' || outcome.code === 'stale') {
-      await refresh(sessionId)
+      await refresh(sessionId, true)
     }
     patchState(sessionId, { pending: false, outcome })
   }
@@ -294,6 +306,7 @@ export function createDefaultsStore(deps: DefaultsStoreDeps): DefaultsStore {
     dispose() {
       for (const controller of controllers.values()) controller.abort()
       controllers.clear()
+      inFlight.clear()
       listeners.clear()
     },
   }

@@ -36,7 +36,7 @@
 
 阶梯不是价值排序：S0 的部署替换是完整系统能力，S3 只是影响面最大。**横切义务**：任何层级
 新增"模型可见"的事实时，必须同时扩展 `SessionEventMap` 并从日志可投影（model-visible ⟺
-logged）——pack 行只引入**现成**能力，这项义务落在 vendor 面；本仓自写 client 注册 Orca 品牌、研究配置/状态页签与观察面槽位。配置页将用户选择的偏好管理指令经标准 `session/prompt` 发送给 Lead；项目默认块经 `/research-defaults` host command 写 workspace 文件（D50）。client 不直接写 bundle 文件，也不新增会话事件类型。
+logged）——pack 行只引入**现成**能力，这项义务落在 vendor 面；本仓自写 client 注册 Orca 品牌、研究态势/终稿/引导页签、全局「研究工作台」与观察面槽位。工作台方法编辑走 Method Editor 窄 host 工具，项目默认块经 `/research-defaults` host command 写 workspace 文件（D50）。client 不直接写 bundle 文件，也不新增会话事件类型。
 
 ## 新行为落在哪：按顺序问归属
 

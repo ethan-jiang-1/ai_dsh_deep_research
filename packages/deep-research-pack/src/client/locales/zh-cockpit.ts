@@ -1,4 +1,6 @@
-/** zh-cockpit.ts —— 驾驶舱原生 UX/UI 升级新增中文文案（M2–M6；由 zh.ts 汇总导出）。 */
+/** zh-cockpit.ts —— 驾驶舱原生 UX/UI 升级新增中文文案（M2–M6 + V5.5；由 zh.ts 汇总导出）。 */
+import { zhV55 } from './zh-v55.ts'
+
 export const zhCockpit = {
   startTeamBadge: '多角色研究团队',
   startTemplatesLabel: '快速填入研究问题骨架（填入草稿，确认后再发送）：',
@@ -11,7 +13,7 @@ export const zhCockpit = {
   startTplCompareTitle: '多方案选型对比',
   startTplComparePrompt: '请围绕「选型目标」，对比候选方案 A / B / C 的适用场景、关键能力指标、风险边界与决策建议。',
   statusActivityStream: '研究活动流（{count} 条）',
-  statusProtocolTitle: '研究契约（protocol.json）',
+  statusProtocolTitle: '立项承诺与研究蓝图',
   statusProtocolDraft: '待定稿',
   statusProtocolApproved: '已定稿',
   statusProtocolSuperseded: '已替代',
@@ -34,7 +36,7 @@ export const zhCockpit = {
   statusProtocolCriticClaim: '主张审查',
   statusProtocolCriticLight: '轻量复核',
   statusProtocolCriticNone: '无独立复核',
-  statusRadarTitle: '证据质量雷达',
+  statusRadarTitle: '信源质量与议题覆盖',
   statusRadarPublishersOne: '{count} 个独立域名',
   statusRadarPublishersOther: '{count} 个独立域名',
   statusRadarGap: '注意：{unreadable} 张证据卡读取失败，{invalid} 张格式非法（计数不冒充完整）。',
@@ -42,7 +44,7 @@ export const zhCockpit = {
   defaultsUnknownKeysReceipt: '含未识别字段（{detail}），写入已阻止；请修正或清除 research-defaults.json。',
   statusPlanInvalid: '计划表无效——plan.md 在场但无法解析节点表；版本面暂不可用。',
   statusRadarMatrixAria: 'Topic 与 Lens 证据覆盖矩阵',
-  statusRadarTopicCol: 'Topic',
+  statusRadarTopicCol: '研究议题',
   tabEvidence: '证据卡',
   evidenceLoading: '正在读取证据卡…',
   evidenceInvalidAddress: '不是合法的证据卡地址。',
@@ -102,7 +104,7 @@ export const zhCockpit = {
   finalClaimPartial: '部分支持',
   finalClaimUnsupported: '反驳',
   finalClaimInsufficient: '证据不足',
-  finalClaimUnverified: 'UNVERIFIED',
+  finalClaimUnverified: '尚待核实',
   finalClaimCritical: '关键',
   finalTriagePrefill: '填入草稿',
   finalTriagePrefilled: '已填入输入框（确认后再发送）',
@@ -117,7 +119,7 @@ export const zhCockpit = {
   pillHoverDelivered: '研究报告已交付，点击直接阅读简报。',
   pillHoverActive: '助手正在后台查证与核验，点击可查看进度。',
   pillHoverSettled: '已关联研究档案，点击打开状态面板。',
-  milestoneProtocolTitle: '已定稿研究契约（protocol.json）',
+  milestoneProtocolTitle: '已确认研究立项蓝图',
   milestoneReviewTitle: '已完成对抗审查（review.md）',
   milestoneDeliveredTitle: '研究报告已正式交付',
   milestoneOpenStatus: '查看状态',
@@ -128,9 +130,9 @@ export const zhCockpit = {
   hubSubtitle: '统一管理历史归档报告、自定义研究方法与长期偏好。',
   hubBackToChat: '返回对话',
   hubNewResearch: '发起新研究',
-  hubTabRuns: 'Run 档案',
-  hubTabMethods: '方法库',
-  hubTabLenses: '研究透镜与默认',
+  hubTabRuns: '全部研究智库',
+  hubTabMethods: '研究打法与偏好',
+  hubTabLenses: '专业分析视角',
   hubSearchRuns: '按主题、slug 或路径筛选 run…',
   hubFilterAll: '全部',
   hubFilterActive: '当前',
@@ -351,7 +353,7 @@ export const zhCockpit = {
   cmdMethodGroupBuiltin: '内置打法',
   cmdMethodDraftTemplate: '【采用方法】本次研究请按「{name}」方法执行：',
   cmdHubLabel: '研究工作台',
-  cmdHubDesc: '打开全局研究工作台（Run 档案 / 方法库 / 透镜）',
+  cmdHubDesc: '打开全部研究智库与研究打法偏好',
   triggerSectionEvidence: '研究证据卡',
   triggerSectionPlanNodes: '研究计划节点',
   shortcutOpenStatus: '打开研究状态面板',
@@ -362,7 +364,7 @@ export const zhCockpit = {
   toolWebSourcesTruncated: '已按上限截断部分来源',
   toolWebContentTruncated: '抓取正文已按上限截断',
   toolRoleTeammate: '团队成员',
-  toolRoleWorker: '子代理',
+  toolRoleWorker: '分路调研员',
   startWorkspaceRunsSummary: '本工作区已有 {count} 份研究档案',
   startOpenHubAction: '在研究工作台查看 ›',
   statusRadarClickHint: '点击数字查看证据',
@@ -463,6 +465,7 @@ export const zhCockpit = {
   nonLeadPresetCordis: '插件开发模式',
   nonLeadPresetUnknown: '非研究模式：{id}',
   nonLeadPresetHint: '当前会话运行在「{role}」，不走主研究流程；如需正式深度研究，请在左侧「其他对话」点击发起深度研究或新建研究。',
+  ...zhV55,
 } as const
 
 

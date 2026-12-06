@@ -185,7 +185,7 @@ status——材料的状态就是题的状态。
 | 研究题 | 一句话 |
 |---|---|
 
-最近归档 = [单用户入口（Lead）深研产品的 Preset 零选择器架构与原生能力复用](../_archived/research/preset-surface-and-visibility/README.md)（2026-12-06）。
+最近归档 = [V5.5 零困惑原生研究 UX：四幕式决策可信度工作室与 DSH 零误伤底座收口](../_archived/research/zero-confusion-native-research-ux/README.md)（2026-12-06）。
 
 归档题名见 [_archived/research/README.md](../_archived/research/README.md)；本页只列活跃题名，不重复逐文件清单，也不抄状态（状态正本 = 题名页）。
 
