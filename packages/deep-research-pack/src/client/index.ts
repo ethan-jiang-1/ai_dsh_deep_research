@@ -107,10 +107,11 @@ export function apply(ctx: ClientContext): void {
     const layout = scoped.layout
     const remoteSession = scoped.remote.session
     const HUB_PANEL_ID = RESEARCH_HUB_PANEL_ID as MainPanelId
+    let exitRightFullscreenIfActive: (() => void) | undefined
     const {
-      registerHubLeaveGuard, canLeaveActivePanel, backToChat, closePanelUnchecked, openHub,
+      registerHubLeaveGuard, canLeaveActivePanel, backToChat, closePanelUnchecked, openHub, toggleHub,
       requestedHubTab, openHubTab,
-    } = createHubNavControl(layout, HUB_PANEL_ID)
+    } = createHubNavControl(layout, HUB_PANEL_ID, { onBackToChat: () => { exitRightFullscreenIfActive?.() } })
     const rawFollow = createFollow({ session: { follow: (input, signal) => remoteSession.follow({ address: input.address as never }, signal) } })
     const streamStore = createSessionStreamStore(rawFollow)
     const follow = streamStore.follow
@@ -211,6 +212,11 @@ export function apply(ctx: ClientContext): void {
     const openSession = (sessionId: SessionId): void => { if (canLeaveActivePanel()) rawOpenSession(sessionId) }
     const openSessionFinal = (sessionId: SessionId, path: string): void => {
       if (canLeaveActivePanel()) rawOpenSessionFinal(sessionId, path, { preferFullscreen: true })
+    }
+    exitRightFullscreenIfActive = () => {
+      if (typeof document !== 'undefined' && document.querySelector('[data-sidebar-right-panel="fullscreen"]') !== null) {
+        toggleRightFullscreen()
+      }
     }
     scoped.effect(() => disposeRightbarNav, 'deep-research-pack: pending rightbar navigation cleanup')
 
@@ -440,7 +446,7 @@ export function apply(ctx: ClientContext): void {
     })
     registerResearchTriggers(scoped, { t, runSource, openEvidence, openGraph: revealGraphTab })
     registerResearchShortcuts(scoped, {
-      t, openStatus: () => { revealStatusTab() }, openGraph: () => { revealGraphTab() }, openHub: () => { openHubTab('runs') },
+      t, openStatus: () => { revealStatusTab() }, openGraph: () => { revealGraphTab() }, openHub: () => { toggleHub() },
       hasActiveSession: () => scoped.sidebarRight.mounted.getSnapshot() !== undefined,
     })
 

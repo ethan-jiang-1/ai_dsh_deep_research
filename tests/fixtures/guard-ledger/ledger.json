@@ -4373,6 +4373,86 @@
       "oracleType": "canonical",
       "status": "closed",
       "redRecipe": "去掉 CitationHoverLayer 根节点 data-window-drag-exclude 或 topClearance 偏移 → BUG-692 用例红"
+    },
+    {
+      "id": "BUG-693",
+      "mechanism": "BUG-687 收窄 permission 为单预设 workspace-write 且禁用 ui-permission 后，research-commands.ts 的 candidates 包装层未过滤已失效的 /permission 工程命令",
+      "guard": "tests/cockpit/client/research-commands-shortcuts.spec.mjs",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "去掉 research-commands.ts 中 candidates 的 permission 过滤 → BUG-693 用例红"
+    },
+    {
+      "id": "BUG-694",
+      "mechanism": "英文界面下 DefaultsButton、DefaultsPanel 与 ProtocolCard 直接展示原始中文内置打法名而非经 displayNameOf 本地化投影",
+      "guard": "tests/cockpit/client/defaults/defaults-panel-confirm.spec.mjs",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "去掉 DefaultsButton/DefaultsPanel/ProtocolCard 中的 displayNameOf 调用 → BUG-694 用例红"
+    },
+    {
+      "id": "BUG-695",
+      "mechanism": "375px 移动端 Hub DefaultsPanel 网格轨道缺 minmax(0,1fr) 与 flex-wrap 导致卡片撑宽至 594px 严重裁切右半控件",
+      "guard": "tests/cockpit/client/defaults/defaults-panel-confirm.spec.mjs",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "移除 hub.module.css .defaultsSection 或 defaults.module.css 的 minmax(0,1fr) 与 flex-wrap → BUG-695 用例红"
+    },
+    {
+      "id": "BUG-696",
+      "mechanism": "触控端 @media (hover: none) 缺少左侧栏 .rowActions 常显导致移动端完全无法打开行操作菜单，且多工作区切换钮 .wsPickerBtn 缺少 text-align: left 导致文字居中悬浮",
+      "guard": "tests/cockpit/client/research-sidebar.spec.mjs",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "删掉 ResearchSidebarBrowser.module.css 的 @media (hover: none) 或 .wsPickerBtn text-align: left → BUG-696 用例红"
+    },
+    {
+      "id": "BUG-697",
+      "mechanism": "全屏精读台（Studio Mode）在右侧对照栏已展示核查清单时仍渲染空转「查看待核项 →」按钮与重复「核查清单」工具栏页签，点击坍塌三栏",
+      "guard": "tests/cockpit/client/final-studio-r2.spec.mjs",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "去掉 studioTab !== 'claims' 守卫或恢复 FinalToolbar 在 Studio 下无条件渲染 claims → BUG-697 用例红"
+    },
+    {
+      "id": "BUG-698",
+      "mechanism": "应用内 BriefView 16:9 演示模式缺失 ArrowRight/ArrowLeft/Escape 键盘翻页与退出支持，与导出 HTML 演示稿脱节",
+      "guard": "tests/cockpit/client/research-final/brief-view.spec.mjs",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "移除 BriefView.tsx 中 16:9 演示模式的 keydown 监听器 → BUG-698 用例红"
+    },
+    {
+      "id": "BUG-699",
+      "mechanism": "useDraftPrefill 向已有非空非换行结尾草稿追加时未前置换行粘连正文，且在 insertText 失败时仍提前退出全屏",
+      "guard": "tests/cockpit/client/research-final/prefill.spec.mjs",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "移除 prefill.ts appendPayloadOf 换行或把 toggleFullscreen 放回 insertText 之前 → BUG-699 用例红"
+    },
+    {
+      "id": "BUG-700",
+      "mechanism": "Primary+Shift+D 在 Hub 已打开时不切换关闭，且从全屏右栏切进 Hub 后点「返回对话」未退出残留全屏右栏",
+      "guard": "tests/cockpit/client/research-bugs-640-656.spec.mjs",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "移除 createHubNavControl 的 toggleHub 或去掉 backToChat 退全屏回调 → BUG-700 用例红"
+    },
+    {
+      "id": "BUG-701",
+      "mechanism": "DirectoryBrowseDialog 列表误标无 role='option' 的 role='listbox'，且加载中目录行按钮未禁用、加载态沉底不可见及初始挂载竞态跳过首载",
+      "guard": "tests/cockpit/client/research-bugs-640-656.spec.mjs",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "恢复 DirectoryBrowseDialog 的 role='listbox' 或移除目录行 disabled={busy} → BUG-701 用例红"
+    },
+    {
+      "id": "BUG-702",
+      "mechanism": "BriefView.module.css 网格写死 minmax(210px, 1fr) 且 .card/.refButton 缺少 min-width: 0 与折行约束导致窄分栏横向溢出",
+      "guard": "tests/cockpit/client/research-final/brief-view.spec.mjs",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "将 BriefView.module.css 网格退回 minmax(210px, 1fr) 或移除 .refButton 折行规则 → BUG-702 用例红"
     }
   ]
 }

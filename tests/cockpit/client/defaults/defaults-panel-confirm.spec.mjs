@@ -343,3 +343,65 @@ test('BUG-583 / BUG-588 DefaultsPanel：未知键存在时禁用 3 轴控件但�
     store.dispose()
   }
 })
+
+// 负例留证 2026-12-07：BUG-694——英文界面下 DefaultsButton / DefaultsPanel 直接展示原始中文内置打法名；红配方：去掉 displayNameOf → BUG-694 用例红。
+test('BUG-694 DefaultsButton & DefaultsPanel：英文界面本地化内置默认打法名并透传自定义名', async () => {
+  const rtl = await loadRtl()
+  const { en } = await import('../../../../packages/deep-research-pack/src/client/locales.ts')
+  const { DefaultsButton } = await import('../../../../packages/deep-research-pack/src/client/defaults/DefaultsButton.tsx')
+  const { displayNameOf } = await import('../../../../packages/deep-research-pack/src/client/builtin-display.ts')
+  const tEn = makeTranslator(en)
+  const expectedEnName = displayNameOf('领域地图', tEn)
+  assert.doesNotMatch(expectedEnName, /[\u4e00-\u9fa5]/, '基线：领域地图在英文下应有英文显示名')
+
+  const store = createDefaultsStore({
+    readText: async () => null,
+    listDir: async () => [],
+    readLibrary: async () => ({
+      kind: 'ok',
+      path: 'method-library.md',
+      text: '# Method Library\n\n## 领域地图〔默认偏好〕\n- 找来源：Official docs\n',
+    }),
+    execute: async () => ({ ok: true, value: { result: { kind: 'success', text: 'ok revision=1' } } }),
+  })
+  try {
+    const panelView = rtl.render(createElement(DefaultsPanel, /** @type {any} */ ({ sessionId: 's-en-def', store, t: tEn })))
+    await rtl.waitFor(() => {
+      const text = panelView.container.querySelector('[data-testid="defaults-method"]')?.textContent ?? ''
+      if (!text.includes('library default')) throw new Error('wait method default')
+    })
+    const methodText = panelView.container.querySelector('[data-testid="defaults-method"]')?.textContent ?? ''
+    assert.ok(methodText.includes(expectedEnName), `BUG-694：英文 DefaultsPanel 应展示本地化名 ${expectedEnName}，实际=${methodText}`)
+    assert.doesNotMatch(methodText, /领域地图/, 'BUG-694：英文 DefaultsPanel 不得泄漏原始中文内置名')
+
+    const btnView = rtl.render(createElement(DefaultsButton, /** @type {any} */ ({
+      sessionId: 's-en-def',
+      store,
+      openConfig: () => {},
+      t: tEn,
+    })))
+    const btn = btnView.container.querySelector('[data-testid="deep-research-defaults"]')
+    assert.ok(btn, '应渲染 DefaultsButton')
+    const btnCombined = `${btn.textContent ?? ''} ${btn.getAttribute('aria-label') ?? ''}`
+    assert.ok(btnCombined.includes(expectedEnName), `BUG-694：英文 DefaultsButton 应展示本地化名 ${expectedEnName}，实际=${btnCombined}`)
+    assert.doesNotMatch(btnCombined, /领域地图/, 'BUG-694：英文 DefaultsButton 按钮与 tooltip 不得泄漏原始中文内置名')
+  } finally {
+    rtl.cleanup()
+    store.dispose()
+  }
+})
+
+// 负例留证 2026-12-07：BUG-695——375px 移动端 DefaultsPanel 网格轨道缺 minmax(0,1fr) 与 flex-wrap 导致卡片撑宽至 594px 裁切；红配方：去掉 minmax(0,1fr) 或 flex-wrap → BUG-695 用例红。
+test('BUG-695 defaults.module.css & hub.module.css：窄容器/移动端全链 minmax(0,1fr) 与换行守卫防横向裁切', () => {
+  const defCss = readFileSync(join(ROOT, 'packages/deep-research-pack/src/client/defaults/defaults.module.css'), 'utf8')
+  const hubCss = readFileSync(join(ROOT, 'packages/deep-research-pack/src/client/research-hub/hub.module.css'), 'utf8')
+
+  assert.match(hubCss, /\.defaultsSection\s*\{[^}]*grid-template-columns:\s*minmax\(0,\s*1fr\)/, 'BUG-695：.defaultsSection 必须约束 grid-template-columns: minmax(0, 1fr)')
+  assert.match(hubCss, /\.defaultsSection\s*\{[^}]*min-width:\s*0/, 'BUG-695：.defaultsSection 必须声明 min-width: 0')
+  assert.match(defCss, /\.panel\s*\{[^}]*grid-template-columns:\s*minmax\(0,\s*1fr\)/, 'BUG-695：.panel 必须声明 grid-template-columns: minmax(0, 1fr)')
+  assert.match(defCss, /@container\s*\(max-width:\s*720px\)\s*\{\s*\.compactGrid\s*\{[^}]*grid-template-columns:\s*minmax\(0,\s*1fr\)/, 'BUG-695：.compactGrid 窄断点必须用 minmax(0, 1fr) 而非裸 1fr')
+  assert.match(defCss, /\.row\s*\{[^}]*grid-template-columns:[^;]*minmax\(0,\s*1fr\)/, 'BUG-695：.row 第二列必须使用 minmax(0, 1fr)')
+  assert.match(defCss, /\.headerRow\s*\{[^}]*flex-wrap:\s*wrap/, 'BUG-695：.headerRow 必须允许换行')
+  assert.match(defCss, /\.footerActions\s*\{[^}]*flex-wrap:\s*wrap/, 'BUG-695：.footerActions 必须允许换行')
+  assert.match(defCss, /\.controlAuthority\s*\{[^}]*flex:\s*0\s+1\s+128px/, 'BUG-695：.controlAuthority 必须允许窄屏收缩')
+})

@@ -28,18 +28,24 @@ export interface RequestedHubTabStore {
   subscribe(listener: () => void): () => void
 }
 
-export function createHubNavControl(layout: HubLayoutLike, hubPanelId: MainPanelId) {
+export function createHubNavControl(
+  layout: HubLayoutLike,
+  hubPanelId: MainPanelId,
+  opts?: { readonly onBackToChat?: () => void },
+) {
   let hubLeaveGuard: (() => boolean) | null = null
   const registerHubLeaveGuard = (guard: (() => boolean) | null): void => {
     hubLeaveGuard = guard
   }
+  const isHubActive = (): boolean => layout.panelInfo?.getSnapshot().activePanelId === hubPanelId
   const canLeaveActivePanel = (): boolean => {
-    if (layout.panelInfo !== undefined && layout.panelInfo.getSnapshot().activePanelId !== hubPanelId) return true
+    if (layout.panelInfo !== undefined && !isHubActive()) return true
     return hubLeaveGuard?.() ?? true
   }
   const backToChat = (): boolean => {
     if (!canLeaveActivePanel()) return false
     layout.selectPanel(null)
+    opts?.onBackToChat?.()
     return true
   }
 
@@ -58,11 +64,16 @@ export function createHubNavControl(layout: HubLayoutLike, hubPanelId: MainPanel
   }
   const closePanelUnchecked = (): void => {
     layout.selectPanel(null)
+    opts?.onBackToChat?.()
   }
   const openHubTab = (tab: HubTab): void => {
     pendingHubTab = tab
     for (const listener of hubTabListeners) listener()
     openHub()
+  }
+  const toggleHub = (): void => {
+    if (isHubActive()) { backToChat(); return }
+    openHubTab('runs')
   }
   const openMethodLibrary = (): void => { openHubTab('methods') }
 
@@ -72,6 +83,7 @@ export function createHubNavControl(layout: HubLayoutLike, hubPanelId: MainPanel
     backToChat,
     closePanelUnchecked,
     openHub,
+    toggleHub,
     requestedHubTab,
     openHubTab,
     openMethodLibrary,

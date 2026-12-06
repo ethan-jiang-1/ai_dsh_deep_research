@@ -41,3 +41,54 @@ test('BUG-640 填入草稿：只在「空框或整框恰等于上次预填」时
   assert.doesNotMatch(source, /if \(!inputActions\.insertText\(copyText, span\)\) inputActions\.setDraft\(copyText\)/, '插入失败不得回退成整框 setDraft')
   assert.match(readClient('research-final/prefill.ts'), /prefillActionOf\(/, '执行器必须消费决策函数')
 })
+
+// 负例留证 2026-12-07：BUG-699——useDraftPrefill 向已有草稿追加时无换行直接粘连正文，且在 insertText 返回 false 时仍提前退出全屏；红配方：删掉 appendPayloadOf 换行或把 toggleFullscreen 放回 insertText 之前 → BUG-699 用例红。
+test('BUG-699 useDraftPrefill：向非空非换行结尾草稿追加时前置换行，且仅在写入成功后才退出全屏', async () => {
+  const prefillMod = /** @type {any} */ (await import('../../../../packages/deep-research-pack/src/client/research-final/prefill.ts'))
+  assert.equal(typeof prefillMod.appendPayloadOf, 'function', 'BUG-699：必须导出 appendPayloadOf 纯函数处理换行分隔')
+  assert.equal(prefillMod.appendPayloadOf('我先问一个问题：', '补查主张 A'), '\n补查主张 A', 'BUG-699：已有草稿末尾无换行时必须前置 \\n')
+  assert.equal(prefillMod.appendPayloadOf('我先问一个问题：\n', '补查主张 A'), '补查主张 A', '已有草稿以换行结尾时不重复加 \\n')
+  assert.equal(prefillMod.appendPayloadOf('', '补查主张 A'), '补查主张 A', '空草稿不前置 \\n')
+  assert.equal(prefillMod.appendPayloadOf(null, '补查主张 A'), '补查主张 A', '未知草稿不前置 \\n')
+
+  const { createElement } = /** @type {any} */ (await import('react'))
+  const { loadRtl } = /** @type {any} */ (await import('../../client-dom-helpers.mjs'))
+  const rtl = await loadRtl()
+  const inserted = []
+  let fsToggles = 0
+  let allowInsert = false
+  let triggerPrefill = null
+  function Harness({ draft }) {
+    const { prefillDraft } = prefillMod.useDraftPrefill({
+      inputActions: {
+        captureInsertion: () => ({ start: draft.length, end: draft.length, revision: 1 }),
+        insertText: (text) => {
+          if (!allowInsert) return false
+          inserted.push(text)
+          return true
+        },
+        setDraft: () => {},
+      },
+      useInput: (sel) => sel({ draft }),
+      isFullscreen: true,
+      toggleFullscreen: () => { fsToggles += 1 },
+    })
+    triggerPrefill = prefillDraft
+    return createElement('div')
+  }
+  try {
+    rtl.render(createElement(Harness, { draft: '已有问题' }))
+    // 1. insertText 失败时绝不得退出全屏
+    rtl.act(() => { triggerPrefill('追问内容') })
+    assert.equal(fsToggles, 0, 'BUG-699：insertText 失败时不得提前退出全屏')
+    assert.deepEqual(inserted, [])
+
+    // 2. insertText 成功时前置 \n 并退出全屏
+    allowInsert = true
+    rtl.act(() => { triggerPrefill('追问内容') })
+    assert.deepEqual(inserted, ['\n追问内容'], 'BUG-699：向已有非空草稿追加时必须前置 \\n 分隔')
+    assert.equal(fsToggles, 1, 'BUG-699：写入成功后才退出全屏')
+  } finally {
+    rtl.cleanup()
+  }
+})

@@ -39,6 +39,12 @@ export function prefillActionOf({ currentDraft, prefilledCopy, copyText }: Prefi
   return 'append'
 }
 
+/** 向已有非空且非换行结尾草稿追加时前置换行，避免与用户正文粘连成一行（BUG-699）。 */
+export function appendPayloadOf(currentDraft: string | null, copyText: string): string {
+  if (currentDraft === null || currentDraft.length === 0 || currentDraft.endsWith('\n')) return copyText
+  return `\n${copyText}`
+}
+
 /** 草稿投影选择器（Session 标准 props 的 `useInput` 结构子集）。 */
 export type DraftSelectorHook = (selector: (state: { readonly draft: string }) => string) => string | null
 
@@ -85,15 +91,16 @@ export function useDraftPrefill(options: DraftPrefillOptions): DraftPrefill {
     if (inputActions === undefined) return
     const action = prefillActionOf({ currentDraft, prefilledCopy, copyText })
     if (action === 'skip') return
-    if (isFullscreen) toggleFullscreen?.()
     if (action === 'replace') {
       inputActions.setDraft(copyText)
+      if (isFullscreen) toggleFullscreen?.()
       setPrefilledCopy(copyText)
       return
     }
-    // 追加失败 = 草稿已被改动或提交锁；什么都不做，**不得**回退成 setDraft 抹掉用户全文。
+    // 追加失败 = 草稿已被改动或提交锁；什么都不做，**不得**回退成 setDraft 抹掉用户全文，且不得提前退出全屏（BUG-699）。
     const span = inputActions.captureInsertion() as never
-    if (!inputActions.insertText(copyText, span)) return
+    if (!inputActions.insertText(appendPayloadOf(currentDraft, copyText), span)) return
+    if (isFullscreen) toggleFullscreen?.()
     setPrefilledCopy(copyText)
   }, [inputActions, isFullscreen, toggleFullscreen, currentDraft, prefilledCopy])
   return { prefilledCopy: effectivePrefilledCopy, prefillDraft, resetPrefill }

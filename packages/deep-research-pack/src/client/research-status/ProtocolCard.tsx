@@ -140,7 +140,7 @@ export function ProtocolCard(props: {
   const methodLabel = c.method === null
     ? null
     : (c.method.libraryName !== null && c.method.libraryName !== ''
-      ? c.method.libraryName
+      ? displayNameOf(c.method.libraryName, t)
       : displayNameOf(c.method.id, t))
   const effortText = c.effort !== null ? protocolEffortSummary(c.effort, t) : null
   const effortBandOnly = c.effort?.band !== null && c.effort?.band !== undefined

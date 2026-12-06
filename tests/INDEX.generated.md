@@ -214,11 +214,11 @@
 | 区 | 文件 | 测试 |
 |---|---|---|
 | (root) | `BrandMark` | `tests/cockpit/client/method-library/locales.spec.mjs` |
-| (root) | `builtin-display` | `tests/cockpit/client/builtin-display.spec.mjs` |
+| (root) | `builtin-display` | `tests/cockpit/client/builtin-display.spec.mjs`<br>`tests/cockpit/client/defaults/defaults-panel-confirm.spec.mjs`<br>`tests/cockpit/client/research-status/protocol-radar.spec.mjs` |
 | (root) | `coach-sessions` | `tests/cockpit/client/coach-sessions.spec.mjs` |
 | (root) | `cross-panel-state` | `tests/cockpit/client/cross-panel-state-machine.spec.mjs` |
 | (root) | `css-modules.d` | — |
-| defaults | `defaults/DefaultsButton` | `tests/cockpit/shared/defaults-ui.spec.mjs`<br>`tests/cockpit/shared/v55-studio-contracts.spec.mjs` |
+| defaults | `defaults/DefaultsButton` | `tests/cockpit/client/defaults/defaults-panel-confirm.spec.mjs`<br>`tests/cockpit/shared/defaults-ui.spec.mjs`<br>`tests/cockpit/shared/v55-studio-contracts.spec.mjs` |
 | defaults | `defaults/DefaultsPanel` | `tests/cockpit/client/defaults/defaults-panel-confirm.spec.mjs`<br>`tests/cockpit/shared/defaults-ui.spec.mjs`<br>`tests/cockpit/shared/research-bugs-657-679.spec.mjs`<br>`tests/cockpit/shared/ui-perturbation-contract.spec.mjs` |
 | defaults | `defaults/labels` | `tests/cockpit/shared/client-pure-logic.spec.mjs`<br>`tests/cockpit/shared/i18n.spec.mjs` |
 | defaults | `defaults/SelectMenu` | — |
@@ -226,7 +226,7 @@
 | (root) | `delivery-watch` | `tests/cockpit/client/delivery-watch.spec.mjs`<br>`tests/cockpit/client/research-bugs-640-656.spec.mjs` |
 | (root) | `directory-browse` | `tests/cockpit/client/host-capability-matrix.spec.mjs`<br>`tests/cockpit/client/research-bugs-640-656.spec.mjs`<br>`tests/cockpit/shared/research-bugs-657-679.spec.mjs` |
 | (root) | `directory-browse-wiring` | — |
-| (root) | `DirectoryBrowseDialog` | `tests/cockpit/shared/research-bugs-657-679.spec.mjs` |
+| (root) | `DirectoryBrowseDialog` | `tests/cockpit/client/research-bugs-640-656.spec.mjs`<br>`tests/cockpit/shared/research-bugs-657-679.spec.mjs` |
 | (root) | `dsh-seam` | `tests/cockpit/client/cross-panel-state-machine.spec.mjs` |
 | (root) | `HeroResearchOptions` | `tests/cockpit/client/research-session-row.spec.mjs` |
 | (root) | `index` | `tests/cockpit/client/browser-plugin.spec.mjs` |

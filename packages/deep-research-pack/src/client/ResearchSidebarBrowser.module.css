@@ -66,6 +66,7 @@
   color: var(--dsw-alias-label-secondary);
   font-size: 12px;
   font-weight: 500;
+  text-align: left;
   cursor: pointer;
 }
 
@@ -431,6 +432,22 @@
 .hitlCard:has([aria-expanded='true']) .rowActions,
 .runningRow:has([aria-expanded='true']) .rowActions {
   display: inline-flex;
+}
+
+/* BUG-696：对齐 DSH 0.2.2 ui-workspace Rows.module.css，触控端无 :hover 时常显行操作钮并隐去时间戳，
+   避免置顶/重命名/归档/查看原对话在手机与平板上 100% 不可达。 */
+@media (hover: none) {
+  .itemRow .rowActions,
+  .hitlCard .rowActions,
+  .runningRow .rowActions {
+    display: inline-flex;
+  }
+
+  .itemRow .rowTime,
+  .hitlCard .rowTime,
+  .runningRow .rowTime {
+    display: none;
+  }
 }
 
 .quickChip {

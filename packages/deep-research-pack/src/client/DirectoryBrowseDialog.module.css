@@ -114,8 +114,13 @@
   cursor: pointer;
 }
 
-.row:hover {
+.row:hover:not(:disabled) {
   background: var(--dsw-alias-interactive-bg-hover);
+}
+
+.row:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
 }
 
 .rowName {

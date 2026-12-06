@@ -1289,3 +1289,28 @@ test('BUG-688：0.2.2 响应式抽屉模态、Web shell.leading 单按钮、关�
     rtl.cleanup()
   }
 })
+
+// 负例留证 2026-12-07：BUG-696——触控端 @media (hover: none) 缺少 .rowActions 常显导致移动端完全打不开行操作菜单，且 .wsPickerBtn 缺 text-align: left；红配方：删掉 @media (hover: none) 或 text-align: left → BUG-696 用例红。
+test('BUG-696 ResearchSidebarBrowser.module.css：触控端 @media (hover: none) 常显行操作按钮且多工作区切换钮左对齐', async () => {
+  const { readFileSync } = await import('node:fs')
+  const { fileURLToPath } = await import('node:url')
+  const browserCss = readFileSync(
+    fileURLToPath(new URL('../../../packages/deep-research-pack/src/client/ResearchSidebarBrowser.module.css', import.meta.url)),
+    'utf8',
+  )
+  assert.match(
+    browserCss,
+    /@media\s*\(hover:\s*none\)\s*\{[\s\S]*?\.itemRow\s+\.rowActions[\s\S]*?display:\s*inline-flex/,
+    'BUG-696：@media (hover: none) 必须常显 .rowActions 以保证触控端可打开置顶/重命名/归档/查看原对话菜单',
+  )
+  assert.match(
+    browserCss,
+    /@media\s*\(hover:\s*none\)\s*\{[\s\S]*?\.rowTime[\s\S]*?display:\s*none/,
+    'BUG-696：触控端常显操作钮时应隐藏 .rowTime 防止挤占会话标题宽度',
+  )
+  assert.match(
+    browserCss,
+    /\.wsPickerBtn\s*\{[^}]*text-align:\s*left/,
+    'BUG-696：.wsPickerBtn 必须声明 text-align: left 防止「全部空间」文字居中悬浮在空白中',
+  )
+})

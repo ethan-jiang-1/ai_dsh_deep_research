@@ -6,6 +6,16 @@
 
 | Bug | 标题 | 修复 commit | 日期 |
 |---|---|---|---|
+| [BUG-702](BUG-702-brief-view-grid-and-long-evidence-ref-overflow-narrow-panes.md) | BriefView 网格用 minmax(min(100%, 210px), 1fr) 并为卡片与超长溯源链接补窄容器收缩折行约束 | （BUG-693…702 第二轮 UI/UX 探索批） | 2026-12-07 |
+| [BUG-701](BUG-701-directory-browse-dialog-invalid-aria-listbox-and-unprotected-busy-rows.md) | DirectoryBrowseDialog 移除非法 role=listbox 改用语义列表+aria-busy、加载置顶禁用行并修挂载 seqRef 竞态 | （BUG-693…702 第二轮 UI/UX 探索批） | 2026-12-07 |
+| [BUG-700](BUG-700-hub-shortcut-no-toggle-and-back-to-chat-trapped-by-fullscreen-rightbar.md) | createHubNavControl 新增 toggleHub 并经 onBackToChat 退出残留全屏右栏，Primary+Shift+D 支持双向切换 | （BUG-693…702 第二轮 UI/UX 探索批） | 2026-12-07 |
+| [BUG-699](BUG-699-draft-prefill-append-missing-newline-and-exits-fullscreen-on-failure.md) | useDraftPrefill 导出 appendPayloadOf 追加补换行且仅在写入成功后才退出全屏 | （BUG-693…702 第二轮 UI/UX 探索批） | 2026-12-07 |
+| [BUG-698](BUG-698-brief-slide-mode-missing-keyboard-navigation.md) | BriefView 16:9 演示模式补齐 ArrowLeft/ArrowRight/PageUp/PageDown/Escape 键盘导航与输入/弹窗让路 | （BUG-693…702 第二轮 UI/UX 探索批） | 2026-12-07 |
+| [BUG-697](BUG-697-studio-mode-dead-jump-risk-button-and-duplicate-claims-tab.md) | 全屏 Studio 收敛主栏重复核查清单页签与空转待核跳转按钮，从侧栏 claims 进入全屏自动切回三栏精读台 | （BUG-693…702 第二轮 UI/UX 探索批） | 2026-12-07 |
+| [BUG-696](BUG-696-touch-sidebar-row-actions-unreachable-and-ws-picker-centered.md) | 左侧栏 @media (hover: none) 常显行操作按钮并修复多工作区切换按钮文字左对齐 | （BUG-693…702 第二轮 UI/UX 探索批） | 2026-12-07 |
+| [BUG-695](BUG-695-mobile-defaults-panel-horizontal-overflow-clips-controls.md) | Hub 与 DefaultsPanel 全链 minmax(0,1fr)+换行+440px 单列+输入框收缩，375px 实测零溢出 | （BUG-693…702 第二轮 UI/UX 探索批） | 2026-12-07 |
+| [BUG-694](BUG-694-english-locale-leaks-raw-chinese-builtin-method-names.md) | DefaultsButton/DefaultsPanel/ProtocolCard 统一通过 displayNameOf 本地化内置方法显示名并保 BUG-561 规范名 | （BUG-693…702 第二轮 UI/UX 探索批） | 2026-12-07 |
+| [BUG-693](BUG-693-dead-permission-slash-command-leaks-in-menu.md) | research-commands 空查询与非空查询统一过滤已收口单预设的 /permission 命令 | （BUG-693…702 第二轮 UI/UX 探索批） | 2026-12-07 |
 | [BUG-692](BUG-692-citation-hover-portal-missing-022-window-drag-exclude-and-top-clearance.md) | CitationHoverLayer Body Portal 补 data-window-drag-exclude 并避让 --dsh-frame-top-clearance | （BUG-687…692 0.2.2 UI/UX 探索批） | 2026-12-07 |
 | [BUG-691](BUG-691-research-hub-header-ignores-022-frame-top-clearance-and-double-indents-drawer.md) | ResearchHubPanel hub.module.css .header 改用 --dsh-frame-top-clearance 并消除移动端双重左偏 | （BUG-687…692 0.2.2 UI/UX 探索批） | 2026-12-07 |
 | [BUG-690](BUG-690-official-pixel-whale-leaks-onto-orca-blank-hero.md) | 禁用 0.2.2 ui-brand-official 消除空白首页 PixelWhale 泄漏并完成四方对账与真浏览器守卫 | （BUG-687…692 0.2.2 UI/UX 探索批） | 2026-12-07 |

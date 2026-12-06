@@ -46,6 +46,9 @@
 
 .panel {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
+  max-width: 100%;
   gap: 9px;
   padding: 10px 0 12px;
   border-bottom: 0.5px solid var(--dsw-alias-border-l1);
@@ -60,23 +63,28 @@
 
 .verticalStack {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
   gap: 9px;
 }
 
 .compactGrid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
+  min-width: 0;
   gap: 8px 18px;
   align-items: center;
 }
 
 @container (max-width: 720px) {
   .compactGrid {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 
 .subtitleInline {
+  flex: 1 1 160px;
+  min-width: 0;
   font-size: 11px;
   color: var(--dsw-alias-label-tertiary);
   overflow: hidden;
@@ -95,6 +103,8 @@
 .headerRow {
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
+  min-width: 0;
   gap: 6px;
 }
 
@@ -149,7 +159,8 @@
 
 .row {
   display: grid;
-  grid-template-columns: 52px 1fr;
+  grid-template-columns: minmax(52px, auto) minmax(0, 1fr);
+  min-width: 0;
   gap: 8px;
   align-items: center;
 }
@@ -160,14 +171,21 @@
   align-items: center;
   gap: 6px;
   min-width: 0;
+  max-width: 100%;
 }
 
 .audienceGroup {
   display: flex;
   align-items: center;
   gap: 6px;
-  flex: 1 1 180px;
-  min-width: min(100%, 170px);
+  flex: 1 1 200px;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.audienceGroup > input {
+  min-width: 0;
+  width: 0;
 }
 
 .rowWrap {
@@ -175,6 +193,8 @@
   flex-wrap: wrap;
   gap: 5px;
   align-items: center;
+  min-width: 0;
+  max-width: 100%;
 }
 
 .subRow {
@@ -182,7 +202,19 @@
   flex-wrap: wrap;
   gap: 6px;
   align-items: center;
+  min-width: 0;
   padding-left: 60px;
+}
+
+@container (max-width: 440px) {
+  .row {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 4px;
+  }
+
+  .subRow {
+    padding-left: 0;
+  }
 }
 
 .label {
@@ -243,17 +275,19 @@
 
 .controlFixed {
   flex: 0 1 150px;
-  min-width: 110px;
+  min-width: min(100%, 110px);
   max-width: 100%;
 }
 
 .controlAuthority {
-  flex: 0 0 128px;
+  flex: 0 1 128px;
+  min-width: min(100%, 100px);
+  max-width: 100%;
 }
 
 .controlGrow {
   flex: 1 1 120px;
-  min-width: 120px;
+  min-width: 0;
   max-width: 100%;
 }
 
@@ -289,6 +323,8 @@
 .footerActions {
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
+  min-width: 0;
   gap: 8px;
 }
 

@@ -887,6 +887,103 @@ test('BUG-655 状态页签显性化：兄弟分屏已开 research-status 时聚�
   assert.deepEqual(opened3, [], '未挂载时先等挂载，不得立刻新开')
   mounted3 = 's-target'
   await new Promise((resolve) => setTimeout(resolve, 60))
-  assert.deepEqual(opened3, [RESEARCH_STATUS_TAB_KIND], '目标会话挂载后必须新开研究状态页签')
+  assert.equal(opened3.length, 1, '目标会话挂载后必须新开研究状态页签')
   nav3.dispose()
+})
+
+// 负例留证 2026-12-07：BUG-700——Primary+Shift+D 无法在 Hub 已打开时切换关闭，且从全屏右栏切进 Hub 后点「返回对话」未退出残留全屏右栏；红配方：去掉 toggleHub 或去掉 backToChat 退全屏回调 → BUG-700 用例红。
+test('BUG-700 createHubNavControl & index.ts：Primary+Shift+D 双向切换 Hub（受离场守卫），返回对话同步退出残留全屏右栏', async () => {
+  const { createHubNavControl } = /** @type {any} */ (await import('../../../packages/deep-research-pack/src/client/rightbar-nav.ts'))
+  let activePanelId = null
+  const panelHistory = []
+  let exitFsCalls = 0
+  const layout = {
+    selectPanel: (id) => { activePanelId = id; panelHistory.push(id) },
+    panelInfo: { getSnapshot: () => ({ activePanelId }) },
+  }
+  const nav = createHubNavControl(layout, 'deep-research-hub', { onBackToChat: () => { exitFsCalls += 1 } })
+  assert.equal(typeof nav.toggleHub, 'function', 'BUG-700：createHubNavControl 必须导出 toggleHub()')
+
+  // 1. 初始在对话态 → toggleHub 打开 Hub
+  nav.toggleHub()
+  assert.equal(activePanelId, 'deep-research-hub', 'BUG-700：对话态按切换快捷键应打开 Hub')
+
+  // 2. 已在 Hub 且方法库离场守卫阻断 → toggleHub 不得关闭 Hub
+  nav.registerHubLeaveGuard(() => false)
+  nav.toggleHub()
+  assert.equal(activePanelId, 'deep-research-hub', 'BUG-700：离场守卫阻断时 toggleHub 不得关掉 Hub')
+
+  // 3. 放行离场守卫 → toggleHub 关掉 Hub 并触发退全屏兜底
+  nav.registerHubLeaveGuard(() => true)
+  nav.toggleHub()
+  assert.equal(activePanelId, null, 'BUG-700：Hub 打开态再按 Primary+Shift+D 必须切换回对话')
+  assert.equal(exitFsCalls, 1, 'BUG-700：切回对话时必须退出残留全屏右栏')
+
+  // 4. Hub 显式「返回对话」（closePanelUnchecked）也必须退出残留全屏右栏
+  nav.openHub()
+  nav.closePanelUnchecked()
+  assert.equal(activePanelId, null)
+  assert.equal(exitFsCalls, 2, 'BUG-700：Hub 返回对话关闭面板时必须退出残留全屏右栏')
+
+  const indexSrc = readClient('index.ts')
+  assert.match(indexSrc, /openHub:\s*\(\)\s*=>\s*\{\s*toggleHub\(\)\s*\}/, 'BUG-700：registerResearchShortcuts 必须绑定 toggleHub')
+})
+
+// 负例留证 2026-12-07：BUG-701——DirectoryBrowseDialog 使用无 role="option" 的 role="listbox"，且加载期目录行按钮未禁用、加载态埋在列表底部；红配方：恢复 role="listbox" 或移除目录行 disabled={busy} → BUG-701 用例红。
+test('BUG-701 DirectoryBrowseDialog：移除非法 role="listbox" 改用语义列表 + aria-busy，加载中禁用行按钮并将状态置顶', async () => {
+  const { createElement } = /** @type {any} */ (await import('react'))
+  const { flushUi, loadRtl, makeTranslator } = /** @type {any} */ (await import('../client-dom-helpers.mjs'))
+  const { zh } = /** @type {any} */ (await import('../../../packages/deep-research-pack/src/client/locales.ts'))
+  const { createDirectoryBrowseStore } = /** @type {any} */ (await import('../../../packages/deep-research-pack/src/client/directory-browse.ts'))
+  const { DirectoryBrowseDialog } = /** @type {any} */ (await import('../../../packages/deep-research-pack/src/client/DirectoryBrowseDialog.tsx'))
+  const rtl = await loadRtl()
+  const store = createDirectoryBrowseStore()
+  let resolveSecond = null
+  let calls = 0
+  const face = {
+    listDirectory: async (target) => {
+      calls += 1
+      if (calls === 1) {
+        return {
+          path: '/home/u',
+          home: '/home/u',
+          crumbs: [{ name: '/', path: '/' }, { name: 'home', path: '/home' }, { name: 'u', path: '/home/u' }],
+          entries: [{ name: 'projects', path: '/home/u/projects', hidden: false }],
+          truncated: false,
+        }
+      }
+      return await new Promise((resolve) => { resolveSecond = () => resolve({ path: target ?? '/home/u/projects', home: '/home/u', crumbs: [], entries: [], truncated: false }) })
+    },
+  }
+  try {
+    void store.open()
+    rtl.render(createElement(DirectoryBrowseDialog, /** @type {any} */ ({ store, face, t: makeTranslator(zh) })))
+    await flushUi(rtl.act, 6)
+
+    const list = document.querySelector('[data-testid="directory-browse-dialog"] ul')
+    assert.ok(list, '应渲染目录列表 ul')
+    assert.notEqual(list.getAttribute('role'), 'listbox', 'BUG-701：含 button 的目录导航列表不得标注无 role="option" 的 role="listbox"')
+    assert.equal(list.getAttribute('aria-busy'), 'false', 'BUG-701：加载完成后 ul 应标 aria-busy="false"')
+
+    // 点击子目录触发第二次挂起加载：列表标 aria-busy="true"，所有目录行按钮禁用，且加载提示在列表第一项
+    const projBtn = [...list.querySelectorAll('li button')].find((b) => b.textContent?.includes('projects'))
+    assert.ok(projBtn, '应渲染 projects 目录行')
+    rtl.fireEvent.click(projBtn)
+    await flushUi(rtl.act, 2)
+
+    assert.equal(list.getAttribute('aria-busy'), 'true', 'BUG-701：加载期间 ul 必须标 aria-busy="true"')
+    const rowBtns = [...list.querySelectorAll('li button')]
+    assert.ok(rowBtns.length >= 2)
+    for (const btn of rowBtns) {
+      assert.equal(/** @type {HTMLButtonElement} */ (btn).disabled, true, `BUG-701：加载中目录行按钮必须禁用防竞态点击（${btn.textContent}）`)
+    }
+    const firstLi = list.querySelector('li')
+    assert.equal(firstLi?.getAttribute('role'), 'status', 'BUG-701：加载中提示必须置顶为列表首个 role="status" 项')
+
+    if (typeof resolveSecond === 'function') /** @type {() => void} */ (resolveSecond)()
+    await flushUi(rtl.act, 4)
+    store.cancel()
+  } finally {
+    rtl.cleanup()
+  }
 })

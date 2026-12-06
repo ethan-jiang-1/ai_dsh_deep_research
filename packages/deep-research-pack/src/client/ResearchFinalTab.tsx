@@ -120,8 +120,12 @@ export function ResearchFinalTab(props: ResearchFinalTabProps): ReactNode {
   const [view, setView] = useState<FinalView>('reader')
   const [tocOpen, setTocOpen] = useState(false)
   const [studioTab, setStudioTab] = useState<StudioInspectorTab>('claims')
-  const [inspectedRel, setInspectedRel] = useState<string | null>(null)
-  const [inspectedEntry, setInspectedEntry] = useState<EvidencePreviewEntry | null>(null)
+  useEffect(() => {
+    if (!studioActive || view !== 'claims') return
+    setStudioTab('claims')
+    setView(briefState === 'ok' && briefDoc !== null ? 'brief' : readerState === 'ok' && readerText !== null ? 'reader' : 'audit')
+  }, [studioActive, view, briefState, briefDoc, readerState, readerText])
+  const [inspectedRel, setInspectedRel] = useState<string | null>(null); const [inspectedEntry, setInspectedEntry] = useState<EvidencePreviewEntry | null>(null)
   const targetRef = useRef<{ dir: string; name: string } | null>(null)
   const targetNamesRef = useRef<{ audit: string; readerName: string | null; briefName: string | null; watchBriefName: string | null }>({ audit: '', readerName: null, briefName: null, watchBriefName: null })
   const bodyRef = useRef<HTMLDivElement | null>(null)
@@ -433,7 +437,7 @@ export function ResearchFinalTab(props: ResearchFinalTabProps): ReactNode {
       <FinalStatusBanners
         bars={bars}
         endorsement={endorsement}
-        showJumpRisk={endorsement !== null && endorsement.risk > 0 && view !== 'claims'}
+        showJumpRisk={endorsement !== null && endorsement.risk > 0 && (studioActive ? studioTab !== 'claims' : view !== 'claims')}
         onReload={reloadManually}
         onJumpRisk={jumpToRiskClaims}
         t={props.t}
@@ -451,7 +455,7 @@ export function ResearchFinalTab(props: ResearchFinalTabProps): ReactNode {
         stateText={state}
         stateWarn={stateWarn}
         draftToggleLabel={draftToggleLabel}
-        isFullscreen={isFullscreen}
+        isFullscreen={isFullscreen} showClaimsTab={!studioActive}
         showTocToggle={!studioActive && view !== 'claims' && !showingBrief}
         versions={versions}
         availableVersions={availableVersions}

@@ -257,3 +257,33 @@ test('BUG-566 QualityRadar：matrix.state=unreadable 且卡计数全 0 时显性
   }))
   assert.ok(zh.statusRadarUnreadable && html.includes(zh.statusRadarUnreadable), 'BUG-566：必须显示 statusRadarUnreadable 明确提示雷达数据读取失败')
 })
+
+// 负例留证 2026-12-07：BUG-694——英文界面下 ProtocolCard 协议卡方法名直接渲染中文规范名（领域地图）；红配方：去掉 ProtocolCard 的 displayNameOf 投影 → BUG-694 用例红。
+test('BUG-694 ProtocolCard：英文语言下内置方法名通过 displayNameOf 本地化展示', async () => {
+  const { displayNameOf } = await import('../../../../packages/deep-research-pack/src/client/builtin-display.ts')
+  const expectedEnName = displayNameOf('领域地图', tEn)
+  assert.doesNotMatch(expectedEnName, /[\u4e00-\u9fa5]/, '基线：领域地图在英文下应有英文显示名')
+  const html = renderToStaticMarkup(createElement(ProtocolCard, {
+    protocol: /** @type {any} */ ({
+      state: 'ok',
+      contract: {
+        schema: 1,
+        version: 1,
+        status: 'approved',
+        created: null,
+        approvedAt: null,
+        method: { id: 'custom', libraryName: '领域地图' },
+        effort: null,
+        sourceScope: null,
+        output: null,
+        gates: null,
+        deviations: [],
+      },
+    }),
+    hitlPending: false,
+    onRetry: () => {},
+    t: tEn,
+  }))
+  assert.ok(html.includes(expectedEnName), `BUG-694：英文 ProtocolCard 应展示本地化名 ${expectedEnName}`)
+  assert.doesNotMatch(html, /领域地图/, 'BUG-694：英文 ProtocolCard 不得泄漏原始中文内置名')
+})

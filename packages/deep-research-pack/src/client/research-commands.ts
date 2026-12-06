@@ -110,6 +110,10 @@ export function registerResearchCommands(ctx: ClientContext, deps: ResearchComma
       const proto = Object.getPrototypeOf(ui) as typeof ui | null
       const baseFn = hasOwn ? ui.candidates : proto?.candidates
       if (typeof baseFn !== 'function') return () => {}
+      // BUG-693：BUG-687 将 permission 收窄为唯一 workspace-write 且 V5.5 已禁用 ui-permission，
+      // 过滤已无切换意义的宿主 /permission 工程命令（覆盖空查询与非空搜索）。
+      const hiddenSlashCommands = new Set<string>(['permission'])
+      const isVisibleRow = <T extends { readonly name: string }>(row: T): boolean => !hiddenSlashCommands.has(row.name)
       const localizeRow = <T extends { readonly name: string; readonly label?: string; readonly description?: string }>(row: T): T => (
         row.name === RESEARCH_CMD_DEFAULTS
           ? { ...row, label: t('cmdDefaultsLabel'), description: t('cmdDefaultsDesc') }
@@ -131,12 +135,12 @@ export function registerResearchCommands(ctx: ClientContext, deps: ResearchComma
           const query = typeof req?.query === 'string' ? req.query : ''
           if (query === '') {
             const rows = await baseFn.call(this, session, req)
-            return rows.map(localizeRow)
+            return rows.filter(isVisibleRow).map(localizeRow)
           }
           // BUG-679：CommandUiRuntime.candidates 会先用英文内部名跑 rankByName，因此非空查询先取全量可见项，
           // 剥除空查询 section 并在本地化后再用同源 rankByName 排序筛选，确保 `/研究`、`/project` 等可命中。
           const allRows = await baseFn.call(this, session, { ...req, query: '' })
-          const localized = allRows.map((row) => stripSection(localizeRow(row)))
+          const localized = allRows.filter(isVisibleRow).map((row) => stripSection(localizeRow(row)))
           return rankByName(localized, query)
         },
       })

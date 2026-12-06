@@ -13,6 +13,7 @@ import {
   type OutputShape, type Recency, type SourceFamily,
 } from '../../lib/workspace/research-defaults.ts'
 import type { PackTranslate } from '../../lib/shared/i18n.ts'
+import { displayNameOf } from '../builtin-display.ts'
 import { useDefaults, type DefaultsSnapshot, type DefaultsStore } from './store.ts'
 import { AUTHORITY_LABEL, FAMILY_LABEL, RECENCY_LABEL, SHAPE_LABEL } from './labels.ts'
 import { SelectMenu } from './SelectMenu.tsx'
@@ -119,7 +120,7 @@ export function DefaultsPanel({ sessionId, store, t, onOpenMethodLibrary, layout
       ? t('defaultsMethodUnreadable')
       : state.methodDefault === null
         ? t('defaultsMethodAuto')
-        : t('defaultsMethodFollow', { name: state.methodDefault })
+        : t('defaultsMethodFollow', { name: displayNameOf(state.methodDefault, t) })
 
   return (
     <section

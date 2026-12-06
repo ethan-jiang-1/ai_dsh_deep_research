@@ -404,3 +404,93 @@ test('BUG-579 / BUG-587 BriefView：非法 evidenceRef 降级为不可点击文�
   assert.equal(fills[1].style.width, '100%', 'BUG-587：超出 100 的 barPct 必须钳制为 100%')
   cleanup()
 })
+
+// 负例留证 2026-12-07：BUG-698——应用内 BriefView 16:9 演示模式缺失键盘翻页与 Escape 退出（ArrowRight/ArrowLeft/Escape 完全无响应）；红配方：移除 BriefView 的 keydown 监听 → BUG-698 用例红。
+test('BUG-698 BriefView：16:9 演示模式支持 ArrowRight/ArrowLeft 翻页与 Escape 退出，且对可编辑输入/活动弹窗让路', async () => {
+  const { BriefView } = await import('../../../../packages/deep-research-pack/src/client/research-final/BriefView.tsx')
+  const { container } = render(createElement(BriefView, /** @type {any} */ ({
+    brief: SAMPLE_BRIEF,
+    onOpenEvidence: () => {},
+    t: tZh,
+  })))
+  try {
+    const slideBtn = container.querySelector('[data-testid="brief-slide-mode-toggle"]')
+    assert.ok(slideBtn, '应渲染 16:9 演示切换按钮')
+    fireEvent.click(slideBtn)
+    assert.equal(container.querySelector('[data-testid="final-brief-view"]')?.getAttribute('data-brief-mode'), 'slides')
+    assert.match(container.querySelector('[data-testid="brief-slide-counter"]')?.textContent ?? '', /1\s*\//)
+
+    // ArrowRight 翻到第 2 页
+    fireEvent.keyDown(window, { key: 'ArrowRight' })
+    assert.match(
+      container.querySelector('[data-testid="brief-slide-counter"]')?.textContent ?? '',
+      /2\s*\//,
+      'BUG-698：16:9 演示模式按 ArrowRight 必须翻到第 2 页',
+    )
+
+    // 焦点在 INPUT 内时不得劫持方向键
+    const fakeInput = document.createElement('input')
+    document.body.appendChild(fakeInput)
+    try {
+      fireEvent.keyDown(fakeInput, { key: 'ArrowRight', bubbles: true })
+      assert.match(
+        container.querySelector('[data-testid="brief-slide-counter"]')?.textContent ?? '',
+        /2\s*\//,
+        'BUG-698：焦点在输入框内按 ArrowRight 不得劫持翻页',
+      )
+    } finally {
+      fakeInput.remove()
+    }
+
+    // ArrowLeft 退回第 1 页
+    fireEvent.keyDown(window, { key: 'ArrowLeft' })
+    assert.match(
+      container.querySelector('[data-testid="brief-slide-counter"]')?.textContent ?? '',
+      /1\s*\//,
+      'BUG-698：16:9 演示模式按 ArrowLeft 必须退回第 1 页',
+    )
+
+    // 存在活动弹窗时 Escape 必须让路，不得退出演示
+    const modal = document.createElement('div')
+    modal.setAttribute('aria-modal', 'true')
+    document.body.appendChild(modal)
+    try {
+      fireEvent.keyDown(window, { key: 'Escape' })
+      assert.equal(
+        container.querySelector('[data-testid="final-brief-view"]')?.getAttribute('data-brief-mode'),
+        'slides',
+        'BUG-698：存在 aria-modal=true 弹窗时按 Escape 必须让路',
+      )
+    } finally {
+      modal.remove()
+    }
+
+    // 无弹窗时按 Escape 退出 16:9 演示回长页简报
+    fireEvent.keyDown(window, { key: 'Escape' })
+    assert.equal(
+      container.querySelector('[data-testid="final-brief-view"]')?.getAttribute('data-brief-mode'),
+      'scroll',
+      'BUG-698：16:9 演示模式按 Escape 必须退回长页简报',
+    )
+  } finally {
+    cleanup()
+  }
+})
+
+// 负例留证 2026-12-07：BUG-702——BriefView.module.css 网格写死 minmax(210px, 1fr) 且 .refButton 缺少折行与 max-width: 100%，窄分栏下卡片溢出；红配方：还原 minmax(210px, 1fr) 或移除 .refButton 折行约束 → BUG-702 用例红。
+test('BUG-702 BriefView.module.css：窄分栏网格用 min(100%, 210px) 且卡片与长溯源链接可收缩折行', async () => {
+  const { readFileSync } = await import('node:fs')
+  const { fileURLToPath } = await import('node:url')
+  const briefCss = readFileSync(
+    fileURLToPath(new URL('../../../../packages/deep-research-pack/src/client/research-final/BriefView.module.css', import.meta.url)),
+    'utf8',
+  )
+  assert.match(
+    briefCss,
+    /\.kpiGrid,\s*\n?\.cardGrid\s*\{[^}]*minmax\(min\(100%,\s*210px\),\s*1fr\)/,
+    'BUG-702：.kpiGrid/.cardGrid 必须使用 minmax(min(100%, 210px), 1fr) 防窄分栏横向溢出',
+  )
+  assert.match(briefCss, /\.card\s*\{[^}]*min-width:\s*0/, 'BUG-702：.card 必须声明 min-width: 0')
+  assert.match(briefCss, /\.refButton\s*\{[^}]*max-width:\s*100%/, 'BUG-702：.refButton 必须限制 max-width: 100%')
+  assert.match(briefCss, /\.refButton\s*\{[^}]*overflow-wrap:\s*anywhere/, 'BUG-702：.refButton 必须允许超长 evidence 路径折行')
+})

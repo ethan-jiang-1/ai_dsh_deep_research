@@ -29,7 +29,7 @@ export function DirectoryBrowseDialog(props: DirectoryBrowseDialogProps): ReactN
   const [busy, setBusy] = useState(false)
   const [showHidden, setShowHidden] = useState(false)
   const controllerRef = useRef<AbortController | null>(null)
-  const seqRef = useRef(state.seq)
+  const seqRef = useRef(-1)
   const lastPathRef = useRef<string | undefined>(undefined)
 
   const load = useCallback((path?: string): void => {
@@ -152,10 +152,11 @@ export function DirectoryBrowseDialog(props: DirectoryBrowseDialogProps): ReactN
             </Button>
           </div>
         )}
-        <ul className={css.list} role="listbox" aria-label={t('directoryBrowseTitle')}>
+        <ul className={css.list} aria-label={t('directoryBrowseTitle')} aria-busy={busy}>
+          {busy && <li className={css.muted} role="status">{t('directoryBrowseLoading')}</li>}
           {listing !== null && listing.home !== listing.path && (
             <li>
-              <button type="button" className={css.row} onClick={() => { load(listing.home) }}>
+              <button type="button" className={css.row} disabled={busy} onClick={() => { load(listing.home) }}>
                 <IconFolderCloseRegular size={14} />
                 <span className={css.rowName}>{t('directoryBrowseHome')}</span>
               </button>
@@ -163,7 +164,7 @@ export function DirectoryBrowseDialog(props: DirectoryBrowseDialogProps): ReactN
           )}
           {parentCrumb !== undefined && (
             <li>
-              <button type="button" data-testid="directory-browse-parent" className={css.row} onClick={() => { load(parentCrumb.path) }}>
+              <button type="button" data-testid="directory-browse-parent" className={css.row} disabled={busy} onClick={() => { load(parentCrumb.path) }}>
                 <IconFolderCloseRegular size={14} />
                 <span className={css.rowName}>..</span>
               </button>
@@ -171,13 +172,12 @@ export function DirectoryBrowseDialog(props: DirectoryBrowseDialogProps): ReactN
           )}
           {entries.map((entry) => (
             <li key={entry.path}>
-              <button type="button" className={css.row} onClick={() => { load(entry.path) }}>
+              <button type="button" className={css.row} disabled={busy} onClick={() => { load(entry.path) }}>
                 <IconFolderCloseRegular size={14} />
                 <span className={css.rowName}>{entry.name}</span>
               </button>
             </li>
           ))}
-          {busy && <li className={css.muted}>{t('directoryBrowseLoading')}</li>}
           {!busy && listing !== null && entries.length === 0 && <li className={css.muted}>{t('directoryBrowseEmpty')}</li>}
           {!busy && listing?.truncated === true && <li className={css.muted}>{t('directoryBrowseTruncated')}</li>}
         </ul>

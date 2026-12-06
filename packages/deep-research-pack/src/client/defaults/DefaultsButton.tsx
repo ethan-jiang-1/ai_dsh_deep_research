@@ -9,6 +9,7 @@ import { Tooltip } from '@deepseek-ai/dsh-client-ui-primitives'
 import type { PropsLocale, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import { defaultsButtonState } from '../../lib/workspace/research-defaults.ts'
+import { displayNameOf } from '../builtin-display.ts'
 import { AUTHORITY_LABEL, DEPTH_LABEL, FAMILY_LABEL, RECENCY_LABEL, SHAPE_LABEL } from './labels.ts'
 import { useDefaults, type DefaultsSnapshot, type DefaultsStore } from './store.ts'
 import css from './defaults.module.css'
@@ -31,7 +32,7 @@ function tooltipOf(
   t: DefaultsButtonProps['t'],
 ): string {
   const lines: string[] = []
-  if (state.methodDefault !== null) lines.push(t('defaultsTooltipMethod', { name: state.methodDefault }))
+  if (state.methodDefault !== null) lines.push(t('defaultsTooltipMethod', { name: displayNameOf(state.methodDefault, t) }))
   if (state.value.effort !== undefined) lines.push(t('defaultsTooltipEffort', { value: t(DEPTH_LABEL[state.value.effort]) }))
   const output = state.value.output
   if (output !== undefined) {
@@ -83,7 +84,7 @@ export function DefaultsButton(props: DefaultsButtonProps): ReactNode {
     : invalid
       ? props.t('defaultsButtonInvalid')
       : button.kind === 'method' && button.methodDefault !== null
-        ? props.t('defaultsButtonMethod', { name: button.methodDefault })
+        ? props.t('defaultsButtonMethod', { name: displayNameOf(button.methodDefault, props.t) })
         : button.kind === 'count'
           ? props.t('defaultsButtonCount', { count: button.count })
           : props.t('defaultsButtonAuto')

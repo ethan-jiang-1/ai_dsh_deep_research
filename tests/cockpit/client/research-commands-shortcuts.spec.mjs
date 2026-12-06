@@ -286,7 +286,7 @@ test('BUG-553 registerResearchCommands × CommandUiRuntime：/ 菜单内 researc
     let curT = tZh
     registerResearchCommands(ctx, {
       t: (k, p) => curT(k, p),
-      defaultsStore: { getSnapshot: () => ({ phase: 'ready', value: {}, revision: 1 }), refresh: async () => {} },
+      defaultsStore: { getSnapshot: () => ({ phase: 'ready', value: { schema: 1, revision: 1 }, revision: 1 }), refresh: async () => {} },
       readLibrary: async () => ({ state: 'absent' }),
       executeDefaultsCommand: async () => ({ ok: true }),
       openHubTab: () => {},
@@ -527,4 +527,46 @@ test('BUG-630 research-triggers：点击归档/放弃态 @ 引用芯片透传完
   } finally {
     rtl.cleanup()
   }
+})
+
+// 负例留证 2026-12-07：BUG-693——BUG-687 收窄 permission 为唯一 workspace-write 后，/ 菜单仍暴露失效的 /permission 工程命令；红配方：去掉 candidates 中的 permission 过滤 → BUG-693 用例红。
+test('BUG-693 registerResearchCommands：空查询与非空查询均过滤已收口单预设的 /permission 命令', async () => {
+  const hostRows = [
+    { name: 'file', label: '文件', description: 'Attach file' },
+    { name: 'permission', label: '权限', description: 'Switch permission preset' },
+    { name: 'model', label: '模型', description: 'Select model' },
+    { name: 'research-defaults', label: 'research-defaults', description: 'Project research defaults' },
+  ]
+  const commandUi = {
+    register: () => () => {},
+    decorate: () => () => {},
+    candidates: async (_session, req) => {
+      const q = typeof req?.query === 'string' ? req.query.trim().toLowerCase() : ''
+      if (q === '') return hostRows
+      return hostRows.filter((r) => r.name.includes(q))
+    },
+  }
+  const ctx = makeFakeContext({ commandUi })
+  registerResearchCommands(/** @type {any} */ (ctx), {
+    t: tZh,
+    defaultsStore: /** @type {any} */ ({ getSnapshot: () => ({ phase: 'ready', value: { schema: 1, revision: 1 }, revision: 1 }), refresh: async () => {} }),
+    readLibrary: async () => ({ state: 'absent' }),
+    executeDefaultsCommand: async () => ({ ok: true }),
+    openHubTab: () => {},
+  })
+
+  const emptyRows = await commandUi.candidates({ sessionId: 's1' }, { query: '' })
+  assert.equal(
+    emptyRows.some((r) => r.name === 'permission'),
+    false,
+    'BUG-693：空查询 / 菜单不得暴露失效的 /permission 工程命令',
+  )
+  assert.ok(emptyRows.some((r) => r.name === 'research-defaults'), '不应误删正常研究命令')
+
+  const permRows = await commandUi.candidates({ sessionId: 's1' }, { query: 'perm' })
+  assert.equal(
+    permRows.some((r) => r.name === 'permission'),
+    false,
+    'BUG-693：搜索 /perm 同样不得命中已隐藏的 /permission 命令',
+  )
 })

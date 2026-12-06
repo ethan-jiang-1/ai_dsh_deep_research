@@ -552,3 +552,101 @@ test('BUG-626 ResearchFinalTab & useEvidencePreview：终稿刷新重载后必�
   assert.match(after, /质量 A/, `刷新后质量评级应更新为 质量 A: ${after}`)
   cleanup()
 })
+
+// 负例留证 2026-12-07：BUG-697——全屏 Studio 模式下右侧对照栏已展示核查清单，但顶部背书条仍渲染空转的「查看待核项 →」且主工具栏重复出现第二个「核查清单」导致点击坍塌三栏；红配方：去掉 studioTab !== 'claims' 守卫或恢复 showClaimsTab 无条件渲染 → BUG-697 用例红。
+test('BUG-697 ResearchFinalTab Studio Mode：主工具栏不重复核查清单，背书条仅在对照栏非 claims 态显示跳转且点击生效', async () => {
+  const run = makeMaliciousRunSource({
+    tree: {
+      drt_studio_risk: {
+        'final.md': '# 报告\n\n## 第一节\n结论 [来源: evidence/e1.md]。\n\n## 第二节\n收尾。\n',
+        final: {
+          'v1.md': '# 报告\n\n## 第一节\n结论 [来源: evidence/e1.md]。\n\n## 第二节\n收尾。\n',
+          'readable-v1.md': '# 读者版\n\n## 第一节\n精简结论。\n\n## 第二节\n收尾。\n',
+        },
+        evidence: {
+          'e1.md': '---\nquality: A\nsource_tier: primary\n---\n# 证据 1\n原文。\n',
+        },
+        review: {
+          'claims.json': JSON.stringify({
+            version: 1,
+            claims: [
+              { id: 'C1', text: '已证实主张', critical: true, evidence: ['evidence/e1.md'] },
+              { id: 'C2', text: '高风险存疑主张', critical: true, evidence: ['evidence/e1.md'] },
+            ],
+          }),
+          'verdicts-r1.json': JSON.stringify({
+            version: 1,
+            round: 1,
+            verdicts: [
+              { claim_id: 'C1', verdict: 'supported', reason: '一手证实' },
+              { claim_id: 'C2', verdict: 'unsupported', reason: '来源冲突' },
+            ],
+          }),
+        },
+      },
+    },
+  })
+  const makeProps = (fullscreen) => /** @type {any} */ ({
+    sessionId: 's-697',
+    t: tZh,
+    toggleFullscreen: () => {},
+    useTabInfo: () => ({
+      sidebar: { fullscreen },
+      tab: {
+        navigation: { address: 'dsh-resource://file/session/s-697/drt_studio_risk/final/v1.md' },
+        visible: true,
+        actions: { openTab: () => {}, openResource: () => {} },
+      },
+    }),
+    runSource: () => run.source,
+    visible: true,
+  })
+  const { container, rerender } = render(createElement(ResearchFinalTab, makeProps(true)))
+  await flushUi(act)
+
+  // 1. Studio 模式下默认 studioTab === 'claims'：右侧对照栏已有核查清单，主工具栏不得重复出现「核查清单」
+  const toolbarTabs = [...container.querySelectorAll('[data-testid="final-toolbar"] [role="tab"]')]
+    .map((el) => el.textContent?.trim() ?? '')
+  assert.equal(
+    toolbarTabs.some((txt) => /核查清单|Claims/.test(txt)),
+    false,
+    `BUG-697：全屏 Studio 模式下主工具栏不得重复渲染核查清单，实际=${JSON.stringify(toolbarTabs)}`,
+  )
+  // 2. studioTab === 'claims' 时背书条不得渲染空转的「查看待核项 →」
+  assert.equal(
+    container.querySelector('[data-testid="final-endorsement-jump-risk"]'),
+    null,
+    'BUG-697：Studio 对照栏已在 claims 态时不得渲染空转的「查看待核项 →」按钮',
+  )
+  // 3. 切右侧对照栏到「证据速览」后，背书条重新出现「查看待核项 →」，点击后切回 claims
+  const evidenceInspectorTab = [...container.querySelectorAll('[data-testid="final-studio-inspector"] [role="tab"]')]
+    .find((el) => /证据速览|Evidence/.test(el.textContent ?? ''))
+  assert.ok(evidenceInspectorTab, '右侧对照栏应有证据速览页签')
+  fireEvent.click(evidenceInspectorTab)
+  await flushUi(act)
+  const jumpBtn = container.querySelector('[data-testid="final-endorsement-jump-risk"]')
+  assert.ok(jumpBtn !== null, 'BUG-697：切到证据速览后背书条应出现「查看待核项 →」')
+  fireEvent.click(jumpBtn)
+  await flushUi(act)
+  assert.equal(
+    container.querySelector('[data-testid="final-endorsement-jump-risk"]'),
+    null,
+    'BUG-697：点击「查看待核项 →」切回 claims 后按钮应自动收起',
+  )
+
+  // 4. 退回侧栏（fullscreen=false）切到 claims，再重新进入全屏 Studio → 自动切回三栏精读台而非坍塌成单列
+  rerender(createElement(ResearchFinalTab, makeProps(false)))
+  await flushUi(act)
+  const sidebarClaimsTab = [...container.querySelectorAll('[data-testid="final-toolbar"] [role="tab"]')]
+    .find((el) => /核查清单|Claims/.test(el.textContent ?? ''))
+  assert.ok(sidebarClaimsTab, '侧栏模式下主工具栏必须保留核查清单页签')
+  fireEvent.click(sidebarClaimsTab)
+  await flushUi(act)
+  rerender(createElement(ResearchFinalTab, makeProps(true)))
+  await flushUi(act)
+  assert.ok(
+    container.querySelector('[data-testid="final-studio-shell"]') !== null,
+    'BUG-697：从侧栏 claims 态切入全屏 Studio 时必须进入三栏精读台而非坍塌成单列',
+  )
+  cleanup()
+})

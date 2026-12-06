@@ -90,6 +90,7 @@ export interface FinalToolbarProps {
   readonly draftToggleLabel: string | null
   readonly isFullscreen: boolean
   readonly showTocToggle?: boolean
+  readonly showClaimsTab?: boolean
   readonly versions?: number
   readonly availableVersions?: readonly number[]
   readonly shownVersion?: number | null
@@ -107,7 +108,7 @@ export interface FinalToolbarProps {
 export function FinalToolbar(props: FinalToolbarProps): ReactNode {
   const {
     displayedPath, view, showingBrief = false, showingReader, hasBrief = false, hasReader, hasAudit, claimsCount,
-    stateText, stateWarn, draftToggleLabel, isFullscreen, showTocToggle, versions = 0, availableVersions, shownVersion = null, onSelectVersion,
+    stateText, stateWarn, draftToggleLabel, isFullscreen, showTocToggle, showClaimsTab = true, versions = 0, availableVersions, shownVersion = null, onSelectVersion,
     onChangeView, onToggleDraft, onToggleToc, onOpenSplitStatus, onOpenProcess, onExportHtml, onToggleFullscreen, t,
   } = props
   const versionOptions = availableVersions !== undefined
@@ -137,7 +138,7 @@ export function FinalToolbar(props: FinalToolbarProps): ReactNode {
             ...(hasBrief ? [{ value: 'brief' as const, label: t('finalTabBrief') }] : []),
             { value: 'reader', label: t('finalTabReader'), disabled: !hasReader },
             { value: 'audit', label: t('finalTabAudit'), disabled: !hasAudit },
-            { value: 'claims', label: t('finalTabClaims', { count: String(claimsCount) }) },
+            ...(showClaimsTab ? [{ value: 'claims' as const, label: t('finalTabClaims', { count: String(claimsCount) }) }] : []),
             ...(view === 'draft' ? [{ value: 'draft' as const, label: t('workingDraft') }] : []),
           ]}
           onChange={(next) => { onChangeView(next) }}

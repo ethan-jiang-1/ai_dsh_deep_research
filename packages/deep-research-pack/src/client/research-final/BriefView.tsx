@@ -387,6 +387,31 @@ export function BriefView({ brief, onOpenEvidence, t, slideMode, slideIndex, onS
     if (!controlled) setLocalSlideIndex(0)
   }, [brief, controlled])
 
+  // BUG-698：16:9 演示模式支持键盘方向键翻页与 Escape 退出（对齐导出 HTML 演示稿，对输入框与活动弹窗让路）。
+  useEffect(() => {
+    if (!mode || typeof window === 'undefined') return undefined
+    const onKeyDown = (event: KeyboardEvent): void => {
+      if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey) return
+      const target = event.target as HTMLElement | null
+      const tag = target?.tagName
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || target?.isContentEditable === true) return
+      if (typeof document !== 'undefined' && document.querySelector('[aria-modal="true"]') !== null) return
+      if (event.key === 'ArrowRight' || event.key === 'PageDown') {
+        event.preventDefault()
+        setSlideIndex(Math.min(totalSlides - 1, safeIndex + 1))
+      } else if (event.key === 'ArrowLeft' || event.key === 'PageUp') {
+        event.preventDefault()
+        setSlideIndex(Math.max(0, safeIndex - 1))
+      } else if (event.key === 'Escape') {
+        event.preventDefault()
+        setSlideMode(false)
+      }
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => { window.removeEventListener('keydown', onKeyDown) }
+  // oxlint-disable-next-line react-hooks/exhaustive-deps -- setters close over latest props/state for current slide
+  }, [mode, safeIndex, totalSlides])
+
   const visibleSlides = mode ? [slides[safeIndex]!] : slides
 
   return (
