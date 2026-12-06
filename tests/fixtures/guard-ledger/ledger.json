@@ -4325,6 +4325,54 @@
       "oracleType": "external",
       "status": "closed",
       "redRecipe": "任一 .github/workflows/*.yml 改回 node-version: 22 → BUG-686 用例红"
+    },
+    {
+      "id": "BUG-687",
+      "mechanism": "cordis.patch.yml 的 permission.config.presets 仍保留 read-only，允许经 /permission read-only 穿透被禁用的 ui-permission 下拉瘫痪 drt_<slug>/ 写盘",
+      "guard": "tests/pack/contract/permission-surface.spec.mjs",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "将 read-only 放回 cordis.patch.yml permission.config.presets → permission-surface.spec.mjs ⑤ 红"
+    },
+    {
+      "id": "BUG-688",
+      "mechanism": "ResearchSidebarShell/ResearchHeaderLeading/ResearchSidebarBrowser/research-sidebar-wiring 缺失 DSH 0.2.2 移动端抽屉模态（Escape/焦点还原/不卸载列表）、Web 48px 单钮、关闭抽屉 Mod+K 展开、抽屉内快捷键放行与 macOS 玻璃语义令牌",
+      "guard": "tests/cockpit/client/research-sidebar.spec.mjs",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "移除 ResearchSidebarShell drawer 模态处理、Web shell.leading 单钮条件或 macOS 玻璃令牌 → BUG-688 用例红"
+    },
+    {
+      "id": "BUG-689",
+      "mechanism": "styles.ts 的 CONTEXT_METER_HIDE_RULES 仅匹配中英 aria-label，DSH 0.2.2 新增 6 种内置语言（ja/es/fr/de/ru/pt）下上下文环全部漏显",
+      "guard": "tests/cockpit/client/browser-plugin.spec.mjs",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "将 styles.ts CONTEXT_METER_HIDE_RULES 改回仅匹配中英 aria-label → BUG-689 用例红"
+    },
+    {
+      "id": "BUG-690",
+      "mechanism": "DSH 0.2.2 web-app 默认挂载 ui-brand-official，向 conversation.hero.frame 注入 PixelWhale 画布覆盖 Orca 深度研究空白首页",
+      "guard": "tests/vendor/bundle-composition.vendor.spec.mjs",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "删除 cordis.patch.yml 的 ui-brand-official disabled: true 行 → bundle-composition.vendor.spec.mjs ② 红"
+    },
+    {
+      "id": "BUG-691",
+      "mechanism": "research-hub/hub.module.css .header 缺失 --dsh-frame-top-clearance（macOS 撞红绿灯）且在 <768px 抽屉叠加 --dsh-frame-leading-clearance（62–174px 双重左缩进）",
+      "guard": "tests/cockpit/client/research-hub-panel.spec.mjs",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "移除 hub.module.css .header 的 --dsh-frame-top-clearance 或加回 --dsh-frame-leading-clearance → BUG-691 用例红"
+    },
+    {
+      "id": "BUG-692",
+      "mechanism": "CitationHoverLayer 直接 createPortal 至 document.body 但缺 data-window-drag-exclude（违背 0.2.2 macOS window-drag-regions）且未避让 --dsh-frame-top-clearance",
+      "guard": "tests/cockpit/client/research-final/final-studio-sub.spec.mjs",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "去掉 CitationHoverLayer 根节点 data-window-drag-exclude 或 topClearance 偏移 → BUG-692 用例红"
     }
   ]
 }

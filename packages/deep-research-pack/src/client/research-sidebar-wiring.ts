@@ -197,7 +197,7 @@ export function registerResearchSidebar(
       // 否则事件回漏给 ui-workspace 的 `session.new`（无视侧栏选中工作区、绕过 Hub 离场守卫）。
       const commandDeadKey = isMacOsWebCommandDeadKey(svc, input.gesture)
       if (input.gesture.composing && !commandDeadKey) return
-      if (input.context.modal !== null || input.context.region === 'terminal') return
+      if ((input.context.modal !== null && input.context.modal !== 'sidebar') || input.context.region === 'terminal') return
       const rows = svc.catalog?.getSnapshot()
       const panelActive = isPanelActive()
       if (matchCatalogShortcut(input.gesture, rows, 'session.new')) {

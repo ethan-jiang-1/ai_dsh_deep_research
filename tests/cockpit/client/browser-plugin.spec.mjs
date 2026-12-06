@@ -537,7 +537,9 @@ test('browser-plugin ⑦：DSH 原生 RemoteMock（W4）驱动活流 session/fol
   mock.assertNoUnmatched()
 })
 
-test('V5.5 决策 C1：installContextMeterHideStyles 挂载/回收生命周期与中英活 DOM 选择器精确命中（且不误伤无关弹窗按钮）', async () => {
+// 负例留证 2026-12-07：BUG-689——CONTEXT_METER_HIDE_RULES 曾仅匹配中英 aria-label，0.2.2 新增 6 种语言（ja/es/fr/de/ru/pt）全部漏显；
+// 红配方：把 styles.ts 的 CONTEXT_METER_HIDE_RULES 改回仅匹配中英 aria-label → 本例红（ja/es/fr/de/ru/pt 6 项缺席）。
+test('V5.5 决策 C1 / BUG-689：installContextMeterHideStyles 语言无关结构锚点覆盖全部 8 种 0.2.2 语言且不误伤槽位同胞按钮', async () => {
   installClientDom()
   const { COCKPIT_HOST_OVERRIDE_SELECTORS, installContextMeterHideStyles } = await import('../../../packages/deep-research-pack/src/client/styles.ts')
   const selector = COCKPIT_HOST_OVERRIDE_SELECTORS['context-meter'][0]
@@ -545,8 +547,17 @@ test('V5.5 决策 C1：installContextMeterHideStyles 挂载/回收生命周期�
 
   const host = document.createElement('div')
   host.innerHTML = [
-    '<span id="zh-wrap"><button aria-haspopup="dialog" aria-label="上下文已用 42%">42%</button></span>',
-    '<span id="en-wrap"><button aria-haspopup="dialog" aria-label="42% of context used">42%</button></span>',
+    '<div data-composer-dock>',
+    '  <div data-slot="conversation.composer.dock"><span id="slot-dialog-btn"><button aria-haspopup="dialog" aria-label="偏好">偏好</button></span></div>',
+    '  <span id="zh-wrap"><button aria-haspopup="dialog" aria-label="上下文已用 42%">42%</button></span>',
+    '  <span id="en-wrap"><button aria-haspopup="dialog" aria-label="42% of context used">42%</button></span>',
+    '  <span id="ja-wrap"><button aria-haspopup="dialog" aria-label="コンテキストの42%を使用中">42%</button></span>',
+    '  <span id="es-wrap"><button aria-haspopup="dialog" aria-label="42% de contexto utilizado">42%</button></span>',
+    '  <span id="fr-wrap"><button aria-haspopup="dialog" aria-label="42% de contexte utilisé">42%</button></span>',
+    '  <span id="de-wrap"><button aria-haspopup="dialog" aria-label="42% des verwendeten Kontexts">42%</button></span>',
+    '  <span id="ru-wrap"><button aria-haspopup="dialog" aria-label="42% используемого контекста">42%</button></span>',
+    '  <span id="pt-wrap"><button aria-haspopup="dialog" aria-label="42% de contexto usado">42%</button></span>',
+    '</div>',
     '<span id="safe-wrap"><button aria-haspopup="dialog" aria-label="设置">设置</button></span>',
   ].join('')
   document.body.appendChild(host)
@@ -555,7 +566,11 @@ test('V5.5 决策 C1：installContextMeterHideStyles 挂载/回收生命周期�
     assert.ok(document.documentElement.hasAttribute('data-dsh-deep-research'), '挂载后应标上所有权标记')
     assert.ok(document.head.querySelector('style[data-dsh-deep-research="context-meter-hide"]') !== null)
     const matchedIds = [...document.querySelectorAll(selector)].map((el) => el.id).sort()
-    assert.deepEqual(matchedIds, ['en-wrap', 'zh-wrap'], '中英 ContextMeter 外层 span 必须双双命中且不误伤无关设置弹窗按钮')
+    assert.deepEqual(
+      matchedIds,
+      ['de-wrap', 'en-wrap', 'es-wrap', 'fr-wrap', 'ja-wrap', 'pt-wrap', 'ru-wrap', 'zh-wrap'],
+      'BUG-689：8 种内置语言 ContextMeter 必须全部命中且不得误伤 conversation.composer.dock 槽内或外部弹窗按钮',
+    )
   } finally {
     dispose()
     host.remove()

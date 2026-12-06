@@ -631,3 +631,20 @@ test('BUG-575 & BUG-594 ResearchHubPanel：响应侧栏 selectedWorkspacePath �
   assert.ok(blockMatch)
   assert.doesNotMatch(blockMatch[1], /min-width:\s*360px/, 'BUG-594：.tabsControl 不得硬编码 min-width: 360px 导致 375px 窄屏溢出')
 })
+
+// 负例留证 2026-12-07：BUG-691——hub.module.css .header 缺失 --dsh-frame-top-clearance 导致 macOS 撞红绿灯，
+// 且在 <768px 抽屉模式下叠加 --dsh-frame-leading-clearance 造成 62-174px 双重左缩进。
+test('BUG-691 hub.module.css：.header 必须消费 --dsh-frame-top-clearance 且不得叠加 --dsh-frame-leading-clearance', async () => {
+  const { readFileSync } = await import('node:fs')
+  const { fileURLToPath } = await import('node:url')
+  const hubCss = readFileSync(
+    fileURLToPath(new URL('../../../packages/deep-research-pack/src/client/research-hub/hub.module.css', import.meta.url)),
+    'utf8',
+  )
+  const headerBlocks = [...hubCss.matchAll(/\.header\s*\{([^}]*)\}/g)].map((m) => m[1])
+  assert.ok(headerBlocks.length >= 2, 'hub.module.css 应包含桌面与 @media (max-width: 768px) 两处 .header 规则')
+  for (const body of headerBlocks) {
+    assert.match(body, /--dsh-frame-top-clearance/, 'BUG-691：.header 必须通过 --dsh-frame-top-clearance 避让 macOS/桌面顶栏')
+    assert.doesNotMatch(body, /--dsh-frame-leading-clearance/, 'BUG-691：.header 不得叠加水平 --dsh-frame-leading-clearance 造成移动端双重左偏')
+  }
+})

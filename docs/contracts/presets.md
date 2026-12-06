@@ -99,9 +99,9 @@
 
 ## 8.5 权限面
 
-本包在 `cordis.patch.yml` 自己声明 `permission` 行，**不继承 vendor 整表**：只提供
-`read-only` 与 `workspace-write`（两者 `approval: ask`），`defaultPreset: workspace-write`；
-不提供免审批的 `danger-full-access` 预设。模型侧的 `sandbox_permissions` 升级请求由
+本包在 `cordis.patch.yml` 自己声明 `permission` 行，**不继承 vendor 整表**：仅保留
+`workspace-write`（`approval: ask`）单档并将 `defaultPreset` 钉在 `workspace-write`；
+既不提供免审批的 `danger-full-access` 预设，也不暴露 `read-only` 预设（防 `/permission read-only` 穿透被禁用的 `ui-permission` 下拉瘫痪 `drt_<slug>/` 写盘；Critic 只读围栏由 Host 守卫承担）。模型侧的 `sandbox_permissions` 升级请求由
 `src/guards/` 的 `ctx.tools.guard` 单调阻断（`[guard:no-sandbox-escalation]`）——研究角色的
 全部产物都住在 run 工作区，升级没有合法用途。判据 =
 [permission-surface.spec.mjs](../../tests/pack/contract/permission-surface.spec.mjs) +

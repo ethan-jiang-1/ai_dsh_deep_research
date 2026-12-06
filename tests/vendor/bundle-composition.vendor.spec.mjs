@@ -82,6 +82,8 @@ const SURFACE_HIDDEN = [
   'ui-settings-session-log',
   // 0.2.2 web-app 新增全局 Python Office 技能（4 个 office* 技能绕过 preset 技能隔离）；禁用技能同时保留 office-kit 预览。
   'skill-office',
+  // BUG-690：0.2.2 官方品牌插件会向 conversation.hero.frame 注入 PixelWhale 覆盖 Orca 深度研究空白首页；本包已独立接管全部品牌槽位。
+  'ui-brand-official',
 ]
 
 /** 出厂面契约的另一半：必须留下的出厂面（真被误关就红——收窄不等于把界面掏空）。 */
@@ -143,7 +145,9 @@ test('① 零跳过：bundle 的每一条 - id: override 都命中了组合树�
   )
 })
 
-test('② 出厂面契约：该藏的出厂入口 disabled，该留的出厂面仍在且未 disabled', () => {
+// 负例留证 2026-12-07：BUG-690——0.2.2 web-app 新增 ui-brand-official 注入 PixelWhale 覆盖 Orca 空白首页；
+// 红配方：删掉 cordis.patch.yml 的 `- id: ui-brand-official / disabled: true` → ② 红。
+test('② 出厂面契约（含 BUG-690）：该藏的出厂入口 disabled，该留的出厂面仍在且未 disabled', () => {
   const { tree } = composeLayers()
   const row = (id) => tree.find((entry) => entry.id === id)
 
@@ -243,15 +247,11 @@ test('④ 上游补偿退出契约（vendor 升级复核）：三处运行时补
   assert.match(settingsIdx, /name:\s*'settings\.action'[\s\S]*?id:\s*'open-document'/)
   assert.match(settingsIdx, /name:\s*'settings\.general\.item'[\s\S]*?id:\s*'developer-tools'/)
 
-  // 5) ui-conversation ContextMeter 双语 aria-label 与 styles.ts 的 CSS Unicode 转义精确同源（零漂移）
-  const convLocales = readFileSync(join(ROOT, 'vendor/dsh/packages/client/ui-conversation/src/client/locales.ts'), 'utf8')
-  const zhContextUsed = /'context\.used':\s*'([^']+)'/.exec(convLocales)?.[1]
-  const enContextUsed = [...convLocales.matchAll(/'context\.used':\s*'([^']+)'/g)][1]?.[1]
-  assert.ok(zhContextUsed && enContextUsed, 'vendor ui-conversation locales.ts 须保留中英 context.used 词条')
+  // 5) ui-conversation InputBar 的 ContextMeter 结构锚点（BUG-689 语言无关隐身契约：零文案硬编码，覆盖 0.2.2 全部 8 种语言）
+  const inputBarSrc = readFileSync(join(ROOT, 'vendor/dsh/packages/client/ui-conversation/src/client/skeleton/InputBar.tsx'), 'utf8')
+  const contextMeterSrc = readFileSync(join(ROOT, 'vendor/dsh/packages/client/ui-conversation/src/client/skeleton/ContextMeter.tsx'), 'utf8')
+  assert.match(inputBarSrc, /data-composer-dock[\s\S]*?<ContextMeter\b/, 'vendor InputBar.tsx 须在 data-composer-dock 内直接渲染 ContextMeter')
+  assert.match(contextMeterSrc, /<span\b[\s\S]*?aria-haspopup="dialog"/, 'vendor ContextMeter.tsx 须以 span 包裹 button[aria-haspopup="dialog"]')
   const stylesSrc = readFileSync(join(PACK, 'src', 'client', 'styles.ts'), 'utf8')
-  const escapedZh = /aria-label\^="((?:\\\\[0-9A-Fa-f]{4,6})+)"/.exec(stylesSrc)?.[1]
-  assert.ok(escapedZh !== undefined, 'styles.ts 必须以 CSS Unicode 转义编码中文 ContextMeter aria-label')
-  const decodedZh = escapedZh.replace(/\\\\([0-9A-Fa-f]{4,6})/g, (_, hex) => String.fromCodePoint(Number.parseInt(hex, 16)))
-  assert.equal(decodedZh, zhContextUsed, 'styles.ts CSS Unicode 转义解码值必须逐字等于 vendor zh context.used')
-  assert.ok(stylesSrc.includes(`aria-label$="${enContextUsed}"`), 'styles.ts 必须逐字匹配 vendor en context.used')
+  assert.match(stylesSrc, /\[data-composer-dock\]\s*>\s*span:has\(>\s*button\[aria-haspopup="dialog"\]\)/, 'styles.ts 须以语言无关结构锚点隐藏 ContextMeter')
 })

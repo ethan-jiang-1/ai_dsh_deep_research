@@ -157,9 +157,10 @@ export function ResearchSidebarBrowser({
     if (searchRequestCount === lastSearchRequestRef.current) return
     lastSearchRequestRef.current = searchRequestCount
     setSearchOpen(true)
+    // BUG-688：0.2.2 关闭态抽屉保留 wide=true（外层 inert），无条件调 expandSidebar()（展开时外层幂等空操作）
+    expandSidebar()
     if (!wide) {
       pendingSearchFocusRef.current = true
-      expandSidebar()
       return undefined
     }
     const timer = window.setTimeout(() => { searchInputRef.current?.focus(); searchInputRef.current?.select() }, 20)
@@ -423,7 +424,7 @@ export function ResearchSidebarBrowser({
               onClick: () => {
                 actions.setArchiveToast(null)
                 setArchivedExpanded(true)
-                if (!wide) expandSidebar()
+                expandSidebar()
               },
             },
           ]}

@@ -44,22 +44,30 @@ interface HoverAnchor {
   readonly top: number
 }
 
+function readFrameTopClearance(): number {
+  if (typeof document === 'undefined' || typeof getComputedStyle !== 'function') return 0
+  const raw = getComputedStyle(document.documentElement).getPropertyValue('--dsh-frame-top-clearance').trim()
+  const parsed = Number.parseFloat(raw)
+  return Number.isFinite(parsed) && parsed > 0 ? parsed : 0
+}
+
 function positionCardForRect(rect: TriggerRect, cardHeight: number): { readonly left: number; readonly top: number } {
   const vw = typeof window !== 'undefined' ? window.innerWidth : 1280
   const vh = typeof window !== 'undefined' ? window.innerHeight : 800
+  const topMargin = CARD_MARGIN + readFrameTopClearance()
   const effectiveHeight = cardHeight > 0 ? cardHeight : FALLBACK_CARD_HEIGHT
   const left = Math.max(CARD_MARGIN, Math.min(rect.left, vw - CARD_WIDTH - CARD_MARGIN))
   const spaceBelow = vh - rect.bottom - CARD_GAP - CARD_MARGIN
-  const spaceAbove = rect.top - CARD_GAP - CARD_MARGIN
+  const spaceAbove = rect.top - CARD_GAP - topMargin
   let top: number
   if (effectiveHeight <= spaceBelow) {
     top = rect.bottom + CARD_GAP
   } else if (effectiveHeight <= spaceAbove) {
     top = rect.top - CARD_GAP - effectiveHeight
   } else if (spaceAbove >= spaceBelow) {
-    top = Math.max(CARD_MARGIN, rect.top - CARD_GAP - effectiveHeight)
+    top = Math.max(topMargin, rect.top - CARD_GAP - effectiveHeight)
   } else {
-    top = Math.max(CARD_MARGIN, Math.min(rect.bottom + CARD_GAP, vh - effectiveHeight - CARD_MARGIN))
+    top = Math.max(topMargin, Math.min(rect.bottom + CARD_GAP, vh - effectiveHeight - CARD_MARGIN))
   }
   return { left, top }
 }
@@ -221,6 +229,7 @@ export function CitationHoverLayer(props: CitationHoverLayerProps): ReactNode {
       aria-label={t('finalCitationHoverAria')}
       data-testid="citation-hover-card"
       data-citation-state={entry.state}
+      data-window-drag-exclude
       onPointerEnter={cancelCloseTimer}
       onPointerLeave={scheduleClose}
       onFocus={cancelCloseTimer}

@@ -6,6 +6,12 @@
 
 | Bug | 标题 | 修复 commit | 日期 |
 |---|---|---|---|
+| [BUG-692](BUG-692-citation-hover-portal-missing-022-window-drag-exclude-and-top-clearance.md) | CitationHoverLayer Body Portal 补 data-window-drag-exclude 并避让 --dsh-frame-top-clearance | （BUG-687…692 0.2.2 UI/UX 探索批） | 2026-12-07 |
+| [BUG-691](BUG-691-research-hub-header-ignores-022-frame-top-clearance-and-double-indents-drawer.md) | ResearchHubPanel hub.module.css .header 改用 --dsh-frame-top-clearance 并消除移动端双重左偏 | （BUG-687…692 0.2.2 UI/UX 探索批） | 2026-12-07 |
+| [BUG-690](BUG-690-official-pixel-whale-leaks-onto-orca-blank-hero.md) | 禁用 0.2.2 ui-brand-official 消除空白首页 PixelWhale 泄漏并完成四方对账与真浏览器守卫 | （BUG-687…692 0.2.2 UI/UX 探索批） | 2026-12-07 |
+| [BUG-689](BUG-689-context-meter-hide-rule-breaks-on-022-six-new-locales.md) | CONTEXT_METER_HIDE_RULES 重构为语言无关结构锚点覆盖 0.2.2 全部 8 种内置语言 | （BUG-687…692 0.2.2 UI/UX 探索批） | 2026-12-07 |
+| [BUG-688](BUG-688-sidebar-shell-missing-022-mobile-drawer-modal-and-leading-parity.md) | ResearchSidebarShell/Leading/Browser/wiring 补齐 0.2.2 移动端抽屉模态、Web 单钮与 macOS 玻璃令牌 | （BUG-687…692 0.2.2 UI/UX 探索批） | 2026-12-07 |
+| [BUG-687](BUG-687-permission-slash-command-still-exposes-read-only-preset.md) | cordis.patch.yml 权限表移除 read-only 仅留 workspace-write，堵死 /permission read-only P0 写盘瘫痪口 | （BUG-687…692 0.2.2 UI/UX 探索批） | 2026-12-07 |
 | [BUG-686](BUG-686-ci-workflows-and-bootstrap-still-pin-node-22-against-022-node-24-requirement.md) | 全部 5 份 CI 工作流（8 job）、bootstrap.sh 与 doctor 对齐 0.2.2 Node >=24.9.0 要求并补齐机械守卫 | （BUG-680…686 0.2.2 迁移回归批） | 2026-12-07 |
 | [BUG-685](BUG-685-cdp-probe-click-row-missing-await-and-v55-sidebar-collapse.md) | cdp-probe clickRowByText 补齐 await/V5.5 折叠区展开与 --open-session 失手显红，cdp-ask.entry 9/9 全绿 | （BUG-680…686 0.2.2 迁移回归批） | 2026-12-07 |
 | [BUG-684](BUG-684-client-hitl-smoke-uses-pre-v55-guide-button-selector.md) | client-hitl.entry 对齐 V5.5 guide-open-status 与自动拉起状态页签，真模型 HITL 冒烟全绿 | （BUG-680…686 0.2.2 迁移回归批） | 2026-12-07 |

@@ -493,3 +493,63 @@ test('BUG-564 & BUG-578 FinalToolbar / ClaimsAuditView：简报模式保留 deci
     cleanup()
   }
 })
+
+// 负例留证 2026-12-07：BUG-692——CitationHoverLayer 直接 createPortal 到 document.body 但缺 data-window-drag-exclude，
+// 且定位未读取 --dsh-frame-top-clearance（macOS 48px 顶栏安全区）。
+test('BUG-692 CitationHoverLayer：Body Portal 浮卡必须挂 data-window-drag-exclude 并避让 --dsh-frame-top-clearance', async () => {
+  const prevClearance = document.documentElement.style.getPropertyValue('--dsh-frame-top-clearance')
+  const prevInnerHeight = window.innerHeight
+  document.documentElement.style.setProperty('--dsh-frame-top-clearance', '48px')
+  Object.defineProperty(window, 'innerHeight', { configurable: true, value: 220 })
+
+  const host = document.createElement('div')
+  const trigger = document.createElement('button')
+  trigger.type = 'button'
+  trigger.setAttribute('title', 'evidence/e1.md')
+  trigger.textContent = 'e1'
+  trigger.getBoundingClientRect = () => /** @type {DOMRect} */ ({
+    left: 120, top: 80, bottom: 100, right: 160, width: 40, height: 20, x: 120, y: 80, toJSON: () => ({}),
+  })
+  host.appendChild(trigger)
+  document.body.appendChild(host)
+
+  /** @type {any} */
+  const cachedEntry = {
+    state: 'ok',
+    summary: {
+      relPath: 'evidence/e1.md',
+      title: '证据一',
+      sourceUrl: 'https://example.org/e1',
+      quality: 'A',
+      sourceTier: 'primary',
+      publisher: 'UN',
+      excerptLines: ['摘要行'],
+    },
+  }
+
+  try {
+    render(createElement(CitationHoverLayer, /** @type {any} */ ({
+      containerEl: host,
+      docKey: 's1:drt_x',
+      loadPreview: async () => cachedEntry,
+      getCached: () => cachedEntry,
+      onOpenSplit: () => {},
+      t: tZh,
+    })))
+    await act(async () => {
+      fireEvent.focusIn(trigger)
+      await new Promise((r) => setTimeout(r, 200))
+    })
+    const card = document.querySelector('[data-testid="citation-hover-card"]')
+    assert.ok(card instanceof HTMLElement, '聚焦引用按钮后应渲染 CitationHoverLayer 卡片')
+    assert.equal(card.hasAttribute('data-window-drag-exclude'), true, 'BUG-692：直接 portal 至 document.body 的浮卡必须挂 data-window-drag-exclude')
+    const topPx = Number.parseFloat(card.style.top)
+    assert.ok(Number.isFinite(topPx) && topPx >= 60, `BUG-692：--dsh-frame-top-clearance=48px 时浮卡 top(${topPx}) 不得侵入 48px+12px 顶栏安全区`)
+  } finally {
+    cleanup()
+    host.remove()
+    if (prevClearance === '') document.documentElement.style.removeProperty('--dsh-frame-top-clearance')
+    else document.documentElement.style.setProperty('--dsh-frame-top-clearance', prevClearance)
+    Object.defineProperty(window, 'innerHeight', { configurable: true, value: prevInnerHeight })
+  }
+})

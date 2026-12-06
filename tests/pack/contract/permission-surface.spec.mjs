@@ -84,3 +84,13 @@ test('④ 类级：pack 全部 YAML 的**取值**零处 danger-full-access（注
     .includes('danger-full-access'));
   assert.deepEqual(offenders.map((f) => f.slice(PACK.length + 1)), [], '这些 pack YAML 里出现了 danger-full-access——产品面不允许全权沙箱');
 });
+
+// 负例留证 2026-12-07：BUG-687——cordis.patch.yml 的 permission.config.presets 曾保留 read-only，用户经 `/permission read-only` 可穿透被禁用的 ui-permission 瘫痪 drt_<slug>/ 写盘；
+// 红配方：把 read-only 放回 cordis.patch.yml permission.config.presets → ⑤ 红。
+test('⑤ BUG-687：产品权限表不得暴露 read-only（防 /permission read-only 穿透 ui-permission 护栏瘫痪研究写盘）', () => {
+  const row = patchRows().find((r) => r?.id === 'permission');
+  assert.ok(row !== undefined, '缺 `permission` 行（见用例①）');
+  const presets = row.config?.presets ?? {};
+  assert.equal('read-only' in presets, false, 'BUG-687：产品权限表不得保留 read-only——/permission read-only 会直接瘫痪 drt_<slug>/ 写盘');
+  assert.deepEqual(Object.keys(presets), ['workspace-write'], 'BUG-687：产品唯一允许的权限预设必须收窄为 workspace-write');
+});

@@ -222,6 +222,8 @@ export async function auditFinalTocInViewport(page, step, wait) {
  * @param {(ms: number) => Promise<void>} wait
  */
 export async function auditBlankHeroScene(page, selectors, step, wait) {
+  const whaleCount = await page.locator('canvas[data-home-whale]').count().catch(() => -1)
+  step(whaleCount === 0, '空白首屏无 ui-brand-official PixelWhale 泄漏画布（BUG-690）', `whale=${whaleCount}`)
   await auditSelectorHits(page, 'blank-hero', selectors, step)
   await auditBlankHeroNarrowViewports(page, step, wait)
 }

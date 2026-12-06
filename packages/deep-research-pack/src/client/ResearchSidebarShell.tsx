@@ -7,17 +7,20 @@
  *   - 顶栏主入口改为「新研究」（`sidebarNewResearch`），直连 `startResearch`（底层 = `uiWorkspace.startSession`）；
  *   - 保留宽/窄收折过渡、macOS 桌面端 `shell.leading` 窗口控件、指针悬停滚动条显隐与快捷键提示。
  */
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import {
   FishLogo,
+  focusWithoutRing,
   IconAppsAddOutlineRegular,
   IconPanelLeftOutlineRegular,
   IconSparkleMedium,
   IconSparkleRegular,
+  isBehindModal,
   isDarwinDesktop,
   Menu,
   ShortcutKeys,
   Tooltip,
+  useModalLayer,
 } from '@deepseek-ai/dsh-client-ui-primitives'
 import type { HostObservable, InjectFace, PropsLocale, PropsRenderSlots, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots'
 import type { ShortcutCatalogEntry } from '@deepseek-ai/dsh-client-shortcuts/client'
@@ -165,6 +168,7 @@ const useNoEntryActions = <T,>(sel: (has: boolean) => T): T => sel(false)
 export function ResearchSidebarShell({
   collapsed,
   width,
+  drawer = false,
   startResearch,
   toggleSidebar,
   selectPanel,
@@ -188,24 +192,38 @@ export function ResearchSidebarShell({
 
   const [settled, setSettled] = useState(collapsed)
   useEffect(() => {
-    if (!collapsed) {
-      setSettled(false)
+    if (drawer || !collapsed) {
+      setSettled(collapsed)
       return
     }
     const timer = window.setTimeout(() => { setSettled(true) }, COLLAPSE_SETTLE_MS)
     return () => { window.clearTimeout(timer) }
-  }, [collapsed])
+  }, [collapsed, drawer])
 
   const windowsTitlebar = typeof document !== 'undefined' && document.documentElement.hasAttribute('data-windows-titlebar')
-  const wide = windowsTitlebar ? !collapsed : !collapsed || !settled
+  const wide = drawer || (windowsTitlebar ? !collapsed : !collapsed || !settled)
   const captionTooltipSide = windowsTitlebar ? 'bottom' : 'right'
 
   const lastWideWidth = useRef(width)
-  if (!collapsed) lastWideWidth.current = width
-  const everWide = useRef(!collapsed)
-  if (!collapsed) everWide.current = true
+  if (drawer || !collapsed) lastWideWidth.current = width
+  const animateRail = useRef(!collapsed)
+  if (drawer || !collapsed) animateRail.current = !collapsed
 
   const column = useRef<HTMLDivElement>(null)
+  const sidebarFocus = useRef<Element | null>(null)
+  useModalLayer(column, drawer && !collapsed, toggleSidebar)
+  useLayoutEffect(() => {
+    if (!collapsed) return
+    const controlled = sidebarFocus.current?.getAttribute('aria-controls')?.split(/\s+/) ?? []
+    const ownsMenuFocus = controlled.some((id) => document.getElementById(id)?.contains(document.activeElement))
+    if (sidebarFocus.current !== document.activeElement && !ownsMenuFocus) return
+    const opener = drawer
+      ? column.current?.ownerDocument.querySelector<HTMLElement>('[data-sidebar-opener]')
+      : column.current?.querySelector<HTMLElement>('[data-sidebar-toggle]')
+    if (opener !== null && opener !== undefined && !isBehindModal(opener)) {
+      focusWithoutRing(opener, { preventScroll: true })
+    }
+  }, [drawer, collapsed])
   const [pointerInside, setPointerInside] = useState(false)
   const lingerTimer = useRef<number | undefined>(undefined)
 
@@ -241,8 +259,10 @@ export function ResearchSidebarShell({
   const darwinDesktop = isDarwinDesktop()
 
   const toggle = (
-    <Tooltip label={toggleLabel} shortcutKeys={toggleShortcut?.keys} delayMs={500} side={captionTooltipSide}>
+    <Tooltip label={toggleLabel} shortcutKeys={toggleShortcut?.keys} delayMs={500} side={captionTooltipSide} portal={drawer}>
       <button
+        data-sidebar-toggle
+        data-modal-autofocus={drawer || undefined}
         type="button"
         className={cx(css.iconButton, css.toggle)}
         aria-label={toggleLabel}
@@ -264,14 +284,20 @@ export function ResearchSidebarShell({
     <div
       ref={column}
       data-testid="research-sidebar-shell"
+      onFocusCapture={(event) => { sidebarFocus.current = event.target }}
+      role={drawer ? 'dialog' : undefined}
+      data-shortcut-modal={drawer ? 'sidebar' : undefined}
+      aria-modal={drawer && !collapsed ? true : undefined}
+      aria-label={drawer ? t('sidebarPanelsAria') : undefined}
+      tabIndex={drawer ? -1 : undefined}
       className={cx(
         css.root,
         !wide && css.collapsed,
-        !wide && everWide.current && css.railIn,
-        collapsed && wide && css.fading,
+        !wide && animateRail.current && css.railIn,
+        !drawer && collapsed && wide && css.fading,
         !pointerInside && css.quietBars,
       )}
-      style={wide ? { width: collapsed ? lastWideWidth.current : width } : undefined}
+      style={wide ? { width: !drawer && collapsed ? lastWideWidth.current : width } : undefined}
       onPointerEnter={() => {
         cancelLinger()
         setPointerInside(true)
@@ -384,13 +410,14 @@ export function ResearchSidebarShell({
   )
 }
 
-/** macOS 桌面端侧栏完全折叠时的窗口顶栏控件（`shell.leading` 槽位）。 */
+/** 侧栏完全隐藏时的顶栏重开控件（`shell.leading` 槽位）：Web 仅留展开钮（契合 48px clearance），Desktop 保留新研究钮。 */
 export function ResearchHeaderLeading({
   toggleSidebar,
   startResearch,
   useShortcuts,
   t,
 }: ResearchHeaderLeadingProps): ReactNode {
+  const desktop = typeof document !== 'undefined' && document.documentElement.hasAttribute('data-platform')
   const toggleShortcut = useShortcuts((rows) => rows.find((row) => row.id === 'sidebar.left.toggle'))
   const newShortcut = useShortcuts((rows) => rows.find((row) => row.id === 'session.new'))
   const openLabel = t('sidebarToggleOpen')
@@ -400,6 +427,7 @@ export function ResearchHeaderLeading({
     <div className={css.leadingControls}>
       <Tooltip label={openLabel} shortcutKeys={toggleShortcut?.keys} delayMs={500}>
         <button
+          data-sidebar-opener
           type="button"
           className={css.iconButton}
           aria-label={openLabel}
@@ -409,17 +437,19 @@ export function ResearchHeaderLeading({
           <IconPanelLeftOutlineRegular size={16} />
         </button>
       </Tooltip>
-      <Tooltip label={newLabel} shortcutKeys={newShortcut?.keys} delayMs={500}>
-        <button
-          type="button"
-          className={css.iconButton}
-          aria-label={newLabel}
-          aria-keyshortcuts={newShortcut?.aria}
-          onClick={() => { startResearch() }}
-        >
-          <IconSparkleRegular size={16} />
-        </button>
-      </Tooltip>
+      {desktop && (
+        <Tooltip label={newLabel} shortcutKeys={newShortcut?.keys} delayMs={500}>
+          <button
+            type="button"
+            className={css.iconButton}
+            aria-label={newLabel}
+            aria-keyshortcuts={newShortcut?.aria}
+            onClick={() => { startResearch() }}
+          >
+            <IconSparkleRegular size={16} />
+          </button>
+        </Tooltip>
+      )}
     </div>
   )
 }

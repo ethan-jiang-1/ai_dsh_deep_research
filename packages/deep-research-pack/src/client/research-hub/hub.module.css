@@ -13,7 +13,7 @@
   justify-content: space-between;
   gap: 12px;
   flex-wrap: wrap;
-  padding: 14px 20px 12px calc(20px + var(--dsh-frame-leading-clearance, 0px));
+  padding: calc(14px + var(--dsh-frame-top-clearance, 0px)) 20px 12px 20px;
   border-bottom: 0.5px solid var(--dsw-alias-border-l2);
 }
 
@@ -277,7 +277,7 @@
 
 @media (max-width: 768px) {
   .header {
-    padding: 12px 14px 10px calc(14px + var(--dsh-frame-leading-clearance, 0px));
+    padding: calc(12px + var(--dsh-frame-top-clearance, 0px)) 14px 10px 14px;
   }
   .tabsBar {
     padding: 8px 14px;

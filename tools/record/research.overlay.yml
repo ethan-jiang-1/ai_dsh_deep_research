@@ -21,6 +21,8 @@
   disabled: true
 - id: ui-agent-preset
   disabled: true
+- id: ui-brand-official
+  disabled: true
 - id: ui-goal
   disabled: true
 - id: ui-settings-web-search
@@ -98,11 +100,6 @@
 - id: permission
   config:
     presets:
-      read-only:
-        sandbox: read-only
-        approval: ask
-        name: read-only
-        description: 'Read every file and run no mutation; wider writes require approval.'
       workspace-write:
         sandbox: workspace-write
         approval: ask

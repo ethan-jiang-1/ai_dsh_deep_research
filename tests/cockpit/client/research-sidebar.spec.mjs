@@ -12,7 +12,7 @@ import { createElement, useSyncExternalStore } from 'react'
 import { loadRtl, makeTranslator } from '../client-dom-helpers.mjs'
 import { createDshClientBench } from '../dsh-client-bench-helpers.ts'
 import { zh, en } from '../../../packages/deep-research-pack/src/client/locales.ts'
-import { ResearchSidebarShell } from '../../../packages/deep-research-pack/src/client/ResearchSidebarShell.tsx'
+import { ResearchHeaderLeading, ResearchSidebarShell } from '../../../packages/deep-research-pack/src/client/ResearchSidebarShell.tsx'
 import { ResearchSidebarBrowser } from '../../../packages/deep-research-pack/src/client/ResearchSidebarBrowser.tsx'
 import { matchesNormalizedBinding, registerResearchSidebar } from '../../../packages/deep-research-pack/src/client/research-sidebar-wiring.ts'
 import { isActiveSessionRefusal } from '../../../packages/deep-research-pack/src/client/useSidebarSessionActions.ts'
@@ -1165,6 +1165,126 @@ test('BUG-614 ResearchSidebarBrowser & ResearchHubPanel：工作区被删除或�
         throw new Error('BUG-614：Hub 必须立即恢复扫描剩余工作区 drt_a')
       }
     })
+  } finally {
+    rtl.cleanup()
+  }
+})
+
+// 负例留证 2026-12-07：BUG-688——ResearchSidebarShell 忽略 0.2.2 drawer prop（Escape 不关/无 dialog 模态/关闭卸载列表）、
+// ResearchHeaderLeading Web 端多画新研究钮且缺 data-sidebar-opener、ResearchSidebarBrowser 关闭抽屉 Mod+K 不展开、
+// research-sidebar-wiring 屏蔽 drawer 快捷键、CSS macOS 暗色选择器空格缺陷。
+test('BUG-688：0.2.2 响应式抽屉模态、Web shell.leading 单按钮、关闭抽屉 Mod+K 展开、抽屉内快捷键放行与 macOS 玻璃令牌', async () => {
+  const rtl = await loadRtl()
+  const { readFileSync } = await import('node:fs')
+  const { fileURLToPath } = await import('node:url')
+  let toggled = 0
+  let lastWideProp = null
+
+  const baseShellProps = (overrides = {}) => ({
+    collapsed: true,
+    width: 280,
+    drawer: true,
+    startResearch: () => {},
+    toggleSidebar: () => { toggled += 1 },
+    selectPanel: () => {},
+    setPinned: () => {},
+    usePanels: (sel) => sel([]),
+    useShortcuts: (sel) => sel([]),
+    usePanelInfo: (sel) => sel({ activePanelId: null }),
+    t: tZh,
+    renderSlot: (name, props) => {
+      if (name === RESEARCH_SIDEBAR_WORKSPACES_SLOT) {
+        lastWideProp = props?.wide ?? null
+        return createElement('div', { 'data-testid': 'stub-browser' }, String(props?.wide))
+      }
+      return null
+    },
+    ...overrides,
+  })
+
+  try {
+    // 1. drawer + collapsed：保留 wide 语义（不落入 56px rail），具 dialog / data-shortcut-modal，无 aria-modal
+    const closedDrawer = rtl.render(createElement(ResearchSidebarShell, /** @type {any} */ (baseShellProps({ collapsed: true, drawer: true }))))
+    const closedRoot = closedDrawer.container.querySelector('[data-testid="research-sidebar-shell"]')
+    assert.ok(closedRoot)
+    assert.equal(closedRoot.getAttribute('role'), 'dialog', 'BUG-688：抽屉模式下侧栏必须声明 role="dialog"')
+    assert.equal(closedRoot.getAttribute('data-shortcut-modal'), 'sidebar', 'BUG-688：抽屉模式必须声明 data-shortcut-modal="sidebar"')
+    assert.equal(closedRoot.getAttribute('aria-modal'), null, '关闭态抽屉不应标 aria-modal="true"')
+    assert.equal(lastWideProp, true, 'BUG-688：关闭态抽屉必须保留 wide=true，不得坍缩为 56px rail 并卸载列表')
+
+    // 2. drawer + expanded：声明 aria-modal="true"、data-sidebar-toggle/data-modal-autofocus，按 Escape 调用 toggleSidebar
+    closedDrawer.rerender(createElement(ResearchSidebarShell, /** @type {any} */ (baseShellProps({ collapsed: false, drawer: true }))))
+    assert.equal(closedRoot.getAttribute('aria-modal'), 'true', 'BUG-688：打开态抽屉必须声明 aria-modal="true"')
+    const toggleBtn = closedRoot.querySelector('[data-sidebar-toggle]')
+    assert.ok(toggleBtn, 'BUG-688：切换按钮必须标 data-sidebar-toggle')
+    assert.ok(toggleBtn.hasAttribute('data-modal-autofocus'), 'BUG-688：抽屉内切换按钮必须标 data-modal-autofocus')
+    rtl.fireEvent.keyDown(document, { key: 'Escape' })
+    assert.equal(toggled, 1, 'BUG-688：打开态抽屉按 Escape 必须关闭抽屉（调 toggleSidebar）')
+    rtl.cleanup()
+
+    // 3. ResearchHeaderLeading：Web 仅渲染 1 枚带 data-sidebar-opener 的展开按钮；Desktop 才追加新研究按钮
+    document.documentElement.removeAttribute('data-platform')
+    const webLeading = rtl.render(createElement(ResearchHeaderLeading, /** @type {any} */ ({
+      toggleSidebar: () => {},
+      startResearch: () => {},
+      useShortcuts: (sel) => sel([]),
+      t: tZh,
+    })))
+    const webBtns = [...webLeading.container.querySelectorAll('button')]
+    assert.equal(webBtns.length, 1, `BUG-688：Web 端 shell.leading 只能渲染 1 枚展开按钮以契合 48px clearance，实际=${webBtns.length}`)
+    assert.ok(webBtns[0]?.hasAttribute('data-sidebar-opener'), 'BUG-688：展开按钮必须标 data-sidebar-opener 供关闭抽屉后还原焦点')
+    rtl.cleanup()
+
+    document.documentElement.setAttribute('data-platform', 'darwin')
+    try {
+      const desktopLeading = rtl.render(createElement(ResearchHeaderLeading, /** @type {any} */ ({
+        toggleSidebar: () => {},
+        startResearch: () => {},
+        useShortcuts: (sel) => sel([]),
+        t: tZh,
+      })))
+      const desktopBtns = [...desktopLeading.container.querySelectorAll('button')]
+      assert.equal(desktopBtns.length, 2, 'Desktop 端 shell.leading 应保留展开 + 新研究两枚按钮')
+      assert.ok(desktopBtns[0]?.hasAttribute('data-sidebar-opener'))
+      rtl.cleanup()
+    } finally {
+      document.documentElement.removeAttribute('data-platform')
+    }
+
+    // 4. ResearchSidebarBrowser：抽屉关闭态保留 wide=true（父容器 inert），触发搜索请求时仍须调 expandSidebar()
+    let drawerExpandCalls = 0
+    let searchTick = 0
+    const browserView = rtl.render(createElement(ResearchSidebarBrowser, /** @type {any} */ (makeBrowserProps({
+      wide: true,
+      useSearchRequests: (sel) => sel(searchTick),
+      expandSidebar: () => { drawerExpandCalls += 1 },
+    }))))
+    searchTick = 1
+    browserView.rerender(createElement(ResearchSidebarBrowser, /** @type {any} */ (makeBrowserProps({
+      wide: true,
+      useSearchRequests: (sel) => sel(searchTick),
+      expandSidebar: () => { drawerExpandCalls += 1 },
+    }))))
+    assert.equal(drawerExpandCalls, 1, 'BUG-688：关闭抽屉（wide=true）触发 Mod+K 搜索时仍必须调 expandSidebar() 以弹出抽屉')
+    rtl.cleanup()
+
+    // 5. research-sidebar-wiring：允许 modal === 'sidebar'（抽屉内可用快捷键），仍拦截其它弹窗
+    const wiringSrc = readFileSync(
+      fileURLToPath(new URL('../../../packages/deep-research-pack/src/client/research-sidebar-wiring.ts', import.meta.url)),
+      'utf8',
+    )
+    assert.match(wiringSrc, /input\.context\.modal\s*!==\s*null\s*&&\s*input\.context\.modal\s*!==\s*'sidebar'/,
+      'BUG-688：固定快捷键通道必须放行 modal === "sidebar"（对齐 0.2.2 抽屉快捷键契约）')
+
+    // 6. ResearchSidebarShell.module.css：采用 0.2.2 玻璃语义令牌且清除后代空格失效选择器
+    const shellCss = readFileSync(
+      fileURLToPath(new URL('../../../packages/deep-research-pack/src/client/ResearchSidebarShell.module.css', import.meta.url)),
+      'utf8',
+    )
+    assert.doesNotMatch(shellCss, /:global\(\[data-platform='darwin'\]\)\s+:global\(\[data-ds-dark-theme\]\)/,
+      'BUG-688：不得存在永远不命中的 [data-platform="darwin"] [data-ds-dark-theme] 后代空格选择器')
+    assert.match(shellCss, /--dsw-specific-sidebar-glass-fill/, 'BUG-688：macOS 侧栏按钮必须使用 0.2.2 --dsw-specific-sidebar-glass-fill 令牌')
+    assert.match(shellCss, /:where\(\.root:not\(\[role='dialog'\]\)\)/, 'BUG-688：macOS 玻璃态必须用 :where(.root:not([role="dialog"])) 排除不透明抽屉')
   } finally {
     rtl.cleanup()
   }

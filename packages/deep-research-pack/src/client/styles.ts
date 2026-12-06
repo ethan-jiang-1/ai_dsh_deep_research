@@ -53,8 +53,10 @@ const HERO_OPTIONS_NARROW_RULES = [
   `html[${MARKER}] [data-slot="${RESEARCH_HERO_OPTIONS_SLOT}"]{flex:0 1 auto;min-width:0;max-width:100%}`,
 ] as const
 
+// BUG-689：利用 ui-conversation InputBar 的语言无关结构锚点（ContextMeter 作为 [data-composer-dock] 的直接子 span，
+// 与位于 [data-slot="conversation.composer.dock"] 内的 StartCard/StatsPills 物理隔离），覆盖 0.2.2 全部 8 种及未来所有内置语言。
 const CONTEXT_METER_HIDE_RULES = [
-  `html[${MARKER}] span:has(> button[aria-haspopup="dialog"][aria-label^="\\004E0A\\004E0B\\006587\\005DF2\\007528"]), html[${MARKER}] span:has(> button[aria-haspopup="dialog"][aria-label$="of context used"]){display:none !important}`,
+  `html[${MARKER}] [data-composer-dock] > span:has(> button[aria-haspopup="dialog"]){display:none !important}`,
 ] as const
 
 /**

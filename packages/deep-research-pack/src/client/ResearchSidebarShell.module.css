@@ -229,20 +229,15 @@
   outline-offset: -2px;
 }
 
-:global([data-platform='darwin']) .newResearch {
-  background: rgb(255 255 255 / 0.55);
+/* BUG-688：对齐 DSH 0.2.2 SidebarRoot.module.css 语义玻璃令牌，且排除不透明模态抽屉 [role='dialog']。 */
+:global([data-platform='darwin']) :where(.root:not([role='dialog'])) .newResearch {
+  background: var(--dsw-specific-sidebar-glass-fill);
 }
 
-:global([data-platform='darwin']) .newResearch:hover {
-  background: rgb(255 255 255 / 0.3);
-}
-
-:global([data-platform='darwin']) :global([data-ds-dark-theme]) .newResearch {
-  background: rgb(255 255 255 / 0.15);
-}
-
-:global([data-platform='darwin']) :global([data-ds-dark-theme]) .newResearch:hover {
-  background: rgb(255 255 255 / 0.2);
+@media (hover: hover) {
+  :global([data-platform='darwin']) :where(.root:not([role='dialog'])) .newResearch:hover {
+    background: var(--dsw-specific-sidebar-glass-hover);
+  }
 }
 
 .collapsed .newResearch {

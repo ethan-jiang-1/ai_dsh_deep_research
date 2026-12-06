@@ -41,6 +41,9 @@ export function installClientDom() {
     MouseEvent: win.MouseEvent,
     KeyboardEvent: win.KeyboardEvent,
     MutationObserver: win.MutationObserver,
+    ResizeObserver: typeof win.ResizeObserver === 'function'
+      ? win.ResizeObserver
+      : class ResizeObserverStub { observe() {} unobserve() {} disconnect() {} },
     DOMParser: win.DOMParser,
     navigator: win.navigator,
     getComputedStyle: win.getComputedStyle.bind(win),

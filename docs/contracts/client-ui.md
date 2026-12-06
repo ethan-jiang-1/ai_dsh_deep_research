@@ -32,6 +32,7 @@
 | 左栏 插件管理 | `ui-plugin-manager` | 关 | 研究 profile 的插件装卸统一走 CLI，界面保持纯研究导航 |
 | 左栏 通用壳 | `ui-sidebar` | 关 | 由本包极薄研究侧栏壳（`ResearchSidebarShell` + `ResearchHeaderLeading`）替代，原样声明 8 个标准子槽，主入口改为「新研究」 |
 | 预设选择器与设置页 | `ui-agent-preset` | 关 | 单用户入口（`lead`）无需选角色；关面后 Hero 静默退场、移除 Settings「Agent 预设」及 `cordis` 后门，Host 11 个预设保持原生注册 |
+| 官方品牌装饰画布 | `ui-brand-official` | 关 | 关闭 0.2.2 注入 `conversation.hero.frame` 的 `PixelWhale` 画布，保持 Orca 深度研究空白首页纯净（全部品牌槽位由本包 `BrandMark.tsx` 独立接管） |
 | 目标条 / 联网设置 / 权限切换（P0 护栏） | `ui-goal`、`ui-settings-web-search`、`ui-permission` | 关 | 保留 Host `tool-goal`、D31 `deepseek-fallback-fetch` 与 `workspace-write`，堵死前端暂停击穿状态机、保存覆写抓取回退与误切只读三条 P0 暗门 |
 | 内部 SOP 技能、工程画布与顶栏外链 | `ui-skill`、`skill-office`、`ui-plan`、`ui-cordis`、`ui-jobs`、`ui-workflow-run`、`session-log-download`、`command-feedback`、`ui-message-feedback`、`ui-open-in-app` | 关 | 隐藏内部英文 SOP 技能与全局 Office 技能（保留 Host `tool-skill` 与右栏 `office-kit` 预览；详见 [0.2.2 升 pin Note](../../notes/implemented/process/2026-12-06-vendor-pin-bump-022rc5.md)）、开发者命令与会话顶栏外部应用入口，使 `/` 与技能目录收口于纯研究面 |
 | 开发者与系统设置页 | `ui-settings-plugins`、`ui-settings-plugin-inventory`、`ui-settings-shell`、`ui-settings-agent-loop`、`ui-settings-subagent`、`ui-shortcuts`、`ui-settings-session-log` | 关 | 设置弹窗收敛为「通用设置 + 模型」消费级双栏（保留底层 `shortcuts` 服务与 `preset-fallback.ts` 零副作用兜底字典）；通用设置内 `open-document` 与 `developer-tools` 由 `preset-surface.ts` 借原生 `SlotCore priority: -1` 遮蔽 |
