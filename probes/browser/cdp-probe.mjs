@@ -60,6 +60,7 @@ const openStatus = flag('--open-status') || flag('--open-graph');
 // 开没开"，因此带 zh/en 两个候选（headless 浏览器 locale = en-US 时标题是英文）。
 const paneEntry = flag('--open-graph') ? 'research-graph' : 'research-status';
 const paneTitles = flag('--open-graph') ? ['研究图谱', 'Research Graph'] : ['研究状态', 'Research Status'];
+const paneTestId = flag('--open-graph') ? undefined : 'guide-open-status';
 const expectFace = opt('--expect-face');
 const expectNoLeak = opt('--expect-no-leak');
 const ask = opt('--ask');
@@ -214,6 +215,7 @@ try {
         label: (b.getAttribute('aria-label') ?? '').trim(),
         title: titleOf(b),
         guideEntry: b.getAttribute('data-sidebar-right-guide-entry'),
+        testId: b.getAttribute('data-testid'),
       })),
       tabBodies: [...document.querySelectorAll('[data-sidebar-right-tab]')].map(e => e.textContent ?? ''),
     }
@@ -233,6 +235,7 @@ try {
         tabBodies: dom?.tabBodies ?? [],
         title: paneTitles,
         entry: paneEntry,
+        testId: paneTestId,
       });
       if (step.action === 'done') return true;
       if (step.action === 'expand') {

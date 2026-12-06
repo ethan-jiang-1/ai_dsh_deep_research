@@ -152,7 +152,7 @@ try {
   // 打开方式与判据 = checks/lib/shared/probe-status-tab.mjs（标题精确匹配，描述串不参与）。
   let statusPaneOpened = null;
   let graphPaneOpened = null;
-  const openCockpitPane = async (title) => {
+  const openCockpitPane = async (title, entry, testId) => {
     const collect = () => page.evaluate(() => {
       const titleOf = (b) => {
         const leaves = Array.from(b.querySelectorAll('span,div')).filter((e) => e.children.length === 0 && (e.textContent ?? '').length > 0);
@@ -161,6 +161,7 @@ try {
       return [...document.querySelectorAll('button')].map((b) => ({
         title: titleOf(b),
         guideEntry: b.getAttribute('data-sidebar-right-guide-entry'),
+        testId: b.getAttribute('data-testid'),
       }));
     });
     // 展开右栏（幂等；首屏可能尚未挂载，按状态重试而非固定 sleep）
@@ -176,7 +177,7 @@ try {
       await page.waitForTimeout(1000);
     }
     for (let i = 0; i < 12; i++) {
-      const pick = pickStatusTab({ buttons: await collect(), title });
+      const pick = pickStatusTab({ buttons: await collect(), title, entry, testId });
       if (pick.pickedIndex !== null) {
         await page.locator('button').nth(pick.pickedIndex).click({ timeout: 5000 }).catch(() => {});
         await page.waitForTimeout(1200);
@@ -186,8 +187,8 @@ try {
     }
     return null;
   };
-  if (flag('open-status')) statusPaneOpened = await openCockpitPane('研究状态');
-  if (flag('open-graph')) graphPaneOpened = await openCockpitPane('研究图谱');
+  if (flag('open-status')) statusPaneOpened = await openCockpitPane('研究状态', 'research-status', 'guide-open-status');
+  if (flag('open-graph')) graphPaneOpened = await openCockpitPane('研究图谱', 'research-graph');
   await page.waitForTimeout(Number.isFinite(WAIT_MS) ? WAIT_MS : 2500);
 
   // ── ⑥ 抓五件套（与 scene-capture 同形，可被 scene-capture --list/--show 读回）──

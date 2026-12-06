@@ -10,7 +10,13 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { nextStatusPaneAction, pickStatusTab, statusPaneOpened } from '../../../checks/lib/shared/probe-status-tab.mjs';
 
-const btn = (title, guideEntry = null, label = '') => ({ title, guideEntry, label });
+/**
+ * @param {string} title
+ * @param {string | null} [guideEntry]
+ * @param {string} [label]
+ * @param {string | null} [testId]
+ */
+const btn = (title, guideEntry = null, label = '', testId = null) => ({ title, guideEntry, label, testId });
 
 test('pickStatusTab：guide-entry 胶囊按标题 span 精确命中（描述串不影响）', () => {
   const r = pickStatusTab({
@@ -131,4 +137,34 @@ test('BUG-441 nextStatusPaneAction：会话在展开后被启动期切换时，�
     nextStatusPaneAction({ expanded: true, currentSession: 's2', clickedSession: 's2', buttons, tabBodies: ['研究状态\n本会话尚未绑定'], title: ['研究状态', 'Research Status'], entry: 'research-status' }),
     { action: 'done' },
   );
+});
+
+test('V5.5 ResearchGuideTab：右栏引导页无 guide-entry 胶囊时，按 testId=guide-open-status 选中主按钮', () => {
+  const buttons = [
+    btn('新研究', null, '', 'research-sidebar-new'),
+    btn('', null, '', 'guide-open-status'),
+    btn('', null, '', 'guide-open-files'),
+  ];
+  const r = pickStatusTab({
+    buttons,
+    title: ['研究状态', 'Research Status'],
+    entry: 'research-status',
+    testId: 'guide-open-status',
+  });
+  assert.equal(r.pickedIndex, 1);
+  assert.equal(r.reason, 'guide-testid');
+
+  const step = nextStatusPaneAction({
+    expanded: true,
+    currentSession: 's1',
+    clickedSession: null,
+    buttons,
+    tabBodies: ['研究导航一场深度研究的三步节奏'],
+    title: ['研究状态', 'Research Status'],
+    entry: 'research-status',
+    testId: 'guide-open-status',
+  });
+  assert.equal(step.action, 'click-tab');
+  assert.equal(step.index, 1);
+  assert.equal(step.reason, 'guide-testid');
 });
