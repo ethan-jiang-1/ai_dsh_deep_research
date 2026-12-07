@@ -2038,7 +2038,7 @@
       "lane": "spec",
       "class": "unit-pure",
       "cost": "fast-inproc",
-      "uniqueClaim": "DSH 0.2.2 工具流水线、KV-Cache 前缀稳定性、异常隔离与 V4 线协议契约测试（Batch 2a 件 ③）。",
+      "uniqueClaim": "DSH 0.2.2 工具流水线、KV-Cache 前缀稳定性、异常隔离、抓取回退与 V4 线协议契约测试（Batch 2a 件 ③ + Batch 3 件 ⑤B）。",
       "oracleType": "canonical",
       "sunset": "随被测模块删除"
     },
@@ -2159,6 +2159,16 @@
       "class": "unit-pure",
       "cost": "fast-inproc",
       "uniqueClaim": "src-lib-faces.spec.mjs — pack `src/lib` 的编译面归属（host / shared / client）单一事实源。",
+      "oracleType": "canonical",
+      "sunset": "随被测模块删除"
+    },
+    {
+      "path": "tests/pack/contract/subagent-team-orchestration.spec.mjs",
+      "domain": "pack",
+      "lane": "spec",
+      "class": "unit-pure",
+      "cost": "fast-inproc",
+      "uniqueClaim": "DSH 0.2.2 子代理预设路由、深度预算、外部执行取消、Guard 越权拦截与父子 ID 脱敏契约测试（Batch 3 件 ⑤D）。",
       "oracleType": "canonical",
       "sunset": "随被测模块删除"
     },
@@ -2700,6 +2710,16 @@
       "cost": "fast-inproc",
       "uniqueClaim": "bundle-date-sanity 回归 — run bundle 未来日期检查（keyless 纯函数；CLI 壳 = run-accept.mjs）。",
       "oracleType": "structured",
+      "sunset": "随被测模块删除"
+    },
+    {
+      "path": "tests/run/gates/bundle-scale-cross-check.spec.mjs",
+      "domain": "run",
+      "lane": "spec",
+      "class": "unit-pure",
+      "cost": "fast-inproc",
+      "uniqueClaim": "多轮规模化大 bundle 门禁 × 驾驶舱折算 × 静默区审计交叉校验（Batch 3 件 ⑤C）。",
+      "oracleType": "canonical",
       "sunset": "随被测模块删除"
     },
     {

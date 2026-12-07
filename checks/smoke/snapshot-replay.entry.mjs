@@ -331,6 +331,9 @@ for (const { face, scene } of SCENES) {
     if (finalOk) {
       const spine = compareLoopSpine(expectedEvents, liveLines);
       step(spine.ok, `[${face}/${sc.id}] A·spine 回环脊柱逐位一致（类型序 + tool/call name+callId + turn/end reason）`, spine.detail);
+      // 脚本位全消费（DSH `assertConsumed` 等价物，随 --layers A 也必须跑）：录制多少次模型结算，live 就必须消费多少次。
+      const settlements = compareReplaySettlements(expectedEvents, liveLines);
+      step(settlements.ok, `[${face}/${sc.id}] A·settlements 脚本位全消费`, settlements.detail);
     }
 
     // ── A·world 层：终态世界树（仅声明 workspaceFinal 的 case）。vendor 规则：模型散文与工具结果文本**不**证明
@@ -371,11 +374,6 @@ for (const { face, scene } of SCENES) {
       const drifted = unexpectedInjectionKinds(expectedEvents, liveLines);
       step(drifted.length === 0, `[${face}/${sc.id}] B·coverage 回放无基线外注入种类`,
         drifted.length === 0 ? '' : `回放新增基线未记录的注入种类：${drifted.join(', ')}——重录基线并把该面加入比对面`);
-      // 脚本位全消费（DSH `assertConsumed` 等价物）：录制多少次模型结算，live 就必须消费多少次。
-      // 双向偏离都红——少 = 有别的 llm/stream 消费者按 first-call 序偷走脚本位（title/摘要/新插件），
-      // 多 = live 多拉了模型。失败类原型 = 本文件回放 patch 头注记过的 title LLM 事故。
-      const settlements = compareReplaySettlements(expectedEvents, liveLines);
-      step(settlements.ok, `[${face}/${sc.id}] B·settlements`, settlements.detail);
     }
 
     // ── refresh（`--refresh-sidecars --why`，vendor refresh 的本仓落地）：keyless 重放已提交脚本后，

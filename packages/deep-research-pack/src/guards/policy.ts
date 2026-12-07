@@ -187,7 +187,25 @@ export function validateTeamToolGuard(input: {
 }
 
 /** 带 `sandbox_permissions` 升级字段的工具体（vendor 只在 confining 后端下广告该字段）。 */
-const SANDBOX_ESCALATION_TOOLS = new Set(['write', 'edit', 'bash', 'pwsh'])
+const SANDBOX_ESCALATION_TOOLS = new Set(['write', 'edit', 'apply_patch', 'bash', 'pwsh'])
+
+const APPLY_PATCH_TARGET_RE = /^\*\*\*\s+(?:Add File|Update File|Delete File|Move to):\s*(.+?)\s*$/
+
+/** 提取 `apply_patch` patch 文本中声明的全部目标文件路径（去重保序，keyless 纯函数）。 */
+export function extractApplyPatchTargets(patchText: unknown): string[] {
+  if (typeof patchText !== 'string' || patchText === '') return []
+  const seen = new Set<string>()
+  const targets: string[] = []
+  for (const rawLine of patchText.split(/\r?\n/)) {
+    const match = APPLY_PATCH_TARGET_RE.exec(rawLine)
+    const candidate = match?.[1]?.trim()
+    if (candidate !== undefined && candidate !== '' && !seen.has(candidate)) {
+      seen.add(candidate)
+      targets.push(candidate)
+    }
+  }
+  return targets
+}
 
 /**
  * 沙箱升级守卫（BUG-505）：研究角色的一切产物都住在 run 工作区内（D17），把文件围栏放宽到

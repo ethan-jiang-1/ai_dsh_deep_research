@@ -9,6 +9,7 @@
 //   ② 集合：tarball 顶层 = 允许集；`lib/types/**/*.d.ts` = `exports.*.types`；`files` 是显式允许集。
 // 负控 = tests/checks/repo/shipped-surface.test.mjs 的纯函数矩阵 + 逐卡红证回放；本件证真实产物。
 // 用法：node checks/smoke/pack.e2e.mjs
+import { createRequire } from 'node:module'
 import { spawnSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { cpSync, existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs'
@@ -184,9 +185,53 @@ try {
 check(pkg.scripts?.install === undefined && pkg.scripts?.postinstall === undefined && pkg.scripts?.prepare === undefined,
   '无安装期生命周期脚本（tarball 不需要 allowBuilds）')
 
+// Piece ⑤F-1: publint 包导出/类型契约（复用 vendor/dsh/package.json 已解析依赖，仅排除 classic-script ./client 误报）
+const rootDir = resolve(PACK, '../..')
+const vendorRequire = createRequire(join(rootDir, 'vendor/dsh/package.json'))
+const { publint } = vendorRequire('publint')
+const isBrowserBundleFormatFalsePositive = (message) => {
+  if (message?.code !== 'FILE_INVALID_FORMAT') return false
+  const filePath = message?.args?.actualFilePath ?? ''
+  const exportKey = Array.isArray(message?.path) ? message.path.join('/') : ''
+  return /(^|\/)lib\/(?:client(?:\.browser)?|worker)\.js$/.test(filePath)
+    || (filePath === '' && /(^|\/)\.\/worker$/.test(exportKey))
+}
+const { messages: publintMessages } = await publint({ pkgDir: PACK, pack: 'npm' })
+const publintReal = publintMessages.filter((m) => !isBrowserBundleFormatFalsePositive(m))
+check(
+  publintReal.length === 0,
+  'publint 包导出/类型契约零问题（仅排除 browser classic-script ./client 已知误报）',
+  publintReal.map((m) => `${m.code}:${Array.isArray(m.path) ? m.path.join('.') : ''}`).join('；'),
+)
+
+// Piece ⑤F-2: NodeNext 声明文件显式扩展名检查（同源 vendor/dsh/scripts/verify-node-next-types.ts：禁止无扩展名相对导入）
+const typesRoot = join(PACK, 'lib/types')
+const badDtsSpecs = []
+if (existsSync(typesRoot)) {
+  const walkDts = (dir) => {
+    for (const ent of readdirSync(dir, { withFileTypes: true })) {
+      const full = join(dir, ent.name)
+      if (ent.isDirectory()) { walkDts(full); continue }
+      if (!ent.name.endsWith('.d.ts')) continue
+      const content = readFileSync(full, 'utf8')
+      for (const m of content.matchAll(/(?:from\s*|import\s*\(\s*|import\s+)["'](\.{1,2}(?:\/[^"']*)?)["']/g)) {
+        if (!/\.[^/.]+$/.test(m[1])) {
+          badDtsSpecs.push(`${full.slice(typesRoot.length + 1)} -> ${m[1]}`)
+        }
+      }
+    }
+  }
+  walkDts(typesRoot)
+}
+check(
+  badDtsSpecs.length === 0,
+  'NodeNext .d.ts 声明文件全部相对导入带显式扩展名',
+  badDtsSpecs.slice(0, 5).join('；'),
+)
+
 if (failures.length > 0) {
   console.error(`\npack.e2e: ${failures.length} 项失败`)
   process.exit(1)
 }
-console.log(`pack.e2e: ALL PASS（${listed.length} 个 tarball 条目；导出/入口/凭据边界）`)
+console.log(`pack.e2e: ALL PASS（${listed.length} 个 tarball 条目；导出/入口/凭据/publint/NodeNext 边界）`)
 process.exit(0)

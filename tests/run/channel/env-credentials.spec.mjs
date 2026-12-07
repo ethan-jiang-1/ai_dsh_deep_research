@@ -11,6 +11,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { credentialsPresent, isDevHome, scrubbedEnv, withModelKey } from '../../../checks/lib/shared/env.mjs';
+import { clearedProxyEnv } from '../../../vendor/dsh/packages/util/http-proxy/src/index.ts';
 
 const CREDENTIAL_FILE = ['.credentials', 'yaml'].join('.');
 
@@ -100,4 +101,15 @@ test('BUG-450 tools/env.sh：同时兼容 bash 与 zsh 取仓库根路径并校�
   assert.match(text, /\$\{\(%\):-%x\}/, '需使用 zsh source 路径语法');
   assert.match(text, /package\.json/, '需校验解析出的 _repo_root 为真实仓库根');
   assert.doesNotMatch(text, /git -C "\$\(cd "\$\(dirname "\$\{BASH_SOURCE\[0\]\}"\)/, 'hooks 设置必须复用已解析的 _repo_root');
+});
+
+test('clearedProxyEnv × scrubbedEnv 双向对账：DSH HTTP proxy 清单键必须被 scrubbedEnv 全数清除', () => {
+  const proxyKeys = Object.keys(clearedProxyEnv());
+  assert.ok(proxyKeys.length >= 6, `DSH clearedProxyEnv() 应至少覆盖 6 个大小写代理环境变量（实际 ${proxyKeys.length}）`);
+  const dirty = Object.fromEntries(proxyKeys.map((k) => [k, 'http://proxy.invalid:8080']));
+  const cleaned = scrubbedEnv({}, dirty);
+  for (const k of proxyKeys) {
+    assert.equal(cleaned[k], undefined, `代理环境变量 ${k} 不得穿过 scrubbedEnv`);
+  }
+  assert.deepEqual(cleaned, {});
 });

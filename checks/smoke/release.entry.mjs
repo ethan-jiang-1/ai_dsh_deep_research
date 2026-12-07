@@ -27,8 +27,8 @@
 
 import { spawn } from 'node:child_process';
 import { scrubbedEnv } from '../lib/shared/env.mjs';
-import { cpSync, existsSync, lstatSync, readFileSync, rmSync, mkdirSync, writeFileSync } from 'node:fs';
-import { basename, join, relative, resolve, dirname } from 'node:path';
+import { cpSync, existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, readlinkSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { basename, dirname, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { presetRoles } from '../lib/shared/roles.mjs';
 import { reclaimPort } from '../lib/harness/port-reclaim.mjs';
@@ -244,6 +244,37 @@ try {
   const leaks = moduleLeakOf({ home, profile: PROFILE, root: ROOT, names: peerNamesOf(packPkg) });
   if (devHome) console.log('note  dev-home 模式：模块解析允许经仓根 node_modules（预期；干净室判据只对默认模式生效）');
   else step(leaks.length === 0, '模块解析不经过仓根 node_modules（干净室）', leaks.join('；'));
+
+  // Piece ⑤G: assertInstalledTree —— 安装树 node_modules 不得有指向仓根内的 symlink 越界（pnpm file:tarball 真隔离）
+  const profileModulesDir = join(profileDir, 'node_modules');
+  const outOfTreeSymlinks = [];
+  const normRoot = realpathSync(ROOT);
+  const walkSymlinks = (dir) => {
+    if (!existsSync(dir)) return;
+    for (const ent of readdirSync(dir, { withFileTypes: true })) {
+      const full = join(dir, ent.name);
+      const st = lstatSync(full);
+      if (st.isSymbolicLink()) {
+        let resolvedTarget = '';
+        try { resolvedTarget = realpathSync(full); } catch {
+          resolvedTarget = resolve(dirname(full), readlinkSync(full));
+        }
+        if (resolvedTarget === normRoot || resolvedTarget.startsWith(normRoot + sep)) {
+          outOfTreeSymlinks.push(`${relative(profileDir, full)} -> ${resolvedTarget}`);
+        }
+        continue;
+      }
+      if (st.isDirectory()) walkSymlinks(full);
+    }
+  };
+  walkSymlinks(profileModulesDir);
+  if (!devHome) {
+    step(
+      outOfTreeSymlinks.length === 0,
+      '安装树 node_modules 零指向仓根越界 symlink（assertInstalledTree）',
+      outOfTreeSymlinks.slice(0, 5).join('；'),
+    );
+  }
 
   // ③b 0.2.2 单包自足：Agent Teams 已由 dsh-base/web-app 原生内置，不再单独装实验团队层。
   const anchorVersion = JSON.parse(readFileSync(join(dshSrc, 'vendor', 'dsh', 'apps', 'cli', 'package.json'), 'utf8')).version;

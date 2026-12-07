@@ -91,9 +91,9 @@ export async function apply(ctx: Context): Promise<void> {
         const agent = exec.agent
         const session = agent?.session
         if (session === undefined || session.header.agentPreset !== 'method-editor') {
-          throw new Error('method_library_upsert 只允许 Method Editor owning session')
+          throw new Error('[ML_UNAUTHORIZED_PRESET] method_library_upsert 只允许 Method Editor owning session')
         }
-        if (digestText(args.entry) !== args.operationHash) throw new Error('方法条目内容摘要不匹配，拒绝写入')
+        if (digestText(args.entry) !== args.operationHash) throw new Error('[ML_HASH_MISMATCH] 方法条目内容摘要不匹配，拒绝写入')
         const operationState = operationProjection.stateOf(session)
         if (operationState === undefined || !hasMethodLibraryClaim(operationState, {
           operationId: args.operationId,
@@ -102,13 +102,13 @@ export async function apply(ctx: Context): Promise<void> {
           payloadHash: args.operationHash,
           callId: exec.callId,
         })) {
-          throw new Error('方法库写入没有匹配到当前 UI 操作，拒绝写入')
+          throw new Error('[ML_CLAIM_MISMATCH] 方法库写入没有匹配到当前 UI 操作，拒绝写入')
         }
         const cwd = session.header.cwd
-        if (cwd === undefined) throw new Error('method_library_upsert 需要 owning agent session（没有 cwd）')
+        if (cwd === undefined) throw new Error('[ML_MISSING_CWD] method_library_upsert 需要 owning agent session（没有 cwd）')
         const entries = foldLibrary(args.entry)
         const parsed = entries[0]
-        if (entries.length !== 1 || parsed === undefined) throw new Error('entry 必须且只能包含一条可解析的库条目')
+        if (entries.length !== 1 || parsed === undefined) throw new Error('[ML_INVALID_ENTRY] entry 必须且只能包含一条可解析的库条目')
         const mutated = mutateMethodLibrary(cwd, (text) => {
           const priorEntries = foldLibrary(text)
           const priorDefaults = priorEntries.filter((entry) => entry.isDefault).map((entry) => entry.name)
@@ -137,7 +137,7 @@ export async function apply(ctx: Context): Promise<void> {
           || saved.sections.limit !== expectedSection(parsed.sections.limit)
           || saved.legacyText !== parsed.legacyText
           || saved.isDefault !== expectedDefault) {
-          throw new Error(`写入后方法「${result.name}」回读核对失败`)
+          throw new Error(`[ML_READBACK_MISMATCH] 写入后方法「${result.name}」回读核对失败`)
         }
         return Promise.resolve({ operationId: args.operationId, name: result.name, action: result.action, isDefault: saved.isDefault, defaults: defaults.map((entry) => entry.name) })
       }, (val) => `action=${val.action} name=${val.name} isDefault=${String(val.isDefault)}`)
@@ -170,7 +170,7 @@ export async function apply(ctx: Context): Promise<void> {
       return withMethodToolTrace(ctx, 'method_library_set_default', args.operationId, () => {
         const session = exec.agent?.session
         if (session === undefined || session.header.agentPreset !== 'method-editor') {
-          throw new Error('method_library_set_default 只允许 Method Editor owning session')
+          throw new Error('[ML_UNAUTHORIZED_PRESET] method_library_set_default 只允许 Method Editor owning session')
         }
         const requestedName = args.action === 'set' ? args.name : undefined
         const state = operationProjection.stateOf(session)
@@ -179,10 +179,10 @@ export async function apply(ctx: Context): Promise<void> {
           action: args.action === 'set' ? 'set-default' : 'clear-default',
           name: requestedName,
           callId: exec.callId,
-        })) throw new Error('默认操作没有匹配到当前 UI 操作，拒绝修改')
-        if (args.action === 'set' && (requestedName === undefined || requestedName.trim() === '')) throw new Error('设默认需要方法名称')
+        })) throw new Error('[ML_CLAIM_MISMATCH] 默认操作没有匹配到当前 UI 操作，拒绝修改')
+        if (args.action === 'set' && (requestedName === undefined || requestedName.trim() === '')) throw new Error('[ML_MISSING_NAME] 设默认需要方法名称')
         const cwd = session.header.cwd
-        if (cwd === undefined) throw new Error('默认操作需要 owning agent session（没有 cwd）')
+        if (cwd === undefined) throw new Error('[ML_MISSING_CWD] 默认操作需要 owning agent session（没有 cwd）')
         const mutated = mutateMethodLibrary(cwd, (text) => {
           const result = args.action === 'set'
             ? setDefaultMethodEntry(text, requestedName ?? '')
@@ -196,7 +196,7 @@ export async function apply(ctx: Context): Promise<void> {
         const target = args.action === 'set' ? (requestedName ?? '') : ''
         if (defaults.length > 1 || (args.action === 'set' && (defaults.length !== 1 || defaults[0] !== target))
           || (args.action === 'clear' && defaults.length !== 0)) {
-          throw new Error('默认操作回读未通过：库默认标记不符合操作结果')
+          throw new Error('[ML_READBACK_MISMATCH] 默认操作回读未通过：库默认标记不符合操作结果')
         }
         return Promise.resolve({
           operationId: args.operationId,
@@ -235,7 +235,7 @@ export async function apply(ctx: Context): Promise<void> {
         const agent = exec.agent
         const session = agent?.session
         if (session === undefined || session.header.agentPreset !== 'method-editor') {
-          throw new Error('method_library_remove 只允许 Method Editor owning session')
+          throw new Error('[ML_UNAUTHORIZED_PRESET] method_library_remove 只允许 Method Editor owning session')
         }
         const operationState = operationProjection.stateOf(session)
         if (operationState === undefined || !hasMethodLibraryClaim(operationState, {
@@ -243,20 +243,20 @@ export async function apply(ctx: Context): Promise<void> {
           action: 'remove',
           name: args.name,
           callId: exec.callId,
-        })) throw new Error('方法库删除没有匹配到当前 UI 操作，拒绝删除')
+        })) throw new Error('[ML_CLAIM_MISMATCH] 方法库删除没有匹配到当前 UI 操作，拒绝删除')
         const cwd = session.header.cwd
-        if (cwd === undefined) throw new Error('method_library_remove 需要 owning agent session（没有 cwd）')
+        if (cwd === undefined) throw new Error('[ML_MISSING_CWD] method_library_remove 需要 owning agent session（没有 cwd）')
         let priorDefaults: string[] = []
         const mutated = mutateMethodLibrary(cwd, (text) => {
           priorDefaults = foldLibrary(text).filter((entry) => entry.isDefault && entry.name !== args.name).map((entry) => entry.name)
           const result = removeMethodEntry(text, args.name)
-          if (!result.removed) throw new Error(`库里没有「${args.name}」`)
+          if (!result.removed) throw new Error(`[ML_NOT_FOUND] 库里没有「${args.name}」`)
           return { text: result.text, value: result }
         })
         const entries = foldLibrary(mutated.after)
         const remains = entries.some((entry) => entry.name === args.name)
         const defaults = entries.filter((entry) => entry.isDefault).map((entry) => entry.name)
-        if (remains || JSON.stringify(defaults) !== JSON.stringify(priorDefaults)) throw new Error(`删除后方法「${args.name}」回读核对失败`)
+        if (remains || JSON.stringify(defaults) !== JSON.stringify(priorDefaults)) throw new Error(`[ML_READBACK_MISMATCH] 删除后方法「${args.name}」回读核对失败`)
         return Promise.resolve({ operationId: args.operationId, name: args.name, removed: true, defaults })
       }, (val) => `action=remove name=${val.name}`)
     },

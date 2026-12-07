@@ -156,8 +156,8 @@
     "lane": "e2e"
   },
   "fetch-fallback.e2e.mjs": {
-    "tier": "dev-only",
-    "reason": "fetch-fallback 变更时本地实跑（零外网实例化真 HttpFetchProvider 验证外层 deadline 竞态与调用方取消边界；HMR-safety 面因 `web` 缝合 fetch 闭包被 layering 禁止进入 tests/，故证据住在能 import 被测对象的本车道）；nightly 已达上限不扩默认频率",
+    "tier": "nightly",
+    "job": "deploy",
     "cost": "fast",
     "uniqueClaim": "真 HttpFetchProvider 遇外层 localTimeoutMs deadline 时归一 WEB_FETCH_TIMEOUT 并触发 API 回退、调用方主动 abort 绝不回退（BUG-488）+ 真 WebRuntime 上 provider 注册是 effect 域的（dispose 撤回 / 重挂洁净 / 服务不被连带拆除）",
     "oracle": [
@@ -305,10 +305,10 @@
     "job": "snapshot-replay"
   },
   "stream-fault.e2e.mjs": {
-    "tier": "dev-only",
-    "reason": "W5 DSH llm-mock-server 协议级 SSE 故障回归（零外网本地 loopback）；因传递引入 node:http/fetch 不入 tests/ 回归层，流故障/换 pin 时随跑（~0.4s）",
+    "tier": "nightly",
+    "job": "deploy",
     "cost": "fast",
-    "uniqueClaim": "真实 DSH llm-mock-server × LlmDeepSeek × llm-retry × AgentLoop：malformed_event/malformed_json/rate_limit/server_error 重试与 streamFailureOf / provider-errors 双向对账",
+    "uniqueClaim": "真实 DSH llm-mock-server × LlmDeepSeek × llm-retry × AgentLoop：malformed_event/malformed_json/rate_limit/server_error 重试与 partial_disconnect/stream_eof/context_overflow/max_tokens 8 类契约与 streamFailureOf / provider-errors 双向对账",
     "oracle": [
       "tests/run/shared/stream-failure.spec.mjs",
       "tests/run/analyze/provider-errors.spec.mjs"

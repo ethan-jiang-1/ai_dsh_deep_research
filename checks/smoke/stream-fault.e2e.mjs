@@ -105,7 +105,46 @@ try {
   })
   console.log('PASS  ④ 真 llm-retry 重试恢复：server_error → retryEventsOf 捕获 SERVER 且回合零 error、dead=false')
 
-  console.log('\nstream-fault.e2e: ALL PASS（W5 DSH llm-mock-server 协议级 SSE 故障契约绿）')
+  // ⑤ partial_disconnect → error 终结后次回合 success 干净恢复（半截断线不得污染后续回合）
+  await withLoopbackAgent({ sequence: ['partial_disconnect', 'success'], maxRetries: 0 }, async ({ events, sendTurn, jsonl }) => {
+    await sendTurn('trigger partial_disconnect')
+    const errs = turnEndErrorsOf(jsonl())
+    assert.equal(errs.length, 1, `partial_disconnect 必须记入 turnEndErrorsOf：${JSON.stringify(errs)}`)
+    await sendTurn('recover after partial_disconnect')
+    assert.equal(streamFailureOf(events).dead, false, 'partial_disconnect 之后成功回合必须清除任何死亡/半截断状态')
+  })
+  console.log('PASS  ⑤ partial_disconnect：中断记入 turnEndErrorsOf → 次回合 success 恢复')
+
+  // ⑥ stream_eof → premature EOF 后次回合 success 干净恢复
+  await withLoopbackAgent({ sequence: ['stream_eof', 'success'], maxRetries: 0 }, async ({ events, sendTurn, jsonl }) => {
+    await sendTurn('trigger stream_eof')
+    const errs = turnEndErrorsOf(jsonl())
+    assert.equal(errs.length, 1, `stream_eof 必须记入 turnEndErrorsOf：${JSON.stringify(errs)}`)
+    await sendTurn('recover after stream_eof')
+    assert.equal(streamFailureOf(events).dead, false, 'stream_eof 之后成功回合必须清零死亡态')
+  })
+  console.log('PASS  ⑥ stream_eof：流提前 EOF 记入 turnEndErrorsOf → 次回合 success 恢复')
+
+  // ⑦ context_overflow 负控：计入 turnEndErrorsOf 但绝不误判为流畸形死亡
+  await withLoopbackAgent({ sequence: ['context_overflow'], maxRetries: 0 }, async ({ events, sendTurn, jsonl }) => {
+    await sendTurn('trigger context_overflow')
+    assert.equal(streamFailureOf(events).dead, false, 'context_overflow 不得被 streamFailureOf 误判为流畸形')
+    assert.equal(turnEndErrorsOf(jsonl()).length, 1, 'context_overflow 仍须被 turnEndErrorsOf 统计为错误终结')
+  })
+  console.log('PASS  ⑦ context_overflow 负控：turnEndErrorsOf 捕获 1 次错误，streamFailureOf 零误报')
+
+  // ⑧ max_tokens 截断：回合以 max-tokens 正常停驻，不误计为 error 与流死亡
+  await withLoopbackAgent({ sequence: ['max_tokens'], maxRetries: 0 }, async ({ events, sendTurn, jsonl }) => {
+    await sendTurn('trigger max_tokens')
+    const ends = events.filter((e) => e.type === 'turn/end')
+    assert.equal(ends.length, 1)
+    assert.equal(ends[0]?.data?.reason?.kind, 'max-tokens', `max_tokens 必须产出 reason.kind=max-tokens（实际 ${JSON.stringify(ends[0]?.data)}）`)
+    assert.equal(turnEndErrorsOf(jsonl()).length, 0)
+    assert.equal(streamFailureOf(events).dead, false)
+  })
+  console.log('PASS  ⑧ max_tokens：reason.kind=max-tokens，零 error 零误报流死亡')
+
+  console.log('\nstream-fault.e2e: ALL PASS（W5 DSH llm-mock-server 8 类协议级 SSE 故障/边界契约全绿）')
 } finally {
   if (PREV_KEY === undefined) delete process.env.DEEPSEEK_API_KEY
   else process.env.DEEPSEEK_API_KEY = PREV_KEY

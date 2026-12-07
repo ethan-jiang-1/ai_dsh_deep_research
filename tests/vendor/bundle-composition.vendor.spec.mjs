@@ -19,12 +19,14 @@
 // （卡片 §证据 / run-driver 浏览器面）。两者不合一——客户端页签注册在浏览器半，不在 entry 树里。
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { readFileSync } from 'node:fs'
+import { readFileSync, readdirSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { Script } from 'node:vm'
 import { applyEntryPatches, entryListSchema } from '../../vendor/dsh/vendor/include/src/index.ts'
 import { resolveProfiles } from '../../vendor/dsh/packages/llm/llm-pi-ai/src/config.ts'
+import { isBrowserBundleFormatFalsePositive } from '../../vendor/dsh/scripts/publint-browser-format.ts'
 import { buildPiAiJudgeOverlay } from '../../checks/lib/probes/judge-calibration.mjs'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..')
@@ -254,4 +256,61 @@ test('④ 上游补偿退出契约（vendor 升级复核）：三处运行时补
   assert.match(contextMeterSrc, /<span\b[\s\S]*?aria-haspopup="dialog"/, 'vendor ContextMeter.tsx 须以 span 包裹 button[aria-haspopup="dialog"]')
   const stylesSrc = readFileSync(join(PACK, 'src', 'client', 'styles.ts'), 'utf8')
   assert.match(stylesSrc, /\[data-composer-dock\]\s*>\s*span:has\(>\s*button\[aria-haspopup="dialog"\]\)/, 'styles.ts 须以语言无关结构锚点隐藏 ContextMeter')
+})
+
+test('⑤ !!js 表达式可编译 + Host 根包与 Preset 内部 row.id 平面隔离（仅允许 bridge tool-present）', () => {
+  const yamlFiles = [
+    'cordis.patch.yml',
+    ...readdirSync(join(PACK, 'presets')).filter((f) => f.endsWith('.patch.yml')).map((f) => `presets/${f}`),
+    ...readdirSync(join(PACK, 'workers')).filter((f) => f.endsWith('.patch.yml')).map((f) => `workers/${f}`),
+  ]
+
+  let compiledCount = 0
+  for (const rel of yamlFiles) {
+    const raw = readFileSync(join(PACK, rel), 'utf8')
+    for (const match of raw.matchAll(/!!\s*js\s+([^\n]+)/g)) {
+      const expr = match[1].trim()
+      assert.doesNotThrow(() => new Script(`(${expr})`), `${rel} !!js 表达式语法非法：${expr}`)
+      compiledCount += 1
+    }
+  }
+  assert.ok(compiledCount >= 7, `应至少编译检验 7 条 !!js 动态路径表达式（实际 ${compiledCount}）`)
+
+  const rootDoc = loadPatchList('packages/deep-research-pack/cordis.patch.yml')
+  const rootIds = new Set(rootDoc.map((e) => e?.id).filter((id) => typeof id === 'string'))
+  const documentedBridges = new Set(['tool-present'])
+  const leaks = []
+  for (const rel of yamlFiles.filter((f) => f !== 'cordis.patch.yml')) {
+    const doc = loadPatchList(`packages/deep-research-pack/${rel}`)
+    for (const presetEntry of doc) {
+      const innerPlugins = presetEntry?.config?.plugins
+      if (!Array.isArray(innerPlugins)) continue
+      for (const row of innerPlugins) {
+        if (typeof row?.id === 'string' && rootIds.has(row.id) && !documentedBridges.has(row.id)) {
+          leaks.push(`${rel}::${presetEntry.id ?? '?'} -> ${row.id}`)
+        }
+      }
+    }
+  }
+  assert.deepEqual(leaks, [], `Host 根 bundle 与 Preset 内部 row.id 发生非桥接混叠：${leaks.join(', ')}`)
+})
+
+test('⑥ isBrowserBundleFormatFalsePositive 过滤边界与 upstream vendor/dsh/scripts/publint-browser-format 逐案同构', () => {
+  const localFilter = (message) => {
+    if (message?.code !== 'FILE_INVALID_FORMAT') return false
+    const filePath = message?.args?.actualFilePath ?? ''
+    const exportKey = Array.isArray(message?.path) ? message.path.join('/') : ''
+    return /(^|\/)lib\/(?:client(?:\.browser)?|worker)\.js$/.test(filePath)
+      || (filePath === '' && /(^|\/)\.\/worker$/.test(exportKey))
+  }
+  const matrix = [
+    { code: 'FILE_INVALID_FORMAT', path: ['exports', './client', 'default'], args: { actualFilePath: './lib/client.js' }, type: 'warning' },
+    { code: 'FILE_INVALID_FORMAT', path: ['exports', './worker'], args: {}, type: 'warning' },
+    { code: 'FILE_INVALID_FORMAT', path: ['exports', '.', 'default'], args: { actualFilePath: './lib/index.js' }, type: 'warning' },
+    { code: 'EXPORTS_MISSING_ROOT_ENTRYPOINT', path: ['exports'], args: {}, type: 'error' },
+    { code: 'FILE_DOES_NOT_EXIST', path: ['exports', './client', 'default'], args: { actualFilePath: './lib/missing.js' }, type: 'error' },
+  ]
+  for (const msg of matrix) {
+    assert.equal(localFilter(/** @type {any} */ (msg)), isBrowserBundleFormatFalsePositive(/** @type {any} */ (msg)), JSON.stringify(msg))
+  }
 })

@@ -1,9 +1,10 @@
 // DSH 0.2.2 崩溃恢复种盘、外科 LLM 回放与流中冻结屏障契约测试（Batch 2b 件 ④）。
 // 直接复用 vendor/dsh 官方 JsonlSessionPersistence + dsh-llm-replay + Cordis prepend 流屏障（零手搓替身、零 sleep）：
-//   1. `JsonlSessionPersistence` 种盘中断的 `tool/call`（无 `tool/result`），经真实 `agentLoop.resume()` 验证自动合成崩溃结果并闭合回合；
+//   1. `JsonlSessionPersistence` 种盘中断的 `tool/call`（无 `tool/result`），经真实 `agentLoop.resume()` 验证自动合成崩溃结果并闭合回合，并直连 `research-projection` / `run-state`；
 //   2. `JsonlSessionPersistence` 种盘父 `subagent/catalog`（V4 version=3）与冷子会话，验证只读冷盘发现无需激活代理；
 //   3. `installLlmReplay` 外科 `replay.override.json`（`patches`：`throw` + `accepted: true`、`{{fromRequest:<regex>}}` 动态替换、`hang` + `readyFile`）+ `childFiles` 首调绑定 + `assertConsumed()`（含未消费必红负控）；
 //   4. Cordis `ctx.on('llm/stream', ..., { prepend: true })` 流中冻结屏障：首个 `text-delta` 后确定性冻结观测 `running` 态，释放后洁净收口。
+// （多轮大规模 bundle 门禁 × 驾驶舱折算及静默区审计见 `tests/run/gates/bundle-scale-cross-check.spec.mjs`。）
 //
 // 负例留证 2026-12-07：
 //   - 红配方 ①：跳过某条 replay 条目或漏绑 childFiles → `ReplayHandle.assertConsumed()` 立即抛错红；
@@ -11,7 +12,7 @@
 //   - 红配方 ③：去掉 `prepend: true` 流冻结屏障 → 无法在首 token 后确定性观测 mid-stream `running` 态。
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { Context } from '../../../vendor/dsh/vendor/cordis/src/index.ts'
@@ -24,6 +25,13 @@ import {
   mountAgentLoopTestDependencies,
   mountAgentLoopTestHarness,
 } from '../../../vendor/dsh/packages/test-support/agent-loop-testkit/src/index.ts'
+import {
+  applyResearchRunEvent,
+  foldResearchRunEvents,
+  initialResearchRunState,
+  projectResearchRunView,
+} from '../../../packages/deep-research-pack/src/lib/events/research-projection.ts'
+import { runStateOf, sessionTitleOf } from '../../../checks/lib/shared/run-state.mjs'
 
 /** @param {string} text */
 function makeTextChunks(text) {
@@ -275,6 +283,37 @@ test('① JsonlSessionPersistence 崩溃种盘：中断的 tool/call 经真实 a
     await waitForIdle(resumeCtx, resumed.agent)
     const finalEvents = resumed.agent.session.snapshotEvents()
     assert.equal(finalEvents.filter((/** @type {any} */ e) => e.type === 'turn/end').length, 2)
+
+    // 4. 直连 pack 研究投影状态机 + checks run-state / silent-zone-core 校验恢复后日志与盘状态一致
+    let foldState = initialResearchRunState()
+    for (const ev of finalEvents) {
+      foldState = applyResearchRunEvent(foldState, /** @type {any} */ (ev))
+    }
+    const steppedView = projectResearchRunView(foldState)
+    assert.deepEqual(steppedView, foldResearchRunEvents(/** @type {any} */ (finalEvents)))
+    assert.equal(steppedView.phase, 'running')
+    assert.equal(steppedView.slug, 'demo')
+
+    const findJsonl = (/** @type {string} */ dir) => {
+      for (const ent of readdirSync(dir, { withFileTypes: true })) {
+        const full = join(dir, ent.name)
+        if (ent.isDirectory()) {
+          const hit = findJsonl(full)
+          if (hit !== null) return hit
+        } else if (ent.name.endsWith('.jsonl')) {
+          return full
+        }
+      }
+      return null
+    }
+    const logPath = findJsonl(sessionsRoot)
+    assert.ok(logPath !== null, '持久化目录必须落出真实 .jsonl 会话日志')
+    const rs = runStateOf({ logPath, wsRoot: root, includeSessionIdentity: true })
+    assert.equal(rs.readable, true)
+    assert.equal(rs.turnOpen, false)
+    assert.ok(rs.events > 0, '磁盘日志事件数必须 > 0')
+    assert.equal(rs.activeBundle, 'drt_demo', 'runStateOf 必须识别已落盘 write 绑定的 drt_demo bundle')
+    assert.equal(rs.title, sessionTitleOf(finalEvents))
   } finally {
     await resumeCtx.fiber.dispose()
     rmSync(root, { recursive: true, force: true })

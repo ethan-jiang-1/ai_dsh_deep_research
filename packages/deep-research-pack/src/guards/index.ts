@@ -12,8 +12,9 @@ import { randomUUID } from 'node:crypto'
 import { resolve } from 'node:path'
 import type { Context } from '@deepseek-ai/cordis'
 import type { Session, UserMessage } from '@deepseek-ai/dsh-session'
-import type { PostToolDecision, ToolExecution, ToolExecutionResult } from '@deepseek-ai/dsh-tools'
+import type { PostToolDecision, ToolExecution, ToolExecutionResult, ToolGuardDenial } from '@deepseek-ai/dsh-tools'
 import {
+  extractApplyPatchTargets,
   inspectWrittenArtifact,
   isCriticRestrictedTarget,
   isCriticRole,
@@ -30,7 +31,7 @@ export const name = 'deep-research-guards'
 export const inject: readonly string[] = ['tools']
 
 interface ToolRuntimeLike {
-  guard(fn: (exec: Readonly<ToolExecution>) => string | undefined): () => void
+  guard(fn: (exec: Readonly<ToolExecution>) => string | ToolGuardDenial | undefined): () => void
 }
 
 interface WorkingDirectoryLike {
@@ -71,6 +72,49 @@ function publishGuardHit(
   } catch {
     /* @silent-catch: inspector 仅作调试态可选遥测；发送失败绝不得干扰单调守卫拒绝 */
   }
+}
+
+type GuardErrorCode =
+  | 'TEAM_TOOL_FORBIDDEN'
+  | 'SANDBOX_ESCALATION_FORBIDDEN'
+  | 'METHOD_EDITOR_READONLY'
+  | 'CRITIC_READONLY'
+  | 'PRESENT_PREREQ_UNMET'
+
+function denyGuard(
+  ctx: Context,
+  code: GuardErrorCode,
+  rule: string,
+  exec: Readonly<ToolExecution>,
+  id: { readonly preset?: string | null; readonly isSubagent: boolean },
+  reason: string,
+): ToolGuardDenial {
+  publishGuardHit(ctx, rule, exec, id, reason)
+  return {
+    reason,
+    info: {
+      name: 'DeepResearchGuardError',
+      code,
+    },
+  }
+}
+
+function writeTargetsForExec(exec: Readonly<ToolExecution>, cwd: string | undefined): string[] {
+  const args = exec.arguments as Record<string, unknown> | undefined
+  if (exec.name === 'write' || exec.name === 'edit') {
+    const target = normalizeGuardPath(args?.file_path, cwd)
+    return target === null ? [] : [target]
+  }
+  if (exec.name === 'apply_patch') {
+    const rawTargets = extractApplyPatchTargets(args?.input ?? args?.patch)
+    const out: string[] = []
+    for (const raw of rawTargets) {
+      const norm = normalizeGuardPath(raw, cwd)
+      if (norm !== null) out.push(norm)
+    }
+    return out
+  }
+  return []
 }
 
 const NODE_DISK_IO: GuardDiskIo = {
@@ -186,29 +230,37 @@ export function apply(ctx: Context, deps: { io?: GuardDiskIo } = {}): void {
         isSubagent: id.isSubagent,
       })
       if (teamBlock !== null) {
-        publishGuardHit(ctx, 'team-tool', exec, id, teamBlock)
-        return teamBlock
+        return denyGuard(ctx, 'TEAM_TOOL_FORBIDDEN', 'team-tool', exec, id, teamBlock)
       }
 
       // 沙箱升级不是研究角色的路径（BUG-505）：产物一律住 run 工作区，升级 = 把围栏换成宿主全权。
       const escalationBlock = validateSandboxEscalationGuard(exec.name, exec.arguments as Record<string, unknown> | undefined)
       if (escalationBlock !== null) {
-        publishGuardHit(ctx, 'sandbox-escalation', exec, id, escalationBlock)
-        return escalationBlock
+        return denyGuard(ctx, 'SANDBOX_ESCALATION_FORBIDDEN', 'sandbox-escalation', exec, id, escalationBlock)
       }
 
       const cwd = sessionCwdOf(ctx, exec)
-      if (exec.name === 'write' || exec.name === 'edit') {
-        const target = normalizeGuardPath((exec.arguments as Record<string, unknown> | undefined)?.file_path, cwd)
-        if (target !== null && id.preset === 'method-editor' && isMethodEditorRestrictedTarget(target, cwd)) {
-          const reason = '[guard:method-editor-readonly] Method Editor 仅维护研究方法库，禁止写入任何 drt_<slug>/ 研究 bundle 文件。'
-          publishGuardHit(ctx, 'method-editor-readonly', exec, id, reason)
-          return reason
+      const writeTargets = writeTargetsForExec(exec, cwd)
+      if (writeTargets.length > 0) {
+        if (id.preset === 'method-editor' && writeTargets.some((t) => isMethodEditorRestrictedTarget(t, cwd))) {
+          return denyGuard(
+            ctx,
+            'METHOD_EDITOR_READONLY',
+            'method-editor-readonly',
+            exec,
+            id,
+            '[guard:method-editor-readonly] Method Editor 仅维护研究方法库，禁止写入任何 drt_<slug>/ 研究 bundle 文件。',
+          )
         }
-        if (target !== null && callerIsCritic(ctx, exec) && isCriticRestrictedTarget(target, cwd)) {
-          const reason = '[guard:critic-readonly] Critic / claim-verdict 角色在 drt_<slug>/ 内仅允许写入 review.md 或 review/readiness.json（其余 bundle 工件、计划、证据与终稿均只读）。'
-          publishGuardHit(ctx, 'critic-readonly', exec, id, reason)
-          return reason
+        if (callerIsCritic(ctx, exec) && writeTargets.some((t) => isCriticRestrictedTarget(t, cwd))) {
+          return denyGuard(
+            ctx,
+            'CRITIC_READONLY',
+            'critic-readonly',
+            exec,
+            id,
+            '[guard:critic-readonly] Critic / claim-verdict 角色在 drt_<slug>/ 内仅允许写入 review.md 或 review/readiness.json（其余 bundle 工件、计划、证据与终稿均只读）。',
+          )
         }
       }
       if (exec.name === 'present') {
@@ -218,8 +270,7 @@ export function apply(ctx: Context, deps: { io?: GuardDiskIo } = {}): void {
           io,
         })
         if (reason !== null) {
-          publishGuardHit(ctx, 'present-prereq', exec, id, reason)
-          return reason
+          return denyGuard(ctx, 'PRESENT_PREREQ_UNMET', 'present-prereq', exec, id, reason)
         }
         return undefined
       }

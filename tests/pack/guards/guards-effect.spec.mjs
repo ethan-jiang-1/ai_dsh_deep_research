@@ -11,7 +11,7 @@ import * as NativeToolExecutor from '../../../vendor/dsh/packages/core/tool-exec
 import { SESSION_FORMAT_VERSION, Session, SessionId } from '../../../vendor/dsh/packages/core/session/src/index.ts'
 import { createMessage, ToolCallId } from '../../../vendor/dsh/packages/llm/llm/src/index.ts'
 import { apply, inject, name as guardsPluginName } from '../../../packages/deep-research-pack/src/guards/index.ts'
-import { isCriticRestrictedTarget } from '../../../packages/deep-research-pack/src/guards/policy.ts'
+import { extractApplyPatchTargets, isCriticRestrictedTarget } from '../../../packages/deep-research-pack/src/guards/policy.ts'
 
 const dirs = []
 test.after(() => {
@@ -98,7 +98,7 @@ async function createRuntimeHarness(cwd) {
   await ctx.plugin(ToolRuntime)
   await ctx.plugin(/** @type {any} */ (NativeToolExecutor))
 
-  const counts = { write: 0, edit: 0, present: 0, ask_user_question: 0, create_goal: 0, team_task_update: 0, wait_agent: 0, send_message: 0 }
+  const counts = { write: 0, edit: 0, apply_patch: 0, present: 0, ask_user_question: 0, create_goal: 0, team_task_update: 0, wait_agent: 0, send_message: 0 }
   ctx.tools.register(defineTool({
     name: 'write',
     description: 'write file',
@@ -145,6 +145,23 @@ async function createRuntimeHarness(cwd) {
     async execute(args) {
       counts.edit += 1
       return { path: args.file_path, after: args.new_string }
+    },
+  }))
+
+  const rawCtx = /** @type {any} */ (ctx)
+  rawCtx.tools.register(defineTool({
+    name: 'apply_patch',
+    description: 'apply patch',
+    parameters: {
+      input: { type: 'string', required: true },
+    },
+    output: {
+      schema: { type: 'string' },
+      render: (_args, value) => [{ type: 'text', text: String(value) }],
+    },
+    async execute() {
+      counts.apply_patch += 1
+      return 'patched'
     },
   }))
 
@@ -282,6 +299,7 @@ test('guards ①：Critic / claim-verdict 单调守卫阻断写 final 与 eviden
     const r1 = await runTool('write', { file_path: 'drt_demo/final.md', content: 'tamper' }, criticPreset)
     assert.equal(r1.isError, true)
     assert.match(r1.error?.message ?? '', /\[guard:critic-readonly\]/)
+    assert.deepEqual(r1.error?.info, { name: 'DeepResearchGuardError', code: 'CRITIC_READONLY' })
 
     const r2 = await runTool('edit', { file_path: 'drt_demo/final/v1.md', old_string: 'a', new_string: 'b' }, criticMember)
     assert.equal(r2.isError, true)
@@ -805,5 +823,70 @@ test('guards ⑤（inspector 可选遥测）：仅当 ctx.inspector 在场时发
     assert.equal(h3.counts.write, 0)
   } finally {
     await h3.ctx.fiber.dispose()
+  }
+})
+
+test('guards ⑥（apply_patch 与结构化 ToolGuardDenial.info）：解析多目标路径并阻断 Critic / Method Editor 越权补丁', async () => {
+  assert.deepEqual(extractApplyPatchTargets(undefined), [])
+  assert.deepEqual(extractApplyPatchTargets(''), [])
+  assert.deepEqual(
+    extractApplyPatchTargets([
+      '*** Begin Patch',
+      '*** Update File: drt_demo/review.md',
+      '*** Move to: drt_demo/evidence/e1.md',
+      '*** Add File: drt_demo/final/v1.md',
+      '*** Delete File: drt_demo/evidence/e1.md',
+      '*** End Patch',
+    ].join('\n')),
+    ['drt_demo/review.md', 'drt_demo/evidence/e1.md', 'drt_demo/final/v1.md'],
+  )
+
+  const cwd = makeWorkspace()
+  const h = await createRuntimeHarness(cwd)
+  try {
+    const critic = h.makeAgent('a-patch-critic', { preset: 'critic' })
+    const methodEditor = h.makeAgent('a-patch-me', { preset: 'method-editor' })
+
+    const blockedCriticPatch = await h.runTool('apply_patch', {
+      input: [
+        '*** Begin Patch',
+        '*** Update File: drt_demo/review.md',
+        '*** Move to: drt_demo/evidence/e1.md',
+        '*** End Patch',
+      ].join('\n'),
+    }, critic)
+    assert.equal(blockedCriticPatch.isError, true)
+    assert.deepEqual(blockedCriticPatch.error?.info, { name: 'DeepResearchGuardError', code: 'CRITIC_READONLY' })
+
+    const blockedCriticFinal = await h.runTool('apply_patch', {
+      input: '*** Begin Patch\n*** Update File: drt_demo/final/v1.md\n@@\n-a\n+b\n*** End Patch',
+    }, critic)
+    assert.equal(blockedCriticFinal.isError, true)
+    assert.deepEqual(blockedCriticFinal.error?.info, { name: 'DeepResearchGuardError', code: 'CRITIC_READONLY' })
+
+    const blockedMePatch = await h.runTool('apply_patch', {
+      input: '*** Begin Patch\n*** Add File: drt_demo/plan.md\n+tamper\n*** End Patch',
+    }, methodEditor)
+    assert.equal(blockedMePatch.isError, true)
+    assert.deepEqual(blockedMePatch.error?.info, { name: 'DeepResearchGuardError', code: 'METHOD_EDITOR_READONLY' })
+
+    const blockedTeam = await h.runTool('wait_agent', {}, critic)
+    assert.equal(blockedTeam.isError, true)
+    assert.deepEqual(blockedTeam.error?.info, { name: 'DeepResearchGuardError', code: 'TEAM_TOOL_FORBIDDEN' })
+
+    const blockedPresent = await h.runTool('present', { files: [{ path: 'drt_demo/final/v1.md' }] }, h.makeAgent('a-patch-lead', { preset: 'lead' }))
+    assert.equal(blockedPresent.isError, true)
+    assert.deepEqual(blockedPresent.error?.info, { name: 'DeepResearchGuardError', code: 'PRESENT_PREREQ_UNMET' })
+
+    assert.equal(h.counts.apply_patch, 0, 'blocked apply_patch must never invoke execute()')
+
+    // Critic 可通过 apply_patch 写入 drt_demo/review.md
+    const okPatch = await h.runTool('apply_patch', {
+      input: '*** Begin Patch\n*** Update File: drt_demo/review.md\n@@\n-old\n+new\n*** End Patch',
+    }, critic)
+    assert.equal(okPatch.isError, false)
+    assert.equal(h.counts.apply_patch, 1)
+  } finally {
+    await h.ctx.fiber.dispose()
   }
 })
