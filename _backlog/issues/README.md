@@ -6,7 +6,7 @@
 
 | 卡 | 状态 | 一句话 |
 |---|---|---|
-| （当前无活跃问题卡） | — | — |
+| [2026-12-07-dsh-022-dev-tooling-adoption.md](2026-12-07-dsh-022-dev-tooling-adoption.md) | 待落地 | 按 3 批落地 DSH 0.2.2 原生开发、观测与测试「五件套」（tools / probes / checks / tests） |
 
 已结卡见 [_archived/settled_issues](../_archived/settled_issues/README.md)。
 

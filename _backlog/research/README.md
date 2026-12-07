@@ -184,7 +184,7 @@ status——材料的状态就是题的状态。
 
 | 研究题 | 一句话 |
 |---|---|
-| （当前无活跃研究题） | — |
+| [dsh-022-dev-tooling-audit/](dsh-022-dev-tooling-audit/README.md) | DSH `0.2.2-rc.5` 测试、探针、检测、端到端与日志侦测能力盘点、深挖与五件套蓝图 |
 
 最近归档 = [DSH 0.2.1 → 0.2.2 升级评估与风险摸底](../_archived/research/dsh-022-upgrade-assessment/README.md)（2026-12-06）。
 
