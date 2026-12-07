@@ -6,7 +6,7 @@
 
 | 卡 | 状态 | 一句话 |
 |---|---|---|
-| （当前无活跃问题卡） | — | — |
+| [落地 DSH 0.2.2 开发、测试与观测第二轮「六件套」](2026-12-07-dsh-022-dev-tooling-round2.md) | 待落地 | 填平第一轮「三处半落地空壳」并收编 28 个零 Vitest `vendor/dsh` 原语，按 3 批落地第二轮「六件套」覆盖 `BUG-703..726` 与 120+ 实扫隐患 |
 
 已结卡见 [_archived/settled_issues](../_archived/settled_issues/README.md)。
 
