@@ -10,7 +10,7 @@ import { spawn, spawnSync } from 'node:child_process'
 import { chmodSync, existsSync, mkdirSync, readFileSync, readdirSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { loadChromium, launchChromium } from '../lib/harness/playwright.mjs'
+import { loadChromium, launchChromium, attachConsoleTripwire } from '../lib/harness/playwright.mjs'
 import { reclaimPort, listenersOn } from '../lib/harness/port-reclaim.mjs'
 import { scrubbedEnv } from '../lib/shared/env.mjs'
 import { readSessionText } from '../lib/shared/session-log.mjs'
@@ -154,8 +154,10 @@ try {
   let body = ''
   let heroCheck = { ok: false, detail: 'not-checked' }
   let pageErrors = []
+  let tripwireWarnings = []
   try {
     const page = await browser.newPage({ locale: 'zh-CN' })
+    const tripwire = attachConsoleTripwire(page)
     page.on('pageerror', (error) => pageErrors.push(String(error)))
     await page.goto(urlMatch, { waitUntil: 'domcontentloaded' })
     await page.locator('[data-composer-input][contenteditable="true"]').first().waitFor({ timeout: 60_000 })
@@ -173,10 +175,11 @@ try {
     check('首屏 Hero 右侧选配胶囊在场（conversation.hero.options）', heroOptionsVisible)
     check('首屏零角色选择器与零 GoalBar 且纯自动态隐藏项目默认胶囊（V5.1/V5.5）', heroPresetText.trim() === '' && goalBarCount === 0 && defaultsBtnCount === 0, `preset=${JSON.stringify(heroPresetText)} goal=${goalBarCount} defaults=${defaultsBtnCount}`)
     check('首屏意图起步卡展示 4 张带预期产出微标的灵感卡且已绑定工作区无冗余路径框', templateCount >= 4 && outcomeCount === 4 && redundantWsPrompt === 0, `templates=${templateCount} outcomes=${outcomeCount} redundantWs=${redundantWsPrompt}`)
+    tripwireWarnings = [...tripwire.warnings]
   } finally {
     await browser.close()
   }
-  check('首屏无 pageerror', pageErrors.length === 0, pageErrors.slice(0, 2).join('; '))
+  check('首屏无 pageerror 与四重 console.warn 绊线', pageErrors.length === 0 && tripwireWarnings.length === 0, [...pageErrors, ...tripwireWarnings].slice(0, 2).join('; '))
   check('首屏有 Orca 品牌（且隐藏原生探索未至之境/预览版）', heroCheck.ok, heroCheck.detail)
   check('首屏有工作区标题', body.includes('Deep Research — ws'))
   check('首屏有起步卡（意图副标题在场且无重复外框大标题）', body.includes('告诉我你想弄清的问题') && !body.includes('一支多角色研究团队'))

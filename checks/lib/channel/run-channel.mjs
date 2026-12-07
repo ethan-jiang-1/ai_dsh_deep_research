@@ -157,6 +157,7 @@ export function artifactServedVerdict({ graph, packId, expectedRev }) {
  *   stateDir?: string,
  *   profile?: string,
  *   allowStaleProfile?: boolean,
+ *   inspector?: boolean,
  *   workspace?: string,
  *   port?: number|string,
  * }} [input]
@@ -168,6 +169,7 @@ export function driverSubprocessEnv({
   stateDir,
   profile,
   allowStaleProfile = false,
+  inspector = false,
   workspace,
   port,
 } = {}) {
@@ -176,6 +178,7 @@ export function driverSubprocessEnv({
   if (stateDir !== undefined) env.DSH_RUN_STATE_DIR = stateDir;
   if (profile !== undefined) env.DSH_RUN_PROFILE = profile;
   if (allowStaleProfile) env.DSH_ALLOW_STALE_PROFILE = '1';
+  if (inspector) env.DSH_DEV_INSPECTOR = '1';
   if (workspace !== undefined) {
     env.DSH_RUN_WORKSPACE = workspace;
     env.DEEP_RESEARCH_WORKSPACE = workspace;

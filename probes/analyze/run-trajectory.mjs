@@ -9,8 +9,8 @@
 // run-trajectory.mjs — 多角色研究轨迹体检 CLI 壳（只读）。
 //
 // 用法：
-//   source tools/env.sh && node probes/analyze/run-trajectory.mjs <bundle|leadSessionId> [--web-log <path>] [--sessions <dir>] [--group <子串>] [--json]
-//   node probes/analyze/run-trajectory.mjs --dir <unzipped-export-dir> [--bundle <dir>] [--web-log <path>] [--json]
+//   source tools/env.sh && node probes/analyze/run-trajectory.mjs <bundle|leadSessionId> [--web-log <path>] [--sessions <dir>] [--group <子串>] [--json|--markdown]
+//   node probes/analyze/run-trajectory.mjs --dir <unzipped-export-dir> [--bundle <dir>] [--web-log <path>] [--json|--markdown]
 // 退出码：0 = 输出报告 / 2 = 入参、目标会话或目录不可读（fail-loud）。
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
 import { basename, dirname, join, resolve } from 'node:path'
@@ -38,7 +38,7 @@ const VALUE_FLAGS = new Set(['--dir', '--bundle', '--web-log', '--sessions', '--
 const positional = argv.find((a, idx) => !a.startsWith('--') && !VALUE_FLAGS.has(argv[idx - 1] ?? ''))
 
 if (flag('--help') || (positional === undefined && opt('--dir') === undefined)) {
-  console.error('run-trajectory: 用法 node probes/analyze/run-trajectory.mjs <bundle|leadSessionId> [--web-log <path>] [--sessions <dir>] [--group <子串>] [--json] | --dir <export-dir> [--bundle <dir>] [--json]')
+  console.error('run-trajectory: 用法 node probes/analyze/run-trajectory.mjs <bundle|leadSessionId> [--web-log <path>] [--sessions <dir>] [--group <子串>] [--json|--markdown] | --dir <export-dir> [--bundle <dir>] [--json|--markdown]')
   process.exit(2)
 }
 
@@ -285,7 +285,15 @@ const report = analyzeTrajectory({
   webLog,
 })
 
-if (flag('--json')) {
+if (flag('--markdown')) {
+  const { pathToFileURL } = await import('node:url')
+  const builtPath = join(ROOT, 'vendor', 'dsh', 'packages', 'session-query', 'session-log-export', 'lib', 'index.js')
+  const srcPath = join(ROOT, 'vendor', 'dsh', 'packages', 'session-query', 'session-log-export', 'src', 'markdown.ts')
+  const modPath = existsSync(builtPath) ? builtPath : srcPath
+  const { formatSessionMarkdown } = await import(pathToFileURL(modPath).href)
+  const logicalEvents = rootParsed.events.filter((e) => e && e.type !== 'session')
+  process.stdout.write(formatSessionMarkdown(logicalEvents, rootEntry.logPath))
+} else if (flag('--json')) {
   console.log(JSON.stringify(report, null, 2))
 } else {
   console.log(formatTrajectoryReport(report))

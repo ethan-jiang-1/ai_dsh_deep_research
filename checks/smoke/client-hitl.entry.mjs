@@ -36,7 +36,7 @@ import { requireCredentials, withModelKey } from '../lib/shared/env.mjs'
 import { authenticate, bootWeb, makeRpc } from '../lib/shared/web-harness.mjs'
 import { readSessionEvents, resolveSessionLog } from '../lib/shared/session-log.mjs'
 import { assertVendorArtifacts, ARTIFACT_REMEDY } from '../lib/harness/vendor-artifacts.mjs'
-import { SMOKE_LOCALE, launchChromium, loadChromium } from '../lib/harness/playwright.mjs'
+import { SMOKE_LOCALE, attachConsoleTripwire, launchChromium, loadChromium } from '../lib/harness/playwright.mjs'
 import { openSessionById, TAB_TEXT } from '../lib/shared/web-ui-nav.mjs'
 import { foldHitlPending } from '../../packages/deep-research-pack/src/lib/events/hitl-fold.ts'
 
@@ -157,6 +157,7 @@ try {
   const browser = await launchChromium(chromium)
   const page = await browser.newPage({ locale: SMOKE_LOCALE, viewport: { width: 1600, height: 1000 } })
   const pageErrors = []
+  const tripwire = attachConsoleTripwire(page)
   page.on('pageerror', (err) => { pageErrors.push(String(err)) })
   const settle = async () => {
     await page.waitForFunction(() => (document.body?.innerText ?? '').includes('New Session'), null, { timeout: 60_000 }).catch(() => {})
@@ -171,8 +172,10 @@ try {
   // ③ reload（侧栏列表懒刷新：RPC 建的会话 reload 后才进列表）→ 打开本块建的会话
   //    （lib/web-ui-nav 唯一正本：session id 行键主锚——原 class 扫行 2026-10-21 收拢退役；
   //    日志标题 autoTitle 降为搜索兜底。行为不变：行进列表才算 rowOk，点击由 lib 完成）。
+  const warnStart = tripwire.warnings.length
   await page.reload({ waitUntil: 'domcontentloaded' })
   await settle()
+  tripwire.acknowledgeReloadConnectionLoss(warnStart)
   const nav = await openSessionById(page, sessionId, autoTitle)
   const rowOk = nav.found
   step(rowOk, 'reload 后新会话行进列表（行键定位；标题=日志 autoTitle）', `${autoTitle ?? ''}（via=${nav.via}）`)
@@ -192,7 +195,7 @@ try {
   const legacyCapOk = !statusAlreadyOpen && !guideBtnOk && await legacyCapsule.isVisible({ timeout: 4_000 }).catch(() => false)
   const capOk = statusAlreadyOpen || guideBtnOk || legacyCapOk
   step(capOk, '「研究状态」页签入口在场（自动拉起或 guide-open-status）', statusAlreadyOpen ? 'already-open' : (guideBtnOk ? 'guide-open-status' : 'legacy-capsule'))
-  step(pageErrors.length === 0, '页面无未捕获 pageerror', pageErrors.slice(0, 2).join(' | ').slice(0, 200))
+  step(pageErrors.length === 0 && tripwire.warnings.length === 0, '页面无未捕获 pageerror 与四重 console.warn 绊线', [...pageErrors, ...tripwire.warnings].slice(0, 2).join(' | ').slice(0, 200))
   if (capOk) {
     if (guideBtnOk) await guideStatusBtn.click({ timeout: 5_000 }).catch(() => {})
     else if (legacyCapOk) await legacyCapsule.click({ timeout: 5_000 }).catch(() => {})

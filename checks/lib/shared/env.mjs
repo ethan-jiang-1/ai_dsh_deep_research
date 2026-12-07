@@ -9,9 +9,12 @@ import { statSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 
 const SECRET = /(KEY|SECRET|TOKEN|PASSWORD)/i;
+// DSH 0.2.2 接入 @deepseek-ai/dsh-http-proxy 后，开发机 Clash/Squid 导出的 8 个代理变量会真实接管请求
+// （正本 = vendor/dsh/scripts/test-proxy-environment.ts）。默认清洗，需要代理的用例经 explicit 显式传入。
+const PROXY_ENV = /^(?:HTTP_PROXY|HTTPS_PROXY|ALL_PROXY|NO_PROXY)$/i;
 
 /**
- * 洗掉继承环境里的密钥类变量，再叠加调用点显式的白名单条目。
+ * 洗掉继承环境里的密钥类变量与 8 个代理环境变量，再叠加调用点显式的白名单条目。
  * @param {Record<string, string | undefined>} [explicit] - 调用点显式加入的条目（优先于清洗结果）。
  * @param {Record<string, string | undefined>} [env] - 源环境；缺省 = 进程环境。注入位让清洗谓词可 keyless 直测（2026-11-03 卫生审计）。
  * @returns {Record<string, string | undefined>}
@@ -20,7 +23,7 @@ export function scrubbedEnv(explicit = {}, env = process.env) {
   /** @type {Record<string, string | undefined>} */
   const out = {};
   for (const [k, v] of Object.entries(env)) {
-    if (SECRET.test(k)) continue;
+    if (SECRET.test(k) || PROXY_ENV.test(k)) continue;
     out[k] = v;
   }
   return { ...out, ...explicit };

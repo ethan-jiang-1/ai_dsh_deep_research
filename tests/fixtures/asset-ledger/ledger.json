@@ -2379,7 +2379,7 @@
       "class": "unit-pure",
       "cost": "fast-inproc",
       "uniqueClaim": "run-trajectory.spec.mjs — 多角色研究轨迹体检纯核（run-trajectory-core.mjs）的 keyless 回归。",
-      "oracleType": "structured",
+      "oracleType": "canonical",
       "sunset": "随被测模块删除"
     },
     {
@@ -2980,6 +2980,16 @@
       "cost": "fast-inproc",
       "uniqueClaim": "browser-cache — 浏览器缓存目录判据（2026-11-03 CI 实测：Linux 上只认 macOS 路径，",
       "oracleType": "self-referential",
+      "sunset": "随被测模块删除"
+    },
+    {
+      "path": "tests/run/harness/browser-tripwire.spec.mjs",
+      "domain": "run",
+      "lane": "spec",
+      "class": "unit-pure",
+      "cost": "fast-inproc",
+      "uniqueClaim": "browser-tripwire.spec.mjs — DSH 0.2.2 浏览器四重控制台绊线、固定日历时钟与 Electron 拖拽区几何神谕回归（keyless）。",
+      "oracleType": "canonical",
       "sunset": "随被测模块删除"
     },
     {

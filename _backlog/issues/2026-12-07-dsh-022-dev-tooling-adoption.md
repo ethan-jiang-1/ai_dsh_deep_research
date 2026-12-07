@@ -38,8 +38,8 @@ opened: 2026-12-07
 
 | 批次 | 内容 | 状态 | 证据 / 锚点 |
 |---|---|---|---|
-| Batch 0 | 立卡 + 研究题定性入链 | 进行中 | 本卡 + `dsh-022-dev-tooling-audit` |
-| Batch 1 | 件 ①（`--inspector` / `startup-*.log` / `formatSessionMarkdown`）+ 件 ②（四重绊线 / `pinBrowserClock` / `isDraggableAt` / WS 断连 / 8 代理变量清洗） | 待实施 | 待补 |
+| Batch 0 | 立卡 + 研究题定性入链 | 已落 | `ff0ac599` |
+| Batch 1 | 件 ①（`--inspector` / `startup-*.log` / `formatSessionMarkdown`）+ 件 ②（四重绊线 / `pinBrowserClock` / `isDraggableAt` / WS 断连 / 8 代理变量清洗） | 已落 | `pnpm lint` + `pnpm verify` + 59/59 回归绿 |
 | Batch 2 | 件 ③（`dsh-tool-testkit` / V4 `session-format-catalog` / KV-Cache 守卫）+ 件 ④（崩溃播种 / `dsh-llm-replay` 外科回放 / `llm/stream` 屏障） | 待实施 | 待补 |
 | Batch 3 | 件 ⑤（构建产物级 jsdom 整壳装配 / 8 语种全集 / 2 条入口 AST 规则）+ 文档与账本收口 | 待实施 | 待补 |
 

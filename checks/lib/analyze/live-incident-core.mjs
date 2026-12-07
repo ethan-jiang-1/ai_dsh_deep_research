@@ -60,6 +60,85 @@ export function parseWebLogSummary(text, { tailLines = 20 } = {}) {
 }
 
 /**
+ * 解析 DSH 0.2.2 自动落盘的 `$DSH_HOME/logs/startup-*.log` 启动崩溃诊断日志（统一脱敏）。
+ * 源格式正本 = `vendor/dsh/apps/cli/src/startup-diagnostics.ts`（`util.inspect` 序列化对象）。
+ * @param {string} text
+ * @param {string} [fileName]
+ */
+export function parseStartupDiagnosticLog(text, fileName = '') {
+  const raw = String(text ?? '')
+  if (raw.trim() === '') {
+    return {
+      exists: false,
+      fileName: fileName || null,
+      timestamp: /** @type {string | null} */ (null),
+      dshVersion: /** @type {string | null} */ (null),
+      profile: /** @type {string | null} */ (null),
+      errorSummary: /** @type {string | null} */ (null),
+      inactivePlugins: /** @type {Array<{ id: string, module: string, state: string, missing: string[] }>} */ ([]),
+      missingServices: /** @type {Array<{ consumer: string, service: string, visibility: string }>} */ ([]),
+      excerpt: /** @type {string[]} */ ([]),
+    }
+  }
+  const pickField = (name) => {
+    const m = raw.match(new RegExp(`${name}:\\s*'([^'\\n]+)'`))
+    return m ? redactBlackboxText(m[1], 160) : null
+  }
+  const timestamp = pickField('timestamp')
+  const dshVersion = pickField('dshVersion')
+  const profile = pickField('profile')
+  const errMatch = raw.match(/\[message\]:\s*'([^'\n]+)'/) ?? raw.match(/message:\s*'([^'\n]+)'/)
+  const errorSummary = errMatch ? redactBlackboxText(errMatch[1], 300) : null
+
+  /** @type {Array<{ id: string, module: string, state: string, missing: string[] }>} */
+  const inactivePlugins = []
+  const pluginRe = /\{\s*id:\s*'([^']+)'\s*,\s*module:\s*'([^']+)'[\s\S]*?state:\s*'(pending|failed|disposed|loading|unloading)'[\s\S]*?missing:\s*\[([^\]]*)\]\s*\}/g
+  for (const m of raw.matchAll(pluginRe)) {
+    if (inactivePlugins.length >= 12) break
+    const missing = [...m[4].matchAll(/'([^']+)'/g)].map((x) => x[1])
+    inactivePlugins.push({
+      id: redactBlackboxText(m[1], 120),
+      module: redactBlackboxText(m[2], 160),
+      state: m[3],
+      missing,
+    })
+  }
+
+  /** @type {Array<{ consumer: string, service: string, visibility: string }>} */
+  const missingServices = []
+  const serviceRe = /consumer:\s*'([^']+)'\s*,\s*service:\s*'([^']+)'[\s\S]*?providers:\s*\[([^\]]*)\]/g
+  for (const m of raw.matchAll(serviceRe)) {
+    if (missingServices.length >= 12) break
+    const vis = m[3].includes('other-scope')
+      ? 'other-scope'
+      : (m[3].includes('same-scope') ? 'same-scope' : 'none')
+    missingServices.push({
+      consumer: redactBlackboxText(m[1], 120),
+      service: redactBlackboxText(m[2], 120),
+      visibility: vis,
+    })
+  }
+
+  const excerpt = raw
+    .split(/\r?\n/)
+    .filter((l) => l.trim() !== '' && !l.startsWith('WARNING:'))
+    .slice(0, 12)
+    .map((l) => redactBlackboxText(l, 240))
+
+  return {
+    exists: true,
+    fileName: fileName || null,
+    timestamp,
+    dshVersion,
+    profile,
+    errorSummary,
+    inactivePlugins,
+    missingServices,
+    excerpt,
+  }
+}
+
+/**
  * 综合 `run-driver.pid`、`channel-start.lock`、`web.log` 与 `lsof` 实际 TCP LISTEN 对照出控制面真态与幽灵进程。
  * @param {{
  *   expectedPort: number | null,
@@ -207,6 +286,7 @@ export function summarizeActiveSessions(sessionEntries, {
  *   blackbox: { source: 'live-api' | 'disk-fallback' | 'absent', totalRecorded?: number, writeErrors?: number, parseErrors?: number, events: any[], note?: string },
  *   sessions: ReturnType<typeof summarizeActiveSessions>,
  *   webLog: { exists: boolean, port: number | null, redactedUrl: string | null, isolationAnnounced: boolean, warnErrorLines: string[], tail: string[] },
+ *   startupDiagnostic?: ReturnType<typeof parseStartupDiagnosticLog>,
  * }} report
  */
 export function renderLiveIncident(report) {
@@ -273,6 +353,26 @@ export function renderLiveIncident(report) {
     }
     lines.push('- 尾部:')
     for (const t of report.webLog.tail) lines.push(`  ${t}`)
+  }
+
+  if (report.startupDiagnostic?.exists) {
+    const sd = report.startupDiagnostic
+    lines.push('', '## 6. 最近启动诊断日志（startup-*.log，已脱敏）')
+    lines.push(`- file: ${sd.fileName ?? '?'} | dsh=${sd.dshVersion ?? '?'} | profile=${sd.profile ?? '?'} | at=${sd.timestamp ?? '?'}`)
+    if (sd.errorSummary) lines.push(`- error: ${sd.errorSummary}`)
+    if (sd.inactivePlugins.length > 0) {
+      lines.push('- 未激活插件:')
+      for (const p of sd.inactivePlugins) {
+        const miss = p.missing.length > 0 ? ` missing=[${p.missing.join(', ')}]` : ''
+        lines.push(`  - ${p.id} (${p.module}) state=${p.state}${miss}`)
+      }
+    }
+    if (sd.missingServices.length > 0) {
+      lines.push('- 缺失服务归因:')
+      for (const ms of sd.missingServices) {
+        lines.push(`  - consumer=${ms.consumer} service=${ms.service} providerVisibility=${ms.visibility}`)
+      }
+    }
   }
 
   return `${lines.join('\n')}\n`

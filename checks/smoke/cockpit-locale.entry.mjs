@@ -18,7 +18,7 @@ import { projectKey } from '../lib/shared/session-log.mjs'
 import { scrubbedEnv } from '../lib/shared/env.mjs'
 import { pickFreePort, reclaimPort } from '../lib/harness/port-reclaim.mjs'
 import { authenticate, bootWeb } from '../lib/shared/web-harness.mjs'
-import { loadChromium, launchChromium, SMOKE_LOCALE } from '../lib/harness/playwright.mjs'
+import { loadChromium, launchChromium, SMOKE_LOCALE, attachConsoleTripwire } from '../lib/harness/playwright.mjs'
 import { dismissPreviewNotice, openSessionById } from '../lib/shared/web-ui-nav.mjs'
 
 const ROOT = resolve(process.cwd())
@@ -122,6 +122,7 @@ async function freshPage(browser, base, token) {
   })
   const page = await context.newPage()
   page._pageErrors = pageErrors
+  page._tripwire = attachConsoleTripwire(page)
   await page.goto(`${base}/?token=${token}`, { waitUntil: 'domcontentloaded', timeout: 30_000 })
   await page.waitForTimeout(3_000)
   await dismissPreviewNotice(page)
@@ -271,7 +272,7 @@ async function main() {
         const full = data.some((x) => /^(Methods & Preferences|Method library|Method Library|Methods|研究打法与偏好|方法库)$/i.test(x.text))
         const clipped = data.some((x) => x.clientWidth > 0 && x.scrollWidth > x.clientWidth + 1 && /hidden|clip/.test(x.overflow + x.textOverflow))
         check('S30 en 工作台 Methods & Preferences tab 完整可读', full && !clipped, JSON.stringify(data.slice(0, 3)))
-        check('S30 无未捕获 pageerror', page._pageErrors.length === 0, page._pageErrors.join(' | ').slice(0, 200))
+        check('S30 无未捕获 pageerror 与四重 console.warn 绊线', page._pageErrors.length === 0 && (page._tripwire?.warnings.length ?? 0) === 0, [...page._pageErrors, ...(page._tripwire?.warnings ?? [])].join(' | ').slice(0, 200))
       } finally { await page.context().close().catch(() => {}) }
     }
   } finally {

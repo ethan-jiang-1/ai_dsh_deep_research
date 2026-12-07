@@ -7,7 +7,8 @@
 // （tools/channel/run-kickoff.mjs 头注同款教训）。本入口把该序固化成可复跑的一步。
 //
 // 子命令：
-//   up    [--port <p>] [--no-probe] [--require-data] [--rebuild]  起通道（或复用/自愈重建）+ 验浏览器面 + 打印呈交块
+//   up    [--port <p>] [--inspector] [--no-probe] [--require-data] [--rebuild]  起通道（或复用/自愈重建）+ 验浏览器面 + 打印呈交块
+//   --inspector：仅开发本机 opt-in 挂载 DSH 0.2.2 三合一观测栈（inspector + session-inspector + client-ui-stats）
 //   probe [--port <p>] [--expect-face <文本>] [--require-data]   对**已在飞**的通道只做浏览器面验证
 //   --require-data：要求驾驶舱已绑定 run bundle（新会话默认未绑定；未绑定在 verdict 里是显式字段）
 //   --rebuild：host 漂移自愈的在飞守卫不放行时，显式放行重建（会截断在写回合的日志尾部，BUG-007）
@@ -138,10 +139,10 @@ function channelState() {
 
 // The supervisor owns locks, log creation and its complete child lifetime. A lost
 // parent before handoff cancels startup; after handoff the service is independent.
-async function startOwnedChannel({ port, profile }) {
+async function startOwnedChannel({ port, profile, inspector = false }) {
   const child = fork(join(ROOT, 'tools/channel/start-channel.mjs'), ['--background'], {
     cwd: ROOT, detached: true, stdio: ['ignore', 'ignore', 'ignore', 'ipc'],
-    env: driverSubprocessEnv({ devHome: DEV_HOME, stateDir: STATE_DIR, profile, allowStaleProfile, workspace: RUN_WORKSPACE, port }),
+    env: driverSubprocessEnv({ devHome: DEV_HOME, stateDir: STATE_DIR, profile, allowStaleProfile, inspector, workspace: RUN_WORKSPACE, port }),
   });
   return new Promise((resolve) => {
     let generation;
@@ -242,10 +243,10 @@ async function stopChannelForRebuild(port) {
 
 /**
  * 自愈：重建 profile 镜像后经同一条启动面再起（不直起 dsh，漂移门照跑）。
- * @param {{ port: number, profile: string }} opts
+ * @param {{ port: number, profile: string, inspector?: boolean }} opts
  * @returns {Promise<{ ok: true, url: string } | { ok: false, reason: string, exit: number }>}
  */
-async function rebuildChannelFromDrift({ port, profile }) {
+async function rebuildChannelFromDrift({ port, profile, inspector = false }) {
   const stopped = await stopChannelForRebuild(port);
   if (!stopped.ok) return { ok: false, reason: `自愈重建中止：${stopped.detail}`, exit: 2 };
   const profileDir = join(DEV_HOME, 'profiles', profile);
@@ -255,7 +256,7 @@ async function rebuildChannelFromDrift({ port, profile }) {
   } catch (error) {
     return { ok: false, reason: `删除 profile 镜像失败（${profileDir}）：${error?.message ?? error}`, exit: 2 };
   }
-  const started = await startOwnedChannel({ port: String(port), profile });
+  const started = await startOwnedChannel({ port: String(port), profile, inspector });
   if (!started.ok) return { ok: false, reason: started.reason, exit: started.exit };
   return { ok: true, url: started.url };
 }
@@ -457,7 +458,7 @@ if (sub === 'probe') {
 }
 
 if (isCli && sub !== 'up') {
-  console.error('run-driver: 用法 node tools/channel/run-driver.mjs up [--port <p>] [--profile <p>] [--bootstrap] [--no-probe] [--force-probe] [--require-data] [--rebuild] | probe [--port <p>] [--expect-face <文本>] [--require-data] | url');
+  console.error('run-driver: 用法 node tools/channel/run-driver.mjs up [--port <p>] [--profile <p>] [--bootstrap] [--inspector] [--no-probe] [--force-probe] [--require-data] [--rebuild] | probe [--port <p>] [--expect-face <文本>] [--require-data] | url');
   process.exit(2);
 }
 
@@ -478,6 +479,7 @@ const forceProbe = has('--force-probe');
 const expectFace = arg('--expect-face', undefined);
 const requireData = has('--require-data');
 const rebuildRequested = has('--rebuild');
+const wantInspector = has('--inspector') || process.env.DSH_DEV_INSPECTOR === '1';
 
 /**
  * 漂移自愈：在飞守卫放行 → 停 + 重建镜像 + 同一条启动面同端口重跑；不放行 → 打印可直接复制的放行命令。
@@ -502,7 +504,7 @@ async function selfHealDrift(port) {
     const named = blockers.slice(0, 3).map((blocker) => blocker.sessionId).join(', ');
     console.log(`run-driver: --rebuild 显式放行（${blockers.length} 个在写回合的日志尾部会被截断${named === '' ? '' : `：${named}`}）`);
   }
-  const rebuilt = await rebuildChannelFromDrift({ port: Number(port), profile: wantProfile });
+  const rebuilt = await rebuildChannelFromDrift({ port: Number(port), profile: wantProfile, inspector: wantInspector });
   if (!rebuilt.ok) {
     console.error(`run-driver: ${rebuilt.reason}`);
     return { ok: false, blocked: false };
@@ -582,8 +584,8 @@ if (state.alive) {
     console.log(`run-driver: 自愈完成（端口 ${state.port}）`);
   }
   if (!state.alive) {
-    console.log(`run-driver: 起通道（bash tools/channel/boot-run.sh，端口 ${port}；日志 ${BOOT_LOG}）…`);
-    const started = await startOwnedChannel({ port, profile: wantProfile });
+    console.log(`run-driver: 起通道（bash tools/channel/boot-run.sh，端口 ${port}${wantInspector ? '，含 --inspector 三合一观测栈' : ''}；日志 ${BOOT_LOG}）…`);
+    const started = await startOwnedChannel({ port, profile: wantProfile, inspector: wantInspector });
     if (!started.ok) {
       console.error(`run-driver: ${started.reason}`);
       process.exit(started.exit);
@@ -629,6 +631,7 @@ const probeCacheKeyNow = () => probeCacheKeyOf({
   bootstrap: wantBootstrap,
   workspace: RUN_WORKSPACE,
   mcp: process.env.MCP_PLAYWRIGHT ?? '',
+  inspector: wantInspector ? '1' : '',
   expectFace,
   requireData,
 });

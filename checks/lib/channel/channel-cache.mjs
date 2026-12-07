@@ -185,15 +185,16 @@ export function probeSourceFingerprint(root, entry = 'tools/channel/run-driver.m
   })
 }
 
-/** probe 身份（BUG-296/297/299）：profile/bootstrap/workspace 必须进缓存键。 */
-export function probeIdentityOf({ profile, bootstrap = false, workspace = '', mcp = '' }) {
-  return [profile ?? '', bootstrap ? '1' : '0', workspace ?? '', mcp ?? ''].join('|')
+/** probe 身份（BUG-296/297/299 + --inspector 隔离）：profile/bootstrap/workspace/mcp/inspector 必须进缓存键。 */
+export function probeIdentityOf({ profile, bootstrap = false, workspace = '', mcp = '', inspector = '' }) {
+  const base = [profile ?? '', bootstrap ? '1' : '0', workspace ?? '', mcp ?? ''].join('|')
+  return inspector === '' || inspector === '0' ? base : `${base}|inspector=${inspector}`
 }
 
 /**
  * probe 缓存键的唯一构造器（BUG-327）：读与写必须用同一个函数。
  * 旧实现两处内联，写侧漏了 mcp——MCP=on 写的 GREEN 被 MCP=off 命中。
- * @param {{ packFingerprint: string, runtime?: string, devShell?: string, probeSource?: string, profile?: string, bootstrap?: boolean, workspace?: string, mcp?: string, expectFace?: string | null, requireData?: boolean }} input
+ * @param {{ packFingerprint: string, runtime?: string, devShell?: string, probeSource?: string, profile?: string, bootstrap?: boolean, workspace?: string, mcp?: string, inspector?: string, expectFace?: string | null, requireData?: boolean }} input
  */
 export function probeCacheKeyOf({
   packFingerprint: packFp,
@@ -204,10 +205,11 @@ export function probeCacheKeyOf({
   bootstrap = false,
   workspace = '',
   mcp = '',
+  inspector = '',
   expectFace = null,
   requireData = false,
 }) {
-  const identity = probeIdentityOf({ profile, bootstrap, workspace, mcp })
+  const identity = probeIdentityOf({ profile, bootstrap, workspace, mcp, inspector })
   return `${probeCacheKey({ packFingerprint: packFp, runtime, extra: `${devShell}:${probeSource}:${identity}` })}|${expectFace ?? ''}|${requireData ? '1' : '0'}`
 }
 

@@ -10,6 +10,14 @@ import { existsSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { browserCacheDirs, sortVersionsDesc } from './browser-cache.mjs'
+import {
+  BROWSER_CONSOLE_TRIPWIRE_RE,
+  DEFAULT_BROWSER_CLOCK_EPOCH_MS,
+  createConsoleTripwire,
+  installPinnedDateProxy,
+} from './browser-tripwire.mjs'
+
+export { BROWSER_CONSOLE_TRIPWIRE_RE, DEFAULT_BROWSER_CLOCK_EPOCH_MS, createConsoleTripwire }
 
 /** 真浏览器冒烟的产品口径 locale：定位器与金标准按中文录制，显式钉住而不是依赖
  *  Playwright 默认 en-US（BUG-059：文案随 locale 后中文单语定位器会整片失配）。
@@ -68,4 +76,27 @@ export async function launchChromium(chromiumApi) {
     }
     throw error
   }
+}
+
+/**
+ * 为 Playwright Page 挂载 DSH 0.2.2 四重控制台绊线（`web boot: warning` / `connection lost` /
+ * `gap repair` / `discontinuous`）与 `console.error` / `pageerror` 捕获。
+ * @param {any} page
+ */
+export function attachConsoleTripwire(page) {
+  const tripwire = createConsoleTripwire()
+  page.on('console', (/** @type {any} */ msg) => { tripwire.recordConsole(msg) })
+  page.on('pageerror', (/** @type {unknown} */ err) => { tripwire.recordPageError(err) })
+  return tripwire
+}
+
+/**
+ * 固定浏览器页面日历时间而不影响真实定时器与 rAF（对标 vendor/dsh `pinBrowserClock`）。
+ * @param {any} page
+ * @param {number} [fixedEpochMs]
+ */
+export async function pinBrowserClock(page, fixedEpochMs = DEFAULT_BROWSER_CLOCK_EPOCH_MS) {
+  const offset = fixedEpochMs - Date.now()
+  await page.addInitScript(installPinnedDateProxy, offset)
+  await page.evaluate(installPinnedDateProxy, offset)
 }

@@ -10,7 +10,7 @@
 // 为什么存在：此前切回 Agent 排查「刚才页面发生了什么」要人手串联 web.log、session-events、
 // lsof 与端口检查，且抓不到刚消散的浏览器 Toast/JS 异常。本脚本严格限定在隔离 home/state，
 // 绝不读取 ~/.dsh，并统一脱敏全部 token。
-import { existsSync, readdirSync, readFileSync, realpathSync } from 'node:fs'
+import { existsSync, readdirSync, readFileSync, realpathSync, statSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { join, resolve, dirname, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -22,6 +22,7 @@ import { findGroup, readSessionEvents, sessionLogsInGroup } from '../../checks/l
 import { sessionTitleOf } from '../../checks/lib/shared/run-state.mjs'
 import {
   evaluateControlPlane,
+  parseStartupDiagnosticLog,
   parseWebLogSummary,
   renderLiveIncident,
   summarizeActiveSessions,
@@ -263,6 +264,24 @@ const publicWebLog = {
   tail: webLog.tail,
 }
 
+const startupLogsDir = join(homeDir, 'logs')
+let startupDiagnostic = parseStartupDiagnosticLog('')
+if (existsSync(startupLogsDir)) {
+  const candidates = readdirSync(startupLogsDir)
+    .filter((name) => /^startup-.*\.log$/.test(name))
+    .map((name) => {
+      const fullPath = join(startupLogsDir, name)
+      try { return { name, fullPath, mtimeMs: statSync(fullPath).mtimeMs } } catch { return null }
+    })
+    .filter((entry) => entry !== null)
+    .sort((a, b) => b.mtimeMs - a.mtimeMs)
+  if (candidates.length > 0) {
+    try {
+      startupDiagnostic = parseStartupDiagnosticLog(readFileSync(candidates[0].fullPath, 'utf8'), candidates[0].name)
+    } catch { /* unreadable startup log treated as absent */ }
+  }
+}
+
 const report = {
   generatedAt: new Date().toISOString(),
   homeDir,
@@ -277,6 +296,7 @@ const report = {
   blackbox,
   sessions,
   webLog: publicWebLog,
+  startupDiagnostic,
 }
 
 if (jsonMode) {

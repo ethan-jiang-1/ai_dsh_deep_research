@@ -288,3 +288,22 @@ test('BUG-637 driverSubprocessEnv & run-driver 接线：透传 DSH_ALLOW_STALE_P
   const calls = src.match(/driverSubprocessEnv\(/g) ?? [];
   assert.ok(calls.length >= 3, `startOwnedChannel / mirrorDrift / syncMirror 三处均须调用 driverSubprocessEnv（实见 ${calls.length} 次）`);
 });
+
+test('DSH 0.2.2 --inspector opt-in：默认关闭，开启时透传 DSH_DEV_INSPECTOR=1、隔离缓存键并挂载三合一观测栈', async () => {
+  const { driverSubprocessEnv } = await import('../../../checks/lib/channel/run-channel.mjs');
+  const { probeCacheKeyOf } = await import('../../../checks/lib/channel/channel-cache.mjs');
+  const offEnv = driverSubprocessEnv({ baseEnv: { PATH: '/usr/bin' }, inspector: false });
+  assert.equal(offEnv.DSH_DEV_INSPECTOR, undefined, '默认不启用 inspector');
+  const onEnv = driverSubprocessEnv({ baseEnv: { PATH: '/usr/bin' }, inspector: true });
+  assert.equal(onEnv.DSH_DEV_INSPECTOR, '1', '--inspector 必须透传 DSH_DEV_INSPECTOR=1');
+
+  const kOff = probeCacheKeyOf({ packFingerprint: 'p', runtime: 'r', devShell: 'd', probeSource: 's', profile: 'deep-research', inspector: '' });
+  const kOn = probeCacheKeyOf({ packFingerprint: 'p', runtime: 'r', devShell: 'd', probeSource: 's', profile: 'deep-research', inspector: '1' });
+  assert.notEqual(kOff, kOn, '--inspector 必须与普通模式隔离探针缓存键');
+
+  const body = read('tools/channel/boot-run-body.sh');
+  assert.match(body, /DSH_DEV_INSPECTOR:-0/, 'boot-run-body.sh 必须默认关闭 inspector');
+  assert.ok(body.includes('@deepseek-ai/dsh-experimental-inspector'), 'overlay 须挂载 experimental-inspector');
+  assert.ok(body.includes('@deepseek-ai/dsh-experimental-session-inspector'), 'overlay 须挂载 session-inspector');
+  assert.ok(body.includes('@deepseek-ai/dsh-experimental-client-ui-stats'), 'overlay 须挂载 client-ui-stats');
+});

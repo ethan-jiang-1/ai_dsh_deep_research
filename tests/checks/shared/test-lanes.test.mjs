@@ -119,21 +119,28 @@ test('④ 可见性：默认回归零 skip/only/todo（RE-03 防放水：跳过/
   assert.deepEqual(hits, [], '默认回归不允许 skip/only/todo；聚焦或跳过会静默缩减回归面')
 })
 
-test('⑤ DSH Web 车道卫生：所有启动 Chromium 的 checks/smoke/*.entry.mjs 必须监听 pageerror', () => {
+test('⑤ DSH Web 车道卫生：所有启动 Chromium 的 checks/smoke/*.entry.mjs 必须监听 pageerror 与四重 console.warn 绊线', () => {
   const smokeDir = join(ROOT, 'checks', 'smoke')
   const entries = readdirSync(smokeDir).filter((n) => n.endsWith('.entry.mjs')).sort()
   const browserEntries = []
-  const missing = []
+  const missingPageError = []
+  const missingTripwire = []
   for (const name of entries) {
     const src = readFileSync(join(smokeDir, name), 'utf8')
     if (!/\blaunchChromium\b/.test(src)) continue
     browserEntries.push(name)
-    if (!/\.on\(\s*['"]pageerror['"]/.test(src)) missing.push(name)
+    if (!/\.on\(\s*['"]pageerror['"]/.test(src)) missingPageError.push(name)
+    if (!/\battachConsoleTripwire\b/.test(src)) missingTripwire.push(name)
   }
   assert.ok(browserEntries.length >= 3, `防空语料：Chromium 入口过少（${browserEntries.length}）`)
   assert.deepEqual(
-    missing,
+    missingPageError,
     [],
-    `以下真浏览器入口未监听 pageerror（DSH 2026-07-24 web-gui-browser-e2e-lane 纪律：未捕获异常不得被绿灯吞掉）：${missing.join(', ')}`,
+    `以下真浏览器入口未监听 pageerror（DSH 2026-07-24 web-gui-browser-e2e-lane 纪律：未捕获异常不得被绿灯吞掉）：${missingPageError.join(', ')}`,
+  )
+  assert.deepEqual(
+    missingTripwire,
+    [],
+    `以下真浏览器入口未接入 attachConsoleTripwire 四重 warn 绊线（web boot: warning / connection lost / gap repair / discontinuous）：${missingTripwire.join(', ')}`,
   )
 })

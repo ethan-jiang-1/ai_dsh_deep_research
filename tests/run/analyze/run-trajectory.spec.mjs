@@ -234,3 +234,36 @@ test('EXP-051 run-trajectory：并行 analyst Wave 派发描述含 "claim" 不�
   })
   assert.equal(report.smells.some((x) => x.code === 'orchestration-drift'), false, 'analyst Wave 并行取证描述含 claim 不得误判为 claim 复核批次')
 })
+
+test('DSH 0.2.2 formatSessionMarkdown：纯函数把会话事件渲染为带标题与可读引用的复盘 Markdown', async () => {
+  const { formatSessionMarkdown } = await import('../../../vendor/dsh/packages/session-query/session-log-export/src/markdown.ts')
+  const md = formatSessionMarkdown(/** @type {any} */ ([
+    { type: 'session/title', seq: 0, time: 1000, data: { title: 'Deep Research 复盘样张' } },
+    { type: 'turn/start', seq: 1, time: 1001, data: { turn: 1 } },
+    {
+      type: 'user/message',
+      seq: 2,
+      time: 1002,
+      data: { role: 'user', id: 'u1', source: { kind: 'user' }, content: [{ type: 'text', text: '调研 DSH 0.2.2 能力' }] },
+      surfaceOp: 'append',
+    },
+    {
+      type: 'assistant/message',
+      seq: 3,
+      time: 1003,
+      data: {
+        turn: 1,
+        step: 1,
+        stream: [],
+        message: { role: 'assistant', id: 'a1', source: { kind: 'model' }, content: [{ type: 'text', text: '已整理完成五件套方案。' }] },
+      },
+      surfaceOp: 'append',
+    },
+    { type: 'turn/end', seq: 4, time: 1004, data: { turn: 1, reason: { kind: 'completed' } } },
+  ]), '/tmp/demo/session.v4.jsonl')
+  assert.match(md, /# Deep Research 复盘样张/)
+  assert.match(md, /> 调研 DSH 0\.2\.2 能力/)
+  assert.match(md, /已整理完成五件套方案。/)
+  assert.match(md, /Session file:/)
+  assert.ok(md.endsWith('\n') && !md.endsWith('\n\n'), 'formatSessionMarkdown 须恰以单个换行结尾')
+})

@@ -5,7 +5,7 @@ intent: "以 Repo Owner 视角全面盘点本仓既有验证与观测资产，�
 
 # DSH 0.2.2-rc.5 测试、探针、检测、端到端与日志侦测能力借鉴评估
 
-> 基线锚点：本仓分支 `feat/upgrade-dsh-0.2.2`（`dsh-deep-research-pack` `0.4.0`），`vendor/dsh` 钉位由 `b830ec950faba0a46dda564be3e2d854afed94f1`（`0.2.1` 线）升级至 `9c2670d3bce5275e0d1610272958121af87787bb`（`dsh-v0.2.2-rc.5`），上游跨度 **15,101 次提交**（其中 `test-support/`、`apps/web/tests/`、`session-query/`、`inspector*`、`docs/testing.md` 等工程基础设施面共变动 545 个文件、净增 28,244 行）。
+> 基线锚点：本仓分支 `feat/upgrade-dsh-0.2.2`（`dsh-deep-research-pack` `0.4.0`），`vendor/dsh` 钉位由旧基线 `b830ec95`（`0.2.1` 线）升级至 `9c2670d3bce5275e0d1610272958121af87787bb`（`dsh-v0.2.2-rc.5`），上游跨度 **15,101 次提交**（其中 `test-support/`、`apps/web/tests/`、`session-query/`、`inspector*`、`docs/testing.md` 等工程基础设施面共变动 545 个文件、净增 28,244 行）。
 >
 > 范围纪律：本文只做只读调研与方案评估，不修改任何代码、测试、门禁、脚本或 `vendor/dsh`。
 

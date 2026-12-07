@@ -1,13 +1,8 @@
 #!/usr/bin/env node
 // client-load.entry.mjs — 驾驶舱真浏览器**薄装配冒烟**（keyless，D60 宪章）。
-// 逻辑/状态机/坏回执/活流已下沉至秒级进程内回归（`browser-plugin.spec` / `cockpit-truth-matrix.spec` / `remote-stream-cockpit.spec`）。
-// 本入口只守真 Chromium + DSH Web 进程组装后的 7 条边界：
-//   ① boot 零 "Failed to load plugins" / 零 pageerror / 零 console·HTTP 错 + lib/client.js 实载；
-//   ② 首屏 Preview Notice + seed 凭据 onboarding 可关 + 零选择器装配合同（Host 名册/零写盘/无选择器）；
-//   ③ 绑定会话（openSessionById）：无 StartCard + Host researchRun 标 + 顶栏胶囊 + 右栏「研究状态」真 CSS 轨道/磁盘对账；
-//   ④ 「终稿」页签：Act 4B 自动宽幕精读 + `← 返回对话分屏` + 合一工具栏 + 真 CSS 滚动口 + 核查清单；
-//   ⑤ ContextMeter C1 活 DOM 隐藏命中 + 纯自动态默认胶囊静默隐身；右栏官方引导页与嵌入式「推理脉络」切换；
-//   ⑥ 未绑定会话负例：无跨会话串台；⑦ 全局二段式「研究工作台」：全部研究智库 + 研究打法与偏好（含 `--seed` `/research-defaults` 写盘往返、8 视角抽屉与 3 视口几何）。
+// 逻辑/状态机/坏回执/活流已下沉至秒级进程内回归；本入口只守真 Chromium + DSH Web 组装边界：
+//   ① boot/四重 warn 绊线/pageerror/console/HTTP + lib/client.js 实载；② Preview Notice + 零选择器 + 拖拽区神谕；
+//   ③ 绑定会话/状态轨/终稿宽幕精读/核查清单/ContextMeter C1；④ 未绑定负例/研究工作台/WS 断连保草稿。
 // 用法：node --import tsx/esm checks/smoke/client-load.entry.mjs [--port <free>] [--session <标题>] [--seed <dir|name>]
 import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { execFileSync } from 'node:child_process'
@@ -21,13 +16,14 @@ import { bootOnFreePort } from '../lib/shared/boot-port.mjs'
 import { parsePort } from '../lib/shared/port.mjs'
 import { authenticate, bootWeb, makeRpc } from '../lib/shared/web-harness.mjs'
 import { assertVendorArtifacts, ARTIFACT_REMEDY } from '../lib/harness/vendor-artifacts.mjs'
-import { SMOKE_LOCALE, launchChromium, loadChromium } from '../lib/harness/playwright.mjs'
+import { SMOKE_LOCALE, attachConsoleTripwire, launchChromium, loadChromium, pinBrowserClock } from '../lib/harness/playwright.mjs'
 import { clientHistoryWindow, projectKey, readSessionEvents, researchWorkspaceGroup } from '../lib/shared/session-log.mjs'
 import { availableMemoryMBFromMeminfo, availableMemoryMBFromVmStat, classifyHostHealth, HOST_HEALTH_HINT, isHostUnhealthyVerdict, shouldSkipClientLoadStartup } from '../lib/harness/host-health.mjs'
 import { acquireRunLock, releaseRunLock } from '../lib/harness/run-lock.mjs'
 import { assertBlankHeroBrand, dismissCredentialOnboarding, materializeSeedHome, resolveSeedFixture, seedFixtureSize } from './client-load-seed.support.mjs'
 import { prepareClientLoadReference } from './client-load-reference.support.mjs'
 import { auditBlankHeroScene, auditContextMeterAndAutoDefaults, auditFinalTocAndPrint, auditHubMethodsTab, auditZeroPresetSurface } from './client-load-audit.support.mjs'
+import { auditWindowDragRegions, installWebSocketRecoveryHarness } from './client-load-resilience.support.mjs'
 import { dismissPreviewNotice, expandGroup, openSessionById, SIDEBAR_GROUP_CANDIDATES, TAB_TEXT, tabTitleIndex } from '../lib/shared/web-ui-nav.mjs'
 import { deriveAnchors } from '../../packages/deep-research-pack/src/lib/events/hitl-fold.ts'
 import { deliveryFromReceipt, latestFinalDelivery } from '../../packages/deep-research-pack/src/lib/run/final-target.ts'
@@ -293,15 +289,13 @@ try {
   browser = await launchChromium(chromium)
   page = await browser.newPage({ locale: SMOKE_LOCALE })
   const urls = []
+  const tripwire = attachConsoleTripwire(page)
+  const wsHarness = await installWebSocketRecoveryHarness(page)
   page.on('pageerror', (err) => pageErrors.push(String(err)))
   page.on('console', (msg) => { if (msg.type() === 'error') consoleErrors.push(msg.text()) })
-  page.on('response', (r) => {
-    urls.push(r.url())
-    if (r.status() >= 400 && httpFailures.length < 50) httpFailures.push({ status: r.status(), url: r.url(), step: lastStep })
-  })
-  page.on('requestfailed', (req) => {
-    if (httpFailures.length < 50) httpFailures.push({ status: 'failed', url: req.url(), error: req.failure()?.errorText ?? null, step: lastStep })
-  })
+  await pinBrowserClock(page)
+  page.on('response', (r) => { urls.push(r.url()); if (r.status() >= 400 && httpFailures.length < 50) httpFailures.push({ status: r.status(), url: r.url(), step: lastStep }) })
+  page.on('requestfailed', (req) => { if (httpFailures.length < 50) httpFailures.push({ status: 'failed', url: req.url(), error: req.failure()?.errorText ?? null, step: lastStep }) })
 
   await page.goto(`${base}/?token=${token}`, { waitUntil: 'domcontentloaded' })
   await page.waitForFunction(() => /New Research|新研究|New Session|新会话/.test(document.body?.innerText ?? ''), null, { timeout: RENDER_TIMEOUT_MS }).catch(() => {})
@@ -319,6 +313,7 @@ try {
   const heroCheck = await assertBlankHeroBrand(page, { title: 'Orca 深度研究', badge: '研究助手' })
   step(heroCheck.ok, '空白首屏 Hero 显示 Orca 深度研究 · 研究助手且隐藏原生探索未至之境/预览版', heroCheck.detail)
   await auditBlankHeroScene(page, COCKPIT_HOST_OVERRIDE_SELECTORS['blank-hero'], step, wait)
+  await auditWindowDragRegions(page, 'blank-hero', step)
   const newBtnOk = await page.locator('[data-testid="research-sidebar-new"]').first().isVisible({ timeout: 5_000 }).catch(() => false)
   const browserOk = await page.locator('[data-testid="research-sidebar-browser"]').first().isVisible({ timeout: 5_000 }).catch(() => false)
   step(newBtnOk && browserOk, '左栏研究薄壳「新研究」主钮与三段式参谋台已挂载', `new=${newBtnOk} browser=${browserOk}`)
@@ -505,8 +500,9 @@ try {
     }
   }
 
-  // ── 收口卫生门：全程零 pageerror / 零 loader·非资源 console / 零非预期 HTTP 错 ──
-  step(pageErrors.length === 0, '全程零未捕获 pageerror', pageErrors.slice(0, 2).join(' | ').slice(0, 200))
+  await wsHarness.verifyDropAndRecover(step, tripwire)
+  // ── 收口卫生门：全程零 pageerror / 零四重 warn 绊线 / 零 loader·非资源 console / 零非预期 HTTP 错 ──
+  step(pageErrors.length === 0 && tripwire.warnings.length === 0, '全程零未捕获 pageerror 与四重 console.warn 绊线', [...pageErrors, ...tripwire.warnings].slice(0, 2).join(' | ').slice(0, 200))
   const loaderErrs = consoleErrors.filter((t) => t.includes('failed to apply loader entry'))
   const otherConsole = consoleErrors.filter((t) => !t.includes('failed to apply loader entry') && !t.startsWith('Failed to load resource:'))
   const badHttp = httpFailures.filter((f) => !(f.status === 404 && String(f.url).includes('/api/changes.summary?')) && !(f.status === 'failed' && f.error === 'net::ERR_ABORTED' && String(f.url).includes('/api/workspaceFiles/list')))

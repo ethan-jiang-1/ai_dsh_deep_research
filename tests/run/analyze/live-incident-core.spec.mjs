@@ -3,6 +3,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import {
   evaluateControlPlane,
+  parseStartupDiagnosticLog,
   parseWebLogSummary,
   renderLiveIncident,
   summarizeActiveSessions,
@@ -126,4 +127,65 @@ test('evaluateControlPlane 识别幽灵监听与健康通道，renderLiveInciden
   assert.match(rendered, /## 5\. web\.log 尾部/)
   assert.match(rendered, /当前会话已被占用/)
   assert.match(rendered, /\[drt_ai-test\]/)
+})
+
+test('parseStartupDiagnosticLog & renderLiveIncident：提取未激活插件、跨 scope 缺失服务并脱敏密钥', () => {
+  const sample = [
+    'WARNING: Raw diagnostics may contain configuration or credential values from plugin errors.',
+    '',
+    '{',
+    "  timestamp: '2026-12-07T01:02:03.000Z',",
+    "  dshVersion: '0.2.2-rc.5',",
+    "  profile: 'deep-research',",
+    "  error: StartupError [Error]: 1 entry did not activate (token=sk-proj-secretValue1234567890) {",
+    "    [message]: '1 entry did not activate (Bearer secretBearerToken12345)',",
+    '    composition: {',
+    '      plugins: [',
+    "        { id: 'sandbox-policy', module: '@deepseek-ai/dsh-sandbox', state: 'pending', missing: [ 'headlessStartup' ] }",
+    '      ],',
+    '      services: [',
+    "        { consumer: 'sandbox-policy', service: 'headlessStartup', providers: [ { entry: 'other', state: 'active', visibility: 'other-scope' } ] }",
+    '      ]',
+    '    }',
+    '  }',
+    '}',
+  ].join('\n')
+
+  const parsed = parseStartupDiagnosticLog(sample, 'startup-2026-12-07.log')
+  assert.equal(parsed.exists, true)
+  assert.equal(parsed.dshVersion, '0.2.2-rc.5')
+  assert.equal(parsed.profile, 'deep-research')
+  assert.doesNotMatch(parsed.errorSummary ?? '', /secretBearerToken12345/)
+  assert.equal(parsed.inactivePlugins.length, 1)
+  assert.deepEqual(parsed.inactivePlugins[0], {
+    id: 'sandbox-policy',
+    module: '@deepseek-ai/dsh-sandbox',
+    state: 'pending',
+    missing: ['headlessStartup'],
+  })
+  assert.deepEqual(parsed.missingServices, [
+    { consumer: 'sandbox-policy', service: 'headlessStartup', visibility: 'other-scope' },
+  ])
+  assert.equal(parseStartupDiagnosticLog('').exists, false)
+
+  const rendered = renderLiveIncident({
+    generatedAt: '2026-12-07T01:05:00Z',
+    homeDir: '/repo/runtime/harness-home',
+    stateDir: '/repo/runtime/smoke-workspace',
+    workspaceDir: '/repo/research-workspace',
+    controlPlane: { effectivePort: 3083, portListeners: [], anomalies: [], healthy: true },
+    driverPid: null,
+    driverAlive: false,
+    stateLock: { exists: false, path: '/tmp/lock', owners: [] },
+    homeLock: { exists: false, path: '/tmp/lock2', owners: [] },
+    sessionLocks: { status: 'clear', holders: [], reason: null },
+    blackbox: { source: 'absent', events: [] },
+    sessions: [],
+    webLog: { exists: false, port: null, redactedUrl: null, isolationAnnounced: false, warnErrorLines: [], tail: [] },
+    startupDiagnostic: parsed,
+  })
+  assert.match(rendered, /## 6\. 最近启动诊断日志/)
+  assert.match(rendered, /sandbox-policy.*missing=\[headlessStartup\]/)
+  assert.match(rendered, /providerVisibility=other-scope/)
+  assert.doesNotMatch(rendered, /secretValue1234567890|secretBearerToken12345/)
 })

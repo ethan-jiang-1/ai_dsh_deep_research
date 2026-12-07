@@ -24,16 +24,24 @@ test('credentialsPresent：只有凭据文件是常规文件才 true', (t) => {
   assert.equal(credentialsPresent(''), false);
 });
 
-test('scrubbedEnv：密钥类变量一律丢掉，普通变量保留', () => {
-  const out = scrubbedEnv({}, {
+test('scrubbedEnv：密钥类与 8 个代理环境变量一律丢掉，普通变量与显式白名单保留', () => {
+  const out = scrubbedEnv({ NO_PROXY: '127.0.0.1' }, {
     PATH: '/bin',
     HOME: '/home/x',
     DEEPSEEK_API_KEY: 'sk-secret',
     GITHUB_TOKEN: 'tok-secret',
     DB_PASSWORD: 'pw-secret',
     APP_SECRET: 's-secret',
+    HTTP_PROXY: 'http://127.0.0.1:7890',
+    http_proxy: 'http://127.0.0.1:7890',
+    HTTPS_PROXY: 'http://127.0.0.1:7890',
+    https_proxy: 'http://127.0.0.1:7890',
+    ALL_PROXY: 'socks5://127.0.0.1:7891',
+    all_proxy: 'socks5://127.0.0.1:7891',
+    NO_PROXY: 'localhost',
+    no_proxy: 'localhost',
   });
-  assert.deepEqual(out, { PATH: '/bin', HOME: '/home/x' });
+  assert.deepEqual(out, { PATH: '/bin', HOME: '/home/x', NO_PROXY: '127.0.0.1' });
 });
 
 test('scrubbedEnv：调用点显式白名单覆盖清洗结果（先洗再加白）', () => {

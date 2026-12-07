@@ -290,6 +290,10 @@ if [ "${DSH_DEV_DIAG:-1}" = "1" ]; then
 else
   echo "boot-run: dev 黑匣子诊断已关（DSH_DEV_DIAG=0）"
 fi
+if [ "${DSH_DEV_INSPECTOR:-0}" = "1" ]; then
+  DEV_OVERLAY_ITEMS+=("inspector")
+  echo "boot-run: dev 三合一观测栈（inspector + session-inspector + client-ui-stats）→ dev 覆盖层（${DEV_OVERLAY}；仅本机调试，默认关）"
+fi
 
 if [ "${#DEV_OVERLAY_ITEMS[@]}" -gt 0 ]; then
   {
@@ -320,6 +324,21 @@ MCPROW
         logPath: '$STATE_DIR/dev-blackbox.jsonl'
     # END dev-tab-diag-block
 DIAGROW
+    fi
+    if [ "${DSH_DEV_INSPECTOR:-0}" = "1" ]; then
+      cat <<INSPECTORROWS
+    # BEGIN dev-inspector-block
+    - id: experimental-inspector
+      name: '@deepseek-ai/dsh-experimental-inspector'
+      disabled: false
+      config:
+        captureFetch: true
+    - id: session-inspector
+      name: '@deepseek-ai/dsh-experimental-session-inspector'
+    - id: client-ui-stats
+      name: '@deepseek-ai/dsh-experimental-client-ui-stats'
+    # END dev-inspector-block
+INSPECTORROWS
     fi
   } > "$DEV_OVERLAY"
   PATCH_ARGS=(--patch "$DEV_OVERLAY")

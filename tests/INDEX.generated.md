@@ -21,7 +21,7 @@
 | analyze | `checks/lib/analyze/stream-diagnostics-core` | `tests/run/analyze/stream-diagnostics.spec.mjs` |
 | analyze | `checks/lib/analyze/unconsumed-evidence` | `tests/run/analyze/unconsumed-evidence.spec.mjs` |
 | channel | `checks/lib/channel/ask-drive` | `tests/run/channel/ask-drive.spec.mjs` |
-| channel | `checks/lib/channel/channel-cache` | `tests/run/channel/channel-cache.spec.mjs` |
+| channel | `checks/lib/channel/channel-cache` | `tests/run/channel/channel-cache.spec.mjs`<br>`tests/run/channel/run-driver-contract.spec.mjs` |
 | channel | `checks/lib/channel/dev-blackbox` | `tests/run/channel/dev-blackbox.spec.mjs` |
 | channel | `checks/lib/channel/hitl-card-driver` | `tests/run/channel/ask-drive.spec.mjs` |
 | channel | `checks/lib/channel/inject-reconcile` | `tests/run/channel/inject-reconcile.spec.mjs` |
@@ -53,6 +53,7 @@
 | gates | `checks/lib/gates/strategy-core` | `tests/run/gates/strategy-core.spec.mjs` |
 | gates | `checks/lib/gates/verdict-audit-core` | `tests/contracts/skill-parser-contract.spec.mjs`<br>`tests/run/gates/text-encoding-equivalence.spec.mjs`<br>`tests/run/gates/verdict-audit-fixture.spec.mjs`<br>`tests/run/gates/verdict-audit.spec.mjs` |
 | harness | `checks/lib/harness/browser-cache` | `tests/run/harness/browser-cache.spec.mjs` |
+| harness | `checks/lib/harness/browser-tripwire` | `tests/run/harness/browser-tripwire.spec.mjs` |
 | harness | `checks/lib/harness/change-scope-route` | `tests/checks/harness/change-scope-route.test.mjs` |
 | harness | `checks/lib/harness/clean-room` | — |
 | harness | `checks/lib/harness/clean-room-policy` | `tests/checks/harness/clean-room-policy.test.mjs` |

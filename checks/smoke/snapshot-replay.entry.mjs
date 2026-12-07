@@ -23,7 +23,7 @@ import { compareWorkspaceTrees, isolatedCwd, prepareIsolatedCwd, readExpectedTre
 import { captureReadyOf, compareLoopSpine, compareReplayRequests, compareReplaySettlements, unjudgedInjectionKinds, unexpectedInjectionKinds, sentinelInAssistantText, turnCompleted } from '../lib/shared/replay-request.mjs';
 import { PIN_FILES, pinEvents, pinLog, restoreEvents, serializeEvents, serializeSystemPin, serializeToolsPin } from '../lib/shared/replay-pins.mjs';
 import { positionRoots, projectLog } from '../lib/shared/replay-project.mjs';
-import { SMOKE_LOCALE, loadChromium, launchChromium } from '../lib/harness/playwright.mjs';
+import { SMOKE_LOCALE, attachConsoleTripwire, loadChromium, launchChromium } from '../lib/harness/playwright.mjs';
 import { dismissPreviewNotice, openSessionById } from '../lib/shared/web-ui-nav.mjs';
 import { profileLayerIssues, runtimeVersionOf } from '../lib/shared/profile-health.mjs';
 import { acquireRunLock, releaseRunLock } from '../lib/harness/run-lock.mjs';
@@ -409,6 +409,7 @@ for (const { face, scene } of SCENES) {
       try {
         const page = await browser.newPage({ locale: SMOKE_LOCALE });
         const pageErrors = [];
+        const tripwire = attachConsoleTripwire(page);
         page.on('pageerror', (err) => { pageErrors.push(String(err)); });
         await page.goto(`${base}/?token=${token}`, { waitUntil: 'domcontentloaded' });
         await page.waitForFunction(() => (document.body?.innerText ?? '').includes('New Session'), null, { timeout: RENDER_TIMEOUT_MS }).catch(() => {});
@@ -418,8 +419,10 @@ for (const { face, scene } of SCENES) {
         // reload 回干净列表态（改名后侧栏重排，直接找行会点到 stale 元素——client-load.entry 同款教训）。
         // ⚠ reload 会带回首访模态（全屏 _mask_ 盖住一切控件，不关则行点击全打在遮罩上静默失效）——
         //   关模态必须在 reload **之后**（首跑没 reload 才侥幸过）。
+        const reloadWarnStart = tripwire.warnings.length;
         await page.reload({ waitUntil: 'domcontentloaded' });
         await page.waitForFunction(() => (document.body?.innerText ?? '').includes('New Session'), null, { timeout: RENDER_TIMEOUT_MS }).catch(() => {});
+        tripwire.acknowledgeReloadConnectionLoss(reloadWarnStart);
         await sleep(1500);
         const cont2 = page.getByRole('button', { name: /continue/i }).first();
         if (await cont2.isVisible({ timeout: 10_000 }).catch(() => false)) await cont2.click({ timeout: 6000 }).catch(() => {});
@@ -521,7 +524,7 @@ for (const { face, scene } of SCENES) {
               .map((el) => `${(el.getAttribute('data-chat-call-id') ?? '').slice(0, 14)}:${(el.textContent ?? '').trim().slice(0, 40)}`));
           step(cardList.length > 0, `[${face}/${sc.id}] C1 对话流研究语义卡提取非空（防空语料——空提取 = 假绿）`,
             `${cardList.length} 卡；chat 调用锚 ${anchors.length} 个${anchors.length > 0 ? `：${anchors.slice(0, 4).join(' / ')}` : ''}`);
-          step(pageErrors.length === 0, `[${face}/${sc.id}] 页面无未捕获 pageerror`, pageErrors.slice(0, 2).join(' | ').slice(0, 200));
+          step(pageErrors.length === 0 && tripwire.warnings.length === 0, `[${face}/${sc.id}] 页面无未捕获 pageerror 与四重 console.warn 绊线`, [...pageErrors, ...tripwire.warnings].slice(0, 2).join(' | ').slice(0, 200));
           // 「研究状态」页签：展开右栏 + 点 guide 胶囊（client-load.entry 同款配方）
           const expand = page.getByRole('button', { name: /Open right sidebar|打开右侧边栏/i });
           if (await expand.count() > 0) await expand.first().click({ timeout: 8000 }).catch(() => {});
