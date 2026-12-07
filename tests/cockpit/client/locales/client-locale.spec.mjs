@@ -21,7 +21,7 @@ import {
 } from '../../../../packages/deep-research-pack/src/client/locales/preset-fallback.ts';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..', '..');
-const INDEX = readFileSync(join(ROOT, 'packages', 'deep-research-pack', 'src', 'client', 'index.ts'), 'utf8');
+const INDEX = readFileSync(join(ROOT, 'packages', 'deep-research-pack', 'src', 'client', 'apply.ts'), 'utf8');
 
 test('locale 字典：zh 与 en 键集一致，无空值', () => {
   assert.equal(AGENT_PRESET_LOCALE_NS, 'settings.agentPreset');

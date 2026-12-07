@@ -8,7 +8,7 @@ import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import { finalAddressOf } from '../../lib/run/final-target.ts'
 import { evidenceAddressOf } from '../../lib/run/evidence-card.ts'
 import { DSH_FILES_TAB_KIND, RESEARCH_STATUS_TAB_KIND } from './keys.ts'
-import type { HubTab } from '../research-hub/ResearchHubPanel.tsx'
+import type { HubTab } from './hub-types.ts'
 import type { RequestedStatusViewStore, StatusViewRequest } from './status-types.ts'
 import {
   buildMemberSessionTarget,

@@ -329,8 +329,8 @@ test('BUG-475 ResearchStatusTab：running 队员仅渲染 1 枚跳转钮且置�
   assert.deepEqual(openedMembers, [['lead-1', 'm1']])
 })
 
-test('BUG-475 ResearchStatusTitle：切会话立即复位 hitl、切 zh↔en 标题实时刷新且 index.ts 声明 locale', async () => {
-  const indexSource = readFileSync(join(ROOT, 'packages/deep-research-pack/src/client/index.ts'), 'utf8')
+test('BUG-475 ResearchStatusTitle：切会话立即复位 hitl、切 zh↔en 标题实时刷新且 apply.ts 声明 locale', async () => {
+  const indexSource = readFileSync(join(ROOT, 'packages/deep-research-pack/src/client/apply.ts'), 'utf8')
   const titleRegIdx = indexSource.indexOf('RESEARCH_TITLE_SLOT, () => [')
   assert.ok(titleRegIdx >= 0, '找不到 RESEARCH_TITLE_SLOT 注册块')
   const titleRegSlice = indexSource.slice(titleRegIdx, titleRegIdx + 360)

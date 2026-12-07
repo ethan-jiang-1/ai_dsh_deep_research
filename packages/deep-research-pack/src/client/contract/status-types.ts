@@ -2,11 +2,12 @@
 // 被谁消费：本目录 useMemberActivity.ts 与 ResearchStatusTab 件 两消费方。
 // 怎么不改坏：FollowTarget 的 subagent 父地址形态是 host 守卫要求（纯 id 被拒——2026-10-11
 // 实测），改形状须连 follow 调用方与 vendor sessionAddress() 语义一起重校。
+import type { ReactNode } from 'react'
 import type { InputActions } from '@deepseek-ai/dsh-client-ui-conversation/client'
 import type { PropsLocale, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import type { SUBAGENT_ORIGIN_KEY } from './keys.ts'
-import type { DefaultsStore } from '../defaults/store.ts'
+import type { DefaultsStore } from './defaults-contract.ts'
 import type { RunSource } from '../../lib/run/run-context.ts'
 import type { RunStep, RunStepInputs } from '../../lib/run/run-fold.ts'
 import type { ProtocolFace } from '../../lib/run/protocol-fold.ts'
@@ -61,6 +62,16 @@ export interface ResearchStatusTabInjected {
   readonly inputActions?: InputActions
   /** 可选项目默认只读源（Act 2A 立项对齐期在存在已设偏好时淡雅呈现继承基线；无默认时静默）。 */
   readonly defaultsStore?: DefaultsStore
+  /** 嵌入式推理脉络插槽（由 apply.ts 装配，切断 status → graph 跨域直接引用）。 */
+  readonly renderGraphTab?: (slot: EmbeddedGraphTabSlotProps) => ReactNode
+}
+
+/** 态势台嵌入式推理脉络插槽入参。 */
+export interface EmbeddedGraphTabSlotProps {
+  readonly runtimeProps: ResearchStatusTabProps
+  readonly onRegisterRefresh: (fn: (() => void) | null) => void
+  readonly focusNodeId: string | null
+  readonly focusRevision: number
 }
 
 /** 活标题注入面：只需要 journal 流（挂起谓词）——标题不读文件、不开面。 */

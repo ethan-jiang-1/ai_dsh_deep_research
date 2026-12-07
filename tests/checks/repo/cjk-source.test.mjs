@@ -156,8 +156,8 @@ test('BUG-069 内置内容的显示位必须经 builtin-display（定向源面�
   assert.doesNotMatch(read('client/method-library/coach-prompts.ts'), /builtin-display/, 'coach-prompts 是模型面，不得引用显示投影')
 
   // ⑦ 方法编辑标题随 locale：装配面挂了 locale 订阅（会话开着切界面也迁移，不只是下次打开）。
-  assert.match(read('client/index.ts'), /scoped\.locale\.subscribe\(\(\) => \{ void migrateKnownCoachTitles\(\) \}\)/,
-    'index.ts 必须在 locale 快照变化时调用 migrateKnownCoachTitles')
+  assert.match(read('client/apply.ts'), /scoped\.locale\.subscribe\(\(\) => \{ void migrateKnownCoachTitles\(\) \}\)/,
+    'apply.ts 必须在 locale 快照变化时调用 migrateKnownCoachTitles')
 })
 
 test('允许清单：每件都存在（防清单腐烂）', () => {

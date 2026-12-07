@@ -13,7 +13,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
-import type { PropsLocale, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots'
+import type { PropsLocale } from '@deepseek-ai/dsh-client-ui-slots'
 import type { MethodLibraryCoachEvent } from '../../lib/method-library/method-library-events.ts'
 import type { SourcePreview } from '../../lib/method-library/method-library-source.ts'
 import type { MethodLibraryReadResult } from '../../lib/method-library/method-library-read.ts'
@@ -74,14 +74,14 @@ export interface MethodLibraryInjected {
   readonly readPreview: (sessionId: SessionId, path: string, signal: AbortSignal) => Promise<SourcePreview>
 }
 
-export type MethodLibraryViewProps = PropsRuntime<'conversation.view'> & PropsLocale<'deepResearchPack'> & MethodLibraryInjected & {
+export type MethodLibraryViewProps = { readonly sessionId: SessionId } & PropsLocale<'deepResearchPack'> & MethodLibraryInjected & {
   /** 可选宿主离场守卫注册（Hub 切 tab / 返回对话前检查保存锁与未保存草稿；BUG-480）。 */
   readonly registerLeaveGuard?: (guard: (() => MethodLibraryLeaveStatus) | null) => void
 }
 
 /**
  * 主界面「方法库」tab。
- * @param props - conversation.view 标准 props + workspace reads and Method Editor session injection.
+ * @param props - 会话 ID、locale 词典、方法库读取/Method Editor 注入面。
  */
 export function MethodLibraryView(props: MethodLibraryViewProps): ReactNode {
   const { sessionId, t, readLibrary, listDir, readPreview, sendCoach, watchCoach, registerLeaveGuard } = props

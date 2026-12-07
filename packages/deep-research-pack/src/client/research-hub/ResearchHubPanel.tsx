@@ -11,10 +11,7 @@ import {
   type ResearchSessionsSnapshotLike,
   type RunSessionMatch,
 } from '../../lib/events/research-projection.ts'
-import { MethodLibraryView, type MethodLibraryInjected, type MethodLibraryViewProps } from '../method-library/MethodLibraryView.tsx'
-import type { MethodLibraryLeaveStatus } from '../method-library/model.ts'
-import { DefaultsPanel } from '../defaults/DefaultsPanel.tsx'
-import type { DefaultsStore } from '../defaults/store.ts'
+import type { HubTab, HubTabRequest, MethodLibraryLeaveStatus } from '../contract/hub-types.ts'
 import { OrcaMark } from '../contract/BrandMark.tsx'
 import {
   EMPTY_SELECTED_WORKSPACE_OBSERVABLE,
@@ -31,20 +28,25 @@ import { RunsView } from './RunsView.tsx'
 import { LensesView } from './LensesView.tsx'
 import css from './hub.module.css'
 
-export type HubTab = 'runs' | 'methods' | 'lenses'
+export type { HubTab, HubTabRequest }
 
 type VisualHubTab = 'runs' | 'methods'
 
-export interface HubTabRequest {
-  readonly get: () => HubTab | null
-  readonly clear: () => void
-  readonly subscribe: (listener: () => void) => () => void
+export interface HubDefaultsSlotProps {
+  readonly sessionId: SessionId
+  readonly t: PropsLocale<'deepResearchPack'>['t']
+}
+
+export interface HubMethodLibrarySlotProps {
+  readonly sessionId: SessionId
+  readonly t: PropsLocale<'deepResearchPack'>['t']
+  readonly registerLeaveGuard: (guard: (() => MethodLibraryLeaveStatus) | null) => void
 }
 
 export interface ResearchHubInjected {
   readonly runSource: (sessionId: SessionId) => RunSource
-  readonly methodLibrary: MethodLibraryInjected
-  readonly defaultsStore?: DefaultsStore
+  readonly renderDefaultsPanel?: (slot: HubDefaultsSlotProps) => ReactNode
+  readonly renderMethodLibrary?: (slot: HubMethodLibrarySlotProps) => ReactNode
   readonly requestedTab?: HubTabRequest
   readonly openSession?: (sessionId: SessionId) => void
   readonly openStatus?: (expectedSessionId?: SessionId) => void
@@ -73,7 +75,7 @@ export function ResearchHubIcon({ size }: PropsRuntime<'sidebar.panellist'>): Re
  */
 export function ResearchHubPanel(props: ResearchHubPanelProps): ReactNode {
   const {
-    t, useSessions, runSource, methodLibrary, defaultsStore, requestedTab,
+    t, useSessions, runSource, renderDefaultsPanel, renderMethodLibrary, requestedTab,
     openSession, openStatus, openFinal, backToChat, startResearch, readStoredSessionId,
     registerLeaveGuard, selectedWorkspacePath,
   } = props
@@ -304,21 +306,18 @@ export function ResearchHubPanel(props: ResearchHubPanelProps): ReactNode {
 
       {tab === 'methods' ? (
         <div id="hub-panel-methods" role="tabpanel" aria-labelledby="hub-tab-methods" className={css.methodsBody}>
-          {activeSessionId !== null && defaultsStore !== undefined && (
+          {activeSessionId !== null && renderDefaultsPanel !== undefined && (
             <section className={css.defaultsSection} data-testid="hub-methods-defaults" aria-label={t('hubDefaultsSectionTitle')}>
-              <DefaultsPanel sessionId={activeSessionId} store={defaultsStore} t={t} layout="compact" />
+              {renderDefaultsPanel({ sessionId: activeSessionId, t })}
             </section>
           )}
           <div className={css.methodLibrarySlot}>
-            {activeSessionId !== null ? (
-              <MethodLibraryView
-                {...({
-                  ...props,
-                  sessionId: activeSessionId,
-                  ...methodLibrary,
-                  registerLeaveGuard: registerMethodLeaveGuard,
-                } as unknown as MethodLibraryViewProps)}
-              />
+            {activeSessionId !== null && renderMethodLibrary !== undefined ? (
+              renderMethodLibrary({
+                sessionId: activeSessionId,
+                t,
+                registerLeaveGuard: registerMethodLeaveGuard,
+              })
             ) : (
               <div className={css.panelBody}>
                 <div className={css.emptyState}>

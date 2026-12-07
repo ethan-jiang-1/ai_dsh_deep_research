@@ -502,7 +502,7 @@ export function scanPrograms(programs, packRoot = PACK) {
           } else if ((method === 'openDirectoryPicker' || method === 'pickDirectory')
             && rel !== 'src/client/contract/dsh-seam.ts'
             && rel !== 'src/client/contract/workspace-boot.ts'
-            && rel !== 'src/client/index.ts'
+            && rel !== 'src/client/apply.ts'
             && rel !== 'src/client/contract/startup.ts') {
             issues.uiChokePointBypass.push(`${rel}:${lc.line + 1} 禁止在 workspace-boot/dsh-seam 外直接调用 *.${method}()`)
           } else if (method === 'openTab') {

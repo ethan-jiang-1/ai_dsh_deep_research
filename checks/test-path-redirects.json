@@ -2505,6 +2505,11 @@
       "from": "packages/deep-research-pack/src/client/research-triggers.tsx",
       "to": "packages/deep-research-pack/src/client/start-and-chrome/research-triggers.tsx",
       "reason": "2026-12-07 ts-01 Commit 3A：src/client 三层域拓扑归位（contract / 9 domain 目录）"
+    },
+    {
+      "from": "tests/checks/repo/client-file-size.test.mjs",
+      "to": "tests/checks/repo/client-domain-graph.test.mjs",
+      "reason": "2026-12-07 ts-01 Commit 3B：client-domain-graph + max-len:140 + jscpd 替代 500L 行数悬崖"
     }
   ]
 }

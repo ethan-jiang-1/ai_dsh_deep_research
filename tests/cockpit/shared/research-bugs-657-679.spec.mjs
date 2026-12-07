@@ -96,9 +96,9 @@ test('BUG-664 startResearch × installSessionNewOwnership：undefined 工作区�
     dispose()
   }
 
-  // index.ts 真实装配检查：startResearch 必须使用 startSessionUnwrapped
-  const indexSrc = readClient('index.ts')
-  assert.match(indexSrc, /startSessionUnwrapped\(uiWs,\s*pickStartWorkspaceId\(/, 'index.ts startResearch 必须走 startSessionUnwrapped')
+  // apply.ts 真实装配检查：startResearch 必须使用 startSessionUnwrapped
+  const indexSrc = readClient('apply.ts')
+  assert.match(indexSrc, /startSessionUnwrapped\(uiWs,\s*pickStartWorkspaceId\(/, 'apply.ts startResearch 必须走 startSessionUnwrapped')
 })
 
 test('installSessionNewOwnership：非 LIFO 卸载后不得再拦截后续原生 startSession(undefined)', async () => {
@@ -871,6 +871,7 @@ test('BUG-658 MethodCoachPanel & watchCoach：切换界面语言（t 引用变�
 
 test('BUG-659 MethodLibraryView operationUnknown：不永久锁死 Hub 离场门控，且提供显式解锁', async () => {
   const { ResearchHubPanel } = await import('../../../packages/deep-research-pack/src/client/research-hub/ResearchHubPanel.tsx')
+  const { MethodLibraryView } = await import('../../../packages/deep-research-pack/src/client/method-library/MethodLibraryView.tsx')
   const { makeMaliciousRunSource } = await import('../client-dom-helpers.mjs')
   const rtl = await loadRtl()
 
@@ -905,7 +906,10 @@ test('BUG-659 MethodLibraryView operationUnknown：不永久锁死 Hub 离场门
       t: tZh,
       useSessions: (/** @type {any} */ sel) => sel(sessionsState),
       runSource: () => run.source,
-      methodLibrary,
+      renderMethodLibrary: (/** @type {any} */ { sessionId, t: slotT, registerLeaveGuard }) => createElement(
+        MethodLibraryView,
+        /** @type {any} */ ({ sessionId, t: slotT, ...methodLibrary, registerLeaveGuard }),
+      ),
       openFinal: () => {},
       backToChat: () => {},
       startResearch: () => {},
@@ -979,20 +983,11 @@ test('BUG-661 RunsView：archive/ 与 _abandoned/ 历史档案不被同 slug 活
     },
     projectionsBySession: {},
   }
-  const stubMethodLibrary = {
-    readLibrary: async () => ({ kind: 'absent' }),
-    ensureCoach: async () => ({}),
-    sendCoach: async () => ({ ok: false }),
-    watchCoach: () => () => {},
-    listDir: async () => [],
-    readPreview: async () => null,
-  }
   try {
     const { container } = rtl.render(createElement(ResearchHubPanel, /** @type {any} */ ({
       t: tZh,
       useSessions: (/** @type {any} */ sel) => sel(sessionsState),
       runSource: () => source,
-      methodLibrary: stubMethodLibrary,
       openSession: () => {},
       openStatus: () => {},
       openFinal: () => {},
@@ -1074,14 +1069,6 @@ test('BUG-663 ResearchHubPanel：切工作区立即清空旧目录并显示加�
     ],
     archivedSessionIds: [],
   }
-  const stubMethodLibrary = {
-    readLibrary: async () => ({ kind: 'absent' }),
-    ensureCoach: async () => ({}),
-    sendCoach: async () => ({ ok: false }),
-    watchCoach: () => () => {},
-    listDir: async () => [],
-    readPreview: async () => null,
-  }
   const useWsStable = (/** @type {any} */ sel) => sel(wsState)
   const makeProps = () => /** @type {any} */ ({
     t: tZh,
@@ -1089,7 +1076,6 @@ test('BUG-663 ResearchHubPanel：切工作区立即清空旧目录并显示加�
     useWorkspaces: useWsStable,
     selectedWorkspacePath: { getSnapshot: () => activeWs, subscribe: () => () => {} },
     runSource: stableRunSource,
-    methodLibrary: stubMethodLibrary,
     openSession: (/** @type {string} */ sid) => { trace.push(['openSession', sid]) },
     openStatus: () => {},
     openFinal: (/** @type {string} */ sid, /** @type {string} */ p) => { trace.push(['openFinal', sid, p]) },

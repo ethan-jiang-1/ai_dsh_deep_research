@@ -15,7 +15,7 @@ import {
 } from '@deepseek-ai/dsh-client-ui-primitives'
 import type { PropsLocale, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots'
 import type {} from '@deepseek-ai/dsh-client-ui-conversation/client'
-import type { HubTab } from '../research-hub/ResearchHubPanel.tsx'
+import type { HubTab } from '../contract/hub-types.ts'
 import css from './HeroResearchOptions.module.css'
 
 export interface HeroResearchOptionsInjected {

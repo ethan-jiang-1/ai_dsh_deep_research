@@ -30,7 +30,7 @@ test('pack 代码不引入 home 账本/自定义会话事件；浏览器只允�
       assert.equal(text.includes(term), false, `${file.replace(ROOT + '/', '')} 出现 ${term}`)
     }
     if (text.includes('localStorage.')) {
-      assert.ok(file.endsWith('/client/index.ts'), `${file.replace(ROOT + '/', '')} 直接调用 localStorage——只允许 client/index.ts 读产品提示键`)
+      assert.ok(file.endsWith('/client/apply.ts'), `${file.replace(ROOT + '/', '')} 直接调用 localStorage——只允许 client/apply.ts 读产品提示键`)
       for (const m of text.matchAll(/localStorage\.(?:get|set|remove)Item\(\s*([A-Za-z_][A-Za-z0-9_]*)/g)) {
         assert.ok(['PRODUCT_WORKSPACE_KEY', 'CURRENT_SESSION_KEY'].includes(m[1]),
           `localStorage 键 ${m[1]} 未登记——产品只允许 PRODUCT_WORKSPACE_KEY / CURRENT_SESSION_KEY 两个提示键`)

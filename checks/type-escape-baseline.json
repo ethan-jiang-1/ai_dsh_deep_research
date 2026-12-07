@@ -1,7 +1,7 @@
 {
   "version": 1,
   "note": "M1 类型逃逸棘轮（as any / as unknown as T / as { ... }）：新文件与非受审文件新增 = 0 容忍；存量只降不升。唯一受审防腐缝层见 seamCaps。",
-  "totalNonSeam": 64,
+  "totalNonSeam": 63,
   "seamCaps": {
     "src/client/contract/dsh-seam.ts": 6,
     "src/host/dsh-seam.ts": 7
@@ -15,7 +15,7 @@
     "src/client/research-final/ResearchFinalTab.tsx": 3,
     "src/client/research-graph/ResearchGraphTab.tsx": 2,
     "src/client/research-status/ResearchHeaderPill.tsx": 1,
-    "src/client/research-hub/ResearchHubPanel.tsx": 3,
+    "src/client/research-hub/ResearchHubPanel.tsx": 2,
     "src/client/sidebar/ResearchSessionRow.tsx": 3,
     "src/client/sidebar/ResearchSidebarBrowser.tsx": 2,
     "src/client/research-status/ResearchStatusTab.tsx": 2,

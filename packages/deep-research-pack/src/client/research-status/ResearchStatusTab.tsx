@@ -13,7 +13,10 @@ import { deriveBusinessBrief, type BriefHitlState, type BriefQuestionState, type
 import { countText } from '../../lib/shared/i18n.ts'
 import { statusFaceMarker } from '../../lib/run/binding-trust.ts'
 import { stalledBannerOf } from '../../lib/run/health.ts'
-import type { ResearchStatusTabProps, ResearchStatusTitleInjected } from '../contract/status-types.ts'
+import type {
+  ResearchStatusTabProps,
+  ResearchStatusTitleInjected,
+} from '../contract/status-types.ts'
 import { TrackRail } from './TrackRail.tsx'
 import { InheritedBaselineCard } from './InheritedBaselineCard.tsx'
 import { ProtocolCard } from './ProtocolCard.tsx'
@@ -22,12 +25,20 @@ import { StatusActivitySection } from './StatusActivitySection.tsx'
 import { StatusRecoveryBanners } from './StatusRecoveryBanners.tsx'
 import { blueprintTracksOf, collectStatusNotices, criticHealingStateOf, planIssueKeyOf, receiptIssueKeyOf } from './status-state.ts'
 import { useStatusFeed } from './useStatusFeed.ts'
-import { ResearchGraphTab } from '../research-graph/ResearchGraphTab.tsx'
 import { useObservedSessionId } from '../contract/session-observation.ts'
 import { isDockedFullscreenTabInfo, useOptionalTabInfo } from '../contract/rightbar-nav.ts'
 import { appendPayloadOf, insertDraftText, useOptionalDraft } from '../contract/prefill.ts'
 import css from './status.module.css'
-export type { FollowTarget, JournalFrame, RequestedStatusViewStore, ResearchStatusTabInjected, ResearchStatusTabProps, ResearchStatusTitleInjected, StatusViewRequest } from '../contract/status-types.ts'
+export type {
+  EmbeddedGraphTabSlotProps,
+  FollowTarget,
+  JournalFrame,
+  RequestedStatusViewStore,
+  ResearchStatusTabInjected,
+  ResearchStatusTabProps,
+  ResearchStatusTitleInjected,
+  StatusViewRequest,
+} from '../contract/status-types.ts'
 
 type FocusPhase = 'hitl1' | 'hitl2' | 'hitl_other' | 'delivered' | 'running' | 'idle'
 type StatusSubView = 'overview' | 'graph'
@@ -256,17 +267,12 @@ export function ResearchStatusTab(props: ResearchStatusTabProps): ReactNode {
 
       {subView === 'graph' ? (
         <div className={css.embeddedGraphWrap} data-testid="status-embedded-graph">
-          <ResearchGraphTab
-            {...props}
-            runSource={props.runSource}
-            follow={props.follow}
-            embedded
-            onRegisterRefresh={registerGraphRefresh}
-            {...(props.openMember !== undefined ? { openOwner: props.openMember } : {})}
-            {...(props.toggleFullscreen !== undefined ? { toggleFullscreen: props.toggleFullscreen } : {})}
-            focusNodeId={graphFocus.nodeId}
-            focusRevision={graphFocus.seq}
-          />
+          {props.renderGraphTab?.({
+            runtimeProps: props,
+            onRegisterRefresh: registerGraphRefresh,
+            focusNodeId: graphFocus.nodeId,
+            focusRevision: graphFocus.seq,
+          }) ?? null}
         </div>
       ) : (
         <>

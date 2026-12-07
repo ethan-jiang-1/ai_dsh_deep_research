@@ -265,3 +265,4 @@
 | lib/probes/probe-runs.mjs | critic-calibration-probe、defaults-probe、discipline-probe、entry-chain-probe、eval-stats.spec、method-library-probe、rerun-triage-probe、wave-execution-probe | 行为探针多轮采样（`--runs` / `--json`）与三元组聚合汇总壳 |
 | lib/harness/write-boundary.mjs | write-boundary.test、write-boundary-check | Git `pre-commit` 写边界裁决纯核（禁提交脏 `vendor/dsh/`、`notes/archived/` 冻结历史改动、凭据及 `.claude/` / `CLAUDE.md`） |
 | lib/repo/escape-ledger.mjs | escape-ledger.test | 带分母月度逃逸率台账校验与 Markdown 渲染纯核 |
+| lib/repo/client-domain-graph.mjs | client-domain-graph.test | `src/client/` 三层单向域拓扑守卫核（TS AST 抽取静态/动态相对引用，禁兄弟域互调、Layer 0 倒灌与非装配越界） |

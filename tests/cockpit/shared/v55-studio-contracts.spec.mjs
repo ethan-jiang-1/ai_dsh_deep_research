@@ -24,6 +24,7 @@ import { FinalToolbar } from '../../../packages/deep-research-pack/src/client/re
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..')
 const { render, fireEvent, cleanup, act } = await loadRtl()
 const { ResearchFinalTab } = await import('../../../packages/deep-research-pack/src/client/research-final/ResearchFinalTab.tsx')
+const { ResearchGraphTab } = await import('../../../packages/deep-research-pack/src/client/research-graph/ResearchGraphTab.tsx')
 const { ResearchStatusTab } = await import('../../../packages/deep-research-pack/src/client/research-status/ResearchStatusTab.tsx')
 const { ResearchGuideTab } = await import('../../../packages/deep-research-pack/src/client/research-status/ResearchGuideTab.tsx')
 /** @type {import('../../../packages/deep-research-pack/src/lib/shared/i18n.ts').PackTranslate} */
@@ -360,8 +361,8 @@ test('S3 判据：DefaultsButton 纯自动静默判定与 createRightbarNav 单�
 test('V5.5 退役不变量（BUG-108 / BUG-392 / BUG-454 / BUG-570 / BUG-623）：ResearchConfigTab 彻底退役，等价会话隔离/portal/读错守卫归属 Hub 与 Defaults', () => {
   assert.equal(existsSync(join(ROOT, 'packages/deep-research-pack/src/client/ResearchConfigTab.tsx')), false, 'ResearchConfigTab 已于 V5.5 彻底退役')
   assert.equal(existsSync(join(ROOT, 'packages/deep-research-pack/src/client/research-config')), false, 'research-config 目录已于 V5.5 彻底退役')
-  const indexSrc = readFileSync(join(ROOT, 'packages/deep-research-pack/src/client/index.ts'), 'utf8')
-  assert.doesNotMatch(indexSrc, /ResearchConfigTab|RESEARCH_CONFIG_TAB/, 'index.ts 不得再挂载独立 ResearchConfigTab')
+  const indexSrc = readFileSync(join(ROOT, 'packages/deep-research-pack/src/client/apply.ts'), 'utf8')
+  assert.doesNotMatch(indexSrc, /ResearchConfigTab|RESEARCH_CONFIG_TAB/, 'apply.ts 不得再挂载独立 ResearchConfigTab')
   const selectMenuSrc = readFileSync(join(ROOT, 'packages/deep-research-pack/src/client/defaults/SelectMenu.tsx'), 'utf8')
   assert.match(selectMenuSrc, /portal(?:\s*[:=]\s*true)?/, 'BUG-454 等价守卫：DefaultsPanel SelectMenu 必须保留 portal 防视口裁切')
   const defaultsStoreSrc = readFileSync(join(ROOT, 'packages/deep-research-pack/src/client/defaults/store.ts'), 'utf8')
@@ -446,11 +447,23 @@ test('S2 真组件集成：ResearchStatusTab 嵌入推理脉络切回后不丢�
       else signal.addEventListener('abort', () => resolve(undefined), { once: true })
     })
   }
+  const stableRunSource = () => run.source
+  /** @param {import('../../../packages/deep-research-pack/src/client/contract/status-types.ts').EmbeddedGraphTabSlotProps} slotProps */
+  const renderGraphTab = ({ runtimeProps, onRegisterRefresh, focusNodeId, focusRevision }) => createElement(ResearchGraphTab, /** @type {any} */ ({
+    ...runtimeProps,
+    runSource: stableRunSource,
+    follow,
+    embedded: true,
+    onRegisterRefresh,
+    focusNodeId,
+    focusRevision,
+  }))
   const makeProps = (/** @type {number} */ tick) => /** @type {any} */ ({
     sessionId: 's-embed',
     t: tUiZh,
     follow,
-    runSource: () => run.source,
+    runSource: stableRunSource,
+    renderGraphTab,
     openFinal: () => {},
     useSession: (/** @type {(s: any) => any} */ sel) => sel({}),
     useSessions: (/** @type {(s: any) => any} */ sel) => sel({ projectionsBySession: {} }),

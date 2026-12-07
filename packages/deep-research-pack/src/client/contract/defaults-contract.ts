@@ -1,0 +1,167 @@
+/**
+ * contract/defaults-contract — 项目研究默认（defaults）的只读契约、标签投影与订阅 Hook。
+ *
+ * 供 defaults/（写状态实现）、research-status/（Act 2A 基线与协议展示）、start-and-chrome/
+ * 与 contract/status-types 共享，切断跨业务域直接 import。
+ */
+import { useCallback, useEffect, useSyncExternalStore } from 'react'
+import type { SessionId } from '@deepseek-ai/dsh-session/types'
+import type { MethodLibraryReadResult } from '../../lib/method-library/method-library-read.ts'
+import type {
+  Authority,
+  DefaultsAxis,
+  DefaultsPatch,
+  DefaultsProblem,
+  DefaultsValue,
+  EffortBand,
+  OutputShape,
+  Recency,
+  SourceFamily,
+} from '../../lib/workspace/research-defaults.ts'
+
+/** `remote.workspaceFiles.read` 的 client 闭包（apply.ts 的 readText 形态）。 */
+export type DefaultsReadText = (
+  sessionId: SessionId,
+  path: string,
+  signal: AbortSignal,
+  limit?: number,
+  missingOk?: boolean,
+) => Promise<string | null>
+
+/** 工作区目录列举（区分「文件缺席」与「文件在但读不回」）。 */
+export type DefaultsListDir = (
+  sessionId: SessionId,
+  path: string,
+  signal: AbortSignal,
+) => Promise<readonly { readonly type: string; readonly name: string }[] | null>
+
+/** 方法库全文读取（分页拼装归 workspace-files）。 */
+export type DefaultsReadLibrary = (
+  sessionId: SessionId,
+  path: string,
+  signal: AbortSignal,
+) => Promise<MethodLibraryReadResult>
+
+/** `/research-defaults` 的 Remote 结果最小面。 */
+export interface CommandExecutionLike {
+  readonly result: {
+    readonly kind: 'success' | 'error'
+    readonly text?: string
+  }
+}
+
+export type CommandRemoteResult =
+  | { readonly ok: true; readonly value: CommandExecutionLike }
+  | { readonly ok: false; readonly error: unknown }
+
+export type DefaultsExecute = (sessionId: SessionId, line: string) => Promise<CommandRemoteResult>
+
+/** 一次写/读的回执。 */
+export interface DefaultsOutcome {
+  readonly kind: 'ok' | 'error'
+  readonly code?: string
+  readonly revision?: number
+  readonly detail?: string
+}
+
+/** 面板/按钮消费的状态快照。 */
+export interface DefaultsSnapshot {
+  readonly phase: 'loading' | 'ready' | 'unreadable'
+  readonly value: DefaultsValue
+  readonly problems: readonly DefaultsProblem[]
+  readonly warnings: readonly DefaultsProblem[]
+  readonly methodDefault: string | null
+  readonly methodConflict: boolean
+  readonly methodRead: 'ok' | 'absent' | 'error'
+  readonly revision: number
+  readonly pending: boolean
+  readonly outcome: DefaultsOutcome | null
+}
+
+/** store 依赖（apply.ts 装配；测试可注入）。 */
+export interface DefaultsStoreDeps {
+  readonly readText: DefaultsReadText
+  readonly listDir: DefaultsListDir
+  readonly readLibrary: DefaultsReadLibrary
+  readonly execute: DefaultsExecute
+}
+
+/** 对外接口。 */
+export interface DefaultsStore {
+  subscribe(listener: () => void): () => void
+  getSnapshot(sessionId: SessionId | undefined): DefaultsSnapshot
+  refresh(sessionId: SessionId): Promise<void>
+  setPatch(sessionId: SessionId, patch: DefaultsPatch): Promise<void>
+  unset(sessionId: SessionId, fields: readonly DefaultsAxis[]): Promise<void>
+  clear(sessionId: SessionId): Promise<void>
+  dispose(): void
+}
+
+export const DEPTH_LABEL: Readonly<Record<EffortBand, 'defaultsDepthQuick' | 'defaultsDepthStandard' | 'defaultsDepthDeep'>> = {
+  quick: 'defaultsDepthQuick',
+  standard: 'defaultsDepthStandard',
+  deep: 'defaultsDepthDeep',
+}
+
+type ShapeLabelKey =
+  | 'defaultsShapeQuickAnswer'
+  | 'defaultsShapeFullReport'
+  | 'defaultsShapeOnePageMemo'
+  | 'defaultsShapeComparisonTable'
+  | 'defaultsShapeTimeline'
+  | 'defaultsShapeLandscapeMap'
+
+export const SHAPE_LABEL: Readonly<Record<OutputShape, ShapeLabelKey>> = {
+  quick_answer: 'defaultsShapeQuickAnswer',
+  full_report: 'defaultsShapeFullReport',
+  one_page_memo: 'defaultsShapeOnePageMemo',
+  comparison_table: 'defaultsShapeComparisonTable',
+  timeline: 'defaultsShapeTimeline',
+  landscape_map: 'defaultsShapeLandscapeMap',
+}
+
+type FamilyLabelKey =
+  | 'defaultsFamilyOfficial'
+  | 'defaultsFamilyWeb'
+  | 'defaultsFamilyAcademic'
+  | 'defaultsFamilyRegulatory'
+  | 'defaultsFamilyPractitioner'
+  | 'defaultsFamilyLocal'
+
+export const FAMILY_LABEL: Readonly<Record<SourceFamily, FamilyLabelKey>> = {
+  official: 'defaultsFamilyOfficial',
+  web: 'defaultsFamilyWeb',
+  academic: 'defaultsFamilyAcademic',
+  regulatory: 'defaultsFamilyRegulatory',
+  practitioner: 'defaultsFamilyPractitioner',
+  local: 'defaultsFamilyLocal',
+}
+
+export const AUTHORITY_LABEL: Readonly<Record<Authority, 'defaultsAuthorityPrimary' | 'defaultsAuthoritySecondary' | 'defaultsAuthorityAny'>> = {
+  primary: 'defaultsAuthorityPrimary',
+  secondary: 'defaultsAuthoritySecondary',
+  any: 'defaultsAuthorityAny',
+}
+
+export const RECENCY_LABEL: Readonly<Record<Recency, 'defaultsRecency6m' | 'defaultsRecency12m' | 'defaultsRecency24m' | 'defaultsRecencyAsOfCapture'>> = {
+  '6m': 'defaultsRecency6m',
+  '12m': 'defaultsRecency12m',
+  '24m': 'defaultsRecency24m',
+  'as-of-capture': 'defaultsRecencyAsOfCapture',
+}
+
+/**
+ * React 订阅：挂载时刷新一次；store 变更时由 useSyncExternalStore 重渲染。
+ * @param store - defaults store。
+ * @param sessionId - 当前会话。
+ * @returns 最新快照。
+ */
+export function useDefaults(store: DefaultsStore, sessionId: SessionId | undefined): DefaultsSnapshot {
+  const subscribe = useCallback((listener: () => void) => store.subscribe(listener), [store])
+  const getSnapshot = (): DefaultsSnapshot => store.getSnapshot(sessionId)
+  const snapshot = useSyncExternalStore(subscribe, getSnapshot, getSnapshot)
+  useEffect(() => {
+    if (sessionId !== undefined) void store.refresh(sessionId)
+  }, [store, sessionId])
+  return snapshot
+}

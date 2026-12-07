@@ -25,8 +25,8 @@ import {
 } from '../../lib/events/research-references.ts'
 import { parseCommandOutcome } from '../../lib/workspace/research-defaults.ts'
 import { displayNameOf, displaySummaryOf } from '../contract/builtin-display.ts'
-import type { DefaultsSnapshot, DefaultsStore } from '../defaults/store.ts'
-import type { HubTab } from '../research-hub/ResearchHubPanel.tsx'
+import type { DefaultsSnapshot, DefaultsStore } from '../contract/defaults-contract.ts'
+import type { HubTab } from '../contract/hub-types.ts'
 import type { CockpitLocaleKey } from '../locales/zh-cockpit.ts'
 import {
   RESEARCH_CMD_DEFAULTS,

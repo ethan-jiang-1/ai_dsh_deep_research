@@ -1,4 +1,4 @@
-// client 注册回收形状契约（W0-6 的可落地半）——`src/client/index.ts` 里每个
+// client 注册回收形状契约（W0-6 的可落地半）——`src/client/apply.ts` 里每个
 // `scoped.effect(callback, label)`（点号或字面量方括号 `scoped['effect']`）的 callback 必须
 // **返回 disposer**（函数/数组），否则注册贡献无法撤销，HMR/dispose 语义静默失效。
 //
@@ -19,7 +19,7 @@ import { fileURLToPath } from 'node:url'
 import ts from 'typescript'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..')
-const FILE = join(ROOT, 'packages', 'deep-research-pack', 'src', 'client', 'index.ts')
+const FILE = join(ROOT, 'packages', 'deep-research-pack', 'src', 'client', 'apply.ts')
 
 /** API 面：点号 `scoped.effect` 与字面量方括号 `scoped['effect']` 是同一个调用（BUG-173）。 */
 function isEffectCall(node) {
@@ -60,7 +60,7 @@ const parse = (name, text) => ts.createSourceFile(name, text, ts.ScriptTarget.La
 test('client 注册：每个 effect 回调都返回 disposer（点号 + 字面量方括号）', () => {
   const source = parse(FILE, readFileSync(FILE, 'utf8'))
   const { effects, missing } = missingDisposers(source)
-  assert.ok(effects >= 10, `防空语料：client/index.ts 的 effect 调用过少（${effects}）`)
+  assert.ok(effects >= 10, `防空语料：client/apply.ts 的 effect 调用过少（${effects}）`)
   assert.deepEqual(missing, [], `client 注册无法回收：${missing.join('；')}`)
 })
 

@@ -560,7 +560,7 @@ export const CASES = [
   //    本文件 NO_CASE_GATES；覆盖率不在此记数（反向对账 = verify-gates.test）。
   //    本组全部为"注入后目标门禁必须点名报红"；对照组证明零注入时这些门禁在副本内 PASS。──
   { id: 'pack-contract-sync-runs-path', gate: 'pack-contract-sync', mutate: appendTo(join('packages', 'deep-research-pack', 'README.md'), '\n旧契约探针：runs/<slug>/\n') },
-  { id: 'client-effect-wrap-bare-register', gate: 'client-effect-wrap', mutate: appendTo(join('packages', 'deep-research-pack', 'src', 'client', 'index.ts'), '\nsidebarRightTabs.register(\'probe-tab\', {})\n') },
+  { id: 'client-effect-wrap-bare-register', gate: 'client-effect-wrap', mutate: appendTo(join('packages', 'deep-research-pack', 'src', 'client', 'apply.ts'), '\nsidebarRightTabs.register(\'probe-tab\', {})\n') },
   { id: 'note-status-charter-missing', gate: 'note-status', mutate: (dir) => rmSync(join(dir, 'notes', 'implemented', 'AGENTS.md')) },
   { id: 'note-graduation-plan-heading', gate: 'note-graduation-rewrite', mutate: (dir) => {
     const target = notesOfLifecycle(dir, 'implemented')

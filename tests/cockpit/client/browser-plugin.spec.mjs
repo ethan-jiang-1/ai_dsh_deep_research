@@ -21,6 +21,7 @@ import { SlotRegistry } from '../../../vendor/dsh/packages/client/ui-renderer/sr
 import { SidebarRightTabRegistry } from '../../../vendor/dsh/packages/client/ui-sidebar-right/src/client/tab-registry.ts'
 import { RemoteMock, ok as remoteOk, openStream } from '../../../vendor/dsh/packages/test-support/remote-mock/src/index.ts'
 import { apply, inject } from '../../../packages/deep-research-pack/src/client/index.ts'
+import { applyClient } from '../../../packages/deep-research-pack/src/client/apply.ts'
 import {
   METHOD_COACH_CHAT, METHOD_COACH_PORTAL, METHOD_COACH_PORTAL_ID,
   METHOD_LIBRARY_DEFAULT, METHOD_LIBRARY_REMOVE, METHOD_LIBRARY_TOOL,
@@ -287,7 +288,8 @@ async function createBench({
 test('browser-plugin ①：在真实 DSH SlotRegistry / LocaleRuntime / SidebarRightTabRegistry 上全量挂载全部贡献', async () => {
   const b = await createBench()
 
-  // 1) 13 个注入声明完整
+  // 1) 13 个注入声明完整，且暴露 applyClient 装配函数
+  assert.equal(typeof applyClient, 'function')
   assert.equal(inject.length, 13)
   assert.ok(inject.includes('slots') && inject.includes('sidebarRightTabs') && inject.includes('locale'))
 

@@ -261,14 +261,12 @@ test('P4 永恒扰动（异步并发不锁兄弟 & 切工作区立即清旧目�
     items: [{ workspaceId: 'wa', title: 'A', path: '/ws/a', sessionIds: ['s-a'] }, { workspaceId: 'wb', title: 'B', path: '/ws/b', sessionIds: ['s-b'] }],
     archivedSessionIds: [],
   }
-  const stubMethodLibrary = { readLibrary: async () => ({ kind: 'absent' }), ensureCoach: async () => ({}), sendCoach: async () => ({ ok: false }), watchCoach: () => () => {}, listDir: async () => [], readPreview: async () => null }
   const makeHubProps = () => /** @type {any} */ ({
     t: tZh,
     useSessions: (/** @type {any} */ sel) => sel(sessionsState),
     useWorkspaces: (/** @type {any} */ sel) => sel(wsState),
     selectedWorkspacePath: { getSnapshot: () => currentWs, subscribe: () => () => {} },
     runSource: (/** @type {string} */ sid) => sid === 's-a' ? sourceA : pendingSourceB,
-    methodLibrary: stubMethodLibrary,
     openSession: () => {},
     openStatus: () => {},
     openFinal: () => {},

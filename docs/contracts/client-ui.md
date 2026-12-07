@@ -60,7 +60,7 @@
 | Composer 指令流与快捷键 | research-commands.ts / research-triggers.tsx / research-shortcuts.ts | `/` 模糊命令弹窗、`@` 证据/计划引用胶囊与跨平台快捷键 | [§2.7](#cockpit-10) |
 | 浏览器 RunSource 适配器 | run-source-browser.ts | `workspaceFiles` → `RunSource`（含工作区 `root`、区分 missing 与 unreadable） | [§2.7](#cockpit-10) |
 | 研究语义工具卡 | ResearchToolCard.tsx | 原生 `<WebBlock>` 检索/抓取结果卡 + 组队/波次扇出卡 | [§2.7](#cockpit-13) |
-| 挂起显性化与装配入口 | index.ts | `scoped.effect` 装配全部槽位；挂起时自动展开右栏 | [§2.7](#cockpit-14) |
+| 挂起显性化与装配入口 | apply.ts / index.ts | `index.ts` 极薄入口（<30L）；`apply.ts` 唯一跨城装配 `scoped.effect` 槽位与插件生命周期 | [§2.7](#cockpit-14) |
 | keyed 常量 | keys.ts | 全部槽名/页签键/命令/快捷键/wire 工具名族的唯一正本（`client-keys` 把守） | [§2.7](#cockpit-15) |
 | 意图首屏与 Hero 选配 | StartCard.tsx / HeroResearchOptions.tsx | 空白会话 Hero 同行选配胶囊 + 带预期产出微标的起题灵感卡与最近 Run 续接条 | [§2.8](#cockpit-17) |
 | 单入口预设面与消费设置收口 | preset-surface.ts / NonLeadHeaderBadge.tsx / preset-fallback.ts | 原生 `SlotCore priority: -1` 遮蔽通用设置工程项、`settings.agentPreset` 双语兜底字典、脏 `selectedDefault` 幂等自愈回 `lead`、非 Lead 顶层会话只读提示标 | [§2.8](#cockpit-17) |
@@ -119,7 +119,7 @@
 ### 2.7 Composer 指令流、工具卡、适配与装配底座
 
 - **Composer `/` 与 `@` 指令流及快捷键**：`research-commands.ts` 经 `ctx.commandUi` 装饰 `/research-defaults` 并注册 `/lens`、`/method`、`/hub` 模糊选择弹窗；`research-triggers.tsx` 经 `ui-input-trigger` 与 `conversation.user.text.node` 提供 `@` 证据卡/计划节点补全与可点击 `ReferenceChip`；`research-shortcuts.ts` 经 `ctx.shortcuts` 注册无冲突全局快捷键（`Primary+Shift+U` 状态、`Primary+Shift+G` 图谱、`Primary+Shift+D` 工作台）。
-- **富语义工具卡与适配**：`ResearchToolCard.tsx` 解析 `block.meta` 与结果正文，对 `web_search` / `web_fetch` 渲染 DSH 原生 `<WebBlock>`，对 `spawn_teammate` / `subagent` 呈现角色与波次标识及队友跳转按钮；`run-source-browser.ts` 将 `remote.workspaceFiles` 与工作区 `root` 适配为 `RunSource`；`index.ts` 全量 `scoped.effect` 注册槽位并在 HITL 挂起时自动展开右栏；`keys.ts` 为全部 keyed 常量唯一正本（`client-keys` 把守）。
+- **富语义工具卡与适配**：`ResearchToolCard.tsx` 解析 `block.meta` 与结果正文，对 `web_search` / `web_fetch` 渲染 DSH 原生 `<WebBlock>`，对 `spawn_teammate` / `subagent` 呈现角色与波次标识及队友跳转按钮；`run-source-browser.ts` 将 `remote.workspaceFiles` 与工作区 `root` 适配为 `RunSource`；`apply.ts` 全量 `scoped.effect` 注册槽位并在 HITL 挂起时自动展开右栏（`index.ts` 只保留 <30L 插件元数据与 `apply` 转发）；`keys.ts` 为全部 keyed 常量唯一正本（`client-keys` 把守）。
 
 <a id="cockpit-17"></a><a id="cockpit-18"></a>
 ### 2.8 意图首屏与启动工作区恢复（[run-forms.md §6](./run-forms.md)）
@@ -138,8 +138,9 @@
 
 ## 4. 分层纪律
 
+- **三层单向域拓扑**：`src/client/` 分为 `locales/` + `contract/`（Layer 0 公共契约/UI原语/导航/样式）← 9 个独立 `<domain>/`（`defaults/`、`method-library/`、`research-evidence/`、`research-final/`、`research-graph/`、`research-hub/`、`research-status/`、`sidebar/`、`start-and-chrome/`）← 唯一装配文件 `apply.ts` / `index.ts`（Layer 2）；禁止兄弟域直接互调，禁止底层反向引用上层（由 `client-domain-graph` 零债务把守）。
 - **折算进 `src/lib` 纯函数 + keyless 单测；组件薄渲染**（全量 `src/lib/` 列表见 [cockpit-registry.generated.md](../reference/cockpit-registry.generated.md)）。
-- **keyed 字面量单一正本** `keys.ts`（`client-keys` 门禁把守）；全部注册包裹 `scoped.effect`（`client-effect-wrap` 把守）；样式颜色严守 `--dsw-alias-*` 令牌（`client-tokens` 把守）。
+- **keyed 字面量单一正本** `contract/keys.ts`（`client-keys` 门禁把守）；全部注册包裹 `scoped.effect`（`client-effect-wrap` 把守）；样式颜色严守 `--dsw-alias-*` 令牌（`client-tokens` 把守）。
 - **界面文案 day-one 双语**：任何用户可见文本必须同时有 zh/en——chrome 住 `src/client/locales/{zh,en}.ts`，折层住 `{zh,en}-fold.ts`，驾驶舱扩展住 `{zh,en}-cockpit.ts` 与 `{zh,en}-v55.ts`；canonical 内容不动，UI 经 `builtin-display.ts` 投影取词；模型面 prompt 不翻译。
   守卫 = `tests/cockpit/client/builtin-display.spec.mjs`、`tests/cockpit/client/locales/client-locale.spec.mjs`、`tests/cockpit/client/method-library/locales.spec.mjs`、`tests/cockpit/shared/i18n.spec.mjs`、`tests/checks/repo/cjk-source.test.mjs`；步骤 = [changing-ui-copy](../../.agents/skills/changing-ui-copy/SKILL.md)。
 - **默认语言 = 中文（[default-locale-zh Note](../../notes/implemented/feature/2026-11-12-default-locale-zh.md)）**：bundle patch 钉 `locale.preference: zh`，用户可在 profile patch 切 English。

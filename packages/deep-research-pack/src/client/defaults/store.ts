@@ -7,10 +7,8 @@
  *
  * 纯折算住 `research-defaults 折算件`（keyless 测）；本文件只做状态机与 remote 接线。
  */
-import { useCallback, useEffect, useSyncExternalStore } from 'react'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import { foldLibrary } from '../../lib/method-library/library-fold.ts'
-import type { MethodLibraryReadResult } from '../../lib/method-library/method-library-read.ts'
 import {
   DEFAULTS_FILE,
   DEFAULTS_AXES,
@@ -19,89 +17,28 @@ import {
   parseCommandOutcome,
   parseDefaults,
   sanitizePatch,
-  type DefaultsAxis,
-  type DefaultsPatch,
   type DefaultsProblem,
-  type DefaultsValue,
 } from '../../lib/workspace/research-defaults.ts'
-
-/** `remote.workspaceFiles.read` 的 client 闭包（index.ts 的 readText 形态）。 */
-export type DefaultsReadText = (
-  sessionId: SessionId,
-  path: string,
-  signal: AbortSignal,
-  limit?: number,
-  missingOk?: boolean,
-) => Promise<string | null>
-
-/** 工作区目录列举（区分「文件缺席」与「文件在但读不回」）。 */
-export type DefaultsListDir = (
-  sessionId: SessionId,
-  path: string,
-  signal: AbortSignal,
-) => Promise<readonly { readonly type: string; readonly name: string }[] | null>
-
-/** 方法库全文读取（分页拼装归 workspace-files）。 */
-export type DefaultsReadLibrary = (
-  sessionId: SessionId,
-  path: string,
-  signal: AbortSignal,
-) => Promise<MethodLibraryReadResult>
-
-/** `/research-defaults` 的 Remote 结果最小面。 */
-export interface CommandExecutionLike {
-  readonly result: {
-    readonly kind: 'success' | 'error'
-    readonly text?: string
-  }
-}
-
-export type CommandRemoteResult =
-  | { readonly ok: true; readonly value: CommandExecutionLike }
-  | { readonly ok: false; readonly error: unknown }
-
-export type DefaultsExecute = (sessionId: SessionId, line: string) => Promise<CommandRemoteResult>
-
-/** 一次写/读的回执。 */
-export interface DefaultsOutcome {
-  readonly kind: 'ok' | 'error'
-  readonly code?: string
-  readonly revision?: number
-  readonly detail?: string
-}
-
-/** 面板/按钮消费的状态快照。 */
-export interface DefaultsSnapshot {
-  readonly phase: 'loading' | 'ready' | 'unreadable'
-  readonly value: DefaultsValue
-  readonly problems: readonly DefaultsProblem[]
-  readonly warnings: readonly DefaultsProblem[]
-  readonly methodDefault: string | null
-  readonly methodConflict: boolean
-  readonly methodRead: 'ok' | 'absent' | 'error'
-  readonly revision: number
-  readonly pending: boolean
-  readonly outcome: DefaultsOutcome | null
-}
-
-/** store 依赖（index.ts 装配；测试可注入）。 */
-export interface DefaultsStoreDeps {
-  readonly readText: DefaultsReadText
-  readonly listDir: DefaultsListDir
-  readonly readLibrary: DefaultsReadLibrary
-  readonly execute: DefaultsExecute
-}
-
-/** 对外接口。 */
-export interface DefaultsStore {
-  subscribe(listener: () => void): () => void
-  getSnapshot(sessionId: SessionId | undefined): DefaultsSnapshot
-  refresh(sessionId: SessionId): Promise<void>
-  setPatch(sessionId: SessionId, patch: DefaultsPatch): Promise<void>
-  unset(sessionId: SessionId, fields: readonly DefaultsAxis[]): Promise<void>
-  clear(sessionId: SessionId): Promise<void>
-  dispose(): void
-}
+import type {
+  CommandRemoteResult,
+  DefaultsOutcome,
+  DefaultsSnapshot,
+  DefaultsStore,
+  DefaultsStoreDeps,
+} from '../contract/defaults-contract.ts'
+export {
+  useDefaults,
+  type CommandExecutionLike,
+  type CommandRemoteResult,
+  type DefaultsExecute,
+  type DefaultsListDir,
+  type DefaultsOutcome,
+  type DefaultsReadLibrary,
+  type DefaultsReadText,
+  type DefaultsSnapshot,
+  type DefaultsStore,
+  type DefaultsStoreDeps,
+} from '../contract/defaults-contract.ts'
 
 const initialSnapshot = (): DefaultsSnapshot => ({
   phase: 'loading',
@@ -310,20 +247,4 @@ export function createDefaultsStore(deps: DefaultsStoreDeps): DefaultsStore {
       listeners.clear()
     },
   }
-}
-
-/**
- * React 订阅：挂载时刷新一次；store 变更时由 useSyncExternalStore 重渲染。
- * @param store - defaults store。
- * @param sessionId - 当前会话。
- * @returns 最新快照。
- */
-export function useDefaults(store: DefaultsStore, sessionId: SessionId | undefined): DefaultsSnapshot {
-  const subscribe = useCallback((listener: () => void) => store.subscribe(listener), [store])
-  const getSnapshot = (): DefaultsSnapshot => store.getSnapshot(sessionId)
-  const snapshot = useSyncExternalStore(subscribe, getSnapshot, getSnapshot)
-  useEffect(() => {
-    if (sessionId !== undefined) void store.refresh(sessionId)
-  }, [store, sessionId])
-  return snapshot
 }

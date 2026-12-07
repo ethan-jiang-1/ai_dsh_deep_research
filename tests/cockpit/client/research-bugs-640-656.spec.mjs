@@ -61,13 +61,13 @@ test('BUG-641 SidebarWorkspaceBar：Menu 包裹层与工作区名参与 flex 收
 })
 
 test('BUG-642 空白首屏 hero 偏好入口：窄视口允许换行 + 槽位可收缩 + 文案省略号', () => {
-  // 红配方：删掉 installHeroOptionsNarrowStyles 或 index.ts 的注册行 → 本例如实红。
+  // 红配方：删掉 installHeroOptionsNarrowStyles 或 apply.ts 的注册行 → 本例如实红。
   const styles = readClient('contract/styles.ts')
   assert.match(styles, /export function installHeroOptionsNarrowStyles/, '缺少 hero 窄视口收口补丁')
   assert.match(styles, /:has\(> \* > \[data-slot="\$\{RESEARCH_HERO_OPTIONS_SLOT\}"\]\)\{[^}]*flex-wrap:wrap/, '必须允许 hero 控件行换行')
   assert.match(styles, /\[data-slot="\$\{RESEARCH_HERO_OPTIONS_SLOT\}"\]\{[^}]*min-width:0/, 'options 槽位必须可收缩')
-  const index = readClient('index.ts')
-  assert.match(index, /installCockpitStylePatches\(\)/, 'index.ts 必须挂载驾驶舱样式补丁')
+  const index = readClient('apply.ts')
+  assert.match(index, /installCockpitStylePatches\(\)/, 'apply.ts 必须挂载驾驶舱样式补丁')
   assert.match(styles, /installHeroOptionsNarrowStyles\(\),/, '组合补丁必须包含 hero 窄视口收口')
   const heroCss = readClient('start-and-chrome/HeroResearchOptions.module.css')
   assert.match(heroCss, /\.chipLabel\s*\{[^}]*text-overflow:\s*ellipsis/, '偏好按钮文案必须走省略号裁剪')
@@ -183,7 +183,7 @@ test('BUG-652 里程碑卡「查看状态」：回调按 DOM 事件绑定也只�
   assert.equal(calls[0].length, 0, 'openStatus 不得收到 DOM 事件对象（BUG-652 的根因）')
   rtl.cleanup()
 
-  const index = readClient('index.ts')
+  const index = readClient('apply.ts')
   assert.doesNotMatch(index, /openStatus: revealStatusTab/, '注入的 openStatus 不得直接透传带可选参数的回调')
 })
 
@@ -254,8 +254,8 @@ test('BUG-644 browse 宿主：pick 能力不可用才退回包内目录浏览，
   const wiring = readClient('start-and-chrome/directory-browse-wiring.ts')
   assert.match(wiring, /DirectoryBrowseDialog/, '装配件必须把包内目录浏览弹窗挂进覆盖层')
   assert.match(wiring, /clientDirectoryBrowseOf\(scoped\)/, '必须从宿主服务取 browse 原语面')
-  const index = readClient('index.ts')
-  assert.match(index, /createDirectoryBrowse\(scoped/, 'index.ts 必须装配 browse 目录选择')
+  const index = readClient('apply.ts')
+  assert.match(index, /createDirectoryBrowse\(scoped/, 'apply.ts 必须装配 browse 目录选择')
   assert.match(index, /directoryBrowse\.browse !== undefined \? \{ browse: directoryBrowse\.browse \}/, 'boot 必须只在宿主有 browse 原语时接管 pick 失败')
 })
 
@@ -525,6 +525,7 @@ test('BUG-648 研究工作台锚点：method-coach / method-editor 内部会话�
   const { flushUi, loadRtl, makeMaliciousRunSource, makeTranslator } = /** @type {any} */ (await import('../client-dom-helpers.mjs'))
   const { zh } = /** @type {any} */ (await import('../../../packages/deep-research-pack/src/client/locales.ts'))
   const { ResearchHubPanel } = /** @type {any} */ (await import('../../../packages/deep-research-pack/src/client/research-hub/ResearchHubPanel.tsx'))
+  const { MethodLibraryView } = /** @type {any} */ (await import('../../../packages/deep-research-pack/src/client/method-library/MethodLibraryView.tsx'))
   const { isInternalMethodSession } = /** @type {any} */ (await import('../../../packages/deep-research-pack/src/lib/workspace/sidebar-partition.ts'))
   const rtl = await loadRtl()
   const tZh = makeTranslator(zh)
@@ -568,7 +569,10 @@ test('BUG-648 研究工作台锚点：method-coach / method-editor 内部会话�
     useSessions: (sel) => sel(sessionsState),
     useWorkspaces: (sel) => sel(workspacesState),
     runSource: () => run.source,
-    methodLibrary,
+    renderMethodLibrary: ({ sessionId, t: slotT, registerLeaveGuard }) => createElement(
+      MethodLibraryView,
+      { sessionId, t: slotT, ...methodLibrary, registerLeaveGuard },
+    ),
     openFinal: () => {},
     backToChat: () => {},
     startResearch: () => {},
@@ -824,7 +828,7 @@ test('BUG-646 桌面端 session.new：裸 startSession() 归研究侧，显式�
   assert.deepEqual(calls.at(-1), [undefined, undefined], 'dispose 后回到原始方法')
 
   // 装配面：入口必须真的装上这个接管（否则桌面端仍旧裸透传）
-  const index = readClient('index.ts')
+  const index = readClient('apply.ts')
   assert.match(index, /installSessionNewOwnership\(clientUiWorkspaceOf\(scoped\)/, '入口必须为 uiWorkspace 装上 session.new 接管')
   assert.match(index, /startResearch\(undefined, getSidebarWorkspacePath(?:\?\.)?\(\)/, '裸 session.new 必须按侧栏选中工作区开研究')
 })
@@ -925,7 +929,7 @@ test('BUG-700 createHubNavControl & index.ts：Primary+Shift+D 双向切换 Hub�
   assert.equal(activePanelId, null)
   assert.equal(exitFsCalls, 2, 'BUG-700：Hub 返回对话关闭面板时必须退出残留全屏右栏')
 
-  const indexSrc = readClient('index.ts')
+  const indexSrc = readClient('apply.ts')
   assert.match(indexSrc, /openHub:\s*\(\)\s*=>\s*\{\s*toggleHub\(\)\s*\}/, 'BUG-700：registerResearchShortcuts 必须绑定 toggleHub')
 })
 

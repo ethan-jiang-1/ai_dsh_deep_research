@@ -29,7 +29,7 @@ import { rerunTriageRowsOf } from '../../../packages/deep-research-pack/src/lib/
 import { cardTitleOf } from '../../../packages/deep-research-pack/src/lib/events/tool-card.ts'
 import { libraryDiff, receiptOf } from '../../../packages/deep-research-pack/src/lib/run/receipt-fold.ts'
 import { endorsementSummaryOf, formatClaimFollowupDraft } from '../../../packages/deep-research-pack/src/lib/run/evidence-preview.ts'
-import { AUTHORITY_LABEL, DEPTH_LABEL, FAMILY_LABEL, RECENCY_LABEL, SHAPE_LABEL } from '../../../packages/deep-research-pack/src/client/defaults/labels.ts'
+import { AUTHORITY_LABEL, DEPTH_LABEL, FAMILY_LABEL, RECENCY_LABEL, SHAPE_LABEL } from '../../../packages/deep-research-pack/src/client/contract/defaults-contract.ts'
 
 const CJK = /[\u4e00-\u9fa5]/
 /** 与 DSH translate 同形的英文翻译器（缺参原样留 `{k}`）。 */

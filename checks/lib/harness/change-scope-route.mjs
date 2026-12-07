@@ -243,7 +243,7 @@ export function routePreCommitScope(stagedFiles, opts = {}) {
       tests.add('tests/cockpit/client/**/*.spec.mjs');
       tests.add('tests/cockpit/shared/ui-perturbation-contract.spec.mjs');
       tests.add('tests/checks/test-infra/client-surface.test.mjs');
-      tests.add('tests/checks/repo/client-file-size.test.mjs');
+      tests.add('tests/checks/repo/client-domain-graph.test.mjs');
     }
     if (hasPackContent) {
       tests.add('tests/pack/content/*.spec.mjs');

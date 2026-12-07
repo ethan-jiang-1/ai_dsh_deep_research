@@ -45,7 +45,7 @@
   - **文档与导航**：`docs-consistency`、`docs-reference`、`navigability-contract`、`readme-manual-commands`、`install-copies`；
   - **run 与数据面**：`run-bundle-charter`、`schema-scan`、`verdict-audit`、`findings-contract`、`review-contract`、`protocol-core`、`data-plane-invariants`；
   - **pack 与内容**：`content-injection`、`template-contract`、`content-disclosure`、`presets-wiring`、`content-coverage`、`role-consumer-matrix`、`host-projection-plugin`、`bundle-composition.vendor`、`skill-parser-contract`；
-  - **驾驶舱与客户端**：`client-surface`、`client-file-size`、`client-effect-return`、`no-unused-code`、`browser-plugin`、`cockpit-truth-matrix`、`tabs-fault-matrix`、`run-property`、`plan-mdast`；
+  - **驾驶舱与客户端**：`client-surface`、`client-domain-graph`、`client-effect-return`、`no-unused-code`、`browser-plugin`、`cockpit-truth-matrix`、`tabs-fault-matrix`、`run-property`、`plan-mdast`；
   - **车道、静态防线与发布**：`test-lanes`、`smoke-oracle-surface`、`smoke-cost-budget`、`ci-workflow`、`shipped-surface`、`release-anchor`、`scripts-typecheck`、`semantic-guardrails`。
 - **通过判据**：全绿；门禁自动台账与 `tests/` 守卫完整同步。**何时跑**：每轮 goal 续驶必跑。
 

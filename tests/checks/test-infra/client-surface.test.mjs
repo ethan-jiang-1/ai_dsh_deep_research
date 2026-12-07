@@ -21,6 +21,7 @@ const CLIENT = join(ROOT, 'packages', 'deep-research-pack', 'src', 'client')
 /** 只能由真浏览器/真装配覆盖的 `.ts`（逐件理由；新增件不登记 = 红）。 */
 const CLIENT_SMOKE_ONLY = {
   'contract/css-modules.d': 'type-only：CSS Modules 模块声明，无运行时行为',
+  'contract/hub-types': 'type-only：Hub 页签与离页守卫共享类型声明，无运行时行为',
   'research-graph/styles': 'CSS 字符串与 DOM 注入，没有纯函数行为',
   'research-graph/types': 'type-only：只有类型声明，没有运行时行为',
   'contract/status-types': 'type-only：只有类型声明，没有运行时行为',

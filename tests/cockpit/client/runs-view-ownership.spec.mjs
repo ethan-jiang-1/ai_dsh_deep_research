@@ -37,15 +37,6 @@ function makeRunSource(tree) {
   }
 }
 
-const STUB_METHOD_LIBRARY = {
-  readLibrary: async () => ({ kind: 'absent' }),
-  ensureCoach: async () => ({ ok: false, reason: 'stub' }),
-  sendCoach: async () => ({ ok: false, detail: 'stub' }),
-  watchCoach: () => () => {},
-  listDir: async () => [],
-  readPreview: async () => null,
-}
-
 test('ResearchHubPanel：进行中归属 Run 切会话开状态；已交付归属 Run 先切所属会话再开终稿；孤立归档标只读且不伪造会话归属', async () => {
   const rtl = await loadRtl()
   const trace = []
@@ -105,7 +96,6 @@ test('ResearchHubPanel：进行中归属 Run 切会话开状态；已交付归�
       t,
       useSessions: (selector) => selector(sessionsState),
       runSource: () => source,
-      methodLibrary: STUB_METHOD_LIBRARY,
       openSession: (sid) => { trace.push(['openSession', sid]) },
       openStatus: () => { trace.push(['openStatus']) },
       openFinal: (sid, p) => { trace.push(['openFinal', sid, p]) },
@@ -199,7 +189,6 @@ test('BUG-482 RunsView HITL2 不被 reviewed_pass 门禁锁死；ResearchHeaderP
       t,
       useSessions: (selector) => selector(sessionsState),
       runSource: () => source,
-      methodLibrary: STUB_METHOD_LIBRARY,
       openSession: (sid) => { trace.push(['openSession', sid]) },
       openStatus: (sid) => { trace.push(['openStatus', sid]) },
       openFinal: (sid, p) => { trace.push(['openFinal', sid, p]) },
@@ -343,7 +332,6 @@ test('BUG-615 ResearchHubPanel：跨工作区 orphan 终稿当 mainView 停留�
         if (sid !== 's-a') throw new Error(`unexpected runSource sid=${sid}`)
         return sourceA
       },
-      methodLibrary: STUB_METHOD_LIBRARY,
       openSession: (sid) => { trace.push(['openSession', sid]) },
       openStatus: () => {},
       openFinal: (sid, p) => { trace.push(['openFinal', sid, p]) },

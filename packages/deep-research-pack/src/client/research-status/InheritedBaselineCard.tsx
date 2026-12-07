@@ -10,8 +10,16 @@ import { Tag } from '@deepseek-ai/dsh-client-ui-primitives'
 import type { TranslateNS } from '@deepseek-ai/dsh-client-ui-slots'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import { displayNameOf } from '../contract/builtin-display.ts'
-import { AUTHORITY_LABEL, DEPTH_LABEL, FAMILY_LABEL, RECENCY_LABEL, SHAPE_LABEL } from '../defaults/labels.ts'
-import { useDefaults, type DefaultsSnapshot, type DefaultsStore } from '../defaults/store.ts'
+import {
+  AUTHORITY_LABEL,
+  DEPTH_LABEL,
+  FAMILY_LABEL,
+  RECENCY_LABEL,
+  SHAPE_LABEL,
+  useDefaults,
+  type DefaultsSnapshot,
+  type DefaultsStore,
+} from '../contract/defaults-contract.ts'
 import css from './status.module.css'
 
 /** 从项目默认快照折算 Act 2A 可展示的继承基线标签列表；纯自动或未就绪返回空数组。 */

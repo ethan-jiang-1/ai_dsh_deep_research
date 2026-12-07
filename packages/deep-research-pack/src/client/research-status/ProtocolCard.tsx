@@ -4,7 +4,7 @@ import type { TranslateNS } from '@deepseek-ai/dsh-client-ui-slots'
 import type { ProtocolFace } from '../../lib/run/protocol-fold.ts'
 import type { Authority, EffortBand, OutputShape, Recency, SourceFamily } from '../../lib/workspace/research-defaults.ts'
 import { displayNameOf } from '../contract/builtin-display.ts'
-import { AUTHORITY_LABEL, DEPTH_LABEL, FAMILY_LABEL, RECENCY_LABEL, SHAPE_LABEL } from '../defaults/labels.ts'
+import { AUTHORITY_LABEL, DEPTH_LABEL, FAMILY_LABEL, RECENCY_LABEL, SHAPE_LABEL } from '../contract/defaults-contract.ts'
 import type { BlueprintTrack } from './status-state.ts'
 import css from './status.module.css'
 

@@ -6,6 +6,8 @@ import { en, zh } from '../../../packages/deep-research-pack/src/client/locales.
 import { flushUi, loadRtl, makeMaliciousRunSource, makeTranslator } from '../client-dom-helpers.mjs'
 
 const { ResearchHubIcon, ResearchHubPanel } = await import('../../../packages/deep-research-pack/src/client/research-hub/ResearchHubPanel.tsx')
+const { DefaultsPanel } = await import('../../../packages/deep-research-pack/src/client/defaults/DefaultsPanel.tsx')
+const { MethodLibraryView } = await import('../../../packages/deep-research-pack/src/client/method-library/MethodLibraryView.tsx')
 
 const { render, fireEvent, cleanup, act } = await loadRtl()
 const tZh = makeTranslator(zh)
@@ -48,7 +50,6 @@ test('ResearchHubIcon 与 ResearchHubPanel：无会话空态、有会话扫描�
     t: tZh,
     useSessions: EMPTY_SESSIONS,
     runSource: () => emptyRun.source,
-    methodLibrary: STUB_METHOD_LIBRARY,
     openFinal: () => {},
     backToChat: () => {},
     startResearch: () => {},
@@ -74,7 +75,6 @@ test('ResearchHubIcon 与 ResearchHubPanel：无会话空态、有会话扫描�
     t: tZh,
     useSessions: ONE_SESSION,
     runSource: () => run.source,
-    methodLibrary: STUB_METHOD_LIBRARY,
     openFinal: (sid, path) => { openedFinals.push({ sid, path }) },
     backToChat: () => { backCount += 1 },
     startResearch: () => {},
@@ -120,8 +120,10 @@ test('ResearchHubPanel：研究透镜中英文切换、过滤与起草预填', a
     t: tZh,
     useSessions: ONE_SESSION,
     runSource: () => run.source,
-    methodLibrary: STUB_METHOD_LIBRARY,
-    defaultsStore,
+    renderDefaultsPanel: ({ sessionId, t: slotT }) => createElement(
+      DefaultsPanel,
+      { sessionId, store: defaultsStore, t: slotT, layout: 'compact' },
+    ),
     openFinal: () => {},
     backToChat: () => {},
     startResearch: (prompt) => { started.push(prompt ?? '') },
@@ -146,7 +148,6 @@ test('ResearchHubPanel：研究透镜中英文切换、过滤与起草预填', a
     t: tEn,
     useSessions: ONE_SESSION,
     runSource: () => run.source,
-    methodLibrary: STUB_METHOD_LIBRARY,
     openFinal: () => {},
     backToChat: () => {},
     startResearch: (prompt) => { started.push(prompt ?? '') },
@@ -175,7 +176,6 @@ test('BUG-446 ResearchHubPanel：RunsView 与 LensesView 搜索 Input 必须挂�
     t: tZh,
     useSessions: ONE_SESSION,
     runSource: () => run.source,
-    methodLibrary: STUB_METHOD_LIBRARY,
     openFinal: () => {},
     backToChat: () => {},
     startResearch: () => {},
@@ -190,18 +190,22 @@ test('BUG-446 ResearchHubPanel：RunsView 与 LensesView 搜索 Input 必须挂�
   assert.ok(lensesInputWrap !== null && /\bsearchInput\b/.test(lensesInputWrap.className), `LensesView 搜索框缺少 searchInput 类：${lensesInputWrap?.className}`)
 })
 
-// 负例留证 2026-11-27：BUG-451——index.ts 的 startResearch 若继续向 startSession 传 initialPrompt，透镜提示词会被静默丢弃。
-test('BUG-451 index.ts startResearch：通过 buildStartResearchOptions 传递 prompt，禁止影子 initialPrompt', async () => {
+// 负例留证 2026-11-27：BUG-451——apply.ts 的 startResearch 若继续向 startSession 传 initialPrompt，透镜提示词会被静默丢弃。
+test('BUG-451 apply.ts startResearch：通过 buildStartResearchOptions 传递 prompt，禁止影子 initialPrompt', async () => {
   const { readFileSync } = await import('node:fs')
   const { fileURLToPath } = await import('node:url')
-  const src = readFileSync(
+  const indexSrc = readFileSync(
     fileURLToPath(new URL('../../../packages/deep-research-pack/src/client/index.ts', import.meta.url)),
     'utf8',
   )
-  assert.doesNotMatch(src, /\binitialPrompt\b/, '不得使用不存在于 vendor StartSessionOptions 的 initialPrompt 字段')
-  assert.match(src, /buildStartResearchOptions\(/, 'startResearch 应复用 buildStartResearchOptions 构造 StartSessionOptions')
-  assert.doesNotMatch(src, /\.get\(\s*['"]layout['"]\s*\)/, 'layout 服务必须走显式 Cordis inject，禁止无类型 .get("layout") 静默降级')
-  assert.match(src, /export const inject = \[[^\]]*'layout'/, 'export const inject 必须声明 layout 服务依赖')
+  const applySrc = readFileSync(
+    fileURLToPath(new URL('../../../packages/deep-research-pack/src/client/apply.ts', import.meta.url)),
+    'utf8',
+  )
+  assert.doesNotMatch(applySrc, /\binitialPrompt\b/, '不得使用不存在于 vendor StartSessionOptions 的 initialPrompt 字段')
+  assert.match(applySrc, /buildStartResearchOptions\(/, 'startResearch 应复用 buildStartResearchOptions 构造 StartSessionOptions')
+  assert.doesNotMatch(applySrc, /\.get\(\s*['"]layout['"]\s*\)/, 'layout 服务必须走显式 Cordis inject，禁止无类型 .get("layout") 静默降级')
+  assert.match(indexSrc, /export const inject = \[[^\]]*'layout'/, 'export const inject 必须声明 layout 服务依赖')
 })
 
 // 负例留证 2026-11-27：BUG-452——ResearchHubPanel Lenses 页内点击 DefaultsPanel 的「方法库 ›」必须切到 methods 页签。
@@ -239,8 +243,10 @@ test('BUG-452 ResearchHubPanel：Lenses 内点击「方法库 ›」按钮切换
     t: tZh,
     useSessions: ONE_SESSION,
     runSource: () => run.source,
-    methodLibrary: STUB_METHOD_LIBRARY,
-    defaultsStore,
+    renderDefaultsPanel: ({ sessionId, t: slotT }) => createElement(
+      DefaultsPanel,
+      { sessionId, store: defaultsStore, t: slotT, layout: 'compact' },
+    ),
     requestedTab,
     openFinal: () => {},
     backToChat: () => {},
@@ -257,18 +263,18 @@ test('BUG-452 ResearchHubPanel：Lenses 内点击「方法库 ›」按钮切换
 // 负例留证 2026-11-27：BUG-459——ResearchHub 点击归档 run「打开终稿」时曾先调 openFinal（此时 Hub 未关闭、
 // 会话面未挂载，必抛 no session surface is mounted）且硬编码 `${rootPath}/final.md` 漏掉仅有 final/readable-vN.md 的归档。
 // 红配方：把 onOpenFinal 改回先调 openFinal(`${rootPath}/final.md`) 再 backToChat → 本例红。
-test('BUG-459 ResearchHubPanel：点击归档「打开终稿」先回对话再开真实终稿路径，且 index.ts 走 openResourceWhenMounted', async () => {
+test('BUG-459 ResearchHubPanel：点击归档「打开终稿」先回对话再开真实终稿路径，且 apply.ts 走 openResourceWhenMounted', async () => {
   const { readFileSync } = await import('node:fs')
   const { fileURLToPath } = await import('node:url')
   const indexSrc = readFileSync(
-    fileURLToPath(new URL('../../../packages/deep-research-pack/src/client/index.ts', import.meta.url)),
+    fileURLToPath(new URL('../../../packages/deep-research-pack/src/client/apply.ts', import.meta.url)),
     'utf8',
   )
   const navSrc = readFileSync(
     fileURLToPath(new URL('../../../packages/deep-research-pack/src/client/contract/rightbar-nav.ts', import.meta.url)),
     'utf8',
   )
-  assert.match(indexSrc, /createRightbarNav\(/, 'index.ts 必须通过 createRightbarNav 装配右栏导航闭包')
+  assert.match(indexSrc, /createRightbarNav\(/, 'apply.ts 必须通过 createRightbarNav 装配右栏导航闭包')
   assert.match(navSrc, /openResourceWhenMounted\(/, 'rightbar-nav.ts openFinal 必须通过 openResourceWhenMounted 等待挂载并展开右栏')
   assert.match(navSrc, /expectedSessionId/, 'rightbar-nav.ts 跨会话打开必须校验 expectedSessionId 防止串台')
 
@@ -290,7 +296,6 @@ test('BUG-459 ResearchHubPanel：点击归档「打开终稿」先回对话再�
     t: tZh,
     useSessions: ONE_SESSION,
     runSource: () => run.source,
-    methodLibrary: STUB_METHOD_LIBRARY,
     openFinal: (sid, path) => { trace.push({ event: 'openFinal', sid, path }) },
     backToChat: () => { trace.push({ event: 'backToChat' }) },
     startResearch: () => {},
@@ -323,7 +328,6 @@ test('BUG-461 RunsView：剪贴板被拒或缺失时不得假绿显示「已复�
       t: tZh,
       useSessions: ONE_SESSION,
       runSource: () => run.source,
-      methodLibrary: STUB_METHOD_LIBRARY,
       openFinal: () => {},
       backToChat: () => {},
       startResearch: () => {},
@@ -383,7 +387,10 @@ test('BUG-480 ResearchHubPanel：方法库有未保存草稿时切页签/返回�
       t: tZh,
       useSessions: ONE_SESSION,
       runSource: () => run.source,
-      methodLibrary,
+      renderMethodLibrary: ({ sessionId, t: slotT, registerLeaveGuard }) => createElement(
+        MethodLibraryView,
+        { sessionId, t: slotT, ...methodLibrary, registerLeaveGuard },
+      ),
       openFinal: () => {},
       backToChat: () => { backCount += 1 },
       startResearch: () => {},
@@ -479,7 +486,10 @@ test('BUG-516 & BUG-524 ResearchHubPanel：排除已归档会话归属，且向�
     useWorkspaces: workspacesArch,
     readStoredSessionId: () => 's-arch',
     runSource: () => run.source,
-    methodLibrary: STUB_METHOD_LIBRARY,
+    renderMethodLibrary: ({ sessionId, t: slotT, registerLeaveGuard }) => createElement(
+      MethodLibraryView,
+      { sessionId, t: slotT, ...STUB_METHOD_LIBRARY, registerLeaveGuard },
+    ),
     registerLeaveGuard: (fn) => { registeredGuard = fn },
     openFinal: () => {},
     backToChat: () => {},
@@ -551,7 +561,6 @@ test('BUG-539 ResearchHubPanel：优先选取 retainedBy.mainView > 0 的当前�
   render(createElement(ResearchHubPanel, {
     useSessions: sessionsWithMain,
     runSource,
-    methodLibrary: STUB_METHOD_LIBRARY,
     openSession: () => {},
     openStatus: () => {},
     openFinal: () => {},
@@ -600,7 +609,6 @@ test('BUG-575 & BUG-594 ResearchHubPanel：响应侧栏 selectedWorkspacePath �
     useSessions: sessionsMultiWs,
     runSource,
     selectedWorkspacePath,
-    methodLibrary: STUB_METHOD_LIBRARY,
     openSession: () => {},
     openStatus: () => {},
     openFinal: () => {},

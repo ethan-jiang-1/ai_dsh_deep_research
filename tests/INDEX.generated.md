@@ -86,6 +86,7 @@
 | probes | `checks/lib/probes/probe-runs` | `tests/run/probes/eval-stats.spec.mjs` |
 | probes | `checks/lib/probes/probe-send-target` | `tests/run/probes/probe-send-target.spec.mjs` |
 | repo | `checks/lib/repo/backlog-liveness` | `tests/checks/repo/backlog-liveness.test.mjs` |
+| repo | `checks/lib/repo/client-domain-graph` | `tests/checks/repo/client-domain-graph.test.mjs` |
 | repo | `checks/lib/repo/content-budget` | `tests/pack/contract/content-disclosure.spec.mjs` |
 | repo | `checks/lib/repo/doc-counts` | `tests/checks/repo/doc-counts.test.mjs` |
 | repo | `checks/lib/repo/doc-prose-paths` | `tests/checks/repo/doc-prose-paths.test.mjs` |
@@ -217,14 +218,17 @@
 
 | 区 | 文件 | 测试 |
 |---|---|---|
+| (root) | `apply` | `tests/cockpit/client/browser-plugin.spec.mjs` |
 | contract | `contract/BrandMark` | `tests/cockpit/client/method-library/locales.spec.mjs` |
 | contract | `contract/builtin-display` | `tests/cockpit/client/builtin-display.spec.mjs`<br>`tests/cockpit/client/defaults/defaults-panel-confirm.spec.mjs`<br>`tests/cockpit/client/research-status/protocol-radar.spec.mjs` |
 | contract | `contract/coach-sessions` | `tests/cockpit/client/coach-sessions.spec.mjs` |
 | contract | `contract/cross-panel-state` | `tests/cockpit/client/cross-panel-state-machine.spec.mjs` |
 | contract | `contract/css-modules.d` | — |
+| contract | `contract/defaults-contract` | `tests/cockpit/shared/i18n.spec.mjs` |
 | contract | `contract/delivery-watch` | `tests/cockpit/client/delivery-watch.spec.mjs`<br>`tests/cockpit/client/research-bugs-640-656.spec.mjs` |
 | contract | `contract/directory-browse` | `tests/cockpit/client/host-capability-matrix.spec.mjs`<br>`tests/cockpit/client/research-bugs-640-656.spec.mjs`<br>`tests/cockpit/shared/research-bugs-657-679.spec.mjs` |
 | contract | `contract/dsh-seam` | `tests/cockpit/client/cross-panel-state-machine.spec.mjs` |
+| contract | `contract/hub-types` | — |
 | contract | `contract/keys` | `tests/cockpit/client/assembled-client-boot.spec.mjs`<br>`tests/cockpit/client/browser-plugin.spec.mjs`<br>`tests/cockpit/client/cross-panel-state-machine.spec.mjs`<br>`tests/cockpit/client/final-tab-patterns.spec.mjs`<br>`tests/cockpit/client/host-capability-matrix.spec.mjs`<br>`tests/cockpit/client/preset-surface.spec.mjs`<br>`tests/cockpit/client/research-bugs-640-656.spec.mjs`<br>`tests/cockpit/client/research-sidebar.spec.mjs`<br>`tests/cockpit/client/research-tabs.spec.mjs`<br>`tests/cockpit/shared/research-bugs-657-679.spec.mjs`<br>`tests/cockpit/shared/ui-perturbation-contract.spec.mjs`<br>`tests/vendor/slot-parity.vendor.spec.mjs` |
 | contract | `contract/lead-prompt` | `tests/cockpit/shared/client-pure-logic.spec.mjs` |
 | contract | `contract/prefill` | `tests/cockpit/client/research-final/prefill.spec.mjs`<br>`tests/cockpit/shared/research-bugs-657-679.spec.mjs`<br>`tests/cockpit/shared/ui-perturbation-contract.spec.mjs` |
@@ -241,8 +245,8 @@
 | contract | `contract/workspace-boot` | `tests/cockpit/client/research-bugs-640-656.spec.mjs`<br>`tests/cockpit/client/workspace-boot.spec.mjs` |
 | contract | `contract/workspace-files` | `tests/cockpit/client/workspace-files.spec.mjs` |
 | defaults | `defaults/DefaultsButton` | `tests/cockpit/client/defaults/defaults-panel-confirm.spec.mjs`<br>`tests/cockpit/shared/defaults-ui.spec.mjs`<br>`tests/cockpit/shared/v55-studio-contracts.spec.mjs` |
-| defaults | `defaults/DefaultsPanel` | `tests/cockpit/client/defaults/defaults-panel-confirm.spec.mjs`<br>`tests/cockpit/shared/defaults-ui.spec.mjs`<br>`tests/cockpit/shared/research-bugs-657-679.spec.mjs`<br>`tests/cockpit/shared/ui-perturbation-contract.spec.mjs` |
-| defaults | `defaults/labels` | `tests/cockpit/shared/client-pure-logic.spec.mjs`<br>`tests/cockpit/shared/i18n.spec.mjs` |
+| defaults | `defaults/DefaultsPanel` | `tests/cockpit/client/defaults/defaults-panel-confirm.spec.mjs`<br>`tests/cockpit/client/research-hub-panel.spec.mjs`<br>`tests/cockpit/shared/defaults-ui.spec.mjs`<br>`tests/cockpit/shared/research-bugs-657-679.spec.mjs`<br>`tests/cockpit/shared/ui-perturbation-contract.spec.mjs` |
+| defaults | `defaults/labels` | `tests/cockpit/shared/client-pure-logic.spec.mjs` |
 | defaults | `defaults/SelectMenu` | — |
 | defaults | `defaults/store` | `tests/cockpit/client/defaults/defaults-panel-confirm.spec.mjs`<br>`tests/cockpit/client/defaults/defaults-store.spec.mjs`<br>`tests/cockpit/shared/research-bugs-657-679.spec.mjs`<br>`tests/cockpit/shared/ui-perturbation-contract.spec.mjs` |
 | (root) | `index` | `tests/cockpit/client/assembled-client-boot.spec.mjs`<br>`tests/cockpit/client/browser-plugin.spec.mjs` |
@@ -260,7 +264,7 @@
 | method-library | `method-library/coach-prompts` | `tests/cockpit/shared/client-pure-logic.spec.mjs` |
 | method-library | `method-library/ColumnHandle` | — |
 | method-library | `method-library/MethodLibraryToolCard` | `tests/cockpit/client/method-library/method-library-tool-card.spec.mjs` |
-| method-library | `method-library/MethodLibraryView` | `tests/cockpit/client/method-library/method-library-queue.spec.mjs`<br>`tests/cockpit/client/method-library/method-library-views.spec.mjs`<br>`tests/cockpit/shared/research-bugs-657-679.spec.mjs` |
+| method-library | `method-library/MethodLibraryView` | `tests/cockpit/client/method-library/method-library-queue.spec.mjs`<br>`tests/cockpit/client/method-library/method-library-views.spec.mjs`<br>`tests/cockpit/client/research-bugs-640-656.spec.mjs`<br>`tests/cockpit/client/research-hub-panel.spec.mjs`<br>`tests/cockpit/shared/research-bugs-657-679.spec.mjs` |
 | method-library | `method-library/model` | `tests/cockpit/client/method-library/locales.spec.mjs`<br>`tests/cockpit/client/method-library/method-library-hooks.spec.mjs`<br>`tests/cockpit/client/method-library/method-library-model.spec.mjs` |
 | method-library | `method-library/operation-prompts` | `tests/cockpit/shared/client-pure-logic.spec.mjs` |
 | method-library | `method-library/styles` | `tests/cockpit/client/method-library/method-library-selection.spec.mjs` |
@@ -288,7 +292,7 @@
 | research-graph | `research-graph/GraphNotices` | `tests/cockpit/client/research-graph/graph-notices.spec.mjs` |
 | research-graph | `research-graph/GraphVersionRail` | — |
 | research-graph | `research-graph/NodeCard` | `tests/cockpit/client/research-graph/graph-notices.spec.mjs` |
-| research-graph | `research-graph/ResearchGraphTab` | `tests/cockpit/client/cockpit-truth-matrix.spec.mjs`<br>`tests/cockpit/client/remote-stream-cockpit.spec.mjs`<br>`tests/cockpit/client/research-bugs-640-656.spec.mjs`<br>`tests/cockpit/client/research-graph/dag-map.spec.mjs`<br>`tests/cockpit/client/research-tabs.spec.mjs`<br>`tests/cockpit/client/tabs-fault-matrix.spec.mjs`<br>`tests/cockpit/shared/i18n.spec.mjs` |
+| research-graph | `research-graph/ResearchGraphTab` | `tests/cockpit/client/cockpit-truth-matrix.spec.mjs`<br>`tests/cockpit/client/remote-stream-cockpit.spec.mjs`<br>`tests/cockpit/client/research-bugs-640-656.spec.mjs`<br>`tests/cockpit/client/research-graph/dag-map.spec.mjs`<br>`tests/cockpit/client/research-tabs.spec.mjs`<br>`tests/cockpit/client/tabs-fault-matrix.spec.mjs`<br>`tests/cockpit/shared/i18n.spec.mjs`<br>`tests/cockpit/shared/v55-studio-contracts.spec.mjs` |
 | research-graph | `research-graph/state-note` | `tests/cockpit/client/research-graph/state-note.spec.mjs`<br>`tests/cockpit/shared/i18n.spec.mjs` |
 | research-graph | `research-graph/styles` | — |
 | research-graph | `research-graph/types` | — |

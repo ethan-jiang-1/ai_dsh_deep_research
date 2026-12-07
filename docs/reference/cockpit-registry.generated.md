@@ -8,14 +8,17 @@
 
 | 模块路径 | 摘要（源自文件头注） |
 |---|---|
+| `src/client/apply.ts` | 浏览器半 = **研究驾驶舱（Research Cockpit）** —— Layer 2 唯一域装配实现。 |
 | `src/client/contract/BrandMark.tsx` | 研究通道品牌（虎鲸 Orca）——注册进宿主 sidebar.brand.mark / sidebar.brand.name |
 | `src/client/contract/builtin-display.ts` | builtin-display.ts — 内置打法内容的**显示投影层**（BUG-069）。 |
 | `src/client/contract/coach-sessions.ts` | coach-sessions.ts — 方法编辑（Method Editor）会话的生命周期与发送。 |
 | `src/client/contract/cross-panel-state.ts` | cross-panel-state.ts — 跨面板共享客户端状态的单一权威选择器与和解器（M3.2）。 |
 | `src/client/contract/css-modules.d.ts` | — |
+| `src/client/contract/defaults-contract.ts` | contract/defaults-contract — 项目研究默认（defaults）的只读契约、标签投影与订阅 Hook。 |
 | `src/client/contract/delivery-watch.ts` | delivery-watch.ts — 交付监听：live present 指向终稿 → 打开终稿页签。 |
 | `src/client/contract/directory-browse.ts` | directory-browse.ts —— browse 能力下的目录选择（BUG-644）。 |
 | `src/client/contract/dsh-seam.ts` | client/dsh-seam.ts — 客户端与 DSH 宿主服务契约的唯一受审防腐缝层（Anti-Corruption Layer）。 |
+| `src/client/contract/hub-types.ts` | contract/hub-types — Hub 页签标识、外部切页请求与方法库离页守卫状态契约。 |
 | `src/client/contract/keys.ts` | 观察面 client 的 keyed 常量（唯一正本）。 |
 | `src/client/contract/lead-prompt.ts` | lead-prompt.ts — 管理指令发送（D25 期 1）：steer 优先、失败降级 queue，两态如实回执。 |
 | `src/client/contract/prefill.ts` | research-final/prefill.ts —— 「填入草稿」的**非破坏性**预填决策（BUG-640）。 |
@@ -33,10 +36,10 @@
 | `src/client/contract/workspace-files.ts` | workspace-files.ts — workspaceFiles 读面闭包（bundle 渐进面数据通道）。 |
 | `src/client/defaults/DefaultsButton.tsx` | client/defaults/DefaultsButton — composer 左侧的「研究默认」状态按钮（D50 / V5.5 零困惑显性条件）。 |
 | `src/client/defaults/DefaultsPanel.tsx` | client/defaults/DefaultsPanel — 全局「研究工作台 › 研究打法与偏好」顶部的「项目默认」块（D50 / V5.5）。 |
-| `src/client/defaults/labels.ts` | client/defaults/labels — 项目默认 id → 字典 key 的显示投影（按钮/面板共用）。 |
+| `src/client/defaults/labels.ts` | client/defaults/labels — 项目默认 id → 字典 key 的显示投影（正本住 contract/defaults-contract.ts，本文件保留同面再导出）。 |
 | `src/client/defaults/SelectMenu.tsx` | SelectMenu.tsx — 项目默认面板下拉控件，使用 DSH 原生 Menu 原语替换原生 <select>。 |
 | `src/client/defaults/store.ts` | client/defaults/store — 项目研究默认的按 session 读/写状态（按钮与面板共用同一份）。 |
-| `src/client/index.ts` | 浏览器半 = **研究驾驶舱（Research Cockpit）** —— 观察面 client 套件的唯一装配入口。 |
+| `src/client/index.ts` | 浏览器半 = **研究驾驶舱（Research Cockpit）** —— 观察面 client 套件的唯一对外入口。 |
 | `src/client/locales.ts` | locales.ts — cockpit UI 字典的稳定入口：zh 拥有键集，en 逐键对齐；本文件只做再导出。 |
 | `src/client/locales/en-cockpit.ts` | en-cockpit.ts —— English copy for cockpit native UX/UI upgrades (M2–M6 + V5.5; merged by en.ts). |
 | `src/client/locales/en-fold.ts` | en-fold.ts —— 数据面（fold 层）UI 文案的英文译文（键集由 zh-fold.ts 约束）。 |

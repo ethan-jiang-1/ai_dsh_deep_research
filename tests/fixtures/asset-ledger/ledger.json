@@ -133,23 +133,23 @@
       "sunset": "随门禁/台账合同退役"
     },
     {
+      "path": "tests/checks/repo/client-domain-graph.test.mjs",
+      "domain": "checks",
+      "lane": "checks",
+      "class": "check-gate",
+      "cost": "fast-inproc",
+      "uniqueClaim": "client-domain-graph.test.mjs — src/client/ 三层单向域拓扑结构守卫（对齐 vendor/dsh verify-client-domain-graph.ts）。",
+      "oracleType": "structured",
+      "sunset": "随门禁/台账合同退役"
+    },
+    {
       "path": "tests/checks/repo/client-effect-return.test.mjs",
       "domain": "checks",
       "lane": "checks",
       "class": "check-gate",
       "cost": "fast-inproc",
-      "uniqueClaim": "client 注册回收形状契约（W0-6 的可落地半）——`src/client/index.ts` 里每个",
+      "uniqueClaim": "client 注册回收形状契约（W0-6 的可落地半）——`src/client/apply.ts` 里每个",
       "oracleType": "external",
-      "sunset": "随门禁/台账合同退役"
-    },
-    {
-      "path": "tests/checks/repo/client-file-size.test.mjs",
-      "domain": "checks",
-      "lane": "checks",
-      "class": "check-gate",
-      "cost": "fast-inproc",
-      "uniqueClaim": "client-file-size.test.mjs — 驾驶舱 client 单文件行数受控预算（对齐 script-file-size 例外表形态）。",
-      "oracleType": "canonical",
       "sunset": "随门禁/台账合同退役"
     },
     {
