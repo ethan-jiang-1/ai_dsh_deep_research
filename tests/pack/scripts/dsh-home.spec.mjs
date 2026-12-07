@@ -7,7 +7,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { resolve } from 'node:path'
 import fc from 'fast-check'
-import { expandHomePath, resolveDshHome } from '../../../packages/deep-research-pack/scripts/lib/dsh-home.mjs'
+import { expandHomePath, resolveDshHome } from '../../../packages/deep-research-pack/src/doctor/dsh-home.ts'
 import {
   expandHomePath as vendorExpandHomePath,
   resolveDshHome as vendorResolveDshHome,

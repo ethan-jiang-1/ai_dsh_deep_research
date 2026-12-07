@@ -3,7 +3,7 @@
   "_why": "267 个 .mjs 测试件此前不在任何类型面里（DSH「测试代码自身也过静态门」的缺口）。历史诊断拒绝一次清零：checkJs 在纯 JS 上把 DOM 查询与 branded id 全推成宽类型，逐条改要么弱化断言、要么拖一整轮。棘轮让现状可见、只降不升、新文件零诊断。",
   "generatedBy": "tools/test/checkjs-baseline.mjs --lower",
   "filesInFace": 267,
-  "total": 551,
+  "total": 545,
   "files": {
     "checks/smoke/channel-start.e2e.mjs": 16,
     "checks/smoke/client-load.entry.mjs": 4,
@@ -60,7 +60,6 @@
     "tests/pack/fetch-fallback/fetch-fallback-orchestration.spec.mjs": 16,
     "tests/pack/fetch-fallback/fetch-fallback.spec.mjs": 2,
     "tests/pack/guards/guards-effect.spec.mjs": 14,
-    "tests/pack/scripts/doctor-core.spec.mjs": 6,
     "tests/pack/startup/startup-effect.spec.mjs": 1,
     "tests/pack/startup/startup.spec.mjs": 9,
     "tests/run/analyze/provider-errors.spec.mjs": 3,

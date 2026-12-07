@@ -6,7 +6,7 @@
 import { existsSync, realpathSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { join, relative, resolve, sep } from 'node:path'
-import { satisfiesVersion } from '../../../packages/deep-research-pack/scripts/lib/version-range.mjs'
+import { satisfiesVersion } from '../../../packages/deep-research-pack/src/lib/shared/version-range.ts'
 
 const realOrResolve = (p) => { try { return realpathSync(p) } catch { return resolve(p) } }
 

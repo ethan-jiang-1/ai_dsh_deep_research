@@ -21,6 +21,7 @@
     "review-readiness.ts",
     "run-context.ts",
     "text-fold.ts",
+    "version-range.ts",
     "workspace-title.ts"
   ],
   "client": [

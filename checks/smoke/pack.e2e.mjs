@@ -12,7 +12,7 @@
 import { createRequire } from 'node:module'
 import { spawnSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
-import { cpSync, existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs'
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { relative } from 'node:path'
 import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
@@ -23,7 +23,9 @@ import {
   shippedSourceFilesOf, shippedTextIssues, topLevelIssues, typeClosureOf, typeSetIssues,
 } from '../lib/repo/shipped-surface.mjs'
 import { packDepsIssues } from '../lib/repo/pack-deps.mjs'
-import { isBrowserBundleFormatFalsePositive, scriptIssues, workspaceProtocolIssues } from '../lib/repo/publish-manifest.mjs'
+import {
+  isBrowserBundleFormatFalsePositive, scriptIssues, stripDevDependencies, stripScripts, workspaceProtocolIssues,
+} from '../lib/repo/publish-manifest.mjs'
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..')
 const PACK = join(ROOT, 'packages', 'deep-research-pack')
@@ -57,6 +59,7 @@ const requiredEntries = [
   'content/manual.md',
   'content/templates/run/run.md',
   'scripts/doctor.mjs',
+  'lib/doctor.js',
 ]
 for (const required of [...new Set(requiredEntries)]) {
   check(has(required), `tarball 含 ${required}`)
@@ -221,6 +224,90 @@ check(
   'NodeNext .d.ts 声明文件全部相对导入带显式扩展名',
   badDtsSpecs.slice(0, 5).join('；'),
 )
+
+// Piece ⑤F-3: 真实外部 NodeNext tsc 消费编译校验（镜像 vendor/dsh/scripts/verify-node-next-types.ts）
+const typeSpecifiers = []
+for (const [subpath, target] of Object.entries(pkg.exports ?? {})) {
+  if (subpath.includes('*') || subpath === './package.json') continue
+  if (target && typeof target === 'object' && typeof target.types === 'string') {
+    typeSpecifiers.push(subpath === '.' ? pkg.name : `${pkg.name}/${subpath.slice(2)}`)
+  }
+}
+check(typeSpecifiers.length === 8, `exports.*.types 公开类型入口数 = 8（实得 ${typeSpecifiers.length}）`)
+
+const nodeNextTmp = mkdtempSync(join(tmpdir(), 'pack-nodenext-consumer-'))
+try {
+  const pkgInstallDir = join(nodeNextTmp, 'node_modules', pkg.name)
+  for (const rel of listed) {
+    const src = join(PACK, rel)
+    const dst = join(pkgInstallDir, rel)
+    mkdirSync(dirname(dst), { recursive: true })
+    cpSync(src, dst)
+  }
+  writeFileSync(join(pkgInstallDir, 'package.json'), `${JSON.stringify(stripScripts(stripDevDependencies(pkg)), null, 2)}\n`)
+
+  const linkIfPresent = (source, dest) => {
+    if (!existsSync(source) || existsSync(dest)) return
+    mkdirSync(dirname(dest), { recursive: true })
+    symlinkSync(source, dest, 'dir')
+  }
+  const searchNodeModules = [
+    join(PACK, 'node_modules'),
+    join(ROOT, 'node_modules'),
+    join(ROOT, 'vendor/dsh/node_modules'),
+  ]
+  for (const peer of Object.keys(pkg.peerDependencies ?? {})) {
+    for (const nm of searchNodeModules) {
+      linkIfPresent(join(nm, peer), join(nodeNextTmp, 'node_modules', peer))
+    }
+  }
+  for (const nm of searchNodeModules) {
+    const typesDir = join(nm, '@types')
+    if (existsSync(typesDir)) {
+      for (const ent of readdirSync(typesDir)) {
+        linkIfPresent(join(typesDir, ent), join(nodeNextTmp, 'node_modules', '@types', ent))
+      }
+    }
+  }
+
+  writeFileSync(join(nodeNextTmp, 'package.json'), `${JSON.stringify({ name: 'nodenext-consumer', private: true, type: 'module' }, null, 2)}\n`)
+  const consumeLines = typeSpecifiers.map((spec, idx) => `import * as exp${idx} from ${JSON.stringify(spec)};\nvoid exp${idx};`)
+  writeFileSync(join(nodeNextTmp, 'consume.ts'), `${consumeLines.join('\n')}\n`)
+  const runNodeNextTsc = (skipLibCheck) => {
+    writeFileSync(join(nodeNextTmp, 'tsconfig.json'), `${JSON.stringify({
+      compilerOptions: {
+        target: 'es2024',
+        module: 'NodeNext',
+        moduleResolution: 'NodeNext',
+        strict: true,
+        skipLibCheck,
+        noEmit: true,
+        types: ['node'],
+      },
+      include: ['consume.ts'],
+    }, null, 2)}\n`)
+    return spawnSync(process.execPath, [join(ROOT, 'node_modules/typescript/bin/tsc'), '-p', join(nodeNextTmp, 'tsconfig.json'), '--pretty', 'false'], {
+      cwd: nodeNextTmp,
+      encoding: 'utf8',
+    })
+  }
+  const strictRes = runNodeNextTsc(false)
+  if (strictRes.status === 0) {
+    check(true, `外部 NodeNext 项目消费 ${typeSpecifiers.length} 个 exports.*.types 严格编译（skipLibCheck: false）通过`)
+  } else {
+    const strictDiag = `${strictRes.stdout ?? ''}${strictRes.stderr ?? ''}`.trim()
+    const hitsOurPkg = strictDiag.split('\n').some((line) => line.includes(pkgInstallDir) || line.includes(`node_modules/${pkg.name}/`) || line.includes('consume.ts'))
+    const fallbackRes = hitsOurPkg ? strictRes : runNodeNextTsc(true)
+    const fallbackDiag = `${fallbackRes.stdout ?? ''}${fallbackRes.stderr ?? ''}`.trim()
+    check(
+      !hitsOurPkg && fallbackRes.status === 0,
+      `外部 NodeNext 项目消费 ${typeSpecifiers.length} 个 exports.*.types 编译通过（skipLibCheck: true，排除外部第三方 lib 噪声）`,
+      (hitsOurPkg ? strictDiag : fallbackDiag).split('\n').slice(0, 6).join(' | '),
+    )
+  }
+} finally {
+  rmSync(nodeNextTmp, { recursive: true, force: true })
+}
 
 if (failures.length > 0) {
   console.error(`\npack.e2e: ${failures.length} 项失败`)

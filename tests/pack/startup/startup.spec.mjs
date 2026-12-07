@@ -5,7 +5,7 @@ import assert from 'node:assert/strict'
 import { mkdtempSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { basename, join } from 'node:path'
-import { runStartup } from '../../../packages/deep-research-pack/src/startup/index.ts'
+import { runStartup } from '../../../packages/deep-research-pack/src/startup/boot.ts'
 import { readSettings, writeSettings } from '../../../packages/deep-research-pack/src/startup/settings.ts'
 
 const temp = () => mkdtempSync(join(tmpdir(), 'dr-startup-'))

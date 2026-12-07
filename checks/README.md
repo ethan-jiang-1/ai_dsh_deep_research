@@ -266,3 +266,5 @@
 | lib/harness/write-boundary.mjs | write-boundary.test、write-boundary-check | Git `pre-commit` 写边界裁决纯核（禁提交脏 `vendor/dsh/`、`notes/archived/` 冻结历史改动、凭据及 `.claude/` / `CLAUDE.md`） |
 | lib/repo/escape-ledger.mjs | escape-ledger.test | 带分母月度逃逸率台账校验与 Markdown 渲染纯核 |
 | lib/repo/client-domain-graph.mjs | client-domain-graph.test | `src/client/` 三层单向域拓扑守卫核（TS AST 抽取静态/动态相对引用，禁兄弟域互调、Layer 0 倒灌与非装配越界） |
+| lib/repo/export-jsdoc.mjs | export-jsdoc.test | `package.json#exports` 可达公开 API 的 JSDoc 完备性守卫核（入口协调，`restrictedPackages`） |
+| lib/repo/export-jsdoc-scan.mjs | export-jsdoc、export-jsdoc.test | 公开导出 JSDoc AST 解析与单作用域声明完备性扫描器 |

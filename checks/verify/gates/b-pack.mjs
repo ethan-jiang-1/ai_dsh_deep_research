@@ -6,7 +6,7 @@
 import { readFileSync, readdirSync, existsSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { spawnSync } from 'node:child_process';
-import { satisfiesVersion } from '../../../packages/deep-research-pack/scripts/lib/version-range.mjs';
+import { satisfiesVersion } from '../../../packages/deep-research-pack/src/lib/shared/version-range.ts';
 import { displayMetaTargetsOf, packSpecifiersOf, readmeUserSectionIssues } from '../../lib/repo/shipped-surface.mjs';
 import { cockpitRegistryProblems } from '../../lib/repo/docs-reference.mjs';
 import { ROOT, PACK, PRESETS, VENDOR_TAG, fail, walk, walkMany, trackedFiles } from '../context.mjs';

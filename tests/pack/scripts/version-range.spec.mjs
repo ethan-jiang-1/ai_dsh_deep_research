@@ -4,7 +4,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { satisfiesVersion } from '../../../packages/deep-research-pack/scripts/lib/version-range.mjs'
+import { satisfiesVersion } from '../../../packages/deep-research-pack/src/lib/shared/version-range.ts'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..')
 const RANGE = '>=0.2.2-rc.5 <=0.2.2'

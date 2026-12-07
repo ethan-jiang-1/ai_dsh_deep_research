@@ -8,7 +8,7 @@ import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import ts from 'typescript'
-import { credentialStatus } from '../../../packages/deep-research-pack/scripts/lib/credentials-status.mjs'
+import { credentialStatus } from '../../../packages/deep-research-pack/src/doctor/credentials-status.ts'
 
 function fixture(t) {
   const root = mkdtempSync(join(tmpdir(), 'dsh-credentials-'))
@@ -111,9 +111,9 @@ test('credentialStatus：不可读凭据文件 → false，不抛栈', (t) => {
 test('doctor.mjs：--install-only 显式门控 credentialStatus，默认无凭据仍报 false（BUG-011）', (t) => {
   const fx = fixture(t)
   assert.equal(credentialStatus(base(fx)).ok, false)
-  const doctorPath = join(dirname(fileURLToPath(import.meta.url)), '../../../packages/deep-research-pack/scripts/doctor.mjs')
+  const doctorPath = join(dirname(fileURLToPath(import.meta.url)), '../../../packages/deep-research-pack/src/doctor/cli.ts')
   const source = readFileSync(doctorPath, 'utf8')
-  const sf = ts.createSourceFile(doctorPath, source, ts.ScriptTarget.Latest, true, ts.ScriptKind.JS)
+  const sf = ts.createSourceFile(doctorPath, source, ts.ScriptTarget.Latest, true, ts.ScriptKind.TS)
   let gatedCalls = 0
   let totalCalls = 0
   const walk = (node, insideInstallOnlyNegation) => {

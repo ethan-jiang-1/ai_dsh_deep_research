@@ -93,6 +93,8 @@
 | repo | `checks/lib/repo/doc-surface` | `tests/checks/shared/doc-surface-shapes.test.mjs` |
 | repo | `checks/lib/repo/docs-reference` | `tests/checks/repo/docs-reference.test.mjs` |
 | repo | `checks/lib/repo/escape-ledger` | `tests/checks/repo/escape-ledger.test.mjs` |
+| repo | `checks/lib/repo/export-jsdoc` | `tests/checks/repo/export-jsdoc.test.mjs` |
+| repo | `checks/lib/repo/export-jsdoc-scan` | `tests/checks/repo/export-jsdoc.test.mjs` |
 | repo | `checks/lib/repo/fix-evidence` | `tests/checks/repo/fix-evidence.test.mjs` |
 | repo | `checks/lib/repo/note-owner` | `tests/checks/repo/note-owner.test.mjs` |
 | repo | `checks/lib/repo/note-paths` | `tests/checks/repo/note-paths.test.mjs` |
@@ -208,6 +210,7 @@
 | shared | `shared/markdown-mask` | `tests/cockpit/lib/shared/markdown-mask-diff.spec.mjs`<br>`tests/contracts/markdown-mask-conformance.spec.mjs` |
 | shared | `shared/text-fold` | `tests/cockpit/lib/run/artifact-content.spec.mjs`<br>`tests/cockpit/lib/shared/text-fold.spec.mjs` |
 | shared | `shared/uuid` | `tests/cockpit/lib/shared/uuid.spec.mjs` |
+| shared | `shared/version-range` | `tests/pack/scripts/presets.spec.mjs`<br>`tests/pack/scripts/version-range.spec.mjs` |
 | workspace | `workspace/research-defaults` | `tests/cockpit/client/research-commands-shortcuts.spec.mjs`<br>`tests/cockpit/lib/method-library/library-fold.spec.mjs`<br>`tests/cockpit/lib/workspace/research-defaults-property.spec.mjs`<br>`tests/cockpit/shared/client-pure-logic.spec.mjs`<br>`tests/cockpit/shared/defaults-ui.spec.mjs`<br>`tests/pack/defaults/defaults-command.spec.mjs`<br>`tests/pack/defaults/defaults-effect.spec.mjs`<br>`tests/pack/defaults/research-defaults.spec.mjs` |
 | workspace | `workspace/runs-catalog` | `tests/cockpit/lib/workspace/runs-catalog.spec.mjs` |
 | workspace | `workspace/sidebar-partition` | `tests/cockpit/client/research-bugs-640-656.spec.mjs`<br>`tests/cockpit/client/research-sidebar.spec.mjs`<br>`tests/cockpit/lib/workspace/sidebar-partition.spec.mjs` |

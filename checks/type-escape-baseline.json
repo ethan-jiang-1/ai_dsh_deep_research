@@ -42,6 +42,6 @@
     "src/lib/shared/error-detail.ts": 1,
     "src/method-library-tool.ts": 1,
     "src/session-log-fallback.ts": 2,
-    "src/startup/index.ts": 2
+    "src/startup/boot.ts": 2
   }
 }

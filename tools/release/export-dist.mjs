@@ -106,7 +106,7 @@ try {
     'package/content/manual.md',
     'package/content/templates/run/run.md',
     'package/scripts/doctor.mjs',
-    'package/scripts/lib/profile-read.mjs',
+    'package/lib/doctor.js',
     'package/icon.svg',
     ...(pkg.dsh?.bundle?.patch ?? []).map((rel) => `package/${rel.replace(/^\.\//, '')}`),
     ...runtimeJsPathsOf(pkg).map((rel) => `package/${rel}`),

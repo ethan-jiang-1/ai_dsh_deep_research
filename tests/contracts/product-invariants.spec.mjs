@@ -34,6 +34,7 @@ test('I1 安装形态：custom profile + DSH 原生安装，无 launcher/scaffol
 
 test('I2 启动期解决工作区：Host 读设置/登记；client 建/选会话', () => {
   const startup = read('packages/deep-research-pack/src/startup/index.ts')
+    + read('packages/deep-research-pack/src/startup/boot.ts')
   assert.match(startup, /resolveStartupWorkspace/, '启动行未解析产品设置/env 工作区')
   assert.match(startup, /workspaceRegistry\.create|workspaceRegistry\?/, '启动行未登记 Workspace')
   // client 半已按职责拆分（2026-11-03 P4）：index = 极简入口，apply = 注册装配，workspace-boot = 启动期动作。

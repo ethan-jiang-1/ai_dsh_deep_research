@@ -181,6 +181,7 @@
 | `src/lib/shared/markdown-mask.ts` | markdown-mask.ts —— 全仓唯一的零依赖 CommonMark 结构遮罩纯函数（D55 补强）。 |
 | `src/lib/shared/text-fold.ts` | text-fold.ts —— 文本呈现口径的共享纯函数（2026-10-18 收敛）。 |
 | `src/lib/shared/uuid.ts` | uuid.ts — 安全上下文无关的 RFC 9562 v4 UUID 生成器（对齐 DSH @deepseek-ai/dsh-util-crypto）。 |
+| `src/lib/shared/version-range.ts` | version-range — 只实现本包 engines.dsh 需要的 SemVer 子集（exact / >= / > / <= / < / ^ / \|\|）。 |
 | `src/lib/workspace/research-defaults.ts` | research-defaults — workspace 级「项目研究默认」的共享纯件（host + client 同一份）。 |
 | `src/lib/workspace/runs-catalog.ts` | runs-catalog.ts —— 工作区 Research Hub 的纯折算（run 档案三位置扫描 + 内置 8 透镜表）。 |
 | `src/lib/workspace/sidebar-partition.ts` | sidebar-partition.ts —— 面向管理者的左侧栏「参谋台」纯分区与排序折算层。 |

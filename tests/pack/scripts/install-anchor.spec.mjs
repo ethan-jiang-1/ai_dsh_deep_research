@@ -12,7 +12,7 @@ import {
   inferInstallAnchor,
   readAnchorVersion,
   resolveRowPeers,
-} from '../../../packages/deep-research-pack/scripts/lib/install-anchor.mjs'
+} from '../../../packages/deep-research-pack/src/doctor/install-anchor.ts'
 
 function fixture(t) {
   const root = mkdtempSync(join(tmpdir(), 'dsh-install-anchor-'))
@@ -107,7 +107,7 @@ test('readAnchorVersion：读安装清单版本；坏清单返回 null', (t) => 
 // 负例留证 2026-12-05：BUG-638——doctor 第 2b 步 --dump-config 只按 PATH 找 dsh，忽略显式 --install-anchor。
 // 红配方：去掉 findDshExecutableForAnchor 或只用 PATH → 本例红。
 test('BUG-638 findDshExecutableForAnchor：显式 anchor/node_modules/.bin/dsh 优先于全局 PATH', async (t) => {
-  const mod = await import('../../../packages/deep-research-pack/scripts/lib/install-anchor.mjs')
+  const mod = await import('../../../packages/deep-research-pack/src/doctor/install-anchor.ts')
   assert.equal(typeof mod.findDshExecutableForAnchor, 'function', 'install-anchor 须导出 findDshExecutableForAnchor')
   const root = fixture(t)
   const anchorDir = join(root, 'anchor')

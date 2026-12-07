@@ -1,0 +1,171 @@
+// export-jsdoc.mjs — 包公开导出 JSDoc 完备性守卫核（镜像 vendor/dsh/scripts/verify-export-jsdoc.ts）。
+//
+// 校验所有通过 `package.json#exports` 可达的非协议导出（协议保留词：Config / inject / name / reusable / apply）：
+// - 函数 / 可调用 const / 类公有方法：必须有说明散文、每个非豁免形参的 `@param`，以及非 void 返回类型的 `@returns`；
+// - 类 / 接口 / type / enum / namespace / 数据 const：必须有说明散文；
+// - 支持 `restrictedPackages` 语义：未开放 `./src/*` 的包仅检查从 `exports` 可达的公开导出，不误伤内部模块。
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { dirname, join, relative, resolve, sep } from 'node:path';
+import ts from 'typescript';
+import { checkScope, declarationName } from './export-jsdoc-scan.mjs';
+
+function exportedTargets(value) {
+  if (typeof value === 'string') return [value];
+  if (!value || typeof value !== 'object') return [];
+  return Object.values(value).flatMap(exportedTargets);
+}
+
+function resolveSourceEntry(scanRoot, packageDir, target) {
+  if (target.includes('*')) return undefined;
+  let stem;
+  if (target.startsWith('./lib/types/') && target.endsWith('.d.ts')) {
+    stem = target.slice('./lib/types/'.length, -'.d.ts'.length);
+  } else if (target.startsWith('./lib/') && target.endsWith('.js')) {
+    stem = target.slice('./lib/'.length, -'.js'.length);
+  } else {
+    return undefined;
+  }
+  const candidates = [`src/${stem}.ts`, `src/${stem}.tsx`, `src/${stem}/index.ts`, `src/${stem}/index.tsx`];
+  for (const cand of candidates) {
+    const rel = `${packageDir}/${cand}`;
+    if (existsSync(resolve(scanRoot, rel))) return rel;
+  }
+  return undefined;
+}
+
+function discoverPackageDirs(scanRoot) {
+  const pkgRoot = resolve(scanRoot, 'packages');
+  if (!existsSync(pkgRoot)) return [];
+  const dirs = [];
+  const walk = (dir) => {
+    if (existsSync(join(dir, 'package.json'))) {
+      dirs.push(relative(scanRoot, dir).split(sep).join('/'));
+      return;
+    }
+    for (const ent of readdirSync(dir, { withFileTypes: true })) {
+      if (!ent.isDirectory() || ent.name === 'node_modules' || ent.name === 'lib') continue;
+      walk(join(dir, ent.name));
+    }
+  };
+  walk(pkgRoot);
+  return dirs.sort();
+}
+
+function collectPackageSources(scanRoot, packageDirs) {
+  const files = [];
+  for (const pkgDir of packageDirs) {
+    const srcRoot = resolve(scanRoot, pkgDir, 'src');
+    if (!existsSync(srcRoot)) continue;
+    const walk = (dir) => {
+      for (const ent of readdirSync(dir, { withFileTypes: true })) {
+        const full = join(dir, ent.name);
+        if (ent.isDirectory()) walk(full);
+        else if (/\.tsx?$/.test(ent.name)) files.push(relative(scanRoot, full).split(sep).join('/'));
+      }
+    };
+    walk(srcRoot);
+  }
+  return files.sort();
+}
+
+function restrictedPublicNames(scanRoot, packageDirs, program, checker) {
+  const restrictedPackages = new Set();
+  const namesByFile = new Map();
+  for (const packageDir of packageDirs) {
+    const manifestPath = resolve(scanRoot, packageDir, 'package.json');
+    if (!existsSync(manifestPath)) continue;
+    const manifest = JSON.parse(readFileSync(manifestPath, 'utf8'));
+    if (!manifest.exports || manifest.exports['./src/*'] !== undefined) continue;
+    restrictedPackages.add(packageDir);
+    const entries = new Set();
+    for (const target of Object.values(manifest.exports).flatMap(exportedTargets)) {
+      const resolved = resolveSourceEntry(scanRoot, packageDir, target);
+      if (resolved !== undefined) entries.add(resolved);
+    }
+    for (const entry of entries) {
+      const source = program.getSourceFile(resolve(scanRoot, entry));
+      const moduleSymbol = source && checker.getSymbolAtLocation(source);
+      if (!source || !moduleSymbol) continue;
+      for (const exported of checker.getExportsOfModule(moduleSymbol)) {
+        const target = (exported.flags & ts.SymbolFlags.Alias) !== 0 ? checker.getAliasedSymbol(exported) : exported;
+        const decls = target.declarations ?? exported.declarations ?? [];
+        for (const declaration of decls) {
+          const name = declarationName(declaration) ?? (exported.getName() === 'default' ? 'default' : undefined);
+          const file = declaration.getSourceFile().fileName;
+          const rel = relative(scanRoot, file).split(sep).join('/');
+          if (!name || !rel.startsWith(`${packageDir}/src/`)) continue;
+          const existing = namesByFile.get(rel) ?? new Set();
+          existing.add(name);
+          namesByFile.set(rel, existing);
+        }
+      }
+    }
+  }
+  return { restrictedPackages, namesByFile };
+}
+
+function loadExportJsdocCompilerOptions(scanRoot) {
+  const vendorBase = resolve(scanRoot, 'vendor/dsh/tsconfig.base.json');
+  if (existsSync(vendorBase)) {
+    const cfg = ts.readConfigFile(vendorBase, ts.sys.readFile.bind(ts.sys));
+    const parsed = ts.parseJsonConfigFileContent(cfg.config ?? {}, ts.sys, dirname(vendorBase));
+    return {
+      ...parsed.options,
+      paths: {},
+      jsx: ts.JsxEmit.ReactJSX,
+      noEmit: true,
+      skipLibCheck: true,
+      composite: false,
+      declaration: false,
+      declarationMap: false,
+      sourceMap: false,
+      incremental: false,
+    };
+  }
+  return {
+    target: ts.ScriptTarget.ES2024,
+    module: ts.ModuleKind.ESNext,
+    moduleResolution: ts.ModuleResolutionKind.Bundler,
+    allowImportingTsExtensions: true,
+    jsx: ts.JsxEmit.ReactJSX,
+    noEmit: true,
+    skipLibCheck: true,
+    noLib: true,
+    types: [],
+  };
+}
+
+/**
+ * 扫描仓库内非 vendor 包源码，返回所有违反公开导出 JSDoc 完备性契约的条目。
+ * @param {string} scanRoot - 仓库根目录或虚拟测试根目录。
+ * @returns {string[]}
+ */
+export function collectExportJsdocViolations(scanRoot) {
+  const violations = [];
+  const packageDirs = discoverPackageDirs(scanRoot);
+  const rels = collectPackageSources(scanRoot, packageDirs);
+  if (rels.length === 0) return violations;
+  const program = ts.createProgram(
+    rels.map((rel) => resolve(scanRoot, rel)),
+    loadExportJsdocCompilerOptions(scanRoot),
+  );
+  const checker = program.getTypeChecker();
+  const { restrictedPackages, namesByFile } = restrictedPublicNames(scanRoot, packageDirs, program, checker);
+  const packageForRel = (rel) => packageDirs.find((dir) => rel.startsWith(`${dir}/src/`));
+  for (const rel of rels) {
+    const sf = program.getSourceFile(resolve(scanRoot, rel));
+    if (!sf) continue;
+    const pkgDir = packageForRel(rel);
+    const allowedNames = pkgDir !== undefined && restrictedPackages.has(pkgDir)
+      ? (namesByFile.get(rel) ?? new Set())
+      : undefined;
+    checkScope(
+      sf.statements,
+      '',
+      { rel, sf, text: sf.text, checker, violations },
+      sf.isDeclarationFile && !ts.isExternalModule(sf),
+      allowedNames,
+    );
+  }
+  return violations;
+}

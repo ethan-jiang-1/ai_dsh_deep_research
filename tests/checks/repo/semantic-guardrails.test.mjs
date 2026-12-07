@@ -36,11 +36,8 @@ const PLUGIN_ENTRY_FILES = new Set([
   'src/startup/index.ts',
 ])
 const PLUGIN_LOADER_VALUE_EXPORTS = new Set(['name', 'inject', 'Config', 'apply'])
-// 棘轮式历史出口清偿表（对齐 vendor/dsh/scripts/verify-plugin-entry-exports.ts）：只缩不增，源码移除后必须同 diff 删行。
-const LEGACY_PLUGIN_ENTRY_EXPORTS = new Map([
-  ['src/content/index.ts', new Set(['shouldInjectManual', 'manualTextForPreset'])],
-  ['src/startup/index.ts', new Set(['runStartup'])],
-])
+// ts-01 入口导出 0 债务归零（2026-12-07）：content/index.ts 与 startup/index.ts 已下沉辅助函数，8 入口保持 0 多余值导出。
+const LEGACY_PLUGIN_ENTRY_EXPORTS = new Map()
 
 const CLOSED_UNION_LITERALS = {
   ArtifactState: new Set(['ok', 'absent', 'unreadable', 'empty', 'invalid']),
@@ -662,9 +659,9 @@ export function scanPrograms(programs, packRoot = PACK) {
           }
         }
       }
-      // 5. homedir() + '.dsh' 禁止在 src/startup/settings.ts 之外出现（防止绕过 DSH_HOME / dshHomePath 跨 home 泄漏）
-      if (rel !== 'src/startup/settings.ts' && hasHomedirCall && hasDshPathLiteral) {
-        issues.homedirDshLeak.push(`${rel}: 禁止在 src/startup/settings.ts 外拼 homedir() + '.dsh'——必须经 Host dshHomePath 或 resolveDshHome()`)
+      // 5. homedir() + '.dsh' 禁止在 src/startup/settings.ts 与 src/doctor/dsh-home.ts 之外出现（防止绕过 DSH_HOME / dshHomePath 跨 home 泄漏）
+      if (rel !== 'src/startup/settings.ts' && rel !== 'src/doctor/dsh-home.ts' && hasHomedirCall && hasDshPathLiteral) {
+        issues.homedirDshLeak.push(`${rel}: 禁止在 src/startup/settings.ts 与 src/doctor/dsh-home.ts 外拼 homedir() + '.dsh'——必须经 Host dshHomePath 或 resolveDshHome()`)
       }
     }
   }

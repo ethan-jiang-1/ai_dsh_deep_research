@@ -2510,6 +2510,46 @@
       "from": "tests/checks/repo/client-file-size.test.mjs",
       "to": "tests/checks/repo/client-domain-graph.test.mjs",
       "reason": "2026-12-07 ts-01 Commit 3B：client-domain-graph + max-len:140 + jscpd 替代 500L 行数悬崖"
+    },
+    {
+      "from": "packages/deep-research-pack/scripts/lib/version-range.mjs",
+      "to": "packages/deep-research-pack/src/lib/shared/version-range.ts",
+      "reason": "2026-12-07 ts-01 Slice 4：SemVer 子集迁入 src/lib/shared/（Node 可擦除 TS）"
+    },
+    {
+      "from": "packages/deep-research-pack/scripts/lib/credentials-status.mjs",
+      "to": "packages/deep-research-pack/src/doctor/credentials-status.ts",
+      "reason": "2026-12-07 ts-01 Slice 4：doctor 模块整体迁入 src/doctor/"
+    },
+    {
+      "from": "packages/deep-research-pack/scripts/lib/doctor-core.mjs",
+      "to": "packages/deep-research-pack/src/doctor/doctor-core.ts",
+      "reason": "2026-12-07 ts-01 Slice 4：doctor 模块整体迁入 src/doctor/"
+    },
+    {
+      "from": "packages/deep-research-pack/scripts/lib/dsh-home.mjs",
+      "to": "packages/deep-research-pack/src/doctor/dsh-home.ts",
+      "reason": "2026-12-07 ts-01 Slice 4：doctor 模块整体迁入 src/doctor/"
+    },
+    {
+      "from": "packages/deep-research-pack/scripts/lib/install-anchor.mjs",
+      "to": "packages/deep-research-pack/src/doctor/install-anchor.ts",
+      "reason": "2026-12-07 ts-01 Slice 4：doctor 模块整体迁入 src/doctor/"
+    },
+    {
+      "from": "packages/deep-research-pack/scripts/lib/profile-read.mjs",
+      "to": "packages/deep-research-pack/src/doctor/profile-read.ts",
+      "reason": "2026-12-07 ts-01 Slice 4：doctor 模块整体迁入 src/doctor/"
+    },
+    {
+      "from": "packages/deep-research-pack/scripts/lib/team-layer.mjs",
+      "to": "packages/deep-research-pack/src/doctor/team-layer.ts",
+      "reason": "2026-12-07 ts-01 Slice 4：doctor 模块整体迁入 src/doctor/"
+    },
+    {
+      "from": "packages/deep-research-pack/scripts/lib",
+      "to": "packages/deep-research-pack/src/doctor/doctor-core.ts",
+      "reason": "2026-12-07 ts-01 Slice 4：packages/deep-research-pack/scripts/lib 目录整树迁出并删除（代表入口 doctor-core.ts）"
     }
   ]
 }

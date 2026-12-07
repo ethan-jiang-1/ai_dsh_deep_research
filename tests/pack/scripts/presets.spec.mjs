@@ -17,7 +17,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { presetRoles, researchRoles } from '../../../checks/lib/shared/roles.mjs';
-import { satisfiesVersion } from '../../../packages/deep-research-pack/scripts/lib/version-range.mjs';
+import { satisfiesVersion } from '../../../packages/deep-research-pack/src/lib/shared/version-range.ts';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
 const PACK = join(ROOT, 'packages', 'deep-research-pack');

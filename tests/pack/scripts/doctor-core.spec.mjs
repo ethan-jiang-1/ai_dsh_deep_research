@@ -11,8 +11,8 @@ import {
   expectedPackRowsOf,
   missingInstalledFiles,
   requiredInstalledFilesOf,
-} from '../../../packages/deep-research-pack/scripts/lib/doctor-core.mjs'
-import { checkNodeEngine, packManifest } from '../../../packages/deep-research-pack/scripts/lib/profile-read.mjs'
+} from '../../../packages/deep-research-pack/src/doctor/doctor-core.ts'
+import { checkNodeEngine, packManifest } from '../../../packages/deep-research-pack/src/doctor/profile-read.ts'
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../../..')
 const PACK = join(ROOT, 'packages', 'deep-research-pack')

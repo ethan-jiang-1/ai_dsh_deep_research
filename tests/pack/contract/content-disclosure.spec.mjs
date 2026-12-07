@@ -16,7 +16,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { genericFiles, manualT0 } from '../handbook-surface-helpers.mjs';
 import { PACK, loadPreset } from '../preset-helpers.mjs';
-import { manualTextForPreset } from '../../../packages/deep-research-pack/src/content/index.ts';
+import { manualTextForPreset } from '../../../packages/deep-research-pack/src/content/manual-filter.ts';
 import { yaml } from '../../../checks/lib/test-infra/workspace-parsers.mjs';
 import { presetRoles } from '../../../checks/lib/shared/roles.mjs';
 import {

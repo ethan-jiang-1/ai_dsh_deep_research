@@ -33,7 +33,7 @@ import { fileURLToPath } from 'node:url';
 import { presetRoles } from '../lib/shared/roles.mjs';
 import { reclaimPort } from '../lib/harness/port-reclaim.mjs';
 import { acquireRunLock, releaseRunLock } from '../lib/harness/run-lock.mjs';
-import { satisfiesVersion } from '../../packages/deep-research-pack/scripts/lib/version-range.mjs';
+import { satisfiesVersion } from '../../packages/deep-research-pack/src/lib/shared/version-range.ts';
 import { cleanHome, engineIssues, isOutsideRepo, moduleLeakOf, pinnedDshBin } from '../lib/harness/clean-room.mjs';
 import { peerNamesOf } from '../lib/harness/clean-room-policy.mjs';
 

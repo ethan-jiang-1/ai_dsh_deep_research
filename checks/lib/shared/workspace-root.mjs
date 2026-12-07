@@ -11,7 +11,7 @@ import { existsSync, readdirSync } from 'node:fs'
 import { basename, dirname, join, resolve } from 'node:path'
 import { homedir } from 'node:os'
 
-/** 展开 `~` 后按 cwd 绝对化（与 pack scripts/lib/dsh-home.mjs 同义）。 */
+/** 展开 `~` 后按 cwd 绝对化（与 pack src/doctor/dsh-home.ts 同义）。 */
 const resolvePathInput = (value, home = homedir()) => {
   const text = String(value)
   if (text === '~') return home
