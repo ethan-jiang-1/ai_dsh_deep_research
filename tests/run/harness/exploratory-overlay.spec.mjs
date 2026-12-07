@@ -1,0 +1,170 @@
+// exploratory-overlay.spec.mjs — 探索 overlay 组装器与资源清理生命周期状态机单测（keyless）。
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import { dirname, join, resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { yaml } from '../../../checks/lib/test-infra/workspace-parsers.mjs'
+import {
+  INSPECTOR_OVERLAY_ENTRIES,
+  INSPECTOR_OVERLAY_PACKAGES,
+  buildExploratoryOverlay,
+  runExploratoryLifecycle,
+} from '../../../checks/lib/harness/exploratory-overlay.mjs'
+
+const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../../..')
+
+test('INSPECTOR_OVERLAY_PACKAGES 与 tools/channel/boot-run-body.sh 双向同源对账（零漂移）', () => {
+  const bootBody = readFileSync(join(ROOT, 'tools/channel/boot-run-body.sh'), 'utf8')
+  const match = bootBody.match(/# BEGIN dev-inspector-block([\s\S]*?)# END dev-inspector-block/)
+  assert.ok(match !== null, 'boot-run-body.sh 必须包含 dev-inspector-block')
+  const parsed = yaml.parse(match[1])
+  assert.ok(Array.isArray(parsed), 'dev-inspector-block 必须是有效 YAML 数组')
+  const bootNames = parsed.map((entry) => entry?.name)
+  const bootIds = parsed.map((entry) => entry?.id)
+  assert.deepEqual([...INSPECTOR_OVERLAY_PACKAGES], bootNames)
+  assert.deepEqual(INSPECTOR_OVERLAY_ENTRIES.map((e) => e.id), bootIds)
+})
+
+test('buildExploratoryOverlay：基于真实 research.overlay.yml 精确剥离 locale 与追加 inspector，并产出合法 YAML', () => {
+  const raw = readFileSync(join(ROOT, 'tools/record/research.overlay.yml'), 'utf8')
+
+  // 默认透传不破坏原文件
+  const untouched = buildExploratoryOverlay(raw)
+  assert.equal(untouched, raw)
+
+  // allowMutableLocale=true 仅剥离顶层 - id: locale 块，保留邻近配置
+  const mutable = buildExploratoryOverlay(raw, { allowMutableLocale: true })
+  const mutableDocs = yaml.parse(mutable, { logLevel: 'error' })
+  assert.ok(Array.isArray(mutableDocs))
+  assert.equal(mutableDocs.some((item) => item?.id === 'locale'), false, '顶层 - id: locale 必须被剥离')
+  assert.equal(mutableDocs.some((item) => item?.id === 'ui-chat'), true, '前邻 ui-chat 不得受损')
+  assert.equal(mutableDocs.some((item) => item?.id === 'agent-preset-registry'), true, '后邻 agent-preset-registry 不得受损')
+
+  // allowMutableLocale 负控：输入不含 - id: locale 必须 fail-loud
+  assert.throws(
+    () => buildExploratoryOverlay('- id: ui-chat\n  disabled: false\n', { allowMutableLocale: true }),
+    /locale/,
+  )
+
+  // inspector=true + allowMutableLocale=true 组合产出合法 YAML 且含三合一观测栈
+  const combined = buildExploratoryOverlay(raw, { allowMutableLocale: true, inspector: true })
+  const combinedDocs = yaml.parse(combined, { logLevel: 'error' })
+  assert.ok(Array.isArray(combinedDocs))
+  assert.equal(combinedDocs.some((item) => item?.id === 'locale'), false)
+  const insertedEntries = combinedDocs.flatMap((item) => (Array.isArray(item?.insert) ? item.insert : []))
+  for (const pkg of INSPECTOR_OVERLAY_PACKAGES) {
+    assert.ok(
+      insertedEntries.some((entry) => entry?.name === pkg),
+      `组合 overlay 必须包含 ${pkg}`,
+    )
+  }
+  const inspectorEntry = insertedEntries.find((entry) => entry?.id === 'experimental-inspector')
+  assert.equal(inspectorEntry?.disabled, false)
+  assert.equal(inspectorEntry?.config?.captureFetch, true)
+})
+
+test('runExploratoryLifecycle：正常路径与四类异常路径下 100% 按序清理资源且不吞主错误', async () => {
+  // 1) 正常路径
+  {
+    /** @type {string[]} */
+    const trace = []
+    const result = await runExploratoryLifecycle(
+      {
+        pickPort: async () => { trace.push('pickPort'); return 41001 },
+        bootServer: async (port) => { trace.push(`boot:${port}`); return { child: { pid: 10 }, token: 't', base: `http://127.0.0.1:${port}` } },
+        launchBrowser: async (srv) => { trace.push(`launch:${srv.base}`); return { browser: { id: 'b1' }, ctx: { ok: true } } },
+        closeBrowser: async () => { trace.push('closeBrowser') },
+        stopServer: async () => { trace.push('stopServer') },
+        reclaimPort: async (port) => { trace.push(`reclaim:${port}`) },
+      },
+      async (ctx) => {
+        trace.push(`fn:${ctx.ok}`)
+        return 'done-val'
+      },
+    )
+    assert.equal(result, 'done-val')
+    assert.deepEqual(trace, ['pickPort', 'boot:41001', 'launch:http://127.0.0.1:41001', 'fn:true', 'closeBrowser', 'stopServer', 'reclaim:41001'])
+  }
+
+  // 2) 回调 fn 抛错 + closeBrowser 同时抛错：仍执行 stopServer 与 reclaimPort，并保留 fn 主错误
+  {
+    /** @type {string[]} */
+    const trace = []
+    await assert.rejects(
+      () => runExploratoryLifecycle(
+        {
+          pickPort: async () => 41002,
+          bootServer: async () => ({ child: { pid: 20 }, token: 't', base: 'http://127.0.0.1:41002' }),
+          launchBrowser: async () => ({ browser: { id: 'b2' }, ctx: {} }),
+          closeBrowser: async () => { trace.push('closeBrowser-boom'); throw new Error('cleanup close failed') },
+          stopServer: async () => { trace.push('stopServer') },
+          reclaimPort: async (port) => { trace.push(`reclaim:${port}`) },
+        },
+        async () => { throw new Error('primary assertion boom') },
+      ),
+      /primary assertion boom/,
+    )
+    assert.deepEqual(trace, ['closeBrowser-boom', 'stopServer', 'reclaim:41002'])
+  }
+
+  // 3) launchBrowser 抛错：跳过 closeBrowser，必执行 stopServer + reclaimPort
+  {
+    /** @type {string[]} */
+    const trace = []
+    await assert.rejects(
+      () => runExploratoryLifecycle(
+        {
+          pickPort: async () => 41003,
+          bootServer: async () => ({ child: { pid: 30 }, token: 't', base: 'http://127.0.0.1:41003' }),
+          launchBrowser: async () => { throw new Error('chromium failed') },
+          closeBrowser: async () => { trace.push('closeBrowser') },
+          stopServer: async () => { trace.push('stopServer') },
+          reclaimPort: async (port) => { trace.push(`reclaim:${port}`) },
+        },
+        async () => 'never',
+      ),
+      /chromium failed/,
+    )
+    assert.deepEqual(trace, ['stopServer', 'reclaim:41003'])
+  }
+
+  // 4) bootServer 抛错：跳过 closeBrowser / stopServer，必执行 reclaimPort
+  {
+    /** @type {string[]} */
+    const trace = []
+    await assert.rejects(
+      () => runExploratoryLifecycle(
+        {
+          pickPort: async () => 41004,
+          bootServer: async () => { throw new Error('boot timeout') },
+          launchBrowser: async () => ({ browser: {}, ctx: {} }),
+          closeBrowser: async () => { trace.push('closeBrowser') },
+          stopServer: async () => { trace.push('stopServer') },
+          reclaimPort: async (port) => { trace.push(`reclaim:${port}`) },
+        },
+        async () => 'never',
+      ),
+      /boot timeout/,
+    )
+    assert.deepEqual(trace, ['reclaim:41004'])
+  }
+
+  // 5) 回调成功但清理抛错：fail-loud 不静默吞掉清理故障
+  {
+    await assert.rejects(
+      () => runExploratoryLifecycle(
+        {
+          pickPort: async () => 41005,
+          bootServer: async () => ({ child: { pid: 50 }, token: 't', base: 'http://127.0.0.1:41005' }),
+          launchBrowser: async () => ({ browser: { id: 'b5' }, ctx: {} }),
+          closeBrowser: async () => {},
+          stopServer: async () => {},
+          reclaimPort: async () => { throw new Error('port stuck') },
+        },
+        async () => 'ok',
+      ),
+      /port stuck/,
+    )
+  }
+})

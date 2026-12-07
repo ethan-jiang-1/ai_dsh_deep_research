@@ -58,6 +58,8 @@
 | harness | `checks/lib/harness/clean-room` | — |
 | harness | `checks/lib/harness/clean-room-policy` | `tests/checks/harness/clean-room-policy.test.mjs` |
 | harness | `checks/lib/harness/client-load-select` | `tests/run/harness/client-load-select.spec.mjs` |
+| harness | `checks/lib/harness/exploratory-overlay` | `tests/run/harness/exploratory-overlay.spec.mjs` |
+| harness | `checks/lib/harness/exploratory-session` | — |
 | harness | `checks/lib/harness/gates-cases` | `tests/checks/harness/verify-gates.test.mjs`<br>`tests/checks/shared/doc-surface-shapes.test.mjs` |
 | harness | `checks/lib/harness/gates-cli` | `tests/run/harness/gates-cli.spec.mjs` |
 | harness | `checks/lib/harness/host-health` | `tests/run/harness/host-health.spec.mjs` |
@@ -148,7 +150,7 @@
 | test-infra | `checks/lib/test-infra/selftest-library` | `tests/cockpit/lib/method-library/library-fold.spec.mjs` |
 | test-infra | `checks/lib/test-infra/smoke-assets` | `tests/checks/test-infra/smoke-assets.test.mjs`<br>`tests/checks/test-infra/smoke-cost-budget.test.mjs`<br>`tests/checks/test-infra/smoke-oracle-surface.test.mjs`<br>`tests/checks/test-infra/smoke-registry.test.mjs` |
 | test-infra | `checks/lib/test-infra/test-index` | `tests/checks/shared/pack-mirror.test.mjs`<br>`tests/checks/shared/test-owner-mirror.test.mjs`<br>`tests/checks/test-infra/test-index.test.mjs`<br>`tests/checks/test-infra/test-surface.test.mjs` |
-| test-infra | `checks/lib/test-infra/workspace-parsers` | `tests/checks/shared/note-scan.test.mjs`<br>`tests/checks/test-infra/workspace-parsers.test.mjs`<br>`tests/cockpit/lib/plan/plan-mdast.spec.mjs`<br>`tests/cockpit/lib/shared/markdown-mask-diff.spec.mjs`<br>`tests/cockpit/lib/shared/text-fold.spec.mjs`<br>`tests/contracts/markdown-mask-conformance.spec.mjs`<br>`tests/contracts/skill-parser-contract.spec.mjs`<br>`tests/contracts/verdict-conformance.spec.mjs`<br>`tests/pack/contract/content-disclosure.spec.mjs`<br>`tests/run/harness/replay-fixtures.spec.mjs` |
+| test-infra | `checks/lib/test-infra/workspace-parsers` | `tests/checks/shared/note-scan.test.mjs`<br>`tests/checks/test-infra/workspace-parsers.test.mjs`<br>`tests/cockpit/lib/plan/plan-mdast.spec.mjs`<br>`tests/cockpit/lib/shared/markdown-mask-diff.spec.mjs`<br>`tests/cockpit/lib/shared/text-fold.spec.mjs`<br>`tests/contracts/markdown-mask-conformance.spec.mjs`<br>`tests/contracts/skill-parser-contract.spec.mjs`<br>`tests/contracts/verdict-conformance.spec.mjs`<br>`tests/pack/contract/content-disclosure.spec.mjs`<br>`tests/run/harness/exploratory-overlay.spec.mjs`<br>`tests/run/harness/replay-fixtures.spec.mjs` |
 
 ## pack src/lib（产品面）
 

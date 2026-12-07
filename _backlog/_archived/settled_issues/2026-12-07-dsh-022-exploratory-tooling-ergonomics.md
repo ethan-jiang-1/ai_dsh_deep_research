@@ -1,23 +1,24 @@
 ---
-status: 待落地
+status: 已结
 opened: 2026-12-07
+closed: 2026-12-07
 ---
 
 # 推敲：DSH 0.2.2 探索测试与探针工具链顺滑度与能力补齐（Batch 2）
 
-> 立卡：2026-12-07 ｜ 状态：待落地（2026-12-07 源码核查定型，待用户确认授权落地） ｜ 类型：Task ｜ 结论倾向：现在做 ｜ 可关闭：否
-> 去向：implemented — 随 S1–S4 交付工具代码、回归守卫与文档，同变更归档
+> 立卡：2026-12-07 ｜ 状态：已结（2026-12-07 获人类授权，S1–S4 全量落地并实机 Chromium 验真） ｜ 类型：Task ｜ 结论倾向：现在做 ｜ 可关闭：是
+> 去向：implemented — 合并归口既有同域主 Note [notes/implemented/testing/2026-12-07-dsh-022-dev-tooling-adoption.md](../../../notes/implemented/testing/2026-12-07-dsh-022-dev-tooling-adoption.md)（Batch 4）
 
 **问题与期望结果：** Batch 1（`79494da0`）引入的 DSH 0.2.2 探索测试与探针原语在第三轮 UI/UX 探索（`BUG-703`–`BUG-713`）中已经证明能直接抓出真实 P0/P1，但实战暴露了 6 处工程摩擦。本卡按 Repo Owner 视角完成源码核查与架构收敛，产出 4 个垂直切片落地计划：消除重复 80 行探索样板、打通多语言/`--inspector` 组合 overlay、修复 `live-incident` 跨 `--home` 串台、提供可审计的非 git 404 过滤，以及从根上消灭 Node 24 + JSDOM DOM 断言 57 秒卡顿。
-**当前情况：** 已逐文件核查 `probes/analyze/live-incident.mjs`、`checks/lib/analyze/live-incident-core.mjs`、`checks/lib/harness/browser-tripwire.mjs`、`checks/lib/harness/playwright.mjs`、`checks/smoke/client-load.entry.mjs`、`checks/smoke/client-load-resilience.support.mjs`、`tools/channel/boot-run-body.sh`、`tests/cockpit/client-dom-helpers.mjs` 以及 `vendor/dsh` 三个实验观测包的真实槽位注册，方案已收敛定型（含两项关键升级：Item 4 查明为 overlay 拼装缺失而非侧栏隐藏，Item 6 升级为 `Node.prototype[util.inspect.custom]` 根修）。
-**未决问题：** 无设计阻塞；等待人类维护者确认授权按 4 切片落地。
-**下一步：** 用户确认授权后按下方 4 个垂直切片顺序实施（每切片先红后绿），全部通过 `pnpm test && pnpm test:vendor && pnpm verify` 与真实 Chromium `--inspector` 验真后，视持久决策理由写/更新对应 Note 并归档至 `_backlog/_archived/settled_issues/`。
+**当前情况：** S1–S4 已按计划全量交付并完成真实 Chromium 端到端验真（`bootstrapStatus=200`、观测页签与驾驶舱共存、动态切 `en`/`ja` 零 `settings/rejected`、深色主题生效、`ignored404s=5` 且非预期错误为 0、`live-incident --home` 独立态 `summary.healthy=true` 且不存在 `--home` 退 `exit 2`），同步更新 `checks/README.md`、`docs/guides/probe-playbook.md`、`tests/INDEX.generated.md`、`tests/fixtures/asset-ledger/ledger.json` 与既有主 Note，全量验收地板全绿。
+**未决问题：** 无。
+**下一步：** 已结归档。
 
 ## 已知与未决
 
 - **历史 ADR 与否决边界核对：**
-  - 受影响合同：[docs/testing.md](../../docs/testing.md)（测试与探索分层，优先复用 `vendor/dsh` 原生能力）、[docs/guides/probe-playbook.md](../../docs/guides/probe-playbook.md)（探针隔离与清理规范）、[docs/policy.md](../../docs/policy.md)（`checks/` / `probes/` / `tools/` 边界）、[tests/AGENTS.md](../../tests/AGENTS.md)（`client-dom-helpers.mjs` 不放断言）。
-  - 核对 [notes/rejected/](../../notes/rejected/AGENTS.md)：`2026-09-30-browser-use-adoption.md` 否决外部 browser-use 框架，本方案 100% 立足本仓原生 Playwright + DSH 机制，零新增外部依赖，严守 `vendor/dsh/` 零改动。
+  - 受影响合同：[docs/testing.md](../../../docs/testing.md)（测试与探索分层，优先复用 `vendor/dsh` 原生能力）、[docs/guides/probe-playbook.md](../../../docs/guides/probe-playbook.md)（探针隔离与清理规范）、[docs/policy.md](../../../docs/policy.md)（`checks/` / `probes/` / `tools/` 边界）、[tests/AGENTS.md](../../../tests/AGENTS.md)（`client-dom-helpers.mjs` 不放断言）。
+  - 核对 [notes/rejected/](../../../notes/rejected/AGENTS.md)：`2026-09-30-browser-use-adoption.md` 否决外部 browser-use 框架，本方案 100% 立足本仓原生 Playwright + DSH 机制，零新增外部依赖，严守 `vendor/dsh/` 零改动。
 - **源码核查结论（纠偏两处初版假设）：**
   1. **Item 4（`--inspector` 挂载面）实证纠偏：** 查 `vendor/dsh` 源码，DSH 0.2.2 三合一观测栈的真实挂载面并非 `sidebar.panellist`——`@deepseek-ai/dsh-experimental-inspector` 走 `sidebar.footer.action` + `/api/experimental-inspector/bootstrap`，`@deepseek-ai/dsh-experimental-session-inspector` 走 `sidebarRightTabs.register` + `sidebar.right.pane.tab`，`@deepseek-ai/dsh-experimental-client-ui-stats` 走 `conversation.view`。`ResearchSidebarShell` 已完整透传 `sidebar.footer.action`；第三轮脚本没看到面板，是因为手写 YAML 用了错误键名 `use:` 与旧包名。真正缺的是「可复用的 overlay 组装器 + 一次真浏览器三面挂载实证 + `probe-playbook.md` 挂载点索引」。
   2. **Item 6（JSDOM 57s 断言卡顿）根修升级：** `tests/cockpit/client-dom-helpers.mjs` 明确禁放断言函数；根因是 `jsdom` 的 `Node.prototype` 缺 `[Symbol.for('nodejs.util.inspect.custom')]`，导致 `assert.equal(el, null)` 失败时 Node 24 递归展开整棵 JSDOM 树耗时 ~57s。在 `installClientDom()` 一次性安装简洁自定义 inspect 后，**全仓存量与新增的全部 `assert.equal(el, null)` 自动从 57s 降至 <5ms** 且输出更可读（`<button data-testid="...">`），无需新增任何断言包装 API。
@@ -64,17 +65,17 @@ opened: 2026-12-07
      - `setLocale('en')` / `setLocale('ja')` 不再报 `settings/rejected`；
      - `setTheme('dark')` 生效且 `tripwire.consoleErrors` 为空、`tripwire.ignoredConsoleErrors` 如实记账；
   2. 若 `--inspector` 实测暴露任何与研究壳的冲突，顺手定性处理（轻修直落或按规程建 `BUG-NNN`）；
-  3. 同步更新 [checks/README.md](../../checks/README.md)、[docs/guides/probe-playbook.md](../../docs/guides/probe-playbook.md)（补充 `withExploratorySession` 用法、`--inspector` 三处真实挂载点与 `live-incident --home` 口径），刷新 `node tools/record/render-test-index.mjs` 与 `pnpm docs:gen`；
+  3. 同步更新 [checks/README.md](../../../checks/README.md)、[docs/guides/probe-playbook.md](../../../docs/guides/probe-playbook.md)（补充 `withExploratorySession` 用法、`--inspector` 三处真实挂载点与 `live-incident --home` 口径），刷新 `node tools/record/render-test-index.mjs` 与 `pnpm docs:gen`；
   4. 全量跑 `pnpm build && pnpm typecheck && pnpm lint && pnpm test && pnpm test:vendor && pnpm verify`（全绿后按规程评估是否需记 Note 并归档本卡至 `_backlog/_archived/settled_issues/`）。
 
 ## 切片台账
 
 | 切片 | 内容 | 状态 | 验收证据 |
 |---|---|---|---|
-| S1 | JSDOM `util.inspect.custom` 根修 + `browser-tripwire` 可审计 404 白名单 | 待开始 | 先红后绿单测（JSDOM 失败 `<500ms` + tripwire 忽略计数） |
-| S2 | `live-incident-core` 跨 `--home` 隔离 + 顶层 `summary` + CLI 接入 | 待开始 | 先红后绿单测 + 实跑 `--home <isolated> --json` 无串台 |
-| S3 | `exploratory-overlay.mjs`（与 `boot-run-body.sh` 同源对账）+ `exploratory-session.mjs` | 待开始 | overlay 双向对账单测 + `finally` 资源释放单测 |
-| S4 | 真浏览器 `--inspector` + 多语言/深色主题验真 + 文档/索引同步 + 归档 | 待开始 | 真浏览器实测 + `pnpm test && pnpm test:vendor && pnpm verify` 全绿 |
+| S1 | JSDOM `util.inspect.custom` 根修 + `browser-tripwire` 可审计 404 白名单 | 已完成 | `ui-perturbation-contract.spec.mjs` 6/6（JSDOM 失败 `<10ms`）+ `browser-tripwire.spec.mjs` 5/5（默认严格 + opt-in 审计记账） |
+| S2 | `live-incident-core` 跨 `--home` 隔离 + 顶层 `summary` + CLI 接入 | 已完成 | `live-incident-core.spec.mjs` 4/4 + CLI 实跑 `--home <isolated> --json`（`stateDir:null`/`stateScoped:false`/`healthy:true`）及缺失 `--home` 退 `exit 2` |
+| S3 | `exploratory-overlay.mjs`（与 `boot-run-body.sh` 同源对账）+ `exploratory-session.mjs` | 已完成 | `exploratory-overlay.spec.mjs` 3/3（YAML 合法性 + 双向对账 + 5 路径 `finally` 资源释放）+ `layering`/`test-surface` 绿 |
+| S4 | 真浏览器 `--inspector` + 多语言/深色主题验真 + 文档/索引同步 + 归档 | 已完成 | 29 行 Chromium 实测 12s 全绿（`bootstrap=200`/`en`&`ja`/`dark`/`ignored404s=5`/0 错误）+ `build`/`typecheck`/`lint`/`test`/`test:vendor`/`verify` 全绿 |
 
 ## 判据形状（引入/修改判据时必填；否则写「不适用」）
 

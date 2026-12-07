@@ -25,6 +25,28 @@ export function installClientDom() {
       value: { writeText: async () => {} },
     })
   }
+  const inspectSym = Symbol.for('nodejs.util.inspect.custom')
+  if (typeof win.Node?.prototype?.[inspectSym] !== 'function') {
+    Object.defineProperty(win.Node.prototype, inspectSym, {
+      configurable: true,
+      value() {
+        if (this.nodeType === 1) {
+          const tag = String(this.tagName ?? 'element').toLowerCase()
+          const id = this.id ? `#${this.id}` : ''
+          const testId = this.getAttribute?.('data-testid')
+          const testIdPart = testId ? `[data-testid="${testId}"]` : ''
+          const cls = typeof this.className === 'string' && this.className.trim() !== ''
+            ? `.${this.className.trim().split(/\s+/).slice(0, 2).join('.')}`
+            : ''
+          return `<${tag}${id}${testIdPart}${cls}>`
+        }
+        if (this.nodeType === 3) {
+          return `#text(${JSON.stringify(String(this.nodeValue ?? '').slice(0, 40))})`
+        }
+        return `[DOMNode ${String(this.nodeName ?? this.nodeType)}]`
+      },
+    })
+  }
   const bindings = {
     window: win,
     document: win.document,

@@ -1,12 +1,15 @@
 // live-incident-core.spec.mjs — 活态现场聚合与脱敏渲染纯核单测（keyless）。
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
+import { resolve } from 'node:path'
 import {
   evaluateControlPlane,
   parseStartupDiagnosticLog,
   parseWebLogSummary,
   renderLiveIncident,
+  resolveIncidentScope,
   summarizeActiveSessions,
+  summarizeLiveIncident,
 } from '../../../checks/lib/analyze/live-incident-core.mjs'
 
 test('parseWebLogSummary 取最后横幅并彻底脱敏 token', () => {
@@ -188,4 +191,99 @@ test('parseStartupDiagnosticLog & renderLiveIncident：提取未激活插件、�
   assert.match(rendered, /sandbox-policy.*missing=\[headlessStartup\]/)
   assert.match(rendered, /providerVisibility=other-scope/)
   assert.doesNotMatch(rendered, /secretValue1234567890|secretBearerToken12345/)
+})
+
+test('S2 resolveIncidentScope & summarizeLiveIncident：仅传 --home 时不串台读默认 stateDir，并产出确定性顶层 summary', () => {
+  // 1) 仅传 --home（无 --state / --instance）：stateScoped=false, stateDir=null, explicitHome=true，绝不回退默认 runtime/smoke-workspace
+  const homeOnly = resolveIncidentScope({
+    root: '/repo',
+    argvHome: '/tmp/custom-home',
+    argvState: undefined,
+    argvWorkspace: undefined,
+    instance: null,
+    env: {},
+  })
+  assert.equal(homeOnly.stateScoped, false)
+  assert.equal(homeOnly.stateDir, null)
+  assert.equal(homeOnly.explicitHome, true)
+  assert.equal(homeOnly.homeDir, resolve('/tmp/custom-home'))
+
+  // 2) 默认不传 --home 或同时传 --state 或传 --instance：stateScoped=true
+  const defaultScope = resolveIncidentScope({ root: '/repo', instance: null, env: {} })
+  assert.equal(defaultScope.stateScoped, true)
+  assert.equal(defaultScope.explicitHome, false)
+  assert.equal(defaultScope.stateDir, resolve('/repo/runtime/smoke-workspace'))
+
+  const bothScope = resolveIncidentScope({
+    root: '/repo',
+    argvHome: '/tmp/custom-home',
+    argvState: '/tmp/custom-state',
+    instance: null,
+    env: {},
+  })
+  assert.equal(bothScope.stateScoped, true)
+  assert.equal(bothScope.explicitHome, true)
+  assert.equal(bothScope.stateDir, resolve('/tmp/custom-state'))
+
+  const instScope = resolveIncidentScope({
+    root: '/repo',
+    argvHome: undefined,
+    argvState: undefined,
+    instance: 'run-alpha',
+    env: {},
+  })
+  assert.equal(instScope.stateScoped, true)
+  assert.equal(instScope.stateDir, resolve('/repo/runtime/instances/run-alpha/state'))
+  assert.equal(instScope.homeDir, resolve('/repo/runtime/instances/run-alpha/home'))
+
+  // 3) summarizeLiveIncident：干净态 healthy=true；启动崩溃 / 卡死会话 / 黑匣子报错 / 控制面异常均翻 healthy=false
+  const cleanSummary = summarizeLiveIncident({
+    stateScoped: false,
+    controlPlane: null,
+    sessionLocks: { status: 'clear', holders: [], reason: null },
+    blackbox: { source: 'not-scoped', events: [] },
+    sessions: [],
+    startupDiagnostic: parseStartupDiagnosticLog(''),
+  })
+  assert.equal(cleanSummary.healthy, true)
+  assert.equal(cleanSummary.stateScoped, false)
+  assert.equal(cleanSummary.controlPlaneHealthy, null)
+  assert.deepEqual(cleanSummary.issues, [])
+
+  const badSummary = summarizeLiveIncident({
+    stateScoped: true,
+    controlPlane: { effectivePort: 3083, portListeners: [], anomalies: ['幽灵监听'], healthy: false },
+    sessionLocks: { status: 'conflict', holders: [{ pid: 9999, command: 'node', ports: [3083], sessionId: 's1', group: 'g' }], reason: '1 holder' },
+    blackbox: { source: 'disk-fallback', events: [{ level: 'error', kind: 'js/error', message: 'boom' }] },
+    sessions: [{ stuck: { stuck: true, reason: 'open-turn-idle' } }],
+    startupDiagnostic: { exists: true, inactivePlugins: [{ id: 'p1', module: 'm1', state: 'pending', missing: ['svc'] }], missingServices: [{ consumer: 'p1', service: 'svc', visibility: 'other-scope' }] },
+  })
+  assert.equal(badSummary.healthy, false)
+  assert.equal(badSummary.controlPlaneHealthy, false)
+  assert.equal(badSummary.startupDiagnosticPresent, true)
+  assert.equal(badSummary.inactivePluginCount, 1)
+  assert.equal(badSummary.missingServiceCount, 1)
+  assert.equal(badSummary.blackboxErrorCount, 1)
+  assert.equal(badSummary.stuckSessionCount, 1)
+  assert.equal(badSummary.sessionLockHolderCount, 1)
+  assert.ok(badSummary.issues.length >= 5)
+
+  // 4) renderLiveIncident 在 stateDir=null / controlPlane=null（仅 --home 独立态）下安全渲染且不崩溃
+  const renderedIsolated = renderLiveIncident({
+    generatedAt: '2026-12-07T02:00:00Z',
+    homeDir: '/tmp/custom-home',
+    stateDir: null,
+    workspaceDir: '/repo/research-workspace',
+    controlPlane: null,
+    driverPid: null,
+    driverAlive: false,
+    stateLock: { exists: false, path: '', owners: [] },
+    homeLock: { exists: false, path: '/tmp/custom-home/channel-start.lock', owners: [] },
+    sessionLocks: { status: 'clear', holders: [], reason: null },
+    blackbox: { source: 'not-scoped', events: [] },
+    sessions: [],
+    webLog: { exists: false, port: null, redactedUrl: null, isolationAnnounced: false, warnErrorLines: [], tail: [] },
+  })
+  assert.match(renderedIsolated, /未指定 --state/)
+  assert.match(renderedIsolated, /not-scoped/)
 })

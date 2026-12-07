@@ -3033,6 +3033,16 @@
       "sunset": "随被测模块删除"
     },
     {
+      "path": "tests/run/harness/exploratory-overlay.spec.mjs",
+      "domain": "run",
+      "lane": "spec",
+      "class": "unit-pure",
+      "cost": "fast-inproc",
+      "uniqueClaim": "exploratory-overlay.spec.mjs — 探索 overlay 组装器与资源清理生命周期状态机单测（keyless）。",
+      "oracleType": "external",
+      "sunset": "随被测模块删除"
+    },
+    {
       "path": "tests/run/harness/gates-cli.spec.mjs",
       "domain": "run",
       "lane": "spec",

@@ -3,8 +3,109 @@
 // 为什么存在：切回 Agent 问「刚才页面发生了什么」时，此前需要人手串联 web.log、
 // session-events、lsof 与端口检查。本核把 5 路只读观测收敛为单份一屏报告（同时输出
 // 脱敏摘要，绝不把 web.log 启动横幅 token 泄漏给 stdout 或 --json）。
+import { join, resolve } from 'node:path'
 import { redactBlackboxText } from '../channel/dev-blackbox.mjs'
 import { formatEventLine, readableTitle, stuckOf, tailEvents } from './session-events-core.mjs'
+
+/**
+ * 解析 live-incident 的 home / state / workspace 作用域（S2 跨 --home 隔离）：
+ * 当调用方显式指定 `--home` 但未指定 `--state` 且非 `--instance` 时，
+ * 不再回退读取无关的 `runtime/smoke-workspace` 控制面锁/黑匣子/web.log（避免幽灵 PID 串台）。
+ * @param {{
+ *   root: string,
+ *   argvHome?: string | undefined,
+ *   argvState?: string | undefined,
+ *   argvWorkspace?: string | undefined,
+ *   instance?: string | null | undefined,
+ *   env?: Record<string, string | undefined>,
+ * }} input
+ */
+export function resolveIncidentScope({
+  root,
+  argvHome,
+  argvState,
+  argvWorkspace,
+  instance = null,
+  env = {},
+}) {
+  const defaultHome = instance
+    ? join(root, 'runtime', 'instances', instance, 'home')
+    : (env.DSH_HOME || env.DSH_DEV_HOME || join(root, 'runtime', 'harness-home'))
+  const defaultState = instance
+    ? join(root, 'runtime', 'instances', instance, 'state')
+    : (env.DSH_RUN_STATE_DIR || join(root, 'runtime', 'smoke-workspace'))
+  const defaultWorkspace = instance
+    ? join(root, 'runtime', 'instances', instance, 'workspace')
+    : (env.DSH_RUN_WORKSPACE || env.DEEP_RESEARCH_WORKSPACE || join(root, 'research-workspace'))
+
+  const explicitHome = typeof argvHome === 'string' && argvHome.trim() !== ''
+  const explicitState = typeof argvState === 'string' && argvState.trim() !== ''
+  const stateScoped = !explicitHome || explicitState || Boolean(instance)
+
+  return {
+    homeDir: resolve(explicitHome ? argvHome : defaultHome),
+    stateDir: stateScoped ? resolve(explicitState ? argvState : defaultState) : null,
+    workspaceDir: resolve(argvWorkspace ?? defaultWorkspace),
+    stateScoped,
+    explicitHome,
+  }
+}
+
+/**
+ * 确定性汇总单次活态现场快照的顶层健康摘要（供脚本/探针直读，不破坏既有报告字段）。
+ * @param {{
+ *   stateScoped?: boolean,
+ *   controlPlane?: { healthy: boolean, anomalies?: string[], [key: string]: any } | null,
+ *   sessionLocks?: { status?: string, holders?: unknown[], [key: string]: any },
+ *   blackbox?: { events?: Array<{ level?: string, kind?: string, [key: string]: any }>, [key: string]: any },
+ *   sessions?: Array<{ stuck?: { stuck?: boolean, [key: string]: any } | null, [key: string]: any }>,
+ *   startupDiagnostic?: { exists?: boolean, inactivePlugins?: unknown[], missingServices?: unknown[], [key: string]: any } | null,
+ *   [key: string]: any,
+ * }} report
+ */
+export function summarizeLiveIncident(report) {
+  const stateScoped = report.stateScoped !== false
+  const controlPlaneHealthy = stateScoped && report.controlPlane !== null && report.controlPlane !== undefined
+    ? Boolean(report.controlPlane.healthy)
+    : null
+  const startupDiagnosticPresent = Boolean(report.startupDiagnostic?.exists)
+  const inactivePluginCount = Array.isArray(report.startupDiagnostic?.inactivePlugins)
+    ? report.startupDiagnostic.inactivePlugins.length
+    : 0
+  const missingServiceCount = Array.isArray(report.startupDiagnostic?.missingServices)
+    ? report.startupDiagnostic.missingServices.length
+    : 0
+  const blackboxEvents = Array.isArray(report.blackbox?.events) ? report.blackbox.events : []
+  const blackboxErrorCount = blackboxEvents.filter((ev) => ev?.level === 'error').length
+  const sessions = Array.isArray(report.sessions) ? report.sessions : []
+  const stuckSessionCount = sessions.filter((s) => s?.stuck?.stuck === true).length
+  const sessionLockHolderCount = Array.isArray(report.sessionLocks?.holders)
+    ? report.sessionLocks.holders.length
+    : 0
+
+  /** @type {string[]} */
+  const issues = []
+  if (controlPlaneHealthy === false) {
+    issues.push(`controlPlane:${(report.controlPlane?.anomalies ?? []).join('; ') || 'unhealthy'}`)
+  }
+  if (startupDiagnosticPresent) issues.push(`startupDiagnostic:present(inactive=${inactivePluginCount},missingServices=${missingServiceCount})`)
+  if (blackboxErrorCount > 0) issues.push(`blackboxErrors:${blackboxErrorCount}`)
+  if (stuckSessionCount > 0) issues.push(`stuckSessions:${stuckSessionCount}`)
+  if (report.sessionLocks?.status === 'conflict') issues.push(`sessionLocks:conflict(${sessionLockHolderCount})`)
+
+  return {
+    healthy: issues.length === 0,
+    stateScoped,
+    controlPlaneHealthy,
+    startupDiagnosticPresent,
+    inactivePluginCount,
+    missingServiceCount,
+    blackboxErrorCount,
+    stuckSessionCount,
+    sessionLockHolderCount,
+    issues,
+  }
+}
 
 const BANNER_RE = /dsh web:\s*(https?:\/\/\S+)/g
 const SLUG_RE = /\bdrt_([A-Za-z0-9._-]+)/g
@@ -275,15 +376,15 @@ export function summarizeActiveSessions(sessionEntries, {
  * @param {{
  *   generatedAt: string,
  *   homeDir: string,
- *   stateDir: string,
+ *   stateDir: string | null,
  *   workspaceDir: string,
- *   controlPlane: ReturnType<typeof evaluateControlPlane>,
+ *   controlPlane: ReturnType<typeof evaluateControlPlane> | null,
  *   driverPid: number | null,
  *   driverAlive: boolean,
  *   stateLock: { exists: boolean, path: string, owners: Array<{ pid?: number, at?: string, malformed?: boolean }> },
  *   homeLock: { exists: boolean, path: string, owners: Array<{ pid?: number, at?: string, malformed?: boolean }> },
  *   sessionLocks: { status: string, holders: Array<{ pid: number, command: string, ports?: number[], sessionId: string, group: string }>, reason: string | null },
- *   blackbox: { source: 'live-api' | 'disk-fallback' | 'absent', totalRecorded?: number, writeErrors?: number, parseErrors?: number, events: any[], note?: string },
+ *   blackbox: { source: 'live-api' | 'disk-fallback' | 'absent' | 'not-scoped', totalRecorded?: number, writeErrors?: number, parseErrors?: number, events: any[], note?: string },
  *   sessions: ReturnType<typeof summarizeActiveSessions>,
  *   webLog: { exists: boolean, port: number | null, redactedUrl: string | null, isolationAnnounced: boolean, warnErrorLines: string[], tail: string[] },
  *   startupDiagnostic?: ReturnType<typeof parseStartupDiagnosticLog>,
@@ -293,21 +394,25 @@ export function renderLiveIncident(report) {
   const lines = [
     `# Live Incident Snapshot (${report.generatedAt})`,
     `- home: ${report.homeDir}`,
-    `- state: ${report.stateDir}`,
+    `- state: ${report.stateDir ?? '（未指定 --state，已隔离跳过）'}`,
     `- workspace: ${report.workspaceDir}`,
     '',
     '## 1. 控制面与端口监听对照',
-    `- driver.pid: ${report.driverPid ?? '（无）'} (${report.driverPid === null ? 'absent' : (report.driverAlive ? 'alive' : 'dead')})`,
-    `- state lock: ${report.stateLock.exists ? `present (${report.stateLock.owners.map((o) => `pid=${o.pid ?? '?'}`).join(', ') || 'empty'})` : 'absent'}`,
-    `- home lock: ${report.homeLock.exists ? `present (${report.homeLock.owners.map((o) => `pid=${o.pid ?? '?'}`).join(', ') || 'empty'})` : 'absent'}`,
-    `- web banner: ${report.webLog.redactedUrl ?? '（无）'} | isolation=${report.webLog.isolationAnnounced ? 'yes' : 'no'}`,
-    `- port ${report.controlPlane.effectivePort ?? '?'} listeners: ${
-      report.controlPlane.portListeners.length > 0
-        ? report.controlPlane.portListeners.map((l) => `pid=${l.pid} (${l.command}) ${l.address}`).join('; ')
-        : '（无）'
-    }`,
+    ...(report.controlPlane === null
+      ? ['- （仅指定了 --home，未挂载控制面 state 目录）']
+      : [
+          `- driver.pid: ${report.driverPid ?? '（无）'} (${report.driverPid === null ? 'absent' : (report.driverAlive ? 'alive' : 'dead')})`,
+          `- state lock: ${report.stateLock.exists ? `present (${report.stateLock.owners.map((o) => `pid=${o.pid ?? '?'}`).join(', ') || 'empty'})` : 'absent'}`,
+          `- home lock: ${report.homeLock.exists ? `present (${report.homeLock.owners.map((o) => `pid=${o.pid ?? '?'}`).join(', ') || 'empty'})` : 'absent'}`,
+          `- web banner: ${report.webLog.redactedUrl ?? '（无）'} | isolation=${report.webLog.isolationAnnounced ? 'yes' : 'no'}`,
+          `- port ${report.controlPlane.effectivePort ?? '?'} listeners: ${
+            report.controlPlane.portListeners.length > 0
+              ? report.controlPlane.portListeners.map((l) => `pid=${l.pid} (${l.command}) ${l.address}`).join('; ')
+              : '（无）'
+          }`,
+        ]),
   ]
-  if (report.controlPlane.anomalies.length > 0) {
+  if (report.controlPlane !== null && report.controlPlane.anomalies.length > 0) {
     lines.push('- ⚠ 控制面告警:')
     for (const a of report.controlPlane.anomalies) lines.push(`  - ${a}`)
   }

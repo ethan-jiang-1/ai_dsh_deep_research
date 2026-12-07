@@ -24,28 +24,53 @@ export function isConsoleTripwireWarning(text) {
 }
 
 /**
- * 创建可观测的控制台绊线状态机（与真实 Playwright `page` 解耦，可毫秒级单测）。
+ * 具名可审计过滤器：非 git 工作区（如 seed 夹具）启动后，DSH 0.2.2 宿主会发
+ * `GET /api/changes.summary?... -> 404`；仅在显式 opt-in 时把该条 404 归入 `ignoredConsoleErrors`。
+ * @param {{ text: string, url: string }} entry
+ * @returns {boolean}
  */
-export function createConsoleTripwire() {
+export function isExpectedNonGitChanges404(entry) {
+  const text = String(entry?.text ?? '')
+  const url = String(entry?.url ?? '')
+  return /status of 404\b/i.test(text) && url.includes('/api/changes.summary?')
+}
+
+/**
+ * 创建可观测的控制台绊线状态机（与真实 Playwright `page` 解耦，可毫秒级单测）。
+ * @param {{ ignoreConsoleError?: (entry: { text: string, url: string }) => boolean }} [options]
+ */
+export function createConsoleTripwire(options = {}) {
+  const ignoreConsoleError = typeof options?.ignoreConsoleError === 'function' ? options.ignoreConsoleError : null
   /** @type {string[]} */
   const warnings = []
   /** @type {string[]} */
   const pageErrors = []
   /** @type {string[]} */
   const consoleErrors = []
+  /** @type {Array<{ text: string, url: string }>} */
+  const ignoredConsoleErrors = []
 
   return {
     warnings,
     pageErrors,
     consoleErrors,
+    ignoredConsoleErrors,
     /**
-     * 记录一条 console 消息（支持 Playwright ConsoleMessage 或纯 `{ type, text }` 对象）。
-     * @param {{ type: (() => string) | string, text: (() => string) | string }} message
+     * 记录一条 console 消息（支持 Playwright ConsoleMessage 或纯 `{ type, text, location }` 对象）。
+     * @param {{ type: (() => string) | string, text: (() => string) | string, location?: (() => { url?: string }) | { url?: string } }} message
      */
     recordConsole(message) {
       const kind = typeof message?.type === 'function' ? message.type() : String(message?.type ?? '')
       const text = typeof message?.text === 'function' ? message.text() : String(message?.text ?? '')
-      if (kind === 'error') consoleErrors.push(text)
+      const loc = typeof message?.location === 'function' ? message.location() : message?.location
+      const url = typeof loc?.url === 'string' ? loc.url : ''
+      if (kind === 'error') {
+        if (ignoreConsoleError !== null && ignoreConsoleError({ text, url })) {
+          ignoredConsoleErrors.push({ text, url })
+        } else {
+          consoleErrors.push(text)
+        }
+      }
       if (isConsoleTripwireWarning(text)) warnings.push(text)
     },
     /** @param {unknown} error */

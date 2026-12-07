@@ -15,9 +15,15 @@ import {
   DEFAULT_BROWSER_CLOCK_EPOCH_MS,
   createConsoleTripwire,
   installPinnedDateProxy,
+  isExpectedNonGitChanges404,
 } from './browser-tripwire.mjs'
 
-export { BROWSER_CONSOLE_TRIPWIRE_RE, DEFAULT_BROWSER_CLOCK_EPOCH_MS, createConsoleTripwire }
+export {
+  BROWSER_CONSOLE_TRIPWIRE_RE,
+  DEFAULT_BROWSER_CLOCK_EPOCH_MS,
+  createConsoleTripwire,
+  isExpectedNonGitChanges404,
+}
 
 /** 真浏览器冒烟的产品口径 locale：定位器与金标准按中文录制，显式钉住而不是依赖
  *  Playwright 默认 en-US（BUG-059：文案随 locale 后中文单语定位器会整片失配）。
@@ -82,9 +88,10 @@ export async function launchChromium(chromiumApi) {
  * 为 Playwright Page 挂载 DSH 0.2.2 四重控制台绊线（`web boot: warning` / `connection lost` /
  * `gap repair` / `discontinuous`）与 `console.error` / `pageerror` 捕获。
  * @param {any} page
+ * @param {{ ignoreConsoleError?: (entry: { text: string, url: string }) => boolean }} [options]
  */
-export function attachConsoleTripwire(page) {
-  const tripwire = createConsoleTripwire()
+export function attachConsoleTripwire(page, options) {
+  const tripwire = createConsoleTripwire(options)
   page.on('console', (/** @type {any} */ msg) => { tripwire.recordConsole(msg) })
   page.on('pageerror', (/** @type {unknown} */ err) => { tripwire.recordPageError(err) })
   return tripwire

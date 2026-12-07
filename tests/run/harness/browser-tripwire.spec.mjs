@@ -73,3 +73,39 @@ test('window-drag/regions isDraggableAt：拖拽带默认吞点击，显式 no-d
   assert.equal(isDraggableAt([dragBand, noDragButton], 50, 24), true, '空白拖拽带仍可拖拽')
   assert.equal(isDraggableAt([dragBand, noDragButton], 250, 100), false, '拖拽带外默认不可拖拽')
 })
+
+test('createConsoleTripwire + isExpectedNonGitChanges404：默认严格不放行；opt-in 仅过滤 changes.summary 404 且可审计记账', async () => {
+  const mod = /** @type {any} */ (await import('../../../checks/lib/harness/browser-tripwire.mjs'))
+  assert.equal(typeof mod.isExpectedNonGitChanges404, 'function', '必须导出具名谓词 isExpectedNonGitChanges404')
+
+  const changesMsg = {
+    type: () => 'error',
+    text: () => 'Failed to load resource: the server responded with a status of 404 (Not Found)',
+    location: () => ({ url: 'http://127.0.0.1:3083/api/changes.summary?sessionId=s1&seq=1' }),
+  }
+  const other404Msg = {
+    type: () => 'error',
+    text: () => 'Failed to load resource: the server responded with a status of 404 (Not Found)',
+    location: () => ({ url: 'http://127.0.0.1:3083/api/plugins/missing.js' }),
+  }
+  const runtimeErrMsg = {
+    type: () => 'error',
+    text: () => 'TypeError: boom',
+    location: () => ({ url: 'http://127.0.0.1:3083/api/changes.summary?sessionId=s1' }),
+  }
+
+  // 1) 默认严格模式：连 changes.summary 404 也进 consoleErrors
+  const strictTw = mod.createConsoleTripwire()
+  strictTw.recordConsole(changesMsg)
+  assert.equal(strictTw.consoleErrors.length, 1, '默认严格模式不得忽略任何 console.error')
+  assert.deepEqual(strictTw.ignoredConsoleErrors, [])
+
+  // 2) 显式 opt-in 白名单：仅 changes.summary 404 迁入 ignoredConsoleErrors，其余 404 与运行时错仍留 consoleErrors
+  const filteredTw = mod.createConsoleTripwire({ ignoreConsoleError: mod.isExpectedNonGitChanges404 })
+  filteredTw.recordConsole(changesMsg)
+  filteredTw.recordConsole(other404Msg)
+  filteredTw.recordConsole(runtimeErrMsg)
+  assert.equal(filteredTw.ignoredConsoleErrors.length, 1, '预期非 git changes.summary 404 应迁入可审计 ignoredConsoleErrors')
+  assert.match(filteredTw.ignoredConsoleErrors[0].url, /\/api\/changes\.summary\?/)
+  assert.equal(filteredTw.consoleErrors.length, 2, '其它 404 与非 404 错误绝不得被误过滤')
+})

@@ -372,3 +372,31 @@ test('P5 永恒扰动（唯一门面离场守卫全通道矩阵）：全部离�
     await bench.dispose()
   }
 })
+
+test('S1 client-dom-helpers：JSDOM Node.prototype 注册 util.inspect.custom，DOM 断言失败毫秒级返回紧凑标签', async () => {
+  const { inspect } = await import('node:util')
+  const inspectSym = Symbol.for('nodejs.util.inspect.custom')
+  assert.equal(typeof Node.prototype[inspectSym], 'function', 'installClientDom 必须在 Node.prototype 注册 util.inspect.custom 防止 Node 24 递归展开卡顿')
+  const btn = document.createElement('button')
+  btn.id = 'probe-id'
+  btn.setAttribute('data-testid', 'probe-btn')
+  btn.className = 'primary compact'
+  const summary = inspect(btn)
+  assert.match(summary, /<button#probe-id\[data-testid="probe-btn"\]/, `自定义 inspect 应输出紧凑标签，实际：${summary}`)
+  assert.ok(summary.length < 160, `自定义 inspect 输出须紧凑（<160 字符），实际 ${summary.length}`)
+
+  const startedAt = Date.now()
+  let caught = null
+  try {
+    assert.equal(btn, null)
+  } catch (err) {
+    caught = err
+  }
+  assert.ok(caught !== null)
+  const serialized = inspect(caught)
+  const actualSummary = inspect(/** @type {any} */ (caught).actual)
+  const elapsedMs = Date.now() - startedAt
+  assert.match(actualSummary, /<button#probe-id\[data-testid="probe-btn"\]/, 'err.actual 经 util.inspect 必须命中紧凑 DOM 摘要')
+  assert.ok(serialized.length < 1_000, `AssertionError 序列化必须保持紧凑，实际长度 ${serialized.length}`)
+  assert.ok(elapsedMs < 500, `DOM assert.equal + inspect 失败耗时须 <500ms，实际 ${elapsedMs}ms`)
+})

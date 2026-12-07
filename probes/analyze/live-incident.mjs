@@ -25,7 +25,9 @@ import {
   parseStartupDiagnosticLog,
   parseWebLogSummary,
   renderLiveIncident,
+  resolveIncidentScope,
   summarizeActiveSessions,
+  summarizeLiveIncident,
 } from '../../checks/lib/analyze/live-incident-core.mjs'
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..')
@@ -59,19 +61,20 @@ if (parsed.positionals.length > 0) {
 }
 
 const instance = parsed.values.get('--instance') ?? null
-const defaultHome = instance
-  ? join(ROOT, 'runtime', 'instances', instance, 'home')
-  : (process.env.DSH_HOME || process.env.DSH_DEV_HOME || join(ROOT, 'runtime', 'harness-home'))
-const defaultState = instance
-  ? join(ROOT, 'runtime', 'instances', instance, 'state')
-  : (process.env.DSH_RUN_STATE_DIR || join(ROOT, 'runtime', 'smoke-workspace'))
-const defaultWorkspace = instance
-  ? join(ROOT, 'runtime', 'instances', instance, 'workspace')
-  : (process.env.DSH_RUN_WORKSPACE || process.env.DEEP_RESEARCH_WORKSPACE || join(ROOT, 'research-workspace'))
+const scope = resolveIncidentScope({
+  root: ROOT,
+  argvHome: parsed.values.get('--home'),
+  argvState: parsed.values.get('--state'),
+  argvWorkspace: parsed.values.get('--workspace'),
+  instance,
+  env: process.env,
+})
+const { homeDir, stateDir, workspaceDir, stateScoped, explicitHome } = scope
 
-const homeDir = resolve(parsed.values.get('--home') ?? defaultHome)
-const stateDir = resolve(parsed.values.get('--state') ?? defaultState)
-const workspaceDir = resolve(parsed.values.get('--workspace') ?? defaultWorkspace)
+if (explicitHome && !existsSync(homeDir)) {
+  console.error(`live-incident: 指定的 --home 目录不存在（${homeDir}）`)
+  process.exit(2)
+}
 
 /**
  * @param {string} flagName
@@ -126,19 +129,19 @@ const pidAlive = (pid) => {
   try { process.kill(pid, 0); return true } catch (err) { return err?.code === 'EPERM' }
 }
 
-const driverPidPath = join(stateDir, 'run-driver.pid')
-const driverPid = existsSync(driverPidPath)
+const driverPidPath = stateDir !== null ? join(stateDir, 'run-driver.pid') : null
+const driverPid = driverPidPath !== null && existsSync(driverPidPath)
   ? (() => { const n = Number(readFileSync(driverPidPath, 'utf8').trim()); return Number.isInteger(n) && n > 0 ? n : null })()
   : null
 const driverAlive = driverPid !== null && pidAlive(driverPid)
 
-const webLogPath = join(stateDir, 'web.log')
-const webLogRaw = existsSync(webLogPath) ? readFileSync(webLogPath, 'utf8') : ''
+const webLogPath = stateDir !== null ? join(stateDir, 'web.log') : null
+const webLogRaw = webLogPath !== null && existsSync(webLogPath) ? readFileSync(webLogPath, 'utf8') : ''
 const webLog = parseWebLogSummary(webLogRaw, { tailLines: tail })
 
 const portArg = parsed.values.get('--port')
 // 指定 --instance 时优先相信实例自身 web.log 的端口，避免外层导出的 DSH_RUN_PORT 覆盖实例。
-const rawExpectedPort = portArg ?? (instance ? null : (process.env.DSH_RUN_PORT ?? null))
+const rawExpectedPort = portArg ?? (instance || !stateScoped ? null : (process.env.DSH_RUN_PORT ?? null))
 let expectedPort = webLog.port
 if (rawExpectedPort !== null) {
   const checkedPort = parsePort(rawExpectedPort)
@@ -149,23 +152,27 @@ if (rawExpectedPort !== null) {
   expectedPort = checkedPort.port ?? null
 }
 
-const stateLock = readLockInfo(join(stateDir, 'channel-start.lock'))
+const stateLock = stateDir !== null
+  ? readLockInfo(join(stateDir, 'channel-start.lock'))
+  : { exists: false, path: '', owners: [] }
 const homeLock = readLockInfo(join(homeDir, 'channel-start.lock'))
 const stateLockAlive = stateLock.owners.some((o) => typeof o.pid === 'number' && pidAlive(o.pid))
 const tcp = listTcpListeners()
-const controlPlane = evaluateControlPlane({
-  expectedPort,
-  driverPid,
-  driverAlive,
-  stateLock,
-  homeLock,
-  stateLockAlive,
-  listenersOk: tcp.ok,
-  listenersReason: tcp.reason,
-  listeners: tcp.listeners,
-  bannerPort: webLog.port,
-  homeLockSameAsState: canonical(homeDir) === canonical(stateDir),
-})
+const controlPlane = stateScoped
+  ? evaluateControlPlane({
+      expectedPort,
+      driverPid,
+      driverAlive,
+      stateLock,
+      homeLock,
+      stateLockAlive,
+      listenersOk: tcp.ok,
+      listenersReason: tcp.reason,
+      listeners: tcp.listeners,
+      bannerPort: webLog.port,
+      homeLockSameAsState: stateDir !== null && canonical(homeDir) === canonical(stateDir),
+    })
+  : null
 
 const sessionLocks = scanLiveSessionLocks(homeDir, {
   ignorePids: [process.pid],
@@ -212,17 +219,19 @@ async function fetchLiveBlackbox(port, token, limit) {
 }
 
 // 仅当目标端口与 web.log 横幅端口一致时才交换 launch token，绝不向其它本地进程发送该 token。
-const liveSnap = controlPlane.effectivePort !== null && controlPlane.effectivePort === webLog.port
+const liveSnap = stateScoped && controlPlane !== null && controlPlane.effectivePort !== null && controlPlane.effectivePort === webLog.port
   ? await fetchLiveBlackbox(controlPlane.effectivePort, webLog.token, tail)
   : null
 
-/** @type {{ source: 'live-api' | 'disk-fallback' | 'absent', totalRecorded?: number, writeErrors?: number, parseErrors?: number, events: any[], note?: string }} */
-const blackbox = liveSnap ?? (() => {
-  const disk = readBlackboxTail(join(stateDir, 'dev-blackbox.jsonl'), { limit: tail })
-  return disk.exists
-    ? { source: 'disk-fallback', parseErrors: disk.parseErrors, events: disk.events }
-    : { source: 'absent', events: [], note: 'live snapshot 不可达且 dev-blackbox.jsonl 不存在' }
-})()
+/** @type {{ source: 'live-api' | 'disk-fallback' | 'absent' | 'not-scoped', totalRecorded?: number, writeErrors?: number, parseErrors?: number, events: any[], note?: string }} */
+const blackbox = !stateScoped
+  ? { source: 'not-scoped', events: [], note: '仅指定了 --home，未指定 --state（已隔离跳过默认黑匣子）' }
+  : (liveSnap ?? (() => {
+      const disk = readBlackboxTail(join(/** @type {string} */ (stateDir), 'dev-blackbox.jsonl'), { limit: tail })
+      return disk.exists
+        ? { source: 'disk-fallback', parseErrors: disk.parseErrors, events: disk.events }
+        : { source: 'absent', events: [], note: 'live snapshot 不可达且 dev-blackbox.jsonl 不存在' }
+    })())
 
 const sessionsRoot = join(homeDir, 'sessions')
 /** @type {Array<{ sessionId: string, group: string, mtimeMs: number, readable: boolean, title?: string | null, events?: any[] }>} */
@@ -282,11 +291,12 @@ if (existsSync(startupLogsDir)) {
   }
 }
 
-const report = {
+const reportBase = {
   generatedAt: new Date().toISOString(),
   homeDir,
   stateDir,
   workspaceDir,
+  stateScoped,
   controlPlane,
   driverPid,
   driverAlive,
@@ -297,6 +307,10 @@ const report = {
   sessions,
   webLog: publicWebLog,
   startupDiagnostic,
+}
+const report = {
+  ...reportBase,
+  summary: summarizeLiveIncident(reportBase),
 }
 
 if (jsonMode) {

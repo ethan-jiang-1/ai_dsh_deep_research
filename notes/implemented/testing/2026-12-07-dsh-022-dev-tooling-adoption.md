@@ -29,6 +29,11 @@ Status: implemented
    - [tests/cockpit/client/assembled-client-boot.spec.mjs](../../../tests/cockpit/client/assembled-client-boot.spec.mjs)：经真实 `createClientModuleSystem`（`window.__ModuleLoader__`）加载真实编译产物 `packages/deep-research-pack/lib/client.js` + `RemoteMock`，验证外部依赖闭包、导出形态、零 `web boot: warning`、全员激活、HMR 洁净卸载与重载（附未声明 `require('node:fs')` 负控）。
    - [tests/cockpit/client/host-capability-matrix.spec.mjs](../../../tests/cockpit/client/host-capability-matrix.spec.mjs)：引入上游 `SHIPPED_LOCALE_IDS`（全部 8 语种）与 `localeTokens` / `hasInvisibleLocaleCharacters`，校验真实 `LocaleRuntime` 全语种回退及全字典占位符与不可见字符守卫。
    - [tests/checks/repo/semantic-guardrails.test.mjs](../../../tests/checks/repo/semantic-guardrails.test.mjs)：并入「函数插件入口禁多余运行时值导出与 `default` 导出」（棘轮式清偿表，对齐上游 `verify-plugin-entry-exports.ts`）与「全 `src/` 禁模块顶层 `await` / `for await` / `await using`」（对齐上游 `verify-no-top-level-await.ts`）并附虚拟程序负控。
+4. **Batch 4 — 探索测试与探针实战顺滑度补齐（第三轮 UI/UX 探索后收口）**：
+   - [tests/cockpit/client-dom-helpers.mjs](../../../tests/cockpit/client-dom-helpers.mjs)：`installClientDom()` 在 `win.Node.prototype` 安装幂等 `[Symbol.for('nodejs.util.inspect.custom')]` 紧凑标签格式器，根治 Node 24 + JSDOM `assert.equal(el, null)` 失败时的 ~57s 递归展开卡顿（降至 `<10ms`，保持 helper 文件零断言）。
+   - [checks/lib/harness/browser-tripwire.mjs](../../../checks/lib/harness/browser-tripwire.mjs) 与 [checks/lib/harness/playwright.mjs](../../../checks/lib/harness/playwright.mjs)：`recordConsole` 同步采集 `location.url`，`createConsoleTripwire` / `attachConsoleTripwire` 支持 opt-in `{ ignoreConsoleError }` 并将命中项显式记账至 `ignoredConsoleErrors`（默认零过滤），导出 `isExpectedNonGitChanges404` 仅精准放行非 git 种子工作区的 `/api/changes.summary?` 404。
+   - [checks/lib/analyze/live-incident-core.mjs](../../../checks/lib/analyze/live-incident-core.mjs) 与 [probes/analyze/live-incident.mjs](../../../probes/analyze/live-incident.mjs)：新增 `resolveIncidentScope`（仅传 `--home` 且未传 `--state` 时 `stateScoped=false`/`stateDir=null`，绝不串台读取默认 `runtime/smoke-workspace`，不存在 `--home` 必 `exit 2`）与确定性顶层 `summarizeLiveIncident`（向后兼容原 JSON 字段）。
+   - [checks/lib/harness/exploratory-overlay.mjs](../../../checks/lib/harness/exploratory-overlay.mjs) 与 [checks/lib/harness/exploratory-session.mjs](../../../checks/lib/harness/exploratory-session.mjs)：收口 `buildExploratoryOverlay`（与 `boot-run-body.sh` 双向对账三合一 `--inspector` 观测栈、`allowMutableLocale` 精准剥离顶层 `- id: locale` 并在缺失时 fail-loud）、`runExploratoryLifecycle`（异常路径 100% `closeBrowser → stopServer → reclaimPort`）与 `withExploratorySession`（将 ~80 行探索样板压缩至 ≤30 行调用）。
 
 ## Alternatives considered
 
@@ -48,11 +53,12 @@ Status: implemented
   - Batch 1：`browser-tripwire.spec.mjs` 验证四重绊线与 reload 豁免；`env-credentials.spec.mjs` 验证 8 代理变量清洗；`live-incident-core.spec.mjs` 验证 `startup-*.log` 脱敏解析；`run-trajectory.spec.mjs` 验证 `formatSessionMarkdown`；`run-driver-contract.spec.mjs` 验证 `--inspector` 开关与缓存隔离。
   - Batch 2：`host-tool-pipeline.spec.mjs` 验证 V1 包装块与错位 `error` 拒收、Critic/present 前置硬拦、KV-Cache 前缀扩展与异常隔离；`crash-recovery-replay.spec.mjs` 验证未消费回放脚本 `assertConsumed()` 必红与流中屏障。
   - Batch 3：`assembled-client-boot.spec.mjs` 验证未声明 `require('node:fs')` 必红；`host-capability-matrix.spec.mjs` 验证 8 语种全集与字典护栏；`semantic-guardrails.test.mjs` 虚拟程序负控验证入口多余导出、`default` 导出与顶层 `await` 必红。
+  - Batch 4：`ui-perturbation-contract.spec.mjs` 验证 JSDOM 失败检查 `<500ms`（实测 `<10ms`）；`browser-tripwire.spec.mjs` 验证默认严格 + opt-in 仅放行 `/api/changes.summary?` 404 并记入 `ignoredConsoleErrors`；`live-incident-core.spec.mjs` 验证独立 `--home` 作用域隔离与 `summarizeLiveIncident` 全故障面翻 `healthy=false`；`exploratory-overlay.spec.mjs` 验证与 `boot-run-body.sh` 双向对账、合法 YAML 组装与五路径 `finally` 资源释放；真实 Chromium 29 行探索脚本 12s 全绿实证 `bootstrapStatus=200`、`统计` 等观测页签共存、动态切 `en`/`ja` 零 `settings/rejected`、深色主题生效、`ignored404s=5` 且非预期错误为 0、`live-incident --home` 独立态 `summary.healthy=true` 且不存在 `--home` 退 `exit 2`。
 - **全量收口地板**：`pnpm build && pnpm typecheck && pnpm lint && pnpm test && pnpm test:vendor && pnpm verify` 全部绿灯，新增测试 `checkJs` 诊断为 0。
 
 ## Related
 
 - 现行测试合同：[docs/testing.md](../../../docs/testing.md)
 - 探针与观测指南：[docs/guides/probe-playbook.md](../../../docs/guides/probe-playbook.md)
-- 归档实施卡：[2026-12-07-dsh-022-dev-tooling-adoption.md](../../../_backlog/_archived/settled_issues/2026-12-07-dsh-022-dev-tooling-adoption.md)
+- 归档实施卡：[2026-12-07-dsh-022-dev-tooling-adoption.md](../../../_backlog/_archived/settled_issues/2026-12-07-dsh-022-dev-tooling-adoption.md) · [2026-12-07-dsh-022-exploratory-tooling-ergonomics.md](../../../_backlog/_archived/settled_issues/2026-12-07-dsh-022-exploratory-tooling-ergonomics.md)
 - 归档调研题：[dsh-022-dev-tooling-audit](../../../_backlog/_archived/research/dsh-022-dev-tooling-audit/README.md)
