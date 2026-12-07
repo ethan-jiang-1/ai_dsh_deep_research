@@ -40,7 +40,7 @@ export function expectedMethodLibrarySnapshot(input: {
     if (incoming.length !== 1 || name === undefined || incoming[0]?.name !== name) return null
     const matches = before.flatMap((entry, index) => entry.name === name ? [index] : [])
     if (matches.length > 1) return null
-    const parsed = incoming[0]
+    const parsed = incoming.at(0)
     if (parsed === undefined) return null
     const existingIndex = matches[0]
     const isDefault = input.action === 'save-and-set-default' || (existingIndex !== undefined && before[existingIndex]?.isDefault === true)

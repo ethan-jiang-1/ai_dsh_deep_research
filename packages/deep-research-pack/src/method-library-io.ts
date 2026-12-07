@@ -202,7 +202,10 @@ export function withMethodLibraryLock<T>(cwd: string, fn: () => T): T {
 }
 
 /** 读-改-写一体：锁内读、改、原子写、回读；next === before 时不写。 */
-export function mutateMethodLibrary<T>(cwd: string, mutate: (text: string) => { readonly text: string; readonly value: T }): { readonly before: string; readonly after: string; readonly value: T } {
+export function mutateMethodLibrary<T>(
+  cwd: string,
+  mutate: (text: string) => { readonly text: string; readonly value: T },
+): { readonly before: string; readonly after: string; readonly value: T } {
   return withMethodLibraryLock(cwd, () => {
     const before = readLibraryFile(cwd)
     const { text, value } = mutate(before)

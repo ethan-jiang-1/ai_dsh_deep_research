@@ -68,13 +68,19 @@ export function sanitizeUrlForLog(rawUrl: string): string {
   }
 }
 
-function emitTrace(log: FallbackLogger | undefined, level: 'info' | 'warn', event: string, fields: Record<string, string | number | boolean | undefined>): void {
-  const fn = level === 'warn' ? log?.warn : log?.info
-  if (typeof fn !== 'function') return
+function emitTrace(
+  log: FallbackLogger | undefined,
+  level: 'info' | 'warn',
+  event: string,
+  fields: Record<string, string | number | boolean | undefined>,
+): void {
+  if (log === undefined) return
   const pairs = Object.entries(fields)
     .filter(([, value]) => value !== undefined)
     .map(([key, value]) => `${key}=${String(value)}`)
-  fn.call(log, `[deep-research:fetch-fallback] event=${event}${pairs.length > 0 ? ` ${pairs.join(' ')}` : ''}`)
+  const line = `[deep-research:fetch-fallback] event=${event}${pairs.length > 0 ? ` ${pairs.join(' ')}` : ''}`
+  if (level === 'warn') log.warn?.(line)
+  else log.info?.(line)
 }
 
 /** Resolve one caller signal and one wall-clock deadline into a single abort signal. */

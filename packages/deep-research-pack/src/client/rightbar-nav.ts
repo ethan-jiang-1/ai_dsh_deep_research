@@ -123,12 +123,40 @@ export function isDockedFullscreenTabInfo(
   return !isFloatingTabInfo(tabInfo) && tabInfo?.sidebar?.fullscreen === true
 }
 
+export interface TabInfoSnapshot {
+  panel?: { readonly isFloating?: boolean }
+  tab?: { actions?: { bindCommands?: (c: { refresh: () => void }) => () => void } }
+  sidebar?: { readonly fullscreen?: boolean }
+}
+
+interface TabInfoReader {
+  readonly useTabInfo?: () => TabInfoSnapshot
+}
+
+function useNoTabInfo(): TabInfoSnapshot | undefined {
+  return undefined
+}
+
+/** 安全读取右栏页签 `useTabInfo` 钩子（缺省时回落空钩子以保持 Hooks 调用顺序一致）。 */
+export function useOptionalTabInfo(props: object): TabInfoSnapshot | undefined {
+  const useTabInfoHook = (props as TabInfoReader).useTabInfo ?? useNoTabInfo
+  return useTabInfoHook()
+}
+
 export interface RightbarNav {
-  readonly openFinal: (sessionId: SessionId, path: string, expectedSessionId?: SessionId, opts?: { readonly preferFullscreen?: boolean }) => void
+  readonly openFinal: (
+    sessionId: SessionId,
+    path: string,
+    expectedSessionId?: SessionId,
+    opts?: { readonly preferFullscreen?: boolean },
+  ) => void
   readonly openEvidence: (sessionId: SessionId, runDir: string, cardFile: string, expectedSessionId?: SessionId) => void
   readonly openSession: (sessionId: SessionId) => void
   readonly openMember: (leadSessionId: SessionId, memberId: SessionId) => void
-  readonly revealStatusTab: (expectedSessionId?: SessionId, opts?: { readonly preferNewPane?: boolean; readonly avoidFullscreenOcclusion?: boolean }) => void
+  readonly revealStatusTab: (
+    expectedSessionId?: SessionId,
+    opts?: { readonly preferNewPane?: boolean; readonly avoidFullscreenOcclusion?: boolean },
+  ) => void
   readonly revealGraphTab: (nodeId?: string, expectedSessionId?: SessionId) => void
   readonly requestedStatusView: RequestedStatusViewStore
   readonly openSessionFinal: (sessionId: SessionId, path: string, opts?: { readonly preferFullscreen?: boolean }) => void
@@ -217,7 +245,10 @@ export function createRightbarNav(
     }
     for (const listener of statusViewListeners) listener()
   }
-  const focusOrOpenStatusTab = (expectedSessionId?: SessionId, opts?: { readonly preferNewPane?: boolean; readonly avoidFullscreenOcclusion?: boolean }): void => {
+  const focusOrOpenStatusTab = (
+    expectedSessionId?: SessionId,
+    opts?: { readonly preferNewPane?: boolean; readonly avoidFullscreenOcclusion?: boolean },
+  ): void => {
     const mountedSession = sidebarRight.mounted?.getSnapshot()
     const targetSession = expectedSessionId ?? mountedSession
     const isNarrow = typeof window !== 'undefined' && window.innerWidth < 768
@@ -275,7 +306,10 @@ export function createRightbarNav(
       onError: (cause) => { console.error('[research-status] openTab 失败', String(cause)) },
     })
   }
-  const revealStatusTab = (expectedSessionId?: SessionId, opts?: { readonly preferNewPane?: boolean; readonly avoidFullscreenOcclusion?: boolean }): void => {
+  const revealStatusTab = (
+    expectedSessionId?: SessionId,
+    opts?: { readonly preferNewPane?: boolean; readonly avoidFullscreenOcclusion?: boolean },
+  ): void => {
     emitStatusView('overview')
     focusOrOpenStatusTab(expectedSessionId, opts)
   }

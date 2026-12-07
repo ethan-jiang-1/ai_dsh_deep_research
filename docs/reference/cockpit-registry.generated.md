@@ -76,6 +76,7 @@
 | `src/client/research-graph/types.ts` | research-graph/types.ts — 「研究图谱」client 半的注入面类型（槽标准 props 在入口处合成）。 |
 | `src/client/research-graph/useGraphFeed.ts` | useGraphFeed.ts — 「研究图谱」页签的**数据装配**（journal 绑定 / plan.md 与快照读取）， |
 | `src/client/research-graph/WorkerChips.tsx` | WorkerChips.tsx — 一个队员的 worker chips（subagentCatalog 投影 → 二层 worker 的 label/mode/忙闲）。 |
+| `src/client/research-hub/HubSearchInput.tsx` | 工作台页内共用搜索框，消除 RunsView / LensesView 重复输入栏。 |
 | `src/client/research-hub/LensesView.tsx` | — |
 | `src/client/research-hub/RunsView.tsx` | — |
 | `src/client/research-shortcuts.ts` | research-shortcuts.ts —— 跨平台研究工作台快捷键注册（ctx.shortcuts）。 |

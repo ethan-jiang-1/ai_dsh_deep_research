@@ -129,8 +129,10 @@ export function SidebarBrowserSections({
   const showEmptySearch = isSearching && totalVisibleMatches === 0 && partitioned.archived.length === 0
   const searchTogglePlacedInActive = !showWorkspaceBar && partitioned.active.length > 0
   const searchTogglePlacedInDelivered = !showWorkspaceBar && !searchTogglePlacedInActive && showDeliveredSection
-  const searchTogglePlacedInOther = !showWorkspaceBar && !searchTogglePlacedInActive && !searchTogglePlacedInDelivered && partitioned.other.length > 0
-  const searchTogglePlacedInArchived = !showWorkspaceBar && !showEmptySearch && !searchTogglePlacedInActive && !searchTogglePlacedInDelivered && !searchTogglePlacedInOther && partitioned.archived.length > 0
+  const searchTogglePlacedInOther = !showWorkspaceBar && !searchTogglePlacedInActive
+    && !searchTogglePlacedInDelivered && partitioned.other.length > 0
+  const searchTogglePlacedInArchived = !showWorkspaceBar && !showEmptySearch && !searchTogglePlacedInActive
+    && !searchTogglePlacedInDelivered && !searchTogglePlacedInOther && partitioned.archived.length > 0
 
   const handleContextMenu = (event: MouseEvent, id: SessionId): void => {
     if (onRowContextMenu === undefined) return
@@ -165,7 +167,8 @@ export function SidebarBrowserSections({
                 {searchTogglePlacedInActive && searchToggleButton}
               </div>
               {partitioned.active.map((item) => {
-                const proj = item.projection!
+                const proj = item.projection
+                if (proj === null) return null
                 const isSelected = item.id === currentSessionId
                 const relTime = formatRelativeTime(item.updatedAt, nowMs, timeLabels)
                 const menu = renderMenu(item, 'active')
@@ -240,7 +243,8 @@ export function SidebarBrowserSections({
                 <div className={css.emptyHint}>{t('sidebarReportsEmpty')}</div>
               ) : (
                 partitioned.delivered.map((item) => {
-                  const proj = item.projection!
+                  const proj = item.projection
+                  if (proj === null) return null
                   const isSelected = item.id === currentSessionId
                   const relTime = formatRelativeTime(item.updatedAt, nowMs, timeLabels)
                   return (

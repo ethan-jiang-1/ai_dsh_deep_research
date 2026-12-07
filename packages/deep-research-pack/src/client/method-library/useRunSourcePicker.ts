@@ -121,10 +121,11 @@ export function useRunSourcePicker(deps: RunSourcePickerDeps) {
     setSelectedRunLoading(true)
     setSelectedRunSource(null)
     void (async () => {
+      const isAborted = (): boolean => controller.signal.aborted
       const runFiles = await listDir(sessionId, name, controller.signal)
       const finalFiles = await listDir(sessionId, `${name}/final`, controller.signal)
       if (sourceReadControllerRef.current !== controller) return
-      if (controller.signal.aborted) {
+      if (isAborted()) {
         setSelectedRunSource({
           name,
           finalPath: `${name}/final/v1.md`,
@@ -157,7 +158,7 @@ export function useRunSourcePicker(deps: RunSourcePickerDeps) {
         readLibrary(sessionId, `${name}/question.md`, controller.signal),
       ])
       if (sourceReadControllerRef.current !== controller) return
-      if (controller.signal.aborted) {
+      if (isAborted()) {
         setSelectedRunSource({ name, finalPath, question: { kind: 'cancelled' }, deliverable: { kind: 'cancelled' }, eligible: false, status: t('sourceCancelled') })
         setSelectedRunLoading(false)
         return

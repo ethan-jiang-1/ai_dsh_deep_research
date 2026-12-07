@@ -104,7 +104,7 @@ test('BUG-351：生命周期事件不推进最后活动时间（两个输入集�
 
 test('BUG-351：时间推进面在位（hook 以 tick 驱动 now，不冻结在 memo）', () => {
   const source = readFileSync(join(ROOT, 'packages/deep-research-pack/src/client/research-status/useStatusFeed.ts'), 'utf8')
-  assert.match(source, /setInterval\(\(\) => setNowTick\(Date\.now\(\)\)/, '缺 30s tick')
+  assert.match(source, /setInterval\(\(\) => \{?\s*setNowTick\(Date\.now\(\)\)/, '缺 30s tick')
   assert.match(source, /runHealthOf\(journalEvents, \{ now: nowTick \}\)/, 'health 仍用一次性 now')
   assert.match(source, /\[journalEvents, nowTick\]/, 'health memo 未依赖 tick')
 })

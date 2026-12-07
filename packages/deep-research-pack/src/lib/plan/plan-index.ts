@@ -146,7 +146,7 @@ function splitRow(line: string): readonly string[] {
   const cells: string[] = []
   let cur = ''
   for (let i = 0; i < body.length; i += 1) {
-    const ch = body[i]!
+    const ch = body.charAt(i)
     if (ch === '\\' && body[i + 1] === '|') {
       cur += '|'
       i += 1
@@ -190,22 +190,22 @@ function tableOf(text: string | null | undefined): PlanTable {
   // 表从第一个含 id 列的行开始，到第一个非表格行为止；之后若再出现含 id 列的候选表 → 多表。
   let start = -1
   for (let at = 0; at < lines.length; at += 1) {
-    if (isCandidatePlanHeader(splitRow(lines[at]!))) { start = at; break }
+    if (isCandidatePlanHeader(splitRow(lines[at] ?? ''))) { start = at; break }
   }
   if (start === -1) return { source: 'present', status: 'invalid', rows, diagnostics: [{ code: 'table-missing', line: 1 }] }
   let end = start + 1
-  for (; end < lines.length; end += 1) if (splitRow(lines[end]!).length === 0) break
+  for (; end < lines.length; end += 1) if (splitRow(lines[end] ?? '').length === 0) break
   // 数据行丢了行首 `|` 时表格会被提前截断；诊断而不是静默丢掉后续节点。
   const stray = (lines[end] ?? '').trim()
   if (stray !== '' && stray.includes('|') && !stray.startsWith('|')) {
     diagnostics.push({ code: 'row-arity', line: end + 1 })
   }
   for (let at = end + 1; at < lines.length; at += 1) {
-    if (isCandidatePlanHeader(splitRow(lines[at]!))) {
+    if (isCandidatePlanHeader(splitRow(lines[at] ?? ''))) {
       return { source: 'present', status: 'invalid', rows, diagnostics: [{ code: 'ambiguous-table', line: start + 1 }, { code: 'ambiguous-table', line: at + 1 }] }
     }
   }
-  const header = { at: start, cells: splitRow(lines[start]!) }
+  const header = { at: start, cells: splitRow(lines[start] ?? '') }
   const columns = new Map<string, number>()
   header.cells.forEach((cell, at) => {
     const name = normalizeHeader(cell)
@@ -214,7 +214,7 @@ function tableOf(text: string | null | undefined): PlanTable {
     else columns.set(name, at)
   })
   for (let at = header.at + 1; at < end; at += 1) {
-    const line = lines[at]!
+    const line = lines[at] ?? ''
     const cells = splitRow(line)
     if (isSeparator(cells)) continue
     if (cells.length !== header.cells.length) diagnostics.push({ code: 'row-arity', line: at + 1 })
@@ -226,7 +226,13 @@ function tableOf(text: string | null | undefined): PlanTable {
         : raw === undefined ? 'missing-cell'
           : normalized === '' ? 'empty'
             : normalized === '-' || normalized === '—' || normalized === '–' ? 'explicit-placeholder' : 'value'
-      return [name, { state, ...(raw !== undefined ? { raw } : {}), ...(normalized !== undefined ? { value: normalized } : {}), line: at + 1, ...(column !== undefined ? { column: column + 1 } : {}) }]
+      return [name, {
+        state,
+        ...(raw !== undefined ? { raw } : {}),
+        ...(normalized !== undefined ? { value: normalized } : {}),
+        line: at + 1,
+        ...(column !== undefined ? { column: column + 1 } : {}),
+      }]
     })) as unknown as Readonly<Record<PlanColumn, PlanCell>>
     rows.push(facts)
     if (facts.id.state !== 'value') diagnostics.push({ code: 'missing-id', line: at + 1, column: (columns.get('id') ?? 0) + 1 })
@@ -236,6 +242,20 @@ function tableOf(text: string | null | undefined): PlanTable {
   }
   if (rows.length === 0) diagnostics.push({ code: 'empty-table', line: header.at + 1 })
   return { source: 'present', status: diagnostics.length === 0 ? 'decoded' : 'invalid', rows, diagnostics }
+}
+
+/** 提取 `plan.md` 头部块（首 `##` 之前，剥 HTML 注释）以读取版本声明。 */
+export function extractPlanHeaderBlock(text: string): {
+  readonly hasHeading: boolean
+  readonly headerBlock: string
+  readonly withoutComments: string
+} {
+  const withoutComments = text.replace(/<!--[\s\S]*?-->/g, '')
+  const hasHeading = /^##\s/m.test(withoutComments)
+  const headerBlock = hasHeading
+    ? (withoutComments.split(/^##\s/m)[0] ?? '')
+    : withoutComments.split('\n').filter(line => !/^\s*>/.test(line)).join('\n')
+  return { hasHeading, headerBlock, withoutComments }
 }
 
 /**
@@ -252,12 +272,7 @@ export function planIndex(text: string | null | undefined): PlanIndex {
   if (typeof text !== 'string' || text.trim() === '') return emptyPlanIndex(table)
   // 取**最后**一条版本声明，并且先剥掉 HTML 注释（模板里的示例行也写 `图版本：vN`）。
   // 不剥注释/取第一条会把重写后的 plan 读成样板值（受控 E2E 实测：v2 被读成 v1 或 vN）。
-  const withoutComments = text.replace(/<!--[\s\S]*?-->/g, '')
-  // 只认首个 `##` 之前的头部（正文旧版引用不夺权，BUG-102）；无 `##` 退化为全文首个。
-  const hasHeading = /^##\s/m.test(withoutComments)
-  const headerBlock = hasHeading
-    ? (withoutComments.split(/^##\s/m)[0] ?? '')
-    : withoutComments.split('\n').filter(line => !/^\s*>/.test(line)).join('\n')
+  const { hasHeading, headerBlock } = extractPlanHeaderBlock(text)
   const headerMatches = [...headerBlock.matchAll(/(?:图版本|plan_version)\s*[：:]\s*([A-Za-z0-9._-]+)/g)]
   // 有分节：头部最后一个；无分节：全文首个（BUG-125）。
   const version = headerMatches.length === 0
@@ -267,7 +282,8 @@ export function planIndex(text: string | null | undefined): PlanIndex {
   const nodes: PlanNode[] = []
   for (const cells of table.rows) {
     const read = (name: PlanColumn): string | undefined => cells[name].state === 'value' ? cells[name].value : undefined
-    const id = read('id')!
+    const id = read('id')
+    if (id === undefined) continue
 
     const deps = (read('deps') ?? '').split(/[,，;；]/).map(dep => dep.trim()).filter(dep => dep !== '')
     const parent = read('parent')
@@ -302,9 +318,11 @@ export function planIndex(text: string | null | undefined): PlanIndex {
   const rootOf = (node: PlanNode): PlanNode => {
     let current = node
     const seen = new Set<string>()
-    while (current.parent !== undefined && rawById.has(current.parent) && !seen.has(current.parent)) {
+    while (current.parent !== undefined && !seen.has(current.parent)) {
+      const nextParent = rawById.get(current.parent)
+      if (nextParent === undefined) break
       seen.add(current.parent)
-      current = rawById.get(current.parent)!
+      current = nextParent
     }
     return current
   }
@@ -374,9 +392,11 @@ export function planIssuesOf(index: PlanIndex | null | undefined, t: PackTransla
   const rootOf = (node: PlanNode): PlanNode => {
     let current = node
     const visited = new Set<string>()
-    while (current.parent !== undefined && index.byId.has(current.parent) && !visited.has(current.parent)) {
+    while (current.parent !== undefined && !visited.has(current.parent)) {
+      const nextParent = index.byId.get(current.parent)
+      if (nextParent === undefined) break
       visited.add(current.parent)
-      current = index.byId.get(current.parent)!
+      current = nextParent
     }
     return current
   }
@@ -409,18 +429,19 @@ export function planIssuesOf(index: PlanIndex | null | undefined, t: PackTransla
     }
     return null
   })()
-  if (cycle !== null) {
+  const cycleHead = cycle?.[0]
+  if (cycle !== null && cycleHead !== undefined) {
     issues.push({
       kind: 'cycle',
-      nodeId: cycle[0]!,
+      nodeId: cycleHead,
       message: t('planIssueCycle', { cycle: cycle.join(' → ') }),
     })
   }
   // Wave 身份：顶层 W 节点 id 必须是 W<wave>.<index>；wave = deps 最长路径 + 1。
   // 旧 flat W（W1/W2，无 .index）是 2026-10-22 之前的 working-package 形态，只读兼容并显式提示。
-  const flatW = index.topLevel.filter(node => /^W\d+$/.test(node.id))
-  if (flatW.length > 0) {
-    issues.push({ kind: 'legacy-flat-w', nodeId: flatW[0]!.id, message: t('planIssueLegacyFlatW') })
+  const firstFlatW = index.topLevel.find(node => /^W\d+$/.test(node.id))
+  if (firstFlatW !== undefined) {
+    issues.push({ kind: 'legacy-flat-w', nodeId: firstFlatW.id, message: t('planIssueLegacyFlatW') })
   }
   const waveLevel = new Map<string, number>()
   const waveOf = (node: PlanNode, visiting = new Set<string>()): number => {

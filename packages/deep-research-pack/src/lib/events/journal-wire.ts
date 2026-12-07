@@ -50,6 +50,105 @@ export function argValueOf(args: unknown, key: string): unknown {
   return obj === null ? null : obj[key] ?? null
 }
 
+/** 提取 call 的对象参数中的字符串路径列表，并解析首个合法 `drt_<slug>/` 标识。 */
+export function toolArgPathsOf(
+  value: unknown,
+  out: string[],
+  fields: readonly string[] = TOOL_PATH_FIELDS,
+): void {
+  if (typeof value === 'string') { out.push(value); return }
+  if (Array.isArray(value)) { for (const item of value) toolArgPathsOf(item, out, fields); return }
+  if (value !== null && typeof value === 'object') {
+    for (const [key, nested] of Object.entries(value)) {
+      if (fields.includes(key)) toolArgPathsOf(nested, out, fields)
+    }
+  }
+}
+
+/** 递归提取 tool/result 或消息内容块内的纯文本（兼容字符串与嵌套 `tool-result` 块）。 */
+export function resultBlockText(block: unknown): string {
+  if (typeof block !== 'object' || block === null) return ''
+  const value = argsObjectOf(block)
+  if (value === null) return ''
+  if (typeof value.text === 'string') return value.text
+  if (value.type !== 'tool-result') return ''
+  if (typeof value.content === 'string') return value.content
+  return Array.isArray(value.content) ? value.content.map(resultBlockText).join('') : ''
+}
+
+/** 从一组工具参数路径中提取首个匹配 `RUN_SLUG_RE` 的 `drt_<slug>` 标识。 */
+export function extractSlugFromToolArgs(name: string, args: unknown, slugRe: RegExp): string | null {
+  const obj = argsObjectOf(args)
+  if (obj === null) return null
+  const paths: string[] = []
+  for (const field of TOOL_PATH_FIELDS) if (field in obj) toolArgPathsOf(obj[field], paths)
+  if (name === 'glob' && typeof obj.pattern === 'string') paths.push(obj.pattern)
+  for (const raw of paths) {
+    const match = /(?:^|[\\/])drt_([^\\/\s]+)[\\/]/.exec(raw.replace(/\\/g, '/'))
+    if (match?.[1] !== undefined && slugRe.test(match[1])) return match[1]
+  }
+  return null
+}
+
+/** 解码后的轻量 journal 事件信封（供 activity-fold / member-activity 共享）。 */
+export type DecodedJournalEnvelope =
+  | {
+    readonly kind: 'tool/call'
+    readonly name: string
+    readonly args: unknown
+    readonly searchQueries: string | null
+    readonly time: string | undefined
+  }
+  | {
+    readonly kind: 'assistant/message'
+    readonly data: Record<string, unknown> | undefined
+    readonly time: string | undefined
+  }
+  | {
+    readonly kind: 'tool/result'
+    readonly message: Record<string, unknown> | null
+    readonly time: string | undefined
+  }
+
+/** 将未知 journal 事件解码为三类关心信封（其余噪音事件返回 null）。 */
+export function readJournalToolEnvelope(event: unknown): DecodedJournalEnvelope | null {
+  if (typeof event !== 'object' || event === null) return null
+  const raw = argsObjectOf(event)
+  if (raw === null) return null
+  const time = typeof raw.time === 'string' ? raw.time : undefined
+  const data = typeof raw.data === 'object' && raw.data !== null && !Array.isArray(raw.data)
+    ? argsObjectOf(raw.data) ?? undefined
+    : undefined
+  if (raw.type === 'tool/call') {
+    const name = typeof data?.name === 'string' ? data.name : ''
+    const args = data?.arguments
+    return {
+      kind: 'tool/call',
+      name,
+      args,
+      searchQueries: name === 'web_search' ? formatWebSearchQueries(args) : null,
+      time,
+    }
+  }
+  if (raw.type === 'assistant/message') {
+    return { kind: 'assistant/message', data, time }
+  }
+  if (raw.type === 'tool/result') {
+    const msg = typeof data?.message === 'object' && data.message !== null && !Array.isArray(data.message)
+      ? argsObjectOf(data.message)
+      : null
+    return { kind: 'tool/result', message: msg, time }
+  }
+  return null
+}
+
+/** 格式化 `web_search` 的 `queries` 参数为单行摘要文本；为空时返回 null。 */
+export function formatWebSearchQueries(args: unknown, maxLen = 40): string | null {
+  const list = normalizeQueries(argValueOf(args, 'queries'))
+  if (list.length === 0) return null
+  return list.join(' · ').slice(0, maxLen)
+}
+
 /** web_search 的 queries 归一（wire 权威形状 = queries 数组，vendor tool-web search schema；
  *  非字符串与纯空白项剔除；非数组 → 空数组）。 */
 export function normalizeQueries(value: unknown): readonly string[] {

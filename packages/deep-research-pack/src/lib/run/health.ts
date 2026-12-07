@@ -144,7 +144,7 @@ export interface StalledBannerState {
 export function stalledBannerOf(state: StalledBannerState, t: (key: 'runStalledBanner' | 'runStalledNoError', params?: Record<string, string>) => string): string | null {
   const { health, bound, delivered, hitlPending = false } = state
   if (health?.stalled !== true) return null
-  if (bound !== true || delivered !== false || hitlPending) return null
+  if (!bound || delivered || hitlPending) return null
   const minutes = String(Math.round((health.quietMs ?? 0) / 60000))
   const error = health.lastTurnError ?? ''
   // 悬空回合不一定留下错误文本（工具结果没报错、只是再没有下一步）——别渲染空引号。

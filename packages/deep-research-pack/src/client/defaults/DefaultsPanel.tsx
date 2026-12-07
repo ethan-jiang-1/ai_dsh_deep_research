@@ -92,7 +92,11 @@ export function DefaultsPanel({ sessionId, store, t, onOpenMethodLibrary, layout
 
   const apply = (patch: DefaultsPatch): void => { setConfirmClear(false); void store.setPatch(sessionId, patch) }
   const unset = (fields: readonly DefaultsAxis[]): void => { setConfirmClear(false); void store.unset(sessionId, fields) }
-  const applySource = (nextFamilies: readonly SourceFamily[] | undefined, nextAuthority: Authority | undefined, nextRecency: Recency | undefined): void => {
+  const applySource = (
+    nextFamilies: readonly SourceFamily[] | undefined,
+    nextAuthority: Authority | undefined,
+    nextRecency: Recency | undefined,
+  ): void => {
     const patch = sourcePatch(nextFamilies, nextAuthority, nextRecency)
     if (!hasSource(patch)) unset(['source'])
     else apply({ source: patch })
@@ -215,7 +219,9 @@ export function DefaultsPanel({ sessionId, store, t, onOpenMethodLibrary, layout
                   else apply({ output: { audience: effectiveAudience } })
                   return
                 }
-                apply({ output: { shape: value as OutputShape, ...effectiveAudience === undefined ? {} : { audience: effectiveAudience } } })
+                apply({
+                  output: { shape: value as OutputShape, ...(effectiveAudience === undefined ? {} : { audience: effectiveAudience }) },
+                })
               }}
             />
             <div className={css.audienceGroup}>
@@ -227,7 +233,7 @@ export function DefaultsPanel({ sessionId, store, t, onOpenMethodLibrary, layout
                 value={audience}
                 disabled={controlsDisabled}
                 maxLength={200}
-                onChange={event => setAudience(event.currentTarget.value)}
+                onChange={(event) => { setAudience(event.currentTarget.value) }}
                 onBlur={commitAudience}
                 onCompositionStart={() => { audienceComposingRef.current = true }}
                 onCompositionEnd={() => { audienceComposingRef.current = false }}
@@ -258,7 +264,7 @@ export function DefaultsPanel({ sessionId, store, t, onOpenMethodLibrary, layout
                   aria-pressed={selected}
                   aria-label={t(FAMILY_LABEL[family])}
                   disabled={controlsDisabled}
-                  onClick={() => changeFamilies(family)}
+                  onClick={() => { changeFamilies(family) }}
                 >
                   {t(FAMILY_LABEL[family])}
                 </Pill>
@@ -269,7 +275,7 @@ export function DefaultsPanel({ sessionId, store, t, onOpenMethodLibrary, layout
               size="sm"
               data-testid="defaults-source-auto"
               disabled={controlsDisabled}
-              onClick={() => applySource(undefined, authority, recency)}
+              onClick={() => { applySource(undefined, authority, recency) }}
             >
               {t('defaultsSourceAuto')}
             </Button>

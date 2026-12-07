@@ -12,6 +12,7 @@ import { existsSync, readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import type { Context } from '@deepseek-ai/cordis'
+import { getOptionalHostService } from '../host/dsh-seam.ts'
 
 /** Cordis 插件名。 */
 export const name = 'deep-research-content'
@@ -30,7 +31,7 @@ function manualPathOf(packRoot: string): string {
 
 /** 结构类型：避免把 @deepseek-ai/dsh-system-prompt 拉成运行时 import。 */
 interface SystemPromptLike {
-  variable(name: string, provider: () => string): unknown
+  variable(name: string, provider: () => string): (() => void) | undefined
   context(input: {
     name: string
     order: number
@@ -91,8 +92,7 @@ export function manualTextForPreset(manual: string, preset: string | null | unde
 function resolveAssemblyPreset(ctx: Context, assembleContext: unknown): string | undefined {
   const agent = (assembleContext as { agent?: AgentLike } | undefined)?.agent
   if (agent === undefined) return undefined
-  const get = (ctx as unknown as { get?(name: string): unknown }).get
-  const presets = typeof get === 'function' ? (get.call(ctx, 'agentPresets') as AgentPresetsLike | undefined) : undefined
+  const presets = getOptionalHostService(ctx, 'agentPresets') as AgentPresetsLike | undefined
   const fromComposed = agent.ctx !== undefined ? presets?.composedPreset?.(agent.ctx) : undefined
   if (typeof fromComposed === 'string' && fromComposed !== '') return fromComposed
   const fromSession = agent.session !== undefined ? presets?.presetForSession?.(agent.session) : undefined

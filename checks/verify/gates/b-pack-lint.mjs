@@ -5,17 +5,22 @@ import { spawnSync } from 'node:child_process';
 import { ROOT, PACK, fail, note } from '../context.mjs';
 
 /**
- * ── pack-lint（oxlint correctness + react-hooks + no-shadow + eqeqeq + unused-disable 严格报错，覆 pack src + checks + tools + tests）──
- * 反证：在 pack src / checks / tools / tests 任意文件写 shadowed 变量、删 hook 依赖或留无用禁用指令 → `pnpm lint` / `pnpm verify --only=pack-lint` 红；
- * 删去 .oxlintrc.json → gates.e2e `pack-lint-missing-config` 必红。node_modules 缺席时记 note（gates.e2e 副本不含 node_modules）。
- * `tests/` 入范围（2026-11-30，DSH「测试代码自身也过静态门」）：测试里的 `no-unsafe-finally` 会在 teardown 吞掉断言失败，
- * 不进 lint 等于让守卫自己先坏；`react/globals` 与 `require-yield` 两条只对产品代码有意义，在 .oxlintrc.json 的 tests override 关闭。
+ * ── pack-lint（双速 oxlint 快速无类型档：correctness + react-hooks + sonarjs + @stylistic，覆 pack src + checks + tools + tests）──
+ * 反证：在 pack src / checks / tools / tests 任意文件写 shadowed 变量、删 hook 依赖或超出 140 列等 → `pnpm lint` / `pnpm verify --only=pack-lint` 红；
+ * 删去 .oxlintrc.json 或 .oxlintrc.staged.json → gates.e2e `pack-lint-missing-config` 必红。node_modules 缺席时记 note（gates.e2e 副本不含 node_modules）。
+ * 完整 typeAware: true + reportUnusedDisableDirectives: error 由 `pnpm lint:type-aware`（需 vendor-build）及 CI `typecheck` job 承担；
+ * 门禁走 `.oxlintrc.staged.json`（keyless），保持 `pnpm verify` 无需构建产物即可在 fresh clone 运行。
  */
 export function runPackLint() {
   const gate = 'pack-lint';
   const configPath = join(ROOT, '.oxlintrc.json');
+  const stagedConfigPath = join(ROOT, '.oxlintrc.staged.json');
   if (!existsSync(configPath)) {
     fail(gate, '.oxlintrc.json 缺席（pack oxlint 配置正本）');
+    return;
+  }
+  if (!existsSync(stagedConfigPath)) {
+    fail(gate, '.oxlintrc.staged.json 缺席（keyless 快速 oxlint 配置）');
     return;
   }
   const oxlintBin = join(ROOT, 'node_modules', 'oxlint', 'bin', 'oxlint');
@@ -26,7 +31,7 @@ export function runPackLint() {
   const targets = [join(PACK, 'src'), join(ROOT, 'checks'), join(ROOT, 'tools'), join(ROOT, 'tests')];
   const r = spawnSync(
     process.execPath,
-    [oxlintBin, '--report-unused-disable-directives-severity=error', ...targets],
+    [oxlintBin, '-c', stagedConfigPath, ...targets],
     { cwd: ROOT, encoding: 'utf8' },
   );
   if (r.status !== 0) {

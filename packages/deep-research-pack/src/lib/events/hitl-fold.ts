@@ -16,7 +16,7 @@
  * 组件薄渲染。client bundle 经 tsdown 打包此文件（tsc client 面含 纯函数层）。
  */
 
-import { argsObjectOf } from './journal-wire.ts'
+import { argsObjectOf, resultBlockText } from './journal-wire.ts'
 import { translateZh, type PackTranslate } from '../shared/i18n.ts'
 
 /** 一个 journal 事件的最小形状（wire 事件；只取折算要用的字段）。 */
@@ -56,15 +56,6 @@ function resultTextOf(event: unknown): string {
   return content.map(resultBlockText).join('')
 }
 
-function resultBlockText(block: unknown): string {
-  if (typeof block !== 'object' || block === null) return ''
-  const value = block as { readonly text?: unknown; readonly type?: unknown; readonly content?: unknown }
-  if (typeof value.text === 'string') return value.text
-  if (value.type !== 'tool-result') return ''
-  if (typeof value.content === 'string') return value.content
-  return Array.isArray(value.content) ? value.content.map(resultBlockText).join('') : ''
-}
-
 /** timed 落定标记（tool-result 正文带 `"pending":true` = 问题仍可答）。 */
 const TIMED_PENDING = /"pending"\s*:\s*true/
 
@@ -97,8 +88,9 @@ function findLastAsk(events: readonly unknown[]): LastAsk | undefined {
     const event = events[i]
     if (typeof event !== 'object' || event === null) continue
     const e = event as JournalEventLike
-    if (e.type !== 'tool/call' || typeof e.data !== 'object' || e.data === null || e.data.name !== 'ask_user_question') continue
-    const args = (e.data as { readonly arguments?: unknown }).arguments
+    const data = e.data
+    if (e.type !== 'tool/call' || typeof data !== 'object' || data.name !== 'ask_user_question') continue
+    const args = (data as { readonly arguments?: unknown }).arguments
     last = {
       index: i,
       callId: callIdOf(event),
@@ -212,7 +204,11 @@ export function askKindOf(args: unknown): AskKind {
  * @param t - UI 翻译器（缺省 = 中文；组件必须传 `props.t`）。
  * @returns 锚点列表（固定两位 + 契约外挂起追加；永不 throw）。
  */
-export function deriveAnchors(events: readonly unknown[], fileFacts?: AnchorFileFacts, t: PackTranslate = translateZh): readonly RunAnchor[] {
+export function deriveAnchors(
+  events: readonly unknown[],
+  fileFacts?: AnchorFileFacts,
+  t: PackTranslate = translateZh,
+): readonly RunAnchor[] {
   // 一次扫描取三件（挂起态 + 问数 + 判型）——状态机单一正本 lastAskStateMachine（原先
   // 经尾部包装各扫一遍：foldHitlPending ×3 + findLastAsk ×2，语义无差纯重复）。
   const { pending: tailUnanswered, ask } = lastAskStateMachine(events)

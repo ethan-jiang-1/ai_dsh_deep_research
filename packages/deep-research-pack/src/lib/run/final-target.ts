@@ -72,7 +72,7 @@ export function shouldOpenFinal(
 }
 
 /** 页签体允许读的三个路径——读面是一张定表，不是任意路径参数。 */
-interface FinalReadPlan {
+export interface FinalReadPlan {
   readonly dir: string
   readonly final: string
   readonly review: string
@@ -134,9 +134,13 @@ export function latestRunVersion(files: readonly string[]): number {
  * `final/readable-vN.md` / `final/brief.json` / `final/brief-vN.json`（三位置）。同族地址落到同一「终稿」页签，
  * 避免交付卡片点 reader 或 brief 落普通预览；`drafts/final.md`、`evidence/final.md`、任意别处 final.md 仍全拒。
  */
-const FINAL_FAMILY_RELATIVE = /^(?:archive\/|_abandoned\/)?drt_[\w.-]+\/(?:final\.md|final\/(?:(?:v[1-9]\d{0,5}|readable(?:-v[1-9]\d{0,5})?)\.md|brief(?:-v[1-9]\d{0,5})?\.json))$/
+const FINAL_FAMILY_RELATIVE = new RegExp(
+  '^(?:archive\\/|\\_abandoned\\/)?drt_[\\w.-]+\\/(?:final\\.md|final\\/(?:(?:v[1-9]\\d{0,5}|readable(?:-v[1-9]\\d{0,5})?)\\.md|brief(?:-v[1-9]\\d{0,5})?\\.json))$',
+)
 /** 从任意书写形态里抠出终稿族后缀（绝对路径、`./` 前缀、反斜杠都收）。 */
-const FINAL_FAMILY_SUFFIX = /((?:archive\/|_abandoned\/)?drt_[\w.-]+\/(?:final\.md|final\/(?:(?:v[1-9]\d{0,5}|readable(?:-v[1-9]\d{0,5})?)\.md|brief(?:-v[1-9]\d{0,5})?\.json)))$/
+const FINAL_FAMILY_SUFFIX = new RegExp(
+  '((?:archive\\/|\\_abandoned\\/)?drt_[\\w.-]+\\/(?:final\\.md|final\\/(?:(?:v[1-9]\\d{0,5}|readable(?:-v[1-9]\\d{0,5})?)\\.md|brief(?:-v[1-9]\\d{0,5})?\\.json)))$',
+)
 const FILE_ADDRESS_PREFIX = 'dsh-resource://file/'
 const SESSION_ADDRESS_PREFIX = `${FILE_ADDRESS_PREFIX}session/`
 /** vendor 同款：逐段 component-encode，`:` 留字面（盘符可读）。 */
@@ -213,38 +217,73 @@ function familyRank(path: string): number {
   return 1
 }
 
+interface PresentedRecord {
+  readonly turn: number
+  readonly callId: string
+  readonly paths: readonly string[]
+}
+
+function slugPathFilterOf(activeSlug: string): (relPath: string) => boolean {
+  const prefix = `drt_${activeSlug}/`
+  const archivePrefix = `archive/${prefix}`
+  const abandonedPrefix = `_abandoned/${prefix}`
+  return (relPath: string): boolean =>
+    relPath.startsWith(prefix) || relPath.startsWith(archivePrefix) || relPath.startsWith(abandonedPrefix)
+}
+
+function scanPresentedDeliveries(
+  events: readonly unknown[],
+  cwd: string | undefined,
+  activeSlug?: string | null,
+): readonly PresentedRecord[] {
+  let filterSlug: ((relPath: string) => boolean) | null = null
+  if (activeSlug !== undefined) {
+    if (typeof activeSlug !== 'string' || activeSlug === '') return []
+    filterSlug = slugPathFilterOf(activeSlug)
+  }
+  const records: PresentedRecord[] = []
+  for (const event of events) {
+    const record = asRecord(event)
+    if (record === null || record.type !== 'deliverables/presented') continue
+    const data = asRecord(record.data)
+    if (data === null || !Array.isArray(data.files)) continue
+    const paths: string[] = []
+    for (const entry of data.files) {
+      const path = finalPathOfWithin(asRecord(entry)?.path, cwd)
+      if (path === null) continue
+      if (filterSlug !== null && !filterSlug(path)) continue
+      paths.push(path)
+    }
+    if (paths.length === 0) continue
+    records.push({
+      turn: typeof data.turn === 'number' && Number.isSafeInteger(data.turn) ? data.turn : 0,
+      callId: typeof data.callId === 'string' ? data.callId : '',
+      paths,
+    })
+  }
+  return records
+}
+
+function bestDeliveryOfRecord(item: PresentedRecord): FinalDelivery | null {
+  let best: { path: string; rank: number } | null = null
+  for (const path of item.paths) {
+    const rank = familyRank(path)
+    if (best === null || rank > best.rank) best = { path, rank }
+  }
+  return best === null ? null : { path: best.path, turn: item.turn, callId: item.callId }
+}
+
 /** 事件流 → 归属到当前 activeSlug 的最后一条终稿交付（BUG-601）。 */
 export function latestFinalDeliveryForSlug(
   events: readonly unknown[],
   cwd: string | undefined,
   activeSlug: string | null | undefined,
 ): FinalDelivery | null {
-  if (typeof activeSlug !== 'string' || activeSlug === '') return null
-  const prefix = `drt_${activeSlug}/`
-  const archivePrefix = `archive/${prefix}`
-  const abandonedPrefix = `_abandoned/${prefix}`
-  const belongsToSlug = (relPath: string): boolean =>
-    relPath.startsWith(prefix) || relPath.startsWith(archivePrefix) || relPath.startsWith(abandonedPrefix)
-
   let latest: FinalDelivery | null = null
-  for (const event of events) {
-    const record = asRecord(event)
-    if (record === null || record.type !== 'deliverables/presented') continue
-    const data = asRecord(record.data)
-    if (data === null) continue
-    if (typeof data.callId !== 'string' || data.callId === '') continue
-    const turn = typeof data.turn === 'number' ? data.turn : 0
-    if (!Array.isArray(data.files)) continue
-    let best: { path: string; rank: number } | null = null
-    for (const entry of data.files) {
-      const entryRec = asRecord(entry)
-      if (entryRec === null) continue
-      const path = finalPathOfWithin(entryRec.path, cwd)
-      if (path === null || !belongsToSlug(path)) continue
-      const rank = familyRank(path)
-      if (best === null || rank > best.rank) best = { path, rank }
-    }
-    if (best !== null) latest = { path: best.path, turn, callId: data.callId }
+  for (const item of scanPresentedDeliveries(events, cwd, activeSlug)) {
+    if (item.callId === '') continue
+    const candidate = bestDeliveryOfRecord(item)
+    if (candidate !== null) latest = candidate
   }
   return latest
 }
@@ -255,31 +294,14 @@ export function latestPresentedFinalVersionForSlug(
   cwd: string | undefined,
   activeSlug: string | null | undefined,
 ): number | null {
-  if (typeof activeSlug !== 'string' || activeSlug === '') return null
-  const prefix = `drt_${activeSlug}/`
-  const archivePrefix = `archive/${prefix}`
-  const abandonedPrefix = `_abandoned/${prefix}`
-  const belongsToSlug = (relPath: string): boolean =>
-    relPath.startsWith(prefix) || relPath.startsWith(archivePrefix) || relPath.startsWith(abandonedPrefix)
-
   let latest: number | null = null
-  for (const event of events) {
-    const record = asRecord(event)
-    if (record === null || record.type !== 'deliverables/presented') continue
-    const data = asRecord(record.data)
-    if (data === null || !Array.isArray(data.files)) continue
+  for (const item of scanPresentedDeliveries(events, cwd, activeSlug)) {
     let roundMax: number | null = null
-    let sawFinal = false
-    for (const entry of data.files) {
-      const entryRec = asRecord(entry)
-      if (entryRec === null) continue
-      const path = finalPathOfWithin(entryRec.path, cwd)
-      if (path === null || !belongsToSlug(path)) continue
-      sawFinal = true
+    for (const path of item.paths) {
       const v = finalVersionOfPath(path)
       if (v !== null && (roundMax === null || v > roundMax)) roundMax = v
     }
-    if (sawFinal) latest = roundMax
+    latest = roundMax
   }
   return latest
 }
@@ -287,24 +309,9 @@ export function latestPresentedFinalVersionForSlug(
 /** 事件流 → 最后一条指向终稿族的交付；同一声明多份时取读者版优先。无 / 畸形 → null。 */
 export function latestFinalDelivery(events: readonly unknown[], cwd?: string): FinalDelivery | null {
   let latest: FinalDelivery | null = null
-  for (const event of events) {
-    const record = asRecord(event)
-    if (record === null || record.type !== 'deliverables/presented') continue
-    const data = asRecord(record.data)
-    if (data === null || !Array.isArray(data.files)) continue
-    let best: { path: string; rank: number } | null = null
-    for (const file of data.files) {
-      const path = finalPathOfWithin(asRecord(file)?.path, cwd)
-      if (path === null) continue
-      const rank = familyRank(path)
-      if (best === null || rank > best.rank) best = { path, rank }
-    }
-    if (best === null) continue
-    latest = {
-      path: best.path,
-      turn: typeof data.turn === 'number' && Number.isSafeInteger(data.turn) ? data.turn : 0,
-      callId: typeof data.callId === 'string' ? data.callId : '',
-    }
+  for (const item of scanPresentedDeliveries(events, cwd)) {
+    const candidate = bestDeliveryOfRecord(item)
+    if (candidate !== null) latest = candidate
   }
   return latest
 }
@@ -320,24 +327,15 @@ export function latestFinalDelivery(events: readonly unknown[], cwd?: string): F
  */
 export function latestPresentedFinalVersion(events: readonly unknown[], cwd?: string): number | null {
   let latest: number | null = null
-  for (const event of events) {
-    const record = asRecord(event)
-    if (record === null || record.type !== 'deliverables/presented') continue
-    const data = asRecord(record.data)
-    if (data === null || !Array.isArray(data.files)) continue
+  for (const item of scanPresentedDeliveries(events, cwd)) {
     const versions: number[] = []
-    let finalFamily = false
-    for (const file of data.files) {
-      const path = finalPathOfWithin(asRecord(file)?.path, cwd)
-      if (path === null) continue // 非终稿族（notes/final/v9.md 等）不算交付版本（BUG-101）
-      finalFamily = true
-      const versionMatch = /(?:^|\/)final\/(?:(?:v|readable-v)([1-9]\d{0,5})\.md|brief-v([1-9]\d{0,5})\.json)$/.exec(path)
-      const version = versionMatch?.[1] ?? versionMatch?.[2]
-      if (version !== undefined) versions.push(Number(version))
+    for (const path of item.paths) {
+      const version = finalVersionOfPath(path)
+      if (version !== null) versions.push(version)
     }
     // 最后一条**含终稿族**的 present 胜出；该条无版本 → null（与 latestFinalDelivery 同步，BUG-116）；
     // 同一事件多份取最高（BUG-103：不是全历史 max）。
-    if (finalFamily) latest = versions.length > 0 ? Math.max(...versions) : null
+    latest = versions.length > 0 ? Math.max(...versions) : null
   }
   return latest
 }
@@ -378,7 +376,9 @@ export interface DeliveredReceiptData {
 }
 
 /** 边界 Schema 解码器：验证 `delivered.json` 必须具备 `version=1`、非空 `slug/acceptedAt`、`gate.status=PASS` 与可定位的 `present`/`final` 目标。 */
-export function decodeDeliveredReceipt(raw: unknown): { readonly ok: true; readonly value: DeliveredReceiptData } | { readonly ok: false; readonly detail: string } {
+export function decodeDeliveredReceipt(
+  raw: unknown,
+): { readonly ok: true; readonly value: DeliveredReceiptData } | { readonly ok: false; readonly detail: string } {
   const record = asRecord(raw)
   if (record === null) {
     return { ok: false, detail: 'delivered.json root must be an object' }
@@ -444,12 +444,8 @@ export function deliveryFromReceipt(receipt: unknown, slug?: string): FinalDeliv
   const receiptSlug = bareBundleSlugOf(record.slug)
   if (receiptSlug === null) return null
   if (slug !== undefined && bareBundleSlugOf(slug) !== receiptSlug) return null
-  const present = typeof record.present === 'object' && record.present !== null
-    ? record.present
-    : null
-  const final = typeof record.final === 'object' && record.final !== null
-    ? record.final
-    : null
+  const present = record.present ?? null
+  const final = record.final ?? null
   const version = typeof present?.version === 'number' ? present.version : (typeof final?.version === 'number' ? final.version : null)
   const declared = typeof present?.path === 'string' && present.path.trim() !== '' ? present.path : null
   const path = declared ?? (version !== null ? `drt_${receiptSlug}/final/v${version}.md` : null)

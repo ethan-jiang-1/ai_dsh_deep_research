@@ -82,7 +82,14 @@ function safeTarget(target: string): CommandResultLike | null {
   }
 }
 
-function readCurrent(target: string): { value: DefaultsValue; problems: readonly DefaultsProblem[]; warnings: readonly DefaultsProblem[]; exists: boolean } | CommandResultLike {
+interface ValidDefaultsSnapshot {
+  readonly value: DefaultsValue
+  readonly problems: readonly DefaultsProblem[]
+  readonly warnings: readonly DefaultsProblem[]
+  readonly exists: boolean
+}
+
+function readCurrent(target: string): ValidDefaultsSnapshot | CommandResultLike {
   const unsafe = safeTarget(target)
   if (unsafe !== null) return unsafe
   if (!existsSync(target)) return { value: emptyDefaults(), problems: [], warnings: [], exists: false }
@@ -97,6 +104,15 @@ function readCurrent(target: string): { value: DefaultsValue; problems: readonly
 
 function isFailure(value: unknown): value is CommandResultLike {
   return typeof value === 'object' && value !== null && 'kind' in value
+}
+
+function readValidatedDefaults(target: string): ValidDefaultsSnapshot | CommandResultLike {
+  const current = readCurrent(target)
+  if (isFailure(current)) return current
+  if (current.problems.length > 0) return failure(`error invalid ${problemText(current.problems)}`)
+  const unknownKeys = current.warnings.filter(item => item.code === 'unknown')
+  if (unknownKeys.length > 0) return failure(`error unknown-keys ${warningText(unknownKeys)}`)
+  return current
 }
 
 function writeValue(target: string, value: DefaultsValue): CommandResultLike {
@@ -165,11 +181,8 @@ function runSet(input: RunDefaultsCommandInput, target: string, raw: string): Co
   if (Object.keys(sanitized.patch).length === 0) return failure('error bad-request empty-patch')
 
   return withDefaultsLock(dirname(target), () => {
-    const current = readCurrent(target)
+    const current = readValidatedDefaults(target)
     if (isFailure(current)) return current
-    if (current.problems.length > 0) return failure(`error invalid ${problemText(current.problems)}`)
-    const unknownKeys = current.warnings.filter(item => item.code === 'unknown')
-    if (unknownKeys.length > 0) return failure(`error unknown-keys ${warningText(unknownKeys)}`)
     if (expected !== undefined && expected !== current.value.revision) return failure(`error stale revision=${current.value.revision}`)
 
     const merged = withRevision(mergeDefaults(current.value, sanitized.patch), current.value.revision + 1, input.now ?? (() => new Date()))
@@ -188,16 +201,14 @@ function runUnset(input: RunDefaultsCommandInput, target: string, raw: string): 
   if (parsedRevision.error !== undefined) return parsedRevision.error
 
   return withDefaultsLock(dirname(target), () => {
-    const current = readCurrent(target)
+    const current = readValidatedDefaults(target)
     if (isFailure(current)) return current
-    if (current.problems.length > 0) return failure(`error invalid ${problemText(current.problems)}`)
-    const unknownKeys = current.warnings.filter(item => item.code === 'unknown')
-    if (unknownKeys.length > 0) return failure(`error unknown-keys ${warningText(unknownKeys)}`)
     if (!current.exists) return success('ok revision=0')
     if (parsedRevision.revision !== undefined && parsedRevision.revision !== current.value.revision) {
       return failure(`error stale revision=${current.value.revision}`)
     }
-    const next = withRevision(unsetDefaults(current.value, fields as readonly DefaultsAxis[]), current.value.revision + 1, input.now ?? (() => new Date()))
+    const clock = input.now ?? (() => new Date())
+    const next = withRevision(unsetDefaults(current.value, fields as readonly DefaultsAxis[]), current.value.revision + 1, clock)
     return writeValue(target, next)
   })
 }

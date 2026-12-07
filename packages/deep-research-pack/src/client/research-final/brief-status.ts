@@ -4,11 +4,18 @@
  * 从 `ResearchFinalTab.tsx` 拆出，保持主视图在 500 行预算内，并用完备 `switch` 覆盖 `ArtifactState`。
  */
 import type { TranslateNS } from '@deepseek-ai/dsh-client-ui-slots'
-import type { BriefDocument } from '../../lib/run/brief-schema.ts'
-import type { ArtifactState } from '../../lib/run/artifact-read.ts'
+import { parseBriefDocument, type BriefDocument } from '../../lib/run/brief-schema.ts'
+import { readArtifact, readStateOf, type ArtifactState } from '../../lib/run/artifact-read.ts'
 import { extractTocHeadings } from '../../lib/run/evidence-preview.ts'
+import { joinClaimsVerdicts, readClaimsAndVerdicts, type ClaimsAuditSummary } from '../../lib/run/claims-verdicts.ts'
+import {
+  FINAL_LEDGER_DIR, FINAL_NAME, FINAL_REVIEW_NAME, briefTargetOf, finalTargetOf, finalVersionOf,
+  finalViewOf, watchTargetOf, type FinalReadPlan,
+} from '../../lib/run/final-target.ts'
+import { parseReadinessDeclaration, readinessOfSources, reviewVerdictOf, type ReviewVerdict } from '../../lib/review/review-readiness.ts'
+import { openRun, type RunSource } from '../../lib/run/run-context.ts'
+import { latestRunVersion } from '../../lib/run/run-fold.ts'
 import type { DeepResearchPackLocaleKey } from '../locales.ts'
-import type { RunSource } from '../../lib/run/run-context.ts'
 import type { FinalToolbarView } from './FinalToolbar.tsx'
 
 function assertNeverState(value: never): never {
@@ -72,11 +79,12 @@ export async function fetchWatchVersion(
   briefName: string | null,
   signal: AbortSignal,
 ): Promise<string | null> {
+  const isAborted = (): boolean => signal.aborted
   const main = await source.version(`${dir}/${primaryName}`, { signal })
-  if (signal.aborted || !main.ok) return null
+  if (isAborted() || !main.ok) return null
   if (briefName === null || briefName === primaryName) return main.value
   const briefVer = await source.version(`${dir}/${briefName}`, { signal })
-  if (signal.aborted) return null
+  if (isAborted()) return null
   return `${main.value}|${briefVer.ok ? briefVer.value : 'missing'}`
 }
 
@@ -109,4 +117,119 @@ export function buildFinalBars(input: {
     bars.push({ key: 'review', text: t(reviewNoticeKey), btn: t('retry'), ...(reviewDetail !== null ? { title: reviewDetail } : {}) })
   }
   return bars
+}
+
+export type LoadedFinalBundleResult =
+  | { readonly ok: false; readonly failure: 'finalUnreadable' | 'finalReadFailed' | 'finalEmpty' | 'finalDirUnreadable' }
+  | {
+    readonly ok: true
+    readonly availableVersions: readonly number[]
+    readonly dir: string
+    readonly primaryName: string
+    readonly watchBriefName: string
+    readonly resolvedPath: string
+    readonly bodyState: ArtifactState
+    readonly readerState: ArtifactState
+    readonly briefState: ArtifactState
+    readonly text: string | null
+    readonly draftText: string | null
+    readonly readerText: string | null
+    readonly briefDoc: BriefDocument | null
+    readonly claimsSummary: ClaimsAuditSummary
+    readonly readerName: string | null
+    readonly briefName: string | null
+    readonly shownVersion: number | null
+    readonly fallback: boolean
+    readonly latest: number
+    readonly nextView: FinalToolbarView
+    readonly reviewVerdict: ReviewVerdict
+    readonly reviewDetail: string | null
+    readonly token: string | null
+  }
+
+/** 读取并折算终稿页签所需全套盘面工件，使主视图体留在文件预算内。 */
+export async function loadFinalBundleArtifacts(input: {
+  readonly runSource: RunSource
+  readonly plan: FinalReadPlan
+  readonly userSelectedView: boolean
+  readonly currentView: FinalToolbarView
+  readonly signal: AbortSignal
+}): Promise<LoadedFinalBundleResult> {
+  const { runSource, plan, userSelectedView, currentView, signal } = input
+  const opened = await openRun(runSource, plan.final, { signal })
+  if (!opened.ok) {
+    return { ok: false, failure: opened.reason === 'missing' ? 'finalUnreadable' : 'finalReadFailed' }
+  }
+  const viewIo = opened.value
+  const listed = await viewIo.list(FINAL_LEDGER_DIR, { signal })
+  if (readStateOf(listed) === 'unreadable') {
+    return { ok: false, failure: 'finalDirUnreadable' }
+  }
+  const versionNames = listed.ok ? listed.value.filter(entry => entry.type === 'file').map(entry => entry.name) : []
+  const availableVersions = [...new Set(versionNames.map(finalVersionOf).filter((v): v is number => v !== null))].sort((a, b) => a - b)
+  const latest = latestRunVersion(versionNames)
+  const target = finalTargetOf(plan, versionNames)
+  if (target === null) return { ok: false, failure: 'finalUnreadable' }
+  const resolvedBriefName = briefTargetOf(target, versionNames)
+  const [bodyArt, draftArt, reviewArt, readinessArt, readerArt, briefArt, claimsTuple] = await Promise.all([
+    readArtifact(viewIo, target.audit, { signal }),
+    readArtifact(viewIo, FINAL_NAME, { signal }),
+    readArtifact(viewIo, FINAL_REVIEW_NAME, { signal }),
+    readArtifact(viewIo, 'review/readiness.json', { signal, decoder: (_raw, rawText) => parseReadinessDeclaration(rawText) }),
+    target.reader === null ? Promise.resolve(null) : readArtifact(viewIo, target.reader, { signal }),
+    resolvedBriefName === null
+      ? Promise.resolve(null)
+      : readArtifact(viewIo, resolvedBriefName, { signal, decoder: (_raw, rawText) => parseBriefDocument(rawText) }),
+    readClaimsAndVerdicts(viewIo, signal),
+  ])
+  const readerState = readerArt?.state ?? 'absent'
+  const initial = finalViewOf({ body: bodyArt.state, reader: readerState, requested: 'reader' })
+  if (initial.failure !== null) {
+    return {
+      ok: false,
+      failure: initial.failure === 'empty' ? 'finalEmpty' : initial.failure === 'missing' ? 'finalUnreadable' : 'finalReadFailed',
+    }
+  }
+  const parsedBrief = briefArt?.state === 'ok' ? briefArt.value : null
+  const briefState: ArtifactState = briefArt === null
+    ? 'absent'
+    : briefArt.state === 'ok' && parsedBrief === null ? 'invalid' : briefArt.state
+  const nextView = resolveLoadedView(userSelectedView, currentView, parsedBrief)
+  const watchBriefName = resolvedBriefName ?? expectedBriefNameOf(target.version)
+  const effectiveView = nextView === 'claims' ? 'audit' : nextView
+  const primaryName = watchTargetOf({
+    view: effectiveView, body: bodyArt.state, reader: readerState, brief: briefState,
+    audit: target.audit, readerName: target.reader, briefName: resolvedBriefName, draft: FINAL_NAME,
+  })
+  const reading = readinessOfSources({
+    reviewText: reviewArt.state === 'ok' ? reviewArt.text : null,
+    declarationText: readinessArt.state === 'ok' ? readinessArt.text : null,
+    hasReviewDir: viewIo.names.has('review'),
+  })
+  const token = await fetchWatchVersion(runSource, viewIo.dir, primaryName, watchBriefName, signal)
+  return {
+    ok: true,
+    availableVersions,
+    dir: viewIo.dir,
+    primaryName,
+    watchBriefName,
+    resolvedPath: `${viewIo.dir}/${target.audit}`,
+    bodyState: bodyArt.state,
+    readerState,
+    briefState,
+    text: bodyArt.state === 'ok' ? bodyArt.text : null,
+    draftText: draftArt.state === 'ok' ? draftArt.text : null,
+    readerText: readerArt?.state === 'ok' ? readerArt.text : null,
+    briefDoc: parsedBrief,
+    claimsSummary: joinClaimsVerdicts(claimsTuple.claims, claimsTuple.verdicts),
+    readerName: target.reader,
+    briefName: resolvedBriefName,
+    shownVersion: target.version,
+    fallback: target.fallback,
+    latest,
+    nextView,
+    reviewVerdict: reviewVerdictOf(reading, { review: reviewArt.state, readiness: readinessArt.state }),
+    reviewDetail: reading.detail ?? null,
+    token,
+  }
 }

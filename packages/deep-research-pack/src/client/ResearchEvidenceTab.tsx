@@ -74,23 +74,28 @@ export function ResearchEvidenceTab(props: ResearchEvidenceTabProps): ReactNode 
     if (parsedAddr === null) return
     const controller = new AbortController()
     let active = true
+    const isCancelled = (): boolean => !active || controller.signal.aborted
     setState('loading')
     void (async () => {
       try {
-        const opened = await openRun(ioRef.current.runSource(parsedAddr.sessionId as SessionId), parsedAddr.runDir, { signal: controller.signal })
-        if (!active || controller.signal.aborted) return
+        const opened = await openRun(
+          ioRef.current.runSource(parsedAddr.sessionId as SessionId),
+          parsedAddr.runDir,
+          { signal: controller.signal },
+        )
+        if (isCancelled()) return
         if (!opened.ok) {
           setState(opened.reason === 'missing' ? 'absent' : 'unreadable')
           setCard(null)
           return
         }
         const art = await readArtifact(opened.value, `evidence/${parsedAddr.cardName}`, { signal: controller.signal })
-        if (!active || controller.signal.aborted) return
+        if (isCancelled()) return
         setState(art.state)
         setCard(art.state === 'ok' && art.text !== null ? parseEvidenceCard(parsedAddr.cardName, art.text) : null)
       } catch {
         /* @silent-catch: evidence card load degrades to unreadable UI state */
-        if (active && !controller.signal.aborted) {
+        if (!isCancelled()) {
           setState('unreadable')
           setCard(null)
         }
@@ -137,15 +142,17 @@ export function ResearchEvidenceTab(props: ResearchEvidenceTabProps): ReactNode 
     ? formatEvidenceMention(slugMatch[1], parsedAddr.cardName)
     : `${parsedAddr.runDir}/evidence/${parsedAddr.cardName}`
   const copyRef = (): void => {
-    if (typeof navigator === 'undefined' || navigator.clipboard === undefined) {
+    const clipboard: Clipboard | undefined = typeof navigator !== 'undefined' ? navigator.clipboard : undefined
+    const writeText = typeof clipboard?.writeText === 'function' ? clipboard.writeText.bind(clipboard) : undefined
+    if (writeText === undefined) {
       setCopyState('failed')
       return
     }
-    void navigator.clipboard.writeText(parsedAddr.relPath).then(
+    void writeText(parsedAddr.relPath).then(
       () => {
         setCopyState('copied')
         if (feedbackTimerRef.current !== null) clearTimeout(feedbackTimerRef.current)
-        feedbackTimerRef.current = setTimeout(() => setCopyState('idle'), 1600)
+        feedbackTimerRef.current = setTimeout(() => { setCopyState('idle') }, 1600)
       },
       () => {
         setCopyState('failed')
@@ -158,7 +165,7 @@ export function ResearchEvidenceTab(props: ResearchEvidenceTabProps): ReactNode 
     if (isDockedFullscreenTabInfo(tab)) props.toggleFullscreen?.()
     setInserted(true)
     if (feedbackTimerRef.current !== null) clearTimeout(feedbackTimerRef.current)
-    feedbackTimerRef.current = setTimeout(() => setInserted(false), 1600)
+    feedbackTimerRef.current = setTimeout(() => { setInserted(false) }, 1600)
   }
   const openLinkedEvidence = (rawPath: string): void => {
     const targetAddr = isEvidenceAddress(rawPath)
@@ -196,7 +203,7 @@ export function ResearchEvidenceTab(props: ResearchEvidenceTabProps): ReactNode 
                 ? props.t('evidenceQualityUnknown')
                 : props.t('evidenceQualityBadge', { grade: meta.quality })}
             </Tag>
-            <Tag tone="outline">{props.t(`evidenceTier_${meta.sourceTier}` as CockpitLocaleKey)}</Tag>
+            <Tag tone="outline">{props.t(`evidenceTier_${meta.sourceTier}`)}</Tag>
             {meta.lens !== null && (
               <Tag tone="neutral">
                 {lensKey !== null && BUILTIN_LENS_IDS.has(lensKey)

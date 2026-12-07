@@ -17,11 +17,11 @@ function locateHeadingElement(
     .length - 1
   const byIndex = nodes[index]
   const sameLevelAndText = nodes.filter(
-    el => el.tagName === `H${heading.level}` && normalize(el.textContent ?? '') === targetText,
+    el => el.tagName === `H${heading.level}` && normalize(el.textContent) === targetText,
   )
-  return (byIndex !== undefined && byIndex.tagName === `H${heading.level}` && normalize(byIndex.textContent ?? '') === targetText)
+  return (byIndex !== undefined && byIndex.tagName === `H${heading.level}` && normalize(byIndex.textContent) === targetText)
     ? byIndex
-    : sameLevelAndText[nthSame] ?? nodes.find(el => normalize(el.textContent ?? '') === targetText)
+    : sameLevelAndText[nthSame] ?? nodes.find(el => normalize(el.textContent) === targetText)
 }
 
 function tocItemClassOf(level: number): string | undefined {
@@ -125,7 +125,7 @@ export function FinalToc(props: {
       className={css.tocDetails}
       {...(open !== undefined ? { open } : {})}
       onToggle={(event) => {
-        if (onToggleOpen !== undefined) onToggleOpen((event.currentTarget as HTMLDetailsElement).open)
+        if (onToggleOpen !== undefined) onToggleOpen(event.currentTarget.open)
       }}
     >
       <summary className={css.tocSummary}>

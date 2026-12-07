@@ -82,11 +82,15 @@ export function SourceSelectionView(props: {
   readonly onCancel: () => void
   readonly t: TranslateNS<'deepResearchPack'>
 }): ReactNode {
-  const { builtinChoices, runNames, runState, selectedRunLoading, onCancelRunRead, selectedBuiltin, selectedRun, onSelectBuiltin, onSelectRun, onLoadRuns, onStartBlank, onStartBuiltin, onStartRun, onCancel, t } = props
+  const {
+    builtinChoices, runNames, runState, selectedRunLoading, onCancelRunRead,
+    selectedBuiltin, selectedRun, onSelectBuiltin, onSelectRun, onLoadRuns,
+    onStartBlank, onStartBuiltin, onStartRun, onCancel, t,
+  } = props
   // 内置条目在 UI 只走显示投影（canonical 名称仍是选择/动作的键；BUG-069）。未登记名称回退原值。
   const selectedBuiltinDisplay = selectedBuiltin === null ? null : displayBuiltinOf(selectedBuiltin, t)
   const previewText = (preview: SourcePreview): ReactNode => preview.kind === 'ok'
-    ? <><pre className={css.previewPre}>{preview.text}</pre>{preview.eof === false && <span className={css.muted}>{t('previewPartial')}</span>}</>
+    ? <><pre className={css.previewPre}>{preview.text}</pre>{!preview.eof && <span className={css.muted}>{t('previewPartial')}</span>}</>
     : <span className={preview.kind === 'error' ? css.textError : css.textMuted}>{preview.kind === 'error' ? `${t('sourceReadFailure')}: ${preview.detail}` : preview.kind === 'cancelled' ? t('sourceCancelled') : t('sourceMissing')}</span>
   return (
     <section data-method-source-selection="" className={css.sourceCol}>
@@ -201,7 +205,10 @@ export function MethodSummaryView(props: {
   readonly onSave: (setDefault: boolean) => void
   readonly t: TranslateNS<'deepResearchPack'>
 }): ReactNode {
-  const { draft, mode, existingNames, stage, manualFields, coachFields, sourceFields, onStageChange, onFocusField, onRestartSource, onCancel, canSave, sending, onSave, t } = props
+  const {
+    draft, mode, existingNames, stage, manualFields, coachFields, sourceFields,
+    onStageChange, onFocusField, onRestartSource, onCancel, canSave, sending, onSave, t,
+  } = props
   useEffect(() => {
     if (onCancel === undefined || typeof window === 'undefined') return undefined
     const onKeyDown = (event: KeyboardEvent): void => {

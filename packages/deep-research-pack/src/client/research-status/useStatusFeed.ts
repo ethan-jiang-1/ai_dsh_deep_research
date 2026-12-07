@@ -244,7 +244,8 @@ export function useStatusFeed(props: ResearchStatusTabProps): StatusFeed {
           readArtifact(view, 'question.md', { signal }),
           readArtifact(view, 'final.md', { signal }),
         ])
-        if (stopped || signal.aborted) return
+        const isAborted = (): boolean => stopped || signal.aborted
+        if (isAborted()) return
         const evidenceState = readStateOf(evidenceDir)
         const evidenceEntries = evidenceState === 'ok' && evidenceDir !== null && evidenceDir.ok
           ? evidenceDir.value.filter(entry => entry.type === 'file')
@@ -257,7 +258,7 @@ export function useStatusFeed(props: ResearchStatusTabProps): StatusFeed {
             card: await readArtifact(view, `evidence/${entry.name}`, { signal }),
           })),
         )
-        if (stopped || signal.aborted) return
+        if (isAborted()) return
         let evidenceCount = 0
         let evidenceEmptyCount = 0
         let evidenceUnreadableCount = 0
@@ -404,19 +405,25 @@ export function useStatusFeed(props: ResearchStatusTabProps): StatusFeed {
     [journalEvents, cwd, activeBoundSlug, receiptDelivery],
   )
   const rawDeliveredVersion = useMemo(
-    () => (activeBoundSlug === null ? null : (latestPresentedFinalVersionForSlug(journalEvents, cwd, activeBoundSlug) ?? finalVersionOfPath(rawDelivery?.path))),
+    () => (activeBoundSlug === null
+      ? null
+      : (latestPresentedFinalVersionForSlug(journalEvents, cwd, activeBoundSlug) ?? finalVersionOfPath(rawDelivery?.path))),
     [journalEvents, cwd, activeBoundSlug, rawDelivery],
   )
 
   const rows = useMemo(() => foldActivityRows(journalEvents, t), [journalEvents, t])
   const streamFailure = useMemo(() => streamFailureOf(journalEvents), [journalEvents])
   useEffect(() => {
-    const timer = setInterval(() => setNowTick(Date.now()), 30_000)
-    return () => clearInterval(timer)
+    const timer = setInterval(() => { setNowTick(Date.now()) }, 30_000)
+    return () => { clearInterval(timer) }
   }, [])
   const health = useMemo(() => (journalEvents.length === 0 ? null : runHealthOf(journalEvents, { now: nowTick })), [journalEvents, nowTick])
   const rawAnchors = useMemo(
-    () => deriveAnchors(journalEvents, rawFace !== null ? { question: rawFace.hasQuestion, delivered: rawDelivery !== null } : undefined, t),
+    () => deriveAnchors(
+      journalEvents,
+      rawFace !== null ? { question: rawFace.hasQuestion, delivered: rawDelivery !== null } : undefined,
+      t,
+    ),
     [journalEvents, rawFace, rawDelivery, t],
   )
 
@@ -454,7 +461,8 @@ export function useStatusFeed(props: ResearchStatusTabProps): StatusFeed {
   )
 
   return {
-    rows, hitl, journalEvents, face, unbound, trust, journalSeen, kickoffHold, error, reads, reviewVerdict, reviewDetail, scanSettled, retrying, retryFeedback, retry,
+    rows, hitl, journalEvents, face, unbound, trust, journalSeen, kickoffHold, error, reads,
+    reviewVerdict, reviewDetail, scanSettled, retrying, retryFeedback, retry,
     memberSummaries, team, members, delivery, streamFailure, anchors, health, versionFace, receiptDangling,
   }
 }

@@ -97,7 +97,12 @@ const DEFAULT_LINES = 40
 /** plan.md 与其版本快照 plan/vN.md 共用 800 行上限（旧实现分别 800/240）。 */
 const PLAN_NAME = /^(?:plan\.md|plan\/v[1-9]\d*\.md)$/
 /** canonical 研究工件必须读到 eof（最多 MAX_PAGES 页），避免真实长度文件被固定行窗截断成 unreadable（BUG-385 / BUG-436）。 */
-const EOF_NAME = /^(?:question\.md|leads\.md|findings\.md|topics\.md|protocol\.json|evidence\/[^/]+\.md|review\.md|review\/readiness\.json|review\/claims\.json|review\/verdicts-r[1-9]\d*\.json|claims\.json|verdicts\.json|delivered\.json|final\.md|final\/v[1-9]\d*\.md|final\/readable(?:-v[1-9]\d*)?\.md|final\/brief(?:-v[1-9]\d*)?\.json)$/
+const EOF_NAME = new RegExp(
+  '^(?:question\\.md|leads\\.md|findings\\.md|topics\\.md|protocol\\.json|evidence\\/[^/]+\\.md|review\\.md|'
+  + 'review\\/readiness\\.json|review\\/claims\\.json|review\\/verdicts-r[1-9]\\d*\\.json|claims\\.json|'
+  + 'verdicts\\.json|delivered\\.json|final\\.md|final\\/v[1-9]\\d*\\.md|'
+  + 'final\\/readable(?:-v[1-9]\\d*)?\\.md|final\\/brief(?:-v[1-9]\\d*)?\\.json)$',
+)
 /** run bundle slug 形态（与 bundle-bind 的 `drt_<slug>/` 词法一致）。 */
 /** run bundle slug 字符集（成文；binding/门/CLI 共用——BUG-135）。 */
 export const RUN_SLUG = /^[A-Za-z0-9][A-Za-z0-9._-]*$/
@@ -173,7 +178,8 @@ export function isBundleTopLevelFile(path: string, filename: string): boolean {
   const normalized = path.replace(/\\/g, '/').replace(/^(?:\.\/)+/, '')
   const parts = normalized.split('/').filter(p => p !== '')
   if (parts.length < 2 || parts[parts.length - 1] !== filename) return false
-  if (!/^drt_[\w.-]+$/.test(parts[parts.length - 2]!)) return false
+  const parentSeg = parts[parts.length - 2]
+  if (parentSeg === undefined || !/^drt_[\w.-]+$/.test(parentSeg)) return false
   return !parts.slice(0, -2).some(seg => NON_BUNDLE_CONTAINERS.has(seg))
 }
 
@@ -184,7 +190,7 @@ export function isBundleTopLevelFile(path: string, filename: string): boolean {
  */
 export async function openRun(source: RunSource, ref: string, opts?: { readonly signal?: AbortSignal }): Promise<Outcome<RunView>> {
   const parsed = parseRef(ref)
-  if (parsed === null) return { ok: false, reason: 'unreadable', detail: `invalid run ref: ${String(ref)}` }
+  if (parsed === null) return { ok: false, reason: 'unreadable', detail: `invalid run ref: ${ref}` }
   const order: readonly Bucket[] = parsed.preferred === undefined
     ? BUCKETS
     : [parsed.preferred, ...BUCKETS.filter(bucket => bucket !== parsed.preferred)]
@@ -208,16 +214,17 @@ export async function openRun(source: RunSource, ref: string, opts?: { readonly 
       hasFile: name => files.has(name),
       list: async (sub = '', listOpts) => {
         const rel = safeDir(sub)
-        if (rel === null) return { ok: false, reason: 'unreadable', detail: `invalid directory: ${String(sub)}` }
+        if (rel === null) return { ok: false, reason: 'unreadable', detail: `invalid directory: ${sub}` }
         return source.list(rel === '' ? dir : `${dir}/${rel}`, listOpts)
       },
       read: async (name, readOpts) => {
         const rel = safeFile(name)
-        if (rel === null) return { ok: false, reason: 'unreadable', detail: `invalid path: ${String(name)}` }
+        if (rel === null) return { ok: false, reason: 'unreadable', detail: `invalid path: ${name}` }
         const path = `${dir}/${rel}`
         const policy = readPolicyOf(rel)
         if (policy !== 'eof') {
-          const page = await source.read(path, { offset: 1, limit: policy, ...(readOpts?.signal !== undefined ? { signal: readOpts.signal } : {}) })
+          const readOptsWithSignal = readOpts?.signal !== undefined ? { signal: readOpts.signal } : {}
+          const page = await source.read(path, { offset: 1, limit: policy, ...readOptsWithSignal })
           if (!page.ok) return page
           const chunk = page.value
           return {
@@ -238,7 +245,8 @@ export async function openRun(source: RunSource, ref: string, opts?: { readonly 
         let eof = false
         let version: string | undefined
         for (let pageNo = 0; pageNo < MAX_PAGES; pageNo += 1) {
-          const page = await source.read(path, { offset, limit: PAGE_LINES, ...(readOpts?.signal !== undefined ? { signal: readOpts.signal } : {}) })
+          const readOptsWithSignal = readOpts?.signal !== undefined ? { signal: readOpts.signal } : {}
+          const page = await source.read(path, { offset, limit: PAGE_LINES, ...readOptsWithSignal })
           if (!page.ok) return page
           const chunk = page.value
           if (version === undefined && chunk.version !== undefined) version = chunk.version
@@ -267,7 +275,7 @@ export async function openRun(source: RunSource, ref: string, opts?: { readonly 
       },
       version: async (name, versionOpts) => {
         const rel = safeFile(name)
-        if (rel === null) return { ok: false, reason: 'unreadable', detail: `invalid path: ${String(name)}` }
+        if (rel === null) return { ok: false, reason: 'unreadable', detail: `invalid path: ${name}` }
         return source.version(`${dir}/${rel}`, versionOpts)
       },
     }
@@ -281,9 +289,15 @@ export async function openRun(source: RunSource, ref: string, opts?: { readonly 
  * 否则按桶序 + slug（确定性；没有 mtime 的源不静默声称"最近"）。
  * mtime 仅 Node 适配器提供；浏览器 workspaceFiles 不暴露文件 mtime → 桶序 + slug。
  */
-export async function listRuns(source: RunSource, opts?: { readonly buckets?: readonly Bucket[]; readonly signal?: AbortSignal }): Promise<Outcome<readonly RunRef[]>> {
+export async function listRuns(
+  source: RunSource,
+  opts?: { readonly buckets?: readonly Bucket[]; readonly signal?: AbortSignal },
+): Promise<Outcome<readonly RunRef[]>> {
   const requested = opts?.buckets ?? BUCKETS
-  const buckets = requested.filter((bucket): bucket is Bucket => bucket === 'root' || bucket === 'archive' || bucket === 'abandoned')
+  const buckets = requested.filter((bucket) => {
+    const raw: string = bucket
+    return raw === 'root' || raw === 'archive' || raw === 'abandoned'
+  })
   if (buckets.length === 0 || buckets.length !== requested.length) {
     return { ok: false, reason: 'unreadable', detail: 'invalid bucket filter' }
   }

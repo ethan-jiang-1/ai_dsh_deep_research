@@ -106,7 +106,10 @@ const DEMO_DISPLAY_KEYS = {
     report: 'builtinDemoReport',
     limit: 'builtinDemoLimit',
   },
-} as const satisfies { readonly name: DeepResearchPackLocaleKey; readonly sections: Readonly<Record<SectionKey, DeepResearchPackLocaleKey>> }
+} as const satisfies {
+  readonly name: DeepResearchPackLocaleKey
+  readonly sections: Readonly<Record<SectionKey, DeepResearchPackLocaleKey>>
+}
 
 /** 可投影的条目形状（内置偏好与来源选择里的只读条目都满足）。 */
 export interface DisplayableBuiltin {
@@ -141,7 +144,10 @@ export function displaySectionsOf(name: string, t: PackTranslate = translateZh):
 }
 
 /** 整条内置条目的显示投影；未登记条目回退自身 canonical 值（不丢内容、不抛错）。 */
-export function displayBuiltinOf(entry: DisplayableBuiltin, t: PackTranslate = translateZh): { readonly name: string; readonly summary: string; readonly sections: LibrarySections } {
+export function displayBuiltinOf(
+  entry: DisplayableBuiltin,
+  t: PackTranslate = translateZh,
+): { readonly name: string; readonly summary: string; readonly sections: LibrarySections } {
   return {
     name: displayNameOf(entry.name, t),
     summary: displaySummaryOf(entry.name, t, entry.summary ?? ''),

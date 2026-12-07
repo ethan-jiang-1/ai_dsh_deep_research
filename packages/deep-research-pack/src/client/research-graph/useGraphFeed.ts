@@ -15,6 +15,7 @@ import { bindingTrust } from '../../lib/run/binding-trust.ts'
 import { openRun, type RunView } from '../../lib/run/run-context.ts'
 import { readArtifact, readStateOf, type SourceRead } from '../../lib/run/artifact-read.ts'
 import { INITIAL_GRAPH_FEED_STATE, reduceGraphFeed, type PlanState, type SnapshotState } from './graph-state.ts'
+import { errorDetailOf } from '../../lib/shared/error-detail.ts'
 import type { ResearchGraphTabProps } from './types.ts'
 
 /** `plan/` 目录列举的最小三态（读失败不得冒充缺席）。 */
@@ -87,6 +88,7 @@ export function useGraphFeed(props: ResearchGraphTabProps, leadSessionId: Sessio
     }
     const controller = new AbortController()
     let stopped = false
+    const isStopped = (): boolean => stopped
     let events: unknown[] = []
     let lastSlug: string | null = null
     let retryTimer: ReturnType<typeof setTimeout> | undefined
@@ -100,19 +102,19 @@ export function useGraphFeed(props: ResearchGraphTabProps, leadSessionId: Sessio
           const nextSlug = trust.kind === 'bound' ? trust.slug : null
           if (nextSlug !== lastSlug) {
             lastSlug = nextSlug
-            if (!stopped) dispatch({ kind: 'bind-slug', slug: nextSlug })
+            if (!isStopped()) dispatch({ kind: 'bind-slug', slug: nextSlug })
           }
         }
       } catch (cause) {
         if (controller.signal.aborted) return
-        const message = String((cause as { message?: unknown })?.message ?? cause)
+        const message = errorDetailOf(cause)
         console.error('[research-graph] journal follow 失败', message)
         // 瞬时断连（Remote stream WebSocket closed 族）此前静默落成"本会话未绑定 run"——
         // 与真实未绑定不可分辨（BUG-045）。有界重试 3 次（2s 间隔）；仍失败则保留错误态，
         // 由图面如实说"读不到 ≠ 没有 run"。
-        if (!stopped) dispatch({ kind: 'follow-error', message: message.slice(0, 160) })
+        if (!isStopped()) dispatch({ kind: 'follow-error', message: message.slice(0, 160) })
         if (followAttempt < 3) {
-          retryTimer = setTimeout(() => { if (!stopped) dispatch({ kind: 'follow-retry' }) }, 2_000)
+          retryTimer = setTimeout(() => { if (!isStopped()) dispatch({ kind: 'follow-retry' }) }, 2_000)
         }
       }
     })()
@@ -124,7 +126,7 @@ export function useGraphFeed(props: ResearchGraphTabProps, leadSessionId: Sessio
   useEffect(() => {
     const controller = new AbortController()
     let stopped = false
-    let timer: ReturnType<typeof setInterval> | undefined
+    const isStopped = (): boolean => stopped
     if (activeBoundSlug === null) {
       viewRef.current = null
       dispatch({ kind: 'plan-unbound' })
@@ -134,7 +136,7 @@ export function useGraphFeed(props: ResearchGraphTabProps, leadSessionId: Sessio
     const load = async (): Promise<void> => {
       try {
         const opened = await openRun(runSource(leadSessionId), `drt_${activeBoundSlug}`, { signal: controller.signal })
-        if (stopped) return
+        if (isStopped()) return
         if (!opened.ok) {
           viewRef.current = null
           dispatch({ kind: 'plan-error' })
@@ -142,7 +144,7 @@ export function useGraphFeed(props: ResearchGraphTabProps, leadSessionId: Sessio
         }
         const view = opened.value
         const planArt = await readArtifact(view, 'plan.md', { signal: controller.signal })
-        if (stopped) return
+        if (isStopped()) return
         viewRef.current = view
         if (planArt.truncated) {
           dispatch({ kind: 'plan-truncated', loadedAt: Date.now() })
@@ -169,7 +171,7 @@ export function useGraphFeed(props: ResearchGraphTabProps, leadSessionId: Sessio
             planList = { ok: false, reason: 'unreadable' }
           }
         }
-        if (stopped) return
+        if (isStopped()) return
         const listedState = readStateOf(planList)
         const found = (planList?.ok === true ? planList.value : [])
           .map(entry => /^v([1-9]\d*)\.md$/.exec(entry.name)?.[1])
@@ -187,15 +189,15 @@ export function useGraphFeed(props: ResearchGraphTabProps, leadSessionId: Sessio
           snapshotsState: listedState,
         })
       } catch (cause) {
-        if (stopped) return
+        if (isStopped()) return
         viewRef.current = null
         dispatch({ kind: 'plan-error' })
         console.error('[research-graph] plan.md 读取失败', String(cause))
       }
     }
     void load()
-    timer = setInterval(() => { void load() }, PLAN_REFRESH_MS)
-    return () => { stopped = true; controller.abort(); if (timer !== undefined) clearInterval(timer) }
+    const timer = setInterval(() => { void load() }, PLAN_REFRESH_MS)
+    return () => { stopped = true; controller.abort(); clearInterval(timer) }
   }, [leadSessionId, activeBoundSlug, runSource, retryTick])
 
   // 旧图快照按需读（只选用严格早于当前图版本的最高旧快照，排除同号/超前异常快照）。
@@ -206,12 +208,13 @@ export function useGraphFeed(props: ResearchGraphTabProps, leadSessionId: Sessio
     const view = viewRef.current
     if (view === null || latestSnapshot === null) { dispatch({ kind: 'snapshot-missing' }); return }
     let stopped = false
+    const isStopped = (): boolean => stopped
     const controller = new AbortController()
     dispatch({ kind: 'snapshot-loading' })
     void (async () => {
       try {
         const art = await readArtifact(view, `plan/v${String(latestSnapshot)}.md`, { signal: controller.signal })
-        if (stopped) return
+        if (isStopped()) return
         if (art.state === 'absent') { dispatch({ kind: 'snapshot-missing' }); return }
         if (art.state === 'empty') { dispatch({ kind: 'snapshot-failed', state: 'empty' }); return }
         if (art.state === 'unreadable') { dispatch({ kind: 'snapshot-failed', state: 'unreadable' }); return }
@@ -220,7 +223,7 @@ export function useGraphFeed(props: ResearchGraphTabProps, leadSessionId: Sessio
         if (parsed.topLevel.length === 0) { dispatch({ kind: 'snapshot-failed', state: 'invalid' }); return }
         dispatch({ kind: 'snapshot-ready', plan: parsed })
       } catch (cause) {
-        if (stopped || controller.signal.aborted) return
+        if (isStopped() || controller.signal.aborted) return
         console.error('[research-graph] plan 快照读取失败', String(cause))
         dispatch({ kind: 'snapshot-failed', state: 'unreadable' })
       }

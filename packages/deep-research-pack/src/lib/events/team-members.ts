@@ -9,7 +9,7 @@
 export interface SubagentCatalogEntryLike<Id extends string = string> {
   readonly id: Id
   readonly createdAt?: number
-  readonly mode?: 'one-shot' | 'external' | 'continuable' | 'unknown' | string
+  readonly mode?: 'one-shot' | 'external' | 'continuable' | 'unknown' | (string & {})
   readonly label?: string
   readonly name?: string
 }
@@ -42,14 +42,15 @@ export function deriveTeamMembers<Id extends string = string>(
   statuses?: ReadonlyMap<Id, SessionRunningLike> | ReadonlyMap<string, SessionRunningLike> | null,
   summaries?: Readonly<Record<string, SessionRunningLike | undefined>> | null,
 ): readonly DerivedTeamMember<Id>[] {
-  if (!Array.isArray(catalog) || catalog.length === 0) return []
+  const rawCatalog: unknown = catalog
+  if (!Array.isArray(rawCatalog) || catalog === undefined || catalog.length === 0) return []
   return catalog.map((entry) => {
     const rawName = typeof entry.name === 'string' && entry.name.trim() !== '' ? entry.name.trim() : undefined
     const rawLabel = typeof entry.label === 'string' && entry.label.trim() !== '' ? entry.label.trim() : undefined
     const name = rawName ?? rawLabel ?? entry.id
     const label = rawLabel ?? name
     const summary = summaries?.[entry.id]
-    const running = ((statuses as ReadonlyMap<string, SessionRunningLike> | null | undefined)?.get(entry.id)?.running ?? summary?.running) === true
+    const running = (statuses?.get(entry.id)?.running ?? summary?.running) === true
     const lastTurnCompleted = summary?.projectionValues?.subagentTiming?.lastTurnCompleted
     const phase: DerivedMemberPhase = running
       ? 'active'

@@ -5,6 +5,8 @@
  * 不打扰）。死亡时观察面给人话恢复指引；上游窗口本身本仓修不了（见 BUG-023 卡候选②）。
  */
 
+import { asRecord } from '../shared/text-fold.ts'
+
 /** 触发恢复指引的流失败码（上游畸形签名 + 0.2.2 DeepSeek 内容拒绝，均不进自动重试集）。 */
 const STREAM_FAILURE_CODES: readonly string[] = ['MALFORMED_RESPONSE', 'CONTENT_REFUSED']
 
@@ -22,11 +24,12 @@ interface StreamFailure {
 export function streamFailureOf(events: readonly unknown[]): StreamFailure {
   let lastTurnEnd: { seq: number; code: string | null; message: string | null } | null = null
   for (const raw of events) {
-    const event = raw as { type?: unknown; seq?: unknown; data?: { reason?: { kind?: unknown; error?: { code?: unknown; message?: unknown } } } }
-    if (event?.type !== 'turn/end' || typeof event.seq !== 'number') continue
-    const reason = event.data?.reason
-    if (reason === undefined || reason === null || typeof reason !== 'object') { lastTurnEnd = { seq: event.seq, code: null, message: null }; continue }
-    const error = (reason as { error?: { code?: unknown; message?: unknown } }).error
+    const event = asRecord(raw)
+    if (event === null || event.type !== 'turn/end' || typeof event.seq !== 'number') continue
+    const data = asRecord(event.data)
+    const reason = asRecord(data?.reason)
+    if (reason === null) { lastTurnEnd = { seq: event.seq, code: null, message: null }; continue }
+    const error = asRecord(reason.error)
     lastTurnEnd = {
       seq: event.seq,
       code: reason.kind === 'error' && typeof error?.code === 'string' ? error.code : null,
@@ -37,8 +40,8 @@ export function streamFailureOf(events: readonly unknown[]): StreamFailure {
     return { dead: false, code: null, message: null }
   }
   for (const raw of events) {
-    const event = raw as { type?: unknown; seq?: unknown }
-    if (event?.type === 'turn/start' && typeof event.seq === 'number' && event.seq > lastTurnEnd.seq) {
+    const event = asRecord(raw)
+    if (event !== null && event.type === 'turn/start' && typeof event.seq === 'number' && event.seq > lastTurnEnd.seq) {
       return { dead: false, code: null, message: null }
     }
   }

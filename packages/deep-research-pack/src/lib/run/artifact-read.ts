@@ -229,7 +229,7 @@ export async function readArtifact<T>(
     return { state: 'invalid', text: null, value: null }
   }
   const outcome = await view.read(name, opts)
-  const truncated = outcome !== null && outcome.ok && outcome.value.truncated === true
+  const truncated = outcome.ok && outcome.value.truncated === true
   // JSON 坏也在状态里落 invalid：先按文本态判空/读失败，再做解析与解码。
   const state = artifactStateOf(outcome, policy)
   if (state !== 'ok') {

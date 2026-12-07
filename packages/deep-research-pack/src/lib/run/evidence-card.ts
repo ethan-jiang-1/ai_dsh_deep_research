@@ -128,7 +128,7 @@ export function parseEvidenceCard(filename: string, raw: string): EvidenceCardVi
   }
 
   for (let i = 0; i < lines.length; i += 1) {
-    const line = lines[i]!
+    const line = lines[i] ?? ''
     const trimmed = line.trim()
     const fence = FENCE_RE.exec(line)
     if (fence?.[1] !== undefined) {

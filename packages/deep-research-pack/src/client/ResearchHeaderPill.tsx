@@ -63,11 +63,12 @@ export function ResearchHeaderPill(props: ResearchHeaderPillProps): ReactNode {
     if (sessionId === undefined) return
     const controller = new AbortController()
     let active = true
+    const isStopped = (): boolean => !active || controller.signal.aborted
     void (async () => {
       try {
         let current: unknown[] = []
         for await (const frame of follow(sessionId, controller.signal)) {
-          if (!active || controller.signal.aborted) break
+          if (isStopped()) break
           if (frame.kind === 'history') current = [...frame.events]
           else current = [...current, frame.event]
           setEvents(current)
@@ -108,26 +109,27 @@ export function ResearchHeaderPill(props: ResearchHeaderPillProps): ReactNode {
     }
     if (sessionId === undefined || slug === null || runSource === undefined) return undefined
     const controller = new AbortController()
+    const isAborted = (): boolean => controller.signal.aborted
     void (async () => {
       try {
         const opened = await openRun(runSource(sessionId), slug, { signal: controller.signal })
-        if (controller.signal.aborted || !opened.ok) return
+        if (isAborted() || !opened.ok) return
         const qArt = await readArtifact(opened.value, 'question.md', { signal: controller.signal })
-        if (controller.signal.aborted) return
+        if (isAborted()) return
         if (qArt.state === 'ok') setQuestionText(qArt.text)
         else if (qArt.state === 'absent') setQuestionText(null)
         if (delivery !== null) return
         const hasReceipt = opened.value.entries.some(e => e.name === 'delivered.json' && e.type === 'file')
         if (!hasReceipt) { setDiskDelivered(null); setDiskDeliveredVersion(null); return }
         const art = await readArtifact(opened.value, 'delivered.json', { signal: controller.signal, decoder: decodeDeliveredReceipt })
-        if (controller.signal.aborted) return
+        if (isAborted()) return
         if (art.state === 'ok') {
           const fromReceipt = deliveryFromReceipt(art.value, slug)
           if (fromReceipt === null) return
           // 回执声明的终稿版本文件必须在 final/ 中真实存在，悬空回执不得亮绿色已就绪（BUG-600）。
           if (!opened.value.names.has('final')) return
           const finalDir = await opened.value.list('final', { signal: controller.signal })
-          if (controller.signal.aborted || !finalDir.ok) return
+          if (isAborted() || !finalDir.ok) return
           const finalNames = new Set(finalDir.value.filter(e => e.type === 'file').map(e => e.name))
           const declaredVersion = receiptDeclaredVersionOf(art.value)
           if (declaredVersion !== null && !finalNames.has(`v${declaredVersion}.md`)) return
@@ -192,8 +194,9 @@ export function ResearchHeaderPill(props: ResearchHeaderPillProps): ReactNode {
           data-testid="research-header-pill"
           className={pillClass}
           onClick={() => {
-            if (!hitl.pending && !failure.dead && deliveredPath !== null && sessionId !== undefined) openFinal(sessionId, deliveredPath, ownSessionId)
-            else openStatus()
+            if (!hitl.pending && !failure.dead && deliveredPath !== null && sessionId !== undefined) {
+              openFinal(sessionId, deliveredPath, ownSessionId)
+            } else openStatus()
           }}
         >
           <StateDot state={dotState} size={9} />

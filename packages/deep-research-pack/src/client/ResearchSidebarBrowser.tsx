@@ -70,11 +70,11 @@ export interface ResearchSidebarBrowserInjected {
 const useZeroRequests = <T,>(selector: (count: number) => T): T => selector(0)
 const useNullNotices = <T,>(selector: (note: { readonly seq: number; readonly message: string } | null) => T): T => selector(null)
 const useNullWorkspacePath = <T,>(selector: (path: string | null) => T): T => selector(null)
-
 const useNoopSectionScroller = () => ({ bindScrollerRef: () => {} })
 
 export type ResearchSidebarBrowserProps =
-  PropsRuntime<'sidebar.workspaces'>
+  Omit<PropsRuntime<'sidebar.workspaces'>, 'useSectionScroller'>
+  & { readonly useSectionScroller?: PropsRuntime<'sidebar.workspaces'>['useSectionScroller'] | undefined }
   & PropsLocale<'deepResearchPack'>
   & ResearchSidebarBrowserInjected
 
@@ -188,9 +188,14 @@ export function ResearchSidebarBrowser({
     const out: BrowserSessionRow[] = []
     for (const id of sessionsState.ids) {
       const raw = sessionsState.byId[id] as {
-        readonly id: SessionId; readonly title?: string; readonly displayTitle?: string
-        readonly blank?: boolean; readonly updatedAt?: number; readonly cwd?: string
-        readonly origin?: string; readonly running?: boolean
+        readonly id: SessionId
+        readonly title?: string
+        readonly displayTitle?: string
+        readonly blank?: boolean
+        readonly updatedAt?: number
+        readonly cwd?: string
+        readonly origin?: string
+        readonly running?: boolean
         readonly projectionValues?: { readonly agentPreset?: unknown }
       } | undefined
       if (raw === undefined) continue

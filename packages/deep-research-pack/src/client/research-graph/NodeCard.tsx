@@ -21,8 +21,8 @@ function planLines(node: PlanNode, t: TranslateNS<'deepResearchPack'>): ReactNod
       <div className={styles.nodeDetailLine}>
         {t('graphPlanLine', { id: node.id })}
         {node.kind !== undefined ? ` · ${node.kind}` : ''}
-        {node.stage !== undefined ? t('graphStageInline', { stage: String(node.stage) }) : ''}
-        {node.depth !== undefined ? t('graphDepthInline', { depth: String(node.depth) }) : ''}
+        {node.stage !== undefined ? t('graphStageInline', { stage: node.stage }) : ''}
+        {node.depth !== undefined ? t('graphDepthInline', { depth: node.depth }) : ''}
         {node.ownerRole !== undefined ? t('graphPlanOwnerInline', { role: node.ownerRole }) : ''}
       </div>
       {node.question !== undefined && <div className={styles.nodeDetailLine}>{t('graphQuestionLine', { question: node.question })}</div>}
@@ -51,7 +51,11 @@ export function NodeCard(props: {
   readonly boundSlug: string | null
   readonly t: TranslateNS<'deepResearchPack'>
 }): ReactNode {
-  const { node, expanded, onToggle, copied, onCopy, inserted = false, onInsertRef, onOpenOwner, cardRef, children: childNodes, childStateOf, leadSessionId, useSessions, useSessionStatus, boundSlug, t } = props
+  const {
+    node, expanded, onToggle, copied, onCopy, inserted = false, onInsertRef, onOpenOwner,
+    cardRef, children: childNodes, childStateOf, leadSessionId, useSessions, useSessionStatus,
+    boundSlug, t,
+  } = props
   const task = node.task
   const planNode = node.planNode
   const member = node.member
@@ -66,7 +70,7 @@ export function NodeCard(props: {
         <div className={styles.nodeCardHead}>
           <strong className={styles.nodeId}>{node.id}</strong>
           {planNode?.kind !== undefined && <span className={styles.nodeKind}>{planNode.kind}</span>}
-          {planNode?.stage !== undefined && <span className={styles.nodeStage}>{t('graphStagePill', { stage: String(planNode.stage) })}</span>}
+          {planNode?.stage !== undefined && <span className={styles.nodeStage}>{t('graphStagePill', { stage: planNode.stage })}</span>}
           {childNodes.length > 0 && <span className={styles.internalCount}>{t('graphInternalCount', { count: String(childNodes.length) })}</span>}
           <span className={styles.nodeSubject}>{shortLabel(node.subject, 72)}</span>
           <span className={styles.nodeStateLabel} style={{ color: node.state.color }}>{node.state.icon} {node.state.text}</span>
@@ -74,7 +78,7 @@ export function NodeCard(props: {
         <div className={styles.nodeMetaRow}>
           <span>{t('graphOwner', { name: node.ownerName ?? t('graphUnassignedOwner') })}</span>
           {node.blockedBy.length > 0 && <span>{t('graphDepsMeta', { deps: node.blockedBy.join(', ') })}</span>}
-          {planNode?.depth !== undefined && <span>{t('graphDepthMeta', { depth: String(planNode.depth) })}</span>}
+          {planNode?.depth !== undefined && <span>{t('graphDepthMeta', { depth: planNode.depth })}</span>}
           {task !== undefined && <span>{t('graphTaskMeta', { id: task.id })}</span>}
           {member !== undefined && (
             <WorkerChips memberId={member.id} useSessions={useSessions} useSessionStatus={useSessionStatus} t={t} />
@@ -114,7 +118,7 @@ export function NodeCard(props: {
           <div className={styles.nodeActionsRow}>
             {onOpenOwner !== undefined && member !== undefined && member.id !== leadSessionId
                 && member.phase !== 'failed' && member.phase !== 'provisioning' && (
-              <button type="button" className={styles.actionButton} onClick={() => { onOpenOwner?.() }}>{t('graphOpenOwner')}</button>
+              <button type="button" className={styles.actionButton} onClick={() => { onOpenOwner() }}>{t('graphOpenOwner')}</button>
             )}
             {onInsertRef !== undefined && (
               <button

@@ -118,6 +118,12 @@ jobs:
       - name: Typecheck (pack dual halves + scripts)
         run: pnpm typecheck
 
+      - name: Lint (type-aware oxlint)
+        run: pnpm lint:type-aware
+
+      - name: Duplication check (jscpd)
+        run: pnpm dup
+
       - name: Build pack (for L1 preset mount smoke & built pack-deps closure)
         run: pnpm build
 

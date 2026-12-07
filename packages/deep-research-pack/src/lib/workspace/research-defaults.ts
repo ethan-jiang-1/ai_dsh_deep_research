@@ -125,6 +125,14 @@ export function countSetAxes(value: DefaultsValue): number {
     + (value.source === undefined ? 0 : 1)
 }
 
+/** 将未知标量值格式化为安全的 diagnostic 摘要，避免 `String(object)` 退化。 */
+function describeScalar(value: unknown): string {
+  if (typeof value === 'string') return value
+  if (typeof value === 'number' || typeof value === 'boolean' || typeof value === 'bigint') return String(value)
+  if (value === null) return 'null'
+  return typeof value
+}
+
 function problem(field: string, code: string, detail: string): DefaultsProblem {
   return { field, code, detail }
 }
@@ -162,7 +170,7 @@ function normalizeOutput(value: unknown, problems: DefaultsProblem[], warnings: 
     if (key !== 'shape' && key !== 'audience') warnings.push(problem(`output.${key}`, 'unknown', 'unknown output key'))
   }
   if (value.shape !== undefined) {
-    if (!isOneOf(value.shape, OUTPUT_SHAPES)) problems.push(problem('output.shape', 'invalid', `unknown shape: ${String(value.shape)}`))
+    if (!isOneOf(value.shape, OUTPUT_SHAPES)) problems.push(problem('output.shape', 'invalid', `unknown shape: ${describeScalar(value.shape)}`))
     else shape = value.shape
   }
   if (value.audience !== undefined) {
@@ -191,11 +199,11 @@ function normalizeSource(value: unknown, problems: DefaultsProblem[], warnings: 
     else families = normalized.families
   }
   if (value.authority !== undefined) {
-    if (!isOneOf(value.authority, AUTHORITIES)) problems.push(problem('source.authority', 'invalid', `unknown authority: ${String(value.authority)}`))
+    if (!isOneOf(value.authority, AUTHORITIES)) problems.push(problem('source.authority', 'invalid', `unknown authority: ${describeScalar(value.authority)}`))
     else authority = value.authority
   }
   if (value.recency !== undefined) {
-    if (!isOneOf(value.recency, RECENCIES)) problems.push(problem('source.recency', 'invalid', `unknown recency: ${String(value.recency)}`))
+    if (!isOneOf(value.recency, RECENCIES)) problems.push(problem('source.recency', 'invalid', `unknown recency: ${describeScalar(value.recency)}`))
     else recency = value.recency
   }
   if (families === undefined && authority === undefined && recency === undefined) return undefined
@@ -214,9 +222,10 @@ function normalizeSource(value: unknown, problems: DefaultsProblem[], warnings: 
  */
 export function parseDefaults(text: string | null | undefined): ParsedDefaults {
   const empty: ParsedDefaults = { value: emptyDefaults(), problems: [], warnings: [], hasAnyValue: false }
-  if (text === null || text === undefined) return empty
+  const rawText: unknown = text
+  if (rawText === null || rawText === undefined) return empty
   // Windows 编辑器常写 UTF-8 BOM；RFC 8259 允许忽略（BUG-139）。
-  const normalized = String(text).replace(/^\uFEFF/, '')
+  const normalized = (typeof rawText === 'string' ? rawText : '').replace(/^\uFEFF/, '')
   if (normalized.trim() === '') return empty
   let parsed: unknown
   try {
@@ -232,7 +241,7 @@ export function parseDefaults(text: string | null | undefined): ParsedDefaults {
   if (parsed.schema !== undefined && parsed.schema !== DEFAULTS_SCHEMA) {
     return {
       ...empty,
-      problems: [problem('schema', 'schema', `unsupported schema: ${String(parsed.schema)}`)],
+      problems: [problem('schema', 'schema', `unsupported schema: ${describeScalar(parsed.schema)}`)],
     }
   }
 
@@ -249,7 +258,7 @@ export function parseDefaults(text: string | null | undefined): ParsedDefaults {
 
   let effort: EffortBand | undefined
   if (parsed.effort !== undefined) {
-    if (!isOneOf(parsed.effort, EFFORT_BANDS)) problems.push(problem('effort', 'invalid', `unknown band: ${String(parsed.effort)}`))
+    if (!isOneOf(parsed.effort, EFFORT_BANDS)) problems.push(problem('effort', 'invalid', `unknown band: ${describeScalar(parsed.effort)}`))
     else effort = parsed.effort
   }
   const output = parsed.output === undefined ? undefined : normalizeOutput(parsed.output, problems, warnings)
@@ -308,9 +317,9 @@ export function mergeDefaults(current: DefaultsValue, patch: DefaultsPatch): Def
   const output = patch.output === undefined
     ? current.output
     : patch.output.shape === undefined && patch.output.audience === undefined ? undefined : patch.output
-  const source = patch.source === undefined
-    ? current.source
-    : patch.source.families === undefined && patch.source.authority === undefined && patch.source.recency === undefined ? undefined : patch.source
+  const emptySource = patch.source === undefined
+    || (patch.source.families === undefined && patch.source.authority === undefined && patch.source.recency === undefined)
+  const source = patch.source === undefined ? current.source : (emptySource ? undefined : patch.source)
   return {
     schema: DEFAULTS_SCHEMA,
     revision: current.revision,
@@ -355,7 +364,7 @@ export function sanitizePatch(patch: unknown): { patch: DefaultsPatch; problems:
   }
   let effort: EffortBand | undefined
   if (patch.effort !== undefined) {
-    if (!isOneOf(patch.effort, EFFORT_BANDS)) problems.push(problem('effort', 'invalid', `unknown band: ${String(patch.effort)}`))
+    if (!isOneOf(patch.effort, EFFORT_BANDS)) problems.push(problem('effort', 'invalid', `unknown band: ${describeScalar(patch.effort)}`))
     else effort = patch.effort
   }
   let output: OutputDefaults | undefined

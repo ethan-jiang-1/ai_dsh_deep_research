@@ -57,9 +57,18 @@ export interface MethodLibraryInjected {
     }
   }>
   /** 给方法编辑发一条 prompt（访谈首问、用户手改与显式写操作）。 */
-  readonly sendCoach: (sessionId: SessionId, text: string, requestId?: string) => Promise<{ readonly ok: boolean; readonly detail?: string; readonly uncertain?: boolean }>
+  readonly sendCoach: (
+    sessionId: SessionId,
+    text: string,
+    requestId?: string,
+  ) => Promise<{ readonly ok: boolean; readonly detail?: string; readonly uncertain?: boolean }>
   /** 跟随方法编辑会话的 assistant 消息（草稿回填；live only）。 */
-  readonly watchCoach: (sessionId: SessionId, signal: AbortSignal, onEvent: (event: MethodLibraryCoachEvent) => void, onReady: () => void) => Promise<void>
+  readonly watchCoach: (
+    sessionId: SessionId,
+    signal: AbortSignal,
+    onEvent: (event: MethodLibraryCoachEvent) => void,
+    onReady: () => void,
+  ) => Promise<void>
   /** 列工作区目录（根用 `.`；空路径被 workspaceFiles 判为 bad request）。 */
   readonly listDir: (sessionId: SessionId, path: string, signal: AbortSignal) => Promise<readonly { type: string; name: string }[] | null>
   readonly readPreview: (sessionId: SessionId, path: string, signal: AbortSignal) => Promise<SourcePreview>
@@ -226,14 +235,16 @@ export function MethodLibraryView(props: MethodLibraryViewProps): ReactNode {
       if (queuedOperationTimeoutRef.current !== null) clearTimeout(queuedOperationTimeoutRef.current)
       if (pendingOperationRef.current !== null) clearTimeout(pendingOperationRef.current.timeout)
     }
-  // oxlint-disable-next-line react-hooks/exhaustive-deps -- refs/setters from sibling hooks are stable; reset runs strictly on sessionId change
+  // oxlint-disable-next-line react-hooks/exhaustive-deps -- sibling-hook refs/setters are stable; reset only on sessionId
   }, [sessionId])
 
   // 方法编辑首问的上下文：库快照 + 当前草稿 + 内置参考（只读）。只随第一条消息发一次。
   // 文案住 coach-prompts（模型面，不是 UI）——见 BUG-055 的扫描守卫边界。
   const coachContext = coachContextOf({ text, draft, draftRevision, selectedBuiltinSource, selectedRunSource })
 
-  const startInterview = async (id: SessionId): Promise<{ readonly ok: boolean; readonly detail?: string; readonly uncertain?: boolean }> => {
+  const startInterview = async (
+    id: SessionId,
+  ): Promise<{ readonly ok: boolean; readonly detail?: string; readonly uncertain?: boolean }> => {
     const action = coachStartAction(selectedRunSource, selectedBuiltinSource)
     const result = await props.sendCoach(id, `${coachContext}\n\n${action}`, mintUuid())
     if (result.ok) setInterviewStarted(true)
@@ -248,8 +259,7 @@ export function MethodLibraryView(props: MethodLibraryViewProps): ReactNode {
   const clearQueuedOperation = (): boolean => {
     const queued = queuedOperationRef.current !== null
     if (queuedOperationTimeoutRef.current !== null) clearTimeout(queuedOperationTimeoutRef.current)
-    queuedOperationTimeoutRef.current = null
-    queuedOperationRef.current = null
+    queuedOperationTimeoutRef.current = null; queuedOperationRef.current = null
     return queued
   }
 
@@ -292,7 +302,7 @@ export function MethodLibraryView(props: MethodLibraryViewProps): ReactNode {
         if (pending !== null && pending.turn === event.turn) void settleOperation(pending, { kind: 'turn-end' })
         return
       }
-      if (event.kind !== 'assistant-text' || (modeRef.current !== 'edit' && modeRef.current !== 'new')) return
+      if (modeRef.current !== 'edit' && modeRef.current !== 'new') return
       if (event.turn !== activeTurnRef.current || event.seq <= lastAssistantSeqRef.current) return
       if (!coachPatchAppliesToDraft({
         currentRevision: draftRevisionRef.current,
@@ -339,46 +349,34 @@ export function MethodLibraryView(props: MethodLibraryViewProps): ReactNode {
         clearQueuedOperation()
         void runOperationRef.current(queued, true)
       }
-    }).catch((cause) => {
+    }).catch((cause: unknown) => {
       if (controller.signal.aborted) return
       // 断流退出必须同时清理排队项与在途 pending，复位 coach 句柄与重连标志，否则写按钮卡死 120s（BUG-401 / BUG-618）。
       clearQueuedOperation()
       const inFlight = pendingOperationRef.current
-      if (inFlight !== null) {
-        clearTimeout(inFlight.timeout)
-        pendingOperationRef.current = null
-      }
-      coachRetryRef.current = true
-      coachIdRef.current = null
-      setCoachId(null)
-      coachReadyRef.current = false
-      setCoachReady(false)
-      setInterviewStarted(false)
-      setCoachVisible(false)
-      setSending(false)
+      if (inFlight !== null) { clearTimeout(inFlight.timeout); pendingOperationRef.current = null }
+      coachRetryRef.current = true; coachIdRef.current = null; setCoachId(null)
+      coachReadyRef.current = false; setCoachReady(false)
+      setInterviewStarted(false); setCoachVisible(false); setSending(false)
       setReceipt({ ok: false, detail: tRef.current('operationFailed', { detail: errorDetailOf(cause) }) })
     })
-    return () => controller.abort()
-  // oxlint-disable-next-line react-hooks/exhaustive-deps -- sibling-hook refs/setters are stable; watch stream rebinds only when coachId/watchCoach changes
+    return () => { controller.abort() }
+  // oxlint-disable-next-line react-hooks/exhaustive-deps -- sibling-hook refs/setters are stable; rebind only on coachId/watchCoach
   }, [coachId, watchCoach])
 
   // 手改 diff 回传：仅访谈已启动且无在途写盘时，停下 900ms 后同步改动字段给方法编辑（BUG-480）。
   useEffect(() => {
-    if (!interviewStarted || sending || pendingOperationRef.current !== null || coachId === null || manual.size === 0 || draft === null) return undefined
+    if (!interviewStarted || sending || pendingOperationRef.current !== null
+      || coachId === null || manual.size === 0 || draft === null) return undefined
     const handle = setTimeout(() => {
       if (pendingOperationRef.current !== null) return
       void sendCoach(coachId, manualEditPrompt(draft, manual)).catch(() => { /* @silent-catch: manual edit telemetry is fail-soft */ })
     }, 900)
-    return () => clearTimeout(handle)
+    return () => { clearTimeout(handle) }
   }, [interviewStarted, sending, coachId, draft, manual, sendCoach, pendingOperationRef])
 
   return (
-    <div
-      ref={setRootEl}
-      data-method-library=""
-      data-method-draft-revision={draftRevision}
-      className={css.root}
-    >
+    <div ref={setRootEl} data-method-library="" data-method-draft-revision={draftRevision} className={css.root}>
       <div className={css.header}>
         <strong className={css.headerTitle}>{props.t('methodLibrary')}</strong>
         <span className={css.muted}>{props.t('librarySharedHint')}</span>
@@ -425,15 +423,10 @@ export function MethodLibraryView(props: MethodLibraryViewProps): ReactNode {
               {loadState === 'ok' && filtered.length === 0 && <div className={css.muted}>{entries.length === 0 ? props.t('emptyLibrary') : props.t('noMatchingMethods')}</div>}
               {filtered.map(entry => (
                 <LibraryRow
-                  key={entryKeys.get(entry) ?? entry.name}
-                  name={entry.name}
+                  key={entryKeys.get(entry) ?? entry.name} name={entry.name}
                   summary={summaryOfEntry(entry) ?? props.t('noSummary')}
-                  isDefault={entry.isDefault}
-                  selected={segment === 'mine' && selected === entry}
-                  t={props.t}
-                  onSelect={() => {
-                    if (selectMine(entry)) setSelectedKey(entryKeys.get(entry) ?? null)
-                  }}
+                  isDefault={entry.isDefault} selected={selected === entry} t={props.t}
+                  onSelect={() => { if (selectMine(entry)) setSelectedKey(entryKeys.get(entry) ?? null) }}
                 />
               ))}
             </>
@@ -488,7 +481,7 @@ export function MethodLibraryView(props: MethodLibraryViewProps): ReactNode {
               onStartBlank={startBlank} onStartBuiltin={startBuiltinSource} onStartRun={startRunSource} onCancel={cancel} t={props.t}
             />}
             {(mode === 'edit' || mode === 'new') && workbenchStage === 'form-check' && <EditorView draft={draft} mode={mode} existingNames={entries.map(entry => entry.name)} sending={sending || operationUnknown} t={props.t} onNameChange={onNameChange} onSectionChange={updateSection} onSave={(asDefault) => { void save(asDefault) }} onCancel={cancel} coachFields={coachFields} manualFields={manual} activeField={activeField} coachUpdated={coachBase !== null} onUndoCoach={undoCoach} />}
-            {sessionId !== undefined && (coachVisible || (mode !== 'read' && workbenchStage !== 'source')) && (
+            {(coachVisible || (mode !== 'read' && workbenchStage !== 'source')) && (
               <MethodCoachPanel key={`${sessionId}:${coachEpoch}:${activeDraftKey}`} sessionId={sessionId} draftKey={activeDraftKey ?? 'pending'} visible={(mode === 'edit' || mode === 'new') && workbenchStage === 'interview'} ensure={props.ensureCoach} onCoach={onCoachReady} onError={onCoachError} onStartInterview={startInterview} onInterviewStarted={setInterviewStarted} title={props.t('methodEditorTitle')} startLabel={props.t('startInterview')} readyLabel={props.t('interviewReady')} pendingLabel={props.t('startingInterview')} startedLabel={props.t('interviewStarted')} t={props.t} />
             )}
           </div>

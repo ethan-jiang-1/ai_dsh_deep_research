@@ -5,6 +5,7 @@
  * 五态语义：absent（未建）/ empty（0 字节）/ unreadable（IO 或截断）/ invalid（坏 JSON 或缺少 schema/status）/ ok。
  */
 import { readArtifact, type ArtifactState, type ArtifactView, type DecodedArtifactResult } from './artifact-read.ts'
+import { asRecord, numOrNull, strArray, strOrNull } from '../shared/text-fold.ts'
 
 export interface ProtocolContract {
   readonly schema: number
@@ -51,25 +52,6 @@ export interface ProtocolContract {
 export interface ProtocolFace {
   readonly state: ArtifactState
   readonly contract: ProtocolContract | null
-}
-
-function asRecord(value: unknown): Record<string, unknown> | null {
-  return typeof value === 'object' && value !== null && !Array.isArray(value)
-    ? (value as Record<string, unknown>)
-    : null
-}
-
-function strOrNull(value: unknown): string | null {
-  return typeof value === 'string' && value.trim() !== '' ? value.trim() : null
-}
-
-function numOrNull(value: unknown): number | null {
-  return typeof value === 'number' && Number.isFinite(value) ? value : null
-}
-
-function strArray(value: unknown): readonly string[] {
-  if (!Array.isArray(value)) return []
-  return value.filter((item): item is string => typeof item === 'string' && item.trim() !== '').map(item => item.trim())
 }
 
 function readableArray(value: unknown): readonly string[] {

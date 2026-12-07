@@ -17,6 +17,7 @@
  * - 缺 blocker 忽略、成环钳在节点数 - 1（company `dag.ts` 同款），畸形输入退化为空结果。
  */
 import { translateZh, type PackTranslate } from '../shared/i18n.ts'
+import { asRecord } from '../shared/text-fold.ts'
 
 /** 图谱任务的最小结构（`agentTeam` 的 `TeamTaskView` 可直接传入）。 */
 interface GraphTask {
@@ -129,12 +130,13 @@ const KNOWN_MODES = new Set<string>(['one-shot', 'external', 'continuable', 'unk
 
 /** 列表护栏：非数组/畸形条目退化为空，保证纯函数不 throw。 */
 function asTasks(tasks: readonly GraphTask[] | null | undefined): readonly GraphTask[] {
-  if (!Array.isArray(tasks)) return []
+  const rawTasks: unknown = tasks
+  if (!Array.isArray(rawTasks) || tasks === null || tasks === undefined) return []
   const out: GraphTask[] = []
-  for (const task of tasks) {
-    if (task === null || typeof task !== 'object') continue
-    if (typeof task.id !== 'string' || task.id === '') continue
-    out.push(task)
+  for (const item of tasks) {
+    const rec = asRecord(item)
+    if (rec === null || typeof rec.id !== 'string' || rec.id === '') continue
+    out.push(item)
   }
   return out
 }
@@ -185,8 +187,12 @@ export function levelsOf(tasks: readonly GraphTask[] | null | undefined): Map<st
  * @returns 波次列表（空输入 → 空数组）。
  */
 export function wavesOf<T extends GraphTask>(tasks: readonly T[] | null | undefined): readonly Wave<T>[] {
-  const list: readonly T[] = Array.isArray(tasks)
-    ? tasks.filter((task): task is T => task !== null && typeof task === 'object' && typeof task.id === 'string' && task.id !== '')
+  const rawTasks: unknown = tasks
+  const list: readonly T[] = Array.isArray(rawTasks) && tasks !== null && tasks !== undefined
+    ? tasks.filter((task): task is T => {
+      const rec = asRecord(task)
+      return rec !== null && typeof rec.id === 'string' && rec.id !== ''
+    })
     : []
   const levels = levelsOf(list)
   const buckets = new Map<number, { task: T; index: number }[]>()
@@ -211,6 +217,10 @@ export function wavesOf<T extends GraphTask>(tasks: readonly T[] | null | undefi
     })
 }
 
+function isMemberMap(value: MemberStatusLookup): value is ReadonlyMap<string, MemberStatus> {
+  return value instanceof Map
+}
+
 /** 队员状态查询（记录或 Map；owner 名优先，ownerId 兜底）。 */
 function lookupMember(
   memberStatus: MemberStatusLookup | null | undefined,
@@ -220,18 +230,15 @@ function lookupMember(
   if (memberStatus === null || memberStatus === undefined) return undefined
   const keys = [ownerName, ownerId].filter((key): key is string => key !== undefined && key !== '')
   if (keys.length === 0) return undefined
-  if (memberStatus instanceof Map) {
+  if (isMemberMap(memberStatus)) {
     for (const key of keys) {
       const status = memberStatus.get(key)
       if (status !== undefined) return status
     }
     return undefined
   }
-  // `ReadonlyMap` 不会被 `instanceof Map` 收窄掉（只读接口不保证运行时是 Map），
-  // 故非 Map 分支显式按记录表取键——这里的 else 由构造保证就是记录形态。
-  const table = memberStatus as Readonly<Record<string, MemberStatus | undefined>>
   for (const key of keys) {
-    const status = table[key]
+    const status = memberStatus[key]
     if (status !== undefined) return status
   }
   return undefined
@@ -436,10 +443,11 @@ export function workerChipsOf(
   if (catalogs === null || catalogs === undefined || typeof catalogs !== 'object') return []
   const chips: WorkerChip[] = []
   for (const [memberId, entries] of Object.entries(catalogs)) {
-    if (!Array.isArray(entries)) continue
-    for (const entry of entries) {
-      if (entry === null || typeof entry !== 'object') continue
-      const chip = chipOf(memberId, entry, statusOf)
+    const rawEntries: unknown = entries
+    if (!Array.isArray(rawEntries) || entries === null || entries === undefined) continue
+    for (const item of entries) {
+      if (asRecord(item) === null) continue
+      const chip = chipOf(memberId, item, statusOf)
       if (chip !== undefined) chips.push(chip)
     }
   }

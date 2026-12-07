@@ -53,7 +53,7 @@ export function NonLeadHeaderBadge({ sessionId, useSessions, t }: NonLeadHeaderB
   const nonLeadPresetId = useSessions((state) => {
     const row = state.byId[sessionId]
     if (row?.origin === RESEARCH_TOOL_KEYS[3]) return null
-    const livePreset = readSessionAgentPreset(state.projectionsBySession?.[sessionId]?.values)
+    const livePreset = readSessionAgentPreset(state.projectionsBySession[sessionId]?.values)
     const rowPreset = readSessionAgentPreset(row?.projectionValues)
     const preset = livePreset ?? rowPreset
     if (preset === undefined || preset === LEAD_PRESET_ID) return null

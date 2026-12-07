@@ -17,6 +17,7 @@
  * 边界：不改 D17 的三种 rerun 语义；polish 没有盘上版本痕迹，只能由 `> rerun:` 声明表达；
  * 结构性 rerun 另起 bundle，本文件只认声明，不画血缘。
  */
+import { extractPlanHeaderBlock } from '../plan/plan-index.ts'
 import { latestRunVersion } from './run-fold.ts'
 import { translateZh, type PackTranslate } from '../shared/i18n.ts'
 
@@ -99,6 +100,17 @@ const INT = (raw: string | undefined): number | null => {
  * @param planText - `plan.md` 全文。
  * @returns 两个版本号与是否冲突（缺声明 → null）。
  */
+const PLAN_HISTORY_VERSION_RE = new RegExp(
+  '^[ \\t]*[-*][^\\n]*?(?:图版本\\s*v?(\\d+)|(?:重写|版本记录)[^\\n]*?[/｜|]\\s*v(\\d+)\\s*[/｜|]|' // i18n-ignore: plan heading regex
+  + '\\d{4}-\\d{2}-\\d{2}[^\\n]*?[/｜|]\\s*v(\\d+)\\s*[/｜|])',
+  'gm',
+)
+const RERUN_DECLARATION_RE = new RegExp(
+  '^[ \\t]*>[ \\t]*rerun[ \\t]*[：:][ \\t]*v?(\\d+)[ \\t]*·[ \\t]*'
+  + '(evidence-expansion|polish|structural)(?=\\s|·|$)([^\\n]*)',
+  'gmi',
+)
+
 function planVersionsOf(planText: string | null | undefined): {
   readonly header: number | null
   readonly recorded: number | null
@@ -108,13 +120,7 @@ function planVersionsOf(planText: string | null | undefined): {
   // 先剥 HTML 注释（模板示例行也长这样），再取**最后**一条 `图版本：vN`：模板块里带一句样板
   // `图版本：v1（每次重写递增）`，真正声明在它下面；取第一条会把重写后的 plan 读成 v1
   // （受控 E2E 实测：v2 被读成 v1 / vN）。
-  const withoutComments = planText.replace(/<!--[\s\S]*?-->/g, '')
-  // 头部声明只认**首个 `##` 之前**的块（正文里的「旧版图版本：v1」不夺权，BUG-102）；
-  // 无 `##` 的旧形态退化为全文首个声明。
-  const hasHeading = /^##\s/m.test(withoutComments)
-  const headerBlock = hasHeading
-    ? (withoutComments.split(/^##\s/m)[0] ?? '')
-    : withoutComments.split('\n').filter(line => !/^\s*>/.test(line)).join('\n')
+  const { hasHeading, headerBlock, withoutComments } = extractPlanHeaderBlock(planText)
   const headerMatches = [...headerBlock.matchAll(/(?:图版本|plan_version)\s*[：:]\s*v?(\d+)/gi)]
   // 有分节：头部最后一个声明；无分节（旧形态）：全文**首个**声明（BUG-125，不再取 last）。
   const header: number | null = headerMatches.length === 0
@@ -123,7 +129,7 @@ function planVersionsOf(planText: string | null | undefined): {
   // 重写记录的行形态会有漂移：模板写 `图版本 vN`，模型常写成 `日期 / vN / 动作`。
   // 斜杠分支必须有重写语义/日期上下文（正文 `- 参考 / v1 / 示例` 不算，BUG-112）。
   let recorded: number | null = null
-  for (const match of withoutComments.matchAll(/^[ \t]*[-*][^\n]*?(?:图版本\s*v?(\d+)|(?:重写|版本记录)[^\n]*?[/｜|]\s*v(\d+)\s*[/｜|]|\d{4}-\d{2}-\d{2}[^\n]*?[/｜|]\s*v(\d+)\s*[/｜|])/gm)) {
+  for (const match of withoutComments.matchAll(PLAN_HISTORY_VERSION_RE)) {
     const version = INT(match[1] ?? match[2] ?? match[3])
     if (version !== null && (recorded === null || version > recorded)) recorded = version
   }
@@ -139,7 +145,7 @@ function rerunDeclarationOf(questionText: string | null | undefined): RerunDecla
   if (typeof questionText !== 'string' || questionText === '') return null
   const withoutComments = questionText.replace(/<!--[\s\S]*?-->/g, '')
   let best: RerunDeclaration | null = null
-  for (const match of withoutComments.matchAll(/^[ \t]*>[ \t]*rerun[ \t]*[：:][ \t]*v?(\d+)[ \t]*·[ \t]*(evidence-expansion|polish|structural)(?=\s|·|$)([^\n]*)/gmi)) {
+  for (const match of withoutComments.matchAll(RERUN_DECLARATION_RE)) {
     const version = INT(match[1])
     const kind = match[2] as RerunKind | undefined
     const rest = match[3] ?? ''
@@ -172,7 +178,9 @@ export function isRerunPendingDelivery(
 /** 目录文件名 → vN 版本号（升序去重）。 */
 function versionsOf(names: readonly string[] | null | undefined): number[] {
   const out = new Set<number>()
-  for (const name of Array.isArray(names) ? names : []) {
+  const rawNames: unknown = names
+  const list = Array.isArray(rawNames) && names !== null && names !== undefined ? names : []
+  for (const name of list) {
     const version = INT(/^v([1-9]\d*)\.md$/.exec(name)?.[1])
     if (version !== null) out.add(version)
   }
@@ -226,10 +234,12 @@ export function runVersionFaceOf(facts: RunVersionFacts, t: PackTranslate = tran
     parts.push(t('versionPlanUndeclared'))
   }
   if (snapshotAnomaly.length > 0) parts.push(t('versionSnapshotAnomaly', { versions: snapshotAnomaly.map(v => `v${String(v)}`).join(t('listSeparator')) }))
-  const deliveredThisRerun = rerun !== null && deliveredFinalVersion !== null && rerun.version <= deliveredFinalVersion
+  const deliveredRerun = rerun !== null && deliveredFinalVersion !== null && rerun.version <= deliveredFinalVersion
+    ? rerun
+    : null
   parts.push(
-    deliveredThisRerun && rerun !== null
-      ? t('versionDeliveredRerun', { version: String(deliveredFinalVersion), kind: kindLabel(rerun.kind) })
+    deliveredRerun !== null && deliveredFinalVersion !== null
+      ? t('versionDeliveredRerun', { version: String(deliveredFinalVersion), kind: kindLabel(deliveredRerun.kind) })
       : deliveredFinalVersion !== null
         ? t('versionDelivered', { version: String(deliveredFinalVersion) })
         : delivered && deliveryVersionAmbiguous
@@ -241,7 +251,9 @@ export function runVersionFaceOf(facts: RunVersionFacts, t: PackTranslate = tran
               ? t('versionLedgerUnwitnessed', { version: String(ledgerFinalVersion) })
               : t('versionUndelivered'),
   )
-  if (rerun !== null && !deliveredThisRerun) parts.push(t('versionRerunInProgress', { version: String(rerun.version), kind: kindLabel(rerun.kind) }))
+  if (rerun !== null && deliveredRerun === null) {
+    parts.push(t('versionRerunInProgress', { version: String(rerun.version), kind: kindLabel(rerun.kind) }))
+  }
   if (draftPresent && (deliveredFinalVersion !== null || deliveryVersionAmbiguous || rerun !== null)) parts.push(t('versionWorkingDraft'))
   if (hitlPending) parts.push(t('versionHitl2Pending'))
 

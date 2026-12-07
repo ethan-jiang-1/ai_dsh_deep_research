@@ -65,7 +65,11 @@ function sameDeps(a: readonly string[], b: readonly string[]): boolean {
  * @param t - UI 翻译器（缺省 = 中文；组件必须传 `props.t`）。
  * @returns {@link PlanDiff}（永不 throw）。
  */
-export function planDiffOf(previous: PlanIndex | null | undefined, next: PlanIndex | null | undefined, t: PackTranslate = translateZh): PlanDiff {
+export function planDiffOf(
+  previous: PlanIndex | null | undefined,
+  next: PlanIndex | null | undefined,
+  t: PackTranslate = translateZh,
+): PlanDiff {
   const oldNodes = (previous?.nodes ?? []).filter(node => isActivePlanNode(node))
   const newNodes = (next?.nodes ?? []).filter(node => isActivePlanNode(node))
   const oldById = new Map(oldNodes.map(node => [node.id, node]))

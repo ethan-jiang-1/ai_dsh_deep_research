@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { Button, IconSearchOutlineRegular, Input, Pill, Tag } from '@deepseek-ai/dsh-client-ui-primitives'
+import { Button, Pill, Tag } from '@deepseek-ai/dsh-client-ui-primitives'
 import type { PropsLocale } from '@deepseek-ai/dsh-client-ui-slots'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import {
@@ -10,6 +10,7 @@ import {
   type RunLocation,
 } from '../../lib/workspace/runs-catalog.ts'
 import type { RunSessionMatch } from '../../lib/events/research-projection.ts'
+import { HubSearchInput } from './HubSearchInput.tsx'
 import css from './hub.module.css'
 
 type LocationFilter = 'all' | RunLocation
@@ -118,16 +119,7 @@ export function RunsView({
   return (
     <div>
       <div className={css.toolbar}>
-        <div className={css.searchWrap}>
-          <Input
-            className={css.searchInput ?? ''}
-            icon={<IconSearchOutlineRegular size={14} />}
-            value={query}
-            onChange={(e) => { setQuery(e.target.value) }}
-            placeholder={t('hubSearchRuns')}
-            aria-label={t('hubSearchRuns')}
-          />
-        </div>
+        <HubSearchInput value={query} placeholder={t('hubSearchRuns')} onChange={setQuery} />
         <div className={css.filterRow}>
           {filterOptions.map(opt => (
             <Pill

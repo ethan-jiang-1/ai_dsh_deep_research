@@ -18,6 +18,7 @@ import type {} from '@deepseek-ai/dsh-session-query'
 import type {} from '@deepseek-ai/dsh-session-title'
 import {
   appendFallbackSessionTitle,
+  getOptionalHostService,
   isLiveHostSession,
   toResearchRunStateSchema,
   toResearchRunViewSchema,
@@ -126,14 +127,15 @@ async function reconcileColdSessions(
   })
   let warmed = 0
   let renamedCount = 0
+  const aborted = (): boolean => signal.aborted
 
   for (const record of records) {
-    if (signal.aborted) return
+    if (aborted()) return
     const { header } = record
     if (!header.cwd || header.parentSession !== undefined || header.origin === 'subagent') {
       continue
     }
-    if (liveSessions?.get?.(header.id) !== undefined) {
+    if (liveSessions?.get(header.id) !== undefined) {
       continue
     }
 
@@ -168,7 +170,7 @@ async function reconcileColdSessions(
         try {
           inspected = await observeCold()
         } catch (inspectError) {
-          if (signal.aborted) return
+          if (aborted()) return
           inspectFailed = true
           const fallback = readFallback(header.id)
           if (fallback === undefined) {
@@ -180,13 +182,13 @@ async function reconcileColdSessions(
             events: toSessionEvents(fallback.events),
           }
         }
-        if (signal.aborted) return
+        if (aborted()) return
         try {
           snapshot = host.sessionProjectionCache.coldSnapshot(
             inspected.meta,
             inspected.inheritedEventCount,
             inspected.events,
-          ) as ProjectionSnapshotLike
+          )
         } catch (coldError) {
           inspectFailed = true
           warnHost(host, 'BUG-514 coldSnapshot fell back to safe event prefix', {
@@ -204,7 +206,7 @@ async function reconcileColdSessions(
               header,
               0 as SessionLogOffset,
               toSessionEvents(safeEvents),
-            ) as ProjectionSnapshotLike
+            )
           } catch (fallbackColdError) {
             warnHost(host, 'BUG-514 coldSnapshot safe fallback failed', {
               sessionId: header.id,
@@ -230,7 +232,7 @@ async function reconcileColdSessions(
             })
           }
         }
-        if (signal.aborted) return
+        if (aborted()) return
 
         if (inspectFailed) {
           const rawEvents = inspected !== undefined
@@ -242,7 +244,7 @@ async function reconcileColdSessions(
               header,
               0 as SessionLogOffset,
               toSessionEvents(safeEvents),
-            ) as ProjectionSnapshotLike
+            )
             renamedCount += 1
             touched = true
           } catch (fallbackColdError) {
@@ -258,21 +260,21 @@ async function reconcileColdSessions(
             toSessionEventLikes(inspected.events),
             titleOptions,
           )
-          const renamed = await host.sessionController.rename({
+          const renamed = (await host.sessionController.rename({
             sessionId: header.id,
             title: fallbackTitle,
-          })
-          if (signal.aborted) return
+          })) as { readonly seq?: number; readonly title?: string } | undefined
+          if (aborted()) return
           renamedLive = true
           const cachedAfterRename = host.sessionProjectionCache.cachedSnapshot(header) as ProjectionSnapshotLike | undefined
           snapshot = {
-            asOfSeq: cachedAfterRename?.asOfSeq ?? renamed.seq ?? snapshot.asOfSeq,
+            asOfSeq: cachedAfterRename?.asOfSeq ?? renamed?.seq ?? snapshot.asOfSeq,
             values: {
               ...snapshot.values,
               ...cachedAfterRename?.values,
               title: typeof cachedAfterRename?.values.title === 'string' && cachedAfterRename.values.title.length > 0
                 ? cachedAfterRename.values.title
-                : (renamed.title || fallbackTitle),
+                : (renamed?.title || fallbackTitle),
             },
           }
           renamedCount += 1
@@ -284,7 +286,7 @@ async function reconcileColdSessions(
         host.emit('api-session/added', toSessionSummary(buildColdSessionSummary(header, record.formatStatus, snapshot)))
       }
     } catch (error) {
-      if (signal.aborted) return
+      if (aborted()) return
       warnHost(host, 'BUG-514 cold session reconcile skipped failed record', {
         sessionId: header.id,
         error: String(error),
@@ -421,11 +423,12 @@ export function apply(ctx: Context): void {
     scoped.effect(
       () => scoped.on('agent/created', async ({ agent, source, signal }) => {
         if (agent.session.header.origin === 'subagent') return
-        const presets = scoped.get('agentPresets' as never) as { presetForSession?(session: unknown): string | null } | undefined
+        const presets = getOptionalHostService(scoped, 'agentPresets') as { presetForSession?(session: unknown): string | null } | undefined
         const preset = presets?.presetForSession?.(agent.session) ?? agent.session.header.agentPreset
         if (preset !== 'lead') return
         if (source !== 'startup') {
           if (source !== 'resume') return
+          // oxlint-disable-next-line typescript/no-deprecated -- agentTeams lacks explicit-selection state on resume.
           const hasExplicitMode = agent.session.snapshotEvents().some(event => event.type === 'team/mode')
           if (hasExplicitMode) return
         }
@@ -441,11 +444,11 @@ export function apply(ctx: Context): void {
   ctx.inject(['sessionQuery', 'sessionProjectionCache', 'sessionController'], (scoped) => {
     scoped.effect(() => {
       const abort = new AbortController()
-      void reconcileColdSessions(scoped, abort.signal, titleOptions).catch((error) => {
+      void reconcileColdSessions(scoped, abort.signal, titleOptions).catch((error: unknown) => {
         if (abort.signal.aborted) return
         warnHost(scoped, 'BUG-514 cold session reconciliation failed', { error: String(error) })
       })
-      return () => abort.abort()
+      return () => { abort.abort() }
     }, 'deep-research-pack: cold session title reconciliation')
   })
 
@@ -471,6 +474,7 @@ export function apply(ctx: Context): void {
               return
             }
             const existingTitle = scoped.sessionTitle.get(session)
+            // oxlint-disable-next-line typescript/no-deprecated -- Sync fallback check awaits async event history API.
             const events = toSessionEventLikes(session.snapshotEvents())
             const existingText = existingTitle?.title
             const needsPlaceholderUpgrade = isPlaceholderCoachTitle(existingText)

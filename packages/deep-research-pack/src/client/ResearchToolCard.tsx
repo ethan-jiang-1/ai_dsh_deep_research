@@ -26,14 +26,16 @@ export interface ResearchToolCardInjected {
   readonly openMember?: (leadSessionId: SessionId, memberId: SessionId) => void
 }
 
+type SessionCatalogSelector = <T>(selector: (state: {
+  readonly projectionsBySession?: Readonly<Record<string, {
+    readonly values?: { readonly subagentCatalog?: readonly SubagentCatalogEntryLike<SessionId>[] }
+  }>>
+}) => T) => T
+
 type ResearchToolCardProps = ToolCallViewProps
   & PropsLocale<'deepResearchPack'>
   & ResearchToolCardInjected
-  & {
-    readonly useSessions?: <T>(selector: (state: {
-      readonly projectionsBySession?: Readonly<Record<string, { readonly values?: { readonly subagentCatalog?: readonly SubagentCatalogEntryLike[] } }>>
-    }) => T) => T
-  }
+  & { readonly useSessions?: SessionCatalogSelector }
 
 const DOT_STATE: Record<string, StateDotState | undefined> = {
   running: 'ongoing',
@@ -43,9 +45,21 @@ const DOT_STATE: Record<string, StateDotState | undefined> = {
 }
 
 function useEmptyCatalog<T>(selector: (state: {
-  readonly projectionsBySession?: Readonly<Record<string, { readonly values?: { readonly subagentCatalog?: readonly SubagentCatalogEntryLike[] } }>>
+  readonly projectionsBySession?: Readonly<Record<string, {
+    readonly values?: { readonly subagentCatalog?: readonly SubagentCatalogEntryLike<SessionId>[] }
+  }>>
 }) => T): T {
   return selector({})
+}
+
+function withOptionalUseSessions(
+  fn: SessionCatalogSelector | undefined,
+): SessionCatalogSelector {
+  return fn ?? useEmptyCatalog
+}
+
+function optionalSessionIdOf(id: SessionId | undefined): SessionId | undefined {
+  return id
 }
 
 export function ResearchToolCard(props: ResearchToolCardProps): ReactNode {
@@ -55,7 +69,7 @@ export function ResearchToolCard(props: ResearchToolCardProps): ReactNode {
   const unknown = state === 'stopped'
   const settled = 'kind' in props.block
   const source = settled ? props.block.call : props.block
-  const argsRaw = (source !== undefined && source !== null && 'argsRaw' in source ? source.argsRaw : undefined) ?? ''
+  const argsRaw = (source !== null && 'argsRaw' in source ? source.argsRaw : undefined) ?? ''
   const parsedArgs = useMemo(() => parseArgsObject(argsRaw), [argsRaw])
   const title = unknown
     ? t('toolOutcomeUnknown')
@@ -64,9 +78,12 @@ export function ResearchToolCard(props: ResearchToolCardProps): ReactNode {
     () => (unknown ? null : toolResultBodyOf(props.toolName, props.block, parsedArgs, argsRaw)),
     [unknown, props.toolName, props.block, parsedArgs, argsRaw],
   )
-  const useSessionsHook = props.useSessions ?? useEmptyCatalog
+  const useSessionsHook = withOptionalUseSessions(props.useSessions)
+  const currentSessionId = optionalSessionIdOf(props.sessionId)
   const catalog = useSessionsHook(
-    s => props.sessionId === undefined ? undefined : s.projectionsBySession?.[props.sessionId]?.values?.subagentCatalog,
+    s => currentSessionId === undefined
+      ? undefined
+      : s.projectionsBySession?.[currentSessionId]?.values?.subagentCatalog,
   )
 
   const webLabels: WebBlockLabels = useMemo(() => ({
@@ -102,7 +119,7 @@ export function ResearchToolCard(props: ResearchToolCardProps): ReactNode {
         expandable={expandable}
         running={state === 'running'}
         expandOnRowClick={expandable}
-        onToggle={() => setOpen(current => !current)}
+        onToggle={() => { setOpen(current => !current) }}
       >
         {richBody?.kind === 'web-search' && (
           <div className={css.webWrap} data-testid="tool-card-web-search">
@@ -134,12 +151,13 @@ export function ResearchToolCard(props: ResearchToolCardProps): ReactNode {
                 {richBody.mode === 'teammate' ? props.t('toolRoleTeammate') : props.t('toolRoleWorker')}
               </Tag>
               {richBody.waveHint !== null && <Tag tone="neutral">{richBody.waveHint}</Tag>}
-              {matchedMember !== undefined && canOpenMemberSession(matchedMember) && props.openMember !== undefined && props.sessionId !== undefined && (
+              {matchedMember !== undefined && canOpenMemberSession(matchedMember)
+                && props.openMember !== undefined && currentSessionId !== undefined && (
                 <Button
                   variant="ghost"
                   size="sm"
                   data-testid="tool-card-open-member"
-                  onClick={() => props.openMember?.(props.sessionId as SessionId, matchedMember.id as SessionId)}
+                  onClick={() => { props.openMember?.(currentSessionId, matchedMember.id) }}
                 >
                   <IconRightUpOutlineRegular size={12} />
                   <span>{props.t('statusOpenMemberSession', { name: richBody.roleName })}</span>

@@ -13,6 +13,7 @@ import { resolve } from 'node:path'
 import type { Context } from '@deepseek-ai/cordis'
 import type { Session, UserMessage } from '@deepseek-ai/dsh-session'
 import type { PostToolDecision, ToolExecution, ToolExecutionResult, ToolGuardDenial } from '@deepseek-ai/dsh-tools'
+import { getOptionalHostService } from '../host/dsh-seam.ts'
 import {
   extractApplyPatchTargets,
   inspectWrittenArtifact,
@@ -45,7 +46,7 @@ interface AgentPresetsLike {
 
 interface SubagentsLike {
   rootOf?(agent: unknown): unknown
-  namesOf?(agent: unknown): { readonly self?: string; readonly parent?: string }
+  namesOf?(agent: unknown): { readonly self?: string; readonly parent?: string } | undefined
 }
 
 interface InspectorLike {
@@ -59,7 +60,7 @@ function publishGuardHit(
   id: { readonly preset?: string | null; readonly isSubagent: boolean },
   reason: string,
 ): void {
-  const inspector = ctx.get('inspector' as never) as InspectorLike | undefined
+  const inspector = getOptionalHostService(ctx, 'inspector') as InspectorLike | undefined
   if (typeof inspector?.publish !== 'function') return
   try {
     inspector.publish('deep-research:guard', {
@@ -152,11 +153,11 @@ function loadedSkillsOfSession(session: Session | undefined): string[] {
 }
 
 function sessionCwdOf(ctx: Context, exec: Readonly<ToolExecution>): string | undefined {
-  const wd = ctx.get('workingDirectory' as never) as WorkingDirectoryLike | undefined
+  const wd = getOptionalHostService(ctx, 'workingDirectory') as WorkingDirectoryLike | undefined
   if (exec.agent !== undefined) {
     const syncDir = wd?.get?.(exec.agent.session)
     if (typeof syncDir === 'string' && syncDir !== '') return syncDir
-    const headerCwd = (exec.agent.session?.header as { cwd?: unknown } | undefined)?.cwd
+    const headerCwd: unknown = exec.agent.session.header.cwd
     if (typeof headerCwd === 'string' && headerCwd !== '') return headerCwd
   }
   return undefined
@@ -169,10 +170,10 @@ function callerIdentity(ctx: Context, exec: Readonly<ToolExecution>): {
 } {
   const agent = exec.agent
   if (agent === undefined) return { isSubagent: false }
-  const presets = ctx.get('agentPresets' as never) as AgentPresetsLike | undefined
-  const subagents = ctx.get('subagents' as never) as SubagentsLike | undefined
-  const headerPreset = (agent.session?.header as { agentPreset?: unknown } | undefined)?.agentPreset
-  const headerOrigin = (agent.session?.header as { origin?: unknown } | undefined)?.origin
+  const presets = getOptionalHostService(ctx, 'agentPresets') as AgentPresetsLike | undefined
+  const subagents = getOptionalHostService(ctx, 'subagents') as SubagentsLike | undefined
+  const headerPreset: unknown = agent.session.header.agentPreset
+  const headerOrigin: unknown = agent.session.header.origin
   const preset = presets?.composedPreset?.(agent.ctx)
     ?? presets?.presetForSession?.(agent.session)
     ?? (typeof headerPreset === 'string' ? headerPreset : undefined)
@@ -279,7 +280,11 @@ export function apply(ctx: Context, deps: { io?: GuardDiskIo } = {}): void {
 
     const disposePost = ctx.on(
       'tools/post-execute' as never,
-      (async (exec: Readonly<ToolExecution>, result: Readonly<ToolExecutionResult>, next: () => Promise<PostToolDecision>): Promise<PostToolDecision> => {
+      (async (
+        exec: Readonly<ToolExecution>,
+        result: Readonly<ToolExecutionResult>,
+        next: () => Promise<PostToolDecision>,
+      ): Promise<PostToolDecision> => {
         const downstream = await next()
         if (result.isError || downstream.kind === 'block') return downstream
         if (exec.name !== 'write' && exec.name !== 'edit') return downstream

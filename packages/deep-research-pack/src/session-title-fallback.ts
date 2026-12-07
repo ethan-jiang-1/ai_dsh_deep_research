@@ -64,7 +64,10 @@ function normalizeText(raw: string): string {
   return raw.replace(/\s+/g, ' ').trim()
 }
 
-const SYSTEM_TEXT_PREFIX_RE = /^(?:<system-reminder>|<system_notice>|<goal_|Team message from |Background subagent |Agent [^\n:]+ sent a message:|Time sampled while preparing )/
+const SYSTEM_TEXT_PREFIX_RE = new RegExp(
+  '^(?:<system-reminder>|<system_notice>|<goal_|Team message from '
+  + '|Background subagent |Agent [^\\n:]+ sent a message:|Time sampled while preparing )',
+)
 const INLINE_SYSTEM_TAG_RE = /<(?:system-reminder|system_notice|goal_round)>[\s\S]*?<\/(?:system-reminder|system_notice|goal_round)>/gi
 const MARKDOWN_HEADING_RE = /^#{1,6}\s+/
 const DRAFT_TEMPLATE_PREFIX_RES: readonly RegExp[] = [
@@ -199,7 +202,7 @@ function extractAssistantText(data: unknown): string | undefined {
 
 function truncateTitle(raw: string): string {
   const normalized = normalizeText(raw)
-  const chars = [...normalized]
+  const chars = Array.from(normalized)
   if (chars.length <= MAX_FALLBACK_TITLE_CHARS) return normalized
   return `${chars.slice(0, MAX_FALLBACK_TITLE_CHARS - 1).join('').trimEnd()}…`
 }

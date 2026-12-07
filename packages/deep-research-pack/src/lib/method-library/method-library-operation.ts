@@ -47,6 +47,17 @@ export function parseMethodLibraryCommand(text: string): MethodLibraryOperationC
   }
 }
 
-function isRecord(value: unknown): value is Record<string, unknown> {
+/** 判断未知值是否为非数组对象记录。 */
+export function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
+}
+
+/** 将 JSON 对象文本安全解析为记录；语法错误或非对象返回 null。 */
+export function parseJsonRecord(text: string): Record<string, unknown> | null {
+  try {
+    const value: unknown = JSON.parse(text)
+    return isRecord(value) ? value : null
+  } catch {
+    return null
+  }
 }

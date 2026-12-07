@@ -97,7 +97,9 @@ export function ResearchHubPanel(props: ResearchHubPanelProps): ReactNode {
     for (const id of sessions.ids) {
       if (archivedSet.has(id)) continue
       const row = sessions.byId[id] as {
-        readonly id: SessionId; readonly origin?: string; readonly agentPreset?: string
+        readonly id: SessionId
+        readonly origin?: string
+        readonly agentPreset?: string
         readonly retainedBy?: { readonly mainView?: number }
         readonly projectionValues?: Readonly<Record<string, unknown>>
       } | undefined
@@ -114,11 +116,15 @@ export function ResearchHubPanel(props: ResearchHubPanelProps): ReactNode {
     for (const id of sessions.ids) {
       if (archivedSet.has(id)) continue
       const row = sessions.byId[id] as {
-        readonly id: SessionId; readonly origin?: string; readonly cwd?: string; readonly agentPreset?: string
+        readonly id: SessionId
+        readonly origin?: string
+        readonly cwd?: string
+        readonly agentPreset?: string
         readonly retainedBy?: { readonly mainView?: number }
         readonly projectionValues?: Readonly<Record<string, unknown>>
       } | undefined
-      if (row !== undefined && row.origin !== subagentKind && !isInternalMethodSession(row) && (row.retainedBy?.mainView ?? 0) > 0 && matchesTargetWs(row.cwd)) {
+      if (row !== undefined && row.origin !== subagentKind && !isInternalMethodSession(row)
+        && (row.retainedBy?.mainView ?? 0) > 0 && matchesTargetWs(row.cwd)) {
         return row.id
       }
     }
@@ -228,7 +234,7 @@ export function ResearchHubPanel(props: ResearchHubPanelProps): ReactNode {
           setLoading(false)
         }
       },
-      (err) => {
+      (err: unknown) => {
         if (!controller.signal.aborted) {
           setCatalog({
             runs: [],
@@ -306,7 +312,12 @@ export function ResearchHubPanel(props: ResearchHubPanelProps): ReactNode {
           <div className={css.methodLibrarySlot}>
             {activeSessionId !== null ? (
               <MethodLibraryView
-                {...({ ...props, sessionId: activeSessionId, ...methodLibrary, registerLeaveGuard: registerMethodLeaveGuard } as unknown as MethodLibraryViewProps)}
+                {...({
+                  ...props,
+                  sessionId: activeSessionId,
+                  ...methodLibrary,
+                  registerLeaveGuard: registerMethodLeaveGuard,
+                } as unknown as MethodLibraryViewProps)}
               />
             ) : (
               <div className={css.panelBody}>

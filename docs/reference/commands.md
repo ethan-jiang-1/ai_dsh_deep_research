@@ -18,7 +18,10 @@
 | `pnpm test:e2e` | 慢车道（真进程，经 `checks/test/run-lane.mjs e2e`） | 按 `checks/smoke/registry.json` 跑 `*.e2e.mjs`（默认 `ci ∪ nightly`；`--all` 含 dev-only） |
 | `pnpm test:entry` | 慢车道（真浏览器/profile/tarball） | 按 `checks/smoke/registry.json` 跑 `*.entry.mjs`（支持 `--only <substr>`、`--list`） |
 | `pnpm build` | 需 vendor 构建产物 | 构建 `packages/deep-research-pack` 双半产物（`tsc -b . && tsdown` → `lib/`） |
-| `pnpm lint` | keyless | 运行 `oxlint --report-unused-disable-directives-severity=error` 扫描 pack `src/`、`checks/`、`tools/` 与 `tests/` |
+| `pnpm lint` | keyless | 运行 `.oxlintrc.staged.json`（无类型快速档）扫描 pack `src/`、`checks/`、`tools/` 与 `tests/` |
+| `pnpm lint:staged` | keyless | `pnpm lint` 显式别名，供 `pre-commit` 与 CI `keyless` job 调用 |
+| `pnpm lint:type-aware` | 需 vendor 构建产物 | 运行 `.oxlintrc.json`（`typeAware: true` + `reportUnusedDisableDirectives: error` + sonarjs + `@stylistic/max-len: 140`）扫描 `packages/deep-research-pack/src` |
+| `pnpm dup` | keyless | 运行 `jscpd --config .jscpd.json` 检测 `packages/deep-research-pack/src` 代码克隆 |
 | `pnpm typecheck` | pack 半需 vendor 构建产物 | 运行 `tsc -b packages/deep-research-pack` + `tsc -p tsconfig.scripts.json`（含脚本 `checkJs`） |
 | `pnpm typecheck:noemit` | pack 半需 vendor 构建产物（纯只读） | 纯 `--noEmit` 校验 pack host/client 双半与脚本 `checkJs`（不写 `lib/types` 或 `.tsbuildinfo`） |
 | `pnpm typecheck:tests` | keyless（只读报告） | 测试件 `checkJs` 棘轮（`tools/test/checkjs-baseline.mjs`：报总量 vs 基线、回归与新文件；`--lower` 只降不升） |

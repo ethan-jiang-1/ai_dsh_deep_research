@@ -285,6 +285,7 @@
 | research-graph | `research-graph/types` | — |
 | research-graph | `research-graph/useGraphFeed` | `tests/cockpit/client/research-graph/graph-feed-behavior.spec.mjs` |
 | research-graph | `research-graph/WorkerChips` | — |
+| research-hub | `research-hub/HubSearchInput` | — |
 | research-hub | `research-hub/LensesView` | — |
 | research-hub | `research-hub/RunsView` | — |
 | (root) | `research-shortcuts` | `tests/cockpit/client/research-commands-shortcuts.spec.mjs` |

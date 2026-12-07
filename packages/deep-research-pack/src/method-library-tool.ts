@@ -6,7 +6,11 @@
 import type { Context } from '@deepseek-ai/cordis'
 import { createHash } from 'node:crypto'
 import { defineTool } from '@deepseek-ai/dsh-tools'
-import { methodLibraryOperationProjection, hasMethodLibraryClaim } from './lib/method-library/method-library-commands.ts'
+import {
+  methodLibraryOperationProjection,
+  hasMethodLibraryClaim,
+  type MethodLibraryOperationState,
+} from './lib/method-library/method-library-commands.ts'
 import type {} from '@deepseek-ai/dsh-session-projection/types'
 import type {} from '@deepseek-ai/dsh-api-session-controller/types'
 import { mutateMethodLibrary } from './method-library-io.ts'
@@ -17,10 +21,24 @@ function digestText(text: string): string {
   return createHash('sha256').update(text, 'utf8').digest('hex')
 }
 
+interface ToolLoggerLike {
+  info?(msg: string): void
+  warn?(msg: string): void
+}
+
 function logMethodTool(ctx: Context, level: 'info' | 'warn', message: string): void {
-  const logger = (ctx as unknown as { logger?: { info?(msg: string): void; warn?(msg: string): void } }).logger
-  const fn = level === 'warn' ? logger?.warn : logger?.info
-  if (typeof fn === 'function') fn.call(logger, `[deep-research:method-library] ${message}`)
+  const logger = (ctx as unknown as { logger?: ToolLoggerLike }).logger
+  if (logger === undefined) return
+  const line = `[deep-research:method-library] ${message}`
+  if (level === 'warn') logger.warn?.(line)
+  else logger.info?.(line)
+}
+
+function readOperationState<S>(
+  projection: { stateOf(session: S): MethodLibraryOperationState | undefined },
+  session: S,
+): MethodLibraryOperationState | undefined {
+  return projection.stateOf(session)
 }
 
 function withMethodToolTrace<T>(
@@ -94,7 +112,7 @@ export async function apply(ctx: Context): Promise<void> {
           throw new Error('[ML_UNAUTHORIZED_PRESET] method_library_upsert 只允许 Method Editor owning session')
         }
         if (digestText(args.entry) !== args.operationHash) throw new Error('[ML_HASH_MISMATCH] 方法条目内容摘要不匹配，拒绝写入')
-        const operationState = operationProjection.stateOf(session)
+        const operationState = readOperationState(operationProjection, session)
         if (operationState === undefined || !hasMethodLibraryClaim(operationState, {
           operationId: args.operationId,
           action: args.defaultAction === 'set' ? 'save-and-set-default' : 'save',
@@ -139,7 +157,13 @@ export async function apply(ctx: Context): Promise<void> {
           || saved.isDefault !== expectedDefault) {
           throw new Error(`[ML_READBACK_MISMATCH] 写入后方法「${result.name}」回读核对失败`)
         }
-        return Promise.resolve({ operationId: args.operationId, name: result.name, action: result.action, isDefault: saved.isDefault, defaults: defaults.map(entry => entry.name) })
+        return Promise.resolve({
+          operationId: args.operationId,
+          name: result.name,
+          action: result.action,
+          isDefault: saved.isDefault,
+          defaults: defaults.map(entry => entry.name),
+        })
       }, val => `action=${val.action} name=${val.name} isDefault=${String(val.isDefault)}`)
     },
     presentCall: () => ({ card: 'generic', title: '写入方法库', kind: 'other' }),
@@ -173,7 +197,7 @@ export async function apply(ctx: Context): Promise<void> {
           throw new Error('[ML_UNAUTHORIZED_PRESET] method_library_set_default 只允许 Method Editor owning session')
         }
         const requestedName = args.action === 'set' ? args.name : undefined
-        const state = operationProjection.stateOf(session)
+        const state = readOperationState(operationProjection, session)
         if (state === undefined || !hasMethodLibraryClaim(state, {
           operationId: args.operationId,
           action: args.action === 'set' ? 'set-default' : 'clear-default',
@@ -237,7 +261,7 @@ export async function apply(ctx: Context): Promise<void> {
         if (session === undefined || session.header.agentPreset !== 'method-editor') {
           throw new Error('[ML_UNAUTHORIZED_PRESET] method_library_remove 只允许 Method Editor owning session')
         }
-        const operationState = operationProjection.stateOf(session)
+        const operationState = readOperationState(operationProjection, session)
         if (operationState === undefined || !hasMethodLibraryClaim(operationState, {
           operationId: args.operationId,
           action: 'remove',

@@ -134,7 +134,11 @@ export function isCriticRole(input: {
 }
 
 const CRITIC_ALLOWED_BUNDLE_REL_RE = /^(?:review\.md|review\/readiness\.json)$/i
-const CRITIC_RESTRICTED_BARE_REL_RE = /^(?:question\.md|protocol\.json|delivered\.json|plan\.md|plan\/.*|findings\.md|leads\.md|topics\.md|review\/claims\.json|final\.md|final\/.*|evidence\/.*)$/i
+const CRITIC_RESTRICTED_BARE_REL_RE = new RegExp(
+  '^(?:question\\.md|protocol\\.json|delivered\\.json|plan\\.md|plan/.*|findings\\.md'
+  + '|leads\\.md|topics\\.md|review/claims\\.json|final\\.md|final/.*|evidence/.*)$',
+  'i',
+)
 
 /**
  * Critic / claim-verdict 在 run bundle 内实行白名单写护栏：

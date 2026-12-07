@@ -33,7 +33,15 @@ export interface DeliveryWatchDeps {
 }
 
 /** 建监听并启动；返回 disposer（退订 + abort 当前流）。 */
-export function watchDelivery({ follow, openFinal, mounted, activeElement, cwdOf, isObserverOnly, onError }: DeliveryWatchDeps): () => void {
+export function watchDelivery({
+  follow,
+  openFinal,
+  mounted,
+  activeElement,
+  cwdOf,
+  isObserverOnly,
+  onError,
+}: DeliveryWatchDeps): () => void {
   const opened = new Set<string>()
   let followed: SessionId | undefined
   let controller: AbortController | undefined

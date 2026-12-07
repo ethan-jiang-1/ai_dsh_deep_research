@@ -4,7 +4,7 @@ import { z } from 'zod'
 import { foldLibrary } from './library-fold.ts'
 import type {} from '@deepseek-ai/dsh-api-session-controller/types'
 
-import { parseMethodLibraryCommand } from './method-library-operation.ts'
+import { parseJsonRecord, parseMethodLibraryCommand } from './method-library-operation.ts'
 import type { MethodLibraryAction, MethodLibraryOperationCommand } from './method-library-operation.ts'
 
 export type { MethodLibraryAction, MethodLibraryOperationCommand } from './method-library-operation.ts'
@@ -15,7 +15,8 @@ interface MethodLibraryOperationClaim extends MethodLibraryOperationCommand {
   readonly callId: string
 }
 
-interface MethodLibraryOperationState {
+/** Runtime projection state tracking pending and authorized Method Editor UI commands. */
+export interface MethodLibraryOperationState {
   readonly methodEditor: boolean
   readonly activeTurn: number | null
   readonly pending: (MethodLibraryOperationCommand & { readonly requestId: string; readonly turn: number }) | null
@@ -28,7 +29,12 @@ declare module '@deepseek-ai/dsh-session-projection/types' {
   }
 }
 
-export const initialMethodLibraryOperationState: MethodLibraryOperationState = { methodEditor: false, activeTurn: null, pending: null, claims: [] }
+export const initialMethodLibraryOperationState: MethodLibraryOperationState = {
+  methodEditor: false,
+  activeTurn: null,
+  pending: null,
+  claims: [],
+}
 
 export function applyMethodLibraryOperationEvent(
   state: MethodLibraryOperationState,
@@ -69,7 +75,7 @@ export function applyMethodLibraryOperationEvent(
     if (pending === null || pending.turn !== event.data.turn || event.data.name !== toolNameFor(pending.action)) {
       return { ...state, pending: null }
     }
-    const args = parseObject(event.data.arguments)
+    const args = parseJsonRecord(event.data.arguments)
     if (args === null || args['operationId'] !== pending.operationId || !argumentsMatch(pending, args)) {
       return { ...state, pending: null }
     }
@@ -95,7 +101,13 @@ export function applyMethodLibraryOperationEvent(
 
 export function hasMethodLibraryClaim(
   state: MethodLibraryOperationState,
-  input: { readonly operationId: string; readonly action: MethodLibraryAction; readonly name: string | undefined; readonly callId: string; readonly payloadHash?: string | undefined },
+  input: {
+    readonly operationId: string
+    readonly action: MethodLibraryAction
+    readonly name: string | undefined
+    readonly callId: string
+    readonly payloadHash?: string | undefined
+  },
 ): boolean {
   return state.claims.some(claim => claim.callId === input.callId
     && claim.operationId === input.operationId
@@ -104,26 +116,23 @@ export function hasMethodLibraryClaim(
     && claim.payloadHash === input.payloadHash)
 }
 
+const commandFieldsSchema = {
+  operationId: z.string().min(16),
+  action: z.enum(['save', 'save-and-set-default', 'set-default', 'clear-default', 'remove']),
+  requestId: z.string().min(1),
+  turn: z.number().int().nonnegative(),
+  payloadHash: z.string().regex(/^[0-9a-f]{64}$/).optional(),
+  name: z.string().optional(),
+}
+
 export const methodLibraryOperationProjection: ProjectionDefinition<'method-library-operation', MethodLibraryOperationState> = {
   key: 'method-library-operation',
   stateSchema: z.object({
     methodEditor: z.boolean(),
     activeTurn: z.number().int().nonnegative().nullable(),
-    pending: z.object({
-      operationId: z.string().min(16),
-      action: z.enum(['save', 'save-and-set-default', 'set-default', 'clear-default', 'remove']),
-      requestId: z.string().min(1),
-      turn: z.number().int().nonnegative(),
-      payloadHash: z.string().regex(/^[0-9a-f]{64}$/).optional(),
-      name: z.string().optional(),
-    }).strict().nullable(),
+    pending: z.object(commandFieldsSchema).strict().nullable(),
     claims: z.array(z.object({
-      operationId: z.string().min(16),
-      action: z.enum(['save', 'save-and-set-default', 'set-default', 'clear-default', 'remove']),
-      requestId: z.string().min(1),
-      turn: z.number().int().nonnegative(),
-      payloadHash: z.string().regex(/^[0-9a-f]{64}$/).optional(),
-      name: z.string().optional(),
+      ...commandFieldsSchema,
       callId: z.string().min(1),
     }).strict()),
   }).strict(),
@@ -156,17 +165,4 @@ function entryName(value: unknown): string | undefined {
   if (typeof value !== 'string') return undefined
   const entries = foldLibrary(value)
   return entries.length === 1 ? entries[0]?.name : undefined
-}
-
-function parseObject(text: string): Record<string, unknown> | null {
-  try {
-    const value: unknown = JSON.parse(text)
-    return isRecord(value) ? value : null
-  } catch {
-    return null
-  }
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value)
 }

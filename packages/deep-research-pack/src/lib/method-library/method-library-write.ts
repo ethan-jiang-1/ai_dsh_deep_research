@@ -142,7 +142,10 @@ function setDefaultText(text: string, name: string): string {
 }
 
 /** 同名标题行（codec 单点解析；`wellFormed` 过滤非法尾缀，BUG-138）。 */
-function headingLinesWhere(text: string, predicate: (parsed: NonNullable<ReturnType<typeof parseMethodHeading>>) => boolean): readonly { readonly line: string; readonly offset: number }[] {
+function headingLinesWhere(
+  text: string,
+  predicate: (parsed: NonNullable<ReturnType<typeof parseMethodHeading>>) => boolean,
+): readonly { readonly line: string; readonly offset: number }[] {
   const matches: { line: string; offset: number }[] = []
   let offset = 0
   for (const line of text.split('\n')) {

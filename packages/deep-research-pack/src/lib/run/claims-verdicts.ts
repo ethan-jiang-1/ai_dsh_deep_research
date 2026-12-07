@@ -7,6 +7,7 @@
  */
 import { readArtifact, type ArtifactState, type ArtifactView, type DecodedArtifactResult } from './artifact-read.ts'
 import type { Entry, Outcome } from './run-context.ts'
+import { asRecord, numOrNull, strArray, strOrNull } from '../shared/text-fold.ts'
 
 export type ClaimVerdictStatus = 'supported' | 'partial' | 'unsupported' | 'insufficient' | 'UNVERIFIED'
 
@@ -66,25 +67,6 @@ export interface ClaimsAuditSummary {
     readonly unverified: number
     readonly critical: number
   }
-}
-
-function asRecord(value: unknown): Record<string, unknown> | null {
-  return typeof value === 'object' && value !== null && !Array.isArray(value)
-    ? (value as Record<string, unknown>)
-    : null
-}
-
-function strOrNull(value: unknown): string | null {
-  return typeof value === 'string' && value.trim() !== '' ? value.trim() : null
-}
-
-function numOrNull(value: unknown): number | null {
-  return typeof value === 'number' && Number.isFinite(value) ? value : null
-}
-
-function strArray(value: unknown): readonly string[] {
-  if (!Array.isArray(value)) return []
-  return value.filter((item): item is string => typeof item === 'string' && item.trim() !== '').map(item => item.trim())
 }
 
 function normalizeVerdict(raw: unknown): Exclude<ClaimVerdictStatus, 'UNVERIFIED'> | null {

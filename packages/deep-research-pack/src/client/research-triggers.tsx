@@ -7,7 +7,6 @@
  */
 import type { ReactNode } from 'react'
 import type { Context as ClientContext } from '@deepseek-ai/cordis'
-import type { ISessions } from '@deepseek-ai/dsh-api-session-controller/client'
 import type {
   UserTextNodeProps,
   UserTextRule,
@@ -100,7 +99,7 @@ type ResearchRefChipProps = UserTextNodeProps<'researchRef'>
 export function ResearchRefChip({ node, raw, interactive, sessionId, openEvidence, openGraph }: ResearchRefChipProps): ReactNode {
   const { kind, runDir, slug, label, cardName, nodeId } = node.data
   const activate = () => {
-    if (kind === 'evidence' && cardName !== undefined && sessionId !== undefined) {
+    if (kind === 'evidence' && cardName !== undefined) {
       openEvidence(sessionId, runDir ?? `drt_${slug}`, cardName)
       return
     }
@@ -147,9 +146,12 @@ function parsePickValue(raw: string | undefined): ParsedPickValue | null {
 export function registerResearchTriggers(ctx: ClientContext, deps: ResearchTriggersDeps): void {
   const { t, runSource, openEvidence, openGraph } = deps
   ;(ctx as unknown as {
-    inject(names: readonly string[], callback: (scoped: ClientContext & { readonly inputTriggers: InputTriggerServiceContract }) => void): void
+    inject(
+      names: readonly string[],
+      callback: (scoped: ClientContext & { readonly inputTriggers: InputTriggerServiceContract }) => void,
+    ): void
   }).inject(['inputTriggers'], (scoped) => {
-    const sessions = ctx.get('sessions') as ISessions | undefined
+    const sessions = ctx.get('sessions')
     const source: InputTriggerSource = {
       trigger: '@',
       name: RESEARCH_TRIGGER_SOURCE,
@@ -157,18 +159,19 @@ export function registerResearchTriggers(ctx: ClientContext, deps: ResearchTrigg
       showGroupTitle: false,
       async candidates(session, req) {
         if (req.quoted === true || sessions === undefined) return []
+        const isAborted = (): boolean => req.signal.aborted
         const snap = sessions.list.getSnapshot() as unknown as Parameters<typeof selectSessionResearchProjection>[0]
         const proj = selectSessionResearchProjection(snap, session.sessionId)
-        if (proj === null || proj === undefined || proj.slug === null) return []
+        if (proj === null || proj.slug === null) return []
         const slug = proj.slug
         const opened = await openRun(runSource(session.sessionId), `drt_${slug}`, { signal: req.signal })
-        if (req.signal.aborted || !opened.ok) return []
+        if (isAborted() || !opened.ok) return []
         const view = opened.value
         const [evList, planArt] = await Promise.all([
           view.names.has('evidence') ? view.list('evidence', { signal: req.signal }) : Promise.resolve(null),
           view.names.has('plan.md') ? readArtifact(view, 'plan.md', { signal: req.signal }) : Promise.resolve({ state: 'absent' as const, text: null }),
         ])
-        if (req.signal.aborted) return []
+        if (isAborted()) return []
         const q = req.query.trim().toLowerCase()
         const out: InputTriggerCandidate[] = []
 

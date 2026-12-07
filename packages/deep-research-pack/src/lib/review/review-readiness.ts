@@ -91,18 +91,20 @@ const INLINE_VERDICT = /readiness(?:\s*[（(][^）)\n|]{1,8}[）)])?\s*[:：]\s*
 function lastInlineVerdict(line: string): Readiness | typeof AMBIGUOUS | null {
   if (/^\s*\|/.test(line)) return null // 表格单元不夺权
   const ranges: Array<[number, number]> = []
-  for (const m of line.matchAll(/(`+)[\s\S]*?\1/g)) ranges.push([m.index ?? 0, (m.index ?? 0) + m[0].length])
-  for (const m of line.matchAll(/(\*\*|__)[\s\S]*?\1/g)) ranges.push([m.index ?? 0, (m.index ?? 0) + m[0].length])
+  for (const m of line.matchAll(/(`+)[\s\S]*?\1/g)) ranges.push([m.index, m.index + m[0].length])
+  for (const m of line.matchAll(/(\*\*|__)[\s\S]*?\1/g)) ranges.push([m.index, m.index + m[0].length])
   // 括号内的判定是历史引用（`（第 1 轮 readiness: FAIL）`），不夺权。
-  for (const m of line.matchAll(/[（(][^）)]*[）)]/g)) ranges.push([m.index ?? 0, (m.index ?? 0) + m[0].length])
+  for (const m of line.matchAll(/[（(][^）)]*[）)]/g)) ranges.push([m.index, m.index + m[0].length])
   let bare: Readiness | null = null
   const prose: Readiness[] = []
   for (const match of line.matchAll(INLINE_VERDICT)) {
-    const index = match.index ?? 0
+    const index = match.index
     if (ranges.some(([start, end]) => index >= start && index < end)) continue
     const before = line.slice(0, index)
     const segment = before.split(/[；;。]/).pop() ?? before
-    const value = match[1]!.toUpperCase() as Readiness
+    const matchedVerdict = match[1]
+    if (matchedVerdict === undefined) continue
+    const value = matchedVerdict.toUpperCase() as Readiness
     // 分隔符到判定词之间只许有 Markdown 装饰；有文字 = 散文提及。
     if (segment.replace(/[\s>*#\-+`]/g, '') !== '') { prose.push(value); continue }
     if (bare !== null && bare !== value) return AMBIGUOUS
@@ -156,10 +158,11 @@ export function verdictAnalysisOf(reviewText: string | null | undefined): Verdic
     if (rest !== null && !template) {
       const match = VERDICT_LINE.exec(rest)
       const tail = match === null ? '' : rest.slice(match[0].length)
-      if (match !== null && /^\s*(?:\*\*|__|`{1,2})?\s*(?:[（(][^）)\n]*[）)])?\s*$/.test(tail)) {
+      const verdictWord = match?.[1]
+      if (match !== null && verdictWord !== undefined && /^\s*(?:\*\*|__|`{1,2})?\s*(?:[（(][^）)\n]*[）)])?\s*$/.test(tail)) {
         const round = /第\s*([0-9]+)\s*轮|轮次\s*[:：]?\s*([0-9]+)|\bround\s*([0-9]+)\b/i.exec(line)
         const roundText = round?.[1] ?? round?.[2] ?? round?.[3]
-        candidates.push({ value: match[1]!.toUpperCase() as Readiness, round: roundText === undefined ? null : Number(roundText), index })
+        candidates.push({ value: verdictWord.toUpperCase() as Readiness, round: roundText === undefined ? null : Number(roundText), index })
         continue
       }
     }
@@ -173,11 +176,11 @@ export function verdictAnalysisOf(reviewText: string | null | undefined): Verdic
   if (ambiguous) return { value: null, line: null, ambiguous: true }
   if (candidates.length === 0) return { value: null, line: null, ambiguous: false }
   const unlabeled = candidates.filter(c => c.round === null)
-  const winner = unlabeled.length > 0
-    ? unlabeled[unlabeled.length - 1]!
-    : (() => {
+  const winner = unlabeled.at(-1)
+    ?? (() => {
       // 全带轮次：轮次最大者胜；同轮次取更靠后的一条（末位为准）。
-      let best = candidates[0]!
+      let best = candidates[0]
+      if (best === undefined) return undefined
       for (const candidate of candidates) {
         const rank = candidate.round ?? 0
         const bestRank = best.round ?? 0
@@ -185,6 +188,7 @@ export function verdictAnalysisOf(reviewText: string | null | undefined): Verdic
       }
       return best
     })()
+  if (winner === undefined) return { value: null, line: null, ambiguous: false }
   return { value: winner.value, line: lines[winner.index] ?? '', ambiguous: false }
 }
 
@@ -228,7 +232,7 @@ function duplicateKeyOf(text: string): string | null {
   const decode = (raw: string): string => {
     let out = ''
     for (let i = 0; i < raw.length; i += 1) {
-      const ch = raw[i]
+      const ch = raw.charAt(i)
       if (ch !== '\\') { out += ch; continue }
       const next = raw[i + 1]
       if (next === undefined) return out
@@ -252,8 +256,8 @@ function duplicateKeyOf(text: string): string | null {
     let i = index + 1
     let raw = ''
     while (i < text.length) {
-      const ch = text[i]
-      if (ch === '\\') { raw += ch + (text[i + 1] ?? ''); i += 2; continue }
+      const ch = text.charAt(i)
+      if (ch === '\\') { raw += ch + text.charAt(i + 1); i += 2; continue }
       if (ch === '"') return { value: decode(raw), next: i + 1 }
       raw += ch
       i += 1
@@ -289,7 +293,9 @@ const COUNT_KEYS = ['critical', 'major', 'minor', 'unverified', 'rechecked_urls'
  * v2 = 计数收进 `counts`（critic 必须给出四项判定计数 + 重核 URL 数）；不做 v1 兼容。
  * 门禁与驾驶舱共用本函数——同一份声明在两侧必须同判。
  */
-export function parseReadinessDeclaration(text: string): { readonly ok: true; readonly value: ReadinessDeclaration } | { readonly ok: false; readonly detail: string } {
+export function parseReadinessDeclaration(
+  text: string,
+): { readonly ok: true; readonly value: ReadinessDeclaration } | { readonly ok: false; readonly detail: string } {
   // BOM 不是内容（RFC 8259 §8.1）：带 BOM 的声明与不带同判（BUG-415）。
   const source = text.charCodeAt(0) === 0xfeff ? text.slice(1) : text
   // 重复键 = 两种读法（JSON.parse 静默取末值）——任意层级按**解码后**的键名判重，fail-closed。

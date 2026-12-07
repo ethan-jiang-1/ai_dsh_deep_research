@@ -13,21 +13,23 @@ import type { InputActions } from '@deepseek-ai/dsh-client-ui-conversation/clien
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import { extractNextVersionPriorities, rerunTriageRowsOf } from '../lib/run/rerun-triage.ts'
 import {
-  FINAL_BRIEF_NAME, FINAL_LEDGER_DIR, FINAL_NAME, FINAL_REVIEW_NAME, briefTargetOf, finalReadPlan, finalTargetOf, finalVersionOf, finalViewOf, sessionFileOf, watchTargetOf,
+  FINAL_BRIEF_NAME, FINAL_LEDGER_DIR, FINAL_NAME, finalReadPlan, finalViewOf, sessionFileOf, watchTargetOf,
 } from '../lib/run/final-target.ts'
-import { parseBriefDocument, type BriefDocument } from '../lib/run/brief-schema.ts'
-import { readArtifact, readStateOf, type ArtifactState } from '../lib/run/artifact-read.ts'
-import { openRun, type RunSource } from '../lib/run/run-context.ts'
-import { latestRunVersion } from '../lib/run/run-fold.ts'
-import { parseReadinessDeclaration, readinessOfSources, reviewVerdictOf, type ReviewVerdict } from '../lib/review/review-readiness.ts'
-import { joinClaimsVerdicts, readClaimsAndVerdicts, type ClaimsAuditSummary } from '../lib/run/claims-verdicts.ts'
+import type { BriefDocument } from '../lib/run/brief-schema.ts'
+import type { ArtifactState } from '../lib/run/artifact-read.ts'
+import type { RunSource } from '../lib/run/run-context.ts'
+import type { ReviewVerdict } from '../lib/review/review-readiness.ts'
+import type { ClaimsAuditSummary } from '../lib/run/claims-verdicts.ts'
 import { evidenceAddressOf, isEvidenceAddress, normalizeEvidenceRelPath } from '../lib/run/evidence-card.ts'
 import { endorsementSummaryOf, type EvidencePreviewEntry } from '../lib/run/evidence-preview.ts'
 import { linkifyEvidenceCitations } from '../lib/run/citation-linkify.ts'
 import { BriefView, downloadBriefDeckHtml } from './research-final/BriefView.tsx'
 import { useDraftPrefill, type DraftSelectorHook } from './research-final/prefill.ts'
 import { useBriefSlides } from './research-final/panel-state.ts'
-import { buildFinalBars, expectedBriefNameOf, fetchWatchVersion, resolveLoadedView, shouldResetFinalViewOnReload, shouldShowStudioToc } from './research-final/brief-status.ts'
+import {
+  buildFinalBars, fetchWatchVersion, loadFinalBundleArtifacts,
+  shouldResetFinalViewOnReload, shouldShowStudioToc,
+} from './research-final/brief-status.ts'
 import { CitationHoverLayer } from './research-final/CitationHoverLayer.tsx'
 import { ClaimsAuditView } from './research-final/ClaimsAuditView.tsx'
 import { FinalFollowupFooter } from './research-final/FinalFollowupFooter.tsx'
@@ -60,6 +62,7 @@ export function ResearchFinalTab(props: ResearchFinalTabProps): ReactNode {
   const markdownLabelsMemo = useMemo(() => finalMarkdownLabels(props.t), [props.t])
   const file = useMemo(() => sessionFileOf(address), [address])
   const sessionId = (file?.sessionId as typeof props.sessionId | undefined) ?? props.sessionId
+  const sessionIdOrUndefined = ((): SessionId | undefined => sessionId)()
   const [selectedVersion, setSelectedVersion] = useState<number | null>(null)
   const [availableVersions, setAvailableVersions] = useState<readonly number[]>([])
   const basePlan = useMemo(() => (file === null ? null : finalReadPlan(file.path)), [file])
@@ -110,7 +113,10 @@ export function ResearchFinalTab(props: ResearchFinalTabProps): ReactNode {
   const [reviewDetail, setReviewDetail] = useState<string | null>(null)
   const [claimsSummary, setClaimsSummary] = useState<ClaimsAuditSummary | null>(null)
   // BUG-656：16:9 演示模式与页码住页签体——全屏切换会重挂 `BriefView`，状态留在子组件里就会被清零。
-  const briefSlides = useBriefSlides(file === null ? '' : `${sessionId ?? ''}:${plan?.dir ?? ''}:${plan?.target ?? file.path}`)
+  const slideKey = file === null
+    ? ''
+    : `${sessionIdOrUndefined ?? ''}:${plan?.dir ?? ''}:${plan?.target ?? file.path}`
+  const briefSlides = useBriefSlides(slideKey)
   // BUG-640：预填必须能看见「框里现在是什么」——读不到草稿时只追加，绝不整框替换。
   const draftSurface = props as { inputActions?: InputActions; useInput?: DraftSelectorHook }
   const { prefilledCopy, prefillDraft, resetPrefill } = useDraftPrefill({
@@ -127,187 +133,155 @@ export function ResearchFinalTab(props: ResearchFinalTabProps): ReactNode {
     setStudioTab('claims')
     setView(briefState === 'ok' && briefDoc !== null ? 'brief' : readerState === 'ok' && readerText !== null ? 'reader' : 'audit')
   }, [studioActive, view, briefState, briefDoc, readerState, readerText])
-  const [inspectedRel, setInspectedRel] = useState<string | null>(null); const [inspectedEntry, setInspectedEntry] = useState<EvidencePreviewEntry | null>(null)
+  const [inspectedRel, setInspectedRel] = useState<string | null>(null)
+  const [inspectedEntry, setInspectedEntry] = useState<EvidencePreviewEntry | null>(null)
   const targetRef = useRef<{ dir: string; name: string } | null>(null)
-  const targetNamesRef = useRef<{ audit: string; readerName: string | null; briefName: string | null; watchBriefName: string | null }>({ audit: '', readerName: null, briefName: null, watchBriefName: null })
+  const targetNamesRef = useRef<{
+    audit: string
+    readerName: string | null
+    briefName: string | null
+    watchBriefName: string | null
+  }>({ audit: '', readerName: null, briefName: null, watchBriefName: null })
   const bodyRef = useRef<HTMLDivElement | null>(null)
   const assignBodyEl = useCallback((el: HTMLDivElement | null): void => { bodyRef.current = el; setBodyEl(el) }, [])
 
-  const failLoad = useCallback((key: 'finalUnreadable' | 'finalReadFailed' | 'finalEmpty' | 'finalDirUnreadable'): void => {
-    setText(null); setReaderText(null); setBriefDoc(null); setDraftText(null); setReaderName(null); setBriefName(null); setShownVersion(null)
-    setClaimsSummary(null); setStale(false); setFailure(key); setLoading(false)
+  const resetContentFields = useCallback((): void => {
+    setText(null); setReaderText(null); setBriefDoc(null); setDraftText(null)
+    setReaderName(null); setBriefName(null); setShownVersion(null)
   }, [])
+
+  const failLoad = useCallback((
+    key: 'finalUnreadable' | 'finalReadFailed' | 'finalEmpty' | 'finalDirUnreadable',
+  ): void => {
+    resetContentFields()
+    setClaimsSummary(null)
+    setStale(false)
+    setFailure(key)
+    setLoading(false)
+  }, [resetContentFields])
 
   viewRef.current = view
 
   const load = useCallback(async (signal: AbortSignal): Promise<void> => {
-    if (sessionId === undefined || plan === null) return
+    if (sessionIdOrUndefined === undefined || plan === null) return
     const epoch = ++loadEpochRef.current
     const isStale = (): boolean => signal.aborted || !aliveRef.current || loadEpochRef.current !== epoch
-    const io = ioRef.current
     setLoading(true)
     setFailure(null)
-    const opened = await openRun(io.runSource(sessionId), plan.final, { signal })
-    if (isStale()) return
-    if (!opened.ok) {
-      failLoad(opened.reason === 'missing' ? 'finalUnreadable' : 'finalReadFailed')
-      return
-    }
-    const viewIo = opened.value
-    const listed = await viewIo.list(FINAL_LEDGER_DIR, { signal })
-    if (isStale()) return
-    if (readStateOf(listed) === 'unreadable') {
-      failLoad('finalDirUnreadable')
-      return
-    }
-    const versionNames = listed.ok ? listed.value.filter(entry => entry.type === 'file').map(entry => entry.name) : []
-    const sortedVersions = [...new Set(versionNames.map(finalVersionOf).filter((v): v is number => v !== null))].sort((a, b) => a - b)
-    setAvailableVersions(sortedVersions)
-    const latest = latestRunVersion(versionNames)
-    const target = finalTargetOf(plan, versionNames)
-    if (target === null) {
-      failLoad('finalUnreadable')
-      return
-    }
-    const resolvedBriefName = briefTargetOf(target, versionNames)
-    const [bodyArt, draftArt, reviewArt, readinessArt, readerArt, briefArt, claimsTuple] = await Promise.all([
-      readArtifact(viewIo, target.audit, { signal }),
-      readArtifact(viewIo, FINAL_NAME, { signal }),
-      readArtifact(viewIo, FINAL_REVIEW_NAME, { signal }),
-      readArtifact(viewIo, 'review/readiness.json', { signal, decoder: (_raw, rawText) => parseReadinessDeclaration(rawText) }),
-      target.reader === null ? Promise.resolve(null) : readArtifact(viewIo, target.reader, { signal }),
-      resolvedBriefName === null ? Promise.resolve(null) : readArtifact(viewIo, resolvedBriefName, { signal, decoder: (_raw, rawText) => parseBriefDocument(rawText) }),
-      readClaimsAndVerdicts(viewIo, signal),
-    ])
-    if (isStale()) return
-    const initial = finalViewOf({ body: bodyArt.state, reader: readerArt?.state ?? 'absent', requested: 'reader' })
-    if (initial.failure !== null) {
-      failLoad(initial.failure === 'empty' ? 'finalEmpty' : initial.failure === 'missing' ? 'finalUnreadable' : 'finalReadFailed')
-      return
-    }
-    const parsedBrief = briefArt?.state === 'ok' ? briefArt.value : null
-    const nextBriefState: ArtifactState = briefArt === null
-      ? 'absent'
-      : briefArt.state === 'ok' && parsedBrief === null ? 'invalid' : briefArt.state
-    const nextView = resolveLoadedView(userSelectedViewRef.current, viewRef.current, parsedBrief)
-    const watchBriefName = resolvedBriefName ?? expectedBriefNameOf(target.version)
-    targetNamesRef.current = { audit: target.audit, readerName: target.reader, briefName: resolvedBriefName, watchBriefName }
-    const effectiveView = nextView === 'claims' ? 'audit' : nextView
-    const primaryName = watchTargetOf({
-      view: effectiveView, body: bodyArt.state, reader: readerArt?.state ?? 'absent', brief: nextBriefState,
-      audit: target.audit, readerName: target.reader, briefName: resolvedBriefName, draft: FINAL_NAME,
+    const result = await loadFinalBundleArtifacts({
+      runSource: ioRef.current.runSource(sessionId), plan,
+      userSelectedView: userSelectedViewRef.current, currentView: viewRef.current, signal,
     })
-    targetRef.current = { dir: viewIo.dir, name: primaryName }
-    setBodyState(bodyArt.state)
-    setReaderState(readerArt?.state ?? 'absent')
-    setBriefState(nextBriefState)
-    setResolved(`${viewIo.dir}/${target.audit}`)
-    setText(bodyArt.state === 'ok' ? bodyArt.text : null)
-    setDraftText(draftArt.state === 'ok' ? draftArt.text : null)
-    setReaderText(readerArt?.state === 'ok' ? readerArt.text : null)
-    setBriefDoc(parsedBrief)
-    setClaimsSummary(joinClaimsVerdicts(claimsTuple.claims, claimsTuple.verdicts))
-    setReaderName(target.reader); setBriefName(resolvedBriefName); setShownVersion(target.version)
-    setFallback(target.fallback)
-    setVersions(latest)
-    if (nextView !== viewRef.current) {
-      setView(nextView)
-      viewRef.current = nextView
-    }
-    versionRef.current = null
-    const reviewText = reviewArt.state === 'ok' ? reviewArt.text : null
-    const declarationText = readinessArt.state === 'ok' ? readinessArt.text : null
-    const reading = readinessOfSources({ reviewText, declarationText, hasReviewDir: viewIo.names.has('review') })
-    setReviewVerdict(reviewVerdictOf(reading, { review: reviewArt.state, readiness: readinessArt.state }))
-    setReviewDetail(reading.detail ?? null)
-    const token = await fetchWatchVersion(io.runSource(sessionId), viewIo.dir, primaryName, watchBriefName, signal)
     if (isStale()) return
-    if (token !== null) versionRef.current = token
-    setLoading(false)
-    setStale(false)
-    setLoadEpoch(prev => prev + 1)
-  }, [sessionId, plan, failLoad])
+    if (!result.ok) {
+      failLoad(result.failure)
+      return
+    }
+    setAvailableVersions(result.availableVersions)
+    targetNamesRef.current = {
+      audit: result.resolvedPath.slice(result.dir.length + 1),
+      readerName: result.readerName, briefName: result.briefName, watchBriefName: result.watchBriefName,
+    }
+    targetRef.current = { dir: result.dir, name: result.primaryName }
+    setBodyState(result.bodyState); setReaderState(result.readerState); setBriefState(result.briefState)
+    setResolved(result.resolvedPath); setText(result.text); setDraftText(result.draftText); setReaderText(result.readerText)
+    setBriefDoc(result.briefDoc); setClaimsSummary(result.claimsSummary)
+    setReaderName(result.readerName); setBriefName(result.briefName); setShownVersion(result.shownVersion)
+    setFallback(result.fallback); setVersions(result.latest)
+    if (result.nextView !== viewRef.current) { setView(result.nextView); viewRef.current = result.nextView }
+    setReviewVerdict(result.reviewVerdict); setReviewDetail(result.reviewDetail)
+    versionRef.current = result.token; setLoading(false); setStale(false); setLoadEpoch(prev => prev + 1)
+  }, [sessionId, sessionIdOrUndefined, plan, failLoad])
+
+  const probeWatch = useCallback(async (signal: AbortSignal): Promise<string | null> => {
+    const target = targetRef.current
+    if (target === null || sessionIdOrUndefined === undefined) return null
+    return fetchWatchVersion(
+      ioRef.current.runSource(sessionIdOrUndefined),
+      target.dir,
+      target.name,
+      targetNamesRef.current.watchBriefName,
+      signal,
+    )
+  }, [sessionIdOrUndefined])
 
   const prevDocIdentityRef = useRef<string | null>(null)
-  const docIdentity = `${props.sessionId ?? ''}:${address}`
+  const docIdentity = `${props.sessionId}:${address}`
   useEffect(() => {
     const docChanged = shouldResetFinalViewOnReload(prevDocIdentityRef.current, docIdentity)
     prevDocIdentityRef.current = docIdentity
     aliveRef.current = true; manualControllerRef.current?.abort(); manualControllerRef.current = null
     loadEpochRef.current += 1; inspectTokenRef.current += 1
     const controller = new AbortController()
-    setText(null); setReaderText(null); setBriefDoc(null); setDraftText(null); setReaderName(null); setBriefName(null); setShownVersion(null)
-    setFallback(false); setBodyState('absent'); setReaderState('absent'); setBriefState('absent'); setReviewVerdict('absent'); setReviewDetail(null)
+    resetContentFields()
+    setFallback(false); setBodyState('absent'); setReaderState('absent'); setBriefState('absent')
+    setReviewVerdict('absent'); setReviewDetail(null)
     targetNamesRef.current = { audit: '', readerName: null, briefName: null, watchBriefName: null }
     setStale(false); setResolved(null); versionRef.current = null; targetRef.current = null
-    if (docChanged) { setView('reader'); setInspectedRel(null); setInspectedEntry(null); resetPrefill(); userSelectedViewRef.current = false; viewRef.current = 'reader' }
+    if (docChanged) {
+      setView('reader'); setInspectedRel(null); setInspectedEntry(null)
+      resetPrefill(); userSelectedViewRef.current = false; viewRef.current = 'reader'
+    }
     void load(controller.signal)
-    return () => { aliveRef.current = false; loadEpochRef.current += 1; inspectTokenRef.current += 1; controller.abort(); manualControllerRef.current?.abort(); manualControllerRef.current = null }
-  }, [load, resetPrefill, docIdentity])
+    return () => {
+      aliveRef.current = false; loadEpochRef.current += 1; inspectTokenRef.current += 1
+      controller.abort(); manualControllerRef.current?.abort(); manualControllerRef.current = null
+    }
+  }, [load, resetPrefill, resetContentFields, docIdentity])
 
   useEffect(() => {
     const names = targetNamesRef.current
-    if (targetRef.current === null || names.audit === '' || sessionId === undefined) return
+    const currentTarget = targetRef.current
+    if (currentTarget === null || names.audit === '' || sessionIdOrUndefined === undefined) return
     const effectiveView = view === 'claims' ? 'audit' : view
     const name = watchTargetOf({
       view: effectiveView, body: bodyState, reader: readerState, brief: briefState,
       audit: names.audit, readerName: names.readerName, briefName: names.briefName, draft: FINAL_NAME,
     })
-    if (name === targetRef.current.name) return
-    targetRef.current = { dir: targetRef.current.dir, name }
+    if (name === currentTarget.name) return
+    const targetDir = currentTarget.dir
+    targetRef.current = { dir: targetDir, name }
     versionRef.current = null
     const controller = new AbortController()
     void (async () => {
       const token = await fetchWatchVersion(
-        ioRef.current.runSource(sessionId), targetRef.current!.dir, name, names.watchBriefName, controller.signal,
+        ioRef.current.runSource(sessionIdOrUndefined), targetDir, name, names.watchBriefName, controller.signal,
       )
       if (!controller.signal.aborted && token !== null) versionRef.current = token
     })()
-    return () => controller.abort()
-  }, [view, bodyState, readerState, briefState, sessionId])
+    return () => { controller.abort() }
+  }, [view, bodyState, readerState, briefState, sessionIdOrUndefined])
 
   const wasVisibleRef = useRef(tab.tab.visible)
   useEffect(() => {
     const prev = wasVisibleRef.current
     wasVisibleRef.current = tab.tab.visible
-    if (prev || !tab.tab.visible || sessionId === undefined || targetRef.current === null) return
+    if (prev || !tab.tab.visible || sessionIdOrUndefined === undefined || targetRef.current === null) return
     const controller = new AbortController()
     void (async () => {
-      const target = targetRef.current
-      if (target === null) return
-      const token = await fetchWatchVersion(
-        ioRef.current.runSource(sessionId), target.dir, target.name, targetNamesRef.current.watchBriefName, controller.signal,
-      )
+      const token = await probeWatch(controller.signal)
       if (controller.signal.aborted || token === null || versionRef.current === token) return
       // versionRef 仅在 load() 完成后提交（BUG-607）：此处提前赋值会导致切页 abort 后永久错过更新。
       void load(controller.signal)
     })()
-    return () => controller.abort()
-  }, [tab.tab.visible, sessionId, load])
+    return () => { controller.abort() }
+  }, [tab.tab.visible, sessionIdOrUndefined, load, probeWatch])
 
   useEffect(() => {
-    if (sessionId === undefined) return
+    if (sessionIdOrUndefined === undefined) return
     const controller = new AbortController()
     const timer = setInterval(() => {
       void (async () => {
-        const target = targetRef.current
-        if (target === null) return
-        const token = await fetchWatchVersion(
-          ioRef.current.runSource(sessionId), target.dir, target.name, targetNamesRef.current.watchBriefName, controller.signal,
-        )
+        const token = await probeWatch(controller.signal)
         if (controller.signal.aborted || token === null) return
         if (versionRef.current === null) { versionRef.current = token; return }
         if (token === versionRef.current) return
-        if (visibleRef.current) {
-          versionRef.current = token
-          setStale(true)
-        } else {
-          void load(controller.signal)
-        }
+        if (visibleRef.current) { versionRef.current = token; setStale(true) }
+        else void load(controller.signal)
       })()
     }, REFRESH_MS)
     return () => { clearInterval(timer); controller.abort() }
-  }, [sessionId, load])
+  }, [sessionIdOrUndefined, load, probeWatch])
 
   const reloadManually = useCallback((): void => {
     manualControllerRef.current?.abort()
@@ -343,20 +317,21 @@ export function ResearchFinalTab(props: ResearchFinalTabProps): ReactNode {
   }, [getCachedEvidence, loadEvidencePreview])
 
   const openEvidenceSplit = useCallback((rawPath: string): void => {
-    if (sessionId === undefined || plan === null) return
+    if (sessionIdOrUndefined === undefined || plan === null) return
     const cleaned = rawPath.trim().replace(/^\.\//, '')
-    const targetAddr = isEvidenceAddress(rawPath) ? rawPath : evidenceAddressOf(sessionId, targetRef.current?.dir ?? plan.dir, cleaned)
+    const baseDir = targetRef.current?.dir ?? plan.dir
+    const targetAddr = isEvidenceAddress(rawPath) ? rawPath : evidenceAddressOf(sessionIdOrUndefined, baseDir, cleaned)
     if (!isEvidenceAddress(targetAddr)) return
     const openResource = (tab.tab.actions as { openResource?: (addr: string, opts?: { preferNewPane?: boolean }) => void }).openResource
     if (typeof openResource === 'function') openResource(targetAddr, { preferNewPane: true })
-  }, [sessionId, plan, tab.tab.actions])
+  }, [sessionIdOrUndefined, plan, tab.tab.actions])
 
   const openEvidence = useCallback((rawPath: string): void => {
-    if (sessionId === undefined || plan === null) return
+    if (sessionIdOrUndefined === undefined || plan === null) return
     const cleaned = normalizeEvidenceRelPath(rawPath)
     if (studioActive && cleaned !== null) inspectInStudio(cleaned)
     else openEvidenceSplit(rawPath)
-  }, [sessionId, plan, studioActive, inspectInStudio, openEvidenceSplit])
+  }, [sessionIdOrUndefined, plan, studioActive, inspectInStudio, openEvidenceSplit])
 
   const inputActions = draftSurface.inputActions
 
@@ -402,65 +377,72 @@ export function ResearchFinalTab(props: ResearchFinalTabProps): ReactNode {
   })
 
   const followupFooter = (
-    <FinalFollowupFooter priorities={nextPriorities} triageRows={triageRows} canPrefill={inputActions !== undefined} prefilledCopy={prefilledCopy} onPrefill={prefillDraft} t={props.t} />
+    <FinalFollowupFooter
+      priorities={nextPriorities}
+      triageRows={triageRows}
+      canPrefill={inputActions !== undefined}
+      prefilledCopy={prefilledCopy}
+      onPrefill={prefillDraft}
+      t={props.t}
+    />
   )
 
-  const proseContent = showingBrief && briefDoc !== null ? (
+  const proseContent = showingBrief ? (
     <>
-      <BriefView brief={briefDoc} onOpenEvidence={openEvidence} t={props.t} slideMode={briefSlides.slides.mode} slideIndex={briefSlides.slides.index} onSlideModeChange={briefSlides.setMode} onSlideIndexChange={briefSlides.setIndex} />
+      <BriefView
+        brief={briefDoc} onOpenEvidence={openEvidence} t={props.t}
+        slideMode={briefSlides.slides.mode} slideIndex={briefSlides.slides.index}
+        onSlideModeChange={briefSlides.setMode} onSlideIndexChange={briefSlides.setIndex}
+      />
       {followupFooter}
     </>
   ) : (
     <>
-      <MarkdownDelegateProvider openFile={(path) => { openEvidence(path) }}><MarkdownText text={linkifiedMarkdown} labels={markdownLabelsMemo} /></MarkdownDelegateProvider>
+      <MarkdownDelegateProvider openFile={(path) => { openEvidence(path) }}>
+        <MarkdownText text={linkifiedMarkdown} labels={markdownLabelsMemo} />
+      </MarkdownDelegateProvider>
       {failure !== null && <div className={css.errorNote}>{props.t(failure)}</div>}
       {followupFooter}
     </>
   )
 
-  const docKey = sessionId !== undefined ? `${sessionId}:${plan.dir}` : undefined
+  const docKey = sessionIdOrUndefined !== undefined ? `${sessionIdOrUndefined}:${plan.dir}` : undefined
   const showStudioToc = shouldShowStudioToc(showingBrief, linkifiedMarkdown)
   const endorsement = endorsementSummaryOf(claimsSummary)
   const jumpToRiskClaims = (): void => {
     if (studioActive) setStudioTab('claims')
     else { userSelectedViewRef.current = true; setView('claims') }
   }
-  const bars = buildFinalBars({ stale, noticeKey, briefState, briefName: briefName ?? FINAL_BRIEF_NAME, reviewNoticeKey, reviewDetail, t: props.t })
+  const bars = buildFinalBars({
+    stale, noticeKey, briefState, briefName: briefName ?? FINAL_BRIEF_NAME, reviewNoticeKey, reviewDetail, t: props.t,
+  })
+  const openStatusPane = (opts?: { readonly preferNewPane?: boolean }): void => {
+    if (props.openStatus !== undefined) props.openStatus(opts)
+    else tab.tab.actions.openTab(RESEARCH_STATUS_TAB_KIND, opts)
+  }
+  const onSelectVer = (ver: number): void => {
+    if (ver !== (shownVersion ?? availableVersions.at(-1))) setSelectedVersion(ver)
+  }
 
   return (
     <div ref={setRootEl} className={css.root} data-final-layout={studioActive ? 'studio' : 'sidebar'}>
       <FinalStatusBanners
-        bars={bars}
-        endorsement={endorsement}
+        bars={bars} endorsement={endorsement} onReload={reloadManually} onJumpRisk={jumpToRiskClaims} t={props.t}
         showJumpRisk={endorsement !== null && endorsement.risk > 0 && (studioActive ? studioTab !== 'claims' : view !== 'claims')}
-        onReload={reloadManually}
-        onJumpRisk={jumpToRiskClaims}
-        t={props.t}
       />
-
       <FinalToolbar
-        displayedPath={displayedPath}
-        view={view}
-        showingBrief={showingBrief}
-        showingReader={showingReader}
-        hasBrief={hasBrief}
-        hasReader={hasReader}
-        hasAudit={hasAudit}
-        claimsCount={claimsSummary?.counts.total ?? 0}
-        stateText={state}
-        stateWarn={stateWarn}
-        draftToggleLabel={draftToggleLabel}
-        isFullscreen={isFullscreen} isCompactViewport={isCompactViewport} isFloating={isFloating} showClaimsTab={!studioActive}
-        showTocToggle={!studioActive && view !== 'claims' && !showingBrief}
-        versions={versions}
-        availableVersions={availableVersions}
-        shownVersion={shownVersion}
-        onSelectVersion={(ver) => { if (ver !== (shownVersion ?? availableVersions[availableVersions.length - 1])) setSelectedVersion(ver) }}
+        displayedPath={displayedPath} view={view} showingBrief={showingBrief} showingReader={showingReader}
+        hasBrief={hasBrief} hasReader={hasReader} hasAudit={hasAudit} claimsCount={claimsSummary?.counts.total ?? 0}
+        stateText={state} stateWarn={stateWarn} draftToggleLabel={draftToggleLabel}
+        isFullscreen={isFullscreen} isCompactViewport={isCompactViewport} isFloating={isFloating}
+        showClaimsTab={!studioActive} showTocToggle={!studioActive && view !== 'claims' && !showingBrief}
+        versions={versions} availableVersions={availableVersions} shownVersion={shownVersion}
+        onSelectVersion={onSelectVer}
         onChangeView={(next) => { userSelectedViewRef.current = true; setView(next) }}
         onToggleDraft={() => { userSelectedViewRef.current = true; setView(view === 'draft' ? 'audit' : 'draft') }}
         onToggleToc={() => { setTocOpen(prev => !prev) }}
-        onOpenSplitStatus={() => { if (props.openStatus !== undefined) props.openStatus({ preferNewPane: true }); else tab.tab.actions.openTab(RESEARCH_STATUS_TAB_KIND, { preferNewPane: true }) }}
-        onOpenProcess={() => { if (props.openStatus !== undefined) props.openStatus(); else tab.tab.actions.openTab(RESEARCH_STATUS_TAB_KIND) }}
+        onOpenSplitStatus={() => { openStatusPane({ preferNewPane: true }) }}
+        onOpenProcess={() => { openStatusPane() }}
         {...(hasBrief ? { onExportHtml: exportDeckHtml } : {})}
         {...(!isFloating && props.toggleFullscreen !== undefined ? { onToggleFullscreen: props.toggleFullscreen } : {})}
         t={props.t}
@@ -469,25 +451,44 @@ export function ResearchFinalTab(props: ResearchFinalTabProps): ReactNode {
         <FinalToc markdown={linkifiedMarkdown} bodyRef={bodyRef} bodyEl={bodyEl} open={tocOpen} onToggleOpen={setTocOpen} t={props.t} />
       )}
       {studioActive && view !== 'claims' ? (
-        <div key="studio-shell" className={showStudioToc ? css.studioShell : `${css.studioShell} ${css.studioShellNoToc ?? ''}`} data-testid="final-studio-shell">
+        <div
+          key="studio-shell"
+          className={showStudioToc ? css.studioShell : `${css.studioShell} ${css.studioShellNoToc ?? ''}`}
+          data-testid="final-studio-shell"
+        >
           {showStudioToc && <FinalToc markdown={linkifiedMarkdown} bodyRef={bodyRef} bodyEl={bodyEl} mode="sticky" t={props.t} />}
           <div ref={assignBodyEl} className={`${css.body} ${css.studioBody}`}>
             <div className={css.studioProse}>{proseContent}</div>
           </div>
-          <StudioInspectorPane docKey={docKey} mode={studioTab} onChangeMode={setStudioTab} claimsSummary={claimsSummary} inspectedRelPath={inspectedRel} inspectedEntry={inspectedEntry} onInspectEvidence={(rel) => { inspectInStudio(rel) }} onOpenEvidenceSplit={openEvidenceSplit} onFollowupClaim={inputActions !== undefined ? prefillDraft : undefined} prefilledCopy={prefilledCopy} onRetryEvidence={() => { if (inspectedRel !== null) inspectInStudio(inspectedRel, true) }} onRetryClaims={reloadManually} t={props.t} />
+          <StudioInspectorPane
+            docKey={docKey} mode={studioTab} onChangeMode={setStudioTab} claimsSummary={claimsSummary}
+            inspectedRelPath={inspectedRel} inspectedEntry={inspectedEntry}
+            onInspectEvidence={(rel) => { inspectInStudio(rel) }} onOpenEvidenceSplit={openEvidenceSplit}
+            onFollowupClaim={inputActions !== undefined ? prefillDraft : undefined}
+            prefilledCopy={prefilledCopy} onRetryClaims={reloadManually} t={props.t}
+            onRetryEvidence={() => { if (inspectedRel !== null) inspectInStudio(inspectedRel, true) }}
+          />
         </div>
       ) : (
         <div key="sidebar-body" ref={assignBodyEl} className={css.body}>
           {view === 'claims' ? (
             <div className={isFullscreen ? css.claimsFullscreenWrap : undefined}>
-              <ClaimsAuditView docKey={docKey} summary={claimsSummary} onOpenEvidence={openEvidenceSplit} onFollowupClaim={inputActions !== undefined ? prefillDraft : undefined} prefilledCopy={prefilledCopy} onRetry={reloadManually} t={props.t} />
+              <ClaimsAuditView
+                docKey={docKey} summary={claimsSummary} onOpenEvidence={openEvidenceSplit}
+                onFollowupClaim={inputActions !== undefined ? prefillDraft : undefined}
+                prefilledCopy={prefilledCopy} onRetry={reloadManually} t={props.t}
+              />
               {followupFooter}
             </div>
           ) : proseContent}
         </div>
       )}
       {view !== 'claims' && (
-        <CitationHoverLayer containerEl={bodyEl} docKey={displayedPath} loadPreview={loadEvidencePreview} getCached={getCachedEvidence} onOpenSplit={openEvidenceSplit} {...(studioActive ? { onInspectInStudio: (rel: string) => { inspectInStudio(rel) } } : {})} t={props.t} />
+        <CitationHoverLayer
+          containerEl={bodyEl} docKey={displayedPath} loadPreview={loadEvidencePreview}
+          getCached={getCachedEvidence} onOpenSplit={openEvidenceSplit} t={props.t}
+          {...(studioActive ? { onInspectInStudio: (rel: string) => { inspectInStudio(rel) } } : {})}
+        />
       )}
     </div>
   )

@@ -9,27 +9,13 @@
  */
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import {
-  FishLogo,
-  focusWithoutRing,
-  IconAppsAddOutlineRegular,
-  IconPanelLeftOutlineRegular,
-  IconSparkleMedium,
-  IconSparkleRegular,
-  isBehindModal,
-  isDarwinDesktop,
-  Menu,
-  ShortcutKeys,
-  Tooltip,
-  useModalLayer,
+  FishLogo, focusWithoutRing, IconAppsAddOutlineRegular, IconPanelLeftOutlineRegular,
+  IconSparkleMedium, IconSparkleRegular, isBehindModal, isDarwinDesktop, Menu,
+  ShortcutKeys, Tooltip, useModalLayer,
 } from '@deepseek-ai/dsh-client-ui-primitives'
 import type {
-  FactoryComponentPropsOf,
-  HostObservable,
-  InjectFace,
-  PropsLocale,
-  PropsRenderFactories,
-  PropsRenderSlots,
-  PropsRuntime,
+  FactoryComponentPropsOf, HostObservable, InjectFace, PropsLocale,
+  PropsRenderFactories, PropsRenderSlots, PropsRuntime,
 } from '@deepseek-ai/dsh-client-ui-slots'
 import type { ShortcutCatalogEntry } from '@deepseek-ai/dsh-client-shortcuts/client'
 import type { MainPanelId } from '@deepseek-ai/dsh-client-ui-layout/client'
@@ -179,11 +165,19 @@ function PanelMoreMenu({
 const useNoEntryPins = <T,>(sel: (ids: readonly string[]) => T): T => sel([])
 const useNoEntryActions = <T,>(sel: (has: boolean) => T): T => sel(false)
 
+function withFallback<T>(value: T | undefined, fallback: T): T {
+  return value ?? fallback
+}
+
+function canStartRemote(fn: ((cap: 'session/create') => boolean) | undefined): boolean {
+  return fn?.('session/create') ?? true
+}
+
 /** 左栏极薄研究壳：复用 DSH 原生槽位树与布局几何，主入口 = 「新研究」。 */
 export function ResearchSidebarShell({
   collapsed,
   width,
-  drawer = false,
+  drawer: drawerProp,
   startResearch,
   toggleSidebar,
   selectPanel,
@@ -192,13 +186,16 @@ export function ResearchSidebarShell({
   useShortcuts,
   usePanelInfo,
   useRemoteAccess,
-  useEntryPins = useNoEntryPins,
-  useEntryActions = useNoEntryActions,
+  useEntryPins: useEntryPinsProp,
+  useEntryActions: useEntryActionsProp,
   t,
   renderSlot,
   renderFactorySlot,
 }: ResearchSidebarShellProps): ReactNode {
-  const canStartSession = useRemoteAccess?.('session/create') ?? true
+  const drawer = withFallback<boolean>(drawerProp, false)
+  const useEntryPins = withFallback(useEntryPinsProp, useNoEntryPins)
+  const useEntryActions = withFallback(useEntryActionsProp, useNoEntryActions)
+  const canStartSession = canStartRemote(useRemoteAccess)
   const panels = usePanels(snapshot => snapshot)
   const unpinned = useEntryPins(ids => ids)
   const activePanelId = usePanelInfo(info => info.activePanelId)
@@ -452,7 +449,7 @@ export function ResearchHeaderLeading({
   t,
 }: ResearchHeaderLeadingProps): ReactNode {
   const desktop = typeof document !== 'undefined' && document.documentElement.hasAttribute('data-platform')
-  const canStartSession = useRemoteAccess?.('session/create') ?? true
+  const canStartSession = canStartRemote(useRemoteAccess)
   const toggleShortcut = useShortcuts(rows => rows.find(row => row.id === 'sidebar.left.toggle'))
   const newShortcut = useShortcuts(rows => rows.find(row => row.id === 'session.new'))
   const openLabel = t('sidebarToggleOpen')

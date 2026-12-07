@@ -8,7 +8,7 @@
  * 其余全部过滤。行模型 = { icon, text, time }——组件薄渲染。
  */
 
-import { argValueOf, contentTextParts, normalizeQueries } from './journal-wire.ts'
+import { argsObjectOf, argValueOf, contentTextParts, readJournalToolEnvelope } from './journal-wire.ts'
 import { translateZh, type PackTranslate } from '../shared/i18n.ts'
 
 /** 一条人性化活动行。 */
@@ -18,17 +18,7 @@ export interface ActivityRow {
   readonly time: string | undefined
 }
 
-/** journal 事件的最小形状（wire 事件；只取折算要用的字段）。 */
-interface EventLike {
-  readonly type?: unknown
-  readonly data?: {
-    readonly name?: unknown
-    readonly arguments?: unknown
-    readonly content?: unknown
-    readonly message?: { readonly content?: unknown }
-  } | undefined
-  readonly time?: unknown
-}
+/** 活动行：文本前 50 字（含工具参数取词）。 */
 
 /** 从 call 的 arguments（JSON 字符串或对象）取一个字符串字段；截断 JSON → null。
  *  解析核 = journal-wire.argValueOf（共享正本）；本包装保留本件的哨兵语义（空串放行——
@@ -39,8 +29,11 @@ function argOf(args: unknown, key: string): string | undefined {
 }
 
 /** 从 assistant 消息事件取正文文本（content 数组的 text 项拼接，截前 50 字）。 */
-function messageTextOf(data: EventLike['data']): string | undefined {
-  const content = data?.message?.content ?? data?.content
+function messageTextOf(data: Record<string, unknown> | undefined): string | undefined {
+  const msg = typeof data?.message === 'object' && data.message !== null
+    ? argsObjectOf(data.message)
+    : null
+  const content = msg?.content ?? data?.content
   const parts = contentTextParts(content)
   // G3 同款（RFC cockpit-flow-face）：活动行是"人能读的行"——markdown 源标记（**/`）不出正文。
   const joined = parts.join(' ').replace(/\*\*/g, '').replace(/`/g, '').trim()
@@ -59,39 +52,30 @@ const MAX_ROWS = 30
 export function foldActivityRows(events: readonly unknown[], t: PackTranslate = translateZh): readonly ActivityRow[] {
   const rows: ActivityRow[] = []
   for (const event of events) {
-    if (typeof event !== 'object' || event === null) continue
-    const e = event as EventLike
-    const time = typeof e.time === 'string' ? e.time : undefined
-    if (e.type === 'tool/call') {
-      const name = e.data?.name
-      if (name === 'web_search') {
-        // wire 权威形状 = queries 数组（vendor tool-web search schema；录制流实证——2026-09-27
-        // 快照 lane 首个战果：旧代码读 query 单串，真实 web_search 行从未出过 🔍 行）。
-        const list = normalizeQueries(argValueOf(e.data?.arguments, 'queries'))
-        if (list.length > 0) rows.push({ icon: '🔍', text: t('activitySearch', { queries: list.join(' · ').slice(0, 40).trim() }), time })
-      } else if (name === 'spawn_teammate' || name === 'subagent') {
-        const n = argOf(e.data?.arguments, 'name')
-          ?? argOf(e.data?.arguments, 'agent_preset')
-          ?? t('activitySpawnUnnamed')
-        const d = argOf(e.data?.arguments, 'description') ?? ''
-        rows.push({ icon: '👥', text: d === '' ? t('activitySpawn', { name: n }) : t('activitySpawnDetail', { name: n, detail: d.slice(0, 30) }), time })
-      } else if (name === 'present') {
-        rows.push({ icon: '📦', text: t('activityPresent'), time })
-      } else if (name === 'wait_agent') {
-        // 静默区观察盲区缓解（RFC cockpit-flow-face G2）：lead 等队员期间页签不再全静——
-        // 连续重复折叠（wait_agent 可多次调用，同文行不重复出）。
-        const waiting = t('activityWaiting')
-        const lastRow = rows[rows.length - 1]
-        if (lastRow?.text !== waiting) {
-          rows.push({ icon: '👥', text: waiting, time })
+    const entry = readJournalToolEnvelope(event)
+    if (entry === null) continue
+    if (entry.kind === 'tool/call') {
+      if (entry.name === 'web_search') {
+        if (entry.searchQueries !== null) {
+          rows.push({ icon: '🔍', text: t('activitySearch', { queries: entry.searchQueries.trim() }), time: entry.time })
         }
+      } else if (entry.name === 'spawn_teammate' || entry.name === 'subagent') {
+        const n = argOf(entry.args, 'name')
+          ?? argOf(entry.args, 'agent_preset')
+          ?? t('activitySpawnUnnamed')
+        const d = argOf(entry.args, 'description') ?? ''
+        const text = d === '' ? t('activitySpawn', { name: n }) : t('activitySpawnDetail', { name: n, detail: d.slice(0, 30) })
+        rows.push({ icon: '👥', text, time: entry.time })
+      } else if (entry.name === 'present') {
+        rows.push({ icon: '📦', text: t('activityPresent'), time: entry.time })
+      } else if (entry.name === 'wait_agent') {
+        const waiting = t('activityWaiting')
+        if (rows.at(-1)?.text !== waiting) rows.push({ icon: '👥', text: waiting, time: entry.time })
       }
-      // 其他工具调用：v1 不出行（可按需加 key→icon 映射）
-    } else if (e.type === 'assistant/message') {
-      const text = messageTextOf(e.data)
-      if (text !== undefined) rows.push({ icon: '💬', text, time })
+    } else if (entry.kind === 'assistant/message') {
+      const text = messageTextOf(entry.data)
+      if (text !== undefined) rows.push({ icon: '💬', text, time: entry.time })
     }
-    // 其余事件类型（step/turn/session/user/system/permission…）：噪音，不出行
   }
   return rows.slice(-MAX_ROWS)
 }

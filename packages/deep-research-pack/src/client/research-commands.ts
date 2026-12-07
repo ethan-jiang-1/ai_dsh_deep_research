@@ -7,8 +7,6 @@
  * - `register('hub')`：一键打开全局「研究工作台」。
  */
 import type { Context as ClientContext } from '@deepseek-ai/cordis'
-import type { ISessions } from '@deepseek-ai/dsh-api-session-controller/client'
-import type { IConversation } from '@deepseek-ai/dsh-client-ui-conversation/client'
 import type { CommandUiContract, SelectOption } from '@deepseek-ai/dsh-client-ui-commands/client'
 import type { TranslateNS } from '@deepseek-ai/dsh-client-ui-slots'
 import {
@@ -50,8 +48,8 @@ export interface ResearchCommandsDeps {
 
 function appendDraftAfterTokenConsume(ctx: ClientContext, sessionId: SessionId, prompt: string): void {
   setTimeout(() => {
-    const sessions = ctx.get('sessions') as ISessions | undefined
-    const conversation = ctx.get('conversation') as IConversation | undefined
+    const sessions = ctx.get('sessions')
+    const conversation = ctx.get('conversation')
     const binding = sessions?.binding(sessionId)
     if (binding === undefined || conversation === undefined) return
     try {
@@ -142,7 +140,12 @@ export function registerResearchCommands(ctx: ClientContext, deps: ResearchComma
         candidates?: (
           session: unknown,
           req: { readonly query?: string; readonly position?: string; readonly signal?: AbortSignal } | undefined,
-        ) => Promise<readonly { readonly name: string; readonly label?: string; readonly description?: string; readonly section?: string }[]>
+        ) => Promise<readonly {
+          readonly name: string
+          readonly label?: string
+          readonly description?: string
+          readonly section?: string
+        }[]>
       }
       const hasOwn = Object.prototype.hasOwnProperty.call(ui, 'candidates')
       const origDesc = hasOwn ? Object.getOwnPropertyDescriptor(ui, 'candidates') : undefined
@@ -152,7 +155,7 @@ export function registerResearchCommands(ctx: ClientContext, deps: ResearchComma
       // BUG-693：BUG-687 将 permission 收窄为唯一 workspace-write 且 V5.5 已禁用 ui-permission，
       // 过滤已无切换意义的宿主 /permission 工程命令（覆盖空查询与非空搜索）。
       const hiddenSlashCommands = new Set<string>(['permission'])
-      const isVisibleRow = <T extends { readonly name: string }>(row: T): boolean => !hiddenSlashCommands.has(row.name)
+      const isVisibleRow = (row: { readonly name: string }): boolean => !hiddenSlashCommands.has(row.name)
       const localizeRow = <T extends { readonly name: string; readonly label?: string; readonly description?: string }>(row: T): T => (
         row.name === RESEARCH_CMD_DEFAULTS
           ? { ...row, label: t('cmdDefaultsLabel'), description: t('cmdDefaultsDesc') }
@@ -245,7 +248,7 @@ export function registerResearchCommands(ctx: ClientContext, deps: ResearchComma
           empty: t('hubLensesEmpty'),
           noResults: t('cmdNoResults'),
         }),
-        options: async () => BUILT_IN_LENSES.map((lens) => {
+        options: () => Promise.resolve(BUILT_IN_LENSES.map((lens) => {
           const name = t(`lens_${lens.id}_name` as CockpitLocaleKey)
           const when = t(`lens_${lens.id}_when` as CockpitLocaleKey)
           const bias = t(`lens_${lens.id}_bias` as CockpitLocaleKey)
@@ -255,7 +258,7 @@ export function registerResearchCommands(ctx: ClientContext, deps: ResearchComma
             badge: lens.id,
             detail: `${when} · ${t('hubLensBias')}: ${bias}`,
           }
-        }),
+        })),
         onSelect: (option, session) => {
           const prompt = buildLensDraftInstruction(option.id, option.label, t)
           appendDraftAfterTokenConsume(ctx, session.sessionId, prompt)
@@ -283,7 +286,8 @@ export function registerResearchCommands(ctx: ClientContext, deps: ResearchComma
           const rows: SelectOption[] = []
           try {
             const lib = await readLibrary(session.sessionId, signal)
-            if (lib.state === 'ok' && Array.isArray(lib.entries)) {
+            const rawEntries: unknown = lib.entries
+            if (lib.state === 'ok' && Array.isArray(rawEntries) && lib.entries !== undefined) {
               for (const entry of lib.entries) {
                 rows.push({
                   id: `custom:${entry.name}`,

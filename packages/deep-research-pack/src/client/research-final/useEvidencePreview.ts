@@ -65,8 +65,7 @@ export function useEvidencePreview(args: {
     }
 
     const epoch = sessionEpochRef.current
-    let work: Promise<EvidencePreviewEntry> | null = null
-    work = (async (): Promise<EvidencePreviewEntry> => {
+    const work = (async (): Promise<EvidencePreviewEntry> => {
       try {
         const opened = await openRun(runSourceRef.current(sessionId), dir)
         if (!opened.ok) {
@@ -89,12 +88,12 @@ export function useEvidencePreview(args: {
         const failed: EvidencePreviewEntry = { state: 'unreadable' }
         if (sessionEpochRef.current === epoch) cacheRef.current.set(key, failed)
         return failed
-      } finally {
-        if (sessionEpochRef.current === epoch && work !== null && inflightRef.current.get(key) === work) {
-          inflightRef.current.delete(key)
-        }
       }
-    })()
+    })().finally(() => {
+      if (sessionEpochRef.current === epoch && inflightRef.current.get(key) === work) {
+        inflightRef.current.delete(key)
+      }
+    })
 
     inflightRef.current.set(key, work)
     return work

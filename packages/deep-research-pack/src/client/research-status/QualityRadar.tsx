@@ -132,7 +132,7 @@ export function QualityRadar(props: {
                 key={seg.tier}
                 className={`${css.tierBarSeg} ${tierSegmentClassOf(seg.tier)}`}
                 style={{ width: `${String(seg.pct)}%` }}
-                title={`${t(`evidenceTier_${seg.tier}` as CockpitLocaleKey)}: ${String(seg.count)} (${String(seg.pct)}%)`}
+                title={`${t(`evidenceTier_${seg.tier}`)}: ${String(seg.count)} (${String(seg.pct)}%)`}
               />
             ))}
           </div>
@@ -140,7 +140,7 @@ export function QualityRadar(props: {
             {tierBreakdown.segments.map(seg => (
               <span key={seg.tier} className={css.tierLegendItem}>
                 <span className={`${css.tierDot} ${tierDotClassOf(seg.tier)}`} aria-hidden="true" />
-                {t('statusRadarTierLegend', { tier: t(`evidenceTier_${seg.tier}` as CockpitLocaleKey), count: String(seg.count) })}
+                {t('statusRadarTierLegend', { tier: t(`evidenceTier_${seg.tier}`), count: String(seg.count) })}
               </span>
             ))}
           </div>
@@ -183,7 +183,7 @@ export function QualityRadar(props: {
                     {matrix.lenses.map((lens) => {
                       const required = topic.lenses.includes(lens)
                       const count = row[lens] ?? 0
-                      const isSelected = selectedCell?.topicId === topic.id && selectedCell?.lens === lens
+                      const isSelected = selectedCell?.topicId === topic.id && selectedCell.lens === lens
                       if (count > 0) {
                         return (
                           <td

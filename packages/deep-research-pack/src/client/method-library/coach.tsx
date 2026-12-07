@@ -120,7 +120,9 @@ export interface MethodCoachPanelProps {
   /** 会话就绪后回报 id（页面据此跟随草稿流）。 */
   readonly onCoach?: (id: SessionId) => void
   readonly onError?: (cause: unknown) => void
-  readonly onStartInterview: (coachId: SessionId) => Promise<{ readonly ok: boolean; readonly detail?: string; readonly uncertain?: boolean }>
+  readonly onStartInterview: (
+    coachId: SessionId,
+  ) => Promise<{ readonly ok: boolean; readonly detail?: string; readonly uncertain?: boolean }>
   readonly onInterviewStarted?: (started: boolean) => void
   readonly title: string
   readonly startLabel: string
@@ -136,7 +138,10 @@ export interface MethodCoachPanelProps {
  * @param props - 当前会话、draft key 与 ensure/start 注入。
  */
 export function MethodCoachPanel(props: MethodCoachPanelProps): ReactNode {
-  const { sessionId, draftKey, ensure, onCoach, onError, onStartInterview, onInterviewStarted, visible, title, startLabel, readyLabel, pendingLabel, startedLabel, t } = props
+  const {
+    sessionId, draftKey, ensure, onCoach, onError, onStartInterview, onInterviewStarted,
+    visible, title, startLabel, readyLabel, pendingLabel, startedLabel, t,
+  } = props
   const [coach, setCoach] = useState<{ id: SessionId; reference: CoachSessionReference } | null>(null)
   const [host, setHost] = useState<HTMLElement | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -195,6 +200,7 @@ export function MethodCoachPanel(props: MethodCoachPanelProps): ReactNode {
 
   useEffect(() => {
     let cancelled = false
+    const isCancelled = (): boolean => cancelled
     let held: CoachSessionReference | null = null
     setCoach(null)
     setStarted(false)
@@ -203,16 +209,16 @@ export function MethodCoachPanel(props: MethodCoachPanelProps): ReactNode {
     void (async () => {
       try {
         const result = await ensure(sessionId, draftKey)
-        if (cancelled) {
+        if (isCancelled()) {
           result.reference.release()
           return
         }
         held = result.reference
         await held.ready
-        if (cancelled) return
+        if (isCancelled()) return
         const openState = held.binding?.session.getSnapshot().openState
         if (openState !== undefined && openState !== 'open') throw new Error(tRef.current('coachHistoryNotReady', { state: openState }))
-        if (cancelled) return
+        if (isCancelled()) return
         setCoach(result)
         // 成功即清错：否则面板会同时说「就绪」与「暂不可用」（BUG-418）。
         setError(null)
@@ -223,7 +229,7 @@ export function MethodCoachPanel(props: MethodCoachPanelProps): ReactNode {
           held = null
           setTimeout(() => { reference.release() }, 0)
         }
-        if (!cancelled) {
+        if (!isCancelled()) {
           setError(errorDetailOf(cause))
           onErrorRef.current?.(cause)
         }
@@ -277,7 +283,7 @@ export function MethodCoachPanel(props: MethodCoachPanelProps): ReactNode {
         </div>
       </div>
       {error !== null && (
-        <div className={css.coachError}>{t('coachUnavailable', { detail: error ?? '' })}</div>
+        <div className={css.coachError}>{t('coachUnavailable', { detail: error })}</div>
       )}
       <div
         ref={(element) => { setHost(element) }}

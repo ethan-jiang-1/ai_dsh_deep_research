@@ -4,6 +4,7 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { zstdDecompressSync } from 'node:zlib'
+import { asRecord } from './lib/shared/text-fold.ts'
 import {
   deriveFallbackSessionTitle,
   type DeriveFallbackTitleOptions,
@@ -252,8 +253,8 @@ export function buildProjectionSafeEvents(
         const rawData = typeof event.data === 'object' && event.data !== null && !Array.isArray(event.data)
           ? event.data as Record<string, unknown>
           : {}
-        const rawSource = rawData.source as { readonly kind?: unknown } | undefined
-        const source = rawSource !== undefined && rawSource !== null && typeof rawSource === 'object' && typeof rawSource.kind === 'string'
+        const sourceRecord = asRecord(rawData.source)
+        const source = sourceRecord !== null && typeof sourceRecord.kind === 'string'
           ? rawData.source
           : { kind: 'user' }
         const content = Array.isArray(rawData.content) ? rawData.content : []

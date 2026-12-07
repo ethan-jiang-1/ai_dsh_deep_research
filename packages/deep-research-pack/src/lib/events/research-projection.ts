@@ -7,7 +7,7 @@
  * Browser 侧 `useSessions` 经 `selectSessionResearchProjection` 直接读取，零 N+1 follow 风暴。
  */
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
-import { argsObjectOf, TOOL_PATH_FIELDS, WRITE_TOOLS } from './journal-wire.ts'
+import { argsObjectOf, extractSlugFromToolArgs, resultBlockText, WRITE_TOOLS } from './journal-wire.ts'
 
 export const RESEARCH_RUN_PROJECTION_KEY = 'researchRun' as const
 
@@ -45,11 +45,11 @@ declare module '@deepseek-ai/dsh-session-projection/types' {
   }
 }
 
-const PATH_FIELDS = TOOL_PATH_FIELDS
 const RUN_SLUG_RE = /^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/
 const TIMED_PENDING_RE = /"pending"\s*:\s*true/
-const FINAL_FAMILY_RELATIVE_RE = /^(?:archive\/|_abandoned\/)?drt_[\w.-]+\/(?:final\.md|final\/(?:v[1-9]\d{0,5}\.md|readable(?:-v[1-9]\d{0,5})?\.md))$/
-const FINAL_FAMILY_SUFFIX_RE = /((?:archive\/|_abandoned\/)?drt_[\w.-]+\/(?:final\.md|final\/(?:v[1-9]\d{0,5}\.md|readable(?:-v[1-9]\d{0,5})?\.md)))$/
+const FINAL_FAMILY_BODY = '(?:archive\\/|\\_abandoned\\/)?drt_[\\w.-]+\\/(?:final\\.md|final\\/(?:v[1-9]\\d{0,5}\\.md|readable(?:-v[1-9]\\d{0,5})?\\.md))'
+const FINAL_FAMILY_RELATIVE_RE = new RegExp(`^${FINAL_FAMILY_BODY}$`)
+const FINAL_FAMILY_SUFFIX_RE = new RegExp(`(${FINAL_FAMILY_BODY})$`)
 const FINAL_VERSION_FILE_RE = /^v([1-9]\d{0,5})\.md$/
 
 interface WireEventLike {
@@ -67,27 +67,8 @@ function eventTimeMs(value: unknown): number | null {
   return null
 }
 
-function pathStringsOf(value: unknown, out: string[]): void {
-  if (typeof value === 'string') { out.push(value); return }
-  if (Array.isArray(value)) { for (const item of value) pathStringsOf(item, out); return }
-  if (value !== null && typeof value === 'object') {
-    for (const [key, nested] of Object.entries(value)) {
-      if ((PATH_FIELDS as readonly string[]).includes(key)) pathStringsOf(nested, out)
-    }
-  }
-}
-
 function slugFromToolArgs(name: string, args: unknown): string | null {
-  const obj = argsObjectOf(args)
-  if (obj === null) return null
-  const paths: string[] = []
-  for (const field of PATH_FIELDS) if (field in obj) pathStringsOf(obj[field], paths)
-  if (name === 'glob' && typeof obj.pattern === 'string') paths.push(obj.pattern)
-  for (const raw of paths) {
-    const m = /(?:^|[\\/])drt_([^\\/\s]+)[\\/]/.exec(raw.replace(/\\/g, '/'))
-    if (m?.[1] !== undefined && RUN_SLUG_RE.test(m[1])) return m[1]
-  }
-  return null
+  return extractSlugFromToolArgs(name, args, RUN_SLUG_RE)
 }
 
 function hitlKindFromArgs(args: unknown): ResearchRunHitlKind {
@@ -106,15 +87,6 @@ function isResearchBriefSkill(name: string, args: unknown): boolean {
   if (name !== 'skill') return false
   const obj = argsObjectOf(args)
   return obj !== null && obj.name === 'research-brief'
-}
-
-function resultBlockText(block: unknown): string {
-  if (typeof block !== 'object' || block === null) return ''
-  const value = block as { readonly text?: unknown; readonly type?: unknown; readonly content?: unknown }
-  if (typeof value.text === 'string') return value.text
-  if (value.type !== 'tool-result') return ''
-  if (typeof value.content === 'string') return value.content
-  return Array.isArray(value.content) ? value.content.map(resultBlockText).join('') : ''
 }
 
 function resultTextOf(data: Record<string, unknown> | undefined): string {
@@ -197,7 +169,7 @@ export function applyResearchRunEvent(
   const e = event as WireEventLike
   const type = e.type
   if (typeof type !== 'string') return state
-  const data = typeof e.data === 'object' && e.data !== null ? e.data : undefined
+  const data = typeof e.data === 'object' ? e.data : undefined
   const ts = eventTimeMs(e.time) ?? state.updatedAt
 
   if (type === 'tool/call') {

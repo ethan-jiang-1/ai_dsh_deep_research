@@ -53,7 +53,7 @@ export function ResearchMilestoneCard(props: ResearchMilestoneCardProps): ReactN
               <Button
                 variant="outline"
                 size="sm"
-                onClick={() => props.openFinal(observedSessionId, m.path, props.sessionId)}
+                onClick={() => { props.openFinal(observedSessionId, m.path, props.sessionId) }}
               >
                 {props.t('milestoneOpenFinal')}
               </Button>

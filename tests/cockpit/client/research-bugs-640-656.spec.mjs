@@ -826,7 +826,7 @@ test('BUG-646 桌面端 session.new：裸 startSession() 归研究侧，显式�
   // 装配面：入口必须真的装上这个接管（否则桌面端仍旧裸透传）
   const index = readClient('index.ts')
   assert.match(index, /installSessionNewOwnership\(clientUiWorkspaceOf\(scoped\)/, '入口必须为 uiWorkspace 装上 session.new 接管')
-  assert.match(index, /startResearch\(undefined, getSidebarWorkspacePath\?\.\(\)/, '裸 session.new 必须按侧栏选中工作区开研究')
+  assert.match(index, /startResearch\(undefined, getSidebarWorkspacePath(?:\?\.)?\(\)/, '裸 session.new 必须按侧栏选中工作区开研究')
 })
 
 // ── D 簇（续）：HITL 显性化不得劫持兄弟分屏（655） ──────────────────────────────────

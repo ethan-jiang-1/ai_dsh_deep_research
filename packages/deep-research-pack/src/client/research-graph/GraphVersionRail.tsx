@@ -22,7 +22,10 @@ export function GraphVersionRail(props: {
   readonly snapshotPlan: PlanIndex | null
   readonly t: TranslateNS<'deepResearchPack'>
 }): ReactNode {
-  const { hasPlan, planVersion, latestSnapshot, showSnapshotPlan, setShowSnapshotPlan, graphView, setGraphView, snapshotState, snapshotPlan, snapshotsState, t } = props
+  const {
+    hasPlan, planVersion, latestSnapshot, showSnapshotPlan, setShowSnapshotPlan,
+    graphView, setGraphView, snapshotState, snapshotPlan, snapshotsState, t,
+  } = props
   return (
     <>
       {/* 版本轨（rerun 版本面，只读）：只切观察，不改图/不派工。 */}

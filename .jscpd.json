@@ -1,0 +1,15 @@
+{
+  "threshold": 0,
+  "exitCode": 1,
+  "minTokens": 60,
+  "minLines": 6,
+  "mode": "mild",
+  "format": ["typescript", "tsx"],
+  "path": ["packages/deep-research-pack/src"],
+  "ignore": ["packages/deep-research-pack/lib/**"],
+  "ignorePattern": [
+    "(?s)/\\* jscpd:ignore-start \\*/.*?/\\* jscpd:ignore-end \\*/"
+  ],
+  "reporters": ["console"],
+  "gitignore": true
+}

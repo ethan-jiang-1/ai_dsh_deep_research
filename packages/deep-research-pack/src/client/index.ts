@@ -20,7 +20,8 @@ import {
   RESEARCH_FINAL_TAB_KEY, RESEARCH_FINAL_KIND, RESEARCH_FINAL_PATTERN,
   RESEARCH_FINAL_PATTERN_LEDGER, RESEARCH_FINAL_PATTERN_READER,
   RESEARCH_EVIDENCE_TAB_KEY, RESEARCH_EVIDENCE_KIND, RESEARCH_EVIDENCE_PATTERN,
-  RESEARCH_PANE_SLOT, RESEARCH_TITLE_SLOT, RESEARCH_TOOLVIEW_SLOT, RESEARCH_TOOL_KEYS, SUBAGENT_ORIGIN_KEY, METHOD_LIBRARY_TOOL, METHOD_LIBRARY_REMOVE, METHOD_LIBRARY_DEFAULT,
+  RESEARCH_PANE_SLOT, RESEARCH_TITLE_SLOT, RESEARCH_TOOLVIEW_SLOT, RESEARCH_TOOL_KEYS, SUBAGENT_ORIGIN_KEY,
+  METHOD_LIBRARY_TOOL, METHOD_LIBRARY_REMOVE, METHOD_LIBRARY_DEFAULT,
   RESEARCH_BRAND_MARK_SLOT, RESEARCH_BRAND_NAME_SLOT, RESEARCH_HERO_BRAND_MARK_SLOT, RESEARCH_START_DOCK_SLOT,
   METHOD_COACH_PORTAL, METHOD_COACH_PORTAL_ID, METHOD_COACH_CHAT,
   RESEARCH_DEFAULTS_SLOT, RESEARCH_DEFAULTS_BUTTON_ID,
@@ -43,11 +44,7 @@ import { MethodCoachPortal, CoachChat } from './method-library/coach.tsx'
 import { ResearchFinalTab } from './ResearchFinalTab.tsx'
 import { ResearchEvidenceTab } from './ResearchEvidenceTab.tsx'
 import { ResearchTabMenuItem } from './ResearchTabMenuItem.tsx'
-import {
-  ResearchSessionHover,
-  ResearchSessionLeading,
-  ResearchSessionOpenFinalMenuItem,
-} from './ResearchSessionRow.tsx'
+import { ResearchSessionHover, ResearchSessionLeading, ResearchSessionOpenFinalMenuItem } from './ResearchSessionRow.tsx'
 import { HeroResearchOptions } from './HeroResearchOptions.tsx'
 import { registerPresetSurface } from './preset-surface.ts'
 import { registerResearchCommands } from './research-commands.ts'
@@ -73,16 +70,9 @@ import { DefaultsButton, type DefaultsButtonInjected } from './defaults/Defaults
 import { createDefaultsStore } from './defaults/store.ts'
 import { ResearchHubIcon, ResearchHubPanel } from './ResearchHubPanel.tsx'
 import { registerResearchSidebar } from './research-sidebar-wiring.ts'
+import { clientServiceGetterOf, clientSessionsOf, clientUiWorkspaceOf, clientWorkspacesOf, subscribeConnectionResetOf } from './dsh-seam.ts'
 import {
-  clientServiceGetterOf,
-  clientSessionsOf,
-  clientUiWorkspaceOf,
-  clientWorkspacesOf,
-  subscribeConnectionResetOf,
-} from './dsh-seam.ts'
-import {
-  CURRENT_SESSION_KEY, PRODUCT_WORKSPACE_KEY,
-  buildStartResearchOptions, pickStartWorkspaceId, readCurrentSessionId,
+  CURRENT_SESSION_KEY, PRODUCT_WORKSPACE_KEY, buildStartResearchOptions, pickStartWorkspaceId, readCurrentSessionId,
 } from './startup.ts'
 import { createHubNavControl, createRightbarNav } from './rightbar-nav.ts'
 import { isFinalAddress } from '../lib/run/final-target.ts'
@@ -96,30 +86,32 @@ declare module '@deepseek-ai/dsh-client-ui-slots' {
   }
 }
 
-export const inject = ['slots', 'layout', 'sidebarRightTabs', 'sidebarRight', 'remote', 'remote.session', 'remote.workspaceFiles', 'remote.commands', 'sessions', 'workspaces', 'uiWorkspace', 'uiConversation', 'locale']
+export const inject = [
+  'slots', 'layout', 'sidebarRightTabs', 'sidebarRight', 'remote', 'remote.session', 'remote.workspaceFiles',
+  'remote.commands', 'sessions', 'workspaces', 'uiWorkspace', 'uiConversation', 'locale',
+]
 
 /** Client plugin body：全量以 `scoped.effect` 注册驾驶舱页签、槽位、工具卡与监听器。 */
 export function apply(ctx: ClientContext): void {
-  ctx.inject(['slots', 'layout', 'sidebarRightTabs', 'sidebarRight', 'remote', 'remote.session', 'remote.workspaceFiles', 'remote.commands', 'sessions', 'workspaces', 'uiWorkspace', 'uiConversation', 'locale'], (scoped) => {
-    const disposeDictionaries = scoped.locale.register('deepResearchPack', { zh, en })
-    scoped.effect(() => disposeDictionaries, 'deep-research-pack: dictionaries')
+  ctx.inject(inject, (scoped) => {
+    scoped.effect(() => scoped.locale.register('deepResearchPack', { zh, en }), 'deep-research-pack: dictionaries')
     const t = scoped.locale.bind('deepResearchPack')
-
     const layout = scoped.layout
     const remoteSession = scoped.remote.session
     const HUB_PANEL_ID = RESEARCH_HUB_PANEL_ID as MainPanelId
-    let exitRightFullscreenIfActive: (() => void) | undefined
+    const navRef: { exitFullscreen?: () => void } = {}
     const {
       registerHubLeaveGuard, canLeaveActivePanel, backToChat, closePanelUnchecked, openHub, toggleHub,
       requestedHubTab, openHubTab,
-    } = createHubNavControl(layout, HUB_PANEL_ID, { onBackToChat: () => { exitRightFullscreenIfActive?.() } })
-    const rawFollow = createFollow({ session: { follow: (input, signal) => remoteSession.follow({ address: input.address as never }, signal) } })
+    } = createHubNavControl(layout, HUB_PANEL_ID, { onBackToChat: () => { navRef.exitFullscreen?.() } })
+    const rawFollow = createFollow({
+      session: { follow: (input, signal) => remoteSession.follow({ address: input.address as never }, signal) },
+    })
     const streamStore = createSessionStreamStore(rawFollow, {
       subscribeConnectionReset: listener => subscribeConnectionResetOf(scoped, listener),
     })
     const follow = streamStore.follow
-    scoped.effect(() => () => streamStore.dispose(), 'deep-research-pack: session stream store')
-
+    scoped.effect(() => () => { streamStore.dispose() }, 'deep-research-pack: session stream store')
     // BUG-644：browse 宿主没有 native 文件框；包内目录浏览弹窗只在 pick 以「能力不可用」失败时接手。
     const directoryBrowse = createDirectoryBrowse(scoped, 'deep-research-pack: directory browse dialog')
     const boot = createWorkspaceBoot({
@@ -131,8 +123,7 @@ export function apply(ctx: ClientContext): void {
     })
     const { chooseWorkspace, ensureProductWorkspace, workspaceOf } = boot
     const workspaceFiles = scoped.remote.workspaceFiles
-    const { listDir, readLibrary, readPreview, readText: readFile } = createWorkspaceFiles(workspaceFiles as never)
-
+    const { listDir, readLibrary, readPreview, readText: readFile } = createWorkspaceFiles(workspaceFiles)
     const defaultsStore = createDefaultsStore({
       readText: readFile,
       listDir,
@@ -144,7 +135,7 @@ export function apply(ctx: ClientContext): void {
         return { ok: true, value: result.value }
       },
     })
-    scoped.effect(() => () => defaultsStore.dispose(), 'deep-research-pack: project defaults store')
+    scoped.effect(() => () => { defaultsStore.dispose() }, 'deep-research-pack: project defaults store')
 
     const { sendInstruction } = createLeadPrompt({ prompt: (input, signal) => remoteSession.prompt(input as never, signal) }, t)
     const { ensureCoachSession, sendCoach, migrateKnownCoachTitles } = createCoachSessions(
@@ -210,20 +201,21 @@ export function apply(ctx: ClientContext): void {
     const uiWorkspaceNav = clientUiWorkspaceOf(scoped)
     const {
       openFinal, openEvidence, openSession: rawOpenSession, openMember,
-      revealStatusTab, revealGraphTab, requestedStatusView, openSessionFinal: rawOpenSessionFinal, toggleRightFullscreen, dispose: disposeRightbarNav,
+      revealStatusTab, revealGraphTab, requestedStatusView, openSessionFinal: rawOpenSessionFinal,
+      toggleRightFullscreen, dispose: disposeRightbarNav,
     } = createRightbarNav(scoped.sidebarRight, uiWorkspaceNav, backToChat, () => canLeaveActivePanel())
     const openSession = (sessionId: SessionId): void => { if (canLeaveActivePanel()) rawOpenSession(sessionId) }
     const openSessionFinal = (sessionId: SessionId, path: string): void => {
       if (canLeaveActivePanel()) rawOpenSessionFinal(sessionId, path, { preferFullscreen: true })
     }
-    exitRightFullscreenIfActive = () => {
+    navRef.exitFullscreen = () => {
       if (typeof document !== 'undefined' && document.querySelector('[data-sidebar-right-panel="fullscreen"]') !== null) {
         toggleRightFullscreen()
       }
     }
     scoped.effect(() => disposeRightbarNav, 'deep-research-pack: pending rightbar navigation cleanup')
 
-    let getSidebarWorkspacePath: (() => string | null) | undefined
+    const sidebarRef: { getWorkspacePath?: () => string | null } = {}
     const startResearch = (prompt?: string, preferredCwd?: string) => {
       if (!canLeaveActivePanel()) return
       const uiWs = clientUiWorkspaceOf(scoped)
@@ -231,7 +223,7 @@ export function apply(ctx: ClientContext): void {
       const savedId = typeof localStorage !== 'undefined' ? localStorage.getItem(PRODUCT_WORKSPACE_KEY) : null
       const activeSid = scoped.sidebarRight.mounted.getSnapshot()
         ?? (readCurrentSessionId(typeof localStorage !== 'undefined' ? localStorage.getItem(CURRENT_SESSION_KEY) : null) as SessionId | null)
-      const activePath = preferredCwd ?? getSidebarWorkspacePath?.() ?? (activeSid ? workspaceOf(activeSid)?.path : undefined)
+      const activePath = preferredCwd ?? sidebarRef.getWorkspacePath?.() ?? (activeSid ? workspaceOf(activeSid)?.path : undefined)
       const currentWsId = activePath !== undefined
         ? snap.items.find(item => item.path === activePath)?.workspaceId
         : undefined
@@ -258,11 +250,11 @@ export function apply(ctx: ClientContext): void {
       canLeaveActivePanel: () => canLeaveActivePanel(),
       t,
     })
-    getSidebarWorkspacePath = () => sidebarWiring.selectedWorkspacePath.getSnapshot()
-
+    const getSidebarWorkspacePath = (): string | null => sidebarWiring.selectedWorkspacePath.getSnapshot()
+    sidebarRef.getWorkspacePath = getSidebarWorkspacePath
     // BUG-646：原生命令无法注册同名命令——把 `session.new` 的执行体（裸 `startSession()`）收归研究侧。
     scoped.effect(() => installSessionNewOwnership(clientUiWorkspaceOf(scoped), () => {
-      startResearch(undefined, getSidebarWorkspacePath?.() ?? undefined)
+      startResearch(undefined, getSidebarWorkspacePath() ?? undefined)
     }), 'deep-research-pack: native session.new ownership')
     // ── Composer / 首屏 / 左栏会话行槽位 ──
     scoped.effect(() => scoped.slots.inject(RESEARCH_DEFAULTS_SLOT, () => scoped.slots.register({
@@ -384,7 +376,9 @@ export function apply(ctx: ClientContext): void {
         // BUG-652：回调注入必须收窄参数面——带可选参数的 revealStatusTab 若直接透传，
         // 组件里的 `onClick={props.openStatus}` 会把 React 事件对象当成 expectedSessionId。
         openStatus: (expectedSessionId?: SessionId) => { revealStatusTab(expectedSessionId) },
-        openFinal: (targetSessionId: SessionId, path: string) => { openFinal(targetSessionId, path, targetSessionId, { preferFullscreen: true }) },
+        openFinal: (targetSessionId: SessionId, path: string) => {
+          openFinal(targetSessionId, path, targetSessionId, { preferFullscreen: true })
+        },
         backToChat: closePanelUnchecked,
         startResearch: (prompt?: string) => { startResearch(prompt) },
         readStoredSessionId: () => readCurrentSessionId(localStorage.getItem(CURRENT_SESSION_KEY)),
@@ -460,11 +454,10 @@ export function apply(ctx: ClientContext): void {
     })
 
     scoped.effect(() => scoped.slots.inject(RESEARCH_HEADER_PILL_SLOT, () => scoped.slots.register({
-      name: RESEARCH_HEADER_PILL_SLOT,
-      id: RESEARCH_HEADER_PILL_ID,
-      order: 15,
-      locale: 'deepResearchPack',
-      inject: () => ({ follow, openStatus: (expectedSessionId?: SessionId) => { revealStatusTab(expectedSessionId) }, openFinal, runSource }),
+      name: RESEARCH_HEADER_PILL_SLOT, id: RESEARCH_HEADER_PILL_ID, order: 15, locale: 'deepResearchPack',
+      inject: () => ({
+        follow, openStatus: (expectedSessionId?: SessionId) => { revealStatusTab(expectedSessionId) }, openFinal, runSource,
+      }),
     }, ResearchHeaderPill)), 'deep-research-pack: research header pill')
 
     scoped.effect(() => scoped.uiConversation.events.register(researchTurnDefinition), 'deep-research-pack: milestone turn definition')
@@ -492,7 +485,7 @@ export function apply(ctx: ClientContext): void {
     scoped.effect(() => {
       const controller = new AbortController()
       void ensureProductWorkspace(controller.signal)
-      return () => controller.abort()
+      return () => { controller.abort() }
     }, 'deep-research-pack: product workspace boot')
   })
 }

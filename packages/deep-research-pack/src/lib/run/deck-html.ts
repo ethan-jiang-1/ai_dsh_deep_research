@@ -215,15 +215,15 @@ export function renderDeckHtml(brief: BriefDocument, labels: DeckHtmlLabels = DE
   // Slide 3..N: Comparisons (each comparison block or combined cleanly)
   for (const comp of brief.comparisons) {
     const isBars = comp.kind === 'bars' || comp.kind === 'stages'
-    const entityCol = labels.entityCol ?? DEFAULT_DECK_LABELS.entityCol!
-    const metricCol = labels.metricCol ?? DEFAULT_DECK_LABELS.metricCol!
-    const trapCol = labels.trapCol ?? DEFAULT_DECK_LABELS.trapCol!
+    const entityCol = labels.entityCol ?? DEFAULT_DECK_LABELS.entityCol ?? 'Entity'
+    const metricCol = labels.metricCol ?? DEFAULT_DECK_LABELS.metricCol ?? 'Metric'
+    const trapCol = labels.trapCol ?? DEFAULT_DECK_LABELS.trapCol ?? 'Watchout'
     const aligned = isBars ? null : alignComparisonTable(comp, metricCol)
     const colsHtml = aligned !== null
       ? `<thead><tr><th>${escapeHtml(entityCol)}</th>${aligned.columns.map(c => `<th>${escapeHtml(c)}</th>`).join('')}<th>${escapeHtml(trapCol)}</th></tr></thead>`
       : ''
 
-    const bodyHtml = isBars
+    const bodyHtml = aligned === null
       ? `<div class="bars-list">${comp.rows.map((row) => {
         const pct = clampBarPct(row.barPct)
         const tone = row.barTone ?? 'accent'
@@ -240,7 +240,7 @@ export function renderDeckHtml(brief: BriefDocument, labels: DeckHtmlLabels = DE
             </div>`
       }).join('\n')}</div>`
       : `<div class="table-wrap"><table class="matrix-table">${colsHtml}<tbody>${comp.rows.map((row) => {
-        const cells = aligned!.padRow(row).map(c => `<td>${escapeHtml(c)}</td>`).join('')
+        const cells = aligned.padRow(row).map(c => `<td>${escapeHtml(c)}</td>`).join('')
         const trapCell = row.trap
           ? `<span class="trap-pill">${escapeHtml(row.trap)}</span>`
           : (row.tag ? `<span class="row-tag">${escapeHtml(row.tag)}</span>` : '—')
@@ -297,7 +297,7 @@ export function renderDeckHtml(brief: BriefDocument, labels: DeckHtmlLabels = DE
     ? `<div class="priorities-box"><strong>${escapeHtml(labels.prioritiesLabel)}</strong><ul>${brief.boundaries.nextPriorities.map(p => `<li>${escapeHtml(p)}</li>`).join('')}</ul></div>`
     : ''
 
-  const tierBreakdownLabel = labels.tierBreakdownLabel ?? DEFAULT_DECK_LABELS.tierBreakdownLabel!
+  const tierBreakdownLabel = labels.tierBreakdownLabel ?? DEFAULT_DECK_LABELS.tierBreakdownLabel ?? ''
   slides.push(`
     <section class="slide" data-slide="${String(slides.length + 1)}">
       <header class="slide-head">

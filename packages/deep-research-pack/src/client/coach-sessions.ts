@@ -5,6 +5,7 @@
 // 服务经 `ctx.get` 读取（Cordis：直接属性访问会触发 inject 守卫）。
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import { translateZh, type PackTranslate } from '../lib/shared/i18n.ts'
+import { errorDetailOf } from '../lib/shared/error-detail.ts'
 import { mintUuid } from '../lib/shared/uuid.ts'
 import { reportClientSoftError } from './dsh-seam.ts'
 import { en, zh } from './locales.ts'
@@ -119,7 +120,10 @@ export function createCoachSessions(ctx: { get(name: string): unknown }, remote:
     await migrateCoachTitles(sessions, remote, t)
   }
 
-  const ensureCoachSession = async (currentSessionId: SessionId, draftKey: string): Promise<{ id: SessionId; reference: CoachReference }> => {
+  const ensureCoachSession = async (
+    currentSessionId: SessionId,
+    draftKey: string,
+  ): Promise<{ id: SessionId; reference: CoachReference }> => {
     const sessions = ctx.get('sessions') as CoachSessionService | undefined
     if (sessions === undefined) throw new Error(t('sessionsUnavailable'))
     const workspaces = ctx.get('workspaces') as CoachWorkspaceService | undefined
@@ -158,7 +162,7 @@ export function createCoachSessions(ctx: { get(name: string): unknown }, remote:
         { requestId: typedRequestId, sessionId, mode: 'queue', content: [{ type: 'text' as const, text }] },
         NEVER_ABORTED,
       )
-      return result.ok ? { ok: true } : { ok: false, detail: String(result.error ?? 'prompt rejected') }
+      return result.ok ? { ok: true } : { ok: false, detail: errorDetailOf(result.error, 'prompt rejected') }
     } catch (cause) {
       return { ok: false, detail: String(cause), uncertain: true }
     }

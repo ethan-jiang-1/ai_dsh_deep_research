@@ -14,6 +14,8 @@ import { dirname, join, relative } from 'node:path';
 export function isPinAgreementExcluded(f) {
   return f.startsWith('vendor/')
     || f === 'pnpm-lock.yaml'
+    // Stores superproject blame-ignore SHAs rather than vendor submodule pin commitments.
+    || f === '.git-blame-ignore-revs'
     || (f.startsWith('notes/') && f !== 'notes/README.md' && f !== 'notes/AGENTS.md')
     || f.startsWith('_backlog/_archived/')
     || f.startsWith('tests/fixtures/run-state/')

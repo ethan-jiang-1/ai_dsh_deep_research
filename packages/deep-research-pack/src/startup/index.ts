@@ -45,7 +45,7 @@ export function apply(ctx: Context): void {
   ctx.effect(() => {
     const controller = new AbortController()
     void runStartup(ctx, controller.signal)
-    return () => controller.abort()
+    return () => { controller.abort() }
   }, 'deep-research-startup: product host startup')
 }
 

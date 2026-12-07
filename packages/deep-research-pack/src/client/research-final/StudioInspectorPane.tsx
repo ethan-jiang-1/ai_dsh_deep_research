@@ -6,7 +6,6 @@ import { Button, LinkIconMedium, SegmentedControl, Tag } from '@deepseek-ai/dsh-
 import type { TranslateNS } from '@deepseek-ai/dsh-client-ui-slots'
 import type { ClaimsAuditSummary } from '../../lib/run/claims-verdicts.ts'
 import type { EvidencePreviewEntry } from '../../lib/run/evidence-preview.ts'
-import type { CockpitLocaleKey } from '../locales/zh-cockpit.ts'
 import { ClaimsAuditView } from './ClaimsAuditView.tsx'
 import css from '../ResearchFinalTab.module.css'
 
@@ -99,7 +98,7 @@ export function StudioInspectorPane(props: StudioInspectorPaneProps): ReactNode 
                 </Tag>
               )}
               {inspectedEntry.summary.sourceTier !== null && (
-                <Tag tone="outline">{t(`evidenceTier_${inspectedEntry.summary.sourceTier}` as CockpitLocaleKey)}</Tag>
+                <Tag tone="outline">{t(`evidenceTier_${inspectedEntry.summary.sourceTier}`)}</Tag>
               )}
               {inspectedEntry.summary.publisher !== null && (
                 <Tag tone="quiet">{inspectedEntry.summary.publisher}</Tag>
@@ -114,7 +113,7 @@ export function StudioInspectorPane(props: StudioInspectorPaneProps): ReactNode 
               </div>
             )}
             <div className={css.hoverCardActions}>
-              <Button variant="outline" size="sm" onClick={() => onOpenEvidenceSplit(inspectedRelPath)}>
+              <Button variant="outline" size="sm" onClick={() => { onOpenEvidenceSplit(inspectedRelPath) }}>
                 {t('finalCitationOpenSplit')}
               </Button>
               {inspectedEntry.summary.sourceUrl !== null && (

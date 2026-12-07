@@ -5,6 +5,7 @@
  */
 import { isEvidenceCardName } from '../run/artifact-content.ts'
 import type { PackTranslate } from '../shared/i18n.ts'
+import { asRecord } from '../shared/text-fold.ts'
 import { parseCommandOutcome, type DefaultsValue } from '../workspace/research-defaults.ts'
 
 export type ResearchRefTarget =
@@ -27,7 +28,11 @@ export interface DefaultsCommandOptionSpec {
 
 const EVIDENCE_TOKEN_RE = /^@?((?:archive\/|_abandoned\/)?drt_([\w.-]+))\/evidence\/([^/\s]+\.md)$/
 const PLAN_NODE_TOKEN_RE = /^@?((?:archive\/|_abandoned\/)?drt_([\w.-]+))\/([WN][1-9]\d*(?:\.[1-9]\d*)*)$/
-const INLINE_REF_RE = /@?(?:archive\/|_abandoned\/)?drt_([\w.-]+)\/(?:evidence\/([^\s/,;:!?()[\]{}"'`]+?\.md)(?=$|\.(?![A-Za-z0-9_-])|[\s,;:!?()[\]{}"'`]|[^ -~])|([WN][1-9]\d*(?:\.[1-9]\d*)*))/g
+const INLINE_REF_RE = new RegExp(
+  '@?(?:archive\\/|\\_abandoned\\/)?drt_([\\w.-]+)\\/(?:evidence\\/([^\\s/,;:!?()[\\]{}"\'`]+?\\.md)'
+  + '(?=$|\\.(?![A-Za-z0-9_-])|[\\s,;:!?()[\\]{}"\'`]|[^ -~])|([WN][1-9]\\d*(?:\\.[1-9]\\d*)*))',
+  'g',
+)
 
 /**
  * 解析单条研究引用（支持 `@drt_<slug>/evidence/<card>.md` 与 `@drt_<slug>/W<n>[.<m>]` / `N<n>[.<m>]`，可省略 `@`）。
@@ -72,7 +77,8 @@ export function findNextResearchRef(text: string, from: number): ResearchRefMatc
     const raw = match[0]
     const start = match.index
     // 若前面紧贴单词字符（非空白/标点/中文边界），跳过误命中。
-    if (start > 0 && /[A-Za-z0-9_/\\-]/.test(text[start - 1]!)) continue
+    const prev = start > 0 ? text.charAt(start - 1) : ''
+    if (prev !== '' && /[A-Za-z0-9_/\\-]/.test(prev)) continue
     const target = parseResearchRefToken(raw)
     if (target !== null) {
       return { start, end: start + raw.length, target }
@@ -153,15 +159,21 @@ export function defaultsCommandLineForOption(
   }
 }
 
+export interface DefaultsCommandValueLike {
+  readonly result?: { readonly kind?: string; readonly text?: string } | undefined
+  readonly kind?: string
+  readonly text?: string
+}
+
 /** 解释 `remote.commands.execute('/research-defaults …')` 返回值：RPC 与命令层任一失败均显性返回 `{ ok: false, error }`（BUG-470）。 */
 export function interpretDefaultsCommandResult(result: {
   readonly ok: boolean
-  readonly value?: { readonly result?: { readonly kind?: string; readonly text?: string } | undefined; readonly kind?: string; readonly text?: string } | undefined
-  readonly error?: { readonly message?: string } | unknown
+  readonly value?: DefaultsCommandValueLike | undefined
+  readonly error?: unknown
 }): { readonly ok: boolean; readonly error?: string } {
   if (!result.ok) {
-    const err = result.error as { readonly message?: string } | undefined
-    return { ok: false, error: err?.message ?? 'command failed' }
+    const err = asRecord(result.error)
+    return { ok: false, error: typeof err?.message === 'string' ? err.message : 'command failed' }
   }
   const inner = result.value?.result ?? result.value
   const text = typeof inner?.text === 'string' ? inner.text : ''

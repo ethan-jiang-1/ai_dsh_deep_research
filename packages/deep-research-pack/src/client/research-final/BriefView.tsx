@@ -35,6 +35,21 @@ function BriefEvidenceRef(props: {
   )
 }
 
+function OptionalBriefEvidenceRef(props: {
+  readonly refPath: string | undefined
+  readonly onOpenEvidence: (relPath: string) => void
+  readonly t: TranslateNS<'deepResearchPack'>
+}): ReactNode {
+  if (props.refPath === undefined) return null
+  return (
+    <BriefEvidenceRef
+      refPath={props.refPath}
+      label={props.t('finalBriefOpenSource', { ref: props.refPath })}
+      onOpenEvidence={props.onOpenEvidence}
+    />
+  )
+}
+
 export interface BriefViewProps {
   readonly brief: BriefDocument
   readonly onOpenEvidence: (relPath: string) => void
@@ -131,7 +146,15 @@ export function downloadBriefDeckHtml(
   setTimeout(() => { URL.revokeObjectURL(url) }, 1000)
 }
 
-export function BriefView({ brief, onOpenEvidence, t, slideMode, slideIndex, onSlideModeChange, onSlideIndexChange }: BriefViewProps): ReactNode {
+export function BriefView({
+  brief,
+  onOpenEvidence,
+  t,
+  slideMode,
+  slideIndex,
+  onSlideModeChange,
+  onSlideIndexChange,
+}: BriefViewProps): ReactNode {
   const [localSlideMode, setLocalSlideMode] = useState(false)
   const [localSlideIndex, setLocalSlideIndex] = useState(0)
   const controlled = slideMode !== undefined || slideIndex !== undefined
@@ -208,9 +231,7 @@ export function BriefView({ brief, onOpenEvidence, t, slideMode, slideIndex, onS
                   <p className={css.boxBody}>{item.reality}</p>
                 </div>
                 {item.impact !== '' && <div className={css.impactNote}>{item.impact}</div>}
-                {item.evidenceRef !== undefined && (
-                  <BriefEvidenceRef refPath={item.evidenceRef} label={t('finalBriefOpenSource', { ref: item.evidenceRef })} onOpenEvidence={onOpenEvidence} />
-                )}
+                <OptionalBriefEvidenceRef refPath={item.evidenceRef} onOpenEvidence={onOpenEvidence} t={t} />
               </article>
             ))}
           </div>
@@ -317,9 +338,7 @@ export function BriefView({ brief, onOpenEvidence, t, slideMode, slideIndex, onS
                   <span className={css.flipLabel}>{t('finalBriefTriggerLabel')}</span>
                   <span>{item.triggerToFlip}</span>
                 </div>
-                {item.evidenceRef !== undefined && (
-                  <BriefEvidenceRef refPath={item.evidenceRef} label={t('finalBriefOpenSource', { ref: item.evidenceRef })} onOpenEvidence={onOpenEvidence} />
-                )}
+                <OptionalBriefEvidenceRef refPath={item.evidenceRef} onOpenEvidence={onOpenEvidence} t={t} />
               </article>
             ))}
           </div>
@@ -412,7 +431,8 @@ export function BriefView({ brief, onOpenEvidence, t, slideMode, slideIndex, onS
   // oxlint-disable-next-line react-hooks/exhaustive-deps -- setters close over latest props/state for current slide
   }, [mode, safeIndex, totalSlides])
 
-  const visibleSlides = mode ? [slides[safeIndex]!] : slides
+  const currentSlide = slides[safeIndex]
+  const visibleSlides = mode && currentSlide !== undefined ? [currentSlide] : slides
 
   return (
     <div className={css.root} data-testid="final-brief-view" data-brief-mode={mode ? 'slides' : 'scroll'}>

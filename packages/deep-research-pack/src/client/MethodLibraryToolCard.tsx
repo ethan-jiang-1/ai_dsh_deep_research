@@ -8,7 +8,7 @@ import type { PropsLocale } from '@deepseek-ai/dsh-client-ui-slots'
 import type { ToolCallViewProps } from '@deepseek-ai/dsh-client-ui-tool/client'
 import { cardStateOf, parseArgsObject, stringFieldOfArgsRaw } from '../lib/events/tool-card.ts'
 import { parseMethodHeading } from '../lib/method-library/library-fold.ts'
-import { linesOf } from '../lib/shared/text-fold.ts'
+import { asRecord, linesOf } from '../lib/shared/text-fold.ts'
 import { METHOD_LIBRARY_DEFAULT, METHOD_LIBRARY_REMOVE } from './keys.ts'
 import css from './MethodLibraryToolCard.module.css'
 
@@ -30,8 +30,8 @@ export function MethodLibraryToolCard(props: MethodLibraryToolCardProps): ReactN
   const state = cardStateOf(props.block)
   const settled = 'kind' in props.block
   const source = settled ? props.block.call : props.block
-  const argsRaw = (source !== undefined && source !== null && 'argsRaw' in source ? source.argsRaw : undefined) ?? ''
-  const args = parseArgsObject(argsRaw) as { entry?: unknown; action?: unknown; name?: unknown } | null
+  const argsRaw = (source !== null && 'argsRaw' in source ? source.argsRaw : undefined) ?? ''
+  const args = asRecord(parseArgsObject(argsRaw))
   const entry = typeof args?.entry === 'string' ? args.entry : ''
   const removing = props.toolName === METHOD_LIBRARY_REMOVE
   const defaulting = props.toolName === METHOD_LIBRARY_DEFAULT

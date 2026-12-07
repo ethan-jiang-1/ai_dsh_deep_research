@@ -114,7 +114,7 @@ export function ResearchGraphTab(props: ResearchGraphTabProps): ReactNode {
     const target = cardRefs.current.get(`selected:${scrollRequest.id}`)
       ?? cardRefs.current.get(`list:${scrollRequest.id}`)
     if (target === undefined) return
-    target.scrollIntoView?.({ block: 'nearest' })
+    target.scrollIntoView({ block: 'nearest' })
     setScrollRequest(null)
   }, [scrollRequest, graphView, expandedId])
   const registerCardRef = useCallback((key: string, el: HTMLElement | null): void => {
@@ -150,7 +150,7 @@ export function ResearchGraphTab(props: ResearchGraphTabProps): ReactNode {
     while (!seen.has(current)) {
       seen.add(current)
       const parent = planNodeById.get(current)?.parent
-      if (parent === undefined || parent === null || parent === '' || !planNodeById.has(parent)) return current
+      if (parent === undefined || parent === '' || !planNodeById.has(parent)) return current
       current = parent
     }
     return current
@@ -202,13 +202,10 @@ export function ResearchGraphTab(props: ResearchGraphTabProps): ReactNode {
         id: planNode.id,
         label: planNode.kind ?? planNode.id,
         subject: planNode.question ?? planNode.output ?? '',
-        ...(owner !== undefined ? { ownerName: owner } : {}),
-        status: task?.status ?? 'unplanned',
+        ...(owner !== undefined ? { ownerName: owner } : {}), status: task?.status ?? 'unplanned',
         blockedBy: planNode.deps,
-        ...(task !== undefined ? { task } : {}),
-        planNode,
-        ...(member !== undefined ? { member } : {}),
-        ...(running !== undefined ? { running } : {}),
+        ...(task !== undefined ? { task } : {}), planNode,
+        ...(member !== undefined ? { member } : {}), ...(running !== undefined ? { running } : {}),
         ...(attentionItem !== undefined ? { attention: attentionItem } : {}),
         state,
       }
@@ -217,15 +214,12 @@ export function ResearchGraphTab(props: ResearchGraphTabProps): ReactNode {
       const { owner, member, running, attentionItem } = resolveExec(task)
       return {
         id: task.id,
-        label: task.subject ?? task.id,
-        subject: task.subject ?? '',
-        ...(owner !== undefined ? { ownerName: owner } : {}),
-        status: task.status,
+        label: task.subject !== '' ? task.subject : task.id,
+        subject: task.subject,
+        ...(owner !== undefined ? { ownerName: owner } : {}), status: task.status,
         blockedBy: task.blockedBy,
-        task,
-        ...(member !== undefined ? { member } : {}),
-        ...(running !== undefined ? { running } : {}),
-        ...(attentionItem !== undefined ? { attention: attentionItem } : {}),
+        task, ...(member !== undefined ? { member } : {}),
+        ...(running !== undefined ? { running } : {}), ...(attentionItem !== undefined ? { attention: attentionItem } : {}),
         state: nodeStateOf(task, running, attentionItem, props.t),
       }
     })
@@ -321,7 +315,8 @@ export function ResearchGraphTab(props: ResearchGraphTabProps): ReactNode {
       onCopy={() => { copyReference(node) }}
       inserted={insertedId === node.id}
       {...(canInsertReference(node.id) ? { onInsertRef: () => { insertReference(node) } } : {})}
-      {...(node.member !== undefined && canOpenMemberSession(node.member) ? { onOpenOwner: () => { openOwner(node.member as DerivedTeamMember<SessionId>) } } : {})}
+      {...(node.member !== undefined && canOpenMemberSession(node.member)
+        ? { onOpenOwner: () => { openOwner(node.member as DerivedTeamMember<SessionId>) } } : {})}
       cardRef={(el) => { registerCardRef(`${slot}:${node.id}`, el) }}
       children={node.planNode !== undefined ? childrenByParent.get(node.planNode.id) ?? [] : []}
       childStateOf={childStateOf}
@@ -409,7 +404,7 @@ export function ResearchGraphTab(props: ResearchGraphTabProps): ReactNode {
 
       {hasPlan && (
         <div className={styles.planLoadedRow}>
-          {props.t('graphPlanLoaded', { version: plan?.version !== undefined ? ` ${String(plan.version)}` : '' })} · {countText(props.t, coverage.planNodes, 'graphCoverageOne', 'graphCoverageOther', { top: String(coverage.topNodes) })} · {teamReady ? coverageLineOf(coverage, props.t) : props.t('graphWaitingTeam')}
+          {props.t('graphPlanLoaded', { version: plan?.version !== undefined ? ` ${plan.version}` : '' })} · {countText(props.t, coverage.planNodes, 'graphCoverageOne', 'graphCoverageOther', { top: String(coverage.topNodes) })} · {teamReady ? coverageLineOf(coverage, props.t) : props.t('graphWaitingTeam')}
           {planLoadedAt !== null ? props.t('refreshAt', { clock: formatClock(planLoadedAt) }) : ''}
         </div>
       )}
@@ -475,11 +470,15 @@ export function ResearchGraphTab(props: ResearchGraphTabProps): ReactNode {
       {unmappedTasks.length > 0 && (
         <section className={styles.selectedNodeSection}>
           <div className={styles.waveTitle}>{props.t('graphUnplannedTasks')}</div>
-          {unmappedTasks.map(task => (
-            <div key={task.id} className={`${styles.cardBox} ${styles.diffSummary}`}>
-              <strong>{task.id}</strong> · {shortLabel(task.subject ?? task.id, 60)} · {props.t('graphOwner', { name: task.ownerName ?? (task.ownerId !== undefined ? memberById.get(task.ownerId)?.name : undefined) ?? props.t('unassigned') })} · {task.status}
-            </div>
-          ))}
+          {unmappedTasks.map((task) => {
+            const owner = task.ownerName ?? (task.ownerId !== undefined ? memberById.get(task.ownerId)?.name : undefined) ?? props.t('unassigned')
+            return (
+              <div key={task.id} className={`${styles.cardBox} ${styles.diffSummary}`}>
+                <strong>{task.id}</strong> · {shortLabel(task.subject !== '' ? task.subject : task.id, 60)}
+                {' · '}{props.t('graphOwner', { name: owner })} · {task.status}
+              </div>
+            )
+          })}
         </section>
       )}
 

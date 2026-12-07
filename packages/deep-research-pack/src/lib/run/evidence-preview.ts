@@ -235,7 +235,7 @@ function stripMarkdownLinks(raw: string): string {
         }
       }
     }
-    out += raw[i]
+    out += raw.charAt(i)
     i += 1
   }
   return out
@@ -281,8 +281,8 @@ export function activeTocHeadingIndex(offsets: readonly number[], thresholdPx = 
   if (offsets.length === 0) return 0
   let active = 0
   for (let i = 0; i < offsets.length; i += 1) {
-    const off = offsets[i]!
-    if (!Number.isFinite(off)) continue
+    const off = offsets[i]
+    if (off === undefined || !Number.isFinite(off)) continue
     if (off <= thresholdPx) active = i
     else break
   }

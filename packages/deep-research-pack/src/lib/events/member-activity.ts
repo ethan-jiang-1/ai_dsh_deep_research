@@ -11,7 +11,7 @@
  * `data.message.isError === true` + "Error: " 文本前缀（WebError/WEB_BLOCKED_URL 实例）。
  */
 
-import { argValueOf, contentTextParts, normalizeQueries } from './journal-wire.ts'
+import { argValueOf, contentTextParts, readJournalToolEnvelope } from './journal-wire.ts'
 import { translateZh, type PackTranslate } from '../shared/i18n.ts'
 
 /** 一条队员动作行。 */
@@ -32,19 +32,7 @@ export interface MemberActivitySummary {
 /** 尾部保留行数（与 activity-fold 同窗——一屏能扫完）。 */
 const MAX_ROWS = 30
 
-/** journal 事件的最小形状（wire 事件；只取折算要用的字段）。 */
-interface EventLike {
-  readonly type?: unknown
-  readonly time?: unknown
-  readonly data?: {
-    readonly name?: unknown
-    readonly arguments?: unknown
-    readonly message?: {
-      readonly isError?: unknown
-      readonly content?: unknown
-    } | undefined
-  } | undefined
-}
+/** 失败 result 字段读取。 */
 
 /** 从 call 的 arguments 取字符串字段；截断 JSON / 非字符串 / 空串 → undefined。
  *  解析核 = journal-wire.argValueOf（共享正本）；本包装保留本件的哨兵语义（空串拒收——
@@ -73,32 +61,21 @@ export function foldMemberActivity(events: readonly unknown[], t: PackTranslate 
   let fetchCount = 0
   let errorCount = 0
   for (const event of events) {
-    if (typeof event !== 'object' || event === null) continue
-    const e = event as EventLike
-    const time = typeof e.time === 'string' ? e.time : undefined
-    if (e.type === 'tool/call') {
-      const name = e.data?.name
-      if (name === 'web_search') {
-        const list = normalizeQueries(argValueOf(e.data?.arguments, 'queries'))
-        if (list.length > 0) {
-          searchCount++
-          rows.push({ icon: '🔍', text: t('activitySearch', { queries: list.join(' · ').slice(0, 40) }), time })
-        }
-      } else if (name === 'web_fetch') {
-        const url = argOf(e.data?.arguments, 'url')
-        if (url !== undefined) {
-          fetchCount++
-          rows.push({ icon: '🌐', text: t('activityFetch', { url: url.slice(0, 60) }), time })
-        }
+    const entry = readJournalToolEnvelope(event)
+    if (entry === null) continue
+    if (entry.kind === 'tool/call' && entry.name === 'web_search' && entry.searchQueries !== null) {
+      searchCount++
+      rows.push({ icon: '🔍', text: t('activitySearch', { queries: entry.searchQueries }), time: entry.time })
+    } else if (entry.kind === 'tool/call' && entry.name === 'web_fetch') {
+      const url = argOf(entry.args, 'url')
+      if (url !== undefined) {
+        fetchCount++
+        rows.push({ icon: '🌐', text: t('activityFetch', { url: url.slice(0, 60) }), time: entry.time })
       }
-      // 其他工具（read/write/edit/team_*/spawn…）：v1 不出行（用户定夺的粒度边界）
-    } else if (e.type === 'tool/result') {
-      if (e.data?.message?.isError === true) {
-        errorCount++
-        rows.push({ icon: '⚠️', text: t('activityFailed', { text: errorTextOf(e.data.message.content, t).slice(0, 70) }), time })
-      }
+    } else if (entry.kind === 'tool/result' && entry.message?.isError === true) {
+      errorCount++
+      rows.push({ icon: '⚠️', text: t('activityFailed', { text: errorTextOf(entry.message.content, t).slice(0, 70) }), time: entry.time })
     }
-    // 其余事件类型（step/turn/session/user/system/assistant…）：噪音，不出行
   }
   return { rows: rows.slice(-MAX_ROWS), searchCount, fetchCount, errorCount }
 }

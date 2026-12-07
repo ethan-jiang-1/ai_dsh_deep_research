@@ -1,0 +1,14 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "extends": ["./.oxlintrc.json"],
+  "options": {
+    "reportUnusedDisableDirectives": "allow",
+    "typeAware": false
+  },
+  "ignorePatterns": [
+    "packages/deep-research-pack/lib/**",
+    "**/node_modules/**",
+    "vendor/**",
+    "tests/fixtures/vendor-artifacts/**"
+  ]
+}

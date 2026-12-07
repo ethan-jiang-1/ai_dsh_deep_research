@@ -57,7 +57,8 @@ export function resolveEffectiveWorkspacePath(
 ): string | null {
   const normalized = normalizeWorkspacePath(selectedPath)
   if (normalized === null) return null
-  if (!Array.isArray(items) || phase === 'pending') return normalized
+  const rawItems: unknown = items
+  if (!Array.isArray(rawItems) || items === undefined || phase === 'pending') return normalized
   if (items.length <= 1) return null
   const matched = items.find(ws => normalizeWorkspacePath(ws.path) === normalized)
   return matched !== undefined ? matched.path : null

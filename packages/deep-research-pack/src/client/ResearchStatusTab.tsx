@@ -24,7 +24,7 @@ import { blueprintTracksOf, collectStatusNotices, criticHealingStateOf, planIssu
 import { useStatusFeed } from './research-status/useStatusFeed.ts'
 import { ResearchGraphTab } from './ResearchGraphTab.tsx'
 import { useObservedSessionId } from './session-observation.ts'
-import { isDockedFullscreenTabInfo } from './rightbar-nav.ts'
+import { isDockedFullscreenTabInfo, useOptionalTabInfo } from './rightbar-nav.ts'
 import { appendPayloadOf, insertDraftText, useOptionalDraft } from './research-final/prefill.ts'
 import css from './research-status/status.module.css'
 export type { FollowTarget, JournalFrame, RequestedStatusViewStore, ResearchStatusTabInjected, ResearchStatusTabProps, ResearchStatusTitleInjected, StatusViewRequest } from './research-status/types.ts'
@@ -41,9 +41,7 @@ export function ResearchStatusTab(props: ResearchStatusTabProps): ReactNode {
   const viewSwitchId = useId()
   // BUG-653：队员子会话观察其持久父 Lead 会话，与 useStatusFeed 保持同源解算。
   const observedSessionId = useObservedSessionId(props.useSession, props.sessionId)
-  const tabInfo = typeof (props as { useTabInfo?: () => { panel?: { readonly isFloating?: boolean }; tab?: { actions?: { bindCommands?: (c: { refresh: () => void }) => () => void } }; sidebar?: { readonly fullscreen?: boolean } } }).useTabInfo === 'function'
-    ? (props as { useTabInfo: () => { panel?: { readonly isFloating?: boolean }; tab?: { actions?: { bindCommands?: (c: { refresh: () => void }) => () => void } }; sidebar?: { readonly fullscreen?: boolean } } }).useTabInfo()
-    : undefined
+  const tabInfo = useOptionalTabInfo(props)
   const isFullscreen = isDockedFullscreenTabInfo(tabInfo)
   const inputActions = props.inputActions
   const currentDraft = useOptionalDraft(props)
@@ -220,7 +218,7 @@ export function ResearchStatusTab(props: ResearchStatusTabProps): ReactNode {
       if (scanSettled) hitl2ArmedSessionRef.current = observedSessionId
       return
     }
-    if (hitl2ArmedSessionRef.current !== observedSessionId || reviewDraftPath === null) return
+    if (hitl2ArmedSessionRef.current !== observedSessionId) return
     const key = `${observedSessionId}:${reviewDraftPath}:${hitl.since ?? ''}:${String(face?.versions ?? 0)}`
     if (hitl2AutoOpenedRef.current === key) return
     hitl2AutoOpenedRef.current = key
@@ -286,7 +284,7 @@ export function ResearchStatusTab(props: ResearchStatusTabProps): ReactNode {
             retryLabel={retryLabel}
             retryFeedbackText={retryFeedbackText}
             onRetry={retry}
-            onAskLead={inputActions !== undefined ? askLeadForStatus : undefined}
+            onAskLead={askLeadForStatus}
             t={props.t}
           />
 
@@ -299,7 +297,11 @@ export function ResearchStatusTab(props: ResearchStatusTabProps): ReactNode {
 
           {/* 第一看：阶段自适应态势焦点卡 */}
           <section
-            className={`${css.focusHero}${focusPhase === 'hitl1' || focusPhase === 'hitl2' || focusPhase === 'hitl_other' || criticHealing === 'healing' ? ` ${css.focusHeroWarn}` : focusPhase === 'delivered' ? ` ${css.focusHeroSuccess}` : ''}`}
+            className={`${css.focusHero}${
+              focusPhase === 'hitl1' || focusPhase === 'hitl2' || focusPhase === 'hitl_other' || criticHealing === 'healing'
+                ? ` ${css.focusHeroWarn}`
+                : focusPhase === 'delivered' ? ` ${css.focusHeroSuccess}` : ''
+            }`}
             data-testid="research-focus-hero"
             data-focus-phase={focusPhase}
           >
@@ -321,7 +323,7 @@ export function ResearchStatusTab(props: ResearchStatusTabProps): ReactNode {
                     variant="primary"
                     size="sm"
                     data-testid="status-hero-review-final"
-                    onClick={() => { props.openFinal(observedSessionId as NonNullable<typeof observedSessionId>, reviewDraftPath, props.sessionId) }}
+                    onClick={() => { props.openFinal(observedSessionId, reviewDraftPath, props.sessionId) }}
                   >
                     {props.t('statusReviewFinal')}
                   </Button>
@@ -331,7 +333,7 @@ export function ResearchStatusTab(props: ResearchStatusTabProps): ReactNode {
                     variant="primary"
                     size="sm"
                     data-testid="status-hero-open-final"
-                    onClick={() => { props.openFinal(observedSessionId as NonNullable<typeof observedSessionId>, delivery.path, props.sessionId) }}
+                    onClick={() => { props.openFinal(observedSessionId, delivery.path, props.sessionId) }}
                   >
                     {props.t('statusOpenFinal')}
                   </Button>
@@ -364,14 +366,19 @@ export function ResearchStatusTab(props: ResearchStatusTabProps): ReactNode {
           )}
 
           {focusPhase === 'hitl1' && face?.protocol !== undefined && (
-            <ProtocolCard protocol={face.protocol} hitlPending questionLine={face.questionLine} tracks={blueprintTracks} onRetry={retry} t={props.t} />
+            <ProtocolCard
+              protocol={face.protocol} hitlPending questionLine={face.questionLine} tracks={blueprintTracks} onRetry={retry} t={props.t}
+            />
           )}
 
           {/* 第二看：7 阶微轨 + 证据摘要 + 可视化信源含金量与真议题覆盖矩阵 */}
           <TrackRail anchors={anchors} steps={steps} faceVersions={face?.versions ?? null} hitlPending={hitl.pending} t={props.t} />
 
           {focusPhase !== 'hitl1' && face?.protocol !== undefined && (
-            <ProtocolCard protocol={face.protocol} hitlPending={false} questionLine={face.questionLine} tracks={blueprintTracks} onRetry={retry} t={props.t} />
+            <ProtocolCard
+              protocol={face.protocol} hitlPending={false} questionLine={face.questionLine}
+              tracks={blueprintTracks} onRetry={retry} t={props.t}
+            />
           )}
 
           {passedCount > 0 && (
@@ -424,7 +431,7 @@ export function ResearchStatusTab(props: ResearchStatusTabProps): ReactNode {
               {...(observedSessionId !== undefined && runDir !== null && props.openEvidence !== undefined
                 ? {
                   onOpenEvidence: (cardFile: string) => {
-                    props.openEvidence?.(observedSessionId as NonNullable<typeof observedSessionId>, runDir, cardFile, props.sessionId)
+                    props.openEvidence?.(observedSessionId, runDir, cardFile, props.sessionId)
                   },
                 }
                 : {})}

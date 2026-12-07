@@ -8,7 +8,7 @@
  */
 
 import { askKindOf } from '../events/hitl-fold.ts'
-import { argsObjectOf, TOOL_PATH_FIELDS, WRITE_TOOLS } from '../events/journal-wire.ts'
+import { argsObjectOf, extractSlugFromToolArgs, WRITE_TOOLS } from '../events/journal-wire.ts'
 import { RUN_SLUG } from './run-context.ts'
 
 /** journal 事件的最小形状（wire 事件；只取折算要用的字段）。 */
@@ -31,33 +31,10 @@ interface SessionBinding {
   readonly kickoffSeen: boolean
 }
 
-/** 真实路径字段（正文/示例里的 `drt_` 不算绑定，BUG-090）。 */
-const PATH_FIELDS = TOOL_PATH_FIELDS
-
-function pathStringsOf(value: unknown, out: string[]): void {
-  if (typeof value === 'string') { out.push(value); return }
-  if (Array.isArray(value)) { for (const item of value) pathStringsOf(item, out); return }
-  if (value !== null && typeof value === 'object') {
-    for (const [key, nested] of Object.entries(value)) {
-      if ((PATH_FIELDS as readonly string[]).includes(key)) pathStringsOf(nested, out)
-    }
-  }
-}
-
 /** 从工具参数的真实路径字段里找 `drt_<slug>/`（路径段边界；content/pattern 正文不参与）。
- *  解析核 = journal-wire.argsObjectOf；本件哨兵 = undefined（缺/截断不算绑定）。 */
+ *  解析核 = journal-wire.extractSlugFromToolArgs；本件哨兵 = undefined（缺/截断不算绑定）。 */
 export function slugInArgs(name: string, args: unknown): string | undefined {
-  const obj = argsObjectOf(args)
-  if (obj === null) return undefined
-  const paths: string[] = []
-  for (const field of PATH_FIELDS) if (field in obj) pathStringsOf(obj[field], paths)
-  // glob 的 pattern 是路径 glob；grep 的 pattern 是搜索词（不参与绑定）。
-  if (name === 'glob' && typeof obj.pattern === 'string') paths.push(obj.pattern)
-  for (const raw of paths) {
-    const m = /(?:^|[\\/])drt_([^\\/\s]+)[\\/]/.exec(raw.replace(/\\/g, '/'))
-    if (m !== null && RUN_SLUG.test(m[1] ?? '')) return m[1]
-  }
-  return undefined
+  return extractSlugFromToolArgs(name, args, RUN_SLUG) ?? undefined
 }
 
 /** 立项语义动作判定（BUG-001）：ask_user_question 调用，或 skill 调用加载 research-brief。 */

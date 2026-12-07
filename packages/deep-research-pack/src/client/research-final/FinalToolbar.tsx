@@ -54,7 +54,10 @@ export function finalToolbarMetaOf(input: {
   readonly noticeKey: (typeof NOTICE_KEY)[Exclude<FinalNotice, null>] | null
   readonly reviewNoticeKey: 'finalReviewConflict' | 'finalReviewUnconfirmed' | null
 } {
-  const { t, showingBrief, showingReader, showingDraft, hasReader, fallback, versions, hasDraft, view, shownVersion, reviewVerdict, decisionNotice } = input
+  const {
+    t, showingBrief, showingReader, showingDraft, hasReader, fallback, versions, hasDraft,
+    view, shownVersion, reviewVerdict, decisionNotice,
+  } = input
   const reviewStateKey = REVIEW_STATE_KEY[reviewVerdict]
   const reviewStateCopy = reviewStateKey === null ? null : t(reviewStateKey)
   const stateText = reviewStateCopy ?? (showingBrief
@@ -109,9 +112,11 @@ export interface FinalToolbarProps {
 
 export function FinalToolbar(props: FinalToolbarProps): ReactNode {
   const {
-    displayedPath, view, showingBrief = false, showingReader, hasBrief = false, hasReader, hasAudit, claimsCount,
-    stateText, stateWarn, draftToggleLabel, isFullscreen, isCompactViewport = false, isFloating = false, showTocToggle, showClaimsTab = true, versions = 0, availableVersions, shownVersion = null, onSelectVersion,
-    onChangeView, onToggleDraft, onToggleToc, onOpenSplitStatus, onOpenProcess, onExportHtml, onToggleFullscreen, t,
+    displayedPath, view, showingBrief = false, showingReader, hasBrief = false, hasReader, hasAudit,
+    claimsCount, stateText, stateWarn, draftToggleLabel, isFullscreen, isCompactViewport = false,
+    isFloating = false, showTocToggle, showClaimsTab = true, versions = 0, availableVersions,
+    shownVersion = null, onSelectVersion, onChangeView, onToggleDraft, onToggleToc,
+    onOpenSplitStatus, onOpenProcess, onExportHtml, onToggleFullscreen, t,
   } = props
   const versionOptions = availableVersions !== undefined
     ? availableVersions

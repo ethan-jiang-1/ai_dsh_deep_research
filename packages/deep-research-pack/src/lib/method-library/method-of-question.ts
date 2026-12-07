@@ -66,7 +66,7 @@ function fieldValue(lines: readonly string[], field: string): string | null {
 export function adoptedNameOf(raw: string): string | null {
   const flat = flattenMarkdownInline(raw)
   if (flat === '' || isPlaceholder(flat)) return null
-  const cut = flat.split(/[（(——；;，,。:：]/)[0]?.trim() ?? ''
+  const cut = flat.split(/[（(—；;，,。:：]/)[0]?.trim() ?? ''
   if (cut === '' || isPlaceholder(cut)) return null
   return cut
 }

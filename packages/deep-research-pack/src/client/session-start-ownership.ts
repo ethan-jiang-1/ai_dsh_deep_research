@@ -32,11 +32,12 @@ export function installSessionNewOwnership(
   uiWorkspace: SessionStartTarget,
   onBareStart: () => void,
 ): () => void {
+  // oxlint-disable-next-line typescript/unbound-method -- Captures original method reference to restore cleanly and rebind via .call.
   const original = uiWorkspace.startSession
   originalStartByTarget.set(uiWorkspace, original)
   let active = true
   let inBareStart = false
-  const patched = function patchedStartSession(this: SessionStartTarget, workspaceId?: string, startOptions?: unknown): void {
+  function patched(this: SessionStartTarget, workspaceId?: string, startOptions?: unknown): void {
     if (active && workspaceId === undefined && !inBareStart) {
       inBareStart = true
       try {
@@ -48,10 +49,10 @@ export function installSessionNewOwnership(
     }
     original.call(this, workspaceId, startOptions)
   }
-  uiWorkspace.startSession = patched as SessionStartTarget['startSession']
+  uiWorkspace.startSession = patched
   return () => {
     active = false
-    if (uiWorkspace.startSession === (patched as SessionStartTarget['startSession'])) {
+    if (uiWorkspace.startSession === patched) {
       uiWorkspace.startSession = original
       originalStartByTarget.delete(uiWorkspace)
     }
@@ -68,6 +69,7 @@ export function startSessionUnwrapped(
   workspaceId?: string,
   startOptions?: unknown,
 ): void {
+  // oxlint-disable-next-line typescript/unbound-method -- Captures method ref to rebind with uiWorkspace.
   const direct = originalStartByTarget.get(uiWorkspace) ?? uiWorkspace.startSession
   direct.call(uiWorkspace, workspaceId, startOptions)
 }

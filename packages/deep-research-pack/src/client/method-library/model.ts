@@ -131,7 +131,7 @@ export function draftDirty(input: {
   readonly mode: Mode
   readonly selected: LibraryEntry | null
   readonly selectedBuiltinSource: LibraryEntry | null
-  readonly selectedRunSource: unknown | null
+  readonly selectedRunSource: unknown
 }): boolean {
   const { draft, mode, selected, selectedBuiltinSource, selectedRunSource } = input
   if (draft === null || mode === 'read') return false

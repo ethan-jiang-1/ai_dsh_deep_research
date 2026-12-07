@@ -73,7 +73,7 @@ export function cardStateOf(block: object): CardState {
 /** 解析入参 JSON；截断前缀 → null（调用方回退原文）。 */
 export function parseArgsObject(argsRaw: string): ToolCardArgs | null {
   const obj = argsObjectOf(argsRaw)
-  return obj !== null && !Array.isArray(obj) ? (obj as ToolCardArgs) : null
+  return obj !== null && !Array.isArray(obj) ? obj : null
 }
 
 const JSON_STRING_BODY = String.raw`((?:[^"\\]|\\.)*)`

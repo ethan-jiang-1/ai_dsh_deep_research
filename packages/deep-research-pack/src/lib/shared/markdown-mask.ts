@@ -66,8 +66,8 @@ function stripInlineCommentsInScope(scope: string): string {
   let out = ''
   let i = 0
   while (i < scope.length) {
-    const ch = scope[i]
-    if (ch === '\\' && i + 1 < scope.length && ASCII_PUNCT_RE.test(scope[i + 1] ?? '')) {
+    const ch = scope.charAt(i)
+    if (ch === '\\' && i + 1 < scope.length && ASCII_PUNCT_RE.test(scope.charAt(i + 1))) {
       out += scope.slice(i, i + 2)
       i += 2
       continue
@@ -118,7 +118,9 @@ function scanMarkdownStructure(
   text: string,
   mask: boolean,
 ): { readonly lines: string[]; readonly fenceStates: readonly MarkdownFenceLine[] } {
-  const rawLines = String(text ?? '').replace(/\r\n?/g, '\n').split('\n')
+  const rawText: unknown = text
+  const safeText = typeof rawText === 'string' ? rawText : ''
+  const rawLines = safeText.replace(/\r\n?/g, '\n').split('\n')
   const working = mask ? [...rawLines] : []
   const kinds: LineKind[] = mask ? Array.from<LineKind>({ length: rawLines.length }).fill('other') : []
   const fenceStates: MarkdownFenceLine[] = Array.from(

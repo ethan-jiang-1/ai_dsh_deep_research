@@ -5,6 +5,7 @@
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import { translateZh, type PackTranslate } from '../lib/shared/i18n.ts'
 import { mintUuid } from '../lib/shared/uuid.ts'
+import { errorDetailOf } from '../lib/shared/error-detail.ts'
 
 export interface LeadPromptRemote {
   prompt(input: unknown, signal: AbortSignal): Promise<{ ok: boolean; error?: unknown }>
@@ -20,7 +21,7 @@ export function createLeadPrompt(remote: LeadPromptRemote, t: PackTranslate = tr
       const steer = await remote.prompt({ ...base, mode: 'steer' }, NEVER_ABORTED)
       if (steer.ok) return { ok: true, detail: t('leadSent') }
       const queued = await remote.prompt({ ...base, mode: 'queue' }, NEVER_ABORTED)
-      return queued.ok ? { ok: true, detail: t('leadSent') } : { ok: false, detail: String(queued.error ?? t('unknownError')) }
+      return queued.ok ? { ok: true, detail: t('leadSent') } : { ok: false, detail: errorDetailOf(queued.error, t('unknownError')) }
     } catch (cause) {
       return { ok: false, detail: String(cause) }
     }

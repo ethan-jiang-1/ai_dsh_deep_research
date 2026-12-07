@@ -8,12 +8,16 @@ import type { Context } from '@deepseek-ai/cordis'
 import type { SessionSummary } from '@deepseek-ai/dsh-api-session-controller'
 import type { Session, SessionEvent, SessionId } from '@deepseek-ai/dsh-session'
 import type { ProjectionDefinition } from '@deepseek-ai/dsh-session-projection'
-import type { RESEARCH_RUN_PROJECTION_KEY, ResearchRunProjectionState } from '../lib/events/research-projection.ts'
+import type {
+  RESEARCH_RUN_PROJECTION_KEY,
+  ResearchRunProjection,
+  ResearchRunProjectionState,
+} from '../lib/events/research-projection.ts'
 import type { SessionEventLike } from '../session-title-fallback.ts'
 
 /** 将 DSH `SessionEvent[]` 投射为纯标题兜底函数消费的只读事件切片。 */
 export function toSessionEventLikes(events: readonly SessionEvent[] | undefined): readonly SessionEventLike[] {
-  return (events ?? []) as unknown as readonly SessionEventLike[]
+  return events ?? []
 }
 
 /** 将冷恢复安全事件前缀投射回 DSH `coldSnapshot` 所需的 `SessionEvent[]`。 */
@@ -23,7 +27,7 @@ export function toSessionEvents(events: readonly SessionEventLike[]): readonly S
 
 /** 将冷态构造的摘要收窄为 `api-session/added` 广播所需的 `SessionSummary`。 */
 export function toSessionSummary(raw: unknown): SessionSummary {
-  return raw as unknown as SessionSummary
+  return raw as SessionSummary
 }
 
 type ResearchRunStateSchema = ProjectionDefinition<typeof RESEARCH_RUN_PROJECTION_KEY, ResearchRunProjectionState>['stateSchema']
@@ -35,8 +39,14 @@ export function toResearchRunStateSchema(parse: (raw: unknown) => ResearchRunPro
 }
 
 /** 适配轻量手写 `parse` 解码器至 `researchRun` 的 viewSchema 槽位。 */
-export function toResearchRunViewSchema<T>(parse: (raw: unknown) => T): ResearchRunViewSchema {
+export function toResearchRunViewSchema(parse: (raw: unknown) => ResearchRunProjection): ResearchRunViewSchema {
   return { parse } as unknown as ResearchRunViewSchema
+}
+
+/** 安全读取声明在宿主 `Context` 上的可选服务（规避未进 `inject` 时 Cordis 类型报错）。 */
+export function getOptionalHostService(ctx: Context, name: string): unknown {
+  const reader = ctx as unknown as { get?(serviceName: string): unknown }
+  return typeof reader.get === 'function' ? reader.get.call(ctx, name) : undefined
 }
 
 /**
@@ -44,7 +54,7 @@ export function toResearchRunViewSchema<T>(parse: (raw: unknown) => T): Research
  * 无 `sessions` 服务时返回 true（兼容精简/无 sessions 测试壳）；存在 `sessions.get` 时必须严格命中同一实例。
  */
 export function isLiveHostSession(scoped: Context, session: Session): boolean {
-  const registry = (scoped as unknown as { get?(name: string): { get?(sessionId: SessionId): unknown } | undefined }).get?.('sessions')
+  const registry = getOptionalHostService(scoped, 'sessions') as { get?(sessionId: SessionId): unknown } | undefined
   if (registry === undefined || typeof registry.get !== 'function') return true
   return registry.get(session.id) === session
 }

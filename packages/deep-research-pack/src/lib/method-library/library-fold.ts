@@ -145,11 +145,23 @@ export function methodNameIssue(name: string): string | null {
 export function foldLibrary(text: string | null): readonly LibraryEntry[] {
   if (text === null || text.trim() === '') return []
   const entries: LibraryEntry[] = []
-  let current: { name: string; provenance: string | null; isDefault: boolean; sections: { source: string | null; verify: string | null; report: string | null; limit: string | null }; legacy: string[] } | null = null
+  let current: {
+    name: string
+    provenance: string | null
+    isDefault: boolean
+    sections: { source: string | null; verify: string | null; report: string | null; limit: string | null }
+    legacy: string[]
+  } | null = null
   const flush = () => {
     if (current === null) return
     const legacyText = current.legacy.length > 0 ? current.legacy.join('\n').trim() : null
-    entries.push({ name: current.name, provenance: current.provenance, isDefault: current.isDefault, sections: current.sections, legacyText })
+    entries.push({
+      name: current.name,
+      provenance: current.provenance,
+      isDefault: current.isDefault,
+      sections: current.sections,
+      legacyText,
+    })
     current = null
   }
   for (const line of linesOf(text)) {

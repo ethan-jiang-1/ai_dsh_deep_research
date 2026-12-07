@@ -79,7 +79,11 @@ export function useOperationQueueState(): OperationQueueState {
 export interface OperationQueueDeps {
   readonly sessionId: SessionId | undefined
   readonly t: TranslateNS<'deepResearchPack'>
-  readonly sendCoach: (sessionId: SessionId, text: string, requestId?: string) => Promise<{ readonly ok: boolean; readonly detail?: string; readonly uncertain?: boolean }>
+  readonly sendCoach: (
+    sessionId: SessionId,
+    text: string,
+    requestId?: string,
+  ) => Promise<{ readonly ok: boolean; readonly detail?: string; readonly uncertain?: boolean }>
   readonly readLibrary: (sessionId: SessionId, path: string, signal: AbortSignal) => Promise<MethodLibraryReadResult>
   readonly text: string | null
   readonly loadState: LoadState
@@ -249,18 +253,14 @@ export function useOperationQueue(deps: OperationQueueDeps) {
         }
         return
       }
-      if (settlement === 'rejected') {
-        clearTimeout(operation.timeout)
-        pendingOperationRef.current = null
-        operationUnknownRef.current = false
-        if (sessionId !== operation.sourceSessionId) return
-        setOperationUnknown(false)
-        setSending(false)
-        releaseCoachIfIdle()
-        setReceipt({ ok: false, detail: t('noVerifiedChange') })
-        return
-      }
-      markOperationUnknown(operation)
+      clearTimeout(operation.timeout)
+      pendingOperationRef.current = null
+      operationUnknownRef.current = false
+      if (sessionId !== operation.sourceSessionId) return
+      setOperationUnknown(false)
+      setSending(false)
+      releaseCoachIfIdle()
+      setReceipt({ ok: false, detail: t('noVerifiedChange') })
     })().finally(() => {
       if (settlingRef.current?.promise === promise) settlingRef.current = null
     })

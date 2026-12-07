@@ -74,8 +74,8 @@ export function needsProductSwitch(currentCwd: string | undefined, productPath: 
 /**
  * 选出「新研究」目标工作区：优先当前会话所属工作区，避免切走后被旧 localStorage 强拉回（BUG-479）。
  */
-export function pickStartWorkspaceId<T extends WorkspaceRowLike>(
-  items: readonly T[],
+export function pickStartWorkspaceId(
+  items: readonly WorkspaceRowLike[],
   currentWorkspaceId: string | undefined,
   savedId: string | null,
 ): string | undefined {

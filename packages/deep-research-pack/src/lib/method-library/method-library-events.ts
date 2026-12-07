@@ -1,3 +1,5 @@
+import { isRecord, parseJsonRecord } from './method-library-operation.ts'
+
 export type MethodLibraryCoachEvent =
   | { readonly kind: 'turn-start'; readonly turn: number }
   | { readonly kind: 'turn-end'; readonly turn: number }
@@ -35,7 +37,7 @@ export function methodLibraryCoachEventOf(candidate: unknown): MethodLibraryCoac
   }
   if (candidate['type'] === 'tool/call') {
     if (typeof data['callId'] !== 'string' || typeof data['turn'] !== 'number' || typeof data['name'] !== 'string' || typeof data['arguments'] !== 'string') return null
-    return { kind: 'tool-call', callId: data['callId'], turn: data['turn'], name: data['name'], args: objectOf(data['arguments']) }
+    return { kind: 'tool-call', callId: data['callId'], turn: data['turn'], name: data['name'], args: parseJsonRecord(data['arguments']) }
   }
   if (candidate['type'] === 'tool/result') {
     const message = data['message']
@@ -48,17 +50,4 @@ export function methodLibraryCoachEventOf(candidate: unknown): MethodLibraryCoac
     }
   }
   return null
-}
-
-function objectOf(text: string): Record<string, unknown> | null {
-  try {
-    const value: unknown = JSON.parse(text)
-    return isRecord(value) ? value : null
-  } catch {
-    return null
-  }
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value)
 }

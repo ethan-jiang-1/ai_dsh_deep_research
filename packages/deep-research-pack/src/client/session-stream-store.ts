@@ -54,8 +54,12 @@ export interface SessionStreamStore {
 export function isRemoteStreamCarrierError(cause: unknown, depth = 0): boolean {
   if (depth > 4 || cause === null || typeof cause !== 'object') return false
   if (Reflect.get(cause, 'name') === 'RemoteStreamCarrierError') return true
-  const inner = Reflect.get(cause, 'cause')
+  const inner: unknown = Reflect.get(cause, 'cause')
   return inner !== undefined && isRemoteStreamCarrierError(inner, depth + 1)
+}
+
+function toThrownError(cause: unknown): Error {
+  return cause instanceof Error ? cause : new Error(typeof cause === 'string' ? cause : String(cause))
 }
 
 function pushFrame(sub: SubscriberQueue, frame: JournalFrame): void {
@@ -108,6 +112,8 @@ export function createSessionStreamStore(
   let connectionGeneration = 0
   let disposed = false
 
+  const isDisposed = (): boolean => disposed
+
   const notifyConnectionReset = (): void => {
     if (disposed) return
     connectionGeneration += 1
@@ -121,39 +127,39 @@ export function createSessionStreamStore(
     signal: AbortSignal,
     attempt: number,
   ): Promise<boolean> => {
-    if (signal.aborted || disposed) return Promise.resolve(false)
+    if (signal.aborted || isDisposed()) return Promise.resolve(false)
     if (connectionGeneration > genAtAttempt) return Promise.resolve(true)
     return new Promise<boolean>((resolve) => {
       let settled = false
-      let timer: ReturnType<typeof setTimeout> | undefined
       const finish = (ok: boolean): void => {
         if (settled) return
         settled = true
-        if (timer !== undefined) clearTimeout(timer)
+        clearTimeout(timer)
         resetWaiters.delete(onReset)
         signal.removeEventListener('abort', onAbort)
         resolve(ok)
       }
-      const onReset = (): void => { finish(!signal.aborted && !disposed) }
+      const onReset = (): void => { finish(!signal.aborted && !isDisposed()) }
       const onAbort = (): void => { finish(false) }
       resetWaiters.add(onReset)
       signal.addEventListener('abort', onAbort, { once: true })
       const waitMs = hasResetChannel
         ? resetFallbackMs
         : Math.min(retryDelayMs * Math.max(1, attempt), resetFallbackMs)
-      timer = setTimeout(() => { finish(!signal.aborted && !disposed) }, waitMs)
+      const timer = setTimeout(() => { finish(!signal.aborted && !isDisposed()) }, waitMs)
     })
   }
 
   const startUpstream = (sessionId: SessionId, entry: SharedStream): void => {
+    const isUpstreamStopped = (): boolean => entry.controller.signal.aborted || isDisposed()
     void (async () => {
       let consecutiveCarrierRetries = 0
       try {
-        while (!entry.controller.signal.aborted && !disposed) {
+        while (!isUpstreamStopped()) {
           const genAtAttempt = connectionGeneration
           try {
             for await (const frame of rawFollow(sessionId, entry.controller.signal)) {
-              if (entry.controller.signal.aborted || disposed) break
+              if (isUpstreamStopped()) break
               consecutiveCarrierRetries = 0
               if (frame.kind === 'history') {
                 entry.hasHistory = true
@@ -169,7 +175,7 @@ export function createSessionStreamStore(
             for (const sub of [...entry.subscribers]) finishSub(sub)
             return
           } catch (cause) {
-            if (entry.controller.signal.aborted || disposed) return
+            if (isUpstreamStopped()) return
             if (isRemoteStreamCarrierError(cause) && consecutiveCarrierRetries < maxCarrierRetries) {
               consecutiveCarrierRetries += 1
               const shouldRetry = await waitForCarrierReconnect(genAtAttempt, entry.controller.signal, consecutiveCarrierRetries)
@@ -191,18 +197,19 @@ export function createSessionStreamStore(
     target: Exclude<FollowTarget, SessionId>,
     signal: AbortSignal,
   ): AsyncGenerator<JournalFrame> => (async function* () {
+    const isSubStopped = (): boolean => signal.aborted || isDisposed()
     let consecutiveCarrierRetries = 0
-    while (!signal.aborted && !disposed) {
+    while (!isSubStopped()) {
       const genAtAttempt = connectionGeneration
       try {
         for await (const frame of rawFollow(target, signal)) {
-          if (signal.aborted || disposed) return
+          if (isSubStopped()) return
           consecutiveCarrierRetries = 0
           yield frame
         }
         return
       } catch (cause) {
-        if (signal.aborted || disposed) return
+        if (isSubStopped()) return
         if (isRemoteStreamCarrierError(cause) && consecutiveCarrierRetries < maxCarrierRetries) {
           consecutiveCarrierRetries += 1
           const shouldRetry = await waitForCarrierReconnect(genAtAttempt, signal, consecutiveCarrierRetries)
@@ -270,25 +277,25 @@ export function createSessionStreamStore(
               const err = sub.error
               sub.error = null
               cleanup()
-              throw err
+              throw toThrownError(err)
             }
             if (sub.closed || signal.aborted || disposed || activeEntry.ended) {
               cleanup()
               return { value: undefined, done: true }
             }
-            if (activeEntry.error !== null) throw activeEntry.error
+            if (activeEntry.error !== null) throw toThrownError(activeEntry.error)
             return await new Promise<IteratorResult<JournalFrame>>((resolve, reject) => {
               sub.waiting = resolve
               sub.rejectWaiting = reject
             })
           },
-          async return(): Promise<IteratorResult<JournalFrame>> {
+          return(): Promise<IteratorResult<JournalFrame>> {
             cleanup()
-            return { value: undefined, done: true }
+            return Promise.resolve({ value: undefined, done: true })
           },
-          async throw(err: unknown): Promise<IteratorResult<JournalFrame>> {
+          throw(err: unknown): Promise<IteratorResult<JournalFrame>> {
             cleanup()
-            throw err
+            return Promise.reject(toThrownError(err))
           },
         }
       },

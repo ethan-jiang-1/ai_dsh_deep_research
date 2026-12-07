@@ -183,7 +183,14 @@ export function routePreCommitScope(stagedFiles, opts = {}) {
     if (f.startsWith('checks/') || f.startsWith('tools/') || f.startsWith('probes/')) {
       hasChecksOrTools = true;
     }
-    if (f.startsWith('.github/') || f === 'package.json' || f === '.oxlintrc.json' || /^tsconfig.*\.json$/.test(f)) {
+    if (
+      f.startsWith('.github/')
+      || f === 'package.json'
+      || f === '.oxlintrc.json'
+      || f === '.oxlintrc.staged.json'
+      || f === '.jscpd.json'
+      || /^tsconfig.*\.json$/.test(f)
+    ) {
       hasCiOrRoot = true;
     }
     if (f.startsWith('tests/fixtures/')) {

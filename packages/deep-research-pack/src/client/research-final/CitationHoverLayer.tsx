@@ -10,7 +10,6 @@ import { createPortal } from 'react-dom'
 import { Button, LinkIconMedium, Tag } from '@deepseek-ai/dsh-client-ui-primitives'
 import type { TranslateNS } from '@deepseek-ai/dsh-client-ui-slots'
 import type { EvidencePreviewEntry } from '../../lib/run/evidence-preview.ts'
-import type { CockpitLocaleKey } from '../locales/zh-cockpit.ts'
 import css from '../ResearchFinalTab.module.css'
 
 const HOVER_OPEN_DELAY_MS = 150
@@ -21,7 +20,9 @@ const CARD_GAP = 8
 const FALLBACK_CARD_HEIGHT = 210
 const EVIDENCE_REL_RE = /(?:^|\/)(evidence\/[^/\s]+\.md)$/i
 
-function extractEvidenceRelFromElement(target: EventTarget | null): { readonly button: HTMLButtonElement; readonly relPath: string } | null {
+function extractEvidenceRelFromElement(
+  target: EventTarget | null,
+): { readonly button: HTMLButtonElement; readonly relPath: string } | null {
   if (!(target instanceof Element)) return null
   const button = target.closest('button[title]')
   if (!(button instanceof HTMLButtonElement)) return null
@@ -164,7 +165,7 @@ export function CitationHoverLayer(props: CitationHoverLayerProps): ReactNode {
       if (hit === null) return
       openForButton(hit.button, hit.relPath, activeRelRef.current !== null)
     }
-    const onPointerOut = (event: PointerEvent) => {
+    const onLeave = (event: Event) => {
       const hit = extractEvidenceRelFromElement(event.target)
       if (hit === null) return
       scheduleClose()
@@ -173,11 +174,6 @@ export function CitationHoverLayer(props: CitationHoverLayerProps): ReactNode {
       const hit = extractEvidenceRelFromElement(event.target)
       if (hit === null) return
       openForButton(hit.button, hit.relPath, false)
-    }
-    const onFocusOut = (event: FocusEvent) => {
-      const hit = extractEvidenceRelFromElement(event.target)
-      if (hit === null) return
-      scheduleClose()
     }
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape' && activeRelRef.current !== null) {
@@ -190,9 +186,9 @@ export function CitationHoverLayer(props: CitationHoverLayerProps): ReactNode {
       }
     }
     container.addEventListener('pointerover', onPointerOver)
-    container.addEventListener('pointerout', onPointerOut)
+    container.addEventListener('pointerout', onLeave)
     container.addEventListener('focusin', onFocusIn)
-    container.addEventListener('focusout', onFocusOut)
+    container.addEventListener('focusout', onLeave)
     container.addEventListener('scroll', onViewportChange, { passive: true })
     window.addEventListener('keydown', onKeyDown)
     window.addEventListener('scroll', onViewportChange, { passive: true })
@@ -200,9 +196,9 @@ export function CitationHoverLayer(props: CitationHoverLayerProps): ReactNode {
     return () => {
       closeImmediate()
       container.removeEventListener('pointerover', onPointerOver)
-      container.removeEventListener('pointerout', onPointerOut)
+      container.removeEventListener('pointerout', onLeave)
       container.removeEventListener('focusin', onFocusIn)
-      container.removeEventListener('focusout', onFocusOut)
+      container.removeEventListener('focusout', onLeave)
       container.removeEventListener('scroll', onViewportChange)
       window.removeEventListener('keydown', onKeyDown)
       window.removeEventListener('scroll', onViewportChange)
@@ -276,7 +272,7 @@ export function CitationHoverLayer(props: CitationHoverLayerProps): ReactNode {
                 </Tag>
               )}
               {entry.summary.sourceTier !== null && (
-                <Tag tone="outline">{t(`evidenceTier_${entry.summary.sourceTier}` as CockpitLocaleKey)}</Tag>
+                <Tag tone="outline">{t(`evidenceTier_${entry.summary.sourceTier}`)}</Tag>
               )}
               {entry.summary.publisher !== null && (
                 <Tag tone="quiet">{entry.summary.publisher}</Tag>

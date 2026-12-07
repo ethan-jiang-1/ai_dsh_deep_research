@@ -23,7 +23,9 @@ export type DirectoryBrowseDialogProps =
 /** 目录浏览弹窗：面包屑上溯 + 子目录列表 + 「选择此目录」。 */
 export function DirectoryBrowseDialog(props: DirectoryBrowseDialogProps): ReactNode {
   const { store, face, t } = props
-  const state = useSyncExternalStore(store.subscribe, store.getSnapshot, store.getSnapshot)
+  const subscribeStore = useCallback((listener: () => void) => store.subscribe(listener), [store])
+  const snapshotStore = useCallback(() => store.getSnapshot(), [store])
+  const state = useSyncExternalStore(subscribeStore, snapshotStore, snapshotStore)
   const [listing, setListing] = useState<DirectoryListingLike | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
@@ -83,13 +85,13 @@ export function DirectoryBrowseDialog(props: DirectoryBrowseDialogProps): ReactN
   return (
     <Modal
       open
-      onClose={store.cancel}
+      onClose={() => { store.cancel() }}
       title={t('directoryBrowseTitle')}
       description={t('directoryBrowseDesc')}
       closeLabel={t('cancel')}
       footer={(
         <div className={css.actions}>
-          <Button variant="outline" size="sm" onClick={store.cancel}>{t('cancel')}</Button>
+          <Button variant="outline" size="sm" onClick={() => { store.cancel() }}>{t('cancel')}</Button>
           <Button
             variant="primary"
             size="sm"

@@ -169,7 +169,7 @@ export function ClaimsAuditView(props: {
                         title={ref}
                         data-claim-ref={ref}
                         className={css.claimRefPill}
-                        onClick={() => onOpenEvidence(ref)}
+                        onClick={() => { onOpenEvidence(ref) }}
                       >
                         <span className={css.claimRefText}>{t('finalClaimSourceCount', { index: String(refIdx + 1) })}</span>
                       </Pill>

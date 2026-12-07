@@ -1,8 +1,9 @@
 import { useState, type ReactNode } from 'react'
-import { Button, DisclosureRow, IconSearchOutlineRegular, Input, Tag } from '@deepseek-ai/dsh-client-ui-primitives'
+import { Button, DisclosureRow, Tag } from '@deepseek-ai/dsh-client-ui-primitives'
 import type { PropsLocale } from '@deepseek-ai/dsh-client-ui-slots'
 import { BUILT_IN_LENSES, filterLenses, type LensSpec } from '../../lib/workspace/runs-catalog.ts'
 import type { CockpitLocaleKey } from '../locales/zh-cockpit.ts'
+import { HubSearchInput } from './HubSearchInput.tsx'
 import css from './hub.module.css'
 
 export interface LensesViewProps extends PropsLocale<'deepResearchPack'> {
@@ -31,16 +32,7 @@ export function LensesView({ onDraftWithLens, t }: LensesViewProps): ReactNode {
   return (
     <div>
       <div className={css.toolbar}>
-        <div className={css.searchWrap}>
-          <Input
-            className={css.searchInput ?? ''}
-            icon={<IconSearchOutlineRegular size={14} />}
-            value={query}
-            onChange={(e) => { setQuery(e.target.value) }}
-            placeholder={t('hubSearchLenses')}
-            aria-label={t('hubSearchLenses')}
-          />
-        </div>
+        <HubSearchInput value={query} placeholder={t('hubSearchLenses')} onChange={setQuery} />
       </div>
 
       {lenses.length === 0 ? (

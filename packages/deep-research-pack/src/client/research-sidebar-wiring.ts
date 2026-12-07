@@ -165,7 +165,7 @@ export function registerResearchSidebar(
     actionNotices.set({ seq: prevSeq + 1, message })
   }
   const currentMainSession = (): SidebarSessionRecordLike | undefined => {
-    const snap = currentSessions?.list?.getSnapshot()
+    const snap = currentSessions?.list.getSnapshot()
     if (snap === undefined) return undefined
     for (const id of snap.ids) {
       const row = snap.byId[id]
@@ -178,18 +178,15 @@ export function registerResearchSidebar(
 
   injectClientShortcuts(scoped, (withShortcuts) => {
     const svc = withShortcuts.shortcuts
-    const catalog = svc.catalog
-    if (catalog !== undefined) {
-      const syncCatalog = (): void => { shortcutsObservable.set(catalog.getSnapshot()) }
-      syncCatalog()
-      withShortcuts.effect(() => {
-        const off = catalog.subscribe(syncCatalog)
-        return () => {
-          off()
-          shortcutsObservable.set([])
-        }
-      }, 'deep-research-pack: sidebar shortcuts catalog sync')
-    }
+    const syncCatalog = (): void => { shortcutsObservable.set(svc.catalog.getSnapshot()) }
+    syncCatalog()
+    withShortcuts.effect(() => {
+      const off = svc.catalog.subscribe(syncCatalog)
+      return () => {
+        off()
+        shortcutsObservable.set([])
+      }
+    }, 'deep-research-pack: sidebar shortcuts catalog sync')
     if (typeof svc.observeFixedInput !== 'function') return
     withShortcuts.effect(() => svc.observeFixedInput((input: ShortcutFixedInput) => {
       if (input.type !== 'keydown') return
@@ -200,7 +197,7 @@ export function registerResearchSidebar(
       const commandDeadKey = isMacOsWebCommandDeadKey(svc, input.gesture)
       if (input.gesture.composing && !commandDeadKey) return
       if ((input.context.modal !== null && input.context.modal !== 'sidebar') || input.context.region === 'terminal') return
-      const rows = svc.catalog?.getSnapshot()
+      const rows = svc.catalog.getSnapshot()
       const panelActive = isPanelActive()
       if (matchCatalogShortcut(input.gesture, rows, 'session.new')) {
         input.consume()
@@ -336,7 +333,7 @@ export function registerResearchSidebar(
       promoteSession: async (sessionId: SessionId) => {
         if (deps.backToChat() === false) return
         const readMeta = (id: SessionId) => {
-          const snap = currentSessions?.list?.getSnapshot()
+          const snap = currentSessions?.list.getSnapshot()
           const row = snap?.byId[id]
           const livePreset = snap?.projectionsBySession?.[id]?.values?.agentPreset
           const presetRaw = livePreset ?? row?.projectionValues?.agentPreset

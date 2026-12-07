@@ -7,7 +7,7 @@
  *
  * 纯折算住 `research-defaults 折算件`（keyless 测）；本文件只做状态机与 remote 接线。
  */
-import { useEffect, useSyncExternalStore } from 'react'
+import { useCallback, useEffect, useSyncExternalStore } from 'react'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import { foldLibrary } from '../../lib/method-library/library-fold.ts'
 import type { MethodLibraryReadResult } from '../../lib/method-library/method-library-read.ts'
@@ -319,8 +319,9 @@ export function createDefaultsStore(deps: DefaultsStoreDeps): DefaultsStore {
  * @returns 最新快照。
  */
 export function useDefaults(store: DefaultsStore, sessionId: SessionId | undefined): DefaultsSnapshot {
+  const subscribe = useCallback((listener: () => void) => store.subscribe(listener), [store])
   const getSnapshot = (): DefaultsSnapshot => store.getSnapshot(sessionId)
-  const snapshot = useSyncExternalStore(store.subscribe, getSnapshot, getSnapshot)
+  const snapshot = useSyncExternalStore(subscribe, getSnapshot, getSnapshot)
   useEffect(() => {
     if (sessionId !== undefined) void store.refresh(sessionId)
   }, [store, sessionId])

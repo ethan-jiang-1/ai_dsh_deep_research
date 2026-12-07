@@ -12,6 +12,7 @@ import type { ILayout, MainPanelId } from '@deepseek-ai/dsh-client-ui-layout/cli
 import type { Shortcuts } from '@deepseek-ai/dsh-client-shortcuts/client'
 import type { DraftInitializationOptions } from '@deepseek-ai/dsh-client-ui-conversation/client'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
+import { asRecord } from '../lib/shared/text-fold.ts'
 import type { SessionsLike, UiWorkspaceLike, WorkspacesLike } from './workspace-boot.ts'
 import type { WorkspaceNavLike } from './rightbar-nav.ts'
 import type { DirectoryBrowseFace, DirectoryListingLike } from './directory-browse.ts'
@@ -27,8 +28,8 @@ export interface ClientUiWorkspaceSeam {
   archiveSession(sessionId: SessionId, options?: { readonly stopActivity?: boolean }): Promise<void>
   unarchiveSession?(sessionId: SessionId): Promise<void>
   /** browse 能力原语（宿主只提供 browse 时存在，native 宿主同样可读）。 */
-  listDirectory?(path?: string, signal?: AbortSignal): Promise<DirectoryListingLike>
-  createDirectory?(path: string, name: string): Promise<string>
+  readonly listDirectory?: (path?: string, signal?: AbortSignal) => Promise<DirectoryListingLike>
+  readonly createDirectory?: (path: string, name: string) => Promise<string>
 }
 
 export interface ClientSessionRowSeam {
@@ -60,8 +61,8 @@ export interface ClientSessionsSeam extends SessionsLike {
  * 唯一正本 = 真实 DSH `ILayout.panelInfo.getSnapshot().activePanelId`（BUG-613）。
  */
 export function isLayoutPanelActive(layout: ILayout): boolean {
-  const activePanelId: MainPanelId | null | undefined = layout.panelInfo?.getSnapshot?.()?.activePanelId
-  return activePanelId !== null && activePanelId !== undefined
+  const activePanelId: MainPanelId | null = layout.panelInfo.getSnapshot().activePanelId
+  return activePanelId !== null
 }
 
 /** 从客户端 `scoped` 读取已注入的 `uiWorkspace` 服务。 */
@@ -99,7 +100,7 @@ export function clientSessionsOf(scoped: ClientContext): ClientSessionsSeam {
 
 /** 从客户端 `scoped` 提供可选服务 `get(name)` 读面（coach sessions）。 */
 export function clientServiceGetterOf(scoped: ClientContext): { get(name: string): unknown } {
-  return scoped as unknown as { get(name: string): unknown }
+  return scoped
 }
 
 /** 订阅客户端可选 `sessions` 服务（用于快捷键空白/主视图判定与冷会话预设核对）。 */
@@ -133,10 +134,26 @@ export function subscribeConnectionResetOf(
   return typeof dispose === 'function' ? () => { dispose() } : () => {}
 }
 
+function isSessionSnapshotHook(value: unknown): value is SessionSnapshotHook {
+  return typeof value === 'function'
+}
+
 /** 读取槽位标准 runtime props 上可选的 `useSession` 钩子（conversation.chat.turnTail 等）。 */
 export function sessionHookOf(props: object): SessionSnapshotHook | undefined {
-  const hook = Reflect.get(props, 'useSession')
-  return typeof hook === 'function' ? hook : undefined
+  const hook = asRecord(props)?.useSession
+  return isSessionSnapshotHook(hook) ? hook : undefined
+}
+
+interface DynamicTurnDataReader {
+  get(key: string): unknown
+}
+
+/** 读取 Turn 级原生 deliverables.presented 数组（未硬依赖 ui-deliverables 包时经唯一缝层安全隔离）。 */
+export function readTurnDeliverables(data: object): readonly Record<string, unknown>[] {
+  const value = asRecord((data as DynamicTurnDataReader).get('deliverables'))
+  const raw: unknown = value?.presented
+  if (!Array.isArray(raw)) return []
+  return raw.map(item => asRecord(item)).filter((item): item is Record<string, unknown> => item !== null)
 }
 
 /**

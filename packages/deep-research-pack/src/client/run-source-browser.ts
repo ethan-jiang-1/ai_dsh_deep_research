@@ -17,7 +17,12 @@ import type { Entry, Outcome, Page, RunSource } from '../lib/run/run-context.ts'
 /** `remote.workspaceFiles` 的结构性子集（只取本适配器用到的三个方法；测试可传裸对象）。 */
 export interface WorkspaceFilesLike {
   list(sessionId: SessionId, path: string, signal: AbortSignal): Promise<RemoteResult>
-  read(sessionId: SessionId, path: string, options: { readonly offset?: number; readonly limit?: number }, signal: AbortSignal): Promise<RemoteResult>
+  read(
+    sessionId: SessionId,
+    path: string,
+    options: { readonly offset?: number; readonly limit?: number },
+    signal: AbortSignal,
+  ): Promise<RemoteResult>
   stat(sessionId: SessionId, path: string, signal: AbortSignal): Promise<RemoteResult>
 }
 

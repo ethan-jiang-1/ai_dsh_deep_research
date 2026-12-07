@@ -13,29 +13,23 @@
  * 本模块是这份投影的唯一家（选择器面收 `unknown`，真实 `useSession` 因参数逆变可直接传入）。
  */
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
+import { asRecord } from '../lib/shared/text-fold.ts'
 
 /** 会话快照选择器钩子的结构形状（真实 `useSession` 的参数逆变可赋值）。 */
 export type SessionSnapshotHook = <T>(selector: (snapshot: unknown) => T) => T
 
-interface SubagentSnapshotLike {
-  readonly running?: boolean
-  readonly subagent?: {
-    readonly address?: { readonly parentSessionId?: SessionId } | null
-  } | null
-}
-
-function asSnapshotLike(snapshot: unknown): SubagentSnapshotLike | undefined {
-  return snapshot === null || typeof snapshot !== 'object' ? undefined : snapshot as SubagentSnapshotLike
-}
-
 /** 取会话快照的持久父会话 id；普通会话 / 快照缺席 → undefined。 */
 export function parentSessionIdOf(snapshot: unknown): SessionId | undefined {
-  return asSnapshotLike(snapshot)?.subagent?.address?.parentSessionId
+  const rec = asRecord(snapshot)
+  const sub = asRecord(rec?.subagent)
+  const addr = asRecord(sub?.address)
+  const parent = addr?.parentSessionId
+  return typeof parent === 'string' && parent !== '' ? (parent as SessionId) : undefined
 }
 
 /** 会话是否正在跑（顶栏胶囊的 shimmer 依据）。 */
 export function sessionRunningOf(snapshot: unknown): boolean {
-  return asSnapshotLike(snapshot)?.running === true
+  return asRecord(snapshot)?.running === true
 }
 
 /**

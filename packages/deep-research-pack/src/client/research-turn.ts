@@ -11,6 +11,7 @@ import { primaryPathOfToolArgs, WRITE_TOOLS } from '../lib/events/journal-wire.t
 import { finalPathOf } from '../lib/run/final-target.ts'
 import { asRecord } from '../lib/shared/text-fold.ts'
 import { isBundleTopLevelFile } from '../lib/run/run-context.ts'
+import { readTurnDeliverables } from './dsh-seam.ts'
 import { RESEARCH_TURN_DATA_KEY } from './keys.ts'
 
 export type ResearchMilestoneKind = 'protocol' | 'review' | 'delivered'
@@ -99,10 +100,7 @@ export function selectResearchMilestones(owner: { readonly turn: TurnLocation; r
   const data = owner.turn.data.get(RESEARCH_TURN_DATA_KEY)
   if (data === undefined) return []
   const cutoff = owner.turn.end?.seq ?? owner.seq
-  const nativeDeliverables = owner.turn.data.get('deliverables' as never) as
-    | { readonly presented?: readonly { readonly seq?: number; readonly path?: unknown }[] }
-    | undefined
-  const nativePresentedFinal = (nativeDeliverables?.presented ?? []).some(
+  const nativePresentedFinal = readTurnDeliverables(owner.turn.data).some(
     file => typeof file.seq === 'number' && file.seq <= cutoff && finalPathOf(file.path) !== null,
   )
   return data.milestones.filter(m => m.seq <= cutoff && !(nativePresentedFinal && m.kind === 'delivered'))
@@ -172,7 +170,8 @@ export const researchTurnDefinition: ConversationNodeDefinition<ResearchTurnStat
       // 单次多文件交付优先读者版，其次正式定稿 vN.md，最后才回落工作草稿 final.md（BUG-440 / BUG-621）。
       const chosen = candidates.find(p => /\/readable(?:-v[1-9]\d*)?\.md$/.test(p))
         ?? candidates.find(p => /\/final\/v[1-9]\d*\.md$/.test(p))
-        ?? candidates[0]!
+        ?? candidates[0]
+      if (chosen === undefined) return context.state
       const withoutPrevDelivered = prevTracked.filter(m => m.milestone.kind !== 'delivered')
       const tracked = addTrackedMilestone(withoutPrevDelivered, { milestone: { kind: 'delivered', path: chosen, seq } }, prevFailed)
       return {

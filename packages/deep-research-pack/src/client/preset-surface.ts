@@ -164,19 +164,20 @@ export function registerPresetSurface(scoped: ClientContext): void {
   scoped.inject(['remote.settings'], (withSettings) => {
     withSettings.effect(() => {
       let cancelled = false
+      const isCancelled = (): boolean => cancelled
       let requested = 0
       let pending: Promise<void> | undefined
 
       const schedule = (): void => {
-        if (cancelled) return
+        if (isCancelled()) return
         requested += 1
         if (pending !== undefined) return
         pending = (async () => {
           try {
-            while (!cancelled) {
+            while (!isCancelled()) {
               const revision = requested
-              await reconcileSelectedDefault(withSettings.remote.settings, () => cancelled)
-              if (cancelled || requested === revision) break
+              await reconcileSelectedDefault(withSettings.remote.settings, isCancelled)
+              if (isCancelled() || requested === revision) break
             }
           } finally {
             pending = undefined

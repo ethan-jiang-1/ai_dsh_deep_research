@@ -143,6 +143,37 @@ export interface SidebarRenameModalProps {
   readonly onConfirm: () => void
 }
 
+interface SidebarModalActionsProps {
+  readonly busy: boolean
+  readonly cancelLabel: string
+  readonly confirmLabel: string
+  readonly confirmDisabled?: boolean
+  readonly confirmTestId?: string
+  readonly onClose: () => void
+  readonly onConfirm: () => void
+}
+
+function SidebarModalActions({
+  busy, cancelLabel, confirmLabel, confirmDisabled = false, confirmTestId, onClose, onConfirm,
+}: SidebarModalActionsProps): ReactNode {
+  return (
+    <div className={css.renameActions}>
+      <Button variant="outline" size="sm" disabled={busy} onClick={onClose}>
+        {cancelLabel}
+      </Button>
+      <Button
+        variant="primary"
+        size="sm"
+        {...(confirmTestId !== undefined ? { 'data-testid': confirmTestId } : {})}
+        disabled={busy || confirmDisabled}
+        onClick={onConfirm}
+      >
+        {confirmLabel}
+      </Button>
+    </div>
+  )
+}
+
 /** 重命名弹窗：100% 复用 DSH 原生 Modal 与 Button，含 CJK IME 防护与弹窗内报错。 */
 export function SidebarRenameModal({
   open,
@@ -162,14 +193,14 @@ export function SidebarRenameModal({
       title={t('sidebarRenameTitle')}
       closeLabel={t('cancel')}
       footer={(
-        <div className={css.renameActions}>
-          <Button variant="outline" size="sm" disabled={busy} onClick={onClose}>
-            {t('cancel')}
-          </Button>
-          <Button variant="primary" size="sm" disabled={busy || value.trim() === ''} onClick={onConfirm}>
-            {t('sidebarRenameConfirm')}
-          </Button>
-        </div>
+        <SidebarModalActions
+          busy={busy}
+          cancelLabel={t('cancel')}
+          confirmLabel={t('sidebarRenameConfirm')}
+          confirmDisabled={value.trim() === ''}
+          onClose={onClose}
+          onConfirm={onConfirm}
+        />
       )}
     >
       <div className={css.renameBody}>
@@ -227,20 +258,14 @@ export function SidebarArchiveConfirmModal({
       description={t('sidebarArchiveConfirmDesc', { title })}
       closeLabel={t('cancel')}
       footer={(
-        <div className={css.renameActions}>
-          <Button variant="outline" size="sm" disabled={busy} onClick={onClose}>
-            {t('cancel')}
-          </Button>
-          <Button
-            variant="primary"
-            size="sm"
-            data-testid="research-sidebar-archive-confirm"
-            disabled={busy}
-            onClick={onConfirm}
-          >
-            {t('sidebarArchiveConfirmAction')}
-          </Button>
-        </div>
+        <SidebarModalActions
+          busy={busy}
+          cancelLabel={t('cancel')}
+          confirmLabel={t('sidebarArchiveConfirmAction')}
+          confirmTestId="research-sidebar-archive-confirm"
+          onClose={onClose}
+          onConfirm={onConfirm}
+        />
       )}
     >
       <div className={css.renameBody}>
@@ -277,20 +302,15 @@ export function SidebarSweepConfirmModal({
       description={t('sidebarSweepConfirmDesc', { count: String(count) })}
       closeLabel={t('cancel')}
       footer={(
-        <div className={css.renameActions}>
-          <Button variant="outline" size="sm" disabled={busy} onClick={onClose}>
-            {t('cancel')}
-          </Button>
-          <Button
-            variant="primary"
-            size="sm"
-            data-testid="research-sidebar-sweep-confirm"
-            disabled={busy || count <= 0}
-            onClick={onConfirm}
-          >
-            {t('sidebarSweepConfirmAction', { count: String(count) })}
-          </Button>
-        </div>
+        <SidebarModalActions
+          busy={busy}
+          cancelLabel={t('cancel')}
+          confirmLabel={t('sidebarSweepConfirmAction', { count: String(count) })}
+          confirmDisabled={count <= 0}
+          confirmTestId="research-sidebar-sweep-confirm"
+          onClose={onClose}
+          onConfirm={onConfirm}
+        />
       )}
     >
       <div />

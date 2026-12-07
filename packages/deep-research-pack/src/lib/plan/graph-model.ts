@@ -22,6 +22,7 @@
 import { isActivePlanNode, planNodeOf } from './plan-index.ts'
 import type { PlanIndex } from './plan-index.ts'
 import { translateZh, type PackTranslate } from '../shared/i18n.ts'
+import { asRecord } from '../shared/text-fold.ts'
 
 /** 节点视觉状态（组件只消费，不重新判定）。 */
 export interface GraphNodeState {
@@ -105,7 +106,13 @@ export function planMappingOf<T extends TaskStateLike>(
   plan: PlanIndex | null | undefined,
   tasks: readonly T[] | null | undefined,
 ): PlanMappingIndex<T> {
-  const list = Array.isArray(tasks) ? tasks.filter(task => typeof task?.id === 'string' && task.id !== '') : []
+  const rawTasks: unknown = tasks
+  const list: readonly T[] = Array.isArray(rawTasks) && tasks !== null && tasks !== undefined
+    ? tasks.filter((task): task is T => {
+      const rec = asRecord(task)
+      return typeof rec?.id === 'string' && rec.id !== ''
+    })
+    : []
   const taskByPlanId = new Map<string, T>()
   const matchedTaskIds = new Set<string>()
   // 先按任务反查 plan 节点：`planNodeOf` = task_id 精确命中优先，其次 plan 节点 id 精确命中

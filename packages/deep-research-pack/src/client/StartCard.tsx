@@ -6,7 +6,7 @@
  *
  * 边界：Client 渲染，不进模型请求；点击灵感卡只预填草稿不提交（D18）。
  */
-import { useEffect, useMemo, useRef, useState, type ReactElement } from 'react'
+import { useEffect, useRef, useState, type ReactElement } from 'react'
 import { Button, StateDot, Tag } from '@deepseek-ai/dsh-client-ui-primitives'
 import type { PropsLocale, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots'
 import type { InputActions } from '@deepseek-ai/dsh-client-ui-conversation/client'
@@ -18,6 +18,7 @@ import {
   type StartCardSessionFacts,
 } from '../lib/workspace/start-card.ts'
 import { errorDetailOf } from '../lib/shared/error-detail.ts'
+import { asRecord } from '../lib/shared/text-fold.ts'
 import {
   resolveSessionDotState,
   selectSessionResearchProjection,
@@ -78,6 +79,70 @@ interface RecentRunItem {
   readonly title: string
   readonly running: boolean
   readonly projection: ResearchRunProjection
+}
+
+type SharedWorkspaceItem = NonNullable<SharedWorkspacesStateLike['items']>[number]
+
+function findLiveWorkspaceItem(
+  items: SharedWorkspacesStateLike['items'],
+  sessionId: SessionId,
+  candidateCwd: string | null,
+): SharedWorkspaceItem | null {
+  const rawItems: unknown = items
+  if (!Array.isArray(rawItems) || items === undefined || items.length === 0) return null
+  const bySessionId = items.find((ws) => {
+    const rawIds: unknown = ws.sessionIds
+    return Array.isArray(rawIds) && ws.sessionIds !== undefined && ws.sessionIds.includes(sessionId)
+  })
+  if (bySessionId !== undefined) return bySessionId
+  if (candidateCwd !== null) {
+    return items.find(ws => normalizePath(ws.path) === candidateCwd) ?? null
+  }
+  return null
+}
+
+function cleanRunTitle(raw: string | undefined): string | null {
+  const trimmed = raw?.trim() ?? ''
+  return trimmed === '' ? null : trimmed
+}
+
+function selectRecentRuns(
+  sessionsSnap: ResearchSessionsSnapshotLike,
+  sessionId: SessionId,
+  resolvedWorkspacePath: string | null,
+  archivedIds: readonly string[] | undefined,
+  liveSessionIds: readonly string[] | undefined,
+): readonly RecentRunItem[] {
+  if (asRecord(sessionsSnap) === null) return []
+  const targetCwd = normalizePath(resolvedWorkspacePath)
+  if (targetCwd === null) return []
+  const archivedSet = new Set<string>(archivedIds)
+  const items: RecentRunItem[] = []
+  for (const id of sessionsSnap.ids) {
+    if (id === sessionId || archivedSet.has(id)) continue
+    const row = sessionsSnap.byId[id]
+    if (row === undefined || row.origin === RESEARCH_TOOL_KEYS[3]) continue
+    const proj = selectSessionResearchProjection(sessionsSnap, id)
+    if (proj === null || proj.phase === 'idle' || proj.slug === null) continue
+    const rowRec = asRecord(row)
+    const rowCwd = normalizePath(row.cwd)
+    const inTargetWorkspace = rowCwd === targetCwd
+      || (rowCwd === null && Array.isArray(liveSessionIds) && liveSessionIds.includes(id))
+    if (!inTargetWorkspace) continue
+    const titleStr = typeof rowRec?.title === 'string' ? rowRec.title : undefined
+    const displayTitleStr = typeof rowRec?.displayTitle === 'string' ? rowRec.displayTitle : undefined
+    items.push({
+      sessionId: id,
+      title: cleanRunTitle(titleStr) ?? cleanRunTitle(displayTitleStr) ?? `drt_${proj.slug}`,
+      running: rowRec?.running === true,
+      projection: proj,
+    })
+  }
+  items.sort((a, b) => {
+    const pDiff = phasePriority(b.projection.phase) - phasePriority(a.projection.phase)
+    return pDiff !== 0 ? pDiff : b.projection.updatedAt - a.projection.updatedAt
+  })
+  return items.slice(0, 2)
 }
 
 function fillComposerDraft(
@@ -144,6 +209,49 @@ function useAbsentInput<T>(selector: (state: { readonly draft?: string }) => T):
   return selector({})
 }
 
+function readOptionalInputDraft(state: { readonly draft?: string } | null | undefined): string | undefined {
+  return state?.draft
+}
+
+function withOptionalFallback<T>(value: T | undefined, fallback: T): T {
+  return value ?? fallback
+}
+
+function buildStartCardSessionFacts(
+  liveSession: StartCardSessionSnapshotLike | undefined,
+  options: {
+    readonly hasActiveConversationTarget: boolean
+    readonly summaryBlank: boolean | undefined
+    readonly hasResearchRunActivity: boolean
+  },
+): StartCardSessionFacts | undefined {
+  const { hasActiveConversationTarget, summaryBlank, hasResearchRunActivity } = options
+  if (liveSession !== undefined) {
+    return {
+      blank: liveSession.blank,
+      promptAttempted: liveSession.promptAttempted,
+      running: liveSession.running,
+      ...(liveSession.openState === undefined ? {} : { openState: liveSession.openState }),
+      pendingSubmissionCount: liveSession.pendingSubmissions?.length ?? 0,
+      hasActiveConversationTarget,
+      isSubagent: liveSession.subagent !== null && liveSession.subagent !== undefined,
+      ...(summaryBlank === undefined ? {} : { summaryBlank }),
+      hasResearchRunActivity,
+    }
+  }
+  if (hasActiveConversationTarget || summaryBlank === false || hasResearchRunActivity) {
+    return {
+      blank: summaryBlank !== false,
+      promptAttempted: false,
+      running: false,
+      hasActiveConversationTarget,
+      ...(summaryBlank === undefined ? {} : { summaryBlank }),
+      hasResearchRunActivity,
+    }
+  }
+  return undefined
+}
+
 interface StartCardProbeState {
   readonly sessionId: SessionId
   readonly status: 'loading' | 'ready'
@@ -166,59 +274,35 @@ export function StartCard(props: StartCardProps): ReactElement | null {
     useWorkspaces: useWorkspacesProp,
     useInput: useInputProp,
   } = props
-  const useSessionHook = useSessionProp ?? useAbsentSession
+  const useSessionHook = withOptionalFallback(useSessionProp, useAbsentSession)
   const liveSession = useSessionHook(state => state) ?? propSession
-  const useConversationHook = useConversationProp ?? useEmptyConversation
+  const useConversationHook = withOptionalFallback(useConversationProp, useEmptyConversation)
   const hasActiveConversationTarget = useConversationHook(state => state.activeTargets.size > 0)
-  const useSessionsHook = useSessionsProp ?? useEmptySessions
+  const useSessionsHook = withOptionalFallback(useSessionsProp, useEmptySessions)
   const sessionsSnap = useSessionsHook(state => state)
-  const useWorkspacesHook = useWorkspacesProp ?? useEmptySharedWorkspaces
+  const useWorkspacesHook = withOptionalFallback(useWorkspacesProp, useEmptySharedWorkspaces)
   const workspacesState: SharedWorkspacesStateLike = useWorkspacesHook(state => state)
   const archivedIds = workspacesState.archivedSessionIds
-  const useInputHook = useInputProp ?? useAbsentInput
-  const currentDraft = useInputHook(state => state?.draft)
+  const useInputHook = withOptionalFallback(useInputProp, useAbsentInput)
+  const currentDraft = useInputHook(state => readOptionalInputDraft(state))
+  const safeInputActions = withOptionalFallback<InputActions | undefined>(inputActions, undefined)
 
   const currentSessionRow = sessionsSnap.byId[sessionId] as { readonly blank?: boolean; readonly cwd?: string } | undefined
   const sessionRowCwd = normalizePath(currentSessionRow?.cwd)
   const liveSessionCwd = normalizePath((liveSession as { readonly cwd?: string } | undefined)?.cwd)
-  const liveWorkspaceItem = useMemo(() => {
-    const items = workspacesState.items
-    if (!Array.isArray(items) || items.length === 0) return null
-    const bySessionId = items.find(ws => Array.isArray(ws.sessionIds) && ws.sessionIds.includes(sessionId))
-    if (bySessionId !== undefined) return bySessionId
-    const candidateCwd = liveSessionCwd ?? sessionRowCwd
-    if (candidateCwd !== null) {
-      return items.find(ws => normalizePath(ws.path) === candidateCwd) ?? null
-    }
-    return null
-  }, [workspacesState.items, sessionId, liveSessionCwd, sessionRowCwd])
+  const workspaceItems = workspacesState.items
+  const candidateCwd = liveSessionCwd ?? sessionRowCwd
+  const liveWorkspaceItem = findLiveWorkspaceItem(workspaceItems, sessionId, candidateCwd)
   const resolvedWorkspacePath = liveWorkspaceItem?.path ?? liveSessionCwd ?? sessionRowCwd ?? workspacePath
   const summaryBlank = typeof currentSessionRow?.blank === 'boolean' ? currentSessionRow.blank : undefined
   const currentProjection = selectSessionResearchProjection(sessionsSnap, sessionId)
   const hasResearchRunActivity = currentProjection !== null && currentProjection.phase !== 'idle'
 
-  const sessionFacts: StartCardSessionFacts | undefined = liveSession !== undefined
-    ? {
-      blank: liveSession.blank,
-      promptAttempted: liveSession.promptAttempted,
-      running: liveSession.running,
-      ...(liveSession.openState === undefined ? {} : { openState: liveSession.openState }),
-      pendingSubmissionCount: liveSession.pendingSubmissions?.length ?? 0,
-      hasActiveConversationTarget,
-      isSubagent: liveSession.subagent !== null && liveSession.subagent !== undefined,
-      ...(summaryBlank === undefined ? {} : { summaryBlank }),
-      hasResearchRunActivity,
-    }
-    : (hasActiveConversationTarget || summaryBlank === false || hasResearchRunActivity)
-      ? {
-        blank: summaryBlank !== false,
-        promptAttempted: false,
-        running: false,
-        hasActiveConversationTarget,
-        ...(summaryBlank === undefined ? {} : { summaryBlank }),
-        hasResearchRunActivity,
-      }
-      : undefined
+  const sessionFacts = buildStartCardSessionFacts(liveSession, {
+    hasActiveConversationTarget,
+    summaryBlank,
+    hasResearchRunActivity,
+  })
 
   // DSH 原生会话/对话态已证明非空白（含同会话点击发送的首帧）→ 同步收起，且不再发起无谓探测。
   const liveAllowed = sessionFacts === undefined || isSessionBlankForStartCard(sessionFacts)
@@ -244,12 +328,13 @@ export function StartCard(props: StartCardProps): ReactElement | null {
     if (!liveAllowed) return
     const controller = new AbortController()
     let cancelled = false
+    const isCancelled = (): boolean => cancelled
     void (async () => {
       try {
         const userMessage = await hasUserMessage(sessionId)
         // workspaceFiles.list 拒绝空路径（gateway/bad-request）；`''` = 工作区根，映射成 `.`。
         const entries = userMessage ? [] : await listDir(sessionId, '.', controller.signal)
-        if (cancelled) return
+        if (isCancelled()) return
         setProbe({
           sessionId,
           status: 'ready',
@@ -258,7 +343,7 @@ export function StartCard(props: StartCardProps): ReactElement | null {
         })
       } catch {
         /* @silent-catch: workspace/session unreachable is not a start-card blocker */
-        if (!cancelled) {
+        if (!isCancelled()) {
           setProbe({
             sessionId,
             status: 'ready',
@@ -274,49 +359,14 @@ export function StartCard(props: StartCardProps): ReactElement | null {
     }
   }, [sessionId, liveAllowed, listDir, hasUserMessage, resolvedWorkspacePath])
 
-  const archivedSet = useMemo(() => new Set<string>(archivedIds), [archivedIds])
-
   const liveSessionIds = liveWorkspaceItem?.sessionIds
-  const recentRuns: readonly RecentRunItem[] = useMemo(() => {
-    if (sessionsSnap === null) return []
-    const targetCwd = normalizePath(resolvedWorkspacePath)
-    if (targetCwd === null) return []
-    const items: RecentRunItem[] = []
-    for (const id of sessionsSnap.ids) {
-      if (id === sessionId || archivedSet.has(id)) continue
-      const row = sessionsSnap.byId[id] as {
-        readonly id: SessionId
-        readonly origin?: string
-        readonly cwd?: string
-        readonly displayTitle?: string
-        readonly title?: string
-        readonly running?: boolean
-      } | undefined
-      if (row === undefined || row.origin === RESEARCH_TOOL_KEYS[3]) continue
-      const proj = selectSessionResearchProjection(sessionsSnap, id)
-      if (proj === null || proj.phase === 'idle' || proj.slug === null) continue
-      const rowCwd = normalizePath(row.cwd)
-      const inTargetWorkspace = rowCwd === targetCwd
-        || (rowCwd === null && Array.isArray(liveSessionIds) && liveSessionIds.includes(id))
-      if (!inTargetWorkspace) continue
-      const cleanTitle = (s?: string): string | null => {
-        const trimmed = s?.trim() ?? ''
-        return trimmed === '' ? null : trimmed
-      }
-      items.push({
-        sessionId: id,
-        title: cleanTitle(row.title) ?? cleanTitle(row.displayTitle) ?? `drt_${proj.slug}`,
-        running: row.running === true,
-        projection: proj,
-      })
-    }
-    items.sort((a, b) => {
-      const pDiff = phasePriority(b.projection.phase) - phasePriority(a.projection.phase)
-      if (pDiff !== 0) return pDiff
-      return b.projection.updatedAt - a.projection.updatedAt
-    })
-    return items.slice(0, 2)
-  }, [sessionsSnap, sessionId, resolvedWorkspacePath, archivedSet, liveSessionIds])
+  const recentRuns: readonly RecentRunItem[] = selectRecentRuns(
+    sessionsSnap,
+    sessionId,
+    resolvedWorkspacePath,
+    archivedIds,
+    liveSessionIds,
+  )
 
   const currentProbe = probe.sessionId === sessionId ? probe : null
   const isVisible = liveAllowed
@@ -373,8 +423,8 @@ export function StartCard(props: StartCardProps): ReactElement | null {
               type="button"
               className={css.intentCard}
               data-testid={`deep-research-start-template-${tpl.id}`}
-              disabled={inputActions === undefined}
-              onClick={() => fillComposerDraft(inputActions, promptText, lastTemplateRef, currentDraft)}
+              disabled={safeInputActions === undefined}
+              onClick={() => { fillComposerDraft(safeInputActions, promptText, lastTemplateRef, currentDraft) }}
             >
               <div className={css.intentTop}>
                 <span className={css.intentTitle}>{t(tpl.titleKey)}</span>
