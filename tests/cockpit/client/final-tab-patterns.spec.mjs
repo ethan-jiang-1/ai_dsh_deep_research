@@ -16,7 +16,7 @@ import {
   RESEARCH_FINAL_PATTERN,
   RESEARCH_FINAL_PATTERN_LEDGER,
   RESEARCH_FINAL_PATTERN_READER,
-} from '../../../packages/deep-research-pack/src/client/keys.ts';
+} from '../../../packages/deep-research-pack/src/client/contract/keys.ts';
 
 test('终稿页签认领 glob：三个 pattern 都是 basename（不含分隔符）', () => {
   const patterns = [RESEARCH_FINAL_PATTERN, RESEARCH_FINAL_PATTERN_LEDGER, RESEARCH_FINAL_PATTERN_READER];
@@ -34,7 +34,7 @@ test('终稿页签认领 glob：三个 pattern 都是 basename（不含分隔符
 test('BUG-364/365/368 终稿读取走 artifact-read + finalViewOf；零裸 view.read', () => {
   const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
   const source = [
-    readFileSync(join(root, 'packages', 'deep-research-pack', 'src', 'client', 'ResearchFinalTab.tsx'), 'utf8'),
+    readFileSync(join(root, 'packages', 'deep-research-pack', 'src', 'client', 'research-final', 'ResearchFinalTab.tsx'), 'utf8'),
     readFileSync(join(root, 'packages', 'deep-research-pack', 'src', 'client', 'research-final', 'brief-status.ts'), 'utf8'),
   ].join('\n');
   assert.match(source, /readArtifact\(viewIo/);

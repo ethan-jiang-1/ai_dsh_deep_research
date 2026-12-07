@@ -28,12 +28,12 @@ import type {
   ClientSessionRowSeam,
   ClientSessionsSeam,
   ClientUiWorkspaceSeam,
-} from '../../packages/deep-research-pack/src/client/dsh-seam.ts'
-import type { WorkspacesLike } from '../../packages/deep-research-pack/src/client/workspace-boot.ts'
+} from '../../packages/deep-research-pack/src/client/contract/dsh-seam.ts'
+import type { WorkspacesLike } from '../../packages/deep-research-pack/src/client/contract/workspace-boot.ts'
 import {
   RESEARCH_SHELL_LEADING_SLOT,
   RESEARCH_SIDEBAR_SLOT,
-} from '../../packages/deep-research-pack/src/client/keys.ts'
+} from '../../packages/deep-research-pack/src/client/contract/keys.ts'
 
 export interface MutableObservable<T> extends HostObservable<T> {
   set(next: T): void

@@ -10,7 +10,7 @@ import assert from 'node:assert/strict'
 import { createElement, useSyncExternalStore } from 'react'
 import { loadRtl, makeTranslator } from '../client-dom-helpers.mjs'
 import { zh } from '../../../packages/deep-research-pack/src/client/locales.ts'
-import { StartCard } from '../../../packages/deep-research-pack/src/client/StartCard.tsx'
+import { StartCard } from '../../../packages/deep-research-pack/src/client/start-and-chrome/StartCard.tsx'
 
 const t = makeTranslator(zh)
 

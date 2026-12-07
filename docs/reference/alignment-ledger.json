@@ -99,8 +99,8 @@
       "owns": "技能：客户端 UI/UX 判断",
       "verdict": "adapted",
       "landing": [
-        "packages/deep-research-pack/src/client/ResearchStatusTab.tsx",
-        "packages/deep-research-pack/src/client/ResearchToolCard.tsx"
+        "packages/deep-research-pack/src/client/research-status/ResearchStatusTab.tsx",
+        "packages/deep-research-pack/src/client/research-status/ResearchToolCard.tsx"
       ]
     },
     {
@@ -282,7 +282,7 @@
       "owns": "技能：官方插件图标与 feature preview 的绘制/评审（语义引用、比例、字标、透明度、本地化、包元数据、设计评审）",
       "verdict": "adapted",
       "landing": [
-        "packages/deep-research-pack/src/client/ResearchStatusTab.tsx",
+        "packages/deep-research-pack/src/client/research-status/ResearchStatusTab.tsx",
         "docs/contracts/client-ui.md"
       ]
     },
@@ -325,7 +325,7 @@
       "verdict": "adapted",
       "landing": [
         "docs/contracts/client-ui.md",
-        "packages/deep-research-pack/src/client/ResearchStatusTab.tsx"
+        "packages/deep-research-pack/src/client/research-status/ResearchStatusTab.tsx"
       ]
     },
     {
@@ -812,7 +812,7 @@
       "owns": "客户端 UI 圆角规范",
       "verdict": "adapted",
       "landing": [
-        "packages/deep-research-pack/src/client/ResearchStatusTab.tsx"
+        "packages/deep-research-pack/src/client/research-status/ResearchStatusTab.tsx"
       ]
     },
     {
@@ -872,7 +872,7 @@
       "owns": "上游 0.2.1-rc.2 升级指南（新建空白会话复用语义）",
       "verdict": "adapted",
       "landing": [
-        "packages/deep-research-pack/src/client/workspace-boot.ts",
+        "packages/deep-research-pack/src/client/contract/workspace-boot.ts",
         "docs/contracts/client-ui.md"
       ]
     },
@@ -891,7 +891,7 @@
       "verdict": "adapted",
       "landing": [
         "docs/contracts/client-ui.md",
-        "packages/deep-research-pack/src/client/ResearchStatusTab.tsx"
+        "packages/deep-research-pack/src/client/research-status/ResearchStatusTab.tsx"
       ]
     },
     {
@@ -910,7 +910,7 @@
       "landing": [
         "packages/deep-research-pack/src/index.ts",
         "packages/deep-research-pack/src/lib/events/team-members.ts",
-        "packages/deep-research-pack/src/client/preset-surface.ts"
+        "packages/deep-research-pack/src/client/start-and-chrome/preset-surface.ts"
       ]
     },
     {
@@ -972,7 +972,7 @@
       "owns": "vendor 运行时/子系统/生成目录参考",
       "verdict": "adapted",
       "landing": [
-        "packages/deep-research-pack/src/client/ResearchStatusTab.tsx"
+        "packages/deep-research-pack/src/client/research-status/ResearchStatusTab.tsx"
       ]
     },
     {

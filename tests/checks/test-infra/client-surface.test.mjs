@@ -20,15 +20,15 @@ const CLIENT = join(ROOT, 'packages', 'deep-research-pack', 'src', 'client')
 
 /** 只能由真浏览器/真装配覆盖的 `.ts`（逐件理由；新增件不登记 = 红）。 */
 const CLIENT_SMOKE_ONLY = {
-  'css-modules.d': 'type-only：CSS Modules 模块声明，无运行时行为',
+  'contract/css-modules.d': 'type-only：CSS Modules 模块声明，无运行时行为',
   'research-graph/styles': 'CSS 字符串与 DOM 注入，没有纯函数行为',
   'research-graph/types': 'type-only：只有类型声明，没有运行时行为',
-  'research-status/types': 'type-only：只有类型声明，没有运行时行为',
+  'contract/status-types': 'type-only：只有类型声明，没有运行时行为',
   'locales/en': '字典内部件：经 locales.ts 间接覆盖，键集由 client-locale 契约对账',
   'locales/en-fold': '字典折算内部件：经 locales.ts 间接覆盖，键集由 client-locale 契约对账',
   'locales/zh-fold': '字典折算内部件：经 locales.ts 间接覆盖，键集由 client-locale 契约对账',
-  'useContainerWidth': 'React ResizeObserver DOM hook：经 ResearchFinalTab / ResearchGraphTab / MethodLibraryView 窄容器测试与真浏览器覆盖',
-  'directory-browse-wiring': 'SlotRegistry 装配件：注册 shell.overlay 弹窗，行为由 research-bugs-640-656.spec 的 browse 用例与真挂载冒烟覆盖',
+  'contract/useContainerWidth': 'React ResizeObserver DOM hook：经 ResearchFinalTab / ResearchGraphTab / MethodLibraryView 窄容器测试与真浏览器覆盖',
+  'start-and-chrome/directory-browse-wiring': 'SlotRegistry 装配件：注册 shell.overlay 弹窗，行为由 research-bugs-640-656.spec 的 browse 用例与真挂载冒烟覆盖',
 }
 
 const TSX_SMOKE_ONLY = '所有 .tsx 组件归真浏览器装配面（client-load.entry）；组件逻辑抽到 src/lib 或 src/client 纯件后由本契约接管'

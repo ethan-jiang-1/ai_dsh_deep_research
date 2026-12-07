@@ -1,7 +1,7 @@
 // delivery-watch.spec.mjs — 交付监听：live present → 打开终稿（R4 升级为 structured AbortController + structuredClone 流控）。
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { watchDelivery } from '../../../packages/deep-research-pack/src/client/delivery-watch.ts'
+import { watchDelivery } from '../../../packages/deep-research-pack/src/client/contract/delivery-watch.ts'
 
 const event = (path) => structuredClone({ type: 'deliverables/presented', data: { turn: 1, callId: 'c1', files: [{ path }] } })
 

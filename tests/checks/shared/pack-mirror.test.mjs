@@ -129,7 +129,13 @@ test('src/lib 根零平铺 .ts，faces.json 留根，domain 闭集 = 7', () => {
 })
 
 
-test('tests/cockpit/client：根 spec 只依赖 src/client 根文件；<sub> spec 只依赖该 sub（跨 sub → shared）', () => {
+const CLIENT_CONTRACT_SUBS = new Set(['contract', 'locales'])
+const CLIENT_DOMAIN_SUBS = new Set([
+  'defaults', 'method-library', 'research-evidence', 'research-final',
+  'research-graph', 'research-hub', 'research-status', 'sidebar', 'start-and-chrome',
+])
+
+test('tests/cockpit/client：<sub> spec 只依赖该 sub 与 contract/locales（禁跨兄弟域；跨 sub → shared）', () => {
   const CLIENT = join(ROOT, 'packages', 'deep-research-pack', 'src', 'client')
   const BASE = join(ROOT, 'tests', 'cockpit', 'client')
   const clientSpecs = walk(BASE, (n) => n.endsWith('.spec.mjs'))
@@ -138,20 +144,22 @@ test('tests/cockpit/client：根 spec 只依赖 src/client 根文件；<sub> spe
     const rel = relative(BASE, p).split('\\').join('/')
     const dir = rel.includes('/') ? rel.split('/')[0] : '(root)'
     const { imports } = parseKeylessImports(readFileSync(p, 'utf8'), p)
-    const subs = new Set()
+    const domainSubs = new Set()
     for (const { specifier } of imports) {
       const target = localImportPath(p, specifier)
       if (target === undefined) continue
       const lr = relative(CLIENT, target).split('\\').join('/')
       if (lr.startsWith('..') || !/\.(ts|tsx)$/.test(lr)) continue
       const seg = lr.split('/')
-      if (seg.length > 1) subs.add(seg[0])
+      if (seg.length > 1 && !CLIENT_CONTRACT_SUBS.has(seg[0])) domainSubs.add(seg[0])
     }
     if (dir === '(root)') {
-      assert.equal(subs.size, 0, `${relative(ROOT, p)} 是 client 根 spec，却依赖子目录 ${[...subs].join('/')}——归位或住 shared/`)
+      for (const s of domainSubs) {
+        assert.ok(CLIENT_DOMAIN_SUBS.has(s), `${relative(ROOT, p)} 引用未知 client 域 ${s}`)
+      }
     } else {
-      assert.ok(subs.size <= 1 && (subs.size === 0 || subs.has(dir)),
-        `${relative(ROOT, p)} 住 client/${dir}/，却依赖 ${[...subs].join('/') || '（无子目录）'}——跨 sub 的 spec 住 tests/cockpit/shared/`)
+      assert.ok(domainSubs.size <= 1 && (domainSubs.size === 0 || domainSubs.has(dir)),
+        `${relative(ROOT, p)} 住 client/${dir}/，却依赖其他业务域 ${[...domainSubs].join('/')}——跨 sub 的 spec 住 tests/cockpit/shared/`)
     }
   }
 })

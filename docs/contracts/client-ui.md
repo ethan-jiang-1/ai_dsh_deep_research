@@ -173,15 +173,15 @@
 
 | 接缝文件 | 耦合宿主边界 | 高危风险与强制配对守卫 |
 |---|---|---|
-| `src/client/styles.ts` | DSH `ui-conversation` DOM 包裹层级与 `:has()` 覆盖补丁（含 V5.5 决策 C1 `CONTEXT_METER_HIDE_RULES` 隐藏输入框下方 `ContextMeter` 百分比圆环） | 上游 DOM 改层导致选择器静默 0 命中或窄屏失效（`BUG-642/657`）→ 由 `COCKPIT_HOST_OVERRIDE_SELECTORS`（含 `'context-meter'`）+ `client-load.entry` 活 DOM 命中率（种子会话强制 `matched >= 1 && visible === 0`）与 `390px/350px` 物理几何实检把关 |
-| `src/client/session-start-ownership.ts` | 运行时包裹 `uiWorkspace.startSession` 所有权分发 | 同参重入 / HMR 双重包裹栈溢出（`BUG-664`）→ 由 `host-capability-matrix.spec.mjs` 强制配对重入与 `startSessionUnwrapped` 原始句柄隔离测试 |
-| `src/client/research-sidebar-wiring.ts` | `shortcuts.observeFixedInput` 跨运行态全局键盘拦截 | Web/Desktop × macOS/Windows Dead 键、空白态与 Panel 脏阻止漏消费（`BUG-643/646/647`）→ 由 `host-capability-matrix.spec.mjs` 多平台状态矩阵把关 |
+| `src/client/contract/styles.ts` | DSH `ui-conversation` DOM 包裹层级与 `:has()` 覆盖补丁（含 V5.5 决策 C1 `CONTEXT_METER_HIDE_RULES` 隐藏输入框下方 `ContextMeter` 百分比圆环） | 上游 DOM 改层导致选择器静默 0 命中或窄屏失效（`BUG-642/657`）→ 由 `COCKPIT_HOST_OVERRIDE_SELECTORS`（含 `'context-meter'`）+ `client-load.entry` 活 DOM 命中率（种子会话强制 `matched >= 1 && visible === 0`）与 `390px/350px` 物理几何实检把关 |
+| `src/client/contract/session-start-ownership.ts` | 运行时包裹 `uiWorkspace.startSession` 所有权分发 | 同参重入 / HMR 双重包裹栈溢出（`BUG-664`）→ 由 `host-capability-matrix.spec.mjs` 强制配对重入与 `startSessionUnwrapped` 原始句柄隔离测试 |
+| `src/client/sidebar/research-sidebar-wiring.ts` | `shortcuts.observeFixedInput` 跨运行态全局键盘拦截 | Web/Desktop × macOS/Windows Dead 键、空白态与 Panel 脏阻止漏消费（`BUG-643/646/647`）→ 由 `host-capability-matrix.spec.mjs` 多平台状态矩阵把关 |
 
 ## 6. 已知限制与延后工作
 
 - **项目默认只存 `depth`/`output`/`source`**：方法默认仍在方法库；lens/语言/跨 workspace 默认留 v2；启动空会话不自动复用（触发 = [_backlog/triggers.md](../../_backlog/triggers.md)）。
 - **独立 oracle 保留**：`run-dashboard` 与 `client-load-reference.support` 保持独立，不复用 `run-context`（[run-context Note](../../notes/implemented/architecture/2026-10-23-run-context.md)）。
-- **问卡窄列、Hero 标题与 `ContextMeter` 补丁**：`src/client/styles.ts` 按 `data-question-key` 注入窄列换行规则（vendor 卡头自带换行后移除）；按 `[data-slot="conversation.hero.brand.mark"]` 契约锚点隐藏原生 `.titleGroup`（上游 `ui-conversation` 开放 `conversation.hero.brand.name` / `headline` 槽位后迁移并移除）；按 `CONTEXT_METER_HIDE_RULES`（V5.5 决策 C1，CSS Unicode 转义适配中英 `aria-label`）隐藏输入框下方 `ContextMeter` 百分比圆环（上游 `ui-conversation` 开放 `ContextMeter` 显示开关后迁移并移除）。
+- **问卡窄列、Hero 标题与 `ContextMeter` 补丁**：`src/client/contract/styles.ts` 按 `data-question-key` 注入窄列换行规则（vendor 卡头自带换行后移除）；按 `[data-slot="conversation.hero.brand.mark"]` 契约锚点隐藏原生 `.titleGroup`（上游 `ui-conversation` 开放 `conversation.hero.brand.name` / `headline` 槽位后迁移并移除）；按 `CONTEXT_METER_HIDE_RULES`（V5.5 决策 C1，CSS Unicode 转义适配中英 `aria-label`）隐藏输入框下方 `ContextMeter` 百分比圆环（上游 `ui-conversation` 开放 `ContextMeter` 显示开关后迁移并移除）。
 - **失败态与空态严格分流**：新增观察面读取路径必须沿用 `ArtifactState` 五态，严禁 `catch` 后落回空态；终稿版本账（`final/vN`）≠ 交付凭证（`present`）；`task_id` 空白的 plan 节点固定显式报「状态未知」。
 - **右栏会话绑定与范围**：会话须建在研究工作区才有渐进面；vendor 切会话后右栏偶发滞留上一会话需收起重开；`present` 见证仅覆盖最近 journal 窗口；G6 跨会话串联归 vendor UI（历史链 = [cockpit-flow-face](../../notes/archived/feature/2026-09-28-cockpit-flow-face.md)）。
 - **归档指针说明**：队员动态折叠区首验记录见 [member-activity-first-validation](../../notes/archived/architecture/2026-10-11-member-activity-first-validation.md)。

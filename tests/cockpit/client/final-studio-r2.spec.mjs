@@ -5,8 +5,8 @@ import { createElement } from 'react'
 import { zh } from '../../../packages/deep-research-pack/src/client/locales.ts'
 import { flushUi, loadRtl, makeMaliciousRunSource, makeTranslator } from '../client-dom-helpers.mjs'
 
-const { ResearchFinalTab } = await import('../../../packages/deep-research-pack/src/client/ResearchFinalTab.tsx')
-const { ResearchToolCard } = await import('../../../packages/deep-research-pack/src/client/ResearchToolCard.tsx')
+const { ResearchFinalTab } = await import('../../../packages/deep-research-pack/src/client/research-final/ResearchFinalTab.tsx')
+const { ResearchToolCard } = await import('../../../packages/deep-research-pack/src/client/research-status/ResearchToolCard.tsx')
 
 const { render, fireEvent, cleanup, act } = await loadRtl()
 const tZh = makeTranslator(zh)
@@ -178,7 +178,7 @@ test('R4 终稿三栏宽表折行规则与窄侧栏工具栏收敛', async () =>
   const { readFileSync } = await import('node:fs')
   const { fileURLToPath } = await import('node:url')
   const finalCss = readFileSync(
-    fileURLToPath(new URL('../../../packages/deep-research-pack/src/client/ResearchFinalTab.module.css', import.meta.url)),
+    fileURLToPath(new URL('../../../packages/deep-research-pack/src/client/research-final/ResearchFinalTab.module.css', import.meta.url)),
     'utf8',
   )
   assert.match(finalCss, /\.studioProse\s+:global\(\.md-table-wide\)\s+table/, '全屏精读台应对 md-table-wide 表格设置自适应折行')

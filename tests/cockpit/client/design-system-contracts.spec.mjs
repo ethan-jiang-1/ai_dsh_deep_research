@@ -170,15 +170,15 @@ export function scanStylesheetContracts(relPath, cssText) {
 // 只降不升存量棘轮（精确计数字典：缩减后须同 diff 调低或归零；新增 = 红）。
 /** @type {Record<string, { hover: number; border1px: number; badRadius: number }>} */
 const CSS_LEGACY_RATCHET = {
-  'src/client/DirectoryBrowseDialog.module.css': { hover: 2, border1px: 0, badRadius: 0 },
-  'src/client/HeroResearchOptions.module.css': { hover: 1, border1px: 0, badRadius: 0 },
-  'src/client/NonLeadHeaderBadge.module.css': { hover: 0, border1px: 0, badRadius: 1 },
-  'src/client/ResearchFinalTab.module.css': { hover: 2, border1px: 0, badRadius: 0 },
-  'src/client/ResearchGuideTab.module.css': { hover: 1, border1px: 0, badRadius: 0 },
-  'src/client/ResearchHeaderPill.module.css': { hover: 1, border1px: 0, badRadius: 1 },
-  'src/client/ResearchSidebarBrowser.module.css': { hover: 15, border1px: 1, badRadius: 0 },
-  'src/client/ResearchSidebarShell.module.css': { hover: 8, border1px: 0, badRadius: 0 },
-  'src/client/StartCard.module.css': { hover: 3, border1px: 0, badRadius: 0 },
+  'src/client/start-and-chrome/DirectoryBrowseDialog.module.css': { hover: 2, border1px: 0, badRadius: 0 },
+  'src/client/start-and-chrome/HeroResearchOptions.module.css': { hover: 1, border1px: 0, badRadius: 0 },
+  'src/client/start-and-chrome/NonLeadHeaderBadge.module.css': { hover: 0, border1px: 0, badRadius: 1 },
+  'src/client/research-final/ResearchFinalTab.module.css': { hover: 2, border1px: 0, badRadius: 0 },
+  'src/client/research-status/ResearchGuideTab.module.css': { hover: 1, border1px: 0, badRadius: 0 },
+  'src/client/research-status/ResearchHeaderPill.module.css': { hover: 1, border1px: 0, badRadius: 1 },
+  'src/client/sidebar/ResearchSidebarBrowser.module.css': { hover: 15, border1px: 1, badRadius: 0 },
+  'src/client/sidebar/ResearchSidebarShell.module.css': { hover: 8, border1px: 0, badRadius: 0 },
+  'src/client/start-and-chrome/StartCard.module.css': { hover: 3, border1px: 0, badRadius: 0 },
   'src/client/defaults/defaults.module.css': { hover: 3, border1px: 0, badRadius: 1 },
   'src/client/method-library/library.module.css': { hover: 1, border1px: 10, badRadius: 2 },
   'src/client/research-graph/graph.module.css': { hover: 1, border1px: 0, badRadius: 2 },
@@ -251,7 +251,7 @@ test('② UI 文案 AST（verify-client-ui-i18n）：src/client 零未翻译 UI 
   const offenders = []
   for (const abs of tsFiles) {
     const rel = relative(PACK, abs).split('\\').join('/')
-    if (exemptSet.has(rel) || rel === 'src/client/styles.ts') continue
+    if (exemptSet.has(rel) || rel === 'src/client/contract/styles.ts') continue
     const violations = findUiI18nViolations(rel, readFileSync(abs, 'utf8'))
     for (const v of violations) {
       if (LOCALE_KEYS.has(v.text) || TECHNICAL_LITERALS.has(v.text)) continue

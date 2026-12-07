@@ -1,7 +1,7 @@
 // slot-parity.vendor.spec.mjs — 上游槽位目录 CLIENT_SLOT_API 对等自动守卫（Batch 2 件 ①A）。
 //
 // 为什么存在（BUG-721 类静默漂移防线）：
-//   1. `packages/deep-research-pack/src/client/keys.ts` 声明的所有 DSH 槽位常量，必须存在于上游
+//   1. `packages/deep-research-pack/src/client/contract/keys.ts` 声明的所有 DSH 槽位常量，必须存在于上游
 //      `CLIENT_SLOT_API`（或经取代壳 `sidebar` / 私有门户明确登记），避免上游改名后客户端静默不挂载；
 //   2. `cordis.patch.yml` 停用了上游 `ui-sidebar` 并由 `research-sidebar-wiring.ts` 接管 `sidebar`
 //      与 `sidebar.panel.icon` 工厂：凡上游 `CLIENT_SLOT_API` 中由 `(client-ui-sidebar)` 声明的全部子槽位
@@ -17,10 +17,10 @@ import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import ts from 'typescript'
 import { CLIENT_SLOT_API } from '../../vendor/dsh/packages/extensions/cordis-client-runner/src/client/slot-catalog.ts'
-import * as clientKeys from '../../packages/deep-research-pack/src/client/keys.ts'
+import * as clientKeys from '../../packages/deep-research-pack/src/client/contract/keys.ts'
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..')
-const WIRING_PATH = join(ROOT, 'packages', 'deep-research-pack', 'src', 'client', 'research-sidebar-wiring.ts')
+const WIRING_PATH = join(ROOT, 'packages', 'deep-research-pack', 'src', 'client', 'sidebar', 'research-sidebar-wiring.ts')
 
 /**
  * 显式白名单（极小闭集 = 仅 2 项）：不属于 `CLIENT_SLOT_API` 直接条目、但合法存在的包内槽位常量。

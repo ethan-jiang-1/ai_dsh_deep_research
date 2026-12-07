@@ -56,7 +56,7 @@ test('驾驶舱 chrome：页签标题/guide 描述不再写死字面量（走 t(
   for (const key of ['tabStatus', 'tabFinal', 'tabEvidence']) {
     assert.ok(INDEX.includes(`t('${key}')`), `index.ts 未使用 locale 键 ${key}`);
   }
-  const STATUS_TAB = readFileSync(new URL('../../../../packages/deep-research-pack/src/client/ResearchStatusTab.tsx', import.meta.url), 'utf8');
+  const STATUS_TAB = readFileSync(new URL('../../../../packages/deep-research-pack/src/client/research-status/ResearchStatusTab.tsx', import.meta.url), 'utf8');
   assert.ok(STATUS_TAB.includes("t('tabStatusPending')"), 'ResearchStatusTitle 未使用响应式 locale 键 tabStatusPending（BUG-475）');
 });
 

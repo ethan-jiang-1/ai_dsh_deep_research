@@ -2165,6 +2165,346 @@
       "from": "tests/cockpit/client/research-config/config-feed-session.spec.mjs",
       "to": "tests/cockpit/shared/v55-studio-contracts.spec.mjs",
       "reason": "2026-12-06 V5.5 useConfigFeed 退役，退役不变量与等价守卫迁入 shared/v55-studio-contracts.spec.mjs"
+    },
+    {
+      "from": "packages/deep-research-pack/src/client/BrandMark.module.css",
+      "to": "packages/deep-research-pack/src/client/contract/BrandMark.module.css",
+      "reason": "2026-12-07 ts-01 Commit 3A：src/client 三层域拓扑归位（contract / 9 domain 目录）"
+    },
+    {
+      "from": "packages/deep-research-pack/src/client/BrandMark.tsx",
+      "to": "packages/deep-research-pack/src/client/contract/BrandMark.tsx",
+      "reason": "2026-12-07 ts-01 Commit 3A：src/client 三层域拓扑归位（contract / 9 domain 目录）"
+    },
+    {
+      "from": "packages/deep-research-pack/src/client/builtin-display.ts",
+      "to": "packages/deep-research-pack/src/client/contract/builtin-display.ts",
+      "reason": "2026-12-07 ts-01 Commit 3A：src/client 三层域拓扑归位（contract / 9 domain 目录）"
+    },
+    {
+      "from": "packages/deep-research-pack/src/client/coach-sessions.ts",
+      "to": "packages/deep-research-pack/src/client/contract/coach-sessions.ts",
+      "reason": "2026-12-07 ts-01 Commit 3A：src/client 三层域拓扑归位（contract / 9 domain 目录）"
+    },
+    {
+      "from": "packages/deep-research-pack/src/client/cross-panel-state.ts",
+      "to": "packages/deep-research-pack/src/client/contract/cross-panel-state.ts",
+      "reason": "2026-12-07 ts-01 Commit 3A：src/client 三层域拓扑归位（contract / 9 domain 目录）"
+    },
+    {
+      "from": "packages/deep-research-pack/src/client/css-modules.d.ts",
+      "to": "packages/deep-research-pack/src/client/contract/css-modules.d.ts",
+      "reason": "2026-12-07 ts-01 Commit 3A：src/client 三层域拓扑归位（contract / 9 domain 目录）"
+    },
+    {
+      "from": "packages/deep-research-pack/src/client/delivery-watch.ts",
+      "to": "packages/deep-research-pack/src/client/contract/delivery-watch.ts",
+      "reason": "2026-12-07 ts-01 Commit 3A：src/client 三层域拓扑归位（contract / 9 domain 目录）"
+    },
+    {
+      "from": "packages/deep-research-pack/src/client/directory-browse.ts",
+      "to": "packages/deep-research-pack/src/client/contract/directory-browse.ts",
+      "reason": "2026-12-07 ts-01 Commit 3A：src/client 三层域拓扑归位（contract / 9 domain 目录）"
+    },
+    {
+      "from": "packages/deep-research-pack/src/client/dsh-seam.ts",
+      "to": "packages/deep-research-pack/src/client/contract/dsh-seam.ts",
+      "reason": "2026-12-07 ts-01 Commit 3A：src/client 三层域拓扑归位（contract / 9 domain 目录）"
+    },
+    {
+      "from": "packages/deep-research-pack/src/client/keys.ts",
+      "to": "packages/deep-research-pack/src/client/contract/keys.ts",
+      "reason": "2026-12-07 ts-01 Commit 3A：src/client 三层域拓扑归位（contract / 9 domain 目录）"
+    },
+    {
+      "from": "packages/deep-research-pack/src/client/lead-prompt.ts",
+      "to": "packages/deep-research-pack/src/client/contract/lead-prompt.ts",
+      "reason": "2026-12-07 ts-01 Commit 3A：src/client 三层域拓扑归位（contract / 9 domain 目录）"
+    },
+    {
+      "from": "packages/deep-research-pack/src/client/research-final/prefill.ts",
+      "to": "packages/deep-research-pack/src/client/contract/prefill.ts",
+      "reason": "2026-12-07 ts-01 Commit 3A：src/client 三层域拓扑归位（contract / 9 domain 目录）"
+    },
+    {
+      "from": "packages/deep-research-pack/src/client/research-status/types.ts",
+      "to": "packages/deep-research-pack/src/client/contract/status-types.ts",
+      "reason": "2026-12-07 ts-01 Commit 3A：src/client 三层域拓扑归位（contract / 9 domain 目录）"
+    },
+    {
+      "from": "packages/deep-research-pack/src/client/rightbar-nav.ts",
+      "to": "packages/deep-research-pack/src/client/contract/rightbar-nav.ts",
+      "reason": "2026-12-07 ts-01 Commit 3A：src/client 三层域拓扑归位（contract / 9 domain 目录）"
+    },
+    {
+      "from": "packages/deep-research-pack/src/client/run-source-browser.ts",
+      "to": "packages/deep-research-pack/src/client/contract/run-source-browser.ts",
+      "reason": "2026-12-07 ts-01 Commit 3A：src/client 三层域拓扑归位（contract / 9 domain 目录）"
+    },
+    {
+      "from": "packages/deep-research-pack/src/client/session-follow.ts",
+      "to": "packages/deep-research-pack/src/client/contract/session-follow.ts",
+      "reason": "2026-12-07 ts-01 Commit 3A：src/client 三层域拓扑归位（contract / 9 domain 目录）"
+    },
+    {
+      "from": "packages/deep-research-pack/src/client/session-observation.ts",
+      "to": "packages/deep-research-pack/src/client/contract/session-observation.ts",
+      "reason": "2026-12-07 ts-01 Commit 3A：src/client 三层域拓扑归位（contract / 9 domain 目录）"
+    },
+    {
+      "from": "packages/deep-research-pack/src/client/session-start-ownership.ts",
+      "to": "packages/deep-research-pack/src/client/contract/session-start-ownership.ts",
+      "reason": "2026-12-07 ts-01 Commit 3A：src/client 三层域拓扑归位（contract / 9 domain 目录）"
+    },
+    {
+      "from": "packages/deep-research-pack/src/client/session-stream-store.ts",
+      "to": "packages/deep-research-pack/src/client/contract/session-stream-store.ts",
+      "reason": "2026-12-07 ts-01 Commit 3A：src/client 三层域拓扑归位（contract / 9 domain 目录）"
+    },
+    {
+      "from": "packages/deep-research-pack/src/client/startup.ts",
+      "to": "packages/deep-research-pack/src/client/contract/startup.ts",
+      "reason": "2026-12-07 ts-01 Commit 3A：src/client 三层域拓扑归位（contract / 9 domain 目录）"
+    },
+    {
+      "from": "packages/deep-research-pack/src/client/styles.ts",
+      "to": "packages/deep-research-pack/src/client/contract/styles.ts",
+      "reason": "2026-12-07 ts-01 Commit 3A：src/client 三层域拓扑归位（contract / 9 domain 目录）"
+    },
+    {
+      "from": "packages/deep-research-pack/src/client/useContainerWidth.ts",
+      "to": "packages/deep-research-pack/src/client/contract/useContainerWidth.ts",
+      "reason": "2026-12-07 ts-01 Commit 3A：src/client 三层域拓扑归位（contract / 9 domain 目录）"
+    },
+    {
+      "from": "packages/deep-research-pack/src/client/workspace-boot.ts",
+      "to": "packages/deep-research-pack/src/client/contract/workspace-boot.ts",
+      "reason": "2026-12-07 ts-01 Commit 3A：src/client 三层域拓扑归位（contract / 9 domain 目录）"
+    },
+    {
+      "from": "packages/deep-research-pack/src/client/workspace-files.ts",
+      "to": "packages/deep-research-pack/src/client/contract/workspace-files.ts",
+      "reason": "2026-12-07 ts-01 Commit 3A：src/client 三层域拓扑归位（contract / 9 domain 目录）"
+    },
+    {
+      "from": "packages/deep-research-pack/src/client/MethodLibraryToolCard.module.css",
+      "to": "packages/deep-research-pack/src/client/method-library/MethodLibraryToolCard.module.css",
+      "reason": "2026-12-07 ts-01 Commit 3A：src/client 三层域拓扑归位（contract / 9 domain 目录）"
+    },
+    {
+      "from": "packages/deep-research-pack/src/client/MethodLibraryToolCard.tsx",
+      "to": "packages/deep-research-pack/src/client/method-library/MethodLibraryToolCard.tsx",
+      "reason": "2026-12-07 ts-01 Commit 3A：src/client 三层域拓扑归位（contract / 9 domain 目录）"
+    },
+    {
+      "from": "packages/deep-research-pack/src/client/MethodLibraryView.tsx",
+      "to": "packages/deep-research-pack/src/client/method-library/MethodLibraryView.tsx",
+      "reason": "2026-12-07 ts-01 Commit 3A：src/client 三层域拓扑归位（contract / 9 domain 目录）"
+    },
+    {
+      "from": "packages/deep-research-pack/src/client/ResearchFinalTab.module.css",
+      "to": "packages/deep-research-pack/src/client/research-final/ResearchFinalTab.module.css",
+      "reason": "2026-12-07 ts-01 Commit 3A：src/client 三层域拓扑归位（contract / 9 domain 目录）"
+    },
+    {
+      "from": "packages/deep-research-pack/src/client/ResearchFinalTab.tsx",
+      "to": "packages/deep-research-pack/src/client/research-final/ResearchFinalTab.tsx",
+      "reason": "2026-12-07 ts-01 Commit 3A：src/client 三层域拓扑归位（contract / 9 domain 目录）"
+    },
+    {
+      "from": "packages/deep-research-pack/src/client/ResearchGraphTab.tsx",
+      "to": "packages/deep-research-pack/src/client/research-graph/ResearchGraphTab.tsx",
+      "reason": "2026-12-07 ts-01 Commit 3A：src/client 三层域拓扑归位（contract / 9 domain 目录）"
+    },
+    {
+      "from": "packages/deep-research-pack/src/client/ResearchGuideTab.module.css",
+      "to": "packages/deep-research-pack/src/client/research-status/ResearchGuideTab.module.css",
+      "reason": "2026-12-07 ts-01 Commit 3A：src/client 三层域拓扑归位（contract / 9 domain 目录）"
+    },
+    {
+      "from": "packages/deep-research-pack/src/client/ResearchGuideTab.tsx",
+      "to": "packages/deep-research-pack/src/client/research-status/ResearchGuideTab.tsx",
+      "reason": "2026-12-07 ts-01 Commit 3A：src/client 三层域拓扑归位（contract / 9 domain 目录）"
+    },
+    {
+      "from": "packages/deep-research-pack/src/client/ResearchHeaderPill.module.css",
+      "to": "packages/deep-research-pack/src/client/research-status/ResearchHeaderPill.module.css",
+      "reason": "2026-12-07 ts-01 Commit 3A：src/client 三层域拓扑归位（contract / 9 domain 目录）"
+    },
+    {
+      "from": "packages/deep-research-pack/src/client/ResearchHeaderPill.tsx",
+      "to": "packages/deep-research-pack/src/client/research-status/ResearchHeaderPill.tsx",
+      "reason": "2026-12-07 ts-01 Commit 3A：src/client 三层域拓扑归位（contract / 9 domain 目录）"
+    },
+    {
+      "from": "packages/deep-research-pack/src/client/ResearchMilestoneCard.module.css",
+      "to": "packages/deep-research-pack/src/client/research-status/ResearchMilestoneCard.module.css",
+      "reason": "2026-12-07 ts-01 Commit 3A：src/client 三层域拓扑归位（contract / 9 domain 目录）"
+    },
+    {
+      "from": "packages/deep-research-pack/src/client/ResearchMilestoneCard.tsx",
+      "to": "packages/deep-research-pack/src/client/research-status/ResearchMilestoneCard.tsx",
+      "reason": "2026-12-07 ts-01 Commit 3A：src/client 三层域拓扑归位（contract / 9 domain 目录）"
+    },
+    {
+      "from": "packages/deep-research-pack/src/client/ResearchStatusTab.tsx",
+      "to": "packages/deep-research-pack/src/client/research-status/ResearchStatusTab.tsx",
+      "reason": "2026-12-07 ts-01 Commit 3A：src/client 三层域拓扑归位（contract / 9 domain 目录）"
+    },
+    {
+      "from": "packages/deep-research-pack/src/client/ResearchToolCard.module.css",
+      "to": "packages/deep-research-pack/src/client/research-status/ResearchToolCard.module.css",
+      "reason": "2026-12-07 ts-01 Commit 3A：src/client 三层域拓扑归位（contract / 9 domain 目录）"
+    },
+    {
+      "from": "packages/deep-research-pack/src/client/ResearchToolCard.tsx",
+      "to": "packages/deep-research-pack/src/client/research-status/ResearchToolCard.tsx",
+      "reason": "2026-12-07 ts-01 Commit 3A：src/client 三层域拓扑归位（contract / 9 domain 目录）"
+    },
+    {
+      "from": "packages/deep-research-pack/src/client/research-turn.ts",
+      "to": "packages/deep-research-pack/src/client/research-status/research-turn.ts",
+      "reason": "2026-12-07 ts-01 Commit 3A：src/client 三层域拓扑归位（contract / 9 domain 目录）"
+    },
+    {
+      "from": "packages/deep-research-pack/src/client/ResearchEvidenceTab.module.css",
+      "to": "packages/deep-research-pack/src/client/research-evidence/ResearchEvidenceTab.module.css",
+      "reason": "2026-12-07 ts-01 Commit 3A：src/client 三层域拓扑归位（contract / 9 domain 目录）"
+    },
+    {
+      "from": "packages/deep-research-pack/src/client/ResearchEvidenceTab.tsx",
+      "to": "packages/deep-research-pack/src/client/research-evidence/ResearchEvidenceTab.tsx",
+      "reason": "2026-12-07 ts-01 Commit 3A：src/client 三层域拓扑归位（contract / 9 domain 目录）"
+    },
+    {
+      "from": "packages/deep-research-pack/src/client/ResearchHubPanel.tsx",
+      "to": "packages/deep-research-pack/src/client/research-hub/ResearchHubPanel.tsx",
+      "reason": "2026-12-07 ts-01 Commit 3A：src/client 三层域拓扑归位（contract / 9 domain 目录）"
+    },
+    {
+      "from": "packages/deep-research-pack/src/client/ResearchSessionRow.module.css",
+      "to": "packages/deep-research-pack/src/client/sidebar/ResearchSessionRow.module.css",
+      "reason": "2026-12-07 ts-01 Commit 3A：src/client 三层域拓扑归位（contract / 9 domain 目录）"
+    },
+    {
+      "from": "packages/deep-research-pack/src/client/ResearchSessionRow.tsx",
+      "to": "packages/deep-research-pack/src/client/sidebar/ResearchSessionRow.tsx",
+      "reason": "2026-12-07 ts-01 Commit 3A：src/client 三层域拓扑归位（contract / 9 domain 目录）"
+    },
+    {
+      "from": "packages/deep-research-pack/src/client/ResearchSidebarBrowser.module.css",
+      "to": "packages/deep-research-pack/src/client/sidebar/ResearchSidebarBrowser.module.css",
+      "reason": "2026-12-07 ts-01 Commit 3A：src/client 三层域拓扑归位（contract / 9 domain 目录）"
+    },
+    {
+      "from": "packages/deep-research-pack/src/client/ResearchSidebarBrowser.tsx",
+      "to": "packages/deep-research-pack/src/client/sidebar/ResearchSidebarBrowser.tsx",
+      "reason": "2026-12-07 ts-01 Commit 3A：src/client 三层域拓扑归位（contract / 9 domain 目录）"
+    },
+    {
+      "from": "packages/deep-research-pack/src/client/ResearchSidebarShell.module.css",
+      "to": "packages/deep-research-pack/src/client/sidebar/ResearchSidebarShell.module.css",
+      "reason": "2026-12-07 ts-01 Commit 3A：src/client 三层域拓扑归位（contract / 9 domain 目录）"
+    },
+    {
+      "from": "packages/deep-research-pack/src/client/ResearchSidebarShell.tsx",
+      "to": "packages/deep-research-pack/src/client/sidebar/ResearchSidebarShell.tsx",
+      "reason": "2026-12-07 ts-01 Commit 3A：src/client 三层域拓扑归位（contract / 9 domain 目录）"
+    },
+    {
+      "from": "packages/deep-research-pack/src/client/ResearchTabMenuItem.tsx",
+      "to": "packages/deep-research-pack/src/client/sidebar/ResearchTabMenuItem.tsx",
+      "reason": "2026-12-07 ts-01 Commit 3A：src/client 三层域拓扑归位（contract / 9 domain 目录）"
+    },
+    {
+      "from": "packages/deep-research-pack/src/client/SidebarBrowserSections.tsx",
+      "to": "packages/deep-research-pack/src/client/sidebar/SidebarBrowserSections.tsx",
+      "reason": "2026-12-07 ts-01 Commit 3A：src/client 三层域拓扑归位（contract / 9 domain 目录）"
+    },
+    {
+      "from": "packages/deep-research-pack/src/client/SidebarRowMenu.tsx",
+      "to": "packages/deep-research-pack/src/client/sidebar/SidebarRowMenu.tsx",
+      "reason": "2026-12-07 ts-01 Commit 3A：src/client 三层域拓扑归位（contract / 9 domain 目录）"
+    },
+    {
+      "from": "packages/deep-research-pack/src/client/research-sidebar-wiring.ts",
+      "to": "packages/deep-research-pack/src/client/sidebar/research-sidebar-wiring.ts",
+      "reason": "2026-12-07 ts-01 Commit 3A：src/client 三层域拓扑归位（contract / 9 domain 目录）"
+    },
+    {
+      "from": "packages/deep-research-pack/src/client/sidebar-scroll-handoff.ts",
+      "to": "packages/deep-research-pack/src/client/sidebar/sidebar-scroll-handoff.ts",
+      "reason": "2026-12-07 ts-01 Commit 3A：src/client 三层域拓扑归位（contract / 9 domain 目录）"
+    },
+    {
+      "from": "packages/deep-research-pack/src/client/useSidebarSessionActions.ts",
+      "to": "packages/deep-research-pack/src/client/sidebar/useSidebarSessionActions.ts",
+      "reason": "2026-12-07 ts-01 Commit 3A：src/client 三层域拓扑归位（contract / 9 domain 目录）"
+    },
+    {
+      "from": "packages/deep-research-pack/src/client/DirectoryBrowseDialog.module.css",
+      "to": "packages/deep-research-pack/src/client/start-and-chrome/DirectoryBrowseDialog.module.css",
+      "reason": "2026-12-07 ts-01 Commit 3A：src/client 三层域拓扑归位（contract / 9 domain 目录）"
+    },
+    {
+      "from": "packages/deep-research-pack/src/client/DirectoryBrowseDialog.tsx",
+      "to": "packages/deep-research-pack/src/client/start-and-chrome/DirectoryBrowseDialog.tsx",
+      "reason": "2026-12-07 ts-01 Commit 3A：src/client 三层域拓扑归位（contract / 9 domain 目录）"
+    },
+    {
+      "from": "packages/deep-research-pack/src/client/HeroResearchOptions.module.css",
+      "to": "packages/deep-research-pack/src/client/start-and-chrome/HeroResearchOptions.module.css",
+      "reason": "2026-12-07 ts-01 Commit 3A：src/client 三层域拓扑归位（contract / 9 domain 目录）"
+    },
+    {
+      "from": "packages/deep-research-pack/src/client/HeroResearchOptions.tsx",
+      "to": "packages/deep-research-pack/src/client/start-and-chrome/HeroResearchOptions.tsx",
+      "reason": "2026-12-07 ts-01 Commit 3A：src/client 三层域拓扑归位（contract / 9 domain 目录）"
+    },
+    {
+      "from": "packages/deep-research-pack/src/client/NonLeadHeaderBadge.module.css",
+      "to": "packages/deep-research-pack/src/client/start-and-chrome/NonLeadHeaderBadge.module.css",
+      "reason": "2026-12-07 ts-01 Commit 3A：src/client 三层域拓扑归位（contract / 9 domain 目录）"
+    },
+    {
+      "from": "packages/deep-research-pack/src/client/NonLeadHeaderBadge.tsx",
+      "to": "packages/deep-research-pack/src/client/start-and-chrome/NonLeadHeaderBadge.tsx",
+      "reason": "2026-12-07 ts-01 Commit 3A：src/client 三层域拓扑归位（contract / 9 domain 目录）"
+    },
+    {
+      "from": "packages/deep-research-pack/src/client/StartCard.module.css",
+      "to": "packages/deep-research-pack/src/client/start-and-chrome/StartCard.module.css",
+      "reason": "2026-12-07 ts-01 Commit 3A：src/client 三层域拓扑归位（contract / 9 domain 目录）"
+    },
+    {
+      "from": "packages/deep-research-pack/src/client/StartCard.tsx",
+      "to": "packages/deep-research-pack/src/client/start-and-chrome/StartCard.tsx",
+      "reason": "2026-12-07 ts-01 Commit 3A：src/client 三层域拓扑归位（contract / 9 domain 目录）"
+    },
+    {
+      "from": "packages/deep-research-pack/src/client/directory-browse-wiring.ts",
+      "to": "packages/deep-research-pack/src/client/start-and-chrome/directory-browse-wiring.ts",
+      "reason": "2026-12-07 ts-01 Commit 3A：src/client 三层域拓扑归位（contract / 9 domain 目录）"
+    },
+    {
+      "from": "packages/deep-research-pack/src/client/preset-surface.ts",
+      "to": "packages/deep-research-pack/src/client/start-and-chrome/preset-surface.ts",
+      "reason": "2026-12-07 ts-01 Commit 3A：src/client 三层域拓扑归位（contract / 9 domain 目录）"
+    },
+    {
+      "from": "packages/deep-research-pack/src/client/research-commands.ts",
+      "to": "packages/deep-research-pack/src/client/start-and-chrome/research-commands.ts",
+      "reason": "2026-12-07 ts-01 Commit 3A：src/client 三层域拓扑归位（contract / 9 domain 目录）"
+    },
+    {
+      "from": "packages/deep-research-pack/src/client/research-shortcuts.ts",
+      "to": "packages/deep-research-pack/src/client/start-and-chrome/research-shortcuts.ts",
+      "reason": "2026-12-07 ts-01 Commit 3A：src/client 三层域拓扑归位（contract / 9 domain 目录）"
+    },
+    {
+      "from": "packages/deep-research-pack/src/client/research-triggers.tsx",
+      "to": "packages/deep-research-pack/src/client/start-and-chrome/research-triggers.tsx",
+      "reason": "2026-12-07 ts-01 Commit 3A：src/client 三层域拓扑归位（contract / 9 domain 目录）"
     }
   ]
 }

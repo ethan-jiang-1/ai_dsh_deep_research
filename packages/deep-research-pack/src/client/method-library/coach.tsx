@@ -16,7 +16,7 @@ import { createPortal } from 'react-dom'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import type { PropsRenderFactories, PropsRenderSlots, PropsRuntime, TranslateNS } from '@deepseek-ai/dsh-client-ui-slots'
 import type { ConversationViewsProps } from '@deepseek-ai/dsh-client-ui-conversation/client'
-import { METHOD_COACH_CHAT } from '../keys.ts'
+import { METHOD_COACH_CHAT } from '../contract/keys.ts'
 import css from './library.module.css'
 
 declare module '@deepseek-ai/dsh-client-ui-slots' {

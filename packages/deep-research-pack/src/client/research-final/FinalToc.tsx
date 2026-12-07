@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState, type ReactNode, type RefObject } from 'react'
 import type { TranslateNS } from '@deepseek-ai/dsh-client-ui-slots'
 import { activeTocHeadingIndex, extractTocHeadings, type TocHeading } from '../../lib/run/evidence-preview.ts'
-import css from '../ResearchFinalTab.module.css'
+import css from './ResearchFinalTab.module.css'
 
 function locateHeadingElement(
   nodes: readonly HTMLElement[],

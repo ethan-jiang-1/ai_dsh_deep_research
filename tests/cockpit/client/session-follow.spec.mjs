@@ -1,7 +1,7 @@
 // session-follow.spec.mjs — journal 流装配的纯函数契约（2026-11-03 P4 拆分）。
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createFollow, hasUserMessage, watchCoach } from '../../../packages/deep-research-pack/src/client/session-follow.ts';
+import { createFollow, hasUserMessage, watchCoach } from '../../../packages/deep-research-pack/src/client/contract/session-follow.ts';
 
 const signal = new AbortController().signal;
 const fakeRemote = (frames) => ({

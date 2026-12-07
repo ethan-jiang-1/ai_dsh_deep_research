@@ -10,7 +10,7 @@ import { createElement } from 'react'
 import { loadRtl, makeTranslator } from '../../client-dom-helpers.mjs'
 import { zh } from '../../../../packages/deep-research-pack/src/client/locales.ts'
 import { coachChat, MethodCoachPanel, MethodCoachPortal } from '../../../../packages/deep-research-pack/src/client/method-library/coach.tsx'
-import { installMethodCoachPortalStyles } from '../../../../packages/deep-research-pack/src/client/styles.ts'
+import { installMethodCoachPortalStyles } from '../../../../packages/deep-research-pack/src/client/contract/styles.ts'
 
 const t = makeTranslator(zh)
 

@@ -16,7 +16,7 @@ import assert from 'node:assert/strict'
 import { createElement } from 'react'
 import { loadRtl, makeTranslator, flushUi } from '../../client-dom-helpers.mjs'
 import { zh } from '../../../../packages/deep-research-pack/src/client/locales.ts'
-import { MethodLibraryView } from '../../../../packages/deep-research-pack/src/client/MethodLibraryView.tsx'
+import { MethodLibraryView } from '../../../../packages/deep-research-pack/src/client/method-library/MethodLibraryView.tsx'
 
 const LIBRARY = '## Alpha（2026-11-23，用户）\n- 找来源: a\n- 怎么核实: b\n- 报告怎么写: c\n- 不承诺: d\n'
 
@@ -287,7 +287,7 @@ test('BUG-482 MethodLibraryView 按容器宽(<640px)切单列并钳制 ColumnHan
   const { readFileSync } = await import('node:fs')
   const { fileURLToPath } = await import('node:url')
   const evCss = readFileSync(
-    fileURLToPath(new URL('../../../../packages/deep-research-pack/src/client/ResearchEvidenceTab.module.css', import.meta.url)),
+    fileURLToPath(new URL('../../../../packages/deep-research-pack/src/client/research-evidence/ResearchEvidenceTab.module.css', import.meta.url)),
     'utf8',
   )
   assert.match(evCss, /grid-template-columns:\s*minmax\(0,\s*1fr\)/, 'ResearchEvidenceTab .body 须设 minmax(0, 1fr)')

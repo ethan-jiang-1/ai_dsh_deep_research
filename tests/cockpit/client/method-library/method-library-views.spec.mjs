@@ -203,7 +203,7 @@ test('BUG-481 MethodSummaryView：访谈态提供取消按钮与 Escape 退出�
 
 // 负例留证 2026-12-04：BUG-556——MethodLibraryView 我的库以 entry.name 作 key 与 selected 比较键导致同名冲突、双高亮与无法点选第二条；红配方：改回 key={entry.name} 或 selected={selectedName === entry.name} → BUG-556 用例红。
 test('BUG-556 MethodLibraryView：我的库存在重复条目名时不报 key 冲突，仅单一高亮且点击第二条切到第二条详情', async () => {
-  const { MethodLibraryView } = await import('../../../../packages/deep-research-pack/src/client/MethodLibraryView.tsx')
+  const { MethodLibraryView } = await import('../../../../packages/deep-research-pack/src/client/method-library/MethodLibraryView.tsx')
   const { flushUi, loadRtl } = await import('../../client-dom-helpers.mjs')
   const rtl = await loadRtl()
   const dupLib = [
@@ -257,7 +257,7 @@ test('BUG-556 MethodLibraryView：我的库存在重复条目名时不报 key �
 // 导致左栏高亮跳到条目 B、取消编辑后回落错条目。
 // 红配方：把 MethodLibraryView 里 `if (selectMine(entry)) setSelectedKey(...)` 改回无条件调用。
 test('BUG-557 MethodLibraryView：有未保存草稿时 confirmDiscard()=false 不得切走左栏 selectedKey', async () => {
-  const { MethodLibraryView } = await import('../../../../packages/deep-research-pack/src/client/MethodLibraryView.tsx')
+  const { MethodLibraryView } = await import('../../../../packages/deep-research-pack/src/client/method-library/MethodLibraryView.tsx')
   const { flushUi, loadRtl } = await import('../../client-dom-helpers.mjs')
   const rtl = await loadRtl()
   const twoEntries = [

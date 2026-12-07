@@ -115,7 +115,7 @@ test('BUG-358/359/360/361…368 视图：失败/未定/空 keys 与数据驱动 
   assert.ok(notices.some((n) => n.key === 'statusReviewReadFailed'))
   assert.ok(notices.some((n) => n.key === 'statusPlanReadFailed'))
 
-  const tabSource = readFileSync(join(ROOT, 'packages/deep-research-pack/src/client/ResearchStatusTab.tsx'), 'utf8')
+  const tabSource = readFileSync(join(ROOT, 'packages/deep-research-pack/src/client/research-status/ResearchStatusTab.tsx'), 'utf8')
   const bannersSource = readFileSync(join(ROOT, 'packages/deep-research-pack/src/client/research-status/StatusRecoveryBanners.tsx'), 'utf8')
   const stateSource = readFileSync(join(ROOT, 'packages/deep-research-pack/src/client/research-status/status-state.ts'), 'utf8')
   const viewSource = `${tabSource}\n${bannersSource}`

@@ -41,7 +41,7 @@ function readClient(name) {
 
 test('BUG-641 SidebarWorkspaceBar：Menu 包裹层与工作区名参与 flex 收缩，搜索钮不被挤出 280px 侧栏', () => {
   // 红配方：删掉 `.wsPickerRoot` 规则或 `className={css.wsPickerRoot}`，本例如实红。
-  const css = readClient('ResearchSidebarBrowser.module.css')
+  const css = readClient('sidebar/ResearchSidebarBrowser.module.css')
   const menuBlock = /\.wsPickerRoot\s*\{([\s\S]*?)\}/.exec(css)
   assert.ok(menuBlock !== null, '缺少 .wsPickerRoot：Menu 的 <span> 包裹层必须承担收缩约束')
   assert.match(menuBlock?.[1] ?? '', /min-width:\s*0/, '.wsPickerRoot 必须 min-width:0，否则长工作区名按 min-content 撑开整行')
@@ -56,27 +56,27 @@ test('BUG-641 SidebarWorkspaceBar：Menu 包裹层与工作区名参与 flex 收
   const barBlock = /\.wsBar\s*\{([\s\S]*?)\}/.exec(css)
   assert.ok(barBlock !== null)
   assert.match(barBlock?.[1] ?? '', /max-width:\s*100%/, '.wsBar 必须 max-width:100%')
-  const rowMenu = readClient('SidebarRowMenu.tsx')
+  const rowMenu = readClient('sidebar/SidebarRowMenu.tsx')
   assert.match(rowMenu, /<Menu\s+className=\{css\.wsPickerRoot\}/, 'SidebarWorkspaceBar 必须把收缩类交给 Menu')
 })
 
 test('BUG-642 空白首屏 hero 偏好入口：窄视口允许换行 + 槽位可收缩 + 文案省略号', () => {
   // 红配方：删掉 installHeroOptionsNarrowStyles 或 index.ts 的注册行 → 本例如实红。
-  const styles = readClient('styles.ts')
+  const styles = readClient('contract/styles.ts')
   assert.match(styles, /export function installHeroOptionsNarrowStyles/, '缺少 hero 窄视口收口补丁')
   assert.match(styles, /:has\(> \* > \[data-slot="\$\{RESEARCH_HERO_OPTIONS_SLOT\}"\]\)\{[^}]*flex-wrap:wrap/, '必须允许 hero 控件行换行')
   assert.match(styles, /\[data-slot="\$\{RESEARCH_HERO_OPTIONS_SLOT\}"\]\{[^}]*min-width:0/, 'options 槽位必须可收缩')
   const index = readClient('index.ts')
   assert.match(index, /installCockpitStylePatches\(\)/, 'index.ts 必须挂载驾驶舱样式补丁')
   assert.match(styles, /installHeroOptionsNarrowStyles\(\),/, '组合补丁必须包含 hero 窄视口收口')
-  const heroCss = readClient('HeroResearchOptions.module.css')
+  const heroCss = readClient('start-and-chrome/HeroResearchOptions.module.css')
   assert.match(heroCss, /\.chipLabel\s*\{[^}]*text-overflow:\s*ellipsis/, '偏好按钮文案必须走省略号裁剪')
   assert.match(heroCss, /\.chip\s*\{[^}]*max-width:\s*100%/, '偏好按钮必须 max-width:100%')
 })
 
 test('BUG-645 ResearchSidebarShell：完整继承 ui-sidebar 的 data-windows-titlebar 收起态固定定位规则', () => {
   // 红配方：删掉任一条 [data-windows-titlebar] 规则（尤其 toggle / collapsed .newResearch 的 fixed）→ 本例红。
-  const css = readClient('ResearchSidebarShell.module.css')
+  const css = readClient('sidebar/ResearchSidebarShell.module.css')
   const required = [
     /:global\(\[data-windows-titlebar\]\) \.root \.logoRow/,
     /:global\(\[data-windows-titlebar\]\) \.iconButton\.toggle\s*\{[^}]*position:\s*fixed[^}]*left:\s*12px/,
@@ -104,7 +104,7 @@ test('BUG-651 研究图谱：复合子节点引用（W3.1.1）解析到顶层父
   const { makeTranslator } = /** @type {any} */ (await import('../client-dom-helpers.mjs'))
   const rtl = await loadRtl()
   const tZh = makeTranslator(zh)
-  const { ResearchGraphTab } = /** @type {any} */ (await import('../../../packages/deep-research-pack/src/client/ResearchGraphTab.tsx'))
+  const { ResearchGraphTab } = /** @type {any} */ (await import('../../../packages/deep-research-pack/src/client/research-graph/ResearchGraphTab.tsx'))
   const { toolCall } = /** @type {any} */ (await import('../../fixtures/events.mjs'))
 
   const PLAN = [
@@ -160,8 +160,8 @@ test('BUG-652 里程碑卡「查看状态」：回调按 DOM 事件绑定也只�
   const { createElement } = /** @type {any} */ (await import('react'))
   const { flushUi, loadRtl, makeTranslator } = /** @type {any} */ (await import('../client-dom-helpers.mjs'))
   const { zh } = /** @type {any} */ (await import('../../../packages/deep-research-pack/src/client/locales.ts'))
-  const { ResearchMilestoneCard } = /** @type {any} */ (await import('../../../packages/deep-research-pack/src/client/ResearchMilestoneCard.tsx'))
-  const { researchTurnDefinition } = /** @type {any} */ (await import('../../../packages/deep-research-pack/src/client/research-turn.ts'))
+  const { ResearchMilestoneCard } = /** @type {any} */ (await import('../../../packages/deep-research-pack/src/client/research-status/ResearchMilestoneCard.tsx'))
+  const { researchTurnDefinition } = /** @type {any} */ (await import('../../../packages/deep-research-pack/src/client/research-status/research-turn.ts'))
   const rtl = await loadRtl()
   const calls = []
   const turnData = new Map([[researchTurnDefinition.kind, {
@@ -189,8 +189,8 @@ test('BUG-652 里程碑卡「查看状态」：回调按 DOM 事件绑定也只�
 
 test('BUG-644 browse 宿主：pick 能力不可用才退回包内目录浏览，其它失败原样上抛', async () => {
   // 红配方：让 chooseWorkspace 恢复无条件 `pickDirectory()`（删掉 browse 分支）→ 本题必红。
-  const { isNativePickUnavailable, createDirectoryBrowseStore } = /** @type {any} */ (await import('../../../packages/deep-research-pack/src/client/directory-browse.ts'))
-  const { createWorkspaceBoot } = /** @type {any} */ (await import('../../../packages/deep-research-pack/src/client/workspace-boot.ts'))
+  const { isNativePickUnavailable, createDirectoryBrowseStore } = /** @type {any} */ (await import('../../../packages/deep-research-pack/src/client/contract/directory-browse.ts'))
+  const { createWorkspaceBoot } = /** @type {any} */ (await import('../../../packages/deep-research-pack/src/client/contract/workspace-boot.ts'))
 
   assert.equal(isNativePickUnavailable(new Error('directory picker failed: directoryPicker.pick needs the native capability; the composed picker serves "browse"')), true)
   assert.equal(isNativePickUnavailable(new Error('directory-picker/unavailable: nope')), true)
@@ -251,7 +251,7 @@ test('BUG-644 browse 宿主：pick 能力不可用才退回包内目录浏览，
   assert.equal(nativeBrowseCalls, 0, 'native 可用时不得打开浏览弹窗')
   assert.equal(created.at(-1), '/ws/native')
 
-  const wiring = readClient('directory-browse-wiring.ts')
+  const wiring = readClient('start-and-chrome/directory-browse-wiring.ts')
   assert.match(wiring, /DirectoryBrowseDialog/, '装配件必须把包内目录浏览弹窗挂进覆盖层')
   assert.match(wiring, /clientDirectoryBrowseOf\(scoped\)/, '必须从宿主服务取 browse 原语面')
   const index = readClient('index.ts')
@@ -280,7 +280,7 @@ test('BUG-654 证据卡插入引用：全屏态必须退出全屏，非全屏态
   const { createElement } = /** @type {any} */ (await import('react'))
   const { flushUi, loadRtl, makeMaliciousRunSource, makeTranslator } = /** @type {any} */ (await import('../client-dom-helpers.mjs'))
   const { zh } = /** @type {any} */ (await import('../../../packages/deep-research-pack/src/client/locales.ts'))
-  const { ResearchEvidenceTab } = /** @type {any} */ (await import('../../../packages/deep-research-pack/src/client/ResearchEvidenceTab.tsx'))
+  const { ResearchEvidenceTab } = /** @type {any} */ (await import('../../../packages/deep-research-pack/src/client/research-evidence/ResearchEvidenceTab.tsx'))
   const rtl = await loadRtl()
   const run = makeMaliciousRunSource({
     tree: {
@@ -346,7 +346,7 @@ test('BUG-656 简报 16:9 演示：进/退全屏（studio ↔ sidebar 重挂）�
   const { createElement } = /** @type {any} */ (await import('react'))
   const { flushUi, loadRtl, makeMaliciousRunSource, makeTranslator } = /** @type {any} */ (await import('../client-dom-helpers.mjs'))
   const { zh } = /** @type {any} */ (await import('../../../packages/deep-research-pack/src/client/locales.ts'))
-  const { ResearchFinalTab } = /** @type {any} */ (await import('../../../packages/deep-research-pack/src/client/ResearchFinalTab.tsx'))
+  const { ResearchFinalTab } = /** @type {any} */ (await import('../../../packages/deep-research-pack/src/client/research-final/ResearchFinalTab.tsx'))
   const rtl = await loadRtl()
   const tZh = makeTranslator(zh)
 
@@ -440,10 +440,10 @@ test('BUG-653 队员子会话：观察面回溯父 Lead 会话（顶栏胶囊 / 
   const { createElement } = /** @type {any} */ (await import('react'))
   const { flushUi, loadRtl, makeMaliciousRunSource, makeTranslator } = /** @type {any} */ (await import('../client-dom-helpers.mjs'))
   const { zh } = /** @type {any} */ (await import('../../../packages/deep-research-pack/src/client/locales.ts'))
-  const { ResearchHeaderPill } = /** @type {any} */ (await import('../../../packages/deep-research-pack/src/client/ResearchHeaderPill.tsx'))
-  const { ResearchStatusTab } = /** @type {any} */ (await import('../../../packages/deep-research-pack/src/client/ResearchStatusTab.tsx'))
-  const { useObservedSessionId } = /** @type {any} */ (await import('../../../packages/deep-research-pack/src/client/session-observation.ts'))
-  const { watchDelivery } = /** @type {any} */ (await import('../../../packages/deep-research-pack/src/client/delivery-watch.ts'))
+  const { ResearchHeaderPill } = /** @type {any} */ (await import('../../../packages/deep-research-pack/src/client/research-status/ResearchHeaderPill.tsx'))
+  const { ResearchStatusTab } = /** @type {any} */ (await import('../../../packages/deep-research-pack/src/client/research-status/ResearchStatusTab.tsx'))
+  const { useObservedSessionId } = /** @type {any} */ (await import('../../../packages/deep-research-pack/src/client/contract/session-observation.ts'))
+  const { watchDelivery } = /** @type {any} */ (await import('../../../packages/deep-research-pack/src/client/contract/delivery-watch.ts'))
   const rtl = await loadRtl()
   const tZh = makeTranslator(zh)
 
@@ -512,7 +512,7 @@ test('BUG-653 队员子会话：观察面回溯父 Lead 会话（顶栏胶囊 / 
   dispose()
 
   // ④ 源码契约：活跃观察面均走统一解算（ResearchConfigTab 已于 V5.5 退役）
-  for (const file of ['research-status/useStatusFeed.ts', 'ResearchHeaderPill.tsx', 'ResearchStatusTab.tsx']) {
+  for (const file of ['research-status/useStatusFeed.ts', 'research-status/ResearchHeaderPill.tsx', 'research-status/ResearchStatusTab.tsx']) {
     assert.match(readClient(file), /useObservedSessionId/, `${file} 必须用统一父会话解算（BUG-653）`)
   }
 })
@@ -524,7 +524,7 @@ test('BUG-648 研究工作台锚点：method-coach / method-editor 内部会话�
   const { createElement } = /** @type {any} */ (await import('react'))
   const { flushUi, loadRtl, makeMaliciousRunSource, makeTranslator } = /** @type {any} */ (await import('../client-dom-helpers.mjs'))
   const { zh } = /** @type {any} */ (await import('../../../packages/deep-research-pack/src/client/locales.ts'))
-  const { ResearchHubPanel } = /** @type {any} */ (await import('../../../packages/deep-research-pack/src/client/ResearchHubPanel.tsx'))
+  const { ResearchHubPanel } = /** @type {any} */ (await import('../../../packages/deep-research-pack/src/client/research-hub/ResearchHubPanel.tsx'))
   const { isInternalMethodSession } = /** @type {any} */ (await import('../../../packages/deep-research-pack/src/lib/workspace/sidebar-partition.ts'))
   const rtl = await loadRtl()
   const tZh = makeTranslator(zh)
@@ -598,8 +598,8 @@ test('BUG-649 离场守卫：方法库脏草稿期切侧栏工作区必须先问
   const { createDshClientBench } = /** @type {any} */ (await import('../dsh-client-bench-helpers.ts'))
   const { makeTranslator } = /** @type {any} */ (await import('../client-dom-helpers.mjs'))
   const { zh } = /** @type {any} */ (await import('../../../packages/deep-research-pack/src/client/locales.ts'))
-  const { registerResearchSidebar } = /** @type {any} */ (await import('../../../packages/deep-research-pack/src/client/research-sidebar-wiring.ts'))
-  const { RESEARCH_SIDEBAR_WORKSPACES_SLOT } = /** @type {any} */ (await import('../../../packages/deep-research-pack/src/client/keys.ts'))
+  const { registerResearchSidebar } = /** @type {any} */ (await import('../../../packages/deep-research-pack/src/client/sidebar/research-sidebar-wiring.ts'))
+  const { RESEARCH_SIDEBAR_WORKSPACES_SLOT } = /** @type {any} */ (await import('../../../packages/deep-research-pack/src/client/contract/keys.ts'))
   const tZh = makeTranslator(zh)
 
   let allowLeave = false
@@ -648,9 +648,9 @@ test('BUG-650 离场守卫：侧栏切主面板与右栏打开队员会话都不
   const { createDshClientBench } = /** @type {any} */ (await import('../dsh-client-bench-helpers.ts'))
   const { makeTranslator } = /** @type {any} */ (await import('../client-dom-helpers.mjs'))
   const { zh } = /** @type {any} */ (await import('../../../packages/deep-research-pack/src/client/locales.ts'))
-  const { registerResearchSidebar } = /** @type {any} */ (await import('../../../packages/deep-research-pack/src/client/research-sidebar-wiring.ts'))
-  const { createRightbarNav } = /** @type {any} */ (await import('../../../packages/deep-research-pack/src/client/rightbar-nav.ts'))
-  const { RESEARCH_SIDEBAR_SLOT } = /** @type {any} */ (await import('../../../packages/deep-research-pack/src/client/keys.ts'))
+  const { registerResearchSidebar } = /** @type {any} */ (await import('../../../packages/deep-research-pack/src/client/sidebar/research-sidebar-wiring.ts'))
+  const { createRightbarNav } = /** @type {any} */ (await import('../../../packages/deep-research-pack/src/client/contract/rightbar-nav.ts'))
+  const { RESEARCH_SIDEBAR_SLOT } = /** @type {any} */ (await import('../../../packages/deep-research-pack/src/client/contract/keys.ts'))
 
   let allowLeave = false
   let guardCalls = 0
@@ -731,8 +731,8 @@ test('BUG-643 空白会话归档快捷键：必须先消费手势，绝不回漏
   const { createDshClientBench } = /** @type {any} */ (await import('../dsh-client-bench-helpers.ts'))
   const { makeTranslator } = /** @type {any} */ (await import('../client-dom-helpers.mjs'))
   const { zh } = /** @type {any} */ (await import('../../../packages/deep-research-pack/src/client/locales.ts'))
-  const { registerResearchSidebar } = /** @type {any} */ (await import('../../../packages/deep-research-pack/src/client/research-sidebar-wiring.ts'))
-  const { RESEARCH_SIDEBAR_WORKSPACES_SLOT } = /** @type {any} */ (await import('../../../packages/deep-research-pack/src/client/keys.ts'))
+  const { registerResearchSidebar } = /** @type {any} */ (await import('../../../packages/deep-research-pack/src/client/sidebar/research-sidebar-wiring.ts'))
+  const { RESEARCH_SIDEBAR_WORKSPACES_SLOT } = /** @type {any} */ (await import('../../../packages/deep-research-pack/src/client/contract/keys.ts'))
 
   const bench = await createDshClientBench({
     sessions: makeShortcutBenchSessions(true),
@@ -765,8 +765,8 @@ test('BUG-647 macOS Web Option+Cmd+N（Dead 键）：按命令手势接住并消
   const { createDshClientBench } = /** @type {any} */ (await import('../dsh-client-bench-helpers.ts'))
   const { makeTranslator } = /** @type {any} */ (await import('../client-dom-helpers.mjs'))
   const { zh } = /** @type {any} */ (await import('../../../packages/deep-research-pack/src/client/locales.ts'))
-  const { registerResearchSidebar } = /** @type {any} */ (await import('../../../packages/deep-research-pack/src/client/research-sidebar-wiring.ts'))
-  const { RESEARCH_SIDEBAR_WORKSPACES_SLOT } = /** @type {any} */ (await import('../../../packages/deep-research-pack/src/client/keys.ts'))
+  const { registerResearchSidebar } = /** @type {any} */ (await import('../../../packages/deep-research-pack/src/client/sidebar/research-sidebar-wiring.ts'))
+  const { RESEARCH_SIDEBAR_WORKSPACES_SLOT } = /** @type {any} */ (await import('../../../packages/deep-research-pack/src/client/contract/keys.ts'))
 
   const started = []
   const bench = await createDshClientBench({ sessions: makeShortcutBenchSessions(false) })
@@ -803,7 +803,7 @@ test('BUG-647 macOS Web Option+Cmd+N（Dead 键）：按命令手势接住并消
 
 test('BUG-646 桌面端 session.new：裸 startSession() 归研究侧，显式工作区调用原样透传', async () => {
   // 红配方：删掉 installSessionNewOwnership 接管（回到裸透传）→ 本例红。
-  const { installSessionNewOwnership } = /** @type {any} */ (await import('../../../packages/deep-research-pack/src/client/session-start-ownership.ts'))
+  const { installSessionNewOwnership } = /** @type {any} */ (await import('../../../packages/deep-research-pack/src/client/contract/session-start-ownership.ts'))
   const calls = []
   const target = { startSession: (workspaceId, options) => { calls.push([workspaceId, options]) } }
   let researchStarts = 0
@@ -833,8 +833,8 @@ test('BUG-646 桌面端 session.new：裸 startSession() 归研究侧，显式�
 
 test('BUG-655 状态页签显性化：兄弟分屏已开 research-status 时聚焦既有页签，不再新开第二个', async () => {
   // 红配方：把 revealStatusTab 改回无条件 openTabWhenMounted（不查 tabsIn）→ openTab 被再次调用，本例红。
-  const { createRightbarNav } = /** @type {any} */ (await import('../../../packages/deep-research-pack/src/client/rightbar-nav.ts'))
-  const { RESEARCH_STATUS_TAB_KIND } = /** @type {any} */ (await import('../../../packages/deep-research-pack/src/client/keys.ts'))
+  const { createRightbarNav } = /** @type {any} */ (await import('../../../packages/deep-research-pack/src/client/contract/rightbar-nav.ts'))
+  const { RESEARCH_STATUS_TAB_KIND } = /** @type {any} */ (await import('../../../packages/deep-research-pack/src/client/contract/keys.ts'))
   const focused = []
   let openTabCalls = 0
   const sidebarRight = {
@@ -893,7 +893,7 @@ test('BUG-655 状态页签显性化：兄弟分屏已开 research-status 时聚�
 
 // 负例留证 2026-12-07：BUG-700——Primary+Shift+D 无法在 Hub 已打开时切换关闭，且从全屏右栏切进 Hub 后点「返回对话」未退出残留全屏右栏；红配方：去掉 toggleHub 或去掉 backToChat 退全屏回调 → BUG-700 用例红。
 test('BUG-700 createHubNavControl & index.ts：Primary+Shift+D 双向切换 Hub（受离场守卫），返回对话同步退出残留全屏右栏', async () => {
-  const { createHubNavControl } = /** @type {any} */ (await import('../../../packages/deep-research-pack/src/client/rightbar-nav.ts'))
+  const { createHubNavControl } = /** @type {any} */ (await import('../../../packages/deep-research-pack/src/client/contract/rightbar-nav.ts'))
   let activePanelId = null
   const panelHistory = []
   let exitFsCalls = 0
@@ -934,8 +934,8 @@ test('BUG-701 DirectoryBrowseDialog：移除非法 role="listbox" 改用语义�
   const { createElement } = /** @type {any} */ (await import('react'))
   const { flushUi, loadRtl, makeTranslator } = /** @type {any} */ (await import('../client-dom-helpers.mjs'))
   const { zh } = /** @type {any} */ (await import('../../../packages/deep-research-pack/src/client/locales.ts'))
-  const { createDirectoryBrowseStore } = /** @type {any} */ (await import('../../../packages/deep-research-pack/src/client/directory-browse.ts'))
-  const { DirectoryBrowseDialog } = /** @type {any} */ (await import('../../../packages/deep-research-pack/src/client/DirectoryBrowseDialog.tsx'))
+  const { createDirectoryBrowseStore } = /** @type {any} */ (await import('../../../packages/deep-research-pack/src/client/contract/directory-browse.ts'))
+  const { DirectoryBrowseDialog } = /** @type {any} */ (await import('../../../packages/deep-research-pack/src/client/start-and-chrome/DirectoryBrowseDialog.tsx'))
   const rtl = await loadRtl()
   const store = createDirectoryBrowseStore()
   let resolveSecond = null
@@ -990,8 +990,8 @@ test('BUG-701 DirectoryBrowseDialog：移除非法 role="listbox" 改用语义�
 
 // 负例留证 2026-12-07：BUG-707——revealStatusTab 未发 overview 视图切换信号，导致已挂载且停留在「推理脉络 (graph)」的 ResearchStatusTab 被困在图视图，隐藏 HITL 横幅与态势总览；红配方：删掉 revealStatusTab 的 emitStatusView('overview') → BUG-707 用例红。
 test('BUG-707 createRightbarNav：revealStatusTab 必须发出 overview 切回请求，且不得被 revealGraphTab 相互覆盖', async () => {
-  const { createRightbarNav } = /** @type {any} */ (await import('../../../packages/deep-research-pack/src/client/rightbar-nav.ts'))
-  const { RESEARCH_STATUS_TAB_KIND } = /** @type {any} */ (await import('../../../packages/deep-research-pack/src/client/keys.ts'))
+  const { createRightbarNav } = /** @type {any} */ (await import('../../../packages/deep-research-pack/src/client/contract/rightbar-nav.ts'))
+  const { RESEARCH_STATUS_TAB_KIND } = /** @type {any} */ (await import('../../../packages/deep-research-pack/src/client/contract/keys.ts'))
   const sidebarRight = {
     openResource: () => {},
     openTab: () => {},
@@ -1028,8 +1028,8 @@ test('BUG-707 createRightbarNav：revealStatusTab 必须发出 overview 切回�
 
 // 负例留证 2026-12-07：BUG-715——同窗格已有「研究状态」时点「分屏看状态」只做 focus 而未真正分屏，反而切走销毁「终稿」视图；红配方：去掉 focusOrOpenStatusTab 在 preferNewPane 下先 split 后迁新窗格关闭旧副本的逻辑 → BUG-715 用例红。
 test('BUG-715 createRightbarNav：同窗格已有研究状态时点「分屏看状态（preferNewPane）」真正拆出新窗格并关闭旧副本，无法分屏时回退聚焦', async () => {
-  const { createRightbarNav } = /** @type {any} */ (await import('../../../packages/deep-research-pack/src/client/rightbar-nav.ts'))
-  const { RESEARCH_STATUS_TAB_KIND } = /** @type {any} */ (await import('../../../packages/deep-research-pack/src/client/keys.ts'))
+  const { createRightbarNav } = /** @type {any} */ (await import('../../../packages/deep-research-pack/src/client/contract/rightbar-nav.ts'))
+  const { RESEARCH_STATUS_TAB_KIND } = /** @type {any} */ (await import('../../../packages/deep-research-pack/src/client/contract/keys.ts'))
 
   const ops = []
   let tabs = [

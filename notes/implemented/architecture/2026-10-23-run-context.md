@@ -80,7 +80,7 @@ D28 的三操作桶（根 / `archive/` / `_abandoned/`）此前在四个页签�
 >
 > 首提 2026-10-23 ｜ 合同 [design/40 §2](../../../docs/contracts/client-ui.md) ｜
 > 读面 [run-context.ts](../../../packages/deep-research-pack/src/lib/run/run-context.ts) +
-> [run-source-browser.ts](../../../packages/deep-research-pack/src/client/run-source-browser.ts) +
+> [run-source-browser.ts](../../../packages/deep-research-pack/src/client/contract/run-source-browser.ts) +
 > [run-source-node.mjs](../../../checks/lib/gates/run-source-node.mjs) ｜
 > 信任 [binding-trust.ts](../../../packages/deep-research-pack/src/lib/run/binding-trust.ts) ｜
 > 回归 [run-context.spec.mjs](../../../tests/run/gates/run-context.spec.mjs) ·

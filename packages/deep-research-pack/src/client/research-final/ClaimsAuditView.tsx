@@ -10,7 +10,7 @@ import {
   isRiskClaimStatus,
   type ClaimRiskFilter,
 } from '../../lib/run/evidence-preview.ts'
-import css from '../ResearchFinalTab.module.css'
+import css from './ResearchFinalTab.module.css'
 
 const STATUS_TONE: Record<ClaimVerdictStatus, TagTone> = {
   supported: 'success',

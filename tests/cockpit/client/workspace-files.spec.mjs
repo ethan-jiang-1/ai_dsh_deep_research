@@ -1,7 +1,7 @@
 // workspace-files.spec.mjs — workspaceFiles 读闭包的降级合同（2026-11-03 P4 拆分）。
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createWorkspaceFiles } from '../../../packages/deep-research-pack/src/client/workspace-files.ts';
+import { createWorkspaceFiles } from '../../../packages/deep-research-pack/src/client/contract/workspace-files.ts';
 
 const signal = new AbortController().signal;
 const remoteOf = (list, read) => ({ list: async () => list, read: async (_id, _path, _opts) => read() });

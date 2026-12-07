@@ -488,34 +488,34 @@ export function scanPrograms(programs, packRoot = PACK) {
           const method = node.expression.name.text
           const lc = sf.getLineAndCharacterOfPosition(node.getStart(sf))
           if (method === 'selectPanel'
-            && rel !== 'src/client/rightbar-nav.ts'
-            && rel !== 'src/client/research-sidebar-wiring.ts') {
-            issues.uiChokePointBypass.push(`${rel}:${lc.line + 1} 禁止在协调器外直接调用 *.selectPanel()——收口至 rightbar-nav.ts / research-sidebar-wiring.ts`)
+            && rel !== 'src/client/contract/rightbar-nav.ts'
+            && rel !== 'src/client/sidebar/research-sidebar-wiring.ts') {
+            issues.uiChokePointBypass.push(`${rel}:${lc.line + 1} 禁止在协调器外直接调用 *.selectPanel()——收口至 contract/rightbar-nav.ts / sidebar/research-sidebar-wiring.ts`)
           } else if (method === 'openSession') {
             const recvText = node.expression.expression.getText(sf)
-            const isGuardedWireDep = rel === 'src/client/research-sidebar-wiring.ts' && recvText === 'deps'
-            if (rel !== 'src/client/rightbar-nav.ts' && !isGuardedWireDep) {
-              issues.uiChokePointBypass.push(`${rel}:${lc.line + 1} 禁止在 rightbar-nav.ts 外直接调用 *.openSession()——收口至唯一门面`)
+            const isGuardedWireDep = rel === 'src/client/sidebar/research-sidebar-wiring.ts' && recvText === 'deps'
+            if (rel !== 'src/client/contract/rightbar-nav.ts' && !isGuardedWireDep) {
+              issues.uiChokePointBypass.push(`${rel}:${lc.line + 1} 禁止在 contract/rightbar-nav.ts 外直接调用 *.openSession()——收口至唯一门面`)
             }
-          } else if (method === 'archiveSession' && rel !== 'src/client/research-sidebar-wiring.ts') {
-            issues.uiChokePointBypass.push(`${rel}:${lc.line + 1} 禁止在 research-sidebar-wiring.ts 外直接调用 *.archiveSession()——必须走离场守卫门面`)
+          } else if (method === 'archiveSession' && rel !== 'src/client/sidebar/research-sidebar-wiring.ts') {
+            issues.uiChokePointBypass.push(`${rel}:${lc.line + 1} 禁止在 sidebar/research-sidebar-wiring.ts 外直接调用 *.archiveSession()——必须走离场守卫门面`)
           } else if ((method === 'openDirectoryPicker' || method === 'pickDirectory')
-            && rel !== 'src/client/dsh-seam.ts'
-            && rel !== 'src/client/workspace-boot.ts'
+            && rel !== 'src/client/contract/dsh-seam.ts'
+            && rel !== 'src/client/contract/workspace-boot.ts'
             && rel !== 'src/client/index.ts'
-            && rel !== 'src/client/startup.ts') {
+            && rel !== 'src/client/contract/startup.ts') {
             issues.uiChokePointBypass.push(`${rel}:${lc.line + 1} 禁止在 workspace-boot/dsh-seam 外直接调用 *.${method}()`)
           } else if (method === 'openTab') {
-            if (rel === 'src/client/ResearchFinalTab.tsx') {
+            if (rel === 'src/client/research-final/ResearchFinalTab.tsx') {
               rawOpenTabFinalCount.count += 1
               if (rawOpenTabFinalCount.count > 2) {
                 issues.uiChokePointBypass.push(`${rel}:${lc.line + 1} ResearchFinalTab.tsx 仅保留 2 处无注入测试兜底 openTab——禁止新增裸 openTab()`)
               }
-            } else if (rel !== 'src/client/rightbar-nav.ts' && rel !== 'src/client/startup.ts') {
-              issues.uiChokePointBypass.push(`${rel}:${lc.line + 1} 禁止在 rightbar-nav.ts / startup.ts 外直接调用 *.openTab()——必须走跨窗格去重与防遮挡门面`)
+            } else if (rel !== 'src/client/contract/rightbar-nav.ts' && rel !== 'src/client/contract/startup.ts') {
+              issues.uiChokePointBypass.push(`${rel}:${lc.line + 1} 禁止在 contract/rightbar-nav.ts / contract/startup.ts 外直接调用 *.openTab()——必须走跨窗格去重与防遮挡门面`)
             }
-          } else if (method === 'insertText' && rel !== 'src/client/research-final/prefill.ts') {
-            issues.uiChokePointBypass.push(`${rel}:${lc.line + 1} 禁止在 research-final/prefill.ts 外直接调用 *.insertText()（BUG-712）——收口至 insertDraftText()`)
+          } else if (method === 'insertText' && rel !== 'src/client/contract/prefill.ts') {
+            issues.uiChokePointBypass.push(`${rel}:${lc.line + 1} 禁止在 contract/prefill.ts 外直接调用 *.insertText()（BUG-712）——收口至 insertDraftText()`)
           }
         }
 
@@ -879,7 +879,7 @@ test('semantic-guardrails 反证：四类变异注入必须各自转红（虚拟
   const v10a = scanVirtualSource('src/client/RogueView.ts', 'declare const layout: { selectPanel(id: string): void }; layout.selectPanel("hub")')
   const v10b = scanVirtualSource('src/client/RogueView.ts', 'declare const ws: { openSession(id: string): void; archiveSession(id: string): void }; ws.openSession("s1"); ws.archiveSession("s1")')
   const v10c = scanVirtualSource('src/client/RogueView.ts', 'declare const tab: { openTab(k: string): void }; tab.openTab("status")')
-  const v10ok = scanVirtualSource('src/client/rightbar-nav.ts', 'declare const layout: { selectPanel(id: string): void }; layout.selectPanel("hub")')
+  const v10ok = scanVirtualSource('src/client/contract/rightbar-nav.ts', 'declare const layout: { selectPanel(id: string): void }; layout.selectPanel("hub")')
   assert.equal(v10a.issues.uiChokePointBypass.length, 1, '协调器外直调 selectPanel 必须红（防 BUG-650）')
   assert.equal(v10b.issues.uiChokePointBypass.length, 2, '协调器外直调 openSession/archiveSession 必须红（防 BUG-650/660）')
   assert.equal(v10c.issues.uiChokePointBypass.length, 1, '协调器外直调 openTab 必须红（防 BUG-668）')

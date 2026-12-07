@@ -36,7 +36,7 @@ const ALLOWED = new Map([
   ['lib/method-library/method-library-write.ts', 'Host 工具回执/校验消息（模型面）'],
   ['lib/events/hitl-fold.ts', 'ask_user_question 签名匹配串（数据谓词，非 UI）'],
   ['lib/review/review-readiness.ts', '门禁/驾驶舱共用的 readiness 判据诊断（Node 门禁消费 detail；client 只读 pass/source，非 UI）'],
-  ['client/delivery-watch.ts', '交付监听失败的 console 诊断（运行日志，非 UI）'],
+  ['client/contract/delivery-watch.ts', '交付监听失败的 console 诊断（运行日志，非 UI）'],
   ['content/index.ts', 'systemPrompt 注入的研究手册正文（模型面）'],
   ['fetch-fallback/policy.ts', '抓取回退正文的来源标记与失败说明（模型面）'],
   ['method-library-tool.ts', 'Host 方法库工具的 description/校验消息（模型面）'],
@@ -125,7 +125,7 @@ test('BUG-069 内置内容的显示位必须经 builtin-display（定向源面�
   }
 
   // ① 方法库左栏内置清单：显示名/摘要走投影；key/选中/动作仍是 canonical。
-  const library = read('client/MethodLibraryView.tsx')
+  const library = read('client/method-library/MethodLibraryView.tsx')
   assert.match(library, /name=\{displayNameOf\(entry\.name, props\.t\)\}/, '内置参考列表的名称必须走 displayNameOf')
   assert.match(library, /summary=\{displaySummaryOf\(entry\.name, props\.t\)\}/, '内置参考列表的摘要必须走 displaySummaryOf')
   assert.match(library, /key=\{entry\.name\}/, 'canonical name 仍是列表 key')

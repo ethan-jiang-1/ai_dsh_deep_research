@@ -43,8 +43,8 @@ import assert from 'node:assert/strict'
 import { createElement } from 'react'
 import { Context } from '../../../vendor/dsh/vendor/cordis/src/index.ts'
 import { LocaleRuntime } from '../../../vendor/dsh/packages/client/locale/src/client/index.ts'
-import { ResearchStatusTab } from '../../../packages/deep-research-pack/src/client/ResearchStatusTab.tsx'
-import { ResearchGraphTab } from '../../../packages/deep-research-pack/src/client/ResearchGraphTab.tsx'
+import { ResearchStatusTab } from '../../../packages/deep-research-pack/src/client/research-status/ResearchStatusTab.tsx'
+import { ResearchGraphTab } from '../../../packages/deep-research-pack/src/client/research-graph/ResearchGraphTab.tsx'
 import { en, zh } from '../../../packages/deep-research-pack/src/client/locales.ts'
 import { toolCall } from '../../fixtures/events.mjs'
 import {
@@ -53,7 +53,7 @@ import {
   makeMaliciousRunSource,
 } from '../client-dom-helpers.mjs'
 
-const { ResearchFinalTab } = await import('../../../packages/deep-research-pack/src/client/ResearchFinalTab.tsx')
+const { ResearchFinalTab } = await import('../../../packages/deep-research-pack/src/client/research-final/ResearchFinalTab.tsx')
 
 const { render, fireEvent, cleanup, screen, act } = await loadRtl()
 

@@ -1,7 +1,7 @@
 // session-stream-store.spec.mjs — 按 sessionId 共享 follow 流的引用计数合流回归。
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { createSessionStreamStore } from '../../../packages/deep-research-pack/src/client/session-stream-store.ts'
+import { createSessionStreamStore } from '../../../packages/deep-research-pack/src/client/contract/session-stream-store.ts'
 
 test('session-stream-store：同 sessionId 双订阅只开 1 条上游流，后加入者即时回放快照，全退订才 abort', async () => {
   let opens = 0

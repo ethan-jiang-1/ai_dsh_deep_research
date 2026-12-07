@@ -15,20 +15,20 @@ import fc from 'fast-check'
 import { loadRtl, makeTranslator } from '../client-dom-helpers.mjs'
 import { createDshClientBench } from '../dsh-client-bench-helpers.ts'
 import { zh } from '../../../packages/deep-research-pack/src/client/locales.ts'
-import { registerResearchSidebar } from '../../../packages/deep-research-pack/src/client/research-sidebar-wiring.ts'
-import { ResearchSidebarBrowser } from '../../../packages/deep-research-pack/src/client/ResearchSidebarBrowser.tsx'
-import { createHubNavControl } from '../../../packages/deep-research-pack/src/client/rightbar-nav.ts'
+import { registerResearchSidebar } from '../../../packages/deep-research-pack/src/client/sidebar/research-sidebar-wiring.ts'
+import { ResearchSidebarBrowser } from '../../../packages/deep-research-pack/src/client/sidebar/ResearchSidebarBrowser.tsx'
+import { createHubNavControl } from '../../../packages/deep-research-pack/src/client/contract/rightbar-nav.ts'
 import {
   archivedSessionSetOf,
   deliveredPathOf,
   normalizeWorkspacePath,
   resolveEffectiveWorkspacePath,
-} from '../../../packages/deep-research-pack/src/client/cross-panel-state.ts'
-import { isLayoutPanelActive, reportClientSoftError } from '../../../packages/deep-research-pack/src/client/dsh-seam.ts'
+} from '../../../packages/deep-research-pack/src/client/contract/cross-panel-state.ts'
+import { isLayoutPanelActive, reportClientSoftError } from '../../../packages/deep-research-pack/src/client/contract/dsh-seam.ts'
 import {
   RESEARCH_HUB_PANEL_ID,
   RESEARCH_SIDEBAR_WORKSPACES_SLOT,
-} from '../../../packages/deep-research-pack/src/client/keys.ts'
+} from '../../../packages/deep-research-pack/src/client/contract/keys.ts'
 
 /** @typedef {import('../../../vendor/dsh/packages/client/ui-layout/src/client/service.ts').MainPanelId} MainPanelId */
 

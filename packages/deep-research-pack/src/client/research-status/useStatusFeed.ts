@@ -28,8 +28,8 @@ import type { TeamProjection } from '@deepseek-ai/dsh-agent-team/client'
 import { canOpenMemberSession, deriveTeamMembers, type DerivedTeamMember } from '../../lib/events/team-members.ts'
 import { useMemberActivity } from './useMemberActivity.ts'
 import { ABSENT_READS, INITIAL_STATUS_FEED_STATE, reduceStatusFeed } from './status-state.ts'
-import { useObservedSessionId } from '../session-observation.ts'
-import type { BundleFace, ResearchStatusTabProps } from './types.ts'
+import { useObservedSessionId } from '../contract/session-observation.ts'
+import type { BundleFace, ResearchStatusTabProps } from '../contract/status-types.ts'
 
 /** 30s 重扫间隔（bundle 文件变化不高频；团队面板同款节奏）。 */
 const REFRESH_MS = 30_000

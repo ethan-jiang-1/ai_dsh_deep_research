@@ -23,7 +23,7 @@ Status: implemented
    - 重校 [host-health.mjs](../../../checks/lib/harness/host-health.mjs) 与 [client-load.entry.mjs](../../../checks/smoke/client-load.entry.mjs)：启动前仅在真实 OOM 风险（`freeMB < minFreeMB` 或未知）时早退，高负载+充裕内存只告警并继续实跑真浏览器。
 
 2. **编译器语义墙与受审 DSH 防腐缝层（M1）**：
-   - 建立唯一受审防腐缝 [src/client/dsh-seam.ts](../../../packages/deep-research-pack/src/client/dsh-seam.ts) 与 [src/host/dsh-seam.ts](../../../packages/deep-research-pack/src/host/dsh-seam.ts)，并在 [src/lib/shared/text-fold.ts](../../../packages/deep-research-pack/src/lib/shared/text-fold.ts) 提供共享 `asRecord` / `hasMdExtension` 守卫。
+   - 建立唯一受审防腐缝 [src/client/contract/dsh-seam.ts](../../../packages/deep-research-pack/src/client/contract/dsh-seam.ts) 与 [src/host/dsh-seam.ts](../../../packages/deep-research-pack/src/host/dsh-seam.ts)，并在 [src/lib/shared/text-fold.ts](../../../packages/deep-research-pack/src/lib/shared/text-fold.ts) 提供共享 `asRecord` / `hasMdExtension` 守卫。
    - 首批收口 `final-target.ts`、`health.ts`、`tool-card.ts`、`research-turn.ts`、`StartCard.tsx`、`research-sidebar-wiring.ts`、`client/index.ts`、`src/index.ts` 等返修热点，将 `src/` 非缝层 AST 类型逃逸从 **125 处降至 66 处（-47.2%）**，并以 [type-escape-baseline.json](../../../checks/type-escape-baseline.json) 锁死只降不升（新文件与增量 0 容忍；两份 seam 分别有界封顶 `6 / 7`）。
    - 在 [semantic-guardrails.test.mjs](../../../tests/checks/repo/semantic-guardrails.test.mjs) 新增四条真实 `ts.TypeChecker` 语义规则与虚拟程序负控：类型逃逸棘轮、禁绕过 BOM-safe 读 JSON、禁裸 `.endsWith('.md')`（覆盖 `src/` 与 `checks/lib/gates/`）、跨进程文件锁双正本契约；规则上线当场捕获并修复 5 处真实兄弟缺陷（`src/method-library-io.ts` 缺 `stripBom` 及 `checks/lib/gates/` 4 处大小写敏感 `.endsWith('.md')`）。
 
@@ -34,7 +34,7 @@ Status: implemented
 
 4. **有状态属性测试、跨面板共享态单一所有者与薄浏览器闭环（M3）**：
    - 复用既有 `fast-check` 在 `pnpm test` 毫秒~秒级车道新增 4 套核心有状态交错属性测试：[method-library-state-machine.spec.mjs](../../../tests/cockpit/client/method-library/method-library-state-machine.spec.mjs)、[final-loading-state-machine.spec.mjs](../../../tests/cockpit/client/research-final/final-loading-state-machine.spec.mjs)、[cross-panel-state-machine.spec.mjs](../../../tests/cockpit/client/cross-panel-state-machine.spec.mjs)、[host-title-state-machine.spec.mjs](../../../tests/pack/contract/host-title-state-machine.spec.mjs)。
-   - 建立 [cross-panel-state.ts](../../../packages/deep-research-pack/src/client/cross-panel-state.ts) 统一收口 `selectedWorkspacePath` 归一与收敛、`archivedSessionIds` 集合派生与 `deliveredPath` 判定，消除 `ResearchHubPanel` / `ResearchSidebarBrowser` / `StartCard` / `ResearchHeaderPill` 的分散副本。
+   - 建立 [cross-panel-state.ts](../../../packages/deep-research-pack/src/client/contract/cross-panel-state.ts) 统一收口 `selectedWorkspacePath` 归一与收敛、`archivedSessionIds` 集合派生与 `deliveredPath` 判定，消除 `ResearchHubPanel` / `ResearchSidebarBrowser` / `StartCard` / `ResearchHeaderPill` 的分散副本。
    - 实跑核验 `fetch-fallback.e2e.mjs`（3/3 PASS）与 `stream-fault.e2e.mjs`（4/4 PASS）均健康在线；审阅 `smoke-cost-budget` 既有 `dev-only` 边界，保留 `product-boot` / `cockpit-locale` / `channel-start` 入口护栏不删弱，并在 [client-load.entry.mjs](../../../checks/smoke/client-load.entry.mjs) 无条件校验 Hub「返回对话」退出闭环，`smoke-cost-budget` 保持只降不升。
 
 5. **制度内化与反官僚红线（M4）**：
@@ -53,7 +53,7 @@ Status: implemented
 | 历史回归 | 临时注入变异 | L0 拦截命令 | 红证 | 还原绿证 |
 |---|---|---|---|---|
 | `BUG-608` | 删 `packages/deep-research-pack/package.json` 的 `@deepseek-ai/dsh-client-ui-slots` | `node checks/verify/verify.mjs --only=pack-deps` | exit 1（`FAIL pack-deps` 点名缺失 peerDependency） | exit 0 |
-| `BUG-613` | `src/client/dsh-seam.ts` 改读不存在的 `layout.activePanelId` | `node --import tsx/esm ... --test tests/cockpit/client/research-sidebar.spec.mjs` | exit 1（真实 `LayoutController` 下 `BUG-532/533/613` 失败） | exit 0 |
+| `BUG-613` | `src/client/contract/dsh-seam.ts` 改读不存在的 `layout.activePanelId` | `node --import tsx/esm ... --test tests/cockpit/client/research-sidebar.spec.mjs` | exit 1（真实 `LayoutController` 下 `BUG-532/533/613` 失败） | exit 0 |
 | `BUG-599` | `src/lib/run/health.ts` 去掉嵌套 `blockIsError` 判定 | `node --import tsx/esm --test tests/cockpit/lib/run/health.spec.mjs` | exit 1（`assertReleasedPayloadSemantics` 规范事件用例失败） | exit 0 |
 | `BUG-631` | `src/index.ts` 把 `turn/end` 回调改回同步执行 | `node --import tsx/esm --test tests/pack/contract/host-session-titles.spec.mjs` | exit 1（真实 `SessionStore` 重入异常失败） | exit 0 |
 | `BUG-606` | `src/lib/run/evidence-card.ts` 注入裸 `.endsWith('.md')` | `node --test tests/checks/repo/semantic-guardrails.test.mjs` | exit 1（`caseSensitiveMdExt` 报错） | exit 0 |

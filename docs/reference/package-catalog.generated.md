@@ -95,7 +95,7 @@
 - `@deepseek-ai/dsh-client-ui-tool`
 - `@deepseek-ai/dsh-client-locale`
 
-## Client Keyed 常量与槽位（`src/client/keys.ts`）
+## Client Keyed 常量与槽位（`src/client/contract/keys.ts`）
 
 | 导出常量 | 字面量值 |
 |---|---|

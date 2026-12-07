@@ -29,7 +29,7 @@ Status: implemented
 
 - **先红后绿实抓 2 处真实产品缺陷**：
   1. `packages/deep-research-pack/src/client/index.ts:414,431,432`：`ctx.inject` 内误传外层 `ctx` 而非 `scoped` 给 `registerResearchCommands/Triggers/Shortcuts`，导致依赖服务重载时 8 项注册泄漏并翻倍（`browser-plugin.spec.mjs` 用例 ③ 先红 `4 !== 0`，改传 `scoped` 后 6/6 绿）。
-  2. `packages/deep-research-pack/src/client/ResearchStatusTab.tsx:307`：会话 journal 含 `deliverables/presented` 且盘上 `delivered.json` 损坏/不可读/悬空时，`evidenceBar` 同行并排显示「交付回执不合法」与「已交付」徽标（`cockpit-truth-matrix.spec.mjs` 交付态坏回执矩阵 3 态全红，收紧为 `delivery !== null && receiptIssue === null` 后全绿）。
+  2. `packages/deep-research-pack/src/client/research-status/ResearchStatusTab.tsx:307`：会话 journal 含 `deliverables/presented` 且盘上 `delivered.json` 损坏/不可读/悬空时，`evidenceBar` 同行并排显示「交付回执不合法」与「已交付」徽标（`cockpit-truth-matrix.spec.mjs` 交付态坏回执矩阵 3 态全红，收紧为 `delivery !== null && receiptIssue === null` 后全绿）。
 - **速度实测对比**：
   - 退役前基线：单支 `cockpit-truth.entry.mjs`（5 场景）实测 `62.60 s`（4 支合计 ~4–5 分钟，`dev-only`）。
   - 下沉后实测：`cockpit-truth-matrix.spec.mjs`（32 场景）纯执行 `458 ms` / 总耗时 `1.39 s`；`browser-plugin.spec.mjs` 纯执行 `68.6 ms` / 总耗时 `1.37 s`；`host-projection-plugin.spec.mjs` 纯执行 `5.2 ms` / 总耗时 `0.15 s`。

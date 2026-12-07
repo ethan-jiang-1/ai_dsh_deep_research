@@ -5,7 +5,7 @@ import { createElement } from 'react'
 import { en, zh } from '../../../packages/deep-research-pack/src/client/locales.ts'
 import { flushUi, loadRtl, makeMaliciousRunSource, makeTranslator } from '../client-dom-helpers.mjs'
 
-const { ResearchHubIcon, ResearchHubPanel } = await import('../../../packages/deep-research-pack/src/client/ResearchHubPanel.tsx')
+const { ResearchHubIcon, ResearchHubPanel } = await import('../../../packages/deep-research-pack/src/client/research-hub/ResearchHubPanel.tsx')
 
 const { render, fireEvent, cleanup, act } = await loadRtl()
 const tZh = makeTranslator(zh)
@@ -228,7 +228,7 @@ test('BUG-452 ResearchHubPanel：Lenses 内点击「方法库 ›」按钮切换
     clear: async () => {},
     dispose: () => {},
   }
-  /** @type {import('../../../packages/deep-research-pack/src/client/ResearchHubPanel.tsx').HubTab | null} */
+  /** @type {import('../../../packages/deep-research-pack/src/client/research-hub/ResearchHubPanel.tsx').HubTab | null} */
   let pendingReq = 'lenses'
   const requestedTab = {
     get: () => pendingReq,
@@ -265,7 +265,7 @@ test('BUG-459 ResearchHubPanel：点击归档「打开终稿」先回对话再�
     'utf8',
   )
   const navSrc = readFileSync(
-    fileURLToPath(new URL('../../../packages/deep-research-pack/src/client/rightbar-nav.ts', import.meta.url)),
+    fileURLToPath(new URL('../../../packages/deep-research-pack/src/client/contract/rightbar-nav.ts', import.meta.url)),
     'utf8',
   )
   assert.match(indexSrc, /createRightbarNav\(/, 'index.ts 必须通过 createRightbarNav 装配右栏导航闭包')

@@ -255,7 +255,7 @@ test('④ 上游补偿退出契约（vendor 升级复核）：三处运行时补
   const contextMeterSrc = readFileSync(join(ROOT, 'vendor/dsh/packages/client/ui-conversation/src/client/skeleton/ContextMeter.tsx'), 'utf8')
   assert.match(inputBarSrc, /data-composer-dock[\s\S]*?<ContextMeter\b/, 'vendor InputBar.tsx 须在 data-composer-dock 内直接渲染 ContextMeter')
   assert.match(contextMeterSrc, /<span\b[\s\S]*?aria-haspopup="dialog"/, 'vendor ContextMeter.tsx 须以 span 包裹 button[aria-haspopup="dialog"]')
-  const stylesSrc = readFileSync(join(PACK, 'src', 'client', 'styles.ts'), 'utf8')
+  const stylesSrc = readFileSync(join(PACK, 'src', 'client', 'contract', 'styles.ts'), 'utf8')
   assert.match(stylesSrc, /\[data-composer-dock\]\s*>\s*span:has\(>\s*button\[aria-haspopup="dialog"\]\)/, 'styles.ts 须以语言无关结构锚点隐藏 ContextMeter')
 })
 

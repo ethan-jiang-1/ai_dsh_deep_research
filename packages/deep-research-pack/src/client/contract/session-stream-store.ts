@@ -1,0 +1,322 @@
+/**
+ * session-stream-store.ts —— 按 `sessionId` 引用计数复用单条 `remote.session.follow` 流，
+ * 并对齐 DSH 0.2.2 Gateway 载体恢复契约（BUG-703：`RemoteStreamCarrierError` 等待 `connection/reset` 后静默重连）。
+ *
+ * 让 `ResearchStatusTab`、`ResearchStatusTitle`、`ResearchHeaderPill`、`watchDelivery` 等同一会话的多个观察面
+ * 共享一条 WebSocket journal 流，避免打开一次会话起多条重复订阅；
+ * subagent 子会话流不做跨调用持久化缓存，但同样受载体断连透明恢复保护；全员退订或 `dispose()` 时立刻 abort 上游。
+ */
+import type { SessionId } from '@deepseek-ai/dsh-session/types'
+import type { Follow } from './session-follow.ts'
+import type { FollowTarget, JournalFrame } from './status-types.ts'
+
+const DEFAULT_CARRIER_RETRY_DELAY_MS = 300
+const DEFAULT_RESET_FALLBACK_MS = 8_000
+const DEFAULT_MAX_CARRIER_RETRIES = 8
+
+interface SubscriberQueue {
+  readonly signal: AbortSignal
+  readonly queue: JournalFrame[]
+  waiting: ((result: IteratorResult<JournalFrame>) => void) | null
+  rejectWaiting: ((error: unknown) => void) | null
+  closed: boolean
+  error: unknown
+}
+
+interface SharedStream {
+  readonly controller: AbortController
+  readonly subscribers: Set<SubscriberQueue>
+  hasHistory: boolean
+  events: unknown[]
+  ended: boolean
+  error: unknown
+}
+
+export interface SessionStreamStoreOptions {
+  /** 订阅 DSH 0.2.2 网关 `connection/reset`（WS 重连握手成功）事件；返回退订函数。 */
+  readonly subscribeConnectionReset?: (listener: () => void) => () => void
+  /** 未注入 `connection/reset` 订阅器时的载体重连退避毫秒数。 */
+  readonly retryDelayMs?: number
+  /** 注入了 `connection/reset` 时的兜底超时毫秒数（避免漏信号永久挂起）。 */
+  readonly resetFallbackMs?: number
+  /** 未收到任何新帧前的最大连续物理载体重试次数（超限升级为终态错误）。 */
+  readonly maxConsecutiveCarrierRetries?: number
+}
+
+export interface SessionStreamStore {
+  readonly follow: Follow
+  readonly activeCount: () => number
+  readonly notifyConnectionReset: () => void
+  readonly dispose: () => void
+}
+
+/** 跨 bundle 判别 DSH 0.2.2 可重试物理载体断流错误（`RemoteStreamCarrierError`）。 */
+export function isRemoteStreamCarrierError(cause: unknown, depth = 0): boolean {
+  if (depth > 4 || cause === null || typeof cause !== 'object') return false
+  if (Reflect.get(cause, 'name') === 'RemoteStreamCarrierError') return true
+  const inner: unknown = Reflect.get(cause, 'cause')
+  return inner !== undefined && isRemoteStreamCarrierError(inner, depth + 1)
+}
+
+function toThrownError(cause: unknown): Error {
+  return cause instanceof Error ? cause : new Error(typeof cause === 'string' ? cause : String(cause))
+}
+
+function pushFrame(sub: SubscriberQueue, frame: JournalFrame): void {
+  if (sub.closed) return
+  if (sub.waiting !== null) {
+    const resolve = sub.waiting
+    sub.waiting = null
+    sub.rejectWaiting = null
+    resolve({ value: frame, done: false })
+  } else {
+    sub.queue.push(frame)
+  }
+}
+
+function failSub(sub: SubscriberQueue, error: unknown): void {
+  if (sub.closed) return
+  sub.error = error
+  if (sub.rejectWaiting !== null) {
+    const reject = sub.rejectWaiting
+    sub.waiting = null
+    sub.rejectWaiting = null
+    reject(error)
+  }
+}
+
+function finishSub(sub: SubscriberQueue): void {
+  if (sub.closed) return
+  sub.closed = true
+  if (sub.waiting !== null) {
+    const resolve = sub.waiting
+    sub.waiting = null
+    sub.rejectWaiting = null
+    resolve({ value: undefined, done: true })
+  }
+}
+
+/**
+ * 创建按 `sessionId` 合流且支持 DSH 0.2.2 物理载体恢复的 `SessionStreamStore`。
+ */
+export function createSessionStreamStore(
+  rawFollow: Follow,
+  options?: SessionStreamStoreOptions,
+): SessionStreamStore {
+  const streams = new Map<SessionId, SharedStream>()
+  const retryDelayMs = options?.retryDelayMs ?? DEFAULT_CARRIER_RETRY_DELAY_MS
+  const resetFallbackMs = options?.resetFallbackMs ?? DEFAULT_RESET_FALLBACK_MS
+  const maxCarrierRetries = options?.maxConsecutiveCarrierRetries ?? DEFAULT_MAX_CARRIER_RETRIES
+  const hasResetChannel = options?.subscribeConnectionReset !== undefined
+  const resetWaiters = new Set<() => void>()
+  let connectionGeneration = 0
+  let disposed = false
+
+  const isDisposed = (): boolean => disposed
+
+  const notifyConnectionReset = (): void => {
+    if (disposed) return
+    connectionGeneration += 1
+    for (const wake of [...resetWaiters]) wake()
+  }
+
+  const unsubscribeReset = options?.subscribeConnectionReset?.(notifyConnectionReset)
+
+  const waitForCarrierReconnect = (
+    genAtAttempt: number,
+    signal: AbortSignal,
+    attempt: number,
+  ): Promise<boolean> => {
+    if (signal.aborted || isDisposed()) return Promise.resolve(false)
+    if (connectionGeneration > genAtAttempt) return Promise.resolve(true)
+    return new Promise<boolean>((resolve) => {
+      let settled = false
+      const finish = (ok: boolean): void => {
+        if (settled) return
+        settled = true
+        clearTimeout(timer)
+        resetWaiters.delete(onReset)
+        signal.removeEventListener('abort', onAbort)
+        resolve(ok)
+      }
+      const onReset = (): void => { finish(!signal.aborted && !isDisposed()) }
+      const onAbort = (): void => { finish(false) }
+      resetWaiters.add(onReset)
+      signal.addEventListener('abort', onAbort, { once: true })
+      const waitMs = hasResetChannel
+        ? resetFallbackMs
+        : Math.min(retryDelayMs * Math.max(1, attempt), resetFallbackMs)
+      const timer = setTimeout(() => { finish(!signal.aborted && !isDisposed()) }, waitMs)
+    })
+  }
+
+  const startUpstream = (sessionId: SessionId, entry: SharedStream): void => {
+    const isUpstreamStopped = (): boolean => entry.controller.signal.aborted || isDisposed()
+    void (async () => {
+      let consecutiveCarrierRetries = 0
+      try {
+        while (!isUpstreamStopped()) {
+          const genAtAttempt = connectionGeneration
+          try {
+            for await (const frame of rawFollow(sessionId, entry.controller.signal)) {
+              if (isUpstreamStopped()) break
+              consecutiveCarrierRetries = 0
+              if (frame.kind === 'history') {
+                entry.hasHistory = true
+                entry.events = [...frame.events]
+              } else {
+                entry.events.push(frame.event)
+              }
+              for (const sub of [...entry.subscribers]) {
+                pushFrame(sub, frame)
+              }
+            }
+            entry.ended = true
+            for (const sub of [...entry.subscribers]) finishSub(sub)
+            return
+          } catch (cause) {
+            if (isUpstreamStopped()) return
+            if (isRemoteStreamCarrierError(cause) && consecutiveCarrierRetries < maxCarrierRetries) {
+              consecutiveCarrierRetries += 1
+              const shouldRetry = await waitForCarrierReconnect(genAtAttempt, entry.controller.signal, consecutiveCarrierRetries)
+              if (shouldRetry) continue
+              return
+            }
+            entry.error = cause
+            for (const sub of [...entry.subscribers]) failSub(sub, cause)
+            return
+          }
+        }
+      } finally {
+        if (streams.get(sessionId) === entry) streams.delete(sessionId)
+      }
+    })()
+  }
+
+  const followSubagentWithRecovery = (
+    target: Exclude<FollowTarget, SessionId>,
+    signal: AbortSignal,
+  ): AsyncGenerator<JournalFrame> => (async function* () {
+    const isSubStopped = (): boolean => signal.aborted || isDisposed()
+    let consecutiveCarrierRetries = 0
+    while (!isSubStopped()) {
+      const genAtAttempt = connectionGeneration
+      try {
+        for await (const frame of rawFollow(target, signal)) {
+          if (isSubStopped()) return
+          consecutiveCarrierRetries = 0
+          yield frame
+        }
+        return
+      } catch (cause) {
+        if (isSubStopped()) return
+        if (isRemoteStreamCarrierError(cause) && consecutiveCarrierRetries < maxCarrierRetries) {
+          consecutiveCarrierRetries += 1
+          const shouldRetry = await waitForCarrierReconnect(genAtAttempt, signal, consecutiveCarrierRetries)
+          if (shouldRetry) continue
+          return
+        }
+        throw cause
+      }
+    }
+  })()
+
+  const follow: Follow = (target: FollowTarget, signal: AbortSignal) => {
+    if (typeof target !== 'string') {
+      return followSubagentWithRecovery(target, signal)
+    }
+    const sessionId = target
+    return {
+      [Symbol.asyncIterator]() {
+        let entry = streams.get(sessionId)
+        if (entry === undefined) {
+          entry = {
+            controller: new AbortController(),
+            subscribers: new Set(),
+            hasHistory: false,
+            events: [],
+            ended: false,
+            error: null,
+          }
+          streams.set(sessionId, entry)
+          startUpstream(sessionId, entry)
+        }
+        const activeEntry = entry
+        const sub: SubscriberQueue = {
+          signal,
+          queue: [],
+          waiting: null,
+          rejectWaiting: null,
+          closed: signal.aborted || disposed,
+          error: null,
+        }
+        activeEntry.subscribers.add(sub)
+        if ((activeEntry.hasHistory || activeEntry.events.length > 0) && !sub.closed) {
+          sub.queue.push({ kind: 'history', events: [...activeEntry.events] })
+        }
+        const cleanup = (): void => {
+          sub.closed = true
+          activeEntry.subscribers.delete(sub)
+          if (activeEntry.subscribers.size === 0) {
+            activeEntry.controller.abort()
+            if (streams.get(sessionId) === activeEntry) streams.delete(sessionId)
+          }
+          if (sub.waiting !== null) {
+            const resolve = sub.waiting
+            sub.waiting = null
+            sub.rejectWaiting = null
+            resolve({ value: undefined, done: true })
+          }
+        }
+        signal.addEventListener('abort', cleanup, { once: true })
+
+        return {
+          async next(): Promise<IteratorResult<JournalFrame>> {
+            if (sub.queue.length > 0) return { value: sub.queue.shift() as JournalFrame, done: false }
+            if (sub.error !== null) {
+              const err = sub.error
+              sub.error = null
+              cleanup()
+              throw toThrownError(err)
+            }
+            if (sub.closed || signal.aborted || disposed || activeEntry.ended) {
+              cleanup()
+              return { value: undefined, done: true }
+            }
+            if (activeEntry.error !== null) throw toThrownError(activeEntry.error)
+            return await new Promise<IteratorResult<JournalFrame>>((resolve, reject) => {
+              sub.waiting = resolve
+              sub.rejectWaiting = reject
+            })
+          },
+          return(): Promise<IteratorResult<JournalFrame>> {
+            cleanup()
+            return Promise.resolve({ value: undefined, done: true })
+          },
+          throw(err: unknown): Promise<IteratorResult<JournalFrame>> {
+            cleanup()
+            return Promise.reject(toThrownError(err))
+          },
+        }
+      },
+      [Symbol.asyncDispose]: async () => {},
+    } as unknown as AsyncGenerator<JournalFrame>
+  }
+
+  return {
+    follow,
+    activeCount: () => streams.size,
+    notifyConnectionReset,
+    dispose: () => {
+      disposed = true
+      unsubscribeReset?.()
+      for (const wake of [...resetWaiters]) wake()
+      resetWaiters.clear()
+      for (const entry of streams.values()) {
+        entry.controller.abort()
+        for (const sub of [...entry.subscribers]) finishSub(sub)
+      }
+      streams.clear()
+    },
+  }
+}

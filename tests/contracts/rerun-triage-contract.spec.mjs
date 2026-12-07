@@ -84,10 +84,10 @@ test('L1 词表：skill 七类说法 / 四种手段 / 五条纪律，且被 pers
 test('L3 只读出口：终稿页尾引用 src/lib 常量（状态页不重复），且不引入动作按钮', () => {
   const lib = 'packages/deep-research-pack/src/lib/run/rerun-triage.ts'
   assert.ok(existsSync(join(ROOT, lib)), 'rerun-triage 文案常量模块不存在')
-  const finalTab = read('packages/deep-research-pack/src/client/ResearchFinalTab.tsx')
+  const finalTab = read('packages/deep-research-pack/src/client/research-final/ResearchFinalTab.tsx')
   assert.ok(finalTab.includes("lib/run/rerun-triage.ts"), 'ResearchFinalTab.tsx 未引用共享常量')
   assert.ok(finalTab.includes('rerunTriageRowsOf(props.t)'), 'ResearchFinalTab.tsx 未走 locale 取词（BUG-055：英文界面不得回退中文）')
-  const statusTab = read('packages/deep-research-pack/src/client/ResearchStatusTab.tsx')
+  const statusTab = read('packages/deep-research-pack/src/client/research-status/ResearchStatusTab.tsx')
   assert.equal(statusTab.includes('rerunTriageRowsOf'), false, 'ResearchStatusTab.tsx 不再重复渲染三种改法折叠块（收口于终稿页尾）')
   assert.match(RERUN_TRIAGE_TITLE, /三种改法/, '常量缺折叠块标题')
   assert.ok(RERUN_TRIAGE_ROWS.some((row) => row.copy.includes('这份')), '常量缺可复制的一句话')

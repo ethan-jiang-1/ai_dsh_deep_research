@@ -12,7 +12,7 @@ import { countWorkspaceRuns, shouldShowStartCard } from '../../../../packages/de
 // 根路径必须映射成 '.'（与 MethodLibraryView / ResearchConfigTab 同一约定）。
 test('StartCard 列工作区根用 "."（空路径会被 workspaceFiles 拒）', () => {
   const source = readFileSync(join(fileURLToPath(new URL('../../../..', import.meta.url)),
-    'packages/deep-research-pack/src/client/StartCard.tsx'), 'utf8')
+    'packages/deep-research-pack/src/client/start-and-chrome/StartCard.tsx'), 'utf8')
   assert.doesNotMatch(source, /listDir\(sessionId, ''/, 'StartCard 又用空路径列根目录——首启会打 console.error 并让 console-clean 红')
   assert.match(source, /listDir\(sessionId, '\.'/, 'StartCard 没有用 "." 列工作区根')
 })

@@ -13,7 +13,7 @@ import * as evidenceMatrix from '../../../packages/deep-research-pack/src/lib/ru
 import * as evidencePreview from '../../../packages/deep-research-pack/src/lib/run/evidence-preview.ts'
 import * as statusState from '../../../packages/deep-research-pack/src/client/research-status/status-state.ts'
 import { shouldShowDefaultsButton } from '../../../packages/deep-research-pack/src/client/defaults/DefaultsButton.tsx'
-import { createRightbarNav } from '../../../packages/deep-research-pack/src/client/rightbar-nav.ts'
+import { createRightbarNav } from '../../../packages/deep-research-pack/src/client/contract/rightbar-nav.ts'
 import { ProtocolCard } from '../../../packages/deep-research-pack/src/client/research-status/ProtocolCard.tsx'
 import { InheritedBaselineCard, inheritedBaselineItemsOf } from '../../../packages/deep-research-pack/src/client/research-status/InheritedBaselineCard.tsx'
 import { QualityRadar } from '../../../packages/deep-research-pack/src/client/research-status/QualityRadar.tsx'
@@ -23,9 +23,9 @@ import { FinalToolbar } from '../../../packages/deep-research-pack/src/client/re
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..')
 const { render, fireEvent, cleanup, act } = await loadRtl()
-const { ResearchFinalTab } = await import('../../../packages/deep-research-pack/src/client/ResearchFinalTab.tsx')
-const { ResearchStatusTab } = await import('../../../packages/deep-research-pack/src/client/ResearchStatusTab.tsx')
-const { ResearchGuideTab } = await import('../../../packages/deep-research-pack/src/client/ResearchGuideTab.tsx')
+const { ResearchFinalTab } = await import('../../../packages/deep-research-pack/src/client/research-final/ResearchFinalTab.tsx')
+const { ResearchStatusTab } = await import('../../../packages/deep-research-pack/src/client/research-status/ResearchStatusTab.tsx')
+const { ResearchGuideTab } = await import('../../../packages/deep-research-pack/src/client/research-status/ResearchGuideTab.tsx')
 /** @type {import('../../../packages/deep-research-pack/src/lib/shared/i18n.ts').PackTranslate} */
 const tZh = makeTranslator(zh)
 /** @type {import('../../../packages/deep-research-pack/src/lib/shared/i18n.ts').PackTranslate} */
@@ -758,4 +758,71 @@ test('S3 官方引导页替代组件：ResearchGuideTab 渲染三步研究节奏
     { kind: 'research-status', opts: { replaceTab: true } },
     { kind: 'files', opts: { replaceTab: true } },
   ])
+})
+
+// 负例留证 2026-12-07：BUG-716——DockKit 浮动窗误把 tab.sidebar.fullscreen 当自身全屏态，渲染停靠返回按钮并在预填草稿时误切换停靠侧栏全屏；红配方：状态/证据页签改回裸读 sidebar.fullscreen → 本例红。
+test('BUG-716 DockKit 浮动窗：状态与证据页签均不受 tab.sidebar.fullscreen 劫持，浮窗内隐藏停靠返回对话钮与 toggleFullscreen', async () => {
+  const { ResearchEvidenceTab } = await import('../../../packages/deep-research-pack/src/client/research-evidence/ResearchEvidenceTab.tsx')
+  const run = makeMaliciousRunSource({
+    tree: {
+      drt_float: {
+        evidence: {
+          'e1.md': '---\nsource_url: https://example.org/e1\nquality: A\nsource_tier: primary\n---\n\n# 证据卡\n',
+        },
+      },
+    },
+  })
+  let toggleCalls = 0
+  try {
+    const evView = render(createElement(ResearchEvidenceTab, /** @type {any} */ ({
+      sessionId: 's1',
+      t: tZh,
+      useTabInfo: () => ({
+        sidebar: { fullscreen: true },
+        panel: { isFloating: true },
+        tab: {
+          navigation: { address: 'dsh-resource://file/session/s1/drt_float/evidence/e1.md' },
+          visible: true,
+          actions: { openTab: () => {}, bindCommands: () => () => {} },
+        },
+      }),
+      runSource: () => run.source,
+      inputActions: { captureInsertion: () => ({}), insertText: () => true, setDraft: () => {} },
+      toggleFullscreen: () => { toggleCalls += 1 },
+    })))
+    await flushUi(act)
+    await flushUi(act)
+    const insertBtn = evView.container.querySelector('[data-testid="evidence-insert-ref"]')
+    assert.ok(insertBtn, '证据卡浮窗应渲染引用插入按钮')
+    await act(async () => { fireEvent.click(insertBtn) })
+    assert.equal(toggleCalls, 0, 'BUG-716：浮动证据窗插入引用不得误调底层停靠侧栏 toggleFullscreen')
+    cleanup()
+
+    const emptyFollow = async function* () {
+      yield {
+        kind: 'history',
+        events: [{ type: 'tool/call', seq: 1, data: { name: 'ask_user_question', arguments: '{}' } }],
+      }
+    }
+    const statusView = render(createElement(ResearchStatusTab, /** @type {any} */ ({
+      sessionId: 's1',
+      t: tZh,
+      follow: emptyFollow,
+      useSession: (sel) => sel({}),
+      useSessions: (sel) => sel({ byId: {}, projectionsBySession: {} }),
+      useTabInfo: () => ({
+        sidebar: { fullscreen: true },
+        panel: { isFloating: true },
+        tab: { actions: { bindCommands: () => () => {} } },
+      }),
+      runSource: () => run.source,
+      toggleFullscreen: () => { toggleCalls += 1 },
+    })))
+    await flushUi(act)
+    await flushUi(act)
+    assert.equal(statusView.container.querySelector('[data-testid="status-hitl-back-to-chat"]'), null, 'BUG-716：浮动状态窗不得显示停靠侧栏「返回对话」钮')
+    assert.equal(toggleCalls, 0)
+  } finally {
+    cleanup()
+  }
 })

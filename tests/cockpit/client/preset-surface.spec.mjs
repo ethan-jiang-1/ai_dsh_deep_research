@@ -16,12 +16,12 @@ import {
   findDirtySelectedDefault,
   reconcileSelectedDefault,
   registerPresetSurface,
-} from '../../../packages/deep-research-pack/src/client/preset-surface.ts'
+} from '../../../packages/deep-research-pack/src/client/start-and-chrome/preset-surface.ts'
 import {
   NonLeadHeaderBadge,
   readSessionAgentPreset,
   resolveNonLeadPreset,
-} from '../../../packages/deep-research-pack/src/client/NonLeadHeaderBadge.tsx'
+} from '../../../packages/deep-research-pack/src/client/start-and-chrome/NonLeadHeaderBadge.tsx'
 import { en, zh } from '../../../packages/deep-research-pack/src/client/locales.ts'
 import {
   RESEARCH_HEADER_PILL_SLOT,
@@ -30,10 +30,10 @@ import {
   SETTINGS_DEVELOPER_TOOLS_ID,
   SETTINGS_GENERAL_ITEM_SLOT,
   SETTINGS_OPEN_DOCUMENT_ID,
-} from '../../../packages/deep-research-pack/src/client/keys.ts'
+} from '../../../packages/deep-research-pack/src/client/contract/keys.ts'
 
-/** @typedef {import('../../../packages/deep-research-pack/src/client/preset-surface.ts').PresetSettingsRemoteLike} PresetSettingsRemoteLike */
-/** @typedef {import('../../../packages/deep-research-pack/src/client/NonLeadHeaderBadge.tsx').NonLeadHeaderBadgeProps} NonLeadHeaderBadgeProps */
+/** @typedef {import('../../../packages/deep-research-pack/src/client/start-and-chrome/preset-surface.ts').PresetSettingsRemoteLike} PresetSettingsRemoteLike */
+/** @typedef {import('../../../packages/deep-research-pack/src/client/start-and-chrome/NonLeadHeaderBadge.tsx').NonLeadHeaderBadgeProps} NonLeadHeaderBadgeProps */
 /** @typedef {import('@deepseek-ai/dsh-api-remotes/client').SettingsNamespaceView} SettingsNamespaceView */
 /** @typedef {import('@deepseek-ai/dsh-api-remotes/client').RemoteResult<SettingsNamespaceView>} SettingsUpdateResult */
 

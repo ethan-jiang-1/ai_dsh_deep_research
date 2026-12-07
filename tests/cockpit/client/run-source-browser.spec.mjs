@@ -4,7 +4,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { listRuns, openRun } from '../../../packages/deep-research-pack/src/lib/run/run-context.ts';
-import { browserRunSource } from '../../../packages/deep-research-pack/src/client/run-source-browser.ts';
+import { browserRunSource } from '../../../packages/deep-research-pack/src/client/contract/run-source-browser.ts';
 
 const ok = (value) => ({ ok: true, value });
 const notFound = () => ({ ok: false, error: { code: 'workspace-file/not-found' } });

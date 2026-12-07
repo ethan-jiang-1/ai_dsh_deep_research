@@ -15,8 +15,8 @@ Status: implemented
 落地**六位一体的 UI/UX 变动不变量防线（v3）**，用编译器硬卡点、真实浏览器物理几何神谕、永恒 UI 扰动契约与 7 维宿主能力矩阵替代「事后按 BUG 编号补丁式加测试」：
 
 1. **M1 编译器唯一门面（Choke Points）与 3 条语义护栏（[`semantic-guardrails.test.mjs`](../../../tests/checks/repo/semantic-guardrails.test.mjs)）**：
-   - 将 [`rightbar-nav.ts`](../../../packages/deep-research-pack/src/client/rightbar-nav.ts) 补齐 `closePanelUnchecked` / `openHub` / `openConfigTab`，收拢 [`index.ts`](../../../packages/deep-research-pack/src/client/index.ts) 旁路调用，保留各 client 模块 `<= 500` 行上限；
-   - 在 [`styles.ts`](../../../packages/deep-research-pack/src/client/styles.ts) 同源导出 `COCKPIT_HOST_OVERRIDE_SELECTORS` 作为跨宿主 CSS 选择器唯一事实源；
+   - 将 [`rightbar-nav.ts`](../../../packages/deep-research-pack/src/client/contract/rightbar-nav.ts) 补齐 `closePanelUnchecked` / `openHub` / `openConfigTab`，收拢 [`index.ts`](../../../packages/deep-research-pack/src/client/index.ts) 旁路调用，保留各 client 模块 `<= 500` 行上限；
+   - 在 [`styles.ts`](../../../packages/deep-research-pack/src/client/contract/styles.ts) 同源导出 `COCKPIT_HOST_OVERRIDE_SELECTORS` 作为跨宿主 CSS 选择器唯一事实源；
    - 基于真实 `ts.TypeChecker` 新增 `uiChokePointBypass`（禁绕过唯一门面直调 `selectPanel` / `openSession` / `archiveSession` / `openDirectoryPicker` / `openTab`）、`localeInIoEffect`（禁将 `t` 放进含异步 I/O 的 `useEffect` 依赖数组）、`unsafeOnClickArg`（禁 `onClick` 直传非 `Event` 形参函数），并配虚拟 `.ts`/`.tsx` 负控。
 2. **M2 真实 Chromium 物理几何神谕、活 DOM 选择器命中率门与 PR 条件工作流**：
    - 新增纯函数几何裁决器 [`viewport-geometry.mjs`](../../../checks/lib/harness/viewport-geometry.mjs) 及单测 [`viewport-geometry.spec.mjs`](../../../tests/run/harness/viewport-geometry.spec.mjs)（涵盖水平溢出/压扁、`elementFromPoint` 遮挡、`selectorHits`、`popoverInViewport` 与 RGB/相对亮度/`@media print` 对比度）；

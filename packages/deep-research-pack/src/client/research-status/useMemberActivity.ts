@@ -6,7 +6,7 @@ import { useCallback, useEffect, useRef } from 'react'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import { foldMemberActivity, type MemberActivitySummary } from '../../lib/events/member-activity.ts'
 import type { PackTranslate } from '../../lib/shared/i18n.ts'
-import type { FollowTarget, JournalFrame } from './types.ts'
+import type { FollowTarget, JournalFrame } from '../contract/status-types.ts'
 
 interface UseMemberActivityOptions {
   /** Sorted, comma-joined teammate ids; roster order changes alone do not reopen streams. */

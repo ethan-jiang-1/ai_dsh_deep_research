@@ -372,7 +372,7 @@ test('BUG-548 & BUG-555 ClaimsAuditView / FinalToolbar：同会话核查过滤�
   assert.ok(exportBtn.querySelector('svg'), 'BUG-555：导出 HTML 按钮须包含下载图标以支持窄宽图标态')
 
   const cssText = readFileSync(
-    fileURLToPath(new URL('../../../../packages/deep-research-pack/src/client/ResearchFinalTab.module.css', import.meta.url)),
+    fileURLToPath(new URL('../../../../packages/deep-research-pack/src/client/research-final/ResearchFinalTab.module.css', import.meta.url)),
     'utf8',
   )
   assert.match(cssText, /@container\s*\(max-width:\s*680px\)[\s\S]*?\.exportHtmlLabel[\s\S]*?display:\s*none/, 'BUG-555：<=680px 容器内须收起 .exportHtmlLabel 文字确保 575px 单行不折行')
@@ -595,7 +595,7 @@ test('BUG-710 FinalToolbar：移动端（isCompactViewport）隐藏死按钮双�
 
 // 负例留证 2026-12-07：BUG-714——ResearchFinalTab 以容器宽 rootWidth < 768 冒充视口移动端判定，导致 1440px 桌面分屏右栏（~647px）隐藏「分屏看状态」；红配方：把 isCompactViewport 改回 rootWidth < 768 → BUG-714 用例红。
 test('BUG-714 ResearchFinalTab：1440px 桌面窄分屏容器（647px）仍渲染「分屏看状态」，仅真实视口 < 768px 才收起', async () => {
-  const { ResearchFinalTab } = await import('../../../../packages/deep-research-pack/src/client/ResearchFinalTab.tsx')
+  const { ResearchFinalTab } = await import('../../../../packages/deep-research-pack/src/client/research-final/ResearchFinalTab.tsx')
   const run = makeMaliciousRunSource({
     tree: {
       drt_split: {
@@ -647,17 +647,12 @@ test('BUG-714 ResearchFinalTab：1440px 桌面窄分屏容器（647px）仍渲�
 })
 
 // 负例留证 2026-12-07：BUG-716——DockKit 浮动窗误把 tab.sidebar.fullscreen 当自身全屏态，渲染死全屏/分屏/返回分屏钮并在预填草稿时误切换停靠侧栏全屏；红配方：四页签改回裸读 sidebar.fullscreen → BUG-716 用例红。
-test('BUG-716 DockKit 浮动窗：终稿/状态/图谱/证据页签均不受 tab.sidebar.fullscreen 劫持，浮窗内隐藏全屏与分屏控件', async () => {
-  const { ResearchFinalTab } = await import('../../../../packages/deep-research-pack/src/client/ResearchFinalTab.tsx')
-  const { ResearchStatusTab } = await import('../../../../packages/deep-research-pack/src/client/ResearchStatusTab.tsx')
-  const { ResearchEvidenceTab } = await import('../../../../packages/deep-research-pack/src/client/ResearchEvidenceTab.tsx')
+test('BUG-716 DockKit 浮动窗：终稿页签不受 tab.sidebar.fullscreen 劫持，浮窗内隐藏全屏与分屏控件（状态/证据同归 v55-studio-contracts）', async () => {
+  const { ResearchFinalTab } = await import('../../../../packages/deep-research-pack/src/client/research-final/ResearchFinalTab.tsx')
   const run = makeMaliciousRunSource({
     tree: {
       drt_float: {
         final: { 'v1.md': '# 审计\n正文\n', 'readable-v1.md': '# 读者版\n正文\n' },
-        evidence: {
-          'e1.md': '---\nsource_url: https://example.org/e1\nquality: A\nsource_tier: primary\n---\n\n# 证据卡\n',
-        },
       },
     },
   })
@@ -686,55 +681,6 @@ test('BUG-716 DockKit 浮动窗：终稿/状态/图谱/证据页签均不受 tab
     assert.equal(view.container.querySelector('[data-testid="final-fullscreen-toggle"]'), null, 'BUG-716：浮动窗内不得渲染全屏切换钮')
     assert.equal(view.container.querySelector('[data-testid="final-back-to-chat"]'), null, 'BUG-716：浮动窗内不得渲染返回对话分屏钮')
     assert.equal(view.container.querySelector(`button[aria-label="${zh.finalSplitReview}"]`), null, 'BUG-716：浮动窗内不得渲染分屏看状态钮')
-    cleanup()
-
-    const evView = render(createElement(ResearchEvidenceTab, /** @type {any} */ ({
-      sessionId: 's1',
-      t: tZh,
-      useTabInfo: () => ({
-        sidebar: { fullscreen: true },
-        panel: { isFloating: true },
-        tab: {
-          navigation: { address: 'dsh-resource://file/session/s1/drt_float/evidence/e1.md' },
-          visible: true,
-          actions: { openTab: () => {}, bindCommands: () => () => {} },
-        },
-      }),
-      runSource: () => run.source,
-      inputActions: { captureInsertion: () => ({}), insertText: () => true, setDraft: () => {} },
-      toggleFullscreen: () => { toggleCalls += 1 },
-    })))
-    await flushUi(act)
-    await flushUi(act)
-    const insertBtn = evView.container.querySelector('[data-testid="evidence-insert-ref"]')
-    assert.ok(insertBtn, '证据卡浮窗应渲染引用插入按钮')
-    await act(async () => { fireEvent.click(insertBtn) })
-    assert.equal(toggleCalls, 0, 'BUG-716：浮动证据窗插入引用不得误调底层停靠侧栏 toggleFullscreen')
-    cleanup()
-
-    const emptyFollow = async function* () {
-      yield {
-        kind: 'history',
-        events: [{ type: 'tool/call', seq: 1, data: { name: 'ask_user_question', arguments: '{}' } }],
-      }
-    }
-    const statusView = render(createElement(ResearchStatusTab, /** @type {any} */ ({
-      sessionId: 's1',
-      t: tZh,
-      follow: emptyFollow,
-      useSession: (sel) => sel({}),
-      useSessions: (sel) => sel({ byId: {}, projectionsBySession: {} }),
-      useTabInfo: () => ({
-        sidebar: { fullscreen: true },
-        panel: { isFloating: true },
-        tab: { actions: { bindCommands: () => () => {} } },
-      }),
-      runSource: () => run.source,
-      toggleFullscreen: () => { toggleCalls += 1 },
-    })))
-    await flushUi(act)
-    await flushUi(act)
-    assert.equal(statusView.container.querySelector('[data-testid="status-hitl-back-to-chat"]'), null, 'BUG-716：浮动状态窗不得显示停靠侧栏「返回对话」钮')
     assert.equal(toggleCalls, 0)
   } finally {
     cleanup()
@@ -743,7 +689,7 @@ test('BUG-716 DockKit 浮动窗：终稿/状态/图谱/证据页签均不受 tab
 
 // 负例留证 2026-12-07：BUG-717——ResearchFinalTab 切换同一终稿版本（v1 ↔ v2）时把用户选中的「审计版 / 核查清单」强制重置回读者版/简报版；红配方：去掉文档身份对比并在版本切换 effect 内无条件 setView('reader') → BUG-717 用例红。
 test('BUG-717 ResearchFinalTab：同终稿切换版本 v1 ↔ v2 时保持用户已选中的「审计版」与「核查清单」视图', async () => {
-  const { ResearchFinalTab } = await import('../../../../packages/deep-research-pack/src/client/ResearchFinalTab.tsx')
+  const { ResearchFinalTab } = await import('../../../../packages/deep-research-pack/src/client/research-final/ResearchFinalTab.tsx')
   const briefJson = (ver) => JSON.stringify({
     schemaVersion: 1,
     title: `简报 v${ver}`,
@@ -813,7 +759,7 @@ test('BUG-723 ResearchFinalTab & ResearchStatusTab：行内操作链接与版本
   const { readFileSync } = await import('node:fs')
   const { fileURLToPath } = await import('node:url')
   const finalCss = readFileSync(
-    fileURLToPath(new URL('../../../../packages/deep-research-pack/src/client/ResearchFinalTab.module.css', import.meta.url)),
+    fileURLToPath(new URL('../../../../packages/deep-research-pack/src/client/research-final/ResearchFinalTab.module.css', import.meta.url)),
     'utf8',
   )
   const statusCss = readFileSync(

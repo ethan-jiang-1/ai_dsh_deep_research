@@ -5,8 +5,8 @@ import { createElement } from 'react'
 import { en, zh } from '../../../packages/deep-research-pack/src/client/locales.ts'
 import { flushUi, loadRtl, makeMaliciousRunSource, makeTranslator } from '../client-dom-helpers.mjs'
 
-const { ResearchFinalTab } = await import('../../../packages/deep-research-pack/src/client/ResearchFinalTab.tsx')
-const { ResearchEvidenceTab } = await import('../../../packages/deep-research-pack/src/client/ResearchEvidenceTab.tsx')
+const { ResearchFinalTab } = await import('../../../packages/deep-research-pack/src/client/research-final/ResearchFinalTab.tsx')
+const { ResearchEvidenceTab } = await import('../../../packages/deep-research-pack/src/client/research-evidence/ResearchEvidenceTab.tsx')
 const { extractNextVersionPriorities } = await import('../../../packages/deep-research-pack/src/lib/run/rerun-triage.ts')
 
 const { render, fireEvent, cleanup, act } = await loadRtl()
@@ -325,7 +325,7 @@ test('BUG-438 ResearchFinalTab.module.css：窄列分屏下 segmentedWrap 不缩
   const { readFileSync } = await import('node:fs')
   const { fileURLToPath } = await import('node:url')
   const cssText = readFileSync(
-    fileURLToPath(new URL('../../../packages/deep-research-pack/src/client/ResearchFinalTab.module.css', import.meta.url)),
+    fileURLToPath(new URL('../../../packages/deep-research-pack/src/client/research-final/ResearchFinalTab.module.css', import.meta.url)),
     'utf8',
   )
   const block = /\.segmentedWrap\s*\{([^}]*)\}/.exec(cssText)?.[1] ?? ''
@@ -446,7 +446,7 @@ test('BUG-460 ResearchFinalTab：启用 container query 与 segmentedControl 类
   const { readFileSync } = await import('node:fs')
   const { fileURLToPath } = await import('node:url')
   const cssText = readFileSync(
-    fileURLToPath(new URL('../../../packages/deep-research-pack/src/client/ResearchFinalTab.module.css', import.meta.url)),
+    fileURLToPath(new URL('../../../packages/deep-research-pack/src/client/research-final/ResearchFinalTab.module.css', import.meta.url)),
     'utf8',
   )
   assert.match(cssText, /\.controlsBar\s*\{[^}]*container-type:\s*inline-size/, '.controlsBar 须启用 container-type: inline-size')
@@ -480,7 +480,7 @@ test('BUG-482 ResearchFinalTab / ClaimsAuditView：长证据路径单行省略�
   const { readFileSync } = await import('node:fs')
   const { fileURLToPath } = await import('node:url')
   const cssText = readFileSync(
-    fileURLToPath(new URL('../../../packages/deep-research-pack/src/client/ResearchFinalTab.module.css', import.meta.url)),
+    fileURLToPath(new URL('../../../packages/deep-research-pack/src/client/research-final/ResearchFinalTab.module.css', import.meta.url)),
     'utf8',
   )
   assert.match(cssText, /@container\s*\(max-width:\s*390px\)/, '紧凑工具栏断点应调高至 390px 消除 341-372px 死区')

@@ -47,7 +47,7 @@ en 零 CJK）、`tests/checks/repo/cjk-source.test.mjs`（源码中文扫描 + �
 canonical 名称常常同时是**标识**（库条目名、skill 表键、Lead 指令参数）。正确做法：
 
 - canonical 表（如 `src/lib/config-tables.ts`）逐字不动；
-- 新增显示投影（如 `src/client/builtin-display.ts`）：canonical 名 → zh/en 显示名/摘要/四字段/规则；
+- 新增显示投影（如 `src/client/contract/builtin-display.ts`）：canonical 名 → zh/en 显示名/摘要/四字段/规则；
 - UI 只消费投影；查找、React key、选中态、指令载荷、库写入继续用 canonical；
 - 自定义草稿名等模板把 `{name}` 传**显示名**，但 `createInstruction`/`sourceName` 继续传 canonical；
 - 测试用**真实** canonical 数据 + en 字典渲染（合成英文 fixture 会掩盖混排），并断言 zh 显示与

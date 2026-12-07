@@ -4,7 +4,7 @@
 import type { ReactNode } from 'react'
 import type { TranslateNS } from '@deepseek-ai/dsh-client-ui-slots'
 import type { AuditEndorsementSummary } from '../../lib/run/evidence-preview.ts'
-import css from '../ResearchFinalTab.module.css'
+import css from './ResearchFinalTab.module.css'
 
 export interface FinalBarItem {
   readonly key: string

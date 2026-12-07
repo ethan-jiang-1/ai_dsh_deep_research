@@ -10,7 +10,7 @@ import { createPortal } from 'react-dom'
 import { Button, LinkIconMedium, Tag } from '@deepseek-ai/dsh-client-ui-primitives'
 import type { TranslateNS } from '@deepseek-ai/dsh-client-ui-slots'
 import type { EvidencePreviewEntry } from '../../lib/run/evidence-preview.ts'
-import css from '../ResearchFinalTab.module.css'
+import css from './ResearchFinalTab.module.css'
 
 const HOVER_OPEN_DELAY_MS = 150
 const HOVER_CLOSE_GRACE_MS = 140

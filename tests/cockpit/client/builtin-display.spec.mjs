@@ -13,7 +13,7 @@ import assert from 'node:assert/strict'
 import { BUILTIN_PREFERENCES, DEMO_ENTRY, PATTERN_METHOD_RULES } from '../../../packages/deep-research-pack/src/lib/shared/config-tables.ts'
 import {
   displayBuiltinOf, displayDemoOf, displayNameOf, displayPatternsOf, displaySectionsOf, displaySummaryOf,
-} from '../../../packages/deep-research-pack/src/client/builtin-display.ts'
+} from '../../../packages/deep-research-pack/src/client/contract/builtin-display.ts'
 import { en, zh } from '../../../packages/deep-research-pack/src/client/locales.ts'
 import { interpolate } from '../../../packages/deep-research-pack/src/lib/shared/i18n.ts'
 

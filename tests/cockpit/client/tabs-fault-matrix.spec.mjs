@@ -13,8 +13,8 @@
 import { afterEach, test } from 'node:test'
 import assert from 'node:assert/strict'
 import { createElement } from 'react'
-import { ResearchStatusTab } from '../../../packages/deep-research-pack/src/client/ResearchStatusTab.tsx'
-import { ResearchGraphTab } from '../../../packages/deep-research-pack/src/client/ResearchGraphTab.tsx'
+import { ResearchStatusTab } from '../../../packages/deep-research-pack/src/client/research-status/ResearchStatusTab.tsx'
+import { ResearchGraphTab } from '../../../packages/deep-research-pack/src/client/research-graph/ResearchGraphTab.tsx'
 import { zh } from '../../../packages/deep-research-pack/src/client/locales.ts'
 import { toolCall } from '../../fixtures/events.mjs'
 import {
@@ -27,8 +27,8 @@ import {
 } from '../client-dom-helpers.mjs'
 
 // 在 client-dom-helpers 安装好 .css ESM loader 后再加载依赖 ui-primitives (.css) 的页签
-const { ResearchFinalTab } = await import('../../../packages/deep-research-pack/src/client/ResearchFinalTab.tsx')
-const { ResearchGuideTab } = await import('../../../packages/deep-research-pack/src/client/ResearchGuideTab.tsx')
+const { ResearchFinalTab } = await import('../../../packages/deep-research-pack/src/client/research-final/ResearchFinalTab.tsx')
+const { ResearchGuideTab } = await import('../../../packages/deep-research-pack/src/client/research-status/ResearchGuideTab.tsx')
 
 const { render, fireEvent, cleanup, screen, act } = await loadRtl()
 const tZh = makeTranslator(zh)

@@ -12,7 +12,7 @@ import {
 import type { DraftField } from '../../lib/method-library/method-draft.ts'
 import type { SourcePreview } from '../../lib/method-library/method-library-source.ts'
 import { libraryRowStyle } from './styles.ts'
-import { displayBuiltinOf, displayNameOf } from '../builtin-display.ts'
+import { displayBuiltinOf, displayNameOf } from '../contract/builtin-display.ts'
 import type { DeepResearchPackLocaleKey } from '../locales.ts'
 import css from './library.module.css'
 

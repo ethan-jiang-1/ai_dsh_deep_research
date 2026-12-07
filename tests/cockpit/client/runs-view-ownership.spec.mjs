@@ -4,7 +4,7 @@ import assert from 'node:assert/strict'
 import { createElement } from 'react'
 import { loadRtl, makeTranslator } from '../client-dom-helpers.mjs'
 import { zh } from '../../../packages/deep-research-pack/src/client/locales.ts'
-import { ResearchHubPanel } from '../../../packages/deep-research-pack/src/client/ResearchHubPanel.tsx'
+import { ResearchHubPanel } from '../../../packages/deep-research-pack/src/client/research-hub/ResearchHubPanel.tsx'
 
 const t = makeTranslator(zh)
 
@@ -228,7 +228,7 @@ test('BUG-482 RunsView HITL2 不被 reviewed_pass 门禁锁死；ResearchHeaderP
   }
 
   // 验证 ResearchHeaderPill 盘侧兜底优先读 delivered.json 的 present.path 而非硬编码 final.md
-  const { ResearchHeaderPill } = await import('../../../packages/deep-research-pack/src/client/ResearchHeaderPill.tsx')
+  const { ResearchHeaderPill } = await import('../../../packages/deep-research-pack/src/client/research-status/ResearchHeaderPill.tsx')
   const pillSource = makeRunSource({
     'drt_pill-run': {
       'delivered.json': JSON.stringify({
@@ -273,7 +273,7 @@ test('BUG-482 RunsView HITL2 不被 reviewed_pass 门禁锁死；ResearchHeaderP
 // 负例留证 2026-12-04：BUG-582——delivered.json 损坏或 gate=FAIL 时 ResearchHeaderPill 兜底 setDiskDelivered(final.md)，伪报已交付。
 test('BUG-582 ResearchHeaderPill：损坏或 gate=FAIL 的 delivered.json 不得回退 final.md 伪报已交付', async () => {
   const rtl = await loadRtl()
-  const { ResearchHeaderPill } = await import('../../../packages/deep-research-pack/src/client/ResearchHeaderPill.tsx')
+  const { ResearchHeaderPill } = await import('../../../packages/deep-research-pack/src/client/research-status/ResearchHeaderPill.tsx')
   for (const [label, receiptBody] of [
     ['corrupt-json', '{broken'],
     ['fail-gate', JSON.stringify({ version: 1, slug: 'drt_bad-pill', acceptedAt: '2026-12-04T00:00:00Z', gate: { status: 'FAIL' }, present: { path: 'drt_bad-pill/final/v1.md', version: 1 } })],

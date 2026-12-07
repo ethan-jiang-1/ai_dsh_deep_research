@@ -8,7 +8,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
-import { MethodLibraryToolCard } from '../../../../packages/deep-research-pack/src/client/MethodLibraryToolCard.tsx'
+import { MethodLibraryToolCard } from '../../../../packages/deep-research-pack/src/client/method-library/MethodLibraryToolCard.tsx'
 import { zh } from '../../../../packages/deep-research-pack/src/client/locales.ts'
 import { makeTranslator } from '../../client-dom-helpers.mjs'
 

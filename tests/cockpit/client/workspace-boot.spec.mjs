@@ -1,8 +1,8 @@
 // workspace-boot.spec.mjs — 启动期工作区选择/恢复的纯逻辑契约（2026-11-03 P4 拆分）。
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createWorkspaceBoot, waitReady } from '../../../packages/deep-research-pack/src/client/workspace-boot.ts';
-import { CURRENT_SESSION_KEY, PRODUCT_WORKSPACE_KEY } from '../../../packages/deep-research-pack/src/client/startup.ts';
+import { createWorkspaceBoot, waitReady } from '../../../packages/deep-research-pack/src/client/contract/workspace-boot.ts';
+import { CURRENT_SESSION_KEY, PRODUCT_WORKSPACE_KEY } from '../../../packages/deep-research-pack/src/client/contract/startup.ts';
 
 const memoryStorage = (init = {}) => {
   const map = new Map(Object.entries(init));

@@ -7,7 +7,7 @@ import type { TranslateNS } from '@deepseek-ai/dsh-client-ui-slots'
 import type { ClaimsAuditSummary } from '../../lib/run/claims-verdicts.ts'
 import type { EvidencePreviewEntry } from '../../lib/run/evidence-preview.ts'
 import { ClaimsAuditView } from './ClaimsAuditView.tsx'
-import css from '../ResearchFinalTab.module.css'
+import css from './ResearchFinalTab.module.css'
 
 export type StudioInspectorTab = 'claims' | 'evidence'
 

@@ -8,8 +8,8 @@ import {
   ResearchSessionHover,
   ResearchSessionLeading,
   ResearchSessionOpenFinalMenuItem,
-} from '../../../packages/deep-research-pack/src/client/ResearchSessionRow.tsx'
-import { HeroResearchOptions } from '../../../packages/deep-research-pack/src/client/HeroResearchOptions.tsx'
+} from '../../../packages/deep-research-pack/src/client/sidebar/ResearchSessionRow.tsx'
+import { HeroResearchOptions } from '../../../packages/deep-research-pack/src/client/start-and-chrome/HeroResearchOptions.tsx'
 
 const tZh = makeTranslator(zh)
 const tEn = makeTranslator(en)

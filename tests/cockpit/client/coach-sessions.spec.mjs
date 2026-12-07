@@ -9,7 +9,7 @@
 // 「新建 en → Method Editor」红。
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { coachTitleMigrationOf, createCoachSessions, migrateCoachTitles } from '../../../packages/deep-research-pack/src/client/coach-sessions.ts'
+import { coachTitleMigrationOf, createCoachSessions, migrateCoachTitles } from '../../../packages/deep-research-pack/src/client/contract/coach-sessions.ts'
 import { en, zh } from '../../../packages/deep-research-pack/src/client/locales.ts'
 
 const tZh = (key) => String(zh[key])

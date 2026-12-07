@@ -12,7 +12,7 @@ import type { deliveryFromReceipt } from '../../lib/run/final-target.ts'
 import { isActivePlanNode, planIndex } from '../../lib/plan/plan-index.ts'
 import type { TopicSpec } from '../../lib/run/evidence-matrix.ts'
 import type { DeepResearchPackLocaleKey } from '../locales.ts'
-import type { BundleFace } from './types.ts'
+import type { BundleFace } from '../contract/status-types.ts'
 
 /** 初始/无绑定时的读取态：十个观测工件都还没有读到。 */
 export const ABSENT_READS: StatusReads = {

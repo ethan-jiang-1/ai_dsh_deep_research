@@ -5,8 +5,8 @@ import {
   CURRENT_SESSION_KEY, PRODUCT_WORKSPACE_KEY, PRODUCT_TITLE_PREFIX,
   buildMemberSessionTarget, buildStartResearchOptions, needsProductSwitch,
   openResourceWhenMounted, openTabWhenMounted, pickProductWorkspace, pickStartWorkspaceId, readCurrentSessionId,
-} from '../../../packages/deep-research-pack/src/client/startup.ts'
-import { createRightbarNav } from '../../../packages/deep-research-pack/src/client/rightbar-nav.ts'
+} from '../../../packages/deep-research-pack/src/client/contract/startup.ts'
+import { createRightbarNav } from '../../../packages/deep-research-pack/src/client/contract/rightbar-nav.ts'
 
 test('readCurrentSessionId：裸 id / {sessionId} / 坏值', () => {
   assert.equal(readCurrentSessionId(null), null)

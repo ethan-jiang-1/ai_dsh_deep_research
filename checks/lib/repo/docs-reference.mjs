@@ -77,7 +77,7 @@ export function renderPackageCatalog(root) {
   const pack = join(root, 'packages', 'deep-research-pack')
   const pkg = JSON.parse(readFileSync(join(pack, 'package.json'), 'utf8'))
   const cordisYml = readFileSync(join(pack, 'cordis.patch.yml'), 'utf8')
-  const keysTs = readFileSync(join(pack, 'src', 'client', 'keys.ts'), 'utf8')
+  const keysTs = readFileSync(join(pack, 'src', 'client', 'contract', 'keys.ts'), 'utf8')
 
   const lines = [
     '# Package Catalog（`dsh-deep-research-pack`）',
@@ -157,7 +157,7 @@ export function renderPackageCatalog(root) {
     lines.push(`- \`${dep}\``)
   }
 
-  lines.push('', '## Client Keyed 常量与槽位（`src/client/keys.ts`）', '', '| 导出常量 | 字面量值 |', '|---|---|')
+  lines.push('', '## Client Keyed 常量与槽位（`src/client/contract/keys.ts`）', '', '| 导出常量 | 字面量值 |', '|---|---|')
   for (const m of keysTs.matchAll(/export const (\w+) = ('[^']+'|\[[^\]]+\])/g)) {
     lines.push(`| \`${m[1]}\` | \`${cellText(m[2], 96)}\` |`)
   }

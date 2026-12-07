@@ -13,7 +13,7 @@ import type { TranslateNS } from '@deepseek-ai/dsh-client-ui-slots'
 import { SECTION_LABELS, type LibraryEntry, type LibrarySections } from '../../lib/method-library/library-fold.ts'
 import { BUILTIN_PREFERENCES } from '../../lib/shared/config-tables.ts'
 import { mintUuid } from '../../lib/shared/uuid.ts'
-import { displayBuiltinOf } from '../builtin-display.ts'
+import { displayBuiltinOf } from '../contract/builtin-display.ts'
 import type { DraftField } from '../../lib/method-library/method-draft.ts'
 import {
   builtinLibraryEntry, draftDirty, draftOf, emptySections,

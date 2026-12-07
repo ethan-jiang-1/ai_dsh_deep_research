@@ -13,7 +13,7 @@ import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, wri
 import { dirname, join, resolve } from 'node:path'
 import { assertBlankHeroBrand, materializeSeedHome, resolveSeedFixture } from './client-load-seed.support.mjs'
 import { auditContextMeterAndAutoDefaults, openSettingsDialog } from './client-load-audit.support.mjs'
-import { COCKPIT_HOST_OVERRIDE_SELECTORS } from '../../packages/deep-research-pack/src/client/styles.ts'
+import { COCKPIT_HOST_OVERRIDE_SELECTORS } from '../../packages/deep-research-pack/src/client/contract/styles.ts'
 import { projectKey } from '../lib/shared/session-log.mjs'
 import { scrubbedEnv } from '../lib/shared/env.mjs'
 import { pickFreePort, reclaimPort } from '../lib/harness/port-reclaim.mjs'

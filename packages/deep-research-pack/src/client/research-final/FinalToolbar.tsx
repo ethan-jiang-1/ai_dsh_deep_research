@@ -14,7 +14,7 @@ import {
 import type { TranslateNS } from '@deepseek-ai/dsh-client-ui-slots'
 import type { ReviewVerdict } from '../../lib/review/review-readiness.ts'
 import type { FinalNotice } from '../../lib/run/final-target.ts'
-import css from '../ResearchFinalTab.module.css'
+import css from './ResearchFinalTab.module.css'
 
 export type FinalToolbarView = 'brief' | 'reader' | 'audit' | 'draft' | 'claims'
 

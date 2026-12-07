@@ -12,15 +12,15 @@ import { createElement, useSyncExternalStore } from 'react'
 import { loadRtl, makeTranslator } from '../client-dom-helpers.mjs'
 import { createDshClientBench } from '../dsh-client-bench-helpers.ts'
 import { zh, en } from '../../../packages/deep-research-pack/src/client/locales.ts'
-import { ResearchHeaderLeading, ResearchSidebarShell } from '../../../packages/deep-research-pack/src/client/ResearchSidebarShell.tsx'
-import { ResearchSidebarBrowser } from '../../../packages/deep-research-pack/src/client/ResearchSidebarBrowser.tsx'
-import { matchesNormalizedBinding, registerResearchSidebar } from '../../../packages/deep-research-pack/src/client/research-sidebar-wiring.ts'
-import { isActiveSessionRefusal } from '../../../packages/deep-research-pack/src/client/useSidebarSessionActions.ts'
+import { ResearchHeaderLeading, ResearchSidebarShell } from '../../../packages/deep-research-pack/src/client/sidebar/ResearchSidebarShell.tsx'
+import { ResearchSidebarBrowser } from '../../../packages/deep-research-pack/src/client/sidebar/ResearchSidebarBrowser.tsx'
+import { matchesNormalizedBinding, registerResearchSidebar } from '../../../packages/deep-research-pack/src/client/sidebar/research-sidebar-wiring.ts'
+import { isActiveSessionRefusal } from '../../../packages/deep-research-pack/src/client/sidebar/useSidebarSessionActions.ts'
 import {
   RESEARCH_SHELL_LEADING_SLOT,
   RESEARCH_SIDEBAR_SLOT,
   RESEARCH_SIDEBAR_WORKSPACES_SLOT,
-} from '../../../packages/deep-research-pack/src/client/keys.ts'
+} from '../../../packages/deep-research-pack/src/client/contract/keys.ts'
 
 const tZh = makeTranslator(zh)
 const tEn = makeTranslator(en)
@@ -1055,7 +1055,7 @@ test('BUG-613 registerResearchSidebar：经真实 LayoutController.panelInfo 读
 // 导致 ResearchHubPanel 继续用幽灵路径过滤而无法恢复剩余工作区。
 test('BUG-614 ResearchSidebarBrowser & ResearchHubPanel：工作区被删除或退化单工作区后共享 selectedWorkspacePath 复位且 Hub 恢复扫描', async () => {
   const rtl = await loadRtl()
-  const { ResearchHubPanel } = await import('../../../packages/deep-research-pack/src/client/ResearchHubPanel.tsx')
+  const { ResearchHubPanel } = await import('../../../packages/deep-research-pack/src/client/research-hub/ResearchHubPanel.tsx')
 
   let selectedPath = '/ws/b'
   const pathListeners = new Set()
@@ -1270,7 +1270,7 @@ test('BUG-688：0.2.2 响应式抽屉模态、Web shell.leading 单按钮、关�
 
     // 5. research-sidebar-wiring：允许 modal === 'sidebar'（抽屉内可用快捷键），仍拦截其它弹窗
     const wiringSrc = readFileSync(
-      fileURLToPath(new URL('../../../packages/deep-research-pack/src/client/research-sidebar-wiring.ts', import.meta.url)),
+      fileURLToPath(new URL('../../../packages/deep-research-pack/src/client/sidebar/research-sidebar-wiring.ts', import.meta.url)),
       'utf8',
     )
     assert.match(wiringSrc, /input\.context\.modal\s*!==\s*null\s*&&\s*input\.context\.modal\s*!==\s*'sidebar'/,
@@ -1278,7 +1278,7 @@ test('BUG-688：0.2.2 响应式抽屉模态、Web shell.leading 单按钮、关�
 
     // 6. ResearchSidebarShell.module.css：采用 0.2.2 玻璃语义令牌且清除后代空格失效选择器
     const shellCss = readFileSync(
-      fileURLToPath(new URL('../../../packages/deep-research-pack/src/client/ResearchSidebarShell.module.css', import.meta.url)),
+      fileURLToPath(new URL('../../../packages/deep-research-pack/src/client/sidebar/ResearchSidebarShell.module.css', import.meta.url)),
       'utf8',
     )
     assert.doesNotMatch(shellCss, /:global\(\[data-platform='darwin'\]\)\s+:global\(\[data-ds-dark-theme\]\)/,
@@ -1295,7 +1295,7 @@ test('BUG-696 ResearchSidebarBrowser.module.css：触控端 @media (hover: none)
   const { readFileSync } = await import('node:fs')
   const { fileURLToPath } = await import('node:url')
   const browserCss = readFileSync(
-    fileURLToPath(new URL('../../../packages/deep-research-pack/src/client/ResearchSidebarBrowser.module.css', import.meta.url)),
+    fileURLToPath(new URL('../../../packages/deep-research-pack/src/client/sidebar/ResearchSidebarBrowser.module.css', import.meta.url)),
     'utf8',
   )
   assert.match(
@@ -1434,10 +1434,10 @@ test('BUG-708 ResearchSidebarBrowser：单工作区默认态仍提供可见的�
 test('BUG-713 ResearchSidebarShell：实现真实 SectionScroller 滚轮接力，导航区滚轮推动会话列表滚动', async () => {
   const { readFileSync } = await import('node:fs')
   const { fileURLToPath } = await import('node:url')
-  const { createSidebarScrollHandoff } = await import('../../../packages/deep-research-pack/src/client/sidebar-scroll-handoff.ts')
+  const { createSidebarScrollHandoff } = await import('../../../packages/deep-research-pack/src/client/sidebar/sidebar-scroll-handoff.ts')
   assert.equal(typeof createSidebarScrollHandoff, 'function')
   const shellSrc = readFileSync(
-    fileURLToPath(new URL('../../../packages/deep-research-pack/src/client/ResearchSidebarShell.tsx', import.meta.url)),
+    fileURLToPath(new URL('../../../packages/deep-research-pack/src/client/sidebar/ResearchSidebarShell.tsx', import.meta.url)),
     'utf8',
   )
   assert.doesNotMatch(shellSrc, /NOOP_SECTION_SCROLLER/, 'BUG-713：ResearchSidebarShell 不得继续使用空操作 NOOP_SECTION_SCROLLER')
@@ -1490,7 +1490,7 @@ test('BUG-713 ResearchSidebarShell：实现真实 SectionScroller 滚轮接力�
 // 负例留证 2026-12-07：BUG-718——SidebarRowMenu 缺失 autoFocus 与 cursor anchorPoint/contextual，且已归档行缺 role="treeitem"；红配方：去掉 autoFocus/anchorPoint/contextual 或归档行 role="treeitem" → BUG-718 用例红。
 test('BUG-718 ResearchSidebarBrowser & SidebarRowMenu：右键菜单按光标坐标弹出并自动聚焦支持 ArrowDown，归档行具 treeitem 语义', async () => {
   const rtl = await loadRtl()
-  const { SidebarRowMenu } = await import('../../../packages/deep-research-pack/src/client/SidebarRowMenu.tsx')
+  const { SidebarRowMenu } = await import('../../../packages/deep-research-pack/src/client/sidebar/SidebarRowMenu.tsx')
   assert.equal(typeof SidebarRowMenu, 'function')
 
   try {
@@ -1542,7 +1542,7 @@ test('BUG-720 ResearchSidebarShell.module.css：.newResearchLabelMask 常驻 ove
   const { readFileSync } = await import('node:fs')
   const { fileURLToPath } = await import('node:url')
   const shellCss = readFileSync(
-    fileURLToPath(new URL('../../../packages/deep-research-pack/src/client/ResearchSidebarShell.module.css', import.meta.url)),
+    fileURLToPath(new URL('../../../packages/deep-research-pack/src/client/sidebar/ResearchSidebarShell.module.css', import.meta.url)),
     'utf8',
   )
   assert.match(
@@ -1564,7 +1564,7 @@ test('BUG-720 ResearchSidebarShell.module.css：.newResearchLabelMask 常驻 ove
 
 // 负例留证 2026-12-07：BUG-721——ResearchSidebarShell 缺失 DSH 0.2.2 sidebar.panel.icon 工厂、sidebar.session.action HOC 与 session/create 权限门控；红配方：去掉三者之一 → BUG-721 用例红。
 test('BUG-721 registerResearchSidebar & ResearchSidebarShell：对齐 DSH 0.2.2 sidebar.panel.icon 工厂、sidebar.session.action HOC 与 session/create 访问控制', async () => {
-  const keys = /** @type {any} */ (await import('../../../packages/deep-research-pack/src/client/keys.ts'))
+  const keys = /** @type {any} */ (await import('../../../packages/deep-research-pack/src/client/contract/keys.ts'))
   const panelIconSlot = keys.RESEARCH_SIDEBAR_PANEL_ICON_SLOT
   const sessionActionSlot = keys.RESEARCH_SIDEBAR_SESSION_ACTION_SLOT
   assert.equal(panelIconSlot, 'sidebar.panel.icon', 'BUG-721：keys.ts 必须导出 RESEARCH_SIDEBAR_PANEL_ICON_SLOT')

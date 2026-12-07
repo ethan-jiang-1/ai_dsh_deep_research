@@ -1039,7 +1039,7 @@ export const CASES = [
   // 客户端三位置候选链（run-context-single-source）：页签重新手拼 archive/_abandoned
   // 发现规则 → 门禁点名红。正解 = openRun / bundleCandidates。
   { id: 'run-context-single-source-client-chain', gate: 'run-context-single-source', mutate: (dir) => {
-    appendFileSync(join(dir, 'packages', 'deep-research-pack', 'src', 'client', 'ResearchStatusTab.tsx'),
+    appendFileSync(join(dir, 'packages', 'deep-research-pack', 'src', 'client', 'research-status', 'ResearchStatusTab.tsx'),
       "\nconst __probe = ['drt_x', 'archive/drt_x', '_abandoned/drt_x'];\n");
   } },
   // content-shape（D40）：把工作区种子放回包内——内容重新落到工作区即红。
@@ -1235,11 +1235,11 @@ export const CASES = [
   } },
   // client-tokens：注入裸 hex 或幽灵 --dsh-* 变量 → 门禁必须报红。
   { id: 'client-tokens-raw-hex', gate: 'client-tokens', mutate: (dir) => {
-    const p = join(dir, 'packages/deep-research-pack/src/client/StartCard.module.css');
+    const p = join(dir, 'packages/deep-research-pack/src/client/start-and-chrome/StartCard.module.css');
     writeFileSync(p, `${readFileSync(p, 'utf8')}\n.badHex { color: #123456; }\n`);
   } },
   { id: 'client-tokens-phantom-dsh-var', gate: 'client-tokens', mutate: (dir) => {
-    const p = join(dir, 'packages/deep-research-pack/src/client/StartCard.module.css');
+    const p = join(dir, 'packages/deep-research-pack/src/client/start-and-chrome/StartCard.module.css');
     writeFileSync(p, `${readFileSync(p, 'utf8')}\n.badVar { border-color: var(--dsh-border); }\n`);
   } },
   // no-wide-suppress：注入文件级 oxlint 禁用块注释或 @ts-nocheck → 门禁必须点名报红。

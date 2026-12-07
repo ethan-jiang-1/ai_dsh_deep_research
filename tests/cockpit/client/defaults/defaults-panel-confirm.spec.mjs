@@ -349,7 +349,7 @@ test('BUG-694 DefaultsButton & DefaultsPanel：英文界面本地化内置默认
   const rtl = await loadRtl()
   const { en } = await import('../../../../packages/deep-research-pack/src/client/locales.ts')
   const { DefaultsButton } = await import('../../../../packages/deep-research-pack/src/client/defaults/DefaultsButton.tsx')
-  const { displayNameOf } = await import('../../../../packages/deep-research-pack/src/client/builtin-display.ts')
+  const { displayNameOf } = await import('../../../../packages/deep-research-pack/src/client/contract/builtin-display.ts')
   const tEn = makeTranslator(en)
   const expectedEnName = displayNameOf('领域地图', tEn)
   assert.doesNotMatch(expectedEnName, /[\u4e00-\u9fa5]/, '基线：领域地图在英文下应有英文显示名')

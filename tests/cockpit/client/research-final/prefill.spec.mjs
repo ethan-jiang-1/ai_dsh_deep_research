@@ -17,7 +17,7 @@ function readClient(name) {
 }
 
 test('BUG-640 填入草稿：只在「空框或整框恰等于上次预填」时整框替换，否则只追加，绝不静默清空', async () => {
-  const { prefillActionOf } = await import('../../../../packages/deep-research-pack/src/client/research-final/prefill.ts')
+  const { prefillActionOf } = await import('../../../../packages/deep-research-pack/src/client/contract/prefill.ts')
   const COPY_A = '请围绕以下下一版优先项补充研究：A'
   const COPY_B = '请围绕以下下一版优先项补充研究：B'
 
@@ -36,15 +36,15 @@ test('BUG-640 填入草稿：只在「空框或整框恰等于上次预填」时
   assert.equal(prefillActionOf({ currentDraft: null, prefilledCopy: null, copyText: COPY_A }), 'append')
   assert.equal(prefillActionOf({ currentDraft: null, prefilledCopy: COPY_A, copyText: COPY_A }), 'skip')
 
-  const source = readClient('ResearchFinalTab.tsx')
+  const source = readClient('research-final/ResearchFinalTab.tsx')
   assert.match(source, /useDraftPrefill\(/, '终稿页签必须走共享的预填执行器')
   assert.doesNotMatch(source, /if \(!inputActions\.insertText\(copyText, span\)\) inputActions\.setDraft\(copyText\)/, '插入失败不得回退成整框 setDraft')
-  assert.match(readClient('research-final/prefill.ts'), /prefillActionOf\(/, '执行器必须消费决策函数')
+  assert.match(readClient('contract/prefill.ts'), /prefillActionOf\(/, '执行器必须消费决策函数')
 })
 
 // 负例留证 2026-12-07：BUG-699——useDraftPrefill 向已有草稿追加时无换行直接粘连正文，且在 insertText 返回 false 时仍提前退出全屏；红配方：删掉 appendPayloadOf 换行或把 toggleFullscreen 放回 insertText 之前 → BUG-699 用例红。
 test('BUG-699 useDraftPrefill：向非空非换行结尾草稿追加时前置换行，且仅在写入成功后才退出全屏', async () => {
-  const prefillMod = /** @type {any} */ (await import('../../../../packages/deep-research-pack/src/client/research-final/prefill.ts'))
+  const prefillMod = /** @type {any} */ (await import('../../../../packages/deep-research-pack/src/client/contract/prefill.ts'))
   assert.equal(typeof prefillMod.appendPayloadOf, 'function', 'BUG-699：必须导出 appendPayloadOf 纯函数处理换行分隔')
   assert.equal(prefillMod.appendPayloadOf('我先问一个问题：', '补查主张 A'), '\n补查主张 A', 'BUG-699：已有草稿末尾无换行时必须前置 \\n')
   assert.equal(prefillMod.appendPayloadOf('我先问一个问题：\n', '补查主张 A'), '补查主张 A', '已有草稿以换行结尾时不重复加 \\n')
@@ -95,7 +95,7 @@ test('BUG-699 useDraftPrefill：向非空非换行结尾草稿追加时前置换
 
 // 负例留证 2026-12-07：BUG-712——状态自救、推理图与证据卡向非空草稿插入文本时无前导分隔符直接粘连正文；红配方：删掉 inlineMentionPayloadOf 或在三处组件回退裸 insertText → BUG-712 用例红。
 test('BUG-712 prefill / ResearchStatusTab / ResearchGraphTab / ResearchEvidenceTab：非空草稿插入 @ 引用与自救询问必须加前导分隔符', async () => {
-  const prefillMod = /** @type {any} */ (await import('../../../../packages/deep-research-pack/src/client/research-final/prefill.ts'))
+  const prefillMod = /** @type {any} */ (await import('../../../../packages/deep-research-pack/src/client/contract/prefill.ts'))
   assert.equal(typeof prefillMod.inlineMentionPayloadOf, 'function', 'BUG-712：prefill 必须导出 inlineMentionPayloadOf 处理行内 @ 引用边界')
   assert.equal(prefillMod.inlineMentionPayloadOf('', '@drt_demo/W1'), '@drt_demo/W1 ', '空草稿直接插入带尾空格引用')
   assert.equal(prefillMod.inlineMentionPayloadOf(null, '@drt_demo/W1'), '@drt_demo/W1 ', '未知草稿直接插入带尾空格引用')
@@ -104,9 +104,9 @@ test('BUG-712 prefill / ResearchStatusTab / ResearchGraphTab / ResearchEvidenceT
   assert.equal(prefillMod.inlineMentionPayloadOf('请复核\n', '@drt_demo/W1'), '@drt_demo/W1 ', '已有换行结尾时不重复前置空格')
 
   // 源码级契约：三处组件均必须接入共享分隔符纯函数，不得裸传未分隔文本
-  const statusSrc = readClient('ResearchStatusTab.tsx')
-  const graphSrc = readClient('ResearchGraphTab.tsx')
-  const evidenceSrc = readClient('ResearchEvidenceTab.tsx')
+  const statusSrc = readClient('research-status/ResearchStatusTab.tsx')
+  const graphSrc = readClient('research-graph/ResearchGraphTab.tsx')
+  const evidenceSrc = readClient('research-evidence/ResearchEvidenceTab.tsx')
   assert.match(statusSrc, /appendPayloadOf\(/, 'BUG-712：ResearchStatusTab.askLeadForStatus 必须走 appendPayloadOf 防粘连')
   assert.match(graphSrc, /inlineMentionPayloadOf\(/, 'BUG-712：ResearchGraphTab.insertReference 必须走 inlineMentionPayloadOf 防粘连')
   assert.match(evidenceSrc, /inlineMentionPayloadOf\(/, 'BUG-712：ResearchEvidenceTab.insertRef 必须走 inlineMentionPayloadOf 防粘连')

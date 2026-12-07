@@ -41,13 +41,13 @@ import {
   RESEARCH_TITLE_SLOT, RESEARCH_TOOL_KEYS, RESEARCH_TOOLVIEW_SLOT,
   RESEARCH_TRIGGER_SOURCE, RESEARCH_TURN_TAIL_ID, RESEARCH_TURN_TAIL_SLOT,
   RESEARCH_USER_TEXT_NODE_KEY, RESEARCH_USER_TEXT_NODE_SLOT,
-} from '../../../packages/deep-research-pack/src/client/keys.ts'
+} from '../../../packages/deep-research-pack/src/client/contract/keys.ts'
 import {
   installHeroHeadlineOverrideStyles,
   installMethodCoachPortalStyles,
   installMethodLibrarySelectionStyles,
   installQuestionCardNarrowFix,
-} from '../../../packages/deep-research-pack/src/client/styles.ts'
+} from '../../../packages/deep-research-pack/src/client/contract/styles.ts'
 
 const dom = installClientDom()
 if (typeof globalThis.localStorage === 'undefined') {
@@ -560,7 +560,7 @@ test('browser-plugin ⑦：DSH 原生 RemoteMock（W4）驱动活流 session/fol
 // 红配方：把 styles.ts 的 CONTEXT_METER_HIDE_RULES 改回仅匹配中英 aria-label → 本例红（ja/es/fr/de/ru/pt 6 项缺席）。
 test('V5.5 决策 C1 / BUG-689：installContextMeterHideStyles 语言无关结构锚点覆盖全部 8 种 0.2.2 语言且不误伤槽位同胞按钮', async () => {
   installClientDom()
-  const { COCKPIT_HOST_OVERRIDE_SELECTORS, installContextMeterHideStyles } = await import('../../../packages/deep-research-pack/src/client/styles.ts')
+  const { COCKPIT_HOST_OVERRIDE_SELECTORS, installContextMeterHideStyles } = await import('../../../packages/deep-research-pack/src/client/contract/styles.ts')
   const selector = COCKPIT_HOST_OVERRIDE_SELECTORS['context-meter'][0]
   assert.ok(typeof selector === 'string' && selector.length > 0)
 
@@ -602,7 +602,7 @@ test('BUG-724 styles & pack CSS：挂载自适应高对比语义文本变量且�
   const { readdirSync, readFileSync, statSync } = await import('node:fs')
   const { join } = await import('node:path')
   const { fileURLToPath } = await import('node:url')
-  const stylesMod = /** @type {any} */ (await import('../../../packages/deep-research-pack/src/client/styles.ts'))
+  const stylesMod = /** @type {any} */ (await import('../../../packages/deep-research-pack/src/client/contract/styles.ts'))
   assert.equal(typeof stylesMod.installSemanticTextTokenStyles, 'function', 'BUG-724：styles.ts 必须导出 installSemanticTextTokenStyles')
 
   const dispose = stylesMod.installSemanticTextTokenStyles()

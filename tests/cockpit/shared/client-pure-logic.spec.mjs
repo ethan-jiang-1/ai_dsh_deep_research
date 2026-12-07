@@ -11,7 +11,7 @@
 // `defaults/labels` 的表与 `research-defaults` 的枚举数组对账，防「新枚举值没标签」。
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { createLeadPrompt } from '../../../packages/deep-research-pack/src/client/lead-prompt.ts'
+import { createLeadPrompt } from '../../../packages/deep-research-pack/src/client/contract/lead-prompt.ts'
 import { shortLabel, severityIcon } from '../../../packages/deep-research-pack/src/client/research-graph/format.ts'
 import { coachContextOf, coachStartAction, manualEditPrompt } from '../../../packages/deep-research-pack/src/client/method-library/coach-prompts.ts'
 import { saveOperationInstruction, removeOperationInstruction, setDefaultOperationInstruction, clearDefaultOperationInstruction } from '../../../packages/deep-research-pack/src/client/method-library/operation-prompts.ts'

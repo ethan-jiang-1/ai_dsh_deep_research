@@ -11,7 +11,7 @@ import { createElement } from 'react'
 import fc from 'fast-check'
 import { loadRtl, makeTranslator } from '../../client-dom-helpers.mjs'
 import { zh } from '../../../../packages/deep-research-pack/src/client/locales.ts'
-import { ResearchFinalTab } from '../../../../packages/deep-research-pack/src/client/ResearchFinalTab.tsx'
+import { ResearchFinalTab } from '../../../../packages/deep-research-pack/src/client/research-final/ResearchFinalTab.tsx'
 import { finalAddressOf, finalViewOf } from '../../../../packages/deep-research-pack/src/lib/run/final-target.ts'
 import { readClaimsAndVerdicts } from '../../../../packages/deep-research-pack/src/lib/run/claims-verdicts.ts'
 

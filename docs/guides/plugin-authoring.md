@@ -14,7 +14,7 @@
 
 | 术语 | DSH 定义 | 本仓落点 |
 |---|---|---|
-| plugin | 导出 `apply(ctx)` 的 TS 模块；注册即 `apply(ctx)`，配置经 cordis schema 校验 | 本仓自写插件：`src/index.ts`（Host 主入口：`researchRun` 投影、Lead `agentTeams` 自动开启与会话标题兜底）、`src/client/index.ts`（client 半：驾驶舱 + 首屏工作区恢复）、`src/client/startup.ts`（纯谓词）、`src/content/index.ts`（手册 runtime context）、`src/startup/index.ts`（工作区登记/会话）、`src/defaults/index.ts`（项目研究默认：`research:defaults` 注入 + `/research-defaults` host command，D50）、`src/fetch-fallback/index.ts`（抓取回退 provider）、`src/guards/index.ts`（工具单调守卫与写后反馈）；新插件从 `vendor/dsh/docs/user/develop/basic/` 起步 |
+| plugin | 导出 `apply(ctx)` 的 TS 模块；注册即 `apply(ctx)`，配置经 cordis schema 校验 | 本仓自写插件：`src/index.ts`（Host 主入口：`researchRun` 投影、Lead `agentTeams` 自动开启与会话标题兜底）、`src/client/index.ts`（client 半：驾驶舱 + 首屏工作区恢复）、`src/client/contract/startup.ts`（纯谓词）、`src/content/index.ts`（手册 runtime context）、`src/startup/index.ts`（工作区登记/会话）、`src/defaults/index.ts`（项目研究默认：`research:defaults` 注入 + `/research-defaults` host command，D50）、`src/fetch-fallback/index.ts`（抓取回退 provider）、`src/guards/index.ts`（工具单调守卫与写后反馈）；新插件从 `vendor/dsh/docs/user/develop/basic/` 起步 |
 | bundle | 你编写与分发的单位（`dsh.bundle`）——回答"这个包贡献什么"，是插入/覆盖 plugin rows 的 patch 层 | `packages/deep-research-pack/cordis.patch.yml` + 包内 `presets/`、`skills/` |
 | profile / profile 归属 | 用户 `dsh --profile <name>` 启动的环境（`dsh.profile`）；三种归属 = shipped template / custom profile / application-owned | 本仓 = custom `deep-research`（CLI 引导建；当前用本地 tarball 装包，npm/Plugins 为 staged）；开发镜像同名；`desktop` 归官方 Desktop；profile 不是发布物、不是隔离边界 |
 | app surface | profile 起的 surface（Web / headless / SDK / ACP / Desktop） | 本包 = Web（`dsh.client.platform: web`）；Desktop 仅互操作；headless/SDK/ACP 不在支持范围 |

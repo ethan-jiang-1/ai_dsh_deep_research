@@ -6,7 +6,11 @@
 //   ② 每个产文案的折层函数在 `en` 字典下输出零 CJK（组件漏传 t = 字典缺键时函数仍可断言红）。
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
+import { createElement } from 'react'
+import { renderToStaticMarkup } from 'react-dom/server'
 import { countText, interpolate, translateZh } from '../../../packages/deep-research-pack/src/lib/shared/i18n.ts'
+import { ResearchStatusTab } from '../../../packages/deep-research-pack/src/client/research-status/ResearchStatusTab.tsx'
+import { ResearchGraphTab } from '../../../packages/deep-research-pack/src/client/research-graph/ResearchGraphTab.tsx'
 import { en, zh } from '../../../packages/deep-research-pack/src/client/locales.ts'
 import { deriveSteps } from '../../../packages/deep-research-pack/src/lib/run/run-fold.ts'
 import { deriveAnchors } from '../../../packages/deep-research-pack/src/lib/events/hitl-fold.ts'
@@ -163,3 +167,31 @@ test('BUG-379 countText：en 1 单数 / 0·≥2 复数；zh 两形同值', () =>
   assert.equal(countText(translateZh, 1, 'statusEvidenceCountOne', 'statusEvidenceCountOther'), '证据 1 份');
   assert.equal(countText(translateZh, 2, 'statusEvidenceCountOne', 'statusEvidenceCountOther'), '证据 2 份');
 });
+
+test('英文 locale 下：研究状态 / 研究图谱空态不渲染任何中文（数据面折层同守）', () => {
+  // 两页签的空态壳会走 brief-fold / run-fold / state-note 的折层文案——它们不是组件字面量，
+  // 漏传 `t` 时只会在真实界面里露出中文。静态渲染是最便宜的端到端守卫（渲染面 = 组件树）。
+  const props = /** @type {any} */ ({
+    sessionId: 'session-test',
+    t: tEn,
+    useSession: () => undefined,
+    useSessions: () => undefined,
+    useSessionStatus: () => undefined,
+    openFinal: () => {},
+    openOwner: () => {},
+    follow: async function* () {},
+    readFile: async () => null,
+    listDir: async () => [],
+    runSource: () => ({}),
+    send: async () => {},
+    visible: true,
+  })
+  const renders = {
+    ResearchStatusTab: renderToStaticMarkup(createElement(ResearchStatusTab, props)),
+    ResearchGraphTab: renderToStaticMarkup(createElement(ResearchGraphTab, props)),
+  }
+  for (const [name, html] of Object.entries(renders)) {
+    const hit = html.match(new RegExp(CJK.source + '[^<]*'))
+    assert.equal(hit, null, `${name} 在英文 locale 下仍渲染中文：${hit?.[0] ?? ''}`)
+  }
+})

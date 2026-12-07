@@ -5,7 +5,7 @@ import { createElement } from 'react'
 import { en, zh } from '../../../../packages/deep-research-pack/src/client/locales.ts'
 import { flushUi, loadRtl, makeMaliciousRunSource, makeTranslator } from '../../client-dom-helpers.mjs'
 
-const { ResearchFinalTab } = await import('../../../../packages/deep-research-pack/src/client/ResearchFinalTab.tsx')
+const { ResearchFinalTab } = await import('../../../../packages/deep-research-pack/src/client/research-final/ResearchFinalTab.tsx')
 const { deckHtmlLabelsOf } = await import('../../../../packages/deep-research-pack/src/client/research-final/BriefView.tsx')
 
 const { render, fireEvent, cleanup, act } = await loadRtl()

@@ -229,9 +229,9 @@ runPackDeps();
   else {
     const files = walk(clientDir).filter((abs) => /\.(ts|tsx)$/.test(abs)).map((abs) => relative(clientDir, abs));
     if (files.length === 0) fail(gate, 'src/client/ 无 .ts/.tsx（防空集：D18 边界内 client 面常在）');
-    const keysPath = join(clientDir, 'keys.ts');
+    const keysPath = join(clientDir, 'contract', 'keys.ts');
     const keysFile = existsSync(keysPath) ? readFileSync(keysPath, 'utf8') : '';
-    if (!existsSync(keysPath)) fail(gate, 'src/client/ 缺 keys.ts（keyed 字面量的唯一正本）');
+    if (!existsSync(keysPath)) fail(gate, 'src/client/contract/ 缺 keys.ts（keyed 字面量的唯一正本）');
     else {
       const keyExports = new Set([...keysFile.matchAll(/export const (\w+) = '/g)].map((m) => m[1]));
       if (keyExports.size === 0) fail(gate, 'keys.ts 无 `export const X = \x27…\x27` 导出（防空集）');
@@ -243,7 +243,7 @@ runPackDeps();
       const familyValues = new Map();
       for (const [name, vals] of familyExports) for (const v of vals) familyValues.set(v, name);
       for (const f of files) {
-        if (f === 'keys.ts') continue;
+        if (f.replace(/\\/g, '/') === 'contract/keys.ts') continue;
         const text = readFileSync(join(clientDir, f), 'utf8');
         // ① 槽名/包键字面量只许住 keys.ts。**类型位豁免**：PropsRuntime<'…'> 的泛型参数是
         //    编译期对 SlotMap 键检查的（拼错 = TS 红），不是本门禁要防的值位静默失效面——

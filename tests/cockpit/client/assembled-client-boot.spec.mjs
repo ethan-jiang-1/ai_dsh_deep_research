@@ -52,7 +52,7 @@ import {
   createRightbarNav,
   isDockedFullscreenTabInfo,
   isFloatingTabInfo,
-} from '../../../packages/deep-research-pack/src/client/rightbar-nav.ts'
+} from '../../../packages/deep-research-pack/src/client/contract/rightbar-nav.ts'
 import {
   RESEARCH_BRAND_MARK_SLOT, RESEARCH_DEFAULTS_SLOT,
   RESEARCH_EVIDENCE_KIND, RESEARCH_FINAL_KIND, RESEARCH_GUIDE_SLOT,
@@ -64,7 +64,7 @@ import {
   RESEARCH_START_DOCK_SLOT, RESEARCH_STATUS_TAB_KIND, RESEARCH_TAB_MENU_ITEM_SLOT,
   RESEARCH_TITLE_SLOT, RESEARCH_TOOLVIEW_SLOT, RESEARCH_TURN_TAIL_SLOT,
   RESEARCH_USER_TEXT_NODE_SLOT, RESEARCH_SIDEBAR_WORKSPACES_SLOT,
-} from '../../../packages/deep-research-pack/src/client/keys.ts'
+} from '../../../packages/deep-research-pack/src/client/contract/keys.ts'
 import { makeObservable } from '../dsh-client-bench-helpers.ts'
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..', '..')

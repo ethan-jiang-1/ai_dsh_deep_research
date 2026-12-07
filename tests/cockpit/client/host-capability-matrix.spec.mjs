@@ -16,12 +16,12 @@ import {
   hasInvisibleLocaleCharacters,
   localeTokens,
 } from '../../../vendor/dsh/scripts/shipped-locales.ts'
-import { registerResearchSidebar } from '../../../packages/deep-research-pack/src/client/research-sidebar-wiring.ts'
-import { installSessionNewOwnership, startSessionUnwrapped } from '../../../packages/deep-research-pack/src/client/session-start-ownership.ts'
-import { createDirectoryBrowseStore, isNativePickUnavailable } from '../../../packages/deep-research-pack/src/client/directory-browse.ts'
-import { parentSessionIdOf } from '../../../packages/deep-research-pack/src/client/session-observation.ts'
-import { createRightbarNav } from '../../../packages/deep-research-pack/src/client/rightbar-nav.ts'
-import { RESEARCH_HUB_PANEL_ID } from '../../../packages/deep-research-pack/src/client/keys.ts'
+import { registerResearchSidebar } from '../../../packages/deep-research-pack/src/client/sidebar/research-sidebar-wiring.ts'
+import { installSessionNewOwnership, startSessionUnwrapped } from '../../../packages/deep-research-pack/src/client/contract/session-start-ownership.ts'
+import { createDirectoryBrowseStore, isNativePickUnavailable } from '../../../packages/deep-research-pack/src/client/contract/directory-browse.ts'
+import { parentSessionIdOf } from '../../../packages/deep-research-pack/src/client/contract/session-observation.ts'
+import { createRightbarNav } from '../../../packages/deep-research-pack/src/client/contract/rightbar-nav.ts'
+import { RESEARCH_HUB_PANEL_ID } from '../../../packages/deep-research-pack/src/client/contract/keys.ts'
 import { en, zh } from '../../../packages/deep-research-pack/src/client/locales.ts'
 import { createDshClientBench, makeObservable } from '../dsh-client-bench-helpers.ts'
 

@@ -3,9 +3,9 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { en, zh } from '../../../packages/deep-research-pack/src/client/locales.ts'
 import { makeMaliciousRunSource, makeTranslator } from '../client-dom-helpers.mjs'
-import { registerResearchCommands } from '../../../packages/deep-research-pack/src/client/research-commands.ts'
-import { registerResearchShortcuts } from '../../../packages/deep-research-pack/src/client/research-shortcuts.ts'
-import { registerResearchTriggers, researchReferenceRule } from '../../../packages/deep-research-pack/src/client/research-triggers.tsx'
+import { registerResearchCommands } from '../../../packages/deep-research-pack/src/client/start-and-chrome/research-commands.ts'
+import { registerResearchShortcuts } from '../../../packages/deep-research-pack/src/client/start-and-chrome/research-shortcuts.ts'
+import { registerResearchTriggers, researchReferenceRule } from '../../../packages/deep-research-pack/src/client/start-and-chrome/research-triggers.tsx'
 import { bindingIssue, isWebBindingAllowed, normalizeBinding } from '../../../vendor/dsh/packages/client/shortcuts/src/protocol.ts'
 
 const tZh = makeTranslator(zh)
@@ -484,7 +484,7 @@ test('BUG-628 & BUG-629 registerResearchCommands：切 output/source 保留兄�
 test('BUG-630 research-triggers：点击归档/放弃态 @ 引用芯片透传完整 runDir 与含点号文件名', async () => {
   const React = await import('react')
   const { loadRtl } = await import('../client-dom-helpers.mjs')
-  const { ResearchRefChip } = await import('../../../packages/deep-research-pack/src/client/research-triggers.tsx')
+  const { ResearchRefChip } = await import('../../../packages/deep-research-pack/src/client/start-and-chrome/research-triggers.tsx')
   const rtl = await loadRtl()
   const opened = []
   let registeredSource = null
@@ -573,7 +573,7 @@ test('BUG-693 registerResearchCommands：空查询与非空查询均过滤已收
 
 // 负例留证 2026-12-07：BUG-719——停留在 Research Hub 主面板时 sidebarRight.mounted 为 undefined，导致 Primary+Shift+U/G 快捷键完全失效；红配方：去掉 resolveShortcutTargetSessionId 或 index.ts 里 backToChat() 先退 Hub → BUG-719 用例红。
 test('BUG-719 research-shortcuts：Research Hub 打开期间仍识别保留会话并先经受保护 backToChat 再打开状态/图谱页签', async () => {
-  const mod = /** @type {any} */ (await import('../../../packages/deep-research-pack/src/client/research-shortcuts.ts'))
+  const mod = /** @type {any} */ (await import('../../../packages/deep-research-pack/src/client/start-and-chrome/research-shortcuts.ts'))
   assert.equal(typeof mod.resolveShortcutTargetSessionId, 'function', 'BUG-719：必须导出 resolveShortcutTargetSessionId')
 
   const sid = mod.resolveShortcutTargetSessionId({
@@ -603,7 +603,7 @@ test('BUG-719 research-shortcuts：Research Hub 打开期间仍识别保留会�
 
 // 负例留证 2026-12-07：BUG-722——/research-defaults 在研究默认含未知字段（unknown-keys 写锁）时仍展示写选项并直接向界面抛出原始英文协议串 `error unknown-keys ...`；红配方：options 只传 snap.value 或 onSelect 裸抛 res.error → BUG-722 用例红。
 test('BUG-722 registerResearchCommands：/research-defaults 感知写锁状态并提供直达配置面板恢复项，失败抛本地化错误', async () => {
-  const mod = /** @type {any} */ (await import('../../../packages/deep-research-pack/src/client/research-commands.ts'))
+  const mod = /** @type {any} */ (await import('../../../packages/deep-research-pack/src/client/start-and-chrome/research-commands.ts'))
   assert.equal(typeof mod.formatDefaultsCommandError, 'function', 'BUG-722：必须导出 formatDefaultsCommandError')
 
   const decorated = new Map()
