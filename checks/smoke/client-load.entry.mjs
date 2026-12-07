@@ -22,18 +22,15 @@ import { availableMemoryMBFromMeminfo, availableMemoryMBFromVmStat, classifyHost
 import { acquireRunLock, releaseRunLock } from '../lib/harness/run-lock.mjs'
 import { assertBlankHeroBrand, dismissCredentialOnboarding, materializeSeedHome, resolveSeedFixture, seedFixtureSize } from './client-load-seed.support.mjs'
 import { prepareClientLoadReference } from './client-load-reference.support.mjs'
-import { auditBlankHeroScene, auditContextMeterAndAutoDefaults, auditFinalTocAndPrint, auditHubMethodsTab, auditZeroPresetSurface } from './client-load-audit.support.mjs'
-import { auditWindowDragRegions, installWebSocketRecoveryHarness } from './client-load-resilience.support.mjs'
+import { auditActiveCockpitGeometry, auditBlankHeroScene, auditContextMeterAndAutoDefaults, auditFinalTocAndPrint, auditHubMethodsTab, auditMobileSidebarDrawer, auditZeroPresetSurface } from './client-load-audit.support.mjs'
+import { auditWindowDragRegions, installStartupRpcBudget, installWebSocketRecoveryHarness, waitAnimationsSettled } from './client-load-resilience.support.mjs'
 import { dismissPreviewNotice, expandGroup, openSessionById, SIDEBAR_GROUP_CANDIDATES, TAB_TEXT, tabTitleIndex } from '../lib/shared/web-ui-nav.mjs'
 import { deriveAnchors } from '../../packages/deep-research-pack/src/lib/events/hitl-fold.ts'
 import { deliveryFromReceipt, latestFinalDelivery } from '../../packages/deep-research-pack/src/lib/run/final-target.ts'
 import { COCKPIT_HOST_OVERRIDE_SELECTORS } from '../../packages/deep-research-pack/src/client/styles.ts'
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..')
-const arg = (name, fallback) => {
-  const i = process.argv.indexOf(`--${name}`)
-  return i === -1 ? fallback : process.argv[i + 1]
-}
+const arg = (name, fallback) => { const i = process.argv.indexOf(`--${name}`); return i === -1 ? fallback : process.argv[i + 1] }
 const parsedPort = arg('port', null) === null ? null : parsePort(arg('port', null))
 if (parsedPort !== null && !parsedPort.ok) { console.error(`client-load.entry: --port ${parsedPort.error}`); process.exit(2) }
 const EXPLICIT_PORT = parsedPort === null ? null : parsedPort.port
@@ -182,11 +179,7 @@ try {
 const failures = []
 const skipped = []
 let lastStep = ''
-const step = (ok, label, info = '') => {
-  lastStep = label
-  console.log(`  ${ok ? 'PASS' : 'FAIL'} ${label}${info ? `（${info}）` : ''}`)
-  if (!ok) failures.push(info ? `${label}（${info}）` : label)
-}
+const step = (ok, label, info = '') => { lastStep = label; console.log(`  ${ok ? 'PASS' : 'FAIL'} ${label}${info ? `（${info}）` : ''}`); if (!ok) failures.push(info ? `${label}（${info}）` : label) }
 
 let page = null
 let browser = null
@@ -198,10 +191,7 @@ let artifactsSaved = null
 let lastHostHealth = null
 
 const writeLatest = (status, dir = null) => {
-  try {
-    mkdirSync(dirname(LATEST), { recursive: true })
-    writeFileSync(LATEST, JSON.stringify({ at: new Date().toISOString(), status, dir, failures: failures.slice(0, 8), skipped: skipped.slice(0, 8) }, null, 2))
-  } catch { /* ignore */ }
+  try { mkdirSync(dirname(LATEST), { recursive: true }); writeFileSync(LATEST, JSON.stringify({ at: new Date().toISOString(), status, dir, failures: failures.slice(0, 8), skipped: skipped.slice(0, 8) }, null, 2)) } catch { /* ignore */ }
 }
 
 const saveArtifacts = async (reason, extra = {}) => {
@@ -290,6 +280,7 @@ try {
   page = await browser.newPage({ locale: SMOKE_LOCALE })
   const urls = []
   const tripwire = attachConsoleTripwire(page)
+  const rpcBudget = installStartupRpcBudget(page)
   const wsHarness = await installWebSocketRecoveryHarness(page)
   page.on('pageerror', (err) => pageErrors.push(String(err)))
   page.on('console', (msg) => { if (msg.type() === 'error') consoleErrors.push(msg.text()) })
@@ -299,7 +290,8 @@ try {
 
   await page.goto(`${base}/?token=${token}`, { waitUntil: 'domcontentloaded' })
   await page.waitForFunction(() => /New Research|新研究|New Session|新会话/.test(document.body?.innerText ?? ''), null, { timeout: RENDER_TIMEOUT_MS }).catch(() => {})
-  await wait(1_500)
+  await waitAnimationsSettled(page)
+  rpcBudget.audit(step)
   const bootBody = await bodyTextOf(page)
   step(!bootBody.includes('Failed to load plugins'), '页面无 "Failed to load plugins" 横幅')
   step(urls.some((u) => u.includes('/plugins/??') && u.includes('dsh-deep-research-pack/client.js')), '/plugins/ 批次实载 dsh-deep-research-pack/client.js')
@@ -314,6 +306,7 @@ try {
   step(heroCheck.ok, '空白首屏 Hero 显示 Orca 深度研究 · 研究助手且隐藏原生探索未至之境/预览版', heroCheck.detail)
   await auditBlankHeroScene(page, COCKPIT_HOST_OVERRIDE_SELECTORS['blank-hero'], step, wait)
   await auditWindowDragRegions(page, 'blank-hero', step)
+  await auditMobileSidebarDrawer(page, step, wait)
   const newBtnOk = await page.locator('[data-testid="research-sidebar-new"]').first().isVisible({ timeout: 5_000 }).catch(() => false)
   const browserOk = await page.locator('[data-testid="research-sidebar-browser"]').first().isVisible({ timeout: 5_000 }).catch(() => false)
   step(newBtnOk && browserOk, '左栏研究薄壳「新研究」主钮与三段式参谋台已挂载', `new=${newBtnOk} browser=${browserOk}`)
@@ -357,6 +350,7 @@ try {
         const heroVisible = await hero.waitFor({ state: 'visible', timeout: 20_000 }).then(() => true).catch(() => false)
         const faceMarker = await page.evaluate(() => document.querySelector('[data-research-face]')?.getAttribute('data-research-face') ?? '')
         step(faceMarker === 'bound' && heroVisible, '状态页正向绑定 + Focus Hero 在场', `face=${faceMarker}`)
+        if (heroVisible) await auditActiveCockpitGeometry(page, '[data-research-face]', 'status-tab', step)
 
         const { events } = readSessionEvents(boundSession.logPath)
         const windowed = clientHistoryWindow(events)
@@ -432,6 +426,10 @@ try {
                 const backToChatBtn = page.locator('[data-testid="final-back-to-chat"]').first()
                 const backVisible = await backToChatBtn.isVisible().catch(() => false)
                 step(layout === 'studio' && backVisible, '终稿全屏切换为三栏精读台（studio）并显示「返回对话分屏」', `layout=${layout} back=${backVisible}`)
+                if (layout === 'studio') {
+                  await auditActiveCockpitGeometry(page, '[data-final-layout]', 'final-studio', step)
+                  await auditWindowDragRegions(page, 'final-studio', step)
+                }
                 await (backVisible ? backToChatBtn : fsToggle).click({ timeout: 5_000 }).catch(() => {})
                 await wait(300)
               }
@@ -489,6 +487,7 @@ try {
         step,
         wait,
       })
+      await auditWindowDragRegions(page, 'research-hub', step)
       const backBtn = hub.getByRole('button', { name: /返回对话|Back to chat/i }).first()
       const backBtnVisible = await backBtn.isVisible({ timeout: 5_000 }).catch(() => false)
       step(backBtnVisible, '工作台「返回对话」按钮在场')
@@ -518,10 +517,7 @@ try {
   child.kill('SIGTERM')
   if (child.exitCode === null && child.signalCode === null) {
     await Promise.race([new Promise((r) => child.once('exit', r)), wait(3_000)])
-    if (child.exitCode === null && child.signalCode === null) {
-      child.kill('SIGKILL')
-      await Promise.race([new Promise((r) => child.once('exit', r)), wait(500)])
-    }
+    if (child.exitCode === null && child.signalCode === null) { child.kill('SIGKILL'); await Promise.race([new Promise((r) => child.once('exit', r)), wait(500)]) }
   }
   const leak = await reclaimPort(PORT)
   if (leak !== null) { failures.push(leak); console.error(`  FAIL ${leak}`) }

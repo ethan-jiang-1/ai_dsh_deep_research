@@ -25,6 +25,20 @@
         // 假流：永不 yield（只等 abort）或直接 throw 的 async generator 是合法测试替身
         "require-yield": "off"
       }
+    },
+    {
+      // 局域网纯 HTTP 下浏览器不暴露 crypto.randomUUID()，客户端代码统一走 mintUuid()：
+      "files": ["packages/deep-research-pack/src/client/**/*.{ts,tsx}"],
+      "rules": {
+        "no-restricted-properties": [
+          "error",
+          {
+            "object": "crypto",
+            "property": "randomUUID",
+            "message": "Plain HTTP LAN contexts lack crypto.randomUUID(); use mintUuid() from src/lib/shared/uuid.ts."
+          }
+        ]
+      }
     }
   ],
   "rules": {

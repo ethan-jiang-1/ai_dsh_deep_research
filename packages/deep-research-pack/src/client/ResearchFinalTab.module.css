@@ -299,7 +299,7 @@
 .tocItem:focus-visible,
 .tocSubItem:focus-visible,
 .tocSubItemL3:focus-visible {
-  outline: 1.5px solid var(--dsw-alias-state-business-primary);
+  outline: 1.5px solid var(--dsw-focus-ring-color, var(--dsw-alias-state-business-primary));
   outline-offset: 1px;
 }
 
@@ -714,6 +714,7 @@
   min-width: 28px;
   border: 0.5px solid var(--dsw-alias-border-l2);
   border-radius: 999px;
+  corner-shape: round;
   background: transparent;
   color: var(--dsw-alias-label-secondary);
   font-size: 11px;

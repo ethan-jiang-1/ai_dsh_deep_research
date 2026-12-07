@@ -87,6 +87,21 @@ export interface DraftPrefill {
 }
 
 /**
+ * 通过唯一经审查草稿插入咽喉写入输入框（`captureInsertion + insertText`），避免各页签绕过 prefill 直接裸调 `.insertText()`（BUG-712）。
+ */
+export function insertDraftText(
+  inputActions: {
+    captureInsertion(): unknown
+    insertText(text: string, span: never): boolean
+  } | undefined,
+  text: string,
+): boolean {
+  if (inputActions === undefined) return false
+  const span = inputActions.captureInsertion() as never
+  return inputActions.insertText(text, span)
+}
+
+/**
  * 「填入草稿」的非破坏性执行器（BUG-640 的组件侧）。
  * 决策归 `prefillActionOf`；这里只做「替换 / 追加 / 跳过」的落地与状态回报。
  * @param options - 输入动作、草稿读取、全屏态与退全屏动作。
@@ -113,8 +128,7 @@ export function useDraftPrefill(options: DraftPrefillOptions): DraftPrefill {
       return
     }
     // 追加失败 = 草稿已被改动或提交锁；什么都不做，**不得**回退成 setDraft 抹掉用户全文，且不得提前退出全屏（BUG-699）。
-    const span = inputActions.captureInsertion() as never
-    if (!inputActions.insertText(appendPayloadOf(currentDraft, copyText), span)) return
+    if (!insertDraftText(inputActions, appendPayloadOf(currentDraft, copyText))) return
     if (isFullscreen) toggleFullscreen?.()
     setPrefilledCopy(copyText)
   }, [inputActions, isFullscreen, toggleFullscreen, currentDraft, prefilledCopy])

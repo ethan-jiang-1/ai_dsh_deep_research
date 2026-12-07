@@ -58,7 +58,7 @@ export function GraphVersionRail(props: {
           {snapshotState === 'loading' && <div className={styles.mutedLine}>{t('graphLoading')}</div>}
           {snapshotPlan !== null && snapshotPlan.topLevel.map((node) => (
             <div key={node.id} className={styles.snapshotNodeRow}>
-              <strong>{node.id}</strong>{node.kind !== undefined ? ` · ${node.kind}` : ''}{node.deps.length > 0 ? ` · deps ${node.deps.join(', ')}` : ''}
+              <strong>{node.id}</strong>{node.kind !== undefined ? ` · ${node.kind}` : ''}{node.deps.length > 0 ? t('graphDepsInline', { deps: node.deps.join(', ') }) : ''}
             </div>
           ))}
         </div>

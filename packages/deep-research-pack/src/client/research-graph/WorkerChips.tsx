@@ -5,6 +5,7 @@
 import type { ReactNode } from 'react'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import type { UseSessions, UseSessionStatus } from '@deepseek-ai/dsh-client-ui-session/client'
+import type { TranslateNS } from '@deepseek-ai/dsh-client-ui-slots'
 import { workerChipsOf, type WorkerChip } from '../../lib/plan/plan-graph.ts'
 import styles from './graph.module.css'
 
@@ -13,13 +14,14 @@ interface WorkerChipsProps {
   readonly memberId: SessionId
   readonly useSessions: UseSessions
   readonly useSessionStatus: UseSessionStatus
+  readonly t: TranslateNS<'deepResearchPack'>
 }
 
 /**
  * 一个队员的 worker chips（`subagentCatalog` 投影 → 二层 worker 的 label/mode/忙闲）。
  * 独立子组件：每个成员实例化一次，hooks 数量恒定（不随 roster 变化在父级循环调 hook）。
  */
-export function WorkerChips({ memberId, useSessions, useSessionStatus }: WorkerChipsProps): ReactNode {
+export function WorkerChips({ memberId, useSessions, useSessionStatus, t }: WorkerChipsProps): ReactNode {
   const catalog = useSessions((state) => state.projectionsBySession[memberId]?.values.subagentCatalog)
   const statuses = useSessionStatus((state) => state)
   const chips: readonly WorkerChip[] = workerChipsOf(
@@ -29,9 +31,10 @@ export function WorkerChips({ memberId, useSessions, useSessionStatus }: WorkerC
   if (chips.length === 0) return null
   const shown = chips.slice(0, 3)
   const suffix = chips.length > shown.length ? ` +${String(chips.length - shown.length)}` : ''
+  const summary = `${shown.map((chip) => `${chip.label}${chip.status === 'running' ? '●' : chip.status === 'inactive' ? '○' : '·'}`).join(' · ')}${suffix}`
   return (
     <span className={styles.workerChips}>
-      worker: {shown.map((chip) => `${chip.label}${chip.status === 'running' ? '●' : chip.status === 'inactive' ? '○' : '·'}`).join(' · ')}{suffix}
+      {t('graphWorkerChips', { summary })}
     </span>
   )
 }

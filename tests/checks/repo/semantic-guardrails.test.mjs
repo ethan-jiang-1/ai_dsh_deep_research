@@ -10,6 +10,17 @@ import ts from 'typescript'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..')
 const PACK = join(ROOT, 'packages', 'deep-research-pack')
+const PACK_PKG = JSON.parse(readFileSync(join(PACK, 'package.json'), 'utf8'))
+const OPTIONAL_PEERS = new Set(
+  Object.entries(PACK_PKG.peerDependenciesMeta ?? {})
+    .filter(([, meta]) => Boolean(meta?.optional))
+    .map(([name]) => name),
+)
+const RUNTIME_OPTIONAL_PEER_ALLOWLIST = [
+  { prefix: 'src/client/', pkgs: new Set(['react', 'react-dom', '@deepseek-ai/dsh-client-ui-primitives', '@deepseek-ai/dsh-client-ui-slots']) },
+  { prefix: 'src/method-library-tool.ts', pkgs: new Set(['@deepseek-ai/dsh-tools']) },
+  { prefix: 'src/fetch-fallback/', pkgs: new Set(['@deepseek-ai/dsh-web', '@deepseek-ai/dsh-web-deepseek-api', '@deepseek-ai/dsh-web-fetch-http', '@deepseek-ai/schemastery']) },
+]
 const TYPE_ESCAPE_BASELINE = JSON.parse(readFileSync(join(ROOT, 'checks', 'type-escape-baseline.json'), 'utf8'))
 const CANONICAL_RUNVIEW_READER = 'src/lib/run/artifact-read.ts'
 // G21 已清零：useGraphFeed.ts 已迁至 readArtifact，RunView.read/hasFile 逃逸预算归零。
@@ -213,6 +224,12 @@ export function scanPrograms(programs, packRoot = PACK) {
     pluginEntryExtraExport: [],
     /** @type {string[]} */
     topLevelAwait: [],
+    /** @type {string[]} */
+    clientAbsoluteApiPath: [],
+    /** @type {string[]} */
+    optionalPeerTopLevelImport: [],
+    /** @type {string[]} */
+    rawOpenSessionIdBypass: [],
   }
   const legacyCounts = new Map()
   const typeEscapeCounts = new Map()
@@ -497,6 +514,30 @@ export function scanPrograms(programs, packRoot = PACK) {
             } else if (rel !== 'src/client/rightbar-nav.ts' && rel !== 'src/client/startup.ts') {
               issues.uiChokePointBypass.push(`${rel}:${lc.line + 1} 禁止在 rightbar-nav.ts / startup.ts 外直接调用 *.openTab()——必须走跨窗格去重与防遮挡门面`)
             }
+          } else if (method === 'insertText' && rel !== 'src/client/research-final/prefill.ts') {
+            issues.uiChokePointBypass.push(`${rel}:${lc.line + 1} 禁止在 research-final/prefill.ts 外直接调用 *.insertText()（BUG-712）——收口至 insertDraftText()`)
+          }
+        }
+
+        // 16. 客户端禁根绝对 /api/ URL 字面量（对齐 vendor/dsh/scripts/verify-client-route-resolution.ts）
+        if (rel.startsWith('src/client/')
+          && (ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node) || ts.isTemplateHead(node))
+          && node.text.startsWith('/api/')) {
+          const lc = sf.getLineAndCharacterOfPosition(node.getStart(sf))
+          issues.clientAbsoluteApiPath.push(`${rel}:${lc.line + 1} 客户端禁止使用根绝对 API 路径 '${node.text}'（子路径反代必 404）——改用 remote service 或相对路由`)
+        }
+
+        // 17. openFinal / openEvidence 禁直接以 props.sessionId 作目标会话首参（BUG-726）
+        if (rel.startsWith('src/client/')
+          && ts.isCallExpression(node)
+          && node.arguments.length >= 1) {
+          const calleeName = ts.isIdentifier(node.expression)
+            ? node.expression.text
+            : (ts.isPropertyAccessExpression(node.expression) ? node.expression.name.text : undefined)
+          if ((calleeName === 'openFinal' || calleeName === 'openEvidence')
+            && node.arguments[0].getText(sf).trim() === 'props.sessionId') {
+            const lc = sf.getLineAndCharacterOfPosition(node.getStart(sf))
+            issues.rawOpenSessionIdBypass.push(`${rel}:${lc.line + 1} ${calleeName}(props.sessionId, ...) 必须经 observedSessionId / address sessionId 解算（BUG-726）`)
           }
         }
 
@@ -568,6 +609,30 @@ export function scanPrograms(programs, packRoot = PACK) {
         ts.forEachChild(node, visit)
       }
       visit(sf)
+      // 18. 禁顶层运行时值 import optional: true 的 peerDependencies（对齐 vendor/dsh/scripts/verify-optional-dependency-imports.ts）
+      for (const stmt of sf.statements) {
+        if (!ts.isImportDeclaration(stmt) || !ts.isStringLiteral(stmt.moduleSpecifier)) continue
+        const spec = stmt.moduleSpecifier.text
+        const pkgName = spec.startsWith('@') ? spec.split('/').slice(0, 2).join('/') : spec.split('/')[0]
+        if (!OPTIONAL_PEERS.has(pkgName)) continue
+        const clause = stmt.importClause
+        const hasRuntimeBinding = clause === undefined
+          || (!clause.isTypeOnly && (
+            Boolean(clause.name)
+            || (clause.namedBindings !== undefined && (
+              ts.isNamespaceImport(clause.namedBindings)
+              || clause.namedBindings.elements.some((el) => !el.isTypeOnly)
+            ))
+          ))
+        if (!hasRuntimeBinding) continue
+        const allowed = RUNTIME_OPTIONAL_PEER_ALLOWLIST.some((rule) => (
+          (rule.prefix.endsWith('/') ? rel.startsWith(rule.prefix) : rel === rule.prefix) && rule.pkgs.has(pkgName)
+        ))
+        if (!allowed) {
+          const lc = sf.getLineAndCharacterOfPosition(stmt.getStart(sf))
+          issues.optionalPeerTopLevelImport.push(`${rel}:${lc.line + 1} 禁止在未审计面顶层值 import 可选 peer '${pkgName}'——改用 import type 或 ctx.get()/按需边界`)
+        }
+      }
       // 14. 函数插件入口禁多余运行时值导出与 default 导出（对齐 vendor/dsh/scripts/verify-plugin-entry-exports.ts）
       if (PLUGIN_ENTRY_FILES.has(rel)) {
         const modSym = checker.getSymbolAtLocation(sf)
@@ -697,6 +762,9 @@ test('semantic-guardrails：packages/deep-research-pack/src 领域语义门禁�
     ...result.issues.inlineStreamProp,
     ...result.issues.pluginEntryExtraExport,
     ...result.issues.topLevelAwait,
+    ...result.issues.clientAbsoluteApiPath,
+    ...result.issues.optionalPeerTopLevelImport,
+    ...result.issues.rawOpenSessionIdBypass,
   ]
   assert.equal(all.length, 0, `领域语义守卫发现 ${all.length} 处违约：\n${all.join('\n')}`)
 })
@@ -852,6 +920,32 @@ test('semantic-guardrails 反证：四类变异注入必须各自转红（虚拟
   assert.equal(v15a.issues.topLevelAwait.length, 1, '模块顶层 await 表达式必须红')
   assert.equal(v15b.issues.topLevelAwait.length, 1, '模块顶层 for await 必须红')
   assert.equal(v15ok.issues.topLevelAwait.length, 0, '函数体内 await 不得误伤')
+
+  // 16. 客户端禁根绝对 /api/ 字面量
+  const v16a = scanVirtualSource('src/client/RogueApi.ts', 'export const f = () => "/api/session/list"', { prelude: false })
+  const v16b = scanVirtualSource('src/client/RogueApi.ts', 'export const f = (id: string) => `/api/${id}`', { prelude: false })
+  const v16ok = scanVirtualSource('src/client/GoodApi.ts', 'export const f = () => "api/session/list"', { prelude: false })
+  assert.equal(v16a.issues.clientAbsoluteApiPath.length, 1, '客户端 /api/ 字面量必须红')
+  assert.equal(v16b.issues.clientAbsoluteApiPath.length, 1, '客户端模板串 /api/ 必须红')
+  assert.equal(v16ok.issues.clientAbsoluteApiPath.length, 0, '相对 api/ 不得误伤')
+
+  // 17. insertText 唯一草稿咽喉（BUG-712）& openFinal/openEvidence 禁裸 props.sessionId（BUG-726）
+  const v17a = scanVirtualSource('src/client/RogueTab.ts', 'declare const inputActions: { captureInsertion(): never; insertText(t: string, s: never): boolean }; inputActions.insertText("x", inputActions.captureInsertion())', { prelude: false })
+  const v17b = scanVirtualSource('src/client/RogueTab.ts', 'declare const props: { sessionId: string }; declare function openFinal(sid: string, p: string, own?: string): void; openFinal(props.sessionId, "final.md")', { prelude: false })
+  const v17c = scanVirtualSource('src/client/RogueTab.ts', 'declare const props: { sessionId: string; openEvidence(sid: string, d: string, f: string): void }; props.openEvidence(props.sessionId, "drt_a", "e.md")', { prelude: false })
+  const v17ok = scanVirtualSource('src/client/GoodTab.ts', 'declare const props: { sessionId: string; openFinal(sid: string, p: string, own: string): void }; const observed = "s-parent"; props.openFinal(observed, "final.md", props.sessionId)', { prelude: false })
+  assert.equal(v17a.issues.uiChokePointBypass.length, 1, 'prefill.ts 外直调 insertText 必须红（BUG-712）')
+  assert.equal(v17b.issues.rawOpenSessionIdBypass.length, 1, 'openFinal(props.sessionId, ...) 必须红（BUG-726）')
+  assert.equal(v17c.issues.rawOpenSessionIdBypass.length, 1, 'props.openEvidence(props.sessionId, ...) 必须红（BUG-726）')
+  assert.equal(v17ok.issues.rawOpenSessionIdBypass.length, 0, 'observed 为首参且 props.sessionId 作 expectedSessionId 尾参不得误伤')
+
+  // 18. 禁未审计面顶层值 import 可选 peerDependencies
+  const v18a = scanVirtualSource('src/client/RogueSession.ts', 'import { SessionId } from "@deepseek-ai/dsh-session"; export const s = SessionId', { prelude: false })
+  const v18b = scanVirtualSource('src/guards/bad.ts', 'import "@deepseek-ai/dsh-tools"; export {}', { prelude: false })
+  const v18ok = scanVirtualSource('src/client/GoodTypeImport.ts', 'import type { SessionId } from "@deepseek-ai/dsh-session/types"; export type S = SessionId', { prelude: false })
+  assert.equal(v18a.issues.optionalPeerTopLevelImport.length, 1, '未审计面顶层值 import optional peer 必须红')
+  assert.equal(v18b.issues.optionalPeerTopLevelImport.length, 1, '副作用 import optional peer 必须红')
+  assert.equal(v18ok.issues.optionalPeerTopLevelImport.length, 0, '纯 import type optional peer 不得误伤')
 })
 
 test('semantic-guardrails 负例：readArtifact/deriveSteps/deriveBusinessBrief 非法组合编译期即红', () => {

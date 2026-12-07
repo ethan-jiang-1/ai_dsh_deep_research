@@ -5,6 +5,7 @@
 // 服务经 `ctx.get` 读取（Cordis：直接属性访问会触发 inject 守卫）。
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import { translateZh, type PackTranslate } from '../lib/shared/i18n.ts'
+import { mintUuid } from '../lib/shared/uuid.ts'
 import { reportClientSoftError } from './dsh-seam.ts'
 import { en, zh } from './locales.ts'
 
@@ -149,7 +150,7 @@ export function createCoachSessions(ctx: { get(name: string): unknown }, remote:
   const sendCoach = async (
     sessionId: SessionId,
     text: string,
-    requestId: string = crypto.randomUUID(),
+    requestId: string = mintUuid(),
   ): Promise<{ readonly ok: boolean; readonly detail?: string; readonly uncertain?: boolean }> => {
     const typedRequestId = requestId as import('@deepseek-ai/dsh-api-remotes/client').SessionRequestId
     try {

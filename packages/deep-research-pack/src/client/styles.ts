@@ -40,6 +40,10 @@ const SEMANTIC_TEXT_TOKEN_RULES = [
   // DSH design-platform.css 把全部 --dsw-* 主题变量挂在 body / body[data-ds-dark-theme] 而非 :root/html；
   // 必须挂在 html[...] body 上，color-mix() 才能解析并响应浅/深切换（BUG-724 真实 Chromium 实测修正）。
   `html[${MARKER}] body{--drp-text-success:color-mix(in srgb,var(--dsw-alias-state-success-primary) 50%,var(--dsw-alias-label-primary));--drp-text-warn:color-mix(in srgb,var(--dsw-alias-state-warn-label) 50%,var(--dsw-alias-label-primary))}`,
+  // 上游 <Tag tone="success|warning"> 默认读浅色对比度 <3.0 的 --dsw-alias-state-success/warn-primary（实测 2.28:1）；
+  // 收口到本包容器内继承 --drp-text-success/--drp-text-warn，确保活 DOM 徽标在浅/深主题下均 >=3.0。
+  `html[${MARKER}] :is([data-research-face],[data-final-layout],[data-testid="deep-research-hub"],[data-testid="research-evidence-tab"],[data-testid="deep-research-start"]) [data-tone="success"]{color:var(--drp-text-success)}`,
+  `html[${MARKER}] :is([data-research-face],[data-final-layout],[data-testid="deep-research-hub"],[data-testid="research-evidence-tab"],[data-testid="deep-research-start"]) [data-tone="warning"]{color:var(--drp-text-warn)}`,
 ] as const
 
 const METHOD_LIBRARY_ROW_RULES = [

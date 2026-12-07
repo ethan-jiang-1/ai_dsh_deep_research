@@ -12,6 +12,7 @@ import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import type { TranslateNS } from '@deepseek-ai/dsh-client-ui-slots'
 import { SECTION_LABELS, type LibraryEntry, type LibrarySections } from '../../lib/method-library/library-fold.ts'
 import { BUILTIN_PREFERENCES } from '../../lib/shared/config-tables.ts'
+import { mintUuid } from '../../lib/shared/uuid.ts'
 import { displayBuiltinOf } from '../builtin-display.ts'
 import type { DraftField } from '../../lib/method-library/method-draft.ts'
 import {
@@ -171,7 +172,7 @@ export function useDraftState(deps: DraftStateDeps) {
     resetDraftRevision()
     setSegment('mine')
     setSelectedName(null)
-    const draftKey = crypto.randomUUID()
+    const draftKey = mintUuid()
     activeDraftKeyRef.current = draftKey
     setActiveDraftKey(draftKey)
     setDraft({ name: '', sections: emptySections(), provenance: null, legacyText: null })
@@ -193,7 +194,7 @@ export function useDraftState(deps: DraftStateDeps) {
     resetDraftRevision()
     setSegment('mine')
     setSelectedName(entry.name)
-    const draftKey = crypto.randomUUID()
+    const draftKey = mintUuid()
     activeDraftKeyRef.current = draftKey
     setActiveDraftKey(draftKey)
     setDraft(draftOf(entry))
@@ -238,7 +239,7 @@ export function useDraftState(deps: DraftStateDeps) {
     if (operationLocked() || !confirmDiscard()) return
     abortRunRead()
     resetDraftRevision()
-    const draftKey = crypto.randomUUID()
+    const draftKey = mintUuid()
     activeDraftKeyRef.current = draftKey
     setActiveDraftKey(draftKey)
     releaseCoachIfIdle(true)
@@ -255,7 +256,7 @@ export function useDraftState(deps: DraftStateDeps) {
 
   const applyBuiltinReference = (source: (typeof BUILTIN_PREFERENCES)[number]): void => {
     if (operationLocked() || !confirmDiscard()) return
-    const draftKey = crypto.randomUUID()
+    const draftKey = mintUuid()
     activeDraftKeyRef.current = draftKey
     setActiveDraftKey(draftKey)
     releaseCoachIfIdle(true)

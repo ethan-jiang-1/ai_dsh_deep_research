@@ -12,7 +12,7 @@ import { countText } from '../lib/shared/i18n.ts'
 import type { TeamProjection, TeamTaskView } from '@deepseek-ai/dsh-agent-team/client'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import { canOpenMemberSession, deriveTeamMembers, type DerivedTeamMember } from '../lib/events/team-members.ts'
-import { inlineMentionPayloadOf, useOptionalDraft } from './research-final/prefill.ts'
+import { inlineMentionPayloadOf, insertDraftText, useOptionalDraft } from './research-final/prefill.ts'
 import { isDockedFullscreenTabInfo } from './rightbar-nav.ts'
 import { formatPlanNodeMention, parseResearchRefToken } from '../lib/events/research-references.ts'
 import {
@@ -298,8 +298,7 @@ export function ResearchGraphTab(props: ResearchGraphTabProps): ReactNode {
     if (inputActions === undefined || boundSlug === null) return
     const text = formatPlanNodeMention(boundSlug, node.id)
     if (parseResearchRefToken(text) === null) return
-    const span = inputActions.captureInsertion()
-    if (!inputActions.insertText(inlineMentionPayloadOf(currentDraft, text), span)) return
+    if (!insertDraftText(inputActions, inlineMentionPayloadOf(currentDraft, text))) return
     if (isFullscreen) props.toggleFullscreen?.()
     setInsertedId(node.id)
     setTimeout(() => { setInsertedId((current) => current === node.id ? null : current) }, 1800)

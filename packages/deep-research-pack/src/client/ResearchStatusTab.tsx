@@ -25,7 +25,7 @@ import { useStatusFeed } from './research-status/useStatusFeed.ts'
 import { ResearchGraphTab } from './ResearchGraphTab.tsx'
 import { useObservedSessionId } from './session-observation.ts'
 import { isDockedFullscreenTabInfo } from './rightbar-nav.ts'
-import { appendPayloadOf, useOptionalDraft } from './research-final/prefill.ts'
+import { appendPayloadOf, insertDraftText, useOptionalDraft } from './research-final/prefill.ts'
 import css from './research-status/status.module.css'
 export type { FollowTarget, JournalFrame, RequestedStatusViewStore, ResearchStatusTabInjected, ResearchStatusTabProps, ResearchStatusTitleInjected, StatusViewRequest } from './research-status/types.ts'
 
@@ -229,10 +229,7 @@ export function ResearchStatusTab(props: ResearchStatusTabProps): ReactNode {
   }, [showReviewFinal, scanSettled, reviewDraftPath, hitl.since, face?.versions, observedSessionId, props.sessionId])
 
   const askLeadForStatus = useCallback((): void => {
-    if (inputActions === undefined) return
-    const payload = appendPayloadOf(currentDraft, props.t('statusRecoveryAskPrompt'))
-    const span = inputActions.captureInsertion()
-    if (!inputActions.insertText(payload, span)) return
+    if (!insertDraftText(inputActions, appendPayloadOf(currentDraft, props.t('statusRecoveryAskPrompt')))) return
     if (isFullscreen) props.toggleFullscreen?.()
   }, [currentDraft, inputActions, isFullscreen, props])
 

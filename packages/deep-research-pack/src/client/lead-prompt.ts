@@ -4,6 +4,7 @@
 // （session.ts beginSubmission：randomUUID as SessionRequestId）；remote 句柄在注入回调内取好。
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import { translateZh, type PackTranslate } from '../lib/shared/i18n.ts'
+import { mintUuid } from '../lib/shared/uuid.ts'
 
 export interface LeadPromptRemote {
   prompt(input: unknown, signal: AbortSignal): Promise<{ ok: boolean; error?: unknown }>
@@ -13,7 +14,7 @@ const NEVER_ABORTED = new AbortController().signal
 
 export function createLeadPrompt(remote: LeadPromptRemote, t: PackTranslate = translateZh) {
   const sendInstruction = async (sessionId: SessionId, text: string): Promise<{ ok: boolean; detail: string }> => {
-    const requestId = crypto.randomUUID() as import('@deepseek-ai/dsh-api-remotes/client').SessionRequestId
+    const requestId = mintUuid() as import('@deepseek-ai/dsh-api-remotes/client').SessionRequestId
     const base = { requestId, sessionId, content: [{ type: 'text' as const, text }] }
     try {
       const steer = await remote.prompt({ ...base, mode: 'steer' }, NEVER_ABORTED)

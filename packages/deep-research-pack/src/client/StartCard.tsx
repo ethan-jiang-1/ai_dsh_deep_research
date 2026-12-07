@@ -25,6 +25,7 @@ import {
   type ResearchSessionsSnapshotLike,
 } from '../lib/events/research-projection.ts'
 import { RESEARCH_TOOL_KEYS } from './keys.ts'
+import { insertDraftText } from './research-final/prefill.ts'
 import {
   deliveredPathOf,
   useEmptySharedWorkspaces,
@@ -92,9 +93,8 @@ function fillComposerDraft(
       lastTemplateRef.current = text
       return
     }
-    const span = actions.captureInsertion()
     const appended = currentDraft.endsWith('\n') ? text : `\n${text}`
-    actions.insertText(appended, span)
+    insertDraftText(actions, appended)
     lastTemplateRef.current = null
     return
   }
@@ -103,8 +103,7 @@ function fillComposerDraft(
     lastTemplateRef.current = text
     return
   }
-  const span = actions.captureInsertion()
-  if (!actions.insertText(text, span)) actions.setDraft(text)
+  if (!insertDraftText(actions, text)) actions.setDraft(text)
   lastTemplateRef.current = text
 }
 

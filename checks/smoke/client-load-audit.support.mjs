@@ -1,12 +1,18 @@
-// client-load-audit.support.mjs — client-load 真浏览器的物理几何、活 DOM 选择器命中与打印对比度审计支撑件（smoke 层，keyless）。
+// client-load-audit.support.mjs — client-load 真浏览器的物理几何、活 DOM 选择器命中、移动端抽屉、活 DOM 对比度与焦点环可达性审计。
 import { renderDeckHtml } from '../../packages/deep-research-pack/src/lib/run/deck-html.ts'
 import {
+  contrastRatio,
   evaluateContrastIssues,
   evaluateInteractiveReachability,
   evaluateOverflowIssues,
   evaluatePopoverInViewport,
   evaluateSelectorHits,
+  parseRgbColor,
 } from '../lib/harness/viewport-geometry.mjs'
+import {
+  auditFocusRingReachability,
+  auditMobileSidebarDrawerWith,
+} from './client-load-resilience.support.mjs'
 
 /**
  * 审计宿主 CSS 覆盖选择器在当前活 DOM 中至少命中 1 个节点，拦截上游包裹层变更造成的静默失效。
@@ -441,4 +447,99 @@ export async function auditHubMethodsTab(page, { workspacePath, seed, methodSele
     const lensArticles = await page.locator('[data-testid="hub-lenses-drawer"] article').count().catch(() => 0)
     step(lensArticles === 8, '工作台折叠抽屉展开 8 种专业分析视角参考', `count=${lensArticles}`)
   }
+}
+
+/**
+ * 审计 390×844 移动端窄屏下研究侧栏抽屉的物理溢出与控件可达性（BUG-720）。
+ * @param {any} page
+ * @param {(ok: boolean, label: string, info?: string) => void} step
+ * @param {(ms: number) => Promise<void>} wait
+ */
+export async function auditMobileSidebarDrawer(page, step, wait) {
+  await auditMobileSidebarDrawerWith(page, '[data-testid="research-sidebar-shell"]', auditDomGeometry, step, wait)
+}
+
+/**
+ * 审计活 DOM 容器在当前皮肤下的真实文字前景/背景对比度（防 BUG-724 主题/混色崩溃）。
+ * 沿祖先链合成半透明背景（保证 `color-mix` / tint 卡片读到真实底色）。
+ * @param {any} page
+ * @param {string} scopeSelector
+ * @param {string} label
+ * @param {(ok: boolean, label: string, info?: string) => void} step
+ */
+export async function auditLiveDomContrast(page, scopeSelector, label, step) {
+  const raw = await page.evaluate((/** @type {string} */ sel) => {
+    const scope = document.querySelector(sel)
+    if (scope === null) return null
+    const bodyBg = getComputedStyle(document.body).backgroundColor || 'rgb(255, 255, 255)'
+    /** @type {Array<{ label: string, color: string, bgLayers: string[], bodyBg: string }>} */
+    const out = []
+    for (const el of scope.querySelectorAll('*')) {
+      const hasDirectText = [...el.childNodes].some((n) => n.nodeType === 3 && String(n.nodeValue ?? '').trim().length > 0)
+      if (!hasDirectText) continue
+      const cs = getComputedStyle(el)
+      if (cs.display === 'none' || cs.visibility === 'hidden' || parseFloat(cs.opacity) < 0.5) continue
+      if (el.closest('button[disabled], [aria-disabled="true"]')) continue
+      const r = el.getBoundingClientRect()
+      if (r.width <= 0 || r.height <= 0 || r.bottom <= 0 || r.top >= window.innerHeight) continue
+      /** @type {string[]} */
+      const bgLayers = []
+      /** @type {Element | null} */
+      let cur = el
+      while (cur !== null) {
+        const bg = getComputedStyle(cur).backgroundColor
+        if (bg && bg !== 'transparent' && !/rgba\(\s*\d+,\s*\d+,\s*\d+,\s*0\s*\)/.test(bg)) {
+          bgLayers.push(bg)
+        }
+        cur = cur.parentElement
+      }
+      const txt = (el.textContent ?? '').replace(/\s+/g, ' ').trim().slice(0, 20)
+      out.push({ label: `${el.tagName.toLowerCase()}[${txt}]`, color: cs.color, bgLayers, bodyBg })
+      if (out.length >= 28) break
+    }
+    return out
+  }, scopeSelector)
+
+  if (raw === null) {
+    step(false, `${label} 活 DOM 对比度采样容器存在`, `missing ${scopeSelector}`)
+    return
+  }
+  const resolved = raw.map((item) => {
+    const base = parseRgbColor(item.bodyBg) ?? { r: 255, g: 255, b: 255, a: 1 }
+    let bg = { r: base.r, g: base.g, b: base.b, a: 1 }
+    for (let i = item.bgLayers.length - 1; i >= 0; i -= 1) {
+      const layer = parseRgbColor(item.bgLayers[i] ?? '')
+      if (layer === null) continue
+      bg = {
+        r: layer.r * layer.a + bg.r * (1 - layer.a),
+        g: layer.g * layer.a + bg.g * (1 - layer.a),
+        b: layer.b * layer.a + bg.b * (1 - layer.a),
+        a: 1,
+      }
+    }
+    return {
+      label: item.label,
+      color: item.color,
+      backgroundColor: `rgb(${Math.round(bg.r)}, ${Math.round(bg.g)}, ${Math.round(bg.b)})`,
+      ratio: (() => {
+        const fg = parseRgbColor(item.color)
+        return fg === null ? 99 : contrastRatio(fg, bg)
+      })(),
+    }
+  })
+  const issues = evaluateContrastIssues(resolved)
+  step(issues.length === 0, `${label} 活 DOM 对比度底线（≥3.0）`, issues[0] ?? `${resolved.length} samples ok`)
+}
+
+/**
+ * 组合审计活跃驾驶舱面板的通用物理几何、活 DOM 对比度与焦点可达性（BUG-723/724）。
+ * @param {any} page
+ * @param {string} scopeSelector
+ * @param {string} label
+ * @param {(ok: boolean, label: string, info?: string) => void} step
+ */
+export async function auditActiveCockpitGeometry(page, scopeSelector, label, step) {
+  await auditDomGeometry(page, scopeSelector, label, step)
+  await auditLiveDomContrast(page, scopeSelector, label, step)
+  await auditFocusRingReachability(page, scopeSelector, label, step)
 }

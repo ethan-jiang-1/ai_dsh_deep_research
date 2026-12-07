@@ -26,6 +26,7 @@ import {
   type LibraryEntry,
 } from '../lib/method-library/library-fold.ts'
 import { BUILTIN_PREFERENCES } from '../lib/shared/config-tables.ts'
+import { mintUuid } from '../lib/shared/uuid.ts'
 import { displayNameOf, displaySummaryOf } from './builtin-display.ts'
 import { coachPatchAppliesToDraft, mergeCoachDraft, parseMethodDraft } from '../lib/method-library/method-draft.ts'
 import { BuiltinView, EditorView, LibraryRow, MethodSummaryView, ReadMineView, SourceSelectionView } from './method-library/views.tsx'
@@ -234,7 +235,7 @@ export function MethodLibraryView(props: MethodLibraryViewProps): ReactNode {
 
   const startInterview = async (id: SessionId): Promise<{ readonly ok: boolean; readonly detail?: string; readonly uncertain?: boolean }> => {
     const action = coachStartAction(selectedRunSource, selectedBuiltinSource)
-    const result = await props.sendCoach(id, `${coachContext}\n\n${action}`, crypto.randomUUID())
+    const result = await props.sendCoach(id, `${coachContext}\n\n${action}`, mintUuid())
     if (result.ok) setInterviewStarted(true)
     return result
   }

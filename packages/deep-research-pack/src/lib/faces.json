@@ -58,6 +58,7 @@
     "start-card.ts",
     "stream-failure.ts",
     "team-members.ts",
-    "tool-card.ts"
+    "tool-card.ts",
+    "uuid.ts"
   ]
 }

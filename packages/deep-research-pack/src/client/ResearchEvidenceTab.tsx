@@ -20,7 +20,7 @@ import {
 import { formatEvidenceMention } from '../lib/events/research-references.ts'
 import type { CockpitLocaleKey } from './locales/zh-cockpit.ts'
 import { isDockedFullscreenTabInfo } from './rightbar-nav.ts'
-import { inlineMentionPayloadOf, useOptionalDraft } from './research-final/prefill.ts'
+import { inlineMentionPayloadOf, insertDraftText, useOptionalDraft } from './research-final/prefill.ts'
 import css from './ResearchEvidenceTab.module.css'
 
 const BUILTIN_LENS_IDS = new Set([
@@ -153,9 +153,7 @@ export function ResearchEvidenceTab(props: ResearchEvidenceTabProps): ReactNode 
     )
   }
   const insertRef = (): void => {
-    if (inputActions === undefined) return
-    const span = inputActions.captureInsertion()
-    if (!inputActions.insertText(inlineMentionPayloadOf(currentDraft, mentionText), span)) return
+    if (!insertDraftText(inputActions, inlineMentionPayloadOf(currentDraft, mentionText))) return
     // BUG-654 / BUG-716：仅停靠态全屏插入成功才退出全屏，DockKit 浮窗绝不误触底层停靠侧栏。
     if (isDockedFullscreenTabInfo(tab)) props.toggleFullscreen?.()
     setInserted(true)

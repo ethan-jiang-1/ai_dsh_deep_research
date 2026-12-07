@@ -1,6 +1,7 @@
 // useOperationQueue.ts — 方法库写操作队列：一次只允许一个显式写操作，从发送走到结算或结果未知。
 import { methodNameIssue } from '../../lib/method-library/library-fold.ts'
 import { errorDetailOf } from '../../lib/shared/error-detail.ts'
+import { mintUuid } from '../../lib/shared/uuid.ts'
 //
 // 从 MethodLibraryView.tsx 拆出（2026-11-03 审计 P4 续拆）。同文件两半，调用顺序是硬约束：
 // - `useOperationQueueState`：队列自己的 state/refs，必须在 `useDraftState` **之前**调用——
@@ -279,7 +280,7 @@ export function useOperationQueue(deps: OperationQueueDeps) {
     }
     let draftKey = activeDraftKeyRef.current
     if (shouldStartFreshDraftContext({ mode: modeRef.current, draftKey, resume })) {
-      draftKey = crypto.randomUUID()
+      draftKey = mintUuid()
       activeDraftKeyRef.current = draftKey
       setActiveDraftKey(draftKey)
       coachIdRef.current = null
@@ -358,8 +359,8 @@ export function useOperationQueue(deps: OperationQueueDeps) {
         failOperation(t('operationTargetChanged'))
         return
       }
-      const operationId = crypto.randomUUID()
-      const requestId = crypto.randomUUID()
+      const operationId = mintUuid()
+      const requestId = mintUuid()
       let payloadHash: string | undefined
       try {
         payloadHash = input.entryText === undefined ? undefined : await methodLibraryEntryHash(input.entryText)

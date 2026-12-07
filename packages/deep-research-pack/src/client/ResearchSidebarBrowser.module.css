@@ -176,6 +176,7 @@
   font-weight: 500;
   padding: 0 5px;
   border-radius: 999px;
+  corner-shape: round;
   background: var(--dsw-alias-interactive-bg-hover);
   color: var(--dsw-alias-label-tertiary);
   font-variant-numeric: tabular-nums;

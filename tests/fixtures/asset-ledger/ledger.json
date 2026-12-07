@@ -863,6 +863,16 @@
       "sunset": "随被测模块删除"
     },
     {
+      "path": "tests/cockpit/client/design-system-contracts.spec.mjs",
+      "domain": "cockpit",
+      "lane": "spec",
+      "class": "unit-pure",
+      "cost": "fast-inproc",
+      "uniqueClaim": "design-system-contracts.spec.mjs — 客户端 CSS 设计系统契约（stylesheet-scan.ts）与 UI 硬编码文案 AST（verify-client-ui-i18n.ts）。",
+      "oracleType": "canonical",
+      "sunset": "随被测模块删除"
+    },
+    {
       "path": "tests/cockpit/client/final-evidence.spec.mjs",
       "domain": "cockpit",
       "lane": "spec",
@@ -1710,6 +1720,16 @@
       "cost": "fast-inproc",
       "uniqueClaim": "text-fold 回归 — pack 折算文本与 BOM/换行契约对照 mdast-util-from-markdown 与 PBT（R4 升级为 external）。",
       "oracleType": "external",
+      "sunset": "随被测模块删除"
+    },
+    {
+      "path": "tests/cockpit/lib/shared/uuid.spec.mjs",
+      "domain": "cockpit",
+      "lane": "spec",
+      "class": "unit-pure",
+      "cost": "fast-inproc",
+      "uniqueClaim": "uuid.spec.mjs — 验证纯 HTTP 局域网下 safe RFC 9562 v4 UUID 生成器不依赖 `crypto.randomUUID()`。",
+      "oracleType": "self-referential",
       "sunset": "随被测模块删除"
     },
     {
