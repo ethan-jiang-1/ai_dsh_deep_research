@@ -71,3 +71,22 @@ test('listScenePacks：mtime 降序；散件与点目录跳过；根缺席 = 空
     assert.deepEqual(listScenePacks(join(dir, 'nope')), [], '根缺席 = 空数组（CLI 壳负责提示先抓）');
   } finally { rmSync(dir, { recursive: true, force: true }); }
 });
+
+test('readScenePack：可选 --export-zip 产物存在/缺席如实汇报且不破坏五件套契约', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'sp-zip-'));
+  try {
+    const withoutZip = join(dir, 'without-zip');
+    fullPack(withoutZip);
+    const parsedWithout = readScenePack(withoutZip);
+    assert.ok(parsedWithout);
+    assert.deepEqual(parsedWithout.sessionExportZip, { present: false });
+
+    const withZip = join(dir, 'with-zip');
+    fullPack(withZip);
+    writeFileSync(join(withZip, 'session-export.zip'), Buffer.from('PK\x03\x04dummy-zip'));
+    const parsed = readScenePack(withZip);
+    assert.ok(parsed);
+    assert.equal(parsed.sessionExportZip.present, true);
+    assert.ok((parsed.sessionExportZip.bytes ?? 0) > 0);
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+});

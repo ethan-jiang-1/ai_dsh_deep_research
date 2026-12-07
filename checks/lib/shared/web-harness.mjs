@@ -15,7 +15,11 @@
 // 逐站点迁移（每站点独立 diff，单站点红只回滚该站点）。
 
 import { spawn } from 'node:child_process'
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
+import { join } from 'node:path'
 import { waitForWebBanner } from './web-banner.mjs'
+import { redactBlackboxText } from '../channel/dev-blackbox.mjs'
+import { parseStartupDiagnosticLog } from '../analyze/live-incident-core.mjs'
 
 /**
  * @param {{ bin: string, cwd: string, profile: string, patchPath?: string|null, port: number,
@@ -73,5 +77,44 @@ export function makeRpc({ prefix, timeoutMs = null, errorOf }) {
     const body = await response.json()
     if (body?.result?.ok !== true) throw new Error(errorOf(endpoint, body))
     return body.result.value
+  }
+}
+
+/**
+ * 读取 `$DSH_HOME/logs/startup-*.log` 最新启动诊断摘要与脱敏尾部，用于 boot 失败诊断（缺失返 null）。
+ * @param {string | null | undefined} homeDir
+ * @param {number} [maxLines]
+ * @returns {string | null}
+ */
+export function readLatestStartupLogTail(homeDir, maxLines = 40) {
+  if (!homeDir) return null
+  const logsDir = join(homeDir, 'logs')
+  if (!existsSync(logsDir)) return null
+  try {
+    const candidates = readdirSync(logsDir)
+      .filter((name) => /^startup-.*\.log$/.test(name))
+      .map((name) => {
+        const fullPath = join(logsDir, name)
+        try { return { name, fullPath, mtimeMs: statSync(fullPath).mtimeMs } } catch { return null }
+      })
+      .filter((entry) => entry !== null)
+      .sort((a, b) => b.mtimeMs - a.mtimeMs)
+    if (candidates.length === 0) return null
+    const latest = candidates[0]
+    const raw = readFileSync(latest.fullPath, 'utf8')
+    const parsed = parseStartupDiagnosticLog(raw, latest.name)
+    const lines = raw.split(/\r?\n/).filter((l) => l.trim() !== '')
+    const tail = lines.slice(-maxLines).map((l) => redactBlackboxText(l, 240))
+    const header = [`[startup-diagnostic] ${latest.name} (dsh=${parsed.dshVersion ?? '?'}, profile=${parsed.profile ?? '?'})`]
+    if (parsed.errorSummary) header.push(`  error: ${parsed.errorSummary}`)
+    for (const p of parsed.inactivePlugins) {
+      header.push(`  inactive: ${p.id} (${p.module}) state=${p.state} missing=[${p.missing.join(', ')}]`)
+    }
+    for (const ms of parsed.missingServices) {
+      header.push(`  missing-service: ${ms.consumer} -> ${ms.service} (${ms.visibility})`)
+    }
+    return [...header, ...tail.map((l) => `  ${l}`)].join('\n')
+  } catch {
+    return null
   }
 }

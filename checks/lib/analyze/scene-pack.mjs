@@ -17,7 +17,7 @@ export const PACK_FILES = ['page.png', 'page.html', 'body.txt', 'console.txt', '
  * 读单个场景包 → 概要。
  * 缺件如实标记 `present:false`（不装在场）；meta.json 不可解析 = `meta:null` + `metaError`
  * 带原因（不静默吞）；目录缺席 = null（CLI 壳负责 fail-loud 提示，纯函数不猜）。
- * @returns {{name:string, mtime:number, files:Object, meta:Object|null, metaError:string|null,
+ * @returns {{name:string, mtime:number, files:Object, sessionExportZip:{present:boolean, bytes?:number}, meta:Object|null, metaError:string|null,
  *   consoleProblems:number|null, exceptions:number|null}|null}
  */
 export function readScenePack(dir) {
@@ -36,10 +36,15 @@ export function readScenePack(dir) {
       metaError = String(error?.message ?? error);
     }
   }
+  const zipPath = join(dir, 'session-export.zip');
+  const sessionExportZip = existsSync(zipPath)
+    ? { present: true, bytes: statSync(zipPath).size }
+    : { present: false };
   return {
     name: basename(dir),
     mtime: statSync(dir).mtimeMs,
     files,
+    sessionExportZip,
     meta,
     metaError,
     consoleProblems: Array.isArray(meta?.consoleProblems) ? meta.consoleProblems.length : null,

@@ -22,6 +22,7 @@ import { dirname, join, relative, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { parseMarketIndex } from '@deepseek-ai/dsh-plugin-market-index'
 import { scrubbedEnv } from '../lib/shared/env.mjs'
+import { readLatestStartupLogTail } from '../lib/shared/web-harness.mjs'
 import { artifactFreshness, packInputRoots, packagedInputEntries } from '../lib/shared/artifact-freshness.mjs'
 import { engineIssues, moduleLeakOf, pinnedDshBin } from '../lib/harness/clean-room.mjs'
 import { peerNamesOf } from '../lib/harness/clean-room-policy.mjs'
@@ -287,12 +288,16 @@ try {
     }, 200)
     child.once('exit', () => { clearInterval(tick); clearTimeout(timer); resolveStarted(false) })
   })
-  check('④ 真启动出 token URL', started, output.slice(-1500))
+  const startupTailOnFail = (!started || /did not activate|ERR_MODULE_NOT_FOUND/.test(output))
+    ? readLatestStartupLogTail(home)
+    : null
+  const withStartupTail = (detail) => (startupTailOnFail ? `${detail}\n${startupTailOnFail}` : detail)
+  check('④ 真启动出 token URL', started, withStartupTail(output.slice(-1500)))
 
   // ⑤ 显示面：等探针落盘（显式状态），再断言四个 specifier。
   const deadline = Date.now() + 30_000
   while (!existsSync(probeOut) && Date.now() < deadline) await new Promise((r) => setTimeout(r, 200))
-  check('④ 真启动无 did not activate / module 解析失败', !/did not activate|ERR_MODULE_NOT_FOUND/.test(output), output.slice(-1500))
+  check('④ 真启动无 did not activate / module 解析失败', !/did not activate|ERR_MODULE_NOT_FOUND/.test(output), withStartupTail(output.slice(-1500)))
   if (!existsSync(probeOut)) check('⑤ 显示面探针落盘', false, '探针没有写出结果（apply 没跑或 readPluginMeta 抛错）')
   else {
     const result = JSON.parse(readFileSync(probeOut, 'utf8'))

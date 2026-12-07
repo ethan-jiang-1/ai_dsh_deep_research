@@ -28,6 +28,7 @@ import {
   resolveIncidentScope,
   summarizeActiveSessions,
   summarizeLiveIncident,
+  summarizePluginInventory,
 } from '../../checks/lib/analyze/live-incident-core.mjs'
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..')
@@ -180,11 +181,12 @@ const sessionLocks = scanLiveSessionLocks(homeDir, {
 })
 
 /**
+ * 复用单次 launch token Cookie 交换同时采集黑匣子快照与 `pluginInventory/list`（最多等待 2000ms）。
  * @param {number | null} port
  * @param {string | null} token
  * @param {number} limit
  */
-async function fetchLiveBlackbox(port, token, limit) {
+async function fetchLiveApi(port, token, limit) {
   if (!port || !token) return null
   const base = `http://127.0.0.1:${port}`
   const ac = new AbortController()
@@ -195,22 +197,49 @@ async function fetchLiveBlackbox(port, token, limit) {
     await authRes.body?.cancel().catch(() => {})
     if (cookies.length === 0) return null
     const cookie = cookies.map((c) => c.split(';')[0]).join('; ')
-    const snapRes = await fetch(`${base}/api/dev-diag/snapshot?limit=${limit}`, {
-      headers: { cookie },
-      signal: ac.signal,
-    })
-    if (!snapRes.ok) {
-      await snapRes.body?.cancel().catch(() => {})
-      return null
+
+    const [snapRes, invRes] = await Promise.allSettled([
+      fetch(`${base}/api/dev-diag/snapshot?limit=${limit}`, { headers: { cookie }, signal: ac.signal }),
+      fetch(`${base}/api/pluginInventory/list`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', cookie },
+        body: JSON.stringify({ type: 'client-request', rpcId: 'live-inc-inv-1', method: 'pluginInventory/list', payload: { args: {} } }),
+        signal: ac.signal,
+      }),
+    ])
+
+    let blackbox = null
+    if (snapRes.status === 'fulfilled') {
+      const res = snapRes.value
+      if (res.ok) {
+        const body = await res.json().catch(() => null)
+        if (body && body.ok === true && Array.isArray(body.events)) {
+          blackbox = {
+            source: /** @type {const} */ ('live-api'),
+            totalRecorded: body.totalRecorded,
+            writeErrors: body.writeErrors,
+            events: body.events,
+          }
+        }
+      } else {
+        await res.body?.cancel().catch(() => {})
+      }
     }
-    const body = await snapRes.json()
-    if (!body || body.ok !== true || !Array.isArray(body.events)) return null
-    return {
-      source: /** @type {const} */ ('live-api'),
-      totalRecorded: body.totalRecorded,
-      writeErrors: body.writeErrors,
-      events: body.events,
+
+    let pluginInventory = null
+    if (invRes.status === 'fulfilled') {
+      const res = invRes.value
+      if (res.ok) {
+        const body = await res.json().catch(() => null)
+        if (body?.result?.ok === true && body.result.value) {
+          pluginInventory = summarizePluginInventory(body.result.value)
+        }
+      } else {
+        await res.body?.cancel().catch(() => {})
+      }
     }
+
+    return { blackbox, pluginInventory }
   } catch {
     return null
   } finally {
@@ -219,9 +248,14 @@ async function fetchLiveBlackbox(port, token, limit) {
 }
 
 // 仅当目标端口与 web.log 横幅端口一致时才交换 launch token，绝不向其它本地进程发送该 token。
-const liveSnap = stateScoped && controlPlane !== null && controlPlane.effectivePort !== null && controlPlane.effectivePort === webLog.port
-  ? await fetchLiveBlackbox(controlPlane.effectivePort, webLog.token, tail)
+const liveApi = stateScoped && controlPlane !== null && controlPlane.effectivePort !== null && controlPlane.effectivePort === webLog.port
+  ? await fetchLiveApi(controlPlane.effectivePort, webLog.token, tail)
   : null
+const liveSnap = liveApi?.blackbox ?? null
+const pluginInventory = liveApi?.pluginInventory ?? summarizePluginInventory({
+  source: 'unavailable',
+  note: stateScoped ? 'live 控制面不可达或离线' : '仅指定了 --home，未挂载 live 控制面',
+})
 
 /** @type {{ source: 'live-api' | 'disk-fallback' | 'absent' | 'not-scoped', totalRecorded?: number, writeErrors?: number, parseErrors?: number, events: any[], note?: string }} */
 const blackbox = !stateScoped
@@ -307,6 +341,7 @@ const reportBase = {
   sessions,
   webLog: publicWebLog,
   startupDiagnostic,
+  pluginInventory,
 }
 const report = {
   ...reportBase,

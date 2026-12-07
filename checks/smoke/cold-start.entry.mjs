@@ -15,7 +15,7 @@
 import { existsSync, readFileSync, rmSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { authenticate } from '../lib/shared/web-harness.mjs'
+import { authenticate, readLatestStartupLogTail } from '../lib/shared/web-harness.mjs'
 import { pickFreePort, reclaimPort } from '../lib/harness/port-reclaim.mjs'
 import {
   cleanHome, engineIssues, initWebProfile, installTarball, moduleLeakOf, pinnedDshBin, startWeb, stopWeb,
@@ -81,6 +81,8 @@ try {
   exitCode = 0
 } catch (error) {
   console.error(`cold-start.entry: 红 — ${String(error?.message ?? error).split('\n').slice(0, 12).join('\n')}`)
+  const startupTail = readLatestStartupLogTail(home)
+  if (startupTail !== null) console.error(startupTail)
   exitCode = 1
 } finally {
   try { await stopWeb(web?.child) } catch (cleanupErr) { console.error(`cold-start.entry: 停 web 失败 — ${String(cleanupErr)}`) }

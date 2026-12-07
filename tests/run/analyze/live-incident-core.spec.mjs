@@ -10,6 +10,7 @@ import {
   resolveIncidentScope,
   summarizeActiveSessions,
   summarizeLiveIncident,
+  summarizePluginInventory,
 } from '../../../checks/lib/analyze/live-incident-core.mjs'
 
 test('parseWebLogSummary 取最后横幅并彻底脱敏 token', () => {
@@ -286,4 +287,91 @@ test('S2 resolveIncidentScope & summarizeLiveIncident：仅传 --home 时不串�
   })
   assert.match(renderedIsolated, /未指定 --state/)
   assert.match(renderedIsolated, /not-scoped/)
+})
+
+test('summarizePluginInventory：正常禁用行不误报、未激活/broken/meta.error 脱敏告警、离线降级不崩', () => {
+  const healthyInv = summarizePluginInventory({
+    entries: [
+      { entryId: 'research-client', moduleName: 'dsh-deep-research-pack', enabled: true, fiberPhase: 'active' },
+      { entryId: 'ui-trajectory', moduleName: '@deepseek-ai/dsh-client-ui-trajectory', enabled: false, fiberPhase: null },
+    ],
+    agentPresets: [{ id: 'lead', isDefault: true, rows: [] }],
+  })
+  assert.equal(healthyInv.source, 'live-api')
+  assert.equal(healthyInv.totalEntries, 2)
+  assert.deepEqual(healthyInv.inactiveEntries, [])
+  assert.deepEqual(healthyInv.brokenPresets, [])
+  assert.deepEqual(healthyInv.metaErrors, [])
+  const cleanWithInv = summarizeLiveIncident({
+    stateScoped: true,
+    controlPlane: { healthy: true },
+    sessionLocks: { status: 'clear', holders: [] },
+    blackbox: { events: [] },
+    sessions: [],
+    pluginInventory: healthyInv,
+  })
+  assert.equal(cleanWithInv.healthy, true)
+  assert.equal(cleanWithInv.liveInactivePluginCount, 0)
+  assert.equal(cleanWithInv.brokenPresetCount, 0)
+
+  const degradedInv = summarizePluginInventory({
+    entries: [
+      {
+        entryId: 'research-guards',
+        moduleName: 'dsh-deep-research-pack/guards',
+        enabled: true,
+        fiberPhase: 'failed',
+        diagnostic: 'boot failed token=sk-proj-inventorySecretToken1234567890',
+        meta: { error: 'Bearer secretMetaBearerToken99999' },
+      },
+      { entryId: 'ui-goal', moduleName: '@deepseek-ai/dsh-client-ui-goal', enabled: false, fiberPhase: 'pending' },
+    ],
+    agentPresets: [{ id: 'critic', isDefault: false, broken: 'invalid config token=sk-proj-presetSecret1234567890', rows: [] }],
+  })
+  assert.equal(degradedInv.inactiveEntries.length, 1)
+  assert.equal(degradedInv.inactiveEntries[0].entryId, 'research-guards')
+  assert.doesNotMatch(degradedInv.inactiveEntries[0].diagnostic ?? '', /inventorySecretToken1234567890/)
+  assert.equal(degradedInv.brokenPresets.length, 1)
+  assert.doesNotMatch(degradedInv.brokenPresets[0].broken, /presetSecret1234567890/)
+  assert.equal(degradedInv.metaErrors.length, 1)
+  assert.doesNotMatch(degradedInv.metaErrors[0].error, /secretMetaBearerToken99999/)
+
+  const badSummary = summarizeLiveIncident({
+    stateScoped: true,
+    controlPlane: { healthy: true },
+    sessionLocks: { status: 'clear', holders: [] },
+    blackbox: { events: [] },
+    sessions: [],
+    pluginInventory: degradedInv,
+  })
+  assert.equal(badSummary.healthy, false)
+  assert.equal(badSummary.liveInactivePluginCount, 1)
+  assert.equal(badSummary.brokenPresetCount, 1)
+  assert.ok(badSummary.issues.some((i) => i.includes('pluginInventory:inactive(1)')))
+  assert.ok(badSummary.issues.some((i) => i.includes('pluginInventory:brokenPresets(1)')))
+
+  const rendered = renderLiveIncident({
+    generatedAt: '2026-12-07T02:05:00Z',
+    homeDir: '/repo/runtime/harness-home',
+    stateDir: '/repo/runtime/smoke-workspace',
+    workspaceDir: '/repo/research-workspace',
+    controlPlane: { effectivePort: 3083, portListeners: [], anomalies: [], healthy: true },
+    driverPid: null,
+    driverAlive: false,
+    stateLock: { exists: false, path: '', owners: [] },
+    homeLock: { exists: false, path: '', owners: [] },
+    sessionLocks: { status: 'clear', holders: [], reason: null },
+    blackbox: { source: 'absent', events: [] },
+    sessions: [],
+    webLog: { exists: false, port: null, redactedUrl: null, isolationAnnounced: false, warnErrorLines: [], tail: [] },
+    pluginInventory: degradedInv,
+  })
+  assert.match(rendered, /## 7\. 运行态插件清单（pluginInventory\/list）/)
+  assert.match(rendered, /inactive dsh-deep-research-pack\/guards/)
+  assert.match(rendered, /brokenPreset critic/)
+  assert.doesNotMatch(rendered, /inventorySecretToken1234567890|presetSecret1234567890|secretMetaBearerToken99999/)
+
+  const offline = summarizePluginInventory({ source: 'unavailable', note: 'offline' })
+  assert.equal(offline.source, 'unavailable')
+  assert.equal(summarizeLiveIncident({ pluginInventory: offline }).healthy, true)
 })

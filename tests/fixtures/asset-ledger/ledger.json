@@ -3501,6 +3501,16 @@
       "uniqueClaim": "loader-composition.vendor.spec.mjs — 进程内**真 Loader boot**（DSH 插件五台阶第④级的进程内一半）。",
       "oracleType": "canonical",
       "sunset": "随 vendor 换 pin 重校"
+    },
+    {
+      "path": "tests/vendor/slot-parity.vendor.spec.mjs",
+      "domain": "vendor",
+      "lane": "vendor",
+      "class": "vendor-compat",
+      "cost": "fast-inproc",
+      "uniqueClaim": "slot-parity.vendor.spec.mjs — 上游槽位目录 CLIENT_SLOT_API 对等自动守卫（Batch 2 件 ①A）。",
+      "oracleType": "external",
+      "sunset": "随 vendor 换 pin 重校"
     }
   ]
 }

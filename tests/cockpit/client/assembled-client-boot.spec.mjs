@@ -14,7 +14,9 @@
 // 负例留证 2026-12-07：
 //   - 红配方 ①：向 ClientModuleSystem 喂入未声明依赖 `require('node:fs')` → 本文件测试 ④ 断言抛错红；
 //   - 红配方 ②：删除 `staticModules` 中 `@deepseek-ai/dsh-client-ui-slots` → 真实 `lib/client.js` 加载立红；
-//   - 红配方 ③：在激活期触发 `console.warn('web boot: warning ...')` → `bootWarnings` 零容忍断言立红。
+//   - 红配方 ③：在激活期触发 `console.warn('web boot: warning ...')` → `bootWarnings` 零容忍断言立红；
+//   - 红配方 ④（BUG-715 / BUG-716）：在 `rightbar-nav.ts` 注释 `split()` 分屏迁移或去重逻辑 → 测试 ⑤ 停靠窗格计数/去重断言立红；令 `isDockedFullscreenTabInfo` 忽略 `isFloating` → 浮动窗全屏保护断言立红；
+//   - 红配方 ⑤（BUG-721 / BUG-706 / BUG-718）：令 `staticAccessPlugin` 放行 `session/create` 或移除 `contextMenuHook()` 默拒处理 → 测试 ⑥ 断言立红。
 import { afterEach, test } from 'node:test'
 import assert from 'node:assert/strict'
 import { existsSync, readFileSync } from 'node:fs'
@@ -23,6 +25,9 @@ import { fileURLToPath } from 'node:url'
 import * as React from 'react'
 import * as ReactDom from 'react-dom'
 import * as ReactJsxRuntime from 'react/jsx-runtime'
+import { act } from '@testing-library/react'
+import * as yaml from 'js-yaml'
+import { applyEntryPatches, entryListSchema } from '@deepseek-ai/cordis-plugin-include'
 import { installClientDom } from '../client-dom-helpers.mjs'
 import { Context } from '../../../vendor/dsh/vendor/cordis/src/index.ts'
 import { LocaleRuntime } from '../../../vendor/dsh/packages/client/locale/src/client/index.ts'
@@ -30,11 +35,24 @@ import { SlotRegistry } from '../../../vendor/dsh/packages/client/ui-renderer/sr
 import { LayoutController } from '../../../vendor/dsh/packages/client/ui-layout/src/client/service.ts'
 import { createLayoutStore } from '../../../vendor/dsh/packages/client/ui-layout/src/client/stores.ts'
 import { SidebarRightTabRegistry } from '../../../vendor/dsh/packages/client/ui-sidebar-right/src/client/tab-registry.ts'
+import { createSidebarRightController } from '../../../vendor/dsh/packages/client/ui-sidebar-right/src/client/service.ts'
+import { createSidebarRightStore } from '../../../vendor/dsh/packages/client/ui-sidebar-right/src/client/stores.ts'
+import { guideDefinition } from '../../../vendor/dsh/packages/client/ui-sidebar-right/src/client/tabs/guide/definition.ts'
 import { createClientModuleSystem } from '../../../vendor/dsh/packages/client/modules/src/client/index.ts'
 import * as UiPrimitives from '@deepseek-ai/dsh-client-ui-primitives'
 import * as UiSlots from '@deepseek-ai/dsh-client-ui-slots'
 import { RemoteMock, ok as remoteOk, openStream } from '../../../vendor/dsh/packages/test-support/remote-mock/src/index.ts'
+import { webApp } from '../../../vendor/dsh/packages/test-support/client-runtime/src/assembly/bundle-roster.ts'
+import { ClientRoster } from '../../../vendor/dsh/packages/test-support/client-runtime/src/assembly/roster.ts'
+import { TestClient } from '../../../vendor/dsh/packages/test-support/client-runtime/src/assembly/test-client.ts'
+import { remoteDefaultResponses } from '../../../vendor/dsh/packages/test-support/client-runtime/src/assembly/remote-default-responses.ts'
+import { contextMenuHook } from '../../../vendor/dsh/packages/test-support/client-runtime/src/context-menu.ts'
 import * as sourceClientEntry from '../../../packages/deep-research-pack/src/client/index.ts'
+import {
+  createRightbarNav,
+  isDockedFullscreenTabInfo,
+  isFloatingTabInfo,
+} from '../../../packages/deep-research-pack/src/client/rightbar-nav.ts'
 import {
   RESEARCH_BRAND_MARK_SLOT, RESEARCH_DEFAULTS_SLOT,
   RESEARCH_EVIDENCE_KIND, RESEARCH_FINAL_KIND, RESEARCH_GUIDE_SLOT,
@@ -45,7 +63,7 @@ import {
   RESEARCH_SHELL_LEADING_SLOT, RESEARCH_SIDEBAR_SLOT,
   RESEARCH_START_DOCK_SLOT, RESEARCH_STATUS_TAB_KIND, RESEARCH_TAB_MENU_ITEM_SLOT,
   RESEARCH_TITLE_SLOT, RESEARCH_TOOLVIEW_SLOT, RESEARCH_TURN_TAIL_SLOT,
-  RESEARCH_USER_TEXT_NODE_SLOT,
+  RESEARCH_USER_TEXT_NODE_SLOT, RESEARCH_SIDEBAR_WORKSPACES_SLOT,
 } from '../../../packages/deep-research-pack/src/client/keys.ts'
 import { makeObservable } from '../dsh-client-bench-helpers.ts'
 
@@ -211,16 +229,18 @@ async function createFullClientHost() {
   )
   rawCtx.provide('layout', layout)
   const sidebarRightTabs = new SidebarRightTabRegistry(rawCtx)
+  sidebarRightTabs.register(guideDefinition(/** @type {any} */ ((/** @type {string} */ key) => key)))
   rawCtx.provide('sidebarRightTabs', sidebarRightTabs)
-  const sidebarRight = {
-    openTab: () => {},
-    openResource: () => {},
-    closeTab: () => {},
-    isExpanded: () => false,
-    toggleExpanded: () => {},
-    toggleFullscreen: () => {},
-    mounted: makeObservable(null),
-  }
+  const {
+    controller: sidebarRight,
+    adopt: adoptSidebarRight,
+    show: showSidebarRight,
+    measure: measureSidebarRight,
+  } = createSidebarRightController(sidebarRightTabs, () => {}, {
+    autoFullscreen: () => false,
+    openWithFocus: (_sessionId, open) => { open() },
+    closeWithFocus: (_sessionId, _paneId, close) => { close() },
+  })
   const remoteMock = RemoteMock.create()
   remoteMock.stream('session/follow', openStream([]))
   remoteMock.unary('workspaceFiles/list', () => remoteOk({ entries: [] }))
@@ -258,7 +278,11 @@ async function createFullClientHost() {
   rawCtx.provide('uiWorkspace', uiWorkspace)
   rawCtx.provide('uiConversation', uiConversation)
 
-  return { ctx, rawCtx, locale, slots, layout, sidebarRightTabs, remoteMock, internalErrors }
+  return {
+    ctx, rawCtx, locale, slots, layout, sidebarRightTabs,
+    sidebarRight, adoptSidebarRight, showSidebarRight, measureSidebarRight,
+    remoteMock, internalErrors,
+  }
 }
 
 afterEach(() => {
@@ -362,5 +386,205 @@ window.__ModuleLoader__.load({
     () => system.import(id),
     /node:fs|not declared|external|cannot resolve/i,
     '打包产物里出现未声明外部 require 时 ClientModuleSystem 必须当场拒绝',
+  )
+})
+
+test('⑤ 真实 ui-sidebar-right 引擎与 createRightbarNav：preferNewPane split() 去重 + 浮动窗全屏保护（BUG-715 / BUG-716）', async () => {
+  const host = await createFullClientHost()
+  const sessionId = /** @type {any} */ ('sess-real-sr')
+  try {
+    const fiber = host.rawCtx.plugin({ inject: [...sourceClientEntry.inject], apply: sourceClientEntry.apply })
+    await fiber.await()
+    await Promise.resolve()
+
+    const srStore = createSidebarRightStore(() => ({ kind: 'guide', title: 'seed' })).create()
+    const unadopt = host.adoptSidebarRight(sessionId, srStore)
+    host.showSidebarRight(sessionId)
+    host.measureSidebarRight(sessionId, () => true)
+    srStore.actions.setExpanded(sessionId, true)
+
+    const nav = createRightbarNav(
+      /** @type {any} */ (host.sidebarRight),
+      { openSession: () => {} },
+      () => {},
+    )
+    try {
+      // 1. 首次显性化 research-status 页签
+      nav.revealStatusTab(sessionId)
+      const firstTabs = host.sidebarRight.tabsIn(sessionId).filter((t) => t.kind === RESEARCH_STATUS_TAB_KIND)
+      assert.equal(firstTabs.length, 1, '首次 revealStatusTab 应在真实 SidebarRightStore 打开 1 个 research-status 页签')
+
+      // 2. preferNewPane=true：在真实 split() 下将已有页签迁至新分屏且保持唯一去重（BUG-715）
+      nav.revealStatusTab(sessionId, { preferNewPane: true })
+      const afterSplitTabs = host.sidebarRight.tabsIn(sessionId).filter((t) => t.kind === RESEARCH_STATUS_TAB_KIND)
+      assert.equal(afterSplitTabs.length, 1, 'preferNewPane 分屏后不得出现重复 research-status 页签')
+      const layout = srStore.getSnapshot().bySession[sessionId]?.layout
+      const dockPanes = Object.values(layout?.nodes ?? {}).filter((n) => n.kind === 'pane')
+      assert.ok(dockPanes.length >= 2, `preferNewPane 应真正触发 split() 产生 >=2 个停靠窗格（实测 ${dockPanes.length}）`)
+
+      // 3. 再次 revealStatusTab 仅聚焦，不复制页签
+      nav.revealStatusTab(sessionId)
+      const refocusedTabs = host.sidebarRight.tabsIn(sessionId).filter((t) => t.kind === RESEARCH_STATUS_TAB_KIND)
+      assert.equal(refocusedTabs.length, 1, '再次 revealStatusTab 必须聚焦唯一既有页签，零重复')
+
+      // 4. DockKit 浮动窗与停靠全屏保护（BUG-716）
+      assert.equal(
+        isFloatingTabInfo({ panel: { isFloating: true } }),
+        true,
+        'panel.isFloating=true 必须识别为 DockKit 浮动窗',
+      )
+      assert.equal(
+        isDockedFullscreenTabInfo({ panel: { isFloating: true }, sidebar: { fullscreen: true } }),
+        false,
+        'DockKit 浮动窗绝不继承底层停靠栏 fullscreen 状态（BUG-716）',
+      )
+      assert.equal(
+        isDockedFullscreenTabInfo({ panel: { isFloating: false }, sidebar: { fullscreen: true } }),
+        true,
+        '停靠窗格全屏时必须正确识别为 docked fullscreen',
+      )
+    } finally {
+      nav.dispose()
+      unadopt()
+      host.showSidebarRight(undefined)
+    }
+    await fiber.dispose()
+    host.remoteMock.assertNoUnmatched()
+  } finally {
+    await host.ctx.fiber.dispose()
+  }
+})
+
+/** 按包真实 `base + web-app + cordis.patch.yml` 规则筛选活跃浏览器插件行并并入本包。 */
+function composeRealPackBrowserRoster() {
+  const loadPatch = (/** @type {string} */ filePath) => {
+    const parsed = yaml.load(readFileSync(filePath, 'utf8'), { schema: entryListSchema })
+    if (!Array.isArray(parsed)) throw new Error(`expected patch array in ${filePath}`)
+    return parsed
+  }
+  const merged = applyEntryPatches([], [
+    ...loadPatch(join(ROOT, 'vendor', 'dsh', 'packages', 'bundle', 'base', 'cordis.patch.yml')),
+    ...loadPatch(join(ROOT, 'vendor', 'dsh', 'packages', 'bundle', 'web-app', 'cordis.patch.yml')),
+    ...loadPatch(join(PACK_DIR, 'cordis.patch.yml')),
+  ], () => {})
+  /** @param {any[]} entries @param {boolean} [inheritedDisabled] @returns {Array<{ name?: unknown, disabled: boolean }>} */
+  const flatten = (entries, inheritedDisabled = false) => entries.flatMap((entry) => {
+    const disabled = inheritedDisabled || entry.disabled === true
+    if (entry.group === true && Array.isArray(entry.config)) return flatten(entry.config, disabled)
+    return [{ name: entry.name, disabled }]
+  })
+  const disabledNames = new Set(
+    flatten(merged)
+      .filter((entry) => entry.disabled && typeof entry.name === 'string')
+      .map((entry) => /** @type {string} */ (entry.name)),
+  )
+  assert.ok(webApp.rows.length >= 70, `上游 webApp roster 规模应 >=70 行（实测 ${webApp.rows.length}）`)
+  const activeWebRows = webApp.rows.filter((row) => !disabledNames.has(row.name))
+  return ClientRoster.of([
+    ...activeWebRows,
+    {
+      name: PACK_ID,
+      inject: PACK_PKG.dsh?.client?.inject ?? [],
+      immediately: PACK_PKG.dsh?.client?.immediately === true,
+    },
+  ])
+}
+
+test('⑥ 真宿主 TestClient + webApp 共存（全部活跃插件 + reload + staticAccessPlugin 只读 + contextMenuHook）', async () => {
+  const roster = composeRealPackBrowserRoster()
+  assert.ok(roster.rows.length >= 45, `并入本包后的组合浏览器 roster 应 >=45 行（实测 ${roster.rows.length}）`)
+
+  // 1. 全员共存 + DOM 挂载 + 包级热重载（allowInactiveEntries=false 严格全激活）
+  const mock = RemoteMock.create().load(remoteDefaultResponses)
+  /** @type {TestClient | undefined} */
+  let client
+  await act(async () => {
+    client = await TestClient.start(
+      { roster, provide: { [PACK_ID]: sourceClientEntry } },
+      mock,
+      { mount: true, awaitConnected: true, access: () => true },
+    )
+    await client.flush()
+  })
+  assert.ok(client, 'TestClient 必须启动成功')
+  try {
+    assert.equal(client.connection.state.getSnapshot(), 'connected', 'TestClient 连接必须进入 connected')
+    const slots = /** @type {any} */ (client.ctx.get('slots'))
+    const srTabs = /** @type {any} */ (client.ctx.get('sidebarRightTabs'))
+    assert.equal(slots.entries(RESEARCH_SIDEBAR_SLOT).length, 1, '真宿主中本包 sidebar 壳必须唯一接管')
+    assert.equal(slots.entries(RESEARCH_SIDEBAR_WORKSPACES_SLOT).length, 2, '真宿主中本包与 ui-workspace 共存但由 priority:-1 胜出')
+    assert.ok(srTabs?.get(RESEARCH_STATUS_TAB_KIND), '真宿主中 research-status 页签必须注册到位')
+    assert.ok(client.container?.querySelector('[data-testid="research-sidebar-shell"]'), '真宿主 DOM 必须真实渲染出研究侧栏壳')
+
+    await act(async () => {
+      await client?.reload(PACK_ID)
+      await client?.flush()
+    })
+    assert.equal(slots.entries(RESEARCH_SIDEBAR_SLOT).length, 1, '真宿主热重载后 sidebar 槽位必须保持唯一')
+    assert.ok(srTabs?.get(RESEARCH_STATUS_TAB_KIND), '真宿主热重载后右栏页签必须恢复')
+  } finally {
+    await client.dispose()
+  }
+
+  // 2. staticAccessPlugin 只读授权切换（BUG-721）：拒 session/create 与 workspace/create，整壳仍正常激活
+  const readOnlyMock = RemoteMock.create().load(remoteDefaultResponses)
+  /** @type {TestClient | undefined} */
+  let readOnlyClient
+  await act(async () => {
+    readOnlyClient = await TestClient.start(
+      { roster, provide: { [PACK_ID]: sourceClientEntry } },
+      readOnlyMock,
+      {
+        mount: true,
+        awaitConnected: true,
+        access: (action) => action !== 'session/create' && action !== 'workspace/create',
+      },
+    )
+    await readOnlyClient.flush()
+  })
+  assert.ok(readOnlyClient, 'readOnlyClient 必须启动成功')
+  try {
+    const remoteAccess = /** @type {any} */ (readOnlyClient.ctx.get('remoteAccess'))
+    assert.equal(
+      remoteAccess.source('global', '', 'session/create').getSnapshot(),
+      false,
+      'staticAccessPlugin 必须真实收紧 session/create 为只读（BUG-721）',
+    )
+    assert.equal(
+      remoteAccess.source('global', '', 'session/list').getSnapshot(),
+      true,
+      '只读策略下 session/list 仍须放行',
+    )
+  } finally {
+    await readOnlyClient.dispose()
+  }
+
+  // 3. 生产右键手势适配器 contextMenuHook（BUG-706/718）正反控制
+  /** @type {Array<{ target: any, point: { x: number, y: number } }>} */
+  const opened = []
+  const hook = contextMenuHook((target, point) => { opened.push({ target, point }) })
+  const props = hook().getTriggerProps(/** @type {any} */ ({ kind: 'session', value: 'sess-ctx-1' }))
+  const fakeTargetEl = { focus() {}, getBoundingClientRect: () => ({ left: 0, bottom: 0 }) }
+  const fakeEvent = /** @type {any} */ ({
+    type: 'contextmenu',
+    button: 2,
+    clientX: 128,
+    clientY: 256,
+    defaultPrevented: false,
+    shiftKey: false,
+    currentTarget: fakeTargetEl,
+    preventDefault() { this.defaultPrevented = true },
+    stopPropagation() {},
+  })
+  props.onContextMenu?.(fakeEvent)
+  assert.equal(opened.length, 1, 'contextMenuHook 必须通过生产 pointer 处理器捕获右键目标与坐标')
+  assert.deepEqual(opened[0], { target: { kind: 'session', value: 'sess-ctx-1' }, point: { x: 128, y: 256 } })
+
+  const failLoudHook = contextMenuHook()
+  const failProps = failLoudHook().getTriggerProps(/** @type {any} */ ({ kind: 'session', value: 'sess-fail' }))
+  assert.throws(
+    () => failProps.onContextMenu?.({ ...fakeEvent, defaultPrevented: false }),
+    /Unexpected context menu/,
+    '未传处理器调用 contextMenuHook 必须 fail-loud 抛出异常',
   )
 })

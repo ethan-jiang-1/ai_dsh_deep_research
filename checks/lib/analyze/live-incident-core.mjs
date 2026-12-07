@@ -60,6 +60,7 @@ export function resolveIncidentScope({
  *   blackbox?: { events?: Array<{ level?: string, kind?: string, [key: string]: any }>, [key: string]: any },
  *   sessions?: Array<{ stuck?: { stuck?: boolean, [key: string]: any } | null, [key: string]: any }>,
  *   startupDiagnostic?: { exists?: boolean, inactivePlugins?: unknown[], missingServices?: unknown[], [key: string]: any } | null,
+ *   pluginInventory?: { source?: string, inactiveEntries?: unknown[], brokenPresets?: unknown[], [key: string]: any } | null,
  *   [key: string]: any,
  * }} report
  */
@@ -82,6 +83,13 @@ export function summarizeLiveIncident(report) {
   const sessionLockHolderCount = Array.isArray(report.sessionLocks?.holders)
     ? report.sessionLocks.holders.length
     : 0
+  const invLive = report.pluginInventory?.source === 'live-api'
+  const liveInactivePluginCount = invLive && Array.isArray(report.pluginInventory?.inactiveEntries)
+    ? report.pluginInventory.inactiveEntries.length
+    : 0
+  const brokenPresetCount = invLive && Array.isArray(report.pluginInventory?.brokenPresets)
+    ? report.pluginInventory.brokenPresets.length
+    : 0
 
   /** @type {string[]} */
   const issues = []
@@ -92,6 +100,8 @@ export function summarizeLiveIncident(report) {
   if (blackboxErrorCount > 0) issues.push(`blackboxErrors:${blackboxErrorCount}`)
   if (stuckSessionCount > 0) issues.push(`stuckSessions:${stuckSessionCount}`)
   if (report.sessionLocks?.status === 'conflict') issues.push(`sessionLocks:conflict(${sessionLockHolderCount})`)
+  if (liveInactivePluginCount > 0) issues.push(`pluginInventory:inactive(${liveInactivePluginCount})`)
+  if (brokenPresetCount > 0) issues.push(`pluginInventory:brokenPresets(${brokenPresetCount})`)
 
   return {
     healthy: issues.length === 0,
@@ -103,6 +113,8 @@ export function summarizeLiveIncident(report) {
     blackboxErrorCount,
     stuckSessionCount,
     sessionLockHolderCount,
+    liveInactivePluginCount,
+    brokenPresetCount,
     issues,
   }
 }
@@ -372,23 +384,50 @@ export function summarizeActiveSessions(sessionEntries, {
 }
 
 /**
- * 渲染一屏人读活态现场诊断报告（五节：控制面、session.lock、黑匣子、活跃会话、web.log）。
- * @param {{
- *   generatedAt: string,
- *   homeDir: string,
- *   stateDir: string | null,
- *   workspaceDir: string,
- *   controlPlane: ReturnType<typeof evaluateControlPlane> | null,
- *   driverPid: number | null,
- *   driverAlive: boolean,
- *   stateLock: { exists: boolean, path: string, owners: Array<{ pid?: number, at?: string, malformed?: boolean }> },
- *   homeLock: { exists: boolean, path: string, owners: Array<{ pid?: number, at?: string, malformed?: boolean }> },
- *   sessionLocks: { status: string, holders: Array<{ pid: number, command: string, ports?: number[], sessionId: string, group: string }>, reason: string | null },
- *   blackbox: { source: 'live-api' | 'disk-fallback' | 'absent' | 'not-scoped', totalRecorded?: number, writeErrors?: number, parseErrors?: number, events: any[], note?: string },
- *   sessions: ReturnType<typeof summarizeActiveSessions>,
- *   webLog: { exists: boolean, port: number | null, redactedUrl: string | null, isolationAnnounced: boolean, warnErrorLines: string[], tail: string[] },
- *   startupDiagnostic?: ReturnType<typeof parseStartupDiagnosticLog>,
- * }} report
+ * 归纳 DSH `pluginInventory/list` 运行态快照（未启用行不误报；故障诊断与报错全脱敏）。
+ * @param {any} raw
+ * @param {{ note?: string }} [opts]
+ */
+export function summarizePluginInventory(raw, opts = {}) {
+  if (!raw || raw.source === 'unavailable' || !Array.isArray(raw.entries)) {
+    return {
+      source: /** @type {const} */ ('unavailable'),
+      note: redactBlackboxText(String(raw?.note ?? opts.note ?? 'pluginInventory/list 不可达'), 160),
+      totalEntries: 0,
+      inactiveEntries: /** @type {Array<{ entryId: string, moduleName: string, fiberPhase: string | null, diagnostic: string | null }>} */ ([]),
+      brokenPresets: /** @type {Array<{ id: string, broken: string }>} */ ([]),
+      metaErrors: /** @type {Array<{ moduleName: string, error: string }>} */ ([]),
+    }
+  }
+  const entries = raw.entries
+  const inactiveEntries = entries
+    .filter((e) => e?.enabled === true && e?.fiberPhase !== 'active')
+    .map((e) => ({
+      entryId: String(e.entryId ?? ''),
+      moduleName: String(e.moduleName ?? ''),
+      fiberPhase: e.fiberPhase ?? null,
+      diagnostic: e.diagnostic ? redactBlackboxText(String(e.diagnostic), 200) : null,
+    }))
+  const presets = Array.isArray(raw.agentPresets) ? raw.agentPresets : []
+  const brokenPresets = presets
+    .filter((p) => typeof p?.broken === 'string' && p.broken !== '')
+    .map((p) => ({ id: String(p.id ?? ''), broken: redactBlackboxText(p.broken, 200) }))
+  const metaErrors = entries
+    .filter((e) => e?.meta?.error !== undefined)
+    .map((e) => ({ moduleName: String(e.moduleName ?? ''), error: redactBlackboxText(String(e.meta.error), 160) }))
+  return {
+    source: /** @type {const} */ ('live-api'),
+    note: null,
+    totalEntries: entries.length,
+    inactiveEntries,
+    brokenPresets,
+    metaErrors,
+  }
+}
+
+/**
+ * 渲染一屏人读活态现场诊断报告（7 节：控制面、session.lock、黑匣子、活跃会话、web.log、startup、pluginInventory）。
+ * @param {any} report
  */
 export function renderLiveIncident(report) {
   const lines = [
@@ -478,6 +517,15 @@ export function renderLiveIncident(report) {
         lines.push(`  - consumer=${ms.consumer} service=${ms.service} providerVisibility=${ms.visibility}`)
       }
     }
+  }
+
+  if (report.pluginInventory) {
+    const inv = report.pluginInventory
+    lines.push('', '## 7. 运行态插件清单（pluginInventory/list）')
+    lines.push(`- source: ${inv.source}${inv.note ? ` (${inv.note})` : ''} | entries=${inv.totalEntries} | inactive=${inv.inactiveEntries.length} | brokenPresets=${inv.brokenPresets.length}`)
+    for (const p of inv.inactiveEntries) lines.push(`  - inactive ${p.moduleName} (${p.entryId}) phase=${p.fiberPhase ?? 'null'}${p.diagnostic ? ` diag=${p.diagnostic}` : ''}`)
+    for (const bp of inv.brokenPresets) lines.push(`  - brokenPreset ${bp.id}: ${bp.broken}`)
+    for (const me of inv.metaErrors) lines.push(`  - metaError ${me.moduleName}: ${me.error}`)
   }
 
   return `${lines.join('\n')}\n`

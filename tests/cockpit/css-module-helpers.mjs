@@ -6,17 +6,31 @@ const CSS_HOOK_KEY = Symbol.for('drp.test.cssHookRegistered')
 
 const CSS_LOADER_SOURCE = `
 export async function load(url, context, nextLoad) {
-  let isCss = false
+  let pathname = url
   try {
-    isCss = new URL(url).pathname.endsWith('.css')
+    pathname = new URL(url).pathname
   } catch {
-    isCss = url.endsWith('.css')
+    pathname = url
   }
-  if (isCss) {
+  if (pathname.endsWith('.module.css')) {
     return {
       format: 'module',
       shortCircuit: true,
       source: 'export default new Proxy({}, { get: (_t, prop) => typeof prop === "string" ? prop : "" });',
+    }
+  }
+  if (pathname.endsWith('.css')) {
+    return {
+      format: 'module',
+      shortCircuit: true,
+      source: 'export default "";',
+    }
+  }
+  if (/\\.(webp|png|jpe?g|gif|svg|woff2?|ttf|otf)$/i.test(pathname)) {
+    return {
+      format: 'module',
+      shortCircuit: true,
+      source: 'export default ' + JSON.stringify(pathname) + ';',
     }
   }
   return nextLoad(url, context)

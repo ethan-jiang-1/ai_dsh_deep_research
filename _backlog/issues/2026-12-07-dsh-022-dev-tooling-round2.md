@@ -72,8 +72,8 @@ opened: 2026-12-07
 | 批次 | 内容 | 状态 | 证据 / 锚点 |
 |---|---|---|---|
 | Batch 0 | 立卡显性化 + 研究题定性（`已定性`） | 已落 | `930afc30`（本卡 + `_backlog/research/dsh-022-dev-tooling-round2/README.md`） |
-| Batch 1 | 件 ②（`mintUuid` 除 LAN 雷 + CSS/i18n AST + 4 条语义哨兵）+ 件 ③（修并扩 Chromium 活 DOM / 拖拽 / 断连 / RPC 预算神谕） | 已落 | `mintUuid` 消零 10 处 LAN 雷（oxlint 10→0 红转绿）；`research-graph` 16 处双语化；13 处 `round`+2 处 `focus-visible` 修复 + `design-system-contracts.spec`；`semantic-guardrails` +4 条 AST；真 Chromium `client-load --seed` 当场抓出并修复 `<Tag tone="success|warning">` 活 DOM 对比度缺陷（`2.28 -> ≥3.0`）并全绿 |
-| Batch 2 | 件 ①（`slot-parity` + 真 `TestClient`/`webApp`/真右栏共存）+ 件 ④（`pluginInventory/list` / `--export-zip` / `startup-*.log` 尾部 / `--dump-config-schema` / guard inspector） | 待落 | — |
+| Batch 1 | 件 ②（`mintUuid` 除 LAN 雷 + CSS/i18n AST + 4 条语义哨兵）+ 件 ③（修并扩 Chromium 活 DOM / 拖拽 / 断连 / RPC 预算神谕） | 已落 | `b517d381`（`mintUuid` 消零 10 处 LAN 雷 oxlint 10→0；`research-graph` 16 处双语化；13 处 `round`+2 处 `focus-visible` 修复 + `design-system-contracts.spec`；`semantic-guardrails` +4 条 AST；真 Chromium `client-load --seed` 当场抓出并修复 `<Tag tone="success\|warning">` 活 DOM 对比度缺陷 `2.28 -> >=3.0` 并全绿） |
+| Batch 2 | 件 ①（`slot-parity` + 真 `TestClient`/`webApp`/真右栏共存）+ 件 ④（`pluginInventory/list` / `--export-zip` / `startup-*.log` 尾部 / `--dump-config-schema` / guard inspector） | 已落 | `slot-parity.vendor.spec`（`CLIENT_SLOT_API` + `ui-sidebar` 8 子槽位与 `sidebar.panel.icon` 工厂 100% 对等）；`assembled-client-boot.spec` 接入真 `createSidebarRightController`/`createSidebarRightStore`（`BUG-715`/`716`）与全量 49 插件 `TestClient`+`webApp` 共存/`reload`/`staticAccessPlugin`/`contextMenuHook`；`live-incident` `pluginInventory/list`、`readLatestStartupLogTail`、`scene-capture --export-zip`、`guards` `ctx.inspector` 遥测，以及真跑 `DSH_SMOKE_REAL=1 preset.e2e`（含 `pluginInventory/list` 与 `--dump-config-schema`）全部全绿 |
 | Batch 3 | 件 ⑤（结构化 `ToolGuardDenial.info` / 填平 Host & Crash 空壳 / 无 Key Team 编排 / 220+ 行大包同产同读）+ 件 ⑥（`publint` / `assertInstalledTree` / `!!js` & 平面隔离 / 代理对齐 / 8 种 `stream-fault` + Nightly 升格）+ 文档 / Note / 归档收口 | 待落 | — |
 
 ## 判据形状

@@ -47,6 +47,32 @@ interface SubagentsLike {
   namesOf?(agent: unknown): { readonly self?: string; readonly parent?: string }
 }
 
+interface InspectorLike {
+  publish?(topic: string, payload: Readonly<Record<string, unknown>>): void
+}
+
+function publishGuardHit(
+  ctx: Context,
+  rule: string,
+  exec: Readonly<ToolExecution>,
+  id: { readonly preset?: string | null; readonly isSubagent: boolean },
+  reason: string,
+): void {
+  const inspector = ctx.get('inspector' as never) as InspectorLike | undefined
+  if (typeof inspector?.publish !== 'function') return
+  try {
+    inspector.publish('deep-research:guard', {
+      rule,
+      tool: exec.name,
+      preset: id.preset ?? null,
+      isSubagent: id.isSubagent,
+      reason: reason.slice(0, 240),
+    })
+  } catch {
+    /* @silent-catch: inspector 仅作调试态可选遥测；发送失败绝不得干扰单调守卫拒绝 */
+  }
+}
+
 const NODE_DISK_IO: GuardDiskIo = {
   existsSync,
   readTextSync(path: string): string | null {
@@ -159,28 +185,43 @@ export function apply(ctx: Context, deps: { io?: GuardDiskIo } = {}): void {
         ...(id.preset === undefined ? {} : { preset: id.preset }),
         isSubagent: id.isSubagent,
       })
-      if (teamBlock !== null) return teamBlock
+      if (teamBlock !== null) {
+        publishGuardHit(ctx, 'team-tool', exec, id, teamBlock)
+        return teamBlock
+      }
 
       // 沙箱升级不是研究角色的路径（BUG-505）：产物一律住 run 工作区，升级 = 把围栏换成宿主全权。
       const escalationBlock = validateSandboxEscalationGuard(exec.name, exec.arguments as Record<string, unknown> | undefined)
-      if (escalationBlock !== null) return escalationBlock
+      if (escalationBlock !== null) {
+        publishGuardHit(ctx, 'sandbox-escalation', exec, id, escalationBlock)
+        return escalationBlock
+      }
 
       const cwd = sessionCwdOf(ctx, exec)
       if (exec.name === 'write' || exec.name === 'edit') {
         const target = normalizeGuardPath((exec.arguments as Record<string, unknown> | undefined)?.file_path, cwd)
         if (target !== null && id.preset === 'method-editor' && isMethodEditorRestrictedTarget(target, cwd)) {
-          return '[guard:method-editor-readonly] Method Editor 仅维护研究方法库，禁止写入任何 drt_<slug>/ 研究 bundle 文件。'
+          const reason = '[guard:method-editor-readonly] Method Editor 仅维护研究方法库，禁止写入任何 drt_<slug>/ 研究 bundle 文件。'
+          publishGuardHit(ctx, 'method-editor-readonly', exec, id, reason)
+          return reason
         }
         if (target !== null && callerIsCritic(ctx, exec) && isCriticRestrictedTarget(target, cwd)) {
-          return '[guard:critic-readonly] Critic / claim-verdict 角色在 drt_<slug>/ 内仅允许写入 review.md 或 review/readiness.json（其余 bundle 工件、计划、证据与终稿均只读）。'
+          const reason = '[guard:critic-readonly] Critic / claim-verdict 角色在 drt_<slug>/ 内仅允许写入 review.md 或 review/readiness.json（其余 bundle 工件、计划、证据与终稿均只读）。'
+          publishGuardHit(ctx, 'critic-readonly', exec, id, reason)
+          return reason
         }
       }
       if (exec.name === 'present') {
-        return validatePresentGuard({
+        const reason = validatePresentGuard({
           args: exec.arguments as Record<string, unknown> | undefined,
           ...(cwd === undefined ? {} : { cwd }),
           io,
-        }) ?? undefined
+        })
+        if (reason !== null) {
+          publishGuardHit(ctx, 'present-prereq', exec, id, reason)
+          return reason
+        }
+        return undefined
       }
       return undefined
     })

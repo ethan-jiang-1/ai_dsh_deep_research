@@ -14,7 +14,8 @@
 // 用法：source tools/env.sh && DSH_SMOKE_REAL=1 node checks/smoke/preset.e2e.mjs [--port 3099]
 
 import { withModelKey } from '../lib/shared/env.mjs';
-import { authenticate, bootWeb, makeRpc } from '../lib/shared/web-harness.mjs';
+import { authenticate, bootWeb, makeRpc, readLatestStartupLogTail } from '../lib/shared/web-harness.mjs';
+import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync } from 'node:fs';
 import { join, resolve, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -149,6 +150,8 @@ const boot = async () => {
     }
     const leak = await reclaimPort(PORT);
     if (leak !== null) console.error(`[preset.e2e] ${leak}`);
+    const startupTail = readLatestStartupLogTail(bootHome);
+    if (startupTail !== null) console.error(startupTail);
     throw e;
   }
 };
@@ -176,6 +179,27 @@ try {
     const bootHtml = await bootPage.text();
     if (!(bootHtml.includes('dsh-deep-research-pack/client.js') || bootHtml.includes('"dsh-deep-research-pack"')))
       throw new Error('模块表未枚举本包 client 半（served 缺席——host healthy, UI empty 的装配面形态）');
+  });
+
+  // ⓪b pluginInventory/list：DSH 0.2.2 运行态清单必须显示本包全员 active、零失败/阻塞项与零 broken preset
+  await check('pluginInventory/list：本包全部激活且零 broken preset', async () => {
+    const inv = await rpc(base, cookie, 'pluginInventory/list', {});
+    const entries = inv?.entries ?? [];
+    if (!Array.isArray(entries) || entries.length === 0) throw new Error('pluginInventory/list 返回空条目表');
+    const packEntries = entries.filter((e) => typeof e?.moduleName === 'string' && e.moduleName.startsWith('dsh-deep-research-pack'));
+    if (packEntries.length === 0) throw new Error('pluginInventory/list 未列示任何 dsh-deep-research-pack 条目');
+    const badPack = packEntries.filter((e) => e.enabled === true && (e.fiberPhase !== 'active' || e.diagnostic !== undefined || e.meta?.error !== undefined));
+    if (badPack.length > 0) {
+      throw new Error(`本包运行态条目未全激活：${badPack.map((e) => `${e.entryId}:${e.moduleName}=${e.fiberPhase}(${e.diagnostic ?? e.meta?.error ?? ''})`).join('; ')}`);
+    }
+    const failingHost = entries.filter((e) => e.enabled === true && (e.fiberPhase === 'failed' || e.fiberPhase === 'pending'));
+    if (failingHost.length > 0) {
+      throw new Error(`存在启用但未就绪的宿主条目：${failingHost.map((e) => `${e.entryId}=${e.fiberPhase}`).join(', ')}`);
+    }
+    const brokenPresets = (inv?.agentPresets ?? []).filter((p) => [...ROLES, ...WORKERS].includes(p.id) && p.broken !== undefined);
+    if (brokenPresets.length > 0) {
+      throw new Error(`存在 broken preset：${brokenPresets.map((p) => `${p.id}:${p.broken}`).join('; ')}`);
+    }
   });
 
   // ① roster：盘上全部角色都在且零 broken
@@ -218,6 +242,69 @@ try {
       if (missing.length > 0) throw new Error(`skill 缺席：${missing.join(', ')}`);
     });
   }
+
+  // ④ --dump-config-schema：无需挂载即可导出合法 JSON Schema，且本包全部行入表、非上游 preset 零错误诊断
+  await check('--dump-config-schema：有效 JSON Schema 且本包零配置模式错误', async () => {
+    const schemaArgs = ['--import', 'tsx/esm', bin, '--profile', PROFILE, ...(NO_PATCH ? [] : ['--patch', OVERLAY]), '--dump-config-schema'];
+    const res = spawnSync(process.execPath, schemaArgs, {
+      cwd: dshSrc,
+      env: withModelKey({ DSH_HOME: bootHome }),
+      encoding: 'utf8',
+      timeout: 60_000,
+    });
+    if (res.error) throw res.error;
+    if (res.status !== 0 && res.status !== 1) {
+      throw new Error(`--dump-config-schema 异常退出 code=${String(res.status)}：${String(res.stderr ?? '').slice(-400)}`);
+    }
+    let schema;
+    try {
+      schema = JSON.parse(String(res.stdout ?? ''));
+    } catch (parseErr) {
+      throw new Error(`--dump-config-schema stdout 不是合法 JSON（exit=${res.status}）：${String(res.stderr ?? '').slice(-400)}`, { cause: parseErr });
+    }
+    const xCordis = schema?.['x-cordis'];
+    if (typeof schema?.$schema !== 'string' || typeof xCordis !== 'object' || !Array.isArray(xCordis?.entries)) {
+      throw new Error('--dump-config-schema 缺少 $schema 或 x-cordis.entries 元数据');
+    }
+    /** @type {Map<string, any>} */
+    const entryByPath = new Map(xCordis.entries.map((/** @type {any} */ e) => [e?.path, e]));
+    /** @type {Map<string, any>} */
+    const entryById = new Map(xCordis.entries.map((/** @type {any} */ e) => [e?.id, e]));
+    const expectedIds = [
+      'research-fetch-fallback',
+      'research-content',
+      'research-defaults',
+      'research-client',
+      'research-startup',
+      'research-guards',
+      ...[...ROLES, ...WORKERS].map((id) => `preset-${id}`),
+    ];
+    const missingEntries = expectedIds.filter((id) => !entryById.has(id));
+    if (missingEntries.length > 0) {
+      throw new Error(`schema entries 缺席本包条目：${missingEntries.join(', ')}`);
+    }
+    if (entryById.get('research-fetch-fallback')?.status !== 'schema') {
+      throw new Error(`research-fetch-fallback schema status=${String(entryById.get('research-fetch-fallback')?.status)}`);
+    }
+    // DSH 0.2.2-rc.5 对所有 @deepseek-ai/dsh-agent-preset（含 web-app 自带 preset-standard 等）固定报
+    // `unrecognized Loader tree carrier`，导致 complete=false / exit=1；其余诊断与本包条目必须严格为零。
+    const diags = Array.isArray(xCordis.diagnostics) ? xCordis.diagnostics : [];
+    const badDiags = diags.filter((/** @type {any} */ d) => {
+      const target = entryByPath.get(d?.path);
+      if (typeof target?.name === 'string' && target.name.startsWith('dsh-deep-research-pack')) return true;
+      if (d?.level !== 'error') return false;
+      const isKnownPresetTreeQuirk = target?.name === '@deepseek-ai/dsh-agent-preset'
+        && typeof d?.message === 'string'
+        && d.message.includes('unrecognized Loader tree carrier');
+      return !isKnownPresetTreeQuirk;
+    });
+    if (badDiags.length > 0) {
+      throw new Error(`schema 存在本包或非预期错误诊断：${badDiags.map((/** @type {any} */ d) => `${d.level}:${d.path ?? ''}:${entryByPath.get(d?.path)?.id ?? '?'}:${d.message}`).join('; ')}`);
+    }
+    if (xCordis.complete === true && res.status !== 0) {
+      throw new Error(`complete=true 但 exit=${res.status}: ${String(res.stderr ?? '').slice(-300)}`);
+    }
+  });
 } finally {
   // 双保险：先按进程拓扑杀（组杀），再按**端口**收割并验证——后者才是本修复的判据
   try { if (child.pid !== undefined) process.kill(-child.pid, 'SIGTERM'); else child.kill('SIGTERM') } catch { child.kill('SIGTERM') }

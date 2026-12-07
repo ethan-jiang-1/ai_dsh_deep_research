@@ -749,3 +749,61 @@ test('BUG-632 guards：post-execute 纠偏注入不得伪装 source.kind="user" 
     await ctx.fiber.dispose()
   }
 })
+
+test('guards ⑤（inspector 可选遥测）：仅当 ctx.inspector 在场时发布 deep-research:guard，缺失或抛错绝不放行被拒工具', async () => {
+  // 1. 缺席 inspector 时守卫正常阻断、零报错
+  const cwd1 = makeWorkspace()
+  const h1 = await createRuntimeHarness(cwd1)
+  try {
+    const critic = h1.makeAgent('a-insp-absent', { preset: 'critic' })
+    const blocked = await h1.runTool('write', { file_path: 'drt_demo/final.md', content: 'x' }, critic)
+    assert.equal(blocked.isError, true)
+    assert.equal(h1.counts.write, 0)
+  } finally {
+    await h1.ctx.fiber.dispose()
+  }
+
+  // 2. inspector 在场时发布结构化 deep-research:guard 遥测事件
+  const cwd2 = makeWorkspace()
+  const h2 = await createRuntimeHarness(cwd2)
+  /** @type {Array<{ topic: string, payload: Record<string, unknown> }>} */
+  const events = []
+  try {
+    h2.ctx.provide('inspector', {
+      publish(topic, payload) {
+        events.push({ topic, payload })
+      },
+    })
+    const critic = h2.makeAgent('a-insp-present', { preset: 'critic' })
+    const blocked = await h2.runTool('write', { file_path: 'drt_demo/final.md', content: 'x' }, critic)
+    assert.equal(blocked.isError, true)
+    assert.equal(h2.counts.write, 0)
+    assert.equal(events.length, 1)
+    assert.equal(events[0].topic, 'deep-research:guard')
+    assert.equal(events[0].payload.rule, 'critic-readonly')
+    assert.equal(events[0].payload.tool, 'write')
+    assert.equal(events[0].payload.preset, 'critic')
+    assert.equal(events[0].payload.isSubagent, false)
+    assert.match(String(events[0].payload.reason), /\[guard:critic-readonly\]/)
+  } finally {
+    await h2.ctx.fiber.dispose()
+  }
+
+  // 3. inspector.publish 抛错时单调守卫仍拒绝，绝不向外泄漏或放行工具
+  const cwd3 = makeWorkspace()
+  const h3 = await createRuntimeHarness(cwd3)
+  try {
+    h3.ctx.provide('inspector', {
+      publish() {
+        throw new Error('inspector buffer full')
+      },
+    })
+    const critic = h3.makeAgent('a-insp-boom', { preset: 'critic' })
+    const blocked = await h3.runTool('write', { file_path: 'drt_demo/evidence/e1.md', content: VALID_EVIDENCE }, critic)
+    assert.equal(blocked.isError, true)
+    assert.match(blocked.error?.message ?? '', /\[guard:critic-readonly\]/)
+    assert.equal(h3.counts.write, 0)
+  } finally {
+    await h3.ctx.fiber.dispose()
+  }
+})
