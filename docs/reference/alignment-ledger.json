@@ -445,6 +445,25 @@
       ]
     },
     {
+      "source": ".jscpd.json",
+      "owns": "以 token 与行数阈值强制禁止重复代码块堆积（替代静态文件行数上限）。",
+      "verdict": "adopted",
+      "landing": [
+        ".jscpd.json",
+        "docs/contracts/code-discipline.md"
+      ]
+    },
+    {
+      "source": ".oxlintrc.json",
+      "owns": "全仓双速 Oxlint 规则正本（typeAware + sonarjs + stylistic/max-len + react-hooks，以及测试目录豁免项）。",
+      "verdict": "adapted",
+      "landing": [
+        ".oxlintrc.json",
+        ".oxlintrc.staged.json",
+        "docs/contracts/code-discipline.md"
+      ]
+    },
+    {
       "source": ".github/AGENTS.md",
       "owns": "Windows 任务跑在 Windows runner（`windows-*` 标签）下并使用原生 `pwsh`",
       "verdict": "na",
@@ -1124,6 +1143,43 @@
       "landing": [
         "checks/verify/verify.mjs",
         "docs/testing.md"
+      ]
+    },
+    {
+      "source": "scripts/verify-client-domain-graph.ts",
+      "owns": "src/client/ 三层单向域拓扑守卫：Layer 0 (contract/locales) <- Layer 1 (<domain>/ 禁兄弟域互调) <- Layer 2 (apply/index)。",
+      "verdict": "adopted",
+      "landing": [
+        "checks/lib/repo/client-domain-graph.mjs",
+        "tests/checks/repo/client-domain-graph.test.mjs"
+      ]
+    },
+    {
+      "source": "scripts/verify-export-jsdoc.ts",
+      "owns": "package.json#exports 可达非协议公开导出的 JSDoc 完备性守卫（restrictedPackages 语义）。",
+      "verdict": "adopted",
+      "landing": [
+        "checks/lib/repo/export-jsdoc.mjs",
+        "checks/lib/repo/export-jsdoc-scan.mjs",
+        "tests/checks/repo/export-jsdoc.test.mjs"
+      ]
+    },
+    {
+      "source": "scripts/verify-no-unknown-casts.ts",
+      "owns": "AST 语法 token 指纹棘轮：冻结存量 as unknown 强转，禁止新增并在清理后要求 --prune 销账。",
+      "verdict": "adapted",
+      "landing": [
+        "checks/lib/repo/no-unknown-casts.mjs",
+        "checks/no-unknown-casts-baseline.json",
+        "tests/checks/repo/no-unknown-casts.test.mjs"
+      ]
+    },
+    {
+      "source": "scripts/verify-node-next-types.ts",
+      "owns": "以真实外部 NodeNext tsc --noEmit --skipLibCheck false 验证包 exports.*.types 消费兼容性。",
+      "verdict": "adapted",
+      "landing": [
+        "checks/smoke/pack.e2e.mjs"
       ]
     },
     {

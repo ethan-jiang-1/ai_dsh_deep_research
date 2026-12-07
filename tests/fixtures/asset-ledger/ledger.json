@@ -273,12 +273,32 @@
       "sunset": "随门禁/台账合同退役"
     },
     {
+      "path": "tests/checks/repo/language-discipline.test.mjs",
+      "domain": "checks",
+      "lane": "checks",
+      "class": "check-gate",
+      "cost": "fast-inproc",
+      "uniqueClaim": "language-discipline.test.mjs — 全仓语言宪法与「零新增 .mjs/.js/.cjs/.sh」停血守卫。",
+      "oracleType": "structured",
+      "sunset": "随门禁/台账合同退役"
+    },
+    {
       "path": "tests/checks/repo/navigability-contract.test.mjs",
       "domain": "checks",
       "lane": "checks",
       "class": "check-gate",
       "cost": "fast-inproc",
       "uniqueClaim": "可驾驭性契约回归（D23 判据可检验化的机械面；条目 Note = notes/implemented/process/2026-10-05-project-navigability-phase1.md）。",
+      "oracleType": "canonical",
+      "sunset": "随门禁/台账合同退役"
+    },
+    {
+      "path": "tests/checks/repo/no-unknown-casts.test.mjs",
+      "domain": "checks",
+      "lane": "checks",
+      "class": "check-gate",
+      "cost": "fast-inproc",
+      "uniqueClaim": "no-unknown-casts.test.mjs — tests/**/*.ts{,x} 中 `as unknown` / `<unknown>` 词法指纹棘轮。",
       "oracleType": "canonical",
       "sunset": "随门禁/台账合同退役"
     },

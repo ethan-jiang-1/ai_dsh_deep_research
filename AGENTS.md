@@ -11,7 +11,7 @@ DSH Deep Research 插件：唯一自写包 [`packages/deep-research-pack`](packa
 2. **按改动面直达 owner**：
    - 改插件包（`presets/`、`content/`、`src/`）：[packages/deep-research-pack/AGENTS.md](packages/deep-research-pack/AGENTS.md) · [docs/contracts/presets.md](docs/contracts/presets.md) · [docs/contracts/client-ui.md](docs/contracts/client-ui.md) · [docs/contracts/data-model.md](docs/contracts/data-model.md)；
    - 改 run 通道 / 排障：[docs/guides/run-ops.md](docs/guides/run-ops.md)；改发布 / 入库：[docs/contracts/release.md](docs/contracts/release.md) · [docs/contracts/git-boundary.md](docs/contracts/git-boundary.md)；
-   - 改流程 / 治理 / 目录归属：[docs/policy.md](docs/policy.md)（需跨轮澄清才走 `_backlog/`，Backlog 不是实施前置门）。
+   - 改流程 / 治理 / 目录归属：[docs/policy.md](docs/policy.md) · 语言/Lint/停血规范：[code-discipline.md](docs/contracts/code-discipline.md)（需跨轮澄清才走 `_backlog/`，Backlog 不是实施前置门）。
 3. **按改动面选验证与收尾**：[docs/testing.md](docs/testing.md)（L0–L4 五面与三环四账五关）· [docs/guides/dev-loop.md](docs/guides/dev-loop.md)（任务型路由表、门禁分层与收尾五件；持久决定需显式评审才在 [notes/proposed/](notes/proposed/) 建立 RFC）。
 
 **工作流速览**：`_backlog` 推敲 → 定性（`待落地` 不是授权；`修复就绪` = P1/P2 修复授权，P0/触面走等人拍板）→ 落地（[dev-loop.md](docs/guides/dev-loop.md)）→ 机械不跳 + 按风险对抗自审（[reviewing-a-delivery](.agents/skills/reviewing-a-delivery/SKILL.md)）→ 归档与载体同变更。
@@ -22,7 +22,7 @@ DSH Deep Research 插件：唯一自写包 [`packages/deep-research-pack`](packa
 | 路径 | 职责与直达入口 |
 |---|---|
 | [`README.md`](README.md) · [`CONTRIBUTING.md`](CONTRIBUTING.md) | 人类门面与开源贡献指南（完整安装合同 = [`_dist/安装手册.md`](_dist/安装手册.md)） |
-| [`packages/deep-research-pack/`](packages/deep-research-pack/AGENTS.md) | 唯一自写包：`presets/` + `workers/` + `content/`（随包只读研究手册与 run 模板）+ `cordis.patch.yml` + `src/{index.ts,host,content,startup,defaults,fetch-fallback,guards,client,lib,method-library-tool.ts,method-library-io.ts,session-log-fallback.ts,session-title-fallback.ts}`（驾驶舱正本 = [client-ui.md](docs/contracts/client-ui.md)）+ `scripts/doctor.mjs`（只读） |
+| [`packages/deep-research-pack/`](packages/deep-research-pack/AGENTS.md) | 唯一自写包：`presets/` + `workers/` + `content/`（随包只读研究手册与 run 模板）+ `cordis.patch.yml` + `src/{index.ts,host,content,startup,defaults,fetch-fallback,guards,client,lib,doctor,method-library-tool.ts,method-library-io.ts,session-log-fallback.ts,session-title-fallback.ts}`（驾驶舱正本 = [client-ui.md](docs/contracts/client-ui.md)）+ `scripts/doctor.mjs`（只读转发壳） |
 | [`docs/`](docs/README.md) | 现行架构与合同（最大 2 层、零数字前缀）：顶层 5 锚点（`README` / `AGENTS` / `architecture` / `testing` / `policy`）+ `contracts/` + `guides/` + `reference/`（含 3 份 `.generated.md` 自动参考） |
 | [`notes/`](notes/AGENTS.md) | 开发记忆与决策理由：`proposed/`（需评审 RFC）→ `implemented/`（活决定）→ `archived/`（冻结，含事故复盘）；`rejected/`（否决+重启条件） |
 | [`_backlog/`](_backlog/AGENTS.md) | 问题澄清与证据池：`issues/`、`bugs/`、`research/`、`methods/`、[`triggers.md`](_backlog/triggers.md)、`_archived/`（手册 = [_backlog/README.md](_backlog/README.md)） |

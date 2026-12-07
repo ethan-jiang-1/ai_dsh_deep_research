@@ -185,3 +185,14 @@ test('change-scope-route: 改 src/client/** 必须路由嵌套子目录 tests/co
   );
   assert.equal(plan.testPatterns.includes('tests/cockpit/client/*.spec.mjs'), false, '禁止单星 glob 漏跑子目录测试');
 });
+
+test('change-scope-route: 改非 TS 脚本/停血清单路由 language-discipline；改 tests/**/*.ts 或基线路由 no-unknown-casts', () => {
+  for (const file of ['checks/language-legacy-scripts.json', 'tools/env.sh', 'tests/foo/new-script.mjs']) {
+    const plan = routePreCommitScope([file]);
+    assert.ok(plan.testPatterns.includes('tests/checks/repo/language-discipline.test.mjs'), `${file} 必须路由 language-discipline`);
+  }
+  for (const file of ['tests/pack/dsh-host-bench-helpers.ts', 'checks/no-unknown-casts-baseline.json']) {
+    const plan = routePreCommitScope([file]);
+    assert.ok(plan.testPatterns.includes('tests/checks/repo/no-unknown-casts.test.mjs'), `${file} 必须路由 no-unknown-casts`);
+  }
+});

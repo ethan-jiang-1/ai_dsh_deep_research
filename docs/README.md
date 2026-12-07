@@ -59,6 +59,7 @@
 | [run-forms.md](./contracts/run-forms.md) | M1–M3 形态、六轴 owner 与首屏工作区 |
 | [git-boundary.md](./contracts/git-boundary.md) | Git 入库三问、tracked 生成物与跨环境 |
 | [runtime-layout.md](./contracts/runtime-layout.md) | `runtime/` 四桶契约、写入隔离与清理边界 |
+| [code-discipline.md](./contracts/code-discipline.md) | 全仓代码语言宪法、双速 Lint/JSCPD、闭集例外与停血守卫 |
 
 ### 3. 操作手册（`guides/`）
 

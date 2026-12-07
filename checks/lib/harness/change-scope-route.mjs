@@ -139,6 +139,8 @@ export function routePreCommitScope(stagedFiles, opts = {}) {
   let hasVendor = false;
   let hasWriteBoundary = false;
   let hasTests = false;
+  let hasScriptOrLegacy = false;
+  let hasTestTsOrUnknownBaseline = false;
 
   for (const f of files) {
     if (
@@ -209,6 +211,16 @@ export function routePreCommitScope(stagedFiles, opts = {}) {
         tests.add(f);
       }
     }
+    if (
+      (/\.(?:[cm]?js|sh)$/.test(f) && !f.startsWith('vendor/') && !f.startsWith('packages/deep-research-pack/lib/'))
+      || f === 'checks/language-legacy-tests.json'
+      || f === 'checks/language-legacy-scripts.json'
+    ) {
+      hasScriptOrLegacy = true;
+    }
+    if ((f.startsWith('tests/') && /\.tsx?$/.test(f)) || f === 'checks/no-unknown-casts-baseline.json') {
+      hasTestTsOrUnknownBaseline = true;
+    }
   }
 
   if (hasDoc) {
@@ -274,6 +286,8 @@ export function routePreCommitScope(stagedFiles, opts = {}) {
     tests.add('tests/checks/repo/script-file-size.test.mjs');
     tests.add('tests/checks/repo/navigability-contract.test.mjs');
     tests.add('tests/checks/shared/runtime-layout.test.mjs');
+    tests.add('tests/checks/repo/language-discipline.test.mjs');
+    tests.add('tests/checks/repo/no-unknown-casts.test.mjs');
   }
   if (hasCiOrRoot) {
     for (const g of DOC_GATES) gates.add(g);
@@ -294,6 +308,12 @@ export function routePreCommitScope(stagedFiles, opts = {}) {
   }
   if (hasTests) {
     tests.add('tests/checks/repo/test-placement.test.mjs');
+  }
+  if (hasScriptOrLegacy) {
+    tests.add('tests/checks/repo/language-discipline.test.mjs');
+  }
+  if (hasTestTsOrUnknownBaseline) {
+    tests.add('tests/checks/repo/no-unknown-casts.test.mjs');
   }
 
   const needBaseSanity = tests.size === 0 || hasChecksOrTools;

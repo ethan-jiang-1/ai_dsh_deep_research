@@ -34,7 +34,7 @@
 |---|---|---|---|
 | verify.mjs | L0 入口：`--only` 配置 + 按域调用 + 汇总；门禁本体住 `verify/gates/{a-docs,b-pack*,c-notes,d-vendor,e-workspace,f-repo}.mjs`（含 `b-pack-surface.mjs` 四方同步与 Host 引擎护栏），共享助手 = `verify/context.mjs` | keyless | [evaluation §L0 台账](../docs/testing.md) |
 
-根面（不分组的配置与指令件）：`doc-budgets.json`（常驻文档 UTF-8 字节上限，被 doc-budgets 门禁消费，正本即自身）、`archived-note-pointers.json`（活面→notes/archived 链接的历史指针登记簿，被 archived-note-pointer 门禁消费，正本即自身）、`test-path-redirects.json`（搬家路径重定向登记簿：旧路径→新路径，被 md-links 消费，正本即自身）、`checkjs-baseline.json`（Node 面测试件 checkJs 棘轮基线：逐文件诊断数与总量，被 tests-typecheck 消费，降基线 = `node tools/test/checkjs-baseline.mjs --lower`）、`checkjs-client-baseline.json`（客户端测试面 `tests/cockpit/**` checkJs 棘轮基线，被 tests-typecheck 消费，降基线 = `node tools/test/checkjs-baseline.mjs --client --lower`）、`type-escape-baseline.json`（`packages/deep-research-pack/src/` 非缝层类型逃逸棘轮基线与 `dsh-seam.ts` 封顶，被 semantic-guardrails 消费）、`README.md`（本索引）、`AGENTS.md`（子树常设指令：新门禁流程、范围纪律、命名即层）。
+根面（不分组的配置与指令件）：`doc-budgets.json`（常驻文档 UTF-8 字节上限，被 doc-budgets 门禁消费，正本即自身）、`archived-note-pointers.json`（活面→notes/archived 链接的历史指针登记簿，被 archived-note-pointer 门禁消费，正本即自身）、`test-path-redirects.json`（搬家路径重定向登记簿：旧路径→新路径，被 md-links 消费，正本即自身）、`checkjs-baseline.json`（Node 面测试件 checkJs 棘轮基线：逐文件诊断数与总量，被 tests-typecheck 消费，降基线 = `node tools/test/checkjs-baseline.mjs --lower`）、`checkjs-client-baseline.json`（客户端测试面 `tests/cockpit/**` checkJs 棘轮基线，被 tests-typecheck 消费，降基线 = `node tools/test/checkjs-baseline.mjs --client --lower`）、`type-escape-baseline.json`（`packages/deep-research-pack/src/` 非缝层类型逃逸棘轮基线与 `dsh-seam.ts` 封顶，被 semantic-guardrails 消费）、`language-legacy-tests.json`（`tests/**/*.mjs` 只减不增过渡停血清单，被 language-discipline 消费）、`language-legacy-scripts.json`（`{checks,tools,probes}/**/*.mjs` 只减不增过渡停血清单，被 language-discipline 消费）、`no-unknown-casts-baseline.json`（`tests/**/*.ts{,x}` `as unknown` 词法指纹棘轮基线，被 no-unknown-casts 消费）、`README.md`（本索引）、`AGENTS.md`（子树常设指令：新门禁流程、范围纪律、命名即层）。
 
 ## smoke/（分级冒烟）
 
@@ -268,3 +268,5 @@
 | lib/repo/client-domain-graph.mjs | client-domain-graph.test | `src/client/` 三层单向域拓扑守卫核（TS AST 抽取静态/动态相对引用，禁兄弟域互调、Layer 0 倒灌与非装配越界） |
 | lib/repo/export-jsdoc.mjs | export-jsdoc.test | `package.json#exports` 可达公开 API 的 JSDoc 完备性守卫核（入口协调，`restrictedPackages`） |
 | lib/repo/export-jsdoc-scan.mjs | export-jsdoc、export-jsdoc.test | 公开导出 JSDoc AST 解析与单作用域声明完备性扫描器 |
+| lib/repo/language-discipline.mjs | language-discipline.test | 全仓 `.mjs`/`.js`/`.cjs`/`.sh` 零新增停血线与只减不增过渡清单核 |
+| lib/repo/no-unknown-casts.mjs | no-unknown-casts.test | 测试树 `as unknown` / `<unknown>` AST 语法指纹棘轮核（支持 `--prune` 销账） |
