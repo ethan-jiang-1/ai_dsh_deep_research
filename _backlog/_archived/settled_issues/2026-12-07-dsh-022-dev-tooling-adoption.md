@@ -1,17 +1,17 @@
 ---
-status: 待落地
+status: 已结
 opened: 2026-12-07
 ---
 
 # 推敲：落地 DSH 0.2.2 原生开发、观测与测试「五件套」
 
-> 立卡：2026-12-07 ｜ 状态：待落地 ｜ 类型：Task ｜ 结论倾向：现在做 ｜ 可关闭：否
-> 去向：implemented — `notes/implemented/testing/2026-12-07-dsh-022-dev-tooling-adoption.md`（交付验收与归档同变更落盘，业务验收 owner = Repo Owner）
+> 立卡：2026-12-07 ｜ 状态：已结（2026-12-07，3 批全量交付并归档） ｜ 类型：Task ｜ 结论倾向：现在做 ｜ 可关闭：是
+> 去向：implemented — [2026-12-07-dsh-022-dev-tooling-adoption.md](../../../notes/implemented/testing/2026-12-07-dsh-022-dev-tooling-adoption.md)（业务验收 owner = Repo Owner）
 
 **问题与期望结果：** 本仓 `vendor/dsh` 升级至 `dsh-v0.2.2-rc.5` 后，回溯全仓 690 张历史逃逸缺陷（含 9 张 P0 + 223 张 P1）发现，单测与真宿主整壳/在飞运行态脱节、浏览器冒烟漏拦 `console.warn`、Host 夹具停留在 V1 线协议、子进程未清洗代理变量、L4 崩溃恢复长期靠人肉走查。用户已拍板按 3 批落地最顺手、零 Vitest 侵入的 DSH 0.2.2 原生「五件套」，直接落进 `tools/`、`probes/`、`checks/`、`tests/`。
 **当前情况：** 三轮调研已完成并定性，见 [dsh-022-dev-tooling-audit](../research/dsh-022-dev-tooling-audit/README.md)（特别是 [690 张历史缺陷回溯与五件套蓝图](../research/dsh-022-dev-tooling-audit/2026-12-07-historical-bug-retrospective-shortlist.md)）。
 **未决问题：** 无（方案、落点与 3 批节奏已由用户显式拍板「全部按 3 批立卡开干」）。
-**下一步：** 按下方 3 批切片台账逐批先红后绿实施、验证并收口。
+**下一步：** 已全量交付并随研究题同变更归档，无后续待办。
 
 ## 已知与未决
 
@@ -40,8 +40,8 @@ opened: 2026-12-07
 |---|---|---|---|
 | Batch 0 | 立卡 + 研究题定性入链 | 已落 | `ff0ac599` |
 | Batch 1 | 件 ①（`--inspector` / `startup-*.log` / `formatSessionMarkdown`）+ 件 ②（四重绊线 / `pinBrowserClock` / `isDraggableAt` / WS 断连 / 8 代理变量清洗） | 已落 | `79494da0`（29 门 + 137/137 绿） |
-| Batch 2 | 件 ③（`dsh-tool-testkit` / V4 `session-format-catalog` / KV-Cache 守卫 + 顺手捕获修复 `health.ts` V4 `message.isError` 漏读）+ 件 ④（崩溃播种 / `dsh-llm-replay` 外科回放 / `llm/stream` 屏障） | 已落 | `pnpm lint` + `pnpm typecheck` + `pnpm verify` + 全套回归绿 |
-| Batch 3 | 件 ⑤（构建产物级 jsdom 整壳装配 / 8 语种全集 / 2 条入口 AST 规则）+ 文档与账本收口 | 待实施 | 待补 |
+| Batch 2 | 件 ③（`dsh-tool-testkit` / V4 `session-format-catalog` / KV-Cache 守卫 + 顺手捕获修复 `health.ts` V4 `message.isError` 漏读）+ 件 ④（崩溃播种 / `dsh-llm-replay` 外科回放 / `llm/stream` 屏障） | 已落 | `ff65acae`（49 门 + 740/740 绿） |
+| Batch 3 | 件 ⑤（构建产物级 jsdom 整壳装配 / 8 语种全集 / 2 条入口 AST 规则）+ 文档、Note 与账本收口归档 | 已落 | 全量 `build` + `typecheck` + `lint` + `test` + `test:vendor` + `verify` 全绿 |
 
 ## 判据形状
 

@@ -773,6 +773,16 @@
       "sunset": "随门禁/台账合同退役"
     },
     {
+      "path": "tests/cockpit/client/assembled-client-boot.spec.mjs",
+      "domain": "cockpit",
+      "lane": "spec",
+      "class": "unit-pure",
+      "cost": "fast-inproc",
+      "uniqueClaim": "assembled-client-boot.spec.mjs — 构建产物级 jsdom 整壳装配与 HMR 回归（Batch 3 件 ⑤）。",
+      "oracleType": "canonical",
+      "sunset": "随被测模块删除"
+    },
+    {
       "path": "tests/cockpit/client/browser-plugin.spec.mjs",
       "domain": "cockpit",
       "lane": "spec",

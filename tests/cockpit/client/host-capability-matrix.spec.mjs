@@ -7,15 +7,25 @@
 //   4. 队员子会话观察归属与挂载期待分离（BUG-653/672）。
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
+import { readdirSync, readFileSync } from 'node:fs'
+import { dirname, join, resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { makeTranslator } from '../client-dom-helpers.mjs'
+import {
+  SHIPPED_LOCALE_IDS,
+  hasInvisibleLocaleCharacters,
+  localeTokens,
+} from '../../../vendor/dsh/scripts/shipped-locales.ts'
 import { registerResearchSidebar } from '../../../packages/deep-research-pack/src/client/research-sidebar-wiring.ts'
 import { installSessionNewOwnership, startSessionUnwrapped } from '../../../packages/deep-research-pack/src/client/session-start-ownership.ts'
 import { createDirectoryBrowseStore, isNativePickUnavailable } from '../../../packages/deep-research-pack/src/client/directory-browse.ts'
 import { parentSessionIdOf } from '../../../packages/deep-research-pack/src/client/session-observation.ts'
 import { createRightbarNav } from '../../../packages/deep-research-pack/src/client/rightbar-nav.ts'
 import { RESEARCH_HUB_PANEL_ID } from '../../../packages/deep-research-pack/src/client/keys.ts'
-import { zh } from '../../../packages/deep-research-pack/src/client/locales.ts'
+import { en, zh } from '../../../packages/deep-research-pack/src/client/locales.ts'
 import { createDshClientBench, makeObservable } from '../dsh-client-bench-helpers.ts'
+
+const PACK_DIR = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..', '..', 'packages', 'deep-research-pack')
 
 const tZh = makeTranslator(zh)
 
@@ -165,4 +175,88 @@ test('子会话矩阵 ④：观察归属回溯父会话（BUG-653）与打开资
   nav.openFinal(/** @type {any} */ ('lead-1'), 'drt_topic/final.md', /** @type {any} */ ('child-1'))
   assert.equal(opened.length, 1, '已挂载 child-1 时打开归属 lead-1 的终稿不得因 expected=lead-1 超时')
   assert.match(opened[0] ?? '', /lead-1.*final\.md/)
+})
+
+// 负例留证 2026-12-07：DSH 0.2.2 上游发货 8 语种（en/zh/ja/es/fr/de/ru/pt）；若非 zh/en 语种回退断裂或字典夹带
+// 占位符漂移 / 不可见字符（U+200B/U+FEFF），用户切换语种时将看到裸 key 或破损插值。
+// 红配方：在任一字典值中删掉 `{...}` 占位符或注入 `\u200b` → 本例立红。
+test('8 语种全集矩阵 ⑤：SHIPPED_LOCALE_IDS 全语种真实 LocaleRuntime 回退 + 占位符与不可见字符守卫', async () => {
+  assert.equal(SHIPPED_LOCALE_IDS.length, 8, '上游 SHIPPED_LOCALE_IDS 应包含 8 个发货语种')
+  const bench = await createDshClientBench()
+  try {
+    // 模拟宿主壳注册上游全部 8 个发货语种（en/zh 已内置，其余 6 语种以 en 为 fallback）；本包只注册 { zh, en }
+    for (const localeId of SHIPPED_LOCALE_IDS) {
+      if (localeId === 'en' || localeId === 'zh') continue
+      bench.locale.addLanguage({ id: localeId, label: localeId, fallback: 'en' })
+    }
+    bench.locale.register('deepResearchPack', /** @type {any} */ ({ zh, en }))
+    const t = bench.locale.bind('deepResearchPack')
+    const sampleKeys = Object.keys(zh)
+      .filter((k) => !/\{\w+\}/.test(/** @type {Record<string, string>} */ (zh)[k] ?? ''))
+      .slice(0, 12)
+    assert.ok(sampleKeys.length >= 10, '字典必须有足够无参数样例键供 8 语种全集验证')
+
+    for (const localeId of SHIPPED_LOCALE_IDS) {
+      bench.locale.setLocale(localeId)
+      for (const key of sampleKeys) {
+        const rendered = t(/** @type {any} */ (key))
+        const expected = localeId === 'zh'
+          ? /** @type {Record<string, string>} */ (zh)[key]
+          : /** @type {Record<string, string>} */ (en)[key]
+        assert.equal(
+          rendered,
+          expected,
+          `locale=${localeId} key=${key}: 非 zh 语种必须洁净回退英文，不得吐裸 key`,
+        )
+        assert.equal(hasInvisibleLocaleCharacters(rendered), false, `locale=${localeId} key=${key} 不得含不可见字符`)
+      }
+    }
+  } finally {
+    await bench.dispose()
+  }
+
+  // 客户端字典 zh/en 全键插值占位符（{...}）与研究斜杠命令（/research-*）对齐 + 零不可见字符
+  const placeholderAndCmdTokens = (/** @type {string} */ text) =>
+    localeTokens(text).filter((tok) => tok.startsWith('{') || tok.startsWith('/research-'))
+  const zhKeys = Object.keys(zh).sort()
+  const enKeys = Object.keys(en).sort()
+  assert.deepEqual(zhKeys, enKeys, 'src/client/locales.ts 的 zh 与 en 键集必须完全一致')
+  for (const key of zhKeys) {
+    const zVal = /** @type {Record<string, string>} */ (zh)[key] ?? ''
+    const eVal = /** @type {Record<string, string>} */ (en)[key] ?? ''
+    assert.equal(hasInvisibleLocaleCharacters(zVal), false, `zh.${key} 含不可见字符`)
+    assert.equal(hasInvisibleLocaleCharacters(eVal), false, `en.${key} 含不可见字符`)
+    assert.deepEqual(
+      placeholderAndCmdTokens(zVal),
+      placeholderAndCmdTokens(eVal),
+      `src/client/locales.ts key=${key} 的插值占位符或 /research-* 命令 token 在 zh 与 en 间漂移`,
+    )
+  }
+
+  // 全部随包 locale*/{en,zh}.json 元数据字典同样零不可见字符且占位符一致
+  const localeDirs = readdirSync(PACK_DIR, { withFileTypes: true })
+    .filter((d) => d.isDirectory() && (d.name === 'locale' || d.name.startsWith('locale-')))
+    .map((d) => d.name)
+    .sort()
+  assert.ok(localeDirs.length >= 1, 'pack 必须存在 locale* 目录')
+  for (const dir of localeDirs) {
+    const enJson = JSON.parse(readFileSync(join(PACK_DIR, dir, 'en.json'), 'utf8'))
+    const zhJson = JSON.parse(readFileSync(join(PACK_DIR, dir, 'zh.json'), 'utf8'))
+    const walk = (/** @type {unknown} */ a, /** @type {unknown} */ b, /** @type {string} */ path) => {
+      if (typeof a === 'string' && typeof b === 'string') {
+        assert.equal(hasInvisibleLocaleCharacters(a), false, `${dir}/en.json ${path} 含不可见字符`)
+        assert.equal(hasInvisibleLocaleCharacters(b), false, `${dir}/zh.json ${path} 含不可见字符`)
+        assert.deepEqual(localeTokens(a), localeTokens(b), `${dir} ${path} 占位符 token 漂移`)
+        return
+      }
+      if (a !== null && b !== null && typeof a === 'object' && typeof b === 'object') {
+        const aRec = /** @type {Record<string, unknown>} */ (a)
+        const bRec = /** @type {Record<string, unknown>} */ (b)
+        for (const k of Object.keys(aRec)) {
+          if (k in bRec) walk(aRec[k], bRec[k], `${path}.${k}`)
+        }
+      }
+    }
+    walk(enJson, zhJson, dir)
+  }
 })

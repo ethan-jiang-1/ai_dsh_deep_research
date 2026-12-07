@@ -173,7 +173,7 @@ probes/
 | 不满转接 | `rerun-triage-probe` | 真模型；五条行为 |
 | Critic 核查校准（TPR/TNR/异源） | `critic-calibration-probe` | 真模型；埋雷校准集 + `--baseline` 防抵消 |
 | 驾驶舱交互/页签/发送 | `cdp-probe` | 连已起 GUI；`--ask` 按会话档 |
-| run 现场（状态/会话/交付投影） | `analyze/` 域（watch-run / session-events / run-dashboard / bundle-sessions …） | 只读取证，不判裁决；索引看域分组 |
+| run 现场（状态/会话/交付投影） | `analyze/` 域（watch-run / session-events / run-dashboard / bundle-sessions / live-incident / run-trajectory …） | 只读取证，不判裁决；`live-incident` 自动采集脱敏 `startup-*.log`；`run-trajectory --markdown` 复用原生 `formatSessionMarkdown`；需要深挖实时 RPC/HTTP 时用 `node tools/channel/run-driver.mjs up --inspector`（opt-in 挂载 DSH 0.2.2 Inspector 三合一观测栈，默认关） |
 | LLM 流取证 | `llm-stream-tee` | 仪器；不判 PASS/FAIL |
 | 并发/竞态、重启恢复、安装组合 | —（暂无专用探针） | 现有证据 = L1/L2 / client-load / 真 run；补探针时优先考虑 |
 

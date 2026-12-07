@@ -184,9 +184,9 @@ status——材料的状态就是题的状态。
 
 | 研究题 | 一句话 |
 |---|---|
-| [dsh-022-dev-tooling-audit/](dsh-022-dev-tooling-audit/README.md) | DSH `0.2.2-rc.5` 测试、探针、检测、端到端与日志侦测能力盘点、深挖与五件套蓝图 |
+| （当前无活跃研究题） | — |
 
-最近归档 = [DSH 0.2.1 → 0.2.2 升级评估与风险摸底](../_archived/research/dsh-022-upgrade-assessment/README.md)（2026-12-06）。
+最近归档 = [DSH 0.2.2 测试、探针、检测、端到端与日志侦测能力借鉴调研](../_archived/research/dsh-022-dev-tooling-audit/README.md)（2026-12-07）。
 
 归档题名见 [_archived/research/README.md](../_archived/research/README.md)；本页只列活跃题名，不重复逐文件清单，也不抄状态（状态正本 = 题名页）。
 

@@ -217,7 +217,7 @@
 基于 `BUG-515..639` 六波探索逃逸复盘（依据 = [质量架构 v2 Note](../notes/implemented/testing/2026-12-05-quality-architecture-v2.md)），本仓在 D54–D62 基础上追加四条工程铁律并冻结新增纯文档/元数据 L0 门禁：
 
 1. **编译器语义墙与唯一防腐缝（`dsh-seam.ts`）**：`pack-deps` 进 L0 `verify` 与 Push CI 产物闭包；`semantic-guardrails` 经真实 `ts.TypeChecker` 锁死 `src/` 类型逃逸棘轮（`checks/type-escape-baseline.json`，新文件与增量 0 容忍；外部 DSH 适配集中于受审 `src/{client,host}/dsh-seam.ts`）、BOM-safe JSON 读入口、大小写无关 `.md` 判定与跨进程文件锁同构契约。
-2. **成功之坑（真 DSH 运行时夹具 + 双面类型棘轮）**：新增客户端/Host 测试优先装配 [dsh-client-bench-helpers.ts](../tests/cockpit/dsh-client-bench-helpers.ts)（真 `LayoutController` / `SlotRegistry` / `LocaleRuntime`）与 [dsh-host-bench-helpers.ts](../tests/pack/dsh-host-bench-helpers.ts)（真 `SessionStore` / `SessionTitleService` + 经 `session-format-v0-to-v1` 校验的规范 wire 事件构造器），禁止手写虚构宿主字段的影子 Stub；`tests/cockpit/**` 由 `tsconfig.tests-client.json` + `checks/checkjs-client-baseline.json` 独立棘轮把守（新文件 0 诊断），高危交互机以 `fast-check` 操作序列属性测试锁死不变量。
+2. **成功之坑（真 DSH 运行时夹具 + 双面类型棘轮）**：新增客户端/Host 测试优先装配 [dsh-client-bench-helpers.ts](../tests/cockpit/dsh-client-bench-helpers.ts)（真 `LayoutController` / `SlotRegistry` / `LocaleRuntime`）与 [dsh-host-bench-helpers.ts](../tests/pack/dsh-host-bench-helpers.ts)（真 `SessionStore` / `SessionTitleService` + 经 `session-format-catalog` V4 `encodeCurrentEvent` 校验的规范 wire 事件构造器），禁止手写虚构宿主字段的影子 Stub；`tests/cockpit/**` 由 `tsconfig.tests-client.json` + `checks/checkjs-client-baseline.json` 独立棘轮把守（新文件 0 诊断），高危交互机以 `fast-check` 操作序列属性测试锁死不变量。
 3. **诚实仪表盘与覆盖率雷达**：`asset-ledger` 的 `canonical` 判据必须命中真实 `vendor/dsh` 原语/规范语料/契约层/盘面正本（已取消 `prodImports.length >= 2` 虚高捷径）；`pnpm test:coverage:src` 按 `packages/deep-research-pack/src/**` 输出 per-file 覆盖率雷达（纯诊断，不设盲目百分比硬红线）；`client-load.entry` 仅在真实 OOM 风险时预检早退，常态高负载只告警不误判 `NOT-RUN`。
 4. **四条反虚荣北极星指标**：长期质量演进只盯 ① `src/` 非缝层类型逃逸数（只降不升）；② 真 DSH 原语测试占比；③ 合入后 7 天 P0/P1 逃逸密度（每千净增行）；④ 验证资产效率比 `LOC(tests+checks)/LOC(src)`（只控不涨，冻结纯文档/元数据 L0 门禁）。
 
@@ -229,6 +229,16 @@
 2. **真 Chromium 通用几何神谕 + 活 DOM 命中率（`client-load.entry.mjs` + `.github/workflows/client-ui.yml`）**：禁止以源码 CSS 正则作为布局/裁切/打印闭环；PR 触及 `src/client/**` 或简报样式时触发 `client-ui.yml`，在 `1280×720` / `1024×600` / `480×800` / `390×844` / `350×844` 与暗色 `@media print` 下实检溢出/压扁/`elementFromPoint` 可达性/选择器活 DOM `>= 1` 命中。
 3. **永恒 UI 扰动契约（[`ui-perturbation-contract.spec.mjs`](../tests/cockpit/shared/ui-perturbation-contract.spec.mjs)）与 7 维宿主能力矩阵（[`host-capability-matrix.spec.mjs`](../tests/cockpit/client/host-capability-matrix.spec.mjs)）**：固定检验切语言保草稿、布局切换保页码与即时 Toast、非破坏性预填、并发兄弟隔离、全离场门卫与 `{web, desktop} × {macos, windows} × {blank, active-lead, panel-open}`、wrapper 重入隔离。
 4. **抑制按 `BUG-*` 编号堆叠回归**：新 UI 缺陷优先补充到通用不变量或正交能力矩阵，而非单开散装回归脚本拉高 `LOC(tests+checks)/LOC(src)`。
+
+### 2.8 DSH 0.2.2 原生开发、观测与测试「五件套」
+
+在既有 v2/v3 防线之上，紧贴 `dsh-v0.2.2-rc.5` 新增原生能力补齐五类零 Vitest 侵入、不涨慢冒烟的工程件（决定与取舍见 [DSH 0.2.2 五件套 Note](../notes/implemented/testing/2026-12-07-dsh-022-dev-tooling-adoption.md)）：
+
+1. **现场观测三连**：`tools/channel/run-driver.mjs up --inspector`（默认关）按需挂载 `@deepseek-ai/dsh-experimental-inspector` / `session-inspector` / `client-ui-stats`；`probes/analyze/live-incident.mjs` 自动采集脱敏 `$DSH_HOME/logs/startup-*.log`；`probes/analyze/run-trajectory.mjs --markdown` 复用 `@deepseek-ai/dsh-session-log-export` 的 `formatSessionMarkdown`。
+2. **浏览器静默绊线与抗脆韧性**：`checks/lib/harness/browser-tripwire.mjs` + `playwright.mjs` 为全部 Chromium 冒烟挂接四重 `console.warn` 绊线（`web boot: warning` / `connection lost` / `gap repair` / `discontinuous`，含 reload 窗口豁免）与 `pinBrowserClock`；`checks/smoke/client-load-resilience.support.mjs` 引入上游 `window-drag/regions.ts` 的 `isDraggableAt` 拖拽区神谕与 `page.routeWebSocket` 断连恢复校验；`checks/lib/shared/env.mjs` 统一清洗大小写 `*_PROXY` 环境变量。
+3. **Host 工具流水线 + V4 线协议 + KV-Cache 前缀稳定性**：`dsh-host-bench-helpers.ts` 切换至 V4 `sessionFormatCatalog.encodeCurrentEvent`；[host-tool-pipeline.spec.mjs](../tests/pack/contract/host-tool-pipeline.spec.mjs) 复用 `@deepseek-ai/dsh-tool-testkit` + 真实 `AgentLoop` 校验 `guards/` 单调拦截、post-execute 修法钩子、`method-library-tool` 所有权、异常隔离与 `expectPrefixExtension`；`checks/smoke/l4-lite.e2e.mjs` 补齐 `cacheReadTokens > 0` 实测断言。
+4. **崩溃种盘恢复 + 外科回放 + 流中冻结屏障**：[crash-recovery-replay.spec.mjs](../tests/run/harness/crash-recovery-replay.spec.mjs) 复用 `JsonlSessionPersistence` 种盘中断的 `tool/call` 与父子冷会话 `subagent/catalog`，并组合 `@deepseek-ai/dsh-llm-replay`（`replay.override.json` `patches` / `hang+readyFile` / `{{fromRequest:<regex>}}` / `childFiles` / `assertConsumed()`）与 Cordis `llm/stream` `{ prepend: true }` 冻结屏障。
+5. **构建产物级整壳装配 + 全语种矩阵 + 入口 AST 护栏**：[assembled-client-boot.spec.mjs](../tests/cockpit/client/assembled-client-boot.spec.mjs) 经真实 `ClientModuleSystem` 加载编译产物 `lib/client.js` 校验外部依赖闭包、零 `web boot: warning` 与 HMR 卸载重载；[host-capability-matrix.spec.mjs](../tests/cockpit/client/host-capability-matrix.spec.mjs) 覆盖上游 `SHIPPED_LOCALE_IDS` 全部发货语种与占位符/不可见字符校验；[semantic-guardrails.test.mjs](../tests/checks/repo/semantic-guardrails.test.mjs) 并入函数插件入口多余运行时值导出守卫与模块顶层 `await` 禁令。
 
 #### DSH 原生测试武器库（5 类现成武器，覆盖 `vendor/dsh/packages/test-support/` 全家桶，零新依赖）
 

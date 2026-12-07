@@ -7,9 +7,10 @@ opened: 2026-12-07
 
 > 状态：已定性
 > 问题：本仓 `vendor/dsh` 升级至 `dsh-v0.2.2-rc.5`（`9c2670d3bc`，较旧钉位 `b830ec95` 跨越 15,101 次提交）后，上游在测试工具、探针、静态检测、端到端手段、日志与运行时侦测方面有哪些新增或尚未充分复用的原生能力值得借鉴进本仓？回溯本仓 690 张历史逃逸缺陷（横跨 0.2.1 与 0.2.2），最顺手、最通畅、最终应落到 `tools/` / `probes/` / `checks/` / `tests/` 的最小高杠杆组合是什么？
-> 消费者：[2026-12-07-dsh-022-dev-tooling-adoption.md](../../issues/2026-12-07-dsh-022-dev-tooling-adoption.md)
-> 产出的卡：[2026-12-07-dsh-022-dev-tooling-adoption.md](../../issues/2026-12-07-dsh-022-dev-tooling-adoption.md)
-> 结论：已通过三轮由广入深调研（全景盘点 → Agent QA 侦探深挖 → 690 张历史逃逸缺陷回溯）收敛为零 Vitest 侵入、不涨慢冒烟的 DSH 0.2.2 原生「五件套」，并按 3 批立卡进入实施（见产出的卡）。
+> 消费者：[2026-12-07-dsh-022-dev-tooling-adoption.md](../../settled_issues/2026-12-07-dsh-022-dev-tooling-adoption.md)
+> 产出的卡：[2026-12-07-dsh-022-dev-tooling-adoption.md](../../settled_issues/2026-12-07-dsh-022-dev-tooling-adoption.md)
+> 结论：已通过三轮由广入深调研（全景盘点 → Agent QA 侦探深挖 → 690 张历史逃逸缺陷回溯）收敛为零 Vitest 侵入、不涨慢冒烟的 DSH 0.2.2 原生「五件套」，并按 3 批全量交付收口（见 [Note](../../../../notes/implemented/testing/2026-12-07-dsh-022-dev-tooling-adoption.md)）。
+> 归档：2026-12-07
 
 ## 材料
 

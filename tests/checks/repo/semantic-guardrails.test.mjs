@@ -14,6 +14,22 @@ const TYPE_ESCAPE_BASELINE = JSON.parse(readFileSync(join(ROOT, 'checks', 'type-
 const CANONICAL_RUNVIEW_READER = 'src/lib/run/artifact-read.ts'
 // G21 已清零：useGraphFeed.ts 已迁至 readArtifact，RunView.read/hasFile 逃逸预算归零。
 const LEGACY_RUNVIEW_CALLS = new Map()
+const PLUGIN_ENTRY_FILES = new Set([
+  'src/index.ts',
+  'src/client/index.ts',
+  'src/content/index.ts',
+  'src/defaults/index.ts',
+  'src/fetch-fallback/index.ts',
+  'src/guards/index.ts',
+  'src/method-library-tool.ts',
+  'src/startup/index.ts',
+])
+const PLUGIN_LOADER_VALUE_EXPORTS = new Set(['name', 'inject', 'Config', 'apply'])
+// 棘轮式历史出口清偿表（对齐 vendor/dsh/scripts/verify-plugin-entry-exports.ts）：只缩不增，源码移除后必须同 diff 删行。
+const LEGACY_PLUGIN_ENTRY_EXPORTS = new Map([
+  ['src/content/index.ts', new Set(['shouldInjectManual', 'manualTextForPreset'])],
+  ['src/startup/index.ts', new Set(['runStartup'])],
+])
 
 const CLOSED_UNION_LITERALS = {
   ArtifactState: new Set(['ok', 'absent', 'unreadable', 'empty', 'invalid']),
@@ -138,6 +154,37 @@ function scopeTextOfAbortController(decl, sf) {
   return sf.getText()
 }
 
+function isTypeOnlyExportSymbol(symbol, checker) {
+  const seen = new Set()
+  let cur = symbol
+  while (cur && !seen.has(cur)) {
+    seen.add(cur)
+    if (cur.declarations?.some((d) => ts.isTypeOnlyImportOrExportDeclaration(d))) return true
+    if ((cur.flags & ts.SymbolFlags.Alias) === 0) break
+    cur = checker.getImmediateAliasedSymbol(cur)
+  }
+  const target = (symbol.flags & ts.SymbolFlags.Alias) === 0 ? symbol : checker.getAliasedSymbol(symbol)
+  return (target.flags & ts.SymbolFlags.Value) === 0
+}
+
+function startsFunctionScope(node) {
+  return ts.isFunctionDeclaration(node) || ts.isFunctionExpression(node) || ts.isArrowFunction(node)
+    || ts.isMethodDeclaration(node) || ts.isConstructorDeclaration(node)
+    || ts.isGetAccessorDeclaration(node) || ts.isSetAccessorDeclaration(node)
+    || ts.isClassStaticBlockDeclaration(node)
+}
+
+function atModuleScope(node) {
+  let child = node
+  for (let parent = node.parent; parent && !ts.isSourceFile(parent); child = parent, parent = parent.parent) {
+    if (startsFunctionScope(parent)) {
+      if (ts.isClassStaticBlockDeclaration(parent)) return false
+      if (child === parent.body || parent.parameters.some((p) => p === child)) return false
+    }
+  }
+  return true
+}
+
 export function scanPrograms(programs, packRoot = PACK) {
   const seenFiles = new Set()
   const issues = {
@@ -162,6 +209,10 @@ export function scanPrograms(programs, packRoot = PACK) {
     unsafeOnClickArg: [],
     /** @type {string[]} */
     inlineStreamProp: [],
+    /** @type {string[]} */
+    pluginEntryExtraExport: [],
+    /** @type {string[]} */
+    topLevelAwait: [],
   }
   const legacyCounts = new Map()
   const typeEscapeCounts = new Map()
@@ -502,9 +553,50 @@ export function scanPrograms(programs, packRoot = PACK) {
           issues.inlineStreamProp.push(`${rel}:${lc.line + 1} 禁止在 JSX 属性 ${node.name.getText(sf)}={...} 传入内联函数——每次父重渲染都会重置引用并撕毁子组件流订阅/扫描（请直传稳定引用或 useCallback）`)
         }
 
+        // 15. 禁止模块顶层 await / for await / await using（对齐 vendor/dsh/scripts/verify-no-top-level-await.ts）
+        if (ts.isAwaitExpression(node) && atModuleScope(node)) {
+          const lc = sf.getLineAndCharacterOfPosition(node.getStart(sf))
+          issues.topLevelAwait.push(`${rel}:${lc.line + 1} 禁止模块顶层 await 表达式（破坏同步加载与 CJS/classic-script 降级）`)
+        } else if (ts.isForOfStatement(node) && node.awaitModifier !== undefined && atModuleScope(node)) {
+          const lc = sf.getLineAndCharacterOfPosition(node.getStart(sf))
+          issues.topLevelAwait.push(`${rel}:${lc.line + 1} 禁止模块顶层 for await 循环`)
+        } else if (ts.isVariableDeclarationList(node) && (node.flags & ts.NodeFlags.AwaitUsing) === ts.NodeFlags.AwaitUsing && atModuleScope(node)) {
+          const lc = sf.getLineAndCharacterOfPosition(node.getStart(sf))
+          issues.topLevelAwait.push(`${rel}:${lc.line + 1} 禁止模块顶层 await using 声明`)
+        }
+
         ts.forEachChild(node, visit)
       }
       visit(sf)
+      // 14. 函数插件入口禁多余运行时值导出与 default 导出（对齐 vendor/dsh/scripts/verify-plugin-entry-exports.ts）
+      if (PLUGIN_ENTRY_FILES.has(rel)) {
+        const modSym = checker.getSymbolAtLocation(sf)
+        const legacyAllowed = LEGACY_PLUGIN_ENTRY_EXPORTS.get(rel)
+        const seenLegacy = new Set()
+        if (modSym !== undefined) {
+          for (const expSym of checker.getExportsOfModule(modSym)) {
+            if (isTypeOnlyExportSymbol(expSym, checker)) continue
+            const exportName = expSym.getName()
+            if (exportName === 'default') {
+              issues.pluginEntryExtraExport.push(`${rel}: 函数插件入口禁止 default 导出（Loader 会按默认导出而非模块命名空间加载）`)
+              continue
+            }
+            if (PLUGIN_LOADER_VALUE_EXPORTS.has(exportName)) continue
+            if (legacyAllowed?.has(exportName)) {
+              seenLegacy.add(exportName)
+              continue
+            }
+            issues.pluginEntryExtraExport.push(`${rel}: 函数插件入口禁止导出多余运行时值 '${exportName}'（Cordis Loader 仅消费 name/inject/Config/apply；请迁入独立辅助模块）`)
+          }
+        }
+        if (!normalized.startsWith('virtual/') && legacyAllowed !== undefined) {
+          for (const expectedLegacy of legacyAllowed) {
+            if (!seenLegacy.has(expectedLegacy)) {
+              issues.pluginEntryExtraExport.push(`${rel}: LEGACY_PLUGIN_ENTRY_EXPORTS 登记项 '${expectedLegacy}' 已清偿，请同 diff 删除棘轮登记`)
+            }
+          }
+        }
+      }
       // 5. homedir() + '.dsh' 禁止在 src/startup/settings.ts 之外出现（防止绕过 DSH_HOME / dshHomePath 跨 home 泄漏）
       if (rel !== 'src/startup/settings.ts' && hasHomedirCall && hasDshPathLiteral) {
         issues.homedirDshLeak.push(`${rel}: 禁止在 src/startup/settings.ts 外拼 homedir() + '.dsh'——必须经 Host dshHomePath 或 resolveDshHome()`)
@@ -550,7 +642,7 @@ function loadPackPrograms() {
   ]
 }
 
-function scanVirtualSource(relPath, code) {
+function scanVirtualSource(relPath, code, { prelude = true } = {}) {
   const fileName = `virtual/${relPath}`
   const opts = {
     target: ts.ScriptTarget.ES2022,
@@ -561,16 +653,16 @@ function scanVirtualSource(relPath, code) {
     noEmit: true,
   }
   const baseHost = ts.createCompilerHost(opts)
-  const stubPrelude = [
+  const stubPrelude = prelude ? [
     'export interface RunView { slug: string; dir: string; bucket: string; hasFile(name: string): boolean; read(name: string): Promise<unknown> }',
     "export type ArtifactState = 'ok' | 'absent' | 'unreadable' | 'empty' | 'invalid'",
     'export function assertNever(x: never): never { throw new Error(String(x)) }',
     ...(relPath.endsWith('.tsx') ? [
       'declare namespace JSX { interface IntrinsicElements { button: { onClick?: unknown } } }',
     ] : []),
-  ].join('\n')
+  ].join('\n') : ''
   const sources = new Map([
-    [fileName, `${stubPrelude}\n${code}`],
+    [fileName, stubPrelude ? `${stubPrelude}\n${code}` : code],
   ])
   const host = {
     ...baseHost,
@@ -603,6 +695,8 @@ test('semantic-guardrails：packages/deep-research-pack/src 领域语义门禁�
     ...result.issues.localeInIoEffect,
     ...result.issues.unsafeOnClickArg,
     ...result.issues.inlineStreamProp,
+    ...result.issues.pluginEntryExtraExport,
+    ...result.issues.topLevelAwait,
   ]
   assert.equal(all.length, 0, `领域语义守卫发现 ${all.length} 处违约：\n${all.join('\n')}`)
 })
@@ -742,6 +836,22 @@ test('semantic-guardrails 反证：四类变异注入必须各自转红（虚拟
   const v13ok = scanVirtualSource('src/client/HostTab.tsx', 'function Child(_p: { follow: (id: string) => void; runSource: (id: string) => void }) { return null }\nexport function HostTab(p: { follow: (id: string) => void; runSource: (id: string) => void }) { return <Child follow={p.follow} runSource={p.runSource} /> }')
   assert.equal(v13a.issues.inlineStreamProp.length, 2, 'JSX 内联 follow/runSource 箭头函数必须红')
   assert.equal(v13ok.issues.inlineStreamProp.length, 0, '直传稳定 follow/runSource 引用不得误伤')
+
+  // 14. 函数插件入口禁多余运行时值导出与 default 导出（对齐 vendor/dsh/scripts/verify-plugin-entry-exports.ts）
+  const v14a = scanVirtualSource('src/guards/index.ts', 'export const name = "g"; export const inject = []; export function apply() {} export function rogueHelper() {}', { prelude: false })
+  const v14b = scanVirtualSource('src/guards/index.ts', 'export const name = "g"; export function apply() {} export default function badDefault() {}', { prelude: false })
+  const v14ok = scanVirtualSource('src/guards/index.ts', 'export type AllowedType = { readonly x: number }; export const name = "g"; export const inject = []; export function apply() {}', { prelude: false })
+  assert.equal(v14a.issues.pluginEntryExtraExport.length, 1, '函数插件入口导出多余运行时值必须红')
+  assert.equal(v14b.issues.pluginEntryExtraExport.length, 1, '函数插件入口 default 导出必须红')
+  assert.equal(v14ok.issues.pluginEntryExtraExport.length, 0, '仅导出 Loader 字段与纯 type 不得误伤')
+
+  // 15. 禁止模块顶层 await / for await / await using（对齐 vendor/dsh/scripts/verify-no-top-level-await.ts）
+  const v15a = scanVirtualSource('src/lib/bad-tla.ts', 'const x = await Promise.resolve(1); export const y = x', { prelude: false })
+  const v15b = scanVirtualSource('src/lib/bad-for-await.ts', 'declare const iter: AsyncIterable<number>; for await (const item of iter) { void item } export {}', { prelude: false })
+  const v15ok = scanVirtualSource('src/lib/good-async.ts', 'export async function load() { return await Promise.resolve(1) }', { prelude: false })
+  assert.equal(v15a.issues.topLevelAwait.length, 1, '模块顶层 await 表达式必须红')
+  assert.equal(v15b.issues.topLevelAwait.length, 1, '模块顶层 for await 必须红')
+  assert.equal(v15ok.issues.topLevelAwait.length, 0, '函数体内 await 不得误伤')
 })
 
 test('semantic-guardrails 负例：readArtifact/deriveSteps/deriveBusinessBrief 非法组合编译期即红', () => {

@@ -89,6 +89,17 @@
     "sunset": "Chromium 通用审计下沉 DSH 宿主测试套件后退役",
     "lane": "support"
   },
+  "client-load-resilience.support.mjs": {
+    "tier": "dev-only",
+    "reason": "client-load 窗口拖拽区几何抽检（isDraggableAt）与 /api/remote.mux WS 断连恢复支援件",
+    "cost": "medium",
+    "uniqueClaim": "Chromium 窗口拖拽区防吞控件神谕与 WebSocket 断连保草稿封装",
+    "oracle": [
+      "tests/run/harness/browser-tripwire.spec.mjs"
+    ],
+    "sunset": "DSH 提供独立 Web 拖拽区与断连测试驱动后退役",
+    "lane": "support"
+  },
   "client-load.entry.mjs": {
     "tier": "nightly",
     "cost": "slow",
