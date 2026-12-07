@@ -36,4 +36,4 @@
 
 ## 相关决策
 
-- 决策理由、替代方案与分期考量详见 [notes/implemented/](../../notes/implemented/AGENTS.md)（TS-01 实施决策 Note）。
+- 决策理由、替代方案与实测验证见 [2026-12-07-ts-01-product-alignment-and-stop-bleeding.md](../../notes/implemented/process/2026-12-07-ts-01-product-alignment-and-stop-bleeding.md)。

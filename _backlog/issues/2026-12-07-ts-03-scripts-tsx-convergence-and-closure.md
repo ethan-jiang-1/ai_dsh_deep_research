@@ -14,7 +14,7 @@ opened: 2026-12-07
 
 本卡源自已定性调研 [typescript-alignment-with-vendor-dsh](../research/typescript-alignment-with-vendor-dsh/README.md)（[主报告](../research/typescript-alignment-with-vendor-dsh/2026-12-07-deep-research-language-and-gap-audit.md) · [重构蓝图](../research/typescript-alignment-with-vendor-dsh/2026-12-07-client-topology-and-refactor-blueprint.md) · [原始取证附卷](../research/typescript-alignment-with-vendor-dsh/2026-12-07-oxlint-jscpd-and-coupling-inventory.md)），负责将本仓体量最大（`245` 份 `.mjs`）的维护脚本层全面对齐 `vendor/dsh/scripts/`（94.8% TS），预计 **5–7 人日**：
 
-- **硬前置依赖**：必须等待 **卡 1（1/3）** [2026-12-07-ts-01-oxlint-domain-graph-and-stop-bleeding](2026-12-07-ts-01-oxlint-domain-graph-and-stop-bleeding.md) 与 **卡 2（2/3）** [2026-12-07-ts-02-tests-vitest-convergence](2026-12-07-ts-02-tests-vitest-convergence.md) 全部已结归档（产品包与测试树已 100% 完成 TS/Vitest/Oxlint 收口）。
+- **硬前置依赖**：必须等待 **卡 1（1/3）** [2026-12-07-ts-01-oxlint-domain-graph-and-stop-bleeding](../_archived/settled_issues/2026-12-07-ts-01-oxlint-domain-graph-and-stop-bleeding.md) 与 **卡 2（2/3）** [2026-12-07-ts-02-tests-vitest-convergence](2026-12-07-ts-02-tests-vitest-convergence.md) 全部已结归档（产品包与测试树已 100% 完成 TS/Vitest/Oxlint 收口）。
 
 ### 核心问题（4 类维护脚本层债务与耦合）
 

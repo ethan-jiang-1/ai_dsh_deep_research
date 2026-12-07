@@ -5,7 +5,7 @@ intent: 定义 ai_dsh_deep_research 的 5 个本地适配槽位、全仓永久/�
 
 # 重构蓝图：5 个本地槽位、例外闭集与 `src/client/` 三层域拓扑映射
 
-> 消费者：[ts-01](../../issues/2026-12-07-ts-01-oxlint-domain-graph-and-stop-bleeding.md) · [ts-02](../../issues/2026-12-07-ts-02-tests-vitest-convergence.md) · [ts-03](../../issues/2026-12-07-ts-03-scripts-tsx-convergence-and-closure.md)。
+> 消费者：[ts-01（已结）](../../_archived/settled_issues/2026-12-07-ts-01-oxlint-domain-graph-and-stop-bleeding.md) · [ts-02](../../issues/2026-12-07-ts-02-tests-vitest-convergence.md) · [ts-03](../../issues/2026-12-07-ts-03-scripts-tsx-convergence-and-closure.md)。
 > 数据依据：对 `HEAD b6314689` 下 `packages/deep-research-pack/src/client/`（`113 .ts/.tsx + 21 .css`）全部相对 `import` 与消费者关系逐文件扫描。
 
 ---
