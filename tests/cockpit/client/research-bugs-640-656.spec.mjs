@@ -1025,3 +1025,47 @@ test('BUG-707 createRightbarNav：revealStatusTab 必须发出 overview 切回�
   unsub()
   nav.dispose()
 })
+
+// 负例留证 2026-12-07：BUG-715——同窗格已有「研究状态」时点「分屏看状态」只做 focus 而未真正分屏，反而切走销毁「终稿」视图；红配方：去掉 focusOrOpenStatusTab 在 preferNewPane 下先 split 后迁新窗格关闭旧副本的逻辑 → BUG-715 用例红。
+test('BUG-715 createRightbarNav：同窗格已有研究状态时点「分屏看状态（preferNewPane）」真正拆出新窗格并关闭旧副本，无法分屏时回退聚焦', async () => {
+  const { createRightbarNav } = /** @type {any} */ (await import('../../../packages/deep-research-pack/src/client/rightbar-nav.ts'))
+  const { RESEARCH_STATUS_TAB_KIND } = /** @type {any} */ (await import('../../../packages/deep-research-pack/src/client/keys.ts'))
+
+  const ops = []
+  let tabs = [
+    { id: 'tab-status-1', kind: RESEARCH_STATUS_TAB_KIND },
+    { id: 'tab-final-1', kind: 'research-final' },
+  ]
+  let allowSplit = true
+  const sidebarRight = {
+    openResource: () => {},
+    openTab: (kind, opts) => { ops.push({ kind: 'openTab', tabKind: kind, opts }) },
+    mounted: { getSnapshot: () => 's-main' },
+    isExpanded: () => true,
+    toggleExpanded: () => {},
+    tabsIn: () => tabs,
+    split: () => {
+      if (!allowSplit) return undefined
+      ops.push({ kind: 'split' })
+      tabs = [...tabs, { id: 'tab-guide-2', kind: 'guide' }]
+      return 'pane-2'
+    },
+    close: (id) => { ops.push({ kind: 'close', id }) },
+    focus: (id) => { ops.push({ kind: 'focus', id }) },
+  }
+  const nav = createRightbarNav(sidebarRight, { openSession: () => {} }, () => {})
+  nav.revealStatusTab(undefined, { preferNewPane: true })
+
+  assert.deepEqual(ops, [
+    { kind: 'split' },
+    { kind: 'openTab', tabKind: RESEARCH_STATUS_TAB_KIND, opts: { paneId: 'pane-2', replaceTab: 'tab-guide-2' } },
+    { kind: 'close', id: 'tab-status-1' },
+  ], 'BUG-715：单窗格已有研究状态时 preferNewPane 必须先 split，再把研究状态开到新窗格并关闭原窗格旧副本')
+
+  // 2. 已双分屏/无余量时（split 返回 undefined），安全回退聚焦已有研究状态页签
+  ops.length = 0
+  allowSplit = false
+  nav.revealStatusTab(undefined, { preferNewPane: true })
+  assert.deepEqual(ops, [{ kind: 'focus', id: 'tab-status-1' }], '无法再分屏时应安全回退聚焦既有研究状态页签')
+  nav.dispose()
+})

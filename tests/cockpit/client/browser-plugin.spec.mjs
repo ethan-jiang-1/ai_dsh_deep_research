@@ -255,7 +255,7 @@ async function createBench({
   await Promise.resolve()
 
   return {
-    ctx, fiber, slots, locale, tabs, mounted,
+    ctx, fiber, slots, locale, tabs, mounted, sessionsList,
     openedTabs, openedResources, selectedPanels, startedSessions, openedSessions,
     renamedSessions, executedCommands, userTextRules, convEventDefs,
     activeDecorators, activeCommands, activeTriggers, activeShortcuts,
@@ -343,8 +343,8 @@ test('browser-plugin ①：在真实 DSH SlotRegistry / LocaleRuntime / SidebarR
   assert.deepEqual(b.activeCommands.map((c) => c.name).sort(), [RESEARCH_CMD_HUB, RESEARCH_CMD_LENS, RESEARCH_CMD_METHOD].sort())
   assert.deepEqual(b.activeTriggers.map((s) => s.id ?? s.name), [RESEARCH_TRIGGER_SOURCE])
   assert.deepEqual(b.activeShortcuts.map((s) => s.id).sort(), [RESEARCH_SHORTCUT_GRAPH, RESEARCH_SHORTCUT_HUB, RESEARCH_SHORTCUT_STATUS].sort())
-  // 5 = 问卡窄列 / 方法编辑 portal / 方法库行态 / hero 标题组 / hero 控件行窄视口（BUG-642）
-  assert.equal(document.head.querySelectorAll('style[data-dsh-deep-research]').length, 6)
+  // 7 = 问卡窄列 / 方法编辑 portal / 方法库行态 / hero 标题组 / hero 控件行窄视口（BUG-642）/ ContextMeter（BUG-689）/ 语义文本对比度（BUG-724）
+  assert.equal(document.head.querySelectorAll('style[data-dsh-deep-research]').length, 7)
   assert.equal(document.documentElement.hasAttribute('data-dsh-deep-research'), true)
 })
 
@@ -391,7 +391,7 @@ test('browser-plugin ③：Cordis 依赖服务重载（含内层 scoped 销毁�
   assert.equal(b.activeCommands.length, 3, 'layout 重载后 commandUi.register 必须仍为 3（不可叠加重复）')
   assert.equal(b.activeTriggers.length, 1, 'layout 重载后 inputTriggers 必须仍为 1（不可叠加重复）')
   assert.equal(b.activeShortcuts.length, 3, 'layout 重载后 shortcuts 必须仍为 3（不可叠加重复）')
-  assert.equal(document.head.querySelectorAll('style[data-dsh-deep-research]').length, 6, '重载后 <style> 不可叠加')
+  assert.equal(document.head.querySelectorAll('style[data-dsh-deep-research]').length, 7, '重载后 <style> 不可叠加')
 })
 
 test('browser-plugin ④：宿主槽位坍塌与重声明（slots.inject 合同）自动撤回并洁净重挂', async () => {
@@ -447,11 +447,30 @@ test('browser-plugin ⑤：真实 inject() 工厂与导航/默认写盘/快捷�
 
   // 快捷键守卫：无活跃会话时 status/graph 阻塞，hub 仍放行
   const statusShortcut = b.activeShortcuts.find((s) => s.id === RESEARCH_SHORTCUT_STATUS)
+  const graphShortcut = b.activeShortcuts.find((s) => s.id === RESEARCH_SHORTCUT_GRAPH)
   const hubShortcut = b.activeShortcuts.find((s) => s.id === RESEARCH_SHORTCUT_HUB)
   assert.equal(statusShortcut.resolve().status, 'handled')
   b.mounted.set(undefined)
   assert.equal(statusShortcut.resolve().status, 'blocked')
   assert.equal(hubShortcut.resolve().status, 'handled')
+
+  // BUG-719：Hub 激活态下 mounted 为 undefined，但 sessionsList 仍保留 retained mainView 会话时，status/graph 快捷键必须先 backToChat 再在重挂后开页签
+  b.sessionsList.set({ phase: 'ready', ids: ['s-lead'], byId: { 's-lead': { cwd: '/tmp/research-workspace', title: 'Session', retainedBy: { mainView: 1 } } } })
+  const hubStatusRes = statusShortcut.resolve()
+  assert.equal(hubStatusRes.status, 'handled', 'BUG-719：Hub 期间有 retained mainView 会话时 status 快捷键不得阻塞')
+  const prevTabCount = b.openedTabs.length
+  b.selectedPanels.push(RESEARCH_HUB_PANEL_ID)
+  hubStatusRes.run()
+  assert.equal(b.selectedPanels.at(-1), null, 'BUG-719：Hub 触发 status 快捷键必须先调用 backToChat 退出 Hub')
+  // simulate AppFrame unmounting Hub & remounting retained conversation's sidebarRight
+  b.mounted.set('s-lead')
+  assert.ok(b.openedTabs.slice(prevTabCount).some((t) => t.kind === RESEARCH_STATUS_TAB_KIND), 'BUG-719：退出 Hub 并重挂会话后必须显性打开研究状态页签')
+  b.mounted.set(undefined)
+  const hubGraphRes = graphShortcut.resolve()
+  assert.equal(hubGraphRes.status, 'handled', 'BUG-719：Hub 期间 graph 快捷键同样放行')
+  hubGraphRes.run()
+  b.mounted.set('s-lead')
+  assert.equal(b.openedTabs.at(-1)?.kind, RESEARCH_STATUS_TAB_KIND, 'BUG-719：graph 快捷键退出 Hub 并重挂后打开状态/图谱页签')
 
   // BUG-524：Hub 注册离页守卫后，来自 ResearchSidebarShell/Browser 的 startResearch/backToChat/openSession 均受拦截
   assert.equal(typeof hubInjected.registerLeaveGuard, 'function', 'ResearchHubPanel 必须获注 registerLeaveGuard')
@@ -576,4 +595,44 @@ test('V5.5 决策 C1 / BUG-689：installContextMeterHideStyles 语言无关结�
     host.remove()
   }
   assert.equal(document.head.querySelector('style[data-dsh-deep-research="context-meter-hide"]'), null, 'dispose 后必须彻底移除注入 style 节点')
+})
+
+// 负例留证 2026-12-07：BUG-724——包内 CSS 前景直接使用浅色对比度 < 3.0 的原生 --dsw-alias-state-success-primary / --dsw-alias-state-warn-label / --dsw-alias-label-caption；红配方：去掉 installSemanticTextTokenStyles 或任意 CSS 前景回退裸高亮令牌 → BUG-724 用例红。
+test('BUG-724 styles & pack CSS：挂载自适应高对比语义文本变量且包内 CSS 模块无低对比裸前景色', async () => {
+  const { readdirSync, readFileSync, statSync } = await import('node:fs')
+  const { join } = await import('node:path')
+  const { fileURLToPath } = await import('node:url')
+  const stylesMod = /** @type {any} */ (await import('../../../packages/deep-research-pack/src/client/styles.ts'))
+  assert.equal(typeof stylesMod.installSemanticTextTokenStyles, 'function', 'BUG-724：styles.ts 必须导出 installSemanticTextTokenStyles')
+
+  const dispose = stylesMod.installSemanticTextTokenStyles()
+  try {
+    const tag = document.head.querySelector('style[data-dsh-deep-research="semantic-text-tokens"]')
+    assert.ok(tag, '必须挂载 semantic-text-tokens <style>')
+    assert.match(tag.textContent ?? '', /html\[data-dsh-deep-research\] body\{/, 'semantic-text-tokens 必须作用在 body（vendor design-platform.css 把 --dsw-* 定义在 body 而非 html）')
+    assert.match(tag.textContent ?? '', /--drp-text-success:\s*color-mix\(/, '必须定义高对比自适应 --drp-text-success')
+    assert.match(tag.textContent ?? '', /--drp-text-warn:\s*color-mix\(/, '必须定义高对比自适应 --drp-text-warn')
+  } finally {
+    dispose()
+  }
+  assert.equal(document.head.querySelector('style[data-dsh-deep-research="semantic-text-tokens"]'), null, '卸载后必须移除 semantic-text-tokens <style>')
+
+  const clientRoot = fileURLToPath(new URL('../../../packages/deep-research-pack/src/client', import.meta.url))
+  const cssFiles = []
+  const collect = (dir) => {
+    for (const name of readdirSync(dir)) {
+      const p = join(dir, name)
+      if (statSync(p).isDirectory()) collect(p)
+      else if (name.endsWith('.module.css')) cssFiles.push(p)
+    }
+  }
+  collect(clientRoot)
+  assert.ok(cssFiles.length >= 8, '应扫描到包内全部 CSS Module')
+
+  for (const file of cssFiles) {
+    const css = readFileSync(file, 'utf8')
+    assert.doesNotMatch(css, /\bcolor:\s*var\(--dsw-alias-state-success-primary\)/, `BUG-724：${file} 前景文本不得直接使用低对比 --dsw-alias-state-success-primary`)
+    assert.doesNotMatch(css, /\bcolor:\s*var\(--dsw-alias-state-warn-label\)/, `BUG-724：${file} 前景文本不得直接使用低对比 --dsw-alias-state-warn-label`)
+    assert.doesNotMatch(css, /\bcolor:\s*var\(--dsw-alias-label-caption\)/, `BUG-724：${file} 正文前景不得直接使用 2.13:1 浅灰 --dsw-alias-label-caption`)
+  }
 })

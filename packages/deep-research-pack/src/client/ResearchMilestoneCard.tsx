@@ -6,11 +6,13 @@ import { Button, StateDot, Tag } from '@deepseek-ai/dsh-client-ui-primitives'
 import type { PropsLocale, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import { selectResearchMilestones, type ResearchMilestoneKind } from './research-turn.ts'
+import { useObservedSessionId } from './session-observation.ts'
+import { sessionHookOf } from './dsh-seam.ts'
 import css from './ResearchMilestoneCard.module.css'
 
 export interface ResearchMilestoneCardInjected {
   readonly openStatus: () => void
-  readonly openFinal: (sessionId: SessionId, path: string) => void
+  readonly openFinal: (sessionId: SessionId, path: string, expectedSessionId?: SessionId) => void
 }
 
 export type ResearchMilestoneCardProps = PropsRuntime<'conversation.chat.turnTail'>
@@ -34,6 +36,7 @@ function milestoneTagKey(kind: ResearchMilestoneKind): 'milestoneTagProtocol' | 
 }
 
 export function ResearchMilestoneCard(props: ResearchMilestoneCardProps): ReactNode {
+  const observedSessionId = useObservedSessionId(sessionHookOf(props), props.sessionId)
   const milestones = selectResearchMilestones(props)
   if (milestones.length === 0) return null
   return (
@@ -46,11 +49,11 @@ export function ResearchMilestoneCard(props: ResearchMilestoneCardProps): ReactN
             <Tag tone="outline">{props.t(milestoneTagKey(m.kind))}</Tag>
           </div>
           <div className={css.actions}>
-            {m.kind === 'delivered' && props.sessionId !== undefined ? (
+            {m.kind === 'delivered' && observedSessionId !== undefined ? (
               <Button
                 variant="outline"
                 size="sm"
-                onClick={() => props.openFinal(props.sessionId as SessionId, m.path)}
+                onClick={() => props.openFinal(observedSessionId, m.path, props.sessionId)}
               >
                 {props.t('milestoneOpenFinal')}
               </Button>

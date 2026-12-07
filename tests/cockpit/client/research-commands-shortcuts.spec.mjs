@@ -224,7 +224,7 @@ test('BUG-470 registerResearchCommands：冷会话打开 /research-defaults 自�
 
   await assert.rejects(
     () => defSpec.onSelect({ id: 'depth:quick', label: '快速档' }, { sessionId: 's-cold' }),
-    /stale/,
+    /已在别处修改|stale/,
     '命令返回失败时 onSelect 必须显性抛错不静默',
   )
 })
@@ -568,5 +568,83 @@ test('BUG-693 registerResearchCommands：空查询与非空查询均过滤已收
     permRows.some((r) => r.name === 'permission'),
     false,
     'BUG-693：搜索 /perm 同样不得命中已隐藏的 /permission 命令',
+  )
+})
+
+// 负例留证 2026-12-07：BUG-719——停留在 Research Hub 主面板时 sidebarRight.mounted 为 undefined，导致 Primary+Shift+U/G 快捷键完全失效；红配方：去掉 resolveShortcutTargetSessionId 或 index.ts 里 backToChat() 先退 Hub → BUG-719 用例红。
+test('BUG-719 research-shortcuts：Research Hub 打开期间仍识别保留会话并先经受保护 backToChat 再打开状态/图谱页签', async () => {
+  const mod = /** @type {any} */ (await import('../../../packages/deep-research-pack/src/client/research-shortcuts.ts'))
+  assert.equal(typeof mod.resolveShortcutTargetSessionId, 'function', 'BUG-719：必须导出 resolveShortcutTargetSessionId')
+
+  const sid = mod.resolveShortcutTargetSessionId({
+    mountedSessionId: undefined,
+    mainViewSessionId: 's-hub-bg',
+    storedSessionId: 's-fallback',
+    hasSession: (id) => id === 's-hub-bg' || id === 's-fallback',
+  })
+  assert.equal(sid, 's-hub-bg', 'BUG-719：rightbar.mounted 为空（Hub 激活）时应回退解析 retained mainView 会话')
+
+  const fallbackSid = mod.resolveShortcutTargetSessionId({
+    mountedSessionId: undefined,
+    mainViewSessionId: undefined,
+    storedSessionId: 's-fallback',
+    hasSession: (id) => id === 's-fallback',
+  })
+  assert.equal(fallbackSid, 's-fallback', '仅剩持久选中且存在于 byId 的会话时亦应命中')
+
+  const missingSid = mod.resolveShortcutTargetSessionId({
+    mountedSessionId: undefined,
+    mainViewSessionId: undefined,
+    storedSessionId: 's-deleted',
+    hasSession: () => false,
+  })
+  assert.equal(missingSid, undefined, '无任何有效会话时返回 undefined 以阻塞状态/图谱快捷键')
+})
+
+// 负例留证 2026-12-07：BUG-722——/research-defaults 在研究默认含未知字段（unknown-keys 写锁）时仍展示写选项并直接向界面抛出原始英文协议串 `error unknown-keys ...`；红配方：options 只传 snap.value 或 onSelect 裸抛 res.error → BUG-722 用例红。
+test('BUG-722 registerResearchCommands：/research-defaults 感知写锁状态并提供直达配置面板恢复项，失败抛本地化错误', async () => {
+  const mod = /** @type {any} */ (await import('../../../packages/deep-research-pack/src/client/research-commands.ts'))
+  assert.equal(typeof mod.formatDefaultsCommandError, 'function', 'BUG-722：必须导出 formatDefaultsCommandError')
+
+  const decorated = new Map()
+  const openedTabs = []
+  let snap = {
+    phase: 'ready',
+    value: { schema: 1, revision: 1 },
+    problems: [],
+    warnings: [{ field: 'rogueKey', code: 'unknown', detail: 'rogueKey' }],
+    revision: 1,
+  }
+  const ctx = makeFakeContext({
+    commandUi: {
+      register: () => () => {},
+      decorate: (d) => { decorated.set(d.name, d); return () => { decorated.delete(d.name) } },
+    },
+  })
+
+  mod.registerResearchCommands(ctx, {
+    t: tZh,
+    defaultsStore: { getSnapshot: () => snap, refresh: async () => {} },
+    readLibrary: async () => ({ state: 'absent' }),
+    executeDefaultsCommand: async () => ({ ok: false, error: 'error unknown-keys rogueKey=unknown' }),
+    openHubTab: (tab) => { openedTabs.push(tab) },
+  })
+
+  const ui = decorated.get('research-defaults').ui
+  const lockedOpts = await ui.options({ sessionId: 's-locked' }, new AbortController().signal)
+  assert.ok(lockedOpts.some((o) => o.id === 'action:open-config'), 'BUG-722：unknown-keys 写锁态必须提供前往默认配置面板的恢复选项')
+  assert.ok(lockedOpts.some((o) => o.id === 'reset:clear'), '写锁态应保留清除全部默认选项')
+  assert.equal(lockedOpts.some((o) => o.id.startsWith('depth:')), false, 'BUG-722：写锁态不得再列出点击必失败的 depth/output/source 写选项')
+
+  await ui.onSelect({ id: 'action:open-config', label: '打开默认配置面板' }, { sessionId: 's-locked' })
+  assert.deepEqual(openedTabs, ['methods'], '选择前往默认配置面板应直接打开 Hub methods 页签')
+
+  await assert.rejects(
+    () => ui.onSelect({ id: 'depth:deep', label: '深度档' }, { sessionId: 's-locked' }),
+    (err) => {
+      const msg = err instanceof Error ? err.message : String(err)
+      return !/^error\s+unknown-keys/i.test(msg) && /未识别字段|rogueKey/.test(msg)
+    },
+    'BUG-722：命令写失败不得裸抛英文协议串 `error unknown-keys ...`',
   )
 })

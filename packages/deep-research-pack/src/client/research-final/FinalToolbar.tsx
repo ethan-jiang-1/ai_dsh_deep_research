@@ -95,6 +95,7 @@ export interface FinalToolbarProps {
   readonly versions?: number
   readonly availableVersions?: readonly number[]
   readonly shownVersion?: number | null
+  readonly isFloating?: boolean
   readonly onSelectVersion?: ((version: number) => void) | undefined
   readonly onChangeView: (next: FinalToolbarView) => void
   readonly onToggleDraft: () => void
@@ -109,7 +110,7 @@ export interface FinalToolbarProps {
 export function FinalToolbar(props: FinalToolbarProps): ReactNode {
   const {
     displayedPath, view, showingBrief = false, showingReader, hasBrief = false, hasReader, hasAudit, claimsCount,
-    stateText, stateWarn, draftToggleLabel, isFullscreen, isCompactViewport = false, showTocToggle, showClaimsTab = true, versions = 0, availableVersions, shownVersion = null, onSelectVersion,
+    stateText, stateWarn, draftToggleLabel, isFullscreen, isCompactViewport = false, isFloating = false, showTocToggle, showClaimsTab = true, versions = 0, availableVersions, shownVersion = null, onSelectVersion,
     onChangeView, onToggleDraft, onToggleToc, onOpenSplitStatus, onOpenProcess, onExportHtml, onToggleFullscreen, t,
   } = props
   const versionOptions = availableVersions !== undefined
@@ -192,7 +193,7 @@ export function FinalToolbar(props: FinalToolbarProps): ReactNode {
           </Button>
         </Tooltip>
       )}
-      {!isCompactViewport && (
+      {!isCompactViewport && !isFloating && (
         <Tooltip label={t('finalSplitReview')} side="bottom">
           <Button
             variant="ghost"
@@ -221,7 +222,7 @@ export function FinalToolbar(props: FinalToolbarProps): ReactNode {
           </Button>
         </Tooltip>
       )}
-      {isFullscreen && onToggleFullscreen !== undefined && (
+      {isFullscreen && !isFloating && onToggleFullscreen !== undefined && (
         <Button
           variant="outline"
           size="sm"
@@ -231,7 +232,7 @@ export function FinalToolbar(props: FinalToolbarProps): ReactNode {
           {t(isCompactViewport ? 'finalBackToChat' : 'finalBackToSplitChat')}
         </Button>
       )}
-      {onToggleFullscreen !== undefined && !(isCompactViewport && isFullscreen) && (
+      {!isFloating && onToggleFullscreen !== undefined && !(isCompactViewport && isFullscreen) && (
         <Tooltip label={isFullscreen ? t('finalExitFullscreen') : t('finalEnterFullscreen')} side="bottom">
           <Button
             variant="ghost"

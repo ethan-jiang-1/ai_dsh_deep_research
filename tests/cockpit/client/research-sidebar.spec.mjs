@@ -110,7 +110,7 @@ test('ResearchSidebarShell：主入口渲染「新研究 / New Research」并触
     usePanelInfo: (sel) => sel({ activePanelId: null }),
     useEntryPins: (sel) => sel([]),
     useEntryActions: (sel) => sel(false),
-    renderSlot: (name) => createElement('span', { 'data-mock-slot': name }),
+    renderSlot: (name, _owner, opts) => opts?.children ?? createElement('span', { 'data-mock-slot': name }),
     t: tZh,
   }
   try {
@@ -624,9 +624,9 @@ test('BUG-525 & BUG-529 & BUG-530：唯一品牌 aria-label、sidebar.panellist.
       usePanelInfo: (sel) => sel({ activePanelId: null }),
       useEntryPins: (sel) => sel(shellInjected.hooks.entryPins.getSnapshot()),
       useEntryActions: (sel) => sel(shellInjected.hooks.entryActions.getSnapshot()),
-      renderSlot: (name) => name === 'sidebar.panellist.actions'
+      renderSlot: (name, _owner, opts) => name === 'sidebar.panellist.actions'
         ? createElement('div', { 'data-testid': 'injected-panel-action' }, '自定义扩展')
-        : createElement('span', { 'data-mock-slot': name }),
+        : (opts?.children ?? createElement('span', { 'data-mock-slot': name })),
       t: tZh,
     }))
     assert.equal(shellRender.container.querySelectorAll('button[aria-label="新研究"]').length, 1, 'BUG-525：button[aria-label="新研究"] 只能命中主按钮')
@@ -1192,12 +1192,12 @@ test('BUG-688：0.2.2 响应式抽屉模态、Web shell.leading 单按钮、关�
     useShortcuts: (sel) => sel([]),
     usePanelInfo: (sel) => sel({ activePanelId: null }),
     t: tZh,
-    renderSlot: (name, props) => {
+    renderSlot: (name, props, opts) => {
       if (name === RESEARCH_SIDEBAR_WORKSPACES_SLOT) {
         lastWideProp = props?.wide ?? null
         return createElement('div', { 'data-testid': 'stub-browser' }, String(props?.wide))
       }
-      return null
+      return opts?.children ?? null
     },
     ...overrides,
   })
@@ -1484,5 +1484,158 @@ test('BUG-713 ResearchSidebarShell：实现真实 SectionScroller 滚轮接力�
     assert.equal(wheelEv.defaultPrevented, true, '接力滚轮事件应 preventDefault')
   } finally {
     rtl.cleanup()
+  }
+})
+
+// 负例留证 2026-12-07：BUG-718——SidebarRowMenu 缺失 autoFocus 与 cursor anchorPoint/contextual，且已归档行缺 role="treeitem"；红配方：去掉 autoFocus/anchorPoint/contextual 或归档行 role="treeitem" → BUG-718 用例红。
+test('BUG-718 ResearchSidebarBrowser & SidebarRowMenu：右键菜单按光标坐标弹出并自动聚焦支持 ArrowDown，归档行具 treeitem 语义', async () => {
+  const rtl = await loadRtl()
+  const { SidebarRowMenu } = await import('../../../packages/deep-research-pack/src/client/SidebarRowMenu.tsx')
+  assert.equal(typeof SidebarRowMenu, 'function')
+
+  try {
+    const view = rtl.render(createElement(ResearchSidebarBrowser, /** @type {any} */ (makeBrowserProps({
+      useWorkspaces: (sel) => sel({
+        items: [{ workspaceId: 'ws-a', title: 'research-workspace', path: '/ws/a', sessionIds: [] }],
+        archivedSessionIds: ['s-other-old'],
+        pinnedSessionIds: [],
+        state: 'idle',
+        phase: 'ready',
+        error: null,
+      }),
+    }))))
+
+    // 1. 展开归档分组，校验归档行具 WAI-ARIA role="treeitem" + tabIndex=0
+    const archToggle = view.container.querySelector('[data-row-key="overflow:archived-chats"]')
+    assert.ok(archToggle, '存在已归档会话时应显示归档分组开关')
+    rtl.fireEvent.click(archToggle)
+    const archRow = view.container.querySelector('[data-row-key="archived:s-other-old"]')
+    assert.ok(archRow, '展开后应渲染已归档行')
+    assert.equal(archRow.getAttribute('role'), 'treeitem', 'BUG-718：role="tree" 内的已归档行必须声明 role="treeitem"')
+    assert.equal(archRow.getAttribute('tabindex'), '0', 'BUG-718：已归档行必须可键盘聚焦（tabIndex=0）')
+
+    // 2. 在未悬停行上右键点击，菜单必须 autoFocus 进 [role="menu"] 且支持 ArrowDown 键盘移动
+    const row = view.container.querySelector('[data-row-key="session:s-rep-1"]')
+    assert.ok(row)
+    rtl.fireEvent.contextMenu(row, { clientX: 46, clientY: 223 })
+    await rtl.act(async () => {})
+    const menu = document.querySelector('[role="menu"]')
+    assert.ok(menu, '右键必须弹出上下文菜单')
+    assert.equal(menu.hasAttribute('data-context-menu'), true, 'BUG-718：右键菜单必须声明 contextual / anchorPoint 模式（data-context-menu）')
+    assert.equal(
+      menu.contains(document.activeElement),
+      true,
+      `BUG-718：右键打开的 SidebarRowMenu 必须自动将焦点移入 [role="menu"]，当前焦点：${document.activeElement?.tagName}:${document.activeElement?.getAttribute('role')}`,
+    )
+    const firstFocused = document.activeElement
+    rtl.fireEvent.keyDown(/** @type {Element} */ (firstFocused), { key: 'ArrowDown' })
+    await rtl.act(async () => {})
+    assert.notEqual(document.activeElement, firstFocused, 'BUG-718：聚焦进入菜单后按 ArrowDown 必须移动到下一菜单项')
+    assert.equal(menu.contains(document.activeElement), true, 'ArrowDown 移动后焦点仍应留在 [role="menu"] 内')
+  } finally {
+    rtl.cleanup()
+  }
+})
+
+// 负例留证 2026-12-07：BUG-720——ResearchSidebarShell.module.css 的 .newResearchContent width: 100cqw 与 .newResearchLabelMask 默认缺 overflow: hidden 导致 390px 抽屉横向溢出；红配方：还原 width: 100cqw 或移除 overflow: hidden → BUG-720 用例红。
+test('BUG-720 ResearchSidebarShell.module.css：.newResearchLabelMask 常驻 overflow: hidden 且 .newResearchContent 用 100% 与绝对定位快捷键避免窄屏抽屉横向溢出', async () => {
+  const { readFileSync } = await import('node:fs')
+  const { fileURLToPath } = await import('node:url')
+  const shellCss = readFileSync(
+    fileURLToPath(new URL('../../../packages/deep-research-pack/src/client/ResearchSidebarShell.module.css', import.meta.url)),
+    'utf8',
+  )
+  assert.match(
+    shellCss,
+    /\.newResearchLabelMask\s*\{[^}]*overflow:\s*hidden/,
+    'BUG-720：.newResearchLabelMask 必须在默认态常驻 overflow: hidden，不得等 :hover 才裁切',
+  )
+  assert.doesNotMatch(
+    shellCss,
+    /\.newResearchContent\s*\{[^}]*width:\s*100cqw/,
+    'BUG-720：.newResearchContent 不得使用超出 flex 收缩宽的 width: 100cqw',
+  )
+  assert.match(
+    shellCss,
+    /\.newResearchShortcut\s*\{[^}]*position:\s*absolute/,
+    'BUG-720：.newResearchShortcut 应使用 position: absolute 避免静默挤压主按钮文案居中与宽度',
+  )
+})
+
+// 负例留证 2026-12-07：BUG-721——ResearchSidebarShell 缺失 DSH 0.2.2 sidebar.panel.icon 工厂、sidebar.session.action HOC 与 session/create 权限门控；红配方：去掉三者之一 → BUG-721 用例红。
+test('BUG-721 registerResearchSidebar & ResearchSidebarShell：对齐 DSH 0.2.2 sidebar.panel.icon 工厂、sidebar.session.action HOC 与 session/create 访问控制', async () => {
+  const keys = /** @type {any} */ (await import('../../../packages/deep-research-pack/src/client/keys.ts'))
+  const panelIconSlot = keys.RESEARCH_SIDEBAR_PANEL_ICON_SLOT
+  const sessionActionSlot = keys.RESEARCH_SIDEBAR_SESSION_ACTION_SLOT
+  assert.equal(panelIconSlot, 'sidebar.panel.icon', 'BUG-721：keys.ts 必须导出 RESEARCH_SIDEBAR_PANEL_ICON_SLOT')
+  assert.equal(sessionActionSlot, 'sidebar.session.action', 'BUG-721：keys.ts 必须导出 RESEARCH_SIDEBAR_SESSION_ACTION_SLOT')
+
+  const bench = await createDshClientBench()
+  const rtl = await loadRtl()
+  try {
+    const { ctx, slots } = bench
+    registerResearchSidebar(ctx, {
+      startResearch: () => {},
+      openSession: () => {},
+      openSessionFinal: () => {},
+      backToChat: () => {},
+      renameSession: async () => {},
+      sendInstruction: async () => ({ ok: true }),
+      chooseWorkspace: async () => {},
+      t: tZh,
+    })
+
+    // 1. Real SlotRegistry specs must match DSH 0.2.2 ui-sidebar
+    assert.deepEqual(slots.spec(sessionActionSlot), { kind: 'hoc', scope: 'root' }, 'BUG-721：sidebar 必须声明 sidebar.session.action hoc 槽')
+    assert.equal(slots.snapshot(`factory:${panelIconSlot}`).length, 1, 'BUG-721：必须注册 sidebar.panel.icon factory 槽')
+    assert.deepEqual(slots.spec('sidebar.panellist'), { kind: 'list', scope: 'root' }, 'BUG-721：sidebar.panel.icon 工厂必须声明 sidebar.panellist 子槽')
+
+    // 2. ResearchSidebarShell consumes renderFactorySlot('sidebar.panel.icon'), wraps newResearch in sidebar.session.action HOC, and respects session/create=false
+    const factoryCalls = []
+    const view = rtl.render(createElement(ResearchSidebarShell, /** @type {any} */ ({
+      collapsed: false,
+      width: 276,
+      startResearch: () => {},
+      toggleSidebar: () => {},
+      selectPanel: () => {},
+      setPinned: () => {},
+      usePanels: (sel) => sel([{ id: 'deep-research-hub', order: 15, label: '方法与归档' }]),
+      useShortcuts: (sel) => sel([]),
+      usePanelInfo: (sel) => sel({ activePanelId: null }),
+      useRemoteAccess: (ep) => ep === 'session/create',
+      renderFactorySlot: (name, owner) => {
+        factoryCalls.push({ name, owner })
+        return createElement('span', { 'data-mock-factory': name })
+      },
+      renderSlot: (name, _owner, opts) => {
+        if (name === sessionActionSlot) {
+          return createElement('div', { 'data-testid': 'wrapped-hoc-action' }, opts?.children)
+        }
+        return opts?.children ?? null
+      },
+      t: tZh,
+    })))
+    assert.ok(view.container.querySelector('[data-testid="wrapped-hoc-action"] [data-testid="research-sidebar-new"]'), 'BUG-721：新研究按钮必须经 sidebar.session.action HOC 包裹输出')
+    assert.ok(factoryCalls.some((c) => c.name === panelIconSlot && c.owner?.id === 'deep-research-hub'), 'BUG-721：面板图标必须经 renderFactorySlot(sidebar.panel.icon) 渲染')
+
+    // 3. 当 session/create 拒绝时隐藏新建入口
+    view.rerender(createElement(ResearchSidebarShell, /** @type {any} */ ({
+      collapsed: false,
+      width: 276,
+      startResearch: () => {},
+      toggleSidebar: () => {},
+      selectPanel: () => {},
+      setPinned: () => {},
+      usePanels: (sel) => sel([{ id: 'deep-research-hub', order: 15, label: '方法与归档' }]),
+      useShortcuts: (sel) => sel([]),
+      usePanelInfo: (sel) => sel({ activePanelId: null }),
+      useRemoteAccess: () => false,
+      renderSlot: (_name, _owner, opts) => opts?.children ?? null,
+      t: tZh,
+    })))
+    assert.equal(view.container.querySelector('[data-testid="research-sidebar-new"]'), null, 'BUG-721：session/create 被拒绝时不得渲染「新研究」主按钮')
+  } finally {
+    rtl.cleanup()
+    await bench.dispose()
   }
 })

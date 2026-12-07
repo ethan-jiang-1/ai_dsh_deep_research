@@ -9,7 +9,8 @@ import assert from 'node:assert/strict'
 import { createElement } from 'react'
 import { loadRtl, makeTranslator } from '../../client-dom-helpers.mjs'
 import { zh } from '../../../../packages/deep-research-pack/src/client/locales.ts'
-import { MethodCoachPanel } from '../../../../packages/deep-research-pack/src/client/method-library/coach.tsx'
+import { coachChat, MethodCoachPanel, MethodCoachPortal } from '../../../../packages/deep-research-pack/src/client/method-library/coach.tsx'
+import { installMethodCoachPortalStyles } from '../../../../packages/deep-research-pack/src/client/styles.ts'
 
 const t = makeTranslator(zh)
 
@@ -214,5 +215,34 @@ test('BUG-558 MethodCoachPanel：loading/error 时不显示 readyLabel，切换 
     assert.equal((container.textContent ?? '').includes(zh.interviewReady), false, 'BUG-558：error 期间不得渲染「访谈已就绪」')
   } finally {
     rtl.cleanup()
+  }
+})
+
+// 负例留证 2026-12-07：BUG-725——MethodCoachPortal 缺 data-window-drag-exclude 且样式未隐藏 DSH 0.2.2 data-process-activity="context"；红配方：去掉属性或样式规则 → BUG-725 用例红。
+test('BUG-725 MethodCoachPortal & styles：声明 data-window-drag-exclude 并隐藏 data-process-activity="context"', async () => {
+  const rtl = await loadRtl()
+  const host = document.createElement('div')
+  document.body.appendChild(host)
+  const disposeStyle = installMethodCoachPortalStyles()
+  try {
+    const styleEl = document.head.querySelector('style[data-dsh-deep-research="method-coach-portal"]')
+    assert.ok(styleEl, '应挂载 method-coach-portal 样式')
+    assert.match(styleEl.textContent ?? '', /\[data-process-activity="context"\]/, 'BUG-725：method-coach-portal 样式必须隐藏 0.2.2 data-process-activity="context" 行')
+
+    await rtl.act(async () => {
+      coachChat.open(/** @type {any} */ ('s-coach-1'), { release: () => {} }, host)
+      rtl.render(createElement(MethodCoachPortal, /** @type {any} */ ({
+        SessionProvider: (/** @type {{ children?: any }} */ { children }) => createElement('div', { 'data-testid': 'coach-session-wrap' }, children),
+        renderSlot: () => createElement('div', { 'data-testid': 'coach-chat-stub' }),
+      })))
+    })
+    const portal = host.querySelector('[data-method-coach-portal]')
+    assert.ok(portal, '应传送渲染 MethodCoachPortal')
+    assert.equal(portal.hasAttribute('data-window-drag-exclude'), true, 'BUG-725：MethodCoachPortal 必须声明 data-window-drag-exclude 防止覆盖层误触 macOS 窗口拖拽')
+  } finally {
+    coachChat.close()
+    rtl.cleanup()
+    disposeStyle()
+    host.remove()
   }
 })

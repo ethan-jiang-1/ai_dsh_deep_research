@@ -104,7 +104,7 @@
 }
 
 .warnText {
-  color: var(--dsw-alias-state-warn-label);
+  color: var(--drp-text-warn, var(--dsw-alias-state-warn-label));
 }
 
 .noticeList {
@@ -119,7 +119,7 @@
   align-items: center;
   gap: 5px;
   font-size: 12px;
-  color: var(--dsw-alias-state-warn-label);
+  color: var(--drp-text-warn, var(--dsw-alias-state-warn-label));
   flex-wrap: wrap;
 }
 
@@ -130,17 +130,21 @@
 
 .briefActionUrgent {
   font-weight: 600;
-  color: var(--dsw-alias-state-warn-label);
+  color: var(--drp-text-warn, var(--dsw-alias-state-warn-label));
 }
 
 .retryLink {
+  display: inline-flex;
+  align-items: center;
+  min-height: 22px;
   margin-left: 6px;
   background: none;
   border: none;
-  padding: 0;
+  padding: 2px 4px;
   cursor: pointer;
   color: var(--dsw-alias-link);
   font-size: 12px;
+  line-height: 1.3;
   text-decoration: underline;
 }
 
@@ -183,7 +187,7 @@
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  color: var(--dsw-alias-state-success-primary);
+  color: var(--drp-text-success, var(--dsw-alias-state-success-primary));
   font-weight: 600;
 }
 
@@ -193,7 +197,7 @@
 
 .planUnknown {
   font-size: 12px;
-  color: var(--dsw-alias-state-warn-label);
+  color: var(--drp-text-warn, var(--dsw-alias-state-warn-label));
 }
 
 .unboundHint {
@@ -298,7 +302,7 @@
 }
 
 .memberCounterWarn {
-  color: var(--dsw-alias-state-warn-label);
+  color: var(--drp-text-warn, var(--dsw-alias-state-warn-label));
 }
 
 .memberJumpBtn {
@@ -379,13 +383,13 @@
 
 .stepDone {
   background: color-mix(in srgb, var(--dsw-alias-state-success-primary) 12%, transparent);
-  color: var(--dsw-alias-state-success-primary);
+  color: var(--drp-text-success, var(--dsw-alias-state-success-primary));
 }
 
 .stepUnknown {
   font-weight: 600;
   background: color-mix(in srgb, var(--dsw-alias-state-warn-primary) 14%, transparent);
-  color: var(--dsw-alias-state-warn-label);
+  color: var(--drp-text-warn, var(--dsw-alias-state-warn-label));
 }
 
 .stepReentry {
@@ -394,7 +398,7 @@
 }
 
 .reentryBadge {
-  color: var(--dsw-alias-state-warn-label);
+  color: var(--drp-text-warn, var(--dsw-alias-state-warn-label));
   font-weight: 700;
   margin-left: 2px;
 }
@@ -525,7 +529,7 @@
   border: none;
   border-radius: var(--dsw-radius-xs);
   background: transparent;
-  color: var(--dsw-alias-state-success-primary);
+  color: var(--drp-text-success, var(--dsw-alias-state-success-primary));
   font-weight: 600;
   font-size: 11.5px;
   cursor: pointer;
@@ -539,7 +543,7 @@
 
 .matrixTable td.matrixMiss {
   padding: 0;
-  color: var(--dsw-alias-state-warn-label);
+  color: var(--drp-text-warn, var(--dsw-alias-state-warn-label));
   background: color-mix(in srgb, var(--dsw-alias-state-warn-primary) 10%, transparent);
 }
 
@@ -560,7 +564,7 @@
 }
 
 .matrixNa {
-  color: var(--dsw-alias-label-caption);
+  color: var(--dsw-alias-label-secondary);
 }
 
 .radarDrawer {

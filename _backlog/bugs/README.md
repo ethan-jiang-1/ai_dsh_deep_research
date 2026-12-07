@@ -16,11 +16,13 @@
 
 ## 活跃列表
 
-（当前无活跃缺陷卡；全部 0.2.2 迁移与三轮探索性测试缺陷 `BUG-680`–`BUG-713` 已修复并归档至 [`../_archived/fixed_bugs/`](../_archived/fixed_bugs/README.md)。）
+（当前无活跃缺陷卡；全部 0.2.2 迁移与四轮探索性测试缺陷 `BUG-680`–`BUG-726` 已修复并归档至 [`../_archived/fixed_bugs/`](../_archived/fixed_bugs/README.md)。）
 
 ---
 
 ## 最近归档
+
+- 2026-12-07：DSH 0.2.2 工具链升级后第四轮 UI/UX 探索性测试 P1 修复批（BUG-714…726：13 卡全量先红后绿修复、真浏览器几何/亮暗对比度复测通过并归档至 [fixed 池](../_archived/fixed_bugs/README.md)）
 
 - 2026-12-07：DSH 0.2.2 UI/UX 第三轮探索性测试 P0/P1 修复批（BUG-703…713：11 卡全量先红后绿修复、真浏览器与 WS 断流恢复复测通过并归档至 [fixed 池](../_archived/fixed_bugs/README.md)）
 

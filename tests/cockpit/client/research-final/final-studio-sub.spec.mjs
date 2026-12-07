@@ -592,3 +592,252 @@ test('BUG-710 FinalToolbar：移动端（isCompactViewport）隐藏死按钮双�
     cleanup()
   }
 })
+
+// 负例留证 2026-12-07：BUG-714——ResearchFinalTab 以容器宽 rootWidth < 768 冒充视口移动端判定，导致 1440px 桌面分屏右栏（~647px）隐藏「分屏看状态」；红配方：把 isCompactViewport 改回 rootWidth < 768 → BUG-714 用例红。
+test('BUG-714 ResearchFinalTab：1440px 桌面窄分屏容器（647px）仍渲染「分屏看状态」，仅真实视口 < 768px 才收起', async () => {
+  const { ResearchFinalTab } = await import('../../../../packages/deep-research-pack/src/client/ResearchFinalTab.tsx')
+  const run = makeMaliciousRunSource({
+    tree: {
+      drt_split: {
+        final: { 'v1.md': '# 审计\n正文\n', 'readable-v1.md': '# 读者版\n正文\n' },
+      },
+    },
+  })
+  const prevWidth = window.innerWidth
+  const prevRect = HTMLElement.prototype.getBoundingClientRect
+  Object.defineProperty(window, 'innerWidth', { configurable: true, value: 1440 })
+  HTMLElement.prototype.getBoundingClientRect = function mockRect() {
+    if (this.hasAttribute?.('data-final-layout')) {
+      return { left: 790, top: 0, right: 1437, bottom: 900, width: 647, height: 900, x: 790, y: 0, toJSON: () => ({}) }
+    }
+    return prevRect.call(this)
+  }
+  const view = render(createElement(ResearchFinalTab, /** @type {any} */ ({
+    sessionId: 's1',
+    t: tZh,
+    useTabInfo: () => ({
+      sidebar: { fullscreen: false },
+      panel: { isFloating: false },
+      tab: {
+        navigation: { address: 'dsh-resource://file/session/s1/drt_split/final/readable-v1.md' },
+        visible: true,
+        actions: { openTab: () => {}, bindCommands: () => () => {} },
+      },
+    }),
+    runSource: () => run.source,
+    openStatus: () => {},
+    toggleFullscreen: () => {},
+  })))
+  try {
+    await flushUi(act)
+    await flushUi(act)
+    const splitBtnDesktop = view.container.querySelector(`button[aria-label="${zh.finalSplitReview}"]`)
+    assert.ok(splitBtnDesktop !== null, 'BUG-714：1440px 桌面分屏右栏（容器宽 647px）必须渲染「分屏看状态」按钮')
+
+    Object.defineProperty(window, 'innerWidth', { configurable: true, value: 390 })
+    await act(async () => { window.dispatchEvent(new window.Event('resize')) })
+    await flushUi(act)
+    const splitBtnMobile = view.container.querySelector(`button[aria-label="${zh.finalSplitReview}"]`)
+    assert.equal(splitBtnMobile, null, 'BUG-714：真实视口缩至 390px 时必须隐藏「分屏看状态」按钮')
+  } finally {
+    cleanup()
+    HTMLElement.prototype.getBoundingClientRect = prevRect
+    Object.defineProperty(window, 'innerWidth', { configurable: true, value: prevWidth })
+  }
+})
+
+// 负例留证 2026-12-07：BUG-716——DockKit 浮动窗误把 tab.sidebar.fullscreen 当自身全屏态，渲染死全屏/分屏/返回分屏钮并在预填草稿时误切换停靠侧栏全屏；红配方：四页签改回裸读 sidebar.fullscreen → BUG-716 用例红。
+test('BUG-716 DockKit 浮动窗：终稿/状态/图谱/证据页签均不受 tab.sidebar.fullscreen 劫持，浮窗内隐藏全屏与分屏控件', async () => {
+  const { ResearchFinalTab } = await import('../../../../packages/deep-research-pack/src/client/ResearchFinalTab.tsx')
+  const { ResearchStatusTab } = await import('../../../../packages/deep-research-pack/src/client/ResearchStatusTab.tsx')
+  const { ResearchEvidenceTab } = await import('../../../../packages/deep-research-pack/src/client/ResearchEvidenceTab.tsx')
+  const run = makeMaliciousRunSource({
+    tree: {
+      drt_float: {
+        final: { 'v1.md': '# 审计\n正文\n', 'readable-v1.md': '# 读者版\n正文\n' },
+        evidence: {
+          'e1.md': '---\nsource_url: https://example.org/e1\nquality: A\nsource_tier: primary\n---\n\n# 证据卡\n',
+        },
+      },
+    },
+  })
+  let toggleCalls = 0
+  const view = render(createElement(ResearchFinalTab, /** @type {any} */ ({
+    sessionId: 's1',
+    t: tZh,
+    useTabInfo: () => ({
+      sidebar: { fullscreen: true },
+      panel: { isFloating: true },
+      tab: {
+        navigation: { address: 'dsh-resource://file/session/s1/drt_float/final/readable-v1.md' },
+        visible: true,
+        actions: { openTab: () => {}, bindCommands: () => () => {} },
+      },
+    }),
+    runSource: () => run.source,
+    openStatus: () => {},
+    toggleFullscreen: () => { toggleCalls += 1 },
+  })))
+  try {
+    await flushUi(act)
+    await flushUi(act)
+    const root = view.container.querySelector('[data-final-layout]')
+    assert.equal(root?.getAttribute('data-final-layout'), 'sidebar', 'BUG-716：浮动窗不得进入 studio 布局')
+    assert.equal(view.container.querySelector('[data-testid="final-fullscreen-toggle"]'), null, 'BUG-716：浮动窗内不得渲染全屏切换钮')
+    assert.equal(view.container.querySelector('[data-testid="final-back-to-chat"]'), null, 'BUG-716：浮动窗内不得渲染返回对话分屏钮')
+    assert.equal(view.container.querySelector(`button[aria-label="${zh.finalSplitReview}"]`), null, 'BUG-716：浮动窗内不得渲染分屏看状态钮')
+    cleanup()
+
+    const evView = render(createElement(ResearchEvidenceTab, /** @type {any} */ ({
+      sessionId: 's1',
+      t: tZh,
+      useTabInfo: () => ({
+        sidebar: { fullscreen: true },
+        panel: { isFloating: true },
+        tab: {
+          navigation: { address: 'dsh-resource://file/session/s1/drt_float/evidence/e1.md' },
+          visible: true,
+          actions: { openTab: () => {}, bindCommands: () => () => {} },
+        },
+      }),
+      runSource: () => run.source,
+      inputActions: { captureInsertion: () => ({}), insertText: () => true, setDraft: () => {} },
+      toggleFullscreen: () => { toggleCalls += 1 },
+    })))
+    await flushUi(act)
+    await flushUi(act)
+    const insertBtn = evView.container.querySelector('[data-testid="evidence-insert-ref"]')
+    assert.ok(insertBtn, '证据卡浮窗应渲染引用插入按钮')
+    await act(async () => { fireEvent.click(insertBtn) })
+    assert.equal(toggleCalls, 0, 'BUG-716：浮动证据窗插入引用不得误调底层停靠侧栏 toggleFullscreen')
+    cleanup()
+
+    const emptyFollow = async function* () {
+      yield {
+        kind: 'history',
+        events: [{ type: 'tool/call', seq: 1, data: { name: 'ask_user_question', arguments: '{}' } }],
+      }
+    }
+    const statusView = render(createElement(ResearchStatusTab, /** @type {any} */ ({
+      sessionId: 's1',
+      t: tZh,
+      follow: emptyFollow,
+      useSession: (sel) => sel({}),
+      useSessions: (sel) => sel({ byId: {}, projectionsBySession: {} }),
+      useTabInfo: () => ({
+        sidebar: { fullscreen: true },
+        panel: { isFloating: true },
+        tab: { actions: { bindCommands: () => () => {} } },
+      }),
+      runSource: () => run.source,
+      toggleFullscreen: () => { toggleCalls += 1 },
+    })))
+    await flushUi(act)
+    await flushUi(act)
+    assert.equal(statusView.container.querySelector('[data-testid="status-hitl-back-to-chat"]'), null, 'BUG-716：浮动状态窗不得显示停靠侧栏「返回对话」钮')
+    assert.equal(toggleCalls, 0)
+  } finally {
+    cleanup()
+  }
+})
+
+// 负例留证 2026-12-07：BUG-717——ResearchFinalTab 切换同一终稿版本（v1 ↔ v2）时把用户选中的「审计版 / 核查清单」强制重置回读者版/简报版；红配方：去掉文档身份对比并在版本切换 effect 内无条件 setView('reader') → BUG-717 用例红。
+test('BUG-717 ResearchFinalTab：同终稿切换版本 v1 ↔ v2 时保持用户已选中的「审计版」与「核查清单」视图', async () => {
+  const { ResearchFinalTab } = await import('../../../../packages/deep-research-pack/src/client/ResearchFinalTab.tsx')
+  const briefJson = (ver) => JSON.stringify({
+    schemaVersion: 1,
+    title: `简报 v${ver}`,
+    subtitle: '副标题',
+    thesis: { headline: `论点 v${ver}`, verdict: '结论', stance: 'pro', confidenceNote: 'HIGH' },
+    kpis: [],
+    tensions: [],
+    comparisons: [],
+    decisions: [],
+    boundaries: { verifiedCount: 1, reviewRounds: 1, tierBreakdown: 'A 1', blindspots: [], nextPriorities: [] },
+  })
+  const run = makeMaliciousRunSource({
+    tree: {
+      drt_ver: {
+        final: {
+          'v1.md': '# 审计版 v1\n\n第一版细节。\n',
+          'v2.md': '# 审计版 v2\n\n第二版细节。\n',
+          'readable-v1.md': '# 读者版 v1\n',
+          'readable-v2.md': '# 读者版 v2\n',
+          'brief-v1.json': briefJson(1),
+          'brief-v2.json': briefJson(2),
+        },
+      },
+    },
+  })
+  const view = render(createElement(ResearchFinalTab, /** @type {any} */ ({
+    sessionId: 's1',
+    t: tZh,
+    useTabInfo: () => ({
+      sidebar: { fullscreen: false },
+      tab: {
+        navigation: { address: 'dsh-resource://file/session/s1/drt_ver/final/readable-v2.md' },
+        visible: true,
+        actions: { openTab: () => {}, bindCommands: () => () => {} },
+      },
+    }),
+    runSource: () => run.source,
+    openStatus: () => {},
+  })))
+  try {
+    await flushUi(act)
+    await flushUi(act)
+    const auditTab = [...view.container.querySelectorAll('[data-testid="final-toolbar"] [role="tab"]')]
+      .find((el) => el.textContent?.includes(zh.finalTabAudit))
+    assert.ok(auditTab, '工具栏应存在「审计版」分页')
+    await act(async () => { fireEvent.click(auditTab) })
+    await flushUi(act)
+    assert.equal(auditTab.getAttribute('aria-selected'), 'true', '切换后应处于审计版')
+
+    const v1Btn = view.container.querySelector('[data-version-option="1"]')
+    assert.ok(v1Btn, '应渲染 v1 版本切换钮')
+    await act(async () => { fireEvent.click(v1Btn) })
+    await flushUi(act)
+    await flushUi(act)
+
+    const auditTabAfter = [...view.container.querySelectorAll('[data-testid="final-toolbar"] [role="tab"]')]
+      .find((el) => el.textContent?.includes(zh.finalTabAudit))
+    assert.equal(auditTabAfter?.getAttribute('aria-selected'), 'true', 'BUG-717：切换历史版本 v1 后必须保留用户选中的「审计版」，不得重置回简报版/读者版')
+    assert.ok(view.container.textContent?.includes('第一版细节'), '切换后正文应载入 v1 审计内容')
+  } finally {
+    cleanup()
+  }
+})
+
+// 负例留证 2026-12-07：BUG-723——.linkButton、.versionBtn 与 .retryLink 仅 16–17px 高，低于 18×18px 交互热区阈值；红配方：去掉 min-height >= 22px 或 display: inline-flex → BUG-723 用例红。
+test('BUG-723 ResearchFinalTab & ResearchStatusTab：行内操作链接与版本切换按钮 CSS 满足 >= 18×18px 最小点击热区', async () => {
+  const { readFileSync } = await import('node:fs')
+  const { fileURLToPath } = await import('node:url')
+  const finalCss = readFileSync(
+    fileURLToPath(new URL('../../../../packages/deep-research-pack/src/client/ResearchFinalTab.module.css', import.meta.url)),
+    'utf8',
+  )
+  const statusCss = readFileSync(
+    fileURLToPath(new URL('../../../../packages/deep-research-pack/src/client/research-status/status.module.css', import.meta.url)),
+    'utf8',
+  )
+
+  const blockOf = (cssText, selector) => {
+    const escaped = selector.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+    const match = new RegExp(`${escaped}\\s*\\{([^}]*)\\}`).exec(cssText)
+    return match?.[1] ?? ''
+  }
+  const minHeightOf = (block) => {
+    const match = /min-height:\s*(\d+)px/.exec(block)
+    return match ? Number(match[1]) : 0
+  }
+
+  const rows = /** @type {const} */ ([
+    ['ResearchFinalTab.module.css .linkButton', blockOf(finalCss, '.linkButton')],
+    ['ResearchFinalTab.module.css .versionBtn', blockOf(finalCss, '.versionBtn')],
+    ['status.module.css .retryLink', blockOf(statusCss, '.retryLink')],
+  ])
+  for (const [label, block] of rows) {
+    assert.match(block, /display:\s*inline-flex/, `BUG-723：${label} 必须声明 display: inline-flex 以使 min-height 生效`)
+    assert.ok(minHeightOf(block) >= 22, `BUG-723：${label} min-height 必须 >= 22px（实测高于 18px 几何阈值），实际 block=${block.trim()}`)
+  }
+})

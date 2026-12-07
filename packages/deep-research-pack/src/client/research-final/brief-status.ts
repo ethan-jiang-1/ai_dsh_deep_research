@@ -39,7 +39,7 @@ export function shouldShowStudioToc(showingBrief: boolean, markdown: string): bo
   return !showingBrief && extractTocHeadings(markdown).length >= 2
 }
 
-/** 解析加载后的有效视图：若简报已失效/清空且当前停在 brief，自动切出到读者版。 */
+/** 解析加载后的有效视图：若简报已失效/清空且当前停在 brief，自动切出到读者版（读者版缺/空由 finalViewOf 回落审计并保留提示横幅）。 */
 export function resolveLoadedView(
   userSelected: boolean,
   currentView: FinalToolbarView,
@@ -49,6 +49,14 @@ export function resolveLoadedView(
     ? currentView
     : (parsedBrief !== null ? 'brief' : 'reader')
   return base === 'brief' && parsedBrief === null ? 'reader' : base
+}
+
+/** 仅当文档身份（sessionId:address）真正变更时才复位视图选择；切换版本号不丢用户视图（BUG-717）。 */
+export function shouldResetFinalViewOnReload(
+  prevDocIdentity: string | null,
+  nextDocIdentity: string,
+): boolean {
+  return prevDocIdentity !== nextDocIdentity
 }
 
 /** 根据目标版本号推导预期 brief 路径，挂载时即使 brief 尚未生成也可纳入版本监控（BUG-563）。 */

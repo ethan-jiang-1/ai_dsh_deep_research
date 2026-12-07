@@ -13,6 +13,7 @@ import type { TeamProjection, TeamTaskView } from '@deepseek-ai/dsh-agent-team/c
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import { canOpenMemberSession, deriveTeamMembers, type DerivedTeamMember } from '../lib/events/team-members.ts'
 import { inlineMentionPayloadOf, useOptionalDraft } from './research-final/prefill.ts'
+import { isDockedFullscreenTabInfo } from './rightbar-nav.ts'
 import { formatPlanNodeMention, parseResearchRefToken } from '../lib/events/research-references.ts'
 import {
   DEFAULT_ATTENTION_THRESHOLDS,
@@ -46,6 +47,7 @@ import styles from './research-graph/graph.module.css'
 export type { ResearchGraphInjected, ResearchGraphTabProps } from './research-graph/types.ts'
 
 interface GraphTabInfo {
+  readonly panel?: { readonly isFloating?: boolean }
   readonly sidebar?: { readonly fullscreen?: boolean }
   readonly tab?: {
     readonly navigation?: { readonly revision?: number; readonly params?: { readonly nodeId?: unknown } | undefined }
@@ -60,7 +62,7 @@ interface GraphTabInfo {
 export function ResearchGraphTab(props: ResearchGraphTabProps): ReactNode {
   const tabInfoHost = props as unknown as { readonly useTabInfo?: () => GraphTabInfo }
   const tabInfo = typeof tabInfoHost.useTabInfo === 'function' ? tabInfoHost.useTabInfo() : undefined
-  const isFullscreen = tabInfo?.sidebar?.fullscreen === true
+  const isFullscreen = isDockedFullscreenTabInfo(tabInfo)
   const rawNavNodeId = props.focusNodeId ?? (typeof tabInfo?.tab?.navigation?.params?.nodeId === 'string'
     ? tabInfo.tab.navigation.params.nodeId
     : null)

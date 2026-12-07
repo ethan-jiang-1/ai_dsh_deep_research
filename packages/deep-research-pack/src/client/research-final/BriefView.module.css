@@ -161,7 +161,7 @@
 }
 
 .trendUp {
-  color: var(--dsw-alias-state-success-primary);
+  color: var(--drp-text-success, var(--dsw-alias-state-success-primary));
   background: color-mix(in srgb, var(--dsw-alias-state-success-primary) 14%, transparent);
 }
 
@@ -171,7 +171,7 @@
 }
 
 .trendWarn {
-  color: var(--dsw-alias-state-warn-label);
+  color: var(--drp-text-warn, var(--dsw-alias-state-warn-label));
   background: color-mix(in srgb, var(--dsw-alias-state-warn-primary) 16%, transparent);
 }
 
@@ -213,7 +213,7 @@
 .boxTagReality {
   font-size: 10.5px;
   font-weight: 700;
-  color: var(--dsw-alias-state-success-primary);
+  color: var(--drp-text-success, var(--dsw-alias-state-success-primary));
 }
 
 .boxBody {
@@ -325,7 +325,7 @@
   font-size: 11px;
   padding: 1px 6px;
   border-radius: var(--dsw-radius-xs);
-  color: var(--dsw-alias-state-warn-label);
+  color: var(--drp-text-warn, var(--dsw-alias-state-warn-label));
   background: color-mix(in srgb, var(--dsw-alias-state-warn-primary) 14%, transparent);
 }
 
@@ -352,7 +352,7 @@
 
 .flipLabel {
   font-weight: 700;
-  color: var(--dsw-alias-state-warn-label);
+  color: var(--drp-text-warn, var(--dsw-alias-state-warn-label));
   margin-right: 6px;
 }
 

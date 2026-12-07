@@ -220,3 +220,49 @@ test('BUG-621 researchTurnDefinition：失败 tool/result 不发射完成里程�
   const data = researchTurnDefinition.buildLocationData({ state }, 'turn', null)
   assert.deepEqual(data?.value.milestones.map((m) => [m.kind, m.path]), [['delivered', 'drt_x/final/v1.md']])
 })
+
+// 负例留证 2026-12-07：BUG-726——ResearchMilestoneCard 直接传 props.sessionId 给 openFinal，在队员子会话点击「阅读终稿」时把裸子会话 ID 发往 Host 触发地址拒收；红配方：去掉 useObservedSessionId 直接传 props.sessionId → BUG-726 用例红。
+test('BUG-726 ResearchMilestoneCard：队员子会话点击「阅读终稿」回溯父 Lead 会话并透传 childSessionId 作 expectedSessionId', async () => {
+  const { loadRtl } = await import('../client-dom-helpers.mjs')
+  const rtl = await loadRtl()
+  const calls = []
+  const deliveredTurn = {
+    turn: 2,
+    end: { seq: 10 },
+    data: {
+      get: (key) => (key === 'deep-research-milestone' ? { milestones: [{ kind: 'delivered', path: 'drt_x/final/v1.md', seq: 5 }] } : undefined),
+    },
+  }
+  try {
+    // 1. 队员子会话：useSession 携带 parentSessionId
+    const childView = rtl.render(createElement(ResearchMilestoneCard, /** @type {any} */ ({
+      sessionId: 'child-scout-1',
+      useSession: (sel) => sel({ subagent: { address: { parentSessionId: 'lead-root-1' } } }),
+      turn: deliveredTurn,
+      seq: 10,
+      openFile: () => {},
+      openStatus: () => {},
+      openFinal: (sid, path, expectedSid) => { calls.push([sid, path, expectedSid]) },
+      t: tZh,
+    })))
+    rtl.fireEvent.click(childView.getByRole('button', { name: zh.milestoneOpenFinal }))
+    assert.deepEqual(calls[0], ['lead-root-1', 'drt_x/final/v1.md', 'child-scout-1'], 'BUG-726：队员子会话点击阅读终稿必须以父 Lead ID 为资源归属，并以子会话 ID 为 expectedSessionId')
+    rtl.cleanup()
+
+    // 2. 普通 Lead 会话：沿用自身 sessionId
+    const leadView = rtl.render(createElement(ResearchMilestoneCard, /** @type {any} */ ({
+      sessionId: 'lead-root-1',
+      useSession: (sel) => sel({}),
+      turn: deliveredTurn,
+      seq: 10,
+      openFile: () => {},
+      openStatus: () => {},
+      openFinal: (sid, path, expectedSid) => { calls.push([sid, path, expectedSid]) },
+      t: tZh,
+    })))
+    rtl.fireEvent.click(leadView.getByRole('button', { name: zh.milestoneOpenFinal }))
+    assert.deepEqual(calls[1], ['lead-root-1', 'drt_x/final/v1.md', 'lead-root-1'])
+  } finally {
+    rtl.cleanup()
+  }
+})

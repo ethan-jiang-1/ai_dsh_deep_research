@@ -4541,6 +4541,110 @@
       "oracleType": "canonical",
       "status": "closed",
       "redRecipe": "将 ResearchSidebarShell 退回 NOOP_SECTION_SCROLLER → BUG-713 用例红"
+    },
+    {
+      "id": "BUG-714",
+      "mechanism": "ResearchFinalTab 用容器宽度 rootWidth < 768 冒充移动端视口判定，导致 1440px 桌面分屏右栏隐藏「分屏看状态」按钮",
+      "guard": "tests/cockpit/client/research-final/final-studio-sub.spec.mjs",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "在 ResearchFinalTab 把 isCompactViewport 改回 rootWidth < 768 → BUG-714 用例红"
+    },
+    {
+      "id": "BUG-715",
+      "mechanism": "createRightbarNav focusOrOpenStatusTab 在 preferNewPane=true 且当前已有 research-status 页签时未分屏直接聚焦同窗格，点击分屏看状态会销毁终稿页签",
+      "guard": "tests/cockpit/client/research-bugs-640-656.spec.mjs",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "去掉 focusOrOpenStatusTab 的 preferNewPane split+replace 分支 → BUG-715 用例红"
+    },
+    {
+      "id": "BUG-716",
+      "mechanism": "DSH 0.2.2 DockKit 浮动窗 tabInfo.sidebar.fullscreen 仍继承底层停靠侧栏全屏态，ResearchFinalTab/StatusTab/GraphTab/EvidenceTab 误入 studio 布局并渲染死按钮",
+      "guard": "tests/cockpit/client/research-final/final-studio-sub.spec.mjs",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "把四页签改回裸读 tabInfo?.sidebar?.fullscreen 而非 isDockedFullscreenTabInfo → BUG-716 用例红"
+    },
+    {
+      "id": "BUG-717",
+      "mechanism": "ResearchFinalTab 在同一终稿切换历史版本（v1 ↔ v2）时被文档加载 effect 无条件重置视图回简报/读者版，丢失用户选择的审计版/核查清单",
+      "guard": "tests/cockpit/client/research-final/final-studio-sub.spec.mjs",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "移除 shouldResetFinalViewOnReload 或在版本切换 effect 无条件 setView('reader') → BUG-717 用例红"
+    },
+    {
+      "id": "BUG-718",
+      "mechanism": "ResearchSidebarBrowser 右键菜单缺失光标 anchorPoint/contextual/autoFocus 且已归档行缺失 WAI-ARIA role='treeitem'",
+      "guard": "tests/cockpit/client/research-sidebar.spec.mjs",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "去掉 SidebarRowMenu autoFocus/contextual/anchorPoint 或归档行 role='treeitem' → BUG-718 用例红"
+    },
+    {
+      "id": "BUG-719",
+      "mechanism": "Research Hub 激活期间 sidebarRight.mounted 为 undefined，导致 Primary+Shift+U/G 研究状态与图谱全局快捷键完全失效",
+      "guard": "tests/cockpit/client/research-commands-shortcuts.spec.mjs",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "移除 resolveShortcutTargetSessionId 或在 index.ts 回退仅检查 mounted !== undefined → BUG-719 用例红"
+    },
+    {
+      "id": "BUG-720",
+      "mechanism": "ResearchSidebarShell.module.css 的 .newResearchContent width: 100cqw 与 .newResearchLabelMask 缺默认 overflow: hidden 导致 390px 抽屉横向溢出",
+      "guard": "tests/cockpit/client/research-sidebar.spec.mjs",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "把 .newResearchContent 改回 width: 100cqw 或移除 .newResearchLabelMask overflow: hidden → BUG-720 用例红"
+    },
+    {
+      "id": "BUG-721",
+      "mechanism": "ResearchSidebarShell 与 research-sidebar-wiring 缺失 DSH 0.2.2 sidebar.panel.icon 工厂、sidebar.session.action HOC 与 session/create 访问控制",
+      "guard": "tests/cockpit/client/research-sidebar.spec.mjs",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "移除 sidebar.panel.icon factory、sidebar.session.action HOC 或 useRemoteAccess('session/create') → BUG-721 用例红"
+    },
+    {
+      "id": "BUG-722",
+      "mechanism": "/research-defaults 在 research-defaults.json 含未知字段或不可读写锁下仍列出全部写选项，点击直接向界面抛出原始英文协议串 error unknown-keys ...",
+      "guard": "tests/cockpit/client/research-commands-shortcuts.spec.mjs",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "移除 buildDefaultsOptions 写锁恢复分支或 formatDefaultsCommandError → BUG-722 用例红"
+    },
+    {
+      "id": "BUG-723",
+      "mechanism": "ResearchFinalTab (.linkButton / .versionBtn) 与 ResearchStatusTab (.retryLink) 行内交互按钮高度 16–17px 低于 18×18px 最小热区阈值",
+      "guard": "tests/cockpit/client/research-final/final-studio-sub.spec.mjs",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "从 .linkButton / .versionBtn / .retryLink 移除 display: inline-flex 或 min-height >= 22px → BUG-723 用例红"
+    },
+    {
+      "id": "BUG-724",
+      "mechanism": "浅色主题下包内 8 份 CSS 模块直接在前景 text color 使用对比度 < 3.0 的 --dsw-alias-state-success-primary / --dsw-alias-state-warn-label / --dsw-alias-label-caption",
+      "guard": "tests/cockpit/client/browser-plugin.spec.mjs",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "移除 installSemanticTextTokenStyles 或将任意前景 color 改回低对比裸令牌 → BUG-724 用例红"
+    },
+    {
+      "id": "BUG-725",
+      "mechanism": "MethodCoachPortal 缺失 DSH 0.2.2 data-window-drag-exclude 边界且 METHOD_COACH_PORTAL_RULES 漏隐藏 [data-process-activity='context'] 行",
+      "guard": "tests/cockpit/client/method-library/coach-panel.spec.mjs",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "移除 MethodCoachPortal data-window-drag-exclude 或 styles.ts [data-process-activity='context'] 规则 → BUG-725 用例红"
+    },
+    {
+      "id": "BUG-726",
+      "mechanism": "ResearchMilestoneCard 在队员子会话内点击阅读终稿直接把裸子会话 ID 传给 openFinal，违反 Host subagent 父会话地址守卫",
+      "guard": "tests/cockpit/client/research-turn.spec.mjs",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "从 ResearchMilestoneCard 移除 useObservedSessionId 直接传 props.sessionId → BUG-726 用例红"
     }
   ]
 }

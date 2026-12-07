@@ -15,6 +15,7 @@ import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import type { SessionsLike, UiWorkspaceLike, WorkspacesLike } from './workspace-boot.ts'
 import type { WorkspaceNavLike } from './rightbar-nav.ts'
 import type { DirectoryBrowseFace, DirectoryListingLike } from './directory-browse.ts'
+import type { SessionSnapshotHook } from './session-observation.ts'
 
 /** 客户端扩展 `uiWorkspace` 操作面（兼容 `UiWorkspaceLike`、`WorkspaceNavLike`、browse 目录原语与侧栏行操作）。 */
 export interface ClientUiWorkspaceSeam {
@@ -130,6 +131,12 @@ export function subscribeConnectionResetOf(
   if (typeof hostOn !== 'function') return () => {}
   const dispose = hostOn.call(scoped, 'connection/reset', listener)
   return typeof dispose === 'function' ? () => { dispose() } : () => {}
+}
+
+/** 读取槽位标准 runtime props 上可选的 `useSession` 钩子（conversation.chat.turnTail 等）。 */
+export function sessionHookOf(props: object): SessionSnapshotHook | undefined {
+  const hook = Reflect.get(props, 'useSession')
+  return typeof hook === 'function' ? hook : undefined
 }
 
 /**

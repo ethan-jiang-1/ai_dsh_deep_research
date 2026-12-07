@@ -42,3 +42,22 @@ export function useContainerWidth(element: HTMLElement | null): number | null {
 
   return width
 }
+
+/** 响应式追踪真实浏览器视口宽度（px；SSR 返回 null），供移动端 `<768px` 自动全屏契约判别（BUG-714）。 */
+export function useViewportWidth(): number | null {
+  const [width, setWidth] = useState<number | null>(() => (
+    typeof window !== 'undefined' && typeof window.innerWidth === 'number' ? window.innerWidth : null
+  ))
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return undefined
+    const sync = (): void => {
+      if (typeof window.innerWidth === 'number') setWidth(window.innerWidth)
+    }
+    sync()
+    window.addEventListener('resize', sync)
+    return () => { window.removeEventListener('resize', sync) }
+  }, [])
+
+  return width
+}

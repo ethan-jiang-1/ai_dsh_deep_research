@@ -121,6 +121,10 @@ export interface SidebarRightResourceHost {
   tabsIn?: (sessionId: never) => readonly SidebarRightTabRecordLike[]
   /** 聚焦既有页签（并切到它所在分屏）。 */
   focus?: (tabId: never) => void
+  /** 向右侧拆出新分屏并返回新窗格 id，无法拆分时返回 undefined（BUG-715）。 */
+  split?: (paneId?: never) => unknown
+  /** 关闭指定页签（用于把同窗格既有状态页签迁入新分屏，BUG-715）。 */
+  close?: (tabId: never) => void
 }
 
 /** 页签记录的结构子集（vendor `TabRecord`：id / kind / contentId / title）。 */

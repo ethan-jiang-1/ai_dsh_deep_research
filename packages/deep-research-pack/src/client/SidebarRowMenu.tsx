@@ -30,6 +30,7 @@ export interface SidebarRowMenuProps {
   readonly pinned: boolean
   readonly section: 'active' | 'delivered' | 'other'
   readonly open?: boolean | undefined
+  readonly anchorPoint?: { readonly x: number; readonly y: number } | undefined
   readonly onOpenChange?: ((open: boolean) => void) | undefined
   readonly promoteDisabled?: boolean | undefined
   readonly t: PropsLocale<'deepResearchPack'>['t']
@@ -47,6 +48,7 @@ export function SidebarRowMenu({
   pinned,
   section,
   open: controlledOpen,
+  anchorPoint,
   onOpenChange,
   promoteDisabled = false,
   t,
@@ -108,6 +110,9 @@ export function SidebarRowMenu({
       align="end"
       dense
       portal
+      autoFocus
+      contextual={anchorPoint !== undefined}
+      anchorPoint={anchorPoint}
       anchor={(
         <button
           type="button"

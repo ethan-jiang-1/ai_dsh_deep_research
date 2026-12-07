@@ -24,6 +24,7 @@ import { blueprintTracksOf, collectStatusNotices, criticHealingStateOf, planIssu
 import { useStatusFeed } from './research-status/useStatusFeed.ts'
 import { ResearchGraphTab } from './ResearchGraphTab.tsx'
 import { useObservedSessionId } from './session-observation.ts'
+import { isDockedFullscreenTabInfo } from './rightbar-nav.ts'
 import { appendPayloadOf, useOptionalDraft } from './research-final/prefill.ts'
 import css from './research-status/status.module.css'
 export type { FollowTarget, JournalFrame, RequestedStatusViewStore, ResearchStatusTabInjected, ResearchStatusTabProps, ResearchStatusTitleInjected, StatusViewRequest } from './research-status/types.ts'
@@ -40,10 +41,10 @@ export function ResearchStatusTab(props: ResearchStatusTabProps): ReactNode {
   const viewSwitchId = useId()
   // BUG-653：队员子会话观察其持久父 Lead 会话，与 useStatusFeed 保持同源解算。
   const observedSessionId = useObservedSessionId(props.useSession, props.sessionId)
-  const tabInfo = typeof (props as { useTabInfo?: () => { tab?: { actions?: { bindCommands?: (c: { refresh: () => void }) => () => void } }; sidebar?: { readonly fullscreen?: boolean } } }).useTabInfo === 'function'
-    ? (props as { useTabInfo: () => { tab?: { actions?: { bindCommands?: (c: { refresh: () => void }) => () => void } }; sidebar?: { readonly fullscreen?: boolean } } }).useTabInfo()
+  const tabInfo = typeof (props as { useTabInfo?: () => { panel?: { readonly isFloating?: boolean }; tab?: { actions?: { bindCommands?: (c: { refresh: () => void }) => () => void } }; sidebar?: { readonly fullscreen?: boolean } } }).useTabInfo === 'function'
+    ? (props as { useTabInfo: () => { panel?: { readonly isFloating?: boolean }; tab?: { actions?: { bindCommands?: (c: { refresh: () => void }) => () => void } }; sidebar?: { readonly fullscreen?: boolean } } }).useTabInfo()
     : undefined
-  const isFullscreen = tabInfo?.sidebar?.fullscreen === true
+  const isFullscreen = isDockedFullscreenTabInfo(tabInfo)
   const inputActions = props.inputActions
   const currentDraft = useOptionalDraft(props)
   const {

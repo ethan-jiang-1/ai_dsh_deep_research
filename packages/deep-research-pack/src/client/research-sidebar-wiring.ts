@@ -20,12 +20,14 @@ import {
   RESEARCH_SHELL_LEADING_SLOT,
   RESEARCH_SIDEBAR_FOOTER_ACTION_SLOT,
   RESEARCH_SIDEBAR_PANEL_ACTIONS_SLOT,
+  RESEARCH_SIDEBAR_PANEL_ICON_SLOT,
+  RESEARCH_SIDEBAR_SESSION_ACTION_SLOT,
   RESEARCH_SIDEBAR_SETTINGS_SLOT,
   RESEARCH_SIDEBAR_SLOT,
   RESEARCH_SIDEBAR_TOGGLE_BADGE_SLOT,
   RESEARCH_SIDEBAR_WORKSPACES_SLOT,
 } from './keys.ts'
-import { ResearchHeaderLeading, ResearchSidebarShell } from './ResearchSidebarShell.tsx'
+import { ResearchHeaderLeading, ResearchSidebarPanelIcon, ResearchSidebarShell } from './ResearchSidebarShell.tsx'
 import { ResearchSidebarBrowser } from './ResearchSidebarBrowser.tsx'
 import {
   clientUiWorkspaceOf,
@@ -264,33 +266,40 @@ export function registerResearchSidebar(
     hooks: { sectionScroller: (_standard, { useSectionScroller }) => useSectionScroller },
   }
 
-  scoped.effect(() => scoped.slots.inject(RESEARCH_SIDEBAR_SLOT, () => scoped.slots.register({
-    name: RESEARCH_SIDEBAR_SLOT,
-    locale: 'deepResearchPack',
-    children: {
-      [RESEARCH_BRAND_MARK_SLOT]: { kind: 'single', scope: 'root' },
-      [RESEARCH_BRAND_NAME_SLOT]: { kind: 'single', scope: 'root' },
-      [RESEARCH_SIDEBAR_TOGGLE_BADGE_SLOT]: { kind: 'single', scope: 'root' },
-      [RESEARCH_HUB_PANEL_SLOT]: { kind: 'list', scope: 'root' },
-      [RESEARCH_SIDEBAR_PANEL_ACTIONS_SLOT]: { kind: 'list', scope: 'root' },
-      [RESEARCH_SIDEBAR_WORKSPACES_SLOT]: { kind: 'single', scope: 'root', inject: sidebarSectionInject },
-      [RESEARCH_SIDEBAR_SETTINGS_SLOT]: { kind: 'single', scope: 'root' },
-      [RESEARCH_SIDEBAR_FOOTER_ACTION_SLOT]: { kind: 'list', scope: 'root' },
-    },
-    inject: () => ({
-      startResearch: () => { deps.startResearch(selectedWorkspacePath.getSnapshot() ?? undefined) },
-      toggleSidebar: () => { layout.toggleSidebar() },
-      // BUG-650：切主面板会卸载 Hub / 方法库，必须与「返回对话」同受离场守卫。
-      selectPanel: (id: MainPanelId) => { if (canLeave()) layout.selectPanel(id) },
-      setPinned: setPinnedPanel,
-      hooks: {
-        panels: sidebarPanels,
-        shortcuts: shortcutsObservable,
-        entryPins: unpinnedPanels,
-        entryActions,
+  scoped.effect(() => scoped.slots.inject(RESEARCH_SIDEBAR_SLOT, function* () {
+    yield scoped.slots.registerFactory({
+      name: RESEARCH_SIDEBAR_PANEL_ICON_SLOT,
+      scope: 'root',
+      children: { [RESEARCH_HUB_PANEL_SLOT]: { kind: 'list', scope: 'root' } },
+    }, ResearchSidebarPanelIcon)
+    yield scoped.slots.register({
+      name: RESEARCH_SIDEBAR_SLOT,
+      locale: 'deepResearchPack',
+      children: {
+        [RESEARCH_BRAND_MARK_SLOT]: { kind: 'single', scope: 'root' },
+        [RESEARCH_BRAND_NAME_SLOT]: { kind: 'single', scope: 'root' },
+        [RESEARCH_SIDEBAR_TOGGLE_BADGE_SLOT]: { kind: 'single', scope: 'root' },
+        [RESEARCH_SIDEBAR_PANEL_ACTIONS_SLOT]: { kind: 'list', scope: 'root' },
+        [RESEARCH_SIDEBAR_WORKSPACES_SLOT]: { kind: 'single', scope: 'root', inject: sidebarSectionInject },
+        [RESEARCH_SIDEBAR_SETTINGS_SLOT]: { kind: 'single', scope: 'root' },
+        [RESEARCH_SIDEBAR_FOOTER_ACTION_SLOT]: { kind: 'list', scope: 'root' },
+        [RESEARCH_SIDEBAR_SESSION_ACTION_SLOT]: { kind: 'hoc', scope: 'root' },
       },
-    }),
-  }, ResearchSidebarShell)), 'deep-research-pack: research sidebar shell')
+      inject: () => ({
+        startResearch: () => { deps.startResearch(selectedWorkspacePath.getSnapshot() ?? undefined) },
+        toggleSidebar: () => { layout.toggleSidebar() },
+        // BUG-650：切主面板会卸载 Hub / 方法库，必须与「返回对话」同受离场守卫。
+        selectPanel: (id: MainPanelId) => { if (canLeave()) layout.selectPanel(id) },
+        setPinned: setPinnedPanel,
+        hooks: {
+          panels: sidebarPanels,
+          shortcuts: shortcutsObservable,
+          entryPins: unpinnedPanels,
+          entryActions,
+        },
+      }),
+    }, ResearchSidebarShell)
+  }), 'deep-research-pack: research sidebar shell')
 
   scoped.effect(() => scoped.slots.inject(RESEARCH_SHELL_LEADING_SLOT, () => scoped.slots.register({
     name: RESEARCH_SHELL_LEADING_SLOT,

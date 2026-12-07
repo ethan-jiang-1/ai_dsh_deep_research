@@ -9,11 +9,57 @@
 import type { Context as ClientContext } from '@deepseek-ai/cordis'
 import type { ShortcutBinding, ShortcutCommandId, Shortcuts } from '@deepseek-ai/dsh-client-shortcuts/client'
 import type { TranslateNS } from '@deepseek-ai/dsh-client-ui-slots'
+import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import {
   RESEARCH_SHORTCUT_GRAPH,
   RESEARCH_SHORTCUT_HUB,
   RESEARCH_SHORTCUT_STATUS,
 } from './keys.ts'
+
+export interface ResolveShortcutTargetInput {
+  readonly mountedSessionId: SessionId | undefined
+  readonly mainViewSessionId: SessionId | undefined
+  readonly storedSessionId: SessionId | undefined
+  readonly hasSession: (id: SessionId) => boolean
+}
+
+/**
+ * 解析 `deepResearch.status` / `deepResearch.graph` 的目标会话：
+ * 右栏已挂载会话优先；停留在全局 Research Hub（`mounted === undefined`）时
+ * 回退到后台 retained `mainView` 会话，其次是仍在会话列表中的持久化选中会话（BUG-719）。
+ */
+export function resolveShortcutTargetSessionId(input: ResolveShortcutTargetInput): SessionId | undefined {
+  if (input.mountedSessionId !== undefined) return input.mountedSessionId
+  if (input.mainViewSessionId !== undefined && input.hasSession(input.mainViewSessionId)) {
+    return input.mainViewSessionId
+  }
+  if (input.storedSessionId !== undefined && input.hasSession(input.storedSessionId)) {
+    return input.storedSessionId
+  }
+  return undefined
+}
+
+/** 从 runtime sessions controller 快照与持久键解算当前可触发状态/图谱快捷键的会话 ID。 */
+export function shortcutSessionFromSnapshot(
+  mountedSessionId: SessionId | undefined,
+  snapshot: {
+    readonly ids?: readonly SessionId[]
+    readonly byId?: Readonly<Record<string, { readonly retainedBy?: { readonly mainView?: number } } | undefined>>
+  } | undefined,
+  storedSessionId: SessionId | undefined,
+): SessionId | undefined {
+  const byId = snapshot?.byId ?? {}
+  const isMainViewId = (id: string): id is SessionId => (byId[id]?.retainedBy?.mainView ?? 0) > 0
+  const mainViewSessionId = snapshot?.ids !== undefined
+    ? snapshot.ids.find((id) => (byId[id]?.retainedBy?.mainView ?? 0) > 0)
+    : Object.keys(byId).find(isMainViewId)
+  return resolveShortcutTargetSessionId({
+    mountedSessionId,
+    mainViewSessionId,
+    storedSessionId,
+    hasSession: (id) => byId[id] !== undefined,
+  })
+}
 
 export interface ResearchShortcutsDeps {
   readonly t: TranslateNS<'deepResearchPack'>

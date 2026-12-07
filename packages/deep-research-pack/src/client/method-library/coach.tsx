@@ -89,6 +89,7 @@ export function MethodCoachPortal(props: MethodCoachPortalProps): ReactNode {
   return createPortal(
     <div
       data-method-coach-portal=""
+      data-window-drag-exclude=""
       style={{ display: 'flex', width: '100%', height: '100%', minWidth: 0, minHeight: 0 }}
     >
       <SessionProvider session={state.reference as never}>

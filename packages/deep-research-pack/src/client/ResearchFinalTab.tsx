@@ -27,7 +27,7 @@ import { linkifyEvidenceCitations } from '../lib/run/citation-linkify.ts'
 import { BriefView, downloadBriefDeckHtml } from './research-final/BriefView.tsx'
 import { useDraftPrefill, type DraftSelectorHook } from './research-final/prefill.ts'
 import { useBriefSlides } from './research-final/panel-state.ts'
-import { buildFinalBars, expectedBriefNameOf, fetchWatchVersion, resolveLoadedView, shouldShowStudioToc } from './research-final/brief-status.ts'
+import { buildFinalBars, expectedBriefNameOf, fetchWatchVersion, resolveLoadedView, shouldResetFinalViewOnReload, shouldShowStudioToc } from './research-final/brief-status.ts'
 import { CitationHoverLayer } from './research-final/CitationHoverLayer.tsx'
 import { ClaimsAuditView } from './research-final/ClaimsAuditView.tsx'
 import { FinalFollowupFooter } from './research-final/FinalFollowupFooter.tsx'
@@ -36,7 +36,8 @@ import { FinalToc } from './research-final/FinalToc.tsx'
 import { FinalToolbar, finalToolbarMetaOf, type FinalToolbarView } from './research-final/FinalToolbar.tsx'
 import { StudioInspectorPane, type StudioInspectorTab } from './research-final/StudioInspectorPane.tsx'
 import { useEvidencePreview } from './research-final/useEvidencePreview.ts'
-import { useContainerWidth } from './useContainerWidth.ts'
+import { useContainerWidth, useViewportWidth } from './useContainerWidth.ts'
+import { isDockedFullscreenTabInfo, isFloatingTabInfo } from './rightbar-nav.ts'
 import { RESEARCH_STATUS_TAB_KIND } from './keys.ts'
 import css from './ResearchFinalTab.module.css'
 
@@ -53,7 +54,8 @@ type FinalView = FinalToolbarView
 
 export function ResearchFinalTab(props: ResearchFinalTabProps): ReactNode {
   const tab = props.useTabInfo()
-  const isFullscreen = (tab.sidebar as { readonly fullscreen?: boolean } | undefined)?.fullscreen === true
+  const isFloating = isFloatingTabInfo(tab)
+  const isFullscreen = isDockedFullscreenTabInfo(tab)
   const address = tab.tab.navigation.address
   const markdownLabelsMemo = useMemo(() => finalMarkdownLabels(props.t), [props.t])
   const file = useMemo(() => sessionFileOf(address), [address])
@@ -85,7 +87,8 @@ export function ResearchFinalTab(props: ResearchFinalTabProps): ReactNode {
 
   const [rootEl, setRootEl] = useState<HTMLDivElement | null>(null)
   const rootWidth = useContainerWidth(rootEl)
-  const isCompactViewport = rootWidth !== null ? rootWidth < 768 : (typeof window !== 'undefined' && window.innerWidth < 768)
+  const viewportWidth = useViewportWidth()
+  const isCompactViewport = viewportWidth !== null && viewportWidth < 768
   const studioActive = isFullscreen && (rootWidth === null || rootWidth >= 960)
   const [bodyEl, setBodyEl] = useState<HTMLDivElement | null>(null)
   const [text, setText] = useState<string | null>(null)
@@ -111,10 +114,8 @@ export function ResearchFinalTab(props: ResearchFinalTabProps): ReactNode {
   // BUG-640：预填必须能看见「框里现在是什么」——读不到草稿时只追加，绝不整框替换。
   const draftSurface = props as { inputActions?: InputActions; useInput?: DraftSelectorHook }
   const { prefilledCopy, prefillDraft, resetPrefill } = useDraftPrefill({
-    inputActions: draftSurface.inputActions,
-    useInput: draftSurface.useInput,
-    isFullscreen,
-    toggleFullscreen: props.toggleFullscreen,
+    inputActions: draftSurface.inputActions, useInput: draftSurface.useInput,
+    isFullscreen, toggleFullscreen: isFloating ? undefined : props.toggleFullscreen,
   })
   const [stale, setStale] = useState(false)
   const [resolved, setResolved] = useState<string | null>(null)
@@ -227,29 +228,22 @@ export function ResearchFinalTab(props: ResearchFinalTabProps): ReactNode {
     setLoadEpoch((prev) => prev + 1)
   }, [sessionId, plan, failLoad])
 
+  const prevDocIdentityRef = useRef<string | null>(null)
+  const docIdentity = `${props.sessionId ?? ''}:${address}`
   useEffect(() => {
-    aliveRef.current = true
-    manualControllerRef.current?.abort()
-    manualControllerRef.current = null
-    loadEpochRef.current += 1
-    inspectTokenRef.current += 1
+    const docChanged = shouldResetFinalViewOnReload(prevDocIdentityRef.current, docIdentity)
+    prevDocIdentityRef.current = docIdentity
+    aliveRef.current = true; manualControllerRef.current?.abort(); manualControllerRef.current = null
+    loadEpochRef.current += 1; inspectTokenRef.current += 1
     const controller = new AbortController()
     setText(null); setReaderText(null); setBriefDoc(null); setDraftText(null); setReaderName(null); setBriefName(null); setShownVersion(null)
     setFallback(false); setBodyState('absent'); setReaderState('absent'); setBriefState('absent'); setReviewVerdict('absent'); setReviewDetail(null)
     targetNamesRef.current = { audit: '', readerName: null, briefName: null, watchBriefName: null }
-    setStale(false); setResolved(null); setView('reader'); setInspectedRel(null); setInspectedEntry(null); resetPrefill()
-    userSelectedViewRef.current = false
-    viewRef.current = 'reader'; targetRef.current = null; versionRef.current = null
+    setStale(false); setResolved(null); versionRef.current = null; targetRef.current = null
+    if (docChanged) { setView('reader'); setInspectedRel(null); setInspectedEntry(null); resetPrefill(); userSelectedViewRef.current = false; viewRef.current = 'reader' }
     void load(controller.signal)
-    return () => {
-      aliveRef.current = false
-      loadEpochRef.current += 1
-      inspectTokenRef.current += 1
-      controller.abort()
-      manualControllerRef.current?.abort()
-      manualControllerRef.current = null
-    }
-  }, [load, resetPrefill, props.sessionId])
+    return () => { aliveRef.current = false; loadEpochRef.current += 1; inspectTokenRef.current += 1; controller.abort(); manualControllerRef.current?.abort(); manualControllerRef.current = null }
+  }, [load, resetPrefill, docIdentity])
 
   useEffect(() => {
     const names = targetNamesRef.current
@@ -456,19 +450,19 @@ export function ResearchFinalTab(props: ResearchFinalTabProps): ReactNode {
         stateText={state}
         stateWarn={stateWarn}
         draftToggleLabel={draftToggleLabel}
-        isFullscreen={isFullscreen} isCompactViewport={isCompactViewport} showClaimsTab={!studioActive}
+        isFullscreen={isFullscreen} isCompactViewport={isCompactViewport} isFloating={isFloating} showClaimsTab={!studioActive}
         showTocToggle={!studioActive && view !== 'claims' && !showingBrief}
         versions={versions}
         availableVersions={availableVersions}
         shownVersion={shownVersion}
-        onSelectVersion={(ver) => { setSelectedVersion(ver) }}
+        onSelectVersion={(ver) => { if (ver !== (shownVersion ?? availableVersions[availableVersions.length - 1])) setSelectedVersion(ver) }}
         onChangeView={(next) => { userSelectedViewRef.current = true; setView(next) }}
         onToggleDraft={() => { userSelectedViewRef.current = true; setView(view === 'draft' ? 'audit' : 'draft') }}
         onToggleToc={() => { setTocOpen((prev) => !prev) }}
         onOpenSplitStatus={() => { if (props.openStatus !== undefined) props.openStatus({ preferNewPane: true }); else tab.tab.actions.openTab(RESEARCH_STATUS_TAB_KIND, { preferNewPane: true }) }}
         onOpenProcess={() => { if (props.openStatus !== undefined) props.openStatus(); else tab.tab.actions.openTab(RESEARCH_STATUS_TAB_KIND) }}
         {...(hasBrief ? { onExportHtml: exportDeckHtml } : {})}
-        {...(props.toggleFullscreen !== undefined ? { onToggleFullscreen: props.toggleFullscreen } : {})}
+        {...(!isFloating && props.toggleFullscreen !== undefined ? { onToggleFullscreen: props.toggleFullscreen } : {})}
         t={props.t}
       />
       {!studioActive && view !== 'claims' && !showingBrief && (

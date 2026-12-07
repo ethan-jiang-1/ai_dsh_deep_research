@@ -88,7 +88,7 @@ export interface SidebarBrowserSectionsProps {
   readonly scrollerRef?: RefCallback<HTMLElement> | undefined
   readonly t: PropsLocale<'deepResearchPack'>['t']
   readonly renderMenu: (item: BrowserSessionRow, section: 'active' | 'delivered' | 'other') => ReactNode
-  readonly onRowContextMenu?: ((id: SessionId) => void) | undefined
+  readonly onRowContextMenu?: ((id: SessionId, point: { readonly x: number; readonly y: number }) => void) | undefined
   readonly onOpenChat: (id: SessionId) => void
   readonly onOpenReport: (item: BrowserSessionRow) => void
   readonly onToggleOther: () => void
@@ -136,7 +136,7 @@ export function SidebarBrowserSections({
     if (onRowContextMenu === undefined) return
     event.preventDefault()
     event.stopPropagation()
-    onRowContextMenu(id)
+    onRowContextMenu(id, { x: event.clientX, y: event.clientY })
   }
 
   return (
@@ -363,7 +363,14 @@ export function SidebarBrowserSections({
           {archivedExpanded && (
             <div className={css.otherList}>
               {partitioned.archived.map((item) => (
-                <div key={item.id} data-row-key={`archived:${item.id}`} className={cx(css.itemRow, css.otherRow)}>
+                <div
+                  key={item.id}
+                  role="treeitem"
+                  aria-selected={false}
+                  tabIndex={0}
+                  data-row-key={`archived:${item.id}`}
+                  className={cx(css.itemRow, css.otherRow)}
+                >
                   <span className={cx(css.rowLead, css.otherLead)} aria-hidden="true"><IconArchiveOutlineRegular size={13} /></span>
                   <span className={css.rowTitle}>{item.title}</span>
                   {canRestore && (

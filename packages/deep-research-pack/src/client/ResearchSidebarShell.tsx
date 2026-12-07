@@ -22,7 +22,15 @@ import {
   Tooltip,
   useModalLayer,
 } from '@deepseek-ai/dsh-client-ui-primitives'
-import type { HostObservable, InjectFace, PropsLocale, PropsRenderSlots, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots'
+import type {
+  FactoryComponentPropsOf,
+  HostObservable,
+  InjectFace,
+  PropsLocale,
+  PropsRenderFactories,
+  PropsRenderSlots,
+  PropsRuntime,
+} from '@deepseek-ai/dsh-client-ui-slots'
 import type { ShortcutCatalogEntry } from '@deepseek-ai/dsh-client-shortcuts/client'
 import type { MainPanelId } from '@deepseek-ai/dsh-client-ui-layout/client'
 import type { SidebarPanelActionEntry, SidebarPanelMetadata } from '@deepseek-ai/dsh-client-ui-sidebar/client'
@@ -34,6 +42,8 @@ import {
   RESEARCH_HUB_PANEL_SLOT,
   RESEARCH_SIDEBAR_FOOTER_ACTION_SLOT,
   RESEARCH_SIDEBAR_PANEL_ACTIONS_SLOT,
+  RESEARCH_SIDEBAR_PANEL_ICON_SLOT,
+  RESEARCH_SIDEBAR_SESSION_ACTION_SLOT,
   RESEARCH_SIDEBAR_SETTINGS_SLOT,
   RESEARCH_SIDEBAR_TOGGLE_BADGE_SLOT,
   RESEARCH_SIDEBAR_WORKSPACES_SLOT,
@@ -56,18 +66,24 @@ export interface ResearchSidebarShellInjected {
   }
 }
 
+/** 复用 `sidebar.panel.icon` 工厂槽按需渲染已注册的全局面板图标（对齐 DSH 0.2.2 PanelIcon）。 */
+export function ResearchSidebarPanelIcon({ id, size, active, renderSlot }: FactoryComponentPropsOf<'sidebar.panel.icon'>): ReactNode {
+  return renderSlot(RESEARCH_HUB_PANEL_SLOT, { size, active }, { only: id })
+}
+
 export type ResearchSidebarShellProps =
   PropsRuntime<'sidebar'>
   & PropsRenderSlots<
     | 'sidebar.brand.mark'
     | 'sidebar.brand.name'
     | 'sidebar.toggle.badge'
-    | 'sidebar.panellist'
     | 'sidebar.panellist.actions'
     | 'sidebar.workspaces'
     | 'sidebar.settings'
     | 'sidebar.footer.action'
+    | 'sidebar.session.action'
   >
+  & Partial<PropsRenderFactories>
   & InjectFace<ResearchSidebarShellInjected>
   & PropsLocale<'deepResearchPack'>
 
@@ -88,12 +104,12 @@ function PanelRow({
   wide,
   usePanelInfo,
   selectPanel,
-  renderSlot,
+  renderFactorySlot,
 }: Pick<SidebarPanelMetadata, 'id' | 'label'> & {
   readonly wide: boolean
   readonly usePanelInfo: ResearchSidebarShellProps['usePanelInfo']
   readonly selectPanel: (id: MainPanelId) => void
-  readonly renderSlot: ResearchSidebarShellProps['renderSlot']
+  readonly renderFactorySlot?: ResearchSidebarShellProps['renderFactorySlot']
 }): ReactNode {
   const active = usePanelInfo((info) => info.activePanelId === id)
   return (
@@ -106,7 +122,7 @@ function PanelRow({
         onClick={() => { selectPanel(id) }}
       >
         <span className={css.panelGlyph} aria-hidden="true">
-          {renderSlot(RESEARCH_HUB_PANEL_SLOT, { size: wide ? 16 : 18, active }, { only: id })}
+          {renderFactorySlot?.(RESEARCH_SIDEBAR_PANEL_ICON_SLOT, { id, size: wide ? 16 : 18, active }) ?? null}
         </span>
         {wide && <span className={cx(css.panelTitle, css.wide)}>{label}</span>}
       </button>
@@ -175,11 +191,14 @@ export function ResearchSidebarShell({
   usePanels,
   useShortcuts,
   usePanelInfo,
+  useRemoteAccess,
   useEntryPins = useNoEntryPins,
   useEntryActions = useNoEntryActions,
   t,
   renderSlot,
+  renderFactorySlot,
 }: ResearchSidebarShellProps): ReactNode {
+  const canStartSession = useRemoteAccess?.('session/create') ?? true
   const panels = usePanels((snapshot) => snapshot)
   const unpinned = useEntryPins((ids) => ids)
   const activePanelId = usePanelInfo((info) => info.activePanelId)
@@ -325,7 +344,7 @@ export function ResearchSidebarShell({
               </span>
             </span>
           )
-          return darwinDesktop
+          return darwinDesktop || !canStartSession
             ? <span className={cx(css.brand, css.wide)}>{identity}</span>
             : (
               <button
@@ -342,30 +361,38 @@ export function ResearchSidebarShell({
         {!darwinDesktop && toggle}
       </div>
 
-      <Tooltip label={newResearchLabel} shortcutKeys={newShortcut?.keys} delayMs={500} side={captionTooltipSide} disabled={wide}>
-        <button
-          type="button"
-          className={css.newResearch}
-          data-testid="research-sidebar-new"
-          aria-label={newResearchLabel}
-          aria-keyshortcuts={newShortcut?.aria}
-          onClick={() => { startResearch() }}
-        >
-          <span className={css.newResearchLabelMask}>
-            <span className={css.newResearchContent}>
-              {wide
-                ? <IconSparkleMedium size={14} />
-                : <IconSparkleRegular size={windowsTitlebar ? 16 : 18} />}
-              {wide && <span className={cx(css.newResearchLabel, css.wide)}>{newResearchLabel}</span>}
-            </span>
-          </span>
-          {wide && newShortcut !== undefined && newShortcut.keys.length > 0 && (
-            <span className={css.newResearchShortcut} aria-hidden="true">
-              <ShortcutKeys keys={newShortcut.keys} />
-            </span>
-          )}
-        </button>
-      </Tooltip>
+      {canStartSession && (
+        <div className={css.newResearchRow}>
+          {renderSlot(RESEARCH_SIDEBAR_SESSION_ACTION_SLOT, { wide }, {
+            children: (
+              <Tooltip label={newResearchLabel} shortcutKeys={newShortcut?.keys} delayMs={500} side={captionTooltipSide} disabled={wide}>
+                <button
+                  type="button"
+                  className={css.newResearch}
+                  data-testid="research-sidebar-new"
+                  aria-label={newResearchLabel}
+                  aria-keyshortcuts={newShortcut?.aria}
+                  onClick={() => { startResearch() }}
+                >
+                  <span className={css.newResearchLabelMask}>
+                    <span className={css.newResearchContent}>
+                      {wide
+                        ? <IconSparkleMedium size={14} />
+                        : <IconSparkleRegular size={windowsTitlebar ? 16 : 18} />}
+                      {wide && <span className={cx(css.newResearchLabel, css.wide)}>{newResearchLabel}</span>}
+                    </span>
+                  </span>
+                  {wide && newShortcut !== undefined && newShortcut.keys.length > 0 && (
+                    <span className={css.newResearchShortcut} aria-hidden="true">
+                      <ShortcutKeys keys={newShortcut.keys} />
+                    </span>
+                  )}
+                </button>
+              </Tooltip>
+            ),
+          })}
+        </div>
+      )}
 
       {(panels.length > 0 || hasEntryActions) && (
         <nav className={css.panelList} aria-label={t('sidebarPanelsAria')}>
@@ -377,7 +404,7 @@ export function ResearchSidebarShell({
               wide={wide}
               usePanelInfo={usePanelInfo}
               selectPanel={selectPanel}
-              renderSlot={renderSlot}
+              renderFactorySlot={renderFactorySlot}
             />
           ))}
           {hasEntryActions && (
@@ -420,10 +447,12 @@ export function ResearchSidebarShell({
 export function ResearchHeaderLeading({
   toggleSidebar,
   startResearch,
+  useRemoteAccess,
   useShortcuts,
   t,
 }: ResearchHeaderLeadingProps): ReactNode {
   const desktop = typeof document !== 'undefined' && document.documentElement.hasAttribute('data-platform')
+  const canStartSession = useRemoteAccess?.('session/create') ?? true
   const toggleShortcut = useShortcuts((rows) => rows.find((row) => row.id === 'sidebar.left.toggle'))
   const newShortcut = useShortcuts((rows) => rows.find((row) => row.id === 'session.new'))
   const openLabel = t('sidebarToggleOpen')
@@ -443,7 +472,7 @@ export function ResearchHeaderLeading({
           <IconPanelLeftOutlineRegular size={16} />
         </button>
       </Tooltip>
-      {desktop && (
+      {desktop && canStartSession && (
         <Tooltip label={newLabel} shortcutKeys={newShortcut?.keys} delayMs={500}>
           <button
             type="button"

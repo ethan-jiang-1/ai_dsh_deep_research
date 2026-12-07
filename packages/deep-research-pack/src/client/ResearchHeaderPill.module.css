@@ -23,12 +23,12 @@
 .triggerWarn {
   border-color: color-mix(in srgb, var(--dsw-alias-state-warn-primary) 45%, transparent);
   background: color-mix(in srgb, var(--dsw-alias-state-warn-primary) 12%, transparent);
-  color: var(--dsw-alias-state-warn-label);
+  color: var(--drp-text-warn, var(--dsw-alias-state-warn-label));
 }
 
 .triggerDone {
   border-color: color-mix(in srgb, var(--dsw-alias-state-success-primary) 42%, transparent);
-  color: var(--dsw-alias-state-success-primary);
+  color: var(--drp-text-success, var(--dsw-alias-state-success-primary));
 }
 
 .hoverCardBody {

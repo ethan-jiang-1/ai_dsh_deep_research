@@ -52,7 +52,7 @@ import { HeroResearchOptions } from './HeroResearchOptions.tsx'
 import { registerPresetSurface } from './preset-surface.ts'
 import { registerResearchCommands } from './research-commands.ts'
 import { ResearchRefChip, registerResearchTriggers, researchReferenceRule } from './research-triggers.tsx'
-import { registerResearchShortcuts } from './research-shortcuts.ts'
+import { registerResearchShortcuts, shortcutSessionFromSnapshot } from './research-shortcuts.ts'
 import { browserRunSource } from './run-source-browser.ts'
 import { OrcaHeroBrand, OrcaMark, OrcaName } from './BrandMark.tsx'
 import { createFollow, hasUserMessage, watchCoach } from './session-follow.ts'
@@ -448,9 +448,15 @@ export function apply(ctx: ClientContext): void {
       ),
     })
     registerResearchTriggers(scoped, { t, runSource, openEvidence, openGraph: revealGraphTab })
+    const shortcutSessionId = (): SessionId | undefined => shortcutSessionFromSnapshot(
+      scoped.sidebarRight.mounted.getSnapshot(),
+      sessionsController.list.getSnapshot(),
+      typeof localStorage !== 'undefined' ? (readCurrentSessionId(localStorage.getItem(CURRENT_SESSION_KEY)) as SessionId | null) ?? undefined : undefined,
+    )
     registerResearchShortcuts(scoped, {
-      t, openStatus: () => { revealStatusTab() }, openGraph: () => { revealGraphTab() }, openHub: () => { toggleHub() },
-      hasActiveSession: () => scoped.sidebarRight.mounted.getSnapshot() !== undefined,
+      t, openHub: () => { toggleHub() }, hasActiveSession: () => shortcutSessionId() !== undefined,
+      openStatus: () => { const sid = shortcutSessionId(); if (sid !== undefined && backToChat()) revealStatusTab(sid) },
+      openGraph: () => { const sid = shortcutSessionId(); if (sid !== undefined && backToChat()) revealGraphTab(undefined, sid) },
     })
 
     scoped.effect(() => scoped.slots.inject(RESEARCH_HEADER_PILL_SLOT, () => scoped.slots.register({

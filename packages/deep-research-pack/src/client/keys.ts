@@ -145,6 +145,8 @@ export const RESEARCH_SIDEBAR_PANEL_ACTIONS_SLOT = 'sidebar.panellist.actions'
 export const RESEARCH_SIDEBAR_WORKSPACES_SLOT = 'sidebar.workspaces'
 export const RESEARCH_SIDEBAR_SETTINGS_SLOT = 'sidebar.settings'
 export const RESEARCH_SIDEBAR_FOOTER_ACTION_SLOT = 'sidebar.footer.action'
+export const RESEARCH_SIDEBAR_PANEL_ICON_SLOT = 'sidebar.panel.icon'
+export const RESEARCH_SIDEBAR_SESSION_ACTION_SLOT = 'sidebar.session.action'
 
 /** 0.2.2 模型菜单扩展项槽位与原生 Agent Teams 开关 id（由 preset-surface 以 priority: -1 遮蔽防误关）。 */
 export const MODEL_OPTIONS_SLOT = 'conversation.input.model.options'

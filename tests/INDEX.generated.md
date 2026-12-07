@@ -300,8 +300,8 @@
 | research-status | `research-status/useStatusFeed` | `tests/cockpit/client/research-status/status-feed-behavior.spec.mjs` |
 | (root) | `research-triggers` | `tests/cockpit/client/research-commands-shortcuts.spec.mjs` |
 | (root) | `research-turn` | `tests/cockpit/client/research-bugs-640-656.spec.mjs`<br>`tests/cockpit/client/research-turn.spec.mjs`<br>`tests/cockpit/shared/research-bugs-657-679.spec.mjs` |
-| (root) | `ResearchEvidenceTab` | `tests/cockpit/client/final-evidence.spec.mjs`<br>`tests/cockpit/client/research-bugs-640-656.spec.mjs` |
-| (root) | `ResearchFinalTab` | `tests/cockpit/client/cockpit-truth-matrix.spec.mjs`<br>`tests/cockpit/client/final-evidence.spec.mjs`<br>`tests/cockpit/client/final-studio-r2.spec.mjs`<br>`tests/cockpit/client/research-bugs-640-656.spec.mjs`<br>`tests/cockpit/client/research-final/brief-view.spec.mjs`<br>`tests/cockpit/client/research-final/final-loading-state-machine.spec.mjs`<br>`tests/cockpit/client/tabs-fault-matrix.spec.mjs`<br>`tests/cockpit/shared/research-bugs-657-679.spec.mjs`<br>`tests/cockpit/shared/v55-studio-contracts.spec.mjs` |
+| (root) | `ResearchEvidenceTab` | `tests/cockpit/client/final-evidence.spec.mjs`<br>`tests/cockpit/client/research-bugs-640-656.spec.mjs`<br>`tests/cockpit/client/research-final/final-studio-sub.spec.mjs` |
+| (root) | `ResearchFinalTab` | `tests/cockpit/client/cockpit-truth-matrix.spec.mjs`<br>`tests/cockpit/client/final-evidence.spec.mjs`<br>`tests/cockpit/client/final-studio-r2.spec.mjs`<br>`tests/cockpit/client/research-bugs-640-656.spec.mjs`<br>`tests/cockpit/client/research-final/brief-view.spec.mjs`<br>`tests/cockpit/client/research-final/final-loading-state-machine.spec.mjs`<br>`tests/cockpit/client/research-final/final-studio-sub.spec.mjs`<br>`tests/cockpit/client/tabs-fault-matrix.spec.mjs`<br>`tests/cockpit/shared/research-bugs-657-679.spec.mjs`<br>`tests/cockpit/shared/v55-studio-contracts.spec.mjs` |
 | (root) | `ResearchGraphTab` | `tests/cockpit/client/cockpit-truth-matrix.spec.mjs`<br>`tests/cockpit/client/method-library/locales.spec.mjs`<br>`tests/cockpit/client/remote-stream-cockpit.spec.mjs`<br>`tests/cockpit/client/research-bugs-640-656.spec.mjs`<br>`tests/cockpit/client/research-graph/dag-map.spec.mjs`<br>`tests/cockpit/client/research-tabs.spec.mjs`<br>`tests/cockpit/client/tabs-fault-matrix.spec.mjs` |
 | (root) | `ResearchGuideTab` | `tests/cockpit/client/tabs-fault-matrix.spec.mjs`<br>`tests/cockpit/shared/v55-studio-contracts.spec.mjs` |
 | (root) | `ResearchHeaderPill` | `tests/cockpit/client/research-bugs-640-656.spec.mjs`<br>`tests/cockpit/client/research-tabs.spec.mjs`<br>`tests/cockpit/client/runs-view-ownership.spec.mjs`<br>`tests/cockpit/shared/research-bugs-657-679.spec.mjs` |
@@ -310,7 +310,7 @@
 | (root) | `ResearchSessionRow` | `tests/cockpit/client/research-session-row.spec.mjs` |
 | (root) | `ResearchSidebarBrowser` | `tests/cockpit/client/cross-panel-state-machine.spec.mjs`<br>`tests/cockpit/client/research-sidebar.spec.mjs`<br>`tests/cockpit/shared/research-bugs-657-679.spec.mjs`<br>`tests/cockpit/shared/ui-perturbation-contract.spec.mjs` |
 | (root) | `ResearchSidebarShell` | `tests/cockpit/client/research-sidebar.spec.mjs` |
-| (root) | `ResearchStatusTab` | `tests/cockpit/client/cockpit-truth-matrix.spec.mjs`<br>`tests/cockpit/client/method-library/locales.spec.mjs`<br>`tests/cockpit/client/remote-stream-cockpit.spec.mjs`<br>`tests/cockpit/client/research-bugs-640-656.spec.mjs`<br>`tests/cockpit/client/research-status/status-feed-behavior.spec.mjs`<br>`tests/cockpit/client/research-tabs.spec.mjs`<br>`tests/cockpit/client/tabs-fault-matrix.spec.mjs`<br>`tests/cockpit/shared/research-bugs-657-679.spec.mjs`<br>`tests/cockpit/shared/v55-studio-contracts.spec.mjs` |
+| (root) | `ResearchStatusTab` | `tests/cockpit/client/cockpit-truth-matrix.spec.mjs`<br>`tests/cockpit/client/method-library/locales.spec.mjs`<br>`tests/cockpit/client/remote-stream-cockpit.spec.mjs`<br>`tests/cockpit/client/research-bugs-640-656.spec.mjs`<br>`tests/cockpit/client/research-final/final-studio-sub.spec.mjs`<br>`tests/cockpit/client/research-status/status-feed-behavior.spec.mjs`<br>`tests/cockpit/client/research-tabs.spec.mjs`<br>`tests/cockpit/client/tabs-fault-matrix.spec.mjs`<br>`tests/cockpit/shared/research-bugs-657-679.spec.mjs`<br>`tests/cockpit/shared/v55-studio-contracts.spec.mjs` |
 | (root) | `ResearchTabMenuItem` | `tests/cockpit/client/research-tabs.spec.mjs` |
 | (root) | `ResearchToolCard` | `tests/cockpit/client/final-studio-r2.spec.mjs` |
 | (root) | `rightbar-nav` | `tests/cockpit/client/cross-panel-state-machine.spec.mjs`<br>`tests/cockpit/client/host-capability-matrix.spec.mjs`<br>`tests/cockpit/client/product-startup.spec.mjs`<br>`tests/cockpit/client/research-bugs-640-656.spec.mjs`<br>`tests/cockpit/shared/research-bugs-657-679.spec.mjs`<br>`tests/cockpit/shared/ui-perturbation-contract.spec.mjs`<br>`tests/cockpit/shared/v55-studio-contracts.spec.mjs` |
@@ -321,10 +321,10 @@
 | (root) | `session-stream-store` | `tests/cockpit/client/session-stream-store.spec.mjs` |
 | (root) | `sidebar-scroll-handoff` | `tests/cockpit/client/research-sidebar.spec.mjs` |
 | (root) | `SidebarBrowserSections` | — |
-| (root) | `SidebarRowMenu` | — |
+| (root) | `SidebarRowMenu` | `tests/cockpit/client/research-sidebar.spec.mjs` |
 | (root) | `StartCard` | `tests/cockpit/client/start-card.spec.mjs` |
 | (root) | `startup` | `tests/cockpit/client/product-startup.spec.mjs`<br>`tests/cockpit/client/workspace-boot.spec.mjs` |
-| (root) | `styles` | `tests/cockpit/client/browser-plugin.spec.mjs` |
+| (root) | `styles` | `tests/cockpit/client/browser-plugin.spec.mjs`<br>`tests/cockpit/client/method-library/coach-panel.spec.mjs` |
 | (root) | `useContainerWidth` | — |
 | (root) | `useSidebarSessionActions` | `tests/cockpit/client/research-sidebar.spec.mjs` |
 | (root) | `workspace-boot` | `tests/cockpit/client/research-bugs-640-656.spec.mjs`<br>`tests/cockpit/client/workspace-boot.spec.mjs` |

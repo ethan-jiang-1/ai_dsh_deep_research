@@ -106,13 +106,30 @@ export function openGuideReplacementTab(
   tab.actions.openTab(kind, { replaceTab: true })
 }
 
+/** 判定右栏页签是否宿主在 DSH 0.2.2 DockKit 浮动窗内（BUG-716；真合同 = `SidebarRightTabInfo.panel.isFloating`）。 */
+export function isFloatingTabInfo(
+  tabInfo: { readonly panel?: { readonly isFloating?: boolean } } | undefined,
+): boolean {
+  return tabInfo?.panel?.isFloating === true
+}
+
+/** 判定右栏页签是否真正处于停靠侧栏的全屏态——浮动窗绝不继承底层停靠全屏（BUG-716）。 */
+export function isDockedFullscreenTabInfo(
+  tabInfo: {
+    readonly panel?: { readonly isFloating?: boolean }
+    readonly sidebar?: { readonly fullscreen?: boolean }
+  } | undefined,
+): boolean {
+  return !isFloatingTabInfo(tabInfo) && tabInfo?.sidebar?.fullscreen === true
+}
+
 export interface RightbarNav {
   readonly openFinal: (sessionId: SessionId, path: string, expectedSessionId?: SessionId, opts?: { readonly preferFullscreen?: boolean }) => void
   readonly openEvidence: (sessionId: SessionId, runDir: string, cardFile: string, expectedSessionId?: SessionId) => void
   readonly openSession: (sessionId: SessionId) => void
   readonly openMember: (leadSessionId: SessionId, memberId: SessionId) => void
   readonly revealStatusTab: (expectedSessionId?: SessionId, opts?: { readonly preferNewPane?: boolean; readonly avoidFullscreenOcclusion?: boolean }) => void
-  readonly revealGraphTab: (nodeId?: string) => void
+  readonly revealGraphTab: (nodeId?: string, expectedSessionId?: SessionId) => void
   readonly requestedStatusView: RequestedStatusViewStore
   readonly openSessionFinal: (sessionId: SessionId, path: string, opts?: { readonly preferFullscreen?: boolean }) => void
   readonly toggleRightFullscreen: () => void
@@ -215,12 +232,33 @@ export function createRightbarNav(
       && (mountedSession === undefined || mountedSession === targetSession)
     const tabs = reuseAllowed ? sidebarRight.tabsIn?.(targetSession as never) : undefined
     const existing = tabs?.find((tab) => tab.kind === RESEARCH_STATUS_TAB_KIND)
-    if (existing !== undefined && sidebarRight.focus !== undefined) {
-      cancelTab?.()
-      cancelTab = null
-      sidebarRight.focus(existing.id as never)
-      if (!suppressExpand && sidebarRight.isExpanded?.() === false) sidebarRight.toggleExpanded?.()
-      return
+    if (existing !== undefined) {
+      if (opts?.preferNewPane === true && typeof sidebarRight.split === 'function') {
+        const beforeIds = new Set((tabs ?? []).map((tab) => tab.id))
+        const newPaneId = sidebarRight.split()
+        if (newPaneId !== undefined) {
+          const afterTabs = targetSession === undefined ? [] : (sidebarRight.tabsIn?.(targetSession as never) ?? [])
+          const seedTab = afterTabs.find((tab) => !beforeIds.has(tab.id))
+          sidebarRight.openTab?.(
+            RESEARCH_STATUS_TAB_KIND as never,
+            (seedTab !== undefined
+              ? { paneId: newPaneId, replaceTab: seedTab.id }
+              : { paneId: newPaneId }) as never,
+          )
+          sidebarRight.close?.(existing.id as never)
+          if (!suppressExpand && sidebarRight.isExpanded?.() === false) sidebarRight.toggleExpanded?.()
+          cancelTab?.()
+          cancelTab = null
+          return
+        }
+      }
+      if (sidebarRight.focus !== undefined) {
+        cancelTab?.()
+        cancelTab = null
+        sidebarRight.focus(existing.id as never)
+        if (!suppressExpand && sidebarRight.isExpanded?.() === false) sidebarRight.toggleExpanded?.()
+        return
+      }
     }
     // vendor openContent 会无条件将 expanded 置 true：窄屏（<768px）收起态且尚无状态页签时，
     // 直接跳过 openTab 以避免弹出 100vw 全屏右栏压盖 QuestionComposer（BUG-673）。
@@ -241,9 +279,9 @@ export function createRightbarNav(
     emitStatusView('overview')
     focusOrOpenStatusTab(expectedSessionId, opts)
   }
-  const revealGraphTab = (nodeId?: string): void => {
+  const revealGraphTab = (nodeId?: string, expectedSessionId?: SessionId): void => {
     emitStatusView('graph', nodeId)
-    focusOrOpenStatusTab()
+    focusOrOpenStatusTab(expectedSessionId)
   }
   const openSessionFinal = (sessionId: SessionId, path: string, opts?: { readonly preferFullscreen?: boolean }): void => {
     openSession(sessionId)

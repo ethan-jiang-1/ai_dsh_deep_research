@@ -162,6 +162,8 @@
 | `RESEARCH_SIDEBAR_WORKSPACES_SLOT` | `'sidebar.workspaces'` |
 | `RESEARCH_SIDEBAR_SETTINGS_SLOT` | `'sidebar.settings'` |
 | `RESEARCH_SIDEBAR_FOOTER_ACTION_SLOT` | `'sidebar.footer.action'` |
+| `RESEARCH_SIDEBAR_PANEL_ICON_SLOT` | `'sidebar.panel.icon'` |
+| `RESEARCH_SIDEBAR_SESSION_ACTION_SLOT` | `'sidebar.session.action'` |
 | `MODEL_OPTIONS_SLOT` | `'conversation.input.model.options'` |
 | `MODEL_OPTIONS_AGENT_TEAM_ID` | `'agent-team'` |
 | `RESEARCH_SHORTCUT_STATUS` | `'deepResearch.status'` |

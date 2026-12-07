@@ -33,6 +33,13 @@ const QUESTION_CARD_NARROW_RULES = [
 const METHOD_COACH_PORTAL_RULES = [
   `html[${MARKER}] [data-method-coach-portal] [data-preview]{display:none !important}`,
   `html[${MARKER}] [data-method-coach-portal] [data-tool="skill"]{display:none !important}`,
+  `html[${MARKER}] [data-method-coach-portal] [data-process-activity="context"]{display:none !important}`,
+] as const
+
+const SEMANTIC_TEXT_TOKEN_RULES = [
+  // DSH design-platform.css 把全部 --dsw-* 主题变量挂在 body / body[data-ds-dark-theme] 而非 :root/html；
+  // 必须挂在 html[...] body 上，color-mix() 才能解析并响应浅/深切换（BUG-724 真实 Chromium 实测修正）。
+  `html[${MARKER}] body{--drp-text-success:color-mix(in srgb,var(--dsw-alias-state-success-primary) 50%,var(--dsw-alias-label-primary));--drp-text-warn:color-mix(in srgb,var(--dsw-alias-state-warn-label) 50%,var(--dsw-alias-label-primary))}`,
 ] as const
 
 const METHOD_LIBRARY_ROW_RULES = [
@@ -170,8 +177,18 @@ export function installContextMeterHideStyles(): () => void {
   return () => { style.remove(); release() }
 }
 
+/** 浅/深双主题自适应语义前景色（与主文字墨色混调保证 >= 4.5:1 WCAG AA 对比度，BUG-724）。 */
+export function installSemanticTextTokenStyles(): () => void {
+  const style = document.createElement('style')
+  style.setAttribute(MARKER, 'semantic-text-tokens')
+  style.textContent = SEMANTIC_TEXT_TOKEN_RULES.join('\n')
+  acquire()
+  document.head.appendChild(style)
+  return () => { style.remove(); release() }
+}
+
 /**
- * 驾驶舱页面级样式补丁的单一装配口：六段各自独立 `<style>` + refcount 标记，
+ * 驾驶舱页面级样式补丁的单一装配口：七段各自独立 `<style>` + refcount 标记，
  * 入口只需一个 `scoped.effect`（拆开注册曾让 index.ts 越过 500 行客户单文件上限）。
  * @returns 组合 disposer（按反向顺序移除，refcount 归零时摘掉 `<html>` 归属标记）。
  */
@@ -183,6 +200,7 @@ export function installCockpitStylePatches(): () => void {
     installHeroHeadlineOverrideStyles(),
     installHeroOptionsNarrowStyles(),
     installContextMeterHideStyles(),
+    installSemanticTextTokenStyles(),
   ]
   return () => { for (const dispose of disposers.reverse()) dispose() }
 }

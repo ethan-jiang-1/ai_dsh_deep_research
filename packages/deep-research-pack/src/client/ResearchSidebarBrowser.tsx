@@ -279,7 +279,10 @@ export function ResearchSidebarBrowser({
   })
 
   const sectionScroller = useSectionScroller()
-  const [openMenuSessionId, setOpenMenuSessionId] = useState<SessionId | null>(null)
+  const [openMenu, setOpenMenu] = useState<{
+    readonly id: SessionId
+    readonly point?: { readonly x: number; readonly y: number } | undefined
+  } | null>(null)
   const addWorkspace = (): void => { if (guardLeave === undefined || guardLeave()) actions.runSafe(chooseWorkspace) }
   const copySessionId = (id: SessionId): void => {
     const clipboard = typeof navigator === 'undefined' ? undefined : navigator.clipboard
@@ -315,8 +318,9 @@ export function ResearchSidebarBrowser({
 
   const renderMenu = (item: BrowserSessionRow, section: 'active' | 'delivered' | 'other'): ReactNode => (
     <SidebarRowMenu
-      pinned={item.pinned} section={section} open={openMenuSessionId === item.id}
-      onOpenChange={(next) => { setOpenMenuSessionId(next ? item.id : (openMenuSessionId === item.id ? null : openMenuSessionId)) }}
+      pinned={item.pinned} section={section} open={openMenu?.id === item.id}
+      anchorPoint={openMenu?.id === item.id ? openMenu.point : undefined}
+      onOpenChange={(next) => { setOpenMenu(next ? { id: item.id } : (openMenu?.id === item.id ? null : openMenu)) }}
       promoteDisabled={actions.promotingId === item.id} t={t}
       onOpenChat={() => { openChat(item.id) }}
       onOpenFinal={section === 'delivered' && item.projection?.deliveredPath !== null ? () => { openReport(item) } : undefined}
@@ -395,7 +399,7 @@ export function ResearchSidebarBrowser({
         scrollerRef={sectionScroller.bindScrollerRef}
         t={t}
         renderMenu={renderMenu}
-        onRowContextMenu={(id) => { setOpenMenuSessionId(id) }}
+        onRowContextMenu={(id, point) => { setOpenMenu({ id, point }) }}
         onOpenChat={openChat}
         onOpenReport={openReport}
         onToggleOther={() => { setOtherExpanded((prev) => !prev) }}

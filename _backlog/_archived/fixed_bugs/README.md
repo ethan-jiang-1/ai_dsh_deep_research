@@ -6,6 +6,19 @@
 
 | Bug | 标题 | 修复 commit | 日期 |
 |---|---|---|---|
+| [BUG-726](BUG-726-milestone-card-subagent-session-open-final-uses-raw-child-id.md) | `dsh-seam` 导出 `sessionHookOf`，`ResearchMilestoneCard` 经 `useObservedSessionId` 解析父 Lead ID 打开终稿 | （BUG-714…726 第四轮 UI/UX 探索批） | 2026-12-07 |
+| [BUG-725](BUG-725-method-coach-portal-missing-drag-exclude-and-context-activity-rule.md) | `MethodCoachPortal` 补 `data-window-drag-exclude` 并在 `styles.ts` 隐藏 0.2.2 `data-process-activity="context"` 行 | （BUG-714…726 第四轮 UI/UX 探索批） | 2026-12-07 |
+| [BUG-724](BUG-724-light-mode-wcag-contrast-collapse-on-pack-semantic-text.md) | `styles.ts` 新增 `html[data-dsh-deep-research] body` 自适应 `--drp-text-*` 并收口 8 个 CSS Module 前景色 | （BUG-714…726 第四轮 UI/UX 探索批） | 2026-12-07 |
+| [BUG-723](BUG-723-final-and-status-inline-controls-below-18px-hit-target.md) | `Final` 与 `Status` `.linkButton` / `.versionBtn` / `.retryLink` 统一 `inline-flex` + `>= 22px` 最小热区 | （BUG-714…726 第四轮 UI/UX 探索批） | 2026-12-07 |
+| [BUG-722](BUG-722-slash-research-defaults-throws-raw-wire-error-on-locked-config.md) | `research-commands` 导出 `formatDefaultsCommandError` 并在写锁/不可读下提供 `action:open-config` 恢复直达 Hub | （BUG-714…726 第四轮 UI/UX 探索批） | 2026-12-07 |
+| [BUG-721](BUG-721-sidebar-shell-missing-dsh-022-panel-icon-and-session-action-slots.md) | `ResearchSidebarShell` 对齐 0.2.2 `sidebar.panel.icon` factory、`sidebar.session.action` HOC 与 `session/create` 权限门 | （BUG-714…726 第四轮 UI/UX 探索批） | 2026-12-07 |
+| [BUG-720](BUG-720-sidebar-mobile-drawer-new-research-mask-overflow.md) | `ResearchSidebarShell.module.css` `.newResearchLabelMask` 常驻 `overflow: hidden`、`100%` 宽与绝对定位快捷键 | （BUG-714…726 第四轮 UI/UX 探索批） | 2026-12-07 |
+| [BUG-719](BUG-719-status-graph-shortcuts-dead-in-research-hub.md) | 新增 `resolveShortcutTargetSessionId`，Research Hub 下按 `Primary+Shift+U/G` 经离场守卫切回并打开右栏 | （BUG-714…726 第四轮 UI/UX 探索批） | 2026-12-07 |
+| [BUG-718](BUG-718-sidebar-row-context-menu-missing-anchor-point-autofocus-and-archived-treeitem.md) | 左侧栏右键菜单接入 `anchorPoint` / `contextual` / `autoFocus` 键盘导航，已归档行补齐 `role="treeitem"` | （BUG-714…726 第四轮 UI/UX 探索批） | 2026-12-07 |
+| [BUG-717](BUG-717-final-version-switch-resets-user-selected-view.md) | `brief-status` 导出 `shouldResetFinalViewOnReload`，`ResearchFinalTab` 切 `v1 ↔ v2` 保留已选「审计版 / 核查清单」 | （BUG-714…726 第四轮 UI/UX 探索批） | 2026-12-07 |
+| [BUG-716](BUG-716-dockkit-floating-tab-fullscreen-hijacks-docked-sidebar.md) | `rightbar-nav` 按 `panel?.isFloating` 导出 `isFloatingTabInfo` / `isDockedFullscreenTabInfo` 防止浮窗劫持停靠侧栏 | （BUG-714…726 第四轮 UI/UX 探索批） | 2026-12-07 |
+| [BUG-715](BUG-715-final-split-review-destroys-final-when-status-tab-in-same-pane.md) | `focusOrOpenStatusTab` 在同窗格 `preferNewPane` 下先 `split()` 建新窗格再迁移状态标签并关闭旧副本 | （BUG-714…726 第四轮 UI/UX 探索批） | 2026-12-07 |
+| [BUG-714](BUG-714-final-tab-compact-viewport-uses-container-width-hides-split-review.md) | `useContainerWidth` 导出 `useViewportWidth()` 接管 `isCompactViewport`，1440px 桌面分屏工具栏恢复「分屏看状态」 | （BUG-714…726 第四轮 UI/UX 探索批） | 2026-12-07 |
 | [BUG-713](BUG-713-sidebar-shell-noop-section-scroller-breaks-wheel-handoff.md) | 新增 sidebar-scroll-handoff.ts 替换 NOOP_SECTION_SCROLLER，对齐 0.2.2 侧栏 SectionScroller 滚轮接力 | （BUG-703…713 第三轮 UI/UX 探索批） | 2026-12-07 |
 | [BUG-712](BUG-712-status-graph-evidence-draft-insert-glues-onto-existing-text.md) | prefill 导出 inlineMentionPayloadOf/useOptionalDraft 收口状态自救、推理图与证据卡的非空草稿分隔 | （BUG-703…713 第三轮 UI/UX 探索批） | 2026-12-07 |
 | [BUG-711](BUG-711-external-subagent-renders-broken-open-session-buttons.md) | team-members 导出 canOpenMemberSession 统一屏蔽 0.2.2 external 子代理的本地子会话跳转按钮 | （BUG-703…713 第三轮 UI/UX 探索批） | 2026-12-07 |

@@ -25,8 +25,9 @@ import {
   buildMethodDraftInstruction,
   defaultsCommandLineForOption,
 } from '../lib/events/research-references.ts'
+import { parseCommandOutcome } from '../lib/workspace/research-defaults.ts'
 import { displayNameOf, displaySummaryOf } from './builtin-display.ts'
-import type { DefaultsStore } from './defaults/store.ts'
+import type { DefaultsSnapshot, DefaultsStore } from './defaults/store.ts'
 import type { HubTab } from './ResearchHubPanel.tsx'
 import type { CockpitLocaleKey } from './locales/zh-cockpit.ts'
 import {
@@ -61,14 +62,52 @@ function appendDraftAfterTokenConsume(ctx: ClientContext, sessionId: SessionId, 
   }, 0)
 }
 
+/** 将 `/research-defaults` 命令底层回执串转译为用户可读的本地化错误提示（BUG-722）。 */
+export function formatDefaultsCommandError(
+  rawError: string | undefined,
+  t: TranslateNS<'deepResearchPack'>,
+): string {
+  const raw = rawError?.trim() ?? ''
+  if (raw === '') return t('defaultsIoError', { detail: t('unknownError') })
+  const parsed = parseCommandOutcome(raw)
+  if (parsed.code === 'unknown-keys') {
+    const detail = raw.replace(/^error\s+unknown-keys\s*/i, '').trim() || raw
+    return t('defaultsUnknownKeysReceipt', { detail })
+  }
+  if (parsed.code === 'stale') return t('defaultsStale')
+  if (parsed.code === 'invalid') return t('defaultsInvalidField')
+  if (parsed.code === 'io') return t('defaultsIoError', { detail: raw.replace(/^error\s+io\s*/i, '').trim() || raw })
+  return t('defaultsIoError', { detail: raw })
+}
+
+type DefaultsOptionSnap = Pick<DefaultsSnapshot, 'phase' | 'value'> & {
+  readonly warnings?: readonly { readonly code?: string }[]
+}
+
 function buildDefaultsOptions(
   t: TranslateNS<'deepResearchPack'>,
-  current: { readonly effort?: string; readonly output?: { readonly shape?: string }; readonly source?: { readonly authority?: string } } | null,
+  snap: DefaultsOptionSnap | null,
 ): readonly SelectOption[] {
+  const isUnreadable = snap?.phase === 'unreadable'
+  const hasUnknownKeys = (snap?.warnings ?? []).some((w) => w.code === 'unknown')
+  if (isUnreadable || hasUnknownKeys) {
+    const recoveryGroup = { name: 'recovery', label: t('cmdDefaultsGroupRecovery') }
+    const resetGroup = { name: 'reset', label: t('cmdDefaultsGroupReset') }
+    return [
+      {
+        id: 'action:open-config',
+        label: t('cmdDefaultsOpenConfig'),
+        detail: isUnreadable ? t('cmdDefaultsOpenConfigUnreadableDetail') : t('cmdDefaultsOpenConfigUnknownDetail'),
+        group: recoveryGroup,
+      },
+      { id: 'reset:clear', label: t('defaultsClear'), detail: t('cmdDefaultsClearDetail'), group: resetGroup },
+    ]
+  }
   const depthGroup = { name: 'depth', label: t('defaultsDepth') }
   const outputGroup = { name: 'output', label: t('defaultsOutput') }
   const sourceGroup = { name: 'source', label: t('defaultsAuthority') }
   const resetGroup = { name: 'reset', label: t('cmdDefaultsGroupReset') }
+  const current = snap?.phase === 'ready' ? snap.value : null
   const curEffort = current?.effort ?? null
   const curShape = current?.output?.shape ?? null
   const curAuth = current?.source?.authority ?? null
@@ -164,9 +203,13 @@ export function registerResearchCommands(ctx: ClientContext, deps: ResearchComma
         options: async (session) => {
           await defaultsStore.refresh(session.sessionId)
           const snap = defaultsStore.getSnapshot(session.sessionId)
-          return buildDefaultsOptions(t, snap.phase === 'ready' ? snap.value : null)
+          return buildDefaultsOptions(t, snap)
         },
         onSelect: async (option, session) => {
+          if (option.id === 'action:open-config') {
+            openHubTab('methods')
+            return
+          }
           let snap = defaultsStore.getSnapshot(session.sessionId)
           if (snap.phase === 'loading') {
             await defaultsStore.refresh(session.sessionId)
@@ -181,7 +224,7 @@ export function registerResearchCommands(ctx: ClientContext, deps: ResearchComma
             await defaultsStore.refresh(session.sessionId).catch(() => {
               /* @silent-catch: revision sync refresh is best-effort before surfacing command conflict */
             })
-            throw new Error(res.error ?? 'research-defaults failed')
+            throw new Error(formatDefaultsCommandError(res.error, t))
           }
           void defaultsStore.refresh(session.sessionId)
         },
