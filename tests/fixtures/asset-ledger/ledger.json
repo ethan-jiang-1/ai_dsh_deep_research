@@ -2003,6 +2003,16 @@
       "sunset": "随被测模块删除"
     },
     {
+      "path": "tests/pack/contract/host-tool-pipeline.spec.mjs",
+      "domain": "pack",
+      "lane": "spec",
+      "class": "unit-pure",
+      "cost": "fast-inproc",
+      "uniqueClaim": "DSH 0.2.2 工具流水线、KV-Cache 前缀稳定性、异常隔离与 V4 线协议契约测试（Batch 2a 件 ③）。",
+      "oracleType": "canonical",
+      "sunset": "随被测模块删除"
+    },
+    {
       "path": "tests/pack/contract/lenses.spec.mjs",
       "domain": "pack",
       "lane": "spec",
@@ -3000,6 +3010,16 @@
       "cost": "fast-inproc",
       "uniqueClaim": "client-load 绑定会话选择：只选 lead 根（BUG-142）。",
       "oracleType": "self-referential",
+      "sunset": "随被测模块删除"
+    },
+    {
+      "path": "tests/run/harness/crash-recovery-replay.spec.mjs",
+      "domain": "run",
+      "lane": "spec",
+      "class": "unit-pure",
+      "cost": "fast-inproc",
+      "uniqueClaim": "DSH 0.2.2 崩溃恢复种盘、外科 LLM 回放与流中冻结屏障契约测试（Batch 2b 件 ④）。",
+      "oracleType": "canonical",
       "sunset": "随被测模块删除"
     },
     {

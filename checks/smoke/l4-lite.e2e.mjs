@@ -141,6 +141,29 @@ try {
     return waitFor(sessionId, 'web_search 调用', (line) =>
       line.includes('"tool/call"') && line.includes('"name":"web_search"'));
   });
+  await check('scout 多步前缀缓存命中（第 2+ 步 assistant/message 报告 cacheReadTokens > 0）', async () => {
+    const sessionId = sessionIds.get('scout');
+    const log = readSessionLog(sessionId);
+    /** @type {Array<{ seq: number; cacheReadTokens: number }>} */
+    const steps = [];
+    for (const raw of log.split('\n')) {
+      const line = raw.trim();
+      if (!line || !line.includes('"assistant/message"')) continue;
+      let ev;
+      try { ev = JSON.parse(line); } catch { continue; }
+      if (ev?.type !== 'assistant/message') continue;
+      const hit = typeof ev?.data?.usage?.cacheReadTokens === 'number' ? ev.data.usage.cacheReadTokens : 0;
+      steps.push({ seq: typeof ev.seq === 'number' ? ev.seq : -1, cacheReadTokens: hit });
+    }
+    if (steps.length < 2) {
+      throw new Error(`scout 多步不足（仅 ${steps.length} 条 assistant/message），无法验证 KV-Cache 命中`);
+    }
+    const laterHits = steps.slice(1).filter((s) => s.cacheReadTokens > 0);
+    if (laterHits.length === 0) {
+      throw new Error(`第 2+ 步全部未命中前缀缓存（steps=${JSON.stringify(steps)}）——排查 system prompt / tools 动态漂移`);
+    }
+    return `steps=${steps.length}, laterHits=${laterHits.map((s) => s.cacheReadTokens).join('/')}`;
+  });
 } finally {
   // 端口自持有（checks/AGENTS.md「用完释放」）：SIGTERM 直杀只达直接子进程，孙进程会占着
   // 端口成为孤儿——与 preset.e2e 同款按端口收割（2026-09-27 实测 3099 孤儿反复出现的同因）。

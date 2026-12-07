@@ -7,8 +7,8 @@
  *   - `SessionProjectionRegistry`（真实投影状态机）
  *   - `SessionTitleService` + `SessionTitleProviderId`（真实自动命名、abort 信号与 `rename`）
  *   - `createUserMessage`
- *   - 经 `vendor/dsh/packages/session/session-format-v0-to-v1` `assertReleasedPayloadSemantics` 实时校验的规范事件构造器
- *     （专杀 BUG-599 扁平手写假 `tool/result`）
+ *   - 经 `vendor/dsh/packages/session/session-format-catalog` `sessionFormatCatalog.encodeCurrentEvent`（V4 原生线协议）实时校验的规范事件构造器
+ *     （专杀 BUG-599 伪造 `tool/result` 与 V1→V4 漂移）
  */
 import { Context } from '../../vendor/dsh/vendor/cordis/src/index.ts'
 import { AgentRegistry } from '../../vendor/dsh/packages/core/agent/src/index.ts'
@@ -17,11 +17,11 @@ import SessionProjectionRegistry from '../../vendor/dsh/packages/session/session
 import SessionTitleService, { SessionTitleProviderId } from '../../vendor/dsh/packages/session/session-title/src/index.ts'
 import type SessionTitleServiceType from '../../vendor/dsh/packages/session/session-title/src/index.ts'
 import { createUserMessage } from '../../vendor/dsh/packages/llm/llm/src/index.ts'
-import { assertReleasedPayloadSemantics } from '../../vendor/dsh/packages/session/session-format-v0-to-v1/src/index.ts'
+import { sessionFormatCatalog } from '../../vendor/dsh/packages/session/session-format-catalog/src/index.ts'
 import type { SessionFormatEvent, SessionFormatJsonValue } from '../../vendor/dsh/packages/session/session-format/src/index.ts'
 import { apply as packApply, inject as packInject } from '../../packages/deep-research-pack/src/index.ts'
 
-export { SessionId, SessionTitleProviderId, createUserMessage }
+export { SessionId, SessionTitleProviderId, createUserMessage, sessionFormatCatalog }
 
 export interface CanonicalEventEnvelope {
   readonly type: string
@@ -30,9 +30,9 @@ export interface CanonicalEventEnvelope {
   readonly data: Record<string, SessionFormatJsonValue>
 }
 
-/** 使用真实 `vendor/dsh` released-v1 语义校验器断言事件符合官方线协议（不合法即抛 `SessionFormatError`）。 */
+/** 使用真实 `vendor/dsh` 当前版本（V4）`sessionFormatCatalog.encodeCurrentEvent` 校验事件符合官方线协议（不合法即抛 `SessionFormatError`）。 */
 export function assertCanonicalEvent<T extends CanonicalEventEnvelope>(event: T): T {
-  assertReleasedPayloadSemantics(event as unknown as SessionFormatEvent, 1)
+  sessionFormatCatalog.encodeCurrentEvent(event as unknown as SessionFormatEvent)
   return event
 }
 
@@ -111,8 +111,8 @@ export function canonicalToolCall(opts: {
 }
 
 /**
- * 构造并通过官方线协议校验的 `tool/result` 事件（真实嵌套 `message.content[0] = { type: 'tool-result', ... }`）。
- * 任何手写扁平伪造字段（如 `data.isError` / `source.name`）都会被 `assertReleasedPayloadSemantics` 当场拒绝。
+ * 构造并通过官方 V4 线协议校验的 `tool/result` 事件（DSH 0.2.2 一等 `role: 'tool'` 消息，扁平 `content`、`toolCallId`、`message.isError`）。
+ * 任何手写退役 V1/V3 包装块（`{ type: 'tool-result' }`）或错位 `error` 元数据都会被 `sessionFormatCatalog.encodeCurrentEvent` 当场拒绝。
  */
 export function canonicalToolResult(opts: {
   readonly seq?: number
@@ -129,21 +129,18 @@ export function canonicalToolResult(opts: {
   const innerContent: SessionFormatJsonValue[] = opts.contentBlocks !== undefined
     ? [...opts.contentBlocks]
     : (opts.text !== undefined ? [{ type: 'text', text: opts.text }] : [])
-  const toolResultBlock: Record<string, SessionFormatJsonValue> = {
-    type: 'tool-result',
+  const message: Record<string, SessionFormatJsonValue> = {
+    id: opts.messageId ?? `m-${opts.callId}`,
+    role: 'tool',
     toolCallId: opts.callId,
     content: innerContent,
+    source: { kind: 'tool', callId: opts.callId },
     ...(opts.isError !== undefined ? { isError: opts.isError } : {}),
   }
   const data: Record<string, SessionFormatJsonValue> = {
     turn: opts.turn ?? 1,
     step: opts.step ?? 1,
-    message: {
-      id: opts.messageId ?? `m-${opts.callId}`,
-      role: 'user',
-      content: [toolResultBlock],
-      source: { kind: 'tool', callId: opts.callId },
-    },
+    message,
     ...(opts.error !== undefined ? { error: { name: opts.error.name, code: opts.error.code } } : {}),
   }
   return assertCanonicalEvent({

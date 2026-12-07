@@ -220,10 +220,11 @@ test('BUG-574 runHealthOf：识别 data.isError === true 的 tool/result 错误�
   assert.match(health.lastTurnError ?? '', /Rate limit reached/, 'BUG-574：必须提取 isError=true 工具错误详情')
 })
 
-// 负例留证 2026-12-05：BUG-599——health.ts 只检查扁平 block.text/data.isError/data.error.message，
-// 对规范 DSH wire 格式的 tool/result（isError 在 message.content[0].isError，文本在嵌套 content[].text，data.error 仅有 code/name）静默漏报或丢失错误文本。
-// 红配方：去掉嵌套 tool-result 块与 data.error.code 读取 → 本例 lastTurnError=null 红。
-test('BUG-599 runHealthOf：识别规范 DSH tool/result 嵌套 tool-result 块内 isError/content[].text 及 data.error.code', () => {
+// 负例留证 2026-12-05：BUG-599 + DSH 0.2.2 V4 迁移——health.ts 必须同时识别：
+//   1. 原生 V4 `role: 'tool'` 的 `message.isError === true` + 扁平 `message.content[].text`（`canonicalToolResult` 经 `sessionFormatCatalog.encodeCurrentEvent` 实时检验）
+//   2. 历史 V1/V3 嵌套 `tool-result` 块内 `isError` / `content[].text` 及 `data.error.code`。
+// 红配方：去掉 `message?.isError === true` 或嵌套 `tool-result` 读取 → 本例 lastTurnError=null 红。
+test('BUG-599 / V4 runHealthOf：识别原生 V4 role=tool 与历史嵌套 tool-result 块的 isError/content[].text 及 data.error.code', () => {
   const canonicalErrEvent = canonicalToolResult({
     seq: 2,
     time: T - DEFAULT_STALL_MS - 90_000,
@@ -240,7 +241,7 @@ test('BUG-599 runHealthOf：识别规范 DSH tool/result 嵌套 tool-result 块�
     canonicalErrEvent,
     canonicalStepEnd({ seq: 3, time: T - DEFAULT_STALL_MS - 80_000, turn: 1, step: 1 }),
   ], { now: T })
-  assert.equal(h1.lastTurnError, 'upstream search timeout', '嵌套 tool-result 文本不得被吞掉（即使无 Error: 前缀）')
+  assert.equal(h1.lastTurnError, 'upstream search timeout', '原生 V4 tool/result 文本不得被吞掉（即使无 Error: 前缀）')
   assert.equal(h1.stalled, true, '携带规范 tool/result 失败后停在 step/end 超静默阈值须判 stalled')
 
   const noTextErrEvent = canonicalToolResult({
@@ -266,12 +267,34 @@ test('BUG-599 runHealthOf：识别规范 DSH tool/result 嵌套 tool-result 块�
     step: 1,
     callId: 'c3',
     isError: true,
-    text: 'nested isError without data.error',
+    text: 'v4 message.isError without data.error',
   })
   const h3 = runHealthOf([
     canonicalTurnStart({ seq: 1, time: T - DEFAULT_STALL_MS - 120_000, turn: 1 }),
     isErrorOnlyEvent,
   ], { now: T })
-  assert.equal(h3.lastTurnError, 'nested isError without data.error', '仅靠嵌套 tool-result.isError=true（无 data.error）也必须提取嵌套文本')
+  assert.equal(h3.lastTurnError, 'v4 message.isError without data.error', '原生 V4 仅靠 message.isError=true（无 data.error）也必须提取文本')
   assert.equal(h3.stalled, true)
+
+  const legacyNestedV1Event = event('tool/result', T - DEFAULT_STALL_MS - 90_000, {
+    turn: 1,
+    step: 1,
+    message: {
+      id: 'm-legacy',
+      role: 'user',
+      content: [{
+        type: 'tool-result',
+        toolCallId: 'c-legacy',
+        isError: true,
+        content: [{ type: 'text', text: 'legacy nested isError without data.error' }],
+      }],
+      source: { kind: 'tool', callId: 'c-legacy' },
+    },
+  })
+  const h4 = runHealthOf([
+    canonicalTurnStart({ seq: 1, time: T - DEFAULT_STALL_MS - 120_000, turn: 1 }),
+    legacyNestedV1Event,
+  ], { now: T })
+  assert.equal(h4.lastTurnError, 'legacy nested isError without data.error', '历史 V1/V3 嵌套 tool-result.isError=true 向后兼容')
+  assert.equal(h4.stalled, true)
 })
