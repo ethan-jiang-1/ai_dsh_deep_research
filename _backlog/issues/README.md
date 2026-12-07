@@ -6,7 +6,7 @@
 
 | 卡 | 状态 | 一句话 |
 |---|---|---|
-| （当前无活跃问题卡） | — | — |
+| [2026-12-07-dsh-022-exploratory-tooling-ergonomics](2026-12-07-dsh-022-exploratory-tooling-ergonomics.md) | 推敲中 | 汇总第三轮 UI/UX 探索实战暴露的 6 项 0.2.2 探索测试与探针工具顺滑度改善空间（Batch 2） |
 
 已结卡见 [_archived/settled_issues](../_archived/settled_issues/README.md)。
 
