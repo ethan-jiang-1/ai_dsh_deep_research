@@ -14,6 +14,7 @@
 
 | 名头 | 材料 | 历史消费者 | 产出的卡 | 归档 |
 |---|---|---|---|---|
+| [dsh-022-dev-tooling-round2/](dsh-022-dev-tooling-round2/README.md) · DSH 0.2.2 工具链、探针、检测、端到端与日志侦测第二轮补漏调研 | 2 份 | [DSH 0.2.2 第二轮六件套落地卡](../settled_issues/2026-12-07-dsh-022-dev-tooling-round2.md) | [同左](../settled_issues/2026-12-07-dsh-022-dev-tooling-round2.md)（已结）、[Note](../../../notes/implemented/testing/2026-12-07-dsh-022-dev-tooling-round2.md) | 2026-12-07 |
 | [dsh-022-dev-tooling-audit/](dsh-022-dev-tooling-audit/README.md) · DSH 0.2.2 测试、探针、检测、端到端与日志侦测能力借鉴调研 | 3 份 | [DSH 0.2.2 五件套落地卡](../settled_issues/2026-12-07-dsh-022-dev-tooling-adoption.md) | [同左](../settled_issues/2026-12-07-dsh-022-dev-tooling-adoption.md)（已结）、[Note](../../../notes/implemented/testing/2026-12-07-dsh-022-dev-tooling-adoption.md) | 2026-12-07 |
 | [dsh-022-upgrade-assessment/](dsh-022-upgrade-assessment/README.md) · DSH 0.2.1 → 0.2.2 升级评估与风险摸底 | 2 份 | [DSH 0.2.2 迁移发版卡](../settled_issues/2026-12-06-upgrade-dsh-022.md) | [同左](../settled_issues/2026-12-06-upgrade-dsh-022.md)（已结）、[Note](../../../notes/implemented/process/2026-12-06-vendor-pin-bump-022rc5.md) | 2026-12-06 |
 | [zero-confusion-native-research-ux/](zero-confusion-native-research-ux/README.md) · V5.5 零困惑原生研究 UX：四幕式决策可信度工作室与 DSH 零误伤底座收口 | 1 份 + HTML 原型 | [V5.5 零困惑原生研究 UX 卡](../settled_issues/2026-12-06-v55-zero-confusion-native-research-ux.md) | [同左](../settled_issues/2026-12-06-v55-zero-confusion-native-research-ux.md)（已结）、[Note](../../../notes/implemented/feature/2026-12-06-v55-zero-confusion-native-research-ux.md) | 2026-12-06 |

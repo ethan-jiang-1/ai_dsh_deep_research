@@ -6,10 +6,11 @@ opened: 2026-12-07
 # DSH 0.2.2 工具链、探针、检测、端到端与日志侦测第二轮补漏调研
 
 > 状态：已定性
+> 归档：2026-12-07
 > 问题：在第一轮 DSH 0.2.2「五件套」与探索易用性 S1–S4 落地之后，结合全仓 714 张历史逃逸缺陷（含第一轮之后仍在第三、四轮探索暴露的 `BUG-703..726`，以及 DSH 0.2.1 时代只能靠 E2E/真运行捕获的逃逸簇），深入复盘当前防线的半落地空壳，并二次盘点 `vendor/dsh`（`dsh-v0.2.2-rc.5` @ `9c2670d3bc`）中遗漏、误判或未充分使用的原生测试、探针、静态检测、端到端与日志侦测能力，收敛出一套最顺手、最通畅、零 Vitest 侵入、可直接落入 `tests/` / `checks/` / `probes/` / `tools/` 的第二轮精简落地方案。
-> 消费者：[2026-12-07-dsh-022-dev-tooling-round2.md](../../issues/2026-12-07-dsh-022-dev-tooling-round2.md)
-> 产出的卡：[2026-12-07-dsh-022-dev-tooling-round2.md](../../issues/2026-12-07-dsh-022-dev-tooling-round2.md)
-> 结论：已通过两份实证材料（半落地空壳复盘 + 28 个 `tsx` 直通原生模块清单 + 120+ 源码实扫命中 + 全仓 714 张归档缺陷聚类取证）收敛为零 Vitest、零新增慢冒烟、零新外部依赖的 DSH 0.2.2 第二轮「六件套」，所有工程取舍已由 Repo Owner 拍板并显性化立案至待落地问题卡 [2026-12-07-dsh-022-dev-tooling-round2.md](../../issues/2026-12-07-dsh-022-dev-tooling-round2.md)，待按 Batch 1–3 推进落地。
+> 消费者：[2026-12-07-dsh-022-dev-tooling-round2.md](../../settled_issues/2026-12-07-dsh-022-dev-tooling-round2.md)
+> 产出的卡：[2026-12-07-dsh-022-dev-tooling-round2.md](../../settled_issues/2026-12-07-dsh-022-dev-tooling-round2.md)
+> 结论：已通过两份实证材料（半落地空壳复盘 + 28 个 `tsx` 直通原生模块清单 + 120+ 源码实扫命中 + 全仓 714 张归档缺陷聚类取证）收敛为零 Vitest、零新增慢冒烟、零新外部依赖的 DSH 0.2.2 第二轮「六件套」，所有工程取舍已由 Repo Owner 拍板并显性化立案至问题卡 [2026-12-07-dsh-022-dev-tooling-round2.md](../../settled_issues/2026-12-07-dsh-022-dev-tooling-round2.md)（已随实施闭环归档）。
 
 ## 材料
 

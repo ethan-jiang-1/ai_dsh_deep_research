@@ -1,12 +1,13 @@
 ---
-status: 待落地
+status: 已结
 opened: 2026-12-07
 ---
 
 # 推敲：落地 DSH 0.2.2 开发、测试与观测第二轮「六件套」
 
-> 立卡：2026-12-07 ｜ 状态：待落地 ｜ 类型：Task ｜ 结论倾向：现在做 ｜ 可关闭：否
-> 去向：implemented — `notes/implemented/testing/2026-12-07-dsh-022-dev-tooling-round2.md`（业务验收 owner = Repo Owner）
+> 立卡：2026-12-07 ｜ 状态：已结（2026-12-07） ｜ 类型：Task ｜ 结论倾向：现在做 ｜ 可关闭：是
+> 去向：implemented — [2026-12-07-dsh-022-dev-tooling-round2.md](../../../notes/implemented/testing/2026-12-07-dsh-022-dev-tooling-round2.md)（业务验收 owner = Repo Owner）
+> 审查：机械门禁与全量实跑冒烟全部通过，语义与验收条款逐条核验完毕。
 
 **问题与期望结果：** 在第一轮 DSH 0.2.2「五件套」与 S1–S4 落地后，第三、四轮探索仍暴露出 24 张 P0/P1 逃逸缺陷（`BUG-703..726`）。复盘全仓 714 张历史逃逸缺陷并与 `vendor/dsh`（`dsh-v0.2.2-rc.5` @ `9c2670d3bc`）逐源对账后，定位出第一轮测试中的 3 处「半落地空壳」（孤立的 `assembled-client-boot`、空心 Host/崩溃回放测试 `host-tool-pipeline`/`crash-recovery-replay`、以及 `client-load` 里 `composer.fill()` 与缩水的活 DOM/拖拽/对比度神谕）、28 个此前误判但实测零 Vitest 直通的 `vendor/dsh` 原生模块、以及试扫本仓源码命中的 120+ 真实隐患（10 处纯 HTTP 局域网 `crypto.randomUUID()` 崩溃点、80 处 CSS 设计系统违例、16 处 `research-graph/` 真漏翻译英文 UI 标签）。本卡旨在按 3 批垂直切片落地精简收敛的第二轮「六件套」，把防线直接落进 `packages/deep-research-pack/`、`tests/`、`checks/`、`probes/`，全过程零 Vitest 迁移、零新增慢冒烟文件、零新增 npm 依赖、严格零改动 `vendor/dsh/`。
 **当前情况：** 第二轮只读调研与 714 缺陷取证已定性，见 [dsh-022-dev-tooling-round2](../research/dsh-022-dev-tooling-round2/README.md)（主报告 [第二轮补漏与六件套蓝图](../research/dsh-022-dev-tooling-round2/2026-12-07-round2-gap-audit-and-shortlist.md)、取证附卷 [714 缺陷取证分析](../research/dsh-022-dev-tooling-round2/2026-12-07-escaped-bugs-forensics-714.md)）；28 个上游零 Vitest 模块已在当前 `tsx` 测试装载器下实测验证通过；所有设计权衡与技术边界已由 Repo Owner 拍板明确。
@@ -16,9 +17,9 @@ opened: 2026-12-07
 ## 已知与未决
 
 - **历史 ADR 与否决边界核对：**
-  - [docs/testing.md](../../docs/testing.md)（L0–L4 五面、质量架构 v2、UI/UX 不变量防线 v3、E2E 雷达与 DSH 原生能力账）与 [docs/contracts/client-ui.md](../../docs/contracts/client-ui.md)（驾驶舱双语与槽位契约）：坚持不迁 Vitest、不引 OTel、不涨 `smoke-cost-budget` 慢冒烟数、不增纯文档 L0 门禁、严格不改 `vendor/dsh/`；Browser 不变量必须在 `client-load` 活 DOM 验证而非退回 CSS 字符串正则假守卫；
-  - [notes/rejected/](../../notes/rejected/AGENTS.md)（含 [floor-gates](../../notes/rejected/process/2026-09-24-floor-gates.md)、[gate-registry](../../notes/rejected/process/2026-10-23-gate-registry.md)、[channel-restart-selfheal](../../notes/rejected/process/2026-10-12-channel-restart-selfheal.md)、[workflow-adoption](../../notes/rejected/architecture/2026-09-30-workflow-adoption.md)、[browser-use-adoption](../../notes/rejected/feature/2026-09-30-browser-use-adoption.md)）：不引入新门禁注册表、不自动重启运行中通道、不引入外部浏览器代理与 workflow 引擎；
-  - 相关活跃 `notes/implemented/testing/`（[第一轮五件套交付 Note](../../notes/implemented/testing/2026-12-07-dsh-022-dev-tooling-adoption.md)、[质量架构 v2](../../notes/implemented/testing/2026-12-05-quality-architecture-v2.md)、[UI/UX 不变量防线 v3](../../notes/implemented/testing/2026-12-05-ui-ux-invariant-defense-v3.md)）：本轮直接填充第一轮留下的 3 处空壳，并接续 v2/v3 的真实活 DOM 与编译期契约防线。
+  - [docs/testing.md](../../../docs/testing.md)（L0–L4 五面、质量架构 v2、UI/UX 不变量防线 v3、E2E 雷达与 DSH 原生能力账）与 [docs/contracts/client-ui.md](../../../docs/contracts/client-ui.md)（驾驶舱双语与槽位契约）：坚持不迁 Vitest、不引 OTel、不涨 `smoke-cost-budget` 慢冒烟数、不增纯文档 L0 门禁、严格不改 `vendor/dsh/`；Browser 不变量必须在 `client-load` 活 DOM 验证而非退回 CSS 字符串正则假守卫；
+  - [notes/rejected/](../../../notes/rejected/AGENTS.md)（含 [floor-gates](../../../notes/rejected/process/2026-09-24-floor-gates.md)、[gate-registry](../../../notes/rejected/process/2026-10-23-gate-registry.md)、[channel-restart-selfheal](../../../notes/rejected/process/2026-10-12-channel-restart-selfheal.md)、[workflow-adoption](../../../notes/rejected/architecture/2026-09-30-workflow-adoption.md)、[browser-use-adoption](../../../notes/rejected/feature/2026-09-30-browser-use-adoption.md)）：不引入新门禁注册表、不自动重启运行中通道、不引入外部浏览器代理与 workflow 引擎；
+  - 相关活跃 `notes/implemented/testing/`（[第一轮五件套交付 Note](../../../notes/implemented/testing/2026-12-07-dsh-022-dev-tooling-adoption.md)、[质量架构 v2](../../../notes/implemented/testing/2026-12-05-quality-architecture-v2.md)、[UI/UX 不变量防线 v3](../../../notes/implemented/testing/2026-12-05-ui-ux-invariant-defense-v3.md)）：本轮直接填充第一轮留下的 3 处空壳，并接续 v2/v3 的真实活 DOM 与编译期契约防线。
 
 ## Owner 拍板明细（已决取舍）
 
@@ -74,7 +75,7 @@ opened: 2026-12-07
 | Batch 0 | 立卡显性化 + 研究题定性（`已定性`） | 已落 | `930afc30`（本卡 + `_backlog/research/dsh-022-dev-tooling-round2/README.md`） |
 | Batch 1 | 件 ②（`mintUuid` 除 LAN 雷 + CSS/i18n AST + 4 条语义哨兵）+ 件 ③（修并扩 Chromium 活 DOM / 拖拽 / 断连 / RPC 预算神谕） | 已落 | `b517d381`（`mintUuid` 消零 10 处 LAN 雷 oxlint 10→0；`research-graph` 16 处双语化；13 处 `round`+2 处 `focus-visible` 修复 + `design-system-contracts.spec`；`semantic-guardrails` +4 条 AST；真 Chromium `client-load --seed` 当场抓出并修复 `<Tag tone="success\|warning">` 活 DOM 对比度缺陷 `2.28 -> >=3.0` 并全绿） |
 | Batch 2 | 件 ①（`slot-parity` + 真 `TestClient`/`webApp`/真右栏共存）+ 件 ④（`pluginInventory/list` / `--export-zip` / `startup-*.log` 尾部 / `--dump-config-schema` / guard inspector） | 已落 | `slot-parity.vendor.spec`（`CLIENT_SLOT_API` + `ui-sidebar` 8 子槽位与 `sidebar.panel.icon` 工厂 100% 对等）；`assembled-client-boot.spec` 接入真 `createSidebarRightController`/`createSidebarRightStore`（`BUG-715`/`716`）与全量 49 插件 `TestClient`+`webApp` 共存/`reload`/`staticAccessPlugin`/`contextMenuHook`；`live-incident` `pluginInventory/list`、`readLatestStartupLogTail`、`scene-capture --export-zip`、`guards` `ctx.inspector` 遥测，以及真跑 `DSH_SMOKE_REAL=1 preset.e2e`（含 `pluginInventory/list` 与 `--dump-config-schema`）全部全绿 |
-| Batch 3 | 件 ⑤（结构化 `ToolGuardDenial.info` / 填平 Host & Crash 空壳 / 无 Key Team 编排 / 220+ 行大包同产同读）+ 件 ⑥（`publint` / `assertInstalledTree` / `!!js` & 平面隔离 / 代理对齐 / 8 种 `stream-fault` + Nightly 升格）+ 文档 / Note / 归档收口 | 待落 | — |
+| Batch 3 | 件 ⑤（结构化 `ToolGuardDenial.info` / 填平 Host & Crash 空壳 / 无 Key Team 编排 / 220+ 行大包同产同读）+ 件 ⑥（`publint` / `assertInstalledTree` / `!!js` & 平面隔离 / 代理对齐 / 8 种 `stream-fault` + Nightly 升格）+ 文档 / Note / 归档收口 | 已落 | `9fc387cf`（`guards/` 结构化 `DeepResearchGuardError` 与 `apply_patch` 防御 + `method-library-tool` `[ML_*]`；`host-tool-pipeline` 真实插件装配与 `fetchWithFallback`、`subagent-team-orchestration` 无 Key 多代理调度与 `redactSessionSnapshotIds`、`bundle-scale-cross-check` 220+ 行多轮双面核验与静默区红例；`snapshot-replay` `--layers a` `A·settlements`；`pack.e2e` `publint` + `NodeNext` `.d.ts`、`release.entry` `assertInstalledTree`、`bundle-composition` `!!js` 与平面隔离、`env-credentials` `clearedProxyEnv`、`stream-fault` 8/8 + `fetch-fallback` 4/4 入 Nightly；`build` / `typecheck` / `lint` / `typecheck:tests` / `test:vendor` / `verify` / `docs:check` / `test`（`spec` 2294 + `checks` 361）与 `pack` / `stream-fault` / `fetch-fallback` / `release`（含安装域 `preset.e2e`）/ `snapshot-replay`（`a,b`）/ `client-load --seed` 实跑全绿） |
 
 ## 判据形状
 

@@ -5,7 +5,7 @@ intent: "复核第一轮五件套落地后的三处半落地空壳与四类真�
 
 # DSH 0.2.2-rc.5 测试、探针、检测、端到端与日志侦测第二轮补漏调研
 
-> 调研对象：`vendor/dsh` 钉位 `dsh-v0.2.2-rc.5`（`9c2670d3bc`）vs 本仓第一轮已落地成果（[2026-12-07-dsh-022-dev-tooling-adoption.md](../../../notes/implemented/testing/2026-12-07-dsh-022-dev-tooling-adoption.md) + S1–S4 探索易用性补丁 `6b5886b7`）vs 全仓 **714** 张已归档历史缺陷（详证见 [全量 714 缺陷取证附卷](2026-12-07-escaped-bugs-forensics-714.md)）。
+> 调研对象：`vendor/dsh` 钉位 `dsh-v0.2.2-rc.5`（`9c2670d3bc`）vs 本仓第一轮已落地成果（[2026-12-07-dsh-022-dev-tooling-adoption.md](../../../../notes/implemented/testing/2026-12-07-dsh-022-dev-tooling-adoption.md) + S1–S4 探索易用性补丁 `6b5886b7`）vs 全仓 **714** 张已归档历史缺陷（详证见 [全量 714 缺陷取证附卷](2026-12-07-escaped-bugs-forensics-714.md)）。
 >
 > 范围纪律：纯只读研究与方案收敛，只落盘于 `_backlog/research/dsh-022-dev-tooling-round2/`，不改动仓库任何代码、配置、测试、门禁或 `vendor/dsh/`。
 

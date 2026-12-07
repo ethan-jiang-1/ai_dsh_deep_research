@@ -60,5 +60,6 @@ Status: implemented
 
 - 现行测试合同：[docs/testing.md](../../../docs/testing.md)
 - 探针与观测指南：[docs/guides/probe-playbook.md](../../../docs/guides/probe-playbook.md)
+- 同域续篇（第二轮六件套）：[2026-12-07-dsh-022-dev-tooling-round2.md](./2026-12-07-dsh-022-dev-tooling-round2.md)
 - 归档实施卡：[2026-12-07-dsh-022-dev-tooling-adoption.md](../../../_backlog/_archived/settled_issues/2026-12-07-dsh-022-dev-tooling-adoption.md) · [2026-12-07-dsh-022-exploratory-tooling-ergonomics.md](../../../_backlog/_archived/settled_issues/2026-12-07-dsh-022-exploratory-tooling-ergonomics.md)
 - 归档调研题：[dsh-022-dev-tooling-audit](../../../_backlog/_archived/research/dsh-022-dev-tooling-audit/README.md)
