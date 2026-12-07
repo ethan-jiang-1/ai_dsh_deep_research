@@ -60,6 +60,9 @@ function renderInspectorInsertBlock() {
   }
   lines.push('    # END exploratory-inspector-block')
   lines.push('')
+  lines.push('- id: session-log-download')
+  lines.push('  disabled: false')
+  lines.push('')
   return lines.join('\n')
 }
 
@@ -67,7 +70,7 @@ function renderInspectorInsertBlock() {
  * 基于 `tools/record/research.overlay.yml` 正本拼装探索测试专用 overlay：
  * - `allowMutableLocale: true`：精确剥离顶层 `- id: locale` 块（使动态 `settings/update('locale', ...)` 生效）；
  *   若基础 overlay 不含该块则 fail-loud 抛错，不静默放行。
- * - `inspector: true`：追加 DSH 0.2.2 三合一观测栈 `- insert:` 块（若未包含）。
+ * - `inspector: true`：追加 DSH 0.2.2 三合一观测栈 `- insert:` 块（若未包含），并重开 `session-log-download`（`disabled: false`）以支持 `--export-zip` 拉取 `/api/session.export`。
  *
  * @param {string} rawYaml
  * @param {{ allowMutableLocale?: boolean, inspector?: boolean }} [options]

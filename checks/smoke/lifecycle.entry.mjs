@@ -276,56 +276,59 @@ try {
   const webEnv = { ...env, DEEPSEEK_API_KEY: FAKE_KEY, DEEP_RESEARCH_WORKSPACE: probeWorkspace }
   const child = spawn(dsh, ['--profile', PROFILE, '--no-open', '--port', '0'], { env: webEnv, cwd: ROOT, stdio: ['ignore', 'pipe', 'pipe'] })
   let output = ''
-  // setEncoding：管道 chunk 可落在多字节字符中间，不先解码会撕成 U+FFFD（判据匹配假红）。
-  child.stdout.setEncoding('utf8')
-  child.stderr.setEncoding('utf8')
-  child.stdout.on('data', (c) => { output = (output + String(c)).slice(-128_000) })
-  child.stderr.on('data', (c) => { output = (output + String(c)).slice(-128_000) })
-  const started = await new Promise((resolveStarted) => {
-    const timer = setTimeout(() => resolveStarted(false), 120_000)
-    const tick = setInterval(() => {
-      if (/dsh web: http:\/\/127\.0\.0\.1:\d+\/\?token=/.test(output)) { clearInterval(tick); clearTimeout(timer); resolveStarted(true) }
-    }, 200)
-    child.once('exit', () => { clearInterval(tick); clearTimeout(timer); resolveStarted(false) })
-  })
-  const startupTailOnFail = (!started || /did not activate|ERR_MODULE_NOT_FOUND/.test(output))
-    ? readLatestStartupLogTail(home)
-    : null
-  const withStartupTail = (detail) => (startupTailOnFail ? `${detail}\n${startupTailOnFail}` : detail)
-  check('④ 真启动出 token URL', started, withStartupTail(output.slice(-1500)))
+  try {
+    // setEncoding：管道 chunk 可落在多字节字符中间，不先解码会撕成 U+FFFD（判据匹配假红）。
+    child.stdout.setEncoding('utf8')
+    child.stderr.setEncoding('utf8')
+    child.stdout.on('data', (c) => { output = (output + String(c)).slice(-128_000) })
+    child.stderr.on('data', (c) => { output = (output + String(c)).slice(-128_000) })
+    const started = await new Promise((resolveStarted) => {
+      const timer = setTimeout(() => resolveStarted(false), 120_000)
+      const tick = setInterval(() => {
+        if (/dsh web: http:\/\/127\.0\.0\.1:\d+\/\?token=/.test(output)) { clearInterval(tick); clearTimeout(timer); resolveStarted(true) }
+      }, 200)
+      child.once('exit', () => { clearInterval(tick); clearTimeout(timer); resolveStarted(false) })
+    })
+    const startupTailOnFail = (!started || /did not activate|ERR_MODULE_NOT_FOUND/.test(output))
+      ? readLatestStartupLogTail(home)
+      : null
+    const withStartupTail = (detail) => (startupTailOnFail ? `${detail}\n${startupTailOnFail}` : detail)
+    check('④ 真启动出 token URL', started, withStartupTail(output.slice(-1500)))
 
-  // ⑤ 显示面：等探针落盘（显式状态），再断言四个 specifier。
-  const deadline = Date.now() + 30_000
-  while (!existsSync(probeOut) && Date.now() < deadline) await new Promise((r) => setTimeout(r, 200))
-  check('④ 真启动无 did not activate / module 解析失败', !/did not activate|ERR_MODULE_NOT_FOUND/.test(output), withStartupTail(output.slice(-1500)))
-  if (!existsSync(probeOut)) check('⑤ 显示面探针落盘', false, '探针没有写出结果（apply 没跑或 readPluginMeta 抛错）')
-  else {
-    const result = JSON.parse(readFileSync(probeOut, 'utf8'))
-    const specs = EXPECTED_SPECS
-    for (const spec of specs) {
-      const meta = result.results?.[spec]
-      const ok = meta?.title?.zh !== undefined && meta?.description?.zh !== undefined && String(meta?.icon ?? '').startsWith('data:image/svg+xml')
-      check(`⑤ ${spec} 有中英标题/描述/图标`, ok, String(JSON.stringify(meta)).slice(0, 300))
+    // ⑤ 显示面：等探针落盘（显式状态），再断言四个 specifier。
+    const deadline = Date.now() + 30_000
+    while (!existsSync(probeOut) && Date.now() < deadline) await new Promise((r) => setTimeout(r, 200))
+    check('④ 真启动无 did not activate / module 解析失败', !/did not activate|ERR_MODULE_NOT_FOUND/.test(output), withStartupTail(output.slice(-1500)))
+    if (!existsSync(probeOut)) check('⑤ 显示面探针落盘', false, '探针没有写出结果（apply 没跑或 readPluginMeta 抛错）')
+    else {
+      const result = JSON.parse(readFileSync(probeOut, 'utf8'))
+      const specs = EXPECTED_SPECS
+      for (const spec of specs) {
+        const meta = result.results?.[spec]
+        const ok = meta?.title?.zh !== undefined && meta?.description?.zh !== undefined && String(meta?.icon ?? '').startsWith('data:image/svg+xml')
+        check(`⑤ ${spec} 有中英标题/描述/图标`, ok, String(JSON.stringify(meta)).slice(0, 300))
+      }
+      const effect = result.effect ?? {}
+      const effectOk = Array.isArray(effect.calls) && effect.calls.includes('effect') &&
+        effect.calls.includes('variable:research_pack_root') && effect.calls.includes('context:research:manual') &&
+        Number(effect.disposers) >= 1
+      check('⑤ 装起后 content.apply 真注册 variable/context 且返回 disposer', effectOk, String(JSON.stringify(effect)).slice(0, 400))
+      const startup = result.startup ?? {}
+      const startupOk = Array.isArray(startup.calls) && startup.calls.some((call) => String(call).startsWith('workspace:')) && Number(startup.disposers) >= 1
+      check('⑤ 装起后 startup.apply 真登记工作区且返回 disposer', startupOk, String(JSON.stringify(startup)).slice(0, 400))
+      const defaults = result.defaults ?? {}
+      const defaultsOk = Array.isArray(defaults.calls) && defaults.calls.includes('context:research:defaults') &&
+        defaults.calls.includes('command:research-defaults') && Number(defaults.disposers) >= 1
+      check('⑤ 装起后 defaults.apply 真注册 context/命令且返回 disposer', defaultsOk, String(JSON.stringify(defaults)).slice(0, 400))
+      const guards = result.guards ?? {}
+      const guardsOk = Array.isArray(guards.calls) && guards.calls.includes('guard:function') &&
+        guards.calls.includes('on:tools/post-execute:function') && Number(guards.disposers) >= 1
+      check('⑤ 装起后 guards.apply 真注册 guard/post-execute 且返回 disposer', guardsOk, String(JSON.stringify(guards)).slice(0, 400))
     }
-    const effect = result.effect ?? {}
-    const effectOk = Array.isArray(effect.calls) && effect.calls.includes('effect') &&
-      effect.calls.includes('variable:research_pack_root') && effect.calls.includes('context:research:manual') &&
-      Number(effect.disposers) >= 1
-    check('⑤ 装起后 content.apply 真注册 variable/context 且返回 disposer', effectOk, String(JSON.stringify(effect)).slice(0, 400))
-    const startup = result.startup ?? {}
-    const startupOk = Array.isArray(startup.calls) && startup.calls.some((call) => String(call).startsWith('workspace:')) && Number(startup.disposers) >= 1
-    check('⑤ 装起后 startup.apply 真登记工作区且返回 disposer', startupOk, String(JSON.stringify(startup)).slice(0, 400))
-    const defaults = result.defaults ?? {}
-    const defaultsOk = Array.isArray(defaults.calls) && defaults.calls.includes('context:research:defaults') &&
-      defaults.calls.includes('command:research-defaults') && Number(defaults.disposers) >= 1
-    check('⑤ 装起后 defaults.apply 真注册 context/命令且返回 disposer', defaultsOk, String(JSON.stringify(defaults)).slice(0, 400))
-    const guards = result.guards ?? {}
-    const guardsOk = Array.isArray(guards.calls) && guards.calls.includes('guard:function') &&
-      guards.calls.includes('on:tools/post-execute:function') && Number(guards.disposers) >= 1
-    check('⑤ 装起后 guards.apply 真注册 guard/post-execute 且返回 disposer', guardsOk, String(JSON.stringify(guards)).slice(0, 400))
+  } finally {
+    try { child.kill('SIGTERM') } catch {}
+    await new Promise((r) => { child.once('exit', r); setTimeout(r, 5000) })
   }
-  try { child.kill('SIGTERM') } catch {}
-  await new Promise((r) => { child.once('exit', r); setTimeout(r, 5000) })
 
   // ⑤b T5 数据面真 IO（吸收自原 data.entry）：包目录零写入 + 假 token 零泄漏。
   const treeAfter = treeHash(installedPack)

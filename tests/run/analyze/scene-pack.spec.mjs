@@ -10,7 +10,7 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, mkdirSync, writeFileSync, rmSync, utimesSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { listScenePacks, readScenePack, PACK_FILES } from '../../../checks/lib/analyze/scene-pack.mjs';
+import { exportSessionZip, listScenePacks, readScenePack, PACK_FILES } from '../../../checks/lib/analyze/scene-pack.mjs';
 
 const fullPack = (dir, { at = '2026-10-21T00:00:00Z', url = 'http://x/?token=REDACTED' } = {}) => {
   mkdirSync(dir, { recursive: true });
@@ -88,5 +88,143 @@ test('readScenePack：可选 --export-zip 产物存在/缺席如实汇报且不�
     assert.ok(parsed);
     assert.equal(parsed.sessionExportZip.present, true);
     assert.ok((parsed.sessionExportZip.bytes ?? 0) > 0);
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+});
+
+// 负例留证 2026-12-07：Blocker 3 修复——DSH session/list 要求 payload.args._request:{} 且 SessionSummary
+// 字段名为 sessionId（非 id）；错误响应字段或非 2xx 必须返回 ok=false 并释放响应体，不静默写空包。
+test('exportSessionZip：按 DSH session/list {_request:{}} 与 items[0].sessionId 自动导包并覆盖错误/取消路径', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'sp-export-'));
+  try {
+    /** @type {Array<{ url: string, init?: RequestInit }>} */
+    const calls = [];
+    const zipBytes = Uint8Array.from([0x50, 0x4b, 0x03, 0x04, 0x14, 0x00, 0x00, 0x00]);
+    const outAuto = join(dir, 'auto');
+    fullPack(outAuto);
+
+    const autoRes = await exportSessionZip({
+      targetUrl: 'http://127.0.0.1:4123/?token=secret-tok',
+      outDir: outAuto,
+      authenticateUrl: async (origin, tok) => `${origin === 'http://127.0.0.1:4123' && tok === 'secret-tok' ? 'dsh_sid=cookie-ok' : 'bad'}`,
+      httpRequest: async (url, init) => {
+        calls.push({ url, init });
+        if (url.endsWith('/api/session/list')) {
+          const parsedBody = JSON.parse(String(init?.body ?? '{}'));
+          assert.equal(parsedBody.method, 'session/list');
+          assert.deepEqual(parsedBody.payload, { args: { _request: {} } });
+          assert.equal(/** @type {Record<string, string>} */ (init?.headers)?.cookie, 'dsh_sid=cookie-ok');
+          return {
+            ok: true,
+            status: 200,
+            json: async () => ({ result: { ok: true, value: { items: [{ sessionId: 'sess-live-001' }] } } }),
+          };
+        }
+        assert.equal(url, 'http://127.0.0.1:4123/api/session.export?sessionId=sess-live-001&includeDescendants=true');
+        assert.equal(/** @type {Record<string, string>} */ (init?.headers)?.cookie, 'dsh_sid=cookie-ok');
+        return {
+          ok: true,
+          status: 200,
+          arrayBuffer: async () => zipBytes.buffer.slice(0),
+        };
+      },
+    });
+    assert.deepEqual(autoRes, { ok: true, file: 'session-export.zip', sessionId: 'sess-live-001', bytes: zipBytes.byteLength });
+    assert.equal(calls.length, 2);
+    const parsedPack = readScenePack(outAuto);
+    assert.equal(parsedPack?.sessionExportZip.present, true);
+    assert.equal(parsedPack?.sessionExportZip.bytes, zipBytes.byteLength);
+
+    // 优先选择已落盘（blank: false）会话，跳过无日志的空白新标签（blank: true）
+    const outPreferNonBlank = join(dir, 'prefer-non-blank');
+    fullPack(outPreferNonBlank);
+    const nonBlankRes = await exportSessionZip({
+      targetUrl: 'http://127.0.0.1:4123/',
+      outDir: outPreferNonBlank,
+      httpRequest: async (url) => {
+        if (url.endsWith('/api/session/list')) {
+          return {
+            ok: true,
+            status: 200,
+            json: async () => ({
+              result: {
+                ok: true,
+                value: {
+                  items: [
+                    { sessionId: 'sess-blank', blank: true },
+                    { sessionId: 'sess-persisted', blank: false },
+                  ],
+                },
+              },
+            }),
+          };
+        }
+        assert.equal(url, 'http://127.0.0.1:4123/api/session.export?sessionId=sess-persisted&includeDescendants=true');
+        return { ok: true, status: 200, arrayBuffer: async () => zipBytes.buffer.slice(0) };
+      },
+    });
+    assert.equal(nonBlankRes.ok, true);
+    assert.equal(nonBlankRes.sessionId, 'sess-persisted');
+
+    // 显式 sessionId：不得发 session/list
+    const outExplicit = join(dir, 'explicit');
+    fullPack(outExplicit);
+    let listCalled = false;
+    const explicitRes = await exportSessionZip({
+      targetUrl: 'http://127.0.0.1:4123/',
+      explicitSessionId: 'sess-explicit-99',
+      outDir: outExplicit,
+      httpRequest: async (url) => {
+        if (url.endsWith('/api/session/list')) listCalled = true;
+        return { ok: true, status: 200, arrayBuffer: async () => zipBytes.buffer.slice(0) };
+      },
+    });
+    assert.equal(listCalled, false);
+    assert.equal(explicitRes.ok, true);
+    assert.equal(explicitRes.sessionId, 'sess-explicit-99');
+
+    // 负控 ①：旧错误字段 items[0].id（缺失 sessionId）必须 fail-loud 拒绝
+    const legacyWrongKey = await exportSessionZip({
+      targetUrl: 'http://127.0.0.1:4123/',
+      outDir: outExplicit,
+      httpRequest: async () => ({
+        ok: true,
+        status: 200,
+        json: async () => ({ result: { ok: true, value: { items: [{ id: 'legacy-wrong-key' }] } } }),
+      }),
+    });
+    assert.equal(legacyWrongKey.ok, false);
+    assert.match(legacyWrongKey.reason, /no active session/);
+
+    // 负控 ②：session/list HTTP 500 与 session.export HTTP 404 必须 cancel body 并报状态码
+    let listCancelled = 0;
+    const list500 = await exportSessionZip({
+      targetUrl: 'http://127.0.0.1:4123/',
+      outDir: outExplicit,
+      httpRequest: async () => ({ ok: false, status: 500, body: { cancel: async () => { listCancelled += 1; } } }),
+    });
+    assert.equal(list500.ok, false);
+    assert.equal(list500.status, 500);
+    assert.equal(listCancelled, 1);
+
+    let exportCancelled = 0;
+    const export404 = await exportSessionZip({
+      targetUrl: 'http://127.0.0.1:4123/',
+      explicitSessionId: 'sess-missing',
+      outDir: outExplicit,
+      httpRequest: async () => ({ ok: false, status: 404, body: { cancel: async () => { exportCancelled += 1; } } }),
+    });
+    assert.equal(export404.ok, false);
+    assert.equal(export404.status, 404);
+    assert.match(export404.reason, /--inspector/);
+    assert.equal(exportCancelled, 1);
+
+    // 负控 ③：非法协议 URL
+    const badProto = await exportSessionZip({
+      targetUrl: 'file:///tmp/page.html',
+      outDir: outExplicit,
+      httpRequest: async () => { throw new Error('must not request'); },
+    });
+    assert.equal(badProto.ok, false);
+    assert.match(badProto.reason, /unsupported protocol/);
   } finally { rmSync(dir, { recursive: true, force: true }); }
 });

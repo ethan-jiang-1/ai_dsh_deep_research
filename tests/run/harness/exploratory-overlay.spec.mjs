@@ -24,6 +24,8 @@ test('INSPECTOR_OVERLAY_PACKAGES 与 tools/channel/boot-run-body.sh 双向同源
   const bootIds = parsed.map((entry) => entry?.id)
   assert.deepEqual([...INSPECTOR_OVERLAY_PACKAGES], bootNames)
   assert.deepEqual(INSPECTOR_OVERLAY_ENTRIES.map((e) => e.id), bootIds)
+  const afterBlock = bootBody.slice(bootBody.indexOf('# END dev-inspector-block'))
+  assert.match(afterBlock, /\n- id: session-log-download\n  disabled: false\n/, 'DSH_DEV_INSPECTOR 模式必须同步重开 session-log-download')
 })
 
 test('buildExploratoryOverlay：基于真实 research.overlay.yml 精确剥离 locale 与追加 inspector，并产出合法 YAML', () => {
@@ -62,6 +64,16 @@ test('buildExploratoryOverlay：基于真实 research.overlay.yml 精确剥离 l
   const inspectorEntry = insertedEntries.find((entry) => entry?.id === 'experimental-inspector')
   assert.equal(inspectorEntry?.disabled, false)
   assert.equal(inspectorEntry?.config?.captureFetch, true)
+  assert.equal(
+    combinedDocs.some((item) => item?.id === 'session-log-download' && item?.disabled === false),
+    true,
+    'inspector=true 必须重开 session-log-download 以支持 /api/session.export',
+  )
+  assert.equal(
+    mutableDocs.some((item) => item?.id === 'session-log-download' && item?.disabled === false),
+    false,
+    '未启 inspector 时不得提前放开 session-log-download',
+  )
 })
 
 test('runExploratoryLifecycle：正常路径与四类异常路径下 100% 按序清理资源且不吞主错误', async () => {

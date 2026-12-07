@@ -28,6 +28,7 @@ import { applyEntryPatches, entryListSchema } from '../../vendor/dsh/vendor/incl
 import { resolveProfiles } from '../../vendor/dsh/packages/llm/llm-pi-ai/src/config.ts'
 import { isBrowserBundleFormatFalsePositive } from '../../vendor/dsh/scripts/publint-browser-format.ts'
 import { buildPiAiJudgeOverlay } from '../../checks/lib/probes/judge-calibration.mjs'
+import { isBrowserBundleFormatFalsePositive as localBrowserBundleFilter } from '../../checks/lib/repo/publish-manifest.mjs'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..')
 const PACK = join(ROOT, 'packages', 'deep-research-pack')
@@ -258,6 +259,51 @@ test('④ 上游补偿退出契约（vendor 升级复核）：三处运行时补
   assert.match(stylesSrc, /\[data-composer-dock\]\s*>\s*span:has\(>\s*button\[aria-haspopup="dialog"\]\)/, 'styles.ts 须以语言无关结构锚点隐藏 ContextMeter')
 })
 
+/** @param {unknown[]} doc */
+const unwrapPatchRows = (doc) => doc.flatMap((e) => {
+  const rec = /** @type {Record<string, unknown> | null | undefined} */ (e)
+  return Array.isArray(rec?.insert) ? rec.insert : [e]
+})
+
+/**
+ * 核查 Host 根配置行与 Preset/Worker 内部 plugins 行 ID 平面隔离，防止非桥接行混叠。
+ * @param {unknown[]} rootDoc
+ * @param {ReadonlyArray<{ rel: string, doc: unknown[] }>} presetDocs
+ * @param {ReadonlySet<string>} documentedBridges
+ */
+function findPlaneIsolationLeaks(rootDoc, presetDocs, documentedBridges) {
+  const rootIds = new Set(
+    unwrapPatchRows(rootDoc)
+      .map((e) => /** @type {Record<string, unknown> | null | undefined} */ (e)?.id)
+      .filter((id) => typeof id === 'string'),
+  )
+  let inspectedCount = 0
+  /** @type {string[]} */
+  const bridgeHits = []
+  /** @type {string[]} */
+  const leaks = []
+  for (const { rel, doc } of presetDocs) {
+    for (const presetEntry of unwrapPatchRows(doc)) {
+      const entry = /** @type {Record<string, any> | null | undefined} */ (presetEntry)
+      const innerPlugins = entry?.config?.plugins
+      if (!Array.isArray(innerPlugins)) continue
+      for (const row of innerPlugins) {
+        if (typeof row?.id !== 'string') continue
+        inspectedCount += 1
+        if (rootIds.has(row.id)) {
+          const hit = `${rel}::${entry?.id ?? '?'} -> ${row.id}`
+          if (documentedBridges.has(row.id)) bridgeHits.push(hit)
+          else leaks.push(hit)
+        }
+      }
+    }
+  }
+  return { rootIds, inspectedCount, bridgeHits, leaks }
+}
+
+// 负例留证 2026-12-07：
+//   - 红配方 ①：向 preset insert[0].config.plugins 注入非桥接宿主 row id（`research-guards`）→ findPlaneIsolationLeaks 立即报红；
+//   - 红配方 ②：收紧 documentedBridges 为空集 → 真实 `presets/lead.patch.yml::preset-lead -> tool-present` 被立即检出。
 test('⑤ !!js 表达式可编译 + Host 根包与 Preset 内部 row.id 平面隔离（仅允许 bridge tool-present）', () => {
   const yamlFiles = [
     'cordis.patch.yml',
@@ -277,32 +323,39 @@ test('⑤ !!js 表达式可编译 + Host 根包与 Preset 内部 row.id 平面�
   assert.ok(compiledCount >= 7, `应至少编译检验 7 条 !!js 动态路径表达式（实际 ${compiledCount}）`)
 
   const rootDoc = loadPatchList('packages/deep-research-pack/cordis.patch.yml')
-  const rootIds = new Set(rootDoc.map((e) => e?.id).filter((id) => typeof id === 'string'))
+  const presetDocs = yamlFiles
+    .filter((f) => f !== 'cordis.patch.yml')
+    .map((rel) => ({ rel, doc: loadPatchList(`packages/deep-research-pack/${rel}`) }))
   const documentedBridges = new Set(['tool-present'])
-  const leaks = []
-  for (const rel of yamlFiles.filter((f) => f !== 'cordis.patch.yml')) {
-    const doc = loadPatchList(`packages/deep-research-pack/${rel}`)
-    for (const presetEntry of doc) {
-      const innerPlugins = presetEntry?.config?.plugins
-      if (!Array.isArray(innerPlugins)) continue
-      for (const row of innerPlugins) {
-        if (typeof row?.id === 'string' && rootIds.has(row.id) && !documentedBridges.has(row.id)) {
-          leaks.push(`${rel}::${presetEntry.id ?? '?'} -> ${row.id}`)
-        }
-      }
-    }
-  }
+  const { rootIds, inspectedCount, bridgeHits, leaks } = findPlaneIsolationLeaks(rootDoc, presetDocs, documentedBridges)
+
+  // 防空语料底线：必须解包 `- insert:` 看到全部宿主新增行与预设内部插件行
+  assert.ok(rootIds.size >= 40, `解包后宿主 row.id 应 >=40（实际 ${rootIds.size}）`)
+  assert.ok(rootIds.has('research-guards'), '解包后 rootIds 必须包含 insert 行 research-guards')
+  assert.ok(rootIds.has('tool-present'), '解包后 rootIds 必须包含 insert 行 tool-present')
+  assert.ok(inspectedCount >= 50, `解包后 preset/worker 内部行采样应 >=50（实际 ${inspectedCount}）`)
+  assert.ok(
+    bridgeHits.includes('presets/lead.patch.yml::preset-lead -> tool-present'),
+    `真实桥接命中缺失：${bridgeHits.join(', ')}`,
+  )
   assert.deepEqual(leaks, [], `Host 根 bundle 与 Preset 内部 row.id 发生非桥接混叠：${leaks.join(', ')}`)
+
+  // 负控 ①：向 preset 插入非桥接宿主 row id（research-guards）必报红
+  const poisonedPresetDocs = [
+    {
+      rel: 'presets/scout.patch.yml',
+      doc: [{ insert: [{ id: 'preset-scout', config: { plugins: [{ id: 'research-guards' }] } }] }],
+    },
+  ]
+  const poisoned = findPlaneIsolationLeaks(rootDoc, poisonedPresetDocs, documentedBridges)
+  assert.deepEqual(poisoned.leaks, ['presets/scout.patch.yml::preset-scout -> research-guards'])
+
+  // 负控 ②：清空 bridge 允许集后，真实文档中的 lead -> tool-present 必须被立即检出
+  const strict = findPlaneIsolationLeaks(rootDoc, presetDocs, new Set())
+  assert.ok(strict.leaks.includes('presets/lead.patch.yml::preset-lead -> tool-present'))
 })
 
 test('⑥ isBrowserBundleFormatFalsePositive 过滤边界与 upstream vendor/dsh/scripts/publint-browser-format 逐案同构', () => {
-  const localFilter = (message) => {
-    if (message?.code !== 'FILE_INVALID_FORMAT') return false
-    const filePath = message?.args?.actualFilePath ?? ''
-    const exportKey = Array.isArray(message?.path) ? message.path.join('/') : ''
-    return /(^|\/)lib\/(?:client(?:\.browser)?|worker)\.js$/.test(filePath)
-      || (filePath === '' && /(^|\/)\.\/worker$/.test(exportKey))
-  }
   const matrix = [
     { code: 'FILE_INVALID_FORMAT', path: ['exports', './client', 'default'], args: { actualFilePath: './lib/client.js' }, type: 'warning' },
     { code: 'FILE_INVALID_FORMAT', path: ['exports', './worker'], args: {}, type: 'warning' },
@@ -311,6 +364,6 @@ test('⑥ isBrowserBundleFormatFalsePositive 过滤边界与 upstream vendor/dsh
     { code: 'FILE_DOES_NOT_EXIST', path: ['exports', './client', 'default'], args: { actualFilePath: './lib/missing.js' }, type: 'error' },
   ]
   for (const msg of matrix) {
-    assert.equal(localFilter(/** @type {any} */ (msg)), isBrowserBundleFormatFalsePositive(/** @type {any} */ (msg)), JSON.stringify(msg))
+    assert.equal(localBrowserBundleFilter(/** @type {any} */ (msg)), isBrowserBundleFormatFalsePositive(/** @type {any} */ (msg)), JSON.stringify(msg))
   }
 })

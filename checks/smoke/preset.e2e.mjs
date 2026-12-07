@@ -152,6 +152,9 @@ const boot = async () => {
     if (leak !== null) console.error(`[preset.e2e] ${leak}`);
     const startupTail = readLatestStartupLogTail(bootHome);
     if (startupTail !== null) console.error(startupTail);
+    if (isolatedHome !== null) {
+      rmSync(isolatedHome, { recursive: true, force: true });
+    }
     throw e;
   }
 };
@@ -272,6 +275,7 @@ try {
     const entryById = new Map(xCordis.entries.map((/** @type {any} */ e) => [e?.id, e]));
     const expectedIds = [
       'research-fetch-fallback',
+      'tool-present',
       'research-content',
       'research-defaults',
       'research-client',

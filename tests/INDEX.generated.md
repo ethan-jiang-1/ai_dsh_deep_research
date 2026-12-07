@@ -98,7 +98,7 @@
 | repo | `checks/lib/repo/note-scan` | `tests/checks/shared/note-scan.test.mjs`<br>`tests/contracts/markdown-mask-conformance.spec.mjs` |
 | repo | `checks/lib/repo/note-tree` | `tests/checks/repo/note-tree.test.mjs` |
 | repo | `checks/lib/repo/pack-deps` | `tests/checks/repo/pack-deps.test.mjs`<br>`tests/pack/contract/package-contract.spec.mjs` |
-| repo | `checks/lib/repo/publish-manifest` | `tests/checks/repo/publish-manifest.test.mjs` |
+| repo | `checks/lib/repo/publish-manifest` | `tests/checks/repo/publish-manifest.test.mjs`<br>`tests/vendor/bundle-composition.vendor.spec.mjs` |
 | repo | `checks/lib/repo/redirect-ledger` | `tests/checks/repo/redirect-ledger.test.mjs` |
 | repo | `checks/lib/repo/release-anchor` | `tests/checks/repo/release-anchor.test.mjs` |
 | repo | `checks/lib/repo/shipped-surface` | `tests/checks/repo/shipped-surface.test.mjs`<br>`tests/checks/shared/runtime-layout.test.mjs`<br>`tests/pack/contract/package-contract.spec.mjs` |

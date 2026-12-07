@@ -1,13 +1,12 @@
 // client-load-audit.support.mjs — client-load 真浏览器的物理几何、活 DOM 选择器命中、移动端抽屉、活 DOM 对比度与焦点环可达性审计。
 import { renderDeckHtml } from '../../packages/deep-research-pack/src/lib/run/deck-html.ts'
 import {
-  contrastRatio,
   evaluateContrastIssues,
   evaluateInteractiveReachability,
+  evaluateLiveDomContrastSamples,
   evaluateOverflowIssues,
   evaluatePopoverInViewport,
   evaluateSelectorHits,
-  parseRgbColor,
 } from '../lib/harness/viewport-geometry.mjs'
 import {
   auditFocusRingReachability,
@@ -133,12 +132,15 @@ export async function auditDeckPrintContrast(activeBrowser, step) {
     await printPage.setContent(renderDeckHtml(sampleBrief), { waitUntil: 'domcontentloaded' })
     await printPage.emulateMedia({ media: 'print', colorScheme: 'dark' })
     const colorSamples = await printPage.evaluate(() => {
+      const isTransparent = (bg) => !bg || bg === 'transparent'
+        || /^rgba\(\s*[\d.]+\s*,\s*[\d.]+\s*,\s*[\d.]+\s*,\s*0(?:\.0+)?\s*\)$/i.test(bg)
+        || /^color\(\s*srgb\b[^)]*\/\s*0(?:\.0+)?%?\s*\)$/i.test(bg)
       /** @param {Element | null} node */
       const effectiveBg = (node) => {
         let cur = node
         while (cur) {
           const bg = getComputedStyle(cur).backgroundColor
-          if (bg && bg !== 'transparent' && !/rgba\(\s*\d+,\s*\d+,\s*\d+,\s*0\s*\)/.test(bg)) return bg
+          if (!isTransparent(bg)) return bg
           cur = cur.parentElement
         }
         return 'rgb(255, 255, 255)'
@@ -471,6 +473,9 @@ export async function auditLiveDomContrast(page, scopeSelector, label, step) {
   const raw = await page.evaluate((/** @type {string} */ sel) => {
     const scope = document.querySelector(sel)
     if (scope === null) return null
+    const isTransparent = (bg) => !bg || bg === 'transparent'
+      || /^rgba\(\s*[\d.]+\s*,\s*[\d.]+\s*,\s*[\d.]+\s*,\s*0(?:\.0+)?\s*\)$/i.test(bg)
+      || /^color\(\s*srgb\b[^)]*\/\s*0(?:\.0+)?%?\s*\)$/i.test(bg)
     const bodyBg = getComputedStyle(document.body).backgroundColor || 'rgb(255, 255, 255)'
     /** @type {Array<{ label: string, color: string, bgLayers: string[], bodyBg: string }>} */
     const out = []
@@ -488,7 +493,7 @@ export async function auditLiveDomContrast(page, scopeSelector, label, step) {
       let cur = el
       while (cur !== null) {
         const bg = getComputedStyle(cur).backgroundColor
-        if (bg && bg !== 'transparent' && !/rgba\(\s*\d+,\s*\d+,\s*\d+,\s*0\s*\)/.test(bg)) {
+        if (!isTransparent(bg)) {
           bgLayers.push(bg)
         }
         cur = cur.parentElement
@@ -504,31 +509,12 @@ export async function auditLiveDomContrast(page, scopeSelector, label, step) {
     step(false, `${label} 活 DOM 对比度采样容器存在`, `missing ${scopeSelector}`)
     return
   }
-  const resolved = raw.map((item) => {
-    const base = parseRgbColor(item.bodyBg) ?? { r: 255, g: 255, b: 255, a: 1 }
-    let bg = { r: base.r, g: base.g, b: base.b, a: 1 }
-    for (let i = item.bgLayers.length - 1; i >= 0; i -= 1) {
-      const layer = parseRgbColor(item.bgLayers[i] ?? '')
-      if (layer === null) continue
-      bg = {
-        r: layer.r * layer.a + bg.r * (1 - layer.a),
-        g: layer.g * layer.a + bg.g * (1 - layer.a),
-        b: layer.b * layer.a + bg.b * (1 - layer.a),
-        a: 1,
-      }
-    }
-    return {
-      label: item.label,
-      color: item.color,
-      backgroundColor: `rgb(${Math.round(bg.r)}, ${Math.round(bg.g)}, ${Math.round(bg.b)})`,
-      ratio: (() => {
-        const fg = parseRgbColor(item.color)
-        return fg === null ? 99 : contrastRatio(fg, bg)
-      })(),
-    }
-  })
-  const issues = evaluateContrastIssues(resolved)
-  step(issues.length === 0, `${label} 活 DOM 对比度底线（≥3.0）`, issues[0] ?? `${resolved.length} samples ok`)
+  if (raw.length === 0) {
+    step(false, `${label} 活 DOM 对比度底线（≥3.0）`, `0 text samples found inside ${scopeSelector}`)
+    return
+  }
+  const { sampleCount, issues } = evaluateLiveDomContrastSamples(raw)
+  step(issues.length === 0, `${label} 活 DOM 对比度底线（≥3.0）`, issues[0] ?? `${sampleCount} samples ok`)
 }
 
 /**

@@ -35,3 +35,17 @@ export function workspaceProtocolIssues(manifest) {
   }
   return issues
 }
+
+/**
+ * 过滤 publint 对 browser classic-script `./client` 与 `./worker` 的已知误报（与 `vendor/dsh/scripts/publint-browser-format.ts` 同构）。
+ * @param {{ code?: string, path?: ReadonlyArray<string | number>, args?: Record<string, unknown> }} message
+ * @returns {boolean}
+ */
+export function isBrowserBundleFormatFalsePositive(message) {
+  if (message?.code !== 'FILE_INVALID_FORMAT') return false
+  const rawPath = message?.args?.actualFilePath
+  const filePath = typeof rawPath === 'string' ? rawPath : ''
+  const exportKey = Array.isArray(message?.path) ? message.path.join('/') : ''
+  return /(^|\/)lib\/(?:client(?:\.browser)?|worker)\.js$/.test(filePath)
+    || (filePath === '' && /(^|\/)\.\/worker$/.test(exportKey))
+}

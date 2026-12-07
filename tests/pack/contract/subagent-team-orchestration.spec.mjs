@@ -10,7 +10,7 @@
 // 负例留证 2026-12-07：
 //   - 红配方 ①：向 allowlist 外的 `method-editor` 委派 subagent → 必须返回 isError=true 且 provider.onStart 不得被调用；
 //   - 红配方 ②：depth=1 会话再次调用 `subagent`（maxDepth=1）→ 必须拒收且 `onStart` 调用数 = 0；
-//   - 红配方 ③：非 Lead 会话（scout/critic）调 `team_create` → 必须被 `deep-research-guards` 拦截并带 `TEAM_TOOL_FORBIDDEN`。
+//   - 红配方 ③：非 Lead 会话（scout/critic）调 `team_task_create / ask_user_question` → 必须被 `deep-research-guards` 拦截并带 `TEAM_TOOL_FORBIDDEN`。
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { mkdtempSync, mkdirSync, rmSync } from 'node:fs'

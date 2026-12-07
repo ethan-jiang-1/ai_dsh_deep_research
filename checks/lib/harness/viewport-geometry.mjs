@@ -110,22 +110,61 @@ export function evaluatePopoverInViewport(rect, viewport) {
 }
 
 /**
- * 解析 CSS `rgb(...)` / `rgba(...)` 颜色字符串。
+ * 解析 CSS 数值 / 百分比 / `none` 颜色通道令牌。
+ * @param {string} token
+ * @param {number} pctScale 百分比 `100%` 对应的基准
+ * @param {number} numScale 纯数值通道缩放因子
+ * @returns {number | null}
+ */
+function parseColorToken(token, pctScale, numScale) {
+  const t = token.trim().toLowerCase()
+  if (t === 'none') return 0
+  if (t.endsWith('%')) {
+    const pct = Number(t.slice(0, -1))
+    return Number.isFinite(pct) ? (pct / 100) * pctScale : null
+  }
+  if (t === '') return null
+  const num = Number(t)
+  return Number.isFinite(num) ? num * numScale : null
+}
+
+/**
+ * 解析 CSS `rgb(...)` / `rgba(...)` 与 CSS Color 4 `color(srgb ...)` 颜色字符串
+ * （Chromium 对 `color-mix(in srgb, ...)` 序列化为 `color(srgb r g b [/ a])`）。
  * @param {string} cssColor
  * @returns {{ r: number, g: number, b: number, a: number } | null}
  */
 export function parseRgbColor(cssColor) {
-  const m = /^rgba?\(\s*([\d.]+)\s*[,\s]\s*([\d.]+)\s*[,\s]\s*([\d.]+)(?:\s*[,/]\s*([\d.]+%?))?\s*\)$/i.exec(String(cssColor || '').trim())
-  if (m === null) return null
-  const r = Number(m[1])
-  const g = Number(m[2])
-  const b = Number(m[3])
-  let a = 1
-  if (m[4] !== undefined) {
-    a = m[4].endsWith('%') ? Number(m[4].slice(0, -1)) / 100 : Number(m[4])
+  const raw = String(cssColor || '').trim()
+  const rgbMatch = /^rgba?\(\s*([^\s,/]+)\s*[,\s]\s*([^\s,/]+)\s*[,\s]\s*([^\s,/)]+)(?:\s*[,/]\s*([^\s)]+))?\s*\)$/i.exec(raw)
+  if (rgbMatch !== null) {
+    const r = parseColorToken(rgbMatch[1], 255, 1)
+    const g = parseColorToken(rgbMatch[2], 255, 1)
+    const b = parseColorToken(rgbMatch[3], 255, 1)
+    const a = rgbMatch[4] !== undefined ? parseColorToken(rgbMatch[4], 1, 1) : 1
+    if (r === null || g === null || b === null || a === null) return null
+    return {
+      r: Math.max(0, Math.min(255, r)),
+      g: Math.max(0, Math.min(255, g)),
+      b: Math.max(0, Math.min(255, b)),
+      a: Math.max(0, Math.min(1, a)),
+    }
   }
-  if (![r, g, b, a].every(Number.isFinite)) return null
-  return { r, g, b, a: Math.max(0, Math.min(1, a)) }
+  const srgbMatch = /^color\(\s*srgb\s+([^\s/]+)\s+([^\s/]+)\s+([^\s/)]+)(?:\s*\/\s*([^\s)]+))?\s*\)$/i.exec(raw)
+  if (srgbMatch !== null) {
+    const r = parseColorToken(srgbMatch[1], 255, 255)
+    const g = parseColorToken(srgbMatch[2], 255, 255)
+    const b = parseColorToken(srgbMatch[3], 255, 255)
+    const a = srgbMatch[4] !== undefined ? parseColorToken(srgbMatch[4], 1, 1) : 1
+    if (r === null || g === null || b === null || a === null) return null
+    return {
+      r: Math.max(0, Math.min(255, r)),
+      g: Math.max(0, Math.min(255, g)),
+      b: Math.max(0, Math.min(255, b)),
+      a: Math.max(0, Math.min(1, a)),
+    }
+  }
+  return null
 }
 
 /**
@@ -180,11 +219,71 @@ export function evaluateContrastIssues(samples, minRatio = GEOMETRY_THRESHOLDS.m
   for (const s of samples) {
     const fg = parseRgbColor(s.color)
     const bg = parseRgbColor(s.backgroundColor)
-    if (fg === null || bg === null) continue
+    if (fg === null || bg === null) {
+      issues.push(`${s.label}: 颜色无法解析（fg=${s.color} bg=${s.backgroundColor}）——禁止静默跳过对比度校验`)
+      continue
+    }
     const ratio = contrastRatio(fg, bg)
     if (ratio < minRatio) {
       issues.push(`${s.label}: 对比度不足 ratio=${ratio.toFixed(2)} < ${minRatio.toFixed(1)}（fg=${s.color} bg=${s.backgroundColor}）`)
     }
   }
   return issues
+}
+
+/**
+ * 合成活 DOM 文本节点沿祖先链采集的半透明背景层，并按对比度底线校验（不可解析颜色与空采样 fail-loud）。
+ * @param {ReadonlyArray<{ label: string, color: string, bgLayers: ReadonlyArray<string>, bodyBg: string }>} raw
+ * @param {number} [minRatio]
+ * @returns {{ sampleCount: number, issues: string[] }}
+ */
+export function evaluateLiveDomContrastSamples(raw, minRatio = GEOMETRY_THRESHOLDS.minContrastRatio) {
+  /** @type {string[]} */
+  const unparseableIssues = []
+  /** @type {Array<{ label: string, color: string, backgroundColor: string }>} */
+  const resolved = []
+  for (const item of raw) {
+    const base = parseRgbColor(item.bodyBg)
+    if (base === null) {
+      unparseableIssues.push(`${item.label}: bodyBg 无法解析（${item.bodyBg}）`)
+      continue
+    }
+    let bg = base.a < 1
+      ? {
+          r: base.r * base.a + 255 * (1 - base.a),
+          g: base.g * base.a + 255 * (1 - base.a),
+          b: base.b * base.a + 255 * (1 - base.a),
+          a: 1,
+        }
+      : { r: base.r, g: base.g, b: base.b, a: 1 }
+    /** @type {string | null} */
+    let badLayer = null
+    for (let i = item.bgLayers.length - 1; i >= 0; i -= 1) {
+      const rawLayer = item.bgLayers[i] ?? ''
+      const layer = parseRgbColor(rawLayer)
+      if (layer === null) {
+        badLayer = rawLayer
+        break
+      }
+      bg = {
+        r: layer.r * layer.a + bg.r * (1 - layer.a),
+        g: layer.g * layer.a + bg.g * (1 - layer.a),
+        b: layer.b * layer.a + bg.b * (1 - layer.a),
+        a: 1,
+      }
+    }
+    if (badLayer !== null) {
+      unparseableIssues.push(`${item.label}: 背景层无法解析（${badLayer}）`)
+      continue
+    }
+    resolved.push({
+      label: item.label,
+      color: item.color,
+      backgroundColor: `rgb(${Math.round(bg.r)}, ${Math.round(bg.g)}, ${Math.round(bg.b)})`,
+    })
+  }
+  return {
+    sampleCount: resolved.length,
+    issues: [...unparseableIssues, ...evaluateContrastIssues(resolved, minRatio)],
+  }
 }

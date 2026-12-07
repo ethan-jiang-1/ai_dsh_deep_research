@@ -160,7 +160,7 @@
 | lib/harness/host-health.mjs | client-load.entry、host-health.spec | 真浏览器冒烟的主机健康判据（freeMB / load-per-CPU）：预检与失败归因都把环境红归为 NOT-RUN（exit 2），不伪装产品红 |
 | lib/shared/cdp-driver.mjs | cdp-probe、scene-capture | 裸 CDP 驱动 |
 | lib/analyze/session-replay.mjs | session-replay、session-replay.spec | 历史会话定位/元信息/判读整形纯函数（跨组枚举、id 优先、标题歧义如实报候选；会话→工作区靠首事件 cwd） |
-| lib/analyze/scene-pack.mjs | scene-capture、scene-pack.spec | 场景包读取/列示纯函数（五件套概要如实——缺件与坏 meta 不静默；mtime 降序） |
+| lib/analyze/scene-pack.mjs | scene-capture、scene-pack.spec | 场景包读取/列示与 `--export-zip`（DSH `session/list` + `/api/session.export`）纯核（五件套概要如实——缺件与坏 meta 不静默；mtime 降序） |
 | lib/channel/inject-reconcile.mjs | cdp-probe、inject-reconcile.spec、resume-kickoff | 注入消息「落盘对账」判据（BUG-021 正修：日志里出现本条 user/message 才算送达；时间下界防同文假阳） |
 | lib/probes/probe-send-target.mjs | cdp-ask.entry、cdp-probe、probe-send-target.spec | 提交按钮判定纯函数（BUG-021 正修：send 家族六标签状态机 + **stop 家族拒点** + composer 邻近窗；页面只读 DOM 与执行点击） |
 | lib/shared/final-version.mjs | final-version.spec、node-gate-delivery-gate、node-gate-reader-gate、node-gate-run-gates、node-gate-session-gates、protocol-audit、run-accept、run-dashboard-core、run-receipt、schema-scan-core、verdict-audit | 终稿版本文件名的唯一判据（纯判据从 pack `src/lib/final-target.ts` 取；目录扫描 = final/ 与 readable-vN、bundle 终稿文本回退 `finalTextFromBundle`）；旧 vN 正则的机械漂移锁 = `tests/run/gates/final-version.spec.mjs` |
@@ -196,7 +196,7 @@
 | lib/gates/plan-gate.mjs | node-gate-contracts.spec、node-gate-core、plan-gate.spec、skill-parser-contract.spec、template-contract.spec、text-encoding-equivalence.spec | plan 图硬结构（环/悬空/重号/自依赖）+ owner/kind/lifecycle/剩余工作/版本快照 |
 | lib/harness/role-picker.mjs | client-load.entry、role-picker.test | 角色选择器纯判据：四研究角色连续相邻 + Method Editor（D37）；逐角色 C 归场景级 |
 | lib/repo/pack-deps.mjs | b-pack-deps、package-contract.spec、pack.e2e、pack-deps.test | 发布物依赖闭包 = peers：源码静态 import + 构建产物 require/动态 import()/.d.ts import 正向、死 peer 反向（host-row 显式 allowlist）、DSH-tag peer 范围 = engines.dsh、client inject 闭包 |
-| lib/repo/publish-manifest.mjs | export-dist、pack.e2e、publish-manifest.test | 发布 manifest 收口：剥离 devDependencies/scripts + workspace 协议检查 |
+| lib/repo/publish-manifest.mjs | bundle-composition.vendor.spec、export-dist、pack.e2e、publish-manifest.test | 发布 manifest 收口：剥离 devDependencies/scripts、workspace 协议检查与 `isBrowserBundleFormatFalsePositive` 过滤 |
 | lib/harness/clean-room.mjs | cold-start.entry、release.entry、lifecycle.entry | 干净室安装矩阵：仓外 home / 钉版 dsh / tarball 安装 / 解析祖先 / 版本合同 / 起 web |
 | lib/harness/clean-room-policy.mjs | clean-room、clean-room-policy.test、cold-start.entry、lifecycle.entry、release.entry | 干净室纯判据：仓外 home、版本 ∈ engines、profile 解析不落仓根、peer 全集派生 |
 | lib/repo/shipped-surface.mjs | b-pack、doctor.e2e、export-dist、lifecycle.entry、package-contract.spec、pack.e2e、record-type-closure、runtime-layout.test、shipped-surface.test | 发布面自足判据正本：随包文本零 dev 引用（歧义根只认真实子目录）、README 用户段零开发命令、`files` = `exports.types` 反投影、tarball 顶层/类型集合对账 + 子路径/运行期 JS/新增行单一派生源 |
@@ -257,7 +257,7 @@
 | lib/repo/wide-suppress.mjs | f-repo、wide-suppress.test | 词法注释级宽抑制检查核（跳过字符串/模板/正则字面量；拦截 `eslint-disable`/`oxlint-disable` 块抑制、`@ts-nocheck`/`@ts-ignore` 与无规则行内抑制） |
 | lib/test-infra/run-silent-core.mjs | run-silent、run-silent-core.test | `node --test` TAP/Spec 解析与防空跑判据：`executed_tests > 0`、`fail/cancelled == 0`、`skipped/todo == 0`，剔除 `--test-name-pattern` 零命中空文件包装 |
 | lib/harness/change-scope-route.mjs | pre-commit-scope、change-scope-route.test | `pre-commit` 暂存改动面路由器：按改动目录选跑 `--only` 门禁与域内快速测试（重型全仓 TS Compiler 与全量类型门留 Push CI） |
-| lib/harness/viewport-geometry.mjs | client-load-audit.support、viewport-geometry.spec | 真浏览器物理几何（水平溢出/右缘裁切/压扁/`elementFromPoint` 遮挡）、活 DOM 选择器命中率与 `@media print` 对比度纯裁决核 |
+| lib/harness/viewport-geometry.mjs | client-load-audit.support、viewport-geometry.spec | 真浏览器物理几何（水平溢出/右缘裁切/压扁/`elementFromPoint` 遮挡）、活 DOM 选择器命中率与 `@media print`/活 DOM 对比度（`rgb`/`rgba` 与 `color-mix` 序列化 `color(srgb ...)`、不可解析色 fail-loud）纯裁决核 |
 | lib/analyze/first-attempt.mjs | agent-eval.spec、first-attempt.spec、run-trajectory-core | 穿透 Retry-Masking 的首次尝试成功率核（工件一次成型/URL 首访/Critic r1→终态/aligned timings） |
 | lib/probes/eval-stats.mjs | agent-eval.spec、eval-stats.spec、probe-runs | 无偏 pass@k / pass^k U-statistic、Wilson 95% CI、版本三元组锁与定分母 M_old 条件 NFR 纯核 |
 | lib/probes/collateral-check.mjs | eval-stats.spec、wave-execution-probe | 目标外工作区文件附带损伤检查（before/after 哈希 + dsh-workspace-changes 日志对账，`Mb = 0`） |

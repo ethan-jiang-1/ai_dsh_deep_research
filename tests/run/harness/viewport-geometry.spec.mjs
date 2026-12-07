@@ -4,6 +4,7 @@ import {
   contrastRatio,
   evaluateContrastIssues,
   evaluateInteractiveReachability,
+  evaluateLiveDomContrastSamples,
   evaluateOverflowIssues,
   evaluatePopoverInViewport,
   evaluateSelectorHits,
@@ -81,4 +82,60 @@ test('evaluateContrastIssues：拦截深色导出白底浅字与浅色黑底暗�
   ])
   assert.equal(whiteOnWhite.length, 1)
   assert.match(whiteOnWhite[0], /对比度不足/)
+})
+
+// 负例留证 2026-12-07：Blocker 2 修复——Chromium 对 color-mix(in srgb, ...) 序列化为 CSS Color 4
+// `color(srgb r g b [/ a])`；未支持前 parseRgbColor 返回 null 且 evaluateContrastIssues 静默 continue 放行。
+test('parseRgbColor 与 evaluateContrastIssues：支持 color(srgb ...) 且对不可解析颜色 fail-loud', () => {
+  const mixed = parseRgbColor('color(srgb 0.0960784 0.419608 0.22549)')
+  assert.ok(mixed !== null)
+  assert.ok(Math.abs(mixed.r - 24.5) < 0.05)
+  assert.ok(Math.abs(mixed.g - 107) < 0.05)
+  assert.ok(Math.abs(mixed.b - 57.5) < 0.05)
+  assert.equal(mixed.a, 1)
+
+  const withAlpha = parseRgbColor('color(srgb 0.5 0.5 0.5 / 0.25)')
+  assert.ok(withAlpha !== null)
+  assert.equal(withAlpha.a, 0.25)
+
+  const withPct = parseRgbColor('color(srgb 50% 0% 100% / 50%)')
+  assert.ok(withPct !== null)
+  assert.ok(Math.abs(withPct.r - 127.5) < 0.01)
+  assert.equal(withPct.g, 0)
+  assert.equal(withPct.b, 255)
+  assert.equal(withPct.a, 0.5)
+
+  // 可读深绿（styles.ts --drp-text-success 实混色）在白底上必须放行
+  assert.deepEqual(
+    evaluateContrastIssues([{ label: 'tag-success', color: 'color(srgb 0.096 0.42 0.225)', backgroundColor: 'rgb(255, 255, 255)' }]),
+    [],
+  )
+
+  // 负控 ①：高亮度低对比度 color(srgb ...) 在白底上必须被拦截，不得静默跳过
+  const paleMix = evaluateContrastIssues([
+    { label: 'pale-color-mix', color: 'color(srgb 0.95 0.95 0.95)', backgroundColor: 'rgb(255, 255, 255)' },
+  ])
+  assert.equal(paleMix.length, 1)
+  assert.match(paleMix[0], /对比度不足/)
+
+  // 负控 ②：未知颜色空间或损坏颜色字符串必须显性报错（禁止 continue 假绿）
+  const unparseable = evaluateContrastIssues([
+    { label: 'unknown-space', color: 'oklch(0.7 0.1 120)', backgroundColor: 'rgb(255, 255, 255)' },
+    { label: 'broken', color: 'bogus', backgroundColor: 'rgb(255, 255, 255)' },
+  ])
+  assert.equal(unparseable.length, 2)
+  assert.ok(unparseable.every((m) => m.includes('颜色无法解析')))
+
+  // 负控 ③：活 DOM 背景合成遇到不可解析背景层必须 fail-loud，可解析半透明层正常叠算
+  const liveOk = evaluateLiveDomContrastSamples([
+    { label: 'tag', color: 'color(srgb 0.096 0.42 0.225)', bgLayers: ['color(srgb 0.1 0.8 0.4 / 0.12)'], bodyBg: 'rgb(255, 255, 255)' },
+  ])
+  assert.equal(liveOk.sampleCount, 1)
+  assert.deepEqual(liveOk.issues, [])
+
+  const liveBadLayer = evaluateLiveDomContrastSamples([
+    { label: 'tag-bad-bg', color: 'rgb(15, 23, 42)', bgLayers: ['oklch(0.7 0.1 120)'], bodyBg: 'rgb(255, 255, 255)' },
+  ])
+  assert.equal(liveBadLayer.issues.length, 1)
+  assert.match(liveBadLayer.issues[0], /背景层无法解析/)
 })

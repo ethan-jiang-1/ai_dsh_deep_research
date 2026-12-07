@@ -1,4 +1,4 @@
-// assembled-client-boot.spec.mjs — 构建产物级 jsdom 整壳装配与 HMR 回归（Batch 3 件 ⑤）。
+// assembled-client-boot.spec.mjs — 构建产物级 jsdom 整壳装配与 HMR 回归（Round-1 件 ⑤ + Round-2 Batch 2 件 ①B）。
 //
 // 范本：vendor/dsh/apps/web/tests/assembled-boot.ts（零 Vitest 精简版，直跑 node:test + tsx）。
 // 证明面（填补 browser-plugin.spec 直接 import TypeScript 源码与真实浏览器加载 tsdown 打包物之间的鸿沟）：
@@ -498,16 +498,16 @@ test('⑥ 真宿主 TestClient + webApp 共存（全部活跃插件 + reload + s
   const mock = RemoteMock.create().load(remoteDefaultResponses)
   /** @type {TestClient | undefined} */
   let client
-  await act(async () => {
-    client = await TestClient.start(
-      { roster, provide: { [PACK_ID]: sourceClientEntry } },
-      mock,
-      { mount: true, awaitConnected: true, access: () => true },
-    )
-    await client.flush()
-  })
-  assert.ok(client, 'TestClient 必须启动成功')
   try {
+    await act(async () => {
+      client = await TestClient.start(
+        { roster, provide: { [PACK_ID]: sourceClientEntry } },
+        mock,
+        { mount: true, awaitConnected: true, access: () => true },
+      )
+      await client.flush()
+    })
+    assert.ok(client, 'TestClient 必须启动成功')
     assert.equal(client.connection.state.getSnapshot(), 'connected', 'TestClient 连接必须进入 connected')
     const slots = /** @type {any} */ (client.ctx.get('slots'))
     const srTabs = /** @type {any} */ (client.ctx.get('sidebarRightTabs'))
@@ -523,27 +523,27 @@ test('⑥ 真宿主 TestClient + webApp 共存（全部活跃插件 + reload + s
     assert.equal(slots.entries(RESEARCH_SIDEBAR_SLOT).length, 1, '真宿主热重载后 sidebar 槽位必须保持唯一')
     assert.ok(srTabs?.get(RESEARCH_STATUS_TAB_KIND), '真宿主热重载后右栏页签必须恢复')
   } finally {
-    await client.dispose()
+    await client?.dispose()
   }
 
   // 2. staticAccessPlugin 只读授权切换（BUG-721）：拒 session/create 与 workspace/create，整壳仍正常激活
   const readOnlyMock = RemoteMock.create().load(remoteDefaultResponses)
   /** @type {TestClient | undefined} */
   let readOnlyClient
-  await act(async () => {
-    readOnlyClient = await TestClient.start(
-      { roster, provide: { [PACK_ID]: sourceClientEntry } },
-      readOnlyMock,
-      {
-        mount: true,
-        awaitConnected: true,
-        access: (action) => action !== 'session/create' && action !== 'workspace/create',
-      },
-    )
-    await readOnlyClient.flush()
-  })
-  assert.ok(readOnlyClient, 'readOnlyClient 必须启动成功')
   try {
+    await act(async () => {
+      readOnlyClient = await TestClient.start(
+        { roster, provide: { [PACK_ID]: sourceClientEntry } },
+        readOnlyMock,
+        {
+          mount: true,
+          awaitConnected: true,
+          access: (action) => action !== 'session/create' && action !== 'workspace/create',
+        },
+      )
+      await readOnlyClient.flush()
+    })
+    assert.ok(readOnlyClient, 'readOnlyClient 必须启动成功')
     const remoteAccess = /** @type {any} */ (readOnlyClient.ctx.get('remoteAccess'))
     assert.equal(
       remoteAccess.source('global', '', 'session/create').getSnapshot(),
@@ -556,7 +556,7 @@ test('⑥ 真宿主 TestClient + webApp 共存（全部活跃插件 + reload + s
       '只读策略下 session/list 仍须放行',
     )
   } finally {
-    await readOnlyClient.dispose()
+    await readOnlyClient?.dispose()
   }
 
   // 3. 生产右键手势适配器 contextMenuHook（BUG-706/718）正反控制

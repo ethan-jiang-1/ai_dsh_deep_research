@@ -224,10 +224,12 @@ export async function installWebSocketRecoveryHarness(page) {
       }
       const composer = page.locator('[data-composer-input][contenteditable="true"]').first()
       const hasComposer = await composer.isVisible({ timeout: 3_000 }).catch(() => false)
-      const draft = 'WS 断连草稿保活探针'
-      if (hasComposer) {
-        await writeComposerDraft(page, composer, draft).catch(() => {})
+      if (!hasComposer) {
+        step(false, 'remote.mux WebSocket 断连恢复（输入框在场以验证草稿保活）', 'composer [data-composer-input][contenteditable="true"] not visible')
+        return
       }
+      const draft = 'WS 断连草稿保活探针'
+      await writeComposerDraft(page, composer, draft)
       const rootHandle = await page.locator('#root').elementHandle()
       const hadFollowBaseline = sessionBaselines > 0
       const startReady = readyFrames
@@ -261,12 +263,12 @@ export async function installWebSocketRecoveryHarness(page) {
           requestAnimationFrame(() => { requestAnimationFrame(() => { r(undefined) }) })
         })).catch(() => {})
         rootConnected = rootHandle !== null && await rootHandle.evaluate((/** @type {any} */ el) => el.isConnected === true).catch(() => false)
-        const textNow = hasComposer ? (await composer.textContent().catch(() => '')) ?? '' : draft
+        const textNow = (await composer.textContent().catch(() => '')) ?? ''
         if (!textNow.includes(draft)) draftPreserved = false
         if (readyFrames <= prevReady || (hadFollowBaseline && sessionBaselines <= prevBaselines) || !rootConnected) break
       }
 
-      if (hasComposer) await writeComposerDraft(page, composer, '').catch(() => {})
+      await writeComposerDraft(page, composer, '').catch(() => {})
       const baselineOk = !hadFollowBaseline || sessionBaselines >= startBaselines + 2
       step(
         readyFrames >= startReady + 2 && baselineOk && rootConnected && navigations === prevNav && draftPreserved,
@@ -341,24 +343,38 @@ export async function auditFocusRingReachability(page, scopeSelector, label, ste
 export async function auditMobileSidebarDrawerWith(page, scopeSelector, runDomAudit, step, wait) {
   const initVp = page.viewportSize() ?? { width: 1280, height: 720 }
   let toggledDrawer = false
-  const toggleBtn = page.locator('button[aria-label*="侧边栏"], button[aria-label*="sidebar" i]').first()
+  const openerBtn = page.locator('[data-sidebar-opener]').first()
+  const collapseBtn = page.locator(`${scopeSelector} [data-sidebar-toggle]`).first()
   try {
     await page.setViewportSize({ width: 390, height: 844 })
-    await wait(250)
-    const browserVisibleInitially = await page.locator('[data-testid="research-sidebar-browser"]').first().isVisible().catch(() => false)
-    if (!browserVisibleInitially && await toggleBtn.isVisible({ timeout: 2_000 }).catch(() => false)) {
-      await toggleBtn.click({ timeout: 4_000 }).catch(() => {})
+    await page.locator('[data-sidebar-drawer]').first().waitFor({ state: 'attached', timeout: 3_000 }).catch(() => {})
+    await waitAnimationsSettled(page)
+    const isCollapsed = await page.locator('[data-sidebar-drawer][data-sidebar-collapsed]').count().then((n) => n > 0).catch(() => false)
+    if (isCollapsed) {
+      const openerVisible = await openerBtn.isVisible({ timeout: 2_000 }).catch(() => false)
+      if (!openerVisible) {
+        step(false, 'mobile-sidebar-390x844 移动端侧栏展开钮可达', 'missing [data-sidebar-opener]')
+        return
+      }
+      await openerBtn.click({ timeout: 4_000 })
       toggledDrawer = true
-      await page.locator(scopeSelector).first().waitFor({ state: 'visible', timeout: 4_000 }).catch(() => {})
-      await wait(250)
+      await page.locator(`${scopeSelector}[aria-modal="true"]`).first().waitFor({ state: 'visible', timeout: 4_000 }).catch(() => {})
+      await page.waitForFunction((/** @type {string} */ sel) => {
+        const el = document.querySelector(sel)
+        if (!el) return false
+        const r = el.getBoundingClientRect()
+        return Math.abs(r.left) < 1 && r.width > 100
+      }, scopeSelector, { timeout: 3_000 }).catch(() => {})
+      await waitAnimationsSettled(page)
     }
     await runDomAudit(page, scopeSelector, 'mobile-sidebar-390x844', step)
   } finally {
-    if (toggledDrawer && await toggleBtn.isVisible().catch(() => false)) {
-      await toggleBtn.click({ timeout: 3_000 }).catch(() => {})
-      await wait(200)
+    if (toggledDrawer && await collapseBtn.isVisible().catch(() => false)) {
+      await collapseBtn.click({ timeout: 3_000 }).catch(() => {})
+      await waitAnimationsSettled(page)
     }
     await page.setViewportSize(initVp)
+    await waitAnimationsSettled(page)
     await wait(200)
   }
 }

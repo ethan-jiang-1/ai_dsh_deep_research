@@ -23,7 +23,7 @@ import {
   shippedSourceFilesOf, shippedTextIssues, topLevelIssues, typeClosureOf, typeSetIssues,
 } from '../lib/repo/shipped-surface.mjs'
 import { packDepsIssues } from '../lib/repo/pack-deps.mjs'
-import { scriptIssues, workspaceProtocolIssues } from '../lib/repo/publish-manifest.mjs'
+import { isBrowserBundleFormatFalsePositive, scriptIssues, workspaceProtocolIssues } from '../lib/repo/publish-manifest.mjs'
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..')
 const PACK = join(ROOT, 'packages', 'deep-research-pack')
@@ -189,13 +189,6 @@ check(pkg.scripts?.install === undefined && pkg.scripts?.postinstall === undefin
 const rootDir = resolve(PACK, '../..')
 const vendorRequire = createRequire(join(rootDir, 'vendor/dsh/package.json'))
 const { publint } = vendorRequire('publint')
-const isBrowserBundleFormatFalsePositive = (message) => {
-  if (message?.code !== 'FILE_INVALID_FORMAT') return false
-  const filePath = message?.args?.actualFilePath ?? ''
-  const exportKey = Array.isArray(message?.path) ? message.path.join('/') : ''
-  return /(^|\/)lib\/(?:client(?:\.browser)?|worker)\.js$/.test(filePath)
-    || (filePath === '' && /(^|\/)\.\/worker$/.test(exportKey))
-}
 const { messages: publintMessages } = await publint({ pkgDir: PACK, pack: 'npm' })
 const publintReal = publintMessages.filter((m) => !isBrowserBundleFormatFalsePositive(m))
 check(

@@ -339,6 +339,11 @@ DIAGROW
       name: '@deepseek-ai/dsh-experimental-client-ui-stats'
     # END dev-inspector-block
 INSPECTORROWS
+      cat <<'EXPORTENABLE'
+
+- id: session-log-download
+  disabled: false
+EXPORTENABLE
     fi
   } > "$DEV_OVERLAY"
   PATCH_ARGS=(--patch "$DEV_OVERLAY")

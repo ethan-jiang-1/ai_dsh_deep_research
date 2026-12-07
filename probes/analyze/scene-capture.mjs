@@ -22,7 +22,7 @@ import { join, resolve, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { launchCdpBrowser } from '../../checks/lib/shared/cdp-driver.mjs'
 import { authenticate } from '../../checks/lib/shared/web-harness.mjs'
-import { listScenePacks, readScenePack, PACK_FILES } from '../../checks/lib/analyze/scene-pack.mjs'
+import { exportSessionZip, listScenePacks, readScenePack, PACK_FILES } from '../../checks/lib/analyze/scene-pack.mjs'
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..')
 const argv = process.argv.slice(2)
@@ -105,53 +105,6 @@ if (url === undefined || !/^(https?|data):/.test(url)) {
   process.exit(2)
 }
 
-/** @param {string} targetUrl @param {string | null} explicitSessionId @param {string} outDir */
-async function tryExportSessionZip(targetUrl, explicitSessionId, outDir) {
-  let parsedUrl
-  try {
-    parsedUrl = new URL(targetUrl)
-  } catch (err) {
-    return { ok: false, reason: `invalid url: ${String(err)}` }
-  }
-  if (parsedUrl.protocol !== 'http:' && parsedUrl.protocol !== 'https:') {
-    return { ok: false, reason: `unsupported protocol: ${parsedUrl.protocol}` }
-  }
-  try {
-    const origin = parsedUrl.origin
-    const tok = parsedUrl.searchParams.get('token')
-    const cookie = tok ? await authenticate(origin, tok) : ''
-    let sessionId = explicitSessionId
-    if (!sessionId) {
-      const listRes = await fetch(`${origin}/api/session/list`, {
-        method: 'POST',
-        headers: { 'content-type': 'application/json', ...(cookie ? { cookie } : {}) },
-        body: JSON.stringify({ type: 'client-request', rpcId: 'sc-list-1', method: 'session/list', payload: { args: {} } }),
-        signal: AbortSignal.timeout(8_000),
-      })
-      const listBody = await listRes.json().catch(() => null)
-      const firstId = listBody?.result?.value?.items?.[0]?.id
-      if (typeof firstId !== 'string' || firstId === '') {
-        return { ok: false, reason: 'session/list returned no active session to export' }
-      }
-      sessionId = firstId
-    }
-    const exportUrl = `${origin}/api/session.export?sessionId=${encodeURIComponent(sessionId)}&includeDescendants=true`
-    const res = await fetch(exportUrl, {
-      headers: cookie ? { cookie } : {},
-      signal: AbortSignal.timeout(15_000),
-    })
-    if (!res.ok) {
-      await res.body?.cancel().catch(() => {})
-      return { ok: false, sessionId, status: res.status, reason: `HTTP ${res.status}` }
-    }
-    const buf = Buffer.from(await res.arrayBuffer())
-    writeFileSync(join(outDir, 'session-export.zip'), buf)
-    return { ok: true, file: 'session-export.zip', sessionId, bytes: buf.byteLength }
-  } catch (err) {
-    return { ok: false, ...(explicitSessionId ? { sessionId: explicitSessionId } : {}), reason: String(err?.message ?? err) }
-  }
-}
-
 const waitMs = Number(opt('--wait-ms', '2000'))
 const stamp = new Date().toISOString().replace(/[:.]/g, '-')
 const out = resolve(opt('--out', join(ROOT, 'runtime', 'scenes', `scene-${stamp}`)))
@@ -166,7 +119,15 @@ try {
   writeFileSync(join(out, 'page.html'), typeof html === 'string' ? html : '')
   writeFileSync(join(out, 'body.txt'), typeof body === 'string' ? body : '')
   writeFileSync(join(out, 'console.txt'), [...handle.consoleProblems, ...handle.exceptions].join('\n'))
-  const sessionExport = exportZipRequested ? await tryExportSessionZip(url, exportSessionId, out) : undefined
+  const sessionExport = exportZipRequested
+    ? await exportSessionZip({
+        targetUrl: url,
+        explicitSessionId: exportSessionId,
+        outDir: out,
+        httpRequest: fetch,
+        authenticateUrl: authenticate,
+      })
+    : undefined
   if (sessionExport && !sessionExport.ok) {
     console.warn(`scene-capture: --export-zip 未成功（${sessionExport.reason}），其余 5 件套已落盘`)
   }
