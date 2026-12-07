@@ -121,6 +121,17 @@ export function injectClientShortcuts(
   }).inject(['shortcuts'], callback)
 }
 
+/** 订阅 DSH 0.2.2 网关 `connection/reset` 事件（WS 重连恢复通知；BUG-703）。 */
+export function subscribeConnectionResetOf(
+  scoped: ClientContext,
+  listener: () => void,
+): () => void {
+  const hostOn = Reflect.get(scoped, 'on')
+  if (typeof hostOn !== 'function') return () => {}
+  const dispose = hostOn.call(scoped, 'connection/reset', listener)
+  return typeof dispose === 'function' ? () => { dispose() } : () => {}
+}
+
 /**
  * 记录客户端 fail-soft 降级路径的可观测诊断，避免静默吞错掩盖真实故障。
  * 忽略正常生命周期取消产生的 AbortError；永不向外抛错。

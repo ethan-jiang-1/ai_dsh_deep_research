@@ -110,7 +110,8 @@
 | `src/client/session-follow.ts` | session-follow.ts — journal follow 的装配层（wire 帧 → 观察面领域帧）。 |
 | `src/client/session-observation.ts` | session-observation.ts —— 观察面的会话解算：队员子会话 → 持久父 Lead 会话（BUG-653）。 |
 | `src/client/session-start-ownership.ts` | session-start-ownership.ts —— 研究产品接管「裸 startSession()」（BUG-646）。 |
-| `src/client/session-stream-store.ts` | session-stream-store.ts —— 按 sessionId 引用计数复用单条 remote.session.follow 流。 |
+| `src/client/session-stream-store.ts` | session-stream-store.ts —— 按 sessionId 引用计数复用单条 remote.session.follow 流， |
+| `src/client/sidebar-scroll-handoff.ts` | sidebar-scroll-handoff.ts —— 对齐 DSH 0.2.2 ui-sidebar 的侧栏滚轮接力协议（BUG-713）。 |
 | `src/client/SidebarBrowserSections.tsx` | SidebarBrowserSections.tsx —— 左侧栏参谋台各分组渲染段（进行中 / 研究报告 / 其他对话 / 已归档）。 |
 | `src/client/SidebarRowMenu.tsx` | SidebarRowMenu.tsx —— 左侧栏参谋台行级原生操作菜单与弹窗（100% 复用 DSH Menu / Modal / Button）。 |
 | `src/client/StartCard.tsx` | StartCard — 意图优先首屏起步卡（D38 / X5）： |

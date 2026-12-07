@@ -3,7 +3,7 @@
  *
  * 与 `ResearchSidebarBrowser` 解耦渲染细节以保持单文件预算与职责单一，无独立副作用。
  */
-import type { KeyboardEvent, ReactNode } from 'react'
+import type { KeyboardEvent, MouseEvent, ReactNode, RefCallback } from 'react'
 import {
   IconArchiveOutlineRegular,
   IconChevronDownOutlineRegular,
@@ -85,8 +85,10 @@ export interface SidebarBrowserSectionsProps {
   readonly promotingId: SessionId | null
   readonly canRestore: boolean
   readonly searchToggleButton: ReactNode
+  readonly scrollerRef?: RefCallback<HTMLElement> | undefined
   readonly t: PropsLocale<'deepResearchPack'>['t']
   readonly renderMenu: (item: BrowserSessionRow, section: 'active' | 'delivered' | 'other') => ReactNode
+  readonly onRowContextMenu?: ((id: SessionId) => void) | undefined
   readonly onOpenChat: (id: SessionId) => void
   readonly onOpenReport: (item: BrowserSessionRow) => void
   readonly onToggleOther: () => void
@@ -110,8 +112,10 @@ export function SidebarBrowserSections({
   promotingId,
   canRestore,
   searchToggleButton,
+  scrollerRef,
   t,
   renderMenu,
+  onRowContextMenu,
   onOpenChat,
   onOpenReport,
   onToggleOther,
@@ -128,8 +132,15 @@ export function SidebarBrowserSections({
   const searchTogglePlacedInOther = !showWorkspaceBar && !searchTogglePlacedInActive && !searchTogglePlacedInDelivered && partitioned.other.length > 0
   const searchTogglePlacedInArchived = !showWorkspaceBar && !showEmptySearch && !searchTogglePlacedInActive && !searchTogglePlacedInDelivered && !searchTogglePlacedInOther && partitioned.archived.length > 0
 
+  const handleContextMenu = (event: MouseEvent, id: SessionId): void => {
+    if (onRowContextMenu === undefined) return
+    event.preventDefault()
+    event.stopPropagation()
+    onRowContextMenu(id)
+  }
+
   return (
-    <div className={css.scrollArea} role="tree" aria-label={t('sidebarSessionsTreeAria')}>
+    <div ref={scrollerRef} className={css.scrollArea} role="tree" aria-label={t('sidebarSessionsTreeAria')}>
       {showEmptySearch ? (
         <div data-testid="research-sidebar-search-empty">
           {!showWorkspaceBar && (
@@ -170,6 +181,7 @@ export function SidebarBrowserSections({
                       data-research-row-slug={proj.slug ?? ''}
                       className={cx(css.hitlCard, isSelected && css.rowActive)}
                       onClick={() => { onOpenChat(item.id) }}
+                      onContextMenu={(e) => { handleContextMenu(e, item.id) }}
                       onKeyDown={(e) => { onKeyActivate(e, () => { onOpenChat(item.id) }) }}
                     >
                       <div className={css.hitlTop}>
@@ -198,6 +210,7 @@ export function SidebarBrowserSections({
                     data-research-row-slug={proj.slug ?? ''}
                     className={cx(css.runningRow, isSelected && css.rowActive)}
                     onClick={() => { onOpenChat(item.id) }}
+                    onContextMenu={(e) => { handleContextMenu(e, item.id) }}
                     onKeyDown={(e) => { onKeyActivate(e, () => { onOpenChat(item.id) }) }}
                   >
                     <span className={css.runningDotWrap}><StateDot state={dotState} size={8} /></span>
@@ -241,6 +254,7 @@ export function SidebarBrowserSections({
                       data-research-row-slug={proj.slug ?? ''}
                       className={cx(css.itemRow, isSelected && css.rowActive)}
                       onClick={() => { onOpenReport(item) }}
+                      onContextMenu={(e) => { handleContextMenu(e, item.id) }}
                       onKeyDown={(e) => { onKeyActivate(e, () => { onOpenReport(item) }) }}
                     >
                       <span className={css.rowLead} aria-hidden="true"><IconDeliverDocRegular size={14} /></span>
@@ -297,6 +311,7 @@ export function SidebarBrowserSections({
                         data-row-key={`session:${item.id}`}
                         className={cx(css.itemRow, css.otherRow, isSelected && css.rowActive)}
                         onClick={() => { onOpenChat(item.id) }}
+                        onContextMenu={(e) => { handleContextMenu(e, item.id) }}
                         onKeyDown={(e) => { onKeyActivate(e, () => { onOpenChat(item.id) }) }}
                       >
                         <span className={cx(css.rowLead, css.otherLead)} aria-hidden="true"><IconNewChatOutlineRegular size={13} /></span>

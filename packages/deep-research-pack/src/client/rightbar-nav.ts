@@ -191,7 +191,16 @@ export function createRightbarNav(
    * 再开第二个「状态 · 待拍板」。这里先查该会话全部已提交页签：已有 `research-status` 就
    * `focus` 它（并展开右栏），只有真没有时才新开。
    */
-  const revealStatusTab = (expectedSessionId?: SessionId, opts?: { readonly preferNewPane?: boolean; readonly avoidFullscreenOcclusion?: boolean }): void => {
+  const emitStatusView = (view: 'overview' | 'graph', nodeId?: string): void => {
+    statusViewSeq += 1
+    pendingStatusView = {
+      view,
+      ...(nodeId !== undefined && nodeId !== '' ? { nodeId } : {}),
+      seq: statusViewSeq,
+    }
+    for (const listener of statusViewListeners) listener()
+  }
+  const focusOrOpenStatusTab = (expectedSessionId?: SessionId, opts?: { readonly preferNewPane?: boolean; readonly avoidFullscreenOcclusion?: boolean }): void => {
     const mountedSession = sidebarRight.mounted?.getSnapshot()
     const targetSession = expectedSessionId ?? mountedSession
     const isNarrow = typeof window !== 'undefined' && window.innerWidth < 768
@@ -228,15 +237,13 @@ export function createRightbarNav(
       onError: (cause) => { console.error('[research-status] openTab 失败', String(cause)) },
     })
   }
+  const revealStatusTab = (expectedSessionId?: SessionId, opts?: { readonly preferNewPane?: boolean; readonly avoidFullscreenOcclusion?: boolean }): void => {
+    emitStatusView('overview')
+    focusOrOpenStatusTab(expectedSessionId, opts)
+  }
   const revealGraphTab = (nodeId?: string): void => {
-    statusViewSeq += 1
-    pendingStatusView = {
-      view: 'graph',
-      ...(nodeId !== undefined && nodeId !== '' ? { nodeId } : {}),
-      seq: statusViewSeq,
-    }
-    for (const listener of statusViewListeners) listener()
-    revealStatusTab()
+    emitStatusView('graph', nodeId)
+    focusOrOpenStatusTab()
   }
   const openSessionFinal = (sessionId: SessionId, path: string, opts?: { readonly preferFullscreen?: boolean }): void => {
     openSession(sessionId)

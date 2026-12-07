@@ -1314,3 +1314,175 @@ test('BUG-696 ResearchSidebarBrowser.module.css：触控端 @media (hover: none)
     'BUG-696：.wsPickerBtn 必须声明 text-align: left 防止「全部空间」文字居中悬浮在空白中',
   )
 })
+
+// 负例留证 2026-12-07：BUG-704——多工作区切换器同名目录只显示裸 title，无法分辨；红配方：去掉 SidebarWorkspaceBar 路径消歧后缀 → BUG-704 用例红。
+test('BUG-704 SidebarWorkspaceBar：同名工作区在菜单与触发器均展示最短区分路径后缀，唯一标题保持简洁', async () => {
+  const rtl = await loadRtl()
+  try {
+    const view = rtl.render(createElement(ResearchSidebarBrowser, /** @type {any} */ (makeBrowserProps({
+      useWorkspaces: (sel) => sel({
+        items: [
+          { workspaceId: 'ws-a', path: '/Users/dev/alpha/research-workspace', title: 'research-workspace', sessionIds: [] },
+          { workspaceId: 'ws-b', path: '/Users/dev/beta/research-workspace', title: 'research-workspace', sessionIds: [] },
+          { workspaceId: 'ws-c', path: '/Users/dev/unique-lab', title: 'unique-lab', sessionIds: [] },
+        ],
+        archivedSessionIds: [],
+        pinnedSessionIds: [],
+      }),
+    }))))
+    const picker = view.container.querySelector('[data-testid="research-sidebar-ws-picker"]')
+    assert.ok(picker, '多工作区应渲染切换按钮')
+    rtl.fireEvent.click(picker)
+    const menuItems = [...document.querySelectorAll('[role="menuitem"]')].map((el) => el.textContent?.trim() ?? '')
+    assert.ok(menuItems.some((txt) => txt.includes('alpha/research-workspace')), `同名工作区 A 须带区分后缀，实际：${JSON.stringify(menuItems)}`)
+    assert.ok(menuItems.some((txt) => txt.includes('beta/research-workspace')), `同名工作区 B 须带区分后缀，实际：${JSON.stringify(menuItems)}`)
+    const uniqueItem = menuItems.find((txt) => txt.includes('unique-lab'))
+    assert.equal(uniqueItem, 'unique-lab', '唯一标题工作区不附加多余路径后缀')
+
+    // 选中第一个同名工作区后，触发器文本本身也要可区分
+    const alphaItem = [...document.querySelectorAll('[role="menuitem"]')].find((el) => el.textContent?.includes('alpha/research-workspace'))
+    assert.ok(alphaItem)
+    rtl.fireEvent.click(alphaItem)
+    assert.match(picker.textContent ?? '', /alpha\/research-workspace/, '已选同名工作区在触发器上同样须展示区分后缀')
+  } finally {
+    rtl.cleanup()
+  }
+})
+
+// 负例留证 2026-12-07：BUG-705——侧栏搜索仅匹配 title/slug，搜 Session ID 返回空；红配方：matchesQuery 删掉 item.id → BUG-705 用例红。
+test('BUG-705 partitionSidebarSessions：左侧栏搜索支持按完整或前缀 Session ID 命中会话', async () => {
+  const { partitionSidebarSessions } = await import('../../../packages/deep-research-pack/src/lib/workspace/sidebar-partition.ts')
+  const res = partitionSidebarSessions([
+    {
+      id: 'session-2473b678-dead-beef',
+      title: 'GPU 架构调研',
+      blank: false,
+      updatedAt: 200,
+      projection: { schemaVersion: 1, updatedAt: 200, slug: 'gpu-arch', phase: 'delivered', deliveredPath: 'drt_gpu-arch/final.md', hitlKind: null },
+    },
+    {
+      id: 'session-9999aaaa-cafe-babe',
+      title: '新能源估值',
+      blank: false,
+      updatedAt: 100,
+      projection: { schemaVersion: 1, updatedAt: 100, slug: 'ev-val', phase: 'running', deliveredPath: null, hitlKind: null },
+    },
+  ], { query: 'SESSION-2473' })
+  assert.equal(res.delivered.length, 1, 'BUG-705：按大小写不敏感 Session ID 前缀应命中对应已交付报告')
+  assert.equal(res.delivered[0]?.id, 'session-2473b678-dead-beef')
+  assert.equal(res.active.length, 0)
+})
+
+// 负例留证 2026-12-07：BUG-706——会话行右键不弹上下文菜单且缺「复制会话 ID」；红配方：去掉 onContextMenu 或 copy-id 菜单项 → BUG-706 用例红。
+test('BUG-706 ResearchSidebarBrowser：会话行右键弹出上下文菜单并支持复制会话 ID', async () => {
+  const rtl = await loadRtl()
+  let copiedText = null
+  const origClipboard = navigator.clipboard
+  Object.defineProperty(navigator, 'clipboard', {
+    configurable: true,
+    value: { writeText: async (text) => { copiedText = text } },
+  })
+  try {
+    const view = rtl.render(createElement(ResearchSidebarBrowser, /** @type {any} */ (makeBrowserProps())))
+    const row = view.container.querySelector('[data-row-key="session:s-rep-1"]')
+    assert.ok(row)
+    const prevented = !rtl.fireEvent.contextMenu(row)
+    assert.equal(prevented, true, 'BUG-706：右键会话行必须拦截浏览器原生右键菜单')
+    const menuItems = [...document.querySelectorAll('[role="menuitem"]')]
+    assert.ok(menuItems.length > 0, 'BUG-706：右键会话行必须弹出研究操作菜单')
+    const copyItem = menuItems.find((el) => /复制会话 ID|Copy session ID/i.test(el.textContent ?? ''))
+    assert.ok(copyItem, `BUG-706：菜单必须包含「复制会话 ID」，实际：${JSON.stringify(menuItems.map((el) => el.textContent?.trim()))}`)
+    rtl.fireEvent.click(copyItem)
+    await rtl.act(async () => {})
+    assert.equal(copiedText, 's-rep-1', '点击「复制会话 ID」应写入完整 sessionId')
+  } finally {
+    Object.defineProperty(navigator, 'clipboard', { configurable: true, value: origClipboard })
+    rtl.cleanup()
+  }
+})
+
+// 负例留证 2026-12-07：BUG-708——单工作区隐藏切换条导致侧栏完全找不到「添加研究目录」入口；红配方：去掉单工作区添加按钮 → BUG-708 用例红。
+test('BUG-708 ResearchSidebarBrowser：单工作区默认态仍提供可见的「添加研究目录」按钮并遵守离场守卫', async () => {
+  const rtl = await loadRtl()
+  let chooseCalls = 0
+  let allowLeave = false
+  try {
+    const view = rtl.render(createElement(ResearchSidebarBrowser, /** @type {any} */ (makeBrowserProps({
+      useWorkspaces: (sel) => sel({
+        items: [{ workspaceId: 'ws-only', path: '/ws/only', title: 'only', sessionIds: [] }],
+        archivedSessionIds: [],
+        pinnedSessionIds: [],
+      }),
+      chooseWorkspace: async () => { chooseCalls += 1 },
+      guardLeave: () => allowLeave,
+    }))))
+    const addBtn = view.container.querySelector('[data-testid="research-sidebar-add-workspace"]')
+    assert.ok(addBtn, 'BUG-708：单工作区默认态必须提供可见的添加研究目录按钮')
+    rtl.fireEvent.click(addBtn)
+    await rtl.act(async () => {})
+    assert.equal(chooseCalls, 0, '离场守卫拒绝时不得打开目录选择')
+    allowLeave = true
+    rtl.fireEvent.click(addBtn)
+    await rtl.act(async () => {})
+    assert.equal(chooseCalls, 1, '离场守卫放行后应调用 chooseWorkspace')
+  } finally {
+    rtl.cleanup()
+  }
+})
+
+// 负例留证 2026-12-07：BUG-713——ResearchSidebarShell 硬编码 NOOP_SECTION_SCROLLER 导致顶部导航区滚轮无法接力滚动下方会话列表；红配方：改回 NOOP_SECTION_SCROLLER → BUG-713 用例红。
+test('BUG-713 ResearchSidebarShell：实现真实 SectionScroller 滚轮接力，导航区滚轮推动会话列表滚动', async () => {
+  const { readFileSync } = await import('node:fs')
+  const { fileURLToPath } = await import('node:url')
+  const { createSidebarScrollHandoff } = await import('../../../packages/deep-research-pack/src/client/sidebar-scroll-handoff.ts')
+  assert.equal(typeof createSidebarScrollHandoff, 'function')
+  const shellSrc = readFileSync(
+    fileURLToPath(new URL('../../../packages/deep-research-pack/src/client/ResearchSidebarShell.tsx', import.meta.url)),
+    'utf8',
+  )
+  assert.doesNotMatch(shellSrc, /NOOP_SECTION_SCROLLER/, 'BUG-713：ResearchSidebarShell 不得继续使用空操作 NOOP_SECTION_SCROLLER')
+
+  const rtl = await loadRtl()
+  try {
+    /** @type {HTMLElement | null} */
+    let boundScroller = null
+    const view = rtl.render(createElement(ResearchSidebarShell, /** @type {any} */ ({
+      collapsed: false,
+      width: 260,
+      drawer: false,
+      startResearch: () => {},
+      toggleSidebar: () => {},
+      selectPanel: () => {},
+      setPinned: () => {},
+      usePanels: (sel) => sel([{ id: 'deep-research-hub', label: '方法与归档' }]),
+      useShortcuts: (sel) => sel([]),
+      usePanelInfo: (sel) => sel({ activePanelId: null }),
+      t: tZh,
+      renderSlot: (name, _props, opts) => {
+        if (name !== RESEARCH_SIDEBAR_WORKSPACES_SLOT) return null
+        const scrollerApi = opts?.hookContext?.useSectionScroller?.()
+        return createElement('div', {
+          'data-testid': 'fake-scroller',
+          ref: (el) => {
+            boundScroller = el
+            scrollerApi?.bindScrollerRef(el)
+            if (el) {
+              Object.defineProperty(el, 'scrollHeight', { configurable: true, value: 600 })
+              Object.defineProperty(el, 'clientHeight', { configurable: true, value: 200 })
+              el.scrollTop = 0
+            }
+          },
+        })
+      },
+    })))
+    assert.ok(boundScroller, '应绑定真实 section scroller')
+    const nav = view.container.querySelector('nav')
+    assert.ok(nav, '导航区应存在')
+    const wheelEv = new window.WheelEvent('wheel', { deltaY: 80, cancelable: true, bubbles: true })
+    nav.dispatchEvent(wheelEv)
+    assert.equal(/** @type {HTMLElement} */ (boundScroller).scrollTop, 80, 'BUG-713：在导航区滚轮向下应接力滚动下方会话列表')
+    assert.equal(wheelEv.defaultPrevented, true, '接力滚轮事件应 preventDefault')
+  } finally {
+    rtl.cleanup()
+  }
+})

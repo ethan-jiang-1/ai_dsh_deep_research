@@ -987,3 +987,41 @@ test('BUG-701 DirectoryBrowseDialog：移除非法 role="listbox" 改用语义�
     rtl.cleanup()
   }
 })
+
+// 负例留证 2026-12-07：BUG-707——revealStatusTab 未发 overview 视图切换信号，导致已挂载且停留在「推理脉络 (graph)」的 ResearchStatusTab 被困在图视图，隐藏 HITL 横幅与态势总览；红配方：删掉 revealStatusTab 的 emitStatusView('overview') → BUG-707 用例红。
+test('BUG-707 createRightbarNav：revealStatusTab 必须发出 overview 切回请求，且不得被 revealGraphTab 相互覆盖', async () => {
+  const { createRightbarNav } = /** @type {any} */ (await import('../../../packages/deep-research-pack/src/client/rightbar-nav.ts'))
+  const { RESEARCH_STATUS_TAB_KIND } = /** @type {any} */ (await import('../../../packages/deep-research-pack/src/client/keys.ts'))
+  const sidebarRight = {
+    openResource: () => {},
+    openTab: () => {},
+    mounted: { getSnapshot: () => 's-main' },
+    isExpanded: () => true,
+    toggleExpanded: () => {},
+    tabsIn: () => [{ id: 'tab-status', kind: RESEARCH_STATUS_TAB_KIND }],
+    focus: () => {},
+  }
+  const nav = createRightbarNav(sidebarRight, { openSession: () => {} }, () => {})
+  const seen = []
+  const unsub = nav.requestedStatusView.subscribe(() => {
+    const req = nav.requestedStatusView.get()
+    if (req !== null) {
+      seen.push({ view: req.view, nodeId: req.nodeId ?? null })
+      nav.requestedStatusView.clear()
+    }
+  })
+
+  // 1. 先切到推理脉络（graph）
+  nav.revealGraphTab('W2')
+  assert.deepEqual(seen, [{ view: 'graph', nodeId: 'W2' }], 'revealGraphTab 必须发出 graph 请求且不被内部 revealStatusTab 覆盖')
+
+  // 2. 再触发 revealStatusTab（Primary+Shift+U / Final 过程按钮 / HITL 提醒）→ 必须发回 overview
+  nav.revealStatusTab()
+  assert.deepEqual(
+    seen,
+    [{ view: 'graph', nodeId: 'W2' }, { view: 'overview', nodeId: null }],
+    'BUG-707：revealStatusTab 必须发出 view="overview" 请求，把已停留在 graph 的状态页签切回态势总览与 HITL 告警区',
+  )
+  unsub()
+  nav.dispose()
+})

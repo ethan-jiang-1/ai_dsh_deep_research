@@ -83,3 +83,97 @@ test('EXP-036 session-stream-store：上游报错不丢已入队帧，且仅有 
   await assert.rejects(() => it2.next(), /stream drop/)
   store.dispose()
 })
+
+// 负例留证 2026-12-07：BUG-703——瞬态 WS 断连抛 RemoteStreamCarrierError 时 SessionStreamStore 未等待 connection/reset 静默重连，永久杀死主会话与 subagent 流；红配方：去掉 isRemoteStreamCarrierError 恢复循环 → BUG-703 用例红。
+test('BUG-703 session-stream-store：RemoteStreamCarrierError 断连等待 connection/reset 后静默重连主会话与 subagent 流，非载体终态错仍 fail-loud', async () => {
+  let opens = 0
+  let failFirstCarrier = () => {}
+  /** @type {Set<() => void>} */
+  const resetListeners = new Set()
+
+  const carrierErr = Object.assign(new Error('api gateway: Remote stream WebSocket closed'), {
+    name: 'RemoteStreamCarrierError',
+  })
+
+  /** @type {any} */
+  const rawFollow = (_target, signal) => {
+    opens += 1
+    const attempt = opens
+    return {
+      async *[Symbol.asyncIterator]() {
+        if (attempt === 1) {
+          yield { kind: 'history', events: [{ type: 'turn/start', seq: 1 }] }
+          await new Promise((resolve) => {
+            failFirstCarrier = () => resolve(undefined)
+            signal.addEventListener('abort', () => resolve(undefined), { once: true })
+          })
+          if (signal.aborted) return
+          throw carrierErr
+        }
+        yield { kind: 'history', events: [{ type: 'turn/start', seq: 1 }, { type: 'turn/end', seq: 2 }] }
+        yield { kind: 'event', event: { type: 'user/message', seq: 3 } }
+      },
+    }
+  }
+
+  const store = createSessionStreamStore(rawFollow, {
+    subscribeConnectionReset: (listener) => {
+      resetListeners.add(listener)
+      return () => { resetListeners.delete(listener) }
+    },
+  })
+  const c1 = new AbortController()
+  const it1 = store.follow(/** @type {any} */ ('s-recover'), c1.signal)[Symbol.asyncIterator]()
+
+  const first = await it1.next()
+  assert.equal(first.done, false)
+  assert.equal(first.value.kind, 'history')
+  assert.equal(opens, 1)
+
+  // 触发瞬态物理载体丢失，订阅方开始等待下一帧时不得抛错
+  const nextPromise = it1.next()
+  failFirstCarrier()
+  await Promise.resolve()
+  await new Promise((r) => setTimeout(r, 20))
+  assert.equal(opens, 1, '等待 connection/reset 期间不盲目重连')
+
+  // 网关发出 connection/reset 后无缝恢复并收到新代次 history + 后续实时事件
+  for (const listener of [...resetListeners]) listener()
+  const recovered = await nextPromise
+  assert.equal(recovered.done, false)
+  assert.equal(recovered.value.kind, 'history')
+  assert.equal(recovered.value.events.length, 2)
+  assert.equal(opens, 2)
+
+  const live = await it1.next()
+  assert.equal(live.done, false)
+  assert.equal(live.value.kind, 'event')
+  assert.equal(/** @type {any} */ (live.value.event).seq, 3)
+
+  // subagent 目标同样受 RemoteStreamCarrierError 恢复保护
+  let subOpens = 0
+  /** @type {any} */
+  const rawSubFollow = (target) => {
+    subOpens += 1
+    const attempt = subOpens
+    return {
+      async *[Symbol.asyncIterator]() {
+        if (attempt === 1) throw carrierErr
+        yield { kind: 'history', events: [{ type: 'subagent/ok', target }] }
+      },
+    }
+  }
+  const subStore = createSessionStreamStore(rawSubFollow, { retryDelayMs: 5 })
+  const subCtrl = new AbortController()
+  const subIt = subStore.follow(/** @type {any} */ ({ parentSessionId: 'p1', subagentId: 'sub1' }), subCtrl.signal)[Symbol.asyncIterator]()
+  const subFrame = await subIt.next()
+  assert.equal(subFrame.done, false)
+  assert.equal(subFrame.value.kind, 'history')
+  assert.equal(subOpens, 2)
+  subCtrl.abort()
+  subStore.dispose()
+
+  c1.abort()
+  store.dispose()
+  assert.equal(resetListeners.size, 0, 'dispose 必须退订 connection/reset')
+})

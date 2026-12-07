@@ -11,7 +11,8 @@ import type { InputActions } from '@deepseek-ai/dsh-client-ui-conversation/clien
 import { countText } from '../lib/shared/i18n.ts'
 import type { TeamProjection, TeamTaskView } from '@deepseek-ai/dsh-agent-team/client'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
-import { deriveTeamMembers, type DerivedTeamMember } from '../lib/events/team-members.ts'
+import { canOpenMemberSession, deriveTeamMembers, type DerivedTeamMember } from '../lib/events/team-members.ts'
+import { inlineMentionPayloadOf, useOptionalDraft } from './research-final/prefill.ts'
 import { formatPlanNodeMention, parseResearchRefToken } from '../lib/events/research-references.ts'
 import {
   DEFAULT_ATTENTION_THRESHOLDS,
@@ -258,6 +259,7 @@ export function ResearchGraphTab(props: ResearchGraphTabProps): ReactNode {
     focusNode(node?.id ?? taskId)
   }
   const openOwner = (member: DerivedTeamMember<SessionId>): void => {
+    if (!canOpenMemberSession(member)) return
     const opener = props.openOwner
     if (typeof opener !== 'function') return
     try {
@@ -288,14 +290,14 @@ export function ResearchGraphTab(props: ResearchGraphTabProps): ReactNode {
     && parseResearchRefToken(formatPlanNodeMention(boundSlug, nodeId)) !== null
   )
 
-  // 一键填入 `@drt_<slug>/W#.#` 到对话草稿，不自动发送（D18 只读边界；insertText 失败绝不 setDraft 清空用户草稿，BUG-479）。
+  const currentDraft = useOptionalDraft(props)
+  // 一键填入 `@drt_<slug>/W#.#` 到对话草稿，不自动发送（D18 只读边界；insertText 失败绝不 setDraft 清空用户草稿，BUG-479 / BUG-712）。
   const insertReference = (node: GraphNodeView): void => {
     if (inputActions === undefined || boundSlug === null) return
     const text = formatPlanNodeMention(boundSlug, node.id)
     if (parseResearchRefToken(text) === null) return
-    const payload = `${text} `
     const span = inputActions.captureInsertion()
-    if (!inputActions.insertText(payload, span)) return
+    if (!inputActions.insertText(inlineMentionPayloadOf(currentDraft, text), span)) return
     if (isFullscreen) props.toggleFullscreen?.()
     setInsertedId(node.id)
     setTimeout(() => { setInsertedId((current) => current === node.id ? null : current) }, 1800)
@@ -318,7 +320,7 @@ export function ResearchGraphTab(props: ResearchGraphTabProps): ReactNode {
       onCopy={() => { copyReference(node) }}
       inserted={insertedId === node.id}
       {...(canInsertReference(node.id) ? { onInsertRef: () => { insertReference(node) } } : {})}
-      {...(node.member !== undefined ? { onOpenOwner: () => { openOwner(node.member as DerivedTeamMember<SessionId>) } } : {})}
+      {...(node.member !== undefined && canOpenMemberSession(node.member) ? { onOpenOwner: () => { openOwner(node.member as DerivedTeamMember<SessionId>) } } : {})}
       cardRef={(el) => { registerCardRef(`${slot}:${node.id}`, el) }}
       children={node.planNode !== undefined ? childrenByParent.get(node.planNode.id) ?? [] : []}
       childStateOf={childStateOf}

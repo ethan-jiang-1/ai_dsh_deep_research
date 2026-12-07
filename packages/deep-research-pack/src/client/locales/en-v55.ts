@@ -38,6 +38,7 @@ export const enV55: Record<V55LocaleKey, string> = {
   finalVersionSwitchAria: 'Switch report version',
   finalVersionOption: 'v{version}',
   finalBackToSplitChat: '← Back to split chat',
+  finalBackToChat: '← Back to chat',
   startOutcomeLandscape: 'Landscape + player map',
   startOutcomeDiligence: 'Counter-evidence + limits',
   startOutcomeCompare: 'Aligned comparison matrix',

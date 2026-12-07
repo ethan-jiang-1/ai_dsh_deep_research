@@ -6,6 +6,17 @@
 
 | Bug | 标题 | 修复 commit | 日期 |
 |---|---|---|---|
+| [BUG-713](BUG-713-sidebar-shell-noop-section-scroller-breaks-wheel-handoff.md) | 新增 sidebar-scroll-handoff.ts 替换 NOOP_SECTION_SCROLLER，对齐 0.2.2 侧栏 SectionScroller 滚轮接力 | （BUG-703…713 第三轮 UI/UX 探索批） | 2026-12-07 |
+| [BUG-712](BUG-712-status-graph-evidence-draft-insert-glues-onto-existing-text.md) | prefill 导出 inlineMentionPayloadOf/useOptionalDraft 收口状态自救、推理图与证据卡的非空草稿分隔 | （BUG-703…713 第三轮 UI/UX 探索批） | 2026-12-07 |
+| [BUG-711](BUG-711-external-subagent-renders-broken-open-session-buttons.md) | team-members 导出 canOpenMemberSession 统一屏蔽 0.2.2 external 子代理的本地子会话跳转按钮 | （BUG-703…713 第三轮 UI/UX 探索批） | 2026-12-07 |
+| [BUG-710](BUG-710-mobile-final-toolbar-dead-split-and-duplicate-fullscreen-controls.md) | FinalToolbar 区分移动端自动全屏，收起死按钮双栏对照与重复全屏图标并切换诚实「← 返回对话」文案 | （BUG-703…713 第三轮 UI/UX 探索批） | 2026-12-07 |
+| [BUG-709](BUG-709-defaults-button-hidden-on-unknown-keys-lock.md) | DefaultsButton 纳入 unknownKeysPresent 判据，未知字段锁写时主输入框胶囊显性告警 | （BUG-703…713 第三轮 UI/UX 探索批） | 2026-12-07 |
+| [BUG-708](BUG-708-single-workspace-sidebar-missing-add-folder-affordance.md) | 单工作区侧栏头部工具组新增带离场守卫保护的「添加研究目录」按钮，消除添加工作区死胡同 | （BUG-703…713 第三轮 UI/UX 探索批） | 2026-12-07 |
+| [BUG-707](BUG-707-embedded-graph-traps-reveal-status-and-hitl-alerts.md) | createRightbarNav 的 revealStatusTab 派发 overview 请求，防止嵌入推理脉络困住状态导航与 HITL 提醒 | （BUG-703…713 第三轮 UI/UX 探索批） | 2026-12-07 |
+| [BUG-706](BUG-706-sidebar-session-rows-missing-context-menu-and-copy-id.md) | 左侧栏会话行接入 onContextMenu 弹出操作菜单并补齐「复制会话 ID」双语动作与诚实提示 | （BUG-703…713 第三轮 UI/UX 探索批） | 2026-12-07 |
+| [BUG-705](BUG-705-sidebar-search-ignores-session-id.md) | partitionSidebarSessions 纳入 Session ID 大小写不敏感匹配并同步双语搜索占位文案 | （BUG-703…713 第三轮 UI/UX 探索批） | 2026-12-07 |
+| [BUG-704](BUG-704-sidebar-workspace-bar-no-same-title-disambiguation.md) | sidebar-partition 导出 distinguishingWorkspaceLabels，SidebarWorkspaceBar 消歧同名工作区 | （BUG-703…713 第三轮 UI/UX 探索批） | 2026-12-07 |
+| [BUG-703](BUG-703-ws-carrier-drop-permanently-kills-cockpit-streams.md) | SessionStreamStore 对齐 0.2.2 RemoteStreamCarrierError + connection/reset 透明重连，client-load 转绿 | （BUG-703…713 第三轮 UI/UX 探索批） | 2026-12-07 |
 | [BUG-702](BUG-702-brief-view-grid-and-long-evidence-ref-overflow-narrow-panes.md) | BriefView 网格用 minmax(min(100%, 210px), 1fr) 并为卡片与超长溯源链接补窄容器收缩折行约束 | （BUG-693…702 第二轮 UI/UX 探索批） | 2026-12-07 |
 | [BUG-701](BUG-701-directory-browse-dialog-invalid-aria-listbox-and-unprotected-busy-rows.md) | DirectoryBrowseDialog 移除非法 role=listbox 改用语义列表+aria-busy、加载置顶禁用行并修挂载 seqRef 竞态 | （BUG-693…702 第二轮 UI/UX 探索批） | 2026-12-07 |
 | [BUG-700](BUG-700-hub-shortcut-no-toggle-and-back-to-chat-trapped-by-fullscreen-rightbar.md) | createHubNavControl 新增 toggleHub 并经 onBackToChat 退出残留全屏右栏，Primary+Shift+D 支持双向切换 | （BUG-693…702 第二轮 UI/UX 探索批） | 2026-12-07 |

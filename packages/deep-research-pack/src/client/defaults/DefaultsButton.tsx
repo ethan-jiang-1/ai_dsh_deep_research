@@ -77,7 +77,8 @@ export function DefaultsButton(props: DefaultsButtonProps): ReactNode {
     problems: state.problems,
   })
   const loading = state.phase === 'loading'
-  const invalid = state.phase === 'unreadable' || state.problems.length > 0 || state.methodConflict || state.methodRead === 'error'
+  const unknownKeysPresent = state.warnings.some((item) => item.code === 'unknown')
+  const invalid = state.phase === 'unreadable' || state.problems.length > 0 || state.methodConflict || state.methodRead === 'error' || unknownKeysPresent
   if (!shouldShowDefaultsButton({ phase: state.phase, buttonKind: button.kind, invalid })) return null
   const label = loading
     ? props.t('defaultsButtonLoading')
@@ -93,6 +94,7 @@ export function DefaultsButton(props: DefaultsButtonProps): ReactNode {
     ...(state.phase === 'unreadable'
       ? [props.t('defaultsUnreadableBanner')]
       : state.problems.map((item) => `${item.field}:${item.code}`)),
+    ...(warn !== '' ? [props.t('defaultsWarnings', { detail: warn })] : []),
     ...(state.methodConflict ? [props.t('defaultsMethodConflict')] : []),
     ...(state.methodRead === 'error' ? [props.t('defaultsMethodUnreadable')] : []),
   ]

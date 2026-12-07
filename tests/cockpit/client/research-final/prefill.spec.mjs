@@ -92,3 +92,22 @@ test('BUG-699 useDraftPrefill：向非空非换行结尾草稿追加时前置换
     rtl.cleanup()
   }
 })
+
+// 负例留证 2026-12-07：BUG-712——状态自救、推理图与证据卡向非空草稿插入文本时无前导分隔符直接粘连正文；红配方：删掉 inlineMentionPayloadOf 或在三处组件回退裸 insertText → BUG-712 用例红。
+test('BUG-712 prefill / ResearchStatusTab / ResearchGraphTab / ResearchEvidenceTab：非空草稿插入 @ 引用与自救询问必须加前导分隔符', async () => {
+  const prefillMod = /** @type {any} */ (await import('../../../../packages/deep-research-pack/src/client/research-final/prefill.ts'))
+  assert.equal(typeof prefillMod.inlineMentionPayloadOf, 'function', 'BUG-712：prefill 必须导出 inlineMentionPayloadOf 处理行内 @ 引用边界')
+  assert.equal(prefillMod.inlineMentionPayloadOf('', '@drt_demo/W1'), '@drt_demo/W1 ', '空草稿直接插入带尾空格引用')
+  assert.equal(prefillMod.inlineMentionPayloadOf(null, '@drt_demo/W1'), '@drt_demo/W1 ', '未知草稿直接插入带尾空格引用')
+  assert.equal(prefillMod.inlineMentionPayloadOf('请复核', '@drt_demo/W1'), ' @drt_demo/W1 ', 'BUG-712：非空非空白结尾草稿必须前置空格防止粘连破坏 @ 边界')
+  assert.equal(prefillMod.inlineMentionPayloadOf('请复核 ', '@drt_demo/W1'), '@drt_demo/W1 ', '已有尾空格时不重复前置空格')
+  assert.equal(prefillMod.inlineMentionPayloadOf('请复核\n', '@drt_demo/W1'), '@drt_demo/W1 ', '已有换行结尾时不重复前置空格')
+
+  // 源码级契约：三处组件均必须接入共享分隔符纯函数，不得裸传未分隔文本
+  const statusSrc = readClient('ResearchStatusTab.tsx')
+  const graphSrc = readClient('ResearchGraphTab.tsx')
+  const evidenceSrc = readClient('ResearchEvidenceTab.tsx')
+  assert.match(statusSrc, /appendPayloadOf\(/, 'BUG-712：ResearchStatusTab.askLeadForStatus 必须走 appendPayloadOf 防粘连')
+  assert.match(graphSrc, /inlineMentionPayloadOf\(/, 'BUG-712：ResearchGraphTab.insertReference 必须走 inlineMentionPayloadOf 防粘连')
+  assert.match(evidenceSrc, /inlineMentionPayloadOf\(/, 'BUG-712：ResearchEvidenceTab.insertRef 必须走 inlineMentionPayloadOf 防粘连')
+})

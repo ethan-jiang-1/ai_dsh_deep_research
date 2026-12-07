@@ -25,7 +25,8 @@ import {
 import type { HostObservable, InjectFace, PropsLocale, PropsRenderSlots, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots'
 import type { ShortcutCatalogEntry } from '@deepseek-ai/dsh-client-shortcuts/client'
 import type { MainPanelId } from '@deepseek-ai/dsh-client-ui-layout/client'
-import type { SectionScroller, SidebarPanelActionEntry, SidebarPanelMetadata, SidebarSectionHookContext } from '@deepseek-ai/dsh-client-ui-sidebar/client'
+import type { SidebarPanelActionEntry, SidebarPanelMetadata } from '@deepseek-ai/dsh-client-ui-sidebar/client'
+import { createSidebarScrollHandoff } from './sidebar-scroll-handoff.ts'
 import {
   RESEARCH_BRAND_MARK_SLOT,
   RESEARCH_BRAND_NAME_SLOT,
@@ -41,8 +42,6 @@ import css from './ResearchSidebarShell.module.css'
 
 const COLLAPSE_SETTLE_MS = 150
 const SCROLLBAR_LINGER_MS = 2000
-const NOOP_SECTION_SCROLLER: SectionScroller = { bindScrollerRef: () => {} }
-const SECTION_HOOK_CONTEXT: SidebarSectionHookContext = { useSectionScroller: () => NOOP_SECTION_SCROLLER }
 
 export interface ResearchSidebarShellInjected {
   readonly startResearch: () => void
@@ -209,7 +208,14 @@ export function ResearchSidebarShell({
   const animateRail = useRef(!collapsed)
   if (drawer || !collapsed) animateRail.current = !collapsed
 
-  const column = useRef<HTMLDivElement>(null)
+  const column = useRef<HTMLDivElement | null>(null)
+  const scrollHandoffRef = useRef<ReturnType<typeof createSidebarScrollHandoff> | null>(null)
+  if (scrollHandoffRef.current === null) scrollHandoffRef.current = createSidebarScrollHandoff()
+  const scrollHandoff = scrollHandoffRef.current
+  const bindColumnRef = (el: HTMLDivElement | null): void => {
+    column.current = el
+    scrollHandoff.bindViewportRef(el)
+  }
   const sidebarFocus = useRef<Element | null>(null)
   useModalLayer(column, drawer && !collapsed, toggleSidebar)
   useLayoutEffect(() => {
@@ -282,7 +288,7 @@ export function ResearchSidebarShell({
 
   return (
     <div
-      ref={column}
+      ref={bindColumnRef}
       data-testid="research-sidebar-shell"
       onFocusCapture={(event) => { sidebarFocus.current = event.target }}
       role={drawer ? 'dialog' : undefined}
@@ -395,7 +401,7 @@ export function ResearchSidebarShell({
         {renderSlot(RESEARCH_SIDEBAR_WORKSPACES_SLOT, {
           wide,
           expandSidebar: () => { if (collapsed) toggleSidebar() },
-        }, { hookContext: SECTION_HOOK_CONTEXT })}
+        }, { hookContext: scrollHandoff.hookContext })}
       </div>
 
       <div className={css.footArea}>

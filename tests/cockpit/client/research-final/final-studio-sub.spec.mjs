@@ -553,3 +553,42 @@ test('BUG-692 CitationHoverLayer：Body Portal 浮卡必须挂 data-window-drag-
     Object.defineProperty(window, 'innerHeight', { configurable: true, value: prevInnerHeight })
   }
 })
+
+// 负例留证 2026-12-07：BUG-710——移动端（<768px）终稿工具栏仍渲染无效的「双栏对照」与重复全屏图标，返回按钮误称「返回对话分屏」；红配方：去掉 FinalToolbar isCompactViewport 分支 → BUG-710 用例红。
+test('BUG-710 FinalToolbar：移动端（isCompactViewport）隐藏死按钮双栏对照与重复全屏图标，并返回诚实「← 返回对话」文案', async () => {
+  const { FinalToolbar } = await import('../../../../packages/deep-research-pack/src/client/research-final/FinalToolbar.tsx')
+  const view = render(createElement(FinalToolbar, /** @type {any} */ ({
+    displayedPath: 'final/brief-v1.json',
+    view: 'brief',
+    showingBrief: true,
+    showingReader: false,
+    hasBrief: true,
+    hasReader: false,
+    hasAudit: true,
+    claimsCount: 3,
+    stateText: '简报版 v1',
+    stateWarn: false,
+    draftToggleLabel: null,
+    isFullscreen: true,
+    isCompactViewport: true,
+    onChangeView: () => {},
+    onToggleDraft: () => {},
+    onToggleToc: () => {},
+    onOpenSplitStatus: () => {},
+    onOpenProcess: () => {},
+    onToggleFullscreen: () => {},
+    t: tZh,
+  })))
+  try {
+    const splitBtn = view.container.querySelector(`button[aria-label="${zh.finalSplitReview}"]`)
+    assert.equal(splitBtn === null, true, 'BUG-710：移动端窄视口不得渲染无法分屏的死按钮「双栏对照」')
+    const dupFsBtn = view.container.querySelector('[data-testid="final-fullscreen-toggle"]')
+    assert.equal(dupFsBtn === null, true, 'BUG-710：移动端自动全屏已有返回对话按钮，不得并排重复渲染全屏切换图标')
+    const backBtn = view.container.querySelector('[data-testid="final-back-to-chat"]')
+    assert.ok(backBtn, '移动端必须保留返回对话主按钮')
+    assert.doesNotMatch(backBtn.textContent ?? '', /分屏|split/i, `BUG-710：移动端返回按钮不得误称「分屏」，实际：${backBtn.textContent}`)
+    assert.match(backBtn.textContent ?? '', /返回对话/, '移动端返回按钮应诚实显示「← 返回对话」')
+  } finally {
+    cleanup()
+  }
+})

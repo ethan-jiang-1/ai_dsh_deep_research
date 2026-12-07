@@ -1,13 +1,18 @@
 /**
- * session-stream-store.ts —— 按 `sessionId` 引用计数复用单条 `remote.session.follow` 流。
+ * session-stream-store.ts —— 按 `sessionId` 引用计数复用单条 `remote.session.follow` 流，
+ * 并对齐 DSH 0.2.2 Gateway 载体恢复契约（BUG-703：`RemoteStreamCarrierError` 等待 `connection/reset` 后静默重连）。
  *
- * 让 `ResearchStatusTab`、`ResearchStatusTitle`、`ResearchHeaderPill` 等同一会话的多个观察面
- * 共享一条 WebSocket journal 流，避免打开一次会话起多条重复订阅。
- * 边界：subagent 子会话目标原样透传，不做持久化缓存；全员退订或 `dispose()` 时立刻 abort 上游。
+ * 让 `ResearchStatusTab`、`ResearchStatusTitle`、`ResearchHeaderPill`、`watchDelivery` 等同一会话的多个观察面
+ * 共享一条 WebSocket journal 流，避免打开一次会话起多条重复订阅；
+ * subagent 子会话流不做跨调用持久化缓存，但同样受载体断连透明恢复保护；全员退订或 `dispose()` 时立刻 abort 上游。
  */
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import type { Follow } from './session-follow.ts'
 import type { FollowTarget, JournalFrame } from './research-status/types.ts'
+
+const DEFAULT_CARRIER_RETRY_DELAY_MS = 300
+const DEFAULT_RESET_FALLBACK_MS = 8_000
+const DEFAULT_MAX_CARRIER_RETRIES = 8
 
 interface SubscriberQueue {
   readonly signal: AbortSignal
@@ -27,10 +32,30 @@ interface SharedStream {
   error: unknown
 }
 
+export interface SessionStreamStoreOptions {
+  /** 订阅 DSH 0.2.2 网关 `connection/reset`（WS 重连握手成功）事件；返回退订函数。 */
+  readonly subscribeConnectionReset?: (listener: () => void) => () => void
+  /** 未注入 `connection/reset` 订阅器时的载体重连退避毫秒数。 */
+  readonly retryDelayMs?: number
+  /** 注入了 `connection/reset` 时的兜底超时毫秒数（避免漏信号永久挂起）。 */
+  readonly resetFallbackMs?: number
+  /** 未收到任何新帧前的最大连续物理载体重试次数（超限升级为终态错误）。 */
+  readonly maxConsecutiveCarrierRetries?: number
+}
+
 export interface SessionStreamStore {
   readonly follow: Follow
   readonly activeCount: () => number
+  readonly notifyConnectionReset: () => void
   readonly dispose: () => void
+}
+
+/** 跨 bundle 判别 DSH 0.2.2 可重试物理载体断流错误（`RemoteStreamCarrierError`）。 */
+export function isRemoteStreamCarrierError(cause: unknown, depth = 0): boolean {
+  if (depth > 4 || cause === null || typeof cause !== 'object') return false
+  if (Reflect.get(cause, 'name') === 'RemoteStreamCarrierError') return true
+  const inner = Reflect.get(cause, 'cause')
+  return inner !== undefined && isRemoteStreamCarrierError(inner, depth + 1)
 }
 
 function pushFrame(sub: SubscriberQueue, frame: JournalFrame): void {
@@ -68,33 +93,93 @@ function finishSub(sub: SubscriberQueue): void {
 }
 
 /**
- * 创建按 `sessionId` 合流的 `SessionStreamStore`。
+ * 创建按 `sessionId` 合流且支持 DSH 0.2.2 物理载体恢复的 `SessionStreamStore`。
  */
-export function createSessionStreamStore(rawFollow: Follow): SessionStreamStore {
+export function createSessionStreamStore(
+  rawFollow: Follow,
+  options?: SessionStreamStoreOptions,
+): SessionStreamStore {
   const streams = new Map<SessionId, SharedStream>()
+  const retryDelayMs = options?.retryDelayMs ?? DEFAULT_CARRIER_RETRY_DELAY_MS
+  const resetFallbackMs = options?.resetFallbackMs ?? DEFAULT_RESET_FALLBACK_MS
+  const maxCarrierRetries = options?.maxConsecutiveCarrierRetries ?? DEFAULT_MAX_CARRIER_RETRIES
+  const hasResetChannel = options?.subscribeConnectionReset !== undefined
+  const resetWaiters = new Set<() => void>()
+  let connectionGeneration = 0
   let disposed = false
+
+  const notifyConnectionReset = (): void => {
+    if (disposed) return
+    connectionGeneration += 1
+    for (const wake of [...resetWaiters]) wake()
+  }
+
+  const unsubscribeReset = options?.subscribeConnectionReset?.(notifyConnectionReset)
+
+  const waitForCarrierReconnect = (
+    genAtAttempt: number,
+    signal: AbortSignal,
+    attempt: number,
+  ): Promise<boolean> => {
+    if (signal.aborted || disposed) return Promise.resolve(false)
+    if (connectionGeneration > genAtAttempt) return Promise.resolve(true)
+    return new Promise<boolean>((resolve) => {
+      let settled = false
+      let timer: ReturnType<typeof setTimeout> | undefined
+      const finish = (ok: boolean): void => {
+        if (settled) return
+        settled = true
+        if (timer !== undefined) clearTimeout(timer)
+        resetWaiters.delete(onReset)
+        signal.removeEventListener('abort', onAbort)
+        resolve(ok)
+      }
+      const onReset = (): void => { finish(!signal.aborted && !disposed) }
+      const onAbort = (): void => { finish(false) }
+      resetWaiters.add(onReset)
+      signal.addEventListener('abort', onAbort, { once: true })
+      const waitMs = hasResetChannel
+        ? resetFallbackMs
+        : Math.min(retryDelayMs * Math.max(1, attempt), resetFallbackMs)
+      timer = setTimeout(() => { finish(!signal.aborted && !disposed) }, waitMs)
+    })
+  }
 
   const startUpstream = (sessionId: SessionId, entry: SharedStream): void => {
     void (async () => {
+      let consecutiveCarrierRetries = 0
       try {
-        for await (const frame of rawFollow(sessionId, entry.controller.signal)) {
-          if (entry.controller.signal.aborted || disposed) break
-          if (frame.kind === 'history') {
-            entry.hasHistory = true
-            entry.events = [...frame.events]
-          } else {
-            entry.events.push(frame.event)
+        while (!entry.controller.signal.aborted && !disposed) {
+          const genAtAttempt = connectionGeneration
+          try {
+            for await (const frame of rawFollow(sessionId, entry.controller.signal)) {
+              if (entry.controller.signal.aborted || disposed) break
+              consecutiveCarrierRetries = 0
+              if (frame.kind === 'history') {
+                entry.hasHistory = true
+                entry.events = [...frame.events]
+              } else {
+                entry.events.push(frame.event)
+              }
+              for (const sub of [...entry.subscribers]) {
+                pushFrame(sub, frame)
+              }
+            }
+            entry.ended = true
+            for (const sub of [...entry.subscribers]) finishSub(sub)
+            return
+          } catch (cause) {
+            if (entry.controller.signal.aborted || disposed) return
+            if (isRemoteStreamCarrierError(cause) && consecutiveCarrierRetries < maxCarrierRetries) {
+              consecutiveCarrierRetries += 1
+              const shouldRetry = await waitForCarrierReconnect(genAtAttempt, entry.controller.signal, consecutiveCarrierRetries)
+              if (shouldRetry) continue
+              return
+            }
+            entry.error = cause
+            for (const sub of [...entry.subscribers]) failSub(sub, cause)
+            return
           }
-          for (const sub of [...entry.subscribers]) {
-            pushFrame(sub, frame)
-          }
-        }
-        entry.ended = true
-        for (const sub of [...entry.subscribers]) finishSub(sub)
-      } catch (cause) {
-        if (!entry.controller.signal.aborted) {
-          entry.error = cause
-          for (const sub of [...entry.subscribers]) failSub(sub, cause)
         }
       } finally {
         if (streams.get(sessionId) === entry) streams.delete(sessionId)
@@ -102,9 +187,36 @@ export function createSessionStreamStore(rawFollow: Follow): SessionStreamStore 
     })()
   }
 
+  const followSubagentWithRecovery = (
+    target: Exclude<FollowTarget, SessionId>,
+    signal: AbortSignal,
+  ): AsyncGenerator<JournalFrame> => (async function* () {
+    let consecutiveCarrierRetries = 0
+    while (!signal.aborted && !disposed) {
+      const genAtAttempt = connectionGeneration
+      try {
+        for await (const frame of rawFollow(target, signal)) {
+          if (signal.aborted || disposed) return
+          consecutiveCarrierRetries = 0
+          yield frame
+        }
+        return
+      } catch (cause) {
+        if (signal.aborted || disposed) return
+        if (isRemoteStreamCarrierError(cause) && consecutiveCarrierRetries < maxCarrierRetries) {
+          consecutiveCarrierRetries += 1
+          const shouldRetry = await waitForCarrierReconnect(genAtAttempt, signal, consecutiveCarrierRetries)
+          if (shouldRetry) continue
+          return
+        }
+        throw cause
+      }
+    }
+  })()
+
   const follow: Follow = (target: FollowTarget, signal: AbortSignal) => {
     if (typeof target !== 'string') {
-      return rawFollow(target, signal)
+      return followSubagentWithRecovery(target, signal)
     }
     const sessionId = target
     return {
@@ -187,8 +299,12 @@ export function createSessionStreamStore(rawFollow: Follow): SessionStreamStore 
   return {
     follow,
     activeCount: () => streams.size,
+    notifyConnectionReset,
     dispose: () => {
       disposed = true
+      unsubscribeReset?.()
+      for (const wake of [...resetWaiters]) wake()
+      resetWaiters.clear()
       for (const entry of streams.values()) {
         entry.controller.abort()
         for (const sub of [...entry.subscribers]) finishSub(sub)

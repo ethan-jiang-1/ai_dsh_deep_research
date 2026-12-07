@@ -11,6 +11,7 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import {
   IconCloseOutlineRegular,
+  IconFolderOpenOutlineRegular,
   IconSearchOutlineRegular,
   Toast,
   Tooltip,
@@ -70,6 +71,8 @@ const useZeroRequests = <T,>(selector: (count: number) => T): T => selector(0)
 const useNullNotices = <T,>(selector: (note: { readonly seq: number; readonly message: string } | null) => T): T => selector(null)
 const useNullWorkspacePath = <T,>(selector: (path: string | null) => T): T => selector(null)
 
+const useNoopSectionScroller = () => ({ bindScrollerRef: () => {} })
+
 export type ResearchSidebarBrowserProps =
   PropsRuntime<'sidebar.workspaces'>
   & PropsLocale<'deepResearchPack'>
@@ -78,6 +81,7 @@ export type ResearchSidebarBrowserProps =
 /** 左侧栏参谋台列表：进行中（待确认置顶） + 研究报告（单行书架直达简报） + 折叠其他对话 + 已归档恢复。 */
 export function ResearchSidebarBrowser({
   wide, expandSidebar, useSessions, useWorkspaces, usePanelInfo,
+  useSectionScroller = useNoopSectionScroller,
   openSession, openSessionFinal, backToChat, onArchivedCurrent,
   pinSession, unpinSession, archiveSession, unarchiveSession,
   renameSession, promoteSession, chooseWorkspace,
@@ -274,14 +278,19 @@ export function ResearchSidebarBrowser({
     promoteSession,
   })
 
+  const sectionScroller = useSectionScroller()
+  const [openMenuSessionId, setOpenMenuSessionId] = useState<SessionId | null>(null)
+  const addWorkspace = (): void => { if (guardLeave === undefined || guardLeave()) actions.runSafe(chooseWorkspace) }
+  const copySessionId = (id: SessionId): void => {
+    const clipboard = typeof navigator === 'undefined' ? undefined : navigator.clipboard
+    if (clipboard === undefined) { pushUiNotice(t('sidebarCopyIdFailed')); return }
+    void clipboard.writeText(id).then(() => { pushUiNotice(t('sidebarCopiedId')) }, () => { pushUiNotice(t('sidebarCopyIdFailed')) })
+  }
+
   const showWorkspaceBar = workspacesState.items.length > 1
   const searchToggleButton = (
     <Tooltip label={t('sidebarSearchAria')} side="bottom" delayMs={500}>
-      <button
-        type="button"
-        className={css.tinyIconBtn}
-        data-testid="research-sidebar-search-toggle"
-        aria-label={t('sidebarSearchAria')}
+      <button type="button" className={css.tinyIconBtn} data-testid="research-sidebar-search-toggle" aria-label={t('sidebarSearchAria')}
         onClick={() => {
           setSearchOpen((prev) => {
             const next = !prev
@@ -290,23 +299,31 @@ export function ResearchSidebarBrowser({
             return next
           })
         }}
-      >
-        <IconSearchOutlineRegular size={13} />
-      </button>
+      ><IconSearchOutlineRegular size={13} /></button>
     </Tooltip>
+  )
+  const singleWsTools = (
+    <span className={css.sectionHeaderLeft}>
+      <Tooltip label={t('sidebarWorkspaceAdd')} side="bottom" delayMs={500}>
+        <button type="button" className={css.tinyIconBtn} data-testid="research-sidebar-add-workspace" aria-label={t('sidebarWorkspaceAdd')} onClick={addWorkspace}>
+          <IconFolderOpenOutlineRegular size={13} />
+        </button>
+      </Tooltip>
+      {searchToggleButton}
+    </span>
   )
 
   const renderMenu = (item: BrowserSessionRow, section: 'active' | 'delivered' | 'other'): ReactNode => (
     <SidebarRowMenu
-      pinned={item.pinned}
-      section={section}
-      promoteDisabled={actions.promotingId === item.id}
-      t={t}
+      pinned={item.pinned} section={section} open={openMenuSessionId === item.id}
+      onOpenChange={(next) => { setOpenMenuSessionId(next ? item.id : (openMenuSessionId === item.id ? null : openMenuSessionId)) }}
+      promoteDisabled={actions.promotingId === item.id} t={t}
       onOpenChat={() => { openChat(item.id) }}
       onOpenFinal={section === 'delivered' && item.projection?.deliveredPath !== null ? () => { openReport(item) } : undefined}
       onPromote={section === 'other' ? () => { actions.runPromote(item.id) } : undefined}
       onTogglePin={() => { actions.togglePin(item) }}
       onStartRename={() => { actions.startRename(item) }}
+      onCopySessionId={() => { copySessionId(item.id) }}
       onArchive={() => { actions.requestArchive(item) }}
     />
   )
@@ -331,10 +348,7 @@ export function ResearchSidebarBrowser({
           searchToggle={searchToggleButton}
           t={t}
           onSelect={selectWorkspacePath}
-          onAdd={() => {
-            if (guardLeave !== undefined && !guardLeave()) return
-            actions.runSafe(chooseWorkspace)
-          }}
+          onAdd={addWorkspace}
         />
       )}
 
@@ -377,9 +391,11 @@ export function ResearchSidebarBrowser({
         sweeping={actions.sweeping}
         promotingId={actions.promotingId}
         canRestore={unarchiveSession !== undefined}
-        searchToggleButton={searchToggleButton}
+        searchToggleButton={singleWsTools}
+        scrollerRef={sectionScroller.bindScrollerRef}
         t={t}
         renderMenu={renderMenu}
+        onRowContextMenu={(id) => { setOpenMenuSessionId(id) }}
         onOpenChat={openChat}
         onOpenReport={openReport}
         onToggleOther={() => { setOtherExpanded((prev) => !prev) }}

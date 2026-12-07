@@ -19,6 +19,7 @@ import {
 } from '../lib/run/evidence-card.ts'
 import { formatEvidenceMention } from '../lib/events/research-references.ts'
 import type { CockpitLocaleKey } from './locales/zh-cockpit.ts'
+import { inlineMentionPayloadOf, useOptionalDraft } from './research-final/prefill.ts'
 import css from './ResearchEvidenceTab.module.css'
 
 const BUILTIN_LENS_IDS = new Set([
@@ -48,6 +49,7 @@ export function ResearchEvidenceTab(props: ResearchEvidenceTabProps): ReactNode 
   const [inserted, setInserted] = useState(false)
   const feedbackTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const inputActions = (props as { inputActions?: InputActions }).inputActions
+  const currentDraft = useOptionalDraft(props)
 
   useEffect(() => () => {
     if (feedbackTimerRef.current !== null) clearTimeout(feedbackTimerRef.current)
@@ -152,7 +154,7 @@ export function ResearchEvidenceTab(props: ResearchEvidenceTabProps): ReactNode 
   const insertRef = (): void => {
     if (inputActions === undefined) return
     const span = inputActions.captureInsertion()
-    if (!inputActions.insertText(`${mentionText} `, span)) return
+    if (!inputActions.insertText(inlineMentionPayloadOf(currentDraft, mentionText), span)) return
     // BUG-654：插入成功即退出全屏——否则全屏遮罩继续盖住输入框与左栏，用户看不到刚填的草稿。
     if (tab.sidebar?.fullscreen === true) props.toggleFullscreen?.()
     setInserted(true)

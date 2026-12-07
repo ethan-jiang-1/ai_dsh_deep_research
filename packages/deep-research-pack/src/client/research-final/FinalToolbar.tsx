@@ -89,6 +89,7 @@ export interface FinalToolbarProps {
   readonly stateWarn: boolean
   readonly draftToggleLabel: string | null
   readonly isFullscreen: boolean
+  readonly isCompactViewport?: boolean
   readonly showTocToggle?: boolean
   readonly showClaimsTab?: boolean
   readonly versions?: number
@@ -108,7 +109,7 @@ export interface FinalToolbarProps {
 export function FinalToolbar(props: FinalToolbarProps): ReactNode {
   const {
     displayedPath, view, showingBrief = false, showingReader, hasBrief = false, hasReader, hasAudit, claimsCount,
-    stateText, stateWarn, draftToggleLabel, isFullscreen, showTocToggle, showClaimsTab = true, versions = 0, availableVersions, shownVersion = null, onSelectVersion,
+    stateText, stateWarn, draftToggleLabel, isFullscreen, isCompactViewport = false, showTocToggle, showClaimsTab = true, versions = 0, availableVersions, shownVersion = null, onSelectVersion,
     onChangeView, onToggleDraft, onToggleToc, onOpenSplitStatus, onOpenProcess, onExportHtml, onToggleFullscreen, t,
   } = props
   const versionOptions = availableVersions !== undefined
@@ -191,18 +192,20 @@ export function FinalToolbar(props: FinalToolbarProps): ReactNode {
           </Button>
         </Tooltip>
       )}
-      <Tooltip label={t('finalSplitReview')} side="bottom">
-        <Button
-          variant="ghost"
-          size="sm"
-          className={css.splitReviewBtn ?? ''}
-          aria-label={t('finalSplitReview')}
-          onClick={onOpenSplitStatus}
-        >
-          <IconCompareSplitOutlineRegular size={14} />
-          <span className={css.splitReviewLabel}>{t('finalSplitReview')}</span>
-        </Button>
-      </Tooltip>
+      {!isCompactViewport && (
+        <Tooltip label={t('finalSplitReview')} side="bottom">
+          <Button
+            variant="ghost"
+            size="sm"
+            className={css.splitReviewBtn ?? ''}
+            aria-label={t('finalSplitReview')}
+            onClick={onOpenSplitStatus}
+          >
+            <IconCompareSplitOutlineRegular size={14} />
+            <span className={css.splitReviewLabel}>{t('finalSplitReview')}</span>
+          </Button>
+        </Tooltip>
+      )}
       {hasBrief && onExportHtml !== undefined && (
         <Tooltip label={t('finalExportHtml')} side="bottom">
           <Button
@@ -225,10 +228,10 @@ export function FinalToolbar(props: FinalToolbarProps): ReactNode {
           data-testid="final-back-to-chat"
           onClick={onToggleFullscreen}
         >
-          {t('finalBackToSplitChat')}
+          {t(isCompactViewport ? 'finalBackToChat' : 'finalBackToSplitChat')}
         </Button>
       )}
-      {onToggleFullscreen !== undefined && (
+      {onToggleFullscreen !== undefined && !(isCompactViewport && isFullscreen) && (
         <Tooltip label={isFullscreen ? t('finalExitFullscreen') : t('finalEnterFullscreen')} side="bottom">
           <Button
             variant="ghost"

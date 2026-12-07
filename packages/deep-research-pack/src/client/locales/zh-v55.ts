@@ -36,6 +36,7 @@ export const zhV55 = {
   finalVersionSwitchAria: '切换报告版本',
   finalVersionOption: 'v{version}',
   finalBackToSplitChat: '← 返回对话分屏',
+  finalBackToChat: '← 返回对话',
   startOutcomeLandscape: '全景图 + 阵营表',
   startOutcomeDiligence: '反证清单 + 边界',
   startOutcomeCompare: '口径对齐矩阵',

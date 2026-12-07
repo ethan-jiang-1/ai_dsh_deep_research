@@ -17,7 +17,7 @@ import type { TranslateNS } from '@deepseek-ai/dsh-client-ui-slots'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import type { ActivityRow } from '../../lib/events/activity-fold.ts'
 import type { MemberActivitySummary } from '../../lib/events/member-activity.ts'
-import type { DerivedTeamMember } from '../../lib/events/team-members.ts'
+import { canOpenMemberSession, type DerivedTeamMember } from '../../lib/events/team-members.ts'
 import css from './status.module.css'
 
 function renderActivityGlyph(rawIcon: string): ReactNode {
@@ -101,7 +101,7 @@ export function StatusActivitySection(props: StatusActivitySectionProps): ReactN
                       </span>
                     </span>
                   )}
-                  headerAccessory={observedSessionId !== undefined && openMember !== undefined ? (
+                  headerAccessory={observedSessionId !== undefined && openMember !== undefined && canOpenMemberSession(m) ? (
                     <button
                       type="button"
                       className={css.memberJumpBtn}

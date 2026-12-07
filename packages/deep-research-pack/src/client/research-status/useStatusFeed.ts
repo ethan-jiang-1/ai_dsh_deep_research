@@ -25,7 +25,7 @@ import { runHealthOf } from '../../lib/run/health.ts'
 import { isRerunPendingDelivery, runVersionFaceOf, type RunVersionFace } from '../../lib/run/run-version.ts'
 import { parseReadinessDeclaration, readinessOfSources, reviewVerdictOf, type ReviewVerdict } from '../../lib/review/review-readiness.ts'
 import type { TeamProjection } from '@deepseek-ai/dsh-agent-team/client'
-import { deriveTeamMembers, type DerivedTeamMember } from '../../lib/events/team-members.ts'
+import { canOpenMemberSession, deriveTeamMembers, type DerivedTeamMember } from '../../lib/events/team-members.ts'
 import { useMemberActivity } from './useMemberActivity.ts'
 import { ABSENT_READS, INITIAL_STATUS_FEED_STATE, reduceStatusFeed } from './status-state.ts'
 import { useObservedSessionId } from '../session-observation.ts'
@@ -121,7 +121,7 @@ export function useStatusFeed(props: ResearchStatusTabProps): StatusFeed {
   )
   // external 子代理没有本地子会话（0.2.2 projection-types 契约），不发起 session/follow。
   const memberIds = members
-    .filter((m) => m.mode !== 'external')
+    .filter(canOpenMemberSession)
     .map((m) => m.id)
     .sort()
     .join(',')

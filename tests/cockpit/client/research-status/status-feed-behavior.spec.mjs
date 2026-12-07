@@ -863,3 +863,28 @@ test('0.2.2 subagentCatalog：external 成员不发起 follow；subagent/not-fou
     console.error = origError
   }
 })
+
+// 负例留证 2026-12-07：BUG-711——外部子代理（mode='external'）在 StatusActivitySection 仍渲染本地子会话跳转按钮；红配方：去掉 StatusActivitySection 的 canOpenMemberSession 过滤 → BUG-711 用例红。
+test('BUG-711 StatusActivitySection：外部子代理（mode="external"）不得渲染本地子会话跳转按钮', async () => {
+  const { StatusActivitySection } = await import('../../../../packages/deep-research-pack/src/client/research-status/StatusActivitySection.tsx')
+  const statusView = render(createElement(StatusActivitySection, /** @type {any} */ ({
+    observedSessionId: 'lead-1',
+    rows: [],
+    activityDotState: 'ongoing',
+    activityRunning: true,
+    members: [
+      { id: 'ext-1', name: 'external-scout', phase: 'active', running: true, mode: 'external' },
+      { id: 'loc-1', name: 'local-scout', phase: 'active', running: true, mode: 'continuable' },
+    ],
+    memberSummaries: {},
+    openMember: () => {},
+    t: tZh,
+  })))
+  try {
+    const jumpBtns = [...statusView.container.querySelectorAll('[data-testid="status-open-member"]')]
+    assert.equal(jumpBtns.length, 1, 'BUG-711：external 子代理不得渲染 status-open-member 按钮')
+    assert.match(jumpBtns[0]?.getAttribute('aria-label') ?? '', /local-scout/)
+  } finally {
+    statusView.unmount()
+  }
+})

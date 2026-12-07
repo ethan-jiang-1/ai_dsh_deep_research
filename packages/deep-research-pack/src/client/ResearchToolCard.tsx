@@ -19,7 +19,7 @@ import type { PropsLocale } from '@deepseek-ai/dsh-client-ui-slots'
 import type { ToolCallViewProps } from '@deepseek-ai/dsh-client-ui-tool/client'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import { cardStateOf, cardTitleOf, parseArgsObject, toolResultBodyOf } from '../lib/events/tool-card.ts'
-import { deriveTeamMembers, matchCatalogMember, type SubagentCatalogEntryLike } from '../lib/events/team-members.ts'
+import { canOpenMemberSession, deriveTeamMembers, matchCatalogMember, type SubagentCatalogEntryLike } from '../lib/events/team-members.ts'
 import css from './ResearchToolCard.module.css'
 
 export interface ResearchToolCardInjected {
@@ -134,7 +134,7 @@ export function ResearchToolCard(props: ResearchToolCardProps): ReactNode {
                 {richBody.mode === 'teammate' ? props.t('toolRoleTeammate') : props.t('toolRoleWorker')}
               </Tag>
               {richBody.waveHint !== null && <Tag tone="neutral">{richBody.waveHint}</Tag>}
-              {matchedMember !== undefined && props.openMember !== undefined && props.sessionId !== undefined && (
+              {matchedMember !== undefined && canOpenMemberSession(matchedMember) && props.openMember !== undefined && props.sessionId !== undefined && (
                 <Button
                   variant="ghost"
                   size="sm"

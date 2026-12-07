@@ -161,7 +161,7 @@
 | events | `events/research-projection` | `tests/cockpit/lib/events/research-projection.spec.mjs`<br>`tests/cockpit/lib/run/showcase-fixture.spec.mjs`<br>`tests/pack/contract/host-projection-plugin.spec.mjs` |
 | events | `events/research-references` | `tests/cockpit/lib/events/research-references.spec.mjs` |
 | events | `events/stream-failure` | `tests/run/shared/stream-failure.spec.mjs` |
-| events | `events/team-members` | `tests/cockpit/lib/events/team-members.spec.mjs` |
+| events | `events/team-members` | `tests/cockpit/client/final-studio-r2.spec.mjs`<br>`tests/cockpit/lib/events/team-members.spec.mjs` |
 | events | `events/tool-card` | `tests/cockpit/client/final-studio-r2.spec.mjs`<br>`tests/cockpit/shared/i18n.spec.mjs`<br>`tests/run/harness/replay-fixtures.spec.mjs`<br>`tests/run/shared/tool-card.spec.mjs` |
 | method-library | `method-library/library-fold` | `tests/cockpit/client/method-library/locales.spec.mjs`<br>`tests/cockpit/client/method-library/method-library-state-machine.spec.mjs`<br>`tests/cockpit/client/method-library/method-library-views.spec.mjs`<br>`tests/cockpit/lib/method-library/library-fold.spec.mjs`<br>`tests/cockpit/lib/method-library/library-heading-codec.spec.mjs`<br>`tests/cockpit/lib/method-library/library-heading-consistency.spec.mjs`<br>`tests/cockpit/lib/method-library/method-library-write.spec.mjs`<br>`tests/cockpit/lib/run/receipt-fold.spec.mjs`<br>`tests/contracts/skill-parser-contract.spec.mjs`<br>`tests/pack/contract/method-library-tool-defaults.spec.mjs`<br>`tests/run/gates/text-encoding-equivalence.spec.mjs` |
 | method-library | `method-library/method-draft` | `tests/cockpit/client/method-library/method-library-state-machine.spec.mjs`<br>`tests/cockpit/lib/method-library/method-draft.spec.mjs` |
@@ -206,7 +206,7 @@
 | shared | `shared/text-fold` | `tests/cockpit/lib/run/artifact-content.spec.mjs`<br>`tests/cockpit/lib/shared/text-fold.spec.mjs` |
 | workspace | `workspace/research-defaults` | `tests/cockpit/client/research-commands-shortcuts.spec.mjs`<br>`tests/cockpit/lib/method-library/library-fold.spec.mjs`<br>`tests/cockpit/lib/workspace/research-defaults-property.spec.mjs`<br>`tests/cockpit/shared/client-pure-logic.spec.mjs`<br>`tests/cockpit/shared/defaults-ui.spec.mjs`<br>`tests/pack/defaults/defaults-command.spec.mjs`<br>`tests/pack/defaults/defaults-effect.spec.mjs`<br>`tests/pack/defaults/research-defaults.spec.mjs` |
 | workspace | `workspace/runs-catalog` | `tests/cockpit/lib/workspace/runs-catalog.spec.mjs` |
-| workspace | `workspace/sidebar-partition` | `tests/cockpit/client/research-bugs-640-656.spec.mjs`<br>`tests/cockpit/lib/workspace/sidebar-partition.spec.mjs` |
+| workspace | `workspace/sidebar-partition` | `tests/cockpit/client/research-bugs-640-656.spec.mjs`<br>`tests/cockpit/client/research-sidebar.spec.mjs`<br>`tests/cockpit/lib/workspace/sidebar-partition.spec.mjs` |
 | workspace | `workspace/start-card` | `tests/cockpit/lib/workspace/start-card.spec.mjs` |
 | workspace | `workspace/workspace-title` | `tests/cockpit/lib/workspace/workspace-title.spec.mjs` |
 
@@ -290,7 +290,7 @@
 | research-status | `research-status/ProtocolCard` | `tests/cockpit/client/research-status/protocol-radar.spec.mjs`<br>`tests/cockpit/shared/v55-studio-contracts.spec.mjs` |
 | research-status | `research-status/QualityRadar` | `tests/cockpit/client/research-status/protocol-radar.spec.mjs`<br>`tests/cockpit/client/research-status/radar-interactive.spec.mjs`<br>`tests/cockpit/shared/v55-studio-contracts.spec.mjs` |
 | research-status | `research-status/status-state` | `tests/cockpit/client/research-status/status-state.spec.mjs`<br>`tests/cockpit/lib/events/status-feed.spec.mjs`<br>`tests/cockpit/shared/v55-studio-contracts.spec.mjs` |
-| research-status | `research-status/StatusActivitySection` | — |
+| research-status | `research-status/StatusActivitySection` | `tests/cockpit/client/research-status/status-feed-behavior.spec.mjs` |
 | research-status | `research-status/StatusRecoveryBanners` | `tests/cockpit/shared/v55-studio-contracts.spec.mjs` |
 | research-status | `research-status/TrackRail` | `tests/cockpit/client/research-status/protocol-radar.spec.mjs` |
 | research-status | `research-status/types` | — |
@@ -317,6 +317,7 @@
 | (root) | `session-observation` | `tests/cockpit/client/host-capability-matrix.spec.mjs`<br>`tests/cockpit/client/research-bugs-640-656.spec.mjs` |
 | (root) | `session-start-ownership` | `tests/cockpit/client/host-capability-matrix.spec.mjs`<br>`tests/cockpit/client/research-bugs-640-656.spec.mjs`<br>`tests/cockpit/shared/research-bugs-657-679.spec.mjs` |
 | (root) | `session-stream-store` | `tests/cockpit/client/session-stream-store.spec.mjs` |
+| (root) | `sidebar-scroll-handoff` | `tests/cockpit/client/research-sidebar.spec.mjs` |
 | (root) | `SidebarBrowserSections` | — |
 | (root) | `SidebarRowMenu` | — |
 | (root) | `StartCard` | `tests/cockpit/client/start-card.spec.mjs` |

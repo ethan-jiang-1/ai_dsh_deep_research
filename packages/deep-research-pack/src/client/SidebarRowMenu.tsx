@@ -8,6 +8,7 @@ import {
   IconBrowseOutlineRegular,
   IconChevronDownOutlineRegular,
   IconCloseFillRegular,
+  IconCopyOutlineRegular,
   IconEditOutlineRegular,
   IconEllipsisOutlineRegular,
   IconFolderCloseRegular,
@@ -22,11 +23,14 @@ import {
   type MenuEntry,
 } from '@deepseek-ai/dsh-client-ui-primitives'
 import type { PropsLocale } from '@deepseek-ai/dsh-client-ui-slots'
+import { distinguishingWorkspaceLabels } from '../lib/workspace/sidebar-partition.ts'
 import css from './ResearchSidebarBrowser.module.css'
 
 export interface SidebarRowMenuProps {
   readonly pinned: boolean
   readonly section: 'active' | 'delivered' | 'other'
+  readonly open?: boolean | undefined
+  readonly onOpenChange?: ((open: boolean) => void) | undefined
   readonly promoteDisabled?: boolean | undefined
   readonly t: PropsLocale<'deepResearchPack'>['t']
   readonly onOpenChat: () => void
@@ -34,13 +38,16 @@ export interface SidebarRowMenuProps {
   readonly onPromote?: (() => void) | undefined
   readonly onTogglePin: () => void
   readonly onStartRename: () => void
+  readonly onCopySessionId?: (() => void) | undefined
   readonly onArchive: () => void
 }
 
-/** 单行「…」菜单：直接驱动原生置顶、重命名、归档、阅读简报或零弹窗深挖。 */
+/** 单行「…」/右键操作菜单：直接驱动原生置顶、重命名、复制会话 ID、归档、阅读简报或零弹窗深挖。 */
 export function SidebarRowMenu({
   pinned,
   section,
+  open: controlledOpen,
+  onOpenChange,
   promoteDisabled = false,
   t,
   onOpenChat,
@@ -48,9 +55,15 @@ export function SidebarRowMenu({
   onPromote,
   onTogglePin,
   onStartRename,
+  onCopySessionId,
   onArchive,
 }: SidebarRowMenuProps): ReactNode {
-  const [open, setOpen] = useState(false)
+  const [localOpen, setLocalOpen] = useState(false)
+  const open = controlledOpen ?? localOpen
+  const setOpen = (next: boolean): void => {
+    if (onOpenChange !== undefined) onOpenChange(next)
+    else setLocalOpen(next)
+  }
   const items: MenuEntry[] = []
   if (section === 'delivered' && onOpenFinal !== undefined) {
     items.push({ id: 'open-final', label: t('sidebarMenuOpenBrief'), icon: <IconBrowseOutlineRegular size={14} /> })
@@ -71,6 +84,9 @@ export function SidebarRowMenu({
     icon: pinned ? <IconPinFillRegular size={14} /> : <IconPinOutlineRegular size={14} />,
   })
   items.push({ id: 'rename', label: t('sidebarMenuRename'), icon: <IconEditOutlineRegular size={14} /> })
+  if (onCopySessionId !== undefined) {
+    items.push({ id: 'copy-id', label: t('sidebarMenuCopyId'), icon: <IconCopyOutlineRegular size={14} /> })
+  }
   items.push({ type: 'separator', id: 'sep-2' })
   items.push({ id: 'archive', label: t('sidebarMenuArchive'), icon: <IconArchiveOutlineRegular size={14} /> })
 
@@ -86,6 +102,7 @@ export function SidebarRowMenu({
         else if (id === 'promote') onPromote?.()
         else if (id === 'pin') onTogglePin()
         else if (id === 'rename') onStartRename()
+        else if (id === 'copy-id') onCopySessionId?.()
         else if (id === 'archive') onArchive()
       }}
       align="end"
@@ -100,7 +117,7 @@ export function SidebarRowMenu({
           aria-expanded={open}
           onClick={(event) => {
             event.stopPropagation()
-            setOpen((prev) => !prev)
+            setOpen(!open)
           }}
         >
           <IconEllipsisOutlineRegular size={14} />
@@ -285,7 +302,7 @@ export interface SidebarWorkspaceBarProps {
   readonly onAdd: () => void
 }
 
-/** 多工作区轻量切换条（单工作区时不渲染）。 */
+/** 多工作区轻量切换条（单工作区时不渲染；同名工作区展示最短区分路径后缀，BUG-704）。 */
 export function SidebarWorkspaceBar({
   workspaces,
   selectedPath,
@@ -295,9 +312,11 @@ export function SidebarWorkspaceBar({
   onAdd,
 }: SidebarWorkspaceBarProps): ReactNode {
   const [open, setOpen] = useState(false)
-  const label = selectedPath === null
+  const displayLabels = distinguishingWorkspaceLabels(workspaces)
+  const selectedWs = selectedPath === null ? undefined : workspaces.find((ws) => ws.path === selectedPath)
+  const label = selectedWs === undefined
     ? t('sidebarWorkspaceAll')
-    : (workspaces.find((ws) => ws.path === selectedPath)?.title ?? t('sidebarWorkspaceAll'))
+    : (displayLabels.get(selectedWs.path) ?? selectedWs.title)
   return (
     <div className={css.wsBar}>
       <Menu
@@ -306,7 +325,11 @@ export function SidebarWorkspaceBar({
         onClose={() => { setOpen(false) }}
         items={[
           { id: '__all__', label: t('sidebarWorkspaceAll'), icon: <IconFolderCloseRegular size={14} /> },
-          ...workspaces.map((ws) => ({ id: ws.path, label: ws.title, icon: <IconFolderCloseRegular size={14} /> })),
+          ...workspaces.map((ws) => ({
+            id: ws.path,
+            label: displayLabels.get(ws.path) ?? ws.title,
+            icon: <IconFolderCloseRegular size={14} />,
+          })),
           { type: 'separator', id: 'sep-ws' },
           { id: '__add__', label: t('sidebarWorkspaceAdd'), icon: <IconSparkleRegular size={14} /> },
         ]}
@@ -325,6 +348,7 @@ export function SidebarWorkspaceBar({
             type="button"
             className={css.wsPickerBtn}
             data-testid="research-sidebar-ws-picker"
+            title={selectedWs?.path ?? label}
             onClick={() => { setOpen((prev) => !prev) }}
           >
             <IconFolderCloseRegular size={13} />

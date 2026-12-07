@@ -650,3 +650,53 @@ test('BUG-697 ResearchFinalTab Studio Mode：主工具栏不重复核查清单�
   )
   cleanup()
 })
+
+// 负例留证 2026-12-07：BUG-711——外部子代理（mode: 'external'）在 ResearchToolCard / StatusActivitySection / ResearchGraphTab 仍渲染失效的本地子会话跳转按钮；红配方：去掉 canOpenMemberSession 过滤 → BUG-711 用例红。
+test('BUG-711 ResearchToolCard / team-members：外部子代理（mode="external"）不得渲染本地子会话跳转按钮', async () => {
+  const teamMod = await import('../../../packages/deep-research-pack/src/lib/events/team-members.ts')
+
+  assert.equal(typeof teamMod.canOpenMemberSession, 'function', 'BUG-711：team-members 必须导出共享谓词 canOpenMemberSession')
+  assert.equal(teamMod.canOpenMemberSession({ mode: 'external' }), false, 'external 子代理不可作为本地子会话打开')
+  assert.equal(teamMod.canOpenMemberSession({ mode: 'continuable' }), true, 'continuable 子代理可打开')
+  assert.equal(teamMod.canOpenMemberSession({}), true, '未声明 mode 的传统本地队员保持可打开')
+
+  try {
+    const makeToolProps = (/** @type {string} */ name, /** @type {string} */ mode, /** @type {string} */ id) => ({
+      sessionId: 'lead-1',
+      toolName: 'spawn_teammate',
+      block: {
+        kind: 'tool-result',
+        call: { id: `tc-${id}`, name: 'spawn_teammate', argsRaw: JSON.stringify({ name, prompt: 'check' }) },
+        result: { kind: 'success', text: 'spawned' },
+      },
+      useSessions: (/** @type {(s: any) => any} */ sel) => sel({
+        projectionsBySession: {
+          'lead-1': { values: { subagentCatalog: [{ id, name, mode }] } },
+        },
+      }),
+      openMember: () => {},
+      t: tZh,
+    })
+    const extToolView = render(createElement(ResearchToolCard, /** @type {any} */ (makeToolProps('external-scout', 'external', 'ext-1'))))
+    const extToggle = extToolView.container.querySelector('[role="button"], button')
+    if (extToggle) fireEvent.click(extToggle)
+    assert.ok(extToolView.container.querySelector('[data-testid="tool-card-delegation"]'), 'delegation 卡片应展开')
+    assert.equal(
+      extToolView.container.querySelector('[data-testid="tool-card-open-member"]') === null,
+      true,
+      'BUG-711：external 子代理的派发工具卡不得渲染 tool-card-open-member 按钮',
+    )
+    cleanup()
+
+    const locToolView = render(createElement(ResearchToolCard, /** @type {any} */ (makeToolProps('local-scout', 'continuable', 'loc-1'))))
+    const locToggle = locToolView.container.querySelector('[role="button"], button')
+    if (locToggle) fireEvent.click(locToggle)
+    assert.ok(locToolView.container.querySelector('[data-testid="tool-card-delegation"]'), 'delegation 卡片应展开')
+    assert.ok(
+      locToolView.container.querySelector('[data-testid="tool-card-open-member"]'),
+      'BUG-711：continuable 本地队员的派发工具卡必须正常渲染 tool-card-open-member 按钮',
+    )
+  } finally {
+    cleanup()
+  }
+})

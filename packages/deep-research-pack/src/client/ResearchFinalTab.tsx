@@ -85,6 +85,7 @@ export function ResearchFinalTab(props: ResearchFinalTabProps): ReactNode {
 
   const [rootEl, setRootEl] = useState<HTMLDivElement | null>(null)
   const rootWidth = useContainerWidth(rootEl)
+  const isCompactViewport = rootWidth !== null ? rootWidth < 768 : (typeof window !== 'undefined' && window.innerWidth < 768)
   const studioActive = isFullscreen && (rootWidth === null || rootWidth >= 960)
   const [bodyEl, setBodyEl] = useState<HTMLDivElement | null>(null)
   const [text, setText] = useState<string | null>(null)
@@ -455,7 +456,7 @@ export function ResearchFinalTab(props: ResearchFinalTabProps): ReactNode {
         stateText={state}
         stateWarn={stateWarn}
         draftToggleLabel={draftToggleLabel}
-        isFullscreen={isFullscreen} showClaimsTab={!studioActive}
+        isFullscreen={isFullscreen} isCompactViewport={isCompactViewport} showClaimsTab={!studioActive}
         showTocToggle={!studioActive && view !== 'claims' && !showingBrief}
         versions={versions}
         availableVersions={availableVersions}

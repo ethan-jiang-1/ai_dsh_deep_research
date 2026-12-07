@@ -149,7 +149,8 @@ export function partitionSidebarSessions<T extends SidebarSessionItem>(
       if (kind === 'draft') continue
       const titleMatch = item.title.toLowerCase().includes(query)
       const slugMatch = (item.projection?.slug ?? '').toLowerCase().includes(query)
-      if (!titleMatch && !slugMatch) continue
+      const idMatch = item.id.toLowerCase().includes(query)
+      if (!titleMatch && !slugMatch && !idMatch) continue
     }
 
     if (isArchived) {
@@ -218,4 +219,34 @@ export function formatRelativeTime(
   if (diff < HOUR_MS) return labels.minutes.replace('{n}', String(Math.floor(diff / MINUTE_MS)))
   if (diff < DAY_MS) return labels.hours.replace('{n}', String(Math.floor(diff / HOUR_MS)))
   return labels.days.replace('{n}', String(Math.floor(diff / DAY_MS)))
+}
+
+/**
+ * 对齐 DSH 0.2.2 `ui-workspace` 路径消歧算法（BUG-704）：
+ * 当多个工作区共享相同标题时，为每个重名项计算最短可区分尾部路径段（保留原生分隔符）；
+ * 标题唯一的工作区保持原样不附加后缀。
+ */
+export function distinguishingWorkspaceLabels(
+  workspaces: readonly { readonly path: string; readonly title: string }[],
+): ReadonlyMap<string, string> {
+  const rows = workspaces.map((ws) => ({ ...ws, parts: ws.path.split(/([\\/])/) }))
+  const suffixOf = (parts: readonly string[], count: number): string => parts.slice(-(2 * count - 1)).join('')
+  const result = new Map<string, string>()
+  for (const row of rows) {
+    const peers = rows.filter((other) => other !== row && other.title === row.title)
+    if (peers.length === 0) {
+      result.set(row.path, row.title)
+      continue
+    }
+    let count = 1
+    while (
+      2 * count - 1 < row.parts.length
+      && (suffixOf(row.parts, count) === '' || peers.some((peer) => suffixOf(peer.parts, count) === suffixOf(row.parts, count)))
+    ) {
+      count += 1
+    }
+    const suffix = suffixOf(row.parts, count)
+    result.set(row.path, suffix === '' ? row.title : suffix)
+  }
+  return result
 }

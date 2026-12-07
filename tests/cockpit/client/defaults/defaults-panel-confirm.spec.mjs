@@ -405,3 +405,33 @@ test('BUG-695 defaults.module.css & hub.module.css：窄容器/移动端全链 m
   assert.match(defCss, /\.footerActions\s*\{[^}]*flex-wrap:\s*wrap/, 'BUG-695：.footerActions 必须允许换行')
   assert.match(defCss, /\.controlAuthority\s*\{[^}]*flex:\s*0\s+1\s+128px/, 'BUG-695：.controlAuthority 必须允许窄屏收缩')
 })
+
+// 负例留证 2026-12-07：BUG-709——research-defaults.json 仅含未知字段锁死 DefaultsPanel 全部控件时，DefaultsButton 漏判 unknown-keys 而静默返回 null；红配方：从 DefaultsButton invalid 判定去掉 unknownKeysPresent → BUG-709 用例红。
+test('BUG-709 DefaultsButton：research-defaults.json 含未知字段锁死写入时必须显性渲染异常胶囊并在提示中说明字段', async () => {
+  const rtl = await loadRtl()
+  const { DefaultsButton } = await import('../../../../packages/deep-research-pack/src/client/defaults/DefaultsButton.tsx')
+  const store = createDefaultsStore({
+    readText: async () => JSON.stringify({ unknownFutureField: true }),
+    readLibrary: async () => ({ kind: 'absent', path: 'method-library.md' }),
+    listDir: async () => [{ type: 'file', name: 'research-defaults.json' }],
+    execute: async () => ({ ok: true, value: { result: { kind: 'success', text: '{}' } } }),
+  })
+  const view = rtl.render(createElement(DefaultsButton, /** @type {any} */ ({
+    sessionId: 's-unk',
+    store,
+    openConfig: () => {},
+    t,
+  })))
+  try {
+    const btn = await rtl.waitFor(() => {
+      const el = view.container.querySelector('[data-testid="deep-research-defaults"]')
+      if (!el) throw new Error('BUG-709：unknown-keys 锁死写入时 DefaultsButton 不得返回 null 静默隐身')
+      return el
+    })
+    assert.equal(btn.getAttribute('data-defaults-state'), 'invalid', 'BUG-709：未知字段锁写态胶囊应标 data-defaults-state="invalid"')
+    assert.match(btn.getAttribute('aria-label') ?? '', /unknownFutureField/, 'BUG-709：胶囊提示必须点出导致锁定的未知字段')
+  } finally {
+    rtl.cleanup()
+    store.dispose()
+  }
+})

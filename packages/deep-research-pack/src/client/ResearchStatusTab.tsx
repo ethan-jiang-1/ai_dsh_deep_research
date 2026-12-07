@@ -5,15 +5,7 @@
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import type { PropsLocale, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots'
-import {
-  Button,
-  IconWarningOutlineRegular,
-  SegmentedControl,
-  StateDot,
-  Tag,
-  TextShimmer,
-  type TagTone,
-} from '@deepseek-ai/dsh-client-ui-primitives'
+import { Button, IconWarningOutlineRegular, SegmentedControl, StateDot, Tag, TextShimmer, type TagTone } from '@deepseek-ai/dsh-client-ui-primitives'
 import { deriveSteps } from '../lib/run/run-fold.ts'
 import { assertNever } from '../lib/run/artifact-read.ts'
 import { foldHitlPending, type HitlState } from '../lib/events/hitl-fold.ts'
@@ -32,6 +24,7 @@ import { blueprintTracksOf, collectStatusNotices, criticHealingStateOf, planIssu
 import { useStatusFeed } from './research-status/useStatusFeed.ts'
 import { ResearchGraphTab } from './ResearchGraphTab.tsx'
 import { useObservedSessionId } from './session-observation.ts'
+import { appendPayloadOf, useOptionalDraft } from './research-final/prefill.ts'
 import css from './research-status/status.module.css'
 export type { FollowTarget, JournalFrame, RequestedStatusViewStore, ResearchStatusTabInjected, ResearchStatusTabProps, ResearchStatusTitleInjected, StatusViewRequest } from './research-status/types.ts'
 
@@ -52,6 +45,7 @@ export function ResearchStatusTab(props: ResearchStatusTabProps): ReactNode {
     : undefined
   const isFullscreen = tabInfo?.sidebar?.fullscreen === true
   const inputActions = props.inputActions
+  const currentDraft = useOptionalDraft(props)
   const {
     rows, hitl, face, unbound, trust, kickoffHold, error, reads, reviewVerdict, scanSettled, retrying, retryFeedback, retry,
     memberSummaries, members, delivery, streamFailure, anchors, health, versionFace, receiptDangling,
@@ -235,11 +229,11 @@ export function ResearchStatusTab(props: ResearchStatusTabProps): ReactNode {
 
   const askLeadForStatus = useCallback((): void => {
     if (inputActions === undefined) return
-    const text = props.t('statusRecoveryAskPrompt')
+    const payload = appendPayloadOf(currentDraft, props.t('statusRecoveryAskPrompt'))
     const span = inputActions.captureInsertion()
-    if (!inputActions.insertText(text, span)) return
+    if (!inputActions.insertText(payload, span)) return
     if (isFullscreen) props.toggleFullscreen?.()
-  }, [inputActions, isFullscreen, props])
+  }, [currentDraft, inputActions, isFullscreen, props])
 
   const showViewToggle = trust.kind === 'bound' || subView === 'graph'
 

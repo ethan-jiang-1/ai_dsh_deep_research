@@ -78,6 +78,7 @@ import {
   clientSessionsOf,
   clientUiWorkspaceOf,
   clientWorkspacesOf,
+  subscribeConnectionResetOf,
 } from './dsh-seam.ts'
 import {
   CURRENT_SESSION_KEY, PRODUCT_WORKSPACE_KEY,
@@ -113,7 +114,9 @@ export function apply(ctx: ClientContext): void {
       requestedHubTab, openHubTab,
     } = createHubNavControl(layout, HUB_PANEL_ID, { onBackToChat: () => { exitRightFullscreenIfActive?.() } })
     const rawFollow = createFollow({ session: { follow: (input, signal) => remoteSession.follow({ address: input.address as never }, signal) } })
-    const streamStore = createSessionStreamStore(rawFollow)
+    const streamStore = createSessionStreamStore(rawFollow, {
+      subscribeConnectionReset: (listener) => subscribeConnectionResetOf(scoped, listener),
+    })
     const follow = streamStore.follow
     scoped.effect(() => () => streamStore.dispose(), 'deep-research-pack: session stream store')
 

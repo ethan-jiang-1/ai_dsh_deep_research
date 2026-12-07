@@ -4453,6 +4453,94 @@
       "oracleType": "canonical",
       "status": "closed",
       "redRecipe": "将 BriefView.module.css 网格退回 minmax(210px, 1fr) 或移除 .refButton 折行规则 → BUG-702 用例红"
+    },
+    {
+      "id": "BUG-703",
+      "mechanism": "SessionStreamStore 未拦截 DSH 0.2.2 RemoteStreamCarrierError 并在 connection/reset 后无缝重连，导致瞬态 WS 断连永久杀死主会话与 subagent 驾驶舱流并打红 client-load",
+      "guard": "tests/cockpit/client/session-stream-store.spec.mjs",
+      "oracleType": "structured",
+      "status": "closed",
+      "redRecipe": "移除 session-stream-store.ts 的 isRemoteStreamCarrierError / connection/reset 恢复循环 → BUG-703 用例红"
+    },
+    {
+      "id": "BUG-704",
+      "mechanism": "SidebarWorkspaceBar 多工作区切换器仅显示裸 ws.title，未对齐 DSH 0.2.2 最小区分路径后缀导致同名目录无法分辨",
+      "guard": "tests/cockpit/client/research-sidebar.spec.mjs",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "移除 SidebarWorkspaceBar 对 distinguishingWorkspaceLabels 的调用 → BUG-704 用例红"
+    },
+    {
+      "id": "BUG-705",
+      "mechanism": "partitionSidebarSessions 搜索仅匹配 title 与 slug，忽略 item.id 导致无法按 Session ID 检索会话",
+      "guard": "tests/cockpit/client/research-sidebar.spec.mjs",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "从 sidebar-partition.ts 搜索过滤去掉 item.id.toLowerCase().includes(query) → BUG-705 用例红"
+    },
+    {
+      "id": "BUG-706",
+      "mechanism": "SidebarBrowserSections 会话行缺失右键上下文菜单且 SidebarRowMenu 缺少「复制会话 ID」操作",
+      "guard": "tests/cockpit/client/research-sidebar.spec.mjs",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "移除 SidebarBrowserSections 的 onContextMenu 或 SidebarRowMenu 的 copy-id 菜单项 → BUG-706 用例红"
+    },
+    {
+      "id": "BUG-707",
+      "mechanism": "createRightbarNav 的 revealStatusTab 未发出 overview 视图切换请求，导致停留在内置推理脉络（graph）的 ResearchStatusTab 被困并隐藏 HITL 横幅与态势总览",
+      "guard": "tests/cockpit/client/research-bugs-640-656.spec.mjs",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "删掉 rightbar-nav.ts revealStatusTab 里的 emitStatusView('overview') → BUG-707 用例红"
+    },
+    {
+      "id": "BUG-708",
+      "mechanism": "ResearchSidebarBrowser 在单工作区默认态隐藏 SidebarWorkspaceBar 后未提供可见的「添加研究目录」按钮，形成 UI 死胡同",
+      "guard": "tests/cockpit/client/research-sidebar.spec.mjs",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "从单工作区头部工具组移除 research-sidebar-add-workspace 按钮 → BUG-708 用例红"
+    },
+    {
+      "id": "BUG-709",
+      "mechanism": "DefaultsButton 判定 invalid 漏掉 unknown-keys 告警，导致 research-defaults.json 含未知字段锁死 DefaultsPanel 全部控件时主输入框胶囊静默隐身",
+      "guard": "tests/cockpit/client/defaults/defaults-panel-confirm.spec.mjs",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "从 DefaultsButton.tsx invalid 判定去掉 unknownKeysPresent → BUG-709 用例红"
+    },
+    {
+      "id": "BUG-710",
+      "mechanism": "FinalToolbar 未区分移动端（<768px）自动全屏与桌面手动全屏，渲染死按钮「双栏对照」、重复全屏图标与失实「返回对话分屏」文案",
+      "guard": "tests/cockpit/client/research-final/final-studio-sub.spec.mjs",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "移除 FinalToolbar.tsx 的 isCompactViewport 条件分支 → BUG-710 用例红"
+    },
+    {
+      "id": "BUG-711",
+      "mechanism": "DSH 0.2.2 外部子代理（mode='external'）在 StatusActivitySection、ResearchToolCard 与 ResearchGraphTab 仍渲染失效的本地子会话跳转按钮",
+      "guard": "tests/cockpit/client/final-studio-r2.spec.mjs",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "从三处组件移除 canOpenMemberSession 过滤 → BUG-711 用例红"
+    },
+    {
+      "id": "BUG-712",
+      "mechanism": "ResearchStatusTab、ResearchGraphTab 与 ResearchEvidenceTab 向非空草稿插入自救询问或 @ 引用时未加前导分隔符直接粘连用户正文",
+      "guard": "tests/cockpit/client/research-final/prefill.spec.mjs",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "移除 prefill.ts inlineMentionPayloadOf 或在三处组件回退裸 insertText → BUG-712 用例红"
+    },
+    {
+      "id": "BUG-713",
+      "mechanism": "ResearchSidebarShell 用 NOOP_SECTION_SCROLLER 屏蔽了 DSH 0.2.2 侧栏 SectionScroller 滚轮接力协议，导致顶部导航区滚轮无法推动下方会话列表滚动",
+      "guard": "tests/cockpit/client/research-sidebar.spec.mjs",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "将 ResearchSidebarShell 退回 NOOP_SECTION_SCROLLER → BUG-713 用例红"
     }
   ]
 }

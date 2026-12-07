@@ -77,3 +77,11 @@ export function matchCatalogMember<T extends { readonly id: string; readonly nam
   if (target === '') return undefined
   return members.find((m) => m.name === target || m.id === target)
 }
+
+/**
+ * 判断子代理成员是否具备可打开的本地子会话（BUG-711 / DSH 0.2.2 契约）：
+ * `mode === 'external'` 的外部子代理没有本地可继续子会话，不发起 follow 也不渲染跳转按钮。
+ */
+export function canOpenMemberSession(member: { readonly mode?: string | undefined }): boolean {
+  return member.mode !== 'external'
+}

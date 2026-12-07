@@ -45,11 +45,26 @@ export function appendPayloadOf(currentDraft: string | null, copyText: string): 
   return `\n${copyText}`
 }
 
+/**
+ * 向草稿行内插入 `@drt_...` 研究引用时补齐前导与尾随空格（BUG-712）：
+ * 若当前草稿非空且末尾不是空白字符，前置一个 `' '` 避免与前文粘连破坏 `@` 引用边界。
+ */
+export function inlineMentionPayloadOf(currentDraft: string | null, mentionToken: string): string {
+  const lead = currentDraft !== null && currentDraft.length > 0 && !/\s$/.test(currentDraft) ? ' ' : ''
+  return `${lead}${mentionToken} `
+}
+
 /** 草稿投影选择器（Session 标准 props 的 `useInput` 结构子集）。 */
 export type DraftSelectorHook = (selector: (state: { readonly draft: string }) => string) => string | null
 
 /** 宿主没给 `useInput` 时的兜底：读不到草稿 = 决策层只会追加，永不整框替换。 */
 const EMPTY_DRAFT_HOOK: DraftSelectorHook = () => null
+
+/** 从会话页签 props 安全订阅可选 `useInput` 的当前草稿文本（零强转，供状态/图谱/证据页共用）。 */
+export function useOptionalDraft(props: { readonly useInput?: DraftSelectorHook | undefined }): string | null {
+  const hook = typeof props.useInput === 'function' ? props.useInput : EMPTY_DRAFT_HOOK
+  return hook((state) => state.draft)
+}
 
 /** 「填入草稿」需要的最小输入面（从页签体注入，便于单测）。 */
 export interface DraftPrefillOptions {
