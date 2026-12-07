@@ -292,19 +292,12 @@ try {
     })
   }
   const strictRes = runNodeNextTsc(false)
-  if (strictRes.status === 0) {
-    check(true, `外部 NodeNext 项目消费 ${typeSpecifiers.length} 个 exports.*.types 严格编译（skipLibCheck: false）通过`)
-  } else {
-    const strictDiag = `${strictRes.stdout ?? ''}${strictRes.stderr ?? ''}`.trim()
-    const hitsOurPkg = strictDiag.split('\n').some((line) => line.includes(pkgInstallDir) || line.includes(`node_modules/${pkg.name}/`) || line.includes('consume.ts'))
-    const fallbackRes = hitsOurPkg ? strictRes : runNodeNextTsc(true)
-    const fallbackDiag = `${fallbackRes.stdout ?? ''}${fallbackRes.stderr ?? ''}`.trim()
-    check(
-      !hitsOurPkg && fallbackRes.status === 0,
-      `外部 NodeNext 项目消费 ${typeSpecifiers.length} 个 exports.*.types 编译通过（skipLibCheck: true，排除外部第三方 lib 噪声）`,
-      (hitsOurPkg ? strictDiag : fallbackDiag).split('\n').slice(0, 6).join(' | '),
-    )
-  }
+  const strictDiag = `${strictRes.stdout ?? ''}${strictRes.stderr ?? ''}`.trim()
+  check(
+    strictRes.status === 0,
+    `外部 NodeNext 项目消费 ${typeSpecifiers.length} 个 exports.*.types 严格编译（skipLibCheck: false）通过`,
+    strictDiag.split('\n').slice(0, 6).join(' | '),
+  )
 } finally {
   rmSync(nodeNextTmp, { recursive: true, force: true })
 }

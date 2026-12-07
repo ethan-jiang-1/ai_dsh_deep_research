@@ -28,14 +28,24 @@ export function runPackLint() {
     note(gate, 'node_modules/oxlint 缺席（未装依赖或隔离副本）——跳过 live lint');
     return;
   }
-  const targets = [join(PACK, 'src'), join(ROOT, 'checks'), join(ROOT, 'tools'), join(ROOT, 'tests')];
-  const r = spawnSync(
-    process.execPath,
-    [oxlintBin, '-c', stagedConfigPath, ...targets],
-    { cwd: ROOT, encoding: 'utf8' },
-  );
-  if (r.status !== 0) {
-    const detail = `${r.stdout ?? ''}\n${r.stderr ?? ''}`.trim().split('\n').slice(0, 12).join('\n');
-    fail(gate, `oxlint 检查失败（exit ${String(r.status)}）：\n${detail}`);
+  const runs = [
+    [oxlintBin, '-c', stagedConfigPath, join(PACK, 'src')],
+    [
+      oxlintBin,
+      '-c',
+      stagedConfigPath,
+      '--report-unused-disable-directives-severity=error',
+      join(ROOT, 'checks'),
+      join(ROOT, 'tools'),
+      join(ROOT, 'tests'),
+    ],
+  ];
+  for (const args of runs) {
+    const r = spawnSync(process.execPath, args, { cwd: ROOT, encoding: 'utf8' });
+    if (r.status !== 0) {
+      const detail = `${r.stdout ?? ''}\n${r.stderr ?? ''}`.trim().split('\n').slice(0, 12).join('\n');
+      fail(gate, `oxlint 检查失败（exit ${String(r.status)}）：\n${detail}`);
+      return;
+    }
   }
 }

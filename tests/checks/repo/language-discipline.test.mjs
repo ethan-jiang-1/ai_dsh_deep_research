@@ -55,23 +55,26 @@ test('language-discipline 负控与正控自证：新增非 TS / 滞留过期 / 
     const write = seedValidRepo(scratch);
     assert.deepEqual(collectLanguageDisciplineViolations(scratch), [], '合法正控根目录必须零违例');
 
-    // 负控 1：新增未登记 .mjs / .js / .cjs / .sh
+    // 负控 1：新增未登记 .mjs / .MJS（大小写）/ .js / .cjs / .sh
     write('tests/new-stray.mjs');
+    write('tests/new-upper.MJS');
     write('packages/deep-research-pack/src/bad.js');
     write('tools/bad.cjs');
     write('tools/bad.sh');
     // 负控 2：legacy 清单保留磁盘不存在的过期条目
     write(LEGACY_TESTS_PATH, `${JSON.stringify({ files: ['tests/ghost.test.mjs', 'tests/sample.spec.mjs'] }, null, 2)}\n`);
-    // 负控 3：doctor.mjs 转发壳超过 10 行
+    // 负控 3：doctor.mjs 转发壳超过 10 行且未导入 ../lib/doctor.js
     write(DOCTOR_FORWARDER_PATH, `${Array.from({ length: 12 }, (_, i) => `// line ${i}`).join('\n')}\n`);
 
     const bad = collectLanguageDisciplineViolations(scratch);
     assert.ok(bad.some((m) => m.includes('tests/new-stray.mjs')), '新增 .mjs 必须红');
+    assert.ok(bad.some((m) => m.includes('tests/new-upper.MJS')), '新增大写 .MJS 必须红');
     assert.ok(bad.some((m) => m.includes('packages/deep-research-pack/src/bad.js')), '新增 .js 必须红');
     assert.ok(bad.some((m) => m.includes('tools/bad.cjs')), '新增 .cjs 必须红');
     assert.ok(bad.some((m) => m.includes('tools/bad.sh')), '新增 .sh 必须红');
     assert.ok(bad.some((m) => m.includes('tests/ghost.test.mjs')), '过期清单条目必须红');
     assert.ok(bad.some((m) => m.includes(DOCTOR_FORWARDER_PATH) && m.includes('上限 10 行')), 'doctor 壳超 10 行必须红');
+    assert.ok(bad.some((m) => m.includes(DOCTOR_FORWARDER_PATH) && m.includes('../lib/doctor.js')), 'doctor 壳缺转发引用必须红');
   } finally {
     rmSync(scratch, { recursive: true, force: true });
   }

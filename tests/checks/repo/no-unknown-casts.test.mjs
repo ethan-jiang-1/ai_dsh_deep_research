@@ -48,16 +48,16 @@ test('no-unknown-casts 负控与正控自证：四类强转与过期基线必红
     write(UNKNOWN_CASTS_BASELINE_PATH, `${JSON.stringify(initialBaseline, null, 2)}\n`);
     assert.equal(verifyNoUnknownCasts(scratch), 1, '匹配冻结基线应通过');
 
-    // 负控 1：新增四类 unknown 强转（as unknown / 括号 / 联合 / 尖括号）均必红
-    write(
-      'tests/demo/bad.ts',
-      [
-        'export const a = (v: number) => v as unknown as string;',
-        'export const b = (v: number) => v as (unknown);',
-        'export const c = (v: number) => v as string | unknown;',
-        'export const d = (v: number) => (<unknown>v) as string;',
-      ].join('\n'),
-    );
+    // 负控 1：新增五类 unknown 强转（as unknown / 括号 / 联合 / 交叉 / 尖括号）均逐一被检出并阻断
+    const badText = [
+      'export const a = (v: number) => v as unknown as string;',
+      'export const b = (v: number) => v as (unknown);',
+      'export const c = (v: number) => v as string | unknown;',
+      'export const d = (v: number) => v as string & unknown;',
+      'export const e = (v: number) => (<unknown>v) as string;',
+    ].join('\n');
+    assert.equal(findUnknownCasts('tests/demo/bad.ts', badText).length, 5, '五类 unknown 断言形态必须逐一精确命中');
+    write('tests/demo/bad.ts', badText);
     assert.throws(() => verifyNoUnknownCasts(scratch), /禁止在 tests\/\*\*\/\*\.ts 新增/, '新增 4 类 unknown 强转必须红');
 
     // 清理坏文件，验证负控 2：源码已删强转但基线未 --prune 清理 → 必红；--prune 后 → 绿

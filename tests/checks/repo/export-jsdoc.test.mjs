@@ -91,6 +91,36 @@ test('export-jsdoc 负控与正控自证：可达缺文档必红，协议导出�
     assert.ok(bad.some((line) => line.includes("exported function 'noDoc'") && line.includes('has no JSDoc')));
     assert.ok(bad.some((line) => line.includes("exported function 'missingParam'") && line.includes('missing @param x')));
     assert.ok(bad.some((line) => line.includes("exported function 'missingReturns'") && line.includes('missing @returns')));
+
+    // 3. 重导出可达性扩展负控（export * as Ns / export { default } / export { default as Alias } / 悬空 exports）
+    write('packages/demo-pack/package.json', `${JSON.stringify({
+      name: 'demo-pack',
+      type: 'module',
+      exports: {
+        '.': { types: './lib/types/index.d.ts', default: './lib/index.js' },
+        './missing': { default: './lib/missing.js' },
+      },
+    }, null, 2)}\n`);
+    write('packages/demo-pack/src/ns.ts', 'export function nsUndoc(): number { return 1 }\n');
+    write('packages/demo-pack/src/def-named.ts', 'const namedDef = (): number => 1\nexport default namedDef\n');
+    write('packages/demo-pack/src/def-anon.ts', 'export default () => 1\n');
+    write('packages/demo-pack/src/index.ts', [
+      'export * as Ns from "./ns.ts"',
+      'export { default } from "./def-named.ts"',
+      'export { default as Alias } from "./def-anon.ts"',
+    ].join('\n'));
+    const reexportBad = collectExportJsdocViolations(scratch);
+    assert.ok(reexportBad.some((line) => line.includes("exported function 'nsUndoc'") && line.includes('has no JSDoc')), 'export * as Ns 漏检');
+    assert.ok(reexportBad.some((line) => line.includes("exported const 'namedDef'") && line.includes('has no JSDoc')), 'export { default } 转命名漏检');
+    assert.ok(reexportBad.some((line) => line.includes('def-anon.ts') && line.includes('has no JSDoc')), 'export { default as Alias } 匿名 default 漏检');
+    assert.ok(reexportBad.some((line) => line.includes('./lib/missing.js') && line.includes('无法映射到 src/')), '未解析 exports 目标必须红');
+
+    const emptyDir = mkdtempSync(join(tmpdir(), 'export-jsdoc-empty-'));
+    try {
+      assert.throws(() => collectExportJsdocViolations(emptyDir), /防空语料假绿/, '空仓库根目录必须抛错');
+    } finally {
+      rmSync(emptyDir, { recursive: true, force: true });
+    }
   } finally {
     rmSync(scratch, { recursive: true, force: true });
   }

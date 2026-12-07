@@ -28,7 +28,7 @@ export const LEGACY_SCRIPTS_PATH = 'checks/language-legacy-scripts.json';
 export const DOCTOR_FORWARDER_PATH = 'packages/deep-research-pack/scripts/doctor.mjs';
 export const DOCTOR_FORWARDER_MAX_LINES = 10;
 
-const SCRIPT_EXT_RE = /\.(?:[cm]?js|sh)$/;
+const SCRIPT_EXT_RE = /\.(?:[cm]?js|sh)$/i;
 const SKIP_DIR_NAMES = new Set(['.git', 'node_modules']);
 const SKIP_REL_PREFIXES = [
   'vendor/',
@@ -177,6 +177,9 @@ export function collectLanguageDisciplineViolations(scanRoot) {
     const lines = trimmed === '' ? 0 : trimmed.split('\n').length;
     if (lines > DOCTOR_FORWARDER_MAX_LINES) {
       violations.push(`${DOCTOR_FORWARDER_PATH} 转发壳达 ${lines} 行（上限 ${DOCTOR_FORWARDER_MAX_LINES} 行）——业务逻辑必须留在 src/doctor/`);
+    }
+    if (!raw.includes('../lib/doctor.js')) {
+      violations.push(`${DOCTOR_FORWARDER_PATH} 转发壳必须指向 ../lib/doctor.js`);
     }
   }
 

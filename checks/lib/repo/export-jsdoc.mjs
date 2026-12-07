@@ -68,7 +68,7 @@ function collectPackageSources(scanRoot, packageDirs) {
   return files.sort();
 }
 
-function restrictedPublicNames(scanRoot, packageDirs, program, checker) {
+function restrictedPublicNames(scanRoot, packageDirs, program, checker, violations) {
   const restrictedPackages = new Set();
   const namesByFile = new Map();
   for (const packageDir of packageDirs) {
@@ -80,24 +80,53 @@ function restrictedPublicNames(scanRoot, packageDirs, program, checker) {
     const entries = new Set();
     for (const target of Object.values(manifest.exports).flatMap(exportedTargets)) {
       const resolved = resolveSourceEntry(scanRoot, packageDir, target);
-      if (resolved !== undefined) entries.add(resolved);
+      if (resolved !== undefined) {
+        entries.add(resolved);
+      } else if (
+        typeof target === 'string'
+        && !target.includes('*')
+        && target.startsWith('./lib/')
+        && (target.endsWith('.js') || target.endsWith('.d.ts'))
+      ) {
+        violations.push(`${packageDir}/package.json: exports 目标 '${target}' 无法映射到 src/ 源文件`);
+      }
     }
+    const addName = (rel, name) => {
+      if (!name || !rel.startsWith(`${packageDir}/src/`)) return;
+      const existing = namesByFile.get(rel) ?? new Set();
+      existing.add(name);
+      namesByFile.set(rel, existing);
+    };
+    /** @type {Set<ts.Symbol>} */
+    const visitedSymbols = new Set();
+    const recordSymbol = (sym, forceDefault = false) => {
+      if (!sym || visitedSymbols.has(sym)) return;
+      visitedSymbols.add(sym);
+      const target = (sym.flags & ts.SymbolFlags.Alias) !== 0 ? checker.getAliasedSymbol(sym) : sym;
+      const decls = [...(sym.declarations ?? []), ...(target.declarations ?? [])];
+      const symIsDefault = forceDefault || sym.getName() === 'default' || target.getName() === 'default';
+      for (const declaration of decls) {
+        if (ts.isSourceFile(declaration)) {
+          const modSym = checker.getSymbolAtLocation(declaration);
+          if (modSym) {
+            for (const child of checker.getExportsOfModule(modSym)) recordSymbol(child, false);
+          }
+          continue;
+        }
+        const sf = declaration.getSourceFile();
+        if (!sf) continue;
+        const rel = relative(scanRoot, sf.fileName).split(sep).join('/');
+        if (ts.isExportAssignment(declaration) || symIsDefault) addName(rel, 'default');
+        const declName = declarationName(declaration);
+        if (declName) addName(rel, declName);
+      }
+    };
     for (const entry of entries) {
       const source = program.getSourceFile(resolve(scanRoot, entry));
       const moduleSymbol = source && checker.getSymbolAtLocation(source);
       if (!source || !moduleSymbol) continue;
       for (const exported of checker.getExportsOfModule(moduleSymbol)) {
-        const target = (exported.flags & ts.SymbolFlags.Alias) !== 0 ? checker.getAliasedSymbol(exported) : exported;
-        const decls = target.declarations ?? exported.declarations ?? [];
-        for (const declaration of decls) {
-          const name = declarationName(declaration) ?? (exported.getName() === 'default' ? 'default' : undefined);
-          const file = declaration.getSourceFile().fileName;
-          const rel = relative(scanRoot, file).split(sep).join('/');
-          if (!name || !rel.startsWith(`${packageDir}/src/`)) continue;
-          const existing = namesByFile.get(rel) ?? new Set();
-          existing.add(name);
-          namesByFile.set(rel, existing);
-        }
+        recordSymbol(exported, exported.getName() === 'default');
       }
     }
   }
@@ -141,16 +170,19 @@ function loadExportJsdocCompilerOptions(scanRoot) {
  * @returns {string[]}
  */
 export function collectExportJsdocViolations(scanRoot) {
+  /** @type {string[]} */
   const violations = [];
   const packageDirs = discoverPackageDirs(scanRoot);
   const rels = collectPackageSources(scanRoot, packageDirs);
-  if (rels.length === 0) return violations;
+  if (packageDirs.length === 0 || rels.length === 0) {
+    throw new Error(`export-jsdoc: 未在 ${scanRoot}/packages 下发现任何 TS/TSX 包源码（防空语料假绿）`);
+  }
   const program = ts.createProgram(
     rels.map((rel) => resolve(scanRoot, rel)),
     loadExportJsdocCompilerOptions(scanRoot),
   );
   const checker = program.getTypeChecker();
-  const { restrictedPackages, namesByFile } = restrictedPublicNames(scanRoot, packageDirs, program, checker);
+  const { restrictedPackages, namesByFile } = restrictedPublicNames(scanRoot, packageDirs, program, checker, violations);
   const packageForRel = (rel) => packageDirs.find((dir) => rel.startsWith(`${dir}/src/`));
   for (const rel of rels) {
     const sf = program.getSourceFile(resolve(scanRoot, rel));

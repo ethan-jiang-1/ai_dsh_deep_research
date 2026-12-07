@@ -186,7 +186,7 @@ test('change-scope-route: 改 src/client/** 必须路由嵌套子目录 tests/co
   assert.equal(plan.testPatterns.includes('tests/cockpit/client/*.spec.mjs'), false, '禁止单星 glob 漏跑子目录测试');
 });
 
-test('change-scope-route: 改非 TS 脚本/停血清单路由 language-discipline；改 tests/**/*.ts 或基线路由 no-unknown-casts', () => {
+test('change-scope-route: 改非 TS 脚本/停血清单路由 language-discipline；改 tests/** 或基线路由 no-unknown-casts 与 pack-lint；改 src/** 路由 export-jsdoc', () => {
   for (const file of ['checks/language-legacy-scripts.json', 'tools/env.sh', 'tests/foo/new-script.mjs']) {
     const plan = routePreCommitScope([file]);
     assert.ok(plan.testPatterns.includes('tests/checks/repo/language-discipline.test.mjs'), `${file} 必须路由 language-discipline`);
@@ -194,5 +194,10 @@ test('change-scope-route: 改非 TS 脚本/停血清单路由 language-disciplin
   for (const file of ['tests/pack/dsh-host-bench-helpers.ts', 'checks/no-unknown-casts-baseline.json']) {
     const plan = routePreCommitScope([file]);
     assert.ok(plan.testPatterns.includes('tests/checks/repo/no-unknown-casts.test.mjs'), `${file} 必须路由 no-unknown-casts`);
+    assert.ok(plan.verifyGates.includes('pack-lint'), `${file} 必须路由 pack-lint`);
   }
+  const testOnly = routePreCommitScope(['tests/pack/doctor.spec.mjs']);
+  assert.ok(testOnly.verifyGates.includes('pack-lint'), 'tests/** 改动必须路由 pack-lint');
+  const srcPlan = routePreCommitScope(['packages/deep-research-pack/src/index.ts']);
+  assert.ok(srcPlan.testPatterns.includes('tests/checks/repo/export-jsdoc.test.mjs'), 'pack src/** 改动必须路由 export-jsdoc');
 });

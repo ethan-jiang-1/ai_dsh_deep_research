@@ -141,6 +141,7 @@ export function routePreCommitScope(stagedFiles, opts = {}) {
   let hasTests = false;
   let hasScriptOrLegacy = false;
   let hasTestTsOrUnknownBaseline = false;
+  let hasExportJsdoc = false;
 
   for (const f of files) {
     if (
@@ -177,11 +178,13 @@ export function routePreCommitScope(stagedFiles, opts = {}) {
     if (f.startsWith('packages/deep-research-pack/')) {
       hasPack = true;
       if (f.startsWith('packages/deep-research-pack/src/')) hasPackSrc = true;
+      if (f === 'packages/deep-research-pack/package.json') hasExportJsdoc = true;
       if (f.startsWith('packages/deep-research-pack/src/client/')) hasPackClient = true;
       else if (f.startsWith('packages/deep-research-pack/src/guards/')) hasPackGuards = true;
       else if (f.startsWith('packages/deep-research-pack/presets/') || f.startsWith('packages/deep-research-pack/content/')) hasPackContent = true;
       else hasPackCode = true;
     }
+    if (f.startsWith('checks/lib/repo/export-jsdoc')) hasExportJsdoc = true;
     if (f.startsWith('checks/') || f.startsWith('tools/') || f.startsWith('probes/')) {
       hasChecksOrTools = true;
     }
@@ -212,13 +215,13 @@ export function routePreCommitScope(stagedFiles, opts = {}) {
       }
     }
     if (
-      (/\.(?:[cm]?js|sh)$/.test(f) && !f.startsWith('vendor/') && !f.startsWith('packages/deep-research-pack/lib/'))
+      (/\.(?:[cm]?js|sh)$/i.test(f) && !f.startsWith('vendor/') && !f.startsWith('packages/deep-research-pack/lib/'))
       || f === 'checks/language-legacy-tests.json'
       || f === 'checks/language-legacy-scripts.json'
     ) {
       hasScriptOrLegacy = true;
     }
-    if ((f.startsWith('tests/') && /\.tsx?$/.test(f)) || f === 'checks/no-unknown-casts-baseline.json') {
+    if ((f.startsWith('tests/') && /\.tsx?$/i.test(f)) || f === 'checks/no-unknown-casts-baseline.json') {
       hasTestTsOrUnknownBaseline = true;
     }
   }
@@ -267,6 +270,10 @@ export function routePreCommitScope(stagedFiles, opts = {}) {
     }
     if (hasPackSrc) {
       tests.add('tests/checks/repo/semantic-guardrails.test.mjs');
+      tests.add('tests/checks/repo/export-jsdoc.test.mjs');
+    }
+    if (hasExportJsdoc) {
+      tests.add('tests/checks/repo/export-jsdoc.test.mjs');
     }
     if (hasPackCode) {
       tests.add('tests/cockpit/lib/**/*.spec.mjs');
@@ -307,13 +314,18 @@ export function routePreCommitScope(stagedFiles, opts = {}) {
     tests.add('tests/checks/harness/write-boundary.test.mjs');
   }
   if (hasTests) {
+    gates.add('pack-lint');
     tests.add('tests/checks/repo/test-placement.test.mjs');
   }
   if (hasScriptOrLegacy) {
     tests.add('tests/checks/repo/language-discipline.test.mjs');
   }
   if (hasTestTsOrUnknownBaseline) {
+    gates.add('pack-lint');
     tests.add('tests/checks/repo/no-unknown-casts.test.mjs');
+  }
+  if (hasExportJsdoc) {
+    tests.add('tests/checks/repo/export-jsdoc.test.mjs');
   }
 
   const needBaseSanity = tests.size === 0 || hasChecksOrTools;

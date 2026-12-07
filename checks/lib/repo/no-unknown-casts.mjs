@@ -28,7 +28,8 @@ function syntaxFingerprint(node, source) {
 function assertsUnknown(type) {
   if (ts.isParenthesizedTypeNode(type)) return assertsUnknown(type.type);
   return type.kind === ts.SyntaxKind.UnknownKeyword
-    || (ts.isUnionTypeNode(type) && type.types.some(assertsUnknown));
+    || (ts.isUnionTypeNode(type) && type.types.some(assertsUnknown))
+    || (ts.isIntersectionTypeNode(type) && type.types.some(assertsUnknown));
 }
 
 /**
@@ -58,7 +59,7 @@ export function findUnknownCasts(file, text) {
 }
 
 function isTestTsFile(rel) {
-  return /^tests\/.+\.tsx?$/u.test(rel) && !rel.startsWith('tests/fixtures/vendor-artifacts/');
+  return /^tests\/.+\.tsx?$/iu.test(rel) && !rel.startsWith('tests/fixtures/vendor-artifacts/');
 }
 
 /**
@@ -81,7 +82,7 @@ export function scanUnknownCasts(repoRoot) {
       const rel = relative(repoRoot, abs).split(sep).join('/');
       if (rel.startsWith('tests/fixtures/vendor-artifacts/')) continue;
       if (ent.isSymbolicLink()) {
-        if (/\.tsx?$/u.test(ent.name)) throw new Error(`no-unknown-casts: 测试源码禁止使用符号链接：${rel}`);
+        if (/\.tsx?$/iu.test(ent.name)) throw new Error(`no-unknown-casts: 测试源码禁止使用符号链接：${rel}`);
         continue;
       }
       if (ent.isDirectory()) walk(abs);

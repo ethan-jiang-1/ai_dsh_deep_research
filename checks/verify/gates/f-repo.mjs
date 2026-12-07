@@ -261,7 +261,7 @@ export function runF() {
     'docs/testing.md', 'docs/policy.md',
     'docs/contracts/presets.md', 'docs/contracts/client-ui.md', 'docs/contracts/data-model.md',
     'docs/contracts/release.md', 'docs/contracts/roles.md', 'docs/contracts/methodology-mapping.md',
-    'docs/contracts/run-forms.md', 'docs/contracts/git-boundary.md',
+    'docs/contracts/run-forms.md', 'docs/contracts/git-boundary.md', 'docs/contracts/code-discipline.md',
     'docs/guides/bootstrap.md', 'docs/guides/dev-loop.md', 'docs/guides/run-ops.md',
     'docs/guides/plugin-authoring.md', 'docs/guides/probe-playbook.md',
     'docs/reference/package-catalog.generated.md', 'docs/reference/commands.md', 'docs/reference/glossary.md',

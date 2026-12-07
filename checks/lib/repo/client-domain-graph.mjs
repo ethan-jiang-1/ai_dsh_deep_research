@@ -5,7 +5,7 @@
 //   Layer 1: 9 个独立业务域目录 <domain>/
 //   Layer 2: 唯一装配层（apply.ts、index.ts、index.tsx）
 import { readdirSync, readFileSync, statSync } from 'node:fs';
-import { join, posix, relative, sep } from 'node:path';
+import { join, posix, relative, resolve, sep } from 'node:path';
 import ts from 'typescript';
 
 /** Layer 0 公共契约与静态词典目录，可供所有上层导入，但自身禁止反向依赖业务域或装配层。 */
@@ -14,23 +14,42 @@ export const CLIENT_CONTRACT_DIRS = new Set(['contract', 'locales']);
 /** Layer 2 顶层装配入口文件，仅允许此处跨业务域导入。 */
 export const CLIENT_ASSEMBLY_FILES = new Set(['apply.ts', 'index.ts', 'index.tsx']);
 
-const ASSEMBLY_TARGETS = new Set(['.', 'apply', 'apply.ts', 'index', 'index.ts', 'index.tsx']);
+const ASSEMBLY_TARGETS = new Set([
+  '.',
+  'apply',
+  'apply.ts',
+  'apply.js',
+  'apply.jsx',
+  'index',
+  'index.ts',
+  'index.tsx',
+  'index.js',
+  'index.jsx',
+]);
+const TOP_LEVEL_CONTRACT_TARGETS = new Set(['locales', 'locales.ts', 'locales.js']);
 
-/** 递归收集目录下全部 `.ts`/`.tsx` 源码相对路径（排除 `.legacy.`）。 */
+/** 递归收集目录下全部 `.ts`/`.tsx` 源码相对路径（排除 `.legacy.`；拒绝空目录与符号链接）。 */
 function listClientSources(clientDir) {
   /** @type {string[]} */
   const out = [];
   const walk = (dir) => {
     for (const entry of readdirSync(dir, { withFileTypes: true })) {
       const full = join(dir, entry.name);
+      const rel = relative(clientDir, full).split(sep).join('/');
+      if (entry.isSymbolicLink()) {
+        throw new Error(`client-domain-graph: 禁止在 src/client/ 使用符号链接：${rel}`);
+      }
       if (entry.isDirectory()) {
         walk(full);
       } else if (/\.tsx?$/.test(entry.name) && !/\.legacy\./.test(entry.name)) {
-        out.push(relative(clientDir, full).split(sep).join('/'));
+        out.push(rel);
       }
     }
   };
   walk(clientDir);
+  if (out.length === 0) {
+    throw new Error(`client-domain-graph: 未在 ${clientDir} 发现任何 .ts/.tsx 源码（防空语料假绿）`);
+  }
   return out.sort();
 }
 
@@ -40,8 +59,14 @@ function domainOf(rel) {
   return ix === -1 ? '' : rel.slice(0, ix);
 }
 
-/** 将一条相对 module specifier 规范化为相对 `src/client` 的 POSIX 路径。 */
-export function resolveClientImport(file, specifier) {
+/** 将一条相对 module specifier 规范化为相对 `src/client` 的 POSIX 路径（支持识别经 `../client/` 绕回目录）。 */
+export function resolveClientImport(file, specifier, clientDir) {
+  if (clientDir) {
+    const resolvedRoot = resolve(clientDir);
+    const absTarget = resolve(resolvedRoot, posix.dirname(file), specifier);
+    const relTarget = relative(resolvedRoot, absTarget).split(sep).join('/');
+    return relTarget === '' ? '.' : relTarget;
+  }
   return posix.normalize(posix.join(posix.dirname(file), specifier));
 }
 
@@ -94,7 +119,7 @@ export function collectClientDomainGraphViolations(clientDir) {
     if (isAssembly) continue;
     const sourceText = readFileSync(join(clientDir, rel), 'utf8');
     for (const { specifier, line } of extractRelativeSpecifiers(rel, sourceText)) {
-      const target = resolveClientImport(rel, specifier);
+      const target = resolveClientImport(rel, specifier, clientDir);
       if (target === '..' || target.startsWith('../')) continue;
       if (ASSEMBLY_TARGETS.has(target)) {
         violations.push({
@@ -107,7 +132,18 @@ export function collectClientDomainGraphViolations(clientDir) {
         continue;
       }
       const toDomain = domainOf(target);
-      if (toDomain === '' || CLIENT_CONTRACT_DIRS.has(toDomain)) continue;
+      if (toDomain === '') {
+        if (TOP_LEVEL_CONTRACT_TARGETS.has(target)) continue;
+        violations.push({
+          file: rel,
+          line,
+          imported: specifier,
+          target,
+          reason: `non-assembly file "${rel}" imports top-level non-contract target "${target}" (only locales.ts is Layer 0 top-level)`,
+        });
+        continue;
+      }
+      if (CLIENT_CONTRACT_DIRS.has(toDomain)) continue;
       if (fromDomain === toDomain) continue;
       let reason;
       if (fromDomain === '') {
