@@ -6,7 +6,9 @@
 
 | 卡 | 状态 | 一句话 |
 |---|---|---|
-| （当前无活跃问题卡） | — | — |
+| [2026-12-07-ts-01-oxlint-domain-graph-and-stop-bleeding.md](2026-12-07-ts-01-oxlint-domain-graph-and-stop-bleeding.md) | 待落地 | `[1/3 · Phase 0+1]` 产品面 100% 对齐 `vendor/dsh`：Oxlint 类型感知全家桶、Client 三层域拓扑废 500L 悬崖、`doctor` TS 化与零新增 `.mjs` 停血线 |
+| [2026-12-07-ts-02-tests-vitest-convergence.md](2026-12-07-ts-02-tests-vitest-convergence.md) | 待落地 | `[2/3 · Phase 2]` 全仓 354 份 `node:test` 测试收敛至 Vitest 4 + 严格 `.ts`/`.tsx`、拔除 CSS hook 与清零 2,116 条 `checkJs` 债务 |
+| [2026-12-07-ts-03-scripts-tsx-convergence-and-closure.md](2026-12-07-ts-03-scripts-tsx-convergence-and-closure.md) | 待落地 | `[3/3 · Phase 3]` 仓内 245 份维护脚本收敛至严格 `.ts` + `tsx`、废 550L 悬崖、核销临时例外并闭环 Tier A |
 
 已结卡见 [_archived/settled_issues](../_archived/settled_issues/README.md)。
 
