@@ -153,7 +153,7 @@ export function CitationHoverLayer(props: CitationHoverLayerProps): ReactNode {
     if (measured <= 0) return
     const next = positionCardForRect(anchor.triggerRect, measured)
     if (next.left !== anchor.left || next.top !== anchor.top) {
-      setAnchor((prev) => (prev === null ? null : { ...prev, left: next.left, top: next.top }))
+      setAnchor(prev => (prev === null ? null : { ...prev, left: next.left, top: next.top }))
     }
   }, [anchor, entry])
 

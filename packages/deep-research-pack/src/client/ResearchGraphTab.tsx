@@ -69,11 +69,11 @@ export function ResearchGraphTab(props: ResearchGraphTabProps): ReactNode {
   const navNodeId = rawNavNodeId !== null && rawNavNodeId !== '' ? rawNavNodeId : null
   const navRevision = props.focusRevision ?? tabInfo?.tab?.navigation?.revision ?? 0
   // 当前会话若是 teammate，读 Lead 的团队投影（TeamAction 同款；队员自己的投影没有整队视图）。
-  const leadSessionId = props.useSession((snapshot) => snapshot.subagent?.address.parentSessionId) ?? props.sessionId
-  const team: TeamProjection | undefined = props.useSessions((state) => state.projectionsBySession[leadSessionId]?.values.agentTeam)
-  const subagentCatalog = props.useSessions((state) => state.projectionsBySession[leadSessionId]?.values.subagentCatalog)
-  const summaries = props.useSessions((state) => state.byId)
-  const statuses = props.useSessionStatus((state) => state)
+  const leadSessionId = props.useSession(snapshot => snapshot.subagent?.address.parentSessionId) ?? props.sessionId
+  const team: TeamProjection | undefined = props.useSessions(state => state.projectionsBySession[leadSessionId]?.values.agentTeam)
+  const subagentCatalog = props.useSessions(state => state.projectionsBySession[leadSessionId]?.values.subagentCatalog)
+  const summaries = props.useSessions(state => state.byId)
+  const statuses = props.useSessionStatus(state => state)
   const [rootEl, setRootEl] = useState<HTMLDivElement | null>(null)
   const rootWidth = useContainerWidth(rootEl)
   const dagWide = isFullscreen && (rootWidth === null || rootWidth >= 768)
@@ -141,7 +141,7 @@ export function ResearchGraphTab(props: ResearchGraphTabProps): ReactNode {
   const attention = attentionOf(tasks, memberStatus, Date.now(), DEFAULT_ATTENTION_THRESHOLDS, props.t)
   const counts = countsOf(tasks, memberStatus)
   const planNodes: readonly PlanNode[] = plan?.nodes ?? []
-  const planNodeById = new Map(planNodes.map((node) => [node.id, node]))
+  const planNodeById = new Map(planNodes.map(node => [node.id, node]))
   // 引用 id → 顶层可展开节点：已是顶层即原样，子节点沿 parent 上溯（防环）。
   const navTopId: string | null = (() => {
     if (navNodeId === null || navNodeId === '') return null
@@ -163,7 +163,7 @@ export function ResearchGraphTab(props: ResearchGraphTabProps): ReactNode {
     setExpandedId(navTopId)
   }, [navNodeId, navRevision, navTopId, setGraphView])
   const topPlanNodes: readonly PlanNode[] = (plan?.topLevel ?? planNodes)
-    .filter((node, index, all) => all.findIndex((candidate) => candidate.id === node.id) === index)
+    .filter((node, index, all) => all.findIndex(candidate => candidate.id === node.id) === index)
   const childrenByParent = plan?.childrenByParent ?? new Map<string, readonly PlanNode[]>()
   const planIssues = planIssuesOf(plan, props.t)
   const childCounts = new Map<string, number>()
@@ -184,7 +184,7 @@ export function ResearchGraphTab(props: ResearchGraphTabProps): ReactNode {
     const running = member !== undefined
       ? (statuses.get(member.id)?.running ?? summaries[member.id]?.running)
       : undefined
-    const attentionItem = task !== undefined ? attention.find((entry) => entry.taskId === task.id) : undefined
+    const attentionItem = task !== undefined ? attention.find(entry => entry.taskId === task.id) : undefined
     return { owner, member, running, attentionItem }
   }
 
@@ -231,9 +231,9 @@ export function ResearchGraphTab(props: ResearchGraphTabProps): ReactNode {
     })
 
   const planDiff: PlanDiff | null = snapshotPlan !== null && plan !== null ? planDiffOf(snapshotPlan, plan, props.t) : null
-  const selectedNode = expandedId !== null ? graphNodes.find((n) => n.id === expandedId) ?? null : null
-  const knownIds = new Set(graphNodes.map((node) => node.id))
-  const hasEdges = graphNodes.some((node) => node.blockedBy.some((dep) => dep !== node.id && knownIds.has(dep)))
+  const selectedNode = expandedId !== null ? graphNodes.find(n => n.id === expandedId) ?? null : null
+  const knownIds = new Set(graphNodes.map(node => node.id))
+  const hasEdges = graphNodes.some(node => node.blockedBy.some(dep => dep !== node.id && knownIds.has(dep)))
   const hasPlan = planNodes.length > 0
   const hasTopLevel = topPlanNodes.length > 0
 
@@ -254,7 +254,7 @@ export function ResearchGraphTab(props: ResearchGraphTabProps): ReactNode {
   const focusNode = (nodeId: string): void => {
     setGraphView('current')
     setExpandedId(nodeId)
-    setScrollRequest((prev) => ({ id: nodeId, seq: (prev?.seq ?? 0) + 1 }))
+    setScrollRequest(prev => ({ id: nodeId, seq: (prev?.seq ?? 0) + 1 }))
   }
   const focusTask = (taskId: string): void => {
     const node = nodeByTaskId.get(taskId)
@@ -279,7 +279,7 @@ export function ResearchGraphTab(props: ResearchGraphTabProps): ReactNode {
     if (clipboard === undefined) return
     void clipboard.writeText(text).then(() => {
       setCopiedId(node.id)
-      setTimeout(() => { setCopiedId((current) => current === node.id ? null : current) }, 1800)
+      setTimeout(() => { setCopiedId(current => current === node.id ? null : current) }, 1800)
     }).catch((cause: unknown) => {
       /* @silent-catch: clipboard write failure is non-fatal in browser pane */
       console.error('[research-graph] 复制引用失败', String(cause))
@@ -301,7 +301,7 @@ export function ResearchGraphTab(props: ResearchGraphTabProps): ReactNode {
     if (!insertDraftText(inputActions, inlineMentionPayloadOf(currentDraft, text))) return
     if (isFullscreen) props.toggleFullscreen?.()
     setInsertedId(node.id)
-    setTimeout(() => { setInsertedId((current) => current === node.id ? null : current) }, 1800)
+    setTimeout(() => { setInsertedId(current => current === node.id ? null : current) }, 1800)
   }
 
   const childStateOf = (childId: string) => {
@@ -379,8 +379,8 @@ export function ResearchGraphTab(props: ResearchGraphTabProps): ReactNode {
               <div className={styles.diffSummary}>{planDiff.summary}</div>
               {planDiff.added.length > 0 && <div className={`${styles.addedText} ${styles.diffDetail}`}>{props.t('planAdded', { items: planDiff.added.join(', ') })}</div>}
               {planDiff.removed.length > 0 && <div className={`${styles.warnText} ${styles.diffDetail}`}>{props.t('planRemoved', { items: planDiff.removed.join(', ') })}</div>}
-              {planDiff.aliases.length > 0 && <div className={`${styles.aliasText} ${styles.diffDetail}`}>{props.t('planRenumbered', { items: planDiff.aliases.map((alias) => `${alias.from} → ${alias.to}`).join(' · ') })}</div>}
-              {planDiff.dependencyChanges.length > 0 && <div className={`${styles.warnText} ${styles.diffDetail}`}>{props.t('planDepsChanged', { items: planDiff.dependencyChanges.map((change) => `${change.id} (${change.from.join(', ') || '—'} → ${change.to.join(', ') || '—'})`).join(' · ') })}</div>}
+              {planDiff.aliases.length > 0 && <div className={`${styles.aliasText} ${styles.diffDetail}`}>{props.t('planRenumbered', { items: planDiff.aliases.map(alias => `${alias.from} → ${alias.to}`).join(' · ') })}</div>}
+              {planDiff.dependencyChanges.length > 0 && <div className={`${styles.warnText} ${styles.diffDetail}`}>{props.t('planDepsChanged', { items: planDiff.dependencyChanges.map(change => `${change.id} (${change.from.join(', ') || '—'} → ${change.to.join(', ') || '—'})`).join(' · ') })}</div>}
               {planDiff.kept.length > 0 && <div className={styles.mutedLine}>{countText(props.t, planDiff.kept.length, 'graphKeptOne', 'graphKeptOther')}</div>}
             </>
           )}
@@ -434,7 +434,7 @@ export function ResearchGraphTab(props: ResearchGraphTabProps): ReactNode {
             selectedId={selectedNode?.id ?? null}
             childCounts={childCounts}
             wide={dagWide}
-            onSelect={(id) => { setExpandedId((current) => (current === id ? null : id)) }}
+            onSelect={(id) => { setExpandedId(current => (current === id ? null : id)) }}
             t={props.t}
           />
           <div className={styles.edgesHint}>
@@ -455,12 +455,12 @@ export function ResearchGraphTab(props: ResearchGraphTabProps): ReactNode {
             {props.t('graphAllNodesToggle', { count: String(graphNodes.length) })}
           </summary>
           <div className={styles.allNodesBody}>
-            {waves.map((wave) => (
+            {waves.map(wave => (
               <section key={wave.level} className={styles.selectedNodeSection}>
                 <div className={styles.waveTitle}>
                   {props.t('graphWaveTitle', { index: String(wave.level + 1) })}{wave.tasks.length > 1 ? props.t('parallelCount', { count: String(wave.tasks.length) }) : ''}
                 </div>
-                {wave.tasks.map((node) => renderNodeCard(node, 'list'))}
+                {wave.tasks.map(node => renderNodeCard(node, 'list'))}
               </section>
             ))}
           </div>
@@ -468,14 +468,14 @@ export function ResearchGraphTab(props: ResearchGraphTabProps): ReactNode {
       ) : graphNodes.length > 0 && (
         <section className={styles.selectedNodeSection}>
           <div className={styles.waveTitle}>{props.t('graphNoEdges')}</div>
-          {graphNodes.map((node) => renderNodeCard(node, 'list'))}
+          {graphNodes.map(node => renderNodeCard(node, 'list'))}
         </section>
       ))}
 
       {unmappedTasks.length > 0 && (
         <section className={styles.selectedNodeSection}>
           <div className={styles.waveTitle}>{props.t('graphUnplannedTasks')}</div>
-          {unmappedTasks.map((task) => (
+          {unmappedTasks.map(task => (
             <div key={task.id} className={`${styles.cardBox} ${styles.diffSummary}`}>
               <strong>{task.id}</strong> · {shortLabel(task.subject ?? task.id, 60)} · {props.t('graphOwner', { name: task.ownerName ?? (task.ownerId !== undefined ? memberById.get(task.ownerId)?.name : undefined) ?? props.t('unassigned') })} · {task.status}
             </div>

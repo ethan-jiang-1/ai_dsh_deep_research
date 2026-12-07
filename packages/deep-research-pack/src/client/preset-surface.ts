@@ -61,7 +61,7 @@ function readSelectedDefault(raw: unknown): string | undefined {
  */
 export function findDirtySelectedDefault(describe: SettingsDescribeValue): DirtySelectedDefault | null {
   if (!describe.writable) return null
-  const entry = describe.namespaces.find((ns) => ns.ns === AGENT_PRESET_SETTINGS_NS)
+  const entry = describe.namespaces.find(ns => ns.ns === AGENT_PRESET_SETTINGS_NS)
   if (entry === undefined) return null
   const current = readSelectedDefault(entry.user) ?? readSelectedDefault(entry.value)
   if (current === undefined || current === LEAD_PRESET_ID) return null

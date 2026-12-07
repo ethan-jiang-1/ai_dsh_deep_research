@@ -51,13 +51,13 @@ export function shortcutSessionFromSnapshot(
   const byId = snapshot?.byId ?? {}
   const isMainViewId = (id: string): id is SessionId => (byId[id]?.retainedBy?.mainView ?? 0) > 0
   const mainViewSessionId = snapshot?.ids !== undefined
-    ? snapshot.ids.find((id) => (byId[id]?.retainedBy?.mainView ?? 0) > 0)
+    ? snapshot.ids.find(id => (byId[id]?.retainedBy?.mainView ?? 0) > 0)
     : Object.keys(byId).find(isMainViewId)
   return resolveShortcutTargetSessionId({
     mountedSessionId,
     mainViewSessionId,
     storedSessionId,
-    hasSession: (id) => byId[id] !== undefined,
+    hasSession: id => byId[id] !== undefined,
   })
 }
 

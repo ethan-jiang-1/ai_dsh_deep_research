@@ -59,7 +59,7 @@ function parseInlineArray(raw: string): readonly string[] {
   const trimmed = raw.trim()
   const inner = trimmed.startsWith('[') && trimmed.endsWith(']') ? trimmed.slice(1, -1) : trimmed
   if (inner.trim() === '') return []
-  return inner.split(/[,，]/).map((item) => stripInlineComment(item)).filter(Boolean)
+  return inner.split(/[,，]/).map(item => stripInlineComment(item)).filter(Boolean)
 }
 
 function normalizeTier(raw: string | undefined): EvidenceTier {
@@ -110,7 +110,7 @@ export function parseTopicsLenses(markdown: string | null | undefined): readonly
     }
     const lensMatch = /^[-*+]\s*(?:\*\*|__)?lenses(?:\*\*|__)?\s*[:：]\s*(.+)$/i.exec(trimmed)
     if (lensMatch?.[1] !== undefined) {
-      current = { ...current, lenses: parseInlineArray(lensMatch[1]).map((lens) => lens.toLowerCase()) }
+      current = { ...current, lenses: parseInlineArray(lensMatch[1]).map(lens => lens.toLowerCase()) }
     }
   }
   flush()
@@ -151,7 +151,7 @@ export function parseEvidenceMeta(filename: string, raw: string | null | undefin
     activeBlockList = key === 'supports' && val === '' ? 'supports' : null
   }
   const hasKnownKey = ['source_url', 'retrieved_at', 'quality', 'found_by', 'supports', 'lens', 'source_tier', 'publisher']
-    .some((key) => Object.hasOwn(fields, key))
+    .some(key => Object.hasOwn(fields, key))
   if (!hasKnownKey) return null
   const body = match[2] ?? ''
   const titleMatch = /^\s*#\s+(.+)$/m.exec(body)

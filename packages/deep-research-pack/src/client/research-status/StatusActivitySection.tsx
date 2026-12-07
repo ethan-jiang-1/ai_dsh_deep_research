@@ -61,7 +61,7 @@ export function StatusActivitySection(props: StatusActivitySectionProps): ReactN
             expandable
             running={activityRunning}
             expandOnRowClick
-            onToggle={() => setActivityOpen((current) => !current)}
+            onToggle={() => setActivityOpen(current => !current)}
           >
             <div className={css.activityRows}>
               {rows.map((r, i) => (
@@ -118,7 +118,7 @@ export function StatusActivitySection(props: StatusActivitySectionProps): ReactN
                   expandable
                   running={running}
                   expandOnRowClick
-                  onToggle={() => setOpenMembers((prev) => ({ ...prev, [m.id]: !isOpen }))}
+                  onToggle={() => setOpenMembers(prev => ({ ...prev, [m.id]: !isOpen }))}
                 >
                   <div className={css.memberRows}>
                     {(summary?.rows ?? []).map((r, i) => (

@@ -174,9 +174,9 @@ export function registerResearchTriggers(ctx: ClientContext, deps: ResearchTrigg
 
         if (evList !== null && evList.ok) {
           const cards = evList.value
-            .filter((e) => e.type === 'file' && isEvidenceCardName(e.name))
-            .map((e) => e.name)
-            .filter((name) => q === '' || name.toLowerCase().includes(q) || `evidence/${name}`.toLowerCase().includes(q))
+            .filter(e => e.type === 'file' && isEvidenceCardName(e.name))
+            .map(e => e.name)
+            .filter(name => q === '' || name.toLowerCase().includes(q) || `evidence/${name}`.toLowerCase().includes(q))
             .slice(0, 12)
           for (const card of cards) {
             const mention = formatEvidenceMention(slug, card)
@@ -194,7 +194,7 @@ export function registerResearchTriggers(ctx: ClientContext, deps: ResearchTrigg
         if (planArt.state === 'ok' && planArt.text !== null) {
           const idx = planIndex(planArt.text)
           const nodes = idx.nodes
-            .filter((node) => node.lifecycle === undefined || node.lifecycle === 'active')
+            .filter(node => node.lifecycle === undefined || node.lifecycle === 'active')
             .filter((node) => {
               if (q === '') return true
               const hay = `${node.id} ${node.question ?? ''} ${node.ownerRole ?? ''}`.toLowerCase()
@@ -242,8 +242,8 @@ export function registerResearchTriggers(ctx: ClientContext, deps: ResearchTrigg
         return true
       },
       codec: {
-        clipboardText: (ref) => ref,
-        serialize: (ref) => Promise.resolve(ref),
+        clipboardText: ref => ref,
+        serialize: ref => Promise.resolve(ref),
       },
     }
     scoped.effect(() => scoped.inputTriggers.registerSource(source), 'deep-research-pack: @ research trigger')

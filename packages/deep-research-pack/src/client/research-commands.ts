@@ -89,7 +89,7 @@ function buildDefaultsOptions(
   snap: DefaultsOptionSnap | null,
 ): readonly SelectOption[] {
   const isUnreadable = snap?.phase === 'unreadable'
-  const hasUnknownKeys = (snap?.warnings ?? []).some((w) => w.code === 'unknown')
+  const hasUnknownKeys = (snap?.warnings ?? []).some(w => w.code === 'unknown')
   if (isUnreadable || hasUnknownKeys) {
     const recoveryGroup = { name: 'recovery', label: t('cmdDefaultsGroupRecovery') }
     const resetGroup = { name: 'reset', label: t('cmdDefaultsGroupReset') }
@@ -179,7 +179,7 @@ export function registerResearchCommands(ctx: ClientContext, deps: ResearchComma
           // BUG-679：CommandUiRuntime.candidates 会先用英文内部名跑 rankByName，因此非空查询先取全量可见项，
           // 剥除空查询 section 并在本地化后再用同源 rankByName 排序筛选，确保 `/研究`、`/project` 等可命中。
           const allRows = await baseFn.call(this, session, { ...req, query: '' })
-          const localized = allRows.filter(isVisibleRow).map((row) => stripSection(localizeRow(row)))
+          const localized = allRows.filter(isVisibleRow).map(row => stripSection(localizeRow(row)))
           return rankByName(localized, query)
         },
       })

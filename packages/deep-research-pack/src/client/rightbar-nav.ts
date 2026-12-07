@@ -231,14 +231,14 @@ export function createRightbarNav(
     const reuseAllowed = targetSession !== undefined
       && (mountedSession === undefined || mountedSession === targetSession)
     const tabs = reuseAllowed ? sidebarRight.tabsIn?.(targetSession as never) : undefined
-    const existing = tabs?.find((tab) => tab.kind === RESEARCH_STATUS_TAB_KIND)
+    const existing = tabs?.find(tab => tab.kind === RESEARCH_STATUS_TAB_KIND)
     if (existing !== undefined) {
       if (opts?.preferNewPane === true && typeof sidebarRight.split === 'function') {
-        const beforeIds = new Set((tabs ?? []).map((tab) => tab.id))
+        const beforeIds = new Set((tabs ?? []).map(tab => tab.id))
         const newPaneId = sidebarRight.split()
         if (newPaneId !== undefined) {
           const afterTabs = targetSession === undefined ? [] : (sidebarRight.tabsIn?.(targetSession as never) ?? [])
-          const seedTab = afterTabs.find((tab) => !beforeIds.has(tab.id))
+          const seedTab = afterTabs.find(tab => !beforeIds.has(tab.id))
           sidebarRight.openTab?.(
             RESEARCH_STATUS_TAB_KIND as never,
             (seedTab !== undefined

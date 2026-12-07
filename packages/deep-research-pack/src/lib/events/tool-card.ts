@@ -196,8 +196,8 @@ function parseFallbackWebSources(text: string): readonly ToolWebSourceItem[] {
 function cleanGoalLines(raw: string): string {
   const lines = raw
     .split(/\r?\n/)
-    .map((l) => l.trim())
-    .filter((l) => l !== '')
+    .map(l => l.trim())
+    .filter(l => l !== '')
     .slice(0, 3)
   const joined = lines.join(' ')
   return joined.length > 260 ? `${joined.slice(0, 259)}…` : joined

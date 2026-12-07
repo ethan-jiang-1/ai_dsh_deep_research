@@ -84,7 +84,7 @@ function matchCatalogShortcut(
   commandId: string,
 ): boolean {
   if (catalog === undefined) return false
-  const entry = catalog.find((row) => row.id === commandId)
+  const entry = catalog.find(row => row.id === commandId)
   if (entry?.binding === null || entry?.binding === undefined) return false
   if (entry.issue !== null || entry.conflicts.length > 0) return false
   return matchesNormalizedBinding(gesture, entry.binding)
@@ -256,7 +256,7 @@ export function registerResearchSidebar(
   const setPinnedPanel = (id: string, pinned: boolean): void => {
     const current = unpinnedPanels.getSnapshot()
     if (pinned) {
-      if (current.includes(id)) unpinnedPanels.set(current.filter((item) => item !== id))
+      if (current.includes(id)) unpinnedPanels.set(current.filter(item => item !== id))
     } else if (!current.includes(id)) {
       unpinnedPanels.set([...current, id])
     }

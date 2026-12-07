@@ -44,7 +44,7 @@ interface ResearchTurnState {
 }
 
 function visibleMilestonesOf(tracked: readonly TrackedMilestone[], failedCallIds: readonly string[]): readonly ResearchMilestone[] {
-  if (failedCallIds.length === 0) return tracked.map((entry) => entry.milestone)
+  if (failedCallIds.length === 0) return tracked.map(entry => entry.milestone)
   const failedSet = new Set(failedCallIds)
   const out: ResearchMilestone[] = []
   for (const entry of tracked) {
@@ -103,9 +103,9 @@ export function selectResearchMilestones(owner: { readonly turn: TurnLocation; r
     | { readonly presented?: readonly { readonly seq?: number; readonly path?: unknown }[] }
     | undefined
   const nativePresentedFinal = (nativeDeliverables?.presented ?? []).some(
-    (file) => typeof file.seq === 'number' && file.seq <= cutoff && finalPathOf(file.path) !== null,
+    file => typeof file.seq === 'number' && file.seq <= cutoff && finalPathOf(file.path) !== null,
   )
-  return data.milestones.filter((m) => m.seq <= cutoff && !(nativePresentedFinal && m.kind === 'delivered'))
+  return data.milestones.filter(m => m.seq <= cutoff && !(nativePresentedFinal && m.kind === 'delivered'))
 }
 
 /** Turn 级研究里程碑累积器 Definition。 */
@@ -131,7 +131,7 @@ export const researchTurnDefinition: ConversationNodeDefinition<ResearchTurnStat
     if (rec === null) return context.state
     const data = asRecord(rec.data)
     const seq = typeof rec.seq === 'number' ? rec.seq : 0
-    const prevTracked = context.state.tracked ?? context.state.milestones.map((milestone) => ({ milestone }))
+    const prevTracked = context.state.tracked ?? context.state.milestones.map(milestone => ({ milestone }))
     const prevFailed = context.state.failedCallIds ?? []
 
     if (rec.type === 'tool/result') {
@@ -166,14 +166,14 @@ export const researchTurnDefinition: ConversationNodeDefinition<ResearchTurnStat
 
     if (rec.type === 'deliverables/presented' && Array.isArray(data?.files)) {
       const candidates = data.files
-        .map((f) => finalPathOf(asRecord(f)?.path))
+        .map(f => finalPathOf(asRecord(f)?.path))
         .filter((p): p is string => p !== null)
       if (candidates.length === 0) return context.state
       // 单次多文件交付优先读者版，其次正式定稿 vN.md，最后才回落工作草稿 final.md（BUG-440 / BUG-621）。
-      const chosen = candidates.find((p) => /\/readable(?:-v[1-9]\d*)?\.md$/.test(p))
-        ?? candidates.find((p) => /\/final\/v[1-9]\d*\.md$/.test(p))
+      const chosen = candidates.find(p => /\/readable(?:-v[1-9]\d*)?\.md$/.test(p))
+        ?? candidates.find(p => /\/final\/v[1-9]\d*\.md$/.test(p))
         ?? candidates[0]!
-      const withoutPrevDelivered = prevTracked.filter((m) => m.milestone.kind !== 'delivered')
+      const withoutPrevDelivered = prevTracked.filter(m => m.milestone.kind !== 'delivered')
       const tracked = addTrackedMilestone(withoutPrevDelivered, { milestone: { kind: 'delivered', path: chosen, seq } }, prevFailed)
       return {
         ...context.state,

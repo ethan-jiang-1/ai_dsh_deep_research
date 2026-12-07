@@ -206,7 +206,7 @@ function truncateTitle(raw: string): string {
 
 function pathBasename(rawPath: string | undefined): string {
   if (!rawPath) return ''
-  const parts = rawPath.split(/[/\\]+/).filter((part) => part.length > 0)
+  const parts = rawPath.split(/[/\\]+/).filter(part => part.length > 0)
   return parts[parts.length - 1] ?? ''
 }
 

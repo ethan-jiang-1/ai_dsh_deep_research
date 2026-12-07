@@ -69,7 +69,7 @@ function numOrNull(value: unknown): number | null {
 
 function strArray(value: unknown): readonly string[] {
   if (!Array.isArray(value)) return []
-  return value.filter((item): item is string => typeof item === 'string' && item.trim() !== '').map((item) => item.trim())
+  return value.filter((item): item is string => typeof item === 'string' && item.trim() !== '').map(item => item.trim())
 }
 
 function readableArray(value: unknown): readonly string[] {
@@ -84,7 +84,7 @@ function readableArray(value: unknown): readonly string[] {
     if (rec === null) continue
     const parts = Object.values(rec)
       .filter((v): v is string => typeof v === 'string' && v.trim() !== '')
-      .map((v) => v.trim())
+      .map(v => v.trim())
     out.push(parts.length > 0 ? parts.join(' — ') : JSON.stringify(rec))
   }
   return out
@@ -123,46 +123,46 @@ export function decodeProtocol(
       method: methodRec === null
         ? null
         : {
-            id: strOrNull(methodRec.id) ?? 'auto',
-            kind: strOrNull(methodRec.kind) ?? 'preset',
-            libraryName: strOrNull(methodRec.library_name),
-            adjustments: readableArray(methodRec.adjustments),
-          },
+          id: strOrNull(methodRec.id) ?? 'auto',
+          kind: strOrNull(methodRec.kind) ?? 'preset',
+          libraryName: strOrNull(methodRec.library_name),
+          adjustments: readableArray(methodRec.adjustments),
+        },
       sourceScope: sourceRec === null
         ? null
         : {
-            families: strArray(sourceRec.families),
-            recency: strOrNull(sourceRec.recency),
-            authority: strOrNull(sourceRec.authority),
-            language: strArray(sourceRec.language),
-          },
+          families: strArray(sourceRec.families),
+          recency: strOrNull(sourceRec.recency),
+          authority: strOrNull(sourceRec.authority),
+          language: strArray(sourceRec.language),
+        },
       effort: effortRec === null
         ? null
         : {
-            band: strOrNull(effortRec.band),
-            nodesMax: numOrNull(effortRec.nodes_max),
-            cellsMax: numOrNull(effortRec.cells_max),
-            wavesMax: numOrNull(effortRec.waves_max),
-          },
+          band: strOrNull(effortRec.band),
+          nodesMax: numOrNull(effortRec.nodes_max),
+          cellsMax: numOrNull(effortRec.cells_max),
+          wavesMax: numOrNull(effortRec.waves_max),
+        },
       output: outputRec === null
         ? null
         : {
-            shape: strOrNull(outputRec.shape),
-            audience: strOrNull(outputRec.audience),
-            sections: strArray(outputRec.sections),
-            lengthMin: numOrNull(lengthRec?.min),
-            lengthMax: numOrNull(lengthRec?.max),
-            lengthUnit: strOrNull(lengthRec?.unit),
-          },
+          shape: strOrNull(outputRec.shape),
+          audience: strOrNull(outputRec.audience),
+          sections: strArray(outputRec.sections),
+          lengthMin: numOrNull(lengthRec?.min),
+          lengthMax: numOrNull(lengthRec?.max),
+          lengthUnit: strOrNull(lengthRec?.unit),
+        },
       gates: gatesRec === null
         ? null
         : {
-            hitl1: strOrNull(gatesRec.hitl1),
-            hitl2: strOrNull(gatesRec.hitl2),
-            evidenceThreshold: strOrNull(gatesRec.evidence_threshold),
-            critic: strOrNull(gatesRec.critic),
-            claimVerification: strOrNull(gatesRec.claim_verification),
-          },
+          hitl1: strOrNull(gatesRec.hitl1),
+          hitl2: strOrNull(gatesRec.hitl2),
+          evidenceThreshold: strOrNull(gatesRec.evidence_threshold),
+          critic: strOrNull(gatesRec.critic),
+          claimVerification: strOrNull(gatesRec.claim_verification),
+        },
       deviations: readableArray(root.deviations),
     },
   }

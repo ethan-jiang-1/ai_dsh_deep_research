@@ -58,9 +58,9 @@ export function MethodLibraryToolCard(props: MethodLibraryToolCardProps): ReactN
           ? props.t('toolDefaultClearDone')
           : props.t('toolDefaultDone')
       : props.t('toolSaveDone', { name: target })
-    : state === 'stopped'
-      ? props.t('toolOutcomeUnknown')
-      : removing ? props.t('toolRemoveFailed') : defaulting ? props.t('toolDefaultFailed') : props.t('toolSaveFailed')
+      : state === 'stopped'
+        ? props.t('toolOutcomeUnknown')
+        : removing ? props.t('toolRemoveFailed') : defaulting ? props.t('toolDefaultFailed') : props.t('toolSaveFailed')
   return (
     <div data-method-library-tool="" className={css.card}>
       <DisclosureRow

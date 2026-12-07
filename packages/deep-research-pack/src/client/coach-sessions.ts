@@ -124,7 +124,7 @@ export function createCoachSessions(ctx: { get(name: string): unknown }, remote:
     if (sessions === undefined) throw new Error(t('sessionsUnavailable'))
     const workspaces = ctx.get('workspaces') as CoachWorkspaceService | undefined
     const workspaceId = workspaces?.list.getSnapshot().items
-      .find((item) => item.sessionIds.includes(currentSessionId))?.workspaceId
+      .find(item => item.sessionIds.includes(currentSessionId))?.workspaceId
     const cwd = sessions.list.getSnapshot().byId[currentSessionId]?.cwd
     const deterministicId = `${COACH_SESSION_PREFIX}${draftKey}` as SessionId
     let reference: CoachReference | null = null

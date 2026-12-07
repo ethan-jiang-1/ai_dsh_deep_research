@@ -167,16 +167,16 @@ export function StartCard(props: StartCardProps): ReactElement | null {
     useInput: useInputProp,
   } = props
   const useSessionHook = useSessionProp ?? useAbsentSession
-  const liveSession = useSessionHook((state) => state) ?? propSession
+  const liveSession = useSessionHook(state => state) ?? propSession
   const useConversationHook = useConversationProp ?? useEmptyConversation
-  const hasActiveConversationTarget = useConversationHook((state) => state.activeTargets.size > 0)
+  const hasActiveConversationTarget = useConversationHook(state => state.activeTargets.size > 0)
   const useSessionsHook = useSessionsProp ?? useEmptySessions
-  const sessionsSnap = useSessionsHook((state) => state)
+  const sessionsSnap = useSessionsHook(state => state)
   const useWorkspacesHook = useWorkspacesProp ?? useEmptySharedWorkspaces
-  const workspacesState: SharedWorkspacesStateLike = useWorkspacesHook((state) => state)
+  const workspacesState: SharedWorkspacesStateLike = useWorkspacesHook(state => state)
   const archivedIds = workspacesState.archivedSessionIds
   const useInputHook = useInputProp ?? useAbsentInput
-  const currentDraft = useInputHook((state) => state?.draft)
+  const currentDraft = useInputHook(state => state?.draft)
 
   const currentSessionRow = sessionsSnap.byId[sessionId] as { readonly blank?: boolean; readonly cwd?: string } | undefined
   const sessionRowCwd = normalizePath(currentSessionRow?.cwd)
@@ -184,11 +184,11 @@ export function StartCard(props: StartCardProps): ReactElement | null {
   const liveWorkspaceItem = useMemo(() => {
     const items = workspacesState.items
     if (!Array.isArray(items) || items.length === 0) return null
-    const bySessionId = items.find((ws) => Array.isArray(ws.sessionIds) && ws.sessionIds.includes(sessionId))
+    const bySessionId = items.find(ws => Array.isArray(ws.sessionIds) && ws.sessionIds.includes(sessionId))
     if (bySessionId !== undefined) return bySessionId
     const candidateCwd = liveSessionCwd ?? sessionRowCwd
     if (candidateCwd !== null) {
-      return items.find((ws) => normalizePath(ws.path) === candidateCwd) ?? null
+      return items.find(ws => normalizePath(ws.path) === candidateCwd) ?? null
     }
     return null
   }, [workspacesState.items, sessionId, liveSessionCwd, sessionRowCwd])
@@ -199,25 +199,25 @@ export function StartCard(props: StartCardProps): ReactElement | null {
 
   const sessionFacts: StartCardSessionFacts | undefined = liveSession !== undefined
     ? {
-        blank: liveSession.blank,
-        promptAttempted: liveSession.promptAttempted,
-        running: liveSession.running,
-        ...(liveSession.openState === undefined ? {} : { openState: liveSession.openState }),
-        pendingSubmissionCount: liveSession.pendingSubmissions?.length ?? 0,
+      blank: liveSession.blank,
+      promptAttempted: liveSession.promptAttempted,
+      running: liveSession.running,
+      ...(liveSession.openState === undefined ? {} : { openState: liveSession.openState }),
+      pendingSubmissionCount: liveSession.pendingSubmissions?.length ?? 0,
+      hasActiveConversationTarget,
+      isSubagent: liveSession.subagent !== null && liveSession.subagent !== undefined,
+      ...(summaryBlank === undefined ? {} : { summaryBlank }),
+      hasResearchRunActivity,
+    }
+    : (hasActiveConversationTarget || summaryBlank === false || hasResearchRunActivity)
+      ? {
+        blank: summaryBlank !== false,
+        promptAttempted: false,
+        running: false,
         hasActiveConversationTarget,
-        isSubagent: liveSession.subagent !== null && liveSession.subagent !== undefined,
         ...(summaryBlank === undefined ? {} : { summaryBlank }),
         hasResearchRunActivity,
       }
-    : (hasActiveConversationTarget || summaryBlank === false || hasResearchRunActivity)
-      ? {
-          blank: summaryBlank !== false,
-          promptAttempted: false,
-          running: false,
-          hasActiveConversationTarget,
-          ...(summaryBlank === undefined ? {} : { summaryBlank }),
-          hasResearchRunActivity,
-        }
       : undefined
 
   // DSH 原生会话/对话态已证明非空白（含同会话点击发送的首帧）→ 同步收起，且不再发起无谓探测。

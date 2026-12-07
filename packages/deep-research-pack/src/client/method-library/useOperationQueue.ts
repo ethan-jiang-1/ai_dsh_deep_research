@@ -298,7 +298,7 @@ export function useOperationQueue(deps: OperationQueueDeps) {
       queuedOperationRef.current = input
       if (coachRetryRef.current) {
         coachRetryRef.current = false
-        setCoachEpoch((epoch) => epoch + 1)
+        setCoachEpoch(epoch => epoch + 1)
       }
       setCoachVisible(true)
       setSending(true)
@@ -336,7 +336,7 @@ export function useOperationQueue(deps: OperationQueueDeps) {
         failOperation(t('loadBeforeWrite'))
         return
       }
-      const targetMatches = input.name === undefined ? [] : foldLibrary(baseline).filter((entry) => entry.name === input.name)
+      const targetMatches = input.name === undefined ? [] : foldLibrary(baseline).filter(entry => entry.name === input.name)
       if (targetMatches.length > 1) {
         failOperation(t('duplicateNames'))
         return
@@ -431,7 +431,7 @@ export function useOperationQueue(deps: OperationQueueDeps) {
       setReceipt({ ok: false, detail: t('invalidMethodName') })
       return
     }
-    const missing = missingSectionKeys(draft).map((key) => t(SECTION_LABEL_KEYS[key]))
+    const missing = missingSectionKeys(draft).map(key => t(SECTION_LABEL_KEYS[key]))
     if (missing.length > 0) {
       setReceipt({ ok: false, detail: t('missingFields', { fields: missing.join(t('listSeparator')) }) })
       return
@@ -444,7 +444,7 @@ export function useOperationQueue(deps: OperationQueueDeps) {
       setReceipt({ ok: false, detail: t('renameInEdit') })
       return
     }
-    const existingEntries = foldLibrary(text).filter((entry) => entry.name === name)
+    const existingEntries = foldLibrary(text).filter(entry => entry.name === name)
     if (existingEntries.length > 1) {
       setReceipt({ ok: false, detail: t('duplicateNames') })
       return

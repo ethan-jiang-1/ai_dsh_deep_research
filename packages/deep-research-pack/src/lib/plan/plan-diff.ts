@@ -47,7 +47,7 @@ function successorsOf(lifecycle: string | undefined): readonly string[] {
   if (typeof lifecycle !== 'string') return []
   const match = /(?:superseded_by|merged_into)\s*[：:]\s*([^;|]+)/i.exec(lifecycle)
   if (match?.[1] === undefined) return []
-  return match[1].split(/[,，]/).map((id) => id.trim()).filter((id) => id !== '')
+  return match[1].split(/[,，]/).map(id => id.trim()).filter(id => id !== '')
 }
 
 /** deps 集合比较（顺序不算变化）。 */
@@ -66,10 +66,10 @@ function sameDeps(a: readonly string[], b: readonly string[]): boolean {
  * @returns {@link PlanDiff}（永不 throw）。
  */
 export function planDiffOf(previous: PlanIndex | null | undefined, next: PlanIndex | null | undefined, t: PackTranslate = translateZh): PlanDiff {
-  const oldNodes = (previous?.nodes ?? []).filter((node) => isActivePlanNode(node))
-  const newNodes = (next?.nodes ?? []).filter((node) => isActivePlanNode(node))
-  const oldById = new Map(oldNodes.map((node) => [node.id, node]))
-  const newById = new Map(newNodes.map((node) => [node.id, node]))
+  const oldNodes = (previous?.nodes ?? []).filter(node => isActivePlanNode(node))
+  const newNodes = (next?.nodes ?? []).filter(node => isActivePlanNode(node))
+  const oldById = new Map(oldNodes.map(node => [node.id, node]))
+  const newById = new Map(newNodes.map(node => [node.id, node]))
   // next 里的墓碑也看一眼：重编号后旧号会以墓碑形态留在表里。
   const nextTombstones = new Map<string, string | undefined>()
   for (const node of next?.nodes ?? []) {
@@ -94,7 +94,7 @@ export function planDiffOf(previous: PlanIndex | null | undefined, next: PlanInd
     }
     // 旧号在 next 里被墓碑化，且墓碑指向的 active 节点在场 → 重编号/并号/一拆多（BUG-478）。
     const tombstoneLifecycle = nextTombstones.get(oldNode.id)
-    const nextTargets = [...new Set(successorsOf(tombstoneLifecycle).filter((id) => newById.has(id)))]
+    const nextTargets = [...new Set(successorsOf(tombstoneLifecycle).filter(id => newById.has(id)))]
     if (nextTargets.length > 0) {
       for (const target of nextTargets) {
         aliases.push({ from: oldNode.id, to: target })

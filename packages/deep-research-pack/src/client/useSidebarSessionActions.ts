@@ -139,14 +139,14 @@ export function useSidebarSessionActions({
     onNotice(null)
     void promoteSession(id)
       .catch((error: unknown) => { onNotice(errorDetailOf(error)) })
-      .finally(() => { setPromotingId((prev) => (prev === id ? null : prev)) })
+      .finally(() => { setPromotingId(prev => (prev === id ? null : prev)) })
   }
 
   const executeSweepStaleOther = (): void => {
     if (guardLeave !== undefined && !guardLeave()) return
     const targets = [...staleOtherIds]
     if (targets.length === 0 || sweeping) return
-    const currentRow = currentSessionId !== undefined ? rows.find((row) => row.id === currentSessionId) : undefined
+    const currentRow = currentSessionId !== undefined ? rows.find(row => row.id === currentSessionId) : undefined
     setSweeping(true)
     onNotice(null)
     void (async () => {
@@ -201,7 +201,7 @@ export function useSidebarSessionActions({
     if (renameRequestCount === lastRenameRequestRef.current) return
     lastRenameRequestRef.current = renameRequestCount
     if (currentSessionId === undefined) return
-    const currentRow = rows.find((row) => row.id === currentSessionId && !row.blank)
+    const currentRow = rows.find(row => row.id === currentSessionId && !row.blank)
     if (currentRow !== undefined) startRename(currentRow)
   }, [renameRequestCount, currentSessionId, rows])
 
@@ -211,7 +211,7 @@ export function useSidebarSessionActions({
     if (archiveRequestCount === lastArchiveRequestRef.current) return
     lastArchiveRequestRef.current = archiveRequestCount
     if (currentSessionId === undefined) return
-    const currentRow = rows.find((row) => row.id === currentSessionId)
+    const currentRow = rows.find(row => row.id === currentSessionId)
     if (currentRow !== undefined) requestArchiveRef.current(currentRow)
   }, [archiveRequestCount, currentSessionId, rows])
 

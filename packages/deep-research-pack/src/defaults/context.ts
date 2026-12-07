@@ -73,7 +73,7 @@ export function defaultsContextText(input: DefaultsContextInput): string {
     const { families, authority, recency } = input.value.source
     const familyText = families === undefined
       ? '家族自动'
-      : families.map((family) => `${family}（${FAMILY_LABELS[family]}）`).join(', ')
+      : families.map(family => `${family}（${FAMILY_LABELS[family]}）`).join(', ')
     const authorityText = authority === undefined ? '自动' : `${authority}（${AUTHORITY_LABELS[authority]}）`
     const recencyText = recency === undefined ? '自动' : `${recency}（${RECENCY_LABELS[recency]}）`
     parts.push(`来源: ${familyText}；权威: ${authorityText}；时效: ${recencyText}`)
@@ -87,7 +87,7 @@ export function defaultsContextText(input: DefaultsContextInput): string {
   lines.push('- 未列出的维度（含语言/界面语言） = 自动：由你（Lead）按题型、判型模式与证据判断，不要当成系统默认。')
   lines.push('- 与题型冲突时按题型推荐并在卡上说明；偏离记 question.md §Decisions，protocol 批准后的偏离才写 protocol.deviations。')
   lines.push('- 项目 AGENTS.md 的指令优先于本默认；已批准 run 以 protocol.json 为准。')
-  if (problems.length > 0) lines.push(`- （部分默认无效，已忽略：${problems.map((item) => `${item.field}:${item.code}`).join('、')}）`)
+  if (problems.length > 0) lines.push(`- （部分默认无效，已忽略：${problems.map(item => `${item.field}:${item.code}`).join('、')}）`)
   return lines.join('\n')
 }
 
@@ -150,7 +150,7 @@ export function defaultsSectionFor(cwd: string): DefaultsSection {
     }
   }
   const parsed = parseDefaults(fileText)
-  const fatal = parsed.problems.some((item) => item.code === 'parse' || item.code === 'shape' || item.code === 'schema')
+  const fatal = parsed.problems.some(item => item.code === 'parse' || item.code === 'shape' || item.code === 'schema')
   if (fatal) {
     section = { text: '', problems: parsed.problems, readError: `invalid ${DEFAULTS_FILE}` }
   } else {

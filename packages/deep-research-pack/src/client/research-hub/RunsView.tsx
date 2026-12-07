@@ -91,7 +91,7 @@ export function RunsView({
     if (copyTimerRef.current !== null) clearTimeout(copyTimerRef.current)
     setCopyFeedback({ path, state })
     copyTimerRef.current = setTimeout(() => {
-      setCopyFeedback((current) => (current?.path === path && current.state === state ? null : current))
+      setCopyFeedback(current => (current?.path === path && current.state === state ? null : current))
       copyTimerRef.current = null
     }, 2000)
   }
@@ -129,7 +129,7 @@ export function RunsView({
           />
         </div>
         <div className={css.filterRow}>
-          {filterOptions.map((opt) => (
+          {filterOptions.map(opt => (
             <Pill
               key={opt.id}
               active={locationFilter === opt.id}
@@ -145,7 +145,7 @@ export function RunsView({
         </div>
       </div>
 
-      {result.dirErrors.map((err) => (
+      {result.dirErrors.map(err => (
         <div key={`${err.location}:${err.path}`} className={css.errorBox}>
           {t('hubDirError', { path: err.path, error: err.error })}
         </div>

@@ -75,7 +75,7 @@ export function deriveSteps(
   opts?: { readonly delivered?: boolean },
 ): readonly RunStep[] {
   const delivered = opts?.delivered === true
-  const signals = STEP_ORDER.map((k) => ({ key: k, signal: resolveStepSignal(k, inputs) }))
+  const signals = STEP_ORDER.map(k => ({ key: k, signal: resolveStepSignal(k, inputs) }))
   let lastDone = -1
   for (const [i, item] of signals.entries()) {
     switch (item.signal) {

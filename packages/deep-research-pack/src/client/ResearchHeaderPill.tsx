@@ -53,7 +53,7 @@ export function ResearchHeaderPill(props: ResearchHeaderPillProps): ReactNode {
   // 会话标准 props 只在部分槽位有静态类型：本件用一处结构化读取收口（映射逻辑住 session-observation）。
   const sessionHook = (props as { readonly useSession?: SessionSnapshotHook }).useSession
   const sessionId = useObservedSessionId(sessionHook, ownSessionId)
-  const sessionRunning = sessionHook?.((snapshot) => sessionRunningOf(snapshot)) ?? false
+  const sessionRunning = sessionHook?.(snapshot => sessionRunningOf(snapshot)) ?? false
 
   useEffect(() => {
     setEvents([])
@@ -117,7 +117,7 @@ export function ResearchHeaderPill(props: ResearchHeaderPillProps): ReactNode {
         if (qArt.state === 'ok') setQuestionText(qArt.text)
         else if (qArt.state === 'absent') setQuestionText(null)
         if (delivery !== null) return
-        const hasReceipt = opened.value.entries.some((e) => e.name === 'delivered.json' && e.type === 'file')
+        const hasReceipt = opened.value.entries.some(e => e.name === 'delivered.json' && e.type === 'file')
         if (!hasReceipt) { setDiskDelivered(null); setDiskDeliveredVersion(null); return }
         const art = await readArtifact(opened.value, 'delivered.json', { signal: controller.signal, decoder: decodeDeliveredReceipt })
         if (controller.signal.aborted) return
@@ -128,7 +128,7 @@ export function ResearchHeaderPill(props: ResearchHeaderPillProps): ReactNode {
           if (!opened.value.names.has('final')) return
           const finalDir = await opened.value.list('final', { signal: controller.signal })
           if (controller.signal.aborted || !finalDir.ok) return
-          const finalNames = new Set(finalDir.value.filter((e) => e.type === 'file').map((e) => e.name))
+          const finalNames = new Set(finalDir.value.filter(e => e.type === 'file').map(e => e.name))
           const declaredVersion = receiptDeclaredVersionOf(art.value)
           if (declaredVersion !== null && !finalNames.has(`v${declaredVersion}.md`)) return
           const targetIdx = fromReceipt.path.lastIndexOf('/final/')

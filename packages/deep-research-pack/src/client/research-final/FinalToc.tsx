@@ -13,15 +13,15 @@ function locateHeadingElement(
   const targetText = normalize(heading.text)
   const nthSame = headings
     .slice(0, index + 1)
-    .filter((item) => item.level === heading.level && normalize(item.text) === targetText)
+    .filter(item => item.level === heading.level && normalize(item.text) === targetText)
     .length - 1
   const byIndex = nodes[index]
   const sameLevelAndText = nodes.filter(
-    (el) => el.tagName === `H${heading.level}` && normalize(el.textContent ?? '') === targetText,
+    el => el.tagName === `H${heading.level}` && normalize(el.textContent ?? '') === targetText,
   )
   return (byIndex !== undefined && byIndex.tagName === `H${heading.level}` && normalize(byIndex.textContent ?? '') === targetText)
     ? byIndex
-    : sameLevelAndText[nthSame] ?? nodes.find((el) => normalize(el.textContent ?? '') === targetText)
+    : sameLevelAndText[nthSame] ?? nodes.find(el => normalize(el.textContent ?? '') === targetText)
 }
 
 function tocItemClassOf(level: number): string | undefined {

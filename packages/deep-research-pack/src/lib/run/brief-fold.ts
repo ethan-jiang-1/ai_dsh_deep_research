@@ -45,17 +45,17 @@ export type BriefInputs =
   | { readonly kind: 'kickoff-hold'; readonly hitl: BriefHitlState; readonly question: BriefQuestionState }
   | { readonly kind: 'bundle-error'; readonly failure: 'missing' | 'unreadable'; readonly hitl: BriefHitlState; readonly question: BriefQuestionState }
   | {
-      readonly kind: 'bound'
-      readonly hitl: BriefHitlState
-      readonly question: BriefQuestionState
-      readonly review: BriefReviewState
-      readonly currentStage: string | null
-      readonly findingsPresent: boolean
-      readonly delivered: boolean
-      readonly versions: number
-      readonly lastDecisionKind: 'approve' | 'more' | 'rewrite' | null
-      readonly openItems: readonly string[]
-    }
+    readonly kind: 'bound'
+    readonly hitl: BriefHitlState
+    readonly question: BriefQuestionState
+    readonly review: BriefReviewState
+    readonly currentStage: string | null
+    readonly findingsPresent: boolean
+    readonly delivered: boolean
+    readonly versions: number
+    readonly lastDecisionKind: 'approve' | 'more' | 'rewrite' | null
+    readonly openItems: readonly string[]
+  }
 
 /** 业务摘要（首屏五问的折算输出；组件薄渲染）。 */
 export interface BusinessBrief {
@@ -185,7 +185,7 @@ export function deriveBusinessBrief(inputs: BriefInputs, t: PackTranslate = tran
         userActionNeeded: false,
       }
     case 'bound': {
-      const openItems = inputs.openItems.filter((x) => x.trim() !== '')
+      const openItems = inputs.openItems.filter(x => x.trim() !== '')
       const pendingItems = openItems.length > 0 ? t('briefPendingItems', { items: openItems.join(t('briefItemsSeparator')) }) : null
       const currentStage = inputs.currentStage !== null && inputs.currentStage.trim() !== '' ? inputs.currentStage : null
       const versions = Number.isInteger(inputs.versions) ? inputs.versions : 0
@@ -194,57 +194,57 @@ export function deriveBusinessBrief(inputs: BriefInputs, t: PackTranslate = tran
         case 'fail':
           return inputs.delivered
             ? {
-                goal, goalKnown,
-                stageLine: t('briefStageDeliveredReviewFail'),
-                knownLine: t('briefKnownDeliveredReviewFail'),
-                unknownLine: t('briefUnknownDeliveredReviewFail'),
-                actionLine: t('briefActionDeliveredReviewFail'),
-                userActionNeeded: false,
-              }
+              goal, goalKnown,
+              stageLine: t('briefStageDeliveredReviewFail'),
+              knownLine: t('briefKnownDeliveredReviewFail'),
+              unknownLine: t('briefUnknownDeliveredReviewFail'),
+              actionLine: t('briefActionDeliveredReviewFail'),
+              userActionNeeded: false,
+            }
             : {
-                goal, goalKnown,
-                stageLine: t('briefStageReviewFail'),
-                knownLine: t('briefKnownReviewFail'),
-                unknownLine: t('briefUnknownReviewFail'),
-                actionLine: needless,
-                userActionNeeded: false,
-              }
+              goal, goalKnown,
+              stageLine: t('briefStageReviewFail'),
+              knownLine: t('briefKnownReviewFail'),
+              unknownLine: t('briefUnknownReviewFail'),
+              actionLine: needless,
+              userActionNeeded: false,
+            }
         case 'conflict':
           return inputs.delivered
             ? {
-                goal, goalKnown,
-                stageLine: t('briefStageDeliveredReviewConflict'),
-                knownLine: t('briefKnownDeliveredReviewConflict'),
-                unknownLine: t('briefUnknownDeliveredReviewConflict'),
-                actionLine: t('briefActionDeliveredReviewConflict'),
-                userActionNeeded: false,
-              }
+              goal, goalKnown,
+              stageLine: t('briefStageDeliveredReviewConflict'),
+              knownLine: t('briefKnownDeliveredReviewConflict'),
+              unknownLine: t('briefUnknownDeliveredReviewConflict'),
+              actionLine: t('briefActionDeliveredReviewConflict'),
+              userActionNeeded: false,
+            }
             : {
-                goal, goalKnown,
-                stageLine: t('briefStageReviewConflict'),
-                knownLine: t('briefKnownReviewConflict'),
-                unknownLine: t('briefUnknownReviewConflict'),
-                actionLine: t('briefActionReviewConflict'),
-                userActionNeeded: false,
-              }
+              goal, goalKnown,
+              stageLine: t('briefStageReviewConflict'),
+              knownLine: t('briefKnownReviewConflict'),
+              unknownLine: t('briefUnknownReviewConflict'),
+              actionLine: t('briefActionReviewConflict'),
+              userActionNeeded: false,
+            }
         case 'unconfirmed':
           return inputs.delivered
             ? {
-                goal, goalKnown,
-                stageLine: t('briefStageDeliveredReviewUnconfirmed'),
-                knownLine: t('briefKnownDeliveredReviewUnconfirmed'),
-                unknownLine: t('briefUnknownDeliveredReviewUnconfirmed'),
-                actionLine: t('briefActionDeliveredReviewUnconfirmed'),
-                userActionNeeded: false,
-              }
+              goal, goalKnown,
+              stageLine: t('briefStageDeliveredReviewUnconfirmed'),
+              knownLine: t('briefKnownDeliveredReviewUnconfirmed'),
+              unknownLine: t('briefUnknownDeliveredReviewUnconfirmed'),
+              actionLine: t('briefActionDeliveredReviewUnconfirmed'),
+              userActionNeeded: false,
+            }
             : {
-                goal, goalKnown,
-                stageLine: t('briefStageReviewUnconfirmed'),
-                knownLine: t('briefKnownReviewUnconfirmed'),
-                unknownLine: t('briefUnknownReviewUnconfirmed'),
-                actionLine: t('briefActionReviewUnconfirmed'),
-                userActionNeeded: false,
-              }
+              goal, goalKnown,
+              stageLine: t('briefStageReviewUnconfirmed'),
+              knownLine: t('briefKnownReviewUnconfirmed'),
+              unknownLine: t('briefUnknownReviewUnconfirmed'),
+              actionLine: t('briefActionReviewUnconfirmed'),
+              userActionNeeded: false,
+            }
         case 'pass':
         case 'absent':
           break

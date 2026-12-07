@@ -25,7 +25,7 @@ export function LensesView({ onDraftWithLens, t }: LensesViewProps): ReactNode {
   const lenses = filterLenses(BUILT_IN_LENSES, query, textOf)
 
   const toggle = (id: string) => {
-    setExpanded((prev) => ({ ...prev, [id]: !prev[id] }))
+    setExpanded(prev => ({ ...prev, [id]: !prev[id] }))
   }
 
   return (
@@ -58,7 +58,7 @@ export function LensesView({ onDraftWithLens, t }: LensesViewProps): ReactNode {
             const blindSpots = lensField(t, lens.id, 'blindSpots')
             const isOpen = expanded[lens.id] === true
             const sep = t('labelSeparator')
-            const pairedNames = lens.pairsWith.map((pairId) => lensField(t, pairId, 'name')).join(' / ')
+            const pairedNames = lens.pairsWith.map(pairId => lensField(t, pairId, 'name')).join(' / ')
             return (
               <article key={lens.id} className={css.card}>
                 <div className={css.cardTop}>

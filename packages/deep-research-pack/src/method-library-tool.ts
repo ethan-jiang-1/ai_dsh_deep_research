@@ -111,25 +111,25 @@ export async function apply(ctx: Context): Promise<void> {
         if (entries.length !== 1 || parsed === undefined) throw new Error('[ML_INVALID_ENTRY] entry 必须且只能包含一条可解析的库条目')
         const mutated = mutateMethodLibrary(cwd, (text) => {
           const priorEntries = foldLibrary(text)
-          const priorDefaults = priorEntries.filter((entry) => entry.isDefault).map((entry) => entry.name)
-          const priorNames = priorEntries.map((entry) => entry.name)
+          const priorDefaults = priorEntries.filter(entry => entry.isDefault).map(entry => entry.name)
+          const priorNames = priorEntries.map(entry => entry.name)
           const result = upsertMethodEntry(text, parsed, { defaultAction: args.defaultAction })
           return { text: result.text, value: { result, priorEntries, priorDefaults, priorNames } }
         })
         const { result, priorEntries, priorDefaults, priorNames } = mutated.value
         const persisted = mutated.after
         const savedEntries = foldLibrary(persisted)
-        const savedMatches = savedEntries.filter((entry) => entry.name === result.name)
+        const savedMatches = savedEntries.filter(entry => entry.name === result.name)
         const saved = savedMatches[0]
-        const defaults = savedEntries.filter((entry) => entry.isDefault)
-        const priorTarget = priorEntries.find((entry) => entry.name === result.name)
+        const defaults = savedEntries.filter(entry => entry.isDefault)
+        const priorTarget = priorEntries.find(entry => entry.name === result.name)
         const expectedDefault = args.defaultAction === 'set' || priorTarget?.isDefault === true
         const expectedDefaults = args.defaultAction === 'set' ? [result.name] : priorDefaults
-        const actualNames = savedEntries.map((entry) => entry.name)
+        const actualNames = savedEntries.map(entry => entry.name)
         const expectedSection = (value: string | null): string | null => (value === null ? null : flattenSectionValue(value))
         if (savedMatches.length !== 1 || saved === undefined
-          || (result.action === 'created' && priorNames.some((priorName) => !actualNames.includes(priorName)))
-          || JSON.stringify(defaults.map((entry) => entry.name)) !== JSON.stringify(expectedDefaults)
+          || (result.action === 'created' && priorNames.some(priorName => !actualNames.includes(priorName)))
+          || JSON.stringify(defaults.map(entry => entry.name)) !== JSON.stringify(expectedDefaults)
           || saved.provenance !== parsed.provenance
           || saved.sections.source !== expectedSection(parsed.sections.source)
           || saved.sections.verify !== expectedSection(parsed.sections.verify)
@@ -139,8 +139,8 @@ export async function apply(ctx: Context): Promise<void> {
           || saved.isDefault !== expectedDefault) {
           throw new Error(`[ML_READBACK_MISMATCH] 写入后方法「${result.name}」回读核对失败`)
         }
-        return Promise.resolve({ operationId: args.operationId, name: result.name, action: result.action, isDefault: saved.isDefault, defaults: defaults.map((entry) => entry.name) })
-      }, (val) => `action=${val.action} name=${val.name} isDefault=${String(val.isDefault)}`)
+        return Promise.resolve({ operationId: args.operationId, name: result.name, action: result.action, isDefault: saved.isDefault, defaults: defaults.map(entry => entry.name) })
+      }, val => `action=${val.action} name=${val.name} isDefault=${String(val.isDefault)}`)
     },
     presentCall: () => ({ card: 'generic', title: '写入方法库', kind: 'other' }),
   }))
@@ -190,7 +190,7 @@ export async function apply(ctx: Context): Promise<void> {
           return { text: result.text, value: result }
         })
         const persisted = mutated.after
-        const defaults = foldLibrary(persisted).filter((entry) => entry.isDefault).map((entry) => entry.name)
+        const defaults = foldLibrary(persisted).filter(entry => entry.isDefault).map(entry => entry.name)
         // 回读与回执都只认**请求名**：模块级 `name` 是本插件的名字（'method-library-tool'），
         // 曾把它当方法名比较/回传，导致合法 set 在写盘之后必抛「回读未通过」（BUG-396）。
         const target = args.action === 'set' ? (requestedName ?? '') : ''
@@ -205,9 +205,9 @@ export async function apply(ctx: Context): Promise<void> {
           changed: persisted !== mutated.before,
           defaults,
         })
-      }, (val) => `action=${val.action} name=${val.name || 'none'} changed=${String(val.changed)}`)
+      }, val => `action=${val.action} name=${val.name || 'none'} changed=${String(val.changed)}`)
     },
-    presentCall: (args) => ({ card: 'generic', title: args.action === 'set' ? '设定方法默认' : '清除方法默认', kind: 'other' }),
+    presentCall: args => ({ card: 'generic', title: args.action === 'set' ? '设定方法默认' : '清除方法默认', kind: 'other' }),
   }))
   ctx.tools.register(defineTool({
     name: 'method_library_remove',
@@ -248,17 +248,17 @@ export async function apply(ctx: Context): Promise<void> {
         if (cwd === undefined) throw new Error('[ML_MISSING_CWD] method_library_remove 需要 owning agent session（没有 cwd）')
         let priorDefaults: string[] = []
         const mutated = mutateMethodLibrary(cwd, (text) => {
-          priorDefaults = foldLibrary(text).filter((entry) => entry.isDefault && entry.name !== args.name).map((entry) => entry.name)
+          priorDefaults = foldLibrary(text).filter(entry => entry.isDefault && entry.name !== args.name).map(entry => entry.name)
           const result = removeMethodEntry(text, args.name)
           if (!result.removed) throw new Error(`[ML_NOT_FOUND] 库里没有「${args.name}」`)
           return { text: result.text, value: result }
         })
         const entries = foldLibrary(mutated.after)
-        const remains = entries.some((entry) => entry.name === args.name)
-        const defaults = entries.filter((entry) => entry.isDefault).map((entry) => entry.name)
+        const remains = entries.some(entry => entry.name === args.name)
+        const defaults = entries.filter(entry => entry.isDefault).map(entry => entry.name)
         if (remains || JSON.stringify(defaults) !== JSON.stringify(priorDefaults)) throw new Error(`[ML_READBACK_MISMATCH] 删除后方法「${args.name}」回读核对失败`)
         return Promise.resolve({ operationId: args.operationId, name: args.name, removed: true, defaults })
-      }, (val) => `action=remove name=${val.name}`)
+      }, val => `action=remove name=${val.name}`)
     },
     presentCall: () => ({ card: 'generic', title: '删除方法库条目', kind: 'other' }),
   }))

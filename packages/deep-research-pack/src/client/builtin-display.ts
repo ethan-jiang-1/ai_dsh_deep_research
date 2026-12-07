@@ -125,7 +125,7 @@ export function displayNameOf(name: string, t: PackTranslate = translateZh): str
 export function displaySummaryOf(name: string, t: PackTranslate = translateZh, fallback = ''): string {
   const keys = BUILTIN_DISPLAY_KEYS[name]
   if (keys !== undefined) return t(keys.summary)
-  return BUILTIN_PREFERENCES.find((entry) => entry.name === name)?.summary ?? fallback
+  return BUILTIN_PREFERENCES.find(entry => entry.name === name)?.summary ?? fallback
 }
 
 /** 四字段：登记过的内置名 → 当前 locale；未知名 → null（调用方回退 canonical sections）。 */
@@ -154,7 +154,7 @@ export function displayBuiltinOf(entry: DisplayableBuiltin, t: PackTranslate = t
 export function displayPatternsOf(method: string, t: PackTranslate = translateZh): string {
   const key = PATTERN_DISPLAY_KEYS[method]
   if (key !== undefined) return t(key)
-  return PATTERN_METHOD_RULES.filter((rule) => rule.method === method).map((rule) => rule.patterns).join(' · ')
+  return PATTERN_METHOD_RULES.filter(rule => rule.method === method).map(rule => rule.patterns).join(' · ')
 }
 
 /** 领域示范（厚条目）的显示投影；canonical 仍住 config-tables.DEMO_ENTRY。 */

@@ -36,10 +36,10 @@ const success = (text: string): CommandResultLike => ({ kind: 'success', text })
 const failure = (text: string): CommandResultLike => ({ kind: 'error', text })
 
 const problemText = (problems: readonly DefaultsProblem[]): string =>
-  problems.map((item) => `${item.field}=${item.code}`).join(',')
+  problems.map(item => `${item.field}=${item.code}`).join(',')
 
 const warningText = (warnings: readonly DefaultsProblem[]): string =>
-  warnings.map((item) => `${item.field}=${item.code}`).join(',')
+  warnings.map(item => `${item.field}=${item.code}`).join(',')
 
 function summaryOf(value: DefaultsValue): string {
   const parts = [`revision=${value.revision}`]
@@ -55,7 +55,7 @@ function summaryOf(value: DefaultsValue): string {
 function cwdOf(input: RunDefaultsCommandInput): { cwd: string; target: string } | { error: CommandResultLike } {
   const cwd = input.cwd
   if (cwd === undefined || cwd.trim() === '') return { error: failure('error no-workspace') }
-  if (!isAbsolute(cwd)) return { error: failure(`error unsafe cwd-relative`) }
+  if (!isAbsolute(cwd)) return { error: failure('error unsafe cwd-relative') }
   try {
     if (!statSync(cwd).isDirectory()) return { error: failure('error unsafe cwd-not-directory') }
   } catch {
@@ -148,9 +148,9 @@ function runSet(input: RunDefaultsCommandInput, target: string, raw: string): Co
   try {
     payload = JSON.parse(raw)
   } catch {
-    return failure(`error bad-request set-json`)
+    return failure('error bad-request set-json')
   }
-  if (payload === null || typeof payload !== 'object' || Array.isArray(payload)) return failure(`error bad-request set-json`)
+  if (payload === null || typeof payload !== 'object' || Array.isArray(payload)) return failure('error bad-request set-json')
   const record = payload as Record<string, unknown>
   const expected = record.expectedRevision
   if (expected !== undefined && (typeof expected !== 'number' || !Number.isInteger(expected) || expected < 0)) {
@@ -168,7 +168,7 @@ function runSet(input: RunDefaultsCommandInput, target: string, raw: string): Co
     const current = readCurrent(target)
     if (isFailure(current)) return current
     if (current.problems.length > 0) return failure(`error invalid ${problemText(current.problems)}`)
-    const unknownKeys = current.warnings.filter((item) => item.code === 'unknown')
+    const unknownKeys = current.warnings.filter(item => item.code === 'unknown')
     if (unknownKeys.length > 0) return failure(`error unknown-keys ${warningText(unknownKeys)}`)
     if (expected !== undefined && expected !== current.value.revision) return failure(`error stale revision=${current.value.revision}`)
 
@@ -180,10 +180,10 @@ function runSet(input: RunDefaultsCommandInput, target: string, raw: string): Co
 function runUnset(input: RunDefaultsCommandInput, target: string, raw: string): CommandResultLike {
   const tokens = raw.trim().split(/\s+/).filter(Boolean)
   if (tokens.length === 0) return failure(`error bad-request ${USAGE}`)
-  const fields = (tokens[0] ?? '').split(',').map((item) => item.trim()).filter(Boolean)
-  if (fields.length === 0) return failure(`error bad-request fields`)
-  const unknown = fields.filter((field) => !(DEFAULTS_AXES as readonly string[]).includes(field))
-  if (unknown.length > 0) return failure(`error invalid ${unknown.map((field) => `${field}=unknown-axis`).join(',')}`)
+  const fields = (tokens[0] ?? '').split(',').map(item => item.trim()).filter(Boolean)
+  if (fields.length === 0) return failure('error bad-request fields')
+  const unknown = fields.filter(field => !(DEFAULTS_AXES as readonly string[]).includes(field))
+  if (unknown.length > 0) return failure(`error invalid ${unknown.map(field => `${field}=unknown-axis`).join(',')}`)
   const parsedRevision = revisionToken(tokens.slice(1).join(' '))
   if (parsedRevision.error !== undefined) return parsedRevision.error
 
@@ -191,7 +191,7 @@ function runUnset(input: RunDefaultsCommandInput, target: string, raw: string): 
     const current = readCurrent(target)
     if (isFailure(current)) return current
     if (current.problems.length > 0) return failure(`error invalid ${problemText(current.problems)}`)
-    const unknownKeys = current.warnings.filter((item) => item.code === 'unknown')
+    const unknownKeys = current.warnings.filter(item => item.code === 'unknown')
     if (unknownKeys.length > 0) return failure(`error unknown-keys ${warningText(unknownKeys)}`)
     if (!current.exists) return success('ok revision=0')
     if (parsedRevision.revision !== undefined && parsedRevision.revision !== current.value.revision) {

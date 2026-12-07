@@ -75,7 +75,7 @@ export function matchCatalogMember<T extends { readonly id: string; readonly nam
   if (typeof nameOrId !== 'string') return undefined
   const target = nameOrId.trim()
   if (target === '') return undefined
-  return members.find((m) => m.name === target || m.id === target)
+  return members.find(m => m.name === target || m.id === target)
 }
 
 /**

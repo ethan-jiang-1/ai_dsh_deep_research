@@ -63,7 +63,7 @@ const EMPTY_DRAFT_HOOK: DraftSelectorHook = () => null
 /** 从会话页签 props 安全订阅可选 `useInput` 的当前草稿文本（零强转，供状态/图谱/证据页共用）。 */
 export function useOptionalDraft(props: { readonly useInput?: DraftSelectorHook | undefined }): string | null {
   const hook = typeof props.useInput === 'function' ? props.useInput : EMPTY_DRAFT_HOOK
-  return hook((state) => state.draft)
+  return hook(state => state.draft)
 }
 
 /** 「填入草稿」需要的最小输入面（从页签体注入，便于单测）。 */
@@ -110,7 +110,7 @@ export function insertDraftText(
 export function useDraftPrefill(options: DraftPrefillOptions): DraftPrefill {
   const [prefilledCopy, setPrefilledCopy] = useState<string | null>(null)
   const draftHook = options.useInput ?? EMPTY_DRAFT_HOOK
-  const currentDraft = draftHook((state) => state.draft)
+  const currentDraft = draftHook(state => state.draft)
   const effectivePrefilledCopy = currentDraft !== null
     && (currentDraft.trimEnd() === '' || (prefilledCopy !== null && !currentDraft.includes(prefilledCopy.trimEnd())))
     ? null

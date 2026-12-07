@@ -207,7 +207,7 @@ export function wavesOf<T extends GraphTask>(tasks: readonly T[] | null | undefi
         if (leftNumber === undefined && rightNumber !== undefined) return 1
         return left.index - right.index
       })
-      return { level, tasks: entries.map((entry) => entry.task) }
+      return { level, tasks: entries.map(entry => entry.task) }
     })
 }
 

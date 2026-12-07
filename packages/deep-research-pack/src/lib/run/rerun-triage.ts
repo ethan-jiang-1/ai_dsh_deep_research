@@ -76,7 +76,7 @@ export function rerunTriageRowsOf(t: PackTranslate = translateZh): readonly Tria
 export function triageFoldLines(rows: readonly TriageRow[] = RERUN_TRIAGE_ROWS): string[] {
   return [
     translateZh('triageTitle'),
-    ...rows.map((row) => `${row.label}：${row.consequence}｜「${row.copy}」`),
+    ...rows.map(row => `${row.label}：${row.consequence}｜「${row.copy}」`),
     translateZh('triageHint'),
   ]
 }

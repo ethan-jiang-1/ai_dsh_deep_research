@@ -336,13 +336,13 @@ export function useDraftState(deps: DraftStateDeps) {
   }
 
   const markManual = (field: DraftField): void => {
-    setManual((current) => current.has(field) ? current : new Set(current).add(field))
+    setManual(current => current.has(field) ? current : new Set(current).add(field))
   }
 
   const onNameChange = (name: string): void => {
     markManual('name')
     bumpDraftRevision()
-    setDraft((current) => current === null ? null : { ...current, name })
+    setDraft(current => current === null ? null : { ...current, name })
   }
 
   const undoCoach = (): void => {

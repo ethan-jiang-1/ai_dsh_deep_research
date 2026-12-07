@@ -145,8 +145,8 @@ export function filterClaimRows(
   filter: ClaimRiskFilter,
 ): readonly ClaimAuditRow[] {
   if (filter === 'all') return rows
-  if (filter === 'supported') return rows.filter((row) => row.status === 'supported')
-  return rows.filter((row) => isRiskClaimStatus(row.status))
+  if (filter === 'supported') return rows.filter(row => row.status === 'supported')
+  return rows.filter(row => isRiskClaimStatus(row.status))
 }
 
 /** 核查清单默认筛选态（V5.5 风险前置）：存在待核/风险主张时默认先看 `risk`，否则看 `all`。 */

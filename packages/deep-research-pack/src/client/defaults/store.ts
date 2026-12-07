@@ -192,7 +192,7 @@ export function createDefaultsStore(deps: DefaultsStoreDeps): DefaultsStore {
         const channelDown = entries === null && text === null
         const exists = entries === null
           ? text !== null
-          : entries.some((entry) => entry.name === DEFAULTS_FILE && entry.type === 'file')
+          : entries.some(entry => entry.name === DEFAULTS_FILE && entry.type === 'file')
         const parsed = parseDefaults(text)
         const unreadable = channelDown || (text === null && exists)
         const problems: readonly DefaultsProblem[] = unreadable
@@ -200,7 +200,7 @@ export function createDefaultsStore(deps: DefaultsStoreDeps): DefaultsStore {
           : parsed.problems
         const methodRead: 'ok' | 'absent' | 'error' = library.kind === 'ok' ? 'ok' : library.kind
         const methodEntries = library.kind === 'ok' ? foldLibrary(library.text) : []
-        const defaults = methodEntries.filter((entry) => entry.isDefault)
+        const defaults = methodEntries.filter(entry => entry.isDefault)
         const methodDefault = library.kind === 'ok' ? findDefaultMethod(library.text) : null
         const phase: DefaultsSnapshot['phase'] = unreadable ? 'unreadable' : 'ready'
         const nextOutcome = current.outcome !== null
@@ -278,7 +278,7 @@ export function createDefaultsStore(deps: DefaultsStoreDeps): DefaultsStore {
             outcome: {
               kind: 'error',
               code: 'invalid',
-              detail: sanitized.problems.map((item) => `${item.field}:${item.code}`).join(','),
+              detail: sanitized.problems.map(item => `${item.field}:${item.code}`).join(','),
             },
           })
           return
@@ -290,7 +290,7 @@ export function createDefaultsStore(deps: DefaultsStoreDeps): DefaultsStore {
     async unset(sessionId, fields) {
       await enqueueWrite(sessionId, async () => {
         if (stateOf(sessionId).phase === 'loading') return
-        const valid = fields.filter((field) => (DEFAULTS_AXES as readonly string[]).includes(field))
+        const valid = fields.filter(field => (DEFAULTS_AXES as readonly string[]).includes(field))
         if (valid.length === 0) return
         const revision = stateOf(sessionId).revision
         await runWrite(sessionId, `/research-defaults unset ${valid.join(',')} revision=${revision}`)

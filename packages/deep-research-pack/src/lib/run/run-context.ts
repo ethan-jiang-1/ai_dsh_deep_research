@@ -118,7 +118,7 @@ function safeDir(raw: string): string | null {
   if (normalized === '' || normalized === '.') return ''
   if (normalized.startsWith('/')) return null
   const parts = normalized.split('/')
-  if (parts.some((part) => part === '' || part === '.' || part === '..')) return null
+  if (parts.some(part => part === '' || part === '.' || part === '..')) return null
   return normalized
 }
 
@@ -133,14 +133,14 @@ function parseRef(raw: string): { slug: string; preferred?: Bucket } | null {
   if (typeof raw !== 'string') return null
   const normalized = raw.replace(/\\/g, '/').trim().replace(/^\.\//, '').replace(/\/+/g, '/')
   if (normalized === '' || normalized.startsWith('/')) return null
-  const parts = normalized.split('/').filter((part) => part !== '' && part !== '.')
+  const parts = normalized.split('/').filter(part => part !== '' && part !== '.')
   if (parts.length === 0 || parts.includes('..')) return null
   let preferred: Bucket | undefined
   if (parts[0] === 'archive' || parts[0] === '_abandoned') {
     preferred = parts[0] === 'archive' ? 'archive' : 'abandoned'
     parts.shift()
   }
-  const drtAt = parts.findIndex((part) => part.startsWith('drt_'))
+  const drtAt = parts.findIndex(part => part.startsWith('drt_'))
   const rawSlug = drtAt >= 0 ? (parts[drtAt] ?? '').slice(4) : (parts[0] ?? '')
   if (!SLUG.test(rawSlug)) return null
   return preferred === undefined ? { slug: rawSlug } : { slug: rawSlug, preferred }
@@ -162,8 +162,8 @@ export function bundleCandidates(ref: string): readonly string[] {
   if (parsed === null) return []
   const order: readonly Bucket[] = parsed.preferred === undefined
     ? BUCKETS
-    : [parsed.preferred, ...BUCKETS.filter((bucket) => bucket !== parsed.preferred)]
-  return order.map((bucket) => bundleDir(bucket, parsed.slug))
+    : [parsed.preferred, ...BUCKETS.filter(bucket => bucket !== parsed.preferred)]
+  return order.map(bucket => bundleDir(bucket, parsed.slug))
 }
 
 const NON_BUNDLE_CONTAINERS = new Set(['notes', 'drafts', 'src', 'tests', 'fixtures', 'backups'])
@@ -171,10 +171,10 @@ const NON_BUNDLE_CONTAINERS = new Set(['notes', 'drafts', 'src', 'tests', 'fixtu
 /** 判断路径是否指向合法 run bundle（根 / archive / _abandoned）顶层产物，排除夹具/笔记/草稿/备份等嵌套目录（BUG-621）。 */
 export function isBundleTopLevelFile(path: string, filename: string): boolean {
   const normalized = path.replace(/\\/g, '/').replace(/^(?:\.\/)+/, '')
-  const parts = normalized.split('/').filter((p) => p !== '')
+  const parts = normalized.split('/').filter(p => p !== '')
   if (parts.length < 2 || parts[parts.length - 1] !== filename) return false
   if (!/^drt_[\w.-]+$/.test(parts[parts.length - 2]!)) return false
-  return !parts.slice(0, -2).some((seg) => NON_BUNDLE_CONTAINERS.has(seg))
+  return !parts.slice(0, -2).some(seg => NON_BUNDLE_CONTAINERS.has(seg))
 }
 
 /**
@@ -187,7 +187,7 @@ export async function openRun(source: RunSource, ref: string, opts?: { readonly 
   if (parsed === null) return { ok: false, reason: 'unreadable', detail: `invalid run ref: ${String(ref)}` }
   const order: readonly Bucket[] = parsed.preferred === undefined
     ? BUCKETS
-    : [parsed.preferred, ...BUCKETS.filter((bucket) => bucket !== parsed.preferred)]
+    : [parsed.preferred, ...BUCKETS.filter(bucket => bucket !== parsed.preferred)]
   let firstError: Failure | null = null
   for (const bucket of order) {
     const dir = bundleDir(bucket, parsed.slug)
@@ -197,15 +197,15 @@ export async function openRun(source: RunSource, ref: string, opts?: { readonly 
       continue
     }
     const entries = listed.value
-    const names = new Set(entries.map((entry) => entry.name))
-    const files = new Set(entries.filter((entry) => entry.type === 'file').map((entry) => entry.name))
+    const names = new Set(entries.map(entry => entry.name))
+    const files = new Set(entries.filter(entry => entry.type === 'file').map(entry => entry.name))
     const view: RunView = {
       slug: parsed.slug,
       dir,
       bucket,
       entries,
       names,
-      hasFile: (name) => files.has(name),
+      hasFile: name => files.has(name),
       list: async (sub = '', listOpts) => {
         const rel = safeDir(sub)
         if (rel === null) return { ok: false, reason: 'unreadable', detail: `invalid directory: ${String(sub)}` }
@@ -311,7 +311,7 @@ export async function listRuns(source: RunSource, opts?: { readonly buckets?: re
   const refs = [...seen.values()]
   if (refs.length === 0) return firstError ?? { ok: false, reason: 'missing', detail: 'no run bundles' }
   const warnings = firstError === null ? [] : [`unreadable bucket: ${firstError.detail ?? firstError.reason}`]
-  const allTimed = refs.every((ref) => typeof ref.mtimeMs === 'number')
+  const allTimed = refs.every(ref => typeof ref.mtimeMs === 'number')
   if (allTimed) {
     refs.sort((left, right) => ((right.mtimeMs ?? 0) - (left.mtimeMs ?? 0)) || left.slug.localeCompare(right.slug))
   } else {

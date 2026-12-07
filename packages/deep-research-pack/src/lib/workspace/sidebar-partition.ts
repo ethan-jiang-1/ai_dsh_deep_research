@@ -202,7 +202,7 @@ export function shouldAutoExpandOtherDrawer(
   if (other.length === 0) return false
   if (query.trim() !== '') return true
   if (activeSessionId === null || activeSessionId === undefined || activeSessionId === '') return false
-  return other.some((item) => item.id === activeSessionId)
+  return other.some(item => item.id === activeSessionId)
 }
 
 /** 轻量相对时间格式化（用于侧栏单行报告书架）。 */
@@ -229,11 +229,11 @@ export function formatRelativeTime(
 export function distinguishingWorkspaceLabels(
   workspaces: readonly { readonly path: string; readonly title: string }[],
 ): ReadonlyMap<string, string> {
-  const rows = workspaces.map((ws) => ({ ...ws, parts: ws.path.split(/([\\/])/) }))
+  const rows = workspaces.map(ws => ({ ...ws, parts: ws.path.split(/([\\/])/) }))
   const suffixOf = (parts: readonly string[], count: number): string => parts.slice(-(2 * count - 1)).join('')
   const result = new Map<string, string>()
   for (const row of rows) {
-    const peers = rows.filter((other) => other !== row && other.title === row.title)
+    const peers = rows.filter(other => other !== row && other.title === row.title)
     if (peers.length === 0) {
       result.set(row.path, row.title)
       continue
@@ -241,7 +241,7 @@ export function distinguishingWorkspaceLabels(
     let count = 1
     while (
       2 * count - 1 < row.parts.length
-      && (suffixOf(row.parts, count) === '' || peers.some((peer) => suffixOf(peer.parts, count) === suffixOf(row.parts, count)))
+      && (suffixOf(row.parts, count) === '' || peers.some(peer => suffixOf(peer.parts, count) === suffixOf(row.parts, count)))
     ) {
       count += 1
     }

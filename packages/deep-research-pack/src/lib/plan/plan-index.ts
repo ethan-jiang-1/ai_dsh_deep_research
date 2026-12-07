@@ -167,7 +167,7 @@ function splitRow(line: string): readonly string[] {
 function isCandidatePlanHeader(cells: readonly string[]): boolean {
   const normalized = cells.map(normalizeHeader)
   if (!normalized.includes('id')) return false
-  return normalized.filter((name) => (PLAN_COLUMNS as readonly string[]).includes(name)).length >= 2
+  return normalized.filter(name => (PLAN_COLUMNS as readonly string[]).includes(name)).length >= 2
 }
 
 /** 表头归一：去 markdown 标记、小写、去空白/下划线/连字符（`task_id` → `taskid`）。 */
@@ -177,7 +177,7 @@ function normalizeHeader(cell: string): string {
 
 /** 分隔行（`|---|---|` / `:---:`）。 */
 function isSeparator(cells: readonly string[]): boolean {
-  return cells.length > 0 && cells.every((cell) => /^:?-{3,}:?$/.test(cell.trim()))
+  return cells.length > 0 && cells.every(cell => /^:?-{3,}:?$/.test(cell.trim()))
 }
 
 /** 节点表只认正文；语义列重复、多表和错位不选择一个“最可能”的读法。 */
@@ -231,7 +231,7 @@ function tableOf(text: string | null | undefined): PlanTable {
     rows.push(facts)
     if (facts.id.state !== 'value') diagnostics.push({ code: 'missing-id', line: at + 1, column: (columns.get('id') ?? 0) + 1 })
     // 两张表之间没有空行时，第二张表的表头会被当成数据行；识别“id 值就是 id + 多个语义列名”。
-    const recognized = cells.map(normalizeHeader).filter((name) => (PLAN_COLUMNS as readonly string[]).includes(name))
+    const recognized = cells.map(normalizeHeader).filter(name => (PLAN_COLUMNS as readonly string[]).includes(name))
     if (facts.id.value === 'id' && recognized.length >= 2) diagnostics.push({ code: 'ambiguous-table', line: at + 1 })
   }
   if (rows.length === 0) diagnostics.push({ code: 'empty-table', line: header.at + 1 })
@@ -257,7 +257,7 @@ export function planIndex(text: string | null | undefined): PlanIndex {
   const hasHeading = /^##\s/m.test(withoutComments)
   const headerBlock = hasHeading
     ? (withoutComments.split(/^##\s/m)[0] ?? '')
-    : withoutComments.split('\n').filter((line) => !/^\s*>/.test(line)).join('\n')
+    : withoutComments.split('\n').filter(line => !/^\s*>/.test(line)).join('\n')
   const headerMatches = [...headerBlock.matchAll(/(?:图版本|plan_version)\s*[：:]\s*([A-Za-z0-9._-]+)/g)]
   // 有分节：头部最后一个；无分节：全文首个（BUG-125）。
   const version = headerMatches.length === 0
@@ -269,7 +269,7 @@ export function planIndex(text: string | null | undefined): PlanIndex {
     const read = (name: PlanColumn): string | undefined => cells[name].state === 'value' ? cells[name].value : undefined
     const id = read('id')!
 
-    const deps = (read('deps') ?? '').split(/[,，;；]/).map((dep) => dep.trim()).filter((dep) => dep !== '')
+    const deps = (read('deps') ?? '').split(/[,，;；]/).map(dep => dep.trim()).filter(dep => dep !== '')
     const parent = read('parent')
     const lifecycle = read('lifecycle')
     const taskId = read('taskid')
@@ -308,7 +308,7 @@ export function planIndex(text: string | null | undefined): PlanIndex {
     }
     return current
   }
-  const staged: PlanNode[] = nodes.map((node) => ({
+  const staged: PlanNode[] = nodes.map(node => ({
     ...node,
     stage: stageOfKind(rootOf(node).kind),
   }))
@@ -321,7 +321,7 @@ export function planIndex(text: string | null | undefined): PlanIndex {
       byTaskId.set(node.taskId, node)
     }
   }
-  const topLevel = staged.filter((node) => node.parent === undefined && isActivePlanNode(node))
+  const topLevel = staged.filter(node => node.parent === undefined && isActivePlanNode(node))
   const childrenByParent = new Map<string, PlanNode[]>()
   for (const node of staged) {
     if (node.parent === undefined || !isActivePlanNode(node)) continue
@@ -354,7 +354,7 @@ export function planIssuesOf(index: PlanIndex | null | undefined, t: PackTransla
   if (index === null || index === undefined) return []
   const issues: PlanIssue[] = []
   if (index.table.status === 'invalid') {
-    const detail = index.table.diagnostics.map((item) => `${item.code}@${item.line}`).join(', ')
+    const detail = index.table.diagnostics.map(item => `${item.code}@${item.line}`).join(', ')
     issues.push({ kind: 'table-invalid', nodeId: '*', message: t('planIssueTableInvalid', { detail }) })
   }
   const seen = new Set<string>()
@@ -366,8 +366,8 @@ export function planIssuesOf(index: PlanIndex | null | undefined, t: PackTransla
   for (const id of duplicated) {
     issues.push({ kind: 'duplicate-id', nodeId: id, message: t('planIssueDuplicateId', { id }) })
   }
-  const hasW = index.nodes.some((node) => /^W(?:[0-9]|$)/.test(node.id))
-  const hasN = index.nodes.some((node) => /^N(?:[0-9]|$)/.test(node.id))
+  const hasW = index.nodes.some(node => /^W(?:[0-9]|$)/.test(node.id))
+  const hasN = index.nodes.some(node => /^N(?:[0-9]|$)/.test(node.id))
   if (hasW && hasN) {
     issues.push({ kind: 'mixed-family', nodeId: '*', message: t('planIssueMixedFamily') })
   }
@@ -382,7 +382,7 @@ export function planIssuesOf(index: PlanIndex | null | undefined, t: PackTransla
   }
   // 环检测：有环的图不可执行，且 wave-prefix 的重编号提示会把读者带偏（重编号不能解环）。
   // 只沿 active 节点与 active dep 走，与 waveCountOf 的检测面一致。
-  const activeById = new Map(index.nodes.filter(isActivePlanNode).map((node) => [node.id, node]))
+  const activeById = new Map(index.nodes.filter(isActivePlanNode).map(node => [node.id, node]))
   const cycle = (() => {
     const state = new Map<string, 1 | 2>()
     const stack: string[] = []
@@ -418,7 +418,7 @@ export function planIssuesOf(index: PlanIndex | null | undefined, t: PackTransla
   }
   // Wave 身份：顶层 W 节点 id 必须是 W<wave>.<index>；wave = deps 最长路径 + 1。
   // 旧 flat W（W1/W2，无 .index）是 2026-10-22 之前的 working-package 形态，只读兼容并显式提示。
-  const flatW = index.topLevel.filter((node) => /^W\d+$/.test(node.id))
+  const flatW = index.topLevel.filter(node => /^W\d+$/.test(node.id))
   if (flatW.length > 0) {
     issues.push({ kind: 'legacy-flat-w', nodeId: flatW[0]!.id, message: t('planIssueLegacyFlatW') })
   }

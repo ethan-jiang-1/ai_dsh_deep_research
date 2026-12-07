@@ -154,11 +154,11 @@ function headingLinesWhere(text: string, predicate: (parsed: NonNullable<ReturnT
 }
 
 /** 写路径可安全改写的同名行（标题无非法尾缀）。 */
-const matchingHeadingLines = (text: string, name: string) => headingLinesWhere(text, (parsed) => parsed.wellFormed && parsed.name === name)
+const matchingHeadingLines = (text: string, name: string) => headingLinesWhere(text, parsed => parsed.wellFormed && parsed.name === name)
 /** 名称可寻址但标题非法的行（删除可用；编辑拒写，BUG-138）。 */
-const foldedHeadingLines = (text: string, name: string) => headingLinesWhere(text, (parsed) => !parsed.wellFormed && parsed.name === name)
+const foldedHeadingLines = (text: string, name: string) => headingLinesWhere(text, parsed => !parsed.wellFormed && parsed.name === name)
 /** 任意同名行（删除入口：非法标题也可按名称寻址）。 */
-const namedHeadingLines = (text: string, name: string) => headingLinesWhere(text, (parsed) => parsed.name === name)
+const namedHeadingLines = (text: string, name: string) => headingLinesWhere(text, parsed => parsed.name === name)
 
 /**
  * 从库文本里删除一条同名条目（保留库头与其它条目）。

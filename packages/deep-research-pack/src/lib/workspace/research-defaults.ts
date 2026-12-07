@@ -148,7 +148,7 @@ function normalizeFamilies(value: unknown): { families?: readonly SourceFamily[]
     }
     picked.add(item)
   }
-  return { families: SOURCE_FAMILIES.filter((family) => picked.has(family)) }
+  return { families: SOURCE_FAMILIES.filter(family => picked.has(family)) }
 }
 
 function normalizeOutput(value: unknown, problems: DefaultsProblem[], warnings: DefaultsProblem[]): OutputDefaults | undefined {
@@ -407,7 +407,7 @@ export function findDefaultMethod(libraryText: string | null | undefined): strin
   if (libraryText === null || libraryText === undefined) return null
   try {
     const entries = foldLibrary(libraryText)
-    const found = entries.find((entry) => entry.isDefault)
+    const found = entries.find(entry => entry.isDefault)
     return found?.name ?? null
   } catch {
     return null

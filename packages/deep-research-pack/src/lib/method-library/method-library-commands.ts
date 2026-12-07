@@ -46,8 +46,8 @@ export function applyMethodLibraryOperationEvent(
     const source = event.data.source as { readonly kind: string; readonly rpcId?: string; readonly principal?: unknown }
     if (source.kind !== 'user') return state
     const text = event.data.content
-      .filter((part) => part.type === 'text')
-      .map((part) => part.text)
+      .filter(part => part.type === 'text')
+      .map(part => part.text)
       .join('')
     const requestId = source.principal === undefined && typeof source.rpcId === 'string' && source.rpcId !== ''
       ? source.rpcId
@@ -80,13 +80,13 @@ export function applyMethodLibraryOperationEvent(
     return {
       ...state,
       pending: null,
-      claims: [...state.claims.filter((item) => item.requestId !== pending.requestId), claim],
+      claims: [...state.claims.filter(item => item.requestId !== pending.requestId), claim],
     }
   }
 
   if (event.type === 'tool/result' && state.claims.length > 0) {
     const callId = event.data.message.source.callId
-    const claims = state.claims.filter((claim) => claim.callId !== callId)
+    const claims = state.claims.filter(claim => claim.callId !== callId)
     return claims.length === state.claims.length ? state : { ...state, claims }
   }
 
@@ -97,7 +97,7 @@ export function hasMethodLibraryClaim(
   state: MethodLibraryOperationState,
   input: { readonly operationId: string; readonly action: MethodLibraryAction; readonly name: string | undefined; readonly callId: string; readonly payloadHash?: string | undefined },
 ): boolean {
-  return state.claims.some((claim) => claim.callId === input.callId
+  return state.claims.some(claim => claim.callId === input.callId
     && claim.operationId === input.operationId
     && claim.action === input.action
     && claim.name === input.name
@@ -127,7 +127,7 @@ export const methodLibraryOperationProjection: ProjectionDefinition<'method-libr
       callId: z.string().min(1),
     }).strict()),
   }).strict(),
-  init: (header) => ({ ...initialMethodLibraryOperationState, methodEditor: header.agentPreset === 'method-editor' }),
+  init: header => ({ ...initialMethodLibraryOperationState, methodEditor: header.agentPreset === 'method-editor' }),
   apply: applyMethodLibraryOperationEvent,
   stateVersion: 1,
 }

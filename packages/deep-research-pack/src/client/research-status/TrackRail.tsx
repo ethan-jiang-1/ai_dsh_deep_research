@@ -18,7 +18,7 @@ export function TrackRail(props: {
 }): ReactNode {
   const { anchors, steps, faceVersions, hitlPending, t } = props
   const hasFace = faceVersions !== null
-  const railVisible = hasFace || hitlPending || anchors.some((a) => a.state !== 'upcoming')
+  const railVisible = hasFace || hitlPending || anchors.some(a => a.state !== 'upcoming')
   if (!railVisible) return null
 
   const anchorChip = (a: RunAnchor): ReactNode => {
@@ -67,10 +67,10 @@ export function TrackRail(props: {
   }
 
   const headSteps = steps.slice(0, 6)
-  const headNodes: { key: string; chip: ReactNode }[] = headSteps.map((s) => ({ key: s.key, chip: stepChip(s) }))
-  const extraAnchors = anchors.slice(2).map((a) => ({ key: a.key, chip: anchorChip(a) }))
+  const headNodes: { key: string; chip: ReactNode }[] = headSteps.map(s => ({ key: s.key, chip: stepChip(s) }))
+  const extraAnchors = anchors.slice(2).map(a => ({ key: a.key, chip: anchorChip(a) }))
   if (extraAnchors.length > 0) {
-    const currentIdx = headSteps.findIndex((s) => s.state === 'current')
+    const currentIdx = headSteps.findIndex(s => s.state === 'current')
     const insertAt = currentIdx >= 0 ? currentIdx + 1 : headNodes.length
     headNodes.splice(insertAt, 0, ...extraAnchors)
   }
@@ -79,13 +79,13 @@ export function TrackRail(props: {
     { key: 'anchor-1', chip: anchorChip(anchors[0] ?? { key: 'anchor-1', label: t('anchorKickoff'), state: 'upcoming', questions: 0 }) },
     ...headNodes,
     { key: 'anchor-2', chip: anchorChip(anchors[1] ?? { key: 'anchor-2', label: t('anchorDelivery'), state: 'upcoming', questions: 0 }) },
-    ...steps.slice(6).map((s) => ({ key: s.key, chip: stepChip(s) })),
+    ...steps.slice(6).map(s => ({ key: s.key, chip: stepChip(s) })),
   ]
 
   return (
     <div className={css.railSection}>
       <div className={css.railFlex}>
-        {railNodes.map((n) => (
+        {railNodes.map(n => (
           <span key={n.key} className={css.railNode}>{n.chip}</span>
         ))}
       </div>

@@ -301,9 +301,9 @@ export function blueprintTracksOf(
   }
   if (topics !== undefined && topics.length > 0) {
     return topics
-      .filter((topic) => topic.title.trim() !== '')
+      .filter(topic => topic.title.trim() !== '')
       .slice(0, 4)
-      .map((topic) => ({ id: topic.id, label: topic.title.trim() }))
+      .map(topic => ({ id: topic.id, label: topic.title.trim() }))
   }
   return []
 }

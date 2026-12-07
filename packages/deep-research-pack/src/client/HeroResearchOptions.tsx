@@ -51,7 +51,7 @@ export function HeroResearchOptions({ openHubTab, t }: HeroResearchOptionsProps)
             data-testid="hero-opt-preferences"
             aria-haspopup="menu"
             aria-expanded={open}
-            onClick={() => { setOpen((prev) => !prev) }}
+            onClick={() => { setOpen(prev => !prev) }}
           >
             <IconSlidersTwoOutlineRegular size={13} />
             <span className={css.chipLabel}>{t('heroOptionAutoTrigger')}</span>

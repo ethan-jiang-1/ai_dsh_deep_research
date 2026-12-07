@@ -22,16 +22,16 @@ interface WorkerChipsProps {
  * 独立子组件：每个成员实例化一次，hooks 数量恒定（不随 roster 变化在父级循环调 hook）。
  */
 export function WorkerChips({ memberId, useSessions, useSessionStatus, t }: WorkerChipsProps): ReactNode {
-  const catalog = useSessions((state) => state.projectionsBySession[memberId]?.values.subagentCatalog)
-  const statuses = useSessionStatus((state) => state)
+  const catalog = useSessions(state => state.projectionsBySession[memberId]?.values.subagentCatalog)
+  const statuses = useSessionStatus(state => state)
   const chips: readonly WorkerChip[] = workerChipsOf(
     { [memberId]: catalog },
-    (sessionId) => statuses.get(sessionId as SessionId)?.running,
+    sessionId => statuses.get(sessionId as SessionId)?.running,
   )
   if (chips.length === 0) return null
   const shown = chips.slice(0, 3)
   const suffix = chips.length > shown.length ? ` +${String(chips.length - shown.length)}` : ''
-  const summary = `${shown.map((chip) => `${chip.label}${chip.status === 'running' ? '●' : chip.status === 'inactive' ? '○' : '·'}`).join(' · ')}${suffix}`
+  const summary = `${shown.map(chip => `${chip.label}${chip.status === 'running' ? '●' : chip.status === 'inactive' ? '○' : '·'}`).join(' · ')}${suffix}`
   return (
     <span className={styles.workerChips}>
       {t('graphWorkerChips', { summary })}

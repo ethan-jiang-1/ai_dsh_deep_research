@@ -88,21 +88,21 @@ export function ResearchStatusTab(props: ResearchStatusTabProps): ReactNode {
     return requestedView.subscribe(applyRequest)
   }, [requestedView])
 
-  const passedCount = anchors.filter((a) => a.state === 'passed').length
-  const pendingAnchor = anchors.find((a) => a.state === 'pending')
+  const passedCount = anchors.filter(a => a.state === 'passed').length
+  const pendingAnchor = anchors.find(a => a.state === 'pending')
   const steps = face !== null
     ? face.steps
     : deriveSteps({ question: 'absent', team: 'absent', leads: 'absent', evidence: 0, findings: 'absent', review: 'absent', final: 'absent' }, props.t)
-  const currentStep = face !== null ? steps.find((s) => s.state === 'current') ?? null : null
+  const currentStep = face !== null ? steps.find(s => s.state === 'current') ?? null : null
 
   const brief: BusinessBrief = useMemo(
     () => {
       const hitlInput: BriefHitlState = hitl.pending
         ? {
-            kind: 'pending',
-            target: pendingAnchor !== undefined ? (pendingAnchor.key === 'anchor-1' ? 'hitl1' : pendingAnchor.key === 'anchor-2' ? 'hitl2' : 'unknown') : 'unknown',
-            questions: pendingAnchor?.questions ?? 0,
-          }
+          kind: 'pending',
+          target: pendingAnchor !== undefined ? (pendingAnchor.key === 'anchor-1' ? 'hitl1' : pendingAnchor.key === 'anchor-2' ? 'hitl2' : 'unknown') : 'unknown',
+          questions: pendingAnchor?.questions ?? 0,
+        }
         : { kind: 'idle' }
       const questionInput: BriefQuestionState = face?.questionIssue !== undefined && face.questionIssue !== null
         ? { kind: 'issue', reason: face.questionIssue }
@@ -135,7 +135,7 @@ export function ResearchStatusTab(props: ResearchStatusTabProps): ReactNode {
         question: questionInput,
         review: reviewInput,
         currentStage: currentStep?.label ?? null,
-        findingsPresent: face?.steps.find((s) => s.key === 'findings')?.state === 'done',
+        findingsPresent: face?.steps.find(s => s.key === 'findings')?.state === 'done',
         delivered: delivery !== null,
         versions: face?.versions ?? 0,
         lastDecisionKind: null,
@@ -173,7 +173,7 @@ export function ResearchStatusTab(props: ResearchStatusTabProps): ReactNode {
   const receiptIssue = receiptDangling ? 'statusReceiptDangling' : receiptIssueKeyOf(reads.receipt)
   const planIssueKey = planIssueKeyOf(reads.plan, face?.planText)
   const statusNotices = collectStatusNotices({ face, reads, reviewVerdict })
-  const hasEvidenceNotice = statusNotices.some((n) => n.id === 'evidence')
+  const hasEvidenceNotice = statusNotices.some(n => n.id === 'evidence')
   const stalledBanner = stalledBannerOf(
     { health, bound: trust.kind === 'bound', delivered: delivery !== null, hitlPending: hitl.pending },
     props.t,
@@ -195,7 +195,7 @@ export function ResearchStatusTab(props: ResearchStatusTabProps): ReactNode {
     if (delivery !== null) return props.t('statusRetryDelivered')
     return props.t('statusRetryRecovered')
   })()
-  const activeMembers = members.filter((m) => m.phase === 'active')
+  const activeMembers = members.filter(m => m.phase === 'active')
   const runDir = face?.runDir ?? (trust.kind === 'bound' ? `drt_${trust.slug}` : null)
   const reviewDraftPath = face !== null && face.hasFinal && runDir !== null ? `${runDir}/final.md` : null
   const showReviewFinal = focusPhase === 'hitl2' && reviewDraftPath !== null && observedSessionId !== undefined
@@ -308,7 +308,7 @@ export function ResearchStatusTab(props: ResearchStatusTabProps): ReactNode {
                 <Tag tone={phaseBadge.tone}>{phaseBadge.label}</Tag>
                 {focusPhase === 'running' && activeMembers.length > 0 && (
                   <span className={css.focusShimmer}>
-                    <TextShimmer active>{props.t('statusActiveRoleHint', { roles: activeMembers.map((m) => m.name).join(' · ') })}</TextShimmer>
+                    <TextShimmer active>{props.t('statusActiveRoleHint', { roles: activeMembers.map(m => m.name).join(' · ') })}</TextShimmer>
                   </span>
                 )}
                 {versionFace !== null && receiptIssue === null && reads.final !== 'unreadable' && planIssueKey === null && (face?.hasFinal || versionFace.ledgerFinalVersion >= 1) && (
@@ -348,7 +348,7 @@ export function ResearchStatusTab(props: ResearchStatusTabProps): ReactNode {
             </div>
             {statusNotices.length > 0 && (
               <div className={css.noticeList}>
-                {statusNotices.map((notice) => (
+                {statusNotices.map(notice => (
                   <div key={notice.id} className={css.warnRow}>
                     <IconWarningOutlineRegular size={13} />
                     <span className={css.warnText}>{props.t(notice.key)}</span>
@@ -423,10 +423,10 @@ export function ResearchStatusTab(props: ResearchStatusTabProps): ReactNode {
               retrying={retrying}
               {...(observedSessionId !== undefined && runDir !== null && props.openEvidence !== undefined
                 ? {
-                    onOpenEvidence: (cardFile: string) => {
-                      props.openEvidence?.(observedSessionId as NonNullable<typeof observedSessionId>, runDir, cardFile, props.sessionId)
-                    },
-                  }
+                  onOpenEvidence: (cardFile: string) => {
+                    props.openEvidence?.(observedSessionId as NonNullable<typeof observedSessionId>, runDir, cardFile, props.sessionId)
+                  },
+                }
                 : {})}
               t={props.t}
             />

@@ -160,7 +160,7 @@ export function ResearchFinalTab(props: ResearchFinalTabProps): ReactNode {
       failLoad('finalDirUnreadable')
       return
     }
-    const versionNames = listed.ok ? listed.value.filter((entry) => entry.type === 'file').map((entry) => entry.name) : []
+    const versionNames = listed.ok ? listed.value.filter(entry => entry.type === 'file').map(entry => entry.name) : []
     const sortedVersions = [...new Set(versionNames.map(finalVersionOf).filter((v): v is number => v !== null))].sort((a, b) => a - b)
     setAvailableVersions(sortedVersions)
     const latest = latestRunVersion(versionNames)
@@ -225,7 +225,7 @@ export function ResearchFinalTab(props: ResearchFinalTabProps): ReactNode {
     if (token !== null) versionRef.current = token
     setLoading(false)
     setStale(false)
-    setLoadEpoch((prev) => prev + 1)
+    setLoadEpoch(prev => prev + 1)
   }, [sessionId, plan, failLoad])
 
   const prevDocIdentityRef = useRef<string | null>(null)
@@ -458,7 +458,7 @@ export function ResearchFinalTab(props: ResearchFinalTabProps): ReactNode {
         onSelectVersion={(ver) => { if (ver !== (shownVersion ?? availableVersions[availableVersions.length - 1])) setSelectedVersion(ver) }}
         onChangeView={(next) => { userSelectedViewRef.current = true; setView(next) }}
         onToggleDraft={() => { userSelectedViewRef.current = true; setView(view === 'draft' ? 'audit' : 'draft') }}
-        onToggleToc={() => { setTocOpen((prev) => !prev) }}
+        onToggleToc={() => { setTocOpen(prev => !prev) }}
         onOpenSplitStatus={() => { if (props.openStatus !== undefined) props.openStatus({ preferNewPane: true }); else tab.tab.actions.openTab(RESEARCH_STATUS_TAB_KIND, { preferNewPane: true }) }}
         onOpenProcess={() => { if (props.openStatus !== undefined) props.openStatus(); else tab.tab.actions.openTab(RESEARCH_STATUS_TAB_KIND) }}
         {...(hasBrief ? { onExportHtml: exportDeckHtml } : {})}

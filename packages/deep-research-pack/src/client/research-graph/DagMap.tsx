@@ -51,7 +51,7 @@ export function DagMap({ nodes, selectedId, childCounts, wide = false, onSelect,
       })
     })
   })
-  const known = new Set(nodes.map((node) => node.id))
+  const known = new Set(nodes.map(node => node.id))
   const relatedIds = new Set<string>()
   if (selectedId !== null) {
     relatedIds.add(selectedId)
@@ -86,8 +86,8 @@ export function DagMap({ nodes, selectedId, childCounts, wide = false, onSelect,
             </clipPath>
           ))}
         </defs>
-        {nodes.flatMap((node) => node.blockedBy
-          .filter((dep) => dep !== node.id && known.has(dep))
+        {nodes.flatMap(node => node.blockedBy
+          .filter(dep => dep !== node.id && known.has(dep))
           .map((dep) => {
             const from = pos.get(dep)
             const to = pos.get(node.id)

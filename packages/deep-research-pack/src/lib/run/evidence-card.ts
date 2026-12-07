@@ -54,7 +54,7 @@ export function parseEvidenceAddress(address: string): EvidenceTarget | null {
     relPath = withoutFrag
       .slice(slash + 1)
       .split('/')
-      .map((seg) => decodeURIComponent(seg))
+      .map(seg => decodeURIComponent(seg))
       .join('/')
   } catch {
     return null
@@ -64,7 +64,7 @@ export function parseEvidenceAddress(address: string): EvidenceTarget | null {
     || sessionId === '.'
     || sessionId === '..'
     || relPath.includes('\\')
-    || relPath.split('/').some((seg) => seg === '..' || seg === '.')
+    || relPath.split('/').some(seg => seg === '..' || seg === '.')
   ) return null
   const match = EVIDENCE_REL_RE.exec(relPath)
   if (match?.[1] === undefined || match[2] === undefined) return null
@@ -81,7 +81,7 @@ export function isEvidenceAddress(address: string): boolean {
 export function normalizeEvidenceRelPath(raw: string): string | null {
   if (typeof raw !== 'string') return null
   const slash = raw.trim().replace(/\\/g, '/').replace(/^(?:\.\/)+/, '').replace(/^\/+/, '')
-  if (slash === '' || slash.split('/').some((seg) => seg === '..' || seg === '.')) return null
+  if (slash === '' || slash.split('/').some(seg => seg === '..' || seg === '.')) return null
   const normalized = slash.startsWith('evidence/') ? slash : (!slash.includes('/') ? `evidence/${slash}` : slash)
   const match = /^evidence\/([^/]+)$/.exec(normalized)
   if (match?.[1] === undefined || !isEvidenceCardName(match[1])) return null

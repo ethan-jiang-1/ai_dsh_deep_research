@@ -83,7 +83,7 @@ export function manualTextForPreset(manual: string, preset: string | null | unde
   if (!WORKER_SCOPED_PRESETS.has(normalized)) return manual
   const sections = manual.split(/(?=^## )/m)
   const kept = sections.filter(
-    (section, index) => index === 0 || !WORKER_OMITTED_MANUAL_HEADINGS.some((heading) => section.startsWith(`## ${heading}`)),
+    (section, index) => index === 0 || !WORKER_OMITTED_MANUAL_HEADINGS.some(heading => section.startsWith(`## ${heading}`)),
   )
   return `${kept.join('').trimEnd()}\n`
 }
@@ -134,7 +134,7 @@ export function apply(ctx: Context, input: { packRoot?: string; manual?: string 
       // 外部贡献用固定数值；getContextOrder 只接受 first-party 名单。
       order: 205,
       interpolate: true,
-      text: (assembleContext) => manualTextForPreset(manual, resolveAssemblyPreset(ctx, assembleContext)),
+      text: assembleContext => manualTextForPreset(manual, resolveAssemblyPreset(ctx, assembleContext)),
     })
     return () => {
       if (typeof disposeContext === 'function') disposeContext()

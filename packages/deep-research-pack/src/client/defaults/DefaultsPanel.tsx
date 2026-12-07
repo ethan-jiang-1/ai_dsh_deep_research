@@ -85,7 +85,7 @@ export function DefaultsPanel({ sessionId, store, t, onOpenMethodLibrary, layout
   const recency = source?.recency
   const problems = state.problems
   const warnings = state.warnings
-  const unknownKeysPresent = warnings.some((item) => item.code === 'unknown')
+  const unknownKeysPresent = warnings.some(item => item.code === 'unknown')
   // BUG-666：store 已用 writeQueues 串行排队，pending 期间不得把兄弟控件整块置灰吞掉 onBlur 后的点击。
   const controlsDisabled = loadBlocked || unknownKeysPresent
   const receipt = receiptOf(state, t)
@@ -111,7 +111,7 @@ export function DefaultsPanel({ sessionId, store, t, onOpenMethodLibrary, layout
     apply({ output: { ...shape === undefined ? {} : { shape }, audience: next } })
   }
   const changeFamilies = (family: SourceFamily): void => {
-    const next = families.includes(family) ? families.filter((item) => item !== family) : [...families, family]
+    const next = families.includes(family) ? families.filter(item => item !== family) : [...families, family]
     applySource(next.length === 0 ? undefined : next, authority, recency)
   }
   const methodText = state.methodConflict
@@ -144,12 +144,12 @@ export function DefaultsPanel({ sessionId, store, t, onOpenMethodLibrary, layout
         </div>
       ) : problems.length > 0 ? (
         <div role="alert" className={css.bannerError}>
-          {t('defaultsInvalidBanner', { detail: problems.map((item) => `${item.field}:${item.code}`).join('; ') })}
+          {t('defaultsInvalidBanner', { detail: problems.map(item => `${item.field}:${item.code}`).join('; ') })}
         </div>
       ) : null}
       {warnings.length > 0 ? (
         <div role="status" data-testid="defaults-warnings" className={css.bannerWarn}>
-          {t('defaultsWarnings', { detail: warnings.map((item) => `${item.field}:${item.code}`).join('; ') })}
+          {t('defaultsWarnings', { detail: warnings.map(item => `${item.field}:${item.code}`).join('; ') })}
         </div>
       ) : null}
 
@@ -205,7 +205,7 @@ export function DefaultsPanel({ sessionId, store, t, onOpenMethodLibrary, layout
               className={css.controlFixed}
               options={[
                 { value: 'auto', label: t('defaultsShapeAuto') },
-                ...OUTPUT_SHAPES.map((item) => ({ value: item, label: t(SHAPE_LABEL[item]) })),
+                ...OUTPUT_SHAPES.map(item => ({ value: item, label: t(SHAPE_LABEL[item]) })),
               ]}
               onChange={(value) => {
                 const pendingAudience = audience.trim()
@@ -227,7 +227,7 @@ export function DefaultsPanel({ sessionId, store, t, onOpenMethodLibrary, layout
                 value={audience}
                 disabled={controlsDisabled}
                 maxLength={200}
-                onChange={(event) => setAudience(event.currentTarget.value)}
+                onChange={event => setAudience(event.currentTarget.value)}
                 onBlur={commitAudience}
                 onCompositionStart={() => { audienceComposingRef.current = true }}
                 onCompositionEnd={() => { audienceComposingRef.current = false }}
@@ -286,7 +286,7 @@ export function DefaultsPanel({ sessionId, store, t, onOpenMethodLibrary, layout
             className={css.controlAuthority}
             options={[
               { value: 'auto', label: t('defaultsAuthorityAuto') },
-              ...AUTHORITIES.map((item) => ({ value: item, label: t(AUTHORITY_LABEL[item]) })),
+              ...AUTHORITIES.map(item => ({ value: item, label: t(AUTHORITY_LABEL[item]) })),
             ]}
             onChange={(value) => {
               applySource(families.length === 0 ? undefined : families, value === 'auto' ? undefined : value as Authority, recency)
@@ -301,7 +301,7 @@ export function DefaultsPanel({ sessionId, store, t, onOpenMethodLibrary, layout
             className={css.controlGrow}
             options={[
               { value: 'auto', label: t('defaultsRecencyAuto') },
-              ...RECENCIES.map((item) => ({ value: item, label: t(RECENCY_LABEL[item]) })),
+              ...RECENCIES.map(item => ({ value: item, label: t(RECENCY_LABEL[item]) })),
             ]}
             onChange={(value) => {
               applySource(families.length === 0 ? undefined : families, authority, value === 'auto' ? undefined : value as Recency)

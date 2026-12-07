@@ -21,7 +21,7 @@ function bodyLinesOf(text: string): readonly string[] {
 /** 是否至少有一条非空、非标题、非分隔线的正文行。 */
 export function hasBodyText(text: string | null | undefined): boolean {
   if (typeof text !== 'string' || text.trim() === '') return false
-  return bodyLinesOf(text).some((line) => line.trim() !== '' && !HEADING.test(line) && !RULE.test(line))
+  return bodyLinesOf(text).some(line => line.trim() !== '' && !HEADING.test(line) && !RULE.test(line))
 }
 
 /**

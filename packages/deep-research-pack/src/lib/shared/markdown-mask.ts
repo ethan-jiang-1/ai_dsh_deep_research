@@ -134,7 +134,7 @@ function scanMarkdownStructure(
   let prevParagraph = false
 
   const hasListFrame = (id: number | null): boolean =>
-    id === null || listStack.some((frame) => frame.id === id)
+    id === null || listStack.some(frame => frame.id === id)
 
   for (let lineIdx = 0; lineIdx < rawLines.length; lineIdx += 1) {
     const rawLine = rawLines[lineIdx] ?? ''

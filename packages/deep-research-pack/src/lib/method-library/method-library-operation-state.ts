@@ -16,7 +16,7 @@ export type MethodLibrarySnapshot = readonly Pick<LibraryEntry, 'name' | 'proven
 
 /** Return the semantic library contents without Markdown whitespace differences. */
 export function methodLibrarySnapshot(text: string | null): MethodLibrarySnapshot {
-  return foldLibrary(text).map((entry) => ({
+  return foldLibrary(text).map(entry => ({
     name: entry.name,
     provenance: entry.provenance,
     isDefault: entry.isDefault,
@@ -60,13 +60,13 @@ export function expectedMethodLibrarySnapshot(input: {
     if (name === undefined) return null
     const matches = before.flatMap((entry, index) => entry.name === name ? [index] : [])
     if (matches.length !== 1) return null
-    return before.map((entry) => ({ ...entry, isDefault: entry.name === name }))
+    return before.map(entry => ({ ...entry, isDefault: entry.name === name }))
   }
-  if (input.action === 'clear-default') return before.map((entry) => ({ ...entry, isDefault: false }))
+  if (input.action === 'clear-default') return before.map(entry => ({ ...entry, isDefault: false }))
   if (name === undefined) return null
   const matches = before.flatMap((entry, index) => entry.name === name ? [index] : [])
   if (matches.length !== 1) return null
-  return before.filter((entry) => entry.name !== name)
+  return before.filter(entry => entry.name !== name)
 }
 
 /** Durable evidence that can settle the UI's currently pending operation. */

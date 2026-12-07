@@ -362,7 +362,7 @@ export function SidebarBrowserSections({
           </div>
           {archivedExpanded && (
             <div className={css.otherList}>
-              {partitioned.archived.map((item) => (
+              {partitioned.archived.map(item => (
                 <div
                   key={item.id}
                   role="treeitem"

@@ -26,7 +26,7 @@ export function useBriefSlides(scopeKey: string): {
   useEffect(() => { setSlides({ mode: false, index: 0 }) }, [scopeKey])
   return {
     slides,
-    setMode: (mode) => { setSlides((prev) => ({ ...prev, mode })) },
-    setIndex: (index) => { setSlides((prev) => ({ ...prev, index })) },
+    setMode: (mode) => { setSlides(prev => ({ ...prev, mode })) },
+    setIndex: (index) => { setSlides(prev => ({ ...prev, index })) },
   }
 }

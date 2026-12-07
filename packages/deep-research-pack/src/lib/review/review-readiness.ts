@@ -110,7 +110,7 @@ function lastInlineVerdict(line: string): Readiness | typeof AMBIGUOUS | null {
   }
   if (bare === null) return null
   // 裸写判定与同一行的散文提及互斥 = 两种读法，拒绝挑一个（不取「更晚/更像」的）。
-  if (prose.some((value) => value !== bare)) return AMBIGUOUS
+  if (prose.some(value => value !== bare)) return AMBIGUOUS
   return bare
 }
 
@@ -172,19 +172,19 @@ export function verdictAnalysisOf(reviewText: string | null | undefined): Verdic
   }
   if (ambiguous) return { value: null, line: null, ambiguous: true }
   if (candidates.length === 0) return { value: null, line: null, ambiguous: false }
-  const unlabeled = candidates.filter((c) => c.round === null)
+  const unlabeled = candidates.filter(c => c.round === null)
   const winner = unlabeled.length > 0
     ? unlabeled[unlabeled.length - 1]!
     : (() => {
-        // 全带轮次：轮次最大者胜；同轮次取更靠后的一条（末位为准）。
-        let best = candidates[0]!
-        for (const candidate of candidates) {
-          const rank = candidate.round ?? 0
-          const bestRank = best.round ?? 0
-          if (rank > bestRank || (rank === bestRank && candidate.index > best.index)) best = candidate
-        }
-        return best
-      })()
+      // 全带轮次：轮次最大者胜；同轮次取更靠后的一条（末位为准）。
+      let best = candidates[0]!
+      for (const candidate of candidates) {
+        const rank = candidate.round ?? 0
+        const bestRank = best.round ?? 0
+        if (rank > bestRank || (rank === bestRank && candidate.index > best.index)) best = candidate
+      }
+      return best
+    })()
   return { value: winner.value, line: lines[winner.index] ?? '', ambiguous: false }
 }
 

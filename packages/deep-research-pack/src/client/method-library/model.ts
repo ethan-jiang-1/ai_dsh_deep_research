@@ -58,7 +58,7 @@ export type OperationOutcome =
 export function filterLibraryEntries<T extends { readonly name: string }>(entries: readonly T[], query: string): T[] {
   if (query.trim() === '') return [...entries]
   const q = query.trim().toLowerCase()
-  return entries.filter((entry) => entry.name.toLowerCase().includes(q)
+  return entries.filter(entry => entry.name.toLowerCase().includes(q)
     || (summaryOfEntry(entry as never) ?? '').toLowerCase().includes(q))
 }
 
@@ -67,7 +67,7 @@ export function isRecord(value: unknown): value is Record<string, unknown> {
 }
 
 export function expectedDefaults(operation: PendingMethodOperation): string[] {
-  return operation.expected.filter((entry) => entry.isDefault).map((entry) => entry.name)
+  return operation.expected.filter(entry => entry.isDefault).map(entry => entry.name)
 }
 
 /** 写后回读的元数据是否对得上本次操作（operationId/默认集合/动作专属字段）。 */
@@ -80,7 +80,7 @@ export function operationMetadataMatches(operation: PendingMethodOperation, valu
     case 'save-and-set-default':
       return value['name'] === operation.name
         && (value['action'] === 'created' || value['action'] === 'updated')
-        && value['isDefault'] === (operation.expected.find((entry) => entry.name === operation.name)?.isDefault === true)
+        && value['isDefault'] === (operation.expected.find(entry => entry.name === operation.name)?.isDefault === true)
     case 'set-default':
       return value['action'] === 'set' && value['name'] === operation.name
     case 'clear-default':
@@ -169,8 +169,8 @@ export function pickSelectedEntry<T extends LibraryEntry>(input: {
   const { entries, filtered, segment, query, selectedName, selectedKey, entryKeys } = input
   const list = segment === 'mine' && query.trim() !== '' ? filtered : entries
   if (selectedKey !== undefined && selectedKey !== null && entryKeys !== undefined) {
-    const byKey = list.find((entry) => entryKeys.get(entry) === selectedKey)
+    const byKey = list.find(entry => entryKeys.get(entry) === selectedKey)
     if (byKey !== undefined) return byKey
   }
-  return list.find((entry) => entry.name === selectedName) ?? null
+  return list.find(entry => entry.name === selectedName) ?? null
 }

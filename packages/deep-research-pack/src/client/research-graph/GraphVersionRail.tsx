@@ -32,10 +32,10 @@ export function GraphVersionRail(props: {
           {latestSnapshot !== null ? (
             <>
               <button type="button" className={styles.actionButton} onClick={() => { setGraphView('current'); setShowSnapshotPlan(false) }}>{t('graphCurrent')}</button>
-              <button type="button" className={styles.actionButton} onClick={() => { setShowSnapshotPlan((current) => !current) }}>
+              <button type="button" className={styles.actionButton} onClick={() => { setShowSnapshotPlan(current => !current) }}>
                 {showSnapshotPlan ? t('graphHideOld') : t('graphShowOld', { version: String(latestSnapshot) })}
               </button>
-              <button type="button" className={styles.actionButton} onClick={() => { setGraphView((current) => current === 'diff' ? 'current' : 'diff') }}>
+              <button type="button" className={styles.actionButton} onClick={() => { setGraphView(current => current === 'diff' ? 'current' : 'diff') }}>
                 {graphView === 'diff' ? t('graphHideDiff') : t('graphShowDiff')}
               </button>
             </>
@@ -56,7 +56,7 @@ export function GraphVersionRail(props: {
           {snapshotState === 'empty' && <div className={styles.mutedLine}>{t('graphSnapshotEmpty', { version: String(latestSnapshot) })}</div>}
           {snapshotState === 'invalid' && <div className={styles.mutedLine}>{t('graphSnapshotInvalid', { version: String(latestSnapshot) })}</div>}
           {snapshotState === 'loading' && <div className={styles.mutedLine}>{t('graphLoading')}</div>}
-          {snapshotPlan !== null && snapshotPlan.topLevel.map((node) => (
+          {snapshotPlan !== null && snapshotPlan.topLevel.map(node => (
             <div key={node.id} className={styles.snapshotNodeRow}>
               <strong>{node.id}</strong>{node.kind !== undefined ? ` · ${node.kind}` : ''}{node.deps.length > 0 ? t('graphDepsInline', { deps: node.deps.join(', ') }) : ''}
             </div>

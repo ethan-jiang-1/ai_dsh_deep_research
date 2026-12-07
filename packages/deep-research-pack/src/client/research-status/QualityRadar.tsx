@@ -69,8 +69,8 @@ export function QualityRadar(props: {
 
   const tierBreakdown = sourceTierBreakdownOf(matrix.byTier)
   const qualities = (['A', 'B', 'C', 'D'] as const)
-    .map((grade) => ({ grade, count: matrix.byQuality[grade] }))
-    .filter((item) => item.count > 0)
+    .map(grade => ({ grade, count: matrix.byQuality[grade] }))
+    .filter(item => item.count > 0)
   const hasMatrix = matrix.topics.length > 0 && matrix.lenses.length > 0
   if (
     matrix.state === 'ok'
@@ -89,7 +89,7 @@ export function QualityRadar(props: {
     : (matrix.cellCards?.[selectedCell.topicId]?.[selectedCell.lens] ?? [])
   const selectedTopic = selectedCell === null
     ? null
-    : (matrix.topics.find((item) => item.id === selectedCell.topicId) ?? null)
+    : (matrix.topics.find(item => item.id === selectedCell.topicId) ?? null)
 
   return (
     <div className={css.radarCard} data-testid="research-quality-radar" data-radar-state={matrix.state}>
@@ -127,7 +127,7 @@ export function QualityRadar(props: {
             </span>
           </div>
           <div className={css.tierBarTrack} role="img" aria-label={t('statusRadarTierBarAria')}>
-            {tierBreakdown.segments.map((seg) => (
+            {tierBreakdown.segments.map(seg => (
               <span
                 key={seg.tier}
                 className={`${css.tierBarSeg} ${tierSegmentClassOf(seg.tier)}`}
@@ -137,7 +137,7 @@ export function QualityRadar(props: {
             ))}
           </div>
           <div className={css.tierLegend}>
-            {tierBreakdown.segments.map((seg) => (
+            {tierBreakdown.segments.map(seg => (
               <span key={seg.tier} className={css.tierLegendItem}>
                 <span className={`${css.tierDot} ${tierDotClassOf(seg.tier)}`} aria-hidden="true" />
                 {t('statusRadarTierLegend', { tier: t(`evidenceTier_${seg.tier}` as CockpitLocaleKey), count: String(seg.count) })}
@@ -149,7 +149,7 @@ export function QualityRadar(props: {
 
       {qualities.length > 0 && (
         <div className={css.radarTags}>
-          {qualities.map((q) => (
+          {qualities.map(q => (
             <Tag key={q.grade} tone={q.grade === 'A' ? 'success' : q.grade === 'B' ? 'info' : 'outline'}>
               {t('statusRadarQualityLegend', { grade: q.grade, count: String(q.count) })}
             </Tag>
@@ -163,7 +163,7 @@ export function QualityRadar(props: {
             <thead>
               <tr>
                 <th>{t('statusRadarTopicCol')}</th>
-                {matrix.lenses.map((lens) => (
+                {matrix.lenses.map(lens => (
                   <th key={lens} title={lensLabelOf(lens, t)} className={css.matrixLensHead}>
                     {lensLabelOf(lens, t)}
                   </th>
@@ -197,7 +197,7 @@ export function QualityRadar(props: {
                               aria-pressed={isSelected}
                               title={t(count === 1 ? 'statusRadarCellDrillHintOne' : 'statusRadarCellDrillHintOther', { topic: topicDisplay, lens: lensLabelOf(lens, t), count: String(count) })}
                               onClick={() => {
-                                setSelectedCell((current) =>
+                                setSelectedCell(current =>
                                   current?.topicId === topic.id && current.lens === lens ? null : { topicId: topic.id, lens },
                                 )
                               }}

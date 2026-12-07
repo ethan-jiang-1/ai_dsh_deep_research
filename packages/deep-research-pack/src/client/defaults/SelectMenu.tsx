@@ -25,8 +25,8 @@ export function SelectMenu(props: SelectMenuProps): ReactNode {
   useEffect(() => {
     if (disabled) setOpen(false)
   }, [disabled])
-  const current = options.find((item) => item.value === value)
-  const items = options.map((item) => ({ id: item.value, label: item.label }))
+  const current = options.find(item => item.value === value)
+  const items = options.map(item => ({ id: item.value, label: item.label }))
 
   const trigger = (
     <button
@@ -39,7 +39,7 @@ export function SelectMenu(props: SelectMenuProps): ReactNode {
       data-value={value}
       disabled={disabled}
       className={css.selectButton}
-      onClick={() => { setOpen((prev) => !prev) }}
+      onClick={() => { setOpen(prev => !prev) }}
     >
       <span className={css.selectLabel}>{current?.label ?? value}</span>
       <IconChevronDownOutlineRegular size={12} />

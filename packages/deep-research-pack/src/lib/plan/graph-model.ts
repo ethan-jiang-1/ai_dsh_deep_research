@@ -105,7 +105,7 @@ export function planMappingOf<T extends TaskStateLike>(
   plan: PlanIndex | null | undefined,
   tasks: readonly T[] | null | undefined,
 ): PlanMappingIndex<T> {
-  const list = Array.isArray(tasks) ? tasks.filter((task) => typeof task?.id === 'string' && task.id !== '') : []
+  const list = Array.isArray(tasks) ? tasks.filter(task => typeof task?.id === 'string' && task.id !== '') : []
   const taskByPlanId = new Map<string, T>()
   const matchedTaskIds = new Set<string>()
   // 先按任务反查 plan 节点：`planNodeOf` = task_id 精确命中优先，其次 plan 节点 id 精确命中
@@ -118,7 +118,7 @@ export function planMappingOf<T extends TaskStateLike>(
     matchedTaskIds.add(task.id)
     taskByPlanId.set(planNode.id, task)
   }
-  const tasksOutsidePlan = list.filter((task) => !matchedTaskIds.has(task.id))
+  const tasksOutsidePlan = list.filter(task => !matchedTaskIds.has(task.id))
 
   const taskById = new Map<string, T>()
   for (const task of list) if (!taskById.has(task.id)) taskById.set(task.id, task)
@@ -163,7 +163,7 @@ export function coverageOf<T extends TaskStateLike>(
   index: PlanMappingIndex<T>,
 ): GraphCoverage {
   const values = [...index.mapping.values()]
-  const count = (state: PlanMappingState): number => values.filter((entry) => entry.state === state).length
+  const count = (state: PlanMappingState): number => values.filter(entry => entry.state === state).length
   const topIds = new Set<string>()
   for (const node of plan?.topLevel ?? []) topIds.add(node.id)
   return {

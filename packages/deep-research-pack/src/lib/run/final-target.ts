@@ -401,10 +401,10 @@ export function decodeDeliveredReceipt(raw: unknown): { readonly ok: true; reado
   }
   const decodedPresent = present !== null
     ? {
-        ...(typeof present.path === 'string' ? { path: present.path } : {}),
-        ...(typeof present.callId === 'string' ? { callId: present.callId } : {}),
-        ...(typeof present.version === 'number' ? { version: present.version } : {}),
-      }
+      ...(typeof present.path === 'string' ? { path: present.path } : {}),
+      ...(typeof present.callId === 'string' ? { callId: present.callId } : {}),
+      ...(typeof present.version === 'number' ? { version: present.version } : {}),
+    }
     : undefined
   const decodedFinal = final !== null
     ? { ...(typeof final.version === 'number' ? { version: final.version } : {}) }
@@ -562,7 +562,7 @@ export function sessionFileOf(address: string): SessionFile | null {
   const [rawId, ...segments] = body.split('/')
   if (rawId === undefined || rawId === '' || segments.length === 0) return null
   try {
-    return { sessionId: decodeURIComponent(rawId), path: segments.map((segment) => decodeURIComponent(segment)).join('/') }
+    return { sessionId: decodeURIComponent(rawId), path: segments.map(segment => decodeURIComponent(segment)).join('/') }
   } catch {
     return null
   }

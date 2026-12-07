@@ -430,7 +430,7 @@ export function BriefView({ brief, onOpenEvidence, t, slideMode, slideIndex, onS
               variant="outline"
               size="sm"
               disabled={safeIndex <= 0}
-              onClick={() => { setSlideIndex((i) => Math.max(0, i - 1)) }}
+              onClick={() => { setSlideIndex(i => Math.max(0, i - 1)) }}
             >
               {t('finalBriefPrevSlide')}
             </Button>
@@ -442,7 +442,7 @@ export function BriefView({ brief, onOpenEvidence, t, slideMode, slideIndex, onS
               size="sm"
               disabled={safeIndex >= totalSlides - 1}
               data-testid="brief-slide-next"
-              onClick={() => { setSlideIndex((i) => Math.min(totalSlides - 1, i + 1)) }}
+              onClick={() => { setSlideIndex(i => Math.min(totalSlides - 1, i + 1)) }}
             >
               {t('finalBriefNextSlide')}
             </Button>
@@ -450,7 +450,7 @@ export function BriefView({ brief, onOpenEvidence, t, slideMode, slideIndex, onS
         )}
       </div>
       <div className={css.deck}>
-        {visibleSlides.map((s) => (
+        {visibleSlides.map(s => (
           <section
             key={s.id}
             data-brief-slide={s.id}

@@ -151,10 +151,10 @@ export function ProtocolCard(props: {
   const gateParts = c.gates === null
     ? []
     : [
-        c.gates.evidenceThreshold !== null ? `≥${c.gates.evidenceThreshold}` : null,
-        c.gates.claimVerification === 'on' ? t('statusProtocolClaimsOn') : null,
-        c.gates.critic !== null ? protocolCriticText(c.gates.critic, t) : null,
-      ].filter((item): item is string => item !== null && item !== '')
+      c.gates.evidenceThreshold !== null ? `≥${c.gates.evidenceThreshold}` : null,
+      c.gates.claimVerification === 'on' ? t('statusProtocolClaimsOn') : null,
+      c.gates.critic !== null ? protocolCriticText(c.gates.critic, t) : null,
+    ].filter((item): item is string => item !== null && item !== '')
   const humanVerifyParts = [
     scopeText !== null && scopeText !== t('statusProtocolAuto') ? scopeText : null,
     c.gates?.critic !== null && c.gates?.critic !== undefined ? protocolCriticText(c.gates.critic, t) : null,
@@ -196,7 +196,7 @@ export function ProtocolCard(props: {
         <div className={css.blueprintTracks} data-testid="protocol-tracks">
           <div className={css.blueprintTracksTitle}>{t('statusBlueprintTracksTitle')}</div>
           <ul className={css.blueprintTrackList}>
-            {tracks.map((track) => (
+            {tracks.map(track => (
               <li key={track.id} className={css.blueprintTrackItem} title={track.id}>
                 <span className={css.blueprintTrackDot} aria-hidden="true" />
                 <span>{track.label}</span>

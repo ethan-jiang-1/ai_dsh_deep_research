@@ -66,7 +66,7 @@ export function ResearchToolCard(props: ResearchToolCardProps): ReactNode {
   )
   const useSessionsHook = props.useSessions ?? useEmptyCatalog
   const catalog = useSessionsHook(
-    (s) => props.sessionId === undefined ? undefined : s.projectionsBySession?.[props.sessionId]?.values?.subagentCatalog,
+    s => props.sessionId === undefined ? undefined : s.projectionsBySession?.[props.sessionId]?.values?.subagentCatalog,
   )
 
   const webLabels: WebBlockLabels = useMemo(() => ({
@@ -102,7 +102,7 @@ export function ResearchToolCard(props: ResearchToolCardProps): ReactNode {
         expandable={expandable}
         running={state === 'running'}
         expandOnRowClick={expandable}
-        onToggle={() => setOpen((current) => !current)}
+        onToggle={() => setOpen(current => !current)}
       >
         {richBody?.kind === 'web-search' && (
           <div className={css.webWrap} data-testid="tool-card-web-search">

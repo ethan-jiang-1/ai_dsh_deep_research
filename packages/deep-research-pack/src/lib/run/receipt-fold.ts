@@ -40,7 +40,7 @@ export function assistantReplyAfter(events: readonly unknown[], fromIndex: numbe
 
 /** 按名取条目（重名如实取首条——与 foldLibrary 的"不去重"契约一致）。 */
 function entryByName(entries: readonly LibraryEntry[], name: string): LibraryEntry | undefined {
-  return entries.find((e) => e.name === name)
+  return entries.find(e => e.name === name)
 }
 
 /** 摘要值（用于 diff 文案；过长截断）。 */
@@ -72,7 +72,7 @@ export function libraryDiff(
   t: PackTranslate = translateZh,
 ): LibraryDiff {
   if (target === null) {
-    const added = after.filter((e) => entryByName(before, e.name) === undefined)
+    const added = after.filter(e => entryByName(before, e.name) === undefined)
     const last = added.at(-1)
     if (last === undefined) return { landed: false, text: null }
     return { landed: true, text: t('receiptAdded', { name: last.name }) }

@@ -77,11 +77,11 @@ export function ResearchHubPanel(props: ResearchHubPanelProps): ReactNode {
     openSession, openStatus, openFinal, backToChat, startResearch, readStoredSessionId,
     registerLeaveGuard, selectedWorkspacePath,
   } = props
-  const sessions = useSessions((state) => state)
+  const sessions = useSessions(state => state)
   const useWorkspacesHook = (props as {
     readonly useWorkspaces?: <T>(selector: (state: SharedWorkspacesStateLike) => T) => T
   }).useWorkspaces ?? useEmptySharedWorkspaces
-  const workspacesState = useWorkspacesHook((state) => state)
+  const workspacesState = useWorkspacesHook(state => state)
   const archivedSet = useMemo(() => archivedSessionSetOf(workspacesState), [workspacesState])
   const selectedWsObs = selectedWorkspacePath ?? EMPTY_SELECTED_WORKSPACE_OBSERVABLE
   const selectedWorkspaceRaw = useSyncExternalStore(selectedWsObs.subscribe, selectedWsObs.getSnapshot, selectedWsObs.getSnapshot)
@@ -90,7 +90,7 @@ export function ResearchHubPanel(props: ResearchHubPanelProps): ReactNode {
   )
   const storedId = readStoredSessionId?.() ?? null
   const hasMainViewInfo = Object.values(sessions.byId).some(
-    (row) => typeof asRecord(asRecord(row)?.retainedBy)?.mainView === 'number',
+    row => typeof asRecord(asRecord(row)?.retainedBy)?.mainView === 'number',
   )
   const mainMountedSessionId: SessionId | null = (() => {
     const subagentKind = RESEARCH_TOOL_KEYS[3]
@@ -209,7 +209,7 @@ export function ResearchHubPanel(props: ResearchHubPanelProps): ReactNode {
   }, [requestedTab])
 
   const reloadRuns = useCallback(() => {
-    setRefreshTick((tick) => tick + 1)
+    setRefreshTick(tick => tick + 1)
   }, [])
 
   useEffect(() => {

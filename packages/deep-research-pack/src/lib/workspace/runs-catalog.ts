@@ -81,11 +81,11 @@ const DRT_DIR_RE = /^drt_([A-Za-z0-9][A-Za-z0-9._-]*)$/
 const rawJsonTextDecoder: JsonDecoder<string> = (_raw, text) => ({ ok: true, value: text })
 
 function hasFileEntry(view: RunView, name: string): boolean {
-  return view.entries.some((entry) => entry.name === name && entry.type === 'file')
+  return view.entries.some(entry => entry.name === name && entry.type === 'file')
 }
 
 function hasDirEntry(view: RunView, name: string): boolean {
-  return view.entries.some((entry) => entry.name === name && entry.type === 'directory')
+  return view.entries.some(entry => entry.name === name && entry.type === 'directory')
 }
 
 function deriveStatus(args: {
@@ -127,7 +127,7 @@ export async function scanRunsCatalog(source: RunSource, signal?: AbortSignal): 
     }
 
     const dirs = listed.value
-      .filter((entry) => (entry.type === 'directory' || entry.type === 'other') && DRT_DIR_RE.test(entry.name))
+      .filter(entry => (entry.type === 'directory' || entry.type === 'other') && DRT_DIR_RE.test(entry.name))
       .sort((a, b) => a.name.localeCompare(b.name))
 
     for (const dir of dirs) {
@@ -189,7 +189,7 @@ export async function scanRunsCatalog(source: RunSource, signal?: AbortSignal): 
             unreadableError ??= evList.detail ?? 'evidence/ unreadable'
           }
         } else {
-          evidenceCount = evList.value.filter((e) => e.type === 'file' && isEvidenceCardName(e.name)).length
+          evidenceCount = evList.value.filter(e => e.type === 'file' && isEvidenceCardName(e.name)).length
         }
       }
 
@@ -296,13 +296,13 @@ export function filterRunsCatalog(
 export function filterLenses(
   lenses: readonly LensSpec[],
   query: string,
-  searchableTextOf: (lens: LensSpec) => string = (lens) => `${lens.id} ${lens.pairsWith.join(' ')}`,
+  searchableTextOf: (lens: LensSpec) => string = lens => `${lens.id} ${lens.pairsWith.join(' ')}`,
 ): readonly LensSpec[] {
   const q = query.trim().toLowerCase()
   if (q === '') return lenses
-  return lenses.filter((lens) => (
+  return lenses.filter(lens => (
     lens.id.toLowerCase().includes(q)
-    || lens.pairsWith.some((pair) => pair.toLowerCase().includes(q))
+    || lens.pairsWith.some(pair => pair.toLowerCase().includes(q))
     || searchableTextOf(lens).toLowerCase().includes(q)
   ))
 }

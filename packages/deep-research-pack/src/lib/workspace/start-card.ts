@@ -60,5 +60,5 @@ export function shouldShowStartCard({ hasUserMessage, session }: StartCardFacts)
 
 /** 统计工作区根目录下的活跃 `drt_*` 研究档案数（不把 `drtish.md` 等非前缀项计入）。 */
 export function countWorkspaceRuns(entries: readonly { readonly name: string }[]): number {
-  return entries.filter((entry) => entry.name.startsWith('drt_')).length
+  return entries.filter(entry => entry.name.startsWith('drt_')).length
 }

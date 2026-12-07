@@ -114,10 +114,10 @@ function planVersionsOf(planText: string | null | undefined): {
   const hasHeading = /^##\s/m.test(withoutComments)
   const headerBlock = hasHeading
     ? (withoutComments.split(/^##\s/m)[0] ?? '')
-    : withoutComments.split('\n').filter((line) => !/^\s*>/.test(line)).join('\n')
+    : withoutComments.split('\n').filter(line => !/^\s*>/.test(line)).join('\n')
   const headerMatches = [...headerBlock.matchAll(/(?:图版本|plan_version)\s*[：:]\s*v?(\d+)/gi)]
   // 有分节：头部最后一个声明；无分节（旧形态）：全文**首个**声明（BUG-125，不再取 last）。
-  let header: number | null = headerMatches.length === 0
+  const header: number | null = headerMatches.length === 0
     ? null
     : INT((hasHeading ? headerMatches.at(-1)?.[1] : headerMatches[0]?.[1]) ?? '')
   // 重写记录的行形态会有漂移：模板写 `图版本 vN`，模型常写成 `日期 / vN / 动作`。
@@ -191,7 +191,7 @@ export function runVersionFaceOf(facts: RunVersionFacts, t: PackTranslate = tran
   const effectivePlanVersion = recorded ?? header
   const snapshotAnomaly = effectivePlanVersion === null
     ? []
-    : planSnapshots.filter((version) => version >= effectivePlanVersion)
+    : planSnapshots.filter(version => version >= effectivePlanVersion)
   const ledgerFinalVersion = latestRunVersion(Array.isArray(facts.finalFileNames) ? facts.finalFileNames : [])
   const delivered = facts.delivered === true
   const explicitDelivered = INT(String(facts.deliveredVersion ?? ''))
@@ -225,7 +225,7 @@ export function runVersionFaceOf(facts: RunVersionFacts, t: PackTranslate = tran
   else if (typeof facts.planText === 'string' && facts.planText !== '' && header === null && recorded === null) {
     parts.push(t('versionPlanUndeclared'))
   }
-  if (snapshotAnomaly.length > 0) parts.push(t('versionSnapshotAnomaly', { versions: snapshotAnomaly.map((v) => `v${String(v)}`).join(t('listSeparator')) }))
+  if (snapshotAnomaly.length > 0) parts.push(t('versionSnapshotAnomaly', { versions: snapshotAnomaly.map(v => `v${String(v)}`).join(t('listSeparator')) }))
   const deliveredThisRerun = rerun !== null && deliveredFinalVersion !== null && rerun.version <= deliveredFinalVersion
   parts.push(
     deliveredThisRerun && rerun !== null

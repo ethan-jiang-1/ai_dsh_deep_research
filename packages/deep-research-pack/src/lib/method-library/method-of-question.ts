@@ -81,10 +81,10 @@ export function parseMethodSection(questionText: string | null): {
   if (questionText === null) return { sectionSeen: false, adoptedRaw: null, origin: null, requirements: null }
   // CRLF / BOM 归一（BUG-393）：Windows 落盘的 question.md 与编辑器写入的 BOM 都是合法输入。
   const lines = questionText.replace(/^\uFEFF/, '').split(/\r\n|\r|\n/)
-  const start = lines.findIndex((l) => SECTION_HEADING.test(l))
+  const start = lines.findIndex(l => SECTION_HEADING.test(l))
   if (start === -1) return { sectionSeen: false, adoptedRaw: null, origin: null, requirements: null }
   const rest = lines.slice(start + 1)
-  const end = rest.findIndex((l) => NEXT_SECTION.test(l))
+  const end = rest.findIndex(l => NEXT_SECTION.test(l))
   const body = end === -1 ? rest : rest.slice(0, end)
   return {
     sectionSeen: true,

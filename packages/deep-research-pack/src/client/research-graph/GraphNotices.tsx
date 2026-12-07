@@ -22,7 +22,7 @@ export function GraphNotices(props: {
       {planIssues.length > 0 && (
         <div className={styles.errorBanner}>
           <div className={`${styles.bannerTitle} ${styles.errorText}`}>{t('graphPlanIssues')}</div>
-          {planIssues.slice(0, 6).map((issue) => (
+          {planIssues.slice(0, 6).map(issue => (
             <div key={`${issue.kind}:${issue.nodeId}:${issue.message}`} className={`${styles.errorDetail} ${styles.errorText}`}>{issue.message}</div>
           ))}
           {planIssues.length > 6 && <div className={styles.mutedLine}>{t('graphMoreIssues', { count: String(planIssues.length - 6) })}</div>}
@@ -33,7 +33,7 @@ export function GraphNotices(props: {
       {attention.length > 0 && (
         <div className={styles.attentionBanner}>
           <div className={styles.bannerTitle}>{t('graphAttention')}</div>
-          {attention.slice(0, 8).map((item) => (
+          {attention.slice(0, 8).map(item => (
             <button
               key={`${item.taskId}:${item.reason}`}
               type="button"

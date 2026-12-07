@@ -95,14 +95,14 @@ export function ResearchSidebarBrowser({
   guardLeave,
   t,
 }: ResearchSidebarBrowserProps): ReactNode {
-  const sessionsState = useSessions((state) => state)
-  const workspacesState = useWorkspaces((state) => state)
-  const panelActive = usePanelInfo((info) => info.activePanelId !== null)
-  const searchRequestCount = useSearchRequests((n) => n)
-  const renameRequestCount = useRenameRequests((n) => n)
-  const archiveRequestCount = useArchiveRequests((n) => n)
-  const actionNotice = useActionNotices((note) => note)
-  const sharedWorkspacePath = useSelectedWorkspacePath((p) => p)
+  const sessionsState = useSessions(state => state)
+  const workspacesState = useWorkspaces(state => state)
+  const panelActive = usePanelInfo(info => info.activePanelId !== null)
+  const searchRequestCount = useSearchRequests(n => n)
+  const renameRequestCount = useRenameRequests(n => n)
+  const archiveRequestCount = useArchiveRequests(n => n)
+  const actionNotice = useActionNotices(note => note)
+  const sharedWorkspacePath = useSelectedWorkspacePath(p => p)
   const lastSearchRequestRef = useRef(searchRequestCount)
   const lastActionNoticeSeqRef = useRef(actionNotice?.seq ?? 0)
 
@@ -233,7 +233,7 @@ export function ResearchSidebarBrowser({
   const prevAutoArchivedQueryRef = useRef('')
   useEffect(() => {
     const trimmedQuery = searchQuery.trim()
-    const inOther = currentSessionId !== undefined && partitioned.other.some((item) => item.id === currentSessionId)
+    const inOther = currentSessionId !== undefined && partitioned.other.some(item => item.id === currentSessionId)
     const sessionNewlyEnteredOther = inOther && prevAutoOtherSessionRef.current !== currentSessionId
     const queryNewlyMatchedOther = trimmedQuery !== '' && partitioned.other.length > 0 && prevAutoQueryRef.current !== trimmedQuery
     if (sessionNewlyEnteredOther || queryNewlyMatchedOther) setOtherExpanded(true)
@@ -345,72 +345,72 @@ export function ResearchSidebarBrowser({
         />
       ) : (
         <div className={css.root} data-testid="research-sidebar-browser">
-      {showWorkspaceBar && (
-        <SidebarWorkspaceBar
-          workspaces={workspacesState.items}
-          selectedPath={effectiveWorkspaceCwd}
-          searchToggle={searchToggleButton}
-          t={t}
-          onSelect={selectWorkspacePath}
-          onAdd={addWorkspace}
-        />
-      )}
+          {showWorkspaceBar && (
+            <SidebarWorkspaceBar
+              workspaces={workspacesState.items}
+              selectedPath={effectiveWorkspaceCwd}
+              searchToggle={searchToggleButton}
+              t={t}
+              onSelect={selectWorkspacePath}
+              onAdd={addWorkspace}
+            />
+          )}
 
-      {searchOpen && (
-        <SidebarSearchBox
-          inputRef={searchInputRef}
-          value={searchQuery}
-          placeholder={t('sidebarSearchPlaceholder')}
-          clearLabel={t('sidebarSearchClear')}
-          onChange={setSearchQuery}
-          onClear={() => { setSearchQuery('') }}
-          onClose={() => { setSearchOpen(false) }}
-        />
-      )}
+          {searchOpen && (
+            <SidebarSearchBox
+              inputRef={searchInputRef}
+              value={searchQuery}
+              placeholder={t('sidebarSearchPlaceholder')}
+              clearLabel={t('sidebarSearchClear')}
+              onChange={setSearchQuery}
+              onClear={() => { setSearchQuery('') }}
+              onClose={() => { setSearchOpen(false) }}
+            />
+          )}
 
-      {notice !== null && (
-        <div className={css.noticeBar} role="alert">
-          <span className={css.noticeText}>{notice}</span>
-          <button
-            type="button"
-            className={css.noticeDismiss}
-            data-testid="research-sidebar-notice-dismiss"
-            aria-label={t('sidebarNoticeDismissAria')}
-            onClick={() => { setNotice(null) }}
-          >
-            <IconCloseOutlineRegular size={12} />
-          </button>
-        </div>
-      )}
+          {notice !== null && (
+            <div className={css.noticeBar} role="alert">
+              <span className={css.noticeText}>{notice}</span>
+              <button
+                type="button"
+                className={css.noticeDismiss}
+                data-testid="research-sidebar-notice-dismiss"
+                aria-label={t('sidebarNoticeDismissAria')}
+                onClick={() => { setNotice(null) }}
+              >
+                <IconCloseOutlineRegular size={12} />
+              </button>
+            </div>
+          )}
 
-      <SidebarBrowserSections
-        partitioned={partitioned}
-        currentSessionId={currentSessionId}
-        nowMs={nowMs}
-        timeLabels={timeLabels}
-        showWorkspaceBar={showWorkspaceBar}
-        isSearching={searchQuery.trim() !== ''}
-        otherExpanded={otherExpanded}
-        archivedExpanded={archivedExpanded}
-        sweeping={actions.sweeping}
-        promotingId={actions.promotingId}
-        canRestore={unarchiveSession !== undefined}
-        searchToggleButton={singleWsTools}
-        scrollerRef={sectionScroller.bindScrollerRef}
-        t={t}
-        renderMenu={renderMenu}
-        onRowContextMenu={(id, point) => { setOpenMenu({ id, point }) }}
-        onOpenChat={openChat}
-        onOpenReport={openReport}
-        onToggleOther={() => { setOtherExpanded((prev) => !prev) }}
-        onOpenSweepConfirm={() => {
-          if (guardLeave !== undefined && !guardLeave()) return
-          actions.setSweepConfirmOpen(true)
-        }}
-        onRunPromote={actions.runPromote}
-        onToggleArchived={() => { setArchivedExpanded((prev) => !prev) }}
-        onRestoreArchived={(id) => { actions.restoreArchived(id) }}
-      />
+          <SidebarBrowserSections
+            partitioned={partitioned}
+            currentSessionId={currentSessionId}
+            nowMs={nowMs}
+            timeLabels={timeLabels}
+            showWorkspaceBar={showWorkspaceBar}
+            isSearching={searchQuery.trim() !== ''}
+            otherExpanded={otherExpanded}
+            archivedExpanded={archivedExpanded}
+            sweeping={actions.sweeping}
+            promotingId={actions.promotingId}
+            canRestore={unarchiveSession !== undefined}
+            searchToggleButton={singleWsTools}
+            scrollerRef={sectionScroller.bindScrollerRef}
+            t={t}
+            renderMenu={renderMenu}
+            onRowContextMenu={(id, point) => { setOpenMenu({ id, point }) }}
+            onOpenChat={openChat}
+            onOpenReport={openReport}
+            onToggleOther={() => { setOtherExpanded(prev => !prev) }}
+            onOpenSweepConfirm={() => {
+              if (guardLeave !== undefined && !guardLeave()) return
+              actions.setSweepConfirmOpen(true)
+            }}
+            onRunPromote={actions.runPromote}
+            onToggleArchived={() => { setArchivedExpanded(prev => !prev) }}
+            onRestoreArchived={(id) => { actions.restoreArchived(id) }}
+          />
         </div>
       )}
 

@@ -84,7 +84,7 @@ function numOrNull(value: unknown): number | null {
 
 function strArray(value: unknown): readonly string[] {
   if (!Array.isArray(value)) return []
-  return value.filter((item): item is string => typeof item === 'string' && item.trim() !== '').map((item) => item.trim())
+  return value.filter((item): item is string => typeof item === 'string' && item.trim() !== '').map(item => item.trim())
 }
 
 function normalizeVerdict(raw: unknown): Exclude<ClaimVerdictStatus, 'UNVERIFIED'> | null {
@@ -218,7 +218,7 @@ async function readLatestVerdicts(
       return readArtifact(view, 'verdicts.json', { ...signalOpts, decoder: decodeVerdicts })
     }
     const rounds = listed.value
-      .filter((entry) => entry.type === 'file')
+      .filter(entry => entry.type === 'file')
       .map((entry) => {
         const match = /^verdicts-r([1-9]\d*)\.json$/.exec(entry.name)
         return match === null ? null : { name: entry.name, round: Number(match[1]) }

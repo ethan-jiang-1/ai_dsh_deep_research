@@ -94,9 +94,9 @@ function hitlKindFromArgs(args: unknown): ResearchRunHitlKind {
   const obj = argsObjectOf(args)
   if (obj === null) return 'other'
   const questions = Array.isArray(obj.questions) ? obj.questions : []
-  if (questions.some((q) => (q as { id?: unknown } | null)?.id === 'hitl2_delivery')) return 'hitl2'
-  if (questions.some((q) => (q as { id?: unknown } | null)?.id === 'research_type')) return 'hitl1'
-  const texts = `${questions.map((q) => JSON.stringify(q ?? {})).join('\n')}\n${JSON.stringify(obj)}`
+  if (questions.some(q => (q as { id?: unknown } | null)?.id === 'hitl2_delivery')) return 'hitl2'
+  if (questions.some(q => (q as { id?: unknown } | null)?.id === 'research_type')) return 'hitl1'
+  const texts = `${questions.map(q => JSON.stringify(q ?? {})).join('\n')}\n${JSON.stringify(obj)}`
   if (/定稿（按现稿交付）|按现稿定稿|finalize|deliver as[- ]is/i.test(texts)) return 'hitl2'
   if (/研究类型|research type/i.test(texts)) return 'hitl1'
   return 'other'
@@ -383,11 +383,11 @@ export function resolveSessionDotState(
 
 export type RunSessionMatch =
   | {
-      readonly kind: 'owned'
-      readonly sessionId: SessionId
-      readonly projection: ResearchRunProjection
-      readonly isActive: boolean
-    }
+    readonly kind: 'owned'
+    readonly sessionId: SessionId
+    readonly projection: ResearchRunProjection
+    readonly isActive: boolean
+  }
   | { readonly kind: 'orphan' }
 
 /**

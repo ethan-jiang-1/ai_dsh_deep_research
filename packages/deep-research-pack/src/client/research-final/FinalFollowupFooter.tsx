@@ -41,7 +41,7 @@ export function FinalFollowupFooter(props: {
       <details className={css.triageDetails}>
         <summary className={css.triageSummary}>{t('triageTitle')}</summary>
         <div className={css.triageBody}>
-          {triageRows.map((row) => (
+          {triageRows.map(row => (
             <div key={row.label} className={css.triageRow}>
               <div className={css.triageRowHead}>
                 <strong>{row.label}</strong>

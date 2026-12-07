@@ -52,7 +52,7 @@ export type ResearchSessionLeadingProps =
 
 /** 左栏会话行前导研究状态标：非研究会话或 idle 返回 null。 */
 export function ResearchSessionLeading({ sessionId, useSessions, t }: ResearchSessionLeadingProps): ReactNode {
-  const projection = useSessions((state) =>
+  const projection = useSessions(state =>
     selectSessionResearchProjection(state as unknown as ResearchSessionsSnapshotLike, sessionId),
   )
   if (projection === null || projection.phase === 'idle') return null
@@ -78,7 +78,7 @@ export type ResearchSessionHoverProps =
 
 /** 左栏会话悬停卡中的研究进度摘要。 */
 export function ResearchSessionHover({ sessionId, useSessions, t }: ResearchSessionHoverProps): ReactNode {
-  const projection = useSessions((state) =>
+  const projection = useSessions(state =>
     selectSessionResearchProjection(state as unknown as ResearchSessionsSnapshotLike, sessionId),
   )
   if (projection === null || (projection.phase === 'idle' && projection.slug === null)) return null
@@ -116,7 +116,7 @@ export function ResearchSessionOpenFinalMenuItem({
   t,
 }: ResearchSessionMenuProps): ReactNode {
   const [, setMenuOpen] = useMenuOpenState()
-  const projection = useSessions((state) =>
+  const projection = useSessions(state =>
     selectSessionResearchProjection(state as unknown as ResearchSessionsSnapshotLike, sessionId),
   )
   if (projection === null || projection.deliveredPath === null) return null

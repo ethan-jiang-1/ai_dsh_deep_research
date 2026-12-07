@@ -115,7 +115,7 @@ export function apply(ctx: ClientContext): void {
     } = createHubNavControl(layout, HUB_PANEL_ID, { onBackToChat: () => { exitRightFullscreenIfActive?.() } })
     const rawFollow = createFollow({ session: { follow: (input, signal) => remoteSession.follow({ address: input.address as never }, signal) } })
     const streamStore = createSessionStreamStore(rawFollow, {
-      subscribeConnectionReset: (listener) => subscribeConnectionResetOf(scoped, listener),
+      subscribeConnectionReset: listener => subscribeConnectionResetOf(scoped, listener),
     })
     const follow = streamStore.follow
     scoped.effect(() => () => streamStore.dispose(), 'deep-research-pack: session stream store')
@@ -150,7 +150,7 @@ export function apply(ctx: ClientContext): void {
     const { ensureCoachSession, sendCoach, migrateKnownCoachTitles } = createCoachSessions(
       clientServiceGetterOf(scoped),
       {
-        rename: (input) => remoteSession.rename(input),
+        rename: input => remoteSession.rename(input),
         prompt: (input, signal) => remoteSession.prompt(input as never, signal),
       },
       t,
@@ -233,7 +233,7 @@ export function apply(ctx: ClientContext): void {
         ?? (readCurrentSessionId(typeof localStorage !== 'undefined' ? localStorage.getItem(CURRENT_SESSION_KEY) : null) as SessionId | null)
       const activePath = preferredCwd ?? getSidebarWorkspacePath?.() ?? (activeSid ? workspaceOf(activeSid)?.path : undefined)
       const currentWsId = activePath !== undefined
-        ? snap.items.find((item) => item.path === activePath)?.workspaceId
+        ? snap.items.find(item => item.path === activePath)?.workspaceId
         : undefined
       closePanelUnchecked()
       startSessionUnwrapped(uiWs, pickStartWorkspaceId(snap.items, currentWsId, savedId), buildStartResearchOptions(prompt))
@@ -437,7 +437,7 @@ export function apply(ctx: ClientContext): void {
         if (res.kind !== 'ok') return { state: res.kind }
         return {
           state: 'ok',
-          entries: foldLibrary(res.text).map((entry) => ({
+          entries: foldLibrary(res.text).map(entry => ({
             name: entry.name,
             summary: (entry.sections.source ?? entry.sections.report ?? entry.legacyText ?? '').slice(0, 80),
           })),
@@ -481,7 +481,7 @@ export function apply(ctx: ClientContext): void {
       follow,
       openFinal,
       mounted: scoped.sidebarRight.mounted,
-      cwdOf: (sessionId) => workspaceOf(sessionId)?.path,
+      cwdOf: sessionId => workspaceOf(sessionId)?.path,
       // BUG-653：队员子会话不是研究锚点——不给它开交付流（裸子会话 id 会被 host 守卫拒）。
       isObserverOnly: (sessionId) => {
         const row = sessionsController.list.getSnapshot().byId[sessionId]

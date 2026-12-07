@@ -18,10 +18,10 @@ interface RunCompletionEvidence {
 /** Choose the highest numeric immutable final version from a directory listing. */
 export function latestFinalVersion(files: readonly { readonly name: string; readonly type?: string }[]): string | null {
   const versions = files
-    .filter((file) => file.type === undefined || file.type === 'file')
-    .map((file) => /^v([1-9][0-9]*)\.md$/.exec(file.name))
-    .filter((match) => match !== null)
-    .map((match) => ({ version: Number(match[1]), name: match[0] }))
+    .filter(file => file.type === undefined || file.type === 'file')
+    .map(file => /^v([1-9][0-9]*)\.md$/.exec(file.name))
+    .filter(match => match !== null)
+    .map(match => ({ version: Number(match[1]), name: match[0] }))
     .sort((left, right) => right.version - left.version)
   return versions[0]?.name ?? null
 }

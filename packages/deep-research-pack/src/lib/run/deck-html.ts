@@ -105,9 +105,9 @@ export function alignComparisonTable(
   const columns = rawCols.length >= colCount
     ? rawCols
     : [
-        ...rawCols,
-        ...Array.from({ length: colCount - rawCols.length }, (_, idx) => (rawCols.length === 0 && idx === 0 ? defaultMetricCol : '—')),
-      ]
+      ...rawCols,
+      ...Array.from({ length: colCount - rawCols.length }, (_, idx) => (rawCols.length === 0 && idx === 0 ? defaultMetricCol : '—')),
+    ]
   return {
     columns,
     padRow: (row) => {
@@ -185,7 +185,7 @@ export function renderDeckHtml(brief: BriefDocument, labels: DeckHtmlLabels = DE
 
   // Slide 2: Myth vs Evidence Tensions (if any)
   if (brief.tensions.length > 0) {
-    const tensionCards = brief.tensions.map((t) => `
+    const tensionCards = brief.tensions.map(t => `
       <article class="tension-card">
         <h3>${escapeHtml(t.title)}</h3>
         <div class="tension-pair">
@@ -220,14 +220,14 @@ export function renderDeckHtml(brief: BriefDocument, labels: DeckHtmlLabels = DE
     const trapCol = labels.trapCol ?? DEFAULT_DECK_LABELS.trapCol!
     const aligned = isBars ? null : alignComparisonTable(comp, metricCol)
     const colsHtml = aligned !== null
-      ? `<thead><tr><th>${escapeHtml(entityCol)}</th>${aligned.columns.map((c) => `<th>${escapeHtml(c)}</th>`).join('')}<th>${escapeHtml(trapCol)}</th></tr></thead>`
+      ? `<thead><tr><th>${escapeHtml(entityCol)}</th>${aligned.columns.map(c => `<th>${escapeHtml(c)}</th>`).join('')}<th>${escapeHtml(trapCol)}</th></tr></thead>`
       : ''
 
     const bodyHtml = isBars
       ? `<div class="bars-list">${comp.rows.map((row) => {
-          const pct = clampBarPct(row.barPct)
-          const tone = row.barTone ?? 'accent'
-          return `
+        const pct = clampBarPct(row.barPct)
+        const tone = row.barTone ?? 'accent'
+        return `
             <div class="bar-row">
               <div class="bar-meta">
                 <span class="bar-name">${escapeHtml(row.name)}</span>
@@ -238,15 +238,15 @@ export function renderDeckHtml(brief: BriefDocument, labels: DeckHtmlLabels = DE
               <div class="bar-track"><div class="bar-fill tone-${escapeHtml(tone)}" style="width:${String(pct)}%"></div></div>
               ${row.trap ? `<div class="trap-pill">${escapeHtml(row.trap)}</div>` : ''}
             </div>`
-        }).join('\n')}</div>`
+      }).join('\n')}</div>`
       : `<div class="table-wrap"><table class="matrix-table">${colsHtml}<tbody>${comp.rows.map((row) => {
-          const cells = aligned!.padRow(row).map((c) => `<td>${escapeHtml(c)}</td>`).join('')
-          const trapCell = row.trap
-            ? `<span class="trap-pill">${escapeHtml(row.trap)}</span>`
-            : (row.tag ? `<span class="row-tag">${escapeHtml(row.tag)}</span>` : '—')
-          const tierTag = row.tier ? `<span class="badge tier-${escapeHtml(row.tier)}">${escapeHtml(row.tier)}</span>` : ''
-          return `<tr><td class="entity-cell"><strong>${escapeHtml(row.name)}</strong> ${tierTag}</td>${cells}<td>${trapCell}</td></tr>`
-        }).join('\n')}</tbody></table></div>`
+        const cells = aligned!.padRow(row).map(c => `<td>${escapeHtml(c)}</td>`).join('')
+        const trapCell = row.trap
+          ? `<span class="trap-pill">${escapeHtml(row.trap)}</span>`
+          : (row.tag ? `<span class="row-tag">${escapeHtml(row.tag)}</span>` : '—')
+        const tierTag = row.tier ? `<span class="badge tier-${escapeHtml(row.tier)}">${escapeHtml(row.tier)}</span>` : ''
+        return `<tr><td class="entity-cell"><strong>${escapeHtml(row.name)}</strong> ${tierTag}</td>${cells}<td>${trapCell}</td></tr>`
+      }).join('\n')}</tbody></table></div>`
 
     slides.push(`
       <section class="slide" data-slide="${String(slides.length + 1)}">
@@ -261,7 +261,7 @@ export function renderDeckHtml(brief: BriefDocument, labels: DeckHtmlLabels = DE
 
   // Decisions & Flip Triggers
   if (brief.decisions.length > 0) {
-    const decisionCards = brief.decisions.map((d) => `
+    const decisionCards = brief.decisions.map(d => `
       <article class="decision-card priority-${escapeHtml(d.priority ?? 'medium')}">
         <div class="decision-action">${escapeHtml(d.action)}</div>
         <p class="decision-rationale">${escapeHtml(d.rationale)}</p>
@@ -283,7 +283,7 @@ export function renderDeckHtml(brief: BriefDocument, labels: DeckHtmlLabels = DE
   }
 
   // Boundaries & Credibility Panel
-  const blindspotCards = brief.boundaries.blindspots.map((b) => `
+  const blindspotCards = brief.boundaries.blindspots.map(b => `
     <article class="blindspot-card status-${escapeHtml(b.status)}">
       <div class="blindspot-head">
         <strong>${escapeHtml(b.topic)}</strong>
@@ -294,7 +294,7 @@ export function renderDeckHtml(brief: BriefDocument, labels: DeckHtmlLabels = DE
     </article>`).join('\n')
 
   const prioritiesHtml = brief.boundaries.nextPriorities && brief.boundaries.nextPriorities.length > 0
-    ? `<div class="priorities-box"><strong>${escapeHtml(labels.prioritiesLabel)}</strong><ul>${brief.boundaries.nextPriorities.map((p) => `<li>${escapeHtml(p)}</li>`).join('')}</ul></div>`
+    ? `<div class="priorities-box"><strong>${escapeHtml(labels.prioritiesLabel)}</strong><ul>${brief.boundaries.nextPriorities.map(p => `<li>${escapeHtml(p)}</li>`).join('')}</ul></div>`
     : ''
 
   const tierBreakdownLabel = labels.tierBreakdownLabel ?? DEFAULT_DECK_LABELS.tierBreakdownLabel!

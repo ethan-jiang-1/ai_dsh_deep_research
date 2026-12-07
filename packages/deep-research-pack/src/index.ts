@@ -53,7 +53,7 @@ const PACK_ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
 
 function loadPresetDisplayLabels(packRoot: string = PACK_ROOT): Readonly<Record<string, string>> {
   const candidates = [join(packRoot, 'presets'), join(packRoot, '..', 'presets')]
-  const presetsDir = candidates.find((dir) => existsSync(dir))
+  const presetsDir = candidates.find(dir => existsSync(dir))
   if (presetsDir === undefined) return {}
   const labels: Record<string, string> = {}
   for (const file of readdirSync(presetsDir)) {
@@ -370,7 +370,7 @@ const researchRunProjectionDefinition = {
   key: RESEARCH_RUN_PROJECTION_KEY,
   stateVersion: 1,
   stateSchema: toResearchRunStateSchema(parseResearchRunState),
-  init: (header) => initialResearchRunState(header),
+  init: header => initialResearchRunState(header),
   apply: (state, event) => applyResearchRunEvent(state, event),
   wire: {
     viewSchema: toResearchRunViewSchema(parseResearchRunView),
@@ -426,7 +426,7 @@ export function apply(ctx: Context): void {
         if (preset !== 'lead') return
         if (source !== 'startup') {
           if (source !== 'resume') return
-          const hasExplicitMode = agent.session.snapshotEvents().some((event) => event.type === 'team/mode')
+          const hasExplicitMode = agent.session.snapshotEvents().some(event => event.type === 'team/mode')
           if (hasExplicitMode) return
         }
         if (scoped.agentTeams.isEnabled(agent)) return

@@ -111,7 +111,7 @@ function PanelRow({
   readonly selectPanel: (id: MainPanelId) => void
   readonly renderFactorySlot?: ResearchSidebarShellProps['renderFactorySlot']
 }): ReactNode {
-  const active = usePanelInfo((info) => info.activePanelId === id)
+  const active = usePanelInfo(info => info.activePanelId === id)
   return (
     <Tooltip label={label} delayMs={500} disabled={wide}>
       <button
@@ -161,7 +161,7 @@ function PanelMoreMenu({
             aria-label={label}
             aria-haspopup="menu"
             aria-expanded={open}
-            onClick={() => { setOpen((prev) => !prev) }}
+            onClick={() => { setOpen(prev => !prev) }}
           >
             <span className={css.panelGlyph} aria-hidden="true">
               <IconAppsAddOutlineRegular size={wide ? 16 : 18} />
@@ -199,12 +199,12 @@ export function ResearchSidebarShell({
   renderFactorySlot,
 }: ResearchSidebarShellProps): ReactNode {
   const canStartSession = useRemoteAccess?.('session/create') ?? true
-  const panels = usePanels((snapshot) => snapshot)
-  const unpinned = useEntryPins((ids) => ids)
-  const activePanelId = usePanelInfo((info) => info.activePanelId)
-  const hasEntryActions = useEntryActions((registered) => registered)
-  const toggleShortcut = useShortcuts((rows) => rows.find((row) => row.id === 'sidebar.left.toggle'))
-  const newShortcut = useShortcuts((rows) => rows.find((row) => row.id === 'session.new'))
+  const panels = usePanels(snapshot => snapshot)
+  const unpinned = useEntryPins(ids => ids)
+  const activePanelId = usePanelInfo(info => info.activePanelId)
+  const hasEntryActions = useEntryActions(registered => registered)
+  const toggleShortcut = useShortcuts(rows => rows.find(row => row.id === 'sidebar.left.toggle'))
+  const newShortcut = useShortcuts(rows => rows.find(row => row.id === 'session.new'))
   const toggleLabel = collapsed ? t('sidebarToggleOpen') : t('sidebarToggleCollapse')
   const newResearchLabel = t('sidebarNewResearch')
 
@@ -240,7 +240,7 @@ export function ResearchSidebarShell({
   useLayoutEffect(() => {
     if (!collapsed) return
     const controlled = sidebarFocus.current?.getAttribute('aria-controls')?.split(/\s+/) ?? []
-    const ownsMenuFocus = controlled.some((id) => document.getElementById(id)?.contains(document.activeElement))
+    const ownsMenuFocus = controlled.some(id => document.getElementById(id)?.contains(document.activeElement))
     if (sidebarFocus.current !== document.activeElement && !ownsMenuFocus) return
     const opener = drawer
       ? column.current?.ownerDocument.querySelector<HTMLElement>('[data-sidebar-opener]')
@@ -414,7 +414,7 @@ export function ResearchSidebarShell({
               entries={panels.filter(({ id }) => id !== RESEARCH_HUB_PANEL_ID)
                 .map(({ id, label }) => ({ id, label, pinned: !unpinned.includes(id), active: id === activePanelId }))}
               onOpen={(id) => {
-                const panel = panels.find((cand) => cand.id === id)
+                const panel = panels.find(cand => cand.id === id)
                 if (panel !== undefined) selectPanel(panel.id)
               }}
               onPinnedChange={(id, pinned) => { setPinned(id, pinned) }}
@@ -453,8 +453,8 @@ export function ResearchHeaderLeading({
 }: ResearchHeaderLeadingProps): ReactNode {
   const desktop = typeof document !== 'undefined' && document.documentElement.hasAttribute('data-platform')
   const canStartSession = useRemoteAccess?.('session/create') ?? true
-  const toggleShortcut = useShortcuts((rows) => rows.find((row) => row.id === 'sidebar.left.toggle'))
-  const newShortcut = useShortcuts((rows) => rows.find((row) => row.id === 'session.new'))
+  const toggleShortcut = useShortcuts(rows => rows.find(row => row.id === 'sidebar.left.toggle'))
+  const newShortcut = useShortcuts(rows => rows.find(row => row.id === 'session.new'))
   const openLabel = t('sidebarToggleOpen')
   const newLabel = t('sidebarNewResearch')
 

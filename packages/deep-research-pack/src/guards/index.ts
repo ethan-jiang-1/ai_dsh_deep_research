@@ -242,7 +242,7 @@ export function apply(ctx: Context, deps: { io?: GuardDiskIo } = {}): void {
       const cwd = sessionCwdOf(ctx, exec)
       const writeTargets = writeTargetsForExec(exec, cwd)
       if (writeTargets.length > 0) {
-        if (id.preset === 'method-editor' && writeTargets.some((t) => isMethodEditorRestrictedTarget(t, cwd))) {
+        if (id.preset === 'method-editor' && writeTargets.some(t => isMethodEditorRestrictedTarget(t, cwd))) {
           return denyGuard(
             ctx,
             'METHOD_EDITOR_READONLY',
@@ -252,7 +252,7 @@ export function apply(ctx: Context, deps: { io?: GuardDiskIo } = {}): void {
             '[guard:method-editor-readonly] Method Editor 仅维护研究方法库，禁止写入任何 drt_<slug>/ 研究 bundle 文件。',
           )
         }
-        if (callerIsCritic(ctx, exec) && writeTargets.some((t) => isCriticRestrictedTarget(t, cwd))) {
+        if (callerIsCritic(ctx, exec) && writeTargets.some(t => isCriticRestrictedTarget(t, cwd))) {
           return denyGuard(
             ctx,
             'CRITIC_READONLY',

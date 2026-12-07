@@ -40,7 +40,7 @@ const failureOf = (event: unknown): string | null => {
         }
       }
     }
-    const prefixedErr = texts.find((text) => /^\s*Error:/i.test(text))
+    const prefixedErr = texts.find(text => /^\s*Error:/i.test(text))
     if (prefixedErr !== undefined) return prefixedErr.slice(0, 200)
     const isErr = data?.isError === true || message?.isError === true || blockIsError
     if (isErr && texts[0] !== undefined) return texts[0].slice(0, 200)

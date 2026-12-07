@@ -199,14 +199,14 @@ export const SECTION_LABELS: readonly { key: keyof LibrarySections; label: strin
 /** 旧格式条目的指令载荷（调查要求/适用说明整段）。 */
 function legacyPayloadOf(entry: LibraryEntry): string | null {
   if (entry.legacyText === null) return null
-  const parts = entry.legacyText.split('\n').map((l) => l.replace(/^- (调查要求|适用说明|默认偏好):\s*/, '').trim()).filter((l) => l !== '')
+  const parts = entry.legacyText.split('\n').map(l => l.replace(/^- (调查要求|适用说明|默认偏好):\s*/, '').trim()).filter(l => l !== '')
   return parts.length > 0 ? parts.join('；') : null
 }
 
 /** 编辑指令（整条重发；新格式四字段，旧格式整段）。 */
 export function editInstruction(entry: LibraryEntry): string {
   const legacy = legacyPayloadOf(entry)
-  if (legacy !== null && SECTION_KEYS.every((k) => entry.sections[k] === null)) {
+  if (legacy !== null && SECTION_KEYS.every(k => entry.sections[k] === null)) {
     return `把研究偏好「${entry.name}」改为：${legacy}`
   }
   const payload = SECTION_LABELS
@@ -293,7 +293,7 @@ export function summaryOfEntry(entry: LibraryEntry, maxLength: number = SUMMARY_
 
 /** 旧格式正文逐行剥前缀（摘要、详情读态与编辑态预填共用口径；剥完为空的行丢弃）。 */
 export function legacyLinesOf(legacyText: string): readonly string[] {
-  return legacyText.split('\n').map((l) => l.replace(/^- (调查要求|适用说明|默认偏好):\s*/, '').trim()).filter((l) => l !== '')
+  return legacyText.split('\n').map(l => l.replace(/^- (调查要求|适用说明|默认偏好):\s*/, '').trim()).filter(l => l !== '')
 }
 
 /** 期 1 简单指令（逐字正本 = skill 管理动词）。 */
@@ -326,7 +326,7 @@ export function libraryReadStateOf(
   path: string,
 ): LibraryReadState {
   if (files === null) return 'unreadable'
-  const present = files.some((f) => f.type === 'file' && f.name === path)
+  const present = files.some(f => f.type === 'file' && f.name === path)
   if (!present) return 'absent'
   return text === null ? 'unreadable' : 'ok'
 }

@@ -92,7 +92,7 @@ export function useStatusFeed(props: ResearchStatusTabProps): StatusFeed {
   const [retryNonce, setRetryNonce] = useState(0)
   const retry = useCallback(() => {
     dispatch({ kind: 'retry-requested' })
-    setRetryNonce((n) => n + 1)
+    setRetryNonce(n => n + 1)
   }, [])
   const setMemberSummaries = useCallback((value: SetStateAction<Readonly<Record<string, MemberActivitySummary>>>) => {
     dispatch({ kind: 'member-summaries', value })
@@ -106,15 +106,15 @@ export function useStatusFeed(props: ResearchStatusTabProps): StatusFeed {
   //    通道探明材料实证：spawn_teammate 返回不带 id）。2026-10-21 复跑实红：`useProjection`
   //    在切到没有 agentTeam 的会话时会保留上一条投影（活动流已切、队员区仍是别家的 roster）；
   //    改用 `useSessions` 按 sessionId 取，缺席即 undefined，不冒充。
-  const team: TeamProjection | undefined = useSessions((sessionsState) => sessionId === undefined
+  const team: TeamProjection | undefined = useSessions(sessionsState => sessionId === undefined
     ? undefined
     : sessionsState.projectionsBySession[sessionId]?.values.agentTeam)
-  const subagentCatalog = useSessions((sessionsState) => sessionId === undefined
+  const subagentCatalog = useSessions(sessionsState => sessionId === undefined
     ? undefined
     : sessionsState.projectionsBySession[sessionId]?.values.subagentCatalog)
-  const summaries = useSessions((sessionsState) => sessionsState.byId)
+  const summaries = useSessions(sessionsState => sessionsState.byId)
   const useSessionStatusHook = typeof props.useSessionStatus === 'function' ? props.useSessionStatus : useEmptyStatuses
-  const statuses = useSessionStatusHook((statusState) => statusState)
+  const statuses = useSessionStatusHook(statusState => statusState)
   const members = useMemo(
     () => deriveTeamMembers(subagentCatalog, statuses, summaries),
     [subagentCatalog, statuses, summaries],
@@ -122,7 +122,7 @@ export function useStatusFeed(props: ResearchStatusTabProps): StatusFeed {
   // external 子代理没有本地子会话（0.2.2 projection-types 契约），不发起 session/follow。
   const memberIds = members
     .filter(canOpenMemberSession)
-    .map((m) => m.id)
+    .map(m => m.id)
     .sort()
     .join(',')
 
@@ -247,12 +247,12 @@ export function useStatusFeed(props: ResearchStatusTabProps): StatusFeed {
         if (stopped || signal.aborted) return
         const evidenceState = readStateOf(evidenceDir)
         const evidenceEntries = evidenceState === 'ok' && evidenceDir !== null && evidenceDir.ok
-          ? evidenceDir.value.filter((entry) => entry.type === 'file')
+          ? evidenceDir.value.filter(entry => entry.type === 'file')
           : []
-        const evidenceFailedLog = evidenceEntries.some((entry) => entry.name === '_failed.md')
-        const cardEntries = evidenceEntries.filter((item) => isEvidenceCardName(item.name))
+        const evidenceFailedLog = evidenceEntries.some(entry => entry.name === '_failed.md')
+        const cardEntries = evidenceEntries.filter(item => isEvidenceCardName(item.name))
         const cardReads = await Promise.all(
-          cardEntries.map(async (entry) => ({
+          cardEntries.map(async entry => ({
             entry,
             card: await readArtifact(view, `evidence/${entry.name}`, { signal }),
           })),
@@ -276,7 +276,7 @@ export function useStatusFeed(props: ResearchStatusTabProps): StatusFeed {
         })
         const finalState = readStateOf(finalDir)
         const finalFileNames = finalDir !== null && finalDir.ok
-          ? finalDir.value.filter((entry) => entry.type === 'file').map((entry) => entry.name)
+          ? finalDir.value.filter(entry => entry.type === 'file').map(entry => entry.name)
           : []
         // 回执的「声称」必须用盘上在场事实核对（BUG-424）：声明了 final/vN 而该版本不在场，
         // 不得宣布已交付——回执只能自证「曾这样写」，不能自证「文件还在」。
@@ -289,7 +289,7 @@ export function useStatusFeed(props: ResearchStatusTabProps): StatusFeed {
         const versions = latestRunVersion(finalFileNames)
         const planText = planArt.state === 'ok' ? planArt.text : null
         const planSnapshotNames = planDir !== null && planDir.ok
-          ? planDir.value.filter((entry) => entry.type === 'file').map((entry) => entry.name)
+          ? planDir.value.filter(entry => entry.type === 'file').map(entry => entry.name)
           : []
         const reviewText = reviewArt.state === 'ok' ? reviewArt.text : null
         const declarationText = readinessArt.state === 'ok' ? readinessArt.text : null
@@ -422,7 +422,7 @@ export function useStatusFeed(props: ResearchStatusTabProps): StatusFeed {
 
   // rerun 版本面（只读投影）：交付版本由 present 见证 + `final/vN` 版本账推定；
   // `final.md` 是工作稿，不冒充已交付；交付由 `deliverables/presented` + final/vN 见证（D28）。
-  const hitl2Pending = rawAnchors.find((a) => a.key === 'anchor-2')?.state === 'pending'
+  const hitl2Pending = rawAnchors.find(a => a.key === 'anchor-2')?.state === 'pending'
   const versionFace: RunVersionFace | null = useMemo(
     () => rawFace === null
       ? null

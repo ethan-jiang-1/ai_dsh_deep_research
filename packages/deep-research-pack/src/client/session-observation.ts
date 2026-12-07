@@ -48,6 +48,6 @@ export function useObservedSessionId(
   useSession: SessionSnapshotHook | undefined,
   sessionId: SessionId | undefined,
 ): SessionId | undefined {
-  const parent = useSession?.((snapshot) => parentSessionIdOf(snapshot))
+  const parent = useSession?.(snapshot => parentSessionIdOf(snapshot))
   return parent ?? sessionId
 }

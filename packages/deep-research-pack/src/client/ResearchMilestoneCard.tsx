@@ -41,7 +41,7 @@ export function ResearchMilestoneCard(props: ResearchMilestoneCardProps): ReactN
   if (milestones.length === 0) return null
   return (
     <div className={css.card} data-testid="research-milestone-card">
-      {milestones.map((m) => (
+      {milestones.map(m => (
         <div key={`${m.kind}:${m.path}`} className={css.row}>
           <div className={css.left}>
             <StateDot state="done" size={10} />

@@ -29,7 +29,7 @@ export function methodLibraryCoachEventOf(candidate: unknown): MethodLibraryCoac
       || !isRecord(message) || !Array.isArray(message['content'])) return null
     const text = message['content']
       .filter((part): part is Record<string, unknown> => isRecord(part) && part['type'] === 'text')
-      .map((part) => typeof part['text'] === 'string' ? part['text'] : '')
+      .map(part => typeof part['text'] === 'string' ? part['text'] : '')
       .join('')
     return text === '' ? null : { kind: 'assistant-text', seq: candidate['seq'], turn: data['turn'], text }
   }

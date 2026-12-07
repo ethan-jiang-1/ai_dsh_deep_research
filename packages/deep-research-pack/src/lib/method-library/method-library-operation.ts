@@ -17,12 +17,12 @@ export function methodLibraryCommandText(command: MethodLibraryOperationCommand)
 
 /** Parse one complete command marker from an accepted Method Editor prompt. */
 export function parseMethodLibraryCommand(text: string): MethodLibraryOperationCommand | null {
-  const line = text.split('\n').find((part) => part.startsWith(COMMAND_PREFIX))
+  const line = text.split('\n').find(part => part.startsWith(COMMAND_PREFIX))
   if (line === undefined) return null
   try {
     const value: unknown = JSON.parse(line.slice(COMMAND_PREFIX.length))
     if (!isRecord(value)
-      || Object.keys(value).some((key) => !['operationId', 'action', 'name', 'payloadHash'].includes(key))
+      || Object.keys(value).some(key => !['operationId', 'action', 'name', 'payloadHash'].includes(key))
       || typeof value['operationId'] !== 'string'
       || value['operationId'].length < 16
       || typeof value['action'] !== 'string'

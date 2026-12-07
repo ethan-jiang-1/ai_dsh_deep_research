@@ -35,12 +35,12 @@ export function useLibraryData({ sessionId, readLibrary, preserveEmptySelection 
     setSelectedKey((prevKey) => {
       if (next === null) return null
       if (prevKey !== null && prevKey.startsWith(`${next}\u0000`)) return prevKey
-      const matched = entries.find((entry) => entry.name === next)
+      const matched = entries.find(entry => entry.name === next)
       return matched ? entryKeys.get(matched) ?? null : null
     })
   }, [entries, entryKeys])
   const builtin = segment === 'builtin'
-    ? BUILTIN_PREFERENCES.find((entry) => entry.name === selectedName) ?? null
+    ? BUILTIN_PREFERENCES.find(entry => entry.name === selectedName) ?? null
     : null
 
   const applyLibraryRead = useCallback((result: MethodLibraryReadResult): string | null => {
@@ -104,7 +104,7 @@ export function useLibraryData({ sessionId, readLibrary, preserveEmptySelection 
       }
       return
     }
-    if (!entries.some((entry) => entry.name === selectedName)) {
+    if (!entries.some(entry => entry.name === selectedName)) {
       const first = entries[0]
       setSelectedNameState(first?.name ?? null)
       setSelectedKey(first ? entryKeys.get(first) ?? null : null)

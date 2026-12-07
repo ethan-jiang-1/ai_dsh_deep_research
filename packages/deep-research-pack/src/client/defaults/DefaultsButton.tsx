@@ -43,7 +43,7 @@ function tooltipOf(
   const source = state.value.source
   if (source !== undefined) {
     const parts: string[] = []
-    if (source.families !== undefined) parts.push(source.families.map((family) => t(FAMILY_LABEL[family])).join(', '))
+    if (source.families !== undefined) parts.push(source.families.map(family => t(FAMILY_LABEL[family])).join(', '))
     if (source.authority !== undefined) parts.push(t(AUTHORITY_LABEL[source.authority]))
     if (source.recency !== undefined) parts.push(t(RECENCY_LABEL[source.recency]))
     if (parts.length > 0) lines.push(t('defaultsTooltipSource', { value: parts.join(' · ') }))
@@ -77,7 +77,7 @@ export function DefaultsButton(props: DefaultsButtonProps): ReactNode {
     problems: state.problems,
   })
   const loading = state.phase === 'loading'
-  const unknownKeysPresent = state.warnings.some((item) => item.code === 'unknown')
+  const unknownKeysPresent = state.warnings.some(item => item.code === 'unknown')
   const invalid = state.phase === 'unreadable' || state.problems.length > 0 || state.methodConflict || state.methodRead === 'error' || unknownKeysPresent
   if (!shouldShowDefaultsButton({ phase: state.phase, buttonKind: button.kind, invalid })) return null
   const label = loading
@@ -89,11 +89,11 @@ export function DefaultsButton(props: DefaultsButtonProps): ReactNode {
         : button.kind === 'count'
           ? props.t('defaultsButtonCount', { count: button.count })
           : props.t('defaultsButtonAuto')
-  const warn = state.warnings.map((item) => `${item.field}:${item.code}`).join('\n')
+  const warn = state.warnings.map(item => `${item.field}:${item.code}`).join('\n')
   const invalidParts = [
     ...(state.phase === 'unreadable'
       ? [props.t('defaultsUnreadableBanner')]
-      : state.problems.map((item) => `${item.field}:${item.code}`)),
+      : state.problems.map(item => `${item.field}:${item.code}`)),
     ...(warn !== '' ? [props.t('defaultsWarnings', { detail: warn })] : []),
     ...(state.methodConflict ? [props.t('defaultsMethodConflict')] : []),
     ...(state.methodRead === 'error' ? [props.t('defaultsMethodUnreadable')] : []),

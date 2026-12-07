@@ -49,7 +49,7 @@ export function useRunSourcePicker(deps: RunSourcePickerDeps) {
   const cancelRunRead = (): void => {
     const pendingName = pendingRunNameRef.current
     abortRunRead()
-    setRunState((current) => (current === 'loading' ? 'cancelled' : current))
+    setRunState(current => (current === 'loading' ? 'cancelled' : current))
     setSelectedRunLoading(false)
     if (pendingName !== null) {
       setSelectedRunSource({
@@ -101,8 +101,8 @@ export function useRunSourcePicker(deps: RunSourcePickerDeps) {
         return
       }
       const names = [
-        ...root.filter((entry) => entry.type === 'directory' && entry.name.startsWith('drt_')).map((entry) => entry.name),
-        ...archive.filter((entry) => entry.type === 'directory' && entry.name.startsWith('drt_')).map((entry) => `archive/${entry.name}`),
+        ...root.filter(entry => entry.type === 'directory' && entry.name.startsWith('drt_')).map(entry => entry.name),
+        ...archive.filter(entry => entry.type === 'directory' && entry.name.startsWith('drt_')).map(entry => `archive/${entry.name}`),
       ].sort((left, right) => left.localeCompare(right))
       setRunNames(names)
       setRunState('ready')
@@ -162,8 +162,8 @@ export function useRunSourcePicker(deps: RunSourcePickerDeps) {
         setSelectedRunLoading(false)
         return
       }
-      const deliveredRecord = runFiles.some((file) => file.type === 'file' && file.name === 'delivered.json')
-      const legacyReceipt = runFiles.some((file) => file.type === 'file' && file.name === 'acceptance.md')
+      const deliveredRecord = runFiles.some(file => file.type === 'file' && file.name === 'delivered.json')
+      const legacyReceipt = runFiles.some(file => file.type === 'file' && file.name === 'acceptance.md')
       const hasFinal = version !== null
       const hasDeliverableContent = deliverable.kind === 'ok' && deliverable.text.trim() !== ''
       const eligible = isCompletedMethodSourceRun({

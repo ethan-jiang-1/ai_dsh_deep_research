@@ -54,10 +54,10 @@ export function pickProductWorkspace<T extends WorkspaceRowLike>(
   savedId: string | null,
 ): T | null {
   if (savedId !== null) {
-    const saved = items.find((item) => item.workspaceId === savedId)
+    const saved = items.find(item => item.workspaceId === savedId)
     if (saved !== undefined) return saved
   }
-  const titled = items.filter((item) => item.title.startsWith(PRODUCT_TITLE_PREFIX))
+  const titled = items.filter(item => item.title.startsWith(PRODUCT_TITLE_PREFIX))
   return titled.length === 1 ? (titled[0] ?? null) : null
 }
 
@@ -79,7 +79,7 @@ export function pickStartWorkspaceId<T extends WorkspaceRowLike>(
   currentWorkspaceId: string | undefined,
   savedId: string | null,
 ): string | undefined {
-  if (currentWorkspaceId !== undefined && items.some((item) => item.workspaceId === currentWorkspaceId)) {
+  if (currentWorkspaceId !== undefined && items.some(item => item.workspaceId === currentWorkspaceId)) {
     return currentWorkspaceId
   }
   return pickProductWorkspace(items, savedId)?.workspaceId
@@ -235,9 +235,9 @@ export function openTabWhenMounted(
 ): () => void {
   const openOpts = opts?.params !== undefined || opts?.preferNewPane !== undefined
     ? {
-        ...(opts.params !== undefined ? { params: opts.params } : {}),
-        ...(opts.preferNewPane !== undefined ? { preferNewPane: opts.preferNewPane } : {}),
-      }
+      ...(opts.params !== undefined ? { params: opts.params } : {}),
+      ...(opts.preferNewPane !== undefined ? { preferNewPane: opts.preferNewPane } : {}),
+    }
     : undefined
   return whenSessionMounted(sidebarRight, () => {
     // 必须保留 sidebarRight 作为方法调用接收者：DSH SidebarRightController.openTab 内部访问 this.require()，

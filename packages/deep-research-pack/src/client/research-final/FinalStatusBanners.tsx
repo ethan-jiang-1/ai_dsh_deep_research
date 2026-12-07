@@ -40,7 +40,7 @@ export function FinalStatusBanners(props: {
   const { bars, endorsement, showJumpRisk, onReload, onJumpRisk, t } = props
   return (
     <>
-      {bars.map((bar) => (
+      {bars.map(bar => (
         <div key={bar.key} className={css.bar} role={bar.alert ? 'alert' : undefined} title={bar.title}>
           <span className={css.barText}>{bar.text}</span>
           <button type="button" className={css.linkButton} onClick={onReload}>{bar.btn}</button>

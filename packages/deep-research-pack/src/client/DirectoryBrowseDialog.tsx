@@ -67,7 +67,7 @@ export function DirectoryBrowseDialog(props: DirectoryBrowseDialogProps): ReactN
   useEffect(() => () => { controllerRef.current?.abort() }, [])
 
   const entries = useMemo(
-    () => (listing === null ? [] : listing.entries.filter((entry) => showHidden || !entry.hidden)),
+    () => (listing === null ? [] : listing.entries.filter(entry => showHidden || !entry.hidden)),
     [listing, showHidden],
   )
   const crumbs = listing?.crumbs ?? []
@@ -170,7 +170,7 @@ export function DirectoryBrowseDialog(props: DirectoryBrowseDialogProps): ReactN
               </button>
             </li>
           )}
-          {entries.map((entry) => (
+          {entries.map(entry => (
             <li key={entry.path}>
               <button type="button" className={css.row} disabled={busy} onClick={() => { load(entry.path) }}>
                 <IconFolderCloseRegular size={14} />

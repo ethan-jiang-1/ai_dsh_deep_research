@@ -130,7 +130,7 @@ export function isCriticRole(input: {
   ) {
     return true
   }
-  return Boolean(input.loadedSkills?.some((s) => s === 'claim-verdict' || s === 'adversarial-review'))
+  return Boolean(input.loadedSkills?.some(s => s === 'claim-verdict' || s === 'adversarial-review'))
 }
 
 const CRITIC_ALLOWED_BUNDLE_REL_RE = /^(?:review\.md|review\/readiness\.json)$/i
@@ -316,7 +316,7 @@ function validateSingleBundlePresent(input: {
   if (qText === null) {
     missing.push('question.md 缺失')
   } else {
-    const hasHitl2 = decisionsLines(qText).some((line) => isHitl2Mention(line))
+    const hasHitl2 = decisionsLines(qText).some(line => isHitl2Mention(line))
     if (!hasHitl2) {
       missing.push('question.md §Decisions 缺 HITL2 拍板记录行（须先完成 HITL2 审阅确认并回写记账）')
     }
@@ -342,10 +342,10 @@ export function validatePresentGuard(input: {
   const paths = extractPresentPaths(input.args, input.cwd)
   if (paths.length === 0) return null
 
-  const targets = paths.filter((p) => finalPathOf(p) !== null || /(?:^|\/)(?:drt_[\w.-]+\/|final\.md$|final\/)/i.test(p))
+  const targets = paths.filter(p => finalPathOf(p) !== null || /(?:^|\/)(?:drt_[\w.-]+\/|final\.md$|final\/)/i.test(p))
   if (targets.length === 0) return null
 
-  if (targets.some((p) => /(?:^|\/)final\.md$/i.test(p))) {
+  if (targets.some(p => /(?:^|\/)final\.md$/i.test(p))) {
     return '[guard:present-prereq] 禁止直接 present 工作稿 final.md；请先完成 Critic 审查 PASS 与 HITL2 拍板，将终稿忠实复制为 final/vN.md 与 final/readable-vN.md 后一并 present（读者版第一）。'
   }
 
@@ -423,7 +423,7 @@ export function inspectWrittenArtifact(pathStr: string, content: string, cwd?: s
 
   if (LEADS_RE.test(norm)) {
     const lines = content.split(/\r?\n/)
-    const hasHeading = lines.some((l) => /^#{2,3}\s+/.test(l))
+    const hasHeading = lines.some(l => /^#{2,3}\s+/.test(l))
     const problems: string[] = []
     if (!hasHeading) problems.push('缺 ## / ### 方向单元标题')
     if (/^\s*-\s*状态[:：]\s*\*{0,2}建议深挖/m.test(content)) {
@@ -446,10 +446,10 @@ export function inspectWrittenArtifact(pathStr: string, content: string, cwd?: s
     const problems: string[] = []
     if (!/^#{2,3}\s+F\d+\s*[:：]/m.test(content)) problems.push('缺 `## F<n>:` 结论小节头')
     const gapMatches = [...content.matchAll(/^\s*-\s*gap\s*[:：]\s*(\S+)/gm)]
-      .map((m) => m[1])
+      .map(m => m[1])
       .filter((g): g is string => g !== undefined)
     if (gapMatches.length === 0) problems.push('缺 `- gap:` 字段')
-    else if (gapMatches.some((g) => !GAP_ENUM.has(g))) {
+    else if (gapMatches.some(g => !GAP_ENUM.has(g))) {
       problems.push('`- gap:` 仅允许 supported | needs_search | contradicted | insufficient')
     }
     if (!/^\s*-\s*支撑证据\s*[:：].*evidence\/[^\s/]+\.md/m.test(content)) {
@@ -475,7 +475,7 @@ export function inspectWrittenArtifact(pathStr: string, content: string, cwd?: s
     if (decoded.value.version !== 2 || decoded.value.finalRef === null || decoded.value.claims.length === 0) {
       return '[guard:claims-schema] review/claims.json 须设 version=2、整数 finalRef 且 claims 数组非空。'
     }
-    const noEvidence = decoded.value.claims.filter((c) => c.evidence.length === 0).map((c) => c.id)
+    const noEvidence = decoded.value.claims.filter(c => c.evidence.length === 0).map(c => c.id)
     if (noEvidence.length > 0) {
       return `[guard:claims-schema] review/claims.json 中 ${noEvidence.join(', ')} 缺 evidence/*.md 引用路径；请补齐后再派发 Critic。`
     }

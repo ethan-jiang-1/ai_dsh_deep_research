@@ -54,7 +54,7 @@ export async function waitReady<T extends { readonly phase: 'pending' | 'ready' 
   const deadline = Date.now() + timeoutMs
   let snapshot = list.getSnapshot()
   while (snapshot.phase === 'pending' && Date.now() < deadline) {
-    await new Promise((resolve) => setTimeout(resolve, 100))
+    await new Promise(resolve => setTimeout(resolve, 100))
     snapshot = list.getSnapshot()
   }
   return snapshot
@@ -112,7 +112,7 @@ export function createWorkspaceBoot({ workspaces, sessions, uiWorkspace, storage
   const workspaceOf = (sessionId: SessionId): { title: string; path: string } | null => {
     try {
       const snapshot = workspaces.list.getSnapshot()
-      const item = snapshot.items.find((workspace) => workspace.sessionIds.includes(sessionId))
+      const item = snapshot.items.find(workspace => workspace.sessionIds.includes(sessionId))
       return item === undefined ? null : { title: item.title, path: item.path }
     } catch {
       return null

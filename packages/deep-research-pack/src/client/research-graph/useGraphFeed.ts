@@ -172,7 +172,7 @@ export function useGraphFeed(props: ResearchGraphTabProps, leadSessionId: Sessio
         if (stopped) return
         const listedState = readStateOf(planList)
         const found = (planList?.ok === true ? planList.value : [])
-          .map((entry) => /^v([1-9]\d*)\.md$/.exec(entry.name)?.[1])
+          .map(entry => /^v([1-9]\d*)\.md$/.exec(entry.name)?.[1])
           .filter((raw): raw is string => raw !== undefined)
           .map(Number)
           .sort((a, b) => a - b)
@@ -199,7 +199,7 @@ export function useGraphFeed(props: ResearchGraphTabProps, leadSessionId: Sessio
   }, [leadSessionId, activeBoundSlug, runSource, retryTick])
 
   // 旧图快照按需读（只选用严格早于当前图版本的最高旧快照，排除同号/超前异常快照）。
-  const priorSnapshots = planVersion !== null ? snapshots.filter((v) => v < planVersion) : snapshots
+  const priorSnapshots = planVersion !== null ? snapshots.filter(v => v < planVersion) : snapshots
   const latestSnapshot = priorSnapshots.length > 0 ? (priorSnapshots[priorSnapshots.length - 1] ?? null) : null
   useEffect(() => {
     if (graphView !== 'diff' && !showSnapshotPlan) { dispatch({ kind: 'snapshot-idle' }); return }

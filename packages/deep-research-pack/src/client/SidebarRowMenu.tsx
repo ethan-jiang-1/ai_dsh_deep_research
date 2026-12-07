@@ -318,7 +318,7 @@ export function SidebarWorkspaceBar({
 }: SidebarWorkspaceBarProps): ReactNode {
   const [open, setOpen] = useState(false)
   const displayLabels = distinguishingWorkspaceLabels(workspaces)
-  const selectedWs = selectedPath === null ? undefined : workspaces.find((ws) => ws.path === selectedPath)
+  const selectedWs = selectedPath === null ? undefined : workspaces.find(ws => ws.path === selectedPath)
   const label = selectedWs === undefined
     ? t('sidebarWorkspaceAll')
     : (displayLabels.get(selectedWs.path) ?? selectedWs.title)
@@ -330,7 +330,7 @@ export function SidebarWorkspaceBar({
         onClose={() => { setOpen(false) }}
         items={[
           { id: '__all__', label: t('sidebarWorkspaceAll'), icon: <IconFolderCloseRegular size={14} /> },
-          ...workspaces.map((ws) => ({
+          ...workspaces.map(ws => ({
             id: ws.path,
             label: displayLabels.get(ws.path) ?? ws.title,
             icon: <IconFolderCloseRegular size={14} />,
@@ -354,7 +354,7 @@ export function SidebarWorkspaceBar({
             className={css.wsPickerBtn}
             data-testid="research-sidebar-ws-picker"
             title={selectedWs?.path ?? label}
-            onClick={() => { setOpen((prev) => !prev) }}
+            onClick={() => { setOpen(prev => !prev) }}
           >
             <IconFolderCloseRegular size={13} />
             <span className={css.wsName}>{label}</span>

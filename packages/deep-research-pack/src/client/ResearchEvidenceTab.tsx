@@ -61,7 +61,7 @@ export function ResearchEvidenceTab(props: ResearchEvidenceTabProps): ReactNode 
   }, [address])
 
   const reload = useCallback(() => {
-    setReloadNonce((n) => n + 1)
+    setReloadNonce(n => n + 1)
   }, [])
 
   useEffect(() => {

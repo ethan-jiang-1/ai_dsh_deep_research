@@ -384,7 +384,7 @@ export function MethodLibraryView(props: MethodLibraryViewProps): ReactNode {
         <span className={css.muted}>{props.t('librarySharedHint')}</span>
         <span className={css.spacer} />
         {narrowPane && (
-          <button type="button" data-method-library-toggle="" aria-expanded={libraryOpen} aria-controls="method-library-library-pane" className={css.button} onClick={() => { setLibraryOpen((open) => !open) }}>
+          <button type="button" data-method-library-toggle="" aria-expanded={libraryOpen} aria-controls="method-library-library-pane" className={css.button} onClick={() => { setLibraryOpen(open => !open) }}>
             {libraryOpen ? props.t('workbenchPane') : props.t('libraryPane')}
           </button>
         )}
@@ -423,7 +423,7 @@ export function MethodLibraryView(props: MethodLibraryViewProps): ReactNode {
               {loadState === 'error' && <div className={css.mutedError}>{props.t('loadError', { path: LIBRARY_PATH, detail: loadError })}</div>}
               {loadState === 'absent' && <div className={css.muted}>{props.t('libraryAbsent', { path: LIBRARY_PATH })}</div>}
               {loadState === 'ok' && filtered.length === 0 && <div className={css.muted}>{entries.length === 0 ? props.t('emptyLibrary') : props.t('noMatchingMethods')}</div>}
-              {filtered.map((entry) => (
+              {filtered.map(entry => (
                 <LibraryRow
                   key={entryKeys.get(entry) ?? entry.name}
                   name={entry.name}
@@ -440,7 +440,7 @@ export function MethodLibraryView(props: MethodLibraryViewProps): ReactNode {
           )}
           {segment === 'builtin' && (
             <>
-              {BUILTIN_PREFERENCES.map((entry) => (
+              {BUILTIN_PREFERENCES.map(entry => (
                 <LibraryRow
                   key={entry.name}
                   name={displayNameOf(entry.name, props.t)}
@@ -453,7 +453,7 @@ export function MethodLibraryView(props: MethodLibraryViewProps): ReactNode {
             </>
           )}
         </aside>
-        {!narrowPane && <ColumnHandle onDrag={(delta) => { setLeftWidth((width) => Math.max(120, Math.min(maxLeftWidth, width + delta))) }} value={effectiveLeftWidth} min={120} max={maxLeftWidth} label={props.t('columnResize')} />}
+        {!narrowPane && <ColumnHandle onDrag={(delta) => { setLeftWidth(width => Math.max(120, Math.min(maxLeftWidth, width + delta))) }} value={effectiveLeftWidth} min={120} max={maxLeftWidth} label={props.t('columnResize')} />}
         <main
           id="method-library-workbench-pane"
           data-method-library-pane="workbench"
@@ -462,7 +462,7 @@ export function MethodLibraryView(props: MethodLibraryViewProps): ReactNode {
         >
           {(mode === 'edit' || mode === 'new') && workbenchStage !== 'source' && draft !== null && (
             <MethodSummaryView
-              draft={draft} mode={mode} existingNames={entries.map((entry) => entry.name)} stage={workbenchStage}
+              draft={draft} mode={mode} existingNames={entries.map(entry => entry.name)} stage={workbenchStage}
               manualFields={manual} coachFields={coachFields} sourceFields={sourceFields}
               onStageChange={setWorkbenchStage} onFocusField={(field) => { setActiveField(field); setWorkbenchStage('form-check') }}
               onRestartSource={restartSource} onCancel={cancel} canSave={canSaveDraft} sending={sending || operationUnknown}
@@ -481,13 +481,13 @@ export function MethodLibraryView(props: MethodLibraryViewProps): ReactNode {
               </div>
             )}
             {mode === 'new' && workbenchStage === 'source' && <SourceSelectionView
-              builtinChoices={BUILTIN_PREFERENCES.map((entry) => builtinLibraryEntry(entry, props.t('builtinReadOnly')))}
+              builtinChoices={BUILTIN_PREFERENCES.map(entry => builtinLibraryEntry(entry, props.t('builtinReadOnly')))}
               runNames={runNames} runState={runState} selectedRunLoading={selectedRunLoading} onCancelRunRead={cancelRunRead}
               selectedBuiltin={selectedBuiltinSource} selectedRun={selectedRunSource}
               onSelectBuiltin={setSelectedBuiltinSource} onSelectRun={selectRunSource} onLoadRuns={loadRunNames}
               onStartBlank={startBlank} onStartBuiltin={startBuiltinSource} onStartRun={startRunSource} onCancel={cancel} t={props.t}
             />}
-            {(mode === 'edit' || mode === 'new') && workbenchStage === 'form-check' && <EditorView draft={draft} mode={mode} existingNames={entries.map((entry) => entry.name)} sending={sending || operationUnknown} t={props.t} onNameChange={onNameChange} onSectionChange={updateSection} onSave={(asDefault) => { void save(asDefault) }} onCancel={cancel} coachFields={coachFields} manualFields={manual} activeField={activeField} coachUpdated={coachBase !== null} onUndoCoach={undoCoach} />}
+            {(mode === 'edit' || mode === 'new') && workbenchStage === 'form-check' && <EditorView draft={draft} mode={mode} existingNames={entries.map(entry => entry.name)} sending={sending || operationUnknown} t={props.t} onNameChange={onNameChange} onSectionChange={updateSection} onSave={(asDefault) => { void save(asDefault) }} onCancel={cancel} coachFields={coachFields} manualFields={manual} activeField={activeField} coachUpdated={coachBase !== null} onUndoCoach={undoCoach} />}
             {sessionId !== undefined && (coachVisible || (mode !== 'read' && workbenchStage !== 'source')) && (
               <MethodCoachPanel key={`${sessionId}:${coachEpoch}:${activeDraftKey}`} sessionId={sessionId} draftKey={activeDraftKey ?? 'pending'} visible={(mode === 'edit' || mode === 'new') && workbenchStage === 'interview'} ensure={props.ensureCoach} onCoach={onCoachReady} onError={onCoachError} onStartInterview={startInterview} onInterviewStarted={setInterviewStarted} title={props.t('methodEditorTitle')} startLabel={props.t('startInterview')} readyLabel={props.t('interviewReady')} pendingLabel={props.t('startingInterview')} startedLabel={props.t('interviewStarted')} t={props.t} />
             )}

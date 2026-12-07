@@ -26,7 +26,7 @@ export function createFollow(remote: FollowRemoteLike): Follow {
     const address = typeof target === 'string' ? { kind: 'session' as const, sessionId: target } : target
     for await (const frame of remote.session.follow({ address }, signal)) {
       if (frame.type === 'snapshot') {
-        yield { kind: 'history', events: (frame.records ?? []).map((record) => record.event) }
+        yield { kind: 'history', events: (frame.records ?? []).map(record => record.event) }
       } else if (frame.type === 'event') {
         yield { kind: 'event', event: frame.event }
       }
@@ -42,7 +42,7 @@ export async function hasUserMessage(follow: Follow, sessionId: SessionId): Prom
   const controller = new AbortController()
   try {
     for await (const frame of follow(sessionId, controller.signal)) {
-      if (frame.kind === 'history') return frame.events.some((event) => (event as { type?: string } | null)?.type === 'user/message')
+      if (frame.kind === 'history') return frame.events.some(event => (event as { type?: string } | null)?.type === 'user/message')
       return false
     }
   } catch {

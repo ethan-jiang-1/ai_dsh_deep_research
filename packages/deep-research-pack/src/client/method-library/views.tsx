@@ -248,18 +248,18 @@ export function MethodSummaryView(props: {
         })}
       </div>
       <div className={css.summaryActions}>
-      <div role="tablist" aria-label={t('currentMethod')} className={css.stageTabs}>
-        <button type="button" role="tab" aria-selected={stage === 'interview'} className={`${css.button}${stage === 'interview' ? ` ${css.buttonActive}` : ''}`} onClick={() => { onStageChange('interview') }}>{t('interview')}</button>
-        <button type="button" role="tab" aria-selected={stage === 'form-check'} className={`${css.button}${stage === 'form-check' ? ` ${css.buttonActive}` : ''}`} onClick={() => { onStageChange('form-check') }}>{t('formCheck')}</button>
-      </div>
-      <button type="button" className={css.primaryButton} disabled={!effectiveCanSave || sending} onClick={() => { onSave(false) }}>{sending ? t('saving') : t('save')}</button>
-      <button type="button" className={css.button} disabled={!effectiveCanSave || sending} title={t('saveAndSetDefaultDescription')} onClick={() => { onSave(true) }}>{t('saveAndSetDefault')}</button>
-      {mode !== 'edit' && (
-        <button type="button" data-method-restart-source="" className={`${css.button} ${css.mlAuto}`} onClick={onRestartSource}>{t('restartSource')}</button>
-      )}
-      {onCancel !== undefined && (
-        <button type="button" data-method-summary-cancel="" className={`${css.button}${mode === 'edit' ? ` ${css.mlAuto}` : ''}`} disabled={sending} onClick={onCancel}>{t('cancel')}</button>
-      )}
+        <div role="tablist" aria-label={t('currentMethod')} className={css.stageTabs}>
+          <button type="button" role="tab" aria-selected={stage === 'interview'} className={`${css.button}${stage === 'interview' ? ` ${css.buttonActive}` : ''}`} onClick={() => { onStageChange('interview') }}>{t('interview')}</button>
+          <button type="button" role="tab" aria-selected={stage === 'form-check'} className={`${css.button}${stage === 'form-check' ? ` ${css.buttonActive}` : ''}`} onClick={() => { onStageChange('form-check') }}>{t('formCheck')}</button>
+        </div>
+        <button type="button" className={css.primaryButton} disabled={!effectiveCanSave || sending} onClick={() => { onSave(false) }}>{sending ? t('saving') : t('save')}</button>
+        <button type="button" className={css.button} disabled={!effectiveCanSave || sending} title={t('saveAndSetDefaultDescription')} onClick={() => { onSave(true) }}>{t('saveAndSetDefault')}</button>
+        {mode !== 'edit' && (
+          <button type="button" data-method-restart-source="" className={`${css.button} ${css.mlAuto}`} onClick={onRestartSource}>{t('restartSource')}</button>
+        )}
+        {onCancel !== undefined && (
+          <button type="button" data-method-summary-cancel="" className={`${css.button}${mode === 'edit' ? ` ${css.mlAuto}` : ''}`} disabled={sending} onClick={onCancel}>{t('cancel')}</button>
+        )}
       </div>
       {!effectiveCanSave && status.blockerText !== null && <div role="status" className={`${css.muted} ${css.mt6}`}>{status.blockerText}</div>}
       {status.duplicateWarning !== null && <div role="status" className={`${css.muted} ${css.mt6}`}>{status.duplicateWarning}</div>}
@@ -447,7 +447,7 @@ export function EditorView(props: {
           onChange={(event) => { onNameChange(event.target.value) }}
         />
       </label>
-      {SECTION_LABELS.map((section) => (
+      {SECTION_LABELS.map(section => (
         <label
           key={section.key}
           data-field={section.key}
@@ -472,7 +472,7 @@ export function EditorView(props: {
         <summary className={css.previewSummary}>{t('markdownPreview')}</summary>
         <pre className={css.markdownPre}>{renderLibraryEntry({ name: draft.name.trim() === '' ? t('unnamed') : draft.name.trim(), sections: draft.sections, provenance: draft.provenance }, {
           sections: Object.fromEntries(SECTION_LABELS.map(({ key }) => [key, sectionLabel(t, key)])),
-          provenance: (value) => t('provenancePrefix', { provenance: value }),
+          provenance: value => t('provenancePrefix', { provenance: value }),
           defaultMark: t('defaultPreference'),
         })}</pre>
       </details>
