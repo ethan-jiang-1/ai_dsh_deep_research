@@ -17,7 +17,7 @@ import { ResearchGraphTab } from '../../../packages/deep-research-pack/src/clien
 import { browserRunSource } from '../../../packages/deep-research-pack/src/client/contract/run-source-browser.ts'
 import { createFollow } from '../../../packages/deep-research-pack/src/client/contract/session-follow.ts'
 import { en, zh } from '../../../packages/deep-research-pack/src/client/locales.ts'
-import { toolCall } from '../../fixtures/events.mjs'
+import { toolCall } from '../../fixtures/events.ts'
 import { flushUi, loadRtl } from '../client-dom-helpers.mjs'
 
 const { render, fireEvent, cleanup, act } = await loadRtl()

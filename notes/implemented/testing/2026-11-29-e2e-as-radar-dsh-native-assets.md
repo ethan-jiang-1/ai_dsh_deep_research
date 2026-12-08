@@ -13,7 +13,7 @@ Status: implemented
 1. **发现 ≠ 停留（E2E 是雷达，不是回归终点）**：用真实 DSH Web + Chromium 端到端探索未知交叉盲区，但凡不依赖真实 CSS 几何、打包 externals 连线或干净室安装的缺陷，**必须下沉**成毫秒/秒级进程内回归资产，零新增慢速 E2E 回归。
 2. **DSH 生产原语进程内装配层**：插件挂载、槽位注册、双语切换、右栏页签、事件投影、HMR 卸载与 Cordis 服务重载，直接挂 `vendor/dsh` 生产原语（`Context` / `SlotRegistry` / `LocaleRuntime` / `SidebarRightTabRegistry` / `SessionProjectionRegistry`）在 `pnpm test:spec` 内直测：
    - [browser-plugin.spec.mjs](../../../tests/cockpit/client/browser-plugin.spec.mjs)（`src/client/index.ts` + `styles.ts`，从 `CLIENT_SMOKE_ONLY` 毕业）；
-   - [host-projection-plugin.spec.mjs](../../../tests/pack/contract/host-projection-plugin.spec.mjs)（`src/index.ts` + `SessionProjectionRegistry`）；
+   - [host-projection-plugin.spec.mjs](../../../tests/pack/contract/host-projection-plugin.spec.ts)（`src/index.ts` + `SessionProjectionRegistry`）；
    - [cockpit-truth-matrix.spec.mjs](../../../tests/cockpit/client/cockpit-truth-matrix.spec.mjs)（DSH `LocaleRuntime` + 真实 React 页签 + `makeMaliciousRunSource`，完整承接 S1–S29 + 交付态坏回执交叉矩阵）。
 3. **下沉即退役与归档卡重定向兼容**：退役 4 支 `dev-only` 慢速真浏览器脚本（`cockpit-truth` / `cockpit-artifact-truth` / `cockpit-truth-residuals` / `cockpit-truth-substance`，净删 1,389 行，原 4–5 分钟 `dev-only` 下沉为 458ms 纯执行 / 1.39s 进程总耗时并进入每次 commit / push CI）；在 [test-path-redirects.json](../../../checks/test-path-redirects.json) 登记重定向、重指 `guard-ledger`，并扩展 [backlog-liveness.mjs](../../../checks/lib/repo/backlog-liveness.mjs) 通过重定向账本解析归档 bug 卡的 `guard.path`（不篡改 26 张历史冻结卡）。
 4. **薄浏览器装配层与 `pageerror` / 反弱化机械门**：仅保留真 Chromium CSS 几何（`cockpit-locale.entry.mjs` S30）与真打包连线（`client-load.entry.mjs` 等）；[test-lanes.test.mjs](../../../tests/checks/shared/test-lanes.test.mjs) 新增两条全仓防线——封禁 `.skip`/`.only`/`.todo` 测试逃避，且强制每个启 Chromium 的 `checks/smoke/*.entry.mjs` 接入 `.on('pageerror', ...)`。

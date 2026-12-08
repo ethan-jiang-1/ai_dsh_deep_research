@@ -116,7 +116,7 @@ test('渲染壳：关键区块与 meta refresh 在场', () => {
 import { mkdirSync, rmSync, writeFileSync, utimesSync, symlinkSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { listScenes, sceneState, detectHitlWait, isArchivedScene, isParkedScene } from '../../../checks/lib/analyze/run-dashboard-core.mjs';
-import { toolCall, writeZstdLog } from '../../fixtures/events.mjs';
+import { toolCall, writeZstdLog } from '../../fixtures/events.ts';
 
 const mktmp = () => mkdirSync(join(tmpdir(), `dash-${Math.random().toString(36).slice(2)}`), { recursive: true });
 
@@ -220,7 +220,7 @@ test('HITL 等待检测：v4 未答 ask 等待；匹配 callId 的 v3 答案/取
   try {
     const sess = join(root, 'sessions', '--x-research-workspace--');
     // 夹具对齐真实日志格式：逐次 append 的 zstd 多帧拼接（一次写入一帧；DSH 实测 357 帧/639 行）
-    // ——帧构造正本 = tests/fixtures/events.mjs 的 writeZstdLog。
+    // ——帧构造正本 = tests/fixtures/events.ts 的 writeZstdLog。
     const mk = (id, lineGroups, generation = 'v4') => {
       const d = join(sess, id);
       mkdirSync(d, { recursive: true });

@@ -15,7 +15,7 @@ Status: implemented
    - [useGraphFeed.ts](../../../packages/deep-research-pack/src/client/research-graph/useGraphFeed.ts) 移除最后一处裸 `view.read('plan.md')`，迁移为 `readArtifact(view, 'plan.md', { signal })` 并显式区分 `truncated` / `missing` / `error`；[semantic-guardrails.test.mjs](../../../tests/checks/repo/semantic-guardrails.test.mjs) 的 `LEGACY_RUNVIEW_CALLS` 清零为 `new Map()`。
    - [run-fold.ts](../../../packages/deep-research-pack/src/lib/run/run-fold.ts) 收紧 `StepSignal = 'unknown' | 'absent' | 'present'`、`EvidenceSignal = 'unknown' | number` 与穷举 `assertNever`；[brief-fold.ts](../../../packages/deep-research-pack/src/lib/run/brief-fold.ts) 将 `BriefInputs` 收紧为按 `kind` 判别的状态联合（`unbound | kickoff-hold | bundle-error | bound`）与 `BriefQuestionState` / `BriefReviewState` / `BriefHitlState`，消除互斥布尔并存空间。
 2. **Skill / 模板 ↔ Parser 双向契约自动扫描 + 真实门禁缺陷修复**：
-   - 新增 [skill-parser-contract.spec.mjs](../../../tests/contracts/skill-parser-contract.spec.mjs)，直接从 `presets/*/skills/*/SKILL.md` 与 `content/templates/run/*` 抽取样例送入真实解析器与门禁（`parseReadinessDeclaration`、`parseClaims`/`parseVerdicts`、`EVIDENCE_FIELDS`、`leads`、`LENS_IDS`、`foldLibrary`、`validateProtocol`/`planIndex`/`planGate`）。
+   - 新增 [skill-parser-contract.spec.mjs](../../../tests/contracts/skill-parser-contract.spec.ts)，直接从 `presets/*/skills/*/SKILL.md` 与 `content/templates/run/*` 抽取样例送入真实解析器与门禁（`parseReadinessDeclaration`、`parseClaims`/`parseVerdicts`、`EVIDENCE_FIELDS`、`leads`、`LENS_IDS`、`foldLibrary`、`validateProtocol`/`planIndex`/`planGate`）。
    - **当场捕获并修复真实契约冲突**：多节点 `Wave 执行` 层要求层内节点共用 `task_id = plan-only`，但 [plan-gate.mjs](../../../checks/lib/gates/plan-gate.mjs) 原先将该占位值按 Team 任务重号判红；已在 `plan-gate.mjs` 豁免 `taskId !== 'plan-only'` 并于 [plan-gate.spec.mjs](../../../tests/run/gates/plan-gate.spec.mjs) 固化回归。
 3. **Hook 纯状态机抽干、数据驱动通知与停损界定**：
    - 将 [useStatusFeed.ts](../../../packages/deep-research-pack/src/client/research-status/useStatusFeed.ts) 的分散状态迁移整合进纯 Reducer [status-state.ts](../../../packages/deep-research-pack/src/client/research-status/status-state.ts)（`reduceStatusFeed` 保持同 `trustKey` 的对象引用稳定性，以单次 `reset-session` 原子复位 session 与 policy 状态），并将 [ResearchStatusTab.tsx](../../../packages/deep-research-pack/src/client/research-status/ResearchStatusTab.tsx) 中多段重复告警区块收敛为数据驱动列表 `collectStatusNotices`（单测 = [status-state.spec.mjs](../../../tests/cockpit/client/research-status/status-state.spec.mjs)）。
@@ -26,11 +26,11 @@ Status: implemented
 
 ## 判据形状
 
-- **权威事实**：状态流转与告警矩阵唯一权威 = `reduceStatusFeed` / `collectStatusNotices` / `reduceGraphFeed`；JSON 工件类型唯一权威 = `readArtifact` 边界 `{ decoder }`；产物体例与门禁同步权威 = [skill-parser-contract.spec.mjs](../../../tests/contracts/skill-parser-contract.spec.mjs)。
+- **权威事实**：状态流转与告警矩阵唯一权威 = `reduceStatusFeed` / `collectStatusNotices` / `reduceGraphFeed`；JSON 工件类型唯一权威 = `readArtifact` 边界 `{ decoder }`；产物体例与门禁同步权威 = [skill-parser-contract.spec.mjs](../../../tests/contracts/skill-parser-contract.spec.ts)。
 - **读取方**：`pnpm typecheck`、`pnpm lint`、`pnpm build`、`pnpm verify`、`pnpm test:spec`、`pnpm test:checks`。
 - **坏输入**：向 `readArtifact` 请求 `delivered.json`/`review/readiness.json` 却缺 `decoder`、访问文本工件 `.json`、向 `deriveSteps`/`deriveBusinessBrief` 传入非法或残缺判别联合字段，以及篡改 skill fenced 样例/模板必填键。
 - **旧形态**：删掉 `BriefInputs` 冗余平铺布尔与 `TextArtifactResult.json`，清零 `LEGACY_RUNVIEW_CALLS` 旧逃逸名额，不保留平行旧接口。
-- **反证**：[semantic-guardrails.test.mjs](../../../tests/checks/repo/semantic-guardrails.test.mjs) 新增编译器负控子测在内存中构造成员缺失与无 decoder 四例验证 `tsc` 真实报红；[skill-parser-contract.spec.mjs](../../../tests/contracts/skill-parser-contract.spec.mjs) 与 [plan-gate.spec.mjs](../../../tests/run/gates/plan-gate.spec.mjs) 验证样本缺失与多节点 `plan-only` 边界。
+- **反证**：[semantic-guardrails.test.mjs](../../../tests/checks/repo/semantic-guardrails.test.mjs) 新增编译器负控子测在内存中构造成员缺失与无 decoder 四例验证 `tsc` 真实报红；[skill-parser-contract.spec.mjs](../../../tests/contracts/skill-parser-contract.spec.ts) 与 [plan-gate.spec.mjs](../../../tests/run/gates/plan-gate.spec.mjs) 验证样本缺失与多节点 `plan-only` 边界。
 
 ## Alternatives considered
 
@@ -51,7 +51,7 @@ Status: implemented
 
 ## Related
 
-> 2026-11-23 ｜ 决定载体：[artifact-read](../../../packages/deep-research-pack/src/lib/run/artifact-read.ts) · [brief-fold](../../../packages/deep-research-pack/src/lib/run/brief-fold.ts) · [run-fold](../../../packages/deep-research-pack/src/lib/run/run-fold.ts) · [final-target](../../../packages/deep-research-pack/src/lib/run/final-target.ts) · [status-state](../../../packages/deep-research-pack/src/client/research-status/status-state.ts) · [graph-state](../../../packages/deep-research-pack/src/client/research-graph/graph-state.ts) · [plan-gate](../../../checks/lib/gates/plan-gate.mjs) · [skill-parser-contract](../../../tests/contracts/skill-parser-contract.spec.mjs) · [semantic-guardrails](../../../tests/checks/repo/semantic-guardrails.test.mjs) · [design/40 §5.1](../../../docs/contracts/client-ui.md#defensive-redlines) · [discipline-map](../../../docs/reference/discipline-matrix.md)
+> 2026-11-23 ｜ 决定载体：[artifact-read](../../../packages/deep-research-pack/src/lib/run/artifact-read.ts) · [brief-fold](../../../packages/deep-research-pack/src/lib/run/brief-fold.ts) · [run-fold](../../../packages/deep-research-pack/src/lib/run/run-fold.ts) · [final-target](../../../packages/deep-research-pack/src/lib/run/final-target.ts) · [status-state](../../../packages/deep-research-pack/src/client/research-status/status-state.ts) · [graph-state](../../../packages/deep-research-pack/src/client/research-graph/graph-state.ts) · [plan-gate](../../../checks/lib/gates/plan-gate.mjs) · [skill-parser-contract](../../../tests/contracts/skill-parser-contract.spec.ts) · [semantic-guardrails](../../../tests/checks/repo/semantic-guardrails.test.mjs) · [design/40 §5.1](../../../docs/contracts/client-ui.md#defensive-redlines) · [discipline-map](../../../docs/reference/discipline-matrix.md)
 
 ## Consequences
 

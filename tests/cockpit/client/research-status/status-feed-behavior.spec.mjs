@@ -16,7 +16,7 @@ import { en, zh } from '../../../../packages/deep-research-pack/src/client/local
 import { ResearchStatusTab, ResearchStatusTitle } from '../../../../packages/deep-research-pack/src/client/research-status/ResearchStatusTab.tsx'
 import { useStatusFeed } from '../../../../packages/deep-research-pack/src/client/research-status/useStatusFeed.ts'
 import { useMemberActivity } from '../../../../packages/deep-research-pack/src/client/research-status/useMemberActivity.ts'
-import { toolCall } from '../../../fixtures/events.mjs'
+import { toolCall } from '../../../fixtures/events.ts'
 import { createDeferred, flushMicrotasks, flushUi, loadRtl, makeMaliciousRunSource, makeTranslator } from '../../client-dom-helpers.mjs'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..', '..')

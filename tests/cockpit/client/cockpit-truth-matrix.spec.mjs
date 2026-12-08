@@ -46,7 +46,7 @@ import { LocaleRuntime } from '../../../vendor/dsh/packages/client/locale/src/cl
 import { ResearchStatusTab } from '../../../packages/deep-research-pack/src/client/research-status/ResearchStatusTab.tsx'
 import { ResearchGraphTab } from '../../../packages/deep-research-pack/src/client/research-graph/ResearchGraphTab.tsx'
 import { en, zh } from '../../../packages/deep-research-pack/src/client/locales.ts'
-import { toolCall } from '../../fixtures/events.mjs'
+import { toolCall } from '../../fixtures/events.ts'
 import {
   flushUi,
   loadRtl,

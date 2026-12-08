@@ -9,7 +9,7 @@ import { afterEach, test } from 'node:test'
 import assert from 'node:assert/strict'
 import { createElement } from 'react'
 import { useGraphFeed } from '../../../../packages/deep-research-pack/src/client/research-graph/useGraphFeed.ts'
-import { toolCall } from '../../../fixtures/events.mjs'
+import { toolCall } from '../../../fixtures/events.ts'
 import { createDeferred, flushMicrotasks, loadRtl, makeMaliciousRunSource } from '../../client-dom-helpers.mjs'
 
 const { render, act, cleanup } = await loadRtl()

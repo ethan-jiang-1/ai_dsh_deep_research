@@ -78,7 +78,7 @@ Lead 的 goal 生命周期改成「创建后保持 active，直到交付 complet
 
 ## Consequences
 
-- 改：`packages/deep-research-pack/presets/lead.patch.yml`、`tests/pack/scripts/presets.spec.mjs`、
+- 改：`packages/deep-research-pack/presets/lead.patch.yml`、`tests/pack/scripts/presets.spec.ts`、
   `docs/guides/run-ops.md`、`tools/record/research.overlay.yml`（生成物）。
 - 录制品：`snapshots/replay/research-face/session.v4.jsonl`、`snapshot.json` lead source、
   `ui.expected.md` C5 一行。

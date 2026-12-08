@@ -32,7 +32,7 @@ vendor/dsh/                    pinned submodule（绝对只读铁律：仅人类
 
 | 层 | 载体 | 放什么 | 教义 |
 |---|---|---|---|
-| bundle 层 | `cordis.patch.yml` | host 共享行：preset roster（`default: lead`）、检索底座（[deepseek-search](../notes/implemented/feature/2026-10-27-deepseek-search-api-retrieval.md) / [fetch-fallback](../notes/implemented/architecture/2026-10-27-fetch-fallback-provider.md)）、present、`fs-observation-policy`；团队行与 `ui-agent-team` 由 0.2.2 `dsh-base`/`dsh-web-app` 原生内置（[Note](../notes/implemented/process/2026-09-24-m2-p1-run-channel.md)）；provider 行归 base 出厂行（守卫 = [presets.spec.mjs](../tests/pack/scripts/presets.spec.mjs)） | `- id:` 只替换已有行；**新增必须 `- insert:`**；`baseUrl` = profile 目录，路径写错会 ENOENT 静默空 |
+| bundle 层 | `cordis.patch.yml` | host 共享行：preset roster（`default: lead`）、检索底座（[deepseek-search](../notes/implemented/feature/2026-10-27-deepseek-search-api-retrieval.md) / [fetch-fallback](../notes/implemented/architecture/2026-10-27-fetch-fallback-provider.md)）、present、`fs-observation-policy`；团队行与 `ui-agent-team` 由 0.2.2 `dsh-base`/`dsh-web-app` 原生内置（[Note](../notes/implemented/process/2026-09-24-m2-p1-run-channel.md)）；provider 行归 base 出厂行（守卫 = [presets.spec.mjs](../tests/pack/scripts/presets.spec.ts)） | `- id:` 只替换已有行；**新增必须 `- insert:`**；`baseUrl` = profile 目录，路径写错会 ENOENT 静默空 |
 | preset 层 | `presets/<role>.patch.yml`（单行 `@deepseek-ai/dsh-agent-preset`，`config.plugins` 内声明子插件；`presets/<role>/` 只放 `skills/`） | 角色组合：persona + 时钟（`time-context`）+ 硬隔离 skills + 工具面 + `agent-instructions` | **preset 自包含**（DSH 无 patch 继承）：角色要用的行必须自己声明 |
 
 `tool-todo` 行若显式声明，`allowParallelInProgress` 是**必填 config**（漏抄会导致挂载炸且 UI 吞错，四研究角色 preset 已全部带上）。

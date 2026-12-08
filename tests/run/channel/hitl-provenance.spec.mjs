@@ -20,7 +20,7 @@ import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, rmSync } from 'nod
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { answeredCountOf, landedAnswerOf, provenanceLines, appendProvenance, batchToAnswered, attributionBundleOf, appendDecisionsRow, closingProvenanceRow } from '../../../checks/lib/shared/hitl-provenance.mjs';
-import { toolCall } from '../../fixtures/events.mjs';
+import { toolCall } from '../../fixtures/events.ts';
 
 const ANSWERED = [
   { step: 1, prompt: '定稿还是补研究？', selected: '按现稿定稿交付（Recommended）' },
@@ -102,7 +102,7 @@ test('appendProvenance：缺件 fail-loud——bundle 缺 journal.md 即抛并�
 });
 
 // ── attributionBundleOf（BUG-020 正修）：归属 = 被答会话自己的 bundle-bind，字典序全废 ──
-// fixtures 事件构造（wire 形状正本 = tests/fixtures/events.mjs：data.arguments 为 JSON 字符串
+// fixtures 事件构造（wire 形状正本 = tests/fixtures/events.ts：data.arguments 为 JSON 字符串
 // ——与真 journal 一致）。
 const call = (name, args) => toolCall({ name, arguments: args });
 const writeInto = (slug) => call('write', { file_path: `drt_${slug}/question.md`, content: '# Q' });

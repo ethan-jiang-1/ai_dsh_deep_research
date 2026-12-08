@@ -4,7 +4,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { bindingTrust, statusFaceMarker } from '../../../packages/deep-research-pack/src/lib/run/binding-trust.ts';
-import { toolCall, toolResult } from '../../fixtures/events.mjs';
+import { toolCall, toolResult } from '../../fixtures/events.ts';
 
 const read = (path = 'drt_x/a.md') => toolCall({ name: 'read', arguments: { path }, time: '2026-10-23T10:00:00Z' });
 const write = (path = 'drt_x/a.md') => toolCall({ name: 'write', arguments: { file_path: path }, time: '2026-10-23T10:00:00Z' });

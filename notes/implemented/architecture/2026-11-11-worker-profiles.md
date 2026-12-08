@@ -81,7 +81,7 @@ Status: implemented
 > D45 的 “analyst 作 executor” 由 D47 改为 `research-wave` worker；D45 的
 > `lens-fanout` 固定配方不变。
 
-- Oracle: [presets.spec.mjs](../../../tests/pack/scripts/presets.spec.mjs) — 角色工具面行与 Lead 禁挂 tool-web。
+- Oracle: [presets.spec.mjs](../../../tests/pack/scripts/presets.spec.ts) — 角色工具面行与 Lead 禁挂 tool-web。
 
 ## Consequences
 

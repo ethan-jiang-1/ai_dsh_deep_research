@@ -13,7 +13,7 @@ import { tmpdir } from 'node:os';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { auditBundle } from '../../../checks/lib/gates/evidence-audit-core.mjs';
-import { toolCall, toolResult } from '../../fixtures/events.mjs';
+import { toolCall, toolResult } from '../../fixtures/events.ts';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
 // 运行时暂存区：走 .gitignore 既有 `_tmp/` 约定（临时区不是版本控制对象——曾以
@@ -39,7 +39,7 @@ function fixture({ forged = false, brokenRef = false, derived = false } = {}) {
   mkdirSync(sessions, { recursive: true });
   // 会话日志：一个 web_search 工具事件（call + result 都带真 URL；result 带可回溯文本）
   const realUrl = 'https://example.com/spec/xeon-4314';
-  // 真实形态（2026-09-26 按真日志对齐，wire 正本 = tests/fixtures/events.mjs）：call =
+  // 真实形态（2026-09-26 按真日志对齐，wire 正本 = tests/fixtures/events.ts）：call =
   // {callId,name,arguments(JSON 字符串)}；result = {message:{toolCallId,content:[{type:'text',
   // text}]}}——**result 不带工具名**，靠 callId 反查；web_fetch 成功时文本以
   // `Fetched <url> (HTTP 200)` 开头（失败则 `Error: …`）。

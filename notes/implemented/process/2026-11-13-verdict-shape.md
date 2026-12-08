@@ -60,7 +60,7 @@ BUG-150 的卡自己写明：「词表路线必然漏同义措辞」。
   「可以 / 行 / LGTM」三形态 → **false**（误杀）。证据命令与输出留在 [issue](../../../_backlog/_archived/settled_issues/2026-11-13-verdict-shape-migration.md) §当前情况。
 - **基线**：`node scripts/verify/verify.mjs` 全绿；`pnpm test` 1364 通过 / 0 失败（2026-11-13，基线 `4d6308c9`）。
 - **落地（Slice A + C，2026-11-13）**：readiness 去关键词与历史词表、互斥读法判 `null`；门③ 决策改事件链
-  （`isHitl2Row` 与两张词表删除）；门② 版本配对改读 present；`tests/contracts/verdict-conformance.spec.mjs`
+  （`isHitl2Row` 与两张词表删除）；门② 版本配对改读 present；`tests/contracts/verdict-conformance.spec.ts`
   五条不变量 + 生成矩阵。`pnpm test` 1369 通过 / 0 失败、`pnpm verify` 全绿、`pnpm typecheck` 绿。
 - **Slice B（2026-11-13）**：`review/readiness.json` 成为门禁权威（门A/门②/verdict-audit）；review.md 判定行
   降为交叉核对，不一致/缺席/非法 = 红；无 `review/` 的旧场回退散文。critic persona + `adversarial-review` skill +
@@ -74,7 +74,7 @@ BUG-150 的卡自己写明：「词表路线必然漏同义措辞」。
   fold 与写路径共用；尾缀 `wellFormed=false`（写拒写、删除可按名寻址）；默认标记只认段。
   `tests/cockpit/library-heading-codec.spec.mjs` 5 条不变量。
 - **迁移 II·S3（版本/present）**：审计确认交付版本只认 `deliverables/presented` 事件；plan 版本 = 头部声明
-  并报冲突，重写记录只作显示。`tests/contracts/present-version-conformance.spec.mjs` 4 条不变量。
+  并报冲突，重写记录只作显示。`tests/contracts/present-version-conformance.spec.ts` 4 条不变量。
 - **驾驶舱投影（同日收口）**：`useStatusFeed` 改读 `review/readiness.json`，与门禁共用
   `readinessOfSources`（声明优先、散文副本、歧义 unknown）。交付态另加持久回执兜底
   （`deliveryFromReceipt`）：会话窗口不含旧 `present` 时读 `delivered.json`，修掉「已交付 run 显示

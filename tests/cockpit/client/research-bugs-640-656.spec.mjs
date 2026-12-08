@@ -105,7 +105,7 @@ test('BUG-651 研究图谱：复合子节点引用（W3.1.1）解析到顶层父
   const rtl = await loadRtl()
   const tZh = makeTranslator(zh)
   const { ResearchGraphTab } = /** @type {any} */ (await import('../../../packages/deep-research-pack/src/client/research-graph/ResearchGraphTab.tsx'))
-  const { toolCall } = /** @type {any} */ (await import('../../fixtures/events.mjs'))
+  const { toolCall } = /** @type {any} */ (await import('../../fixtures/events.ts'))
 
   const PLAN = [
     '图版本：v1',

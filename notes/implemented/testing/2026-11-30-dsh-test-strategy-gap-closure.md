@@ -43,7 +43,7 @@ Status: implemented
 
 DSH 的 corpus 契约是「每份 committed `session*.jsonl` 过一遍真 catalog」。本仓此前的自写 splitter 在格式换代时**照样绿**——真正的契约在 `vendor/dsh` 的 `parseSessionLog`。
 
-[session-fixture-corpus](../../../tests/contracts/session-fixture-corpus.spec.mjs) 按**所有权**分桶（沿用 `snapshots/README` 的「顶层 `snapshots/` 拥有 Session 驱动场景」）：
+[session-fixture-corpus](../../../tests/contracts/session-fixture-corpus.spec.ts) 按**所有权**分桶（沿用 `snapshots/README` 的「顶层 `snapshots/` 拥有 Session 驱动场景」）：
 
 - 语料 = `snapshots/**` 下每份 tracked `.jsonl` + `CORPUS_EXTRA` 里逐条登记的仓外投影件（当前 1 份 = agent-eval 回放件）；
 - 非语料 = 种子 home（cwd 相对化）与手写事件流，**逐条登记理由**，登记件消失或出现未登记 `.jsonl` 同样判红；
@@ -57,8 +57,8 @@ DSH 的 corpus 契约是「每份 committed `session*.jsonl` 过一遍真 catalo
 
 ### 4. 五台阶补两处
 
-- **台阶③（注册生命周期）**：`method-library-tool` 向两个注册表各写贡献（3 个工具 + 1 条投影）却只在慢车道挂过 → [method-library-tool-hmr](../../../tests/pack/contract/method-library-tool-hmr.spec.mjs)（真 `ToolRuntime` + 真 `SessionProjectionRegistry`，dispose 撤回 / 重挂洁净 / 服务不受牵连）。
-- **台阶④（真实组合）**：`bundle-composition` 只证「patch 落到组合树上」，`preset.e2e`/`client-load` 证「发布形态能起」，中间那一级（真 Loader 读真 `cordis.yml`）零覆盖 → [loader-composition.vendor.spec](../../../tests/vendor/loader-composition.vendor.spec.mjs)：真 `Loader` + 白名单 import 面，证 YAML → `unwrapExports` → `apply` 这条链，并证 **`disabled: true` 真的阻断挂载**（出厂面收窄的第一类语义）。
+- **台阶③（注册生命周期）**：`method-library-tool` 向两个注册表各写贡献（3 个工具 + 1 条投影）却只在慢车道挂过 → [method-library-tool-hmr](../../../tests/pack/contract/method-library-tool-hmr.spec.ts)（真 `ToolRuntime` + 真 `SessionProjectionRegistry`，dispose 撤回 / 重挂洁净 / 服务不受牵连）。
+- **台阶④（真实组合）**：`bundle-composition` 只证「patch 落到组合树上」，`preset.e2e`/`client-load` 证「发布形态能起」，中间那一级（真 Loader 读真 `cordis.yml`）零覆盖 → [loader-composition.vendor.spec](../../../tests/vendor/loader-composition.vendor.spec.ts)：真 `Loader` + 白名单 import 面，证 YAML → `unwrapExports` → `apply` 这条链，并证 **`disabled: true` 真的阻断挂载**（出厂面收窄的第一类语义）。
 - **`fetch-fallback` 的 HMR 面为什么不住 `tests/`**：它的闭包含 `fetch`，`layering` 按 import 闭包图判红（实测 `forbidden runtime call: fetch`）。**证据搬去 owning 车道**而不是放宽守卫——加进 [fetch-fallback.e2e](../../../checks/smoke/fetch-fallback.e2e.mjs) 场景③，文件头写清原因。这是本仓对 DSH「证据住在被它证明的对象旁边」的一次具象化：车道由「模块能被 import 进哪一层」决定。
 
 ### 5. 把「选证据」变成可加载载体

@@ -658,87 +658,87 @@
     },
     {
       "from": "tests/pack/content-coverage.spec.mjs",
-      "to": "tests/pack/contract/content-coverage.spec.mjs",
+      "to": "tests/pack/contract/content-coverage.spec.ts",
       "reason": "2026-11-15 pack 测试 surface/contract 分层"
     },
     {
       "from": "tests/pack/content-disclosure.spec.mjs",
-      "to": "tests/pack/contract/content-disclosure.spec.mjs",
+      "to": "tests/pack/contract/content-disclosure.spec.ts",
       "reason": "2026-11-15 pack 测试 surface/contract 分层"
     },
     {
       "from": "tests/pack/defaults-command.spec.mjs",
-      "to": "tests/pack/defaults/defaults-command.spec.mjs",
+      "to": "tests/pack/defaults/defaults-command.spec.ts",
       "reason": "2026-11-15 pack 测试 surface/contract 分层"
     },
     {
       "from": "tests/pack/export-shape.spec.mjs",
-      "to": "tests/pack/contract/export-shape.spec.mjs",
+      "to": "tests/pack/contract/export-shape.spec.ts",
       "reason": "2026-11-15 pack 测试 surface/contract 分层"
     },
     {
       "from": "tests/pack/fetch-fallback.spec.mjs",
-      "to": "tests/pack/fetch-fallback/fetch-fallback.spec.mjs",
+      "to": "tests/pack/fetch-fallback/fetch-fallback.spec.ts",
       "reason": "2026-11-15 pack 测试 surface/contract 分层"
     },
     {
       "from": "tests/pack/lenses.spec.mjs",
-      "to": "tests/pack/contract/lenses.spec.mjs",
+      "to": "tests/pack/contract/lenses.spec.ts",
       "reason": "2026-11-15 pack 测试 surface/contract 分层"
     },
     {
       "from": "tests/pack/method-library-io.spec.mjs",
-      "to": "tests/pack/contract/method-library-io.spec.mjs",
+      "to": "tests/pack/contract/method-library-io.spec.ts",
       "reason": "2026-11-15 pack 测试 surface/contract 分层"
     },
     {
       "from": "tests/pack/presets.spec.mjs",
-      "to": "tests/pack/scripts/presets.spec.mjs",
+      "to": "tests/pack/scripts/presets.spec.ts",
       "reason": "2026-11-15 pack 测试 surface/contract 分层"
     },
     {
       "from": "tests/pack/readme-bilingual.spec.mjs",
-      "to": "tests/pack/contract/readme-bilingual.spec.mjs",
+      "to": "tests/pack/contract/readme-bilingual.spec.ts",
       "reason": "2026-11-15 pack 测试 surface/contract 分层"
     },
     {
       "from": "tests/pack/research-brief-contract.spec.mjs",
-      "to": "tests/pack/contract/research-brief-contract.spec.mjs",
+      "to": "tests/pack/contract/research-brief-contract.spec.ts",
       "reason": "2026-11-15 pack 测试 surface/contract 分层"
     },
     {
       "from": "tests/pack/research-defaults.spec.mjs",
-      "to": "tests/pack/defaults/research-defaults.spec.mjs",
+      "to": "tests/pack/defaults/research-defaults.spec.ts",
       "reason": "2026-11-15 pack 测试 surface/contract 分层"
     },
     {
       "from": "tests/pack/role-consumer-matrix.spec.mjs",
-      "to": "tests/pack/contract/role-consumer-matrix.spec.mjs",
+      "to": "tests/pack/contract/role-consumer-matrix.spec.ts",
       "reason": "2026-11-15 pack 测试 surface/contract 分层"
     },
     {
       "from": "tests/pack/src-lib-faces.spec.mjs",
-      "to": "tests/pack/contract/src-lib-faces.spec.mjs",
+      "to": "tests/pack/contract/src-lib-faces.spec.ts",
       "reason": "2026-11-15 pack 测试 surface/contract 分层"
     },
     {
       "from": "tests/pack/template-contract.spec.mjs",
-      "to": "tests/pack/contract/template-contract.spec.mjs",
+      "to": "tests/pack/contract/template-contract.spec.ts",
       "reason": "2026-11-15 pack 测试 surface/contract 分层"
     },
     {
       "from": "tests/pack/wave-contract.spec.mjs",
-      "to": "tests/pack/contract/wave-contract.spec.mjs",
+      "to": "tests/pack/contract/wave-contract.spec.ts",
       "reason": "2026-11-15 pack 测试 surface/contract 分层"
     },
     {
       "from": "tests/pack/wave-recipes.spec.mjs",
-      "to": "tests/pack/contract/wave-recipes.spec.mjs",
+      "to": "tests/pack/contract/wave-recipes.spec.ts",
       "reason": "2026-11-15 pack 测试 surface/contract 分层"
     },
     {
       "from": "tests/pack/workers.spec.mjs",
-      "to": "tests/pack/contract/workers.spec.mjs",
+      "to": "tests/pack/contract/workers.spec.ts",
       "reason": "2026-11-15 pack 测试 surface/contract 分层"
     },
     {
@@ -2550,6 +2550,316 @@
       "from": "packages/deep-research-pack/scripts/lib",
       "to": "packages/deep-research-pack/src/doctor/doctor-core.ts",
       "reason": "2026-12-07 ts-01 Slice 4：packages/deep-research-pack/scripts/lib 目录整树迁出并删除（代表入口 doctor-core.ts）"
+    },
+    {
+      "from": "tests/contracts/markdown-mask-conformance.spec.mjs",
+      "to": "tests/contracts/markdown-mask-conformance.spec.ts",
+      "reason": "ts-02 Batch 2A: tests/vendor, tests/contracts, tests/pack, and tests/fixtures/events migrated from .mjs (node:test) to .ts (Vitest)"
+    },
+    {
+      "from": "tests/contracts/methodology-mapping.spec.mjs",
+      "to": "tests/contracts/methodology-mapping.spec.ts",
+      "reason": "ts-02 Batch 2A: tests/vendor, tests/contracts, tests/pack, and tests/fixtures/events migrated from .mjs (node:test) to .ts (Vitest)"
+    },
+    {
+      "from": "tests/contracts/present-version-conformance.spec.mjs",
+      "to": "tests/contracts/present-version-conformance.spec.ts",
+      "reason": "ts-02 Batch 2A: tests/vendor, tests/contracts, tests/pack, and tests/fixtures/events migrated from .mjs (node:test) to .ts (Vitest)"
+    },
+    {
+      "from": "tests/contracts/product-invariants.spec.mjs",
+      "to": "tests/contracts/product-invariants.spec.ts",
+      "reason": "ts-02 Batch 2A: tests/vendor, tests/contracts, tests/pack, and tests/fixtures/events migrated from .mjs (node:test) to .ts (Vitest)"
+    },
+    {
+      "from": "tests/contracts/rerun-triage-contract.spec.mjs",
+      "to": "tests/contracts/rerun-triage-contract.spec.ts",
+      "reason": "ts-02 Batch 2A: tests/vendor, tests/contracts, tests/pack, and tests/fixtures/events migrated from .mjs (node:test) to .ts (Vitest)"
+    },
+    {
+      "from": "tests/contracts/run-bundle-charter.spec.mjs",
+      "to": "tests/contracts/run-bundle-charter.spec.ts",
+      "reason": "ts-02 Batch 2A: tests/vendor, tests/contracts, tests/pack, and tests/fixtures/events migrated from .mjs (node:test) to .ts (Vitest)"
+    },
+    {
+      "from": "tests/contracts/session-fixture-corpus.spec.mjs",
+      "to": "tests/contracts/session-fixture-corpus.spec.ts",
+      "reason": "ts-02 Batch 2A: tests/vendor, tests/contracts, tests/pack, and tests/fixtures/events migrated from .mjs (node:test) to .ts (Vitest)"
+    },
+    {
+      "from": "tests/contracts/skill-parser-contract.spec.mjs",
+      "to": "tests/contracts/skill-parser-contract.spec.ts",
+      "reason": "ts-02 Batch 2A: tests/vendor, tests/contracts, tests/pack, and tests/fixtures/events migrated from .mjs (node:test) to .ts (Vitest)"
+    },
+    {
+      "from": "tests/contracts/verdict-conformance.spec.mjs",
+      "to": "tests/contracts/verdict-conformance.spec.ts",
+      "reason": "ts-02 Batch 2A: tests/vendor, tests/contracts, tests/pack, and tests/fixtures/events migrated from .mjs (node:test) to .ts (Vitest)"
+    },
+    {
+      "from": "tests/fixtures/events.mjs",
+      "to": "tests/fixtures/events.ts",
+      "reason": "ts-02 Batch 2A: tests/vendor, tests/contracts, tests/pack, and tests/fixtures/events migrated from .mjs (node:test) to .ts (Vitest)"
+    },
+    {
+      "from": "tests/pack/content/content-effect.spec.mjs",
+      "to": "tests/pack/content/content-effect.spec.ts",
+      "reason": "ts-02 Batch 2A: tests/vendor, tests/contracts, tests/pack, and tests/fixtures/events migrated from .mjs (node:test) to .ts (Vitest)"
+    },
+    {
+      "from": "tests/pack/contract/content-coverage.spec.mjs",
+      "to": "tests/pack/contract/content-coverage.spec.ts",
+      "reason": "ts-02 Batch 2A: tests/vendor, tests/contracts, tests/pack, and tests/fixtures/events migrated from .mjs (node:test) to .ts (Vitest)"
+    },
+    {
+      "from": "tests/pack/contract/content-disclosure.spec.mjs",
+      "to": "tests/pack/contract/content-disclosure.spec.ts",
+      "reason": "ts-02 Batch 2A: tests/vendor, tests/contracts, tests/pack, and tests/fixtures/events migrated from .mjs (node:test) to .ts (Vitest)"
+    },
+    {
+      "from": "tests/pack/contract/content-injection.spec.mjs",
+      "to": "tests/pack/contract/content-injection.spec.ts",
+      "reason": "ts-02 Batch 2A: tests/vendor, tests/contracts, tests/pack, and tests/fixtures/events migrated from .mjs (node:test) to .ts (Vitest)"
+    },
+    {
+      "from": "tests/pack/contract/data-plane-invariants.spec.mjs",
+      "to": "tests/pack/contract/data-plane-invariants.spec.ts",
+      "reason": "ts-02 Batch 2A: tests/vendor, tests/contracts, tests/pack, and tests/fixtures/events migrated from .mjs (node:test) to .ts (Vitest)"
+    },
+    {
+      "from": "tests/pack/contract/export-shape.spec.mjs",
+      "to": "tests/pack/contract/export-shape.spec.ts",
+      "reason": "ts-02 Batch 2A: tests/vendor, tests/contracts, tests/pack, and tests/fixtures/events migrated from .mjs (node:test) to .ts (Vitest)"
+    },
+    {
+      "from": "tests/pack/contract/host-compat.spec.mjs",
+      "to": "tests/pack/contract/host-compat.spec.ts",
+      "reason": "ts-02 Batch 2A: tests/vendor, tests/contracts, tests/pack, and tests/fixtures/events migrated from .mjs (node:test) to .ts (Vitest)"
+    },
+    {
+      "from": "tests/pack/contract/host-projection-plugin.spec.mjs",
+      "to": "tests/pack/contract/host-projection-plugin.spec.ts",
+      "reason": "ts-02 Batch 2A: tests/vendor, tests/contracts, tests/pack, and tests/fixtures/events migrated from .mjs (node:test) to .ts (Vitest)"
+    },
+    {
+      "from": "tests/pack/contract/host-session-titles.spec.mjs",
+      "to": "tests/pack/contract/host-session-titles.spec.ts",
+      "reason": "ts-02 Batch 2A: tests/vendor, tests/contracts, tests/pack, and tests/fixtures/events migrated from .mjs (node:test) to .ts (Vitest)"
+    },
+    {
+      "from": "tests/pack/contract/host-title-state-machine.spec.mjs",
+      "to": "tests/pack/contract/host-title-state-machine.spec.ts",
+      "reason": "ts-02 Batch 2A: tests/vendor, tests/contracts, tests/pack, and tests/fixtures/events migrated from .mjs (node:test) to .ts (Vitest)"
+    },
+    {
+      "from": "tests/pack/contract/host-tool-pipeline.spec.mjs",
+      "to": "tests/pack/contract/host-tool-pipeline.spec.ts",
+      "reason": "ts-02 Batch 2A: tests/vendor, tests/contracts, tests/pack, and tests/fixtures/events migrated from .mjs (node:test) to .ts (Vitest)"
+    },
+    {
+      "from": "tests/pack/contract/lenses.spec.mjs",
+      "to": "tests/pack/contract/lenses.spec.ts",
+      "reason": "ts-02 Batch 2A: tests/vendor, tests/contracts, tests/pack, and tests/fixtures/events migrated from .mjs (node:test) to .ts (Vitest)"
+    },
+    {
+      "from": "tests/pack/contract/method-library-io.spec.mjs",
+      "to": "tests/pack/contract/method-library-io.spec.ts",
+      "reason": "ts-02 Batch 2A: tests/vendor, tests/contracts, tests/pack, and tests/fixtures/events migrated from .mjs (node:test) to .ts (Vitest)"
+    },
+    {
+      "from": "tests/pack/contract/method-library-tool-defaults.spec.mjs",
+      "to": "tests/pack/contract/method-library-tool-defaults.spec.ts",
+      "reason": "ts-02 Batch 2A: tests/vendor, tests/contracts, tests/pack, and tests/fixtures/events migrated from .mjs (node:test) to .ts (Vitest)"
+    },
+    {
+      "from": "tests/pack/contract/method-library-tool-hmr.spec.mjs",
+      "to": "tests/pack/contract/method-library-tool-hmr.spec.ts",
+      "reason": "ts-02 Batch 2A: tests/vendor, tests/contracts, tests/pack, and tests/fixtures/events migrated from .mjs (node:test) to .ts (Vitest)"
+    },
+    {
+      "from": "tests/pack/contract/package-contract.spec.mjs",
+      "to": "tests/pack/contract/package-contract.spec.ts",
+      "reason": "ts-02 Batch 2A: tests/vendor, tests/contracts, tests/pack, and tests/fixtures/events migrated from .mjs (node:test) to .ts (Vitest)"
+    },
+    {
+      "from": "tests/pack/contract/permission-surface.spec.mjs",
+      "to": "tests/pack/contract/permission-surface.spec.ts",
+      "reason": "ts-02 Batch 2A: tests/vendor, tests/contracts, tests/pack, and tests/fixtures/events migrated from .mjs (node:test) to .ts (Vitest)"
+    },
+    {
+      "from": "tests/pack/contract/presets-wiring.spec.mjs",
+      "to": "tests/pack/contract/presets-wiring.spec.ts",
+      "reason": "ts-02 Batch 2A: tests/vendor, tests/contracts, tests/pack, and tests/fixtures/events migrated from .mjs (node:test) to .ts (Vitest)"
+    },
+    {
+      "from": "tests/pack/contract/readme-bilingual.spec.mjs",
+      "to": "tests/pack/contract/readme-bilingual.spec.ts",
+      "reason": "ts-02 Batch 2A: tests/vendor, tests/contracts, tests/pack, and tests/fixtures/events migrated from .mjs (node:test) to .ts (Vitest)"
+    },
+    {
+      "from": "tests/pack/contract/research-brief-contract.spec.mjs",
+      "to": "tests/pack/contract/research-brief-contract.spec.ts",
+      "reason": "ts-02 Batch 2A: tests/vendor, tests/contracts, tests/pack, and tests/fixtures/events migrated from .mjs (node:test) to .ts (Vitest)"
+    },
+    {
+      "from": "tests/pack/contract/role-consumer-matrix.spec.mjs",
+      "to": "tests/pack/contract/role-consumer-matrix.spec.ts",
+      "reason": "ts-02 Batch 2A: tests/vendor, tests/contracts, tests/pack, and tests/fixtures/events migrated from .mjs (node:test) to .ts (Vitest)"
+    },
+    {
+      "from": "tests/pack/contract/session-title-fallback.spec.mjs",
+      "to": "tests/pack/contract/session-title-fallback.spec.ts",
+      "reason": "ts-02 Batch 2A: tests/vendor, tests/contracts, tests/pack, and tests/fixtures/events migrated from .mjs (node:test) to .ts (Vitest)"
+    },
+    {
+      "from": "tests/pack/contract/src-lib-faces.spec.mjs",
+      "to": "tests/pack/contract/src-lib-faces.spec.ts",
+      "reason": "ts-02 Batch 2A: tests/vendor, tests/contracts, tests/pack, and tests/fixtures/events migrated from .mjs (node:test) to .ts (Vitest)"
+    },
+    {
+      "from": "tests/pack/contract/subagent-team-orchestration.spec.mjs",
+      "to": "tests/pack/contract/subagent-team-orchestration.spec.ts",
+      "reason": "ts-02 Batch 2A: tests/vendor, tests/contracts, tests/pack, and tests/fixtures/events migrated from .mjs (node:test) to .ts (Vitest)"
+    },
+    {
+      "from": "tests/pack/contract/template-contract.spec.mjs",
+      "to": "tests/pack/contract/template-contract.spec.ts",
+      "reason": "ts-02 Batch 2A: tests/vendor, tests/contracts, tests/pack, and tests/fixtures/events migrated from .mjs (node:test) to .ts (Vitest)"
+    },
+    {
+      "from": "tests/pack/contract/wave-contract.spec.mjs",
+      "to": "tests/pack/contract/wave-contract.spec.ts",
+      "reason": "ts-02 Batch 2A: tests/vendor, tests/contracts, tests/pack, and tests/fixtures/events migrated from .mjs (node:test) to .ts (Vitest)"
+    },
+    {
+      "from": "tests/pack/contract/wave-recipes.spec.mjs",
+      "to": "tests/pack/contract/wave-recipes.spec.ts",
+      "reason": "ts-02 Batch 2A: tests/vendor, tests/contracts, tests/pack, and tests/fixtures/events migrated from .mjs (node:test) to .ts (Vitest)"
+    },
+    {
+      "from": "tests/pack/contract/workers.spec.mjs",
+      "to": "tests/pack/contract/workers.spec.ts",
+      "reason": "ts-02 Batch 2A: tests/vendor, tests/contracts, tests/pack, and tests/fixtures/events migrated from .mjs (node:test) to .ts (Vitest)"
+    },
+    {
+      "from": "tests/pack/defaults/defaults-command.spec.mjs",
+      "to": "tests/pack/defaults/defaults-command.spec.ts",
+      "reason": "ts-02 Batch 2A: tests/vendor, tests/contracts, tests/pack, and tests/fixtures/events migrated from .mjs (node:test) to .ts (Vitest)"
+    },
+    {
+      "from": "tests/pack/defaults/defaults-effect.spec.mjs",
+      "to": "tests/pack/defaults/defaults-effect.spec.ts",
+      "reason": "ts-02 Batch 2A: tests/vendor, tests/contracts, tests/pack, and tests/fixtures/events migrated from .mjs (node:test) to .ts (Vitest)"
+    },
+    {
+      "from": "tests/pack/defaults/research-defaults.spec.mjs",
+      "to": "tests/pack/defaults/research-defaults.spec.ts",
+      "reason": "ts-02 Batch 2A: tests/vendor, tests/contracts, tests/pack, and tests/fixtures/events migrated from .mjs (node:test) to .ts (Vitest)"
+    },
+    {
+      "from": "tests/pack/fetch-fallback/fetch-fallback-credentials.spec.mjs",
+      "to": "tests/pack/fetch-fallback/fetch-fallback-credentials.spec.ts",
+      "reason": "ts-02 Batch 2A: tests/vendor, tests/contracts, tests/pack, and tests/fixtures/events migrated from .mjs (node:test) to .ts (Vitest)"
+    },
+    {
+      "from": "tests/pack/fetch-fallback/fetch-fallback-orchestration.spec.mjs",
+      "to": "tests/pack/fetch-fallback/fetch-fallback-orchestration.spec.ts",
+      "reason": "ts-02 Batch 2A: tests/vendor, tests/contracts, tests/pack, and tests/fixtures/events migrated from .mjs (node:test) to .ts (Vitest)"
+    },
+    {
+      "from": "tests/pack/fetch-fallback/fetch-fallback.spec.mjs",
+      "to": "tests/pack/fetch-fallback/fetch-fallback.spec.ts",
+      "reason": "ts-02 Batch 2A: tests/vendor, tests/contracts, tests/pack, and tests/fixtures/events migrated from .mjs (node:test) to .ts (Vitest)"
+    },
+    {
+      "from": "tests/pack/guards/guards-effect.spec.mjs",
+      "to": "tests/pack/guards/guards-effect.spec.ts",
+      "reason": "ts-02 Batch 2A: tests/vendor, tests/contracts, tests/pack, and tests/fixtures/events migrated from .mjs (node:test) to .ts (Vitest)"
+    },
+    {
+      "from": "tests/pack/handbook-surface-helpers.mjs",
+      "to": "tests/pack/handbook-surface-helpers.ts",
+      "reason": "ts-02 Batch 2A: tests/vendor, tests/contracts, tests/pack, and tests/fixtures/events migrated from .mjs (node:test) to .ts (Vitest)"
+    },
+    {
+      "from": "tests/pack/preset-helpers.mjs",
+      "to": "tests/pack/preset-helpers.ts",
+      "reason": "ts-02 Batch 2A: tests/vendor, tests/contracts, tests/pack, and tests/fixtures/events migrated from .mjs (node:test) to .ts (Vitest)"
+    },
+    {
+      "from": "tests/pack/scripts/credentials-status.spec.mjs",
+      "to": "tests/pack/scripts/credentials-status.spec.ts",
+      "reason": "ts-02 Batch 2A: tests/vendor, tests/contracts, tests/pack, and tests/fixtures/events migrated from .mjs (node:test) to .ts (Vitest)"
+    },
+    {
+      "from": "tests/pack/scripts/doctor-core.spec.mjs",
+      "to": "tests/pack/scripts/doctor-core.spec.ts",
+      "reason": "ts-02 Batch 2A: tests/vendor, tests/contracts, tests/pack, and tests/fixtures/events migrated from .mjs (node:test) to .ts (Vitest)"
+    },
+    {
+      "from": "tests/pack/scripts/dsh-home.spec.mjs",
+      "to": "tests/pack/scripts/dsh-home.spec.ts",
+      "reason": "ts-02 Batch 2A: tests/vendor, tests/contracts, tests/pack, and tests/fixtures/events migrated from .mjs (node:test) to .ts (Vitest)"
+    },
+    {
+      "from": "tests/pack/scripts/install-anchor.spec.mjs",
+      "to": "tests/pack/scripts/install-anchor.spec.ts",
+      "reason": "ts-02 Batch 2A: tests/vendor, tests/contracts, tests/pack, and tests/fixtures/events migrated from .mjs (node:test) to .ts (Vitest)"
+    },
+    {
+      "from": "tests/pack/scripts/presets.spec.mjs",
+      "to": "tests/pack/scripts/presets.spec.ts",
+      "reason": "ts-02 Batch 2A: tests/vendor, tests/contracts, tests/pack, and tests/fixtures/events migrated from .mjs (node:test) to .ts (Vitest)"
+    },
+    {
+      "from": "tests/pack/scripts/version-range.spec.mjs",
+      "to": "tests/pack/scripts/version-range.spec.ts",
+      "reason": "ts-02 Batch 2A: tests/vendor, tests/contracts, tests/pack, and tests/fixtures/events migrated from .mjs (node:test) to .ts (Vitest)"
+    },
+    {
+      "from": "tests/pack/startup/startup-effect.spec.mjs",
+      "to": "tests/pack/startup/startup-effect.spec.ts",
+      "reason": "ts-02 Batch 2A: tests/vendor, tests/contracts, tests/pack, and tests/fixtures/events migrated from .mjs (node:test) to .ts (Vitest)"
+    },
+    {
+      "from": "tests/pack/startup/startup.spec.mjs",
+      "to": "tests/pack/startup/startup.spec.ts",
+      "reason": "ts-02 Batch 2A: tests/vendor, tests/contracts, tests/pack, and tests/fixtures/events migrated from .mjs (node:test) to .ts (Vitest)"
+    },
+    {
+      "from": "tests/pack/template-files-helpers.mjs",
+      "to": "tests/pack/template-files-helpers.ts",
+      "reason": "ts-02 Batch 2A: tests/vendor, tests/contracts, tests/pack, and tests/fixtures/events migrated from .mjs (node:test) to .ts (Vitest)"
+    },
+    {
+      "from": "tests/vendor/bundle-composition.vendor.spec.mjs",
+      "to": "tests/vendor/bundle-composition.vendor.spec.ts",
+      "reason": "ts-02 Batch 2A: tests/vendor, tests/contracts, tests/pack, and tests/fixtures/events migrated from .mjs (node:test) to .ts (Vitest)"
+    },
+    {
+      "from": "tests/vendor/client-primitives.vendor.spec.mjs",
+      "to": "tests/vendor/client-primitives.vendor.spec.ts",
+      "reason": "ts-02 Batch 2A: tests/vendor, tests/contracts, tests/pack, and tests/fixtures/events migrated from .mjs (node:test) to .ts (Vitest)"
+    },
+    {
+      "from": "tests/vendor/config-volatile.vendor.spec.mjs",
+      "to": "tests/vendor/config-volatile.vendor.spec.ts",
+      "reason": "ts-02 Batch 2A: tests/vendor, tests/contracts, tests/pack, and tests/fixtures/events migrated from .mjs (node:test) to .ts (Vitest)"
+    },
+    {
+      "from": "tests/vendor/export-shape.vendor.spec.mjs",
+      "to": "tests/vendor/export-shape.vendor.spec.ts",
+      "reason": "ts-02 Batch 2A: tests/vendor, tests/contracts, tests/pack, and tests/fixtures/events migrated from .mjs (node:test) to .ts (Vitest)"
+    },
+    {
+      "from": "tests/vendor/loader-composition.vendor.spec.mjs",
+      "to": "tests/vendor/loader-composition.vendor.spec.ts",
+      "reason": "ts-02 Batch 2A: tests/vendor, tests/contracts, tests/pack, and tests/fixtures/events migrated from .mjs (node:test) to .ts (Vitest)"
+    },
+    {
+      "from": "tests/vendor/slot-parity.vendor.spec.mjs",
+      "to": "tests/vendor/slot-parity.vendor.spec.ts",
+      "reason": "ts-02 Batch 2A: tests/vendor, tests/contracts, tests/pack, and tests/fixtures/events migrated from .mjs (node:test) to .ts (Vitest)"
     }
   ]
 }

@@ -14,7 +14,7 @@ import assert from 'node:assert/strict';
 import { readFileSync, mkdtempSync, mkdirSync, writeFileSync, rmSync, symlinkSync, utimesSync } from 'node:fs';
 import { zstdCompressSync, constants } from 'node:zlib';
 import { resolveSessionLog, sessionLogsInGroup, decompressSessionLog } from '../../../checks/lib/shared/session-log.mjs';
-import { zstdFrame, writeZstdLog, toolCall } from '../../fixtures/events.mjs';
+import { zstdFrame, writeZstdLog, toolCall } from '../../fixtures/events.ts';
 import { tmpdir } from 'node:os';
 import { join, dirname, basename } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -29,7 +29,7 @@ test('读取器：多帧压缩日志与不可读坏尾（原生解压）', () =>
   const tmp = mkdtempSync(join(tmpdir(), 'run-log-'));
   try {
     const log = join(tmp, 'session.v4.jsonl.zstd');
-    // 帧构造正本 = tests/fixtures/events.mjs（zstdFrame / writeZstdLog）；checksum 特参帧与
+    // 帧构造正本 = tests/fixtures/events.ts（zstdFrame / writeZstdLog）；checksum 特参帧与
     // 逐字节截断手术留在本地——它们是本测试的主语（读取器要扛的损坏形态），不是样板。
     const first = zstdFrame('{"type":"turn/start"}\n');
     const second = zstdFrame('{"type":"turn/end"}\n');

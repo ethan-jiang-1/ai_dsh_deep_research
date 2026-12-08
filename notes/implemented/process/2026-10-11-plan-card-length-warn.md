@@ -23,7 +23,7 @@ skill 都写了 ≤200 字，但无任何机械检出；2026-10-11 存量标定 
    （判分布、复核升格前置）。
 4. **措辞收紧**改在 **skill 正文**（`presets/lead/skills/research-brief/SKILL.md` §6）：写明计数口径
    （`question` 字段全部字符，含「全文 = …」指针）+ **呈卡前先数字数**、超限先删次要项再提交；并由
-   `tests/pack/scripts/presets.spec.mjs` 的两段卡契约测试**两条断言钉住**（删句即红）。**不动 persona**——persona 是
+   `tests/pack/scripts/presets.spec.ts` 的两段卡契约测试**两条断言钉住**（删句即红）。**不动 persona**——persona 是
    模型可见面且改动触发 lead fixture 重录，skill 正文不进组装请求（改动面更小、证据面 = L1 + L4-lite）。
 
 ## Alternatives considered

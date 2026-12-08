@@ -88,14 +88,14 @@ test('change-scope-route: 空暂存区或未知路径回退仍保有完整 BASE_
 });
 
 test('change-scope-route: tests/vendor/** 不进 spec 车道（平面不同：它跑根 tsconfig，由 test:vendor 拥有）', () => {
-  const plan = routePreCommitScope(['tests/vendor/loader-composition.vendor.spec.mjs']);
+  const plan = routePreCommitScope(['tests/vendor/loader-composition.vendor.spec.ts']);
   assert.equal(
     plan.testPatterns.some((p) => p.startsWith('tests/vendor/')),
     false,
     'vendor 源面件被排进 spec 车道——该车道用 pack client tsconfig，会把 Cordis/Loader 解析成另一份而必红',
   );
   // 对照：同批的普通 spec 仍照常入选（排除面不能顺手把别的测试也吞掉）
-  const mixed = routePreCommitScope(['tests/run/harness/replay-request.spec.mjs', 'tests/vendor/export-shape.vendor.spec.mjs']);
+  const mixed = routePreCommitScope(['tests/run/harness/replay-request.spec.mjs', 'tests/vendor/export-shape.vendor.spec.ts']);
   assert.ok(mixed.testPatterns.includes('tests/run/harness/replay-request.spec.mjs'), '普通 spec 被误排除');
 });
 

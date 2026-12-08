@@ -43,7 +43,7 @@ test('smoke 资产账：每条 smoke 有 cost/uniqueClaim/oracle/sunset，oracle
         assert.ok(item.slice(5).trim().length >= 10, `${file} 的 none 理由太短：${item}`)
         continue
       }
-      assert.ok(item.startsWith('tests/') && (item.endsWith('.spec.mjs') || item.endsWith('.test.mjs') || item.endsWith('.vendor.spec.mjs')),
+      assert.ok(item.startsWith('tests/') && /\.(?:spec\.(?:mjs|ts|tsx)|test\.(?:mjs|ts)|vendor\.spec\.(?:mjs|ts))$/.test(item),
         `${file} 的 oracle 必须是 tests/ 下的测试路径或 none:：${item}`)
       assert.ok(existsSync(join(ROOT, item)), `${file} 的 oracle 不存在：${item}`)
       realOracles += 1

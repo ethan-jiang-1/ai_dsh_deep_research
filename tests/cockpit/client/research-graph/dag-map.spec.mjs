@@ -12,7 +12,7 @@ import { createElement } from 'react'
 import { DagMap } from '../../../../packages/deep-research-pack/src/client/research-graph/DagMap.tsx'
 import { ResearchGraphTab } from '../../../../packages/deep-research-pack/src/client/research-graph/ResearchGraphTab.tsx'
 import { zh } from '../../../../packages/deep-research-pack/src/client/locales.ts'
-import { toolCall } from '../../../fixtures/events.mjs'
+import { toolCall } from '../../../fixtures/events.ts'
 import { flushMicrotasks, loadRtl, makeMaliciousRunSource } from '../../client-dom-helpers.mjs'
 
 const { render, fireEvent, act, cleanup } = await loadRtl()

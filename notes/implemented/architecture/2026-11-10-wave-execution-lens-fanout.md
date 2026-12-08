@@ -106,7 +106,7 @@ Status: implemented
 - pack：`content/waves/lens-fanout.js`、`workers/research-wave.patch.yml` workflow 挂点（D47 迁出 analyst）、`wave-execution` skill、
   Lead `research-planning`/`team-assembly`/`research-brief`、plan 模板 `## Wave 执行`、
   `package.json` peerDeps、`docs/contracts/roles.md`、D45、`docs/contracts/presets.md`、pack README 已知限制。
-- 测试：`tests/pack/contract/wave-recipes.spec.mjs`、`wave-contract.spec.mjs`、`presets.spec.mjs`；
+- 测试：`tests/pack/contract/wave-recipes.spec.ts`、`wave-contract.spec.mjs`、`presets.spec.mjs`；
   `probes/behavior/wave-execution-probe.mjs` + 索引/REAL_MODEL/README 消费列；
   snapshot lead/analyst 重录；`tools/record/research.overlay.yml` 生成物。
 - 运行：`runtime/smoke-workspace/wave-execution-probe-last/`（探针留档）；

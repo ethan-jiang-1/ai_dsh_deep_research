@@ -38,10 +38,10 @@ description: Use when adding a spec, check, smoke, probe, snapshot scenario, or 
 
 | 台阶 | 抓什么失败 | 本仓载体 | 反例（做了但不算） |
 |---|---|---|---|
-| ① 导出形态 | `export default` 混入让 Loader 丢掉整个命名空间 | [export-shape.vendor.spec](../../../tests/vendor/export-shape.vendor.spec.mjs) · [pack 静态守卫](../../../tests/pack/contract/export-shape.spec.mjs) | 只测 `apply` 的行为 |
+| ① 导出形态 | `export default` 混入让 Loader 丢掉整个命名空间 | [export-shape.vendor.spec](../../../tests/vendor/export-shape.vendor.spec.ts) · [pack 静态守卫](../../../tests/pack/contract/export-shape.spec.ts) | 只测 `apply` 的行为 |
 | ② 行为 / 谓词 | 逻辑、边界、错误路径、事件顺序 | `tests/<domain>/*.spec.mjs`；挂**真**依赖服务，只 stand-in 最外层（模型 adapter / 网络 / 时钟） | mock 掉全部依赖，只证明"桥能过字节" |
-| ③ 注册生命周期 | dispose 后贡献残留、服务 built-in 被误删 | [method-library-tool-hmr](../../../tests/pack/contract/method-library-tool-hmr.spec.mjs) · [host-projection-plugin](../../../tests/pack/contract/host-projection-plugin.spec.mjs) · [guards-effect](../../../tests/pack/guards/guards-effect.spec.mjs) | 只测 register，不测 dispose |
-| ④ 真实组合 | 真 Loader / 真 YAML / 真产物下不工作 | 进程内：[loader-composition.vendor.spec](../../../tests/vendor/loader-composition.vendor.spec.mjs) · 组合树：[bundle-composition.vendor.spec](../../../tests/vendor/bundle-composition.vendor.spec.mjs) · 发布产物：`checks/smoke/*.entry.mjs` | 手搭 `ctx.plugin(...)` 当作组装证据 |
+| ③ 注册生命周期 | dispose 后贡献残留、服务 built-in 被误删 | [method-library-tool-hmr](../../../tests/pack/contract/method-library-tool-hmr.spec.ts) · [host-projection-plugin](../../../tests/pack/contract/host-projection-plugin.spec.ts) · [guards-effect](../../../tests/pack/guards/guards-effect.spec.ts) | 只测 register，不测 dispose |
+| ④ 真实组合 | 真 Loader / 真 YAML / 真产物下不工作 | 进程内：[loader-composition.vendor.spec](../../../tests/vendor/loader-composition.vendor.spec.ts) · 组合树：[bundle-composition.vendor.spec](../../../tests/vendor/bundle-composition.vendor.spec.ts) · 发布产物：`checks/smoke/*.entry.mjs` | 手搭 `ctx.plugin(...)` 当作组装证据 |
 | ⑤ 组装转录 | 模型可见 schema / prompt / 工具结果漂移 | [snapshots/replay/](../../../snapshots/README.md) + `snapshot-replay.entry` | 用单测断言字符串常量；refresh 不看 diff |
 
 ## 三、按对象类型选必选台阶

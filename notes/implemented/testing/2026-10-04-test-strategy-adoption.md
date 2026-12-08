@@ -34,7 +34,7 @@ client-load.entry 磁盘真值对账 / watch-run 谓词化）、真入口路径�
    §自写代码证据阶梯（五台阶：导出守卫 → 行为谓词 → 注册生命周期 → 真挂载 → 组装面——将来
    任何 `src/` 套件对号入座）；根 AGENTS §纪律常驻「证据匹配面」行（密钥节压缩腾位，132/132
    维持）；tests/AGENTS 前向反证规则 + 改夹具先想红。
-3. **机械**：`tests/pack/contract/export-shape.spec.mjs`（插件两半 named exports / 零 default / inject
+3. **机械**：`tests/pack/contract/export-shape.spec.ts`（插件两半 named exports / 零 default / inject
    形状；host 半空 inject 合法有注）；`tests/checks/shared/smoke-contract.test.mjs`（真模型档 verdict 契约
    机械钉住——行为本已合规，零脚本改动）；`src/client/index.ts` 工具卡循环 `scoped.effect`
    包裹收口（registrations are effects 达成全量包裹，源 1 行的裸注册例外消除）+ verify 门禁

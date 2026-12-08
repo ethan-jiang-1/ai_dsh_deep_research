@@ -104,7 +104,7 @@ Status: implemented
   表的信息源/检验两列，再评估合并（触发已在 v2 §2.1/§13）。
 - **驾驶舱覆盖矩阵未接**：v1 覆盖表由 critic/Lead 手填；cockpit 仍只读 plan/task/run。
 
-**环境状态**：pack 源 + `tests/pack/contract/lenses.spec.mjs` + analyst fixture/snapshot 身份 +
+**环境状态**：pack 源 + `tests/pack/contract/lenses.spec.ts` + analyst fixture/snapshot 身份 +
 `tools/record/research.overlay.yml` + D43/AGENTS/pack README/design30 同变更；run 通道镜像已重建
 （`release.entry` 安装域绿）；pilot bundle 在 `research-workspace/` 根，报告未交付。
 

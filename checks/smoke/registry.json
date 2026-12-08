@@ -150,7 +150,7 @@
     "cost": "medium",
     "uniqueClaim": "doctor 只读判据：缺 pack/engines 不匹配/坏设置/不写 profile",
     "oracle": [
-      "tests/pack/scripts/doctor-core.spec.mjs"
+      "tests/pack/scripts/doctor-core.spec.ts"
     ],
     "sunset": "当 doctor CLI 壳与纯核判据完全等价且发布面由 lifecycle.entry 覆盖时退役",
     "lane": "e2e"
@@ -161,7 +161,7 @@
     "cost": "fast",
     "uniqueClaim": "真 HttpFetchProvider 遇外层 localTimeoutMs deadline 时归一 WEB_FETCH_TIMEOUT 并触发 API 回退、调用方主动 abort 绝不回退（BUG-488）+ 真 WebRuntime 上 provider 注册是 effect 域的（dispose 撤回 / 重挂洁净 / 服务不被连带拆除）",
     "oracle": [
-      "tests/pack/fetch-fallback/fetch-fallback-orchestration.spec.mjs"
+      "tests/pack/fetch-fallback/fetch-fallback-orchestration.spec.ts"
     ],
     "sunset": "当上游 HttpFetchProvider 自身不再把外层 deadline 折为 WEB_ABORTED 或 pack 改用单计时器接线后退役",
     "lane": "e2e"
@@ -206,7 +206,7 @@
     "uniqueClaim": "钉版 dsh（∈ engines.dsh）上装 tarball：market/显示面 + readPluginMeta + T5 包目录零写入/假 token 零泄漏 + remove 回落且保留工作区用户文件",
     "oracle": [
       "tests/checks/harness/clean-room-policy.test.mjs",
-      "tests/pack/contract/data-plane-invariants.spec.mjs"
+      "tests/pack/contract/data-plane-invariants.spec.ts"
     ],
     "sunset": "当发布面退役或与 release.entry 合并时",
     "lane": "entry"
@@ -217,7 +217,7 @@
     "cost": "medium",
     "uniqueClaim": "真 Loader + Method Editor + Host Tool + mock LLM：claim/摘要/默认/删除写读",
     "oracle": [
-      "tests/pack/contract/method-library-io.spec.mjs",
+      "tests/pack/contract/method-library-io.spec.ts",
       "tests/cockpit/lib/method-library/method-library-write.spec.mjs"
     ],
     "sunset": "当 host tool 组装可由 preset.e2e 覆盖时退役",
@@ -240,7 +240,7 @@
     "cost": "medium",
     "uniqueClaim": "tarball 条目/模块表/sha/无 symlink/无安装脚本 + 发布集合（顶层 / 类型 = exports.types 可达闭包）+ 随包文本零 dev 引用（含 src/packages）+ manifest 零 devDeps/workspace/scripts + 依赖闭包 = peers（require ∪ import() ∪ d.ts；host allowlist）",
     "oracle": [
-      "tests/pack/contract/package-contract.spec.mjs"
+      "tests/pack/contract/package-contract.spec.ts"
     ],
     "sunset": "当 pack 形状由构建门覆盖时退役",
     "lane": "e2e"

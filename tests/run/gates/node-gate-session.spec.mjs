@@ -8,7 +8,7 @@ import { hitlAskGate, isHitl2Mention, presentedInLogs } from '../../../checks/li
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { toolCall } from '../../fixtures/events.mjs'
+import { toolCall } from '../../fixtures/events.ts'
 import { bundle, sessions } from './node-gate-helpers.mjs'
 
 

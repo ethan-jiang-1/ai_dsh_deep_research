@@ -182,9 +182,24 @@ function smokeFilesOfSegment(rawSegment) {
 
 /**
  * 解析工作流 YAML（语法错或重复键 → yamlErrors 非空，events/jobs 置空 fail-closed）。
+ * @param {string} text
+ * @returns {{
+ *   events: string[],
+ *   jobs: Array<{
+ *     id: string,
+ *     needs: string[],
+ *     if?: string,
+ *     disabled: boolean,
+ *     conditional: boolean,
+ *     continueOnError: boolean,
+ *     steps: Array<{ name: string, if: string, rawIf: unknown, continueOnError: boolean, run: string | null }>,
+ *   }>,
+ *   yamlErrors: string[],
+ * }}
  */
 export function parseWorkflow(text) {
   const doc = yaml.parseDocument(String(text ?? ''), { uniqueKeys: true, prettyErrors: false })
+  /** @type {string[]} */
   const tagErrors = []
   yaml.visit(doc, {
     Pair(_, pair) {
@@ -207,6 +222,7 @@ export function parseWorkflow(text) {
   const rawOn = Object.prototype.hasOwnProperty.call(root, 'on') ? root.on : undefined
   const events = extractEvents(rawOn)
   const rawJobs = isPlainObject(root.jobs) ? root.jobs : {}
+  /** @type {Array<{ id: string, needs: string[], if?: string, disabled: boolean, conditional: boolean, continueOnError: boolean, steps: Array<{ name: string, if: string, rawIf: unknown, continueOnError: boolean, run: string | null }> }>} */
   const jobs = []
 
   for (const [id, rawJob] of Object.entries(rawJobs)) {

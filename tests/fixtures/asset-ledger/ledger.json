@@ -1873,7 +1873,7 @@
       "sunset": "随被测模块删除"
     },
     {
-      "path": "tests/contracts/markdown-mask-conformance.spec.mjs",
+      "path": "tests/contracts/markdown-mask-conformance.spec.ts",
       "domain": "contracts",
       "lane": "spec",
       "class": "contract",
@@ -1883,7 +1883,7 @@
       "sunset": "随被测模块删除"
     },
     {
-      "path": "tests/contracts/methodology-mapping.spec.mjs",
+      "path": "tests/contracts/methodology-mapping.spec.ts",
       "domain": "contracts",
       "lane": "spec",
       "class": "contract",
@@ -1893,7 +1893,7 @@
       "sunset": "随被测模块删除"
     },
     {
-      "path": "tests/contracts/present-version-conformance.spec.mjs",
+      "path": "tests/contracts/present-version-conformance.spec.ts",
       "domain": "contracts",
       "lane": "spec",
       "class": "contract",
@@ -1903,7 +1903,7 @@
       "sunset": "随被测模块删除"
     },
     {
-      "path": "tests/contracts/product-invariants.spec.mjs",
+      "path": "tests/contracts/product-invariants.spec.ts",
       "domain": "contracts",
       "lane": "spec",
       "class": "contract",
@@ -1913,7 +1913,7 @@
       "sunset": "随被测模块删除"
     },
     {
-      "path": "tests/contracts/rerun-triage-contract.spec.mjs",
+      "path": "tests/contracts/rerun-triage-contract.spec.ts",
       "domain": "contracts",
       "lane": "spec",
       "class": "contract",
@@ -1923,7 +1923,7 @@
       "sunset": "随被测模块删除"
     },
     {
-      "path": "tests/contracts/run-bundle-charter.spec.mjs",
+      "path": "tests/contracts/run-bundle-charter.spec.ts",
       "domain": "contracts",
       "lane": "spec",
       "class": "contract",
@@ -1933,7 +1933,7 @@
       "sunset": "随被测模块删除"
     },
     {
-      "path": "tests/contracts/session-fixture-corpus.spec.mjs",
+      "path": "tests/contracts/session-fixture-corpus.spec.ts",
       "domain": "contracts",
       "lane": "spec",
       "class": "contract",
@@ -1943,7 +1943,7 @@
       "sunset": "随被测模块删除"
     },
     {
-      "path": "tests/contracts/skill-parser-contract.spec.mjs",
+      "path": "tests/contracts/skill-parser-contract.spec.ts",
       "domain": "contracts",
       "lane": "spec",
       "class": "contract",
@@ -1953,7 +1953,7 @@
       "sunset": "随被测模块删除"
     },
     {
-      "path": "tests/contracts/verdict-conformance.spec.mjs",
+      "path": "tests/contracts/verdict-conformance.spec.ts",
       "domain": "contracts",
       "lane": "spec",
       "class": "contract",
@@ -1963,7 +1963,7 @@
       "sunset": "随被测模块删除"
     },
     {
-      "path": "tests/pack/content/content-effect.spec.mjs",
+      "path": "tests/pack/content/content-effect.spec.ts",
       "domain": "pack",
       "lane": "spec",
       "class": "unit-pure",
@@ -1973,7 +1973,7 @@
       "sunset": "随被测模块删除"
     },
     {
-      "path": "tests/pack/contract/content-coverage.spec.mjs",
+      "path": "tests/pack/contract/content-coverage.spec.ts",
       "domain": "pack",
       "lane": "spec",
       "class": "unit-pure",
@@ -1983,7 +1983,7 @@
       "sunset": "随被测模块删除"
     },
     {
-      "path": "tests/pack/contract/content-disclosure.spec.mjs",
+      "path": "tests/pack/contract/content-disclosure.spec.ts",
       "domain": "pack",
       "lane": "spec",
       "class": "unit-pure",
@@ -1993,7 +1993,7 @@
       "sunset": "随被测模块删除"
     },
     {
-      "path": "tests/pack/contract/content-injection.spec.mjs",
+      "path": "tests/pack/contract/content-injection.spec.ts",
       "domain": "pack",
       "lane": "spec",
       "class": "unit-pure",
@@ -2003,7 +2003,7 @@
       "sunset": "随被测模块删除"
     },
     {
-      "path": "tests/pack/contract/data-plane-invariants.spec.mjs",
+      "path": "tests/pack/contract/data-plane-invariants.spec.ts",
       "domain": "pack",
       "lane": "spec",
       "class": "unit-pure",
@@ -2013,7 +2013,7 @@
       "sunset": "随被测模块删除"
     },
     {
-      "path": "tests/pack/contract/export-shape.spec.mjs",
+      "path": "tests/pack/contract/export-shape.spec.ts",
       "domain": "pack",
       "lane": "spec",
       "class": "unit-pure",
@@ -2023,7 +2023,7 @@
       "sunset": "随被测模块删除"
     },
     {
-      "path": "tests/pack/contract/host-compat.spec.mjs",
+      "path": "tests/pack/contract/host-compat.spec.ts",
       "domain": "pack",
       "lane": "spec",
       "class": "unit-pure",
@@ -2033,7 +2033,7 @@
       "sunset": "随被测模块删除"
     },
     {
-      "path": "tests/pack/contract/host-projection-plugin.spec.mjs",
+      "path": "tests/pack/contract/host-projection-plugin.spec.ts",
       "domain": "pack",
       "lane": "spec",
       "class": "unit-pure",
@@ -2043,7 +2043,7 @@
       "sunset": "随被测模块删除"
     },
     {
-      "path": "tests/pack/contract/host-session-titles.spec.mjs",
+      "path": "tests/pack/contract/host-session-titles.spec.ts",
       "domain": "pack",
       "lane": "spec",
       "class": "unit-pure",
@@ -2053,7 +2053,7 @@
       "sunset": "随被测模块删除"
     },
     {
-      "path": "tests/pack/contract/host-title-state-machine.spec.mjs",
+      "path": "tests/pack/contract/host-title-state-machine.spec.ts",
       "domain": "pack",
       "lane": "spec",
       "class": "unit-pure",
@@ -2063,7 +2063,7 @@
       "sunset": "随被测模块删除"
     },
     {
-      "path": "tests/pack/contract/host-tool-pipeline.spec.mjs",
+      "path": "tests/pack/contract/host-tool-pipeline.spec.ts",
       "domain": "pack",
       "lane": "spec",
       "class": "unit-pure",
@@ -2073,7 +2073,7 @@
       "sunset": "随被测模块删除"
     },
     {
-      "path": "tests/pack/contract/lenses.spec.mjs",
+      "path": "tests/pack/contract/lenses.spec.ts",
       "domain": "pack",
       "lane": "spec",
       "class": "unit-pure",
@@ -2083,7 +2083,7 @@
       "sunset": "随被测模块删除"
     },
     {
-      "path": "tests/pack/contract/method-library-io.spec.mjs",
+      "path": "tests/pack/contract/method-library-io.spec.ts",
       "domain": "pack",
       "lane": "spec",
       "class": "unit-pure",
@@ -2093,17 +2093,17 @@
       "sunset": "随被测模块删除"
     },
     {
-      "path": "tests/pack/contract/method-library-tool-defaults.spec.mjs",
+      "path": "tests/pack/contract/method-library-tool-defaults.spec.ts",
       "domain": "pack",
       "lane": "spec",
       "class": "unit-pure",
       "cost": "fast-inproc",
       "uniqueClaim": "method-library-tool（host 半）的默认操作回归：`method_library_set_default` 的核对与回执",
-      "oracleType": "structured",
+      "oracleType": "canonical",
       "sunset": "随被测模块删除"
     },
     {
-      "path": "tests/pack/contract/method-library-tool-hmr.spec.mjs",
+      "path": "tests/pack/contract/method-library-tool-hmr.spec.ts",
       "domain": "pack",
       "lane": "spec",
       "class": "unit-pure",
@@ -2113,7 +2113,7 @@
       "sunset": "随被测模块删除"
     },
     {
-      "path": "tests/pack/contract/package-contract.spec.mjs",
+      "path": "tests/pack/contract/package-contract.spec.ts",
       "domain": "pack",
       "lane": "spec",
       "class": "unit-pure",
@@ -2123,7 +2123,7 @@
       "sunset": "随被测模块删除"
     },
     {
-      "path": "tests/pack/contract/permission-surface.spec.mjs",
+      "path": "tests/pack/contract/permission-surface.spec.ts",
       "domain": "pack",
       "lane": "spec",
       "class": "unit-pure",
@@ -2133,7 +2133,7 @@
       "sunset": "随被测模块删除"
     },
     {
-      "path": "tests/pack/contract/presets-wiring.spec.mjs",
+      "path": "tests/pack/contract/presets-wiring.spec.ts",
       "domain": "pack",
       "lane": "spec",
       "class": "unit-pure",
@@ -2143,7 +2143,7 @@
       "sunset": "随被测模块删除"
     },
     {
-      "path": "tests/pack/contract/readme-bilingual.spec.mjs",
+      "path": "tests/pack/contract/readme-bilingual.spec.ts",
       "domain": "pack",
       "lane": "spec",
       "class": "unit-pure",
@@ -2153,7 +2153,7 @@
       "sunset": "随被测模块删除"
     },
     {
-      "path": "tests/pack/contract/research-brief-contract.spec.mjs",
+      "path": "tests/pack/contract/research-brief-contract.spec.ts",
       "domain": "pack",
       "lane": "spec",
       "class": "unit-pure",
@@ -2163,7 +2163,7 @@
       "sunset": "随被测模块删除"
     },
     {
-      "path": "tests/pack/contract/role-consumer-matrix.spec.mjs",
+      "path": "tests/pack/contract/role-consumer-matrix.spec.ts",
       "domain": "pack",
       "lane": "spec",
       "class": "unit-pure",
@@ -2173,7 +2173,7 @@
       "sunset": "随被测模块删除"
     },
     {
-      "path": "tests/pack/contract/session-title-fallback.spec.mjs",
+      "path": "tests/pack/contract/session-title-fallback.spec.ts",
       "domain": "pack",
       "lane": "spec",
       "class": "unit-pure",
@@ -2183,7 +2183,7 @@
       "sunset": "随被测模块删除"
     },
     {
-      "path": "tests/pack/contract/src-lib-faces.spec.mjs",
+      "path": "tests/pack/contract/src-lib-faces.spec.ts",
       "domain": "pack",
       "lane": "spec",
       "class": "unit-pure",
@@ -2193,7 +2193,7 @@
       "sunset": "随被测模块删除"
     },
     {
-      "path": "tests/pack/contract/subagent-team-orchestration.spec.mjs",
+      "path": "tests/pack/contract/subagent-team-orchestration.spec.ts",
       "domain": "pack",
       "lane": "spec",
       "class": "unit-pure",
@@ -2203,7 +2203,7 @@
       "sunset": "随被测模块删除"
     },
     {
-      "path": "tests/pack/contract/template-contract.spec.mjs",
+      "path": "tests/pack/contract/template-contract.spec.ts",
       "domain": "pack",
       "lane": "spec",
       "class": "unit-pure",
@@ -2213,27 +2213,27 @@
       "sunset": "随被测模块删除"
     },
     {
-      "path": "tests/pack/contract/wave-contract.spec.mjs",
+      "path": "tests/pack/contract/wave-contract.spec.ts",
       "domain": "pack",
       "lane": "spec",
       "class": "unit-pure",
       "cost": "fast-inproc",
-      "uniqueClaim": "tests/pack/contract/wave-contract.spec.mjs —— wave 执行的**模型可见文本契约**（keyless）。",
+      "uniqueClaim": "tests/pack/contract/wave-contract.spec.ts —— wave 执行的**模型可见文本契约**（keyless）。",
       "oracleType": "canonical",
       "sunset": "随被测模块删除"
     },
     {
-      "path": "tests/pack/contract/wave-recipes.spec.mjs",
+      "path": "tests/pack/contract/wave-recipes.spec.ts",
       "domain": "pack",
       "lane": "spec",
       "class": "unit-pure",
       "cost": "fast-inproc",
-      "uniqueClaim": "tests/pack/contract/wave-recipes.spec.mjs —— `content/waves/lens-fanout.js` 的 keyless 契约。",
+      "uniqueClaim": "tests/pack/contract/wave-recipes.spec.ts —— `content/waves/lens-fanout.js` 的 keyless 契约。",
       "oracleType": "canonical",
       "sunset": "随被测模块删除"
     },
     {
-      "path": "tests/pack/contract/workers.spec.mjs",
+      "path": "tests/pack/contract/workers.spec.ts",
       "domain": "pack",
       "lane": "spec",
       "class": "unit-pure",
@@ -2243,7 +2243,7 @@
       "sunset": "随被测模块删除"
     },
     {
-      "path": "tests/pack/defaults/defaults-command.spec.mjs",
+      "path": "tests/pack/defaults/defaults-command.spec.ts",
       "domain": "pack",
       "lane": "spec",
       "class": "unit-pure",
@@ -2253,7 +2253,7 @@
       "sunset": "随被测模块删除"
     },
     {
-      "path": "tests/pack/defaults/defaults-effect.spec.mjs",
+      "path": "tests/pack/defaults/defaults-effect.spec.ts",
       "domain": "pack",
       "lane": "spec",
       "class": "unit-pure",
@@ -2263,7 +2263,7 @@
       "sunset": "随被测模块删除"
     },
     {
-      "path": "tests/pack/defaults/research-defaults.spec.mjs",
+      "path": "tests/pack/defaults/research-defaults.spec.ts",
       "domain": "pack",
       "lane": "spec",
       "class": "unit-pure",
@@ -2273,7 +2273,7 @@
       "sunset": "随被测模块删除"
     },
     {
-      "path": "tests/pack/fetch-fallback/fetch-fallback-credentials.spec.mjs",
+      "path": "tests/pack/fetch-fallback/fetch-fallback-credentials.spec.ts",
       "domain": "pack",
       "lane": "spec",
       "class": "unit-pure",
@@ -2283,7 +2283,7 @@
       "sunset": "随被测模块删除"
     },
     {
-      "path": "tests/pack/fetch-fallback/fetch-fallback-orchestration.spec.mjs",
+      "path": "tests/pack/fetch-fallback/fetch-fallback-orchestration.spec.ts",
       "domain": "pack",
       "lane": "spec",
       "class": "unit-pure",
@@ -2293,7 +2293,7 @@
       "sunset": "随被测模块删除"
     },
     {
-      "path": "tests/pack/fetch-fallback/fetch-fallback.spec.mjs",
+      "path": "tests/pack/fetch-fallback/fetch-fallback.spec.ts",
       "domain": "pack",
       "lane": "spec",
       "class": "unit-pure",
@@ -2303,7 +2303,7 @@
       "sunset": "随被测模块删除"
     },
     {
-      "path": "tests/pack/guards/guards-effect.spec.mjs",
+      "path": "tests/pack/guards/guards-effect.spec.ts",
       "domain": "pack",
       "lane": "spec",
       "class": "unit-pure",
@@ -2313,7 +2313,7 @@
       "sunset": "随被测模块删除"
     },
     {
-      "path": "tests/pack/scripts/credentials-status.spec.mjs",
+      "path": "tests/pack/scripts/credentials-status.spec.ts",
       "domain": "pack",
       "lane": "spec",
       "class": "unit-pure",
@@ -2323,7 +2323,7 @@
       "sunset": "随被测模块删除"
     },
     {
-      "path": "tests/pack/scripts/doctor-core.spec.mjs",
+      "path": "tests/pack/scripts/doctor-core.spec.ts",
       "domain": "pack",
       "lane": "spec",
       "class": "unit-pure",
@@ -2333,7 +2333,7 @@
       "sunset": "随被测模块删除"
     },
     {
-      "path": "tests/pack/scripts/dsh-home.spec.mjs",
+      "path": "tests/pack/scripts/dsh-home.spec.ts",
       "domain": "pack",
       "lane": "spec",
       "class": "unit-pure",
@@ -2343,7 +2343,7 @@
       "sunset": "随被测模块删除"
     },
     {
-      "path": "tests/pack/scripts/install-anchor.spec.mjs",
+      "path": "tests/pack/scripts/install-anchor.spec.ts",
       "domain": "pack",
       "lane": "spec",
       "class": "unit-pure",
@@ -2353,7 +2353,7 @@
       "sunset": "随被测模块删除"
     },
     {
-      "path": "tests/pack/scripts/presets.spec.mjs",
+      "path": "tests/pack/scripts/presets.spec.ts",
       "domain": "pack",
       "lane": "spec",
       "class": "unit-pure",
@@ -2363,7 +2363,7 @@
       "sunset": "随被测模块删除"
     },
     {
-      "path": "tests/pack/scripts/version-range.spec.mjs",
+      "path": "tests/pack/scripts/version-range.spec.ts",
       "domain": "pack",
       "lane": "spec",
       "class": "unit-pure",
@@ -2373,23 +2373,23 @@
       "sunset": "随被测模块删除"
     },
     {
-      "path": "tests/pack/startup/startup-effect.spec.mjs",
+      "path": "tests/pack/startup/startup-effect.spec.ts",
       "domain": "pack",
       "lane": "spec",
       "class": "unit-pure",
       "cost": "fast-inproc",
       "uniqueClaim": "startup-effect.spec.mjs — Host 启动行的 effect 生命周期（2026-11-03 审计 P2/⑦）。",
-      "oracleType": "structured",
+      "oracleType": "canonical",
       "sunset": "随被测模块删除"
     },
     {
-      "path": "tests/pack/startup/startup.spec.mjs",
+      "path": "tests/pack/startup/startup.spec.ts",
       "domain": "pack",
       "lane": "spec",
       "class": "unit-pure",
       "cost": "fast-inproc",
       "uniqueClaim": "startup — 产品 Host 启动行（D40）：env/设置 → 登记工作区 → best-effort Lead 会话。",
-      "oracleType": "structured",
+      "oracleType": "canonical",
       "sunset": "随被测模块删除"
     },
     {
@@ -3503,7 +3503,7 @@
       "sunset": "随被测模块删除"
     },
     {
-      "path": "tests/vendor/bundle-composition.vendor.spec.mjs",
+      "path": "tests/vendor/bundle-composition.vendor.spec.ts",
       "domain": "vendor",
       "lane": "vendor",
       "class": "vendor-compat",
@@ -3513,7 +3513,7 @@
       "sunset": "随 vendor 换 pin 重校"
     },
     {
-      "path": "tests/vendor/client-primitives.vendor.spec.mjs",
+      "path": "tests/vendor/client-primitives.vendor.spec.ts",
       "domain": "vendor",
       "lane": "vendor",
       "class": "vendor-compat",
@@ -3523,7 +3523,7 @@
       "sunset": "随 vendor 换 pin 重校"
     },
     {
-      "path": "tests/vendor/config-volatile.vendor.spec.mjs",
+      "path": "tests/vendor/config-volatile.vendor.spec.ts",
       "domain": "vendor",
       "lane": "vendor",
       "class": "vendor-compat",
@@ -3533,7 +3533,7 @@
       "sunset": "随 vendor 换 pin 重校"
     },
     {
-      "path": "tests/vendor/export-shape.vendor.spec.mjs",
+      "path": "tests/vendor/export-shape.vendor.spec.ts",
       "domain": "vendor",
       "lane": "vendor",
       "class": "vendor-compat",
@@ -3543,7 +3543,7 @@
       "sunset": "随 vendor 换 pin 重校"
     },
     {
-      "path": "tests/vendor/loader-composition.vendor.spec.mjs",
+      "path": "tests/vendor/loader-composition.vendor.spec.ts",
       "domain": "vendor",
       "lane": "vendor",
       "class": "vendor-compat",
@@ -3553,7 +3553,7 @@
       "sunset": "随 vendor 换 pin 重校"
     },
     {
-      "path": "tests/vendor/slot-parity.vendor.spec.mjs",
+      "path": "tests/vendor/slot-parity.vendor.spec.ts",
       "domain": "vendor",
       "lane": "vendor",
       "class": "vendor-compat",

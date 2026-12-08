@@ -90,8 +90,8 @@ test('台账案例 ↔ gates.e2e CASES 双向对账（案例被删 / 偷偷加�
 
 test('花括号展开路径：{a,b} 逐项展开；单占位 {x} 与含 * glob 不误展开', () => {
   assert.deepEqual(
-    expandBracePath('tests/pack/contract/{presets-wiring,content-coverage}.spec.mjs'),
-    ['tests/pack/contract/presets-wiring.spec.mjs', 'tests/pack/contract/content-coverage.spec.mjs'],
+    expandBracePath('tests/pack/contract/{presets-wiring,content-coverage}.spec.ts'),
+    ['tests/pack/contract/presets-wiring.spec.ts', 'tests/pack/contract/content-coverage.spec.ts'],
   )
   assert.deepEqual(expandBracePath('tests/pack/{single}.spec.mjs'), [])
   assert.deepEqual(expandBracePath('tests/{run,cockpit}/**/*.spec.mjs'), [])

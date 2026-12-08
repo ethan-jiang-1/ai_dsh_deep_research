@@ -25,7 +25,7 @@ Status: implemented
 
 ## Verification
 
-- `pnpm verify` 全绿；`pnpm test` **963 pass / 0 fail**（含 `tests/contracts/product-invariants.spec.mjs` 的 I1–I4）。
+- `pnpm verify` 全绿；`pnpm test` **963 pass / 0 fail**（含 `tests/contracts/product-invariants.spec.ts` 的 I1–I4）。
 - `install-shape.entry`：全局 dsh 0.2.1-rc.3 上原样执行手册的 CLI 装包分支；roster 三状态、dump 有 `research-content`/`research-startup`、无旧 `research-workspace-boot`、真启动无 `did not activate` —— **ALL PASS**。
 - `product-boot.entry`：真 Web + 浏览器；**用产品设置文件（不带 env）** 起 `dsh --profile deep-research`；Host 注册工作区、blank Lead Session、`cwd` = 工作区、`preset=lead`、首屏元素与「选择项目目录」、工作区无产品内容文件 —— **GREEN**。
 - `release.entry`：tarball → 干净 profile → plugin add pack + 团队层 → 安装副本 client/peers/矩阵 → doctor → 安装域 preset.e2e 5 角色全绿 → remove → 团队层保留 → 端口释放 —— **ALL PASS**。

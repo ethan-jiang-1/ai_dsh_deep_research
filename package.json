@@ -21,7 +21,7 @@
   "scripts": {
     "verify": "node checks/verify/verify.mjs",
     "test": "pnpm test:spec && pnpm test:checks",
-    "test:vendor": "TSX_TSCONFIG_PATH=\"$(pwd -P)/tsconfig.json\" node --import tsx/esm --test --test-reporter=spec 'tests/vendor/*.vendor.spec.mjs'",
+    "test:vendor": "vitest run --project vendor",
     "build": "node checks/lib/harness/vendor-artifacts.mjs && pnpm --filter dsh-deep-research-pack build",
     "lint": "oxlint -c .oxlintrc.staged.json packages/deep-research-pack/src && oxlint -c .oxlintrc.staged.json --report-unused-disable-directives-severity=error checks tools tests",
     "lint:staged": "oxlint -c .oxlintrc.staged.json packages/deep-research-pack/src && oxlint -c .oxlintrc.staged.json --report-unused-disable-directives-severity=error checks tools tests",
@@ -34,7 +34,7 @@
     "demo": "node tools/channel/demo-showcase.mjs",
     "test:coverage": "TSX_TSCONFIG_PATH=\"$(pwd -P)/tsconfig.tsx.json\" node --import tsx/esm --import ./tests/cockpit/css-module-helpers.mjs --test --experimental-test-coverage 'tests/run/**/*.spec.mjs' 'tests/cockpit/**/*.spec.mjs' 'tests/pack/**/*.spec.mjs' 'tests/contracts/**/*.spec.mjs'",
     "test:coverage:src": "node tools/test/src-coverage.mjs",
-    "test:spec": "TSX_TSCONFIG_PATH=\"$(pwd -P)/tsconfig.tsx.json\" node --import tsx/esm --import ./tests/cockpit/css-module-helpers.mjs --test --test-reporter=spec 'tests/run/**/*.spec.mjs' 'tests/cockpit/**/*.spec.mjs' 'tests/pack/**/*.spec.mjs' 'tests/contracts/**/*.spec.mjs'",
+    "test:spec": "vitest run --project spec && TSX_TSCONFIG_PATH=\"$(pwd -P)/tsconfig.tsx.json\" node --import tsx/esm --import ./tests/cockpit/css-module-helpers.mjs --test --test-reporter=spec 'tests/run/**/*.spec.mjs' 'tests/cockpit/**/*.spec.mjs'",
     "test:checks": "TSX_TSCONFIG_PATH=\"$(pwd -P)/tsconfig.tsx.json\" node --import tsx/esm --test --test-reporter=spec 'tests/checks/*/*.test.mjs'",
     "test:silent": "node tools/test/run-silent.mjs",
     "test:e2e": "node checks/test/run-lane.mjs e2e",

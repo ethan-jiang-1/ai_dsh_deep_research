@@ -1,7 +1,7 @@
 # 内容组织：按寿命分家，按需披露
 
 > **读法**：本页是 `packages/deep-research-pack/{presets,content}` 的内容组织合同——只定**新内容放哪、怎么长、什么时候动结构**，不维护手写文件清单（盘上目录与 [reference/package-catalog.generated.md](../reference/package-catalog.generated.md) 是清单正本）。
-> 相关：常驻面预算 = `content-shape` 门禁；接线守卫 = `tests/pack/contract/{presets-wiring,content-coverage}.spec.mjs`；测试落家 = [testing.md](../testing.md)；上游参照（只读，不随仓）= `ai_dsh_company/docs/content-charter.md`。
+> 相关：常驻面预算 = `content-shape` 门禁；接线守卫 = `tests/pack/contract/{presets-wiring,content-coverage}.spec.ts`；测试落家 = [testing.md](../testing.md)；上游参照（只读，不随仓）= `ai_dsh_company/docs/content-charter.md`。
 
 ## 0. 一句话
 
@@ -93,7 +93,7 @@
 
 ## 8. 当前债与下一步
 
-`content/manual.md` 的下放触发（10,000 字符）与硬顶（12,288 字符）正本住 `checks/lib/repo/content-budget.mjs`，分别由 `tests/pack/contract/content-disclosure.spec.mjs` 与 `content-shape` 门禁把守；硬顶只防失控，不是可挪用的余量。
+`content/manual.md` 的下放触发（10,000 字符）与硬顶（12,288 字符）正本住 `checks/lib/repo/content-budget.mjs`，分别由 `tests/pack/contract/content-disclosure.spec.ts` 与 `content-shape` 门禁把守；硬顶只防失控，不是可挪用的余量。
 
 状态头/读序/恢复细则住 `content/generic/state-and-recovery.md`，证据分级与研究视角细则住 `content/generic/evidence-and-lenses.md`；下放记录、证据与重录窗口边界见 [content-organization-t0 Note](../../notes/implemented/architecture/2026-11-11-content-organization-t0.md)。下一刀候选 = 目录约定，trigger = T0 触及 10,000 字符或新增跨角色规则装不下。
 
@@ -104,13 +104,13 @@
 既不提供免审批的 `danger-full-access` 预设，也不暴露 `read-only` 预设（防 `/permission read-only` 穿透被禁用的 `ui-permission` 下拉瘫痪 `drt_<slug>/` 写盘；Critic 只读围栏由 Host 守卫承担）。模型侧的 `sandbox_permissions` 升级请求由
 `src/guards/` 的 `ctx.tools.guard` 单调阻断（`[guard:no-sandbox-escalation]`）——研究角色的
 全部产物都住在 run 工作区，升级没有合法用途。判据 =
-[permission-surface.spec.mjs](../../tests/pack/contract/permission-surface.spec.mjs) +
-[guards-effect.spec.mjs](../../tests/pack/guards/guards-effect.spec.mjs)（⑥）；
+[permission-surface.spec.mjs](../../tests/pack/contract/permission-surface.spec.ts) +
+[guards-effect.spec.mjs](../../tests/pack/guards/guards-effect.spec.ts)（⑥）；
 决策依据 = [permission-surface-and-sandbox-escalation Note](../../notes/implemented/bug-fix/2026-12-01-permission-surface-and-sandbox-escalation.md)。
 
 ## 9. 指针
 
 - 常驻面预算与准入规则 = [`content-shape` 门禁](../../checks/verify/gates/e-workspace.mjs)
-- 内容接线守卫 = [presets-wiring](../../tests/pack/contract/presets-wiring.spec.mjs) · [content-coverage](../../tests/pack/contract/content-coverage.spec.mjs) · Skill/模板↔解析器双向契约 = [state-machine-and-contract-architecture](../../notes/implemented/architecture/2026-11-23-state-machine-and-contract-architecture.md)
+- 内容接线守卫 = [presets-wiring](../../tests/pack/contract/presets-wiring.spec.ts) · [content-coverage](../../tests/pack/contract/content-coverage.spec.ts) · Skill/模板↔解析器双向契约 = [state-machine-and-contract-architecture](../../notes/implemented/architecture/2026-11-23-state-machine-and-contract-architecture.md)
 - 测试落家与证据分层 = [testing.md §3 测试词汇与落家序](../testing.md) · [testing.md §L0/L3](../testing.md)
 - 参照仓内容宪章（只读） = `ai_dsh_company/docs/content-charter.md`

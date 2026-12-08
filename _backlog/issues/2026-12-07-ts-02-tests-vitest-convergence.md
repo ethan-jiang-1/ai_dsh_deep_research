@@ -15,8 +15,8 @@ opened: 2026-12-07
 本卡源自已定性调研 [typescript-alignment-with-vendor-dsh](../research/typescript-alignment-with-vendor-dsh/README.md)（[主报告](../research/typescript-alignment-with-vendor-dsh/2026-12-07-deep-research-language-and-gap-audit.md) · [重构蓝图](../research/typescript-alignment-with-vendor-dsh/2026-12-07-client-topology-and-refactor-blueprint.md) · [原始取证附卷](../research/typescript-alignment-with-vendor-dsh/2026-12-07-oxlint-jscpd-and-coupling-inventory.md)），预计 **5–8 人日**：
 
 - **硬前置依赖**：
-  1. **卡 1（1/3）** [2026-12-07-ts-01-oxlint-domain-graph-and-stop-bleeding](../_archived/settled_issues/2026-12-07-ts-01-oxlint-domain-graph-and-stop-bleeding.md) 已结归档（Oxlint 全家桶、`language-discipline` 守卫、`no-unknown-casts` 棘轮均已在位）；
-  2. **开工前人类架构确认（ADR 取代前置）**：本仓此前在单轮补强语境下的 3 篇 `notes/implemented/testing/`（[v2 Note](../../notes/implemented/testing/2026-12-05-quality-architecture-v2.md)、[五件套 Note](../../notes/implemented/testing/2026-12-07-dsh-022-dev-tooling-adoption.md)、[六件套 Note](../../notes/implemented/testing/2026-12-07-dsh-022-dev-tooling-round2.md)）均选择「维持 `node:test`、暂不迁 Vitest」。启动本卡重构前，需先取得用户对「正式升级测试栈至 Vitest 4 并撰写新 Note `Supersedes` 上述局部取舍」的显式授权。
+  1. **卡 1（1/3）** [2026-12-07-ts-01-oxlint-domain-graph-and-stop-bleeding](../_archived/settled_issues/2026-12-07-ts-01-oxlint-domain-graph-and-stop-bleeding.md) 已结归档（`cab42db1`：Oxlint 全家桶、`language-discipline` 守卫、`no-unknown-casts` 棘轮均已在位）；
+  2. **人类架构确认（ADR 取代前置 · 已于 2026-12-08 获授权）**：已取得用户对「正式升级测试栈至 Vitest 4、并撰写新 Note `Supersedes` 原 3 篇 `notes/implemented/testing/`（[v2 Note](../../notes/implemented/testing/2026-12-05-quality-architecture-v2.md)、[五件套 Note](../../notes/implemented/testing/2026-12-07-dsh-022-dev-tooling-adoption.md)、[六件套 Note](../../notes/implemented/testing/2026-12-07-dsh-022-dev-tooling-round2.md)）局部『维持 `node:test`、零 Vitest』取舍」的显式授权。
 - **下游解锁**：本卡收口后核销临时例外 #1（存量 `.mjs` 测试），为 [卡 3（3/3）](2026-12-07-ts-03-scripts-tsx-convergence-and-closure.md) 全量脚本收敛扫清障碍。
 
 ### 核心问题（4 类测试树历史债务）
@@ -35,13 +35,29 @@ opened: 2026-12-07
 
 ## 当前情况
 
-- `tests/` 分域分布：`run`（112 `.mjs`）、`cockpit`（110 `.mjs` + 1 `.ts`）、`checks`（77 `.mjs`）、`pack`（47 `.mjs` + 1 `.ts`）、`contracts`（9 `.mjs`）、`vendor`（6 `.mjs`）、`fixtures`（5 `.mjs` + 4 `.ts`）；
-- `tests/` 耦合点：`57` 份文件引用 `.spec.mjs`、`64` 份引用 `.test.mjs`、`12` 份含 `--test`、`4` 份引 `css-module-helpers`、`5` 份绑定 `checkjs-baseline`；
-- 仅 `2` 份测试启动 `node:child_process`（在非 `layering` 违禁边界下受 `MENTION_EXEMPT` 管理），`42` 份使用 `jsdom`、`2` 份使用 `@testing-library/react`。
+### 实施进度（截至 2026-12-08 · 分支 `feat/upgrade-dsh-0.2.2`）
+
+- **Slice 1 · Vitest 4 基建与根 `vitest.config.ts`**：**已提交（`0b88d664`）**——对齐 `vendor/dsh` `pool: 'forks'` / `--no-webstorage` / 单实例 React alias，建立 `spec` / `checks` / `vendor` 三套 Vitest project；
+- **Slice 2 · 12 处测试治理骨架升级**：**已提交（`ce19ca57`）**——`layering`、`test-lanes`、`test-placement`、`test-owner-mirror`、`asset-ledger`、`guard-ledger`、`pre-commit-scope` 等已支持 `.mjs`/`.ts`/`.tsx` 过渡双认（提交前 `65/65` gates、`2297+371+16` 用例实测通过）；
+- **Slice 3 · Batch 2A（低耦合先行 `62/363` 份：`tests/vendor` 6 + `tests/contracts` 9 + `tests/pack` 46 + `tests/fixtures/events.ts` 1）**：**本批收尾完成（62/363 已迁 `.ts` + Vitest 4）**——
+  - 全批 `node:assert/strict` 原样保留、零 `any`/零新 `as unknown`、`checks/language-legacy-tests.json` 已由 `363` 降至 `301`、`checks/test-path-redirects.json` 与活引用已同步；
+  - `checks/checkjs-baseline.json` 已实测 `--lower` 从 `545` 降至 `454`（全量已迁移 `.ts` 测试 **0 条诊断**），`asset-ledger`（356 资产）与 `tests/INDEX.generated.md` 已刷新；
+  - 通过 Batch 2A 全链验证后即落提交，随即启动 **Batch 2B**；
+- **Slice 3 · Batch 2B（`tests/cockpit/` `108` 份 + 拔除 `css-module-helpers.mjs` + 清零 `1,565` 条 client 诊断）**：**下一步立即启动**（已静态扫描确认零 JSX 语法，可全数直迁 `.ts`）；
+- **Slice 3 · Batch 2C（`tests/run/` `112` 份迁 `.ts` + `test:spec` 切纯 Vitest）**：**未开始**；
+- **Slice 3 · Batch 2D（`tests/checks/` `80` 份迁 `.test.ts` + `test:checks` 切纯 Vitest）**：**未开始**；
+- **Slice 4（`probes/` + `checks/smoke/` 升入 `tsconfig.scripts.json`、严格 `tsconfig.tests.json`、删 7 份旧棘轮/CSS Hook 遗产、tests 接入 type-aware Oxlint + `@vitest/coverage-v8`）**：**未开始**；
+- **Slice 5（核销临时例外 #1、全量回归与冒烟地板、独立只读自审、交付 Note + 取代 3 篇旧 Note + 归档）**：**未开始**。
+
+### 存量盘点与工作区基线
+
+- **临时例外 #1 存量**（`checks/language-legacy-tests.json`）：开卡时 `363` 份，Batch 2A 工作区已消减 `62` 份，剩余 **`301` 份**（`tests/cockpit` `109` 含待删 `css-module-helpers.mjs`、`tests/run` `112`、`tests/checks` `80`）；
+- **原基线背景**：`tests/` `354 .mjs`（`69,090L` / `353` 套件 / `~2,651` 用例）、`tsconfig.tests.json`（`551 → 545 → 454` 条，全部已迁移 `.ts` 为 0 诊断）与 `tsconfig.tests-client.json`（`1,565` 条基线，随 Batch 2B 清零）；
+- **历史迁移锚点**：仅 `2` 份测试启动 `node:child_process`（在非 `layering` 违禁边界下受 `MENTION_EXEMPT` 管理），`42` 份使用 `jsdom`、`2` 份使用 `@testing-library/react`。
 
 ## 未决问题
 
-无工程未决；唯一的启动前置是开工前由用户确认「授权以新 Note 取代此前 3 篇局部『零 Vitest』Note 的约束」。
+无工程未决（人类授权已于 2026-12-08 确认，按 Slice 3 → Slice 4 → Slice 5 推进中）。
 
 ## 已知与未决
 

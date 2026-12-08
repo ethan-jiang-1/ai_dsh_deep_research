@@ -37,7 +37,7 @@
     {
       "id": "BUG-011",
       "mechanism": "doctor.mjs 在 --install-only 模式下显式跳过 credentialStatus，默认仍检缺凭据",
-      "guard": "tests/pack/scripts/credentials-status.spec.mjs",
+      "guard": "tests/pack/scripts/credentials-status.spec.ts",
       "oracleType": "external",
       "status": "closed",
       "redRecipe": "去掉 doctor.mjs 的 if (!installOnly) 门控 → AST 门控例红"
@@ -405,7 +405,7 @@
     {
       "id": "BUG-169",
       "mechanism": "review-readiness 先经共享 markdown-mask 剥离围栏代码块再提取终局判据",
-      "guard": "tests/contracts/verdict-conformance.spec.mjs",
+      "guard": "tests/contracts/verdict-conformance.spec.ts",
       "oracleType": "external",
       "status": "closed",
       "redRecipe": "跳过围栏遮罩直接在代码块内匹配 readiness → 围栏假判据例红"
@@ -413,7 +413,7 @@
     {
       "id": "BUG-170",
       "mechanism": "review-readiness 与 node-gate-contracts 同认加粗/反引号装饰的终局判据标签",
-      "guard": "tests/contracts/verdict-conformance.spec.mjs",
+      "guard": "tests/contracts/verdict-conformance.spec.ts",
       "oracleType": "external",
       "status": "closed",
       "redRecipe": "只认裸标签不剥 **/__ 装饰 → 加粗标签漏读与双读者对账红"
@@ -477,7 +477,7 @@
     {
       "id": "BUG-178",
       "mechanism": "markdown-mask 精确建模块引用与列表容器内围栏退出及加粗括号标签",
-      "guard": "tests/contracts/markdown-mask-conformance.spec.mjs",
+      "guard": "tests/contracts/markdown-mask-conformance.spec.ts",
       "oracleType": "external",
       "status": "closed",
       "redRecipe": "容器退出不闭合内部围栏 → 容器后续正文误遮罩与 mdast 失配红"
@@ -485,7 +485,7 @@
     {
       "id": "BUG-179",
       "mechanism": "markdown-mask 遮罩单行、多段同行与跨行 HTML 注释，且行内反引号优先",
-      "guard": "tests/contracts/markdown-mask-conformance.spec.mjs",
+      "guard": "tests/contracts/markdown-mask-conformance.spec.ts",
       "oracleType": "external",
       "status": "closed",
       "redRecipe": "漏遮罩跨行注释或把反引号内 <!-- 当注释起点 → mdast 对账红"
@@ -517,7 +517,7 @@
     {
       "id": "BUG-183",
       "mechanism": "markdown-mask 与 note-scan 遵循 CommonMark 0–3 空格标题/状态缩进边界（4 空格为缩进代码）",
-      "guard": "tests/contracts/markdown-mask-conformance.spec.mjs",
+      "guard": "tests/contracts/markdown-mask-conformance.spec.ts",
       "oracleType": "external",
       "status": "closed",
       "redRecipe": "把 1–3 空格标题拒认或把 4 空格缩进代码当标题 → mdast 对账红"
@@ -533,7 +533,7 @@
     {
       "id": "BUG-185",
       "mechanism": "markdown-mask 保持围栏代码块优先于 HTML 注释的状态机次序",
-      "guard": "tests/contracts/markdown-mask-conformance.spec.mjs",
+      "guard": "tests/contracts/markdown-mask-conformance.spec.ts",
       "oracleType": "external",
       "status": "closed",
       "redRecipe": "先全局剥 HTML 注释再扫围栏 → 围栏内 <!-- 吞正文与 mdast 失配红"
@@ -1842,7 +1842,7 @@
     {
       "id": "BUG-376",
       "mechanism": "mixed 未知键不丢合法 effort；P0 复核为 E2E 假阳性，回归钉保留合法值",
-      "guard": "tests/pack/defaults/research-defaults.spec.mjs",
+      "guard": "tests/pack/defaults/research-defaults.spec.ts",
       "oracleType": "canonical",
       "status": "closed",
       "redRecipe": "把 unknown 键分支改成整份 emptyDefaults → mixed 回归红（卡本身按 not-a-bug 收口）"
@@ -2020,8 +2020,8 @@
     {
       "id": "BUG-396",
       "mechanism": "method_library_set_default 用插件名常量核对与回传方法名（合法 set 写盘后必抛）",
-      "guard": "tests/pack/contract/method-library-tool-defaults.spec.mjs",
-      "oracleType": "structured",
+      "guard": "tests/pack/contract/method-library-tool-defaults.spec.ts",
+      "oracleType": "canonical",
       "status": "closed",
       "redRecipe": "把 execute 里的 requestedName/target 改回模块级 name → BUG-396 用例红"
     },
@@ -2220,7 +2220,7 @@
     {
       "id": "BUG-419",
       "mechanism": "legBudget 把「本地已耗时」当「预留」重复计入，API 腿被多扣一个 localTimeout（本地越慢回退预算越少）",
-      "guard": "tests/pack/fetch-fallback/fetch-fallback.spec.mjs",
+      "guard": "tests/pack/fetch-fallback/fetch-fallback.spec.ts",
       "oracleType": "self-referential",
       "status": "provisional",
       "redRecipe": "把 remainingAfterLocal 换回 `legBudget(..., elapsed).fallback` → 预算用例红",
@@ -2560,7 +2560,7 @@
     {
       "id": "BUG-465",
       "mechanism": "templates/run/plan.md 注释混写 stage 词 scan/dive/check 诱导非法 kind，且 research-planning skill 列入不在 PLAN_KINDS 的 search",
-      "guard": "tests/pack/contract/template-contract.spec.mjs",
+      "guard": "tests/pack/contract/template-contract.spec.ts",
       "oracleType": "canonical",
       "status": "closed",
       "redRecipe": "把 templates/run/plan.md 改回只列 scan/dive/check 或在 research-planning/SKILL.md 留回 search → BUG-465 用例红"
@@ -2592,7 +2592,7 @@
     {
       "id": "BUG-469",
       "mechanism": "长 run 中 Lead/Analyst/Critic 缺少对 verdicts 逐条点数、批量列表 API 禁替单页 fetch、final 末两节与 findings 格式的显式技能护栏",
-      "guard": "tests/pack/scripts/presets.spec.mjs",
+      "guard": "tests/pack/scripts/presets.spec.ts",
       "oracleType": "canonical",
       "status": "closed",
       "redRecipe": "删除 synthesis/evidence-extraction/adversarial-review/reader-final 对应硬护栏句 → BUG-469 用例红"
@@ -2729,7 +2729,7 @@
     {
       "id": "BUG-486",
       "mechanism": "protocol.json source_scope.families 含 web/local 但 content/lenses/ 无 web.md/local.md，question-patterns 未显式分隔两套集合",
-      "guard": "tests/pack/contract/template-contract.spec.mjs",
+      "guard": "tests/pack/contract/template-contract.spec.ts",
       "oracleType": "canonical",
       "status": "closed",
       "redRecipe": "删去 question-patterns 对 families（web/local）≠ content/lenses/*.md 的边界说明 → BUG-486 用例红"
@@ -2745,7 +2745,7 @@
     {
       "id": "BUG-488",
       "mechanism": "fetch-fallback 外层 localTimeoutMs deadline 先于 HttpFetchProvider 内部 timer 触发被归类成 WEB_ABORTED，orchestrate 误当调用方取消拒回退并裸抛无 URL 错误",
-      "guard": "tests/pack/fetch-fallback/fetch-fallback-orchestration.spec.mjs",
+      "guard": "tests/pack/fetch-fallback/fetch-fallback-orchestration.spec.ts",
       "oracleType": "canonical",
       "status": "closed",
       "redRecipe": "去掉 orchestrate.ts 里 localSignal.aborted && !callerAborted() 的 WEB_FETCH_TIMEOUT 归一化 → BUG-488 假腿与真 HttpFetchProvider 契约用例双红"
@@ -2833,7 +2833,7 @@
     {
       "id": "BUG-496",
       "mechanism": "findings 模板 lens_gaps 占位符二义（topic × lens 展示形态诱导叙述串）",
-      "guard": "tests/pack/contract/template-contract.spec.mjs",
+      "guard": "tests/pack/contract/template-contract.spec.ts",
       "oracleType": "canonical",
       "status": "closed",
       "redRecipe": "占位符改回「topic × lens 未覆盖的 id」或删 synthesis 值域句 → BUG-496 例红"
@@ -2841,7 +2841,7 @@
     {
       "id": "BUG-497",
       "mechanism": "protocol deviations 的 dimension/authority 闭集只住审计侧，模型面缺枚举",
-      "guard": "tests/pack/contract/template-contract.spec.mjs",
+      "guard": "tests/pack/contract/template-contract.spec.ts",
       "oracleType": "canonical",
       "status": "closed",
       "redRecipe": "删 synthesis §5④ 的两枚举句 → BUG-497 例红"
@@ -2849,7 +2849,7 @@
     {
       "id": "BUG-503",
       "mechanism": "reader-final 首段模板让 pre-拍板工作稿前指未落盘的 final/vN",
-      "guard": "tests/pack/contract/template-contract.spec.mjs",
+      "guard": "tests/pack/contract/template-contract.spec.ts",
       "oracleType": "canonical",
       "status": "closed",
       "redRecipe": "§11 合回单行（只留 vN 形态）→ BUG-503 例红"
@@ -2857,7 +2857,7 @@
     {
       "id": "BUG-508",
       "mechanism": "静默自主区给可执行下一步：lead 派发后唯一动作 = 写 journal.md 一行、对话零可见文本（persona + research-planning §5 同句）",
-      "guard": "tests/pack/contract/template-contract.spec.mjs",
+      "guard": "tests/pack/contract/template-contract.spec.ts",
       "oracleType": "canonical",
       "status": "closed",
       "redRecipe": "删 lead.patch.yml 静默区句或 SKILL §5 的可执行下一步块 → BUG-508 例红"
@@ -2865,7 +2865,7 @@
     {
       "id": "BUG-504",
       "mechanism": "claim 复核的轮覆盖合同只在审计侧：synthesis §5 必须写明最新轮覆盖全部 critical（未变更的也随轮重裁、旧轮不得充数）",
-      "guard": "tests/pack/contract/template-contract.spec.mjs",
+      "guard": "tests/pack/contract/template-contract.spec.ts",
       "oracleType": "canonical",
       "status": "closed",
       "redRecipe": "删 synthesis §5 的「轮覆盖」三段句 → BUG-504 例红"
@@ -2889,7 +2889,7 @@
     {
       "id": "BUG-506",
       "mechanism": "产品权限面不得继承 vendor 的 danger-full-access：pack permission 表只留 read-only/workspace-write（approval ask）+ 缺省 workspace-write；write/edit/bash/pwsh 的 sandbox_permissions 升级由 Host 守卫阻断",
-      "guard": "tests/pack/contract/permission-surface.spec.mjs",
+      "guard": "tests/pack/contract/permission-surface.spec.ts",
       "oracleType": "canonical",
       "status": "closed",
       "redRecipe": "删 cordis.patch.yml 的 permission 行 → ① 红；把 danger-full-access/approval:never 加回 presets → ② 红；defaultPreset 改回 vendor 缺省 → ③ 红"
@@ -2946,7 +2946,7 @@
     {
       "id": "BUG-514",
       "mechanism": "Host 半插件启动冷对账（coldSnapshot + corrupt-v4 原日志多帧 zstd 回退 + 非空无标题补写）与活会话 turn/end 兜底命名，消除任何「未命名 / Untitled」行",
-      "guard": "tests/pack/contract/host-session-titles.spec.mjs",
+      "guard": "tests/pack/contract/host-session-titles.spec.ts",
       "oracleType": "canonical",
       "status": "closed",
       "redRecipe": "移除 src/index.ts 冷对账与 sessionTitle turn/end 兜底 → ①/②/③ 全红；去掉 readRawSessionFallback 多帧 zstd 回退 → ③ 红"
@@ -3268,7 +3268,7 @@
     {
       "id": "BUG-554",
       "mechanism": "session-title-fallback 剥离 <system_notice> 与前导 Markdown #，并将「新研究/未命名研究」及英文对应项纳入占位不可用标题集",
-      "guard": "tests/pack/contract/session-title-fallback.spec.mjs",
+      "guard": "tests/pack/contract/session-title-fallback.spec.ts",
       "oracleType": "structured",
       "status": "closed",
       "redRecipe": "移除 INLINE_SYSTEM_TAG_RE/MARKDOWN_HEADING_RE 或删掉新研究占位集 → BUG-554 用例红"
@@ -3381,7 +3381,7 @@
     {
       "id": "BUG-568",
       "mechanism": "parseDefaults 静默按 schema=1 处理省略 schema 并忽略空/非字符串 updatedAt，避免非未知字段污染 warnings 误阻写入",
-      "guard": "tests/pack/defaults/research-defaults.spec.mjs",
+      "guard": "tests/pack/defaults/research-defaults.spec.ts",
       "oracleType": "canonical",
       "status": "closed",
       "redRecipe": "把 schema:default 或 updatedAt:invalid 重新 push 进 warnings → BUG-568 用例红"
@@ -3389,7 +3389,7 @@
     {
       "id": "BUG-569",
       "mechanism": "isCriticRestrictedTarget 在 drt_<slug>/ 内实行白名单仅放行 review.md 与 review/readiness.json，并在相对路径上拦截全部研究源工件",
-      "guard": "tests/pack/guards/guards-effect.spec.mjs",
+      "guard": "tests/pack/guards/guards-effect.spec.ts",
       "oracleType": "canonical",
       "status": "closed",
       "redRecipe": "改回只拦 final.md / final/* / evidence/* 的窄正则 → BUG-569 用例红"
@@ -3502,7 +3502,7 @@
     {
       "id": "BUG-583",
       "mechanism": "defaults/command.ts 仅因 unknown 键拒写并返回干净机器码串，未知键提示由 DefaultsPanel unknown-keys 映射本地化文案",
-      "guard": "tests/pack/defaults/defaults-command.spec.mjs",
+      "guard": "tests/pack/defaults/defaults-command.spec.ts",
       "oracleType": "structured",
       "status": "closed",
       "redRecipe": "拒绝全部 warnings 或在 command.ts 拼接硬编码中文文案 → BUG-583 用例红"
@@ -3551,7 +3551,7 @@
     {
       "id": "BUG-589",
       "mechanism": "decodeMultiFrameZstd 正确跳过 0x184D2A50..5F Zstd 可跳帧，buildProjectionSafeEvents 保留研究投影必需事件类型",
-      "guard": "tests/pack/contract/host-session-titles.spec.mjs",
+      "guard": "tests/pack/contract/host-session-titles.spec.ts",
       "oracleType": "canonical",
       "status": "closed",
       "redRecipe": "删除跳帧分支或移除 RESEARCH_PROJECTION_SAFE_EVENTS 转发 → BUG-589 用例红"
@@ -3577,7 +3577,7 @@
     {
       "id": "BUG-592",
       "mechanism": "cleanMessageTextForTitle 循环剥离 /lens /method 与 Hub 透镜草稿模板前缀，仅以真实研究问题参与冷/热标题派生",
-      "guard": "tests/pack/contract/session-title-fallback.spec.mjs",
+      "guard": "tests/pack/contract/session-title-fallback.spec.ts",
       "oracleType": "structured",
       "status": "closed",
       "redRecipe": "从 cleanMessageTextForTitle 删掉 DRAFT_TEMPLATE_PREFIX_RES → BUG-592 用例红"
@@ -3585,7 +3585,7 @@
     {
       "id": "BUG-593",
       "mechanism": "fetchWithFallback 在状态码回退腿 API 失败时抛出双腿合并错误而非吞错，同时对携带匹配 statusCode 且非禁退错码的 localError 触发回退",
-      "guard": "tests/pack/fetch-fallback/fetch-fallback-orchestration.spec.mjs",
+      "guard": "tests/pack/fetch-fallback/fetch-fallback-orchestration.spec.ts",
       "oracleType": "canonical",
       "status": "closed",
       "redRecipe": "在 fallbackOnStatus API catch 改回 return localOutcome 或忽视 errorStatusOf → BUG-593 用例红"
@@ -3777,7 +3777,7 @@
     {
       "id": "BUG-617",
       "mechanism": "method-library-io.ts pidAlive 对 pid<=0 返 false 且仅按 .reclaim 序列化 CAS 原子接管死锁避免误删新活锁",
-      "guard": "tests/pack/contract/method-library-io.spec.mjs",
+      "guard": "tests/pack/contract/method-library-io.spec.ts",
       "oracleType": "structured",
       "status": "closed",
       "redRecipe": "对 pid<=0 调 process.kill(0) 或直接 unlink 竞争锁 → BUG-617 用例红"
@@ -3889,7 +3889,7 @@
     {
       "id": "BUG-631",
       "mechanism": "host turn/end 标题兜底改用 queueMicrotask 脱离同步发布栈并写 { kind: 'fallback' } 避免 supersede 中止在途 LLM 命名",
-      "guard": "tests/pack/contract/host-session-titles.spec.mjs",
+      "guard": "tests/pack/contract/host-session-titles.spec.ts",
       "oracleType": "canonical",
       "status": "closed",
       "redRecipe": "在 session/event 监听内同步调 sessionTitle.rename() → BUG-631 用例红"
@@ -3897,7 +3897,7 @@
     {
       "id": "BUG-632",
       "mechanism": "guards post-execute 纠偏上下文使用专属 { kind: 'deep-research-guard' } source 而非冒充 kind:'user'",
-      "guard": "tests/pack/guards/guards-effect.spec.mjs",
+      "guard": "tests/pack/guards/guards-effect.spec.ts",
       "oracleType": "canonical",
       "status": "closed",
       "redRecipe": "makeRemediationContext 改回 source: { kind: 'user' } → BUG-632 用例红"
@@ -3905,7 +3905,7 @@
     {
       "id": "BUG-633",
       "mechanism": "session-log-fallback 为缺失 source/content 的旧 user/message 兜底补齐且 reconcileColdSessions 对单条异常 isolate/continue",
-      "guard": "tests/pack/contract/host-session-titles.spec.mjs",
+      "guard": "tests/pack/contract/host-session-titles.spec.ts",
       "oracleType": "canonical",
       "status": "closed",
       "redRecipe": "去掉旧消息 source 兜底与循环 try/catch 隔离 → BUG-633 用例红"
@@ -3913,7 +3913,7 @@
     {
       "id": "BUG-634",
       "mechanism": "reconcileColdSessions 在 sessionController.rename 广播活跃 live summary 后禁止再发射 agentAvailable:false 缓存摘要覆盖",
-      "guard": "tests/pack/contract/host-session-titles.spec.mjs",
+      "guard": "tests/pack/contract/host-session-titles.spec.ts",
       "oracleType": "canonical",
       "status": "closed",
       "redRecipe": "rename 后无条件调 emitSummary(buildColdSessionSummary) → BUG-634 用例红"
@@ -3921,8 +3921,8 @@
     {
       "id": "BUG-635",
       "mechanism": "startup 使用 workspaceRegistry.create 返回的 canonical workspace.path 统一驱动复用匹配、sessions.create 与 writeSettings",
-      "guard": "tests/pack/startup/startup.spec.mjs",
-      "oracleType": "structured",
+      "guard": "tests/pack/startup/startup.spec.ts",
+      "oracleType": "canonical",
       "status": "closed",
       "redRecipe": "拿未规范化的入参 resolvedDir 当 cwd/settings key → BUG-635 用例红"
     },
@@ -3945,7 +3945,7 @@
     {
       "id": "BUG-638",
       "mechanism": "install-anchor findDshExecutableForAnchor 优先锚点周边 node_modules/.bin/dsh 与 manifest bin 并接入 doctor.mjs 检查",
-      "guard": "tests/pack/scripts/install-anchor.spec.mjs",
+      "guard": "tests/pack/scripts/install-anchor.spec.ts",
       "oracleType": "structured",
       "status": "closed",
       "redRecipe": "忽略锚点 bin 直接落到全局 which dsh → BUG-638 用例红"
@@ -4297,7 +4297,7 @@
     {
       "id": "BUG-682",
       "mechanism": "session-title-fallback 未按 source.kind 过滤 0.2.2 time-context 与多块 agent-message/subagent-settled 注入，导致系统文本泄漏为会话标题",
-      "guard": "tests/pack/contract/session-title-fallback.spec.mjs",
+      "guard": "tests/pack/contract/session-title-fallback.spec.ts",
       "oracleType": "structured",
       "status": "closed",
       "redRecipe": "移除 session-title-fallback.ts 的 isNonUserMessageSource 或 Time sampled while preparing 前缀拦截 → BUG-682 用例红"
@@ -4329,7 +4329,7 @@
     {
       "id": "BUG-687",
       "mechanism": "cordis.patch.yml 的 permission.config.presets 仍保留 read-only，允许经 /permission read-only 穿透被禁用的 ui-permission 下拉瘫痪 drt_<slug>/ 写盘",
-      "guard": "tests/pack/contract/permission-surface.spec.mjs",
+      "guard": "tests/pack/contract/permission-surface.spec.ts",
       "oracleType": "canonical",
       "status": "closed",
       "redRecipe": "将 read-only 放回 cordis.patch.yml permission.config.presets → permission-surface.spec.mjs ⑤ 红"
@@ -4353,7 +4353,7 @@
     {
       "id": "BUG-690",
       "mechanism": "DSH 0.2.2 web-app 默认挂载 ui-brand-official，向 conversation.hero.frame 注入 PixelWhale 画布覆盖 Orca 深度研究空白首页",
-      "guard": "tests/vendor/bundle-composition.vendor.spec.mjs",
+      "guard": "tests/vendor/bundle-composition.vendor.spec.ts",
       "oracleType": "canonical",
       "status": "closed",
       "redRecipe": "删除 cordis.patch.yml 的 ui-brand-official disabled: true 行 → bundle-composition.vendor.spec.mjs ② 红"

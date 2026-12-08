@@ -4,7 +4,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import fc from 'fast-check'
-import { toolCall, toolResult } from '../../fixtures/events.mjs'
+import { toolCall, toolResult } from '../../fixtures/events.ts'
 import { argsObjectOf, argValueOf, normalizeQueries, contentTextParts } from '../../../packages/deep-research-pack/src/lib/events/journal-wire.ts'
 
 test('argsObjectOf / argValueOf：对象直通 / 真实 toolCall JSON 串解析 / 截断前缀永不抛错', () => {

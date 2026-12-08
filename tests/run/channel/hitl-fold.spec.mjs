@@ -7,9 +7,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { deriveAnchors, foldHitlPending } from '../../../packages/deep-research-pack/src/lib/events/hitl-fold.ts';
-import { toolCall, toolResult } from '../../fixtures/events.mjs';
+import { toolCall, toolResult } from '../../fixtures/events.ts';
 
-// 事件构造走 tests/fixtures/events.mjs（wire 正本）；本文件的语义包装（v5 谓词的形态 defaults）留下。
+// 事件构造走 tests/fixtures/events.ts（wire 正本）；本文件的语义包装（v5 谓词的形态 defaults）留下。
 const ask = (time, callId = 'call_1') => toolCall({ name: 'ask_user_question', callId, time });
 const other = (name) => toolCall({ name, time: '2026-09-25T10:00:00Z' });
 const askWithQs = (n, time) => toolCall({

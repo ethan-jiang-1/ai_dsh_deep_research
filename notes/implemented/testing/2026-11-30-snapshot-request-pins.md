@@ -40,7 +40,7 @@ Status: implemented
 - 因此可做的只剩"单次顺序派发"的探针形状——那是产品不会走的形状，且它证明的是 vendor 管道
   （vendor 自己的 `snapshots/web/subagent-conversation` / `subagent-fork-schedule` 已覆盖），不是本包的判断。
 - 本包对 Team 通道真正拥有的两件东西各自已有家：**guard 政策**（谁能调 `spawn_teammate`）由
-  [guards-effect](../../../tests/pack/guards/guards-effect.spec.mjs) ⑤ keyless 直测；**prompt/技能**（什么时候派）
+  [guards-effect](../../../tests/pack/guards/guards-effect.spec.ts) ⑤ keyless 直测；**prompt/技能**（什么时候派）
   是模型行为，回放重演的是已录的派发决定、无法证明模型会不会派——那由真模型档
   [team-preflight](../../../checks/smoke/team-preflight.e2e.mjs) 承担。Team 机制行本身归 vendor
   `agent-team-profile` 层，本包 `cordis.patch.yml` 明确不声明。
@@ -82,7 +82,7 @@ Status: implemented
 1. `pnpm verify` 全绿（含 `md-links` / `backlog-liveness` / `staged-change-pairing`）。
 2. `pnpm test` 全绿：spec 车道 1848 / checks 车道 312（新增 [replay-pins.spec](../../../tests/run/harness/replay-pins.spec.mjs) 6 例 + 场景声明 pin 形状 1 例）。
 3. 测试件 `checkJs` 棘轮：673（基线 673，**未升**）；新件零诊断。
-4. 语料面：令牌化后的 5 份 fixture 仍被真 `parseSessionLog` 读通（[session-fixture-corpus](../../../tests/contracts/session-fixture-corpus.spec.mjs) 绿）——
+4. 语料面：令牌化后的 5 份 fixture 仍被真 `parseSessionLog` 读通（[session-fixture-corpus](../../../tests/contracts/session-fixture-corpus.spec.ts) 绿）——
    pin 只改存储形状，不改投影件世代。
 5. **真回放 A/B**（`source tools/env.sh && node checks/smoke/snapshot-replay.entry.mjs --read-only --layers a,b`）：
    5 场景全 PASS，含 `B·headers`（还原后的 29 条工具表 vs 实得装配逐字全等）与 `B·settlements`（1/1；scout 5/5）。

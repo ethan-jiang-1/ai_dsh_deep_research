@@ -21,12 +21,12 @@ const good = [
   'tests/cockpit/client/research-tabs.spec.mjs',
   'tests/cockpit/client/method-library/method-library-views.spec.mjs',
   'tests/cockpit/shared/i18n.spec.mjs',
-  'tests/pack/contract/export-shape.spec.mjs',
-  'tests/pack/scripts/presets.spec.mjs',
-  'tests/contracts/verdict-conformance.spec.mjs',
+  'tests/pack/contract/export-shape.spec.ts',
+  'tests/pack/scripts/presets.spec.ts',
+  'tests/contracts/verdict-conformance.spec.ts',
   'tests/checks/shared/test-lanes.test.mjs',
   'tests/checks/repo/doc-counts.test.mjs',
-  'tests/vendor/bundle-composition.vendor.spec.mjs',
+  'tests/vendor/bundle-composition.vendor.spec.ts',
   'tests/run/gates/plan-card.spec.ts',
   'tests/cockpit/client/research-final/brief-view.spec.tsx',
   'tests/pack/contract/export-shape.spec.ts',
@@ -39,7 +39,7 @@ const good = [
 test('合法落点全集零问题（BUG-191 负控）', () => {
   assert.ok(good.length >= 10, '防空语料：合法样本过少')
   assert.deepEqual(placementIssues(good), [])
-  assert.equal(isTestFile('tests/pack/preset-helpers.mjs'), false)
+  assert.equal(isTestFile('tests/pack/preset-helpers.ts'), false)
   assert.equal(isTestFile('checks/lib/test-infra/x.spec.mjs'), false)
 })
 

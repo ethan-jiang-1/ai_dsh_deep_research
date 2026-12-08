@@ -1,20 +1,45 @@
 {
-  // 测试代码自身的类型面（Node 面，与 tsconfig.scripts.json 同编译选项）：pnpm test 的 .mjs 件此前不在任何
-  // 类型面里。本面不进 `pnpm typecheck` 的零诊断门——历史诊断以棘轮（只降不升）把守：
+  // 测试代码自身的类型面（过渡期继承 vendor/dsh/tsconfig.base.client.json 源映射以对齐 @deepseek-ai/* 与 JSX，
+  // 暂保留与 tsconfig.scripts.json 一致的 checkJs/strictNullChecks 宽松项直到未迁 .mjs 全部清空）：
   // 判据 = checks/lib/test-infra/checkjs-ratchet.mjs，基线 = checks/checkjs-baseline.json，
   // 消费 = tests/checks/test-infra/tests-typecheck.test.mjs（pnpm test 车道），降基线 = node tools/test/checkjs-baseline.mjs --lower。
-  // include 根与 INCLUDE_ROOTS 同步（tests-typecheck 对账）。tests/cockpit（.tsx / CSS / 双 Context 面）另案：
-  // 该面在 Node 面有平面错配噪声，须在 client 面下单独立面（实测 1153 条，见 Note）。
-  "extends": "./tsconfig.scripts.json",
+  // include 根与 INCLUDE_ROOTS 同步（tests-typecheck 对账）；Batch 2B 清完后合并为一个严格 tests 面。
+  "extends": "./vendor/dsh/tsconfig.base.client.json",
+  "compilerOptions": {
+    "rootDir": ".",
+    "jsx": "react-jsx",
+    "composite": false,
+    "incremental": false,
+    "allowJs": true,
+    "checkJs": true,
+    "strict": false,
+    "strictNullChecks": true,
+    "noImplicitAny": false,
+    "useUnknownInCatchVariables": false,
+    "noUncheckedIndexedAccess": false,
+    "exactOptionalPropertyTypes": false,
+    "noUnusedLocals": false,
+    "noUnusedParameters": false,
+    "noImplicitOverride": false,
+    "noFallthroughCasesInSwitch": false,
+    "allowImportingTsExtensions": true,
+    "skipLibCheck": true,
+    "noEmit": true,
+    "types": ["node"]
+  },
   "include": [
     "tests/run/**/*.mjs",
-    "tests/pack/**/*.mjs",
     "tests/pack/**/*.ts",
     "tests/checks/**/*.mjs",
-    "tests/contracts/**/*.mjs",
-    "tests/vendor/**/*.mjs",
-    "tests/fixtures/**/*.mjs",
+    "tests/contracts/**/*.ts",
+    "tests/vendor/**/*.ts",
+    "tests/fixtures/**/*.ts",
     "checks/smoke/**/*.mjs",
     "probes/**/*.mjs"
+  ],
+  "exclude": [
+    "tests/fixtures/vendor-artifacts/**",
+    "tests/fixtures/method-library-tool/**",
+    "tests/fixtures/model-experience/**"
   ]
 }

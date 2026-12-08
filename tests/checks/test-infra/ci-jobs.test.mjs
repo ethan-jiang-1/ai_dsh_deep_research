@@ -44,6 +44,7 @@ test('CI 聚合：all-checks-passed 覆盖全部其它 job，且 skipped 判红'
   assert.ok(JOB_BY_ID.has('all-checks-passed'), '缺书签式聚合 job all-checks-passed')
   const others = JOB_IDS.filter((name) => name !== 'all-checks-passed').sort()
   const aggregate = JOB_BY_ID.get('all-checks-passed')
+  assert.ok(aggregate !== undefined, '缺 all-checks-passed 作业')
   const needs = [...aggregate.needs].sort()
   assert.deepEqual(needs, others, `聚合 needs 与 job 清单不一致：needs=${needs.join(', ')}；jobs=${others.join(', ')}`)
   const checkTexts = [aggregate.if ?? '', ...aggregate.steps.map((step) => `${step.if ?? ''}\n${step.run ?? ''}`)].join('\n')

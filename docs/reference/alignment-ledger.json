@@ -195,7 +195,7 @@
       "verdict": "adapted",
       "landing": [
         "packages/deep-research-pack/README.md",
-        "tests/pack/contract/readme-bilingual.spec.mjs"
+        "tests/pack/contract/readme-bilingual.spec.ts"
       ],
       "reason": "本包双语 README 按 bundle 模板组织并由 readme-bilingual.spec.mjs 把守"
     },
@@ -243,7 +243,7 @@
       "landing": [
         "packages/deep-research-pack/src/index.ts",
         "packages/deep-research-pack/src/method-library-tool.ts",
-        "tests/pack/contract/host-projection-plugin.spec.mjs"
+        "tests/pack/contract/host-projection-plugin.spec.ts"
       ]
     },
     {
@@ -946,7 +946,7 @@
       "landing": [
         "packages/deep-research-pack/cordis.patch.yml",
         "packages/deep-research-pack/src/fetch-fallback/index.ts",
-        "tests/pack/contract/host-projection-plugin.spec.mjs"
+        "tests/pack/contract/host-projection-plugin.spec.ts"
       ]
     },
     {

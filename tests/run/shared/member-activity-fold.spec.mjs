@@ -6,11 +6,11 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { foldMemberActivity } from '../../../packages/deep-research-pack/src/lib/events/member-activity.ts';
-import { toolCall, toolResult } from '../../fixtures/events.mjs';
+import { toolCall, toolResult } from '../../fixtures/events.ts';
 
 // 事件形状取自真实归档 journal（2026-10-10 挖掘：web_search 参数 = queries 数组〔activity-fold 快照
 // lane 实证〕；web_fetch 参数 = url；失败 result = data.message.isError + "Error: " 文本前缀）。
-// wire 正本 = tests/fixtures/events.mjs；本层包装保留 per-tool 语义与时间 defaults。
+// wire 正本 = tests/fixtures/events.ts；本层包装保留 per-tool 语义与时间 defaults。
 const searchCall = (queries, time = '2026-10-10T10:00:00Z') =>
   toolCall({ name: 'web_search', arguments: { queries }, time });
 const fetchCall = (url, time = '2026-10-10T10:01:00Z') =>

@@ -1,0 +1,106 @@
+// method-library-tool-hmr.spec.mjs — `method-library-tool` 的注册生命周期（DSH 台阶三「Every registry gets an
+// HMR-safety test」的本仓落点）。
+//
+// 为什么缺它是一处真缺口：该插件向**两个**注册表各写贡献——`ctx.sessionProjections.register`（1 条投影）
+// 与 `ctx.tools.register`（3 个工具）——但此前只在慢车道 `method-library-tool.e2e`（真 Loader + mock LLM）
+// 挂过，`pnpm test` 里没有任何一条断言能回答"dispose 掉贡献 fiber 之后，这 4 条贡献真的撤干净了吗"。
+// 注册残留 = 热重载后同名工具二次注册冲突 / 投影 key 泄漏，而单测全绿。
+//
+// 证明面（毫秒级、零子进程、零手写假注册表——挂的是 DSH 生产 `ToolRuntime` 与 `SessionProjectionRegistry`）：
+//   ① 挂载后：3 个工具在真 `ToolRuntime` 里逐个可取，投影 key `method-library-operation` 已注册；
+//   ② `fiber.dispose()` 后：4 条贡献全部消失，且**服务自身的 built-in 不受影响**（ToolRuntime 仍在、投影注册表仍在）；
+//   ③ 重挂：无冲突，贡献洁净恢复（不是靠 catch 吞掉重复注册错误）。
+//
+// 负例留证 2026-11-30：把 `apply` 里的 `ctx.sessionProjections.register(...)` 改挂到外层 `ctx` 之外的
+// 泄漏作用域（或删掉 dispose 路径所依赖的 effect 包裹）→ 用例②红并点名残留的 projection key；还原 → 绿。
+import { test } from 'vitest'
+import assert from 'node:assert/strict'
+import { Context } from '../../../vendor/dsh/vendor/cordis/src/index.ts'
+import SystemPrompt from '../../../vendor/dsh/packages/core/system-prompt/src/index.ts'
+import ToolRuntime from '../../../vendor/dsh/packages/core/tools/src/index.ts'
+import { SessionId, SessionLogOffset } from '../../../vendor/dsh/packages/core/session/src/index.ts'
+import { SessionProjectionRegistry } from '../../../vendor/dsh/packages/session/session-projection/src/index.ts'
+import { apply, inject } from '../../../packages/deep-research-pack/src/method-library-tool.ts'
+
+const TOOL_NAMES = ['method_library_upsert', 'method_library_set_default', 'method_library_remove']
+const PROJECTION_KEY = 'method-library-operation'
+const PROBE_HEADER: Parameters<SessionProjectionRegistry['restore']>[3] = {
+  version: 4,
+  id: SessionId('hmr-probe'),
+  createdAt: 0,
+  cwd: '/tmp',
+  isSeeded: false,
+  delegationDepth: 0,
+}
+
+function isProjectionActive(registry: SessionProjectionRegistry, key: string): boolean {
+  const { checkpoint } = registry.restore({}, [], SessionLogOffset(0), PROBE_HEADER, SessionLogOffset(0))
+  return key in checkpoint
+}
+
+async function mount() {
+  const ctx = new Context()
+  await ctx.plugin(SystemPrompt, {})
+  await ctx.plugin(ToolRuntime, {})
+  await ctx.plugin(SessionProjectionRegistry)
+  assert.deepEqual([...inject].sort(), ['sessionProjections', 'tools'], 'inject 面变了——注册面的前提变了')
+  const registry = ctx.get('sessionProjections')
+  assert.ok(registry !== undefined, 'SessionProjectionRegistry 未注册到 Context')
+  const fiber = ctx.plugin({ inject: [...inject], apply })
+  await fiber.await()
+  return { ctx, fiber, registry }
+}
+
+test('method-library ①：挂载后在真 ToolRuntime / SessionProjectionRegistry 上逐个可取', async () => {
+  const { ctx, fiber, registry } = await mount()
+  try {
+    for (const toolName of TOOL_NAMES) {
+      assert.equal(ctx.tools.get(toolName)?.name, toolName, `工具 ${toolName} 未注册到真 ToolRuntime`)
+    }
+    assert.equal(isProjectionActive(registry, PROJECTION_KEY), true,
+      `投影 ${PROJECTION_KEY} 未注册到真 SessionProjectionRegistry（dispose 断言会因此空转）`)
+  } finally {
+    await fiber.dispose()
+    await ctx.fiber.dispose()
+  }
+})
+
+test('method-library ②：fiber.dispose() 撤回全部 4 条贡献，服务 built-in 不受影响（HMR safety）', async () => {
+  const { ctx, fiber, registry } = await mount()
+  try {
+    for (const toolName of TOOL_NAMES) assert.ok(ctx.tools.get(toolName), `前置：${toolName} 应已注册`)
+    assert.ok(isProjectionActive(registry, PROJECTION_KEY), `前置：${PROJECTION_KEY} 应已注册`)
+
+    await fiber.dispose()
+
+    const leakedTools = TOOL_NAMES.filter((toolName) => ctx.tools.get(toolName) !== undefined)
+    assert.deepEqual(leakedTools, [],
+      `dispose 后这些工具仍留在真 ToolRuntime 里（HMR 残留，热重载会二次注册冲突）：${leakedTools.join(', ')}`)
+    assert.equal(isProjectionActive(registry, PROJECTION_KEY), false,
+      `dispose 后投影 ${PROJECTION_KEY} 仍处于活跃注册（refs > 0，HMR 残留）`)
+
+    // 服务自身的 built-in 必须还在——dispose 贡献 fiber 不等于拆服务。
+    assert.ok(ctx.tools, 'dispose 贡献 fiber 不得连带拆掉 ToolRuntime 服务本身')
+    assert.ok(ctx.sessionProjections, 'dispose 贡献 fiber 不得连带拆掉 SessionProjectionRegistry 服务本身')
+  } finally {
+    await ctx.fiber.dispose()
+  }
+})
+
+test('method-library ③：dispose 后重挂洁净恢复（贡献不是靠 catch 吞重复注册错误）', async () => {
+  const { ctx, fiber } = await mount()
+  try {
+    await fiber.dispose()
+    const remount = ctx.plugin({ inject: [...inject], apply })
+    await remount.await()
+
+    for (const toolName of TOOL_NAMES) {
+      assert.equal(ctx.tools.get(toolName)?.name, toolName, `重挂后 ${toolName} 未洁净恢复`)
+    }
+    await remount.dispose()
+    const afterRemount = TOOL_NAMES.filter((toolName) => ctx.tools.get(toolName) !== undefined)
+    assert.deepEqual(afterRemount, [], `二次 dispose 后仍有残留：${afterRemount.join(', ')}`)
+  } finally {
+    await ctx.fiber.dispose()
+  }
+})

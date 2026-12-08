@@ -202,7 +202,7 @@ test('资产门：checks/README lib 表「被谁消费」列 = 实际 import 对
       if (ent.name === 'node_modules' || ent.name === '.git') continue;
       const p = join(dir, ent.name);
       if (ent.isDirectory()) { if (ent.name === 'fixtures' || ent.name === '_tmp') continue; collect(p); }
-      else if (ent.name.endsWith('.mjs')) scanFiles.push(p);
+      else if (/\.(?:mjs|ts|tsx)$/.test(ent.name) && !ent.name.endsWith('.d.ts')) scanFiles.push(p);
     }
   };
   collect(join(ROOT, 'checks')); collect(join(ROOT, 'probes')); collect(join(ROOT, 'tools')); collect(join(ROOT, 'tests'));
@@ -214,9 +214,9 @@ test('资产门：checks/README lib 表「被谁消费」列 = 实际 import 对
       if (!s.startsWith('./') && !s.startsWith('../')) continue;
       const rel = relative(libDir, resolve(dirname(file), s));
       if (rel.startsWith('..')) continue;
-      const key = rel.replace(/\.mjs$/, '');
+      const key = rel.replace(/\.(?:mjs|ts|tsx)$/, '');
       if (!importers.has(key)) importers.set(key, new Set());
-      importers.get(key).add(basename(file).replace(/\.mjs$/, ''));
+      importers.get(key).add(basename(file).replace(/\.(?:mjs|ts|tsx)$/, ''));
     }
   }
   assert.ok(importers.size >= 20, `防空语料：import 图扫描到 ${importers.size} 个 lib 模块（过少 = 扫描面被收窄）`);

@@ -3,9 +3,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { sessionBindingOf, sessionBundleOf } from '../../../packages/deep-research-pack/src/lib/run/bundle-bind.ts';
-import { toolCall } from '../../fixtures/events.mjs';
+import { toolCall } from '../../fixtures/events.ts';
 
-// wire 正本 = tests/fixtures/events.mjs；字符串 arguments 原样传（坏 JSON 负例形态）。
+// wire 正本 = tests/fixtures/events.ts；字符串 arguments 原样传（坏 JSON 负例形态）。
 const call = (name, args) => toolCall({ name, arguments: args });
 const ev = (type, data = {}) => ({ type, data });
 

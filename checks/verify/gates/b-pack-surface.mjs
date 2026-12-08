@@ -42,7 +42,7 @@ function disabledIdsFromCordisPatch(ymlText) {
 }
 
 /**
- * 解析 `tests/vendor/bundle-composition.vendor.spec.mjs` 中的 `SURFACE_HIDDEN = [...]` 列表。
+ * 解析 `tests/vendor/bundle-composition.vendor.spec.ts` 中的 `SURFACE_HIDDEN = [...]` 列表。
  * @param {string} specText
  * @returns {string[]}
  */
@@ -61,14 +61,14 @@ function surfaceHiddenFromVendorSpec(specText) {
 export function runPackSurface() {
   const gate = 'surface-disabled-sync';
   const patchPath = join(PACK, 'cordis.patch.yml');
-  const specPath = join(ROOT, 'tests', 'vendor', 'bundle-composition.vendor.spec.mjs');
+  const specPath = join(ROOT, 'tests', 'vendor', 'bundle-composition.vendor.spec.ts');
   const docPath = join(ROOT, 'docs', 'contracts', 'client-ui.md');
   const readmeEnPath = join(PACK, 'README.md');
   const readmeZhPath = join(PACK, 'README.zh.md');
 
   for (const [label, p] of [
     ['packages/deep-research-pack/cordis.patch.yml', patchPath],
-    ['tests/vendor/bundle-composition.vendor.spec.mjs', specPath],
+    ['tests/vendor/bundle-composition.vendor.spec.ts', specPath],
     ['docs/contracts/client-ui.md', docPath],
     ['packages/deep-research-pack/README.md', readmeEnPath],
     ['packages/deep-research-pack/README.zh.md', readmeZhPath],
@@ -86,7 +86,7 @@ export function runPackSurface() {
     return;
   }
   if (hiddenIds.length < 7) {
-    fail(gate, `防空语料：bundle-composition.vendor.spec.mjs SURFACE_HIDDEN 只解析到 ${hiddenIds.length} 项（预期 ≥ 7）`);
+    fail(gate, `防空语料：bundle-composition.vendor.spec.ts SURFACE_HIDDEN 只解析到 ${hiddenIds.length} 项（预期 ≥ 7）`);
     return;
   }
 
@@ -100,7 +100,7 @@ export function runPackSurface() {
 
   const missingInSpec = disabledIds.filter((id) => !hiddenSet.has(id));
   if (missingInSpec.length > 0) {
-    fail(gate, `cordis.patch.yml 的 disabled: true 行未登记到 bundle-composition SURFACE_HIDDEN：${missingInSpec.join(', ')}（修正 = tests/vendor/bundle-composition.vendor.spec.mjs）`);
+    fail(gate, `cordis.patch.yml 的 disabled: true 行未登记到 bundle-composition SURFACE_HIDDEN：${missingInSpec.join(', ')}（修正 = tests/vendor/bundle-composition.vendor.spec.ts）`);
   }
   const extraInSpec = hiddenIds.filter((id) => !disabledSet.has(id));
   if (extraInSpec.length > 0) {

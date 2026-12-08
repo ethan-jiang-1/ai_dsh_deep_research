@@ -61,4 +61,4 @@ Status: implemented
 的第一个实战对象即生态里做多引擎路由的 `dsh-web-search-pro`（70★）。本 Note 记录 seam 探查结论：
 **pack 层做不了搜索降级链，这是 vendor 的有意设计**；替代路径有两条（换 provider / 靠 agent 韧性）。
 
-- Owner: [presets.spec.mjs](../../../tests/pack/scripts/presets.spec.mjs) — Pins the bundle web row to a single searchProvider and bars a pack-level fallback chain.
+- Owner: [presets.spec.mjs](../../../tests/pack/scripts/presets.spec.ts) — Pins the bundle web row to a single searchProvider and bars a pack-level fallback chain.

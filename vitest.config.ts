@@ -1,10 +1,13 @@
 import { createRequire } from 'node:module'
+import { availableParallelism } from 'node:os'
 import { dirname } from 'node:path'
 import tsconfigPaths from 'vite-tsconfig-paths'
 import { defineConfig } from 'vitest/config'
 import { standardDecoratorPlugin, vitestExecArgv } from './vendor/dsh/vitest.shared.ts'
 
 const require = createRequire(import.meta.url)
+const localWorkerBudget = process.env.CI === 'true' ? {} : { maxWorkers: Math.min(availableParallelism(), 6) }
+const projectTimeouts = { testTimeout: 30_000, hookTimeout: 30_000 }
 
 // 强制单实例 React：将 react / react-dom 及其全部子路径精确锚定到仓库根 node_modules，
 // 防止加载 vendor/dsh 客户端组件源码时解析出第二份 React 引起 Hooks 崩溃。
@@ -40,6 +43,7 @@ export default defineConfig({
   plugins: sharedPlugins(),
   resolve: reactResolve,
   test: {
+    ...localWorkerBudget,
     css: sharedTestCss,
     projects: [
       {
@@ -49,6 +53,7 @@ export default defineConfig({
           name: 'spec',
           pool: 'forks',
           execArgv: vitestExecArgv,
+          ...projectTimeouts,
           css: sharedTestCss,
           include: [
             'tests/run/**/*.spec.{ts,tsx}',
@@ -65,6 +70,7 @@ export default defineConfig({
           name: 'checks',
           pool: 'forks',
           execArgv: vitestExecArgv,
+          ...projectTimeouts,
           css: sharedTestCss,
           include: ['tests/checks/*/*.test.ts'],
         },
@@ -76,6 +82,7 @@ export default defineConfig({
           name: 'vendor',
           pool: 'forks',
           execArgv: vitestExecArgv,
+          ...projectTimeouts,
           css: sharedTestCss,
           include: ['tests/vendor/*.vendor.spec.ts'],
         },

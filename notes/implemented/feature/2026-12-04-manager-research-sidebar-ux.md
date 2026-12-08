@@ -15,7 +15,7 @@ Status: implemented
 在严格遵守 `vendor/dsh/` 只读铁律与「借用 DSH 原生能力、零自造协议/存储」前提下，以以下五条架构与产品规则完成研究侧栏与首屏重塑（完整设计推敲与可交互原型留存 [归档卡](../../../_backlog/_archived/settled_issues/2026-12-04-manager-research-sidebar-ux.md) 与 [调研目录](../../../_backlog/_archived/research/sidebar-research-ux/README.md)）：
 
 1. **Loader 第一类语义替换 `ui-sidebar`，同时保持 `ui-workspace` 启用并严守 `SlotCore` 单声明铁律**：
-   - `packages/deep-research-pack/cordis.patch.yml` 以 `disabled: true` 关闭通用 `ui-sidebar`（纳入 `tests/vendor/bundle-composition.vendor.spec.mjs` 的 `SURFACE_HIDDEN` 契约与 [client-ui.md §2.0](../../../docs/contracts/client-ui.md#cockpit-surface) 白名单），由 [ResearchSidebarShell.tsx](../../../packages/deep-research-pack/src/client/sidebar/ResearchSidebarShell.tsx) 接管 `sidebar` 与 `shell.leading` 两槽、原样声明全部 8 个标准 `sidebar.*` 子槽，并将主入口改为「新研究 / New Research」；
+   - `packages/deep-research-pack/cordis.patch.yml` 以 `disabled: true` 关闭通用 `ui-sidebar`（纳入 `tests/vendor/bundle-composition.vendor.spec.ts` 的 `SURFACE_HIDDEN` 契约与 [client-ui.md §2.0](../../../docs/contracts/client-ui.md#cockpit-surface) 白名单），由 [ResearchSidebarShell.tsx](../../../packages/deep-research-pack/src/client/sidebar/ResearchSidebarShell.tsx) 接管 `sidebar` 与 `shell.leading` 两槽、原样声明全部 8 个标准 `sidebar.*` 子槽，并将主入口改为「新研究 / New Research」；
    - **不禁用 `ui-workspace`**，继续复用原生 `uiWorkspace` 服务、Hero `WorkspacePicker` 与全局 controller；[ResearchSidebarBrowser.tsx](../../../packages/deep-research-pack/src/client/sidebar/ResearchSidebarBrowser.tsx) 仅以 `priority: -1` 占领 `sidebar.workspaces` 单槽，**严禁重复声明 `ui-workspace` 的 5 个子槽**（避免 `SlotCore` 启动期抛重复声明异常），全部行操作直调原生 `uiWorkspace` / `remote.session` / `workspaces` 公开服务与 `@deepseek-ai/dsh-client-ui-primitives`。
 2. **纯确定性分区 + 复用原生右栏简报，绝不自造第二套简报视图或后端索引**：
    - [sidebar-partition.ts](../../../packages/deep-research-pack/src/lib/workspace/sidebar-partition.ts) 以 DSH 原生 `SessionListState` 与 Host `sessionProjections` 增量下发的 `researchRun` 投影为唯一权威输入，将顶层会话确定性划为 `draft / active / delivered / other / archived`：缺省或 `null` 投影严格归入 `other`（绝不伪造为正式研究），`active` 内 `hitl_pending` 置顶，`delivered` 呈清爽单行书架且点击直调既有 `openSessionFinal(sessionId, deliveredPath)` 在 DSH 原生右栏展开 `ResearchFinalTab`（缺路径时安全回退 `openSession`）；`other` 默认折叠并提供零弹窗「深挖 / 发起深度研究」（非 Lead 会话自动 fork 到 Lead）与 7 天旧对话整理；单工作区自动隐藏目录切换栏。
@@ -26,7 +26,7 @@ Status: implemented
 4. **接管原生壳必须补齐完整宿主交互 Parity 与跨面板单一真值**：
    - 替换原生 `ui-sidebar` / `sidebar.workspaces` 后，宿主隐式提供的归档 6 秒撤销 `Toast`、已归档恢复抽屉、`WorkspaceArchiveError` 停止确认、归档当前会话安全落点、`role="treeitem"` / `aria-selected` / IME 组合态守卫、`session.new` 服务级所有权以及跨面板共享的 `selectedWorkspacePath` 与 Hub 离场守卫，统一由本包显式承接（细则与防线见 [BUG-515..531 批 Note](../bug-fix/2026-12-04-sidebar-cockpit-bug-batch.md) 与 [BUG-640..656 批 Note](../bug-fix/2026-12-05-cockpit-shortcuts-fs-refs-17-bug-batch.md)）。
 5. **不放宽 Lead 的「HITL1 零例外」防线（原卡 Slice 3 模型面暂缓）**：
-   - 保持 [lead.patch.yml](../../../packages/deep-research-pack/presets/lead.patch.yml) 与 `tests/pack/scripts/presets.spec.mjs` 的 `HITL1 零例外` 契约不动，不为“纯思路探讨/概念快问”向 Lead 开隐式免弹卡口子；UI 侧一键「深挖」对历史非研究会话与非 Lead 会话独立成立。原 Slice 3 模型面收口为延后观察项，登记于 [triggers.md](../../../_backlog/triggers.md)。
+   - 保持 [lead.patch.yml](../../../packages/deep-research-pack/presets/lead.patch.yml) 与 `tests/pack/scripts/presets.spec.ts` 的 `HITL1 零例外` 契约不动，不为“纯思路探讨/概念快问”向 Lead 开隐式免弹卡口子；UI 侧一键「深挖」对历史非研究会话与非 Lead 会话独立成立。原 Slice 3 模型面收口为延后观察项，登记于 [triggers.md](../../../_backlog/triggers.md)。
 
 ## Alternatives considered
 
@@ -40,7 +40,7 @@ Status: implemented
 
 ## Verification
 
-- **组合面、纯分区与侧栏组件回归**：`tests/vendor/bundle-composition.vendor.spec.mjs`（`SURFACE_HIDDEN` 含 `ui-sidebar` 零跳过校验）、`tests/cockpit/lib/workspace/sidebar-partition.spec.mjs`（全状态与坏输入变异矩阵）、`tests/cockpit/client/research-sidebar.spec.mjs`（薄壳双语、三段分区、报告直达、一键深挖、归档撤销/恢复、快捷键与工作区回落）、`tests/cockpit/client/start-card.spec.mjs`、`tests/cockpit/client/research-session-row.spec.mjs` 与双语/token/key 守卫均纳入常规 `pnpm verify` + `pnpm test` 绿线。
+- **组合面、纯分区与侧栏组件回归**：`tests/vendor/bundle-composition.vendor.spec.ts`（`SURFACE_HIDDEN` 含 `ui-sidebar` 零跳过校验）、`tests/cockpit/lib/workspace/sidebar-partition.spec.mjs`（全状态与坏输入变异矩阵）、`tests/cockpit/client/research-sidebar.spec.mjs`（薄壳双语、三段分区、报告直达、一键深挖、归档撤销/恢复、快捷键与工作区回落）、`tests/cockpit/client/start-card.spec.mjs`、`tests/cockpit/client/research-session-row.spec.mjs` 与双语/token/key 守卫均纳入常规 `pnpm verify` + `pnpm test` 绿线。
 - **真浏览器与多轮缺陷硬化**：`checks/smoke/client-load.entry.mjs` 验证研究薄壳「新研究」主钮与三段式参谋台真挂载；上线后的实机走查与探索验证覆盖了 `BUG-515..679` 多轮跨面板与宿主 Parity 缺陷批修复。
 - **本次收口验证**：2026-12-05 Owner 授权收口时复跑全量 `pnpm verify`（64/64 全绿）与 `pnpm test`（`test:spec` + `test:checks` 全绿，0 fail）。
 

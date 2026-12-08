@@ -26,9 +26,9 @@ const CANONICAL_LIBS = new Set([
   'checks/lib/harness/gates-cases.mjs',
   'checks/lib/harness/replay-scene.mjs',
   'checks/lib/test-infra/smoke-assets.mjs',
-  'tests/pack/handbook-surface-helpers.mjs',
-  'tests/pack/preset-helpers.mjs',
-  'tests/pack/template-files-helpers.mjs',
+  'tests/pack/handbook-surface-helpers.ts',
+  'tests/pack/preset-helpers.ts',
+  'tests/pack/template-files-helpers.ts',
   'tests/cockpit/dsh-client-bench-helpers.ts',
   'tests/pack/dsh-host-bench-helpers.ts',
   'packages/deep-research-pack/src/client/locales.ts',
@@ -38,7 +38,7 @@ const CANONICAL_LIBS = new Set([
 const STRUCTURED_PKGS = new Set([
   'node:vm', 'vm', 'node:events', 'events', 'node:crypto', 'crypto', 'react', 'react-dom/server',
 ])
-const STRUCTURED_LIBS = new Set(['tests/fixtures/events.mjs'])
+const STRUCTURED_LIBS = new Set(['tests/fixtures/events.ts'])
 
 /** 分类/白名单表的身份清单（BUG-209 类级守卫的输入）：表里每个路径都必须在盘上存在。
  *  死路径不产生任何分类失败——它只是让命中的资产静默掉档（读取缝改名后 `canonical` → `self-referential`），

@@ -112,10 +112,10 @@ test('③ import 图：tests 禁 import 驱动面 + 本地闭包零禁物（传�
 test('④ test 命令钉：spec/checks 两条发现面 + aggregate 形状，改宽/改坏即红', () => {
   const pkg = JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8'));
   const prefix = 'TSX_TSCONFIG_PATH="$(pwd -P)/tsconfig.tsx.json" node --import tsx/esm';
-  const spec = `${prefix} --import ./tests/cockpit/css-module-helpers.mjs --test --test-reporter=spec 'tests/run/**/*.spec.mjs' 'tests/cockpit/**/*.spec.mjs' 'tests/pack/**/*.spec.mjs' 'tests/contracts/**/*.spec.mjs'`;
+  const spec = `vitest run --project spec && ${prefix} --import ./tests/cockpit/css-module-helpers.mjs --test --test-reporter=spec 'tests/run/**/*.spec.mjs' 'tests/cockpit/**/*.spec.mjs'`;
   const checks = `${prefix} --test --test-reporter=spec 'tests/checks/*/*.test.mjs'`;
   assert.equal(pkg.scripts?.test, 'pnpm test:spec && pnpm test:checks', 'pnpm test 必须聚合 spec + checks——慢车道不进默认回归');
-  assert.equal(pkg.scripts?.['test:spec'], spec, 'pnpm test:spec 的发现面被改动——`.spec.mjs` 只收 run/cockpit/pack/contracts；vendor 走 test:vendor；checks 走 test:checks');
+  assert.equal(pkg.scripts?.['test:spec'], spec, 'pnpm test:spec 的发现面被改动——`.spec.{ts,tsx}` 走 vitest，`run/cockpit` 过渡期留 node:test；vendor 走 test:vendor；checks 走 test:checks');
   assert.equal(pkg.scripts?.['test:checks'], checks, 'pnpm test:checks 的发现面被改动——只收 tests/checks/*/*.test.mjs');
 });
 
@@ -125,9 +125,8 @@ test('④b test:coverage 与 test:spec 共享同一 TSX 配置（只改一条即
   const coverageCmd = pkg.scripts?.['test:coverage'];
   assert.equal(typeof testCmd, 'string', 'test:spec 命令缺席');
   assert.equal(typeof coverageCmd, 'string', 'test:coverage 命令缺席');
-  // 只钉共享前缀，不复制完整命令：两条命令可以各有 reporter/coverage 旗标，
-  // 但 JSX 运行时配置只能有一个来源（2026-11-04 实证：coverage 缺前缀 → 4 个 views 测试报 React is not defined）。
-  const prefix = testCmd.slice(0, testCmd.indexOf(' --test'));
+  const nodePart = testCmd.slice(testCmd.indexOf('TSX_TSCONFIG_PATH='));
+  const prefix = nodePart.slice(0, nodePart.indexOf(' --test'));
   assert.ok(prefix.includes('TSX_TSCONFIG_PATH='), 'test 命令前缀必须声明 TSX_TSCONFIG_PATH');
   assert.ok(coverageCmd.startsWith(prefix),
     'test:coverage 必须与 test 共享同一 TSX_TSCONFIG_PATH 前缀——否则 pnpm test:coverage 会在 JSX 测试上红，而 pnpm test 绿');

@@ -33,7 +33,7 @@ Status: implemented
    这与 D61 的第 1 条（硬边界住 `ctx.tools.guard`，散文不重复挂载）一致。
 3. **披露与判据同 diff**：双语 README 的 host 级行披露补 `permission` 收窄（`readme-bilingual`
    门禁要求；`plugins` 安装者必须知道整个 profile 的权限面被改动）；新契约测试
-   `tests/pack/contract/permission-surface.spec.mjs` 把①行在场、②无全权预设、③缺省
+   `tests/pack/contract/permission-surface.spec.ts` 把①行在场、②无全权预设、③缺省
    `workspace-write`、④pack 全部 YAML 取值零处 `danger-full-access` 钉成机械判据。
 
 ## Alternatives considered
@@ -50,8 +50,8 @@ Status: implemented
 
 ## Verification
 
-- **红证（修复前实跑）**：`node --import tsx/esm --test tests/pack/guards/guards-effect.spec.mjs
-  tests/pack/contract/permission-surface.spec.mjs` → guards ⑥ 红（`false !== true`：
+- **红证（修复前实跑）**：`node --import tsx/esm --test tests/pack/guards/guards-effect.spec.ts
+  tests/pack/contract/permission-surface.spec.ts` → guards ⑥ 红（`false !== true`：
   危险升级未被拦），permission-surface ①②③ 红（`permission` 行缺席、`defaultPreset=undefined`）。
 - **绿证（修复后实跑）**：同一命令 10/10 绿（guards ①–⑥ + permission-surface ①–④）；
   `tests/pack/contract/*.spec.mjs` 全绿；`pnpm typecheck` 0 error；`pnpm lint` 0 warning / 0 error；

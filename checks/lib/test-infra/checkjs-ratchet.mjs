@@ -40,9 +40,6 @@ export const INCLUDE_ROOTS = ['tests/run', 'tests/pack', 'tests/checks', 'tests/
  * 允许豁免 ≠ 免检：登记件必须真实存在且**确实仍有诊断**（清偿后必须从本表删除），防空转由 tests-typecheck 断言。
  */
 export const PLANE_EXEMPT = new Map([
-  ['tests/vendor/export-shape.vendor.spec.mjs', 'vendor 源面：跑根 tsconfig，不是本面'],
-  ['tests/vendor/loader-composition.vendor.spec.mjs', 'vendor 源面：跑根 tsconfig，不是本面'],
-  ['tests/pack/contract/method-library-tool-hmr.spec.mjs', 'Cordis 服务增强（ctx.tools / ctx.sessionProjections）：.mjs 不能 import type'],
   ['checks/smoke/fetch-fallback.e2e.mjs', 'Cordis 服务增强（ctx.web）：.mjs 不能 import type'],
 ]);
 

@@ -212,10 +212,10 @@ DSH 最接近的替代物是**全仓语法守卫**：`vendor/dsh/scripts/verify-
 | `tests/run/gates/review-readiness.spec.mjs` | 233 / 21 | 例子集合 | 边界表、同源对账 | **生成矩阵**（唯一没有的，见 B.1） |
 | `tests/cockpit/lib/method-library/library-fold.spec.mjs` | 507 / 41 | 例子集合（夹具电池） | 边界表、单点 round-trip | **语法变体笛卡尔 + fold⇄write 同源**（见 B.2） |
 | `tests/run/gates/node-gate-witness.spec.mjs` | 433 / 29 | 状态交错 | 消费者清单、假绿 oracle | **时刻×绑定的组合矩阵**（见 B.3） |
-| `tests/contracts/verdict-conformance.spec.mjs` | 89 / 5 | **不变量 + 笛卡尔矩阵** | 边界表 | **编码变体**（BOM/CRLF/U+3000 不在矩阵里，见 B.4） |
-| `tests/contracts/present-version-conformance.spec.mjs` | 49 / 4 | 不变量 | 同源对账 | **输入空间**（present 条数×路径形态×事件序，见 B.5） |
+| `tests/contracts/verdict-conformance.spec.ts` | 89 / 5 | **不变量 + 笛卡尔矩阵** | 边界表 | **编码变体**（BOM/CRLF/U+3000 不在矩阵里，见 B.4） |
+| `tests/contracts/present-version-conformance.spec.ts` | 49 / 4 | 不变量 | 同源对账 | **输入空间**（present 条数×路径形态×事件序，见 B.5） |
 | `tests/run/harness/replay-request.spec.mjs` | 360 / 22 | 同源对账 | 假绿 oracle、消费者清单 | **归一化边界的对偶矩阵**（见 B.6） |
-| `tests/pack/contract/method-library-io.spec.mjs` | 102 / 7 | 路径/形态矩阵 | 状态交错 | **空格/unicode/超长 + 读写同源显式对账**（见 B.7） |
+| `tests/pack/contract/method-library-io.spec.ts` | 102 / 7 | 路径/形态矩阵 | 状态交错 | **空格/unicode/超长 + 读写同源显式对账**（见 B.7） |
 | `tests/run/harness/run-lock.spec.mjs` | 63 / 4 | 状态交错 | 边界表 | **跨进程真并发 + pid 复用长龄**（见 B.8） |
 
 ### B.1 `review-readiness.spec.mjs` —— 例子集合 + 跨实现对账，缺矩阵
@@ -235,7 +235,7 @@ DSH 最接近的替代物是**全仓语法守卫**：`vendor/dsh/scripts/verify-
 「同行两个判定，谁说了算」，输入空间 = (位置) × (值) × (散文前导) × (包裹形态)。
 现有 21 例覆盖了这个空间的**约 8 个点**，且全部来自三张卡的报告行。
 
-**这个缺口现在被补上了，但补在另一个文件里**：`tests/contracts/verdict-conformance.spec.mjs:68-88`
+**这个缺口现在被补上了，但补在另一个文件里**：`tests/contracts/verdict-conformance.spec.ts:68-88`
 就是那个矩阵。所以真实状态是「**矩阵存在，但与 21 例的回归集分居两个文件、两套命名**」——
 搜索「readiness」的人会命中前者，搜索「不变量」的人命中后者，两者互不指认。
 这是组织缺口不是能力缺口，修法成本 ≈ 两行交叉引用。
@@ -657,7 +657,7 @@ test('负控：<邻近形态> 必被拒', () => { assert.equal(judge(NEIGHBOR), 
 因为自然语言里"引用"的表达是开放的，任何关键词白名单都是对开放集合的有限枚举。
 类名 = **「仲裁依据必须是结构位置，不能是词法特征」**。
 
-**守卫**（`tests/contracts/verdict-conformance.spec.mjs`，已在位）：
+**守卫**（`tests/contracts/verdict-conformance.spec.ts`，已在位）：
 
 ```
 不变量① 结构位置 → 采用（9 种装饰前缀 × 2 值的笛卡尔）           :16-25
@@ -765,7 +765,7 @@ test('负控：带未识别后缀的标题 → upsert 抛错，而不是新建',
 |---|---|---|
 | **矩阵剧场** | 很多行，但改一个 `if` 只让一格红——等价于「一条路径 + 多维装饰」 | 判据：给矩阵每格标注它走的分支；若 > 80% 的格落在同一分支，砍维。`verdict-conformance:72-80` 的 32 格里真正分支只有 2 个（`lead === ''` / 否则），所以它的价值在**负控与期望生成规则**，不在格数——认清这一点才不会继续加维 |
 | **过拟合报出的输入** | 修复提交里新增的用例，全部取自带 BUG 卡的症状表 | **BUG-141 → 150** 是教科书案例：141 的修复把关键词表从 6 个扩到 8 个，新增的两个词正是 141 报告里的「现在/新判定」；150 的四种措辞一个都不在表内。修法 = 类级规则（结构位置），不是扩表 |
-| **把实现当行为** | 断言的对象是源码文本/正则/结构，而非运行结果 | `tests/pack/contract/export-shape.spec.mjs:24`（对源文本 `doesNotMatch(/export\s+default/)`）——它的失效形态已在 `special-topics.md §1.3` 登记。另一类是「断言渲染出的字符串」，但 `library-fold.spec.mjs:391` 断 `renderLibraryEntry` 的输出格式，这是**与 Lead 的契约**（skill 契约要求该形态），不算反模式——**区分标准：这段文本有外部消费者吗** |
+| **把实现当行为** | 断言的对象是源码文本/正则/结构，而非运行结果 | `tests/pack/contract/export-shape.spec.ts:24`（对源文本 `doesNotMatch(/export\s+default/)`）——它的失效形态已在 `special-topics.md §1.3` 登记。另一类是「断言渲染出的字符串」，但 `library-fold.spec.mjs:391` 断 `renderLibraryEntry` 的输出格式，这是**与 Lead 的契约**（skill 契约要求该形态），不算反模式——**区分标准：这段文本有外部消费者吗** |
 | **夹具迁就谓词** | 修复一并改了夹具，使判据「看起来」通过 | test-asset-fence 的 S0 明确拒绝了这条路：`run-accept` 第 ⑦ 段红的原因是夹具创建了 `review/` 却没有 `review/readiness.json`，**没有**去放宽 `readinessOfSources`，也没有改 `## readiness: PASS` 标题（`_backlog/_archived/settled_issues/2026-11-13-test-asset-fence.md` §方案与取舍：「不改标题：`terminalReadiness` 会剥 `##` 读成 PASS，改标题是误诊」） |
 | **归一化凑绿** | 为了让新录制/新环境通过，给比较器加 replace | `checks/lib/shared/replay-request.mjs:23` 已把这条堵死（persona 归一化**清零**，而不是「加一条 replace」）；`snapshots/README.md` 写「只许重写、不许放宽比对」；反面教材 = `vendor/dsh/docs/postmortem/0002-js-expression-disabled-filesystem-tools.md`（refresh 把 `UNKNOWN_TOOL` 当成新金标准，「A snapshot refresh is fixture production, not correctness review」） |
 | **只交付绿** | 没有红过的守卫 | `guard-red-record` 门禁就是为这条存在的（`f-repo.mjs:129-184`）。注意门禁自己声明了边界：「它不制造回归不跑测试，故**不证明留证是真的**」——留证写了但假，门禁看不出。**这是本仓唯一无法机械化的诚实缺口，必须靠人复现一次** |
