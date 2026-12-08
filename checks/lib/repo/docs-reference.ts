@@ -36,9 +36,47 @@ function walkFiles(dir: string, extRe: RegExp, out: string[] = []): string[] {
   return out
 }
 
+/** JSON 记录判据（非对象，含数组 → false）：外部 JSON 先收窄再读字段，不把 `any` 带进来。 */
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return value !== null && typeof value === 'object' && !Array.isArray(value)
+}
+
+/** 记录视图（非对象 → null），供可选字段（engines / dsh / bin / exports）读取。 */
+function asRecord(value: unknown): Record<string, unknown> | null {
+  return isRecord(value) ? value : null
+}
+
+/** 读 JSON 文件并要求顶层是对象（畸形即 fail-loud）。 */
+function readJsonRecord(path: string, label: string): Record<string, unknown> {
+  const parsed: unknown = JSON.parse(readFileSync(path, 'utf8'))
+  const record = asRecord(parsed)
+  if (record === null) throw new Error(`${label} 顶层不是 JSON 对象：${path}`)
+  return record
+}
+
+/** 显式序列化：字符串原样，标量按值，其余结构走 JSON（避免 `[object Object]`）。 */
+function scalarText(value: unknown): string {
+  if (typeof value === 'string') return value
+  if (typeof value === 'number' || typeof value === 'boolean' || typeof value === 'bigint') return String(value)
+  if (value === undefined || value === null) return ''
+  return JSON.stringify(value)
+}
+
+/** 读字符串列表（缺席 = 空列表；异型项 fail-loud，不静默丢弃）。 */
+function stringListOf(value: unknown, label: string): readonly string[] {
+  if (value === undefined) return []
+  if (!Array.isArray(value)) throw new Error(`${label} 必须是字符串数组`)
+  const out: string[] = []
+  for (const item of value) {
+    if (typeof item !== 'string') throw new Error(`${label} 必须是字符串数组`)
+    out.push(item)
+  }
+  return out
+}
+
 /** 转义表格单元格并清理会误触 live 文档门禁的符号（竖线、反引号、换行）。 */
 function cellText(raw: unknown, maxLen = 120): string {
-  const cleaned = String(raw ?? '')
+  const cleaned = scalarText(raw)
     .replace(/\s+/g, ' ')
     .replace(/`/g, '')
     .replace(/\|/g, '\\|')
@@ -86,9 +124,14 @@ function parsePatchSummary(filePath: string) {
 /** 渲染 docs/reference/package-catalog.generated.md（全量扫描 packages/deep-research-pack）。 */
 export function renderPackageCatalog(root: string): string {
   const pack = join(root, 'packages', 'deep-research-pack')
-  const pkg = JSON.parse(readFileSync(join(pack, 'package.json'), 'utf8'))
+  const pkg = readJsonRecord(join(pack, 'package.json'), 'packages/deep-research-pack/package.json')
   const cordisYml = readFileSync(join(pack, 'cordis.patch.yml'), 'utf8')
   const keysTs = readFileSync(join(pack, 'src', 'client', 'contract', 'keys.ts'), 'utf8')
+  const engines = asRecord(pkg.engines)
+  const dshClient = asRecord(asRecord(pkg.dsh)?.client)
+  const dshBundle = asRecord(asRecord(pkg.dsh)?.bundle)
+  const bin = asRecord(pkg.bin)
+  const exportsMap = asRecord(pkg.exports)
 
   const lines = [
     '# Package Catalog（`dsh-deep-research-pack`）',
@@ -101,12 +144,12 @@ export function renderPackageCatalog(root: string): string {
     '',
     '| 字段 | 值 |',
     '|---|---|',
-    `| 包名 | \`${pkg.name}\` |`,
-    `| 版本 | \`${pkg.version}\` |`,
-    `| DSH 兼容范围（\`engines.dsh\`） | \`${String(pkg.engines?.dsh ?? '—').replace(/\|/g, '\\|')}\` |`,
-    `| Node 范围（\`engines.node\`） | \`${String(pkg.engines?.node ?? '—').replace(/\|/g, '\\|')}\` |`,
-    `| Client 平台 | \`${pkg.dsh?.client?.platform ?? '—'}\` |`,
-    `| 只读诊断 CLI（\`bin\`） | ${Object.entries(pkg.bin ?? {}).map(([k, v]) => `\`${k}\` → \`packages/deep-research-pack/${String(v).replace(/^\.\//, '')}\``).join('、') || '—'} |`,
+    `| 包名 | \`${cellText(pkg.name)}\` |`,
+    `| 版本 | \`${cellText(pkg.version)}\` |`,
+    `| DSH 兼容范围（\`engines.dsh\`） | \`${cellText(engines?.dsh).replace(/\|/g, '\\|')}\` |`,
+    `| Node 范围（\`engines.node\`） | \`${cellText(engines?.node).replace(/\|/g, '\\|')}\` |`,
+    `| Client 平台 | \`${cellText(dshClient?.platform)}\` |`,
+    `| 只读诊断 CLI（\`bin\`） | ${Object.entries(bin ?? {}).map(([k, v]) => `\`${k}\` → \`packages/deep-research-pack/${scalarText(v).replace(/^\.\//, '')}\``).join('、') || '—'} |`,
     '',
     '## Exports',
     '',
@@ -114,16 +157,16 @@ export function renderPackageCatalog(root: string): string {
     '|---|---|---|',
   ]
 
-  for (const [sub, spec] of Object.entries(pkg.exports ?? {})) {
+  for (const [sub, spec] of Object.entries(exportsMap ?? {})) {
     const specObj = isExportsEntry(spec) ? spec : null
-    const def = typeof spec === 'string' ? spec : String(specObj?.default ?? '—')
-    const types = specObj !== null && specObj.types ? `\`${String(specObj.types)}\`` : '—'
+    const def = typeof spec === 'string' ? spec : scalarText(specObj?.default ?? '—')
+    const types = specObj !== null && specObj.types ? `\`${scalarText(specObj.types)}\`` : '—'
     lines.push(`| \`${sub}\` | \`${def}\` | ${types} |`)
   }
 
   lines.push('', '## Bundle Patch 声明', '', '### `dsh.bundle.patch` 列表', '')
-  for (const rel of pkg.dsh?.bundle?.patch ?? []) {
-    lines.push(`- \`packages/deep-research-pack/${String(rel).replace(/^\.\//, '')}\``)
+  for (const rel of stringListOf(dshBundle?.patch, 'package.json dsh.bundle.patch')) {
+    lines.push(`- \`packages/deep-research-pack/${rel.replace(/^\.\//, '')}\``)
   }
 
   const replaceIds = [...cordisYml.matchAll(/^- id:\s*([a-z0-9-]+)\s*$/gm)].map(m => m[1])
@@ -165,7 +208,7 @@ export function renderPackageCatalog(root: string): string {
   }
 
   lines.push('', '## Client 注入依赖（`dsh.client.inject`）', '')
-  for (const dep of pkg.dsh?.client?.inject ?? []) {
+  for (const dep of stringListOf(dshClient?.inject, 'package.json dsh.client.inject')) {
     lines.push(`- \`${dep}\``)
   }
 
@@ -376,8 +419,8 @@ export function commandsDocProblems(root: string): string[] {
     problems.push('docs/reference/commands.md 缺席——pnpm 命令字典正本')
     return problems
   }
-  const pkg = JSON.parse(readFileSync(pkgPath, 'utf8'))
-  const scripts = Object.keys(pkg.scripts ?? {}).sort()
+  const pkg = readJsonRecord(pkgPath, 'package.json')
+  const scripts = Object.keys(asRecord(pkg.scripts) ?? {}).sort()
   if (scripts.length === 0) {
     problems.push('package.json scripts 为空（防空语料）')
     return problems

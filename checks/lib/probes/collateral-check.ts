@@ -41,7 +41,7 @@ export function snapshotDirectoryHashes(rootDir: string, opts: { ignorePrefixes?
  * @param p 任意路径形态（反斜杠 / `./` 前缀会被归一）。
  */
 export function normalizeRelativePath(p: string): string {
-  return posix.normalize(String(p ?? '').replaceAll('\\', '/').replace(/^(?:\.\/)+/, ''))
+  return posix.normalize(p.replaceAll('\\', '/').replace(/^(?:\.\/)+/, ''))
 }
 
 /** `evaluateWorkspaceCollateral` 的入参（快照哈希 + 允许产出集 + 会话声明的变更集）。 */
@@ -128,7 +128,7 @@ function changedPathOf(item: unknown): string {
 export function extractWorkspaceChangePathsFromLog(sessionLogText: string, cwdPrefix = ''): string[] {
   const out = new Set<string>()
   const normRoot = cwdPrefix === '' ? '' : normalizeRelativePath(cwdPrefix).replace(/\/$/, '')
-  for (const line of String(sessionLogText ?? '').split('\n')) {
+  for (const line of sessionLogText.split('\n')) {
     if (!line.includes('"workspace/changes"')) continue
     try {
       const ev: unknown = JSON.parse(line)

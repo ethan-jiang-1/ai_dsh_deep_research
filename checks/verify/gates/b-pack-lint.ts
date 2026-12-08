@@ -44,7 +44,7 @@ export function runPackLint() {
   for (const args of runs) {
     const r = spawnSync(process.execPath, args, { cwd: ROOT, encoding: 'utf8' })
     if (r.status !== 0) {
-      const detail = `${r.stdout ?? ''}\n${r.stderr ?? ''}`.trim().split('\n').slice(0, 12).join('\n')
+      const detail = `${r.stdout}\n${r.stderr}`.trim().split('\n').slice(0, 12).join('\n')
       fail(gate, `oxlint 检查失败（exit ${String(r.status)}）：\n${detail}`)
       return;
     }

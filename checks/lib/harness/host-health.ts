@@ -131,7 +131,7 @@ export function isHostUnhealthyVerdict(
   if (!hasFailures) return false
   if (!hostHealth?.unhealthy) return false
   const limits = { ...HOST_HEALTH_THRESHOLDS, ...thresholds }
-  const freeMB = hostHealth?.freeMB
+  const freeMB = hostHealth.freeMB
   const memoryExhausted = typeof freeMB !== 'number' || !Number.isFinite(freeMB) || freeMB < limits.minFreeMB
   return connectionDeath || pageLost || memoryExhausted
 }

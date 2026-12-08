@@ -17,6 +17,15 @@ import { lensDeclarationOf } from './findings-core.ts'
 import { createHash } from 'node:crypto'
 import { isActivePlanNode, type PlanIndex, type PlanNode } from '../../../packages/deep-research-pack/src/lib/plan/plan-index.ts'
 
+/** `unknown` → 文本：字符串原样；原始值走 `String`；null/undefined 空串；对象显式 JSON 序列化
+ *  （`String({})` 会静默给 `[object Object]`，schema 报错信息不能这么吞证据）。 */
+const textOf = (value: unknown): string => {
+  if (typeof value === 'string') return value
+  if (typeof value === 'number' || typeof value === 'boolean' || typeof value === 'bigint') return String(value)
+  if (value === null || value === undefined) return ''
+  return JSON.stringify(value)
+}
+
 /** 本工具的 Protocol schema 版本（整数契约）。 */
 export const PROTOCOL_SCHEMA = 1
 
@@ -219,13 +228,13 @@ export function decisionsProtocolVersionOf(questionText: unknown): number | null
 
 /** 文本中第一个 `protocol: vN` 的 N；缺席 → null。 */
 export function protocolVersionIn(text: unknown): number | null {
-  const match = /protocol\s*[:：]\s*v(\d+)/i.exec(String(text ?? ''))
+  const match = /protocol\s*[:：]\s*v(\d+)/i.exec(textOf(text))
   return match === null ? null : Number(match[1])
 }
 
 /** 取一个 markdown 二级节（从标题行到下一个 `## `）；缺席 → null。 */
 export function sectionOf(text: unknown, heading: RegExp): string | null {
-  const source = String(text ?? '')
+  const source = textOf(text)
   const lines = source.split(/\r?\n/)
   const start = lines.findIndex(line => heading.test(line))
   if (start === -1) return null
@@ -237,7 +246,7 @@ export function sectionOf(text: unknown, heading: RegExp): string | null {
 /** plan 的「头」= 首个 `## ` 之前的文本（标题/引用块/头部列表项）；无 `##` → 全文。
  *  「头字段」判据必须走这里：全文搜索会让正文提及冒充头部（BUG-053）。 */
 export function headerBlockOf(text: unknown): string {
-  const lines = String(text ?? '').split(/\r?\n/)
+  const lines = textOf(text).split(/\r?\n/)
   const end = lines.findIndex(line => /^##\s/.test(line))
   return (end === -1 ? lines : lines.slice(0, end)).join('\n')
 }
@@ -261,7 +270,7 @@ export function depthsTextOf(depths: unknown): string {
  *  其余形态（三 token 生成器写法 L1–L2–L3、显式集合 `L0 / L2`）= token 集合。
  *  非连续集合必须写显式集合；把 L0 / L2 写成 L0–L2 会按区间读成 {L0,L1,L2} → 判红（fail-loud）。 */
 export function depthsOfText(text: unknown): Set<string> | null {
-  const span = /L[0-3](?:\s*(?:[–-]|\/|、|,|，)\s*L[0-3])*/i.exec(String(text ?? ''))?.[0]
+  const span = /L[0-3](?:\s*(?:[–-]|\/|、|,|，)\s*L[0-3])*/i.exec(textOf(text))?.[0]
   if (span === undefined) return null
   const tokens = [...new Set([...span.matchAll(/L[0-3]/gi)].map(match => match[0].toUpperCase()))]
   if (tokens.length === 0) return null
@@ -281,7 +290,7 @@ export function depthsOfText(text: unknown): Set<string> | null {
  *  - unparsable：看起来像 lens 声明（列表符 + lenses + 冒号）但读不出 `[...]` 的行。
  *  列表符接受 `-` / `*` / `+`、前导缩进、大小写 `Lenses`——Markdown 变体不得静默计 0。 */
 export function lensScanOf(topicsText: unknown): LensScan {
-  const text = String(topicsText ?? '').replace(/<!--[\s\S]*?-->/g, '')
+  const text = textOf(topicsText).replace(/<!--[\s\S]*?-->/g, '')
   const ids: string[] = []
   const unparsable: string[] = []
   let cells = 0
@@ -344,7 +353,7 @@ export function waveCountOf(index: PlanIndex | null | undefined): number | null 
 
 /** audit 文本中当前版本行的 design_sha256；缺席 → null。 */
 export function auditHashOf(auditText: unknown, version: unknown): string | null {
-  const match = new RegExp(`v${Number(version)}\\s+design_sha256=([0-9a-f]{64})`, 'i').exec(String(auditText ?? ''))
+  const match = new RegExp(`v${Number(version)}\\s+design_sha256=([0-9a-f]{64})`, 'i').exec(textOf(auditText))
   return match?.[1] ?? null
 }
 
@@ -364,7 +373,7 @@ export function validateProtocol(protocol: unknown): ProtocolFinding[] {
     out.push(red('protocol-schema', 'approved_at 必须是 null 或 ISO 时间'))
   }
   if (protocol.approval_basis !== null && !includesValue(APPROVAL_BASES, protocol.approval_basis)) {
-    out.push(red('protocol-schema', `approval_basis 不在闭集：${String(protocol.approval_basis)}`))
+    out.push(red('protocol-schema', `approval_basis 不在闭集：${textOf(protocol.approval_basis)}`))
   }
   validateMethod(out, protocol.method)
   validateSourceScope(out, protocol.source_scope)
@@ -399,7 +408,7 @@ function validateMethod(out: ProtocolFinding[], method: unknown): void {
   if (method.library_name !== null && !isNonEmptyString(method.library_name)) {
     out.push(red('protocol-schema', 'library_name 必须是 null 或非空字符串'))
   }
-  if (method.library_fields_sha256 !== null && !SHA256.test(String(method.library_fields_sha256))) {
+  if (method.library_fields_sha256 !== null && !SHA256.test(textOf(method.library_fields_sha256))) {
     out.push(red('protocol-schema', 'library_fields_sha256 必须是 null 或 64 位 hex'))
   }
   checkKeys(out, method.fields, METHOD_FIELDS, 'method-fields', 'method.fields ')
@@ -446,7 +455,7 @@ function validateSourceScope(out: ProtocolFinding[], scope: unknown): void {
     for (const host of list) if (!HOST.test(host)) out.push(red('source-scope', `${key} 只收 host（不带 scheme/path）：${host}`))
   }
   const recency = scope.recency
-  if (recency !== null && recency !== 'as-of-capture' && !RECENCY.test(String(recency)) && !RECENCY_RANGE.test(String(recency))) {
+  if (recency !== null && recency !== 'as-of-capture' && !RECENCY.test(textOf(recency)) && !RECENCY_RANGE.test(textOf(recency))) {
     out.push(red('source-scope', 'recency 必须是 null / as-of-capture / \\d+(d|w|m|y) / YYYY-MM/YYYY-MM'))
   }
   const language = scope.language

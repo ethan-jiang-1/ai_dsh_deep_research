@@ -22,6 +22,26 @@ interface LaneEntry {
   args?: string[]
 }
 
+/** registry 条目中车道选择要读的字段（其余字段不参与判定，原样透传）。 */
+interface RegistryEntryShape {
+  lane?: string
+  tier?: string
+}
+
+/** `JSON.parse` 结果 → 条目映射；形状不符 → false（调用方 fail-loud，不做类型断言）。 */
+function isRegistryShape(value: unknown): value is Record<string, RegistryEntryShape> {
+  if (value === null || typeof value !== 'object' || Array.isArray(value)) return false
+  return Reflect.ownKeys(value).every((key) => {
+    if (typeof key !== 'string') return false
+    const entry: unknown = Reflect.get(value, key)
+    if (entry === null || typeof entry !== 'object' || Array.isArray(entry)) return false
+    const laneOfEntry: unknown = Reflect.get(entry, 'lane')
+    const tierOfEntry: unknown = Reflect.get(entry, 'tier')
+    return (laneOfEntry === undefined || typeof laneOfEntry === 'string')
+      && (tierOfEntry === undefined || typeof tierOfEntry === 'string')
+  })
+}
+
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..')
 const lane = process.argv[2]
 const includeDevOnly = process.argv.includes('--all')
@@ -34,8 +54,11 @@ const scope: { lane?: string, only?: string } = {}
 if (lane !== undefined) scope.lane = lane
 if (only !== undefined) scope.only = only
 let entries: LaneEntry[] = []
-try { entries = selectSmokeLane(JSON.parse(readFileSync(join(ROOT, 'checks', 'smoke', 'registry.json'), 'utf8')), { ...scope, includeDevOnly }) }
-catch (error) { console.error(`run-lane: ${error instanceof Error ? error.message : String(error)}`); process.exit(EXIT.NOT_RUN) }
+try {
+  const registry: unknown = JSON.parse(readFileSync(join(ROOT, 'checks', 'smoke', 'registry.json'), 'utf8'))
+  if (!isRegistryShape(registry)) throw new TypeError('registry.json 顶层必须是 { 文件名: 条目 } 映射（lane/tier 为字符串或缺席）')
+  entries = selectSmokeLane(registry, { ...scope, includeDevOnly })
+} catch (error) { console.error(`run-lane: ${error instanceof Error ? error.message : String(error)}`); process.exit(EXIT.NOT_RUN) }
 if (entries.length === 0) { console.error(noMatchMessage(scope)); process.exit(EXIT.NOT_RUN) }
 if (listOnly) { for (const entry of entries) console.log(`${entry.file}\t${entry.tier ?? ''}\t${entry.cost ?? ''}`); process.exit(EXIT.PASS) }
 

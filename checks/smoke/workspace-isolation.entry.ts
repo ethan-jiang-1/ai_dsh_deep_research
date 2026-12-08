@@ -24,6 +24,14 @@ const check = (ok: boolean, label: string, detail = ''): void => {
   if (!ok) failures.push(label)
 }
 
+/** 未类型化 verdict 的 `level` 字段：非对象/字段缺席/非字符串 → null（`in` 收窄，不 cast）。 */
+const levelOf = (value: unknown): string | null =>
+  value !== null && typeof value === 'object' && 'level' in value && typeof value.level === 'string' ? value.level : null
+
+/** 未类型化 verdict 的 `url` 字段：非对象/字段缺席/非字符串 → null。 */
+const urlOf = (value: unknown): string | null =>
+  value !== null && typeof value === 'object' && 'url' in value && typeof value.url === 'string' ? value.url : null
+
 if (!process.env.DSH_HOME) { console.error('workspace-isolation.entry: 需要 DSH_HOME（先 source tools/env.sh）'); process.exit(2) }
 if (!existsSync(join(ROOT, 'vendor', 'dsh', 'apps', 'cli', 'src', 'bin.ts'))) { console.error('workspace-isolation.entry: vendor/dsh 不在位——未跑 ≠ 通过'); process.exit(2) }
 
@@ -90,19 +98,23 @@ try {
       cwd: ROOT, encoding: 'utf8', env: envFor(inst), timeout: 300_000,
     })
     const verdictPath = join(inst.state, 'run-driver-verdict.json')
-    let verdict = null
+    let verdict: unknown = null
     try { verdict = JSON.parse(readFileSync(verdictPath, 'utf8')) } catch {}
-    check(driver.status === 0 && verdict?.level === 'GREEN', `${inst.id} 独立通道 GREEN`, (driver.stderr || driver.stdout || '').slice(-400))
-    if (driver.status !== 0 || verdict?.level !== 'GREEN') continue
+    const verdictLevel = levelOf(verdict)
+    check(driver.status === 0 && verdictLevel === 'GREEN', `${inst.id} 独立通道 GREEN`, (driver.stderr || driver.stdout || '').slice(-400))
+    if (driver.status !== 0 || verdictLevel !== 'GREEN') continue
     started.push(inst)
 
-    let token = null
-    try { token = new URL(verdict.url).searchParams.get('token') } catch {}
+    let token: string | null = null
+    try {
+      const verdictUrl = urlOf(verdict)
+      token = verdictUrl === null ? null : new URL(verdictUrl).searchParams.get('token')
+    } catch {}
     check(typeof token === 'string' && token.length > 0, `${inst.id} 从 verdict 取 token`)
     const kick = spawnSync(process.execPath, [join(ROOT, 'tools', 'channel', 'run-kickoff.ts'), '--port', String(inst.port), '--token', token ?? ''], {
       cwd: ROOT, encoding: 'utf8', env: { ...envFor(inst), DSH_HOME: inst.home }, timeout: 120_000,
     })
-    const sessionId = (kick.stdout ?? '').trim().split('\n').filter(Boolean).at(-1) ?? ''
+    const sessionId = kick.stdout.trim().split('\n').filter(Boolean).at(-1) ?? ''
     check(kick.status === 0 && /^[0-9A-Za-z_-]{8,}$/.test(sessionId), `${inst.id} 建会话`, (kick.stderr || '').slice(-400))
     inst.sessionId = sessionId
     let dir = null

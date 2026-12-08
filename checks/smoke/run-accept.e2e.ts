@@ -32,6 +32,35 @@ const check = (ok: boolean, label: string, detail = ''): void => {
   console.log(`${ok ? 'PASS' : 'FAIL'}  ${label}${ok || !detail ? '' : ` — ${detail}`}`)
   if (!ok) failures.push(label)
 }
+/** JSON 记录守卫（夹具/回执 JSON 形状不可信：只判顶层对象形态，字段由调用方按需读）。 */
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return value !== null && typeof value === 'object' && !Array.isArray(value)
+}
+
+/** 读 JSON 文件并收窄为记录（本件自己写的夹具；形态不符 = 本件 bug，fail-loud）。 */
+function readJsonRecord(path: string): Record<string, unknown> {
+  const value: unknown = JSON.parse(readFileSync(path, 'utf8'))
+  if (!isRecord(value)) throw new TypeError(`run-accept.e2e: ${path} 顶层不是 JSON 对象`)
+  return value
+}
+
+/** 记录字段（非对象/字段缺席 → undefined）。 */
+const fieldOf = (value: unknown, key: string): unknown =>
+  value !== null && typeof value === 'object' && key in value ? Reflect.get(value, key) : undefined
+
+/** 回执的 present.path（嵌套两层；任一层缺席 → undefined）。 */
+const presentPathOf = (record: unknown): unknown => fieldOf(fieldOf(record, 'present'), 'path')
+
+/** manifest.files 里登记的路径清单（非数组/非对象条目跳过）。 */
+const manifestFilePathsOf = (manifest: unknown): string[] => {
+  const files: unknown = fieldOf(manifest, 'files')
+  if (!Array.isArray(files)) return []
+  const rows: readonly unknown[] = files
+  return rows
+    .map(row => (isRecord(row) && typeof row.path === 'string' ? row.path : ''))
+    .filter(path => path !== '')
+}
+
 const T0 = Date.parse('2026-10-24T10:00:00+08:00')
 const at = (value: { seq?: number } & Record<string, unknown>, t0 = T0): Record<string, unknown> => ({ ...value, time: t0 + (value.seq ?? 0) * 1000 })
 const runNode = (script: string, args: readonly string[], env: Record<string, string | undefined>) =>
@@ -132,14 +161,14 @@ try {
     writeSession(join(sessions, 'sess', 'session.v4.jsonl'), 'x', WS, join(bundle, 'final', 'v1.md'))
     const first = accept(bundle, sessions)
     check(first.status === 0, '① 绝对 present：run-accept 绿', first.stdout + first.stderr)
-    const delivered = JSON.parse(readFileSync(join(bundle, 'delivered.json'), 'utf8'))
-    check(delivered.present.path === 'drt_x/final/v1.md', '① 回执 present 归一为 drt_x/final/v1.md', JSON.stringify(delivered.present))
+    const delivered = readJsonRecord(join(bundle, 'delivered.json'))
+    check(presentPathOf(delivered) === 'drt_x/final/v1.md', '① 回执 present 归一为 drt_x/final/v1.md', JSON.stringify(fieldOf(delivered, 'present')))
     check(readFileSync(join(bundle, 'acceptance.md'), 'utf8').includes('drt_x/final/v1.md'), '① acceptance 用相对标签')
     check(!JSON.stringify(delivered).includes(WS), '① 回执不含本机绝对路径')
     check(runNode(HYGIENE, [bundle], env()).status === 0, '① path-hygiene 干净')
     check(runNode(SECRET, [bundle], env()).status === 0, '① secret-scan 干净')
-    const firstManifest: { files: Array<{ path: string }> } = JSON.parse(readFileSync(join(bundle, 'manifest.json'), 'utf8'))
-    check(firstManifest.files.some(f => f.path === 'delivered.json'), '① manifest 登记 delivered.json')
+    const firstManifest = readJsonRecord(join(bundle, 'manifest.json'))
+    check(manifestFilePathsOf(firstManifest).includes('delivered.json'), '① manifest 登记 delivered.json')
     const second = accept(bundle, sessions)
     check(second.status === 0, '② 同一 bundle 第二次 run-accept 仍绿（幂等）', second.stdout + second.stderr)
   }
@@ -185,20 +214,21 @@ try {
     writeSession(join(sessions, 'sess', 'session.v4.jsonl'), 'schema2', WS, join(bundle, 'final', 'v1.md'))
     const result = accept(bundle, sessions)
     check(result.status === 0, '⑥ schema run：run-accept 绿', result.stdout.slice(-400))
-    const manifest = JSON.parse(readFileSync(join(bundle, 'manifest.json'), 'utf8'))
-    check(manifest.schema === 2, '⑥ manifest 记 schema=2', JSON.stringify(manifest.schema))
-    check(manifest.contract === '2026-10-24', '⑥ manifest 日期取 created（不是空串）', JSON.stringify(manifest.contract))
-    check(JSON.parse(readFileSync(join(bundle, 'delivered.json'), 'utf8')).present.path === 'drt_schema2/final/v1.md', '⑥ schema run 回执 present 相对化')
+    const manifest = readJsonRecord(join(bundle, 'manifest.json'))
+    check(fieldOf(manifest, 'schema') === 2, '⑥ manifest 记 schema=2', JSON.stringify(fieldOf(manifest, 'schema')))
+    check(fieldOf(manifest, 'contract') === '2026-10-24', '⑥ manifest 日期取 created（不是空串）', JSON.stringify(fieldOf(manifest, 'contract')))
+    check(presentPathOf(readJsonRecord(join(bundle, 'delivered.json'))) === 'drt_schema2/final/v1.md', '⑥ schema run 回执 present 相对化')
     // repair × 整数契约：把回执写坏成绝对路径后再修——repair 也走 evidence-audit，必须赶在补证据之前。
     const deliveredPath = join(bundle, 'delivered.json')
-    const badReceipt = JSON.parse(readFileSync(deliveredPath, 'utf8'))
-    badReceipt.present = { ...badReceipt.present, path: join(bundle, 'final', 'v1.md') }
-    writeFileSync(deliveredPath, `${JSON.stringify(badReceipt, null, 2)}\n`)
+    const badReceipt = readJsonRecord(deliveredPath)
+    const badPresent = fieldOf(badReceipt, 'present')
+    const nextPresent = { ...(isRecord(badPresent) ? badPresent : {}), path: join(bundle, 'final', 'v1.md') }
+    writeFileSync(deliveredPath, `${JSON.stringify({ ...badReceipt, present: nextPresent }, null, 2)}\n`)
     writeFileSync(join(bundle, 'acceptance.md'), '# Acceptance\n')
     const repaired = accept(bundle, sessions, ['--repair'])
     check(repaired.status === 0, '⑥ repair × schema 仍绿', repaired.stdout.slice(-400))
-    check(JSON.parse(readFileSync(deliveredPath, 'utf8')).present.path === 'drt_schema2/final/v1.md', '⑥ repair 后 schema present 相对化')
-    check(JSON.parse(readFileSync(join(bundle, 'manifest.json'), 'utf8')).schema === 2, '⑥ repair 不动 manifest 的 schema 快照')
+    check(presentPathOf(readJsonRecord(deliveredPath)) === 'drt_schema2/final/v1.md', '⑥ repair 后 schema present 相对化')
+    check(fieldOf(readJsonRecord(join(bundle, 'manifest.json')), 'schema') === 2, '⑥ repair 不动 manifest 的 schema 快照')
 
     // schema-scan CLI 的绿面：在验收后补齐"完整 run"必备件（验收前的证据会触发 evidence-audit 对账，
     // 与本断言无关），再让真 CLI 判一次新契约。验收后交付段必须有回执指针（D28）。
@@ -226,8 +256,8 @@ try {
     writeFileSync(join(bundle, 'node-gate.md'), '# Gate\n')
     const result = accept(bundle, sessions, ['--repair'])
     check(result.status === 0, '⑤ --repair 后 run-accept 绿', result.stdout.slice(-400))
-    const delivered = JSON.parse(readFileSync(join(bundle, 'delivered.json'), 'utf8'))
-    check(delivered.present.path === 'drt_repair/final/v1.md', '⑤ repair 后 present 相对化', JSON.stringify(delivered.present))
+    const delivered = readJsonRecord(join(bundle, 'delivered.json'))
+    check(presentPathOf(delivered) === 'drt_repair/final/v1.md', '⑤ repair 后 present 相对化', JSON.stringify(fieldOf(delivered, 'present')))
     check(runNode(HYGIENE, [bundle], env()).status === 0, '⑤ repair 后 path-hygiene 干净')
   }
   // ⑦ claim 契约：claims/verdicts + child 会话齐 → 绿，裁决报告落 review/
@@ -292,9 +322,10 @@ try {
     check(withEvidence.status === 0 || withEvidence.status === 1, '⑩ 带 evidence：CLI 返回判定而非崩溃', withEvidence.stdout.slice(-300))
 
     // 改一个字节 → protocol-changed 红（版本指纹不是装饰；CLI 级反证）。
-    const mutated = JSON.parse(readFileSync(join(bundle, 'protocol.json'), 'utf8'))
-    mutated.output.audience = 'CFO'
-    writeFileSync(join(bundle, 'protocol.json'), `${JSON.stringify(mutated, null, 2)}\n`)
+    const mutated = readJsonRecord(join(bundle, 'protocol.json'))
+    const mutatedOutput = fieldOf(mutated, 'output')
+    const nextOutput = { ...(isRecord(mutatedOutput) ? mutatedOutput : {}), audience: 'CFO' }
+    writeFileSync(join(bundle, 'protocol.json'), `${JSON.stringify({ ...mutated, output: nextOutput }, null, 2)}\n`)
     const drift = runNode(join(ROOT, 'checks', 'run-gates', 'protocol-audit.ts'), [bundle, '--no-write'], env())
     check(drift.status === 1 && /protocol-changed/.test(drift.stdout), '⑩ 改一个字节：protocol-changed 红', drift.stdout.slice(-300))
 

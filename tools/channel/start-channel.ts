@@ -60,6 +60,9 @@ let child: BashProcess | null = null
 let closed: Promise<CloseResult> | null = null
 let logFd: number | null = null
 let stopping: Promise<number> | null = null
+/** 读当前收尾态：CFA 会把主线同步读点窄化成初始字面量 null（异步写发生在事件回调里），
+ *  函数读取拿到声明的 union 类型——运行期语义仍是「现在有没有在收尾」。 */
+const stoppingInFlight = (): Promise<number> | null => stopping
 let handedOff = false
 let ready = false
 let startupTimer: NodeJS.Timeout | null = null
@@ -75,8 +78,8 @@ function clearTimer(timer: NodeJS.Timeout | null): void {
 
 function send(type: string, detail: Record<string, unknown> = {}): Promise<boolean> {
   return new Promise((resolveSend) => {
-    if (!process.connected || typeof process.send !== 'function') return resolveSend(false)
-    try { process.send({ type, generation, ...detail }, error => resolveSend(!error)) }
+    if (!process.connected || typeof process.send !== 'function') { resolveSend(false); return }
+    try { process.send({ type, generation, ...detail }, error => { resolveSend(!error) }) }
     catch { resolveSend(false) }
   })
 }
@@ -303,7 +306,7 @@ async function main(): Promise<number | undefined> {
     })
     proc.once('close', (code, signal) => { childClosed = true; resolveClose({ code, signal }) })
   })
-  proc.stdin.on('error', (error) => { if (stopping === null) void stop(1, `body input failed: ${error.message}`) })
+  proc.stdin.on('error', (error: Error) => { if (stopping === null) void stop(1, `body input failed: ${error.message}`) })
   proc.stdout.on('data', (chunk: Buffer) => {
     try { consumeOutput(chunk, process.stdout, { detectBanner: true }) } catch (error) { void stop(1, `output failed: ${messageOf(error)}`) }
   })
@@ -312,14 +315,15 @@ async function main(): Promise<number | undefined> {
   })
   if (!background) {
     for (const stream of [process.stdout, process.stderr]) {
-      stream.on('error', (error) => { if (stopping === null) void stop(1, `parent output closed: ${error.message}`) })
+      stream.on('error', (error: Error) => { if (stopping === null) void stop(1, `parent output closed: ${error.message}`) })
       stream.on('close', () => { if (stopping === null) void stop(1, 'parent output closed') })
     }
   }
   proc.stdin.end('source "$1"\nshift\nrunBootBody "$@"\n')
   if (mode === 'serve') startupTimer = setTimeout(() => { void stop(1, 'no current-generation banner before startup deadline') }, 120_000)
   const result = await closed
-  if (stopping !== null) return stopping
+  const inFlight = stoppingInFlight()
+  if (inFlight !== null) return inFlight
   if (result.error) return stop(1, `body spawn failed: ${result.error.message}`)
   let exit = result.code ?? (result.signal === 'SIGINT' ? 130 : result.signal === 'SIGTERM' ? 143 : 1)
   if (mode === 'serve' && !ready && exit === 0) exit = 1

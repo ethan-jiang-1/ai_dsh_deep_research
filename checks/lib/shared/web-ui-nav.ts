@@ -168,8 +168,8 @@ export async function typeIntoSessionSearch(page: NavPage, text: string, { settl
   await page.evaluate((t) => {
     const i = Array.from(document.querySelectorAll('input')).find(x => x.getBoundingClientRect().width > 0)
     if (i === undefined) return
-    const setter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value')?.set
-    setter?.call(i, t)
+    const descriptor = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value')
+    descriptor?.set?.call(i, t)
     i.dispatchEvent(new Event('input', { bubbles: true }))
   }, text)
   await page.waitForTimeout(settleMs)
@@ -211,8 +211,8 @@ export async function clickSearchResultByTitle(page: NavPage, title: string, { s
   const clicked = await page.evaluate((t) => {
     const nodes = [...document.querySelectorAll('button,a,div,li,span')]
       .filter(n => n instanceof HTMLElement && n.getClientRects().length > 0 && n.getBoundingClientRect().x < 320)
-      .filter(n => ((n.textContent ?? '').trim()).includes(t))
-      .sort((a, b) => (a.textContent ?? '').length - (b.textContent ?? '').length)
+      .filter(n => n.textContent.trim().includes(t))
+      .sort((a, b) => a.textContent.length - b.textContent.length)
     const target = nodes[0]
     if (!(target instanceof HTMLElement)) return false
     target.click()
@@ -510,7 +510,7 @@ export async function dismissPreviewNotice(page: NavPage): Promise<'absent' | 'u
       return r.width > 0 && r.height > 0 && s.display !== 'none' && s.visibility !== 'hidden'
     }
     const leaves = Array.from(document.querySelectorAll('div,span,h1,h2,strong'))
-    return leaves.some(el => el.children.length === 0 && heading.test((el.textContent ?? '').trim()) && visible(el))
+    return leaves.some(el => el.children.length === 0 && heading.test(el.textContent.trim()) && visible(el))
   }, PREVIEW_NOTICE_HEADING).catch(() => false)
   const cont = page.getByRole('button', { name: new RegExp(`^(${PREVIEW_NOTICE_CONTINUE.join('|')})$`) }).first()
   if (!(await present())) {
@@ -519,7 +519,7 @@ export async function dismissPreviewNotice(page: NavPage): Promise<'absent' | 'u
   }
   if (await cont.isVisible().catch(() => false)) {
     await cont.click({ timeout: 6_000 }).catch(() => {})
-    if (page.waitForTimeout) await page.waitForTimeout(1_500)
+    await page.waitForTimeout(1_500)
   }
   return (await present()) ? 'stuck' : 'dismissed'
 }

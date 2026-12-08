@@ -91,7 +91,7 @@ export function operateOnTargetCard({ targetSessionId, expectedCardKey, action =
   const singleGroup = groups.at(0)
   const group: Element = singleGroup !== undefined && radiosIn(singleGroup).length > 0 ? singleGroup : card
   const radios = group === card ? [] : radiosIn(group)
-  const labels = radios.map(button => (button.textContent ?? '').trim())
+  const labels = radios.map(button => (button.textContent || '').trim())
 
   /** 文本输入控件（textarea / input[type=text]）——只有它们是可填题面。 */
   const isTextControl = (el: Element): el is HTMLTextAreaElement | HTMLInputElement => el instanceof HTMLTextAreaElement || el instanceof HTMLInputElement
@@ -102,7 +102,7 @@ export function operateOnTargetCard({ targetSessionId, expectedCardKey, action =
   /** button 的 disabled 态（Element 鸭子类型读取；没有该属性 = 可用，与既有点击判据一致）。 */
   const isDisabled = (el: Element | undefined): boolean => el !== undefined && 'disabled' in el && el.disabled === true
   /** 点击（DOM Element 鸭子类型；`querySelectorAll('button'/'[role="radio"]')` 命中必然是 HTMLElement）。 */
-  const clickElement = (el: Element): void => (el as HTMLElement).click()
+  const clickElement = (el: Element): void => { (el as HTMLElement).click() }
   // 纯文本题面（2026-10-16 实卡触发：HITL2 卡 Q1 = 自由文本题，逐题翻页形态——1 个 textarea +
   // 「Next」推进钮、零 radio）。旧实现要求恰一个 radiogroup 且从中取 radios，于是这题报
   // radioCount=0 → 判据层 abort「无选项可读」→ 整张卡答不了。现在：零 radio 一律按文本题面观察，
@@ -124,8 +124,8 @@ export function operateOnTargetCard({ targetSessionId, expectedCardKey, action =
     // 旧版把两者并成一个集合，于是"Skip 可用 + Submit 禁用"被报成可提交，点击面又因两个匹配
     // 落空 → 驱动静默空转 8 轮（诊断实录：btns=[…, "Skip", "Submit(禁用)"]，submit=true/false）。
     const all = buttonsIn(card)
-    const finals = all.filter(b => /^(Submit|提交)$/i.test((b.textContent ?? '').trim()))
-    const advances = all.filter(b => /^(Next|继续|下一题|Skip|跳过)$/i.test((b.textContent ?? '').trim()))
+    const finals = all.filter(b => /^(Submit|提交)$/i.test((b.textContent || '').trim()))
+    const advances = all.filter(b => /^(Next|继续|下一题|Skip|跳过)$/i.test((b.textContent || '').trim()))
     return {
       ready: true, reason: null, radioCount: 0, checkedCount: 0, checkedIndex: null,
       labels: [], checkedLabel: null,
@@ -134,18 +134,18 @@ export function operateOnTargetCard({ targetSessionId, expectedCardKey, action =
       advanceFound: advances.length >= 1,
       advanceDisabled: advances.every(isDisabled),
       textFieldAvailable: fields.length === 1,
-      textValue: fields.length === 1 ? String(fields[0]?.value ?? '') : null,
+      textValue: fields.length === 1 ? fields[0]?.value ?? '' : null,
     }
   }
   if (action === 'observe') {
     if (groups.length !== 1) return { ready: false, reason: 'radio-group-unavailable' }
     let scope: Element | null = group
     let submits: Element[] = []
-    for (let up = 0; up < 4 && scope !== null && submits.length === 0; up++) {
+    for (let up = 0; up < 4 && submits.length === 0; up++) {
       const parent: Element | null = scope.parentElement
       if (parent === null || !card.contains(parent)) break
       scope = parent
-      submits = buttonsIn(parent).filter(button => /^(Submit|提交)$/i.test((button.textContent ?? '').trim()))
+      submits = buttonsIn(parent).filter(button => /^(Submit|提交)$/i.test((button.textContent || '').trim()))
     }
     if (submits.length > 1) return { ready: false, reason: 'submit-ambiguous' }
     const checkedRadios = radios.filter(button => button.getAttribute('aria-checked') === 'true')
@@ -156,12 +156,12 @@ export function operateOnTargetCard({ targetSessionId, expectedCardKey, action =
       radioCount: radios.length,
       checkedCount: checkedRadios.length,
       checkedIndex: checked === null ? null : radios.indexOf(checked),
-      labels: radios.map(button => (button.textContent ?? '').trim()),
-      checkedLabel: checked === null ? null : (checked.textContent ?? '').trim(),
+      labels: radios.map(button => (button.textContent || '').trim()),
+      checkedLabel: checked === null ? null : (checked.textContent || '').trim(),
       submitFound: submits.length === 1,
       submitDisabled: submits.length === 1 && isDisabled(submits[0]),
       ...(() => {
-        const adv = buttonsIn(card).filter(b => /^(Next|继续|下一题|Skip|跳过)$/i.test((b.textContent ?? '').trim()))
+        const adv = buttonsIn(card).filter(b => /^(Next|继续|下一题|Skip|跳过)$/i.test((b.textContent || '').trim()))
         return { advanceFound: adv.length >= 1, advanceDisabled: adv.every(isDisabled) }
       })(),
       textFieldAvailable: textControlsIn(card).length === 1,
@@ -188,8 +188,8 @@ export function operateOnTargetCard({ targetSessionId, expectedCardKey, action =
     return {
       ready: true,
       reason: null,
-      label: (radio.textContent ?? '').replace(/\s+/g, ' ').trim().slice(0, 120),
-      prompt: (prompt.textContent ?? '').replace(/\s+/g, ' ').slice(0, 140),
+      label: (radio.textContent || '').replace(/\s+/g, ' ').trim().slice(0, 120),
+      prompt: (prompt.textContent || '').replace(/\s+/g, ' ').slice(0, 140),
     }
   }
   if (action === 'click-advance') {
@@ -197,15 +197,15 @@ export function operateOnTargetCard({ targetSessionId, expectedCardKey, action =
     // 按 UI 自身语义定序，取第一个"在场且可用"的：**文本域有正文 → 先 Next（带正文推进）；
     // 空 → 先 Skip（跳过可选题）**。定序后不再有歧义分支。
     const field = textControlsIn(card)[0] ?? null
-    const hasText = field !== null && String(field.value ?? '').trim() !== ''
+    const hasText = field !== null && field.value.trim() !== ''
     const order = hasText ? ['Next', '继续', '下一题', 'Skip', '跳过'] : ['Skip', '跳过', 'Next', '继续', '下一题']
     // ⚠ 逐层搜、每层按序找（2026-10-16 自伤修正）：旧版从 radiogroup 起搜且"pool 非空即停"，
     // 于是只看到该题自身的选项钮——**卡片层的 Skip/Next 永远看不到**（实测 advance-unavailable）。
     let scope: Element | null = group
-    for (let up = 0; up < 5 && scope !== null; up++) {
+    for (let up = 0; up < 5; up++) {
       const buttons = buttonsIn(scope).filter(b => !isDisabled(b))
       for (const want of order) {
-        const hit = buttons.find(b => (b.textContent ?? '').trim().toLowerCase() === want.toLowerCase())
+        const hit = buttons.find(b => (b.textContent || '').trim().toLowerCase() === want.toLowerCase())
         if (hit === undefined) continue
         hit.scrollIntoView({ block: 'center' })
         clickElement(hit)
@@ -224,21 +224,21 @@ export function operateOnTargetCard({ targetSessionId, expectedCardKey, action =
       // 零 radio 题面：锚点就是 card（见上面的锚点选择），而本函数是"从锚点**向上**找"——
       // 从 card 往上第一步就跳出卡片（`!card.contains(scope)`）⇒ 永远找不到按钮、静默空转。
       // 故零 radio 时**直接在 card 内找**（2026-10-17 自检卡实测：卡在 Q2 空转 7 轮）。
-      submits.push(...buttonsIn(card).filter(button => re.test((button.textContent ?? '').trim())))
+      submits.push(...buttonsIn(card).filter(button => re.test((button.textContent || '').trim())))
     } else {
       let scope: Element | null = group
-      for (let up = 0; up < 4 && scope !== null && submits.length === 0; up++) {
+      for (let up = 0; up < 4 && submits.length === 0; up++) {
         const parent: Element | null = scope.parentElement
         if (parent === null || !card.contains(parent)) break
         scope = parent
-        submits.push(...buttonsIn(parent).filter(button => re.test((button.textContent ?? '').trim())))
+        submits.push(...buttonsIn(parent).filter(button => re.test((button.textContent || '').trim())))
       }
     }
     if (submits.length !== 1) return { ready: false, reason: submits.length === 0 ? 'submit-unavailable' : 'submit-ambiguous' }
     const submitButton = submits[0]
     if (submitButton === undefined) return { ready: false, reason: 'submit-unavailable' }
     if (isDisabled(submitButton)) return { ready: false, reason: 'submit-disabled' }
-    const text = (submitButton.textContent ?? '').trim()
+    const text = (submitButton.textContent || '').trim()
     // 逐题翻页形态（2026-10-16 实卡）：零 radio 时按钮可能是「Next/继续」——**翻页 ≠ 提交**，
     // 报 kind 让驱动继续循环（旧行为把翻页当终局提交 → 提前 break → answer 未落地）。
     const kind = /^(Next|继续|下一题|Skip|跳过)$/i.test(text) ? 'advance' : 'final'

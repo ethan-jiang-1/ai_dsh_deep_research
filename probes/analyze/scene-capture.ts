@@ -35,10 +35,9 @@ function sceneMetaOf(pack: ScenePackSummary): Record<string, unknown> {
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..')
 const argv = process.argv.slice(2)
 /** 取 `--name <value>` 的值（缺席 = fallback；无 fallback 时 = undefined）。 */
-function opt(name: string): string | undefined
 function opt(name: string, fallback: string): string
 function opt(name: string, fallback?: string): string | undefined
-function opt(name: string, fallback: string | undefined = undefined): string | undefined {
+function opt(name: string, fallback?: string): string | undefined {
   const i = argv.indexOf(name)
   return i >= 0 && argv[i + 1] !== undefined ? argv[i + 1] : fallback
 }

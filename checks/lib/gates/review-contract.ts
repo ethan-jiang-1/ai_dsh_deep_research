@@ -13,8 +13,16 @@ import { parseTopicsOf } from './findings-core.ts'
 import { isEvidenceCardName } from '../../../packages/deep-research-pack/src/lib/run/artifact-content.ts'
 import { maskMarkdownLines } from '../../../packages/deep-research-pack/src/lib/shared/markdown-mask.ts'
 
-const scalarOf = (value: unknown): string => String(value ?? '').trim().replace(/^['"]|['"]$/g, '')
-const stripDecor = (value: unknown): string => String(value ?? '').replace(/\*\*|__|`/g, '').trim()
+/** 边界收窄：标量/正文一律显式转字符串（对象走 JSON 序列化，不依赖 Object 默认 toString）。 */
+function textOf(value: unknown): string {
+  if (typeof value === 'string') return value
+  if (typeof value === 'number' || typeof value === 'boolean' || typeof value === 'bigint') return String(value)
+  if (value === undefined || value === null) return ''
+  return JSON.stringify(value)
+}
+
+const scalarOf = (value: unknown): string => textOf(value).trim().replace(/^['"]|['"]$/g, '')
+const stripDecor = (value: unknown): string => textOf(value).replace(/\*\*|__|`/g, '').trim()
 const topicIdOf = (cell: unknown): string | null => /^(T\d+)\b/.exec(stripDecor(scalarOf(cell)))?.[1] ?? null
 
 /** 覆盖表里的计数桶（A/B 分级计数；total = 全量卡数）。 */
@@ -35,7 +43,7 @@ type EvidenceCountMap = Map<string, EvidenceCountBucket>
  * 单轮 review.md 返回全文。避免历史轮（如文末 `# 第 1 轮终局块`）的覆盖表或 CRITICAL 串入终局判据。
  */
 function activeReviewScope(text: unknown): string {
-  const raw = String(text ?? '')
+  const raw = textOf(text)
   const lines = raw.split('\n')
   const masked = maskMarkdownLines(raw)
   for (const level of [1, 2]) {
@@ -72,7 +80,7 @@ function linesOf(bundleDir: string): string[] | null {
 }
 
 function extractCoverageTable(text: unknown): CoverageRow[] | null {
-  const lines = maskMarkdownLines(String(text ?? ''))
+  const lines = maskMarkdownLines(textOf(text))
   // 表头 = 第一列 topic 的 markdown 表；限定在含「覆盖/lens」的标题之后（防误抓别的表）。
   const heading = lines.findIndex(line => /^#{2,4}\s+/.test(line) && /(覆盖|topic\s*[×x]\s*lens)/i.test(line))
   const from = heading === -1 ? 0 : heading
@@ -126,7 +134,7 @@ export function coverageIssues(bundleDir: string): string[] {
       if (fm === null) continue
       const lens = scalarOf(fm.lens)
       const quality = scalarOf(fm.quality)
-      const supported = [...new Set([...String(fm.supports ?? '').matchAll(/T\d+/g)].map(m => m[0]))]
+      const supported = [...new Set([...(fm.supports ?? '').matchAll(/T\d+/g)].map(m => m[0]))]
       const isCross = supported.length >= 2
       const stem = file.replace(/\.md$/, '')
       for (const tid of supported) {

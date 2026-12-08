@@ -34,7 +34,27 @@ const EXPLICIT_PORT = parsedPort === null ? null : parsedPort.port
 let PORT = EXPLICIT_PORT === null ? await pickFreePort() : EXPLICIT_PORT
 if (PORT === null) { console.error('cold-start.entry: 找不到空闲端口'); process.exit(2) }
 const PROFILE = 'cold-start'
-const pkg = JSON.parse(readFileSync(join(PACK, 'package.json'), 'utf8'))
+
+/** `unknown` → 普通对象（`JSON.parse` 的 any 在边界收窄）。 */
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  value !== null && typeof value === 'object' && !Array.isArray(value)
+/** pack package.json 的构建消费面（version/engines.dsh 是干净室判据的输入，缺一即 NOT-RUN）。 */
+interface PackManifest {
+  version: string
+  engines: { dsh: string }
+  peerDependencies?: Record<string, string>
+}
+const isPackManifest = (value: unknown): value is PackManifest => {
+  if (!isRecord(value) || typeof value.version !== 'string') return false
+  const engines = value.engines
+  if (!isRecord(engines) || typeof engines.dsh !== 'string') return false
+  const peerDependencies = value.peerDependencies
+  if (peerDependencies === undefined) return true
+  return isRecord(peerDependencies) && Object.values(peerDependencies).every(version => typeof version === 'string')
+}
+const rawPkg: unknown = JSON.parse(readFileSync(join(PACK, 'package.json'), 'utf8'))
+if (!isPackManifest(rawPkg)) notRun('pack package.json 缺 version/engines.dsh 或 peerDependencies 形态非法——构建产物不完整')
+const pkg = rawPkg
 const tarball = process.env.PACK_TARBALL ?? join(ROOT, '_dist', `dsh-deep-research-pack-${pkg.version}.tgz`)
 
 function notRun(reason: string): never { console.error(`cold-start.entry: NOT-RUN — ${reason}`); process.exit(2) }
@@ -92,7 +112,7 @@ try {
     pick: pickFreePort,
     boot: async (port: number): Promise<StartedWeb> =>
       startedWebOf(await startWeb({ bin: dsh, home, profile: PROFILE, port, cwd: ROOT, timeoutMs: 180_000 })),
-    onRetry: ({ port, attempt, attempts }) => console.error(`cold-start.entry: 端口 ${port} 被抢占，重选（${attempt}/${attempts}）`),
+    onRetry: ({ port, attempt, attempts }) => { console.error(`cold-start.entry: 端口 ${port} 被抢占，重选（${attempt}/${attempts}）`) },
   })
   PORT = boot.port
   web = boot.value

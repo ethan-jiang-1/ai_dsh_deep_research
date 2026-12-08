@@ -26,7 +26,7 @@ interface RunOptions {
 
 const run = (label: string, args: string[], { env = process.env, expect, check }: RunOptions = {}) => {
   const result = spawnSync(process.execPath, args, { cwd: ROOT, encoding: 'utf8', env, timeout: 30000 })
-  const out = `${result.stdout ?? ''}${result.stderr ?? ''}`.trim()
+  const out = `${result.stdout}${result.stderr}`.trim()
   if (result.status !== expect) failures.push(`${label}: exit ${String(result.status)} ≠ ${expect}\n${out}`)
   if (check !== undefined) {
     const problem = check(out)

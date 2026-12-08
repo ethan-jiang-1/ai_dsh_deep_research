@@ -29,7 +29,15 @@ const parseFaces = (requested: readonly string[]): readonly TypertFace[] => requ
 const ARGV_FACES = process.argv.slice(2)
 const FACES: readonly TypertFace[] = ARGV_FACES.length > 0 ? parseFaces(ARGV_FACES) : ['host', 'client']
 
-const readManifest = (packageDir: string): { exports?: unknown } => JSON.parse(readFileSync(join(packageDir, 'package.json'), 'utf8'))
+/** 非对象值 → false（JSON.parse 返回 any，先收口成 unknown 再按对象形态收窄）。 */
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  value !== null && typeof value === 'object' && !Array.isArray(value)
+
+const readManifest = (packageDir: string): Record<string, unknown> => {
+  const parsed: unknown = JSON.parse(readFileSync(join(packageDir, 'package.json'), 'utf8'))
+  if (!isRecord(parsed)) throw new Error(`vendor-typert-emit: ${packageDir}/package.json 不是 JSON 对象`)
+  return parsed
+}
 // 按面严格过滤：host 产物对应 manifest 的 `./typert`（`./remote` 伴生 remote-client 发射），
 // client 产物对应 `./client/typert`——与 typert-loader 运行时的实际 import 面一致。
 // 0.2.0 实测：面无关过滤会把 client 源注册了 typert 但 manifest 未声明 `./client/typert`

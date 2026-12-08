@@ -121,7 +121,10 @@ export function formatEventLine(event: unknown): string {
 export function filterEvents(events: unknown, { type, grep }: { type?: string; grep?: string } = {}): unknown[] {
   let out: unknown[] = Array.isArray(events) ? events : []
   if (typeof type === 'string' && type !== '') {
-    out = out.filter(e => String(fieldOf(e, 'type') ?? '').includes(type))
+    out = out.filter((e) => {
+      const kind = fieldOf(e, 'type')
+      return typeof kind === 'string' && kind.includes(type)
+    })
   }
   if (typeof grep === 'string' && grep !== '') {
     const needle = grep.toLowerCase()

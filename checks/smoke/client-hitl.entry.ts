@@ -113,8 +113,9 @@ const step = (ok: boolean, label: string, info = ''): void => {
 const rpc = makeRpc({
   prefix: 'ch-',
   errorOf: (endpoint: string, body: unknown) => {
-    const message = asRecord(asRecord(asRecord(body)?.result)?.error)?.message
-    return `${endpoint} 失败: ${message ?? JSON.stringify(body).slice(0, 300)}`
+    const rawMessage = asRecord(asRecord(asRecord(body)?.result)?.error)?.message
+    const message = typeof rawMessage === 'string' ? rawMessage : JSON.stringify(body).slice(0, 300)
+    return `${endpoint} 失败: ${message}`
   },
 })
 
@@ -133,7 +134,7 @@ const webTail = () => booted.output().slice(-1200)
 // ── 盘侧（多帧 zstd 会话日志）──
 const sessionsRoot = join(home, 'sessions')
 const logOfSession = (sid: string): string | null => {
-  const bare = String(sid).replace(/^session-/, '')
+  const bare = sid.replace(/^session-/, '')
   for (const g of readdirSync(sessionsRoot)) for (const s of readdirSync(join(sessionsRoot, g))) {
     if (s === sid || s === `session-${bare}`) {
       // 目录发现留本地（双形态扫描）；日志选择/解压归 canonical（代际优先 + node zlib；
@@ -168,7 +169,7 @@ try {
     request: { requestId: randomUUID(), sessionId, mode: 'queue', content: [{ type: 'text', text: ASK_INSTRUCTION }] },
   })
   await sendPrompt()
-  step(true, '新鲜会话 followup 已发（真模型；挂起即验证对象）', `session ${String(sessionId).slice(8, 16)}…`)
+  step(true, '新鲜会话 followup 已发（真模型；挂起即验证对象）', `session ${sessionId.slice(8, 16)}…`)
 
   // ② 盘侧轮询到挂起态（共用 fold 谓词），顺带提取自动标题。
   let askFired = false
@@ -189,7 +190,7 @@ try {
       break
     }
   }
-  step(askFired, '盘侧：末位回合事件 = 未答的 ask_user_question（真模型真实调用 + 挂起态）', autoTitle ?? '')
+  step(askFired, '盘侧：末位回合事件 = 未答的 ask_user_question（真模型真实调用 + 挂起态）', autoTitle)
 
   // ⓪ 浏览器就位 + 关测试须知模态（全屏 _mask_ 不关则一切点击超时）。
   const chromium: ChromiumLauncher<HitlBrowser> = await loadChromium(ROOT)
@@ -199,7 +200,7 @@ try {
   const tripwire = attachConsoleTripwire(page)
   page.on('pageerror', (err: unknown) => { pageErrors.push(String(err)) })
   const settle = async () => {
-    await page.waitForFunction(() => (document.body?.innerText ?? '').includes('New Session'), null, { timeout: 60_000 }).catch(() => {})
+    await page.waitForFunction(() => document.body.innerText.includes('New Session'), null, { timeout: 60_000 }).catch(() => {})
     await sleep(3_000)
     const cont = page.getByRole('button', { name: /continue/i }).first()
     if (await cont.isVisible().catch(() => false)) await cont.click({ timeout: 6_000 }).catch(() => {})
@@ -217,7 +218,7 @@ try {
   tripwire.acknowledgeReloadConnectionLoss(warnStart)
   const nav = await openSessionById(page, sessionId, autoTitle)
   const rowOk = nav.found
-  step(rowOk, 'reload 后新会话行进列表（行键定位；标题=日志 autoTitle）', `${autoTitle ?? ''}（via=${nav.via}）`)
+  step(rowOk, 'reload 后新会话行进列表（行键定位；标题=日志 autoTitle）', `${autoTitle}（via=${nav.via}）`)
   if (rowOk) {
     await sleep(4_000)
   }
@@ -244,7 +245,7 @@ try {
     const deadline = Date.now() + MODEL_WAIT_MS
     while (Date.now() < deadline && !(titleFlipped && bannerShown)) {
       await sleep(4_000)
-      const text = await page.evaluate(() => document.body?.innerText ?? '')
+      const text = await page.evaluate(() => document.body.innerText)
       titleFlipped = tabTextOf('statusPending').test(text)
       bannerShown = text.includes('在会话里的问题卡上点选项')
       if (!diagPrinted) {
@@ -272,7 +273,7 @@ try {
       step(expandBackVisible, '⑤a 右栏已收起（页签 dock 保持挂载——观察者仍在）')
       // 答掉挂起卡（hitl-answer 子进程 = 代理模拟的唯一实现；本冒烟即验证场，标注如实）
       const answeredRun = spawnSync(process.execPath, ['--import', 'tsx/esm', join(ROOT, 'tools', 'channel', 'hitl-answer.ts'), '--port', String(PORT), '--token', token], { encoding: 'utf8', cwd: ROOT })
-      const answeredCount = answeredCountOf(answeredRun.stdout ?? '')
+      const answeredCount = answeredCountOf(answeredRun.stdout)
       let landed = null
       for (let i = 0; i < 20 && landed === null; i++) {
         await sleep(500)
@@ -282,7 +283,7 @@ try {
       // 判据 = 盘侧 answer 批 selected 非空（点击计数只作诊断：Recommended 预选卡 0 点击也合法）。
       const answeredOk = answeredRun.status === 0 && landed !== null
       const detail = landed === null
-        ? (answeredRun.stdout ?? answeredRun.stderr ?? '').split('\n').filter(l => l.includes('共作答') || l.includes('第 1 题'))[0]?.trim() ?? String(answeredRun.status)
+        ? answeredRun.stdout.split('\n').filter(l => l.includes('共作答') || l.includes('第 1 题'))[0]?.trim() ?? String(answeredRun.status)
         : `盘侧 selected=${landed.selected.join(',')}；${answeredCount ?? 0} 次点击（预选卡可 0）`
       step(answeredOk, '⑤b 挂起卡已答（盘侧 answer 批 selected 非空）', detail)
       // 等回合闭合（lead 处理完答案落 turn/end；若再追问则再答一轮——最多两轮）
@@ -321,7 +322,7 @@ try {
             await sleep(2_500)
             const expandStill = await page.getByRole('button', { name: /Open right sidebar|打开右侧边栏/i }).isVisible().catch(() => false)
             autoExpanded = !expandStill
-            banner2 = (await page.evaluate(() => document.body?.innerText ?? '')).includes('在会话里的问题卡上点选项')
+            banner2 = (await page.evaluate(() => document.body.innerText)).includes('在会话里的问题卡上点选项')
           }
           step(autoExpanded, '⑤e 右栏**自动展开**（挂起迁移 → revealStatusTab → openTab 同步骤展开——fix① 闭环）')
           step(banner2, '⑤f 横幅（点名锚点 + 参与指引）在场（自动展开后信号可见）')

@@ -172,7 +172,7 @@ const summary: RunE2ESummary = {
   sessionId: null, bundle: null, rounds: [], hitl: [], settled: false, needsHuman: false,
   gates: {}, exit: 1, runDir,
 }
-const log = (...a: unknown[]): void => console.log('[run-e2e]', ...a)
+const log = (...a: unknown[]): void => { console.log('[run-e2e]', ...a) }
 const run = (args: string[], timeout = 15 * 60_000) => spawnSync(process.execPath, args, { cwd: ROOT, env: ENV, encoding: 'utf8', timeout })
 const channelUrl = (): string | null => lastUrlOf(paths.state)
 /** 收口失败（写 summary 后 exit；以 function 声明让调用点是 never 收窄点）。 */
@@ -185,7 +185,7 @@ function fail(reason: string, code = 2): never {
 
 /** @returns {never} */
 function finish(): never {
-  const text = JSON.stringify(summary, null, 2) ?? ''
+  const text = JSON.stringify(summary, null, 2)
   writeFileSync(join(runDir, 'summary.json'), text)
   if (JSON_OUT !== null) writeFileSync(isAbsolute(JSON_OUT) ? JSON_OUT : resolve(process.cwd(), JSON_OUT), text)
   log(`证据 ${runDir} · exit=${summary.exit} · settled=${summary.settled} · hitl=${summary.hitl.length}`)
@@ -204,7 +204,7 @@ function ensureChannel(): string {
   }
   log(`起通道 :${PORT}（隔离实例 ${INSTANCE}）…`)
   const up = run(['tools/channel/run-driver.ts', 'up'], 20 * 60_000)
-  writeFileSync(join(runDir, 'run-driver-up.log'), `${up.stdout ?? ''}\n${up.stderr ?? ''}`)
+  writeFileSync(join(runDir, 'run-driver-up.log'), `${up.stdout}\n${up.stderr}`)
   const url = channelUrl()
   if (up.status !== 0 || url === null) fail(`run-driver up 未绿（exit ${up.status}）`)
   if (Number(new URL(url).port) !== PORT) fail(`通道端口漂移（期望 ${PORT}，web.log=${url}）`)
@@ -248,7 +248,7 @@ function runGates(bundle: string | null): boolean {
   let ok = true
   for (const [name, args] of gates) {
     const r = run(args, 15 * 60_000)
-    const out = `${r.stdout ?? ''}\n${r.stderr ?? ''}`.trim()
+    const out = `${r.stdout}\n${r.stderr}`.trim()
     writeFileSync(join(runDir, `${name}.log`), out)
     summary.gates[name] = r.status
     log(`门 ${name} → exit ${r.status}`)
@@ -266,10 +266,10 @@ try {
   if (sessionId === null) {
     const args = ['tools/channel/run-kickoff.ts', '--port', String(PORT), '--token', token, '--prompt', PROMPT_TEXT]
     const kick = run(args, 5 * 60_000)
-    const out = `${kick.stdout ?? ''}`.trim().split('\n')
+    const out = kick.stdout.trim().split('\n')
     sessionId = out[out.length - 1]?.trim() ?? null
     const created = sessionId
-    if (kick.status !== 0 || created === null || !/^session-[\w-]+$/.test(created)) fail(`run-kickoff 失败：${(kick.stdout ?? '') + (kick.stderr ?? '')}`.slice(0, 400))
+    if (kick.status !== 0 || created === null || !/^session-[\w-]+$/.test(created)) fail(`run-kickoff 失败：${kick.stdout + kick.stderr}`.slice(0, 400))
   }
   if (sessionId === null) fail('run-kickoff 未产出会话 id')
   const target = sessionId
@@ -281,9 +281,9 @@ try {
   while (Date.now() < deadline) {
     const chunk = Math.max(1, Math.min(CHUNK_MINUTES, Math.ceil((deadline - Date.now()) / 60_000)))
     const watch = run(['--import', 'tsx/esm', 'probes/analyze/watch-run.ts', target, '--interval', '5', '--timeout-min', String(chunk)], (chunk * 60 + 90) * 1000)
-    const out = `${watch.stdout ?? ''}\n${watch.stderr ?? ''}`
+    const out = `${watch.stdout}\n${watch.stderr}`
     const state = parseWatchState(out)
-    const events = sessionState().events ?? []
+    const events = sessionState().events
     const deliveryCard = lastAskIsDelivery(events)
     const plan = planAfterWatch({ state, wakeBudget, deliveryCard, autoHitl2: AUTO_HITL2 })
     summary.rounds.push({ state, action: plan.action, deliveryCard })
@@ -304,7 +304,7 @@ try {
         : runStateOf({ logPath: activeLog, wsRoot: paths.workspace, includeSessionIdentity: true })
       if (deliveryCard) runGates(typeof active.activeBundle === 'string' ? active.activeBundle : null)
       const answer = run(['--import', 'tsx/esm', 'tools/channel/hitl-answer.ts', '--port', String(PORT), '--token', token], 10 * 60_000)
-      const answerOut = `${answer.stdout ?? ''}\n${answer.stderr ?? ''}`
+      const answerOut = `${answer.stdout}\n${answer.stderr}`
       writeFileSync(join(runDir, `hitl-${summary.hitl.length + 1}.log`), answerOut)
       summary.hitl.push({ round: summary.rounds.length, exit: answer.status, delivery: deliveryCard })
       log(`HITL 代答 → exit ${answer.status}`)

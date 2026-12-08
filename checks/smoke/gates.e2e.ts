@@ -67,7 +67,7 @@ function git(dir: string, args: string[]): SpawnSyncReturns<string> {
 function buildFixture(dir: string): { dir: string; gitlinkPaths: string[] } {
   mkdirSync(dir, { recursive: true })
   const ls = git(ROOT, ['ls-files', '-z'])
-  if (ls.status !== 0) throw new Error(`git ls-files 失败：${String(ls.stderr).slice(0, 200)}`)
+  if (ls.status !== 0) throw new Error(`git ls-files 失败：${ls.stderr.slice(0, 200)}`)
   const files = [...new Set([...ls.stdout.split('\0').filter(Boolean), 'checks/lib/repo/backlog-liveness.ts'])]
   if (files.length < 50) throw new Error(`tracked 清单异常少（${files.length}）——fixture 建立中止`)
   const gitlinks = []
@@ -78,7 +78,7 @@ function buildFixture(dir: string): { dir: string; gitlinkPaths: string[] } {
       // submodule gitlink（vendor/dsh）：保留空挂载目录与 160000 索引条目（等价未 init 的 fresh clone），
       // 既让 md-links 的存在性与 tracked 判定对齐真实仓库，又保持无内容以供 vendor 类门禁按缺席处理。
       const entry = git(ROOT, ['ls-files', '-s', '--', f])
-      const match = /^160000\s+([0-9a-f]{40})\s+/m.exec(entry.stdout ?? '')
+      const match = /^160000\s+([0-9a-f]{40})\s+/m.exec(entry.stdout)
       if (entry.status !== 0 || match === null) {
         throw new Error(`fixture 读取 gitlink ${f} 索引失败：${entry.stderr || entry.stdout}`)
       }
@@ -144,9 +144,9 @@ function gitAsync(dir: string, args: string[]): Promise<GitAsyncResult> {
     let err = ''
     child.stdout.setEncoding('utf8')
     child.stderr.setEncoding('utf8')
-    child.stdout.on('data', (chunk) => { out += chunk });
-    child.stderr.on('data', (chunk) => { err += chunk });
-    child.on('close', status => res({ status, out, err }))
+    child.stdout.on('data', (chunk: string) => { out += chunk });
+    child.stderr.on('data', (chunk: string) => { err += chunk });
+    child.on('close', status => { res({ status, out, err }) })
   });
 }
 
@@ -184,9 +184,9 @@ function runVerify(dir: string): Promise<VerifyRun> {
     // 的随机假红，且失败案例每次不同（glob / missing 轮换）。修复 = 两条流先 setEncoding('utf8')。
     child.stdout.setEncoding('utf8')
     child.stderr.setEncoding('utf8')
-    child.stdout.on('data', (chunk) => { out += chunk });
-    child.stderr.on('data', (chunk) => { out += chunk });
-    child.on('close', status => done({ status, out }))
+    child.stdout.on('data', (chunk: string) => { out += chunk });
+    child.stderr.on('data', (chunk: string) => { out += chunk });
+    child.on('close', status => { done({ status, out }) })
   });
 }
 

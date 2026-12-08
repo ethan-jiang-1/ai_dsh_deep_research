@@ -94,7 +94,8 @@ export function validateEscapeLedger(ledger: unknown, { root, readdirSync = fsRe
   let prevMonth = ''
   for (const row of months) {
     const r: Record<string, unknown> = isRecord(row) ? row : {}
-    const month = String(r.month ?? '')
+    // 字段读：非字符串月份按空串进格式判据（对象不落 `[object Object]`）。
+    const month = typeof r.month === 'string' ? r.month : ''
     if (!/^\d{4}-\d{2}$/.test(month)) {
       problems.push(`month 格式非法：${JSON.stringify(r.month)}`)
       continue
@@ -178,6 +179,6 @@ export function renderEscapeLedgerMarkdown(ledger: EscapeLedgerData): string {
     const samples = m.sampleBugIds.join(', ')
     lines.push(`| ${m.month} | ${m.denominator} | ${m.escapedBugs} | ${m.escapePct} | ${sev} | ${fc} | ${samples} |`)
   }
-  lines.push('', '## 观察备注', '', String(ledger.notes ?? '').trim(), '')
+  lines.push('', '## 观察备注', '', (ledger.notes ?? '').trim(), '')
   return lines.join('\n')
 }

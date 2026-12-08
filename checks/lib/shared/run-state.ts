@@ -74,7 +74,7 @@ export function liveSubagentsOf(
   if (typeof readChildEvents !== 'function') return children
   return children.filter((child) => {
     const childEvents = readChildEvents(child.id)
-    if (childEvents === null || childEvents === undefined) return true
+    if (childEvents === null) return true
     return turnOpenOf(childEvents)
   })
 }
@@ -104,7 +104,7 @@ export function eventsRegressed(prevCount: unknown, curCount: unknown): boolean 
 export function askIndefiniteOfArgs(argumentsText: unknown): boolean | null {
   const args = argsObjectOf(argumentsText)
   if (!Array.isArray(args?.questions)) return null
-  return args?.timeout === -1 || args?.wait === -1
+  return args.timeout === -1 || args.wait === -1
 }
 
 /**
@@ -208,7 +208,7 @@ export function runStateOf({
     ? Math.max(0, now - hitlAskedAt)
     : null
   const firstEvent = asRecord(events[0])
-  const identity = includeSessionIdentity === true
+  const identity = includeSessionIdentity
     ? {
       sessionId: readable && firstEvent?.type === 'session' && typeof firstEvent.id === 'string' ? firstEvent.id : null,
       title: readable ? sessionTitleOf(events) : null,
@@ -253,7 +253,7 @@ export function runStateOf({
     // runSettled = 回合已终 + **本会话绑定 bundle** 的 final 在场。无绑定 → false（未知不是落定）；
     // present 缺席不阻塞 settled（由 presentCalls 暴露偏差）。
     // BUG-344：在飞子代理存在时不得报 settled（父回合结束但子代理仍在工作）。
-    runSettled: readable === true && turnOpen === false && finalWritten === true && liveSubagents.length === 0,
+    runSettled: readable && turnOpen === false && finalWritten === true && liveSubagents.length === 0,
   }
 }
 
@@ -266,5 +266,5 @@ export function runStateOf({
 export type RunState = ReturnType<typeof runStateOf>
 
 export function leadHitlCandidate(state: RunState | null | undefined): boolean {
-  return state?.preset === 'lead' && state?.hitlPending === true
+  return state?.preset === 'lead' && state.hitlPending === true
 }

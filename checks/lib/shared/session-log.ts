@@ -210,7 +210,7 @@ type ZstdDecompressor = typeof zlib.zstdDecompressSync
  * 返回 null = 整份不可用（首帧/中间帧坏）；truncatedTail = 只保住前缀（尾帧坏）。
  */
 export function decodeSessionLog(buf: Buffer, decompress: ZstdDecompressor | null = typeof zlib.zstdDecompressSync === 'function' ? zlib.zstdDecompressSync : null): { buffer: Buffer, truncatedTail: boolean } | null {
-  if (!decompress || !buf || buf.length < 4) return null
+  if (decompress === null || buf.length < 4) return null
   const { frames, rest } = scanZstdFrames(buf)
   if (frames.length === 0) return null
   // 扫描在中间停住且后面还有帧头 → 中间损坏；否则尾部截断（保留可用前缀）。
@@ -344,7 +344,7 @@ export function clientHistoryWindow(events: readonly unknown[]): unknown[] {
   let cut = 0
   for (let i = events.length - 1; i >= 0; i--) {
     const record = asRecord(events[i])
-    if ((record?.type === 'user/message' || record?.type === 'assistant/message') && record?.surfaceOp === 'append') {
+    if ((record?.type === 'user/message' || record?.type === 'assistant/message') && record.surfaceOp === 'append') {
       counted++
       if (counted >= CLIENT_HISTORY_MESSAGE_WINDOW) {
         cut = i

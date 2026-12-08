@@ -100,7 +100,7 @@ export function retryEventsOf(logText: string): RetryEvent[] {
 /** 把抽取结果聚成 `code: message → 次数`（供投影打印；同类不同措辞分开计，不做归一化猜测）。 */
 export function tallyTurnEndErrors(errors: readonly TurnEndError[]): ErrorTallyRow[] {
   const tally = new Map<string, number>()
-  for (const e of Array.isArray(errors) ? errors : []) {
+  for (const e of errors) {
     const key = `${e.code}: ${e.message}`
     tally.set(key, (tally.get(key) ?? 0) + 1)
   }

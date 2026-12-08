@@ -43,6 +43,7 @@ import { dirname, join, resolve as resolvePath } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { hasCliFlag, isMain, readCliFlag } from '../../checks/lib/shared/cli-entry.ts'
 import { artifactServedVerdict, bootGraphFromHtml, driverSubprocessEnv, expectedArtifactRev, guiUrlFromWebLog, probeFailureVerdict, runDriverVerdict } from '../../checks/lib/channel/run-channel.ts'
+import type { ProbeSnapshot } from '../../checks/lib/channel/run-channel.ts'
 import { profileGuardDecision } from '../../checks/lib/channel/profile-guard.ts'
 import { inFlightBlockersOf, rebuildDecision } from '../../checks/lib/channel/rebuild-guard.ts'
 import { clientArtifactRel } from '../../checks/lib/channel/mirror-sync.ts'
@@ -56,6 +57,9 @@ export { guiUrlFromWebLog, runDriverVerdict }
 const errorMessageOf = (error: unknown): string => (error instanceof Error ? error.message : String(error))
 /** 依赖返回面的空值收窄（`string | null | undefined` 一网打尽，且不因依赖收紧成 `string | null` 而报无交集）。 */
 const isNil = (value: unknown): value is null | undefined => value === null || value === undefined
+/** plain object 守卫（JSON 面收窄用）。 */
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  value !== null && typeof value === 'object' && !Array.isArray(value)
 
 const ROOT = resolvePath(dirname(fileURLToPath(import.meta.url)), '../..')
 // 实例状态根：默认 runtime/smoke-workspace；多实例用 DSH_RUN_STATE_DIR 指向各自目录。
@@ -73,7 +77,7 @@ const RUN_WORKSPACE = resolvePath(CALLER_CWD, process.env.DSH_RUN_WORKSPACE || p
 const PACK_DIR = join(ROOT, 'packages', 'deep-research-pack')
 // 验证缓存：只存最近一次 GREEN（键 = pack 指纹 + runtime 构建指纹 + 断言参数）；见 checks/lib/channel/channel-cache.ts。
 const PROBE_CACHE = join(STATE_DIR, 'probe-cache.json')
-const readProbeCache = () => {
+const readProbeCache = (): unknown => {
   try { return JSON.parse(readFileSync(PROBE_CACHE, 'utf8')) } catch { return null }
 }
 // runtime 构建指纹：boot-run 默认起 vendor 构建产物（lib/bin.js），其 mtime 变 = 二进制变；
@@ -124,7 +128,7 @@ const portOf = (url: string): number => {
 
 const listenPids = (port: string | number): string[] => {
   const r = spawnSync('lsof', ['-nP', `-iTCP:${port}`, '-sTCP:LISTEN', '-t'], { encoding: 'utf8' })
-  return (r.stdout ?? '').trim().split('\n').filter(Boolean)
+  return (r.stdout || '').trim().split('\n').filter(Boolean)
 };
 
 const currentUrl = () => {
@@ -202,9 +206,9 @@ async function startOwnedChannel({ port, profile, inspector = false }: OwnedChan
       // An unresponsive supervisor keeps its crash lock; never release on its behalf.
       escalation = setTimeout(() => child.kill('SIGKILL'), 15_000)
     };
-    const interrupt = () => cancel('启动在交接前被取消', 130)
-    const terminate = () => cancel('启动在交接前被终止', 143)
-    const deadline = setTimeout(() => cancel('启动超时；已请求收束，详情见启动日志'), 120_000)
+    const interrupt = (): void => { cancel('启动在交接前被取消', 130) }
+    const terminate = (): void => { cancel('启动在交接前被终止', 143) }
+    const deadline = setTimeout(() => { cancel('启动超时；已请求收束，详情见启动日志') }, 120_000)
     process.once('SIGINT', interrupt)
     process.once('SIGTERM', terminate)
     child.on('message', (rawMessage) => {
@@ -225,10 +229,14 @@ async function startOwnedChannel({ port, profile, inspector = false }: OwnedChan
         finish({ ok: true, url: readyUrl })
       }
     })
-    child.once('error', error => finish({ ok: false, reason: errorMessageOf(error), exit: 1 }))
-    child.once('exit', (code, signal) => finish(failure ?? {
-      ok: false, reason: `启动未交接即退出（${code ?? signal}）；日志 ${BOOT_LOG}`, exit: 1,
-    }))
+    child.once('error', (error) => {
+      finish({ ok: false, reason: errorMessageOf(error), exit: 1 })
+    })
+    child.once('exit', (code, signal) => {
+      finish(failure ?? {
+        ok: false, reason: `启动未交接即退出（${code ?? signal}）；日志 ${BOOT_LOG}`, exit: 1,
+      })
+    })
   });
 }
 
@@ -297,12 +305,47 @@ async function rebuildChannelFromDrift(
 
 // ── 浏览器面验证（子进程 = probes/browser/cdp-probe.ts，真值的唯一实现）──────────
 
+/** cdp-probe 子进程输出面（`ProbeSnapshot` + 本驱动落盘用的截图路径）。 */
+interface ProbeOutput extends ProbeSnapshot {
+  screenshot?: string | undefined
+}
+
+/** 不可信 JSON → `ProbeOutput`：只按声明字段逐项验形（坏/缺字段不带键，保持 exactOptionalPropertyTypes 口径）。 */
+function probeOutputOf(raw: unknown): ProbeOutput {
+  const record: Record<string, unknown> = isRecord(raw) ? raw : {}
+  const {
+    booted, frameMounted, overlayPresent, overlayCleared, statusPaneOpen, statusPaneText,
+    dataFaceMarker, expectFaceHeld, consoleProblems, exceptions, failed, screenshot,
+  } = record
+  const out: ProbeOutput = {}
+  if (typeof booted === 'boolean') out.booted = booted
+  if (typeof frameMounted === 'boolean') out.frameMounted = frameMounted
+  if (typeof overlayPresent === 'boolean') out.overlayPresent = overlayPresent
+  if (typeof overlayCleared === 'boolean' || overlayCleared === null) out.overlayCleared = overlayCleared
+  if (typeof statusPaneOpen === 'boolean') out.statusPaneOpen = statusPaneOpen
+  if (typeof statusPaneText === 'string') out.statusPaneText = statusPaneText
+  if (typeof dataFaceMarker === 'string') out.dataFaceMarker = dataFaceMarker
+  if (typeof expectFaceHeld === 'boolean' || expectFaceHeld === null) out.expectFaceHeld = expectFaceHeld
+  if (Array.isArray(consoleProblems)) out.consoleProblems = consoleProblems.filter((item): item is string => typeof item === 'string')
+  if (Array.isArray(exceptions)) out.exceptions = exceptions.filter((item): item is string => typeof item === 'string')
+  if (typeof failed === 'string') out.failed = failed
+  if (typeof screenshot === 'string') out.screenshot = screenshot
+  return out
+}
+
+/** 探针结果：输出可解析 → 视图；不可解析 → 错误文本（`verdict === null` 即探针失败，不猜页面状态）。 */
+interface ProbeFaceResult {
+  verdict: ProbeOutput | null
+  error?: string | undefined
+  exit?: number | null
+}
+
 function probeFace(
   url: string,
   expectFace: string | undefined,
-  screenshotPath: string | undefined = undefined,
-  htmlPath: string | undefined = undefined,
-) {
+  screenshotPath?: string,
+  htmlPath?: string,
+): ProbeFaceResult {
   const args = [
     join(ROOT, 'probes/browser/cdp-probe.ts'),
     url,
@@ -312,13 +355,12 @@ function probeFace(
   if (screenshotPath !== undefined) args.push('--screenshot', screenshotPath)
   if (htmlPath !== undefined) args.push('--html', htmlPath)
   const r = spawnSync(process.execPath, args, { encoding: 'utf8', cwd: ROOT, timeout: 300_000 })
-  let verdict = null
   try {
-    verdict = JSON.parse(r.stdout)
+    const parsed: unknown = JSON.parse(r.stdout)
+    return { verdict: probeOutputOf(parsed), exit: r.status }
   } catch {
-    return { verdict: null, error: `cdp-probe 输出不可解析（exit=${r.status}）：${(r.stderr ?? '').slice(-500)}` }
+    return { verdict: null, error: `cdp-probe 输出不可解析（exit=${r.status}）：${(r.stderr || '').slice(-500)}` }
   }
-  return { verdict, exit: r.status }
 }
 
 /** 镜像一致性取证 = boot-run 的只读模式（不碰端口/不安装/不起 web）。红 = 当前通道加载的
@@ -330,7 +372,7 @@ function mirrorDrift(profile: string = requestedProfile) {
   })
   // env.sh 的启动提示与自检绿行不是判据；只留 boot-run 的漂移/修复行，避免把 600 字预算
   // 花在每次都会出现的前缀上（实测 detail 曾从半行 "ile 镜像不一致" 开始）。
-  const lines = `${r.stderr ?? ''}\n${r.stdout ?? ''}`.split('\n')
+  const lines = `${r.stderr || ''}\n${r.stdout || ''}`.split('\n')
     .map(line => line.trimEnd())
     .filter(line => line !== '' && !line.startsWith('tools/env.sh:') && !line.startsWith('boot 前自检绿'))
   const driftLines = lines.filter(line => line.includes('漂移——'))
@@ -355,7 +397,7 @@ function syncMirror(profile: string = requestedProfile) {
     encoding: 'utf8', cwd: ROOT, timeout: 180_000,
     env: driverSubprocessEnv({ devHome: DEV_HOME, stateDir: STATE_DIR, profile, allowStaleProfile }),
   })
-  const output = `${r.stderr ?? ''}\n${r.stdout ?? ''}`.split('\n')
+  const output = `${r.stderr || ''}\n${r.stdout || ''}`.split('\n')
     .filter(line => line.startsWith('boot-run:')).slice(-8).join('\n')
   return { ok: r.status === 0, output: output || `--sync-mirror exit=${String(r.status)}` }
 }
@@ -364,7 +406,8 @@ function syncMirror(profile: string = requestedProfile) {
  *  （vendor artifactRevision 同公式）。rev 发布 ⟺ registry 已读新 bytes（rebuilt 同步读文件），
  *  此时探针验的才是当前代码。超时/无条目 → fail-loud，不拿旧页面冒充绿。 */
 async function waitClientArtifactServed(url: string, profile: string) {
-  const packId = JSON.parse(readFileSync(join(PACK_DIR, 'package.json'), 'utf8')).name
+  const packJson: unknown = JSON.parse(readFileSync(join(PACK_DIR, 'package.json'), 'utf8'))
+  const packId = isRecord(packJson) && typeof packJson.name === 'string' ? packJson.name : ''
   const mirrorClient = join(DEV_HOME, 'profiles', profile, 'node_modules', 'dsh-deep-research-pack', clientArtifactRel(PACK_DIR))
   const expectedRev = expectedArtifactRev(statSync(mirrorClient))
   const parsed = new URL(url)
@@ -459,9 +502,9 @@ if (sub === 'probe') {
   }
   const given = arg('--port', null)
   const s = channelState()
-  const url = given !== null ? (s.url !== null && s.port === Number(given) ? s.url : null) : s.url
+  const url = given !== undefined ? (s.url !== null && s.port === Number(given) ? s.url : null) : s.url
   if (url === null) {
-    console.error(`run-driver probe: 找不到 ${given !== null ? `端口 ${given}` : '任何'}通道的横幅 URL（web.log = ${WEB_LOG}）——先 up`)
+    console.error(`run-driver probe: 找不到 ${given !== undefined ? `端口 ${given}` : '任何'}通道的横幅 URL（web.log = ${WEB_LOG}）——先 up`)
     process.exit(2)
   }
   const drift = mirrorDrift()
@@ -548,7 +591,7 @@ async function selfHealDrift(port: string): Promise<{ ok: true; url: string } | 
 let drift = null
 let syncedThisRun = false
 if (state.alive) {
-    console.log(`run-driver: 通道已存活，复用（端口 ${state.port}，pid ${(state.pids ?? []).join(',')}）——不另起（guides/run-ops.md §0：在飞通道别另起）`)
+    console.log(`run-driver: 通道已存活，复用（端口 ${state.port}，pid ${state.pids.join(',')}）——不另起（guides/run-ops.md §0：在飞通道别另起）`)
   // 复用不是免检：先证明通道加载的镜像 = 当前 pack 源。旧实现直接 probe，把旧页面判成当前绿。
   drift = mirrorDrift()
   if (!drift.clean) {
@@ -685,7 +728,8 @@ if (!forceProbe && drift?.clean === true) {
       const ready = await httpReady(state.url)
     if (ready.ok) {
         const ageS = Math.round((hit.ageMs ?? 0) / 1000)
-      const payload = { ...cached.payload, url: state.url, port: state.port, cached: true, cacheAgeMs: hit.ageMs, reason: `缓存命中（同一 pack 源 + runtime 构建 + dev 外壳 + 探针驱动源；${ageS}s 前 GREEN）——--force-probe 可强制重验` }
+      const cachedPayload = isRecord(cached) && isRecord(cached.payload) ? cached.payload : {}
+      const payload = { ...cachedPayload, url: state.url, port: state.port, cached: true, cacheAgeMs: hit.ageMs, reason: `缓存命中（同一 pack 源 + runtime 构建 + dev 外壳 + 探针驱动源；${ageS}s 前 GREEN）——--force-probe 可强制重验` }
       console.log(`run-driver: 验证缓存命中（${ageS}s 前 GREEN，同一 pack 源 + runtime 构建 + dev 外壳 + 探针驱动源；--force-probe 可强制重验）`)
       console.log('──────────────────────────── 呈交块（缓存）────────────────────────────')
       console.log(`通道 URL：${state.url}`)

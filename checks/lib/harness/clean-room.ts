@@ -50,7 +50,7 @@ export function pinnedDshBin(root: string): string | null {
  */
 export function versionOf(bin: string, { cwd }: { cwd?: string | undefined } = {}): { status: number | null, version: string | null, output: string } {
   const result = spawnSync(bin, ['--version'], { encoding: 'utf8', env: scrubbedEnv(), cwd })
-  const output = `${result.stdout ?? ''}${result.stderr ?? ''}`.trim()
+  const output = `${result.stdout}${result.stderr}`.trim()
   return { status: result.status, version: dshVersionOfOutput(output), output: output.slice(-400) }
 }
 
@@ -83,7 +83,7 @@ export function initWebProfile({ bin, home, profile, cwd, timeoutMs = 180_000 }:
     encoding: 'utf8', cwd, timeout: timeoutMs,
     env: scrubbedEnv({ DSH_HOME: home, npm_config_cache: join(home, '.npm-cache') }),
   })
-  return { status: result.status, output: `${result.stdout ?? ''}${result.stderr ?? ''}`.slice(-4000) }
+  return { status: result.status, output: `${result.stdout}${result.stderr}`.slice(-4000) }
 }
 
 /** 真实安装：`dsh plugin --profile <profile> add file:<tarball>`，home = 干净 home。 */
@@ -99,7 +99,7 @@ export function installTarball({ bin, home, profile, tarball, cwd, timeoutMs = 1
     encoding: 'utf8', cwd, timeout: timeoutMs,
     env: scrubbedEnv({ DSH_HOME: home, npm_config_cache: join(home, '.npm-cache') }),
   })
-  return { status: result.status, output: `${result.stdout ?? ''}${result.stderr ?? ''}`.slice(-4000) }
+  return { status: result.status, output: `${result.stdout}${result.stderr}`.slice(-4000) }
 }
 
 /**

@@ -53,7 +53,7 @@ export function instancePaths({ root, name }: { root: string; name: string }): {
  */
 export function basePortOf(name: string): number {
   let h = 0
-  for (const ch of String(name)) h = (h * 31 + (ch.codePointAt(0) ?? 0)) % 100_000
+  for (const ch of name) h = (h * 31 + (ch.codePointAt(0) ?? 0)) % 100_000
   return 3200 + (h % 700)
 }
 
@@ -123,7 +123,7 @@ export function exitCodeOf({ prereq = false, settled = false, gatesOk = false, n
  * @returns {string | null}
  */
 export function parseWatchState(output: string): string | null {
-  const matches = [...String(output).matchAll(/^STATE:\s*([A-Z-]+)/gm)]
+  const matches = [...output.matchAll(/^STATE:\s*([A-Z-]+)/gm)]
   const last = matches[matches.length - 1]
   return last === undefined ? null : last[1] ?? null
 }

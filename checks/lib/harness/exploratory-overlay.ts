@@ -14,7 +14,15 @@
  * - `@deepseek-ai/dsh-experimental-session-inspector`：`sidebarRightTabs.register` + `sidebar.right.pane.tab`
  * - `@deepseek-ai/dsh-experimental-client-ui-stats`：`conversation.view`
  */
-export const INSPECTOR_OVERLAY_ENTRIES = Object.freeze([
+/** 单条观测栈条目的渲染消费面（`disabled`/`config` 缺省 = 该键不渲染；config 值只可能是 YAML 标量）。 */
+export interface InspectorOverlayEntry {
+  readonly id: string
+  readonly name: string
+  readonly disabled?: boolean
+  readonly config?: Readonly<Record<string, string | number | boolean>>
+}
+
+export const INSPECTOR_OVERLAY_ENTRIES: readonly InspectorOverlayEntry[] = Object.freeze([
   Object.freeze({
     id: 'experimental-inspector',
     name: '@deepseek-ai/dsh-experimental-inspector',
@@ -48,10 +56,10 @@ function renderInspectorInsertBlock() {
   for (const entry of INSPECTOR_OVERLAY_ENTRIES) {
     lines.push(`    - id: ${entry.id}`)
     lines.push(`      name: '${entry.name}'`)
-    if ('disabled' in entry && entry.disabled !== undefined) {
+    if (entry.disabled !== undefined) {
       lines.push(`      disabled: ${String(entry.disabled)}`)
     }
-    if ('config' in entry && entry.config !== undefined) {
+    if (entry.config !== undefined) {
       lines.push('      config:')
       for (const [k, v] of Object.entries(entry.config)) {
         lines.push(`        ${k}: ${typeof v === 'string' ? `'${v}'` : String(v)}`)

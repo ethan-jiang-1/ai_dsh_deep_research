@@ -7,7 +7,7 @@ import { readFileSync, readdirSync, existsSync } from 'node:fs'
 import { join, relative } from 'node:path'
 import { spawnSync } from 'node:child_process'
 import { satisfiesVersion } from '../../../packages/deep-research-pack/src/lib/shared/version-range.ts'
-import { displayMetaTargetsOf, packSpecifiersOf, readmeUserSectionIssues } from '../../lib/repo/shipped-surface.ts'
+import { displayMetaTargetsOf, packSpecifiersOf, readmeUserSectionIssues, type PackManifest } from '../../lib/repo/shipped-surface.ts'
 import { cockpitRegistryProblems } from '../../lib/repo/docs-reference.ts'
 import { ROOT, PACK, PRESETS, VENDOR_TAG, fail, walk, walkMany, trackedFiles } from '../context.ts'
 
@@ -17,6 +17,34 @@ const isPlainRecord = (value: unknown): value is Record<string, unknown> => (
 )
 import { runPackLint } from './b-pack-lint.ts'
 import { runPackDeps } from './b-pack-deps.ts'
+
+/** 字段读：非对象/字段缺席 → undefined（逐层收窄，不 cast）。 */
+const fieldOf = (value: unknown, key: string): unknown => (isPlainRecord(value) ? value[key] : undefined)
+
+/** 未类型化值的标量读法：字符串直取，标量按字面量，其余按 JSON（绝不落 `[object Object]`）。 */
+const textOf = (value: unknown): string => {
+  if (typeof value === 'string') return value
+  if (value === null || value === undefined) return ''
+  if (typeof value === 'number' || typeof value === 'boolean' || typeof value === 'bigint') return String(value)
+  return JSON.stringify(value)
+}
+
+/** 读 JSON 文件并收口成记录（畸形 = fail-loud 抛出，不静默当成空清单）。 */
+const readJsonRecord = (path: string): Record<string, unknown> => {
+  const parsed: unknown = JSON.parse(readFileSync(path, 'utf8'))
+  if (!isPlainRecord(parsed)) throw new TypeError(`${path} 不是 JSON 对象`)
+  return parsed
+}
+
+/** package.json → 发布面清单子集（只投影 PackManifest 关心的字段，逐字段判类型）。 */
+const packManifestOf = (pkg: Record<string, unknown>): PackManifest => {
+  const filesRaw = fieldOf(pkg, 'files')
+  const exportsRaw = fieldOf(pkg, 'exports')
+  const manifest: PackManifest = {}
+  if (Array.isArray(filesRaw)) manifest.files = filesRaw.filter((f): f is string => typeof f === 'string')
+  if (isPlainRecord(exportsRaw)) manifest.exports = exportsRaw
+  return manifest
+}
 
 export function runB() {
 // ── preset-structure（0.1.7 形态：presets/<role>.patch.yml 一条 @deepseek-ai/dsh-agent-preset
@@ -67,14 +95,14 @@ export function runB() {
   const pkgPath = join(PACK, 'package.json')
   if (!existsSync(pkgPath)) { fail(gate, 'deep-research-pack/package.json 不存在') }
     else {
-      const pkg = JSON.parse(readFileSync(pkgPath, 'utf8'))
-    const patch = pkg?.dsh?.bundle?.patch
+      const pkg = readJsonRecord(pkgPath)
+    const patch = fieldOf(fieldOf(fieldOf(pkg, 'dsh'), 'bundle'), 'patch')
     if (!patch) fail(gate, 'dsh.bundle.patch 未声明')
     else {
-        const list = Array.isArray(patch) ? patch : [patch]
+        const list: readonly unknown[] = Array.isArray(patch) ? patch : [patch]
       if (list.length === 0) fail(gate, 'dsh.bundle.patch 为空')
       for (const rel0 of list) {
-          if (typeof rel0 !== 'string' || !existsSync(join(PACK, rel0))) fail(gate, `dsh.bundle.patch 指向的文件不存在: ${String(rel0)}`)
+          if (typeof rel0 !== 'string' || !existsSync(join(PACK, rel0))) fail(gate, `dsh.bundle.patch 指向的文件不存在: ${textOf(rel0)}`)
       }
         // 0.1.7：preset 即行，bundle 必须随包携带自己的 preset patch（否则角色根本没被声明）
         const presetPatches = list.filter(x => typeof x === 'string' && /presets\/[a-z0-9-]+\.patch\.yml$/.test(x))
@@ -92,7 +120,7 @@ export function runB() {
         }
       }
       // 宿主只认 engines.dsh（没有第二个版本字段；`dsh.compatibility` 之类的自造键由 pack-manifest 拦）。
-      const engine = pkg?.engines?.dsh
+      const engine = fieldOf(fieldOf(pkg, 'engines'), 'dsh')
     if (typeof engine !== 'string' || engine.trim() === '')
         fail(gate, 'engines.dsh 未声明——宿主兼容检查会退回 peer 范围（补 packages/deep-research-pack/package.json 的 engines.dsh）')
     else if (!satisfiesVersion(VENDOR_TAG.replace(/^dsh-v/, ''), engine))
@@ -138,9 +166,9 @@ export function runB() {
   const pkgPath = join(PACK, 'package.json')
   if (!existsSync(pkgPath)) fail(gate, 'deep-research-pack/package.json 不存在')
   else {
-      const pkg = JSON.parse(readFileSync(pkgPath, 'utf8'))
-    const exportsClient = pkg?.exports?.['./client'] !== undefined
-    const declaresClient = pkg?.dsh?.client !== undefined
+      const pkg = readJsonRecord(pkgPath)
+    const exportsClient = fieldOf(fieldOf(pkg, 'exports'), './client') !== undefined
+    const declaresClient = fieldOf(fieldOf(pkg, 'dsh'), 'client') !== undefined
     if (exportsClient && !declaresClient)
         fail(gate, 'exports ./client 但未声明 dsh.client——浏览器模块表永不枚举本包 client 半（补 package.json 的 dsh.client 声明；company postmortem 0002 同款）')
     else if (declaresClient && !exportsClient)
@@ -151,8 +179,9 @@ export function runB() {
   // ── row-deps（preset 与 bundle 行引用的 @deepseek-ai/* 包必须在 peerDependencies）──
   {
     const gate = 'row-deps'
-  const pkg = JSON.parse(readFileSync(join(PACK, 'package.json'), 'utf8'))
-  const peers = new Set(Object.keys(pkg.peerDependencies ?? {}))
+  const pkg = readJsonRecord(join(PACK, 'package.json'))
+  const peerDepsRaw = fieldOf(pkg, 'peerDependencies')
+  const peers = new Set(Object.keys(isPlainRecord(peerDepsRaw) ? peerDepsRaw : {}))
   const WORKERS = join(PACK, 'workers')
   const declFiles = [
       ...readdirSync(PRESETS).filter(f => f.endsWith('.patch.yml')).map(f => join(PRESETS, f)),
@@ -365,53 +394,67 @@ export function runB() {
   const pkgPath = join(PACK, 'package.json')
   if (!existsSync(pkgPath)) fail(gate, 'deep-research-pack/package.json 不存在')
   else {
-      const pkg = JSON.parse(readFileSync(pkgPath, 'utf8'))
-    const allKeys = Object.keys(pkg.dsh ?? {}).sort()
+      const pkg = readJsonRecord(pkgPath)
+    const dshField = fieldOf(pkg, 'dsh')
+    if (dshField !== undefined && dshField !== null && !isPlainRecord(dshField)) fail(gate, 'package.json 的 dsh 必须是对象（自造键/畸形形态由版本合同拦）')
+    const allKeys = Object.keys(isPlainRecord(dshField) ? dshField : {}).sort()
     const unknown = allKeys.filter(k => k !== 'bundle' && k !== 'client')
     if (unknown.length > 0) fail(gate, `dsh.* 出现 DSH 不读的键：${unknown.join(', ')}——版本合同只在 engines.dsh，显示面只在 locale/icon`)
-    if (typeof pkg.engines?.dsh !== 'string' || pkg.engines.dsh.trim() === '')
+    const enginesDsh = fieldOf(fieldOf(pkg, 'engines'), 'dsh')
+    if (typeof enginesDsh !== 'string' || enginesDsh.trim() === '')
         fail(gate, 'engines.dsh 缺失——宿主安装/启动都会拒绝不兼容插件，没有它就等于不设准入')
-    if (typeof pkg.description !== 'string' || pkg.description.trim() === '')
+    const descriptionField = fieldOf(pkg, 'description')
+    if (typeof descriptionField !== 'string' || descriptionField.trim() === '')
         fail(gate, 'package.json.description 缺失——Plugins 页卡片只剩包名')
-    const files: unknown[] = Array.isArray(pkg.files) ? pkg.files : []
-    const declaredPatches: unknown[] = Array.isArray(pkg?.dsh?.bundle?.patch) ? pkg.dsh.bundle.patch : []
+    const filesRaw = fieldOf(pkg, 'files')
+    const files: readonly unknown[] = Array.isArray(filesRaw) ? filesRaw : []
+    const bundlePatchRaw = fieldOf(fieldOf(dshField, 'bundle'), 'patch')
+    const declaredPatches: readonly unknown[] = Array.isArray(bundlePatchRaw) ? bundlePatchRaw : []
     const patchYamls = declaredPatches
         .filter((rel): rel is string => typeof rel === 'string' && existsSync(join(PACK, rel)))
         .map(rel => readFileSync(join(PACK, rel), 'utf8'))
     const specifiers = packSpecifiersOf(patchYamls)
     if (specifiers.length === 0) fail(gate, '防空语料：dsh.bundle.patch 未解析出任何 dsh-deep-research-pack specifier')
-    const metaTargets = displayMetaTargetsOf(specifiers, pkg)
+    const metaTargets = displayMetaTargetsOf(specifiers, packManifestOf(pkg))
     for (const required of ['icon.svg', ...new Set(metaTargets.map(t => t.filesGlob))]) {
         if (!files.includes(required)) fail(gate, `files 缺 ${required}——显示元数据不会进 tarball（修正入口 = packages/deep-research-pack/package.json 的 files）`)
     }
       const forbidden = files.filter((f): f is string => typeof f === 'string' && !f.startsWith('!') && (f.endsWith('.map') || f.startsWith('src/')))
     if (forbidden.length > 0) fail(gate, `files 放进构建中间产物：${forbidden.join(', ')}（DSH 包约定不发布 src 与 maps）`)
-    const iconPath = join(PACK, pkg.icon ?? 'icon.svg')
-    if (!existsSync(iconPath)) fail(gate, `icon 指向的文件不存在：${pkg.icon ?? '（缺 icon 字段）'}`)
+    const iconField = fieldOf(pkg, 'icon')
+    if (iconField !== undefined && iconField !== null && typeof iconField !== 'string')
+      fail(gate, 'package.json 的 icon 必须是字符串路径')
+    const iconPath = join(PACK, typeof iconField === 'string' ? iconField : 'icon.svg')
+    if (!existsSync(iconPath)) fail(gate, `icon 指向的文件不存在：${typeof iconField === 'string' ? iconField : '（缺 icon 字段）'}`)
     else {
         const bytes = readFileSync(iconPath)
       if (bytes.length > 256 * 1024) fail(gate, `icon 超过 256 KiB（${bytes.length}）——宿主会判无效元数据`)
       if (!/^\s*<svg[\s>]/u.test(bytes.toString('utf8'))) fail(gate, 'icon.svg 不是自包含 SVG')
     }
       // 显示面：随包 YAML 点名的每个本包 specifier 都必须有 en+zh 的 title/description 与对应 exports（子路径不读 package.json）。
-      const exports = pkg.exports ?? {}
+      const exportsRaw = fieldOf(pkg, 'exports')
+      const exportsMap: Record<string, unknown> = isPlainRecord(exportsRaw) ? exportsRaw : {}
     for (const { localeDir, localeKey, iconKey } of metaTargets) {
         for (const lang of ['en', 'zh']) {
           const file = join(PACK, localeDir, `${lang}.json`)
         if (!existsSync(file)) { fail(gate, `locale 缺 ${localeDir}/${lang}.json`); continue }
-          let meta
-        try { meta = JSON.parse(readFileSync(file, 'utf8')).meta } catch (error) { fail(gate, `${localeDir}/${lang}.json 不是合法 JSON：${String(error)}`); continue }
+          let meta: unknown
+        try {
+          const localeDoc: unknown = JSON.parse(readFileSync(file, 'utf8'))
+          meta = fieldOf(localeDoc, 'meta')
+        } catch (error) { fail(gate, `${localeDir}/${lang}.json 不是合法 JSON：${String(error)}`); continue }
           for (const field of ['title', 'description']) {
-            if (typeof meta?.[field] !== 'string' || meta[field].trim() === '')
+            const metaValue = fieldOf(meta, field)
+            if (typeof metaValue !== 'string' || metaValue.trim() === '')
               fail(gate, `${localeDir}/${lang}.json 缺 meta.${field}——插件卡片会回退到包名/空描述`)
         }
         }
         for (const key of [localeKey, iconKey]) {
-          if (!Object.hasOwn(exports, key)) fail(gate, `exports 缺 ${key}——显示资源无法被宿主按 specifier 解析`)
+          if (!Object.hasOwn(exportsMap, key)) fail(gate, `exports 缺 ${key}——显示资源无法被宿主按 specifier 解析`)
       }
       }
       for (const patchGlob of ['./presets/*.patch.yml', './workers/*.patch.yml']) {
-        if (!Object.hasOwn(exports, patchGlob)) fail(gate, `exports 缺 ${patchGlob}——随包 patch 子路径未显式导出`)
+        if (!Object.hasOwn(exportsMap, patchGlob)) fail(gate, `exports 缺 ${patchGlob}——随包 patch 子路径未显式导出`)
     }
     }
   }
@@ -427,17 +470,22 @@ export function runB() {
   const indexPath = join(ROOT, '_dist', 'market.json')
   if (!existsSync(indexPath)) fail(gate, '_dist/market.json 缺席——跑 node tools/release/export-dist.ts 导出')
   else {
-      let doc
+      let doc: unknown
     try { doc = JSON.parse(readFileSync(indexPath, 'utf8')) } catch (error) { fail(gate, `market.json 不是合法 JSON：${String(error)}`) }
       if (doc !== undefined) {
-        if (doc.format !== 1) fail(gate, `format 必须是 1（当前 ${String(doc.format)}）`)
+        const format = fieldOf(doc, 'format')
+        if (format !== 1) fail(gate, `format 必须是 1（当前 ${textOf(format)}）`)
       const localized = (value: unknown): boolean => typeof value === 'string' || (isPlainRecord(value) && typeof value.en === 'string')
-      if (!localized(doc.title)) fail(gate, '索引缺 title（LocalizedText，必须含 en）')
-      if (!localized(doc.description) || !/staged/i.test(String(doc.description?.en ?? ''))) {
+      const titleField = fieldOf(doc, 'title')
+      if (!localized(titleField)) fail(gate, '索引缺 title（LocalizedText，必须含 en）')
+      const descriptionField = fieldOf(doc, 'description')
+      const descriptionEn = typeof descriptionField === 'string' ? '' : textOf(fieldOf(descriptionField, 'en'))
+      if (!localized(descriptionField) || !/staged/i.test(descriptionEn)) {
           fail(gate, 'staged 索引必须在 description.en 写明 staged（未发布 npm，本地 tarball 交付）')
       }
-        if (!Array.isArray(doc.plugins)) fail(gate, 'plugins 必须是数组')
-      else if (doc.plugins.length !== 0) fail(gate, `staged 索引不得包含可安装条目（当前 ${doc.plugins.length} 个）——npm 未发布，列出 source=npm 会让用户点到 404`)
+        const pluginsField = fieldOf(doc, 'plugins')
+        if (!Array.isArray(pluginsField)) fail(gate, 'plugins 必须是数组')
+      else if (pluginsField.length !== 0) fail(gate, `staged 索引不得包含可安装条目（当前 ${pluginsField.length} 个）——npm 未发布，列出 source=npm 会让用户点到 404`)
     }
     }
   }

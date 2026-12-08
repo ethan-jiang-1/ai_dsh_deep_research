@@ -21,7 +21,7 @@ export function runF() {
     const gate = 'secrets-untracked'
   const r = gitOnce(['-c', 'core.quotepath=false', 'ls-files'])
   if (r.status !== 0) {
-      fail(gate, `git ls-files 不可用（${String(r.stderr).slice(0, 120)}）——本门禁依赖仓库态，fail-loud`)
+      fail(gate, `git ls-files 不可用（${r.stderr.slice(0, 120)}）——本门禁依赖仓库态，fail-loud`)
   } else {
       const bad = r.stdout.split('\n').filter(Boolean).filter(f =>
         /\.credentials\.ya?ml$/i.test(f)
@@ -159,10 +159,7 @@ export function runF() {
     for (const m of text.matchAll(/^\s*(?:await\s+)?(?:t\.)?(?:test|it)\(\s*(['"`])((?:\\.|(?!\1)[^\n])*)\1/gm)) {
         const title = m[2]
       if (title === undefined) continue
-        for (const idMatch of title.matchAll(/BUG-\d{3}/g)) {
-          const id = idMatch[0]
-          if (id !== undefined) claimed.add(id)
-        }
+        for (const id of title.match(/BUG-\d{3}/g) ?? []) claimed.add(id)
     }
       // 判据测试（文件名含 conformance）= 不变量 + 变异矩阵的常驻守卫：必须给出红配方，
       // 即使标题不声称具体事故（D52；否则「只交付绿」的判据测试没人知道会不会咬人）。
@@ -196,8 +193,10 @@ export function runF() {
   // 无暂存（普通 verify / 干净树）= 无对象；pre-commit 才有真对象。
   {
     const gate = 'staged-change-pairing'
-  const env = { ...process.env }
-  for (const key of ['GIT_DIR', 'GIT_INDEX_FILE', 'GIT_WORK_TREE', 'GIT_NAMESPACE']) delete env[key]
+  // pre-commit 语境会注入 GIT_* 覆盖仓库发现（checks/AGENTS 子进程纪律）：重建环境而不做动态删键。
+  const env = Object.fromEntries(
+    Object.entries(process.env).filter(([key]) => !/^GIT_(?:DIR|INDEX_FILE|WORK_TREE|NAMESPACE)$/.test(key)),
+  )
   const stagedOut = spawnSync('git', ['-c', 'core.quotepath=false', 'diff', '--cached', '--name-status', '-M'], { cwd: ROOT, encoding: 'utf8', env })
   if (stagedOut.status !== 0) {
       note(gate, 'git 不可用——无暂存上下文，跳过（非仓库/初始状态）')
@@ -231,7 +230,7 @@ export function runF() {
     const gate = 'test-placement'
   const r = gitOnce(['-c', 'core.quotepath=false', 'ls-files', '-s', 'tests'])
   if (r.status !== 0) {
-      fail(gate, `git ls-files -s tests 不可用（${String(r.stderr).slice(0, 120)}）——本门禁依赖仓库态，fail-loud`)
+      fail(gate, `git ls-files -s tests 不可用（${r.stderr.slice(0, 120)}）——本门禁依赖仓库态，fail-loud`)
   } else {
       const entries = r.stdout.split('\n').filter(Boolean).map((line) => {
         const tab = line.indexOf('\t')
@@ -319,8 +318,8 @@ export function runF() {
   {
     const gate = 'port-exclusive'
   const ls = spawnSync('git', ['-c', 'core.quotepath=false', 'ls-files', 'checks', 'probes', 'tools'], { cwd: ROOT, encoding: 'utf8' })
-  if (ls.status !== 0) fail(gate, `git ls-files 不可用（${String(ls.stderr).slice(0, 120)}）——覆盖面依赖仓库态，fail-loud`)
-  const claims = new Map()
+  if (ls.status !== 0) fail(gate, `git ls-files 不可用（${ls.stderr.slice(0, 120)}）——覆盖面依赖仓库态，fail-loud`)
+  const claims = new Map<string, string[]>()
   let checked = 0
   for (const rel of ls.stdout.split('\n').filter(Boolean)) {
       if (!/\.(ts|sh)$/.test(rel)) continue
@@ -331,11 +330,13 @@ export function runF() {
         if (/^\s*(\/\/|#)/.test(line)) return
       if (!/\bport\b\s*[:=]/i.test(line)) return
       if (/DSH_RUN_PORT/.test(line)) return
-      const m = line.match(/(\d{4,5})\b/)
-      if (!m) return
-      checked++;
-        if (!claims.has(m[1])) claims.set(m[1], [])
-      claims.get(m[1]).push(`${rel}:${i + 1}`)
+      const m = /(?<port>\d{4,5})\b/.exec(line)
+      const portText = m?.groups?.port
+      if (portText === undefined) return
+      checked++
+      const at = claims.get(portText)
+      if (at === undefined) claims.set(portText, [`${rel}:${i + 1}`])
+      else at.push(`${rel}:${i + 1}`)
     });
     }
     if (checked === 0) fail(gate, '0 个端口声明被检查（检测回归 = 门禁空转）——fail-loud')
@@ -353,8 +354,7 @@ export function runF() {
   //    手跑 verify 时就现形，修正入口直接给出。GIT_* 剥离（checks/AGENTS 子进程纪律）。──
   {
     const gate = 'hooks-active'
-  const env = { ...process.env }
-  for (const k of Object.keys(env)) if (k.startsWith('GIT_')) delete env[k]
+  const env = Object.fromEntries(Object.entries(process.env).filter(([key]) => !key.startsWith('GIT_')))
   const r = spawnSync('git', ['config', 'core.hooksPath'], { cwd: ROOT, encoding: 'utf8', env })
   const v = (r.stdout || '').trim().replace(/\/+$/, '')
   if (r.status !== 0 || !v || !v.replace(/\\/g, '/').endsWith('tools/hooks'))

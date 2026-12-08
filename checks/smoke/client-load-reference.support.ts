@@ -224,7 +224,7 @@ export function prepareClientLoadReference({ root, sessionsRoot, sessionGroup }:
     let receiptDelivered = false
     if (names.has('delivered.json')) {
       try {
-        const parsedReceipt = JSON.parse(readFileSync(join(base, 'delivered.json'), 'utf8'))
+        const parsedReceipt: unknown = JSON.parse(readFileSync(join(base, 'delivered.json'), 'utf8'))
         receiptDelivered = decodeDeliveredReceipt(parsedReceipt).ok
       } catch {
         receiptDelivered = false

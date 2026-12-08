@@ -18,7 +18,7 @@ export function isOutsideRepo(root: string, target: string): boolean {
 
 /** 从 `dsh --version` 输出取版本（可能多行，取最后一个 semver）。 */
 export function dshVersionOfOutput(output: string): string | null {
-  const lines = String(output ?? '').trim().split('\n')
+  const lines = output.trim().split('\n')
   for (const line of [...lines].reverse()) {
     const version = /(\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?)/.exec(line)?.[1]
     if (version !== undefined) return version

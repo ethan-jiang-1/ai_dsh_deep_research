@@ -57,6 +57,10 @@ const isTrue = (value: unknown): boolean => typeof value === 'boolean' && value
 /** `evaluate` 结果的字符串面（非字符串 → ''；页面异常对象不塞进文本判据）。 */
 const strOf = (value: unknown): string => (typeof value === 'string' ? value : '')
 
+/** catch 到的任意 throw 值 → 诊断文本（非 Error 走 JSON 序列化，不做 `[object Object]` 隐式转换）。 */
+const errorTextOf = (error: unknown): string =>
+  error instanceof Error ? error.message : (typeof error === 'string' ? error : JSON.stringify(error) || '')
+
 const args = process.argv.slice(2)
 const guiUrl = args.find(a => !a.startsWith('--'))
 const flag = (name: string): boolean => args.includes(name)
@@ -197,7 +201,7 @@ for (let attempt = 0; attempt < 3 && authCookie === undefined; attempt++) {
   if (authCookie === undefined) await new Promise((r) => { setTimeout(r, 1500) })
 }
 const handle = await launchCdpBrowser(authCookie === undefined ? { url: guiUrl } : { url: guiUrl, cookie: authCookie })
-  .catch(error => ({ failed: String(error instanceof Error ? error.message : error) }))
+  .catch((error: unknown) => ({ failed: errorTextOf(error) }))
 if ('failed' in handle) {
   verdict.error = handle.failed
   console.log(JSON.stringify(verdict, null, 2))
@@ -380,7 +384,7 @@ try {
   // 断言面：开了状态页签 → 判 **pane 域**（泄漏哨兵不能拿对话区文本当误报源——会话正文
   // 天然会提到研究主题）；没开页签 → 退化为全文判。
   const scopeText = async () => {
-    if (verdict.statusPaneOpen) return verdict.statusPaneText ?? ''
+    if (verdict.statusPaneOpen) return verdict.statusPaneText
     // evaluate 在页面异常时返回 {error} 对象——别把非字符串塞进 includes（探针自身崩溃）。
     const body = await evaluate('document.body?.innerText ?? \'\'');
     return typeof body === 'string' ? body : ''
@@ -401,7 +405,7 @@ try {
   // 在飞 turn，故这里显式匹配 send 家族并对 stop 设防。
   // ask 不再以 sessionOpened 为门（会话可能已在前台，标题行点不中≠没有输入面）——改为以
   // composer 在场为门，缺席时 fail-loud 报 no-composer，不再落进"未见模型回复"的误导分支。
-  if (ask !== undefined && !(openSessionTitle !== undefined && verdict.sessionOpened !== true)) {
+  if (ask !== undefined && !(openSessionTitle !== undefined && !verdict.sessionOpened)) {
     verdict.askQuestion = ask
     const before = strOf(await evaluate('document.body?.innerText ?? \'\''))
     verdict.typed = await evaluate(`(() => {
@@ -546,12 +550,12 @@ try {
     }
   }
 
-  if (verdict.overlayCleared !== true) {
+  if (!verdict.overlayCleared) {
     verdict.failed = verdict.overlayPresent
       ? '首屏 Preview Notice 遮罩关不掉（Continue 未命中或未消失）——人打开 URL 会撞上全屏遮罩，DOM 在位不等于页面可用'
       : '首屏遮罩状态未取证（overlayCleared 非 true）——未跑 ≠ 通过'
   }
-  if (openSessionTitle !== undefined && verdict.sessionOpened !== true) {
+  if (openSessionTitle !== undefined && !verdict.sessionOpened) {
     verdict.failed = `--open-session 未命中目标会话行「${openSessionTitle}」（sessionOpened=false）——拒绝向未知前台会话继续操作`
   }
   if (expectFace !== undefined && verdict.expectFaceHeld !== true) verdict.failed = `expect-face 未命中: ${expectFace}`
@@ -600,7 +604,7 @@ try {
     try {
       mkdirSync(join(htmlPath, '..'), { recursive: true })
       const html = await evaluate('document.documentElement.outerHTML')
-      writeFileSync(htmlPath, typeof html === 'string' ? html : String(html ?? ''))
+      writeFileSync(htmlPath, typeof html === 'string' ? html : JSON.stringify(html) || '')
       verdict.html = htmlPath
     } catch (error) {
       verdict.htmlError = String(error instanceof Error ? error.message : error).slice(0, 300)
@@ -611,5 +615,5 @@ try {
 
 console.log(JSON.stringify(verdict, null, 2))
 let exitCode = 0
-if (!verdict.booted || verdict.error !== undefined || verdict.failed !== undefined) exitCode = 1
+if (verdict.error !== undefined || verdict.failed !== undefined) exitCode = 1
 process.exit(exitCode)

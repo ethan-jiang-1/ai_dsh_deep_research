@@ -74,8 +74,7 @@ export function leadsGate(bundleDir: string, leadsDate?: string | null): GateRes
       const digProbe = sv !== null && sv.startsWith('建议挖深')
       if (digProbe) {
         for (const m of (s.heading + ' ' + ownerM[0]).matchAll(/T\d+/g)) {
-          const topic = m[0]
-          if (topic !== undefined) covered.add(topic)
+          covered.add(m[0])
         }
       }
     }

@@ -100,7 +100,7 @@ export function resolveSessionQuery({
   maxCandidates?: number
 }): SessionQueryResult {
   const all = listSessionDirs(sessionsRoot, { groupSubstring })
-  const q = String(query ?? '').trim()
+  const q = query.trim()
   const exact = all.find(s => s.sessionId === q)
   if (exact !== undefined) return { status: 'found', match: exact, scanned: all.length }
 

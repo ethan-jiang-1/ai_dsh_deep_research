@@ -215,7 +215,7 @@ function isExported(stmt: ts.Statement): boolean {
 function isNonPublic(member: ts.ClassElement): boolean {
   const mods = ts.canHaveModifiers(member) ? ts.getModifiers(member) : undefined
   return (mods?.some(m => m.kind === ts.SyntaxKind.PrivateKeyword || m.kind === ts.SyntaxKind.ProtectedKeyword) ?? false)
-    || ('name' in member && member.name !== undefined && ts.isPrivateIdentifier(member.name))
+    || ('name' in member && ts.isPrivateIdentifier(member.name))
 }
 
 function isStatic(member: ts.ClassElement): boolean {
@@ -324,13 +324,13 @@ function checkClass(cls: ts.ClassDeclaration, name: string, w: ScanContext): voi
   const overloadSigs = new Set<string>()
   const documentedGetters = new Set<string>()
   for (const m of cls.members) {
-    if ('name' in m && m.name !== undefined && ts.isComputedPropertyName(m.name)) continue
-    if (ts.isMethodDeclaration(m) && !m.body && m.name) overloadSigs.add(m.name.getText(w.sf))
-    if (ts.isGetAccessorDeclaration(m) && m.name) documentedGetters.add(m.name.getText(w.sf))
+    if ('name' in m && ts.isComputedPropertyName(m.name)) continue
+    if (ts.isMethodDeclaration(m) && !m.body) overloadSigs.add(m.name.getText(w.sf))
+    if (ts.isGetAccessorDeclaration(m)) documentedGetters.add(m.name.getText(w.sf))
   }
   for (const m of cls.members) {
     if (isNonPublic(m) || ts.isConstructorDeclaration(m)) continue
-    if (!('name' in m) || m.name === undefined || ts.isComputedPropertyName(m.name)) continue
+    if (!('name' in m) || ts.isComputedPropertyName(m.name)) continue
     const mname = m.name.getText(w.sf)
     if (isStatic(m) && PROTOCOL_STATICS.has(mname)) continue
     const exemption = heritageExemption(cls, mname, isStatic(m), w.checker)
@@ -471,7 +471,7 @@ export function checkScope(
   prefix: string,
   w: ScanContext,
   ambient: boolean,
-  allowedNames: Set<string> | undefined = undefined,
+  allowedNames?: Set<string>,
 ): void {
   const byName = new Map<string, ts.Statement[]>()
   const overloadSigs = new Set<string>()

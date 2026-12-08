@@ -43,10 +43,64 @@ const mdastEntry = resolveLockedParserPath(
   'mdast-util-from-markdown@2',
 )
 
-const yamlMod = await import(pathToFileURL(yamlEntry).href)
-const mdastMod = await import(pathToFileURL(mdastEntry).href)
+// 动态 `import()` 的返回值是 `any`（入口是 .pnpm 内不可静态解析的绝对路径），在边界先按 `unknown`
+// 接住，再用下面的本地谓词确认导出面——不把 `any` 带进声明接口。
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === 'object' && value !== null && !Array.isArray(value)
+const isCallable = (value: unknown): value is (...args: readonly unknown[]) => unknown => typeof value === 'function'
 
-/** 标准 YAML 1.2 解析器（yaml@2）。 */
-export const yaml = yamlMod
-/** 标准 CommonMark AST 解析器（mdast-util-from-markdown@2）。 */
-export const fromMarkdown = mdastMod.fromMarkdown
+const yamlMod: unknown = await import(pathToFileURL(yamlEntry).href)
+const mdastMod: unknown = await import(pathToFileURL(mdastEntry).href)
+
+/** mdast-util-from-markdown@2 的声明面：唯一导出 `fromMarkdown`。 */
+type FromMarkdown = (input: string, opts?: Record<string, unknown>) => unknown
+
+/**
+ * YAML 1.2 解析器的**声明面**（yaml@2）。
+ *
+ * 为什么显式声明：本模块为了「钉在 node_modules/.pnpm 内的外部解析器」用动态 `import()` 加载，
+ * 动态导入的返回值是 `any`，会让每个消费方的成员访问都落进 `no-unsafe-*`。这里把真实用到的方法
+ * 声明成结构化接口（yaml@2 没有随包 `@types`，取其**用到的子集**并按官方签名写）：
+ * 入参 `unknown`（消费方负责给字符串），返回值 `unknown`（消费方必须自己收窄）。
+ */
+export interface YamlDocumentLike {
+  readonly errors: ReadonlyArray<{ readonly message: string }>
+  readonly contents: unknown
+  toJS(opts?: { readonly maxAliasCount?: number }): unknown
+}
+
+export interface YamlVisitExtras {
+  readonly Pair?: (key: unknown, pair: YamlPairLike) => void
+  readonly Scalar?: (key: unknown, node: unknown) => void
+  readonly Node?: (key: unknown, node: unknown) => void
+  readonly Value?: (key: unknown, node: unknown) => void
+}
+
+export interface YamlPairLike {
+  readonly key: unknown
+  readonly value?: { readonly tag?: string | null } | null
+}
+
+export interface YamlApi {
+  parse(text: string, opts?: Record<string, unknown>): unknown
+  stringify(value: unknown, opts?: Record<string, unknown>): string
+  parseDocument(text: string, opts?: { readonly uniqueKeys?: boolean; readonly prettyErrors?: boolean }): YamlDocumentLike
+  visit(doc: YamlDocumentLike, visitor: YamlVisitExtras): void
+  isScalar(node: unknown): boolean
+}
+
+/** yaml@2 的导出面：`YamlApi` 用到的五个方法都在场才认（缺席即 fail-loud）。 */
+const YAML_METHODS: readonly string[] = ['parse', 'stringify', 'parseDocument', 'visit', 'isScalar']
+const isYamlApi = (value: unknown): value is YamlApi =>
+  isRecord(value) && YAML_METHODS.every(name => isCallable(value[name]))
+
+const isMdastApi = (value: unknown): value is { readonly fromMarkdown: FromMarkdown } =>
+  isRecord(value) && isCallable(value.fromMarkdown)
+
+if (!isYamlApi(yamlMod)) throw new Error(`workspace-parsers: ${yamlEntry} 不提供 yaml@2 API（缺 ${YAML_METHODS.join('/')}）`)
+if (!isMdastApi(mdastMod)) throw new Error(`workspace-parsers: ${mdastEntry} 不导出 fromMarkdown`)
+
+/** 标准 YAML 1.2 解析器（yaml@2；声明面见 `YamlApi`）。 */
+export const yaml: YamlApi = yamlMod
+/** 标准 CommonMark AST 解析器（mdast-util-from-markdown@2）；返回值是 mdast 根节点（`unknown`，消费方收窄）。 */
+export const fromMarkdown: FromMarkdown = mdastMod.fromMarkdown

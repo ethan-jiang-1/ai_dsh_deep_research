@@ -99,6 +99,14 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
 
+/** 事件字段 → 文本：字符串原样；原始值走 `String`；null/undefined 空串；对象显式 JSON 序列化。 */
+function textOf(value: unknown): string {
+  if (typeof value === 'string') return value
+  if (typeof value === 'number' || typeof value === 'boolean' || typeof value === 'bigint') return String(value)
+  if (value === null || value === undefined) return ''
+  return JSON.stringify(value)
+}
+
 /** 纯日志 reader：.jsonl 直读；.zstd 报线索后按空语料继续（''，判据偏红方向——红必须带线索）。
  *  zstd CLI 解压由驱动壳注入，本模块零子进程。 */
 export const emptyOnUnreadableLogReader: SessionLogReader = (p) => {
@@ -125,7 +133,7 @@ function presentInLogs(
   bundleDir: string | null = null,
 ): boolean {
   if (!bundleDir || !sessionsRoot || !existsSync(sessionsRoot) || !slug) return false
-  const bare = String(slug).replace(/^drt_/, '')
+  const bare = slug.replace(/^drt_/, '')
   const target = new RegExp(`^drt_${escapeRe(bare)}/final(?:/v\\d+)?\\.md$`)
   // 真实语料里路径相对 workspace 根（`research-workspace/drt_<slug>/final.md`）或绝对路径；
   // 原始路径按 `(?:^|/)drt_<slug>/final…` 精确匹配，bundle 内绝对路径另走 portableBundlePath。
@@ -166,7 +174,7 @@ function presentInLogs(
         const args = argsObjectOf(d.arguments)
         if (args === null) continue
         for (const raw of pathsOf(args)) {
-          const normalized = String(raw).replace(/\\/g, '/')
+          const normalized = raw.replace(/\\/g, '/')
           if (!normalized.split('/').includes('..') && rawTarget.test(normalized)) return true
           const label = portableBundlePath(raw, bundleDir)
           if (label !== null && target.test(label)) return true
@@ -233,7 +241,7 @@ export function witnessFactsOfLog(text: string): WitnessLogFacts | null {
     const data = isRecord(e.data) ? e.data : {}
     for (const f of Array.isArray(data.files) ? data.files : []) {
       presented.push({
-        path: String(isRecord(f) ? (f.path ?? '') : '').replace(/\\/g, '/'),
+        path: (isRecord(f) && typeof f.path === 'string' ? f.path : '').replace(/\\/g, '/'),
         callId: data.callId,
         turn: data.turn,
         time: typeof e.time === 'number' ? e.time : null,
@@ -295,7 +303,7 @@ export function scanWitnessLogs(
     latestAsk: undefined,
     latestReply: null,
   }
-  const bare = String(slug ?? '').replace(/^drt_/, '')
+  const bare = slug.replace(/^drt_/, '')
   if (!sessionsRoot || !bare || !existsSync(sessionsRoot)) return out
   // 终稿族词法单一正本 = pack finalPathOf（含 readable.md / readable-vN.md）；门禁不得比驾驶舱更窄
   // （BUG-433：只 present 读者版的交付曾被判「present 缺席」RED）。
@@ -337,7 +345,7 @@ export function scanWitnessLogs(
         if (e.type === 'deliverables/presented') {
           const date = eventDateOf(e)
           for (const f of Array.isArray(data.files) ? data.files : []) {
-            const path = String(isRecord(f) ? (f.path ?? '') : '').replace(/\\/g, '/')
+            const path = (isRecord(f) && typeof f.path === 'string' ? f.path : '').replace(/\\/g, '/')
             const canonical = finalPathOf(path)
             if (canonical === null) continue
             const bundleDir = bundleDirOf(canonical)
@@ -536,7 +544,7 @@ export function hitlAskGate(
           try { e = JSON.parse(line) } catch { continue }
           const d: unknown = isRecord(e) ? (e.data ?? e) : undefined
           if (!isRecord(d) || (d.name !== 'write' && d.name !== 'ask_user_question')) continue
-          const args = String(d.arguments ?? '').replace(/\/\//g, '/')
+          const args = (typeof d.arguments === 'string' ? d.arguments : JSON.stringify(d.arguments ?? '')).replace(/\/\//g, '/')
           if (d.name === 'write' && args.includes(bindMark)) sessionWrites = true
           if (d.name === 'ask_user_question') {
             sessionAsks++
@@ -635,10 +643,10 @@ export function hitl2RowGate(
     } else if (reply.latestAsk === undefined) {
       gate = { status: 'RED', detail: 'HITL2 记录行在场，但绑定会话里没有交付审阅 ask——答复无对象，不能自证' }
     } else if (reply.latestReply === null) {
-      gate = { status: 'RED', detail: `HITL2 记录行在场，但最新交付审阅 ask（callId ${reply.latestAsk.callId}）未答复——更早 ask 的答复不能为更新的版本作证（G8 形态）` }
+      gate = { status: 'RED', detail: `HITL2 记录行在场，但最新交付审阅 ask（callId ${textOf(reply.latestAsk.callId)}）未答复——更早 ask 的答复不能为更新的版本作证（G8 形态）` }
     } else {
       const r = reply.latestReply
-      gate = { status: 'PASS', detail: `HITL2 事件链在场：最新 ask callId ${r.callId} 选定「${r.label}」${r.proxy ? '（代理模拟，已显式标记）' : ''}` }
+      gate = { status: 'PASS', detail: `HITL2 事件链在场：最新 ask callId ${textOf(r.callId)} 选定「${r.label}」${r.proxy ? '（代理模拟，已显式标记）' : ''}` }
     }
   }
   return { gate, rows: mentions }

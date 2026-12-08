@@ -48,7 +48,7 @@ async function stopChildProcess(child: ChildProcess | null | undefined): Promise
   const pid = child.pid
   const exited = new Promise<void>((done) => {
     if (child.exitCode !== null || child.signalCode !== null) { done(); return }
-    child.once('exit', () => done())
+    child.once('exit', () => { done() })
   })
   try { process.kill(-pid, 'SIGTERM') } catch { /* 进程组可能已退 */ }
   try { child.kill('SIGTERM') } catch { /* 已退 */ }
@@ -168,7 +168,7 @@ export async function withExploratorySession<TResult>(
     pinClock = true,
     wsHarness: enableWsHarness = true,
     fixedEpochMs,
-  } = options ?? {}
+  } = options
 
   const repoRoot = resolve(root)
   const va = assertVendorArtifacts(repoRoot)
@@ -278,13 +278,13 @@ export async function withExploratorySession<TResult>(
             groups: SIDEBAR_GROUP_CANDIDATES,
             timeoutMs: 12_000,
           })
-          if (first?.opened) return true
+          if (first.opened) return true
           for (const g of SIDEBAR_GROUP_CANDIDATES) await expandGroup(page, g, { settleMs: 1_000 })
           const second = await openSessionById(page, sessionId, title, {
             groups: SIDEBAR_GROUP_CANDIDATES,
             timeoutMs: 12_000,
           })
-          return second?.opened ?? false
+          return second.opened
         }
 
         return {

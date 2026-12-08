@@ -12,6 +12,10 @@ import { join, relative, sep } from 'node:path'
 
 const SKIP = new Set(['node_modules', '.git', '_tmp'])
 
+/** 普通对象收窄（清单 JSON 边界；数组/原始值不算）。 */
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === 'object' && value !== null && !Array.isArray(value)
+
 /** 打包输入根（相对 pack 根）：tarball 的 `files` 面 + 构建产物；缺席的根自动跳过。 */
 const PACK_INPUTS = [
   'src', 'lib', 'presets', 'content', 'workers',
@@ -134,9 +138,12 @@ export function writeBuildManifest({ artifact, roots, manifestPath }: BuildManif
 /** 清单对账；缺席/坏 JSON/版本未知 → 失败（调用方决定是否退回 mtime）。 */
 export function verifyBuildManifest({ artifact, roots, manifestPath }: BuildManifestInput): { ok: boolean, reason: string } {
   if (!existsSync(manifestPath)) return { ok: false, reason: 'manifest-missing' }
-  let manifest: { version?: unknown, artifactSha256?: unknown, sourceFingerprint?: unknown, sourceFiles?: unknown } | null = null
-  try { manifest = JSON.parse(readFileSync(manifestPath, 'utf8')) } catch { return { ok: false, reason: 'manifest-invalid' } }
-  if (manifest?.version !== 1 || typeof manifest.artifactSha256 !== 'string' || typeof manifest.sourceFingerprint !== 'string') {
+  let parsed: unknown
+  try { parsed = JSON.parse(readFileSync(manifestPath, 'utf8')) } catch { return { ok: false, reason: 'manifest-invalid' } }
+  // `JSON.parse` 的 any 在边界收成 unknown，验形后才按键读取（坏清单 = 退回 mtime，不静默复用）。
+  if (!isRecord(parsed)) return { ok: false, reason: 'manifest-invalid' }
+  const manifest = parsed
+  if (manifest.version !== 1 || typeof manifest.artifactSha256 !== 'string' || typeof manifest.sourceFingerprint !== 'string') {
     return { ok: false, reason: 'manifest-invalid' }
   }
   if (sha256(readFileSync(artifact)) !== manifest.artifactSha256) return { ok: false, reason: 'artifact-changed' }

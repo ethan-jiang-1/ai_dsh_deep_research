@@ -54,9 +54,16 @@ const dataFieldOf = (event: StreamEventLike | undefined, field: string): unknown
 /** 时间戳 → `HH:MM:SS`（null 按 epoch，保持旧 `new Date(null)` 的输出形态）。 */
 const clockOf = (time: number | null): string => new Date(time ?? 0).toISOString().slice(11, 19)
 
+/** 任意 JSON 值 → 可解析文本（string 原样；其余 JSON 序列化，不可序列化退 `{}`）。 */
+const textOf = (value: unknown): string => {
+  if (typeof value === 'string') return value
+  const serialized: unknown = JSON.stringify(value)
+  return typeof serialized === 'string' ? serialized : '{}'
+}
+
 /** 最近一条 `session/title` 事件里的标题（缺省 → undefined）。 */
 const sessionTitleOf = (events: readonly StreamEventLike[]): string | undefined => {
-  const last = events.filter(e => e?.type === 'session/title').at(-1)
+  const last = events.filter(e => e.type === 'session/title').at(-1)
   const title = dataFieldOf(last, 'title')
   return typeof title === 'string' ? title : undefined
 }
@@ -99,7 +106,7 @@ const analyze = (entry: SessionEntry & { events?: readonly StreamEventLike[] }) 
   const retryDelays: number[] = []
   let lastRetryAt: number | null = null
   for (const e of events) {
-    if (e?.type === 'llm/retry') {
+    if (e.type === 'llm/retry') {
       const retryProvider = dataFieldOf(e, 'provider')
       if (typeof retryProvider === 'string') provider = retryProvider
       const retryPolicyKey = dataFieldOf(e, 'policyKey')
@@ -111,14 +118,14 @@ const analyze = (entry: SessionEntry & { events?: readonly StreamEventLike[] }) 
   // 搜索过程视角：工具调用计数 + 检索查询/抓取 URL（"这个话题到底搜了什么"）
   const toolCalls: Record<string, number> = {}; const queries: string[] = []; const urls: string[] = []
   for (const e of events) {
-    if (e?.type !== 'tool/call') continue
+    if (e.type !== 'tool/call') continue
     const rawName = dataFieldOf(e, 'name')
     const name = typeof rawName === 'string' ? rawName : 'unknown'
     toolCalls[name] = (toolCalls[name] ?? 0) + 1
     const rawArgs = dataFieldOf(e, 'arguments')
     let args: Record<string, unknown> | null = null
     try {
-      const parsed: unknown = JSON.parse(String(rawArgs ?? '{}'))
+      const parsed: unknown = JSON.parse(textOf(rawArgs))
       args = parsed !== null && typeof parsed === 'object' ? parsed as Record<string, unknown> : null
     } catch { /* 参数非 JSON */ }
     if (name === 'web_search' && args !== null) {

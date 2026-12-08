@@ -63,10 +63,22 @@ interface CdpMessage {
   }
 }
 
+/** CDP 消息形态判定（只读 id/method/params；非对象或字段类型漂移 → false，该帧丢弃）。 */
+function isCdpMessage(value: unknown): value is CdpMessage {
+  if (value === null || typeof value !== 'object' || Array.isArray(value)) return false
+  const id: unknown = Reflect.get(value, 'id')
+  const method: unknown = Reflect.get(value, 'method')
+  const params: unknown = Reflect.get(value, 'params')
+  return (id === undefined || typeof id === 'number')
+    && (method === undefined || typeof method === 'string')
+    && (params === undefined || (params !== null && typeof params === 'object' && !Array.isArray(params)))
+}
+
 /** `/json/list` 里第一个 page target（带 webSocketDebuggerUrl 的那一条；不猜）。 */
 function pageTargetOf(value: unknown): { webSocketDebuggerUrl: string } | undefined {
   if (!Array.isArray(value)) return undefined
-  for (const entry of value) {
+  const rows: readonly unknown[] = value
+  for (const entry of rows) {
     if (entry === null || typeof entry !== 'object') continue
     if (!('type' in entry) || entry.type !== 'page') continue
     if (!('webSocketDebuggerUrl' in entry) || typeof entry.webSocketDebuggerUrl !== 'string') continue
@@ -166,7 +178,7 @@ export async function launchCdpBrowser({
     ws = socket
     const remainingMs = Math.max(1000, deadline - Date.now())
     await new Promise((resolve, reject) => {
-      const timer = setTimeout(() => reject(new Error('CDP websocket connect timed out')), remainingMs)
+      const timer = setTimeout(() => { reject(new Error('CDP websocket connect timed out')) }, remainingMs)
       socket.onopen = () => { clearTimeout(timer); resolve(undefined) };
       socket.onerror = () => { clearTimeout(timer); reject(new Error('CDP websocket failed')) };
     })
@@ -174,7 +186,9 @@ export async function launchCdpBrowser({
     let seq = 0
     const pending = new Map<number, (reply: CdpMessage) => void>()
     socket.onmessage = (event: MessageEvent) => {
-      const message: CdpMessage = JSON.parse(String(event.data))
+      const frame: unknown = JSON.parse(String(event.data))
+      if (!isCdpMessage(frame)) return
+      const message = frame
       if (message.id !== undefined && pending.has(message.id)) {
         const settle = pending.get(message.id)
         if (settle !== undefined) settle(message)
@@ -184,7 +198,11 @@ export async function launchCdpBrowser({
       if (message.method === 'Runtime.consoleAPICalled') {
         const params = message.params
         if (params?.type === 'error' || params?.type === 'warning') {
-          const text = (params.args ?? []).map(arg => arg.value ?? arg.description ?? '').join(' ')
+          const text = (params.args ?? []).map((arg) => {
+            if (typeof arg.value === 'string') return arg.value
+            if (arg.value === undefined || arg.value === null) return arg.description ?? ''
+            return JSON.stringify(arg.value)
+          }).join(' ')
           problems.push(`console.${params.type}: ${text.slice(0, 300)}`)
         }
       }
@@ -272,11 +290,18 @@ export async function launchCdpBrowser({
     try { if (chrome.pid !== undefined) process.kill(-chrome.pid, 'SIGTERM') } catch {}
     try { chrome.kill() } catch {}
     return new Promise<void>((resolve) => {
-      if (chrome.exitCode !== null || chrome.signalCode !== null) return resolve()
+      if (chrome.exitCode !== null || chrome.signalCode !== null) {
+        resolve()
+        return
+      }
       const t0 = Date.now()
-      const tick = () => (chrome.exitCode !== null || chrome.signalCode !== null || Date.now() - t0 > 3000)
-        ? resolve()
-        : setTimeout(tick, 100)
+      const tick = (): void => {
+        if (chrome.exitCode !== null || chrome.signalCode !== null || Date.now() - t0 > 3000) {
+          resolve()
+          return
+        }
+        setTimeout(tick, 100)
+      }
       tick()
     })
   }

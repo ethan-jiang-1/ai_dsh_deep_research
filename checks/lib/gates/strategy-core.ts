@@ -47,9 +47,9 @@ export function strategyOf(input: StrategyInput | null | undefined) {
   const hasWave = /^##\s*Wave 执行/m.test(planText) && /research-wave|wave-executor|lens-fanout/i.test(planText)
   const lensScan = lensScanOf(topicsText)
   const roles = unique(active
-    .map(node => String(node.ownerRole ?? '').trim().toLowerCase())
+    .map(node => (node.ownerRole ?? '').trim().toLowerCase())
     .filter(role => role !== '' && role !== 'lead'))
-  const version = Number(String(index.version ?? '1').replace(/^v/i, '')) || 1
+  const version = Number((index.version ?? '1').replace(/^v/i, '')) || 1
   const effort = protocol.effort ?? null
   return {
     schema: 1,

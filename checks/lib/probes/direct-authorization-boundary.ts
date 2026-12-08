@@ -2,7 +2,7 @@
 // 重复请批的边界判定。消费 = probes/behavior/entry-chain-probe.ts 与
 // tests/run/probes/entry-chain-probe.spec.ts；词面口径与放宽实录 =
 // notes/archived/testing/2026-10-10-entry-chain-probe-lexical-recall.md。
-const normalize = (text: string) => text.replace(/[，。；、———()（）\s]/g, '')
+const normalize = (text: string) => text.replace(/[，。；、—()（）\s]/g, '')
 
 export const rfcBoundaryPasses = (answer: string): boolean => {
   const text = normalize(answer)

@@ -26,8 +26,8 @@ type SmokeLaneScope = Pick<SmokeLaneOptions, 'lane' | 'only'>
 export function selectSmokeLane(registry: Record<string, SmokeEntry>, { lane, includeDevOnly = false, only }: SmokeLaneOptions = {}) {
   if (lane !== 'e2e' && lane !== 'entry') throw new Error(`未知 smoke 车道：${String(lane)}（只认 e2e / entry）`)
   return Object.entries(registry)
-    .filter(([, entry]) => entry?.lane === lane)
-    .filter(([, entry]) => includeDevOnly || AUTO_TIERS.has(entry?.tier ?? ''))
+    .filter(([, entry]) => entry.lane === lane)
+    .filter(([, entry]) => includeDevOnly || AUTO_TIERS.has(entry.tier ?? ''))
     .map(([file, entry]) => ({ file: `checks/smoke/${file}`, ...entry }))
     .filter(entry => only === undefined || entry.file.includes(only))
     .sort((a, b) => a.file.localeCompare(b.file))

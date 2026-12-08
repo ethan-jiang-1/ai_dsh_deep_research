@@ -63,7 +63,7 @@ interface DevDiagContext {
     register(route: unknown): unknown
   }
   logger?: {
-    exporter(options: unknown): unknown
+    exporter(options: unknown): (() => unknown) | void
   }
   effect(fn: () => unknown, label?: string): unknown
   on(event: string, handler: (table: unknown[]) => void): unknown
@@ -80,15 +80,15 @@ interface DevDiagContext {
  * @param config - dev overlay 的 config 段
  */
 export function apply(ctx: DevDiagContext, config: DevTabDiagConfig = {}) {
-  const tag = typeof config?.tag === 'string' && config.tag.trim() !== '' ? config.tag.trim() : 'dr'
-  const logPath = typeof config?.logPath === 'string' && config.logPath.trim() !== '' ? config.logPath.trim() : null
-  const maxEntries = typeof config?.maxEntries === 'number' && Number.isInteger(config.maxEntries) ? config.maxEntries : 200
-  const maxFileBytes = typeof config?.maxFileBytes === 'number' && Number.isInteger(config.maxFileBytes) ? config.maxFileBytes : undefined
+  const tag = typeof config.tag === 'string' && config.tag.trim() !== '' ? config.tag.trim() : 'dr'
+  const logPath = typeof config.logPath === 'string' && config.logPath.trim() !== '' ? config.logPath.trim() : null
+  const maxEntries = typeof config.maxEntries === 'number' && Number.isInteger(config.maxEntries) ? config.maxEntries : 200
+  const maxFileBytes = typeof config.maxFileBytes === 'number' && Number.isInteger(config.maxFileBytes) ? config.maxFileBytes : undefined
   const startedAt = new Date().toISOString()
 
   const store = createBlackboxStore({ logPath, maxEntries, maxFileBytes })
   const clientScript = readFileSync(CLIENT_SCRIPT_PATH, 'utf8')
-  const portOf = () => (typeof ctx.webServer?.port === 'number' ? ctx.webServer.port : null)
+  const portOf = () => (typeof ctx.webServer.port === 'number' ? ctx.webServer.port : null)
 
   let disposed = false
 
@@ -105,7 +105,7 @@ export function apply(ctx: DevDiagContext, config: DevTabDiagConfig = {}) {
   if (ctx.logger && typeof ctx.logger.exporter === 'function') {
     const disposeLogger = ctx.logger.exporter({
       levels: { default: 2 },
-      export: (record: DevDiagLoggerRecord) => {
+      export: (record: DevDiagLoggerRecord | null | undefined) => {
         if (disposed || !record) return
         if (record.type !== 'warn' && record.type !== 'error') return
         const args = Array.isArray(record.args) ? record.args : []
@@ -133,7 +133,7 @@ export function apply(ctx: DevDiagContext, config: DevTabDiagConfig = {}) {
   ctx.effect(() => ctx.webServer.register({
     kind: 'exact',
     path: '/dev-diag/client.js',
-    handler: async (req: DevDiagHttpRequest, res: DevDiagHttpResponse) => {
+    handler: (req: DevDiagHttpRequest, res: DevDiagHttpResponse) => {
       if (req.method !== 'GET' && req.method !== 'HEAD') {
         res.writeHead(405)
         res.end()
@@ -189,7 +189,7 @@ export function apply(ctx: DevDiagContext, config: DevTabDiagConfig = {}) {
     path: '/api/dev-diag/snapshot',
     methods: ['GET'],
     requestBody: 'buffered',
-    fetch: async (request: DevDiagFetchRequest) => {
+    fetch: (request: DevDiagFetchRequest) => {
       const url = new URL(request.url)
       const rawLimit = url.searchParams.get('limit')
       const parsedLimit = rawLimit !== null ? Number(rawLimit) : undefined

@@ -76,7 +76,7 @@ export function listProbeFiles(dir: string): string[] {
  */
 export function parseProbeHeader(text: string): ProbeHeaderFields {
   const fields: ProbeHeaderFields = {}
-  for (const line of String(text).split('\n').slice(0, 16)) {
+  for (const line of text.split('\n').slice(0, 16)) {
     const match = FIELD_RE.exec(line)
     if (!match) continue
     const key = match[1]
@@ -94,7 +94,7 @@ export function missingProbeFields(fields: ProbeHeaderFields): string[] {
 
 /** 域 = 相对路径第一段；没有子目录归 UNGROUPED。 */
 export function domainOf(file: string): string {
-  const parts = String(file).split('/')
+  const parts = file.split('/')
   const first = parts[0]
   return parts.length > 1 && first !== undefined ? first : UNGROUPED
 }
@@ -104,7 +104,7 @@ export function domainOf(file: string): string {
  * 只列一行摘要；表格管道转义，避免字段里的 `|` 破表。
  */
 export function renderProbeIndex(entries: readonly ProbeEntry[]): string {
-  const cell = (value: string | undefined): string => String(value ?? '').replace(/\|/g, '\\|').trim()
+  const cell = (value: string | undefined): string => (value ?? '').replace(/\|/g, '\\|').trim()
   const groups = new Map<string, ProbeEntry[]>()
   for (const entry of entries) {
     const domain = domainOf(entry.file)

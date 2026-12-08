@@ -84,7 +84,7 @@ export function closingRowOf({ events, workspaceRoot }: { events: readonly unkno
   const cardKey = isDeliveryReviewCard(questions, askText) ? 'anchor-2' : 'anchor-1'
   const slug = attributionBundleOf(events)
   if (slug === null) return { closing: null, notice: 'run-kickoff: 记账跳过——归属未定（该会话尚无 write/edit 命中任何 bundle）' }
-  const name = `drt_${String(slug).replace(/^drt_/, '')}`
+  const name = `drt_${slug.replace(/^drt_/, '')}`
   const dir = bundleDirOf(workspaceRoot, name)
   if (dir !== null && existsSync(join(dir, 'question.md'))) return { closing: { cardKey, bundleDir: dir, slug: name }, notice: null }
   return { closing: null, notice: `run-kickoff: 记账跳过——三位置找不到 ${name} 的 question.md` }
@@ -127,7 +127,7 @@ export async function resumeKickoff({
     return { code: 2, landed: false, refused: true, closing: null, notices }
   }
   const events = Array.isArray(read.events) ? read.events : []
-  const pending = foldHitlPending(events).pending === true
+  const pending = foldHitlPending(events).pending
   const indefinite = pending && askIndefiniteOf(events) === true
   if (indefinite) {
     note('run-kickoff: 拒绝注入——该会话的挂起问询是活等待（timeout:-1）：挂起的回合永不收尾，'
@@ -147,12 +147,12 @@ export async function resumeKickoff({
 
   const sinceMs = now() - 1000
   if (logPath === null) {
-    note(`run-kickoff: ⚠ 找不到会话日志（会话 ${String(sessionId).slice(0, 12)}… 不在 ${join(home, 'sessions')} 下）——注入已发出但**未对账**`)
+    note(`run-kickoff: ⚠ 找不到会话日志（会话 ${sessionId.slice(0, 12)}… 不在 ${join(home, 'sessions')} 下）——注入已发出但**未对账**`)
   }
   await rpc('session/prompt', {
     request: { requestId: randomUUID(), sessionId, mode: 'queue', content: [{ type: 'text', text: prompt }] },
   })
-  note(`run-kickoff: prompt 已送入已存会话 ${String(sessionId).slice(0, 8)}…（续跑）`)
+  note(`run-kickoff: prompt 已送入已存会话 ${sessionId.slice(0, 8)}…（续跑）`)
 
   let landed = false
   for (let i = 0; i < attempts && !landed; i += 1) {

@@ -9,6 +9,6 @@
 // `timeZone` 是**测试注入位**，不是产品开关：缺省 = 宿主本地日（产品语义）；传入 IANA 时区时
 // 按该时区取日——让 BUG-017 的判别断言与 CI/宿主时区无关（2026-11-03 卫生审计：旧断言包在
 // `if (utc !== local)` 里，UTC 机器上永不进入，守卫失效）。
-export function localDateStr(at = new Date(), timeZone = undefined) {
+export function localDateStr(at: Date = new Date(), timeZone?: string) {
   return timeZone === undefined ? at.toLocaleDateString('sv') : at.toLocaleDateString('sv', { timeZone })
 }

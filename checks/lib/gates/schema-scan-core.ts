@@ -310,7 +310,7 @@ export function scanBundle(bundleDir: string): BundleScanRow {
 /** 全量扫描 + 断代定红。dates 可按 slug 注入交付日（tests 用——夹具 mtime 不可靠）。 */
 export function scanAll(bundleDirs: string[], {
   contractDate = CONTRACT_DATE,
-  today = undefined,
+  today,
   dates = {},
 }: ScanAllOptions = {}): ScanAllResult {
   const now = today ?? toDateStr(new Date())

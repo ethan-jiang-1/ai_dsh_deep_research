@@ -67,7 +67,7 @@ export interface BootGraph {
  * @returns 无横幅 / 无 token → null（调用方据此 fail-loud，不猜端口）。
  */
 export function guiUrlFromWebLog(text: string): string | null {
-  const hits = [...String(text).matchAll(/dsh web: (https?:\/\/\S+)/g)]
+  const hits = [...text.matchAll(/dsh web: (https?:\/\/\S+)/g)]
   if (hits.length === 0) return null
   const url = hits[hits.length - 1]?.[1]
   if (url === undefined) return null
@@ -94,10 +94,10 @@ export function runDriverVerdict({ probe, expectFace, drift, requireData = false
   drift: MirrorDriftResult | null | undefined
   requireData?: boolean
 }): RunDriverVerdict {
-  if (drift === null || drift === undefined || drift.clean !== true) {
+  if (drift === null || drift === undefined || !drift.clean) {
     const detail = drift?.detail === undefined
       ? '镜像一致性未取证'
-      : String(drift.detail).split('\n').slice(-8).join('\n')
+      : drift.detail.split('\n').slice(-8).join('\n')
     return {
       exit: 2,
       level: 'NOT-RUN',
@@ -105,11 +105,11 @@ export function runDriverVerdict({ probe, expectFace, drift, requireData = false
       reason: '通道镜像未取证或与当前 pack 源漂移——当前页面不是当前代码；先按 boot-run 处方同步（--sync-mirror）或重建通道再验（未跑，不是通过）',
     }
   }
-  const p = probe ?? {}
+  const p = probe
   // 数据面（驾驶舱是否真的绑定了 run bundle）：优先读状态页的机器标记；没有标记才回退文本，
   // 且回退必须命中正向证据（“没写未绑定”不是绑定——kickoffHold / error / 空挂载都能绕过负判）。
   const marker = typeof p.dataFaceMarker === 'string' ? p.dataFaceMarker.trim().toLowerCase() : ''
-  const pane = String(p.statusPaneText ?? '').trim()
+  const pane = (p.statusPaneText ?? '').trim()
   const positive = /证据\s*\d+|已交付|读终稿/.test(pane)
   const dataFace = marker === 'bound' || marker === 'unbound'
     ? marker
@@ -151,6 +151,16 @@ export function runDriverVerdict({ probe, expectFace, drift, requireData = false
  * 不返回裸错误——否则 latest-verdict 会停在上一次（可能是 GREEN）。
  * @returns verdict payload（exit 1）。
  */
+/** 探针错误的展示面：unknown → 显式序列化（Error 取 message；对象走 JSON.stringify，不落 `[object Object]`）。 */
+function probeErrorText(error: unknown): string {
+  if (error instanceof Error) return error.message
+  if (typeof error === 'string') return error
+  if (error === null || error === undefined) return 'probe failed'
+  if (typeof error === 'object') return JSON.stringify(error)
+  if (typeof error === 'number' || typeof error === 'boolean' || typeof error === 'bigint') return String(error)
+  return 'probe failed'
+}
+
 export function probeFailureVerdict({ error, expectFace, drift, requireData = false }: {
   error: unknown
   expectFace?: string | undefined
@@ -158,7 +168,7 @@ export function probeFailureVerdict({ error, expectFace, drift, requireData = fa
   requireData?: boolean | undefined
 }): RunDriverVerdict & { probeError: string } {
   const verdict = runDriverVerdict({ probe: {}, expectFace, drift, requireData })
-  return { ...verdict, probeError: String(error ?? 'probe failed') }
+  return { ...verdict, probeError: probeErrorText(error) }
 }
 
 // ── BUG-435 快路径：同步后的热载就绪判据 ──────────────────────────────────────
@@ -173,11 +183,17 @@ export function probeFailureVerdict({ error, expectFace, drift, requireData = fa
  * @param html - 首页全文。
  * @returns 缺席/不可解析 → null（调用方 fail-loud，不猜）。
  */
+/** 非对象值 → false（JSON.parse 返回 any，先收口成 unknown 再按 BootGraph 的可选字段面收窄）。 */
+const isBootGraph = (value: unknown): value is BootGraph => value !== null && typeof value === 'object' && !Array.isArray(value)
+
 export function bootGraphFromHtml(html: string): BootGraph | null {
-  const match = /globalThis\["__DSH_BOOT__"\]\s*=\s*(\{.*?\})<\/script>/s.exec(String(html))
+  const match = /globalThis\["__DSH_BOOT__"\]\s*=\s*(\{.*?\})<\/script>/s.exec(html)
   const raw = match?.[1]
   if (raw === undefined) return null
-  try { return JSON.parse(raw) } catch { return null }
+  try {
+    const parsed: unknown = JSON.parse(raw)
+    return isBootGraph(parsed) ? parsed : null
+  } catch { return null }
 }
 
 /**
@@ -203,7 +219,7 @@ export function artifactServedVerdict({ graph, packId, expectedRev }: {
   packId: string
   expectedRev: string
 }): { ok: boolean; detail: string; rev?: string } {
-  const row = graph?.entries?.find(entry => entry?.id === packId)
+  const row = graph?.entries?.find(entry => entry.id === packId)
   if (row === undefined) return { ok: false, detail: `boot graph 无 ${packId} 条目（graph=${graph === null ? 'null' : 'present'}）` }
   const rev = row.rev === undefined ? {} : { rev: row.rev }
   if (row.rev === expectedRev) return { ok: true, detail: `rev=${row.rev}`, ...rev }

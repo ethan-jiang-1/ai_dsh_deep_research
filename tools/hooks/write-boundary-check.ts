@@ -18,7 +18,7 @@ const diff = spawnSync('git', ['-c', 'core.quotepath=false', 'diff', '--cached',
   encoding: 'utf8',
 })
 if (diff.status !== 0) {
-  console.error(`write-boundary: git diff --cached 失败（${String(diff.stderr).trim()}）`)
+  console.error(`write-boundary: git diff --cached 失败（${(diff.stderr || '').trim()}）`)
   process.exit(1)
 }
 

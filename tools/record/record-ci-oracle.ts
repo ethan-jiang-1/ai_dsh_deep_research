@@ -16,6 +16,18 @@ import { spawnSync } from 'node:child_process'
 import { yaml } from '../../checks/lib/test-infra/workspace-parsers.ts'
 import { eventKeys, executedSmokeFiles, parseWorkflow } from '../../checks/lib/test-infra/ci-workflow.ts'
 
+/** 外部 YAML/JSON 边界：只认对象（null/原始值/数组 = 否）。 */
+const isRecord = (value: unknown): value is Record<string, unknown> => value !== null && typeof value === 'object' && !Array.isArray(value)
+/** 外部 YAML/JSON 字段读取（非对象 / 缺键 = undefined；逐层收窄，不 cast）。 */
+const fieldOf = (value: unknown, key: string): unknown => (isRecord(value) ? value[key] : undefined)
+/** 未类型化正文的字符串面（对象按 JSON 序列化，不落 `[object Object]`）。 */
+const serializedOf = (value: unknown): string => {
+  if (typeof value === 'string') return value
+  if (typeof value === 'number' || typeof value === 'boolean' || typeof value === 'bigint') return String(value)
+  if (value === undefined || value === null) return ''
+  return JSON.stringify(value)
+}
+
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '../..')
 const OUT = join(ROOT, 'tests/fixtures/ci-oracle/oracle.json')
 const CHECK = process.argv.includes('--check')
@@ -32,7 +44,7 @@ const truthy = (expr: unknown): boolean => {
 }
 
 function candidateSmokesInScript(script: string): string[] {
-  const matches = String(script).matchAll(/checks\/smoke\/([A-Za-z0-9._-]+\.(?:e2e|entry)\.mjs)/g)
+  const matches = script.matchAll(/checks\/smoke\/([A-Za-z0-9._-]+\.(?:e2e|entry)\.mjs)/g)
   return [...new Set([...matches].map(m => m[1]).filter((file): file is string => file !== undefined))].sort()
 }
 
@@ -71,24 +83,27 @@ function enforcedSmokesOfStep(script: string): string[] {
 }
 
 function oracleOf(workflowText: string): { events: string[], executed: string[] } {
-  const doc = yaml.parse(workflowText)
-  const rawOn = doc && typeof doc === 'object' && Object.prototype.hasOwnProperty.call(doc, 'on') ? doc.on : undefined
+  const doc: unknown = yaml.parse(workflowText)
+  const rawOn = fieldOf(doc, 'on')
   const events = typeof rawOn === 'string'
     ? [rawOn]
     : Array.isArray(rawOn)
-      ? rawOn.map(String)
-      : (rawOn && typeof rawOn === 'object' ? Object.keys(rawOn) : [])
+      ? rawOn.map(value => serializedOf(value))
+      : isRecord(rawOn) ? Object.keys(rawOn) : []
 
-  const jobs = doc?.jobs ?? {}
-  const all = jobs['all-checks-passed'] ?? {}
-  const needs = Array.isArray(all.needs) ? all.needs : all.needs === undefined ? [] : [all.needs]
+  const jobs = fieldOf(doc, 'jobs')
+  const all = fieldOf(jobs, 'all-checks-passed')
+  const rawNeeds = fieldOf(all, 'needs')
+  const needs: readonly unknown[] = Array.isArray(rawNeeds) ? rawNeeds : rawNeeds === undefined ? [] : [rawNeeds]
   const executed = new Set<string>()
   for (const jobId of needs) {
-    const job = jobs[jobId]
-    if (!job || job['continue-on-error'] === true) continue
+    if (typeof jobId !== 'string') continue
+    const job = fieldOf(jobs, jobId)
+    if (!isRecord(job) || job['continue-on-error'] === true) continue
     if (!truthy(job.if)) continue
-    for (const step of Array.isArray(job.steps) ? job.steps : []) {
-      if (step['continue-on-error'] === true) continue
+    const rawSteps = job.steps
+    for (const step of Array.isArray(rawSteps) ? rawSteps : []) {
+      if (!isRecord(step) || step['continue-on-error'] === true) continue
       if (!truthy(step.if)) continue
       if (typeof step.run !== 'string') continue
       for (const file of enforcedSmokesOfStep(step.run)) executed.add(file)
@@ -153,7 +168,8 @@ const simple = (run: string, {
 
 const RAW_JOBS = (prefix: string): string => `${prefix}\njobs:\n  keyless:\n    steps:\n      - run: |\n          node checks/smoke/a.e2e.mjs\n  all-checks-passed:\n    needs: [keyless]\n    steps:\n      - run: echo ok\n`
 
-const CORPUS = [
+/** 语料表 = `[用例名, workflow 文本]` 元组（缺列即类型错，不允许半行语料）。 */
+const CORPUS: ReadonlyArray<readonly [name: string, workflow: string]> = [
   ['plain', simple('node checks/smoke/a.e2e.mjs')],
   ['quoted echo', simple('echo "node checks/smoke/a.e2e.mjs"')],
   ['single-quoted echo', simple("echo 'node checks/smoke/a.e2e.mjs'")],
@@ -221,8 +237,8 @@ if (CHECK) {
     console.error(`record-ci-oracle --check: 缺少 ${OUT}`)
     process.exit(1)
   }
-  const current = JSON.parse(readFileSync(OUT, 'utf8'))
-  if (JSON.stringify(current.fixtures) !== JSON.stringify(payload.fixtures)) {
+  const current: unknown = JSON.parse(readFileSync(OUT, 'utf8'))
+  if (JSON.stringify(fieldOf(current, 'fixtures')) !== JSON.stringify(payload.fixtures)) {
     console.error('record-ci-oracle --check: oracle.json 与当前 CORPUS / bash -eo pipefail 输出失步——请重跑 node tools/record/record-ci-oracle.ts')
     process.exit(1)
   }

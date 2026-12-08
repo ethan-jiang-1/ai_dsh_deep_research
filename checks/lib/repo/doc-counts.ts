@@ -17,11 +17,8 @@ export function countFraudTokens(text: string): FraudToken[] {
   // 长名词先于短名词（`注入案例` 在 `案例` 前），否则只吃到后缀。
   const pattern = new RegExp(`(?<![A-Za-z0-9])[0-9]+ ?(?:个|条|道)? ?(?:${COUNT_NOUNS.join('|')})`, 'g')
   const tokens: FraudToken[] = []
-  for (const m of String(text ?? '').matchAll(pattern)) {
-    const index = m.index
-    const match = m[0]
-    if (index === undefined || match === undefined) continue
-    tokens.push({ index, match })
+  for (const m of text.matchAll(pattern)) {
+    tokens.push({ index: m.index, match: m[0] })
   }
   return tokens
 }

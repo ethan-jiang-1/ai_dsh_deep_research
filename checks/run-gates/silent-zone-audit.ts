@@ -87,7 +87,11 @@ if (isMain(import.meta.url)) {
   const label = `silent-zone-audit — ${basename(bundleDir)}${requireAll ? '（--require 不断代全判）' : ''}`
   for (const s of result.sessions) {
     const tail = s.violations.length > 0
-      ? s.violations.map(v => `    ${v.kind === 'interactive' ? 'RED' : 'MAJOR'} seq${v.seq ?? '—'} turn${v.turn ?? '—'} ${v.excerpt}`).join('\n')
+      ? s.violations.map((v) => {
+        // turn 面收自不可信日志（`SilentZoneViolation.turn: unknown`）：只把数字原样播报，其余按「—」。
+        const turn = typeof v.turn === 'number' ? v.turn : '—'
+        return `    ${v.kind === 'interactive' ? 'RED' : 'MAJOR'} seq${v.seq ?? '—'} turn${turn} ${v.excerpt}`
+      }).join('\n')
       : `    ${s.status} ${s.detail}`
     console.log(`  · ${s.sessionId}\n${tail}`)
   }

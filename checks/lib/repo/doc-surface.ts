@@ -74,6 +74,20 @@ export const ASSERTION_CASES = Object.freeze([
   { case: 'doc-paths-note-retired-unregistered', owner: 'doc-paths', note: 'Note 现在时段引用退役根文件且簿未登记 → 红（搬家未登记与引用失效同一条红灯）' },
 ])
 
+/** 未类型化正文的字符串面：字符串直取；标量显式 String；对象按 JSON 序列化（不落 `[object Object]`）。 */
+function textOf(value: unknown): string {
+  if (typeof value === 'string') return value
+  if (value === null || value === undefined) return ''
+  if (typeof value === 'number' || typeof value === 'boolean' || typeof value === 'bigint') return String(value)
+  return JSON.stringify(value)
+}
+
+/** 行首缩进宽度（`match` 的 null 只可能来自非字符串行，按 0 处理）。 */
+function leadingIndentOf(line: string): number {
+  const m = line.match(/^\s*/)
+  return m === null ? 0 : m[0].length
+}
+
 /** 历史证据节标题闭集：这些节里的路径是「当时跑过的证据」，不追改（owner = rule/surface Note）。 */
 const HISTORY_HEADING = /^(?:Alternatives considered|Testing|Verification|Deferred|Related)$/
 /** 带日期或记录性质的自定义证据节（「复核轮（2026-09-25）」「毕业记录」）同样不读。 */
@@ -86,7 +100,7 @@ const HISTORY_DATELIKE = /\d{4}-\d{2}-\d{2}|实施记录|毕业记录|执行记�
  */
 export function presentTenseLines(text: unknown): Set<number> {
   const keep = new Set<number>()
-  const raw = String(text ?? '').replace(/\r\n?/g, '\n')
+  const raw = textOf(text).replace(/\r\n?/g, '\n')
   const fences = scanMarkdownFences(raw)
   let inHistory = false
   for (const [i, line] of raw.split('\n').entries()) {
@@ -161,7 +175,7 @@ export function retiredRootHint(path: string): string {
 
 /** shell 围栏判定：无语言标记或 shell 系语言才算调用/路径清单面（json/text/yaml 是示例面）。 */
 export function isShellFence(info: unknown): boolean {
-  const lang = String(info ?? '').trim().toLowerCase().split(/\s+/)[0] ?? ''
+  const lang = textOf(info).trim().toLowerCase().split(/\s+/)[0] ?? ''
   return lang === '' || ['sh', 'bash', 'shell', 'zsh', 'console', 'shell-session', 'fish'].includes(lang)
 }
 
@@ -193,7 +207,7 @@ export function commandPathsOf(line: unknown): { command: string, paths: string[
  * 只认「命令词 + 后续 token」的形态，不要求行首。
  */
 export function commandPathsAnywhere(text: unknown): string[] {
-  const line = String(text ?? '')
+  const line = textOf(text)
   const hasCommand = new RegExp(`(?:^|[\\s：:，,（(\\x60])(?:${COMMAND_WORDS})\\s+`).test(line)
   if (!hasCommand) return []
   return [...line.matchAll(PATH_IN_TEXT)].map(m => cleanPath(m[1] ?? ''))
@@ -214,7 +228,7 @@ const isPurePathLine = (line: string): string | null => {
  */
 export function scanDocument(text: unknown): DocToken[] {
   const out: DocToken[] = []
-  const raw = String(text ?? '').replace(/\r\n?/g, '\n')
+  const raw = textOf(text).replace(/\r\n?/g, '\n')
   const lines = raw.split('\n')
   const fences = scanMarkdownFences(raw)
   for (const [index, line] of lines.entries()) {
@@ -247,7 +261,7 @@ export function scanDocument(text: unknown): DocToken[] {
       const inner = m[1] ?? ''
       const braceSpans: Array<[number, number]> = []
       for (const bm of inner.matchAll(BRACE_PATH_IN_TEXT)) {
-        const start = bm.index ?? 0
+        const start = bm.index
         const end = start + bm[0].length
         if (/[<>*?$…[\]]/.test(inner.slice(end, end + 1))) continue
         const expanded = expandBracePath(bm[1] ?? '')
@@ -256,7 +270,7 @@ export function scanDocument(text: unknown): DocToken[] {
         for (const path of expanded) out.push({ line: at, form: 'backtick', kind: 'path', text: inner.trim(), path })
       }
       for (const pm of inner.matchAll(PATH_IN_TEXT)) {
-        const pos = pm.index ?? 0
+        const pos = pm.index
         if (braceSpans.some(([s, e]) => pos >= s && pos < e)) continue
         if (isPlaceholderAt(inner, pos + pm[0].length)) continue
         out.push({ line: at, form: 'backtick', kind: 'path', text: inner.trim(), path: cleanPath(pm[1] ?? '') })
@@ -276,7 +290,7 @@ export function scanDocument(text: unknown): DocToken[] {
     const form = /^\s*\|/.test(line) ? 'table' : 'prose'
     const bare = line.replace(/`[^`\n]*`/g, '')
     for (const m of bare.matchAll(PROSE_PATH)) {
-      if (isPlaceholderAt(bare, (m.index ?? 0) + m[0].length)) continue
+      if (isPlaceholderAt(bare, m.index + m[0].length)) continue
       out.push({ line: at, form, kind: 'path', text: m[0], path: cleanPath(m[0]) })
     }
   }
@@ -289,13 +303,13 @@ export function scanDocument(text: unknown): DocToken[] {
  */
 export function scanCiCommands(text: unknown): DocToken[] {
   const out: DocToken[] = []
-  const lines = String(text ?? '').split('\n')
+  const lines = textOf(text).split('\n')
   let blockIndent = null
   for (const [index, line] of lines.entries()) {
     const at = index + 1
     if (blockIndent !== null) {
       if (line.trim() === '') continue
-      const indent = ((line.match(/^\s*/) ?? [''])[0] ?? '').length
+      const indent = leadingIndentOf(line)
       if (indent > blockIndent) {
         const { command, paths } = commandPathsOf(line)
         out.push({ line: at, form: 'ci-run', kind: 'command', text: line.trim(), command: command || line.trim(), paths })
@@ -306,7 +320,7 @@ export function scanCiCommands(text: unknown): DocToken[] {
     const m = line.match(/^\s*(?:-\s*)?run:\s*(.*)$/)
     if (!m) continue
     const value = (m[1] ?? '').trim()
-    if (/^[|>][+-]?\d*$/.test(value)) { blockIndent = ((line.match(/^\s*/) ?? [''])[0] ?? '').length; continue }
+    if (/^[|>][+-]?\d*$/.test(value)) { blockIndent = leadingIndentOf(line); continue }
     const { command, paths } = commandPathsOf(value)
     out.push({ line: at, form: 'ci-run', kind: 'command', text: value, command: command || value, paths })
   }

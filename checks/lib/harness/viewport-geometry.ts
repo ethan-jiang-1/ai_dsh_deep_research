@@ -124,7 +124,7 @@ export function evaluateInteractiveReachability(
   const minInputW = thresholds.minInputWidthPx ?? GEOMETRY_THRESHOLDS.minInputWidthPx
   const issues: string[] = []
   for (const s of samples) {
-    const tag = String(s.tag || '').toLowerCase()
+    const tag = (s.tag || '').toLowerCase()
     const isTextInput = tag === 'input' || tag === 'textarea'
     if (isTextInput && s.width < minInputW) {
       issues.push(`${s.label}: 输入框宽度过窄 width=${Math.round(s.width)}px < ${minInputW}px（疑似被 flex 压扁）`)
@@ -170,6 +170,13 @@ export function evaluatePopoverInViewport(rect: PopoverRect, viewport: ViewportS
   return issues
 }
 
+/** CSS 颜色串的标量读法：字符串直取，数字/布尔按字面量，其余（nullish/对象）→ ''（绝不 `[object Object]`）。 */
+function colorText(value: unknown): string {
+  if (typeof value === 'string') return value
+  if (typeof value === 'number' || typeof value === 'boolean' || typeof value === 'bigint') return String(value)
+  return ''
+}
+
 /**
  * 解析 CSS 数值 / 百分比 / `none` 颜色通道令牌。
  * @param token CSS 通道令牌
@@ -193,13 +200,14 @@ function parseColorToken(token: string, pctScale: number, numScale: number): num
  * （Chromium 对 `color-mix(in srgb, ...)` 序列化为 `color(srgb r g b [/ a])`）。
  */
 export function parseRgbColor(cssColor: unknown): RgbColor | null {
-  const raw = String(cssColor || '').trim()
+  const raw = colorText(cssColor).trim()
   const rgbMatch = /^rgba?\(\s*([^\s,/]+)\s*[,\s]\s*([^\s,/]+)\s*[,\s]\s*([^\s,/)]+)(?:\s*[,/]\s*([^\s)]+))?\s*\)$/i.exec(raw)
   if (rgbMatch !== null) {
     const r = parseColorToken(rgbMatch[1] ?? '', 255, 1)
     const g = parseColorToken(rgbMatch[2] ?? '', 255, 1)
     const b = parseColorToken(rgbMatch[3] ?? '', 255, 1)
-    const a = rgbMatch[4] !== undefined ? parseColorToken(rgbMatch[4] ?? '', 1, 1) : 1
+    const aToken: string | undefined = rgbMatch[4]
+    const a = aToken === undefined ? 1 : parseColorToken(aToken, 1, 1)
     if (r === null || g === null || b === null || a === null) return null
     return {
       r: Math.max(0, Math.min(255, r)),
@@ -213,7 +221,8 @@ export function parseRgbColor(cssColor: unknown): RgbColor | null {
     const r = parseColorToken(srgbMatch[1] ?? '', 255, 255)
     const g = parseColorToken(srgbMatch[2] ?? '', 255, 255)
     const b = parseColorToken(srgbMatch[3] ?? '', 255, 255)
-    const a = srgbMatch[4] !== undefined ? parseColorToken(srgbMatch[4] ?? '', 1, 1) : 1
+    const aToken: string | undefined = srgbMatch[4]
+    const a = aToken === undefined ? 1 : parseColorToken(aToken, 1, 1)
     if (r === null || g === null || b === null || a === null) return null
     return {
       r: Math.max(0, Math.min(255, r)),

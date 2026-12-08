@@ -42,7 +42,7 @@ export interface SecretScanResult {
  */
 export function findSecrets(text: string): SecretHit[] {
   const out: SecretHit[] = []
-  const lines = String(text).split('\n')
+  const lines = text.split('\n')
   for (const [index, line] of lines.entries()) {
     for (const { kind, re } of PATTERNS) {
       if (re.test(line)) out.push({ kind, line: index + 1 })

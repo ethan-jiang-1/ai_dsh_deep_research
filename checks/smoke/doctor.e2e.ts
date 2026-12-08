@@ -9,6 +9,7 @@ import { chmodSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:
 import { dirname, join, resolve } from 'node:path'
 import { scrubbedEnv } from '../lib/shared/env.ts'
 import { displayMetaTargetsOf, packSpecifiersOf, runtimeJsPathsOf } from '../lib/repo/shipped-surface.ts'
+import type { PackManifest } from '../lib/repo/shipped-surface.ts'
 import { fileURLToPath } from 'node:url'
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..')
@@ -22,9 +23,39 @@ const check = (name: string, ok: boolean, detail = ''): void => {
   console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${ok || detail === '' ? '' : `\n      → ${detail}`}`)
   if (!ok) failures.push(name)
 }
-const packPkg = JSON.parse(readFileSync(join(PACK, 'package.json'), 'utf8'))
+/** pack `package.json` 的读取面（本脚本 + shipped-surface 判据实际消费的字段）。 */
+interface PackPackageJson extends PackManifest {
+  version: string
+  dsh?: { bundle?: { patch?: readonly string[] } } | undefined
+}
+
+/** plain object 守卫（package.json 是外部 JSON）。 */
+const isPlainRecord = (value: unknown): value is Record<string, unknown> =>
+  value !== null && typeof value === 'object' && !Array.isArray(value)
+
+/** 读 pack `package.json`：`JSON.parse` 的 any 只在本层出现，逐字段验形后才进消费面。 */
+function readPackPackageJson(): PackPackageJson {
+  const raw: unknown = JSON.parse(readFileSync(join(PACK, 'package.json'), 'utf8'))
+  if (!isPlainRecord(raw)) throw new Error('doctor.e2e: pack package.json 不是对象')
+  const { version } = raw
+  if (typeof version !== 'string') throw new Error('doctor.e2e: pack package.json 缺 version 字符串')
+  const dsh = isPlainRecord(raw.dsh) ? raw.dsh : undefined
+  const bundle = dsh !== undefined && isPlainRecord(dsh.bundle) ? dsh.bundle : undefined
+  const rawPatch = bundle !== undefined && Array.isArray(bundle.patch) ? bundle.patch : []
+  const patch = rawPatch.map((rel): string => {
+    if (typeof rel !== 'string') throw new Error('doctor.e2e: pack package.json dsh.bundle.patch 含非字符串条目')
+    return rel
+  })
+  return {
+    version,
+    dsh: { bundle: { patch } },
+    ...(isPlainRecord(raw.exports) ? { exports: raw.exports } : {}),
+  }
+}
+
+const packPkg = readPackPackageJson()
 const packVersion = packPkg.version
-const packPatchYamls = (packPkg.dsh?.bundle?.patch ?? []).map((rel: string) => readFileSync(join(PACK, rel), 'utf8'))
+const packPatchYamls = (packPkg.dsh?.bundle?.patch ?? []).map(rel => readFileSync(join(PACK, rel), 'utf8'))
 const packMetaTargets = displayMetaTargetsOf(packSpecifiersOf(packPatchYamls), packPkg)
 
 function sandbox(): { home: string, anchor: string, ws: string, profile: string } {
@@ -41,7 +72,7 @@ function sandbox(): { home: string, anchor: string, ws: string, profile: string 
   const installed = join(profile, 'node_modules', 'dsh-deep-research-pack')
   writeFileSync(join(installed, 'package.json'), JSON.stringify({ name: 'dsh-deep-research-pack', version: packVersion }))
   writeFileSync(join(installed, 'icon.svg'), '<svg xmlns="http://www.w3.org/2000/svg"></svg>')
-  for (const rel of (packPkg.dsh?.bundle?.patch ?? []).map((p: string) => p.replace(/^\.\//, ''))) {
+  for (const rel of (packPkg.dsh?.bundle?.patch ?? []).map(p => p.replace(/^\.\//, ''))) {
     const abs = join(installed, rel)
     mkdirSync(dirname(abs), { recursive: true })
     writeFileSync(abs, '')

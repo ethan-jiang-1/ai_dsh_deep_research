@@ -37,7 +37,8 @@ const stableKeyOf = (_key: string, item: unknown): unknown => {
   return Object.fromEntries(Object.keys(record).sort().map(key => [key, record[key]]))
 }
 
-const stableStringify = (value: unknown): string => JSON.stringify(value, stableKeyOf) ?? ''
+// 事件是 JSON 解码产物：唯一可能序列化成 undefined 的形态是 `undefined` 本身（函数/symbol 不进日志）。
+const stableStringify = (value: unknown): string => (value === undefined ? '' : JSON.stringify(value, stableKeyOf))
 
 /** 比较判据的结论（`id` = 比对面名；`detail` = 人读差异）。 */
 export interface ReplayVerdict {
@@ -209,7 +210,7 @@ export function compareReplayRequests(expectedEvents: readonly unknown[], actual
 /** 会话日志文本 → 事件清单（坏行跳过；只保留真值——空行/解码为 null 的行不算事件）。 */
 function eventsOf(logText: string): unknown[] {
   const parsed: unknown[] = []
-  for (const line of String(logText ?? '').split('\n')) {
+  for (const line of logText.split('\n')) {
     if (line === '') { parsed.push(null); continue }
     try { parsed.push(JSON.parse(line)) } catch { parsed.push(null) }
   }
@@ -304,6 +305,15 @@ export function compareReplaySettlements(expectedEvents: unknown, actualEvents: 
 // 抓什么：掉了 tool/call 或 tool/result、step/end 缺席、turn/end 变成非 completed、多出一次用户注入。
 const SPINE_SILENCED = new Set(['session/title', 'session/title-llm-request', 'session-log-deepseek/delivery-accepted'])
 
+/** 脊柱字段的字符串面（`name`/`callId`/`reason.kind`）：非字符串按显式序列化，绝不落 `[object Object]`。 */
+const spineFieldText = (value: unknown): string => {
+  if (typeof value === 'string') return value
+  if (value === null || value === undefined) return '?'
+  if (typeof value === 'object') return JSON.stringify(value)
+  if (typeof value === 'number' || typeof value === 'boolean') return String(value)
+  return '?'
+}
+
 /** 事件清单 → 脊柱序列（字符串化便于逐位 diff）。 */
 export function loopSpine(events: unknown): string[] {
   const source: readonly unknown[] = Array.isArray(events) ? events : []
@@ -313,8 +323,8 @@ export function loopSpine(events: unknown): string[] {
     if (type === 'session') continue
     if (typeof type === 'string' && SPINE_SILENCED.has(type)) continue
     const data = fieldOf(event, 'data')
-    if (type === 'tool/call') { out.push(`tool/call ${fieldOf(data, 'name') ?? '?'} ${fieldOf(data, 'callId') ?? '?'}`); continue }
-    if (type === 'turn/end') { out.push(`turn/end ${fieldOf(fieldOf(data, 'reason'), 'kind') ?? '?'}`); continue }
+    if (type === 'tool/call') { out.push(`tool/call ${spineFieldText(fieldOf(data, 'name'))} ${spineFieldText(fieldOf(data, 'callId'))}`); continue }
+    if (type === 'turn/end') { out.push(`turn/end ${spineFieldText(fieldOf(fieldOf(data, 'reason'), 'kind'))}`); continue }
     out.push(typeof type === 'string' ? type : '?')
   }
   return out

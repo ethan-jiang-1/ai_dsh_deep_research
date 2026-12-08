@@ -52,8 +52,8 @@ const profDir = join(home, 'profiles', PROFILE)
 {
   let ok = existsSync(join(profDir, 'package.json'))
   if (ok) {
-    const m = JSON.parse(readFileSync(join(profDir, 'package.json'), 'utf8'))
-    const b = new Set(m?.dsh?.profile?.bundles ?? [])
+    const manifest: unknown = JSON.parse(readFileSync(join(profDir, 'package.json'), 'utf8'))
+    const b = new Set(bundlesOfManifest(manifest))
     ok = b.has('dsh-deep-research-pack') && !b.has('@deepseek-ai/dsh-experimental-agent-team-profile')
   }
   for (const r of presetRoles(ROOT)) {
@@ -87,6 +87,15 @@ const boot = async () => bootWeb({
 /** 松取对象字段（RPC 载荷是 unknown）。 */
 function fieldOf(value: unknown, key: string): unknown {
   return value !== null && typeof value === 'object' && !Array.isArray(value) ? (value as Record<string, unknown>)[key] : undefined
+}
+
+/** `unknown` 数组边界（避免 `Array.isArray` 的 `any[]` 收窄）。 */
+const isUnknownArray = (value: unknown): value is unknown[] => Array.isArray(value)
+
+/** profile 清单的 `dsh.profile.bundles` 面（`JSON.parse` 的 any 不外泄，非数组 = 空）。 */
+function bundlesOfManifest(manifest: unknown): readonly unknown[] {
+  const bundles = fieldOf(fieldOf(fieldOf(manifest, 'dsh'), 'profile'), 'bundles')
+  return isUnknownArray(bundles) ? bundles : []
 }
 
 /** 取 `result.error.message`（失败文案的机制侧原文；缺席 → null）。 */
@@ -153,7 +162,7 @@ const LEAD_PROMPT = `这是一次 0.2.2 团队机制预检，不是研究任务�
 
 const failures: string[] = []
 const findings: string[] = []
-const check = (label: string, fn: () => Promise<string | undefined>): Promise<void> => fn().then(
+const check = (label: string, fn: () => Promise<string | undefined> | string | undefined): Promise<void> => Promise.resolve().then(fn).then(
   info => { console.log(`  PASS ${label}${info ? `（${info}）` : ''}`) },
   (error: unknown) => {
     const message = error instanceof Error ? error.message : String(error)
@@ -177,15 +186,17 @@ try {
   const base = `http://127.0.0.1:${String(PORT)}`
   const cookie = await authenticate(base, token)
 
-  let leadId: string | null = null
+  // 闭包内赋值不计入 TS 收窄（`let x: T | null = null` → 后续读只有 null），故用容器承接。
+  const leadIdBox: string[] = []
   await check('lead 会话挂载（research 安装域）', async () => {
     const created = await rpc(base, cookie, 'session/create', { request: { cwd: SMOKE_CWD, agentPreset: 'lead' } })
     const id = fieldOf(created, 'id') ?? fieldOf(created, 'sessionId')
     if (typeof id !== 'string') throw new Error(`无会话 id：${JSON.stringify(created).slice(0, 200)}`)
-    leadId = id
+    leadIdBox.push(id)
     return undefined
   });
-  if (leadId === null) throw new Error('lead 会话未建立，后续断言无从谈起')
+  const leadId = leadIdBox[0]
+  if (leadId === undefined) throw new Error('lead 会话未建立，后续断言无从谈起')
   const leadSessionId: string = leadId
 
   // 判据改锚（RFC team-preflight-marker，2026-09-25）：被测对象 = 机制完成——回合落定
@@ -208,19 +219,19 @@ try {
     }
   })
 
-  await check('0.2.2 具名 subagent 队友真调用 ×2（tool/call）', async () => {
+  await check('0.2.2 具名 subagent 队友真调用 ×2（tool/call）', () => {
     const n = countEvents(leadSessionId, line => line.includes('"tool/call"') && line.includes('"name":"subagent"') && (line.includes('probe-scout') || line.includes('probe-analyst')))
     if (n < 2) throw new Error(`具名 subagent 调用数 = ${n}（期望 ≥2）`)
     return `共 ${n} 次`
   });
 
-  await check('list_agents 真调用（tool/call）', async () => {
+  await check('list_agents 真调用（tool/call）', () => {
     const n = countEvents(leadSessionId, line => line.includes('"tool/call"') && line.includes('"name":"list_agents"'))
     if (n < 1) throw new Error('list_agents 调用未见（lead 可能跳过了第 2 步）')
     return `共 ${n} 次`
   });
 
-  await check('lead 的 research-worker subagent 调用真实发生', async () => {
+  await check('lead 的 research-worker subagent 调用真实发生', () => {
     const n = countEvents(leadSessionId, line => line.includes('"tool/call"') && line.includes('"name":"subagent"'))
     if (n < 3) throw new Error(`subagent 总调用数 = ${n}（期望 ≥3：2 队友 + 1 worker）`)
     return `共 ${n} 次`
@@ -253,7 +264,7 @@ try {
     return null
   };
   const memberIds: string[] = []
-  await check('成员发现（两个成员标记各命中一个近窗会话）', async () => {
+  await check('成员发现（两个成员标记各命中一个近窗会话）', () => {
     const windowMs = 60 * 60 * 1000
     for (const [marker] of memberSpecs) {
       const hit = scanRecentSessions(marker, windowMs)

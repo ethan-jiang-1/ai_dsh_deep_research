@@ -113,16 +113,6 @@ export function classifyHomeDebris(
   return null
 }
 
-/** runtime/ 顶层条目快照（CLI 壳 walk 出的事实；本模块只读）。 */
-interface RuntimeEntry {
-  relPath: string
-  sizeBytes?: number | undefined
-  newestMtimeMs: number
-  symlink?: boolean | undefined
-  rootSymlink?: boolean | undefined
-  activeLock?: boolean | undefined
-}
-
 /** 规划行（remove/keep 同形：路径 + 尺寸 + 最近 mtime + 判定理由）。 */
 interface PlannedEntry {
   relPath: string
@@ -177,16 +167,6 @@ interface RuntimeLayoutIssue {
   detail: string
 }
 
-/** `--prune-home` 候选（CLI 壳交给纯规划判定）。 */
-interface HomeCleanupCandidate {
-  relPath: string
-  sizeBytes?: number | undefined
-  newestMtimeMs: number
-  symlink?: boolean | undefined
-  hasActiveLock?: boolean | undefined
-  reason?: string | undefined
-}
-
 /** `--prune-home` 选项（通道在飞时保护活会话面）。 */
 interface HomeCleanupOptions {
   liveChannelActive?: boolean | undefined
@@ -216,9 +196,20 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
 
+/** 字段读：非对象/字段缺席 → undefined（逐层收窄，不 cast；数组按无字段处理）。 */
+const fieldOf = (value: unknown, key: string): unknown => (isRecord(value) ? value[key] : undefined)
+
+/** 未类型化正文的字符串面：字符串直取；标量显式 String；对象按 JSON 序列化（不落 `[object Object]`）。 */
+function textOf(value: unknown): string {
+  if (typeof value === 'string') return value
+  if (value === null || value === undefined) return ''
+  if (typeof value === 'number' || typeof value === 'boolean' || typeof value === 'bigint') return String(value)
+  return JSON.stringify(value)
+}
+
 /**
  * 纯规划：把候选分为 remove / keep；不触盘。
- * @param {readonly RuntimeEntry[]} entries
+ * @param {readonly unknown[]} entries
  * @param {{
  *   now?: number,
  *   olderThanDays?: number,
@@ -228,7 +219,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
  * }} [options]
  * @returns {{ cutoff: number, remove: PlannedEntry[], keep: PlannedEntry[], removeBytes: number }}
  */
-export function planRuntimeCleanup(entries: readonly RuntimeEntry[], {
+export function planRuntimeCleanup(entries: readonly unknown[], {
   now = Date.now(),
   olderThanDays = 14,
   includeCache = false,
@@ -244,13 +235,16 @@ export function planRuntimeCleanup(entries: readonly RuntimeEntry[], {
   const keep: PlannedEntry[] = []
   const rollingGroups = new Map<string, PlannedEntry[]>()
 
-  for (const entry of entries) {
-    if (entry === null || typeof entry !== 'object') throw new Error('runtime-clean: entry 必须是对象')
-    const relPath = typeof entry.relPath === 'string' ? entry.relPath : String(entry.relPath ?? '')
-    const planned = {
+  for (const rawEntry of entries) {
+    if (rawEntry === null || typeof rawEntry !== 'object') throw new Error('runtime-clean: entry 必须是对象')
+    const relPathRaw = fieldOf(rawEntry, 'relPath')
+    const relPath = typeof relPathRaw === 'string' ? relPathRaw : textOf(relPathRaw)
+    const sizeRaw = fieldOf(rawEntry, 'sizeBytes')
+    const mtimeRaw = fieldOf(rawEntry, 'newestMtimeMs')
+    const planned: PlannedEntry = {
       relPath,
-      sizeBytes: Number.isFinite(entry.sizeBytes) && (entry.sizeBytes ?? 0) > 0 ? Number(entry.sizeBytes) : 0,
-      newestMtimeMs: entry.newestMtimeMs,
+      sizeBytes: typeof sizeRaw === 'number' && Number.isFinite(sizeRaw) && sizeRaw > 0 ? sizeRaw : 0,
+      newestMtimeMs: typeof mtimeRaw === 'number' ? mtimeRaw : Number.NaN,
     }
     const kind = classifyRuntimePath(relPath)
     if (kind === null) {
@@ -258,26 +252,27 @@ export function planRuntimeCleanup(entries: readonly RuntimeEntry[], {
       continue
     }
     if (kind === 'cache') {
-      if (entry.rootSymlink === true || (entry.rootSymlink === undefined && entry.symlink === true)) {
+      const rootSymlink = fieldOf(rawEntry, 'rootSymlink')
+      if (rootSymlink === true || (rootSymlink === undefined && fieldOf(rawEntry, 'symlink') === true)) {
         keep.push({ ...planned, reason: 'symlink' })
         continue
       }
-      if (!Number.isFinite(entry.newestMtimeMs)) {
+      if (!Number.isFinite(planned.newestMtimeMs)) {
         keep.push({ ...planned, reason: 'unknown-mtime' })
         continue
       }
-      if (includeCache || entry.newestMtimeMs < cutoff) {
+      if (includeCache || planned.newestMtimeMs < cutoff) {
         remove.push({ ...planned, reason: includeCache ? 'cache-clean' : 'older-than-cutoff' })
       } else {
         keep.push({ ...planned, reason: 'newer-than-cutoff' })
       }
       continue
     }
-    if (entry.symlink === true) {
+    if (fieldOf(rawEntry, 'symlink') === true) {
       keep.push({ ...planned, reason: 'symlink' })
       continue
     }
-    if (!Number.isFinite(entry.newestMtimeMs)) {
+    if (!Number.isFinite(planned.newestMtimeMs)) {
       keep.push({ ...planned, reason: 'unknown-mtime' })
       continue
     }
@@ -295,11 +290,11 @@ export function planRuntimeCleanup(entries: readonly RuntimeEntry[], {
         continue
       }
     }
-    if (kind === 'instance' && entry.activeLock === true) {
+    if (kind === 'instance' && fieldOf(rawEntry, 'activeLock') === true) {
       keep.push({ ...planned, reason: 'live-instance' })
       continue
     }
-    if (entry.newestMtimeMs >= cutoff) {
+    if (planned.newestMtimeMs >= cutoff) {
       keep.push({ ...planned, reason: 'newer-than-cutoff' })
       continue
     }
@@ -440,29 +435,36 @@ export function isUntitledEmptyProjcache(projRecord: unknown): boolean {
 
 /**
  * 规划 `--prune-home` 清理：活通道或带活锁的会话组/空壳一律保留，防止删盘导致在飞 UI 报异常。
- * @param {readonly { relPath: string, sizeBytes?: number, newestMtimeMs: number, symlink?: boolean, hasActiveLock?: boolean, reason?: string }[]} candidates
+ * @param {readonly unknown[]} candidates
  * @param {{ liveChannelActive?: boolean }} [options]
  */
 export function planHomeCleanup(
-  candidates: readonly HomeCleanupCandidate[],
+  candidates: readonly unknown[],
   { liveChannelActive = false }: HomeCleanupOptions = {},
 ): HomeCleanupPlan {
   if (!Array.isArray(candidates)) throw new Error('runtime-clean: candidates 必须是数组')
   const remove: PlannedEntry[] = []
   const keep: PlannedEntry[] = []
-  for (const item of candidates) {
-    const reason = item.reason ?? 'home-debris'
+  for (const rawItem of candidates) {
+    if (rawItem === null || typeof rawItem !== 'object') throw new Error('runtime-clean: candidate 必须是对象')
+    // 未类型化候选：逐字段判类型后落 PlannedEntry（字段不可信时不猜，按保守默认）。
+    const reasonRaw = fieldOf(rawItem, 'reason')
+    const reason = typeof reasonRaw === 'string' ? reasonRaw : 'home-debris'
+    const relPathRaw = fieldOf(rawItem, 'relPath')
+    const relPath = typeof relPathRaw === 'string' ? relPathRaw : textOf(relPathRaw)
+    const sizeRaw = fieldOf(rawItem, 'sizeBytes')
+    const mtimeRaw = fieldOf(rawItem, 'newestMtimeMs')
     const entry = {
-      relPath: item.relPath,
-      sizeBytes: Number.isFinite(item.sizeBytes) && (item.sizeBytes ?? 0) > 0 ? Number(item.sizeBytes) : 0,
-      newestMtimeMs: item.newestMtimeMs,
+      relPath,
+      sizeBytes: typeof sizeRaw === 'number' && Number.isFinite(sizeRaw) && sizeRaw > 0 ? sizeRaw : 0,
+      newestMtimeMs: typeof mtimeRaw === 'number' ? mtimeRaw : Number.NaN,
       reason,
     }
-    if (item.symlink === true) {
+    if (fieldOf(rawItem, 'symlink') === true) {
       keep.push({ ...entry, reason: 'symlink' })
       continue
     }
-    if (item.hasActiveLock === true) {
+    if (fieldOf(rawItem, 'hasActiveLock') === true) {
       keep.push({ ...entry, reason: 'active-lock' })
       continue
     }
@@ -483,10 +485,10 @@ export function planHomeCleanup(
  * @param {(workspacePath: string, sessionId: string) => boolean} sessionExists
  */
 export function pruneOrphanSessionIds(
-  registry: Record<string, unknown>,
+  registry: unknown,
   sessionExists: (workspacePath: string, sessionId: string) => boolean,
 ): PrunedOrphanSessionIds {
-  if (registry === null || typeof registry !== 'object') {
+  if (!isRecord(registry)) {
     throw new Error('runtime-clean: workspace.json 必须是对象')
   }
   if (typeof sessionExists !== 'function') {
@@ -532,10 +534,10 @@ export function pruneOrphanSessionIds(
  * @param {(workspacePath: string) => boolean} pathExists
  */
 export function pruneDanglingWorkspaces(
-  registry: Record<string, unknown>,
+  registry: unknown,
   pathExists: (workspacePath: string) => boolean,
 ): PrunedDanglingWorkspaces {
-  if (registry === null || typeof registry !== 'object') {
+  if (!isRecord(registry)) {
     throw new Error('runtime-clean: workspace.json 必须是对象')
   }
   if (typeof pathExists !== 'function') {

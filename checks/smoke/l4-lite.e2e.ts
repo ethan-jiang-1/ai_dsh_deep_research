@@ -40,6 +40,12 @@ if (!existsSync(bin)) { console.error(`l4-lite: 机制基线不在位（${bin}�
 const sleep = (ms: number): Promise<void> => new Promise(r => setTimeout(r, ms))
 // RPC 正本 = lib/web-harness.makeRpc（原值：前缀 `l4-`、无 AbortSignal 预算、
 // 失败文案与 200 字符截断逐字保形）
+/** 未类型化正文的字符串面（对象按 JSON 序列化，不落 `[object Object]`）。 */
+const textOf = (value: unknown): string => {
+  if (typeof value === 'string') return value
+  if (typeof value === 'number' || typeof value === 'boolean' || typeof value === 'bigint') return String(value)
+  return JSON.stringify(value)
+}
 /** 从 RPC 失败响应体提取错误文案（缺 message 时退回 200 字符 JSON 截断——逐字保形原实现）。 */
 const rpcFailureText = (body: unknown): string => {
   if (body !== null && typeof body === 'object' && 'result' in body) {
@@ -48,7 +54,7 @@ const rpcFailureText = (body: unknown): string => {
       const error = result.error
       if (error !== null && typeof error === 'object' && 'message' in error) {
         const message = error.message
-        if (message !== null && message !== undefined) return String(message)
+        if (message !== null && message !== undefined) return textOf(message)
       }
     }
   }
@@ -103,10 +109,17 @@ const isAssistantMessageEvent = (value: unknown): value is AssistantMessageEvent
 
 const SMOKE_CWD = join(ROOT, 'runtime', 'smoke-workspace')
 const failures: string[] = []
-const check = (label: string, fn: () => Promise<string | void>): Promise<void> => fn().then(
-  info => console.log(`  PASS ${label}${info ? `（${info}）` : ''}`),
-  (error) => { failures.push(`${label}: ${error.message}`); console.log(`  FAIL ${label}: ${error.message}`) },
-)
+const check = (label: string, fn: () => Promise<string | void> | string | void): Promise<void> =>
+  Promise.resolve()
+    .then(fn)
+    .then(
+      info => { console.log(`  PASS ${label}${info ? `（${info}）` : ''}`) },
+      (error: unknown) => {
+        const detail = error instanceof Error ? error.message : textOf(error)
+        failures.push(`${label}: ${detail}`)
+        console.log(`  FAIL ${label}: ${detail}`)
+      },
+    )
 
 // 每角色：一条消息断言 assistant 响应；scout 额外强制 web_search 工具调用。
 // 角色清单事实源 = 盘上 presets/（§3.2）；PROMPTS 只是已知角色的 prompt 覆盖映射——
@@ -173,7 +186,7 @@ try {
     return waitFor(sessionId, 'web_search 调用', line =>
       line.includes('"tool/call"') && line.includes('"name":"web_search"'))
   });
-  await check('scout 多步前缀缓存命中（第 2+ 步 assistant/message 报告 cacheReadTokens > 0）', async () => {
+  await check('scout 多步前缀缓存命中（第 2+ 步 assistant/message 报告 cacheReadTokens > 0）', () => {
     const sessionId = sessionIds.get('scout')
     if (sessionId === undefined) throw new Error('scout 会话 id 缺席（session/create 未成功）')
     const log = readSessionLog(sessionId)
@@ -202,7 +215,7 @@ try {
   child.kill('SIGTERM')
   await sleep(400)
   const taker = spawnSync('lsof', ['-t', '-nP', `-iTCP:${PORT}`, '-sTCP', 'LISTEN'], { encoding: 'utf8' })
-  for (const pid of (taker.stdout ?? '').split('\n').map(x => x.trim()).filter(Boolean)) {
+  for (const pid of taker.stdout.split('\n').map(x => x.trim()).filter(Boolean)) {
     try { process.kill(Number(pid), 'SIGKILL') } catch { /* 已死 */ }
   }
   await sleep(300)

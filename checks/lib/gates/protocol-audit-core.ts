@@ -202,7 +202,14 @@ const FINAL_SECTION_ALIASES: Readonly<Record<string, readonly string[]>> = Objec
   risks: ['目前不能判断', '风险', '落地与风险', '落地条件与风险'],
   coverage: ['覆盖与不可判', '覆盖', '覆盖与盲区'],
 })
-const normHeading = (h: unknown): string => String(h ?? '').trim()
+/** `unknown` → 文本：字符串原样；原始值走 `String`；null/undefined 空串；其余显式 JSON 序列化（不靠 `[object Object]`）。 */
+const textOf = (value: unknown): string => {
+  if (typeof value === 'string') return value
+  if (typeof value === 'number' || typeof value === 'boolean' || typeof value === 'bigint') return String(value)
+  if (value === null || value === undefined) return ''
+  return JSON.stringify(value)
+}
+const normHeading = (h: string): string => h.trim()
   .replace(/^(?:§\s*)?\d+(?:\.\d+)*[.、:：\s]+/, '')
   .replace(/[（(][^）)]*[）)]\s*$/, '')
   .trim().toLowerCase()
@@ -236,13 +243,13 @@ export function evaluateBundle(input: EvaluateBundleInput): ProtocolFinding[] {
     snapshot = null,
     snapshots = null,
     legacy = false,
-  } = input ?? {}
+  } = input
   // `methodLibraryEntry` 的三态是判据本体（BUG-403）：**未提供** = 调用方不判方法库（null）；
   // **显式 undefined** = 候选路径上没有方法库文件（BUG-307 红）；null = 文件在场但无此条目（BUG-276 红）。
   // 解构默认值会把「显式传 undefined」吞成 null——按属性在场性区分。
-  const libraryEntry = Object.prototype.hasOwnProperty.call(input ?? {}, 'methodLibraryEntry') ? methodLibraryEntry : null
+  const libraryEntry = Object.prototype.hasOwnProperty.call(input, 'methodLibraryEntry') ? methodLibraryEntry : null
   if (legacy) return [warn('legacy-not-applicable', '契约日前 / 旧 bundle：不判 Protocol')]
-  if (protocol === null || protocol === undefined) return [red('no-protocol', '契约日后缺 protocol.json')]
+  if (protocol === null) return [red('no-protocol', '契约日后缺 protocol.json')]
   const shape = validateProtocol(protocol)
   if (shape.some(item => item.level === 'red')) return shape
   return [
@@ -271,7 +278,7 @@ function checkEffortContract(protocol: ProtocolDoc, planText: string, topicsText
   }
   const badDepths: string[] = []
   for (const node of index.nodes.filter(isActivePlanNode)) {
-    const depth = String(node.depth ?? '').trim().toUpperCase()
+    const depth = (node.depth ?? '').trim().toUpperCase()
     if (depth === '') continue
     if (!DEPTHS.includes(depth) || !protocol.effort.allowed_depths.includes(depth)) badDepths.push(`${node.id}:${node.depth}`)
   }
@@ -291,7 +298,7 @@ function checkEffortContract(protocol: ProtocolDoc, planText: string, topicsText
   if (waves === null) {
     out.push(red('plan-cycle', 'plan 依赖图有环，不可执行——审查回边用版本化节点（repair-rN / review-rN），重编号不能解环'))
   } else if (waves > protocol.effort.waves_max) {
-    const waived = Array.isArray(protocol.deviations) && protocol.deviations.some(d => /effort\.waves_max/.test(String(d?.dimension ?? '')))
+    const waived = Array.isArray(protocol.deviations) && protocol.deviations.some(d => isObject(d) && typeof d.dimension === 'string' && /effort\.waves_max/.test(d.dimension))
     if (waived) out.push(warn('effort-contract', `Wave 层数 ${waves} > waves_max ${protocol.effort.waves_max}（deviations 已显式批准）`))
     else out.push(red('effort-contract', `Wave 层数 ${waves} > waves_max ${protocol.effort.waves_max}——超预算需 protocol.deviations 显式批准（BUG-278）`))
   }
@@ -346,7 +353,7 @@ function checkProjectionDetails(protocol: ProtocolDoc, section: string): Protoco
   } else {
     const lower = sourceLine.toLowerCase()
     for (const family of protocol.source_scope.families) {
-      if (!lower.includes(String(family).toLowerCase())) out.push(red('projection-source', `§Protocol 来源缺 family ${family}`))
+      if (!lower.includes(family.toLowerCase())) out.push(red('projection-source', `§Protocol 来源缺 family ${family}`))
     }
   }
   const outputLine = projectionLineOf(section, '输出')
@@ -360,7 +367,7 @@ function checkProjectionDetails(protocol: ProtocolDoc, section: string): Protoco
     } else {
       const lower = sectionList.toLowerCase()
       for (const name of protocol.output.sections) {
-        if (!lower.includes(String(name).toLowerCase())) out.push(red('projection-output', `§Protocol 输出缺 section ${name}`))
+        if (!lower.includes(name.toLowerCase())) out.push(red('projection-output', `§Protocol 输出缺 section ${name}`))
       }
     }
   }
@@ -418,7 +425,7 @@ function checkStrategy(protocol: ProtocolDoc, planText: string, topicsText: stri
   if (workerRaw === undefined) {
     out.push(warn('strategy-worker-missing', '策略行缺 worker=（research-worker / research-wave / 角色）'))
   } else if (workerToken !== undefined && workerToken.toLowerCase().startsWith('research-')
-    && expectedWorker !== null && workerToken.toLowerCase() !== expectedWorker) {
+    && workerToken.toLowerCase() !== expectedWorker) {
     out.push(red('strategy-mismatch', `策略行 worker ${workerToken} ≠ 派生 ${expectedWorker}`))
   }
   const budgetRaw = /预算\s*=\s*([^；;\n]+)/.exec(line)?.[1]?.trim()
@@ -461,7 +468,7 @@ function checkProtocolStatus(protocol: ProtocolDoc, questionText: string): Proto
 function checkPlanRef(protocol: ProtocolDoc, planText: string): ProtocolFinding[] {
   // plan.md 缺席不在这里判：交付件在场门归 schema-scan（必备件清单含 plan.md）——本函数只对
   // 「在场 plan 的版本头」对账；缺席静默是分工，不是漏洞（BUG-049 顺带核对结论）。
-  if (String(planText ?? '').trim() === '') return []
+  if (planText.trim() === '') return []
   // 「头」= 首个 `##` 之前：正文提及 `protocol: vN` 不能冒充头版本行（BUG-053）。
   const version = protocolVersionIn(headerBlockOf(planText))
   if (version === null) return [red('plan-ref', 'plan.md 缺 protocol: vN 头')]
@@ -481,8 +488,8 @@ function checkAudit(
     // 版本链 = 1..version-1 的**每一跳**（BUG-171；BUG-153 只补了 v-1 的内容校验）。
     // 新调用方传 snapshots = [{ version, present, value }]；旧的单 snapshot 入参仍可用，
     // 但只会覆盖 v-1——缺的早期版本按 missing 红，不静默跳过。
-    const chain: readonly ProtocolSnapshotEntry[] = Array.isArray(snapshots) && snapshots.length > 0
-      ? snapshots.filter(entry => Number.isInteger(entry?.version))
+    const chain: readonly ProtocolSnapshotEntry[] = snapshots !== null && snapshots.length > 0
+      ? snapshots.filter(entry => Number.isInteger(entry.version))
       : [{ version: protocol.version - 1, present: hasSnapshot, value: snapshot }]
     const seen = new Set<number>()
     for (const entry of chain) {
@@ -561,8 +568,8 @@ export function projectionOf(protocol: ProtocolDoc): string {
  * `question`/`decision` 是 run 语境的自由文本，`authorizedWave` 仅脚本层时传。
  */
 export function cardLinesOf({ protocol, question, decision, authorizedWave = null }: CardLinesInput): string[] {
-  const adjustments = protocol.method.adjustments
-  const method = Array.isArray(adjustments) && adjustments.length > 0
+  const adjustments: readonly ProtocolAdjustment[] = protocol.method.adjustments ?? []
+  const method = adjustments.length > 0
     ? `${protocol.method.id}+${adjustments.map(item => (isNonEmptyString(item) ? item : item.what).split(/[：:]/)[0]).join('+')}`
     : protocol.method.id
   const recency = protocol.source_scope.recency ?? '不限'
@@ -572,7 +579,9 @@ export function cardLinesOf({ protocol, question, decision, authorizedWave = nul
     `投入/输出：${BAND_LABEL_OF.get(protocol.effort.band) ?? protocol.effort.band} ≤${protocol.effort.nodes_max} 节点；${SHAPE_LABEL_OF.get(protocol.output.shape) ?? protocol.output.shape}（${protocol.output.audience}）`,
     `决定：${decision}`,
   ]
-  if (authorizedWave !== null) lines.push(`授权：${authorizedWave}`)
+  if (authorizedWave !== null && authorizedWave !== undefined) {
+    lines.push(`授权：${typeof authorizedWave === 'string' ? authorizedWave : JSON.stringify(authorizedWave)}`)
+  }
   lines.push('全文=protocol.json/plan.md（改哪项在修订里说）')
   return lines
 }
@@ -584,8 +593,8 @@ export function cardTextOf(options: CardLinesInput): string {
 
 /** final 的 H2 集合必须覆盖 protocol.output.sections（BUG-255 / BUG-484 / BUG-489；中文报告自定义英文 slug 在剩余中文 H2 数足够时降级 warning 交由 critic 核验）。 */
 export function checkFinalSections(protocol: ProtocolDoc, finalText: string): ProtocolFinding[] {
-  if (String(finalText ?? '').trim() === '') return []
-  const rawHeadings = [...String(finalText).matchAll(/^##\s+(.+)$/gm)].map(m => (m[1] ?? '').trim())
+  if (finalText.trim() === '') return []
+  const rawHeadings = [...finalText.matchAll(/^##\s+(.+)$/gm)].map(m => (m[1] ?? '').trim())
   const normHeadings = rawHeadings.map(normHeading)
   const matchedIdx = new Set<number>()
   const missing: Array<{ section: string; expected: string }> = []
@@ -597,7 +606,7 @@ export function checkFinalSections(protocol: ProtocolDoc, finalText: string): Pr
     else missing.push({ section, expected })
   }
   const unmatchedCjk = rawHeadings.filter((h, i) => !matchedIdx.has(i) && /[\u4e00-\u9fff]/.test(h)).length
-  const unmappedSlugs = new Set(missing.map(m => m.section).filter(s => !(s in FINAL_SECTION_OF) && s.length > 0 && [...s].every(ch => ch.charCodeAt(0) <= 0x7f)))
+  const unmappedSlugs = new Set(missing.map(m => m.section).filter(s => !(s in FINAL_SECTION_OF) && s.length > 0 && Array.from(s).every(ch => ch.charCodeAt(0) <= 0x7f)))
   const canDowngrade = unmappedSlugs.size > 0 && unmatchedCjk >= unmappedSlugs.size
   return missing.map(({ section, expected }): ProtocolFinding => (canDowngrade && unmappedSlugs.has(section)
     ? warn('final-sections-unmapped', `final 为中文标题，自定义英文 slug「${section}」无法机械映射，交由 critic 核验 Protocol 兑现（新 run 请直接写交付语言 H2 节名）`)
@@ -621,10 +630,10 @@ export function checkEvidenceThreshold(
   const devs = Array.isArray(protocol.deviations) ? protocol.deviations.map(d => (typeof d === 'string' ? d : JSON.stringify(d))).join('\n') : ''
   const out: ProtocolFinding[] = []
   for (const ev of evidences.filter(e => criticalEvidence.includes(e.file))) {
-    const q = String(ev.quality ?? '').trim()
+    const q = (ev.quality ?? '').trim()
     const qRank = rank.get(q)
     if (qRank === undefined || qRank >= thresholdRank) continue
-    const stem = String(ev.file).replace(/^evidence\//, '').replace(/\.md$/, '')
+    const stem = ev.file.replace(/^evidence\//, '').replace(/\.md$/, '')
     const waived = devs !== '' && (devs.includes(ev.file) || devs.includes(stem))
     out.push((waived ? warn : red)('evidence-threshold', `${ev.file} 的 quality=${q} 低于 protocol.gates.evidence_threshold=${threshold}${waived ? '（已记 deviations 例外）' : '（BUG-271）'}`))
   }
@@ -634,7 +643,7 @@ export function checkEvidenceThreshold(
 /** final 长度 vs output.length（BUG-272；words 用 Intl.Segmenter，pages 按非空行/50）。 */
 export function countLength(text: unknown, unit: string): number {
   // 只计散文：剔除 fenced code、inline code、URL、markdown 表格（BUG-313）。
-  const source = String(text ?? '')
+  const source = textOf(text)
     .replace(/```[\s\S]*?```/g, ' ')
     .replace(/`[^`]*`/g, ' ')
     .replace(/https?:\/\/\S+/g, ' ')
@@ -651,7 +660,7 @@ export function countLength(text: unknown, unit: string): number {
 
 export function checkOutputLength(protocol: ProtocolDoc, finalText: string, runKind = ''): ProtocolFinding[] {
   if (runKind === 'quick_factual') return []
-  if (String(finalText ?? '').trim() === '') return []
+  if (finalText.trim() === '') return []
   const { min, max, unit } = protocol.output.length ?? {}
   if (unit === undefined || !['words', 'pages'].includes(unit)) return []
   const actual = countLength(finalText, unit)
@@ -692,16 +701,16 @@ export function methodLibraryEntryOf({
     const value = entry.sections[key]
     if (value !== null) fields[key] = value
   }
-  return Object.keys(fields).length > 0 ? { name: String(name), fields } : null
+  return Object.keys(fields).length > 0 ? { name, fields } : null
 }
 
 export function checkMethodLibrary(
   protocol: ProtocolDoc,
   entry: MethodLibraryEntry | null | undefined,
 ): ProtocolFinding[] {
-  const method = protocol?.method
-  if (method?.library_fields_sha256 === null || method?.library_fields_sha256 === undefined) return []
-  if (method?.library_name === null || method?.library_name === undefined) {
+  const method = protocol.method
+  if (method.library_fields_sha256 === null || method.library_fields_sha256 === undefined) return []
+  if (method.library_name === null || method.library_name === undefined) {
     return [red('method-library', 'method.library_fields_sha256 非 null 但 library_name 为 null（BUG-276）')]
   }
   if (entry === undefined) {

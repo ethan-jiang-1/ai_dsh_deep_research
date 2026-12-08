@@ -6,17 +6,17 @@
 import { maskMarkdownLines } from '../../../packages/deep-research-pack/src/lib/shared/markdown-mask.ts'
 
 /** 把非正文行（fence / 块级注释 / indented code）置空并剥除行内 HTML 注释；行数与原文一致。 */
-export function maskFencedCode(text: unknown): string[] {
-  return maskMarkdownLines(String(text ?? ''))
+export function maskFencedCode(text: string): string[] {
+  return maskMarkdownLines(text)
 }
 
 /** 非正文行（保留行号；0-based index 对应原文行）。 */
-export function linesOutsideFences(text: unknown): Array<{ index: number, line: string }> {
+export function linesOutsideFences(text: string): Array<{ index: number, line: string }> {
   return maskFencedCode(text).map((line, index) => ({ index, line })).filter(({ line }) => line !== '')
 }
 
 /** h2 标题（`## ` 但非 `###`），非正文行不计；容忍 0–3 空格缩进。line = 1-based。 */
-export function h2Titles(text: unknown): Array<{ line: number, title: string }> {
+export function h2Titles(text: string): Array<{ line: number, title: string }> {
   const masked = maskFencedCode(text)
   const out: Array<{ line: number, title: string }> = []
   for (const [index, line] of masked.entries()) {
@@ -38,7 +38,7 @@ const statusValueOf = (line: string): string | null => {
 }
 
 /** 状态行（`> 状态：`）在非正文行中的出现；容忍 0–3 空格缩进与状态标签装饰。 */
-export function statusLines(text: unknown): Array<{ line: number, value: string }> {
+export function statusLines(text: string): Array<{ line: number, value: string }> {
   const masked = maskFencedCode(text)
   const out: Array<{ line: number, value: string }> = []
   for (const [index, line] of masked.entries()) {

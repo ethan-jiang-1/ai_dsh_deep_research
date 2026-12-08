@@ -11,8 +11,11 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..')
 const OUT = join(ROOT, 'tests', 'fixtures', 'skill-golden', 'manifest.json')
 const actual = skillBodyManifest(ROOT)
 if (process.argv.includes('--check')) {
-  let golden = null
-  try { golden = JSON.parse(readFileSync(OUT, 'utf8')).skills } catch { /* 缺失按漂移处理 */ }
+  let golden: unknown = null
+  try {
+    const manifest: unknown = JSON.parse(readFileSync(OUT, 'utf8'))
+    golden = typeof manifest === 'object' && manifest !== null && 'skills' in manifest ? manifest.skills : null
+  } catch { /* 缺失按漂移处理 */ }
   const issues = skillGoldenIssues(actual, golden)
   if (issues.length > 0) {
     console.error(`record-skill-golden: 漂移（${issues.length}）——${issues.slice(0, 6).join('；')}`)

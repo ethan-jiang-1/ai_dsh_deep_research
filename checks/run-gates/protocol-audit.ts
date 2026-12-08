@@ -31,6 +31,11 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 }
 
 const readIf = (path: string): string => (existsSync(path) ? stripBom(readFileSync(path, 'utf8')) : '')
+
+/** protocol.json 只是 JSON 边界：结构判据在 `evaluateBundle` / `validateProtocol`（此处只排除非对象）。 */
+function isProtocolDocShape(value: unknown): value is ProtocolDoc {
+  return value !== null && typeof value === 'object' && !Array.isArray(value)
+}
 const versionOf = (protocol: ProtocolDoc | null): number | null => (typeof protocol?.version === 'number' ? protocol.version : null)
 
 export { finalTextFromBundle }
@@ -46,7 +51,8 @@ export function readProtocol(bundle: string): ProtocolReadResult {
   const path = join(bundle, 'protocol.json')
   if (!existsSync(path)) return { protocol: null }
   try {
-    return { protocol: parseJsonNoBom(readFileSync(path, 'utf8')) }
+    const parsed: unknown = parseJsonNoBom(readFileSync(path, 'utf8'))
+    return { protocol: isProtocolDocShape(parsed) ? parsed : null }
   } catch (error) {
     return { protocol: null, error: error instanceof Error ? error.message : String(error) }
   }
@@ -57,7 +63,8 @@ function acceptedAtOf(bundle: string): string | null {
   const text = readIf(join(bundle, 'delivered.json'))
   if (text === '') return null
   try {
-    const value = JSON.parse(text)?.acceptedAt
+    const raw: unknown = JSON.parse(text)
+    const value = isRecord(raw) ? raw.acceptedAt : undefined
     return typeof value === 'string' && value.trim() !== '' ? value : null
   } catch {
     return null
@@ -69,7 +76,7 @@ function acceptedAtOf(bundle: string): string | null {
 function versionLinesOf(auditText: string): Array<{ version: number, hash: string }> {
   const lines: Array<{ version: number, hash: string }> = []
   const marker = ' design_sha256='
-  for (const line of String(auditText ?? '').split('\n')) {
+  for (const line of auditText.split('\n')) {
     const index = line.indexOf(marker)
     if (index < 1 || !line.startsWith('v')) continue
     const version = Number(line.slice(1, index))
@@ -156,7 +163,7 @@ if (isMain(import.meta.url)) {
     process.exit(0)
   }
 
-  const { protocol = null, error } = readProtocol(bundle)
+  const { protocol, error } = readProtocol(bundle)
   if (error !== undefined) {
     console.log('protocol-audit: RED（1 项）')
     console.log(`  [protocol-schema] protocol.json 无法解析：${error}`)
@@ -198,7 +205,7 @@ if (isMain(import.meta.url)) {
   }
   // 方法库条目 = core 的单一解析（foldLibrary 精确名称匹配；BUG-403）。文件在场性与条目分开：
   // 找不到文件 = undefined（BUG-307 红），文件在场但无此条目 = null（BUG-276 红）。
-  const declaresLibrary = protocol !== null && protocol.method?.library_name !== null && protocol.method?.library_name !== undefined
+  const declaresLibrary = protocol !== null && protocol.method.library_name !== null && protocol.method.library_name !== undefined
   const libraryCandidates = [join(bundle, '..', 'method-library.md'), join(bundle, '..', '..', 'method-library.md')]
   if (process.env.DEEP_RESEARCH_WORKSPACE) libraryCandidates.push(join(process.env.DEEP_RESEARCH_WORKSPACE, 'method-library.md'))
   const foundLibrary = declaresLibrary ? libraryCandidates.find(candidate => existsSync(candidate)) : undefined

@@ -104,28 +104,35 @@ const nonEmptyString = (v: unknown): v is string => typeof v === 'string' && v.t
 const isSafeInt = (v: unknown, min = Number.MIN_SAFE_INTEGER): boolean => typeof v === 'number' && Number.isSafeInteger(v) && v >= min
 /** 严格 true 判据（非 boolean 或 false 一律 false——JSON 里的 "true"/1 不算）。 */
 const isTrue = (v: unknown): boolean => typeof v === 'boolean' && v
+/** 显式序列化（`unknown` → 文本）：字符串原样、标量按值、空值空串、结构走 JSON——不靠 `String()` 吞 `unknown`。 */
+const scalarText = (value: unknown): string => {
+  if (typeof value === 'string') return value
+  if (typeof value === 'number' || typeof value === 'boolean' || typeof value === 'bigint') return String(value)
+  if (value === undefined || value === null) return ''
+  return JSON.stringify(value)
+}
 
 /** 空白归一（claim↔final 的包含判据）。 */
-export const normalizeText = (s: unknown): string => String(s ?? '').replace(/\s+/gu, ' ').trim()
+export const normalizeText = (s: unknown): string => scalarText(s).replace(/\s+/gu, ' ').trim()
 
 /** 去掉 `[来源: …]` 标记再归一——claim 是从 final 抄的句子，标记不该影响「表内条目真实」。 */
-export const stripCitations = (text: unknown): string => normalizeText(String(text ?? '').replace(/\[来源\s*:[^\]]*\]/gu, ' '))
+export const stripCitations = (text: unknown): string => normalizeText(scalarText(text).replace(/\[来源\s*:[^\]]*\]/gu, ' '))
 
 /** 原文一致口径：去结尾空白与 Unicode 格式控制字符（\p{Cf}，含 \u200b-\u200d/\u2060/\ufeff）；内部字符不许改（BUG-485 / EXP-043）。 */
-const stripZws = (s: unknown): string => String(s ?? '').replace(/\p{Cf}/gu, '')
+const stripZws = (s: unknown): string => scalarText(s).replace(/\p{Cf}/gu, '')
 export const normalizeVerbatim = (s: unknown): string => stripZws(s).replace(/\s+$/u, '')
 const FENCE_RE = /^\s*```(?:json)?[ \t]*\r?\n([\s\S]*?)\r?\n?```\s*$/iu
 const verbatimMatches = (raw: unknown, childText: unknown): boolean => {
   const key = normalizeVerbatim(raw)
   if (normalizeVerbatim(childText) === key) return true
-  if (FENCE_RE.test(String(raw ?? ''))) return false // raw 自己加围栏而 child 无围栏仍判 not-verbatim
+  if (FENCE_RE.test(scalarText(raw))) return false // raw 自己加围栏而 child 无围栏仍判 not-verbatim
   const parsedRaw = parseRawVerdicts(stripZws(raw))
   const parsedChild = parseRawVerdicts(stripZws(childText))
   return parsedRaw.ok && parsedChild.ok && JSON.stringify(parsedRaw.value) === JSON.stringify(parsedChild.value)
 }
 
 /** 文本 sha256（claims / verdicts 文件哈希的唯一实现；门禁报告消费）。 */
-export const sha256Text = (text: unknown): string => createHash('sha256').update(String(text ?? ''), 'utf8').digest('hex')
+export const sha256Text = (text: unknown): string => createHash('sha256').update(scalarText(text), 'utf8').digest('hex')
 
 /** http(s) URL 校验（BUG-270）：非 http(s)/不可解析 = false。 */
 export const isHttpUrl = (value: unknown): boolean => {
@@ -181,7 +188,7 @@ export function parseClaims(text: unknown): ClaimsParseResult {
       if (raw[key] !== undefined && !isStringArray(raw[key])) problems.push({ code: 'claims-invalid', detail: `${where}.${key} 必须是字符串数组` })
     }
     if (isStringArray(raw.urls)) {
-      for (const url of raw.urls) if (!isHttpUrl(url)) problems.push({ code: 'claims-invalid', detail: `${where}.urls 含非 http(s) URL：${String(url)}` })
+      for (const url of raw.urls) if (!isHttpUrl(url)) problems.push({ code: 'claims-invalid', detail: `${where}.urls 含非 http(s) URL：${url}` })
       if (new Set(raw.urls).size !== raw.urls.length) problems.push({ code: 'claims-invalid', detail: `${where}.urls 有重复` })
     }
     claims.push({
@@ -250,7 +257,7 @@ export function parseVerdicts(text: unknown): VerdictsParseResult {
     if (!isSafeInt(raw.batch)) problems.push({ code: 'verdicts-invalid', detail: `${where}.batch 必须是整数批次下标` })
     if (raw.rechecked_urls !== undefined && !isStringArray(raw.rechecked_urls)) problems.push({ code: 'verdicts-invalid', detail: `${where}.rechecked_urls 必须是字符串数组` })
     if (isStringArray(raw.rechecked_urls)) {
-      for (const url of raw.rechecked_urls) if (!isHttpUrl(url)) problems.push({ code: 'verdicts-invalid', detail: `${where}.rechecked_urls 含非 http(s) URL：${String(url)}` })
+      for (const url of raw.rechecked_urls) if (!isHttpUrl(url)) problems.push({ code: 'verdicts-invalid', detail: `${where}.rechecked_urls 含非 http(s) URL：${url}` })
       if (new Set(raw.rechecked_urls).size !== raw.rechecked_urls.length) problems.push({ code: 'verdicts-invalid', detail: `${where}.rechecked_urls 有重复` })
     }
     if (raw.source_tier_ok !== undefined && typeof raw.source_tier_ok !== 'boolean') problems.push({ code: 'verdicts-invalid', detail: `${where}.source_tier_ok 必须是布尔` })
@@ -288,7 +295,7 @@ export function parseSessionFacts(text: string): SessionFacts {
   let parentSession: string | null = null
   const assistantTexts: string[] = []
   const toolNames: string[] = []
-  for (const line of String(text ?? '').split('\n')) {
+  for (const line of text.split('\n')) {
     if (line.trim() === '') continue
     let event: unknown
     try { event = JSON.parse(line) } catch { continue }
@@ -302,7 +309,12 @@ export function parseSessionFacts(text: string): SessionFacts {
       const message = isPlainObject(data.message) ? data.message : {}
       const content = message.content
       if (!Array.isArray(content)) continue
-      const said = content.filter(block => isPlainObject(block) && block.type === 'text').map(block => String(isPlainObject(block) ? block.text ?? '' : '')).join('\n')
+      const saidParts: string[] = []
+      for (const block of content) {
+        if (!isPlainObject(block) || block.type !== 'text') continue
+        saidParts.push(scalarText(block.text))
+      }
+      const said = saidParts.join('\n')
       if (said.trim() !== '') assistantTexts.push(said)
     } else if (event.type === 'tool/call') {
       const name = data.name
@@ -322,9 +334,9 @@ function parseRawVerdicts(raw: unknown): { ok: boolean, value: unknown } {
   const attempt = (text: string): { ok: boolean, value: unknown } => {
     try { return { ok: true, value: JSON.parse(stripBom(text)) } } catch { return { ok: false, value: null } }
   }
-  const direct = attempt(String(raw ?? ''))
+  const direct = attempt(scalarText(raw))
   if (direct.ok) return direct
-  const fenced = /^\s*```(?:json)?[ \t]*\r?\n([\s\S]*?)\r?\n?```\s*$/iu.exec(String(raw ?? ''))
+  const fenced = /^\s*```(?:json)?[ \t]*\r?\n([\s\S]*?)\r?\n?```\s*$/iu.exec(scalarText(raw))
   if (fenced === null) return direct
   return attempt(fenced[1] ?? '')
 }
@@ -386,7 +398,9 @@ export function auditClaimVerdicts({
   const warn = (code: string, detail: string): number => warnings.push({ code, detail })
 
   const claimsPresent = typeof claimsText === 'string' && claimsText.trim() !== ''
-  const verdictsPresent = Array.isArray(rounds) && rounds.length > 0
+  // `Array.isArray` 是给非 TS 调用方的运行时护栏；固定元素形状的别名阻止 `any[]` 收窄泄漏到下游。
+  const roundList: ReadonlyArray<{ round: number, text: string }> = Array.isArray(rounds) ? rounds : []
+  const verdictsPresent = roundList.length > 0
   if (!required && !claimsPresent && !verdictsPresent) {
     warnings.push({ code: 'legacy-not-applicable', detail: '无 claims/verdicts 且不属新契约 run——claim 覆盖不判（旧 bundle / quick_factual）' })
     return { problems, warnings, stats }
@@ -407,19 +421,19 @@ export function auditClaimVerdicts({
   stats.claims = claims.length
 
   // claim 的证据指针与 topic 归属必须与盘上/主题表对账（BUG-159）。
-  const topicIds = new Set<string>([...String(topicsText ?? '').matchAll(/^##\s*(T\d+)/gm)]
+  const topicIds = new Set<string>([...(topicsText ?? '').matchAll(/^##\s*(T\d+)/gm)]
     .flatMap(match => (match[1] === undefined ? [] : [match[1]])))
   for (const claim of claims) {
     for (const evidence of claim.evidence) {
       if (typeof evidence !== 'string' || evidence.trim() === '' || evidence.startsWith('/') || evidence.split('/').includes('..') || !evidence.toLowerCase().endsWith('.md')) {
-        problems.push({ code: 'claim-evidence', detail: `${claim.id} 的 evidence 不是安全的 bundle 内 .md 相对路径：${String(evidence)}` })
+        problems.push({ code: 'claim-evidence', detail: `${claim.id} 的 evidence 不是安全的 bundle 内 .md 相对路径：${evidence}` })
       } else if (Array.isArray(bundleFiles) && !bundleFiles.includes(evidence)) {
         problems.push({ code: 'claim-evidence', detail: `${claim.id} 的 evidence 指向不存在的文件：${evidence}` })
       }
     }
     if (topicIds.size > 0) {
       for (const topic of claim.topics) {
-        if (!topicIds.has(String(topic))) problems.push({ code: 'claim-topic', detail: `${claim.id} 的 topic ${String(topic)} 不在 topics.md 中` })
+        if (!topicIds.has(topic)) problems.push({ code: 'claim-topic', detail: `${claim.id} 的 topic ${topic} 不在 topics.md 中` })
       }
     }
   }
@@ -448,12 +462,12 @@ export function auditClaimVerdicts({
   }
 
   if (!verdictsPresent) {
-    if (required || claimsPresent) add('no-verdicts', '缺 review/verdicts-r<N>.json（有 claim 表就必须有裁决）')
+    add('no-verdicts', '缺 review/verdicts-r<N>.json（有 claim 表就必须有裁决）')
     return { problems, warnings, stats }
   }
 
   const parsedRounds: Array<{ round: number, batches: VerdictBatch[], verdicts: VerdictRow[] }> = []
-  for (const item of rounds) {
+  for (const item of roundList) {
     const parsed = parseVerdicts(item.text)
     problems.push(...parsed.problems)
     if (parsed.value === null) continue
@@ -490,7 +504,7 @@ export function auditClaimVerdicts({
       }
       if (seenClaims.has(verdict.claim_id)) {
         if (seenClaims.get(verdict.claim_id) === verdict.verdict) warn('verdict-duplicate', `${where}：${verdict.claim_id} 有重复的同值裁决`)
-        else add('verdict-conflict', `${where}：${verdict.claim_id} 有多条互相冲突的裁决（${seenClaims.get(verdict.claim_id)} vs ${verdict.verdict}）`)
+        else add('verdict-conflict', `${where}：${verdict.claim_id} 有多条互相冲突的裁决（${scalarText(seenClaims.get(verdict.claim_id))} vs ${scalarText(verdict.verdict)}）`)
       } else seenClaims.set(verdict.claim_id, verdict.verdict)
       if (typeof verdict.verdict !== 'string' || !VERDICT_VALUES.includes(verdict.verdict)) {
         add('verdict-invalid', `${where}：${verdict.claim_id} 的 verdict ${JSON.stringify(verdict.verdict)} 不是 ${VERDICT_VALUES.join('/')}`)
@@ -550,7 +564,7 @@ export function auditClaimVerdicts({
       if (!(typeof facts.depth === 'number' && facts.depth >= 1) || !nonEmptyString(facts.parentSession)) {
         add('session-depth', `${where}：会话 depth=${String(facts.depth)} / parentSession=${String(facts.parentSession)}——不是一次独立 child activation`)
       }
-      for (const tool of facts.toolNames ?? []) {
+      for (const tool of facts.toolNames) {
         if (WRITE_TOOLS.test(tool)) add('verifier-wrote', `${where}：验证者会话调过 ${tool}（只读纪律是任务形状，调用即红）`)
       }
       const texts = Array.isArray(facts.assistantTexts) ? facts.assistantTexts : []

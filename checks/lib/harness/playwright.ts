@@ -61,12 +61,23 @@ function findExecutable(dir: string): string | undefined {
   return undefined
 }
 
+/** 动态 import 的模块面（`import()` 的返回是 any，按 `chromium.launch` 可调用收窄）。
+ *  `never` = 具体浏览器面由调用方的最小接口 `ChromiumLauncher<TBrowser>` 收窄
+ *  （`Promise<never>` 对任意 TBrowser 可赋）。 */
+type ChromiumModule = { chromium: ChromiumLauncher<never> }
+
+const isChromiumModule = (value: unknown): value is ChromiumModule => {
+  if (value === null || typeof value !== 'object' || !('chromium' in value)) return false
+  const chromium = value.chromium
+  return chromium !== null && typeof chromium === 'object' && 'launch' in chromium && typeof chromium.launch === 'function'
+}
+
 /**
  * 定位 playwright 的 chromium API：根 node_modules → .pnpm store（vendor 全树安装后存在）。
  * @param root - 仓库根（含 node_modules）。
  * @returns playwright 的 `chromium` 导出。
  */
-export async function loadChromium(root: string) {
+export async function loadChromium(root: string): Promise<ChromiumLauncher<never>> {
   const candidates = [join(root, 'node_modules/playwright/index.mjs')]
   const pnpmDir = join(root, 'node_modules/.pnpm')
   if (existsSync(pnpmDir)) {
@@ -76,8 +87,8 @@ export async function loadChromium(root: string) {
   }
   for (const candidate of candidates) {
     if (!existsSync(candidate)) continue
-    const mod = await import(pathToFileURL(candidate).href)
-    if (mod.chromium !== undefined) return mod.chromium
+    const mod: unknown = await import(pathToFileURL(candidate).href)
+    if (isChromiumModule(mod)) return mod.chromium
   }
   throw new Error('找不到 playwright（先 `pnpm install`，guides/dev-loop §7）')
 }

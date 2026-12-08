@@ -83,7 +83,11 @@ function installTee() {
     }
   };
   globalThis.fetch = async function llmStreamTeeFetch(input, init) {
-    const url = typeof input === 'string' ? input : (input && typeof input.url === 'string' ? input.url : String(input));
+    const url = typeof input === 'string'
+      ? input
+      : input instanceof URL
+        ? input.href
+        : (input && typeof input.url === 'string' ? input.url : '');
     if (!isCaptureTarget(url, HOST_ENV)) return orig(input, init);
     seq += 1;
     const n = String(seq).padStart(3, '0');
@@ -116,7 +120,7 @@ function installTee() {
     writeLoud(`${n}.meta.json`, `${JSON.stringify(meta, null, 2)}\n`);
     if (!res.body) return res; // 无体响应（204 等）——没有流可抄
     const [toCaller, toCapture] = res.body.tee();
-    (async () => {
+    void (async () => {
       const reader = toCapture.getReader();
       const file = path.join(dir, `${n}.sse`);
       try {

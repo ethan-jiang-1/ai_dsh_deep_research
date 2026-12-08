@@ -10,6 +10,10 @@ interface PackPackageManifest extends DependenciesManifest {
   files?: unknown
 }
 
+/** package.json 边界守卫：`JSON.parse` 的 any 先收成对象，字段由各消费方按需收窄（不 cast）。 */
+const isPackPackageManifest = (value: unknown): value is PackPackageManifest =>
+  typeof value === 'object' && value !== null && !Array.isArray(value)
+
 /**
  * ── pack-deps（源码与构建产物依赖闭包 = peerDependencies ∪ dsh.client.inject——BUG-608/610 升格 L0）──
  * 两层检查：
@@ -24,7 +28,10 @@ export function runPackDeps() {
     fail(gate, 'deep-research-pack/package.json 或 src/ 缺席')
     return;
   }
-  const pkg: PackPackageManifest = JSON.parse(readFileSync(pkgPath, 'utf8'))
+  let parsedPkg: unknown
+  try { parsedPkg = JSON.parse(readFileSync(pkgPath, 'utf8')) } catch { fail(gate, 'deep-research-pack/package.json 不是合法 JSON'); return }
+  if (!isPackPackageManifest(parsedPkg)) { fail(gate, 'deep-research-pack/package.json 不是对象'); return }
+  const pkg = parsedPkg
   const allSrcFiles = walk(srcDir).filter(f => /\.(?:ts|tsx)$/.test(f))
   const clientPrefix = `${join(srcDir, 'client').split('\\').join('/')}/`
   const clientFiles = allSrcFiles.filter(f => f.split('\\').join('/').startsWith(clientPrefix))

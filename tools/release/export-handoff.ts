@@ -25,6 +25,16 @@ export const ARCHIVE_PREFIX = `${ARCHIVE_DIR}/`
 export const HANDOFF_FILENAME = 'HANDOFF.md'
 export const SUBMODULE_PATH = 'vendor/dsh'
 
+/** 从 package.json 的已知路径读一个字符串字段（缺席/非字符串/中途非对象 → ''；不做类型断言）。 */
+function packageStringOf(value: unknown, path: readonly string[]): string {
+  let cursor: unknown = value
+  for (const key of path) {
+    if (cursor === null || typeof cursor !== 'object' || !(key in cursor)) return ''
+    cursor = Reflect.get(cursor, key)
+  }
+  return typeof cursor === 'string' ? cursor : ''
+}
+
 /** 移交包必须带上的当前合同件；D40 后不再有 workspace/seed.json。 */
 export const REQUIRED_ENTRIES = [
   '.gitmodules',
@@ -129,7 +139,7 @@ export function runExportHandoff(argv: readonly string[] = process.argv.slice(2)
     return 2
   }
   const outArg = readCliFlag(argv, '--out', null)
-  const outDir = outArg === null || outArg === undefined || outArg.trim() === '' ? join(ROOT, '_dist') : resolve(outArg)
+  const outDir = outArg === null || outArg.trim() === '' ? join(ROOT, '_dist') : resolve(outArg)
 
   const git = spawnSync('git', ['rev-parse', '--show-toplevel'], { cwd: ROOT, encoding: 'utf8' })
   if (git.status !== 0 || resolve(git.stdout.trim()) !== ROOT) {
@@ -143,9 +153,14 @@ export function runExportHandoff(argv: readonly string[] = process.argv.slice(2)
     console.error(`export-handoff: 读不到 submodule ${SUBMODULE_PATH} 的 gitlink（HEAD:${SUBMODULE_PATH}）`)
     return 2
   }
-  const pkg = JSON.parse(readFileSync(join(PACK, 'package.json'), 'utf8'))
+  const pkgJson: unknown = JSON.parse(readFileSync(join(PACK, 'package.json'), 'utf8'))
+  const version = packageStringOf(pkgJson, ['version'])
+  if (version === '') {
+    console.error('export-handoff: package.json 缺 version（移交包名依赖它）')
+    return 2
+  }
   const origin = spawnSync('git', ['remote', 'get-url', 'origin'], { cwd: ROOT, encoding: 'utf8' })
-  const packageUrl = String(pkg.repository?.url ?? '').replace(/^git\+/, '')
+  const packageUrl = packageStringOf(pkgJson, ['repository', 'url']).replace(/^git\+/, '')
   const repoUrl = packageUrl || (origin.status === 0 ? origin.stdout.trim() : '')
   if (repoUrl === '') {
     console.error('export-handoff: 找不到仓库 URL（git remote origin / package.json repository.url）')
@@ -153,7 +168,7 @@ export function runExportHandoff(argv: readonly string[] = process.argv.slice(2)
   }
 
   mkdirSync(outDir, { recursive: true })
-  const name = `ai_dsh_deep_research-src-${pkg.version}-${head.slice(0, 7)}.tar.gz`
+  const name = `ai_dsh_deep_research-src-${version}-${head.slice(0, 7)}.tar.gz`
   const outPath = join(outDir, name)
   const staging = mkdtempSync(join(tmpdir(), 'export-handoff-'))
   try {
@@ -170,7 +185,7 @@ export function runExportHandoff(argv: readonly string[] = process.argv.slice(2)
     }
     writeFileSync(
       join(staging, ARCHIVE_DIR, HANDOFF_FILENAME),
-      handoffInstructions({ version: pkg.version, head, tarball: name, repoUrl, submoduleSha }),
+      handoffInstructions({ version, head, tarball: name, repoUrl, submoduleSha }),
     )
     const pack = spawnSync('tar', ['-czf', outPath, '-C', staging, ARCHIVE_DIR], { encoding: 'utf8' })
     if (pack.status !== 0) {
@@ -183,7 +198,7 @@ export function runExportHandoff(argv: readonly string[] = process.argv.slice(2)
 
   // 产物本体重申边界：必备源在场，运行态/依赖/凭据/构建产物/导出物一律不在。
   const listed = spawnSync('tar', ['-tzf', outPath], { encoding: 'utf8' })
-  const entries = (listed.stdout ?? '').split('\n').filter(Boolean)
+  const entries = listed.stdout.split('\n').filter(Boolean)
   const missing = REQUIRED_ENTRIES.filter(rel => !entries.includes(`${ARCHIVE_PREFIX}${rel}`))
   const forbidden = entries.filter(rel => FORBIDDEN_ENTRY_PATTERNS.some(rx => rx.test(rel)))
   if (listed.status !== 0 || missing.length > 0 || forbidden.length > 0) {

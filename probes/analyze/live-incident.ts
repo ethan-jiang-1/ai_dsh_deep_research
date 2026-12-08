@@ -15,6 +15,7 @@ import { homedir } from 'node:os'
 import { join, resolve, dirname, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { readBlackboxTail } from '../../checks/lib/channel/dev-blackbox.ts'
+import type { BlackboxEvent } from '../../checks/lib/channel/dev-blackbox.ts'
 import { listTcpListeners, scanLiveSessionLocks } from '../../checks/lib/harness/session-lock-probe.ts'
 import { cliArgsOf } from '../../checks/lib/shared/cli-entry.ts'
 import { parsePort } from '../../checks/lib/shared/port.ts'
@@ -109,6 +110,20 @@ if (canonicalHome === personalHome || canonicalHome.startsWith(`${personalHome}$
   process.exit(2)
 }
 
+/** JSON 载荷的对象视图（控制面响应不可信，收窄只此一处）。 */
+const asRecord = (value: unknown): Record<string, unknown> | null =>
+  value !== null && typeof value === 'object' ? value as Record<string, unknown> : null
+
+/** 锁 owner 元数据（不可信 JSON：非对象 → malformed；pid/at 逐字段验形）。 */
+const lockOwnerOf = (value: unknown): LockOwner => {
+  const record = asRecord(value)
+  if (record === null) return { malformed: true }
+  return {
+    ...(typeof record.pid === 'number' ? { pid: record.pid } : {}),
+    ...(typeof record.at === 'string' ? { at: record.at } : {}),
+  }
+}
+
 const readLockInfo = (lockDir: string): { exists: boolean, path: string, owners: LockOwner[] } => {
   if (!existsSync(lockDir)) return { exists: false, path: lockDir, owners: [] }
   const owners: LockOwner[] = []
@@ -116,8 +131,8 @@ const readLockInfo = (lockDir: string): { exists: boolean, path: string, owners:
     for (const ent of readdirSync(lockDir)) {
       if (!ent.startsWith('owner-') || !ent.endsWith('.json')) continue
       try {
-        const parsedOwner = JSON.parse(readFileSync(join(lockDir, ent), 'utf8'))
-        owners.push({ pid: parsedOwner?.pid, at: parsedOwner?.at })
+        const parsedOwner: unknown = JSON.parse(readFileSync(join(lockDir, ent), 'utf8'))
+        owners.push(lockOwnerOf(parsedOwner))
       } catch {
         owners.push({ malformed: true })
       }
@@ -157,7 +172,7 @@ if (rawExpectedPort !== null) {
     console.error(`live-incident: --port 参数非法（${checkedPort.error}）`)
     process.exit(2)
   }
-  expectedPort = checkedPort.port ?? null
+  expectedPort = checkedPort.port
 }
 
 const stateLock = stateDir !== null
@@ -200,13 +215,21 @@ interface LiveApiSnapshot {
   pluginInventory: PluginInventorySummary | null
 }
 
-/** JSON 载荷的对象视图（控制面响应不可信，收窄只此一处）。 */
-const asRecord = (value: unknown): Record<string, unknown> | null =>
-  value !== null && typeof value === 'object' ? value as Record<string, unknown> : null
-
 /** `pluginInventory/list` 的 `result.value` → 快照入参（非对象 → undefined）。 */
 const inventorySnapshotOf = (value: unknown): PluginInventorySnapshot | undefined =>
-  value !== null && typeof value === 'object' && !Array.isArray(value) ? value as PluginInventorySnapshot : undefined
+  value !== null && typeof value === 'object' && !Array.isArray(value) ? value : undefined
+
+/** 黑匣子事件一条（控制面响应不可信：对象即按事件收，非对象项在消费面丢弃）。 */
+const isBlackboxEvent = (value: unknown): value is BlackboxEvent =>
+  value !== null && typeof value === 'object'
+
+/** 黑匣子事件表（不把 any 漏进消费面）。 */
+const blackboxEventsOf = (value: unknown): BlackboxEvent[] => {
+  const items: readonly unknown[] = Array.isArray(value) ? value : []
+  const events: BlackboxEvent[] = []
+  for (const item of items) if (isBlackboxEvent(item)) events.push(item)
+  return events
+}
 
 /** `snapshot` 响应 → 黑匣子快照（形状不符 → null，不猜）。 */
 function blackboxSnapshotOf(body: unknown): BlackboxSnapshot | null {
@@ -216,7 +239,7 @@ function blackboxSnapshotOf(body: unknown): BlackboxSnapshot | null {
     source: 'live-api',
     ...(typeof record.totalRecorded === 'number' ? { totalRecorded: record.totalRecorded } : {}),
     ...(typeof record.writeErrors === 'number' ? { writeErrors: record.writeErrors } : {}),
-    events: record.events,
+    events: blackboxEventsOf(record.events),
   }
 }
 
@@ -227,7 +250,7 @@ async function fetchLiveApi(port: number | null, token: string | null, limit: nu
   if (!port || !token) return null
   const base = `http://127.0.0.1:${port}`
   const ac = new AbortController()
-  const timer = setTimeout(() => ac.abort(), 2000)
+  const timer = setTimeout(() => { ac.abort() }, 2000)
   try {
     const authRes = await fetch(`${base}/?token=${encodeURIComponent(token)}`, { redirect: 'manual', signal: ac.signal })
     const cookies = [...authRes.headers.getSetCookie()]

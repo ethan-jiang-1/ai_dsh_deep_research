@@ -33,6 +33,8 @@ export interface PackEntry {
 
 /** 值树 → 记录（非对象 = null）：缓存条目等外部 JSON 的收口。 */
 const isRecord = (value: unknown): value is Record<string, unknown> => value !== null && typeof value === 'object' && !Array.isArray(value)
+/** `unknown` 数组边界（避免 `Array.isArray` 的 `any[]` 收窄泄漏到返回值）。 */
+const isUnknownArray = (value: unknown): value is unknown[] => Array.isArray(value)
 
 /**
  * pack 源指纹：把 `[{rel,size,mtimeMs,sha256?,link?}]` 排序后哈希。
@@ -72,8 +74,10 @@ export function collectPackEntries(root: string, rel = '', out: PackEntry[] = []
 export function readShippedCache(path: string, key: string): string[] | null {
   try {
     const data: unknown = JSON.parse(readFileSync(path, 'utf8'))
-    if (!isRecord(data) || data.key !== key || !Array.isArray(data.files)) return null
-    return data.files.filter(f => typeof f === 'string' && f !== '')
+    if (!isRecord(data) || data.key !== key) return null
+    const files = data.files
+    if (!isUnknownArray(files)) return null
+    return files.filter((f): f is string => typeof f === 'string' && f !== '')
   } catch {
     return null
   }
@@ -101,8 +105,8 @@ export interface ProbeCacheKeyInput {
  * 需要进程内绑定时传 `pids`。
  */
 export function probeCacheKey({ pids = null, packFingerprint: fingerprint, runtime = 'unknown', extra = '' }: ProbeCacheKeyInput): string {
-  const pidPart = pids === null || pids === undefined ? 'any' : [...pids].map(String).sort().join(',')
-  const extraPart = extra === '' || extra === null || extra === undefined ? '' : `@${extra}`
+  const pidPart = pids === null ? 'any' : [...pids].map(String).sort().join(',')
+  const extraPart = extra === '' ? '' : `@${extra}`
   return `${pidPart}@${fingerprint}@${runtime}${extraPart}`
 }
 
@@ -250,7 +254,7 @@ export function probeCacheKeyOf({
 
 /** 原子写 JSON（BUG-319）：同目录临时文件 + rename，读方不会看到半文件。 */
 export function writeJsonAtomic(path: string, value: unknown): void {
-  const tmp = path + '.' + process.pid + '.' + Math.random().toString(36).slice(2) + '.tmp'
+  const tmp = `${path}.${process.pid}.${Math.random().toString(36).slice(2)}.tmp`
   writeFileSync(tmp, JSON.stringify(value, null, 2))
   renameSync(tmp, path)
 }

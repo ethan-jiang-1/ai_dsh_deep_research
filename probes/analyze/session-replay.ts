@@ -85,7 +85,7 @@ if (resolved.status === 'not-found') {
 }
 if (resolved.status === 'ambiguous') {
   console.error(`session-replay: 「${query}」命中 ${resolved.candidates.length} 场，不静默选第一个——改传完整 id：`)
-  for (const c of resolved.candidates) console.error(`  ${c.sessionId}  ${c.title ?? '(无标题)'}  @ ${c.group}`)
+  for (const c of resolved.candidates) console.error(`  ${c.sessionId}  ${c.title}  @ ${c.group}`)
   process.exit(2)
 }
 const target = resolved.match
@@ -165,7 +165,7 @@ try {
   browser = await launchChromium(chromium)
   const page = await browser.newPage()
   page.on('console', (m: { type(): string, text(): string }) => { if (m.type() === 'error' || m.type() === 'warning') consoleProblems.push(`${m.type()}: ${m.text()}`) });
-  page.on('pageerror', (e: Error) => exceptions.push(String(e?.message ?? e)))
+  page.on('pageerror', (e: Error) => exceptions.push(e.message))
   await page.goto(`${base}/?token=${token}`, { waitUntil: 'domcontentloaded', timeout: 60_000 })
   await page.waitForSelector('[data-row-key^="workspace:"], [data-row-key^="session:"]', { timeout: 30_000 }).catch(() => {})
 
@@ -183,9 +183,9 @@ try {
   const openCockpitPane = async (title: string, entry: string, testId?: string): Promise<string | null> => {
     const collect = () => page.evaluate(() => {
       const titleOf = (b: Element) => {
-        const leaves = Array.from(b.querySelectorAll('span,div')).filter((e: Element) => e.children.length === 0 && (e.textContent ?? '').length > 0)
+        const leaves = Array.from(b.querySelectorAll('span,div')).filter((e: Element) => e.children.length === 0 && (e.textContent || '').length > 0)
         const first = leaves[0]
-        return first !== undefined ? (first.textContent ?? '') : ''
+        return first !== undefined ? (first.textContent || '') : ''
       };
       return [...document.querySelectorAll('button')].map(b => ({
         title: titleOf(b),
@@ -223,7 +223,7 @@ try {
   // ── ⑥ 抓五件套（与 scene-capture 同形，可被 scene-capture --list/--show 读回）──
   const shot = await page.screenshot({ path: join(sceneDir, 'page.png'), fullPage: true })
   const html = await page.content()
-  const body = await page.evaluate(() => document.body?.innerText ?? '')
+  const body = await page.evaluate(() => document.body.innerText)
   writeFileSync(join(sceneDir, 'page.html'), html)
   writeFileSync(join(sceneDir, 'body.txt'), body)
   writeFileSync(join(sceneDir, 'console.txt'), [...consoleProblems, ...exceptions].join('\n'))
@@ -259,7 +259,7 @@ try {
     exitCode = 1
     summary.push('  结果: 失败——会话未能在侧栏定位（工作区已登记但仍不可见？页面仍已抓取，见场景包）')
   } else {
-    summary.push(`  结果: 已捕获（page.png ${shot?.length ?? '?'}B）`)
+    summary.push(`  结果: 已捕获（page.png ${shot.length}B）`)
   }
   if (AS_JSON) {
     console.log(JSON.stringify({ ok: opened.found, sessionId: target.sessionId, cwd: meta.cwd, sceneDir, openedVia: opened.via, consoleProblems: consoleProblems.length, exceptions: exceptions.length }, null, 2))
@@ -273,7 +273,7 @@ try {
   if (child !== undefined) {
     const proc = child
     proc.kill('SIGTERM')
-    await new Promise<void>((resolveExit) => { proc.once('exit', () => resolveExit()); setTimeout(resolveExit, 8000) });
+    await new Promise<void>((resolveExit) => { proc.once('exit', () => { resolveExit() }); setTimeout(resolveExit, 8000) });
     if (proc.exitCode === null) proc.kill('SIGKILL')
   }
 }

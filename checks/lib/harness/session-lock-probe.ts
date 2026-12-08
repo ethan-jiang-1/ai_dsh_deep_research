@@ -22,8 +22,8 @@ export function listTcpListeners() {
     timeout: 5000,
   })
   const errorCode = errnoCodeOf(r.error)
-  const stdout = String(r.stdout ?? '')
-  const stderr = String(r.stderr ?? '').trim()
+  const stdout = r.stdout || ''
+  const stderr = (r.stderr || '').trim()
   if (errorCode || (r.status !== 0 && r.status !== 1) || (r.status === 1 && stdout.trim() === '' && stderr !== '')) {
     return {
       ok: false,

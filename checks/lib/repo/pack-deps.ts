@@ -37,10 +37,13 @@ export function packageNameOf(spec: unknown): string | null {
   return spec.startsWith('@') ? (parts.length >= 2 ? `${parts[0]}/${parts[1]}` : null) : (parts[0] ?? null)
 }
 
+/** 正文抽取的入参收口：只认字符串正文；其余类型按空正文处理（不落 `[object Object]` 假依赖）。 */
+const textOf = (value: unknown): string => (typeof value === 'string' ? value : '')
+
 /** JS 里的非相对 require（`name` 为空的条目已过滤）。 */
 export function requiresOf(text: unknown): NamedDepSpec[] {
   const out: NamedDepSpec[] = []
-  for (const m of String(text ?? '').matchAll(/require\(\s*['"]([^'"]+)['"]\s*\)/g)) {
+  for (const m of textOf(text).matchAll(/require\(\s*['"]([^'"]+)['"]\s*\)/g)) {
     const spec = m[1] ?? ''
     const name = packageNameOf(spec)
     if (name !== null) out.push({ spec, name })
@@ -51,7 +54,7 @@ export function requiresOf(text: unknown): NamedDepSpec[] {
 /** JS 里的动态 `import('…')`（打包器可能保留；只抽 require 会漏，BUG-247）。 */
 export function dynamicImportsOf(text: unknown): NamedDepSpec[] {
   const out: NamedDepSpec[] = []
-  for (const m of String(text ?? '').matchAll(/\bimport\s*\(\s*['"]([^'"]+)['"]\s*\)/g)) {
+  for (const m of textOf(text).matchAll(/\bimport\s*\(\s*['"]([^'"]+)['"]\s*\)/g)) {
     const spec = m[1] ?? ''
     const name = packageNameOf(spec)
     if (name !== null) out.push({ spec, name })
@@ -62,7 +65,7 @@ export function dynamicImportsOf(text: unknown): NamedDepSpec[] {
 /** JS/TS/.d.ts 里的静态 ESM import/re-export（`import … from '…'`、`export … from '…'`、`import '…'`；相对路径与 node: 过滤，不误匹配字符串字面量）。 */
 export function externalImportsOf(text: unknown): NamedDepSpec[] {
   const out: NamedDepSpec[] = []
-  const src = String(text ?? '')
+  const src = textOf(text)
   for (const m of src.matchAll(/(?:^|[;\n])[ \t]*(?:import(?:\s+type)?[ \t]*['"]([^'"]+)['"]|(?:import|export)(?:\s+type)?\s+[\w$*,{}\s]+?\s+from\s*['"]([^'"]+)['"])/g)) {
     const spec = m[1] ?? m[2] ?? ''
     const name = packageNameOf(spec)
@@ -74,7 +77,7 @@ export function externalImportsOf(text: unknown): NamedDepSpec[] {
 /** 随包 YAML 行里点名的包（`name:` 行 + `@deepseek-ai/…` token）。 */
 export function declaredNamesOf(text: unknown): Set<string> {
   const names = new Set<string>()
-  for (const line of String(text ?? '').split('\n')) {
+  for (const line of textOf(text).split('\n')) {
     if (/^\s*#/.test(line)) continue
     for (const m of line.matchAll(/(['"]?)(@deepseek-ai\/[A-Za-z0-9._/-]+)\1/g)) {
       const name = packageNameOf(m[2] ?? '')
@@ -183,7 +186,7 @@ export interface JsToken {
  * 供 `runtimeExternalImportsOf` 做语句级解析，避免正则跨语句误吞或字符串字面量误报。
  */
 function tokenizeJs(source: unknown): JsToken[] {
-  const s = String(source ?? '')
+  const s = textOf(source)
   const tokens: JsToken[] = []
   let i = 0
   const canStartRegex = (): boolean => {

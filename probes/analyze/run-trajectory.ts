@@ -31,18 +31,29 @@ import { readZstdText } from '../../checks/lib/shared/zstd-read.ts'
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..')
 const argv = process.argv.slice(2)
-/** 取 `--name <value>` 的下一个 argv；缺席 → fallback（有 fallback 时返回 string）。 */
-function opt(name: string): string | undefined
-function opt(name: string, fallback: string): string
-function opt(name: string, fallback?: string): string | undefined
-function opt(name: string, fallback?: string): string | undefined {
+/** 取 `--name <value>` 的下一个 argv；缺席 → undefined。 */
+const opt = (name: string): string | undefined => {
   const i = argv.indexOf(name)
-  return i >= 0 && argv[i + 1] !== undefined ? argv[i + 1] : fallback
+  return i >= 0 ? argv[i + 1] : undefined
+}
+/** 同 `opt`，但缺席时用 fallback（**空串** `<value>` 仍算给定——与旧重载行为逐字一致）。 */
+const optOr = (name: string, fallback: string): string => {
+  const i = argv.indexOf(name)
+  const value = i >= 0 ? argv[i + 1] : undefined
+  return value !== undefined ? value : fallback
 }
 const flag = (name: string): boolean => argv.includes(name)
 /** 会话日志事件 → 类型化视图（只保留对象行；解码面已保证非对象即整体 unreadable）。 */
 const trajectoryEventsOf = (events: readonly unknown[]): TrajectoryEvent[] =>
   events.filter((e): e is TrajectoryEvent => e !== null && typeof e === 'object' && !Array.isArray(e))
+/** 盘上 JSON 的形状边界（`JSON.parse` 的 any 只在本层出现，逐键验形后才放进消费面）。 */
+const isPlainRecord = (value: unknown): value is Record<string, unknown> =>
+  value !== null && typeof value === 'object' && !Array.isArray(value)
+const isUnknownArray = (value: unknown): value is unknown[] => Array.isArray(value)
+/** 动态加载的 vendor `session-log-export` 只消费这一个导出（模块形状不可信，验形后才调）。 */
+const isSessionMarkdownFn = (value: unknown): value is (events: readonly TrajectoryEvent[], sourcePath?: string) => string =>
+  typeof value === 'function'
+
 const VALUE_FLAGS = new Set(['--dir', '--bundle', '--web-log', '--sessions', '--group'])
 const positional = argv.find((a, idx) => !a.startsWith('--') && !VALUE_FLAGS.has(argv[idx - 1] ?? ''))
 
@@ -76,17 +87,18 @@ function readBundleFacts(bundleDir: string) {
       .filter(f => /^verdicts-r\d+\.json$/.test(f))
       .sort((a, b) => Number(a.match(/\d+/)?.[0] ?? 0) - Number(b.match(/\d+/)?.[0] ?? 0))
     if (files.length > 0) {
-      const merged = new Map()
+      const merged = new Map<string, string>()
       for (const f of files) {
         try {
-          const doc = JSON.parse(readFileSync(join(reviewDir, f), 'utf8'))
-          const roundList = []
-          for (const v of Array.isArray(doc?.verdicts) ? doc.verdicts : []) {
-            if (typeof v?.claim_id === 'string') {
-              const label = String(v.verdict ?? '')
-              merged.set(v.claim_id, label)
-              roundList.push(label)
-            }
+          const parsed: unknown = JSON.parse(readFileSync(join(reviewDir, f), 'utf8'))
+          const rows = isPlainRecord(parsed) && isUnknownArray(parsed.verdicts) ? parsed.verdicts : []
+          const roundList: string[] = []
+          for (const row of rows) {
+            if (!isPlainRecord(row) || typeof row.claim_id !== 'string') continue
+            // 非字符串 verdict 落 'unverifiable' 桶（tally 只认四个标签），不做隐式 toString。
+            const label = typeof row.verdict === 'string' ? row.verdict : ''
+            merged.set(row.claim_id, label)
+            roundList.push(label)
           }
           if (/^verdicts-r1\.json$/.test(f) && roundList.length > 0) r1VerdictCounts = tally(roundList)
         } catch { /* unreadable verdict file ignored in show mode */ }
@@ -135,8 +147,8 @@ if (dirArg !== undefined) {
 } else {
   if (positional === undefined) process.exit(2)
   const home = process.env.DSH_HOME ? resolve(process.env.DSH_HOME) : join(ROOT, 'runtime', 'harness-home')
-  const sessionsRoot = resolve(opt('--sessions', join(home, 'sessions')))
-  const groupSub = opt('--group', defaultGroupSubstring() ?? 'research-workspace')
+  const sessionsRoot = resolve(optOr('--sessions', join(home, 'sessions')))
+  const groupSub = optOr('--group', defaultGroupSubstring() ?? 'research-workspace')
   const group = findGroup(sessionsRoot, groupSub)
   if (group === undefined) {
     console.error(`run-trajectory: --group ${groupSub} 无命中会话组（根 ${sessionsRoot}）`)
@@ -157,7 +169,7 @@ if (dirArg !== undefined) {
     )
     const bound = sessionsOfBundleCached(sessionsRoot, basename(maybeDir), {
       roots: [groupDir],
-      readLog: (p) => { const r = readZstdText(p); return r.ok && r.text !== null ? r.text : '' },
+      readLog: (p) => { const r = readZstdText(p); return r.ok ? r.text : '' },
       cachePath,
       useCache: !flag('--no-cache'),
     })
@@ -193,7 +205,7 @@ if (dirArg !== undefined) {
   }
 }
 
-const byNormId = new Map()
+const byNormId = new Map<string, { sessionId: string, logPath: string }>()
 for (const entry of candidateLogs) {
   byNormId.set(normalizeSessionId(entry.sessionId), entry)
 }
@@ -303,7 +315,12 @@ if (flag('--markdown')) {
   const builtPath = join(ROOT, 'vendor', 'dsh', 'packages', 'session-query', 'session-log-export', 'lib', 'index.js')
   const srcPath = join(ROOT, 'vendor', 'dsh', 'packages', 'session-query', 'session-log-export', 'src', 'markdown.ts')
   const modPath = existsSync(builtPath) ? builtPath : srcPath
-  const { formatSessionMarkdown } = await import(pathToFileURL(modPath).href)
+  const loaded: unknown = await import(pathToFileURL(modPath).href)
+  const formatSessionMarkdown = isPlainRecord(loaded) ? loaded.formatSessionMarkdown : undefined
+  if (!isSessionMarkdownFn(formatSessionMarkdown)) {
+    console.error(`run-trajectory: vendor session-log-export 未导出 formatSessionMarkdown：${modPath}`)
+    process.exit(2)
+  }
   const logicalEvents = trajectoryEventsOf(rootParsed.events).filter(e => e.type !== 'session')
   process.stdout.write(formatSessionMarkdown(logicalEvents, rootEntry.logPath))
 } else if (flag('--json')) {

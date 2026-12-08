@@ -82,10 +82,18 @@ const tokenIsDevRef = (token: string): boolean => {
   return (ambiguous !== undefined && ambiguous.test(rest)) || /^[A-Za-z0-9_-]+\.(?:md|json|mjs|ts|sh)$/.test(rest)
 }
 
+/** 未类型化正文的字符串读法：字符串直取，标量按字面量，对象按 JSON（绝不落 `[object Object]`）。 */
+function textOf(value: unknown): string {
+  if (typeof value === 'string') return value
+  if (value === null || value === undefined) return ''
+  if (typeof value === 'number' || typeof value === 'boolean' || typeof value === 'bigint') return String(value)
+  return JSON.stringify(value)
+}
+
 /** 一段随包文本里的 dev 引用（[{ line: 1-based, ref }]，ref 已归一）。 */
 export function devRefsOf(text: unknown): Array<{ line: number, ref: string }> {
   const out: Array<{ line: number, ref: string }> = []
-  for (const [index, line0] of String(text ?? '').split('\n').entries()) {
+  for (const [index, line0] of textOf(text).split('\n').entries()) {
     // 绝对 URL 是外部导航（模型/用户点开的是浏览器），不按包内路径判。
     const line = line0.replace(/https?:\/\/\S+/g, ' ').replace(/\\/g, '/')
     const seen = new Set<string>()
@@ -116,7 +124,7 @@ export function shippedTextIssues(files: readonly ShippedTextFile[]): string[] {
 
 /** README 用户段（`<details>` 折叠区之外）不得出现开发命令；维护者折叠段是显式例外。 */
 export function readmeUserSectionIssues(text: unknown): string[] {
-  const withoutFolds = String(text ?? '').replace(/<details>[\s\S]*?<\/details>/g, block => block.replace(/[^\n]/g, ' '))
+  const withoutFolds = textOf(text).replace(/<details>[\s\S]*?<\/details>/g, block => block.replace(/[^\n]/g, ' '))
   const issues: string[] = []
   for (const { line, ref } of devRefsOf(withoutFolds)) issues.push(`README 用户段引用开发面 ${ref}（第 ${line} 行）`)
   const COMMAND = /(?:^|[\s`(（])(?:pnpm\s+(?:install|add|remove|exec|dlx|run|test|verify|build|pack|publish|link|unlink|update|why|list|outdated|store|env|config|setup)\b|npm\s+pack\b|node\s+(?:checks|tests|tools)\/|source\s+tools\/)/
@@ -299,8 +307,8 @@ export function packSpecifiersOf(yamlTexts: readonly string[], packName = 'dsh-d
   const escaped = packName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
   const re = new RegExp(`^\\s*name:\\s*['"]?(${escaped}(?:\\/[a-z0-9-]+)?)['"]?\\s*$`, 'gm')
   const specs = new Set<string>()
-  for (const text of yamlTexts ?? []) {
-    for (const m of String(text ?? '').matchAll(re)) {
+  for (const text of yamlTexts) {
+    for (const m of text.matchAll(re)) {
       if (m[1] !== undefined) specs.add(m[1])
     }
   }
@@ -311,8 +319,8 @@ export function packSpecifiersOf(yamlTexts: readonly string[], packName = 'dsh-d
 export function insertedRowIdsOf(yamlTexts: readonly string[]): string[] {
   const ids: string[] = []
   const seen = new Set<string>()
-  for (const text of yamlTexts ?? []) {
-    const lines = String(text ?? '').split('\n')
+  for (const text of yamlTexts) {
+    const lines = text.split('\n')
     let inInsert = false
     for (const line of lines) {
       if (/^- insert:\s*$/.test(line)) { inInsert = true; continue }
@@ -338,7 +346,7 @@ export function displayMetaTargetsOf(
   packName = 'dsh-deep-research-pack',
 ): Array<{ spec: string, localeKey: string, iconKey: string, localeDir: string, filesGlob: string }> {
   const exportsMap = pkg?.exports ?? {}
-  return (specifiers ?? []).map((spec) => {
+  return specifiers.map((spec) => {
     const sub = spec === packName ? '' : spec.slice(packName.length)
     const localeKey = `.${sub}/locale/*.json`
     const iconKey = `.${sub}/icon`

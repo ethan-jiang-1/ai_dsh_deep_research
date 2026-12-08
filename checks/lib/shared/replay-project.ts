@@ -93,7 +93,7 @@ export function positionRoots({
  * @param roots `positionRoots(...)`
  */
 export function projectText(text: string, roots: readonly PositionRoot[]): string {
-  let out = String(text ?? '')
+  let out = text
   for (const [source, token] of roots) out = out.split(source).join(token)
   return out
 }
@@ -103,7 +103,7 @@ export function projectText(text: string, roots: readonly PositionRoot[]): strin
  * @param text
  */
 export function projectTimeContext(text: string): string {
-  const body = String(text ?? '')
+  const body = text
   const m = /^Time sampled while preparing turn (\d+), step (\d+):/.exec(body)
   return m === null ? body : `time-context:turn=${m[1]};step=${m[2]}`
 }
@@ -193,7 +193,9 @@ const isRuntimeContext = (event: unknown): boolean => {
 /** 正文块 → 其 `text` 槽的字符串形态（非对象块 = 空串，同原 `part?.text ?? ''` + `RegExp.exec` 的 ToString 口径）。 */
 const partText = (part: unknown): string => {
   const text = isRecord(part) ? part.text : undefined
-  return typeof text === 'string' ? text : String(text ?? '')
+  if (typeof text === 'string') return text
+  // 非字符串槽按 JSON 显式序列化（Object 默认 toString 只会拼成 `[object Object]`）。
+  return text === undefined || text === null ? '' : JSON.stringify(text)
 }
 
 /**
@@ -201,9 +203,14 @@ const partText = (part: unknown): string => {
  * @param logText
  */
 export function parseProjectLog(logText: string): LogEvent[] {
-  return String(logText ?? '').split('\n')
+  return logText.split('\n')
     .filter(line => line.trim() !== '')
-    .map((line, index) => { try { return JSON.parse(line) } catch (error) { fail(`line ${index + 1}: ${error instanceof Error ? error.message : String(error)}`) } })
+    .map((line, index): LogEvent => {
+      let parsed: unknown
+      try { parsed = JSON.parse(line) } catch (error) { fail(`line ${index + 1}: ${error instanceof Error ? error.message : String(error)}`) }
+      if (!isRecord(parsed)) fail(`line ${index + 1}: 事件必须是 JSON 对象`)
+      return parsed
+    })
 }
 
 /**

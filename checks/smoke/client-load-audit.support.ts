@@ -97,6 +97,10 @@ export async function auditDomGeometry(
   step: AuditStep,
 ): Promise<void> {
   const raw = await page.evaluate((sel: string) => {
+    const classNameText = (n: Element): string => {
+      const c = n.getAttribute('class')
+      return c === null ? '' : c.split(/\s+/)[0] ?? ''
+    }
     const root = document.querySelector(sel)
     if (root === null) return null
     const rootRect = root.getBoundingClientRect()
@@ -152,7 +156,7 @@ export async function auditDomGeometry(
         width: r.width,
         height: r.height,
         hitTestOk,
-        hitTargetDesc: hit === null ? 'null' : `${hit.tagName.toLowerCase()}.${String(hit.className ?? '').split(/\s+/)[0]}`,
+        hitTargetDesc: hit === null ? 'null' : `${hit.tagName.toLowerCase()}.${classNameText(hit)}`,
         disabled: el.hasAttribute('disabled') || el.getAttribute('aria-disabled') === 'true',
       })
     }
@@ -200,10 +204,10 @@ export async function auditDeckPrintContrast(activeBrowser: AuditBrowser, step: 
       }
       const out: Array<{ label: string; color: string; backgroundColor: string }> = []
       for (const el of document.querySelectorAll('h1, h2, p, td, th')) {
-        if ((el.textContent ?? '').trim() === '') continue
+        if ((el.textContent || '').trim() === '') continue
         const cs = getComputedStyle(el)
         out.push({
-          label: `${el.tagName.toLowerCase()}[${(el.textContent ?? '').trim().slice(0, 18)}]`,
+          label: `${el.tagName.toLowerCase()}[${(el.textContent || '').trim().slice(0, 18)}]`,
           color: cs.color,
           backgroundColor: effectiveBg(el),
         })
@@ -381,7 +385,8 @@ export async function auditZeroPresetSurface(page: AuditPage, opts: ZeroPresetAu
   // opts 形状见函数注释：wait 为可选时序钩子，本巡检不依赖固定 sleep，故不消费。
   const { hostPresets, rolePickerIssues, rpc, base, cookie, step } = opts
   const roleIssues = rolePickerIssues(hostPresets.map(p => p.name ?? p.id))
-  const brokenPresets = hostPresets.filter(p => p.broken !== undefined).map(p => `${p.id}:${p.broken}`)
+  const brokenPresets = hostPresets.filter(p => p.broken !== undefined)
+    .map(p => `${p.id}:${typeof p.broken === 'string' ? p.broken : JSON.stringify(p.broken) || ''}`)
   const defaultPreset = hostPresets.find(p => p.isDefault)?.id ?? null
   step(
     roleIssues.length === 0 && brokenPresets.length === 0 && defaultPreset === 'lead',
@@ -502,14 +507,14 @@ export async function auditHubMethodsTab(
   page: AuditPage,
   { workspacePath, seed, methodSelectors, waitForJsonFile, step, wait }: HubMethodsAuditOptions,
 ): Promise<void> {
-  const { join } = await import('node:path')
+  const nodePath = await import('node:path')
   await page.getByRole('tab', { name: /研究打法与偏好|Methods & Preferences/ }).first().click({ timeout: 5_000 }).catch(() => {})
   const methodsDefaults = await page.locator('[data-testid="hub-methods-defaults"]').first().waitFor({ state: 'visible', timeout: 6_000 }).then(() => true).catch(() => false)
   step(methodsDefaults, '工作台「研究打法与偏好」顶部展示工作区项目默认面板')
   if (methodsDefaults) {
     await auditDomGeometry(page, '[data-testid="defaults-panel"]', 'defaults-panel', step)
     if (seed !== null) {
-      const defaultsFile = join(workspacePath, 'research-defaults.json')
+      const defaultsFile = nodePath.join(workspacePath, 'research-defaults.json')
       const pickOpt = async (trigger: AuditLocator, pattern: RegExp): Promise<void> => {
         await trigger.click({ timeout: 5_000 }).catch(() => {})
         const item = page.getByRole('menuitem', { name: pattern }).first()
@@ -557,13 +562,10 @@ export async function auditLiveDomContrast(
   const raw = await page.evaluate((sel: string) => {
     const scope = document.querySelector(sel)
     if (scope === null) return null
-    const isTransparent = (bg: string): boolean => !bg || bg === 'transparent'
-      || /^rgba\(\s*[\d.]+\s*,\s*[\d.]+\s*,\s*[\d.]+\s*,\s*0(?:\.0+)?\s*\)$/i.test(bg)
-      || /^color\(\s*srgb\b[^)]*\/\s*0(?:\.0+)?%?\s*\)$/i.test(bg)
     const bodyBg = getComputedStyle(document.body).backgroundColor || 'rgb(255, 255, 255)'
     const out: Array<{ label: string; color: string; bgLayers: string[]; bodyBg: string }> = []
     for (const el of scope.querySelectorAll('*')) {
-      const hasDirectText = [...el.childNodes].some(n => n.nodeType === 3 && String(n.nodeValue ?? '').trim().length > 0)
+      const hasDirectText = [...el.childNodes].some(n => n.nodeType === 3 && (n.nodeValue ?? '').trim().length > 0)
       if (!hasDirectText) continue
       const cs = getComputedStyle(el)
       if (cs.display === 'none' || cs.visibility === 'hidden' || parseFloat(cs.opacity) < 0.5) continue
@@ -574,12 +576,16 @@ export async function auditLiveDomContrast(
       let cur: Element | null = el
       while (cur !== null) {
         const bg = getComputedStyle(cur).backgroundColor
-        if (!isTransparent(bg)) {
+        // 透明/无色背景不参与合成。谓词内联：本回调在浏览器上下文执行，无法复用模块级助手。
+        const transparent = bg === '' || bg === 'transparent'
+          || /^rgba\(\s*[\d.]+\s*,\s*[\d.]+\s*,\s*[\d.]+\s*,\s*0(?:\.0+)?\s*\)$/i.test(bg)
+          || /^color\(\s*srgb\b[^)]*\/\s*0(?:\.0+)?%?\s*\)$/i.test(bg)
+        if (!transparent) {
           bgLayers.push(bg)
         }
         cur = cur.parentElement
       }
-      const txt = (el.textContent ?? '').replace(/\s+/g, ' ').trim().slice(0, 20)
+      const txt = (el.textContent || '').replace(/\s+/g, ' ').trim().slice(0, 20)
       out.push({ label: `${el.tagName.toLowerCase()}[${txt}]`, color: cs.color, bgLayers, bodyBg })
       if (out.length >= 28) break
     }

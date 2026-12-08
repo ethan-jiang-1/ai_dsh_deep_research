@@ -49,7 +49,7 @@ export function parseKeylessImports(text: string, fileName = 'module.mjs'): Keyl
   // 因此不进 keyless 闭包图（否则把 `import type { ChildProcess } from 'node:child_process'` 这类
   // 合法类型引用误判成禁物）。值导入与动态 import 不受影响。
   const isTypeOnly = (node: ts.Node): boolean => {
-    if (ts.isImportDeclaration(node)) return node.importClause?.isTypeOnly === true
+    if (ts.isImportDeclaration(node)) return node.importClause?.phaseModifier === ts.SyntaxKind.TypeKeyword
     if (ts.isExportDeclaration(node)) return node.isTypeOnly
     return false
   }
@@ -62,7 +62,7 @@ export function parseKeylessImports(text: string, fileName = 'module.mjs'): Keyl
       else if (ts.isIdentifier(callee) && callee.text === 'require') add(node.arguments[0], 'require')
       const name = ts.isIdentifier(callee) ? callee.text
         : ts.isPropertyAccessExpression(callee) ? callee.name.text
-          : ts.isElementAccessExpression(callee) && callee.argumentExpression && ts.isStringLiteralLike(callee.argumentExpression)
+          : ts.isElementAccessExpression(callee) && ts.isStringLiteralLike(callee.argumentExpression)
             ? callee.argumentExpression.text : undefined
       const forbidden = name !== undefined && (ts.isIdentifier(callee)
         ? FORBIDDEN_DIRECT_CALLS.has(name) || FORBIDDEN_CALLS.has(name)

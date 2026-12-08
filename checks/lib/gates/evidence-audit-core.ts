@@ -89,14 +89,29 @@ export interface EvidenceAuditResult {
 /** 会话日志 reader（zstd 解压由驱动壳注入；返回 null = 跳过该文件）。 */
 export type EvidenceLogReader = (path: string) => string | null
 
+/** 未类型化正文的字符串面：字符串直取；标量显式 String；对象按 JSON 序列化（不落 `[object Object]`）。 */
+const textOf = (value: unknown): string => {
+  if (typeof value === 'string') return value
+  if (value === null || value === undefined) return ''
+  if (typeof value === 'number' || typeof value === 'boolean' || typeof value === 'bigint') return String(value)
+  return JSON.stringify(value)
+}
+
+/** 非对象（含数组）→ false。 */
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  value !== null && typeof value === 'object' && !Array.isArray(value)
+
+/** 未类型化 JSON 的字段读：非对象/字段缺席 → undefined（逐层收窄，不 cast）。 */
+const fieldOf = (value: unknown, key: string): unknown => (isRecord(value) ? value[key] : undefined)
+
 /** publisher 至少是 host.tld（localhost 例外）；纯主机名如 digital-strategy.ec.europa.eu 合法。 */
 export function isPublisherDomain(value: unknown): boolean {
-  const v = String(value ?? '').trim()
+  const v = textOf(value).trim()
   if (v === 'localhost') return true
   return /^(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,}$/i.test(v)
 }
 
-const scalarOf = (value: unknown): string => String(value ?? '').trim().replace(/^['"]|['"]$/g, '')
+const scalarOf = (value: unknown): string => textOf(value).trim().replace(/^['"]|['"]$/g, '')
 
 /** 纯日志 reader：.jsonl 直读；.zstd 报线索后返回 null（跳过该文件，语料缺失偏红方向）。
  *  zstd CLI 解压由驱动壳注入，本模块零子进程。 */
@@ -156,7 +171,7 @@ const hostsOf = (text: string): string[] => {
   return out
 }
 /** 剥除内联 HTML 标签与 Markdown 行内超链接目标（保留锚文本；不误伤 `128K<Token` 类比较符）。 */
-const stripHtmlAndLinks = (s: unknown): string => String(s ?? '')
+const stripHtmlAndLinks = (s: unknown): string => textOf(s)
   .replace(/<\/?[A-Za-z][A-Za-z0-9-]*(?:\s+[^<>]*)?\/?>/g, '')
   .replace(/\[([^\]]+)\]\((?:https?:\/\/|\/\/|\/)[^)\s]+\)/g, '$1')
 
@@ -171,17 +186,20 @@ const PAREN_LINK_RE = /\(\s*\[[^\]]+\]\((?:https?:\/\/|\/\/|\/)[^)\s]+\)\s*\)/g
 export const normalize = (s: unknown): string => stripHtmlAndLinks(s).replace(/[\\\s>*_`#·•|"'“”‘’「」『』]+/gu, '').toLowerCase()
 
 /** 从 tool/result 的 message.content 提取纯文本（避免 JSON.stringify 转义污染 HTML/spill 解析）。 */
-const contentTextOf = (content: unknown): string => typeof content === 'string'
-  ? content
-  : Array.isArray(content)
-    ? content.map(p => (p && typeof p === 'object' && typeof p.text === 'string' ? p.text : JSON.stringify(p))).join('\n')
-    : JSON.stringify(content ?? '')
+const contentTextOf = (content: unknown): string => {
+  if (typeof content === 'string') return content
+  if (!Array.isArray(content)) return JSON.stringify(content ?? '')
+  const parts: readonly unknown[] = content
+  return parts.map(part => (
+    part !== null && typeof part === 'object' && 'text' in part && typeof part.text === 'string' ? part.text : JSON.stringify(part)
+  )).join('\n')
+}
 
 /** 规范化 spill 路径（抹平 macOS `/private/var/` 与 `/var/` 等价前缀）。 */
-const canonicalSpillPath = (p: unknown): string => String(p ?? '').trim().replace(/^\/private(\/(?:var|tmp)\/)/, '$1')
+const canonicalSpillPath = (p: unknown): string => textOf(p).trim().replace(/^\/private(\/(?:var|tmp)\/)/, '$1')
 
 /** 从 DSH spill-policy 提示提取已登记 spill 路径（正本 = vendor/dsh spill-policy/src/notice.ts）。 */
-const extractSpillPaths = (text: unknown): string[] => [...String(text ?? '').matchAll(/Full formatted result stored at:\s*(.+?)\.(?:\s+(?:Use read|Read\b|[^\n)]*\))|\))/g)]
+const extractSpillPaths = (text: unknown): string[] => [...textOf(text).matchAll(/Full formatted result stored at:\s*(.+?)\.(?:\s+(?:Use read|Read\b|[^\n)]*\))|\))/g)]
   .map(m => canonicalSpillPath(m[1])).filter(Boolean)
 
 /** 从 read/grep tool/call 的 arguments 提取目标路径；解析失败返回 null。 */
@@ -243,7 +261,7 @@ export function buildCorpus(
         sessionFiles += 1
         const text = readLog(p)
         // reader 返回 null（压缩日志纯 reader 不解压 / 驱动解压失败）= 跳过该文件，不吞目录
-        if (text === null || text === undefined) continue
+        if (text === null) continue
         // 语料窗（审计 P3 件⑧）：只认提及本 bundle slug 的会话——跨 run 会话里的 URL
         // 不得为本 run 作证（污染实证：全 home 语料让别的 run 抓过的 URL 过审）。
         // 真实 run 会话必含 slug（写 bundle 路径的调用）；I/O 不变（解压后才知道是否在窗内），
@@ -257,28 +275,31 @@ export function buildCorpus(
         const isSpillReaderTool = (name: unknown): boolean => name === 'read' || name === 'grep'
         for (const line of text.split('\n')) {
           if (!/"type"\s*:\s*"tool[/-]/.test(line)) continue
-          let e
-          try { e = JSON.parse(line) } catch { continue }
-          if (e?.type !== 'tool/call' && e?.type !== 'tool/result' && e?.type !== 'tool-call' && e?.type !== 'tool-result') continue
+          let event: unknown
+          try { event = JSON.parse(line) } catch { continue }
+          const type = fieldOf(event, 'type')
+          if (type !== 'tool/call' && type !== 'tool/result' && type !== 'tool-call' && type !== 'tool-result') continue
           // 反转义斜杠：tool/call 的 `arguments` 是内嵌 JSON 字符串，URL 在日志里是 `https:\/\/…`
-          const payload = JSON.stringify(e.data ?? {}).replace(/\\\//g, '/')
-          if (e.type === 'tool/call' || e.type === 'tool-call') {
-            const name = e.data?.name
-            callName.set(e.data?.callId, name)
+          const data = fieldOf(event, 'data')
+          const payload = JSON.stringify(data ?? {}).replace(/\\\//g, '/')
+          if (type === 'tool/call' || type === 'tool-call') {
+            const name = fieldOf(data, 'name')
+            const callId = fieldOf(data, 'callId')
+            callName.set(callId, name)
             if (isFetchTool(name)) {
               retrievalEvents += 1
               const us = urlsOf(payload)
               for (const u of us) webUrls.add(u)
               const firstUrl = us[0]
-              if (name === 'web_fetch' && firstUrl !== undefined) callUrl.set(e.data.callId, firstUrl)
+              if (name === 'web_fetch' && firstUrl !== undefined) callUrl.set(callId, firstUrl)
             } else if (isSpillReaderTool(name)) {
-              const target = targetPathOf(e.data?.arguments)
-              if (target !== null) callReadTarget.set(e.data?.callId, target)
+              const target = targetPathOf(fieldOf(data, 'arguments'))
+              if (target !== null) callReadTarget.set(callId, target)
             }
             continue
           }
           // tool/result：按 callId 反查工具名（result 自身不带名字）
-          const id = e.data?.message?.toolCallId ?? e.data?.toolCallId
+          const id = fieldOf(fieldOf(data, 'message'), 'toolCallId') ?? fieldOf(data, 'toolCallId')
           const name = callName.get(id)
           const mcp = isMcpTool(name)
           const readTarget = isSpillReaderTool(name) ? callReadTarget.get(id) : undefined
@@ -288,7 +309,7 @@ export function buildCorpus(
           for (const u of urlsOf(payload)) webUrls.add(u)
           // 裸域名只从**结果**（外部内容）里抽：调用参数是 agent 自撰文本，不作证
           for (const h of hostsOf(payload)) bareHosts.add(h)
-          const rawBody = contentTextOf(e.data?.message?.content ?? '')
+          const rawBody = contentTextOf(fieldOf(fieldOf(data, 'message'), 'content') ?? '')
           for (const sp of extractSpillPaths(rawBody)) spillPaths.add(sp)
           if (name === 'web_fetch') {
             const target = callUrl.get(id)
@@ -382,7 +403,7 @@ export function auditBundle(
         if (publisher !== '' && !isPublisherDomain(publisher)) {
           findings.push({ level: 'MAJOR', file: f, kind: '值域非法', detail: `publisher=${publisher} 不是注册域（host.tld；localhost 例外）` })
         }
-        for (const m of String(fm.supports ?? '').matchAll(/T\d+/g)) {
+        for (const m of (fm.supports ?? '').matchAll(/T\d+/g)) {
           if (topicIds.size > 0 && !topicIds.has(m[0])) {
             findings.push({ level: 'MAJOR', file: f, kind: 'supports 越界', detail: `supports ${m[0]} 不在 topics.md` })
           }

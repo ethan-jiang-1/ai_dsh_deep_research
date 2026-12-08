@@ -27,11 +27,11 @@ export const READER_CHAR_CAP = 4500
 const READER_LINE_CAP = 180
 
 const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
-const normPhrase = (s: unknown) => String(s ?? '').replace(/[\s*_`「」『』“”"']+/gu, '').toLowerCase()
+const normPhrase = (s: string) => s.replace(/[\s*_`「」『』“”"']+/gu, '').toLowerCase()
 
 /** 提取 markdown 中某个 `## <heading>` 节正文（到下一个 `## ` 为止）。 */
-function sectionBodyOf(text: unknown, heading: string): string {
-  const lines = String(text ?? '').split('\n')
+function sectionBodyOf(text: string, heading: string): string {
+  const lines = text.split('\n')
   const re = new RegExp(`^##\\s*${escapeRe(heading)}\\s*$`)
   const at = lines.findIndex(line => re.test(line))
   if (at === -1) return ''
@@ -81,7 +81,7 @@ function criticalRelapseIssues(bundleDir: string, readerText: string, canonicalT
   if (critItems.length === 0) return []
 
   const canonicalNorm = normPhrase(canonicalText)
-  const canonicalOpening = String(canonicalText ?? '').split('\n').filter(l => l.trim() !== '').slice(0, 40).join('\n')
+  const canonicalOpening = canonicalText.split('\n').filter(l => l.trim() !== '').slice(0, 40).join('\n')
   const readerNorm = normPhrase(readerText)
   const readerConclusion = sectionBodyOf(readerText, '结论')
   const issues: string[] = []

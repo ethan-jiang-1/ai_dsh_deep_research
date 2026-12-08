@@ -46,7 +46,7 @@ export function parseProbeRunOptions(argv: readonly string[]): ProbeRunOptions {
  */
 export function digestEvalParts(parts: readonly string[]): string {
   const hash = createHash('sha256')
-  for (const part of parts) hash.update(String(part)).update('\0')
+  for (const part of parts) hash.update(part).update('\0')
   return hash.digest('hex').slice(0, 16)
 }
 

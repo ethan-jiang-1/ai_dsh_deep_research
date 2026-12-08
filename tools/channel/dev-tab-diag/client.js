@@ -168,7 +168,8 @@
 
   if (rawFetch) {
     globalThis.fetch = function wrappedDevDiagFetch(input, init) {
-      var reqUrl = typeof input === 'string' ? input : (input && typeof input.url === 'string' ? input.url : String(input || ''))
+      var reqUrl = typeof input === 'string' ? input : (input && typeof input.url === 'string' ? input.url : '')
+      if (reqUrl === '' && input && typeof input.href === 'string') reqUrl = input.href
       var isSelf = reqUrl.indexOf('/api/dev-diag/') !== -1
       var method = (init && init.method) || (input && input.method) || 'GET'
       return rawFetch(input, init).then(function (res) {

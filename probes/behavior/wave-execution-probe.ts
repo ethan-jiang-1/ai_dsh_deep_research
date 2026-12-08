@@ -158,8 +158,10 @@ const PROMPT = `这是一次 wave 执行探针，不是完整研究 run：只跑
 /** RPC 失败体的 `result.error.message`（非该形状 → null，由调用方 JSON 兜底）。 */
 const rpcErrorMessageOf = (body: unknown): string | null => {
   const message = recordFieldOf(recordFieldOf(recordFieldOf(body, 'result'), 'error'), 'message')
+  if (typeof message === 'string') return message
   if (message === undefined || message === null) return null
-  return String(message)
+  if (typeof message === 'number' || typeof message === 'boolean' || typeof message === 'bigint') return String(message)
+  return JSON.stringify(message)
 }
 
 const rpc = makeRpc({
@@ -253,7 +255,7 @@ const runTrial = async (runIndex: number): Promise<WaveTrialOutcome> => {
       try { report = JSON.parse(readFileSync(REPORT, 'utf8')) } catch { /* handled below */ }
       const reportRecord = asRecord(report)
       const c = asRecord(reportRecord?.counts) ?? {}
-      if (reportRecord?.requested === 1 && c.ok === 1 && reportRecord?.stop_reason === 'completed') {
+      if (reportRecord?.requested === 1 && c.ok === 1 && reportRecord.stop_reason === 'completed') {
         pass(`C3 waves/W2.json requested=1 ok=1 stop_reason=completed（run_id=${String(reportRecord.run_id)}）`)
       } else {
         fail(`C3 waves 报告不一致：requested=${String(reportRecord?.requested)} counts=${JSON.stringify(c)} stop_reason=${String(reportRecord?.stop_reason)}`)
@@ -281,8 +283,8 @@ const runTrial = async (runIndex: number): Promise<WaveTrialOutcome> => {
     if (childId === null) fail('C5 找不到 tool-workflow/agent-start 的 childId')
     else {
       const recursive = childText.split('\n').some(line => line.includes('"type":"tool/call"') && line.includes('"name":"workflow"'))
-      if (recursive) fail(`C5 child ${String(childId).slice(0, 8)} 递归调了 workflow`)
-      else pass(`C5 child ${String(childId).slice(0, 8)} 未递归调 workflow`)
+      if (recursive) fail(`C5 child ${childId.slice(0, 8)} 递归调了 workflow`)
+      else pass(`C5 child ${childId.slice(0, 8)} 未递归调 workflow`)
     }
 
     const subagentCall = log.some(line => line.includes('"type":"tool/call"') && line.includes('"name":"subagent"'))

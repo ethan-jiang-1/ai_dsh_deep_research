@@ -39,6 +39,17 @@ export interface ProvenanceLines {
 /** 事件记录守卫：日志事件形状不可信，只做结构判定。 */
 const isRecord = (value: unknown): value is Record<string, unknown> => value !== null && typeof value === 'object' && !Array.isArray(value)
 
+/** ask 题面守卫：题面来自未类型化参数，只认对象形态（字段读出时再逐字段判类型）。 */
+const isAskQuestionRef = (value: unknown): value is AskQuestionRef => value !== null && typeof value === 'object' && !Array.isArray(value)
+
+/** 未类型化正文的展示面：字符串直取，其余标量显式 String，对象走 JSON（不落 `[object Object]`）。 */
+const textOf = (value: unknown): string => {
+  if (typeof value === 'string') return value
+  if (typeof value === 'number' || typeof value === 'boolean' || typeof value === 'bigint') return String(value)
+  if (value !== null && typeof value === 'object') return JSON.stringify(value)
+  return ''
+}
+
 /**
  * 盘侧 answer 批 → provenance 的 answered 形态（BUG-014 第二缺口正修：DSH UI 会预选推荐项，
  * 驱动零点击直接 Submit 时点击日志为空——provenance 数据源必须是**实际提交的批**而非点击日志；
@@ -54,20 +65,21 @@ export function batchToAnswered(
   questions: readonly AskQuestionRef[] = [],
 ): AnsweredRow[] {
   if (!Array.isArray(batch)) return []
-  const qs = Array.isArray(questions) ? questions : []
+  const qs: readonly AskQuestionRef[] = Array.isArray(questions) ? questions.filter(isAskQuestionRef) : []
   return batch.map((item, i) => {
     const b: Record<string, unknown> = isRecord(item) ? item : {}
     const cleanId = typeof b.id === 'string' ? b.id.trim() : ''
-    const q = (cleanId !== '' ? qs.find(x => x && x.id === cleanId) : undefined) ?? qs[i]
-    const label = (q && q.header) || cleanId || (q && q.prompt) || (b.prompt ? String(b.prompt) : '') || '（题面缺席）'
+    const q = (cleanId !== '' ? qs.find(x => x.id === cleanId) : undefined) ?? qs[i]
+    const label: string = q?.header || cleanId || q?.prompt || textOf(b.prompt) || '（题面缺席）'
+    const singleSelected = textOf(b.selected)
     const rawSelected = Array.isArray(b.selected)
-      ? b.selected.map(String).filter(s => s !== '')
-      : (b.selected !== undefined && b.selected !== null && String(b.selected) !== '' ? [String(b.selected)] : [])
+      ? b.selected.map(textOf).filter(s => s !== '')
+      : (singleSelected !== '' ? [singleSelected] : [])
     const customText = typeof b.custom === 'string' ? b.custom.trim() : ''
     const selected = rawSelected.length > 0 ? rawSelected.join(' / ') : customText
     return {
       step: i + 1,
-      prompt: String(label),
+      prompt: label,
       selected,
     }
   });
@@ -139,7 +151,7 @@ export function closingProvenanceRow(
   const card = cardKey === 'anchor-2'
     ? '交付审阅'
     : cardKey === 'anchor-1' ? '计划确认（HITL1）' : `未知卡（${cardKey}）`
-  const excerpt = String(text).replace(/\s+/g, ' ').trim().slice(0, 60)
+  const excerpt = text.replace(/\s+/g, ' ').trim().slice(0, 60)
   return `- ${date}｜**HITL 交互 = 操作侧代理模拟（run-kickoff 自由文本关闭挂起）**：${card} → 「${excerpt}」`
     + '——作答者非用户本人，按代驱显式记账纪律落此行。'
 }
@@ -183,7 +195,7 @@ function insertDecisionsRow(text: string, row: string): string {
 
 /** hitl-answer 输出里的「共作答 N 题」计数；读不出 → null（0 是合法但非“已答”，BUG-147）。 */
 export function answeredCountOf(stdout: unknown): number | null {
-  const match = /共作答\s*(\d+)\s*题/.exec(String(stdout ?? ''))
+  const match = /共作答\s*(\d+)\s*题/.exec(textOf(stdout))
   return match?.[1] === undefined ? null : Number(match[1])
 }
 
@@ -199,7 +211,7 @@ export function landedAnswerOf(events: unknown): { callId: string, selected: str
   }
   if (askCallId === null) return null
   /** text 块正文（`block?.text ?? ''` 的等价形态：非对象/缺省 → 空串，其余 String 化）。 */
-  const blockTextOf = (block: unknown): string => (isRecord(block) && block.text !== undefined && block.text !== null ? String(block.text) : '')
+  const blockTextOf = (block: unknown): string => (isRecord(block) ? textOf(block.text) : '')
   const contentTextOf = (content: unknown): string => (Array.isArray(content) ? content : []).map(blockTextOf).join('\n')
   const selectedOf = (content: unknown): string[] => {
     const labels: string[] = []

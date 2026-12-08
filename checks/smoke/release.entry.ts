@@ -44,6 +44,57 @@ const errnoOf = (error: unknown): string | undefined =>
   typeof error === 'object' && error !== null && 'code' in error && typeof error.code === 'string'
     ? error.code
     : undefined
+/** 外部 JSON 边界：只认对象（null/原始值/数组 = 否）。 */
+const isRecord = (value: unknown): value is Record<string, unknown> => value !== null && typeof value === 'object' && !Array.isArray(value)
+/** 外部 JSON 字段读取（非对象 / 缺键 = undefined）。 */
+const fieldOf = (value: unknown, key: string): unknown => (isRecord(value) ? value[key] : undefined)
+/** 字符串面（非字符串 = undefined）。 */
+const textOf = (value: unknown): string | undefined => (typeof value === 'string' ? value : undefined)
+/** 未类型化正文的字符串面（对象按 JSON 序列化，不落 `[object Object]`）。 */
+const serializedOf = (value: unknown): string => {
+  if (typeof value === 'string') return value
+  if (typeof value === 'number' || typeof value === 'boolean' || typeof value === 'bigint') return String(value)
+  if (value === undefined || value === null) return ''
+  return JSON.stringify(value)
+}
+/** 字符串表（peer/dependency 表；非对象 = undefined，非字符串值丢弃）。 */
+const stringRecordOf = (value: unknown): Record<string, string> | undefined => {
+  if (!isRecord(value)) return undefined
+  const out: Record<string, string> = {}
+  for (const [key, raw] of Object.entries(value)) if (typeof raw === 'string') out[key] = raw
+  return out
+}
+/** `package.json` 的断言面（逐字段收窄；缺字段 = undefined，不静默编造）。 */
+interface PackageFacts {
+  readonly version?: string | undefined
+  readonly engines?: { readonly dsh: string } | undefined
+  readonly peerDependencies?: Record<string, string> | undefined
+  readonly dependencies?: Record<string, string> | undefined
+}
+const packageFactsOf = (path: string): PackageFacts => {
+  const raw: unknown = JSON.parse(readFileSync(path, 'utf8'))
+  if (!isRecord(raw)) throw new Error(`release.entry: package.json 不是 JSON 对象：${path}`)
+  const engines = isRecord(raw.engines) ? raw.engines : null
+  const engineDsh = engines === null ? undefined : textOf(engines.dsh)
+  const peers = stringRecordOf(raw.peerDependencies)
+  const deps = stringRecordOf(raw.dependencies)
+  return {
+    version: textOf(raw.version),
+    ...(engineDsh === undefined ? {} : { engines: { dsh: engineDsh } }),
+    ...(peers === undefined ? {} : { peerDependencies: peers }),
+    ...(deps === undefined ? {} : { dependencies: deps }),
+  }
+}
+/** 读 `package.json` 的 version（外部 JSON 边界；缺 version 字符串 = 前置损坏，fail-loud exit 2）。 */
+const packageVersionOf = (path: string, label: string): string => {
+  const raw: unknown = JSON.parse(readFileSync(path, 'utf8'))
+  const version = isRecord(raw) ? textOf(raw.version) : undefined
+  if (version === undefined) {
+    console.error(`release.entry: ${label} package.json 缺 version：${path}`)
+    process.exit(2)
+  }
+  return version
+}
 const PACK = join(ROOT, 'packages', 'deep-research-pack')
 const PROFILE = 'release-check'
 const PORT = '3100'
@@ -67,11 +118,14 @@ if (devHome && home !== join(ROOT, 'runtime', 'harness-home')) {
   console.error(`release.entry: refusing non-development DSH_HOME: ${home} (source tools/env.sh)`)
   process.exit(2)
 }
-const packPkg = JSON.parse(readFileSync(join(PACK, 'package.json'), 'utf8'))
+const packVersion = packageVersionOf(join(PACK, 'package.json'), 'pack')
+const packPkg = packageFactsOf(join(PACK, 'package.json'))
+const packEnginePkg = packPkg.engines === undefined ? {} : { engines: packPkg.engines }
+const packPeerPkg = packPkg.peerDependencies === undefined ? null : { peerDependencies: packPkg.peerDependencies }
 const pinned = pinnedDshBin(ROOT)
 const engineProblems = pinned === null
   ? ['vendor 钉版 dsh 缺席（vendor/dsh 未初始化）——未跑 ≠ 通过']
-  : engineIssues(ROOT, pinned, packPkg, { cwd: ROOT })
+  : engineIssues(ROOT, pinned, packEnginePkg, { cwd: ROOT })
 if (engineProblems.length > 0) {
   console.error(`release.entry: ${engineProblems.join('；')}`)
   process.exit(2)
@@ -185,7 +239,7 @@ const startJob = (cmd: string, args: readonly string[], { timeoutMs = T_DEFAULT,
   }
   const terminate = () => {
     signalGroup('SIGTERM')
-    killTimer ??= setTimeout(() => signalGroup('SIGKILL'), killGraceMs)
+    killTimer ??= setTimeout(() => { signalGroup('SIGKILL') }, killGraceMs)
   };
   // setEncoding：管道 chunk 可落在多字节字符中间，不先解码会撕成 U+FFFD（安装面断言假红）。
   child.stdout.setEncoding('utf8')
@@ -231,7 +285,7 @@ const tail = (r: JobResult, n = 400): string => [
 
 for (const [name, target] of fixedCleanupTargets) assertCleanupTarget(name, target)
 
-const distTarball = process.env.PACK_TARBALL ?? join(ROOT, '_dist', `dsh-deep-research-pack-${packPkg.version}.tgz`)
+const distTarball = process.env.PACK_TARBALL ?? join(ROOT, '_dist', `dsh-deep-research-pack-${packVersion}.tgz`)
 if (!existsSync(distTarball)) {
   console.error(`release.entry: NOT-RUN — 发布 tarball 缺席：${distTarball}（先 node tools/release/export-dist.ts）`)
   process.exit(2)
@@ -274,7 +328,7 @@ try {
     { cwd: dshSrc, env: scrubbedEnv({ DSH_HOME: home }), timeoutMs: T_INSTALL })
   step(add.status === 0, 'dsh plugin add 安装', tail(add))
   // 干净室：模块解析不得从 home 走到仓根 node_modules（否则缺失 peer 被补齐 = 假绿）。
-  const leaks = moduleLeakOf({ home, profile: PROFILE, root: ROOT, names: peerNamesOf(packPkg) })
+  const leaks = moduleLeakOf({ home, profile: PROFILE, root: ROOT, names: peerNamesOf(packPeerPkg) })
   if (devHome) console.log('note  dev-home 模式：模块解析允许经仓根 node_modules（预期；干净室判据只对默认模式生效）')
   else step(leaks.length === 0, '模块解析不经过仓根 node_modules（干净室）', leaks.join('；'))
 
@@ -310,28 +364,31 @@ try {
   }
 
   // ③b 0.2.2 单包自足：Agent Teams 已由 dsh-base/web-app 原生内置，不再单独装实验团队层。
-  const anchorVersion = JSON.parse(readFileSync(join(dshSrc, 'vendor', 'dsh', 'apps', 'cli', 'package.json'), 'utf8')).version
+  const anchorVersion = packageVersionOf(join(dshSrc, 'vendor', 'dsh', 'apps', 'cli', 'package.json'), 'vendor dsh cli')
 
   // ④ manifest 断言（安装副本 = 真实安装形状的 manifest 事实源——npm pack 原样带入）
-  const pkg = JSON.parse(readFileSync(join(profileDir, 'package.json'), 'utf8'))
+  const profilePkg: unknown = JSON.parse(readFileSync(join(profileDir, 'package.json'), 'utf8'))
+  const bundlesRaw = fieldOf(fieldOf(fieldOf(profilePkg, 'dsh'), 'profile'), 'bundles')
+  const bundles: readonly unknown[] = Array.isArray(bundlesRaw) ? bundlesRaw : []
   const installed = join(profileDir, 'node_modules', 'dsh-deep-research-pack')
-  step(Array.isArray(pkg?.dsh?.profile?.bundles) && pkg.dsh.profile.bundles.includes('dsh-deep-research-pack'),
-    'bundles reconcile 进 dsh-deep-research-pack', JSON.stringify(pkg?.dsh?.profile?.bundles))
+  step(bundles.includes('dsh-deep-research-pack'),
+    'bundles reconcile 进 dsh-deep-research-pack', JSON.stringify(bundles))
   step(existsSync(join(installed, 'presets')) && existsSync(join(installed, 'cordis.patch.yml')),
     '安装副本带 presets/ + cordis.patch.yml')
   for (const role of presetRoles(ROOT)) {
     step(existsSync(join(installed, 'presets', `${role}.patch.yml`)), `安装形状含 presets/${role}.patch.yml`)
   }
-  const installedManifest = JSON.parse(readFileSync(join(installed, 'package.json'), 'utf8'))
+  const installedManifest = packageFactsOf(join(installed, 'package.json'))
   // client 半在场（company postmortem 0002 层）：pack 带观察面 client 半（exports ./client →
   // lib/client.js），安装副本缺它 = 装配坏了整 UI 砖。声明面（exports ⟺ dsh.client）由 L0
   // 门禁 client-half 守，此处守真实安装形状。
   step(existsSync(join(installed, 'lib', 'client.js')), '安装副本带 client 产物（lib/client.js）')
   // peers-only 发布形状：dependencies 一旦回潮，安装锚会拖进嵌套依赖闭包（company 同款断言）
-  step(Object.keys(installedManifest.peerDependencies ?? {}).length > 0 && installedManifest.dependencies === undefined,
+  const installedDeps = installedManifest.dependencies
+  step(Object.keys(installedManifest.peerDependencies ?? {}).length > 0 && installedDeps === undefined,
     'manifest peers-only（peers 在场、dependencies 缺席）',
-    installedManifest.dependencies ? `dependencies=${Object.keys(installedManifest.dependencies).join(',')}` : undefined)
-  const installedEngine = installedManifest?.engines?.dsh
+    installedDeps === undefined ? undefined : `dependencies=${Object.keys(installedDeps).join(',')}`)
+  const installedEngine = installedManifest.engines?.dsh
   const engineCoversAnchor = typeof installedEngine === 'string'
     && installedEngine.trim() !== ''
     && satisfiesVersion(anchorVersion, installedEngine)
@@ -345,14 +402,14 @@ try {
     '--profile', PROFILE, '--home', home,
     '--install-anchor', join(dshSrc, 'vendor', 'dsh', 'apps', 'cli', 'package.json'), '--install-only'],
   { env: scrubbedEnv({ DSH_HOME: home }) })
-  step(doctor.status === 0 && (doctor.stdout ?? '').includes('doctor: 通过'), 'doctor 安装验收通过（无凭据）', tail(doctor))
+  step(doctor.status === 0 && doctor.stdout.includes('doctor: 通过'), 'doctor 安装验收通过（无凭据）', tail(doctor))
 
   // ⑤ boot + preset.e2e 断言（安装域通道：无 overlay，走已装 pack 的正式路径）
   console.log('⑤ preset.e2e（安装域：--profile release-check --no-patch）…')
   // 路径随 762eb6c 目录治理迁 checks/smoke/——旧平铺路径是迁移漏网（与守卫前缀同族：L2 未跑掩护）
   const smoke = await run(process.execPath, [join(ROOT, 'checks', 'smoke', 'preset.e2e.ts'), '--profile', PROFILE, '--no-patch', '--port', PORT],
     { env: scrubbedEnv({ DSH_HOME: home, DSH_SMOKE_REAL: '1' }), timeoutMs: T_SMOKE })
-  console.log((smoke.stdout ?? '').split('\n').map(l => `    ${l}`).join('\n'))
+  console.log(smoke.stdout.split('\n').map(l => `    ${l}`).join('\n'))
   step(smoke.status === 0, 'preset.e2e 安装域全绿',
     [ ...(smoke.stdout || '').split('\n').filter(l => l.includes('FAIL')),
       ...(smoke.timedOut ? ['⏱ preset.e2e 外层预算耗尽被杀（T_SMOKE）'] : []),
@@ -361,11 +418,14 @@ try {
   console.log('⑤b dsh plugin remove …')
   const remove = await run(process.execPath, ['--import', 'tsx/esm', bin, 'plugin', '--profile', PROFILE, 'remove', 'dsh-deep-research-pack'],
     { cwd: dshSrc, env: scrubbedEnv({ DSH_HOME: home }) })
-  let afterRemove = null
-  try { afterRemove = JSON.parse(readFileSync(join(profileDir, 'package.json'), 'utf8')) } catch {}
+  let afterRemove: unknown = null
+  try { afterRemove = JSON.parse(readFileSync(join(profileDir, 'package.json'), 'utf8')) } catch { /* 读不到 = 未清理，下方判据报红 */ }
+  const afterBundlesRaw = fieldOf(fieldOf(fieldOf(afterRemove, 'dsh'), 'profile'), 'bundles')
+  const afterBundles: readonly unknown[] = Array.isArray(afterBundlesRaw) ? afterBundlesRaw : []
+  const afterPackageEntry = fieldOf(fieldOf(afterRemove, 'dependencies'), 'dsh-deep-research-pack')
   step(remove.status === 0 && afterRemove !== null
-    && !(afterRemove?.dsh?.profile?.bundles ?? []).includes('dsh-deep-research-pack')
-    && afterRemove?.dependencies?.['dsh-deep-research-pack'] === undefined,
+    && !afterBundles.includes('dsh-deep-research-pack')
+    && afterPackageEntry === undefined,
   'dsh plugin remove 后 profile 无插件痕迹', tail(remove))
 
   // 释放到静默（checks/AGENTS.md）：preset.e2e 正常路径自收割；若它被外层超时击杀（finally
@@ -381,7 +441,10 @@ try {
   // 进程卫生收尾：所有 job 确认退出后才释放锁（退出不确认 = fail-loud 保留现场，含锁——
   // 下次跑会看到锁在场并拿到退出不确认的线索，而非静默以为干净）
   const stopResults = await Promise.allSettled([...activeJobs].map(job => job.stop()))
-  const stuck = stopResults.filter(r => r.status === 'rejected').map(r => String(r.reason?.message ?? r.reason))
+  const stuck = stopResults.filter(r => r.status === 'rejected').map((r) => {
+    const reason: unknown = r.reason
+    return reason instanceof Error ? reason.message : serializedOf(reason)
+  })
   if (stuck.length > 0) {
     console.error(`release.entry: 子进程退出不确认——保留现场（锁与 runtime/ 不清理）：${stuck.join(' | ')}`)
     exitCode = 1

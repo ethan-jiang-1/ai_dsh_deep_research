@@ -43,5 +43,7 @@ export async function bootOnFreePort<TBooted>({
       onRetry({ port, attempt, attempts })
     }
   }
-  throw lastError ?? new Error('找不到空闲端口')
+  if (lastError === null) throw new Error('找不到空闲端口')
+  if (lastError instanceof Error) throw lastError
+  throw new Error(`找不到空闲端口（最后一次启动错误：${JSON.stringify(lastError)}）`)
 }

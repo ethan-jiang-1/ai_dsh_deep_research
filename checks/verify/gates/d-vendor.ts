@@ -9,6 +9,16 @@ import { spawnSync } from 'node:child_process'
 import { ROOT, fail, note, allFiles, gitOnce, trackedFiles, matchSimpleGlob } from '../context.ts'
 import { isPinAgreementExcluded } from '../../lib/harness/gates-cases.ts'
 
+/** 非对象（含数组）→ false。 */
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  value !== null && typeof value === 'object' && !Array.isArray(value)
+
+/** 未类型化 JSON 的字段读：非对象/字段缺席 → undefined（逐层收窄，不 cast）。 */
+const fieldOf = (value: unknown, key: string): unknown => (isRecord(value) ? value[key] : undefined)
+
+/** spawnSync 的 stdout 在 spawn 失败时为 null（TS 声明不含该形态）：按可空面收口为文本。 */
+const outTextOf = (value: string | null): string => value ?? ''
+
 export function runD() {
 // ── vendor-pin（vendor/dsh submodule 在位且钉住 dsh-v0.2.2-rc.5 = 9c2670d3bc；
 //    D10 销账的机械面——机制权威自持）──
@@ -56,9 +66,9 @@ export function runD() {
   {
     const gate = 'pin-agreement'
   const sub = gitOnce(['submodule', 'status', 'vendor/dsh'])
-  const m = /^[\s+U-]*([0-9a-f]{40})/.exec(sub.stdout ?? '')
+  const m = /^[\s+U-]*([0-9a-f]{40})/.exec(outTextOf(sub.stdout))
   const tagR = spawnSync('git', ['-C', join(ROOT, 'vendor', 'dsh'), 'describe', '--tags', '--exact-match'], { cwd: ROOT, encoding: 'utf8' })
-  const TAG = (tagR.stdout ?? '').trim()
+  const TAG = outTextOf(tagR.stdout).trim()
   const pinCommit = m?.[1]
   if (pinCommit === undefined || !TAG) {
       fail(gate, `读不到 submodule 钉身份（commit=${pinCommit === undefined ? '?' : pinCommit.slice(0, 8)} tag=${TAG || '?'}）——fail-loud`)
@@ -112,16 +122,17 @@ export function runD() {
   const manifestPath = join(ROOT, 'docs', 'reference', 'alignment-ledger.json')
   if (!existsSync(manifestPath)) fail(gate, 'docs/reference/alignment-ledger.json 缺席——对齐台账的机读正本')
   else {
-      let ledger = null
+      let ledger: unknown = null
     try { ledger = JSON.parse(readFileSync(manifestPath, 'utf8')) }
       catch (error) { fail(gate, `alignment-ledger.json 不是合法 JSON：${String(error).slice(0, 80)}`) }
-      const sources = ledger?.sources
+      const sources = fieldOf(ledger, 'sources')
     if (!Array.isArray(sources) || sources.length === 0) fail(gate, 'alignment-ledger.json 缺 sources 数组或为空')
     else {
         const seen = new Set()
       for (const entry of sources) {
-          const src = entry?.source
-        if (typeof src !== 'string' || src.length === 0) { fail(gate, '条目缺 source 字符串'); continue }
+          if (!isRecord(entry)) { fail(gate, '条目缺 source 对象'); continue }
+          const src = typeof entry.source === 'string' ? entry.source : ''
+        if (src === '') { fail(gate, '条目缺 source 字符串'); continue }
           if (seen.has(src)) fail(gate, `source 重复登记：${src}`)
         seen.add(src)
         // 台账不收 node_modules 第三方依赖文件（2026-10-07 fresh clone 终验抓获：cytoscape 的
@@ -134,7 +145,7 @@ export function runD() {
           if (!existsSync(join(ROOT, 'vendor', 'dsh', src))) {
             fail(gate, `${src}: vendor/dsh 里不存在（换 pin 后源文件移位/删除？重审触发——见 docs/reference/discipline-matrix.md §重审触发路径）`)
         }
-          const verdict = entry.verdict
+          const verdict = typeof entry.verdict === 'string' ? entry.verdict : ''
         if (!['adopted', 'adapted', 'na'].includes(verdict)) { fail(gate, `${src}: verdict 值域外（adopted/adapted/na）`); continue }
           if (verdict === 'na') {
             if (typeof entry.reason !== 'string' || entry.reason.trim() === '') fail(gate, `${src}: verdict=na 必须给 reason`)
@@ -156,30 +167,35 @@ export function runD() {
           //     语义判断，归 §维护规则 的三类触发事件与人工重估，不归机械面。
           // 两者必居其一——都缺才是真的免检区（该判红）。
           const live = entry.liveness
+          const liveItems: readonly unknown[] = Array.isArray(live) ? live : []
           const reReview = entry.reReviewOn
-          const hasLive = Array.isArray(live) && live.length > 0
+          const hasLive = liveItems.length > 0
           const hasReReview = typeof reReview === 'string' && reReview.trim().length > 0
           if (!hasLive && !hasReReview) {
               fail(gate, `${src}: verdict=na 必须给 liveness（机械缺席断言——仅限"目录/文件树缺席即信号"形态）或 reReviewOn（能力面缺席的声明式人工重估触发条件）；两者皆无 = 永久免检区，见 docs/reference/discipline-matrix.md §维护规则`)
           }
             if (hasLive) {
-              for (const item of live) {
-                if (typeof item?.absent === 'string' && item.absent.length > 0) {
+              for (const item of liveItems) {
+                const absent = fieldOf(item, 'absent')
+                if (typeof absent === 'string' && absent.length > 0) {
                 // 防空转（自查抓获 7 处）：断言对象若**就是 vendor 源路径本身**，则它永远成立
                 // （vendor doc 本来就不会被拷贝进本仓）——看着在场、永不为真实失效而响。
-                  if (item.absent === src || src.endsWith(`/${item.absent}`) || item.absent.endsWith(`/${src}`)) {
-                    fail(gate, `${src}: liveness 断言空转——"${item.absent}" 就是 vendor 源路径本身，永不会为真实失效而响；请改指本仓侧能力载体，或改用 reReviewOn——见 docs/reference/discipline-matrix.md §维护规则`)
-                } else if (existsSync(join(ROOT, item.absent))) {
-                    fail(gate, `${src}: na 理由已失效——"${item.absent}" 现在存在（当初登记"本仓无此面"）→ 重估该行 verdict，见 docs/reference/discipline-matrix.md §维护规则`)
+                  if (absent === src || src.endsWith(`/${absent}`) || absent.endsWith(`/${src}`)) {
+                    fail(gate, `${src}: liveness 断言空转——"${absent}" 就是 vendor 源路径本身，永不会为真实失效而响；请改指本仓侧能力载体，或改用 reReviewOn——见 docs/reference/discipline-matrix.md §维护规则`)
+                } else if (existsSync(join(ROOT, absent))) {
+                    fail(gate, `${src}: na 理由已失效——"${absent}" 现在存在（当初登记"本仓无此面"）→ 重估该行 verdict，见 docs/reference/discipline-matrix.md §维护规则`)
                 }
-                } else if (typeof item?.globAbsent === 'string' && item.globAbsent.length > 0) {
-                  const pat = item.globAbsent
+                } else {
+                  const globAbsent = fieldOf(item, 'globAbsent')
+                  if (typeof globAbsent === 'string' && globAbsent.length > 0) {
+                    const pat = globAbsent
                 const hit = allFiles().find(f => matchSimpleGlob(relative(ROOT, f), pat))
                 if (hit) {
                     fail(gate, `${src}: na 理由已失效——glob "${pat}" 命中 ${relative(ROOT, hit)}（当初登记"本仓无此面"）→ 重估该行 verdict，见 docs/reference/discipline-matrix.md §维护规则`)
                 }
-                } else {
-                  fail(gate, `${src}: liveness 项须给 absent（路径）或 globAbsent（glob）`)
+                  } else {
+                    fail(gate, `${src}: liveness 项须给 absent（路径）或 globAbsent（glob）`)
+                  }
               }
               }
             }
@@ -369,8 +385,10 @@ export function runD() {
   const vendorPkg = join(ROOT, 'vendor', 'dsh', 'package.json')
   if (!existsSync(vendorPkg)) fail(gate, 'vendor/dsh/package.json 缺席——engines 对齐无证据源')
   else {
-      const want = JSON.parse(readFileSync(vendorPkg, 'utf8'))?.engines?.node
-    const got = JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8'))?.engines?.node
+      const vendorManifest: unknown = JSON.parse(readFileSync(vendorPkg, 'utf8'))
+    const rootManifest: unknown = JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8'))
+    const want = fieldOf(fieldOf(vendorManifest, 'engines'), 'node')
+    const got = fieldOf(fieldOf(rootManifest, 'engines'), 'node')
     if (typeof want !== 'string') fail(gate, 'vendor/dsh/package.json 无 engines.node——对齐基准缺失')
     else if (got !== want) fail(gate, `package.json engines.node = ${JSON.stringify(got)} ≠ vendor ${JSON.stringify(want)}（机制基线源码启动的 engines 区间必须与 vendor 一致）`)
   }
@@ -438,11 +456,12 @@ export function runD() {
   else if (!existsSync(pkgPath)) fail(gate, 'package.json 缺席')
   else {
       const lock = readFileSync(lockPath, 'utf8')
-    const pkg = JSON.parse(readFileSync(pkgPath, 'utf8'))
+    const pkg: unknown = JSON.parse(readFileSync(pkgPath, 'utf8'))
     const links = lock.match(/link:vendor\/dsh\//g) ?? []
     if (links.length === 0) fail(gate, 'lockfile 里 link:vendor/dsh/ 出现 0 次——vendored 解析面为空（防空语料）')
     const lockLines = lock.split('\n')
-    const deps = Object.keys(pkg.devDependencies ?? {}).filter(d => d.startsWith('@deepseek-ai/'))
+    const devDeps = fieldOf(pkg, 'devDependencies')
+    const deps = (isRecord(devDeps) ? Object.keys(devDeps) : []).filter(d => d.startsWith('@deepseek-ai/'))
     for (const dep of deps) {
         const i = lockLines.findIndex(l => l.trim() === `'${dep}':`)
       if (i === -1) {

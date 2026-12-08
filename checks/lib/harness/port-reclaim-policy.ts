@@ -37,7 +37,7 @@ export const parseLsofPidHandles = (lsofOutput: string): { commands: string[]; p
   const listensPorts = new Set<number>()
   let lastSocketPort: number | null = null
 
-  for (const rawLine of String(lsofOutput ?? '').split('\n')) {
+  for (const rawLine of lsofOutput.split('\n')) {
     const line = rawLine.replace(/\r$/, '')
     if (line === '') continue
     const tag = line[0]
@@ -122,7 +122,7 @@ export const isOwnListenerFromLsof = (
   handles: LsofPidHandles | null | undefined,
   { port, repoRoot = '', homeDir = '' }: { port: number; repoRoot?: string; homeDir?: string },
 ): boolean => {
-  if (!handles || !Array.isArray(handles.listensPorts) || !handles.listensPorts.includes(Number(port))) {
+  if (!handles || !Array.isArray(handles.listensPorts) || !handles.listensPorts.includes(port)) {
     return false
   }
   const cmds = Array.isArray(handles.commands) ? handles.commands : []
@@ -144,7 +144,7 @@ export const isOwnListenerFromLsof = (
 /** 待收割的已启动进程（`child` 只按结构读 pid/kill；真实子进程类型天然满足）。 */
 interface ReapableChild {
   pid?: number | undefined
-  kill?: unknown
+  kill?: ((signal: NodeJS.Signals | number) => unknown) | undefined
 }
 
 /** 端口归属裁决（可收割 / 拒绝并给理由 / 已退出）——判别联合，收窄靠 `action` 字面量。 */

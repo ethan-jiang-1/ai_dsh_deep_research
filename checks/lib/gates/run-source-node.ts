@@ -20,9 +20,18 @@ const missing = (): RunFailure => ({ ok: false, reason: 'missing' })
 const unreadable = (detail: string): RunFailure => ({ ok: false, reason: 'unreadable', detail })
 
 /** error 是不可信的（node:fs 抛 Error，本适配器自抛带 code 的 Error）：只取 errno code 字段。 */
-function errnoOf(error: unknown): unknown {
+function errnoOf(error: unknown): string | undefined {
   if (typeof error !== 'object' || error === null) return undefined
-  return 'code' in error ? error.code : undefined
+  return 'code' in error && typeof error.code === 'string' ? error.code : undefined
+}
+
+/** error → 文本：Error 取 message；字符串原样；原始值 String；其余显式 JSON（不靠 `[object Object]`）。 */
+function errorTextOf(error: unknown): string {
+  if (error instanceof Error) return error.message
+  if (typeof error === 'string') return error
+  if (typeof error === 'number' || typeof error === 'boolean' || typeof error === 'bigint') return String(error)
+  if (error === null || error === undefined) return ''
+  return JSON.stringify(error)
 }
 
 const isMissing = (error: unknown): boolean => errnoOf(error) === 'ENOENT'
@@ -53,10 +62,10 @@ export function nodeRunSource(root: string): RunSource {
   }
   const failureOf = (error: unknown, action: string, path: string): RunFailure => errnoOf(error) === 'ESCAPE'
     ? unreadable(`${action} ${path}: escapes workspace`)
-    : isMissing(error) ? missing() : unreadable(`${action} ${path}: ${errnoOf(error) ?? String(error)}`)
+    : isMissing(error) ? missing() : unreadable(`${action} ${path}: ${errnoOf(error) ?? errorTextOf(error)}`)
   return {
     root: base,
-    async list(dir) {
+    list(dir) {
       try {
         const realDir = resolvedInside(dir)
         const entries = readdirSync(realDir, { withFileTypes: true }).map((entry): Entry => {
@@ -69,14 +78,14 @@ export function nodeRunSource(root: string): RunSource {
             ...(mtimeMs !== undefined ? { mtimeMs } : {}),
           }
         })
-        return { ok: true, value: entries }
+        return Promise.resolve({ ok: true, value: entries })
       } catch (error) {
-        return failureOf(error, 'list', dir)
+        return Promise.resolve(failureOf(error, 'list', dir))
       }
     },
-    async read(path, { offset, limit }) {
+    read(path, { offset, limit }) {
       if (!Number.isSafeInteger(offset) || offset < 1 || !Number.isSafeInteger(limit) || limit < 1) {
-        return unreadable(`bad page window: offset=${String(offset)} limit=${String(limit)}`)
+        return Promise.resolve(unreadable(`bad page window: offset=${String(offset)} limit=${String(limit)}`))
       }
       try {
         const full = resolvedInside(path)
@@ -85,7 +94,7 @@ export function nodeRunSource(root: string): RunSource {
         const slice = all.slice(offset - 1, offset - 1 + limit)
         let version: string | undefined
         try { version = String(statSync(full).mtimeMs) } catch { version = undefined }
-        return {
+        return Promise.resolve({
           ok: true,
           value: {
             text: slice.join('\n'),
@@ -93,16 +102,16 @@ export function nodeRunSource(root: string): RunSource {
             eof: offset - 1 + slice.length >= all.length,
             ...(version !== undefined ? { version } : {}),
           },
-        }
+        })
       } catch (error) {
-        return failureOf(error, 'read', path)
+        return Promise.resolve(failureOf(error, 'read', path))
       }
     },
-    async version(path) {
+    version(path) {
       try {
-        return { ok: true, value: String(statSync(resolvedInside(path)).mtimeMs) }
+        return Promise.resolve({ ok: true, value: String(statSync(resolvedInside(path)).mtimeMs) })
       } catch (error) {
-        return failureOf(error, 'stat', path)
+        return Promise.resolve(failureOf(error, 'stat', path))
       }
     },
   }

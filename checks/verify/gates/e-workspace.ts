@@ -21,6 +21,47 @@ interface GatePackageManifest {
   exports?: Record<string, unknown>
 }
 
+/** 值树 → 记录（非对象 = false）：读外部 JSON 的嵌套槽前先收口。 */
+const isPlainRecord = (value: unknown): value is Record<string, unknown> => (
+  value !== null && typeof value === 'object' && !Array.isArray(value)
+)
+
+/** 字段读：非对象/字段缺席 → undefined（逐层收窄，不 cast）。 */
+const fieldOf = (value: unknown, key: string): unknown => (isPlainRecord(value) ? value[key] : undefined)
+
+/** 读 JSON 文件并收口成记录（畸形 = fail-loud 抛出，不静默当成空清单）。 */
+const readJsonRecord = (path: string): Record<string, unknown> => {
+  const parsed: unknown = JSON.parse(readFileSync(path, 'utf8'))
+  if (!isPlainRecord(parsed)) throw new TypeError(`${path} 不是 JSON 对象`)
+  return parsed
+}
+
+/** package.json → 发布边界视图（逐字段判类型；缺 version = null，由调用方判红）。 */
+const packageManifestOf = (value: unknown): GatePackageManifest | null => {
+  const version = fieldOf(value, 'version')
+  if (typeof version !== 'string' || version === '') return null
+  const filesRaw = fieldOf(value, 'files')
+  const exportsRaw = fieldOf(value, 'exports')
+  const enginesDsh = fieldOf(fieldOf(value, 'engines'), 'dsh')
+  const patchRaw = fieldOf(fieldOf(fieldOf(value, 'dsh'), 'bundle'), 'patch')
+  const manifest: GatePackageManifest = {
+    version,
+    files: Array.isArray(filesRaw) ? filesRaw.filter((f): f is string => typeof f === 'string') : [],
+  }
+  if (isPlainRecord(exportsRaw)) manifest.exports = exportsRaw
+  if (typeof enginesDsh === 'string') manifest.engines = { dsh: enginesDsh }
+  if (Array.isArray(patchRaw)) manifest.dsh = { bundle: { patch: patchRaw.filter((p): p is string => typeof p === 'string') } }
+  return manifest
+}
+
+/** 读发布边界 pack package.json；不可读/缺 version = 本门禁先红，回退空版本让下游对账继续暴露差异。 */
+const readPackManifest = (gate: string): GatePackageManifest => {
+  const manifest = packageManifestOf(readJsonRecord(join(PACK, 'package.json')))
+  if (manifest !== null) return manifest
+  fail(gate, 'packages/deep-research-pack/package.json 不可读/缺 version 字段——发布边界不可判')
+  return { version: '' }
+}
+
 export function runE() {
 // ── content-shape（D40：研究内容在包内，不在工作区）──
 // 手册 = content/manual.md（src/content 以 runtime context 注入）；模板 = content/templates/run/ 八件；
@@ -50,7 +91,7 @@ export function runE() {
       if (!existsSync(join(PACK, 'content', 'templates', 'run', t))) fail(gate, `content/templates/run/ 缺模板 ${t}`)
   }
     if (existsSync(join(PACK, 'workspace'))) fail(gate, 'packages/deep-research-pack/workspace/ 在场——D40 后内容只在 content/，不再有工作区种子')
-  const pkg: GatePackageManifest = JSON.parse(readFileSync(join(PACK, 'package.json'), 'utf8'))
+  const pkg: GatePackageManifest = readPackManifest(gate)
   if ((pkg.files ?? []).some(f => f.startsWith('workspace/'))) fail(gate, 'package.json files 仍含 workspace/**——种子已退役')
   if (!(pkg.files ?? []).some(f => f.startsWith('content/'))) fail(gate, 'package.json files 缺 content/**——手册/模板不会随包发布')
 }
@@ -89,7 +130,7 @@ export function runE() {
     const gate = 'overlay-fresh'
   const r = spawnSync(process.execPath, ['tools/record/render-overlay.ts', '--check'], { cwd: ROOT, encoding: 'utf8' })
   if (r.status !== 0) {
-      const first = `${r.stderr ?? ''}${r.stdout ?? ''}`.trim().split('\n').filter(Boolean)[0]
+      const first = `${r.stderr}${r.stdout}`.trim().split('\n').filter(Boolean)[0]
     fail(gate, first ?? 'tools/record/research.overlay.yml 与 pack 渲染结果不一致——跑 `node tools/record/render-overlay.ts` 重生成')
   }
   }
@@ -101,13 +142,20 @@ export function runE() {
   {
     const gate = 'release-version'
   const readVersion = (rel: string): string | null => {
-      try { return JSON.parse(readFileSync(join(ROOT, rel), 'utf8')).version }
+      let parsed: unknown
+      try { parsed = JSON.parse(readFileSync(join(ROOT, rel), 'utf8')) }
       catch (e) {
         const code = e !== null && typeof e === 'object' && 'code' in e && typeof e.code === 'string' && e.code !== '' ? e.code : null
         const detail = code ?? (e instanceof Error ? e.message : String(e))
         fail(gate, `${rel} 不可读/不是合法 JSON（${detail}）——发布版本源不可判`)
         return null
       }
+      const pkg = packageManifestOf(parsed)
+      if (pkg === null) {
+        fail(gate, `${rel} 不是 JSON 对象或缺 version 字段——发布版本源不可判`)
+        return null
+      }
+      return pkg.version
     };
     const rootVersion = readVersion('package.json')
   const packVersion = readVersion('packages/deep-research-pack/package.json')
@@ -134,7 +182,7 @@ export function runE() {
       fail(gate, '_dist/安装手册.md 缺席——tracked 生成物必须在库（跑 `node tools/release/export-dist.ts` 导出）')
   } else {
       const manual = readFileSync(manualPath, 'utf8')
-    const pack: GatePackageManifest = JSON.parse(readFileSync(join(PACK, 'package.json'), 'utf8'))
+    const pack: GatePackageManifest = readPackManifest(gate)
     const packVersion = pack.version
     const head = manual.split('\n').slice(0, 10).join('\n')
     const m = head.match(/\|\s*版本\s*\|\s*(\S+)\s*\|/)
@@ -167,7 +215,7 @@ export function runE() {
   // 缺席（clean clone / 源码 handoff）→ note，不静默；发布前跑 export-dist。
   {
     const gate = 'dist-tarball'
-  const pack: GatePackageManifest = JSON.parse(readFileSync(join(PACK, 'package.json'), 'utf8'))
+  const pack: GatePackageManifest = readPackManifest(gate)
   const tarball = join(ROOT, '_dist', `dsh-deep-research-pack-${pack.version}.tgz`)
   const manifestPath = join(ROOT, '_dist', 'build-manifest.json')
   if (!existsSync(tarball)) {
@@ -187,14 +235,18 @@ export function runE() {
     if (listed.status !== 0) {
         fail(gate, `_dist/dsh-deep-research-pack-${pack.version}.tgz 不可读（tar exit ${listed.status}）——重导出`)
     } else {
-        const entries = new Set((listed.stdout ?? '').split('\n').filter(Boolean))
+        const entries = new Set(listed.stdout.split('\n').filter(Boolean))
       const packedPkg = spawnSync('tar', ['-xOf', tarball, 'package/package.json'], { encoding: 'utf8' })
-      let packedVersion = null
-      try { packedVersion = JSON.parse(packedPkg.stdout ?? '{}').version } catch { /* 下面统一报红 */ }
+      let packedVersion: string | null = null
+      try {
+        const packedRaw: unknown = JSON.parse(packedPkg.stdout)
+        const packedVersionField = fieldOf(packedRaw, 'version')
+        packedVersion = typeof packedVersionField === 'string' ? packedVersionField : null
+      } catch { /* 下面统一报红 */ }
         if (packedVersion !== pack.version) {
           fail(gate, `tarball 内 package.json version = ${String(packedVersion)} ≠ pack ${pack.version}——重导出`)
       }
-        const targets = (pack.dsh?.bundle?.patch ?? []).map(p => `package/${String(p).replace(/^\.\//, '')}`)
+        const targets = (pack.dsh?.bundle?.patch ?? []).map(p => `package/${p.replace(/^\.\//, '')}`)
       const libEntries = Object.values(pack.exports ?? {})
           .map(value => (typeof value === 'object' && value !== null ? ('default' in value ? value.default : undefined) : value))
           .filter((value): value is string => typeof value === 'string' && value.startsWith('./lib/'))

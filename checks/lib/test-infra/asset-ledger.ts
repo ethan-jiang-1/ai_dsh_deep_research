@@ -122,28 +122,26 @@ export function oracleTypeOf(text: string, { relPath, root }: { relPath: string;
   }
 
   const sf = ts.createSourceFile(abs, text, ts.ScriptTarget.Latest, true)
-  let usesFsRead = false
-  let usesTempDir = false
-  let usesStructuredRuntime = false
-  let structuredEnvProps = 0
+  // AST 遍历的观测面（闭包累加用对象属性：布尔 let 会被流分析收敛成常量字面量面）。
+  const uses = { fsRead: false, tempDir: false, structuredRuntime: false, envProps: 0 }
   const walk = (node: ts.Node): void => {
     if (ts.isCallExpression(node)) {
       const ex = node.expression
       if (ts.isIdentifier(ex)) {
-        if (FS_READ_NAMES.has(ex.text)) usesFsRead = true
-        if (ex.text === 'mkdtempSync') usesTempDir = true
-        if (STRUCTURED_CALL_NAMES.has(ex.text)) usesStructuredRuntime = true
+        if (FS_READ_NAMES.has(ex.text)) uses.fsRead = true
+        if (ex.text === 'mkdtempSync') uses.tempDir = true
+        if (STRUCTURED_CALL_NAMES.has(ex.text)) uses.structuredRuntime = true
       } else if (ts.isPropertyAccessExpression(ex)) {
         if (ts.isIdentifier(ex.expression) && ex.expression.text === 'JSON'
           && (ex.name.text === 'parse' || ex.name.text === 'stringify')) {
-          usesStructuredRuntime = true
+          uses.structuredRuntime = true
         }
-        if (STRUCTURED_CALL_NAMES.has(ex.name.text)) usesStructuredRuntime = true
+        if (STRUCTURED_CALL_NAMES.has(ex.name.text)) uses.structuredRuntime = true
       }
     } else if (ts.isNewExpression(node) && ts.isIdentifier(node.expression)) {
-      if (STRUCTURED_NEW_NAMES.has(node.expression.text)) usesStructuredRuntime = true
+      if (STRUCTURED_NEW_NAMES.has(node.expression.text)) uses.structuredRuntime = true
     } else if (ts.isPropertyAssignment(node) && ts.isIdentifier(node.name)) {
-      if (STRUCTURED_ENV_PROPS.has(node.name.text)) structuredEnvProps += 1
+      if (STRUCTURED_ENV_PROPS.has(node.name.text)) uses.envProps += 1
     }
     ts.forEachChild(node, walk)
   }
@@ -158,8 +156,8 @@ export function oracleTypeOf(text: string, { relPath, root }: { relPath: string;
     hasVendorPrimitive ||
     localRels.some(r => CANONICAL_LIBS.has(r)) ||
     (hasPackProd && hasChecksProd) ||
-    (usesFsRead && !usesTempDir) ||
-    (usesFsRead && /\bROOT\b|import\.meta\.url/.test(text) && /packages\/|docs\/|checks\/|snapshots\/|_backlog\/|notes\/|vendor\//.test(text))
+    (uses.fsRead && !uses.tempDir) ||
+    (uses.fsRead && /\bROOT\b|import\.meta\.url/.test(text) && /packages\/|docs\/|checks\/|snapshots\/|_backlog\/|notes\/|vendor\//.test(text))
   ) {
     return 'canonical'
   }
@@ -167,9 +165,9 @@ export function oracleTypeOf(text: string, { relPath, root }: { relPath: string;
   if (
     pkgSpecs.some(s => STRUCTURED_PKGS.has(s)) ||
     localRels.some(r => STRUCTURED_LIBS.has(r)) ||
-    usesTempDir ||
-    usesStructuredRuntime ||
-    structuredEnvProps >= 2
+    uses.tempDir ||
+    uses.structuredRuntime ||
+    uses.envProps >= 2
   ) {
     return 'structured'
   }

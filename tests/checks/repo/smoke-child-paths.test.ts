@@ -120,7 +120,7 @@ test('BUG-685 cdp-probe：clickRowByText 禁止未 await 的 evaluate() 布尔�
     'clickRowByText 中每次调用 evaluate() 必须紧跟 await，禁止对 Promise 做 === true 比较')
   assert.match(clickSlice, /overflow:/, 'clickRowByText 必须展开 V5.5 overflow: 折叠组（如「其他对话」）')
   assert.match(clickSlice, /data-row-key\^="session:"/, 'clickRowByText 应优先按 data-row-key="session:*" 定位会话行')
-  assert.match(src, /openSessionTitle !== undefined && verdict\.sessionOpened !== true/,
+  assert.match(src, /openSessionTitle !== undefined && (?:verdict\.sessionOpened !== true|!verdict\.sessionOpened)/,
     '--open-session 显式指定但未点中时必须显红，禁止静默向错误会话发送 --ask')
 })
 

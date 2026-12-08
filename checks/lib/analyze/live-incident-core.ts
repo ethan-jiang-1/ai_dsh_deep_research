@@ -196,6 +196,9 @@ export interface LiveIncidentReportLike {
 /** 正则捕获组（命中时恒在；此处为空串兜底只为 noUncheckedIndexedAccess 收窄）。 */
 const capture = (match: RegExpExecArray | RegExpMatchArray, index: number): string => match[index] ?? ''
 
+/** unknown → 文本：字符串原样，其余走 JSON 序列化（不做 `[object Object]` 隐式转换）。 */
+const textOf = (value: unknown): string => (typeof value === 'string' ? value : JSON.stringify(value) || '')
+
 /** `resolveIncidentScope` 的输入：显式覆盖项 + 进程 env 注入（env 只读不写）。 */
 interface IncidentScopeInput {
   root: string
@@ -269,10 +272,10 @@ export function summarizeLiveIncident(report: LiveIncidentReportLike) {
     : 0
   const reportEvents = report.blackbox?.events
   const blackboxEvents: Array<{ level?: string | undefined }> = Array.isArray(reportEvents) ? reportEvents : []
-  const blackboxErrorCount = blackboxEvents.filter(ev => ev?.level === 'error').length
+  const blackboxErrorCount = blackboxEvents.filter(ev => ev.level === 'error').length
   const reportSessions = report.sessions
   const sessions: Array<{ stuck?: { stuck?: boolean | undefined } | null | undefined }> = Array.isArray(reportSessions) ? reportSessions : []
-  const stuckSessionCount = sessions.filter(s => s?.stuck?.stuck === true).length
+  const stuckSessionCount = sessions.filter(s => s.stuck?.stuck === true).length
   const sessionLockHolderCount = Array.isArray(report.sessionLocks?.holders)
     ? report.sessionLocks.holders.length
     : 0
@@ -319,7 +322,7 @@ const SLUG_RE = /\bdrt_([A-Za-z0-9._-]+)/g
  * socket 隔离标记与尾部日志。
  */
 export function parseWebLogSummary(text: string, { tailLines = 20 }: { tailLines?: number } = {}): WebLogSummary {
-  const raw = String(text ?? '')
+  const raw = text
   if (raw === '') {
     return {
       exists: false,
@@ -367,7 +370,7 @@ export function parseWebLogSummary(text: string, { tailLines = 20 }: { tailLines
  * 源格式正本 = `vendor/dsh/apps/cli/src/startup-diagnostics.ts`（`util.inspect` 序列化对象）。
  */
 export function parseStartupDiagnosticLog(text: string, fileName = ''): StartupDiagnosticSummary {
-  const raw = String(text ?? '')
+  const raw = text
   if (raw.trim() === '') {
     return {
       exists: false,
@@ -564,7 +567,7 @@ export function summarizeActiveSessions(sessionEntries: ActiveSessionEntry[], {
       }
     }
     const stuck = stuckOf(events, now)
-    const phase = hasDelivered ? 'delivered' : (stuck?.reason ?? null)
+    const phase = hasDelivered ? 'delivered' : stuck.reason
     const tailLines = tailEvents(events, eventTail).map(ev => redactBlackboxText(formatEventLine(ev), 220))
     return {
       sessionId: entry.sessionId,
@@ -592,7 +595,7 @@ export function summarizePluginInventory(
   if (!raw || raw.source === 'unavailable' || !Array.isArray(raw.entries)) {
     return {
       source: /** @type {const} */ ('unavailable'),
-      note: redactBlackboxText(String(raw?.note ?? opts.note ?? 'pluginInventory/list 不可达'), 160),
+      note: redactBlackboxText(raw?.note ?? opts.note ?? 'pluginInventory/list 不可达', 160),
       totalEntries: 0,
       inactiveEntries: [],
       brokenPresets: [],
@@ -601,20 +604,20 @@ export function summarizePluginInventory(
   }
   const entries = raw.entries
   const inactiveEntries = entries
-    .filter(e => e?.enabled === true && e?.fiberPhase !== 'active')
+    .filter(e => e.enabled === true && e.fiberPhase !== 'active')
     .map(e => ({
-      entryId: String(e.entryId ?? ''),
-      moduleName: String(e.moduleName ?? ''),
+      entryId: e.entryId ?? '',
+      moduleName: e.moduleName ?? '',
       fiberPhase: e.fiberPhase ?? null,
-      diagnostic: e.diagnostic ? redactBlackboxText(String(e.diagnostic), 200) : null,
+      diagnostic: e.diagnostic ? redactBlackboxText(textOf(e.diagnostic), 200) : null,
     }))
   const presets: Array<{ id?: string | undefined; broken?: string | undefined }> = Array.isArray(raw.agentPresets) ? raw.agentPresets : []
   const brokenPresets = presets
     .filter(isBrokenPreset)
-    .map(p => ({ id: String(p.id ?? ''), broken: redactBlackboxText(p.broken, 200) }))
+    .map(p => ({ id: p.id ?? '', broken: redactBlackboxText(p.broken, 200) }))
   const metaErrors = entries
-    .filter(e => e?.meta?.error !== undefined)
-    .map(e => ({ moduleName: String(e.moduleName ?? ''), error: redactBlackboxText(String(e.meta?.error), 160) }))
+    .filter(e => e.meta?.error !== undefined)
+    .map(e => ({ moduleName: e.moduleName ?? '', error: redactBlackboxText(textOf(e.meta?.error), 160) }))
   return {
     source: /** @type {const} */ ('live-api'),
     note: null,
@@ -659,7 +662,7 @@ export function renderLiveIncident(report: LiveIncidentReport): string {
   lines.push(`- status: ${report.sessionLocks.status}${report.sessionLocks.reason ? ` (${report.sessionLocks.reason})` : ''}`)
   if (report.sessionLocks.holders.length > 0) {
     for (const h of report.sessionLocks.holders) {
-      const ports = h.ports && h.ports.length > 0 ? ` ports=[${h.ports.join(',')}]` : ''
+      const ports = h.ports.length > 0 ? ` ports=[${h.ports.join(',')}]` : ''
       lines.push(`  - pid=${h.pid} (${h.command})${ports} group=${h.group} session=${h.sessionId}`)
     }
   }
@@ -670,7 +673,7 @@ export function renderLiveIncident(report: LiveIncidentReport): string {
     lines.push('  （无近期黑匣子事件）')
   } else {
     for (const ev of report.blackbox.events) {
-      lines.push(`  - [${ev.iso ?? '?'}] ${ev.source}/${ev.kind} (${ev.level}) ${ev.sessionId ? `[${ev.sessionId}] ` : ''}${ev.message}`)
+      lines.push(`  - [${ev.iso}] ${ev.source}/${ev.kind} (${ev.level}) ${ev.sessionId ? `[${ev.sessionId}] ` : ''}${ev.message}`)
     }
   }
 
@@ -698,7 +701,7 @@ export function renderLiveIncident(report: LiveIncidentReport): string {
     for (const t of report.webLog.tail) lines.push(`  ${t}`)
   }
 
-  if (report.startupDiagnostic?.exists) {
+  if (report.startupDiagnostic.exists) {
     const sd = report.startupDiagnostic
     lines.push('', '## 6. 最近启动诊断日志（startup-*.log，已脱敏）')
     lines.push(`- file: ${sd.fileName ?? '?'} | dsh=${sd.dshVersion ?? '?'} | profile=${sd.profile ?? '?'} | at=${sd.timestamp ?? '?'}`)
@@ -718,14 +721,12 @@ export function renderLiveIncident(report: LiveIncidentReport): string {
     }
   }
 
-  if (report.pluginInventory) {
-    const inv = report.pluginInventory
-    lines.push('', '## 7. 运行态插件清单（pluginInventory/list）')
-    lines.push(`- source: ${inv.source}${inv.note ? ` (${inv.note})` : ''} | entries=${inv.totalEntries} | inactive=${inv.inactiveEntries.length} | brokenPresets=${inv.brokenPresets.length}`)
-    for (const p of inv.inactiveEntries) lines.push(`  - inactive ${p.moduleName} (${p.entryId}) phase=${p.fiberPhase ?? 'null'}${p.diagnostic ? ` diag=${p.diagnostic}` : ''}`)
-    for (const bp of inv.brokenPresets) lines.push(`  - brokenPreset ${bp.id}: ${bp.broken}`)
-    for (const me of inv.metaErrors) lines.push(`  - metaError ${me.moduleName}: ${me.error}`)
-  }
+  const inv = report.pluginInventory
+  lines.push('', '## 7. 运行态插件清单（pluginInventory/list）')
+  lines.push(`- source: ${inv.source}${inv.note ? ` (${inv.note})` : ''} | entries=${inv.totalEntries} | inactive=${inv.inactiveEntries.length} | brokenPresets=${inv.brokenPresets.length}`)
+  for (const p of inv.inactiveEntries) lines.push(`  - inactive ${p.moduleName} (${p.entryId}) phase=${p.fiberPhase ?? 'null'}${p.diagnostic ? ` diag=${p.diagnostic}` : ''}`)
+  for (const bp of inv.brokenPresets) lines.push(`  - brokenPreset ${bp.id}: ${bp.broken}`)
+  for (const me of inv.metaErrors) lines.push(`  - metaError ${me.moduleName}: ${me.error}`)
 
   return `${lines.join('\n')}\n`
 }

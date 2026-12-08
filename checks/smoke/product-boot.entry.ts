@@ -31,7 +31,14 @@ const check = (name: string, ok: boolean, detail = ''): void => {
   console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${ok || detail === '' ? '' : `\n      → ${detail}`}`)
   if (!ok) failures.push(name)
 }
-const readJson = (path: string): WorkspaceStorage => JSON.parse(readFileSync(path, 'utf8'))
+/** JSON.parse 返回 any：先收口到 unknown，再按顶层对象形态收窄（字段消费处逐个判类型）。 */
+const isWorkspaceStorage = (value: unknown): value is WorkspaceStorage =>
+  value !== null && typeof value === 'object' && !Array.isArray(value)
+const readJson = (path: string): WorkspaceStorage => {
+  const parsed: unknown = JSON.parse(readFileSync(path, 'utf8'))
+  if (!isWorkspaceStorage(parsed)) throw new Error(`product-boot.entry: ${path} 顶层不是 JSON 对象`)
+  return parsed
+}
 // `storages/workspace.json` 只消费 tables.workspaces（工作区登记表的 path/sessionIds 两列）。
 interface WorkspaceRecord {
   path?: string
@@ -111,11 +118,23 @@ function makeSandbox(): BootSandbox {
   }
 }
 
-function runSetup(sandbox: BootSandbox): { status: number; stdout: string; stderr: string } {
+/** spawnSync 的 stdout/stderr 在 spawn 失败时实为 null（TS 声明不含该形态）：按可空面外传。 */
+const nullableOutputOf = (value: string | null): string | null => value
+
+function runSetup(sandbox: BootSandbox): { status: number; stdout: string | null; stderr: string | null } {
   const init = spawnSync(sandbox.dsh, ['--profile', PROFILE, '--from-default-profile', 'web', '--dump-default-config'], { cwd: sandbox.ws, env: sandbox.env, encoding: 'utf8', timeout: 300_000 })
   const add = spawnSync(sandbox.dsh, ['plugin', '--profile', PROFILE, 'add', `file:${PACK}`], { cwd: sandbox.ws, env: sandbox.env, encoding: 'utf8', timeout: 300_000 })
   const status = init.status === 0 && add.status === 0 ? 0 : 1
-  return { status, stdout: `${init.stdout ?? ''}${add.stdout ?? ''}`, stderr: `${init.stderr ?? ''}${add.stderr ?? ''}` }
+  // spawnSync 的 TS 声明不含 error 态的 null（spawn 失败时 stdout/stderr 实为 null）：按可空面收口。
+  const initStdout = nullableOutputOf(init.stdout)
+  const addStdout = nullableOutputOf(add.stdout)
+  const initStderr = nullableOutputOf(init.stderr)
+  const addStderr = nullableOutputOf(add.stderr)
+  return {
+    status,
+    stdout: initStdout === null || addStdout === null ? null : initStdout + addStdout,
+    stderr: initStderr === null || addStderr === null ? null : initStderr + addStderr,
+  }
 }
 
 /** 首个会话头事件（shape 由会话日志 schema 决定；本冒烟只读 `cwd` / `agentPreset`）。 */
@@ -124,6 +143,10 @@ interface SessionHeader {
   cwd?: string
   agentPreset?: string
 }
+
+/** 顶层对象形态守卫（session header 的字段消费处逐个判类型；JSON.parse 的 any 先收口）。 */
+const isSessionHeader = (value: unknown): value is SessionHeader =>
+  value !== null && typeof value === 'object' && !Array.isArray(value)
 
 function firstSessionHeader(home: string): SessionHeader | null {
   const sessionsRoot = join(home, 'sessions')
@@ -140,8 +163,8 @@ function firstSessionHeader(home: string): SessionHeader | null {
         const line = text.split('\n').find(value => value.trim() !== '')
         if (line === undefined) continue
         try {
-          const event = JSON.parse(line)
-          if (event?.type === 'session') return event
+          const event: unknown = JSON.parse(line)
+          if (isSessionHeader(event) && event.type === 'session') return event
         } catch {
           // 下一份
         }
@@ -178,11 +201,12 @@ try {
   // setEncoding：管道 chunk 可落在多字节字符中间，不先解码会撕成 U+FFFD（首屏文案匹配假红）。
   spawned.stdout.setEncoding('utf8')
   spawned.stderr.setEncoding('utf8')
-  spawned.stdout.on('data', (chunk) => { output = (output + chunk).slice(-64_000) })
-  spawned.stderr.on('data', (chunk) => { output = (output + chunk).slice(-64_000) })
+  // setEncoding 后 data 事件恒为字符串（Node 类型面标 any，这里显式收窄）。
+  spawned.stdout.on('data', (chunk: string) => { output = (output + chunk).slice(-64_000) })
+  spawned.stderr.on('data', (chunk: string) => { output = (output + chunk).slice(-64_000) })
 
   const urlMatch = await new Promise<string>((resolveUrl, rejectUrl) => {
-    const timer = setTimeout(() => rejectUrl(new Error(`等待 dsh web URL 超时；输出尾部：\n${output.slice(-2000)}`)), 120_000)
+    const timer = setTimeout(() => { rejectUrl(new Error(`等待 dsh web URL 超时；输出尾部：\n${output.slice(-2000)}`)) }, 120_000)
     const tick = setInterval(() => {
       const match = /http:\/\/127\.0\.0\.1:\d+\/\?token=[^\s]+/.exec(output)
       if (match !== null) {
@@ -265,7 +289,7 @@ try {
     try { if (startedChild.pid !== undefined) process.kill(-startedChild.pid, 'SIGTERM'); else startedChild.kill('SIGTERM') } catch { /* already gone */ }
     if (startedChild.exitCode === null) {
       await new Promise<void>((resolveExit) => {
-        const timer = setTimeout(() => resolveExit(undefined), 3000)
+        const timer = setTimeout(() => { resolveExit(undefined) }, 3000)
         startedChild.once('exit', () => { clearTimeout(timer); resolveExit(undefined) })
       })
     }

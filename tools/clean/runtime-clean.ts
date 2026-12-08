@@ -74,6 +74,22 @@ const RUNTIME = join(ROOT, 'runtime')
 const HARNESS_HOME = join(RUNTIME, 'harness-home')
 const REPO_ROOT_GROUP = projectKey(ROOT)
 
+/** 解析后的对象守卫（盘上 JSON 形状不可信：逐层判类型，不猜、不 cast）。 */
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+}
+
+/** 字段读：非对象/字段缺席 → undefined（逐层收窄）。 */
+const fieldOf = (value: unknown, key: string): unknown => (isRecord(value) ? value[key] : undefined)
+
+/** projcache 的 live-blank 标记：`record.rows.sessionListMetadata.val.blank === true`（逐层判类型，不 cast）。 */
+function isLiveBlankProjcache(parsed: unknown): boolean {
+  const record = fieldOf(parsed, 'record')
+  const rows = fieldOf(record, 'rows')
+  const metadata = fieldOf(rows, 'sessionListMetadata')
+  return fieldOf(fieldOf(metadata, 'val'), 'blank') === true
+}
+
 function sessionDirExists(wsPath: string, sessionId: string): boolean {
   const groupDir = join(HARNESS_HOME, 'sessions', projectKey(wsPath))
   return existsSync(join(groupDir, sessionId)) || existsSync(join(groupDir, `session-${sessionId}`))
@@ -114,9 +130,9 @@ function scanHomeHygiene({ liveChannelActive = false }: { liveChannelActive?: bo
       if (groupDropped) continue
       if (hitProj !== null) {
         try {
-          const parsed = JSON.parse(readFileSync(hitProj, 'utf8'))
+          const parsed: unknown = JSON.parse(readFileSync(hitProj, 'utf8'))
           const dirMtime = statSync(join(groupPath, dirName)).mtimeMs
-          const isLiveBlank = liveChannelActive && dirMtime >= bootCutoff && parsed?.record?.rows?.sessionListMetadata?.val?.blank === true
+          const isLiveBlank = liveChannelActive && dirMtime >= bootCutoff && isLiveBlankProjcache(parsed)
           if (!isLiveBlank && isUntitledEmptyProjcache(parsed)) {
             untitledEmptySessions.push({ sessionRel: `sessions/${group}/${dirName}`, projRel: `storages/session_projcache/sessions/${hitProj.split('/').pop() ?? ''}` })
             continue
@@ -345,11 +361,14 @@ function insideRuntime(path: string): boolean {
 function readWorkspaceRegistry(): { wsPath: string, data: Record<string, unknown> } | null {
   const wsPath = join(HARNESS_HOME, 'storages', 'workspace.json')
   if (!existsSync(wsPath)) return null
+  let parsed: unknown
   try {
-    return { wsPath, data: JSON.parse(readFileSync(wsPath, 'utf8')) }
+    parsed = JSON.parse(readFileSync(wsPath, 'utf8'))
   } catch {
     return null
   }
+  if (!isRecord(parsed)) throw new TypeError('runtime-clean: storages/workspace.json 必须是对象')
+  return { wsPath, data: parsed }
 }
 
 function isPersistentWorkspacePath(wsPath: string): boolean {

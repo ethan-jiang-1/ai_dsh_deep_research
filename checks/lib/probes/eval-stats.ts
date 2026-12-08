@@ -119,7 +119,7 @@ export interface TrialOutcomesInput {
  * 从多次试验布尔 / `0|1` 结果列表计算完整概率评测摘要。
  */
 export function evaluateTrialOutcomes(input: TrialOutcomesInput) {
-  if (!input || !Array.isArray(input.results) || input.results.length === 0) {
+  if (input.results.length === 0) {
     throw new RangeError('results 必须是非空试验结果数组')
   }
   let c = 0
@@ -155,18 +155,21 @@ export interface EvalCaseOutcome {
   readonly pass?: unknown
 }
 
+/** 用例行形状守卫（数组外一律判非对象：渲染期 JSON 不可信）。 */
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  value !== null && typeof value === 'object' && !Array.isArray(value)
+
 /**
  * 校验单组 case 列表并归一化 `{ case_id -> boolean }` 映射（拒绝空 case_id、重复与非布尔）。
  */
-function normalizeCaseMap(cases: readonly EvalCaseOutcome[], label: string): Map<string, boolean> {
-  if (!Array.isArray(cases) || cases.length === 0) {
+function normalizeCaseMap(cases: readonly unknown[], label: string): Map<string, boolean> {
+  if (cases.length === 0) {
     throw new RangeError(`${label} 必须是非空用例结果数组`)
   }
-  /** @type {Map<string, boolean>} */
-  const map = new Map()
+  const map = new Map<string, boolean>()
   for (let i = 0; i < cases.length; i += 1) {
     const row = cases[i]
-    if (!row || typeof row !== 'object') {
+    if (!isRecord(row)) {
       throw new TypeError(`${label}[${i}] 必须是对象`)
     }
     const id = row.case_id

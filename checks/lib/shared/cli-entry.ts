@@ -92,7 +92,7 @@ export function readCliFlag<T extends string | null | undefined>(
   fallback?: T,
 ): string | T | undefined {
   const key = name.startsWith('--') ? name : `--${name}`
-  const list = Array.isArray(argv) ? argv : []
+  const list: readonly unknown[] = Array.isArray(argv) ? argv : []
   for (let i = 0; i < list.length; i += 1) {
     const item = list[i]
     if (typeof item !== 'string') continue

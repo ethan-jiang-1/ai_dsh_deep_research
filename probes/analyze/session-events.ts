@@ -27,6 +27,15 @@ import { defaultGroupSubstring } from '../../checks/lib/shared/workspace-root.ts
 import { sessionTitleOf } from '../../checks/lib/shared/run-state.ts'
 import { filterEvents, tailEvents, formatEventLine, readableTitle, stuckOf } from '../../checks/lib/analyze/session-events-core.ts'
 
+/** 原始事件字段的展示面：unknown → 显式序列化（对象走 JSON.stringify，不落 `[object Object]`）。 */
+function displayField(value: unknown, fallback: string): string {
+  if (value === null || value === undefined) return fallback
+  if (typeof value === 'string') return value
+  if (typeof value === 'number' || typeof value === 'boolean') return String(value)
+  if (typeof value === 'object') return JSON.stringify(value)
+  return fallback
+}
+
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..')
 const argv = process.argv.slice(2)
 /** 组内一条会话日志（`sessionLogsInGroup` 的行：会话 id + 日志绝对路径）。 */
@@ -38,7 +47,6 @@ interface SessionLogEntry {
 /** 取 `--name <value>`；未给或值缺席 → fallback（值缺席不算命中）。 */
 function opt(name: string): string | undefined
 function opt(name: string, fallback: string): string
-function opt(name: string, fallback?: string): string | undefined
 function opt(name: string, fallback?: string): string | undefined {
   const i = argv.indexOf(name)
   return i >= 0 && argv[i + 1] !== undefined ? argv[i + 1] : fallback
@@ -119,8 +127,8 @@ if (flag('--json')) {
     const verdict = stuckOf(events, Date.now(), stuckAfter * 60_000)
     const idleMin = Math.round(verdict.idleMs / 60_000)
     console.log(verdict.stuck
-      ? `STUCK: turn ${verdict.openTurn ?? '?'} 静默 ${idleMin} 分钟（末事件 ${verdict.lastType}）——HITL 挂起也会是 open turn，先看 ask/pending 再判死`
-      : `NOT-STUCK: ${verdict.reason}（静默 ${idleMin} 分钟，末事件 ${verdict.lastType ?? '无'}）`)
+      ? `STUCK: turn ${displayField(verdict.openTurn, '?')} 静默 ${idleMin} 分钟（末事件 ${displayField(verdict.lastType, '无')}）——HITL 挂起也会是 open turn，先看 ask/pending 再判死`
+      : `NOT-STUCK: ${verdict.reason}（静默 ${idleMin} 分钟，末事件 ${displayField(verdict.lastType, '无')}）`)
   }
 }
 process.exit(0)

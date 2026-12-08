@@ -94,6 +94,9 @@ const errorDetailOf = (error: unknown): string => (error instanceof Error ? Stri
 const isPrerequisiteError = (error: unknown): boolean =>
   typeof error === 'object' && error !== null && 'prerequisite' in error && error.prerequisite === true
 
+/** External JSON boundary: only objects count (null/primitive = no). */
+const isRecord = (value: unknown): value is Record<string, unknown> => value !== null && typeof value === 'object'
+
 let archive = ''
 const children = new Set<LaunchRecord>()
 const instances: ChannelInstance[] = []
@@ -138,7 +141,7 @@ async function port(): Promise<number> {
   const address = socket.address()
   if (address === null || typeof address === 'string') throw new Error('expected TCP address from server socket')
   const value = address.port
-  await new Promise<void>((yes, no) => socket.close(error => error ? no(error) : yes()))
+  await new Promise<void>((yes, no) => socket.close((error) => { if (error) { no(error); return } yes() }))
   return value
 }
 function launch(command: string, args: readonly string[], env: NodeJS.ProcessEnv, cwd: string = archive): LaunchRecord {
@@ -182,7 +185,10 @@ function owners(inst: ChannelInstance): Array<ChannelStartOwner | null> {
     assert.equal(files.length, 1, `exactly one owner at ${dir}`)
     const only = files[0]
     if (only === undefined) return null
-    return JSON.parse(readFileSync(join(dir, only), 'utf8'))
+    const parsed: unknown = JSON.parse(readFileSync(join(dir, only), 'utf8'))
+    const pidValue = isRecord(parsed) ? parsed.pid : undefined
+    if (typeof pidValue !== 'number') throw new Error(`owner record without numeric pid: ${join(dir, only)}`)
+    return { ...(parsed as Record<string, unknown>), pid: pidValue }
   })
 }
 function assertOwned(inst: ChannelInstance): number {
@@ -222,10 +228,9 @@ async function instance(name: string, { home, state, ready: allowReady = true, f
   }))
   put(join(profile, 'cordis.patch.yml'), '[]\n')
   if (allowReady) put(join(fixture, 'allow-ready'), '')
-  const env = { ...process.env }
-  for (const key of Object.keys(env)) {
-    if (key.startsWith('GIT_') || key.startsWith('DSH_') || key.startsWith('DEEP_RESEARCH_') || /API_KEY|TOKEN|SECRET|PASSWORD/i.test(key)) delete env[key]
-  }
+  // Isolated fixture env: rebuild from the parent env without the inherited keys (no dynamic delete).
+  const env: NodeJS.ProcessEnv = Object.fromEntries(Object.entries(process.env).filter(([key]) =>
+    !(key.startsWith('GIT_') || key.startsWith('DSH_') || key.startsWith('DEEP_RESEARCH_') || /API_KEY|TOKEN|SECRET|PASSWORD/i.test(key))))
   delete env.NODE_OPTIONS
   Object.assign(env, {
     PATH: `${join(archive, 'bin')}:${process.env.PATH}`,
@@ -485,7 +490,8 @@ async function scenarios() {
   const racedDriver = driver(raced)
   await entered(raced)
   await until('real handoff ACK is held in driver event queue', () => existsSync(join(raced.fixture, 'handoff-ack-held.json')))
-  const held = JSON.parse(text(join(raced.fixture, 'handoff-ack-held.json')))
+  const heldRaw: unknown = JSON.parse(text(join(raced.fixture, 'handoff-ack-held.json')))
+  const held = isRecord(heldRaw) ? heldRaw : {}
   const racedOwnerPid = assertOwned(raced)
   assert.equal(held.driver, racedDriver.child.pid)
   assert.equal(held.supervisor, racedOwnerPid, 'held ACK came from the real owner supervisor')
@@ -521,7 +527,11 @@ async function cleanup(): Promise<void> {
       const dir = join(base, 'channel-start.lock')
       if (!existsSync(dir)) continue
       for (const name of readdirSync(dir)) {
-        try { ownersToStop.add(JSON.parse(readFileSync(join(dir, name), 'utf8')).pid) } catch {}
+        try {
+          const parsed: unknown = JSON.parse(readFileSync(join(dir, name), 'utf8'))
+          const pid = isRecord(parsed) ? parsed.pid : undefined
+          if (typeof pid === 'number') ownersToStop.add(pid)
+        } catch { /* half-written owner file → nothing to stop */ }
       }
     }
     const detached = Number(text(join(value.state, 'run-driver.pid')))
@@ -570,7 +580,7 @@ try {
   if (unknown.length || (mutation !== null && !allowed.has(mutation))) throw new Error('usage: channel-start.e2e.ts [--mutate=drop-home-lock|bypass-wrapper]')
   if (process.platform === 'win32') throw prerequisiteError('requires POSIX bash/process groups/ps')
   const preflight = spawnSync('bash', ['-c', 'for name in tee diff sed grep head tr cat dirname; do command -v "$name" >/dev/null || exit 2; done'], { encoding: 'utf8', timeout: 3000 })
-  if (preflight.error || preflight.status !== 0) throw prerequisiteError(`unavailable shell prerequisite: ${preflight.error?.message ?? preflight.stderr ?? `exit ${preflight.status}`}`)
+  if (preflight.error || preflight.status !== 0) throw prerequisiteError(`unavailable shell prerequisite: ${preflight.error?.message ?? preflight.stderr}`)
   // No process-group observation prerequisite: existence is probed with kill (BUG-346), so a
   // sandbox that denies ps must not turn this runner into NOT-RUN.
   for (const rel of required) if (!existsSync(join(ROOT, rel))) throw prerequisiteError(`missing prerequisite ${rel}`)

@@ -75,7 +75,7 @@ function main() {
     const html = renderHtml(model)
     if (out) {
       writeFileSync(out, html)
-      console.error(`run-dashboard: 写 ${out}（run: ${model.slug}${archived ? '（已归档——操作桶，不证明交付）' : parked ? '（停放——操作桶，不证明未交付/已交付）' : ''}${dir ? '' : '，等待 lead 建 drt_<slug>/'}${model.hitlWait.length ? '，HITL 等待 ×' + model.hitlWait.length : ''}）`)
+      console.error(`run-dashboard: 写 ${out}（run: ${model.slug}${archived ? '（已归档——操作桶，不证明交付）' : parked ? '（停放——操作桶，不证明未交付/已交付）' : ''}${dir ? '' : '，等待 lead 建 drt_<slug>/'}${model.hitlWait.length ? `，HITL 等待 ×${model.hitlWait.length}` : ''}）`)
     } else {
       process.stdout.write(html)
     }

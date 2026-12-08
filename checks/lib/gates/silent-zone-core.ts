@@ -73,6 +73,22 @@ function isTextBlock(value: unknown): value is TextBlock {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
 
+/** 普通对象（JSON 边界收窄；不 cast）。 */
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === 'object' && value !== null && !Array.isArray(value)
+
+/** JSON 行 → 事件：`JSON.parse` 的 any 在边界收成 `unknown`，验形后才交出 `LogEvent`
+ *  （只验本判据消费的标量字段；`data` 内部字段在各使用点各自验形）。 */
+function isLogEvent(value: unknown): value is LogEvent {
+  if (!isRecord(value)) return false
+  if (value.type !== undefined && typeof value.type !== 'string') return false
+  if (value.seq !== undefined && typeof value.seq !== 'number') return false
+  if (value.time !== undefined && typeof value.time !== 'number') return false
+  if (value.createdAt !== undefined && typeof value.createdAt !== 'number') return false
+  if (value.data !== undefined && !isRecord(value.data)) return false
+  return true
+}
+
 /** 静默区违约条目（一条可见文本块）。 */
 export interface SilentZoneViolation {
   seq: number | null
@@ -108,14 +124,17 @@ function eventsOfLog(logText: unknown): LogEvent[] {
   const out: LogEvent[] = []
   for (const line of logText.split('\n')) {
     if (!line.includes('"type"')) continue
-    try { out.push(JSON.parse(line)) } catch { /* 坏行跳过 */ }
+    try {
+      const parsed: unknown = JSON.parse(line)
+      if (isLogEvent(parsed)) out.push(parsed)
+    } catch { /* 坏行跳过 */ }
   }
   return out
 }
 
 /** ask_user_question 的 questions 载荷（畸形 → 空数组，判型哨兵自会兜底）。 */
 function askQuestionsOf(data: LogEventData | undefined): unknown[] {
-  const obj = argsObjectOf(String(data?.arguments ?? ''))
+  const obj = argsObjectOf(data?.arguments)
   const questions = obj?.questions
   return Array.isArray(questions) ? questions : []
 }
@@ -145,7 +164,7 @@ const INTERACTIVE_RE = /[?？]|要不要|要不要我|是否(?:需要|要|可以
 
 /** 按是否向用户提问/要许可给可见文本分类（interactive 继续阻断；narration 记 MAJOR）。 */
 export function classifySilentText(text: string): 'interactive' | 'narration' {
-  return INTERACTIVE_RE.test(String(text)) ? 'interactive' : 'narration'
+  return INTERACTIVE_RE.test(text) ? 'interactive' : 'narration'
 }
 
 /** assistant 文本块分两类：可见（剥 Cf 后非空）与仅零宽占位（原始非空但剥完为空）。 */
@@ -182,7 +201,7 @@ export function silentZoneOfLog(
     return { status: 'N/A', zoneStart: null, hitl2At: null, violations: [], interactive: 0, narration: 0, invisibleOnly: 0, exemptTurns: 0, created: null, detail: '日志不可读或零事件' }
   }
   // 断代：会话头部 createdAt（无头部/非法 → 不断代直接判，见头注）。
-  const header = events.find(e => e?.type === 'session')
+  const header = events.find(e => e.type === 'session')
   const headerCreatedAt = header?.createdAt
   const createdMs = typeof headerCreatedAt === 'number' && Number.isFinite(headerCreatedAt) ? headerCreatedAt : null
   const created = createdMs === null ? null : toDateStr(new Date(createdMs))
@@ -196,7 +215,7 @@ export function silentZoneOfLog(
     const data = e?.data
     if (e?.type !== 'tool/call' || data?.name !== 'ask_user_question') continue
     const questions = askQuestionsOf(data)
-    if (askKindOf(argsObjectOf(String(data?.arguments ?? ''))) === 'hitl1' || questions.some(isPlanCardQuestion)) zoneStart = i
+    if (askKindOf(argsObjectOf(data.arguments)) === 'hitl1' || questions.some(isPlanCardQuestion)) zoneStart = i
   }
   if (zoneStart === null) {
     return { status: 'N/A', zoneStart: null, hitl2At: null, violations: [], interactive: 0, narration: 0, invisibleOnly: 0, exemptTurns: 0, created: null, detail: '无 HITL1 签名卡 / 计划确认卡——静默区无对象（锚点缺席归 node-gate 门①，不越界双判）' }
@@ -207,7 +226,7 @@ export function silentZoneOfLog(
     const e = events[i]
     const data = e?.data
     if (e?.type !== 'tool/call' || data?.name !== 'ask_user_question') continue
-    if (askKindOf(argsObjectOf(String(data?.arguments ?? ''))) === 'hitl2') { hitl2At = i; break }
+    if (askKindOf(argsObjectOf(data.arguments)) === 'hitl2') { hitl2At = i; break }
   }
   // 豁免：区内真人消息（source.kind='user' 且非 [guard: 机器注入）所在回合——「直接回答」；
   // 区外消息（kickoff 由 HITL 卡作答）不豁免（见头注豁免基准①②）。
@@ -255,7 +274,7 @@ export function silentZoneOfLog(
     exemptTurns: exemptTurns.size,
     created,
     detail: `静默区 = 事件 ${zoneStart}→${hitl2At === null ? '日志尾' : String(hitl2At)}；真人消息豁免回合 ${exemptTurns.size} 个`
-      + `${invisibleOnly > 0 ? `；零宽占位 ${invisibleOnly} 条（不计可见文本）` : ''}`,
+      + (invisibleOnly > 0 ? `；零宽占位 ${invisibleOnly} 条（不计可见文本）` : ''),
   }
 }
 
@@ -294,8 +313,8 @@ export interface SilentZoneAuditResult {
  */
 export function auditSilentZone(sessionsRoot: string, slug: string, opts: SilentZoneAuditOptions = {}): SilentZoneAuditResult {
   const { readLog = emptyOnUnreadableLogReader, contract = SILENT_ZONE_CONTRACT_DATE, readLogOf } = opts
-  const bare = String(slug ?? '').replace(/^drt_/, '')
-  const scan = scanWitnessLogs(sessionsRoot ?? '', bare, { readLog })
+  const bare = slug.replace(/^drt_/, '')
+  const scan = scanWitnessLogs(sessionsRoot, bare, { readLog })
   if (scan.boundSessions.length === 0) {
     return {
       status: 'UNATTESTED',
@@ -326,9 +345,9 @@ export function auditSilentZone(sessionsRoot: string, slug: string, opts: Silent
     if (r.status === 'JUDGED') {
       judged++
       violations += r.violations.length
-      interactive += r.interactive ?? 0
-      narration += r.narration ?? 0
-      invisibleOnly += r.invisibleOnly ?? 0
+      interactive += r.interactive
+      narration += r.narration
+      invisibleOnly += r.invisibleOnly
     }
     else if (r.status === 'PRE-CONTRACT') preContract++
     else zoneless++
@@ -358,7 +377,7 @@ export function auditSilentZone(sessionsRoot: string, slug: string, opts: Silent
     }
   }
   return { status: 'PASS', detail: `绑定 lead 会话 ${sessions.length} 个（判据内 ${judged} 个，断代豁免 ${preContract} 个）——静默区可见文本 0 条`
-    + `${invisibleOnly > 0 ? `（零宽占位 ${invisibleOnly} 条不计）` : ''}`, sessions }
+    + (invisibleOnly > 0 ? `（零宽占位 ${invisibleOnly} 条不计）` : ''), sessions }
 }
 
 /** 缺省 readLogOf：session-log 正本（findSessionDir + resolveSessionLog）定位，

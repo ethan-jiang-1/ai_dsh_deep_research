@@ -53,7 +53,7 @@ test('BUG-416 接线：run-kickoff 的 closing provenance 走 localDateStr（202
 
 test('BUG-416 判据：固定时刻下本地日 ≠ UTC 日（守卫的反证基础）', async () => {
   const { localDateStr } = await import('../../../checks/lib/shared/local-date.ts')
-  const formatLocalDate = localDateStr as (at?: Date, timeZone?: string) => string
+  const formatLocalDate = localDateStr
   // 2026-11-24T00:30+08:00 = 2026-11-23T16:30Z：UTC 切片给 11-23，本地日应为 11-24。
   const at = new Date('2026-11-23T16:30:00Z')
   assert.equal(formatLocalDate(at, 'Asia/Shanghai'), '2026-11-24')

@@ -58,8 +58,8 @@ export function waitForWebBanner(
         clearTimeout(timer)
         timer = undefined
       }
-      child.stdout?.off?.('data', onData)
-      child.stderr?.off?.('data', onData)
+      child.stdout.off?.('data', onData)
+      child.stderr.off?.('data', onData)
       child.off?.('exit', onExit)
       child.off?.('error', onError)
       fn(value)
@@ -76,14 +76,18 @@ export function waitForWebBanner(
       const hint = startupFailureHint(output, profile)
       return hint === '' ? '' : `\n${hint}`
     }
-    const onExit = (code: number | null): void => settle(
-      reject,
-      new Error(`web 进程提前退出（code ${String(code)}）${hintSuffix()}\n${output.slice(-tailChars)}`),
-    )
-    const onError = (error: unknown): void => settle(
-      reject,
-      new Error(`web 进程启动失败（${error instanceof Error ? error.message : String(error)}）${hintSuffix()}`),
-    )
+    const onExit = (code: number | null): void => {
+      settle(
+        reject,
+        new Error(`web 进程提前退出（code ${String(code)}）${hintSuffix()}\n${output.slice(-tailChars)}`),
+      )
+    }
+    const onError = (error: unknown): void => {
+      settle(
+        reject,
+        new Error(`web 进程启动失败（${error instanceof Error ? error.message : String(error)}）${hintSuffix()}`),
+      )
+    }
     // setEncoding：管道 chunk 可落在多字节字符中间，不先解码会撕成 U+FFFD（判据匹配假红）。
     child.stdout.setEncoding('utf8')
     child.stderr.setEncoding('utf8')
@@ -92,7 +96,9 @@ export function waitForWebBanner(
     child.on('exit', onExit)
     child.on('error', onError)
     timer = setTimeout(
-      () => settle(reject, new Error(`等待启动横幅超时${hintSuffix()}\n${output.slice(-tailChars)}`)),
+      () => {
+        settle(reject, new Error(`等待启动横幅超时${hintSuffix()}\n${output.slice(-tailChars)}`))
+      },
       timeoutMs,
     )
   })

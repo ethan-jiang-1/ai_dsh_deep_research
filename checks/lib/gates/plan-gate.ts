@@ -40,12 +40,11 @@ export interface PlanGateResult {
 }
 
 /** 门 P（plan 结构/字段）。plan.md 缺席 = N/A（在场级归 schema-scan）。 */
-export function planGate(bundleDir: string, planDate?: string | null | undefined): PlanGateResult {
+export function planGate(bundleDir: string, planDate?: string | null): PlanGateResult {
   const p = join(bundleDir, 'plan.md')
   if (!existsSync(p)) return { status: 'N/A', detail: 'plan.md 不在场——门 P 无对象（在场级归 schema-scan）' }
   const text = readFileSync(p, 'utf8')
   const index = planIndex(text)
-  if (index === null) return { status: 'RED', detail: 'plan.md 节点表无法解析' }
   const issues: string[] = []
   const soft: string[] = []
   for (const issue of planIssuesOf(index)) {
@@ -70,11 +69,11 @@ export function planGate(bundleDir: string, planDate?: string | null | undefined
   // 列必填/值域（BUG-282 / 300–302）：只对 active 节点要求，墓碑可省。
   for (const node of index.nodes.filter(isActivePlanNode)) {
     for (const [field, value] of [['question', node.question], ['output', node.output], ['acceptance', node.acceptance]]) {
-      if (value === undefined || String(value).trim() === '' || /^<.*>$/.test(String(value).trim())) issues.push(`${node.id} 缺 ${field}（active 节点必填）`)
+      if (value === undefined || value.trim() === '' || /^<.*>$/.test(value.trim())) issues.push(`${node.id} 缺 ${field}（active 节点必填）`)
     }
     const budget = node.cells.budget.value
     if (budget === undefined || budget === '') issues.push(`${node.id} 缺 budget（无预算写 —）`)
-    const depth = String(node.depth ?? '').trim().toUpperCase()
+    const depth = (node.depth ?? '').trim().toUpperCase()
     if (!DEPTHS.includes(depth)) issues.push(`${node.id} 的 depth「${node.depth ?? ''}」非法（L0–L3）`)
     if (node.ownerRole === undefined) issues.push(`${node.id} 缺 owner_role（active 节点必填，BUG-300）`)
     if (node.kind === undefined) issues.push(`${node.id} 缺 kind（active 节点必填，BUG-301）`)
@@ -84,7 +83,7 @@ export function planGate(bundleDir: string, planDate?: string | null | undefined
   // 缺列 ≠ 全空（BUG-423）：`deps`/`parent` 决定依赖图与层级，缺列会让所有节点静默变成
   // 「无依赖/顶层」，门却继续报「图无环/无悬空」——那是在说一件没验证过的事。
   for (const column of ['deps', 'parent'] as const) {
-    if (index.nodes.some(node => node.cells[column]?.state === 'missing-column')) {
+    if (index.nodes.some(node => node.cells[column].state === 'missing-column')) {
       issues.push(`plan.md 节点表缺 ${column} 列（缺列不得等价于「全空」——依赖图/层级会被静默扁平化）`)
     }
   }
@@ -101,11 +100,11 @@ export function planGate(bundleDir: string, planDate?: string | null | undefined
       else {
         const snapText = readFileSync(prev, 'utf8')
         const snap = planIndex(snapText)
-        if (snap === null || snap.nodes.length === 0) issues.push(`plan/v${n - 1}.md 快照为空/无节点表（BUG-285）`)
-        if (snap?.version !== undefined && snap.version !== `v${n - 1}`) issues.push(`plan/v${n - 1}.md 快照图版本为 ${snap.version}，与链不符`)
+        if (snap.nodes.length === 0) issues.push(`plan/v${n - 1}.md 快照为空/无节点表（BUG-285）`)
+        if (snap.version !== undefined && snap.version !== `v${n - 1}`) issues.push(`plan/v${n - 1}.md 快照图版本为 ${snap.version}，与链不符`)
         if (snapText === text) issues.push(`plan/v${n - 1}.md 与当前 plan.md 完全相同——快照必须是旧版（BUG-305）`)
         // BUG-328：不同文本但解码事实相同 = 快照不是旧图。事实 = 节点 id/验收/预算/lifecycle/kind。
-        else if (snap !== null) {
+        else {
           const factsOf = (idx: PlanIndex): string => JSON.stringify(idx.nodes
             .map(node => [node.id, node.acceptance ?? '', node.cells.budget.value ?? '', node.lifecycle ?? 'active', node.kind ?? ''])
             .sort((a, b) => String(a[0]).localeCompare(String(b[0]))))

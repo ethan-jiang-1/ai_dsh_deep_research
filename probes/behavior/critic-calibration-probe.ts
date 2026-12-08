@@ -39,6 +39,17 @@ function recordFieldOf(value: unknown, field: string): unknown {
   return record === null ? undefined : record[field]
 }
 
+/** `unknown` 数组边界（避免 `Array.isArray` 的 `any[]` 收窄把元素访问变 any）。 */
+const isUnknownArray = (value: unknown): value is unknown[] => Array.isArray(value)
+
+/** 诊断文本：字符串原样；数字/布尔走 String；其余显式 JSON 序列化（不做 Object 默认 toString）。 */
+function diagnosticTextOf(value: unknown, fallback: string): string {
+  if (typeof value === 'string') return value
+  if (value === undefined || value === null) return fallback
+  if (typeof value === 'number' || typeof value === 'boolean') return String(value)
+  return JSON.stringify(value)
+}
+
 /** 事件 `type`。 */
 function recordTypeOf(value: unknown): unknown {
   return recordFieldOf(value, 'type')
@@ -71,7 +82,7 @@ function assistantTextBlocksOf(event: unknown): string[] {
 function rpcErrorMessageOf(body: unknown): string | null {
   const message = recordFieldOf(recordFieldOf(recordFieldOf(body, 'result'), 'error'), 'message')
   if (message === undefined || message === null) return null
-  return String(message)
+  return diagnosticTextOf(message, '')
 }
 
 /** `session/create` 返回的会话 id（两种既有形态：`id` / `sessionId`）。 */
@@ -168,8 +179,9 @@ if (!existsSync(CORPUS_PATH)) { console.error(`critic-calibration-probe: 校准�
 function checkPiAiCredentialAvailable() {
   if (typeof process.env[PI_AI_API_KEY_ENV] === 'string' && process.env[PI_AI_API_KEY_ENV] !== '') return true
   try {
-    const doc = yaml.parse(readFileSync(join(home, '.credentials.yaml'), 'utf8'))
-    return Boolean(doc?.refs?.[PI_AI_API_KEY_ENV])
+    const raw: unknown = yaml.parse(readFileSync(join(home, '.credentials.yaml'), 'utf8'))
+    const refs = asRecord(recordFieldOf(raw, 'refs'))
+    return refs !== null && Boolean(refs[PI_AI_API_KEY_ENV])
   } catch {
     return false
   }
@@ -180,8 +192,27 @@ if (JUDGE_PROVIDER === 'pi-ai' && !checkPiAiCredentialAvailable()) {
   process.exit(2)
 }
 
-const corpus = JSON.parse(readFileSync(CORPUS_PATH, 'utf8'))
-const allCases: CorpusCase[] = Array.isArray(corpus.cases) ? corpus.cases : []
+/** 校准语料单条（`cases.json` 是外部输入）：必填字段逐个验形。 */
+const isCorpusCase = (value: unknown): value is CorpusCase => {
+  const record = asRecord(value)
+  return record !== null
+    && typeof record.case_id === 'string'
+    && typeof record.claim_text === 'string'
+    && typeof record.evidence_excerpt === 'string'
+    && typeof record.fetched_source_text === 'string'
+    && typeof record.expected_reject === 'boolean'
+    && typeof record.expected_verdict === 'string'
+    && typeof record.source_bundle === 'string'
+}
+
+const rawCorpus: unknown = JSON.parse(readFileSync(CORPUS_PATH, 'utf8'))
+const rawCases = recordFieldOf(rawCorpus, 'cases')
+const corpusRows: unknown[] = isUnknownArray(rawCases) ? rawCases : []
+if (!corpusRows.every(isCorpusCase)) {
+  console.error(`critic-calibration-probe: 校准集存在形状不符的题（缺 case_id/claim_text/evidence_excerpt/fetched_source_text/expected_reject/expected_verdict/source_bundle）：${CORPUS_PATH}`)
+  process.exit(2)
+}
+const allCases: CorpusCase[] = corpusRows
 const evalCases = Number.isFinite(LIMIT) && LIMIT > 0 && LIMIT < allCases.length ? allCases.slice(0, LIMIT) : allCases
 const selfCheck = runJudgeCalibrationSelfChecks(allCases)
 if (!selfCheck.pass) {
@@ -236,8 +267,10 @@ function extractTurnEnd(logText: string, turnNumber: number): { ended: boolean, 
       const ev: unknown = JSON.parse(line)
       if (recordTypeOf(ev) !== 'turn/end' || recordTurnOf(ev) !== turnNumber) continue
       const reason = recordDataFieldOf(ev, 'reason')
-      const errMsg = recordFieldOf(reason, 'kind') === 'error' ? String(recordFieldOf(recordFieldOf(reason, 'error'), 'message') ?? 'turn/end error') : null
-      const errCode = recordFieldOf(reason, 'kind') === 'error' ? String(recordFieldOf(recordFieldOf(reason, 'error'), 'code') ?? '') : ''
+      const isErrorReason = recordFieldOf(reason, 'kind') === 'error'
+      const errorBody = recordFieldOf(reason, 'error')
+      const errMsg = isErrorReason ? diagnosticTextOf(recordFieldOf(errorBody, 'message'), 'turn/end error') : null
+      const errCode = isErrorReason ? diagnosticTextOf(recordFieldOf(errorBody, 'code'), '') : ''
       return { ended: true, errMsg, errCode }
     } catch { /* ignore partial lines */ }
   }
@@ -279,10 +312,30 @@ function formatCalibrationReport(summary: CalibrationSummaryView, baselineCompar
   if (Array.isArray(lastRun?.perCase)) {
     lines.push('', '## 逐题判别明细', '', '| case_id | source_bundle | expected | judge | outcome | reason_preview |', '|---|---|---|---|---|---|')
     for (const row of lastRun.perCase) {
-      lines.push(`| ${row.case_id} | ${row.source_bundle} | ${row.expected_verdict} (${row.expected_reject ? 'reject' : 'pass'}) | ${row.judge_verdict} | ${row.outcome} | ${String(row.judge_reason ?? '').replace(/[\r\n|]+/g, ' ').slice(0, 90)} |`)
+      lines.push(`| ${row.case_id} | ${row.source_bundle} | ${row.expected_verdict} (${row.expected_reject ? 'reject' : 'pass'}) | ${row.judge_verdict} | ${row.outcome} | ${row.judge_reason.replace(/[\r\n|]+/g, ' ').slice(0, 90)} |`)
     }
   }
   return `${lines.join('\n')}\n`
+}
+
+/** 基线 JSON 的混淆矩阵面：drift 判据只消费 status / youdenJ / tpr / tnr，逐个验形。 */
+const isDriftComparableMetrics = (value: unknown): value is ConfusionMetrics => {
+  const record = asRecord(value)
+  if (record === null) return false
+  if (record.status === 'FAIL_DEGENERATE') return typeof record.error === 'string'
+  return record.status === 'OK'
+    && typeof record.youdenJ === 'number'
+    && typeof record.tpr === 'number'
+    && typeof record.tnr === 'number'
+}
+
+/** `--baseline` 摘要 JSON 的 metrics 面：`perRun.at(-1).details.metrics` 优先，退回顶层 `metrics`。 */
+function baselineMetricsOf(raw: unknown): ConfusionMetrics | undefined {
+  const perRun = recordFieldOf(raw, 'perRun')
+  const last = isUnknownArray(perRun) ? perRun.at(-1) : undefined
+  const nested = recordFieldOf(recordFieldOf(last, 'details'), 'metrics')
+  const candidate = nested ?? recordFieldOf(raw, 'metrics')
+  return isDriftComparableMetrics(candidate) ? candidate : undefined
 }
 
 async function runSingleTrial(runIndex: number): Promise<TrialOutcome> {
@@ -368,9 +421,9 @@ async function runSingleTrial(runIndex: number): Promise<TrialOutcome> {
   const metrics = confusionMatrixMetrics(collected)
   let drift: CalibrationDriftVerdict | null = null
   if (BASELINE_PATH) {
-    const baseDoc = JSON.parse(readFileSync(resolve(ROOT, BASELINE_PATH), 'utf8'))
-    const baseMetrics = baseDoc?.perRun?.at(-1)?.details?.metrics ?? baseDoc?.metrics
-    if (!baseMetrics) throw new Error(`无法从 ${BASELINE_PATH} 读取基线 metrics`)
+    const baseDoc: unknown = JSON.parse(readFileSync(resolve(ROOT, BASELINE_PATH), 'utf8'))
+    const baseMetrics = baselineMetricsOf(baseDoc)
+    if (baseMetrics === undefined) throw new Error(`无法从 ${BASELINE_PATH} 读取基线 metrics`)
     drift = evaluateCalibrationDrift(baseMetrics, metrics)
   }
   const pass = metrics.status === 'OK'
@@ -405,12 +458,12 @@ const main = async () => {
     defaultJsonPath: join(ROOT, 'runtime', 'smoke-workspace', 'critic-calibration-baseline.json'),
   })
   mkdirSync(dirname(REPORT_PATH), { recursive: true })
-  writeFileSync(REPORT_PATH, formatCalibrationReport(summary, summary.perRun.at(-1)?.details?.drift ?? null))
+  writeFileSync(REPORT_PATH, formatCalibrationReport(summary, summary.perRun.at(-1)?.details.drift ?? null))
   console.log(`critic-calibration-probe: 报告已写 ${REPORT_PATH}`)
   process.exit(summary.allPassed ? 0 : 1)
 };
 
-main().catch((e) => {
+main().catch((e: unknown) => {
   if (e instanceof ProviderBlockedError) {
     console.error(`critic-calibration-probe: 外部 provider 前置不可用（exit 2，未跑 ≠ 通过）：${e.message}`)
     process.exit(2)

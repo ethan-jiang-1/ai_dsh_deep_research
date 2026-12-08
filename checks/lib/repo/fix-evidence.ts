@@ -19,7 +19,7 @@ type LooseRecord = { readonly [key: string]: unknown }
 const isPlainObject = (value: unknown): value is LooseRecord => value !== null && typeof value === 'object' && !Array.isArray(value)
 
 const fixSectionOf = (text: string): string | null => {
-  const normalized = String(text ?? '').replace(/\r\n?/g, '\n')
+  const normalized = text.replace(/\r\n?/g, '\n')
   const rawLines = normalized.split('\n')
   const maskedLines = maskMarkdownLines(normalized)
   const startIdx = maskedLines.findIndex(line => /^ {0,3}##(?!#)\s*修复落地/.test(line))
@@ -57,7 +57,7 @@ const labeledBlockOf = (section: string, label: string): string | null => {
 const isFileLike = (path: unknown): path is string => typeof path === 'string' && path !== ''
   && !path.endsWith('/') && !/[*?[\]{}]/.test(path) && !path.startsWith('/') && !path.split('/').includes('..')
 
-const openedOf = (text: string): string | null => /^opened:\s*(\d{4}-\d{2}-\d{2})\s*$/m.exec(String(text ?? ''))?.[1] ?? null
+const openedOf = (text: string): string | null => /^opened:\s*(\d{4}-\d{2}-\d{2})\s*$/m.exec(text)?.[1] ?? null
 
 /** 同一对象内的重复键（JSON.parse 会静默取末值）——对字符串字面量做真实 JSON 解码以防 \uXXXX 同键绕过。 */
 const duplicateKeyOf = (text: string): string | null => {

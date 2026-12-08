@@ -33,7 +33,7 @@ const inspectCommandOf = (pid: string | number): PortListenerPsResult => {
   const r = spawnSync('ps', ['-o', 'command=', '-p', String(pid)], { encoding: 'utf8' })
   const errCode = errnoCodeOf(r.error)
   if (r.error !== undefined || r.status !== 0) {
-    return { ok: false, status: r.status, errorCode: errCode, stderr: String(r.stderr ?? '') }
+    return { ok: false, status: r.status, errorCode: errCode, stderr: typeof r.stderr === 'string' ? r.stderr : '' }
   }
   return { ok: true, command: r.stdout.trim() }
 };
@@ -121,7 +121,7 @@ const allocateEphemeralPort = async (): Promise<number> => {
       resolve(addr && typeof addr === 'object' ? addr.port : 0)
     });
   })
-  await new Promise<void>(resolve => server.close(() => resolve()))
+  await new Promise<void>(resolve => { server.close(() => { resolve() }) })
   return chosen
 };
 
@@ -146,11 +146,11 @@ export async function pickFreePort(): Promise<number | null> {
   const { createServer: openServer } = await import('node:net')
   return new Promise<number | null>((resolve) => {
     const server = openServer()
-    server.once('error', () => resolve(null))
+    server.once('error', () => { resolve(null) })
     server.listen(0, '127.0.0.1', () => {
       const address = server.address()
       const port = typeof address === 'object' && address !== null ? address.port : null
-      server.close(() => resolve(port))
+      server.close(() => { resolve(port) })
     })
   })
 }

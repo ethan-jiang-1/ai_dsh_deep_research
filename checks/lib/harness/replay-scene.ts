@@ -93,7 +93,7 @@ export function discoverReplayFaces(replayRoot: string, { only }: { only?: strin
   }
   if (only !== undefined) {
     if (!faces.includes(only)) {
-      throw new Error(`Replay face ${String(only)} not found; available: ${faces.join(', ')}`)
+      throw new Error(`Replay face ${only} not found; available: ${faces.join(', ')}`)
     }
     return [only]
   }
@@ -136,9 +136,12 @@ export function loadReplayScene(sceneDir: string, rolesInput: unknown, { only }:
   const dir = realpathSync(requested)
   function fail(message: string): never { throw new Error(`Replay scene ${dir}: ${message}; fix snapshot.json`) }
   const manifestPath = scenePath(dir, 'snapshot.json', 'manifest')
-  let manifest: Record<string, unknown>
-  try { manifest = JSON.parse(readFileSync(manifestPath, 'utf8')) }
+  let parsed: unknown
+  try { parsed = JSON.parse(readFileSync(manifestPath, 'utf8')) }
   catch (error) { fail(`cannot read snapshot.json: ${errorMessageOf(error)}`) }
+  // JSON.parse 的返回是 any：先收口到 unknown，再按 manifest 的对象契约收窄（形状错误 fail-loud）。
+  if (!isPlainRecord(parsed)) fail('manifest must be an object')
+  const manifest = parsed
   // 校验后的同值返回：`text` 是「非空字符串」守卫，调用点用返回值收窄（不改判据）。
   const text = (value: unknown, field: string): string => {
     if (typeof value !== 'string' || value.trim() === '') fail(`${field} must be a nonempty string`)
@@ -154,7 +157,6 @@ export function loadReplayScene(sceneDir: string, rolesInput: unknown, { only }:
     if (kind === 'date' && Number.isNaN(Date.parse(checked))) fail(`${field} must be a parseable timestamp or 'unknown-historical'`)
     return checked
   };
-  if (!isPlainRecord(manifest)) fail('manifest must be an object')
   if (manifest.version !== 1) fail('version must be 1')
   if (manifest.sessionFormat !== 4) fail('sessionFormat must be 4 (the supported replay format)')
   if (manifest.mcp !== undefined && typeof manifest.mcp !== 'boolean') fail('mcp must be a boolean when present')
@@ -255,7 +257,7 @@ export function loadReplayScene(sceneDir: string, rolesInput: unknown, { only }:
     }
   });
   if (new Set(cases.map(item => item.fixture)).size !== cases.length) fail('duplicate fixture paths cannot stand in for distinct role recordings')
-  if (only !== undefined && !ids.includes(only)) fail(`only ${String(only)} does not name a case`)
+  if (only !== undefined && !ids.includes(only)) fail(`only ${only} does not name a case`)
   return {
     scenario, profile, workspace, sessionFormat: 4,
     mcp: typeof manifest.mcp === 'boolean' && manifest.mcp,

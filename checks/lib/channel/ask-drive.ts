@@ -112,6 +112,14 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
 
+/** 未类型化字段的字符串面：字符串直取；标量显式 String；对象按 JSON 序列化（不落 `[object Object]`）。 */
+function textOf(value: unknown): string {
+  if (typeof value === 'string') return value
+  if (value === null || value === undefined) return ''
+  if (typeof value === 'number' || typeof value === 'boolean' || typeof value === 'bigint') return String(value)
+  return JSON.stringify(value)
+}
+
 /**
  * 解析 ask_user_question 调用参数 → 驱动前就知道的盘侧形态。
  * @param argumentsText tool/call 事件的 data.arguments 原始串（坏串不抛，按未知形态处理）。
@@ -138,9 +146,9 @@ export function parseAskQuestions(argumentsText: unknown): AskQuestionSummary[] 
   return questions
     .filter((q): q is Record<string, unknown> => isRecord(q))
     .map(q => ({
-      id: String(q.id ?? q.question ?? ''),
-      header: String(q.header ?? ''),
-      prompt: String(q.question ?? ''),
+      id: textOf(q.id ?? q.question),
+      header: textOf(q.header),
+      prompt: textOf(q.question),
       options: (Array.isArray(q.options) ? q.options : [])
         .filter((o): o is Record<string, unknown> => isRecord(o) && typeof o.label === 'string')
         .map(o => String(o.label)),
@@ -266,7 +274,7 @@ export function selectPendingSession(
   requestedTitle: string | null = null,
 ): { candidate: PendingSessionCandidate, reason: null } | { candidate: null, reason: string } {
   const list: readonly PendingSessionCandidate[] = Array.isArray(candidates) ? candidates : []
-  const sessions = list.filter(candidate => candidate && typeof candidate === 'object')
+  const sessions = list.filter(candidate => typeof candidate === 'object')
   const query = typeof requestedTitle === 'string' ? requestedTitle.trim() : ''
   const pending = sessions.filter(candidate => candidate.pending === true)
   const identityError = (candidate: PendingSessionCandidate): string | null => {
@@ -352,17 +360,17 @@ export function intentReconcile({
 }: IntentReconcileInput = {}): { ok: boolean, mismatches: Array<{ id: string, expected: string, landed: string }> } {
   const mismatches: Array<{ id: string, expected: string, landed: string }> = []
   const qById = new Map<string | undefined, ReconcileQuestion>()
-  for (const q of Array.isArray(questions) ? questions : []) qById.set(q.id, q)
+  for (const q of questions ?? []) qById.set(q.id, q)
   const customNeedle = typeof custom === 'string' ? custom.trim() : ''
-  for (const item of (Array.isArray(batch) ? batch : [])) {
-    if (customNeedle !== '' && typeof item?.custom === 'string' && item.custom.includes(customNeedle)) continue
-    const q = qById.get(String(item?.id ?? ''))
+  for (const item of batch ?? []) {
+    if (customNeedle !== '' && typeof item.custom === 'string' && item.custom.includes(customNeedle)) continue
+    const q = qById.get(textOf(item.id))
     const options = q?.options ?? []
     if (q === undefined || options.length === 0) continue // 批缺席/无选项面的题不进对账（跳过由 driveVerdict 显性报告）
     const target = pickTargetLabel(options, pick ?? '')
-    const landed = String((item?.selected ?? [])[0] ?? '')
+    const landed = textOf((item.selected ?? [])[0])
     const expected = target.label ?? '(pick 目标不可解析)'
-    if (landed !== expected) mismatches.push({ id: String(item?.id ?? ''), expected, landed })
+    if (landed !== expected) mismatches.push({ id: textOf(item.id), expected, landed })
   }
   return { ok: mismatches.length === 0, mismatches }
 }
@@ -387,7 +395,8 @@ export function answerBatchOf(events: readonly unknown[], callId: string | null)
     && (nestedString(j, 'data', 'message', 'source', 'callId') === callId || nestedString(j, 'data', 'callId') === callId))
   if (res === undefined) return []
   const content = isRecord(res) && isRecord(res.data) && isRecord(res.data.message) ? res.data.message.content : undefined
-  const textEntry = (Array.isArray(content) ? content : []).find(c => isRecord(c) && c.type === 'text')
+  const textEntries: readonly unknown[] = Array.isArray(content) ? content : []
+  const textEntry = textEntries.find(c => isRecord(c) && c.type === 'text')
   const text = isRecord(textEntry) && typeof textEntry.text === 'string' ? textEntry.text : undefined
   try {
     const parsed: unknown = JSON.parse(text ?? '{}')
@@ -405,10 +414,10 @@ export function answerBatchOf(events: readonly unknown[], callId: string | null)
  * @returns exitCode 遵循冒烟 verdict 契约：0 = 绿，1 = 红（调用方以此退出）。
  */
 export function driveVerdict(s: DriveVerdictInput = {}): { pass: boolean, exitCode: number, reason: string } {
-  const { dryRun, settled, batch, clickCount } = s ?? {}
+  const { dryRun, settled, batch, clickCount } = s
   if (dryRun === true) return { pass: true, exitCode: 0, reason: 'dry-run——未提交，盘侧不判' }
-  const items = Array.isArray(batch) ? batch : []
-  const skipped = items.filter(a => (a?.selected ?? []).length === 0).length
+  const items = batch ?? []
+  const skipped = items.filter(a => (a.selected ?? []).length === 0).length
   const nonEmpty = items.length - skipped
   const clicks = `（点击 ${clickCount ?? 0} 次）`
   if (settled !== true) {
@@ -472,10 +481,10 @@ export function sidebarMissVerdict(obs: SidebarMissObservation | null = {}): { k
  * @returns boolean——custom 为空/全空白时不判"在场"（false），缺省不制造假绿。
  */
 export function customLandedInBatch(obs: { batch?: readonly AnswerBatchItem[] | undefined, custom?: string | boolean | null | undefined } = {}): boolean {
-  const { batch, custom } = obs ?? {}
+  const { batch, custom } = obs
   const needle = typeof custom === 'string' ? custom.trim() : ''
   if (needle === '') return false
-  return (Array.isArray(batch) ? batch : []).some(a => typeof a?.custom === 'string' && a.custom.includes(needle))
+  return (batch ?? []).some(a => typeof a.custom === 'string' && a.custom.includes(needle))
 }
 
 /**
@@ -489,18 +498,18 @@ export function isDeliveryReviewCard(questions: readonly AskQuestionSummary[], a
   const kind = askKindOf({ questions })
   if (kind === 'hitl2') return true
   if (kind === 'hitl1') return false
-  const labels = (Array.isArray(questions) ? questions : []).flatMap(q => {
-    const options: readonly unknown[] = Array.isArray(q?.options) ? q.options : []
+  const labels = questions.flatMap(q => {
+    const options: readonly unknown[] = q.options
     return options.map((o) => {
       const label = isRecord(o) ? o.label : undefined
-      return String(label ?? o ?? '')
+      return textOf(label ?? o)
     })
   })
   if (labels.some(l => /定稿|finalize/i.test(l)) && labels.some(l => /补研究|修订|more research|revise/i.test(l))) return true
   // 文本级兜底（BUG-041 缺陷⑧，2026-10-19 实测）：真交付卡的选项集不一定同时含"补研究/修订"族
   // （当日那张只有「按现稿定稿」+「继续打磨」形态）→ 仅按选项标签会把交付卡误判成计划卡，记账行卡名写错。
   // 故接受调用方传入的 ask 参数原文，命中「交付审阅/定稿」或英文同义即认（与驱动器/探针判据同钉）。
-  return /交付审阅|定稿|delivery review|finalize|deliver as[- ]is/i.test(String(askText))
+  return /交付审阅|定稿|delivery review|finalize|deliver as[- ]is/i.test(askText)
 }
 
 /**

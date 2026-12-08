@@ -270,7 +270,7 @@ async function main(): Promise<void> {
       return () => { for (const n of evidenceFiles()) rmSync(join(evidenceDir, n), { force: true }); for (const [n, text] of map) writeFileSync(join(evidenceDir, n), text) }
     }
     const clearEvidence = () => { for (const n of evidenceFiles()) rmSync(join(evidenceDir, n), { force: true }) }
-    const withStatus = async (label: string, fn: (page: CockpitPage, pane: PaneSnapshot) => Promise<void>): Promise<void> => {
+    const withStatus = async (label: string, fn: (page: CockpitPage, pane: PaneSnapshot) => void | Promise<void>): Promise<void> => {
       const page = await freshPage(activeBrowser, base, activeServer.token)
       try {
         const pane = await openGuide(page, 'research-status')
@@ -284,7 +284,7 @@ async function main(): Promise<void> {
       try {
         clearEvidence()
         writeFileSync(join(evidenceDir, 'one-card.md'), '---\nsource_url: https://example.test/\n---\n唯一证据正文。\n', 'utf8')
-        await withStatus('S29', async (_page: CockpitPage, status: PaneSnapshot) => {
+        await withStatus('S29', (_page: CockpitPage, status: PaneSnapshot) => {
           check('S29 en 1 evidence file 单数', /1\s+evidence file\b/.test(status.paneText) && !/1\s+evidence files/.test(status.paneText), status.paneText.slice(0, 240))
         })
       } finally { restore() }
@@ -322,7 +322,7 @@ async function main(): Promise<void> {
         const data = await page.evaluate(() => [...document.querySelectorAll('[role="tab"], button, span, div')]
           .filter(el => el.getClientRects().length > 0)
           .map((el) => {
-            const text = (el.textContent ?? '').replace(/\s+/g, ' ').trim()
+            const text = el.textContent.replace(/\s+/g, ' ').trim()
             const cs = getComputedStyle(el)
             return { text, scrollWidth: el.scrollWidth, clientWidth: el.clientWidth, overflow: cs.overflow, textOverflow: cs.textOverflow, title: el.getAttribute('title') ?? '' }
           })

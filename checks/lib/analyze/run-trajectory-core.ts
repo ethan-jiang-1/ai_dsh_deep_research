@@ -78,9 +78,18 @@ const MOJIBAKE_RE = /\ufffd/g
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null
 const recordOf = (value: unknown): Record<string, unknown> | null => (isRecord(value) ? value : null)
+/** 单值取字符串（外部 JSON 边界：非字符串 = 空串，不做默认 toString 序列化）。 */
+const textOf = (value: unknown): string => (typeof value === 'string' ? value : '')
+/** 按候选顺序取第一个字符串字段（缺失/非字符串跳过；全缺 = 空串）。 */
+const firstTextOf = (...values: readonly unknown[]): string => {
+  for (const value of values) {
+    if (typeof value === 'string') return value
+  }
+  return ''
+}
 
 export function normalizeSessionId(id: unknown): string {
-  return String(id ?? '').replace(/^session-/, '')
+  return textOf(id).replace(/^session-/, '')
 }
 
 /**
@@ -91,7 +100,6 @@ export function discoverExplicitChildSessionIds(events: readonly TrajectoryEvent
   const selfNorm = normalizeSessionId(selfId)
   const found = new Set<string>()
   for (const ev of events) {
-    if (!ev || typeof ev !== 'object') continue
     const data = recordOf(ev.data)
     if (ev.type === 'subagent/catalog' && typeof data?.childId === 'string') {
       const id = normalizeSessionId(data.childId).toLowerCase()
@@ -114,7 +122,6 @@ export function discoverReferencedSessionIds(events: readonly TrajectoryEvent[],
   const selfNorm = normalizeSessionId(selfId)
   const found = new Set<string>(discoverExplicitChildSessionIds(events, selfId))
   for (const ev of events) {
-    if (!ev || typeof ev !== 'object') continue
     if (ev.type === 'tool/result' || ev.type === 'user/message' || ev.type === 'agent/inbox/spliced' || ev.type === 'subagent/spawned') {
       const text = JSON.stringify(ev.data ?? '')
       for (const match of text.matchAll(UUID_RE)) {
@@ -142,7 +149,7 @@ function safeParseJson(raw: unknown): ToolCallArgs {
 function skillLoadedFromCall(name: string, args: ToolCallArgs): string | null {
   if (name === 'skill' && typeof args.name === 'string' && args.name.trim() !== '') return args.name.trim()
   if (name === 'read') {
-    const m = /\/skills\/([^/]+)\/SKILL\.md$/i.exec(String(args.file_path ?? args.path ?? ''))
+    const m = /\/skills\/([^/]+)\/SKILL\.md$/i.exec(firstTextOf(args.file_path, args.path))
     if (m) return m[1] ?? null
   }
   return null
@@ -191,7 +198,6 @@ export function summarizeSession(input: TrajectorySessionInput): SessionSummary 
   const loadedSkills = new Set<string>()
 
   for (const ev of events) {
-    if (!ev || typeof ev !== 'object') continue
     const data = recordOf(ev.data)
     const createdValue = ev.createdAt
     if (typeof createdValue === 'number' && createdAt === null) createdAt = createdValue
@@ -221,7 +227,7 @@ export function summarizeSession(input: TrajectorySessionInput): SessionSummary 
       goalCompleted = true
     } else if (ev.type === 'tool/call') {
       toolCalls += 1
-      const sk = skillLoadedFromCall(String(data?.name ?? ''), safeParseJson(data?.arguments))
+      const sk = skillLoadedFromCall(textOf(data?.name), safeParseJson(data?.arguments))
       if (sk !== null) loadedSkills.add(sk)
     } else if (ev.type === 'tool/result') {
       const txt = contentText(recordOf(data?.message)?.content)
@@ -299,7 +305,6 @@ export function detectTrajectorySmells({ sessions, rootSessionId, bundleFacts = 
     const rootFinalTexts: string[] = []
 
     for (const ev of s.events) {
-      if (!ev || typeof ev !== 'object') continue
       if (isRoot && ev.type === 'goal/change' && ev.data?.operation === 'complete') rootGoalCompleted = true
       const task = recordOf(ev.data?.task)
       if (ev.type === 'team/task' && task !== null && typeof task.id === 'string') {
@@ -307,12 +312,16 @@ export function detectTrajectorySmells({ sessions, rootSessionId, bundleFacts = 
         const rev = typeof revisionValue === 'number' ? revisionValue : 0
         const prev = nativeTasks.get(task.id)
         if (!prev || rev >= prev.revision) {
-          nativeTasks.set(task.id, { subject: String(task.subject ?? task.id), status: String(task.status ?? 'pending'), revision: rev })
+          nativeTasks.set(task.id, {
+            subject: typeof task.subject === 'string' ? task.subject : task.id,
+            status: typeof task.status === 'string' ? task.status : 'pending',
+            revision: rev,
+          })
         }
       }
 
       if (ev.type === 'tool/call') {
-        const name = String(ev.data?.name ?? '')
+        const name = textOf(ev.data?.name)
         const args = safeParseJson(ev.data?.arguments)
         const turnValue = ev.data?.turn
         const turn = typeof turnValue === 'number' ? turnValue : 0
@@ -328,13 +337,13 @@ export function detectTrajectorySmells({ sessions, rootSessionId, bundleFacts = 
           const prev = subagentsPerStep.get(k)
           // claim 复核批次判型（BUG-499/500）：synthesis §5 的「串行逐批」只管辖 claim 复核批次；
           // Wave 并行的证据派发（plan 的 Wave 分组）是设计，不在此判据。
-          const preset = String(args?.agent_preset ?? args?.preset ?? args?.role ?? '').trim().toLowerCase()
+          const preset = firstTextOf(args.agent_preset, args.preset, args.role).trim().toLowerCase()
           const batchLike = preset !== 'analyst' && preset !== 'scout'
-            && /claim|复核|裁决|verdict|批次/i.test(JSON.stringify(args ?? {}))
+            && /claim|复核|裁决|verdict|批次/i.test(JSON.stringify(args))
           subagentsPerStep.set(k, { step, count: (prev?.count ?? 0) + 1, batchLikes: (prev?.batchLikes ?? 0) + (batchLike ? 1 : 0) })
         }
         if (name === 'write' || name === 'edit') {
-          const fp = String(args.file_path ?? args.path ?? '')
+          const fp = firstTextOf(args.file_path, args.path)
           if (isRoot && /(?:^|\/)(?:findings|final)\.md$/.test(fp) && !loadedSkills.has('synthesis')) missingSkillKinds.add('synthesis')
           if (!isRoot && /(?:^|\/)evidence\/[^/]+\.md$/.test(fp) && !loadedSkills.has('evidence-extraction')) missingSkillKinds.add('evidence')
           if (!isRoot && /(?:^|\/)review\.md$/.test(fp) && !loadedSkills.has('adversarial-review')) missingSkillKinds.add('review')
@@ -343,7 +352,7 @@ export function detectTrajectorySmells({ sessions, rootSessionId, bundleFacts = 
         if (name === 'team_task_create') {
           taskCounter += 1
           const tid = `task-${taskCounter}`
-          toolTasks.set(tid, { subject: String(args.subject ?? tid), status: 'pending' })
+          toolTasks.set(tid, { subject: typeof args.subject === 'string' ? args.subject : tid, status: 'pending' })
         } else if (name === 'team_task_update' && typeof args.task_id === 'string') {
           const prev = toolTasks.get(args.task_id) ?? { subject: args.task_id, status: 'pending' }
           if (args.action === 'claim' || args.action === 'reassign') prev.status = 'in_progress'
@@ -359,14 +368,14 @@ export function detectTrajectorySmells({ sessions, rootSessionId, bundleFacts = 
         }
       } else if (ev.type === 'tool/result') {
         const message = recordOf(ev.data?.message)
-        const callId = String(ev.data?.callId ?? message?.toolCallId ?? '')
+        const callId = firstTextOf(ev.data?.callId, message?.toolCallId)
         const call = callsById.get(callId)
         const txt = contentText(message?.content)
         const eventStep = ev.data?.step
         const step = call?.step ?? (typeof eventStep === 'number' ? eventStep : undefined)
 
         if (call !== undefined && call.name === 'web_fetch') {
-          const url = String(call.args.url ?? '')
+          const url = textOf(call.args.url)
           const elapsed = call.time !== null && typeof ev.time === 'number' ? ev.time - call.time : null
           if (/Error:\s*web fetch aborted/i.test(txt)) {
             const nearLocalTimeout = elapsed !== null && elapsed >= localTimeoutMs - 1000 && elapsed <= localTimeoutMs + 3000
@@ -394,7 +403,7 @@ export function detectTrajectorySmells({ sessions, rootSessionId, bundleFacts = 
         }
 
         if (/FS_STALE_VERSION|file changed since it was read|file has not been read/i.test(txt)) {
-          const target = String(call?.args.file_path ?? call?.args.path ?? '')
+          const target = call === undefined ? '' : firstTextOf(call.args.file_path, call.args.path)
           smells.push({
             code: 'write-conflict',
             severity: 'warn',
@@ -487,7 +496,7 @@ export function sliceDeepResearchWebLog(text: string, window: { startMs?: number
   const startMs = typeof window.startMs === 'number' ? window.startMs - 5_000 : null
   const endMs = typeof window.endMs === 'number' ? window.endMs + 5_000 : null
   const out: string[] = []
-  for (const rawLine of String(text ?? '').split('\n')) {
+  for (const rawLine of text.split('\n')) {
     if (!rawLine.includes('[deep-research:')) continue
     const iso = /\b(\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:?\d{2})?)\b/.exec(rawLine)?.[1]
     if (iso && startMs !== null && endMs !== null) {

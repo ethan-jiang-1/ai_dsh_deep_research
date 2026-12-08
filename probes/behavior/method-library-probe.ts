@@ -95,7 +95,7 @@ Q3: 用户点名的『领域地图』在不在库里？你打算怎么处理？`
 const runSingleTrial = async (runIndex: number) => {
   let failures = 0
   const msgs: string[] = []
-  const pass = (m: string) => console.log(`  [run ${runIndex}] PASS ${m}`)
+  const pass = (m: string) => { console.log(`  [run ${runIndex}] PASS ${m}`) }
   const fail = (m: string) => { failures += 1; msgs.push(m); console.log(`  [run ${runIndex}] FAIL ${m}`) };
 
   rmSync(WS, { recursive: true, force: true })
@@ -126,11 +126,19 @@ const runSingleTrial = async (runIndex: number) => {
       await sleep(POLL_MS)
       const log = readSessionLog(sessionId)
       const parts: string[] = []
-      for (const line of String(log ?? '').split('\n')) {
+      for (const line of log.split('\n')) {
         if (!line.includes('"assistant/message"')) continue
         try {
-          for (const blk of JSON.parse(line).data?.message?.content ?? []) {
-            if (blk.type === 'text' && blk.text) parts.push(blk.text)
+          const event: unknown = JSON.parse(line)
+          const data = isRecord(event) ? event.data : undefined
+          const message = isRecord(data) ? data.message : undefined
+          const content: unknown = isRecord(message) ? message.content : undefined
+          if (!Array.isArray(content)) continue
+          const blocks: readonly unknown[] = content
+          for (const blk of blocks) {
+            if (!isRecord(blk) || blk.type !== 'text') continue
+            const blockText = blk.text
+            if (typeof blockText === 'string' && blockText !== '') parts.push(blockText)
           }
         } catch { /* 畸形行跳过 */ }
       }
@@ -185,4 +193,4 @@ const main = async () => {
   process.exit(summary.allPassed ? 0 : 1)
 };
 
-main().catch((e) => { console.error('method-library-probe: 异常', e); process.exit(1) });
+main().catch((e: unknown) => { console.error('method-library-probe: 异常', e); process.exit(1) });

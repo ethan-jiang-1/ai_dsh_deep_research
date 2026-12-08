@@ -24,7 +24,16 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..')
 const PACK = join(ROOT, 'packages', 'deep-research-pack')
 const DIST = join(ROOT, '_dist')
 const sha256 = (buf: Buffer): string => createHash('sha256').update(buf).digest('hex')
-const readJson = (rel: string): { version: string } => JSON.parse(readFileSync(join(ROOT, rel), 'utf8'))
+/** 外部 JSON 边界：只认对象，其余（null/原始值）= 缺席。 */
+const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null
+/** 读 `package.json` 的 version（缺 version 字符串 = fail-loud，不静默降级）。 */
+const readJsonVersion = (rel: string): string => {
+  const parsed: unknown = JSON.parse(readFileSync(join(ROOT, rel), 'utf8'))
+  if (!isRecord(parsed) || typeof parsed.version !== 'string') {
+    throw new Error(`release-check: ${rel} 缺 version 字符串`)
+  }
+  return parsed.version
+}
 const git = (args: readonly string[]) => spawnSync('git', args, { cwd: ROOT, encoding: 'utf8' })
 
 const parseManualVersion = (text: string): string | null => text.match(/\|\s*版本\s*\|\s*([0-9]+\.[0-9]+\.[0-9]+)\s*\|/)?.[1] ?? null
@@ -44,10 +53,8 @@ function main(argv = process.argv.slice(2)) {
     return 2
   }
 
-  const rootPkg = readJson('package.json')
-  const packPkg = readJson('packages/deep-research-pack/package.json')
-  const rootVersion = rootPkg.version
-  const packVersion = packPkg.version
+  const rootVersion = readJsonVersion('package.json')
+  const packVersion = readJsonVersion('packages/deep-research-pack/package.json')
 
   const anchorInput = collectReleaseAnchorInput({
     rootVersion,
@@ -100,7 +107,8 @@ function main(argv = process.argv.slice(2)) {
   let artifactFresh = null
   if (existsSync(manifestPath)) {
     try {
-      manifestSha = JSON.parse(readFileSync(manifestPath, 'utf8')).artifactSha256 ?? null
+      const manifest: unknown = JSON.parse(readFileSync(manifestPath, 'utf8'))
+      manifestSha = isRecord(manifest) && typeof manifest.artifactSha256 === 'string' ? manifest.artifactSha256 : null
     } catch {
       manifestSha = null
     }

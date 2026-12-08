@@ -136,7 +136,7 @@ export interface TrackedFilesOptions {
 export function trackedFiles({ gate, glob, exclude, emptyMsg }: TrackedFilesOptions): Array<{ rel: string; text: string }> | null {
   const r = gitOnce(['-c', 'core.quotepath=false', 'ls-files', ...(glob ? [glob] : [])])
   if (r.status !== 0) {
-    fail(gate, `git ls-files 不可用（${String(r.stderr).slice(0, 120)}）——本门禁覆盖面依赖仓库态，fail-loud`)
+    fail(gate, `git ls-files 不可用（${r.stderr.slice(0, 120)}）——本门禁覆盖面依赖仓库态，fail-loud`)
     return null
   }
   const files = r.stdout.split('\n').filter(Boolean).filter(f => !(exclude ?? (() => false))(f))

@@ -57,7 +57,7 @@ export function sessionsOfBundle(
   }
   const sessions = [...byId.values()]
     .sort((a, b) => (b.presented - a.presented) || a.sessionId.localeCompare(b.sessionId))
-  return { slug: String(slug ?? '').replace(/^drt_/, ''), logs: scan.logs ?? 0, sessions }
+  return { slug: slug.replace(/^drt_/, ''), logs: scan.logs ?? 0, sessions }
 }
 
 // ── 带缓存的反查（12s → 秒级；2026-10-28 Phase B）────────────────────────────────
@@ -131,7 +131,7 @@ const isCacheShape = (value: unknown): value is BundleSessionsCache => {
 export function sessionsOfBundleCached(sessionsRoot: string, slug: string, opts: BundleSessionsCachedOptions = {}) {
   const { readLog, cachePath, useCache = true, roots } = opts
   if (typeof readLog !== 'function') throw new Error('sessionsOfBundleCached 需要 readLog（解压失败策略归调用方）')
-  const bare = String(slug ?? '').replace(/^drt_/, '')
+  const bare = slug.replace(/^drt_/, '')
   // roots 可显式限定扫描面（CLI 默认只扫 research-workspace 组——run 会话必落该组，见 --group）；
   // 不传 = 扫整根（语义与 sessionsOfBundle 一致）。
   const logs = (Array.isArray(roots) && roots.length > 0 ? roots : [sessionsRoot]).flatMap(r => walkLogs(r))
@@ -166,7 +166,7 @@ export function sessionsOfBundleCached(sessionsRoot: string, slug: string, opts:
     if (!Array.isArray(facts.slugs) || !facts.slugs.includes(bare)) continue
     const sessionId = basename(dirname(path))
     const group = basename(dirname(dirname(path)))
-    const presented = (facts.presented ?? []).filter(p => pathRe.test(String(p?.path ?? ''))).length
+    const presented = facts.presented.filter(p => pathRe.test(p.path)).length
     const cur = byId.get(sessionId) ?? { sessionId, group, presented: 0 }
     cur.presented += presented
     byId.set(sessionId, cur)

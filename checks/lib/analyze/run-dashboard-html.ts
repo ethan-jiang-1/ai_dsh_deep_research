@@ -18,8 +18,16 @@ export interface DashboardHtmlModel extends RunModel {
   guiBase?: string | null | undefined
 }
 
+/** `unknown` → 文本：字符串原样；原始值走 `String`；null/undefined 空串；对象显式 JSON 序列化。 */
+const textOf = (value: unknown): string => {
+  if (typeof value === 'string') return value
+  if (typeof value === 'number' || typeof value === 'boolean' || typeof value === 'bigint') return String(value)
+  if (value === null || value === undefined) return ''
+  return JSON.stringify(value)
+}
+
 const esc = (s: unknown): string =>
-  String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
+  textOf(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
 
 const distLine = (d: { A: number; B: number; C: number; D: number }): string => `A:${d.A} B:${d.B} C:${d.C} D:${d.D}`
 
@@ -81,7 +89,7 @@ function renderBanners(model: DashboardHtmlModel): string {
   const out: string[] = []
   const link = model.guiBase ? ` · <a href="${esc(model.guiBase)}" target="_blank">打开 web GUI</a>` : ''
   for (const w of model.hitlWait ?? []) {
-    out.push(`<p class="banner wait">⏳ 等你拍板（HITL）——会话 ${esc(w.session)}（自 ${esc(String(w.since).slice(11, 19))} 挂起）${link}</p>`)
+    out.push(`<p class="banner wait">⏳ 等你拍板（HITL）——会话 ${esc(w.session)}（自 ${esc(w.since.slice(11, 19))} 挂起）${link}</p>`)
   }
   if (model.silentZone) out.push('<p class="banner silent">静默自主区——角色在干活，无需等待</p>')
   return out.join('')
@@ -94,8 +102,8 @@ function renderScenes(model: DashboardHtmlModel): string {
     .map((s, i) => {
       const cur = s.dir === model.runDir ? ' class="cur"' : ''
       const lead = i === 0 && s.dir === model.runDir ? '● ' : i === 0 ? '○ ' : ''
-      const badge = s.state?.lastStep ? STEP_LABELS[s.state.lastStep] ?? s.state.lastStep : '未开始'
-      return `<tr${cur}><td>${lead}${esc(s.slug)}</td><td><span class="tag ${s.kind === 'drt' ? 'dig' : 'exc'}">${esc(s.label)}</span></td><td>${badge}（${s.state?.done ?? 0}/7）</td><td>${esc(new Date(s.mtimeMs).toISOString().slice(11, 19))}</td></tr>`
+      const badge = s.state.lastStep ? STEP_LABELS[s.state.lastStep] ?? s.state.lastStep : '未开始'
+      return `<tr${cur}><td>${lead}${esc(s.slug)}</td><td><span class="tag ${s.kind === 'drt' ? 'dig' : 'exc'}">${esc(s.label)}</span></td><td>${badge}（${s.state.done}/7）</td><td>${esc(new Date(s.mtimeMs).toISOString().slice(11, 19))}</td></tr>`
     })
     .join('')
   return `<h2>run 场清单（多场扫描）</h2><table><tr><th>场</th><th>类型</th><th>进度</th><th>最后修改</th></tr>${rows}</table>`

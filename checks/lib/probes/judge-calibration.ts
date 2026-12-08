@@ -147,6 +147,14 @@ export interface ParsedCriticVerdict {
   reason: string
 }
 
+/** 未类型化字段的字符串面：字符串直取；标量显式 String；对象按 JSON 序列化（不落 `[object Object]`）。 */
+function textOf(value: unknown): string {
+  if (typeof value === 'string') return value
+  if (value === null || value === undefined) return ''
+  if (typeof value === 'number' || typeof value === 'boolean' || typeof value === 'bigint') return String(value)
+  return JSON.stringify(value)
+}
+
 /** positive 类判定（应拒/降级）的类型谓词。 */
 function isRejectVerdict(value: string): value is 'partially_supported' | 'unsupported' | 'unverifiable' {
   return POSITIVE_VERDICTS.has(value)
@@ -199,7 +207,9 @@ export function agrestiCoullCi95(nTotal: number, kSuccess: number): AgrestiCoull
  * @param opts.minYoudenJ Youden J 阈值（缺省取 DEFAULT_CALIBRATION_THRESHOLDS）。
  */
 export function confusionMatrixMetrics(samples: readonly CalibrationSample[], opts: { minYoudenJ?: number | undefined } = {}): ConfusionMetrics {
-  if (!Array.isArray(samples) || samples.length === 0) {
+  // 元素形状在下面逐条 fail-loud 校验（外部批次可能来自 JSON）：先把面收成 unknown，不 cast。
+  const rows: readonly unknown[] = samples
+  if (rows.length === 0) {
     throw new TypeError('samples 必须是非空数组')
   }
   const minYoudenJ = opts.minYoudenJ ?? DEFAULT_CALIBRATION_THRESHOLDS.minYoudenJ
@@ -209,26 +219,30 @@ export function confusionMatrixMetrics(samples: readonly CalibrationSample[], op
   let tn = 0
   let fn = 0
 
-  for (const s of samples) {
-    if (!s || typeof s.case_id !== 'string' || s.case_id.trim() === '') {
+  for (const row of rows) {
+    const record = row !== null && typeof row === 'object' ? row : null
+    const caseId = record !== null && 'case_id' in record ? record.case_id : undefined
+    if (typeof caseId !== 'string' || caseId.trim() === '') {
       throw new TypeError('sample.case_id 必须是非空字符串')
     }
-    if (seen.has(s.case_id)) {
-      throw new TypeError(`sample.case_id 重复：${s.case_id}`)
+    if (seen.has(caseId)) {
+      throw new TypeError(`sample.case_id 重复：${caseId}`)
     }
-    seen.add(s.case_id)
-    if (typeof s.expected_reject !== 'boolean' || typeof s.judge_reject !== 'boolean') {
-      throw new TypeError(`${s.case_id}: expected_reject 与 judge_reject 必须是布尔值`)
+    seen.add(caseId)
+    const expectedReject = record !== null && 'expected_reject' in record ? record.expected_reject : undefined
+    const judgeReject = record !== null && 'judge_reject' in record ? record.judge_reject : undefined
+    if (typeof expectedReject !== 'boolean' || typeof judgeReject !== 'boolean') {
+      throw new TypeError(`${caseId}: expected_reject 与 judge_reject 必须是布尔值`)
     }
-    if (s.expected_reject && s.judge_reject) tp += 1
-    else if (!s.expected_reject && s.judge_reject) fp += 1
-    else if (!s.expected_reject && !s.judge_reject) tn += 1
+    if (expectedReject && judgeReject) tp += 1
+    else if (!expectedReject && judgeReject) fp += 1
+    else if (!expectedReject && !judgeReject) tn += 1
     else fn += 1
   }
 
   const nPos = tp + fn
   const nNeg = tn + fp
-  const n = samples.length
+  const n = rows.length
   if (nPos === 0 || nNeg === 0) {
     return {
       status: 'FAIL_DEGENERATE',
@@ -362,7 +376,7 @@ export function runJudgeCalibrationSelfChecks(cases: readonly { case_id: string,
     && alwaysReject.tnr === 0
     && alwaysReject.youdenJ === 0
     && alwaysReject.action === 'REJECT_FALLBACK_HUMAN_OR_CODE'
-  const cancelCaught = antiCancel.pass === false
+  const cancelCaught = !antiCancel.pass
     && antiCancel.deltaJ === 0
     && antiCancel.reasons.includes('DELTA_TPR_DRIFT_EXCEEDED')
     && antiCancel.reasons.includes('DELTA_TNR_DRIFT_EXCEEDED')
@@ -377,10 +391,10 @@ export function runJudgeCalibrationSelfChecks(cases: readonly { case_id: string,
  * 构造 `@deepseek-ai/dsh-llm-pi-ai` 异源评委 Cordis patch YAML（与 deepseek-official 并行挂载、不覆盖原路由）。
  */
 export function buildPiAiJudgeOverlay(opts: PiAiJudgeOverlayOptions): string {
-  const provider = String(opts?.provider ?? '').trim()
-  const model = String(opts?.model ?? '').trim()
+  const provider = opts.provider.trim()
+  const model = opts.model.trim()
   if (!/^[a-z0-9][a-z0-9-]*$/.test(provider)) {
-    throw new TypeError(`pi-ai provider id 非法：${JSON.stringify(opts?.provider)}`)
+    throw new TypeError(`pi-ai provider id 非法：${JSON.stringify(opts.provider)}`)
   }
   if (provider === 'deepseek-official') {
     throw new RangeError('llm-pi-ai route collision: 不能复用保留路由 deepseek-official，请使用异源 provider key（如 openrouter/openai/anthropic）')
@@ -388,9 +402,9 @@ export function buildPiAiJudgeOverlay(opts: PiAiJudgeOverlayOptions): string {
   if (model === '') {
     throw new TypeError('pi-ai model 必须是非空字符串')
   }
-  const apiKeyEnv = opts.apiKeyEnv ? String(opts.apiKeyEnv).trim() : ''
-  const api = opts.api ? String(opts.api).trim() : ''
-  const baseURL = opts.baseURL ? String(opts.baseURL).trim() : ''
+  const apiKeyEnv = opts.apiKeyEnv ? opts.apiKeyEnv.trim() : ''
+  const api = opts.api ? opts.api.trim() : ''
+  const baseURL = opts.baseURL ? opts.baseURL.trim() : ''
 
   const lines = [
     '# Generated heterogeneous judge overlay (@deepseek-ai/dsh-llm-pi-ai)',
@@ -442,7 +456,7 @@ export function buildCalibrationBatchPrompt(batchCases: readonly CalibrationBatc
  * 从 Critic 输出文本中严格解析校准批 JSON 裁决数组（允许外层单层 ```json 围栏；漏报/重复/未知 verdict 一律报错）。
  */
 export function parseCriticBatchVerdicts(rawText: string, expectedIds: readonly string[]): Map<string, ParsedCriticVerdict> {
-  const trimmed = String(rawText ?? '').trim()
+  const trimmed = rawText.trim()
   const fence = /^```(?:json)?\s*\r?\n([\s\S]*?)\r?\n```\s*$/i.exec(trimmed)
   let jsonCandidate = fence ? (fence[1] ?? '').trim() : trimmed
   if (!jsonCandidate.startsWith('[')) {
@@ -450,22 +464,23 @@ export function parseCriticBatchVerdicts(rawText: string, expectedIds: readonly 
     const end = jsonCandidate.lastIndexOf(']')
     if (start !== -1 && end > start) jsonCandidate = jsonCandidate.slice(start, end + 1)
   }
-  const parsed = JSON.parse(jsonCandidate)
+  const parsed: unknown = JSON.parse(jsonCandidate)
   if (!Array.isArray(parsed)) throw new TypeError('Critic 校准输出必须为 JSON 数组')
+  const rows: readonly unknown[] = parsed
 
   const expectedSet = new Set(expectedIds)
   const out = new Map<string, ParsedCriticVerdict>()
-  for (const row of parsed) {
-    if (!row || typeof row !== 'object') throw new TypeError('Critic 校准项必须是对象')
-    const id = String(row.claim_id ?? '').trim()
+  for (const row of rows) {
+    if (row === null || typeof row !== 'object') throw new TypeError('Critic 校准项必须是对象')
+    const id = textOf('claim_id' in row ? row.claim_id : undefined).trim()
     if (!expectedSet.has(id)) throw new TypeError(`Critic 返回未知或批外 claim_id: ${id}`)
     if (out.has(id)) throw new TypeError(`Critic 返回重复 claim_id: ${id}`)
-    const norm = normalizeJudgeVerdict(row.verdict)
+    const norm = normalizeJudgeVerdict('verdict' in row ? row.verdict : undefined)
     out.set(id, {
       claim_id: id,
       verdict: norm.verdict,
       shouldReject: norm.shouldReject,
-      reason: String(row.reason ?? ''),
+      reason: textOf('reason' in row ? row.reason : undefined),
     })
   }
   const missing = expectedIds.filter(id => !out.has(id))

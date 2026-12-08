@@ -11,7 +11,26 @@ import { checkScope, declarationName } from './export-jsdoc-scan.ts'
 
 function exportedTargets(value: unknown): string[] {
   if (typeof value === 'string') return [value]
-  if (!value || typeof value !== 'object') return []
+  if (Array.isArray(value)) {
+    const items: readonly unknown[] = value
+    return items.flatMap(exportedTargets)
+  }
+  if (!isRecord(value)) return []
+  return Object.values(value).flatMap(exportedTargets)
+}
+
+/** 解析后的对象守卫（package.json 形状不可信：逐字段判类型，不猜、不 cast）。 */
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+}
+
+/** `exports` 字段的目标串：对象取 values、数组取元素（其余形态 → 空表，仍按受限包处理）。 */
+function exportTargetsOf(value: unknown): string[] {
+  if (Array.isArray(value)) {
+    const items: readonly unknown[] = value
+    return items.flatMap(exportedTargets)
+  }
+  if (!isRecord(value)) return []
   return Object.values(value).flatMap(exportedTargets)
 }
 
@@ -31,6 +50,14 @@ function resolveSourceEntry(scanRoot: string, packageDir: string, target: string
     if (existsSync(resolve(scanRoot, rel))) return rel
   }
   return undefined
+}
+
+/**
+ * 声明所属源文件：类型上非空，但合成节点在运行时仍可能缺席——
+ * 走函数边界保留运行时判空（缺席即跳过，不猜也不崩），而不是信任类型。
+ */
+function sourceFileOf(declaration: ts.Declaration): ts.SourceFile | undefined {
+  return declaration.getSourceFile()
 }
 
 function discoverPackageDirs(scanRoot: string): string[] {
@@ -80,11 +107,13 @@ function restrictedPublicNames(
   for (const packageDir of packageDirs) {
     const manifestPath = resolve(scanRoot, packageDir, 'package.json')
     if (!existsSync(manifestPath)) continue
-    const manifest = JSON.parse(readFileSync(manifestPath, 'utf8'))
-    if (!manifest.exports || manifest.exports['./src/*'] !== undefined) continue
+    const manifest: unknown = JSON.parse(readFileSync(manifestPath, 'utf8'))
+    const exportsField: unknown = isRecord(manifest) ? manifest.exports : undefined
+    if (!exportsField) continue
+    if (isRecord(exportsField) && exportsField['./src/*'] !== undefined) continue
     restrictedPackages.add(packageDir)
     const entries = new Set<string>()
-    for (const target of Object.values(manifest.exports).flatMap(exportedTargets)) {
+    for (const target of exportTargetsOf(exportsField)) {
       const resolved = resolveSourceEntry(scanRoot, packageDir, target)
       if (resolved !== undefined) {
         entries.add(resolved)
@@ -118,8 +147,8 @@ function restrictedPublicNames(
           }
           continue
         }
-        const sf = declaration.getSourceFile()
-        if (!sf) continue
+        const sf = sourceFileOf(declaration)
+        if (sf === undefined) continue
         const rel = relative(scanRoot, sf.fileName).split(sep).join('/')
         if (ts.isExportAssignment(declaration) || symIsDefault) addName(rel, 'default')
         const declName = declarationName(declaration)

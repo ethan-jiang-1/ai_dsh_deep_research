@@ -31,7 +31,68 @@ import { insertedRowIdsOf, packSpecifiersOf } from '../lib/repo/shipped-surface.
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..')
 const PACK = join(ROOT, 'packages', 'deep-research-pack')
 const PROFILE = 'lifecycle'
-const pkg = JSON.parse(readFileSync(join(PACK, 'package.json'), 'utf8'))
+/** 生命周期面读取的 package.json 字段（其余字段不参与判据）。 */
+interface LifecycleManifest {
+  version: string
+  engines?: { dsh?: string }
+  dsh?: { bundle?: { patch?: readonly string[] } }
+  peerDependencies?: Readonly<Record<string, string>>
+}
+
+/** JSON 记录守卫（package.json / 探针输出不可信：只判顶层对象，字段逐项判）。 */
+function isRecordValue(value: unknown): value is Record<string, unknown> {
+  return value !== null && typeof value === 'object' && !Array.isArray(value)
+}
+
+/** 字符串数组判定（非数组/含非字符串元素 → false）。 */
+function isStringArray(value: unknown): value is readonly string[] {
+  if (!Array.isArray(value)) return false
+  const rows: readonly unknown[] = value
+  return rows.every(row => typeof row === 'string')
+}
+
+/** `JSON.parse(package.json)` → 生命周期面；形态不符 → null（调用方 NOT-RUN，fail-loud）。 */
+function lifecycleManifestOf(value: unknown): LifecycleManifest | null {
+  if (!isRecordValue(value)) return null
+  const version: unknown = value.version
+  if (typeof version !== 'string') return null
+  const manifest: LifecycleManifest = { version }
+  const engines: unknown = value.engines
+  if (engines !== undefined) {
+    if (!isRecordValue(engines)) return null
+    const dshVersion: unknown = engines.dsh
+    if (dshVersion !== undefined && typeof dshVersion !== 'string') return null
+    manifest.engines = dshVersion === undefined ? {} : { dsh: dshVersion }
+  }
+  const dshSection: unknown = value.dsh
+  if (dshSection !== undefined) {
+    if (!isRecordValue(dshSection)) return null
+    const bundle: unknown = dshSection.bundle
+    if (bundle !== undefined) {
+      if (!isRecordValue(bundle)) return null
+      const patch: unknown = bundle.patch
+      if (patch === undefined) manifest.dsh = { bundle: {} }
+      else if (isStringArray(patch)) manifest.dsh = { bundle: { patch } }
+      else return null
+    }
+  }
+  const peerDependencies: unknown = value.peerDependencies
+  if (peerDependencies !== undefined) {
+    if (!isRecordValue(peerDependencies)) return null
+    const peers: Record<string, string> = {}
+    for (const key of Object.keys(peerDependencies)) {
+      const peerVersion: unknown = peerDependencies[key]
+      if (typeof peerVersion !== 'string') return null
+      peers[key] = peerVersion
+    }
+    manifest.peerDependencies = peers
+  }
+  return manifest
+}
+
+const pkgJson: unknown = JSON.parse(readFileSync(join(PACK, 'package.json'), 'utf8'))
+const pkg = lifecycleManifestOf(pkgJson)
+if (pkg === null) { console.error('lifecycle.entry: package.json 形态不符（version / engines.dsh / dsh.bundle.patch / peerDependencies）'); process.exit(2) }
 const PACK_YAMLS = (pkg.dsh?.bundle?.patch ?? []).map((rel: string) => readFileSync(join(PACK, rel), 'utf8'))
 const EXPECTED_SPECS = packSpecifiersOf(PACK_YAMLS)
 const EXPECTED_ROWS = insertedRowIdsOf(PACK_YAMLS)
@@ -45,6 +106,45 @@ const check = (name: string, ok: boolean, detail = ''): void => {
 }
 const notRun = (reason: string): never => { console.error(`lifecycle.entry: NOT-RUN — ${reason}`); process.exit(2) }
 const tail = (r: { stdout?: string | null; stderr?: string | null }): string => `${r.stdout ?? ''}${r.stderr ?? ''}`.trim().split('\n').slice(-6).join('\n')
+
+/** 记录字段（非对象/字段缺席 → undefined）。 */
+const fieldOf = (value: unknown, key: string): unknown =>
+  value !== null && typeof value === 'object' && key in value ? Reflect.get(value, key) : undefined
+
+/** 读 JSON 文件并收窄为记录（探针/清单 JSON；顶层非对象 = 本件 bug，fail-loud）。 */
+function readJsonRecord(path: string): Record<string, unknown> {
+  const value: unknown = JSON.parse(readFileSync(path, 'utf8'))
+  if (!isRecordValue(value)) throw new TypeError(`lifecycle.entry: ${path} 顶层不是 JSON 对象`)
+  return value
+}
+
+/** profile 清单的 bundle 名清单（`dsh.profile.bundles`；非字符串条目跳过）。 */
+function bundleNamesOf(manifest: unknown): string[] {
+  const bundles: unknown = fieldOf(fieldOf(fieldOf(manifest, 'dsh'), 'profile'), 'bundles')
+  if (!Array.isArray(bundles)) return []
+  const rows: readonly unknown[] = bundles
+  return rows.filter((row): row is string => typeof row === 'string')
+}
+
+/** 探针 apply 观察记录（应用期 calls + 返回的 disposer 数）。 */
+interface ApplyObservation {
+  calls: readonly string[]
+  disposers: number
+}
+
+/** 观察记录守卫（calls 全字符串 + disposers 数字）。 */
+function isApplyObservation(value: unknown): value is ApplyObservation {
+  if (!isRecordValue(value)) return false
+  const calls: unknown = value.calls
+  const disposers: unknown = value.disposers
+  if (!Array.isArray(calls)) return false
+  if (typeof disposers !== 'number' || !Number.isFinite(disposers)) return false
+  const rows: readonly unknown[] = calls
+  return rows.every(row => typeof row === 'string')
+}
+
+/** 显示面 meta 的本地化场内字段（readPluginMeta 返回形状；章节/字段缺席 → undefined）。 */
+const localizedOf = (meta: unknown, section: string): unknown => fieldOf(fieldOf(meta, section), 'zh')
 
 const version = spawnSync(dsh, ['--version'], { encoding: 'utf8' })
 if (version.status !== 0) notRun(`找不到 dsh（${dsh}）；用 DSH_BIN 指定`)
@@ -62,7 +162,7 @@ if (allowStale) {
   console.log('lifecycle.entry: --allow-stale——跳过 tarball 新鲜度检查（显式旧产物覆盖）')
 } else {
   const listing = spawnSync('tar', ['-tzf', tarball], { encoding: 'utf8' })
-  const tarballEntries = String(listing.stdout ?? '').split('\n')
+  const tarballEntries = listing.stdout.split('\n')
     .filter(entry => entry.startsWith('package/') && !entry.endsWith('/'))
   const freshness = artifactFreshness(tarball, packInputRoots(PACK), {
     manifestPath: join(ROOT, '_dist', 'build-manifest.json'),
@@ -85,14 +185,14 @@ const parsed = (() => {
 if (parsed !== undefined) {
   check('① parseMarketIndex 通过', true)
   check('① staged 索引无安装条目', parsed.plugins.length === 0, `plugins=${parsed.plugins.length}；npm 未发布时不得列 source=npm 条目`)
-  const descEn = typeof parsed.description === 'object' && parsed.description !== null ? String(parsed.description.en ?? '') : ''
+  const descEn = typeof parsed.description === 'object' ? parsed.description.en : ''
   check('① staged 文案在场', /staged/i.test(descEn), descEn)
 }
 
 // ② tarball 形状：locale/icon 在，sourcemap 不在（内容判据由 export-dist 与 pack-manifest 前置保证）。
 const listing = spawnSync('tar', ['-tzf', tarball], { encoding: 'utf8' })
-const entries = String(listing.stdout ?? '').split('\n').filter(Boolean)
-check('② tarball 可列出', listing.status === 0 && entries.length > 0, String(listing.stderr ?? '').slice(0, 400))
+const entries = listing.stdout.split('\n').filter(Boolean)
+check('② tarball 可列出', listing.status === 0 && entries.length > 0, listing.stderr.slice(0, 400))
 check('② tarball 带 locale + icon', ['package/locale/en.json', 'package/locale/zh.json', 'package/icon.svg'].every(e => entries.includes(e)),
   entries.filter(e => /locale|icon/.test(e)).join(', '))
 check('② tarball 无 sourcemap', entries.every(e => !e.endsWith('.js.map')), entries.filter(e => e.endsWith('.map')).slice(0, 3).join(', '))
@@ -264,13 +364,13 @@ try {
   check('③ 装显示面探针', addProbe.status === 0, tail(addProbe))
 
   const dump = run(['--profile', PROFILE, '--dump-config'])
-  const dumpText = `${dump.stdout ?? ''}`
+  const dumpText = dump.stdout
   // 本包自己的行由随包 YAML 单一正本派生；0.2.2 起 `ui-agent-team` 归 dsh-web-app 原生内置。
   const ours = EXPECTED_ROWS
-  const missing = ours.filter((id) => !dumpText.includes(id ?? ''))
+  const missing = ours.filter(id => !dumpText.includes(id))
   check(`③ dump 有本包 ${ours.length} 行`, missing.length === 0, `缺：${missing.join(', ')}`)
   check('③ 0.2.2 单包即含原生 ui-agent-team（归 dsh-web-app 内置）', dumpText.includes('ui-agent-team'), '0.2.2 web-app 组合缺少原生 ui-agent-team 行')
-  check('③ dump 无 entry not found', !/patch: entry ".*" not found/.test(`${dumpText}${dump.stderr ?? ''}`), tail(dump))
+  check('③ dump 无 entry not found', !/patch: entry ".*" not found/.test(`${dumpText}${dump.stderr}`), tail(dump))
 
   const installedPack = join(home, 'profiles', PROFILE, 'node_modules', 'dsh-deep-research-pack')
   const treeBefore = treeHash(installedPack)
@@ -284,7 +384,7 @@ try {
     child.stdout.on('data', (c) => { output = (output + String(c)).slice(-128_000) })
     child.stderr.on('data', (c) => { output = (output + String(c)).slice(-128_000) })
     const started = await new Promise<boolean>((resolveStarted) => {
-      const timer = setTimeout(() => resolveStarted(false), 120_000)
+      const timer = setTimeout(() => { resolveStarted(false) }, 120_000)
       const tick = setInterval(() => {
         if (/dsh web: http:\/\/127\.0\.0\.1:\d+\/\?token=/.test(output)) { clearInterval(tick); clearTimeout(timer); resolveStarted(true) }
       }, 200)
@@ -302,29 +402,32 @@ try {
     check('④ 真启动无 did not activate / module 解析失败', !/did not activate|ERR_MODULE_NOT_FOUND/.test(output), withStartupTail(output.slice(-1500)))
     if (!existsSync(probeOut)) check('⑤ 显示面探针落盘', false, '探针没有写出结果（apply 没跑或 readPluginMeta 抛错）')
     else {
-      const result = JSON.parse(readFileSync(probeOut, 'utf8'))
+      const result = readJsonRecord(probeOut)
       const specs = EXPECTED_SPECS
+      const results = fieldOf(result, 'results')
       for (const spec of specs) {
-        const meta = result.results?.[spec]
-        const ok = meta?.title?.zh !== undefined && meta?.description?.zh !== undefined && String(meta?.icon ?? '').startsWith('data:image/svg+xml')
-        check(`⑤ ${spec} 有中英标题/描述/图标`, ok, String(JSON.stringify(meta)).slice(0, 300))
+        const meta = fieldOf(results, spec)
+        const icon = fieldOf(meta, 'icon')
+        const ok = localizedOf(meta, 'title') !== undefined && localizedOf(meta, 'description') !== undefined &&
+          typeof icon === 'string' && icon.startsWith('data:image/svg+xml')
+        check(`⑤ ${spec} 有中英标题/描述/图标`, ok, JSON.stringify(meta).slice(0, 300))
       }
-      const effect = result.effect ?? {}
-      const effectOk = Array.isArray(effect.calls) && effect.calls.includes('effect') &&
+      const effect: unknown = fieldOf(result, 'effect')
+      const effectOk = isApplyObservation(effect) && effect.calls.includes('effect') &&
         effect.calls.includes('variable:research_pack_root') && effect.calls.includes('context:research:manual') &&
-        Number(effect.disposers) >= 1
-      check('⑤ 装起后 content.apply 真注册 variable/context 且返回 disposer', effectOk, String(JSON.stringify(effect)).slice(0, 400))
-      const startup = result.startup ?? {}
-      const startupOk = Array.isArray(startup.calls) && startup.calls.some((call: unknown) => String(call).startsWith('workspace:')) && Number(startup.disposers) >= 1
-      check('⑤ 装起后 startup.apply 真登记工作区且返回 disposer', startupOk, String(JSON.stringify(startup)).slice(0, 400))
-      const defaults = result.defaults ?? {}
-      const defaultsOk = Array.isArray(defaults.calls) && defaults.calls.includes('context:research:defaults') &&
-        defaults.calls.includes('command:research-defaults') && Number(defaults.disposers) >= 1
-      check('⑤ 装起后 defaults.apply 真注册 context/命令且返回 disposer', defaultsOk, String(JSON.stringify(defaults)).slice(0, 400))
-      const guards = result.guards ?? {}
-      const guardsOk = Array.isArray(guards.calls) && guards.calls.includes('guard:function') &&
-        guards.calls.includes('on:tools/post-execute:function') && Number(guards.disposers) >= 1
-      check('⑤ 装起后 guards.apply 真注册 guard/post-execute 且返回 disposer', guardsOk, String(JSON.stringify(guards)).slice(0, 400))
+        effect.disposers >= 1
+      check('⑤ 装起后 content.apply 真注册 variable/context 且返回 disposer', effectOk, JSON.stringify(effect).slice(0, 400))
+      const startup: unknown = fieldOf(result, 'startup')
+      const startupOk = isApplyObservation(startup) && startup.calls.some(call => call.startsWith('workspace:')) && startup.disposers >= 1
+      check('⑤ 装起后 startup.apply 真登记工作区且返回 disposer', startupOk, JSON.stringify(startup).slice(0, 400))
+      const defaults: unknown = fieldOf(result, 'defaults')
+      const defaultsOk = isApplyObservation(defaults) && defaults.calls.includes('context:research:defaults') &&
+        defaults.calls.includes('command:research-defaults') && defaults.disposers >= 1
+      check('⑤ 装起后 defaults.apply 真注册 context/命令且返回 disposer', defaultsOk, JSON.stringify(defaults).slice(0, 400))
+      const guards: unknown = fieldOf(result, 'guards')
+      const guardsOk = isApplyObservation(guards) && guards.calls.includes('guard:function') &&
+        guards.calls.includes('on:tools/post-execute:function') && guards.disposers >= 1
+      check('⑤ 装起后 guards.apply 真注册 guard/post-execute 且返回 disposer', guardsOk, JSON.stringify(guards).slice(0, 400))
     }
   } finally {
     try { child.kill('SIGTERM') } catch {}
@@ -340,12 +443,12 @@ try {
   // ⑥ 卸载：roster 回到 base + web-app；工作区用户文件保留。
   const remove = run(['plugin', '--profile', PROFILE, 'remove', 'dsh-deep-research-pack'])
   check('⑥ remove 成功', remove.status === 0, tail(remove))
-  const manifest = JSON.parse(readFileSync(join(home, 'profiles', PROFILE, 'package.json'), 'utf8'))
-  const bundles = manifest?.dsh?.profile?.bundles ?? []
+  const manifest = readJsonRecord(join(home, 'profiles', PROFILE, 'package.json'))
+  const bundles = bundleNamesOf(manifest)
   check('⑥ roster 里本包已移除、base + web-app 仍在',
     !bundles.includes('dsh-deep-research-pack') && bundles.includes('@deepseek-ai/dsh-base') && bundles.includes('@deepseek-ai/dsh-web-app'),
     JSON.stringify(bundles))
-  check('⑥ dependency 已移除', manifest?.dependencies?.['dsh-deep-research-pack'] === undefined, JSON.stringify(manifest?.dependencies ?? {}))
+  check('⑥ dependency 已移除', fieldOf(fieldOf(manifest, 'dependencies'), 'dsh-deep-research-pack') === undefined, JSON.stringify(fieldOf(manifest, 'dependencies')))
   check('⑥ 卸载后工作区用户文件保留', readFileSync(userLibFile, 'utf8') === '# lifecycle user library\n')
 } finally {
   rmSync(home, { recursive: true, force: true })

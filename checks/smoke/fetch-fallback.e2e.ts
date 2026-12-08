@@ -25,13 +25,20 @@ import { HttpFetchProvider } from '../../vendor/dsh/packages/web/web-fetch-http/
 import { apply as applyFetchFallback } from '../../packages/deep-research-pack/src/fetch-fallback/index.ts'
 import { fetchWithFallback, withDeadline } from '../../packages/deep-research-pack/src/fetch-fallback/orchestrate.ts'
 
-function hangingResolver(_hostname, signal) {
+/** reject 只收 Error：`AbortSignal.reason` 在 @types/node 里是 any，非 Error 的 reason 收成带 cause 的 Error。 */
+function abortReasonOf(signal: AbortSignal): Error {
+  const reason: unknown = signal.reason
+  return reason instanceof Error ? reason : new Error('aborted', { cause: reason })
+}
+
+/** `resolveAddresses` 的挂起解析器：只挂到 signal abort，绝不发起真解析（零外网）。 */
+function hangingResolver(_hostname: string, signal: AbortSignal): Promise<never> {
   return new Promise((_resolve, reject) => {
     if (signal.aborted) {
-      reject(signal.reason ?? new Error('aborted'))
+      reject(abortReasonOf(signal))
       return
     }
-    signal.addEventListener('abort', () => reject(signal.reason ?? new Error('aborted')), { once: true })
+    signal.addEventListener('abort', () => { reject(abortReasonOf(signal)) }, { once: true })
   })
 }
 
@@ -51,14 +58,14 @@ async function run() {
     const url = 'https://www.reuters.com/world/china/example'
     const rescued = await fetchWithFallback({
       local: (req, sig) => local.fetch(req, sig),
-      api: async (req) => {
+      api: (req) => {
         apiCalls++
-        return {
+        return Promise.resolve({
           url: req.url,
           statusCode: 200,
           body: { kind: 'text', content: 'rescued by fallback API' },
           truncated: false,
-        }
+        })
       },
       deadline: withDeadline,
       makeError: (message, code, cause) => new WebError(message, code, cause === undefined ? undefined : { cause }),
@@ -89,14 +96,14 @@ async function run() {
 
     let apiCalls = 0
     const caller = new AbortController()
-    setTimeout(() => caller.abort(new Error('user stopped')), 25)
+    setTimeout(() => { caller.abort(new Error('user stopped')) }, 25)
 
     await assert.rejects(
       () => fetchWithFallback({
         local: (req, sig) => local.fetch(req, sig),
-        api: async () => {
+        api: () => {
           apiCalls++
-          return { url: 'https://example.com/', statusCode: 200, body: { kind: 'text', content: 'unexpected' }, truncated: false }
+          return Promise.resolve({ url: 'https://example.com/', statusCode: 200, body: { kind: 'text', content: 'unexpected' }, truncated: false })
         },
         deadline: withDeadline,
         makeError: (message, code, cause) => new WebError(message, code, cause === undefined ? undefined : { cause }),
@@ -123,7 +130,7 @@ async function run() {
     const provider = () => ({
       id: 'deepseek-fallback-fetch',
       available: () => true,
-      fetch: async () => ({ url: 'https://example.com/', statusCode: 200, body: { kind: 'text', content: 'x' }, truncated: false }),
+      fetch: () => Promise.resolve({ url: 'https://example.com/', statusCode: 200, body: { kind: 'text', content: 'x' }, truncated: false }),
     })
     const registeredIds = () => [...(ctx.web.fetchProviders?.keys?.() ?? [])]
 
@@ -181,21 +188,21 @@ async function run() {
     const ctx = new Context()
     try {
       await ctx.plugin(WebRuntime).await()
-      let currentKey = 'test-secret-022'
+      let currentKey: string | undefined = 'test-secret-022'
       ctx.provide('credentials', {
-        resolve: async () => (currentKey === undefined ? undefined : { value: currentKey }),
+        resolve: () => Promise.resolve(currentKey === undefined ? undefined : { value: currentKey }),
       })
       const fiber = ctx.plugin({
         name: 'fetch-fallback',
         inject: ['web'],
-        apply: inner => applyFetchFallback(inner, {
+        apply: (inner) => { applyFetchFallback(inner, {
           enabled: { get: () => true },
           localTimeoutMs: 2_000,
           totalBudgetMs: 5_000,
           fallbackOnStatus: [403, 429, 500, 502, 503, 504],
           apiKeyEnv: 'TEST_FETCH_FALLBACK_KEY_022',
           baseURL: `${base}/v1/tools`,
-        }),
+        }) },
       })
       await fiber.await()
       const provider = ctx.web.fetchProviders.get('deepseek-fallback-fetch')
@@ -220,7 +227,7 @@ async function run() {
 
 run().then(() => {
   process.exit(0)
-}).catch((error) => {
+}).catch((error: unknown) => {
   console.error('FAIL  fetch-fallback.e2e:', error)
   process.exit(1)
 })

@@ -6,25 +6,32 @@
 // 纯函数：不读盘；from/to 的存在性与 git 跟踪由消费门禁注入。
 export const MAX_REDIRECT_DEPTH = 10
 
+/** 外部 JSON 边界：只认对象（null/原始值/数组 = 否）。 */
+const isRecord = (value: unknown): value is Record<string, unknown> => value !== null && typeof value === 'object' && !Array.isArray(value)
+/** 账本条目的字段读取（非对象 / 缺键 = undefined；逐条 fail-loud 由本函数拥有）。 */
+const fieldOf = (value: unknown, key: string): unknown => (isRecord(value) ? value[key] : undefined)
+
 /**
- * @param {{from?: unknown, to?: unknown}[]} entries
+ * @param entries 账本条目（外部 JSON：只认 `{from, to}` 字符串；null/标量/缺字段逐条 fail-loud）
  * @returns {{map: Map<string,string>, problems: string[]}}
  */
 export function indexRedirects(
-  entries: Array<{ from?: unknown; to?: unknown }> | null | undefined,
+  entries: readonly unknown[] | null | undefined,
 ): { map: Map<string, string>; problems: string[] } {
   const map = new Map<string, string>()
   const problems: string[] = []
   for (const entry of entries ?? []) {
-    if (typeof entry?.from !== 'string' || typeof entry?.to !== 'string') {
+    const from = fieldOf(entry, 'from')
+    const to = fieldOf(entry, 'to')
+    if (typeof from !== 'string' || typeof to !== 'string') {
       problems.push('重定向登记簿条目缺 from/to 字符串')
       continue
     }
-    if (map.has(entry.from)) {
-      problems.push(`重定向登记簿重复 from：${entry.from}（每条旧路径只许一条）`)
+    if (map.has(from)) {
+      problems.push(`重定向登记簿重复 from：${from}（每条旧路径只许一条）`)
       continue
     }
-    map.set(entry.from, entry.to)
+    map.set(from, to)
   }
   return { map, problems }
 }

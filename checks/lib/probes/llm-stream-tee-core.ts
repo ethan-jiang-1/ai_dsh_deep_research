@@ -40,6 +40,14 @@ function isHeaderEntrySource(value: unknown): value is HeaderEntrySource {
   return value !== null && typeof value === 'object' && 'entries' in value && typeof value.entries === 'function'
 }
 
+/** plain object 守卫（数组不算：头的抄写面只认字符串键值对）。 */
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return value !== null && typeof value === 'object' && !Array.isArray(value)
+}
+
+/** 头值 → 文本：字符串原样，其余走 JSON 序列化（返回类型声明 `Record<string, string>` 的诚实化）。 */
+const headerTextOf = (value: unknown): string => (typeof value === 'string' ? value : JSON.stringify(value ?? ''))
+
 /**
  * 凭据头脱敏：authorization / x-api-key（大小写不敏感）→ 保留 scheme 词与末 4 位，
  * 其余头原样；返回纯对象（Headers 实例或 plain object 均可入）。
@@ -51,9 +59,10 @@ export function redactHeaders(headers: unknown): Record<string, string> {
     for (const [key, value] of headers.entries()) out[key] = REDACT_KEYS.includes(key.toLowerCase()) ? mask(value) : value
     return out
   }
-  if (headers === null || typeof headers !== 'object') return out
+  if (!isRecord(headers)) return out
   for (const [key, value] of Object.entries(headers)) {
-    out[key] = REDACT_KEYS.includes(key.toLowerCase()) ? mask(value) : value
+    const text = headerTextOf(value)
+    out[key] = REDACT_KEYS.includes(key.toLowerCase()) ? mask(text) : text
   }
   return out
 }

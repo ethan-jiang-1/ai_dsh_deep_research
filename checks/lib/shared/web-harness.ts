@@ -67,7 +67,7 @@ export function bootWeb({
   const child = spawn(process.execPath, argv, { cwd, env, stdio: ['ignore', 'pipe', 'pipe'], detached })
   return waitForWebBanner(child, { port, profile, timeoutMs, tailChars })
     .then(({ token, output }) => ({ child, token, output }))
-    .catch((error) => {
+    .catch((error: unknown) => {
       if (detached && child.pid !== undefined) {
         try { process.kill(-child.pid, 'SIGTERM') } catch { /* 进程组可能已退 */ }
       }
@@ -86,7 +86,7 @@ const asRecord = (value: unknown): Record<string, unknown> | null =>
  */
 export async function authenticate(base: string, token: string): Promise<string> {
   const response = await fetch(`${base}/?token=${token}`, { redirect: 'manual' })
-  const cookies = response.headers.getSetCookie?.() ?? []
+  const cookies = response.headers.getSetCookie()
   if (cookies.length === 0) throw new Error('token 交换没有拿到 cookie')
   return cookies.map(c => c.split(';')[0]).join('; ')
 }

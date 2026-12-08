@@ -69,9 +69,9 @@ export function parseSrcCoverageTable(raw: string | Record<string, SrcCoverageMe
     if (!relFromRoot.startsWith('packages/deep-research-pack/src/') || !/\.(?:ts|tsx)$/.test(relFromRoot)) continue
     rows.push({
       file: relFromRoot.slice('packages/deep-research-pack/'.length),
-      linePct: Number(metrics?.lines?.pct ?? 0),
-      branchPct: Number(metrics?.branches?.pct ?? 0),
-      funcsPct: Number(metrics?.functions?.pct ?? 0),
+      linePct: metrics.lines?.pct ?? 0,
+      branchPct: metrics.branches?.pct ?? 0,
+      funcsPct: metrics.functions?.pct ?? 0,
       uncoveredLines: '',
     })
   }

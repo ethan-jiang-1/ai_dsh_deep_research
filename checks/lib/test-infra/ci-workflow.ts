@@ -58,6 +58,12 @@ const yamlScalarValue = (node: unknown): unknown =>
 const isPlainObject = (value: unknown): value is Record<string, unknown> =>
   value !== null && typeof value === 'object' && !Array.isArray(value)
 
+/** 数组形状谓词（显式给 `readonly unknown[]`：`Array.isArray` 会把元素面收成 `any[]`）。 */
+const isUnknownArray = (value: unknown): value is readonly unknown[] => Array.isArray(value)
+
+/** unknown → 文本：字符串原样，其余走 JSON 序列化（不用 `[object Object]` 隐式转换）。 */
+const textOf = (value: unknown): string => (typeof value === 'string' ? value : JSON.stringify(value) || '')
+
 /** GitHub Actions 条件表达式归一（YAML 注释与外层引号已由 yaml@2 词法层剥除）。 */
 function normalizeExpression(expr: unknown): string {
   if (expr === undefined || expr === null) return ''
@@ -74,8 +80,10 @@ const isAlwaysExpr = (expr: unknown): boolean => ['true', 'always()', 'success()
 
 function extractEvents(rawOn: unknown): string[] {
   if (typeof rawOn === 'string') return rawOn.trim() === '' ? [] : [rawOn.trim()]
-  if (Array.isArray(rawOn)) {
-    return rawOn.filter(item => typeof item === 'string' && item.trim() !== '').map(item => item.trim())
+  if (isUnknownArray(rawOn)) {
+    return rawOn
+      .filter((item): item is string => typeof item === 'string' && item.trim() !== '')
+      .map(item => item.trim())
   }
   if (isPlainObject(rawOn)) return Object.keys(rawOn)
   return []
@@ -83,8 +91,10 @@ function extractEvents(rawOn: unknown): string[] {
 
 function extractNeeds(rawNeeds: unknown): string[] {
   if (typeof rawNeeds === 'string') return rawNeeds.trim() === '' ? [] : [rawNeeds.trim()]
-  if (Array.isArray(rawNeeds)) {
-    return rawNeeds.filter(item => typeof item === 'string' && item.trim() !== '').map(item => item.trim())
+  if (isUnknownArray(rawNeeds)) {
+    return rawNeeds
+      .filter((item): item is string => typeof item === 'string' && item.trim() !== '')
+      .map(item => item.trim())
   }
   return []
 }
@@ -152,7 +162,7 @@ function splitCommands(line: string): CommandSegment[] {
 function activeShellLines(runText: unknown): string[] {
   const lines: string[] = []
   let heredoc: string | null = null
-  for (const raw of String(runText ?? '').replace(/\r\n?/g, '\n').split('\n')) {
+  for (const raw of textOf(runText).replace(/\r\n?/g, '\n').split('\n')) {
     if (heredoc !== null) {
       if (raw.trim() === heredoc) heredoc = null
       continue
@@ -207,7 +217,8 @@ function smokeFilesOfSegment(rawSegment: string): string[] {
   let words = quoteAwareWords(trimmed)
   while (words[0] === '(' || words[0] === '{') words = words.slice(1)
   while (words.at(-1) === ')' || words.at(-1) === '}') words = words.slice(0, -1)
-  if (words[0]?.startsWith('(')) words[0] = (words[0] ?? '').slice(1)
+  const headWord = words[0]
+  if (headWord !== undefined && headWord.startsWith('(')) words[0] = headWord.slice(1)
   const tailWord = words.at(-1)
   if (tailWord !== undefined && tailWord.endsWith(')')) words[words.length - 1] = tailWord.slice(0, -1)
   while (words.length > 0) {
@@ -229,7 +240,7 @@ function smokeFilesOfSegment(rawSegment: string): string[] {
  * 解析工作流 YAML（语法错或重复键 → yamlErrors 非空，events/jobs 置空 fail-closed）。
  */
 export function parseWorkflow(text: unknown): ParsedWorkflow {
-  const doc = yaml.parseDocument(String(text ?? ''), { uniqueKeys: true, prettyErrors: false })
+  const doc = yaml.parseDocument(textOf(text), { uniqueKeys: true, prettyErrors: false })
   const tagErrors: string[] = []
   yaml.visit(doc, {
     Pair(_key: unknown, pair: YamlPairLike) {
@@ -264,7 +275,7 @@ export function parseWorkflow(text: unknown): ParsedWorkflow {
     const rawSteps: unknown[] = Array.isArray(rawJob.steps) ? rawJob.steps : []
     const steps: WorkflowStep[] = rawSteps.filter(isPlainObject).map(rawStep => ({
       name: typeof rawStep.name === 'string' ? rawStep.name : '',
-      if: rawStep.if === undefined || rawStep.if === null ? '' : String(rawStep.if),
+      if: textOf(rawStep.if),
       rawIf: rawStep.if,
       continueOnError: isTrueExpr(rawStep['continue-on-error']),
       run: typeof rawStep.run === 'string' ? rawStep.run : null,
@@ -300,7 +311,7 @@ export function executedSmokeFiles(text: unknown): Set<string> {
     if (!needed.has(job.id)) continue
     for (const step of job.steps) {
       if (step.continueOnError) continue
-      if (step.rawIf !== undefined && step.rawIf !== null && String(step.rawIf).trim() !== '' && !isAlwaysExpr(step.rawIf)) {
+      if (step.rawIf !== undefined && step.rawIf !== null && textOf(step.rawIf).trim() !== '' && !isAlwaysExpr(step.rawIf)) {
         continue
       }
       if (typeof step.run !== 'string') continue

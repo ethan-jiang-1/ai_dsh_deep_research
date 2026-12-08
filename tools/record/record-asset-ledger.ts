@@ -30,8 +30,23 @@ const payload = {
   assets,
 }
 
+/** 已落盘账本的形态收窄：非对象/缺 assets/note 即判红（形态残缺 ≠ 漂移，但同样不放行）。 */
+function ledgerOf(value: unknown): { assets: unknown[], note: string } | undefined {
+  if (value === null || typeof value !== 'object') return undefined
+  const storedAssets: unknown = Reflect.get(value, 'assets')
+  const storedNote: unknown = Reflect.get(value, 'note')
+  if (!Array.isArray(storedAssets)) return undefined
+  if (typeof storedNote !== 'string') return undefined
+  return { assets: storedAssets, note: storedNote }
+}
+
 if (process.argv.includes('--check')) {
-  const current: { assets: unknown[], note: string } = JSON.parse(readFileSync(OUT, 'utf8'))
+  const parsed: unknown = JSON.parse(readFileSync(OUT, 'utf8'))
+  const current = ledgerOf(parsed)
+  if (current === undefined) {
+    console.error('asset-ledger: 账本形态残缺（缺 assets/note）——重跑 node tools/record/record-asset-ledger.ts')
+    process.exit(1)
+  }
   if (JSON.stringify(current.assets) !== JSON.stringify(assets) || current.note !== payload.note) {
     console.error('asset-ledger: 漂移——重跑 node tools/record/record-asset-ledger.ts')
     process.exit(1)

@@ -31,6 +31,21 @@ import { fixedPointViolations, positionRoots, projectLog } from '../../checks/li
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..')
 const argv = process.argv.slice(2)
+
+/** 非对象（含数组）→ false。 */
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  value !== null && typeof value === 'object' && !Array.isArray(value)
+
+/** 未类型化 RPC 响应的字段读：非对象/字段缺席 → undefined（逐层收窄，不 cast）。 */
+const fieldOf = (value: unknown, key: string): unknown => (isRecord(value) ? value[key] : undefined)
+
+/** 未类型化文本的字符串面：字符串直取；标量显式 String；对象按 JSON 序列化（不落 `[object Object]`）。 */
+const textOf = (value: unknown): string => {
+  if (typeof value === 'string') return value
+  if (value === null || value === undefined) return ''
+  if (typeof value === 'number' || typeof value === 'boolean' || typeof value === 'bigint') return String(value)
+  return JSON.stringify(value)
+}
 const argOf = (name: string, fallback: string | null = null): string | null => {
   const i = argv.indexOf(`--${name}`)
   return i === -1 ? fallback : argv[i + 1] ?? null
@@ -94,8 +109,9 @@ const recordOnce = async () => {
   const iso = join(ROOT, 'tools', 'channel', 'llm-socket-isolation.cjs')
   const child = spawn(process.execPath, ['--import', 'tsx/esm', bin, '--profile', 'deep-research', '--', '--port', String(PORT), '--no-open'], { cwd: VENDOR, env: withModelKey(scrubbedEnv({ DSH_HOME, PATH: process.env.PATH, NODE_OPTIONS: `--require ${iso}` })), stdio: ['ignore', 'pipe', 'pipe'], detached: true })
   let output = ''
-  let childGone = false
-  child.on('exit', () => { childGone = true })
+  // 用对象槽承载跨回调状态：`let x = false` 会被 TS 流分析窄化成字面量 false（回调里的赋值不在流内）。
+  const childGone = { value: false }
+  child.on('exit', () => { childGone.value = true })
   const banner = new Promise<{ token: string }>((res, rej) => {
     const onData = (chunk: unknown): void => {
       output += String(chunk)
@@ -108,8 +124,8 @@ const recordOnce = async () => {
     child.stderr.setEncoding('utf8')
     child.stdout.on('data', onData)
     child.stderr.on('data', onData)
-    child.on('exit', code => rej(new Error(`web 进程提前退出（code ${String(code)}）\n${output.slice(-600)}`)))
-    setTimeout(() => rej(new Error(`等待启动横幅超时\n${output.slice(-600)}`)), BOOT_TIMEOUT_MS)
+    child.on('exit', code => { rej(new Error(`web 进程提前退出（code ${String(code)}）\n${output.slice(-600)}`)) })
+    setTimeout(() => { rej(new Error(`等待启动横幅超时\n${output.slice(-600)}`)) }, BOOT_TIMEOUT_MS)
   })
   const cleanup = (): void => {
     const childPid = child.pid
@@ -120,22 +136,26 @@ const recordOnce = async () => {
     const { token } = await banner
     const base = `http://127.0.0.1:${PORT}`
     const response0 = await fetch(`${base}/?token=${token}`, { redirect: 'manual' })
-    const cookie = (response0.headers.getSetCookie?.() ?? []).map(c => c.split(';')[0]).join('; ')
+    const cookie = response0.headers.getSetCookie().map(c => c.split(';')[0]).join('; ')
     let rpcId = 0
     const rpc = async (endpoint: string, args: unknown) => {
       const response = await fetch(`${base}/api/${endpoint}`, {
         method: 'POST', headers: { 'content-type': 'application/json', cookie },
         body: JSON.stringify({ type: 'client-request', rpcId: `rec-${++rpcId}`, method: endpoint, payload: { args } }),
       })
-      const body = await response.json()
-      if (body?.result?.ok !== true) throw new Error(`${endpoint} 失败: ${body?.result?.error?.message ?? JSON.stringify(body).slice(0, 200)}`)
-      return body.result.value
+      const body: unknown = await response.json()
+      const result = fieldOf(body, 'result')
+      if (fieldOf(result, 'ok') !== true) {
+        const errorMessage = fieldOf(fieldOf(result, 'error'), 'message')
+        throw new Error(`${endpoint} 失败: ${typeof errorMessage === 'string' ? errorMessage : JSON.stringify(body).slice(0, 200)}`)
+      }
+      return fieldOf(result, 'value')
     }
 
     const ws = await rpc('workspace/create', { request: { path: join(ROOT, 'research-workspace') } })
-    const workspaceId = ws?.workspace?.workspaceId ?? ws?.workspaceId
+    const workspaceId = fieldOf(fieldOf(ws, 'workspace'), 'workspaceId') ?? fieldOf(ws, 'workspaceId')
     const created = await rpc('session/create', { request: { workspaceId, agentPreset: ROLE } })
-    const sessionId = created?.id ?? created?.sessionId
+    const sessionId = textOf(fieldOf(created, 'id') ?? fieldOf(created, 'sessionId'))
     console.log(`  会话已建（preset=${ROLE}，id=${sessionId}）——发探针 prompt…`)
     await rpc('session/prompt', { request: { requestId: randomUUID(), sessionId, mode: 'queue', content: [{ type: 'text', text: ROLE_PROMPTS[ROLE] }] } })
 
@@ -155,13 +175,13 @@ const recordOnce = async () => {
     while (Date.now() < deadline) {
       await sleep(4_000)
       logText = readLog(logOf(sessionId))
-      if (logText === null) { if (childGone) break; continue }
+      if (logText === null) { if (childGone.value) break; continue }
       const hasSentinel = sentinelInAssistantText(logText, SENTINEL)
       const size = statSync(logOf(sessionId)).size
       quietRounds = size === lastSize ? quietRounds + 1 : 0
       lastSize = size
       if (hasSentinel && quietRounds >= 3) break
-      if (childGone) break
+      if (childGone.value) break
     }
     if (logText === null || !sentinelInAssistantText(logText, SENTINEL)) {
       const err = Object.assign(

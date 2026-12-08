@@ -8,7 +8,8 @@ export type PortParseResult =
   | { ok: false, error: string }
 
 export function parsePort(raw: unknown): PortParseResult {
-  const text = typeof raw === 'number' ? String(raw) : String(raw ?? '').trim()
+  // 只认字符串正文与数字入参；对象/布尔等非端口形态按空串处理（不进 `[object Object]` 再判红）。
+  const text = typeof raw === 'number' ? String(raw) : typeof raw === 'string' ? raw.trim() : ''
   if (!/^[0-9]+$/.test(text)) return { ok: false, error: `端口必须是 1–65535 的整数（收到 ${JSON.stringify(raw)}）` }
   const port = Number(text)
   if (!Number.isSafeInteger(port) || port < 1 || port > 65535) {

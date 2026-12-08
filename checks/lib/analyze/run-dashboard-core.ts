@@ -462,7 +462,7 @@ export function deriveStep(model: RunModel) {
     findings: model.findings.length > 0 ? 'present' : 'absent',
     review: model.review ? 'present' : 'absent',
     final: model.final ? 'present' : 'absent',
-  }, undefined, { delivered: model.delivered === true })
+  }, undefined, { delivered: model.delivered })
 }
 
 /** HITL 等待检测：会话日志选择与状态折算分别复用 shared modules；扫描范围（**只扫 run 工作区组**，
@@ -471,7 +471,7 @@ export function deriveStep(model: RunModel) {
  * @param {{ maxAgeMs?: number, groupMarker?: string | null }} [opts] 组名必须含该子串；传 `null` 表示不筛（测试与特殊场景用）。 */
 export function detectHitlWait(
   sessionsRoot: string = SESSIONS_ROOT,
-  { maxAgeMs = 12 * 3600 * 1000, groupMarker = 'research-workspace' as string | null } = {},
+  { maxAgeMs = 12 * 3600 * 1000, groupMarker = 'research-workspace' }: { maxAgeMs?: number, groupMarker?: string | null } = {},
 ): WaitingHitl[] {
   const waiting: WaitingHitl[] = []
   const cutoff = Date.now() - maxAgeMs
@@ -502,7 +502,7 @@ export function detectHitlWait(
       }
     }
   }
-  return waiting.sort((a, b) => String(b.since).localeCompare(String(a.since)))
+  return waiting.sort((a, b) => b.since.localeCompare(a.since))
 }
 
 function normalizeEventTime(time: unknown): string {

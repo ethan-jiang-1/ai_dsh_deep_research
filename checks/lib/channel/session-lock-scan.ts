@@ -4,7 +4,7 @@
 // 用 POSIX flock(2) 持锁，且释放后故意保留 `session.lock` 以维持稳定 inode（lease.ts）。
 // 因此磁盘存在 `session.lock` 是常态，只有 `lsof` 观察到仍有活进程打开该文件才构成撞锁。
 
-const normPath = (p: unknown): string => String(p ?? '').replace(/\\/g, '/').replace(/\/+$/, '')
+const normPath = (p: string): string => p.replace(/\\/g, '/').replace(/\/+$/, '')
 
 /** 一条 lsof 字段流记录（`-F pcfnT` 形态）。 */
 export interface LsofRecord {
@@ -50,7 +50,7 @@ export function parseLsofFieldOutput(stdout: string): LsofRecord[] {
   let fd = ''
   let lastRecord: LsofRecord | null = null
 
-  for (const rawLine of String(stdout ?? '').split('\n')) {
+  for (const rawLine of stdout.split('\n')) {
     const line = rawLine.replace(/\r$/, '')
     if (line === '') continue
     const tag = line[0]
@@ -99,16 +99,16 @@ export function extractSessionLockHolders(
   homeDirs: string | readonly string[],
   { ignorePids = [] }: ExtractSessionLockHoldersOptions = {},
 ): SessionLockHolder[] {
-  const roots = (Array.isArray(homeDirs) ? homeDirs : [homeDirs])
+  const roots = (typeof homeDirs === 'string' ? [homeDirs] : homeDirs)
     .map(h => `${normPath(h)}/sessions/`)
     .filter(s => s !== '/sessions/')
   if (roots.length === 0) return []
-  const ignored = new Set(ignorePids.map(p => Number(p)))
+  const ignored = new Set(ignorePids)
   const seen = new Set<string>()
   const holders: SessionLockHolder[] = []
 
   for (const rec of records) {
-    if (!rec || ignored.has(rec.pid)) continue
+    if (ignored.has(rec.pid)) continue
     const path = normPath(rec.name)
     if (!path.endsWith('/session.lock')) continue
     const matchedRoot = roots.find(prefix => path.startsWith(prefix))
@@ -143,8 +143,8 @@ export function extractSessionLockHolders(
 export function extractListeningPortsByPid(records: readonly LsofRecord[]): Map<number, number[]> {
   const map = new Map<number, Set<number>>()
   for (const rec of records) {
-    if (!rec || !Number.isInteger(rec.pid)) continue
-    if (rec.tcpState !== null && rec.tcpState !== undefined && rec.tcpState !== 'LISTEN') continue
+    if (!Number.isInteger(rec.pid)) continue
+    if (rec.tcpState !== null && rec.tcpState !== 'LISTEN') continue
     if (rec.name.includes('->')) continue
     const match = /^[^ ]*:(\d+)(?:\s*\(LISTEN\))?$/.exec(rec.name)
     if (match === null) continue
@@ -169,8 +169,8 @@ export function extractTcpListeners(records: readonly LsofRecord[]): TcpListener
   const listeners: TcpListener[] = []
   const seen = new Set<string>()
   for (const rec of records) {
-    if (!rec || !Number.isInteger(rec.pid)) continue
-    if (rec.tcpState !== null && rec.tcpState !== undefined && rec.tcpState !== 'LISTEN') continue
+    if (!Number.isInteger(rec.pid)) continue
+    if (rec.tcpState !== null && rec.tcpState !== 'LISTEN') continue
     if (rec.name.includes('->')) continue
     const match = /^([^ ]*):(\d+)(?:\s*\(LISTEN\))?$/.exec(rec.name)
     if (match === null) continue
@@ -253,8 +253,8 @@ export function evaluateSessionLockScan({
       reason: `lsof 无法执行（${lsofSessionsResult?.errorCode ?? 'unknown'}），跳过 session.lock 活锁扫描`,
     }
   }
-  const stdout = String(lsofSessionsResult.stdout ?? '')
-  const stderr = String(lsofSessionsResult.stderr ?? '').trim()
+  const stdout = lsofSessionsResult.stdout ?? ''
+  const stderr = (lsofSessionsResult.stderr ?? '').trim()
   if (lsofSessionsResult.status !== 0 && lsofSessionsResult.status !== 1) {
     return {
       status: 'unverified',
@@ -275,7 +275,7 @@ export function evaluateSessionLockScan({
     return { status: 'clear', holders: [], reason: null }
   }
   const resolvedPorts = portsByPid ?? extractListeningPortsByPid(
-    lsofListenResult && (lsofListenResult.status === 0 || (lsofListenResult.status === 1 && String(lsofListenResult.stderr ?? '').trim() === ''))
+    lsofListenResult && (lsofListenResult.status === 0 || (lsofListenResult.status === 1 && (lsofListenResult.stderr ?? '').trim() === ''))
       ? parseLsofFieldOutput(lsofListenResult.stdout ?? '')
       : [],
   )

@@ -90,7 +90,7 @@ while (Date.now() < deadline) {
     // "lead" 对 teammate 不表身份，只读 preset 时本提醒对 teammate 永不触发——恒假已修）。
     if (s.teammate === true) {
       console.error('watch-run: ⚠ 盯的是 teammate 会话（首事件 origin=subagent）——agentPreset 继承 lead persona 不表身份，hitlPending 不构成停靠信号（lead 的卡才需要操作侧接手）')
-    } else if (s.preset !== undefined && s.preset !== null && s.preset !== 'lead') {
+    } else if (s.preset !== null && s.preset !== 'lead') {
       console.error(`watch-run: ⚠ 盯的是 ${s.preset} 会话——hitlPending 对非 lead 会话不构成 HITL 停靠信号（lead 的卡才需要操作侧接手）`)
     }
   }
@@ -101,7 +101,7 @@ while (Date.now() < deadline) {
     console.log('STATE: HITL-PENDING')
     process.exit(0)
   }
-  if (s.runSettled === true) {
+  if (s.runSettled) {
     console.log(`STATE: RUN-SETTLED${s.presentCalls === 0 ? '（⚠ present 声明缺席——偏差，需记档）' : ''}`)
     process.exit(0)
   }

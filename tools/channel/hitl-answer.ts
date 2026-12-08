@@ -119,10 +119,16 @@ const rawCustom = flag('--custom', null)
 const CUSTOM = typeof rawCustom === 'string' && rawCustom.trim() !== '' ? rawCustom : null
 const MAX_STEPS = Number(flag('--max-steps', '8'))
 const DRY = has('--dry-run')
-const NO_TARGET_SESSION = Symbol('no target session row')
+/** 侧栏定位不到目标行（可判别的错误哨兵；代答整段中止，浏览器资源仍由 finally 收割）。 */
+class NoTargetSessionError extends Error {
+  constructor() {
+    super('hitl-answer: 侧栏没有可定位的目标会话行')
+    this.name = 'NoTargetSessionError'
+  }
+}
 const stopForMissingUiSession = () => {
   process.exitCode = 3
-  throw NO_TARGET_SESSION
+  throw new NoTargetSessionError()
 }
 
 
@@ -178,7 +184,7 @@ let pendingBundle: string | null = null
       'session-not-pending': `--session「${SESSION}」匹配的会话不处于 lead 挂起态`,
       'session-id-unavailable': '候选缺少 UI 会话身份标识，无法保证判决日志与浏览器目标一致',
     }
-    const why = REFUSAL_REASONS[selected.reason ?? ''] ?? '无法唯一定位挂起会话'
+    const why = REFUSAL_REASONS[selected.reason] ?? '无法唯一定位挂起会话'
     console.error(`hitl-answer: 盘侧谓词自拒——${why}。不开浏览器。`)
     process.exit(3)
   }
@@ -233,7 +239,7 @@ const targetSessionId: string = uiTargetSessionId
 // 交付代答闸（2026-10-18 端到端实测的运行纪律）：交付审阅卡在场而 review readiness 非 PASS 时，
 // **默认推荐档**会把「定稿」投给一份未过审的报告 = 交付越过前置；默认档自拒（人工裁决或显式指定）。
 {
-  const isDelivery = isDeliveryReviewCard(plan.questions ?? [], plan.askText)
+  const isDelivery = isDeliveryReviewCard(plan.questions, plan.askText)
   if (isDelivery) {
     const slug: string | null = pendingBundle
     let readiness: ReturnType<typeof terminalReadiness> = null
@@ -267,7 +273,7 @@ interface AnsweredStep {
   selected: string
 }
 const answered: AnsweredStep[] = []
-const log = (m: string) => console.log(m)
+const log = (m: string) => { console.log(m) }
 
 const chromium = await loadChromium(ROOT)
 const browser = await launchChromium<BrowserLike>(chromium)
@@ -342,10 +348,10 @@ try {
     // （分组行在场、会话行不在 DOM），而 `Search sessions` 能搜到同一条——扫行/展开够不着时
     // 走搜索路径再扫一次；不再把"扫不到"判成"实例老化/需重启"（重启已被实测证伪）。
     const title = uiTargetTitle
-    if (title !== null && title !== undefined && title !== '') {
+    if (title !== null && title !== '') {
       searchTried = true
       if (await searchSessionByTitle(page, title)) {
-        log(`hitl-answer: 侧栏扫行未命中 → 走搜索路径（"Search sessions" 输入「${String(title).slice(0, 40)}」）`)
+        log(`hitl-answer: 侧栏扫行未命中 → 走搜索路径（"Search sessions" 输入「${title.slice(0, 40)}」）`)
         // 搜索结果**不带行键**（实测）→ 按文本点；是否真切到目标由 openSession 的 activated() 复核
         if (await clickSearchResultByTitle(page, title)) {
           log('hitl-answer: 已点搜索结果（结果行无行键，改为按文本点）——等主视图 session id 复核')
@@ -419,7 +425,7 @@ try {
     console.error('hitl-answer: 侧栏可见行样本（展开后仍未见目标时对照）：'
       + (rowTexts.slice(0, 8).join(' ⏐ ') || '（侧栏零可见行）'))
     process.exitCode = 3
-    throw NO_TARGET_SESSION
+    throw new NoTargetSessionError()
   }
   log(`hitl-answer: 已打开会话「${opened}」`)
 
@@ -477,11 +483,13 @@ try {
     if (DRY) { log(`[dry-run] 观察 radio=${obs.radioCount} checked=${obs.checkedCount} submit=${obs.submitFound}/${obs.submitDisabled} → ${act.action}（${act.reason}）`); break }
     if (act.action === 'abort') { log(`hitl-answer: ${act.reason}`); break }
     if (act.action === 'fill-text') {
+      // fill-text 决策只在有文本作答时成立；--custom 缺席仍走到这里 = 决策层/调用面失配，如实停止。
+      if (CUSTOM === null) { log('hitl-answer: 决策要求文本作答但 --custom 缺席——如实停止'); break }
       customConsumed = true // 该文本已作为本题作答消费——不再当作选项题的补充文本（防串题）
       const filled = await fillCustom(CUSTOM)
       if (filled.ready !== true) { log(`hitl-answer: 纯文本题填入未命中（${filled.reason ?? 'custom-unavailable'}）——如实停止`); break }
-      answered.push({ step, prompt: obs.prompt ?? null, selected: `（文本作答）${String(CUSTOM).slice(0, 60)}` })
-      log(`hitl-answer: 第 ${step} 题 ← 文本作答（${String(CUSTOM).slice(0, 40)}…）`)
+      answered.push({ step, prompt: obs.prompt ?? null, selected: `（文本作答）${CUSTOM.slice(0, 60)}` })
+      log(`hitl-answer: 第 ${step} 题 ← 文本作答（${CUSTOM.slice(0, 40)}…）`)
       await page.waitForTimeout(900)
       continue
     }
@@ -517,7 +525,7 @@ try {
         break
       }
       customConsumed = true
-      answered.push({ step, prompt: obs.prompt ?? null, selected: `（文本作答）${String(CUSTOM).slice(0, 60)}` })
+      answered.push({ step, prompt: obs.prompt ?? null, selected: `（文本作答）${CUSTOM.slice(0, 60)}` })
       log(`hitl-answer: 第 ${step} 题 ← 文本作答（custom 已填卡，提交后复核进批）`)
       await page.waitForTimeout(600)
     }
@@ -578,7 +586,7 @@ try {
   // 意图对账（BUG-015 裁决后半）：盘侧批已落地 ≠ 命令的答案已落地——逐题对 pick 目标，
   // 不符即响亮红（exit 1）；答案内容仍进 provenance（事实归事实，意图归意图）。
   let intentFailed = false
-  if (!DRY && process.exitCode === 0 && landedBatch.length > 0 && (plan.questions ?? []).length > 0) {
+  if (!DRY && process.exitCode === 0 && landedBatch.length > 0 && plan.questions.length > 0) {
     const rec = intentReconcile({ batch: landedBatch, questions: plan.questions, pick: PICK, custom: CUSTOM })
     if (rec.ok) {
       log(`hitl-answer: 意图对账通过——answer 批与 pick=${PICK} 逐题一致`)
@@ -630,13 +638,13 @@ try {
   }
   for (const a of answered) log(`  Q${a.step}: ${a.prompt}\n     → ${a.selected}`)
 } catch (error) {
-  if (error !== NO_TARGET_SESSION) throw error
+  if (!(error instanceof NoTargetSessionError)) throw error
 } finally {
   try { await browser.close() } catch (error) { log(`hitl-answer: browser.close 失败（${errorMessageOf(error).slice(0, 120)}）`) }
   // 进程收割（BUG-004 放大器加固）：close 后主进程若仍活着（exitCode null）→ SIGKILL 兜底。
   // SIGKILL 后等待 exit；close/kill 失败显性报告而不伪装资源已释放。
   const proc = typeof browser.process === 'function' ? browser.process() : null
-  if (proc !== null && proc !== undefined && proc.pid !== undefined && proc.exitCode === null && proc.signalCode === null) {
+  if (proc !== null && proc.pid !== undefined && proc.exitCode === null && proc.signalCode === null) {
     const exited = once(proc, 'exit').then(() => true, (error: unknown) => {
       log(`hitl-answer: 子进程退出监听失败（${errorMessageOf(error).slice(0, 120)}）`)
       return false

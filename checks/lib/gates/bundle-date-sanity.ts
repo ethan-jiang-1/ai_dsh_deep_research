@@ -60,7 +60,7 @@ export function futureDateFindings(bundleDir: string, { now = Date.now(), tolera
   for (const p of walkMd(evDir)) {
     let parsed
     try { parsed = splitFrontmatter(readFileSync(p, 'utf8')) } catch { continue }
-    const date = frontmatterField(parsed?.fm, 'retrieved_at')
+    const date = frontmatterField(parsed.fm, 'retrieved_at')
     if (typeof date === 'string') add(relative(bundleDir, p), 'retrieved_at', date.trim(), '抓取日期晚于验收时刻（未来日期）')
   }
   for (const name of ['journal.md', 'question.md']) {

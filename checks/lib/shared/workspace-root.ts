@@ -13,7 +13,7 @@ import { homedir } from 'node:os'
 
 /** 展开 `~` 后按 cwd 绝对化（与 pack src/doctor/dsh-home.ts 同义）。 */
 const resolvePathInput = (value: string, home: string = homedir()): string => {
-  const text = String(value)
+  const text = value
   if (text === '~') return home
   if (text.startsWith('~/') || text.startsWith('~\\')) return join(home, text.slice(2))
   return resolve(text)
@@ -52,9 +52,9 @@ export function workspaceRoot({ argv = process.argv.slice(2), env = process.env,
   const hasInlineValue = inlineVal !== undefined && inlineVal.trim() !== ''
   const envDev = typeof env[DEV_WORKSPACE_ENV] === 'string' && env[DEV_WORKSPACE_ENV].trim() !== '' ? env[DEV_WORKSPACE_ENV] : null
   const envProduct = typeof env[PRODUCT_WORKSPACE_ENV] === 'string' && env[PRODUCT_WORKSPACE_ENV].trim() !== '' ? env[PRODUCT_WORKSPACE_ENV] : null
-  const raw: string = hasFlagValue && nextVal !== undefined
+  const raw: string = hasFlagValue
     ? nextVal
-    : hasInlineValue && inlineVal !== undefined
+    : hasInlineValue
       ? inlineVal
       : envDev ?? envProduct ?? defaultRoot
   const source = hasFlagValue || hasInlineValue

@@ -41,13 +41,23 @@ export function pathExistsForDoc(root: string, p: string, rel: string, exempt: R
   return candidates.some(c => existsSync(join(root, c)))
 }
 
+/** JSON.parse 返回 any：收口到 unknown 后只认 `redirects` 数组（条目形状由 indexRedirects 逐条 fail-loud）。 */
+const isRedirectEntry = (entry: unknown): entry is { from?: unknown; to?: unknown } =>
+  entry !== null && typeof entry === 'object'
+
+const redirectEntriesOf = (parsed: unknown): Array<{ from?: unknown; to?: unknown }> => {
+  if (parsed === null || typeof parsed !== 'object' || !('redirects' in parsed)) return []
+  const redirects = parsed.redirects
+  return Array.isArray(redirects) ? redirects.filter(isRedirectEntry) : []
+}
+
 /** 读搬家簿（损坏账本由 redirect-ledger 门禁单独判红；此处退回空表 = fail-closed）。 */
 export function loadRedirectMap(root: string): Map<string, string> {
   const ledgerPath = join(root, 'checks', 'test-path-redirects.json')
   if (!existsSync(ledgerPath)) return new Map<string, string>()
   try {
-    const parsed = JSON.parse(readFileSync(ledgerPath, 'utf8'))
-    return indexRedirects(Array.isArray(parsed?.redirects) ? parsed.redirects : []).map
+    const parsed: unknown = JSON.parse(readFileSync(ledgerPath, 'utf8'))
+    return indexRedirects(redirectEntriesOf(parsed)).map
   } catch {
     return new Map<string, string>()
   }

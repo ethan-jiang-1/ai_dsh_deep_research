@@ -33,6 +33,15 @@ function criterionField(value: unknown, key: string): unknown {
   return Reflect.get(value, key)
 }
 
+/** 判据字段落进文本标签的标量读法：非标量只报类型名，绝不落成 `[object Object]`。 */
+function scalarLabel(value: unknown): string {
+  if (typeof value === 'string') return value
+  if (typeof value === 'number' || typeof value === 'boolean') return String(value)
+  if (value === null) return 'null'
+  if (value === undefined) return 'undefined'
+  return Array.isArray(value) ? 'array' : typeof value
+}
+
 /**
  * @param bundleDir run bundle 根（判据 path/file 相对它解析）。
  * @param criteria 委派方显式写下的验收判据清单，机械可判叶子三型：
@@ -46,7 +55,7 @@ export function acceptanceCheck(bundleDir: string, criteria: readonly unknown[])
   const list: readonly unknown[] = Array.isArray(criteria) ? criteria : []
   const verdicts: AcceptanceVerdict[] = list.map((c, i) => {
     const rawType = criterionField(c, 'type')
-    const label = `#${i + 1} ${rawType === undefined || rawType === null ? '(无 type)' : String(rawType)}`
+    const label = `#${i + 1} ${rawType === undefined || rawType === null ? '(无 type)' : scalarLabel(rawType)}`
     try {
       if (typeof rawType !== 'string') {
         return { criterion: label, status: 'UNVERIFIED', detail: '判据形态不可机械判（非对象/无 type）——需人工或 critic 判，永不静默放行' }

@@ -58,7 +58,7 @@ function dataNumberFieldOf(data: unknown, field: 'turn' | 'step'): number | null
 
 /** A session counts as model-active only when its persisted log records model activity. */
 function hasModelActivity(events: readonly StreamEventLike[]): boolean {
-  return events.some(event => typeof event?.type === 'string' && MODEL_ACTIVITY.has(event.type))
+  return events.some(event => typeof event.type === 'string' && MODEL_ACTIVITY.has(event.type))
 }
 
 /**
@@ -68,15 +68,15 @@ function hasModelActivity(events: readonly StreamEventLike[]): boolean {
  */
 export function analyzeModelAttempts(events: readonly StreamEventLike[] | null | undefined): ModelAttemptAnalysis {
   const attempts: ModelAttempt[] = []
-  for (const event of Array.isArray(events) ? events : []) {
-    if (event?.type !== 'assistant/message' && event?.type !== 'assistant/attempt') continue
+  for (const event of events ?? []) {
+    if (event.type !== 'assistant/message' && event.type !== 'assistant/attempt') continue
     const failed = event.type === 'assistant/attempt'
     const code = failed ? JSON.stringify(event).match(/"code":"([A-Z_]+)"/)?.[1] ?? null : null
     attempts.push({
       seq: event.seq ?? null,
       time: event.time ?? null,
-      turn: dataNumberFieldOf(event?.data, 'turn'),
-      step: dataNumberFieldOf(event?.data, 'step'),
+      turn: dataNumberFieldOf(event.data, 'turn'),
+      step: dataNumberFieldOf(event.data, 'step'),
       status: failed ? 'failed' : 'success',
       code,
     })

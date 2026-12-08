@@ -27,6 +27,15 @@ export interface PlanCard {
   overLimit: boolean
 }
 
+/** JSON 值 → 文本：字符串原样；原始值走 `String`；null/undefined 空串；对象显式 JSON 序列化
+ *  （`String({})` 会静默给 `[object Object]`，问题全文长度不能这么吞）。 */
+const textOf = (value: unknown): string => {
+  if (typeof value === 'string') return value
+  if (typeof value === 'number' || typeof value === 'boolean' || typeof value === 'bigint') return String(value)
+  if (value === null || value === undefined) return ''
+  return JSON.stringify(value)
+}
+
 /** 把 JSON 值收窄成可按键读取的对象（字符串/数字/数组外的原始值不算）。 */
 const asRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null
@@ -36,7 +45,7 @@ const isPlanCardQuestion = (q: unknown): boolean => {
   const options: unknown[] = Array.isArray(q.options) ? q.options : []
   return options.some((option) => {
     if (!asRecord(option)) return false
-    return String(option.label ?? '').includes(PLAN_CARD_MARK)
+    return textOf(option.label).includes(PLAN_CARD_MARK)
   })
 }
 
@@ -64,7 +73,7 @@ export function planCardsOf(logText: unknown): PlanCard[] {
     const questions: unknown[] = Array.isArray(payload.questions) ? payload.questions : []
     for (const q of questions) {
       if (!asRecord(q) || !isPlanCardQuestion(q)) continue
-      const chars = String(q.question ?? '').length
+      const chars = textOf(q.question).length
       out.push({
         seq: typeof event.seq === 'number' ? event.seq : null,
         id: typeof q.id === 'string' ? q.id : null,

@@ -46,7 +46,7 @@ try {
   const tgz = join(OUT, tarballs[0] ?? '')
   if (tgz !== '' && existsSync(tgz)) {
     const listed = spawnSync('tar', ['-tzf', tgz], { encoding: 'utf8' })
-    const entries = (listed.stdout ?? '').split('\n').filter(Boolean)
+    const entries = listed.stdout.split('\n').filter(Boolean)
     const has = (rel: string): boolean => entries.includes(`${ARCHIVE_PREFIX}${rel}`)
     const missing = REQUIRED_ENTRIES.filter(rel => !has(rel))
     check(missing.length === 0, '必备源在场（当前合同件 + HANDOFF）', missing.join('、'))
@@ -60,12 +60,12 @@ try {
       'git submodule update --init --recursive',
       'pnpm install --frozen-lockfile',
     ]) {
-      check((handoff.stdout ?? '').includes(needle), `HANDOFF 含接收命令：${needle}`)
+      check(handoff.stdout.includes(needle), `HANDOFF 含接收命令：${needle}`)
     }
     const gitlink = new RegExp(
       `git update-index --add --cacheinfo 160000,[0-9a-f]{40},${SUBMODULE_PATH.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`,
     )
-    check(gitlink.test(handoff.stdout ?? ''), 'HANDOFF 的 gitlink 含 40 位 submodule SHA + 路径')
+    check(gitlink.test(handoff.stdout), 'HANDOFF 的 gitlink 含 40 位 submodule SHA + 路径')
   }
 } catch (error) {
   check(false, 'smoke 未抛异常', String(error))

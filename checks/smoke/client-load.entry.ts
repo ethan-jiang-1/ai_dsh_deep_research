@@ -307,10 +307,13 @@ process.on('exit', () => releaseRunLock(LOCK_DIR))
 let child: Awaited<ReturnType<typeof boot>>['child']
 let token: string
 try {
-  const booted = await bootOnFreePort({ explicitPort: EXPLICIT_PORT, pick: pickFreePort, boot, onRetry: ({ port, attempt, attempts }) => console.error(`client-load.entry: 端口 ${port} 被抢占，重选（${attempt}/${attempts}）`) })
+  const booted = await bootOnFreePort({ explicitPort: EXPLICIT_PORT, pick: pickFreePort, boot, onRetry: ({ port, attempt, attempts }) => { console.error(`client-load.entry: 端口 ${port} 被抢占，重选（${attempt}/${attempts}）`) } })
   PORT = booted.port
   ;({ child, token } = booted.value)
 } catch (error) { releaseRunLock(LOCK_DIR); throw error }
+
+/** 通道子进程此刻是否仍存活（每次调用重读——wait 之后必须复查，不复用旧收窄结果）。 */
+const stillAlive = (): boolean => child.exitCode === null && child.signalCode === null
 
 const failures: string[] = []
 const skipped: string[] = []
@@ -347,7 +350,7 @@ const saveArtifacts = async (reason: string, extra: Record<string, unknown> = {}
   } catch { return null }
 }
 
-const bodyTextOf = (p: ClientLoadPage): Promise<string> => p.evaluate(() => document.body?.innerText ?? '')
+const bodyTextOf = (p: ClientLoadPage): Promise<string> => p.evaluate(() => document.body.innerText)
 const segFrom = (text: string, key: Parameters<typeof tabTitleIndex>[1]): string => { const i = tabTitleIndex(text, key); return text.slice(i < 0 ? 0 : i) }
 
 async function openRightTab(p: ClientLoadPage, tabPattern: RegExp): Promise<boolean> {
@@ -380,11 +383,11 @@ async function openRightTab(p: ClientLoadPage, tabPattern: RegExp): Promise<bool
 
 async function selectSession(p: ClientLoadPage, sessionId: string, title: string | null): Promise<boolean> {
   const first = await openSessionById(p, sessionId, title)
-  if (first.found === true && first.opened !== false) return true
+  if (first.found && first.opened) return true
   for (const group of SIDEBAR_GROUP_CANDIDATES) {
     await expandGroup(p, group)
     const retry = await openSessionById(p, sessionId, title)
-    if (retry.found === true && retry.opened !== false) return true
+    if (retry.found && retry.opened) return true
   }
   return false
 }
@@ -432,7 +435,7 @@ try {
   page.on('requestfailed', (req) => { if (httpFailures.length < 50) httpFailures.push({ status: 'failed', url: req.url(), error: req.failure()?.errorText ?? null, step: lastStep }) })
 
   await page.goto(`${base}/?token=${token}`, { waitUntil: 'domcontentloaded' })
-  await page.waitForFunction(() => /New Research|新研究|New Session|新会话/.test(document.body?.innerText ?? ''), null, { timeout: RENDER_TIMEOUT_MS }).catch(() => {})
+  await page.waitForFunction(() => /New Research|新研究|New Session|新会话/.test(document.body.innerText), null, { timeout: RENDER_TIMEOUT_MS }).catch(() => {})
   await waitAnimationsSettled(page)
   rpcBudget.audit(step)
   const bootBody = await bodyTextOf(page)
@@ -497,8 +500,8 @@ try {
 
         const { events } = readSessionEvents(boundSession.logPath)
         const windowed = clientHistoryWindow(events)
-        const receiptPath = join(expectedFace.base ?? '', 'delivered.json')
-        const receipt = existsSync(receiptPath) ? JSON.parse(readFileSync(receiptPath, 'utf8')) : null
+        const receiptPath = join(expectedFace.base, 'delivered.json')
+        const receipt: unknown = existsSync(receiptPath) ? JSON.parse(readFileSync(receiptPath, 'utf8')) : null
         const delivery = latestFinalDelivery(windowed, workspacePath) ?? deliveryFromReceipt(receipt, boundSession.slug)
         const delivered = delivery !== null
         const anchors = deriveAnchors(windowed, { question: expectedFace.hasQuestion, delivered })
@@ -590,7 +593,7 @@ try {
   const negId = unboundCandidates[0]?.sessionId ?? probeSessionId
   const negTitle = unboundCandidates[0]?.title ?? '薄装配探针会话'
   const negOpened = await selectSession(page, String(negId), negTitle)
-  step(negOpened, '未绑定负例会话可开', negTitle ?? '')
+  step(negOpened, '未绑定负例会话可开', negTitle)
   if (negOpened) {
     await openRightTab(page, TAB_TEXT.status)
     await wait(1_200)
@@ -647,7 +650,7 @@ try {
   step(pageErrors.length === 0 && tripwire.warnings.length === 0, '全程零未捕获 pageerror 与四重 console.warn 绊线', [...pageErrors, ...tripwire.warnings].slice(0, 2).join(' | ').slice(0, 200))
   const loaderErrs = consoleErrors.filter(t => t.includes('failed to apply loader entry'))
   const otherConsole = consoleErrors.filter(t => !t.includes('failed to apply loader entry') && !t.startsWith('Failed to load resource:'))
-  const badHttp = httpFailures.filter(f => !(f.status === 404 && String(f.url).includes('/api/changes.summary?')) && !(f.status === 'failed' && f.error === 'net::ERR_ABORTED' && String(f.url).includes('/api/workspaceFiles/list')))
+  const badHttp = httpFailures.filter(f => !(f.status === 404 && f.url.includes('/api/changes.summary?')) && !(f.status === 'failed' && f.error === 'net::ERR_ABORTED' && f.url.includes('/api/workspaceFiles/list')))
   step(loaderErrs.length === 0 && otherConsole.length === 0, '全程零 loader 或运行时 console.error', [...loaderErrs, ...otherConsole].slice(0, 2).join(' | ').slice(0, 200))
   step(badHttp.length === 0, '全程零非预期 HTTP 4xx/5xx', badHttp.slice(0, 3).map(f => `${f.status} ${f.url}`).join(' | ').slice(0, 200))
 } catch (error) {
@@ -658,9 +661,9 @@ try {
   if (failures.length > 0) await saveArtifacts('assertions')
   if (browser !== null) await browser.close().catch(() => {})
   child.kill('SIGTERM')
-  if (child.exitCode === null && child.signalCode === null) {
+  if (stillAlive()) {
     await Promise.race([new Promise(r => child.once('exit', r)), wait(3_000)])
-    if (child.exitCode === null && child.signalCode === null) { child.kill('SIGKILL'); await Promise.race([new Promise(r => child.once('exit', r)), wait(500)]) }
+    if (stillAlive()) { child.kill('SIGKILL'); await Promise.race([new Promise(r => child.once('exit', r)), wait(500)]) }
   }
   const leak = await reclaimPort(PORT)
   if (leak !== null) { failures.push(leak); console.error(`  FAIL ${leak}`) }
@@ -668,7 +671,7 @@ try {
   releaseRunLock(LOCK_DIR)
 }
 
-const connectionDeath = httpFailures.some(f => f.status === 'failed' && /ERR_CONNECTION_REFUSED|ERR_INCOMPLETE_CHUNKED_ENCODING/.test(String(f.error ?? '')))
+const connectionDeath = httpFailures.some(f => f.status === 'failed' && /ERR_CONNECTION_REFUSED|ERR_INCOMPLETE_CHUNKED_ENCODING/.test(f.error ?? ''))
 const pageLost = (() => { try { return page !== null && page.url().startsWith('chrome-error:') } catch { return false } })()
 const hostNotRun = isHostUnhealthyVerdict({ hasFailures: failures.length > 0, hostHealth: lastHostHealth, connectionDeath, pageLost })
 

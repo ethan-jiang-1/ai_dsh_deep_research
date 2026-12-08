@@ -7,11 +7,20 @@
 import { existsSync, readFileSync, readdirSync } from 'node:fs'
 import { join, relative } from 'node:path'
 
+/** `unknown` → 普通对象（`JSON.parse` 的 any 在本层收窄，字段一律再验形）。 */
+const isPlainRecord = (value: unknown): value is Record<string, unknown> =>
+  value !== null && typeof value === 'object' && !Array.isArray(value)
+/** `unknown` 数组边界（避免 `Array.isArray` 的 `any[]` 收窄）。 */
+const isUnknownArray = (value: unknown): value is unknown[] => Array.isArray(value)
+/** 读一个未知值的字段（非对象 → undefined）。 */
+const recordFieldOf = (value: unknown, field: string): unknown => isPlainRecord(value) ? value[field] : undefined
+
 /** 运行中 dsh 的版本（vendor 源码包清单；与 boot 实际二进制同源）。 */
 export function runtimeVersionOf(root: string): string | null {
   try {
-    const pkg = JSON.parse(readFileSync(join(root, 'vendor', 'dsh', 'package.json'), 'utf8'))
-    return typeof pkg.version === 'string' && pkg.version !== '' ? pkg.version : null
+    const raw: unknown = JSON.parse(readFileSync(join(root, 'vendor', 'dsh', 'package.json'), 'utf8'))
+    const version = recordFieldOf(raw, 'version')
+    return typeof version === 'string' && version !== '' ? version : null
   } catch {
     return null
   }
@@ -79,17 +88,25 @@ export function profileLayerIssues({
 }): string[] {
   const manifest = join(profileDir, 'package.json')
   if (!existsSync(manifest)) return [`profile 不在场：${profileDir}——${profileName === 'deep-research' ? '先跑 tools/channel/boot-run.sh（guides/dev-loop.md §2）' : `${profileName} 档已弃用，消费方改用 deep-research`}`]
-  let pkg
-  try { pkg = JSON.parse(readFileSync(manifest, 'utf8')) } catch (error) {
+  let pkg: Record<string, unknown>
+  try {
+    const raw: unknown = JSON.parse(readFileSync(manifest, 'utf8'))
+    if (!isPlainRecord(raw)) return [`profile 清单不是 JSON 对象：${manifest}`]
+    pkg = raw
+  } catch (error) {
     const detail = error instanceof Error ? error.message : String(error)
     return [`profile 清单不可解析：${manifest}（${detail}）`]
   }
   if (typeof runtimeVersion !== 'string' || runtimeVersion === '') return ['读不到运行中 dsh 版本，拒绝用猜的版本门']
-  const bundles = Array.isArray(pkg?.dsh?.profile?.bundles) ? pkg.dsh.profile.bundles : []
-  if (pkg?.dependencies?.[legacyLayer] !== undefined || bundles.includes(legacyLayer)) {
+  const rawBundles = recordFieldOf(recordFieldOf(recordFieldOf(pkg, 'dsh'), 'profile'), 'bundles')
+  const bundles: readonly unknown[] = isUnknownArray(rawBundles) ? rawBundles : []
+  const dependencies = recordFieldOf(pkg, 'dependencies')
+  const declaresLegacyLayer = isPlainRecord(dependencies) && dependencies[legacyLayer] !== undefined
+  if (declaresLegacyLayer || bundles.includes(legacyLayer)) {
     return [`检测到已退役的 0.2.1 实验层 ${legacyLayer}（runtime ${runtimeVersion}）——profile 未随 0.2.2 pin 重建；${profileName === 'deep-research' ? '先跑 tools/channel/boot-run.sh 重建' : `${profileName} 档已弃用，消费方改用 deep-research（boot-run 只维护 deep-research）`}`]
   }
-  const hasPack = pkg?.dependencies?.['dsh-deep-research-pack'] !== undefined || bundles.includes('dsh-deep-research-pack')
+  const declaresPack = isPlainRecord(dependencies) && dependencies['dsh-deep-research-pack'] !== undefined
+  const hasPack = declaresPack || bundles.includes('dsh-deep-research-pack')
   if (!hasPack) {
     return [`profile 缺 dsh-deep-research-pack——${profileName === 'deep-research' ? '先跑 tools/channel/boot-run.sh 重建' : `${profileName} 档已弃用，消费方改用 deep-research`}`]
   }

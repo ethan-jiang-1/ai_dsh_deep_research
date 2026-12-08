@@ -28,6 +28,58 @@ interface RedirectRegistry {
   redirects: RedirectEntry[]
 }
 
+/** JSON 值收窄：非数组对象（夹具 JSON 改写面的起点；解析结果只有收窄后才能安全读）。 */
+function isJsonObject(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+}
+
+/** 读夹具 JSON 对象文件（非对象 → 抛错：案例前提失效，必须响亮）。 */
+function readJsonObject(path: string): Record<string, unknown> {
+  const parsed: unknown = JSON.parse(readFileSync(path, 'utf8'))
+  if (!isJsonObject(parsed)) throw new Error(`夹具 ${path} 不是 JSON 对象——案例失效`)
+  return parsed
+}
+
+/** 写回夹具 JSON 对象（两空格缩进 + 尾换行，与既有注入形态一致）。 */
+function writeJsonObject(path: string, doc: Record<string, unknown>): void {
+  writeFileSync(path, `${JSON.stringify(doc, null, 2)}\n`)
+}
+
+/** 逐层取 JSON 子对象（缺席/非对象 → 抛错：案例前提失效）。 */
+function jsonObjectAt(doc: Record<string, unknown>, keys: readonly string[]): Record<string, unknown> {
+  let cursor = doc
+  for (const key of keys) {
+    const next = cursor[key]
+    if (!isJsonObject(next)) throw new Error(`夹具 JSON 缺对象路径 ${keys.join('.')}——案例失效`)
+    cursor = next
+  }
+  return cursor
+}
+
+/** 取 JSON 数组字段的实引用（缺席/非数组 → 抛错）；元素保持 unknown，逐条收窄，不 cast。 */
+function jsonArrayOf(doc: Record<string, unknown>, key: string): unknown[] {
+  const value = doc[key]
+  if (!Array.isArray(value)) throw new Error(`夹具 JSON 缺数组字段 ${key}——案例失效`)
+  const items: unknown[] = value
+  return items
+}
+
+/** 去掉含 needle 的字符串条目（非字符串条目 → 抛错：夹具形态变了）。 */
+function withoutEntryContaining(entries: readonly unknown[], needle: string): unknown[] {
+  return entries.filter((entry) => {
+    if (typeof entry !== 'string') throw new Error('夹具 JSON 字符串数组含非字符串条目——案例失效')
+    return !entry.includes(needle)
+  })
+}
+
+/** 取包 package.json 的 engines.dsh 字符串（缺席/非字符串 → 抛错：案例前提失效）。 */
+function enginesRangeOf(packageJsonPath: string): string {
+  const engines = jsonObjectAt(readJsonObject(packageJsonPath), ['engines'])
+  const range = engines.dsh
+  if (typeof range !== 'string') throw new Error('夹具 package.json 缺 engines.dsh——案例失效')
+  return range
+}
+
 /** checks/archived-note-pointers.json 的登记簿视图。 */
 interface ArchivedPointerBook {
   pointers: Array<{ source: string; target: string }>
@@ -51,7 +103,7 @@ export function isPinAgreementExcluded(f: string): boolean {
 
 // ── 注入手法（每条 = 该门禁负责拦的真实回归；静态契约测试对账 gate 名 ↔ verify gates 数组）──
 
-const appendTo = (rel: string, text: string) => (dir: string) => appendFileSync(join(dir, rel), text)
+const appendTo = (rel: string, text: string) => (dir: string) => { appendFileSync(join(dir, rel), text) }
 
 const stripFirstStatusLine = (dir: string) => {
   const target = notesOfLifecycle(dir, 'implemented')[0]
@@ -151,8 +203,8 @@ const hiddenNestedNote = (dir: string) => {
 };
 
 /** 树形注入：隐藏 .md 文件——点文件豁免不得把 Note 本身也豁免（BUG-175）。 */
-const hiddenNoteFile = (dir: string) => writeFileSync(join(dir, 'notes', 'implemented', '.hidden-note.md'),
-  '# probe\n\n> 状态：implemented\n\n## 决定\nx\n\n## 输掉的方案\ny\n\n## 验证\nz\n')
+const hiddenNoteFile = (dir: string) => { writeFileSync(join(dir, 'notes', 'implemented', '.hidden-note.md'),
+  '# probe\n\n> 状态：implemented\n\n## 决定\nx\n\n## 输掉的方案\ny\n\n## 验证\nz\n') }
 
 /** 证据注入：所有真证据 h2 改中性，末尾补一个**围栏内**的 `## 验证`（围栏里的引文不算证据）。 */
 
@@ -168,7 +220,7 @@ const fencedQuotedStatus = (dir: string) => {
 
 
 /** 点文件控制：`.DS_Store` 这类非 Note 点文件仍被忽略（不得误杀）。 */
-const dotStoreIgnored = (dir: string) => writeFileSync(join(dir, 'notes', 'implemented', '.DS_Store'), 'not a note\n')
+const dotStoreIgnored = (dir: string) => { writeFileSync(join(dir, 'notes', 'implemented', '.DS_Store'), 'not a note\n') }
 
 
 const ISSUE_NAME = '2099-01-01-probe.md'
@@ -202,10 +254,12 @@ function fixtureFile(dir: string, rel: string, text: string, indexed = true) {
   if (indexed) appendFileSync(join(dirname(path), 'README.md'), `\n[${rel.split('/').at(-1)}](${rel.split('/').at(-1)})\n`)
 }
 
-const backlogIssue = (change: (text: string) => string = text => text, indexed = true) => (dir: string) =>
+const backlogIssue = (change: (text: string) => string = text => text, indexed = true) => (dir: string) => {
   fixtureFile(dir, `_backlog/issues/${ISSUE_NAME}`, change(ISSUE_TEXT), indexed)
-const backlogReadyIssue = (change: (text: string) => string = text => text) => (dir: string) =>
+}
+const backlogReadyIssue = (change: (text: string) => string = text => text) => (dir: string) => {
   fixtureFile(dir, `_backlog/issues/${READY_ISSUE_NAME}`, change(READY_ISSUE_TEXT), true)
+}
 
 // 研究题（2026-10-30）：材料必须住在题名目录内，题名页逐份点名；索引按题名一行。
 const RESEARCH_TEXT = '---\ntopic: Probe\nintent: "Evidence"\n---\n\n# Probe\n'
@@ -499,12 +553,12 @@ export const CASES = [
   // 注入到首篇 implemented Note 的 `## Decision` 节末尾（下一节标题前）；路径不在盘、不在簿、
   // 不带负知识词 → 必红。只追加不改原文，还原由副本承担。
   { id: 'doc-paths-note-present-tense', gate: 'doc-paths', expect: 'notes/implemented/',
-    mutate: (dir: string) => injectIntoSection(dir, '## Decision', '\n- 注入探针：`checks/lib/__note_probe__.mjs` 须可解析。\n') },
+    mutate: (dir: string) => { injectIntoSection(dir, '## Decision', '\n- 注入探针：`checks/lib/__note_probe__.mjs` 须可解析。\n') } },
   // 同一面、退役根文件形态：簿里没登记的 `scripts/__gone__.mjs` 在现在时段 → 红，且文案点名「搬家簿未登记」。
   // 注入句**不得**含负知识词（退役/旧/删除 …）——否则命中放行 ② 而非退役根分支（自指教训：
   // 记录门禁红证的句子会被同一门禁按词法放行；note-graduation-rewrite 有同款先例）。
   { id: 'doc-paths-note-retired-unregistered', gate: 'doc-paths', expect: '搬家簿未登记',
-    mutate: (dir: string) => injectIntoSection(dir, '## Decision', '\n- 注入探针：消费方读 `scripts/__gone__.mjs`。\n') },
+    mutate: (dir: string) => { injectIntoSection(dir, '## Decision', '\n- 注入探针：消费方读 `scripts/__gone__.mjs`。\n') } },
   // surface-claims（2026-11-17 维护层对齐轮）：门户 README 的面词与 docs/policy.md §3.2 面表打架。
   { id: 'surface-claims-face-drift', gate: 'surface-claims', mutate: (dir: string) => {
     const p = join(dir, 'checks', 'README.md')
@@ -567,13 +621,11 @@ export const CASES = [
     writeFileSync(join(dir, 'tests', 'pack', 'zz-support.ts'), 'export const x = 1\n')
     } },
   // md-links 账本链式化（2026-11-17）：环必须红——链式解析不能静默停在中间态或选一个终点。
-  { id: 'md-links-chain-cycle', gate: 'md-links', mutate: (dir: string) => {
-    const p = join(dir, 'checks', 'test-path-redirects.json')
-      const j = JSON.parse(readFileSync(p, 'utf8'))
-      j.redirects.push({ from: 'checks/lib/__cycle-a.mjs', to: 'checks/lib/__cycle-b.mjs' })
-      j.redirects.push({ from: 'checks/lib/__cycle-b.mjs', to: 'checks/lib/__cycle-a.mjs' })
-      writeFileSync(p, JSON.stringify(j, null, 1) + '\n')
-    } },
+  { id: 'md-links-chain-cycle', gate: 'md-links',
+    mutate: writeRedirectRegistry([
+      { from: 'checks/lib/__cycle-a.mjs', to: 'checks/lib/__cycle-b.mjs' },
+      { from: 'checks/lib/__cycle-b.mjs', to: 'checks/lib/__cycle-a.mjs' },
+    ]) },
   // 非 ASCII 路径形态（2026-10-21 卫生轮补宽）：md-utf8-newline / md-anchors 的 ls-files 原无
   // core.quotepath=false——非 ASCII tracked 路径（_dist/安装手册.md）被引号转义后 existsSync
   // miss → 稀疏态 continue 静默跳过 = md-links 已修过的同款漏扫（BUG-016 家族）。案例先红实录：
@@ -593,7 +645,7 @@ export const CASES = [
   //    本组全部为"注入后目标门禁必须点名报红"；对照组证明零注入时这些门禁在副本内 PASS。──
   { id: 'pack-contract-sync-runs-path', gate: 'pack-contract-sync', mutate: appendTo(join('packages', 'deep-research-pack', 'README.md'), '\n旧契约探针：runs/<slug>/\n') },
   { id: 'client-effect-wrap-bare-register', gate: 'client-effect-wrap', mutate: appendTo(join('packages', 'deep-research-pack', 'src', 'client', 'apply.ts'), '\nsidebarRightTabs.register(\'probe-tab\', {})\n') },
-  { id: 'note-status-charter-missing', gate: 'note-status', mutate: (dir: string) => rmSync(join(dir, 'notes', 'implemented', 'AGENTS.md')) },
+  { id: 'note-status-charter-missing', gate: 'note-status', mutate: (dir: string) => { rmSync(join(dir, 'notes', 'implemented', 'AGENTS.md')) } },
   { id: 'note-graduation-plan-heading', gate: 'note-graduation-rewrite', mutate: (dir: string) => {
     const target = notesOfLifecycle(dir, 'implemented')
       .find(p => !readFileSync(p, 'utf8').includes('<!-- grandfather:'))
@@ -610,12 +662,13 @@ export const CASES = [
   // 路径段运行时拼接，源码里不出现门禁正则要匹配的完整形态。
   { id: 'proposed-pointer-dangling', gate: 'proposed-pointer-live', mutate: (() => {
     const probe = ['notes', 'proposed', '2099-01-01-probe.md'].join('/')
-    return (dir: string) => appendFileSync(join(dir, 'README.md'), `\n指向 \`${probe}\` 的探针\n`)
+    return (dir: string) => { appendFileSync(join(dir, 'README.md'), `\n指向 \`${probe}\` 的探针\n`) }
   })() },
   { id: 'vendor-links-registry-version', gate: 'vendor-links', mutate: (dir: string) => {
     const lockPath = join(dir, 'pnpm-lock.yaml')
-    const pkg = JSON.parse(readFileSync(join(dir, 'package.json'), 'utf8'))
-    const dep = Object.keys(pkg.devDependencies ?? {}).find(d => d.startsWith('@deepseek-ai/'))
+    const pkg = readJsonObject(join(dir, 'package.json'))
+    const devDependencies = pkg.devDependencies
+    const dep = isJsonObject(devDependencies) ? Object.keys(devDependencies).find(d => d.startsWith('@deepseek-ai/')) : undefined
     if (!dep) throw new Error('夹具 package.json 无 @deepseek-ai devDependency——案例失效')
     const lines = readFileSync(lockPath, 'utf8').split('\n')
     const i = lines.findIndex(l => l.trim() === `'${dep}':`)
@@ -627,9 +680,9 @@ export const CASES = [
   } },
   { id: 'release-version-drift', gate: 'release-version', mutate: (dir: string) => {
     const p = join(dir, 'packages', 'deep-research-pack', 'package.json')
-    const pkg = JSON.parse(readFileSync(p, 'utf8'))
+    const pkg = readJsonObject(p)
     pkg.version = '9.9.9'
-    writeFileSync(p, JSON.stringify(pkg, null, 2) + '\n')
+    writeJsonObject(p, pkg)
   } },
   { id: 'dist-manual-version-drift', gate: 'dist-manual-version', mutate: (dir: string) => {
     const p = join(dir, '_dist', '安装手册.md')
@@ -716,9 +769,9 @@ export const CASES = [
   { id: 'note-tree-hidden-dir', gate: 'note-tree', mutate: hiddenNestedNote },
   { id: 'note-tree-hidden-note-file', gate: 'note-tree', mutate: hiddenNoteFile },
   { id: 'note-tree-unknown-lifecycle', gate: 'note-tree', mutate: unknownLifecycle },
-  { id: 'note-tree-nondated-filename', gate: 'note-tree', mutate: (dir: string) => writeFileSync(join(dir, 'notes', 'implemented', 'notadate.md'),
-    '# probe\n\n> 状态：implemented\n\n## 决定\nx\n\n## 输掉的方案\ny\n\n## 验证\nz\n') },
-  { id: 'note-tree-index-file', gate: 'note-tree', mutate: (dir: string) => writeFileSync(join(dir, 'notes', 'INDEX.md'), '# index\n') },
+  { id: 'note-tree-nondated-filename', gate: 'note-tree', mutate: (dir: string) => { writeFileSync(join(dir, 'notes', 'implemented', 'notadate.md'),
+    '# probe\n\n> 状态：implemented\n\n## 决定\nx\n\n## 输掉的方案\ny\n\n## 验证\nz\n') } },
+  { id: 'note-tree-index-file', gate: 'note-tree', mutate: (dir: string) => { writeFileSync(join(dir, 'notes', 'INDEX.md'), '# index\n') } },
   // note-format 状态/归档元数据（2026-11-14 S2）：状态行重复 / 归档行缺席 / 日期非法 / 日期过早 / 拒绝条无重启节。
   { id: 'note-format-duplicate-status', gate: 'note-format', mutate: duplicateStatusLine },
   { id: 'note-format-rejected-no-proposal', gate: 'note-format', mutate: stripRejectedProposal },
@@ -777,12 +830,12 @@ export const CASES = [
   { id: 'backlog-issue-no-frontmatter', gate: 'backlog-liveness', mutate: backlogIssue(() => '# Probe\n> 状态：推敲中｜可关闭：否\n') },
   { id: 'backlog-issue-closeable', gate: 'backlog-liveness', mutate: backlogIssue(text => text.replace('可关闭：否', '可关闭：是')) },
   { id: 'backlog-issue-orphan', gate: 'backlog-liveness', mutate: backlogIssue(text => text, false) },
-  { id: 'backlog-bug-severity', gate: 'backlog-liveness', mutate: (dir: string) => fixtureFile(dir, '_backlog/bugs/BUG-999-probe.md', '---\nstatus: 排查中\nseverity: P3\nopened: 2099-01-01\n---\n\n# Probe\n> 严重级别：P3｜发现：2099-01-01｜状态：排查中\n') },
+  { id: 'backlog-bug-severity', gate: 'backlog-liveness', mutate: (dir: string) => { fixtureFile(dir, '_backlog/bugs/BUG-999-probe.md', '---\nstatus: 排查中\nseverity: P3\nopened: 2099-01-01\n---\n\n# Probe\n> 严重级别：P3｜发现：2099-01-01｜状态：排查中\n') } },
   // 生命周期互查案例（loop_advisor 借鉴 2026-10-12）：issues 结论倾向闭集头 / 状态行镜像漂移 /
   // bugs 枚举越界 / bugs 镜像漂移——四形态各一条，注入均须被 backlog-liveness 点名报红。
   { id: 'backlog-issue-graduation-open', gate: 'backlog-liveness', mutate: backlogIssue(text => text.replace('结论倾向：未定', '结论倾向：尽快给个说法')) },
   { id: 'backlog-issue-mirror-drift', gate: 'backlog-liveness', mutate: backlogIssue(text => text.replace('> 状态：推敲中｜', '> 状态：等人拍板｜')) },
-  { id: 'backlog-bug-enum-invalid', gate: 'backlog-liveness', mutate: (dir: string) => fixtureFile(dir, '_backlog/bugs/BUG-998-probe.md', '---\nstatus: 修复中\nseverity: P1\nopened: 2099-01-01\n---\n\n# Probe\n> 严重级别：P1｜发现：2099-01-01｜状态：修复中\n') },
+  { id: 'backlog-bug-enum-invalid', gate: 'backlog-liveness', mutate: (dir: string) => { fixtureFile(dir, '_backlog/bugs/BUG-998-probe.md', '---\nstatus: 修复中\nseverity: P1\nopened: 2099-01-01\n---\n\n# Probe\n> 严重级别：P1｜发现：2099-01-01｜状态：修复中\n') } },
   // 活跃索引幽灵 / 归档退出值（2026-10-20 P0-3 扩）：两形态各一条。
   // `_` 前缀真实路径也受 doc-budgets（2026-10-20 P1；2026-11-27 切 UTF-8 字节上限）：给 `_backlog/AGENTS.md` 追加超字节预算正文。
   { id: 'doc-budgets-underscore-file', gate: 'doc-budgets', mutate: (dir: string) => {
@@ -799,19 +852,19 @@ export const CASES = [
     const text = readFileSync(p, 'utf8')
     writeFileSync(p, text.replace('可关闭：是', '可关闭：否'))
   } },
-  { id: 'backlog-bug-mirror-drift', gate: 'backlog-liveness', mutate: (dir: string) => fixtureFile(dir, '_backlog/bugs/BUG-997-probe.md', '---\nstatus: 排查中\nseverity: P1\nopened: 2099-01-01\n---\n\n# Probe\n> 严重级别：P1｜发现：2099-01-01｜状态：修复就绪\n') },
+  { id: 'backlog-bug-mirror-drift', gate: 'backlog-liveness', mutate: (dir: string) => { fixtureFile(dir, '_backlog/bugs/BUG-997-probe.md', '---\nstatus: 排查中\nseverity: P1\nopened: 2099-01-01\n---\n\n# Probe\n> 严重级别：P1｜发现：2099-01-01｜状态：修复就绪\n') } },
   { id: 'backlog-research-status', gate: 'backlog-liveness', mutate: researchThread('---\ntopic: Probe\nintent: "Evidence"\nstatus: 活跃\n---\n\n# Probe\n') },
-  { id: 'backlog-research-flat', gate: 'backlog-liveness', mutate: (dir: string) => fixtureFile(dir, '_backlog/research/2099-01-01-flat.md', RESEARCH_TEXT, true) },
+  { id: 'backlog-research-flat', gate: 'backlog-liveness', mutate: (dir: string) => { fixtureFile(dir, '_backlog/research/2099-01-01-flat.md', RESEARCH_TEXT, true) } },
   { id: 'backlog-research-thread-no-banner', gate: 'backlog-liveness', mutate: (dir: string) => {
     fixtureFile(dir, '_backlog/research/topic/2099-01-01-evidence.md', RESEARCH_TEXT, false)
     appendFileSync(join(dir, '_backlog/research/README.md'), '\ntopic/\n')
   } },
   { id: 'backlog-research-thread-unindexed', gate: 'backlog-liveness', mutate: researchThread(RESEARCH_TEXT, { index: '' }) },
   { id: 'backlog-issue-ready-no-acceptance', gate: 'backlog-liveness', mutate: backlogReadyIssue(text => text.replace('## 验收标准\n1. Probe.\n', '')) },
-  { id: 'backlog-bug-ready-no-criteria', gate: 'backlog-liveness', mutate: (dir: string) => fixtureFile(dir, '_backlog/bugs/BUG-996-ready.md', READY_BUG_TEXT.replace('## 修复判据\n1. Probe.\n', '')) },
+  { id: 'backlog-bug-ready-no-criteria', gate: 'backlog-liveness', mutate: (dir: string) => { fixtureFile(dir, '_backlog/bugs/BUG-996-ready.md', READY_BUG_TEXT.replace('## 修复判据\n1. Probe.\n', '')) } },
   // 修复就绪 = 修复授权；复现围栏里只有注释 = 没有可重放证据（2026-11-21 G2）。
-  { id: 'backlog-bug-ready-no-repro', gate: 'backlog-liveness', mutate: (dir: string) => fixtureFile(dir, '_backlog/bugs/BUG-994-ready.md', READY_BUG_TEXT.replace('node --test tests/probe.test.mjs', '# 读码结论：见源码分支')) },
-  { id: 'backlog-bug-fix-no-evidence', gate: 'backlog-liveness', mutate: (dir: string) => fixtureFile(dir, '_backlog/bugs/BUG-995-fix.md', FIXED_BUG_NO_EVIDENCE) },
+  { id: 'backlog-bug-ready-no-repro', gate: 'backlog-liveness', mutate: (dir: string) => { fixtureFile(dir, '_backlog/bugs/BUG-994-ready.md', READY_BUG_TEXT.replace('node --test tests/probe.test.mjs', '# 读码结论：见源码分支')) } },
+  { id: 'backlog-bug-fix-no-evidence', gate: 'backlog-liveness', mutate: (dir: string) => { fixtureFile(dir, '_backlog/bugs/BUG-995-fix.md', FIXED_BUG_NO_EVIDENCE) } },
   { id: 'backlog-research-material-unindexed', gate: 'backlog-liveness', mutate: researchThread(RESEARCH_TEXT,
     { banner: RESEARCH_BANNER.replace('| [2099-01-01-evidence.md](2099-01-01-evidence.md) | probe |\n', '| [other.md](other.md) |\n') }) },
   { id: 'backlog-research-banner-fields', gate: 'backlog-liveness', mutate: researchThread(RESEARCH_TEXT,
@@ -820,7 +873,7 @@ export const CASES = [
     { banner: '# Probe\n> 状态：调研中\n> 问题：Why?\n> 消费者：none\n> 产出的卡：—\n\n## 材料\n| [2099-01-01-evidence.md](2099-01-01-evidence.md) | probe |\n' }) },
   { id: 'backlog-research-topic-qualified-no-conclusion', gate: 'backlog-liveness', mutate: researchThread(RESEARCH_TEXT,
     { banner: RESEARCH_BANNER.replace('status: 调研中', 'status: 已定性').replace('状态：调研中', '状态：已定性') }) },
-  { id: 'backlog-research-archived-flat', gate: 'backlog-liveness', mutate: (dir: string) => fixtureFile(dir, '_backlog/_archived/research/2099-01-01-flat.md', '# Frozen\n', true) },
+  { id: 'backlog-research-archived-flat', gate: 'backlog-liveness', mutate: (dir: string) => { fixtureFile(dir, '_backlog/_archived/research/2099-01-01-flat.md', '# Frozen\n', true) } },
   { id: 'backlog-method-no-trigger', gate: 'backlog-liveness', mutate: (dir: string) => {
     const path = join(dir, '_backlog/methods/issue-to-note.md')
     writeFileSync(path, readFileSync(path, 'utf8').replace(/^whenToUse:.*\n/m, ''))
@@ -843,26 +896,29 @@ export const CASES = [
   // 新增角色漏登记 = 角色根本没随包声明（历史实证：原文案 ≥1 条即绿而坏）。
   { id: 'pack-bundle-compat-preset-unlisted', gate: 'pack-bundle-compat', mutate: (dir: string) => {
     const p = join(dir, 'packages/deep-research-pack/package.json')
-    const pkg = JSON.parse(readFileSync(p, 'utf8'))
-    pkg.dsh.bundle.patch = pkg.dsh.bundle.patch.filter((rel: string) => !rel.includes('scout'))
-    writeFileSync(p, JSON.stringify(pkg, null, 2) + '\n')
+    const pkg = readJsonObject(p)
+    const bundle = jsonObjectAt(pkg, ['dsh', 'bundle'])
+    bundle.patch = withoutEntryContaining(jsonArrayOf(bundle, 'patch'), 'scout')
+    writeJsonObject(p, pkg)
   } },
   { id: 'pack-bundle-compat-worker-unlisted', gate: 'pack-bundle-compat', mutate: (dir: string) => {
     const p = join(dir, 'packages/deep-research-pack/package.json')
-    const pkg = JSON.parse(readFileSync(p, 'utf8'))
-    pkg.dsh.bundle.patch = pkg.dsh.bundle.patch.filter((rel: string) => !rel.includes('research-wave'))
-    writeFileSync(p, JSON.stringify(pkg, null, 2) + '\n')
+    const pkg = readJsonObject(p)
+    const bundle = jsonObjectAt(pkg, ['dsh', 'bundle'])
+    bundle.patch = withoutEntryContaining(jsonArrayOf(bundle, 'patch'), 'research-wave')
+    writeJsonObject(p, pkg)
   } },
   // 宿主只认 engines.dsh；范围必须覆盖当前 vendor tag。删掉 engines.dsh = 退回 peer 语义。
   { id: 'pack-bundle-compat-engines-drift', gate: 'pack-bundle-compat', mutate: (dir: string) => {
     const p = join(dir, 'packages/deep-research-pack/package.json')
-    const j = JSON.parse(readFileSync(p, 'utf8'))
-    delete j.engines.dsh
-    writeFileSync(p, JSON.stringify(j, null, 2) + '\n')
+    const doc = readJsonObject(p)
+    const engines = jsonObjectAt(doc, ['engines'])
+    delete engines.dsh
+    writeJsonObject(p, doc)
   } },
   // 同一版本范围的 6 处人类副本必须同步；只改包 README 不改 package.json → 点名包 README。
   { id: 'pack-bundle-compat-engines-copy-drift', gate: 'pack-bundle-compat', mutate: (dir: string) => {
-    const expected = JSON.parse(readFileSync(join(dir, 'packages', 'deep-research-pack', 'package.json'), 'utf8')).engines.dsh
+    const expected = enginesRangeOf(join(dir, 'packages', 'deep-research-pack', 'package.json'))
     const p = join(dir, 'packages', 'deep-research-pack', 'README.md')
     const text = readFileSync(p, 'utf8')
     if (!text.includes(expected)) throw new Error('夹具包 README 无 engines 范围——案例失效')
@@ -871,7 +927,7 @@ export const CASES = [
   // 中文包 README 是同一版本范围的第六份人类副本（2026-11-25 接手诊断：它停在 rc.3 + 假称
   // rc.5 首屏失败，而门禁副本表漏了它 → 漂移可长期存活）。改 zh 不改 package.json → 点名 zh。
   { id: 'pack-bundle-compat-engines-zh-drift', gate: 'pack-bundle-compat', mutate: (dir: string) => {
-    const expected = JSON.parse(readFileSync(join(dir, 'packages', 'deep-research-pack', 'package.json'), 'utf8')).engines.dsh
+    const expected = enginesRangeOf(join(dir, 'packages', 'deep-research-pack', 'package.json'))
     const p = join(dir, 'packages', 'deep-research-pack', 'README.zh.md')
     const text = readFileSync(p, 'utf8')
     if (!text.includes(expected)) throw new Error('夹具中文 README 无 engines 范围——案例失效')
@@ -1086,23 +1142,26 @@ export const CASES = [
   // pack-manifest：把已退役的自造兼容矩阵放回清单——DSH 不读的 dsh.* 键即红。
   { id: 'pack-manifest-invented-key', gate: 'pack-manifest', mutate: (dir: string) => {
     const p = join(dir, 'packages', 'deep-research-pack', 'package.json')
-    const pkg = JSON.parse(readFileSync(p, 'utf8'))
-    pkg.dsh.compatibility = { dshReleases: ['0.2.1-rc.2'] }
-    writeFileSync(p, JSON.stringify(pkg, null, 2) + '\n')
+    const pkg = readJsonObject(p)
+    const dsh = jsonObjectAt(pkg, ['dsh'])
+    dsh.compatibility = { dshReleases: ['0.2.1-rc.2'] }
+    writeJsonObject(p, pkg)
   } },
   // pack-manifest：任意子路径行（如 defaults）缺显示资源 exports 或 locale 文件即红（防硬编码 4 子路径漏网）。
   { id: 'pack-manifest-subpath-display-missing', gate: 'pack-manifest', mutate: (dir: string) => {
     const p = join(dir, 'packages', 'deep-research-pack', 'package.json')
-    const pkg = JSON.parse(readFileSync(p, 'utf8'))
-    delete pkg.exports['./defaults/locale/*.json']
-    writeFileSync(p, JSON.stringify(pkg, null, 2) + '\n')
+    const pkg = readJsonObject(p)
+    const exportsMap = jsonObjectAt(pkg, ['exports'])
+    delete exportsMap['./defaults/locale/*.json']
+    writeJsonObject(p, pkg)
   } },
   // market-index：staged 索引里放回插件条目——npm 未发布时会让用户点到 404。
   { id: 'market-index-staged-claim', gate: 'market-index', mutate: (dir: string) => {
     const p = join(dir, '_dist', 'market.json')
-    const doc = JSON.parse(readFileSync(p, 'utf8'))
-    doc.plugins.push({ name: 'probe', versions: [] })
-    writeFileSync(p, JSON.stringify(doc, null, 2) + '\n')
+    const doc = readJsonObject(p)
+    const plugins = jsonArrayOf(doc, 'plugins')
+    plugins.push({ name: 'probe', versions: [] })
+    writeJsonObject(p, doc)
   } },
   // dev-parity：dev 通道退回另一个 profile 名——dev 与用户路径身份分叉。
   { id: 'dev-parity-driver-profile', gate: 'dev-parity', mutate: (dir: string) => {
@@ -1277,11 +1336,11 @@ export const CASES = [
   // no-wide-suppress：注入文件级 oxlint 禁用块注释或 @ts-nocheck → 门禁必须点名报红。
   { id: 'no-wide-suppress-lint', gate: 'no-wide-suppress', mutate: (dir: string) => {
     const p = join(dir, 'packages/deep-research-pack/src/index.ts')
-    writeFileSync(p, `${readFileSync(p, 'utf8')}\n/${'* oxlint-disable *'}/\n`)
+    writeFileSync(p, readFileSync(p, 'utf8') + '\n/' + '* oxlint-disable *' + '/\n')
   } },
   { id: 'no-wide-suppress-ts', gate: 'no-wide-suppress', mutate: (dir: string) => {
     const p = join(dir, 'packages/deep-research-pack/src/index.ts')
-    writeFileSync(p, `// @ts-${'nocheck'}\n${readFileSync(p, 'utf8')}`)
+    writeFileSync(p, '// @ts-' + 'nocheck\n' + readFileSync(p, 'utf8'))
   } },
 
 ]
@@ -1316,7 +1375,7 @@ export const CONTROLS = [
   } },
   { id: 'backlog-active-issue', gate: 'backlog-liveness', mutate: backlogIssue() },
   { id: 'backlog-ready-issue', gate: 'backlog-liveness', mutate: backlogReadyIssue() },
-  { id: 'backlog-ready-bug', gate: 'backlog-liveness', mutate: (dir: string) => fixtureFile(dir, '_backlog/bugs/BUG-995-ready.md', READY_BUG_TEXT) },
+  { id: 'backlog-ready-bug', gate: 'backlog-liveness', mutate: (dir: string) => { fixtureFile(dir, '_backlog/bugs/BUG-995-ready.md', READY_BUG_TEXT) } },
   { id: 'backlog-fix-bug-with-evidence', gate: 'backlog-liveness', mutate: (dir: string) => {
     writeFileSync(join(dir, 'tests', 'probe.test.mjs'), "test('probe', () => {});\n")
     fixtureFile(dir, '_backlog/bugs/BUG-994-fix.md', FIXED_BUG_WITH_EVIDENCE)

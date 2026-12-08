@@ -55,7 +55,7 @@ export interface SilentRunVerdict extends ParsedTestOutput {
  * 解析 node:test（TAP / Spec）及 Vitest 输出（允许同一日志包含多次或混合执行）。
  */
 export function parseNodeTestOutput(output: string): ParsedTestOutput {
-  const lines = String(output ?? '').split(/\r?\n/)
+  const lines = output.split(/\r?\n/)
   let hasTapSummary = false
   let hasSpecSummary = false
   let hasVitestSummary = false

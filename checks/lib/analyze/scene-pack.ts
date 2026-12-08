@@ -61,6 +61,13 @@ const asRecord = (value: unknown): Record<string, unknown> | null =>
 /** catch 到的任意 throw 值 → 诊断文本。 */
 const messageOf = (error: unknown): string => error instanceof Error ? error.message : String(error)
 
+/** 未知 JSON 值 → 诊断文本（string 原样；其余 JSON 序列化，不可序列化退空串）。 */
+const textOf = (value: unknown): string => {
+  if (typeof value === 'string') return value
+  const serialized: unknown = JSON.stringify(value)
+  return typeof serialized === 'string' ? serialized : ''
+}
+
 /**
  * 读单个场景包 → 概要。
  * 缺件如实标记 `present:false`（不装在场）；meta.json 不可解析 = `meta:null` + `metaError`
@@ -156,7 +163,7 @@ export async function exportSessionZip({ targetUrl, explicitSessionId = null, ou
       const listResult = asRecord(asRecord(listBody)?.result)
       if (listResult?.ok === false) {
         const rpcError = asRecord(listResult.error)
-        return { ok: false, reason: `session/list RPC error: ${String(rpcError?.message ?? 'unknown')}` }
+        return { ok: false, reason: `session/list RPC error: ${textOf(rpcError?.message ?? rpcError ?? 'unknown')}` }
       }
       const value = asRecord(listResult?.value)
       const items: unknown[] = Array.isArray(value?.items) ? value.items : []

@@ -167,7 +167,7 @@ export function sha256Of(path: string): string | null {
 
 /** 文本的 sha256（回执先算文本哈希再落盘时用；与 sha256Of 同口径 = 文件字节）。 */
 export function sha256Text(text: string): string {
-  return createHash('sha256').update(String(text)).digest('hex')
+  return createHash('sha256').update(text).digest('hex')
 }
 
 /**
@@ -178,7 +178,7 @@ export function sha256Text(text: string): string {
  * @returns {string} 非绝对路径标签。
  */
 export function corpusRootLabel(sessions: string, { home = null }: { home?: string | null | undefined } = {}): string {
-  const raw = String(sessions ?? '')
+  const raw = sessions
   if (raw === '') return '—'
   const norm = resolve(raw)
   if (home) {
@@ -196,10 +196,10 @@ export function corpusRootLabel(sessions: string, { home = null }: { home?: stri
 export function pickPresented(events: readonly PresentedEvent[]): PresentedSelection | null {
   const list: readonly PresentedEvent[] = Array.isArray(events) ? events : []
   if (list.length === 0) return null
-  const versioned = list.filter(e => e && e.version !== null && e.version !== undefined)
+  const versioned = list.filter(e => e.version !== null && e.version !== undefined)
   const pool = versioned.length > 0 ? versioned : list
   const key = (e: PresentedEvent): [number, number] =>
-    [typeof e?.time === 'number' ? e.time : -Infinity, typeof e?.version === 'number' ? e.version : -1]
+    [typeof e.time === 'number' ? e.time : -Infinity, typeof e.version === 'number' ? e.version : -1]
   const latest = pool.reduce((a, b) => {
     const [at, av] = key(a)
     const [bt, bv] = key(b)
@@ -234,9 +234,9 @@ export function receiptProblems(bundleDir: string): ReceiptProblems {
   const decoded = decodeDeliveredReceipt(receipt)
   if (!decoded.ok) return { problems: [`delivered.json 不是合法回执：${decoded.detail}`], receipt }
   const bundleSlug = bareBundleSlugOf(basename(bundleDir))
-  const receiptSlug = bareBundleSlugOf(String(decoded.value.slug))
+  const receiptSlug = bareBundleSlugOf(decoded.value.slug)
   if (receiptSlug === null || (bundleSlug !== null && receiptSlug !== bundleSlug)) {
-    problems.push(`delivered.json 的 slug「${String(decoded.value.slug)}」与 bundle 目录「${basename(bundleDir)}」不符（回执不属于本 bundle）`)
+    problems.push(`delivered.json 的 slug「${decoded.value.slug}」与 bundle 目录「${basename(bundleDir)}」不符（回执不属于本 bundle）`)
   }
   const receiptRecord: Record<string, unknown> = isRecord(receipt) ? receipt : {}
   const finalSection = isRecord(receiptRecord.final) ? receiptRecord.final : {}
@@ -341,7 +341,7 @@ const MANUAL_END_LINE = /^<!--\s*manual-walkthrough:end\s*-->\s*$/
  * 标题变体（`## 检查`/`## 清单`/带后缀）不再识别——那是词表猜测定界的入口。
  */
 export function manualEvidenceOf(text: string): string | null {
-  const lines = String(text ?? '').split(/\r?\n/)
+  const lines = text.split(/\r?\n/)
   const start = lines.findIndex(line => MANUAL_START_LINE.test(line))
   if (start !== -1) {
     const end = lines.findIndex((line, index) => index > start && MANUAL_END_LINE.test(line))
@@ -360,13 +360,13 @@ export function manualEvidenceOf(text: string): string | null {
 export function withManualEvidence(generated: string, existing: string): string {
   const manual = manualEvidenceOf(existing)
   if (manual === null) return generated
-  const lines = String(generated).split('\n')
+  const lines = generated.split('\n')
   const start = lines.findIndex(line => MANUAL_START_LINE.test(line))
   const end = start === -1 ? -1 : lines.findIndex((line, index) => index > start && MANUAL_END_LINE.test(line))
   if (start !== -1 && end !== -1) {
     return [...lines.slice(0, start), ...manual.split('\n'), ...lines.slice(end + 1)].join('\n')
   }
-  const text = String(generated)
+  const text = generated
   if (text.includes(manual)) return text
   return `${text.trimEnd()}\n\n${manual}\n`
 }

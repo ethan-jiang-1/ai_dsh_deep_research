@@ -90,7 +90,7 @@ function main() {
       process.exit(2)
     }
     const r = runVitest({ files: args.files, project: undefined, namePattern: args.namePattern })
-    chunks.push(r.stdout ?? '', r.stderr ?? '')
+    chunks.push(r.stdout || '', r.stderr || '')
     if ((r.status ?? 1) !== 0) finalExit = r.status ?? 1
   } else {
     const steps = args.onlyMode === 'spec' ? ['test:spec'] : args.onlyMode === 'checks' ? ['test:checks'] : ['test:spec', 'test:checks']
@@ -98,11 +98,11 @@ function main() {
       if (args.namePattern) {
         const project = step === 'test:spec' ? 'spec' : 'checks'
         const r = runVitest({ files: [], project, namePattern: args.namePattern })
-        chunks.push(r.stdout ?? '', r.stderr ?? '')
+        chunks.push(r.stdout || '', r.stderr || '')
         if ((r.status ?? 1) !== 0) { finalExit = r.status ?? 1; break }
       } else {
         const r = runPnpmStep(step)
-        chunks.push(r.stdout ?? '', r.stderr ?? '')
+        chunks.push(r.stdout || '', r.stderr || '')
         if ((r.status ?? 1) !== 0) { finalExit = r.status ?? 1; break }
       }
     }

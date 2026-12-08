@@ -14,6 +14,28 @@ import { commandsDocProblems, packageCatalogProblems } from '../../lib/repo/docs
 import { MAX_REDIRECT_DEPTH, indexRedirects, resolveRedirect } from '../../lib/repo/redirect-ledger.ts'
 import { scanMarkdownFences } from '../../../packages/deep-research-pack/src/lib/shared/markdown-mask.ts'
 
+/** 值树 → 记录（非对象 = false）：读外部 JSON 的嵌套槽前先收口。 */
+const isRecord = (value: unknown): value is Record<string, unknown> => (
+  value !== null && typeof value === 'object' && !Array.isArray(value)
+)
+
+/** 字段读：非对象/字段缺席 → undefined（逐层收窄，不 cast）。 */
+const fieldOf = (value: unknown, key: string): unknown => (isRecord(value) ? value[key] : undefined)
+
+/** 搬家登记簿 → 条目表（非法 JSON = 本门禁先红；非数组 = 红后按空表，不静默空转）。 */
+const registryEntriesOf = (gate: string, registryPath: string): readonly unknown[] => {
+  if (!existsSync(registryPath)) return []
+  let parsed: unknown
+  try { parsed = JSON.parse(readFileSync(registryPath, 'utf8')) } catch (e) {
+    fail(gate, `test-path-redirects.json 非法 JSON：${e instanceof Error ? e.message : String(e)}`)
+    return []
+  }
+  const raw = fieldOf(parsed, 'redirects')
+  const items: readonly unknown[] = Array.isArray(raw) ? raw : []
+  if (!Array.isArray(raw) && raw !== undefined) fail(gate, 'test-path-redirects.json 的 redirects 不是数组——账本形态不可判')
+  return items
+}
+
 export function runA() {
 // ── md-utf8-newline（所有 tracked .md 严格 UTF-8、恰一个结尾换行；git
 //    ls-files 驱动——运行区（gitignored bundle/profile 镜像）不扫，研究手册合同既有；
@@ -24,7 +46,7 @@ export function runA() {
   //（_dist/安装手册.md）被引号转义后 existsSync miss → 稀疏态 continue 静默跳过 = 漏扫；
   // 反证 = gates.e2e 案例 md-utf8-newline-nonascii-path（先红后绿实录见案例注释）。
   const r = gitOnce(['-c', 'core.quotepath=false', 'ls-files', '*.md'])
-  if (r.status !== 0) fail(gate, `git ls-files 不可用（${String(r.stderr).slice(0, 120)}）——fail-loud`)
+  if (r.status !== 0) fail(gate, `git ls-files 不可用（${r.stderr.slice(0, 120)}）——fail-loud`)
   else {
       for (const rel of r.stdout.split('\n').filter(Boolean)) {
         const f = join(ROOT, rel)
@@ -54,7 +76,7 @@ export function runA() {
   // 引号转义会让 tracked 集合查不到 → 假红；旧版未加此参时该文件被 existsSync 跳过 = 静默漏扫
   const r = gitOnce(['-c', 'core.quotepath=false', 'ls-files', '*.md'])
   if (r.status !== 0) {
-      fail(gate, `git ls-files 不可用（${String(r.stderr).slice(0, 120)}）——本门禁覆盖面依赖仓库态，fail-loud`)
+      fail(gate, `git ls-files 不可用（${r.stderr.slice(0, 120)}）——本门禁覆盖面依赖仓库态，fail-loud`)
   } else {
       const lsAll = gitOnce(['-c', 'core.quotepath=false', 'ls-files'])
     if (lsAll.status !== 0) fail(gate, 'git ls-files（全量）不可用——tracked 目标判定失效，fail-loud')
@@ -63,28 +85,24 @@ export function runA() {
     // `from`——解析沿链到最终落点；环/过深/重复 from/失真条目一律红。
     const registryPath = join(ROOT, 'checks', 'test-path-redirects.json')
     let redirected = 0
-    const entries = []
-    if (existsSync(registryPath)) {
-        let parsed
-      try { parsed = JSON.parse(readFileSync(registryPath, 'utf8')) }
-        catch (e) { fail(gate, `test-path-redirects.json 非法 JSON：${e instanceof Error ? e.message : String(e)}`) }
-        entries.push(...(parsed?.redirects ?? []))
-    }
+    const entries: readonly unknown[] = registryEntriesOf(gate, registryPath)
       const indexed = indexRedirects(entries)
     for (const problem of indexed.problems) fail(gate, problem)
     const redirects = indexed.map
     for (const entry of entries) {
-        if (typeof entry?.from !== 'string' || typeof entry?.to !== 'string') continue // 形状问题已报
-      if (existsSync(join(ROOT, entry.from))) {
-          fail(gate, `重定向登记簿条目失真：${entry.from} 仍在盘上——搬走时再登记，或删条目`); continue
+        const from = fieldOf(entry, 'from')
+        const to = fieldOf(entry, 'to')
+        if (typeof from !== 'string' || typeof to !== 'string') continue // 形状问题已报
+      if (existsSync(join(ROOT, from))) {
+          fail(gate, `重定向登记簿条目失真：${from} 仍在盘上——搬走时再登记，或删条目`); continue
       }
-        const res = resolveRedirect(redirects, entry.to)
-      if (res.cycle || res.tooDeep) { fail(gate, `重定向登记簿${res.cycle ? '成环' : `链过深（>${MAX_REDIRECT_DEPTH}）`}：${entry.from}`); continue }
+        const res = resolveRedirect(redirects, to)
+      if (res.cycle || res.tooDeep) { fail(gate, `重定向登记簿${res.cycle ? '成环' : `链过深（>${MAX_REDIRECT_DEPTH}）`}：${from}`); continue }
         if (!existsSync(join(ROOT, res.final))) {
-          fail(gate, `重定向登记簿目标不存在：${entry.from} → ${entry.to}（最终 ${res.final}）`); continue
+          fail(gate, `重定向登记簿目标不存在：${from} → ${to}（最终 ${res.final}）`); continue
       }
         if (!trackedAll.has(res.final)) {
-          fail(gate, `重定向登记簿目标未被 git 跟踪：${entry.from} → ${res.final}`); continue
+          fail(gate, `重定向登记簿目标未被 git 跟踪：${from} → ${res.final}`); continue
       }
       }
       const isTrackedTarget = (abs: string): boolean => {
@@ -319,7 +337,7 @@ export function runA() {
   const regPath = join(ROOT, 'checks', 'archived-note-pointers.json')
   const ls = gitOnce(['-c', 'core.quotepath=false', 'ls-files', '*.md'])
   if (ls.status !== 0) {
-      fail(gate, `git ls-files 不可用（${String(ls.stderr).slice(0, 120)}）——本门禁覆盖面依赖仓库态，fail-loud`)
+      fail(gate, `git ls-files 不可用（${ls.stderr.slice(0, 120)}）——本门禁覆盖面依赖仓库态，fail-loud`)
   } else if (!existsSync(regPath)) {
       fail(gate, 'checks/archived-note-pointers.json 缺席——登记簿是本门禁的判定面，fail-loud')
   } else {
@@ -333,7 +351,7 @@ export function runA() {
         fail(gate, '活面 .md 扫描集为空而 archived 语料非空——tracked 范围被收窄，fail-loud')
     }
       // 观测集：活面 Markdown 链接解析进 archived 的 (源, 目标) 对（代码围栏外；README 豁免）
-      const observed = new Map()
+      const observed = new Map<string, number>()
     for (const rel of live) {
         const f = join(ROOT, rel)
       if (!existsSync(f)) continue // 稀疏态防御
@@ -354,25 +372,29 @@ export function runA() {
         }
         }
       }
-      let entries
-    try { entries = JSON.parse(readFileSync(regPath, 'utf8')).pointers } catch (e) {
+      let pointers: unknown = null
+    try { const parsed: unknown = JSON.parse(readFileSync(regPath, 'utf8')); pointers = fieldOf(parsed, 'pointers') } catch (e) {
         fail(gate, `登记簿不可解析（${String(e).slice(0, 80)}）`)
-      entries = null
+      pointers = null
     }
-      if (entries !== null) {
-        if (!Array.isArray(entries)) fail(gate, '登记簿 pointers 不是数组')
+      if (pointers !== null) {
+        if (!Array.isArray(pointers)) fail(gate, '登记簿 pointers 不是数组')
       const registered = new Set<string>()
-      for (const [i, e] of entries.entries()) {
-          if (typeof e?.source !== 'string' || typeof e?.target !== 'string' || typeof e?.reason !== 'string' || !e.reason.trim()) {
+      const entries: readonly unknown[] = Array.isArray(pointers) ? pointers : []
+      for (const [i, entry] of entries.entries()) {
+          const source = fieldOf(entry, 'source')
+          const target = fieldOf(entry, 'target')
+          const reason = fieldOf(entry, 'reason')
+          if (typeof source !== 'string' || typeof target !== 'string' || typeof reason !== 'string' || !reason.trim()) {
             fail(gate, `登记簿第 ${i + 1} 条形状非法（需 source/target/reason 且 reason 非空）`)
           continue;
           }
-          if (e.source.startsWith('notes/archived/')) fail(gate, `登记条目源在 archived 内（登记簿只收活面）：${e.source}`)
-        const key = `${e.source}\u0000${e.target}`
+          if (source.startsWith('notes/archived/')) fail(gate, `登记条目源在 archived 内（登记簿只收活面）：${source}`)
+        const key = `${source}\u0000${target}`
         registered.add(key)
-        if (!all.includes(e.source)) fail(gate, `登记条目失存（源不在 tracked .md）：${e.source} → ${e.target}`)
-        if (!archived.includes(e.target)) {
-            fail(gate, `登记条目失存（目标不在 notes/archived/）：${e.source} → ${e.target}（Note 复活/移位时同步登记簿）`)
+        if (!all.includes(source)) fail(gate, `登记条目失存（源不在 tracked .md）：${source} → ${target}`)
+        if (!archived.includes(target)) {
+            fail(gate, `登记条目失存（目标不在 notes/archived/）：${source} → ${target}（Note 复活/移位时同步登记簿）`)
         }
         }
         for (const [key, count] of observed) {
@@ -456,8 +478,11 @@ export function runA() {
   if (!existsSync(manifestPath)) fail(gate, 'checks/doc-budgets.json 缺席——常驻文档预算的 owner')
   else {
       let manifest: Record<string, unknown> = {}
-    try { manifest = JSON.parse(readFileSync(manifestPath, 'utf8')) }
-      catch (error) { fail(gate, `doc-budgets.json 不是合法 JSON：${String(error).slice(0, 80)}`) }
+    try {
+        const parsed: unknown = JSON.parse(readFileSync(manifestPath, 'utf8'))
+      if (isRecord(parsed)) manifest = parsed
+      else fail(gate, 'doc-budgets.json 不是 JSON 对象——预算 manifest 不可判')
+    } catch (error) { fail(gate, `doc-budgets.json 不是合法 JSON：${String(error).slice(0, 80)}`) }
       // `_` 前缀默认是 manifest 元数据键（_note/_unit/_raises）；但 `_backlog/AGENTS.md` 是真实路径，
       // 也必须受预算（2026-10-20 审计 P1：旧过滤把它的预算静默跳过）。
       const budgeted = Object.keys(manifest).filter(k => !k.startsWith('_') || k.endsWith('.md'))
@@ -479,7 +504,7 @@ export function runA() {
       // 预算登记面——release.entry probeWs 直接铺工作区（非 node_modules 层）的 AGENTS.md
       // 实测误红（runtime/smoke-workspace 探针复现）。范围纪律正解 = 覆盖面跟 tracked 走。
       const lsAgents = spawnSync('git', ['-c', 'core.quotepath=false', 'ls-files', '*AGENTS.md'], { cwd: ROOT, encoding: 'utf8' })
-    if (lsAgents.status !== 0) fail(gate, `git ls-files 不可用（${String(lsAgents.stderr).slice(0, 120)}）——覆盖面依赖仓库态，fail-loud`)
+    if (lsAgents.status !== 0) fail(gate, `git ls-files 不可用（${lsAgents.stderr.slice(0, 120)}）——覆盖面依赖仓库态，fail-loud`)
     for (const rel of lsAgents.stdout.split('\n').filter(Boolean)) {
         if (rel.startsWith('tools/') || rel.startsWith('vendor/')) continue
       if (!Object.hasOwn(manifest, rel)) fail(gate, `${rel}: 常驻指令文件未登记预算（checks/doc-budgets.json）`)

@@ -27,7 +27,7 @@ export interface StagedEntry {
  */
 export function parseNameStatusOutput(stdout: string): StagedEntry[] {
   const out: StagedEntry[] = []
-  for (const rawLine of String(stdout ?? '').split('\n')) {
+  for (const rawLine of stdout.split('\n')) {
     const line = rawLine.trim()
     if (!line) continue
     const cols = line.split('\t')
@@ -58,8 +58,8 @@ export interface StagedWriteBoundaryInput {
  */
 export function evaluateStagedWriteBoundary(input: StagedWriteBoundaryInput): { ok: boolean, reasons: string[] } {
   const reasons: string[] = []
-  const staged = input.stagedEntries ?? []
-  const vendorDirty = String(input.vendorDirty ?? '').trim()
+  const staged = input.stagedEntries
+  const vendorDirty = (input.vendorDirty ?? '').trim()
   const allowVendor = Boolean(input.allowVendorPinBump)
   const allowArchived = Boolean(input.allowArchivedEdit)
 
@@ -68,7 +68,7 @@ export function evaluateStagedWriteBoundary(input: StagedWriteBoundaryInput): { 
   }
 
   for (const item of staged) {
-    const rel = String(item.path ?? '').replaceAll('\\', '/')
+    const rel = item.path.replaceAll('\\', '/')
     if (!rel) continue
 
     if (rel.startsWith('vendor/dsh/')) {

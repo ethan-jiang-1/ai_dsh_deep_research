@@ -36,7 +36,7 @@ export interface StagedChangePairingInput {
  */
 export function parseStagedChanges(text: string): StagedChange[] {
   const out: StagedChange[] = []
-  for (const line of String(text ?? '').split('\n')) {
+  for (const line of text.split('\n')) {
     if (line.trim() === '') continue
     const parts = line.split('\t')
     const status = (parts[0] ?? '').trim()
@@ -45,6 +45,18 @@ export function parseStagedChanges(text: string): StagedChange[] {
     out.push({ status, paths })
   }
   return out
+}
+
+/**
+ * `snapshot.json` 的 `lastRewrite.why`（外部 JSON 边界：只认对象上的字符串字段，其余一律空串）。
+ * @param snapshot - 已解析的 snapshot.json（未知形状）。
+ * @returns 去空白后的 why；缺失/非字符串 = 空串。
+ */
+const lastRewriteWhyOf = (snapshot: unknown): string => {
+  if (snapshot === null || typeof snapshot !== 'object' || !('lastRewrite' in snapshot)) return ''
+  const { lastRewrite } = snapshot
+  if (lastRewrite === null || typeof lastRewrite !== 'object' || !('why' in lastRewrite)) return ''
+  return typeof lastRewrite.why === 'string' ? lastRewrite.why.trim() : ''
 }
 
 /**
@@ -173,9 +185,9 @@ export function stagedChangePairingProblems({ staged, read, exists, readHead }: 
       problems.push(`${path} 变更但 ${snapshotPath} 未暂存——${label}必须同 diff 写 lastRewrite（${flag} --why <载体>）`)
       return
     }
-    let parsed: { lastRewrite?: { why?: unknown } } | null = null
+    let parsed: unknown = null
     try { parsed = JSON.parse(read(snapshotPath) ?? '') } catch { parsed = null }
-    const why = typeof parsed?.lastRewrite?.why === 'string' ? parsed.lastRewrite.why.trim() : ''
+    const why = lastRewriteWhyOf(parsed)
     if (why === '') {
       problems.push(`${snapshotPath} 缺 lastRewrite.why——${label}必须带 --why <载体>`)
     } else if (why !== 'none' && !/^https?:/.test(why) && !exists(why)) {

@@ -13,6 +13,9 @@ import { existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
 import { dirname, join, relative } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
+/** 外部 JSON 边界：只认对象（null/原始值 = 否）。 */
+const isRecord = (value: unknown): value is Record<string, unknown> => value !== null && typeof value === 'object'
+
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..')
 const ARCHIVE = join(ROOT, 'notes', 'archived')
 const MANIFEST = join(ARCHIVE, 'manifest.json')
@@ -51,13 +54,15 @@ export function sealProblems(root: string = ROOT): string[] {
   const problems: string[] = []
   const manifestPath = join(root, 'notes', 'archived', 'manifest.json')
   if (!existsSync(manifestPath)) return ['notes/archived/manifest.json 缺席——冻结层没有封印清单（跑 tools/record/record-archive-seal.ts --write）']
-  let manifest: { files?: unknown } | null = null
+  // 外部 JSON 边界：只认对象上的 files 对象（数组/标量/缺席 = 缺 files，不静默猜）。
+  let manifest: unknown = null
   try { manifest = JSON.parse(readFileSync(manifestPath, 'utf8')) } catch (e) { return [`manifest.json 不可解析：${String(e).slice(0, 100)}`] }
-  const files = manifest?.files
-  if (files === null || files === undefined || typeof files !== 'object') return ['manifest.json 缺 files 对象']
+  const rawFiles = manifest !== null && typeof manifest === 'object' && 'files' in manifest ? manifest.files : null
+  if (!isRecord(rawFiles)) return ['manifest.json 缺 files 对象']
+  const files = rawFiles
   const onDisk = sealEntries(root)
   for (const rel of onDisk) {
-    const recorded = Reflect.get(files, rel)
+    const recorded = files[rel]
     if (typeof recorded !== 'string') { problems.push(`未封印：notes/archived/${rel} 不在 manifest.json`); continue }
     const actual = sealOf(join(root, 'notes', 'archived', rel))
     if (actual !== recorded) {

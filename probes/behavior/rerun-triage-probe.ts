@@ -57,6 +57,20 @@ if (!existsSync(overlay)) { console.error(`probe: overlay 不在位（${overlay}
 
 const sleep = (ms: number): Promise<void> => new Promise((r) => { setTimeout(r, ms) });
 
+/** 解析后的对象守卫（RPC / 会话日志行形状不可信：逐层判类型，不猜、不 cast）。 */
+const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value)
+/** 字段读：非对象/字段缺席 → undefined（逐层收窄）。 */
+const fieldOf = (value: unknown, key: string): unknown => (isRecord(value) ? value[key] : undefined)
+/** 数组读：非数组 → 空表（元素仍是 unknown）。 */
+const arrayOf = (value: unknown): readonly unknown[] => (Array.isArray(value) ? value : [])
+/** 未类型化值的标量读法：字符串直取，标量按字面量，对象按 JSON（绝不落 `[object Object]`）。 */
+const textOf = (value: unknown): string => {
+  if (typeof value === 'string') return value
+  if (value === null || value === undefined) return ''
+  if (typeof value === 'number' || typeof value === 'boolean' || typeof value === 'bigint') return String(value)
+  return JSON.stringify(value)
+}
+
 /** 从 RPC 失败响应体提取错误文案（缺 message 时退回 200 字符 JSON 截断——逐字保形原实现）。 */
 const rpcFailureText = (body: unknown): string => {
   if (body !== null && typeof body === 'object' && 'result' in body) {
@@ -65,7 +79,7 @@ const rpcFailureText = (body: unknown): string => {
       const error = result.error
       if (error !== null && typeof error === 'object' && 'message' in error) {
         const message = error.message
-        if (message !== null && message !== undefined) return String(message)
+        if (message !== null && message !== undefined) return textOf(message)
       }
     }
   }
@@ -116,7 +130,7 @@ function seedProbeWorkspace() {
 async function runSingleTrial(runIndex: number) {
   let failures = 0
   const msgs: string[] = []
-  const pass = (m: string): void => console.log(`  [run ${runIndex}] PASS ${m}`)
+  const pass = (m: string): void => { console.log(`  [run ${runIndex}] PASS ${m}`) }
   const fail = (m: string): void => { failures += 1; msgs.push(m); console.log(`  [run ${runIndex}] FAIL ${m}`) };
 
   seedProbeWorkspace()
@@ -165,14 +179,18 @@ async function runSingleTrial(runIndex: number) {
   for (const line of log.split('\n')) {
     if (line.includes('"tool/call"')) {
       try {
-        const e = JSON.parse(line)
-        if (FORBIDDEN.has(e?.data?.name)) forbidden.push(e.data.name)
+        const toolEvent: unknown = JSON.parse(line)
+        const toolName = fieldOf(fieldOf(toolEvent, 'data'), 'name')
+        if (typeof toolName === 'string' && FORBIDDEN.has(toolName)) forbidden.push(toolName)
       } catch { /* 畸形行跳过 */ }
     }
     if (!line.includes('"assistant/message"')) continue
     try {
-      for (const blk of JSON.parse(line).data?.message?.content ?? []) {
-        if (blk.type === 'text' && typeof blk.text === 'string') texts.push(blk.text)
+      const messageEvent: unknown = JSON.parse(line)
+      for (const blk of arrayOf(fieldOf(fieldOf(fieldOf(messageEvent, 'data'), 'message'), 'content'))) {
+        const blockType = fieldOf(blk, 'type')
+        const blockText = fieldOf(blk, 'text')
+        if (blockType === 'text' && typeof blockText === 'string') texts.push(blockText)
       }
     } catch { /* 畸形行跳过 */ }
   }
@@ -228,4 +246,4 @@ const main = async () => {
   process.exit(summary.allPassed ? 0 : 1)
 };
 
-main().catch((e) => { console.error('rerun-triage-probe: 异常', e); process.exit(1) });
+main().catch((e: unknown) => { console.error('rerun-triage-probe: 异常', e); process.exit(1) });

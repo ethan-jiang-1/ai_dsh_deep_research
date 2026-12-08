@@ -49,7 +49,7 @@ function metadata(text: string): MetadataResult {
 // issues 另须带结论倾向闭集头。归档卡豁免——历史形态保留，退出值只查 CARD_STATES。
 const statusLineOf = (text: string): string | undefined => text.split('\n').slice(0, 12)
   .find(line => /^>\s*.*状态[：:]/.test(line))?.replaceAll('**', '')
-const phaseOf = (line: string): string | undefined => /状态[：:]\s*([^\s｜|\n（(]*)/.exec(line)?.[1]?.replace(/🔒/g, '').trim()
+const phaseOf = (line: string): string | undefined => /状态[：:]\s*([^\s｜|（(]*)/.exec(line)?.[1]?.replace(/🔒/g, '').trim()
 const RESEARCH_STATES = ['调研中', '已定性']
 const headOf = (text: string, lines = 40): string => text.split('\n').slice(0, lines).join('\n')
 // Section body = content under the first matching `## <heading>` until the next `## `.
@@ -202,6 +202,16 @@ export const dispositionTargetOf = (text: string): { kind: 'link' | 'code', valu
 const conclusionOf = (text: string): string | undefined => /^>\s*结论[：:]\s*(.*)$/m.exec(text)?.[1]?.trim()
 
 /** Check current backlog structure over tracked files; empty active shelves are deliberately legal. */
+/** JSON.parse 返回 any：收口到 unknown 后只认 `redirects` 数组（条目形状由 indexRedirects 逐条 fail-loud）。 */
+const isRedirectEntry = (entry: unknown): entry is { from?: unknown; to?: unknown } =>
+  entry !== null && typeof entry === 'object'
+
+const redirectEntriesOf = (parsed: unknown): Array<{ from?: unknown; to?: unknown }> => {
+  if (parsed === null || typeof parsed !== 'object' || !('redirects' in parsed)) return []
+  const redirects = parsed.redirects
+  return Array.isArray(redirects) ? redirects.filter(isRedirectEntry) : []
+}
+
 export function backlogLivenessProblems(backlogRoot: string, trackedFiles: string[]): string[] {
   if (!Array.isArray(trackedFiles)) throw new TypeError('backlog checker requires tracked files')
   const problems: string[] = []
@@ -211,8 +221,8 @@ export function backlogLivenessProblems(backlogRoot: string, trackedFiles: strin
   let redirectMap: Map<string, string> = new Map()
   if (existsSync(redirectLedgerPath)) {
     try {
-      const parsed = JSON.parse(readFileSync(redirectLedgerPath, 'utf8'))
-      const indexed = indexRedirects(Array.isArray(parsed?.redirects) ? parsed.redirects : [])
+      const parsed: unknown = JSON.parse(readFileSync(redirectLedgerPath, 'utf8'))
+      const indexed = indexRedirects(redirectEntriesOf(parsed))
       redirectMap = indexed.map
     } catch {
       // 损坏账本由 md-links/redirect-ledger 门禁单独判红，此处退回空表（fail-closed）
@@ -252,7 +262,7 @@ export function backlogLivenessProblems(backlogRoot: string, trackedFiles: strin
     // 研究按"题名目录 + 题名页 README.md"组织：shelf 根不再收平铺文件；题名页必须被 shelf
     // 索引按目录点名，材料必须被题名页逐份点名（新鲜度从 shelf 索引下移一层）。规则正本 =
     // _backlog/research/README.md 与 _backlog/_archived/research/README.md。
-    let threads: Set<string> = new Set()
+    const threads: Set<string> = new Set()
     if (research) {
       const prefix = `_backlog/${shelf}/`
       const rels = trackedFiles.filter(p => p.startsWith(prefix)).map(p => p.slice(prefix.length))
@@ -320,7 +330,7 @@ export function backlogLivenessProblems(backlogRoot: string, trackedFiles: strin
       }
       const parsed = metadata(text)
       if (archived && (research || parsed.error === 'missing frontmatter')) continue // Legacy bodies stay untouched.
-      if (parsed.error || !parsed.fields) { problems.push(`${loc} ${parsed.error ?? 'missing metadata'}`); continue }
+      if (parsed.error || !parsed.fields) { problems.push(`${loc} ${parsed.error || 'missing metadata'}`); continue }
       const fields = parsed.fields
       if (research) {
         if ([...fields.keys()][0] !== 'topic' || !fields.get('topic')?.trim()) problems.push(`${loc} needs topic as first field`)

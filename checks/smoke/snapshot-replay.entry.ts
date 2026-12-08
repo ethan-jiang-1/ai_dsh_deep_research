@@ -32,17 +32,8 @@ import { pickFreePort } from '../lib/harness/port-reclaim.ts'
 import { bootOnFreePort, type PortRetryInfo } from '../lib/shared/boot-port.ts'
 import { parsePort } from '../lib/shared/port.ts'
 
-/** fixture/live 事件行（JSON 行；只声明消费到的字段）。 */
-type FixtureLine = Record<string, unknown> & {
-  type?: string
-  seq?: number
-  data?: {
-    content?: Array<{ type?: string, text?: string }>
-    message?: { content?: Array<{ type?: string, text?: string }> }
-    callId?: string
-    name?: string
-  }
-}
+/** fixture/live 事件行（JSON 行；读入口只认对象，字段按需收窄）。 */
+type FixtureLine = Record<string, unknown>
 
 /** 错误文案（catch 变量是 unknown；只认 Error.message，其余 String()）。 */
 const errorMessageOf = (error: unknown): string => (error instanceof Error ? error.message : String(error))
@@ -75,6 +66,20 @@ interface ConsoleMessageLike {
 
 /** JSON 形状守卫（页面事件/日志载荷都不可信：只做结构判定）。 */
 const isRecord = (value: unknown): value is Record<string, unknown> => value !== null && typeof value === 'object' && !Array.isArray(value)
+/** 外部 JSON 字段读取（非对象 / 缺键 = undefined；逐层收窄，不 cast）。 */
+const fieldOf = (value: unknown, key: string): unknown => (isRecord(value) ? value[key] : undefined)
+/** 字符串面（非字符串 = undefined）。 */
+const textOf = (value: unknown): string | undefined => (typeof value === 'string' ? value : undefined)
+/** 内容块数组里的 text 段拼接（非数组 = 空串；只认 `{type:'text', text:string}` 块）。 */
+const textBlocksOf = (blocks: unknown): string => {
+  if (!Array.isArray(blocks)) return ''
+  const parts: string[] = []
+  for (const block of blocks) {
+    if (!isRecord(block) || block.type !== 'text' || typeof block.text !== 'string') continue
+    parts.push(block.text)
+  }
+  return parts.join('')
+}
 
 /** console 消息守卫（页面事件载荷不可信：只判 `type`/`text` 是否可调用）。 */
 function isConsoleMessage(value: unknown): value is ConsoleMessageLike {
@@ -201,18 +206,25 @@ cpSync(join(SOURCE_HOME, 'profiles', PROFILE), join(REPLAY_HOME, 'profiles', PRO
 
 // ── B 层共享：组装请求面提取 + 挥发性 tokenize（双侧同规——录制/回放身份差异不构成红）──
 const parseLines = (text: string): FixtureLine[] => text.split('\n').filter(line => line !== '')
-  .map((l): FixtureLine | null => { try { return JSON.parse(l) } catch { return null } })
-  .filter((line): line is FixtureLine => line !== null)
+  .flatMap((line): FixtureLine[] => {
+    try {
+      const parsed: unknown = JSON.parse(line)
+      return isRecord(parsed) ? [parsed] : []
+    } catch { return [] }
+  })
 
 /** A 层超时归因：最后事件 = 什么；停在 tool/call 时点名工具（区分「工具未回」与「回放未喂到」）。 */
 function stallOf(text: string | null): string {
   if (text === null) return '无本次日志'
-  const events = String(text).split('\n').filter(Boolean).flatMap((line) => { try { return [JSON.parse(line)] } catch { return [] } })
+  const events = parseLines(text)
   const last = events.at(-1)
   if (last === undefined) return '本次日志为空'
-  const type = last.type ?? '(无 type)'
-  if (type === 'tool/call') return `stalled at tool/call ${last.data?.name ?? '?'}（最后 seq ${last.seq ?? '?'}）`
-  return `最后事件 ${type}（seq ${last.seq ?? '?'}）`
+  const type = typeof last.type === 'string' ? last.type : '(无 type)'
+  const seq = typeof last.seq === 'number' ? `${last.seq}` : '?'
+  const data = isRecord(last.data) ? last.data : null
+  const toolName = data !== null && typeof data.name === 'string' ? data.name : '?'
+  if (type === 'tool/call') return `stalled at tool/call ${toolName}（最后 seq ${seq}）`
+  return `最后事件 ${type}（seq ${seq}）`
 }
 const diffExcerpt = (a: string, b: string): string => {
   let i = 0
@@ -232,9 +244,9 @@ const sleep = (ms: number) => new Promise<void>(done => { setTimeout(done, ms) }
 const recordRewrite = (face: string): void => {
   try {
     const sceneJson = join(REPLAY_ROOT, face, 'snapshot.json')
-    const manifest = JSON.parse(readFileSync(sceneJson, 'utf8'))
-    manifest.lastRewrite = { why: WHY, at: new Date().toISOString() }
-    writeFileSync(sceneJson, `${JSON.stringify(manifest, null, 2)}\n`)
+    const manifest: unknown = JSON.parse(readFileSync(sceneJson, 'utf8'))
+    if (!isRecord(manifest)) throw new Error(`snapshot.json 不是 JSON 对象：${sceneJson}`)
+    writeFileSync(sceneJson, `${JSON.stringify({ ...manifest, lastRewrite: { why: WHY, at: new Date().toISOString() } }, null, 2)}\n`)
   } catch { /* 场景声明缺席：scene loader 已校验主文件，这里不阻塞重写 */ }
 }
 
@@ -251,16 +263,16 @@ for (const { face, scene } of SCENES) {
   try { expectedEvents = restoreEvents(fixtureLines, sc.pins) }
     catch (error) { console.error(`snapshot-replay.entry: [${face}/${sc.id}] ${errorMessageOf(error)}——本次未跑（exit 2）`); process.exit(2) }
     const userTexts = fixtureLines.filter(j => j.type === 'user/message')
-      .map(j => (j.data?.content ?? []).filter(c => c.type === 'text').map(c => c.text).join(''))
+      .map(j => textBlocksOf(fieldOf(j.data, 'content')))
       .filter(t => !t.startsWith('<system-reminder>'))
   const firstPrompt = userTexts[0]
   const assistantTexts = fixtureLines.filter(j => j.type === 'assistant/message')
-      .map(j => (j.data?.message?.content ?? []).filter(c => c.type === 'text').map(c => c.text).join(''))
+      .map(j => textBlocksOf(fieldOf(fieldOf(j.data, 'message'), 'content')))
       .filter(Boolean)
   // 客户端历史就绪的期望值取自录制夹具本身（盘侧真值；回放保留录制 callId——实测锚逐字命中）。
   // 不取自渲染金标准：就绪谓词只决定"何时捕获"，不参与"捕获得对不对"（比对器与断言不变）。
   const replayCallIds = fixtureLines.filter(j => j.type === 'tool/call')
-      .map(j => j.data?.callId).filter(id => typeof id === 'string' && id !== '')
+      .map(j => fieldOf(j.data, 'callId')).filter(id => typeof id === 'string' && id !== '')
   if (!firstPrompt || assistantTexts.length === 0) {
       failures.push(`[${face}/${sc.id}] fixture 折算失败（缺用户 prompt 或 assistant 文本）`)
     continue;
@@ -327,7 +339,7 @@ for (const { face, scene } of SCENES) {
           NODE_OPTIONS: [process.env.NODE_OPTIONS, `--require ${OFFLINE_PRELOAD}`].filter(Boolean).join(' '),
         }), timeoutMs: BOOT_TIMEOUT_MS, tailChars: 600,
       }),
-      onRetry: ({ port, attempt, attempts }) => console.error(`snapshot-replay.entry: 端口 ${port} 被抢占，重选（${attempt}/${attempts}）`),
+      onRetry: ({ port, attempt, attempts }) => { console.error(`snapshot-replay.entry: 端口 ${port} 被抢占，重选（${attempt}/${attempts}）`) },
     }
   // exactOptionalPropertyTypes：缺省值不进对象字面量（`explicitPort: null` 是"自动选"语义）。
   if (EXPLICIT_PORT !== null) bootOptions.explicitPort = EXPLICIT_PORT
@@ -335,8 +347,6 @@ for (const { face, scene } of SCENES) {
   PORT = boot.port
   const booted = boot.value
   const child = booted.child
-  let childGone = false
-  child.on('exit', () => { childGone = true });
     const cleanup = (): void => {
       const pid = child.pid
       if (pid === undefined) { child.kill('SIGKILL'); return }
@@ -354,16 +364,20 @@ for (const { face, scene } of SCENES) {
           headers: { 'content-type': 'application/json', cookie },
           body: JSON.stringify({ type: 'client-request', rpcId: `snap-${++rpcId}`, method: endpoint, payload: { args } }),
         })
-      const body = await response.json()
-      if (body?.result?.ok !== true) throw new Error(`${endpoint} 失败: ${body?.result?.error?.message ?? JSON.stringify(body).slice(0, 200)}`)
-      return body.result.value
+      const body: unknown = await response.json()
+      const result = fieldOf(body, 'result')
+      if (fieldOf(result, 'ok') !== true) {
+        const message = textOf(fieldOf(fieldOf(result, 'error'), 'message')) ?? JSON.stringify(body).slice(0, 200)
+        throw new Error(`${endpoint} 失败: ${message}`)
+      }
+      return fieldOf(result, 'value')
     };
 
       // 建研究会话（workspaceId 形态——手册注入与侧栏可见同正式 run；agentPreset = 场景角色）
       const ws = await rpc('workspace/create', { request: { path: CWD } })
-    const workspaceId = ws?.workspace?.workspaceId ?? ws?.workspaceId
+    const workspaceId = fieldOf(fieldOf(ws, 'workspace'), 'workspaceId') ?? fieldOf(ws, 'workspaceId')
     const created = await rpc('session/create', { request: { workspaceId, agentPreset: sc.id } })
-    const sessionId = created?.id ?? created?.sessionId
+    const sessionId = fieldOf(created, 'id') ?? fieldOf(created, 'sessionId')
     if (typeof sessionId !== 'string' || sessionId === '') throw new Error('session/create 未返回 session id（回放无法定位本次会话日志）')
 
     // 送录制的同一条 prompt（回放按 first-call 序绑定脚本）
@@ -396,7 +410,7 @@ for (const { face, scene } of SCENES) {
             if (turnCompleted(text)) { finalOk = true; replayLogText = text; break }
           }
         }
-        if (childGone) { failures.push(`[${face}/${sc.id}] web 进程在回合结束前退出`); break }
+        if (child.exitCode !== null || child.signalCode !== null) { failures.push(`[${face}/${sc.id}] web 进程在回合结束前退出`); break }
       }
       step(finalOk, `[${face}/${sc.id}] A 回放通路（零真模型调用完整回放；收尾文本逐字命中；只认本次新写日志）`,
         finalOk ? '' : `回放回合未在 ${TURN_TIMEOUT_MS / 1000}s 内以 completed 走完并让收尾文本（"${SENTINEL}"）落进 assistant 消息——canned 回放未走通；${stallOf(lastLogText)}`)
@@ -431,7 +445,7 @@ for (const { face, scene } of SCENES) {
           if (expectedTree !== null) {
             const world = compareWorkspaceTrees(expectedTree, snapshotTree(CWD))
           step(world.ok, `[${face}/${sc.id}] A·world 终态世界树逐项一致（文件集 + 相对路径 + 字节数 vs workspace.expected）`,
-              world.ok ? world.detail : world.detail)
+              world.detail)
         }
         }
       }
@@ -489,7 +503,7 @@ for (const { face, scene } of SCENES) {
         const tripwire = attachConsoleTripwire(page)
         page.on('pageerror', (err: unknown) => { pageErrors.push(String(err)) });
           await page.goto(`${base}/?token=${token}`, { waitUntil: 'domcontentloaded' })
-        await page.waitForFunction(() => (document.body?.innerText ?? '').includes('New Session'), null, { timeout: RENDER_TIMEOUT_MS }).catch(() => {})
+        await page.waitForFunction(() => document.body.innerText.includes('New Session'), null, { timeout: RENDER_TIMEOUT_MS }).catch(() => {})
         const cont = page.getByRole('button', { name: /continue/i }).first()
         if (await cont.isVisible().catch(() => false)) await cont.click({ timeout: 6000 }).catch(() => {})
         await sleep(1500)
@@ -498,7 +512,7 @@ for (const { face, scene } of SCENES) {
         //   关模态必须在 reload **之后**（首跑没 reload 才侥幸过）。
         const reloadWarnStart = tripwire.warnings.length
         await page.reload({ waitUntil: 'domcontentloaded' })
-        await page.waitForFunction(() => (document.body?.innerText ?? '').includes('New Session'), null, { timeout: RENDER_TIMEOUT_MS }).catch(() => {})
+        await page.waitForFunction(() => document.body.innerText.includes('New Session'), null, { timeout: RENDER_TIMEOUT_MS }).catch(() => {})
         tripwire.acknowledgeReloadConnectionLoss(reloadWarnStart)
         await sleep(1500)
         const cont2 = page.getByRole('button', { name: /continue/i }).first()
@@ -508,7 +522,7 @@ for (const { face, scene } of SCENES) {
         await sleep(1500)
         // 工作区选择态兜底（实测竞态：reload 后 app 可能停在 "Choose a workspace to start"，
         // 此时侧栏会话行尚未存在，C0 必然误红）。等的是显式状态消失，不是固定 sleep。
-        const chooserVisible = () => page.evaluate<boolean>(() => (document.body?.innerText ?? '').includes('Choose a workspace to start'))
+        const chooserVisible = () => page.evaluate<boolean>(() => document.body.innerText.includes('Choose a workspace to start'))
         const chooserCleared = async () => {
             if (!(await chooserVisible().catch(() => false))) return true
           // 工作区行按**本次 cwd 的 basename**找（隔离 cwd 的 case 不叫 research-workspace；硬编码会在 C0a 误红）。
@@ -518,7 +532,7 @@ for (const { face, scene } of SCENES) {
               const choose = page.getByRole('button', { name: /choose workspace/i }).first()
             if (await choose.isVisible().catch(() => false)) await choose.click({ timeout: 8000 }).catch(() => {})
           }
-            return page.waitForFunction(() => !(document.body?.innerText ?? '').includes('Choose a workspace to start'), null, { timeout: 30_000 })
+            return page.waitForFunction(() => !document.body.innerText.includes('Choose a workspace to start'), null, { timeout: 30_000 })
               .then(() => true).catch(() => false)
         };
           const workspaceOpen = await chooserCleared()
@@ -528,7 +542,7 @@ for (const { face, scene } of SCENES) {
         // 对话区真渲染（录制 prompt 文本在场），未开成则试下一个同命行（重排竞态兜底）。
         // W3-5/C 层修复：按 data-row-key 精定位（openSessionById 唯一正本），不再点侧栏 title span。
         // title 重排/同名探针会话会让「点第一个同命行」打开空白新会话（2026-11-13 实测 C0 假红）。
-        const chatOpened = async () => page.evaluate<boolean>(() => (document.body?.innerText ?? '').includes('观察面录制探针'))
+        const chatOpened = async () => page.evaluate<boolean>(() => document.body.innerText.includes('观察面录制探针'))
         const nav = await openSessionById(page, sessionId, UNIQUE_TITLE)
         let opened = false
         if (nav.found) {
@@ -542,8 +556,8 @@ for (const { face, scene } of SCENES) {
           const openDiag = opened ? '' : await page.evaluate<string>((navInfo: string) => {
             const buttons = Array.from(document.querySelectorAll('button'))
               .filter(b => b.offsetParent !== null)
-              .map(b => (b.textContent ?? '').trim()).filter(t => t !== '' && t.length < 24).slice(0, 24)
-          return `openSessionById=${navInfo}；可见按钮：${buttons.join(' | ')}；正文：${(document.body?.innerText ?? '').replace(/\n+/g, ' ⏎ ').slice(0, 500)}`
+              .map(b => (b.textContent || '').trim()).filter(t => t !== '' && t.length < 24).slice(0, 24)
+          return `openSessionById=${navInfo}；可见按钮：${buttons.join(' | ')}；正文：${document.body.innerText.replace(/\n+/g, ' ⏎ ').slice(0, 500)}`
         }, JSON.stringify(nav))
         step(opened, `[${face}/${sc.id}] C0 回放会话在侧栏可开且对话区真渲染（data-row-key 定位 + Chat 页签 + 录制 prompt 在场）`, openDiag)
         if (opened) {
@@ -601,7 +615,7 @@ for (const { face, scene } of SCENES) {
           // 调用锚倾印（诊断：卡片缺时看 chat 到底挂载了哪些工具调用节点）
           const anchors = await page.evaluate<string[]>(() =>
               Array.from(document.querySelectorAll('[data-chat-call-id]'))
-                .map(el => `${(el.getAttribute('data-chat-call-id') ?? '').slice(0, 14)}:${(el.textContent ?? '').trim().slice(0, 40)}`))
+                .map(el => `${(el.getAttribute('data-chat-call-id') ?? '').slice(0, 14)}:${(el.textContent || '').trim().slice(0, 40)}`))
           step(cardList.length > 0, `[${face}/${sc.id}] C1 对话流研究语义卡提取非空（防空语料——空提取 = 假绿）`,
               `${cardList.length} 卡；chat 调用锚 ${anchors.length} 个${anchors.length > 0 ? `：${anchors.slice(0, 4).join(' / ')}` : ''}`)
           step(pageErrors.length === 0 && tripwire.warnings.length === 0, `[${face}/${sc.id}] 页面无未捕获 pageerror 与四重 console.warn 绊线`, [...pageErrors, ...tripwire.warnings].slice(0, 2).join(' | ').slice(0, 200))
@@ -614,12 +628,12 @@ for (const { face, scene } of SCENES) {
           const capDiag = capOk ? '' : await page.evaluate<string>(() => {
               const buttons = Array.from(document.querySelectorAll('button'))
                 .filter(b => b.offsetParent !== null)
-                .map(b => (b.textContent ?? '').trim()).filter(t => t !== '' && t.length < 24).slice(0, 24)
+                .map(b => (b.textContent || '').trim()).filter(t => t !== '' && t.length < 24).slice(0, 24)
             // 区分「交互配方过时」与「页签注册缺失」：给出 role=tab 的 id/label 与 guide 容器在场性。
             const tabs = Array.from(document.querySelectorAll('[role="tab"]'))
-                .map(el => ({ id: el.id ?? '', label: (el.textContent ?? '').trim() })).slice(0, 12)
+                .map(el => ({ id: el.id, label: (el.textContent || '').trim() })).slice(0, 12)
             const guide = document.querySelector('[data-guide-page]') !== null
-            return `可见按钮：${buttons.join(' | ')}；role=tab=${JSON.stringify(tabs)}；guide 容器=${guide ? '在场' : '缺席'}；正文：${(document.body?.innerText ?? '').replace(/\n+/g, ' ⏎ ').slice(0, 300)}`
+            return `可见按钮：${buttons.join(' | ')}；role=tab=${JSON.stringify(tabs)}；guide 容器=${guide ? '在场' : '缺席'}；正文：${document.body.innerText.replace(/\n+/g, ' ⏎ ').slice(0, 300)}`
           });
             const collectPaneRows = () => page.evaluate<string[]>(() => {
             // UX v2 活动行改用矢量 SVG 图标（textContent 为空）+ data-activity-row / data-activity-icon 锚点；

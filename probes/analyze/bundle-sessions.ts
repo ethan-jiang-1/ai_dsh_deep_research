@@ -27,7 +27,7 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..')
 const argv = process.argv.slice(2)
 function opt(name: string): string | undefined
 function opt(name: string, fallback: string): string
-function opt(name: string, fallback: string | undefined = undefined): string | undefined {
+function opt(name: string, fallback?: string): string | undefined {
   const i = argv.indexOf(name)
   return i >= 0 && argv[i + 1] !== undefined ? argv[i + 1] : fallback
 }
@@ -70,7 +70,7 @@ if (!flag('--all') && groupRoots.length === 0) {
 }
 const result = sessionsOfBundleCached(sessionsRoot, slug, {
   ...(roots === undefined ? {} : { roots }),
-  readLog: (p: string) => { const r = readZstdText(p); return r.ok && r.text !== null ? r.text : '' },
+  readLog: (p: string) => { const r = readZstdText(p); return r.ok ? r.text : '' },
   cachePath,
   useCache: !flag('--no-cache'),
 })
@@ -92,8 +92,7 @@ for (const s of result.sessions) {
 // 状态摘要（runStateOf 的同一谓词，watch-run 消费的那份）：一条命令把"哪场、哪个会话、
 // 现在什么态"串起来——诊断不必再手拼 watch-run/stream-diagnostics 两跳。
 try {
-  const ws = workspaceRoot({ argv: [], env: process.env, defaultRoot: join(ROOT, 'research-workspace') })
-  const wsRoot = ws.root ?? ws
+  const wsRoot = workspaceRoot({ argv: [], env: process.env, defaultRoot: join(ROOT, 'research-workspace') }).root
   const logPath = resolveSessionLog(join(sessionsRoot, top.group ?? groupRoots[0] ?? '', top.sessionId))
   if (logPath !== null) {
     const st = runStateOf({ logPath, wsRoot })

@@ -26,6 +26,25 @@ export interface ConsoleMessageLike {
   location?: (() => ConsoleLocationLike) | ConsoleLocationLike
 }
 
+
+/** 读取「方法或纯值」形态的成员：方法以原对象为 this 调用，纯值原样返回（调用方自行收窄）。 */
+function readMember(holder: object, key: string): unknown {
+  const raw: unknown = Reflect.get(holder, key)
+  return typeof raw === 'function' ? Reflect.apply(raw, holder, []) : raw
+}
+
+/** console 文本成员 → 字符串（缺省空串，绝不产出 `[object Object]`）。 */
+function textOfMember(value: unknown): string {
+  return typeof value === 'string' ? value : ''
+}
+
+/** console 位置成员 → `{ url }` 视图（缺席/形状不符一律当无 url）。 */
+function locationOfMember(value: unknown): { url?: string } | undefined {
+  if (typeof value !== 'object' || value === null) return undefined
+  const url: unknown = Reflect.get(value, 'url')
+  return typeof url === 'string' ? { url } : undefined
+}
+
 /** 一条被豁免的 console.error（具名可审计记账）。 */
 export interface IgnoredConsoleError {
   text: string
@@ -36,7 +55,7 @@ export interface IgnoredConsoleError {
  * 判断一条浏览器 console 文本是否命中四重绊线。
  */
 export function isConsoleTripwireWarning(text: string): boolean {
-  return BROWSER_CONSOLE_TRIPWIRE_RE.test(String(text ?? ''))
+  return BROWSER_CONSOLE_TRIPWIRE_RE.test(text)
 }
 
 /**
@@ -44,8 +63,8 @@ export function isConsoleTripwireWarning(text: string): boolean {
  * `GET /api/changes.summary?... -> 404`；仅在显式 opt-in 时把该条 404 归入 `ignoredConsoleErrors`。
  */
 export function isExpectedNonGitChanges404(entry: { text: string; url: string }): boolean {
-  const text = String(entry?.text ?? '')
-  const url = String(entry?.url ?? '')
+  const text = entry.text
+  const url = entry.url
   return /status of 404\b/i.test(text) && url.includes('/api/changes.summary?')
 }
 
@@ -55,7 +74,7 @@ export function isExpectedNonGitChanges404(entry: { text: string; url: string })
 export function createConsoleTripwire(
   options: { ignoreConsoleError?: (entry: IgnoredConsoleError) => boolean } = {},
 ) {
-  const ignoreConsoleError = typeof options?.ignoreConsoleError === 'function' ? options.ignoreConsoleError : null
+  const ignoreConsoleError = typeof options.ignoreConsoleError === 'function' ? options.ignoreConsoleError : null
   const warnings: string[] = []
   const pageErrors: string[] = []
   const consoleErrors: string[] = []
@@ -70,12 +89,12 @@ export function createConsoleTripwire(
      * 记录一条 console 消息（支持 Playwright ConsoleMessage 或纯 `{ type, text, location }` 对象）。
      */
     recordConsole(message: ConsoleMessageLike): void {
-      const rawType = message?.type
-      const kind = typeof rawType === 'function' ? rawType() : String(rawType ?? '')
-      const rawText = message?.text
-      const text = typeof rawText === 'function' ? rawText() : String(rawText ?? '')
-      const rawLocation = message?.location
-      const loc = typeof rawLocation === 'function' ? rawLocation() : rawLocation
+      // Playwright 的 ConsoleMessage 成员是**依赖 this 的 getter/method**：先取到方法再 `.call(message)`
+      // 才能既支持方法形态（真实 Playwright）也支持纯数据形态（测试夹具）。直接读 `message.type`
+      // 会丢 this 绑定（Proxy 包装后 `this._event` 为 undefined）。
+      const kind = textOfMember(readMember(message, 'type'))
+      const text = textOfMember(readMember(message, 'text'))
+      const loc = locationOfMember(readMember(message, 'location'))
       const url = typeof loc?.url === 'string' ? loc.url : ''
       if (kind === 'error') {
         if (ignoreConsoleError !== null && ignoreConsoleError({ text, url })) {
@@ -95,7 +114,7 @@ export function createConsoleTripwire(
      * @param warningStart - reload 前记录的 `warnings.length`。
      */
     acknowledgeReloadConnectionLoss(warningStart: number): void {
-      const start = Math.max(0, Math.min(warnings.length, Number(warningStart) || 0))
+      const start = Math.max(0, Math.min(warnings.length, warningStart || 0))
       const reloadWarnings = warnings.splice(start)
       warnings.push(...reloadWarnings.filter(text => !RELOAD_CONNECTION_LOSS_RE.test(text)))
     },
@@ -108,16 +127,22 @@ export function createConsoleTripwire(
  */
 export function installPinnedDateProxy(offsetMs: number): void {
   const NativeDate = globalThis.Date
-  const now = () => NativeDate.now() + offsetMs
-  globalThis.Date = new Proxy(NativeDate, {
+  const now = (): number => NativeDate.now() + offsetMs
+  // `Reflect.construct`/`Reflect.get` 的返回值是 `any`；在 trap 边界收窄成声明形状，不把 `any` 返回出去。
+  const handler: ProxyHandler<DateConstructor> = {
     construct(target, args, newTarget) {
-      return Reflect.construct(target, args.length === 0 ? [now()] : args, newTarget)
+      const instance: unknown = Reflect.construct(target, args.length === 0 ? [now()] : args, newTarget)
+      if (typeof instance !== 'object' || instance === null) throw new Error('installPinnedDateProxy: Reflect.construct 未返回对象')
+      return instance
     },
     apply() {
       return new NativeDate(now()).toString()
     },
     get(target, property, receiver) {
-      return property === 'now' ? now : Reflect.get(target, property, receiver)
+      if (property === 'now') return now
+      const value: unknown = Reflect.get(target, property, receiver)
+      return value
     },
-  })
+  }
+  globalThis.Date = new Proxy(NativeDate, handler)
 }

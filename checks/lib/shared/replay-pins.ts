@@ -54,11 +54,50 @@ export interface ReplayPinsInput {
 /** fail-loud 的唯一出口：函数声明 + `never` 返回，守卫后的收窄在 TS 里才成立（行为 = 抛错，未变）。 */
 function fail(rule: string): never { throw new Error(`replay-pins: ${rule}`) }
 const isPlainObject = (value: unknown): value is Record<string, unknown> => value !== null && typeof value === 'object' && !Array.isArray(value)
+/** `Array.isArray` 的谓词版：只收成 `unknown[]`（元素仍 unknown，逐个验形后才准读）。 */
+const isUnknownArray = (value: unknown): value is unknown[] => Array.isArray(value)
+/** 入参运行期校验（挡 JS 调用方）：只报错不收窄——`Array.isArray` 给的 `any[]` 会让其后的元素访问全变 any。 */
+const isArrayLike = (value: readonly unknown[]): boolean => Array.isArray(value)
 const errorMessageOf = (error: unknown): string => error instanceof Error ? error.message : String(error)
+/** 文本边界：非字符串 fail-loud（`String(对象)` 只会拼成 `[object Object]`，静默比错更糟）。 */
+const textOf = (value: unknown, rule: string): string => typeof value === 'string' ? value : fail(rule)
+/** 事件验形：只验本文件消费到的键（其余键按 `unknown` 透传）。 */
+const isEventObject = (value: unknown): value is ReplayEvent => {
+  if (!isPlainObject(value)) return false
+  const { type, seq, data } = value
+  if (type !== undefined && typeof type !== 'string') return false
+  if (seq !== undefined && typeof seq !== 'number') return false
+  if (data === undefined) return true
+  if (!isPlainObject(data)) return false
+  const { header, message } = data
+  if (header !== undefined && !isPlainObject(header)) return false
+  if (message !== undefined && !isPlainObject(message)) return false
+  return true
+}
+/** JSONL 单行 → 事件：`JSON.parse` 的 any 在边界收成 `unknown`，验形后才交出强类型。 */
+function parseEventLine(line: string, label: string): ReplayEvent {
+  let parsed: unknown
+  try { parsed = JSON.parse(line) } catch (error) { fail(`${label}: ${errorMessageOf(error)}`) }
+  if (!isEventObject(parsed)) fail(`${label}: event must be a JSON object`)
+  return parsed
+}
+/** system-prompt 正文的 text 块：content 形状不可信，验形后才读 `.text`。 */
+type TextBlock = { type?: unknown; text: string }
+const isSingleTextBlock = (value: unknown): value is [TextBlock] => {
+  if (!isUnknownArray(value) || value.length !== 1) return false
+  const block = value[0]
+  return isPlainObject(block) && block.type === 'text' && typeof block.text === 'string'
+}
+/** 还原侧的令牌块：pinEvents 写出的形态（`text` 恰为 `{{system}}`），其余字段原样透传。 */
+const isTokenizedTextBlock = (value: unknown): value is [TextBlock] => {
+  if (!isUnknownArray(value) || value.length !== 1) return false
+  const block = value[0]
+  return isPlainObject(block) && block.text === SYSTEM_TOKEN
+}
 
 const isSystemPrompt = (event: ReplayEvent | null | undefined) => event?.type === 'system/message'
-  && event?.data?.message?.source?.kind === 'system-prompt'
-const isHeader = (event: ReplayEvent | null | undefined) => event?.type === 'request/header' && event?.data?.header !== undefined
+  && event.data?.message?.source?.kind === 'system-prompt'
+const isHeader = (event: ReplayEvent | null | undefined) => event?.type === 'request/header' && event.data?.header !== undefined
 const toolsOf = (event: ReplayEvent) => event.data?.header?.tools
 const reasonOf = (event: ReplayEvent | null | undefined) => {
   const reason = event?.data?.reason
@@ -76,7 +115,7 @@ const reasonOf = (event: ReplayEvent | null | undefined) => {
  * @param events 一份录制的完整事件清单（顺序 = 盘上顺序）
  */
 export function pinEvents(events: readonly ReplayEvent[]): { events: ReplayEvent[], pins: ReplayPins } {
-  if (!Array.isArray(events) || events.length === 0) fail('events must be a nonempty array')
+  if (!isArrayLike(events) || events.length === 0) fail('events must be a nonempty array')
   const tools: Record<string, unknown[]> = {}
   let system: string | undefined
   const pinned = events.map((event): ReplayEvent => {
@@ -84,24 +123,24 @@ export function pinEvents(events: readonly ReplayEvent[]): { events: ReplayEvent
       const reason = reasonOf(event)
       const catalog = toolsOf(event)
       if (catalog === TOOLS_TOKEN) fail(`request/${reason}: 已是 ${TOOLS_TOKEN} 令牌——pinEvents 只吃未令牌化的原始录制`)
-      if (!Array.isArray(catalog) || catalog.length === 0) fail(`request/${reason}: tools 缺省或为空，无可 pin 的工具表`)
+      if (!isUnknownArray(catalog) || catalog.length === 0) fail(`request/${reason}: tools 缺省或为空，无可 pin 的工具表`)
       const existing = tools[reason]
       if (existing !== undefined && JSON.stringify(existing) !== JSON.stringify(catalog)) {
         fail(`request/${reason}: 同一 reason 出现两份不同的工具表——本仓侧车按 reason 分键，先扩展形态再录制`)
       }
       tools[reason] = catalog
-      return { ...event, data: { ...event.data, header: { ...event.data.header, tools: TOOLS_TOKEN } } }
+      return { ...event, data: { ...event.data, header: { ...event.data?.header, tools: TOOLS_TOKEN } } }
     }
     if (isSystemPrompt(event)) {
-      const parts = event?.data?.message?.content
-      if (!Array.isArray(parts) || parts.length !== 1 || parts[0]?.type !== 'text' || typeof parts[0].text !== 'string') {
+      const parts = event.data?.message?.content
+      if (!isSingleTextBlock(parts)) {
         fail('system-prompt 必须是单个 text 块——多块/非文本形态尚无侧车约定，先扩展形态再录制')
       }
       const text = parts[0].text
       if (text === SYSTEM_TOKEN) fail(`system-prompt 已是 ${SYSTEM_TOKEN} 令牌——pinEvents 只吃未令牌化的原始录制`)
       if (system === undefined) system = text
       else if (system !== text) fail('同一次录制出现两条内容不同的 system-prompt——本仓侧车只支持单条，先扩展形态再录制')
-      return { ...event, data: { ...event.data, message: { ...event.data.message, content: [{ ...parts[0], text: SYSTEM_TOKEN }] } } }
+      return { ...event, data: { ...event.data, message: { ...event.data?.message, content: [{ ...parts[0], text: SYSTEM_TOKEN }] } } }
     }
     return event
   });
@@ -112,11 +151,9 @@ export function pinEvents(events: readonly ReplayEvent[]): { events: ReplayEvent
 
 /** JSONL 文本 → 事件清单（空行跳过；坏行 fail-loud，不静默丢事件）。 */
 export function parseEvents(logText: unknown): ReplayEvent[] {
-  const numbered = String(logText ?? '').split('\n').map((line, index) => ({ line, index })).filter(({ line }) => line.trim() !== '')
+  const numbered = textOf(logText, 'log must be JSONL text').split('\n').map((line, index) => ({ line, index })).filter(({ line }) => line.trim() !== '')
   if (numbered.length === 0) fail('日志为空')
-  return numbered.map(({ line, index }): ReplayEvent => {
-    try { return JSON.parse(line) } catch (error) { fail(`line ${index + 1}: ${errorMessageOf(error)}`) }
-  })
+  return numbered.map(({ line, index }): ReplayEvent => parseEventLine(line, `line ${index + 1}`))
 }
 
 /** 事件清单 → JSONL 文本（每行一个事件 + 尾换行；与 DSH 会话日志逐行同形）。 */
@@ -129,13 +166,13 @@ export function serializeEvents(events: readonly ReplayEvent[]): string {
  * system-prompt 两类事件行，其余事件一个字节都不动（重录后的 diff 收敛在这两类行 + 侧车）。
  */
 export function pinLog(logText: unknown): { log: string, pins: ReplayPins } {
-  const lines = String(logText ?? '').split('\n')
+  const lines = textOf(logText, 'log must be JSONL text').split('\n')
   const positions: number[] = []
   const original: ReplayEvent[] = []
   for (const [index, line] of lines.entries()) {
     if (line.trim() === '') continue
     positions.push(index)
-    try { original.push(JSON.parse(line)) } catch (error) { fail(`line ${index + 1}: ${errorMessageOf(error)}`) }
+    original.push(parseEventLine(line, `line ${index + 1}`))
   }
   if (original.length === 0) fail('日志为空')
   const { events, pins } = pinEvents(original)
@@ -153,12 +190,13 @@ export function serializeToolsPin(tools: unknown): string {
 
 /** tools 侧车解析 + 形状校验（缺工具名/非数组一律拒绝——侧车坏了必须当场响）。 */
 export function parseToolsPin(text: unknown, label = 'tools pin'): Record<string, unknown[]> {
+  const body = textOf(text, `${label}: must be text`)
   let parsed: unknown
-  try { parsed = JSON.parse(String(text ?? '')) } catch (error) { fail(`${label}: ${errorMessageOf(error)}`) }
+  try { parsed = JSON.parse(body) } catch (error) { fail(`${label}: ${errorMessageOf(error)}`) }
   if (!isPlainObject(parsed) || Object.keys(parsed).length === 0) fail(`${label}: must be a nonempty object keyed by header reason`)
   const catalogs: Record<string, unknown[]> = {}
   for (const [reason, catalog] of Object.entries(parsed)) {
-    if (!Array.isArray(catalog) || catalog.length === 0) fail(`${label}: ${reason} must be a nonempty tool array`)
+    if (!isUnknownArray(catalog) || catalog.length === 0) fail(`${label}: ${reason} must be a nonempty tool array`)
     for (const [index, tool] of catalog.entries()) {
       if (!isPlainObject(tool) || typeof tool.name !== 'string' || tool.name.trim() === '') {
         fail(`${label}: ${reason}[${index}] must be a tool object with a name`)
@@ -177,7 +215,7 @@ export function serializeSystemPin(system: unknown): string {
 
 /** system 侧车解析：尾换行缺失 = "可能被编辑器改写"，fail-loud 而不是猜正文边界。 */
 export function parseSystemPin(text: unknown, label = 'system pin'): string {
-  const body = String(text ?? '')
+  const body = textOf(text, `${label}: must be text`)
   if (!body.endsWith('\n')) fail(`${label}: must end with exactly one trailing newline (the prompt text itself does not)`)
   const system = body.slice(0, -1)
   if (system.trim() === '') fail(`${label}: must contain the system prompt text`)
@@ -193,7 +231,7 @@ export function parseSystemPin(text: unknown, label = 'system pin'): string {
  * @returns 还原后的事件（不改写入参）
  */
 export function restoreEvents<T extends ReplayEvent>(events: readonly T[], pins: ReplayPinsInput | null = null): T[] {
-  if (!Array.isArray(events)) fail('events must be an array')
+  if (!isArrayLike(events)) fail('events must be an array')
   const declaredSystem = pins?.system ?? null
   const declaredTools = pins?.tools ?? {}
   const usedReasons = new Set<string>()
@@ -202,8 +240,8 @@ export function restoreEvents<T extends ReplayEvent>(events: readonly T[], pins:
     if (isHeader(event)) {
       const catalog = toolsOf(event)
       if (catalog !== TOOLS_TOKEN) {
-        if (!Array.isArray(catalog)) {
-          fail(`request/header 的 tools 既不是数组也不是 ${TOOLS_TOKEN}（实得 ${String(JSON.stringify(catalog)).slice(0, 60)}）`)
+        if (!isUnknownArray(catalog)) {
+          fail(`request/header 的 tools 既不是数组也不是 ${TOOLS_TOKEN}（实得 ${JSON.stringify(catalog).slice(0, 60)}）`)
         }
         return event
       }
@@ -214,14 +252,14 @@ export function restoreEvents<T extends ReplayEvent>(events: readonly T[], pins:
       // 深拷贝：pin 是**共享的声明数据**（同一进程里可能被多个 case/多个用例还原）。
       // 直接把数组借给调用方，谁就地改一个工具描述就会污染后续所有还原——本仓已有这种写法
       // （replay-request.spec 的 schema 变异用例原地改 tools[0].description），当时只是侥幸没咬到。
-      return { ...event, data: { ...event.data, header: { ...event.data.header, tools: structuredClone(pinned) } } }
+      return { ...event, data: { ...event.data, header: { ...event.data?.header, tools: structuredClone(pinned) } } }
     }
     if (isSystemPrompt(event)) {
-      const parts = event?.data?.message?.content
-      if (!Array.isArray(parts) || parts.length !== 1 || parts[0]?.text !== SYSTEM_TOKEN) return event
+      const parts = event.data?.message?.content
+      if (!isTokenizedTextBlock(parts)) return event
       if (declaredSystem === null) fail(`${SYSTEM_TOKEN} 令牌缺 system pin——场景声明必须提供 ${PIN_FILES.system}`)
       usedSystem += 1
-      return { ...event, data: { ...event.data, message: { ...event.data.message, content: [{ ...parts[0], text: declaredSystem }] } } }
+      return { ...event, data: { ...event.data, message: { ...event.data?.message, content: [{ ...parts[0], text: declaredSystem }] } } }
     }
     return event
   });

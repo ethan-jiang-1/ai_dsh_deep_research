@@ -18,7 +18,7 @@ const REDACTION_RULES = [
   { re: /\bAKIA[0-9A-Z]{16}\b/g, replace: '[REDACTED:aws-key]' },
   { re: /\bAIza[0-9A-Za-z_-]{35}\b/g, replace: '[REDACTED:google-key]' },
   { re: /\bxox[baprs]-[0-9A-Za-z-]{10,}\b/g, replace: '[REDACTED:slack-token]' },
-  { re: /(\bBearer\s+)[A-Za-z0-9._~+/=-]{8,}/gi, replace: '$1[REDACTED]' },
+  { re: /(\bBearer\s+)[A-Z0-9._~+/=-]{8,}/gi, replace: '$1[REDACTED]' },
   { re: /([?&](?:token|apiKey|api_key|key|secret|password|auth)=)[^&#\s"'`]+/gi, replace: '$1[REDACTED]' },
   { re: /("(?:apiKey|api_key|token|accessToken|refreshToken|authorization|cookie|secret)"\s*:\s*")[^"]*(")/gi, replace: '$1[REDACTED]$2' },
   { re: /(\b(?:authorization|cookie|set-cookie|x-api-key)\s*:\s*)[^\r\n]+/gi, replace: '$1[REDACTED]' },
@@ -45,9 +45,10 @@ const safeStringify = (value: unknown): string => {
   if (typeof value === 'string') return value
   if (value instanceof Error) return value.stack || value.message || String(value)
   try {
-    return JSON.stringify(value) ?? String(value)
+    return JSON.stringify(value)
   } catch {
-    return String(value)
+    // 循环引用 / BigInt 等不可 JSON 化的形态：显式标记，不落 Object 默认 toString。
+    return '[unserializable]'
   }
 }
 
@@ -80,7 +81,8 @@ function sanitizeDetail(value: unknown, depth = 0): unknown {
     }
     return out
   }
-  return redactBlackboxText(String(value), 400)
+  if (typeof value === 'bigint') return redactBlackboxText(value.toString(), 400)
+  return redactBlackboxText(`[unsupported:${typeof value}]`, 400)
 }
 
 /** 落到黑匣子的单条事件（全字段脱敏、有界、类型可预测）。 */
@@ -231,7 +233,7 @@ export function readBlackboxTail(logPath: string, { limit = 50 }: { limit?: numb
     const trimmed = line.trim()
     if (trimmed === '') continue
     try {
-      const obj = JSON.parse(trimmed)
+      const obj: unknown = JSON.parse(trimmed)
       parsed.push(normalizeBlackboxEvent(obj))
     } catch {
       /* @silent-catch: tolerate torn trailing jsonl line after crash */

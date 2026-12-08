@@ -81,7 +81,7 @@ if (invokedDirectly) {
   const check = argv.includes('--check')
   try {
     const result = writeMarketIndex({ check })
-    console.log(`${check ? 'ok  ' : 'ok  '}market-index — ${check ? '校验' : '写入'} ${result.path}`)
+    console.log(`ok  market-index — ${check ? '校验' : '写入'} ${result.path}`)
     console.log(`     staged（0 installable entries） ${result.bytes}B sha256=${result.sha256.slice(0, 16)}…`)
   } catch (error) {
     console.error(`FAIL market-index — ${String(error)}`)

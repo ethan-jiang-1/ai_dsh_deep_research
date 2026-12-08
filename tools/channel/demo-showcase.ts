@@ -22,6 +22,19 @@ const COLD_MS = 2 * 60 * 60_000
 const BOOT_TIMEOUT_MS = 120_000
 const KEY_ENVS = ['DEEPSEEK_API_KEY', 'OPENAI_API_KEY', 'ANTHROPIC_API_KEY', 'DSH_API_KEY']
 
+/** JSON 形状守卫（HTTP 载荷不可信：只做结构判定，不猜字段类型）。 */
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return value !== null && typeof value === 'object' && !Array.isArray(value)
+}
+
+/** 首个非空字符串候选（非字符串/空串跳过；全缺 → ''）。 */
+function firstStringOf(...values: readonly unknown[]): string {
+  for (const value of values) {
+    if (typeof value === 'string' && value !== '') return value
+  }
+  return ''
+}
+
 /**
  * 与 vendor session-persistence-jsonl 同形的会话组目录名。
  */
@@ -96,7 +109,7 @@ function pickFreePort(): Promise<number> {
     srv.listen(0, '127.0.0.1', () => {
       const addr = srv.address()
       const port = typeof addr === 'object' && addr !== null ? addr.port : 0
-      srv.close(() => resolvePort(port))
+      srv.close(() => { resolvePort(port) })
     })
   })
 }
@@ -217,7 +230,7 @@ function waitBanner(child: ChildProcess, port: number): Promise<string> {
  */
 async function bootstrapWorkspace(base: string, token: string, workspace: string, sessionIds: readonly string[]): Promise<{ cookie: string, workspaceId: string }> {
   const authRes = await fetch(`${base}/?token=${token}`, { redirect: 'manual' })
-  const cookies = authRes.headers.getSetCookie?.() ?? []
+  const cookies = authRes.headers.getSetCookie()
   if (cookies.length === 0) throw new Error('demo-showcase: token 交换未返回 session cookie')
   const cookie = cookies.map(c => c.split(';')[0] ?? '').join('; ')
 
@@ -231,8 +244,9 @@ async function bootstrapWorkspace(base: string, token: string, workspace: string
       payload: { args: { request: { path: workspace } } },
     }),
   })
-  const rpcBody = await rpcRes.json()
-  if (rpcBody?.result?.ok !== true) {
+  const rpcBody: unknown = await rpcRes.json()
+  const rpcResult = isRecord(rpcBody) && isRecord(rpcBody.result) ? rpcBody.result : null
+  if (rpcResult === null || rpcResult.ok !== true) {
     throw new Error(`demo-showcase: workspace/create 失败：${JSON.stringify(rpcBody).slice(0, 200)}`)
   }
   for (let i = 0; i < sessionIds.length; i += 1) {
@@ -248,8 +262,10 @@ async function bootstrapWorkspace(base: string, token: string, workspace: string
       }),
     }).catch(() => undefined)
   }
-  const wsVal = rpcBody.result.value
-  const workspaceId = String(wsVal?.workspace?.workspaceId ?? wsVal?.workspaceId ?? wsVal?.id ?? '')
+  const wsVal: unknown = rpcResult.value
+  const wsRecord = isRecord(wsVal) ? wsVal : null
+  const wsNested = wsRecord !== null && isRecord(wsRecord.workspace) ? wsRecord.workspace : null
+  const workspaceId = firstStringOf(wsNested?.workspaceId, wsRecord?.workspaceId, wsRecord?.id)
   return { cookie, workspaceId }
 }
 
@@ -269,8 +285,10 @@ async function main() {
   const port = opts.port ?? await pickFreePort()
   const mat = materializeShowcase(opts.fixturePath)
 
-  const env: NodeJS.ProcessEnv = { ...process.env, DSH_HOME: mat.home, DEEP_RESEARCH_WORKSPACE: mat.workspace }
-  for (const key of KEY_ENVS) delete env[key]
+  const env: NodeJS.ProcessEnv = Object.fromEntries(
+    Object.entries({ ...process.env, DSH_HOME: mat.home, DEEP_RESEARCH_WORKSPACE: mat.workspace })
+      .filter(([key]) => !KEY_ENVS.includes(key)),
+  )
 
   const child = spawn(
     process.execPath,
@@ -320,4 +338,4 @@ async function main() {
   }
 }
 
-main()
+void main()

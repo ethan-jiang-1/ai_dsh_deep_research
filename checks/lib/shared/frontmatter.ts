@@ -20,8 +20,10 @@ export interface FrontmatterSplit {
 }
 
 /** 剥除 UTF-8 BOM 后解析 JSON（RFC 8259 §8.1）。形状由调用方按各自契约判。 */
-export function parseJsonNoBom(text: unknown) {
-  return JSON.parse(stripBom(String(text ?? '')))
+export function parseJsonNoBom(text: unknown): unknown {
+  if (typeof text !== 'string') throw new TypeError('parseJsonNoBom: 输入必须是 string（调用方先读出文本）')
+  const parsed: unknown = JSON.parse(stripBom(text))
+  return parsed
 }
 
 /** 拆 frontmatter → `{ fm: Record<string,string> | null, body: string }`。 */

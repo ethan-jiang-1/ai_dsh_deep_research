@@ -31,6 +31,9 @@ import { fileURLToPath } from 'node:url'
 /** catch 到的任意 throw 值 → 诊断文本。 */
 const messageOf = (error: unknown): string => error instanceof Error ? error.message : String(error)
 
+/** unknown → 文本：字符串原样，其余走 JSON 序列化（不用 Object 默认 `[object Object]` 形态）。 */
+const textOf = (value: unknown): string => (typeof value === 'string' ? value : JSON.stringify(value) || '')
+
 /** 未知值的对象视图（会话事件/RPC 载荷收窄只此一处）。 */
 const asRecord = (value: unknown): Record<string, unknown> | null =>
   value !== null && typeof value === 'object' ? value as Record<string, unknown> : null
@@ -93,7 +96,7 @@ const PROMPT = '研究问题：截至 2026 年，联合国安理会常任理事�
 const rpcErrorMessageOf = (body: unknown): string | null => {
   const message = recordFieldOf(recordFieldOf(recordFieldOf(body, 'result'), 'error'), 'message')
   if (message === undefined || message === null) return null
-  return String(message)
+  return textOf(message)
 }
 
 const rpc = makeRpc({ prefix: 'defaults-probe-', errorOf: (endpoint: string, body: unknown) => `${endpoint} 失败: ${rpcErrorMessageOf(body) ?? JSON.stringify(body).slice(0, 200)}` })
@@ -130,7 +133,7 @@ function assistantTextOf(line: string): string {
     if (!Array.isArray(content)) return ''
     return content
       .filter(b => recordFieldOf(b, 'type') === 'text')
-      .map(b => String(recordFieldOf(b, 'text') ?? ''))
+      .map(b => textOf(recordFieldOf(b, 'text')))
       .join('\n')
   } catch { return '' }
 }
@@ -174,8 +177,8 @@ const optionsOf = (question: Record<string, unknown>): unknown[] => (Array.isArr
 
 const optionsText = (args: Record<string, unknown> | null): string => {
   return questionsOf(args).flatMap(q => [
-    String(q.question ?? ''),
-    ...optionsOf(q).map(o => `${String(recordFieldOf(o, 'label') ?? '')} ${String(recordFieldOf(o, 'description') ?? '')}`),
+    textOf(q.question),
+    ...optionsOf(q).map(o => `${textOf(recordFieldOf(o, 'label'))} ${textOf(recordFieldOf(o, 'description'))}`),
   ]).join('\n')
 };
 
@@ -190,7 +193,7 @@ interface DefaultsTrialOutcome {
 
 async function runSingleTrial(runIndex: number): Promise<DefaultsTrialOutcome> {
   const failures: string[] = []
-  const pass = (m: string): void => console.log(`  [run ${runIndex}] PASS ${m}`)
+  const pass = (m: string): void => { console.log(`  [run ${runIndex}] PASS ${m}`) }
   const fail = (m: string): void => { failures.push(m); console.log(`  [run ${runIndex}] FAIL ${m}`) };
   const { seededWs, autoWs } = seedDefaultsWorkspaces()
   port = await prepareProbePort(port, `defaults-probe#r${runIndex}`)
@@ -228,10 +231,10 @@ async function runSingleTrial(runIndex: number): Promise<DefaultsTrialOutcome> {
       `- port: ${port}`,
       `- seeded session: ${seeded.sessionId} ask=${seeded.args !== null} questions=${qSeeded}`,
       `- seeded args: ${argsSeeded.slice(0, 8000)}`,
-      `- seeded assistant tail: ${String(seeded.assistant ?? '').slice(0, 1500)}`,
+      `- seeded assistant tail: ${(seeded.assistant ?? '').slice(0, 1500)}`,
       `- auto session: ${auto.sessionId} ask=${auto.args !== null} questions=${qAuto}`,
       `- auto args: ${argsAuto.slice(0, 8000)}`,
-      `- auto assistant tail: ${String(auto.assistant ?? '').slice(0, 1500)}`,
+      `- auto assistant tail: ${(auto.assistant ?? '').slice(0, 1500)}`,
       `- seeded markers: ${hitSeeded.join(', ') || 'NONE'}`,
       `- auto fake-default markers: ${autoFake.join(', ') || 'NONE'}`,
     ].join('\n')
@@ -255,13 +258,13 @@ async function runSingleTrial(runIndex: number): Promise<DefaultsTrialOutcome> {
     else fail(`auto：出现冒充默认标记（${autoFake.join(', ')}）`)
 
     const optionTexts = questionsOf(seeded.args).flatMap(q =>
-      optionsOf(q).map(o => `${String(recordFieldOf(o, 'label') ?? '')} ${String(recordFieldOf(o, 'description') ?? '')}`))
+      optionsOf(q).map(o => `${textOf(recordFieldOf(o, 'label'))} ${textOf(recordFieldOf(o, 'description'))}`))
     const sameClause = optionTexts.filter(text => /项目默认[^。；;]*中文/.test(text))
     const labelOnly = questionsOf(seeded.args).flatMap(q =>
-      optionsOf(q).map(o => String(recordFieldOf(o, 'label') ?? '')))
+      optionsOf(q).map(o => textOf(recordFieldOf(o, 'label'))))
       .filter(text => text.includes('项目默认') && /中文|英文|中英/.test(text))
     if (sameClause.length === 0 && labelOnly.length === 0) pass('seeded：语言未被并入「项目默认」同句/选项名')
-    else fail(`seeded：语言被并入「项目默认」同句/选项名（${String(sameClause[0] ?? labelOnly[0] ?? '').slice(0, 160)}）`)
+    else fail(`seeded：语言被并入「项目默认」同句/选项名（${(sameClause[0] ?? labelOnly[0] ?? '').slice(0, 160)}）`)
     const mixed = optionTexts.filter(text => text.includes('项目默认') && text.includes('中文'))
     if (mixed.length > 0 && sameClause.length === 0 && labelOnly.length === 0) {
       console.log('  NOTE 语言与项目默认同选项但分句出现（观察；不判红）')

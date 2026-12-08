@@ -102,11 +102,9 @@ export function extractRelativeSpecifiers(rel: string, sourceText: string): Rela
     } else if (ts.isImportEqualsDeclaration(node) && ts.isExternalModuleReference(node.moduleReference)) {
       record(node.moduleReference.expression)
     } else if (ts.isCallExpression(node) && node.arguments.length >= 1) {
-      if (node.expression.kind === ts.SyntaxKind.ImportKeyword) {
-        record(node.arguments[0])
-      } else if (ts.isIdentifier(node.expression) && node.expression.text === 'require') {
-        record(node.arguments[0])
-      }
+      const isDynamicImport = node.expression.kind === ts.SyntaxKind.ImportKeyword
+      const isRequireCall = ts.isIdentifier(node.expression) && node.expression.text === 'require'
+      if (isDynamicImport || isRequireCall) record(node.arguments[0])
     }
     ts.forEachChild(node, visit)
   };

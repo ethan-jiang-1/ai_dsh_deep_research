@@ -36,6 +36,9 @@ const asRecord = (value: unknown): Record<string, unknown> | null => (
   value !== null && typeof value === 'object' && !Array.isArray(value) ? Object.fromEntries(Object.entries(value)) : null
 )
 
+/** unknown → 文本：字符串原样，其余走 JSON 序列化（不用 `[object Object]` 隐式转换）。 */
+const textOf = (value: unknown): string => (typeof value === 'string' ? value : JSON.stringify(value) || '')
+
 /** 外部 JSON 字段读取（非对象 / 缺键 = undefined；对 unknown 与 `{}` 同判）。 */
 const fieldOf = (value: unknown, key: string): unknown => (
   value !== null && typeof value === 'object' && key in value ? Reflect.get(value, key) : undefined
@@ -63,24 +66,14 @@ const BOOT_TIMEOUT_MS = 120_000
 // 申报见 notes/archived/testing/2026-10-09-release-smoke-hardening.md 件④。
 const REQUEST_TIMEOUT_MS = 15_000
 
-// `--dump-config-schema` 的 `x-cordis.entries` / `x-cordis.diagnostics` 行形状（只取断言消费的字段）。
-interface CordisSchemaEntry {
-  id?: string
-  path?: string
-  name?: string
-  status?: string
-}
+// `--dump-config-schema` 的 `x-cordis.entries` / `x-cordis.diagnostics` 行形状由 `asRecord` + `fieldOf`
+// 现场验形（只取断言消费的字段）；不另立接口，避免与 RPC 输出的动态形状漂移。
 
-interface CordisSchemaDiagnostic {
-  level?: string
-  path?: string
-  message?: string
-}
-
-let failed = false
+/** 断言失败累积器（闭包写入用对象属性：布尔 let 会被流分析收敛成常量字面量面）。 */
+const status = { failed: false }
 const step = (ok: boolean, label: string, hint = '') => {
   console.log(`${ok ? 'PASS' : 'FAIL'}  ${label}`)
-  if (!ok) { failed = true; if (hint) console.log(`      → ${hint}`) }
+  if (!ok) { status.failed = true; if (hint) console.log(`      → ${hint}`) }
 }
 
 // ── keyless 预检（两档共用）──
@@ -109,8 +102,8 @@ const dshSrc = process.env.DSH_SRC ?? ROOT // 本仓根 = 安装锚（vendor/dsh
 const bin = join(dshSrc, 'vendor', 'dsh', 'apps', 'cli', 'src', 'bin.ts')
 
 if (process.env.DSH_SMOKE_REAL !== '1') {
-  console.log(failed ? '\npreset.e2e: 预检未全绿（见上）' : '\npreset.e2e: 预检绿（真挂载档：DSH_SMOKE_REAL=1）')
-  process.exit(failed ? 1 : 0)
+  console.log(status.failed ? '\npreset.e2e: 预检未全绿（见上）' : '\npreset.e2e: 预检绿（真挂载档：DSH_SMOKE_REAL=1）')
+  process.exit(status.failed ? 1 : 0)
 }
 
 // boot 前自检（RFC vendor-build-guard）：0.1.7 起启动依赖构建产物，缺失时报错隐晦——
@@ -124,7 +117,7 @@ if (process.env.DSH_SMOKE_REAL !== '1') {
   }
 }
 // ══ 真会话档 ══
-if (failed) {
+if (status.failed) {
   console.error('preset.e2e: 预检未过，真会话档不启动')
   process.exit(1)
 }
@@ -154,7 +147,8 @@ const rpc = createRpc({
   timeoutMs: REQUEST_TIMEOUT_MS,
   errorOf: (endpoint: string, body: unknown) => {
     const message = asRecord(asRecord(asRecord(body)?.result)?.error)?.message
-    return `${endpoint} 失败: ${message ?? JSON.stringify(body).slice(0, 200)}`
+    const detail = message === undefined || message === null ? JSON.stringify(body).slice(0, 200) : textOf(message)
+    return `${endpoint} 失败: ${detail}`
   },
 })
 
@@ -196,9 +190,13 @@ const boot = async () => {
 }
 
 const failures: string[] = []
-const check = (label: string, fn: () => Promise<unknown>): Promise<void> => fn().then(
-  () => console.log(`  PASS ${label}`),
-  (error: Error) => { failures.push(`${label}: ${error.message}`); console.log(`  FAIL ${label}: ${error.message}`) },
+const check = (label: string, fn: () => unknown): Promise<void> => Promise.resolve().then(fn).then(
+  () => { console.log(`  PASS ${label}`) },
+  (error: unknown) => {
+    const message = error instanceof Error ? error.message : textOf(error)
+    failures.push(`${label}: ${message}`)
+    console.log(`  FAIL ${label}: ${message}`)
+  },
 )
 
 const SMOKE_CWD = join(ROOT, 'runtime', 'smoke-workspace')
@@ -229,15 +227,15 @@ try {
     if (packEntries.length === 0) throw new Error('pluginInventory/list 未列示任何 dsh-deep-research-pack 条目')
     const badPack = packEntries.filter(e => isTrue(fieldOf(e, 'enabled')) && (fieldOf(e, 'fiberPhase') !== 'active' || fieldOf(e, 'diagnostic') !== undefined || fieldOf(fieldOf(e, 'meta'), 'error') !== undefined))
     if (badPack.length > 0) {
-      throw new Error(`本包运行态条目未全激活：${badPack.map(e => `${fieldOf(e, 'entryId')}:${fieldOf(e, 'moduleName')}=${fieldOf(e, 'fiberPhase')}(${fieldOf(e, 'diagnostic') ?? fieldOf(fieldOf(e, 'meta'), 'error') ?? ''})`).join('; ')}`)
+      throw new Error(`本包运行态条目未全激活：${badPack.map(e => `${textOf(fieldOf(e, 'entryId'))}:${textOf(fieldOf(e, 'moduleName'))}=${textOf(fieldOf(e, 'fiberPhase'))}(${textOf(fieldOf(e, 'diagnostic') ?? fieldOf(fieldOf(e, 'meta'), 'error'))})`).join('; ')}`)
     }
     const failingHost = entries.filter(e => isTrue(fieldOf(e, 'enabled')) && (fieldOf(e, 'fiberPhase') === 'failed' || fieldOf(e, 'fiberPhase') === 'pending'))
     if (failingHost.length > 0) {
-      throw new Error(`存在启用但未就绪的宿主条目：${failingHost.map(e => `${fieldOf(e, 'entryId')}=${fieldOf(e, 'fiberPhase')}`).join(', ')}`)
+      throw new Error(`存在启用但未就绪的宿主条目：${failingHost.map(e => `${textOf(fieldOf(e, 'entryId'))}=${textOf(fieldOf(e, 'fiberPhase'))}`).join(', ')}`)
     }
     const brokenPresets = arrayOf(fieldOf(inv, 'agentPresets')).filter(p => [...ROLES, ...WORKERS].includes(String(fieldOf(p, 'id'))) && fieldOf(p, 'broken') !== undefined)
     if (brokenPresets.length > 0) {
-      throw new Error(`存在 broken preset：${brokenPresets.map(p => `${fieldOf(p, 'id')}:${fieldOf(p, 'broken')}`).join('; ')}`)
+      throw new Error(`存在 broken preset：${brokenPresets.map(p => `${textOf(fieldOf(p, 'id'))}:${textOf(fieldOf(p, 'broken'))}`).join('; ')}`)
     }
   })
 
@@ -245,16 +243,16 @@ try {
   const roster = await rpc(base, cookie, 'agentPresets/list', {})
   const presets = arrayOf(fieldOf(roster, 'presets'))
   for (const id of [...ROLES, ...WORKERS]) {
-    await check(`roster 含 ${id}`, async () => {
+    await check(`roster 含 ${id}`, () => {
       const row = presets.find(p => fieldOf(p, 'id') === id)
       if (row === undefined) throw new Error(`roster 里没有 ${id}（共 ${presets.length} 条）`)
       const broken = fieldOf(row, 'broken')
-      if (broken !== undefined) throw new Error(`preset 被标 broken：${String(broken).slice(0, 160)}`)
+      if (broken !== undefined) throw new Error(`preset 被标 broken：${textOf(broken).slice(0, 160)}`)
     });
   }
 
   // ② 真入口：逐角色建会话——这一步才触发行 config 校验
-  const sessionIds = new Map()
+  const sessionIds = new Map<string, string>()
   for (const id of [...ROLES, ...WORKERS]) {
     await check(`session/create 挂上 ${id}`, async () => {
       const created = await rpc(base, cookie, 'session/create', { request: { cwd: SMOKE_CWD, agentPreset: id } })
@@ -284,7 +282,7 @@ try {
   }
 
   // ④ --dump-config-schema：无需挂载即可导出合法 JSON Schema，且本包全部行入表、非上游 preset 零错误诊断
-  await check('--dump-config-schema：有效 JSON Schema 且本包零配置模式错误', async () => {
+  await check('--dump-config-schema：有效 JSON Schema 且本包零配置模式错误', () => {
     const schemaArgs = ['--import', 'tsx/esm', bin, '--profile', PROFILE, ...(NO_PATCH ? [] : ['--patch', OVERLAY]), '--dump-config-schema']
     const res = spawnSync(process.execPath, schemaArgs, {
       cwd: dshSrc,
@@ -294,20 +292,23 @@ try {
     })
     if (res.error) throw res.error
     if (res.status !== 0 && res.status !== 1) {
-      throw new Error(`--dump-config-schema 异常退出 code=${String(res.status)}：${String(res.stderr ?? '').slice(-400)}`)
+      throw new Error(`--dump-config-schema 异常退出 code=${String(res.status)}：${(res.stderr || '').slice(-400)}`)
     }
-    let schema
+    let schema: unknown
     try {
-      schema = JSON.parse(String(res.stdout ?? ''))
+      schema = JSON.parse(res.stdout || '')
     } catch (parseErr) {
-      throw new Error(`--dump-config-schema stdout 不是合法 JSON（exit=${res.status}）：${String(res.stderr ?? '').slice(-400)}`, { cause: parseErr })
+      throw new Error(`--dump-config-schema stdout 不是合法 JSON（exit=${res.status}）：${(res.stderr || '').slice(-400)}`, { cause: parseErr })
     }
-    const xCordis = schema?.['x-cordis']
-    if (typeof schema?.$schema !== 'string' || typeof xCordis !== 'object' || !Array.isArray(xCordis?.entries)) {
+    const xCordis = asRecord(fieldOf(schema, 'x-cordis'))
+    if (typeof fieldOf(schema, '$schema') !== 'string' || xCordis === null || !Array.isArray(fieldOf(xCordis, 'entries'))) {
       throw new Error('--dump-config-schema 缺少 $schema 或 x-cordis.entries 元数据')
     }
-    const entryByPath = new Map<string, CordisSchemaEntry>(xCordis.entries.map((e: CordisSchemaEntry): [string, CordisSchemaEntry] => [e.path ?? '', e]))
-    const entryById = new Map<string, CordisSchemaEntry>(xCordis.entries.map((e: CordisSchemaEntry): [string, CordisSchemaEntry] => [e.id ?? '', e]))
+    const rawEntries = arrayOf(fieldOf(xCordis, 'entries')).map(entry => asRecord(entry))
+    if (rawEntries.some(entry => entry === null)) throw new Error('--dump-config-schema entries 含非对象条目')
+    const entries = rawEntries.filter((entry): entry is Record<string, unknown> => entry !== null)
+    const entryByPath = new Map<string, Record<string, unknown>>(entries.map(entry => [textOf(fieldOf(entry, 'path')), entry]))
+    const entryById = new Map<string, Record<string, unknown>>(entries.map(entry => [textOf(fieldOf(entry, 'id')), entry]))
     const expectedIds = [
       'research-fetch-fallback',
       'tool-present',
@@ -322,26 +323,36 @@ try {
     if (missingEntries.length > 0) {
       throw new Error(`schema entries 缺席本包条目：${missingEntries.join(', ')}`)
     }
-    if (entryById.get('research-fetch-fallback')?.status !== 'schema') {
-      throw new Error(`research-fetch-fallback schema status=${String(entryById.get('research-fetch-fallback')?.status)}`)
+    if (fieldOf(entryById.get('research-fetch-fallback'), 'status') !== 'schema') {
+      throw new Error(`research-fetch-fallback schema status=${textOf(fieldOf(entryById.get('research-fetch-fallback'), 'status'))}`)
     }
     // DSH 0.2.2-rc.5 对所有 @deepseek-ai/dsh-agent-preset（含 web-app 自带 preset-standard 等）固定报
     // `unrecognized Loader tree carrier`，导致 complete=false / exit=1；其余诊断与本包条目必须严格为零。
-    const diags: CordisSchemaDiagnostic[] = Array.isArray(xCordis.diagnostics) ? xCordis.diagnostics : []
+    const diags = arrayOf(fieldOf(xCordis, 'diagnostics')).map(d => asRecord(d))
+    if (diags.some(d => d === null)) throw new Error('--dump-config-schema diagnostics 含非对象条目')
     const badDiags = diags.filter((d) => {
-      const target = d?.path !== undefined ? entryByPath.get(d.path) : undefined
-      if (typeof target?.name === 'string' && target.name.startsWith('dsh-deep-research-pack')) return true
-      if (d?.level !== 'error') return false
-      const isKnownPresetTreeQuirk = target?.name === '@deepseek-ai/dsh-agent-preset'
-        && typeof d?.message === 'string'
-        && d.message.includes('unrecognized Loader tree carrier')
+      if (d === null) return false
+      const target = entryByPath.get(textOf(fieldOf(d, 'path')))
+      const targetName = fieldOf(target, 'name')
+      if (typeof targetName === 'string' && targetName.startsWith('dsh-deep-research-pack')) return true
+      if (fieldOf(d, 'level') !== 'error') return false
+      const message = fieldOf(d, 'message')
+      const isKnownPresetTreeQuirk = targetName === '@deepseek-ai/dsh-agent-preset'
+        && typeof message === 'string'
+        && message.includes('unrecognized Loader tree carrier')
       return !isKnownPresetTreeQuirk
-    });
+    })
     if (badDiags.length > 0) {
-      throw new Error(`schema 存在本包或非预期错误诊断：${badDiags.map(d => `${d.level}:${d.path ?? ''}:${(d?.path !== undefined ? entryByPath.get(d.path)?.id : undefined) ?? '?'}:${d.message}`).join('; ')}`)
+      const describe = (d: Record<string, unknown> | null): string => {
+        const path = textOf(fieldOf(d, 'path'))
+        const entry = entryByPath.get(path)
+        const id = entry === undefined ? '?' : textOf(fieldOf(entry, 'id'))
+        return `${textOf(fieldOf(d, 'level'))}:${path}:${id}:${textOf(fieldOf(d, 'message'))}`
+      }
+      throw new Error(`schema 存在本包或非预期错误诊断：${badDiags.map(describe).join('; ')}`)
     }
-    if (isTrue(xCordis.complete) && res.status !== 0) {
-      throw new Error(`complete=true 但 exit=${res.status}: ${String(res.stderr ?? '').slice(-300)}`)
+    if (isTrue(fieldOf(xCordis, 'complete')) && res.status !== 0) {
+      throw new Error(`complete=true 但 exit=${res.status}: ${(res.stderr || '').slice(-300)}`)
     }
   })
 } finally {

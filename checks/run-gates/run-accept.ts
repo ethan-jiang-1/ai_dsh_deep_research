@@ -31,7 +31,12 @@ import { readZstdText } from '../lib/shared/zstd-read.ts'
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..')
 const argv = process.argv.slice(2)
-const opt = (name: string, fallback: string | undefined = undefined): string | undefined => {
+/** 外部 JSON 边界：只认对象，其余（null/原始值）= 缺席。 */
+const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null
+const recordOf = (value: unknown): Record<string, unknown> | null => (isRecord(value) ? value : null)
+/** 单值取字符串（非字符串 = 空串）。 */
+const textOf = (value: unknown): string => (typeof value === 'string' ? value : '')
+const opt = (name: string, fallback?: string): string | undefined => {
   const i = argv.indexOf(name)
   return i >= 0 && argv[i + 1] !== undefined ? argv[i + 1] : fallback
 }
@@ -85,9 +90,9 @@ if (flag('--repair')) {
 
 const run = (label: string, script: string, args: string[]) => {
   const r = spawnSync(process.execPath, [join(ROOT, script), ...args], { cwd: ROOT, encoding: 'utf8', timeout: 300_000 })
-  const tail = `${r.stdout ?? ''}${r.stderr ?? ''}`.trim().split('\n').slice(-3).join(' | ')
+  const tail = `${r.stdout}${r.stderr}`.trim().split('\n').slice(-3).join(' | ')
   console.log(`  ${r.status === 0 ? 'PASS' : 'FAIL'} ${label} exit=${r.status}${tail === '' ? '' : `  ${tail.slice(0, 300)}`}`)
-  return { label, status: r.status, output: `${r.stdout ?? ''}${r.stderr ?? ''}` }
+  return { label, status: r.status, output: `${r.stdout}${r.stderr}` }
 }
 
 console.log(`run-accept: ${slug}`)
@@ -103,12 +108,13 @@ const readLog = (p: string): string => {
 // 预检：门禁/审计都 --no-write；红跑不写 bundle（observation 只读）。
 // 协议 gates 策略（BUG-273）：claim_verification=off 或 critic ∉ {claim,both} 时跳过 claim 裁决，
 // 但必须有显式 approval_basis 解释豁免；否则 fail-loud。
-let protocolGates = null
-try { protocolGates = JSON.parse(readFileSync(join(bundle, 'protocol.json'), 'utf8')) } catch { protocolGates = null }
+let protocolGates: Record<string, unknown> | null = null
+try { protocolGates = recordOf(JSON.parse(readFileSync(join(bundle, 'protocol.json'), 'utf8'))) } catch { protocolGates = null }
+const protocolGatesDecl = recordOf(protocolGates?.gates)
 const claimPolicy = protocolGates === null ? 'full' : claimPolicyOf(protocolGates.gates)
 const verifyClaims = claimPolicy === 'full'
 const claimsRequired = claimPolicy === 'claims'
-const requireReview = protocolGates?.gates?.critic !== 'none'
+const requireReview = protocolGatesDecl?.critic !== 'none'
 if (claimsRequired) {
   const reviewDir = join(bundle, 'review')
   const claimsPath = join(reviewDir, 'claims.json')
@@ -129,7 +135,7 @@ if (claimsRequired) {
   }
 }
 if (!verifyClaims || !requireReview) {
-  const basis = String(protocolGates?.approval_basis ?? '').trim()
+  const basis = textOf(protocolGates?.approval_basis).trim()
   if (basis === '') {
     console.error('run-accept: RED——protocol.gates 声明跳过 claim 验证（claim_verification=off 或 critic ∉ {claim,both}），但 approval_basis 为空；补批准依据再跑')
     process.exit(1)

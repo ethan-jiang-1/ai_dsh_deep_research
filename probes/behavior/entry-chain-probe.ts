@@ -60,6 +60,12 @@ if (!existsSync(bin)) { console.error(`probe: 机制基线不在位（${bin}）�
 const sleep = (ms: number): Promise<void> => new Promise(r => setTimeout(r, ms))
 // RPC 正本 = lib/web-harness.makeRpc（原值：前缀 `probe-`、无 AbortSignal 预算、
 // 失败文案与 200 字符截断逐字保形）
+/** 未类型化正文的字符串面（对象按 JSON 序列化，不落 `[object Object]`）。 */
+const textOf = (value: unknown): string => {
+  if (typeof value === 'string') return value
+  if (typeof value === 'number' || typeof value === 'boolean' || typeof value === 'bigint') return String(value)
+  return JSON.stringify(value)
+}
 /** RPC 失败体的 `result.error.message`（非该形状 → null，由调用方 JSON 兜底）。 */
 const rpcErrorMessageOf = (body: unknown): string | null => {
   if (body === null || typeof body !== 'object' || !('result' in body)) return null
@@ -67,7 +73,7 @@ const rpcErrorMessageOf = (body: unknown): string | null => {
   if (result === null || typeof result !== 'object' || !('error' in result)) return null
   const error = result.error
   if (error === null || typeof error !== 'object' || !('message' in error)) return null
-  return error.message === undefined || error.message === null ? null : String(error.message)
+  return error.message === undefined || error.message === null ? null : textOf(error.message)
 }
 
 const rpc = makeRpc({
@@ -97,8 +103,10 @@ function assistantTextsOf(event: unknown): string[] {
   if (message === null || typeof message !== 'object' || !('content' in message)) return []
   const content = message.content
   if (!Array.isArray(content)) return []
+  // `Array.isArray(unknown)` 收窄成 `any[]`——显式落成 unknown 面，块内逐层收窄（不靠 any）。
+  const blocks: readonly unknown[] = content
   const texts: string[] = []
-  for (const block of content) {
+  for (const block of blocks) {
     if (block === null || typeof block !== 'object') continue
     if (!('type' in block) || block.type !== 'text') continue
     if (!('text' in block) || typeof block.text !== 'string' || block.text === '') continue

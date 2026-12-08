@@ -42,7 +42,15 @@ export interface LensDeclaration {
   ids: string[]
 }
 
-const scalarOf = (value: unknown) => String(value ?? '').trim().replace(/^['"]|['"]$/g, '')
+/** 未知标量 → 文本：字符串原样，数字/布尔显式转换，其余 JSON 序列化（不用 Object 默认字符串化）。 */
+const scalarTextOf = (value: unknown): string => {
+  if (typeof value === 'string') return value
+  if (value === undefined || value === null) return ''
+  if (typeof value === 'number' || typeof value === 'boolean') return String(value)
+  return JSON.stringify(value)
+}
+
+const scalarOf = (value: unknown) => scalarTextOf(value).trim().replace(/^['"]|['"]$/g, '')
 
 /** `[a, b]` / `a, b` / `无` / `[]` → 字符串数组（`无` 与空列表都归一为空数组；剥反引号与加粗与 splitListItems 同口径）。 */
 export function listOf(raw: unknown): string[] {
@@ -54,7 +62,7 @@ export function listOf(raw: unknown): string[] {
 const isTopField = (line: string) => /^\s*-\s*[A-Za-z_\u4e00-\u9fff]+\s*[:：]/.test(line)
 
 /** 列表值切分（lens / 内联 must_answer 共用）：半角/全角逗号与顿号；去反引号/强调与空项。 */
-const splitListItems = (raw: unknown): string[] => String(raw ?? '')
+const splitListItems = (raw: unknown): string[] => scalarTextOf(raw)
   .split(/[,，、]/)
   .map(item => item.replace(/`/g, '').replace(/\*\*/g, '').trim())
   .filter(Boolean)
@@ -69,7 +77,7 @@ const splitListItems = (raw: unknown): string[] => String(raw ?? '')
  * @returns {{ matched: boolean, ok: boolean, ids: string[] }} matched = 看起来是 lens 行；ok = 可解析。
  */
 export function lensDeclarationOf(line: unknown): LensDeclaration {
-  const match = /^\s*[-*+]\s*lenses\s*[:：]\s*(.*)$/i.exec(String(line ?? ''))
+  const match = /^\s*[-*+]\s*lenses\s*[:：]\s*(.*)$/i.exec(scalarTextOf(line))
   if (match === null) return { matched: false, ok: false, ids: [] }
   const raw = (match[1] ?? '').trim()
   if (raw.startsWith('[') || raw.endsWith(']')) {
@@ -89,7 +97,7 @@ export function lensDeclarationOf(line: unknown): LensDeclaration {
  * @returns {string[]} topic id 列表（已去重）。
  */
 export function dependsOnValueOf(raw: unknown): string[] {
-  const stripped = String(raw ?? '')
+  const stripped = scalarTextOf(raw)
     .replace(/[（(][^）)]*[）)]/g, ' ')
     .replace(/[`*]/g, ' ')
   const items = stripped.split(/[,，、;；\s]+/).map(item => item.trim()).filter(Boolean)
@@ -269,7 +277,7 @@ export function findingsContractIssues(bundleDir: string): string[] | null {
         if (!existsSync(p)) continue
         const { fm } = splitFrontmatter(readFileSync(p, 'utf8'))
         if (fm === null) continue
-        for (const m of String(fm.supports ?? '').matchAll(/T\d+/g)) {
+        for (const m of (fm.supports ?? '').matchAll(/T\d+/g)) {
           const topicId = m[0]
           topicIds.add(topicId)
           if (topics.size > 0 && !topics.has(topicId)) issues.push(`${block.id} 的支撑证据 ${rel} supports ${topicId} 不在 topics.md`)

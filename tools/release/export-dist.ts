@@ -32,6 +32,45 @@ const PACK = join(ROOT, 'packages', 'deep-research-pack')
 const DIST = join(ROOT, '_dist')
 const MANUAL = '安装手册.md'
 
+/** JSON 记录（非对象/数组 → 抛错）：package.json 是外部输入，边界收窄后不把 `any` 带进来。 */
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === 'object' && value !== null && !Array.isArray(value)
+const jsonRecordOf = (value: unknown, label: string): Record<string, unknown> => {
+  if (!isRecord(value)) throw new Error(`export-dist: ${label} 不是 JSON 对象`)
+  return value
+}
+/** 读取必备字符串字段（缺席/异型即 fail-loud）。 */
+const textOf = (value: unknown, label: string): string => {
+  if (typeof value !== 'string') throw new Error(`export-dist: ${label} 缺失或不是字符串`)
+  return value
+}
+/** 读取可选字符串数组（`dsh.bundle.patch` 这类发布边界清单）。 */
+const stringsOf = (value: unknown, label: string): readonly string[] => {
+  if (!Array.isArray(value)) throw new Error(`export-dist: ${label} 必须是字符串数组`)
+  const out: string[] = []
+  for (const item of value) {
+    if (typeof item !== 'string') throw new Error(`export-dist: ${label} 必须是字符串数组`)
+    out.push(item)
+  }
+  return out
+}
+/** package.json engines 面：本脚本只读 `dsh` 版本声明（缺席 = 未声明，交给展示层写「缺」）。 */
+const enginesOf = (value: unknown): { dsh: string } | undefined => {
+  if (value === undefined) return undefined
+  const engines = jsonRecordOf(value, 'package.json engines')
+  if (engines.dsh === undefined) return undefined
+  return { dsh: textOf(engines.dsh, 'package.json engines.dsh') }
+}
+/** 本脚本消费的 `dsh` 面：`bundle.patch` 指向随包挂载的 patch YAML。 */
+const dshOf = (value: unknown): ExportPackageManifest['dsh'] => {
+  if (value === undefined) return undefined
+  const dsh = jsonRecordOf(value, 'package.json dsh')
+  if (dsh.bundle === undefined) return undefined
+  const bundle = jsonRecordOf(dsh.bundle, 'package.json dsh.bundle')
+  if (bundle.patch === undefined) return undefined
+  return { bundle: { patch: stringsOf(bundle.patch, 'package.json dsh.bundle.patch') } }
+}
+
 const failed: string[] = []
 const report = (name: string, ok: boolean, detail: string): void => {
   console.log(`${ok ? 'ok  ' : 'FAIL'} ${name}${detail ? ` — ${detail}` : ''}`)
@@ -47,8 +86,20 @@ interface ExportPackageManifest extends PackManifest {
 }
 
 try {
-  const rootPkg: { version: string } = JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8'))
-  const pkg: ExportPackageManifest = JSON.parse(readFileSync(join(PACK, 'package.json'), 'utf8'))
+  const rootJson: unknown = JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8'))
+  const packJson: unknown = JSON.parse(readFileSync(join(PACK, 'package.json'), 'utf8'))
+  const rootPkg = jsonRecordOf(rootJson, '根 package.json')
+  const packPkg = jsonRecordOf(packJson, 'packages/deep-research-pack/package.json')
+  // exports 供 displayMetaTargetsOf 派生 locale 目录；files 不在本脚本消费面内。
+  const packExports = packPkg.exports === undefined ? undefined : jsonRecordOf(packPkg.exports, 'package.json exports')
+  const packEngines = enginesOf(packPkg.engines)
+  const packDsh = dshOf(packPkg.dsh)
+  const pkg: ExportPackageManifest = {
+    version: textOf(packPkg.version, 'pack version'),
+    ...(packExports === undefined ? {} : { exports: packExports }),
+    ...(packEngines === undefined ? {} : { engines: packEngines }),
+    ...(packDsh === undefined ? {} : { dsh: packDsh }),
+  }
   const dshEngine = pkg.engines?.dsh ?? '（缺）'
   const version = pkg.version
   const tarballName = `dsh-deep-research-pack-${version}.tgz`
@@ -56,7 +107,7 @@ try {
   // 前置发布锚护栏：已打 tag 指在历史 commit 时拒绝重导 _dist/（允许在已打上一版 tag 的 HEAD 上升版新号）。
   const anchorProblems = evaluateRelease({
     ...collectReleaseAnchorInput({
-      rootVersion: rootPkg.version,
+      rootVersion: textOf(rootPkg.version, '根 package.json version'),
       packVersion: version,
       runGit: args => spawnSync('git', args, { cwd: ROOT, encoding: 'utf8' }),
     }),
@@ -80,7 +131,7 @@ try {
   //    静默跳过 prepack 发陈旧 lib/）。先 pnpm build，再 npm pack --ignore-scripts。
   const built = spawnSync('pnpm', ['build'], { cwd: PACK, encoding: 'utf8' })
   report('pnpm build', built.status === 0,
-    `exit ${built.status}${(built.stderr ?? '').trim() ? `：${built.stderr.trim().split('\n').slice(-2).join(' ')}` : ''}`)
+    `exit ${built.status}${built.stderr.trim() ? `：${built.stderr.trim().split('\n').slice(-2).join(' ')}` : ''}`)
   if (built.status !== 0) throw new Error('构建失败，拒绝打包陈旧 lib/')
   const scratch = mkdtempSync(join(tmpdir(), 'dsh-export-dist-'))
   // 发布 manifest 收口（BUG-236）：在 staging 副本里剥离 devDependencies，再从副本打包——
@@ -90,21 +141,22 @@ try {
     recursive: true,
     filter: src => !src.includes('/node_modules') && !src.includes('/.git'),
   })
-  writeFileSync(join(stage, 'package.json'), `${JSON.stringify(stripScripts(stripDevDependencies(JSON.parse(readFileSync(join(stage, 'package.json'), 'utf8')))), null, 2)}\n`)
+  const stageJson: unknown = JSON.parse(readFileSync(join(stage, 'package.json'), 'utf8'))
+  writeFileSync(join(stage, 'package.json'), `${JSON.stringify(stripScripts(stripDevDependencies(jsonRecordOf(stageJson, 'staging package.json'))), null, 2)}\n`)
   const packed = spawnSync('npm', ['pack', '--ignore-scripts', '--pack-destination', DIST, '--cache', join(scratch, 'npm-cache')], {
     cwd: stage, encoding: 'utf8',
   })
   rmSync(scratch, { recursive: true, force: true })
-  const packedName = (packed.stdout ?? '').trim().split('\n').filter(Boolean).pop()
+  const packedName = packed.stdout.trim().split('\n').filter(Boolean).pop()
   report('npm pack', packed.status === 0 && packedName === tarballName,
-    `exit ${packed.status}, ${packedName ?? '无 tarball'}${(packed.stderr ?? '').trim() ? `：${packed.stderr.trim().split('\n')[0]}` : ''}`)
+    `exit ${packed.status}, ${packedName ?? '无 tarball'}${packed.stderr.trim() ? `：${packed.stderr.trim().split('\n')[0]}` : ''}`)
 
   // 2. inventory——发布边界在导出的产物本体上重申：必备条目在场、全部 preset 随包、
   //    content 与只读 doctor 随包、tarball 里没有 package/ 之外的东西
   const tarball = join(DIST, tarballName)
   const tarballSha = createHash('sha256').update(readFileSync(tarball)).digest('hex')
   const listed = spawnSync('tar', ['-tzf', tarball], { encoding: 'utf8' })
-  const entries = (listed.stdout ?? '').split('\n').filter(Boolean)
+  const entries = listed.stdout.split('\n').filter(Boolean)
   const patchYamls = (pkg.dsh?.bundle?.patch ?? []).map(rel => readFileSync(join(PACK, rel), 'utf8'))
   const metaTargets = displayMetaTargetsOf(packSpecifiersOf(patchYamls), pkg)
   const must = [

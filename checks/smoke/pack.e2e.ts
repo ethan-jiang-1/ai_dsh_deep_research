@@ -46,6 +46,58 @@ interface PublintModule {
   publint: (options: { pkgDir: string, pack: string }) => Promise<{ messages: PublintMessageLike[] }>
 }
 
+/** 任意记录判定（JSON 边界：只判对象形态，键值由调用方按需读）。 */
+function isRecordValue(value: unknown): value is Readonly<Record<string, unknown>> {
+  return value !== null && typeof value === 'object' && !Array.isArray(value)
+}
+
+/** 字符串数组判定（非数组/含非字符串元素 → false）。 */
+function isStringArray(value: unknown): value is readonly string[] {
+  if (!Array.isArray(value)) return false
+  const rows: readonly unknown[] = value
+  return rows.every(row => typeof row === 'string')
+}
+
+/** 字符串映射判定（值必须全是字符串）。 */
+function isStringRecord(value: unknown): value is Readonly<Record<string, string>> {
+  if (!isRecordValue(value)) return false
+  return Reflect.ownKeys(value).every((key) => {
+    if (typeof key !== 'string') return false
+    const fieldValue: unknown = Reflect.get(value, key)
+    return typeof fieldValue === 'string'
+  })
+}
+
+/** package.json 冒烟面守卫（逐字段按本文件读取形态判定；形态不符 = 前置 fail-loud）。 */
+function isPackE2eManifest(value: unknown): value is PackE2eManifest {
+  if (!isRecordValue(value)) return false
+  if (value.name !== undefined && typeof value.name !== 'string') return false
+  if (value.version !== undefined && typeof value.version !== 'string') return false
+  if (value.exports !== undefined && !isRecordValue(value.exports)) return false
+  if (value.files !== undefined && !isStringArray(value.files)) return false
+  if (value.peerDependencies !== undefined && !isStringRecord(value.peerDependencies)) return false
+  if (value.scripts !== undefined && !isStringRecord(value.scripts)) return false
+  if (value.dsh === undefined) return true
+  if (!isRecordValue(value.dsh)) return false
+  const bundle: unknown = value.dsh.bundle
+  const client: unknown = value.dsh.client
+  if (bundle !== undefined) {
+    if (!isRecordValue(bundle)) return false
+    if (bundle.patch !== undefined && !isStringArray(bundle.patch)) return false
+  }
+  if (client !== undefined) {
+    if (!isRecordValue(client)) return false
+    if (client.inject !== undefined && !isStringArray(client.inject)) return false
+  }
+  return true
+}
+
+/** vendor publint 模块形态守卫（CJS `require` 无类型：只判 publint 函数在场）。 */
+function isPublintModule(value: unknown): value is PublintModule {
+  if (value === null || typeof value !== 'object') return false
+  return typeof Reflect.get(value, 'publint') === 'function'
+}
+
 /** 导出目标的 `default` 面（非对象/无该字段 → undefined）。 */
 const exportDefaultOf = (target: unknown): unknown =>
   target !== null && typeof target === 'object' && 'default' in target ? target.default : undefined
@@ -55,14 +107,20 @@ const packedFilePathsOf = (value: unknown): string[] => {
   if (!Array.isArray(value)) return []
   const first: unknown = value[0]
   if (first === null || typeof first !== 'object' || !('files' in first) || !Array.isArray(first.files)) return []
-  return first.files
+  const packedFiles: readonly unknown[] = first.files
+  return packedFiles
     .map(entry => (entry !== null && typeof entry === 'object' && 'path' in entry && typeof entry.path === 'string' ? entry.path : ''))
     .filter(path => path !== '')
 }
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..')
 const PACK = join(ROOT, 'packages', 'deep-research-pack')
-const pkg: PackE2eManifest = JSON.parse(readFileSync(join(PACK, 'package.json'), 'utf8'))
+const pkgJson: unknown = JSON.parse(readFileSync(join(PACK, 'package.json'), 'utf8'))
+if (!isPackE2eManifest(pkgJson)) {
+  console.error('pack.e2e: packages/deep-research-pack/package.json 形态不符（name/version/exports/files/peerDependencies/scripts/dsh）')
+  process.exit(2)
+}
+const pkg = pkgJson
 const failures: string[] = []
 const check = (ok: boolean, label: string, detail = ''): void => {
   console.log(`${ok ? 'PASS' : 'FAIL'}  ${label}${ok || !detail ? '' : ` — ${detail}`}`)
@@ -110,7 +168,10 @@ const closure = typeClosureOf(pkg, {
 })
 check(closure.unresolved.length === 0, '类型闭包可解析', closure.unresolved.slice(0, 4).join('；'))
 let closureFixture: { files?: unknown } | null = null
-try { closureFixture = JSON.parse(readFileSync(join(ROOT, 'tests', 'fixtures', 'shipped', 'type-closure.json'), 'utf8')) } catch { /* 缺失按漂移处理 */ }
+try {
+  const parsedFixture: unknown = JSON.parse(readFileSync(join(ROOT, 'tests', 'fixtures', 'shipped', 'type-closure.json'), 'utf8'))
+  closureFixture = isRecordValue(parsedFixture) ? { files: parsedFixture.files } : null
+} catch { /* 缺失按漂移处理 */ }
 check(closureFixture !== null && JSON.stringify(closureFixture.files) === JSON.stringify(closure.files),
   '类型闭包夹具 = 盘上闭包', '重跑 node tools/record/record-type-closure.ts')
 const surfaceProblems = [
@@ -171,8 +232,11 @@ if (existsSync(tgz)) {
   // 发布 manifest 收口（BUG-236）：tarball 的 package.json 不得带 devDependencies / workspace 协议。
   const manifestRead = spawnSync('tar', ['-xOf', tgz, 'package/package.json'], { encoding: 'utf8' })
   let packedManifest: Record<string, unknown> | undefined
-  try { packedManifest = JSON.parse(manifestRead.stdout) } catch { packedManifest = undefined }
-  check(packedManifest !== undefined, 'tarball manifest 可解析', String(manifestRead.stderr ?? '').slice(0, 300))
+  try {
+    const parsedManifest: unknown = JSON.parse(manifestRead.stdout)
+    packedManifest = isRecordValue(parsedManifest) ? parsedManifest : undefined
+  } catch { packedManifest = undefined }
+  check(packedManifest !== undefined, 'tarball manifest 可解析', manifestRead.stderr.slice(0, 300))
   check(packedManifest !== undefined && packedManifest.devDependencies === undefined,
     'tarball manifest 无 devDependencies（发布面剥离，BUG-236）',
     packedManifest === undefined ? '' : JSON.stringify(Object.keys(packedManifest.devDependencies ?? {})))
@@ -186,7 +250,7 @@ if (existsSync(manual) && existsSync(tgz)) {
   const actual = createHash('sha256').update(readFileSync(tgz)).digest('hex')
   check(declared !== null && declared === actual, '手册 sha256 = 实际 tarball', `${declared?.slice(0, 12) ?? '（缺）'} vs ${actual.slice(0, 12)}`)
   const listing = spawnSync('tar', ['-tvzf', tgz], { encoding: 'utf8' })
-  const entries = (listing.stdout ?? '').split('\n').filter(Boolean)
+  const entries = listing.stdout.split('\n').filter(Boolean)
   check(listing.status === 0 && entries.length > 0, 'tarball 可列出', (listing.stderr || '').slice(-200))
   check(entries.every(line => !line.startsWith('l')), 'tarball 无 symlink 条目')
   check(entries.every(line => !/^[^\s]+\s+[^\s]*s[^\s]*\s/.test(line)), 'tarball 无 setuid 条目')
@@ -227,13 +291,24 @@ check(pkg.scripts?.install === undefined && pkg.scripts?.postinstall === undefin
 // Piece ⑤F-1: publint 包导出/类型契约（复用 vendor/dsh/package.json 已解析依赖，仅排除 classic-script ./client 误报）
 const rootDir = resolve(PACK, '../..')
 const vendorRequire = createRequire(join(rootDir, 'vendor/dsh/package.json'))
-const { publint }: PublintModule = vendorRequire('publint')
+const publintModule: unknown = vendorRequire('publint')
+if (!isPublintModule(publintModule)) {
+  console.error('pack.e2e: vendor publint 模块形态不符（缺 publint 函数）')
+  process.exit(2)
+}
+const { publint } = publintModule
 const { messages: publintMessages } = await publint({ pkgDir: PACK, pack: 'npm' })
 const publintReal = publintMessages.filter(m => !isBrowserBundleFormatFalsePositive(m))
 check(
   publintReal.length === 0,
   'publint 包导出/类型契约零问题（仅排除 browser classic-script ./client 已知误报）',
-  publintReal.map(m => `${m.code}:${Array.isArray(m.path) ? m.path.join('.') : ''}`).join('；'),
+  publintReal.map((m) => {
+    const code = typeof m.code === 'string' ? m.code : JSON.stringify(m.code)
+    const pathText = Array.isArray(m.path)
+      ? m.path.map(part => (typeof part === 'string' ? part : JSON.stringify(part))).join('.')
+      : ''
+    return `${code}:${pathText}`
+  }).join('；'),
 )
 
 // Piece ⑤F-2: NodeNext 声明文件显式扩展名检查（同源 vendor/dsh/scripts/verify-node-next-types.ts：禁止无扩展名相对导入）
@@ -329,7 +404,7 @@ try {
     })
   }
   const strictRes = runNodeNextTsc(false)
-  const strictDiag = `${strictRes.stdout ?? ''}${strictRes.stderr ?? ''}`.trim()
+  const strictDiag = `${String(strictRes.stdout)}${String(strictRes.stderr)}`.trim()
   check(
     strictRes.status === 0,
     `外部 NodeNext 项目消费 ${typeSpecifiers.length} 个 exports.*.types 严格编译（skipLibCheck: false）通过`,

@@ -94,7 +94,9 @@ const propertyOf = (value: unknown, key: string): unknown => {
 }
 const rpcFailureMessageOf = (body: unknown): string => {
   const message = propertyOf(propertyOf(propertyOf(body, 'result'), 'error'), 'message')
-  return message !== undefined && message !== null ? String(message) : JSON.stringify(body).slice(0, 200)
+  if (typeof message === 'string') return message
+  if (message === undefined || message === null) return JSON.stringify(body).slice(0, 200)
+  return JSON.stringify(message).slice(0, 200)
 }
 const rpc = makeRpc({
   prefix: 'dp-',
@@ -200,7 +202,11 @@ async function runSingleTrial(runIndex: number): Promise<{ pass: boolean; failur
       console.log(`  [run ${runIndex}] PASS ${label}`)
       archive.push(`## ${label}`, '', '```', String(line).slice(0, 4000), '```', '')
     },
-    (error) => { failures.push(`${label}: ${error.message}`); console.log(`  [run ${runIndex}] FAIL ${label}: ${error.message}`) },
+    (error: unknown) => {
+      const message = errorMessageOf(error)
+      failures.push(`${label}: ${message}`)
+      console.log(`  [run ${runIndex}] FAIL ${label}: ${message}`)
+    },
   )
 
   PORT = await prepareProbePort(PORT, `discipline-probe#r${runIndex}`)

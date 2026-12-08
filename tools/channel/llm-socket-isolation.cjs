@@ -29,13 +29,20 @@ function createRequireFallback(dir) {
   const { createRequire } = require('node:module');
   return createRequire(PATH.join(dir, 'package.json'))('undici');
 }
+/** fetch 入参 → URL 字符串（string / URL / Request 三态；其余形态按空串处理 = 不隔离）。 */
+function urlOf(input) {
+  if (typeof input === 'string') return input;
+  if (input instanceof URL) return input.href;
+  if (input !== null && typeof input === 'object' && typeof input.url === 'string') return input.url;
+  return '';
+}
 const orig = globalThis.fetch;
 let rideCount = 0;
 let unisolatedCount = 0;
 globalThis.fetch = async function llmSocketIsolationFetch(input, init) {
   let issued = false; // 一次性请求是否已发出——已发出则任何异常都原样抛出，绝不回落双发
   try {
-    const url = typeof input === 'string' ? input : (input && input.url) ?? String(input);
+    const url = urlOf(input);
     const isDeepSeekPost = url.includes('api.deepseek.com')
       && url.includes('/messages')
       && (init && init.method) === 'POST';
@@ -69,7 +76,7 @@ globalThis.fetch = async function llmSocketIsolationFetch(input, init) {
     }
     if (res.body) {
       const [a, b] = res.body.tee();
-      (async () => { try { const rd = b.getReader(); try { for (;;) { const { done } = await rd.read(); if (done) break; } } catch { /* 弃读/中断视为结束 */ } } catch { /* getReader 失败也视为结束 */ } finally { close(); } })();
+      void (async () => { try { const rd = b.getReader(); try { for (;;) { const { done } = await rd.read(); if (done) break; } } catch { /* 弃读/中断视为结束 */ } } catch { /* getReader 失败也视为结束 */ } finally { close(); } })();
       return new Response(a, { status: res.status, statusText: res.statusText, headers: res.headers });
     }
     close();

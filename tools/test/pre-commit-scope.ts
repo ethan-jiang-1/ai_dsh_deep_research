@@ -65,10 +65,10 @@ function main() {
       encoding: 'utf8',
     })
     if (r.status !== 0) {
-      console.error(`pre-commit-scope: git diff --cached failed: ${String(r.stderr)}`)
+      console.error(`pre-commit-scope: git diff --cached failed: ${r.stderr}`)
       process.exit(1)
     }
-    staged = (r.stdout ?? '').split(/\r?\n/).filter(Boolean)
+    staged = r.stdout.split(/\r?\n/).filter(Boolean)
   }
 
   const allTests = walkTestFiles(join(ROOT, 'tests'))
@@ -93,10 +93,7 @@ function main() {
     }
   }
   if (resolvedTests.size === 0) {
-    const fallback = existingSet.has('tests/checks/harness/change-scope-route.test.ts')
-      ? 'tests/checks/harness/change-scope-route.test.ts'
-      : 'tests/checks/harness/change-scope-route.test.ts'
-    resolvedTests.add(fallback)
+    resolvedTests.add('tests/checks/harness/change-scope-route.test.ts')
   }
 
   console.log(`MODE=${plan.mode}`)

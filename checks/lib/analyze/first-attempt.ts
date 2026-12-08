@@ -48,6 +48,15 @@ function isTrue(value: unknown): boolean {
   return typeof value === 'boolean' && value
 }
 
+/** 参数表里首个字符串字段（全部缺席/非字符串 → ''，不猜语义）。 */
+function firstStringField(record: Record<string, unknown>, ...keys: readonly string[]): string {
+  for (const key of keys) {
+    const value = record[key]
+    if (typeof value === 'string') return value
+  }
+  return ''
+}
+
 function safeJson(raw: unknown): Record<string, unknown> {
   if (typeof raw !== 'string') return {}
   try {
@@ -59,7 +68,7 @@ function safeJson(raw: unknown): Record<string, unknown> {
 }
 
 function normTarget(p: string): string {
-  return String(p ?? '').trim().replaceAll('\\', '/').replace(/^(?:\.\/)+/, '')
+  return p.trim().replaceAll('\\', '/').replace(/^(?:\.\/)+/, '')
 }
 
 function isTrackedResearchArtifact(p: string): boolean {
@@ -127,13 +136,13 @@ export function summarizeFirstAttempt(input: FirstAttemptInput) {
         }
       } else if (ev.type === 'tool/call') {
         const callId = typeof data.callId === 'string' ? data.callId : ''
-        const name = String(data.name ?? '')
+        const name = typeof data.name === 'string' ? data.name : ''
         const args = safeJson(data.arguments)
         let target = ''
         if (name === 'write' || name === 'edit') {
-          target = normTarget(String(args.file_path ?? args.path ?? ''))
+          target = normTarget(firstStringField(args, 'file_path', 'path'))
         } else if (name === 'web_fetch') {
-          target = String(args.url ?? '').trim()
+          target = firstStringField(args, 'url').trim()
         }
         if (callId !== '') callById.set(callId, { name, target, time: t })
       } else if (ev.type === 'tool/result') {

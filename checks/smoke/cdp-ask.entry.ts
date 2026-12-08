@@ -44,6 +44,29 @@ const BASE = `http://127.0.0.1:${PORT}`
 const HOME = process.env.DSH_HOME ? resolve(process.env.DSH_HOME) : null
 const sleep = (ms: number) => new Promise<void>(done => { setTimeout(done, ms) })
 
+/** 普通对象收窄（HTTP 响应 / 探针 stdout 都是不可信 JSON）。 */
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === 'object' && value !== null && !Array.isArray(value)
+
+/** 不可信 JSON 的点路径读取：任一层不是对象 → undefined。 */
+const pathOf = (value: unknown, ...keys: string[]): unknown => {
+  let current: unknown = value
+  for (const key of keys) {
+    if (!isRecord(current)) return undefined
+    current = current[key]
+  }
+  return current
+}
+
+/** 点路径上的字符串字段（类型不符 → undefined）。 */
+const stringAt = (value: unknown, ...keys: string[]): string | undefined => {
+  const found = pathOf(value, ...keys)
+  return typeof found === 'string' ? found : undefined
+}
+
+/** 探针 stdout 的 verdict：边界面只保证是对象（字段由各断言各自收窄）。 */
+const isProbeVerdict = (value: unknown): value is ProbeVerdict => isRecord(value)
+
 interface ProbeVerdict {
   sent?: boolean
   sentBy?: string
@@ -108,7 +131,6 @@ try {
   child = spawned
   const childOut = spawned.stdout
   const childErr = spawned.stderr
-  if (childOut === null || childErr === null) throw new Error('spawn 未提供 stdout/stderr 管道（stdio 应为 pipe）')
   let out = ''
   const token = await new Promise<string>((res, rej) => {
     const onData = (c: unknown) => {
@@ -121,25 +143,29 @@ try {
     childErr.setEncoding('utf8')
     childOut.on('data', onData)
     childErr.on('data', onData)
-    spawned.on('exit', code => rej(new Error(`通道提前退出 code=${code}\n${out.slice(-600)}`)))
-    setTimeout(() => rej(new Error(`等启动横幅超时\n${out.slice(-600)}`)), 90_000)
+    spawned.on('exit', code => { rej(new Error(`通道提前退出 code=${code}\n${out.slice(-600)}`)) })
+    setTimeout(() => { rej(new Error(`等启动横幅超时\n${out.slice(-600)}`)) }, 90_000)
   });
   console.log(`cdp-ask.entry: 一次性通道已起（port ${PORT}）`)
 
   const auth = await fetch(`${BASE}/?token=${token}`, { redirect: 'manual' })
-  const cookie = (auth.headers.getSetCookie?.() ?? []).map(c => c.split(';')[0]).join('; ')
+  const cookie = auth.headers.getSetCookie().map(c => c.split(';')[0]).join('; ')
   if (cookie === '') throw new Error('token 交换没拿到 cookie')
   let seq = 0
-  const rpc = async (endpoint: string, args: unknown) => {
+  const rpc = async (endpoint: string, args: unknown): Promise<unknown> => {
     const res = await fetch(`${BASE}/api/${endpoint}`, { method: 'POST', headers: { 'content-type': 'application/json', cookie }, body: JSON.stringify({ type: 'client-request', rpcId: `cdpask-${++seq}`, method: endpoint, payload: { args } }) })
-    const body = await res.json()
-    if (body?.result?.ok !== true) throw new Error(`${endpoint} 失败: ${JSON.stringify(body?.result?.error ?? body).slice(0, 200)}`)
-    return body.result.value
+    const body: unknown = await res.json()
+    if (pathOf(body, 'result', 'ok') !== true) {
+      throw new Error(`${endpoint} 失败: ${JSON.stringify(pathOf(body, 'result', 'error') ?? body).slice(0, 200)}`)
+    }
+    return pathOf(body, 'result', 'value')
   };
   const ws = await rpc('workspace/create', { request: { path: WORKSPACE } })
-  const workspaceId = ws?.workspace?.workspaceId ?? ws?.workspaceId
+  const workspaceId = stringAt(ws, 'workspace', 'workspaceId') ?? stringAt(ws, 'workspaceId')
+  if (workspaceId === undefined) throw new Error('workspace/create 未回 workspaceId（响应形状变了）')
   const created = await rpc('session/create', { request: { workspaceId, agentPreset: 'lead' } })
-  const sessionId = created?.id ?? created?.sessionId
+  const sessionId = stringAt(created, 'id') ?? stringAt(created, 'sessionId')
+  if (sessionId === undefined) throw new Error('session/create 未回会话 id（响应形状变了）')
   await rpc('session/rename', { request: { sessionId, title: TITLE } })
   console.log(`cdp-ask.entry: 临时会话 ${sessionId}（标题「${TITLE}」）`)
 
@@ -148,7 +174,6 @@ try {
     const probe = spawn(process.execPath, [PROBE, `${BASE}/?token=${token}`, '--open-session', TITLE, '--ask', ask, '--sessions', sessionsRoot], { cwd: ROOT, env: scrubbedEnv(), stdio: ['ignore', 'pipe', 'pipe'] })
     const probeOut = probe.stdout
     const probeErr = probe.stderr
-    if (probeOut === null || probeErr === null) throw new Error('spawn 未提供 stdout/stderr 管道（stdio 应为 pipe）')
     let pout = ''
     let perr = ''
     // setEncoding：管道 chunk 可落在多字节字符中间，不先解码会撕成 U+FFFD（判据匹配假红）。
@@ -158,7 +183,10 @@ try {
     probeErr.on('data', (c: unknown) => { perr += String(c) });
     const code = await new Promise<number | null>(res => probe.on('exit', res))
     let verdict: ProbeVerdict | null = null
-    try { verdict = JSON.parse(pout.slice(pout.indexOf('{'))) } catch { /* 按无 verdict 报 */ }
+    try {
+      const parsed: unknown = JSON.parse(pout.slice(pout.indexOf('{')))
+      verdict = isProbeVerdict(parsed) ? parsed : null
+    } catch { /* 按无 verdict 报 */ }
     return { code, verdict, perr }
   };
 
@@ -179,7 +207,6 @@ try {
     const proc = spawn(process.execPath, [join(ROOT, 'tools', 'channel', 'run-kickoff.ts'), '--port', String(PORT), '--token', token, '--session', sessionId, '--prompt', RESUME], { cwd: ROOT, env: scrubbedEnv(), stdio: ['ignore', 'pipe', 'pipe'] })
     const procOut = proc.stdout
     const procErr = proc.stderr
-    if (procOut === null || procErr === null) throw new Error('spawn 未提供 stdout/stderr 管道（stdio 应为 pipe）')
     let outText = ''
     let errText = ''
     // setEncoding：管道 chunk 可落在多字节字符中间，不先解码会撕成 U+FFFD（判据匹配假红）。
@@ -187,7 +214,7 @@ try {
     procErr.setEncoding('utf8')
     procOut.on('data', (c: unknown) => { outText += String(c) });
     procErr.on('data', (c: unknown) => { errText += String(c) });
-    proc.on('exit', code => res({ code, outText, errText }))
+    proc.on('exit', code => { res({ code, outText, errText }) })
   });
   console.log(`cdp-ask.entry: 续跑模式 exit=${resumeRun.code}；stderr: ${resumeRun.errText.trim().split('\n').pop() ?? ''}`)
   // 工具自带送达对账（exit 0 = 会话日志出现本条；1 = 未对账；2 = 用法/前置）——故这里断言它的判定，
