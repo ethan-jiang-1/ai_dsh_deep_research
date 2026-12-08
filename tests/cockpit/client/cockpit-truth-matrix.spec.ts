@@ -1,4 +1,4 @@
-// cockpit-truth-matrix.spec.mjs — 驾驶舱观察面真实性全矩阵（下沉自 4 支慢速 dev-only 真浏览器入口 S1–S28 + S29 + 交付态坏回执交叉矩阵）。
+// cockpit-truth-matrix.spec.ts — 驾驶舱观察面真实性全矩阵（下沉自 4 支慢速 dev-only 真浏览器入口 S1–S28 + S29 + 交付态坏回执交叉矩阵）。
 //
 // 为什么从 4 支慢速真浏览器脚本下沉到本文件（RE-03 第 06 章 + DSH client-runtime 实践）：
 //   4 支 dev-only 真浏览器脚本（cockpit-truth / cockpit-artifact-truth / cockpit-truth-residuals / cockpit-truth-substance）

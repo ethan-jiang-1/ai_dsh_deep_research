@@ -1,4 +1,4 @@
-// runs-view-ownership.spec.mjs — ResearchHubPanel 会话归属联动端到端回归：进会话、切所属会话开终稿与孤立归档不串台。
+// runs-view-ownership.spec.ts — ResearchHubPanel 会话归属联动端到端回归：进会话、切所属会话开终稿与孤立归档不串台。
 import { test } from 'vitest'
 import assert from 'node:assert/strict'
 import { createElement } from 'react'

@@ -1,4 +1,4 @@
-// status-state.spec.mjs — reduceStatusFeed 与 collectStatusNotices 无浏览器单测。
+// status-state.spec.ts — reduceStatusFeed 与 collectStatusNotices 无浏览器单测。
 // 红证：把 reset-session 漏复位 reads/face，或把 evidence unreadable 从 collectStatusNotices 拿掉 → 下方断言立即转红。
 import { test } from 'vitest'
 import assert from 'node:assert/strict'

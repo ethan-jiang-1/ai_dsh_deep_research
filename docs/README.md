@@ -12,7 +12,7 @@
 | "本仓启动/开跑/续跑" | [run-ops](./guides/run-ops.md) | `node tools/channel/run-driver.ts up`（起/复用 + 验面 + 交 URL） |
 | "换 profile/装现有 web/诊断" | [run-forms](./contracts/run-forms.md) · [`安装手册`](../_dist/安装手册.md) | 新名建 profile（勿重 `--from-default-profile`）；`dsh-deep-research-doctor` |
 | "首次克隆跑起来" | [bootstrap](./guides/bootstrap.md) | `git submodule update --init` → `pnpm install` → `source tools/env.sh && pnpm verify && pnpm test` |
-| "验挂载/安装/单点机制" | [dev-loop](./guides/dev-loop.md) · [probe-playbook](./guides/probe-playbook.md) | `checks/smoke/*.entry.mjs` / `preset.e2e.ts`；单点先看 [探针索引](../probes/INDEX.generated.md) |
+| "验挂载/安装/单点机制" | [dev-loop](./guides/dev-loop.md) · [probe-playbook](./guides/probe-playbook.md) | `checks/smoke/*.entry.ts` / `preset.e2e.ts`；单点先看 [探针索引](../probes/INDEX.generated.md) |
 | "改插件/文档/选测试" | [plugin-authoring](./guides/plugin-authoring.md) · [dev-loop](./guides/dev-loop.md) · [testing](./testing.md) | 查影响面、入口链与最低可见层；目录归属见 [policy](./policy.md) |
 
 **开跑前置**：安装需 `engines.dsh`/`engines.node` 与凭据；开发需 `pnpm install` + `bash tools/build/vendor-build.sh` + `runtime/harness-home` 凭据 + 端口空闲（3083）+ `research-workspace` 已注册（run-kickoff 幂等补登），命令正本 = [guides/dev-loop.md §2](./guides/dev-loop.md)。

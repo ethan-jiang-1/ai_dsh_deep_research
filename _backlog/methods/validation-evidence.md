@@ -17,7 +17,7 @@ Use the local owner contract: [development guide](../../docs/guides/dev-loop.md)
 
 | Plan behavior class | Existing evidence route | Proves | Does not prove |
 |---|---|---|---|
-| Deterministic code or package contract | Focused `node --test` on the owning `tests/*.spec.mjs`, then `pnpm test` | The exercised deterministic behavior and import/consumer contract | Browser installation, model quality, or user acceptance |
+| Deterministic code or package contract | Focused `pnpm exec vitest run` on the owning `tests/*.spec.ts`, then `pnpm test` | The exercised deterministic behavior and import/consumer contract | Browser installation, model quality, or user acceptance |
 | Verification rule or repository documentation shape | `pnpm verify`; when a gate changes, inject its real regression through `node checks/smoke/gates.e2e.ts` | The registered static contract and its tested negative case | Semantic correctness of the requirement itself |
 | Preset composition or model-visible behavior | `DSH_SMOKE_REAL=1 node checks/smoke/preset.e2e.ts` for keyless mounting; use the task-specific snapshot/replay or model probe listed in [guides/dev-loop.md](../../docs/guides/dev-loop.md) when that evidence matches | Preset loading or the declared captured behavior | General model quality, arbitrary run behavior, or user value |
 | Client rendering or installation shape | Relevant `node checks/smoke/client-load.entry.ts` or `node checks/smoke/release.entry.ts` through the true DSH entry | Browser client loading or pack installation contract | Model quality or product acceptance |

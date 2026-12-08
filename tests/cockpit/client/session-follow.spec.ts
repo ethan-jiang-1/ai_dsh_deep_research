@@ -1,4 +1,4 @@
-// session-follow.spec.mjs — journal 流装配的纯函数契约（2026-11-03 P4 拆分）。
+// session-follow.spec.ts — journal 流装配的纯函数契约（2026-11-03 P4 拆分）。
 import { test } from 'vitest'
 import assert from 'node:assert/strict'
 import { SessionId } from '@deepseek-ai/dsh-session/types'

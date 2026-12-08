@@ -1,4 +1,4 @@
-// builtin-display.spec.mjs — 内置打法内容显示投影的覆盖/零 CJK/zh 对钉/回退（BUG-069）。
+// builtin-display.spec.ts — 内置打法内容显示投影的覆盖/零 CJK/zh 对钉/回退（BUG-069）。
 //
 // 为什么存在：canonical 内容（lib/config-tables.ts）同时是库/指令/skill 表的键，不能翻译；
 // 英文界面此前直接渲染 canonical → 半屏中文。本文件钉显示投影层四件事：

@@ -1,4 +1,4 @@
-// doctor-core.spec.mjs — dsh-deep-research-doctor 纯判据核全矩阵回归（毫秒级直测，替 doctor.e2e 补齐直测 oracle）。
+// doctor-core.spec.ts — dsh-deep-research-doctor 纯判据核全矩阵回归（毫秒级直测，替 doctor.e2e 补齐直测 oracle）。
 import { test, onTestFinished } from 'vitest'
 import assert from 'node:assert/strict'
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'

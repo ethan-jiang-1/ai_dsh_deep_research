@@ -26,7 +26,7 @@ DSH 0.1.7+ 启动与双半类型检查依赖 vendor 构建产物（逐包 `lib/t
 ```sh
 bash tools/build/vendor-build.sh          # 首次构建 vendor（换 pin 后加 --clean 清旧产物）
 pnpm build                                # 构建 packages/deep-research-pack/lib/（host + client + types）
-pnpm typecheck && pnpm lint               # 验证 pack 双半 TS 类型与脚本 checkJs/oxlint
+pnpm typecheck && pnpm lint               # 验证全仓严格 TS 类型与极速档 oxlint
 ```
 
 构建细节与换 pin 全流程由 [bumping-vendor-pin 技能](../../.agents/skills/bumping-vendor-pin/SKILL.md) 拥有。

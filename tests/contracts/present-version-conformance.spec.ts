@@ -1,4 +1,4 @@
-// present-version-conformance.spec.mjs — 版本/present 的结构化优先（D51 迁移 II·S3）。
+// present-version-conformance.spec.ts — 版本/present 的结构化优先（D51 迁移 II·S3）。
 //
 // 为什么存在：交付版本曾从正文 `vN` 与 `present` 路径两处推（BUG-101/103/112/116/125/129 的类）。
 // 现状：交付版本只认 `deliverables/presented` 事件；plan 的「图版本」是重写计数器，取头部声明并

@@ -1,4 +1,4 @@
-// research-bugs-657-679.spec.mjs — BUG-657…679 批修复的类级守卫（每例测试名带卡号，`--test-name-pattern` 可单卡重放）。
+// research-bugs-657-679.spec.ts — BUG-657…679 批修复的类级守卫（每例测试名带卡号，`--test-name-pattern` 可单卡重放）。
 //
 // 负例留证 2026-12-05：本批 23 张卡的红证配方（逐条把该处改回旧实现 → 对应用例如实红）——
 // BUG-657 把 styles.ts `:has(> * > [data-slot=...])` 改回 `:has(> [data-slot=...])`；

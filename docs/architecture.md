@@ -67,6 +67,5 @@ vendor/dsh/                    pinned submodule（绝对只读铁律：仅人类
 全仓逐源三态与偏离登记正本 = [reference/discipline-matrix.md](./reference/discipline-matrix.md)——本节只钉跨切面架构级有界例外与偏离：
 
 - **包默认零自写 JS、零构建的有界例外**：仅允许研究驾驶舱双半（[contracts/client-ui.md](./contracts/client-ui.md) · [observability-gui Note](../notes/implemented/feature/2026-09-24-observability-gui.md)）、抓取回退 provider（[fetch-fallback Note](../notes/implemented/architecture/2026-10-27-fetch-fallback-provider.md)）与必要启动/内容/默认/守卫行；仓级维护脚本不受限。
-- **测试栈偏离 vendor（`node:test` 而非 `vitest`）**：本仓回归使用原生 `node:test` 与静态校验（[tests/AGENTS.md](../tests/AGENTS.md) · [vendor-submodule Note](../notes/implemented/process/2026-09-24-vendor-submodule.md)）。
 - **Team 默认通道 = Lead-only 预授权**：vendor 官方 POLICY 是会话级 opt-in（`packages/team/tool-agent-team/src/index.ts`）；本产品仅在 `lead` 根会话自动开启 `team/mode` 并隐藏模型菜单开关防误关，非 `lead` 会话保持默认关闭。
 - **对外交付零外部依赖**：pack 采纳面不得引入用户侧外部账号 / API key / 付费订阅；mcp-client 通道选本地 Playwright MCP 而非需账号的远程抓取服务。

@@ -11,7 +11,7 @@
 //     偏差要显性，不能静默放行）。
 //
 // 消费方：probes/analyze/watch-run.ts（盯场）、tools/channel/hitl-answer.ts（前置自拒）、
-// tests/run-state.spec.mjs（三态夹具与 native log reader，测试路径零子进程，layering 合规）。
+// tests/run/shared/run-state.spec.ts（三态夹具与 native log reader，测试路径零子进程，layering 合规）。
 // 运行需 `node --import tsx/esm`（直引 pack .ts 源）。
 import { argsObjectOf } from '../../../packages/deep-research-pack/src/lib/events/journal-wire.ts'
 import { existsSync, lstatSync, readdirSync } from 'node:fs'

@@ -1,4 +1,4 @@
-// method-library-state-machine.spec.mjs — M3 ① MethodLibrary 操作队列 + 草稿/教练合并交错状态机属性测试。
+// method-library-state-machine.spec.ts — M3 ① MethodLibrary 操作队列 + 草稿/教练合并交错状态机属性测试。
 //
 // 验证不变量（fast-check 随机交错操作序列）：
 //   1. sending 永不永久卡死（所有发送拒绝/抛错/确认结算后必须释放）；

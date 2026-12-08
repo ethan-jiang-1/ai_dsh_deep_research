@@ -1,4 +1,4 @@
-// findings-contract.spec.mjs — findings gap 四态 / lens_gaps 消费者 / scope_role 闭集（BUG-252 / 256 / 253）。
+// findings-contract.spec.ts — findings gap 四态 / lens_gaps 消费者 / scope_role 闭集（BUG-252 / 256 / 253）。
 //
 // 负例留证 2026-11-18：BUG-252 / BUG-253 / BUG-256——把 gap 改成 maybe → 红；删 lens_gaps → 红；lens_gaps 写 [] → 红；
 // 把 scope_role 写成 Primary → 门 L 红；各自还原 → 绿。

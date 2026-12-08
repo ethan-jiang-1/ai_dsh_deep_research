@@ -1,4 +1,4 @@
-// note-owner.test.mjs — Agent Note 承接边纯判据回归（implemented 双向承接 + rejected 活 docs/ 入链）。
+// note-owner.test.ts — Agent Note 承接边纯判据回归（implemented 双向承接 + rejected 活 docs/ 入链）。
 //
 // 负例留证 2026-12-04：ADR SSOT Slice 1——先红后绿扩展 note-owner 对称覆盖 notes/rejected/：
 //   红证：① 本文件四态矩阵断言「0 入链 / 仅自身出链 / 仅 _backlog 或 tests 链 / 仅围栏或反引号引用」均红；

@@ -1,4 +1,4 @@
-// run-e2e.spec.mjs — 无人值守 run 编排的纯判据（keyless）。
+// run-e2e.spec.ts — 无人值守 run 编排的纯判据（keyless）。
 //
 // 为什么存在：tools/channel/run-e2e.ts 把「起通道 → 建会话 → 盯场 → HITL 代答 → 收口取证」
 // 收成一条命令；驱动策略与退出码若只活在 CLI 里，就没人能证明它在 TIMEOUT / 交付卡 / 日志回退

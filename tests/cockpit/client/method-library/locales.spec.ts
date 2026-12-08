@@ -1,5 +1,5 @@
 import { methodNameIssue } from '../../../../packages/deep-research-pack/src/lib/method-library/library-fold.ts'
-// locales.spec.mjs — 插件 UI 的中英文对账（BUG-055 的机械守卫）。
+// locales.spec.ts — 插件 UI 的中英文对账（BUG-055 的机械守卫）。
 //
 // 为什么存在：2026-11-11 用户报障 = 方法库面板 tab 名是英文、按钮/空态却是中文（半套 i18n）。
 // 字典与 `t()` 先在位并不意味着覆盖：任何组件都能绕过字典写死中文。本文件钉三件：

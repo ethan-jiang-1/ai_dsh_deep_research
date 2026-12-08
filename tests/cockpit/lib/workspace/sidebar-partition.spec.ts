@@ -1,4 +1,4 @@
-// sidebar-partition.spec.mjs — 左侧栏参谋台纯分区与排序状态机回归（先红后绿）。
+// sidebar-partition.spec.ts — 左侧栏参谋台纯分区与排序状态机回归（先红后绿）。
 //
 // 覆盖判据形状与坏输入反证矩阵：
 //   - blank → draft（不占正式区，搜索时隐藏）

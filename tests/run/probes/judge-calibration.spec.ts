@@ -1,4 +1,4 @@
-// judge-calibration.spec.mjs — Critic 生产评委校准核（TPR/TNR/leniency/Youden J + ΔJ/ΔTPR/ΔTNR 防抵消门禁 + dsh-llm-pi-ai 路由配置）回归。
+// judge-calibration.spec.ts — Critic 生产评委校准核（TPR/TNR/leniency/Youden J + ΔJ/ΔTPR/ΔTNR 防抵消门禁 + dsh-llm-pi-ai 路由配置）回归。
 import { test } from 'vitest'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'

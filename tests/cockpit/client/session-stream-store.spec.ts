@@ -1,4 +1,4 @@
-// session-stream-store.spec.mjs — 按 sessionId 共享 follow 流的引用计数合流回归。
+// session-stream-store.spec.ts — 按 sessionId 共享 follow 流的引用计数合流回归。
 import { test } from 'vitest'
 import assert from 'node:assert/strict'
 import { SessionId } from '@deepseek-ai/dsh-session/types'

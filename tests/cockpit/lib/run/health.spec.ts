@@ -1,4 +1,4 @@
-// health.spec.mjs — run 停摆派生判据（BUG-348）：静默 + 最后回合错误才告警。
+// health.spec.ts — run 停摆派生判据（BUG-348）：静默 + 最后回合错误才告警。
 // 负例留证 2026-11-22：BUG-353 / BUG-354——停摆横幅四轴门：已交付/未绑定都应抑制；
 // 负例留证 2026-11-21：BUG-348——stalled 只看 quietMs（去掉最后一回合错误）→ 「静默但无错误」例红；
 // 删掉 capabilityNote 式的横幅接线 → stalledBannerLine 例红。还原 → 绿。

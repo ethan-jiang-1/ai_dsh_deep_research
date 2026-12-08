@@ -1,4 +1,4 @@
-// cli-exit-contract.test.mjs — 退出码契约的纯函数核（checks/lib/shared/cli-exit.ts）。
+// cli-exit-contract.test.ts — 退出码契约的纯函数核（checks/lib/shared/cli-exit.ts）。
 //
 // 边界：默认回归禁子进程（layering ①/②），真入口的 exit code 由 checks/smoke/cli-exit.e2e.ts 证；
 // 本文件只钉「三态汇总」与「失败信息带修正入口」两个纯判据——它们回归时先红，且不依赖机器状态。

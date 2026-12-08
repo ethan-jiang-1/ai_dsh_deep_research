@@ -1,5 +1,5 @@
 // 负例留证 2026-11-14：BUG-059 / BUG-061——chrome 定位器曾单语（中文或英文字面量，切语言即假红），且旧版
-// 只按单行正则扫主件 getByRole(/regex/)，漏掉 client-load-*.support.mjs、字符串字面量与 getByText/getByLabel。
+// 只按单行正则扫主件 getByRole(/regex/)，漏掉 client-load-*.support.ts、字符串字面量与 getByText/getByLabel。
 // 修法 = TypeScript AST 全扫主件与全部 support 件的 getByRole / getByText / getByLabel。
 // 红配方：删 TAB_TEXT 任一语种，或在主件/support 件写单语 chrome 定位器（如 '取消' / 'Open right sidebar'）→ 本例红。
 import { test } from 'vitest'

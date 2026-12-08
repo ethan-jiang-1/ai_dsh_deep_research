@@ -10,24 +10,15 @@ import ts from 'typescript'
 import { checkScope, declarationName } from './export-jsdoc-scan.ts'
 import { isRecord } from '../shared/unknown-readers.ts'
 
-function exportedTargets(value: unknown): string[] {
+/** `exports` 字段的目标串：字符串原样、数组取元素、对象取 values（其余形态 → 空表，仍按受限包处理）。 */
+export function exportTargetsOf(value: unknown): string[] {
   if (typeof value === 'string') return [value]
   if (Array.isArray(value)) {
     const items: readonly unknown[] = value
-    return items.flatMap(exportedTargets)
+    return items.flatMap(exportTargetsOf)
   }
   if (!isRecord(value)) return []
-  return Object.values(value).flatMap(exportedTargets)
-}
-
-/** `exports` 字段的目标串：对象取 values、数组取元素（其余形态 → 空表，仍按受限包处理）。 */
-function exportTargetsOf(value: unknown): string[] {
-  if (Array.isArray(value)) {
-    const items: readonly unknown[] = value
-    return items.flatMap(exportedTargets)
-  }
-  if (!isRecord(value)) return []
-  return Object.values(value).flatMap(exportedTargets)
+  return Object.values(value).flatMap(exportTargetsOf)
 }
 
 function resolveSourceEntry(scanRoot: string, packageDir: string, target: string): string | undefined {
@@ -97,9 +88,10 @@ function restrictedPublicNames(
   program: ts.Program,
   checker: ts.TypeChecker,
   violations: string[],
-): { restrictedPackages: Set<string>; namesByFile: Map<string, Set<string>> } {
+): { restrictedPackages: Set<string>; namesByFile: Map<string, Set<string>>; resolvedEntryCount: number } {
   const restrictedPackages = new Set<string>()
   const namesByFile = new Map<string, Set<string>>()
+  let resolvedEntryCount = 0
   for (const packageDir of packageDirs) {
     const manifestPath = resolve(scanRoot, packageDir, 'package.json')
     if (!existsSync(manifestPath)) continue
@@ -113,12 +105,17 @@ function restrictedPublicNames(
       const resolved = resolveSourceEntry(scanRoot, packageDir, target)
       if (resolved !== undefined) {
         entries.add(resolved)
-      } else if (
-        typeof target === 'string'
-        && !target.includes('*')
-        && target.startsWith('./lib/')
-        && (target.endsWith('.js') || target.endsWith('.d.ts'))
-      ) {
+        resolvedEntryCount += 1
+        continue
+      }
+      if (typeof target !== 'string') continue
+      // fail-closed：任何声明目标（.d.ts，含通配符）都必须能逐一映射到 src/；否则该 exports 子路径的
+      // 公开导出会静默逃出 JSDoc 校验。图片/locale/补丁等非声明目标不参与本判据。
+      if (target.includes('*') && target.endsWith('.d.ts')) {
+        violations.push(`${packageDir}/package.json: exports 声明目标 '${target}' 含通配符，无法逐一校验 JSDoc`)
+        continue
+      }
+      if (!target.includes('*') && (target.endsWith('.d.ts') || (target.startsWith('./lib/') && target.endsWith('.js')))) {
         violations.push(`${packageDir}/package.json: exports 目标 '${target}' 无法映射到 src/ 源文件`)
       }
     }
@@ -154,13 +151,16 @@ function restrictedPublicNames(
     for (const entry of entries) {
       const source = program.getSourceFile(resolve(scanRoot, entry))
       const moduleSymbol = source && checker.getSymbolAtLocation(source)
-      if (!source || !moduleSymbol) continue
+      if (!source || !moduleSymbol) {
+        violations.push(`${packageDir}/package.json: exports 入口 '${entry}' 无法解析模块符号（fail-closed）`)
+        continue
+      }
       for (const exported of checker.getExportsOfModule(moduleSymbol)) {
         recordSymbol(exported, exported.getName() === 'default')
       }
     }
   }
-  return { restrictedPackages, namesByFile }
+  return { restrictedPackages, namesByFile, resolvedEntryCount }
 }
 
 function loadExportJsdocCompilerOptions(scanRoot: string): ts.CompilerOptions {
@@ -194,11 +194,19 @@ function loadExportJsdocCompilerOptions(scanRoot: string): ts.CompilerOptions {
   }
 }
 
+/** 一次 export-jsdoc 审计的违例面与统计面（统计面用于钉死「零声明也绿」的结构性空转）。 */
+export interface ExportJsdocAudit {
+  violations: string[]
+  restrictedPackages: string[]
+  resolvedEntries: number
+  checkedNames: number
+}
+
 /**
- * 扫描仓库内非 vendor 包源码，返回所有违反公开导出 JSDoc 完备性契约的条目。
+ * 扫描仓库内非 vendor 包源码，返回违例与覆盖统计。
  * @param scanRoot - 仓库根目录或虚拟测试根目录。
  */
-export function collectExportJsdocViolations(scanRoot: string): string[] {
+export function auditExportJsdoc(scanRoot: string): ExportJsdocAudit {
   const violations: string[] = []
   const packageDirs = discoverPackageDirs(scanRoot)
   const rels = collectPackageSources(scanRoot, packageDirs)
@@ -210,7 +218,7 @@ export function collectExportJsdocViolations(scanRoot: string): string[] {
     loadExportJsdocCompilerOptions(scanRoot),
   )
   const checker = program.getTypeChecker()
-  const { restrictedPackages, namesByFile } = restrictedPublicNames(scanRoot, packageDirs, program, checker, violations)
+  const { restrictedPackages, namesByFile, resolvedEntryCount } = restrictedPublicNames(scanRoot, packageDirs, program, checker, violations)
   const packageForRel = (rel: string): string | undefined => packageDirs.find(dir => rel.startsWith(`${dir}/src/`))
   for (const rel of rels) {
     const sf = program.getSourceFile(resolve(scanRoot, rel))
@@ -227,5 +235,19 @@ export function collectExportJsdocViolations(scanRoot: string): string[] {
       allowedNames,
     )
   }
-  return violations
+  const checkedNames = [...namesByFile.values()].reduce((sum, names) => sum + names.size, 0)
+  return {
+    violations,
+    restrictedPackages: [...restrictedPackages].sort(),
+    resolvedEntries: resolvedEntryCount,
+    checkedNames,
+  }
+}
+
+/**
+ * 扫描仓库内非 vendor 包源码，返回所有违反公开导出 JSDoc 完备性契约的条目。
+ * @param scanRoot - 仓库根目录或虚拟测试根目录。
+ */
+export function collectExportJsdocViolations(scanRoot: string): string[] {
+  return auditExportJsdoc(scanRoot).violations
 }

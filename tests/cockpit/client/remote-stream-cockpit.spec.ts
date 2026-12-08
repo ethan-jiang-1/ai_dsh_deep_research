@@ -1,4 +1,4 @@
-// remote-stream-cockpit.spec.mjs — 基于 DSH 原生 `@deepseek-ai/dsh-remote-mock`（W4）的驾驶舱活流集成回归。
+// remote-stream-cockpit.spec.ts — 基于 DSH 原生 `@deepseek-ai/dsh-remote-mock`（W4）的驾驶舱活流集成回归。
 //
 // 为什么新建本文件（D60 宪章 W1 + W4，下沉原 client-load.entry.mjs pass-3 / pass-3b 活流断言）：
 //   此前 `deliverables/presented` 活流推帧、上游流死亡/恢复横幅（BUG-023）、人性化活动流零原始事件名、

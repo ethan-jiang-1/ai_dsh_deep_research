@@ -278,7 +278,7 @@ interface GateSourceIndex {
   noCaseReasons: Map<string, string>
 }
 
-/** 解析 context.mjs 的 gates 数组、verify/gates/*.mjs 头注及 gates-cases.mjs 覆盖情况。 */
+/** 解析 context.ts 的 gates 数组、verify/gates/*.ts 头注及 gates-cases.ts 覆盖情况。 */
 function parseGateSources(root: string): GateSourceIndex {
   const ctxSrc = readFileSync(join(root, 'checks', 'verify', 'context.ts'), 'utf8')
   const gm = /const gates = \[([^\]]+)\]/.exec(ctxSrc)
@@ -328,7 +328,7 @@ export function renderGatesLedger(root: string): string {
     '',
     AUTO_HEADER,
     '',
-    '> 由 `checks/verify/context.ts`、`checks/verify/gates/*.mjs` 与 `checks/lib/harness/gates-cases.ts` 自动汇总；严禁手改。增改门禁后执行 `pnpm docs:gen`，由 `gate-ledger-sync` 校验集合与字节新鲜度。',
+    '> 由 `checks/verify/context.ts`、`checks/verify/gates/*.ts` 与 `checks/lib/harness/gates-cases.ts` 自动汇总；严禁手改。增改门禁后执行 `pnpm docs:gen`，由 `gate-ledger-sync` 校验集合与字节新鲜度。',
     '',
     '| 门禁 | 域 / 实现 | 断言摘要（源自门禁头注） | 自测覆盖（`gates.e2e` CASES / NO_CASE） |',
     '|---|---|---|---|',

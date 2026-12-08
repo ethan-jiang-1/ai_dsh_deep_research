@@ -1,4 +1,4 @@
-// workspace-boot.spec.mjs — 启动期工作区选择/恢复的纯逻辑契约（2026-11-03 P4 拆分）。
+// workspace-boot.spec.ts — 启动期工作区选择/恢复的纯逻辑契约（2026-11-03 P4 拆分）。
 import { test } from 'vitest'
 import assert from 'node:assert/strict'
 import { createWorkspaceBoot, waitReady, type WorkspaceSummary } from '../../../packages/deep-research-pack/src/client/contract/workspace-boot.ts'

@@ -1,4 +1,4 @@
-// final-studio-r2.spec.mjs — R2 学术全屏三栏精读台、Claim 风险过滤与富语义工具卡组件回归。
+// final-studio-r2.spec.ts — R2 学术全屏三栏精读台、Claim 风险过滤与富语义工具卡组件回归。
 import { afterEach, onTestFinished, test, vi } from 'vitest'
 import assert from 'node:assert/strict'
 import { createElement } from 'react'

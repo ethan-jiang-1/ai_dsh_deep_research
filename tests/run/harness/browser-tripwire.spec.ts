@@ -1,4 +1,4 @@
-// browser-tripwire.spec.mjs — DSH 0.2.2 浏览器四重控制台绊线、固定日历时钟与 Electron 拖拽区几何神谕回归（keyless）。
+// browser-tripwire.spec.ts — DSH 0.2.2 浏览器四重控制台绊线、固定日历时钟与 Electron 拖拽区几何神谕回归（keyless）。
 // 负例留证 2026-12-07：收口 DSH 0.2.2 五件套 Batch 1——红配方：
 //   ① 从 BROWSER_CONSOLE_TRIPWIRE_RE 去掉 `web boot: warning` → 可选插件静默失活用例红；
 //   ② acknowledgeReloadConnectionLoss 放行 `gap repair` → reload 豁免边界用例红；

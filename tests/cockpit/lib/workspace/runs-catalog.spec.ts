@@ -1,4 +1,4 @@
-// runs-catalog.spec.mjs — Research Hub 工作区 run 三位置扫描 + 内置 8 透镜目录测试。
+// runs-catalog.spec.ts — Research Hub 工作区 run 三位置扫描 + 内置 8 透镜目录测试。
 import { test } from 'vitest'
 import assert from 'node:assert/strict'
 import { readdirSync } from 'node:fs'

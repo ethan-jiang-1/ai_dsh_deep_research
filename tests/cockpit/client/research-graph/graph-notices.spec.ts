@@ -1,4 +1,4 @@
-// graph-notices.spec.mjs — 研究图谱坏表提示的 keyless 静态渲染（react-dom/server）。
+// graph-notices.spec.ts — 研究图谱坏表提示的 keyless 静态渲染（react-dom/server）。
 //
 // 归属：本 spec 只依赖 src/client/research-graph/GraphNotices，住同名 sub（pack-mirror）。
 // 覆盖边界：中英诊断文案与英文零 CJK；hook 文件轮询/浏览器装配归 client-load 真机档。

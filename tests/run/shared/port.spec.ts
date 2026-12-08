@@ -1,4 +1,4 @@
-// port.spec.mjs — 端口解析正本（BUG-333–336）。反证：把校验换成 Number(raw) →
+// port.spec.ts — 端口解析正本（BUG-333–336）。反证：把校验换成 Number(raw) →
 // 0/-1/1.5/1e3/abc 会被放行，本文件红。
 import { test } from 'vitest'
 import assert from 'node:assert/strict'

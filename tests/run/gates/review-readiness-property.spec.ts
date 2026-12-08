@@ -1,4 +1,4 @@
-// review-readiness-property.spec.mjs — review-readiness 终局判据与双源一致性属性测试。
+// review-readiness-property.spec.ts — review-readiness 终局判据与双源一致性属性测试。
 //
 // 归属：住 tests/run/gates/（src/lib/review 领域在 tests/run/ 覆盖）。
 // 覆盖边界：BOM/CRLF 蜕变等价、同行/多行无轮次互斥判定拒收（null）、围栏/注释不泄漏、

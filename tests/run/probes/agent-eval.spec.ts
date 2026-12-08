@@ -1,4 +1,4 @@
-// agent-eval.spec.mjs — 基于 75 场历史 drt_* run 沉淀的 24 题 Agent 真实失效集校验与确定性接缝复现（含 dsh-llm-replay + ToolRuntime）。
+// agent-eval.spec.ts — 基于 75 场历史 drt_* run 沉淀的 24 题 Agent 真实失效集校验与确定性接缝复现（含 dsh-llm-replay + ToolRuntime）。
 import { afterAll, test } from 'vitest'
 import assert from 'node:assert/strict'
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'

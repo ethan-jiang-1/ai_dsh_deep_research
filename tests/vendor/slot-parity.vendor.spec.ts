@@ -1,4 +1,4 @@
-// slot-parity.vendor.spec.mjs — 上游槽位目录 CLIENT_SLOT_API 对等自动守卫（Batch 2 件 ①A）。
+// slot-parity.vendor.spec.ts — 上游槽位目录 CLIENT_SLOT_API 对等自动守卫（Batch 2 件 ①A）。
 //
 // 为什么存在（BUG-721 类静默漂移防线）：
 //   1. `packages/deep-research-pack/src/client/contract/keys.ts` 声明的所有 DSH 槽位常量，必须存在于上游

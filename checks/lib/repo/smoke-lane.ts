@@ -1,7 +1,7 @@
 // Smoke 车道选择（W0-10 / 命名对齐）——纯函数，服务 `pnpm test:e2e` / `test:entry`。
 //
-// 命名即车道：`checks/smoke/<target>.e2e.mjs` = 真进程；`*.entry.mjs` = 真浏览器/profile/
-// tarball；`*.support.mjs` = 支援件（不属于任何车道）。registry 的 `lane` 必须与后缀一致。
+// 命名即车道：`checks/smoke/<target>.e2e.ts` = 真进程；`*.entry.ts` = 真浏览器/profile/
+// tarball；`*.support.ts` = 支援件（不属于任何车道）。registry 的 `lane` 必须与后缀一致。
 // 频率 = registry 的 `tier`（D54 拆分）：`ci` = push/required、`nightly` = 夜间承重、`dev-only` = 手动。
 // 车道默认跑**自动挂载面**（ci ∪ nightly，可无人值守、keyless），`--all` 才带 dev-only。
 const AUTO_TIERS = new Set(['ci', 'nightly'])

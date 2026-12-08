@@ -1,4 +1,4 @@
-// startup-effect.spec.mjs — Host 启动行的 effect 生命周期（2026-11-03 审计 P2/⑦）。
+// startup-effect.spec.ts — Host 启动行的 effect 生命周期（2026-11-03 审计 P2/⑦）。
 //
 // 合同：`apply` 只能通过 `ctx.effect` 注册（dispose 即取消在途登记/建会话）；取消后不得再产生
 // 新副作用（尤其 sessionController.create —— 重复 apply 不能多开 Lead 会话）。

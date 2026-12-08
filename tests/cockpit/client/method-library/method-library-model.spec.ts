@@ -1,4 +1,4 @@
-// method-library-model.spec.mjs — 方法库纯模型的判据（2026-11-03 P4 拆分）。
+// method-library-model.spec.ts — 方法库纯模型的判据（2026-11-03 P4 拆分）。
 import { test } from 'vitest'
 import assert from 'node:assert/strict'
 import { SessionId } from '@deepseek-ai/dsh-session/types'

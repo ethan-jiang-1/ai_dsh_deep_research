@@ -1,4 +1,4 @@
-// run-trajectory.spec.mjs — 多角色研究轨迹体检纯核（run-trajectory-core.mjs）的 keyless 回归。
+// run-trajectory.spec.ts — 多角色研究轨迹体检纯核（run-trajectory-core.ts）的 keyless 回归。
 //
 // 覆盖 5 类深研域非确定性 Smells 的正向触发与负向控制、missing-child 显性标记、
 // 以及原生 web.log 时间窗切片。

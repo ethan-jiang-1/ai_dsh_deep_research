@@ -1,4 +1,4 @@
-// session-title-fallback.spec.mjs — BUG-514 下游无「未命名」纯折算守卫（title 派生 + 冷态回执判定）。
+// session-title-fallback.spec.ts — BUG-514 下游无「未命名」纯折算守卫（title 派生 + 冷态回执判定）。
 //
 // 负例留证 2026-12-03：BUG-514——删除 user/inbox/preset 兜底或允许 deriveFallbackSessionTitle 返回空/「未命名」时，
 // 空事件与 spliced/图片回合用例立即红；删除 shouldRenameColdUntitled 的 !blank 门禁时，零回合 blank 空壳误触发 rename 红。

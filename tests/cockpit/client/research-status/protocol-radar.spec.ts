@@ -1,4 +1,4 @@
-// protocol-radar.spec.mjs — 状态契约卡（ProtocolCard）与证据质量雷达（QualityRadar）静态渲染回归。
+// protocol-radar.spec.ts — 状态契约卡（ProtocolCard）与证据质量雷达（QualityRadar）静态渲染回归。
 import { test } from 'vitest'
 import assert from 'node:assert/strict'
 import { createElement } from 'react'

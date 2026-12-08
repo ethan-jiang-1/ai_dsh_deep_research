@@ -1,4 +1,4 @@
-// review-contract.spec.mjs — review 覆盖表与 severity 交叉（BUG-254 / 257）。
+// review-contract.spec.ts — review 覆盖表与 severity 交叉（BUG-254 / 257）。
 //
 // 负例留证 2026-11-19：BUG-311——A/B 分档与盘上 quality 不符红。
 // 负例留证 2026-11-18：BUG-254 / BUG-257 / BUG-288——删覆盖表 → 红；表里引用不存在/不匹配的 evidence → 红；— 格无 gap/n-a → 红；

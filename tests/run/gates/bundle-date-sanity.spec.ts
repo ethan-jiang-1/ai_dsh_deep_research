@@ -1,4 +1,4 @@
-// bundle-date-sanity 回归 — run bundle 未来日期检查（keyless 纯函数；CLI 壳 = run-accept.mjs）。
+// bundle-date-sanity 回归 — run bundle 未来日期检查（keyless 纯函数；CLI 壳 = run-accept.ts）。
 // 反证：evidence retrieved_at 未来 / journal 行首未来 / question 行首未来各一条；正文未来年份不误报。
 import { onTestFinished, test } from 'vitest'
 import assert from 'node:assert/strict'

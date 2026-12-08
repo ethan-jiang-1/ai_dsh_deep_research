@@ -43,7 +43,7 @@ export interface RelativeSpecifier {
   line: number
 }
 
-/** 递归收集目录下全部 `.ts`/`.tsx` 源码相对路径（排除 `.legacy.`；拒绝空目录与符号链接）。 */
+/** 递归收集目录下全部 `.ts`/`.tsx` 源码相对路径（拒绝空目录与符号链接；不设 `.legacy.` 豁免——无台账的绕过口一律不认）。 */
 function listClientSources(clientDir: string): string[] {
   const out: string[] = []
   const walk = (dir: string): void => {
@@ -55,7 +55,7 @@ function listClientSources(clientDir: string): string[] {
       }
       if (entry.isDirectory()) {
         walk(full)
-      } else if (/\.tsx?$/.test(entry.name) && !/\.legacy\./.test(entry.name)) {
+      } else if (/\.tsx?$/.test(entry.name)) {
         out.push(rel)
       }
     }

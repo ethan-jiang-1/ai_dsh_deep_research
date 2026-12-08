@@ -1,4 +1,4 @@
-// topics-contract.spec.mjs — topics 的 ID/图/数量/lens 闭集（BUG-264 / 265 / 266 / 277；keyless）。
+// topics-contract.spec.ts — topics 的 ID/图/数量/lens 闭集（BUG-264 / 265 / 266 / 277；keyless）。
 //
 // 负例留证 2026-11-18：BUG-264 / BUG-265 / BUG-266 / BUG-277——重复 T1、must_answer 0/6、depends_on 未知/自依赖/环、lenses bogus
 // → 各自用例红；合法图 → 绿。

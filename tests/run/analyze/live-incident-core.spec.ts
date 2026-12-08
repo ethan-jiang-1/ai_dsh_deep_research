@@ -1,4 +1,4 @@
-// live-incident-core.spec.mjs — 活态现场聚合与脱敏渲染纯核单测（keyless）。
+// live-incident-core.spec.ts — 活态现场聚合与脱敏渲染纯核单测（keyless）。
 import { test } from 'vitest'
 import assert from 'node:assert/strict'
 import { resolve } from 'node:path'

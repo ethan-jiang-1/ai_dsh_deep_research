@@ -1,4 +1,4 @@
-// design-system-contracts.spec.mjs — 客户端 CSS 设计系统契约（stylesheet-scan.ts）与 UI 硬编码文案 AST（verify-client-ui-i18n.ts）。
+// design-system-contracts.spec.ts — 客户端 CSS 设计系统契约（stylesheet-scan.ts）与 UI 硬编码文案 AST（verify-client-ui-i18n.ts）。
 //
 // 复用 DSH 0.2.2 上游零 Vitest 静态扫库（不重复造轮子）：
 //   ① vendor/dsh/packages/client/ui-theme/tests/stylesheet-scan.ts（parseRules / varReferences）

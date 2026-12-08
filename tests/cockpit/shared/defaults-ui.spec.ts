@@ -1,4 +1,4 @@
-// defaults-ui.spec.mjs — 项目默认按钮/面板的静态渲染（keyless；组件行为之外的最便宜截面）。
+// defaults-ui.spec.ts — 项目默认按钮/面板的静态渲染（keyless；组件行为之外的最便宜截面）。
 //
 // 保障面（issue A8）：按钮四态文案、面板标题/方法行/深度/输出/读者/来源/清除/自动说明；
 // 交互写盘由 client-load.entry 真浏览器覆盖，本文件只钉渲染与字典 key。

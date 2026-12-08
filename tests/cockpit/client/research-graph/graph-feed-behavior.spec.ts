@@ -1,4 +1,4 @@
-// graph-feed-behavior.spec.mjs — useGraphFeed 的 JSDOM/React 行为测试。
+// graph-feed-behavior.spec.ts — useGraphFeed 的 JSDOM/React 行为测试。
 //
 // 归属：住 client/research-graph/，只直接 import src/client/research-graph/* 与根 locales.ts。
 // 覆盖边界：会话切换复位与慢 IO 隔离、5s plan 定时重读、retry() 恢复、follow 断连有界重试

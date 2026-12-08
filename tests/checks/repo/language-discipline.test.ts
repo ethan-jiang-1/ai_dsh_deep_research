@@ -3,6 +3,7 @@
 // 负例留证 2026-12-07：在临时虚构仓库中注入 4 类停血违例（新增未登记 .mjs / 新增 .js / 过渡清单滞留已删除
 // 条目 / doctor.mjs 超过 10 行）必红；闭集例外 + 合法 doctor.mjs 转发壳必绿。
 // 2026-12-08（ts-03）：两份只减不增过渡清单正式核销退役——复活任一清单即红（第 5 类违例）。
+// 2026-12-08（审计收尾）：守卫从「扩展名」扩到「扩展名 ∪ 无后缀 shebang」——新增无后缀可执行脚本同样必红。
 import { test } from 'vitest'
 import assert from 'node:assert/strict'
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
@@ -61,6 +62,8 @@ test('language-discipline 负控与正控自证：新增非 TS / 复活过渡清
     write('packages/deep-research-pack/src/bad.js')
     write('tools/bad.cjs')
     write('tools/bad.sh')
+    // 负控 4：无后缀 shebang 脚本（扩展名之外的可执行形态）
+    write('tools/hooks/post-merge', '#!/usr/bin/env sh\nexec true\n')
     // 负控 2：复活两份已核销退役的过渡清单
     write(RETIRED_LEGACY_TESTS_PATH, `${JSON.stringify({ files: ['tests/new-stray.mjs'] }, null, 2)}\n`)
     write(RETIRED_LEGACY_SCRIPTS_PATH, `${JSON.stringify({ files: ['checks/sample.mjs'] }, null, 2)}\n`)
@@ -73,6 +76,7 @@ test('language-discipline 负控与正控自证：新增非 TS / 复活过渡清
     assert.ok(bad.some(m => m.includes('packages/deep-research-pack/src/bad.js')), '新增 .js 必须红')
     assert.ok(bad.some(m => m.includes('tools/bad.cjs')), '新增 .cjs 必须红')
     assert.ok(bad.some(m => m.includes('tools/bad.sh')), '新增 .sh 必须红')
+    assert.ok(bad.some(m => m.includes('tools/hooks/post-merge')), '无后缀 shebang 脚本必须红')
     assert.ok(bad.some(m => m.includes(RETIRED_LEGACY_TESTS_PATH)), '复活已退役测试清单必须红')
     assert.ok(bad.some(m => m.includes(RETIRED_LEGACY_SCRIPTS_PATH)), '复活已退役脚本清单必须红')
     assert.ok(bad.some(m => m.includes(DOCTOR_FORWARDER_PATH) && m.includes('上限 10 行')), 'doctor 壳超 10 行必须红')

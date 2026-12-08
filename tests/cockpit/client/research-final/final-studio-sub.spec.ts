@@ -1,4 +1,4 @@
-// final-studio-sub.spec.mjs — research-final 子模块（CitationHoverLayer / useEvidencePreview / FinalToc）直测回归（BUG-472 / BUG-473）。
+// final-studio-sub.spec.ts — research-final 子模块（CitationHoverLayer / useEvidencePreview / FinalToc）直测回归（BUG-472 / BUG-473）。
 import { afterEach, onTestFinished, test, vi } from 'vitest'
 import assert from 'node:assert/strict'
 import { createElement, type ComponentProps } from 'react'

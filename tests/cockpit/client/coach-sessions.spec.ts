@@ -1,4 +1,4 @@
-// coach-sessions.spec.mjs — 方法编辑会话默认标题随 locale 迁移（BUG-069）。
+// coach-sessions.spec.ts — 方法编辑会话默认标题随 locale 迁移（BUG-069）。
 //
 // 为什么存在：标题只在创建时写一次；中文界面创建的自动标题（方法编辑）在切到英文后仍是
 // 中文。修法 = 打开已有会话时，若标题等于已知 `methodEditorTitle` 值（zh/en）则改名为当前

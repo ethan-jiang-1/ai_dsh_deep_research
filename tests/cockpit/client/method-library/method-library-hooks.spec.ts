@@ -1,4 +1,4 @@
-// method-library-hooks.spec.mjs — 方法库三大 Hook（useLibraryData / useDraftState / useOperationQueue）直接行为回归。
+// method-library-hooks.spec.ts — 方法库三大 Hook（useLibraryData / useDraftState / useOperationQueue）直接行为回归。
 //
 // 为什么从 CLIENT_SMOKE_ONLY 毕业到本文件（D60 宪章 W1）：
 //   三支 Hook 此前仍登记「需要 DOM/React harness；由 client-load 真浏览器覆盖」，但仓内已有

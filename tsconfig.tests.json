@@ -8,8 +8,6 @@
     ],
     "incremental": true,
     "tsBuildInfoFile": "./runtime/tmp/tsbuildinfo/tests-host.tsbuildinfo",
-    "allowJs": true,
-    "checkJs": false,
     "allowImportingTsExtensions": true,
     "rewriteRelativeImportExtensions": false,
     "skipLibCheck": true,
@@ -26,6 +24,7 @@
     "tests/vendor/**/*.ts",
     "tests/fixtures/**/*.ts",
     "checks/**/*.ts",
+    "checks/**/*.d.cts",
     "probes/**/*.ts",
     "tools/**/*.ts"
   ],

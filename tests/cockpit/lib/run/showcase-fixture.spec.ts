@@ -1,5 +1,5 @@
 /**
- * showcase-fixture.spec.mjs — 校验零 Key 标杆示范夹具（tests/fixtures/showcase-home）
+ * showcase-fixture.spec.ts — 校验零 Key 标杆示范夹具（tests/fixtures/showcase-home）
  * 与运行态纯折算面完全对齐：Host 投影双态（delivered + hitl_pending）、5 张证据卡 8 字段、
  * claims × verdicts 风险统计、读者版/审计版终稿目录与引用链及下一版优先项。
  */

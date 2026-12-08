@@ -1,4 +1,4 @@
-// browser-plugin.spec.mjs — 基于 DSH 生产 SlotRegistry / LocaleRuntime / SidebarRightTabRegistry / Cordis Context 的浏览器插件装配与 HMR-safety 回归。
+// browser-plugin.spec.ts — 基于 DSH 生产 SlotRegistry / LocaleRuntime / SidebarRightTabRegistry / Cordis Context 的浏览器插件装配与 HMR-safety 回归。
 //
 // 范本：vendor/dsh/packages/client/ui-plan/tests/browser-plugin.client.spec.ts & client-ui-agent-team/tests/browser-plugin.client.spec.ts。
 // 证明面（毫秒级、零浏览器、零手写假槽）：

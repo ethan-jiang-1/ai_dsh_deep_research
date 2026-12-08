@@ -9,7 +9,7 @@
 // 表头缺席 / 分隔行非法 / 行列数不符 / 解析到 0 行都抛——静默解析成空集等于门禁不存在
 // （防空语料纪律，checks/AGENTS.md）。
 //
-// 消费方：tests/library-fold.spec.mjs（客户端常量 ↔ skill 表 ↔ 期望三方对钉）、
+// 消费方：tests/cockpit/lib/method-library/library-fold.spec.ts（客户端常量 ↔ skill 表 ↔ 期望三方对钉）、
 // checks/smoke/client-load.entry.ts（内置名单从表派生，不再手写）。
 import { readFileSync } from 'node:fs'
 

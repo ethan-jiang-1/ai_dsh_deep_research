@@ -1,4 +1,4 @@
-// final-evidence.spec.mjs — 终稿三视图（核查清单/分屏打开证据卡/prefill）与 ResearchEvidenceTab 组件行为回归。
+// final-evidence.spec.ts — 终稿三视图（核查清单/分屏打开证据卡/prefill）与 ResearchEvidenceTab 组件行为回归。
 import { afterEach, test } from 'vitest'
 import assert from 'node:assert/strict'
 import { createElement, type ComponentProps } from 'react'

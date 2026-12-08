@@ -131,7 +131,7 @@ const PROSE_PATH = new RegExp(`(?<![A-Za-z0-9_./-])(?:${ROOT_ALT})/[A-Za-z0-9_./
 const ROOTED = new RegExp(`^(?:\\./)?(?:${ROOT_ALT})/`)
 
 /**
- * 展开单层 `{a,b}` 花括号枚举路径（如 `tests/pack/contract/{a,b}.spec.mjs`）。
+ * 展开单层 `{a,b}` 花括号枚举路径（如 `tests/pack/contract/{a,b}.spec.ts`）。
  * 仅处理含逗号的非空枚举且不含通配/占位符（`*` `<` `>` `?` `$` `…` `[` `]`）；不满足时返回空数组。
  */
 export function expandBracePath(raw: unknown): string[] {

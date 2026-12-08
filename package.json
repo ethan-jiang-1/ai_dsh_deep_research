@@ -23,7 +23,7 @@
     "test": "pnpm test:spec && pnpm test:checks",
     "test:vendor": "vitest run --project vendor",
     "build": "node checks/lib/harness/vendor-artifacts.ts && pnpm --filter dsh-deep-research-pack build",
-    "lint": "oxlint -c .oxlintrc.staged.json packages/deep-research-pack/src && oxlint -c .oxlintrc.staged.json --report-unused-disable-directives-severity=error checks tools probes tests",
+    "lint": "pnpm lint:staged",
     "lint:staged": "oxlint -c .oxlintrc.staged.json packages/deep-research-pack/src && oxlint -c .oxlintrc.staged.json --report-unused-disable-directives-severity=error checks tools probes tests",
     "lint:type-aware": "oxlint -c .oxlintrc.json --report-unused-disable-directives-severity=error packages/deep-research-pack/src checks tools probes tests",
     "dup": "jscpd --config .jscpd.json",

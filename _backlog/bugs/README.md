@@ -497,9 +497,9 @@ DSH 不变量：<上面的不变量在机制里怎么被违反；不适用则写
 ```json fix-evidence
 {
   "changes": ["<仓内文件路径>", "<对应测试/门禁资产，如 tests/…>"],
-  "red": { "command": "<同一判据命令：node --test … / pnpm verify / gates.e2e，或 L1/L2/浏览器/模型真入口（changes 须含测试/门禁资产）>", "exit": 1, "output": "not ok …" },
+  "red": { "command": "<同一判据命令：pnpm exec vitest run … / pnpm verify / gates.e2e，或 L1/L2/浏览器/模型真入口（changes 须含测试/门禁资产）>", "exit": 1, "output": "not ok …" },
   "green": { "command": "<同一命令>", "exit": 0 },
-  "guard": { "path": "<tests/… 或 scripts/smoke/… 下的永久守卫>" }
+  "guard": { "path": "<tests/… 或 checks/smoke/… 下的永久守卫>" }
 }
 ```
 

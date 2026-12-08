@@ -1,4 +1,4 @@
-// dag-map.spec.mjs — DagMap SVG 作用域/中文裁剪与 ResearchGraphTab 交互/子节点投影测试（BUG-477 / BUG-478）。
+// dag-map.spec.ts — DagMap SVG 作用域/中文裁剪与 ResearchGraphTab 交互/子节点投影测试（BUG-477 / BUG-478）。
 //
 // 归属：住 client/research-graph/，测试 DagMap 与 ResearchGraphTab 交互边界。
 // 负例留证 2026-11-28：BUG-477——DagMap 曾写死全局 marker id、无 clipPath、按字数截断中文溢出邻卡且碰撞 +N、

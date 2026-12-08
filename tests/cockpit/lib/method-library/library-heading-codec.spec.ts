@@ -1,4 +1,4 @@
-// library-heading-codec.spec.mjs — 方法库 heading 的单一 codec（D51 迁移 II·S2）。
+// library-heading-codec.spec.ts — 方法库 heading 的单一 codec（D51 迁移 II·S2）。
 //
 // 为什么存在：fold 与写路径曾各有一套标题解析（括号宽度 / U+3000 / 段间空白 / 默认标记位置），
 // BUG-081/083/085/123/124/127/128 都是两侧口径差。本文件用变异矩阵钉住：同一行在 fold 与写路径

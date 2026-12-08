@@ -1,4 +1,4 @@
-// defaults-effect.spec.mjs — host 行注册合同：context 名/order/插值 + 命令名/描述 + effect 回收。
+// defaults-effect.spec.ts — host 行注册合同：context 名/order/插值 + 命令名/描述 + effect 回收。
 //
 // 判据（issue A3/A6）：`research:defaults` 在 order 206、interpolate false；`/research-defaults`
 // 的 handler 从 agent.session.header.cwd 取 workspace；两个注册都走 ctx.effect，可回收。

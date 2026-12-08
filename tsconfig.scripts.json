@@ -1,10 +1,12 @@
 {
   // 维护脚本面（checks/ + probes/ + tools/）统一严格 TS 编译面（ts-03）。
   // 解析口径 = NodeNext：@deepseek-ai/* 走 node_modules → vendor/dsh 包 exports 的 lib/*.d.ts
-  // （vendor 源码不进本面类型检查；vendor 只读铁律下不对上游做二次约束，与产品包同口径）。
+  // （vendor 只读铁律下不对上游做二次约束，与产品包同口径）。
   //
   // 严格度 = 与 tests 面齐平（strict + noUncheckedIndexedAccess + exactOptionalPropertyTypes）：
   // tests 直接 import 本面模块，只有两面同档才不会互相污染。判据 = 零诊断。
+  // 同一批文件也由 tsconfig.tests.json（extends vendor base，另含 noImplicitOverride /
+  // noFallthroughCasesInSwitch / noUnusedParameters）纳管，故本文件是 keyless 快速面而非唯一严格面。
   "compilerOptions": {
     "target": "ES2022",
     "module": "NodeNext",
@@ -28,8 +30,10 @@
     "tools/**/*.ts"
   ],
   // 这 3 份冒烟直接以相对路径 import vendor/dsh 源码；vendor 的 `declare module '@deepseek-ai/cordis'`
-  // 服务增强只在 vendor `paths` 下成立，脱离后 `ctx.web` 等一律是 error type。因此它们不进本类型面
-  // （仍受 .oxlintrc.staged.json 极速档与真跑覆盖）。故本面实际纳管 = 248 − 3 = 245 份。
+  // 服务增强只在 vendor `paths` 下成立，脱离后 `ctx.web` 等一律是 error type。因此它们从 include 排除
+  // （仍受 .oxlintrc.staged.json 极速档与真跑覆盖）。`exclude` 只过滤 include glob：其中
+  // client-load-resilience.support.ts 仍会经 import 闭包被拉回，实际受检 = 251 份（253 − 2）；另有 69 份
+  // vendor 侧文件（以 `.d.ts` 为主）随 import 进入程序，不投递本仓诊断。
   "exclude": [
     "checks/smoke/fetch-fallback.e2e.ts",
     "checks/smoke/stream-fault.e2e.ts",

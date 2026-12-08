@@ -1,4 +1,4 @@
-// method-library-views.spec.mjs — 方法库展示组件的直测（react-dom/server 静态渲染，keyless）。
+// method-library-views.spec.ts — 方法库展示组件的直测（react-dom/server 静态渲染，keyless）。
 //
 // 为什么能 keyless：`views.tsx` 只依赖 primitives + 纯折算；静态渲染不需要浏览器/DOM。
 // JSX 运行时由 `pnpm test` 的 TSX_TSCONFIG_PATH（pack client tsconfig，jsx=react-jsx）钉住。

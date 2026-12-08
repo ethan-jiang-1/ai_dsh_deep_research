@@ -1,4 +1,4 @@
-// prefill.spec.mjs — 「填入草稿」非破坏性决策（BUG-640）与 research-final 面板阅读态（BUG-656）。
+// prefill.spec.ts — 「填入草稿」非破坏性决策（BUG-640）与 research-final 面板阅读态（BUG-656）。
 //
 // 负例留证 2026-12-05：BUG-640——把 `prefillActionOf` 的手改分支改回「`prefilledCopy !== null → setDraft`」
 // （旧实现）→ 本例「用户草稿被整框清空」断言如实红；BUG-656——让 BriefView 重新自持 slideMode/slideIndex

@@ -4,7 +4,7 @@ Status: implemented
 
 ## Problem
 
-`ts-01`（[产品面全对齐(../process/2026-12-07-ts-01-product-alignment-and-stop-bleeding.md)）与 `ts-02`（[测试树收敛](../testing/2026-12-07-ts-02-tests-vitest-convergence.md)）收口后，全仓只剩体量最大、约束最松的一层没有对齐 `vendor/dsh`：`checks/`（199）、`probes/`（22）、`tools/`（27）共 248 份 `.mjs` 维护脚本。
+`ts-01`（[产品面全对齐](../process/2026-12-07-ts-01-product-alignment-and-stop-bleeding.md)）与 `ts-02`（[测试树收敛](../testing/2026-12-07-ts-02-tests-vitest-convergence.md)）收口后，全仓只剩体量最大、约束最松的一层没有对齐 `vendor/dsh`：`checks/`（199）、`probes/`（22）、`tools/`（27）共 248 份 `.mjs` 维护脚本。
 
 这一层的三处结构性缺口：
 
@@ -32,9 +32,9 @@ Status: implemented
 
 ## Consequences
 
-- **所得**：全仓三层（产品包 / 测试树 / 维护脚本）现在同处一套语言宪法——严格 TS、同档 lint、零新增非 TS 脚本、零过渡例外；Tier A 正式闭环，`language-discipline` 的判据从「清单对账」退化为「只认 5 项永久例外」。脚本面还因此抓到两个真缺陷（见 Verification）。
+- **所得**：全仓三层（产品包 / 测试树 / 维护脚本）现在同处一套语言宪法——严格 TS、同档 lint、零新增非 TS 脚本、零过渡例外；Tier A 正式闭环，`language-discipline` 的判据从「清单对账」退化为「只认 13 项永久例外」（3 项 Class A + 4 份 `.cjs` + 5 份 `.sh` + 无后缀 `tools/hooks/pre-commit`；守卫按扩展名 ∪ shebang 收集）。脚本面还因此抓到两个真缺陷（见 Verification）。
 - **代价与约束**：脚本面新增文件必须同时满足严格 `tsc` 与严格档 oxlint，`pre-commit` 的 `--only` 路由与 `change-scope-route` 都已按 `.ts` 后缀更新；`oxlint --fix` 对本仓脚本面不安全（会自动删掉 `= undefined` 形参默认值等有语义的写法），格式类修复只能人判。
-- **后续档位**：Tier B 只剩两件与语言无关的事——逐文件覆盖率审计（`pnpm test:coverage:src` 诊断雷达，不设盲目百分比红线）与脚本层 `jscpd` 扫描面扩张（当前仍只扫 `pack/src`；脚本层现存克隆需先抽公共件才能开扫描）。
+- **后续档位**：Tier B 只剩一件与语言无关的事——逐文件覆盖率审计（`pnpm test:coverage:src` 诊断雷达，不设盲目百分比红线）；交付时的逐文件缺口快照见 Verification。脚本层 `jscpd` 已随本卡扩到 `{checks,probes,tools}` 并 0 克隆，不再是后续项。
 
 ## Verification
 
@@ -44,14 +44,21 @@ Status: implemented
 - **编译面**：`tsc -p tsconfig.scripts.json` **0 诊断**（起点 4,430）；`pnpm typecheck` 全绿（pack 双半 + scripts + tests 双面）。
 - **静态面**：`pnpm lint` 与 `pnpm lint:type-aware` 均 0 warning / 0 error；`oxlint -c .oxlintrc.json checks probes tools` **0**（起点 1,961）。
 - **L0**：`pnpm verify` **64/64** 全绿；`pnpm docs:check` up to date；`pnpm dup` 0 克隆。
-- **回归**：`pnpm test` 270 文件 / 2,297 用例 + `test:checks` 78 文件 / 363 用例 + `test:vendor` 6 文件 / 16 用例，**0 失败 0 跳过**。
+- **回归**：`pnpm test` 270 文件 / 2,297 用例 + `test:checks` 78 文件 / 363 用例 + `test:vendor` 6 文件 / 16 用例，**0 失败 0 跳过**；收尾提交 `5967accd` 新增去重测试后为 `test:checks` 79 / 371、合计 2,684。
 - **真跑冒烟**：`pack.e2e`（92 tarball 条目 + publint + 8 份 `NodeNext`）、`doctor.e2e`、`DSH_SMOKE_REAL=1 preset.e2e`（5 角色 + 2 worker）、`client-load.entry --seed`（77 条断言 ALL PASS）、定向 `gates.e2e`（注入案例真红 + 对照真绿）。
 - **本波抓到的两个真缺陷**（都不是类型问题，是旧写法在严格面下暴露的行为缺陷）：① `checks/lib/harness/browser-tripwire.ts` 直接读 Playwright `ConsoleMessage` 成员，丢了 `this` 绑定 → 真浏览器冒烟抛 `Cannot read properties of undefined (reading '_event')`；改为 `Reflect.get` + `Reflect.apply` 读取后 `client-load.entry` 从 1 FAIL 转为 77 PASS。② `checks/smoke/client-load-audit.support.ts` 对 SVG 元素读 `className.split` → 崩溃；改为 `getAttribute('class')`。
 - `git -C vendor/dsh status --short` 为空（子模块零改动）。
 
+- **Tier B 覆盖率审计快照**（2026-12-08，`pnpm test:coverage:src` = `vitest run --project spec --coverage`，`@vitest/coverage-v8`）：
+  - 面与总量：`packages/deep-research-pack/src/**` **201/201** 文件被导入（0 unimported）；聚合 lines **90.72%** / branches **80.57%** / funcs **86.89%**；per-file 均值 line 91.55% / branch 82.4% / funcs 91.97%；branch<50% 共 **9** 件。
+  - 零覆盖 4 件（不在 spec 车道，由真进程冒烟覆盖）：`src/doctor/cli.ts`、`src/doctor/team-layer.ts`（`doctor.e2e`）、`src/fetch-fallback/config.ts`、`src/fetch-fallback/index.ts`（`fetch-fallback.e2e`）。
+  - 未覆盖语句 **1,663** 条，分布在 **138/201** 文件。Top-10（文件 / 未覆盖语句数 / 行区间前段）：`src/doctor/cli.ts` 103（23-25, 29-35, 37, 39-44, …）· `src/client/apply.ts` 56（142, 144, 149, 153-154, …）· `src/client/method-library/useDraftState.ts` 55（145, 159, 227-235, …）· `src/client/method-library/useOperationQueue.ts` 51 · `src/method-library-tool.ts` 47 · `src/guards/policy.ts` 45 · `src/client/sidebar/ResearchSidebarShell.tsx` 37 · `src/client/method-library/MethodLibraryView.tsx` 35 · `src/session-log-fallback.ts` 34 · `src/client/method-library/useRunSourcePicker.ts` 34。
+  - 结论：按设计**不设百分比红线**；完整逐文件未覆盖行表可由同一命令从 `runtime/smoke-workspace/vitest-coverage/coverage-final.json` 重放。是否升 Tier B（100% 或逐文件门槛）留人拍板，触发登记在 [`_backlog/triggers.md`](../../../_backlog/triggers.md)。
+- **归档卡提交号说明**：卡中 `254d2cea`（重命名 WIP）与 `c4617fb5`（类型化）是 rebase 前提交，已不在主干历史中；其内容等价于最终 `0618b76f`（`git diff --stat c4617fb5 0618b76f` 仅剩归档卡与 1 份 snapshot 差异）。追溯以 `b49f067d..5967accd` 为准。
+
 ## Related
 
-- 前置卡 Note：[ts-01 产品面对齐(../process/2026-12-07-ts-01-product-alignment-and-stop-bleeding.md) · [ts-02 测试树收敛](../testing/2026-12-07-ts-02-tests-vitest-convergence.md)
+- 前置卡 Note：[ts-01 产品面对齐](../process/2026-12-07-ts-01-product-alignment-and-stop-bleeding.md) · [ts-02 测试树收敛](../testing/2026-12-07-ts-02-tests-vitest-convergence.md)
 - 现行语言宪法：[docs/contracts/code-discipline.md](../../../docs/contracts/code-discipline.md) · [docs/reference/discipline-matrix.md](../../../docs/reference/discipline-matrix.md) · [docs/testing.md](../../../docs/testing.md)
 - 最终回落正本：[ts-03 归档卡](../../../_backlog/_archived/settled_issues/2026-12-07-ts-03-scripts-tsx-convergence-and-closure.md)
 - 调研题（已结归档）：[typescript-alignment-with-vendor-dsh](../../../_backlog/_archived/research/typescript-alignment-with-vendor-dsh/README.md)

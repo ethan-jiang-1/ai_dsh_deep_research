@@ -1,4 +1,4 @@
-// radar-interactive.spec.mjs — 质量雷达点击下钻证据卡微列表与缺口格 Tooltip 交互回归。
+// radar-interactive.spec.ts — 质量雷达点击下钻证据卡微列表与缺口格 Tooltip 交互回归。
 import { test } from 'vitest'
 import assert from 'node:assert/strict'
 import { createElement } from 'react'

@@ -1,4 +1,4 @@
-// defaults-store.spec.mjs — 项目默认 client store 的状态机（keyless）。
+// defaults-store.spec.ts — 项目默认 client store 的状态机（keyless）。
 //
 // 保障面（issue A1/A2/A5/A6/A7 的 UI 数据路径）：刷新读两文件、无文件 = auto、按钮/面板
 // 共用快照、写只经 host command（set/unset/clear 的 payload 与 revision）、stale/io/invalid

@@ -1,4 +1,4 @@
-// final-version.spec.mjs — 终稿版本文件名的单一判据（2026-11-03 七维卫生审计 D2-3）。
+// final-version.spec.ts — 终稿版本文件名的单一判据（2026-11-03 七维卫生审计 D2-3）。
 //
 // 背景：`final/vN.md` 的识别曾在 scripts 里自写 8 处、宽窄不一（`/^v\d+\.md$/` 收 v0，
 // 其它门再过滤 >=1/>=2），而 pack 的 `FINAL_VERSION_RE` 零消费者。本文件钉三件事：

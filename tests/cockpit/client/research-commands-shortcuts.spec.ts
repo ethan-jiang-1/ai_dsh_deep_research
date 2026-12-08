@@ -1,4 +1,4 @@
-// research-commands-shortcuts.spec.mjs — R2.2 Composer `/` 命令、`@` 研究引用与全局快捷键直测回归。
+// research-commands-shortcuts.spec.ts — R2.2 Composer `/` 命令、`@` 研究引用与全局快捷键直测回归。
 import { test } from 'vitest'
 import assert from 'node:assert/strict'
 import { SessionId } from '@deepseek-ai/dsh-session/types'

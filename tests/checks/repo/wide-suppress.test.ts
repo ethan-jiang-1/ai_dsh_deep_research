@@ -1,4 +1,4 @@
-// wide-suppress.test.mjs — 静态抑制扫描核的负例/正例矩阵测试与真仓对照。
+// wide-suppress.test.ts — 静态抑制扫描核的负例/正例矩阵测试与真仓对照。
 // 负例构造使用字符串拼接避免测试源码本身含词法注释。
 import { test } from 'vitest'
 import assert from 'node:assert/strict'

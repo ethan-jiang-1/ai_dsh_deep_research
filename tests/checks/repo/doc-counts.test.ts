@@ -1,4 +1,4 @@
-// doc-counts.test.mjs — count-free 名词闭集的正/负样本 + 真实文档对照（BUG-214 类级）。
+// doc-counts.test.ts — count-free 名词闭集的正/负样本 + 真实文档对照（BUG-214 类级）。
 //
 // 负例留证 2026-11-17：BUG-214——把 `案例` 从 COUNT_NOUNS 删掉 → 本文件「案例/注入案例」用例红；
 // 还原 → 绿。门禁侧红证 = gates.e2e `count-free-case-noun`（注入「N 个注入案例」到 live 文档）。

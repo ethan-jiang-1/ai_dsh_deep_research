@@ -10,7 +10,7 @@
 //   解析  不经过 ROOT/node_modules（否则 = 假绿）   ← moduleLeakOf
 //   版本  dsh --version ∈ engines.dsh             ← engineIssues
 //
-// 消费方：checks/smoke/{cold-start,release,lifecycle}.entry.mjs。本文件含子进程 → 只能 smoke 档
+// 消费方：checks/smoke/{cold-start,release,lifecycle}.entry.ts。本文件含子进程 → 只能 smoke 档
 // （tests/checks/test-infra/test-surface.test.ts 的 SMOKE_ONLY 登记）；纯判据（engineIssues/moduleLeakOf 的
 // 版本与祖先判定）由 pack-deps.test 间接覆盖，spawn 行为只在真入口跑。
 

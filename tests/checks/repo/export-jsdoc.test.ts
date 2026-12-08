@@ -1,4 +1,4 @@
-// export-jsdoc.test.mjs — package.json#exports 可达公开 API 的 JSDoc 完备性守卫（对齐 vendor/dsh verify-export-jsdoc.ts）。
+// export-jsdoc.test.ts — package.json#exports 可达公开 API 的 JSDoc 完备性守卫（对齐 vendor/dsh verify-export-jsdoc.ts）。
 //
 // 负例留证 2026-12-07：在临时虚构 restrictedPackage 注入 4 类公开导出缺陷（缺 JSDoc 函数 / 缺 @param /
 // 缺 @returns / 缺说明类型）必红；未从 exports 可达的内部导出与 Cordis 协议导出（name/inject/Config/apply）必绿。
@@ -8,28 +8,36 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { collectExportJsdocViolations } from '../../../checks/lib/repo/export-jsdoc.ts'
+import { auditExportJsdoc, collectExportJsdocViolations } from '../../../checks/lib/repo/export-jsdoc.ts'
 import { parseJsDoc, parseTags } from '../../../checks/lib/repo/export-jsdoc-scan.ts'
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../../..')
 
+/** 在任意根下写一个临时文件（负控用；目录自动创建）。 */
+function writeAt(root: string, rel: string, text: string): void {
+  const abs = join(root, rel)
+  mkdirSync(dirname(abs), { recursive: true })
+  writeFileSync(abs, text, 'utf8')
+}
+
+
 test('packages/deep-research-pack：exports 可达的非协议公开导出均具备完整 JSDoc', () => {
-  const violations = collectExportJsdocViolations(ROOT)
+  const audit = auditExportJsdoc(ROOT)
   assert.deepEqual(
-    violations,
+    audit.violations,
     [],
-    `公开导出缺少完整 JSDoc（须含说明 prose、非豁免 @param、非 void @returns）：\n${violations.map(v => `  ${v}`).join('\n')}`,
+    `公开导出缺少完整 JSDoc（须含说明 prose、非豁免 @param、非 void @returns）：\n${audit.violations.map(v => `  ${v}`).join('\n')}`,
   )
+  // 防空转：真实语料必须真的枚举到 exports 入口与声明（防止「零声明也绿」的结构性假绿）。
+  assert.ok(audit.restrictedPackages.includes('packages/deep-research-pack'), '受限包必须包含 deep-research-pack')
+  assert.ok(audit.resolvedEntries >= 8, `exports 声明入口应 >= 8，实得 ${audit.resolvedEntries}`)
+  assert.ok(audit.checkedNames > 0, `必须至少枚举到 1 个可达导出声明，实得 ${audit.checkedNames}`)
 })
 
 test('export-jsdoc 负控与正控自证：可达缺文档必红，协议导出与未暴露内部导出不误报', () => {
   const scratch = mkdtempSync(join(tmpdir(), 'export-jsdoc-'))
   try {
-    const write = (rel: string, text: string): void => {
-      const abs = join(scratch, rel)
-      mkdirSync(dirname(abs), { recursive: true })
-      writeFileSync(abs, text, 'utf8')
-    }
+    const write = (rel: string, text: string): void => { writeAt(scratch, rel, text) }
 
     write('packages/demo-pack/package.json', `${JSON.stringify({
       name: 'demo-pack',
@@ -143,4 +151,39 @@ test('export-jsdoc-scan：parseJsDoc 与 parseTags 正确解析描述、@mode、
   assert.equal(tags.params.get('rows'), '输入行。')
   assert.equal(tags.params.get('_unused'), '内部参数。')
   assert.equal(tags.returns, '归并后的摘要。')
+})
+
+test('fail-closed：通配符声明目标 / 非 ./lib 形态 .d.ts / 悬空 exports 入口均必红', () => {
+  const scratch = mkdtempSync(join(tmpdir(), 'export-jsdoc-closed-'))
+  try {
+    const write = (rel: string, text: string): void => { writeAt(scratch, rel, text) }
+    write('packages/demo-pack/package.json', `${JSON.stringify({
+      name: 'demo-pack',
+      type: 'module',
+      exports: {
+        './ok': { types: './lib/types/ok.d.ts', default: './lib/ok.js' },
+        './wild': { types: './lib/types/*.d.ts', default: './lib/wild.js' },
+        './weird': { types: './dist/types/weird.d.ts', default: './dist/weird.js' },
+        './ghost': { types: './lib/types/ghost.d.ts', default: './lib/ghost.js' },
+      },
+    }, null, 2)}\n`)
+    write('packages/demo-pack/src/ok.ts', '/** 合规导出。 */\nexport const okName = 1\n')
+
+    const violations = collectExportJsdocViolations(scratch)
+    assert.ok(
+      violations.some(line => line.includes("'./lib/types/*.d.ts'") && line.includes('通配符')),
+      `通配符声明目标必须 fail-closed，实得：\n${violations.join('\n')}`,
+    )
+    assert.ok(
+      violations.some(line => line.includes("'./dist/types/weird.d.ts'") && line.includes('无法映射')),
+      `非 ./lib 形态的不可映射 .d.ts 必须报红，实得：\n${violations.join('\n')}`,
+    )
+    assert.ok(
+      violations.some(line => line.includes("'./lib/types/ghost.d.ts'") && line.includes('无法映射')),
+      `悬空 exports 声明入口必须报红，实得：\n${violations.join('\n')}`,
+    )
+    assert.ok(!violations.some(line => line.includes("'./ok'")), `合规入口不得误报：\n${violations.join('\n')}`)
+  } finally {
+    rmSync(scratch, { recursive: true, force: true })
+  }
 })

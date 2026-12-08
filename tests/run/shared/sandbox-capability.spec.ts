@@ -1,4 +1,4 @@
-// sandbox-capability.spec.mjs — 嵌套沙箱判据（BUG-349）。反证：把 status!==0 判成 true →
+// sandbox-capability.spec.ts — 嵌套沙箱判据（BUG-349）。反证：把 status!==0 判成 true →
 // 「沙箱探测失败」例红。
 import { test } from 'vitest'
 import assert from 'node:assert/strict'

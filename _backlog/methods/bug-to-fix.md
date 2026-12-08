@@ -27,7 +27,7 @@ The repo's acceptance axiom is also the bug-fix axiom: **能加载 ≠ 有行为
 
 | Symptom surface | First owner | Lowest real boundary | Lane | Typical false green |
 |---|---|---|---|---|
-| `src/lib/` pure predicate or codec | pack source + `faces.json` | ② behavior | focused `node --test` + L0 | testing the function, not its consumer |
+| `src/lib/` pure predicate or codec | pack source + `faces.json` | ② behavior | focused `pnpm exec vitest run` + L0 | testing the function, not its consumer |
 | `src/client/` cockpit (slots, tabs, copy) | [contracts/client-ui.md](../../docs/contracts/client-ui.md) + client source | ④ real mount + ⑤ rendering | `pnpm build` → `client-load.entry`; C layer for rendering | jsdom or a unit test as browser |
 | plugin export / inject / registration | `src/index.ts`, `src/client/index.ts` | ① export + ③ registration + ④ real mount | export-shape / `client-effect-wrap` / `client-keys` + L1 | unit-testing `apply` without a mount |
 | preset row, roster, skills | `presets/<role>.patch.yml` + skills | L1 real mount | `preset.e2e` + `preset-structure` / `role-list-sync` | reading YAML as proof |

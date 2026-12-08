@@ -1,4 +1,4 @@
-// delivery-watch.spec.mjs — 交付监听：live present → 打开终稿（R4 升级为 structured AbortController + structuredClone 流控）。
+// delivery-watch.spec.ts — 交付监听：live present → 打开终稿（R4 升级为 structured AbortController + structuredClone 流控）。
 import { test } from 'vitest'
 import assert from 'node:assert/strict'
 import { SessionId } from '@deepseek-ai/dsh-session/types'

@@ -1,4 +1,4 @@
-// profile-guard.test.mjs — 非默认 profile 守卫的纯判据（BUG-237）。
+// profile-guard.test.ts — 非默认 profile 守卫的纯判据（BUG-237）。
 //
 // 负例留证 2026-11-17：BUG-237——把默认 profile 名改掉（deep-research 用例红）或让非默认返回 null
 // （拒绝用例红）；还原 → 绿。真入口红证 = `DSH_RUN_PROFILE=research node tools/channel/run-driver.ts up` exit 2。

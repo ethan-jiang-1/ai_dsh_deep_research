@@ -1,4 +1,4 @@
-// session-lock-scan.spec.mjs — 隔离 DSH_HOME `session.lock` 活持锁扫描与撞锁格式化单测（keyless）。
+// session-lock-scan.spec.ts — 隔离 DSH_HOME `session.lock` 活持锁扫描与撞锁格式化单测（keyless）。
 import { test } from 'vitest'
 import assert from 'node:assert/strict'
 import {

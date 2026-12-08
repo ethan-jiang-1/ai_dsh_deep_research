@@ -86,7 +86,10 @@ test('boundedMap 对非法 limit 在起 worker 前抛错（BUG-195）', async ()
   // 运行期原值可以是字符串（argv/JSON/JS 调用方边界）：类型面写不出来，用 Reflect.apply 投递原值
   // （仓内同类运行期反证的既有形态）。守卫必须在起 worker 前咬住——'2' 不得被 Number() 归一成合法上限。
   await assert.rejects(
-    () => Reflect.apply(boundedMap, undefined, [[1], '2', async (value: number) => value]),
+    (): Promise<unknown> => {
+      const pending: unknown = Reflect.apply(boundedMap, undefined, [[1], '2', async (value: number) => value])
+      return pending instanceof Promise ? pending : Promise.reject(new Error('boundedMap 未返回 Promise'))
+    },
     /并发上限必须是正整数/,
     'limit="2" 必须 fail-loud（不得 Number() 隐式归一）',
   )

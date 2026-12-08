@@ -18,10 +18,10 @@
 | `pnpm test:e2e` | 慢车道（真进程，经 `checks/test/run-lane.ts e2e`） | 按 `checks/smoke/registry.json` 跑 `*.e2e.ts`（默认 `ci ∪ nightly`；`--all` 含 dev-only） |
 | `pnpm test:entry` | 慢车道（真浏览器/profile/tarball） | 按 `checks/smoke/registry.json` 跑 `*.entry.ts`（支持 `--only <substr>`、`--list`） |
 | `pnpm build` | 需 vendor 构建产物 | 构建 `packages/deep-research-pack` 双半产物（`tsc -b . && tsdown` → `lib/`） |
-| `pnpm lint` | keyless | 极速档 oxlint（`typeAware: false`）：`packages/deep-research-pack/src`、`checks`、`tools`、`probes`、`tests`，并对后四者启用 `--report-unused-disable-directives-severity=error` |
-| `pnpm lint:staged` | keyless | `pnpm lint` 显式别名，供 `pre-commit` 与 CI `keyless` job 调用（`pre-commit` 同口径由 `pack-lint` 执行） |
-| `pnpm lint:type-aware` | keyless（需 vendor 产物解析类型） | 全量严格档 oxlint（`typeAware: true` + `sonarjs` + `@stylistic`）：`packages/deep-research-pack/src`、`tests`，以及 `checks`/`tools`/`probes` 脚本面（脚本面只关 `@stylistic/*` 格式规则，保留全部类型感知与 `sonarjs` 判据） |
-| `pnpm dup` | keyless | 运行 `jscpd --config .jscpd.json` 检测 `packages/deep-research-pack/src` 代码克隆 |
+| `pnpm lint` | keyless | `pnpm lint:staged` 的别名（本地/CI 同入口） |
+| `pnpm lint:staged` | keyless | 极速档 oxlint（`typeAware: false`）正本：`packages/deep-research-pack/src`、`checks`、`tools`、`probes`、`tests`，并对后四者启用 `--report-unused-disable-directives-severity=error`；CI `keyless` job 与 `pre-commit` 的 `pack-lint` 同口径 |
+| `pnpm lint:type-aware` | keyless（需 vendor 产物解析类型） | 全量严格档 oxlint（`typeAware: true` + `sonarjs`）：`packages/deep-research-pack/src`、`tests`，以及 `checks`/`tools`/`probes` 脚本面（脚本面按 R5 关闭 10 条 `@stylistic/*` 格式规则，保留全部类型感知与 `sonarjs` 判据）；CI `typecheck` job 必跑 |
+| `pnpm dup` | keyless | 运行 `jscpd --config .jscpd.json` 检测 `packages/deep-research-pack/src` 与维护脚本面 `{checks,probes,tools}` 的代码克隆 |
 | `pnpm typecheck` | pack 半需 vendor 构建产物 | 运行 `tsc -b packages/deep-research-pack` + `tsc -p tsconfig.scripts.json` + `tsc -p tsconfig.tests.json` + `tsc -p tsconfig.tests.client.json` |
 | `pnpm typecheck:noemit` | pack 半需 vendor 构建产物（纯只读） | 纯 `--noEmit` 校验 pack 双半、脚本与测试双面（不写 `lib/types` 或 `.tsbuildinfo`） |
 | `pnpm release:check` | keyless（只读） | 发布/移交锚检查（`node checks/release/release-check.ts`；支持 `--handoff` / `--receiver`） |

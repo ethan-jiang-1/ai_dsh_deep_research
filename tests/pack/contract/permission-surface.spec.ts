@@ -1,4 +1,4 @@
-// permission-surface.spec.mjs — 产品权限面收窄守卫（keyless，纯 fs + YAML 解析）。
+// permission-surface.spec.ts — 产品权限面收窄守卫（keyless，纯 fs + YAML 解析）。
 // 负例留证 2026-12-01：BUG-506——产品此前不声明 `permission` 行，bundle 层直接继承 vendor 出厂表
 // （含 `danger-full-access` + `approval: never`）；模型侧 `write`/`edit` 还可请求 `sandbox_permissions` 升级。
 // 红配方：删 `cordis.patch.yml` 的 permission 行 → ① 红；把 `danger-full-access` 加回 presets → ② 红。

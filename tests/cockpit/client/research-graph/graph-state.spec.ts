@@ -1,4 +1,4 @@
-// graph-state.spec.mjs — reduceGraphFeed 无浏览器单测。
+// graph-state.spec.ts — reduceGraphFeed 无浏览器单测。
 // 红证：把 plan-error 误改回 missing 或 plan-unbound 漏清 snapshotState → 下方断言立即转红。
 import { test } from 'vitest'
 import assert from 'node:assert/strict'

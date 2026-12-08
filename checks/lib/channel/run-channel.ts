@@ -5,7 +5,7 @@
 // 契约测试若直接 import 壳，layering 守卫当场判红。故判据下沉本模块（无子进程、无网络、
 // 纯函数），壳与测试都 import 它：与 probe-send-target / probe-status-tab 同款分层。
 //
-// 消费方 = tools/channel/run-driver.ts（壳）、tests/run-driver-contract.spec.mjs（契约）。
+// 消费方 = tools/channel/run-driver.ts（壳）、tests/run/channel/run-driver-contract.spec.ts（契约）。
 import { createHash } from 'node:crypto'
 
 /** 浏览器面探针 verdict 的判据子集（真实探针 = probes/browser/cdp-probe.ts，超集可直接入）。 */

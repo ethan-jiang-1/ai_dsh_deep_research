@@ -1,4 +1,4 @@
-// dev-blackbox.spec.mjs — dev 黑匣子脱敏、有界环形缓冲、轮转落盘与耐损回读单测（keyless）。
+// dev-blackbox.spec.ts — dev 黑匣子脱敏、有界环形缓冲、轮转落盘与耐损回读单测（keyless）。
 import { test } from 'vitest'
 import assert from 'node:assert/strict'
 import { appendFileSync, existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'

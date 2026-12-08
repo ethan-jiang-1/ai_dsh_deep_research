@@ -1,4 +1,4 @@
-// run-silent-core.test.mjs — 验证 run-silent 防空跑、防跳过与真实 TAP/Spec 计数解析。
+// run-silent-core.test.ts — 验证 run-silent 防空跑、防跳过与真实 TAP/Spec 计数解析。
 import { test } from 'vitest'
 import assert from 'node:assert/strict'
 import { evaluateSilentRun, parseNodeTestOutput } from '../../../checks/lib/test-infra/run-silent-core.ts'

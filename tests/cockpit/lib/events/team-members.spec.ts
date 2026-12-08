@@ -1,4 +1,4 @@
-// team-members.spec.mjs — 0.2.2 subagentCatalog + useSessionStatus 共享成员折算与工具卡匹配单测（keyless 纯函数）。
+// team-members.spec.ts — 0.2.2 subagentCatalog + useSessionStatus 共享成员折算与工具卡匹配单测（keyless 纯函数）。
 import { test } from 'vitest'
 import assert from 'node:assert/strict'
 import { deriveTeamMembers, matchCatalogMember } from '../../../../packages/deep-research-pack/src/lib/events/team-members.ts'

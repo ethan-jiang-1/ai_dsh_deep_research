@@ -1,4 +1,4 @@
-// skill-parser-contract.spec.mjs — Skill / Template ↔ Parser / Gate 双向契约扫描器。
+// skill-parser-contract.spec.ts — Skill / Template ↔ Parser / Gate 双向契约扫描器。
 //
 // 为什么存在（Issue 3 §3）：过去只有 template-contract 检查部分模板键；skill 里的 fenced 代码样例
 // 与 gate/lib 解析器之间仍可能各写一套（如 review/readiness v1 vs v2、evidence 八字段增删、method 标题格式）。

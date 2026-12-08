@@ -1,4 +1,4 @@
-// workspace-files.spec.mjs — workspaceFiles 读闭包的降级合同（2026-11-03 P4 拆分）。
+// workspace-files.spec.ts — workspaceFiles 读闭包的降级合同（2026-11-03 P4 拆分）。
 import { test } from 'vitest'
 import assert from 'node:assert/strict'
 import { SessionId } from '@deepseek-ai/dsh-session/types'

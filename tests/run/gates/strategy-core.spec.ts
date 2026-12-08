@@ -1,4 +1,4 @@
-// strategy-core.spec.mjs — Strategy 投影（K/O/G/B）的纯派生回归。
+// strategy-core.spec.ts — Strategy 投影（K/O/G/B）的纯派生回归。
 // 反证：把通道/角色/重写判据放宽或删掉任一断言 → 本例红；不依赖真 run / 模型 / 浏览器。
 
 import { test } from 'vitest'

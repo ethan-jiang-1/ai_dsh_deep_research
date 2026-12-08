@@ -18,7 +18,7 @@
       "lane": "checks",
       "class": "check-gate",
       "cost": "fast-inproc",
-      "uniqueClaim": "profile-guard.test.mjs — 非默认 profile 守卫的纯判据（BUG-237）。",
+      "uniqueClaim": "profile-guard.test.ts — 非默认 profile 守卫的纯判据（BUG-237）。",
       "oracleType": "canonical",
       "sunset": "随门禁/台账合同退役"
     },
@@ -38,7 +38,7 @@
       "lane": "checks",
       "class": "check-gate",
       "cost": "fast-inproc",
-      "uniqueClaim": "start-lock.test.mjs — 启动互斥（BUG-309 / 310；keyless）。",
+      "uniqueClaim": "start-lock.test.ts — 启动互斥（BUG-309 / 310；keyless）。",
       "oracleType": "structured",
       "sunset": "随门禁/台账合同退役"
     },
@@ -48,7 +48,7 @@
       "lane": "checks",
       "class": "check-gate",
       "cost": "fast-inproc",
-      "uniqueClaim": "change-scope-route.test.mjs — 验证 pre-commit 改动面路由器覆盖安全不变量、gates 台账一致性与分域窄跑。",
+      "uniqueClaim": "change-scope-route.test.ts — 验证 pre-commit 改动面路由器覆盖安全不变量、gates 台账一致性与分域窄跑。",
       "oracleType": "canonical",
       "sunset": "随门禁/台账合同退役"
     },
@@ -58,7 +58,7 @@
       "lane": "checks",
       "class": "check-gate",
       "cost": "fast-inproc",
-      "uniqueClaim": "clean-room-policy.test.mjs — 干净室三判据的纯函数矩阵（BUG-233 / 234 / 235）。",
+      "uniqueClaim": "clean-room-policy.test.ts — 干净室三判据的纯函数矩阵（BUG-233 / 234 / 235）。",
       "oracleType": "structured",
       "sunset": "随门禁/台账合同退役"
     },
@@ -78,7 +78,7 @@
       "lane": "checks",
       "class": "check-gate",
       "cost": "fast-inproc",
-      "uniqueClaim": "role-picker.test.mjs — 角色选择器判据对照真实 presets/ 清单（BUG-292 / 295，R4 升级为 canonical）。",
+      "uniqueClaim": "role-picker.test.ts — 角色选择器判据对照真实 presets/ 清单（BUG-292 / 295，R4 升级为 canonical）。",
       "oracleType": "canonical",
       "sunset": "随门禁/台账合同退役"
     },
@@ -98,7 +98,7 @@
       "lane": "checks",
       "class": "check-gate",
       "cost": "fast-inproc",
-      "uniqueClaim": "verify-gates.spec.mjs — 门禁自测面的静态契约",
+      "uniqueClaim": "verify-gates.test.ts — 门禁自测面的静态契约",
       "oracleType": "canonical",
       "sunset": "随门禁/台账合同退役"
     },
@@ -108,7 +108,7 @@
       "lane": "checks",
       "class": "check-gate",
       "cost": "fast-inproc",
-      "uniqueClaim": "write-boundary.test.mjs — 原生 Git pre-commit 写边界守卫单测（无 .claude/ 依赖，先红后绿）。",
+      "uniqueClaim": "write-boundary.test.ts — 原生 Git pre-commit 写边界守卫单测（无 .claude/ 依赖，先红后绿）。",
       "oracleType": "self-referential",
       "sunset": "随门禁/台账合同退役"
     },
@@ -128,7 +128,7 @@
       "lane": "checks",
       "class": "check-gate",
       "cost": "fast-inproc",
-      "uniqueClaim": "cjk-source.spec.mjs — client/lib 源码里的「UI 中文硬编码」扫描守卫（BUG-055 的失败类）。",
+      "uniqueClaim": "cjk-source.test.ts — client/lib 源码里的「UI 中文硬编码」扫描守卫（BUG-055 的失败类）。",
       "oracleType": "external",
       "sunset": "随门禁/台账合同退役"
     },
@@ -138,7 +138,7 @@
       "lane": "checks",
       "class": "check-gate",
       "cost": "fast-inproc",
-      "uniqueClaim": "client-domain-graph.test.mjs — src/client/ 三层单向域拓扑结构守卫（对齐 vendor/dsh verify-client-domain-graph.ts）。",
+      "uniqueClaim": "client-domain-graph.test.ts — src/client/ 三层单向域拓扑结构守卫（对齐 vendor/dsh verify-client-domain-graph.ts）。",
       "oracleType": "structured",
       "sunset": "随门禁/台账合同退役"
     },
@@ -168,7 +168,7 @@
       "lane": "checks",
       "class": "check-gate",
       "cost": "fast-inproc",
-      "uniqueClaim": "doc-counts.test.mjs — count-free 名词闭集的正/负样本 + 真实文档对照（BUG-214 类级）。",
+      "uniqueClaim": "doc-counts.test.ts — count-free 名词闭集的正/负样本 + 真实文档对照（BUG-214 类级）。",
       "oracleType": "canonical",
       "sunset": "随门禁/台账合同退役"
     },
@@ -198,7 +198,7 @@
       "lane": "checks",
       "class": "check-gate",
       "cost": "fast-inproc",
-      "uniqueClaim": "docs-reference.test.mjs — docs/reference 生成物确定性、新鲜度与 commands.md 双向校验（keyless 纯 fs）。",
+      "uniqueClaim": "docs-reference.test.ts — docs/reference 生成物确定性、新鲜度与 commands.md 双向校验（keyless 纯 fs）。",
       "oracleType": "canonical",
       "sunset": "随门禁/台账合同退役"
     },
@@ -218,7 +218,7 @@
       "lane": "checks",
       "class": "check-gate",
       "cost": "fast-inproc",
-      "uniqueClaim": "export-jsdoc.test.mjs — package.json#exports 可达公开 API 的 JSDoc 完备性守卫（对齐 vendor/dsh verify-export-jsdoc.ts）。",
+      "uniqueClaim": "export-jsdoc.test.ts — package.json#exports 可达公开 API 的 JSDoc 完备性守卫（对齐 vendor/dsh verify-export-jsdoc.ts）。",
       "oracleType": "structured",
       "sunset": "随门禁/台账合同退役"
     },
@@ -298,7 +298,7 @@
       "lane": "checks",
       "class": "check-gate",
       "cost": "fast-inproc",
-      "uniqueClaim": "no-unknown-casts.test.mjs — tests/**/*.ts{,x} 中 `as unknown` / `<unknown>` 词法指纹棘轮。",
+      "uniqueClaim": "no-unknown-casts.test.ts — tests/**/*.ts{,x} 中 `as unknown` / `<unknown>` 词法指纹棘轮。",
       "oracleType": "canonical",
       "sunset": "随门禁/台账合同退役"
     },
@@ -318,7 +318,7 @@
       "lane": "checks",
       "class": "check-gate",
       "cost": "fast-inproc",
-      "uniqueClaim": "note-owner.test.mjs — Agent Note 承接边纯判据回归（implemented 双向承接 + rejected 活 docs/ 入链）。",
+      "uniqueClaim": "note-owner.test.ts — Agent Note 承接边纯判据回归（implemented 双向承接 + rejected 活 docs/ 入链）。",
       "oracleType": "self-referential",
       "sunset": "随门禁/台账合同退役"
     },
@@ -348,7 +348,7 @@
       "lane": "checks",
       "class": "check-gate",
       "cost": "fast-inproc",
-      "uniqueClaim": "pack-deps.test.mjs — 发布物依赖闭包判据的纯函数矩阵（BUG-229 / 232 / 238 / 246 / 247）。",
+      "uniqueClaim": "pack-deps.test.ts — 发布物依赖闭包判据的纯函数矩阵（BUG-229 / 232 / 238 / 246 / 247）。",
       "oracleType": "canonical",
       "sunset": "随门禁/台账合同退役"
     },
@@ -358,7 +358,7 @@
       "lane": "checks",
       "class": "check-gate",
       "cost": "fast-inproc",
-      "uniqueClaim": "publish-manifest.test.mjs — 发布 manifest 剥离的纯函数矩阵（BUG-236）。",
+      "uniqueClaim": "publish-manifest.test.ts — 发布 manifest 剥离的纯函数矩阵（BUG-236）。",
       "oracleType": "self-referential",
       "sunset": "随门禁/台账合同退役"
     },
@@ -418,7 +418,7 @@
       "lane": "checks",
       "class": "check-gate",
       "cost": "fast-inproc",
-      "uniqueClaim": "shipped-surface.test.mjs — 发布面自足判据的 keyless 半边（BUG-219…239 类级）。",
+      "uniqueClaim": "shipped-surface.test.ts — 发布面自足判据的 keyless 半边（BUG-219…239 类级）。",
       "oracleType": "canonical",
       "sunset": "随门禁/台账合同退役"
     },
@@ -463,12 +463,22 @@
       "sunset": "随门禁/台账合同退役"
     },
     {
+      "path": "tests/checks/repo/tests-tsconfig.test.ts",
+      "domain": "checks",
+      "lane": "checks",
+      "class": "check-gate",
+      "cost": "fast-inproc",
+      "uniqueClaim": "tests-tsconfig-guard.test.ts — 测试类型面的防空跑/严格度钉子（ts-02 退役 tests-typecheck 后的等价守卫）。",
+      "oracleType": "external",
+      "sunset": "随门禁/台账合同退役"
+    },
+    {
       "path": "tests/checks/repo/wide-suppress.test.ts",
       "domain": "checks",
       "lane": "checks",
       "class": "check-gate",
       "cost": "fast-inproc",
-      "uniqueClaim": "wide-suppress.test.mjs — 静态抑制扫描核的负例/正例矩阵测试与真仓对照。",
+      "uniqueClaim": "wide-suppress.test.ts — 静态抑制扫描核的负例/正例矩阵测试与真仓对照。",
       "oracleType": "canonical",
       "sunset": "随门禁/台账合同退役"
     },
@@ -508,7 +518,7 @@
       "lane": "checks",
       "class": "check-gate",
       "cost": "fast-inproc",
-      "uniqueClaim": "cli-exit-contract.test.mjs — 退出码契约的纯函数核（checks/lib/shared/cli-exit.ts）。",
+      "uniqueClaim": "cli-exit-contract.test.ts — 退出码契约的纯函数核（checks/lib/shared/cli-exit.ts）。",
       "oracleType": "self-referential",
       "sunset": "随门禁/台账合同退役"
     },
@@ -518,7 +528,7 @@
       "lane": "checks",
       "class": "check-gate",
       "cost": "fast-inproc",
-      "uniqueClaim": "doc-surface-shapes.test.mjs — 文档/命令形态台账 ↔ 枚举器 ↔ gates.e2e 案例的三向对账（类级守卫）。",
+      "uniqueClaim": "doc-surface-shapes.test.ts — 文档/命令形态台账 ↔ 枚举器 ↔ gates.e2e 案例的三向对账（类级守卫）。",
       "oracleType": "canonical",
       "sunset": "随门禁/台账合同退役"
     },
@@ -568,7 +578,7 @@
       "lane": "checks",
       "class": "check-gate",
       "cost": "fast-inproc",
-      "uniqueClaim": "skill-golden.test.mjs — skill 正文 sha256 金标准（BUG-258）。",
+      "uniqueClaim": "skill-golden.test.ts — skill 正文 sha256 金标准（BUG-258）。",
       "oracleType": "canonical",
       "sunset": "随门禁/台账合同退役"
     },
@@ -618,7 +628,7 @@
       "lane": "checks",
       "class": "check-gate",
       "cost": "fast-inproc",
-      "uniqueClaim": "只按单行正则扫主件 getByRole(/regex/)，漏掉 client-load-*.support.mjs、字符串字面量与 getByText/getByLabel。",
+      "uniqueClaim": "只按单行正则扫主件 getByRole(/regex/)，漏掉 client-load-*.support.ts、字符串字面量与 getByText/getByLabel。",
       "oracleType": "external",
       "sunset": "随门禁/台账合同退役"
     },
@@ -708,7 +718,7 @@
       "lane": "checks",
       "class": "check-gate",
       "cost": "fast-inproc",
-      "uniqueClaim": "run-silent-core.test.mjs — 验证 run-silent 防空跑、防跳过与真实 TAP/Spec 计数解析。",
+      "uniqueClaim": "run-silent-core.test.ts — 验证 run-silent 防空跑、防跳过与真实 TAP/Spec 计数解析。",
       "oracleType": "self-referential",
       "sunset": "随门禁/台账合同退役"
     },
@@ -758,7 +768,7 @@
       "lane": "checks",
       "class": "check-gate",
       "cost": "fast-inproc",
-      "uniqueClaim": "smoke-registry.test.mjs — 每个 smoke 的 CI 归属必须显式（2026-11-03 第 14 轮审计）。",
+      "uniqueClaim": "smoke-registry.test.ts — 每个 smoke 的 CI 归属必须显式（2026-11-03 第 14 轮审计）。",
       "oracleType": "external",
       "sunset": "随门禁/台账合同退役"
     },
@@ -798,7 +808,7 @@
       "lane": "spec",
       "class": "unit-pure",
       "cost": "fast-inproc",
-      "uniqueClaim": "assembled-client-boot.spec.mjs — 构建产物级 jsdom 整壳装配与 HMR 回归（Round-1 件 ⑤ + Round-2 Batch 2 件 ①B）。",
+      "uniqueClaim": "assembled-client-boot.spec.ts — 构建产物级 jsdom 整壳装配与 HMR 回归（Round-1 件 ⑤ + Round-2 Batch 2 件 ①B）。",
       "oracleType": "canonical",
       "sunset": "随被测模块删除"
     },
@@ -808,7 +818,7 @@
       "lane": "spec",
       "class": "unit-pure",
       "cost": "fast-inproc",
-      "uniqueClaim": "browser-plugin.spec.mjs — 基于 DSH 生产 SlotRegistry / LocaleRuntime / SidebarRightTabRegistry / Cordis Context 的浏览器插件装配与 HMR-safety 回归。",
+      "uniqueClaim": "browser-plugin.spec.ts — 基于 DSH 生产 SlotRegistry / LocaleRuntime / SidebarRightTabRegistry / Cordis Context 的浏览器插件装配与 HMR-safety 回归。",
       "oracleType": "canonical",
       "sunset": "随被测模块删除"
     },
@@ -818,7 +828,7 @@
       "lane": "spec",
       "class": "unit-pure",
       "cost": "fast-inproc",
-      "uniqueClaim": "builtin-display.spec.mjs — 内置打法内容显示投影的覆盖/零 CJK/zh 对钉/回退（BUG-069）。",
+      "uniqueClaim": "builtin-display.spec.ts — 内置打法内容显示投影的覆盖/零 CJK/zh 对钉/回退（BUG-069）。",
       "oracleType": "canonical",
       "sunset": "随被测模块删除"
     },
@@ -828,7 +838,7 @@
       "lane": "spec",
       "class": "unit-pure",
       "cost": "fast-inproc",
-      "uniqueClaim": "coach-sessions.spec.mjs — 方法编辑会话默认标题随 locale 迁移（BUG-069）。",
+      "uniqueClaim": "coach-sessions.spec.ts — 方法编辑会话默认标题随 locale 迁移（BUG-069）。",
       "oracleType": "canonical",
       "sunset": "随被测模块删除"
     },
@@ -838,7 +848,7 @@
       "lane": "spec",
       "class": "unit-pure",
       "cost": "fast-inproc",
-      "uniqueClaim": "cockpit-truth-matrix.spec.mjs — 驾驶舱观察面真实性全矩阵（下沉自 4 支慢速 dev-only 真浏览器入口 S1–S28 + S29 + 交付态坏回执交叉矩阵）。",
+      "uniqueClaim": "cockpit-truth-matrix.spec.ts — 驾驶舱观察面真实性全矩阵（下沉自 4 支慢速 dev-only 真浏览器入口 S1–S28 + S29 + 交付态坏回执交叉矩阵）。",
       "oracleType": "canonical",
       "sunset": "随被测模块删除"
     },
@@ -848,7 +858,7 @@
       "lane": "spec",
       "class": "unit-pure",
       "cost": "fast-inproc",
-      "uniqueClaim": "cross-panel-state-machine.spec.mjs — M3 ③ 侧栏 × ResearchHubPanel × 快捷键 跨面板工作区/归档/离页交错状态机属性测试。",
+      "uniqueClaim": "cross-panel-state-machine.spec.ts — M3 ③ 侧栏 × ResearchHubPanel × 快捷键 跨面板工作区/归档/离页交错状态机属性测试。",
       "oracleType": "canonical",
       "sunset": "随被测模块删除"
     },
@@ -868,7 +878,7 @@
       "lane": "spec",
       "class": "unit-pure",
       "cost": "fast-inproc",
-      "uniqueClaim": "defaults-store.spec.mjs — 项目默认 client store 的状态机（keyless）。",
+      "uniqueClaim": "defaults-store.spec.ts — 项目默认 client store 的状态机（keyless）。",
       "oracleType": "structured",
       "sunset": "随被测模块删除"
     },
@@ -878,7 +888,7 @@
       "lane": "spec",
       "class": "unit-pure",
       "cost": "fast-inproc",
-      "uniqueClaim": "delivery-watch.spec.mjs — 交付监听：live present → 打开终稿（R4 升级为 structured AbortController + structuredClone 流控）。",
+      "uniqueClaim": "delivery-watch.spec.ts — 交付监听：live present → 打开终稿（R4 升级为 structured AbortController + structuredClone 流控）。",
       "oracleType": "structured",
       "sunset": "随被测模块删除"
     },
@@ -888,7 +898,7 @@
       "lane": "spec",
       "class": "unit-pure",
       "cost": "fast-inproc",
-      "uniqueClaim": "design-system-contracts.spec.mjs — 客户端 CSS 设计系统契约（stylesheet-scan.ts）与 UI 硬编码文案 AST（verify-client-ui-i18n.ts）。",
+      "uniqueClaim": "design-system-contracts.spec.ts — 客户端 CSS 设计系统契约（stylesheet-scan.ts）与 UI 硬编码文案 AST（verify-client-ui-i18n.ts）。",
       "oracleType": "canonical",
       "sunset": "随被测模块删除"
     },
@@ -898,7 +908,7 @@
       "lane": "spec",
       "class": "unit-pure",
       "cost": "fast-inproc",
-      "uniqueClaim": "final-evidence.spec.mjs — 终稿三视图（核查清单/分屏打开证据卡/prefill）与 ResearchEvidenceTab 组件行为回归。",
+      "uniqueClaim": "final-evidence.spec.ts — 终稿三视图（核查清单/分屏打开证据卡/prefill）与 ResearchEvidenceTab 组件行为回归。",
       "oracleType": "canonical",
       "sunset": "随被测模块删除"
     },
@@ -908,7 +918,7 @@
       "lane": "spec",
       "class": "unit-pure",
       "cost": "fast-inproc",
-      "uniqueClaim": "final-studio-r2.spec.mjs — R2 学术全屏三栏精读台、Claim 风险过滤与富语义工具卡组件回归。",
+      "uniqueClaim": "final-studio-r2.spec.ts — R2 学术全屏三栏精读台、Claim 风险过滤与富语义工具卡组件回归。",
       "oracleType": "canonical",
       "sunset": "随被测模块删除"
     },
@@ -918,7 +928,7 @@
       "lane": "spec",
       "class": "unit-pure",
       "cost": "fast-inproc",
-      "uniqueClaim": "final-tab-patterns.spec.mjs — 「终稿」页签认领 glob 的形态合同（2026-11-03 实红回归）。",
+      "uniqueClaim": "final-tab-patterns.spec.ts — 「终稿」页签认领 glob 的形态合同（2026-11-03 实红回归）。",
       "oracleType": "canonical",
       "sunset": "随被测模块删除"
     },
@@ -928,7 +938,7 @@
       "lane": "spec",
       "class": "unit-pure",
       "cost": "fast-inproc",
-      "uniqueClaim": "host-capability-matrix.spec.mjs — 7 维宿主能力与多端运行时矩阵回归（v3）。",
+      "uniqueClaim": "host-capability-matrix.spec.ts — 7 维宿主能力与多端运行时矩阵回归（v3）。",
       "oracleType": "canonical",
       "sunset": "随被测模块删除"
     },
@@ -938,7 +948,7 @@
       "lane": "spec",
       "class": "unit-pure",
       "cost": "fast-inproc",
-      "uniqueClaim": "client-locale.spec.mjs — 驾驶舱 chrome 文案走 locale，不写死中文（2026-11-03 审计 D7-4）。",
+      "uniqueClaim": "client-locale.spec.ts — 驾驶舱 chrome 文案走 locale，不写死中文（2026-11-03 审计 D7-4）。",
       "oracleType": "canonical",
       "sunset": "随被测模块删除"
     },
@@ -968,7 +978,7 @@
       "lane": "spec",
       "class": "unit-pure",
       "cost": "fast-inproc",
-      "uniqueClaim": "method-library-hooks.spec.mjs — 方法库三大 Hook（useLibraryData / useDraftState / useOperationQueue）直接行为回归。",
+      "uniqueClaim": "method-library-hooks.spec.ts — 方法库三大 Hook（useLibraryData / useDraftState / useOperationQueue）直接行为回归。",
       "oracleType": "canonical",
       "sunset": "随被测模块删除"
     },
@@ -978,7 +988,7 @@
       "lane": "spec",
       "class": "unit-pure",
       "cost": "fast-inproc",
-      "uniqueClaim": "method-library-model.spec.mjs — 方法库纯模型的判据（2026-11-03 P4 拆分）。",
+      "uniqueClaim": "method-library-model.spec.ts — 方法库纯模型的判据（2026-11-03 P4 拆分）。",
       "oracleType": "self-referential",
       "sunset": "随被测模块删除"
     },
@@ -998,7 +1008,7 @@
       "lane": "spec",
       "class": "unit-pure",
       "cost": "fast-inproc",
-      "uniqueClaim": "method-library-selection.spec.mjs — 方法库选区样式不得静默失效（BUG-047 的机械守卫）。",
+      "uniqueClaim": "method-library-selection.spec.ts — 方法库选区样式不得静默失效（BUG-047 的机械守卫）。",
       "oracleType": "canonical",
       "sunset": "随被测模块删除"
     },
@@ -1008,7 +1018,7 @@
       "lane": "spec",
       "class": "unit-pure",
       "cost": "fast-inproc",
-      "uniqueClaim": "method-library-state-machine.spec.mjs — M3 ① MethodLibrary 操作队列 + 草稿/教练合并交错状态机属性测试。",
+      "uniqueClaim": "method-library-state-machine.spec.ts — M3 ① MethodLibrary 操作队列 + 草稿/教练合并交错状态机属性测试。",
       "oracleType": "canonical",
       "sunset": "随被测模块删除"
     },
@@ -1028,7 +1038,7 @@
       "lane": "spec",
       "class": "unit-pure",
       "cost": "fast-inproc",
-      "uniqueClaim": "method-library-views.spec.mjs — 方法库展示组件的直测（react-dom/server 静态渲染，keyless）。",
+      "uniqueClaim": "method-library-views.spec.ts — 方法库展示组件的直测（react-dom/server 静态渲染，keyless）。",
       "oracleType": "canonical",
       "sunset": "随被测模块删除"
     },
@@ -1058,7 +1068,7 @@
       "lane": "spec",
       "class": "unit-pure",
       "cost": "fast-inproc",
-      "uniqueClaim": "remote-stream-cockpit.spec.mjs — 基于 DSH 原生 `@deepseek-ai/dsh-remote-mock`（W4）的驾驶舱活流集成回归。",
+      "uniqueClaim": "remote-stream-cockpit.spec.ts — 基于 DSH 原生 `@deepseek-ai/dsh-remote-mock`（W4）的驾驶舱活流集成回归。",
       "oracleType": "canonical",
       "sunset": "随被测模块删除"
     },
@@ -1068,7 +1078,7 @@
       "lane": "spec",
       "class": "unit-pure",
       "cost": "fast-inproc",
-      "uniqueClaim": "research-bugs-640-656.spec.mjs — BUG-640…656 批修复的类级守卫（每例测试名带卡号，`--test-name-pattern` 可单卡重放）。",
+      "uniqueClaim": "research-bugs-640-656.spec.ts — BUG-640…656 批修复的类级守卫（每例测试名带卡号，`--test-name-pattern` 可单卡重放）。",
       "oracleType": "canonical",
       "sunset": "随被测模块删除"
     },
@@ -1078,7 +1088,7 @@
       "lane": "spec",
       "class": "unit-pure",
       "cost": "fast-inproc",
-      "uniqueClaim": "research-commands-shortcuts.spec.mjs — R2.2 Composer `/` 命令、`@` 研究引用与全局快捷键直测回归。",
+      "uniqueClaim": "research-commands-shortcuts.spec.ts — R2.2 Composer `/` 命令、`@` 研究引用与全局快捷键直测回归。",
       "oracleType": "canonical",
       "sunset": "随被测模块删除"
     },
@@ -1088,7 +1098,7 @@
       "lane": "spec",
       "class": "unit-pure",
       "cost": "fast-inproc",
-      "uniqueClaim": "brief-view.spec.mjs — BriefView / FinalToolbar / ResearchFinalTab 简报总览、16:9 演示、证据联动与 HTML 导出回归。",
+      "uniqueClaim": "brief-view.spec.ts — BriefView / FinalToolbar / ResearchFinalTab 简报总览、16:9 演示、证据联动与 HTML 导出回归。",
       "oracleType": "canonical",
       "sunset": "随被测模块删除"
     },
@@ -1098,7 +1108,7 @@
       "lane": "spec",
       "class": "unit-pure",
       "cost": "fast-inproc",
-      "uniqueClaim": "final-loading-state-machine.spec.mjs — M3 ② ResearchFinalTab 多产物（body/reader/brief/verdicts）加载与中止交错状态机属性测试。",
+      "uniqueClaim": "final-loading-state-machine.spec.ts — M3 ② ResearchFinalTab 多产物（body/reader/brief/verdicts）加载与中止交错状态机属性测试。",
       "oracleType": "canonical",
       "sunset": "随被测模块删除"
     },
@@ -1108,7 +1118,7 @@
       "lane": "spec",
       "class": "unit-pure",
       "cost": "fast-inproc",
-      "uniqueClaim": "final-studio-sub.spec.mjs — research-final 子模块（CitationHoverLayer / useEvidencePreview / FinalToc）直测回归（BUG-472 / BUG-473）。",
+      "uniqueClaim": "final-studio-sub.spec.ts — research-final 子模块（CitationHoverLayer / useEvidencePreview / FinalToc）直测回归（BUG-472 / BUG-473）。",
       "oracleType": "canonical",
       "sunset": "随被测模块删除"
     },
@@ -1118,7 +1128,7 @@
       "lane": "spec",
       "class": "unit-pure",
       "cost": "fast-inproc",
-      "uniqueClaim": "prefill.spec.mjs — 「填入草稿」非破坏性决策（BUG-640）与 research-final 面板阅读态（BUG-656）。",
+      "uniqueClaim": "prefill.spec.ts — 「填入草稿」非破坏性决策（BUG-640）与 research-final 面板阅读态（BUG-656）。",
       "oracleType": "canonical",
       "sunset": "随被测模块删除"
     },
@@ -1128,7 +1138,7 @@
       "lane": "spec",
       "class": "unit-pure",
       "cost": "fast-inproc",
-      "uniqueClaim": "dag-map.spec.mjs — DagMap SVG 作用域/中文裁剪与 ResearchGraphTab 交互/子节点投影测试（BUG-477 / BUG-478）。",
+      "uniqueClaim": "dag-map.spec.ts — DagMap SVG 作用域/中文裁剪与 ResearchGraphTab 交互/子节点投影测试（BUG-477 / BUG-478）。",
       "oracleType": "canonical",
       "sunset": "随被测模块删除"
     },
@@ -1138,7 +1148,7 @@
       "lane": "spec",
       "class": "unit-pure",
       "cost": "fast-inproc",
-      "uniqueClaim": "graph-feed-behavior.spec.mjs — useGraphFeed 的 JSDOM/React 行为测试。",
+      "uniqueClaim": "graph-feed-behavior.spec.ts — useGraphFeed 的 JSDOM/React 行为测试。",
       "oracleType": "structured",
       "sunset": "随被测模块删除"
     },
@@ -1148,7 +1158,7 @@
       "lane": "spec",
       "class": "unit-pure",
       "cost": "fast-inproc",
-      "uniqueClaim": "graph-notices.spec.mjs — 研究图谱坏表提示的 keyless 静态渲染（react-dom/server）。",
+      "uniqueClaim": "graph-notices.spec.ts — 研究图谱坏表提示的 keyless 静态渲染（react-dom/server）。",
       "oracleType": "canonical",
       "sunset": "随被测模块删除"
     },
@@ -1158,7 +1168,7 @@
       "lane": "spec",
       "class": "unit-pure",
       "cost": "fast-inproc",
-      "uniqueClaim": "graph-state.spec.mjs — reduceGraphFeed 无浏览器单测。",
+      "uniqueClaim": "graph-state.spec.ts — reduceGraphFeed 无浏览器单测。",
       "oracleType": "self-referential",
       "sunset": "随被测模块删除"
     },
@@ -1178,7 +1188,7 @@
       "lane": "spec",
       "class": "unit-pure",
       "cost": "fast-inproc",
-      "uniqueClaim": "research-hub-panel.spec.mjs — ResearchHubPanel / RunsView / LensesView 全局 main 面板回归。",
+      "uniqueClaim": "research-hub-panel.spec.ts — ResearchHubPanel / RunsView / LensesView 全局 main 面板回归。",
       "oracleType": "canonical",
       "sunset": "随被测模块删除"
     },
@@ -1188,7 +1198,7 @@
       "lane": "spec",
       "class": "unit-pure",
       "cost": "fast-inproc",
-      "uniqueClaim": "research-session-row.spec.mjs — 左栏会话行研究状态标、悬停摘要、菜单项与 HeroOptions 渲染回归。",
+      "uniqueClaim": "research-session-row.spec.ts — 左栏会话行研究状态标、悬停摘要、菜单项与 HeroOptions 渲染回归。",
       "oracleType": "canonical",
       "sunset": "随被测模块删除"
     },
@@ -1198,7 +1208,7 @@
       "lane": "spec",
       "class": "unit-pure",
       "cost": "fast-inproc",
-      "uniqueClaim": "research-sidebar.spec.mjs — 研究侧栏薄壳（sidebar + shell.leading）与三段式参谋台（sidebar.workspaces）行为回归。",
+      "uniqueClaim": "research-sidebar.spec.ts — 研究侧栏薄壳（sidebar + shell.leading）与三段式参谋台（sidebar.workspaces）行为回归。",
       "oracleType": "canonical",
       "sunset": "随被测模块删除"
     },
@@ -1208,7 +1218,7 @@
       "lane": "spec",
       "class": "unit-pure",
       "cost": "fast-inproc",
-      "uniqueClaim": "protocol-radar.spec.mjs — 状态契约卡（ProtocolCard）与证据质量雷达（QualityRadar）静态渲染回归。",
+      "uniqueClaim": "protocol-radar.spec.ts — 状态契约卡（ProtocolCard）与证据质量雷达（QualityRadar）静态渲染回归。",
       "oracleType": "canonical",
       "sunset": "随被测模块删除"
     },
@@ -1218,7 +1228,7 @@
       "lane": "spec",
       "class": "unit-pure",
       "cost": "fast-inproc",
-      "uniqueClaim": "radar-interactive.spec.mjs — 质量雷达点击下钻证据卡微列表与缺口格 Tooltip 交互回归。",
+      "uniqueClaim": "radar-interactive.spec.ts — 质量雷达点击下钻证据卡微列表与缺口格 Tooltip 交互回归。",
       "oracleType": "canonical",
       "sunset": "随被测模块删除"
     },
@@ -1228,7 +1238,7 @@
       "lane": "spec",
       "class": "unit-pure",
       "cost": "fast-inproc",
-      "uniqueClaim": "status-feed-behavior.spec.mjs — useStatusFeed 与 useMemberActivity 的 JSDOM/React 行为测试。",
+      "uniqueClaim": "status-feed-behavior.spec.ts — useStatusFeed 与 useMemberActivity 的 JSDOM/React 行为测试。",
       "oracleType": "canonical",
       "sunset": "随被测模块删除"
     },
@@ -1238,7 +1248,7 @@
       "lane": "spec",
       "class": "unit-pure",
       "cost": "fast-inproc",
-      "uniqueClaim": "status-state.spec.mjs — reduceStatusFeed 与 collectStatusNotices 无浏览器单测。",
+      "uniqueClaim": "status-state.spec.ts — reduceStatusFeed 与 collectStatusNotices 无浏览器单测。",
       "oracleType": "self-referential",
       "sunset": "随被测模块删除"
     },
@@ -1248,7 +1258,7 @@
       "lane": "spec",
       "class": "unit-pure",
       "cost": "fast-inproc",
-      "uniqueClaim": "research-tabs.spec.mjs — 状态/图谱页签的 keyless 静态渲染（react-dom/server）。",
+      "uniqueClaim": "research-tabs.spec.ts — 状态/图谱页签的 keyless 静态渲染（react-dom/server）。",
       "oracleType": "canonical",
       "sunset": "随被测模块删除"
     },
@@ -1258,7 +1268,7 @@
       "lane": "spec",
       "class": "unit-pure",
       "cost": "fast-inproc",
-      "uniqueClaim": "research-turn.spec.mjs — Turn 级里程碑 fold 与 ResearchMilestoneCard 组件回归。",
+      "uniqueClaim": "research-turn.spec.ts — Turn 级里程碑 fold 与 ResearchMilestoneCard 组件回归。",
       "oracleType": "canonical",
       "sunset": "随被测模块删除"
     },
@@ -1278,7 +1288,7 @@
       "lane": "spec",
       "class": "unit-pure",
       "cost": "fast-inproc",
-      "uniqueClaim": "runs-view-ownership.spec.mjs — ResearchHubPanel 会话归属联动端到端回归：进会话、切所属会话开终稿与孤立归档不串台。",
+      "uniqueClaim": "runs-view-ownership.spec.ts — ResearchHubPanel 会话归属联动端到端回归：进会话、切所属会话开终稿与孤立归档不串台。",
       "oracleType": "canonical",
       "sunset": "随被测模块删除"
     },
@@ -1288,7 +1298,7 @@
       "lane": "spec",
       "class": "unit-pure",
       "cost": "fast-inproc",
-      "uniqueClaim": "session-follow.spec.mjs — journal 流装配的纯函数契约（2026-11-03 P4 拆分）。",
+      "uniqueClaim": "session-follow.spec.ts — journal 流装配的纯函数契约（2026-11-03 P4 拆分）。",
       "oracleType": "structured",
       "sunset": "随被测模块删除"
     },
@@ -1298,7 +1308,7 @@
       "lane": "spec",
       "class": "unit-pure",
       "cost": "fast-inproc",
-      "uniqueClaim": "session-stream-store.spec.mjs — 按 sessionId 共享 follow 流的引用计数合流回归。",
+      "uniqueClaim": "session-stream-store.spec.ts — 按 sessionId 共享 follow 流的引用计数合流回归。",
       "oracleType": "structured",
       "sunset": "随被测模块删除"
     },
@@ -1318,7 +1328,7 @@
       "lane": "spec",
       "class": "unit-pure",
       "cost": "fast-inproc",
-      "uniqueClaim": "tabs-fault-matrix.spec.mjs — 四页签组件在 JSDOM + CSS module loader 下的行为与恶意 RunSource 故障矩阵。",
+      "uniqueClaim": "tabs-fault-matrix.spec.ts — 四页签组件在 JSDOM + CSS module loader 下的行为与恶意 RunSource 故障矩阵。",
       "oracleType": "canonical",
       "sunset": "随被测模块删除"
     },
@@ -1328,7 +1338,7 @@
       "lane": "spec",
       "class": "unit-pure",
       "cost": "fast-inproc",
-      "uniqueClaim": "workspace-boot.spec.mjs — 启动期工作区选择/恢复的纯逻辑契约（2026-11-03 P4 拆分）。",
+      "uniqueClaim": "workspace-boot.spec.ts — 启动期工作区选择/恢复的纯逻辑契约（2026-11-03 P4 拆分）。",
       "oracleType": "structured",
       "sunset": "随被测模块删除"
     },
@@ -1338,7 +1348,7 @@
       "lane": "spec",
       "class": "unit-pure",
       "cost": "fast-inproc",
-      "uniqueClaim": "workspace-files.spec.mjs — workspaceFiles 读闭包的降级合同（2026-11-03 P4 拆分）。",
+      "uniqueClaim": "workspace-files.spec.ts — workspaceFiles 读闭包的降级合同（2026-11-03 P4 拆分）。",
       "oracleType": "structured",
       "sunset": "随被测模块删除"
     },
@@ -1348,7 +1358,7 @@
       "lane": "spec",
       "class": "unit-pure",
       "cost": "fast-inproc",
-      "uniqueClaim": "research-projection.spec.mjs — Host sessionProjections 纯增量折算与 Hub 会话归属反查单测。",
+      "uniqueClaim": "research-projection.spec.ts — Host sessionProjections 纯增量折算与 Hub 会话归属反查单测。",
       "oracleType": "structured",
       "sunset": "随被测模块删除"
     },
@@ -1378,7 +1388,7 @@
       "lane": "spec",
       "class": "unit-pure",
       "cost": "fast-inproc",
-      "uniqueClaim": "team-members.spec.mjs — 0.2.2 subagentCatalog + useSessionStatus 共享成员折算与工具卡匹配单测（keyless 纯函数）。",
+      "uniqueClaim": "team-members.spec.ts — 0.2.2 subagentCatalog + useSessionStatus 共享成员折算与工具卡匹配单测（keyless 纯函数）。",
       "oracleType": "self-referential",
       "sunset": "随被测模块删除"
     },
@@ -1398,7 +1408,7 @@
       "lane": "spec",
       "class": "unit-pure",
       "cost": "fast-inproc",
-      "uniqueClaim": "library-heading-codec.spec.mjs — 方法库 heading 的单一 codec（D51 迁移 II·S2）。",
+      "uniqueClaim": "library-heading-codec.spec.ts — 方法库 heading 的单一 codec（D51 迁移 II·S2）。",
       "oracleType": "self-referential",
       "sunset": "随被测模块删除"
     },
@@ -1538,7 +1548,7 @@
       "lane": "spec",
       "class": "unit-pure",
       "cost": "fast-inproc",
-      "uniqueClaim": "plan-mdast.spec.mjs — planIndex / planDiffOf 对照 mdast-util-from-markdown 的属性与诱饵抗干扰测试。",
+      "uniqueClaim": "plan-mdast.spec.ts — planIndex / planDiffOf 对照 mdast-util-from-markdown 的属性与诱饵抗干扰测试。",
       "oracleType": "external",
       "sunset": "随被测模块删除"
     },
@@ -1568,7 +1578,7 @@
       "lane": "spec",
       "class": "unit-pure",
       "cost": "fast-inproc",
-      "uniqueClaim": "brief-deck.spec.mjs — 视觉简报 JSON契约（brief-schema）+ 独立 HTML Deck 渲染器（deck-html）+ briefTargetOf 守卫。",
+      "uniqueClaim": "brief-deck.spec.ts — 视觉简报 JSON契约（brief-schema）+ 独立 HTML Deck 渲染器（deck-html）+ briefTargetOf 守卫。",
       "oracleType": "structured",
       "sunset": "随被测模块删除"
     },
@@ -1638,7 +1648,7 @@
       "lane": "spec",
       "class": "unit-pure",
       "cost": "fast-inproc",
-      "uniqueClaim": "health.spec.mjs — run 停摆派生判据（BUG-348）：静默 + 最后回合错误才告警。",
+      "uniqueClaim": "health.spec.ts — run 停摆派生判据（BUG-348）：静默 + 最后回合错误才告警。",
       "oracleType": "canonical",
       "sunset": "随被测模块删除"
     },
@@ -1678,7 +1688,7 @@
       "lane": "spec",
       "class": "unit-pure",
       "cost": "fast-inproc",
-      "uniqueClaim": "run-property.spec.mjs — src/lib/run 核心折算纯函数的 fast-check 属性与蜕变测试。",
+      "uniqueClaim": "run-property.spec.ts — src/lib/run 核心折算纯函数的 fast-check 属性与蜕变测试。",
       "oracleType": "canonical",
       "sunset": "随被测模块删除"
     },
@@ -1718,7 +1728,7 @@
       "lane": "spec",
       "class": "unit-pure",
       "cost": "fast-inproc",
-      "uniqueClaim": "markdown-mask-diff.spec.mjs — maskMarkdownLines 对照 mdast-util-from-markdown 的差分模糊测试。",
+      "uniqueClaim": "markdown-mask-diff.spec.ts — maskMarkdownLines 对照 mdast-util-from-markdown 的差分模糊测试。",
       "oracleType": "external",
       "sunset": "随被测模块删除"
     },
@@ -1748,7 +1758,7 @@
       "lane": "spec",
       "class": "unit-pure",
       "cost": "fast-inproc",
-      "uniqueClaim": "uuid.spec.mjs — 验证纯 HTTP 局域网下 safe RFC 9562 v4 UUID 生成器不依赖 `crypto.randomUUID()`。",
+      "uniqueClaim": "uuid.spec.ts — 验证纯 HTTP 局域网下 safe RFC 9562 v4 UUID 生成器不依赖 `crypto.randomUUID()`。",
       "oracleType": "self-referential",
       "sunset": "随被测模块删除"
     },
@@ -1758,7 +1768,7 @@
       "lane": "spec",
       "class": "unit-pure",
       "cost": "fast-inproc",
-      "uniqueClaim": "research-defaults-property.spec.mjs — research-defaults parseDefaults 的 fast-check 属性测试。",
+      "uniqueClaim": "research-defaults-property.spec.ts — research-defaults parseDefaults 的 fast-check 属性测试。",
       "oracleType": "structured",
       "sunset": "随被测模块删除"
     },
@@ -1768,7 +1778,7 @@
       "lane": "spec",
       "class": "unit-pure",
       "cost": "fast-inproc",
-      "uniqueClaim": "runs-catalog.spec.mjs — Research Hub 工作区 run 三位置扫描 + 内置 8 透镜目录测试。",
+      "uniqueClaim": "runs-catalog.spec.ts — Research Hub 工作区 run 三位置扫描 + 内置 8 透镜目录测试。",
       "oracleType": "canonical",
       "sunset": "随被测模块删除"
     },
@@ -1778,7 +1788,7 @@
       "lane": "spec",
       "class": "unit-pure",
       "cost": "fast-inproc",
-      "uniqueClaim": "sidebar-partition.spec.mjs — 左侧栏参谋台纯分区与排序状态机回归（先红后绿）。",
+      "uniqueClaim": "sidebar-partition.spec.ts — 左侧栏参谋台纯分区与排序状态机回归（先红后绿）。",
       "oracleType": "self-referential",
       "sunset": "随被测模块删除"
     },
@@ -1818,7 +1828,7 @@
       "lane": "spec",
       "class": "unit-pure",
       "cost": "fast-inproc",
-      "uniqueClaim": "defaults-ui.spec.mjs — 项目默认按钮/面板的静态渲染（keyless；组件行为之外的最便宜截面）。",
+      "uniqueClaim": "defaults-ui.spec.ts — 项目默认按钮/面板的静态渲染（keyless；组件行为之外的最便宜截面）。",
       "oracleType": "structured",
       "sunset": "随被测模块删除"
     },
@@ -1828,7 +1838,7 @@
       "lane": "spec",
       "class": "unit-pure",
       "cost": "fast-inproc",
-      "uniqueClaim": "i18n.spec.mjs — 折层翻译桥与数据面英文覆盖（BUG-055 残留收口）。",
+      "uniqueClaim": "i18n.spec.ts — 折层翻译桥与数据面英文覆盖（BUG-055 残留收口）。",
       "oracleType": "canonical",
       "sunset": "随被测模块删除"
     },
@@ -1838,7 +1848,7 @@
       "lane": "spec",
       "class": "unit-pure",
       "cost": "fast-inproc",
-      "uniqueClaim": "research-bugs-657-679.spec.mjs — BUG-657…679 批修复的类级守卫（每例测试名带卡号，`--test-name-pattern` 可单卡重放）。",
+      "uniqueClaim": "research-bugs-657-679.spec.ts — BUG-657…679 批修复的类级守卫（每例测试名带卡号，`--test-name-pattern` 可单卡重放）。",
       "oracleType": "canonical",
       "sunset": "随被测模块删除"
     },
@@ -1848,7 +1858,7 @@
       "lane": "spec",
       "class": "unit-pure",
       "cost": "fast-inproc",
-      "uniqueClaim": "ui-perturbation-contract.spec.mjs — 跨面板五大永恒扰动契约（v3，替代按 BUG 编号堆点状用例）。",
+      "uniqueClaim": "ui-perturbation-contract.spec.ts — 跨面板五大永恒扰动契约（v3，替代按 BUG 编号堆点状用例）。",
       "oracleType": "canonical",
       "sunset": "随被测模块删除"
     },
@@ -1858,7 +1868,7 @@
       "lane": "spec",
       "class": "unit-pure",
       "cost": "fast-inproc",
-      "uniqueClaim": "v55-studio-contracts.spec.mjs — V5.5 零困惑原生研究 UX（四幕决策可信度工作室 + 退役不变量）确定性合同回归。",
+      "uniqueClaim": "v55-studio-contracts.spec.ts — V5.5 零困惑原生研究 UX（四幕决策可信度工作室 + 退役不变量）确定性合同回归。",
       "oracleType": "canonical",
       "sunset": "随被测模块删除"
     },
@@ -1888,7 +1898,7 @@
       "lane": "spec",
       "class": "contract",
       "cost": "fast-inproc",
-      "uniqueClaim": "present-version-conformance.spec.mjs — 版本/present 的结构化优先（D51 迁移 II·S3）。",
+      "uniqueClaim": "present-version-conformance.spec.ts — 版本/present 的结构化优先（D51 迁移 II·S3）。",
       "oracleType": "canonical",
       "sunset": "随被测模块删除"
     },
@@ -1938,7 +1948,7 @@
       "lane": "spec",
       "class": "contract",
       "cost": "fast-inproc",
-      "uniqueClaim": "skill-parser-contract.spec.mjs — Skill / Template ↔ Parser / Gate 双向契约扫描器。",
+      "uniqueClaim": "skill-parser-contract.spec.ts — Skill / Template ↔ Parser / Gate 双向契约扫描器。",
       "oracleType": "external",
       "sunset": "随被测模块删除"
     },
@@ -1948,7 +1958,7 @@
       "lane": "spec",
       "class": "contract",
       "cost": "fast-inproc",
-      "uniqueClaim": "verdict-conformance.spec.mjs — 判据形状的不变量（D51）：结构位置决定判定，措辞不决定。",
+      "uniqueClaim": "verdict-conformance.spec.ts — 判据形状的不变量（D51）：结构位置决定判定，措辞不决定。",
       "oracleType": "external",
       "sunset": "随被测模块删除"
     },
@@ -1958,7 +1968,7 @@
       "lane": "spec",
       "class": "unit-pure",
       "cost": "fast-inproc",
-      "uniqueClaim": "content-effect.spec.mjs — 内容注入行挂载真实 DSH Cordis Context（D60 / R4 从手写 fake ctx 升级为真原语）。",
+      "uniqueClaim": "content-effect.spec.ts — 内容注入行挂载真实 DSH Cordis Context（D60 / R4 从手写 fake ctx 升级为真原语）。",
       "oracleType": "canonical",
       "sunset": "随被测模块删除"
     },
@@ -2028,7 +2038,7 @@
       "lane": "spec",
       "class": "unit-pure",
       "cost": "fast-inproc",
-      "uniqueClaim": "host-projection-plugin.spec.mjs — 基于 DSH 生产 Cordis Context + SessionProjectionRegistry 的 Host 半插件契约与 HMR-safety。",
+      "uniqueClaim": "host-projection-plugin.spec.ts — 基于 DSH 生产 Cordis Context + SessionProjectionRegistry 的 Host 半插件契约与 HMR-safety。",
       "oracleType": "canonical",
       "sunset": "随被测模块删除"
     },
@@ -2038,7 +2048,7 @@
       "lane": "spec",
       "class": "unit-pure",
       "cost": "fast-inproc",
-      "uniqueClaim": "host-session-titles.spec.mjs — BUG-514 Host 半插件无「未命名」和解契约（冷缓存自愈 + 非空无标题补写 + turn/end 活会话兜底）。",
+      "uniqueClaim": "host-session-titles.spec.ts — BUG-514 Host 半插件无「未命名」和解契约（冷缓存自愈 + 非空无标题补写 + turn/end 活会话兜底）。",
       "oracleType": "canonical",
       "sunset": "随被测模块删除"
     },
@@ -2048,7 +2058,7 @@
       "lane": "spec",
       "class": "unit-pure",
       "cost": "fast-inproc",
-      "uniqueClaim": "host-title-state-machine.spec.mjs — M3 ④ Host 活/冷会话标题与恢复交错状态机属性测试。",
+      "uniqueClaim": "host-title-state-machine.spec.ts — M3 ④ Host 活/冷会话标题与恢复交错状态机属性测试。",
       "oracleType": "canonical",
       "sunset": "随被测模块删除"
     },
@@ -2098,7 +2108,7 @@
       "lane": "spec",
       "class": "unit-pure",
       "cost": "fast-inproc",
-      "uniqueClaim": "method-library-tool-hmr.spec.mjs — `method-library-tool` 的注册生命周期（DSH 台阶三「Every registry gets an",
+      "uniqueClaim": "method-library-tool-hmr.spec.ts — `method-library-tool` 的注册生命周期（DSH 台阶三「Every registry gets an",
       "oracleType": "canonical",
       "sunset": "随被测模块删除"
     },
@@ -2118,7 +2128,7 @@
       "lane": "spec",
       "class": "unit-pure",
       "cost": "fast-inproc",
-      "uniqueClaim": "permission-surface.spec.mjs — 产品权限面收窄守卫（keyless，纯 fs + YAML 解析）。",
+      "uniqueClaim": "permission-surface.spec.ts — 产品权限面收窄守卫（keyless，纯 fs + YAML 解析）。",
       "oracleType": "canonical",
       "sunset": "随被测模块删除"
     },
@@ -2138,7 +2148,7 @@
       "lane": "spec",
       "class": "unit-pure",
       "cost": "fast-inproc",
-      "uniqueClaim": "readme-bilingual.spec.mjs — 插件包 README 的中英对照成对（2026-11-03 审计 D7-5）。",
+      "uniqueClaim": "readme-bilingual.spec.ts — 插件包 README 的中英对照成对（2026-11-03 审计 D7-5）。",
       "oracleType": "canonical",
       "sunset": "随被测模块删除"
     },
@@ -2148,7 +2158,7 @@
       "lane": "spec",
       "class": "unit-pure",
       "cost": "fast-inproc",
-      "uniqueClaim": "research-brief-contract.spec.mjs — HITL1 typed 输入与 Strategy 派生行的 keyless 源面合同。",
+      "uniqueClaim": "research-brief-contract.spec.ts — HITL1 typed 输入与 Strategy 派生行的 keyless 源面合同。",
       "oracleType": "canonical",
       "sunset": "随被测模块删除"
     },
@@ -2168,7 +2178,7 @@
       "lane": "spec",
       "class": "unit-pure",
       "cost": "fast-inproc",
-      "uniqueClaim": "session-title-fallback.spec.mjs — BUG-514 下游无「未命名」纯折算守卫（title 派生 + 冷态回执判定）。",
+      "uniqueClaim": "session-title-fallback.spec.ts — BUG-514 下游无「未命名」纯折算守卫（title 派生 + 冷态回执判定）。",
       "oracleType": "structured",
       "sunset": "随被测模块删除"
     },
@@ -2178,7 +2188,7 @@
       "lane": "spec",
       "class": "unit-pure",
       "cost": "fast-inproc",
-      "uniqueClaim": "src-lib-faces.spec.mjs — pack `src/lib` 的编译面归属（host / shared / client）单一事实源。",
+      "uniqueClaim": "src-lib-faces.spec.ts — pack `src/lib` 的编译面归属（host / shared / client）单一事实源。",
       "oracleType": "canonical",
       "sunset": "随被测模块删除"
     },
@@ -2238,7 +2248,7 @@
       "lane": "spec",
       "class": "unit-pure",
       "cost": "fast-inproc",
-      "uniqueClaim": "defaults-command.spec.mjs — `/research-defaults` 的核心：原子写、revision、stale、路径安全。",
+      "uniqueClaim": "defaults-command.spec.ts — `/research-defaults` 的核心：原子写、revision、stale、路径安全。",
       "oracleType": "structured",
       "sunset": "随被测模块删除"
     },
@@ -2248,7 +2258,7 @@
       "lane": "spec",
       "class": "unit-pure",
       "cost": "fast-inproc",
-      "uniqueClaim": "defaults-effect.spec.mjs — host 行注册合同：context 名/order/插值 + 命令名/描述 + effect 回收。",
+      "uniqueClaim": "defaults-effect.spec.ts — host 行注册合同：context 名/order/插值 + 命令名/描述 + effect 回收。",
       "oracleType": "structured",
       "sunset": "随被测模块删除"
     },
@@ -2258,7 +2268,7 @@
       "lane": "spec",
       "class": "unit-pure",
       "cost": "fast-inproc",
-      "uniqueClaim": "research-defaults.spec.mjs — 项目研究默认的共享纯函数合同（keyless）。",
+      "uniqueClaim": "research-defaults.spec.ts — 项目研究默认的共享纯函数合同（keyless）。",
       "oracleType": "canonical",
       "sunset": "随被测模块删除"
     },
@@ -2298,7 +2308,7 @@
       "lane": "spec",
       "class": "unit-pure",
       "cost": "fast-inproc",
-      "uniqueClaim": "guards-effect.spec.mjs — DSH 原生 ToolRuntime 进程内合同：ctx.tools.guard 单调守卫 + tools/post-execute 写后修法 + HMR dispose。",
+      "uniqueClaim": "guards-effect.spec.ts — DSH 原生 ToolRuntime 进程内合同：ctx.tools.guard 单调守卫 + tools/post-execute 写后修法 + HMR dispose。",
       "oracleType": "canonical",
       "sunset": "随被测模块删除"
     },
@@ -2318,7 +2328,7 @@
       "lane": "spec",
       "class": "unit-pure",
       "cost": "fast-inproc",
-      "uniqueClaim": "doctor-core.spec.mjs — dsh-deep-research-doctor 纯判据核全矩阵回归（毫秒级直测，替 doctor.e2e 补齐直测 oracle）。",
+      "uniqueClaim": "doctor-core.spec.ts — dsh-deep-research-doctor 纯判据核全矩阵回归（毫秒级直测，替 doctor.e2e 补齐直测 oracle）。",
       "oracleType": "canonical",
       "sunset": "随被测模块删除"
     },
@@ -2368,7 +2378,7 @@
       "lane": "spec",
       "class": "unit-pure",
       "cost": "fast-inproc",
-      "uniqueClaim": "startup-effect.spec.mjs — Host 启动行的 effect 生命周期（2026-11-03 审计 P2/⑦）。",
+      "uniqueClaim": "startup-effect.spec.ts — Host 启动行的 effect 生命周期（2026-11-03 审计 P2/⑦）。",
       "oracleType": "canonical",
       "sunset": "随被测模块删除"
     },
@@ -2398,7 +2408,7 @@
       "lane": "spec",
       "class": "unit-pure",
       "cost": "fast-inproc",
-      "uniqueClaim": "first-attempt.spec.mjs — 穿透 Retry-Masking 的首次尝试指标与 dsh-session-stats 口径回归。",
+      "uniqueClaim": "first-attempt.spec.ts — 穿透 Retry-Masking 的首次尝试指标与 dsh-session-stats 口径回归。",
       "oracleType": "structured",
       "sunset": "随被测模块删除"
     },
@@ -2408,7 +2418,7 @@
       "lane": "spec",
       "class": "unit-pure",
       "cost": "fast-inproc",
-      "uniqueClaim": "live-incident-core.spec.mjs — 活态现场聚合与脱敏渲染纯核单测（keyless）。",
+      "uniqueClaim": "live-incident-core.spec.ts — 活态现场聚合与脱敏渲染纯核单测（keyless）。",
       "oracleType": "self-referential",
       "sunset": "随被测模块删除"
     },
@@ -2448,7 +2458,7 @@
       "lane": "spec",
       "class": "unit-pure",
       "cost": "fast-inproc",
-      "uniqueClaim": "run-trajectory.spec.mjs — 多角色研究轨迹体检纯核（run-trajectory-core.mjs）的 keyless 回归。",
+      "uniqueClaim": "run-trajectory.spec.ts — 多角色研究轨迹体检纯核（run-trajectory-core.ts）的 keyless 回归。",
       "oracleType": "canonical",
       "sunset": "随被测模块删除"
     },
@@ -2458,7 +2468,7 @@
       "lane": "spec",
       "class": "unit-pure",
       "cost": "fast-inproc",
-      "uniqueClaim": "scene-pack.spec.mjs — 场景包读取回归（2026-10-21 卫生轮 维度6 高项）。",
+      "uniqueClaim": "scene-pack.spec.ts — 场景包读取回归（2026-10-21 卫生轮 维度6 高项）。",
       "oracleType": "structured",
       "sunset": "随被测模块删除"
     },
@@ -2468,7 +2478,7 @@
       "lane": "spec",
       "class": "unit-pure",
       "cost": "fast-inproc",
-      "uniqueClaim": "session-events-core 回归 — 会话事件摘要/筛选/尾部（keyless 纯函数；CLI 壳 = session-events.mjs）。",
+      "uniqueClaim": "session-events-core 回归 — 会话事件摘要/筛选/尾部（keyless 纯函数；CLI 壳 = session-events.ts）。",
       "oracleType": "structured",
       "sunset": "随被测模块删除"
     },
@@ -2528,7 +2538,7 @@
       "lane": "spec",
       "class": "unit-pure",
       "cost": "fast-inproc",
-      "uniqueClaim": "dev-blackbox.spec.mjs — dev 黑匣子脱敏、有界环形缓冲、轮转落盘与耐损回读单测（keyless）。",
+      "uniqueClaim": "dev-blackbox.spec.ts — dev 黑匣子脱敏、有界环形缓冲、轮转落盘与耐损回读单测（keyless）。",
       "oracleType": "structured",
       "sunset": "随被测模块删除"
     },
@@ -2538,7 +2548,7 @@
       "lane": "spec",
       "class": "unit-pure",
       "cost": "fast-inproc",
-      "uniqueClaim": "dev-tab-diag-client.spec.mjs — 在 node:vm 沙箱下直测 tools/channel/dev-tab-diag/client.js 行为（keyless）。",
+      "uniqueClaim": "dev-tab-diag-client.spec.ts — 在 node:vm 沙箱下直测 tools/channel/dev-tab-diag/client.js 行为（keyless）。",
       "oracleType": "canonical",
       "sunset": "随被测模块删除"
     },
@@ -2548,7 +2558,7 @@
       "lane": "spec",
       "class": "unit-pure",
       "cost": "fast-inproc",
-      "uniqueClaim": "dev-tab-diag-plugin.spec.mjs — 进程内直测 Host dev-tab-diag 插件（零网络/子进程，keyless）。",
+      "uniqueClaim": "dev-tab-diag-plugin.spec.ts — 进程内直测 Host dev-tab-diag 插件（零网络/子进程，keyless）。",
       "oracleType": "structured",
       "sunset": "随被测模块删除"
     },
@@ -2658,7 +2668,7 @@
       "lane": "spec",
       "class": "unit-pure",
       "cost": "fast-inproc",
-      "uniqueClaim": "run-e2e.spec.mjs — 无人值守 run 编排的纯判据（keyless）。",
+      "uniqueClaim": "run-e2e.spec.ts — 无人值守 run 编排的纯判据（keyless）。",
       "oracleType": "structured",
       "sunset": "随被测模块删除"
     },
@@ -2678,7 +2688,7 @@
       "lane": "spec",
       "class": "unit-pure",
       "cost": "fast-inproc",
-      "uniqueClaim": "session-lock-scan.spec.mjs — 隔离 DSH_HOME `session.lock` 活持锁扫描与撞锁格式化单测（keyless）。",
+      "uniqueClaim": "session-lock-scan.spec.ts — 隔离 DSH_HOME `session.lock` 活持锁扫描与撞锁格式化单测（keyless）。",
       "oracleType": "self-referential",
       "sunset": "随被测模块删除"
     },
@@ -2728,7 +2738,7 @@
       "lane": "spec",
       "class": "unit-pure",
       "cost": "fast-inproc",
-      "uniqueClaim": "bundle-date-sanity 回归 — run bundle 未来日期检查（keyless 纯函数；CLI 壳 = run-accept.mjs）。",
+      "uniqueClaim": "bundle-date-sanity 回归 — run bundle 未来日期检查（keyless 纯函数；CLI 壳 = run-accept.ts）。",
       "oracleType": "structured",
       "sunset": "随被测模块删除"
     },
@@ -2768,7 +2778,7 @@
       "lane": "spec",
       "class": "unit-pure",
       "cost": "fast-inproc",
-      "uniqueClaim": "final-version.spec.mjs — 终稿版本文件名的单一判据（2026-11-03 七维卫生审计 D2-3）。",
+      "uniqueClaim": "final-version.spec.ts — 终稿版本文件名的单一判据（2026-11-03 七维卫生审计 D2-3）。",
       "oracleType": "canonical",
       "sunset": "随被测模块删除"
     },
@@ -2778,7 +2788,7 @@
       "lane": "spec",
       "class": "unit-pure",
       "cost": "fast-inproc",
-      "uniqueClaim": "findings-contract.spec.mjs — findings gap 四态 / lens_gaps 消费者 / scope_role 闭集（BUG-252 / 256 / 253）。",
+      "uniqueClaim": "findings-contract.spec.ts — findings gap 四态 / lens_gaps 消费者 / scope_role 闭集（BUG-252 / 256 / 253）。",
       "oracleType": "structured",
       "sunset": "随被测模块删除"
     },
@@ -2878,7 +2888,7 @@
       "lane": "spec",
       "class": "unit-pure",
       "cost": "fast-inproc",
-      "uniqueClaim": "plan-gate.spec.mjs — plan 图硬结构/字段/剩余工作（BUG-267 / 268；keyless，tsx loader）。",
+      "uniqueClaim": "plan-gate.spec.ts — plan 图硬结构/字段/剩余工作（BUG-267 / 268；keyless，tsx loader）。",
       "oracleType": "structured",
       "sunset": "随被测模块删除"
     },
@@ -2908,7 +2918,7 @@
       "lane": "spec",
       "class": "unit-pure",
       "cost": "fast-inproc",
-      "uniqueClaim": "readiness-declaration.spec.mjs — 结构化审查声明（D51）：门禁以 review/readiness.json 为准。",
+      "uniqueClaim": "readiness-declaration.spec.ts — 结构化审查声明（D51）：门禁以 review/readiness.json 为准。",
       "oracleType": "canonical",
       "sunset": "随被测模块删除"
     },
@@ -2918,7 +2928,7 @@
       "lane": "spec",
       "class": "unit-pure",
       "cost": "fast-inproc",
-      "uniqueClaim": "review-contract.spec.mjs — review 覆盖表与 severity 交叉（BUG-254 / 257）。",
+      "uniqueClaim": "review-contract.spec.ts — review 覆盖表与 severity 交叉（BUG-254 / 257）。",
       "oracleType": "structured",
       "sunset": "随被测模块删除"
     },
@@ -2928,7 +2938,7 @@
       "lane": "spec",
       "class": "unit-pure",
       "cost": "fast-inproc",
-      "uniqueClaim": "review-readiness-property.spec.mjs — review-readiness 终局判据与双源一致性属性测试。",
+      "uniqueClaim": "review-readiness-property.spec.ts — review-readiness 终局判据与双源一致性属性测试。",
       "oracleType": "structured",
       "sunset": "随被测模块删除"
     },
@@ -2998,7 +3008,7 @@
       "lane": "spec",
       "class": "unit-pure",
       "cost": "fast-inproc",
-      "uniqueClaim": "strategy-core.spec.mjs — Strategy 投影（K/O/G/B）的纯派生回归。",
+      "uniqueClaim": "strategy-core.spec.ts — Strategy 投影（K/O/G/B）的纯派生回归。",
       "oracleType": "canonical",
       "sunset": "随被测模块删除"
     },
@@ -3018,7 +3028,7 @@
       "lane": "spec",
       "class": "unit-pure",
       "cost": "fast-inproc",
-      "uniqueClaim": "topics-contract.spec.mjs — topics 的 ID/图/数量/lens 闭集（BUG-264 / 265 / 266 / 277；keyless）。",
+      "uniqueClaim": "topics-contract.spec.ts — topics 的 ID/图/数量/lens 闭集（BUG-264 / 265 / 266 / 277；keyless）。",
       "oracleType": "structured",
       "sunset": "随被测模块删除"
     },
@@ -3068,7 +3078,7 @@
       "lane": "spec",
       "class": "unit-pure",
       "cost": "fast-inproc",
-      "uniqueClaim": "browser-tripwire.spec.mjs — DSH 0.2.2 浏览器四重控制台绊线、固定日历时钟与 Electron 拖拽区几何神谕回归（keyless）。",
+      "uniqueClaim": "browser-tripwire.spec.ts — DSH 0.2.2 浏览器四重控制台绊线、固定日历时钟与 Electron 拖拽区几何神谕回归（keyless）。",
       "oracleType": "canonical",
       "sunset": "随被测模块删除"
     },
@@ -3098,7 +3108,7 @@
       "lane": "spec",
       "class": "unit-pure",
       "cost": "fast-inproc",
-      "uniqueClaim": "exploratory-overlay.spec.mjs — 探索 overlay 组装器与资源清理生命周期状态机单测（keyless）。",
+      "uniqueClaim": "exploratory-overlay.spec.ts — 探索 overlay 组装器与资源清理生命周期状态机单测（keyless）。",
       "oracleType": "external",
       "sunset": "随被测模块删除"
     },
@@ -3248,7 +3258,7 @@
       "lane": "spec",
       "class": "unit-pure",
       "cost": "fast-inproc",
-      "uniqueClaim": "agent-eval.spec.mjs — 基于 75 场历史 drt_* run 沉淀的 24 题 Agent 真实失效集校验与确定性接缝复现（含 dsh-llm-replay + ToolRuntime）。",
+      "uniqueClaim": "agent-eval.spec.ts — 基于 75 场历史 drt_* run 沉淀的 24 题 Agent 真实失效集校验与确定性接缝复现（含 dsh-llm-replay + ToolRuntime）。",
       "oracleType": "canonical",
       "sunset": "随被测模块删除"
     },
@@ -3268,7 +3278,7 @@
       "lane": "spec",
       "class": "unit-pure",
       "cost": "fast-inproc",
-      "uniqueClaim": "eval-stats.spec.mjs — Agent 评测无偏统计、单实例条件 NFR、Mb 附带损伤与探针零泄题回归。",
+      "uniqueClaim": "eval-stats.spec.ts — Agent 评测无偏统计、单实例条件 NFR、Mb 附带损伤与探针零泄题回归。",
       "oracleType": "canonical",
       "sunset": "随被测模块删除"
     },
@@ -3278,7 +3288,7 @@
       "lane": "spec",
       "class": "unit-pure",
       "cost": "fast-inproc",
-      "uniqueClaim": "judge-calibration.spec.mjs — Critic 生产评委校准核（TPR/TNR/leniency/Youden J + ΔJ/ΔTPR/ΔTNR 防抵消门禁 + dsh-llm-pi-ai 路由配置）回归。",
+      "uniqueClaim": "judge-calibration.spec.ts — Critic 生产评委校准核（TPR/TNR/leniency/Youden J + ΔJ/ΔTPR/ΔTNR 防抵消门禁 + dsh-llm-pi-ai 路由配置）回归。",
       "oracleType": "canonical",
       "sunset": "随被测模块删除"
     },
@@ -3368,7 +3378,7 @@
       "lane": "spec",
       "class": "unit-pure",
       "cost": "fast-inproc",
-      "uniqueClaim": "local-date.spec.mjs — 人读日期行的本地口径契约（BUG-017 正修的测试资产，先红后绿）。",
+      "uniqueClaim": "local-date.spec.ts — 人读日期行的本地口径契约（BUG-017 正修的测试资产，先红后绿）。",
       "oracleType": "self-referential",
       "sunset": "随被测模块删除"
     },
@@ -3388,7 +3398,7 @@
       "lane": "spec",
       "class": "unit-pure",
       "cost": "fast-inproc",
-      "uniqueClaim": "port.spec.mjs — 端口解析正本（BUG-333–336）。反证：把校验换成 Number(raw) →",
+      "uniqueClaim": "port.spec.ts — 端口解析正本（BUG-333–336）。反证：把校验换成 Number(raw) →",
       "oracleType": "canonical",
       "sunset": "随被测模块删除"
     },
@@ -3428,7 +3438,7 @@
       "lane": "spec",
       "class": "unit-pure",
       "cost": "fast-inproc",
-      "uniqueClaim": "sandbox-capability.spec.mjs — 嵌套沙箱判据（BUG-349）。反证：把 status!==0 判成 true →",
+      "uniqueClaim": "sandbox-capability.spec.ts — 嵌套沙箱判据（BUG-349）。反证：把 status!==0 判成 true →",
       "oracleType": "self-referential",
       "sunset": "随被测模块删除"
     },
@@ -3538,7 +3548,7 @@
       "lane": "vendor",
       "class": "vendor-compat",
       "cost": "fast-inproc",
-      "uniqueClaim": "loader-composition.vendor.spec.mjs — 进程内**真 Loader boot**（DSH 插件五台阶第④级的进程内一半）。",
+      "uniqueClaim": "loader-composition.vendor.spec.ts — 进程内**真 Loader boot**（DSH 插件五台阶第④级的进程内一半）。",
       "oracleType": "canonical",
       "sunset": "随 vendor 换 pin 重校"
     },
@@ -3548,7 +3558,7 @@
       "lane": "vendor",
       "class": "vendor-compat",
       "cost": "fast-inproc",
-      "uniqueClaim": "slot-parity.vendor.spec.mjs — 上游槽位目录 CLIENT_SLOT_API 对等自动守卫（Batch 2 件 ①A）。",
+      "uniqueClaim": "slot-parity.vendor.spec.ts — 上游槽位目录 CLIENT_SLOT_API 对等自动守卫（Batch 2 件 ①A）。",
       "oracleType": "external",
       "sunset": "随 vendor 换 pin 重校"
     }

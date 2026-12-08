@@ -9,6 +9,13 @@ const require = createRequire(import.meta.url)
 const localWorkerBudget = process.env.CI === 'true' ? {} : { maxWorkers: Math.min(availableParallelism(), 6) }
 const projectTimeouts = { testTimeout: 30_000, hookTimeout: 30_000 }
 
+// vendor helper 只在 Node 暴露 `--webstorage` 否证旗标时注入 `--no-webstorage`；Node 22/24 的真实旗标是
+// `--experimental-webstorage` 的否证形态，故这里按运行时可用的旗标显式补齐，确保 jsdom storage 不被原生遮蔽。
+const webStorageExecArgv = [
+  ...(process.allowedNodeEnvironmentFlags.has('--no-experimental-webstorage') ? ['--no-experimental-webstorage'] : []),
+  ...vitestExecArgv,
+]
+
 // 强制单实例 React：将 react / react-dom 及其全部子路径精确锚定到仓库根 node_modules，
 // 防止加载 vendor/dsh 客户端组件源码时解析出第二份 React 引起 Hooks 崩溃。
 const reactDir = dirname(require.resolve('react/package.json'))
@@ -52,7 +59,7 @@ export default defineConfig({
         test: {
           name: 'spec',
           pool: 'forks',
-          execArgv: vitestExecArgv,
+          execArgv: webStorageExecArgv,
           ...projectTimeouts,
           css: sharedTestCss,
           include: [
@@ -69,7 +76,7 @@ export default defineConfig({
         test: {
           name: 'checks',
           pool: 'forks',
-          execArgv: vitestExecArgv,
+          execArgv: webStorageExecArgv,
           ...projectTimeouts,
           css: sharedTestCss,
           include: ['tests/checks/*/*.test.ts'],
@@ -81,7 +88,7 @@ export default defineConfig({
         test: {
           name: 'vendor',
           pool: 'forks',
-          execArgv: vitestExecArgv,
+          execArgv: webStorageExecArgv,
           ...projectTimeouts,
           css: sharedTestCss,
           include: ['tests/vendor/*.vendor.spec.ts'],

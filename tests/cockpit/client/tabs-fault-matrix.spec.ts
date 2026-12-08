@@ -1,4 +1,4 @@
-// tabs-fault-matrix.spec.mjs — 四页签组件在 JSDOM + CSS module loader 下的行为与恶意 RunSource 故障矩阵。
+// tabs-fault-matrix.spec.ts — 四页签组件在 JSDOM + CSS module loader 下的行为与恶意 RunSource 故障矩阵。
 //
 // 归属：住 tests/cockpit/client/ 根层，只 import src/client/* 根组件与 locales.ts（遵守 pack-mirror）。
 // 覆盖边界：

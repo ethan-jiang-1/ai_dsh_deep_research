@@ -1,4 +1,4 @@
-// plan-gate.spec.mjs — plan 图硬结构/字段/剩余工作（BUG-267 / 268；keyless，tsx loader）。
+// plan-gate.spec.ts — plan 图硬结构/字段/剩余工作（BUG-267 / 268；keyless，tsx loader）。
 //
 // 负例留证 2026-11-18：BUG-267 / BUG-268——环/悬空 dep/重复 id/owner ghost/kind whatever/lifecycle dead/缺剩余工作
 // → 各自用例红；合法模板 → 绿。

@@ -1,4 +1,4 @@
-// research-hub-panel.spec.mjs — ResearchHubPanel / RunsView / LensesView 全局 main 面板回归。
+// research-hub-panel.spec.ts — ResearchHubPanel / RunsView / LensesView 全局 main 面板回归。
 import { afterEach, test } from 'vitest'
 import assert from 'node:assert/strict'
 import { createElement } from 'react'

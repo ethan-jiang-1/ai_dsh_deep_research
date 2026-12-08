@@ -1,4 +1,4 @@
-// client-domain-graph.test.mjs — src/client/ 三层单向域拓扑结构守卫（对齐 vendor/dsh verify-client-domain-graph.ts）。
+// client-domain-graph.test.ts — src/client/ 三层单向域拓扑结构守卫（对齐 vendor/dsh verify-client-domain-graph.ts）。
 //
 // 替代原 500L 行数悬崖（client-file-size.test.mjs）：由本守卫 + oxlint max-len:140 + jscpd 0 克隆共同防膨胀与耦合。
 // 负例留证 2026-12-07：在临时虚构 client 目录注入 4 类越层引用（兄弟域直调 / Layer 0 倒灌业务域 /

@@ -1,4 +1,4 @@
-// role-picker.test.mjs — 角色选择器判据对照真实 presets/ 清单（BUG-292 / 295，R4 升级为 canonical）。
+// role-picker.test.ts — 角色选择器判据对照真实 presets/ 清单（BUG-292 / 295，R4 升级为 canonical）。
 //
 // 负例留证 2026-11-18：BUG-292 / BUG-295——缺 Method Editor / 四角色不连续 / 少于四个 → 红；真实 presets/ 序列 → 绿。
 import { test } from 'vitest'

@@ -1,4 +1,4 @@
-// events.mjs — 会话事件 wire-shape 构造工厂（文件级支援件，非语料组）。
+// events.ts — 会话事件 wire-shape 构造工厂（文件级支援件，非语料组）。
 // 家 = tests/fixtures/（tests/AGENTS「支援件住 lib/、fixtures/（glob 之外，import 不注册测试）」；
 // 被各回归 import 构造事件，不进默认测试 glob——navigability 的孤儿检查只扫顶层目录组，
 // 本文件的登记行在 fixtures/README.md）。收编动机（六维卫生轮 维度2 件②）：tool call/result

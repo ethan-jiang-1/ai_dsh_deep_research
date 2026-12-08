@@ -1,4 +1,4 @@
-// clean-room-policy.test.mjs — 干净室三判据的纯函数矩阵（BUG-233 / 234 / 235）。
+// clean-room-policy.test.ts — 干净室三判据的纯函数矩阵（BUG-233 / 234 / 235）。
 //
 // 边界：安装矩阵本身（mkdtemp/plugin add/起 web）要子进程，归 smoke；本文件钉「仓外 home /
 // 版本在合同内 / 解析不落仓根」三条纯判据，让 push 车道也能看见策略回归。

@@ -1,4 +1,4 @@
-// defaults-command.spec.mjs — `/research-defaults` 的核心：原子写、revision、stale、路径安全。
+// defaults-command.spec.ts — `/research-defaults` 的核心：原子写、revision、stale、路径安全。
 //
 // 判据（issue A6）：set/unset/clear 走原子写 + revision+1 + 回读；expectedRevision 不匹配
 // → stale；非法 enum/未知键/method/gates → 拒绝；symlink/目录/相对 cwd → 拒绝；clear 删文件。

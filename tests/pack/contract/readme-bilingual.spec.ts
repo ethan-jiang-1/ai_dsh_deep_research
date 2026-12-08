@@ -1,4 +1,4 @@
-// readme-bilingual.spec.mjs — 插件包 README 的中英对照成对（2026-11-03 审计 D7-5）。
+// readme-bilingual.spec.ts — 插件包 README 的中英对照成对（2026-11-03 审计 D7-5）。
 //
 // vendor `package-bundle` 模板要求 H1 后带 `English | [中文](README.zh.md)`；本仓此前只有英文。
 // 本测试钉：两文件互链、节结构同构、中文版带同一 frontmatter kind——单边加内容即红。

@@ -1,4 +1,4 @@
-// dev-tab-diag-plugin.spec.mjs — 进程内直测 Host dev-tab-diag 插件（零网络/子进程，keyless）。
+// dev-tab-diag-plugin.spec.ts — 进程内直测 Host dev-tab-diag 插件（零网络/子进程，keyless）。
 import { test } from 'vitest'
 import assert from 'node:assert/strict'
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs'

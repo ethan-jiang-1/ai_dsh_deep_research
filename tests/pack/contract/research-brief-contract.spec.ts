@@ -1,4 +1,4 @@
-// research-brief-contract.spec.mjs — HITL1 typed 输入与 Strategy 派生行的 keyless 源面合同。
+// research-brief-contract.spec.ts — HITL1 typed 输入与 Strategy 派生行的 keyless 源面合同。
 // 为什么读文件：这些是模型可见文本，组件/门禁不解析它们；用源面断言钉住「三问仍三问、
 // source/output 落格、plan 头有派生策略行」，行为证据仍归 L1/L4-lite。
 // 反证：删掉任一 typed 落格句或 plan 的策略行 → 本例红。

@@ -1,4 +1,4 @@
-// host-capability-matrix.spec.mjs — 7 维宿主能力与多端运行时矩阵回归（v3）。
+// host-capability-matrix.spec.ts — 7 维宿主能力与多端运行时矩阵回归（v3）。
 //
 // 仅依赖 `src/client/*.ts` 根模块（严守 pack-mirror 规则）并在真实 DSH `createDshClientBench` 上验证：
 //   1. 快捷键与多运行态矩阵：{web, desktop} × {macos, windows} × {blank, active-lead, panel-open}（BUG-643/646/647）；

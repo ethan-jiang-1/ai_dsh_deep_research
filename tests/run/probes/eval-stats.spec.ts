@@ -1,4 +1,4 @@
-// eval-stats.spec.mjs — Agent 评测无偏统计、单实例条件 NFR、Mb 附带损伤与探针零泄题回归。
+// eval-stats.spec.ts — Agent 评测无偏统计、单实例条件 NFR、Mb 附带损伤与探针零泄题回归。
 import { afterAll, test } from 'vitest'
 import assert from 'node:assert/strict'
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'

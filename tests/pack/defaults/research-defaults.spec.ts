@@ -1,4 +1,4 @@
-// research-defaults.spec.mjs — 项目研究默认的共享纯函数合同（keyless）。
+// research-defaults.spec.ts — 项目研究默认的共享纯函数合同（keyless）。
 //
 // 判据（issue A1/A2/A3/A5 的地基）：
 //   · 缺席 = auto，不是 "auto" sentinel；

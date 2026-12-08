@@ -1,4 +1,4 @@
-// research-session-row.spec.mjs — 左栏会话行研究状态标、悬停摘要、菜单项与 HeroOptions 渲染回归。
+// research-session-row.spec.ts — 左栏会话行研究状态标、悬停摘要、菜单项与 HeroOptions 渲染回归。
 import { test } from 'vitest'
 import assert from 'node:assert/strict'
 import { createElement } from 'react'

@@ -1,4 +1,4 @@
-// research-turn.spec.mjs — Turn 级里程碑 fold 与 ResearchMilestoneCard 组件回归。
+// research-turn.spec.ts — Turn 级里程碑 fold 与 ResearchMilestoneCard 组件回归。
 import { test } from 'vitest'
 import assert from 'node:assert/strict'
 import { createElement } from 'react'

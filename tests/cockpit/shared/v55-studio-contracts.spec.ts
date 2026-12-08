@@ -1,4 +1,4 @@
-// v55-studio-contracts.spec.mjs — V5.5 零困惑原生研究 UX（四幕决策可信度工作室 + 退役不变量）确定性合同回归。
+// v55-studio-contracts.spec.ts — V5.5 零困惑原生研究 UX（四幕决策可信度工作室 + 退役不变量）确定性合同回归。
 import { afterEach, test } from 'vitest'
 import assert from 'node:assert/strict'
 import { existsSync, readFileSync } from 'node:fs'

@@ -94,7 +94,7 @@ Backlog 不是实施前置门，RFC 不是普遍实施要求；未裁决的推�
 
 | 层 | 判据 | 住哪 |
 |---|---|---|
-| **oracle 层**（test 层，非面） | 由 `pnpm test` 的 runner 跑（node:test：`test:spec` + `test:checks`，vendor 契约另跑 `test:vendor`） | `tests/` |
+| **oracle 层**（test 层，非面） | 由 `pnpm test` 的 runner 跑（Vitest 4：`test:spec` + `test:checks`，vendor 契约另跑 `test:vendor`） | `tests/` |
 | **entry 层** | 要自己起命令、进程或浏览器（`test:e2e`/`test:entry` 由 [`checks/test/run-lane.ts`](../checks/test/run-lane.ts) 调度） | `probes/`、`checks/`、`tools/` |
 
 | 面 | 主要产出 | 红了意味着 | 谁消费 |
@@ -150,4 +150,4 @@ Backlog 不是实施前置门，RFC 不是普遍实施要求；未裁决的推�
 
 - **旧根名与旧 `docs/` 路径只活在 redirect 账本**：冻结层旧链接经 `checks/test-path-redirects.json` 解析（链式，append-only）；老 clone 的 `core.hooksPath` 需重 `source tools/env.sh` 幂等恢复（`hooks-active` 门禁点名未激活态）。
 - **合同桶不改名**：`tests/pack/contract/` 与 `tests/contracts/` 的二分规则见 [tests/AGENTS](../tests/AGENTS.md)；延后到下一次 pack 版本变更（[triggers](../_backlog/triggers.md)）。
-- **`client-load.entry` 已清偿 god-script 债务（D60 第二轮）**：逻辑/坏回执/活流故障下沉至 `tests/cockpit/client/` 进程内套件（含 DSH `RemoteMock` 活流），`client-load.entry` 瘦身为 ≤550 行薄装配冒烟并从 `script-file-size` 例外清单移除。
+- **`client-load.entry` 已清偿 god-script 债务（D60 第二轮）**：逻辑/坏回执/活流故障下沉至 `tests/cockpit/client/` 进程内套件（含 DSH `RemoteMock` 活流），`client-load.entry` 瘦身为薄装配冒烟。

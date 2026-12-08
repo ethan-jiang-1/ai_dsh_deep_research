@@ -1,4 +1,4 @@
-// loader-composition.vendor.spec.mjs — 进程内**真 Loader boot**（DSH 插件五台阶第④级的进程内一半）。
+// loader-composition.vendor.spec.ts — 进程内**真 Loader boot**（DSH 插件五台阶第④级的进程内一半）。
 //
 // 为什么缺它是一处真缺口：`bundle-composition.vendor.spec` 证的是「patch 在组合树上命中」，`preset.e2e` /
 // `client-load.entry` 证的是「发布形态能起」——中间那一级（**真 Loader 读真 cordis.yml，按条目装配我们的

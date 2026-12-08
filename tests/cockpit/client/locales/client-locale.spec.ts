@@ -1,4 +1,4 @@
-// client-locale.spec.mjs — 驾驶舱 chrome 文案走 locale，不写死中文（2026-11-03 审计 D7-4）。
+// client-locale.spec.ts — 驾驶舱 chrome 文案走 locale，不写死中文（2026-11-03 审计 D7-4）。
 //
 // 背景：页签标题/guide 描述/活标题曾硬编码中文，英文界面仍是中文。现在 chrome 文案统一走
 // `locales.ts` 的 zh/en 字典（`ctx.locale.register` + `t()`）；本测试钉两件事：

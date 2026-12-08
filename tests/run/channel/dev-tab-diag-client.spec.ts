@@ -1,4 +1,4 @@
-// dev-tab-diag-client.spec.mjs — 在 node:vm 沙箱下直测 tools/channel/dev-tab-diag/client.js 行为（keyless）。
+// dev-tab-diag-client.spec.ts — 在 node:vm 沙箱下直测 tools/channel/dev-tab-diag/client.js 行为（keyless）。
 // 覆盖：标题前置 [dr:<port>] 与幂等性、[role="alert"] 捕获与去重、非 2xx fetch 捕获与自排除、
 // window error / unhandledrejection 捕获、本地脱敏以及上报失败静默降级。
 import { test } from 'vitest'

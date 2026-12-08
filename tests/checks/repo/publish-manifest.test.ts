@@ -1,4 +1,4 @@
-// publish-manifest.test.mjs — 发布 manifest 剥离的纯函数矩阵（BUG-236）。
+// publish-manifest.test.ts — 发布 manifest 剥离的纯函数矩阵（BUG-236）。
 //
 // 负例留证 2026-11-18：BUG-249——发布 manifest 保留 scripts → pack.e2e 断言红；
 // 负例留证 2026-11-17：BUG-236——把 devDependencies 留在发布 manifest → pack.e2e 的

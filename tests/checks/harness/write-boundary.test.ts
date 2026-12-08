@@ -1,4 +1,4 @@
-// write-boundary.test.mjs — 原生 Git pre-commit 写边界守卫单测（无 .claude/ 依赖，先红后绿）。
+// write-boundary.test.ts — 原生 Git pre-commit 写边界守卫单测（无 .claude/ 依赖，先红后绿）。
 //
 // 反证：未实现 checks/lib/harness/write-boundary.ts 前运行本文件必红（ERR_MODULE_NOT_FOUND）；
 // 若放开 dirty vendor/dsh、notes/archived 历史改写、凭据文件或 .claude/CLAUDE.md 入库 → 本文件红。

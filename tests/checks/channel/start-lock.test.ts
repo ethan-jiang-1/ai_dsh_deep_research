@@ -1,4 +1,4 @@
-// start-lock.test.mjs — 启动互斥（BUG-309 / 310；keyless）。
+// start-lock.test.ts — 启动互斥（BUG-309 / 310；keyless）。
 //
 // 负例留证：2026-11-20 旧实现活 owner 超龄接管红（exit 1）；
 // 同一旧 release 在下一代 acquire 后再次执行会删除新锁。恢复 TTL 或 recursive rm 均须红。

@@ -1,4 +1,4 @@
-// readiness-declaration.spec.mjs — 结构化审查声明（D51）：门禁以 review/readiness.json 为准。
+// readiness-declaration.spec.ts — 结构化审查声明（D51）：门禁以 review/readiness.json 为准。
 //
 // 为什么存在：review.md 的判定行是散文，措辞变体修不完（BUG-046/074/141/150）。声明件由 critic
 // 写入，门禁读结构；散文只做交叉核对（不一致 = 红）。要求条件 = review/ 目录在场（D44 结构化审查面）；

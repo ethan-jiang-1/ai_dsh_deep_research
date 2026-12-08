@@ -1,4 +1,4 @@
-// markdown-mask-diff.spec.mjs — maskMarkdownLines 对照 mdast-util-from-markdown 的差分模糊测试。
+// markdown-mask-diff.spec.ts — maskMarkdownLines 对照 mdast-util-from-markdown 的差分模糊测试。
 //
 // 归属：住 tests/cockpit/lib/shared/（依赖 src/lib/shared/markdown-mask 与 checks/lib/test-infra/workspace-parsers）。
 // 覆盖边界：行数恒等、AST 顶层 code 块正文行 100% 遮罩为空串、AST 顶层 ATX 标题行不被误伤。

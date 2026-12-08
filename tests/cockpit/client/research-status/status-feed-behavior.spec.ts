@@ -1,4 +1,4 @@
-// status-feed-behavior.spec.mjs — useStatusFeed 与 useMemberActivity 的 JSDOM/React 行为测试。
+// status-feed-behavior.spec.ts — useStatusFeed 与 useMemberActivity 的 JSDOM/React 行为测试。
 //
 // 归属：住 client/research-status/，只直接 import src/client/research-status/* 与根 locales.ts。
 // 覆盖边界：会话切换异步竞态隔离、30s 轮询与停摆计时推进、retry() 恢复、HITL false→true 单次

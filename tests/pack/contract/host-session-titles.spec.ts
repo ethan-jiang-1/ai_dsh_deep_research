@@ -1,4 +1,4 @@
-// host-session-titles.spec.mjs — BUG-514 Host 半插件无「未命名」和解契约（冷缓存自愈 + 非空无标题补写 + turn/end 活会话兜底）。
+// host-session-titles.spec.ts — BUG-514 Host 半插件无「未命名」和解契约（冷缓存自愈 + 非空无标题补写 + turn/end 活会话兜底）。
 //
 // 负例留证 2026-12-03：BUG-514——移除 src/index.ts 中 sessionQuery/sessionProjectionCache 冷和解与
 // sessionTitle turn/end 兜底后，缺 cache 的 s-titled/s-blank 与无标题 s-untitled-turn 均未被修复/推送红。

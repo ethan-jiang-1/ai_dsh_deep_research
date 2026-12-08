@@ -1,4 +1,4 @@
-// src-lib-faces.spec.mjs — pack `src/lib` 的编译面归属（host / shared / client）单一事实源。
+// src-lib-faces.spec.ts — pack `src/lib` 的编译面归属（host / shared / client）单一事实源。
 //
 // 反证：把 host-include 里的一个文件从 faces.json 删掉、让 client 文件 import host-only 文件、
 // 或让 shared 文件 import client 文件 → 本文件红。三层规则 = tsconfig.host include 对账 +

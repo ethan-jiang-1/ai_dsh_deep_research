@@ -6,7 +6,8 @@ import { ROOT, PACK, fail, note } from '../context.ts'
 
 /**
  * ── pack-lint（双速 oxlint 快速无类型档：correctness + react-hooks + sonarjs + @stylistic，覆 pack src + checks + tools + tests）──
- * 反证：在 pack src / checks / tools / tests 任意文件写 shadowed 变量、删 hook 依赖或超出 140 列等 → `pnpm lint` / `pnpm verify --only=pack-lint` 红；
+ * 反证：在 pack src / tests 任意文件写 shadowed 变量、删 hook 依赖或超出 140 列等 → `pnpm lint` / `pnpm verify --only=pack-lint` 红；
+ * 维护脚本面（`checks`/`tools`/`probes`）按 code-discipline R5 关闭 `@stylistic/*`（含 max-len），其反证以 shadowed 变量/删 hook 依赖为准；
  * 删去 .oxlintrc.json 或 .oxlintrc.staged.json → gates.e2e `pack-lint-missing-config` 必红。node_modules 缺席时记 note（gates.e2e 副本不含 node_modules）。
  * 完整 typeAware: true + reportUnusedDisableDirectives: error 由 `pnpm lint:type-aware`（需 vendor-build）及 CI `typecheck` job 承担；
  * 门禁走 `.oxlintrc.staged.json`（keyless），保持 `pnpm verify` 无需构建产物即可在 fresh clone 运行。

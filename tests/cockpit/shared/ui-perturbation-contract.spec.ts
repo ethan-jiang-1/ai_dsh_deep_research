@@ -1,4 +1,4 @@
-// ui-perturbation-contract.spec.mjs — 跨面板五大永恒扰动契约（v3，替代按 BUG 编号堆点状用例）。
+// ui-perturbation-contract.spec.ts — 跨面板五大永恒扰动契约（v3，替代按 BUG 编号堆点状用例）。
 //
 // 覆五类 UI/UX 常见扰动，确保任何面板改版都不在跨态切变下静默失守：
 //   P1 途中切语言（zh ↔ en）：不断流、不隐藏宿主、不丢未保存草稿（BUG-476 / BUG-658）；

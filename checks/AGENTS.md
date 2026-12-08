@@ -46,7 +46,7 @@
 
 ## 依赖与分层
 
-- 不引入测试框架；确定性/门禁支撑尽量用 Node 标准库，浏览器 smoke 使用 Playwright，运行脚本可调用本仓或 DSH 模块。
+- 测试运行器统一 Vitest 4（不叠第二套框架）；确定性/门禁支撑尽量用 Node 标准库，浏览器 smoke 使用 Playwright，运行脚本可调用本仓或 DSH 模块。
 - 模型调用须显式申报：独立真模型档见根 [AGENTS §硬红线](../AGENTS.md)，CDP `--ask` 按会话档位；
   默认回归禁模型/浏览器/网络/子进程，静态守卫范围与执行路径审查见 [tests/AGENTS](../tests/AGENTS.md)。
 - 投影类脚本（`run-dashboard.ts`）只读 canonical 会话日志与 bundle 文件，但会写抛弃型 HTML 投影；

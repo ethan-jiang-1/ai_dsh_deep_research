@@ -1,4 +1,4 @@
-// verify-gates.spec.mjs — 门禁自测面的静态契约
+// verify-gates.test.ts — 门禁自测面的静态契约
 //
 // 真执行体 = checks/smoke/gates.e2e.ts（语料 verify.spec.mjs 模式：临时副本 + 注入回归 +
 // 真实 verify 入口判红；子进程归 smoke 道——layering 禁默认回归 spawn）。案例表住

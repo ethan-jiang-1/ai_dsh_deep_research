@@ -1,4 +1,4 @@
-// change-scope-route.test.mjs — 验证 pre-commit 改动面路由器覆盖安全不变量、gates 台账一致性与分域窄跑。
+// change-scope-route.test.ts — 验证 pre-commit 改动面路由器覆盖安全不变量、gates 台账一致性与分域窄跑。
 import { test } from 'vitest'
 import assert from 'node:assert/strict'
 import { existsSync, readFileSync } from 'node:fs'

@@ -1,4 +1,4 @@
-// shipped-surface.test.mjs — 发布面自足判据的 keyless 半边（BUG-219…239 类级）。
+// shipped-surface.test.ts — 发布面自足判据的 keyless 半边（BUG-219…239 类级）。
 //
 // 边界：真 tarball 的集合与构建产物文本由 checks/smoke/pack.e2e.ts 证（真进程档）；
 // 本文件扫**随包源码文本**（由 files 允许集派生 + src 注释）+ manifest 不动量 + 类型闭包夹具。

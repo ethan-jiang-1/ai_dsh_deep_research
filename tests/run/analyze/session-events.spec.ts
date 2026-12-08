@@ -1,4 +1,4 @@
-// session-events-core 回归 — 会话事件摘要/筛选/尾部（keyless 纯函数；CLI 壳 = session-events.mjs）。
+// session-events-core 回归 — 会话事件摘要/筛选/尾部（keyless 纯函数；CLI 壳 = session-events.ts）。
 // 反证口径：事件形状字段错位、时间缺失、空筛选、负数 tail 各有一条；不依赖真日志。
 // teammate 标题反证（2026-10-21 卫生轮 维度6 件⑤，红先行）：readableTitle 未实现时本节
 // import 即红；还原后绿。背景：teammate 会话标题 = harness 兜底截断的 system-reminder

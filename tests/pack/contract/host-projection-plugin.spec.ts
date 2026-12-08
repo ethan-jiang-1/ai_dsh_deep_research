@@ -1,4 +1,4 @@
-// host-projection-plugin.spec.mjs — 基于 DSH 生产 Cordis Context + SessionProjectionRegistry 的 Host 半插件契约与 HMR-safety。
+// host-projection-plugin.spec.ts — 基于 DSH 生产 Cordis Context + SessionProjectionRegistry 的 Host 半插件契约与 HMR-safety。
 //
 // 证明面（毫秒级、零子进程、零手写假注册表）：
 //   ① headless / 无 sessionProjections 时 `host.apply(ctx)` 优雅空转不抛错；

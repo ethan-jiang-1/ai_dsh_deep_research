@@ -1,4 +1,4 @@
-// plan-mdast.spec.mjs — planIndex / planDiffOf 对照 mdast-util-from-markdown 的属性与诱饵抗干扰测试。
+// plan-mdast.spec.ts — planIndex / planDiffOf 对照 mdast-util-from-markdown 的属性与诱饵抗干扰测试。
 //
 // 归属：住 tests/cockpit/lib/plan/，依赖 src/lib/plan/* 与 checks/lib/test-infra/workspace-parsers（mdast）。
 // 覆盖边界：围栏代码块 / HTML 注释内嵌的假节点表永不泄漏进 planIndex.nodes；自 diff 恒零变化；

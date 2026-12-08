@@ -1,4 +1,4 @@
-// pack-deps.test.mjs — 发布物依赖闭包判据的纯函数矩阵（BUG-229 / 232 / 238 / 246 / 247）。
+// pack-deps.test.ts — 发布物依赖闭包判据的纯函数矩阵（BUG-229 / 232 / 238 / 246 / 247）。
 //
 // 边界：真实 require/import 的抽取对象是构建产物（lib/），keyless 回归无 lib/ → 真产物判据住
 // checks/smoke/pack.e2e.ts；本文件钉纯函数（包名归一、正/反向、版本范围、host allowlist）与 manifest 不动量。

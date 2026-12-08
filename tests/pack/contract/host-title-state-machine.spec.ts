@@ -1,4 +1,4 @@
-// host-title-state-machine.spec.mjs — M3 ④ Host 活/冷会话标题与恢复交错状态机属性测试。
+// host-title-state-machine.spec.ts — M3 ④ Host 活/冷会话标题与恢复交错状态机属性测试。
 //
 // 直挂真实 `vendor/dsh` `SessionStore` + `SessionProjectionRegistry` + `SessionTitleService`（dsh-host-bench-helpers.ts），
 // 用 fast-check 交错执行：多种活会话形态（主研究/方法编辑/子代理）、用户消息（文本/图片）、

@@ -1,4 +1,4 @@
-// method-library-selection.spec.mjs — 方法库选区样式不得静默失效（BUG-047 的机械守卫）。
+// method-library-selection.spec.ts — 方法库选区样式不得静默失效（BUG-047 的机械守卫）。
 //
 // 为什么存在：2026-11-11 真机症状 = 点另一条方法，右侧详情换了、左侧毫无标记。根因是
 // `background: 'var(--dsw-alias-brand-primary)0f'` 这类"变量后拼十六进制 alpha"——`var()`

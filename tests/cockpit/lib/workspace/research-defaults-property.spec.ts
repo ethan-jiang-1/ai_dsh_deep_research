@@ -1,4 +1,4 @@
-// research-defaults-property.spec.mjs — research-defaults parseDefaults 的 fast-check 属性测试。
+// research-defaults-property.spec.ts — research-defaults parseDefaults 的 fast-check 属性测试。
 //
 // 归属：住 tests/cockpit/lib/workspace/，只依赖 src/lib/workspace/research-defaults 与 fast-check。
 // 覆盖边界：任意畸形文本不 throw、合法字段往返无 problems、非法枚举 fail-loud 出 problem、未知键保留 warnings。

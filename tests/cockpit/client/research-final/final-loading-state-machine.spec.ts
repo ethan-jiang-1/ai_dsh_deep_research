@@ -1,4 +1,4 @@
-// final-loading-state-machine.spec.mjs — M3 ② ResearchFinalTab 多产物（body/reader/brief/verdicts）加载与中止交错状态机属性测试。
+// final-loading-state-machine.spec.ts — M3 ② ResearchFinalTab 多产物（body/reader/brief/verdicts）加载与中止交错状态机属性测试。
 //
 // 验证不变量（fast-check 随机交错加载/切会话/重载/中止/坏简报/缺正文/多轮 verdicts-rN）：
 //   1. 会话快速切换或手动重载时，旧会话慢读/迟到响应绝不覆盖新会话内容或错误态；

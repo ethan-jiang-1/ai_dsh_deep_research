@@ -145,7 +145,7 @@
 | 层 | 何时 | 跑什么 | 量级 |
 |---|---|---|---|
 | 日常 commit | 每次 commit（pre-commit hook） | `git diff --cached --check` + `tools/test/pre-commit-scope.ts` 按暂存改动面路由 `verify.ts --only` 与 `tools/test/run-silent.ts`（`executed_tests > 0` / `skipped == 0`）；`PRE_COMMIT_FULL=1` 可强制全量 | `<15s`（日常窄路由） |
-| Push CI | 每次 push / PR（`.github/workflows/ci.yml`） | 全量 `pnpm verify` + `pnpm lint` + `pnpm test` + `pnpm test:vendor` + `pnpm typecheck` | 分钟级 |
+| Push CI | 每次 push / PR（`.github/workflows/ci.yml`） | 全量 `pnpm verify` + `pnpm lint` + `pnpm test` + `pnpm test:vendor` + `pnpm typecheck` + `pnpm lint:type-aware` | 分钟级 |
 | 日常改门禁 | 动了 `checks/verify/gates/**`、`context.ts`、`gates-cases.ts` | `node checks/smoke/gates.e2e.ts --gate=<改的门禁>`（只跑该门禁的案例；`--case` 可再收窄） | 十几秒 |
 | 发布 / nightly | 发布候选、nightly CI | 全量门禁自测 + 干净室入口（pack.e2e / cold-start / lifecycle / release）+ `release-check` | 分钟级，可接受 |
 
@@ -177,7 +177,8 @@ pnpm test:checks                      # 门禁自身（tests/checks/*/*.test.ts�
 pnpm test:e2e                         # 真进程车道（registry lane=e2e，默认 tier=ci；--all 带 dev-only）
 pnpm test:entry                       # 真浏览器/profile/tarball 车道（lane=entry）
 pnpm test:vendor                      # vendor 源码契约（组合层 + 设置 schema；根 tsconfig 的源映射，无需 vendor 构建）
-pnpm typecheck                        # pack 双半 TS 类型检查（tsc -b；CI deploy job 必跑——keyless job 不装 vendor 产物；本地前置 = vendor 构建产物在场，fresh clone 的 L0 不跑）
+pnpm typecheck                        # pack 双半 + scripts + tests 双面 TS 类型检查（CI typecheck job 必跑；keyless job 不装 vendor 产物；本地前置 = vendor 构建产物在场）
+pnpm lint:type-aware                  # 全量严格档 oxlint（typeAware + sonarjs；与 CI typecheck job 同口径，本地收尾与 typecheck 同跑）
 node checks/smoke/gates.e2e.ts --gate=<改的门禁>    # 门禁自测（keyless：临时副本注入回归经真实 verify 入口点名报红 + 零注入对照组；**日常改门禁只跑该门禁的案例**；--case=<id> 再收窄；省略两个 flag = 全量 = 发布/nightly 档）
 node tools/record/render-overlay.ts            # 生成物：从 pack 渲染 tools/record/research.overlay.yml（改 pack 后必跑，且**必须先于 L1**）
 source tools/env.sh                     # ⚠ 双 home + 裸 dsh 拦截（DSH_HOME=runtime/harness-home）；下列 L1/L2 必须先 source，否则脚本自拒 exit 2

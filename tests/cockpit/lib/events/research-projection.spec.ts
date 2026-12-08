@@ -1,4 +1,4 @@
-// research-projection.spec.mjs — Host sessionProjections 纯增量折算与 Hub 会话归属反查单测。
+// research-projection.spec.ts — Host sessionProjections 纯增量折算与 Hub 会话归属反查单测。
 // 覆盖：空流 / 非研究事件引用保持(Object.is) / 立项预检抑制 / HITL1&2 挂起与应答 / timed pending /
 // 交付迁移 / 畸形与截断容错 / 重放幂等 / Hub 同 slug + cwd 归属解析与孤立归档负例。
 import { test } from 'vitest'

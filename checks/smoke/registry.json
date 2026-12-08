@@ -121,7 +121,7 @@
   },
   "cockpit-locale.entry.ts": {
     "tier": "dev-only",
-    "reason": "en locale overlay + 真浏览器；专守 S30 真实 CSS 宽度/截断几何断言（S29 单数计数已下沉至 cockpit-truth-matrix.spec.mjs）",
+    "reason": "en locale overlay + 真浏览器；专守 S30 真实 CSS 宽度/截断几何断言（S29 单数计数已下沉至 cockpit-truth-matrix.spec.ts）",
     "cost": "medium",
     "uniqueClaim": "观察面英文真实浏览器几何断言：主 tab 完整可读（scrollWidth ≤ clientWidth，jsdom 无法度量）+ 零 pageerror",
     "oracle": [

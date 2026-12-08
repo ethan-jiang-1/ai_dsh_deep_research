@@ -1,4 +1,4 @@
-// exploratory-overlay.spec.mjs — 探索 overlay 组装器与资源清理生命周期状态机单测（keyless）。
+// exploratory-overlay.spec.ts — 探索 overlay 组装器与资源清理生命周期状态机单测（keyless）。
 import { test } from 'vitest'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'

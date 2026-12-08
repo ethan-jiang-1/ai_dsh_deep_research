@@ -1,4 +1,4 @@
-// research-sidebar.spec.mjs — 研究侧栏薄壳（sidebar + shell.leading）与三段式参谋台（sidebar.workspaces）行为回归。
+// research-sidebar.spec.ts — 研究侧栏薄壳（sidebar + shell.leading）与三段式参谋台（sidebar.workspaces）行为回归。
 //
 // 验证面：
 //   ① ResearchSidebarShell：渲染「新研究」主钮（非「新会话」）、双语切换、折叠态 rail 与面板导航；

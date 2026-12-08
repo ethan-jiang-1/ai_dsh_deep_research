@@ -1,4 +1,4 @@
-// brief-view.spec.mjs — BriefView / FinalToolbar / ResearchFinalTab 简报总览、16:9 演示、证据联动与 HTML 导出回归。
+// brief-view.spec.ts — BriefView / FinalToolbar / ResearchFinalTab 简报总览、16:9 演示、证据联动与 HTML 导出回归。
 import { afterEach, test, vi } from 'vitest'
 import assert from 'node:assert/strict'
 import { createElement } from 'react'

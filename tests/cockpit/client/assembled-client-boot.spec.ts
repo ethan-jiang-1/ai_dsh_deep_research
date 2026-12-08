@@ -1,4 +1,4 @@
-// assembled-client-boot.spec.mjs — 构建产物级 jsdom 整壳装配与 HMR 回归（Round-1 件 ⑤ + Round-2 Batch 2 件 ①B）。
+// assembled-client-boot.spec.ts — 构建产物级 jsdom 整壳装配与 HMR 回归（Round-1 件 ⑤ + Round-2 Batch 2 件 ①B）。
 //
 // 范本：vendor/dsh/apps/web/tests/assembled-boot.ts（零 Vitest 精简版，直跑 node:test + tsx）。
 // 证明面（填补 browser-plugin.spec 直接 import TypeScript 源码与真实浏览器加载 tsdown 打包物之间的鸿沟）：

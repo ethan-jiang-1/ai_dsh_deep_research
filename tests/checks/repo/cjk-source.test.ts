@@ -1,4 +1,4 @@
-// cjk-source.spec.mjs — client/lib 源码里的「UI 中文硬编码」扫描守卫（BUG-055 的失败类）。
+// cjk-source.test.ts — client/lib 源码里的「UI 中文硬编码」扫描守卫（BUG-055 的失败类）。
 //
 // 为什么存在：字典与 `t()` 在位，不等于覆盖——任何组件都能绕过字典写死中文；渲染断言只覆盖
 // 能静态渲染的视图，配置/终稿页签因 primitives 的 CSS 模块无法直渲。本文件用 TS AST 扫

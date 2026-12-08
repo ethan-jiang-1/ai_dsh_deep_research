@@ -1,11 +1,11 @@
-// language-discipline.ts — 全仓语言宪法与「零新增 .mjs/.js/.cjs/.sh」停血守卫核。
+// language-discipline.ts — 全仓语言宪法与「零新增 .mjs/.js/.cjs/.sh ∪ 无后缀 shebang」停血守卫核。
 //
 // 契约正本 = docs/contracts/code-discipline.md：
 // - 永久闭集例外（Class A/B）必须逐个登记在 PERMANENT_EXCEPTIONS 且真实在位（scripts/doctor.mjs ≤ 10 行）；
 // - ts-02 已核销临时例外 #1（存量测试），ts-03 已核销临时例外 #2（存量维护脚本）：
 //   两份只减不增过渡清单（language-legacy-tests.json / language-legacy-scripts.json）双双退役禁驻；
 // - tests/** 下严禁任何 .mjs/.js/.cjs/.sh；未登记脚本或复活过渡清单同样判红。
-import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { closeSync, existsSync, openSync, readdirSync, readFileSync, readSync } from 'node:fs';
 import { join, relative, resolve, sep } from 'node:path';
 
 /** 永久闭集例外（Class A 运行时宿主壳 / 内容模板 + Class B POSIX Shell / CJS 预载脚本）。 */
@@ -22,6 +22,7 @@ export const PERMANENT_EXCEPTIONS = new Set([
   'tools/channel/boot-run-body.sh',
   'tools/channel/boot-run.sh',
   'tools/env.sh',
+  'tools/hooks/pre-commit',
 ]);
 
 /** 已退役的两份过渡清单：盘上重现即红（防复活）。 */
@@ -31,7 +32,22 @@ export const DOCTOR_FORWARDER_PATH = 'packages/deep-research-pack/scripts/doctor
 export const DOCTOR_FORWARDER_MAX_LINES = 10;
 
 const SCRIPT_EXT_RE = /\.(?:[cm]?js|sh)$/i;
-const SKIP_DIR_NAMES = new Set(['.git', 'node_modules']);
+
+/** 无扩展名可执行脚本的识别：只认 shebang 首行（`tools/hooks/pre-commit` 这类钩子）。 */
+function hasShebang(abs: string): boolean {
+  let fd: number | undefined;
+  try {
+    fd = openSync(abs, 'r');
+    const head = Buffer.alloc(2);
+    const n = readSync(fd, head, 0, 2, 0);
+    return n === 2 && head.toString('utf8') === '#!';
+  } catch {
+    return false;
+  } finally {
+    if (fd !== undefined) closeSync(fd);
+  }
+}
+const SKIP_DIR_NAMES = new Set(['.git', 'node_modules', '.pnpm-store', '.pi']);
 const SKIP_REL_PREFIXES = [
   'vendor/',
   'runtime/',
@@ -60,8 +76,9 @@ function collectScriptFiles(scanRoot: string): { files: string[]; symlinks: stri
       }
       if (ent.isDirectory()) {
         walk(abs);
-      } else if (ent.isFile() && SCRIPT_EXT_RE.test(ent.name)) {
-        files.push(rel);
+      } else if (ent.isFile()) {
+        const extensionless = !ent.name.includes('.');
+        if (SCRIPT_EXT_RE.test(ent.name) || (extensionless && hasShebang(abs))) files.push(rel);
       }
     }
   };
@@ -71,7 +88,7 @@ function collectScriptFiles(scanRoot: string): { files: string[]; symlinks: stri
 }
 
 /**
- * 校验仓库内全部 `.mjs`/`.js`/`.cjs`/`.sh` 文件是否严格收口在永久闭集例外内
+ * 校验仓库内全部 `.mjs`/`.js`/`.cjs`/`.sh` 与无后缀 shebang 脚本是否严格收口在永久闭集例外内
  * （ts-03 起两份过渡只减不增清单已核销退役，不再是合法落点）。
  * @param scanRoot 仓库根目录或临时测试根目录。
  * @returns 违例描述数组（空数组表示通过）。

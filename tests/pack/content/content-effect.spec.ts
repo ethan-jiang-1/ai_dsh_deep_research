@@ -1,4 +1,4 @@
-// content-effect.spec.mjs — 内容注入行挂载真实 DSH Cordis Context（D60 / R4 从手写 fake ctx 升级为真原语）。
+// content-effect.spec.ts — 内容注入行挂载真实 DSH Cordis Context（D60 / R4 从手写 fake ctx 升级为真原语）。
 import { test } from 'vitest'
 import assert from 'node:assert/strict'
 import { Context } from '../../../vendor/dsh/vendor/cordis/src/index.ts'

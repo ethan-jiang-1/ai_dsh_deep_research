@@ -1,4 +1,4 @@
-// brief-deck.spec.mjs — 视觉简报 JSON契约（brief-schema）+ 独立 HTML Deck 渲染器（deck-html）+ briefTargetOf 守卫。
+// brief-deck.spec.ts — 视觉简报 JSON契约（brief-schema）+ 独立 HTML Deck 渲染器（deck-html）+ briefTargetOf 守卫。
 import { test } from 'vitest'
 import assert from 'node:assert/strict'
 import {

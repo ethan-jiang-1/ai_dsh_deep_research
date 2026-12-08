@@ -168,7 +168,7 @@ outputs; the ignored paths are documented in [`.gitignore`](.gitignore).
   not substitute for each other; see [`docs/testing.md`](./docs/testing.md).
 - The iteration unit is a vertical round: thinnest end-to-end path first, then widen. Multi-step
   work is expressed in a plan and todos, not in a batch of unrelated edits.
-- Tests use `node:test` + `node:assert`; there is no test framework.
+- Tests run on Vitest 4 and keep `node:assert/strict` assertions.
 - Changes that carry a durable decision also need a Note under `notes/` (see
   [`notes/AGENTS.md`](notes/AGENTS.md)).
 - New gates and contract tests need a failing proof before they turn green; see

@@ -1,4 +1,4 @@
-// method-library-tool-hmr.spec.mjs — `method-library-tool` 的注册生命周期（DSH 台阶三「Every registry gets an
+// method-library-tool-hmr.spec.ts — `method-library-tool` 的注册生命周期（DSH 台阶三「Every registry gets an
 // HMR-safety test」的本仓落点）。
 //
 // 为什么缺它是一处真缺口：该插件向**两个**注册表各写贡献——`ctx.sessionProjections.register`（1 条投影）

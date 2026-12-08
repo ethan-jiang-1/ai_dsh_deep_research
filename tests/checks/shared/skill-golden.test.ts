@@ -1,4 +1,4 @@
-// skill-golden.test.mjs — skill 正文 sha256 金标准（BUG-258）。
+// skill-golden.test.ts — skill 正文 sha256 金标准（BUG-258）。
 //
 // 负例留证 2026-11-18：BUG-258 / BUG-290 / BUG-293——改任一 SKILL.md 正文 → 本测试红（快照 B 只比 catalog，抓不到）；
 // 还原 → 绿；金标准为空 → 红（防空语料）。

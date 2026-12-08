@@ -1,4 +1,4 @@
-// cross-panel-state-machine.spec.mjs — M3 ③ 侧栏 × ResearchHubPanel × 快捷键 跨面板工作区/归档/离页交错状态机属性测试。
+// cross-panel-state-machine.spec.ts — M3 ③ 侧栏 × ResearchHubPanel × 快捷键 跨面板工作区/归档/离页交错状态机属性测试。
 //
 // 装配真 `vendor/dsh` `LayoutController` + `SlotRegistry` + `LocaleRuntime`（dsh-client-bench-helpers.ts），
 // 用 fast-check 交错执行：selectWorkspace / deleteWorkspace / openHub / setHubDirty / backToChat /

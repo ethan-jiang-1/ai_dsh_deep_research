@@ -56,7 +56,7 @@ const STRUCTURED_CALL_NAMES = new Set(['mkdtempSync', 'structuredClone', 'queryS
 const STRUCTURED_NEW_NAMES = new Set(['Function', 'AbortController', 'EventEmitter'])
 const STRUCTURED_ENV_PROPS = new Set(['argv', 'staged', 'seq', 'freeMB', 'load1', 'cpuCount'])
 
-/** 递归列出默认发现面的测试文件（tests 下的 *.spec.mjs + tests/checks/<owner>/*.test.mjs；跳过 fixtures/_tmp）。 */
+/** 递归列出默认发现面的测试文件（tests 下的 *.spec.ts + tests/checks/<owner>/*.test.ts；跳过 fixtures/_tmp）。 */
 export function listTestFiles(root: string): string[] {
   const out: string[] = []
   const walk = (dir: string, rel: string): void => {

@@ -2,7 +2,7 @@
 //
 // 从 clean-room.ts 拆出：安装矩阵本身要起子进程（smoke 档），但「仓外 home / 版本在合同内 /
 // 从安装位置解析不落仓根」这些判断是纯的（fs + createRequire，无 spawn）——keyless 回归可以直接钉
-// 它们（clean-room-policy.test.mjs），spawn 行为只在真入口跑（test-surface 的 SMOKE_ONLY 登记 = harness/clean-room）。
+// 它们（clean-room-policy.test.ts），spawn 行为只在真入口跑（test-surface 的 SMOKE_ONLY 登记 = harness/clean-room）。
 import { existsSync, realpathSync } from 'node:fs'
 import type { ChildProcess } from 'node:child_process'
 import { createRequire } from 'node:module'

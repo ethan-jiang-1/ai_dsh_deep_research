@@ -1,4 +1,4 @@
-// docs-reference.test.mjs — docs/reference 生成物确定性、新鲜度与 commands.md 双向校验（keyless 纯 fs）。
+// docs-reference.test.ts — docs/reference 生成物确定性、新鲜度与 commands.md 双向校验（keyless 纯 fs）。
 //
 // 反证（红先行）：在临时副本中破坏生成物正文或删除 commands.md 一条脚本行 → 判据必红；
 // 补齐/重生成 → 绿。真实仓库合同由本测试与 verify 门禁双守。

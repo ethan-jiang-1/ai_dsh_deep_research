@@ -1,4 +1,4 @@
-// smoke-registry.test.mjs — 每个 smoke 的 CI 归属必须显式（2026-11-03 第 14 轮审计）。
+// smoke-registry.test.ts — 每个 smoke 的 CI 归属必须显式（2026-11-03 第 14 轮审计）。
 //
 // 反证：新增一个 checks/smoke/*.mjs 不登记 registry → 本文件红；把 registry 标 ci 的件从
 // ci.yml 删掉 → 红；dev-only 不写理由 → 红。这样“新 smoke 永久不跑”不再能静默发生。

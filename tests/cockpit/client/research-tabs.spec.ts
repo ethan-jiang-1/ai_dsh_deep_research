@@ -1,4 +1,4 @@
-// research-tabs.spec.mjs — 状态/图谱页签的 keyless 静态渲染（react-dom/server）。
+// research-tabs.spec.ts — 状态/图谱页签的 keyless 静态渲染（react-dom/server）。
 //
 // 覆盖边界：两页签在没有数据时的空态壳与机器标记；配置/终稿页签依赖 primitives 的 CSS 模块
 // （Modal / MarkdownText），tsx 测试加载器无法解析 .css，故其组件行为归 client-load 真机档。

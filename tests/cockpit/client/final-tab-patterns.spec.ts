@@ -1,4 +1,4 @@
-// final-tab-patterns.spec.mjs — 「终稿」页签认领 glob 的形态合同（2026-11-03 实红回归）。
+// final-tab-patterns.spec.ts — 「终稿」页签认领 glob 的形态合同（2026-11-03 实红回归）。
 //
 // 事故形态：点状态页 ⑤「读终稿」→ 右栏开出 vendor 文档预览、页签标题 `v1.md`，
 // 终稿页签的版本切换/静音条/折叠块/滚动口全缺。根因：vendor `tab-registry` 对**不含 `:`**

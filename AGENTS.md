@@ -45,7 +45,7 @@ DSH Deep Research 插件：唯一自写包 [`packages/deep-research-pack`](packa
 | Fresh clone 首跑 | `git submodule update --init vendor/dsh && pnpm install && source tools/env.sh` | 装依赖 + 隔离双 home（`DSH_HOME=runtime/harness-home`）+ 激活 `pre-commit` + 拦截裸 `dsh`（口径 = guides/dev-loop.md §2） |
 | 构建 vendor 产物 | `bash tools/build/vendor-build.sh` | L1 / L2 / `pnpm typecheck` / `pnpm dsh` / run 通道前置（L0 不需要；换 pin 加 `--clean`） |
 | L0 结构与回归 | `pnpm verify && pnpm test` | keyless，每次收尾必跑（`test` = `test:spec` + `test:checks`；`docs:gen` / `docs:check` 刷新参考生成物） |
-| 类型与静态检查 | `pnpm typecheck && pnpm lint && pnpm release:check` | `typecheck` 需 vendor 产物；`lint` 跑 oxlint；`release:check` 验版本/tag 一致性 |
+| 类型与静态检查 | `pnpm typecheck && pnpm lint:type-aware && pnpm lint && pnpm release:check` | `typecheck` 与全量严格档 `lint:type-aware` 需 vendor 产物（CI `typecheck` job 同口径）；`lint` = 极速档别名；`release:check` 验版本/tag 一致性 |
 | 启动研究 run 通道 | `node tools/channel/run-driver.ts up` | 自 `source`；固定次序 profile → `plugin add` → `dsh --profile` → 工作区；勿手起 `dsh`（操作 = [run-ops.md](docs/guides/run-ops.md)） |
 
 **意图鉴别**：「启动/起一下/给我看看这个插件」= 上表那一行（本仓研究通道，一条命令出 URL，host 漂移自愈），不是 harness 的插件装卸面（`plugin_manager` / Cordis 插件技能管的是当前 profile 的插件条）；加载细节 = [running-a-research-run](.agents/skills/running-a-research-run/SKILL.md) §1。

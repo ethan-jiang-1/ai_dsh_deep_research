@@ -1,4 +1,4 @@
-// no-unknown-casts.test.mjs — tests/**/*.ts{,x} 中 `as unknown` / `<unknown>` 词法指纹棘轮。
+// no-unknown-casts.test.ts — tests/**/*.ts{,x} 中 `as unknown` / `<unknown>` 词法指纹棘轮。
 //
 // 负例留证 2026-12-07：在临时测试树中注入 4 类 `unknown` 强转（`as unknown` / `as (unknown)` /
 // `as string | unknown` / `<unknown>x`）及「代码已删除但基线未清理」的过期条目均必红；精确匹配基线且不含

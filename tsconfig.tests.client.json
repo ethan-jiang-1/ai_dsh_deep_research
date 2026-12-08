@@ -5,8 +5,6 @@
     "jsx": "react-jsx",
     "incremental": true,
     "tsBuildInfoFile": "./runtime/tmp/tsbuildinfo/tests-client.tsbuildinfo",
-    "allowJs": true,
-    "checkJs": false,
     "allowImportingTsExtensions": true,
     "rewriteRelativeImportExtensions": false,
     "skipLibCheck": true,

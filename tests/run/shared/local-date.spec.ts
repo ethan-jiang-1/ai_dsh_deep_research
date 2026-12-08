@@ -1,4 +1,4 @@
-// local-date.spec.mjs — 人读日期行的本地口径契约（BUG-017 正修的测试资产，先红后绿）。
+// local-date.spec.ts — 人读日期行的本地口径契约（BUG-017 正修的测试资产，先红后绿）。
 // 纪律同源 = 研究手册「日期最小契约：先跑 bash date」：人读日期 = 系统本地日；
 // UTC ISO slice 在本地 00:00–08:00 窗口差一天（mcp-hosts 归档实证：HITL2 代答行日期
 // 早于 HITL1 定稿，append-only 次序破坏）。机器比较用的时间戳保持 UTC ISO，不走本 helper。

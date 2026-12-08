@@ -1,4 +1,4 @@
-// run-property.spec.mjs — src/lib/run 核心折算纯函数的 fast-check 属性与蜕变测试。
+// run-property.spec.ts — src/lib/run 核心折算纯函数的 fast-check 属性与蜕变测试。
 //
 // 归属：住 tests/cockpit/lib/run/，只依赖 src/lib/run/* 与 fast-check（遵守 pack-mirror）。
 // 覆盖边界：
