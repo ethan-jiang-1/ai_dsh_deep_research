@@ -315,7 +315,7 @@
 .tocSubItemL3 {
   padding-left: 24px;
   font-size: 11px;
-  color: var(--dsw-alias-label-tertiary);
+  color: var(--dsw-alias-label-secondary);
 }
 
 .claimsFullscreenWrap {
@@ -571,7 +571,7 @@
 
 .studioEvidencePath {
   font-size: 11px;
-  color: var(--dsw-alias-label-tertiary);
+  color: var(--dsw-alias-label-secondary);
   word-break: break-all;
 }
 

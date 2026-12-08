@@ -6,6 +6,9 @@
 
 | Bug | 标题 | 修复 commit | 日期 |
 |---|---|---|---|
+| [BUG-768](BUG-768-builtin-method-two-step-loop.md) | 内置方法一次点击直接进访谈 | （BUG-727…770 第五轮 P2 收口） | 2026-12-09 |
+| [BUG-769](BUG-769-studio-meta-contrast-371.md) | 证据路径/TOC L3 小字对比度 | （BUG-727…770 第五轮 P2 收口） | 2026-12-09 |
+| [BUG-770](BUG-770-defaults-select-clipped.md) | 项目默认 select 宽度 190px | （BUG-727…770 第五轮 P2 收口） | 2026-12-09 |
 | [BUG-763](BUG-763-claims-filter-resets-on-view-switch.md) | 核查清单筛选跨视图保持 | （BUG-727…767 第五轮探索收口） | 2026-12-09 |
 | [BUG-764](BUG-764-receipt-invalid-detail-missing.md) | delivered.json 非法/空/读失败明细 | （BUG-727…767 第五轮探索收口） | 2026-12-09 |
 | [BUG-765](BUG-765-plan-invalid-detail-missing.md) | plan invalid/empty 明细 | （BUG-727…767 第五轮探索收口） | 2026-12-09 |

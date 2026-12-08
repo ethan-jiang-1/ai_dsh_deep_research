@@ -54,11 +54,17 @@ Status: implemented
 ## 续批二（2026-12-09 第三轮）
 
 - 收口最后 4 张 P1：`BUG-735` 文件树 final.md 重复终稿页签（新增 `final-tab-dedupe` 按 session+run 归并，openTabs 订阅去重）、`BUG-742` 方法编辑脏草稿的 Escape 守卫（capture 阶段先过 leaveStatus）、`BUG-743` 无 researchRun 投影的 lead 会话进入「研究档案识别中」pending 区而非其他对话、`BUG-756` 分屏引用 `preferNewPane:isFullscreen` 不再二次拆分报告列。
-- 当前：41 张卡；40 张 P0/P1 已修归档；1 张 P2（`BUG-748`）证据不足挂起；P1 清零。
+- 当前：44 张卡；40 张 P0/P1 + 3 张 P2（768/769/770）已修归档；1 张 P2（`BUG-748`）证据不足挂起。
 - 验证：`pnpm test`、`verify`、`typecheck`、`lint:type-aware` 全绿；live 文件树点 final.md 两次只剩一个终稿页签（`files3` afterFinal2 单 tab）。
 
 ## 收口（2026-12-09 第四轮）
 
 - 补齐最后 5 张 P1：`BUG-763` 核查清单筛选跨视图保持、`BUG-764` delivered.json 非法/空/读失败三态明细、`BUG-765` plan invalid/empty notice 明细、`BUG-766` plan 非法时移除矛盾「计划版本未知」、`BUG-767` 390 分屏 EN 原生 Status 页签短标题。
-- 计数达成：`BUG-727`–`BUG-767` 共 **41 张**；**40 张 P0/P1 全部修复归档**；1 张 P2（`BUG-748`）复核不计入 P1 目标。P1 活跃 = 0。
+- 计数：`BUG-727`–`BUG-770` 共 **44 张**；**40 张 P0/P1 + 3 张 P2 修复归档**；1 张 P2（`BUG-748`）证据不足挂起。P1 活跃 = 0。
 - 验证：`pnpm test` / `verify` / `typecheck` / `lint:type-aware` 全绿；`cockpit-locale` 8/8；live 终稿工具栏 1024 短标签、文件树终稿单 tab、390 抽屉 padding 72px / 复制路径 84px 均有实测证据。
+
+## P2 追加（2026-12-09）
+
+- `BUG-768` 内置方法「以此为基础开始」从两次点击收为一次（直接 `startBuiltinSource` 进访谈预填）；`BUG-769` 证据路径/TOC L3 11px 小字由 tertiary 改 secondary；`BUG-770` 项目默认 select 150→190px，选中值完整可读。
+- `BUG-748` 仍为 P2 挂起：正常 `session-*` 空白 350 首屏品牌标题实测 y=24 可见，原证据与 method-coach/tooltip 混淆，属证据不足而非已确认缺陷。
+- 未立卡的 P2 笔记：claim“查看依据”滚动位置、export icon-only 触屏 tooltip、Hub 重开固定 Runs tab；均记录在 `runtime/exploratory/findings/`，未纳入本轮修复承诺。

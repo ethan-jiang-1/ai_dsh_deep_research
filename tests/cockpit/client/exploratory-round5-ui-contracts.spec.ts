@@ -1,3 +1,6 @@
+// 负例留证 2026-12-09：BUG-770——默认 select 150px 裁掉选项文本；红配方：改回 150px → 本例红。
+// 负例留证 2026-12-09：BUG-769——证据路径/TOC L3 11px 对比度 3.71；红配方：改回 tertiary → 本例红。
+// 负例留证 2026-12-09：BUG-768——内置方法开始要两次点击；红配方：applyBuiltinReference 改回 setWorkbenchStage(source) → 本例红。
 // 负例留证 2026-12-09：BUG-767——390 分屏 EN 原生 Status 页签裁成 Stat；红配方：删 tabStatusShort 分支 → 本例红。
 // 负例留证 2026-12-09：BUG-766——plan 非法同时显示「计划版本未知」；红配方：恢复 statusPlanVersionUnknown 行 → 本例红。
 // 负例留证 2026-12-09：BUG-765——plan 非法只显示「计划文件非法」无明细；红配方：删 detailKey → 本例红。
@@ -203,4 +206,24 @@ test('BUG-767 390 分屏 EN 原生 Status 页签用短标题，不再裁成 Stat
   assert.match(apply, /innerWidth < 480/)
   const en = read('packages/deep-research-pack/src/client/locales/en.ts')
   assert.match(en, /tabStatusShort: 'Info'/)
+})
+
+test('BUG-768 内置方法「以此为基础开始」直接进访谈，不再二次落到 source 选择', () => {
+  const state = read('packages/deep-research-pack/src/client/method-library/useDraftState.ts')
+  const start = state.indexOf('const applyBuiltinReference')
+  const end = state.indexOf('const startBlank', start)
+  const fn = state.slice(start, end)
+  assert.match(fn, /startBuiltinSource\(/)
+  assert.doesNotMatch(fn, /setWorkbenchStage\('source'\)/)
+})
+
+test('BUG-769 证据路径与 TOC L3 小字对比度用 secondary 令牌', () => {
+  const css = read('packages/deep-research-pack/src/client/research-final/ResearchFinalTab.module.css')
+  assert.match(css, /\.studioEvidencePath \{[^}]*color: var\(--dsw-alias-label-secondary\)/s)
+  assert.match(css, /\.tocSubItemL3 \{[^}]*color: var\(--dsw-alias-label-secondary\)/s)
+})
+
+test('BUG-770 项目默认 select 宽度不再把「自动（由 Lead 判断）」截成省略号', () => {
+  const css = read('packages/deep-research-pack/src/client/defaults/defaults.module.css')
+  assert.match(css, /\.controlFixed \{[^}]*flex: 0 1 190px/s)
 })

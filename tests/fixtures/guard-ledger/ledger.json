@@ -4946,6 +4946,30 @@
       "oracleType": "canonical",
       "status": "closed",
       "redRecipe": "删 tabStatusShort 分支 → BUG-767 用例红"
+    },
+    {
+      "id": "BUG-768",
+      "mechanism": "内置方法「以此为基础开始」直接进入访谈并预填",
+      "guard": "tests/cockpit/client/exploratory-round5-ui-contracts.spec.ts",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "改回 setWorkbenchStage(source) → BUG-768 用例红"
+    },
+    {
+      "id": "BUG-769",
+      "mechanism": "证据路径/TOC L3 11px 小字用 secondary 对比度",
+      "guard": "tests/cockpit/client/exploratory-round5-ui-contracts.spec.ts",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "改回 tertiary → BUG-769 用例红"
+    },
+    {
+      "id": "BUG-770",
+      "mechanism": "项目默认 select 宽度 190px，选项文本不裁",
+      "guard": "tests/cockpit/client/exploratory-round5-ui-contracts.spec.ts",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "改回 150px → BUG-770 用例红"
     }
   ]
 }
