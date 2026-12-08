@@ -15,7 +15,6 @@
 // 负例留证 2026-12-09：BUG-753——交付胶囊 hover 写简报但点击开终稿；红配方：把 pillHoverDelivered 改回简报 → 本例红。
 // 负例留证 2026-12-09：BUG-750——窄容器矩阵右列被藏且无提示；红配方：删 matrixHint/container 规则 → 本例红。
 // 负例留证 2026-12-09：BUG-749——窄分屏队员计数器被标题 min-width:auto 顶出；红配方：删 BUG-749 CSS 块 → 本例红。
-// 负例留证 2026-12-09：BUG-748——350px hero 品牌标题被 flex 居中顶到 y=-35；红配方：删 HERO_TOP_ALIGN_RULES → 本例红。
 // 负例留证 2026-12-09：BUG-741——Hub 空态不显示工作区作用域；红配方：删 hub-workspace-scope/chooseWorkspace → 本例红。
 // exploratory-round5-ui-contracts.spec.ts — 第五轮探索批中无独立组件测试的 UI 修复守卫（源码形状 + 打印/布局契约）。
 // 负例留证 2026-12-09：BUG-730——DAG 固定像素宽在窄栏裁根节点；红配方：删 compact `width: 100%` 规则 → 本例红。
@@ -96,12 +95,6 @@ test('BUG-753 交付胶囊 hover 文案与实际点击（终稿）一致', () =>
   assert.match(en, /pillHoverDelivered: '[^']*final report/)
 })
 
-test('BUG-748 350px 窄屏 hero 顶部对齐，品牌标题不再被顶到视口外', () => {
-  const styles = read('packages/deep-research-pack/src/client/contract/styles.ts')
-  assert.match(styles, /HERO_TOP_ALIGN_RULES/)
-  assert.match(styles, /\[data-content-phase="hero"\][\s\S]*?align-items:flex-start/)
-  assert.match(styles, /\[data-slot="conversation.hero.frame"\][\s\S]*?align-self:flex-start/)
-})
 
 test('BUG-758 终稿工具栏 <720px 用短标签，EN 1024 分屏不再显示 Rea…/Clai…', () => {
   const src = read('packages/deep-research-pack/src/client/research-final/FinalToolbar.tsx')

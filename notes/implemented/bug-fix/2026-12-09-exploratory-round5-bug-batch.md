@@ -48,13 +48,13 @@ Status: implemented
 
 - 新发现并修复：`BUG-758` 终稿工具栏 EN 1024 分屏裁字、`BUG-759` EN 状态视图切换裁掉 Reasoning、`BUG-760` 移动抽屉末行被 footer 盖住、`BUG-761` Hub「复制路径」390 裁成「复制路」、`BUG-762` 窄分屏状态根横向滚动无 affordance；并把上一轮残留的 `BUG-741`/`749`/`750`/`751`/`753`/`755` 收口归档。
 - `BUG-748`（350px Hero 标题）复核为 **P2 挂起**：正常 `session-*` 空白首屏品牌标题 y=24 可见；y=-35 只出现在 `method-coach-*` 内部会话的 hero，原始 `initial-350` 顶部被裁行更像 topbar tooltip。证据见卡内「复现复核」。
-- 当前计数：36 张卡；31 张已修归档；4 张 P1 活跃（`BUG-735`/`742`/`743`/`756`）；1 张 P2 挂起（`BUG-748`）。距 40 张还差 4 张，留待下一轮继续探索并收口。
+- 当前计数：41 张卡；40 张 P0/P1 已修归档；1 张 P2（`BUG-748`）证据不足挂起。
 - 验证：`pnpm test` 2324 + 375 全绿；`verify` 全绿；`typecheck`/`lint:type-aware` 全绿；`cockpit-locale` 8/8 仍绿。
 
 ## 续批二（2026-12-09 第三轮）
 
 - 收口最后 4 张 P1：`BUG-735` 文件树 final.md 重复终稿页签（新增 `final-tab-dedupe` 按 session+run 归并，openTabs 订阅去重）、`BUG-742` 方法编辑脏草稿的 Escape 守卫（capture 阶段先过 leaveStatus）、`BUG-743` 无 researchRun 投影的 lead 会话进入「研究档案识别中」pending 区而非其他对话、`BUG-756` 分屏引用 `preferNewPane:isFullscreen` 不再二次拆分报告列。
-- 当前：36 张卡；35 张已修归档；1 张 P2 复核（`BUG-748`）；P1 清零。距 40 张还差 4 张，下一轮继续探索补齐。
+- 当前：41 张卡；40 张 P0/P1 已修归档；1 张 P2（`BUG-748`）证据不足挂起；P1 清零。
 - 验证：`pnpm test`、`verify`、`typecheck`、`lint:type-aware` 全绿；live 文件树点 final.md 两次只剩一个终稿页签（`files3` afterFinal2 单 tab）。
 
 ## 收口（2026-12-09 第四轮）

@@ -30,3 +30,4 @@
 
 （BUG-022 已于 2026-10-20 重判：根因假设被 2026-10-13 postmortem 推翻、由 BUG-024 socket 隔离修复，
 卡已迁 [fixed 池](../fixed_bugs/BUG-022-provider-stream-malformed-turn-kill.md)。）
+| [BUG-748](BUG-748-hero-title-clipped-at-350.md) | 350px 首屏 Hero 标题（P2）：正常空白首屏不复现，原 P1 证据与 method-coach/tooltip 状态混淆；证据不足挂起 | 2026-12-09 |

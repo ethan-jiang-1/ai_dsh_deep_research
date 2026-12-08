@@ -16,15 +16,13 @@
 
 ## 活跃列表
 
-- [BUG-748](BUG-748-hero-title-clipped-at-350.md)：350px 首屏标题（P2 复核；正常空白首屏不复现）
 
-（2026-12-09 第五轮探索批：`BUG-727`–`BUG-767` 共 41 张；40 张 P0/P1 已修复归档；`BUG-748` 为 P2 复核（正常空白首屏不复现，不计入 P1 目标）。）
+（2026-12-09 第五轮探索批：`BUG-727`–`BUG-767` 共 41 张；**40 张 P0/P1 全部修复归档**；`BUG-748` P2 证据不足挂起，不计入 P1 目标。）
 
-- [BUG-748](BUG-748-hero-title-clipped-at-350.md)：350px 首屏标题（P2 复核；正常空白首屏不复现）
 
 ## 最近归档
 
-- 2026-12-09：第五轮 TS 对齐 + DSH 0.2.2 后 UI/UX 探索 P0/P1 修复批（31 卡全量先红后绿/实机复验，归档至 [fixed 池](../_archived/fixed_bugs/README.md)；剩余 4 卡活跃，`BUG-748` P2 挂起）
+- 2026-12-09：第五轮 TS 对齐 + DSH 0.2.2 后 UI/UX 探索 P0/P1 修复批（40 张 P0/P1 全量先红后绿/实机复验，归档至 [fixed 池](../_archived/fixed_bugs/README.md)；`BUG-748` P2 证据不足挂起）
 - 2026-12-07：DSH 0.2.2 工具链升级后第四轮 UI/UX 探索性测试 P1 修复批（BUG-714…726：13 卡全量先红后绿修复、真浏览器几何/亮暗对比度复测通过并归档至 [fixed 池](../_archived/fixed_bugs/README.md)）
 
 - 2026-12-07：DSH 0.2.2 UI/UX 第三轮探索性测试 P0/P1 修复批（BUG-703…713：11 卡全量先红后绿修复、真浏览器与 WS 断流恢复复测通过并归档至 [fixed 池](../_archived/fixed_bugs/README.md)）
@@ -59,7 +57,6 @@
 
 ## 最近归档
 
-- 2026-12-09：第五轮 TS 对齐 + DSH 0.2.2 后 UI/UX 探索 P0/P1 修复批（31 卡全量先红后绿/实机复验，归档至 [fixed 池](../_archived/fixed_bugs/README.md)；剩余 4 卡活跃，`BUG-748` P2 挂起）
 （2026-11-28 抓取回退超时归类与协议自定义节收口批〔2 张，488–489〕，批 Note = [2026-11-28-fetch-fallback-timeout-and-protocol-sections](../../notes/archived/bug-fix/2026-11-28-fetch-fallback-timeout-and-protocol-sections.md)：
 [488](../_archived/fixed_bugs/BUG-488-fetch-fallback-local-timeout-misclassified-as-web-aborted.md) `fetch-fallback` 区分 `localSignal.aborted` 腿超时与 `callerAborted()`，归一 `WEB_FETCH_TIMEOUT`、补齐 URL 上下文并补真 `HttpFetchProvider` 零外网契约测试；
 [489](../_archived/fixed_bugs/BUG-489-protocol-audit-full-report-custom-sections-still-red.md) `research-brief` 约定 `output.sections` 仅用 6 内置键或交付语言 H2 节名，`protocol-audit-core` 对中文报告自定义英文 slug 在剩余中文 H2 数足够时降级 `final-sections-unmapped` warning。

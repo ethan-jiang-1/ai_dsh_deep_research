@@ -4794,14 +4794,6 @@
       "redRecipe": "删 hub-workspace-scope/chooseWorkspace → BUG-741 用例红"
     },
     {
-      "id": "BUG-748",
-      "mechanism": "350px 窄屏 hero 顶部对齐，品牌标题不被 flex 居中顶出视口",
-      "guard": "tests/cockpit/client/exploratory-round5-ui-contracts.spec.ts",
-      "oracleType": "canonical",
-      "status": "closed",
-      "redRecipe": "删 HERO_TOP_ALIGN_RULES → BUG-748 用例红"
-    },
-    {
       "id": "BUG-749",
       "mechanism": "窄分屏队员标题让位、计数器保持可达",
       "guard": "tests/cockpit/client/exploratory-round5-ui-contracts.spec.ts",
