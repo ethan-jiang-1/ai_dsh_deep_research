@@ -85,7 +85,7 @@ publisher: example.org
   },
 }
 
-test('ResearchFinalTab：切换核查清单视图、点击证据卡触发 preferNewPane 分屏打开，且 prefill 不自动提交', async () => {
+test('ResearchFinalTab：切换核查清单视图、非全屏点证据卡同 pane 打开（不二次分屏），且 prefill 不自动提交', async () => {
   const run = makeMaliciousRunSource({ tree: structuredClone(BUNDLE) })
   const openedResources: Array<{ addr: string; opts: Parameters<SidebarRightTabActions['openResource']>[1] }> = []
   const drafted: string[] = []
@@ -120,7 +120,7 @@ test('ResearchFinalTab：切换核查清单视图、点击证据卡触发 prefer
   fireEvent.click(evPill)
   assert.equal(openedResources.length, 1)
   assert.equal(openedResources[0]?.addr, 'dsh-resource://file/session/s1/drt_demo/evidence/e1.md')
-  assert.equal(openedResources[0]?.opts?.preferNewPane, true)
+  assert.equal(openedResources[0]?.opts?.preferNewPane, false, '非全屏/已在分屏：证据页签进同一 pane，不再压窄报告列')
 
   const triageBtn = [...(container.querySelector('details')?.querySelectorAll('button') ?? [])].find(b => b.textContent === zh.finalTriagePrefill)
   assert.ok(triageBtn !== undefined, '三种改法应含填入草稿按钮')

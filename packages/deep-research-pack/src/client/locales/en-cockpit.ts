@@ -396,6 +396,8 @@ export const enCockpit: Record<CockpitLocaleKey, string> = {
   sidebarSectionActive: 'In Progress',
   sidebarSectionReports: 'Reports',
   sidebarSectionOther: 'Other Chats',
+  sidebarSectionPending: 'Identifying research',
+  sidebarPendingHint: 'Waiting for the host researchRun projection; rows move to In progress / Reports when identified.',
   sidebarWaitScope: 'Scope ready · confirm to start',
   sidebarWaitReview: 'Draft ready · review brief',
   sidebarNoteScoping: 'Drafting research scope…',

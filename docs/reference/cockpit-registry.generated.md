@@ -18,6 +18,7 @@
 | `src/client/contract/delivery-watch.ts` | delivery-watch.ts — 交付监听：live present 指向终稿 → 打开终稿页签。 |
 | `src/client/contract/directory-browse.ts` | directory-browse.ts —— browse 能力下的目录选择（BUG-644）。 |
 | `src/client/contract/dsh-seam.ts` | client/dsh-seam.ts — 客户端与 DSH 宿主服务契约的唯一受审防腐缝层（Anti-Corruption Layer）。 |
+| `src/client/contract/final-tab-dedupe.ts` | final-tab-dedupe.ts —— 同一 run 的终稿页签只保留一个（BUG-735）。 |
 | `src/client/contract/hub-types.ts` | contract/hub-types — Hub 页签标识、外部切页请求与方法库离页守卫状态契约。 |
 | `src/client/contract/keys.ts` | 观察面 client 的 keyed 常量（唯一正本）。 |
 | `src/client/contract/lead-prompt.ts` | lead-prompt.ts — 管理指令发送（D25 期 1）：steer 优先、失败降级 queue，两态如实回执。 |

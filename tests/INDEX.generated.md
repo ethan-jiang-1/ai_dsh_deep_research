@@ -217,7 +217,7 @@
 | shared | `shared/version-range` | `tests/pack/scripts/presets.spec.ts`<br>`tests/pack/scripts/version-range.spec.ts` |
 | workspace | `workspace/research-defaults` | `tests/cockpit/client/research-commands-shortcuts.spec.ts`<br>`tests/cockpit/lib/events/research-references.spec.ts`<br>`tests/cockpit/lib/method-library/library-fold.spec.ts`<br>`tests/cockpit/lib/workspace/research-defaults-property.spec.ts`<br>`tests/cockpit/shared/client-pure-logic.spec.ts`<br>`tests/cockpit/shared/defaults-ui.spec.ts`<br>`tests/pack/defaults/defaults-command.spec.ts`<br>`tests/pack/defaults/defaults-effect.spec.ts`<br>`tests/pack/defaults/research-defaults.spec.ts` |
 | workspace | `workspace/runs-catalog` | `tests/cockpit/lib/workspace/runs-catalog.spec.ts` |
-| workspace | `workspace/sidebar-partition` | `tests/cockpit/client/research-bugs-640-656.spec.ts`<br>`tests/cockpit/client/research-sidebar.spec.ts`<br>`tests/cockpit/lib/workspace/sidebar-partition.spec.ts` |
+| workspace | `workspace/sidebar-partition` | `tests/cockpit/client/exploratory-round5-ui-contracts.spec.ts`<br>`tests/cockpit/client/research-bugs-640-656.spec.ts`<br>`tests/cockpit/client/research-sidebar.spec.ts`<br>`tests/cockpit/lib/workspace/sidebar-partition.spec.ts` |
 | workspace | `workspace/start-card` | `tests/cockpit/lib/workspace/start-card.spec.ts` |
 | workspace | `workspace/workspace-title` | `tests/cockpit/lib/workspace/workspace-title.spec.ts` |
 
@@ -235,6 +235,7 @@
 | contract | `contract/delivery-watch` | `tests/cockpit/client/delivery-watch.spec.ts`<br>`tests/cockpit/client/research-bugs-640-656.spec.ts` |
 | contract | `contract/directory-browse` | `tests/cockpit/client/host-capability-matrix.spec.ts`<br>`tests/cockpit/client/research-bugs-640-656.spec.ts`<br>`tests/cockpit/shared/research-bugs-657-679.spec.ts` |
 | contract | `contract/dsh-seam` | `tests/cockpit/client/cross-panel-state-machine.spec.ts`<br>`tests/cockpit/client/research-bugs-640-656.spec.ts`<br>`tests/cockpit/shared/research-bugs-657-679.spec.ts`<br>`tests/cockpit/shared/ui-perturbation-contract.spec.ts` |
+| contract | `contract/final-tab-dedupe` | `tests/cockpit/client/exploratory-round5-ui-contracts.spec.ts` |
 | contract | `contract/hub-types` | `tests/cockpit/client/research-commands-shortcuts.spec.ts`<br>`tests/cockpit/client/research-hub-panel.spec.ts`<br>`tests/cockpit/client/research-session-row.spec.ts` |
 | contract | `contract/keys` | `tests/cockpit/client/assembled-client-boot.spec.ts`<br>`tests/cockpit/client/browser-plugin.spec.ts`<br>`tests/cockpit/client/cross-panel-state-machine.spec.ts`<br>`tests/cockpit/client/final-tab-patterns.spec.ts`<br>`tests/cockpit/client/host-capability-matrix.spec.ts`<br>`tests/cockpit/client/preset-surface.spec.ts`<br>`tests/cockpit/client/research-bugs-640-656.spec.ts`<br>`tests/cockpit/client/research-sidebar.spec.ts`<br>`tests/cockpit/client/research-tabs.spec.ts`<br>`tests/cockpit/client/session-stream-store.spec.ts`<br>`tests/cockpit/shared/research-bugs-657-679.spec.ts`<br>`tests/cockpit/shared/ui-perturbation-contract.spec.ts`<br>`tests/vendor/slot-parity.vendor.spec.ts` |
 | contract | `contract/lead-prompt` | `tests/cockpit/shared/client-pure-logic.spec.ts` |

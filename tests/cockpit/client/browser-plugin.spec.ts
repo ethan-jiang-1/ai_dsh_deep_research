@@ -273,6 +273,8 @@ async function createBench({
     toggleExpanded: () => { rightExpanded = !rightExpanded },
     openTab: (kind: string, opts?: unknown) => { openedTabs.push({ kind, opts }) },
     openResource: (addr: string) => { openedResources.push(addr) },
+    openTabs: { getSnapshot: () => [], subscribe: () => () => {} },
+    close: () => {},
     toggleFullscreen: () => { fullscreenToggled += 1 },
   })
 

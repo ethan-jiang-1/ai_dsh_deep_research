@@ -135,6 +135,16 @@ export interface SidebarRightResourceHost {
   split?: (paneId?: never) => unknown
   /** 关闭指定页签（用于把同窗格既有状态页签迁入新分屏，BUG-715）。 */
   close?: (tabId: never) => void
+  /** 已打开页签的只读快照（BUG-735：同一 run 终稿页签去重的事实源）。 */
+  openTabs?: {
+    readonly getSnapshot: () => readonly {
+      readonly sessionId: string
+      readonly tabId: string
+      readonly kind: string
+      readonly contentId: string
+    }[]
+    readonly subscribe?: (listener: () => void) => () => void
+  }
 }
 
 /** 页签记录的结构子集（vendor `TabRecord`：id / kind / contentId / title）。 */

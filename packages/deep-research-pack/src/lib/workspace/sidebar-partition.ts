@@ -7,7 +7,7 @@
  */
 import type { ResearchRunPhase, ResearchRunProjection } from '../events/research-projection.ts'
 
-export type SidebarSessionKind = 'draft' | 'active' | 'delivered' | 'other'
+export type SidebarSessionKind = 'draft' | 'active' | 'delivered' | 'pending' | 'other'
 
 export interface SidebarSessionItem {
   readonly id: string
@@ -36,6 +36,8 @@ export interface PartitionedSidebarSessions<T extends SidebarSessionItem = Sideb
   readonly drafts: readonly T[]
   readonly active: readonly T[]
   readonly delivered: readonly T[]
+  /** 尚无 researchRun 投影的 lead 会话：识别中，不冒充普通对话（BUG-743）。 */
+  readonly pending: readonly T[]
   readonly other: readonly T[]
   readonly archived: readonly T[]
   readonly staleOtherIds: readonly string[]
@@ -105,7 +107,7 @@ function isInternalMethodCoach(item: SidebarSessionItem): boolean {
 export function classifySidebarSession(item: SidebarSessionItem): SidebarSessionKind {
   if (item.blank) return 'draft'
   const proj = item.projection
-  if (proj === null) return 'other'
+  if (proj === null) return item.agentPreset === 'lead' ? 'pending' : 'other'
   if (proj.phase === 'delivered') return 'delivered'
   if (proj.phase !== 'idle' || proj.slug !== null) return 'active'
   return 'other'
@@ -129,6 +131,7 @@ export function partitionSidebarSessions<T extends SidebarSessionItem>(
   const drafts: T[] = []
   const active: T[] = []
   const delivered: T[] = []
+  const pending: T[] = []
   const other: T[] = []
   const archived: T[] = []
 
@@ -161,6 +164,7 @@ export function partitionSidebarSessions<T extends SidebarSessionItem>(
     if (kind === 'draft') drafts.push(item)
     else if (kind === 'active') active.push(item)
     else if (kind === 'delivered') delivered.push(item)
+    else if (kind === 'pending') pending.push(item)
     else other.push(item)
   }
 
@@ -178,6 +182,7 @@ export function partitionSidebarSessions<T extends SidebarSessionItem>(
     return safeTimestamp(b.updatedAt) - safeTimestamp(a.updatedAt)
   }
   delivered.sort(compareRecencyPinned)
+  pending.sort(compareRecencyPinned)
   other.sort(compareRecencyPinned)
   archived.sort((a, b) => safeTimestamp(b.updatedAt) - safeTimestamp(a.updatedAt))
 
@@ -190,7 +195,7 @@ export function partitionSidebarSessions<T extends SidebarSessionItem>(
     }
   }
 
-  return { drafts, active, delivered, other, archived, staleOtherIds }
+  return { drafts, active, delivered, pending, other, archived, staleOtherIds }
 }
 
 /** 当前选中项落在「其他对话」内或搜索命中「其他对话」时自动展开抽屉。 */

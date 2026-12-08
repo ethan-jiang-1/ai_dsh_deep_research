@@ -16,13 +16,9 @@
 
 ## 活跃列表
 
-（2026-12-09 第五轮探索批：`BUG-727`–`BUG-762` 共 36 张；其中 31 张已修复归档，4 张 P1 仍活跃，`BUG-748` 降级 P2 挂起：）
-
-- [BUG-735](BUG-735-duplicate-final-tab-from-file-tree.md)：文件树 final.md 产生重复终稿页签（P1，修复进行中）
-- [BUG-742](BUG-742-escape-discards-dirty-method-draft.md)：Esc 丢弃脏方法草稿且不确认（P1，修复进行中）
-- [BUG-743](BUG-743-cold-start-projection-misfiles-delivered-reports.md)：冷启动投影未热时已交付报告归入其他对话（P1，修复进行中）
-- [BUG-756](BUG-756-citation-open-resplits-report-to-287px.md)：分屏引用把报告列再拆成 287px（P1，修复进行中）
 - [BUG-748](BUG-748-hero-title-clipped-at-350.md)：350px 首屏标题（P2 复核；正常空白首屏不复现）
+
+（2026-12-09 第五轮探索批：`BUG-727`–`BUG-762` 共 36 张；35 张已修复归档，`BUG-748` 为 P2 复核（正常空白首屏不复现）。P1 清零；距 40 张还差 4 张，下一轮继续探索。）
 
 ## 最近归档
 

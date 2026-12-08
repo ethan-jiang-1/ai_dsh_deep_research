@@ -395,6 +395,8 @@ export const zhCockpit = {
   sidebarSectionActive: '进行中',
   sidebarSectionReports: '研究报告',
   sidebarSectionOther: '其他对话',
+  sidebarSectionPending: '研究档案识别中',
+  sidebarPendingHint: '正在等待 Host 的 researchRun 投影；识别完成会自动归入进行中/研究报告。',
   sidebarWaitScope: '方案待确认 · 点此拍板',
   sidebarWaitReview: '终稿待审阅 · 点此查看',
   sidebarNoteScoping: '正在整理调研方案…',

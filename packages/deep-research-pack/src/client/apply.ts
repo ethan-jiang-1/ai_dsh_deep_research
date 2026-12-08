@@ -75,6 +75,7 @@ import { createFollow, hasUserMessage, watchCoach } from './contract/session-fol
 import { createSessionStreamStore } from './contract/session-stream-store.ts'
 import { createWorkspaceBoot } from './contract/workspace-boot.ts'
 import { installCockpitStylePatches } from './contract/styles.ts'
+import { duplicateFinalTabIds } from './contract/final-tab-dedupe.ts'
 import { createWorkspaceFiles } from './contract/workspace-files.ts'
 import { installSessionNewOwnership, startSessionUnwrapped } from './contract/session-start-ownership.ts'
 import { createCoachSessions } from './contract/coach-sessions.ts'
@@ -186,6 +187,19 @@ export function applyClient(ctx: ClientContext, inject: readonly string[]): void
       canOpen: isFinalAddress,
       title: () => t('tabFinal'),
     }), 'deep-research-pack: research-final tab type')
+
+    // BUG-735：文件树 final.md 与 openFinal(final/vN.md) contentId 不同，宿主不会合并；按 run 去重。
+    scoped.effect(() => {
+      const source = scoped.sidebarRight.openTabs
+      const dedupe = (): void => {
+        for (const tabId of duplicateFinalTabIds(source.getSnapshot())) {
+          try { scoped.sidebarRight.close(tabId as never) } catch { /* @silent-catch: 页签已关闭或不可关闭，勿阻断其它去重 */ }
+        }
+      }
+      const off = source.subscribe(dedupe)
+      dedupe()
+      return () => { off() }
+    }, 'deep-research-pack: dedupe final tabs per run')
 
     scoped.effect(() => scoped.sidebarRightTabs.register({
       id: RESEARCH_EVIDENCE_TAB_KEY,

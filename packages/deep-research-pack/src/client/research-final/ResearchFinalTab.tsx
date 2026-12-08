@@ -323,8 +323,9 @@ export function ResearchFinalTab(props: ResearchFinalTabProps): ReactNode {
     const targetAddr = isEvidenceAddress(rawPath) ? rawPath : evidenceAddressOf(sessionIdOrUndefined, baseDir, cleaned)
     if (!isEvidenceAddress(targetAddr)) return
     const openResource = (tab.tab.actions as { openResource?: (addr: string, opts?: { preferNewPane?: boolean }) => void }).openResource
-    if (typeof openResource === 'function') openResource(targetAddr, { preferNewPane: true })
-  }, [sessionIdOrUndefined, plan, tab.tab.actions])
+    // BUG-756：分屏里再 preferNewPane 会把报告列压到 ~287px；非全屏（已在分屏/侧栏）在同一 pane 开证据页签。
+    if (typeof openResource === 'function') openResource(targetAddr, { preferNewPane: isFullscreen })
+  }, [sessionIdOrUndefined, plan, tab.tab.actions, isFullscreen])
 
   const openEvidence = useCallback((rawPath: string): void => {
     if (sessionIdOrUndefined === undefined || plan === null) return

@@ -1,3 +1,7 @@
+// 负例留证 2026-12-09：BUG-756——分屏引用再把报告列拆成 287px；红配方：preferNewPane 改回 true → 本例红。
+// 负例留证 2026-12-09：BUG-743——无投影 lead 报告被归入其他对话；红配方：classify 改回 other → 本例红。
+// 负例留证 2026-12-09：BUG-742——宿主 Escape 绕过脏草稿守卫；红配方：删 MethodLibraryView capture keydown → 本例红。
+// 负例留证 2026-12-09：BUG-735——文件树 final.md 与 openFinal(final/vN.md) 生成两个终稿页签；红配方：删 duplicateFinalTabIds 的 run 归并 → 本例红。
 // 负例留证 2026-12-09：BUG-762——窄分屏状态横向溢出无滚动提示；红配方：删 root scrollbar 规则 → 本例红。
 // 负例留证 2026-12-09：BUG-761——390 Hub 复制路径被裁成复制路；红配方：删 copyPathBtn min-width 84px → 本例红。
 // 负例留证 2026-12-09：BUG-760——移动抽屉末行被 footer 盖住；红配方：删 mobile padding-bottom 72px → 本例红。
@@ -18,6 +22,8 @@ import { test } from 'vitest'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { duplicateFinalTabIds } from '../../../packages/deep-research-pack/src/client/contract/final-tab-dedupe.ts'
+import { partitionSidebarSessions } from '../../../packages/deep-research-pack/src/lib/workspace/sidebar-partition.ts'
 
 const ROOT = join(import.meta.dirname, '..', '..', '..')
 const read = (rel: string): string => readFileSync(join(ROOT, rel), 'utf8')
@@ -124,4 +130,42 @@ test('BUG-761 Hub「复制路径」按钮在 390 不再被裁成「复制路」'
 test('BUG-762 窄分屏状态根有可见横向滚动条', () => {
   const css = read('packages/deep-research-pack/src/client/research-status/status.module.css')
   assert.match(css, /BUG-762[\s\S]*?\.root::-webkit-scrollbar[\s\S]*?height: 6px/s)
+})
+
+test('BUG-735 同一 run 的终稿页签按 contentId 去重，保留 final.md', () => {
+  const base = 'dsh-resource://file/session/s1/workspace/research-workspace/drt_x/'
+  const tabs = [
+    { sessionId: 's1', tabId: 't1', kind: 'research-final', contentId: base + 'final/v1.md' },
+    { sessionId: 's1', tabId: 't2', kind: 'research-final', contentId: base + 'final.md' },
+    { sessionId: 's2', tabId: 't3', kind: 'research-final', contentId: base + 'final.md' },
+    { sessionId: 's1', tabId: 't4', kind: 'research-evidence', contentId: base + 'evidence/c1.md' },
+    { sessionId: 's1', tabId: 't5', kind: 'research-final', contentId: 'dsh-resource://file/session/s1/workspace/research-workspace/drt_y/final.md' },
+  ]
+  assert.deepEqual(duplicateFinalTabIds(tabs), ['t1'], '只关闭同 session 同 run 的旧终稿；跨 session/run/kind 不动')
+  const noFinal = tabs.filter(t => !t.contentId.endsWith('/final.md'))
+  assert.deepEqual(duplicateFinalTabIds(noFinal).length, 0, '无重复时零关闭')
+})
+
+test('BUG-743 无投影的 lead 会话进入 pending，不再冒充普通对话', () => {
+  const base = { id: 's1', title: 'delivered report', blank: false, updatedAt: 1, agentPreset: 'lead', projection: null }
+  const chat = { id: 's2', title: 'plain chat', blank: false, updatedAt: 1, agentPreset: 'analyst', projection: null }
+  const partitioned = partitionSidebarSessions([base, chat])
+  assert.deepEqual(partitioned.pending.map(x => x.id), ['s1'], 'lead 无投影进待识别')
+  assert.deepEqual(partitioned.other.map(x => x.id), ['s2'], '非 lead 普通对话保持 other')
+  const sections = read('packages/deep-research-pack/src/client/sidebar/SidebarBrowserSections.tsx')
+  assert.match(sections, /data-sidebar-section="pending"/)
+  assert.match(sections, /sidebarSectionPending/)
+})
+
+test('BUG-742 方法编辑 portal 的 Escape 先过脏草稿守卫', () => {
+  const src = read('packages/deep-research-pack/src/client/method-library/MethodLibraryView.tsx')
+  assert.match(src, /addEventListener\('keydown', onKeyDown, true\)/)
+  assert.match(src, /leaveStatusRef\.current\(\) === 'allow'/)
+  assert.match(src, /event\.stopPropagation\(\)/)
+})
+
+test('BUG-756 分屏点引用不再 preferNewPane，报告列不被压到 287px', () => {
+  const src = read('packages/deep-research-pack/src/client/research-final/ResearchFinalTab.tsx')
+  assert.match(src, /preferNewPane: isFullscreen/)
+  assert.doesNotMatch(src, /openResource\([^\n]+, \{ preferNewPane: true \}\)/)
 })

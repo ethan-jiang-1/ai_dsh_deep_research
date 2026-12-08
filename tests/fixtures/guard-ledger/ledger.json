@@ -4881,6 +4881,38 @@
       "oracleType": "canonical",
       "status": "closed",
       "redRecipe": "删 root scrollbar 规则 → BUG-762 用例红"
+    },
+    {
+      "id": "BUG-735",
+      "mechanism": "同一 session/run 的 research-final 页签按 contentId 去重，文件树 final.md 不再重复开终稿",
+      "guard": "tests/cockpit/client/exploratory-round5-ui-contracts.spec.ts",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "删 duplicateFinalTabIds 的 run 归并 → BUG-735 用例红"
+    },
+    {
+      "id": "BUG-742",
+      "mechanism": "方法编辑 portal 的 Escape capture 先过脏草稿守卫，脏草稿不再被宿主直接丢弃",
+      "guard": "tests/cockpit/client/exploratory-round5-ui-contracts.spec.ts",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "删 capture keydown → BUG-742 用例红"
+    },
+    {
+      "id": "BUG-743",
+      "mechanism": "无 researchRun 投影的 lead 会话进入 pending 区，不冒充普通对话",
+      "guard": "tests/cockpit/client/exploratory-round5-ui-contracts.spec.ts",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "classify 改回 other → BUG-743 用例红"
+    },
+    {
+      "id": "BUG-756",
+      "mechanism": "分屏引用 openResource 用 preferNewPane:isFullscreen，不再二次拆分报告列",
+      "guard": "tests/cockpit/client/exploratory-round5-ui-contracts.spec.ts",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "preferNewPane 改回 true → BUG-756 用例红"
     }
   ]
 }

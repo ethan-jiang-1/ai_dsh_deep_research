@@ -10,6 +10,7 @@ import {
   IconChevronRightOutlineRegular,
   IconDeliverDocRegular,
   IconNewChatOutlineRegular,
+  IconSearchOutlineRegular,
   IconPinFillRegular,
   StateDot,
 } from '@deepseek-ai/dsh-client-ui-primitives'
@@ -124,7 +125,8 @@ export function SidebarBrowserSections({
   onToggleArchived,
   onRestoreArchived,
 }: SidebarBrowserSectionsProps): ReactNode {
-  const totalVisibleMatches = partitioned.active.length + partitioned.delivered.length + partitioned.other.length
+  const totalVisibleMatches = partitioned.active.length + partitioned.delivered.length
+    + partitioned.pending.length + partitioned.other.length
   const showDeliveredSection = !isSearching || partitioned.delivered.length > 0
   const showEmptySearch = isSearching && totalVisibleMatches === 0 && partitioned.archived.length === 0
   const searchTogglePlacedInActive = !showWorkspaceBar && partitioned.active.length > 0
@@ -270,6 +272,40 @@ export function SidebarBrowserSections({
                   )
                 })
               )}
+            </section>
+          )}
+
+          {partitioned.pending.length > 0 && (
+            <section role="group" data-sidebar-section="pending" aria-label={t('sidebarSectionPending')}>
+              <div className={css.sectionHeader}>
+                <span className={css.sectionHeaderLeft}>
+                  <span>{t('sidebarSectionPending')}</span>
+                  <span className={css.countPill}>{partitioned.pending.length}</span>
+                </span>
+              </div>
+              <div className={css.emptyHint}>{t('sidebarPendingHint')}</div>
+              {partitioned.pending.map((item) => {
+                const isSelected = item.id === currentSessionId
+                const relTime = formatRelativeTime(item.updatedAt, nowMs, timeLabels)
+                return (
+                  <div
+                    key={item.id}
+                    role="treeitem"
+                    aria-selected={isSelected}
+                    tabIndex={0}
+                    data-row-key={`session:${item.id}`}
+                    data-research-row-pending="true"
+                    className={cx(css.itemRow, isSelected && css.rowActive)}
+                    onClick={() => { onOpenChat(item.id) }}
+                    onContextMenu={(e) => { handleContextMenu(e, item.id) }}
+                    onKeyDown={(e) => { onKeyActivate(e, () => { onOpenChat(item.id) }) }}
+                  >
+                    <span className={css.rowLead} aria-hidden="true"><IconSearchOutlineRegular size={13} /></span>
+                    <span className={css.rowTitle} title={item.title}>{item.title}</span>
+                    {relTime !== '' && <span className={css.rowTime}>{relTime}</span>}
+                  </div>
+                )
+              })}
             </section>
           )}
 

@@ -6,6 +6,10 @@
 
 | Bug | 标题 | 修复 commit | 日期 |
 |---|---|---|---|
+| [BUG-735](BUG-735-duplicate-final-tab-from-file-tree.md) | 文件树 final.md 重复终稿页签（按 session+run 去重） | （BUG-727…762 第五轮探索 P1 批·收口） | 2026-12-09 |
+| [BUG-742](BUG-742-escape-discards-dirty-method-draft.md) | 方法编辑脏草稿 Escape 守卫 | （BUG-727…762 第五轮探索 P1 批·收口） | 2026-12-09 |
+| [BUG-743](BUG-743-cold-start-projection-misfiles-delivered-reports.md) | 无投影 lead 会话进入 pending 识别区 | （BUG-727…762 第五轮探索 P1 批·收口） | 2026-12-09 |
+| [BUG-756](BUG-756-citation-open-resplits-report-to-287px.md) | 分屏引用同 pane 打开证据，不再压窄报告 | （BUG-727…762 第五轮探索 P1 批·收口） | 2026-12-09 |
 | [BUG-741](BUG-741-hub-empty-on-default-workspace-no-affordance.md) | Hub 显式标出当前工作区并提供切换入口 | （BUG-727…762 第五轮探索 P1 批·续） | 2026-12-09 |
 | [BUG-749](BUG-749-status-member-counters-clipped-1024.md) | 窄分屏队员标题让位、计数器可达 | （BUG-727…762 第五轮探索 P1 批·续） | 2026-12-09 |
 | [BUG-750](BUG-750-status-matrix-hidden-columns-1024.md) | 窄容器议题矩阵显示横向滚动提示 | （BUG-727…762 第五轮探索 P1 批·续） | 2026-12-09 |

@@ -212,6 +212,24 @@ export function MethodLibraryView(props: MethodLibraryViewProps): ReactNode {
     return () => { registerLeaveGuard(null) }
   }, [registerLeaveGuard])
 
+  // BUG-742：宿主 Escape 会直接关掉方法编辑 portal，绕过脏草稿守卫；capture 阶段先过守卫，
+  // 输入焦点内仍让路（BUG-481 的 IME/文本编辑契约）。
+  useEffect(() => {
+    if (typeof window === 'undefined') return undefined
+    const onKeyDown = (event: KeyboardEvent): void => {
+      if (event.key !== 'Escape' || event.defaultPrevented || event.isComposing) return
+      const target = event.target as HTMLElement | null
+      const tag = target?.tagName
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || target?.isContentEditable === true) return
+      if (leaveStatusRef.current() === 'allow') return
+      event.preventDefault()
+      event.stopPropagation()
+      cancel()
+    }
+    window.addEventListener('keydown', onKeyDown, true)
+    return () => { window.removeEventListener('keydown', onKeyDown, true) }
+  }, [cancel])
+
   useEffect(() => {
     resetRunPicker(); resetLibrary(); setMode('read'); setDraft(null); setInterviewStarted(false)
     draftRevisionRef.current = 0; setDraftRevision(0)
