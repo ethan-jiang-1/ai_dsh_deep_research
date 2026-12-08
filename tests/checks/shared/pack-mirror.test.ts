@@ -12,9 +12,9 @@ import assert from 'node:assert/strict'
 import { readdirSync, readFileSync, existsSync } from 'node:fs'
 import { join, dirname, relative } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { localImportPath, parseKeylessImports } from '../../../checks/lib/test-infra/keyless-imports.mjs'
-import { DOMAINS } from '../../../checks/lib/test-infra/test-index.mjs'
-import { placementIssues } from '../../../checks/lib/repo/test-placement.mjs'
+import { localImportPath, parseKeylessImports } from '../../../checks/lib/test-infra/keyless-imports.ts'
+import { DOMAINS } from '../../../checks/lib/test-infra/test-index.ts'
+import { placementIssues } from '../../../checks/lib/repo/test-placement.ts'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..')
 const LIB = join(ROOT, 'packages', 'deep-research-pack', 'src', 'lib')

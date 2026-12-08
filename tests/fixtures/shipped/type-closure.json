@@ -1,5 +1,5 @@
 {
-  "generatedBy": "tools/record/record-type-closure.mjs",
+  "generatedBy": "tools/record/record-type-closure.ts",
   "note": "公开类型面 = exports.types 的可达相对闭包（入口 + 相对 import 目标）；files 必须逐条列出；漂移 = 红。",
   "entries": [
     "lib/types/client/index.d.ts",

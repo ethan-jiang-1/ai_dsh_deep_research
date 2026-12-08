@@ -12,7 +12,7 @@ import assert from 'node:assert/strict'
 import {
   CHECK_OWNERS, CLIENT_SUBS, COCKPIT_LIB_DOMAINS, PACK_SURFACES, RUN_OWNERS,
   isTestFile, placementIssues,
-} from '../../../checks/lib/repo/test-placement.mjs'
+} from '../../../checks/lib/repo/test-placement.ts'
 
 const good = [
   'tests/run/gates/plan-card.spec.ts',

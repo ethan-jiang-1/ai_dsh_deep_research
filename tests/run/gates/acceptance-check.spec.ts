@@ -4,7 +4,7 @@ import { test } from 'vitest'
 import assert from 'node:assert/strict'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { acceptanceCheck as rawAcceptanceCheck, acceptanceExitCode } from '../../../checks/lib/gates/acceptance-check.mjs'
+import { acceptanceCheck as rawAcceptanceCheck, acceptanceExitCode } from '../../../checks/lib/gates/acceptance-check.ts'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
 const bundle = (name: string): string => join(HERE, '..', '..', 'fixtures', 'review-aids', name)
@@ -27,10 +27,6 @@ interface AcceptanceResult {
   }
 }
 
-const acceptanceCheck = rawAcceptanceCheck as (
-  bundleDir: string,
-  criteria: ReadonlyArray<unknown>,
-) => AcceptanceResult
 
 const verdictAt = (r: AcceptanceResult, index: number): AcceptanceVerdict => {
   const verdict = r.verdicts[index]
@@ -43,7 +39,7 @@ const verdictAt = (r: AcceptanceResult, index: number): AcceptanceVerdict => {
 // 核心纪律 = 判不了的永不静默放行（notes/archived/architecture/2026-10-06-acceptance-criteria.md）。
 
 test('file_exists：在场且非空 → PASS；缺席 → FAIL（缺席可判，不是 UNVERIFIED）', () => {
-  const r = acceptanceCheck(B, [
+  const r = rawAcceptanceCheck(B, [
     { type: 'file_exists', path: 'evidence/full-card.md' },
     { type: 'file_exists', path: 'evidence/absent.md' },
   ])
@@ -53,13 +49,13 @@ test('file_exists：在场且非空 → PASS；缺席 → FAIL（缺席可判，
 })
 
 test('file_exists：空文件 → FAIL（在场≠达标，非空是判据一部分；夹具用 .txt——0 字节 .md 会撞 md-utf8-newline 门）', () => {
-  const r = acceptanceCheck(B, [{ type: 'file_exists', path: 'empty-artifact.txt' }])
+  const r = rawAcceptanceCheck(B, [{ type: 'file_exists', path: 'empty-artifact.txt' }])
   assert.equal(verdictAt(r, 0).status, 'FAIL')
   assert.match(verdictAt(r, 0).detail, /为空/)
 })
 
 test('file_contains：标记命中/不命中 → PASS/FAIL', () => {
-  const r = acceptanceCheck(B, [
+  const r = rawAcceptanceCheck(B, [
     { type: 'file_contains', path: 'marker.md', needle: 'TASK-SOMETHING-DONE' },
     { type: 'file_contains', path: 'marker.md', needle: 'NEVER-WRITTEN' },
   ])
@@ -69,7 +65,7 @@ test('file_contains：标记命中/不命中 → PASS/FAIL', () => {
 
 test('frontmatter_fields：七字段齐 → PASS；缺字段 → FAIL 带缺失清单', () => {
   const SEVEN = ['source_url', 'retrieved_at', 'quality', 'found_by', 'supports', 'source_tier', 'publisher']
-  const r = acceptanceCheck(B, [
+  const r = rawAcceptanceCheck(B, [
     { type: 'frontmatter_fields', file: 'evidence/full-card.md', fields: SEVEN },
     { type: 'frontmatter_fields', file: 'evidence/thin-card.md', fields: SEVEN },
   ])
@@ -79,7 +75,7 @@ test('frontmatter_fields：七字段齐 → PASS；缺字段 → FAIL 带缺失�
 })
 
 test('UNVERIFIED 钉：未知判据形态 / 非对象 / 判据缺参 → UNVERIFIED 带原因，永不静默放行', () => {
-  const r = acceptanceCheck(B, [
+  const r = rawAcceptanceCheck(B, [
     { type: 'numbers_match_source_page', file: 'evidence/full-card.md' },
     '不是对象',
     { type: 'file_exists' },
@@ -92,13 +88,13 @@ test('UNVERIFIED 钉：未知判据形态 / 非对象 / 判据缺参 → UNVERIF
 })
 
 test('防空语料：零判据清单 → noCriteria=true 显式报告（无判据委派是缺陷形态，不静默全 PASS）', () => {
-  const r = acceptanceCheck(B, [])
+  const r = rawAcceptanceCheck(B, [])
   assert.equal(r.summary.noCriteria, true)
   assert.equal(r.summary.total, 0)
 })
 
 test('summary 计数对账：三态计数 = 判据总数', () => {
-  const r = acceptanceCheck(B, [
+  const r = rawAcceptanceCheck(B, [
     { type: 'file_exists', path: 'evidence/full-card.md' },
     { type: 'file_exists', path: 'evidence/absent.md' },
     { type: 'whatever_custom', x: 1 },
@@ -112,15 +108,15 @@ test('summary 计数对账：三态计数 = 判据总数', () => {
 // 负例留证 2026-11-11：BUG-057——修复前 CLI 求值后无条件 exit 0（FAIL/UNVERIFIED/零判据都同码）。
 // 还原法 = CLI 改回 process.exit(0)。
 test('CLI 退出码：全 PASS=0；FAIL / UNVERIFIED / noCriteria=1（收活不放行）', () => {
-  const pass = acceptanceCheck(B, [{ type: 'file_exists', path: 'evidence/full-card.md' }])
+  const pass = rawAcceptanceCheck(B, [{ type: 'file_exists', path: 'evidence/full-card.md' }])
   assert.equal(acceptanceExitCode(pass.summary), 0)
-  const fail = acceptanceCheck(B, [{ type: 'file_exists', path: 'evidence/absent.md' }])
+  const fail = rawAcceptanceCheck(B, [{ type: 'file_exists', path: 'evidence/absent.md' }])
   assert.equal(acceptanceExitCode(fail.summary), 1, 'FAIL 不得与全绿同码')
-  const unverified = acceptanceCheck(B, [{ type: 'numbers_match_source_page', file: 'evidence/full-card.md' }])
+  const unverified = rawAcceptanceCheck(B, [{ type: 'numbers_match_source_page', file: 'evidence/full-card.md' }])
   assert.equal(acceptanceExitCode(unverified.summary), 1, 'UNVERIFIED 不得静默放行')
-  const noCriteria = acceptanceCheck(B, [])
+  const noCriteria = rawAcceptanceCheck(B, [])
   assert.equal(acceptanceExitCode(noCriteria.summary), 1, '零判据是缺陷形态，不得 exit 0')
-  const mixed = acceptanceCheck(B, [
+  const mixed = rawAcceptanceCheck(B, [
     { type: 'file_exists', path: 'evidence/full-card.md' },
     { type: 'file_exists', path: 'evidence/absent.md' },
   ])
@@ -137,11 +133,11 @@ test('BUG-407：CRLF frontmatter 与 LF 同判（复用 splitFrontmatter 唯一�
   try {
     mkdirSync(join(dir, 'evidence'), { recursive: true })
     writeFileSync(join(dir, 'evidence', 'e1.md'), '---\r\ntitle: test\r\nsource_url: https://example.com\r\n---\r\nbody\r\n', 'utf8')
-    const r = acceptanceCheck(dir, [{ type: 'frontmatter_fields', file: 'evidence/e1.md', fields: ['title', 'source_url'] }])
+    const r = rawAcceptanceCheck(dir, [{ type: 'frontmatter_fields', file: 'evidence/e1.md', fields: ['title', 'source_url'] }])
     assert.equal(verdictAt(r, 0).status, 'PASS', verdictAt(r, 0).detail)
     // 负控：真缺字段仍 FAIL（放宽不得变成永远 PASS）。
     writeFileSync(join(dir, 'evidence', 'e2.md'), '---\r\ntitle: test\r\n---\r\nbody\r\n', 'utf8')
-    const miss = acceptanceCheck(dir, [{ type: 'frontmatter_fields', file: 'evidence/e2.md', fields: ['title', 'source_url'] }])
+    const miss = rawAcceptanceCheck(dir, [{ type: 'frontmatter_fields', file: 'evidence/e2.md', fields: ['title', 'source_url'] }])
     assert.equal(verdictAt(miss, 0).status, 'FAIL')
     assert.match(verdictAt(miss, 0).detail, /source_url/)
   } finally {

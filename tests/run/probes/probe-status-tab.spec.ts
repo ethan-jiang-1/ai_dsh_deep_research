@@ -1,5 +1,5 @@
 // tests/run/probes/probe-status-tab.spec.ts —— cdp-probe 页签选择/打开判据的 keyless 契约
-// （checks/lib/shared/probe-status-tab.mjs；2026-10-19 run-driver 落地时实测的假阳/假红正修）。
+// （checks/lib/shared/probe-status-tab.ts；2026-10-19 run-driver 落地时实测的假阳/假红正修）。
 //
 // 立红记录（反证）：①旧实现用 `textContent.includes('研究状态')` 选按钮——本测试的
 // 「描述串入」用例在旧判据下会被选中（假阳）而新判据拒绝；②旧 `paneText` 取
@@ -8,7 +8,7 @@
 // 判 false。实现前跑本文件：import 失败即红（模块缺席）。
 import { test } from 'vitest'
 import assert from 'node:assert/strict'
-import { nextStatusPaneAction, pickStatusTab, statusPaneOpened } from '../../../checks/lib/shared/probe-status-tab.mjs'
+import { nextStatusPaneAction, pickStatusTab, statusPaneOpened } from '../../../checks/lib/shared/probe-status-tab.ts'
 
 const btn = (
   title: string,
@@ -57,12 +57,8 @@ test('pickStatusTab：无 guide-entry 钩子时退化为 title-span 匹配（页
 })
 
 test('pickStatusTab：空按钮表 → not-found（防空语料：扫不到不许当命中）', () => {
-  type PickStatusTabAllowUndefinedButtons = (
-    input: Omit<Parameters<typeof pickStatusTab>[0], 'buttons'> & { buttons?: Parameters<typeof pickStatusTab>[0]['buttons'] | undefined },
-  ) => ReturnType<typeof pickStatusTab>
-  const pickTab = pickStatusTab as PickStatusTabAllowUndefinedButtons
-  assert.equal(pickTab({ buttons: [], title: '研究状态' }).reason, 'not-found')
-  assert.equal(pickTab({ buttons: undefined, title: '研究状态' }).reason, 'not-found')
+  assert.equal(pickStatusTab({ buttons: [], title: '研究状态' }).reason, 'not-found')
+  assert.equal(pickStatusTab({ buttons: undefined, title: '研究状态' }).reason, 'not-found')
 })
 
 test('pickStatusTab：稳定 guide-entry id 优先于本地化标题（英文界面也能选中）', () => {

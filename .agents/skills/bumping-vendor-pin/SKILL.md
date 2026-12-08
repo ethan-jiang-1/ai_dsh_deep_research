@@ -21,7 +21,7 @@ description: Use when upgrading the vendored DSH pin (vendor/dsh submodule tag/c
 
 新 tag/commit 落四处，缺一即漂移：`.gitmodules` 正源（submodule checkout 到新 commit）→
 [AGENTS §硬红线](../../../AGENTS.md)（tag @ short-sha 复述）→
-`checks/verify/gates/d-vendor.mjs`（`vendor-pin` 的 PIN commit 常量，改完跑 `pnpm docs:gen` 刷新 [gates-ledger.generated.md](../../../docs/reference/gates-ledger.generated.md)）→
+`checks/verify/gates/d-vendor.ts`（`vendor-pin` 的 PIN commit 常量，改完跑 `pnpm docs:gen` 刷新 [gates-ledger.generated.md](../../../docs/reference/gates-ledger.generated.md)）→
 pack `engines.dsh` 范围（`packages/deep-research-pack/package.json`）。**版本合同只有
 `engines.dsh`**：已删除的 `dsh.compatibility.*` 不要再写回（`pack-manifest` 判自造键）。
 改完 `pnpm verify`：`vendor-pin` / `pin-agreement` / `pack-bundle-compat` 应绿——最后一个会把

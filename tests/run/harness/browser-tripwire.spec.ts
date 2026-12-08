@@ -10,7 +10,7 @@ import {
   createConsoleTripwire,
   installPinnedDateProxy,
   isConsoleTripwireWarning,
-} from '../../../checks/lib/harness/browser-tripwire.mjs'
+} from '../../../checks/lib/harness/browser-tripwire.ts'
 import { isDraggableAt } from '../../../vendor/dsh/packages/client/web/src/window-drag/regions.ts'
 
 test('isConsoleTripwireWarning & createConsoleTripwire：精准捕获四重绊线，放行普通日志', () => {
@@ -77,7 +77,7 @@ test('window-drag/regions isDraggableAt：拖拽带默认吞点击，显式 no-d
 })
 
 test('createConsoleTripwire + isExpectedNonGitChanges404：默认严格不放行；opt-in 仅过滤 changes.summary 404 且可审计记账', async () => {
-  const mod = await import('../../../checks/lib/harness/browser-tripwire.mjs')
+  const mod = await import('../../../checks/lib/harness/browser-tripwire.ts')
   assert.equal(typeof mod.isExpectedNonGitChanges404, 'function', '必须导出具名谓词 isExpectedNonGitChanges404')
 
   const changesMsg = {

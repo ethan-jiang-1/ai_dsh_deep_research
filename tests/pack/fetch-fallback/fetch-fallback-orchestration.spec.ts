@@ -14,7 +14,7 @@ import { join, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { fetchWithFallback, markRescued, describeFailure, sanitizeUrlForLog } from '../../../packages/deep-research-pack/src/fetch-fallback/orchestrate.ts'
 import { PROVIDER_ID } from '../../../packages/deep-research-pack/src/fetch-fallback/policy.ts'
-import { researchRoles } from '../../../checks/lib/shared/roles.mjs'
+import { researchRoles } from '../../../checks/lib/shared/roles.ts'
 
 import type { FallbackDeps, FallbackLogger, FallbackSettings, FetchOutcome, FetchRequest } from '../../../packages/deep-research-pack/src/fetch-fallback/orchestrate.ts'
 

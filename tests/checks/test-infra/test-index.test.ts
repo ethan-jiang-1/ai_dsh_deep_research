@@ -11,8 +11,8 @@ import assert from 'node:assert/strict'
 import { readdirSync, readFileSync } from 'node:fs'
 import { join, dirname, relative } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { libModulesOf, packClientModulesOf, packLibModulesOf, renderTestIndex } from '../../../checks/lib/test-infra/test-index.mjs'
-import { localImportPath, parseKeylessImports } from '../../../checks/lib/test-infra/keyless-imports.mjs'
+import { libModulesOf, packClientModulesOf, packLibModulesOf, renderTestIndex } from '../../../checks/lib/test-infra/test-index.ts'
+import { localImportPath, parseKeylessImports } from '../../../checks/lib/test-infra/keyless-imports.ts'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..')
 const INDEX = join(ROOT, 'tests/INDEX.generated.md')
@@ -61,7 +61,7 @@ test('索引与盘上一致（模块数防空 + 逐字节相等）', () => {
   )
   const rendered = renderTestIndex(ROOT)
   const current = readFileSync(INDEX, 'utf8')
-  assert.equal(current, rendered, 'tests/INDEX.generated.md 漂移——重跑 node tools/record/render-test-index.mjs')
+  assert.equal(current, rendered, 'tests/INDEX.generated.md 漂移——重跑 node tools/record/render-test-index.ts')
   assert.ok(current.split('\n').filter(l => l.startsWith('| ')).length >= 80, '索引行过少（防空语料）')
 })
 

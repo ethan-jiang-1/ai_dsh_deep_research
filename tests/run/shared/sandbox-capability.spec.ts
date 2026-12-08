@@ -2,7 +2,7 @@
 // 「沙箱探测失败」例红。
 import { test } from 'vitest'
 import assert from 'node:assert/strict'
-import { sandboxAvailability } from '../../../checks/lib/shared/sandbox-capability.mjs'
+import { sandboxAvailability } from '../../../checks/lib/shared/sandbox-capability.ts'
 
 const check = (input: { platform: string; status: number | null; errorCode?: string }): boolean | null =>
   sandboxAvailability({ platform: input.platform, status: input.status, errorCode: input.errorCode })

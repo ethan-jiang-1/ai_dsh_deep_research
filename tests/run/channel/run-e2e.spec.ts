@@ -1,8 +1,8 @@
 // run-e2e.spec.mjs — 无人值守 run 编排的纯判据（keyless）。
 //
-// 为什么存在：tools/channel/run-e2e.mjs 把「起通道 → 建会话 → 盯场 → HITL 代答 → 收口取证」
+// 为什么存在：tools/channel/run-e2e.ts 把「起通道 → 建会话 → 盯场 → HITL 代答 → 收口取证」
 // 收成一条命令；驱动策略与退出码若只活在 CLI 里，就没人能证明它在 TIMEOUT / 交付卡 / 日志回退
-// 这些分叉上真的不猜。判据住 checks/lib/channel/run-e2e.mjs，本文件直测。
+// 这些分叉上真的不猜。判据住 checks/lib/channel/run-e2e.ts，本文件直测。
 //
 // 红配方（本文件先写）：把 planAfterWatch 的 LOG-REGRESSION 分支删掉 → 例红；
 //   把 exitCodeOf 的 prereq 分支挪到 settled 之后 → 未跑被判红例红。
@@ -12,7 +12,7 @@
 // 另：把 ensureChannel 的「验监听」去掉 → 死通道复用（实测 ECONNREFUSED）。
 import { test } from 'vitest'
 import assert from 'node:assert/strict'
-import { basePortOf, credentialSourceOf, exitCodeOf, instancePaths, parseWatchState, planAfterWatch, shouldProvisionCredentials, INSTANCE_RE } from '../../../checks/lib/channel/run-e2e.mjs'
+import { basePortOf, credentialSourceOf, exitCodeOf, instancePaths, parseWatchState, planAfterWatch, shouldProvisionCredentials, INSTANCE_RE } from '../../../checks/lib/channel/run-e2e.ts'
 
 test('instancePaths：隔离四件套落在 runtime/instances/<name>/ 且名字非法即抛', () => {
   const p = instancePaths({ root: '/repo', name: 'agent-b' })

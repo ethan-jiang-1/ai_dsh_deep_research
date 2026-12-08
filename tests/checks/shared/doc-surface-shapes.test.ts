@@ -19,8 +19,8 @@ import {
   presentTenseLines,
   scanCiCommands,
   scanDocument,
-} from '../../../checks/lib/repo/doc-surface.mjs'
-import { CASES } from '../../../checks/lib/harness/gates-cases.mjs'
+} from '../../../checks/lib/repo/doc-surface.ts'
+import { CASES } from '../../../checks/lib/harness/gates-cases.ts'
 
 interface SurfaceShape {
   form: string

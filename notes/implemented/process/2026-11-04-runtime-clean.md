@@ -11,8 +11,8 @@ Status: implemented
 ## Decision
 
 `runtime/` 是 gitignored 运行态，没有索引义务，也没有自动 GC；2026-11-04 盘点 697M。
-新增 [runtime-clean](../../../tools/clean/runtime-clean.mjs) 作为唯一清理入口：
-**默认 dry-run**，只有 `--yes` 才删除；判据纯函数 = [runtime-clean-core](../../../checks/lib/channel/runtime-clean-core.mjs)。
+新增 [runtime-clean](../../../tools/clean/runtime-clean.ts) 作为唯一清理入口：
+**默认 dry-run**，只有 `--yes` 才删除；判据纯函数 = [runtime-clean-core](../../../checks/lib/channel/runtime-clean-core.ts)。
 
 可删范围是收窄的白名单：
 
@@ -56,5 +56,5 @@ Status: implemented
 ## Consequences
 
 - 本篇首期规则已由 [runtime/ 纯运行态隔离、四桶契约与清理纪律](./2026-12-03-runtime-layout-and-cleanup.md) 扩展补齐（四桶闭集、缓存/滚动/在飞锁、`--prune-home`、`runtime/` 零 tracked 文件与 AST 守卫）；
-- 现行入口 = [runtime-clean](../../../tools/clean/runtime-clean.mjs)（keyless）；纯判据 = [runtime-clean-core](../../../checks/lib/channel/runtime-clean-core.mjs)；现行契约与触发 = [runtime-layout](../../../docs/contracts/runtime-layout.md) 与 [`_backlog/triggers.md`](../../../_backlog/triggers.md)；
+- 现行入口 = [runtime-clean](../../../tools/clean/runtime-clean.ts)（keyless）；纯判据 = [runtime-clean-core](../../../checks/lib/channel/runtime-clean-core.ts)；现行契约与触发 = [runtime-layout](../../../docs/contracts/runtime-layout.md) 与 [`_backlog/triggers.md`](../../../_backlog/triggers.md)；
 - 既有 `run bundle` 保留期决定不变：只读 `run-inventory`，不自动 GC。

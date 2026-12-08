@@ -1,33 +1,33 @@
 {
-  "generatedBy": "tools/record/record-skill-golden.mjs",
+  "generatedBy": "tools/record/record-skill-golden.ts",
   "skills": [
     {
       "path": ".agents/skills/adding-a-research-role/SKILL.md",
-      "sha256": "9f1f192b8b74f8b17fcbf0402013f3a2aeff1263bbec56e054fe2f3a4b17ebe4"
+      "sha256": "a3095bbc844aff141df186c8e3cb7564a66944a72a9262df58eb162835446a34"
     },
     {
       "path": ".agents/skills/adding-a-test-asset/SKILL.md",
-      "sha256": "917d3579e06a45433d197c4cf71f54602824c32c85135174261a7d1842291eeb"
+      "sha256": "4d4d2a04ef29914d26053f3e2dd1becaed2e77af043a7ccca051b17f5b39a3de"
     },
     {
       "path": ".agents/skills/archiving-a-note/SKILL.md",
-      "sha256": "ef052a6a73924d8b69ec4b1ecd36c8b2c5dd2b677e6662e4d369475ff365df79"
+      "sha256": "ef91ce408bfdf09244f131d3679b032c369638be29c5146dbda39632894b3a7f"
     },
     {
       "path": ".agents/skills/bumping-vendor-pin/SKILL.md",
-      "sha256": "c32646732ec1f837d9f3f9c3b58d3cc2a3c456ec77fe0b6fd5e75b09931e7168"
+      "sha256": "7a6e051fab7e010acf703340d35a8f3a6bd9fc253cc52afad95a68758842f647"
     },
     {
       "path": ".agents/skills/changing-node-topology/SKILL.md",
-      "sha256": "23700efdc5e9cc8d9b4d7e740ffaea2bf4c398062bcf71aa3b06e98cda42cb43"
+      "sha256": "391bb7f4798e56dbd1f7c01339d7917d659d9f88450d31df37533a8efee34ce3"
     },
     {
       "path": ".agents/skills/changing-ui-copy/SKILL.md",
-      "sha256": "77b6a82270e964d3d76f1a3b059bad5370f674149ffb391b860db0968cc9c9bf"
+      "sha256": "456062c77da7f0340841711f6f53301b7e0de0097abb9fa7b0431aea0c5efac4"
     },
     {
       "path": ".agents/skills/exploratory-verification/SKILL.md",
-      "sha256": "3403c4218d41b42bb675473ffc1fce0c2f999588912d094f00ba7f3cea13b8fd"
+      "sha256": "05cd26bc3cb80d98fc9d9cbb715d10eadd10b7396fb006b1918c9be22e9ff6fe"
     },
     {
       "path": ".agents/skills/reproducing-a-failure/SKILL.md",
@@ -35,19 +35,19 @@
     },
     {
       "path": ".agents/skills/reviewing-a-delivery/SKILL.md",
-      "sha256": "91a3decc0a931d51a7454766ca1a11119e2f21f8171ead6f68a566db7207b223"
+      "sha256": "f7d445d8aee7de1761c20813102dde4dcd11be99b8446403b1ec7e1474125f4d"
     },
     {
       "path": ".agents/skills/running-a-research-run/SKILL.md",
-      "sha256": "ef1db562edac3875c9100bae9996261e8fe34c38f27611367d305bd865956fed"
+      "sha256": "23a2dea1108977d8ccd188c59a1f33f6f71cb66b673666b1b3c0ed0d0a849a0c"
     },
     {
       "path": ".agents/skills/using-a-probe/SKILL.md",
-      "sha256": "8833e73476d5dd87ffcd50ad4306f41f801b6587f54d67668553fbe335dac947"
+      "sha256": "91e4606282f9fd2c1ef5eeaee2777d0cfabfb2a767487c29b20ef79795ee4d6a"
     },
     {
       "path": ".agents/skills/writing-a-gate/SKILL.md",
-      "sha256": "7247d20e25c2db8cddfbd2f8cca790a297bf123254483b145451c9d7f447098a"
+      "sha256": "83074ecafe242c51c5070611a66663895a0b758252784d43ac5375aa3bececaa"
     },
     {
       "path": "packages/deep-research-pack/presets/analyst/skills/evidence-extraction/SKILL.md",

@@ -4,7 +4,7 @@
 
 ## 场景声明
 
-场景身份住场景目录的 `snapshot.json`，由 [replay 场景消费者](../checks/lib/harness/replay-scene.mjs) 读取并校验，[snapshot-replay.entry](../checks/smoke/snapshot-replay.entry.mjs) 是它的执行入口：
+场景身份住场景目录的 `snapshot.json`，由 [replay 场景消费者](../checks/lib/harness/replay-scene.ts) 读取并校验，[snapshot-replay.entry](../checks/smoke/snapshot-replay.entry.ts) 是它的执行入口：
 
 | 字段 | 含义 |
 |---|---|
@@ -24,7 +24,7 @@
 
 - **为什么**：内联时改一个工具描述 = 一整行 20 KB 的 JSONL diff，"刷新后每个 diff 人工过目"这条纪律
   事实上执行不了；抽出去后 diff 落到具体工具/字段，persona 改动也变成逐行 markdown。
-- **比对面不减**：B 层先按声明还原全文再逐字比较（还原 = [replay-pins](../checks/lib/shared/replay-pins.mjs)），
+- **比对面不减**：B 层先按声明还原全文再逐字比较（还原 = [replay-pins](../checks/lib/shared/replay-pins.ts)），
   工具表仍是"全部 `request/header` 逐字全等 + 顺序保留"，工具退役/新增照旧随重录基线更新。
 - **同代机械面**：fixture 与侧车必须互为对方的规范派生（`pinLog(fixture 还原后)` 逐字节等于盘上 fixture，
   侧车逐字节等于其序列化结果），且不许有孤儿侧车——手改行、compact JSON、陈旧侧车、漏声明全部红
@@ -35,7 +35,7 @@
 
 **归一化不动点（2026-11-30 起，[snapshots-vendor-alignment Note](../notes/implemented/testing/2026-11-30-snapshots-vendor-alignment.md)）：fixture 本身就是稳定形态，比对侧不再擦任何东西。**
 规则正本 = vendor `snapshots/AGENTS.md`（`vendor/dsh/snapshots/AGENTS.md`，submodule 内文件不参与本仓链接面）「Committed sessions are normalization
-fixed points … Fix fixtures, not normalizers」；实现 = [replay-project](../checks/lib/shared/replay-project.mjs)，
+fixed points … Fix fixtures, not normalizers」；实现 = [replay-project](../checks/lib/shared/replay-project.ts)，
 **写入侧（录制器 / 迁移器）与比对侧（B 层对 live 日志）共用同一函数**：
 
 - 正文行剥顶层 `seq`/`time` 包络（插一个事件不再让后面所有行重编号；回放器 `parseSessionLog` 接受投影态并自补稠密 seq）；
@@ -57,7 +57,7 @@ fixed points … Fix fixtures, not normalizers」；实现 = [replay-project](..
 
 **C 渲染金标准是场景级，不是每角色一份**：`renderExpected` 只在场景的 lead case 声明、由场景复用；渲染面与角色无绑定，逐角色 C 是重复证据（BUG-291/294 的边界）。
 
-**skill 正文（on-demand 加载的 SKILL.md）不在 B 的比对面**：B 比的是 skill-catalog（名称/描述/路径）。正文金标准 = 随包 presets + `.agents/skills`（[tests/fixtures/skill-golden/manifest.json](../tests/fixtures/skill-golden/manifest.json)（每份 SKILL.md 的 sha256；消费 = [skill-golden.test.mjs](../tests/checks/shared/skill-golden.test.ts)，重录 = `node tools/record/record-skill-golden.mjs`）。改正文必须显式重录并把 diff 带进评审。
+**skill 正文（on-demand 加载的 SKILL.md）不在 B 的比对面**：B 比的是 skill-catalog（名称/描述/路径）。正文金标准 = 随包 presets + `.agents/skills`（[tests/fixtures/skill-golden/manifest.json](../tests/fixtures/skill-golden/manifest.json)（每份 SKILL.md 的 sha256；消费 = [skill-golden.test.mjs](../tests/checks/shared/skill-golden.test.ts)，重录 = `node tools/record/record-skill-golden.ts`）。改正文必须显式重录并把 diff 带进评审。
 
 固定模型流的回放证明四层：**A 回放通路**（零真模型、哨兵落进 assistant 文本、`turn/end completed`）、**A·spine 回环脊柱**（事件类型序 + `tool/call` name+callId + `turn/end` reason 与录制逐位一致——掉了调用、`step/end` 缺席、换 reason、多一次注入都红；vendor「录制会话既是输入也是输出」的结构半边，剔除回放 patch 刻意静音的 title LLM 三类簿记）、**B 组装请求**（persona / header 全序列 / 四处注入逐字）、**A·world 终态世界树**（声明 `workspaceFinal` 的 case）。它**不**向模型发请求，因此**不**证明真实模型会遵守新写的 persona 或 skill，也推不出未录制行为；工具结果正文不逐字比（A 层离线，`web_fetch` 实得 ≠ 录制）。真实模型行为由独立真模型档证据承担（[密钥与档位](../AGENTS.md)）。
 
@@ -81,7 +81,7 @@ A/B 层（A 回放通路 + A·spine 脊柱 + 声明了 `workspaceFinal` 的 A·w
   或改变了脚本本身，keyless 刷不出来；比对先红是预期信号；
 - 工具 schema 按**全等**比对（`request/header` 逐字；侧车还原后比，见 §请求面 pin），不保留"工具退役后旧场景照跑"的容忍——退役工具必须随 refresh / 重录基线更新，旧容忍已由此严格比对取代；
 - 录制器不代写场景声明：新角色或重录后由人登记 case、`pins`、`workspaceFinal` 与录制身份，漏登记即 fail-loud；录制器写 `session.v4.jsonl` 前**先投影**（§归一化不动点；写盘前 `fixedPointViolations` 非空即拒写），**同时**写两份侧车（同一 `pinLog` 正本，故 fixture 与侧车永远同代）；
-- **已有 fixture 的投影迁移** = `node tools/record/migrate-replay-fixtures.mjs`（keyless；按每份 fixture 自己的录制端口建根表；投影后仍有残留 = 整批拒写）。重跑条件：`replay-project.mjs` 新增一条投影规则（新规则 → 固定点守卫红 → 跑它 → 绿）；
+- **已有 fixture 的投影迁移** = `node tools/record/migrate-replay-fixtures.ts`（keyless；按每份 fixture 自己的录制端口建根表；投影后仍有残留 = 整批拒写）。重跑条件：`replay-project.mjs` 新增一条投影规则（新规则 → 固定点守卫红 → 跑它 → 绿）；
 - **新鲜度 owner = 本页**：模型可见面或工具行改动后，旧场景按「`snapshot.json` 的 `source` 身份不覆盖当前 pack」判
   stale——persona / 工具表走 refresh、其余重录，或在 `snapshot.json` 写明 `staleWhy` 并挂 `_backlog/triggers.md` 的重议条件；
   `ui.expected` / 侧车 / `workspace.expected` 三类金标准重写都必须带 `why`（`staged-change-pairing` 对账 M/R/D；A = 首份随声明落地）。没有 owner 的旧场景会静默老化为假绿；
@@ -92,7 +92,7 @@ A/B 层（A 回放通路 + A·spine 脊柱 + 声明了 `workspaceFinal` 的 A·w
 vendor 规则原文（`vendor/dsh/snapshots/AGENTS.md`）："A scenario that mutates the workspace
 sets `workspace.final: true` and commits the complete result under `workspace.expected/`; use only the `.empty` marker for
 an empty result. Record and refresh do not rewrite this independent oracle. Model prose and tool-result text do not prove
-the external effect." 本仓逐字采用，实现 = [replay-workspace](../checks/lib/harness/replay-workspace.mjs)：
+the external effect." 本仓逐字采用，实现 = [replay-workspace](../checks/lib/harness/replay-workspace.ts)：
 
 ```
 snapshots/replay/<scene>/<case>/
@@ -118,5 +118,5 @@ snapshots/replay/<scene>/<case>/
 - 场景不进入默认 `pnpm test` 与 pre-commit 链；A（通路 + 脊柱 + 世界树）/ B 由 CI `snapshot-replay` job 驱动，C 与重录 / refresh 由 [开发环的任务型路由表](../docs/guides/dev-loop.md) 驱动。
 - **多代保留 / 迁移覆盖未立**：本仓硬钉 `sessionFormat === 4`，单代 fixture；vendor 的 `v2/v3/v4` 并存 + corpus policy（当前代占多数、历史代有界）在本仓无对应物。**触发条件**：首次换 pin 使 `SESSION_FORMAT_VERSION` 升到 5——届时要么全量重录，要么立多代保留（`session.vN.jsonl` 并存、按数值最高选）。
 - **2026-11-13 C UI 已复验**：C0 改用 `data-row-key`（`openSessionById`）+ `dismissPreviewNotice` 关首访遮罩后，C0–C5 全 PASS；`ui.expected.md` 由真实 UI 捕获重写（卡片 2 / 活动行 3，含 💬 行）。C 仍不在 CI（需 Chromium）。
-- **场景资格三态未立**：场景集发现已是发现式——`snapshots/replay/` 下含 `snapshot.json` 的全部目录都进冒烟（判据核 = [lib/replay-scene.discoverReplayFaces](../checks/lib/harness/replay-scene.mjs)；`snapshot-replay.entry --face <name>` 定向单集），新场景集落地即被发现；但 runnable（进冒烟）与证据（只留档不跑）尚无区分。**触发条件**：首个声明"不跑冒烟"的场景集或首个降为永久证据的场景集出现时，立资格三态 + 带判定日期的资格理由 + 声明↔盘面秒级结构门禁（company replay-scene-liveness 形态）——判定日期与 recordedAt 是两件事（录制时刻 ≠ 判据最近全绿时刻），场景数增长后缺它即过期不可见。
+- **场景资格三态未立**：场景集发现已是发现式——`snapshots/replay/` 下含 `snapshot.json` 的全部目录都进冒烟（判据核 = [lib/replay-scene.discoverReplayFaces](../checks/lib/harness/replay-scene.ts)；`snapshot-replay.entry --face <name>` 定向单集），新场景集落地即被发现；但 runnable（进冒烟）与证据（只留档不跑）尚无区分。**触发条件**：首个声明"不跑冒烟"的场景集或首个降为永久证据的场景集出现时，立资格三态 + 带判定日期的资格理由 + 声明↔盘面秒级结构门禁（company replay-scene-liveness 形态）——判定日期与 recordedAt 是两件事（录制时刻 ≠ 判据最近全绿时刻），场景数增长后缺它即过期不可见。
 - **体积预算未立**：当前总量有界（单场景族、无按次累积来源）。**触发条件**：任何"每轮一份"的累积型证据类别（探针按次留档、轮末拷贝）入库时，立总量 + 唯一无界源分类子预算（company 64/16 MiB 形态）。

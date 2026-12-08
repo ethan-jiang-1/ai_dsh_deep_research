@@ -24,11 +24,11 @@ DSH `ui-conversation` 在空白新会话 `HeroShell`（`vendor/dsh/packages/clie
 ## Verification
 
 - **单元测试（先红后绿）**：[locales.spec.mjs](../../../tests/cockpit/client/method-library/locales.spec.ts)（`OrcaHeroBrand` zh/en 渲染、en 零 CJK、`<svg>` className 保留）与 [browser-plugin.spec.mjs](../../../tests/cockpit/client/browser-plugin.spec.ts)（`locale: 'deepResearchPack'` 挂载、4 条样式表不重复叠加、`fiber.dispose()` 与 refcount 归零卸载），连同 `client-locale.spec.mjs` / `i18n.spec.mjs` 共 23/23 通过；仓级检查测试（`client-tokens`、`cjk-source`、`script-file-size`、`shipped-surface`、`backlog-liveness`、`note-tree`、`note-format`、`note-owner`）47/47 通过。
-- **构建与静态门禁**：`cd packages/deep-research-pack && pnpm build`、`pnpm typecheck`、改动 11 个源码/测试文件 `oxlint`（0 warnings / 0 errors）、以及 `node checks/verify/verify.mjs --only=md-utf8-newline,md-links,md-anchors,doc-paths,doc-drefs,archived-note-pointer,count-free,doc-now-only,doc-budgets,docs-reference-fresh,client-keys,client-effect-wrap,client-tokens,note-tree,note-format,note-status,note-seal,note-graduation-rewrite,note-owner,vendor-pin,vendor-clean,backlog-liveness,port-exclusive,hooks-active` 24/24 通过，`vendor/dsh/` 零变更。（注：验证期间工作区存在并发修改的非本任务文件 `preset.e2e.mjs` 与 `session-title-fallback.ts`，故全量 `pnpm verify`/`pnpm test` 受其影响未作整仓全绿宣称。）
+- **构建与静态门禁**：`cd packages/deep-research-pack && pnpm build`、`pnpm typecheck`、改动 11 个源码/测试文件 `oxlint`（0 warnings / 0 errors）、以及 `node checks/verify/verify.ts --only=md-utf8-newline,md-links,md-anchors,doc-paths,doc-drefs,archived-note-pointer,count-free,doc-now-only,doc-budgets,docs-reference-fresh,client-keys,client-effect-wrap,client-tokens,note-tree,note-format,note-status,note-seal,note-graduation-rewrite,note-owner,vendor-pin,vendor-clean,backlog-liveness,port-exclusive,hooks-active` 24/24 通过，`vendor/dsh/` 零变更。（注：验证期间工作区存在并发修改的非本任务文件 `preset.e2e.mjs` 与 `session-title-fallback.ts`，故全量 `pnpm verify`/`pnpm test` 受其影响未作整仓全绿宣称。）
 - **真浏览器验证（zh / en 双语言 + 干净沙箱首启）**：
-  - `DSH_CLIENT_LOAD_ALLOW_UNHEALTHY=1 node --import tsx/esm checks/smoke/client-load.entry.mjs --seed tests/fixtures/client-load-home` ALL PASS（zh 首屏可见 `Orca 深度研究 多智能体` 且隐藏原生 `探索未至之境` / `预览版`；注：主机因他仓常驻进程负载高于 1.5 使用诊断开关）；
-  - `node --import tsx/esm checks/smoke/cockpit-locale.entry.mjs --scenario S30` 3/3 PASS（en 首屏可见 `Orca Deep Research Agent Teams` 且隐藏原生 `Into the Unknown` / `Preview`）；
-  - `node checks/smoke/product-boot.entry.mjs` 16/16 GREEN（干净沙箱安装 → 首屏 `Orca 深度研究 · 多智能体` 且无 `探索未至之境`/`预览版`、`Preview Notice` 场景下也不误报）。
+  - `DSH_CLIENT_LOAD_ALLOW_UNHEALTHY=1 node --import tsx/esm checks/smoke/client-load.entry.ts --seed tests/fixtures/client-load-home` ALL PASS（zh 首屏可见 `Orca 深度研究 多智能体` 且隐藏原生 `探索未至之境` / `预览版`；注：主机因他仓常驻进程负载高于 1.5 使用诊断开关）；
+  - `node --import tsx/esm checks/smoke/cockpit-locale.entry.ts --scenario S30` 3/3 PASS（en 首屏可见 `Orca Deep Research Agent Teams` 且隐藏原生 `Into the Unknown` / `Preview`）；
+  - `node checks/smoke/product-boot.entry.ts` 16/16 GREEN（干净沙箱安装 → 首屏 `Orca 深度研究 · 多智能体` 且无 `探索未至之境`/`预览版`、`Preview Notice` 场景下也不误报）。
 
 ## Consequences
 

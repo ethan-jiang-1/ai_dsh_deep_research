@@ -4,7 +4,7 @@ Status: implemented
 
 ## Problem
 
-HITL1 第二段「计划确认卡」的 ≤200 字纪律此前只有散文：persona 与 skill 都写了，但没有任何机械检出；2026-10-11 存量标定 = 2 张卡 2/2 超限（461 / 246 字），散文纪律的遵守率为零。直接上硬门会拦下每一场交付，而识别逻辑当时又分成门① 内联与运行态扫描器两份，与 readiness 终局判定三版分叉同族。一次性扫描器随 `runtime/` 清空即失传，「连续 ≥3 场达标再升硬门」这条前置会变成没有仪器可判的空条件。本决定把检出做成 WARN 级、识别收成 `checks/lib/shared/plan-card.mjs` 唯一语义源，并把跨场统计转正为 run-ops 投影件。
+HITL1 第二段「计划确认卡」的 ≤200 字纪律此前只有散文：persona 与 skill 都写了，但没有任何机械检出；2026-10-11 存量标定 = 2 张卡 2/2 超限（461 / 246 字），散文纪律的遵守率为零。直接上硬门会拦下每一场交付，而识别逻辑当时又分成门① 内联与运行态扫描器两份，与 readiness 终局判定三版分叉同族。一次性扫描器随 `runtime/` 清空即失传，「连续 ≥3 场达标再升硬门」这条前置会变成没有仪器可判的空条件。本决定把检出做成 WARN 级、识别收成 `checks/lib/shared/plan-card.ts` 唯一语义源，并把跨场统计转正为 run-ops 投影件。
 
 ## Decision
 
@@ -18,8 +18,8 @@ skill 都写了 ≤200 字，但无任何机械检出；2026-10-11 存量标定 
    **拦下每一场**交付，而这条纪律的可控变量是措辞与模型遵守率，不是交付闸门。
 2. **升硬门前置写死**：措辞收紧后**连续 ≥3 场** ≤200 字达标 → 把门① 的 WARN 升为 RED；仍超限则继续
    收敛 skill，不升门。条件写在本 Note 与 ①卡关闭结论里（不靠记忆）。
-3. **识别与口径唯一语义源** = `checks/lib/shared/plan-card.mjs`（`PLAN_CARD_MARK`／`PLAN_CARD_LIMIT`／
-   `planCardsOf`）。消费方两处：门禁（判严重级）与**跨场仪器** `probes/analyze/plan-card-stats.mjs`
+3. **识别与口径唯一语义源** = `checks/lib/shared/plan-card.ts`（`PLAN_CARD_MARK`／`PLAN_CARD_LIMIT`／
+   `planCardsOf`）。消费方两处：门禁（判严重级）与**跨场仪器** `probes/analyze/plan-card-stats.ts`
    （判分布、复核升格前置）。
 4. **措辞收紧**改在 **skill 正文**（`presets/lead/skills/research-brief/SKILL.md` §6）：写明计数口径
    （`question` 字段全部字符，含「全文 = …」指针）+ **呈卡前先数字数**、超限先删次要项再提交；并由

@@ -5,7 +5,7 @@
 //   单跑需 ~4–5 分钟且不在 CI push 路径；它们断言的全部是「真实 React 页签 + useStatusFeed/useConfigFeed/useGraphFeed +
 //   RunSource 故障映射 + DSH LocaleRuntime 翻译」的用户可见状态，零依赖真实 CSS 几何布局。
 //   下沉到本文件后：① <1s 在每次 commit / CI push 必跑；② 补齐原 E2E 漏测的真实交付态交叉矩阵（journal 含 present × 坏回执）。
-//   （仅 S30 真实英文 tab 宽度截断仍留在 checks/smoke/cockpit-locale.entry.mjs 真浏览器几何层。）
+//   （仅 S30 真实英文 tab 宽度截断仍留在 checks/smoke/cockpit-locale.entry.ts 真浏览器几何层。）
 //
 // 负例留证 2026-11-29：
 //   - 交付态坏回执互斥（本次探索新发现，先红后绿）：journal 已见证 `deliverables/presented` 且盘上 `delivered.json`

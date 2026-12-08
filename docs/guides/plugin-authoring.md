@@ -53,8 +53,8 @@ logged）——pack 行只引入**现成**能力，这项义务落在 vendor 面
 |---|---|---|
 | 新增研究角色 | `packages/deep-research-pack/presets/critic/`（skill 隔离最干净） | [`.agents/skills/adding-a-research-role`](../../.agents/skills/adding-a-research-role/SKILL.md) |
 | 新增方法论 skill | `presets/lead/skills/synthesis/SKILL.md`（frontmatter `name`/`description` + 方法论正文） | 同上 |
-| 新增/修改 bundle 行 | [pack bundle](../../packages/deep-research-pack/cordis.patch.yml) → [生成器](../../tools/record/render-overlay.mjs) 渲染 overlay | `overlay-fresh` 检生成物；[boot-run](../../tools/channel/boot-run.sh) 检发布集与安装镜像 |
-| 新增机械门禁 | `checks/verify/verify.mjs` + `docs/testing.md` §L0 | [`.agents/skills/writing-a-gate`](../../.agents/skills/writing-a-gate/SKILL.md) |
+| 新增/修改 bundle 行 | [pack bundle](../../packages/deep-research-pack/cordis.patch.yml) → [生成器](../../tools/record/render-overlay.ts) 渲染 overlay | `overlay-fresh` 检生成物；[boot-run](../../tools/channel/boot-run.sh) 检发布集与安装镜像 |
+| 新增机械门禁 | `checks/verify/verify.ts` + `docs/testing.md` §L0 | [`.agents/skills/writing-a-gate`](../../.agents/skills/writing-a-gate/SKILL.md) |
 | 跑一次研究 | `packages/deep-research-pack/content/templates/run/` | [`.agents/skills/running-a-research-run`](../../.agents/skills/running-a-research-run/SKILL.md) |
 
 ## 证据义务（改哪面跑什么）
@@ -64,11 +64,11 @@ AGENTS.md §命令速查）：
 
 | 改动面 | 最小可信证据 |
 |---|---|
-| 角色 preset 行形状（`presets/<role>.patch.yml`：dsh-agent-preset 行 + config.plugins + skills/） | `node checks/verify/verify.mjs`（`preset-structure` / `row-deps` / `role-list-sync`） |
-| 接线（roster、bundle 行、skills 隔离） | `DSH_SMOKE_REAL=1 node checks/smoke/preset.e2e.mjs`（L1 真挂载） |
-| 安装形状（pack → 干净 profile → plugin add） | `node checks/smoke/release.entry.mjs`（L2） |
-| persona / skill 文本（模型可见） | 追加 `node checks/smoke/l4-lite.e2e.mjs`（真模型档） |
-| docs / AGENTS | 追加 `node probes/behavior/entry-chain-probe.mjs`（真模型档） |
+| 角色 preset 行形状（`presets/<role>.patch.yml`：dsh-agent-preset 行 + config.plugins + skills/） | `node checks/verify/verify.ts`（`preset-structure` / `row-deps` / `role-list-sync`） |
+| 接线（roster、bundle 行、skills 隔离） | `DSH_SMOKE_REAL=1 node checks/smoke/preset.e2e.ts`（L1 真挂载） |
+| 安装形状（pack → 干净 profile → plugin add） | `node checks/smoke/release.entry.ts`（L2） |
+| persona / skill 文本（模型可见） | 追加 `node checks/smoke/l4-lite.e2e.ts`（真模型档） |
+| docs / AGENTS | 追加 `node probes/behavior/entry-chain-probe.ts`（真模型档） |
 | 门禁本身 | 注入回归看红 → 还原 → 绿（流程正本 = [writing-a-gate 技能](../../.agents/skills/writing-a-gate/SKILL.md)；台账 = `docs/testing.md` §L0） |
 
 ### 自写代码的证据阶梯（驾驶舱与未来 `src/` 套件；test-strategy 语料五台阶移植）
@@ -81,7 +81,7 @@ AGENTS.md §命令速查）：
 |---|---|---|
 | ① 导出形态守卫 | `src/index.ts` / `src/client/index.ts`：named exports（`inject` / `apply`）在场、无 `export default`、`inject` 为字符串数组 | `tests/pack/contract/export-shape.spec.ts`（keyless 秒级） |
 | ② 行为 / 谓词 | `src/lib/` 每个折算谓词有正例 + 错误路径用例，同 diff 交付 | `tests/<domain>/*.spec.{ts,tsx}` |
-| ③ 注册生命周期与原语装配 | 静态全量包 `scoped.effect(...)` + **DSH 生产原语进程内直挂**（`Context`/`SlotRegistry`/`LocaleRuntime`/`SidebarRightTabRegistry`/`SessionProjectionRegistry`/`ToolRuntime` 验 dispose 撤回、重挂洁净与服务不受牵连，详见 [DSH 原生测试武器库](../testing.md#dsh-native-test-weapons)）。host 半同样对号：`method-library-tool` 的 3 工具 + 1 投影在真 `ToolRuntime`/`SessionProjectionRegistry` 上验 dispose；`fetch-fallback` 的 `web` provider 注册因 fetch 闭包被 `layering` 禁止进 `tests/`，证据住其专有 e2e 车道 | verify 门禁 `client-effect-wrap` + [browser-plugin.spec.ts](../../tests/cockpit/client/browser-plugin.spec.ts) / [host-projection-plugin.spec.ts](../../tests/pack/contract/host-projection-plugin.spec.ts) / [method-library-tool-hmr.spec.ts](../../tests/pack/contract/method-library-tool-hmr.spec.ts) / [fetch-fallback.e2e.mjs](../../checks/smoke/fetch-fallback.e2e.mjs) |
+| ③ 注册生命周期与原语装配 | 静态全量包 `scoped.effect(...)` + **DSH 生产原语进程内直挂**（`Context`/`SlotRegistry`/`LocaleRuntime`/`SidebarRightTabRegistry`/`SessionProjectionRegistry`/`ToolRuntime` 验 dispose 撤回、重挂洁净与服务不受牵连，详见 [DSH 原生测试武器库](../testing.md#dsh-native-test-weapons)）。host 半同样对号：`method-library-tool` 的 3 工具 + 1 投影在真 `ToolRuntime`/`SessionProjectionRegistry` 上验 dispose；`fetch-fallback` 的 `web` provider 注册因 fetch 闭包被 `layering` 禁止进 `tests/`，证据住其专有 e2e 车道 | verify 门禁 `client-effect-wrap` + [browser-plugin.spec.ts](../../tests/cockpit/client/browser-plugin.spec.ts) / [host-projection-plugin.spec.ts](../../tests/pack/contract/host-projection-plugin.spec.ts) / [method-library-tool-hmr.spec.ts](../../tests/pack/contract/method-library-tool-hmr.spec.ts) / [fetch-fallback.e2e.ts](../../checks/smoke/fetch-fallback.e2e.ts) |
 | ④ 真实组合 | 两级：**进程内真 Loader** 读真 `cordis.yml`（证 YAML → `unwrapExports` → `apply` 这条链，以及 `disabled: true` 真的阻断挂载——出厂面收窄的第一类语义）+ **发布形态** pack 构建产物经真 DSH web 装载（挂载失败只有真会话抓得到） | [loader-composition.vendor.spec.ts](../../tests/vendor/loader-composition.vendor.spec.ts) / [bundle-composition.vendor.spec.ts](../../tests/vendor/bundle-composition.vendor.spec.ts) + `client-load.entry`（真浏览器断言清单） |
 | ⑤ 组装面 | persona、全部 request/header 与四处 user/message 注入（工作区指令 / skill 目录 / 运行时上下文 / 时钟序列）走 snapshot-replay B 层（组装请求 diff）；用户可见面走 C 层渲染金标准 | `snapshot-replay.entry` + 场景声明 [snapshots/replay/research-face/snapshot.json](../../snapshots/replay/research-face/snapshot.json) |
 
@@ -110,8 +110,8 @@ agent-instructions 注入，冲突时项目优先。安装步骤（用户视角�
 `dsh-deep-research-doctor`（tarball 装法用安装副本内脚本全路径）。
 
 本仓开发面的生成物各有生成器与新鲜度门禁（漂移即红）：`tools/record/research.overlay.yml`
-（`tools/record/render-overlay.mjs` → `overlay-fresh`）、run 通道 profile 镜像
-（`tools/channel/boot-run.sh` 幂等重建，逐文件漂移检测）、dist 导出手册（`tools/release/export-dist.mjs`
+（`tools/record/render-overlay.ts` → `overlay-fresh`）、run 通道 profile 镜像
+（`tools/channel/boot-run.sh` 幂等重建，逐文件漂移检测）、dist 导出手册（`tools/release/export-dist.ts`
 → `dist-manual-version`——一条命令出 tarball + 安装手册到 `_dist/`，tarball 不进库，
 手册 tracked；版本动必须重导出，导出不是发布）。
 
@@ -123,7 +123,7 @@ agent-instructions 注入，冲突时项目优先。安装步骤（用户视角�
 
 | 你要做的事 | 必须一起动 | 最小证据 |
 |---|---|---|
-| 加/换一条 bundle 行（host 共享面） | `cordis.patch.yml` → `node tools/record/render-overlay.mjs` 重渲染；行引用的 `@deepseek-ai/*` 进 `peerDependencies` | `overlay-fresh` / `row-deps` 门禁 + L1 真挂载 + L2 安装形状 |
+| 加/换一条 bundle 行（host 共享面） | `cordis.patch.yml` → `node tools/record/render-overlay.ts` 重渲染；行引用的 `@deepseek-ai/*` 进 `peerDependencies` | `overlay-fresh` / `row-deps` 门禁 + L1 真挂载 + L2 安装形状 |
 | 加一个研究角色 | 按 [`adding-a-research-role`](../../.agents/skills/adding-a-research-role/SKILL.md) §2 的同步面逐项做（清单以技能为准） | `preset.e2e` 真挂载（L1）+ `preset-structure` / `role-list-sync` |
 | 加一个方法论 skill | `presets/<role>/skills/<n>/SKILL.md`（frontmatter `name` 逐字等于目录名）；persona 若点名 skill 名须同 diff 对账（各 preset 的 persona 均有硬引用） | `preset-structure` + L1 的 skills 隔离断言 |
 | 改研究手册 / 模板 | 改 `packages/deep-research-pack/content/`（手册/模板）；模板路径由 `research_pack_root` 插值 | `content-shape` 门禁 + `snapshot-replay` B 层 + `l4-lite` 真模型 |

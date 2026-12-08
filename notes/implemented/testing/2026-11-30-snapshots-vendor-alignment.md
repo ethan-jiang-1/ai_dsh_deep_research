@@ -15,12 +15,12 @@ Status: implemented
   它的五条不变量里本仓只对齐了 `{{system}}`/`{{tools}}` pin（当日早些时候）；fixture 仍保留 `seq`/`time`
   包络、随机 uuid、录制机绝对路径，靠 B 层 5 条**句式正则**在比对时擦——那是 vendor 明确否决过的替代方案
   （句式一变正则就静默失配；插一个事件后面所有行重编号）。
-- 落地 = [checks/lib/shared/replay-project.mjs](../../../checks/lib/shared/replay-project.mjs)，**写入侧（录制器 / 迁移器）
+- 落地 = [checks/lib/shared/replay-project.ts](../../../checks/lib/shared/replay-project.ts)，**写入侧（录制器 / 迁移器）
   与比对侧（B 层对 live 日志）共用同一函数**：剥正文 `seq`/`time`（回放器 `parseSessionLog` 接受投影态并自补稠密 seq）；
   header `id`→`{{session:1}}`、`createdAt`→0、`cwd`→`{{cwd}}`；uuid 身份首见序**带类型**令牌（同值同令牌）；
   位置根（cwd / DSH_HOME / 仓根 / GUI 端口）→ **精确串**替换为 `{{cwd}}`/`{{dsh-home}}`/`{{repo-root}}`/`{{gui-port}}`；
   `time-context` 正文→`time-context:turn=N;step=M`。投影幂等，守卫 = `project(x) === x`。
-- 5 份已有 fixture **keyless 原地迁移**（`tools/record/migrate-replay-fixtures.mjs`），不重录；侧车同投影以保
+- 5 份已有 fixture **keyless 原地迁移**（`tools/record/migrate-replay-fixtures.ts`），不重录；侧车同投影以保
   「fixture ↔ 侧车互为规范派生」。迁移器按**每份 fixture 自己的录制事实**建根表——实录 method-editor 录于 3106、
   其余录于 3105，一个全局端口假设会留下字面端口；守卫因此加「runtime-context GUI 端口槽」检查。
 - 边界：`replayState.blocks[].signature`（DeepSeek reasoning 签名，uuid 形）是 captured-source 字段，原样保留；
@@ -120,7 +120,7 @@ C 层在隔离 cwd 下的 UI 工作区行按 basename 定位，本轮未带 Chro
 
 ## Consequences
 
-- **代价 = B 层的开销从五条句式正则换成一套投影与守卫**：剥 `seq`/`time`、header `id`/`createdAt`/`cwd`、uuid 身份令牌与位置根全部收进 `replay-project.mjs`，fixture 一旦不是投影不动点即红，5 份既有 fixture 只能走 `tools/record/migrate-replay-fixtures.mjs` 原地迁移、不能手改；换来的是 B 层零正则跑出全场景 25/25 PASS，句式变化不再静默失配，插一个事件不再让后面所有行重编号。
+- **代价 = B 层的开销从五条句式正则换成一套投影与守卫**：剥 `seq`/`time`、header `id`/`createdAt`/`cwd`、uuid 身份令牌与位置根全部收进 `replay-project.mjs`，fixture 一旦不是投影不动点即红，5 份既有 fixture 只能走 `tools/record/migrate-replay-fixtures.ts` 原地迁移、不能手改；换来的是 B 层零正则跑出全场景 25/25 PASS，句式变化不再静默失配，插一个事件不再让后面所有行重编号。
 - **代价 = persona/工具表变更仍要一次 keyless refresh 加人审**：`--refresh-sidecars --why` 只回写两份侧车，该跑次 `B·persona` 红要照报 exit 1，用 exit 0 吞掉红就等于「refresh 不看 diff」；换来的是不再花 Key 重录，fixture 正文与录制身份不动，且 `restore→pin` 必须逐字节等于 fixture 才允许回写。
 - **代价 = workspace 金标准另立一条命令**：`--update-expected`（ui 金标准）不碰 `workspace.expected/`，重写只走显式 `--update-workspace-expected --why`，`staged-change-pairing` 对增/改/删都对账 `lastRewrite.why`；换来的是世界是独立 oracle，一个会顺手改写世界的 bug 不会静默变成新基线。
 - **残留风险**：多代保留/迁移覆盖未立，硬钉 `sessionFormat === 4`，换 pin 到 v5 时要么全量重录要么立多代（登记在 snapshots/README §已知限制）；`agent-instructions` 面在有 `AGENTS.md` 的隔离 cwd 下尚无真实场景；C 层隔离 cwd 的 UI 工作区行按 basename 定位，本轮未带 Chromium 复验。

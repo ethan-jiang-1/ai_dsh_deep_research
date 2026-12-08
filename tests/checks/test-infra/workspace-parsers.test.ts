@@ -5,7 +5,7 @@ import { test } from 'vitest'
 import assert from 'node:assert/strict'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { fromMarkdown, resolveLockedParserPath, yaml } from '../../../checks/lib/test-infra/workspace-parsers.mjs'
+import { fromMarkdown, resolveLockedParserPath, yaml } from '../../../checks/lib/test-infra/workspace-parsers.ts'
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..', '..')
 

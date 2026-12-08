@@ -85,8 +85,8 @@ Status: implemented
 > 流程位 [NODES §读者版步骤](../../../packages/deep-research-pack/presets/lead/skills/nodes-contract/SKILL.md) +
 > [guides/61 §4](../../../docs/guides/run-ops.md) ｜
 > 模型面 [reader-final skill](../../../packages/deep-research-pack/presets/lead/skills/reader-final/SKILL.md) ｜
-> 机械面 [node-gate-reader-gate.mjs](../../../checks/lib/gates/node-gate-reader-gate.mjs) +
-> [run-receipt.mjs](../../../checks/lib/shared/run-receipt.mjs) ｜
+> 机械面 [node-gate-reader-gate.mjs](../../../checks/lib/gates/node-gate-reader-gate.ts) +
+> [run-receipt.mjs](../../../checks/lib/shared/run-receipt.ts) ｜
 > 观察面 [ResearchFinalTab.tsx](../../../packages/deep-research-pack/src/client/research-final/ResearchFinalTab.tsx) +
 > [final-target.ts](../../../packages/deep-research-pack/src/lib/run/final-target.ts) ｜
 > 卡 [流程位](../../../_backlog/_archived/settled_issues/2026-10-23-readable-final-process.md) +

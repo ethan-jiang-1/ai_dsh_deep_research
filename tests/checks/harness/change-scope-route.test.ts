@@ -8,7 +8,7 @@ import {
   ALWAYS_VERIFY_GATES,
   HEAVY_TYPECHECKER_TESTS,
   routePreCommitScope,
-} from '../../../checks/lib/harness/change-scope-route.mjs'
+} from '../../../checks/lib/harness/change-scope-route.ts'
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../../..')
 
@@ -46,11 +46,11 @@ test('change-scope-route: 路由器声明的所有 verify 门禁均真实登记�
     ['.agents/skills/archiving-a-note/SKILL.md'],
     ['packages/deep-research-pack/src/client/index.ts'],
     ['packages/deep-research-pack/presets/lead.patch.yml'],
-    ['checks/verify/gates/f-repo.mjs'],
-    ['checks/verify/gates/c-notes.mjs'],
-    ['checks/lib/repo/note-owner.mjs'],
-    ['checks/lib/repo/backlog-liveness.mjs'],
-    ['checks/lib/repo/staged-change-pairing.mjs'],
+    ['checks/verify/gates/f-repo.ts'],
+    ['checks/verify/gates/c-notes.ts'],
+    ['checks/lib/repo/note-owner.ts'],
+    ['checks/lib/repo/backlog-liveness.ts'],
+    ['checks/lib/repo/staged-change-pairing.ts'],
     ['package.json'],
   ]
   for (const staged of scenarios) {
@@ -79,7 +79,7 @@ test('change-scope-route: 任何改动面均保留必跑安全门，纯文档改
 })
 
 test('change-scope-route: checks/tools 改动带回门禁与脚本守卫，跳过重型全仓 AST 扫描', () => {
-  const plan = planOf(['checks/verify/gates/f-repo.mjs', 'tests/checks/repo/scripts-typecheck.test.ts'])
+  const plan = planOf(['checks/verify/gates/f-repo.ts', 'tests/checks/repo/scripts-typecheck.test.ts'])
   assert.equal(plan.mode, 'scoped')
   assert.ok(plan.verifyGates.includes('gate-ledger-sync'))
   assert.ok(plan.verifyGates.includes('pack-lint'))
@@ -99,7 +99,7 @@ test('change-scope-route: 空暂存区或未知路径回退仍保有完整 BASE_
   const emptyPlan = planOf([])
   assert.equal(emptyPlan.mode, 'empty')
 
-  const hookPlan = planOf(['tools/hooks/write-boundary-check.mjs'])
+  const hookPlan = planOf(['tools/hooks/write-boundary-check.ts'])
   assert.ok(hookPlan.testPatterns.includes('tests/checks/harness/write-boundary.test.ts'))
 
   const ledgerPlan = planOf(['tests/fixtures/escape-ledger/ledger.json'])
@@ -145,7 +145,7 @@ test('change-scope-route: 改 packages/deep-research-pack/src/** 在 pre-commit 
     'packages/deep-research-pack/presets/lead.patch.yml',
     'packages/deep-research-pack/content/manual.md',
     'docs/policy.md',
-    'checks/verify/gates/c-notes.mjs',
+    'checks/verify/gates/c-notes.ts',
     'tools/env.sh',
   ]) {
     const plan = planOf([nonSrcFile])
@@ -174,14 +174,14 @@ test('change-scope-route: SKILL.md 路由 skill-golden；c-notes / note-owner / 
     assert.ok(p.testPatterns.includes('tests/checks/shared/skill-golden.test.ts'), `${skillFile} 必须路由 skill-golden`)
   }
 
-  for (const noteCode of ['checks/lib/repo/note-owner.mjs', 'checks/verify/gates/c-notes.mjs']) {
+  for (const noteCode of ['checks/lib/repo/note-owner.ts', 'checks/verify/gates/c-notes.ts']) {
     const p = planOf([noteCode])
     assert.ok(p.verifyGates.includes('note-owner'), `${noteCode} 必须路由 note-owner 门禁`)
     assert.ok(p.testPatterns.includes('tests/checks/repo/note-owner.test.ts'), `${noteCode} 必须路由 note-owner.test.mjs`)
     assert.ok(p.testPatterns.includes('tests/checks/shared/note-scan.test.ts'), `${noteCode} 必须路由 shared/note-scan.test.mjs`)
   }
 
-  for (const backlogCode of ['checks/lib/repo/backlog-liveness.mjs', 'checks/lib/repo/staged-change-pairing.mjs']) {
+  for (const backlogCode of ['checks/lib/repo/backlog-liveness.ts', 'checks/lib/repo/staged-change-pairing.ts']) {
     const p = planOf([backlogCode])
     assert.ok(p.verifyGates.includes('backlog-liveness'), `${backlogCode} 必须路由 backlog-liveness 门禁`)
     assert.ok(p.testPatterns.includes('tests/checks/repo/backlog-liveness.test.ts'), `${backlogCode} 必须路由 backlog-liveness.test.mjs`)

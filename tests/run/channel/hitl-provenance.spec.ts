@@ -19,7 +19,7 @@ import assert from 'node:assert/strict'
 import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { answeredCountOf, landedAnswerOf, provenanceLines, appendProvenance, batchToAnswered, attributionBundleOf, appendDecisionsRow, closingProvenanceRow } from '../../../checks/lib/shared/hitl-provenance.mjs'
+import { answeredCountOf, landedAnswerOf, provenanceLines, appendProvenance, batchToAnswered, attributionBundleOf, appendDecisionsRow, closingProvenanceRow } from '../../../checks/lib/shared/hitl-provenance.ts'
 import { toolCall } from '../../fixtures/events.ts'
 
 const ANSWERED = [
@@ -40,11 +40,7 @@ test('batchToAnswered：盘侧 answer 批 → answered 形态（id 作标签—�
     { step: 1, prompt: 'delivery_review', selected: '按现稿定稿（Recommended）' },
     { step: 2, prompt: 'research_type', selected: '探索性全景（Recommended）' },
   ])
-  const callBatchToAnswered = batchToAnswered as (
-    batch: Parameters<typeof batchToAnswered>[0] | null,
-    questions?: Parameters<typeof batchToAnswered>[1],
-  ) => ReturnType<typeof batchToAnswered>
-  const absentResult = callBatchToAnswered(null)
+  const absentResult = batchToAnswered(null)
   assert.deepEqual(absentResult, [], '批缺席 → 空数组（不猜）')
 })
 

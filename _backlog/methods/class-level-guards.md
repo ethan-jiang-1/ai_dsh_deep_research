@@ -173,7 +173,7 @@ DSH 最接近的替代物是**全仓语法守卫**：`vendor/dsh/scripts/verify-
    文件内 `for (const x of [...])`（`verdict-conformance.spec.mjs:17-22`、`:72-88`），**等价且零依赖**——
    不需要为「表驱动」引任何东西。
 3. **没有 mutation testing 不代表没有变异**：DSH 的变异在 `gates.e2e` 式「注入回归看红」里
-   （一次性、人工构造），本仓 `checks/smoke/gates.e2e.mjs` 的注入案例表是同一件事的
+   （一次性、人工构造），本仓 `checks/smoke/gates.e2e.ts` 的注入案例表是同一件事的
    规模化形态（规模 = `CASES` 正本，`--list` 查，文档不写死）。**这是本仓唯一领先上游的机械面**，值得在写新守卫时优先复用
    （把新门禁也加入注入案例表，而不是只写一条 `assert.throws`）。
 
@@ -243,7 +243,7 @@ DSH 最接近的替代物是**全仓语法守卫**：`vendor/dsh/scripts/verify-
 ### B.2 `library-fold.spec.mjs` —— 夹具电池，缺语法笛卡尔与写侧同源
 
 **形状**：41 例。核心是 **「自测例电池」**（`:226-230` 定义、`:233-330` 十个「电池·X」用例）：
-一份 12 条条目的夹具 `SELFTEST_LIBRARY`（单一正本在 `checks/lib/test-infra/selftest-library.mjs`，
+一份 12 条条目的夹具 `SELFTEST_LIBRARY`（单一正本在 `checks/lib/test-infra/selftest-library.ts`，
 与 `client-load.entry` 自测工作区共用），逐条断言。这个形状的价值是**夹具与冒烟共享**，
 防形态漂移——比每个测试自带内联字符串强。
 
@@ -358,7 +358,7 @@ user-question-reply 20 条；reply 正文是 `{answers:[{id,selected:[…]}]}`�
 该归的必须归（否则跨机假红）、不该归的必须逐字（否则真回归被吞）。两方向缺一，归一化就会
 滑向「凑绿」。
 
-**缺口**：`normalizeRuntime` 的三条 replace（`checks/lib/shared/replay-request.mjs:26-35`）是**逐条例子**，
+**缺口**：`normalizeRuntime` 的三条 replace（`checks/lib/shared/replay-request.ts:26-35`）是**逐条例子**，
 没有「一个 token 被归一后，同类的另一个 token 也必须被归一」的生成式断言。若上游再加一行
 runtime context（例如 cwd 之外的某个根），第三条 replace 的句式就失配，而测试不会红——
 **这正是 `:30` 注释里已记过一次的失效形态（0.2.1 换 pin 时 persona 归一化变死规则）**。
@@ -406,7 +406,7 @@ runtime context（例如 cwd 之外的某个根），第三条 replace 的句式
 骨架是 `node:test`，零新依赖，符合 `tests/AGENTS.md`（不引测试框架）。
 骨架里的 `entryOf` / `headNameOf` / `outcomeOf` / `writeOwner` / `age` / `readVia` /
 `verdictOf` / `turnEnd` / `walk` / `escapeRe` = 该文件自带的 2–3 行辅助（文件内私有，不进 `lib/`），
-不是待装依赖。`walk` 可直接抄 `checks/verify/gates/f-repo.mjs` 的递归实现。
+不是待装依赖。`walk` 可直接抄 `checks/verify/gates/f-repo.ts` 的递归实现。
 
 ### 形态 1：语法/解析矩阵
 
@@ -633,7 +633,7 @@ test('负控：<邻近形态> 必被拒', () => { assert.equal(judge(NEIGHBOR), 
 
 1. **写进模板之前先填完 `## 判据形状` 五行**（`_backlog/methods/judgment-design.md:19-27`：
    Authority / Readers / Bad inputs / Legacy exit / Proof）。填不满 = 类没定清楚，别写矩阵。
-2. **标题里放 BUG-nnn 就要付代价**：`guard-red-record` 门禁（`checks/verify/gates/f-repo.mjs:130-191`）
+2. **标题里放 BUG-nnn 就要付代价**：`guard-red-record` 门禁（`checks/verify/gates/f-repo.ts:130-191`）
    要求每个 BUG-nnn 标题配一个 `// 负例留证 YYYY-MM-DD：…BUG-nnn…` 块，且卡必须真实存在
    （双址 `_backlog/bugs/` ∪ `_backlog/_archived/fixed_bugs/`）。**因此类级守卫的正确做法是
    标题写不变量、不写 BUG 号**——BUG 号进留证块。否则一个矩阵文件会挂上七八个 BUG 号，
@@ -767,7 +767,7 @@ test('负控：带未识别后缀的标题 → upsert 抛错，而不是新建',
 | **过拟合报出的输入** | 修复提交里新增的用例，全部取自带 BUG 卡的症状表 | **BUG-141 → 150** 是教科书案例：141 的修复把关键词表从 6 个扩到 8 个，新增的两个词正是 141 报告里的「现在/新判定」；150 的四种措辞一个都不在表内。修法 = 类级规则（结构位置），不是扩表 |
 | **把实现当行为** | 断言的对象是源码文本/正则/结构，而非运行结果 | `tests/pack/contract/export-shape.spec.ts:24`（对源文本 `doesNotMatch(/export\s+default/)`）——它的失效形态已在 `special-topics.md §1.3` 登记。另一类是「断言渲染出的字符串」，但 `library-fold.spec.mjs:391` 断 `renderLibraryEntry` 的输出格式，这是**与 Lead 的契约**（skill 契约要求该形态），不算反模式——**区分标准：这段文本有外部消费者吗** |
 | **夹具迁就谓词** | 修复一并改了夹具，使判据「看起来」通过 | test-asset-fence 的 S0 明确拒绝了这条路：`run-accept` 第 ⑦ 段红的原因是夹具创建了 `review/` 却没有 `review/readiness.json`，**没有**去放宽 `readinessOfSources`，也没有改 `## readiness: PASS` 标题（`_backlog/_archived/settled_issues/2026-11-13-test-asset-fence.md` §方案与取舍：「不改标题：`terminalReadiness` 会剥 `##` 读成 PASS，改标题是误诊」） |
-| **归一化凑绿** | 为了让新录制/新环境通过，给比较器加 replace | `checks/lib/shared/replay-request.mjs:23` 已把这条堵死（persona 归一化**清零**，而不是「加一条 replace」）；`snapshots/README.md` 写「只许重写、不许放宽比对」；反面教材 = `vendor/dsh/docs/postmortem/0002-js-expression-disabled-filesystem-tools.md`（refresh 把 `UNKNOWN_TOOL` 当成新金标准，「A snapshot refresh is fixture production, not correctness review」） |
+| **归一化凑绿** | 为了让新录制/新环境通过，给比较器加 replace | `checks/lib/shared/replay-request.ts:23` 已把这条堵死（persona 归一化**清零**，而不是「加一条 replace」）；`snapshots/README.md` 写「只许重写、不许放宽比对」；反面教材 = `vendor/dsh/docs/postmortem/0002-js-expression-disabled-filesystem-tools.md`（refresh 把 `UNKNOWN_TOOL` 当成新金标准，「A snapshot refresh is fixture production, not correctness review」） |
 | **只交付绿** | 没有红过的守卫 | `guard-red-record` 门禁就是为这条存在的（`f-repo.mjs:129-184`）。注意门禁自己声明了边界：「它不制造回归不跑测试，故**不证明留证是真的**」——留证写了但假，门禁看不出。**这是本仓唯一无法机械化的诚实缺口，必须靠人复现一次** |
 
 ---
@@ -834,8 +834,8 @@ test('负控：带未识别后缀的标题 → upsert 抛错，而不是新建',
   `packages/settings/settings/tests/editor-failures.spec.ts`、`vendor/dsh/scripts/verify-cordis-config.ts`、
   `docs/postmortem/0002-js-expression-disabled-filesystem-tools.md`、`package.json:260`
 - 本仓：`tests/AGENTS.md:44`（不变量 + 变异矩阵）、`_backlog/methods/judgment-design.md`、
-  `checks/verify/gates/f-repo.mjs:130-191`（`guard-red-record`）、
-  八个样本测试文件、`checks/lib/shared/replay-request.mjs`、`checks/lib/harness/run-lock.mjs`、
+  `checks/verify/gates/f-repo.ts:130-191`（`guard-red-record`）、
+  八个样本测试文件、`checks/lib/shared/replay-request.ts`、`checks/lib/harness/run-lock.ts`、
   `packages/deep-research-pack/src/lib/review/review-readiness.ts`、
   `packages/deep-research-pack/src/lib/method-library/{library-fold,method-library-write}.ts`、
   `_backlog/_archived/fixed_bugs/BUG-{081,085,093,123,124,127,128,138,074,141,150}-*.md`、

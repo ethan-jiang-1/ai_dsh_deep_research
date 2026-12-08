@@ -41,7 +41,7 @@ Status: implemented
 ## Verification
 
 - **组合面、纯分区与侧栏组件回归**：`tests/vendor/bundle-composition.vendor.spec.ts`（`SURFACE_HIDDEN` 含 `ui-sidebar` 零跳过校验）、`tests/cockpit/lib/workspace/sidebar-partition.spec.ts`（全状态与坏输入变异矩阵）、`tests/cockpit/client/research-sidebar.spec.ts`（薄壳双语、三段分区、报告直达、一键深挖、归档撤销/恢复、快捷键与工作区回落）、`tests/cockpit/client/start-card.spec.ts`、`tests/cockpit/client/research-session-row.spec.ts` 与双语/token/key 守卫均纳入常规 `pnpm verify` + `pnpm test` 绿线。
-- **真浏览器与多轮缺陷硬化**：`checks/smoke/client-load.entry.mjs` 验证研究薄壳「新研究」主钮与三段式参谋台真挂载；上线后的实机走查与探索验证覆盖了 `BUG-515..679` 多轮跨面板与宿主 Parity 缺陷批修复。
+- **真浏览器与多轮缺陷硬化**：`checks/smoke/client-load.entry.ts` 验证研究薄壳「新研究」主钮与三段式参谋台真挂载；上线后的实机走查与探索验证覆盖了 `BUG-515..679` 多轮跨面板与宿主 Parity 缺陷批修复。
 - **本次收口验证**：2026-12-05 Owner 授权收口时复跑全量 `pnpm verify`（64/64 全绿）与 `pnpm test`（`test:spec` + `test:checks` 全绿，0 fail）。
 
 ## Consequences

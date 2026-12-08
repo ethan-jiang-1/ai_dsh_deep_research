@@ -9,15 +9,15 @@
 | 意图 | owner | 首个动作 |
 |---|---|---|
 | "用它/装到 DSH"（安装用户） | [`安装手册`](../_dist/安装手册.md) · [pack README](../packages/deep-research-pack/README.md) · [run-forms](./contracts/run-forms.md) | 建 profile（首次）→ `dsh plugin --profile deep-research add file:<tgz>` |
-| "本仓启动/开跑/续跑" | [run-ops](./guides/run-ops.md) | `node tools/channel/run-driver.mjs up`（起/复用 + 验面 + 交 URL） |
+| "本仓启动/开跑/续跑" | [run-ops](./guides/run-ops.md) | `node tools/channel/run-driver.ts up`（起/复用 + 验面 + 交 URL） |
 | "换 profile/装现有 web/诊断" | [run-forms](./contracts/run-forms.md) · [`安装手册`](../_dist/安装手册.md) | 新名建 profile（勿重 `--from-default-profile`）；`dsh-deep-research-doctor` |
 | "首次克隆跑起来" | [bootstrap](./guides/bootstrap.md) | `git submodule update --init` → `pnpm install` → `source tools/env.sh && pnpm verify && pnpm test` |
-| "验挂载/安装/单点机制" | [dev-loop](./guides/dev-loop.md) · [probe-playbook](./guides/probe-playbook.md) | `checks/smoke/*.entry.mjs` / `preset.e2e.mjs`；单点先看 [探针索引](../probes/INDEX.generated.md) |
+| "验挂载/安装/单点机制" | [dev-loop](./guides/dev-loop.md) · [probe-playbook](./guides/probe-playbook.md) | `checks/smoke/*.entry.mjs` / `preset.e2e.ts`；单点先看 [探针索引](../probes/INDEX.generated.md) |
 | "改插件/文档/选测试" | [plugin-authoring](./guides/plugin-authoring.md) · [dev-loop](./guides/dev-loop.md) · [testing](./testing.md) | 查影响面、入口链与最低可见层；目录归属见 [policy](./policy.md) |
 
 **开跑前置**：安装需 `engines.dsh`/`engines.node` 与凭据；开发需 `pnpm install` + `bash tools/build/vendor-build.sh` + `runtime/harness-home` 凭据 + 端口空闲（3083）+ `research-workspace` 已注册（run-kickoff 幂等补登），命令正本 = [guides/dev-loop.md §2](./guides/dev-loop.md)。
 
-**歧义裁定**：未指 home——安装用 `$DSH_HOME`，开发用 `runtime/harness-home`（`source tools/env.sh`）；"启动一下"默认本仓通道（`run-driver.mjs up`，勿直起 `dsh`）。启动前先扫在飞 run 问接续/归档/新开，见 [run-ops §0](./guides/run-ops.md)。
+**歧义裁定**：未指 home——安装用 `$DSH_HOME`，开发用 `runtime/harness-home`（`source tools/env.sh`）；"启动一下"默认本仓通道（`run-driver.ts up`，勿直起 `dsh`）。启动前先扫在飞 run 问接续/归档/新开，见 [run-ops §0](./guides/run-ops.md)。
 
 ## 30 秒按问题找入口
 

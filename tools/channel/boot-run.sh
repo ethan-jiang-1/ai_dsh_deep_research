@@ -4,4 +4,4 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
 source "$ROOT/tools/env.sh"
 set -euo pipefail
-exec node "$SCRIPT_DIR/start-channel.mjs" "$@"
+exec node "$SCRIPT_DIR/start-channel.ts" "$@"

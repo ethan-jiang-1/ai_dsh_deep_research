@@ -9,7 +9,7 @@ import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node
 import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { collectClientDomainGraphViolations } from '../../../checks/lib/repo/client-domain-graph.mjs'
+import { collectClientDomainGraphViolations } from '../../../checks/lib/repo/client-domain-graph.ts'
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../../..')
 const CLIENT_DIR = join(ROOT, 'packages', 'deep-research-pack', 'src', 'client')

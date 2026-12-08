@@ -2,15 +2,18 @@
 // 路径/断代助手 = node-gate-helpers.mjs。
 import { test } from 'vitest'
 import assert from 'node:assert/strict'
-import { gateBundle } from '../../../checks/lib/gates/node-gate-core.mjs'
-import { leadsGate } from '../../../checks/lib/gates/node-gate-run-gates.mjs'
+import { gateBundle } from '../../../checks/lib/gates/node-gate-core.ts'
+import { leadsGate } from '../../../checks/lib/gates/node-gate-run-gates.ts'
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { bundle } from './node-gate-helpers.ts'
 
-const L = (name: string, date: string) => gateBundle(bundle(name), undefined, { leadsDate: date }).gates.leads
-const L3 = (name: string, date: string) => gateBundle(bundle(name), undefined, { leadsDate: date }).gates.leads
+// 门 L 只读 bundle 文件、不消费会话见证：会话语料根用空串（`scanWitnessLogs`/`hasLogFiles` 文档化的
+// 「无语料根」短路值 —— 与旧调用传 undefined 的语义等价，但满足 gateBundle 的 string 形参）。
+const NO_SESSIONS = ''
+const L = (name: string, date: string) => gateBundle(bundle(name), NO_SESSIONS, { leadsDate: date }).gates.leads
+const L3 = (name: string, date: string) => gateBundle(bundle(name), NO_SESSIONS, { leadsDate: date }).gates.leads
 
 
 test('门L 健康：字段齐 + 覆盖齐（2 挖深盖 T1/T2，1 排除带原因，T3 synthesis 免检）→ PASS', () => {
@@ -68,12 +71,12 @@ test('门L 在场级不越界：leads.md 缺席（非豁免型）→ N/A（schem
 test('门L 断代：契约前交付日 → 违约如实报告计 PRE-CONTRACT 不计红', () => {
   const g = L('fixture-leads-bad-status', '2026-10-02')
   assert.equal(g.status, 'PRE-CONTRACT')
-  const r = gateBundle(bundle('fixture-leads-bad-status'), undefined, { leadsDate: '2026-10-02' })
+  const r = gateBundle(bundle('fixture-leads-bad-status'), NO_SESSIONS, { leadsDate: '2026-10-02' })
   assert.equal(r.red, false, '契约前不计红（run bundle 是交付记录，不改历史）')
 })
 
 test('门L 隔离性：leads RED 不连坐交付两门（各自 N/A 如实呈现）', () => {
-  const r = gateBundle(bundle('fixture-leads-bad-status'), undefined, { leadsDate: '2026-10-04' })
+  const r = gateBundle(bundle('fixture-leads-bad-status'), NO_SESSIONS, { leadsDate: '2026-10-04' })
   assert.equal(r.gates.leads.status, 'RED')
   assert.equal(r.gates.hitl2Row.status, 'N/A', 'final/ 不在场——门③无对象')
   assert.equal(r.gates.present.status, 'N/A', 'final.md 不在场——门②无对象')
@@ -84,7 +87,7 @@ test('门L 隔离性：leads RED 不连坐交付两门（各自 N/A 如实呈现
 test('门L 断代：0 节防空语料路径也走断代（契约前自由体 leads.md → PRE-CONTRACT 不计红）', () => {
   const g = L('fixture-leads-empty', '2026-10-02')
   assert.equal(g.status, 'PRE-CONTRACT', '0 节早退分支不得跳过断代（selfhosted/siliconflow 实测抓出）')
-  const r = gateBundle(bundle('fixture-leads-empty'), undefined, { leadsDate: '2026-10-02' })
+  const r = gateBundle(bundle('fixture-leads-empty'), NO_SESSIONS, { leadsDate: '2026-10-02' })
   assert.equal(r.red, false)
 })
 

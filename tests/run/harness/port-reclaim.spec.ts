@@ -12,14 +12,14 @@ import {
   isOwnListenerFromLsof,
   isPsPermissionError,
   parseLsofPidHandles,
-} from '../../../checks/lib/harness/port-reclaim-policy.mjs'
+} from '../../../checks/lib/harness/port-reclaim-policy.ts'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..')
 
 test('BUG-104 / BUG-113 只认本仓 DSH web 命令行；仓内无关 listener 不杀', () => {
   const vendorBin = join(ROOT, 'vendor/dsh/apps/cli/src/bin.ts')
   assert.ok(existsSync(vendorBin), 'vendor CLI 入口存在，防命令行锚点漂移')
-  const harnessSrc = readFileSync(join(ROOT, 'checks/lib/shared/web-harness.mjs'), 'utf8')
+  const harnessSrc = readFileSync(join(ROOT, 'checks/lib/shared/web-harness.ts'), 'utf8')
   assert.ok(harnessSrc.includes("'--import', 'tsx/esm', bin, '--profile'"), 'web-harness 启动 argv 形状仍在位')
   assert.equal(isOwnListener(`node --import tsx/esm ${vendorBin} --profile deep-research -- --port 3103 --no-open`), true)
   assert.equal(isOwnListener(`/Users/me/.nvm/versions/node/v22.23.1/bin/node --import tsx/esm ${vendorBin} --profile data.entry -- --port 3141 --no-open`), true, 'process.execPath 绝对路径 node（nvm/volta/homebrew）必须被认作本仓 DSH 进程')
@@ -35,7 +35,7 @@ test('BUG-104 / BUG-113 只认本仓 DSH web 命令行；仓内无关 listener �
 
 // 负例留证 2026-11-19：BUG-315 / BUG-316 / BUG-317——三个入口缺省必须取空闲端口（静态契约）。
 test('入口端口缺省 = pickFreePort，不再有 3129/3103/3109 固定缺省（BUG-315 / BUG-316 / BUG-317）', () => {
-  const files = ['checks/smoke/cold-start.entry.mjs', 'checks/smoke/snapshot-replay.entry.mjs', 'checks/smoke/client-load.entry.mjs']
+  const files = ['checks/smoke/cold-start.entry.ts', 'checks/smoke/snapshot-replay.entry.ts', 'checks/smoke/client-load.entry.ts']
   for (const rel of files) {
     const text = readFileSync(join(ROOT, rel), 'utf8')
     assert.match(text, /pickFreePort/, `${rel} 必须用 pickFreePort`)
@@ -45,7 +45,7 @@ test('入口端口缺省 = pickFreePort，不再有 3129/3103/3109 固定缺省�
 
 // 负例留证 2026-11-21：BUG-338——自动端口被抢占后必须有界重选；显式端口只试一次。
 test('BUG-338：bootOnFreePort 有界重选；显式端口不重试；非占用错误立即抛', async () => {
-  const { bootOnFreePort } = await import('../../../checks/lib/shared/boot-port.mjs')
+  const { bootOnFreePort } = await import('../../../checks/lib/shared/boot-port.ts')
   const ports = [4101, 4102, 4103]
   const pick = async () => ports.shift() ?? null
   const retries = []
@@ -74,33 +74,33 @@ test('BUG-338：bootOnFreePort 有界重选；显式端口不重试；非占用�
 
 // 静态契约：三个自动端口入口都必须经 bootOnFreePort（显式端口传 EXPLICIT_PORT，不重选）。
 test('BUG-338：自动端口入口接线（client-load / snapshot-replay / cold-start）', () => {
-  for (const rel of ['checks/smoke/client-load.entry.mjs', 'checks/smoke/snapshot-replay.entry.mjs', 'checks/smoke/cold-start.entry.mjs']) {
+  for (const rel of ['checks/smoke/client-load.entry.ts', 'checks/smoke/snapshot-replay.entry.ts', 'checks/smoke/cold-start.entry.ts']) {
     const source = readFileSync(join(ROOT, rel), 'utf8')
-    assert.match(source, /bootOnFreePort\(/, `${rel} 未接 bootOnFreePort`)
-    assert.match(source, /explicitPort:\s*EXPLICIT_PORT/, `${rel} 未区分显式端口`)
+    assert.match(source, /bootOnFreePort(?:<[^>]*>)?\(/, `${rel} 未接 bootOnFreePort`)
+    assert.match(source, /explicitPort(?::\s*|\s*=\s*)EXPLICIT_PORT/, `${rel} 未区分显式端口`)
   }
 })
 
 test('EXP-058/060/061/062/067/070 harness 与入口边界守卫', () => {
-  const cdpSrc = readFileSync(join(ROOT, 'checks/lib/shared/cdp-driver.mjs'), 'utf8')
+  const cdpSrc = readFileSync(join(ROOT, 'checks/lib/shared/cdp-driver.ts'), 'utf8')
   assert.doesNotMatch(cdpSrc, /settle = async \(\) => \{\s*chrome\.kill\(\)/, 'cdp-driver settle 不得裸调 chrome.kill() 跳过整组 close()')
-  assert.match(cdpSrc, /Number\.isInteger\(.*cdpPort|port\s*>\s*0/, 'DevToolsActivePort 读入 0/NaN 不得直接 break')
+  assert.match(cdpSrc, /Number\.isInteger\(.*\)\s*&&\s*\w+\s*>\s*0/, 'DevToolsActivePort 读入 0/NaN 不得直接 break')
   assert.match(cdpSrc, /closeProcessAndProfile/, 'launchCdpBrowser 启动期异常必须清理 Chrome 进程组与 profileDir')
 
-  const marketSrc = readFileSync(join(ROOT, 'tools/release/market.mjs'), 'utf8')
+  const marketSrc = readFileSync(join(ROOT, 'tools/release/market.ts'), 'utf8')
   assert.match(marketSrc, /--help/, 'market.mjs 必须处理 --help 且拦截未知参数而不写盘')
 
-  const releaseSrc = readFileSync(join(ROOT, 'checks/smoke/release.entry.mjs'), 'utf8')
+  const releaseSrc = readFileSync(join(ROOT, 'checks/smoke/release.entry.ts'), 'utf8')
   assert.match(releaseSrc, /acquireRunLock|existsSync\(distTarball\)[\s\S]*acquireRunLock|rmSync\(lockDir/, 'release.entry tarball 缺失不得泄漏 lockDir')
   assert.match(releaseSrc, /acquireRunLock/, 'release.entry 应复用 acquireRunLock 防 SIGKILL 死锁')
 
-  const coldSrc = readFileSync(join(ROOT, 'checks/smoke/cold-start.entry.mjs'), 'utf8')
+  const coldSrc = readFileSync(join(ROOT, 'checks/smoke/cold-start.entry.ts'), 'utf8')
   assert.doesNotMatch(coldSrc, /const fail = .*process\.exit\(1\)/, 'cold-start try 内 fail() 不得直接 process.exit(1) 跳过 finally 清理')
 
-  const cleanSrc = readFileSync(join(ROOT, 'tools/clean/runtime-clean.mjs'), 'utf8')
+  const cleanSrc = readFileSync(join(ROOT, 'tools/clean/runtime-clean.ts'), 'utf8')
   assert.match(cleanSrc, /raw\.trim\(\)\s*!==\s*''/, 'runtime-clean 必须拦截空 --older-than=""（防 Number("")=0 误删当期）')
 
-  const handoffSrc = readFileSync(join(ROOT, 'tools/release/export-handoff.mjs'), 'utf8')
+  const handoffSrc = readFileSync(join(ROOT, 'tools/release/export-handoff.ts'), 'utf8')
   assert.match(handoffSrc, /readCliFlag/, 'export-handoff 必须接入 readCliFlag 支持 --out=dir 且不吞后续开关')
 })
 
@@ -108,9 +108,9 @@ test('port-reclaim 沙箱 ps EPERM 回退：仅确认本仓 DSH 句柄 + 目标�
   const repoRoot = '/repo/ai_dsh_deep_research'
   const homeDir = '/repo/ai_dsh_deep_research/runtime/harness-home'
 
-  assert.equal(isPsPermissionError({ errorCode: 'EPERM', status: null, stderr: '' }), true)
-  assert.equal(isPsPermissionError({ errorCode: null, status: 1, stderr: 'ps: Operation not permitted\n' }), true)
-  assert.equal(isPsPermissionError({ errorCode: null, status: 1, stderr: '' }), false, '普通退出无权限报错不应误判 EPERM')
+  assert.equal(isPsPermissionError({ ok: false, errorCode: 'EPERM', status: null, stderr: '' }), true)
+  assert.equal(isPsPermissionError({ ok: false, errorCode: null, status: 1, stderr: 'ps: Operation not permitted\n' }), true)
+  assert.equal(isPsPermissionError({ ok: false, errorCode: null, status: 1, stderr: '' }), false, '普通退出无权限报错不应误判 EPERM')
 
   const ownLsof = [
     'p1234',

@@ -14,9 +14,9 @@ import assert from 'node:assert/strict'
 import { readdirSync, readFileSync } from 'node:fs'
 import { join, dirname, relative } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { localImportPath, parseKeylessImports } from '../../../checks/lib/test-infra/keyless-imports.mjs'
-import { OWNERS } from '../../../checks/lib/test-infra/test-index.mjs'
-import { CHECK_OWNERS, placementIssues } from '../../../checks/lib/repo/test-placement.mjs'
+import { localImportPath, parseKeylessImports } from '../../../checks/lib/test-infra/keyless-imports.ts'
+import { OWNERS } from '../../../checks/lib/test-infra/test-index.ts'
+import { CHECK_OWNERS, placementIssues } from '../../../checks/lib/repo/test-placement.ts'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..')
 const RUN = join(ROOT, 'tests', 'run')
@@ -48,7 +48,7 @@ function ownersOf(file: string, seen = new Set<string>()): Set<string> {
     if (target === undefined) continue
     const lr = relative(LIB, target).split('\\').join('/')
     const owner = lr.split('/')[0]
-    if (!lr.startsWith('..') && /\.(mjs|cjs)$/.test(lr) && owner !== undefined) { owners.add(owner); continue }
+    if (!lr.startsWith('..') && /\.(?:mjs|cjs|ts)$/.test(lr) && owner !== undefined) { owners.add(owner); continue }
     if (target.startsWith(`${testsRoot}/`) && !/\.(?:spec\.(?:mjs|ts|tsx)|test\.(?:mjs|ts))$/.test(target)) {
       for (const nestedOwner of ownersOf(target, seen)) owners.add(nestedOwner)
     }
@@ -77,7 +77,7 @@ test('tests/run 根零平铺 spec，且每个 spec 住已知 owner 目录', () =
 test('spec 的 lib 依赖 owner ∈ {spec 目录, shared}；shared 只收跨切（BUG-205）；根层 lib 零平铺', () => {
   const flatLib = readdirSync(LIB).filter(n => /\.(mjs|cjs)$/.test(n))
   assert.deepEqual(flatLib, [], `checks/lib 根仍平铺模块：${flatLib.join(', ')}`)
-  const libModules = walk(LIB, n => /\.(mjs|cjs)$/.test(n))
+  const libModules = walk(LIB, n => /\.(?:mjs|cjs|ts)$/.test(n))
   assert.ok(libModules.length >= 80, `防空语料：lib 模块过少（${libModules.length}）`)
   for (const m of libModules) {
     const rel = relative(LIB, m).split('\\').join('/')

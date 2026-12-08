@@ -1,7 +1,7 @@
 // pack-deps.test.mjs — 发布物依赖闭包判据的纯函数矩阵（BUG-229 / 232 / 238 / 246 / 247）。
 //
 // 边界：真实 require/import 的抽取对象是构建产物（lib/），keyless 回归无 lib/ → 真产物判据住
-// checks/smoke/pack.e2e.mjs；本文件钉纯函数（包名归一、正/反向、版本范围、host allowlist）与 manifest 不动量。
+// checks/smoke/pack.e2e.ts；本文件钉纯函数（包名归一、正/反向、版本范围、host allowlist）与 manifest 不动量。
 //
 // 负例留证 2026-11-17：BUG-229 / BUG-232 / BUG-238——把 `react` 从 peers 删掉（正向用例红）、
 // 注入一个未声明 require（正向红）、留一个无消费方的 peer（反向红）、把 DSH 组 peer 改成 `^0.3.0`
@@ -15,20 +15,15 @@ import {
   clientInjectIssues, declaredNamesOf, dynamicImportsOf, externalImportsOf, forwardDepIssues, HOST_ROW_PEERS,
   hostRowIssues, packageNameOf, packDepsIssues, peerRangeIssues, requiresOf, runtimeExternalImportsOf,
   sourcePackDepsIssues, unusedPeerIssues,
-} from '../../../checks/lib/repo/pack-deps.mjs'
+} from '../../../checks/lib/repo/pack-deps.ts'
 
 interface PackManifest {
   readonly engines: { readonly dsh: string }
   readonly peerDependencies: Record<string, string>
 }
 
-interface RuntimeExternalImport {
-  readonly spec: string
-  readonly name: string
-}
-
 const PKG = JSON.parse(readFileSync(new URL('../../../packages/deep-research-pack/package.json', import.meta.url), 'utf8')) as PackManifest
-const runtimeImportsOf = (text: string): RuntimeExternalImport[] => runtimeExternalImportsOf(text) as RuntimeExternalImport[]
+const runtimeImportsOf = runtimeExternalImportsOf
 const compareStrings = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0)
 
 test('包名归一：scoped / 子路径 / 相对 / node:（BUG-232 纯函数）', () => {
@@ -48,7 +43,7 @@ test('抽取器：JS require / 动态 import() / d.ts external import / YAML 点
   const imports = externalImportsOf("import type { A } from '@deepseek-ai/cordis'\nimport { b } from './local.ts'\n")
   assert.deepEqual(imports.map(entry => entry.name), ['@deepseek-ai/cordis'])
   const yaml = "name: '@deepseek-ai/dsh-agent-preset'\n  # @deepseek-ai/ignored-comment\n  name: cordis\n  plugins: [x]\n"
-  const names = declaredNamesOf(yaml) as Set<string>
+  const names = declaredNamesOf(yaml)
   assert.deepEqual([...names].sort(compareStrings), ['@deepseek-ai/dsh-agent-preset', 'cordis'])
 })
 

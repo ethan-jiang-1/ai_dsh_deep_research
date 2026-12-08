@@ -12,7 +12,7 @@
 | 伞 | 观察面 | 驾驶舱 + 仪表盘投影（只读观察边界，见 [observability-gui Note](../../notes/implemented/feature/2026-09-24-observability-gui.md)） | — |
 | **套件** | **研究驾驶舱（Research Cockpit）** | `src/client/` 的 React 件全体 | **最频** |
 | 折算层 | folds | `src/lib/` 纯函数谓词（keyless 单测；驾驶舱与 HTML 投影共享 HITL/步骤适配） | 少 |
-| 投影 | 仪表盘（run-dashboard） | `probes/analyze/run-dashboard.mjs` 只读 HTML 投影（抛弃型、永不入库） | 少 |
+| 投影 | 仪表盘（run-dashboard） | `probes/analyze/run-dashboard.ts` 只读 HTML 投影（抛弃型、永不入库） | 少 |
 
 目录名守 DSH 双半约定 host/client（不叫 `src/cockpit/`）；套件名钉 `src/client/index.ts` 头注。
 
@@ -151,8 +151,8 @@
 
 | 面 | 入口 | 断言什么 |
 |---|---|---|
-| keyless 真浏览器 | [client-load.entry](../../checks/smoke/client-load.entry.mjs) + `cockpit-*.entry.mjs` | 装配零失败 + 页签渲染 + 磁盘真值对账 + 工件/内容/残余/英文场景 |
-| 真模型档 | [client-hitl.entry](../../checks/smoke/client-hitl.entry.mjs) | 活标题翻转 + 横幅 + 挂起自动展开右栏 |
+| keyless 真浏览器 | [client-load.entry](../../checks/smoke/client-load.entry.ts) + `cockpit-*.entry.ts` | 装配零失败 + 页签渲染 + 磁盘真值对账 + 工件/内容/残余/英文场景 |
+| 真模型档 | [client-hitl.entry](../../checks/smoke/client-hitl.entry.ts) | 活标题翻转 + 横幅 + 挂起自动展开右栏 |
 | keyless 单测 | `pnpm test` | 全部 `src/lib/` 纯件与 `src/client/` 逻辑直测 |
 
 命令与改动次序 = [guides/dev-loop.md §2](../guides/dev-loop.md)「改驾驶舱」行；判据 = [evaluation](../testing.md)。

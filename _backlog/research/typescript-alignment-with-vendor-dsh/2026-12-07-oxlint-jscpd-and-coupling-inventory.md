@@ -119,8 +119,8 @@ intent: 留存 HEAD b6314689 上全仓实测的 Oxlint 全规则命中账单、J
 
 ### 3.2 `checks/` / `tools/` / `probes/` 19 个 >=480L 脚本（CAP=550L）
 
-- 超 550L 已登记例外（3 个）：`checks/lib/harness/gates-cases.mjs`（1,320L）、`tools/channel/run-driver.mjs`（697L）、`checks/smoke/snapshot-replay.entry.mjs`（632L）。
-- **精确顶格 `550L`（3 个）**：`checks/lib/gates/protocol-audit-core.mjs`、`checks/lib/shared/node-gate-session-gates.mjs`、`tools/channel/hitl-answer.mjs`。
+- 超 550L 已登记例外（3 个）：`checks/lib/harness/gates-cases.ts`（1,320L）、`tools/channel/run-driver.ts`（697L）、`checks/smoke/snapshot-replay.entry.ts`（632L）。
+- **精确顶格 `550L`（3 个）**：`checks/lib/gates/protocol-audit-core.ts`、`checks/lib/shared/node-gate-session-gates.ts`、`tools/channel/hitl-answer.ts`。
 - **480–549L（13 个）**：`verdict-audit-core.mjs`（547L）、`client-load.entry.mjs`（542L）、`evidence-audit-core.mjs`（541L）、`run-trajectory-core.mjs`（538L）、`b-pack.mjs`（535L）、`live-incident-core.mjs`（533L）、`client-load-audit.support.mjs`（532L）、`cdp-probe.mjs`（523L）、`channel-start.e2e.mjs`（511L）、`a-docs.mjs`（510L）、`run-dashboard-core.mjs`（504L）、`protocol-core.mjs`（504L）、`f-repo.mjs`（495L）等。
 
 ---
@@ -143,7 +143,7 @@ intent: 留存 HEAD b6314689 上全仓实测的 Oxlint 全规则命中账单、J
 
 ### 4.2 `packages/deep-research-pack/scripts/` 全部 11 处跨仓消费者
 
-- 门禁/运行时（裸 `node` 消费 `version-range.mjs` 或检验 `doctor.mjs`）：`checks/verify/gates/b-pack.mjs`、`checks/lib/harness/clean-room-policy.mjs`、`checks/verify/gates/a-docs.mjs`、`checks/smoke/release.entry.mjs`、`tests/checks/harness/change-scope-route.test.mjs`。
+- 门禁/运行时（裸 `node` 消费 `version-range.mjs` 或检验 `doctor.mjs`）：`checks/verify/gates/b-pack.ts`、`checks/lib/harness/clean-room-policy.ts`、`checks/verify/gates/a-docs.ts`、`checks/smoke/release.entry.ts`、`tests/checks/harness/change-scope-route.test.mjs`。
 - 测试（6 份）：`tests/pack/scripts/{credentials-status,doctor-core,dsh-home,install-anchor,presets,version-range}.spec.mjs`。
 
 ### 4.3 `tests/` 与维护脚本全仓耦合索引
@@ -151,5 +151,5 @@ intent: 留存 HEAD b6314689 上全仓实测的 Oxlint 全规则命中账单、J
 - **`tests/` 耦合点**：`57` 份文件引用 `.spec.mjs`、`64` 份引用 `.test.mjs`、`62` 份引用 `.e2e.mjs`/`.entry.mjs`、`12` 份含 `--test` 命令行、`4` 份引用 `css-module-helpers`、`5` 份引用 `checkjs-baseline`。
 - **`tests/` API 使用结构**：`353/353` 使用 `node:assert/strict`；`17` 处 `t.after`、`9` 处 `t.mock`、`10` 处 `mock.{method,fn,timers,module}`、`0` 处 `t.test`、`1` 处 `test.skip/todo`、`2` 处 `node:child_process`、`42` 处 `jsdom`、`2` 处 `@testing-library/react`、`6` 处直接引 `css-module-helpers`。
 - **`as unknown` 实测基线**：`packages/deep-research-pack/src/` `42` 处（已在 `type-escape-baseline.json` 中纳入 AST 类型逃逸棘轮管控）、`tests/` `13` 处（`tests/pack/dsh-host-bench-helpers.ts` `7` 处 + `tests/cockpit/dsh-client-bench-helpers.ts` `6` 处）、`tools/` `0` 处。
-- **不在 `tsconfig.scripts.json` 覆盖范围内的 `73` 份维护 `.mjs` 分布**：`checks/smoke`（29）、`probes/analyze`（13）、`tools/record`（10）、`probes/behavior`（7）、`tools/test`（4）、`tools/release`（3）、`checks/release`（1）、`checks/test`（1）、`tools/build`（1）、`tools/clean`（1）、`tools/hooks`（1）、`probes/_index.mjs`（1）、`probes/browser`（1）。
+- **不在 `tsconfig.scripts.json` 覆盖范围内的 `73` 份维护 `.mjs` 分布**：`checks/smoke`（29）、`probes/analyze`（13）、`tools/record`（10）、`probes/behavior`（7）、`tools/test`（4）、`tools/release`（3）、`checks/release`（1）、`checks/test`（1）、`tools/build`（1）、`tools/clean`（1）、`tools/hooks`（1）、`probes/_index.ts`（1）、`probes/browser`（1）。
 - **`src-coverage` 当前雷达（`b6314689`）**：`183/187` 文件入面；`mean line = 97.91%`、`mean branch = 88.84%`、`mean funcs = 94.25%`；`<50%` 分支文件 2 个（`src/lib/shared/uuid.ts` 20.83%、`src/client/research-triggers.tsx` 48.78%）；未导入 4 个（`src/client/research-graph/types.ts`、`src/client/research-status/types.ts`、`src/fetch-fallback/config.ts`、`src/fetch-fallback/index.ts`）。

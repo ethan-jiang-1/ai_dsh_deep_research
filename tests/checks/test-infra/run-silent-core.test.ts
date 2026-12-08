@@ -1,7 +1,7 @@
 // run-silent-core.test.mjs — 验证 run-silent 防空跑、防跳过与真实 TAP/Spec 计数解析。
 import { test } from 'vitest'
 import assert from 'node:assert/strict'
-import { evaluateSilentRun, parseNodeTestOutput } from '../../../checks/lib/test-infra/run-silent-core.mjs'
+import { evaluateSilentRun, parseNodeTestOutput } from '../../../checks/lib/test-infra/run-silent-core.ts'
 
 test('run-silent-core: 拦截 0 用例过滤命中与 empty file wrapper 假绿（TAP & Spec）', () => {
   const tapZero = [

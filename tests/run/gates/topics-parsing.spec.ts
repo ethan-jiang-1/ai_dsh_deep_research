@@ -5,7 +5,7 @@
 // 让历史守卫卡的分类失真。
 import { test } from 'vitest'
 import assert from 'node:assert/strict'
-import { parseTopicsReport } from '../../../checks/lib/gates/findings-core.mjs'
+import { parseTopicsReport } from '../../../checks/lib/gates/findings-core.ts'
 
 interface ParsedTopicEntry {
   readonly id: string
@@ -41,7 +41,7 @@ function parseTopicsTyped(text: string): {
 // parseTopicsReport 只认 `- lenses:` 且用宽松 listOf（坏括号被静默接受）。换一个等价书写就
 // 静默丢掉 lens 义务。红配方：把 parseTopicsReport 的 lens 行解析改回 `- lenses:` 字面 + listOf。
 test('BUG-428：lenses 行文法单一正本（等价 bullet/大小写同判；坏括号两侧都判读不出）', async () => {
-  const { lensScanOf } = await import('../../../checks/lib/gates/protocol-core.mjs')
+  const { lensScanOf } = await import('../../../checks/lib/gates/protocol-core.ts')
   const doc = (lensLine: string) => `## T1: t\n\n- must_answer:\n  - a\n  - b\n- scope_role: primary\n${lensLine}\n`
   for (const line of ['- lenses: official', '* lenses: official', '+ lenses: official', '- LENSES: official', '- lenses: [official]', '- lenses：official']) {
     const text = doc(line)

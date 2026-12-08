@@ -118,7 +118,7 @@ description: Use when preparing delivery, when a cross-surface diff (pack, docs,
 - **生成物链**：pack 源 → overlay → 安装镜像 → 工作区种子，链条上每一环同步了吗
   （生成物是重生成而非手改；机械侧 = `overlay-fresh` / `pack-workspace-fresh`）；
 - **UI/UX 布局与物理证据**：任何宣称修复遮挡、裁切、溢出、压扁、打印对比度或宿主样式覆盖的 diff，
-  是否附带真实 Chromium 几何/活 DOM 选择器命中证据（`client-load.entry.mjs`）——
+  是否附带真实 Chromium 几何/活 DOM 选择器命中证据（`client-load.entry.ts`）——
   **严禁**以源码 `readFileSync` CSS 正则测试宣称闭环；
 - **旧 Note 与 `rejected/` 一致性**：本次决定是否让同机制旧 Note 的现在时结论变假，或触碰/满足了受影响合同挂链（及全仓 `notes/rejected/`）中某篇否决件的重启条件？被取代的 `implemented` 须同 diff 处置（局部取代 = 两篇互链并更新仍有效的事实；完整取代 = 吸收后删或搬进冻结层并重录封印；**没有第三态**——`> 历史注记：` 已随 2026-11-30 对齐退役，规则 = [notes/README §主动清理](../../../notes/README.md)）；被部分或全部复活的 `rejected/` 须同 diff 收窄或删除（同步清活 `docs/` 入链）并在新 Note 互链——只改新篇不改旧篇 = 旧结论继续打架。
 - **live 文档**：计数、时变状态、变更叙事有没有混进"只写 now"的层

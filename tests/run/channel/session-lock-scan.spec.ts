@@ -9,7 +9,7 @@ import {
   extractTcpListeners,
   formatSessionLockConflict,
   parseLsofFieldOutput,
-} from '../../../checks/lib/channel/session-lock-scan.mjs'
+} from '../../../checks/lib/channel/session-lock-scan.ts'
 
 const HOME = '/repo/runtime/harness-home'
 

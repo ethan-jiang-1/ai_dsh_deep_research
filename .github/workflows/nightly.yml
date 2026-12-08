@@ -79,7 +79,7 @@ jobs:
 
       # --seed 自建 home（会话 + 已交付 bundle 夹具），不依赖开发 home/凭据。
       - name: Client load (seed fixture)
-        run: source tools/env.sh && node --import tsx/esm checks/smoke/client-load.entry.mjs --seed tests/fixtures/client-load-home --port 3109
+        run: source tools/env.sh && node --import tsx/esm checks/smoke/client-load.entry.ts --seed tests/fixtures/client-load-home --port 3109
 
       - name: Upload failure scene
         if: failure()
@@ -154,7 +154,7 @@ jobs:
           export DSH_RUN_PORT=3199
           source tools/env.sh
           MCP_PLAYWRIGHT=0 bash tools/channel/boot-run.sh --prepare-profile
-          node checks/smoke/snapshot-replay.entry.mjs --read-only --layers a,b,c --port 3110
+          node checks/smoke/snapshot-replay.entry.ts --read-only --layers a,b,c --port 3110
 
   deploy:
     name: keyless deploy smokes
@@ -216,21 +216,21 @@ jobs:
       # 提供（缓存 v2 携带）。方法库 Host Tool 写读 + 首请求计价两条原 dev-only 冒烟，
       # 自设进 CI 条件（CI 提供 native 构建）已满足。
       - name: Method library tool (real Loader, keyless)
-        run: node checks/smoke/method-library-tool.e2e.mjs
+        run: node checks/smoke/method-library-tool.e2e.ts
 
       - name: Model experience meter (real Loader, keyless)
-        run: node checks/smoke/model-experience.e2e.mjs
+        run: node checks/smoke/model-experience.e2e.ts
 
       - name: Stream fault contract (real llm-mock-server, keyless)
-        run: node --import tsx/esm checks/smoke/stream-fault.e2e.mjs
+        run: node --import tsx/esm checks/smoke/stream-fault.e2e.ts
 
       - name: Fetch fallback race & HMR safety (real WebRuntime, keyless)
-        run: node --import tsx/esm checks/smoke/fetch-fallback.e2e.mjs
+        run: node --import tsx/esm checks/smoke/fetch-fallback.e2e.ts
 
       # L2 发布/安装/卸载：export-dist 出 tarball + market，vendor CLI 作 dsh（无需全局安装）。
       # （L1 preset.e2e 已升格进 push ci.yml typecheck job，不再在 nightly 重复执行）
       - name: Export dist (L2 tarball + market)
-        run: node tools/release/export-dist.mjs
+        run: node tools/release/export-dist.ts
 
       - name: L2 lifecycle smoke (install → display → remove)
         run: |
@@ -239,19 +239,19 @@ jobs:
           exec env TSX_TSCONFIG_PATH="$GITHUB_WORKSPACE/tsconfig.json" node --import tsx/esm "$GITHUB_WORKSPACE/vendor/dsh/apps/cli/src/bin.ts" "\$@"
           EOF
           chmod +x /tmp/dsh-vendor
-          DSH_BIN=/tmp/dsh-vendor node checks/smoke/lifecycle.entry.mjs
+          DSH_BIN=/tmp/dsh-vendor node checks/smoke/lifecycle.entry.ts
 
       # L2 干净室冷启动（仓外 home + 钉版 DSH + tarball；BUG-314：从 dev-only 升 nightly）。
       - name: L2 clean-room cold start
-        run: DSH_BIN=/tmp/dsh-vendor node checks/smoke/cold-start.entry.mjs
+        run: DSH_BIN=/tmp/dsh-vendor node checks/smoke/cold-start.entry.ts
 
       - name: Doctor (read-only profile/anchor/workspace/credentials)
-        run: node checks/smoke/doctor.e2e.mjs
+        run: node checks/smoke/doctor.e2e.ts
 
       # 入口退出码契约（BUG-213/217/218）：usage/前置 = 2、真失败 = 1、全 SKIP = 2。
       # 真边界 = 子进程 exit code，默认回归禁子进程（layering），故住 smoke 道。
       - name: CLI exit contract (keyless)
-        run: node checks/smoke/cli-exit.e2e.mjs
+        run: node checks/smoke/cli-exit.e2e.ts
 
       - name: Coverage command (observational)
         run: source tools/env.sh && pnpm test:coverage
@@ -268,15 +268,15 @@ jobs:
       # 门禁自测：注入案例 + 对照，经真实 verify 入口判红/判绿。此前只住在
       # "改 verify 必跑"的散文里——CI 上永不执行，门禁钝化只能在本地被发现。
       - name: Gate self-tests (injected regressions must be named red)
-        run: source tools/env.sh && node checks/smoke/gates.e2e.mjs
+        run: source tools/env.sh && node checks/smoke/gates.e2e.ts
 
       # 源码移交：产物边界 + HANDOFF 接收指令；git archive HEAD，无网络/模型依赖
       - name: Source handoff (artifact boundary + recipient instructions)
-        run: source tools/env.sh && node checks/smoke/handoff.e2e.mjs
+        run: source tools/env.sh && node checks/smoke/handoff.e2e.ts
 
       # 交付回执链（合成 bundle + 合成会话日志，真 CLI）：归一/幂等/外部 present/秘密/repair
       - name: Receipt chain (run-accept end-to-end)
-        run: source tools/env.sh && node checks/smoke/run-accept.e2e.mjs
+        run: source tools/env.sh && node checks/smoke/run-accept.e2e.ts
       # （T0 pack.e2e 已升格进 push ci.yml typecheck job，不再在 nightly 重复执行）
 
   all-checks-passed:

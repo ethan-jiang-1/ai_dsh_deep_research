@@ -9,10 +9,10 @@ import assert from 'node:assert/strict'
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { acquireStartLock } from '../../../checks/lib/channel/start-lock.mjs'
+import { acquireStartLock } from '../../../checks/lib/channel/start-lock.ts'
 
 // 负例留证 2026-11-20：BUG-309——用 runtime/smoke-workspace/preventive-quality/start-lock.baseline.mjs 跑本性质组 exit 1（超龄活 owner 被接管）。
-// 负例留证 2026-11-20：BUG-310——checks/smoke/channel-start.e2e.mjs 的 bypass-wrapper 真实变异 exit 1；helper 单测不证明公开入口参与。
+// 负例留证 2026-11-20：BUG-310——checks/smoke/channel-start.e2e.ts 的 bypass-wrapper 真实变异 exit 1；helper 单测不证明公开入口参与。
 
 test('启动锁：互斥、正常 release，活 owner 超龄仍不失权（BUG-309 / BUG-310）', () => {
   const dir = mkdtempSync(join(tmpdir(), 'start-lock-'))

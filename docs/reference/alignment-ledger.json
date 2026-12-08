@@ -38,7 +38,7 @@
       "verdict": "adapted",
       "landing": [
         ".agents/skills/",
-        "checks/verify/verify.mjs"
+        "checks/verify/verify.ts"
       ],
       "reason": "技能形式约定（frontmatter/正文结构/references 分层）落在本仓 .agents/skills/ 四技能 + dev-skill-format 门禁"
     },
@@ -68,7 +68,7 @@
       "verdict": "adapted",
       "landing": [
         ".agents/skills/",
-        "checks/verify/verify.mjs"
+        "checks/verify/verify.ts"
       ],
       "reason": "技能形式约定（frontmatter/正文结构/references 分层）落在本仓 .agents/skills/ 四技能 + dev-skill-format 门禁"
     },
@@ -79,7 +79,7 @@
       "verdict": "adapted",
       "landing": [
         ".agents/skills/",
-        "checks/verify/verify.mjs"
+        "checks/verify/verify.ts"
       ],
       "reason": "技能形式约定（frontmatter/正文结构/references 分层）落在本仓 .agents/skills/ 四技能 + dev-skill-format 门禁"
     },
@@ -90,7 +90,7 @@
       "verdict": "adapted",
       "landing": [
         ".agents/skills/",
-        "checks/verify/verify.mjs"
+        "checks/verify/verify.ts"
       ],
       "reason": "技能形式约定（frontmatter/正文结构/references 分层）落在本仓 .agents/skills/ 四技能 + dev-skill-format 门禁"
     },
@@ -110,7 +110,7 @@
       "verdict": "adapted",
       "landing": [
         ".agents/skills/",
-        "checks/verify/verify.mjs"
+        "checks/verify/verify.ts"
       ],
       "reason": "技能形式约定（frontmatter/正文结构/references 分层）落在本仓 .agents/skills/ 四技能 + dev-skill-format 门禁"
     },
@@ -135,7 +135,7 @@
       "verdict": "adapted",
       "landing": [
         ".agents/skills/",
-        "checks/verify/verify.mjs"
+        "checks/verify/verify.ts"
       ],
       "reason": "技能形式约定（frontmatter/正文结构/references 分层）落在本仓 .agents/skills/ 与 dev-skill-format 门禁"
     },
@@ -145,7 +145,7 @@
       "verdict": "adapted",
       "landing": [
         ".agents/skills/",
-        "checks/verify/verify.mjs"
+        "checks/verify/verify.ts"
       ],
       "reason": "技能形式约定落在本仓 .agents/skills/ 与 dev-skill-format 门禁"
     },
@@ -155,7 +155,7 @@
       "verdict": "adapted",
       "landing": [
         ".agents/skills/",
-        "checks/verify/verify.mjs"
+        "checks/verify/verify.ts"
       ],
       "reason": "技能形式约定落在本仓 .agents/skills/ 与 dev-skill-format 门禁"
     },
@@ -165,7 +165,7 @@
       "verdict": "adapted",
       "landing": [
         ".agents/skills/",
-        "checks/verify/verify.mjs"
+        "checks/verify/verify.ts"
       ],
       "reason": "技能形式约定落在本仓 .agents/skills/ 与 dev-skill-format 门禁"
     },
@@ -175,7 +175,7 @@
       "verdict": "adapted",
       "landing": [
         ".agents/skills/",
-        "checks/verify/verify.mjs"
+        "checks/verify/verify.ts"
       ],
       "reason": "技能形式约定落在本仓 .agents/skills/ 与 dev-skill-format 门禁"
     },
@@ -185,7 +185,7 @@
       "verdict": "adapted",
       "landing": [
         ".agents/skills/",
-        "checks/verify/verify.mjs"
+        "checks/verify/verify.ts"
       ],
       "reason": "技能形式约定落在本仓 .agents/skills/ 与 dev-skill-format 门禁"
     },
@@ -205,7 +205,7 @@
       "verdict": "adapted",
       "landing": [
         ".agents/skills/",
-        "checks/verify/verify.mjs"
+        "checks/verify/verify.ts"
       ],
       "reason": "技能形式约定落在本仓 .agents/skills/ 与 dev-skill-format 门禁"
     },
@@ -215,7 +215,7 @@
       "verdict": "adapted",
       "landing": [
         ".agents/skills/",
-        "checks/verify/verify.mjs"
+        "checks/verify/verify.ts"
       ],
       "reason": "技能形式约定落在本仓 .agents/skills/ 与 dev-skill-format 门禁"
     },
@@ -225,7 +225,7 @@
       "verdict": "adapted",
       "landing": [
         ".agents/skills/",
-        "checks/verify/verify.mjs"
+        "checks/verify/verify.ts"
       ],
       "reason": "技能形式约定落在本仓 .agents/skills/ 与 dev-skill-format 门禁"
     },
@@ -262,7 +262,7 @@
       "verdict": "adapted",
       "landing": [
         ".agents/skills/",
-        "checks/verify/verify.mjs"
+        "checks/verify/verify.ts"
       ],
       "reason": "技能形式约定（frontmatter/正文结构/references 分层）落在本仓 .agents/skills/ 四技能 + dev-skill-format 门禁"
     },
@@ -273,7 +273,7 @@
       "verdict": "adapted",
       "landing": [
         ".agents/skills/",
-        "checks/verify/verify.mjs"
+        "checks/verify/verify.ts"
       ],
       "reason": "技能形式约定（frontmatter/正文结构/references 分层）落在本仓 .agents/skills/ 四技能 + dev-skill-format 门禁"
     },
@@ -293,7 +293,7 @@
       "verdict": "adapted",
       "landing": [
         ".agents/skills/",
-        "checks/verify/verify.mjs"
+        "checks/verify/verify.ts"
       ],
       "reason": "技能形式约定（frontmatter/正文结构/references 分层）落在本仓 .agents/skills/ 四技能 + dev-skill-format 门禁"
     },
@@ -304,7 +304,7 @@
       "verdict": "adapted",
       "landing": [
         ".agents/skills/",
-        "checks/verify/verify.mjs"
+        "checks/verify/verify.ts"
       ],
       "reason": "技能形式约定（frontmatter/正文结构/references 分层）落在本仓 .agents/skills/ 四技能 + dev-skill-format 门禁"
     },
@@ -315,7 +315,7 @@
       "verdict": "adapted",
       "landing": [
         ".agents/skills/",
-        "checks/verify/verify.mjs"
+        "checks/verify/verify.ts"
       ],
       "reason": "技能形式约定（frontmatter/正文结构/references 分层）落在本仓 .agents/skills/ 四技能 + dev-skill-format 门禁"
     },
@@ -335,7 +335,7 @@
       "verdict": "adapted",
       "landing": [
         ".agents/skills/",
-        "checks/verify/verify.mjs"
+        "checks/verify/verify.ts"
       ],
       "reason": "技能形式约定（frontmatter/正文结构/references 分层）落在本仓 .agents/skills/ 四技能 + dev-skill-format 门禁"
     },
@@ -346,7 +346,7 @@
       "verdict": "adapted",
       "landing": [
         ".agents/skills/",
-        "checks/verify/verify.mjs"
+        "checks/verify/verify.ts"
       ],
       "reason": "技能形式约定（frontmatter/正文结构/references 分层）落在本仓 .agents/skills/ 四技能 + dev-skill-format 门禁"
     },
@@ -357,7 +357,7 @@
       "verdict": "adapted",
       "landing": [
         ".agents/skills/",
-        "checks/verify/verify.mjs"
+        "checks/verify/verify.ts"
       ],
       "reason": "技能形式约定（frontmatter/正文结构/references 分层）落在本仓 .agents/skills/ 四技能 + dev-skill-format 门禁"
     },
@@ -368,7 +368,7 @@
       "verdict": "adapted",
       "landing": [
         ".agents/skills/",
-        "checks/verify/verify.mjs"
+        "checks/verify/verify.ts"
       ],
       "reason": "技能形式约定（frontmatter/正文结构/references 分层）落在本仓 .agents/skills/ 四技能 + dev-skill-format 门禁"
     },
@@ -379,7 +379,7 @@
       "verdict": "adapted",
       "landing": [
         ".agents/skills/",
-        "checks/verify/verify.mjs"
+        "checks/verify/verify.ts"
       ],
       "reason": "技能形式约定（frontmatter/正文结构/references 分层）落在本仓 .agents/skills/ 四技能 + dev-skill-format 门禁"
     },
@@ -390,7 +390,7 @@
       "verdict": "adapted",
       "landing": [
         ".agents/skills/",
-        "checks/verify/verify.mjs"
+        "checks/verify/verify.ts"
       ],
       "reason": "技能形式约定（frontmatter/正文结构/references 分层）落在本仓 .agents/skills/ 四技能 + dev-skill-format 门禁"
     },
@@ -401,7 +401,7 @@
       "verdict": "adapted",
       "landing": [
         ".agents/skills/",
-        "checks/verify/verify.mjs"
+        "checks/verify/verify.ts"
       ],
       "reason": "技能形式约定（frontmatter/正文结构/references 分层）落在本仓 .agents/skills/ 四技能 + dev-skill-format 门禁"
     },
@@ -412,7 +412,7 @@
       "verdict": "adapted",
       "landing": [
         ".agents/skills/",
-        "checks/verify/verify.mjs"
+        "checks/verify/verify.ts"
       ],
       "reason": "技能形式约定（frontmatter/正文结构/references 分层）落在本仓 .agents/skills/ 四技能 + dev-skill-format 门禁"
     },
@@ -432,7 +432,7 @@
       "verdict": "adopted",
       "landing": [
         ".editorconfig",
-        "checks/verify/verify.mjs"
+        "checks/verify/verify.ts"
       ]
     },
     {
@@ -441,7 +441,7 @@
       "verdict": "adopted",
       "landing": [
         ".gitattributes",
-        "checks/verify/verify.mjs"
+        "checks/verify/verify.ts"
       ]
     },
     {
@@ -486,8 +486,8 @@
       "ownsTruncated": true,
       "verdict": "adapted",
       "landing": [
-        "checks/smoke/release.entry.mjs",
-        "checks/smoke/preset.e2e.mjs"
+        "checks/smoke/release.entry.ts",
+        "checks/smoke/preset.e2e.ts"
       ]
     },
     {
@@ -569,7 +569,7 @@
       "reason": "已落地自动化包/配置/工具参考生成物（docs/reference/package-catalog.generated.md + docs-reference-fresh 门禁）",
       "landing": [
         "docs/reference/package-catalog.generated.md",
-        "tools/record/render-docs-reference.mjs"
+        "tools/record/render-docs-reference.ts"
       ]
     },
     {
@@ -816,7 +816,7 @@
       "reason": "已落地自动化包/配置/工具参考生成物（docs/reference/package-catalog.generated.md + docs-reference-fresh 门禁）",
       "landing": [
         "docs/reference/package-catalog.generated.md",
-        "tools/record/render-docs-reference.mjs"
+        "tools/record/render-docs-reference.ts"
       ]
     },
     {
@@ -876,7 +876,7 @@
       "verdict": "adopted",
       "landing": [
         "packages/deep-research-pack/package.json",
-        "checks/verify/gates/b-pack.mjs"
+        "checks/verify/gates/b-pack.ts"
       ]
     },
     {
@@ -901,7 +901,7 @@
       "verdict": "adapted",
       "landing": [
         "docs/contracts/client-ui.md",
-        "probes/browser/cdp-probe.mjs"
+        "probes/browser/cdp-probe.ts"
       ]
     },
     {
@@ -1021,7 +1021,7 @@
       "verdict": "adapted",
       "landing": [
         "package.json",
-        "checks/verify/verify.mjs",
+        "checks/verify/verify.ts",
         "pnpm-workspace.yaml"
       ]
     },
@@ -1133,7 +1133,7 @@
       "verdict": "adapted",
       "landing": [
         "checks/doc-budgets.json",
-        "checks/verify/verify.mjs"
+        "checks/verify/verify.ts"
       ]
     },
     {
@@ -1141,7 +1141,7 @@
       "owns": "门禁聚合入口 / 文档预算 manifest",
       "verdict": "adapted",
       "landing": [
-        "checks/verify/verify.mjs",
+        "checks/verify/verify.ts",
         "docs/testing.md"
       ]
     },
@@ -1150,7 +1150,7 @@
       "owns": "src/client/ 三层单向域拓扑守卫：Layer 0 (contract/locales) <- Layer 1 (<domain>/ 禁兄弟域互调) <- Layer 2 (apply/index)。",
       "verdict": "adopted",
       "landing": [
-        "checks/lib/repo/client-domain-graph.mjs",
+        "checks/lib/repo/client-domain-graph.ts",
         "tests/checks/repo/client-domain-graph.test.ts"
       ]
     },
@@ -1159,8 +1159,8 @@
       "owns": "package.json#exports 可达非协议公开导出的 JSDoc 完备性守卫（restrictedPackages 语义）。",
       "verdict": "adopted",
       "landing": [
-        "checks/lib/repo/export-jsdoc.mjs",
-        "checks/lib/repo/export-jsdoc-scan.mjs",
+        "checks/lib/repo/export-jsdoc.ts",
+        "checks/lib/repo/export-jsdoc-scan.ts",
         "tests/checks/repo/export-jsdoc.test.ts"
       ]
     },
@@ -1169,7 +1169,7 @@
       "owns": "AST 语法 token 指纹棘轮：冻结存量 as unknown 强转，禁止新增并在清理后要求 --prune 销账。",
       "verdict": "adapted",
       "landing": [
-        "checks/lib/repo/no-unknown-casts.mjs",
+        "checks/lib/repo/no-unknown-casts.ts",
         "checks/no-unknown-casts-baseline.json",
         "tests/checks/repo/no-unknown-casts.test.ts"
       ]
@@ -1179,7 +1179,7 @@
       "owns": "以真实外部 NodeNext tsc --noEmit --skipLibCheck false 验证包 exports.*.types 消费兼容性。",
       "verdict": "adapted",
       "landing": [
-        "checks/smoke/pack.e2e.mjs"
+        "checks/smoke/pack.e2e.ts"
       ]
     },
     {
@@ -1196,7 +1196,7 @@
       "ownsTruncated": true,
       "verdict": "adapted",
       "landing": [
-        "checks/lib/shared/replay-request.mjs",
+        "checks/lib/shared/replay-request.ts",
         "snapshots/replay/research-face/snapshot.json"
       ]
     },
@@ -1206,7 +1206,7 @@
       "ownsTruncated": true,
       "verdict": "adapted",
       "landing": [
-        "checks/lib/shared/replay-request.mjs",
+        "checks/lib/shared/replay-request.ts",
         "snapshots/replay/research-face/snapshot.json"
       ]
     },
@@ -1216,7 +1216,7 @@
       "ownsTruncated": true,
       "verdict": "adapted",
       "landing": [
-        "checks/lib/shared/replay-request.mjs",
+        "checks/lib/shared/replay-request.ts",
         "snapshots/replay/research-face/snapshot.json"
       ]
     },
@@ -1226,8 +1226,8 @@
       "ownsTruncated": true,
       "verdict": "adapted",
       "landing": [
-        "checks/lib/shared/replay-request.mjs",
-        "checks/smoke/l4-lite.e2e.mjs",
+        "checks/lib/shared/replay-request.ts",
+        "checks/smoke/l4-lite.e2e.ts",
         "snapshots/replay/research-face/snapshot.json"
       ]
     },
@@ -1237,7 +1237,7 @@
       "verdict": "adapted",
       "landing": [
         "AGENTS.md",
-        "checks/verify/verify.mjs"
+        "checks/verify/verify.ts"
       ]
     },
     {
@@ -1246,7 +1246,7 @@
       "verdict": "adapted",
       "landing": [
         "AGENTS.md",
-        "checks/verify/verify.mjs"
+        "checks/verify/verify.ts"
       ]
     },
     {

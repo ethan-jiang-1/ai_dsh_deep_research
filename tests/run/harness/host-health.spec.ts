@@ -1,7 +1,7 @@
 // host-health — 真浏览器冒烟的主机健康判据（client-load 的 NOT-RUN 归因）。
 import { test } from 'vitest'
 import assert from 'node:assert/strict'
-import { availableMemoryMBFromMeminfo, availableMemoryMBFromVmStat, classifyHostHealth, HOST_HEALTH_THRESHOLDS, isHostUnhealthyVerdict, shouldSkipClientLoadStartup } from '../../../checks/lib/harness/host-health.mjs'
+import { availableMemoryMBFromMeminfo, availableMemoryMBFromVmStat, classifyHostHealth, HOST_HEALTH_THRESHOLDS, isHostUnhealthyVerdict, shouldSkipClientLoadStartup } from '../../../checks/lib/harness/host-health.ts'
 
 type ClassifyHostHealthFn = (
   metrics: { freeMB?: number | null; load1?: number | null; cpuCount?: number },

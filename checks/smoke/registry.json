@@ -1,5 +1,5 @@
 {
-  "cdp-ask.entry.mjs": {
+  "cdp-ask.entry.ts": {
     "tier": "dev-only",
     "reason": "真模型档：cdp-probe --ask 会触发模型；CI keyless 不跑",
     "cost": "slow",
@@ -11,7 +11,7 @@
     "sunset": "当 client-hitl 的 HITL 代答覆盖发送/排队两路径时退役",
     "lane": "entry"
   },
-  "channel-start-fixture.support.mjs": {
+  "channel-start-fixture.support.ts": {
     "tier": "dev-only",
     "reason": "channel-start.e2e 的隔离夹具归档构造支援件，无独立 CI 入口",
     "cost": "fast",
@@ -22,7 +22,7 @@
     "sunset": "channel-start.e2e 退役时随主壳清理",
     "lane": "support"
   },
-  "channel-start.e2e.mjs": {
+  "channel-start.e2e.ts": {
     "tier": "dev-only",
     "reason": "启动 owner/入口/锁变更时必须本地实跑；nightly 已达硬上限，不扩默认频率，交付证据另记正控及两项变异",
     "cost": "medium",
@@ -34,7 +34,7 @@
     "sunset": "移除run-driver或direct boot公开启动入口后与剩余入口契约合并",
     "lane": "e2e"
   },
-  "cli-exit.e2e.mjs": {
+  "cli-exit.e2e.ts": {
     "tier": "nightly",
     "cost": "fast",
     "uniqueClaim": "CLI 退出码三态在真入口可区分：usage/前置缺席 = 2、真失败 = 1、全 SKIP = 2",
@@ -44,7 +44,7 @@
     "sunset": "当入口退出码可完全由纯函数矩阵覆盖（入口壳不再手写 exit）时退役",
     "lane": "e2e"
   },
-  "client-hitl.entry.mjs": {
+  "client-hitl.entry.ts": {
     "tier": "dev-only",
     "reason": "真模型档：需要活 HITL 挂起；CI keyless 不跑",
     "cost": "slow",
@@ -56,7 +56,7 @@
     "sunset": "当 client-load 能造活挂起且 hitl-provenance 覆盖 UI 面时退役",
     "lane": "entry"
   },
-  "client-load-reference.support.mjs": {
+  "client-load-reference.support.ts": {
     "tier": "dev-only",
     "reason": "client-load 的磁盘参考选择支援件，无独立 CI 入口",
     "cost": "medium",
@@ -67,7 +67,7 @@
     "sunset": "并入 client-load 主模块后退役",
     "lane": "support"
   },
-  "client-load-seed.support.mjs": {
+  "client-load-seed.support.ts": {
     "tier": "dev-only",
     "reason": "种子夹具 materialize 支援件（client-load --seed 调用）",
     "cost": "medium",
@@ -78,7 +78,7 @@
     "sunset": "并入 client-load 主模块后退役",
     "lane": "support"
   },
-  "client-load-audit.support.mjs": {
+  "client-load-audit.support.ts": {
     "tier": "dev-only",
     "reason": "client-load 通用物理几何、活 DOM 命中率与 @media print 对比度审计支援件",
     "cost": "medium",
@@ -89,7 +89,7 @@
     "sunset": "Chromium 通用审计下沉 DSH 宿主测试套件后退役",
     "lane": "support"
   },
-  "client-load-resilience.support.mjs": {
+  "client-load-resilience.support.ts": {
     "tier": "dev-only",
     "reason": "client-load 窗口拖拽区几何抽检（isDraggableAt）与 /api/remote.mux WS 断连恢复支援件",
     "cost": "medium",
@@ -100,7 +100,7 @@
     "sunset": "DSH 提供独立 Web 拖拽区与断连测试驱动后退役",
     "lane": "support"
   },
-  "client-load.entry.mjs": {
+  "client-load.entry.ts": {
     "tier": "nightly",
     "cost": "slow",
     "uniqueClaim": "驾驶舱真浏览器薄装配冒烟：lib/client.js 实载、角色选择器、Host 投影标、真 CSS 轨道/滚动口/480px 窄屏几何、/research-defaults 写盘往返与零 pageerror",
@@ -119,7 +119,7 @@
     ],
     "job": "client-load"
   },
-  "cockpit-locale.entry.mjs": {
+  "cockpit-locale.entry.ts": {
     "tier": "dev-only",
     "reason": "en locale overlay + 真浏览器；专守 S30 真实 CSS 宽度/截断几何断言（S29 单数计数已下沉至 cockpit-truth-matrix.spec.mjs）",
     "cost": "medium",
@@ -132,7 +132,7 @@
     "sunset": "当 client-load 吸收 en 装配面，或引入轻量真浏览器组件几何断言时退役",
     "lane": "entry"
   },
-  "cold-start.entry.mjs": {
+  "cold-start.entry.ts": {
     "tier": "nightly",
     "reason": "干净室安装（仓外 home + tarball）——nightly 跑，失败可诊断",
     "cost": "slow",
@@ -144,7 +144,7 @@
     "lane": "entry",
     "job": "deploy"
   },
-  "doctor.e2e.mjs": {
+  "doctor.e2e.ts": {
     "tier": "nightly",
     "job": "deploy",
     "cost": "medium",
@@ -155,7 +155,7 @@
     "sunset": "当 doctor CLI 壳与纯核判据完全等价且发布面由 lifecycle.entry 覆盖时退役",
     "lane": "e2e"
   },
-  "fetch-fallback.e2e.mjs": {
+  "fetch-fallback.e2e.ts": {
     "tier": "nightly",
     "job": "deploy",
     "cost": "fast",
@@ -166,7 +166,7 @@
     "sunset": "当上游 HttpFetchProvider 自身不再把外层 deadline 折为 WEB_ABORTED 或 pack 改用单计时器接线后退役",
     "lane": "e2e"
   },
-  "gates.e2e.mjs": {
+  "gates.e2e.ts": {
     "tier": "nightly",
     "job": "keyless",
     "cost": "slow",
@@ -177,7 +177,7 @@
     "sunset": "门禁案例并入单测或 verify 自检时退役",
     "lane": "e2e"
   },
-  "handoff.e2e.mjs": {
+  "handoff.e2e.ts": {
     "tier": "nightly",
     "job": "keyless",
     "cost": "fast",
@@ -188,7 +188,7 @@
     "sunset": "当移交面退役或并入 dist 导出时",
     "lane": "e2e"
   },
-  "l4-lite.e2e.mjs": {
+  "l4-lite.e2e.ts": {
     "tier": "dev-only",
     "reason": "真模型档：需要 DEEPSEEK_API_KEY；CI keyless 不跑",
     "cost": "slow",
@@ -199,7 +199,7 @@
     "sunset": "当快照/探针能覆盖真模型行为时退役",
     "lane": "e2e"
   },
-  "lifecycle.entry.mjs": {
+  "lifecycle.entry.ts": {
     "tier": "nightly",
     "job": "deploy",
     "cost": "medium",
@@ -211,7 +211,7 @@
     "sunset": "当发布面退役或与 release.entry 合并时",
     "lane": "entry"
   },
-  "method-library-tool.e2e.mjs": {
+  "method-library-tool.e2e.ts": {
     "tier": "nightly",
     "job": "deploy",
     "cost": "medium",
@@ -223,7 +223,7 @@
     "sunset": "当 host tool 组装可由 preset.e2e 覆盖时退役",
     "lane": "e2e"
   },
-  "model-experience.e2e.mjs": {
+  "model-experience.e2e.ts": {
     "tier": "nightly",
     "job": "deploy",
     "cost": "medium",
@@ -234,7 +234,7 @@
     "sunset": "当 preset.e2e 真挂载档附带首请求计价输出时并入退役",
     "lane": "e2e"
   },
-  "pack.e2e.mjs": {
+  "pack.e2e.ts": {
     "tier": "ci",
     "job": "typecheck",
     "cost": "medium",
@@ -245,7 +245,7 @@
     "sunset": "当 pack 形状由构建门覆盖时退役",
     "lane": "e2e"
   },
-  "preset.e2e.mjs": {
+  "preset.e2e.ts": {
     "tier": "ci",
     "job": "typecheck",
     "cost": "medium",
@@ -256,7 +256,7 @@
     "sunset": "当 snapshot/结构测试能覆盖真挂载时退役",
     "lane": "e2e"
   },
-  "product-boot.entry.mjs": {
+  "product-boot.entry.ts": {
     "tier": "dev-only",
     "reason": "真 Web + 浏览器 + 团队层；首启手工档（与 client-load 互补）",
     "cost": "slow",
@@ -268,7 +268,7 @@
     "sunset": "当 client-load 首启相位覆盖时退役",
     "lane": "entry"
   },
-  "release.entry.mjs": {
+  "release.entry.ts": {
     "tier": "dev-only",
     "reason": "干净室 L2 安装档（--dev-home 回退仓内）；需真宿主子进程",
     "cost": "slow",
@@ -279,7 +279,7 @@
     "sunset": "与 cold-start.entry / lifecycle.entry 合并为统一干净室 L2 入口后退役",
     "lane": "entry"
   },
-  "run-accept.e2e.mjs": {
+  "run-accept.e2e.ts": {
     "tier": "nightly",
     "job": "keyless",
     "cost": "medium",
@@ -291,7 +291,7 @@
     "sunset": "当 run-accept 核心有完整直测时退役",
     "lane": "e2e"
   },
-  "snapshot-replay.entry.mjs": {
+  "snapshot-replay.entry.ts": {
     "tier": "nightly",
     "cost": "slow",
     "uniqueClaim": "A 回放通路 / B 组装请求 diff / C lead 渲染金标准",
@@ -304,7 +304,7 @@
     "lane": "entry",
     "job": "snapshot-replay"
   },
-  "stream-fault.e2e.mjs": {
+  "stream-fault.e2e.ts": {
     "tier": "nightly",
     "job": "deploy",
     "cost": "fast",
@@ -316,7 +316,7 @@
     "sunset": "当 DSH 上游提供零 socket 协议流故障回放器并被 tests/ 直接消费时下沉退役",
     "lane": "e2e"
   },
-  "team-preflight.e2e.mjs": {
+  "team-preflight.e2e.ts": {
     "tier": "dev-only",
     "reason": "真模型档：需要 DEEPSEEK_API_KEY；CI keyless 不跑",
     "cost": "slow",
@@ -327,7 +327,7 @@
     "sunset": "当 team 行为由快照/探针覆盖时退役",
     "lane": "e2e"
   },
-  "workspace-isolation.entry.mjs": {
+  "workspace-isolation.entry.ts": {
     "tier": "dev-only",
     "reason": "双实例 cold start；重，手工档",
     "cost": "slow",

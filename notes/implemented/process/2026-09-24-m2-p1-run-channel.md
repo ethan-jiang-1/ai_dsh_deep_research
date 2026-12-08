@@ -26,7 +26,7 @@ M2 的完成定义 = 一次完整 run（L4 全量四判据），但 **run 的启
 
 - **转正而非新建**：research profile 从"冒烟副产品"变成文档化的常设 run 通道
   （名字语义对、形状对、凭据走 home 级已配）；
-- 开跑就绪脚本 **`node tools/channel/run-driver.mjs up`（内部 `tools/channel/boot-run.sh`，幂等）**：source tools/env.sh → 校验 profile 组合
+- 开跑就绪脚本 **`node tools/channel/run-driver.ts up`（内部 `tools/channel/boot-run.sh`，幂等）**：source tools/env.sh → 校验 profile 组合
   在位（roster 四角色 + presets；缺则 pack → `plugin add file:` 补装）→
   `dsh web --profile research -- --port 3083 --no-open` → 打印入口步骤（与操作指南
   同源一句话版）；

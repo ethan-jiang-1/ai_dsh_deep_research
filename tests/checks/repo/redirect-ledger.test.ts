@@ -4,7 +4,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { MAX_REDIRECT_DEPTH, indexRedirects, resolveRedirect } from '../../../checks/lib/repo/redirect-ledger.mjs'
+import { MAX_REDIRECT_DEPTH, indexRedirects, resolveRedirect } from '../../../checks/lib/repo/redirect-ledger.ts'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..')
 const build = (pairs: ReadonlyArray<[string, string]>) => indexRedirects(pairs.map(([from, to]) => ({ from, to }))).map

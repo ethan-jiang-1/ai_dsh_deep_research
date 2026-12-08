@@ -1,6 +1,6 @@
 # tests/INDEX.generated.md — 测试 ↔ 源码 owner/domain 索引（生成物，勿手改）
 
-> 生成器 = `node tools/record/render-test-index.mjs`；对账 = `tests/checks/test-infra/test-index.test.ts`。
+> 生成器 = `node tools/record/render-test-index.ts`；对账 = `tests/checks/test-infra/test-index.test.ts`。
 > 维度 = 模块 → owner/domain → 直接 import 它的测试；目录回答「谁在用」，本索引回答「这概念在哪」。
 
 ## checks/lib（研发面）
@@ -32,7 +32,7 @@
 | channel | `checks/lib/channel/run-channel` | `tests/run/channel/run-driver-contract.spec.ts` |
 | channel | `checks/lib/channel/run-e2e` | `tests/run/channel/run-e2e.spec.ts` |
 | channel | `checks/lib/channel/runtime-clean-core` | `tests/checks/shared/runtime-layout.test.ts`<br>`tests/run/channel/runtime-clean.spec.ts` |
-| channel | `checks/lib/channel/session-lock-scan` | `tests/run/channel/session-lock-scan.spec.ts` |
+| channel | `checks/lib/channel/session-lock-scan` | `tests/run/analyze/live-incident-core.spec.ts`<br>`tests/run/channel/session-lock-scan.spec.ts` |
 | channel | `checks/lib/channel/start-lock` | `tests/checks/channel/start-lock.test.ts` |
 | gates | `checks/lib/gates/acceptance-check` | `tests/run/gates/acceptance-check.spec.ts`<br>`tests/run/gates/bundle-scale-cross-check.spec.ts` |
 | gates | `checks/lib/gates/bundle-date-sanity` | `tests/run/gates/bundle-date-sanity.spec.ts` |

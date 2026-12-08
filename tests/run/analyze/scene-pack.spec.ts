@@ -10,7 +10,7 @@ import assert from 'node:assert/strict'
 import { mkdtempSync, mkdirSync, writeFileSync, rmSync, utimesSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { exportSessionZip, listScenePacks, readScenePack, PACK_FILES } from '../../../checks/lib/analyze/scene-pack.mjs'
+import { exportSessionZip, listScenePacks, readScenePack, PACK_FILES } from '../../../checks/lib/analyze/scene-pack.ts'
 
 const fullPack = (dir: string, { at = '2026-10-21T00:00:00Z', url = 'http://x/?token=REDACTED' }: { at?: string; url?: string } = {}) => {
   mkdirSync(dir, { recursive: true })

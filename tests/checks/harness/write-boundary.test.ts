@@ -1,10 +1,10 @@
 // write-boundary.test.mjs — 原生 Git pre-commit 写边界守卫单测（无 .claude/ 依赖，先红后绿）。
 //
-// 反证：未实现 checks/lib/harness/write-boundary.mjs 前运行本文件必红（ERR_MODULE_NOT_FOUND）；
+// 反证：未实现 checks/lib/harness/write-boundary.ts 前运行本文件必红（ERR_MODULE_NOT_FOUND）；
 // 若放开 dirty vendor/dsh、notes/archived 历史改写、凭据文件或 .claude/CLAUDE.md 入库 → 本文件红。
 import { test } from 'vitest'
 import assert from 'node:assert/strict'
-import { evaluateStagedWriteBoundary, parseNameStatusOutput } from '../../../checks/lib/harness/write-boundary.mjs'
+import { evaluateStagedWriteBoundary, parseNameStatusOutput } from '../../../checks/lib/harness/write-boundary.ts'
 
 test('write-boundary 拦截 vendor/dsh 脏修改、历史归档 Note 篡改、凭据与 .claude/CLAUDE.md 入库', () => {
   const dirtyVendor = evaluateStagedWriteBoundary({

@@ -14,7 +14,7 @@ import {
   findUnknownCasts,
   UNKNOWN_CASTS_BASELINE_PATH,
   verifyNoUnknownCasts,
-} from '../../../checks/lib/repo/no-unknown-casts.mjs'
+} from '../../../checks/lib/repo/no-unknown-casts.ts'
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../../..')
 

@@ -9,12 +9,12 @@
 > **指南 = [../docs/guides/probe-playbook.md](../docs/guides/probe-playbook.md)**
 > （什么时候用、怎么加、证据在哪、边界）。
 > **索引 = [INDEX.generated.md](INDEX.generated.md)**（生成物，勿手改；重生成 =
-> `node probes/_index.mjs --write`，校验 = `--check`）。
+> `node probes/_index.ts --write`，校验 = `--check`）。
 
 ## 什么时候来
 
 - 行为/纪律/入口链/GUI 可疑，先看索引里有没有现成探针；有就跑，别先上完整 run 或 E2E。
-- 例：模型不按纪律回话 → `source tools/env.sh && node probes/behavior/discipline-probe.mjs`
+- 例：模型不按纪律回话 → `source tools/env.sh && node probes/behavior/discipline-probe.ts`
   （真模型档；判据与「不证明」看头注；其余探针同理）。
 - 一个 bug 只能靠 E2E/真 run 抓到 → 补一支探针，或写明为什么不做。
 - 新机制第一次落地 → 按指南 §4 的顺序：先红、隔离/端口、证据落盘、登记索引。
@@ -29,10 +29,10 @@
 | `browser/` | 真浏览器交互：裸 CDP、GUI 场景 |
 | `stream/` | 流取证仪器：预载 tee，不判 PASS/FAIL（非面驱动） |
 | `analyze/` | run 现场与取证投影（只读）：状态盯场、会话事件、HTML 投影、流诊断、跨场分布、历史回放、场景包、保留期、差集 |
-| 根 | 门户与生成物：`README.md` / `INDEX.generated.md` / `_index.mjs` |
+| 根 | 门户与生成物：`README.md` / `INDEX.generated.md` / `_index.ts` |
 
 域是一组**共享 harness、共享证据来源、共享失败模式**的机制；新探针先归现有域，确实不同再建新域。
-命名：behavior/browser 域内平铺 `<mechanism>-probe.mjs`；analyze 域是观测器，用 `<mechanism>.mjs`（不判 PASS/FAIL）；stream 是仪器（`.cjs` 预载）。
+命名：behavior/browser 域内平铺 `<mechanism>-probe.ts`；analyze 域是观测器，用 `<mechanism>.ts`（不判 PASS/FAIL）；stream 是仪器（`.cjs` 预载）。
 
 头注是唯一事实源（`状态` / `一句话` / `何时跑` / `档位` / `判据` / `不证明`；`为什么存在`
 推荐）；取证件同样六字段，`判据` 写「不适用（show）」。索引只投影，不复制长文；`probes/README.md` 只做门户，件名与件数以索引为准。

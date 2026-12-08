@@ -19,7 +19,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { join, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { eventKeys, parseWorkflow } from '../../../checks/lib/test-infra/ci-workflow.mjs'
+import { eventKeys, parseWorkflow } from '../../../checks/lib/test-infra/ci-workflow.ts'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..')
 const TEXT = readFileSync(join(ROOT, '.github', 'workflows', 'model-smoke.yml'), 'utf8')
@@ -28,7 +28,7 @@ const CI_TEXT = readFileSync(join(ROOT, '.github', 'workflows', 'ci.yml'), 'utf8
 /** 允许的触发面（D62）：手动 + master push + master PR。其余一律白名单外。 */
 const ALLOWED_EVENTS = ['workflow_dispatch', 'push', 'pull_request']
 
-const getEventKeys = eventKeys as (workflow: ReturnType<typeof parseWorkflow>) => string[]
+const getEventKeys = eventKeys
 
 test('model-smoke：on: 只含 workflow_dispatch / push / pull_request（D62 白名单，其余事件一律禁止；BUG-163）', () => {
   const keys = getEventKeys(parseWorkflow(TEXT))
@@ -61,7 +61,7 @@ test('model-smoke：缺 secret = preflight 硬失败（不许 silent skip / 全�
   assert.match(TEXT, /Preflight \(key must be present\)/, '必须有显式 preflight 步骤')
   assert.match(TEXT, /exit 1/, 'preflight 缺 key 必须 exit 1（硬失败），不是 exit 0 或 continue-on-error')
   assert.doesNotMatch(TEXT, /continue-on-error|allowFailure|--install-only/, '真模型档不得降级/跳过')
-  assert.match(TEXT, /checks\/smoke\/l4-lite\.e2e\.mjs/, '必须跑 l4-lite.e2e')
+  assert.match(TEXT, /checks\/smoke\/l4-lite\.e2e\.ts/, '必须跑 l4-lite.e2e')
 })
 
 test('model-smoke 不进 required：ci.yml 的聚合 job 不得 needs 它（挡住合并的只能是 keyless）', () => {

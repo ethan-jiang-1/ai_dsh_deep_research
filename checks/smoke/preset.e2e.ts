@@ -1,0 +1,362 @@
+#!/usr/bin/env node
+// preset.e2e.ts — L1 真挂载冒烟。
+// keyless 预检档（默认）：环境/安装形状断言，不发任何请求。
+// 真会话档（DSH_SMOKE_REAL=1）：boot 真 web（钉 tag 源码基线 + 源码域 overlay），
+//   boot 页模块表行断言 → roster 断言 → 逐角色 session/create 真挂载 → skills 硬隔离断言。
+//   全程 keyless（组合与冷读，无模型调用）——session/create 才会触发行 config 校验，roster/dump
+//   看不见（company postmortem 0001：挂载失败只有真会话抓得到，UI 还吞错）。
+//   模块表行断言（company postmortem 0002 guardrail 的移植）：fetch boot 页断言本包 client 行
+//   在场（served）——行没编进模块表 = client 半静默不存在。served ≠ loadable，真装载归
+//   client-load.entry（源码域真浏览器）；安装域经 release.entry ⑤ 委托本脚本覆盖。
+//
+// 前置：DSH_HOME 已设（source tools/env.sh）；DSH_SRC 默认本仓根（vendor/dsh submodule）。
+//   钉 tag 源码基线 + tsx 解析树——机制权威）。
+// 用法：source tools/env.sh && DSH_SMOKE_REAL=1 node checks/smoke/preset.e2e.ts [--port 3099]
+
+import { withModelKey } from '../lib/shared/env.ts'
+import { authenticate, bootWeb, makeRpc, readLatestStartupLogTail } from '../lib/shared/web-harness.ts'
+import { spawnSync } from 'node:child_process'
+import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync } from 'node:fs'
+import { join, resolve, dirname } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { presetRoles, workerPresets } from '../lib/shared/roles.ts'
+import { reclaimPort } from '../lib/harness/port-reclaim.ts'
+import { assertVendorArtifacts, ARTIFACT_REMEDY } from '../lib/harness/vendor-artifacts.ts'
+
+const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..')
+const PACK = join(ROOT, 'packages', 'deep-research-pack')
+const PRESETS = join(PACK, 'presets')
+// 角色清单事实源 = 盘上 presets/ 目录（§3.2；硬编码清单被 verify role-list-sync 咬）
+const ROLES = presetRoles(ROOT)
+const WORKERS = workerPresets(ROOT)
+const OVERLAY = join(ROOT, 'tools', 'record', 'research.overlay.yml')
+
+/** 值树 → 记录（非对象 = null）：读 RPC 失败体等外部 JSON 用。 */
+const asRecord = (value: unknown): Record<string, unknown> | null => (
+  value !== null && typeof value === 'object' && !Array.isArray(value) ? Object.fromEntries(Object.entries(value)) : null
+)
+
+/** 外部 JSON 字段读取（非对象 / 缺键 = undefined；对 unknown 与 `{}` 同判）。 */
+const fieldOf = (value: unknown, key: string): unknown => (
+  value !== null && typeof value === 'object' && key in value ? Reflect.get(value, key) : undefined
+)
+
+/** 数组字段收口（非数组 = 空数组，同 `?? []` 的读法）。 */
+const arrayOf = (value: unknown): unknown[] => (Array.isArray(value) ? value : [])
+
+/** 严格 true 判据（非 boolean 或 false 一律 false——JSON 里的 "true"/1 不算）。 */
+const isTrue = (value: unknown): boolean => typeof value === 'boolean' && value
+
+/** 取 `--<name> <value>` 的值（缺席 / 位于 argv 末尾 = fallback）。 */
+const arg = (name: string, fallback: string): string => {
+  const i = process.argv.indexOf(`--${name}`)
+  return i === -1 ? fallback : process.argv[i + 1] ?? fallback
+};
+const PORT = Number(arg('port', '3099'))
+// 双通道：默认 = 源码域（web 出厂 profile + overlay 指向本仓 presets 源码）；
+// --profile <name> --no-patch = 安装域（plugin add 过的 profile，走已装 pack 的正式路径）。
+const PROFILE = arg('profile', 'web')
+const NO_PATCH = process.argv.includes('--no-patch')
+const BOOT_TIMEOUT_MS = 120_000
+// 请求预算（company@59551f2 release.entry 实证值）：RPC/boot 页 fetch 挂死不拖垮整个冒烟。
+// 值级不可证（构造"接受连接但不响应"的服务才能触发 AbortSignal——证的是 Node 语义非本仓逻辑），
+// 申报见 notes/archived/testing/2026-10-09-release-smoke-hardening.md 件④。
+const REQUEST_TIMEOUT_MS = 15_000
+
+// `--dump-config-schema` 的 `x-cordis.entries` / `x-cordis.diagnostics` 行形状（只取断言消费的字段）。
+interface CordisSchemaEntry {
+  id?: string
+  path?: string
+  name?: string
+  status?: string
+}
+
+interface CordisSchemaDiagnostic {
+  level?: string
+  path?: string
+  message?: string
+}
+
+let failed = false
+const step = (ok: boolean, label: string, hint = '') => {
+  console.log(`${ok ? 'PASS' : 'FAIL'}  ${label}`)
+  if (!ok) { failed = true; if (hint) console.log(`      → ${hint}`) }
+}
+
+// ── keyless 预检（两档共用）──
+step(existsSync(join(PACK, 'cordis.patch.yml')), 'pack: cordis.patch.yml 存在')
+for (const r of ROLES) {
+  step(
+    existsSync(join(PACK, 'presets', `${r}.patch.yml`)),
+    `pack: presets/${r}.patch.yml（0.1.7 preset 行）`,
+  )
+  const skills = join(PACK, 'presets', r, 'skills')
+  step(existsSync(skills) && readdirSync(skills).length > 0, `pack: presets/${r} skills 非空`)
+}
+for (const w of WORKERS) {
+  step(existsSync(join(PACK, 'workers', `${w}.patch.yml`)), `pack: workers/${w}.patch.yml（D47 worker profile）`)
+}
+
+const home = process.env.DSH_HOME ? resolve(process.env.DSH_HOME) : null
+// 前置缺席 = 未跑（verdict 契约 exit 2），不是断言红——旧版先跑完 keyless 预检再 exit 1，
+// 把"没 source"读成"L1 失败"（2026-10-20 审计 P1-5）。
+if (!home) {
+  console.error('preset.e2e: 需要 DSH_HOME（先 source tools/env.sh）——按 verdict 契约 exit 2（未跑，不是断言红）')
+  process.exit(2)
+}
+
+const dshSrc = process.env.DSH_SRC ?? ROOT // 本仓根 = 安装锚（vendor/dsh submodule 在 workspace）
+const bin = join(dshSrc, 'vendor', 'dsh', 'apps', 'cli', 'src', 'bin.ts')
+
+if (process.env.DSH_SMOKE_REAL !== '1') {
+  console.log(failed ? '\npreset.e2e: 预检未全绿（见上）' : '\npreset.e2e: 预检绿（真挂载档：DSH_SMOKE_REAL=1）')
+  process.exit(failed ? 1 : 0)
+}
+
+// boot 前自检（RFC vendor-build-guard）：0.1.7 起启动依赖构建产物，缺失时报错隐晦——
+// 提前拦成一行 remedy。exit 2 = 环境前置缺失（与"未 source env"同档）。
+{
+  const va = assertVendorArtifacts(dshSrc)
+  if (!va.ok) {
+    console.error(`boot 前自检红：vendor 构建产物缺失（${va.missing.join('、')}）`)
+    console.error(ARTIFACT_REMEDY)
+    process.exit(2)
+  }
+}
+// ══ 真会话档 ══
+if (failed) {
+  console.error('preset.e2e: 预检未过，真会话档不启动')
+  process.exit(1)
+}
+step(existsSync(bin), `env: 机制基线源码在位（${bin}）`, '检查 DSH_SRC / vendor/dsh submodule（基线 = 本仓 vendor 钉 tag）')
+
+const roleSkills = (role: string): string[] => readdirSync(join(PRESETS, role, 'skills'), { withFileTypes: true })
+  .filter(e => e.isDirectory()).map(e => e.name).sort()
+const unionSkills = (roles: readonly string[]): string[] => [...new Set(roles.flatMap(role => roleSkills(role)))].sort()
+// Lead 在 R1 瘦身后只挂载自身技能目录（roles via subagent/worker 按需加载）。
+const LEAD_SKILLS = roleSkills('lead')
+// worker profile 的技能目录从 worker patch 的 customSkillDirs 现取，避免在脚本里再抄一份角色清单。
+const workerSkillRoles = (id: string): string[] => {
+  const raw = readFileSync(join(PACK, 'workers', `${id}.patch.yml`), 'utf8')
+  return [...new Set([...raw.matchAll(/presets\/([a-z0-9-]+)\/skills/g)].map(match => match[1] ?? ''))].sort()
+};
+const expectedSkills = (id: string): string[] => id === 'lead'
+  ? LEAD_SKILLS
+  : WORKERS.includes(id) ? unionSkills(workerSkillRoles(id)) : roleSkills(id)
+
+const sleep = (ms: number): Promise<unknown> => new Promise(r => { setTimeout(r, ms) })
+// RPC 正本 = lib/web-harness.makeRpc（原值逐字参数化：前缀 `smoke-`、AbortSignal 预算 15s、
+// 失败文案与 200 字符截断）
+/** RPC 调用器（正本 = `MakeRpcOptions`；失败体是外部 JSON，由 `errorOf` 自己收口）。 */
+const createRpc: (options: Parameters<typeof makeRpc>[0]) => ReturnType<typeof makeRpc> = makeRpc
+const rpc = createRpc({
+  prefix: 'smoke-',
+  timeoutMs: REQUEST_TIMEOUT_MS,
+  errorOf: (endpoint: string, body: unknown) => {
+    const message = asRecord(asRecord(asRecord(body)?.result)?.error)?.message
+    return `${endpoint} 失败: ${message ?? JSON.stringify(body).slice(0, 200)}`
+  },
+})
+
+// 端口自持有纪律（checks/AGENTS.md「用完释放」）的执行器住 checks/lib/harness/port-reclaim.ts
+// （实测依据与收割策略的正本在该文件头注；本脚本消费它做 boot 失败兜底与收尾双保险）。
+
+// boot 正本 = lib/web-harness.bootWeb（端口、boot 环境、超时、失败尾部字符都留本站点）；
+// **失败收割留本站点**（组杀 + 端口回收——各站点判据不同，不进共享件）。
+const isolatedHome = NO_PATCH ? null : join(ROOT, 'runtime', 'smoke-workspace', `preset-e2e-home-${process.pid}`)
+const bootHome = isolatedHome ?? home
+if (isolatedHome !== null) {
+  rmSync(isolatedHome, { recursive: true, force: true })
+  mkdirSync(isolatedHome, { recursive: true })
+}
+
+const boot = async () => {
+  let child = null
+  try {
+    const booted = await bootWeb({
+      bin, cwd: dshSrc, profile: PROFILE, patchPath: NO_PATCH ? null : OVERLAY, port: PORT,
+      env: withModelKey({ DSH_HOME: bootHome }), timeoutMs: BOOT_TIMEOUT_MS, tailChars: 800,
+    })
+    child = booted.child
+    return { child: booted.child, token: booted.token }
+  } catch (e) {
+    // 启动失败（横幅超时 / web 早退）也不能留活口——原版直接 throw，child 成孤儿
+    if (child !== null) {
+      try { if (child.pid !== undefined) process.kill(-child.pid, 'SIGKILL'); else child.kill('SIGKILL') } catch { child.kill('SIGKILL') }
+    }
+    const leak = await reclaimPort(PORT)
+    if (leak !== null) console.error(`[preset.e2e] ${leak}`)
+    const startupTail = readLatestStartupLogTail(bootHome)
+    if (startupTail !== null) console.error(startupTail)
+    if (isolatedHome !== null) {
+      rmSync(isolatedHome, { recursive: true, force: true })
+    }
+    throw e
+  }
+}
+
+const failures: string[] = []
+const check = (label: string, fn: () => Promise<unknown>): Promise<void> => fn().then(
+  () => console.log(`  PASS ${label}`),
+  (error: Error) => { failures.push(`${label}: ${error.message}`); console.log(`  FAIL ${label}: ${error.message}`) },
+)
+
+const SMOKE_CWD = join(ROOT, 'runtime', 'smoke-workspace')
+const { child, token } = await boot()
+try {
+  const base = `http://127.0.0.1:${String(PORT)}`
+  const cookie = await authenticate(base, token)
+
+  // ⓪ boot 页模块表行断言（company postmortem 0002 guardrail 的移植，形态 B——用户
+  //    2026-10-09 拍板）：浏览器模块表 = boot 页内嵌的 dsh.client 行表；本包行缺席 =
+  //    client 半静默不存在（宿主侧 roster 照常绿——"host healthy, UI empty"）。行在场
+  //    证明 served；真装载（loadable）归 client-load.entry 真浏览器断言。
+  //    用 check()（进 failures）而非 step()——真会话档退出码只认 failures。
+  await check('boot 页模块表含本包 client 行（served）', async () => {
+    const bootPage = await fetch(base, { headers: { cookie }, signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS) })
+    if (!bootPage.ok) throw new Error(`boot 页 HTTP ${bootPage.status}`)
+    const bootHtml = await bootPage.text()
+    if (!(bootHtml.includes('dsh-deep-research-pack/client.js') || bootHtml.includes('"dsh-deep-research-pack"')))
+      throw new Error('模块表未枚举本包 client 半（served 缺席——host healthy, UI empty 的装配面形态）')
+  });
+
+  // ⓪b pluginInventory/list：DSH 0.2.2 运行态清单必须显示本包全员 active、零失败/阻塞项与零 broken preset
+  await check('pluginInventory/list：本包全部激活且零 broken preset', async () => {
+    const inv = await rpc(base, cookie, 'pluginInventory/list', {})
+    const entries = arrayOf(fieldOf(inv, 'entries'))
+    if (entries.length === 0) throw new Error('pluginInventory/list 返回空条目表')
+    const packEntries = entries.filter(e => typeof fieldOf(e, 'moduleName') === 'string' && String(fieldOf(e, 'moduleName')).startsWith('dsh-deep-research-pack'))
+    if (packEntries.length === 0) throw new Error('pluginInventory/list 未列示任何 dsh-deep-research-pack 条目')
+    const badPack = packEntries.filter(e => isTrue(fieldOf(e, 'enabled')) && (fieldOf(e, 'fiberPhase') !== 'active' || fieldOf(e, 'diagnostic') !== undefined || fieldOf(fieldOf(e, 'meta'), 'error') !== undefined))
+    if (badPack.length > 0) {
+      throw new Error(`本包运行态条目未全激活：${badPack.map(e => `${fieldOf(e, 'entryId')}:${fieldOf(e, 'moduleName')}=${fieldOf(e, 'fiberPhase')}(${fieldOf(e, 'diagnostic') ?? fieldOf(fieldOf(e, 'meta'), 'error') ?? ''})`).join('; ')}`)
+    }
+    const failingHost = entries.filter(e => isTrue(fieldOf(e, 'enabled')) && (fieldOf(e, 'fiberPhase') === 'failed' || fieldOf(e, 'fiberPhase') === 'pending'))
+    if (failingHost.length > 0) {
+      throw new Error(`存在启用但未就绪的宿主条目：${failingHost.map(e => `${fieldOf(e, 'entryId')}=${fieldOf(e, 'fiberPhase')}`).join(', ')}`)
+    }
+    const brokenPresets = arrayOf(fieldOf(inv, 'agentPresets')).filter(p => [...ROLES, ...WORKERS].includes(String(fieldOf(p, 'id'))) && fieldOf(p, 'broken') !== undefined)
+    if (brokenPresets.length > 0) {
+      throw new Error(`存在 broken preset：${brokenPresets.map(p => `${fieldOf(p, 'id')}:${fieldOf(p, 'broken')}`).join('; ')}`)
+    }
+  })
+
+  // ① roster：盘上全部角色都在且零 broken
+  const roster = await rpc(base, cookie, 'agentPresets/list', {})
+  const presets = arrayOf(fieldOf(roster, 'presets'))
+  for (const id of [...ROLES, ...WORKERS]) {
+    await check(`roster 含 ${id}`, async () => {
+      const row = presets.find(p => fieldOf(p, 'id') === id)
+      if (row === undefined) throw new Error(`roster 里没有 ${id}（共 ${presets.length} 条）`)
+      const broken = fieldOf(row, 'broken')
+      if (broken !== undefined) throw new Error(`preset 被标 broken：${String(broken).slice(0, 160)}`)
+    });
+  }
+
+  // ② 真入口：逐角色建会话——这一步才触发行 config 校验
+  const sessionIds = new Map()
+  for (const id of [...ROLES, ...WORKERS]) {
+    await check(`session/create 挂上 ${id}`, async () => {
+      const created = await rpc(base, cookie, 'session/create', { request: { cwd: SMOKE_CWD, agentPreset: id } })
+      if (fieldOf(created, 'agentPreset') !== id) throw new Error(`返回的 preset 不是 ${id}：${JSON.stringify(created).slice(0, 200)}`)
+      const sessionId = fieldOf(created, 'id') ?? fieldOf(created, 'sessionId')
+      if (typeof sessionId !== 'string') throw new Error(`session/create 没返回会话 id：${JSON.stringify(created).slice(0, 200)}`)
+      sessionIds.set(id, sessionId)
+    });
+  }
+
+  // ③ skills：研究角色各自只看见自己的 skills；worker 挂自己的角色技能子集。
+  for (const id of [...ROLES, ...WORKERS]) {
+    const label = WORKERS.includes(id)
+      ? `${id} 看见角色 skills（D47 worker）`
+      : `${id} 只看见自己的 skills`
+    await check(label, async () => {
+      const sessionId = sessionIds.get(id)
+      if (sessionId === undefined) throw new Error('没有会话 id（上一步未通过）')
+      const value = await rpc(base, cookie, 'skills/list', { request: { sessionId } })
+      const actual = arrayOf(fieldOf(value, 'skills')).map(s => String(fieldOf(s, 'name'))).sort()
+      const expected = expectedSkills(id)
+      const extra = actual.filter((n: string) => !expected.includes(n))
+      const missing = expected.filter((n: string) => !actual.includes(n))
+      if (extra.length > 0) throw new Error(`看见了不该看的 skill：${extra.join(', ')}`)
+      if (missing.length > 0) throw new Error(`skill 缺席：${missing.join(', ')}`)
+    });
+  }
+
+  // ④ --dump-config-schema：无需挂载即可导出合法 JSON Schema，且本包全部行入表、非上游 preset 零错误诊断
+  await check('--dump-config-schema：有效 JSON Schema 且本包零配置模式错误', async () => {
+    const schemaArgs = ['--import', 'tsx/esm', bin, '--profile', PROFILE, ...(NO_PATCH ? [] : ['--patch', OVERLAY]), '--dump-config-schema']
+    const res = spawnSync(process.execPath, schemaArgs, {
+      cwd: dshSrc,
+      env: withModelKey({ DSH_HOME: bootHome }),
+      encoding: 'utf8',
+      timeout: 60_000,
+    })
+    if (res.error) throw res.error
+    if (res.status !== 0 && res.status !== 1) {
+      throw new Error(`--dump-config-schema 异常退出 code=${String(res.status)}：${String(res.stderr ?? '').slice(-400)}`)
+    }
+    let schema
+    try {
+      schema = JSON.parse(String(res.stdout ?? ''))
+    } catch (parseErr) {
+      throw new Error(`--dump-config-schema stdout 不是合法 JSON（exit=${res.status}）：${String(res.stderr ?? '').slice(-400)}`, { cause: parseErr })
+    }
+    const xCordis = schema?.['x-cordis']
+    if (typeof schema?.$schema !== 'string' || typeof xCordis !== 'object' || !Array.isArray(xCordis?.entries)) {
+      throw new Error('--dump-config-schema 缺少 $schema 或 x-cordis.entries 元数据')
+    }
+    const entryByPath = new Map<string, CordisSchemaEntry>(xCordis.entries.map((e: CordisSchemaEntry): [string, CordisSchemaEntry] => [e.path ?? '', e]))
+    const entryById = new Map<string, CordisSchemaEntry>(xCordis.entries.map((e: CordisSchemaEntry): [string, CordisSchemaEntry] => [e.id ?? '', e]))
+    const expectedIds = [
+      'research-fetch-fallback',
+      'tool-present',
+      'research-content',
+      'research-defaults',
+      'research-client',
+      'research-startup',
+      'research-guards',
+      ...[...ROLES, ...WORKERS].map(id => `preset-${id}`),
+    ]
+    const missingEntries = expectedIds.filter(id => !entryById.has(id))
+    if (missingEntries.length > 0) {
+      throw new Error(`schema entries 缺席本包条目：${missingEntries.join(', ')}`)
+    }
+    if (entryById.get('research-fetch-fallback')?.status !== 'schema') {
+      throw new Error(`research-fetch-fallback schema status=${String(entryById.get('research-fetch-fallback')?.status)}`)
+    }
+    // DSH 0.2.2-rc.5 对所有 @deepseek-ai/dsh-agent-preset（含 web-app 自带 preset-standard 等）固定报
+    // `unrecognized Loader tree carrier`，导致 complete=false / exit=1；其余诊断与本包条目必须严格为零。
+    const diags: CordisSchemaDiagnostic[] = Array.isArray(xCordis.diagnostics) ? xCordis.diagnostics : []
+    const badDiags = diags.filter((d) => {
+      const target = d?.path !== undefined ? entryByPath.get(d.path) : undefined
+      if (typeof target?.name === 'string' && target.name.startsWith('dsh-deep-research-pack')) return true
+      if (d?.level !== 'error') return false
+      const isKnownPresetTreeQuirk = target?.name === '@deepseek-ai/dsh-agent-preset'
+        && typeof d?.message === 'string'
+        && d.message.includes('unrecognized Loader tree carrier')
+      return !isKnownPresetTreeQuirk
+    });
+    if (badDiags.length > 0) {
+      throw new Error(`schema 存在本包或非预期错误诊断：${badDiags.map(d => `${d.level}:${d.path ?? ''}:${(d?.path !== undefined ? entryByPath.get(d.path)?.id : undefined) ?? '?'}:${d.message}`).join('; ')}`)
+    }
+    if (isTrue(xCordis.complete) && res.status !== 0) {
+      throw new Error(`complete=true 但 exit=${res.status}: ${String(res.stderr ?? '').slice(-300)}`)
+    }
+  })
+} finally {
+  // 双保险：先按进程拓扑杀（组杀），再按**端口**收割并验证——后者才是本修复的判据
+  try { if (child.pid !== undefined) process.kill(-child.pid, 'SIGTERM'); else child.kill('SIGTERM') } catch { child.kill('SIGTERM') }
+  await sleep(300)
+  try { if (child.pid !== undefined) process.kill(-child.pid, 'SIGKILL'); else child.kill('SIGKILL') } catch { child.kill('SIGKILL') }
+  const leak = await reclaimPort(PORT)
+  if (leak !== null) { failures.push(leak); console.log(`  FAIL ${leak}`) }
+  if (isolatedHome !== null) {
+    rmSync(isolatedHome, { recursive: true, force: true })
+  }
+}
+
+console.log(failures.length === 0
+  ? `\npreset.e2e: ALL PASS（${ROLES.length} 个角色 + ${WORKERS.length} 个 worker profile 全部真挂载绿）`
+  : `\npreset.e2e: ${failures.length} FAILURE(S)\n${failures.join('\n')}`)
+process.exit(failures.length === 0 ? 0 : 1)

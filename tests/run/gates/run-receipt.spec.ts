@@ -9,8 +9,8 @@ import { basename, dirname, join } from 'node:path'
 import {
   READ_ORDER, buildDelivered, buildManifest, corpusRootLabel, pickPresented, receiptProblems,
   manualEvidenceOf, renderAcceptance, repairReceiptPaths, shouldWriteReceipts, sha256Of, sha256Text, withManualEvidence,
-} from '../../../checks/lib/shared/run-receipt.mjs'
-import { hygieneOf } from '../../../checks/lib/gates/schema-scan-core.mjs'
+} from '../../../checks/lib/shared/run-receipt.ts'
+import { hygieneOf } from '../../../checks/lib/gates/schema-scan-core.ts'
 
 interface ParsedReceipt {
   present: {
@@ -25,8 +25,6 @@ interface ManifestFileEntry {
   sha256: string | null
 }
 
-const getHygieneOf = hygieneOf as (bundleDir: string) => string[]
-const mergeManualEvidence = withManualEvidence as (generated: string, existing: string) => string
 
 const marked = (body: string) => `<!-- manual-walkthrough:start -->\n${body}\n<!-- manual-walkthrough:end -->`
 
@@ -134,7 +132,7 @@ test('buildDelivered/buildManifest/renderAcceptance：回执无绝对路径，ma
     assert.ok(manifest.files.some(f => f.path === 'delivered.json' && f.role === 'delivery-receipt'))
 
     // 回执四件 + bundle 内容必须过 D28 卫生（生成物不得自带绝对路径）
-    assert.deepEqual(getHygieneOf(b).filter(c => c.includes('绝对路径')), [])
+    assert.deepEqual(hygieneOf(b).filter(c => c.includes('绝对路径')), [])
     const raw = ['delivered.json', 'manifest.json', 'acceptance.md']
       .map(f => readFileSync(join(b, f), 'utf8')).join('\n')
     assert.equal(raw.includes(dir), false, '回执不得写入临时根绝对路径')
@@ -257,7 +255,7 @@ test('READ_ORDER 首项是 run.md（读序与手册逐字一致的单点）', ()
 })
 
 test('deliveryGate 消费回执：哈希匹配不红；present 后改 final/vN → RED', async () => {
-  const { deliveryGate } = await import('../../../checks/lib/gates/node-gate-delivery-gate.mjs')
+  const { deliveryGate } = await import('../../../checks/lib/gates/node-gate-delivery-gate.ts')
   const { dir, cleanup } = makeRoot()
   try {
     const b = writeBundle(dir)
@@ -343,11 +341,11 @@ test('BUG-062 repairReceiptPaths：含人工走查节时只保留该节，不删
 test('BUG-062 withManualEvidence：重跑验收把旧人工节拼回新回执；无人工节时原样', () => {
   const generated = '# Acceptance\n\n## 检查\n\n- PASS\n'
   const existing = '# Acceptance\n\n## 人工走查\n\n- ③ 已走查\n'
-  const merged = mergeManualEvidence(generated, existing)
+  const merged = withManualEvidence(generated, existing)
   assert.ok(merged.includes('## 检查'))
   assert.ok(merged.includes('## 人工走查'))
   assert.ok(merged.includes('③ 已走查'))
-  assert.equal(mergeManualEvidence(generated, '# Acceptance\n'), generated)
+  assert.equal(withManualEvidence(generated, '# Acceptance\n'), generated)
   assert.equal(manualEvidenceOf(existing), marked('## 人工走查\n\n- ③ 已走查'))
   assert.equal(manualEvidenceOf('# Acceptance\n\n## 人工走查\n'), null, '空节不算证据')
 })
@@ -377,8 +375,8 @@ test('BUG-145 人工走查内含二级标题：完整保留到 EOF（或已知�
   assert.equal(manualEvidenceOf(inside), marked('## 人工走查\n\n## 检查记录\n\n已核。'))
   const tail = '## 人工走查\n\n### 检查\n\n- 项1\n\n## 附注\n\n其它。'
   assert.equal(manualEvidenceOf(tail), marked('## 人工走查\n\n### 检查\n\n- 项1\n\n## 附注\n\n其它。'))
-  assert.match(mergeManualEvidence('# Acceptance\n\nmech\n', inside), /## 检查记录\n\n已核。/)
-  assert.match(mergeManualEvidence('# Acceptance\n\nmech\n', tail), /## 附注\n\n其它。/)
+  assert.match(withManualEvidence('# Acceptance\n\nmech\n', inside), /## 检查记录\n\n已核。/)
+  assert.match(withManualEvidence('# Acceptance\n\nmech\n', tail), /## 附注\n\n其它。/)
 })
 
 // 负例留证 2026-11-13：BUG-154——manifest 角色表漏协议件、review//waves/ 证据不入清单。
@@ -420,7 +418,7 @@ test('人工走查：标记界定边界；不成对/变体标题不猜', () => {
   assert.equal(manualEvidenceOf('## 检查\n\n- ③ 已走查\n'), null, '变体标题不识别（fail-closed）')
   assert.equal(manualEvidenceOf('> 人工走查写在 `<!-- manual-walkthrough:start -->` 之间\n'), null, '正文提及标记不算（必须独立成行）')
   // 新回执已有标记块时替换，不追加第二份
-  const merged = mergeManualEvidence(`# Acceptance\n\n${marked('## 人工走查\n\n- 旧')}\n`, `# Acceptance\n\n${marked('## 人工走查\n\n- 新')}\n`)
+  const merged = withManualEvidence(`# Acceptance\n\n${marked('## 人工走查\n\n- 旧')}\n`, `# Acceptance\n\n${marked('## 人工走查\n\n- 新')}\n`)
   assert.equal(merged.match(/manual-walkthrough:start/g)?.length, 1)
   assert.match(merged, /- 新/)
   assert.doesNotMatch(merged, /- 旧/)

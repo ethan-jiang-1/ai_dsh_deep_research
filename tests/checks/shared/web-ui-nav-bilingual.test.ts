@@ -8,7 +8,7 @@ import { readFileSync, readdirSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import ts from 'typescript'
-import { SHOW_MORE_SESSIONS_PATTERN, TAB_TEXT } from '../../../checks/lib/shared/web-ui-nav.mjs'
+import { SHOW_MORE_SESSIONS_PATTERN, TAB_TEXT } from '../../../checks/lib/shared/web-ui-nav.ts'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..')
 const SMOKE_DIR = join(ROOT, 'checks', 'smoke')
@@ -72,7 +72,10 @@ function collectMonolingualLocators(fileName: string, sourceText: string): strin
 test('TAB_TEXT / 侧栏 pattern 每项双语且带 alternation（BUG-059 / BUG-061）', () => {
   const isTabKey = (key: string): key is keyof typeof TAB_TEXT => Object.hasOwn(TAB_TEXT, key)
   const entries: Array<[string, string]> = [
-    ...Object.entries(TAB_TEXT).map(([key, value]): [string, string] => [key, value.source]),
+    ...Object.entries(TAB_TEXT).map(([key, value]): [string, string] => {
+      assert.ok(value !== undefined, `${key} 页签缺 bilingual pattern`)
+      return [key, value.source]
+    }),
     ['SHOW_MORE_SESSIONS_PATTERN', SHOW_MORE_SESSIONS_PATTERN],
   ]
   assert.ok(entries.length >= 6, '防空语料：TAB_TEXT 过少')
@@ -84,7 +87,7 @@ test('TAB_TEXT / 侧栏 pattern 每项双语且带 alternation（BUG-059 / BUG-0
 
 test('client-load 主件与全部 support 件的 chrome locator 不得单语（BUG-059 / BUG-061 AST 门）', () => {
   const files = readdirSync(SMOKE_DIR)
-    .filter(name => /^client-load(?:\.entry|-.*\.support)\.mjs$/.test(name))
+    .filter(name => /^client-load(?:\.entry|-.*\.support)\.ts$/.test(name))
     .sort()
   assert.ok(files.length >= 3, '防空语料：client-load 主件+support 件少于 3 个')
   const offenders = []

@@ -10,7 +10,7 @@ import {
   discoverReferencedSessionIds,
   formatTrajectoryReport,
   sliceDeepResearchWebLog,
-} from '../../../checks/lib/analyze/run-trajectory-core.mjs'
+} from '../../../checks/lib/analyze/run-trajectory-core.ts'
 
 const ROOT_ID = 'session-11111111-1111-1111-1111-111111111111'
 const CHILD_ID = '22222222-2222-2222-2222-222222222222'

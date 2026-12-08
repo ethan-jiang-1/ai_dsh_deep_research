@@ -113,7 +113,7 @@ Status: implemented
   （文档地图 + 术语映射 + 外部研究材料登记）、`docs/reference/discipline-matrix.md`（源 6–8 + 载体分工）、
   `docs/guides/dev-loop.md`（§2 三条纪律）、`notes/README.md`（时态地图重写）、
   `notes/proposed/README.md`（空目录常态）、`notes/{rejected,postmortem}/README.md`（时态行）、
-  `notes/research/*`（四个状态行）、`checks/verify/verify.mjs`（三条门禁）。
+  `notes/research/*`（四个状态行）、`checks/verify/verify.ts`（三条门禁）。
 - 未落地（登记为后续触发）：`.agents/notes/` 路径对齐、`implemented/` class 分层、`archived/`
   冻结树——各自引入条件写在 notes/README 差异表。
 

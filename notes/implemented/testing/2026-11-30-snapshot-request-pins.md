@@ -42,7 +42,7 @@ Status: implemented
 - 本包对 Team 通道真正拥有的两件东西各自已有家：**guard 政策**（谁能调 `spawn_teammate`）由
   [guards-effect](../../../tests/pack/guards/guards-effect.spec.ts) ⑤ keyless 直测；**prompt/技能**（什么时候派）
   是模型行为，回放重演的是已录的派发决定、无法证明模型会不会派——那由真模型档
-  [team-preflight](../../../checks/smoke/team-preflight.e2e.mjs) 承担。Team 机制行本身归 vendor
+  [team-preflight](../../../checks/smoke/team-preflight.e2e.ts) 承担。Team 机制行本身归 vendor
   `agent-team-profile` 层，本包 `cordis.patch.yml` 明确不声明。
 
 ## Alternatives considered
@@ -84,7 +84,7 @@ Status: implemented
 3. 测试件 `checkJs` 棘轮：673（基线 673，**未升**）；新件零诊断。
 4. 语料面：令牌化后的 5 份 fixture 仍被真 `parseSessionLog` 读通（[session-fixture-corpus](../../../tests/contracts/session-fixture-corpus.spec.ts) 绿）——
    pin 只改存储形状，不改投影件世代。
-5. **真回放 A/B**（`source tools/env.sh && node checks/smoke/snapshot-replay.entry.mjs --read-only --layers a,b`）：
+5. **真回放 A/B**（`source tools/env.sh && node checks/smoke/snapshot-replay.entry.ts --read-only --layers a,b`）：
    5 场景全 PASS，含 `B·headers`（还原后的 29 条工具表 vs 实得装配逐字全等）与 `B·settlements`（1/1；scout 5/5）。
 6. 形态反证 4 条（实跑，先红后绿；配方逐条写在 [replay-pins.spec](../../../tests/run/harness/replay-pins.spec.ts) 头注）：
    fixture 手改一行 / 侧车换 compact JSON / persona 侧车去掉尾换行 / 声明里删掉一个 pin。

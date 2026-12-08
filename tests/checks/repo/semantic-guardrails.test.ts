@@ -827,7 +827,7 @@ test('semantic-guardrails：packages/deep-research-pack/src 领域语义门禁�
 
 test('semantic-guardrails：checks/lib/gates 零大小写敏感 .endsWith(".md") 与全仓文件锁双正本契约', () => {
   const gatesDir = join(ROOT, 'checks', 'lib', 'gates')
-  const gateFiles = readdirSync(gatesDir).filter(f => f.endsWith('.mjs'))
+  const gateFiles = readdirSync(gatesDir).filter(f => f.endsWith('.ts'))
   assert.ok(gateFiles.length >= 10, `防空语料：gates 核过少（${gateFiles.length}）`)
   const badMd: string[] = []
   for (const f of gateFiles) {
@@ -855,7 +855,7 @@ test('semantic-guardrails：checks/lib/gates 零大小写敏感 .endsWith(".md")
   assert.deepEqual(badMd, [], `checks/lib/gates 存在大小写敏感 .endsWith('.md')（BUG-606/611 兄弟面）：${badMd.join(', ')}`)
 
   // 跨进程文件锁同构不变式：run-lock.mjs 与 method-library-io.ts 均须带原子抢占目录锁与 pid>0 判活（EXP-055 / BUG-617）
-  const runLock = readFileSync(join(ROOT, 'checks', 'lib', 'harness', 'run-lock.mjs'), 'utf8')
+  const runLock = readFileSync(join(ROOT, 'checks', 'lib', 'harness', 'run-lock.ts'), 'utf8')
   const methodLock = readFileSync(join(PACK, 'src', 'method-library-io.ts'), 'utf8')
   assert.ok(runLock.includes('.takeover'), 'run-lock.mjs 必须保留 .takeover 原子接管锁（EXP-055）')
   assert.ok(/pid\s*<=\s*0|pid\s*>\s*0/.test(runLock), 'run-lock.mjs 必须拒绝 pid <= 0 假活（EXP-055）')

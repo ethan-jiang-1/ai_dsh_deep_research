@@ -736,7 +736,7 @@
       "guard": "tests/checks/shared/cli-exit-contract.test.ts",
       "oracleType": "self-referential",
       "status": "provisional",
-      "redRecipe": "删 noMatchMessage 的 --all/--list 提示 → 消息用例红；真入口红证 = checks/smoke/cli-exit.e2e.mjs",
+      "redRecipe": "删 noMatchMessage 的 --all/--list 提示 → 消息用例红；真入口红证 = checks/smoke/cli-exit.e2e.ts",
       "trigger": "校准 asset-ledger 后显露为单模块内联守卫；迁入真 DSH 运行时夹具或共享原语守卫时转 closed"
     },
     {
@@ -745,7 +745,7 @@
       "guard": "tests/checks/shared/cli-exit-contract.test.ts",
       "oracleType": "self-referential",
       "status": "provisional",
-      "redRecipe": "verdictOf 改回「只按 FAIL 数退出」→ 全 SKIP 用例红；真进程红证 = checks/smoke/cli-exit.e2e.mjs",
+      "redRecipe": "verdictOf 改回「只按 FAIL 数退出」→ 全 SKIP 用例红；真进程红证 = checks/smoke/cli-exit.e2e.ts",
       "trigger": "校准 asset-ledger 后显露为单模块内联守卫；迁入真 DSH 运行时夹具或共享原语守卫时转 closed"
     },
     {
@@ -783,7 +783,7 @@
     },
     {
       "id": "BUG-221",
-      "mechanism": "运行时 skill research-brief 引用 checks/lib/shared/plan-card.mjs（不随包）",
+      "mechanism": "运行时 skill research-brief 引用 checks/lib/shared/plan-card.ts（不随包）",
       "guard": "tests/checks/repo/shipped-surface.test.ts",
       "oracleType": "canonical",
       "status": "closed",
@@ -1346,7 +1346,7 @@
     {
       "id": "BUG-291",
       "mechanism": "snapshot C 只有 lead（设计：场景级）",
-      "guard": "checks/smoke/snapshot-replay.entry.mjs",
+      "guard": "checks/smoke/snapshot-replay.entry.ts",
       "oracleType": "none",
       "status": "closed",
       "redRecipe": "文档/场景声明检查"
@@ -1354,7 +1354,7 @@
     {
       "id": "BUG-292",
       "mechanism": "client-load 只验角色选择器",
-      "guard": "checks/smoke/client-load.entry.mjs",
+      "guard": "checks/smoke/client-load.entry.ts",
       "oracleType": "none",
       "status": "closed",
       "redRecipe": "真浏览器断言（nightly）"
@@ -1370,7 +1370,7 @@
     {
       "id": "BUG-294",
       "mechanism": "renderExpected 只有 lead（设计：场景级）",
-      "guard": "checks/smoke/snapshot-replay.entry.mjs",
+      "guard": "checks/smoke/snapshot-replay.entry.ts",
       "oracleType": "none",
       "status": "closed",
       "redRecipe": "场景声明检查"
@@ -1378,7 +1378,7 @@
     {
       "id": "BUG-295",
       "mechanism": "client-load 不含 method-editor",
-      "guard": "checks/smoke/client-load.entry.mjs",
+      "guard": "checks/smoke/client-load.entry.ts",
       "oracleType": "none",
       "status": "closed",
       "redRecipe": "选择器含 Method Editor"
@@ -1874,7 +1874,7 @@
     {
       "id": "BUG-380",
       "mechanism": "en 主 tab 用短标签 Methods + 完整页标题；不被 CSS 截断",
-      "guard": "checks/smoke/cockpit-locale.entry.mjs",
+      "guard": "checks/smoke/cockpit-locale.entry.ts",
       "oracleType": "external",
       "status": "closed",
       "redRecipe": "把 methodLibraryTab 改回长标签/固定宽度 → S30 检出 scrollWidth>clientWidth"
@@ -3122,7 +3122,7 @@
     {
       "id": "BUG-536",
       "mechanism": "product-boot 真机首屏断言同步至 Research Assistant 与 4 张意图模板卡契约",
-      "guard": "checks/smoke/product-boot.entry.mjs",
+      "guard": "checks/smoke/product-boot.entry.ts",
       "oracleType": "smoke-only",
       "status": "closed",
       "redRecipe": "恢复旧版 badge:'多智能体' 或将模板下限改回更高阈值的断言 → product-boot 冒烟红"
@@ -3130,7 +3130,7 @@
     {
       "id": "BUG-537",
       "mechanism": "cockpit-locale openGuide 通过 dockkit addTab 打开目标指引页签并锁定 [data-research-face] 主体采集文本",
-      "guard": "checks/smoke/cockpit-locale.entry.mjs",
+      "guard": "checks/smoke/cockpit-locale.entry.ts",
       "oracleType": "smoke-only",
       "status": "closed",
       "redRecipe": "把 openGuide 判据改回宽泛 [data-sidebar-right-tab] 并直接拼接全 tab 文本 → S29 误读终稿并红"
@@ -3705,7 +3705,7 @@
     {
       "id": "BUG-608",
       "mechanism": "packages/deep-research-pack package.json 声明 @deepseek-ai/dsh-client-ui-slots 的 peerDependencies/peerDependenciesMeta/dsh.client.inject",
-      "guard": "checks/smoke/pack.e2e.mjs",
+      "guard": "checks/smoke/pack.e2e.ts",
       "oracleType": "smoke-only",
       "status": "closed",
       "redRecipe": "从 package.json 删掉 dsh-client-ui-slots 声明 → pack.e2e 3 项校验红"
@@ -3713,7 +3713,7 @@
     {
       "id": "BUG-609",
       "mechanism": "channel-start.e2e.mjs 用 collectChannelClosure 动态计算渠道脚本传递闭包，mirrorDrift 同步校验 ENV",
-      "guard": "checks/smoke/channel-start.e2e.mjs",
+      "guard": "checks/smoke/channel-start.e2e.ts",
       "oracleType": "smoke-only",
       "status": "closed",
       "redRecipe": "恢复静态写死 required 列表遗漏传递依赖 → channel-start 漂移红"

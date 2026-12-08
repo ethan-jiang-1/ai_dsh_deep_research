@@ -203,7 +203,7 @@ NODES.md 与角色 skills）。
   chat-context 无 gate——**不修、不建卡、不追改**，只作新契约的反例证据；新 run 由 R2/R3/R8
   的门禁覆盖，旧场按 epoch 豁免。
 - **R7 见证链**：门②/③ 改为 ask/answer 事件 + lead 会话 + final 哈希；present 指不可变快照；
-  无日志 UNATTESTED；前缀 slug/单行文本判 PASS = 红；`tools/channel/hitl-answer.mjs` 的 provenance 修正
+  无日志 UNATTESTED；前缀 slug/单行文本判 PASS = 红；`tools/channel/hitl-answer.ts` 的 provenance 修正
   （用户本人 vs 代理模拟不得混记）。
 - **R8 溯源与删除**：provenance 类型（web/local-file/command）与离线可复算（或明确 log slice）；
   删除边界（bundle/日志/共享库）；指令扫描；顶层白名单；manifest/delivered.json。

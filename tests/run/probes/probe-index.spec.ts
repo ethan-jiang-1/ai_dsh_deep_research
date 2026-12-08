@@ -1,4 +1,4 @@
-// tests/run/probes/probe-index.spec.ts — 探针索引纯函数（checks/lib/shared/probe-index.mjs）的 keyless 契约。
+// tests/run/probes/probe-index.spec.ts — 探针索引纯函数（checks/lib/shared/probe-index.ts）的 keyless 契约。
 // 为什么住这里：索引是生成物，门禁 probe-registry 只比较字节；解析/渲染/域分组/缺字段判定必须有直测，
 // 否则门禁只能证明「文件与它自己一致」，不能证明「头注被正确理解」。
 import { test } from 'vitest'
@@ -13,7 +13,8 @@ import {
   parseProbeHeader,
   renderProbeIndex,
   scanProbeEntries,
-} from '../../../checks/lib/shared/probe-index.mjs'
+} from '../../../checks/lib/shared/probe-index.ts'
+import type { ProbeEntry } from '../../../checks/lib/shared/probe-index.ts'
 
 const HEADER = [
   '#!/usr/bin/env node',
@@ -28,10 +29,8 @@ const HEADER = [
   '',
 ].join('\n')
 
-type ParseProbeHeaderFn = (text: string) => Record<string, string>
-type ScanProbeEntriesFn = (dir: string) => Array<{ file: string; text: string; fields: Record<string, string> }>
-const parseHeader = parseProbeHeader as ParseProbeHeaderFn
-const scanEntries = scanProbeEntries as ScanProbeEntriesFn
+const parseHeader = parseProbeHeader
+const scanEntries = scanProbeEntries
 
 test('parseProbeHeader：六字段 + 可选 why；只认前 16 行与首次出现', () => {
   const f = parseHeader(HEADER)
@@ -55,44 +54,45 @@ test('missingProbeFields：保持必填顺序，缺一即报', () => {
 })
 
 test('domainOf：第一段 = 域；根文件归未分组', () => {
-  assert.equal(domainOf('behavior/a-probe.mjs'), 'behavior')
+  assert.equal(domainOf('behavior/a-probe.ts'), 'behavior')
   assert.equal(domainOf('stream/tee.cjs'), 'stream')
-  assert.equal(domainOf('root-probe.mjs'), '（未分组）')
+  assert.equal(domainOf('root-probe.ts'), '（未分组）')
 })
 
 test('renderProbeIndex：按域分组、组内排序、只投影摘要、转义表格管道', () => {
-  const out = renderProbeIndex([
-    { file: 'browser/b-probe.mjs', fields: { 一句话: 'B', 档位: 'GUI', 何时跑: 'b', 状态: '常驻' } },
-    { file: 'behavior/c-probe.mjs', fields: { 一句话: 'C', 档位: '真模型', 何时跑: 'c', 状态: '常驻' } },
-    { file: 'behavior/a-probe.mjs', fields: { 一句话: 'A | 竖线', 档位: '真模型', 何时跑: 'a', 状态: '常驻' } },
-  ])
+  const entries: ProbeEntry[] = [
+    { file: 'browser/b-probe.ts', text: HEADER, fields: { 一句话: 'B', 档位: 'GUI', 何时跑: 'b', 状态: '常驻' } },
+    { file: 'behavior/c-probe.ts', text: HEADER, fields: { 一句话: 'C', 档位: '真模型', 何时跑: 'c', 状态: '常驻' } },
+    { file: 'behavior/a-probe.ts', text: HEADER, fields: { 一句话: 'A | 竖线', 档位: '真模型', 何时跑: 'a', 状态: '常驻' } },
+  ]
+  const out = renderProbeIndex(entries)
   assert.ok(out.indexOf('## behavior/') < out.indexOf('## browser/'), '域按名称排序')
-  assert.ok(out.indexOf('a-probe.mjs') < out.indexOf('c-probe.mjs'), '组内按文件名排序')
+  assert.ok(out.indexOf('a-probe.ts') < out.indexOf('c-probe.ts'), '组内按文件名排序')
   assert.match(out, /A \\\| 竖线/, '管道必须转义，否则表格破列')
-  assert.match(out, /\[a-probe\.mjs\]\(behavior\/a-probe\.mjs\)/)
+  assert.match(out, /\[a-probe\.ts\]\(behavior\/a-probe\.ts\)/)
   assert.ok(out.includes('| 探针 | 一句话 | 档位 | 何时跑 | 状态 |'))
 })
 
-test('listProbeFiles / scanProbeEntries：递归收探针，跳过 _index.mjs 与生成物', () => {
+test('listProbeFiles / scanProbeEntries：递归收探针，跳过 _index.ts 与生成物', () => {
   const dir = mkdtempSync(join(tmpdir(), 'probe-index-'))
   try {
     mkdirSync(join(dir, 'behavior'))
     mkdirSync(join(dir, 'browser'))
-    writeFileSync(join(dir, 'behavior', 'a-probe.mjs'), HEADER)
+    writeFileSync(join(dir, 'behavior', 'a-probe.ts'), HEADER)
     writeFileSync(join(dir, 'browser', 'tee.cjs'), '#!/usr/bin/env node\n')
-    writeFileSync(join(dir, 'root-probe.mjs'), HEADER)
-    writeFileSync(join(dir, '_index.mjs'), '// tool\n')
-    writeFileSync(join(dir, 'behavior', '_index.mjs'), '// nested tool\n')
+    writeFileSync(join(dir, 'root-probe.ts'), HEADER)
+    writeFileSync(join(dir, '_index.ts'), '// tool\n')
+    writeFileSync(join(dir, 'behavior', '_index.ts'), '// nested tool\n')
     writeFileSync(join(dir, 'INDEX.generated.md'), '# index\n')
     writeFileSync(join(dir, 'notes.txt'), 'x\n')
     assert.deepEqual(listProbeFiles(dir), [
-      'behavior/a-probe.mjs',
+      'behavior/a-probe.ts',
       'browser/tee.cjs',
-      'root-probe.mjs',
+      'root-probe.ts',
     ])
     const entries = scanEntries(dir)
     assert.equal(entries.length, 3)
-    const entry = entries.find(e => e.file === 'behavior/a-probe.mjs')
+    const entry = entries.find(e => e.file === 'behavior/a-probe.ts')
     assert.ok(entry !== undefined)
     assert.equal(entry.fields['一句话'], '演示 | 管道要转义')
   } finally {

@@ -7,9 +7,9 @@ import assert from 'node:assert/strict'
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { findingsContractIssues, parseFindingsOf, parseTopicsOf } from '../../../checks/lib/gates/findings-core.mjs'
-import { findingsGate } from '../../../checks/lib/gates/node-gate-run-gates.mjs'
-import { leadsGate } from '../../../checks/lib/gates/node-gate-run-gates.mjs'
+import { findingsContractIssues, parseFindingsOf, parseTopicsOf } from '../../../checks/lib/gates/findings-core.ts'
+import { findingsGate } from '../../../checks/lib/gates/node-gate-run-gates.ts'
+import { leadsGate } from '../../../checks/lib/gates/node-gate-run-gates.ts'
 
 const makeBundle = () => mkdtempSync(join(tmpdir(), 'findings-contract-'))
 const write = (dir: string, rel: string, text: string) => { writeFileSync(join(dir, rel), text) }

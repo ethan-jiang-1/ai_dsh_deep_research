@@ -1,4 +1,4 @@
-// note-tree 回归 — Agent Note 树形闭集的 keyless 断言；判据核心 = checks/lib/repo/note-tree.mjs
+// note-tree 回归 — Agent Note 树形闭集的 keyless 断言；判据核心 = checks/lib/repo/note-tree.ts
 // （对齐 vendor/dsh/scripts/agent-note-tree.ts 的结构合同）。
 //
 // 覆盖边界（每个被纳入/排除的形态各一条）：合法四层树被接受；未知 lifecycle、未知 class、
@@ -9,7 +9,7 @@ import assert from 'node:assert/strict'
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { NOTE_ARCHIVE, NOTE_CLASSES, NOTE_LIFECYCLES, walkNoteTree } from '../../../checks/lib/repo/note-tree.mjs'
+import { NOTE_ARCHIVE, NOTE_CLASSES, NOTE_LIFECYCLES, walkNoteTree } from '../../../checks/lib/repo/note-tree.ts'
 
 const NOTE = '# Agent Note: x\n\nStatus: implemented\n'
 const LIFECYCLES = [...NOTE_LIFECYCLES, NOTE_ARCHIVE]

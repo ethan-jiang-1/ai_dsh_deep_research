@@ -6,7 +6,7 @@ import assert from 'node:assert/strict'
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { collectSecretScanFiles, evaluateSecretScan, findSecrets, scanSecrets } from '../../../checks/lib/shared/secret-scan.mjs'
+import { collectSecretScanFiles, evaluateSecretScan, findSecrets, scanSecrets } from '../../../checks/lib/shared/secret-scan.ts'
 
 test('findSecrets：sk-/ghp_/AKIA/PRIVATE KEY/Bearer 命中，prose 与短串不命中', () => {
   const text = [

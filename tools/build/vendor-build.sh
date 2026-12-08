@@ -141,7 +141,7 @@ console.log("  全部 workspace 包的主入口已落地")
 '
 
 echo "⑦ typert client 产物…"
-node "$ROOT/tools/build/vendor-typert-emit.mjs" client
+node "$ROOT/tools/build/vendor-typert-emit.ts" client
 
 # ⑧ 前端壳重建：apps/web/dist 是 gitignored 的**冻结产物**——升 pin 后不重建会留着上一代
 #   平台壳，实测症状是 Web UI 静默报 "settingsNumberField is not a function"（旧壳 + 新

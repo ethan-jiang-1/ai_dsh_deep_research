@@ -69,9 +69,9 @@ Problem、Decision、bespoke 决策节、Consequences、残余风险——这些
 
 ## Verification
 
-- 门禁读数：`node checks/verify/verify.mjs --only doc-paths` → 全绿；
+- 门禁读数：`node checks/verify/verify.ts --only doc-paths` → 全绿；
   `notes 现在时段 585 条路径 token 经盘面/搬家簿解析（65 条经簿）`。
-- 先红后绿：`node checks/smoke/gates.e2e.mjs --gate=doc-paths` → 11 个注入案例全部被点名报红，
+- 先红后绿：`node checks/smoke/gates.e2e.ts --gate=doc-paths` → 11 个注入案例全部被点名报红，
   含新增两条（`doc-paths-note-present-tense`、`doc-paths-note-retired-unregistered`）；还原后全绿。
   施工中抓到自指教训：注入句含「退役」会被负知识放行——案例注释已记，避免再犯。
 - 边界形态：`tests/checks/shared/doc-surface-shapes.test.ts` 新增 `presentTenseLines` 测试——
@@ -82,7 +82,7 @@ Problem、Decision、bespoke 决策节、Consequences、残余风险——这些
 
 ## Related
 
-- Owner: `checks/verify/gates/a-docs.mjs`（`doc-paths` 的 notes 子块）· [doc-surface.mjs](../../../checks/lib/repo/doc-surface.mjs)（`presentTenseLines`）
+- Owner: `checks/verify/gates/a-docs.ts`（`doc-paths` 的 notes 子块）· [doc-surface.mjs](../../../checks/lib/repo/doc-surface.ts)（`presentTenseLines`）
 - 来源卡：[notes-inline-ref-drift](../../../_backlog/_archived/settled_issues/2026-11-30-notes-inline-ref-drift.md)；
   方法借鉴 = 另一仓的已结卡（只借「判据先行 / 核对表 / 假设可被证伪 / 体检要有执行者」，不借结论）。
 - 规则边界 owner：[rule/surface Note](./2026-11-30-notes-rule-surface-contract.md)（四存储、Evidence 保留当时路径）。

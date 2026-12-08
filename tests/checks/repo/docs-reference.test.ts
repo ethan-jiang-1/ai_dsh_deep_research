@@ -16,10 +16,10 @@ import {
   renderCockpitRegistry,
   renderGatesLedger,
   renderPackageCatalog,
-} from '../../../checks/lib/repo/docs-reference.mjs'
+} from '../../../checks/lib/repo/docs-reference.ts'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..')
-const ctxSrc = readFileSync(join(ROOT, 'checks', 'verify', 'context.mjs'), 'utf8')
+const ctxSrc = readFileSync(join(ROOT, 'checks', 'verify', 'context.ts'), 'utf8')
 const gatesArray = (ctxSrc.match(/const gates = \[([^\]]+)\]/)?.[1] ?? '')
   .split(',').map(s => s.trim().replace(/^'|'$/g, '')).filter(Boolean)
 

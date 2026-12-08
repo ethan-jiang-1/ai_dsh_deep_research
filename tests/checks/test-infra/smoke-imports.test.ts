@@ -6,7 +6,7 @@ import assert from 'node:assert/strict'
 import { existsSync, readFileSync, readdirSync } from 'node:fs'
 import { dirname, join, relative } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { localImportPath, parseKeylessImports } from '../../../checks/lib/test-infra/keyless-imports.mjs'
+import { localImportPath, parseKeylessImports } from '../../../checks/lib/test-infra/keyless-imports.ts'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..')
 const SMOKE_DIR = join(ROOT, 'checks', 'smoke')
@@ -61,7 +61,7 @@ function collectBrokenLocalImports(
 
 test('冒烟目录全部入口及本地传递闭包的静态/动态模块引用均可解析（BUG-079 AST 门）', () => {
   const entries = readdirSync(SMOKE_DIR)
-    .filter(file => file.endsWith('.mjs'))
+    .filter(file => file.endsWith('.ts'))
     .sort()
     .map(file => join(SMOKE_DIR, file))
   assert.ok(entries.length >= 10, '防空语料：smoke 文件过少')

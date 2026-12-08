@@ -15,8 +15,8 @@ import assert from 'node:assert/strict'
 import { readdirSync, readFileSync } from 'node:fs'
 import { join, relative, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { localImportPath, parseKeylessImports } from '../../../checks/lib/test-infra/keyless-imports.mjs'
-import { CHECK_OWNERS } from '../../../checks/lib/repo/test-placement.mjs'
+import { localImportPath, parseKeylessImports } from '../../../checks/lib/test-infra/keyless-imports.ts'
+import { CHECK_OWNERS } from '../../../checks/lib/repo/test-placement.ts'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..')
 const TESTS = join(ROOT, 'tests')

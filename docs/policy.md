@@ -17,7 +17,7 @@
 | `AGENTS.md` | 每轮必须遵守什么 | 情境化长流程、全档命令表 | 入口链、布局表、最小命令表、红线 |
 | `docs/` 合同面 | 系统**现在**是什么、怎么用 | 决策历史 | `architecture`、`testing`、`policy`、`contracts/`、`guides/` |
 | Skill（`.agents/skills/`） | 面对某类任务怎样调查、判断、验证 | 确定性 pass/fail | 换 pin / 加角色 / 写门禁 / 跑 run / 改轨道 / 交付自审 / 复现间歇缺陷 |
-| 门禁与契约测试 | 一个可机械条件是否满足 | 意图与设计质量 | `checks/verify/verify.mjs` + `tests/` |
+| 门禁与契约测试 | 一个可机械条件是否满足 | 意图与设计质量 | `checks/verify/verify.ts` + `tests/` |
 | Agent Note（`notes/`） | 为什么这样决定、放弃了什么 | 当前 API 的唯一说明 | `proposed`（拟定）/ `implemented`（现行）/ `archived`（冻结）/ `rejected`（否决） |
 | 运行区记录 | 这次实际发生了什么 | 可复现的回归证据 | `drt_*` bundle、会话日志、仪表盘投影 |
 
@@ -95,7 +95,7 @@ Backlog 不是实施前置门，RFC 不是普遍实施要求；未裁决的推�
 | 层 | 判据 | 住哪 |
 |---|---|---|
 | **oracle 层**（test 层，非面） | 由 `pnpm test` 的 runner 跑（node:test：`test:spec` + `test:checks`，vendor 契约另跑 `test:vendor`） | `tests/` |
-| **entry 层** | 要自己起命令、进程或浏览器（`test:e2e`/`test:entry` 由 [`checks/test/run-lane.mjs`](../checks/test/run-lane.mjs) 调度） | `probes/`、`checks/`、`tools/` |
+| **entry 层** | 要自己起命令、进程或浏览器（`test:e2e`/`test:entry` 由 [`checks/test/run-lane.ts`](../checks/test/run-lane.ts) 调度） | `probes/`、`checks/`、`tools/` |
 
 | 面 | 主要产出 | 红了意味着 | 谁消费 |
 |---|---|---|---|
@@ -123,27 +123,27 @@ Backlog 不是实施前置门，RFC 不是普遍实施要求；未裁决的推�
 
 | 路径 | 面 | 理由 |
 |---|---|---|
-| `probes/analyze/watch-run.mjs`、`probes/analyze/session-events.mjs`、`probes/analyze/run-dashboard.mjs`、`probes/analyze/stream-diagnostics.mjs`、`probes/analyze/provider-error-stats.mjs`、`probes/analyze/plan-card-stats.mjs`、`probes/analyze/session-replay.mjs`、`probes/analyze/scene-capture.mjs`、`probes/analyze/run-inventory.mjs`、`probes/analyze/unconsumed-evidence.mjs`、`probes/analyze/bundle-sessions.mjs`、`probes/analyze/live-incident.mjs` | show | 只读投影/诊断/回放；exit 1 是超时、标题歧义或零绑定，不是裁决 |
-| `checks/run-gates/run-accept.mjs`、`checks/run-gates/acceptance-check.mjs` | judge | 交付验收原子动作 / 收活判据；红 = 不放行 |
-| `tools/clean/runtime-clean.mjs` | operate（act） | 清理运行区；默认 dry-run，`--yes` 才删 |
-| `tools/release/export-dist.mjs`、`tools/release/market.mjs`、`tools/release/export-handoff.mjs` | operate（act） | 产出 `_dist/` 工件 |
-| `checks/release/release-check.mjs` | judge | 发布前版本/tag 一致性裁决 |
+| `probes/analyze/watch-run.ts`、`probes/analyze/session-events.ts`、`probes/analyze/run-dashboard.ts`、`probes/analyze/stream-diagnostics.ts`、`probes/analyze/provider-error-stats.ts`、`probes/analyze/plan-card-stats.ts`、`probes/analyze/session-replay.ts`、`probes/analyze/scene-capture.ts`、`probes/analyze/run-inventory.ts`、`probes/analyze/unconsumed-evidence.ts`、`probes/analyze/bundle-sessions.ts`、`probes/analyze/live-incident.ts` | show | 只读投影/诊断/回放；exit 1 是超时、标题歧义或零绑定，不是裁决 |
+| `checks/run-gates/run-accept.ts`、`checks/run-gates/acceptance-check.ts` | judge | 交付验收原子动作 / 收活判据；红 = 不放行 |
+| `tools/clean/runtime-clean.ts` | operate（act） | 清理运行区；默认 dry-run，`--yes` 才删 |
+| `tools/release/export-dist.ts`、`tools/release/market.ts`、`tools/release/export-handoff.ts` | operate（act） | 产出 `_dist/` 工件 |
+| `checks/release/release-check.ts` | judge | 发布前版本/tag 一致性裁决 |
 | `tools/release/product-manual.md` | 非面（数据） | 手册源，被 `readme-shape` / `dist-manual-version` 门禁消费 |
-| `checks/verify/context.mjs` | 非面（助手） | 门禁共享助手（路径常量 / `gitOnce` / `trackedFiles`），不作判定 |
-| `checks/test/run-lane.mjs` | 非面（runner） | 车道调度 |
-| `tools/test/run-silent.mjs`、`tools/test/pre-commit-scope.mjs` | 非面（管道件） | 静默测试背压包装与 `pre-commit` 暂存改动面路由，消费 `checks/lib/` 纯判据 |
+| `checks/verify/context.ts` | 非面（助手） | 门禁共享助手（路径常量 / `gitOnce` / `trackedFiles`），不作判定 |
+| `checks/test/run-lane.ts` | 非面（runner） | 车道调度 |
+| `tools/test/run-silent.ts`、`tools/test/pre-commit-scope.ts` | 非面（管道件） | 静默测试背压包装与 `pre-commit` 暂存改动面路由，消费 `checks/lib/` 纯判据 |
 | `checks/lib/*` | 非面（实现） | 维护层公共库：judge/show/operate 共享，按消费者域分组 |
-| `checks/smoke/*.support.mjs` | 非面（support） | 夹具/支援件 |
+| `checks/smoke/*.support.ts` | 非面（support） | 夹具/支援件 |
 | `checks/smoke/registry.json` | 非面（数据） | 车道登记表 |
 | `checks/doc-budgets.json`、`checks/archived-note-pointers.json`、`checks/test-path-redirects.json` | 非面（数据） | 门禁消费的配置与登记簿 |
-| `probes/_index.mjs` | 非面（生成器） | 索引生成/校验；`probe-registry` 用同一渲染对账 |
+| `probes/_index.ts` | 非面（生成器） | 索引生成/校验；`probe-registry` 用同一渲染对账 |
 | `probes/stream/llm-stream-tee.cjs` | 非面（驱动） | 预载仪器，判据不适用；probe-index / probe-registry 按路径排除（`NON_PROBE_PATHS`） |
 | `tools/env.sh`、`tools/record/research.overlay.yml` | 非面（配置 / 生成物） | sourced 环境 / `render-overlay` 的产出 |
-| `tools/channel/llm-socket-isolation.cjs`、`tools/channel/dev-tab-diag/index.mjs`、`tools/channel/dev-tab-diag/client.js` | 非面（驱动） | `NODE_OPTIONS` 预载（socket 隔离）与 dev-overlay 黑匣子诊断插件 |
-| `tools/channel/check-session-locks.mjs` | 非面（预检助手） | `boot-run-body.sh` 启动前 `session.lock` 活持锁冲突发现（只读扫描 + fail-loud 提示） |
-| `tools/build/vendor-host-bundle.config.ts`、`tools/build/vendor-typert-emit.mjs` | 非面（管道件） | `vendor-build.sh` 的构建配置与产物生成 |
-| `tools/channel/boot-run.sh`、`tools/channel/run-driver.mjs` | operate（run） | 起/复用 run 通道 |
-| `tools/channel/run-kickoff.mjs`、`tools/channel/hitl-answer.mjs`、`tools/build/bootstrap.sh`、`tools/build/vendor-build.sh`、`tools/record/record-asset-ledger.mjs`、`tools/record/record-ci-oracle.mjs`、`tools/record/record-role-fixture.mjs`、`tools/record/render-overlay.mjs`、`tools/record/render-test-index.mjs`、`tools/record/render-docs-reference.mjs` | operate（act） | 对活通道或仓库做持久改动：建会话发 kickoff、写 HITL provenance、装环境、产 fixture/索引/overlay/参考文档 |
+| `tools/channel/llm-socket-isolation.cjs`、`tools/channel/dev-tab-diag/index.ts`、`tools/channel/dev-tab-diag/client.js` | 非面（驱动） | `NODE_OPTIONS` 预载（socket 隔离）与 dev-overlay 黑匣子诊断插件 |
+| `tools/channel/check-session-locks.ts` | 非面（预检助手） | `boot-run-body.sh` 启动前 `session.lock` 活持锁冲突发现（只读扫描 + fail-loud 提示） |
+| `tools/build/vendor-host-bundle.config.ts`、`tools/build/vendor-typert-emit.ts` | 非面（管道件） | `vendor-build.sh` 的构建配置与产物生成 |
+| `tools/channel/boot-run.sh`、`tools/channel/run-driver.ts` | operate（run） | 起/复用 run 通道 |
+| `tools/channel/run-kickoff.ts`、`tools/channel/hitl-answer.ts`、`tools/build/bootstrap.sh`、`tools/build/vendor-build.sh`、`tools/record/record-asset-ledger.ts`、`tools/record/record-ci-oracle.ts`、`tools/record/record-role-fixture.ts`、`tools/record/render-overlay.ts`、`tools/record/render-test-index.ts`、`tools/record/render-docs-reference.ts` | operate（act） | 对活通道或仓库做持久改动：建会话发 kickoff、写 HITL provenance、装环境、产 fixture/索引/overlay/参考文档 |
 | `tools/hooks/pre-commit` | judge | git hook 的产物是裁决：红则拦 commit |
 
 ## 已知限制与延后工作

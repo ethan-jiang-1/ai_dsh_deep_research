@@ -79,9 +79,9 @@ Status: implemented
   - `smoke-imports` / `navigability` / `path-hygiene.spec` 的 join 段与静态 import → 同步 → 绿。
   - `decisions-now`：D57 决定列 104 字超 100 → 压缩；新增 D58 路由到本 Note → 绿。
 - 收尾：`pnpm verify` 全绿；`pnpm test` 1365 spec 断言 + 214 checks 全绿；
-  `node tools/release/export-dist.mjs` 全绿；`node probes/_index.mjs --check` 一致（19 支）。
-- 搬移 CLI 抽跑：`tools/runtime-clean.mjs`（dry-run）= 0、`tools/release/market.mjs --check` = 0、
-  `probes/analyze/run-inventory.mjs --workspace research-workspace` = 0、`checks/run-gates/run-accept.mjs`
+  `node tools/release/export-dist.ts` 全绿；`node probes/_index.ts --check` 一致（19 支）。
+- 搬移 CLI 抽跑：`tools/runtime-clean.mjs`（dry-run）= 0、`tools/release/market.ts --check` = 0、
+  `probes/analyze/run-inventory.ts --workspace research-workspace` = 0、`checks/run-gates/run-accept.ts`
   无参 = 2（用法语义不变）。
 - **子组化轮真红→绿**：navigability 加宽后首跑点名 `build/bootstrap.sh` 未入索引（红）→ README 子组化 → 绿；
   lib 消费列对账咬出搬移件**相对 import 浅一层**（`../checks/…` 需 `../../checks/…`、ROOT `..` 需 `../..`）→ 修 15 件 → 绿；
@@ -97,9 +97,9 @@ Status: implemented
 |---|---|---|---|---|
 | `pnpm verify`（57 门禁） | L0 结构 | 路径/链接/预算/注入面/hooksPath/生成物新鲜度 | 是：迁移中途 doc-paths / align-ledger / dist-freshness / md-links 真红 | 本地 + pre-commit |
 | `pnpm test`（1365 spec 断言 + 214 checks） | 回归 | join 段/静态 import/正则字面量/索引对账/台账路由 | 是：smoke-imports / navigability / path-hygiene.spec / ci-oracle / decisions-now 真红 | 本地 + pre-commit |
-| `checks/smoke/gates.e2e.mjs` | 真入口装配 | 门禁逻辑在改名后仍咬人 | 是：133 注入案例逐一点名红 + 零注入对照全 PASS | 本地 |
-| `checks/smoke/run-accept.e2e.mjs` / `handoff.e2e.mjs` / `doctor.e2e.mjs` | 真 CLI | 搬移后 judge/operate 入口全链 | 否（既有用例，非新断言） | 本地 |
-| `checks/smoke/pack.e2e.mjs` + `tools/release/export-dist.mjs` | L2 形状 | 包 `files`/inventory/手册/市场/可复现 sha | 是：inventory 缺 `package/scripts/lib/profile-read.mjs` 真红 | 本地 |
+| `checks/smoke/gates.e2e.ts` | 真入口装配 | 门禁逻辑在改名后仍咬人 | 是：133 注入案例逐一点名红 + 零注入对照全 PASS | 本地 |
+| `checks/smoke/run-accept.e2e.ts` / `handoff.e2e.mjs` / `doctor.e2e.mjs` | 真 CLI | 搬移后 judge/operate 入口全链 | 否（既有用例，非新断言） | 本地 |
+| `checks/smoke/pack.e2e.ts` + `tools/release/export-dist.ts` | L2 形状 | 包 `files`/inventory/手册/市场/可复现 sha | 是：inventory 缺 `package/scripts/lib/profile-read.mjs` 真红 | 本地 |
 | `tools/record-ci-oracle.mjs` | 外部 oracle | CI 执行面解析 vs 真 bash | 是：redirection 案例 `/dev/null` 误改真红 → 重录 0 mismatches | 本地 |
 | 相对 import 全解析（173 件）+ `bash -n` + `source tools/env.sh` | 静态/环境 | 搬移后断链 / shell 语法 / hooks 激活 | 否（普查，非断言） | 本地 |
 
@@ -113,14 +113,14 @@ Status: implemented
 
 | 面 | 命令 | 结果 |
 |---|---|---|
-| L1 真挂载 | `DSH_SMOKE_REAL=1 checks/smoke/preset.e2e.mjs` | **exit 0** |
-| L2 冷启动（真 boot + 浏览器） | `checks/smoke/cold-start.entry.mjs` | 浏览器面 **GREEN**、全部断言 ok；exit 1 仅因收尾端口收割（见下） |
-| 观察面装配 | `checks/smoke/client-load.entry.mjs --seed …` | **exit 0** |
+| L1 真挂载 | `DSH_SMOKE_REAL=1 checks/smoke/preset.e2e.ts` | **exit 0** |
+| L2 冷启动（真 boot + 浏览器） | `checks/smoke/cold-start.entry.ts` | 浏览器面 **GREEN**、全部断言 ok；exit 1 仅因收尾端口收割（见下） |
+| 观察面装配 | `checks/smoke/client-load.entry.ts --seed …` | **exit 0** |
 | 首启 / 安装 / 生命周期 | `product-boot` / `install-shape` / `lifecycle` | **exit 0 / 0 / 0** |
 | 回放与模型可见组装 | `snapshot-replay.entry --read-only --layers a,b` | 重建镜像后 **ALL PASS（5 场景 A+B+渲染金标准）** |
-| 真模型全角色 + web_search | `checks/smoke/l4-lite.e2e.mjs` | **ALL PASS**（5 角色 assistant 响应 + scout `web_search` 真调用） |
-| 真浏览器 HITL | `checks/smoke/client-hitl.entry.mjs` | **exit 0** |
-| Agent Teams 组队 | `checks/smoke/team-preflight.e2e.mjs` | **exit 0** |
+| 真模型全角色 + web_search | `checks/smoke/l4-lite.e2e.ts` | **ALL PASS**（5 角色 assistant 响应 + scout `web_search` 真调用） |
+| 真浏览器 HITL | `checks/smoke/client-hitl.entry.ts` | **exit 0** |
+| Agent Teams 组队 | `checks/smoke/team-preflight.e2e.ts` | **exit 0** |
 | 验收/移交/诊断/包形状 | `run-accept.e2e` / `handoff.e2e` / `doctor.e2e` / `pack.e2e` | **全 ALL PASS** |
 | 双实例隔离 | `workspace-isolation.entry.mjs` | 绑定/隔离断言通过；exit 1 仅因收尾端口收割（见下） |
 | vendor 契约车道 | `pnpm test:vendor` | **4 pass / 0 fail** |

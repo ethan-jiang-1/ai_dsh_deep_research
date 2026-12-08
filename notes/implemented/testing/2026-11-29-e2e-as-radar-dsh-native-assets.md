@@ -15,7 +15,7 @@ Status: implemented
    - [browser-plugin.spec.mjs](../../../tests/cockpit/client/browser-plugin.spec.ts)（`src/client/index.ts` + `styles.ts`，从 `CLIENT_SMOKE_ONLY` 毕业）；
    - [host-projection-plugin.spec.mjs](../../../tests/pack/contract/host-projection-plugin.spec.ts)（`src/index.ts` + `SessionProjectionRegistry`）；
    - [cockpit-truth-matrix.spec.mjs](../../../tests/cockpit/client/cockpit-truth-matrix.spec.ts)（DSH `LocaleRuntime` + 真实 React 页签 + `makeMaliciousRunSource`，完整承接 S1–S29 + 交付态坏回执交叉矩阵）。
-3. **下沉即退役与归档卡重定向兼容**：退役 4 支 `dev-only` 慢速真浏览器脚本（`cockpit-truth` / `cockpit-artifact-truth` / `cockpit-truth-residuals` / `cockpit-truth-substance`，净删 1,389 行，原 4–5 分钟 `dev-only` 下沉为 458ms 纯执行 / 1.39s 进程总耗时并进入每次 commit / push CI）；在 [test-path-redirects.json](../../../checks/test-path-redirects.json) 登记重定向、重指 `guard-ledger`，并扩展 [backlog-liveness.mjs](../../../checks/lib/repo/backlog-liveness.mjs) 通过重定向账本解析归档 bug 卡的 `guard.path`（不篡改 26 张历史冻结卡）。
+3. **下沉即退役与归档卡重定向兼容**：退役 4 支 `dev-only` 慢速真浏览器脚本（`cockpit-truth` / `cockpit-artifact-truth` / `cockpit-truth-residuals` / `cockpit-truth-substance`，净删 1,389 行，原 4–5 分钟 `dev-only` 下沉为 458ms 纯执行 / 1.39s 进程总耗时并进入每次 commit / push CI）；在 [test-path-redirects.json](../../../checks/test-path-redirects.json) 登记重定向、重指 `guard-ledger`，并扩展 [backlog-liveness.mjs](../../../checks/lib/repo/backlog-liveness.ts) 通过重定向账本解析归档 bug 卡的 `guard.path`（不篡改 26 张历史冻结卡）。
 4. **薄浏览器装配层与 `pageerror` / 反弱化机械门**：仅保留真 Chromium CSS 几何（`cockpit-locale.entry.mjs` S30）与真打包连线（`client-load.entry.mjs` 等）；[test-lanes.test.mjs](../../../tests/checks/shared/test-lanes.test.ts) 新增两条全仓防线——封禁 `.skip`/`.only`/`.todo` 测试逃避，且强制每个启 Chromium 的 `checks/smoke/*.entry.mjs` 接入 `.on('pageerror', ...)`。
 
 ## Alternatives considered
@@ -37,7 +37,7 @@ Status: implemented
   - `pnpm verify`：61/61 PASS（含 `doc-budgets`、`backlog-liveness`、`guard-red-record`、`dist-freshness`、`vendor-clean`）；
   - `pnpm test:spec`：1,810/1,810 PASS；`pnpm test:checks`：282/282 PASS；`pnpm test:vendor`：4/4 PASS；
   - `pnpm typecheck`：0 errors；`pnpm lint`：0 warnings / 0 errors；
-  - `node --import tsx/esm checks/smoke/cockpit-locale.entry.mjs`：4/4 PASS（24.68 s，含真 Chromium `pageerror` 零异常实证）。
+  - `node --import tsx/esm checks/smoke/cockpit-locale.entry.ts`：4/4 PASS（24.68 s，含真 Chromium `pageerror` 零异常实证）。
 
 ## 残余边界
 

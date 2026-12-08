@@ -5,8 +5,8 @@ import { test } from 'vitest'
 import assert from 'node:assert/strict'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { strategyOf } from '../../../checks/lib/gates/strategy-core.mjs'
-import { researchRoles } from '../../../checks/lib/shared/roles.mjs'
+import { strategyOf } from '../../../checks/lib/gates/strategy-core.ts'
+import { researchRoles } from '../../../checks/lib/shared/roles.ts'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..')
 const ROLES = researchRoles(ROOT)

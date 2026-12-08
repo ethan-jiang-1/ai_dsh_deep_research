@@ -10,7 +10,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'nod
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { credentialsPresent, isDevHome, scrubbedEnv, withModelKey } from '../../../checks/lib/shared/env.mjs'
+import { credentialsPresent, isDevHome, scrubbedEnv, withModelKey } from '../../../checks/lib/shared/env.ts'
 import { clearedProxyEnv } from '../../../vendor/dsh/packages/util/http-proxy/src/index.ts'
 
 const CREDENTIAL_FILE = ['.credentials', 'yaml'].join('.')

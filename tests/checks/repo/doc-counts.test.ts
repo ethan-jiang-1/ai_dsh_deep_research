@@ -7,7 +7,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { COUNT_NOUNS, countFraudTokens } from '../../../checks/lib/repo/doc-counts.mjs'
+import { COUNT_NOUNS, countFraudTokens } from '../../../checks/lib/repo/doc-counts.ts'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..')
 const matches = (text: string): string[] => countFraudTokens(text).map((token: { match: string }) => token.match)

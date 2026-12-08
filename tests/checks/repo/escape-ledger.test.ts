@@ -1,13 +1,13 @@
 // escape-ledger — 带分母的月度逃逸率台账校验与渲染核（R4）。
 //
-// 反证（先红后绿 R4）：实现 checks/lib/repo/escape-ledger.mjs 前运行本文件必红（ERR_MODULE_NOT_FOUND）；
+// 反证（先红后绿 R4）：实现 checks/lib/repo/escape-ledger.ts 前运行本文件必红（ERR_MODULE_NOT_FOUND）；
 // 若接受 denominator<=0、bySeverity 总和失配、或悬空 BUG 号 → 下方边界用例红。
 import { test } from 'vitest'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { renderEscapeLedgerMarkdown, summarizeEscapeLedger, validateEscapeLedger } from '../../../checks/lib/repo/escape-ledger.mjs'
+import { renderEscapeLedgerMarkdown, summarizeEscapeLedger, validateEscapeLedger } from '../../../checks/lib/repo/escape-ledger.ts'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..')
 

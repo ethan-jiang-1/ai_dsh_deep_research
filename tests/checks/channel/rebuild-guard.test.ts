@@ -9,14 +9,14 @@
 //
 // 负例留证 2026-11-30：把「停着的开回合（HITL 挂着）」用例的 ageMs 由 3 * 3600_000 改成 5_000
 // （= 伪造成正在写）→ 第 2 例必须红（实测 not ok，其余 6 例仍绿）；还原 → 7/7 绿。
-// 实现前本文件首跑红（checks/lib/channel/rebuild-guard.mjs 缺席），实现后转绿。
+// 实现前本文件首跑红（checks/lib/channel/rebuild-guard.ts 缺席），实现后转绿。
 // 守卫对象 = BUG-009（重启不终局化挂起的 ask），故"开回合但长时间静默"不算在飞。
 import { test } from 'vitest'
 import assert from 'node:assert/strict'
 import { mkdtempSync, mkdirSync, rmSync, utimesSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { inFlightBlockersOf, rebuildDecision } from '../../../checks/lib/channel/rebuild-guard.mjs'
+import { inFlightBlockersOf, rebuildDecision } from '../../../checks/lib/channel/rebuild-guard.ts'
 
 const GROUP = '--Users-example-ai_dsh_deep_research-research-workspace--'
 

@@ -40,7 +40,7 @@
 
 预算只防常驻入口膨胀；`docs/contracts/`、`docs/guides/` 与 `docs/reference/` 属生长面，不进 `doc-budgets.json`，靠审查与自动生成控制体积。
 
-**产品模型可见面是另一本账**：`content/manual.md` 与 persona 的常驻成本由 [`checks/lib/repo/content-budget.mjs`](../checks/lib/repo/content-budget.mjs) 拥有，`content-disclosure` + `content-shape` 把守；两本账不互抵。
+**产品模型可见面是另一本账**：`content/manual.md` 与 persona 的常驻成本由 [`checks/lib/repo/content-budget.ts`](../checks/lib/repo/content-budget.ts) 拥有，`content-disclosure` + `content-shape` 把守；两本账不互抵。
 
 ## slop 清单（写或审任何文档时逐条扫）
 

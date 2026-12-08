@@ -65,7 +65,7 @@ intent: 消化 TypeScript 对齐 vendor/dsh 工程宪法的根本目的，并基
 在规划重构前必须先认清本仓在 DSH 0.2.2 几轮治理后**已经优于或齐平上游**的硬基建，严禁拆毁重造：
 
 1. **产品包双编译面 + TSC-first + CSS Modules 已到位**：`packages/deep-research-pack/tsconfig.json`（solution root）+ `tsconfig.{host,client}.json`（均显式清零 `"paths": {}`）+ `tsdown.config.ts`（`lightningcss` 编译 `*.module.css` 为 `[hash]_[local]` 并注入 `data-plugin-css`）+ `lib/` 不入 Git，已经完整打通。
-2. **消费端 `.d.ts` 与 `publint` 边界已验证**：[pack.e2e.mjs](../../../checks/smoke/pack.e2e.mjs) 已接入 `publint` 与 `lib/types/**/*.d.ts` 相对扩展名检查；本次用真实 `tsc` 对外部 `NodeNext` 临时消费项目（导入全部 8 个 `package.json#exports` 类型入口）实测 **exit 0（0 错）**。
+2. **消费端 `.d.ts` 与 `publint` 边界已验证**：[pack.e2e.mjs](../../../checks/smoke/pack.e2e.ts) 已接入 `publint` 与 `lib/types/**/*.d.ts` 相对扩展名检查；本次用真实 `tsc` 对外部 `NodeNext` 临时消费项目（导入全部 8 个 `package.json#exports` 类型入口）实测 **exit 0（0 错）**。
 3. **公开导出 JSDoc 零缺口**：按 `vendor/dsh/scripts/verify-export-jsdoc.ts` 的 `restrictedPackages` 语义实测（本包 `exports` 未暴露 `./src/*`），8 个入口仅 3 个非协议导出（`shouldInjectManual`、`manualTextForPreset`、`runStartup`），全部已有完整 JSDoc。
 4. **TypeChecker 领域语义墙已远超常规 Linter**：[semantic-guardrails.test.ts](../../../tests/checks/repo/semantic-guardrails.test.ts) 已拥有 18 条基于真实 `ts.TypeChecker` 的守卫（含规则 7 类型逃逸棘轮 `checks/type-escape-baseline.json` 64 处非缝层 + `dsh-seam.ts` 6/7 封顶、规则 14 入口导出守卫、规则 15 顶层 `await` 禁令）。
 
@@ -92,7 +92,7 @@ intent: 消化 TypeScript 对齐 vendor/dsh 工程宪法的根本目的，并基
 本仓正在重演参考仓走偏的同一条历史路径——用人工单文件行数硬红线替代结构分层防线，结果把维护精力逼进了“贴线压行与强拆字典”：
 
 - **500L Client 行数悬崖实证**（原 `tests/checks/repo/client-file-size.test.mjs`）：全仓已有 **`15` 个 Client 文件挤在 `460–499L`**！其中 `MethodLibraryView.tsx` **499L**、`locales/zh.ts` **499L**、`client/index.ts` **498L**、`locales/en.ts` **497L**、`locales/zh-cockpit.ts` **495L**、`ResearchFinalTab.tsx` **494L**、`ResearchGraphTab.tsx` **494L**、`locales/en-cockpit.ts` **493L**、`ResearchStatusTab.tsx` **491L**、`ResearchSidebarShell.tsx` **490L**、`ResearchSidebarBrowser.tsx` **486L**……不仅逼出 `zh-v55.ts`/`en-v55.ts` 字典硬劈，也迫使主视图组件贴线压行。
-- **550L 脚本行数悬崖实证**（[script-file-size.test.ts](../../../tests/checks/repo/script-file-size.test.ts)）：`19` 个维护脚本 >=480L，其中 **`3` 个文件精确顶在 `550L`**（`protocol-audit-core.mjs`、`node-gate-session-gates.mjs`、`hitl-answer.mjs`），紧接着 `547L`/`542L`/`541L`/`538L`/`535L`/`533L`/`532L`。
+- **550L 脚本行数悬崖实证**（[script-file-size 退役判据](../../../docs/contracts/code-discipline.md)）：`19` 个维护脚本 >=480L，其中 **`3` 个文件精确顶在 `550L`**（`protocol-audit-core.mjs`、`node-gate-session-gates.mjs`、`hitl-answer.mjs`），紧接着 `547L`/`542L`/`541L`/`538L`/`535L`/`533L`/`532L`。
 - **`verify-client-domain-graph` 实测 `72` 处违例**（`src/client/` 共 `113` `.ts`/`.tsx`，其中 `53` 个文件平铺在 `src/client/` 顶层）：
   - **`64` 处「顶层非装配文件导入子目录」**（来自 `13` 个顶层文件，主要是 `MethodLibraryView.tsx`、`ResearchFinalTab.tsx`、`ResearchGraphTab.tsx`、`ResearchStatusTab.tsx`、`ResearchHubPanel.tsx` 这些本应住在各自业务域子目录内的主面板组件被留在了顶层，外加 `rightbar-nav.ts`/`session-follow.ts`/`session-stream-store.ts`/`research-commands.ts`/`StartCard.tsx` 引用了子域类型或草稿 helper）；
   - **`8` 处「跨兄弟域互相 import」**：
@@ -106,8 +106,8 @@ intent: 消化 TypeScript 对齐 vendor/dsh 工程宪法的根本目的，并基
 
 - **`packages/deep-research-pack/scripts/`（8 `.mjs`, 920L）与裸 `node` 门禁隐性耦合**：
   - `doctor.mjs`（193L）是 `"bin": { "dsh-deep-research-doctor": "./scripts/doctor.mjs" }`，在用户侧按 `dsh-deep-research-pack` tarball 安装运行（Node 24 无 `tsx` 环境下）。
-  - 但实扫全仓发现 `packages/deep-research-pack/scripts/lib/version-range.mjs`（75L）还被本仓 `checks/verify/gates/b-pack.mjs:9` 与 `checks/lib/harness/clean-room-policy.mjs` 直接 `import`，而 `pnpm verify` 是**裸 `node checks/verify/verify.mjs`**（不挂 `--import tsx/esm`）！
-  - **优雅解法（实盘已验证）**：[a-docs.mjs](../../../checks/verify/gates/a-docs.mjs) 第 15 行已经证明：Node 24 裸 `node` 可以直接导入**可擦除语法**的 `packages/deep-research-pack/src/lib/shared/markdown-mask.ts`。因此把 `version-range.mjs` 迁为可擦除的 `src/lib/shared/version-range.ts` 供 `b-pack.mjs` / `clean-room-policy.mjs` 与包内共享；把 `doctor.mjs` + 其余 6 个 `scripts/lib/*.mjs` 迁入 `src/doctor/` 编译进 `lib/doctor.js`（由 `tsdown.config.ts` 产出，同时通过 `tsconfig.host.json` 与 `oxlint` 全检查），`packages/deep-research-pack/scripts/doctor.mjs` 仅保留 **2–5 行永久转发薄壳（Class A/R1 入口壳）**！
+  - 但实扫全仓发现 `packages/deep-research-pack/scripts/lib/version-range.mjs`（75L）还被本仓 `checks/verify/gates/b-pack.ts:9` 与 `checks/lib/harness/clean-room-policy.ts` 直接 `import`，而 `pnpm verify` 是**裸 `node checks/verify/verify.ts`**（不挂 `--import tsx/esm`）！
+  - **优雅解法（实盘已验证）**：[a-docs.mjs](../../../checks/verify/gates/a-docs.ts) 第 15 行已经证明：Node 24 裸 `node` 可以直接导入**可擦除语法**的 `packages/deep-research-pack/src/lib/shared/markdown-mask.ts`。因此把 `version-range.mjs` 迁为可擦除的 `src/lib/shared/version-range.ts` 供 `b-pack.mjs` / `clean-room-policy.mjs` 与包内共享；把 `doctor.mjs` + 其余 6 个 `scripts/lib/*.mjs` 迁入 `src/doctor/` 编译进 `lib/doctor.js`（由 `tsdown.config.ts` 产出，同时通过 `tsconfig.host.json` 与 `oxlint` 全检查），`packages/deep-research-pack/scripts/doctor.mjs` 仅保留 **2–5 行永久转发薄壳（Class A/R1 入口壳）**！
 - **`content/waves/lens-fanout.js`（165L）**：跑在 DSH workflow PTC 沙箱中（仅提供 `args`/`agent`/`pipeline`/`phase`/`log` 五个全局，禁止 `import`/`node:*` 与构建依赖），属 **Class C 永久非 TS 例外**。
 - **插件入口最后 2 组多余导出债**：[semantic-guardrails.test.ts](../../../tests/checks/repo/semantic-guardrails.test.ts) 第 40–43 行 `LEGACY_PLUGIN_ENTRY_EXPORTS` 仍冻结着 `src/content/index.ts`（`shouldInjectManual`、`manualTextForPreset`）与 `src/startup/index.ts`（`runStartup`）；将辅助函数下沉到同域内部模块、`index.ts` 仅保留 `{ name, inject, Config?, apply }`，即可使入口导出守卫实现 **0 债务通行**。
 
@@ -116,7 +116,7 @@ intent: 消化 TypeScript 对齐 vendor/dsh 工程宪法的根本目的，并基
 - **测试代码本体迁移成本极可控**：扫描 `tests/` 366 个文件后发现，`353/353` 套件 100% 使用标准 `node:assert/strict`（`0` `t.test`、`17` `t.after`、`9` `t.mock`、`10` `mock.*`、`42` jsdom、`2` `node:child_process`）。切入 Vitest 4 **无需改写约 2,651 条断言**，只需转换 runner 包装、`t.after`→`onTestFinished`/`afterEach`、`t.mock`→`vi.spyOn`。
 - **但本仓围绕 `node:test` 与 `.mjs` 后缀长出了深耦合治理骨架**：
   - `57` 个文件硬编码或检索 `.spec.mjs`，`64` 个文件硬编码 `.test.mjs`，`12` 个文件硬编码 `--test`，`4` 个文件依赖 `css-module-helpers.mjs`，`5` 个文件绑定 `checkjs-baseline`；
-  - 涉及核心测试基础设施：[layering.test.ts](../../../tests/checks/test-infra/layering.test.ts)、[test-lanes.test.ts](../../../tests/checks/shared/test-lanes.test.ts)、[test-placement.test.ts](../../../tests/checks/repo/test-placement.test.ts)、[test-owner-mirror.test.ts](../../../tests/checks/shared/test-owner-mirror.test.ts)、[asset-ledger.mjs](../../../checks/lib/test-infra/asset-ledger.mjs)、`guard-ledger.test.ts`、`test-index.mjs`、[change-scope-route.mjs](../../../checks/lib/harness/change-scope-route.mjs)、`pre-commit-scope.mjs`、`run-silent.mjs`、[src-coverage.mjs](../../../tools/test/src-coverage.mjs)、`checks/test-path-redirects.json`。
+  - 涉及核心测试基础设施：[layering.test.ts](../../../tests/checks/test-infra/layering.test.ts)、[test-lanes.test.ts](../../../tests/checks/shared/test-lanes.test.ts)、[test-placement.test.ts](../../../tests/checks/repo/test-placement.test.ts)、[test-owner-mirror.test.ts](../../../tests/checks/shared/test-owner-mirror.test.ts)、[asset-ledger.mjs](../../../checks/lib/test-infra/asset-ledger.ts)、`guard-ledger.test.ts`、`test-index.mjs`、[change-scope-route.mjs](../../../checks/lib/harness/change-scope-route.ts)、`pre-commit-scope.mjs`、`run-silent.mjs`、[src-coverage.mjs](../../../tools/test/src-coverage.ts)、`checks/test-path-redirects.json`。
 - **迁 Vitest 4 带来的 4 项实质工程收益**：
   1. 彻底拔除人工 `css-module-helpers.mjs`（现由 [vitest.config.ts](../../../vitest.config.ts) 替代）loader hook；
   2. 彻底消灭 `tsx/esm` + `node --experimental-test-coverage` 向 `.tsx` LCOV 注入合成函数（`__name`/`__export`）污染覆盖率；
@@ -132,7 +132,7 @@ intent: 消化 TypeScript 对齐 vendor/dsh 工程宪法的根本目的，并基
   1. `d-vendor.mjs` 的 `repo-conventions`：扫描 `checks/` 一二级 `.mjs` 检查 `process.env` 透传，并扫描 `tools/**/*.sh` 中的 `checks/**/*.mjs` 字面量存在性；
   2. `f-repo.mjs` 的 `port-exclusive`：只扫描 `checks`/`probes`/`tools` 下的 `.mjs`/`.sh`；
   3. `f-repo.mjs` 的 `dev-parity`：写死 `exec node "$SCRIPT_DIR/start-channel.mjs"`；
-  4. `checks/test/run-lane.mjs` & `checks/smoke/registry.json` & `.github/workflows/*.yml`：按 `.e2e.mjs`/`.entry.mjs` 调度；
+  4. `checks/test/run-lane.ts` & `checks/smoke/registry.json` & `.github/workflows/*.yml`：按 `.e2e.mjs`/`.entry.mjs` 调度；
   5. `navigability-contract.test.mjs`：要求 `checks/README.md`、`tools/README.md`、`probes/INDEX.generated.md` 逐文件点名且严格一致；
   6. `tools/hooks/pre-commit` 要求保持 `< 15s` 本地响应预算——切 `tsx` 调用 `verify` / `pre-commit-scope` 时必须实测进程冷启开销，对 `pre-commit` 内直接执行的轻量 TS 入口优先保持 ESM 可擦除语法（原生 Node 24 直接运行，零 `tsx` 启动税）或走单进程调度。
 
@@ -140,7 +140,7 @@ intent: 消化 TypeScript 对齐 vendor/dsh 工程宪法的根本目的，并基
 
 ## 5. Tier B（`vendor/dsh` 逐文件 100% 覆盖率）独立评估
 
-实跑本仓覆盖率雷达 `node tools/test/src-coverage.mjs --top=20`：
+实跑本仓覆盖率雷达 `node tools/test/src-coverage.ts --top=20`：
 - **入面覆盖**：`183/187` 个包源文件在 `pnpm test` 中被导入（4 个未导入：`research-graph/types.ts`、`research-status/types.ts` 为纯类型文件；`fetch-fallback/config.ts`、`fetch-fallback/index.ts` 因 `layering` 禁入回归层而归 `fetch-fallback.e2e`）；
 - **均值基线**：`mean line = 97.91%`、`mean branch = 88.84%`、`mean funcs = 94.25%`，仅 **2 个文件** 分支覆盖 `< 50%`（`src/lib/shared/uuid.ts` 20.83%、`src/client/research-triggers.tsx` 48.78%）；
 - **定价结论**：本仓 Tier B 底子远好于参考仓，但目前尚未接入 `@vitest/coverage-v8` 且仍有历史防御分支；**建议明确分离 Tier A 与 Tier B**——先按 Tier A 完成全套 TS/Oxlint/域分层/Vitest/脚本对齐，在卡 3 收口时用 `@vitest/coverage-v8` 跑出精确的逐文件未覆盖行报告，再由 Owner 决定是否另开 Tier B 卡补齐 100% + `/* v8 ignore -- <reason> */`。

@@ -14,7 +14,7 @@ import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import {
   dshVersionOfOutput, engineVersionIssues, isOutsideRepo, moduleLeakOf, peerNamesOf, repoLeaksOf,
-} from '../../../checks/lib/harness/clean-room-policy.mjs'
+} from '../../../checks/lib/harness/clean-room-policy.ts'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..')
 
@@ -121,9 +121,13 @@ test('EXP-068 repoLeaksOf：root 经由 symlink 时仍准确识别仓内依赖�
 // 负例留证 2026-12-05：BUG-636——stopWeb(child) 仅判断 child === null，cold-start 启动失败传入 undefined 时抛 TypeError 并泄漏清理。
 // 红配方：clean-room-policy/clean-room 的 stopWeb 退回 child === null → 本例红。
 test('BUG-636 stopWeb：undefined / null / 已退出子进程均安全返回 true 且不抛错', async () => {
-  const mod = await import('../../../checks/lib/harness/clean-room-policy.mjs')
+  const mod = await import('../../../checks/lib/harness/clean-room-policy.ts')
   assert.equal(typeof mod.stopWeb, 'function', 'clean-room-policy 须导出可供 harness 复用及单测直达的 stopWeb')
   assert.equal(await mod.stopWeb(undefined), true)
   assert.equal(await mod.stopWeb(null), true)
-  assert.equal(await mod.stopWeb({ exitCode: 0 }), true)
+  // 已退出分支：stopWeb 首行只读 child.exitCode 判「已退出」即返回。回归层禁起真子进程
+  // （tests/checks/test-infra/layering ①：不得 import node:child_process），故按该分支的真实
+  // 依赖面收窄函数签名，用结构替身钉边界——替身只暴露 exitCode，多读一个字段即红。
+  const stopExitedChild = mod.stopWeb as (child: { exitCode: number | null } | null | undefined) => Promise<boolean>
+  assert.equal(await stopExitedChild({ exitCode: 0 }), true)
 })

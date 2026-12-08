@@ -17,7 +17,7 @@ Status: implemented
 4. **实盘校准与冗余清理**：
    - [`docs/contracts/roles.md`](../../../docs/contracts/roles.md) §2 脚本层修正为 `subagent(agent_preset=research-wave)`（与 D47 及 §0.1 对齐）；
    - [`docs/reference/glossary.md`](../../../docs/reference/glossary.md) 与 [`docs/testing.md`](../../../docs/testing.md) 修正旧扁平路径为 `src/lib/plan/...` 与 `src/lib/run/...`，并将 `testing.md` 契约回归段落墙拆分为按域列表；
-   - [`docs/contracts/presets.md`](../../../docs/contracts/presets.md) §8 移除过期的静态字符数与阶段流水账，改指 `checks/lib/repo/content-budget.mjs` 与 [`2026-11-11-content-organization-t0.md`](../architecture/2026-11-11-content-organization-t0.md)；
+   - [`docs/contracts/presets.md`](../../../docs/contracts/presets.md) §8 移除过期的静态字符数与阶段流水账，改指 `checks/lib/repo/content-budget.ts` 与 [`2026-11-11-content-organization-t0.md`](../architecture/2026-11-11-content-organization-t0.md)；
    - [`docs/testing.md`](../../../docs/testing.md) 将 2026-11-14 批探索逐 BUG 流水表下沉至 [`guard-ledger/ledger.json`](../../../tests/fixtures/guard-ledger/ledger.json) 与 [制度化交付 Note](../testing/2026-11-13-test-strategy-institutionalization.md)，内化「类级守卫三判据与旧性质继承」，修复倒序节号与重复行。
 
 ## Alternatives considered
@@ -33,7 +33,7 @@ Status: implemented
   - `wc -l docs/00-index.md docs/AGENTS.md`：`docs/00-index.md` 85 行（预算 ≤120）、`docs/AGENTS.md` 85 行（预算 ≤85）；
   - `node --test tests/checks/repo/docs-consistency.test.ts`：11/11 全绿；
   - `pnpm test`：`test:spec` 1680/1680 全绿、`test:checks` 276/276 全绿；
-  - `node checks/verify/verify.mjs`：62/62 全绿（含 `docs/`、`notes/`、`_backlog/`、`alignment-ledger.json` 与 `.agents/skills/` 相关全部门禁）；
+  - `node checks/verify/verify.ts`：62/62 全绿（含 `docs/`、`notes/`、`_backlog/`、`alignment-ledger.json` 与 `.agents/skills/` 相关全部门禁）；
   - `gates.e2e`（`md-anchors` / `doc-paths` / `doc-drefs` / `archived-note-pointer` / `count-free` / `doc-now-only` / `doc-budgets` / `release-vocab` / `cockpit-doc-registry` / `align-ledger` / `discipline-na-trigger` / `discipline-state-vocab` / `gate-ledger-sync` / `entry-chain` / `note-tree` / `note-format` / `note-graduation-rewrite`）：17 道门禁自测案例全部通过；`md-links` 副本对照组红系原有归档调研 `2026-11-20-native-quality-evidence.md` 引用 `vendor/dsh` 引起。
 
 ## Consequences

@@ -1,5 +1,5 @@
 // tests/run/channel/channel-cache.spec.ts — 启动加速缓存的 keyless 契约
-// （checks/lib/channel/channel-cache.mjs；2026-11-05 实测：漂移门 5.1s + 探针 12s 是热启动的主要开销）。
+// （checks/lib/channel/channel-cache.ts；2026-11-05 实测：漂移门 5.1s + 探针 12s 是热启动的主要开销）。
 //
 // 负例留证 2026-11-21：BUG-327——把共享构造器的 mcp 丢掉 → 「MCP on/off 不得同键」红；还原 → 绿。
 // 立的规矩：缓存只省重复计算，不改变判据——键必须含身份（web pid + pack 指纹），
@@ -22,7 +22,7 @@ import {
   writeJsonAtomic,
   readShippedCache,
   writeShippedCache,
-} from '../../../checks/lib/channel/channel-cache.mjs'
+} from '../../../checks/lib/channel/channel-cache.ts'
 
 const entry = (rel: string, size: number, mtimeMs: number) => ({ rel, size, mtimeMs })
 
@@ -44,7 +44,7 @@ test('collectPackEntries：收集嵌套文件、跳过 node_modules 与 .git', (
   writeFileSync(join(root, 'node_modules', 'ignored.js'), 'x')
   mkdirSync(join(root, '.git'))
   writeFileSync(join(root, '.git', 'ignored'), 'x')
-  const rels = collectPackEntries(root).map(e => e.rel).sort()
+  const rels = collectPackEntries(root).map(e => e.rel).sort((a, b) => a.localeCompare(b))
   assert.deepEqual(rels, ['package.json', 'presets/lead.yml'])
 })
 
@@ -117,7 +117,7 @@ test('BUG-065 probeCacheKey：dev 外壳身份参与键（extra 不同 → miss�
 // 负例留证 2026-11-18：BUG-259——从键里去掉驱动闭包或让 importClosureHash 不跟随相对 import → 用例红；还原 → 绿。
 test('import 闭包哈希：跟随相对 import/动态 import，内容变则变，同内容稳定（BUG-259）', () => {
   const files = {
-    'tools/channel/run-driver.mjs': "import { x } from './a.mjs'\nconst y = await import('./b.js')\n",
+    'tools/channel/run-driver.ts': "import { x } from './a.mjs'\nconst y = await import('./b.js')\n",
     'tools/channel/a.mjs': "export { z } from '../shared/c.mjs'\n",
     'tools/channel/b.js': "import './d'\n",
     'tools/channel/d.mjs': 'export const d = 1\n',
@@ -125,7 +125,7 @@ test('import 闭包哈希：跟随相对 import/动态 import，内容变则变�
   }
   const hashOf = (f: Record<string, string>) => importClosureHash({
     root: '/r',
-    entry: 'tools/channel/run-driver.mjs',
+    entry: 'tools/channel/run-driver.ts',
     read: (rel: string): string => {
       const txt = f[rel]
       if (txt === undefined) throw new Error('missing')
@@ -137,8 +137,8 @@ test('import 闭包哈希：跟随相对 import/动态 import，内容变则变�
   assert.equal(base, hashOf({ ...files }), '同内容稳定')
   assert.notEqual(base, hashOf({ ...files, 'tools/shared/c.mjs': 'export const z = 2\n' }), '闭包内内容变 → 变')
   assert.notEqual(base, hashOf({ ...files, 'tools/channel/a.mjs': files['tools/channel/a.mjs'] + '// x\n' }), '入口依赖变 → 变')
-  assert.notEqual(base, hashOf({ ...files, 'tools/channel/run-driver.mjs': files['tools/channel/run-driver.mjs'] + '// probe\n' }), '驱动自身变 → 变')
-  assert.equal(hashOf({ 'tools/channel/run-driver.mjs': '// no imports\n' }).length, 16)
+  assert.notEqual(base, hashOf({ ...files, 'tools/channel/run-driver.ts': files['tools/channel/run-driver.ts'] + '// probe\n' }), '驱动自身变 → 变')
+  assert.equal(hashOf({ 'tools/channel/run-driver.ts': '// no imports\n' }).length, 16)
 })
 
 // 负例留证 2026-11-19：BUG-308 / BUG-318 / BUG-319——MCP 身份、symlink 入指纹、原子写。
@@ -185,7 +185,7 @@ test('BUG-318：collectPackEntries 收录 symlink 并哈希目标内容', () => 
     writeFileSync(join(dir, 'target.md'), 'content\n')
     symlinkSync('target.md', join(dir, 'link.md'))
     const entries = collectPackEntries(dir)
-    const link = entries.find(e => e.rel === 'link.md')
+    const link = entries.filter(e => e.rel === 'link.md')[0]
     assert.ok(link !== undefined && typeof link.sha256 === 'string', 'symlink 必须入条目')
     assert.equal(link.link, 'target.md')
     assert.match(link.sha256, /^[0-9a-f]{64}$/)

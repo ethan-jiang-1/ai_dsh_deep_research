@@ -4,7 +4,7 @@ import assert from 'node:assert/strict'
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { apply } from '../../../tools/channel/dev-tab-diag/index.mjs'
+import { apply } from '../../../tools/channel/dev-tab-diag/index.ts'
 
 interface FakeWebRoute {
   kind: string

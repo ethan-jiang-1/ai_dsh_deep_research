@@ -13,7 +13,7 @@ import assert from 'node:assert/strict'
 import { appendFileSync, existsSync, mkdtempSync, mkdirSync, readFileSync, writeFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { sessionsOfBundle, sessionsOfBundleCached } from '../../../checks/lib/analyze/bundle-sessions.mjs'
+import { sessionsOfBundle, sessionsOfBundleCached } from '../../../checks/lib/analyze/bundle-sessions.ts'
 
 interface BundleSessionEntry {
   sessionId: string

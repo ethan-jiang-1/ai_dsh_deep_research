@@ -30,7 +30,7 @@
 | Files end with exactly one trailing newline | verify 门禁 md-utf8-newline（tracked 全量） | 照搬 |
 | Add/update an Agent Note **only for lasting decision rationale**（机械与局部编辑——含本地 UI 呈现/交互——豁免；0.1.7 判据自 0.1.5 的 non-trivial 全量收窄） | AGENTS §notes 写入触发（同 diff）+ notes/AGENTS.md §什么时候必须写 Note + note-format 门禁 | 照搬（判据按 0.1.7 收窄） |
 | Plugins, not loop changes（新行为走扩展点，不改 agent-loop） | 组合面（preset/skill/bundle 行）+ 观察面 client 面（`src/client/` 只注册页签/工具卡槽，D18） | 带证据适配（两处贡献都走 DSH 扩展点；agent-loop 属 vendor，本仓零改动——client 面只用 `slots`/`sidebarRightTabs` 注册面） |
-| Prefer maintained dependencies over hand-rolling（真能删掉自 owned 代码与测试时） | 测试栈 Vitest 4 + `node:assert/strict`（通过 `vite-tsconfig-paths` 复用 `@deepseek-ai/*` 与 `@vitest/coverage-v8` 取代自制 CSS hook / checkJs 棘轮）；构建链引入 tsx/pnpm/tsdown（vendor 落地）而非自造。**zstd 解压是反例且有意为之**：`checks/lib/shared/zstd-read.mjs` 走 `spawnSync('zstd')` 调 CLI，非 `node:zlib`——多帧拼接日志 node:zlib 只解第一帧（2026-09-24 实测整轮误判「1 事件」），该项否决见 [observability-gui](../../notes/implemented/feature/2026-09-24-observability-gui.md) 与 [layering-v2](../../notes/implemented/testing/2026-10-09-layering-v2.md) 输掉的方案 | 带证据适配（标准件**确实删掉自 owned 代码与测试**的兑现：Vitest 4 与构建链；zstd 一项经实测后**主动保留自 owned 调用段**——判据后半句「确实删掉」不成立时就不替换，正是本规则的边界） |
+| Prefer maintained dependencies over hand-rolling（真能删掉自 owned 代码与测试时） | 测试栈 Vitest 4 + `node:assert/strict`（通过 `vite-tsconfig-paths` 复用 `@deepseek-ai/*` 与 `@vitest/coverage-v8` 取代自制 CSS hook / checkJs 棘轮）；构建链引入 tsx/pnpm/tsdown（vendor 落地）而非自造。**zstd 解压是反例且有意为之**：`checks/lib/shared/zstd-read.ts` 走 `spawnSync('zstd')` 调 CLI，非 `node:zlib`——多帧拼接日志 node:zlib 只解第一帧（2026-09-24 实测整轮误判「1 事件」），该项否决见 [observability-gui](../../notes/implemented/feature/2026-09-24-observability-gui.md) 与 [layering-v2](../../notes/implemented/testing/2026-10-09-layering-v2.md) 输掉的方案 | 带证据适配（标准件**确实删掉自 owned 代码与测试**的兑现：Vitest 4 与构建链；zstd 一项经实测后**主动保留自 owned 调用段**——判据后半句「确实删掉」不成立时就不替换，正是本规则的边界） |
 | Tests describe behavior, not correctness（过时行为随测试一起改） | tests/ 契约测试（evaluation-contract 对手册谓词、dashboard 对文件形状）；行为变更同 diff 改锚 | 照搬 |
 | No hardcoded tunables（部署可变量必须是 config 字段） | preset 工具行 config（tool-todo allowParallelInProgress、tool-web 超时）皆声明为 config；层版本钉在运行中 dsh 的 exact 版本 | 带证据适配（载体 = cordis 行 config 而非代码 Config 类型） |
 | TODO 标记分级（FIXME/TODO/XXX 按紧急度） | 沿用（仓内出现时按此分级） | 照搬 |
@@ -57,7 +57,7 @@
 | Prefer the real implementation over a mock | L1 真挂载档（真会话断言工具/skill 面——dump/roster 可见不算） | 照搬 |
 | The with-key policy: inference is cheap（语义面用真模型证） | 真模型档脚本（清单正本 = AGENTS §密钥）；入口链探针 = 语义漂移的真模型检测 | 照搬 |
 | Test resolution: source plane only | keyless 回归断言 tracked 源文件（md-utf8-newline 改 git ls-files 驱动即为此则——运行区不扫，live run 实证） | 带证据适配 |
-| Snapshot tests（关键用户可见变更更新录制快照） | `snapshots/replay/<scene>/` 场景证据层：`snapshot.json` 声明 case/`roleFace`/录制身份（`source.codeAnchor` + `vendor` + `recordedAt`），夹具 = 真模型录制的 Session 投影件；`snapshot-replay.entry` 三层判据（A 回放收尾逐字命中 / B 组装请求 diff = persona + 全部 request/header + 四处 user/message 注入（含时钟序列）〔工作区指令 / skill 目录 / 运行时上下文〕+ **脚本位全消费** / C 渲染金标准）+ 真模型档会话日志断言（zstd 逐事件）+ `client-load.entry` 真浏览器断言。录制通道 = `tools/record/record-role-fixture.mjs`（真模型档，`recording: live`）；投影件被 DSH 真 parser 读通的语料守卫 = [session-fixture-corpus](../../tests/contracts/session-fixture-corpus.spec.ts) | 照搬（录制 / replay / refresh 三态与世代规则见 [snapshots/README](../../snapshots/README.md)） |
+| Snapshot tests（关键用户可见变更更新录制快照） | `snapshots/replay/<scene>/` 场景证据层：`snapshot.json` 声明 case/`roleFace`/录制身份（`source.codeAnchor` + `vendor` + `recordedAt`），夹具 = 真模型录制的 Session 投影件；`snapshot-replay.entry` 三层判据（A 回放收尾逐字命中 / B 组装请求 diff = persona + 全部 request/header + 四处 user/message 注入（含时钟序列）〔工作区指令 / skill 目录 / 运行时上下文〕+ **脚本位全消费** / C 渲染金标准）+ 真模型档会话日志断言（zstd 逐事件）+ `client-load.entry` 真浏览器断言。录制通道 = `tools/record/record-role-fixture.ts`（真模型档，`recording: live`）；投影件被 DSH 真 parser 读通的语料守卫 = [session-fixture-corpus](../../tests/contracts/session-fixture-corpus.spec.ts) | 照搬（录制 / replay / refresh 三态与世代规则见 [snapshots/README](../../snapshots/README.md)） |
 | Test subprocess launch modes（构建产物/源码启动模式分立） | 本仓不设双启动模式：冒烟子进程一律走 tsx 源码通道（`node --import tsx/esm vendor/dsh/apps/cli/src/bin.ts`）；构建产物另有在场断言（`lib/client.js` 经 exports["./client"] 由 `client-load.entry` 加载，缺件由 `vendor-artifacts` 自检拦） | 不适用（现无分立需求——**重估触发**：冒烟开始以构建产物（非 tsx 源码）启动 CLI，或引入第二种启动入口时） |
 
 ## 源 3：vendor docs/AGENTS.md（文档标准）
@@ -134,7 +134,7 @@ implemented/ 而退役）。
 | DSH 层 | 能证明 | 本仓对应 | 命令 |
 |---|---|---|---|
 | 编译期 | 类型与穷举分支 | pack 双面编译（host/client 两叶 → `lib/types/**`） | `cd packages/deep-research-pack && pnpm build` |
-| Load / parser | 输入在最早可解析点合法 | L0 门禁 + cordis 行校验 | `node checks/verify/verify.mjs` |
+| Load / parser | 输入在最早可解析点合法 | L0 门禁 + cordis 行校验 | `node checks/verify/verify.ts` |
 | 局部行为 | 模块正例/错误/生命周期 | L0 契约测试 | `pnpm test` |
 | 组装行为 | 真实入口产生预期外部结果 | L1 真挂载 + L2 安装形状 | `preset.e2e`（`DSH_SMOKE_REAL=1`）/ `release.entry` |
 | 运行时关系 | 活系统中的 owner relationship | 本仓等价物 = 真模型档与 run 内 critic（无 invariant companion 面） | `l4-lite.e2e` / `team-preflight.e2e` / `entry-chain-probe` / `client-hitl.entry` |
@@ -157,7 +157,7 @@ docs 合同 + notes 记忆 + 门禁（清单正本 = [testing.md](../testing.md)
 | `AGENTS.md` | 每轮必须遵守什么 | 情境化长流程、全档命令表 | 入口链、布局树、命令速查、纪律指针 |
 | `docs/` 合同面 | 系统**现在**是什么、怎么用 | 决策历史 | `testing.md`、`reference/discipline-matrix.md`、`contracts/`、`guides/` |
 | Skill（`.agents/skills/`） | 面对某类任务怎样调查、判断、验证 | 确定性 pass/fail | 换 pin / 加角色 / 写门禁 / 跑 run / 改轨道 / 交付自审 / 复现间歇缺陷 |
-| 门禁与契约测试 | 一个可机械条件是否满足 | 意图与设计质量 | `checks/verify/verify.mjs` + `tests/` |
+| 门禁与契约测试 | 一个可机械条件是否满足 | 意图与设计质量 | `checks/verify/verify.ts` + `tests/` |
 | Agent Note（`notes/`） | 为什么这样决定、放弃了什么 | 当前 API 的唯一说明 | proposed（将来）/ implemented（过去）|
 | 运行区记录 | 这次实际发生了什么 | 可复现的回归证据 | `drt_*` bundle、会话日志、仪表盘投影 |
 
@@ -192,7 +192,7 @@ vendor 根部其余结构面的处置（二轮逐项登记，避免"没抄=遗�
 | `docs/glossary.md` | 已具备：`docs/reference/glossary.md`（一个概念一个 canonical term，含 DSH↔本仓对照） |
 | `docs/development.md` · `docs/testing.md` · `docs/architecture.md` · `docs/cookbook/` · `docs/subsystems/` | 已具备（16 文件核心骨架对齐）：`guides/dev-loop.md` · `testing.md` · `architecture.md` · `guides/{bootstrap,run-ops,plugin-authoring}.md` · `contracts/` |
 | `docs/i18n/` · `docs/user/` · `website/` | 不适用：单语、无对外产品文档站与站点投影 |
-| `snapshots/`（session 回放 fixture） | **已具备（带证据适配）**：[snapshots/](../../snapshots/README.md) 场景证据层——研究角色场景 [场景证据层 snapshots/](../../snapshots/README.md) 的 `snapshot.json` 由 [replay-scene](../../checks/lib/harness/replay-scene.mjs) 消费并驱动 [snapshot-replay.entry](../../checks/smoke/snapshot-replay.entry.mjs)（keyless，禁 llm-deepseek + 插 vendor `dsh-llm-replay`）；纯函数夹具仍住 `tests/fixtures/`；判据见本表源 2 "Snapshot tests" 行 |
+| `snapshots/`（session 回放 fixture） | **已具备（带证据适配）**：[snapshots/](../../snapshots/README.md) 场景证据层——研究角色场景 [场景证据层 snapshots/](../../snapshots/README.md) 的 `snapshot.json` 由 [replay-scene](../../checks/lib/harness/replay-scene.ts) 消费并驱动 [snapshot-replay.entry](../../checks/smoke/snapshot-replay.entry.ts)（keyless，禁 llm-deepseek + 插 vendor `dsh-llm-replay`）；纯函数夹具仍住 `tests/fixtures/`；判据见本表源 2 "Snapshot tests" 行 |
 | `benchmarks/` · `native/` · `python/` · `patches/` · `apps/` | 不适用：本仓无这些发布 lane 与运行时面 |
 | `CONTRIBUTING.md` · `SAFETY.md` · `SECURITY` · `THIRD_PARTY_NOTICES.md` · `BRAND_GUIDELINES.md` | **已具备（2026-10-25 开源发布）**：`CONTRIBUTING.md` / `SECURITY.md` / `.github/workflows/ci.yml`；`SAFETY.md`、`THIRD_PARTY_NOTICES.md`、`BRAND_GUIDELINES.md` 仍不适用（无运行时安全授权面、无捆绑第三方代码、无独立品牌资产政策）；重估触发 = 出现外部贡献分级审批或捆绑第三方代码时 |
 | `.editorconfig` · `.gitattributes` · lint（oxlint）· 重复代码检测（jscpd）· vitest 系列配置 · `lefthook.yml` | `.editorconfig` / `.gitattributes` 已具备（`repo-conventions` 把守）；**双速 `oxlint`、`jscpd` 与 `Vitest 4` 已采纳**——[.oxlintrc.json](../../.oxlintrc.json)（`typeAware: true` + `sonarjs` + `@stylistic/max-len: 140` 覆盖 `pack/src` 与 `tests`）、[.oxlintrc.staged.json](../../.oxlintrc.staged.json)（极速无类型 pre-commit/keyless 档）、[.jscpd.json](../../.jscpd.json)（`pack/src` 零克隆）与 [vitest.config.ts](../../vitest.config.ts)（`spec` / `checks` / `vendor` 三车道 + `@vitest/coverage-v8`），连同 `client-domain-graph` / `export-jsdoc` / `no-unknown-casts` / `language-discipline` 由 [code-discipline.md](../contracts/code-discipline.md) 统筹；脚本层 `.ts` 收敛见 `ts-03`，`lefthook.yml` 暂由 `tools/hooks/pre-commit` + `pnpm verify` 承担 |
@@ -217,9 +217,9 @@ vendor 根部其余结构面的处置（二轮逐项登记，避免"没抄=遗�
 | prove-it-red 前向化到契约测试（不只门禁） | tests/AGENTS 的反证规则（新契约测试同 diff 注入回归看红再还原）+ 门禁 `guard-red-record` 机械把守「负例留证/夹具留证」块。所称「承重四文件抽检」在采纳 Note 中**不存在**（原记误引），已删 | 带证据适配（规则与门禁都在位；但「抽检」这一执行形态本仓未确立，不为无实据的做法背书） |
 | **测试代码自身也过静态门**（lint 覆盖全仓含 tests；typecheck 覆盖测试文件） | `tests/` 已全面收敛至 Vitest 4 + 严格 [tsconfig.tests.json](../../tsconfig.tests.json) / [tsconfig.tests.client.json](../../tsconfig.tests.client.json)（并入 `pnpm typecheck` 零诊断）+ [.oxlintrc.json](../../.oxlintrc.json) `typeAware: true` + `reportUnusedDisableDirectives: error`（原 `checkJs` 棘轮与 CSS Hook 已退役，只剩 `ts-03` 维护脚本收口） | 照搬（`tests/` 已实现严格 TS + Vitest 4 + type-aware Oxlint 全覆盖） |
 | **corpus 守卫：committed Session 夹具必须被真 parser 读通** | 语料根 = `snapshots/**`（每份 `.jsonl` 是 DSH 投影件）+ 逐条登记的仓外投影件；非语料件（种子 home / 手写事件流）逐条登记理由，登记件消失或出现未登记 `.jsonl` 同样判红 | 照搬（[session-fixture-corpus](../../tests/contracts/session-fixture-corpus.spec.ts)） |
-| **`assertConsumed`：回放要证脚本位全消费** | `compareReplaySettlements` 双向计数（录制几次模型结算，live 就必须消费几次）；`snapshot-replay` B 层每场景一条 | 照搬（[replay-request](../../checks/lib/shared/replay-request.mjs) · 实测 scout 5/5、其余 1/1） |
-| fixture 守卫先于比较（形状 corpus 层） | [checks/lib/harness/replay-scene.mjs](../../checks/lib/harness/replay-scene.mjs)：比较前 fail-loud 拒绝相对路径/穿越/**symlink**/manifest 结构/角色 roster 齐整/case 唯一/**夹具路径重复**（14 条守卫）；消费测试钉语义，守卫钉形状，两层不同面 | 带证据适配（2026-10-19 复核修正：原判「不适用」与实况相反——等价物早已在该模块） |
-| 快照世代模型 / record-refresh 分叉 / 平台变体 | `sessionFormat` 钉代（replay-scene.mjs:58 强制 = 4，换代须新 `session.vN.jsonl` + 人审，snapshots/README 登记）；`--update-expected` = refresh 语义；record = 真录制（`tools/record/record-role-fixture.mjs`）；**平台变体（posixOnly/pwshOnly）不适用**（本仓单平台） | 带证据适配（世代/refresh 已落地；仅平台变体不适用——2026-10-19 复核修正原「不适用」整行） |
+| **`assertConsumed`：回放要证脚本位全消费** | `compareReplaySettlements` 双向计数（录制几次模型结算，live 就必须消费几次）；`snapshot-replay` B 层每场景一条 | 照搬（[replay-request](../../checks/lib/shared/replay-request.ts) · 实测 scout 5/5、其余 1/1） |
+| fixture 守卫先于比较（形状 corpus 层） | [checks/lib/harness/replay-scene.ts](../../checks/lib/harness/replay-scene.ts)：比较前 fail-loud 拒绝相对路径/穿越/**symlink**/manifest 结构/角色 roster 齐整/case 唯一/**夹具路径重复**（14 条守卫）；消费测试钉语义，守卫钉形状，两层不同面 | 带证据适配（2026-10-19 复核修正：原判「不适用」与实况相反——等价物早已在该模块） |
+| 快照世代模型 / record-refresh 分叉 / 平台变体 | `sessionFormat` 钉代（replay-scene.ts:58 强制 = 4，换代须新 `session.vN.jsonl` + 人审，snapshots/README 登记）；`--update-expected` = refresh 语义；record = 真录制（`tools/record/record-role-fixture.ts`）；**平台变体（posixOnly/pwshOnly）不适用**（本仓单平台） | 带证据适配（世代/refresh 已落地；仅平台变体不适用——2026-10-19 复核修正原「不适用」整行） |
 | 七层宪法层 / coverage 门 / run-gates DAG / 性能基准层 / flake 八分类 | 维持五面合同与偏离登记（L0–L4 已是证据形态分层） | 不适用（理由 = 采纳 Note 输掉的方案；**重估触发**：现有 L0–L4 分层被证明不足（出现该分层接不住的真实缺陷类别）时） |
 
 <a id="source-11"></a>
@@ -231,7 +231,7 @@ vendor 根部其余结构面的处置（二轮逐项登记，避免"没抄=遗�
 |---|---|---|
 | 交付判断四角色：机械检查 / 语义评审 / 批准 / 显式交互——各证明不同的东西，互不冒充 | [evaluation §完成判断四分离](../testing.md) + [reviewing-a-delivery](../../.agents/skills/reviewing-a-delivery/SKILL.md) 技能（语义自审层——agent 可自主完成的角色） | 照搬（判据固化 + 技能载体） |
 | 完成判断公理：能加载 ≠ 有行为证据 ≠ 能安装 ≠ 已获交付批准 | evaluation §完成判断四分离（四结果 ↔ L1 挂载 / L1 行为断言 / L2 / 收尾对账+用户批准） | 照搬 |
-| 门禁自测模式（语料 verify.spec.mjs：完整副本 + 真实 verifier 入口 + invalid case 真被拒才算数） | [gates.e2e](../../checks/smoke/gates.e2e.mjs)（临时副本 + 注入回归经真实 verify 入口点名报红 + 零注入对照组防断言空转）+ [tests/checks/harness/verify-gates.test.ts](../../tests/checks/harness/verify-gates.test.ts)（案例表 ↔ gates 数组静态对账） | 带证据适配（子进程归 smoke 道——layering 禁默认回归 spawn；副本 = tracked 全量，等价 fresh clone——曾有的「运行区链接目标补拷」对冲已随 BUG-016 修复移除） |
+| 门禁自测模式（语料 verify.spec.mjs：完整副本 + 真实 verifier 入口 + invalid case 真被拒才算数） | [gates.e2e](../../checks/smoke/gates.e2e.ts)（临时副本 + 注入回归经真实 verify 入口点名报红 + 零注入对照组防断言空转）+ [tests/checks/harness/verify-gates.test.ts](../../tests/checks/harness/verify-gates.test.ts)（案例表 ↔ gates 数组静态对账） | 带证据适配（子进程归 smoke 道——layering 禁默认回归 spawn；副本 = tracked 全量，等价 fresh clone——曾有的「运行区链接目标补拷」对冲已随 BUG-016 修复移除） |
 | 验证词汇：oracle 独立预期 / real composition / semantic review | [reference/glossary.md](./glossary.md) 验证词汇行 | 照搬 |
 | 六误区清单（goal≠验收 / mock-only / 刷新≠接受 / 空 invariant / agent-loop / 不抄主仓治理） | 逐条散落既有登记（D6 / L1 真挂载 / tests·AGENTS fix fixtures / 本表源 1 与 alignment-ledger / 不适用登记）——不另立第二份清单（理由 = [毕业 Note](../../notes/implemented/process/2026-10-07-dsh-plugin-corpus-absorption.md) 输掉的方案） | 带证据适配（散落形态：六条各自有登记载体，本条不另立第二份清单——理由见毕业 Note 输掉的方案；散落 = 需按条检索，不是免检） |
 | 主仓治理全套（Issue/PR policy、weighted approval、stacked PR、release lane、`.github/` 执行层） | 最小开源治理 = keyless CI（[ci.yml](../../.github/workflows/ci.yml)）+ 本地 pre-commit + 窄切片 + 收尾对账；Issue/PR policy、weighted approval、stacked PR、release lane 未采纳 | 带证据适配（2026-10-25 开源发布：CI 骨架落地；其余治理面的重估 = 需要外部贡献者分级审批、堆叠 PR 或自动化发布时） |

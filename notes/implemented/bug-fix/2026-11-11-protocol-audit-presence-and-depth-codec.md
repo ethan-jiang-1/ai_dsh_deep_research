@@ -10,7 +10,7 @@ Protocol 审计的输入表示此前没有单一正本：深度集合由生成�
 
 ## Decision
 
-- 深度集合只有一份文本编解码（`depthsTextOf` / `depthsOfText`，住 [`scripts/lib/protocol-core.mjs`](../../../checks/lib/gates/protocol-core.mjs)）：连续集合写端点区间 `L1–L3`，非连续写显式集合 `L0 / L2`，单值原样。生成器（`projectionOf`）与检查器（`checkProjectionDetails`）共用同一对函数，不再各自拼串/拆串。
+- 深度集合只有一份文本编解码（`depthsTextOf` / `depthsOfText`，住 [`scripts/lib/protocol-core.mjs`](../../../checks/lib/gates/protocol-core.ts)）：连续集合写端点区间 `L1–L3`，非连续写显式集合 `L0 / L2`，单值原样。生成器（`projectionOf`）与检查器（`checkProjectionDetails`）共用同一对函数，不再各自拼串/拆串。
 - 解码规则：单 token = 单值；恰两个 token 以 `–`/`-` 连接 = 闭区间（模板端点写法）；三 token 生成器写法 `L1–L2–L3` 与显式集合 `L0 / L2` = token 集合。非连续集合写成区间 `L0–L2` 会按区间读成 `{L0,L1,L2}` → 红：歧义按 fail-loud 处理，不静默猜。
 - §Protocol 的「来源 / 投入 / 输出」三行由「行在才对账」改为「缺席 = warning，行在但值漂移 = red」；行存在但为空与行缺席同判。v1 旧 bundle 不因新增缺席检查整片变红。
 - 策略行「通道=」缺席 = warning（与 worker/预算缺席对称）；声明 `通道=workflow` 而 plan 无 Wave 拓扑 = red `strategy-workflow-without-wave`。workflow 分支的期望 worker 固定为 `research-wave`，不再拿 `workers.wave === null` 当「跳过对账」的哨兵。

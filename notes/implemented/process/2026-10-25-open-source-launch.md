@@ -17,7 +17,7 @@ Status: implemented
 - **pack 发布集只留运行所需**：`package.json` 的 `files` 排除 `lib/types/**/*.js` 与
   `lib/types/**/*.map`，保留 `lib/client.js`、`lib/client.js.map`、`lib/types/**/*.d.ts`。
   实测 179 → 72 files、1.7 MB → 1.1 MB unpacked、496 KB → 340 KB tarball；
-  [export-dist](../../../tools/release/export-dist.mjs) 的 inventory 增加“构建中间产物不得进包”断言。
+  [export-dist](../../../tools/release/export-dist.ts) 的 inventory 增加“构建中间产物不得进包”断言。
 - **随包文档自包含**：pack README 指向仓库 `docs/`、`notes/`、`_backlog/` 的相对链接改 GitHub
   绝对 URL；workspace `NODES.md` 与 lead skills 里的仓库内部脚本/笔记路径改“开发仓（不随包）”
   表述；preset 注释同步。模型可见文本变更按 [snapshots/README](../../../snapshots/README.md) 重录
@@ -33,7 +33,7 @@ Status: implemented
   改写会重写 611 个 commit、tag `0.0.1`、snapshot 的 `codeAnchor` 与 notes 里的 SHA 引用，
   收益仅 14.5 KB，且会抹掉“犯错 → 修复”的审计轨迹。故只做前向防复发：
   [.gitignore](../../../.gitignore) 加 `.tmp*/`，`secrets-untracked` 扩 `.tmp*` / `_tmp` / pack `lib/`
-  模式，并在 [gates-cases](../../../checks/lib/harness/gates-cases.mjs) 加注入案例。
+  模式，并在 [gates-cases](../../../checks/lib/harness/gates-cases.ts) 加注入案例。
 
 ## Alternatives considered
 

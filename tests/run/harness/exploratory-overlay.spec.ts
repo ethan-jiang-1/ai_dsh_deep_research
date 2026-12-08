@@ -4,13 +4,13 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { yaml } from '../../../checks/lib/test-infra/workspace-parsers.mjs'
+import { yaml } from '../../../checks/lib/test-infra/workspace-parsers.ts'
 import {
   INSPECTOR_OVERLAY_ENTRIES,
   INSPECTOR_OVERLAY_PACKAGES,
   buildExploratoryOverlay,
   runExploratoryLifecycle,
-} from '../../../checks/lib/harness/exploratory-overlay.mjs'
+} from '../../../checks/lib/harness/exploratory-overlay.ts'
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../../..')
 

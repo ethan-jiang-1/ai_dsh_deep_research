@@ -39,7 +39,7 @@ Status: implemented
 - **L2**：`install-shape.entry` **ALL PASS**；`product-boot.entry` **GREEN**（第一次跑起步卡 3 项红，重跑 GREEN——首屏时序 flake，现场无 pageerror）；`release.entry` **ALL PASS**（真实安装形状 + 安装域 preset.e2e 全绿）。
 - **L4-lite**：**ALL PASS**（5 角色 + method-editor 真模型响应；scout `web_search` 真调用）。
 - **一次性 seeded 真模型 probe（2026-11-12，port 3122，1 boot / 2 会话；脚本 `runtime/smoke-workspace/defaults-probe.mjs`，报告 `runtime/smoke-workspace/defaults-probe-last.md`）**：seeded HITL1 卡 **3×「项目默认」/ 1×「库默认」**；Q2 显式写「项目默认是深度档 + 完整报告/决策层，但单点名单题按题型推荐快答，冲突在此说明」并推荐 quick（符合 skill 的「冲突显式、用户本次优先」）；Q3 推荐项目默认 official+regulatory/12m；auto 卡 **0×「项目默认/库默认/默认」**。
-- **常驻 `probes/behavior/defaults-probe.mjs`（1 boot / 2 场景；REAL_MODEL；port 3124；`_index --write` 已登记）**：**ALL PASS** —— seeded HITL1 ask 在场、三问、项目默认标记 **7/7**（项目默认/库默认/事实核查/完整报告/决策层/official/regulatory）；auto 无项目默认/库默认；语言同句/选项名判据绿（NOTE：同选项但分句出现「按项目默认；中文正文…」，观察不判红）。
+- **常驻 `probes/behavior/defaults-probe.ts`（1 boot / 2 场景；REAL_MODEL；port 3124；`_index --write` 已登记）**：**ALL PASS** —— seeded HITL1 ask 在场、三问、项目默认标记 **7/7**（项目默认/库默认/事实核查/完整报告/决策层/official/regulatory）；auto 无项目默认/库默认；语言同句/选项名判据绿（NOTE：同选项但分句出现「按项目默认；中文正文…」，观察不判红）。
 - **snapshot**：`snapshot-replay.entry` 12 项红（Team Lead/headers/runtime-context）已由 [BUG-080](../../../_backlog/_archived/fixed_bugs/BUG-080-snapshot-research-face-stale-team-baseline.md) 用当前 profile 重录 4 角色 + source 身份 + C 金标准人审后 **ALL PASS**；重录还发现 MCP_PLAYWRIGHT=0 形态无 MCP 组，场景声明补 `mcp:false` + replay-fixtures 条件守卫（先红后绿）；重录 diff 不含 `research:defaults` 段（该段在 dev 工作区无默认时本就不注入）。seeded HITL1 默认推荐已有常驻 `defaults-probe`。
 
 ### 反证（测试是否真会咬）

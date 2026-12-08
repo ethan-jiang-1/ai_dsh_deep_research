@@ -13,24 +13,24 @@ import assert from 'node:assert/strict'
 import { readFileSync, readdirSync } from 'node:fs'
 import { join, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { listProbeFiles } from '../../../checks/lib/shared/probe-index.mjs'
+import { listProbeFiles } from '../../../checks/lib/shared/probe-index.ts'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..')
 const SCRIPTS = join(ROOT, 'checks')
 const PROBES = join(ROOT, 'probes')
 // 路径 = 仓根相对（checks/smoke/…、probes/…），让两类入口同一名单对账。
 const REAL_MODEL = [
-  'checks/smoke/l4-lite.e2e.mjs',
-  'checks/smoke/team-preflight.e2e.mjs',
-  'probes/behavior/entry-chain-probe.mjs',
-  'checks/smoke/client-hitl.entry.mjs',
-  'checks/smoke/cdp-ask.entry.mjs',
-  'probes/behavior/discipline-probe.mjs',
-  'probes/behavior/method-library-probe.mjs',
-  'probes/behavior/defaults-probe.mjs',
-  'probes/behavior/rerun-triage-probe.mjs',
-  'probes/behavior/wave-execution-probe.mjs',
-  'probes/behavior/critic-calibration-probe.mjs',
+  'checks/smoke/l4-lite.e2e.ts',
+  'checks/smoke/team-preflight.e2e.ts',
+  'probes/behavior/entry-chain-probe.ts',
+  'checks/smoke/client-hitl.entry.ts',
+  'checks/smoke/cdp-ask.entry.ts',
+  'probes/behavior/discipline-probe.ts',
+  'probes/behavior/method-library-probe.ts',
+  'probes/behavior/defaults-probe.ts',
+  'probes/behavior/rerun-triage-probe.ts',
+  'probes/behavior/wave-execution-probe.ts',
+  'probes/behavior/critic-calibration-probe.ts',
 ]
 
 // 收集 checks/ 各组入口（每组一层；lib/ 除外）+ probes/ 各域入口（递归），
@@ -41,9 +41,9 @@ function listEntryRels() {
     if (ent.name === 'lib' || ent.name === 'node_modules') continue
     if (ent.isDirectory()) {
       for (const sub of readdirSync(join(SCRIPTS, ent.name), { withFileTypes: true })) {
-        if (sub.isFile() && sub.name.endsWith('.mjs')) rels.push(`checks/${ent.name}/${sub.name}`)
+        if (sub.isFile() && sub.name.endsWith('.ts')) rels.push(`checks/${ent.name}/${sub.name}`)
       }
-    } else if (ent.isFile() && ent.name.endsWith('.mjs')) rels.push(`checks/${ent.name}`)
+    } else if (ent.isFile() && ent.name.endsWith('.ts')) rels.push(`checks/${ent.name}`)
   }
   for (const rel of listProbeFiles(PROBES)) rels.push(`probes/${rel}`)
   assert.ok(rels.some(rel => rel.startsWith('checks/')), 'checks/ 扫到 0 个入口——分组结构变了而 closed set 未跟进')
@@ -58,8 +58,8 @@ function listEntryRels() {
 // 反证：删任一消费者的 setEncoding → 本测试点名该文件红；还原 → 绿。
 test('管道输出消费者必须 setEncoding("utf8")（多字节 chunk 边界不得撕裂）', () => {
   const EXTRA_PIPE_CONSUMERS = [
-    'checks/lib/shared/web-banner.mjs',
-    'tools/record/record-role-fixture.mjs',
+    'checks/lib/shared/web-banner.ts',
+    'tools/record/record-role-fixture.ts',
   ]
   const offenders = []
   for (const rel of [...listEntryRels(), ...EXTRA_PIPE_CONSUMERS]) {
@@ -104,6 +104,6 @@ test('真模型档脚本：收尾 exit(断言红 1 / 全绿 0) 在场（失败�
 // 而 guides/dev-loop.md / AGENTS / adding-a-research-role 都写"未 source 自拒 exit 2"。
 // 这条只钉形状：前置分支必须明确 exit 2（未跑），不能落到预检失败/真会话红。
 test('preset.e2e：缺 DSH_HOME 走 exit 2（未跑，不是断言红）', () => {
-  const src = readFileSync(join(SCRIPTS, 'smoke', 'preset.e2e.mjs'), 'utf8')
+  const src = readFileSync(join(SCRIPTS, 'smoke', 'preset.e2e.ts'), 'utf8')
   assert.match(src, /if \(!home\)[\s\S]{0,240}process\.exit\(2\)/, 'preset.e2e 缺 DSH_HOME 未明确 exit 2')
 })

@@ -13,6 +13,6 @@
   "references": [
     { "path": "./packages/deep-research-pack" },
     { "path": "./tsconfig.tests.json" },
-    { "path": "./tsconfig.tests.client.json" }
+    { "path": "./tsconfig.tests.client.json" },
   ]
 }

@@ -8,7 +8,7 @@ import { readFileSync, readdirSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import ts from 'typescript'
-import { reapBootedWeb, resolveProbePort } from '../../../checks/lib/harness/port-reclaim-policy.mjs'
+import { reapBootedWeb, resolveProbePort } from '../../../checks/lib/harness/port-reclaim-policy.ts'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..')
 const BEHAVIOR_DIR = join(ROOT, 'probes', 'behavior')
@@ -69,7 +69,7 @@ test('resolveProbePort 与 reapBootedWeb 行为契约（BUG-136 纯核真跑）'
 })
 
 test('全部起宿主的 behavior 探针均接入 prepareProbePort + finally cleanupBootedProbe（BUG-136 全量门）', () => {
-  const files = readdirSync(BEHAVIOR_DIR).filter(name => name.endsWith('.mjs')).sort()
+  const files = readdirSync(BEHAVIOR_DIR).filter(name => name.endsWith('.ts')).sort()
   assert.ok(files.length >= 6, '防空语料：behavior 探针少于 6 件')
   const problems = []
   let bootWebCallers = 0

@@ -19,7 +19,7 @@ Status: implemented
 
 配套：`tests/vendor/*.vendor.spec.mjs` 是 vendor 源契约（`pnpm test:vendor`）；`scripts/smoke/*.support.mjs`
 是支援件，不进任何车道；`pnpm test` = `test:spec` + `test:checks`（快环），慢车道显式跑。
-`checks/test/run-lane.mjs` 读 `checks/smoke/registry.json` 的 `lane`/`tier` 选跑；默认只跑 `tier: ci`，
+`checks/test/run-lane.ts` 读 `checks/smoke/registry.json` 的 `lane`/`tier` 选跑；默认只跑 `tier: ci`，
 `--all` 带 dev-only，0/1/2 汇总。
 
 ## 为什么
@@ -75,7 +75,7 @@ A/B（`--read-only --layers a,b`），不走 `test:entry` 的全量车道。
   换来的是只有一份词表——`tests/foo.test.mjs` 旧后缀红、`tests/root-lane.spec.mjs` 域红，错后缀不再被
   某个大 glob 静默吸进默认回归。
 - **代价 = 慢车道要显式跑、且由 registry 选**：`test:e2e` / `test:entry` 不进默认 `pnpm test`，
-  `checks/test/run-lane.mjs` 读 registry 的 `lane`/`tier`，默认只跑 `tier: ci`、`--all` 才带 dev-only；
+  `checks/test/run-lane.ts` 读 registry 的 `lane`/`tier`，默认只跑 `tier: ci`、`--all` 才带 dev-only；
   换来的是 pre-commit 只聚合 spec + checks（1335 + 96 全绿），浏览器/安装/模型档不拖垮每次提交。
 - **代价 = `entry` 车道与发布 CI 各有一张选择面**：正式 CI 的 `snapshot-replay` job 仍按 `entry` 资产
   单独跑 A/B（`--read-only --layers a,b`），不走 `test:entry` 全量，读 CI 的人要同时看两处；换来的是

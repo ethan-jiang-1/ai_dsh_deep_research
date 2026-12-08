@@ -19,11 +19,11 @@ opened: 2026-12-07
 ### 核心问题（4 类维护脚本层债务与耦合）
 
 1. **仓内维护脚本规模大、覆盖盲区多，未对齐 `vendor/dsh/scripts/`**：`checks/`（195 `.mjs`）、`tools/`（28 `.mjs`）、`probes/`（22 `.mjs`）合计 **`245` 份 `.mjs`**（`45,944L`）仍留在临时例外 #2 下，其中 `172` 份仅受宽松 `checkJs`（`noImplicitAny: false`）保护，另有 **`73` 份**（包括全部 `29` 份 `checks/smoke` 与 `22` 份 `probes`）完全处于 `tsconfig.scripts.json` 盲区。
-2. **脚本层克隆与 `550L` 行数悬崖病理**：`jscpd` 实测 `checks+tools+probes` 存在 **`39` 处 JS 克隆**（`361L, 0.78%`）；同时 [script-file-size.test.ts](../../tests/checks/repo/script-file-size.test.ts) 的 `550L` 红线已逼出 `3` 个精确顶格 `550L` 脚本及 `16` 个 `480–550L` 贴线脚本。
+2. **脚本层克隆与 `550L` 行数悬崖病理**：`jscpd` 实测 `checks+tools+probes` 存在 **`39` 处 JS 克隆**（`361L, 0.78%`）；同时 [script-file-size 退役判据](../../docs/contracts/code-discipline.md) 的 `550L` 红线已逼出 `3` 个精确顶格 `550L` 脚本及 `16` 个 `480–550L` 贴线脚本。
 3. **6 处仓规/驱动硬编码 `.mjs` 后缀与调用面耦合**：
    - `d-vendor.mjs` `repo-conventions` 扫描 `checks/` 一二级 `.mjs` 与 `tools/**/*.sh` 中的 `checks/**/*.mjs` 字面量；
    - `f-repo.mjs` `port-exclusive` 只扫 `.mjs`/`.sh`；`f-repo.mjs` `dev-parity` 写死 `start-channel.mjs`；
-   - `checks/test/run-lane.mjs`、`checks/smoke/registry.json` 与 4 份 `.github/workflows/*.yml` 写死 `.e2e.mjs`/`.entry.mjs`；
+   - `checks/test/run-lane.ts`、`checks/smoke/registry.json` 与 4 份 `.github/workflows/*.yml` 写死 `.e2e.mjs`/`.entry.mjs`；
    - `tools/hooks/pre-commit` 必须守住 `< 15s` 本地响应时间预算，不能因逐个子进程起 `tsx` 而变慢。
 4. **Tier A 尚未最终合闸**：临时过渡例外 #2 尚未核销，且未给出 TS 消冗后对标 `vendor/dsh` Tier B（逐文件 100% 覆盖率）的精确剩余缺口账单。
 
@@ -38,20 +38,22 @@ opened: 2026-12-07
 
 ## 当前情况
 
-### 实施进度（截至 2026-12-08 14:25 CST）
+### 实施进度（截至 2026-12-08 17:10 CST）
 
 - [x] **前置卡 1（`ts-01`）**：已结归档（`cab42db1`）
-- [x] **前置卡 2（`ts-02`）Wave 1–3A 主体**：已完成（Vitest 4 + 361 测试全迁 `.ts` + 严格双面 `tsc` 0 错 + `lint:type-aware` `565` 文件 `0/0` + 4 处后缀门禁收紧 + `2,677` 用例 & `verify` 63/63 全绿，`37bd0abd`）
-- [x] **提前摸底**：`probes/` 与非排除 `checks/smoke/` 已纳入 `tsconfig.scripts.json`（`0` 诊断）
-- [x] **前置卡 2（`ts-02`）Wave 3B 最终冒烟、交付自审与配对归档**：`pack.e2e` / `doctor.e2e` / `DSH_SMOKE_REAL=1 preset.e2e` / 定向 `gates.e2e` 全绿，Note 与卡已配对归档，**正式解锁本卡**
-- [ ] **本卡主体（加速策略：1-shot 批量改名 + 并行分片清零）**：升级 `tsconfig.scripts.json` + 6 处耦合点 → `checks/`、`tools/`、`probes/` 一次性重命名 `.ts` + 8–10 并行分片清零严格 TS/Oxlint/克隆 & 退役 `550L` → 核销临时例外 #2 & Tier B 覆盖率审计 & 闭环归档
-- **当前存量**（`checks/language-legacy-scripts.json`）：尚存 **`248` 份** `.mjs`（已随 `ts-02` 退役 `checkjs-ratchet.mjs` / `checkjs-baseline.mjs` 先减 2 份）；
-- **在 `ts-02` 实操中提前识别、留待本卡收口的依赖边界**：`checks/smoke/{fetch-fallback.e2e,stream-fault.e2e,client-load-resilience.support}.mjs` 3 份文件直接导入 `vendor/dsh/**/*.ts`，无法在无 `vendor/dsh` source paths 的 `NodeNext` `tsconfig.scripts.json` 下做 keyless 解析；已先在 `tsconfig.scripts.json` 明确排除这 3 件（由 `scripts-typecheck` 托底），待本卡将 `tsconfig.scripts.json` 升级继承 `vendor/dsh/tsconfig.base.json` 并迁移 `checks/smoke/` 为 `.ts` 时一并闭环。
+- [x] **前置卡 2（`ts-02`）**：已结归档（`b49f067d`），本卡正式解锁
+- [x] **步骤 1 · 全量机械迁移（`254d2cea`）**：`checks/`(195) + `probes/`(25) + `tools/`(28) 共 **248 份 `.mjs` 一次性 `git mv` 为 `.ts`**，全量重写引用（504 文件 / 2,750 处路径：`package.json`、4 份 CI workflow、`tools/hooks/pre-commit`、`.agents/skills` 9 份、docs 26 份、tests 200 份、活 notes/_backlog 85 份）；仅保留 5 项永久 Class A/B 类例外（2 `.cjs` 预载、`llm-stream-tee.cjs`、`llm-socket-isolation.cjs`、`dev-tab-diag/client.js`）
+- [x] **步骤 2 · 运行时口径**：Node 24 原生 type-stripping 直跑（`node checks/verify/verify.ts` 等实测通过），`pre-commit` 热路径零 `tsx` 启动税
+- [x] **步骤 3 · 严格类型收口（`c4617fb5`）**：`tsconfig.scripts.json` 与 tests 面同档严（`strict` + `noUncheckedIndexedAccess` + `exactOptionalPropertyTypes`，零 `allowJs`/`checkJs`），**`tsc` 诊断 4,430 → 0**（8 波共 10+ 并行子代理分片清零，零 `any`/`as unknown`/`@ts-ignore`/lint-disable/非空断言）；`keyless-imports` 区分「类型边 vs 值边」；`restoreEvents` 泛型化删掉两处测试面强转；测试面随精确类型同步收口
+- [x] **步骤 4 · 治理面收口**：`language-discipline` **核销临时例外 #2**（删 `language-legacy-scripts.json`，复活即红）；`checks/test-path-redirects.json` 登记 395 条搬迁链；`script-file-size.test.ts`（550L 硬红线）正式退役；`probes/INDEX.generated.md` 与 `gates-ledger.generated.md` 重生成
+- [x] **步骤 5 · 地板全绿**：`typecheck` / `lint` / `lint:type-aware` / `verify`（63/63）/ `docs:check` / `dup`（0 克隆）/ `test` 2,297 + `test:checks` 363 + `test:vendor` 16（**2,676 用例 0 失败 0 跳过**）/ `pack.e2e`（92 条目）/ `doctor.e2e` / `DSH_SMOKE_REAL=1 preset.e2e`（5 角色 + 2 worker）/ 定向 `gates.e2e` 均绿；`vendor/dsh/` 零改动
+- [ ] **剩余（AC3 的 lint 子目标）**：把 `{checks,probes,tools}` 纳入 `.oxlintrc.json` 的 type-aware + `sonarjs` + `@stylistic` override 后实测 **2,070 条**（`no-unsafe-*` 1,132 来自 unknown 边界的逐点收窄、`no-unnecessary-condition` 404、`no-base-to-string` 143、`max-len` 103 等）。这是独立一波：`oxlint --fix` 已把纯样式类（indent/semi/member-delimiter）清到 0，剩余需逐点补 narrowing 与折行
+- [ ] **剩余（AC5 收尾）**：上述 lint 清零 → 独立只读交付自审 → 交付 Note 与 D52 配对归档，并把研究题 `typescript-alignment-with-vendor-dsh/` 一起闭环
 
 ### 基线盘点
 
 - `checks/` `195 .mjs + 2 .cjs`（`37,175L`）、`tools/` `28 .mjs + 5 .sh + 1 .ts + 1 .js + 1 .cjs + pre-commit`（`6,062L`）、`probes/` `22 .mjs + 1 .cjs`（`4,308L`）；
-- `checks/` 维持 [verify.mjs](../../checks/verify/verify.mjs) + 域目录 `gates/*.mjs` 结构（受 `notes/rejected/process/2026-10-23-gate-registry.md` 约束，不做全量 gate registry 重构）；
+- `checks/` 维持 [verify.mjs](../../checks/verify/verify.ts) + 域目录 `gates/*.mjs` 结构（受 `notes/rejected/process/2026-10-23-gate-registry.md` 约束，不做全量 gate registry 重构）；
 - 现有 `checks/smoke/registry.json`（`smoke-cost-budget`）与 `probes/INDEX.generated.md` 绑定精确路径。
 
 ## 未决问题
@@ -74,7 +76,7 @@ opened: 2026-12-07
    - `d-vendor.mjs` `repo-conventions`：兼容扫描 `checks/**/*.ts`，并允许 `tools/**/*.sh` 校验 `checks/**/*.(ts|mjs)` 字面量；
    - `f-repo.mjs` `port-exclusive`：纳入 `checks`/`probes`/`tools` 下的 `.ts`/`.sh`；`dev-parity`：支持 `exec node --import tsx/esm "$SCRIPT_DIR/start-channel.ts"`（或可擦除 TS 直接 `exec node`）；
    - `f-repo.mjs` `call-surface` & `probe-registry`：扩展扫描 `probes/**/*.ts` 头注六字段与命令路径；
-   - `checks/test/run-lane.mjs` & `checks/smoke/registry.json` & `tests/checks/shared/test-lanes.test.ts`：统一支持 `*.e2e.ts` / `*.entry.ts` / `*.support.ts`，并以 `node --import tsx/esm` 调度慢冒烟；
+   - `checks/test/run-lane.ts` & `checks/smoke/registry.json` & `tests/checks/shared/test-lanes.test.ts`：统一支持 `*.e2e.ts` / `*.entry.ts` / `*.support.ts`，并以 `node --import tsx/esm` 调度慢冒烟；
    - `tools/hooks/pre-commit` 与 `tools/**/*.sh`：实测冷启耗时——建议 `verify.ts`、`pre-commit-scope.ts`、`write-boundary-check.ts` 及其直接依赖的 `checks/lib/` 保持 **可擦除（erasable）TS 语法**，使 `pre-commit` 与 CI `keyless` 可直接 `node <script>.ts` 零 `tsx` 启动税运行（`< 15s` 硬预算稳过），仅需 JSX/复杂转译的入口走 `node --import tsx/esm`。
 
 ### 步骤 2 · Phase 3A — 自底向上迁移 `checks/` 全域 `195` 份 `.mjs` 至严格 `.ts`
@@ -126,7 +128,7 @@ opened: 2026-12-07
 - [ ] **AC2（3B · `tools/` + `probes/` 全量 `.ts`）**：`tools/` 28 与 `probes/` 22 份 `.mjs` 全迁严格 `.ts`（仅留永久 Class B/C 例外），`navigability-contract`、`call-surface`、`probe-registry`、`dev-parity`、`port-exclusive` 全绿，且 `pre-commit` 本地实测耗时 `< 15s`。
 - [ ] **AC3（全仓脚本零克隆、严格类型 & 废除 `550L` 悬崖）**：`tsconfig.scripts.json` 在关闭 `allowJs`/`noImplicitAny: false` 下 0 报错；脚本层 39 处 JS 克隆归零（全仓 `.jscpd.json` 0 克隆）；`oxlint`（`typeAware: true` + `sonarjs` + `@stylistic/max-len: 140`）0 错 0 警告；在此前提下正式退役 `script-file-size` 550L 红线。
 - [ ] **AC4（终局核销临时例外 & 永久闭集锁死）**：`language-discipline` 核销所有临时过渡例外，全仓仅容许 4 项永久 Class A/B/C 闭集，负控单测验证越界 `.mjs`/`.js` 必红。
-- [ ] **AC5（Tier A 终局全绿 + Tier B 审计报告交付）**：`pnpm build && pnpm typecheck && pnpm lint && pnpm lint:type-aware && pnpm dup && pnpm verify && pnpm test && pnpm test:vendor && pnpm docs:check && node checks/smoke/gates.e2e.mjs && node checks/smoke/pack.e2e.mjs && DSH_SMOKE_REAL=1 node checks/smoke/preset.e2e.mjs && node --import tsx/esm checks/smoke/client-load.entry.mjs --seed tests/fixtures/client-load-home` 全绿，`vendor/dsh/` 零改动，并输出 Tier B 100% 覆盖率精准缺口审计报告。
+- [ ] **AC5（Tier A 终局全绿 + Tier B 审计报告交付）**：`pnpm build && pnpm typecheck && pnpm lint && pnpm lint:type-aware && pnpm dup && pnpm verify && pnpm test && pnpm test:vendor && pnpm docs:check && node checks/smoke/gates.e2e.ts && node checks/smoke/pack.e2e.ts && DSH_SMOKE_REAL=1 node checks/smoke/preset.e2e.ts && node --import tsx/esm checks/smoke/client-load.entry.ts --seed tests/fixtures/client-load-home` 全绿，`vendor/dsh/` 零改动，并输出 Tier B 100% 覆盖率精准缺口审计报告。
 
 ## 关闭条件
 

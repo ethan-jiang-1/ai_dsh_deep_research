@@ -1,7 +1,7 @@
 # silent-zone/ — BUG-491 静默区播报审计判据夹具
 
 > consumer = [silent-zone-core.spec.ts](../../run/gates/silent-zone-core.spec.ts)；判据正本 =
-> [checks/lib/gates/silent-zone-core.mjs](../../../checks/lib/gates/silent-zone-core.mjs) 头注。
+> [checks/lib/gates/silent-zone-core.ts](../../../checks/lib/gates/silent-zone-core.ts) 头注。
 
 八份最小化 lead 会话线形（`sessions/g/<id>/session.v4.jsonl`，plain JSONL），消费
 `auditSilentZone(SESSIONS, '<slug>', { readLog })`——每会话绑定各自占位 slug：

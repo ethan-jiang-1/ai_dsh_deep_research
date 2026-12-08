@@ -32,7 +32,7 @@ dsh --profile deep-research
 第 1 步只建配置，不装包。把 `/path/to/dsh-deep-research-pack-0.4.0.tgz` 换成你下载的安装包（发布页或交付目录里的 tgz，通常与手册同目录）。npm / Plugins 页装包是发布后路径（当前 staged）；0.4.0 用上面的 tarball。
 
 > 从源码交付（手里没有现成 tgz 时）：`git clone --recurse-submodules` → `pnpm install` →
-> `bash tools/build/vendor-build.sh` → `node tools/release/export-dist.mjs`，再按手册装 `_dist/` 新生成的 tgz；
+> `bash tools/build/vendor-build.sh` → `node tools/release/export-dist.ts`，再按手册装 `_dist/` 新生成的 tgz；
 > 完整源码首跑与 profile 说明 = [CONTRIBUTING §From source to first run](CONTRIBUTING.md#from-source-to-first-run)。
 
 装好的标志：运行 `dsh-deep-research-doctor` 全绿（或 `dsh --profile deep-research --dump-config` 出现 `research-*` 与 `preset-*` 行；本包已禁用左栏插件管理页以保持纯研究导航）。打开一个会话后，左栏会话带实时研究状态标、左侧有全局「研究工作台」（档案 / 方法库 / 研究透镜），右栏有「研究状态」（顶部可切推理脉络，终稿与证据卡按需自动打开）。更新插件后要重启 profile（Ctrl-C 停掉，再跑 `dsh --profile deep-research`）。

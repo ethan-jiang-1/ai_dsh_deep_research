@@ -1,5 +1,5 @@
 {
-  "generatedBy": "tools/record/record-asset-ledger.mjs",
+  "generatedBy": "tools/record/record-asset-ledger.ts",
   "note": "组合账：lane/class/cost/uniqueClaim/oracleType/sunset；oracleType 由 AST 推导（禁手写 OVERRIDES）；self-referential = 下一轮迁移面；覆盖由 tests/checks/test-infra/asset-ledger.test 重算对账。",
   "assets": [
     {
@@ -278,7 +278,7 @@
       "lane": "checks",
       "class": "check-gate",
       "cost": "fast-inproc",
-      "uniqueClaim": "language-discipline.test.mjs — 全仓语言宪法与「零新增 .mjs/.js/.cjs/.sh」停血守卫。",
+      "uniqueClaim": "language-discipline.test.ts — 全仓语言宪法与「零新增 .mjs/.js/.cjs/.sh」停血守卫。",
       "oracleType": "structured",
       "sunset": "随门禁/台账合同退役"
     },
@@ -328,7 +328,7 @@
       "lane": "checks",
       "class": "check-gate",
       "cost": "fast-inproc",
-      "uniqueClaim": "note-paths 回归 — Agent Note 现在时段路径合同的 keyless 断言；判据核心 = checks/lib/repo/note-paths.mjs。",
+      "uniqueClaim": "note-paths 回归 — Agent Note 现在时段路径合同的 keyless 断言；判据核心 = checks/lib/repo/note-paths.ts。",
       "oracleType": "structured",
       "sunset": "随门禁/台账合同退役"
     },
@@ -338,7 +338,7 @@
       "lane": "checks",
       "class": "check-gate",
       "cost": "fast-inproc",
-      "uniqueClaim": "note-tree 回归 — Agent Note 树形闭集的 keyless 断言；判据核心 = checks/lib/repo/note-tree.mjs",
+      "uniqueClaim": "note-tree 回归 — Agent Note 树形闭集的 keyless 断言；判据核心 = checks/lib/repo/note-tree.ts",
       "oracleType": "structured",
       "sunset": "随门禁/台账合同退役"
     },
@@ -393,22 +393,12 @@
       "sunset": "随门禁/台账合同退役"
     },
     {
-      "path": "tests/checks/repo/script-file-size.test.ts",
-      "domain": "checks",
-      "lane": "checks",
-      "class": "check-gate",
-      "cost": "fast-inproc",
-      "uniqueClaim": "script-file-size.spec.mjs — 维护层入口脚本的尺寸上限（checks/tools/probes；2026-11-03 第 14 轮审计，2026-11-17 扩范围）。",
-      "oracleType": "canonical",
-      "sunset": "随门禁/台账合同退役"
-    },
-    {
       "path": "tests/checks/repo/scripts-typecheck.test.ts",
       "domain": "checks",
       "lane": "checks",
       "class": "check-gate",
       "cost": "fast-inproc",
-      "uniqueClaim": "修复前 protocol-audit.mjs:210 (missing finalVersionsIn)、run-driver.mjs:453 (v.dataFace undefined) 等 367 条诊断直接判红。",
+      "uniqueClaim": "修复前 protocol-audit:210 (missing finalVersionsIn)、run-driver:453 (v.dataFace undefined) 等 367 条诊断直接判红。",
       "oracleType": "external",
       "sunset": "随门禁/台账合同退役"
     },
@@ -518,7 +508,7 @@
       "lane": "checks",
       "class": "check-gate",
       "cost": "fast-inproc",
-      "uniqueClaim": "cli-exit-contract.test.mjs — 退出码契约的纯函数核（checks/lib/shared/cli-exit.mjs）。",
+      "uniqueClaim": "cli-exit-contract.test.mjs — 退出码契约的纯函数核（checks/lib/shared/cli-exit.ts）。",
       "oracleType": "self-referential",
       "sunset": "随门禁/台账合同退役"
     },
@@ -648,7 +638,7 @@
       "lane": "checks",
       "class": "check-gate",
       "cost": "fast-inproc",
-      "uniqueClaim": "tools/record/record-ci-oracle.mjs 用「真 YAML 解析 + 真 bash -eo pipefail + 失败 stub node」录制的",
+      "uniqueClaim": "tools/record/record-ci-oracle.ts 用「真 YAML 解析 + 真 bash -eo pipefail + 失败 stub node」录制的",
       "oracleType": "external",
       "sunset": "随门禁/台账合同退役"
     },
@@ -1728,7 +1718,7 @@
       "lane": "spec",
       "class": "unit-pure",
       "cost": "fast-inproc",
-      "uniqueClaim": "方法预设解析器合同回归（checks/lib/test-infra/method-presets.mjs）——内置名单/推荐映射/共同底线的",
+      "uniqueClaim": "方法预设解析器合同回归（checks/lib/test-infra/method-presets.ts）——内置名单/推荐映射/共同底线的",
       "oracleType": "canonical",
       "sunset": "随被测模块删除"
     },
@@ -2348,7 +2338,7 @@
       "lane": "spec",
       "class": "unit-pure",
       "cost": "fast-inproc",
-      "uniqueClaim": "presets 结构回归 — 与 checks/verify/verify.mjs 的 preset-structure / pack-bundle-compat /",
+      "uniqueClaim": "presets 结构回归 — 与 checks/verify/verify.ts 的 preset-structure / pack-bundle-compat /",
       "oracleType": "canonical",
       "sunset": "随被测模块删除"
     },
@@ -2618,7 +2608,7 @@
       "lane": "spec",
       "class": "unit-pure",
       "cost": "fast-inproc",
-      "uniqueClaim": "tests/run/channel/mirror-sync.spec.ts —— checks/lib/channel/mirror-sync.mjs 的漂移分类契约。",
+      "uniqueClaim": "tests/run/channel/mirror-sync.spec.ts —— checks/lib/channel/mirror-sync.ts 的漂移分类契约。",
       "oracleType": "structured",
       "sunset": "随被测模块删除"
     },
@@ -3298,7 +3288,7 @@
       "lane": "spec",
       "class": "unit-pure",
       "cost": "fast-inproc",
-      "uniqueClaim": "tests/run/probes/probe-index.spec.ts — 探针索引纯函数（checks/lib/shared/probe-index.mjs）的 keyless 契约。",
+      "uniqueClaim": "tests/run/probes/probe-index.spec.ts — 探针索引纯函数（checks/lib/shared/probe-index.ts）的 keyless 契约。",
       "oracleType": "structured",
       "sunset": "随被测模块删除"
     },
@@ -3348,7 +3338,7 @@
       "lane": "spec",
       "class": "unit-pure",
       "cost": "fast-inproc",
-      "uniqueClaim": "frontmatter 拆分契约——`checks/lib/shared/frontmatter.mjs` 对照外部 yaml 解析器与 PBT 差分（R4 升级为 external）。",
+      "uniqueClaim": "frontmatter 拆分契约——`checks/lib/shared/frontmatter.ts` 对照外部 yaml 解析器与 PBT 差分（R4 升级为 external）。",
       "oracleType": "external",
       "sunset": "随被测模块删除"
     },

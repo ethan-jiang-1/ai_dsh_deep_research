@@ -99,7 +99,7 @@ closed set 的证明范围：后缀不决定凭据档位；凭据字符串名单
 
 ## Consequences
 
-- 工作树含上条目在飞改动 `tools/channel/hitl-answer.mjs`（HITL 代答修复待实弹复验）——本条目未触碰，
+- 工作树含上条目在飞改动 `tools/channel/hitl-answer.ts`（HITL 代答修复待实弹复验）——本条目未触碰，
   窄证据切片提交绕开。
 - 未跑项（如实分列，均非本条目改动面）：L1 preset.e2e / L2 release.entry（无 preset 与包
   结构改动）；entry-chain 探针（未动 docs/AGENTS.md，按节奏不跑）；L4-lite（无模型可见文本

@@ -25,7 +25,7 @@ Status: implemented
   [2026-11-10-workflow-wave-executor](../../../_backlog/_archived/settled_issues/2026-11-10-workflow-wave-executor.md) + [HITL2 Note](../bug-fix/2026-11-10-goal-hitl-alignment.md)）。
 - **容量**：`team + 1 executor + N child ≤ 8`；N=4 → team ≤3。不要按组队矩阵先招 4 人再跑 4 child。
 - **测试资产**：配方 VM 契约、模型可见文本契约、preset 挂载/容量句、真模型 wave 探针。
-- **探针**：`probes/behavior/wave-execution-probe.mjs`（现行默认 `research-wave` + 单 child；六判据；红对照 `--role analyst` / `--role scout`）——改配方/挂载/skill 时跑它，不跑全量 run。
+- **探针**：`probes/behavior/wave-execution-probe.ts`（现行默认 `research-wave` + 单 child；六判据；红对照 `--role analyst` / `--role scout`）——改配方/挂载/skill 时跑它，不跑全量 run。
 
 ## Alternatives considered
 
@@ -107,7 +107,7 @@ Status: implemented
   Lead `research-planning`/`team-assembly`/`research-brief`、plan 模板 `## Wave 执行`、
   `package.json` peerDeps、`docs/contracts/roles.md`、D45、`docs/contracts/presets.md`、pack README 已知限制。
 - 测试：`tests/pack/contract/wave-recipes.spec.ts`、`wave-contract.spec.mjs`、`presets.spec.mjs`；
-  `probes/behavior/wave-execution-probe.mjs` + 索引/REAL_MODEL/README 消费列；
+  `probes/behavior/wave-execution-probe.ts` + 索引/REAL_MODEL/README 消费列；
   snapshot lead/analyst 重录；`tools/record/research.overlay.yml` 生成物。
 - 运行：`runtime/smoke-workspace/wave-execution-probe-last/`（探针留档）；
   `research-workspace/drt_api-selection-ds-openai/`（P4 代理交付 + acceptance 回执；运行数据不入库）。

@@ -8,7 +8,7 @@ Status: implemented
 
 ## Decision
 
-1. **CLI 位置参数与带值选项必须由同一份解析器分离**（BUG-406）。`checks/lib/shared/cli-entry.mjs`
+1. **CLI 位置参数与带值选项必须由同一份解析器分离**（BUG-406）。`checks/lib/shared/cli-entry.ts`
    新增 `cliArgsOf(argv, { valueFlags })`：`--sessions` 消费下一个 token 作值，值不进 positional；
    缺值/值被下一个选项顶掉 = 结构化错误（壳 exit 2），不再是未捕获 `TypeError`。node-gate /
    evidence-audit / verdict-audit 三壳统一接入——此前各写一份过滤，两个壳用

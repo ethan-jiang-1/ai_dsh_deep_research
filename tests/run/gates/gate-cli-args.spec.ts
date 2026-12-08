@@ -14,7 +14,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { cliArgsOf, hasCliFlag, readCliFlag } from '../../../checks/lib/shared/cli-entry.mjs'
+import { cliArgsOf, hasCliFlag, readCliFlag } from '../../../checks/lib/shared/cli-entry.ts'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..')
 const shellOf = (name: string): string => readFileSync(join(ROOT, 'checks', 'run-gates', name), 'utf8')
@@ -43,7 +43,7 @@ test('BUG-406 cliArgsOf：--sessions 缺值 / 值被下一个选项顶掉 → �
 })
 
 test('BUG-406 接线：node-gate / evidence-audit / verdict-audit 都用共享解析，缺值 exit 2', () => {
-  for (const name of ['node-gate.mjs', 'evidence-audit.mjs', 'verdict-audit.mjs']) {
+  for (const name of ['node-gate.ts', 'evidence-audit.ts', 'verdict-audit.ts']) {
     const src = shellOf(name)
     assert.match(src, /cliArgsOf/, `${name} 未接入共享解析`)
     assert.doesNotMatch(src, /argv\.find\(\(a\) => !a\.startsWith\('--'\)/, `${name} 仍用 argv.find 找 positional`)

@@ -7,24 +7,8 @@ import assert from 'node:assert/strict'
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { LENS_IDS, parseTopicsReport, topicsContractIssues } from '../../../checks/lib/gates/findings-core.mjs'
+import { LENS_IDS, parseTopicsReport, topicsContractIssues } from '../../../checks/lib/gates/findings-core.ts'
 
-interface ParsedTopic {
-  id: string
-  role: string
-  lenses: string[]
-  dependsOn: string[]
-  mustAnswer: string[]
-}
-
-interface ParsedTopicsReport {
-  topics: Map<string, ParsedTopic>
-  duplicates: string[]
-  issues: string[]
-  lensUnparsable: string[]
-}
-
-const parseTopics = parseTopicsReport as (text: string) => ParsedTopicsReport
 
 function dirOf(text: string) {
   const dir = mkdtempSync(join(tmpdir(), 'topics-contract-'))
@@ -77,7 +61,7 @@ test('depends_on 未知/自依赖/环 → 红（BUG-265）', () => {
 })
 
 test('parseTopicsReport 保留 depends_on/must_answer，供图/数量消费', () => {
-  const report = parseTopics(`# Topics\n\n${topic('T1', { deps: '无' })}`)
+  const report = parseTopicsReport(`# Topics\n\n${topic('T1', { deps: '无' })}`)
   const t1 = report.topics.get('T1')
   assert.ok(t1 !== undefined)
   assert.deepEqual(t1.dependsOn, [])

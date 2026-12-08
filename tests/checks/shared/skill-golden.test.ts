@@ -6,7 +6,7 @@ import { test } from 'vitest'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { skillBodyManifest, skillGoldenIssues } from '../../../checks/lib/shared/skill-golden.mjs'
+import { skillBodyManifest, skillGoldenIssues } from '../../../checks/lib/shared/skill-golden.ts'
 
 interface SkillGoldenEntry {
   path: string

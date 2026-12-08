@@ -30,7 +30,7 @@ D40/D41 行尾加“0.3.0 当前安装事实 = D42”指针，不修改原决定
 
 ## 环境状态
 
-macOS 已验；`client-load.entry` 在 2026-11-10 低内存主机上的复跑由 [lib/host-health](../../../checks/lib/harness/host-health.mjs) 归类为 NOT-RUN（exit 2），健康主机复跑仍待；未跑 ≠ 通过。
+macOS 已验；`client-load.entry` 在 2026-11-10 低内存主机上的复跑由 [lib/host-health](../../../checks/lib/harness/host-health.ts) 归类为 NOT-RUN（exit 2），健康主机复跑仍待；未跑 ≠ 通过。
 
 ## Related
 

@@ -17,7 +17,6 @@
     "types": [
       "node"
     ],
-    "disableSourceOfProjectReferenceRedirect": true
   },
   "include": [
     "tests/run/**/*.ts",
@@ -25,9 +24,15 @@
     "tests/checks/**/*.ts",
     "tests/contracts/**/*.ts",
     "tests/vendor/**/*.ts",
-    "tests/fixtures/**/*.ts"
+    "tests/fixtures/**/*.ts",
+    "checks/**/*.ts",
+    "probes/**/*.ts",
+    "tools/**/*.ts"
   ],
   "exclude": [
+    "checks/smoke/fetch-fallback.e2e.ts",
+    "checks/smoke/stream-fault.e2e.ts",
+    "checks/smoke/client-load-resilience.support.ts",
     "tests/fixtures/vendor-artifacts/**",
     "tests/fixtures/method-library-tool/**",
     "tests/fixtures/model-experience/**"

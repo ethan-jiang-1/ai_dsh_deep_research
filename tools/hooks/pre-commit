@@ -8,14 +8,14 @@ cd "$(git rev-parse --show-toplevel)" || { echo "pre-commit: 不在 git 仓库�
 
 # 1) whitespace / 冲突标记 / CRLF + 只读/冻结/凭据写边界在暂存面即拦。
 git diff --cached --check || { echo "pre-commit: 暂存面有空白/冲突标记问题（git diff --cached --check）——修完再提" >&2; exit 1; }
-node tools/hooks/write-boundary-check.mjs || { echo "pre-commit: 触发仓库写边界守卫——commit 已拦" >&2; exit 1; }
+node tools/hooks/write-boundary-check.ts || { echo "pre-commit: 触发仓库写边界守卫——commit 已拦" >&2; exit 1; }
 
 mkdir -p runtime/smoke-workspace
 out="runtime/smoke-workspace/pre-commit-test.out"
 
 if [ "${PRE_COMMIT_FULL:-0}" = "1" ]; then
-  node checks/verify/verify.mjs || { echo >&2; echo "pre-commit: verify 红灯——commit 已拦（应急 --no-verify 须在 message 说明）" >&2; exit 1; }
-  node tools/test/run-silent.mjs --label="pre-commit(full)" --log="$out" || {
+  node checks/verify/verify.ts || { echo >&2; echo "pre-commit: verify 红灯——commit 已拦（应急 --no-verify 须在 message 说明）" >&2; exit 1; }
+  node tools/test/run-silent.ts --label="pre-commit(full)" --log="$out" || {
     echo "pre-commit: full tests 红灯——commit 已拦（详情见 ${out}）" >&2
     exit 1
   }
@@ -33,20 +33,20 @@ while IFS= read -r line; do
     GATES=*) gates="${line#GATES=}" ;;
     TEST=*) tests+=("${line#TEST=}") ;;
   esac
-done < <(node tools/test/pre-commit-scope.mjs)
+done < <(node tools/test/pre-commit-scope.ts)
 
 if [ -z "$gates" ] || [ "${#tests[@]}" -eq 0 ]; then
   echo "pre-commit: change-scope 路由器未返回门禁或测试用例——fail-loud 中止" >&2
   exit 1
 fi
 
-node checks/verify/verify.mjs --only="$gates" || {
+node checks/verify/verify.ts --only="$gates" || {
   echo >&2
   echo "pre-commit($mode): verify(--only) 红灯——commit 已拦（修完再提；应急 --no-verify 须在 message 说明）" >&2
   exit 1
 }
 
-node tools/test/run-silent.mjs --label="pre-commit($mode)" --log="$out" "${tests[@]}" || {
+node tools/test/run-silent.ts --label="pre-commit($mode)" --log="$out" "${tests[@]}" || {
   echo "pre-commit($mode): scoped tests 红灯——commit 已拦（详情见 ${out}）" >&2
   exit 1
 }

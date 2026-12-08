@@ -6,7 +6,7 @@
 //   ③ `gates.e2e --gate=note-owner` 的 `note-owner-rejected-orphan` 注入案例点名红。
 import { test } from 'vitest'
 import assert from 'node:assert/strict'
-import { noteOwnerProblems } from '../../../checks/lib/repo/note-owner.mjs'
+import { noteOwnerProblems } from '../../../checks/lib/repo/note-owner.ts'
 
 const IMPL_NOTE = 'notes/implemented/architecture/2026-12-04-sample.md'
 const REJ_NOTE = 'notes/rejected/architecture/2026-12-04-sample-reject.md'

@@ -8,7 +8,7 @@ Status: implemented
 
 ## Decision
 
-1. **文档可读面 = 一个枚举器 + 一张形态台账**（BUG-210/211/214）。`checks/lib/repo/doc-surface.mjs`
+1. **文档可读面 = 一个枚举器 + 一张形态台账**（BUG-210/211/214）。`checks/lib/repo/doc-surface.ts`
    是唯一正本：把「agent 能读到一条路径/命令」的写法折成 token 流（反引号 / 散文 / 表格 /
    shell 围栏纯路径行 / HTML href / 链接标签 / 围栏命令 / 四空格缩进 / CI `run:` 折叠块），
    命令归一（env 前缀、`./`、sudo·env·time、`&&`·`;` 链、`--require=` 赋值、heredoc body）也在此。
@@ -23,13 +23,13 @@ Status: implemented
 3. **退役根判据收紧为「裸目录名可讨论，具体文件必红」**（BUG-211）。旧版用「同句含退役/旧根」放行，
    被 gates.e2e 的退役根注入当场绕过（注入行自己就写着「退役根探针」）。现在只有尾斜杠裸目录名、
    vendor/包内 shorthand 放行；链接文字同一口径。
-4. **计数名词闭集收口**（BUG-214）。`checks/lib/repo/doc-counts.mjs` 的 `COUNT_NOUNS` 是唯一词表，
+4. **计数名词闭集收口**（BUG-214）。`checks/lib/repo/doc-counts.ts` 的 `COUNT_NOUNS` 是唯一词表，
    「案例 / 注入案例」入表；词表窄于承诺 = 换个名词就静默逃检。活指令面同扫；`guides/67` 与
    `class-level-guards` 的「108 案例 / 248s / 86s」改为指 `CASES` 正本与实测命令。
-5. **退出码契约有唯一出口**（BUG-213/217/218）。`checks/lib/shared/cli-exit.mjs` 提供 `EXIT`（0/1/2）、
+5. **退出码契约有唯一出口**（BUG-213/217/218）。`checks/lib/shared/cli-exit.ts` 提供 `EXIT`（0/1/2）、
    `usageError`（usage/前置 = 2）与 `verdictOf`（全 SKIP = 2；有 FAIL = 1；有 PASS 的混合 = 0）。
    `run-dashboard` / `run-kickoff` 的 usage 分支改走 `usageError`；`run-lane` 汇总改走 `verdictOf`，
-   无匹配消息补 `--all` / `--list` 修正入口。真进程证据住 `checks/smoke/cli-exit.e2e.mjs`
+   无匹配消息补 `--all` / `--list` 修正入口。真进程证据住 `checks/smoke/cli-exit.e2e.ts`
    （默认回归禁子进程，layering ①/②；spawn 只能住 smoke 道）。
 6. **CI 频率拆成两档**（BUG-215，用户 2026-11-17 拍板）。registry 的 `tier` = 频率：`ci` = push/required、
    `nightly` = 夜间承重、`dev-only` = 手动 + 理由。11 条原 `ci` 改 `nightly`，`cli-exit` 进 nightly；
@@ -60,10 +60,10 @@ Status: implemented
 - `pnpm test` 全绿（新增 `doc-surface-shapes` / `doc-counts` / `cli-exit-contract` 三件门禁自测；
   `asset-ledger` / `test-placement` / `smoke-registry` / `smoke-cost-budget` / `smoke-lane` /
   `ci-workflow` / `guard-ledger` 同更新）。
-- `node checks/smoke/gates.e2e.mjs` 全量：对照组零注入全 PASS + 全部注入案例点名红；本轮新增
+- `node checks/smoke/gates.e2e.ts` 全量：对照组零注入全 PASS + 全部注入案例点名红；本轮新增
   14 条注入（doc-paths 形态 4、call-surface 命令形态 8、count-free 名词 1、test-placement `.ts` 1）；
   全量 156 个注入案例 + 零注入对照组全绿。
-- `node checks/smoke/cli-exit.e2e.mjs` 绿：usage/前置 = 2、真失败 = 1、全 SKIP = 2、消息含修正入口。
+- `node checks/smoke/cli-exit.e2e.ts` 绿：usage/前置 = 2、真失败 = 1、全 SKIP = 2、消息含修正入口。
 - 逐卡红证回放（临时还原旧行为 → 同一命令红 → 还原 → 绿）：209 死路径进分类表；210 命令归一退回
   行首；211 根集合去掉退役根；212 `_backlog/` 整树豁免；213 usage exit 回到 1；214 词表退回四名词；
   215 一条 nightly 件误标 ci；216 扩展名退回 `.mjs/.cjs` 且删兜底；217 消息删 `--all`；218 `verdictOf`
@@ -90,4 +90,4 @@ Status: implemented
 
 ## Related
 
-- Owner: [doc-surface.mjs](../../../checks/lib/repo/doc-surface.mjs) — Single source for the live-doc surface shape ledger.
+- Owner: [doc-surface.mjs](../../../checks/lib/repo/doc-surface.ts) — Single source for the live-doc surface shape ledger.

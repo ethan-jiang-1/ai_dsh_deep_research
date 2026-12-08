@@ -1,6 +1,6 @@
 // shipped-surface.test.mjs — 发布面自足判据的 keyless 半边（BUG-219…239 类级）。
 //
-// 边界：真 tarball 的集合与构建产物文本由 checks/smoke/pack.e2e.mjs 证（真进程档）；
+// 边界：真 tarball 的集合与构建产物文本由 checks/smoke/pack.e2e.ts 证（真进程档）；
 // 本文件扫**随包源码文本**（由 files 允许集派生 + src 注释）+ manifest 不动量 + 类型闭包夹具。
 //
 // 负例留证 2026-11-17：BUG-219 / BUG-220 / BUG-221 / BUG-222 / BUG-223 / BUG-224 / BUG-225 / BUG-226 /
@@ -16,7 +16,7 @@ import {
   devRefsOf, displayMetaTargetsOf, filesAllowlistIssues, insertedRowIdsOf, isShippedFile, matchesFilesPattern,
   packSpecifiersOf, readmeUserSectionIssues, runtimeJsPathsOf, shippedSourceFilesOf, shippedTextIssues,
   topLevelIssues, typeClosureOf, typeEntryPathsOf, typeSetIssues,
-} from '../../../checks/lib/repo/shipped-surface.mjs'
+} from '../../../checks/lib/repo/shipped-surface.ts'
 
 interface PackManifest {
   exports: Record<string, unknown>
@@ -137,7 +137,7 @@ test('dev 引用判据的边界：前缀归一、裸根、反斜杠、开发实�
   assert.deepEqual(refs('见 https://example.com/docs/contracts/data-model.md 与 https://github.com/x/y/blob/master/_dist/manual.md'), [],
     '绝对 URL 是外部导航，不按包内路径判')
   assert.deepEqual(refs("ctx.on('tools/post-execute', cb)"), [], 'DSH 工具事件名不是仓内 tools/ 路径')
-  assert.equal(refs('see tools/release/export-dist.mjs')[0], 'tools/release/export-dist.mjs')
+  assert.equal(refs('see tools/release/export-dist.ts')[0], 'tools/release/export-dist.ts')
   assert.equal(refs('正本 = docs/contracts/data-model.md')[0], 'docs/contracts/data-model.md')
   assert.equal(refs('see drafts/self-growing-pattern-library-research.md')[0], 'drafts/self-growing-pattern-library-research.md')
   assert.deepEqual(refs('过程稿放 drafts/ 或 drafts/final.md'), [])

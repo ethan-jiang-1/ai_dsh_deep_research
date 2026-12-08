@@ -1,7 +1,7 @@
 // profile-guard.test.mjs — 非默认 profile 守卫的纯判据（BUG-237）。
 //
 // 负例留证 2026-11-17：BUG-237——把默认 profile 名改掉（deep-research 用例红）或让非默认返回 null
-// （拒绝用例红）；还原 → 绿。真入口红证 = `DSH_RUN_PROFILE=research node tools/channel/run-driver.mjs up` exit 2。
+// （拒绝用例红）；还原 → 绿。真入口红证 = `DSH_RUN_PROFILE=research node tools/channel/run-driver.ts up` exit 2。
 // 负例留证 2026-11-18：BUG-242 / BUG-243——把决策改回只看 DEFAULT_PROFILE（--profile 用例红）、
 // 删 boot-run 守卫（契约用例红）；真入口红证 = `up --profile research` 旧路径 exit 1、boot-run 直起 exit 1。
 import { test } from 'vitest'
@@ -11,7 +11,7 @@ import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import {
   DEFAULT_PROFILE, profileGuardDecision, staleProfileMessage,
-} from '../../../checks/lib/channel/profile-guard.mjs'
+} from '../../../checks/lib/channel/profile-guard.ts'
 
 test('非默认 profile fail-loud，默认 profile 放行（BUG-237）', () => {
   assert.equal(DEFAULT_PROFILE, 'deep-research')

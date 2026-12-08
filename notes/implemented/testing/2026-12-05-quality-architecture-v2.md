@@ -16,11 +16,11 @@ Status: implemented
 建立第二代质量工程架构（M0–M4），在不推高总验证维护税且严格保持 `vendor/dsh/` 零改动的前提下，完成五项结构性升级：
 
 1. **止血执行断档与诚实仪表盘（M0）**：
-   - 将 `pack-deps` 升格进 L0 [b-pack.mjs](../../../checks/verify/gates/b-pack.mjs)（源码静态扫描 + 构建后 `lib/` 产物闭包双态），并在 [.github/workflows/ci.yml](../../../.github/workflows/ci.yml) `typecheck` job `pnpm build` 后加跑 built 闭包门禁（负控案例 `pack-deps-client-inject-missing` 登记于 [gates-cases.mjs](../../../checks/lib/harness/gates-cases.mjs)）。
-   - 修复 [change-scope-route.mjs](../../../checks/lib/harness/change-scope-route.mjs) 客户端路由为 `tests/cockpit/client/**/*.spec.mjs` 并并入 `pack-deps`。
-   - 校准 [asset-ledger.mjs](../../../checks/lib/test-infra/asset-ledger.mjs) 去除 `prodImports.length >= 2` 虚高捷径，重生成 `asset-ledger` 与 `guard-ledger` 对账。
-   - 新增 `pnpm test:coverage:src`（[src-coverage.mjs](../../../tools/test/src-coverage.mjs)）提供 `packages/deep-research-pack/src/**` per-file 覆盖率诊断雷达（不设盲目百分比硬红线）。
-   - 重校 [host-health.mjs](../../../checks/lib/harness/host-health.mjs) 与 [client-load.entry.mjs](../../../checks/smoke/client-load.entry.mjs)：启动前仅在真实 OOM 风险（`freeMB < minFreeMB` 或未知）时早退，高负载+充裕内存只告警并继续实跑真浏览器。
+   - 将 `pack-deps` 升格进 L0 [b-pack.mjs](../../../checks/verify/gates/b-pack.ts)（源码静态扫描 + 构建后 `lib/` 产物闭包双态），并在 [.github/workflows/ci.yml](../../../.github/workflows/ci.yml) `typecheck` job `pnpm build` 后加跑 built 闭包门禁（负控案例 `pack-deps-client-inject-missing` 登记于 [gates-cases.mjs](../../../checks/lib/harness/gates-cases.ts)）。
+   - 修复 [change-scope-route.mjs](../../../checks/lib/harness/change-scope-route.ts) 客户端路由为 `tests/cockpit/client/**/*.spec.mjs` 并并入 `pack-deps`。
+   - 校准 [asset-ledger.mjs](../../../checks/lib/test-infra/asset-ledger.ts) 去除 `prodImports.length >= 2` 虚高捷径，重生成 `asset-ledger` 与 `guard-ledger` 对账。
+   - 新增 `pnpm test:coverage:src`（[src-coverage.mjs](../../../tools/test/src-coverage.ts)）提供 `packages/deep-research-pack/src/**` per-file 覆盖率诊断雷达（不设盲目百分比硬红线）。
+   - 重校 [host-health.mjs](../../../checks/lib/harness/host-health.ts) 与 [client-load.entry.mjs](../../../checks/smoke/client-load.entry.ts)：启动前仅在真实 OOM 风险（`freeMB < minFreeMB` 或未知）时早退，高负载+充裕内存只告警并继续实跑真浏览器。
 
 2. **编译器语义墙与受审 DSH 防腐缝层（M1）**：
    - 建立唯一受审防腐缝 [src/client/contract/dsh-seam.ts](../../../packages/deep-research-pack/src/client/contract/dsh-seam.ts) 与 [src/host/dsh-seam.ts](../../../packages/deep-research-pack/src/host/dsh-seam.ts)，并在 [src/lib/shared/text-fold.ts](../../../packages/deep-research-pack/src/lib/shared/text-fold.ts) 提供共享 `asRecord` / `hasMdExtension` 守卫。
@@ -35,7 +35,7 @@ Status: implemented
 4. **有状态属性测试、跨面板共享态单一所有者与薄浏览器闭环（M3）**：
    - 复用既有 `fast-check` 在 `pnpm test` 毫秒~秒级车道新增 4 套核心有状态交错属性测试：[method-library-state-machine.spec.mjs](../../../tests/cockpit/client/method-library/method-library-state-machine.spec.ts)、[final-loading-state-machine.spec.mjs](../../../tests/cockpit/client/research-final/final-loading-state-machine.spec.ts)、[cross-panel-state-machine.spec.mjs](../../../tests/cockpit/client/cross-panel-state-machine.spec.ts)、[host-title-state-machine.spec.mjs](../../../tests/pack/contract/host-title-state-machine.spec.ts)。
    - 建立 [cross-panel-state.ts](../../../packages/deep-research-pack/src/client/contract/cross-panel-state.ts) 统一收口 `selectedWorkspacePath` 归一与收敛、`archivedSessionIds` 集合派生与 `deliveredPath` 判定，消除 `ResearchHubPanel` / `ResearchSidebarBrowser` / `StartCard` / `ResearchHeaderPill` 的分散副本。
-   - 实跑核验 `fetch-fallback.e2e.mjs`（3/3 PASS）与 `stream-fault.e2e.mjs`（4/4 PASS）均健康在线；审阅 `smoke-cost-budget` 既有 `dev-only` 边界，保留 `product-boot` / `cockpit-locale` / `channel-start` 入口护栏不删弱，并在 [client-load.entry.mjs](../../../checks/smoke/client-load.entry.mjs) 无条件校验 Hub「返回对话」退出闭环，`smoke-cost-budget` 保持只降不升。
+   - 实跑核验 `fetch-fallback.e2e.mjs`（3/3 PASS）与 `stream-fault.e2e.mjs`（4/4 PASS）均健康在线；审阅 `smoke-cost-budget` 既有 `dev-only` 边界，保留 `product-boot` / `cockpit-locale` / `channel-start` 入口护栏不删弱，并在 [client-load.entry.mjs](../../../checks/smoke/client-load.entry.ts) 无条件校验 Hub「返回对话」退出闭环，`smoke-cost-budget` 保持只降不升。
 
 5. **制度内化与反官僚红线（M4）**：
    - 将「原生表面替换 Parity 清单」「高风险薄片合入前独立上下文探索」「修 Bug 兄弟调用点全仓清零」「四条反虚荣北极星指标」与「冻结新增纯文档/元数据 L0 门禁」写入 [docs/testing.md](../../../docs/testing.md#quality-architecture-v2)、[docs/guides/dev-loop.md](../../../docs/guides/dev-loop.md)、[exploratory-verification](../../../.agents/skills/exploratory-verification/SKILL.md) 与 [bug-to-fix.md](../../../_backlog/methods/bug-to-fix.md)。
@@ -52,7 +52,7 @@ Status: implemented
 
 | 历史回归 | 临时注入变异 | L0 拦截命令 | 红证 | 还原绿证 |
 |---|---|---|---|---|
-| `BUG-608` | 删 `packages/deep-research-pack/package.json` 的 `@deepseek-ai/dsh-client-ui-slots` | `node checks/verify/verify.mjs --only=pack-deps` | exit 1（`FAIL pack-deps` 点名缺失 peerDependency） | exit 0 |
+| `BUG-608` | 删 `packages/deep-research-pack/package.json` 的 `@deepseek-ai/dsh-client-ui-slots` | `node checks/verify/verify.ts --only=pack-deps` | exit 1（`FAIL pack-deps` 点名缺失 peerDependency） | exit 0 |
 | `BUG-613` | `src/client/contract/dsh-seam.ts` 改读不存在的 `layout.activePanelId` | `node --import tsx/esm ... --test tests/cockpit/client/research-sidebar.spec.ts` | exit 1（真实 `LayoutController` 下 `BUG-532/533/613` 失败） | exit 0 |
 | `BUG-599` | `src/lib/run/health.ts` 去掉嵌套 `blockIsError` 判定 | `node --import tsx/esm --test tests/cockpit/lib/run/health.spec.ts` | exit 1（`assertReleasedPayloadSemantics` 规范事件用例失败） | exit 0 |
 | `BUG-631` | `src/index.ts` 把 `turn/end` 回调改回同步执行 | `node --import tsx/esm --test tests/pack/contract/host-session-titles.spec.ts` | exit 1（真实 `SessionStore` 重入异常失败） | exit 0 |
@@ -64,8 +64,8 @@ Status: implemented
 |---|---|---|---|
 | `src/` 非缝层 AST 类型逃逸数 | 125 处（正则口径 170 处） | **66 处（-47.2%）** + 两处受审 seam 有界封顶（6 / 7） | [type-escape-baseline.json](../../../checks/type-escape-baseline.json)（新文件/增量 0 容忍） |
 | 真 `vendor/dsh` 原语测试占比 | client `6/50`（12.0%）；`asset-ledger` 虚高 `canonical=193` | client **`9/53`（17.0%）**、pack `10/41`（24.4%）；校准后 `canonical 164 → 168` | [asset-ledger/ledger.json](../../../tests/fixtures/asset-ledger/ledger.json) + 两套真运行时夹具 |
-| `src/**` per-file 覆盖率雷达与有状态属性覆盖 | 无 per-file 雷达；0 套高危状态机交错属性测试 | `pnpm test:coverage:src` 覆盖 **167 文件**（同时列出磁盘未导入文件；均线 97.28% / 分支 87.45%，点名 2 处 `<50%` 文件）；**4 套** `fast-check` 状态机套件全进 `pnpm test`（~5.5s 零 flake） | [src-coverage.mjs](../../../tools/test/src-coverage.mjs) + 4 份 `*-state-machine.spec.mjs` |
-| 验证体量效率比与慢资产预算 | `smoke-cost-budget` 11 slow；`client-load` 常态 `NOT-RUN` | TS-only 口径 `LOC(tests+checks)/LOC(src) = 91,365 / 34,770 = 2.63`（对比基线 `40,288` 含 CSS/JSON/YAML）；冻结文档 L0 门禁；`smoke-cost-budget` 守住 `required=1≤3 / nightly=12≤13 / slow=11≤11`；`client-load.entry --seed` 在 `load/cpu>4` 本机实跑 **PASS**，且收紧 `isHostUnhealthyVerdict` 防止高 CPU 内存充足时静默吞红 | [smoke-cost-budget.test.mjs](../../../tests/checks/test-infra/smoke-cost-budget.test.ts) + [host-health.mjs](../../../checks/lib/harness/host-health.mjs) |
+| `src/**` per-file 覆盖率雷达与有状态属性覆盖 | 无 per-file 雷达；0 套高危状态机交错属性测试 | `pnpm test:coverage:src` 覆盖 **167 文件**（同时列出磁盘未导入文件；均线 97.28% / 分支 87.45%，点名 2 处 `<50%` 文件）；**4 套** `fast-check` 状态机套件全进 `pnpm test`（~5.5s 零 flake） | [src-coverage.mjs](../../../tools/test/src-coverage.ts) + 4 份 `*-state-machine.spec.mjs` |
+| 验证体量效率比与慢资产预算 | `smoke-cost-budget` 11 slow；`client-load` 常态 `NOT-RUN` | TS-only 口径 `LOC(tests+checks)/LOC(src) = 91,365 / 34,770 = 2.63`（对比基线 `40,288` 含 CSS/JSON/YAML）；冻结文档 L0 门禁；`smoke-cost-budget` 守住 `required=1≤3 / nightly=12≤13 / slow=11≤11`；`client-load.entry --seed` 在 `load/cpu>4` 本机实跑 **PASS**，且收紧 `isHostUnhealthyVerdict` 防止高 CPU 内存充足时静默吞红 | [smoke-cost-budget.test.mjs](../../../tests/checks/test-infra/smoke-cost-budget.test.ts) + [host-health.mjs](../../../checks/lib/harness/host-health.ts) |
 
 ### 独立上下文交付对抗评审与同批闭环修补
 
@@ -83,9 +83,9 @@ Status: implemented
 - `pnpm verify` — PASS（含新增 `pack-deps` 门禁与 `vendor-clean` 绿）
 - `pnpm test`（`test:spec` + `test:checks`）— PASS（0 fail / 0 skip）
 - `pnpm test:vendor` — PASS
-- `node checks/smoke/gates.e2e.mjs --gate=pack-deps` — PASS（`BUG-608` 注入反证红→绿）
-- `node --import tsx/esm checks/smoke/fetch-fallback.e2e.mjs`（3/3 PASS）· `node --import tsx/esm checks/smoke/stream-fault.e2e.mjs`（4/4 PASS）
-- `source tools/env.sh && node --import tsx/esm checks/smoke/client-load.entry.mjs --seed tests/fixtures/client-load-home --port 3109` — PASS（真实 Chromium 装配全绿，零 `pageerror` / 零 `console.error`）
+- `node checks/smoke/gates.e2e.ts --gate=pack-deps` — PASS（`BUG-608` 注入反证红→绿）
+- `node --import tsx/esm checks/smoke/fetch-fallback.e2e.ts`（3/3 PASS）· `node --import tsx/esm checks/smoke/stream-fault.e2e.ts`（4/4 PASS）
+- `source tools/env.sh && node --import tsx/esm checks/smoke/client-load.entry.ts --seed tests/fixtures/client-load-home --port 3109` — PASS（真实 Chromium 装配全绿，零 `pageerror` / 零 `console.error`）
 
 ## Consequences
 

@@ -17,7 +17,7 @@ import {
   resolveSessionQuery,
   sessionMetaOf,
   formatReplaySummary,
-} from '../../../checks/lib/analyze/session-replay.mjs'
+} from '../../../checks/lib/analyze/session-replay.ts'
 
 const ev = (o: Record<string, unknown>) => JSON.stringify(o)
 

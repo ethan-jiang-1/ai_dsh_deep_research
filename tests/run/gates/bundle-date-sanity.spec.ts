@@ -5,7 +5,7 @@ import assert from 'node:assert/strict'
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { futureDateFindings } from '../../../checks/lib/gates/bundle-date-sanity.mjs'
+import { futureDateFindings } from '../../../checks/lib/gates/bundle-date-sanity.ts'
 
 const NOW = Date.UTC(2026, 9, 20, 12, 0, 0) // 2026-10-20T12:00Z
 
@@ -37,7 +37,7 @@ test('futureDateFindings：journal/question 行首日期未来 → 红；正文�
   writeFileSync(join(dir, 'question.md'), '- 2026-11-02 HITL2 拍板\n')
   const findings = futureDateFindings(dir, { now: NOW })
   assert.equal(findings.length, 2)
-  assert.deepEqual(findings.map(f => f.file).sort(), ['journal.md', 'question.md'])
+  assert.deepEqual(findings.map(f => f.file).sort((a, b) => a.localeCompare(b)), ['journal.md', 'question.md'])
 })
 
 test('futureDateFindings：容忍 1 天（跨时区/跨午夜），13 天仍红', () => {

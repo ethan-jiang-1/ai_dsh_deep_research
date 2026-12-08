@@ -16,11 +16,11 @@ import { decodeClaims, decodeVerdicts, joinClaimsVerdicts } from '../../../packa
 import { foldEvidenceMatrix } from '../../../packages/deep-research-pack/src/lib/run/evidence-matrix.ts'
 import { decodeProtocol } from '../../../packages/deep-research-pack/src/lib/run/protocol-fold.ts'
 import { deriveSteps } from '../../../packages/deep-research-pack/src/lib/run/run-fold.ts'
-import { acceptanceCheck, acceptanceExitCode } from '../../../checks/lib/gates/acceptance-check.mjs'
-import { gateBundle } from '../../../checks/lib/gates/node-gate-core.mjs'
-import { evaluateBundle } from '../../../checks/lib/gates/protocol-audit-core.mjs'
-import { auditSilentZone } from '../../../checks/lib/gates/silent-zone-core.mjs'
-import { auditClaimVerdicts } from '../../../checks/lib/gates/verdict-audit-core.mjs'
+import { acceptanceCheck, acceptanceExitCode } from '../../../checks/lib/gates/acceptance-check.ts'
+import { gateBundle } from '../../../checks/lib/gates/node-gate-core.ts'
+import { evaluateBundle } from '../../../checks/lib/gates/protocol-audit-core.ts'
+import { auditSilentZone } from '../../../checks/lib/gates/silent-zone-core.ts'
+import { auditClaimVerdicts } from '../../../checks/lib/gates/verdict-audit-core.ts'
 
 test('① 多轮规模化大 bundle 双面交叉校验（BUG-385 / BUG-436 / BUG-437 / BUG-463）：gate 核心 × 驾驶舱折算 × 负控突变', () => {
   const root = mkdtempSync(join(tmpdir(), 'dr-multi-round-scale-'))

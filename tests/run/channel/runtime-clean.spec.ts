@@ -16,7 +16,7 @@ import {
   pruneDanglingWorkspaces,
   pruneOrphanSessionIds,
   RUNTIME_TOP_LEVEL_BUCKETS,
-} from '../../../checks/lib/channel/runtime-clean-core.mjs'
+} from '../../../checks/lib/channel/runtime-clean-core.ts'
 
 interface HomeCandidateInput {
   relPath: string

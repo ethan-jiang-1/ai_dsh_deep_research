@@ -2,7 +2,7 @@
 //   support 永不进车道；默认跑自动挂载面（tier: ci ∪ nightly）；--all 才带 dev-only；未知 lane = 明确报错。
 import { test } from 'vitest'
 import assert from 'node:assert/strict'
-import { selectSmokeLane } from '../../../checks/lib/repo/smoke-lane.mjs'
+import { selectSmokeLane } from '../../../checks/lib/repo/smoke-lane.ts'
 
 const registry = {
   'a.e2e.mjs': { lane: 'e2e', tier: 'ci' },

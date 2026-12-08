@@ -22,8 +22,8 @@ import assert from 'node:assert/strict'
 import { readdirSync, readFileSync, existsSync } from 'node:fs'
 import { join, dirname, relative } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { localImportPath, parseKeylessImports } from '../../../checks/lib/test-infra/keyless-imports.mjs'
-import { libModulesOf } from '../../../checks/lib/test-infra/test-index.mjs'
+import { localImportPath, parseKeylessImports } from '../../../checks/lib/test-infra/keyless-imports.ts'
+import { libModulesOf } from '../../../checks/lib/test-infra/test-index.ts'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..')
 const LIB = join(ROOT, 'checks', 'lib')
@@ -83,8 +83,8 @@ function coveredByTests(files: string[]): Set<string> {
       const resolved = localImportPath(file, specifier)
       if (resolved === undefined) continue
       const rel = relative(LIB, resolved).split('\\').join('/')
-      if (rel.startsWith('..') || !/\.(mjs|cjs)$/.test(rel)) continue
-      covered.add(rel.replace(/\.(mjs|cjs)$/, ''))
+      if (rel.startsWith('..') || !/\.(?:mjs|cjs|ts)$/.test(rel)) continue
+      covered.add(rel.replace(/\.(?:mjs|cjs|ts)$/, ''))
     }
   }
   return covered
@@ -103,8 +103,8 @@ test('覆盖边界：每个 checks/lib 模块有直测，或登记为 SMOKE_ONLY
     + '；新 lib 模块要么补直测，要么在 SMOKE_ONLY 登记理由（keyless 回归禁浏览器/子进程时）')
   // 登记项必须仍在盘上（退役模块不删登记 = 红；.mjs/.cjs 两种扩展名都算）
   for (const name of registered) {
-    assert.ok(existsSync(join(LIB, `${name}.mjs`)) || existsSync(join(LIB, `${name}.cjs`)),
-      `SMOKE_ONLY 里的 ${name} 已不存在（.mjs/.cjs 均缺席）——退役时删登记`)
+    assert.ok(existsSync(join(LIB, `${name}.ts`)) || existsSync(join(LIB, `${name}.mjs`)) || existsSync(join(LIB, `${name}.cjs`)),
+      `SMOKE_ONLY 里的 ${name} 已不存在（.ts/.mjs/.cjs 均缺席）——退役时删登记`)
     const reason = SMOKE_ONLY[name]
     assert.ok(typeof reason === 'string' && reason.length >= 10, `${name} 的 SMOKE_ONLY 理由太短（要有"为什么只能 smoke"）`)
   }

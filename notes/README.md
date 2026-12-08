@@ -31,7 +31,7 @@ Note 搬到冻结树 [`archived/`](archived/AGENTS.md)。
 
 ## 分类
 
-每篇 Note 属于**一个** path 编码的 class，取自 [`checks/lib/repo/note-tree.mjs`](../checks/lib/repo/note-tree.mjs)
+每篇 Note 属于**一个** path 编码的 class，取自 [`checks/lib/repo/note-tree.ts`](../checks/lib/repo/note-tree.ts)
 的闭集（门禁 `note-tree` 拒绝闭集外的目录）。加一类是**显式动作**：同时改闭集常量与本节。
 
 | Class | 覆盖什么 |
@@ -70,7 +70,7 @@ Note 搬到冻结树 [`archived/`](archived/AGENTS.md)。
 
 **一旦封印，永久冻结**：不编辑、不翻译、不重排版、不更新、不搬移、不删除，也不当作当前行为的权威。
 文档门禁跳过 archived 源（含其出链）；活跃文本可以链进 archived（有意引用历史时）。
-封印 = `archived/manifest.json` 的 sha256 清单 + append-only，由 `note-seal` 门禁逐篇复算（唯一写入面 = `tools/record/record-archive-seal.mjs --write`）。
+封印 = `archived/manifest.json` 的 sha256 清单 + append-only，由 `note-seal` 门禁逐篇复算（唯一写入面 = `tools/record/record-archive-seal.ts --write`）。
 
 ## 何时写一篇
 

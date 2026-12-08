@@ -11,7 +11,7 @@ import { join, dirname, relative } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..')
-const GEN = join(ROOT, 'checks', 'smoke', 'snapshot-replay.entry.mjs')
+const GEN = join(ROOT, 'checks', 'smoke', 'snapshot-replay.entry.ts')
 const HEADER = /生成物：`([^`]+)` 从真实回放渲染捕获/
 
 const commandOf = (text: string, label: string): string => {

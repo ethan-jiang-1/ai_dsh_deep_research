@@ -21,8 +21,8 @@ import {
   methodNameMatches,
   preContractByDelivery,
   validateProtocol,
-} from '../../../checks/lib/gates/protocol-core.mjs'
-import { cardTextOf, checkEvidenceThreshold, evaluateBundle, projectionOf, requiredByProtocolContract } from '../../../checks/lib/gates/protocol-audit-core.mjs'
+} from '../../../checks/lib/gates/protocol-core.ts'
+import { cardTextOf, checkEvidenceThreshold, evaluateBundle, projectionOf, requiredByProtocolContract } from '../../../checks/lib/gates/protocol-audit-core.ts'
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../../..')
 const TEMPLATE = join(ROOT, 'packages', 'deep-research-pack', 'content', 'templates', 'run', 'protocol.json')
@@ -269,9 +269,9 @@ test('绿基线：valid protocol + 投影 + plan 头 + Decisions + audit 行 →
 // 但 CLI 的 import 被删 → --write 阶段 ReferenceError。还原法 = 删 import 里的该常量。
 test('BUG-077 protocol-audit --write：renderReport 引用的契约日常量必须在 import 内', () => {
   const root = resolve(dirname(fileURLToPath(import.meta.url)), '../../..')
-  const source = readFileSync(resolve(root, 'checks/run-gates/protocol-audit.mjs'), 'utf8')
+  const source = readFileSync(resolve(root, 'checks/run-gates/protocol-audit.ts'), 'utf8')
   assert.match(source, /PROTOCOL_CONTRACT_DATE/ , 'renderReport 仍引用契约日')
-  assert.match(source, /import \{[^}]*PROTOCOL_CONTRACT_DATE[^}]*\} from '\.\.\/lib\/gates\/protocol-core\.mjs'/,
+  assert.match(source, /import \{[^}]*PROTOCOL_CONTRACT_DATE[^}]*\} from '\.\.\/lib\/gates\/protocol-core\.ts'/,
     'protocol-audit CLI 必须 import PROTOCOL_CONTRACT_DATE（否则 --write ReferenceError）')
 })
 
@@ -780,8 +780,8 @@ test('BUG-171 协议版本链：v3 逐份校验 v1/v2；v1={} / 缺 v1 → 红',
 // 负例留证 2026-11-18：BUG-255——删映射检查或把 final 映射节删掉 → 用例红；还原 → 绿。
 // ── BUG-255：protocol.output.sections → final H2（2026-11-18）────────────────────
 test('final 覆盖 protocol.output.sections 的映射节；缺节红（BUG-255）', async () => {
-  const { checkFinalSections } = await import('../../../checks/lib/gates/protocol-audit-core.mjs')
-  const protocol = { output: { sections: ['decision', 'options', 'criteria', 'tradeoffs', 'risks'] } }
+  const { checkFinalSections } = await import('../../../checks/lib/gates/protocol-audit-core.ts')
+  const protocol = baseProtocol({ output: { ...baseProtocol().output, sections: ['decision', 'options', 'criteria', 'tradeoffs', 'risks'] } })
   const good = '# Final\n\n## 决策摘要\n\n## 备选与取舍\n\n## 关键依据\n\n## 目前不能判断\n'
   assert.deepEqual(checkFinalSections(protocol, good), [])
   const bad = good.replace('## 决策摘要\n', '')
@@ -789,7 +789,7 @@ test('final 覆盖 protocol.output.sections 的映射节；缺节红（BUG-255�
   assert.equal(red.length, 1)
   assert.ok(red[0] !== undefined)
   assert.match(red[0].message, /decision/)
-  const custom = asFindings(checkFinalSections({ output: { sections: ['foo'] } }, '# Final\n\n## 决策摘要\n'))
+  const custom = asFindings(checkFinalSections(baseProtocol({ output: { ...baseProtocol().output, sections: ['foo'] } }), '# Final\n\n## 决策摘要\n'))
   assert.equal(custom.length, 1)
   assert.ok(custom[0] !== undefined)
   assert.match(custom[0].message, /foo/)
@@ -824,7 +824,7 @@ test('output.length：final 低于 min → 红；区间内 → 绿（BUG-272）'
 })
 
 test('method.library_fields_sha256：从方法库字段重算；漂移 → 红（BUG-276）', async () => {
-  const { libraryFieldsSha } = await import('../../../checks/lib/gates/protocol-audit-core.mjs')
+  const { libraryFieldsSha } = await import('../../../checks/lib/gates/protocol-audit-core.ts')
   const fields = { source: '官方页', verify: '交叉', report: '对比表', limit: '不替用户决定' }
   const sha = libraryFieldsSha(fields)
   const protocol = baseProtocol({ method: { ...baseProtocol().method, kind: 'library', library_name: '格局调研', library_fields_sha256: sha } })
@@ -848,7 +848,7 @@ test('waves 超预算 → 红；deviations 显式批准 → 不拦（BUG-278）'
 
 // 负例留证 2026-11-18：BUG-273——claim_verification=off / critic=report|none|light 时 claim 裁决豁免（需 approval_basis）。
 test('gates.claim_verification/critic → claim 裁决是否必需（BUG-273）', async () => {
-  const { claimVerificationRequired } = await import('../../../checks/lib/gates/protocol-core.mjs')
+  const { claimVerificationRequired } = await import('../../../checks/lib/gates/protocol-core.ts')
   assert.equal(claimVerificationRequired({ claim_verification: 'on', critic: 'both' }), true)
   assert.equal(claimVerificationRequired({ claim_verification: 'on', critic: 'claim' }), true)
   assert.equal(claimVerificationRequired({ claim_verification: 'off', critic: 'both' }), false)
@@ -857,7 +857,7 @@ test('gates.claim_verification/critic → claim 裁决是否必需（BUG-273）'
 })
 
 test('gates.critic light/report/none/claim/both → claim 政策（BUG-287）', async () => {
-  const { claimPolicyOf } = await import('../../../checks/lib/gates/protocol-core.mjs')
+  const { claimPolicyOf } = await import('../../../checks/lib/gates/protocol-core.ts')
   assert.equal(claimPolicyOf({ claim_verification: 'off', critic: 'both' }), 'none')
   assert.equal(claimPolicyOf({ claim_verification: 'on', critic: 'none' }), 'none')
   assert.equal(claimPolicyOf({ claim_verification: 'on', critic: 'report' }), 'none')
@@ -867,7 +867,7 @@ test('gates.critic light/report/none/claim/both → claim 政策（BUG-287）', 
 })
 
 test('BUG-289 / BUG-307：方法库缺失——sha 非 null 红；sha null 才 N/A；库在条目缺红', async () => {
-  const { checkMethodLibrary } = await import('../../../checks/lib/gates/protocol-audit-core.mjs')
+  const { checkMethodLibrary } = await import('../../../checks/lib/gates/protocol-audit-core.ts')
   const protocol = baseProtocol({ method: { ...baseProtocol().method, kind: 'library', library_name: '格局调研', library_fields_sha256: '0'.repeat(64) } })
   assert.equal(checkMethodLibrary(protocol, undefined).length, 1, '声明 sha 但缺库 → 红（307）')
   assert.equal(checkMethodLibrary(protocol, null).length, 1)
@@ -886,7 +886,7 @@ test('BUG-312：threshold 只查 critical claims 的证据；非关键低质不�
 })
 
 test('BUG-313：长度只计散文，代码/URL/表格不计', async () => {
-  const { countLength } = await import('../../../checks/lib/gates/protocol-audit-core.mjs')
+  const { countLength } = await import('../../../checks/lib/gates/protocol-audit-core.ts')
   const prose = '这是 一段 中文 散文'
   const noisy = prose + '\n\n```\nconst x = 1\n```\n\nhttps://example.com/very/long/path\n\n| a | b |\n|---|---|\n| 1 | 2 |\n'
   assert.equal(countLength(prose, 'words'), countLength(noisy, 'words'))
@@ -895,7 +895,7 @@ test('BUG-313：长度只计散文，代码/URL/表格不计', async () => {
 
 // 负例留证 2026-11-21：BUG-329——critical 范围未知（claims 不可读/缺席）时不得把全部 evidence 当关键证据逐卡比。
 test('BUG-329：critical 范围未知 → 只给 notice，不逐卡比 quality', () => {
-  const protocol = { gates: { evidence_threshold: 'A' } }
+  const protocol = baseProtocol({ gates: { ...baseProtocol().gates, evidence_threshold: 'A' } })
   const unknown = checkEvidenceThreshold(protocol, [{ file: 'background.md', quality: 'C' }], 'deep', null)
   assert.equal(unknown.length, 1)
   assert.ok(unknown[0] !== undefined)
@@ -919,7 +919,7 @@ test('BUG-329：critical 范围未知 → 只给 notice，不逐卡比 quality',
 //      「找不到方法库文件」(BUG-307) 分支成为死代码。
 // 红配方：把 methodLibraryEntryOf 退回前缀 startsWith 匹配，或让 evaluateBundle 吞掉显式 undefined。
 test('BUG-403 方法库条目解析：精确名称匹配（前缀同名不抢）+ 文件缺失保持 undefined', async () => {
-  const { methodLibraryEntryOf } = await import('../../../checks/lib/gates/protocol-audit-core.mjs')
+  const { methodLibraryEntryOf } = await import('../../../checks/lib/gates/protocol-audit-core.ts')
   const libraryText = [
     '## 方案比较（2026-11-20，用户）',
     '- 找来源: source-long',
@@ -954,7 +954,7 @@ test('BUG-403 方法库条目解析：精确名称匹配（前缀同名不抢）
 // 负例留证 2026-11-23：BUG-403——CLI 壳不得再留一份影子字段解析（单事实源 = foldLibrary /
 // methodLibraryEntryOf）。红配方：在 protocol-audit.mjs 里重新写 `startsWith('## ' + name)`。
 test('BUG-403 protocol-audit CLI 复用 core 的条目解析，不再内联影子 parser', () => {
-  const source = readFileSync(resolve(ROOT, 'checks/run-gates/protocol-audit.mjs'), 'utf8')
+  const source = readFileSync(resolve(ROOT, 'checks/run-gates/protocol-audit.ts'), 'utf8')
   assert.doesNotMatch(source, /startsWith\('## ' \+ name\)/, '仍保留前缀撞库的影子解析')
   assert.match(source, /methodLibraryEntryOf/, 'CLI 必须调用 core 的条目解析')
   assert.doesNotMatch(source, /if \(foundLibrary !== null\)/, 'undefined 仍被折成 null（BUG-307 分支死代码）')
@@ -964,7 +964,7 @@ test('BUG-403 protocol-audit CLI 复用 core 的条目解析，不再内联影�
 // `## 8. 覆盖与不可判` 误红），且已记入 deviations 的 C 级例外仍被 evidence-threshold 硬红。
 // 红配方：把 checkFinalSections 改回精确 `headings.has(expected)` 或去掉 deviations 例外降级 → 本例红。
 test('BUG-484：checkFinalSections 支持编号/括注与语义别名对齐，且已记 deviations 的证据门槛例外降级为 warning', async () => {
-  const { checkFinalSections } = await import('../../../checks/lib/gates/protocol-audit-core.mjs')
+  const { checkFinalSections } = await import('../../../checks/lib/gates/protocol-audit-core.ts')
   const protocol = baseProtocol({
     output: {
       ...baseProtocol().output,
@@ -1011,7 +1011,7 @@ test('BUG-484：checkFinalSections 支持编号/括注与语义别名对齐，�
 // checkFinalSections 按原样字面匹配中文 H2 必红 6 条。
 // 红配方：去掉 checkFinalSections 对中文报告自定义英文 slug 的 `final-sections-unmapped` warning 分支 → 本例红。
 test('BUG-489：中文 full_report 自定义英文 slug 在剩余中文 H2 数足够时降级为 final-sections-unmapped warning，缺节/英文报告/中文节缺失仍 RED', async () => {
-  const { checkFinalSections } = await import('../../../checks/lib/gates/protocol-audit-core.mjs')
+  const { checkFinalSections } = await import('../../../checks/lib/gates/protocol-audit-core.ts')
 
   // 1) drt_huawei-ascend-dd 同构：8 节（decision + 6 自定义英文 slug + coverage）配 8 个中文 H2 → 0 RED + 6 warning
   const protocol = baseProtocol({
@@ -1075,8 +1075,8 @@ test('BUG-489：中文 full_report 自定义英文 slug 在剩余中文 H2 数�
 test('EXP-049 protocol-audit BOM：UTF-8 BOM 开头的 protocol.json 与 claims.json 正常解析不失败', async () => {
   const { mkdtempSync, mkdirSync, rmSync, writeFileSync } = await import('node:fs')
   const { tmpdir } = await import('node:os')
-  const { readProtocol } = await import('../../../checks/run-gates/protocol-audit.mjs')
-  const { parseJsonNoBom } = await import('../../../checks/lib/shared/frontmatter.mjs')
+  const { readProtocol } = await import('../../../checks/run-gates/protocol-audit.ts')
+  const { parseJsonNoBom } = await import('../../../checks/lib/shared/frontmatter.ts')
   const dir = mkdtempSync(join(tmpdir(), 'proto-bom-'))
   try {
     mkdirSync(join(dir, 'review'), { recursive: true })

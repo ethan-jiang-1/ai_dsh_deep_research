@@ -12,7 +12,7 @@ the profile from the shipped web template, then install the current local tarbal
 [`_dist/安装手册.md`](_dist/安装手册.md)); the Plugins page becomes the primary install path after
 npm publication. There is no custom installer and no launcher. Development
 in this repository uses the isolated `deep-research` profile, `research-workspace/` and
-`tools/channel/run-driver.mjs` — do not mix the two command sets or data roots.
+`tools/channel/run-driver.ts` — do not mix the two command sets or data roots.
 
 ## Development charter
 
@@ -65,7 +65,7 @@ cd ai_dsh_deep_research
 source tools/env.sh                       # isolated DSH_HOME + pre-commit hook (idempotent)
 pnpm install
 bash tools/build/vendor-build.sh          # pack's tsc reads vendor lib/types
-node tools/release/export-dist.mjs # writes _dist/tarball + manual + market
+node tools/release/export-dist.ts # writes _dist/tarball + manual + market
 ```
 
 Run `source tools/env.sh` before the first `pnpm verify`: the `hooks-active` gate fails on a clone
@@ -92,14 +92,14 @@ holds run data). The source handoff exporter writes only HEAD's tracked source a
 run data:
 
 ```sh
-node checks/release/release-check.mjs --handoff
-node tools/release/export-handoff.mjs --out /tmp/handoff
-node checks/smoke/handoff.e2e.mjs
+node checks/release/release-check.ts --handoff
+node tools/release/export-handoff.ts --out /tmp/handoff
+node checks/smoke/handoff.e2e.ts
 ```
 
 `release-check --handoff` must be green: the tag is annotated, points at HEAD, the worktree is
 clean, the manual sha equals the tarball sha, and the tarball matches the current pack source.
-On the receiving clean clone, `node checks/release/release-check.mjs --receiver` verifies
+On the receiving clean clone, `node checks/release/release-check.ts --receiver` verifies
 tag/manual/tarball/manifest alignment without recomputing the source fingerprint.
 
 Attach `_dist/dsh-deep-research-pack-<version>.tgz`, the installation manual, and
@@ -121,8 +121,8 @@ pnpm test
 Install/first-screen checks (real install / browser; no model calls):
 
 ```sh
-node checks/smoke/lifecycle.entry.mjs
-node checks/smoke/product-boot.entry.mjs
+node checks/smoke/lifecycle.entry.ts
+node checks/smoke/product-boot.entry.ts
 ```
 
 They need pnpm, the team-layer registry/cache, and Playwright chromium (the repo's `.pnpm` store);
@@ -137,7 +137,7 @@ automatically when prebuilds are absent; `--check` reports it before running smo
 suite. When you change a gate, also run:
 
 ```sh
-node checks/smoke/gates.e2e.mjs
+node checks/smoke/gates.e2e.ts
 ```
 
 For the full development loop — including which evidence tier applies to a change —
@@ -150,7 +150,7 @@ map is [`docs/guides/run-ops.md`](./docs/guides/run-ops.md), and the acceptance 
 ```sh
 # optional: isolate DSH_HOME in this shell and install git hooks (boot-run sources it too)
 source tools/env.sh
-node tools/channel/run-driver.mjs up # boots or reuses the research channel and prints the URL
+node tools/channel/run-driver.ts up # boots or reuses the research channel and prints the URL
 ```
 
 A real-model run needs `DEEPSEEK_API_KEY` in `runtime/harness-home/.credentials.yaml`

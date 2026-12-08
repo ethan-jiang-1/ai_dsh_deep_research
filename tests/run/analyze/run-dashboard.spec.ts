@@ -8,70 +8,21 @@ import assert from 'node:assert/strict'
 import { join, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import {
-  buildModel as rawBuildModel,
+  buildModel,
   deriveStep,
-  topicEvidenceMatrix as rawTopicEvidenceMatrix,
+  topicEvidenceMatrix,
   gapStats,
   parseReview,
-} from '../../../checks/lib/analyze/run-dashboard-core.mjs'
-import { renderHtml } from '../../../checks/lib/analyze/run-dashboard-html.mjs'
+} from '../../../checks/lib/analyze/run-dashboard-core.ts'
+import type { RunModel } from '../../../checks/lib/analyze/run-dashboard-core.ts'
+import { renderHtml } from '../../../checks/lib/analyze/run-dashboard-html.ts'
 
 const RUN = join(dirname(fileURLToPath(import.meta.url)), '..', '..', 'fixtures', 'run-dashboard', 'run')
 
-interface DashboardTopic {
-  id: string
-  name: string
-  questions: number
-}
-
-interface DashboardLead {
-  direction: string
-  status: string | null
-  excludedReason: string | null
-  grades: string[]
-}
-
-interface DashboardFinding {
-  id: string
-  conclusion: string
-  gap: string | null
-  evidence: string[]
-}
-
-interface DashboardModel {
-  runDir: string
-  slug: string
-  generatedAt: string
-  missing: string[]
-  question: { question: string | null; purpose: string | null; profile: string | null; depth: string | null; decisions: number } | null
-  topics: DashboardTopic[]
-  evidence: Array<{ file: string; ok: boolean; ungraded: boolean; quality: string | null; supports: string | null }>
-  leads: DashboardLead[]
-  findings: DashboardFinding[]
-  review: { readiness: 'PASS' | 'FAIL'; critical: number; major: number; minor: number } | null
-  final: { file: string; versioned: boolean } | null
-  delivered: boolean
-  journal: string[]
-  stats: { evidence: number; drafts: number; lastModified: string | null }
-}
-
-interface TopicMatrixRow {
-  readonly topic: string
-  readonly name: string
-  readonly questions: number
-  readonly count: number
-  readonly dist: Record<string, number>
-}
-
-const buildModel = rawBuildModel as (dir: string) => DashboardModel
-const loadModel = buildModel
-const topicEvidenceMatrix = rawTopicEvidenceMatrix as (
-  topics: DashboardTopic[],
-  evidence: DashboardModel['evidence'],
-) => TopicMatrixRow[]
-
+// 模型/矩阵的类型正本 = core 导出的 RunModel（HTML 壳的 DashboardHtmlModel 只是它的展示字段扩展）——
+// 本文件不再镜像形状：镜像接口会随 core 演进漂移，把不兼容写成「恰好可跑」的假绿。
 test('run 头部：question 快照与 Decisions 计数', () => {
-  const m = loadModel(RUN)
+  const m = buildModel(RUN)
   assert.ok(m.question !== null)
   assert.equal(m.question.profile, 'exploratory_map')
   assert.equal(m.question.depth, '标准报告')
@@ -81,7 +32,7 @@ test('run 头部：question 快照与 Decisions 计数', () => {
 })
 
 test('topic × evidence 矩阵：计数与 A–D 分布精确', () => {
-  const m = loadModel(RUN)
+  const m = buildModel(RUN)
   assert.equal(m.topics.length, 2)
   assert.deepEqual(m.topics.map(t => t.questions), [2, 2])
   const rows = topicEvidenceMatrix(m.topics, m.evidence)
@@ -95,7 +46,7 @@ test('topic × evidence 矩阵：计数与 A–D 分布精确', () => {
 })
 
 test('leads 概览：方向数 / 挖深 vs 排除 / 分级', () => {
-  const m = loadModel(RUN)
+  const m = buildModel(RUN)
   assert.equal(m.leads.length, 2)
   assert.equal(m.leads.filter(x => x.status === 'dig').length, 1)
   const exc = m.leads.find(x => x.status === 'excluded')
@@ -106,7 +57,7 @@ test('leads 概览：方向数 / 挖深 vs 排除 / 分级', () => {
 })
 
 test('findings：gap 四态统计与证据链接', () => {
-  const m = loadModel(RUN)
+  const m = buildModel(RUN)
   assert.equal(m.findings.length, 2)
   assert.deepEqual(gapStats(m.findings), { supported: 1, needs_search: 0, contradicted: 1, insufficient: 0 })
   const f1 = m.findings.find(f => f.id === 'F1')
@@ -116,7 +67,7 @@ test('findings：gap 四态统计与证据链接', () => {
 })
 
 test('review：readiness 与分级计数', () => {
-  const m = loadModel(RUN)
+  const m = buildModel(RUN)
   assert.ok(m.review !== null)
   assert.equal(m.review.readiness, 'PASS')
   assert.equal(m.review.critical, 0)
@@ -178,7 +129,7 @@ test('渲染壳：关键区块与 meta refresh 在场', () => {
 // 测试内生成——node:zlib 原生，无子进程，layering 纪律不破）。
 import { mkdirSync, rmSync, writeFileSync, utimesSync, symlinkSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { listScenes, sceneState, detectHitlWait, isArchivedScene, isParkedScene } from '../../../checks/lib/analyze/run-dashboard-core.mjs'
+import { listScenes, sceneState, detectHitlWait, isArchivedScene, isParkedScene } from '../../../checks/lib/analyze/run-dashboard-core.ts'
 import { toolCall, writeZstdLog } from '../../fixtures/events.ts'
 
 const mktmp = (): string => {
@@ -254,7 +205,7 @@ test('场内进度与步骤推导：final/review 双命名容纳 + 流程语义'
     const st = sceneState(run)
     assert.equal(st.lastStep, 'final')
     assert.equal(st.done, 7)
-    const m = loadModel(run)
+    const m = buildModel(run)
     assert.deepEqual(m.final, { file: 'final/v10.md', versioned: true }) // 最大数值版号 = 当前版
     assert.ok(m.review !== null)
     assert.equal(m.review.readiness, 'PASS')
@@ -273,14 +224,14 @@ test('场内进度与步骤推导：final/review 双命名容纳 + 流程语义'
       present: { path: 'drt_x/final/v10.md', version: 10 },
       final: { version: 10 },
     }))
-    const deliveredModel = loadModel(run)
+    const deliveredModel = buildModel(run)
     assert.equal(deliveredModel.delivered, true)
     assert.equal(deriveStep(deliveredModel).find(s => s.key === 'final')?.state, 'done')
     // final.md 化石命名同样容纳
     const run2 = join(root, 'drt_y')
     mkdirSync(run2, { recursive: true })
     writeFileSync(join(run2, 'final.md'), 'x')
-    const run2Model = loadModel(run2)
+    const run2Model = buildModel(run2)
     assert.ok(run2Model.final !== null)
     assert.equal(run2Model.final.versioned, false)
   } finally {
@@ -357,7 +308,7 @@ test('HITL 公共投影：timed pending 与元数据/agent 后续事件不关闭
     // 2026-11-24（BUG-434）：尾帧坏 = 崩溃形态，读取器保留可用前缀并标 truncatedTail——
     // broken 会话的 ask 在前缀里，必须照常投影为挂起（旧期望把它整份跳过，恰是崩溃现场盲掉）。
     // 「不回退旧代」仍成立：日志选择只取 canonical 代，前缀来自 v4 本身，不是 v3 的旧事件。
-    assert.deepEqual(waiting.map(w => w.session).sort(), ['broken', 'cancel-o', 'v3', 'v4'])
+    assert.deepEqual(waiting.map(w => w.session).sort((a, b) => a.localeCompare(b)), ['broken', 'cancel-o', 'v3', 'v4'])
     assert.ok(waiting.every(w => w.since === new Date(t).toISOString()))
     assert.deepEqual(detectHitlWait(root, { maxAgeMs: -1000 }), [], '过期日志不投影')
     assert.deepEqual(detectHitlWait(join(root, 'missing')), [], '缺席日志 fail-soft')
@@ -365,13 +316,30 @@ test('HITL 公共投影：timed pending 与元数据/agent 后续事件不关闭
 })
 
 test('deriveStep 保留 dashboard 内容解析语义，sceneState.done 保留文件计数', () => {
-  const empty = { question: null, leads: [], stats: { evidence: 0 }, findings: [], review: null, final: null }
+  const empty: RunModel = {
+    runDir: '',
+    slug: '',
+    generatedAt: '',
+    missing: [],
+    question: null,
+    topics: [],
+    evidence: [],
+    leads: [],
+    findings: [],
+    review: null,
+    final: null,
+    delivered: false,
+    journal: [],
+    stats: { evidence: 0, drafts: 0, lastModified: null },
+  }
   assert.deepEqual(deriveStep(empty).map(s => [s.label, s.state]), [
     ['立项', 'pending'], ['组队', 'pending'], ['侦察', 'pending'], ['挖掘', 'pending'],
     ['综合', 'pending'], ['审查', 'pending'], ['交付', 'pending'],
   ])
-  assert.deepEqual(deriveStep({ ...empty, question: {} }).map(s => s.state), ['done', 'current', 'pending', 'pending', 'pending', 'pending', 'pending'])
-  const lastStep = deriveStep({ ...empty, final: {} }).at(-1)
+  // 内容未解析全 null 的 question 对象仍算「立项在场」——deriveStep 判定在场性，不判定内容。
+  const blankQuestion = { question: null, purpose: null, profile: null, depth: null, decisions: 0 }
+  assert.deepEqual(deriveStep({ ...empty, question: blankQuestion }).map(s => s.state), ['done', 'current', 'pending', 'pending', 'pending', 'pending', 'pending'])
+  const lastStep = deriveStep({ ...empty, final: { file: 'final.md', versioned: false } }).at(-1)
   assert.ok(lastStep !== undefined)
   assert.equal(lastStep.state, 'current')
   const root = mktmp()
@@ -418,7 +386,7 @@ test('BUG-402 findings/topics/leads 兼容全角「：」；deriveStep 不再误
     writeFileSync(join(root, 'topics.md'), '## T1：主题一\n- must_answer:\n  - 子问题 a\n  - 子问题 b\n\n## T2: 主题二\n- must_answer:\n  - 子问题 c\n')
     writeFileSync(join(root, 'leads.md'), '## 方向：官方定价\n- 状态：建议挖深\n- 支持来源：官方页（A）\n\n## 方向: 第三方对比\n- 状态：已排除（单一二手来源）\n')
     writeFileSync(join(root, 'findings.md'), '## F1：核心结论\n- 支撑证据：evidence/e1.md\n- gap：supported\n\n## F2: 第二条\n- 支撑证据：evidence/e2.md\n- gap：partial\n')
-    const model = loadModel(root)
+    const model = buildModel(root)
     assert.equal(model.topics.length, 2)
     assert.ok(model.topics[0] !== undefined)
     assert.equal(model.topics[0].questions, 2)

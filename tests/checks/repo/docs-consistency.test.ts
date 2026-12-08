@@ -158,8 +158,8 @@ test('入口链导航合同：开跑前置含 vendor 构建/工作区注册；�
   }
   assert.ok(agents.includes('口径 = guides/dev-loop.md §2'), 'AGENTS 的 source 清单 owner 应指向 guides/dev-loop.md §2（checks/README 只申报凭据/调用模式）')
   const evalText = read('docs/testing.md')
-  assert.ok(evalText.includes('node --import tsx/esm checks/smoke/client-load.entry.mjs'), 'evaluation 的 client-load 命令缺 tsx（直接 node 会在 .ts import 处失败）')
-  assert.ok(!evalText.includes('`node checks/smoke/client-load.entry.mjs`'), 'evaluation 仍有不带 --import tsx/esm 的 client-load 命令')
+  assert.ok(evalText.includes('node --import tsx/esm checks/smoke/client-load.entry.ts'), 'evaluation 的 client-load 命令缺 tsx（直接 node 会在 .ts import 处失败）')
+  assert.ok(!evalText.includes('`node checks/smoke/client-load.entry.ts`'), 'evaluation 仍有不带 --import tsx/esm 的 client-load 命令')
 })
 
 test('研究配置面板形态：独立配置页签与旧四区管理分支已清零，README 不描述已迁走的管理四区（2026-10-27 卫生轮 / R0 / V5.5 收口）', () => {
@@ -451,7 +451,7 @@ test('全仓 ADR 二步找法与 .rgignore 守卫：归档排除 + 四处常驻�
 
 test('测试制度词住在权威合同 docs/testing.md 里（四车道与三环四账五关）', () => {
   const lanes = read('docs/testing.md')
-  for (const token of ['*.spec.{ts,tsx}', '*.e2e.mjs', '*.entry.mjs', 'tests/checks/<owner>/*.test.ts']) {
+  for (const token of ['*.spec.{ts,tsx}', '*.e2e.ts', '*.entry.ts', 'tests/checks/<owner>/*.test.ts']) {
     assert.ok(lanes.includes(token), `testing.md 缺车道 ${token}`)
   }
   for (const token of ['三环', '四账', '五关', '失败类', '最低可见层']) {

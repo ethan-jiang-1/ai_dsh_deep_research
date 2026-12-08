@@ -6,7 +6,7 @@ import assert from 'node:assert/strict'
 import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
-import { profileLayerIssues } from '../../../checks/lib/shared/profile-health.mjs'
+import { profileLayerIssues } from '../../../checks/lib/shared/profile-health.ts'
 
 const LEGACY_LAYER = '@deepseek-ai/dsh-experimental-agent-team-profile'
 

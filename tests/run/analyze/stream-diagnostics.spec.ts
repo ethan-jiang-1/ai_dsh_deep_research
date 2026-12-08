@@ -1,11 +1,18 @@
 // stream-diagnostics selection contract: --recent counts model-active sessions, not merely fresh logs.
 import { test } from 'vitest'
 import assert from 'node:assert/strict'
-import { analyzeModelAttempts, selectRecentActiveSessions } from '../../../checks/lib/analyze/stream-diagnostics-core.mjs'
+import { analyzeModelAttempts, selectRecentActiveSessions } from '../../../checks/lib/analyze/stream-diagnostics-core.ts'
+import type { StreamEventLike } from '../../../checks/lib/analyze/stream-diagnostics-core.ts'
 
 interface DiagnosticEvent {
   readonly type: string
   readonly data?: Readonly<Record<string, unknown>>
+}
+
+/** 失败尝试事件：`error.code` 是真实日志字段（`StreamEventLike` 只声明选择面/时间线消费的核心字段，
+ *  provider 错误码由核心的 JSON 序列化提取，故本文件按真实形状补声明）。 */
+interface FailedAttemptEvent extends StreamEventLike {
+  readonly error?: { readonly code: string } | undefined
 }
 
 interface SessionEntry {
@@ -29,7 +36,7 @@ function isUnknownArray(value: unknown): value is readonly unknown[] {
 function selectRecent(
   inputEntries: readonly SessionEntry[],
   limit: number,
-  reader: (path: string) => { readonly readable: boolean; readonly events?: readonly DiagnosticEvent[] | undefined },
+  reader: (path: string) => { readonly readable: boolean; readonly events?: readonly DiagnosticEvent[] },
 ): SelectedSession[] {
   const raw: unknown = selectRecentActiveSessions(inputEntries, limit, reader)
   assert.ok(isUnknownArray(raw), 'selectRecentActiveSessions must return an array')
@@ -74,15 +81,16 @@ test('--recent includes successful assistant messages and retry-only model activ
   const selected = selectRecent([
     { id: 'assistant-message', logPath: 'assistant-message', mtime: 2 },
     { id: 'retry-started', logPath: 'retry-started', mtime: 1 },
-  ], 2, (path: string) => ({ readable: true, events: events.get(path) }))
+  ], 2, (path: string) => ({ readable: true, events: events.get(path) ?? [] }))
   assert.deepEqual(selected.map(entry => entry.id), ['assistant-message', 'retry-started'])
 })
 
 test('successful settlements count in the attempt timeline and recover a preceding failed attempt', () => {
-  const analysis = analyzeModelAttempts([
+  const events: readonly FailedAttemptEvent[] = [
     { type: 'assistant/attempt', seq: 1, time: 10, data: { turn: 1, step: 1 }, error: { code: 'PROVIDER_ERROR' } },
     { type: 'assistant/message', seq: 4, time: 25, data: { turn: 1, step: 2 } },
-  ])
+  ]
+  const analysis = analyzeModelAttempts(events)
   assert.deepEqual(analysis.attempts.map(({ status, code }) => ({ status, code })), [
     { status: 'failed', code: 'PROVIDER_ERROR' },
     { status: 'success', code: null },
@@ -103,10 +111,11 @@ test('successful-only histories report one successful model attempt and no failu
 })
 
 test('terminal failure remains dead when no later successful provider settlement exists', () => {
-  const analysis = analyzeModelAttempts([
+  const events: readonly FailedAttemptEvent[] = [
     { type: 'assistant/message', seq: 1, time: 10, data: { turn: 1, step: 1 } },
     { type: 'assistant/attempt', seq: 4, time: 40, data: { turn: 1, step: 2 }, error: { code: 'STREAM_ERROR' } },
-  ])
+  ]
+  const analysis = analyzeModelAttempts(events)
   assert.equal(analysis.fails, 1)
   assert.equal(analysis.endState, 'dead')
 })

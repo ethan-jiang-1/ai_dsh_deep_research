@@ -17,7 +17,7 @@ import {
   pickSendTarget,
   SEND_LABELS,
   STOP_LABELS,
-} from '../../../checks/lib/probes/probe-send-target.mjs'
+} from '../../../checks/lib/probes/probe-send-target.ts'
 
 const b = (label: string, y: number) => ({ label, y })
 

@@ -4,7 +4,7 @@ Status: rejected — 按域文件拆解 + `--only`/`--gate` + 生成式台账已
 
 ## Problem
 
-2026-10-23 时门禁集中在单文件（43 条、1712 行），注册面散落四处，`gates.e2e` 跑 77 个案例耗时 2m28s。后续已通过**渐进式按域拆文件**（`checks/verify/gates/a-docs.mjs`..`f-repo.mjs`、`--only=<gate[,gate]>` 域跳过）、`gates.e2e --gate/--case` + 4-worker 夹具池，以及自动生成台账 [gates-ledger.generated.md](../../../docs/reference/gates-ledger.generated.md)（`gate-ledger-sync` + `verify-gates` 双向对账）解决绝大部分痛点。本篇保留对「把全部 L0 门禁（现已达 63 条）改写成统一 `{ name, why, check() → findings[] }` descriptor registry + 单案例独立 spawn 引擎」这一全量重排方案的否决边界。
+2026-10-23 时门禁集中在单文件（43 条、1712 行），注册面散落四处，`gates.e2e` 跑 77 个案例耗时 2m28s。后续已通过**渐进式按域拆文件**（`checks/verify/gates/a-docs.ts`..`f-repo.mjs`、`--only=<gate[,gate]>` 域跳过）、`gates.e2e --gate/--case` + 4-worker 夹具池，以及自动生成台账 [gates-ledger.generated.md](../../../docs/reference/gates-ledger.generated.md)（`gate-ledger-sync` + `verify-gates` 双向对账）解决绝大部分痛点。本篇保留对「把全部 L0 门禁（现已达 63 条）改写成统一 `{ name, why, check() → findings[] }` descriptor registry + 单案例独立 spawn 引擎」这一全量重排方案的否决边界。
 
 ## Proposal
 
@@ -29,5 +29,5 @@ Status: rejected — 按域文件拆解 + `--only`/`--gate` + 生成式台账已
 ## Related
 
 >
-> 首提 2026-10-23 ｜ 2026-12-04 按现行分域架构收窄校准 ｜ 现行入口 [verify.mjs](../../../checks/verify/verify.mjs) ·
-> [context.mjs](../../../checks/verify/context.mjs) · [gates.e2e.mjs](../../../checks/smoke/gates.e2e.mjs) ｜ 台账 [gates-ledger.generated.md](../../../docs/reference/gates-ledger.generated.md) · [testing §L0](../../../docs/testing.md)
+> 首提 2026-10-23 ｜ 2026-12-04 按现行分域架构收窄校准 ｜ 现行入口 [verify.mjs](../../../checks/verify/verify.ts) ·
+> [context.mjs](../../../checks/verify/context.ts) · [gates.e2e.mjs](../../../checks/smoke/gates.e2e.ts) ｜ 台账 [gates-ledger.generated.md](../../../docs/reference/gates-ledger.generated.md) · [testing §L0](../../../docs/testing.md)

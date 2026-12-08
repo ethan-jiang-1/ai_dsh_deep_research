@@ -9,8 +9,8 @@ import { readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import ts from 'typescript'
-import { waitForWebBanner } from '../../../checks/lib/shared/web-banner.mjs'
-import { parseKeylessImports } from '../../../checks/lib/test-infra/keyless-imports.mjs'
+import { waitForWebBanner } from '../../../checks/lib/shared/web-banner.ts'
+import { parseKeylessImports } from '../../../checks/lib/test-infra/keyless-imports.ts'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..')
 
@@ -92,11 +92,11 @@ test('waitForWebBanner 三条结算路径均清零 timer 句柄与流监听（BU
 })
 
 test('web-harness.bootWeb 委托 waitForWebBanner 而非内联分叉副本（BUG-095 同源守卫）', () => {
-  const src = readFileSync(join(ROOT, 'checks/lib/shared/web-harness.mjs'), 'utf8')
-  const parsed = parseImports(src, 'web-harness.mjs')
+  const src = readFileSync(join(ROOT, 'checks/lib/shared/web-harness.ts'), 'utf8')
+  const parsed = parseImports(src, 'web-harness.ts')
   assert.ok(
-    parsed.imports.some(item => item.specifier === './web-banner.mjs'),
-    'web-harness.mjs 必须引入 ./web-banner.mjs',
+    parsed.imports.some(item => item.specifier === './web-banner.ts'),
+    'web-harness.ts 必须引入 ./web-banner.ts',
   )
   const sf = ts.createSourceFile('web-harness.mjs', src, ts.ScriptTarget.Latest, true)
   let callsWait = false
@@ -119,6 +119,6 @@ test('EXP-056/057 waitForWebBanner + bootWeb：子进程 error 事件洁净拒�
   assert.equal(activeTimeoutCount(), before, 'error 路径必须清零 timer')
   assert.equal(child.listenerCount('error'), 0, 'error 监听必须摘除')
 
-  const src = readFileSync(join(ROOT, 'checks/lib/shared/web-harness.mjs'), 'utf8')
+  const src = readFileSync(join(ROOT, 'checks/lib/shared/web-harness.ts'), 'utf8')
   assert.match(src, /catch\s*\(/, 'bootWeb 等待横幅失败时必须捕获并终止已派生 child 进程')
 })

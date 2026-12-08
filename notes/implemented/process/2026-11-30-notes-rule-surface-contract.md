@@ -80,4 +80,4 @@ Status: implemented
 
 ## Related
 
-- 承接面 = [c-notes.mjs](../../../checks/verify/gates/c-notes.mjs)（`note-format` / `note-owner`）；收件 owner = [notes/README](../../README.md#何时写一篇)。
+- 承接面 = [c-notes.mjs](../../../checks/verify/gates/c-notes.ts)（`note-format` / `note-owner`）；收件 owner = [notes/README](../../README.md#何时写一篇)。

@@ -17,7 +17,7 @@
 | `vendor/` | vendor **源码**契约（组合层 Loader、设置 schema） | 不在默认 glob；跑 `pnpm test:vendor`（根 tsconfig 源映射，fresh clone 无 vendor 构建可跑） |
 | `fixtures/` | 构造样本与冻结录制语料 | 测试/smoke 消费；taxonomy = [fixtures/README](fixtures/README.md) |
 
-- **命名与归域**：域内文件名 = 被测模块名 + `.spec.ts`（如 `run/shared/run-state.spec.ts` ↔ `checks/lib/shared/run-state.mjs`）；checks 用 `<owner>/<check>.test.ts`。
+- **命名与归域**：域内文件名 = 被测模块名 + `.spec.ts`（如 `run/shared/run-state.spec.ts` ↔ `checks/lib/shared/run-state.ts`）；checks 用 `<owner>/<check>.test.ts`。
   一文件测多个面按**主语**归域，跨域合同放 `contracts/`——pack `src/lib` 的 run 族折算（journal-wire 类）归 `run/`，跨 `checks/lib` 与 pack 的驾驶舱数据面（method-presets 类）归 `cockpit/`；与 verify 门禁同源的双断言面（`pack/presets.spec` ↔ `role-list-sync`/`preset-structure`/`row-deps`/`pack-bundle-compat`）登记在该测试头注。
 - **owner 镜像（2026-11-15 run / 2026-11-18 checks）**：`run/<owner>/` 与 `checks/<owner>/` 都与 `checks/lib/<owner>/` 同名，根层零平铺；`run/` 收 run owners，`checks/` 只收 `analyze`/`channel`/`harness`/`repo`/`shared`/`test-infra`（`gates`/`probes` 回归属 `tests/run`）。
   checks 落点规则：单 owner 依赖 → 该 owner；2+ owner → `shared/`；无 `checks/lib` 依赖的仓库级合同 → `repo/`。索引 = [INDEX.generated.md](INDEX.generated.md)（对账 [test-index](checks/test-infra/test-index.test.ts)、契约 [test-owner-mirror](checks/shared/test-owner-mirror.test.ts)）。
@@ -32,7 +32,7 @@
   消费。原始运行日志、报告与抓取证据归 `runtime/smoke-workspace/`、`research-workspace/` 的
   `drt_*`/`archive/`，夹具不自动进入默认测试 glob；
 - 真模型/浏览器/网络/子进程检查走独立 smoke；默认回归无凭据可跑。`layering` 守卫五件套 =
-  提及级禁物 + 解析级调用（[lib/keyless-imports](../checks/lib/test-infra/keyless-imports.mjs)——夹具
+  提及级禁物 + 解析级调用（[lib/keyless-imports](../checks/lib/test-infra/keyless-imports.ts)——夹具
   字符串不咬）+ import 闭包图（传递引入也红；从 `checks/` 树只许 import `lib/`，pack
   `src/lib` 纯件另由闭包图背书）+ 命令钉 + 有家句。违规样本只住 `fixtures/`，不回头污染域。
 

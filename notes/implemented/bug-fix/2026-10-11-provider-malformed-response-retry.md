@@ -66,7 +66,7 @@ Status: implemented
 
 - 根因改判与事故复盘快照：[2026-10-13-llm-stream-malformed-storm](../../archived/bug-fix/2026-10-13-llm-stream-malformed-storm.md)——2026-10-13 复盘把根因改判为上游 CDN/链路，BUG-022 已归档；本重试配置保留为第二道缓解。
 
-- Owner: [b-pack.mjs](../../../checks/verify/gates/b-pack.mjs) — Hosts row-deps: a bundle row naming a package must add its peer dependency.
+- Owner: [b-pack.mjs](../../../checks/verify/gates/b-pack.ts) — Hosts row-deps: a bundle row naming a package must add its peer dependency.
 
 ## Consequences
 

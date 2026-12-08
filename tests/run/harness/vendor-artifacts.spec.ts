@@ -8,7 +8,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { join, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { assertVendorArtifacts, ARTIFACT_REMEDY, REPRESENTATIVE_ARTIFACTS, defaultRoot } from '../../../checks/lib/harness/vendor-artifacts.mjs'
+import { assertVendorArtifacts, ARTIFACT_REMEDY, REPRESENTATIVE_ARTIFACTS, defaultRoot } from '../../../checks/lib/harness/vendor-artifacts.ts'
 
 const FIX = join(dirname(fileURLToPath(import.meta.url)), '..', '..', 'fixtures', 'vendor-artifacts')
 

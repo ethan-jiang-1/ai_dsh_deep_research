@@ -1,4 +1,4 @@
-// note-paths 回归 — Agent Note 现在时段路径合同的 keyless 断言；判据核心 = checks/lib/repo/note-paths.mjs。
+// note-paths 回归 — Agent Note 现在时段路径合同的 keyless 断言；判据核心 = checks/lib/repo/note-paths.ts。
 //
 // 覆盖边界（每个被纳入 / 被排除的形态各一条；负例即反证记录）：
 //   纳入：Problem / Decision / Consequences / bespoke 决策节 / 残余风险 里的反引号路径必须可解析；
@@ -10,7 +10,7 @@ import assert from 'node:assert/strict'
 import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { loadRedirectMap, notePathProblems, pathExistsForDoc } from '../../../checks/lib/repo/note-paths.mjs'
+import { loadRedirectMap, notePathProblems, pathExistsForDoc } from '../../../checks/lib/repo/note-paths.ts'
 
 const HEAD = '# Agent Note: x\n\nStatus: implemented\n\n'
 function fixture(build: (root: string) => void): string {
@@ -87,7 +87,7 @@ test('搬家簿：终点在盘上即解析并计入 ledgerHits；退役根文件
       { from: 'scripts/lib/old.mjs', to: 'checks/lib/new.mjs', reason: 'x' },
     ] }))
   })
-  const map = loadRedirectMap(ledger) as Map<string, string>
+  const map = loadRedirectMap(ledger)
   const ok = notePathProblems({ root, files: [note('## Decision\n读 `scripts/lib/old.mjs`。')], redirectMap: map })
   assert.deepEqual(ok.problems, [])
   assert.equal(ok.stats.ledgerHits, 1)

@@ -17,7 +17,7 @@ import { fileURLToPath } from 'node:url'
 import { genericFiles, manualT0 } from '../handbook-surface-helpers.ts'
 import { PACK, loadPreset, loadWorker } from '../preset-helpers.ts'
 import { manualTextForPreset } from '../../../packages/deep-research-pack/src/content/manual-filter.ts'
-import { presetRoles } from '../../../checks/lib/shared/roles.mjs'
+import { presetRoles } from '../../../checks/lib/shared/roles.ts'
 import {
   estimateFixedDensity,
   LEAD_PERSONA_MAX_BYTES,
@@ -31,7 +31,7 @@ import {
   T0_MAX_BYTES,
   T0_MAX_TOKENS,
   T0_TRIGGER_CHARS,
-} from '../../../checks/lib/repo/content-budget.mjs'
+} from '../../../checks/lib/repo/content-budget.ts'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..')
 

@@ -56,7 +56,7 @@ Status: implemented
 - **绿证（修复后实跑）**：同一命令 10/10 绿（guards ①–⑥ + permission-surface ①–④）；
   `tests/pack/contract/*.spec.mjs` 全绿；`pnpm typecheck` 0 error；`pnpm lint` 0 warning / 0 error；
   `pnpm docs:gen` 后 `pnpm verify` 见下。
-- **overlay 同源**：`node tools/record/render-overlay.mjs` 重渲染（replace 块直读 pack patch），
+- **overlay 同源**：`node tools/record/render-overlay.ts` 重渲染（replace 块直读 pack patch），
   `overlay-fresh` 门禁绿——源码域通道与安装形态拿到同一张权限表。
 - **未跑（如实分列）**：真模型档（`l4-lite.e2e` / `client-hitl.entry`）与 `preset.e2e` 真挂载本轮
   未重跑；本轮不改变 persona / 工具行，只改 replace 行与 Host 守卫。L1 已在同日修复前实跑绿

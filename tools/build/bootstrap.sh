@@ -3,7 +3,7 @@
 #
 # 做的事：Node/pnpm/git 检查 → vendor submodule → pnpm install → vendor 构建 → env.sh →
 # 凭据/端口工具检查 → 打印本次隔离根/profile/port/state。它不启动 web；启动用
-# `node tools/channel/run-driver.mjs up --bootstrap`（或 `bash tools/channel/boot-run.sh`）。
+# `node tools/channel/run-driver.ts up --bootstrap`（或 `bash tools/channel/boot-run.sh`）。
 #
 # 多实例：DSH_DEV_HOME（隔离 home）、DSH_RUN_PROFILE、DSH_RUN_PORT、DSH_RUN_STATE_DIR。
 # 离线：Playwright MCP 需 npx 首次拉取（DSH 0.2.2 已原生内置 Agent Teams，无需额外团队层）；本脚本不伪装离线可用。
@@ -63,7 +63,7 @@ else
 fi
 
 # ④ vendor 构建产物（0.1.7 起启动依赖）
-if node "$ROOT/checks/lib/harness/vendor-artifacts.mjs" >/dev/null 2>&1; then
+if node "$ROOT/checks/lib/harness/vendor-artifacts.ts" >/dev/null 2>&1; then
   ok "vendor 构建产物在场"
 elif [ "$MODE" = check ]; then
   would "bash tools/build/vendor-build.sh（vendor 产物缺席）"
@@ -125,11 +125,11 @@ _check_profile="${DSH_RUN_PROFILE:-deep-research}"
 if [ -f "$DSH_HOME/profiles/${_check_profile}/package.json" ]; then
   ok "profile ${_check_profile} 已装配"
 else
-  echo "note profile ${_check_profile} 尚未装配（源码通道由 run-driver.mjs up 自动补装；直接运行 doctor.mjs 前需先装配）"
+  echo "note profile ${_check_profile} 尚未装配（源码通道由 run-driver.ts up 自动补装；直接运行 doctor.mjs 前需先装配）"
 fi
 echo "note DSH 0.2.2 已原生内置 Agent Teams（无需额外团队层）；Playwright MCP 首次需 npx 拉取——离线环境先预置"
 if [ "$missing" -gt 0 ]; then
   echo "bootstrap: $missing 项未就绪（见上）" >&2
   exit 1
 fi
-echo "bootstrap: 就绪；启动：node tools/channel/run-driver.mjs up --bootstrap"
+echo "bootstrap: 就绪；启动：node tools/channel/run-driver.ts up --bootstrap"

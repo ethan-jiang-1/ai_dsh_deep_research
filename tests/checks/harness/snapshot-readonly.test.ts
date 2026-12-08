@@ -5,7 +5,7 @@
 //   `--update-workspace-expected`（2026-11-30，vendor workspace.final 落地）是**独立 oracle** 的唯一写入口：
 //   `--update-expected` 只刷 ui 渲染金标准、**不碰** workspace.expected（vendor：record/refresh 不重写它）。
 //
-// 判据核 = `checks/lib/harness/snapshot-mode.mjs`（纯函数）；本文件直测它，smoke 壳只消费。
+// 判据核 = `checks/lib/harness/snapshot-mode.ts`（纯函数）；本文件直测它，smoke 壳只消费。
 // CLI 行为已实测：双 flag → exit 2；`DSH_SNAPSHOT=record` → exit 2；
 // `DSH_SNAPSHOT=replay --update-expected` → exit 2。真跑一次不改盘留给 W1-2 的 CI job。
 //
@@ -15,7 +15,7 @@
 // 负例留证 2026-11-30：去掉 `updateWorkspaceExpected && whyMissing` 分支 → 「独立 oracle 无理由不得重写」用例红；还原 → 绿。
 import { test } from 'vitest'
 import assert from 'node:assert/strict'
-import { resolveSnapshotMode } from '../../../checks/lib/harness/snapshot-mode.mjs'
+import { resolveSnapshotMode } from '../../../checks/lib/harness/snapshot-mode.ts'
 
 const mode = (argv: string[], env: Record<string, string | undefined> = {}) => resolveSnapshotMode({ argv, env })
 const NONE = { updateExpected: false, updateWorkspaceExpected: false, refreshSidecars: false }

@@ -13,10 +13,10 @@ import assert from 'node:assert/strict'
 import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { basename, dirname, join } from 'node:path'
-import { hitl2ReplyInLogs, presentedInLogs, scanWitnessLogs } from '../../../checks/lib/shared/node-gate-session-gates.mjs'
-import { hitl2RowGate, isHitl2Mention, presentGate } from '../../../checks/lib/shared/node-gate-session-gates.mjs'
+import { hitl2ReplyInLogs, presentedInLogs, scanWitnessLogs } from '../../../checks/lib/shared/node-gate-session-gates.ts'
+import { hitl2RowGate, isHitl2Mention, presentGate } from '../../../checks/lib/shared/node-gate-session-gates.ts'
 import { deriveAnchors } from '../../../packages/deep-research-pack/src/lib/events/hitl-fold.ts'
-import { closingProvenanceRow } from '../../../checks/lib/shared/hitl-provenance.mjs'
+import { closingProvenanceRow } from '../../../checks/lib/shared/hitl-provenance.ts'
 
 const makeRoot = (tag: string) => {
   const base = realpathSync(tmpdir())
@@ -229,6 +229,7 @@ test('hitl2RowGate：整数契约（created 为下界）下答复链 PASS；早�
     const oldSessions = writeSession(dirOld, [bind(), ask(), reply('按现稿定稿（Recommended）', Date.parse('2026-10-01T10:00:00+08:00'))])
     const red = hitl2RowGate(b, oldSessions)
     assert.equal(red.gate.status, 'RED')
+    assert.ok(red.gate.detail !== undefined)
     assert.match(red.gate.detail, /HITL2|答复|见证/)
   } finally { cleanup(); cleanupOld() }
 })
@@ -281,12 +282,14 @@ test('旧场（无 run.md）：文本行不给 PASS，证据缺席 = UNATTESTED'
     writeFileSync(join(b, 'final', 'v1.md'), '# v1\n')
     const r = hitl2RowGate(b, join(dir, 'nope'))
     assert.equal(r.gate.status, 'UNATTESTED')
+    assert.ok(r.gate.detail !== undefined)
     assert.match(r.gate.detail, /无 run.md|证据/)
 
     // run.md 在场而纪元非法 = 没有下界：RED（与旧场两条路径分开）
     writeFileSync(join(b, 'run.md'), '# Run\n\n- phase: delivery\n')
     const red = hitl2RowGate(b, join(dir, 'nope'))
     assert.equal(red.gate.status, 'RED')
+    assert.ok(red.gate.detail !== undefined)
     assert.match(red.gate.detail, /纪元|下界/)
   } finally { cleanup() }
 })
@@ -298,6 +301,7 @@ test('hitl2RowGate：timed ask 的 tool/result 答复也算 callId 绑定见证�
     const sessions = writeSession(dir, [bind(), ask(), askResult()])
     const r = hitl2RowGate(b, sessions)
     assert.equal(r.gate.status, 'PASS', r.gate.detail)
+    assert.ok(r.gate.detail !== undefined)
     assert.match(r.gate.detail, /ask1/)
   } finally { cleanup() }
 })
@@ -339,6 +343,7 @@ test('BUG-075 HITL2：未决措辞不否决真实答复——最新 ask 已答�
     const sessions = writeSession(dir, [bind(), ask(), reply()])
     const r = hitl2RowGate(b, sessions)
     assert.equal(r.gate.status, 'PASS', JSON.stringify(r.gate))
+    assert.ok(r.gate.detail !== undefined)
     assert.match(r.gate.detail, /ask1/)
   } finally { cleanup() }
 })
@@ -362,6 +367,7 @@ test('BUG-075 HITL2：最新 ask 未答复时，更早 ask 的答复不得放行
     const sessions = writeSession(dir, [bind(), ask(T), reply('按现稿定稿（Recommended）', T + 60_000), ask2])
     const r = hitl2RowGate(b, sessions)
     assert.equal(r.gate.status, 'RED', JSON.stringify(r.gate))
+    assert.ok(r.gate.detail !== undefined)
     assert.match(r.gate.detail, /ask2|最新/)
   } finally { cleanup() }
 })
@@ -375,6 +381,7 @@ test('BUG-075 HITL2：最新 ask 已答复 → PASS（旧答复不再夺权）',
     const sessions = writeSession(dir, [bind(), ask(T), reply('按现稿定稿（Recommended）', T + 60_000), ask2, reply2])
     const r = hitl2RowGate(b, sessions)
     assert.equal(r.gate.status, 'PASS', JSON.stringify(r.gate))
+    assert.ok(r.gate.detail !== undefined)
     assert.match(r.gate.detail, /ask2/)
   } finally { cleanup() }
 })
@@ -389,6 +396,7 @@ test('BUG-134 门③绑定只看真实路径字段：content 提及别的 bundle
     const sessions = writeSession(dir, [mention, ask('b'), reply()])
     const red = hitl2RowGate(b, sessions)
     assert.equal(red.gate.status, 'RED', JSON.stringify(red.gate))
+    assert.ok(red.gate.detail !== undefined)
     assert.match(red.gate.detail, /绑定|会话|HITL2/)
     // 对照组：真实写 drt_b 路径仍 PASS
     const sessions2 = writeSessionAt(dir, [bind('b'), ask('b'), reply()])
@@ -446,6 +454,7 @@ test('BUG-149 行文措辞不改变决策：pending 与 decision 词同判（事
     const unansweredSessions = writeSessionAt(dir, [bind('y'), ask('y')], { name: 'session-y.jsonl' })
     const red = hitl2RowGate(unanswered, unansweredSessions)
     assert.equal(red.gate.status, 'RED', JSON.stringify(red.gate))
+    assert.ok(red.gate.detail !== undefined)
     assert.match(red.gate.detail, /callId 绑定|答复|G8/)
   } finally { cleanup() }
 })

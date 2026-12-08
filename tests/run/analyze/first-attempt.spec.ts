@@ -1,8 +1,8 @@
 // first-attempt.spec.mjs — 穿透 Retry-Masking 的首次尝试指标与 dsh-session-stats 口径回归。
 import { test } from 'vitest'
 import assert from 'node:assert/strict'
-import { summarizeFirstAttempt } from '../../../checks/lib/analyze/first-attempt.mjs'
-import { analyzeTrajectory, formatTrajectoryReport } from '../../../checks/lib/analyze/run-trajectory-core.mjs'
+import { summarizeFirstAttempt } from '../../../checks/lib/analyze/first-attempt.ts'
+import { analyzeTrajectory, formatTrajectoryReport } from '../../../checks/lib/analyze/run-trajectory-core.ts'
 
 test('first-attempt ①：穿透写后重修与 URL 重试假象（终态全绿 ≠ 首次一次成型，含真实 DSH v4 tool/result + user/message guard 形状）', () => {
   const events = [

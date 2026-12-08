@@ -12,7 +12,7 @@ import assert from 'node:assert/strict'
 import { readFileSync, readdirSync } from 'node:fs'
 import { join, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { parseWorkflow, executedSmokeFiles } from '../../../checks/lib/test-infra/ci-workflow.mjs'
+import { parseWorkflow, executedSmokeFiles } from '../../../checks/lib/test-infra/ci-workflow.ts'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..')
 const TEXT = readFileSync(join(ROOT, '.github', 'workflows', 'ci.yml'), 'utf8')
@@ -45,7 +45,7 @@ test('CI 聚合：all-checks-passed 覆盖全部其它 job，且 skipped 判红'
   const others = JOB_IDS.filter(name => name !== 'all-checks-passed').sort()
   const aggregate = JOB_BY_ID.get('all-checks-passed')
   assert.ok(aggregate !== undefined, '缺 all-checks-passed 作业')
-  const needs = [...aggregate.needs].sort()
+  const needs = [...aggregate.needs].sort((a, b) => a.localeCompare(b))
   assert.deepEqual(needs, others, `聚合 needs 与 job 清单不一致：needs=${needs.join(', ')}；jobs=${others.join(', ')}`)
   const checkTexts = [aggregate.if ?? '', ...aggregate.steps.map(step => `${step.if ?? ''}\n${step.run ?? ''}`)].join('\n')
   assert.match(checkTexts, /contains\(needs\.\*\.result,\s*'skipped'\)/, '聚合失败条件必须含 skipped——job 级 if 跳过的 check 会显示 success')
@@ -57,14 +57,14 @@ test('重冒烟：在 ci.yml 或 nightly.yml 里按正确参数执行（snapshot
   // 2026-11-16 频率分层：慢证据进 nightly；但两条重冒烟必须至少在一个 CI 工作流里执行。
   const executed = new Set([...executedSmokeFiles(TEXT), ...executedSmokeFiles(NIGHTLY_TEXT)])
   const jobs = new Map([...JOB_BY_ID, ...NIGHTLY_JOB_BY_ID])
-  for (const file of ['client-load.entry.mjs', 'snapshot-replay.entry.mjs']) {
+  for (const file of ['client-load.entry.ts', 'snapshot-replay.entry.ts']) {
     assert.ok(executed.has(file), `${file} 必须至少在一个 CI 工作流里执行（不许无声消失）`)
-    const jobId = file === 'snapshot-replay.entry.mjs' ? 'snapshot-replay' : 'client-load'
+    const jobId = file === 'snapshot-replay.entry.ts' ? 'snapshot-replay' : 'client-load'
     const job = jobs.get(jobId)
     assert.ok(job, `执行 ${file} 但没有 ${jobId} job`)
     const runs = job.steps.map(step => step.run ?? '').join('\n')
     assert.ok(runs.includes(file), `${jobId} job 没跑 ${file}`)
-    if (file === 'snapshot-replay.entry.mjs') {
+    if (file === 'snapshot-replay.entry.ts') {
       assert.match(runs, /--read-only/, 'snapshot 在 CI 时必须只读')
       assert.match(runs, /--layers a,b,c\b/, 'snapshot 在 nightly 时必须跑完整 A/B/C 三层')
     }

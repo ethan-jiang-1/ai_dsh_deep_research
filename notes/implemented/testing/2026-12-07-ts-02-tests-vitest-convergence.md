@@ -19,7 +19,7 @@ Status: implemented
    - 将全仓测试与测试夹具全量迁移为 `.ts`/`.tsx` 并接入 Vitest API，下线 CSS runtime hook 及 `checkJs` 基线棘轮与临时 `.mjs` 例外；
    - 建立解决方案根 `tsconfig.json` 与双面严格测试配置 [tsconfig.tests.json](../../../tsconfig.tests.json)（Host）及 [tsconfig.tests.client.json](../../../tsconfig.tests.client.json)（Client），在 [研究图类型定义](../../../packages/deep-research-pack/src/client/research-graph/types.ts) 补齐类型声明后实现全测试树 `tsc` 零报错。
 3. **Oxlint 类型感知检查与基线收窄**：在 [.oxlintrc.json](../../../.oxlintrc.json) 对 `tests/**/*.{ts,tsx}` 启用 type-aware 规则（仅对少数 vendor 对齐测试保留局部放行），将 [checks/no-unknown-casts-baseline.json](../../../checks/no-unknown-casts-baseline.json) 从 13 条收窄并锁定至 7 条（由 [no-unknown-casts.test.ts](../../../tests/checks/repo/no-unknown-casts.test.ts) 断言），同时修正暴露的静态分析与文档一致性问题。
-4. **门禁与合同同步**：收紧测试命名与后缀门禁（[test-placement.mjs](../../../checks/lib/repo/test-placement.mjs)、[test-placement.test.ts](../../../tests/checks/repo/test-placement.test.ts)、[test-lanes.test.ts](../../../tests/checks/shared/test-lanes.test.ts)、[f-repo.mjs](../../../checks/verify/gates/f-repo.mjs)、[gates-cases.mjs](../../../checks/lib/harness/gates-cases.mjs)），仅允许 `.spec.{ts,tsx}`、`.test.ts`、`.vendor.spec.ts` 与 `-helpers.{ts,tsx}`，封堵 `.mjs` 回流并补充负例测试；同步更新 [docs/testing.md](../../../docs/testing.md)、[docs/contracts/code-discipline.md](../../../docs/contracts/code-discipline.md)、[docs/guides/dev-loop.md](../../../docs/guides/dev-loop.md) 及相关参考账本。
+4. **门禁与合同同步**：收紧测试命名与后缀门禁（[test-placement.mjs](../../../checks/lib/repo/test-placement.ts)、[test-placement.test.ts](../../../tests/checks/repo/test-placement.test.ts)、[test-lanes.test.ts](../../../tests/checks/shared/test-lanes.test.ts)、[f-repo.mjs](../../../checks/verify/gates/f-repo.ts)、[gates-cases.mjs](../../../checks/lib/harness/gates-cases.ts)），仅允许 `.spec.{ts,tsx}`、`.test.ts`、`.vendor.spec.ts` 与 `-helpers.{ts,tsx}`，封堵 `.mjs` 回流并补充负例测试；同步更新 [docs/testing.md](../../../docs/testing.md)、[docs/contracts/code-discipline.md](../../../docs/contracts/code-discipline.md)、[docs/guides/dev-loop.md](../../../docs/guides/dev-loop.md) 及相关参考账本。
 
 ## Alternatives considered
 
@@ -34,12 +34,12 @@ Status: implemented
 ## Verification
 
 在提交 `37bd0abd`（Wave 3A）实跑通过：
-- `pnpm build && node tools/release/export-dist.mjs`：通过（92 tarball 条目，705 文件）。
+- `pnpm build && node tools/release/export-dist.ts`：通过（92 tarball 条目，705 文件）。
 - `pnpm typecheck`：通过（0 报错）。
 - `pnpm lint` 与 `pnpm lint:type-aware`：均 0 warning / 0 error（565 文件 204 规则）。
 - `pnpm test:spec`（270 文件 / 2,297 用例）、`pnpm test:checks`（79 文件 / 364 用例）、`pnpm test:vendor`（6 文件 / 16 用例）：合计 2,677 用例全绿，0 跳过。
 - `pnpm verify`：63/63 门禁通过（`md-links` 1164 ok、`notes` 330 ok、`align-ledger` 134 ok）；`pnpm docs:check`、`pnpm dup`（0 clones）、`pnpm release:check`、`pnpm test:coverage:src`（201/201 导入，line=91.55%、branch=82.39%、funcs=91.99%）均通过。
-- 冒烟：`node checks/smoke/pack.e2e.mjs`、`node checks/smoke/doctor.e2e.mjs`、`DSH_SMOKE_REAL=1 node checks/smoke/preset.e2e.mjs` 均 ALL PASS；定向门禁负例 `node checks/smoke/gates.e2e.mjs --gate=test-placement,guard-red-record` 通过（`gates.e2e: 全绿（--case/--gate 仅跑 9 个注入案例 + 1 个对照；其余未计）`）。
+- 冒烟：`node checks/smoke/pack.e2e.ts`、`node checks/smoke/doctor.e2e.ts`、`DSH_SMOKE_REAL=1 node checks/smoke/preset.e2e.ts` 均 ALL PASS；定向门禁负例 `node checks/smoke/gates.e2e.ts --gate=test-placement,guard-red-record` 通过（`gates.e2e: 全绿（--case/--gate 仅跑 9 个注入案例 + 1 个对照；其余未计）`）。
 
 ## Related
 

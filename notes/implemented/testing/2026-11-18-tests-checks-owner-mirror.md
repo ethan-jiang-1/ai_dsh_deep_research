@@ -50,7 +50,7 @@ Status: implemented
   `tests/checks/shared/zz-wrong-owner.test.mjs`（只依赖 repo 却住 shared）→ `test-owner-mirror`
   红；删除探针后恢复绿。
 - `pnpm test:checks`：251 pass / 0 fail（新 glob 收全 61 文件）；`pnpm test` 全绿；`pnpm verify`
-  全绿（md-links 368 条经重定向簿解析）；`node checks/smoke/gates.e2e.mjs` exit 0（157 个注入案例）。
+  全绿（md-links 368 条经重定向簿解析）；`node checks/smoke/gates.e2e.ts` exit 0（157 个注入案例）。
 - import 解析复核：61 个移动文件的所有相对 import 均解析到盘上（0 missing）。
 
 ## 残余风险与重议条件
@@ -59,7 +59,7 @@ Status: implemented
   「仓库级合同」拆成二级桶（例如 docs / release），但那会引入第三层，先看索引是否够用。
 - `analyze/`、`channel/` 目前各 1 件——owner 镜像保留单件目录；若单件目录 >2 个，重估是否合并进
   `shared/`（当前不做，避免破坏「单 owner → 该 owner」的机械规则）。
-- `checks/lib` owner 漂移 → 重跑 `node tools/record/render-test-index.mjs`；`test-owner-mirror` /
+- `checks/lib` owner 漂移 → 重跑 `node tools/record/render-test-index.ts`；`test-owner-mirror` /
   `test-placement` / `test-lanes` 会先红。
 - 重议触发：`tests/checks` 超过 80 个 test，或 「机制名 → 首跳」检索仍失败，或 owner 门禁误报率
   超过 10%。

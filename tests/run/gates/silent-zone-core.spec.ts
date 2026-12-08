@@ -1,6 +1,6 @@
 // silent-zone-core —— BUG-491 静默区播报审计判据核（两点交互纪律的机械面；先红后绿）。
 // 判据正本 = 研究手册 §交互纪律 + BUG-491 卡红谓词；断代/豁免/边界口径正本 =
-// checks/lib/gates/silent-zone-core.mjs 头注。夹具 = tests/fixtures/silent-zone/（真实会话线形
+// checks/lib/gates/silent-zone-core.ts 头注。夹具 = tests/fixtures/silent-zone/（真实会话线形
 // 最小化，assistant 文本逐字取自 BUG-491 会话 session-71b2cce3）。
 //
 // 负例留证 2026-12-01：BUG-491 守卫红配方（四条变异各实跑看红一次后还原）：
@@ -17,8 +17,8 @@ import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSy
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { auditSilentZone, silentZoneOfLog, SILENT_ZONE_CONTRACT_DATE } from '../../../checks/lib/gates/silent-zone-core.mjs'
-import { emptyOnUnreadableLogReader } from '../../../checks/lib/shared/node-gate-session-gates.mjs'
+import { auditSilentZone, silentZoneOfLog, SILENT_ZONE_CONTRACT_DATE } from '../../../checks/lib/gates/silent-zone-core.ts'
+import { emptyOnUnreadableLogReader } from '../../../checks/lib/shared/node-gate-session-gates.ts'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
 const SESSIONS = join(HERE, '..', '..', 'fixtures', 'silent-zone', 'sessions')

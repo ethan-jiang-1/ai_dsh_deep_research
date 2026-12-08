@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Private implementation library; public starts go through start-channel.mjs.
+# Private implementation library; public starts go through start-channel.ts.
 if [ "${BASH_SOURCE[0]}" = "$0" ]; then
   echo "boot-run-body: private library; use bash tools/channel/boot-run.sh" >&2
   exit 2
@@ -14,7 +14,7 @@ runBootBody() {
 # ⓪ vendor 构建产物自检（RFC vendor-build-guard，2026-09-25）：0.1.7 起启动依赖构建
 #    产物，缺失时启动深处报错隐晦（typert-loader / client-modules）——提前拦成一行 remedy。
 #    这是 boot 面护栏；L0 门禁刻意不依赖构建产物（新 clone 未构建时 verify 仍应秒级绿）。
-node "$ROOT/checks/lib/harness/vendor-artifacts.mjs"
+node "$ROOT/checks/lib/harness/vendor-artifacts.ts"
 
 PROFILE="${DSH_RUN_PROFILE:-deep-research}"
 # Non-default profile starts skip the mirror drift check (stale plugin would silently load, BUG-243):
@@ -59,8 +59,8 @@ RUNTMP="$STATE_DIR/run-pack"
 #   tsdown 横幅混进 stdout 污染 --json 载荷 → 下游 JSON.parse 抛错 → 漂移检测整条崩掉。
 shipped_list() {
   local fp shipped
-  fp="$(node "$ROOT/checks/lib/channel/channel-cache.mjs" fingerprint "$PACKDIR")"
-  shipped="$(node "$ROOT/checks/lib/channel/channel-cache.mjs" read "$STATE_DIR/pack-shipped.json" "$fp" 2>/dev/null || true)"
+  fp="$(node "$ROOT/checks/lib/channel/channel-cache.ts" fingerprint "$PACKDIR")"
+  shipped="$(node "$ROOT/checks/lib/channel/channel-cache.ts" read "$STATE_DIR/pack-shipped.json" "$fp" 2>/dev/null || true)"
   if [ -z "$shipped" ]; then
     shipped="$(cd "$PACKDIR" && npm pack --dry-run --json --ignore-scripts --cache "$STATE_DIR/npm-cache" 2>/dev/null | node -e '
       let s = ""; process.stdin.on("data", (d) => (s += d)).on("end", () => {
@@ -70,7 +70,7 @@ shipped_list() {
     ')"
     [ -n "$shipped" ] || { echo "boot-run: 漂移检测拿不到 pack 发布清单（npm pack --dry-run 失败）" >&2; exit 1; }
     printf '%s\n' "$shipped" | node --input-type=module -e '
-      import { writeJsonAtomic } from "./checks/lib/channel/channel-cache.mjs";
+      import { writeJsonAtomic } from "./checks/lib/channel/channel-cache.ts";
       let text = "";
       process.stdin.setEncoding("utf8");
       process.stdin.on("data", chunk => { text += chunk; });
@@ -117,7 +117,7 @@ drift_check() {
 # BUG-435 恢复快路径：client/文档漂移的原子就地同步（不重启、不换 token）。
 # 机制依据 = vendor client-hmr node 半（500ms stat-poll → clientModules.rebuilt 热载 client
 # 产物）；host 运行时文件 boot 时装载并缓存于进程，同步盘上文件不更新加载面——混入 host
-# 漂移即拒绝（须重建）。分类判据正本 = checks/lib/channel/mirror-sync.mjs（契约测试钉住）。
+# 漂移即拒绝（须重建）。分类判据正本 = checks/lib/channel/mirror-sync.ts（契约测试钉住）。
 # 不取启动锁（服务生命期持有 home 锁，取锁的 sync 永远进不来）；只写漂移的 client/文档文件。
 sync_mirror() {
   local rel mirror shipped host_rels rc
@@ -133,7 +133,7 @@ sync_mirror() {
     echo "boot-run: 镜像与 pack 源一致，无需同步"
     return 0
   fi
-  if host_rels="$(printf '%s\n' "${drift_rels[@]}" | node "$ROOT/checks/lib/channel/mirror-sync.mjs" "$PACKDIR")"; then
+  if host_rels="$(printf '%s\n' "${drift_rels[@]}" | node "$ROOT/checks/lib/channel/mirror-sync.ts" "$PACKDIR")"; then
     : # 无 host 漂移 → 全部可就地同步
   else
     rc=$?
@@ -196,7 +196,7 @@ fi
 # 残余进程仍持有 <DSH_HOME>/sessions/**/session.lock，新起 web 一发消息就会在浏览器撞出
 # 「当前会话已被占用」，提前报出持锁 PID/端口/sessionId 与人手停止命令。
 if [ "${1:-}" != "--drift-check" ] && [ "${1:-}" != "--prepare-profile" ]; then
-  node "$ROOT/tools/channel/check-session-locks.mjs" --home "$DSH_HOME" --state "$STATE_DIR"
+  node "$ROOT/tools/channel/check-session-locks.ts" --home "$DSH_HOME" --state "$STATE_DIR"
 fi
 
 # runtime 选择（2026-11-05 加速）：默认 vendor **构建产物** lib/bin.js（同一 pin 源码编译，≈3s 启动）；
@@ -318,7 +318,7 @@ MCPROW
       cat <<DIAGROW
     # BEGIN dev-tab-diag-block
     - id: dev-tab-diag
-      name: '$ROOT/tools/channel/dev-tab-diag/index.mjs'
+      name: '$ROOT/tools/channel/dev-tab-diag/index.ts'
       config:
         tag: dr
         logPath: '$STATE_DIR/dev-blackbox.jsonl'
@@ -374,7 +374,7 @@ fi
 # HITL 等待横幅（⏳ 等你拍板）、web GUI deep-link（token 读自下方 tee 的 web.log）。
 DASH_OUT="$STATE_DIR/dashboard.html"
 mkdir -p "$(dirname "$DASH_OUT")"
-node --import tsx/esm "$ROOT/probes/analyze/run-dashboard.mjs" --latest \
+node --import tsx/esm "$ROOT/probes/analyze/run-dashboard.ts" --latest \
   --out "$DASH_OUT" --watch --interval 5 &
 DASH_PID=$!
 # The supervisor owns the process group and ownership; reap the dashboard on exit.

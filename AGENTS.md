@@ -27,10 +27,10 @@ DSH Deep Research 插件：唯一自写包 [`packages/deep-research-pack`](packa
 | [`notes/`](notes/AGENTS.md) | 开发记忆与决策理由：`proposed/`（需评审 RFC）→ `implemented/`（活决定）→ `archived/`（冻结，含事故复盘）；`rejected/`（否决+重启条件） |
 | [`_backlog/`](_backlog/AGENTS.md) | 问题澄清与证据池：`issues/`、`bugs/`、`research/`、`methods/`、[`triggers.md`](_backlog/triggers.md)、`_archived/`（手册 = [_backlog/README.md](_backlog/README.md)） |
 | [`.agents/skills/`](.agents/skills/) | 仓级开发技能（换 pin / 加角色 / 写门禁 / 跑 run / 改轨道 / 交付自审 / 用探针 / 复现故障），命中 description 先读 `SKILL.md` 全文 |
-| [`checks/`](checks/AGENTS.md) | **judge** 裁决面：`verify/`、`smoke/`（`*.e2e.mjs` / `*.entry.mjs`）、`run-gates/`、`release/`（`release-check`）；非面支撑 = `lib/`、`test/`、配置 JSON（索引 = [checks/README.md](checks/README.md)） |
+| [`checks/`](checks/AGENTS.md) | **judge** 裁决面：`verify/`、`smoke/`（`*.e2e.ts` / `*.entry.ts`）、`run-gates/`、`release/`（`release-check`）；非面支撑 = `lib/`、`test/`、配置 JSON（索引 = [checks/README.md](checks/README.md)） |
 | [`probes/`](probes/README.md) | **show** 证据面：`behavior/`、`browser/`、`analyze/` 与 `stream/` 预载仪器（索引 = [`probes/INDEX.generated.md`](probes/INDEX.generated.md)，指南 = [probe-playbook.md](docs/guides/probe-playbook.md)） |
 | [`tools/`](tools/README.md) | **operate** 运维面：`channel/`、`build/`、`record/`、`release/`、`clean/`、`hooks/`（`pre-commit` = judge 例外）与 `env.sh` |
-| [`tests/`](tests/AGENTS.md) | **oracle** 回归层（keyless `node:test`：`*.spec.mjs` + `tests/checks/*/*.test.mjs`；layering 五件套守卫；索引 = [`tests/INDEX.generated.md`](tests/INDEX.generated.md)） |
+| [`tests/`](tests/AGENTS.md) | **oracle** 回归层（keyless Vitest 4：`*.spec.{ts,tsx}` + `tests/checks/*/*.test.ts`；layering 五件套守卫；索引 = [`tests/INDEX.generated.md`](tests/INDEX.generated.md)） |
 | [`snapshots/`](snapshots/README.md) | 场景证据层：录制会话与 `snapshot.json`（消费 = `snapshot-replay.entry`） |
 | `research-workspace/` | dev 工作区实例（角色会话 cwd；用户工作区 = 任意目录；gitignored 整树占位，不入库——边界 = [git-boundary.md](docs/contracts/git-boundary.md)）：`method-library.md`、`drt_<slug>/`、`archive/`、`_abandoned/`、`drafts/` |
 | `vendor/dsh/` | pinned submodule（tag `dsh-v0.2.2-rc.5` @ `9c2670d3bc`，**绝对只读铁律**；仅人类显性要求下同步上游调整；机制唯一权威） |
@@ -46,7 +46,7 @@ DSH Deep Research 插件：唯一自写包 [`packages/deep-research-pack`](packa
 | 构建 vendor 产物 | `bash tools/build/vendor-build.sh` | L1 / L2 / `pnpm typecheck` / `pnpm dsh` / run 通道前置（L0 不需要；换 pin 加 `--clean`） |
 | L0 结构与回归 | `pnpm verify && pnpm test` | keyless，每次收尾必跑（`test` = `test:spec` + `test:checks`；`docs:gen` / `docs:check` 刷新参考生成物） |
 | 类型与静态检查 | `pnpm typecheck && pnpm lint && pnpm release:check` | `typecheck` 需 vendor 产物；`lint` 跑 oxlint；`release:check` 验版本/tag 一致性 |
-| 启动研究 run 通道 | `node tools/channel/run-driver.mjs up` | 自 `source`；固定次序 profile → `plugin add` → `dsh --profile` → 工作区；勿手起 `dsh`（操作 = [run-ops.md](docs/guides/run-ops.md)） |
+| 启动研究 run 通道 | `node tools/channel/run-driver.ts up` | 自 `source`；固定次序 profile → `plugin add` → `dsh --profile` → 工作区；勿手起 `dsh`（操作 = [run-ops.md](docs/guides/run-ops.md)） |
 
 **意图鉴别**：「启动/起一下/给我看看这个插件」= 上表那一行（本仓研究通道，一条命令出 URL，host 漂移自愈），不是 harness 的插件装卸面（`plugin_manager` / Cordis 插件技能管的是当前 profile 的插件条）；加载细节 = [running-a-research-run](.agents/skills/running-a-research-run/SKILL.md) §1。
 
@@ -56,7 +56,7 @@ DSH Deep Research 插件：唯一自写包 [`packages/deep-research-pack`](packa
 1. **`vendor/dsh/` 绝对只读铁律（最高宪章）**：`vendor/dsh/`（tag `dsh-v0.2.2-rc.5` @ `9c2670d3bc`）是唯一机制权威，**绝对不论如何不许碰 `vendor/dsh/` 任何文件或擅自更改其钉版**（`vendor-pin` / `vendor-clean` + pre-commit 写边界守卫把守）。
    对 `vendor/dsh/` 的任何调整**必须且只能**同时满足：① **人类提出确定性、显性化的明确要求**（严禁 Agent 自行决定调整、打补丁或擅用 `ALLOW_VENDOR_PIN_BUMP=1`）；② **唯一允许手段 = 同步官方上游 `https://github.com/deepseek-ai/deepseek-harness.git`**（[bumping-vendor-pin](.agents/skills/bumping-vendor-pin/SKILL.md)，严禁任何本地提交、fork 分叉、私有补丁或改指非上游源）。全局 `which dsh` 不作依据；仓外参考仓登记在 [docs/reference/external.md](docs/reference/external.md)。
 2. **双 home 隔离与凭据红线**：`source tools/env.sh` 把开发态锁进 `runtime/harness-home/`，不动日用 `~/.dsh`；永不提交凭据。
-   **keyless** = 无凭据可跑（含 `preset.e2e` 真挂载与 `release.entry --install-only`）；**真模型档**闭集正本 = [smoke-contract.test.mjs](tests/checks/shared/smoke-contract.test.ts)（`REAL_MODEL`），凭据配在 `runtime/harness-home/.credentials.yaml`（`DEEPSEEK_API_KEY` 同时服务 chat 与 web 搜索）。
+   **keyless** = 无凭据可跑（含 `preset.e2e` 真挂载与 `release.entry --install-only`）；**真模型档**闭集正本 = [smoke-contract.test.ts](tests/checks/shared/smoke-contract.test.ts)（`REAL_MODEL`），凭据配在 `runtime/harness-home/.credentials.yaml`（`DEEPSEEK_API_KEY` 同时服务 chat 与 web 搜索）。
 3. **全仓 ADR 二步找法与按需写 Note（一处事实一个家）**：开工查“选了什么 + 为何不选别的”一律走二步——① 读受影响域的 `docs/contracts/*.md` 或顶层合同（`docs/{architecture,testing,policy}.md`，原地 1 跳挂靠域内核心 `implemented/` 与全部 `notes/rejected/`）；② 扫 `notes/rejected/` 目录树 + 搜活跃 `notes/`（`.rgignore` 默认屏蔽 `archived/`）。只有承载持久决定理由的变更才**同一变更**写 Note 并原地挂链到所属活合同页（不设中央手写决策总表；机械/局部编辑豁免）；取代/复活核销与毕业改写见 [notes/AGENTS.md](notes/AGENTS.md)。
 4. **DSH 全局纪律与证据匹配**：全量逐源三态正本 = [docs/reference/discipline-matrix.md](docs/reference/discipline-matrix.md)（fail-loud · model-visible ⟺ logged · registrations are effects · plugins not loop changes · verify the world · 新门禁/契约测试先红后绿 · 未跑 ≠ 通过）。
    证据路由 = [dev-loop.md §2](docs/guides/dev-loop.md)，单点机制先看 [probes/](probes/README.md)，**命名即车道**（[testing.md §2.3](docs/testing.md)），研发宪章 = [CONTRIBUTING §Development charter](CONTRIBUTING.md#development-charter)。

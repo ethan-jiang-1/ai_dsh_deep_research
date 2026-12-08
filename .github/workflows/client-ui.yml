@@ -11,7 +11,7 @@ on:
       - 'packages/deep-research-pack/src/lib/**'
       - 'packages/deep-research-pack/package.json'
       - 'checks/smoke/client-load*'
-      - 'checks/lib/harness/viewport-geometry.mjs'
+      - 'checks/lib/harness/viewport-geometry.ts'
       - '.github/workflows/client-ui.yml'
   pull_request:
     branches: [master]
@@ -20,7 +20,7 @@ on:
       - 'packages/deep-research-pack/src/lib/**'
       - 'packages/deep-research-pack/package.json'
       - 'checks/smoke/client-load*'
-      - 'checks/lib/harness/viewport-geometry.mjs'
+      - 'checks/lib/harness/viewport-geometry.ts'
       - '.github/workflows/client-ui.yml'
   workflow_dispatch:
 
@@ -85,7 +85,7 @@ jobs:
         run: pnpm --dir vendor/dsh/packages/experimental/inspector exec playwright install --with-deps chromium
 
       - name: Client UI geometry oracle (seed fixture)
-        run: source tools/env.sh && node --import tsx/esm checks/smoke/client-load.entry.mjs --seed tests/fixtures/client-load-home --port 3109
+        run: source tools/env.sh && node --import tsx/esm checks/smoke/client-load.entry.ts --seed tests/fixtures/client-load-home --port 3109
 
       - name: Upload failure scene
         if: failure()

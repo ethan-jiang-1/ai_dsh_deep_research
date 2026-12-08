@@ -15,7 +15,7 @@ DSH `0.2.2-rc.5` 移除了实验包 `@deepseek-ai/dsh-experimental-agent-team-pr
 3. **版本门锁定 `0.4.0` + `engines.dsh: ">=0.2.2-rc.5 <=0.2.2"`**：严拒 `0.2.1` 与 `0.2.2-rc.4` 以下，平滑承接 `0.2.2-rc.5` → `0.2.2` 正式版，严拦 `0.2.3-alpha.1` 及以上（合同见 [docs/contracts/release.md](../../../docs/contracts/release.md)，边界测试见 [host-compat.spec.mjs](../../../tests/pack/contract/host-compat.spec.ts) 与 [version-range.spec.mjs](../../../tests/pack/scripts/version-range.spec.ts)）；同步退役 `@deepseek-ai/dsh-experimental-agent-team-profile`，实现单包安装。
 4. **写盘护栏与产品面净化**：在 `cordis.patch.yml` 显式保留 `fs-observation-policy`（`disabled: false`）保护多代理并发写 `drt_<slug>/`；禁用 `0.2.2` 新增全局 `skill-office`（`disabled: true`）同时保留 `office-kit` 右栏预览（出厂面契约见 [docs/contracts/client-ui.md](../../../docs/contracts/client-ui.md)）；在 `preset-surface.ts` 用 SlotCore `priority: -1` 仅遮蔽 `conversation.input.model.options` 的 `agent-team` 开关，保留 `ui-agent-team` 原生共享任务板。
 5. **Client 成员发现收敛至 `subagentCatalog` + `useSessionStatus` / `subagentTiming`**：抽象纯函数核 `src/lib/events/team-members.ts`（单测见 [team-members.spec.mjs](../../../tests/cockpit/lib/events/team-members.spec.ts)），以 `subagentTiming.lastTurnCompleted === false` 承接失败态投影，屏蔽 `mode === 'external'` 的无意义 `follow` 并静默降级 `subagent/not-found` 历史已清理子会话。
-6. **治理面洁癖**：`pin-agreement` 门禁豁免冻结归档 `_backlog/_archived/`（与历史 `notes/` 一致，纯函数正本落在 [gates-cases.mjs](../../../checks/lib/harness/gates-cases.mjs) 并由 [verify-gates.test.mjs](../../../tests/checks/harness/verify-gates.test.ts) 守护；治理合同见 [docs/policy.md](../../../docs/policy.md) 与 [docs/reference/discipline-matrix.md](../../../docs/reference/discipline-matrix.md)）。
+6. **治理面洁癖**：`pin-agreement` 门禁豁免冻结归档 `_backlog/_archived/`（与历史 `notes/` 一致，纯函数正本落在 [gates-cases.mjs](../../../checks/lib/harness/gates-cases.ts) 并由 [verify-gates.test.mjs](../../../tests/checks/harness/verify-gates.test.ts) 守护；治理合同见 [docs/policy.md](../../../docs/policy.md) 与 [docs/reference/discipline-matrix.md](../../../docs/reference/discipline-matrix.md)）。
 
 ## Alternatives considered
 
@@ -40,15 +40,15 @@ DSH `0.2.2-rc.5` 移除了实验包 `@deepseek-ai/dsh-experimental-agent-team-pr
   - `pnpm test`：`test:spec` 2202/2202 + `test:checks` 357/357 全绿
   - `pnpm test:vendor`：9/9 全绿（含 `bundle-composition` 与 `loader-composition`）
 - **L1 / L2 真装配、真浏览器与安装形态（全绿）**：
-  - `DSH_SMOKE_REAL=1 node checks/smoke/preset.e2e.mjs`：5 角色 + 2 worker 真挂载全绿、零 `office*` 技能污染
-  - `node checks/smoke/fetch-fallback.e2e.mjs`：4/4 通过（含 `0.2.2` `DeepSeekFetchApiOptions` 本地 mock server `Authorization: Bearer` 实证）
-  - `node checks/smoke/doctor.e2e.mjs`：ALL PASS
-  - `node tools/channel/demo-showcase.mjs --check`：CHECK PASS
-  - `node --import tsx/esm checks/smoke/client-load.entry.mjs --seed tests/fixtures/client-load-home`：63/63 真 Chromium 断言全绿（含模型菜单零 Team 开关暴露 DOM 实证；零 `pageerror` / 零 `console.error` / 零异常 HTTP）
-  - `node checks/smoke/release.entry.mjs --install-only` & `node checks/smoke/lifecycle.entry.mjs`：ALL PASS（单包干净室装/启/卸闭环）
+  - `DSH_SMOKE_REAL=1 node checks/smoke/preset.e2e.ts`：5 角色 + 2 worker 真挂载全绿、零 `office*` 技能污染
+  - `node checks/smoke/fetch-fallback.e2e.ts`：4/4 通过（含 `0.2.2` `DeepSeekFetchApiOptions` 本地 mock server `Authorization: Bearer` 实证）
+  - `node checks/smoke/doctor.e2e.ts`：ALL PASS
+  - `node tools/channel/demo-showcase.ts --check`：CHECK PASS
+  - `node --import tsx/esm checks/smoke/client-load.entry.ts --seed tests/fixtures/client-load-home`：63/63 真 Chromium 断言全绿（含模型菜单零 Team 开关暴露 DOM 实证；零 `pageerror` / 零 `console.error` / 零异常 HTTP）
+  - `node checks/smoke/release.entry.ts --install-only` & `node checks/smoke/lifecycle.entry.ts`：ALL PASS（单包干净室装/启/卸闭环）
   - 实机全局 `dsh`（`0.2.2-rc.5`）隔离临时 `DSH_HOME` 安装 `_dist/dsh-deep-research-pack-0.4.0.tgz` + `--dump-config` + `dsh-deep-research-doctor --install-only`：ALL PASS
 - **快照证据层与真模型协作闭环（全绿）**：
-  - `tools/record/record-role-fixture.mjs` 在 `0.2.2-rc.5` 上重录全部 5 角色快照，实录工具面逐角色验证（`lead` 28 工具含 `team_task_*`/`subagent`/`interrupt_agent`；`scout`/`analyst` 16 工具；`critic` 20 工具；`method-editor` 7 工具零 Team 污染）
-  - `node --import tsx/esm checks/smoke/snapshot-replay.entry.mjs`：ALL PASS（5 场景 A/B/C 三层 58/58 项全绿）
-  - `node checks/smoke/l4-lite.e2e.mjs`：ALL PASS（全 5 角色含 `method-editor` 真模型响应 + `scout` `web_search` 真实工具调用）
-  - `DSH_SMOKE_PORT=3169 node checks/smoke/team-preflight.e2e.mjs`：ALL PASS（真模型 Lead 派生具名 `probe-scout` (`agent_preset=scout`) + `probe-analyst` (`agent_preset=analyst`) + `research-worker`，队友均原生挂载各自角色 preset 并经 `send_message({ agent: "lead" })` 回报闭环）
+  - `tools/record/record-role-fixture.ts` 在 `0.2.2-rc.5` 上重录全部 5 角色快照，实录工具面逐角色验证（`lead` 28 工具含 `team_task_*`/`subagent`/`interrupt_agent`；`scout`/`analyst` 16 工具；`critic` 20 工具；`method-editor` 7 工具零 Team 污染）
+  - `node --import tsx/esm checks/smoke/snapshot-replay.entry.ts`：ALL PASS（5 场景 A/B/C 三层 58/58 项全绿）
+  - `node checks/smoke/l4-lite.e2e.ts`：ALL PASS（全 5 角色含 `method-editor` 真模型响应 + `scout` `web_search` 真实工具调用）
+  - `DSH_SMOKE_PORT=3169 node checks/smoke/team-preflight.e2e.ts`：ALL PASS（真模型 Lead 派生具名 `probe-scout` (`agent_preset=scout`) + `probe-analyst` (`agent_preset=analyst`) + `research-worker`，队友均原生挂载各自角色 preset 并经 `send_message({ agent: "lead" })` 回报闭环）

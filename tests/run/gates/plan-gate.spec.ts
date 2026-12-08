@@ -7,7 +7,7 @@ import assert from 'node:assert/strict'
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { planGate } from '../../../checks/lib/gates/plan-gate.mjs'
+import { planGate } from '../../../checks/lib/gates/plan-gate.ts'
 
 const HEAD = '| id | parent | lifecycle | kind | question | owner_role | deps | output | acceptance | budget | depth | task_id |\n|---|---|---|---|---|---|---|---|---|---|---|---|\n'
 const remainingOf = (rows: readonly string[]): string => {

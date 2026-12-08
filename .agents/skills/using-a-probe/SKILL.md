@@ -45,7 +45,7 @@ description: Use when a mechanism's contract needs evidence at a real boundary �
    拒绝碰日用 home。
 4. **证据**：`verdict` + 原始日志/页面文本/截图；离线拿同一份证据重扫判据仍得同样结论。
 5. **登记**：补头注六字段（状态 / 一句话 / 何时跑 / 档位 / 判据 / 不证明；为什么存在推荐）
-   → `node probes/_index.mjs --write` → `pnpm verify` 绿。
+   → `node probes/_index.ts --write` → `pnpm verify` 绿。
 6. **分层**：探针之间不互相 import；共享纯函数放 `checks/lib/`，真实驱动放 driver 面；
    真模型档同 diff 登记 `REAL_MODEL` 闭集（`tests/checks/shared/smoke-contract.test.ts`）。
 
@@ -63,5 +63,5 @@ description: Use when a mechanism's contract needs evidence at a real boundary �
 ## 5. 交付时说什么
 
 - 实跑命令、红证与绿证、目标探针的「不证明」；
-- 新增/改动的头注与索引（`_index.mjs --check` 绿）；
+- 新增/改动的头注与索引（`_index.ts --check` 绿）；
 - 未跑项如实分列（未跑 ≠ 通过）。

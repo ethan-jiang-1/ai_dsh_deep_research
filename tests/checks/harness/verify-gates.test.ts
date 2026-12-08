@@ -1,8 +1,8 @@
 // verify-gates.spec.mjs — 门禁自测面的静态契约
 //
-// 真执行体 = checks/smoke/gates.e2e.mjs（语料 verify.spec.mjs 模式：临时副本 + 注入回归 +
+// 真执行体 = checks/smoke/gates.e2e.ts（语料 verify.spec.mjs 模式：临时副本 + 注入回归 +
 // 真实 verify 入口判红；子进程归 smoke 道——layering 禁默认回归 spawn）。案例表住
-// checks/lib/harness/gates-cases.mjs（纯 fs——layering 二代后 tests 只消费 lib，不 import 驱动壳）。
+// checks/lib/harness/gates-cases.ts（纯 fs——layering 二代后 tests 只消费 lib，不 import 驱动壳）。
 // 本测试钉住它俩的接口不漂移：gates.e2e 的案例门禁名必须真实存在于 context.mjs 的 gates
 // 数组——门禁改名或退役而案例表没跟 = 本测试红（此时 smoke 的案例会在对照组就红，这里更早、
 // keyless 秒级报因）。依据 = RFC「DSH 插件开发语料（二代）吸收审计」缺口 2（2026-10-07）。
@@ -14,12 +14,12 @@
 import { test } from 'vitest'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { CASES, CONTROLS, NO_CASE_GATES } from '../../../checks/lib/harness/gates-cases.mjs'
+import { CASES, CONTROLS, NO_CASE_GATES } from '../../../checks/lib/harness/gates-cases.ts'
 
 const here = (p: string): URL => new URL(p, import.meta.url)
 // 门禁名单正本 = context.mjs（2026-10-27 拆域：verify.mjs 只留入口，gates 数组搬进 context）；
 // 本测试是 keyless 纯 fs，不 import context（其闭包含 child_process）——按源码文本解析。
-const verifySrc = readFileSync(here('../../../checks/verify/context.mjs'), 'utf8')
+const verifySrc = readFileSync(here('../../../checks/verify/context.ts'), 'utf8')
 const gatesMatch = verifySrc.match(/const gates = \[([^\]]+)\]/)
 assert.ok(gatesMatch !== null && gatesMatch[1] !== undefined, 'context.mjs 的 gates 数组不可解析——本契约测试的前提失效')
 const gatesArray = gatesMatch[1].split(',').map(s => s.trim().replace(/^'|'$/g, '')).filter(Boolean)
@@ -82,7 +82,7 @@ test('事故回归注入与正向控制常驻在场：未跟踪链接 / 产品�
   assert.ok(caseIds.has('note-tree-hidden-dir'), 'BUG-166：缺 note-tree-hidden-dir 隐藏目录注入案例')
   assert.ok(caseIds.has('note-tree-hidden-note-file'), 'BUG-166：缺 note-tree-hidden-note-file 隐藏文件注入案例')
   assert.ok(controlIds.has('note-tree-dot-store'), 'BUG-166：缺 note-tree-dot-store 点文件忽略控制')
-  const bPackSrc = readFileSync(here('../../../checks/verify/gates/b-pack.mjs'), 'utf8')
+  const bPackSrc = readFileSync(here('../../../checks/verify/gates/b-pack.ts'), 'utf8')
   assert.ok(bPackSrc.includes('产品内(?!容)'), 'BUG-072：b-pack.mjs 必须保留 产品内(?!容) 负向先行断言')
 })
 
@@ -107,7 +107,7 @@ test('位置门禁的未知落点有常驻注入案例（BUG-191）', () => {
 })
 
 test('pin-agreement 历史层豁免：_backlog/_archived/ 与历史 notes/ 豁免，活跃 _backlog/ 与 AGENTS/README 仍受检', async () => {
-  const { isPinAgreementExcluded } = await import('../../../checks/lib/harness/gates-cases.mjs')
+  const { isPinAgreementExcluded } = await import('../../../checks/lib/harness/gates-cases.ts')
   assert.equal(isPinAgreementExcluded('_backlog/_archived/settled_issues/2026-12-06-example.md'), true)
   assert.equal(isPinAgreementExcluded('_backlog/_archived/research/demo/README.md'), true)
   assert.equal(isPinAgreementExcluded('notes/implemented/process/2026-11-01-old.md'), true)

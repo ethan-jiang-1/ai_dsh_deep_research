@@ -2,7 +2,7 @@
 //
 // 为什么是纯函数库：真浏览器/通道侧无法进 tests（layering 守卫禁子进程与网络）——把
 // 驱动决策与成功裁决抽成"观察进、动作出"的纯函数，行为契约在这里钉死；浏览器适配层
-// （tools/channel/hitl-answer.mjs）只做 IO 搬运，其正确性由策略函数 + 下一场 run 实测收口。
+// （tools/channel/hitl-answer.ts）只做 IO 搬运，其正确性由策略函数 + 下一场 run 实测收口。
 //
 // 核心契约（正本 = _backlog/bugs/BUG-004-hitl-answer-submit-not-landing.md）：
 // ① UI 形状（卡头消失/题干更换）**永不**单独判"已提交"——多题卡 auto-advance 换题头
@@ -24,10 +24,10 @@
 //   红；还原 → 绿。
 import { test } from 'vitest'
 import assert from 'node:assert/strict'
-import { closingProvenanceRow } from '../../../checks/lib/shared/hitl-provenance.mjs'
-import { isHitl2Mention } from '../../../checks/lib/shared/node-gate-session-gates.mjs'
-import { operateOnTargetCard } from '../../../checks/lib/channel/hitl-card-driver.mjs'
-import { deliveryAnswerGuard, isDeliveryReviewCard, answerBatchOf, customLandedInBatch, driveVerdict, hitlUiIdentityOf, hitlUiSessionOf, intentReconcile, nextDriveAction, optionIndexToClick, parseAskArgs, parseAskQuestions, pickTargetLabel, questionCardKeyOf, selectPendingSession, sidebarMissVerdict } from '../../../checks/lib/channel/ask-drive.mjs'
+import { closingProvenanceRow } from '../../../checks/lib/shared/hitl-provenance.ts'
+import { isHitl2Mention } from '../../../checks/lib/shared/node-gate-session-gates.ts'
+import { operateOnTargetCard } from '../../../checks/lib/channel/hitl-card-driver.ts'
+import { deliveryAnswerGuard, isDeliveryReviewCard, answerBatchOf, customLandedInBatch, driveVerdict, hitlUiIdentityOf, hitlUiSessionOf, intentReconcile, nextDriveAction, optionIndexToClick, parseAskArgs, parseAskQuestions, pickTargetLabel, questionCardKeyOf, selectPendingSession, sidebarMissVerdict, type AskQuestionSummary } from '../../../checks/lib/channel/ask-drive.ts'
 
 test('parseAskArgs：三问卡带 wait:-1 → 3 题 + 无限期（BUG-005 第 5 例现场的盘侧形态）', () => {
   const args = JSON.stringify({
@@ -535,9 +535,14 @@ test('交付代答闸：默认档遇 readiness 非 PASS 的交付卡必须自拒
   assert.equal(deliveryAnswerGuard({ isDeliveryCard: false, readiness: 'FAIL' }).allow, true, '非交付卡不受此闸约束')
 })
 
+/** 驱动输入的规范形状（= parseAskQuestions 的产物）：缺 id/question 的卡归一为 ''（与解析器同形）。 */
+const askCard = (header: string, options: readonly string[], id = ''): AskQuestionSummary[] => [
+  { id, header, prompt: '', options: [...options] },
+]
+
 test('交付审阅卡识别：选项含定稿+补研究/修订族才认；HITL1 三问卡不认', () => {
-  const hitl2 = [{ header: '交付审阅', options: [{ label: '按现稿定稿 (Recommended)' }, { label: '补研究' }, { label: '修订表述' }] }]
-  const hitl1 = [{ header: '研究类型', options: [{ label: '探索性全景 (Recommended)' }, { label: '快速事实核查' }] }]
+  const hitl2 = askCard('交付审阅', ['按现稿定稿 (Recommended)', '补研究', '修订表述'])
+  const hitl1 = askCard('研究类型', ['探索性全景 (Recommended)', '快速事实核查'])
   assert.equal(isDeliveryReviewCard(hitl2), true)
   assert.equal(isDeliveryReviewCard(hitl1), false)
   assert.equal(isDeliveryReviewCard([]), false)
@@ -561,33 +566,33 @@ test('自由文本关闭挂起的记账行：HITL1 卡不得被门认成 HITL2 �
 })
 
 test('交付审阅卡识别（缺陷⑧）：选项缺"补研究/修订"族时，靠 ask 原文兜底（实测形态）', () => {
-  const realCard = [{ header: '交付审阅', options: [{ label: '按现稿定稿 (Recommended)' }, { label: '继续打磨' }] }]
+  const realCard = askCard('交付审阅', ['按现稿定稿 (Recommended)', '继续打磨'])
   // 2026-11-24（BUG-426）：判型收敛到 askKindOf 后，这张卡**不带 askText 也认**——它的 wire 文本
   // 含「按现稿定稿」，属判型正本的 hitl2 签名；旧断言（false）编码的是「只按选项标签」的旧实现。
   assert.equal(isDeliveryReviewCard(realCard), true, '判型正本认得（按现稿定稿 = hitl2 签名）')
   assert.equal(isDeliveryReviewCard(realCard, JSON.stringify(realCard)), true, '原文含「交付审阅」→ 必须认（同钉）')
-  assert.equal(isDeliveryReviewCard([{ header: '研究类型', options: [{ label: '探索性全景' }] }], '研究类型/深度/口径'), false, '计划卡不得误认')
+  assert.equal(isDeliveryReviewCard(askCard('研究类型', ['探索性全景']), '研究类型/深度/口径'), false, '计划卡不得误认')
 })
 
 // 负例留证 2026-11-24：BUG-426——交付卡识别只认中文字面（`定稿`/`交付审阅`），英文选项集
 // （`Finalize as is` / `More research`）判 false，交付代答闸对英文卡整体失效（fail-open）。
 // 红配方：把两处中文字面判据删回旧实现（不调 askKindOf / 不认英文 askText）。
 test('BUG-426：英文 HITL2 卡与结构化 id 都算交付审阅卡（判型与 askKindOf 同源）', () => {
-  const enCard = [{ id: 'hitl2_delivery', header: 'Delivery review', options: [{ label: 'Finalize as is' }, { label: 'More research' }] }]
+  const enCard = askCard('Delivery review', ['Finalize as is', 'More research'], 'hitl2_delivery')
   assert.equal(isDeliveryReviewCard(enCard, ''), true, '英文交付卡必须被识别')
   assert.equal(isDeliveryReviewCard(enCard, 'Delivery review'), true, '英文 askText 兜底')
   // 结构化 id 优先（语言无关）：即使选项文案完全中性也必须认。
-  const neutral = [{ id: 'hitl2_delivery', header: 'Review', options: [{ label: 'A' }, { label: 'B' }] }]
+  const neutral = askCard('Review', ['A', 'B'], 'hitl2_delivery')
   assert.equal(isDeliveryReviewCard(neutral, ''), true, '结构化 id 必须优先于文案')
   // 交付代答闸随判型生效：readiness FAIL + 默认档 → 自拒。
   assert.equal(deliveryAnswerGuard({ isDeliveryCard: isDeliveryReviewCard(enCard, ''), readiness: 'FAIL', pick: 'recommended' }).allow, false)
   // 负控：英文计划卡（HITL1）不得被认成交付卡。
-  const planCard = [{ id: 'research_type', header: 'Research type', options: [{ label: 'Exploratory' }, { label: 'Quick facts' }] }]
+  const planCard = askCard('Research type', ['Exploratory', 'Quick facts'], 'research_type')
   assert.equal(isDeliveryReviewCard(planCard, ''), false)
 })
 
 test('EXP-011 ask-drive：HITL1 结构化卡不被 askText 定稿字样误判、recommended/空白不绕过代答闸、--custom 与意图对账共存', () => {
-  const hitl1WithWord = [{ id: 'research_type', header: '研究类型', options: [{ label: '全面深研' }] }]
+  const hitl1WithWord = askCard('研究类型', ['全面深研'], 'research_type')
   assert.equal(isDeliveryReviewCard(hitl1WithWord, '确认范围以便后续定稿输出'), false, 'askKindOf=hitl1 不得被正文字面误判为 HITL2')
   assert.equal(deliveryAnswerGuard({ isDeliveryCard: true, readiness: 'FAIL', pick: ' Recommended ' }).allow, false)
   assert.equal(deliveryAnswerGuard({ isDeliveryCard: true, readiness: 'FAIL', pick: '   ' }).allow, false)

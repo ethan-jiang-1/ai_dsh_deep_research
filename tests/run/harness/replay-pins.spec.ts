@@ -18,9 +18,9 @@ import { fileURLToPath } from 'node:url'
 import {
   PIN_FILES, SYSTEM_TOKEN, TOOLS_TOKEN, parseEvents, parseSystemPin, parseToolsPin,
   pinEvents, pinLog, restoreEvents, serializeEvents, serializeSystemPin, serializeToolsPin,
-} from '../../../checks/lib/shared/replay-pins.mjs'
-import { loadReplayScene } from '../../../checks/lib/harness/replay-scene.mjs'
-import { presetRoles } from '../../../checks/lib/shared/roles.mjs'
+} from '../../../checks/lib/shared/replay-pins.ts'
+import { loadReplayScene } from '../../../checks/lib/harness/replay-scene.ts'
+import { presetRoles } from '../../../checks/lib/shared/roles.ts'
 
 const ROOT = fileURLToPath(new URL('../../../', import.meta.url))
 const SCENE = join(ROOT, 'snapshots', 'replay', 'research-face')
@@ -46,7 +46,7 @@ interface PinReplayEvent {
 interface PinSceneCase {
   preset: string
   fixture: string
-  pins: NonNullable<Parameters<typeof restoreEvents>[1]> | null
+  pins: NonNullable<Parameters<typeof restoreEvents>[1]>
 }
 
 const toEvents = (list: object[]): PinReplayEvent[] => list as PinReplayEvent[]
@@ -150,7 +150,7 @@ test('restoreEvents 不把 pin 数组借给调用方（改事件不污染后续�
     '第二次还原读到了被调用方改过的工具描述——pin 存储被借用')
   const initialTools = pins.tools.initial
   const firstInitial = initialTools?.[0]
-  assert.ok(firstInitial !== undefined && 'description' in firstInitial)
+  assert.ok(typeof firstInitial === 'object' && firstInitial !== null && 'description' in firstInitial)
   assert.equal(firstInitial.description, original, 'pin 存储本身被就地改写')
 })
 

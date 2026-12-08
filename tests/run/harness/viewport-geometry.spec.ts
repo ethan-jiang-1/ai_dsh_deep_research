@@ -9,7 +9,7 @@ import {
   evaluatePopoverInViewport,
   evaluateSelectorHits,
   parseRgbColor,
-} from '../../../checks/lib/harness/viewport-geometry.mjs'
+} from '../../../checks/lib/harness/viewport-geometry.ts'
 
 // 典型覆盖缺陷族：右裁切与横向溢出（含 BUG-641 / BUG-642 / BUG-657）。
 test('evaluateOverflowIssues：拦截横向溢出与右缘裁切，放行明确可横滚或合法 ellipsis 容器', () => {

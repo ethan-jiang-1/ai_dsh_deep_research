@@ -11,13 +11,13 @@ Status: implemented
 **建立仓根 `snapshots/` 场景证据层，并把四角色组装面回放整组迁入 `snapshots/replay/research-face/`**
 （分类、保存边界与证据边界正本 = [snapshots/README.md](../../../snapshots/README.md)）。
 
-- **场景声明实际驱动回放**：`snapshot.json` 是声明正本，由 [replay-scene](../../../checks/lib/harness/replay-scene.mjs)
-  读取校验后交给 [snapshot-replay.entry](../../../checks/smoke/snapshot-replay.entry.mjs)。case 集必须与**该场景角色面**精确一致
+- **场景声明实际驱动回放**：`snapshot.json` 是声明正本，由 [replay-scene](../../../checks/lib/harness/replay-scene.ts)
+  读取校验后交给 [snapshot-replay.entry](../../../checks/smoke/snapshot-replay.entry.ts)。case 集必须与**该场景角色面**精确一致
   （`research-face` = 研究角色子集；方法编辑不属 run 生命周期，D37）；缺字段、串角色、缺件、路径越界、symlink、重复 fixture 都在加载期 fail-loud。
   旧场景声明 `snapshot.yml` 退役（同一事实不留两份），其 `retired-tools` 钉法与 `sessionFormat` 版本语义
   并入 manifest 字段与 snapshots/README。
 - **组装请求比对面补齐**（修 BUG-018 的"声明的覆盖 > 实际的覆盖"）：B 层由单点 `systemTextOf` 改为
-  [replay-request](../../../checks/lib/shared/replay-request.mjs) 的逐条判据——persona、**全部** `request/header`
+  [replay-request](../../../checks/lib/shared/replay-request.ts) 的逐条判据——persona、**全部** `request/header`
   （provider/model + 完整工具 schema，数组顺序保留）、四处 `user/message` 注入（工作区指令全文 / skill 目录 /
   运行时上下文 / 时钟序列）；每条独立报告、独立可红。
 - **定向归一化只覆盖源机制确实挥发的三处身份**：persona 里 boot 注入的 GUI 回环端口与 harness checkout 路径、
@@ -92,7 +92,7 @@ Status: implemented
 缺陷判决与实测 = [BUG-018](../../../_backlog/_archived/fixed_bugs/BUG-018-snapshot-replay-advertised-coverage.md) +
 [recorded-session 义务标定](../../archived/testing/2026-10-08-recorded-session-obligation.md)。
 部分取代 [keyless-snapshot-lane](../../archived/testing/2026-09-24-keyless-snapshot-lane.md)（回放通道选型与三层判据现由
-[snapshots/README](../../../snapshots/README.md) 与 [snapshot-replay.entry 头注](../../../checks/smoke/snapshot-replay.entry.mjs)
+[snapshots/README](../../../snapshots/README.md) 与 [snapshot-replay.entry 头注](../../../checks/smoke/snapshot-replay.entry.ts)
 承接；本文取代其 "声明住 `snapshot.yml`、`tests/fixtures/` 落点" 的部分；历史出处见归档快照）。
 
 > 比对侧「定向归一化三处身份」与「A 层只认哨兵」两处现行结论已由 [snapshots 对齐 vendor session-snapshot](./2026-11-30-snapshots-vendor-alignment.md) 取代（fixture 成为归一化不动点、句式正则退役；A·spine 脊柱 + A·world 终态世界树补上「输入即输出」）；现行入口 = [snapshots/README](../../../snapshots/README.md)。

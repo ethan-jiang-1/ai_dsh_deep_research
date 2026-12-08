@@ -53,13 +53,13 @@ DSH 的 corpus 契约是「每份 committed `session*.jsonl` 过一遍真 catalo
 
 `@deepseek-ai/dsh-llm-replay` 按 first-call 序把录制脚本绑给会话；**任何**其它 `llm/stream` 消费者（title LLM、摘要、未来新插件）先发一次调用就会偷走一个脚本位，而回放仍可能「走通」，只是少走若干步。
 
-`snapshot-replay.entry` 的头注记过这个事故（3 次搜索只回放 2 次），当时的修法是**禁用 title**——没有计数断言，下一个新消费者会再踩一次。补上 DSH `assertConsumed` 的等价物 [`compareReplaySettlements`](../../../checks/lib/shared/replay-request.mjs)：录制几次模型结算，live 就必须消费几次，**双向偏离都红**。
+`snapshot-replay.entry` 的头注记过这个事故（3 次搜索只回放 2 次），当时的修法是**禁用 title**——没有计数断言，下一个新消费者会再踩一次。补上 DSH `assertConsumed` 的等价物 [`compareReplaySettlements`](../../../checks/lib/shared/replay-request.ts)：录制几次模型结算，live 就必须消费几次，**双向偏离都红**。
 
 ### 4. 五台阶补两处
 
 - **台阶③（注册生命周期）**：`method-library-tool` 向两个注册表各写贡献（3 个工具 + 1 条投影）却只在慢车道挂过 → [method-library-tool-hmr](../../../tests/pack/contract/method-library-tool-hmr.spec.ts)（真 `ToolRuntime` + 真 `SessionProjectionRegistry`，dispose 撤回 / 重挂洁净 / 服务不受牵连）。
 - **台阶④（真实组合）**：`bundle-composition` 只证「patch 落到组合树上」，`preset.e2e`/`client-load` 证「发布形态能起」，中间那一级（真 Loader 读真 `cordis.yml`）零覆盖 → [loader-composition.vendor.spec](../../../tests/vendor/loader-composition.vendor.spec.ts)：真 `Loader` + 白名单 import 面，证 YAML → `unwrapExports` → `apply` 这条链，并证 **`disabled: true` 真的阻断挂载**（出厂面收窄的第一类语义）。
-- **`fetch-fallback` 的 HMR 面为什么不住 `tests/`**：它的闭包含 `fetch`，`layering` 按 import 闭包图判红（实测 `forbidden runtime call: fetch`）。**证据搬去 owning 车道**而不是放宽守卫——加进 [fetch-fallback.e2e](../../../checks/smoke/fetch-fallback.e2e.mjs) 场景③，文件头写清原因。这是本仓对 DSH「证据住在被它证明的对象旁边」的一次具象化：车道由「模块能被 import 进哪一层」决定。
+- **`fetch-fallback` 的 HMR 面为什么不住 `tests/`**：它的闭包含 `fetch`，`layering` 按 import 闭包图判红（实测 `forbidden runtime call: fetch`）。**证据搬去 owning 车道**而不是放宽守卫——加进 [fetch-fallback.e2e](../../../checks/smoke/fetch-fallback.e2e.ts) 场景③，文件头写清原因。这是本仓对 DSH「证据住在被它证明的对象旁边」的一次具象化：车道由「模块能被 import 进哪一层」决定。
 
 ### 5. 把「选证据」变成可加载载体
 
@@ -82,10 +82,10 @@ DSH 的 corpus 契约是「每份 committed `session*.jsonl` 过一遍真 catalo
   - 反证（`pack-lint` 现含 `tests/`）：向 `tests/run/analyze/stream-diagnostics.spec.ts` 注入 shadowed `path` → `FAIL pack-lint`；还原 → `PASS`。
   - 反证（棘轮「新文件零诊断」）：新建带类型错的 `tests/run/zz-checkjs-probe.spec.mjs` → `新文件 tests/run/zz-checkjs-probe.spec.mjs: 3 条（新文件须零诊断）` 红；删除 → 5/5 绿。
 - **corpus 守卫**：三例负控实跑——删投影件第 3 行 → `parseSessionLog 拒收 —— released v2 row 1 has seq gap (expected 1, got 2)`；header `version` 改 99 → `stored Session uses newer format v99; this build writes v4`；新增未登记 `.jsonl`（`git add -N`）→ `这些 tracked .jsonl 既不在语料根、也未登记为种子/事件件`。还原后 5/5 绿。
-- **回放结算计数（真跑）**：`node checks/smoke/snapshot-replay.entry.mjs --layers a,b` → `ALL PASS（5 场景）`，其中 `B·settlements` 逐场景实测 **scout 5/5**、其余 4 角色各 **1/1** 次模型结算全部消费。
+- **回放结算计数（真跑）**：`node checks/smoke/snapshot-replay.entry.ts --layers a,b` → `ALL PASS（5 场景）`，其中 `B·settlements` 逐场景实测 **scout 5/5**、其余 4 角色各 **1/1** 次模型结算全部消费。
 - **台阶③**：`method-library-tool-hmr` 3/3；反证 = 把投影注册绕过 effect 面直接写内部台账 → `dispose 后投影 method-library-operation 仍留在真 SessionProjectionRegistry 里（HMR 残留）` 红；还原 → 绿。
 - **台阶④**：`loader-composition.vendor.spec` 3/3；反证 = 把 `name:` 改成 `…-TYPO` → `工具 method_library_upsert 未经 Loader 装配（YAML → unwrapExports → apply 这条链断了）`；删 `disabled: true` → `被 disabled 的行仍挂载了贡献`。`pnpm test:vendor` → 8/8。
-- **`fetch-fallback` 场景③**：`node --import tsx/esm checks/smoke/fetch-fallback.e2e.mjs` → `PASS #1/#2/#3` exit 0；反证 = 把注册改成直接写 `fetchProviders` Map（绕过 effect 域）→ `dispose 贡献 fiber 后 provider 仍在真 WebRuntime 里（HMR 残留…）` exit 1。
+- **`fetch-fallback` 场景③**：`node --import tsx/esm checks/smoke/fetch-fallback.e2e.ts` → `PASS #1/#2/#3` exit 0；反证 = 把注册改成直接写 `fetchProviders` Map（绕过 effect 域）→ `dispose 贡献 fiber 后 provider 仍在真 WebRuntime 里（HMR 残留…）` exit 1。
 - **D62 / model-workflow 契约**：4/4 绿；反证 = 往 `on:` 注入 `pull_request_target:` → `白名单外事件：pull_request_target`；把 `l4-lite` 塞进 `ci.yml` 的聚合 `needs` → `聚合 needs 了真模型档`。
 - **门禁与两条 keyless 车道**：`pnpm verify` 全绿；`pnpm test:checks` **311/311**；`pnpm test:spec` **1841 项 / 1840 绿 / 1 红**（唯一红 = 下方 BUG-490 既有项）；`pnpm test:vendor` 8/8。
 
@@ -94,7 +94,7 @@ DSH 的 corpus 契约是「每份 committed `session*.jsonl` 过一遍真 catalo
 - **HEAD 既有一红，不在本轮范围**：`tests/run/harness/replay-fixtures.spec.ts:157` 报 `method-editor: runtime-context 与当前 content/manual.md 漂移`。已核对该 fixture 最后一次重录（`87c16fe8`，2026-11-30）**晚于**手册最后修改（`1487583e`，2026-11-21），所以不是"手册更新后未重录"，指向重录当时的 profile 形态。需要一次真模型档重录做对照实验才能定性 → 立 [BUG-490](../../../_backlog/_archived/fixed_bugs/BUG-490-method-editor-fixture-missing-manual-runtime-context.md)（`排查中`），**未动守卫、未动 fixture**（改断言迁就数据不是修法）。
 - **`model-smoke` 启用后的运行前提**：仓库必须配 `DEEPSEEK_API_KEY` secret，否则 master push 会因 preflight 硬失败判红——这是设计内的「未跑 ≠ 通过」；配好之前，真模型证据仍由本地/里程碑档提供。fork PR 在 job 级条件跳过（显示 skipped，不是绿）。
 - **覆盖率重估（R4.3，已实测但不足以立门）**：`pnpm test:coverage` 实跑 → `all files 76.15% 语句 / 83.19% 分支 / 74.59% 函数`（1841 项 / 1840 绿 / 1 红 = 下方既有项）。**但这组数不能当门**：它统计的是整条 spec 车道的 import 图（含 `checks/lib`、`tests`、`tools`），没有 `packages/deep-research-pack/src/**` 的 per-file 汇总——`node --test` 的内建 reporter 只在 `all files` 一级聚合。要立 DSH 那种 per-file 门，缺的是**按 `src/**` 收窄的 per-file 报告**（换 reporter 或自写聚合），不是缺一个百分比。这是重估的确切前置，写在这里以免下次又从头量。
-- **团队 keyless 回放（R4.1）与快照 sidecar（R4.2）**：本轮未落地。团队回放需要先实测 `spawn_teammate` 产生的会话在 `dsh-llm-replay` 下按什么键绑定（`childFiles` 还是多实例）——`llm-replay/README` 写明「按 first-call 序绑定、假定顺序委派」，并发 fan-out 下会非确定，必须先验证再决定录什么；sidecar 要动录制器（`tools/record/record-role-fixture.mjs`）并重录，属一次独立的基线变更。
+- **团队 keyless 回放（R4.1）与快照 sidecar（R4.2）**：本轮未落地。团队回放需要先实测 `spawn_teammate` 产生的会话在 `dsh-llm-replay` 下按什么键绑定（`childFiles` 还是多实例）——`llm-replay/README` 写明「按 first-call 序绑定、假定顺序委派」，并发 fan-out 下会非确定，必须先验证再决定录什么；sidecar 要动录制器（`tools/record/record-role-fixture.ts`）并重录，属一次独立的基线变更。
 - 两项已定性并结卡（2026-11-30）：[团队回放与 fixture sidecar](../../../_backlog/_archived/settled_issues/2026-11-30-team-replay-and-fixture-sidecar.md)——Q2 = 请求面 pin 已落地（[Note](./2026-11-30-snapshot-request-pins.md)）；Q1 = 不做（真 run 并发派发使 first-call 序绑定非确定 + Team 机制归 vendor `agent-team-profile` 层），重议条件入 [triggers](../../../_backlog/triggers.md)。
 
 ## Related

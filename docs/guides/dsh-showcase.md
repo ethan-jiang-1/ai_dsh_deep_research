@@ -11,7 +11,7 @@
 pnpm demo
 ```
 
-入口脚本 `tools/channel/demo-showcase.mjs` 会把脱敏自包含示范夹具 `tests/fixtures/showcase-home/` materialize 到隔离运行区 `runtime/smoke-workspace/showcase-{home,showcase}/`，剥离全部模型 API Key 环境变量并启动带预载会话的 DSH Web 界面（仅自检启动链路可加 `--check`）。打开终端打印的带 token URL 后，按顺序体验五个标志性瞬间：
+入口脚本 `tools/channel/demo-showcase.ts` 会把脱敏自包含示范夹具 `tests/fixtures/showcase-home/` materialize 到隔离运行区 `runtime/smoke-workspace/showcase-{home,showcase}/`，剥离全部模型 API Key 环境变量并启动带预载会话的 DSH Web 界面（仅自检启动链路可加 `--check`）。打开终端打印的带 token URL 后，按顺序体验五个标志性瞬间：
 
 1. **S1 · 意图优先首屏**：点左上角新建空白会话，感受被声明式白名单裁剪掉 Trajectory 与 Terminal 后的纯净界面；在 Hero 角色选择栏右侧同行点击轻量选配胶囊（方法 / 视角 / 工作台），点选下方带题型标签的起题灵感卡即可预填草稿。
 2. **S2 · 全域活队列与阶段聚焦驾驶舱**：看左侧会话列表——已交付会话自带绿标、待立项会话自带琥珀 HITL 提醒点（零按行轮询）；进入已交付会话，在右栏「研究状态」查看精简三层焦点卡，点击 `QualityRadar` 命中单元格直接展开证据微列表并下钻证据卡。

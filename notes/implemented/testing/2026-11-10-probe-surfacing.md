@@ -19,7 +19,7 @@ Status: implemented
   不按 unit/integration 分。
 - **头注协议**：每支探针前 16 行必有 `状态` / `一句话` / `何时跑` / `档位` / `判据` / `不证明`
   六字段（`为什么存在` 推荐）；字段只判在场，语义归评审。
-- **生成索引**：`checks/lib/shared/probe-index.mjs` 纯函数（递归扫描/解析/按域渲染）+ `probes/_index.mjs`
+- **生成索引**：`checks/lib/shared/probe-index.ts` 纯函数（递归扫描/解析/按域渲染）+ `probes/_index.ts`
   （`--write` / `--check`）；`probes/INDEX.generated.md` 按域分组并带域计数，头注是唯一事实源。
 - **门禁**：`probe-registry`（f-repo）查头注六字段 + 索引字节一致 + `probes/README` 链接索引；
   零探针即红。登记 = `context.gates` + evaluation §L0 + `gates.e2e` 案例
@@ -63,7 +63,7 @@ home 后以 exit 1 崩——违反「未 source 自拒 exit 2」。加 `isDevHom
   `layering` 驱动面禁令、`probe-index` 纯函数直测）。
 - `node scripts/smoke/gates.e2e.mjs`：**全绿**（零注入对照组 + 107 个注入案例均点名报红）；
   新案例 `probe-registry-missing-header` 单独跑绿。
-- `node probes/_index.mjs --check`：一致（六支）。
+- `node probes/_index.ts --check`：一致（六支）。
 - **红证（索引失鲜）**：临时在 `INDEX.generated.md` 末尾加一行 → `verify --only=probe-registry`
   报 `probes/INDEX.generated.md 与目录不一致`（exit 1）；还原 → `--check` 绿。
 - **红证（缺头注）**：`gates.e2e --case=probe-registry-missing-header` 删 `cdp-probe` 的
@@ -99,7 +99,7 @@ home 后以 exit 1 崩——违反「未 source 自拒 exit 2」。加 `isDevHom
 > 研究 [probe-surfacing](../../../_backlog/_archived/research/probe-surfacing/README.md) ｜
 > 指南 [guides/66](../../../docs/guides/probe-playbook.md) ｜
 > 目录 [probes/](../../../probes/README.md) ｜ 索引 [INDEX.generated.md](../../../probes/INDEX.generated.md) ｜
-> 门禁 [`probe-registry`](../../../checks/verify/gates/f-repo.mjs) ｜
+> 门禁 [`probe-registry`](../../../checks/verify/gates/f-repo.ts) ｜
 > 技能 [using-a-probe](../../../.agents/skills/using-a-probe/SKILL.md)
 
 ## Consequences

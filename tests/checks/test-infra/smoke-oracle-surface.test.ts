@@ -16,7 +16,7 @@ import assert from 'node:assert/strict'
 import { readFileSync, existsSync } from 'node:fs'
 import { join, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { inspectSmokeDir, smokeSurfaceIssues } from '../../../checks/lib/test-infra/smoke-assets.mjs'
+import { inspectSmokeDir, smokeSurfaceIssues } from '../../../checks/lib/test-infra/smoke-assets.ts'
 
 interface SmokeOracleEntry {
   cost: string
@@ -33,7 +33,7 @@ type SmokeRegistry = Record<string, SmokeOracleEntry>
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..')
 const SMOKE = join(ROOT, 'checks', 'smoke')
 const registry = JSON.parse(readFileSync(join(SMOKE, 'registry.json'), 'utf8')) as SmokeRegistry
-const files = inspectSmokeDir(SMOKE).files.filter(f => f.endsWith('.mjs')).sort()
+const files = inspectSmokeDir(SMOKE).files.filter(f => f.endsWith('.ts')).sort()
 const COSTS = new Set(['fast', 'medium', 'slow', 'manual'])
 
 test('smoke 资产账：每条 smoke 有 cost/uniqueClaim/oracle/sunset，oracle 可直测或有 none 理由', () => {

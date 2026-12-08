@@ -71,7 +71,7 @@ description: Use when archiving, deleting, merging, or auditing Agent Notes in t
    `Archived: YYYY-MM-DD`（合法日历、不早于文件名日期）；`> 状态：` / `> 归档：` banner 不再使用；
    正文其余零改动；
 3. 活面入链：改指现行权威，或按 `archived-note-pointer` 登记为历史指针（带理由）；
-4. 重录封印：`node tools/record/record-archive-seal.mjs --write`（新增/移动冻结件的唯一合法入口；
+4. 重录封印：`node tools/record/record-archive-seal.ts --write`（新增/移动冻结件的唯一合法入口；
    此后任何字节改动都会被 `note-seal` 判红）；
 5. 跑 `pnpm verify`，先看 `md-links` / `archived-note-pointer` / `note-format` / `note-seal` 红，
    修到绿——本仓两批归档都是"红→绿"推进的；

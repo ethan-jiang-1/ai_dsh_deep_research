@@ -4,7 +4,7 @@
 import { test } from 'vitest'
 import assert from 'node:assert/strict'
 import fc from 'fast-check'
-import { fromMarkdown } from '../../../../checks/lib/test-infra/workspace-parsers.mjs'
+import { fromMarkdown } from '../../../../checks/lib/test-infra/workspace-parsers.ts'
 import { flattenMarkdownInline, linesOf, stripBom, truncateWithEllipsis } from '../../../../packages/deep-research-pack/src/lib/shared/text-fold.ts'
 
 interface MdastNodeLike {

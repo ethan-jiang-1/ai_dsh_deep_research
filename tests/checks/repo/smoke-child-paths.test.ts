@@ -112,7 +112,7 @@ test('负控：分段路径指向不存在文件必红，运行期/生成区路�
 // 负例留证 2026-12-07：BUG-685——修复前 `cdp-probe.mjs` 的 `clickRowByText` 两次漏写 `await`（`evaluate(...) === true` 恒为 false），
 // 本用例先红报 `clickRowByText 中每次调用 evaluate() 必须紧跟 await`；红配方：去掉 `await` 或移除 `overflow:` 折叠展开 → 本用例红。
 test('BUG-685 cdp-probe：clickRowByText 禁止未 await 的 evaluate() 布尔比较，且覆盖 V5.5 折叠区与 --open-session 失手显红', () => {
-  const src = readFileSync(join(ROOT, 'probes/browser/cdp-probe.mjs'), 'utf8')
+  const src = readFileSync(join(ROOT, 'probes/browser/cdp-probe.ts'), 'utf8')
   const clickStart = src.indexOf('const clickRowByText')
   assert.ok(clickStart >= 0, 'cdp-probe.mjs 必须保留 clickRowByText')
   const clickSlice = src.slice(clickStart, src.indexOf('const readStatusDom', clickStart))

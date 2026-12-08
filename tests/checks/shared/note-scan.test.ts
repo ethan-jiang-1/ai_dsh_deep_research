@@ -7,8 +7,8 @@
 //   红配方 = 删掉 statusLines/h2Titles 的 maskFencedCode 前置 → 围栏引用例与 mdast 对账例红。
 import { test } from 'vitest'
 import assert from 'node:assert/strict'
-import { h2Titles, maskFencedCode, statusLines } from '../../../checks/lib/repo/note-scan.mjs'
-import { fromMarkdown } from '../../../checks/lib/test-infra/workspace-parsers.mjs'
+import { h2Titles, maskFencedCode, statusLines } from '../../../checks/lib/repo/note-scan.ts'
+import { fromMarkdown } from '../../../checks/lib/test-infra/workspace-parsers.ts'
 
 interface MdastNode {
   type: string

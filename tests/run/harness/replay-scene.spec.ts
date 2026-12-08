@@ -9,8 +9,8 @@ import { mkdtempSync, mkdirSync, writeFileSync, rmSync, realpathSync, symlinkSyn
 import { tmpdir } from 'node:os'
 import { dirname, join, resolve, isAbsolute } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { presetRoles, researchRoles } from '../../../checks/lib/shared/roles.mjs'
-import { loadReplayScene, discoverReplayFaces } from '../../../checks/lib/harness/replay-scene.mjs'
+import { presetRoles, researchRoles } from '../../../checks/lib/shared/roles.ts'
+import { loadReplayScene, discoverReplayFaces } from '../../../checks/lib/harness/replay-scene.ts'
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..', '..')
 const ROLES = presetRoles(ROOT)
@@ -291,7 +291,7 @@ test('case.pins：声明的侧车必须是场景内普通文件；形状/键/越
 
 test('limits workspace to a repository relative directory', () => {
   const { dir, manifest, save } = scene()
-  for (const workspace of [ROOT, '../outside', 'nested/../../outside', '.', 'C:\\outside', '..\\outside', 'checks/lib/shared/roles.mjs', 'missing-workspace']) {
+  for (const workspace of [ROOT, '../outside', 'nested/../../outside', '.', 'C:\\outside', '..\\outside', 'checks/lib/shared/roles.ts', 'missing-workspace']) {
     manifest.workspace = workspace
     save()
     assert.throws(() => loadScene(dir, ROLES), /workspace/i)

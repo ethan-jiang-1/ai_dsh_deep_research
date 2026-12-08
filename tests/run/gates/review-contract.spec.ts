@@ -8,7 +8,7 @@ import assert from 'node:assert/strict'
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { coverageIssues, severityIssues } from '../../../checks/lib/gates/review-contract.mjs'
+import { coverageIssues, severityIssues } from '../../../checks/lib/gates/review-contract.ts'
 
 function fixture() {
   const dir = mkdtempSync(join(tmpdir(), 'review-contract-'))

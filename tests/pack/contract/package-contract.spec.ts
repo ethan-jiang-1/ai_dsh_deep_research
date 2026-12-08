@@ -1,12 +1,12 @@
 // T0/T8 静态发布契约 — 不构建、不联网，钉住“发出去的是什么/不会执行什么”。
 // 反证：给 pack 加 install 脚本、删 files 里的 cordis.patch.yml、把 exports["./client"]
 // 指向不存在的路径 → 本文件红。**构建产物断言一律不住这里**（fresh clone 无 lib/）：
-// 运行期产物与 client 模块表由 checks/smoke/pack.e2e.mjs 验（它本就要求 lib/ 在位）。
+// 运行期产物与 client 模块表由 checks/smoke/pack.e2e.ts 验（它本就要求 lib/ 在位）。
 import { test } from 'vitest'
 import assert from 'node:assert/strict'
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
-import { displayMetaTargetsOf, filesAllowlistIssues, packSpecifiersOf } from '../../../checks/lib/repo/shipped-surface.mjs'
-import { externalImportsOf } from '../../../checks/lib/repo/pack-deps.mjs'
+import { displayMetaTargetsOf, filesAllowlistIssues, packSpecifiersOf } from '../../../checks/lib/repo/shipped-surface.ts'
+import { externalImportsOf } from '../../../checks/lib/repo/pack-deps.ts'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { BUNDLE_PATCH, loadPatchRows } from '../preset-helpers.ts'
@@ -110,7 +110,7 @@ test('T0 源码依赖与发布命令合同：src 全部外部 import 镜像进 p
   assert.equal(Object.hasOwn(pkg.devDependencies ?? {}, '@types/react-dom'), false, 'vendor/dsh client 规范禁止在子包写 @types/react-dom')
 
   const releaseDoc = readFileSync(join(ROOT, 'docs', 'contracts', 'release.md'), 'utf8')
-  const releaseCheck = readFileSync(join(ROOT, 'checks', 'release', 'release-check.mjs'), 'utf8')
+  const releaseCheck = readFileSync(join(ROOT, 'checks', 'release', 'release-check.ts'), 'utf8')
   assert.match(releaseDoc, /npm publish "_dist\/dsh-deep-research-pack-<version>\.tgz"/, 'release.md 必须指定发布已剥离 workspace:* 的 _dist tarball')
   assert.match(releaseCheck, /npm publish "_dist\/dsh-deep-research-pack-\$\{version\}\.tgz"/, 'release-check.mjs 提示必须指向 _dist tarball')
 })

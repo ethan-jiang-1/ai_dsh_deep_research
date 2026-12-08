@@ -17,9 +17,9 @@ import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import {
   POSITION_TOKENS, fixedPointViolations, projectLog, projectText, projectTimeContext, positionRoots, recordedGuiPort,
-} from '../../../checks/lib/shared/replay-project.mjs'
-import { loadReplayScene } from '../../../checks/lib/harness/replay-scene.mjs'
-import { presetRoles } from '../../../checks/lib/shared/roles.mjs'
+} from '../../../checks/lib/shared/replay-project.ts'
+import { loadReplayScene } from '../../../checks/lib/harness/replay-scene.ts'
+import { presetRoles } from '../../../checks/lib/shared/roles.ts'
 
 const ROOT = fileURLToPath(new URL('../../../', import.meta.url))
 const SCENE = join(ROOT, 'snapshots', 'replay', 'research-face')

@@ -58,7 +58,7 @@ interactive 继续阻断，narration 记「交付前必须为零」的 MAJOR。
 
 - [BUG-508](../../../_backlog/_archived/fixed_bugs/BUG-508-silent-zone-broadcast-recurrence-after-fix.md)
 - [BUG-511](../../../_backlog/_archived/fixed_bugs/BUG-511-silent-zone-audit-counts-zero-width-only-as-visible.md)
-- [run-ops §4](../../../docs/guides/run-ops.md) · `checks/lib/gates/silent-zone-core.mjs`
+- [run-ops §4](../../../docs/guides/run-ops.md) · `checks/lib/gates/silent-zone-core.ts`
 
 ## Consequences
 

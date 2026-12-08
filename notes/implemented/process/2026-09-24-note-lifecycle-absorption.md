@@ -63,4 +63,4 @@ DSH 官方 SDLC 参考里的 Agent Note 生命周期（取代检查、毕业改�
 > `/Users/bowhead/deepseek-harness/_agent_ready_development/sdlc-reference/01-agent-note-lifecycle.md`
 > （DSH 官方 SDLC 参考，亲读全文）· 合同落点：[notes/README.md §决定覆盖与取代检查](../../README.md)
 
-- Owner: [c-notes.mjs](../../../checks/verify/gates/c-notes.mjs) — Implements note-format and note-graduation-rewrite.
+- Owner: [c-notes.mjs](../../../checks/verify/gates/c-notes.ts) — Implements note-format and note-graduation-rewrite.

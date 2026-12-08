@@ -10,7 +10,7 @@ Status: implemented
 
 S0–S2 全部落地，S3（慢档降本/退役/合并）按卡内边界另卡推进，不在本卡关闭条件内。
 
-- **S0**：run-accept claim 夹具补 `review/readiness.json`，构造器住 `checks/lib/harness/run-accept-fixture.mjs`，
+- **S0**：run-accept claim 夹具补 `review/readiness.json`，构造器住 `checks/lib/harness/run-accept-fixture.ts`，
   同源快测钉「有声明 = declaration/PASS、缺声明 = missing/红」。
 - **S1**：`src/client` 6 个纯逻辑件直测 + `client-surface` 契约；`.tsx`/hooks/entry/style/type-only/
   字典内部件进 `CLIENT_SMOKE_ONLY`/`TSX_SMOKE_ONLY`，逐件写理由，不静默排除。
@@ -69,7 +69,7 @@ BUG-160（另卡）不混入本卡范围。
   换来的是 D51 判据不被放宽（改标题掩盖夹具缺件的路被否），也不对需要 DOM/浏览器的件强塞直测造成假红
   （红证 = 新增未测试 `src/client/*.ts` → `client-surface` 点名红）。
 - **代价 = 夹具要与判据同源维护**：claim 夹具补 `review/readiness.json`、构造器住
-  `checks/lib/harness/run-accept-fixture.mjs`，`readinessOfSources` 一变夹具就得跟；换来的是
+  `checks/lib/harness/run-accept-fixture.ts`，`readinessOfSources` 一变夹具就得跟；换来的是
   `run-accept.e2e` 由 3 FAIL → ALL PASS，`run-accept-fixture.spec` 两例把「有声明 =
   declaration/PASS、缺声明 = missing/红」钉成两向判据。
 - **代价 = 账本多一组要跟着资产改的字段**：每条 smoke 加 `cost`/`uniqueClaim`/`oracle`/`sunset` 与

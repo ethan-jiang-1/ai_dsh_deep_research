@@ -10,8 +10,8 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { SCHEMA_VERSION, RUN_PHASES, createdDateOf, runSchemaOf, schemaIssueOf } from '../../checks/lib/gates/schema-scan-core.mjs'
-import { READ_INTENTS, READ_ORDER } from '../../checks/lib/shared/run-receipt.mjs'
+import { SCHEMA_VERSION, RUN_PHASES, createdDateOf, runSchemaOf, schemaIssueOf } from '../../checks/lib/gates/schema-scan-core.ts'
+import { READ_INTENTS, READ_ORDER } from '../../checks/lib/shared/run-receipt.ts'
 import { handbookSurface } from '../pack/handbook-surface-helpers.ts'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..')

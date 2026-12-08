@@ -13,17 +13,17 @@ import assert from 'node:assert/strict'
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { parseTopicsReport, parseFindingsOf } from '../../../checks/lib/gates/findings-core.mjs'
+import { parseTopicsReport, parseFindingsOf } from '../../../checks/lib/gates/findings-core.ts'
 
 interface ParsedTopicsReport {
   readonly topics: ReadonlyMap<string, { readonly mustAnswer: readonly string[] }>
   readonly issues: readonly string[]
 }
-import { findingsGate, headingGate, leadsGate, topicsGate } from '../../../checks/lib/gates/node-gate-run-gates.mjs'
-import { planGate } from '../../../checks/lib/gates/plan-gate.mjs'
-import { auditBundle } from '../../../checks/lib/gates/evidence-audit-core.mjs'
-import { receiptProblems } from '../../../checks/lib/shared/run-receipt.mjs'
-import { parseClaims, parseVerdicts } from '../../../checks/lib/gates/verdict-audit-core.mjs'
+import { findingsGate, headingGate, leadsGate, topicsGate } from '../../../checks/lib/gates/node-gate-run-gates.ts'
+import { planGate } from '../../../checks/lib/gates/plan-gate.ts'
+import { auditBundle } from '../../../checks/lib/gates/evidence-audit-core.ts'
+import { receiptProblems } from '../../../checks/lib/shared/run-receipt.ts'
+import { parseClaims, parseVerdicts } from '../../../checks/lib/gates/verdict-audit-core.ts'
 import { parseReadinessDeclaration } from '../../../packages/deep-research-pack/src/lib/review/review-readiness.ts'
 import { foldLibrary } from '../../../packages/deep-research-pack/src/lib/method-library/library-fold.ts'
 

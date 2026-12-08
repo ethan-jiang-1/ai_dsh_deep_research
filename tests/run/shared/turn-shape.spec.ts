@@ -5,7 +5,7 @@
 // 而两边的集成测试各自只覆盖自己那一半。
 import { test } from 'vitest'
 import assert from 'node:assert/strict'
-import { turnOpenOf } from '../../../checks/lib/shared/turn-shape.mjs'
+import { turnOpenOf } from '../../../checks/lib/shared/turn-shape.ts'
 
 test('turnOpenOf：无回合事件 false / 仅 start true / start 多于 end true / 等量或 end 更多 false', () => {
   assert.equal(turnOpenOf([]), false, '空日志没有开回合')

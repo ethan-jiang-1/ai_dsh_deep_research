@@ -21,8 +21,8 @@ import {
   parseSessionFacts,
   parseVerdicts,
   stripCitations,
-} from '../../../checks/lib/gates/verdict-audit-core.mjs'
-import { findSessionDir, resolveSessionLog } from '../../../checks/lib/shared/session-log.mjs'
+} from '../../../checks/lib/gates/verdict-audit-core.ts'
+import { findSessionDir, resolveSessionLog } from '../../../checks/lib/shared/session-log.ts'
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../../..')
 const FIXTURE = join(ROOT, 'tests', 'fixtures', 'verdict-audit', 'pilot-a')

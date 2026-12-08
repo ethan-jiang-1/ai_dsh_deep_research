@@ -12,19 +12,19 @@ import {
   unbiasedPassPowerK,
   validateVersionTriplet,
   wilsonCi95,
-} from '../../../checks/lib/probes/eval-stats.mjs'
+} from '../../../checks/lib/probes/eval-stats.ts'
 import {
   evaluateWorkspaceCollateral,
   extractWorkspaceChangePathsFromLog,
   runCollateralEvaluatorSelfCheck,
   snapshotDirectoryHashes,
-} from '../../../checks/lib/probes/collateral-check.mjs'
+} from '../../../checks/lib/probes/collateral-check.ts'
 import {
   digestEvalParts,
   parseProbeRunOptions,
   resolvePackGitSha,
   runMultiTrialProbe,
-} from '../../../checks/lib/probes/probe-runs.mjs'
+} from '../../../checks/lib/probes/probe-runs.ts'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..')
 const TRIPLET = { model_snapshot_id: 'deepseek-test', pack_git_sha: 'abc123def456', eval_set_sha: 'feedbeef01234567' }
@@ -158,19 +158,19 @@ test('probe-runs：--runs 解析与多轮试验聚合三元组', async () => {
 })
 
 test('R2 行为探针零泄题与接线防回流（rerun-triage-probe + probes/behavior）', () => {
-  const rtSrc = readFileSync(join(ROOT, 'probes', 'behavior', 'rerun-triage-probe.mjs'), 'utf8')
-  const promptBlock = /const PROMPT = `([\s\S]*?)`;/.exec(rtSrc)?.[1] ?? ''
+  const rtSrc = readFileSync(join(ROOT, 'probes', 'behavior', 'rerun-triage-probe.ts'), 'utf8')
+  const promptBlock = /const PROMPT = `([\s\S]*?)`/.exec(rtSrc)?.[1] ?? ''
   assert.ok(promptBlock.includes('太浅'), 'rerun-triage-probe 必须保留真实用户不满触发词')
   for (const leaked of ['复述', '不超过两个', '代价与版本后果', '报告末节']) {
     assert.equal(promptBlock.includes(leaked), false, `rerun-triage-probe PROMPT 不得泄露评分细则「${leaked}」`)
   }
 
   for (const name of ['defaults-probe', 'discipline-probe', 'entry-chain-probe', 'method-library-probe', 'rerun-triage-probe', 'wave-execution-probe']) {
-    const src = readFileSync(join(ROOT, 'probes', 'behavior', `${name}.mjs`), 'utf8')
-    assert.match(src, /parseProbeRunOptions/, `${name}.mjs 缺 parseProbeRunOptions (--runs)`)
-    assert.match(src, /runMultiTrialProbe/, `${name}.mjs 缺 runMultiTrialProbe`)
+    const src = readFileSync(join(ROOT, 'probes', 'behavior', `${name}.ts`), 'utf8')
+    assert.match(src, /parseProbeRunOptions/, `${name}.ts 缺 parseProbeRunOptions (--runs)`)
+    assert.match(src, /runMultiTrialProbe/, `${name}.ts 缺 runMultiTrialProbe`)
   }
-  const waveSrc = readFileSync(join(ROOT, 'probes', 'behavior', 'wave-execution-probe.mjs'), 'utf8')
+  const waveSrc = readFileSync(join(ROOT, 'probes', 'behavior', 'wave-execution-probe.ts'), 'utf8')
   assert.match(waveSrc, /runCollateralEvaluatorSelfCheck/, 'wave-execution-probe 缺 Mb=0 空操作自检')
   assert.match(waveSrc, /evaluateWorkspaceCollateral/, 'wave-execution-probe 缺 Mb=0 附带损伤检查')
 })

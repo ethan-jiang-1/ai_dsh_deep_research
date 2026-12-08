@@ -6,7 +6,7 @@
 //   现以结构化 `json fix-evidence` 整数 `exit` 为唯一 oracle（删 red.exit 非零检查 → 下方例变绿）。
 import { test } from 'vitest'
 import assert from 'node:assert/strict'
-import { fixChangePathsOf, fixEvidenceProblems } from '../../../checks/lib/repo/fix-evidence.mjs'
+import { fixChangePathsOf, fixEvidenceProblems } from '../../../checks/lib/repo/fix-evidence.ts'
 
 interface FixEvidenceStep {
   command: string

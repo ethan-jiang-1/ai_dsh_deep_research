@@ -43,7 +43,7 @@ Status: implemented
   （`probe-registry` 按目录扫，不看面）。
 - **非法 / 互斥**：按名字判面（`run-ops` → operate）非法；同一件两个面非法；归属不明 → 按所属组的面
   并在例外表登记。
-- **反证**：逐件读 exit code 语义——`probes/analyze/watch-run.mjs` 的 exit 1 是超时（「没等到」），
+- **反证**：逐件读 exit code 语义——`probes/analyze/watch-run.ts` 的 exit 1 是超时（「没等到」），
   `unconsumed-evidence` 的 exit 0 是结论（有未消费证据不是工具错误），都不是裁决 → show。
 - **冲突裁定**：组表与例外表冲突时以例外表为准（更具体的件级判定），并回改组表。
 - **旧形态退场**：本轮把「声明层」（面写在哪）换成「结构层」（件搬到家）；旧的
@@ -78,11 +78,11 @@ Status: implemented
   `watch-run` / `session-events` / `bundle-sessions` / `unconsumed-evidence` / `scene-capture` /
   `session-replay` / `run-accept` / `acceptance-check` 无参 = 2（用法）；
   `stream-diagnostics` / `provider-error-stats --json` / `plan-card-stats --json` = 0；
-  `tools/release/market.mjs --check` = 0；`dev/runtime-clean`（dry-run）= 0。
+  `tools/release/market.ts --check` = 0；`dev/runtime-clean`（dry-run）= 0。
 - **发布链实跑**：`node dev/release/export-dist.mjs` 全绿且 `_dist/` 无内容 diff（手册源搬家后
   生成物一致）；`node dev/release/export-handoff.mjs --out <tmp>` 出 tar 并打印 HEAD/条目数；
   临时目录已删。
-- `node probes/_index.mjs --check` 一致（19 支；新域 `run/` 11 支）。
+- `node probes/_index.ts --check` 一致（19 支；新域 `run/` 11 支）。
 - 收尾用仓内真 `dev/hooks/pre-commit`（verify + tests）跑绿后提交，未用 `--no-verify`。
 
 ## 环境状态
@@ -108,7 +108,7 @@ Status: implemented
   夹具、tests 与 CI 都要跟着改，且首跑真红过三处（`doc-paths` / `navigability-contract` /
   `smoke-imports` 的静态 import）；换来的是目录名与动词一致（`scripts/run-ops/` 消失，show 归
   `probes/run/`、验收件归 `scripts/run-gates/`），且搬家零行为改动——每个搬走的 CLI 退出码语义不变
-  （无参 = 2 用法、`tools/release/market.mjs --check` = 0）。
+  （无参 = 2 用法、`tools/release/market.ts --check` = 0）。
 - **代价 = 冻结层不改写，旧路径改由 redirects 登记簿解析**：`notes/`、`_backlog/` 正文一字不动，
   18 条新增 redirect 成为长期维护面；换来的是冻结证据不被搬家污染，旧链接仍可解析（`_dist/` 生成物
   无内容 diff，手册源搬家后导出器输出一致）。
@@ -121,5 +121,5 @@ Status: implemented
   `docs-consistency`、`navigability` 的 scripts/dev 索引全覆盖全绿。
 - **代价 = 「会红」不再能当裁决**：探针给 PASS/FAIL 但没人据此放行或退回，judge 面只由「红被
   hook/CI/验收消费」定义，show 件的红因此不 gate 任何事；换来的是 show 与 judge 的边界可陈述
-  （`probes/analyze/watch-run.mjs` 的 exit 1 是超时、`unconsumed-evidence` 的 exit 0 是结论，都不是裁决），
+  （`probes/analyze/watch-run.ts` 的 exit 1 是超时、`unconsumed-evidence` 的 exit 0 是结论，都不是裁决），
   新增入口按「产物 > 失败语义 > 名字」的判定序归位。

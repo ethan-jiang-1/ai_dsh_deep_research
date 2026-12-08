@@ -16,9 +16,9 @@ import { fileURLToPath } from 'node:url'
 import { readFileSync } from 'node:fs'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..')
-import { readinessOfBundle } from '../../../checks/lib/shared/node-gate-contracts.mjs'
+import { readinessOfBundle } from '../../../checks/lib/shared/node-gate-contracts.ts'
 import { parseReadinessDeclaration, readinessOfSources } from '../../../packages/deep-research-pack/src/lib/review/review-readiness.ts'
-import { deliveryGate } from '../../../checks/lib/gates/node-gate-delivery-gate.mjs'
+import { deliveryGate } from '../../../checks/lib/gates/node-gate-delivery-gate.ts'
 import { withCompleteBundle } from './node-gate-helpers.ts'
 
 /** @param {string} reviewText @param {string|object|undefined} [declaration] 声明件文本或对象；undefined = 缺席。 */

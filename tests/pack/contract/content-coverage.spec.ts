@@ -27,7 +27,7 @@ import { existsSync, readFileSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { PACK, presetRoles, skillsOf } from '../preset-helpers.ts'
 import { TEMPLATES_DIR, templateFiles } from '../template-files-helpers.ts'
-import { OUTPUT_SHAPES } from '../../../checks/lib/gates/protocol-core.mjs'
+import { OUTPUT_SHAPES } from '../../../checks/lib/gates/protocol-core.ts'
 
 const CONTENT = join(PACK, 'content')
 const LENSES = join(CONTENT, 'lenses')

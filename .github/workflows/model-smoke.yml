@@ -76,4 +76,4 @@ jobs:
           DEEPSEEK_API_KEY: ${{ secrets.DEEPSEEK_API_KEY }}
         run: |
           source tools/env.sh
-          node checks/smoke/l4-lite.e2e.mjs
+          node checks/smoke/l4-lite.e2e.ts

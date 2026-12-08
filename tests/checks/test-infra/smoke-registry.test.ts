@@ -3,7 +3,7 @@
 // 反证：新增一个 checks/smoke/*.mjs 不登记 registry → 本文件红；把 registry 标 ci 的件从
 // ci.yml 删掉 → 红；dev-only 不写理由 → 红。这样“新 smoke 永久不跑”不再能静默发生。
 // BUG-160/162/172/176：CI 归属只认「可执行 run 行」（注释/echo/if:false/continue-on-error 不算）；
-// checks/smoke 只许顶层普通文件（子目录/symlink 红）。step 解析 = checks/lib/test-infra/ci-workflow.mjs。
+// checks/smoke 只许顶层普通文件（子目录/symlink 红）。step 解析 = checks/lib/test-infra/ci-workflow.ts。
 // 负例留证 2026-11-14：BUG-160——旧实现只检查 ci.yml 文本是否提及文件名，注释/echo/未挂 needs 的
 //   smoke 也能冒充 tier=ci；红配方 = 把 executedSmokeFiles 换回 ci.includes(file) → 注释/孤儿例放行。
 // 负例留证 2026-11-17：BUG-215——旧实现把 tier 定义为「ci ∪ nightly 执行」，required 与夜间不可区分；
@@ -13,8 +13,8 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { executedSmokeFiles } from '../../../checks/lib/test-infra/ci-workflow.mjs'
-import { inspectSmokeDir, smokeSurfaceIssues } from '../../../checks/lib/test-infra/smoke-assets.mjs'
+import { executedSmokeFiles } from '../../../checks/lib/test-infra/ci-workflow.ts'
+import { inspectSmokeDir, smokeSurfaceIssues } from '../../../checks/lib/test-infra/smoke-assets.ts'
 
 interface SmokeRegistryEntry {
   lane: string
@@ -66,13 +66,13 @@ test('smoke registry：checks/smoke 只许顶层普通文件——子目录 / sy
 })
 
 test('smoke registry：盘上每个 smoke 都有且只有一条频率归属（BUG-160 / BUG-215）', () => {
-  assert.deepEqual(Object.keys(registry).sort(), files.filter(name => name.endsWith('.mjs')).sort(),
-    'registry 与 checks/smoke/*.mjs 集合必须相等')
+  assert.deepEqual(Object.keys(registry).sort(), files.filter(name => name.endsWith('.ts')).sort(),
+    'registry 与 checks/smoke/*.ts 集合必须相等')
   const ciExecuted = new Set(readExecutedSmokeFiles(ci))
   const nightlyExecuted = new Set(readExecutedSmokeFiles(nightly))
   for (const [file, entry] of Object.entries(registry)) {
-    const lane = file.endsWith('.e2e.mjs') ? 'e2e' : file.endsWith('.entry.mjs') ? 'entry' : file.endsWith('.support.mjs') ? 'support' : null
-    assert.ok(lane !== null, `${file} 后缀不是 .e2e.mjs / .entry.mjs / .support.mjs——命名即车道`)
+    const lane = file.endsWith('.e2e.ts') ? 'e2e' : file.endsWith('.entry.ts') ? 'entry' : file.endsWith('.support.ts') ? 'support' : null
+    assert.ok(lane !== null, `${file} 后缀不是 .e2e.ts / .entry.ts / .support.ts——命名即车道`)
     assert.equal(entry.lane, lane, `${file} 的 registry lane=${entry.lane} 与后缀 ${lane} 不一致`)
     if (lane === 'support') assert.equal(entry.tier, 'dev-only', `${file} 是支援件，不应进 CI 车道`)
     if (entry.tier === 'ci') {

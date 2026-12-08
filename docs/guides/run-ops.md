@@ -11,14 +11,14 @@
 | 任务 | 首选入口 | 写盘 | 档位 | 事实来源 | 失败后的下一站 |
 |---|---|---|---|---|---|
 | **启动安装形态（安装用户）** | 按 [`_dist/安装手册.md`](../../_dist/安装手册.md)：CLI 建 profile（仅首次）→ `dsh plugin --profile deep-research add file:<tgz>`（当前唯一发布形态）→ 启动 → 首屏选项目目录；npm/Plugins 页/Discover 为 staged | 是（profile/会话/设置文件） | boot keyless；run 需凭据 | [pack README](../../packages/deep-research-pack/README.md) + [`_dist/安装手册.md`](../../_dist/安装手册.md) | 见 [run-forms](../contracts/run-forms.md)；诊断 = `dsh-deep-research-doctor` |
-| 启动一次研究（开发通道） | `node tools/channel/run-driver.mjs up`（内部调 `bash tools/channel/boot-run.sh`；想守前台看日志才直接跑 boot-run） | 是（会话与 bundle） | boot keyless；run 需凭据 | 本页 §0 | boot 终端报错 → 下文「调试先看哪份事实」 |
+| 启动一次研究（开发通道） | `node tools/channel/run-driver.ts up`（内部调 `bash tools/channel/boot-run.sh`；想守前台看日志才直接跑 boot-run） | 是（会话与 bundle） | boot keyless；run 需凭据 | 本页 §0 | boot 终端报错 → 下文「调试先看哪份事实」 |
 | 继续在飞 run | 同上；起来后 lead 会话说「继续 \<slug\>」 | 是 | 同上 | bundle 文件 + 本页 §5 | bundle 缺件 → NODES 判据定位 |
 | 观察在飞 run | boot 自带后台仪表盘 + Web 驾驶舱 | 只读投影 | 浏览器 | [contracts/client-ui.md](../contracts/client-ui.md) | 页签坏 → `client-load.entry` |
-| 回答 HITL | Web GUI 选项卡（Web 面）；代理代答 = `tools/channel/hitl-answer.mjs`（开发面） | 是 | 浏览器；代答需真挂起在场 | 本页 §3 | 卡未弹 → `watch-run` 看挂起谓词 |
+| 回答 HITL | Web GUI 选项卡（Web 面）；代理代答 = `tools/channel/hitl-answer.ts`（开发面） | 是 | 浏览器；代答需真挂起在场 | 本页 §3 | 卡未弹 → `watch-run` 看挂起谓词 |
 | 查看 run 状态与交付 | `<workspace>/drt_<slug>/` 文件事实（dev 实例 = `research-workspace/drt_<slug>/`；仪表盘只是投影） | 只读 | keyless | [NODES](../../packages/deep-research-pack/presets/lead/skills/nodes-contract/SKILL.md) | 交付不明 → `node-gate` 门②③ |
-| 验证挂载（插件真挂载） | `source tools/env.sh && DSH_SMOKE_REAL=1 node checks/smoke/preset.e2e.mjs` | 否 | keyless 真挂载 | [dev-loop §2](./dev-loop.md) | 红 → preset 源 + `render-overlay` 后复跑 |
-| 验证安装 | `node checks/smoke/lifecycle.entry.mjs`（发布面/安装卸载）/ `source tools/env.sh && node checks/smoke/release.entry.mjs`（干净室安装域） | 是（测试 home/profile） | keyless（`--install-only` 跳凭据） | [dev-loop §2](./dev-loop.md) | 红 → pack 发布集对账 |
-| 验证首启（安装面） | `node checks/smoke/product-boot.entry.mjs`（真 Web + 浏览器，无模型） | 是（测试 home/workspace） | keyless + 浏览器 | [dev-loop §2](./dev-loop.md) | 红 → startup/StartCard/client 恢复 |
+| 验证挂载（插件真挂载） | `source tools/env.sh && DSH_SMOKE_REAL=1 node checks/smoke/preset.e2e.ts` | 否 | keyless 真挂载 | [dev-loop §2](./dev-loop.md) | 红 → preset 源 + `render-overlay` 后复跑 |
+| 验证安装 | `node checks/smoke/lifecycle.entry.ts`（发布面/安装卸载）/ `source tools/env.sh && node checks/smoke/release.entry.ts`（干净室安装域） | 是（测试 home/profile） | keyless（`--install-only` 跳凭据） | [dev-loop §2](./dev-loop.md) | 红 → pack 发布集对账 |
+| 验证首启（安装面） | `node checks/smoke/product-boot.entry.ts`（真 Web + 浏览器，无模型） | 是（测试 home/workspace） | keyless + 浏览器 | [dev-loop §2](./dev-loop.md) | 红 → startup/StartCard/client 恢复 |
 | 查漂移（镜像一致性） | boot-run 漂移门（启动即查，不静默用旧镜像）；复用通道时 `run-driver up/probe` 先跑 `boot-run --drift-only`（漂移 = NOT-RUN） | 否 | keyless | boot-run 输出 + run-driver verdict | 红 → 按失败消息同步或重建镜像 |
 | 复现/验证一个机制（不是整链） | [probes/](../../probes/README.md) + [probe-playbook](./probe-playbook.md) | 证据默认写 `runtime/` | 真模型档/连已起 GUI/仪器 | [探针索引](../../probes/INDEX.generated.md) | 红/缺件 → 头注「何时跑」与指南 §5 |
 | 定位故障 | 下文「调试先看哪份事实」与「症状 → 首个测试入口」 | 只读 | keyless | 现象 → 事实源映射 | 事实源看完仍不明 → `watch-run` / `node-gate` |
@@ -29,11 +29,11 @@
   `DEEPSEEK_API_KEY`（见 [AGENTS.md §硬红线](../../AGENTS.md)；boot 本身 keyless）。
   启动横幅出来后自查一步：`grep -q DEEPSEEK runtime/harness-home/.credentials.yaml`——
   boot 不查凭据，缺了要到 lead 首次调模型才炸（启动成功 ≠ 能跑研究）；
-- 启动：`node tools/channel/run-driver.mjs up`（起/复用通道 → 验浏览器面 → 打印呈交块；冷启动 fork
-  [start-channel supervisor](../../tools/channel/start-channel.mjs) 做自检/组合/漂移门）→ 用浏览器打开呈交块里的
+- 启动：`node tools/channel/run-driver.ts up`（起/复用通道 → 验浏览器面 → 打印呈交块；冷启动 fork
+  [start-channel supervisor](../../tools/channel/start-channel.ts) 做自检/组合/漂移门）→ 用浏览器打开呈交块里的
   `http://127.0.0.1:<port>/?token=…`。**端口 = `DSH_RUN_PORT`，缺省 3083**
   （3080 = 本仓开发 GUI、3081 = 已让渡外部项目，均勿占；换端口：
-  `DSH_RUN_PORT=<空闲端口> node tools/channel/run-driver.mjs up`）。端口已被占时 boot-run 会 fail-loud 并给
+  `DSH_RUN_PORT=<空闲端口> node tools/channel/run-driver.ts up`）。端口已被占时 boot-run 会 fail-loud 并给
   补救，**先看占用者是谁**：若是本仓在飞的 run 通道 → **别另起**，用它（URL/token 见启动横幅或
   `runtime/smoke-workspace/web.log`）；不是 → 换端口，或确认后停掉它（**别盲杀**：在飞会话的
   日志尾部可能丢失——BUG-007 卡）。想守在前台看日志 = `bash tools/channel/boot-run.sh`（底层启动面）；
@@ -51,21 +51,21 @@
   **不得自创**：不手起 `dsh --profile deep-research`（dev 绕漂移门）、不对已有 profile 重复
   `--from-default-profile`、不手写/改 `dsh.profile.bundles`（roster 只经 `dsh plugin add/remove`）、
   roster 变更后不跳过重启；
-- **已有通道时**：取当前 URL = `node tools/channel/run-driver.mjs url`；只验浏览器面（不启动、不换 token）=
-  `node tools/channel/run-driver.mjs probe`。probe/up 复用通道时先跑镜像门（`boot-run --drift-only`，可并发，
+- **已有通道时**：取当前 URL = `node tools/channel/run-driver.ts url`；只验浏览器面（不启动、不换 token）=
+  `node tools/channel/run-driver.ts probe`。probe/up 复用通道时先跑镜像门（`boot-run --drift-only`，可并发，
   不修改活 profile，但会写原子发布清单缓存，详见 §0.1）：
   通道镜像 ≠ 当前 pack 源时，`up` 对纯 client/文档漂移自动 `--sync-mirror` 原子同步（不重启、不换 token）再验；
-  host 侧漂移仍 **exit 2 未跑**（不是绿）——旧页面验不出当前代码，先重建/重启再验。若 `boot-run` 启动前在 `session.lock` 活持锁检查处报错，说明存在脱离启动锁的进程正持有 `<DSH_HOME>/sessions/**/session.lock`，先用 `node probes/analyze/live-incident.mjs` 确认现场并显式停进程（不盲杀、不删 `session.lock`）。dev 黑匣子插件随 `--patch "$DEV_OVERLAY"` 默认挂载（`DSH_DEV_DIAG=0` 可关闭）。
+  host 侧漂移仍 **exit 2 未跑**（不是绿）——旧页面验不出当前代码，先重建/重启再验。若 `boot-run` 启动前在 `session.lock` 活持锁检查处报错，说明存在脱离启动锁的进程正持有 `<DSH_HOME>/sessions/**/session.lock`，先用 `node probes/analyze/live-incident.ts` 确认现场并显式停进程（不盲杀、不删 `session.lock`）。dev 黑匣子插件随 `--patch "$DEV_OVERLAY"` 默认挂载（`DSH_DEV_DIAG=0` 可关闭）。
   URL/token 的唯一来源仍是最后一条启动横幅；旧横幅 = 旧 token；
 - **启动三分支（先判"通道活没活 + 镜像一不一致"，再动手）**（实测 2026-11-05：缓存热复用 ≈0.5s，
   冷启动缓存命中 ≈10s，缓存过期后真验 ≈20–25s，冷重建 ≈2–3 min；2026-11-26 BUG-435：client 漂移
   同步恢复 ≈2.6s，含真探针的完整 up ≈15s）：
-  - 通道活 + 镜像一致 → `up` 复用，按缓存条件复用 GREEN 或跑探针；只要当前 URL = `node tools/channel/run-driver.mjs url`（≈0.2s）；
+  - 通道活 + 镜像一致 → `up` 复用，按缓存条件复用 GREEN 或跑探针；只要当前 URL = `node tools/channel/run-driver.ts url`（≈0.2s）；
   - 通道活 + 镜像漂移 → 分两类：**纯 client 产物/非运行时文档漂移**（改驾驶舱源码重建 lib 的日常形态）：
     `up` 自动 `--sync-mirror` 原子同步 + 热载就绪检查后验面，不重启、不换 token，旧 URL 与已打开页面继续有效
     （vendor client-hmr stat-poll 热载，页面自动更新）；**host 侧运行时漂移**（lib host 半/presets/content/yml 等）：
     `up` 自愈——运行进程 boot 时缓存 host 代码，就地同步不更新加载面，故走"停在飞守卫 → 停通道 →
-    重建 profile 镜像 → 同一条启动面同端口重起 → 交新 URL"（守卫 = `checks/lib/channel/rebuild-guard.mjs`：
+    重建 profile 镜像 → 同一条启动面同端口重起 → 交新 URL"（守卫 = `checks/lib/channel/rebuild-guard.ts`：
     5 分钟内写过且回合未收口的会话；停序 = SIGTERM → 等进程退出与所有权交还 → 超时才 SIGKILL，
     与 vendor/dsh 的重启测试同款）。守卫指出在写回合时 exit 2，并打印一条 `up --rebuild` 放行命令；
     停止与异常残留的边界见 §0.1；
@@ -105,14 +105,14 @@
 ### 0.05 无人值守跑完一次 run（agent 驱动）
 
 代理（或任何无人值守场景）跑一次完整 run 不要手拼四条命令：用
-`node tools/channel/run-e2e.mjs`。它按隔离实例派生 home/state/workspace/端口
+`node tools/channel/run-e2e.ts`。它按隔离实例派生 home/state/workspace/端口
 （`runtime/instances/<instance>/`，可与其他实例并发），串起
 「起/复用通道 → 建会话或 `--attach` → 盯场 → HITL 代答 → 收口跑 run 门」，
-判据住 `checks/lib/channel/run-e2e.mjs`（纯函数，`tests/run/channel/run-e2e.spec.ts` 直测）。
+判据住 `checks/lib/channel/run-e2e.ts`（纯函数，`tests/run/channel/run-e2e.spec.ts` 直测）。
 
 ```sh
-node tools/channel/run-e2e.mjs --prompt "研究：<问题>" [--instance agent] [--max-minutes 40]
-node tools/channel/run-e2e.mjs --attach <session-id> [--auto-hitl2] [--json /tmp/summary.json]
+node tools/channel/run-e2e.ts --prompt "研究：<问题>" [--instance agent] [--max-minutes 40]
+node tools/channel/run-e2e.ts --attach <session-id> [--auto-hitl2] [--json /tmp/summary.json]
 ```
 
 - **HITL 策略**：普通卡代答推荐档并如实标「代理模拟」；**交付审阅卡默认停下**（`needsHuman`），
@@ -135,9 +135,9 @@ node tools/channel/run-e2e.mjs --attach <session-id> [--auto-hitl2] [--json /tmp
   用户自设代理 env 时 LLM SSE 流可能被撕裂（BUG-023 教训——遇「event precedes message_start」
   先查代理路径，不要先怀疑上游）。零干预的理由与拆掉的方案 =
   [网络零干预 Note](../../notes/rejected/simplification/2026-10-13-network-vanilla-restore.md)；
-  - **出问题第一步 = 诊断**：先把「哪场 run」变成「哪个会话」——`node probes/analyze/bundle-sessions.mjs <bundle|slug>`（bundle 不记会话 id，这是唯一反查入口；判据 = 写过 `drt_<slug>/` 的 lead 会话，并直接打印下一步命令）；再 `node probes/analyze/stream-diagnostics.mjs --session <标题|id>`（或 `--recent N`）——输出模型尝试时间线、失败密度、provider/重试策略实名、该会话的工具调用与检索查询。判定行直接给"链路/上游态 vs 间歇性"。
+  - **出问题第一步 = 诊断**：先把「哪场 run」变成「哪个会话」——`node probes/analyze/bundle-sessions.ts <bundle|slug>`（bundle 不记会话 id，这是唯一反查入口；判据 = 写过 `drt_<slug>/` 的 lead 会话，并直接打印下一步命令）；再 `node probes/analyze/stream-diagnostics.ts --session <标题|id>`（或 `--recent N`）——输出模型尝试时间线、失败密度、provider/重试策略实名、该会话的工具调用与检索查询。判定行直接给"链路/上游态 vs 间歇性"。
 - **启动 owner 与服务生命周期**：前台入口 [boot-run.sh](../../tools/channel/boot-run.sh) 自 source env.sh 后
-  `exec` 同一个 [start-channel supervisor](../../tools/channel/start-channel.mjs)；run-driver 冷启动 fork 它，
+  `exec` 同一个 [start-channel supervisor](../../tools/channel/start-channel.ts)；run-driver 冷启动 fork 它，
   以本代 READY/交接确认启动成功。交接前 driver 取消或断连会收束启动，交接后服务独立于 driver 存活。
   [boot-run-body.sh](../../tools/channel/boot-run-body.sh) 是私有实现库，由 supervisor source 后调用；直接执行 exit 2。
 - **前台与停止**：交互式运行 `bash tools/channel/boot-run.sh`，Ctrl-C 请求 supervisor 停止；也可用托管后台 job
@@ -156,7 +156,7 @@ node tools/channel/run-e2e.mjs --attach <session-id> [--auto-hitl2] [--json /tmp
   同一道发布集比对，client 产物/非运行时文档漂移 → 逐文件原子同步（temp + rename）后复验，host 运行时漂移 → 拒绝
   （须停止 + 重建）；与 `--drift-only` 一样不取启动锁、可与活通道并发，是服务持锁期间唯一允许的镜像写。
   client 产物由 vendor client-hmr（500ms stat-poll）热载，不重启、不换 token；分类判据 =
-  [mirror-sync.mjs](../../checks/lib/channel/mirror-sync.mjs)。报漂移后的镜像重建先遵守上面的停止与离线核实步骤，
+  [mirror-sync.ts](../../checks/lib/channel/mirror-sync.ts)。报漂移后的镜像重建先遵守上面的停止与离线核实步骤，
   影响面见 [guides/plugin-authoring.md](./plugin-authoring.md)。
 - **刷新白屏的判别序**：① `lsof -nP -iTCP:<端口> -sTCP:LISTEN` 有没有监听 → 无 = 进程已停
   （重跑上面任一形态）；② 有监听但仍白屏/401 = token 过期（**每次启动都是新 token**，
@@ -174,16 +174,16 @@ node tools/channel/run-e2e.mjs --attach <session-id> [--auto-hitl2] [--json /tmp
 #   workspace/create { request: { path: "<repo>/research-workspace" } }（幂等）
 ```
 
-**自检 / 补登记**：`tools/channel/run-kickoff.mjs` 建会话前就调 `workspace/create`（幂等，RPC 同上）——
+**自检 / 补登记**：`tools/channel/run-kickoff.ts` 建会话前就调 `workspace/create`（幂等，RPC 同上）——
 "这台机器登记过没有"不用记；`runtime/harness-home` 被重建后本步重新需要。
 
 **为什么关键**：研究手册随包（`content/manual.md`），由本包的 content 行经
 `systemPrompt.context` 注入每个角色，**与会话 cwd 无关**；工作区登记决定的是**角色会话的 cwd**
-——cwd 不在研究工作区，`drt_<slug>/` 就写不到用户工作区。`tools/channel/run-kickoff.mjs` 已默认用
+——cwd 不在研究工作区，`drt_<slug>/` 就写不到用户工作区。`tools/channel/run-kickoff.ts` 已默认用
 workspaceId 形态把会话建在 research-workspace。
 
 - web GUI 新建会话：preset 选 Deep Research Lead（默认项），工作区选 research-workspace；
-- 无 GUI 手（代理操作）：`node tools/channel/run-kickoff.mjs --port 3083 --token <横幅 token>
+- 无 GUI 手（代理操作）：`node tools/channel/run-kickoff.ts --port 3083 --token <横幅 token>
   [--prompt-file <file>]` 建 Lead 会话（workspace/create 幂等自检已内建；全档参数 =
   [guides/dev-loop.md §2](./dev-loop.md)）；
 - 只跟 lead 对话——它是唯一入口与出口：立项、组队、派活、综合、交付全归它；
@@ -220,7 +220,7 @@ workspaceId 形态把会话建在 research-workspace。
 CLI/host 侧没有 answerer，也没有提交答案的 RPC）——所以代答要用真浏览器：
 
 ```sh
-source tools/env.sh && node --import tsx/esm tools/channel/hitl-answer.mjs --port 3083 --token <横幅 token>   # 默认逐题选带(Recommended)的那一项
+source tools/env.sh && node --import tsx/esm tools/channel/hitl-answer.ts --port 3083 --token <横幅 token>   # 默认逐题选带(Recommended)的那一项
 ```
 
 **HITL1 是两段卡**（三问卡 → 计划确认卡）：同一条命令**跑两次**，每次只答当前挂起的一张卡
@@ -247,28 +247,28 @@ bundle 零改动）；§Decisions 记账行只在送达对账成立后落（BUG-
 
 ## 4. HITL2（交付审阅）
 
-- **拍板前操作侧先跑机械门**：`source tools/env.sh && node checks/run-gates/node-gate.mjs
+- **拍板前操作侧先跑机械门**：`source tools/env.sh && node checks/run-gates/node-gate.ts
   research-workspace/drt_<slug>`——门①/③/L/R 红在场 = 先让 lead 原位修再拍板（红门会
   穿过 HITL2 落地，lead 自己跑不了门：无 bash）。**门②/④/A/C 属拍板后判据**：门②查 present
   声明、门④查版本副本、门A 查交付完整性（v1 副本 + audit.md + 副本×readiness 交叉）、
   门C 查读者版合同（`final/readable-vN.md` 与 `final/vN` 同版），在拍板前必然缺席——拍板前
   跑门看到 ②/④/A/C 红或 N/A（静默缺席形态）= 预期态而非缺陷，拍板交付后复跑转绿
   （门清单正本 = NODES.md 头部图例）；
-- **拍板前操作侧跑证据审计**（须先 `source tools/env.sh`）：`node checks/run-gates/evidence-audit.mjs
+- **拍板前操作侧跑证据审计**（须先 `source tools/env.sh`）：`node checks/run-gates/evidence-audit.ts
   research-workspace/drt_<slug> --write`——默认只读，`--write` 才落 bundle 的 audit.md，**CRITICAL=0 才带审阅建议
   进 HITL2**（审计判据正本 = 研究手册「机械强度诚实记账」节）；CRITICAL>0 = 证据链有
   伪造/断链，先让 lead 修证据再回来；review 的 readiness 若为**附条件 PASS**，node-gate
   门A 会带 ⚠ 注记显性化——拍板时先核条件（裁决归你，机械门不替你拦）；
-- **拍板前另跑静默区审计**（BUG-491 起，分两类，[silent-zone-narration-split Note](../../notes/implemented/bug-fix/2026-12-01-silent-zone-narration-split.md)）：`node checks/run-gates/silent-zone-audit.mjs
+- **拍板前另跑静默区审计**（BUG-491 起，分两类，[silent-zone-narration-split Note](../../notes/implemented/bug-fix/2026-12-01-silent-zone-narration-split.md)）：`node checks/run-gates/silent-zone-audit.ts
   research-workspace/drt_<slug>`——判据内 lead 会话在 HITL1/计划卡 → HITL2 间的可见文本 ≠0 即
   exit 1（契约日 2026-12-01 前的会话 PRE-CONTRACT 只报告）。`RED` = interactive（提问/要许可），
   `MAJOR` = 纯 narration（状态叙述）——**两者都必须为零才能交付**，区别只在严重级与卡的处置
   （narration 记 MAJOR，不再是未修缺陷）。仅 U+200B 等零宽占位不计可见文本（BUG-511），单列计数。
   违约处置 = 重启通道加载修复后的 skill，新会话说「继续 <slug>」续跑——播报事实留在旧会话语料，
   不追改历史；
-- **保留期视图（只读）**：`node probes/analyze/run-inventory.mjs --workspace research-workspace` 列出每场
+- **保留期视图（只读）**：`node probes/analyze/run-inventory.ts --workspace research-workspace` 列出每场
   run 的文件数/大小/最老日期与合计（`--json` 给脚本）；它不删除任何文件，删/归档仍是显式动作。
-- **拍板后操作侧跑一次验收（原子动作）**：`source tools/env.sh && node checks/run-gates/run-accept.mjs
+- **拍板后操作侧跑一次验收（原子动作）**：`source tools/env.sh && node checks/run-gates/run-accept.ts
   research-workspace/drt_<slug>`——node-gate + evidence-audit + path-hygiene（本机 home 路径）+ 未来日期 sanity 同次跑；预检红不写，绿写
   `delivered.json` + `manifest.json` + `acceptance.md`（新 run 非 quick_factual 的 reader 角色/哈希一并绑定）；`acceptance.md` 的「人工走查」节是 L4 ③④ 的唯一载体，重跑验收与 `--repair` 保留该节；回执里 present 只记
   `drt_<slug>/final/vN` 相对标签，不写本机绝对路径；落盘后还会复检一次门禁/审计生成物。复核后加 `--archive` 才移入
@@ -296,11 +296,11 @@ bundle 零改动）；§Decisions 记账行只在送达对账成立后落（BUG-
 
 四类运行状态（run bundle / session log / goal·任务板 / 观察面）的 canonical 合同与恢复优先级正本 = [contracts/data-model.md](../contracts/data-model.md)——本节只载人的操作步骤。
 
-- 任何时候可关页面/停机。恢复 = 重跑 `node tools/channel/run-driver.mjs up` → 新开 lead 会话说
+- 任何时候可关页面/停机。恢复 = 重跑 `node tools/channel/run-driver.ts up` → 新开 lead 会话说
   "继续 <slug> 这个 run"——lead 只凭 `drt_<slug>/` 的文件事实重建上下文，
   不依赖聊天记忆；
 - **通道还活着、只是回合停摆**（模型空响应 / 厂商流错误打断，会话未终局化）→ **不必新开**：
-  `node tools/channel/run-kickoff.mjs --port 3083 --token <t> --session <会话 id> --prompt <恢复指令>`
+  `node tools/channel/run-kickoff.ts --port 3083 --token <t> --session <会话 id> --prompt <恢复指令>`
   即向该会话注入指令唤醒（等价于你在 GUI 手打一句）。该模式**自带送达对账**：exit 0 =
   会话日志里已出现这条 `user/message`，1 = 未对账（多半是该会话已终局化或日志尾部未落盘
   → 走上面"重跑 + 新会话"那条路），2 = 用法/前置错（续跑模式需先 `source tools/env.sh`；
@@ -308,8 +308,8 @@ bundle 零改动）；§Decisions 记账行只在送达对账成立后落（BUG-
   §Decisions 记账行只在 exit 0（送达对账成立）时落；其余退出码 bundle 零改动（BUG-505）；
 - **通道跑久后 UI 可能"零会话行"**（实测约 5 小时后：侧栏组能展开成 `aria-expanded=true`，却渲染不出任何
   `session:` 行；代答于是报"侧栏没有目标会话行"）——**不是**归档、也不是回合终局化。处置 = 重跑
-  `node tools/channel/run-driver.mjs up` + **新会话**；`hitl-answer` 自 2026-10-16 起在报错里给「错因判据 = aging」这一行
-  （BUG-031；机制与 aging 判据见 `tools/channel/hitl-answer.mjs`）；
+  `node tools/channel/run-driver.ts up` + **新会话**；`hitl-answer` 自 2026-10-16 起在报错里给「错因判据 = aging」这一行
+  （BUG-031；机制与 aging 判据见 `tools/channel/hitl-answer.ts`）；
 - **被通道重启打断的 ask 不会终局化，会永久留在盘上算 pending**（UI 卡在场但点不动、答复永不落地，盘侧谓词会继续
   把它当"最新挂起"报出）→ 别去答它：重开新会话说"继续 <slug> 这个 run"，让 lead 原样重发问询；
 - **会话日志尾部在通道死亡时不保证**（SIGTERM 后未落盘缓冲蒸发实测）——"文件即真相"只对
@@ -372,7 +372,7 @@ grep -rn "判型" research-workspace/ --include=journal.md
 
 ## 8. 一次运行怎么串起来与副本同步面
 
-从仓根运行 `node tools/channel/run-driver.mjs up`（内部调 `bash tools/channel/boot-run.sh`），避免相对路径观察工具扫描错位。
+从仓根运行 `node tools/channel/run-driver.ts up`（内部调 `bash tools/channel/boot-run.sh`），避免相对路径观察工具扫描错位。
 
 ```mermaid
 flowchart TD
@@ -392,7 +392,7 @@ flowchart TD
 
 | 正本 → 派生物 | 用于什么 | 同步与检查 |
 |---|---|---|
-| pack 角色/bundle 配置 → 开发 overlay | L1 源码域冒烟；不是正式 run 的安装源 | [render-overlay](../../tools/record/render-overlay.mjs)；L0 `overlay-fresh` |
+| pack 角色/bundle 配置 → 开发 overlay | L1 源码域冒烟；不是正式 run 的安装源 | [render-overlay](../../tools/record/render-overlay.ts)；L0 `overlay-fresh` |
 | 研究手册/模板 → pack `content/`；NODES/判型库 → Lead skills | 随包只读内容，由 `src/content` 注入 | L0 `content-shape` + snapshot B 层 + `l4-lite` |
 | pack 发布集 → `deep-research` profile 的安装副本 | 正式研究 run 加载的包 | [boot-run](../../tools/channel/boot-run.sh) 组合检查与漂移门；修复次序见 [plugin-authoring](./plugin-authoring.md) |
 | pack client 源码 → 浏览器构建产物 | Web 驾驶舱 | 构建与浏览器验收次序见 [dev-loop](./dev-loop.md) |
@@ -401,15 +401,15 @@ flowchart TD
 
 | 现象 | 先看 | 定位下一步 |
 |---|---|---|
-| 浏览器刚弹完 Toast/报错或报「当前会话已被占用」 | [live-incident](../../probes/analyze/live-incident.mjs)（`node probes/analyze/live-incident.mjs`；可用 `--instance <name>` 指定沙箱） | 一屏核对幽灵监听、`session.lock` 活持锁 PID/端口、`dev-blackbox` 快照与 `web.log` 尾部 |
+| 浏览器刚弹完 Toast/报错或报「当前会话已被占用」 | [live-incident](../../probes/analyze/live-incident.ts)（`node probes/analyze/live-incident.ts`；可用 `--instance <name>` 指定沙箱） | 一屏核对幽灵监听、`session.lock` 活持锁 PID/端口、`dev-blackbox` 快照与 `web.log` 尾部 |
 | 无法启动/镜像漂移 | 本次 [boot-run](../../tools/channel/boot-run.sh) 终端报错；进入 web 启动后再看 `runtime/smoke-workspace/web.log` | 环境/构建/组合/镜像检查；修复入口见本页 §0.1 |
-| 页面能开但页签或交互坏 | 浏览器加载/console 与 [client-load.entry](../../checks/smoke/client-load.entry.mjs)；随手抓现场 = [scene-capture](../../probes/analyze/scene-capture.mjs) | [client-ui](../contracts/client-ui.md) 装配与数据通道；HITL 行为另用真模型证据 |
+| 页面能开但页签或交互坏 | 浏览器加载/console 与 [client-load.entry](../../checks/smoke/client-load.entry.ts)；随手抓现场 = [scene-capture](../../probes/analyze/scene-capture.ts) | [client-ui](../contracts/client-ui.md) 装配与数据通道；HITL 行为另用真模型证据 |
 | 要看某次 `up`/`probe` 的现场 | `runtime/smoke-workspace/run-verdicts/<ts>-<kind>/`：`verdict.json` + `page.png`（打开过页面另写 `page.html`；NOT-RUN 无页面） | `latest-verdict.json` 指向最近一次；每次判定独立归档 |
-| 想复看**历史会话**当时/现在的页面 | [session-replay](../../probes/analyze/session-replay.mjs) `<session-id\|标题子串>`（keyless：起通道 → 登记 cwd → 按 id 打开 → 抓场景包）；日志先看 [session-events](../../probes/analyze/session-events.mjs) | 场景包读回 = [scene-capture](../../probes/analyze/scene-capture.mjs) `--show <name>`；边界 = 现在的客户端代码 + 当年数据 |
-| 研究卡住、工具报错、present 不明 | 先用 [session-events](../../probes/analyze/session-events.mjs) 看事件尾部；原始日志在 `runtime/harness-home/sessions/<工作区组>/<会话>/`；宿主模块留痕（`fetch-fallback` / `defaults` / `method-library-tool`）在 `runtime/smoke-workspace/web.log` 搜 `[deep-research:` | [watch-run](../../probes/analyze/watch-run.mjs) 看状态；[node-gate](../../checks/run-gates/node-gate.mjs) 查交付声明 |
-| 跑完多角色轨迹体检（技能漏载 / 抓取异常 / 编排与计数漂移） | [run-trajectory](../../probes/analyze/run-trajectory.mjs) `<bundle\|leadSessionId>`（或原生 `/export` 解压后 `--dir <export-dir>`；可加 `--web-log runtime/smoke-workspace/web.log`） | 完整原生→探针路由见 [probe-playbook §2.1](./probe-playbook.md) |
-| HITL 卡没弹出来 / 挂起不明 | [watch-run](../../probes/analyze/watch-run.mjs) 的挂起谓词 + [hitl-answer](../../tools/channel/hitl-answer.mjs) 盘侧自拒信息 | 挂起与代答语义 = 本页 §3；「卡永久 pending」边界 = 本页 §5 |
-| 模型回合被流错误终结 / 重试风暴 | [stream-diagnostics](../../probes/analyze/stream-diagnostics.mjs) `--session <id>` 或 `--recent N` | 模型尝试时间线/失败密度/provider 实名；处置 = 本页 §0.1 |
+| 想复看**历史会话**当时/现在的页面 | [session-replay](../../probes/analyze/session-replay.ts) `<session-id\|标题子串>`（keyless：起通道 → 登记 cwd → 按 id 打开 → 抓场景包）；日志先看 [session-events](../../probes/analyze/session-events.ts) | 场景包读回 = [scene-capture](../../probes/analyze/scene-capture.ts) `--show <name>`；边界 = 现在的客户端代码 + 当年数据 |
+| 研究卡住、工具报错、present 不明 | 先用 [session-events](../../probes/analyze/session-events.ts) 看事件尾部；原始日志在 `runtime/harness-home/sessions/<工作区组>/<会话>/`；宿主模块留痕（`fetch-fallback` / `defaults` / `method-library-tool`）在 `runtime/smoke-workspace/web.log` 搜 `[deep-research:` | [watch-run](../../probes/analyze/watch-run.ts) 看状态；[node-gate](../../checks/run-gates/node-gate.ts) 查交付声明 |
+| 跑完多角色轨迹体检（技能漏载 / 抓取异常 / 编排与计数漂移） | [run-trajectory](../../probes/analyze/run-trajectory.ts) `<bundle\|leadSessionId>`（或原生 `/export` 解压后 `--dir <export-dir>`；可加 `--web-log runtime/smoke-workspace/web.log`） | 完整原生→探针路由见 [probe-playbook §2.1](./probe-playbook.md) |
+| HITL 卡没弹出来 / 挂起不明 | [watch-run](../../probes/analyze/watch-run.ts) 的挂起谓词 + [hitl-answer](../../tools/channel/hitl-answer.ts) 盘侧自拒信息 | 挂起与代答语义 = 本页 §3；「卡永久 pending」边界 = 本页 §5 |
+| 模型回合被流错误终结 / 重试风暴 | [stream-diagnostics](../../probes/analyze/stream-diagnostics.ts) `--session <id>` 或 `--recent N` | 模型尝试时间线/失败密度/provider 实名；处置 = 本页 §0.1 |
 | 研究内容/交接缺件 | 该 bundle 的问题、证据、发现、审查与最终报告 | [NODES](../../packages/deep-research-pack/presets/lead/skills/nodes-contract/SKILL.md) + run 机械审计；恢复查本页 §5 |
 | 不知道改什么、怎么验 | 根 [AGENTS.md](../../AGENTS.md) 入口链与本轮请求授权 | 对应 RFC 与 [dev-loop](./dev-loop.md) 任务型路由 |
 
@@ -417,17 +417,17 @@ flowchart TD
 
 | 症状 | 最小证据 | 失败时看什么 |
 |---|---|---|
-| 页面空白 / 插件横幅报错 | [client-load.entry](../../checks/smoke/client-load.entry.mjs) | `runtime/smoke-workspace/client-load-*/{page.png,page.html,console.txt,meta.json}`；**最近一次 = `client-load-latest.json`** |
+| 页面空白 / 插件横幅报错 | [client-load.entry](../../checks/smoke/client-load.entry.ts) | `runtime/smoke-workspace/client-load-*/{page.png,page.html,console.txt,meta.json}`；**最近一次 = `client-load-latest.json`** |
 | 页签不出现 / keyed 槽空白 | 同上 + `client-keys` 门禁 | `keys.ts` 字面量与 [client-ui §2](../contracts/client-ui.md) 登记 |
-| 状态页显示“未绑定” | [client-load.entry](../../checks/smoke/client-load.entry.mjs) 绑定断言；run 通道用 `run-driver probe --require-data` | [bundle-sessions](../../probes/analyze/bundle-sessions.mjs) 反查会话 id + 状态摘要 |
-| run 卡住 / HITL 不弹 | [watch-run](../../probes/analyze/watch-run.mjs) + [bundle-sessions](../../probes/analyze/bundle-sessions.mjs) | 挂起谓词与日志回退检测；语义 = 本页 §3 |
-| 方法库保存失败 | [method-library 单测](../../tests/cockpit/lib/method-library/method-library-operation-state.spec.ts) + [method-library-tool.e2e](../../checks/smoke/method-library-tool.e2e.mjs) | 回执三态；`useOperationQueue` |
-| 交付门红 | [node-gate-delivery 测试](../../tests/run/gates/node-gate-delivery.spec.ts) + [node-gate](../../checks/run-gates/node-gate.mjs) | 门 A/C 判据与 `present` 见证 |
-| 证据链红 | [evidence-audit 测试](../../tests/run/gates/evidence-audit.spec.ts) + [evidence-audit](../../checks/run-gates/evidence-audit.mjs) | `source_url` / 摘录 / 引用链 |
-| 安装 / 首启坏 | CI [lifecycle.entry](../../checks/smoke/lifecycle.entry.mjs)；本地 [product-boot.entry](../../checks/smoke/product-boot.entry.mjs) / [release.entry](../../checks/smoke/release.entry.mjs) | market/tarball 形状；首屏工作区 |
-| 模型不按纪律/角色回话 | [discipline-probe](../../probes/behavior/discipline-probe.mjs)（真模型档） | 对应纪律合同/persona；先看头注「何时跑」 |
-| Lead 不知道偏好库/条目 | [method-library-probe](../../probes/behavior/method-library-probe.mjs)（真模型档） | 偏好库播种/手册指路；BUG-042 |
-| 驾驶舱页签/点击/发送坏 | [cdp-probe](../../probes/browser/cdp-probe.mjs)；`--ask` 判据 = 会话日志落盘 | 驾驶舱装配；按会话档决定是否调模型 |
+| 状态页显示“未绑定” | [client-load.entry](../../checks/smoke/client-load.entry.ts) 绑定断言；run 通道用 `run-driver probe --require-data` | [bundle-sessions](../../probes/analyze/bundle-sessions.ts) 反查会话 id + 状态摘要 |
+| run 卡住 / HITL 不弹 | [watch-run](../../probes/analyze/watch-run.ts) + [bundle-sessions](../../probes/analyze/bundle-sessions.ts) | 挂起谓词与日志回退检测；语义 = 本页 §3 |
+| 方法库保存失败 | [method-library 单测](../../tests/cockpit/lib/method-library/method-library-operation-state.spec.ts) + [method-library-tool.e2e](../../checks/smoke/method-library-tool.e2e.ts) | 回执三态；`useOperationQueue` |
+| 交付门红 | [node-gate-delivery 测试](../../tests/run/gates/node-gate-delivery.spec.ts) + [node-gate](../../checks/run-gates/node-gate.ts) | 门 A/C 判据与 `present` 见证 |
+| 证据链红 | [evidence-audit 测试](../../tests/run/gates/evidence-audit.spec.ts) + [evidence-audit](../../checks/run-gates/evidence-audit.ts) | `source_url` / 摘录 / 引用链 |
+| 安装 / 首启坏 | CI [lifecycle.entry](../../checks/smoke/lifecycle.entry.ts)；本地 [product-boot.entry](../../checks/smoke/product-boot.entry.ts) / [release.entry](../../checks/smoke/release.entry.ts) | market/tarball 形状；首屏工作区 |
+| 模型不按纪律/角色回话 | [discipline-probe](../../probes/behavior/discipline-probe.ts)（真模型档） | 对应纪律合同/persona；先看头注「何时跑」 |
+| Lead 不知道偏好库/条目 | [method-library-probe](../../probes/behavior/method-library-probe.ts)（真模型档） | 偏好库播种/手册指路；BUG-042 |
+| 驾驶舱页签/点击/发送坏 | [cdp-probe](../../probes/browser/cdp-probe.ts)；`--ask` 判据 = 会话日志落盘 | 驾驶舱装配；按会话档决定是否调模型 |
 | 镜像漂移（旧页面） | `run-driver probe` 返回 NOT-RUN | 按 boot-run 处方同步或重建；不要直起 `dsh` |
 
 ## 已知限制与延后工作

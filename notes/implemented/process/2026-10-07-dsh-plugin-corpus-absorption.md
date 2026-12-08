@@ -28,7 +28,7 @@ discipline-map + project-map + guides/60–62 + tests·scripts·notes 三份子�
 | 缺口 | 判断依据（语料出处） | 落点 |
 |---|---|---|
 | 语义自审层缺席——交付判断四角色（机械检查/语义评审/批准/显式交互）中 agent 可自主承担的角色未程序化 | 卷一闭环第 7 步 + sdlc-reference 06 | `.agents/skills/reviewing-a-delivery/SKILL.md`（blocking requirements 本仓化） |
-| 门禁自测缺席——门禁反证全是一次性人工实录，verify.mjs 自身零自动回归，门禁钝化机器发现不了 | 语料 verify.spec.mjs 模式 | `checks/smoke/gates.e2e.mjs` + `tests/checks/harness/verify-gates.test.ts` |
+| 门禁自测缺席——门禁反证全是一次性人工实录，verify.mjs 自身零自动回归，门禁钝化机器发现不了 | 语料 verify.spec.mjs 模式 | `checks/smoke/gates.e2e.ts` + `tests/checks/harness/verify-gates.test.ts` |
 | 完成判断公理与验证词汇不显性——四分离公理只隐含在 L0–L4 里，oracle/real composition/semantic review 词汇缺席 | 卷一 00-index + 术语页 | evaluation §完成判断四分离 + 00-index §术语映射验证词汇行 |
 
 **不适用维持**：主仓治理全套（Issue/PR policy、weighted approval、stacked PR、release lane、
@@ -109,7 +109,7 @@ discipline-map + project-map + guides/60–62 + tests·scripts·notes 三份子�
 
 ## Consequences
 
-- 新增：`.agents/skills/reviewing-a-delivery/SKILL.md`、`checks/smoke/gates.e2e.mjs`、
+- 新增：`.agents/skills/reviewing-a-delivery/SKILL.md`、`checks/smoke/gates.e2e.ts`、
   `tests/checks/harness/verify-gates.test.ts`、`_backlog/bugs/BUG-016-fresh-clone-mdlinks-runtime-links.md`。
 - 改动：`docs/testing.md`（完成判断四分离节）、`docs/README.md`（术语映射三行 + 外部材料
   登记）、`docs/reference/discipline-matrix.md`（源 11）、`docs/guides/run-ops.md`（证据表
@@ -144,4 +144,4 @@ discipline-map + project-map + guides/60–62 + tests·scripts·notes 三份子�
 
 ## Related
 
-- Owner: [gates.e2e.mjs](../../../checks/smoke/gates.e2e.mjs) — Gate self-test: injected regression must be named red plus a control.
+- Owner: [gates.e2e.mjs](../../../checks/smoke/gates.e2e.ts) — Gate self-test: injected regression must be named red plus a control.

@@ -115,8 +115,8 @@ test('资产门：fixtures taxonomy 覆盖全部顶层组，每组 ≥1 真实 c
     // 分组布局（2026-10-07）：scripts 入口住职责子目录——逐组一层扫描（lib/ 支撑库单列）
     ...readdirSync(join(ROOT, 'checks'), { withFileTypes: true })
       .filter(e => e.isDirectory()).flatMap(d =>
-        readdirSync(join(ROOT, 'checks', d.name)).filter(f => f.endsWith('.mjs')).map(f => join('checks', d.name, f))),
-    ...readdirSync(join(ROOT, 'checks', 'lib')).filter(f => f.endsWith('.mjs')).map(f => join('checks', 'lib', f)),
+        readdirSync(join(ROOT, 'checks', d.name)).filter(f => f.endsWith('.ts')).map(f => join('checks', d.name, f))),
+    ...readdirSync(join(ROOT, 'checks', 'lib')).filter(f => f.endsWith('.ts')).map(f => join('checks', 'lib', f)),
   ]
   const texts: Record<string, string> = Object.fromEntries(consumers.map(c => [c, read(c)]))
   for (const g of groups) {
@@ -177,7 +177,7 @@ test('资产门：新检查落家序七步在场 + 成本一句原则 + 链接�
   const end = rest.slice(1).search(/\n#{2,3} /)
   const section = end === -1 ? rest : rest.slice(0, end + 1)
   // 七步关键词：契约测试 / 一次性检查 / 冒烟车道（e2e/entry）/ 真模型档 / verify 门禁 / run 门 / fixtures
-  for (const step of ['契约测试', '一次性', '*.e2e.mjs', '*.entry.mjs', '真模型档', 'writing-a-gate', '*-gate', 'fixtures']) {
+  for (const step of ['契约测试', '一次性', '*.e2e.ts', '*.entry.ts', '真模型档', 'writing-a-gate', '*-gate', 'fixtures']) {
     assert.ok(section.includes(step), `落家序缺步或关键词「${step}」`)
   }
   assert.ok(section.includes('穷举矩阵不是目标'), '落家序缺成本一句原则')
@@ -233,7 +233,7 @@ test('资产门：checks/README lib 表「被谁消费」列 = 实际 import 对
     for (const ent of readdirSync(dir, { withFileTypes: true })) {
       const p = join(dir, ent.name)
       if (ent.isDirectory()) collectRows(p)
-      else if (ent.name.endsWith('.mjs')) libRows.push(relative(libDir, p).split('\\').join('/'))
+      else if (ent.name.endsWith('.ts')) libRows.push(relative(libDir, p).split('\\').join('/'))
     }
   }
   collectRows(libDir)
@@ -241,13 +241,13 @@ test('资产门：checks/README lib 表「被谁消费」列 = 实际 import 对
     assert.ok(idx.includes(`| lib/${f} |`), `lib 表缺行：lib/${f}——每个支撑模块一行，行内提及不算行`)
   }
   // 消费列 = 实际 import 集（双向精确对账）
-  const rows = [...idx.matchAll(/^\| lib\/([\w./-]+)\.mjs \| (.+?) \|/gm)]
+  const rows = [...idx.matchAll(/^\| lib\/([\w./-]+)\.ts \| (.+?) \|/gm)]
   assert.ok(rows.length > 0, '防空语料：README lib 表零行')
   for (const [, lib, cell] of rows) {
     if (lib === undefined || cell === undefined) continue
     const actual = [...(importers.get(lib) ?? [])].sort()
     const declared = [...new Set([...cell.matchAll(/[A-Za-z0-9_./-]+/g)]
-      .map(m => (m[0].split('/').pop() ?? '').replace(/\.mjs$/, '')))]
+      .map(m => (m[0].split('/').pop() ?? '').replace(/\.(?:ts|mjs)$/, '')))]
       .sort()
     const missing = actual.filter(c => !declared.includes(c))
     const extra = declared.filter(c => !actual.includes(c))

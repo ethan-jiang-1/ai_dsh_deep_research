@@ -46,7 +46,7 @@ import {
   initialResearchRunState,
   projectResearchRunView,
 } from '../../../packages/deep-research-pack/src/lib/events/research-projection.ts'
-import { runStateOf, sessionTitleOf } from '../../../checks/lib/shared/run-state.mjs'
+import { runStateOf, sessionTitleOf } from '../../../checks/lib/shared/run-state.ts'
 
 function makeTextChunks(text: string): StreamChunk[] {
   return [

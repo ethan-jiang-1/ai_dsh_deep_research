@@ -12,7 +12,7 @@ import { join } from 'node:path'
 import { tmpdir } from 'node:os'
 import {
   EMPTY_MARKER, compareWorkspaceTrees, isolatedCwd, prepareIsolatedCwd, readExpectedTree, snapshotTree, writeExpectedTree,
-} from '../../../checks/lib/harness/replay-workspace.mjs'
+} from '../../../checks/lib/harness/replay-workspace.ts'
 
 const withTmp = <T>(fn: (dir: string) => T): T => {
   const dir = mkdtempSync(join(tmpdir(), 'replay-ws-'))

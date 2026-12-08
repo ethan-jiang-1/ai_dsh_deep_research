@@ -12,7 +12,7 @@ import {
   evaluateCalibrationDrift,
   normalizeJudgeVerdict,
   runJudgeCalibrationSelfChecks,
-} from '../../../checks/lib/probes/judge-calibration.mjs'
+} from '../../../checks/lib/probes/judge-calibration.ts'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..')
 const CORPUS_PATH = join(ROOT, 'tests', 'fixtures', 'critic-calibration', 'cases.json')

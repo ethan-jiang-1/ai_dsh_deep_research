@@ -1,14 +1,14 @@
-// cli-exit-contract.test.mjs — 退出码契约的纯函数核（checks/lib/shared/cli-exit.mjs）。
+// cli-exit-contract.test.mjs — 退出码契约的纯函数核（checks/lib/shared/cli-exit.ts）。
 //
-// 边界：默认回归禁子进程（layering ①/②），真入口的 exit code 由 checks/smoke/cli-exit.e2e.mjs 证；
+// 边界：默认回归禁子进程（layering ①/②），真入口的 exit code 由 checks/smoke/cli-exit.e2e.ts 证；
 // 本文件只钉「三态汇总」与「失败信息带修正入口」两个纯判据——它们回归时先红，且不依赖机器状态。
 // 负例留证 2026-11-17：BUG-218——旧 run-lane 只按 FAIL 数退出，全 SKIP 也是 0；红配方 = verdictOf
 // 改回 `fail > 0 ? 1 : 0`（全 SKIP 用例红）。BUG-217——旧无匹配消息不含 --all；红配方 = 删模板里的
 // `--all` 提示（消息用例红）。
 import { test } from 'vitest'
 import assert from 'node:assert/strict'
-import { EXIT, verdictOf } from '../../../checks/lib/shared/cli-exit.mjs'
-import { noMatchMessage } from '../../../checks/lib/repo/smoke-lane.mjs'
+import { EXIT, verdictOf } from '../../../checks/lib/shared/cli-exit.ts'
+import { noMatchMessage } from '../../../checks/lib/repo/smoke-lane.ts'
 
 test('verdict 三态：全 SKIP = 2；混合 PASS+SKIP = 0；有 FAIL = 1（BUG-218）', () => {
   assert.deepEqual([EXIT.PASS, EXIT.FAIL, EXIT.NOT_RUN], [0, 1, 2], '契约常量 = 0/1/2')

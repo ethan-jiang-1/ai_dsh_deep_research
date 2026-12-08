@@ -10,7 +10,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { join, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { smokeFiles, smokeSurfaceIssues } from '../../../checks/lib/test-infra/smoke-assets.mjs'
+import { smokeFiles, smokeSurfaceIssues } from '../../../checks/lib/test-infra/smoke-assets.ts'
 
 interface SmokeCostEntry {
   tier: string

@@ -4,8 +4,8 @@ import assert from 'node:assert/strict'
 import { mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { basename, dirname, join } from 'node:path'
-import { contractEpochOf } from '../../../checks/lib/gates/schema-scan-core.mjs'
-import { isPreContract } from '../../../checks/lib/shared/node-gate-contracts.mjs'
+import { contractEpochOf } from '../../../checks/lib/gates/schema-scan-core.ts'
+import { isPreContract } from '../../../checks/lib/shared/node-gate-contracts.ts'
 
 const make = () => {
   const base = realpathSync(tmpdir())
@@ -47,9 +47,9 @@ test('run.md 在场但 contract 非法：返回空串，视为新契约交给门
 // 追溯适用到全部历史 bundle（同族 leads/version/heading/delivery/reader 都有）。红配方：删掉
 // 三门的 isPreContract 分支（回到「一律按现行规则判」）。
 test('BUG-430：findings / topics / plan 对契约前交付的 bundle 给 PRE-CONTRACT 而非 RED', async () => {
-  const { findingsGate, topicsGate } = await import('../../../checks/lib/gates/node-gate-run-gates.mjs')
-  const { planGate } = await import('../../../checks/lib/gates/plan-gate.mjs')
-  const { FINDINGS_CONTRACT_DATE, TOPICS_CONTRACT_DATE, PLAN_CONTRACT_DATE } = await import('../../../checks/lib/shared/node-gate-contracts.mjs')
+  const { findingsGate, topicsGate } = await import('../../../checks/lib/gates/node-gate-run-gates.ts')
+  const { planGate } = await import('../../../checks/lib/gates/plan-gate.ts')
+  const { FINDINGS_CONTRACT_DATE, TOPICS_CONTRACT_DATE, PLAN_CONTRACT_DATE } = await import('../../../checks/lib/shared/node-gate-contracts.ts')
   assert.equal(FINDINGS_CONTRACT_DATE, '2026-11-18')
   assert.equal(TOPICS_CONTRACT_DATE, '2026-11-18')
   assert.equal(PLAN_CONTRACT_DATE, '2026-11-18')

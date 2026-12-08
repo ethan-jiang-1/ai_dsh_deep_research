@@ -15,7 +15,7 @@ Status: implemented
   `verdicts`）、`review.md`（critic 团队态写终局块与覆盖表）、`review/verdict-audit-r<N>.md`（门禁 `--write` 落）。
 - **派工**：3–5 条/批，一个 child；`subagent(agent_preset=critic)`（不是 `spawn_teammate`——队友 composeFrom Lead，
   没有 critic preset）；child 只回 JSON 数组，四值单值 `supported | partially_supported | unsupported | unverifiable`。
-- **门禁**：`checks/lib/gates/verdict-audit-core.mjs`（纯判据）+ `checks/run-gates/verdict-audit.mjs`（CLI 壳）；核最新一轮
+- **门禁**：`checks/lib/gates/verdict-audit-core.ts`（纯判据）+ `checks/run-gates/verdict-audit.ts`（CLI 壳）；核最新一轮
   critical 覆盖、值域、raw 重解析、child preset/depth/只读、raw 与 child 正文逐字一致；默认只读，`--write` 落报告；
   接入 `run-accept` 第三道预检。退出码 0/1/2 同 evidence-audit。
 - **HITL2**：摘要必须带三行数字——独立性层级（L2 上下文独立复核）/ critical 覆盖 x/y + UNVERIFIED 数 /

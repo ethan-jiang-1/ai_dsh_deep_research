@@ -28,8 +28,8 @@ import { applyEntryPatches, entryListSchema } from '../../vendor/dsh/vendor/incl
 import type { EntryOptions } from '../../vendor/dsh/vendor/loader/src/index.ts'
 import { resolveProfiles } from '../../vendor/dsh/packages/llm/llm-pi-ai/src/config.ts'
 import { isBrowserBundleFormatFalsePositive } from '../../vendor/dsh/scripts/publint-browser-format.ts'
-import { buildPiAiJudgeOverlay } from '../../checks/lib/probes/judge-calibration.mjs'
-import { isBrowserBundleFormatFalsePositive as localBrowserBundleFilter } from '../../checks/lib/repo/publish-manifest.mjs'
+import { buildPiAiJudgeOverlay } from '../../checks/lib/probes/judge-calibration.ts'
+import { isBrowserBundleFormatFalsePositive as localBrowserBundleFilter } from '../../checks/lib/repo/publish-manifest.ts'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..')
 const PACK = join(ROOT, 'packages', 'deep-research-pack')

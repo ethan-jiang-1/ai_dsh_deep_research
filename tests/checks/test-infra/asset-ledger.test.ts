@@ -12,8 +12,8 @@ import assert from 'node:assert/strict'
 import { existsSync, readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import * as assetLedgerMod from '../../../checks/lib/test-infra/asset-ledger.mjs'
-import { ASSET_CLASSES, ASSET_COSTS, ORACLE_TYPES, assetLedgerOf, ledgerTablePaths, listTestFiles, oracleTypeOf } from '../../../checks/lib/test-infra/asset-ledger.mjs'
+import * as assetLedgerMod from '../../../checks/lib/test-infra/asset-ledger.ts'
+import { ASSET_CLASSES, ASSET_COSTS, ORACLE_TYPES, assetLedgerOf, ledgerTablePaths, listTestFiles, oracleTypeOf } from '../../../checks/lib/test-infra/asset-ledger.ts'
 
 interface AssetEntry {
   path: string

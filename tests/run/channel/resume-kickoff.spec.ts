@@ -3,7 +3,7 @@
 // 消费），question.md §Decisions 却多了一条「用户拍板」行——给未拍板的 run 伪造交付记录。
 // 红配方：去掉活等待拒绝（或把 `## Decisions` 写盘移回送达对账之前）→ 本文件对应例红。
 //
-// 边界：本 spec 走 `checks/lib/channel/resume-kickoff.mjs`（CLI 的决策与写盘时序正本）——
+// 边界：本 spec 走 `checks/lib/channel/resume-kickoff.ts`（CLI 的决策与写盘时序正本）——
 // 假 rpc + 真临时会话日志 + 真 bundle 文件，进程内覆盖「拒绝注入」与「先对账后记账」两件事；
 // CLI 只做参数搬运，故不在真通道/真浏览器上重复这三层（L4 真模型档证据另记在卡上）。
 import { test } from 'vitest'
@@ -11,7 +11,7 @@ import assert from 'node:assert/strict'
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
-import { resumeKickoff } from '../../../checks/lib/channel/resume-kickoff.mjs'
+import { resumeKickoff } from '../../../checks/lib/channel/resume-kickoff.ts'
 
 const GROUP = '--workspace-research-workspace--'
 const SESSION_ID = 'session-test-505'

@@ -6,7 +6,7 @@
 // 「其余字段原样保留、入参不被改动」。
 import { test } from 'vitest'
 import assert from 'node:assert/strict'
-import { scriptIssues, stripDevDependencies, stripScripts, workspaceProtocolIssues } from '../../../checks/lib/repo/publish-manifest.mjs'
+import { scriptIssues, stripDevDependencies, stripScripts, workspaceProtocolIssues } from '../../../checks/lib/repo/publish-manifest.ts'
 
 test('剥离 devDependencies：其余字段保序保留，入参不改（BUG-236）', () => {
   const source = {

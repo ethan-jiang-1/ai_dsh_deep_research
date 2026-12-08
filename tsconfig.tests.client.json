@@ -20,7 +20,6 @@
       "client-build-environment",
       "client-assets"
     ],
-    "disableSourceOfProjectReferenceRedirect": true
   },
   "include": [
     "packages/deep-research-pack/src/client/contract/css-modules.d.ts",

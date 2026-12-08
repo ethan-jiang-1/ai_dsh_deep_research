@@ -43,12 +43,12 @@
 
 | 症状 | 先看 |
 |---|---|
-| 多角色研究复盘 / 技能漏载 / 抓取异常 / 编排与计数漂移 | [`run-trajectory`](../../probes/analyze/run-trajectory.mjs)（`show`：一键展开 Lead→子会话树 + 5 类 Smells + `web.log` 关联） |
-| 模型不按纪律/角色回话 | [`discipline-probe`](../../probes/behavior/discipline-probe.mjs) |
-| 入口链/授权口径漂移 | [`entry-chain-probe`](../../probes/behavior/entry-chain-probe.mjs) |
-| Lead 不知道偏好库/条目 | [`method-library-probe`](../../probes/behavior/method-library-probe.mjs) |
-| 驾驶舱页签/点击/交互坏 | [`cdp-probe`](../../probes/browser/cdp-probe.mjs) |
-| 不满转接话术 | [`rerun-triage-probe`](../../probes/behavior/rerun-triage-probe.mjs) |
+| 多角色研究复盘 / 技能漏载 / 抓取异常 / 编排与计数漂移 | [`run-trajectory`](../../probes/analyze/run-trajectory.ts)（`show`：一键展开 Lead→子会话树 + 5 类 Smells + `web.log` 关联） |
+| 模型不按纪律/角色回话 | [`discipline-probe`](../../probes/behavior/discipline-probe.ts) |
+| 入口链/授权口径漂移 | [`entry-chain-probe`](../../probes/behavior/entry-chain-probe.ts) |
+| Lead 不知道偏好库/条目 | [`method-library-probe`](../../probes/behavior/method-library-probe.ts) |
+| 驾驶舱页签/点击/交互坏 | [`cdp-probe`](../../probes/browser/cdp-probe.ts) |
+| 不满转接话术 | [`rerun-triage-probe`](../../probes/behavior/rerun-triage-probe.ts) |
 | LLM 流异常、要归因 | [`llm-stream-tee`](../../probes/stream/llm-stream-tee.cjs)（仪器，先取证） |
 
 ### 2.1 诊断与取证路由（原生能力优先 → 域探针补位）
@@ -57,10 +57,10 @@
 
 | 场景 / 症状 | DSH 原生能力（首选） | 本仓 `probes/analyze/` 补位 |
 |---|---|---|
-| 跑中查宿主模块状态（`fetch-fallback` / `defaults` / `method-library-tool` / `guards`） | 宿主日志 `$STATE_DIR/web.log`（或浏览器 DevTools Console），过滤 `[deep-research:<module>]`（默认 `ctx.logger` 留痕，已脱敏 URL query/userinfo）；启用 `--inspector` 时 `guards` 同步发布 `deep-research:guard` 命中遥测 | [`run-trajectory`](../../probes/analyze/run-trajectory.mjs) `--web-log <path>` 按 run 时间窗关联切片 |
-| 跑中查会话树 / 工具耗时 / RPC / 错误分布 / 实装插件清单（仅本机调试） | 临时启用官方 `--inspector` 三合一观测栈：`@deepseek-ai/dsh-experimental-inspector`（`sidebar.footer.action` + `/api/experimental-inspector/bootstrap`）、`@deepseek-ai/dsh-experimental-session-inspector`（`sidebarRightTabs.register` + `sidebar.right.pane.tab`）、`@deepseek-ai/dsh-experimental-client-ui-stats`（`conversation.view` 统计页签）与 `pluginInventory/list` / `--dump-config-schema`；仅绑定本机，勿长期开启或暴露非 loopback | 通过 `node tools/channel/run-driver.mjs up --inspector`、`withExploratorySession({ inspector: true })` 或 [`live-incident`](../../probes/analyze/live-incident.mjs) 自动拉取 `pluginInventory/list`（`inactiveEntries` / `brokenPresets`），无需手拼 YAML 或重复造面板 |
-| 研究跑完一键体检与离线取证包（Lead + 全子会话成本、技能漏载、抓取乱码/假超时、任务未闭合、盘上计数漂移） | 原生 `/export` 或 `GET /api/session.export?sessionId=<id>&includeDescendants=true` 导出含全子会话的完整包（默认出厂 `deep-research` 禁用 `session-log-download`，`--inspector` 调试通道重开） | [`run-trajectory`](../../probes/analyze/run-trajectory.mjs) `<bundle\|leadSessionId>` 或 `--dir <export-dir>`（`--json` 供脚本消费）；[`scene-capture`](../../probes/analyze/scene-capture.mjs) `--export-zip` 顺手落盘 `session-export.zip` |
-| 反查某 bundle 对应哪条会话、查在飞状态/挂起/模型重试风暴 | 原始日志 `sessions/<组>/<id>/session.v*.jsonl.zstd` | [`bundle-sessions`](../../probes/analyze/bundle-sessions.mjs) → [`watch-run`](../../probes/analyze/watch-run.mjs) / [`stream-diagnostics`](../../probes/analyze/stream-diagnostics.mjs) / [`session-events`](../../probes/analyze/session-events.mjs) |
+| 跑中查宿主模块状态（`fetch-fallback` / `defaults` / `method-library-tool` / `guards`） | 宿主日志 `$STATE_DIR/web.log`（或浏览器 DevTools Console），过滤 `[deep-research:<module>]`（默认 `ctx.logger` 留痕，已脱敏 URL query/userinfo）；启用 `--inspector` 时 `guards` 同步发布 `deep-research:guard` 命中遥测 | [`run-trajectory`](../../probes/analyze/run-trajectory.ts) `--web-log <path>` 按 run 时间窗关联切片 |
+| 跑中查会话树 / 工具耗时 / RPC / 错误分布 / 实装插件清单（仅本机调试） | 临时启用官方 `--inspector` 三合一观测栈：`@deepseek-ai/dsh-experimental-inspector`（`sidebar.footer.action` + `/api/experimental-inspector/bootstrap`）、`@deepseek-ai/dsh-experimental-session-inspector`（`sidebarRightTabs.register` + `sidebar.right.pane.tab`）、`@deepseek-ai/dsh-experimental-client-ui-stats`（`conversation.view` 统计页签）与 `pluginInventory/list` / `--dump-config-schema`；仅绑定本机，勿长期开启或暴露非 loopback | 通过 `node tools/channel/run-driver.ts up --inspector`、`withExploratorySession({ inspector: true })` 或 [`live-incident`](../../probes/analyze/live-incident.ts) 自动拉取 `pluginInventory/list`（`inactiveEntries` / `brokenPresets`），无需手拼 YAML 或重复造面板 |
+| 研究跑完一键体检与离线取证包（Lead + 全子会话成本、技能漏载、抓取乱码/假超时、任务未闭合、盘上计数漂移） | 原生 `/export` 或 `GET /api/session.export?sessionId=<id>&includeDescendants=true` 导出含全子会话的完整包（默认出厂 `deep-research` 禁用 `session-log-download`，`--inspector` 调试通道重开） | [`run-trajectory`](../../probes/analyze/run-trajectory.ts) `<bundle\|leadSessionId>` 或 `--dir <export-dir>`（`--json` 供脚本消费）；[`scene-capture`](../../probes/analyze/scene-capture.ts) `--export-zip` 顺手落盘 `session-export.zip` |
+| 反查某 bundle 对应哪条会话、查在飞状态/挂起/模型重试风暴 | 原始日志 `sessions/<组>/<id>/session.v*.jsonl.zstd` | [`bundle-sessions`](../../probes/analyze/bundle-sessions.ts) → [`watch-run`](../../probes/analyze/watch-run.ts) / [`stream-diagnostics`](../../probes/analyze/stream-diagnostics.ts) / [`session-events`](../../probes/analyze/session-events.ts) |
 | 上游 LLM SSE 流撕裂 / 原始报文取证 | `DSH_WEB_LOG` / provider 报错事件 | [`llm-stream-tee`](../../probes/stream/llm-stream-tee.cjs)（`NODE_OPTIONS` 预载仪器） |
 
 **不要用探针做的事**：纯函数/纯逻辑 → 单测；装配/安装 → 冒烟；完整用户旅程 → E2E；
@@ -72,7 +72,7 @@
 probes/
   README.md              ← 门户：规则 + 指针，不手枚举
   INDEX.generated.md     ← 生成物：按域分组，列一句话/档位/触发/状态
-  _index.mjs             ← --write / --check
+  _index.ts             ← --write / --check
   behavior/              ← 真模型行为：entry-chain / discipline / method-library / rerun-triage
   browser/               ← 真浏览器交互：cdp-probe
   analyze/               ← run 现场与取证投影：只读日志/会话/bundle 的投影、诊断、回放（不判裁决）
@@ -80,15 +80,15 @@ probes/
 ```
 
 - **域 = 第一级子目录**：域是一组共享 harness、共享证据来源、共享失败模式的机制；域内平铺
-  `<mechanism>-probe.mjs`，不按 unit/integration 分。四个域 = 真模型行为 / 真浏览器 / analyze 只读取证 /
+  `<mechanism>-probe.ts`，不按 unit/integration 分。四个域 = 真模型行为 / 真浏览器 / analyze 只读取证 /
   流取证仪器；新域先问「它和现有域共享 harness 吗」，没有就新建。
 - **两类件**：`behavior/` `browser/` 是**探针**（给 PASS/FAIL）；`analyze/` 是**取证件**（只读投影，
   不判裁决——红了只让人来看）；`stream/` 是预载仪器。面归属 = [policy.md](../policy.md)。
 - **头注是唯一事实源**；索引只投影（一句话/档位/何时跑/状态），不复制判据与不证明全文。
-- 索引与目录不一致 = 红。重生成：`node probes/_index.mjs --write`；校验：`--check`。
+- 索引与目录不一致 = 红。重生成：`node probes/_index.ts --write`；校验：`--check`。
 - **勿手改** `INDEX.generated.md`；新增/改名/删除探针必须重生成。
-- 探针之间不互相 import（可以 import `checks/lib/` 的纯函数）；共享纯函数放 `checks/lib/`（如 `probe-index.mjs`、
-  `probe-send-target.mjs`），真实驱动放 `checks/lib/` 的 driver 面。
+- 探针之间不互相 import（可以 import `checks/lib/` 的纯函数）；共享纯函数放 `checks/lib/`（如 `probe-index.ts`、
+  `probe-send-target.ts`），真实驱动放 `checks/lib/` 的 driver 面。
 
 ## 4. 头注协议
 
@@ -124,7 +124,7 @@ probes/
    探针挂起；此时模型答「未核实」是诚实态，判据应接受它、只拦编造。
 3. **证据落盘**：`runtime/smoke-workspace/<probe>-<timestamp>/`；verdict + 原始日志/页面文本/截图；
    离线拿同一份证据重跑判据仍得同样结论。只有要冻结成金样才进 `snapshots/`。
-4. **登记**：补头注六字段 → `node probes/_index.mjs --write` → `pnpm verify` 绿；
+4. **登记**：补头注六字段 → `node probes/_index.ts --write` → `pnpm verify` 绿；
    `probe-registry` 门查头注、索引字节一致与 `probes/README` 链接。
 
 **前置自检**：真模型/浏览器档先 `source tools/env.sh`；探针只认**开发 home**（默认
@@ -138,15 +138,15 @@ probes/
 ### 5.1 多轮试验统计与三元组防退化口径（`--runs`）
 
 真模型行为探针支持 `--runs <k>` 与 `--json <path>`（共享框架见
-[probe-runs.mjs](../../checks/lib/probes/probe-runs.mjs)、
-[eval-stats.mjs](../../checks/lib/probes/eval-stats.mjs)）：
+[probe-runs.ts](../../checks/lib/probes/probe-runs.ts)、
+[eval-stats.ts](../../checks/lib/probes/eval-stats.ts)）：
 
 1. **多轮而非单跑结论**：真模型回归判定建议 `--runs 3` 以上；框架按真实试验结果（`trials`）计算无偏组合 `pass@k` 与 `pass^k`（U-statistic 闭式）及 Wilson `95%` 置信区间，**禁止用布尔假冒数值（`bool` 注入算术）或省略方差**。
 2. **版本三元组锁定**：每份评测汇总必须写明可比基线三元组 `(model_snapshot_id, pack_git_sha, eval_set_sha)`；任一字段缺失 fail-closed，三元组任一项变化时不跨版混算均值。
 3. **条件负翻转率（NFR）锁分母**：前后版本对比调用 `computeConditionalNfr` 时，只允许按 `case_id` 对齐并锁定**旧版通过题集基数 `M_old`** 作分母；`M_old = 0` 或 `case_id` 失配一律 fail-closed，绝不扩大分母稀释退化率。
 4. **附带损伤 `Mb = 0` 与一次成型拆解**：含写/工具链探针（如 `wave-execution-probe`）调用
-   [collateral-check.mjs](../../checks/lib/probes/collateral-check.mjs) 校验目标外工作区文件未遭意外修改或删损（结合 `dsh-workspace-changes` 日志对账，要求 `Mb = 0` 且通过正/负自检）；
-   [first-attempt.mjs](../../checks/lib/analyze/first-attempt.mjs) 在轨迹投影中把「首次一次成型」与「guard 拦截后重写 / URL 重试才绿」拆列，防止重修掩盖真实一次通过率。
+   [collateral-check.ts](../../checks/lib/probes/collateral-check.ts) 校验目标外工作区文件未遭意外修改或删损（结合 `dsh-workspace-changes` 日志对账，要求 `Mb = 0` 且通过正/负自检）；
+   [first-attempt.ts](../../checks/lib/analyze/first-attempt.ts) 在轨迹投影中把「首次一次成型」与「guard 拦截后重写 / URL 重试才绿」拆列，防止重修掩盖真实一次通过率。
 5. **行为样本基线**：开放式/主轴编码沉淀的脱敏多类失效题集与 `dsh-llm-replay` 回归录屏维护于
    [agent-eval 语料](../../tests/fixtures/agent-eval/cases.json)（与 `rerun-triage-probe` 一样严禁题干泄漏判定细则或加分关键词；题库结构由 `agent-eval.spec.ts` 校验）。
 
@@ -173,7 +173,7 @@ probes/
 | 不满转接 | `rerun-triage-probe` | 真模型；五条行为 |
 | Critic 核查校准（TPR/TNR/异源） | `critic-calibration-probe` | 真模型；埋雷校准集 + `--baseline` 防抵消 |
 | 驾驶舱交互/页签/发送 | `cdp-probe` | 连已起 GUI；`--ask` 按会话档 |
-| run 现场（状态/会话/交付投影） | `analyze/` 域（watch-run / session-events / run-dashboard / bundle-sessions / live-incident / scene-capture / run-trajectory …） | 只读取证，不判裁决；`live-incident` 自动采集脱敏 `startup-*.log`、在控制面活跃时探测 `pluginInventory/list`（`inactiveEntries` / `brokenPresets`）并产出顶层确定性 `summary`（仅传 `--home` 未传 `--state` 时 `stateScoped=false` 独立隔离、不串台读默认 `runtime/smoke-workspace`，不存在 `--home` 必 `exit 2`）；`scene-capture --export-zip` 调用 `GET /api/session.export?sessionId=<id>&includeDescendants=true` 落盘 `session-export.zip`；`run-trajectory --markdown` 复用原生 `formatSessionMarkdown`；需要深挖实时 RPC/HTTP 时用 `node tools/channel/run-driver.mjs up --inspector`（opt-in 挂载 DSH 0.2.2 Inspector 三合一观测栈并触发 `guards` 的 `deep-research:guard` 命中遥测，默认关）；临时真浏览器探索直接用 [exploratory-session.mjs](../../checks/lib/harness/exploratory-session.mjs) 的 `withExploratorySession({ allowMutableLocale, inspector, ignoreExpectedNonGit404 })`（≤30 行脚本即可完成隔离启停、动态切语种/主题、四重绊线审计与 `finally` 资源回收） |
+| run 现场（状态/会话/交付投影） | `analyze/` 域（watch-run / session-events / run-dashboard / bundle-sessions / live-incident / scene-capture / run-trajectory …） | 只读取证，不判裁决；`live-incident` 自动采集脱敏 `startup-*.log`、在控制面活跃时探测 `pluginInventory/list`（`inactiveEntries` / `brokenPresets`）并产出顶层确定性 `summary`（仅传 `--home` 未传 `--state` 时 `stateScoped=false` 独立隔离、不串台读默认 `runtime/smoke-workspace`，不存在 `--home` 必 `exit 2`）；`scene-capture --export-zip` 调用 `GET /api/session.export?sessionId=<id>&includeDescendants=true` 落盘 `session-export.zip`；`run-trajectory --markdown` 复用原生 `formatSessionMarkdown`；需要深挖实时 RPC/HTTP 时用 `node tools/channel/run-driver.ts up --inspector`（opt-in 挂载 DSH 0.2.2 Inspector 三合一观测栈并触发 `guards` 的 `deep-research:guard` 命中遥测，默认关）；临时真浏览器探索直接用 [exploratory-session.ts](../../checks/lib/harness/exploratory-session.ts) 的 `withExploratorySession({ allowMutableLocale, inspector, ignoreExpectedNonGit404 })`（≤30 行脚本即可完成隔离启停、动态切语种/主题、四重绊线审计与 `finally` 资源回收） |
 | LLM 流取证 | `llm-stream-tee` | 仪器；不判 PASS/FAIL |
 | 并发/竞态、重启恢复、安装组合 | —（暂无专用探针） | 现有证据 = L1/L2 / client-load / 真 run；补探针时优先考虑 |
 

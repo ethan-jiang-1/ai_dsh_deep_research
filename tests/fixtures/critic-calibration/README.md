@@ -4,4 +4,4 @@
 - **失败类覆盖**：
   - 正常通过类（多域逐字匹配 / 一手公告 / 诚实保留空白 / 限定 scope / 摘要边界）；
   - 误放与边界退化类（错贴另一项目网页、删样本或主体限定、分母与指标口径偷换、丢法条排除例外、工程推测冒充原文结论、一手 SDK 反证推翻、沉默当免费、句内自相矛盾 + C 级单源、半真过推、算术不可复算、隐藏同句反例、同页互斥基准混用）。
-- **消费者**：[judge-calibration.spec.ts](../../run/probes/judge-calibration.spec.ts)（keyless 契约 + 空操作/零区分度/正负反抵消门禁自测）与 `probes/behavior/critic-calibration-probe.mjs`（REAL_MODEL 混淆矩阵 + `@deepseek-ai/dsh-llm-pi-ai` 异源评委路由）。
+- **消费者**：[judge-calibration.spec.ts](../../run/probes/judge-calibration.spec.ts)（keyless 契约 + 空操作/零区分度/正负反抵消门禁自测）与 `probes/behavior/critic-calibration-probe.ts`（REAL_MODEL 混淆矩阵 + `@deepseek-ai/dsh-llm-pi-ai` 异源评委路由）。

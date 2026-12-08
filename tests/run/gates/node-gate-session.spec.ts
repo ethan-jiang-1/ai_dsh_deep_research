@@ -2,9 +2,9 @@
 // 路径/断代助手 = node-gate-helpers.mjs。
 import { test } from 'vitest'
 import assert from 'node:assert/strict'
-import { gateBundle } from '../../../checks/lib/gates/node-gate-core.mjs'
-import { headingGate } from '../../../checks/lib/gates/node-gate-run-gates.mjs'
-import { hitlAskGate, isHitl2Mention, presentedInLogs } from '../../../checks/lib/shared/node-gate-session-gates.mjs'
+import { gateBundle } from '../../../checks/lib/gates/node-gate-core.ts'
+import { headingGate } from '../../../checks/lib/gates/node-gate-run-gates.ts'
+import { hitlAskGate, isHitl2Mention, presentedInLogs } from '../../../checks/lib/shared/node-gate-session-gates.ts'
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -24,21 +24,27 @@ test('门①反证：question.md 在场而关联会话零 ask → RED（BUG-006 
 test('门①合规：关联会话含 HITL1 签名 ask（研究类型问）→ PASS', () => {
   const r = gateBundle(bundle('fixture-complete'), sessions('s-complete'), { hitlDate: '2026-10-06' })
   assert.equal(r.gates.hitlAsk.status, 'PASS', 'HITL1 锚点在场')
-  assert.match(r.gates.hitlAsk.detail, /HITL1 签名 ask 1 次/)
+  const { detail } = r.gates.hitlAsk
+  assert.ok(detail !== undefined, '门① detail 必须记账')
+  assert.match(detail, /HITL1 签名 ask 1 次/)
 })
 
 test('门①WARN：计划确认卡正文超 ≤200 字 → PASS 但 detail 记账（WARN 不拦交付）', () => {
   const r = gateBundle(bundle('fixture-complete'), sessions('s-plan-over'), { hitlDate: '2026-10-06' })
   assert.equal(r.gates.hitlAsk.status, 'PASS', '超限是 WARN 不是红——存量 2/2 超限下硬门会拦下每一场')
-  assert.match(r.gates.hitlAsk.detail, /WARN 计划确认卡正文超 ≤200 字纪律：261 字/)
+  const { detail } = r.gates.hitlAsk
+  assert.ok(detail !== undefined, '门① WARN 必须落 detail 记账')
+  assert.match(detail, /WARN 计划确认卡正文超 ≤200 字纪律：261 字/)
   assert.equal(r.red, false, 'WARN 不拦交付')
 })
 
 test('门①互补态：计划确认卡正文 ≤200 字 → 无 WARN，detail 记合规（条件判据的另一半）', () => {
   const r = gateBundle(bundle('fixture-complete'), sessions('s-plan-ok'), { hitlDate: '2026-10-06' })
   assert.equal(r.gates.hitlAsk.status, 'PASS')
-  assert.doesNotMatch(r.gates.hitlAsk.detail, /WARN/)
-  assert.match(r.gates.hitlAsk.detail, /计划确认卡正文合规（1 张 ≤200 字）/)
+  const { detail } = r.gates.hitlAsk
+  assert.ok(detail !== undefined, '门① detail 必须记账')
+  assert.doesNotMatch(detail, /WARN/)
+  assert.match(detail, /计划确认卡正文合规（1 张 ≤200 字）/)
 })
 
 test('门①N/A：question.md 缺席 → 无对象（方向契约未立，不越界）', () => {
@@ -68,7 +74,9 @@ test('门①绑定反证：邻场会话（无 write、只有 ask）的 HITL1 ask
 test('门①合规：写过 question.md 的会话里 HITL1 签名 ask 在场（先问后立）→ PASS', () => {
   const r = gateBundle(bundle('fixture-complete'), sessions('s-complete'), { hitlDate: '2026-10-06' })
   assert.equal(r.gates.hitlAsk.status, 'PASS', 'HITL1 锚点在场')
-  assert.match(r.gates.hitlAsk.detail, /写过 question.md 的会话 1 个：HITL1 签名 ask 1 次/)
+  const { detail } = r.gates.hitlAsk
+  assert.ok(detail !== undefined, '门① detail 必须记账')
+  assert.match(detail, /写过 question.md 的会话 1 个：HITL1 签名 ask 1 次/)
 })
 
 // ── 门R（标题重复退化门；oss-dr 候选 A1，LDR #6452 形态；契约日 2026-10-06）──

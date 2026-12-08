@@ -1,6 +1,11 @@
 {
   "$schema": "./node_modules/oxlint/configuration_schema.json",
-  "plugins": ["react", "typescript", "unicorn", "oxc"],
+  "plugins": [
+    "react",
+    "typescript",
+    "unicorn",
+    "oxc"
+  ],
   "categories": {
     "correctness": "error"
   },
@@ -21,9 +26,20 @@
   ],
   "overrides": [
     {
-      "files": ["packages/deep-research-pack/src/**/*.{ts,tsx}", "tests/**/*.{ts,tsx}"],
-      "plugins": ["react", "typescript", "unicorn", "oxc"],
-      "jsPlugins": ["eslint-plugin-sonarjs", "@stylistic/eslint-plugin"],
+      "files": [
+        "packages/deep-research-pack/src/**/*.{ts,tsx}",
+        "tests/**/*.{ts,tsx}"
+      ],
+      "plugins": [
+        "react",
+        "typescript",
+        "unicorn",
+        "oxc"
+      ],
+      "jsPlugins": [
+        "eslint-plugin-sonarjs",
+        "@stylistic/eslint-plugin"
+      ],
       "rules": {
         "no-var": "error",
         "prefer-const": "error",
@@ -147,8 +163,14 @@
         "sonarjs/no-identical-expressions": "error",
         "sonarjs/no-identical-functions": "error",
         "sonarjs/no-duplicated-branches": "error",
-        "@stylistic/indent": ["error", 2],
-        "@stylistic/semi": ["error", "never"],
+        "@stylistic/indent": [
+          "error",
+          2
+        ],
+        "@stylistic/semi": [
+          "error",
+          "never"
+        ],
         "@stylistic/quotes": [
           "error",
           "single",
@@ -156,10 +178,19 @@
             "avoidEscape": true
           }
         ],
-        "@stylistic/comma-dangle": ["error", "always-multiline"],
-        "@stylistic/eol-last": ["error", "always"],
+        "@stylistic/comma-dangle": [
+          "error",
+          "always-multiline"
+        ],
+        "@stylistic/eol-last": [
+          "error",
+          "always"
+        ],
         "@stylistic/no-trailing-spaces": "error",
-        "@stylistic/object-curly-spacing": ["error", "always"],
+        "@stylistic/object-curly-spacing": [
+          "error",
+          "always"
+        ],
         "@stylistic/arrow-parens": [
           "error",
           "as-needed",
@@ -191,7 +222,9 @@
       }
     },
     {
-      "files": ["tests/**/*.{ts,tsx}"],
+      "files": [
+        "tests/**/*.{ts,tsx}"
+      ],
       "rules": {
         "react/globals": "off",
         "react/immutability": "off",
@@ -202,7 +235,11 @@
             "allow": [
               {
                 "from": "file",
-                "name": ["snapshotEvents", "eventAt", "ownEvents"],
+                "name": [
+                  "snapshotEvents",
+                  "eventAt",
+                  "ownEvents"
+                ],
                 "path": "vendor/dsh/packages/core/session/src/index.ts"
               }
             ]
@@ -217,7 +254,9 @@
       }
     },
     {
-      "files": ["packages/deep-research-pack/src/client/**/*.{ts,tsx}"],
+      "files": [
+        "packages/deep-research-pack/src/client/**/*.{ts,tsx}"
+      ],
       "rules": {
         "no-restricted-properties": [
           "error",
@@ -227,6 +266,18 @@
             "message": "Plain HTTP LAN contexts lack crypto.randomUUID(); use mintUuid() from src/lib/shared/uuid.ts."
           }
         ]
+      }
+    },
+    {
+      "files": [
+        "tests/**/*.{ts,tsx}"
+      ],
+      "rules": {
+        "typescript/no-unsafe-argument": "off",
+        "typescript/no-unsafe-assignment": "off",
+        "typescript/no-unsafe-call": "off",
+        "typescript/no-unsafe-member-access": "off",
+        "typescript/no-unsafe-return": "off"
       }
     }
   ],

@@ -5,14 +5,14 @@ import assert from 'node:assert/strict'
 import { basename, dirname, join } from 'node:path'
 import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { gateBundle } from '../../../checks/lib/gates/node-gate-core.mjs'
-import { deliveryGate } from '../../../checks/lib/gates/node-gate-delivery-gate.mjs'
-import { decisionsLines } from '../../../checks/lib/shared/node-gate-contracts.mjs'
-import { hitl2RowGate } from '../../../checks/lib/shared/node-gate-session-gates.mjs'
+import { gateBundle } from '../../../checks/lib/gates/node-gate-core.ts'
+import { deliveryGate } from '../../../checks/lib/gates/node-gate-delivery-gate.ts'
+import { decisionsLines } from '../../../checks/lib/shared/node-gate-contracts.ts'
+import { hitl2RowGate } from '../../../checks/lib/shared/node-gate-session-gates.ts'
 import { bundle, sessions, newContractSession, PRE_CONTRACT_DATES, structuredAudit, withCompleteBundle } from './node-gate-helpers.ts'
 
-const V = (name: string, date: string) => gateBundle(bundle(name), undefined, { versionDate: date }).gates.version
-const A = (name: string, date: string) => gateBundle(bundle(name), undefined, { auditDate: date }).gates.delivery
+const V = (name: string, date: string) => gateBundle(bundle(name), '', { versionDate: date }).gates.version
+const A = (name: string, date: string) => gateBundle(bundle(name), '', { auditDate: date }).gates.delivery
 
 
 test('门③反证：final/ 在场而 §Decisions 无 HITL2 拍板行 → RED（G8 形态）', () => {
@@ -99,12 +99,12 @@ test('门④ 断代：契约前交付日 → PRE-CONTRACT 不计红（kimi 09-26
   assert.equal(g.status, 'PRE-CONTRACT')
   // 门A 同步注入契约前日期：本夹具 review FAIL + final/ 记账在场 = 门A A1 交叉形态，
   // 不注入则夹具 mtime 漂移会让 r.red 断言不可复现（断代注入纪律——同 schema-scan 成例）。
-  const r = gateBundle(bundle('fixture-version-missing-decision'), undefined, { versionDate: '2026-10-02', auditDate: '2026-10-02' })
+  const r = gateBundle(bundle('fixture-version-missing-decision'), '', { versionDate: '2026-10-02', auditDate: '2026-10-02' })
   assert.equal(r.red, false, '契约前不计红（run bundle 是交付记录，不改历史）')
 })
 
 test('门④ 隔离性：门④ RED 不连坐门③（HITL2 行在场 → 门③ PASS）', () => {
-  const r = gateBundle(bundle('fixture-version-missing-decision'), undefined, { versionDate: '2026-10-04' })
+  const r = gateBundle(bundle('fixture-version-missing-decision'), '', { versionDate: '2026-10-04' })
   assert.equal(r.gates.version.status, 'RED')
   assert.equal(r.gates.hitl2Row.status, 'UNATTESTED', '门③不因门④红而连坐（旧场无结构化证据）')
 })
@@ -127,7 +127,7 @@ test('门A交叉反证：final/ 记账在场 × readiness FAIL → RED（交付�
   assert.equal(g.status, 'RED', '审查未过而版本已记账 = 绕过审查前置的交付')
   assert.match(g.detail, /readiness 非 PASS/)
   // 隔离性：门②（review 非 PASS → 无对象）不因此连坐
-  const r = gateBundle(bundle('fixture-audit-skip-review'), undefined, { auditDate: '2026-10-08' })
+  const r = gateBundle(bundle('fixture-audit-skip-review'), '', { auditDate: '2026-10-08' })
   assert.equal(r.gates.present.status, 'N/A', '门② 无对象如实呈现')
 })
 
@@ -288,7 +288,7 @@ test('门A断代：契约前交付日 → 违约如实报告计 PRE-CONTRACT 不
   assert.equal(g.status, 'PRE-CONTRACT', 'run bundle 是交付记录，不改历史')
   // r.red 隔离证明用 A1 形态夹具（其余门全 N/A/PASS；门①注入契约前日期后 PRE-CONTRACT）——
   // fixture-audit-missing 会连坐门②（era-free）与门①（无会话），不用于红灯聚合断言。
-  const r = gateBundle(bundle('fixture-audit-skip-review'), undefined, { auditDate: '2026-10-07', hitlDate: '2026-10-01' })
+  const r = gateBundle(bundle('fixture-audit-skip-review'), '', { auditDate: '2026-10-07', hitlDate: '2026-10-01' })
   assert.equal(r.gates.delivery.status, 'PRE-CONTRACT')
   assert.equal(r.red, false, 'PRE-CONTRACT 不计入红灯（对账步承接，不机械翻旧账）')
 })

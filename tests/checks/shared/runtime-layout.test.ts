@@ -17,8 +17,8 @@ import { readdirSync, readFileSync } from 'node:fs'
 import { dirname, join, relative } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import ts from 'typescript'
-import { isRegisteredRuntimeTop, RUNTIME_TOP_LEVEL_BUCKETS } from '../../../checks/lib/channel/runtime-clean-core.mjs'
-import { AMBIGUOUS_DEV_ROOTS } from '../../../checks/lib/repo/shipped-surface.mjs'
+import { isRegisteredRuntimeTop, RUNTIME_TOP_LEVEL_BUCKETS } from '../../../checks/lib/channel/runtime-clean-core.ts'
+import { AMBIGUOUS_DEV_ROOTS } from '../../../checks/lib/repo/shipped-surface.ts'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..')
 const SCAN_ROOTS = ['checks', 'tools', 'probes']
@@ -107,7 +107,7 @@ test('runtime/ 为纯 gitignored 运行区（.gitignore 整目录忽略且 secre
   const runtimeExcludes = lines.filter(l => l.startsWith('!runtime'))
   assert.deepEqual(runtimeExcludes, [], `.gitignore 不得对 runtime/ 设 ! 反豁免：${runtimeExcludes.join(', ')}`)
 
-  const repoGates = readFileSync(join(ROOT, 'checks', 'verify', 'gates', 'f-repo.mjs'), 'utf8')
+  const repoGates = readFileSync(join(ROOT, 'checks', 'verify', 'gates', 'f-repo.ts'), 'utf8')
   assert.ok(repoGates.includes("f.startsWith('runtime/')"), 'secrets-untracked 必须禁止任何 runtime/ 路径被 git 跟踪')
 })
 

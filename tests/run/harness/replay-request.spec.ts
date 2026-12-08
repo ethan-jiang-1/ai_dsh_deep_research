@@ -3,10 +3,10 @@ import { test } from 'vitest'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
-import { captureReadyOf, compareLoopSpine, compareReplayRequests, compareReplaySettlements, loopSpine, unjudgedInjectionKinds, unexpectedInjectionKinds, sentinelInAssistantText, turnCompleted } from '../../../checks/lib/shared/replay-request.mjs'
-import { restoreEvents } from '../../../checks/lib/shared/replay-pins.mjs'
-import { positionRoots, projectText } from '../../../checks/lib/shared/replay-project.mjs'
-import { loadReplayScene } from '../../../checks/lib/harness/replay-scene.mjs'
+import { captureReadyOf, compareLoopSpine, compareReplayRequests, compareReplaySettlements, loopSpine, unjudgedInjectionKinds, unexpectedInjectionKinds, sentinelInAssistantText, turnCompleted } from '../../../checks/lib/shared/replay-request.ts'
+import { restoreEvents } from '../../../checks/lib/shared/replay-pins.ts'
+import { positionRoots, projectText } from '../../../checks/lib/shared/replay-project.ts'
+import { loadReplayScene } from '../../../checks/lib/harness/replay-scene.ts'
 
 interface SnapshotManifest {
   cases: Array<{ id: string; preset: string }>
@@ -24,7 +24,7 @@ interface MessageSource {
   sections?: Array<{ text: string }>
 }
 
-interface MessagePayload {
+type MessagePayload = {
   id?: string
   source?: MessageSource
   content?: ContentPart[]
@@ -36,7 +36,7 @@ interface ToolSchemaItem {
   [key: string]: unknown
 }
 
-interface RequestHeader {
+type RequestHeader = {
   config: {
     provider?: string
     model?: string
@@ -47,7 +47,7 @@ interface RequestHeader {
   adapterDefaults?: Record<string, unknown>
 }
 
-interface ReplayEventData extends MessagePayload {
+type ReplayEventData = MessagePayload & {
   message?: MessagePayload
   header?: RequestHeader
   name?: string
@@ -59,7 +59,7 @@ interface ReplayEventData extends MessagePayload {
   stream?: unknown[]
 }
 
-interface ReplayEvent {
+type ReplayEvent = {
   type: string
   time?: number
   id?: string
@@ -140,7 +140,7 @@ const fixture = (role = 'lead'): ReplayEvent[] => {
   const sceneCase = SCENE_CASES.get(role)
   assert.ok(sceneCase !== undefined, `${role}: 场景声明缺 case（loadReplayScene 已过，仍缺 = 声明与盘面打架）`)
   const events = readFileSync(sceneCase.fixture, 'utf8').split('\n').filter(Boolean).map(parseReplayEvent)
-  return restoreEvents(events, sceneCase.pins) as ReplayEvent[]
+  return restoreEvents(events, sceneCase.pins)
 }
 const IDS = ['persona', 'headers', 'skill-catalog', 'runtime-context', 'time-context'] as const
 const messageOf = (event: ReplayEvent): MessagePayload => {
@@ -555,7 +555,7 @@ for (const [id, kind] of [['persona', 'system-prompt'], ['skill-catalog', 'skill
 // ── BUG-030 正修：回合落定判据只认 assistant 文本 + turn/end 显式态 ──────────────────────
 // 复现的坑：哨兵「探针完成」写在录制 prompt 里，A 层用**全文 includes** 判回合完成 → user/message
 // 一落盘就放行 → 后续层在回合在飞时执行 → C5 金标准缺末行（当日 4 红 / 6 跑）。
-// 判据正本 = 录制器 tools/record/record-role-fixture.mjs（2026-10-13 因同一坑改过），此处收成共享件。
+// 判据正本 = 录制器 tools/record/record-role-fixture.ts（2026-10-13 因同一坑改过），此处收成共享件。
 // 负例留证 2026-10-13：BUG-018——删除一个 JUDGED_KINDS 或注入未声明种类 → unjudgedInjectionKinds 红。
 // 负例留证 2026-10-18：BUG-030——把 sentinelInAssistantText 退回全文 includes → prompt 回显例红。
 const line = (event: Record<string, unknown>) => JSON.stringify(event)

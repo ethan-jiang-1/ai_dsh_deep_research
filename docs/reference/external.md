@@ -16,7 +16,7 @@
 ### 2. `ai_dsh_company/` @ `bf76d36`（2026-10-10 钉，作者本地参考仓）
 
 - **内容**：包结构 / patch 语法 / preset 教义 / verify 门禁 / 双 home / `_backlog` 推敲空间（company D31）；vendor 同 pin。
-- **吸收落点**：[解剖报告](../../notes/archived/process/2026-09-24-dsh-plugin-repo-anatomy.md) → [architecture.md](../architecture.md) + `checks/verify/verify.mjs` + `tools/env.sh`；推敲空间借入 → 根 `_backlog/` + `backlog-liveness`（[Backlog 方法论吸收 Note](../../notes/implemented/process/2026-10-09-backlog-methodology-absorption.md)）。
+- **吸收落点**：[解剖报告](../../notes/archived/process/2026-09-24-dsh-plugin-repo-anatomy.md) → [architecture.md](../architecture.md) + `checks/verify/verify.ts` + `tools/env.sh`；推敲空间借入 → 根 `_backlog/` + `backlog-liveness`（[Backlog 方法论吸收 Note](../../notes/implemented/process/2026-10-09-backlog-methodology-absorption.md)）。
 - **钉版复核**：[company 钉版复核 Note](../../notes/archived/process/2026-10-09-company-repin-review.md)（逐条重审结论无一被推翻；候选①上游改判：通道穷举优先、HITL = 最后手段）。
 
 ### 3. DSH 插件生态（2026-09-25 认真版）
@@ -58,13 +58,13 @@
 ### 10. `ai_dsh_loop_advisor/_backlog/` @ `b43be87`（外部材料参考仓快照，2026-10-12 借鉴）
 
 - **内容**：backlog 制度显性化全套（入口两张票、缺陷修复通道、`修复就绪` = 自授权 + 严重/触面例外、双轨状态生命周期、agent 门牌；源卡 = 该仓 `issues/2026-10-12-backlog-process-made-explicit.md`）。
-- **吸收落点**：[借鉴 Note](../../notes/implemented/process/2026-10-12-backlog-process-borrow.md) → `_backlog/` 全区 + [backlog-liveness](../../checks/lib/repo/backlog-liveness.mjs)。
+- **吸收落点**：[借鉴 Note](../../notes/implemented/process/2026-10-12-backlog-process-borrow.md) → `_backlog/` 全区 + [backlog-liveness](../../checks/lib/repo/backlog-liveness.ts)。
 
 ### 11. 二代语料 `_dsh_plugin_agent_ready_development/` @ `ad6f5319dc`（语料自钉 DSH `dsh-v0.2.0-rc.2`，待随现 pin 复核）
 
 - **内容**：面向独立 DSH 插件仓的三卷（`native-development-model` / `sdlc-reference` / `repo-harness`）+ 语料自测 `verify.spec.mjs`；独立插件仓开发闭环与完成判断四分离公理（能加载 ≠ 有行为证据 ≠ 能安装 ≠ 已获交付批准）。
 - **吸收落点**：[吸收审计毕业 Note](../../notes/implemented/process/2026-10-07-dsh-plugin-corpus-absorption.md) → [discipline-matrix 源 11](./discipline-matrix.md)、[testing.md §完成判断四分离](../testing.md)、`.agents/skills/reviewing-a-delivery`；
-  门禁自测 = `checks/smoke/gates.e2e.mjs` + `tests/checks/harness/verify-gates.test.ts`；复核 = [company 钉版复核 Note](../../notes/archived/process/2026-10-09-company-repin-review.md)。
+  门禁自测 = `checks/smoke/gates.e2e.ts` + `tests/checks/harness/verify-gates.test.ts`；复核 = [company 钉版复核 Note](../../notes/archived/process/2026-10-09-company-repin-review.md)。
 
 ### 12. `deepseek-harness/_faq_on_digested/26_harness-release/`（2026-11-02 快照，外部语料）
 

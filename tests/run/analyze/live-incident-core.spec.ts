@@ -11,7 +11,13 @@ import {
   summarizeActiveSessions,
   summarizeLiveIncident,
   summarizePluginInventory as rawSummarizePluginInventory,
-} from '../../../checks/lib/analyze/live-incident-core.mjs'
+} from '../../../checks/lib/analyze/live-incident-core.ts'
+import type {
+  ActiveSessionSummary,
+  BlackboxSnapshot,
+  ControlPlaneVerdict,
+} from '../../../checks/lib/analyze/live-incident-core.ts'
+import type { SessionLockScanVerdict } from '../../../checks/lib/channel/session-lock-scan.ts'
 
 interface PluginInventorySummary {
   readonly source: 'unavailable' | 'live-api'
@@ -141,15 +147,44 @@ test('evaluateControlPlane 识别幽灵监听与健康通道，renderLiveInciden
     homeDir: '/repo/runtime/harness-home',
     stateDir: '/repo/runtime/smoke-workspace',
     workspaceDir: '/repo/research-workspace',
+    stateScoped: true,
     controlPlane: ghost,
     driverPid: null,
     driverAlive: false,
-    stateLock: { exists: false, path: '/repo/runtime/smoke-workspace/channel-start.lock', owners: [] },
-    homeLock: { exists: false, path: '/repo/runtime/harness-home/channel-start.lock', owners: [] },
-    sessionLocks: { status: 'conflict', holders: [{ pid: 8888, command: 'node', ports: [3083], sessionId: 'sess-1', group: '--rw--' }], reason: '1 holder' },
-    blackbox: { source: 'live-api', events: [{ iso: '2026-12-05T10:00:00Z', source: 'client', kind: 'ui/alert', level: 'error', sessionId: 'sess-1', message: '当前会话已被占用' }] },
+    stateLock: { exists: false, owners: [] },
+    homeLock: { exists: false, owners: [] },
+    sessionLocks: {
+      status: 'conflict',
+      holders: [{
+        pid: 8888,
+        command: 'node',
+        fd: '7',
+        group: '--rw--',
+        sessionId: 'sess-1',
+        lockPath: '/repo/runtime/harness-home/sessions/sess-1/session.lock',
+        ports: [3083],
+      }],
+      reason: '1 holder',
+    },
+    blackbox: {
+      source: 'live-api',
+      events: [{
+        ts: Date.parse('2026-12-05T10:00:00Z'),
+        iso: '2026-12-05T10:00:00Z',
+        source: 'client',
+        kind: 'ui/alert',
+        level: 'error',
+        port: null,
+        sessionId: 'sess-1',
+        url: null,
+        message: '当前会话已被占用',
+        detail: null,
+      }],
+    },
     sessions,
     webLog: { exists: true, port: 3083, redactedUrl: 'http://127.0.0.1:3083/?token=[REDACTED]', isolationAnnounced: true, warnErrorLines: [], tail: ['line 1'] },
+    startupDiagnostic: parseStartupDiagnosticLog(''),
+    pluginInventory: rawSummarizePluginInventory(undefined),
   })
   assert.match(rendered, /## 1\. 控制面与端口监听对照/)
   assert.match(rendered, /## 2\. session\.lock 活持锁扫描/)
@@ -204,16 +239,18 @@ test('parseStartupDiagnosticLog & renderLiveIncident：提取未激活插件、�
     homeDir: '/repo/runtime/harness-home',
     stateDir: '/repo/runtime/smoke-workspace',
     workspaceDir: '/repo/research-workspace',
+    stateScoped: true,
     controlPlane: { effectivePort: 3083, portListeners: [], anomalies: [], healthy: true },
     driverPid: null,
     driverAlive: false,
-    stateLock: { exists: false, path: '/tmp/lock', owners: [] },
-    homeLock: { exists: false, path: '/tmp/lock2', owners: [] },
+    stateLock: { exists: false, owners: [] },
+    homeLock: { exists: false, owners: [] },
     sessionLocks: { status: 'clear', holders: [], reason: null },
     blackbox: { source: 'absent', events: [] },
     sessions: [],
     webLog: { exists: false, port: null, redactedUrl: null, isolationAnnounced: false, warnErrorLines: [], tail: [] },
     startupDiagnostic: parsed,
+    pluginInventory: rawSummarizePluginInventory(undefined),
   })
   assert.match(rendered, /## 6\. 最近启动诊断日志/)
   assert.match(rendered, /sandbox-policy.*missing=\[headlessStartup\]/)
@@ -265,11 +302,13 @@ test('S2 resolveIncidentScope & summarizeLiveIncident：仅传 --home 时不串�
   assert.equal(instScope.homeDir, resolve('/repo/runtime/instances/run-alpha/home'))
 
   // 3) summarizeLiveIncident：干净态 healthy=true；启动崩溃 / 卡死会话 / 黑匣子报错 / 控制面异常均翻 healthy=false
+  const cleanSessionLocks: SessionLockScanVerdict = { status: 'clear', holders: [], reason: null }
+  const cleanBlackbox: BlackboxSnapshot = { source: 'not-scoped', events: [] }
   const cleanSummary = summarizeLiveIncident({
     stateScoped: false,
     controlPlane: null,
-    sessionLocks: { status: 'clear', holders: [], reason: null },
-    blackbox: { source: 'not-scoped', events: [] },
+    sessionLocks: cleanSessionLocks,
+    blackbox: cleanBlackbox,
     sessions: [],
     startupDiagnostic: parseStartupDiagnosticLog(''),
   })
@@ -278,12 +317,52 @@ test('S2 resolveIncidentScope & summarizeLiveIncident：仅传 --home 时不串�
   assert.equal(cleanSummary.controlPlaneHealthy, null)
   assert.deepEqual(cleanSummary.issues, [])
 
+  const badControlPlane: ControlPlaneVerdict = { effectivePort: 3083, portListeners: [], anomalies: ['幽灵监听'], healthy: false }
+  const badSessionLocks: SessionLockScanVerdict = {
+    status: 'conflict',
+    holders: [{
+      pid: 9999,
+      command: 'node',
+      fd: '9',
+      group: 'g',
+      sessionId: 's1',
+      lockPath: '/repo/runtime/harness-home/sessions/s1/session.lock',
+      ports: [3083],
+    }],
+    reason: '1 holder',
+  }
+  const badBlackbox: BlackboxSnapshot = {
+    source: 'disk-fallback',
+    events: [{
+      ts: Date.parse('2026-12-07T01:00:00Z'),
+      iso: '2026-12-07T01:00:00Z',
+      source: 'client',
+      kind: 'js/error',
+      level: 'error',
+      port: null,
+      sessionId: null,
+      url: null,
+      message: 'boom',
+      detail: null,
+    }],
+  }
+  const badSessions: ActiveSessionSummary[] = [{
+    sessionId: 's1',
+    group: 'g',
+    mtimeIso: '2026-12-07T00:30:00.000Z',
+    readable: true,
+    title: 's1',
+    slug: null,
+    phase: 'open-turn-idle',
+    stuck: { stuck: true, reason: 'open-turn-idle', idleMs: 30 * 60_000, lastType: 'turn/start', openTurn: 1 },
+    tailLines: [],
+  }]
   const badSummary = summarizeLiveIncident({
     stateScoped: true,
-    controlPlane: { effectivePort: 3083, portListeners: [], anomalies: ['幽灵监听'], healthy: false },
-    sessionLocks: { status: 'conflict', holders: [{ pid: 9999, command: 'node', ports: [3083], sessionId: 's1', group: 'g' }], reason: '1 holder' },
-    blackbox: { source: 'disk-fallback', events: [{ level: 'error', kind: 'js/error', message: 'boom' }] },
-    sessions: [{ stuck: { stuck: true, reason: 'open-turn-idle' } }],
+    controlPlane: badControlPlane,
+    sessionLocks: badSessionLocks,
+    blackbox: badBlackbox,
+    sessions: badSessions,
     startupDiagnostic: { exists: true, inactivePlugins: [{ id: 'p1', module: 'm1', state: 'pending', missing: ['svc'] }], missingServices: [{ consumer: 'p1', service: 'svc', visibility: 'other-scope' }] },
   })
   assert.equal(badSummary.healthy, false)
@@ -302,15 +381,18 @@ test('S2 resolveIncidentScope & summarizeLiveIncident：仅传 --home 时不串�
     homeDir: '/tmp/custom-home',
     stateDir: null,
     workspaceDir: '/repo/research-workspace',
+    stateScoped: false,
     controlPlane: null,
     driverPid: null,
     driverAlive: false,
-    stateLock: { exists: false, path: '', owners: [] },
-    homeLock: { exists: false, path: '/tmp/custom-home/channel-start.lock', owners: [] },
+    stateLock: { exists: false, owners: [] },
+    homeLock: { exists: false, owners: [] },
     sessionLocks: { status: 'clear', holders: [], reason: null },
     blackbox: { source: 'not-scoped', events: [] },
     sessions: [],
     webLog: { exists: false, port: null, redactedUrl: null, isolationAnnounced: false, warnErrorLines: [], tail: [] },
+    startupDiagnostic: parseStartupDiagnosticLog(''),
+    pluginInventory: rawSummarizePluginInventory(undefined),
   })
   assert.match(renderedIsolated, /未指定 --state/)
   assert.match(renderedIsolated, /not-scoped/)
@@ -388,15 +470,17 @@ test('summarizePluginInventory：正常禁用行不误报、未激活/broken/met
     homeDir: '/repo/runtime/harness-home',
     stateDir: '/repo/runtime/smoke-workspace',
     workspaceDir: '/repo/research-workspace',
+    stateScoped: true,
     controlPlane: { effectivePort: 3083, portListeners: [], anomalies: [], healthy: true },
     driverPid: null,
     driverAlive: false,
-    stateLock: { exists: false, path: '', owners: [] },
-    homeLock: { exists: false, path: '', owners: [] },
+    stateLock: { exists: false, owners: [] },
+    homeLock: { exists: false, owners: [] },
     sessionLocks: { status: 'clear', holders: [], reason: null },
     blackbox: { source: 'absent', events: [] },
     sessions: [],
     webLog: { exists: false, port: null, redactedUrl: null, isolationAnnounced: false, warnErrorLines: [], tail: [] },
+    startupDiagnostic: parseStartupDiagnosticLog(''),
     pluginInventory: degradedInv,
   })
   assert.match(rendered, /## 7\. 运行态插件清单（pluginInventory\/list）/)

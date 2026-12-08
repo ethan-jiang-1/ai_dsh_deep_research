@@ -9,7 +9,7 @@ import {
   normalizeBlackboxEvent,
   readBlackboxTail,
   redactBlackboxText,
-} from '../../../checks/lib/channel/dev-blackbox.mjs'
+} from '../../../checks/lib/channel/dev-blackbox.ts'
 
 test('redactBlackboxText 与 normalizeBlackboxEvent 彻底抹除 token / Bearer / sk- / apiKey / cookie', () => {
   const sample = [

@@ -14,8 +14,8 @@ import { ToolCallId } from '../../../vendor/dsh/packages/llm/llm/src/index.ts'
 import { deriveReplayScript, parseSessionLog } from '../../../vendor/dsh/packages/test-support/llm-replay/src/index.ts'
 import { apply as applyGuards, inject as guardsInject } from '../../../packages/deep-research-pack/src/guards/index.ts'
 import { readinessOfSources } from '../../../packages/deep-research-pack/src/lib/review/review-readiness.ts'
-import { summarizeFirstAttempt } from '../../../checks/lib/analyze/first-attempt.mjs'
-import { validateVersionTriplet } from '../../../checks/lib/probes/eval-stats.mjs'
+import { summarizeFirstAttempt } from '../../../checks/lib/analyze/first-attempt.ts'
+import { validateVersionTriplet } from '../../../checks/lib/probes/eval-stats.ts'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..')
 const CORPUS_PATH = join(ROOT, 'tests', 'fixtures', 'agent-eval', 'cases.json')

@@ -8,7 +8,7 @@ import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..')
-const SOURCE = readFileSync(join(ROOT, 'tools', 'channel', 'hitl-answer.mjs'), 'utf8')
+const SOURCE = readFileSync(join(ROOT, 'tools', 'channel', 'hitl-answer.ts'), 'utf8')
 
 test('custom 必须在提交前填卡；填不进去就拒绝提交（不把预选项当答复）', () => {
   const gate = SOURCE.indexOf('CUSTOM !== null && !customConsumed')

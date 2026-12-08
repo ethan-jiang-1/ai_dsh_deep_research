@@ -9,7 +9,7 @@ import assert from 'node:assert/strict'
 import { mkdirSync, mkdtempSync, rmSync, utimesSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { artifactFileSetProblems, artifactFreshness, newestMtimeIn, sourceFiles, writeBuildManifest } from '../../../checks/lib/shared/artifact-freshness.mjs'
+import { artifactFileSetProblems, artifactFreshness, newestMtimeIn, sourceFiles, writeBuildManifest } from '../../../checks/lib/shared/artifact-freshness.ts'
 
 const at = (iso: string): Date => new Date(iso)
 const touch = (path: string, iso: string): void =>{  utimesSync(path, at(iso), at(iso)) }

@@ -1,11 +1,11 @@
-// frontmatter 拆分契约——`checks/lib/shared/frontmatter.mjs` 对照外部 yaml 解析器与 PBT 差分（R4 升级为 external）。
+// frontmatter 拆分契约——`checks/lib/shared/frontmatter.ts` 对照外部 yaml 解析器与 PBT 差分（R4 升级为 external）。
 import { test } from 'vitest'
 import assert from 'node:assert/strict'
 import yaml from 'yaml'
 import fc from 'fast-check'
-import { splitFrontmatter } from '../../../checks/lib/shared/frontmatter.mjs'
+import { splitFrontmatter } from '../../../checks/lib/shared/frontmatter.ts'
 
-const splitFm = splitFrontmatter as (text: string) => { fm: Record<string, string> | null; body: string }
+const splitFm = splitFrontmatter
 
 test('基本形态：首个 --- 块拆成扁平映射，body 保留其后全文', () => {
   const { fm, body } = splitFm('---\nslug: drt_demo\nstatus: 交付\n---\n\n# 标题\n正文\n')
