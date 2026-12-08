@@ -4,21 +4,9 @@
 // 默认回归可直接断言（tests/session-events.spec.mjs），不需要真日志或子进程。
 // 事件形状只取已知稳定字段；未知事件保留 type + 截断 data，不猜语义。
 
+import { fieldOf } from '../shared/unknown-readers.ts'
+
 const MAX_TEXT = 160
-
-/** 宽松记录视图：事件/载荷是非结构化 JSON，读取时按对象形态 defensively 取字段。 */
-type LooseRecord = { readonly [key: string]: unknown }
-
-/** unknown → 可读记录；非对象（含数组）→ null。 */
-function asLooseRecord(value: unknown): LooseRecord | null {
-  return value !== null && typeof value === 'object' && !Array.isArray(value) ? value as LooseRecord : null
-}
-
-/** 取记录字段；非对象或字段缺席 → undefined（不抛）。 */
-function fieldOf(value: unknown, key: string): unknown {
-  const record = asLooseRecord(value)
-  return record === null ? undefined : record[key]
-}
 
 /** 文本段判定（`{ type: 'text', text: string }`）→ 文本；其余 → null。 */
 function textPartOf(part: unknown): string | null {

@@ -15,14 +15,11 @@ import { fileURLToPath } from 'node:url'
 import { scrubbedEnv } from '../lib/shared/env.ts'
 import { reclaimPort } from '../lib/harness/port-reclaim.ts'
 import { readSessionText, resolveSessionLog } from '../lib/shared/session-log.ts'
+import { createSmokeChecks } from '../lib/harness/smoke-checks.ts'
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..')
 const TEMP = join(ROOT, 'runtime', 'smoke-workspace', `workspace-isolation-${process.pid}`)
-const failures: string[] = []
-const check = (ok: boolean, label: string, detail = ''): void => {
-  console.log(`${ok ? 'PASS' : 'FAIL'}  ${label}${ok || !detail ? '' : ` — ${detail}`}`)
-  if (!ok) failures.push(label)
-}
+const { check, finish } = createSmokeChecks({ label: 'workspace-isolation.entry', order: 'ok-first', blankLineOnFail: true })
 
 /** 未类型化 verdict 的 `level` 字段：非对象/字段缺席/非字符串 → null（`in` 收窄，不 cast）。 */
 const levelOf = (value: unknown): string | null =>
@@ -150,9 +147,4 @@ try {
 }
 
 console.log('\n边界：证明接线/绑定（独立 home/profile/port/state/workspace + 会话 cwd）；不证明模型/工具在沙箱内不能读别的路径，后者由 L4/沙箱面另测。')
-if (failures.length > 0) {
-  console.error(`\nworkspace-isolation.entry: ${failures.length} 项失败`)
-  process.exit(1)
-}
-console.log('workspace-isolation.entry: ALL PASS（两套 W/H 的会话绑定与互斥）')
-process.exit(0)
+finish('（两套 W/H 的会话绑定与互斥）')

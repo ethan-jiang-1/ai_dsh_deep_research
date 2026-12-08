@@ -184,7 +184,6 @@ status——材料的状态就是题的状态。
 
 | 研究题 | 一句话 |
 |---|---|
-| [typescript-alignment-with-vendor-dsh/](typescript-alignment-with-vendor-dsh/README.md) | 借鉴 `vendor/dsh` 的全仓语言宪法、Oxlint/JSCPD/Client 域拓扑实盘 Gap 解剖与 3 卡 Tier A 重构蓝图 |
 
 最近归档 = [DSH 0.2.2 工具链与观测能力第二轮补漏调研](../_archived/research/dsh-022-dev-tooling-round2/README.md)（2026-12-07）。
 

@@ -22,15 +22,10 @@ import { readZstdText } from '../../checks/lib/shared/zstd-read.ts'
 import { defaultGroupSubstring, workspaceRoot } from '../../checks/lib/shared/workspace-root.ts'
 import { resolveSessionLog } from '../../checks/lib/shared/session-log.ts'
 import { runStateOf } from '../../checks/lib/shared/run-state.ts'
+import { argvValue } from '../../checks/lib/shared/cli-entry.ts'
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..')
 const argv = process.argv.slice(2)
-function opt(name: string): string | undefined
-function opt(name: string, fallback: string): string
-function opt(name: string, fallback?: string): string | undefined {
-  const i = argv.indexOf(name)
-  return i >= 0 && argv[i + 1] !== undefined ? argv[i + 1] : fallback
-}
 const flag = (name: string): boolean => argv.includes(name)
 const target = argv.find(a => !a.startsWith('--') && argv[argv.indexOf(a) - 1] !== '--sessions')
 
@@ -48,17 +43,17 @@ if (!/^drt_[A-Za-z0-9][A-Za-z0-9._-]*$/.test(slug)) {
 }
 
 const home = process.env.DSH_HOME ? resolve(process.env.DSH_HOME) : null
-const sessionsRoot = resolve(opt('--sessions', home === null ? join(ROOT, 'runtime', 'harness-home', 'sessions') : join(home, 'sessions')))
+const sessionsRoot = resolve(argvValue('--sessions', home === null ? join(ROOT, 'runtime', 'harness-home', 'sessions') : join(home, 'sessions')))
 if (!existsSync(sessionsRoot)) {
   console.error(`bundle-sessions: 会话根不在场：${sessionsRoot}（先 source tools/env.sh 或给 --sessions）`)
   process.exit(2)
 }
 
 // 缓存路径：与 run 通道状态根同处（runtime/ 不进 git）。缓存只省解压，判据仍是同一 helper。
-const cachePath = resolve(opt('--cache', join(process.env.DSH_RUN_STATE_DIR ?? join(ROOT, 'runtime', 'smoke-workspace'), 'bundle-sessions-cache.json')))
+const cachePath = resolve(argvValue('--cache', join(process.env.DSH_RUN_STATE_DIR ?? join(ROOT, 'runtime', 'smoke-workspace'), 'bundle-sessions-cache.json')))
 // 扫描面：run 会话的 cwd = research-workspace，会话按 cwd 分组成目录（组名 = 转义后的绝对路径）。
 // 默认只扫匹配组（实测全量 2,069 个日志冷启 ~1 分钟；组内 767 个 ≈ 1/3）；`--all` 扫整根。
-const group = opt('--group', defaultGroupSubstring() ?? 'research-workspace')
+const group = argvValue('--group', defaultGroupSubstring() ?? 'research-workspace')
 const groupRoots = existsSync(sessionsRoot)
   ? readdirSync(sessionsRoot, { withFileTypes: true })
     .filter(d => d.isDirectory() && d.name.includes(group))

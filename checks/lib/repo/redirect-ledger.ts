@@ -4,12 +4,25 @@
 // 走到**最终落点**，否则每次搬家都要重写全部历史条目（537 条的税），且漏改一条就假红。
 // 环 / 过深 / 重复 from 一律 fail-loud——账本腐烂比断链更难查。
 // 纯函数：不读盘；from/to 的存在性与 git 跟踪由消费门禁注入。
+import { fieldOf } from '../shared/unknown-readers.ts'
+
 export const MAX_REDIRECT_DEPTH = 10
 
-/** 外部 JSON 边界：只认对象（null/原始值/数组 = 否）。 */
-const isRecord = (value: unknown): value is Record<string, unknown> => value !== null && typeof value === 'object' && !Array.isArray(value)
-/** 账本条目的字段读取（非对象 / 缺键 = undefined；逐条 fail-loud 由本函数拥有）。 */
-const fieldOf = (value: unknown, key: string): unknown => (isRecord(value) ? value[key] : undefined)
+/** 登记簿条目收窄：`JSON.parse` 的结果按对象读（数组也算——条目形状由 `indexRedirects` 逐条 fail-loud）。 */
+const isRedirectEntry = (entry: unknown): entry is { from?: unknown; to?: unknown } =>
+  entry !== null && typeof entry === 'object'
+
+/**
+ * `JSON.parse` 的返回面不可信：先收口到 unknown，再只认 `redirects` 数组
+ * （条目形状由 indexRedirects 逐条 fail-loud）。
+ * @param parsed - `JSON.parse` 的结果（外部数据，形状不可信）
+ * @returns 条目数组；非对象 / 缺 `redirects` / 非数组 → 空表
+ */
+export function redirectEntriesOf(parsed: unknown): Array<{ from?: unknown; to?: unknown }> {
+  if (parsed === null || typeof parsed !== 'object' || !('redirects' in parsed)) return []
+  const redirects = parsed.redirects
+  return Array.isArray(redirects) ? redirects.filter(isRedirectEntry) : []
+}
 
 /**
  * @param entries 账本条目（外部 JSON：只认 `{from, to}` 字符串；null/标量/缺字段逐条 fail-loud）

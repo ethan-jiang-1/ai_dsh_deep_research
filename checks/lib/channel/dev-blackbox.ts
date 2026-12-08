@@ -52,7 +52,8 @@ const safeStringify = (value: unknown): string => {
   }
 }
 
-/** 收窄到可按键读取的普通对象（数组也算；null/原始值不算）。 */
+/** 收窄到可按键读取的普通对象（数组也算；null/原始值不算）。
+ *  保留本件实现（不复用 canonical `isRecord`）：数组要按对象递归脱敏，canonical 把数组判为 false。 */
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null
 

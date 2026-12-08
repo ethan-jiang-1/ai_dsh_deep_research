@@ -7,6 +7,7 @@
 import { appendFileSync, existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { sessionBindingOf } from '../../../packages/deep-research-pack/src/lib/run/bundle-bind.ts'
 import { join } from 'node:path'
+import { isRecord } from './unknown-readers.ts'
 
 /** 盘侧 answer 批的一条（DSH UI 提交形态；字段来自未类型化 JSON，逐字段运行时判定）。 */
 export interface AnswerBatchItem {
@@ -36,13 +37,11 @@ export interface ProvenanceLines {
   journal: string
 }
 
-/** 事件记录守卫：日志事件形状不可信，只做结构判定。 */
-const isRecord = (value: unknown): value is Record<string, unknown> => value !== null && typeof value === 'object' && !Array.isArray(value)
-
 /** ask 题面守卫：题面来自未类型化参数，只认对象形态（字段读出时再逐字段判类型）。 */
 const isAskQuestionRef = (value: unknown): value is AskQuestionRef => value !== null && typeof value === 'object' && !Array.isArray(value)
 
-/** 未类型化正文的展示面：字符串直取，其余标量显式 String，对象走 JSON（不落 `[object Object]`）。 */
+/** 未类型化正文的展示面：字符串直取，其余标量显式 String，对象走 JSON（不落 `[object Object]`）。
+ *  保留本地实现（不换 unknown-readers.textOf）：对象序列化未加 try/catch——不可序列化时抛出而非退空串，换正本会改异常行为。 */
 const textOf = (value: unknown): string => {
   if (typeof value === 'string') return value
   if (typeof value === 'number' || typeof value === 'boolean' || typeof value === 'bigint') return String(value)

@@ -8,6 +8,7 @@ import { createHash } from 'node:crypto'
 import { planIndex, isActivePlanNode } from '../../../packages/deep-research-pack/src/lib/plan/plan-index.ts'
 import { foldLibrary } from '../../../packages/deep-research-pack/src/lib/method-library/library-fold.ts'
 import { strategyOf } from './strategy-core.ts'
+import { isRecord, textOf } from '../shared/unknown-readers.ts'
 import {
   BAND_LABELS,
   BAND_TABLE,
@@ -168,8 +169,6 @@ export interface MethodLibraryLookupInput {
 const red = (code: string, message: string): ProtocolFinding => ({ code, level: 'red', message })
 const warn = (code: string, message: string): ProtocolFinding => ({ code, level: 'warning', message })
 const isNonEmptyString = (value: unknown): value is string => typeof value === 'string' && value.trim() !== ''
-const isObject = (value: unknown): value is Record<string, unknown> =>
-  typeof value === 'object' && value !== null && !Array.isArray(value)
 const isStringArray = (value: unknown): value is string[] =>
   Array.isArray(value) && value.every(item => typeof item === 'string')
 
@@ -202,13 +201,6 @@ const FINAL_SECTION_ALIASES: Readonly<Record<string, readonly string[]>> = Objec
   risks: ['目前不能判断', '风险', '落地与风险', '落地条件与风险'],
   coverage: ['覆盖与不可判', '覆盖', '覆盖与盲区'],
 })
-/** `unknown` → 文本：字符串原样；原始值走 `String`；null/undefined 空串；其余显式 JSON 序列化（不靠 `[object Object]`）。 */
-const textOf = (value: unknown): string => {
-  if (typeof value === 'string') return value
-  if (typeof value === 'number' || typeof value === 'boolean' || typeof value === 'bigint') return String(value)
-  if (value === null || value === undefined) return ''
-  return JSON.stringify(value)
-}
 const normHeading = (h: string): string => h.trim()
   .replace(/^(?:§\s*)?\d+(?:\.\d+)*[.、:：\s]+/, '')
   .replace(/[（(][^）)]*[）)]\s*$/, '')
@@ -298,7 +290,7 @@ function checkEffortContract(protocol: ProtocolDoc, planText: string, topicsText
   if (waves === null) {
     out.push(red('plan-cycle', 'plan 依赖图有环，不可执行——审查回边用版本化节点（repair-rN / review-rN），重编号不能解环'))
   } else if (waves > protocol.effort.waves_max) {
-    const waived = Array.isArray(protocol.deviations) && protocol.deviations.some(d => isObject(d) && typeof d.dimension === 'string' && /effort\.waves_max/.test(d.dimension))
+    const waived = Array.isArray(protocol.deviations) && protocol.deviations.some(d => isRecord(d) && typeof d.dimension === 'string' && /effort\.waves_max/.test(d.dimension))
     if (waived) out.push(warn('effort-contract', `Wave 层数 ${waves} > waves_max ${protocol.effort.waves_max}（deviations 已显式批准）`))
     else out.push(red('effort-contract', `Wave 层数 ${waves} > waves_max ${protocol.effort.waves_max}——超预算需 protocol.deviations 显式批准（BUG-278）`))
   }
@@ -501,7 +493,7 @@ function checkAudit(
         continue
       }
       const value = entry.value
-      if (!isObject(value)) {
+      if (!isRecord(value)) {
         out.push(red('protocol-snapshot', `protocol/v${k}.json 不可解析或不是对象`))
         continue
       }

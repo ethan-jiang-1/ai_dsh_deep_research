@@ -29,7 +29,7 @@ Status: implemented
 ## Consequences
 
 - **正向收益**：全仓测试、类型检查（`tsc` Host/Client/Scripts/Pack）、type-aware lint（565 文件零告警）与 63 项 `verify` 门禁实现统一对齐；覆盖率采集（`v8`）验证 201/201 源码文件全覆盖导入且无 `__name`/`__export` 合成噪声。
-- **维护约束**：`tests/` 目录不再允许新增或回流 `.mjs` 测试/辅助文件；新增类型违规不再通过扩增 `checkJs` 基线豁免；仅剩余 248 份 `checks/`、`probes/`、`tools/` 脚本留待 [ts-03 任务卡](../../../_backlog/issues/2026-12-07-ts-03-scripts-tsx-convergence-and-closure.md) 关联的后续 `ts-03` 收口。
+- **维护约束**：`tests/` 目录不再允许新增或回流 `.mjs` 测试/辅助文件；新增类型违规不再通过扩增 `checkJs` 基线豁免；仅剩余 248 份 `checks/`、`probes/`、`tools/` 脚本留待 [ts-03 任务卡](../../../_backlog/_archived/settled_issues/2026-12-07-ts-03-scripts-tsx-convergence-and-closure.md) 关联的后续 `ts-03` 收口。
 
 ## Verification
 
@@ -46,5 +46,5 @@ Status: implemented
 - 需求卡（已结归档）：[2026-12-07-ts-02-tests-vitest-convergence.md](../../../_backlog/_archived/settled_issues/2026-12-07-ts-02-tests-vitest-convergence.md)
 - 前序阶段 Note：[ts-01 产品面 100% 对齐与停血线](../process/2026-12-07-ts-01-product-alignment-and-stop-bleeding.md)
 - 活合同锚点：[docs/testing.md](../../../docs/testing.md) · [docs/contracts/code-discipline.md](../../../docs/contracts/code-discipline.md) · [docs/architecture.md](../../../docs/architecture.md)
-- 调研基线：[typescript-alignment-with-vendor-dsh](../../../_backlog/research/typescript-alignment-with-vendor-dsh/README.md)
+- 调研基线：[typescript-alignment-with-vendor-dsh](../../../_backlog/_archived/research/typescript-alignment-with-vendor-dsh/README.md)
 - 被局部取代的前序 Note：[质量架构 v2](./2026-12-05-quality-architecture-v2.md) · [DSH 0.2.2 五件套](./2026-12-07-dsh-022-dev-tooling-adoption.md) · [DSH 0.2.2 第二轮六件套](./2026-12-07-dsh-022-dev-tooling-round2.md)

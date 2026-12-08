@@ -12,7 +12,6 @@ import { randomUUID } from 'node:crypto'
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import yaml from 'yaml'
 import { requireCredentials, requireDevHome, withModelKey } from '../../checks/lib/shared/env.ts'
 import { authenticate, bootWeb, makeRpc } from '../../checks/lib/shared/web-harness.ts'
 import { findSessionDir, readSessionText, resolveSessionLog } from '../../checks/lib/shared/session-log.ts'
@@ -28,8 +27,11 @@ import {
 } from '../../checks/lib/probes/judge-calibration.ts'
 import type { CalibrationBatchCase, CalibrationDriftVerdict, ConfusionMetrics } from '../../checks/lib/probes/judge-calibration.ts'
 import { digestEvalParts, finalizeProbeRunSummary, parseProbeRunOptions, resolvePackGitSha, runMultiTrialProbe } from '../../checks/lib/probes/probe-runs.ts'
+import { yaml } from '../../checks/lib/test-infra/workspace-parsers.ts'
+import { argvValue } from '../../checks/lib/shared/cli-entry.ts'
 
-/** JSON 载荷的最小可读视图（会话事件 / 校准语料都是 unknown，收窄只此一处）。 */
+/** JSON 载荷的最小可读视图（会话事件 / 校准语料都是 unknown，收窄只此一处）。
+ *  保留本件实现（不复用 canonical `isRecord`）：数组也按对象视图返回，canonical 把数组判为 false。 */
 const asRecord = (value: unknown): Record<string, unknown> | null =>
   value !== null && typeof value === 'object' ? value as Record<string, unknown> : null
 
@@ -129,31 +131,22 @@ interface CalibrationSummaryView {
 /** catch 到的任意 throw 值 → 诊断文本。 */
 const messageOf = (error: unknown): string => error instanceof Error ? error.message : String(error)
 
-/** `--<name> <value>` 的值（缺席/无值 → fallback）。 */
-function arg(name: string): string | undefined
-function arg(name: string, fallback: string): string
-function arg(name: string, fallback?: string): string | undefined {
-  const i = process.argv.indexOf(`--${name}`)
-  if (i === -1) return fallback
-  const value = process.argv[i + 1]
-  return value === undefined ? fallback : value
-}
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..')
-let PORT = Number(arg('port', '3125'))
+let PORT = Number(argvValue('port', '3125'))
 let runOpts: ReturnType<typeof parseProbeRunOptions>
 try { runOpts = parseProbeRunOptions(process.argv) }
 catch (err) { console.error(`critic-calibration-probe: ${messageOf(err)}`); process.exit(2) }
 
-const JUDGE_PROVIDER = arg('judge-provider', 'deepseek')
-const PI_AI_PROVIDER = arg('pi-ai-provider', 'moonshotai-cn')
-const PI_AI_MODEL = arg('pi-ai-model', 'kimi-k2.6')
-const PI_AI_API_KEY_ENV = arg('api-key-env', 'KIMI_CN_API_KEY')
-const PI_AI_API = arg('pi-ai-api', '')
-const PI_AI_BASE_URL = arg('pi-ai-base-url', '')
-const LIMIT = Number(arg('limit', '24'))
-const BATCH_SIZE = Number(arg('batch-size', '6'))
-const BASELINE_PATH = arg('baseline', '')
-const REPORT_PATH = resolve(ROOT, arg('report', 'runtime/smoke-workspace/critic-calibration-report.md'))
+const JUDGE_PROVIDER = argvValue('judge-provider', 'deepseek')
+const PI_AI_PROVIDER = argvValue('pi-ai-provider', 'moonshotai-cn')
+const PI_AI_MODEL = argvValue('pi-ai-model', 'kimi-k2.6')
+const PI_AI_API_KEY_ENV = argvValue('api-key-env', 'KIMI_CN_API_KEY')
+const PI_AI_API = argvValue('pi-ai-api', '')
+const PI_AI_BASE_URL = argvValue('pi-ai-base-url', '')
+const LIMIT = Number(argvValue('limit', '24'))
+const BATCH_SIZE = Number(argvValue('batch-size', '6'))
+const BASELINE_PATH = argvValue('baseline', '')
+const REPORT_PATH = resolve(ROOT, argvValue('report', 'runtime/smoke-workspace/critic-calibration-report.md'))
 const CORPUS_PATH = join(ROOT, 'tests', 'fixtures', 'critic-calibration', 'cases.json')
 const BOOT_TIMEOUT_MS = 180_000
 const TURN_TIMEOUT_MS = 240_000

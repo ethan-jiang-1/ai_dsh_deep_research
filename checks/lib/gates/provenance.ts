@@ -6,6 +6,7 @@
 import { createHash } from 'node:crypto'
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { basename, join } from 'node:path'
+import { recordOf } from '../shared/unknown-readers.ts'
 
 const PROVENANCE_KINDS = ['web', 'local-file', 'command']
 
@@ -21,14 +22,6 @@ export interface ProvenanceFinding {
 export interface ProvenanceScanResult {
   records: Map<string, Record<string, unknown>>
   findings: ProvenanceFinding[]
-}
-
-/** 宽松记录视图：provenance JSON 是自由形态，读取时按对象形态 defensively 取字段。 */
-type LooseRecord = { readonly [key: string]: unknown }
-
-/** unknown → 可读记录；非对象（含数组）→ null。 */
-function asLooseRecord(value: unknown): LooseRecord | null {
-  return value !== null && typeof value === 'object' && !Array.isArray(value) ? value as LooseRecord : null
 }
 
 /** 文件 sha256（缺席/不可读 → null，不抛）。 */
@@ -54,7 +47,7 @@ export function provenanceOf(bundleDir: string): ProvenanceScanResult {
       findings.push({ level: 'MAJOR', file: `provenance/${f}`, kind: 'provenance 不可解析', detail: 'JSON 解析失败' })
       continue
     }
-    const rec = asLooseRecord(parsed)
+    const rec = recordOf(parsed)
     if (!existsSync(join(bundleDir, 'evidence', `${id}.md`))) {
       findings.push({ level: 'MAJOR', file: `provenance/${f}`, kind: 'provenance 孤儿', detail: `没有 evidence/${id}.md` })
     }

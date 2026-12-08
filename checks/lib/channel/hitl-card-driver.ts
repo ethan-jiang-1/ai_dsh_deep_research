@@ -103,23 +103,29 @@ export function operateOnTargetCard({ targetSessionId, expectedCardKey, action =
   const isDisabled = (el: Element | undefined): boolean => el !== undefined && 'disabled' in el && el.disabled === true
   /** 点击（DOM Element 鸭子类型；`querySelectorAll('button'/'[role="radio"]')` 命中必然是 HTMLElement）。 */
   const clickElement = (el: Element): void => { (el as HTMLElement).click() }
+  /** 填文本控件：走原型上的原生 value setter（React 受控输入认它），再发 input/change 让状态机收到。 */
+  const fillTextField = (field: HTMLTextAreaElement | HTMLInputElement): void => {
+    const proto = field instanceof HTMLTextAreaElement ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype
+    Object.getOwnPropertyDescriptor(proto, 'value')?.set?.call(field, value)
+    field.dispatchEvent(new InputEvent('input', { bubbles: true, ...(value === undefined ? {} : { data: value }), inputType: 'insertText' }))
+    field.dispatchEvent(new Event('change', { bubbles: true }))
+  }
+  /** custom 动作的判定 + 填值：恰一个可用文本控件 → 原生 setter 填值；任何一步不成立按原因返回。 */
+  const fillCustomField = (fields: Array<HTMLTextAreaElement | HTMLInputElement>): HitlCardResult => {
+    if (fields.length !== 1) return { ready: false, reason: fields.length === 0 ? 'custom-field-unavailable' : 'custom-field-ambiguous' }
+    const field = fields[0]
+    if (field === undefined) return { ready: false, reason: 'custom-field-unavailable' }
+    if (field.disabled) return { ready: false, reason: 'custom-field-disabled' }
+    fillTextField(field)
+    return { ready: true, reason: null, filled: true }
+  }
   // 纯文本题面（2026-10-16 实卡触发：HITL2 卡 Q1 = 自由文本题，逐题翻页形态——1 个 textarea +
   // 「Next」推进钮、零 radio）。旧实现要求恰一个 radiogroup 且从中取 radios，于是这题报
   // radioCount=0 → 判据层 abort「无选项可读」→ 整张卡答不了。现在：零 radio 一律按文本题面观察，
   // 由判据层（lib/ask-drive）决定填文本；推进钮认 Next/继续（**仅零 radio 时**，选项题面照旧只认 Submit）。
   if (radios.length === 0 && (action === 'observe' || action === 'custom')) {
     const fields = textControlsIn(card)
-    if (action === 'custom') {
-      if (fields.length !== 1) return { ready: false, reason: fields.length === 0 ? 'custom-field-unavailable' : 'custom-field-ambiguous' }
-      const field = fields[0]
-      if (field === undefined) return { ready: false, reason: 'custom-field-unavailable' }
-      if (field.disabled) return { ready: false, reason: 'custom-field-disabled' }
-      const proto = field instanceof HTMLTextAreaElement ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype
-      Object.getOwnPropertyDescriptor(proto, 'value')?.set?.call(field, value)
-      field.dispatchEvent(new InputEvent('input', { bubbles: true, ...(value === undefined ? {} : { data: value }), inputType: 'insertText' }))
-      field.dispatchEvent(new Event('change', { bubbles: true }))
-      return { ready: true, reason: null, filled: true }
-    }
+    if (action === 'custom') return fillCustomField(fields)
     // 终局提交（Submit/提交）与推进钮（Next/继续/Skip/跳过）**分开报**（2026-10-16 实卡修正）：
     // 旧版把两者并成一个集合，于是"Skip 可用 + Submit 禁用"被报成可提交，点击面又因两个匹配
     // 落空 → 驱动静默空转 8 轮（诊断实录：btns=[…, "Skip", "Submit(禁用)"]，submit=true/false）。
@@ -247,16 +253,7 @@ export function operateOnTargetCard({ targetSessionId, expectedCardKey, action =
     return { ready: true, reason: null, clicked: true, kind }
   }
   if (action === 'custom') {
-    const fields = textControlsIn(card)
-    if (fields.length !== 1) return { ready: false, reason: fields.length === 0 ? 'custom-field-unavailable' : 'custom-field-ambiguous' }
-    const field = fields[0]
-    if (field === undefined) return { ready: false, reason: 'custom-field-unavailable' }
-    if (field.disabled) return { ready: false, reason: 'custom-field-disabled' }
-    const prototype = field instanceof HTMLTextAreaElement ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype
-    Object.getOwnPropertyDescriptor(prototype, 'value')?.set?.call(field, value)
-    field.dispatchEvent(new InputEvent('input', { bubbles: true, ...(value === undefined ? {} : { data: value }), inputType: 'insertText' }))
-    field.dispatchEvent(new Event('change', { bubbles: true }))
-    return { ready: true, reason: null, filled: true }
+    return fillCustomField(textControlsIn(card))
   }
   return { ready: false, reason: 'action-unavailable' }
 }

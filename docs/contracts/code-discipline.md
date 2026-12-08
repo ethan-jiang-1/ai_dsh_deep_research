@@ -31,7 +31,7 @@
 
 - **Tier A（产品发行面与测试树，当前已完成收口）**：`packages/deep-research-pack/src/**`、`.oxlintrc*.json`（含 `tests/` type-aware 覆盖）、`.jscpd.json`、`src/client/` 三层域拓扑、`src/doctor/` 编译进 `lib/doctor.js`、`export-jsdoc`、全量 `exports.*.types` 外部 `NodeNext` 消费、`tests/` 全量 Vitest 4 + 严格双面 `tsconfig.tests.{json,client.json}` 与停血守卫（`ts-02` 已核销临时例外 #1）；
 - **Tier B（演进面，维护脚本严格度阶梯与覆盖率审计）**：
-  - `checks/`、`probes/`、`tools/` 共 248 份脚本已于 ts-03 全量迁为严格 `.ts`，与 `tests/` 面同档严（`strict` + `noUncheckedIndexedAccess` + `exactOptionalPropertyTypes`，零 `allowJs`/`checkJs`），判据 = `tsc -p tsconfig.scripts.json` 零诊断（由 `scripts-typecheck` 回归把守）；
+  - `checks/`、`probes/`、`tools/` 共 248 份脚本已于 ts-03 全量迁为严格 `.ts`，与 `tests/` 面同档严（`strict` + `noUncheckedIndexedAccess` + `exactOptionalPropertyTypes`，零 `allowJs`/`checkJs`），判据 = `tsc -p tsconfig.scripts.json` 零诊断（由 `scripts-typecheck` 回归把守）。**已知有界例外**：`fetch-fallback.e2e` / `stream-fault.e2e` / `client-load-resilience.support` 三份冒烟以相对路径导入 vendor 源码，其 `declare module` 服务增强只在 vendor `paths` 下成立，故不进本类型面（仍受极速档 lint 与真跑覆盖）——本面实际纳管 245/248；
   - Tier B 逐文件覆盖率审计（`pnpm test:coverage:src`）继续作为诊断雷达，不设盲目百分比红线。
 
 ## 相关决策

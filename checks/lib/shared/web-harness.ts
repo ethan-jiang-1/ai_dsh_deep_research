@@ -76,7 +76,8 @@ export function bootWeb({
     })
 }
 
-/** 事件/载荷的最小可读视图（`response.json()` 是 unknown，收窄只此一处）。 */
+/** 事件/载荷的最小可读视图（`response.json()` 是 unknown，收窄只此一处）。
+ *  保留本地实现（不换 unknown-readers.recordOf）：刻意把数组也当记录读——JSON-RPC 批量响应是数组，recordOf 会判 null。 */
 const asRecord = (value: unknown): Record<string, unknown> | null =>
   value !== null && typeof value === 'object' ? value as Record<string, unknown> : null
 
@@ -172,4 +173,19 @@ export function readLatestStartupLogTail(homeDir: string | null | undefined, max
   } catch {
     return null
   }
+}
+
+/** 原生 fetch 的 client-request RPC 单发：POST `/api/<endpoint>` + JSON 信封 + 解析响应体。
+ *  只做「发一次、解一次」——失败判据与文案仍归调用站点（不同冒烟的红态语义不同）。
+ *  `idPrefix` 只影响信封里可读的 rpcId 前缀（排障时区分来源），不参与判据。 */
+export async function postClientRequest(
+  { base, cookie, rpcId, idPrefix, endpoint, args }:
+  { base: string, cookie: string, rpcId: number, idPrefix: string, endpoint: string, args: unknown },
+): Promise<unknown> {
+  const response = await fetch(`${base}/api/${endpoint}`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', cookie },
+    body: JSON.stringify({ type: 'client-request', rpcId: `${idPrefix}-${rpcId}`, method: endpoint, payload: { args } }),
+  })
+  return response.json()
 }

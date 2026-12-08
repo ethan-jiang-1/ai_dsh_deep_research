@@ -11,6 +11,7 @@
 import { askKindOf } from '../../../packages/deep-research-pack/src/lib/events/hitl-fold.ts'
 import { argsObjectOf } from '../../../packages/deep-research-pack/src/lib/events/journal-wire.ts'
 import { askIndefiniteOfArgs } from '../shared/run-state.ts'
+import { isRecord, textOf } from '../shared/unknown-readers.ts'
 
 /** 单题选项面（`ask_user_question` 参数解析后的驱动输入：id/header/prompt/选项标签）。 */
 export interface AskQuestionSummary {
@@ -105,19 +106,6 @@ export interface IntentReconcileInput {
   questions?: readonly ReconcileQuestion[] | undefined
   pick?: string | undefined
   custom?: string | null | undefined
-}
-
-/** JSON 事件/参数解析后的对象守卫（形状不可信：只做结构判定，不猜字段）。 */
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value)
-}
-
-/** 未类型化字段的字符串面：字符串直取；标量显式 String；对象按 JSON 序列化（不落 `[object Object]`）。 */
-function textOf(value: unknown): string {
-  if (typeof value === 'string') return value
-  if (value === null || value === undefined) return ''
-  if (typeof value === 'number' || typeof value === 'boolean' || typeof value === 'bigint') return String(value)
-  return JSON.stringify(value)
 }
 
 /**

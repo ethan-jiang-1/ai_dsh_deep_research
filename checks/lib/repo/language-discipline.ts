@@ -5,7 +5,7 @@
 // - ts-02 已核销临时例外 #1（存量测试），ts-03 已核销临时例外 #2（存量维护脚本）：
 //   两份只减不增过渡清单（language-legacy-tests.json / language-legacy-scripts.json）双双退役禁驻；
 // - tests/** 下严禁任何 .mjs/.js/.cjs/.sh；未登记脚本或复活过渡清单同样判红。
-import { existsSync, lstatSync, readdirSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join, relative, resolve, sep } from 'node:path';
 
 /** 永久闭集例外（Class A 运行时宿主壳 / 内容模板 + Class B POSIX Shell / CJS 预载脚本）。 */
@@ -118,7 +118,3 @@ export function collectLanguageDisciplineViolations(scanRoot: string): string[] 
 
   return violations;
 }
-
-/** 供测试断言用的别名（保持旧名字可用，避免消费面二次改动）。 */
-export const LEGACY_SCRIPTS_PATH = RETIRED_LEGACY_SCRIPTS_PATH;
-export const lstatHelper = (p: string) => lstatSync(p, { throwIfNoEntry: false });

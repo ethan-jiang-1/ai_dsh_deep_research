@@ -43,10 +43,11 @@ import { PREVIEW_NOTICE_PROBE_JS, SHOW_MORE_SESSIONS_PATTERN } from '../../check
 import { reconcileInjectedMessage } from '../../checks/lib/channel/inject-reconcile.ts'
 import { pickSendTarget } from '../../checks/lib/probes/probe-send-target.ts'
 import { nextStatusPaneAction } from '../../checks/lib/shared/probe-status-tab.ts'
+import { argvValue } from '../../checks/lib/shared/cli-entry.ts'
 
 const ROOT = resolvePath(dirname(fileURLToPath(import.meta.url)), '../..')
 
-/** 收窄到可按键读取的对象（数组也算；null/原始值不算）。 */
+/** 收窄到可按键读取的对象（数组也算；null/原始值不算）。非 shared isRecord/recordOf：shared 版排除数组。 */
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null
 const recordOf = (value: unknown): Record<string, unknown> | null => (isRecord(value) ? value : null)
@@ -64,11 +65,7 @@ const errorTextOf = (error: unknown): string =>
 const args = process.argv.slice(2)
 const guiUrl = args.find(a => !a.startsWith('--'))
 const flag = (name: string): boolean => args.includes(name)
-const opt = (name: string): string | undefined => {
-  const i = args.indexOf(name)
-  return i >= 0 ? (args[i + 1] ?? undefined) : undefined
-};
-const openSessionTitle = opt('--open-session')
+const openSessionTitle = argvValue('--open-session')
 const openStatus = flag('--open-status') || flag('--open-graph')
 // 打开哪一页：默认研究状态；--open-graph 切到研究图谱（同一套展开/选取/判据）。
 // 选谁按 `data-sidebar-right-guide-entry` 的稳定 id（与界面语言无关）；标题只用于判"页签
@@ -76,17 +73,17 @@ const openStatus = flag('--open-status') || flag('--open-graph')
 const paneEntry = flag('--open-graph') ? 'research-graph' : 'research-status'
 const paneTitles = flag('--open-graph') ? ['研究图谱', 'Research Graph'] : ['研究状态', 'Research Status']
 const paneTestId = flag('--open-graph') ? undefined : 'guide-open-status'
-const expectFace = opt('--expect-face')
-const expectNoLeak = opt('--expect-no-leak')
-const ask = opt('--ask')
-const sessionOverride = opt('--session')
+const expectFace = argvValue('--expect-face')
+const expectNoLeak = argvValue('--expect-no-leak')
+const ask = argvValue('--ask')
+const sessionOverride = argvValue('--session')
 const keepBrowser = flag('--keep-browser')
-const screenshotPath = opt('--screenshot')
-const htmlPath = opt('--html')
+const screenshotPath = argvValue('--screenshot')
+const htmlPath = argvValue('--html')
 // 会话根：显式 > 环境（source tools/env.sh 后 = 本仓 dev home）> 本仓缺省。用哪个根进 verdict
 // （不复刻 evidence-audit 的"外来 DSH_HOME 自拒"：那儿误审会判出假 CRITICAL；这儿错根只会
 //  报 session-log-not-found，可见、fail-loud，不静默给绿）。
-const sessionsRoot = opt('--sessions') ?? join(process.env.DSH_HOME ?? join(ROOT, 'runtime', 'harness-home'), 'sessions')
+const sessionsRoot = argvValue('--sessions') ?? join(process.env.DSH_HOME ?? join(ROOT, 'runtime', 'harness-home'), 'sessions')
 
 /** 会话 id → 物理日志路径（会话按 cwd 分组存放：<根>/<组>/<会话 id>/<log>）。 */
 const sessionLogOf = (sessionId: string): string | null => {

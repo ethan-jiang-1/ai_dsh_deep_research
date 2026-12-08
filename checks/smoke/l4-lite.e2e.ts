@@ -11,21 +11,18 @@
 import { spawnSync } from 'node:child_process'
 import { requireCredentials, withModelKey } from '../lib/shared/env.ts'
 import { authenticate, bootWeb, makeRpc } from '../lib/shared/web-harness.ts'
-import { readSessionTextOf } from '../lib/shared/session-log.ts'
+import { createSessionLogWaiter, readSessionTextOf } from '../lib/shared/session-log.ts'
 import { randomUUID } from 'node:crypto'
-import { existsSync } from 'node:fs'
 import { join, resolve, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { presetRoles } from '../lib/shared/roles.ts'
-import { assertVendorArtifacts, ARTIFACT_REMEDY } from '../lib/harness/vendor-artifacts.ts'
+import { requireVendorArtifacts, requireVendorBin } from '../lib/harness/vendor-artifacts.ts'
+import { argvValue } from '../lib/shared/cli-entry.ts'
+import { rpcFailureTextOf, sessionIdOfCreated, textOfOrNull } from '../lib/shared/unknown-readers.ts'
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..')
 const OVERLAY = join(ROOT, 'tools', 'record', 'research.overlay.yml')
-const arg = (name: string, fallback: string): string | undefined => {
-  const i = process.argv.indexOf(`--${name}`)
-  return i === -1 ? fallback : process.argv[i + 1]
-};
-const PORT = Number(arg('port', '3101'))
+const PORT = Number(argvValue('port', '3101'))
 const BOOT_TIMEOUT_MS = 120_000
 const TURN_TIMEOUT_MS = 120_000
 const POLL_MS = 3_000
@@ -34,42 +31,14 @@ const home = process.env.DSH_HOME ? resolve(process.env.DSH_HOME) : null
 if (!home) { console.error('l4-lite: 需要 DSH_HOME（先 source tools/env.sh）'); process.exit(2) }
 requireCredentials('l4-lite', { home })
 const dshSrc = process.env.DSH_SRC ?? ROOT // 机制基线 = 本仓 vendor/dsh 钉 tag（AGENTS §DSH 源码；E1 切换后统一默认）
-const bin = join(dshSrc, 'vendor', 'dsh', 'apps', 'cli', 'src', 'bin.ts')
-if (!existsSync(bin)) { console.error(`l4-lite: 机制基线不在位（${bin}）`); process.exit(2) }
+const bin = requireVendorBin(join(dshSrc, 'vendor', 'dsh', 'apps', 'cli', 'src', 'bin.ts'), { label: 'l4-lite' })
 
 const sleep = (ms: number): Promise<void> => new Promise(r => setTimeout(r, ms))
 // RPC 正本 = lib/web-harness.makeRpc（原值：前缀 `l4-`、无 AbortSignal 预算、
 // 失败文案与 200 字符截断逐字保形）
-/** 未类型化正文的字符串面（对象按 JSON 序列化，不落 `[object Object]`）。 */
-const textOf = (value: unknown): string => {
-  if (typeof value === 'string') return value
-  if (typeof value === 'number' || typeof value === 'boolean' || typeof value === 'bigint') return String(value)
-  return JSON.stringify(value)
-}
-/** 从 RPC 失败响应体提取错误文案（缺 message 时退回 200 字符 JSON 截断——逐字保形原实现）。 */
-const rpcFailureText = (body: unknown): string => {
-  if (body !== null && typeof body === 'object' && 'result' in body) {
-    const result = body.result
-    if (result !== null && typeof result === 'object' && 'error' in result) {
-      const error = result.error
-      if (error !== null && typeof error === 'object' && 'message' in error) {
-        const message = error.message
-        if (message !== null && message !== undefined) return textOf(message)
-      }
-    }
-  }
-  return JSON.stringify(body).slice(0, 200)
-}
-/** `created?.id ?? created?.sessionId` 的收窄版：非对象或缺字段 = undefined。 */
-const sessionIdOf = (created: unknown): unknown => {
-  if (created === null || typeof created !== 'object') return undefined
-  const id = 'id' in created ? created.id : undefined
-  const sid = 'sessionId' in created ? created.sessionId : undefined
-  return id ?? sid
-}
 const rpc = makeRpc({
   prefix: 'l4-',
-  errorOf: (endpoint: unknown, body: unknown) => `${String(endpoint)} 失败: ${rpcFailureText(body)}`,
+  errorOf: (endpoint: unknown, body: unknown) => `${String(endpoint)} 失败: ${rpcFailureTextOf(body, textOfOrNull)}`,
 })
 
 // 启停与横幅等待正本 = lib/web-harness.bootWeb（原值：**非组长** detached:false、
@@ -80,23 +49,18 @@ const boot = async () => bootWeb({
   detached: false,
 })
 
-
 // ── 会话日志读取（会话日志即真相；目录发现/选择/解压全归 canonical session-log）──
 const sessionsRoot = join(home, 'sessions')
 const readSessionLog = (sessionId: string): string => readSessionTextOf(sessionsRoot, sessionId)
 
-/** 轮询会话日志直到条件函数命中（扫 assistant/message / tool/call 行）。 */
-const waitFor = async (sessionId: string, label: string, predicate: (line: string) => boolean): Promise<string> => {
-  const deadline = Date.now() + TURN_TIMEOUT_MS
-  while (Date.now() < deadline) {
-    await sleep(POLL_MS)
-    const log = readSessionLog(sessionId)
-    for (const line of log.split('\n')) {
-      if (predicate(line)) return `${label}（seq ${/"seq":(\d+)/.exec(line)?.[1] ?? '?'}）`
-    }
-  }
-  throw new Error(`等 ${label} 超时`)
-};
+/** 轮询会话日志直到条件函数命中（扫 assistant/message / tool/call 行）；命中行播报 seq。
+ *  轮询正本 = lib/shared/session-log.createSessionLogWaiter（超时消息/命中格式由本壳注入）。 */
+const waitFor = createSessionLogWaiter(sessionsRoot, {
+  timeoutMs: TURN_TIMEOUT_MS,
+  pollMs: POLL_MS,
+  timeoutMessageOf: label => `等 ${label} 超时`,
+  hitOf: (label, line) => `${label}（seq ${/"seq":(\d+)/.exec(line)?.[1] ?? '?'}）`,
+})
 
 type AssistantMessageEvent = {
   type: 'assistant/message'
@@ -115,7 +79,7 @@ const check = (label: string, fn: () => Promise<string | void> | string | void):
     .then(
       info => { console.log(`  PASS ${label}${info ? `（${info}）` : ''}`) },
       (error: unknown) => {
-        const detail = error instanceof Error ? error.message : textOf(error)
+        const detail = error instanceof Error ? error.message : textOfOrNull(error)
         failures.push(`${label}: ${detail}`)
         console.log(`  FAIL ${label}: ${detail}`)
       },
@@ -147,14 +111,7 @@ for (const key of Object.keys(PROMPTS)) {
 
 // boot 前自检（RFC vendor-build-guard）：0.1.7 起启动依赖构建产物，缺失时报错隐晦——
 // 提前拦成一行 remedy。exit 2 = 环境前置缺失（与"未 source env"同档）。
-{
-  const va = assertVendorArtifacts(dshSrc)
-  if (!va.ok) {
-    console.error(`boot 前自检红：vendor 构建产物缺失（${va.missing.join('、')}）`)
-    console.error(ARTIFACT_REMEDY)
-    process.exit(2)
-  }
-}
+requireVendorArtifacts(dshSrc)
 const { child, token } = await boot()
 try {
   const base = `http://127.0.0.1:${String(PORT)}`
@@ -163,7 +120,7 @@ try {
   for (const role of ROLES) {
     await check(`${role} 会话挂载`, async () => {
       const created = await rpc(base, cookie, 'session/create', { request: { cwd: SMOKE_CWD, agentPreset: role } })
-      const id = sessionIdOf(created)
+      const id = sessionIdOfCreated(created)
       if (typeof id !== 'string') throw new Error('无会话 id')
       sessionIds.set(role, id)
       return undefined

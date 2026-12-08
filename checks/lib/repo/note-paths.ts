@@ -15,7 +15,7 @@
 import { existsSync, readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { isRetiredRoot, presentTenseLines, retiredRootHint, scanDocument } from './doc-surface.ts'
-import { indexRedirects, resolveRedirect } from './redirect-ledger.ts'
+import { indexRedirects, redirectEntriesOf, resolveRedirect } from './redirect-ledger.ts'
 
 const EXTS = ['.md', '.mjs', '.sh', '.cjs', '.ts']
 const FORM_LABEL = {
@@ -39,16 +39,6 @@ export function pathExistsForDoc(root: string, p: string, rel: string, exempt: R
   const fromDoc = join(dirname(rel), p)
   candidates.push(fromDoc, ...EXTS.map(e => fromDoc + e))
   return candidates.some(c => existsSync(join(root, c)))
-}
-
-/** JSON.parse 返回 any：收口到 unknown 后只认 `redirects` 数组（条目形状由 indexRedirects 逐条 fail-loud）。 */
-const isRedirectEntry = (entry: unknown): entry is { from?: unknown; to?: unknown } =>
-  entry !== null && typeof entry === 'object'
-
-const redirectEntriesOf = (parsed: unknown): Array<{ from?: unknown; to?: unknown }> => {
-  if (parsed === null || typeof parsed !== 'object' || !('redirects' in parsed)) return []
-  const redirects = parsed.redirects
-  return Array.isArray(redirects) ? redirects.filter(isRedirectEntry) : []
 }
 
 /** 读搬家簿（损坏账本由 redirect-ledger 门禁单独判红；此处退回空表 = fail-closed）。 */

@@ -6,6 +6,7 @@
 //   2. `fetches`：每条去重 URL 首次 `web_fetch` 是否一次成功（对照后续重试后终态）；
 //   3. `verdicts`：Critic r1 首次复核支持率 vs 终态支持率（若 bundle 提供）；
 //   4. `timing`：对齐 `@deepseek-ai/dsh-session-stats`（`step/start` → `assistant/message`、`tool/call` → `tool/result`）。
+import { isRecord } from '../shared/unknown-readers.ts'
 
 /** Critic 判定四态计数（bundle 侧事实；`total` = 四态之和）。 */
 export interface VerdictCounts {
@@ -30,11 +31,6 @@ export interface FirstAttemptInput {
     r1VerdictCounts?: VerdictCounts | null
     verdictCounts?: VerdictCounts | null
   } | null
-}
-
-/** 值树 → 记录（非对象 = 空对象）：JSON 槽的逐层收口。 */
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return value !== null && typeof value === 'object' && !Array.isArray(value)
 }
 
 /** 事件 `data` 槽（缺席/非对象 = 空记录，同 `ev.data?.x` 的读法）。 */

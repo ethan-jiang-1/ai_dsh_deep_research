@@ -7,6 +7,8 @@
 //   - Youden's J = TPR + TNR - 1
 //   - 防抵消联合门禁：J < minYoudenJ 或 |ΔJ| / |ΔTPR| / |ΔTNR| 任一越界即判 `REJECT_FALLBACK_HUMAN_OR_CODE`。
 
+import { textOfStrict } from '../shared/unknown-readers.ts'
+
 export const DEFAULT_CALIBRATION_THRESHOLDS = Object.freeze({
   minYoudenJ: 0.55,
   maxDeltaJ: 0.1,
@@ -145,14 +147,6 @@ export interface ParsedCriticVerdict {
   verdict: JudgeVerdict
   shouldReject: boolean
   reason: string
-}
-
-/** 未类型化字段的字符串面：字符串直取；标量显式 String；对象按 JSON 序列化（不落 `[object Object]`）。 */
-function textOf(value: unknown): string {
-  if (typeof value === 'string') return value
-  if (value === null || value === undefined) return ''
-  if (typeof value === 'number' || typeof value === 'boolean' || typeof value === 'bigint') return String(value)
-  return JSON.stringify(value)
 }
 
 /** positive 类判定（应拒/降级）的类型谓词。 */
@@ -472,7 +466,7 @@ export function parseCriticBatchVerdicts(rawText: string, expectedIds: readonly 
   const out = new Map<string, ParsedCriticVerdict>()
   for (const row of rows) {
     if (row === null || typeof row !== 'object') throw new TypeError('Critic 校准项必须是对象')
-    const id = textOf('claim_id' in row ? row.claim_id : undefined).trim()
+    const id = textOfStrict('claim_id' in row ? row.claim_id : undefined).trim()
     if (!expectedSet.has(id)) throw new TypeError(`Critic 返回未知或批外 claim_id: ${id}`)
     if (out.has(id)) throw new TypeError(`Critic 返回重复 claim_id: ${id}`)
     const norm = normalizeJudgeVerdict('verdict' in row ? row.verdict : undefined)
@@ -480,7 +474,7 @@ export function parseCriticBatchVerdicts(rawText: string, expectedIds: readonly 
       claim_id: id,
       verdict: norm.verdict,
       shouldReject: norm.shouldReject,
-      reason: textOf('reason' in row ? row.reason : undefined),
+      reason: textOfStrict('reason' in row ? row.reason : undefined),
     })
   }
   const missing = expectedIds.filter(id => !out.has(id))

@@ -83,8 +83,8 @@ ID｜假设（要杀死的命题）｜最低可观察层｜oracle 与变异/场�
 
 ## 4. 证据放置
 
-- 纯函数/判据变异 → `tests/{run,cockpit,pack,contracts}/**/*.spec.mjs`；
-- 门禁自身 → `tests/checks/*/*.test.mjs`；
+- 纯函数/判据变异 → `tests/{run,cockpit,pack,contracts}/**/*.spec.ts`；
+- 门禁自身 → `tests/checks/*/*.test.ts`；
 - 真进程 → `checks/smoke/*.e2e.ts`；真浏览器/profile/tarball → `*.entry.ts`；
 - 单点真实边界 → `probes/`（头注六字段 + 索引）；一次性实验 → `_backlog`/`runtime/`，复现第二次才升格。
 

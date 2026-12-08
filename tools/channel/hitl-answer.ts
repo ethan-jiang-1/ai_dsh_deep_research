@@ -31,6 +31,7 @@ import { localDateStr } from '../../checks/lib/shared/local-date.ts'
 import { researchWorkspaceGroup, sessionLogsInGroup } from '../../checks/lib/shared/session-log.ts'
 import { workspaceRoot } from '../../checks/lib/shared/workspace-root.ts'
 import { hasCliFlag, readCliFlag } from '../../checks/lib/shared/cli-entry.ts'
+import { isRecord } from '../../checks/lib/shared/unknown-readers.ts'
 import { operateOnTargetCard } from '../../checks/lib/channel/hitl-card-driver.ts'
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..')
@@ -41,8 +42,6 @@ const flag = <T extends string | null | undefined>(name: string, fallback: T): s
 const has = (name: string): boolean => hasCliFlag(ARGV, name)
 /** 错误文案（catch 变量是 unknown；只认 Error.message，其余 String()）。 */
 const errorMessageOf = (error: unknown): string => (error instanceof Error ? error.message : String(error))
-/** JSON 形状守卫（事件/批/RPC 载荷都不可信：只做结构判定，不猜字段）。 */
-const isRecord = (value: unknown): value is Record<string, unknown> => value !== null && typeof value === 'object' && !Array.isArray(value)
 
 /** 真浏览器最小结构（本仓消费面；真实 Playwright `Browser` 满足）。 */
 interface BrowserLike {

@@ -8,6 +8,8 @@
 // 消费 = tools/record/record-role-fixture（录制即 pin）、snapshot-replay.entry（还原后逐字比）、
 //        checks/lib/harness/replay-scene（声明加载）、tests/run/harness/replay-*（形状/同代反证）。
 
+import { isRecord } from './unknown-readers.ts'
+
 /** 系统提示令牌（vendor 同名字面量，改名即与上游形态脱钩）。 */
 export const SYSTEM_TOKEN = '{{system}}'
 /** 工具 schema 令牌（同上）。 */
@@ -53,25 +55,25 @@ export interface ReplayPinsInput {
 
 /** fail-loud 的唯一出口：函数声明 + `never` 返回，守卫后的收窄在 TS 里才成立（行为 = 抛错，未变）。 */
 function fail(rule: string): never { throw new Error(`replay-pins: ${rule}`) }
-const isPlainObject = (value: unknown): value is Record<string, unknown> => value !== null && typeof value === 'object' && !Array.isArray(value)
 /** `Array.isArray` 的谓词版：只收成 `unknown[]`（元素仍 unknown，逐个验形后才准读）。 */
 const isUnknownArray = (value: unknown): value is unknown[] => Array.isArray(value)
 /** 入参运行期校验（挡 JS 调用方）：只报错不收窄——`Array.isArray` 给的 `any[]` 会让其后的元素访问全变 any。 */
 const isArrayLike = (value: readonly unknown[]): boolean => Array.isArray(value)
 const errorMessageOf = (error: unknown): string => error instanceof Error ? error.message : String(error)
+// 保留本地 textOf（不迁 canonical）：本处非字符串一律 fail-loud（canonical 会降级序列化），语义不同。
 /** 文本边界：非字符串 fail-loud（`String(对象)` 只会拼成 `[object Object]`，静默比错更糟）。 */
 const textOf = (value: unknown, rule: string): string => typeof value === 'string' ? value : fail(rule)
 /** 事件验形：只验本文件消费到的键（其余键按 `unknown` 透传）。 */
 const isEventObject = (value: unknown): value is ReplayEvent => {
-  if (!isPlainObject(value)) return false
+  if (!isRecord(value)) return false
   const { type, seq, data } = value
   if (type !== undefined && typeof type !== 'string') return false
   if (seq !== undefined && typeof seq !== 'number') return false
   if (data === undefined) return true
-  if (!isPlainObject(data)) return false
+  if (!isRecord(data)) return false
   const { header, message } = data
-  if (header !== undefined && !isPlainObject(header)) return false
-  if (message !== undefined && !isPlainObject(message)) return false
+  if (header !== undefined && !isRecord(header)) return false
+  if (message !== undefined && !isRecord(message)) return false
   return true
 }
 /** JSONL 单行 → 事件：`JSON.parse` 的 any 在边界收成 `unknown`，验形后才交出强类型。 */
@@ -86,13 +88,13 @@ type TextBlock = { type?: unknown; text: string }
 const isSingleTextBlock = (value: unknown): value is [TextBlock] => {
   if (!isUnknownArray(value) || value.length !== 1) return false
   const block = value[0]
-  return isPlainObject(block) && block.type === 'text' && typeof block.text === 'string'
+  return isRecord(block) && block.type === 'text' && typeof block.text === 'string'
 }
 /** 还原侧的令牌块：pinEvents 写出的形态（`text` 恰为 `{{system}}`），其余字段原样透传。 */
 const isTokenizedTextBlock = (value: unknown): value is [TextBlock] => {
   if (!isUnknownArray(value) || value.length !== 1) return false
   const block = value[0]
-  return isPlainObject(block) && block.text === SYSTEM_TOKEN
+  return isRecord(block) && block.text === SYSTEM_TOKEN
 }
 
 const isSystemPrompt = (event: ReplayEvent | null | undefined) => event?.type === 'system/message'
@@ -184,7 +186,7 @@ export function pinLog(logText: unknown): { log: string, pins: ReplayPins } {
 
 /** tools 侧车文本：`{ <reason>: [schema…] }`，2 空格缩进 + 尾换行（人审 = 逐行 diff）。 */
 export function serializeToolsPin(tools: unknown): string {
-  if (!isPlainObject(tools) || Object.keys(tools).length === 0) fail('tools pin must be a nonempty object keyed by header reason')
+  if (!isRecord(tools) || Object.keys(tools).length === 0) fail('tools pin must be a nonempty object keyed by header reason')
   return `${JSON.stringify(tools, null, 2)}\n`
 }
 
@@ -193,12 +195,12 @@ export function parseToolsPin(text: unknown, label = 'tools pin'): Record<string
   const body = textOf(text, `${label}: must be text`)
   let parsed: unknown
   try { parsed = JSON.parse(body) } catch (error) { fail(`${label}: ${errorMessageOf(error)}`) }
-  if (!isPlainObject(parsed) || Object.keys(parsed).length === 0) fail(`${label}: must be a nonempty object keyed by header reason`)
+  if (!isRecord(parsed) || Object.keys(parsed).length === 0) fail(`${label}: must be a nonempty object keyed by header reason`)
   const catalogs: Record<string, unknown[]> = {}
   for (const [reason, catalog] of Object.entries(parsed)) {
     if (!isUnknownArray(catalog) || catalog.length === 0) fail(`${label}: ${reason} must be a nonempty tool array`)
     for (const [index, tool] of catalog.entries()) {
-      if (!isPlainObject(tool) || typeof tool.name !== 'string' || tool.name.trim() === '') {
+      if (!isRecord(tool) || typeof tool.name !== 'string' || tool.name.trim() === '') {
         fail(`${label}: ${reason}[${index}] must be a tool object with a name`)
       }
     }

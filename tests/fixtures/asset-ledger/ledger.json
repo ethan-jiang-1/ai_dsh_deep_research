@@ -603,6 +603,16 @@
       "sunset": "随门禁/台账合同退役"
     },
     {
+      "path": "tests/checks/shared/unknown-readers.test.ts",
+      "domain": "checks",
+      "lane": "checks",
+      "class": "check-gate",
+      "cost": "fast-inproc",
+      "uniqueClaim": "unknown-readers 回归 — 外部数据边界（JSON / CLI / env / 子进程输出 / RPC 载荷）收窄的唯一正本。",
+      "oracleType": "self-referential",
+      "sunset": "随门禁/台账合同退役"
+    },
+    {
       "path": "tests/checks/shared/web-ui-nav-bilingual.test.ts",
       "domain": "checks",
       "lane": "checks",

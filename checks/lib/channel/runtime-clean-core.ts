@@ -13,6 +13,8 @@
 // - 独立实验根：field-sim* / probe-* / explore-* / spike-* / tmp-* / research-tmp / ab-prompts /
 //   gate-out / audit / repair-backup：按保留期可清；其余未知名与 symlink 永不候选。
 
+import { fieldOf, isRecord, textOfStrict } from '../shared/unknown-readers.ts'
+
 const DAY_MS = 86_400_000
 
 /** runtime/ 下长期登记的四个顶层工作桶。 */
@@ -191,22 +193,6 @@ interface PrunedDanglingWorkspaces {
   removed: DanglingWorkspace[]
 }
 
-/** 解析后的对象守卫（workspace.json 形状不可信：逐字段判类型，不猜）。 */
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value)
-}
-
-/** 字段读：非对象/字段缺席 → undefined（逐层收窄，不 cast；数组按无字段处理）。 */
-const fieldOf = (value: unknown, key: string): unknown => (isRecord(value) ? value[key] : undefined)
-
-/** 未类型化正文的字符串面：字符串直取；标量显式 String；对象按 JSON 序列化（不落 `[object Object]`）。 */
-function textOf(value: unknown): string {
-  if (typeof value === 'string') return value
-  if (value === null || value === undefined) return ''
-  if (typeof value === 'number' || typeof value === 'boolean' || typeof value === 'bigint') return String(value)
-  return JSON.stringify(value)
-}
-
 /**
  * 纯规划：把候选分为 remove / keep；不触盘。
  * @param {readonly unknown[]} entries
@@ -238,7 +224,7 @@ export function planRuntimeCleanup(entries: readonly unknown[], {
   for (const rawEntry of entries) {
     if (rawEntry === null || typeof rawEntry !== 'object') throw new Error('runtime-clean: entry 必须是对象')
     const relPathRaw = fieldOf(rawEntry, 'relPath')
-    const relPath = typeof relPathRaw === 'string' ? relPathRaw : textOf(relPathRaw)
+    const relPath = typeof relPathRaw === 'string' ? relPathRaw : textOfStrict(relPathRaw)
     const sizeRaw = fieldOf(rawEntry, 'sizeBytes')
     const mtimeRaw = fieldOf(rawEntry, 'newestMtimeMs')
     const planned: PlannedEntry = {
@@ -451,7 +437,7 @@ export function planHomeCleanup(
     const reasonRaw = fieldOf(rawItem, 'reason')
     const reason = typeof reasonRaw === 'string' ? reasonRaw : 'home-debris'
     const relPathRaw = fieldOf(rawItem, 'relPath')
-    const relPath = typeof relPathRaw === 'string' ? relPathRaw : textOf(relPathRaw)
+    const relPath = typeof relPathRaw === 'string' ? relPathRaw : textOfStrict(relPathRaw)
     const sizeRaw = fieldOf(rawItem, 'sizeBytes')
     const mtimeRaw = fieldOf(rawItem, 'newestMtimeMs')
     const entry = {

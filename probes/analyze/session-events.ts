@@ -26,6 +26,7 @@ import { findGroup, sessionLogsInGroup, readSessionEvents } from '../../checks/l
 import { defaultGroupSubstring } from '../../checks/lib/shared/workspace-root.ts'
 import { sessionTitleOf } from '../../checks/lib/shared/run-state.ts'
 import { filterEvents, tailEvents, formatEventLine, readableTitle, stuckOf } from '../../checks/lib/analyze/session-events-core.ts'
+import { argvValue } from '../../checks/lib/shared/cli-entry.ts'
 
 /** 原始事件字段的展示面：unknown → 显式序列化（对象走 JSON.stringify，不落 `[object Object]`）。 */
 function displayField(value: unknown, fallback: string): string {
@@ -44,13 +45,6 @@ interface SessionLogEntry {
   logPath: string
 }
 
-/** 取 `--name <value>`；未给或值缺席 → fallback（值缺席不算命中）。 */
-function opt(name: string): string | undefined
-function opt(name: string, fallback: string): string
-function opt(name: string, fallback?: string): string | undefined {
-  const i = argv.indexOf(name)
-  return i >= 0 && argv[i + 1] !== undefined ? argv[i + 1] : fallback
-}
 const flag = (name: string): boolean => argv.includes(name)
 const target = argv.find(a => !a.startsWith('--') && argv[argv.indexOf(a) - 1] !== '--sessions'
   && argv[argv.indexOf(a) - 1] !== '--tail' && argv[argv.indexOf(a) - 1] !== '--type'
@@ -62,8 +56,8 @@ if (target === undefined || flag('--help')) {
   process.exit(2)
 }
 const home = process.env.DSH_HOME ? resolve(process.env.DSH_HOME) : join(ROOT, 'runtime', 'harness-home')
-const sessionsRoot = resolve(opt('--sessions', join(home, 'sessions')))
-const groupSub = opt('--group', defaultGroupSubstring() ?? 'research-workspace')
+const sessionsRoot = resolve(argvValue('--sessions', join(home, 'sessions')))
+const groupSub = argvValue('--group', defaultGroupSubstring() ?? 'research-workspace')
 const group = findGroup(sessionsRoot, groupSub)
 if (group === undefined) {
   const groups = existsSync(sessionsRoot) ? readdirSync(sessionsRoot) : []
@@ -110,9 +104,9 @@ const title = (() => {
   if (raw === null || readableTitle(raw) === '') return '(无标题)'
   return readableTitle(raw)
 })()
-const type = opt('--type')
-const grep = opt('--grep')
-const tail = Number(opt('--tail', '30'))
+const type = argvValue('--type')
+const grep = argvValue('--grep')
+const tail = Number(argvValue('--tail', '30'))
 const filters: { type?: string, grep?: string } = {}
 if (type !== undefined) filters.type = type
 if (grep !== undefined) filters.grep = grep
@@ -122,7 +116,7 @@ if (flag('--json')) {
   for (const event of filtered) console.log(JSON.stringify(event))
 } else {
   for (const event of filtered) console.log(formatEventLine(event))
-  const stuckAfter = Number(opt('--stuck-after', ''))
+  const stuckAfter = Number(argvValue('--stuck-after', ''))
   if (Number.isFinite(stuckAfter) && stuckAfter > 0) {
     const verdict = stuckOf(events, Date.now(), stuckAfter * 60_000)
     const idleMin = Math.round(verdict.idleMs / 60_000)

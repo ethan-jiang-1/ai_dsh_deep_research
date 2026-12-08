@@ -12,12 +12,12 @@ opened: 2026-12-07
 
 ### 总图定位与前置依赖（3 卡有序推进 · 第 2/3 张）
 
-本卡源自已定性调研 [typescript-alignment-with-vendor-dsh](../../research/typescript-alignment-with-vendor-dsh/README.md)（[主报告](../../research/typescript-alignment-with-vendor-dsh/2026-12-07-deep-research-language-and-gap-audit.md) · [重构蓝图](../../research/typescript-alignment-with-vendor-dsh/2026-12-07-client-topology-and-refactor-blueprint.md) · [原始取证附卷](../../research/typescript-alignment-with-vendor-dsh/2026-12-07-oxlint-jscpd-and-coupling-inventory.md)），预计 **5–8 人日**：
+本卡源自已定性调研 [typescript-alignment-with-vendor-dsh](../research/typescript-alignment-with-vendor-dsh/README.md)（[主报告](../research/typescript-alignment-with-vendor-dsh/2026-12-07-deep-research-language-and-gap-audit.md) · [重构蓝图](../research/typescript-alignment-with-vendor-dsh/2026-12-07-client-topology-and-refactor-blueprint.md) · [原始取证附卷](../research/typescript-alignment-with-vendor-dsh/2026-12-07-oxlint-jscpd-and-coupling-inventory.md)），预计 **5–8 人日**：
 
 - **硬前置依赖**：
   1. **卡 1（1/3）** [2026-12-07-ts-01-oxlint-domain-graph-and-stop-bleeding](./2026-12-07-ts-01-oxlint-domain-graph-and-stop-bleeding.md) 已结归档（`cab42db1`：Oxlint 全家桶、`language-discipline` 守卫、`no-unknown-casts` 棘轮均已在位）；
   2. **人类架构确认（ADR 取代前置 · 已于 2026-12-08 获授权）**：已取得用户对「正式升级测试栈至 Vitest 4、并撰写新 Note `Supersedes` 原 3 篇 `notes/implemented/testing/`（[v2 Note](../../../notes/implemented/testing/2026-12-05-quality-architecture-v2.md)、[五件套 Note](../../../notes/implemented/testing/2026-12-07-dsh-022-dev-tooling-adoption.md)、[六件套 Note](../../../notes/implemented/testing/2026-12-07-dsh-022-dev-tooling-round2.md)）局部『维持 `node:test`、零 Vitest』取舍」的显式授权。
-- **下游解锁**：本卡收口后核销临时例外 #1（存量 `.mjs` 测试），为 [卡 3（3/3）](../../issues/2026-12-07-ts-03-scripts-tsx-convergence-and-closure.md) 全量脚本收敛扫清障碍。
+- **下游解锁**：本卡收口后核销临时例外 #1（存量 `.mjs` 测试），为 [卡 3（3/3）](./2026-12-07-ts-03-scripts-tsx-convergence-and-closure.md) 全量脚本收敛扫清障碍。
 
 ### 核心问题（4 类测试树历史债务）
 

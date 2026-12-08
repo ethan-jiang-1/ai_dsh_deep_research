@@ -13,6 +13,7 @@ import { existsSync, readdirSync, readFileSync, renameSync, unlinkSync, writeFil
 import { basename, join, resolve, sep } from 'node:path'
 import { portableBundlePath } from './path-hygiene.ts'
 import { finalVersionsIn, readableVersionsIn } from './final-version.ts'
+import { isRecord } from './unknown-readers.ts'
 
 /** present 事件（`deliverables/presented` 的扁平化行；可能跨会话、乱序）。 */
 export interface PresentedEvent {
@@ -114,11 +115,6 @@ export interface RepairReceiptOutcome {
 export interface ReceiptProblems {
   problems: string[]
   receipt: unknown
-}
-
-/** 解析后的对象守卫（回执 JSON 形状不可信：逐字段判类型，不猜）。 */
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
 
 /** Agent 读序（与手册 §状态头、读序与恢复 / RFC §11.2 逐字一致的单点）。 */

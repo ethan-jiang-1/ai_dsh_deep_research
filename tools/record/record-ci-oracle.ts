@@ -15,18 +15,7 @@ import { fileURLToPath } from 'node:url'
 import { spawnSync } from 'node:child_process'
 import { yaml } from '../../checks/lib/test-infra/workspace-parsers.ts'
 import { eventKeys, executedSmokeFiles, parseWorkflow } from '../../checks/lib/test-infra/ci-workflow.ts'
-
-/** 外部 YAML/JSON 边界：只认对象（null/原始值/数组 = 否）。 */
-const isRecord = (value: unknown): value is Record<string, unknown> => value !== null && typeof value === 'object' && !Array.isArray(value)
-/** 外部 YAML/JSON 字段读取（非对象 / 缺键 = undefined；逐层收窄，不 cast）。 */
-const fieldOf = (value: unknown, key: string): unknown => (isRecord(value) ? value[key] : undefined)
-/** 未类型化正文的字符串面（对象按 JSON 序列化，不落 `[object Object]`）。 */
-const serializedOf = (value: unknown): string => {
-  if (typeof value === 'string') return value
-  if (typeof value === 'number' || typeof value === 'boolean' || typeof value === 'bigint') return String(value)
-  if (value === undefined || value === null) return ''
-  return JSON.stringify(value)
-}
+import { fieldOf, isRecord, textOfStrict } from '../../checks/lib/shared/unknown-readers.ts'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '../..')
 const OUT = join(ROOT, 'tests/fixtures/ci-oracle/oracle.json')
@@ -88,7 +77,7 @@ function oracleOf(workflowText: string): { events: string[], executed: string[] 
   const events = typeof rawOn === 'string'
     ? [rawOn]
     : Array.isArray(rawOn)
-      ? rawOn.map(value => serializedOf(value))
+      ? rawOn.map(value => textOfStrict(value))
       : isRecord(rawOn) ? Object.keys(rawOn) : []
 
   const jobs = fieldOf(doc, 'jobs')

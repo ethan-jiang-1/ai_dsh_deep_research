@@ -40,6 +40,7 @@ import { emptyOnUnreadableLogReader, scanWitnessLogs } from '../shared/node-gate
 import { isPlanCardQuestion } from '../shared/plan-card.ts'
 import { findSessionDir, resolveSessionLog } from '../shared/session-log.ts'
 import { toDateStr } from './schema-scan-core.ts'
+import { isRecord } from '../shared/unknown-readers.ts'
 
 /** 契约纪元：本判据机械化落地日（此前纪律是散文，此后 lead skill 同日改写为可执行禁令）。 */
 export const SILENT_ZONE_CONTRACT_DATE = '2026-12-01'
@@ -72,10 +73,6 @@ interface TextBlock {
 function isTextBlock(value: unknown): value is TextBlock {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
-
-/** 普通对象（JSON 边界收窄；不 cast）。 */
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === 'object' && value !== null && !Array.isArray(value)
 
 /** JSON 行 → 事件：`JSON.parse` 的 any 在边界收成 `unknown`，验形后才交出 `LogEvent`
  *  （只验本判据消费的标量字段；`data` 内部字段在各使用点各自验形）。 */

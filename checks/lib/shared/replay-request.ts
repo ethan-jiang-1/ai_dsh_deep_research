@@ -9,20 +9,7 @@
 // （`{{cwd}}`/`{{dsh-home}}`/`{{repo-root}}`/`{{gui-port}}`，精确串替换），句式与其余正文仍逐字全等——
 // 改前缀或删行照样红（两侧令牌相同、句式不同即不等）。
 import { projectTimeContext } from './replay-project.ts'
-
-/** 宽松记录视图：会话事件是 JSON 行解码产物，读取时按对象形态防御。 */
-type LooseRecord = { readonly [key: string]: unknown }
-
-/** unknown → 可读记录；非对象（含数组）→ null。 */
-function asLooseRecord(value: unknown): LooseRecord | null {
-  return value !== null && typeof value === 'object' && !Array.isArray(value) ? value as LooseRecord : null
-}
-
-/** 取记录字段；非对象或字段缺席 → undefined（不抛）。 */
-function fieldOf(value: unknown, key: string): unknown {
-  const record = asLooseRecord(value)
-  return record === null ? undefined : record[key]
-}
+import { fieldOf, recordOf } from './unknown-readers.ts'
 
 /** 取文本段字段（`{ text: string }`）→ 文本；非字符串 → null。 */
 function textFieldOf(part: unknown): string | null {
@@ -32,7 +19,7 @@ function textFieldOf(part: unknown): string | null {
 
 /** JSON 序列化时按键排序（值按原序递归——数组顺序即判据的一部分）。 */
 const stableKeyOf = (_key: string, item: unknown): unknown => {
-  const record = asLooseRecord(item)
+  const record = recordOf(item)
   if (record === null) return item
   return Object.fromEntries(Object.keys(record).sort().map(key => [key, record[key]]))
 }
@@ -86,7 +73,7 @@ const normalizeContent = (content: unknown, kind: string): unknown => {
       : kind === 'runtime-context' ? normalizeRuntime
         : kind === 'time-context' ? normalizeTimeContext
           : (value: string): string => value
-    return { ...asLooseRecord(part), text: normalize(text) }
+    return { ...recordOf(part), text: normalize(text) }
   })
 }
 

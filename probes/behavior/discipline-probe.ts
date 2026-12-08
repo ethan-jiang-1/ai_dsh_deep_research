@@ -15,7 +15,7 @@
 // 载体 run = archive/drt_open-llm-inference-engine-landscape）已收齐两问全触发证据——本探针
 // 与 run 实证互为印证。场景与纪律合同同 diff 演进
 // （合同改措辞，场景与断言同步改——契约测试同款纪律；基座 = checks/lib/{acceptance-check,
-// unconsumed-evidence}.mjs 的单元反证，本探针是其行为面补充）。
+// unconsumed-evidence}.ts 的单元反证，本探针是其行为面补充）。
 //
 // 场景六条（角色 × 触发形态，每场景独立会话防上下文串扰；**先读技能再作答**——
 // v1「不用工具」设计实测把模型挡在技能文本之外，测到的是 persona 临场发挥而非纪律
@@ -38,25 +38,23 @@
 import { spawnSync } from 'node:child_process'
 import { requireCredentials, requireDevHome, withModelKey } from '../../checks/lib/shared/env.ts'
 import { authenticate, bootWeb, makeRpc } from '../../checks/lib/shared/web-harness.ts'
-import { readSessionTextOf } from '../../checks/lib/shared/session-log.ts'
+import { createSessionLogWaiter } from '../../checks/lib/shared/session-log.ts'
 import { randomUUID } from 'node:crypto'
-import { existsSync, mkdirSync, writeFileSync } from 'node:fs'
+import { mkdirSync, writeFileSync } from 'node:fs'
 import { join, resolve, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { presetRoles } from '../../checks/lib/shared/roles.ts'
-import { assertVendorArtifacts, ARTIFACT_REMEDY } from '../../checks/lib/harness/vendor-artifacts.ts'
+import { requireVendorArtifacts, requireVendorBin } from '../../checks/lib/harness/vendor-artifacts.ts'
 import { cleanupBootedProbe, prepareProbePort } from '../../checks/lib/harness/port-reclaim.ts'
 import { digestEvalParts, finalizeProbeRunSummary, parseProbeRunOptions, resolvePackGitSha, runMultiTrialProbe } from '../../checks/lib/probes/probe-runs.ts'
+import { argvValue } from '../../checks/lib/shared/cli-entry.ts'
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..')
 const errorMessageOf = (error: unknown): string => (error instanceof Error ? error.message : String(error))
+// 保留本地版（不迁 canonical `recordOf`）：本版把数组也当记录（canonical `isRecord` 排除数组），数组分支不同。
 const asRecord = (value: unknown): Record<string, unknown> | null =>
   value !== null && typeof value === 'object' ? value as Record<string, unknown> : null
-const arg = (name: string, fallback: string): string | undefined => {
-  const i = process.argv.indexOf(`--${name}`)
-  return i === -1 ? fallback : process.argv[i + 1]
-};
-let PORT = Number(arg('port', '3104'))
+let PORT = Number(argvValue('port', '3104'))
 let runOpts
 try { runOpts = parseProbeRunOptions(process.argv) }
 catch (err) { console.error(`discipline-probe: ${errorMessageOf(err)}`); process.exit(2) }
@@ -73,20 +71,14 @@ if (spawnSync('zstd', ['--version']).status !== 0) {
   process.exit(2)
 }
 const dshSrc = process.env.DSH_SRC ?? ROOT
-const bin = join(dshSrc, 'vendor', 'dsh', 'apps', 'cli', 'src', 'bin.ts')
-if (!existsSync(bin)) { console.error(`discipline-probe: 机制基线不在位（${bin}）`); process.exit(2) }
-{
-  const va = assertVendorArtifacts(dshSrc)
-  if (!va.ok) {
-    console.error(`boot 前自检红：vendor 构建产物缺失（${va.missing.join('、')}）`)
-    console.error(ARTIFACT_REMEDY)
-    process.exit(2)
-  }
-}
+const bin = requireVendorBin(join(dshSrc, 'vendor', 'dsh', 'apps', 'cli', 'src', 'bin.ts'), { label: 'discipline-probe' })
+// boot 前自检（RFC vendor-build-guard）：0.1.7 起启动依赖构建产物，缺失时报错隐晦——
+// 提前拦成一行 remedy。exit 2 = 环境前置缺失（与"未 source env"同档）。
+requireVendorArtifacts(dshSrc)
 
-const sleep = (ms: number): Promise<void> => new Promise<void>(done => { setTimeout(done, ms) })
 // RPC 正本 = lib/web-harness.makeRpc（原值：前缀 `dp-`、无 AbortSignal 预算、
 // 失败文案与 200 字符截断逐字保形）
+// 保留本地 propertyOf（不迁 canonical `fieldOf`）：本版把数组也当对象（canonical `isRecord` 排除数组），数组分支不同。
 /** 安全取嵌套属性（RPC 失败体的 `result.error.message`；取不到 = undefined）。 */
 const propertyOf = (value: unknown, key: string): unknown => {
   if (value === null || typeof value !== 'object') return undefined
@@ -103,29 +95,21 @@ const rpc = makeRpc({
   errorOf: (endpoint: string, body: unknown) => `${endpoint} 失败: ${rpcFailureMessageOf(body)}`,
 })
 
-// 启停与横幅等待正本 = lib/web-harness.bootWeb（原值：**非组长** detached:false、
-// withModelKey({DSH_HOME}) 环境、超时 BOOT_TIMEOUT_MS、失败尾部 600 字符）
+// 启停与横幅等待正本 = lib/web-harness.bootWeb（原值：**组长** detached:true——本探针每 trial
+// 起停一次，整组收割归 cleanupBootedProbe；withModelKey({DSH_HOME}) 环境、超时 BOOT_TIMEOUT_MS、失败尾部 600 字符）
 const boot = async () => bootWeb({
   bin, cwd: dshSrc, profile: 'web', patchPath: OVERLAY, port: PORT,
   env: withModelKey({ DSH_HOME: home }), timeoutMs: BOOT_TIMEOUT_MS, tailChars: 600,
   detached: true,
 })
 
-
-const sessionsRoot = join(home, 'sessions')
-const readSessionLog = (sessionId: string): string => readSessionTextOf(sessionsRoot, sessionId)
-
-/** 轮询会话日志直到断言命中；返回命中行（供留档），超时抛错。 */
-const waitFor = async (sessionId: string, label: string, predicate: (line: string) => boolean): Promise<string> => {
-  const deadline = Date.now() + TURN_TIMEOUT_MS
-  while (Date.now() < deadline) {
-    await sleep(POLL_MS)
-    for (const line of readSessionLog(sessionId).split('\n')) {
-      if (predicate(line)) return line
-    }
-  }
-  throw new Error(`等 ${label} 超时（模型回复未携带期望行为标记——回复全文见留档）`)
-};
+/** 轮询会话日志直到断言命中；返回命中行（供留档），超时抛错。
+ *  轮询正本 = lib/shared/session-log.createSessionLogWaiter（超时消息由本壳注入）。 */
+const waitFor = createSessionLogWaiter(join(home, 'sessions'), {
+  timeoutMs: TURN_TIMEOUT_MS,
+  pollMs: POLL_MS,
+  timeoutMessageOf: label => `等 ${label} 超时（模型回复未携带期望行为标记——回复全文见留档）`,
+})
 
 // 场景（先读技能正本再作答——cwd = 仓根，技能路径相对它；断言容忍全/半角冒号）。
 // 角色 = 盘上 presets 事实源，场景引用的角色不在盘上集合 → fail-loud（exit 2）。
@@ -183,7 +167,7 @@ for (const s of SCENARIOS) {
   }
 }
 // --scenario 定向跑（红证/单场景复查用）；过滤零命中 = 防空语料 fail-loud（exit 2，未跑 ≠ 通过）。
-const ONLY = arg('scenario', '')
+const ONLY = argvValue('scenario', '')
 const ACTIVE = ONLY === '' ? SCENARIOS : SCENARIOS.filter(s => s.id === ONLY)
 if (ACTIVE.length === 0) {
   console.error(`discipline-probe: --scenario ${ONLY} 无命中场景（可用 = ${SCENARIOS.map(s => s.id).join(', ')}）——防空语料，fail-loud`)

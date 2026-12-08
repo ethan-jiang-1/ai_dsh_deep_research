@@ -19,6 +19,7 @@ import { readSessionText } from '../lib/shared/session-log.ts'
 import type { PageEventSource } from '../lib/harness/playwright.ts'
 import type { SmokeLocator, SmokePage } from './client-load-seed.support.ts'
 import { assertBlankHeroBrand } from './client-load-seed.support.ts'
+import { createSmokeChecks } from '../lib/harness/smoke-checks.ts'
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..')
 const PACK = join(ROOT, 'packages', 'deep-research-pack')
@@ -26,11 +27,7 @@ const PROFILE = 'product-boot'
 const TEMP_ROOT = join(ROOT, 'runtime', 'smoke-workspace', `product-boot.entry-${process.pid}`)
 const PORT = Number(process.env.PRODUCT_BOOT_PORT ?? '3137')
 
-const failures: string[] = []
-const check = (name: string, ok: boolean, detail = ''): void => {
-  console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${ok || detail === '' ? '' : `\n      → ${detail}`}`)
-  if (!ok) failures.push(name)
-}
+const { failures, check } = createSmokeChecks({ label: 'product-boot.entry', order: 'name-first' })
 /** JSON.parse 返回 any：先收口到 unknown，再按顶层对象形态收窄（字段消费处逐个判类型）。 */
 const isWorkspaceStorage = (value: unknown): value is WorkspaceStorage =>
   value !== null && typeof value === 'object' && !Array.isArray(value)

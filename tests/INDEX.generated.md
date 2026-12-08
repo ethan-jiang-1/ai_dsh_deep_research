@@ -47,6 +47,7 @@
 | gates | `checks/lib/gates/protocol-core` | `tests/contracts/skill-parser-contract.spec.ts`<br>`tests/pack/contract/content-coverage.spec.ts`<br>`tests/pack/defaults/research-defaults.spec.ts`<br>`tests/run/gates/protocol-core.spec.ts`<br>`tests/run/gates/topics-parsing.spec.ts` |
 | gates | `checks/lib/gates/provenance` | `tests/run/gates/provenance.spec.ts` |
 | gates | `checks/lib/gates/review-contract` | `tests/run/gates/review-contract.spec.ts` |
+| gates | `checks/lib/gates/run-gate-cli` | — |
 | gates | `checks/lib/gates/run-source-node` | `tests/run/gates/run-context-node.spec.ts` |
 | gates | `checks/lib/gates/schema-scan-core` | `tests/contracts/run-bundle-charter.spec.ts`<br>`tests/run/gates/node-gate-contracts.spec.ts`<br>`tests/run/gates/run-receipt.spec.ts`<br>`tests/run/gates/schema-scan.spec.ts` |
 | gates | `checks/lib/gates/silent-zone-core` | `tests/run/gates/bundle-scale-cross-check.spec.ts`<br>`tests/run/gates/silent-zone-core.spec.ts` |
@@ -74,6 +75,7 @@
 | harness | `checks/lib/harness/run-accept-fixture` | `tests/run/harness/run-accept-fixture.spec.ts` |
 | harness | `checks/lib/harness/run-lock` | `tests/run/harness/run-lock.spec.ts` |
 | harness | `checks/lib/harness/session-lock-probe` | — |
+| harness | `checks/lib/harness/smoke-checks` | — |
 | harness | `checks/lib/harness/snapshot-mode` | `tests/checks/harness/snapshot-readonly.test.ts` |
 | harness | `checks/lib/harness/vendor-artifacts` | `tests/run/harness/vendor-artifacts.spec.ts` |
 | harness | `checks/lib/harness/viewport-geometry` | `tests/run/harness/viewport-geometry.spec.ts` |
@@ -141,6 +143,7 @@
 | shared | `checks/lib/shared/skill-golden` | `tests/checks/shared/skill-golden.test.ts` |
 | shared | `checks/lib/shared/startup-hint` | `tests/run/channel/startup-hint.spec.ts` |
 | shared | `checks/lib/shared/turn-shape` | `tests/run/shared/turn-shape.spec.ts` |
+| shared | `checks/lib/shared/unknown-readers` | `tests/checks/shared/unknown-readers.test.ts` |
 | shared | `checks/lib/shared/web-banner` | `tests/checks/shared/boot-timer.test.ts` |
 | shared | `checks/lib/shared/web-harness` | — |
 | shared | `checks/lib/shared/web-ui-nav` | `tests/checks/shared/web-ui-nav-bilingual.test.ts`<br>`tests/cockpit/lib/method-library/library-fold.spec.ts`<br>`tests/run/probes/web-ui-nav.spec.ts` |

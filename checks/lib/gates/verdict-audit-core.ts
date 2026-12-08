@@ -15,6 +15,7 @@
 import { stripBom } from '../../../packages/deep-research-pack/src/lib/shared/text-fold.ts'
 import { createHash } from 'node:crypto'
 import { readinessOf } from '../shared/node-gate-contracts.ts'
+import { textOfStrict } from '../shared/unknown-readers.ts'
 
 /** 四值裁决（contract §4.2）。 */
 export const VERDICT_VALUES = ['supported', 'partially_supported', 'unsupported', 'unverifiable']
@@ -104,35 +105,27 @@ const nonEmptyString = (v: unknown): v is string => typeof v === 'string' && v.t
 const isSafeInt = (v: unknown, min = Number.MIN_SAFE_INTEGER): boolean => typeof v === 'number' && Number.isSafeInteger(v) && v >= min
 /** 严格 true 判据（非 boolean 或 false 一律 false——JSON 里的 "true"/1 不算）。 */
 const isTrue = (v: unknown): boolean => typeof v === 'boolean' && v
-/** 显式序列化（`unknown` → 文本）：字符串原样、标量按值、空值空串、结构走 JSON——不靠 `String()` 吞 `unknown`。 */
-const scalarText = (value: unknown): string => {
-  if (typeof value === 'string') return value
-  if (typeof value === 'number' || typeof value === 'boolean' || typeof value === 'bigint') return String(value)
-  if (value === undefined || value === null) return ''
-  return JSON.stringify(value)
-}
-
 /** 空白归一（claim↔final 的包含判据）。 */
-export const normalizeText = (s: unknown): string => scalarText(s).replace(/\s+/gu, ' ').trim()
+export const normalizeText = (s: unknown): string => textOfStrict(s).replace(/\s+/gu, ' ').trim()
 
 /** 去掉 `[来源: …]` 标记再归一——claim 是从 final 抄的句子，标记不该影响「表内条目真实」。 */
-export const stripCitations = (text: unknown): string => normalizeText(scalarText(text).replace(/\[来源\s*:[^\]]*\]/gu, ' '))
+export const stripCitations = (text: unknown): string => normalizeText(textOfStrict(text).replace(/\[来源\s*:[^\]]*\]/gu, ' '))
 
 /** 原文一致口径：去结尾空白与 Unicode 格式控制字符（\p{Cf}，含 \u200b-\u200d/\u2060/\ufeff）；内部字符不许改（BUG-485 / EXP-043）。 */
-const stripZws = (s: unknown): string => scalarText(s).replace(/\p{Cf}/gu, '')
+const stripZws = (s: unknown): string => textOfStrict(s).replace(/\p{Cf}/gu, '')
 export const normalizeVerbatim = (s: unknown): string => stripZws(s).replace(/\s+$/u, '')
 const FENCE_RE = /^\s*```(?:json)?[ \t]*\r?\n([\s\S]*?)\r?\n?```\s*$/iu
 const verbatimMatches = (raw: unknown, childText: unknown): boolean => {
   const key = normalizeVerbatim(raw)
   if (normalizeVerbatim(childText) === key) return true
-  if (FENCE_RE.test(scalarText(raw))) return false // raw 自己加围栏而 child 无围栏仍判 not-verbatim
+  if (FENCE_RE.test(textOfStrict(raw))) return false // raw 自己加围栏而 child 无围栏仍判 not-verbatim
   const parsedRaw = parseRawVerdicts(stripZws(raw))
   const parsedChild = parseRawVerdicts(stripZws(childText))
   return parsedRaw.ok && parsedChild.ok && JSON.stringify(parsedRaw.value) === JSON.stringify(parsedChild.value)
 }
 
 /** 文本 sha256（claims / verdicts 文件哈希的唯一实现；门禁报告消费）。 */
-export const sha256Text = (text: unknown): string => createHash('sha256').update(scalarText(text), 'utf8').digest('hex')
+export const sha256Text = (text: unknown): string => createHash('sha256').update(textOfStrict(text), 'utf8').digest('hex')
 
 /** http(s) URL 校验（BUG-270）：非 http(s)/不可解析 = false。 */
 export const isHttpUrl = (value: unknown): boolean => {
@@ -312,7 +305,7 @@ export function parseSessionFacts(text: string): SessionFacts {
       const saidParts: string[] = []
       for (const block of content) {
         if (!isPlainObject(block) || block.type !== 'text') continue
-        saidParts.push(scalarText(block.text))
+        saidParts.push(textOfStrict(block.text))
       }
       const said = saidParts.join('\n')
       if (said.trim() !== '') assistantTexts.push(said)
@@ -334,9 +327,9 @@ function parseRawVerdicts(raw: unknown): { ok: boolean, value: unknown } {
   const attempt = (text: string): { ok: boolean, value: unknown } => {
     try { return { ok: true, value: JSON.parse(stripBom(text)) } } catch { return { ok: false, value: null } }
   }
-  const direct = attempt(scalarText(raw))
+  const direct = attempt(textOfStrict(raw))
   if (direct.ok) return direct
-  const fenced = /^\s*```(?:json)?[ \t]*\r?\n([\s\S]*?)\r?\n?```\s*$/iu.exec(scalarText(raw))
+  const fenced = /^\s*```(?:json)?[ \t]*\r?\n([\s\S]*?)\r?\n?```\s*$/iu.exec(textOfStrict(raw))
   if (fenced === null) return direct
   return attempt(fenced[1] ?? '')
 }
@@ -504,7 +497,7 @@ export function auditClaimVerdicts({
       }
       if (seenClaims.has(verdict.claim_id)) {
         if (seenClaims.get(verdict.claim_id) === verdict.verdict) warn('verdict-duplicate', `${where}：${verdict.claim_id} 有重复的同值裁决`)
-        else add('verdict-conflict', `${where}：${verdict.claim_id} 有多条互相冲突的裁决（${scalarText(seenClaims.get(verdict.claim_id))} vs ${scalarText(verdict.verdict)}）`)
+        else add('verdict-conflict', `${where}：${verdict.claim_id} 有多条互相冲突的裁决（${textOfStrict(seenClaims.get(verdict.claim_id))} vs ${textOfStrict(verdict.verdict)}）`)
       } else seenClaims.set(verdict.claim_id, verdict.verdict)
       if (typeof verdict.verdict !== 'string' || !VERDICT_VALUES.includes(verdict.verdict)) {
         add('verdict-invalid', `${where}：${verdict.claim_id} 的 verdict ${JSON.stringify(verdict.verdict)} 不是 ${VERDICT_VALUES.join('/')}`)

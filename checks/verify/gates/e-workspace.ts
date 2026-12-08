@@ -11,6 +11,7 @@ import { ROOT, PACK, fail, note } from '../context.ts'
 import { T0_HARD_MAX_CHARS, T0_TRIGGER_CHARS, T0_WARN_CHARS } from '../../lib/repo/content-budget.ts'
 import { artifactFreshness, packInputRoots } from '../../lib/shared/artifact-freshness.ts'
 import { collectReleaseAnchorInput, evaluateRelease } from '../../lib/repo/release-anchor.ts'
+import { fieldOf, isRecord } from '../../lib/shared/unknown-readers.ts'
 
 /** 本门禁读取的 package.json 面（发布边界 / 版本 / 制品条目对账）。 */
 interface GatePackageManifest {
@@ -21,18 +22,10 @@ interface GatePackageManifest {
   exports?: Record<string, unknown>
 }
 
-/** 值树 → 记录（非对象 = false）：读外部 JSON 的嵌套槽前先收口。 */
-const isPlainRecord = (value: unknown): value is Record<string, unknown> => (
-  value !== null && typeof value === 'object' && !Array.isArray(value)
-)
-
-/** 字段读：非对象/字段缺席 → undefined（逐层收窄，不 cast）。 */
-const fieldOf = (value: unknown, key: string): unknown => (isPlainRecord(value) ? value[key] : undefined)
-
 /** 读 JSON 文件并收口成记录（畸形 = fail-loud 抛出，不静默当成空清单）。 */
 const readJsonRecord = (path: string): Record<string, unknown> => {
   const parsed: unknown = JSON.parse(readFileSync(path, 'utf8'))
-  if (!isPlainRecord(parsed)) throw new TypeError(`${path} 不是 JSON 对象`)
+  if (!isRecord(parsed)) throw new TypeError(`${path} 不是 JSON 对象`)
   return parsed
 }
 
@@ -48,7 +41,7 @@ const packageManifestOf = (value: unknown): GatePackageManifest | null => {
     version,
     files: Array.isArray(filesRaw) ? filesRaw.filter((f): f is string => typeof f === 'string') : [],
   }
-  if (isPlainRecord(exportsRaw)) manifest.exports = exportsRaw
+  if (isRecord(exportsRaw)) manifest.exports = exportsRaw
   if (typeof enginesDsh === 'string') manifest.engines = { dsh: enginesDsh }
   if (Array.isArray(patchRaw)) manifest.dsh = { bundle: { patch: patchRaw.filter((p): p is string => typeof p === 'string') } }
   return manifest

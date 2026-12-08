@@ -4,7 +4,7 @@
 import { existsSync, lstatSync, readFileSync } from 'node:fs'
 import { join, posix, resolve } from 'node:path'
 import { fixEvidenceProblems, fixGuardOf } from './fix-evidence.ts'
-import { indexRedirects, resolveRedirect } from './redirect-ledger.ts'
+import { indexRedirects, redirectEntriesOf, resolveRedirect } from './redirect-ledger.ts'
 
 const CARD_STATES = {
   issues: ['推敲中', '待落地', '等人拍板'], bugs: ['排查中', '修复就绪', '修复落地', '等人拍板'],
@@ -202,16 +202,6 @@ export const dispositionTargetOf = (text: string): { kind: 'link' | 'code', valu
 const conclusionOf = (text: string): string | undefined => /^>\s*结论[：:]\s*(.*)$/m.exec(text)?.[1]?.trim()
 
 /** Check current backlog structure over tracked files; empty active shelves are deliberately legal. */
-/** JSON.parse 返回 any：收口到 unknown 后只认 `redirects` 数组（条目形状由 indexRedirects 逐条 fail-loud）。 */
-const isRedirectEntry = (entry: unknown): entry is { from?: unknown; to?: unknown } =>
-  entry !== null && typeof entry === 'object'
-
-const redirectEntriesOf = (parsed: unknown): Array<{ from?: unknown; to?: unknown }> => {
-  if (parsed === null || typeof parsed !== 'object' || !('redirects' in parsed)) return []
-  const redirects = parsed.redirects
-  return Array.isArray(redirects) ? redirects.filter(isRedirectEntry) : []
-}
-
 export function backlogLivenessProblems(backlogRoot: string, trackedFiles: string[]): string[] {
   if (!Array.isArray(trackedFiles)) throw new TypeError('backlog checker requires tracked files')
   const problems: string[] = []

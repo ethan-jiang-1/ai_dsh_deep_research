@@ -20,16 +20,14 @@ import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
 import { join, resolve, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { presetRoles } from '../lib/shared/roles.ts'
-import { assertVendorArtifacts, ARTIFACT_REMEDY } from '../lib/harness/vendor-artifacts.ts'
+import { requireVendorArtifacts, requireVendorBin } from '../lib/harness/vendor-artifacts.ts'
 import { profileLayerIssues, runtimeVersionOf } from '../lib/shared/profile-health.ts'
+import { fieldOf } from '../lib/shared/unknown-readers.ts'
+import { argvValue } from '../lib/shared/cli-entry.ts'
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..')
-const arg = (name: string, fallback: string): string | undefined => {
-  const i = process.argv.indexOf(`--${name}`)
-  return i === -1 ? fallback : process.argv[i + 1]
-};
 const PROFILE = 'deep-research'
-const PORT = Number(arg('port', '3102'))
+const PORT = Number(argvValue('port', '3102'))
 const BOOT_TIMEOUT_MS = 120_000
 const LEAD_TURN_TIMEOUT_MS = 300_000
 const MEMBER_WAIT_MS = 180_000
@@ -45,8 +43,7 @@ if (spawnSync('zstd', ['--version']).status !== 0) {
   process.exit(2)
 }
 const dshSrc = process.env.DSH_SRC ?? ROOT // 机制基线 = 本仓 vendor/dsh 钉 tag（AGENTS §DSH 源码；E1 切换后统一默认）
-const bin = join(dshSrc, 'vendor', 'dsh', 'apps', 'cli', 'src', 'bin.ts')
-if (!existsSync(bin)) { console.error(`team-preflight: 机制基线不在位（${bin}）`); process.exit(2) }
+const bin = requireVendorBin(join(dshSrc, 'vendor', 'dsh', 'apps', 'cli', 'src', 'bin.ts'), { label: 'team-preflight' })
 // run 通道组合校验（镜像 boot-run.sh 的 profile_ok；缺则提示先跑 boot-run）
 const profDir = join(home, 'profiles', PROFILE)
 {
@@ -82,12 +79,6 @@ const boot = async () => bootWeb({
   env: withModelKey({ DSH_HOME: home }), timeoutMs: BOOT_TIMEOUT_MS, tailChars: 600,
   detached: false,
 })
-
-
-/** 松取对象字段（RPC 载荷是 unknown）。 */
-function fieldOf(value: unknown, key: string): unknown {
-  return value !== null && typeof value === 'object' && !Array.isArray(value) ? (value as Record<string, unknown>)[key] : undefined
-}
 
 /** `unknown` 数组边界（避免 `Array.isArray` 的 `any[]` 收窄）。 */
 const isUnknownArray = (value: unknown): value is unknown[] => Array.isArray(value)
@@ -173,14 +164,7 @@ const check = (label: string, fn: () => Promise<string | undefined> | string | u
 
 // boot 前自检（RFC vendor-build-guard）：0.1.7 起启动依赖构建产物，缺失时报错隐晦——
 // 提前拦成一行 remedy。exit 2 = 环境前置缺失（与"未 source env"同档）。
-{
-  const va = assertVendorArtifacts(dshSrc)
-  if (!va.ok) {
-    console.error(`boot 前自检红：vendor 构建产物缺失（${va.missing.join('、')}）`)
-    console.error(ARTIFACT_REMEDY)
-    process.exit(2)
-  }
-}
+requireVendorArtifacts(dshSrc)
 const { child, token } = await boot()
 try {
   const base = `http://127.0.0.1:${String(PORT)}`

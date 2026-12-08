@@ -41,14 +41,17 @@ import { SMOKE_LOCALE, attachConsoleTripwire, launchChromium, loadChromium } fro
 import type { NavPage } from '../lib/shared/web-ui-nav.ts'
 import { openSessionById, TAB_TEXT } from '../lib/shared/web-ui-nav.ts'
 import { foldHitlPending } from '../../packages/deep-research-pack/src/lib/events/hitl-fold.ts'
+import { argvValue } from '../lib/shared/cli-entry.ts'
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..')
-/** 值树 → 记录（非对象 = null）：读 RPC 失败体等外部 JSON 用。 */
+/** 值树 → 记录（非对象 = null）：读 RPC 失败体等外部 JSON 用。
+ *  保留本地实现（不换 unknown-readers.recordOf）：返回 `Object.fromEntries` 浅拷贝而非原对象引用，换正本会改对象身份。 */
 const asRecord = (value: unknown): Record<string, unknown> | null => (
   value !== null && typeof value === 'object' && !Array.isArray(value) ? Object.fromEntries(Object.entries(value)) : null
 )
 
-/** 外部 JSON 字段读取（非对象 / 缺键 = undefined；对 unknown 与 `{}` 同判）。 */
+/** 外部 JSON 字段读取（非对象 / 缺键 = undefined；对 unknown 与 `{}` 同判）。
+ *  保留本地实现（不换 unknown-readers.fieldOf）：本地允许数组作 holder（`key in` 判定），正本对数组一律 undefined。 */
 const fieldOf = (value: unknown, key: string): unknown => (
   value !== null && typeof value === 'object' && key in value ? Reflect.get(value, key) : undefined
 )
@@ -75,12 +78,7 @@ interface HitlBrowser {
   close(): Promise<void>
 }
 
-/** 取 `--<name> <value>` 的值（缺席 / 位于 argv 末尾 = fallback）。 */
-const arg = (name: string, fallback: string): string => {
-  const i = process.argv.indexOf(`--${name}`)
-  return i === -1 ? fallback : process.argv[i + 1] ?? fallback
-}
-const PORT = Number(arg('port', '3113'))
+const PORT = Number(argvValue('port', '3113'))
 const BOOT_TIMEOUT_MS = 120_000
 const MODEL_WAIT_MS = 240_000
 

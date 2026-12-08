@@ -1,5 +1,5 @@
 // client-load-reference.support.ts — client-load 冒烟的磁盘参考对象构建器（smoke 层支援件）。
-// 被谁消费：checks/smoke/client-load.entry.ts（静态 import）与 checks/smoke/e2e-021rc2.entry.mjs
+// 被谁消费：checks/smoke/client-load.entry.ts（静态 import）与 checks/smoke/e2e-021rc2.entry.ts
 // （动态 import）——绑定候选排序/过滤、富度地板、终稿目标与 bundle 根优先于 archive 的选取
 // 顺序都是这两处冒烟的期望值合同。怎么不改坏：改选取或排序判据 = 同 diff 改两冒烟的期望值。
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
@@ -14,7 +14,8 @@ import { decodeDeliveredReceipt, latestFinalDelivery } from '../../packages/deep
 import type { SelectableSession } from '../lib/harness/client-load-select.ts'
 import { selectBoundSession } from '../lib/harness/client-load-select.ts'
 
-/** 事件最小可读视图（会话事件在盘侧是未定形的 JSON；本件只按 `in`/typeof 收窄）。 */
+/** 事件最小可读视图（会话事件在盘侧是未定形的 JSON；本件只按 `in`/typeof 收窄）。
+ *  非 shared recordOf：数组也按记录收（只判 `typeof object`），shared 版排除数组。 */
 const asRecord = (value: unknown): Record<string, unknown> | null =>
   value !== null && typeof value === 'object' ? value as Record<string, unknown> : null
 

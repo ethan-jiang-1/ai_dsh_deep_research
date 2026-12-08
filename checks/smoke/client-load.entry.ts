@@ -34,6 +34,8 @@ import type { NavPage } from '../lib/shared/web-ui-nav.ts'
 import type { AuditBrowser, AuditPage, HostPresetLike } from './client-load-audit.support.ts'
 import type { ElementHandleLike, RequestLike, RouteWebSocketLike, SupportPage } from './client-load-resilience.support.ts'
 import type { SmokePage } from './client-load-seed.support.ts'
+import { argvValue } from '../lib/shared/cli-entry.ts'
+import { errorMessageOf, objectOf } from '../lib/shared/unknown-readers.ts'
 
 /** 本入口用到的定位器面（同时满足 AuditLocator / SmokeLocator / NavLocator / LocatorLike）。 */
 interface ClientLoadLocator {
@@ -104,26 +106,9 @@ interface HttpFailure {
   error?: string | null
 }
 
-/** catch 到的任意 throw 值 → 诊断文本。 */
-const messageOf = (error: unknown): string => error instanceof Error ? error.message : String(error)
-
-/** JSON 载荷的对象视图（RPC 响应不可信，收窄只此一处）。 */
-const asRecord = (value: unknown): Record<string, unknown> | null =>
-  value !== null && typeof value === 'object' ? value as Record<string, unknown> : null
-
-/** `--<name> <value>` 的值（缺席/无值 → fallback）。 */
-function arg(name: string): string | undefined
-function arg(name: string, fallback: string): string
-function arg(name: string, fallback: null): string | null
-function arg(name: string, fallback?: string | null): string | null | undefined {
-  const i = process.argv.indexOf(`--${name}`)
-  if (i === -1) return fallback
-  const value = process.argv[i + 1]
-  return value === undefined ? fallback : value
-}
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..')
-const parsedPort = arg('port', null) === null ? null : parsePort(arg('port', null))
+const parsedPort = argvValue('port', null) === null ? null : parsePort(argvValue('port', null))
 if (parsedPort !== null && !parsedPort.ok) { console.error(`client-load.entry: --port ${parsedPort.error}`); process.exit(2) }
 const EXPLICIT_PORT = parsedPort === null ? null : parsedPort.port
 let PORT = EXPLICIT_PORT === null ? await pickFreePort() : EXPLICIT_PORT
@@ -135,7 +120,7 @@ const wait = (ms: number): Promise<void> => new Promise(r => setTimeout(r, ms))
 const LATEST = join(ROOT, 'runtime', 'smoke-workspace', 'client-load-latest.json')
 const LOCK_DIR = join(ROOT, 'runtime', 'smoke-workspace', 'client-load.lock')
 
-const SEED_ARG = arg('seed', null)
+const SEED_ARG = argvValue('seed', null)
 const seed = SEED_ARG === null ? null : (() => {
   try {
     const fixture = resolveSeedFixture(SEED_ARG, { root: ROOT })
@@ -150,7 +135,7 @@ const seed = SEED_ARG === null ? null : (() => {
     console.log(`client-load.entry: seed ${fixture.dir}（${files} 文件 / ${(bytes / 1024).toFixed(1)} KB）→ ${materialized.home}`)
     return materialized
   } catch (error) {
-    console.error(`client-load.entry: ${messageOf(error)}`)
+    console.error(`client-load.entry: ${errorMessageOf(error)}`)
     process.exit(2)
   }
 })()
@@ -244,24 +229,24 @@ writeFileSync(teamPatchPath, readFileSync(join(ROOT, 'tools', 'record', 'researc
 
 /** `workspace/create` 返回的 workspace id（两种既有形态：`workspace.workspaceId` / 顶层 `workspaceId`）。 */
 const workspaceIdOf = (value: unknown): string | null => {
-  const nested = asRecord(asRecord(value)?.workspace)
+  const nested = objectOf(objectOf(value)?.workspace)
   const nestedId = nested?.workspaceId
   if (typeof nestedId === 'string') return nestedId
-  const directId = asRecord(value)?.workspaceId
+  const directId = objectOf(value)?.workspaceId
   return typeof directId === 'string' ? directId : null
 }
 
 /** `session/create` 返回的会话 id（两种既有形态：`sessionId` / `id`）。 */
 const sessionIdOf = (value: unknown): string | null => {
-  const sessionId = asRecord(value)?.sessionId
+  const sessionId = objectOf(value)?.sessionId
   if (typeof sessionId === 'string') return sessionId
-  const id = asRecord(value)?.id
+  const id = objectOf(value)?.id
   return typeof id === 'string' ? id : null
 }
 
 /** `agentPresets/list` 的 presets 列表（非该形状 → 空表）。 */
 const presetsOf = (value: unknown): HostPresetLike[] => {
-  const presets = asRecord(value)?.presets
+  const presets = objectOf(value)?.presets
   if (!Array.isArray(presets)) return []
   return presets.map(p => (p !== null && typeof p === 'object' ? p as HostPresetLike : {}))
 }
@@ -281,7 +266,7 @@ function auditBrowserOf(browser: ClientLoadBrowser): AuditBrowser {
 
 /** RPC 失败体：优先 `result.error`，否则整份 body（失败文案的既有取法）。 */
 const rpcFailureDetailOf = (body: unknown): unknown => {
-  const result = asRecord(asRecord(body)?.result)
+  const result = objectOf(objectOf(body)?.result)
   if (result === null || !('error' in result)) return body
   return result.error ?? body
 }
@@ -397,7 +382,7 @@ async function waitForJsonFile(file: string, predicate: (value: Record<string, u
   while (Date.now() < deadline) {
     try {
       const parsed: unknown = JSON.parse(readFileSync(file, 'utf8'))
-      const record = asRecord(parsed)
+      const record = objectOf(parsed)
       if (record !== null && predicate(record)) return record
     } catch { /* wait */ }
     await wait(150)
@@ -654,9 +639,9 @@ try {
   step(loaderErrs.length === 0 && otherConsole.length === 0, '全程零 loader 或运行时 console.error', [...loaderErrs, ...otherConsole].slice(0, 2).join(' | ').slice(0, 200))
   step(badHttp.length === 0, '全程零非预期 HTTP 4xx/5xx', badHttp.slice(0, 3).map(f => `${f.status} ${f.url}`).join(' | ').slice(0, 200))
 } catch (error) {
-  failures.push(`浏览器断言异常: ${messageOf(error)}`)
-  console.error(`  FAIL 浏览器断言异常: ${messageOf(error)}`)
-  await saveArtifacts('exception', { error: messageOf(error) })
+  failures.push(`浏览器断言异常: ${errorMessageOf(error)}`)
+  console.error(`  FAIL 浏览器断言异常: ${errorMessageOf(error)}`)
+  await saveArtifacts('exception', { error: errorMessageOf(error) })
 } finally {
   if (failures.length > 0) await saveArtifacts('assertions')
   if (browser !== null) await browser.close().catch(() => {})

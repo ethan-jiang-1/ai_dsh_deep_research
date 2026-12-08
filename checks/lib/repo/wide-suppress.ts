@@ -10,6 +10,34 @@ const REGEX_PREV_KEYWORDS = new Set([
 ])
 
 /**
+ * 从模板字面量体的当前游标向后扫：跳过转义、累计行号，遇 `${` 或闭合反引号即停。
+ * 调用方负责帧栈（`interpolation` 入 brace 帧；`closed` 出 template 帧——扫描起点栈顶必为
+ * 当前 template 帧）与 `canStartRegex`，并接管返回的新游标/行号。
+ * @param text - 源码
+ * @param from - 体起点（开引号之后 / `${...}` 闭合 `}` 之后）
+ * @param line - 起点行号
+ * @returns kind：`interpolation` = 进入 `${...}`；`closed` = 反引号闭合；`eof` = 未闭合到文件尾
+ */
+function scanTemplateBody(text: string, from: number, line: number): { kind: 'interpolation' | 'closed' | 'eof', i: number, line: number } {
+  const n = text.length
+  let i = from
+  let currentLine = line
+  while (i < n) {
+    const tc = text[i]
+    if (tc === '\\') {
+      if (text[i + 1] === '\n') currentLine++
+      i += 2
+      continue
+    }
+    if (tc === '$' && text[i + 1] === '{') return { kind: 'interpolation', i: i + 2, line: currentLine }
+    if (tc === '`') return { kind: 'closed', i: i + 1, line: currentLine }
+    if (tc === '\n') currentLine++
+    i++
+  }
+  return { kind: 'eof', i, line: currentLine }
+}
+
+/**
  * 提取源码中的真实注释（跳过字符串、模板字符串与正则字面量）。
  * @param {string} text
  * @returns {Array<{ line: number, kind: 'line' | 'block', body: string }>}
@@ -101,28 +129,15 @@ export function extractJsComments(text: string): JsComment[] {
     // Template literal or closing } for `${...}`
     if (ch === '`') {
       stack.push({ kind: 'template', depth: 0 })
-      i++;
-      while (i < n) {
-        const tc = text[i]
-        if (tc === '\\') {
-          if (text[i + 1] === '\n') line++
-          i += 2
-          continue;
-        }
-        if (tc === '$' && text[i + 1] === '{') {
-          stack.push({ kind: 'brace', depth: 0 })
-          i += 2
-          canStartRegex = true
-          break;
-        }
-        if (tc === '`') {
-          stack.pop()
-          i++;
-          canStartRegex = false
-          break;
-        }
-        if (tc === '\n') line++
-        i++;
+      const scanned = scanTemplateBody(text, i + 1, line)
+      i = scanned.i
+      line = scanned.line
+      if (scanned.kind === 'interpolation') {
+        stack.push({ kind: 'brace', depth: 0 })
+        canStartRegex = true
+      } else if (scanned.kind === 'closed') {
+        stack.pop()
+        canStartRegex = false
       }
       continue
     }
@@ -147,27 +162,15 @@ export function extractJsComments(text: string): JsComment[] {
           stack.pop()
           i++;
           // Resume enclosing template literal scanning
-          while (i < n) {
-            const tc = text[i]
-            if (tc === '\\') {
-              if (text[i + 1] === '\n') line++
-              i += 2
-              continue;
-            }
-            if (tc === '$' && text[i + 1] === '{') {
-              stack.push({ kind: 'brace', depth: 0 })
-              i += 2
-              canStartRegex = true
-              break;
-            }
-            if (tc === '`') {
-              if (stack[stack.length - 1]?.kind === 'template') stack.pop()
-              i++;
-              canStartRegex = false
-              break;
-            }
-            if (tc === '\n') line++
-            i++;
+          const resumed = scanTemplateBody(text, i, line)
+          i = resumed.i
+          line = resumed.line
+          if (resumed.kind === 'interpolation') {
+            stack.push({ kind: 'brace', depth: 0 })
+            canStartRegex = true
+          } else if (resumed.kind === 'closed') {
+            if (stack[stack.length - 1]?.kind === 'template') stack.pop()
+            canStartRegex = false
           }
           continue
         }

@@ -10,6 +10,7 @@
 //      `checks/smoke/` 的 `run:` 步骤，每条 smoke 调用行必须符合规范可执行命令白名单（禁 `||` 吞错、
 //      禁 `;` 串联、禁 `!` 取反、禁子 shell、禁 `set +e`）。
 import { yaml } from './workspace-parsers.ts'
+import { isRecord } from '../shared/unknown-readers.ts'
 
 /** 一条 shell 命令段与它后随的控制运算符（`&&` / `||` / `;` / `|` / `&`；末段 = null）。 */
 export interface CommandSegment {
@@ -54,13 +55,10 @@ interface YamlPairLike {
 const yamlScalarValue = (node: unknown): unknown =>
   node !== null && typeof node === 'object' && 'value' in node ? node.value : undefined
 
-/** 普通映射对象（排除 null / 数组）；类型谓词让 `toJS()` 的 `unknown` 沿字段访问收窄。 */
-const isPlainObject = (value: unknown): value is Record<string, unknown> =>
-  value !== null && typeof value === 'object' && !Array.isArray(value)
-
 /** 数组形状谓词（显式给 `readonly unknown[]`：`Array.isArray` 会把元素面收成 `any[]`）。 */
 const isUnknownArray = (value: unknown): value is readonly unknown[] => Array.isArray(value)
 
+// 保留本地 textOf（不迁 canonical）：本版对 null 给 `"null"`、非字符串全走 JSON 序列化，分支与 canonical 不同。
 /** unknown → 文本：字符串原样，其余走 JSON 序列化（不用 `[object Object]` 隐式转换）。 */
 const textOf = (value: unknown): string => (typeof value === 'string' ? value : JSON.stringify(value) || '')
 
@@ -85,7 +83,7 @@ function extractEvents(rawOn: unknown): string[] {
       .filter((item): item is string => typeof item === 'string' && item.trim() !== '')
       .map(item => item.trim())
   }
-  if (isPlainObject(rawOn)) return Object.keys(rawOn)
+  if (isRecord(rawOn)) return Object.keys(rawOn)
   return []
 }
 
@@ -258,22 +256,22 @@ export function parseWorkflow(text: unknown): ParsedWorkflow {
     }
   }
   const root = doc.toJS({ maxAliasCount: 50 })
-  if (!isPlainObject(root)) return { events: [], jobs: [], yamlErrors: [] }
+  if (!isRecord(root)) return { events: [], jobs: [], yamlErrors: [] }
 
   // YAML 1.1 历史兼容里裸 `on` 常被当布尔，yaml@2 默认 YAML 1.2 为字符串 `"on"`；防御性兼顾只在其一存在时读取
   const rawOn = Object.prototype.hasOwnProperty.call(root, 'on') ? root.on : undefined
   const events = extractEvents(rawOn)
-  const rawJobs = isPlainObject(root.jobs) ? root.jobs : {}
+  const rawJobs = isRecord(root.jobs) ? root.jobs : {}
   const jobs: WorkflowJob[] = []
 
   for (const [id, rawJob] of Object.entries(rawJobs)) {
-    if (!isPlainObject(rawJob)) continue
+    if (!isRecord(rawJob)) continue
     const hasIf = Object.prototype.hasOwnProperty.call(rawJob, 'if') && rawJob.if !== undefined && rawJob.if !== null
     const disabled = hasIf && isFalseExpr(rawJob.if)
     const conditional = hasIf && !disabled && normalizeExpression(rawJob.if) !== '' && !isAlwaysExpr(rawJob.if)
     const continueOnError = isTrueExpr(rawJob['continue-on-error'])
     const rawSteps: unknown[] = Array.isArray(rawJob.steps) ? rawJob.steps : []
-    const steps: WorkflowStep[] = rawSteps.filter(isPlainObject).map(rawStep => ({
+    const steps: WorkflowStep[] = rawSteps.filter(isRecord).map(rawStep => ({
       name: typeof rawStep.name === 'string' ? rawStep.name : '',
       if: textOf(rawStep.if),
       rawIf: rawStep.if,

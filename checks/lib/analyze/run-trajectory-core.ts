@@ -1,6 +1,7 @@
 // checks/lib/analyze/run-trajectory-core.ts — 多角色研究轨迹体检纯核（keyless，零 IO）。
 import { summarizeFirstAttempt } from './first-attempt.ts'
 import type { VerdictCounts } from './first-attempt.ts'
+import { objectOf, textOfStringOrEmpty } from '../shared/unknown-readers.ts'
 export type { VerdictCounts }
 //
 // 从 Lead 根会话 + 全部子会话（teammate / subagent）的事件流还原整棵角色树、汇总成本/步数/技能，
@@ -74,12 +75,6 @@ type ToolCallArgs = Readonly<Record<string, unknown>>
 const UUID_RE = /\b([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\b/gi
 const MOJIBAKE_RE = /\ufffd/g
 
-/** 收窄到可按键读取的对象（数组也算；null/原始值不算）。 */
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === 'object' && value !== null
-const recordOf = (value: unknown): Record<string, unknown> | null => (isRecord(value) ? value : null)
-/** 单值取字符串（外部 JSON 边界：非字符串 = 空串，不做默认 toString 序列化）。 */
-const textOf = (value: unknown): string => (typeof value === 'string' ? value : '')
 /** 按候选顺序取第一个字符串字段（缺失/非字符串跳过；全缺 = 空串）。 */
 const firstTextOf = (...values: readonly unknown[]): string => {
   for (const value of values) {
@@ -89,7 +84,7 @@ const firstTextOf = (...values: readonly unknown[]): string => {
 }
 
 export function normalizeSessionId(id: unknown): string {
-  return textOf(id).replace(/^session-/, '')
+  return textOfStringOrEmpty(id).replace(/^session-/, '')
 }
 
 /**
@@ -100,12 +95,12 @@ export function discoverExplicitChildSessionIds(events: readonly TrajectoryEvent
   const selfNorm = normalizeSessionId(selfId)
   const found = new Set<string>()
   for (const ev of events) {
-    const data = recordOf(ev.data)
+    const data = objectOf(ev.data)
     if (ev.type === 'subagent/catalog' && typeof data?.childId === 'string') {
       const id = normalizeSessionId(data.childId).toLowerCase()
       if (id !== '' && id !== selfNorm) found.add(id)
     } else if (ev.type === 'team/member') {
-      const member = recordOf(data?.member)
+      const member = objectOf(data?.member)
       if (member !== null && typeof member.id === 'string') {
         const id = normalizeSessionId(member.id).toLowerCase()
         if (id !== '' && id !== selfNorm) found.add(id)
@@ -138,7 +133,7 @@ function safeParseJson(raw: unknown): ToolCallArgs {
   if (typeof raw !== 'string') return {}
   try {
     const val: unknown = JSON.parse(raw)
-    const rec = recordOf(val)
+    const rec = objectOf(val)
     return rec ?? {}
   } catch {
     return {}
@@ -160,7 +155,7 @@ function contentText(content: unknown): string {
   if (typeof content === 'string') return content
   if (!Array.isArray(content)) return ''
   return content.map((block) => {
-    const rec = recordOf(block)
+    const rec = objectOf(block)
     const text = rec?.text
     return typeof text === 'string' ? text : ''
   }).join('\n')
@@ -198,7 +193,7 @@ export function summarizeSession(input: TrajectorySessionInput): SessionSummary 
   const loadedSkills = new Set<string>()
 
   for (const ev of events) {
-    const data = recordOf(ev.data)
+    const data = objectOf(ev.data)
     const createdValue = ev.createdAt
     if (typeof createdValue === 'number' && createdAt === null) createdAt = createdValue
     const eventTime = ev.time
@@ -227,14 +222,14 @@ export function summarizeSession(input: TrajectorySessionInput): SessionSummary 
       goalCompleted = true
     } else if (ev.type === 'tool/call') {
       toolCalls += 1
-      const sk = skillLoadedFromCall(textOf(data?.name), safeParseJson(data?.arguments))
+      const sk = skillLoadedFromCall(textOfStringOrEmpty(data?.name), safeParseJson(data?.arguments))
       if (sk !== null) loadedSkills.add(sk)
     } else if (ev.type === 'tool/result') {
-      const txt = contentText(recordOf(data?.message)?.content)
+      const txt = contentText(objectOf(data?.message)?.content)
       if (data?.isError || /^Error:/i.test(txt)) toolErrors += 1
     } else if (ev.type === 'assistant/message') {
-      const message = recordOf(data?.message)
-      const usage = recordOf(data?.usage) ?? recordOf(message?.usage)
+      const message = objectOf(data?.message)
+      const usage = objectOf(data?.usage) ?? objectOf(message?.usage)
       if (usage !== null) {
         const inp = Number(usage.inputTokens ?? 0)
         const out = Number(usage.outputTokens ?? 0)
@@ -306,7 +301,7 @@ export function detectTrajectorySmells({ sessions, rootSessionId, bundleFacts = 
 
     for (const ev of s.events) {
       if (isRoot && ev.type === 'goal/change' && ev.data?.operation === 'complete') rootGoalCompleted = true
-      const task = recordOf(ev.data?.task)
+      const task = objectOf(ev.data?.task)
       if (ev.type === 'team/task' && task !== null && typeof task.id === 'string') {
         const revisionValue = task.revision
         const rev = typeof revisionValue === 'number' ? revisionValue : 0
@@ -321,7 +316,7 @@ export function detectTrajectorySmells({ sessions, rootSessionId, bundleFacts = 
       }
 
       if (ev.type === 'tool/call') {
-        const name = textOf(ev.data?.name)
+        const name = textOfStringOrEmpty(ev.data?.name)
         const args = safeParseJson(ev.data?.arguments)
         const turnValue = ev.data?.turn
         const turn = typeof turnValue === 'number' ? turnValue : 0
@@ -362,12 +357,12 @@ export function detectTrajectorySmells({ sessions, rootSessionId, bundleFacts = 
         } else if (isRoot && name === 'ask_user_question') {
           const qs: unknown[] = Array.isArray(args.questions) ? args.questions : []
           for (const q of qs) {
-            const question = recordOf(q)
+            const question = objectOf(q)
             if (typeof question?.question === 'string') rootFinalTexts.push(question.question)
           }
         }
       } else if (ev.type === 'tool/result') {
-        const message = recordOf(ev.data?.message)
+        const message = objectOf(ev.data?.message)
         const callId = firstTextOf(ev.data?.callId, message?.toolCallId)
         const call = callsById.get(callId)
         const txt = contentText(message?.content)
@@ -375,7 +370,7 @@ export function detectTrajectorySmells({ sessions, rootSessionId, bundleFacts = 
         const step = call?.step ?? (typeof eventStep === 'number' ? eventStep : undefined)
 
         if (call !== undefined && call.name === 'web_fetch') {
-          const url = textOf(call.args.url)
+          const url = textOfStringOrEmpty(call.args.url)
           const elapsed = call.time !== null && typeof ev.time === 'number' ? ev.time - call.time : null
           if (/Error:\s*web fetch aborted/i.test(txt)) {
             const nearLocalTimeout = elapsed !== null && elapsed >= localTimeoutMs - 1000 && elapsed <= localTimeoutMs + 3000
@@ -413,7 +408,7 @@ export function detectTrajectorySmells({ sessions, rootSessionId, bundleFacts = 
           })
         }
       } else if (isRoot && ev.type === 'assistant/message') {
-        const txt = contentText(recordOf(ev.data?.message)?.content)
+        const txt = contentText(objectOf(ev.data?.message)?.content)
         if (txt.trim() !== '') rootFinalTexts.push(txt)
       }
     }

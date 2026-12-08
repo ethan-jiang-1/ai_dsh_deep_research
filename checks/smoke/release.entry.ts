@@ -36,6 +36,7 @@ import { acquireRunLock, releaseRunLock } from '../lib/harness/run-lock.ts'
 import { satisfiesVersion } from '../../packages/deep-research-pack/src/lib/shared/version-range.ts'
 import { cleanHome, engineIssues, isOutsideRepo, moduleLeakOf, pinnedDshBin } from '../lib/harness/clean-room.ts'
 import { peerNamesOf } from '../lib/harness/clean-room-policy.ts'
+import { fieldOf, isRecord, textOf } from '../lib/shared/unknown-readers.ts'
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..')
 
@@ -44,19 +45,8 @@ const errnoOf = (error: unknown): string | undefined =>
   typeof error === 'object' && error !== null && 'code' in error && typeof error.code === 'string'
     ? error.code
     : undefined
-/** 外部 JSON 边界：只认对象（null/原始值/数组 = 否）。 */
-const isRecord = (value: unknown): value is Record<string, unknown> => value !== null && typeof value === 'object' && !Array.isArray(value)
-/** 外部 JSON 字段读取（非对象 / 缺键 = undefined）。 */
-const fieldOf = (value: unknown, key: string): unknown => (isRecord(value) ? value[key] : undefined)
-/** 字符串面（非字符串 = undefined）。 */
-const textOf = (value: unknown): string | undefined => (typeof value === 'string' ? value : undefined)
-/** 未类型化正文的字符串面（对象按 JSON 序列化，不落 `[object Object]`）。 */
-const serializedOf = (value: unknown): string => {
-  if (typeof value === 'string') return value
-  if (typeof value === 'number' || typeof value === 'boolean' || typeof value === 'bigint') return String(value)
-  if (value === undefined || value === null) return ''
-  return JSON.stringify(value)
-}
+/** 字符串面（非字符串 = undefined）——canonical `textOf` 会把标量/对象也序列化，本处要的是「缺席」信号。 */
+const textOrUndefined = (value: unknown): string | undefined => (typeof value === 'string' ? value : undefined)
 /** 字符串表（peer/dependency 表；非对象 = undefined，非字符串值丢弃）。 */
 const stringRecordOf = (value: unknown): Record<string, string> | undefined => {
   if (!isRecord(value)) return undefined
@@ -75,11 +65,11 @@ const packageFactsOf = (path: string): PackageFacts => {
   const raw: unknown = JSON.parse(readFileSync(path, 'utf8'))
   if (!isRecord(raw)) throw new Error(`release.entry: package.json 不是 JSON 对象：${path}`)
   const engines = isRecord(raw.engines) ? raw.engines : null
-  const engineDsh = engines === null ? undefined : textOf(engines.dsh)
+  const engineDsh = engines === null ? undefined : textOrUndefined(engines.dsh)
   const peers = stringRecordOf(raw.peerDependencies)
   const deps = stringRecordOf(raw.dependencies)
   return {
-    version: textOf(raw.version),
+    version: textOrUndefined(raw.version),
     ...(engineDsh === undefined ? {} : { engines: { dsh: engineDsh } }),
     ...(peers === undefined ? {} : { peerDependencies: peers }),
     ...(deps === undefined ? {} : { dependencies: deps }),
@@ -88,7 +78,7 @@ const packageFactsOf = (path: string): PackageFacts => {
 /** 读 `package.json` 的 version（外部 JSON 边界；缺 version 字符串 = 前置损坏，fail-loud exit 2）。 */
 const packageVersionOf = (path: string, label: string): string => {
   const raw: unknown = JSON.parse(readFileSync(path, 'utf8'))
-  const version = isRecord(raw) ? textOf(raw.version) : undefined
+  const version = isRecord(raw) ? textOrUndefined(raw.version) : undefined
   if (version === undefined) {
     console.error(`release.entry: ${label} package.json 缺 version：${path}`)
     process.exit(2)
@@ -443,7 +433,7 @@ try {
   const stopResults = await Promise.allSettled([...activeJobs].map(job => job.stop()))
   const stuck = stopResults.filter(r => r.status === 'rejected').map((r) => {
     const reason: unknown = r.reason
-    return reason instanceof Error ? reason.message : serializedOf(reason)
+    return reason instanceof Error ? reason.message : textOf(reason)
   })
   if (stuck.length > 0) {
     console.error(`release.entry: 子进程退出不确认——保留现场（锁与 runtime/ 不清理）：${stuck.join(' | ')}`)

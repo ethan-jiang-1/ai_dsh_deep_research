@@ -14,6 +14,7 @@ import {
   auditMobileSidebarDrawerWith,
   type SupportPage,
 } from './client-load-resilience.support.ts'
+import { fieldOf } from '../lib/shared/unknown-readers.ts'
 
 /** 步骤记账回调（ok = 断言通过；info = 补充证据）。 */
 export type AuditStep = (ok: boolean, label: string, info?: string) => void
@@ -56,11 +57,6 @@ export interface EvaluatePage {
 /** Playwright Browser 的最小结构（本件只用到 newPage）。 */
 export interface AuditBrowser {
   newPage(): Promise<AuditPage>
-}
-
-/** 松取对象字段（evaluate / API 响应都是非结构化 JSON）。 */
-function fieldOf(value: unknown, key: string): unknown {
-  return value !== null && typeof value === 'object' && !Array.isArray(value) ? (value as Record<string, unknown>)[key] : undefined
 }
 
 /** 取对象列表字段（非数组 → 空表）。 */

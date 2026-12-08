@@ -7,6 +7,7 @@
 import { existsSync, readdirSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
+import { isRecord } from '../shared/unknown-readers.ts'
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..', '..')
 const PNPM_STORE = join(ROOT, 'node_modules', '.pnpm')
@@ -45,8 +46,6 @@ const mdastEntry = resolveLockedParserPath(
 
 // 动态 `import()` 的返回值是 `any`（入口是 .pnpm 内不可静态解析的绝对路径），在边界先按 `unknown`
 // 接住，再用下面的本地谓词确认导出面——不把 `any` 带进声明接口。
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === 'object' && value !== null && !Array.isArray(value)
 const isCallable = (value: unknown): value is (...args: readonly unknown[]) => unknown => typeof value === 'function'
 
 const yamlMod: unknown = await import(pathToFileURL(yamlEntry).href)

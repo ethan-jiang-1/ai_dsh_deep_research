@@ -15,7 +15,7 @@
     },
     {
       "path": ".agents/skills/bumping-vendor-pin/SKILL.md",
-      "sha256": "7a6e051fab7e010acf703340d35a8f3a6bd9fc253cc52afad95a68758842f647"
+      "sha256": "7f69dfe9cd4f2b77e92a402509317ace5250d2b47b692d37d8387e2975cff1e3"
     },
     {
       "path": ".agents/skills/changing-node-topology/SKILL.md",
@@ -27,7 +27,7 @@
     },
     {
       "path": ".agents/skills/exploratory-verification/SKILL.md",
-      "sha256": "05cd26bc3cb80d98fc9d9cbb715d10eadd10b7396fb006b1918c9be22e9ff6fe"
+      "sha256": "e9f01a4456040375543f87ab3198c6308d53614fd0564c8cac70f35ed04481e9"
     },
     {
       "path": ".agents/skills/reproducing-a-failure/SKILL.md",
@@ -47,7 +47,7 @@
     },
     {
       "path": ".agents/skills/writing-a-gate/SKILL.md",
-      "sha256": "83074ecafe242c51c5070611a66663895a0b758252784d43ac5375aa3bececaa"
+      "sha256": "be4200014b531481e27acee474d531a0e010d44edfa7193232bf8a58d072095e"
     },
     {
       "path": "packages/deep-research-pack/presets/analyst/skills/evidence-extraction/SKILL.md",

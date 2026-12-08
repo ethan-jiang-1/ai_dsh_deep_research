@@ -21,18 +21,9 @@ import type { SessionEventsReadResult, StreamEventLike } from '../../checks/lib/
 import { readdirSync, statSync, existsSync } from 'node:fs'
 import { join, resolve, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { argvValue } from '../../checks/lib/shared/cli-entry.ts'
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..')
-/** `--<name> <value>` 的值（缺席/无值 → fallback）。 */
-function flag(name: string): string | undefined
-function flag(name: string, fallback: string): string
-function flag(name: string, fallback: null): string | null
-function flag(name: string, fallback?: string | null): string | null | undefined {
-  const i = process.argv.indexOf(name)
-  if (i === -1) return fallback
-  const value = process.argv[i + 1]
-  return value === undefined ? fallback : value
-}
 
 /** JSON 事件 → 本核消费的最小字段面（非对象项按空对象处理；字段都走可选读取）。 */
 const streamEventsOf = (values: readonly unknown[]): StreamEventLike[] =>
@@ -54,7 +45,8 @@ const dataFieldOf = (event: StreamEventLike | undefined, field: string): unknown
 /** 时间戳 → `HH:MM:SS`（null 按 epoch，保持旧 `new Date(null)` 的输出形态）。 */
 const clockOf = (time: number | null): string => new Date(time ?? 0).toISOString().slice(11, 19)
 
-/** 任意 JSON 值 → 可解析文本（string 原样；其余 JSON 序列化，不可序列化退 `{}`）。 */
+/** 任意 JSON 值 → 可解析文本（string 原样；其余 JSON 序列化，不可序列化退 `{}`）。
+ *  非 shared textOf：null → `'null'`、不可序列化 → `'{}'`（shared 版给空串），是本件既有输出契约。 */
 const textOf = (value: unknown): string => {
   if (typeof value === 'string') return value
   const serialized: unknown = JSON.stringify(value)
@@ -140,8 +132,8 @@ const analyze = (entry: SessionEntry & { events?: readonly StreamEventLike[] }) 
   return { id: entry.id, title, attempts, fails, firstFail, lastFail, spanMin, ratePerMin, gaps, provider, policyKey, toolCalls, queries: queries.slice(-6), urls: urls.slice(-4), endState }
 };
 
-const wanted = flag('--session', null)
-const recent = Number(flag('--recent', '0'))
+const wanted = argvValue('--session', null)
+const recent = Number(argvValue('--recent', '0'))
 let targets: SessionEntry[]
 if (wanted !== null) {
   const all = sessionsOf()

@@ -84,6 +84,22 @@ export function requireDevHome(
 }
 
 /**
+ * DSH_HOME 前置（"先 source"轻档）：未设置/空串 → exit 2（未跑 ≠ 通过）；**不判**是否开发 home。
+ * 消费面 = 只读统计探针（不 boot / 不写 / 不要凭据，只要会话根）；与 `requireDevHome`（拒绝日用
+ * home）区分：本档接受任意 home（调用方仍可用 `--sessions` 显式覆盖根）。
+ * @param label 脚本名（错误消息前缀）。
+ * @returns 解析后的 home 绝对路径。
+ */
+export function requireEnvHome(label: string): string {
+  const home = process.env.DSH_HOME
+  if (typeof home !== 'string' || home === '') {
+    console.error(`${label}: 未 source tools/env.sh（DSH_HOME 缺席）——先 source 再跑`)
+    process.exit(2)
+  }
+  return resolve(home)
+}
+
+/**
  * 真模型档前置：凭据文件缺席 → exit 2（未跑 ≠ 通过）。
  * 这是 8 个真模型档脚本唯一的前置检查实现；档位闭集检测器认本 helper 的调用。
  * @param label - 脚本名（错误消息前缀）。

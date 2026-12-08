@@ -196,7 +196,9 @@ export interface LiveIncidentReportLike {
 /** 正则捕获组（命中时恒在；此处为空串兜底只为 noUncheckedIndexedAccess 收窄）。 */
 const capture = (match: RegExpExecArray | RegExpMatchArray, index: number): string => match[index] ?? ''
 
-/** unknown → 文本：字符串原样，其余走 JSON 序列化（不做 `[object Object]` 隐式转换）。 */
+/** unknown → 文本：字符串原样，其余走 JSON 序列化（不做 `[object Object]` 隐式转换）。
+ *  保留本件实现（不复用 canonical `textOf`）：`null` 这里序列化成 `"null"`、不可序列化形态直接抛；
+ *  canonical 对这两类分别退空串与吞掉，降级方向不同。 */
 const textOf = (value: unknown): string => (typeof value === 'string' ? value : JSON.stringify(value) || '')
 
 /** `resolveIncidentScope` 的输入：显式覆盖项 + 进程 env 注入（env 只读不写）。 */

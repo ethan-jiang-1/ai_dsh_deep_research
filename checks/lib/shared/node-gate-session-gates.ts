@@ -11,6 +11,7 @@ import { askKindOf } from '../../../packages/deep-research-pack/src/lib/events/h
 import { bareBundleSlugOf, briefVersionOf, bundleDirOf, finalPathOf, finalVersionOf, readableVersionOf } from '../../../packages/deep-research-pack/src/lib/run/final-target.ts'
 import { isHitl2Mention } from '../../../packages/deep-research-pack/src/lib/review/review-readiness.ts'
 import { argsObjectOf } from '../../../packages/deep-research-pack/src/lib/events/journal-wire.ts'
+import { isRecord, textOf } from './unknown-readers.ts'
 
 /** 会话日志读取器（zstd 解压由驱动壳注入；返回 null = 不可读）。 */
 export type SessionLogReader = (path: string) => string | null
@@ -92,19 +93,6 @@ export interface SessionGateVerdict {
 export interface WitnessLogFacts {
   slugs: string[]
   presented: Array<{ path: string, callId: unknown, turn: unknown, time: number | null }>
-}
-
-/** 解析后的对象守卫（会话事件形状不可信：只做结构判定，不猜字段）。 */
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value)
-}
-
-/** 事件字段 → 文本：字符串原样；原始值走 `String`；null/undefined 空串；对象显式 JSON 序列化。 */
-function textOf(value: unknown): string {
-  if (typeof value === 'string') return value
-  if (typeof value === 'number' || typeof value === 'boolean' || typeof value === 'bigint') return String(value)
-  if (value === null || value === undefined) return ''
-  return JSON.stringify(value)
 }
 
 /** 纯日志 reader：.jsonl 直读；.zstd 报线索后按空语料继续（''，判据偏红方向——红必须带线索）。

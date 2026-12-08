@@ -25,18 +25,16 @@ import { authenticate, bootWeb, makeRpc } from '../../checks/lib/shared/web-harn
 import { readSessionTextOf } from '../../checks/lib/shared/session-log.ts'
 import { assertVendorArtifacts, ARTIFACT_REMEDY } from '../../checks/lib/harness/vendor-artifacts.ts'
 import { cleanupBootedProbe, prepareProbePort } from '../../checks/lib/harness/port-reclaim.ts'
+import { isRecord } from '../../checks/lib/shared/unknown-readers.ts'
 import { digestEvalParts, finalizeProbeRunSummary, parseProbeRunOptions, resolvePackGitSha, runMultiTrialProbe, type ProbeRunOptions } from '../../checks/lib/probes/probe-runs.ts'
 import { randomUUID } from 'node:crypto'
 import { existsSync, mkdirSync, rmSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { argvValue } from '../../checks/lib/shared/cli-entry.ts'
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..')
-const arg = (name: string, fallback: string): string | undefined => {
-  const i = process.argv.indexOf(`--${name}`)
-  return i === -1 ? fallback : process.argv[i + 1]
-};
-let PORT = Number(arg('port', '3116'))
+let PORT = Number(argvValue('port', '3116'))
 let runOpts: ProbeRunOptions
 try { runOpts = parseProbeRunOptions(process.argv) }
 catch (err) { console.error(`method-library-probe: ${err instanceof Error ? err.message : String(err)}`); process.exit(2) }
@@ -62,9 +60,6 @@ const OVERLAY = join(ROOT, 'tools', 'record', 'research.overlay.yml')
 
 const sleep = (ms: number) => new Promise<void>(done => { setTimeout(done, ms) })
 const WS = join(ROOT, 'runtime', 'smoke-workspace', 'method-library-probe-ws')
-
-/** JSON 形状守卫（RPC 载荷不可信：只做结构判定）。 */
-const isRecord = (value: unknown): value is Record<string, unknown> => value !== null && typeof value === 'object' && !Array.isArray(value)
 
 /** RPC 失败文案（`body.result.error.message` 优先，缺省回显 body 尾部 200 字符）。 */
 function rpcFailureOf(body: unknown): string {

@@ -1,12 +1,12 @@
 ---
-status: 待落地
+status: 已结
 opened: 2026-12-07
 ---
 
 # 推敲：[3/3 · Phase 3] 仓内 245 份维护脚本（checks/tools/probes）收敛至严格 .ts + tsx、废 550L 行数悬崖与闭环 Tier A 语言宪法
 
-> 立卡：2026-12-07 ｜ 状态：待落地 ｜ 类型：Task ｜ 结论倾向：现在做 ｜ 可关闭：否
-> 去向：implemented — `notes/implemented/process/2026-12-07-ts-03-scripts-tsx-convergence-and-closure.md`（交付时写；业务验收 owner = 用户）
+> 立卡：2026-12-07 ｜ 状态：已结（2026-12-08）｜ 类型：Task ｜ 结论倾向：现在做 ｜ 可关闭：是
+> 去向：implemented — [2026-12-07-ts-03-scripts-tsx-convergence-and-closure.md](../../../notes/implemented/process/2026-12-07-ts-03-scripts-tsx-convergence-and-closure.md)（业务验收 owner = 用户）
 
 ## 问题与期望结果
 
@@ -14,12 +14,12 @@ opened: 2026-12-07
 
 本卡源自已定性调研 [typescript-alignment-with-vendor-dsh](../research/typescript-alignment-with-vendor-dsh/README.md)（[主报告](../research/typescript-alignment-with-vendor-dsh/2026-12-07-deep-research-language-and-gap-audit.md) · [重构蓝图](../research/typescript-alignment-with-vendor-dsh/2026-12-07-client-topology-and-refactor-blueprint.md) · [原始取证附卷](../research/typescript-alignment-with-vendor-dsh/2026-12-07-oxlint-jscpd-and-coupling-inventory.md)），负责将本仓体量最大（`245` 份 `.mjs`）的维护脚本层全面对齐 `vendor/dsh/scripts/`（94.8% TS），预计 **5–7 人日**：
 
-- **硬前置依赖**：**卡 1（1/3）** [2026-12-07-ts-01-oxlint-domain-graph-and-stop-bleeding](../_archived/settled_issues/2026-12-07-ts-01-oxlint-domain-graph-and-stop-bleeding.md)（已结归档：`cab42db1`）与 **卡 2（2/3）** [2026-12-07-ts-02-tests-vitest-convergence](../_archived/settled_issues/2026-12-07-ts-02-tests-vitest-convergence.md)（已结归档）均已收口，本卡已正式解锁并启动实施。
+- **硬前置依赖**：**卡 1（1/3）** [2026-12-07-ts-01-oxlint-domain-graph-and-stop-bleeding](./2026-12-07-ts-01-oxlint-domain-graph-and-stop-bleeding.md)（已结归档：`cab42db1`）与 **卡 2（2/3）** [2026-12-07-ts-02-tests-vitest-convergence](./2026-12-07-ts-02-tests-vitest-convergence.md)（已结归档）均已收口，本卡已正式解锁并启动实施。
 
 ### 核心问题（4 类维护脚本层债务与耦合）
 
 1. **仓内维护脚本规模大、覆盖盲区多，未对齐 `vendor/dsh/scripts/`**：`checks/`（195 `.mjs`）、`tools/`（28 `.mjs`）、`probes/`（22 `.mjs`）合计 **`245` 份 `.mjs`**（`45,944L`）仍留在临时例外 #2 下，其中 `172` 份仅受宽松 `checkJs`（`noImplicitAny: false`）保护，另有 **`73` 份**（包括全部 `29` 份 `checks/smoke` 与 `22` 份 `probes`）完全处于 `tsconfig.scripts.json` 盲区。
-2. **脚本层克隆与 `550L` 行数悬崖病理**：`jscpd` 实测 `checks+tools+probes` 存在 **`39` 处 JS 克隆**（`361L, 0.78%`）；同时 [script-file-size 退役判据](../../docs/contracts/code-discipline.md) 的 `550L` 红线已逼出 `3` 个精确顶格 `550L` 脚本及 `16` 个 `480–550L` 贴线脚本。
+2. **脚本层克隆与 `550L` 行数悬崖病理**：`jscpd` 实测 `checks+tools+probes` 存在 **`39` 处 JS 克隆**（`361L, 0.78%`）；同时 [script-file-size 退役判据](../../../docs/contracts/code-discipline.md) 的 `550L` 红线已逼出 `3` 个精确顶格 `550L` 脚本及 `16` 个 `480–550L` 贴线脚本。
 3. **6 处仓规/驱动硬编码 `.mjs` 后缀与调用面耦合**：
    - `d-vendor.mjs` `repo-conventions` 扫描 `checks/` 一二级 `.mjs` 与 `tools/**/*.sh` 中的 `checks/**/*.mjs` 字面量；
    - `f-repo.mjs` `port-exclusive` 只扫 `.mjs`/`.sh`；`f-repo.mjs` `dev-parity` 写死 `start-channel.mjs`；
@@ -53,7 +53,7 @@ opened: 2026-12-07
 ### 基线盘点
 
 - `checks/` `195 .mjs + 2 .cjs`（`37,175L`）、`tools/` `28 .mjs + 5 .sh + 1 .ts + 1 .js + 1 .cjs + pre-commit`（`6,062L`）、`probes/` `22 .mjs + 1 .cjs`（`4,308L`）；
-- `checks/` 维持 [verify.mjs](../../checks/verify/verify.ts) + 域目录 `gates/*.mjs` 结构（受 `notes/rejected/process/2026-10-23-gate-registry.md` 约束，不做全量 gate registry 重构）；
+- `checks/` 维持 [verify.mjs](../../../checks/verify/verify.ts) + 域目录 `gates/*.mjs` 结构（受 `notes/rejected/process/2026-10-23-gate-registry.md` 约束，不做全量 gate registry 重构）；
 - 现有 `checks/smoke/registry.json`（`smoke-cost-budget`）与 `probes/INDEX.generated.md` 绑定精确路径。
 
 ## 未决问题
@@ -63,9 +63,9 @@ opened: 2026-12-07
 ## 已知与未决
 
 - **历史 ADR 与否决边界核对**：
-  - 核对 [docs/policy.md](../../docs/policy.md) §3（维护面三面合同）、[checks/AGENTS.md](../../checks/AGENTS.md)、[tools/AGENTS.md](../../tools/README.md) 与 [probes/README.md](../../probes/README.md)：改名不改动词归属，所有搬迁路径须在对应 `README.md` 与 `checks/test-path-redirects.json` 同步闭环；
+  - 核对 [docs/policy.md](../../../docs/policy.md) §3（维护面三面合同）、[checks/AGENTS.md](../../../checks/AGENTS.md)、[tools/AGENTS.md](../../../tools/README.md) 与 [probes/README.md](../../../probes/README.md)：改名不改动词归属，所有搬迁路径须在对应 `README.md` 与 `checks/test-path-redirects.json` 同步闭环；
   - 核对 `notes/rejected/process/2026-10-23-gate-registry.md`：迁移 `checks/verify/` 时**保持 `context.mjs` + `gates/*.ts` 按域组织**，绝不重构为全量单一 gate registry；
-  - 核对 [docs/reference/discipline-matrix.md](../../docs/reference/discipline-matrix.md)：卡 3 落地后将脚本治理、测试栈与静态门禁全部更新为 `照搬` 态。
+  - 核对 [docs/reference/discipline-matrix.md](../../../docs/reference/discipline-matrix.md)：卡 3 落地后将脚本治理、测试栈与静态门禁全部更新为 `照搬` 态。
 
 ## 下一步（详细重构步骤与细则）
 
@@ -124,11 +124,11 @@ opened: 2026-12-07
 
 ## 验收标准
 
-- [ ] **AC1（3A · `checks/` 全量 `.ts`）**：`checks/` 195 份 `.mjs` 全迁严格 `.ts`，`gates.e2e` 全部门禁反证通过，L0 保持分域结构不违背 `gate-registry` 否决红线。
-- [ ] **AC2（3B · `tools/` + `probes/` 全量 `.ts`）**：`tools/` 28 与 `probes/` 22 份 `.mjs` 全迁严格 `.ts`（仅留永久 Class B/C 例外），`navigability-contract`、`call-surface`、`probe-registry`、`dev-parity`、`port-exclusive` 全绿，且 `pre-commit` 本地实测耗时 `< 15s`。
-- [ ] **AC3（全仓脚本零克隆、严格类型 & 废除 `550L` 悬崖）**：`tsconfig.scripts.json` 在关闭 `allowJs`/`noImplicitAny: false` 下 0 报错；脚本层 39 处 JS 克隆归零（全仓 `.jscpd.json` 0 克隆）；`oxlint`（`typeAware: true` + `sonarjs` + `@stylistic/max-len: 140`）0 错 0 警告；在此前提下正式退役 `script-file-size` 550L 红线。
-- [ ] **AC4（终局核销临时例外 & 永久闭集锁死）**：`language-discipline` 核销所有临时过渡例外，全仓仅容许 4 项永久 Class A/B/C 闭集，负控单测验证越界 `.mjs`/`.js` 必红。
-- [ ] **AC5（Tier A 终局全绿 + Tier B 审计报告交付）**：`pnpm build && pnpm typecheck && pnpm lint && pnpm lint:type-aware && pnpm dup && pnpm verify && pnpm test && pnpm test:vendor && pnpm docs:check && node checks/smoke/gates.e2e.ts && node checks/smoke/pack.e2e.ts && DSH_SMOKE_REAL=1 node checks/smoke/preset.e2e.ts && node --import tsx/esm checks/smoke/client-load.entry.ts --seed tests/fixtures/client-load-home` 全绿，`vendor/dsh/` 零改动，并输出 Tier B 100% 覆盖率精准缺口审计报告。
+- [x] **AC1（3A · `checks/` 全量 `.ts`）**：`checks/` 195 份 `.mjs` 全迁严格 `.ts`，`gates.e2e` 全部门禁反证通过，L0 保持分域结构不违背 `gate-registry` 否决红线。
+- [x] **AC2（3B · `tools/` + `probes/` 全量 `.ts`）**：`tools/` 28 与 `probes/` 22 份 `.mjs` 全迁严格 `.ts`（仅留永久 Class B/C 例外），`navigability-contract`、`call-surface`、`probe-registry`、`dev-parity`、`port-exclusive` 全绿，且 `pre-commit` 本地实测耗时 `< 15s`。
+- [x] **AC3（全仓脚本零克隆、严格类型 & 废除 `550L` 悬崖）**：`tsconfig.scripts.json` 在关闭 `allowJs`/`noImplicitAny: false` 下 0 报错；脚本层 39 处 JS 克隆归零（全仓 `.jscpd.json` 0 克隆）；`oxlint`（`typeAware: true` + `sonarjs` + `@stylistic/max-len: 140`）0 错 0 警告；在此前提下正式退役 `script-file-size` 550L 红线。
+- [x] **AC4（终局核销临时例外 & 永久闭集锁死）**：`language-discipline` 核销所有临时过渡例外，全仓仅容许 4 项永久 Class A/B/C 闭集，负控单测验证越界 `.mjs`/`.js` 必红。
+- [x] **AC5（Tier A 终局全绿 + Tier B 审计报告交付）**：`pnpm build && pnpm typecheck && pnpm lint && pnpm lint:type-aware && pnpm dup && pnpm verify && pnpm test && pnpm test:vendor && pnpm docs:check && node checks/smoke/gates.e2e.ts && node checks/smoke/pack.e2e.ts && DSH_SMOKE_REAL=1 node checks/smoke/preset.e2e.ts && node --import tsx/esm checks/smoke/client-load.entry.ts --seed tests/fixtures/client-load-home` 全绿，`vendor/dsh/` 零改动，并输出 Tier B 100% 覆盖率精准缺口审计报告。
 
 ## 关闭条件
 

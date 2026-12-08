@@ -10,6 +10,7 @@ import type { ChildProcess } from 'node:child_process'
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { recordOf } from '../shared/unknown-readers.ts'
 import { scrubbedEnv } from '../shared/env.ts'
 import { projectKey, researchWorkspaceGroup } from '../shared/session-log.ts'
 import { authenticate, bootWeb, makeRpc } from '../shared/web-harness.ts'
@@ -34,11 +35,6 @@ import { installWebSocketRecoveryHarness } from '../../smoke/client-load-resilie
 import type { NavLocator, NavPage } from '../shared/web-ui-nav.ts'
 
 const DEFAULT_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../../..')
-
-/** 值树 → 记录（非对象 = null）：探索回调里读 RPC 失败体等外部 JSON 用。 */
-const asRecord = (value: unknown): Record<string, unknown> | null => (
-  value !== null && typeof value === 'object' && !Array.isArray(value) ? Object.fromEntries(Object.entries(value)) : null
-)
 
 /**
  * 优雅终止 bootWeb 子进程组（先 SIGTERM，等待 2.5s 未退则 SIGKILL）。
@@ -210,7 +206,7 @@ export async function withExploratorySession<TResult>(
   const rawRpc = makeRpc({
     prefix: 'exp-',
     errorOf: (ep: string, body: unknown) => {
-      const result = asRecord(asRecord(body)?.result)
+      const result = recordOf(recordOf(body)?.result)
       return `${ep} 失败：${JSON.stringify(result?.error ?? body).slice(0, 240)}`
     },
   })

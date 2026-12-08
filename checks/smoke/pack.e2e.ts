@@ -28,6 +28,7 @@ import {
   isBrowserBundleFormatFalsePositive, scriptIssues, stripDevDependencies, stripScripts, workspaceProtocolIssues,
 } from '../lib/repo/publish-manifest.ts'
 import type { PublintMessageLike } from '../lib/repo/publish-manifest.ts'
+import { createSmokeChecks } from '../lib/harness/smoke-checks.ts'
 
 /** 本冒烟读取的 package.json 面（依赖闭包/发布集合判据的公共面 + 本件额外的 dsh/scripts 字段）。 */
 interface PackE2eManifest extends PackManifest {
@@ -121,11 +122,7 @@ if (!isPackE2eManifest(pkgJson)) {
   process.exit(2)
 }
 const pkg = pkgJson
-const failures: string[] = []
-const check = (ok: boolean, label: string, detail = ''): void => {
-  console.log(`${ok ? 'PASS' : 'FAIL'}  ${label}${ok || !detail ? '' : ` — ${detail}`}`)
-  if (!ok) failures.push(label)
-}
+const { check, finish } = createSmokeChecks({ label: 'pack.e2e', order: 'ok-first', blankLineOnFail: true })
 
 for (const rel of ['lib/index.js', 'lib/client.js', 'lib/types/index.d.ts', 'lib/types/client/index.d.ts']) {
   if (!existsSync(join(PACK, rel))) {
@@ -414,9 +411,4 @@ try {
   rmSync(nodeNextTmp, { recursive: true, force: true })
 }
 
-if (failures.length > 0) {
-  console.error(`\npack.e2e: ${failures.length} 项失败`)
-  process.exit(1)
-}
-console.log(`pack.e2e: ALL PASS（${listed.length} 个 tarball 条目；导出/入口/凭据/publint/NodeNext 边界）`)
-process.exit(0)
+finish(`（${listed.length} 个 tarball 条目；导出/入口/凭据/publint/NodeNext 边界）`)

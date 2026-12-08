@@ -6,6 +6,7 @@
 import type { RunModel, Scene, SceneState } from './run-dashboard-core.ts'
 import { deriveStep, gapStats, topicEvidenceMatrix } from './run-dashboard-core.ts'
 import type { WaitingHitl } from './run-dashboard-core.ts'
+import { textOf } from '../shared/unknown-readers.ts'
 
 // ── 渲染薄壳（纯字符串拼接；数据全来自上面的纯函数）──────────────────────────
 
@@ -16,14 +17,6 @@ export interface DashboardHtmlModel extends RunModel {
   hitlWait?: WaitingHitl[] | undefined
   silentZone?: boolean | undefined
   guiBase?: string | null | undefined
-}
-
-/** `unknown` → 文本：字符串原样；原始值走 `String`；null/undefined 空串；对象显式 JSON 序列化。 */
-const textOf = (value: unknown): string => {
-  if (typeof value === 'string') return value
-  if (typeof value === 'number' || typeof value === 'boolean' || typeof value === 'bigint') return String(value)
-  if (value === null || value === undefined) return ''
-  return JSON.stringify(value)
 }
 
 const esc = (s: unknown): string =>

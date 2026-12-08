@@ -10,6 +10,8 @@
 //      一个包只能有一个可安装版本集（`^0.2.1-rc.2` 比 `<=0.2.1-rc.5` 宽是矛盾，BUG-238）。
 // 纯函数、零 fs；文件读取与 tarball 清单由消费方（pack.e2e）提供，纯函数矩阵住 tests/checks/repo/pack-deps.test.ts。
 
+import { textOfStringOrEmpty } from '../shared/unknown-readers.ts'
+
 /** 外部依赖引用（`spec` = 原样说明符，`name` = 归一后包名，可缺省）。 */
 export interface DepSpec {
   spec: string
@@ -37,13 +39,10 @@ export function packageNameOf(spec: unknown): string | null {
   return spec.startsWith('@') ? (parts.length >= 2 ? `${parts[0]}/${parts[1]}` : null) : (parts[0] ?? null)
 }
 
-/** 正文抽取的入参收口：只认字符串正文；其余类型按空正文处理（不落 `[object Object]` 假依赖）。 */
-const textOf = (value: unknown): string => (typeof value === 'string' ? value : '')
-
 /** JS 里的非相对 require（`name` 为空的条目已过滤）。 */
 export function requiresOf(text: unknown): NamedDepSpec[] {
   const out: NamedDepSpec[] = []
-  for (const m of textOf(text).matchAll(/require\(\s*['"]([^'"]+)['"]\s*\)/g)) {
+  for (const m of textOfStringOrEmpty(text).matchAll(/require\(\s*['"]([^'"]+)['"]\s*\)/g)) {
     const spec = m[1] ?? ''
     const name = packageNameOf(spec)
     if (name !== null) out.push({ spec, name })
@@ -54,7 +53,7 @@ export function requiresOf(text: unknown): NamedDepSpec[] {
 /** JS 里的动态 `import('…')`（打包器可能保留；只抽 require 会漏，BUG-247）。 */
 export function dynamicImportsOf(text: unknown): NamedDepSpec[] {
   const out: NamedDepSpec[] = []
-  for (const m of textOf(text).matchAll(/\bimport\s*\(\s*['"]([^'"]+)['"]\s*\)/g)) {
+  for (const m of textOfStringOrEmpty(text).matchAll(/\bimport\s*\(\s*['"]([^'"]+)['"]\s*\)/g)) {
     const spec = m[1] ?? ''
     const name = packageNameOf(spec)
     if (name !== null) out.push({ spec, name })
@@ -65,7 +64,7 @@ export function dynamicImportsOf(text: unknown): NamedDepSpec[] {
 /** JS/TS/.d.ts 里的静态 ESM import/re-export（`import … from '…'`、`export … from '…'`、`import '…'`；相对路径与 node: 过滤，不误匹配字符串字面量）。 */
 export function externalImportsOf(text: unknown): NamedDepSpec[] {
   const out: NamedDepSpec[] = []
-  const src = textOf(text)
+  const src = textOfStringOrEmpty(text)
   for (const m of src.matchAll(/(?:^|[;\n])[ \t]*(?:import(?:\s+type)?[ \t]*['"]([^'"]+)['"]|(?:import|export)(?:\s+type)?\s+[\w$*,{}\s]+?\s+from\s*['"]([^'"]+)['"])/g)) {
     const spec = m[1] ?? m[2] ?? ''
     const name = packageNameOf(spec)
@@ -77,7 +76,7 @@ export function externalImportsOf(text: unknown): NamedDepSpec[] {
 /** 随包 YAML 行里点名的包（`name:` 行 + `@deepseek-ai/…` token）。 */
 export function declaredNamesOf(text: unknown): Set<string> {
   const names = new Set<string>()
-  for (const line of textOf(text).split('\n')) {
+  for (const line of textOfStringOrEmpty(text).split('\n')) {
     if (/^\s*#/.test(line)) continue
     for (const m of line.matchAll(/(['"]?)(@deepseek-ai\/[A-Za-z0-9._/-]+)\1/g)) {
       const name = packageNameOf(m[2] ?? '')
@@ -186,7 +185,7 @@ export interface JsToken {
  * 供 `runtimeExternalImportsOf` 做语句级解析，避免正则跨语句误吞或字符串字面量误报。
  */
 function tokenizeJs(source: unknown): JsToken[] {
-  const s = textOf(source)
+  const s = textOfStringOrEmpty(source)
   const tokens: JsToken[] = []
   let i = 0
   const canStartRegex = (): boolean => {
@@ -292,6 +291,20 @@ function isAllInlineTypeSpecifiers(tokens: readonly JsToken[], openBraceIdx: num
 const RUNTIME_PROMISE_METHODS = new Set(['then', 'catch', 'finally'])
 
 /**
+ * 扫 `{ ... } from 'pkg'` 子句（`i` = `{` 的 token 下标）：命中返回包说明符、是否全 inline `type`
+ * 与闭合 `}` 之后两位的新游标；不合形状返回 null（调用方保持原游标继续）。
+ */
+function namedClauseOf(tokens: readonly JsToken[], i: number): { spec: string, allInlineType: boolean, next: number } | null {
+  let j = i + 2
+  while (j < tokens.length && !(tokens[j]?.kind === 'punct' && tokens[j]?.value === '}')) j += 1
+  const close = tokens[j]
+  const fromTok = tokens[j + 1]
+  const specTok = tokens[j + 2]
+  if (!(close?.value === '}' && fromTok?.kind === 'id' && fromTok.value === 'from' && specTok?.kind === 'str')) return null
+  return { spec: specTok.value, allInlineType: isAllInlineTypeSpecifiers(tokens, i + 1, j), next: j + 2 }
+}
+
+/**
  * 从 TS/TSX 源码提取真实运行时外部依赖（过滤 `import type`、`export type` 与全 `type` 具名导入）。
  * 纯函数、零第三方依赖，供 L0 `pack-deps` 门禁在无 `lib/` 的 fresh clone 下即时拦截 `BUG-608` 类依赖漏配。
  */
@@ -351,14 +364,10 @@ export function runtimeExternalImportsOf(text: unknown): NamedDepSpec[] {
       }
       // 仅具名导入：import { ... } from 'pkg'
       if (next.kind === 'punct' && next.value === '{') {
-        let j = i + 2
-        while (j < tokens.length && !(tokens[j]?.kind === 'punct' && tokens[j]?.value === '}')) j += 1
-        const close = tokens[j]
-        const fromTok = tokens[j + 1]
-        const specTok = tokens[j + 2]
-        if (close?.value === '}' && fromTok?.kind === 'id' && fromTok.value === 'from' && specTok?.kind === 'str') {
-          if (!isAllInlineTypeSpecifiers(tokens, i + 1, j)) pushSpec(specTok.value)
-          i = j + 2
+        const named = namedClauseOf(tokens, i)
+        if (named !== null) {
+          if (!named.allInlineType) pushSpec(named.spec)
+          i = named.next
         }
         continue
       }
@@ -394,14 +403,10 @@ export function runtimeExternalImportsOf(text: unknown): NamedDepSpec[] {
       if (next.kind === 'id' && next.value === 'type') continue
       // export { ... } from 'pkg'
       if (next.kind === 'punct' && next.value === '{') {
-        let j = i + 2
-        while (j < tokens.length && !(tokens[j]?.kind === 'punct' && tokens[j]?.value === '}')) j += 1
-        const close = tokens[j]
-        const fromTok = tokens[j + 1]
-        const specTok = tokens[j + 2]
-        if (close?.value === '}' && fromTok?.kind === 'id' && fromTok.value === 'from' && specTok?.kind === 'str') {
-          if (!isAllInlineTypeSpecifiers(tokens, i + 1, j)) pushSpec(specTok.value)
-          i = j + 2
+        const named = namedClauseOf(tokens, i)
+        if (named !== null) {
+          if (!named.allInlineType) pushSpec(named.spec)
+          i = named.next
         }
         continue
       }

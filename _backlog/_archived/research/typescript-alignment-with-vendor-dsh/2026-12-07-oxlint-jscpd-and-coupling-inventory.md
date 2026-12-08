@@ -5,7 +5,7 @@ intent: 留存 HEAD b6314689 上全仓实测的 Oxlint 全规则命中账单、J
 
 # 原始取证附卷：Oxlint、JSCPD、长度悬崖与全仓耦合实测清单
 
-> 用途：供 [ts-01（已结）](../../_archived/settled_issues/2026-12-07-ts-01-oxlint-domain-graph-and-stop-bleeding.md)、[ts-02（已结）](../../_archived/settled_issues/2026-12-07-ts-02-tests-vitest-convergence.md)、[ts-03](../../issues/2026-12-07-ts-03-scripts-tsx-convergence-and-closure.md) 在实施期逐条核销打勾。所有输出均来自 `2026-12-07` 对基线 `b6314689` 的只读工具实测。
+> 用途：供 [ts-01（已结）](../../../_archived/settled_issues/2026-12-07-ts-01-oxlint-domain-graph-and-stop-bleeding.md)、[ts-02（已结）](../../../_archived/settled_issues/2026-12-07-ts-02-tests-vitest-convergence.md)、[ts-03](../../settled_issues/2026-12-07-ts-03-scripts-tsx-convergence-and-closure.md) 在实施期逐条核销打勾。所有输出均来自 `2026-12-07` 对基线 `b6314689` 的只读工具实测。
 
 ---
 

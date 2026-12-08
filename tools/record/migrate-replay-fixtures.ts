@@ -21,20 +21,16 @@ import { positionRoots, projectLog, projectText, fixedPointViolations, recordedG
 import { PIN_FILES, parseEvents, parseSystemPin, parseToolsPin, pinLog, restoreEvents, serializeEvents, serializeSystemPin, serializeToolsPin } from '../../checks/lib/shared/replay-pins.ts'
 import { loadReplayScene, discoverReplayFaces } from '../../checks/lib/harness/replay-scene.ts'
 import { presetRoles } from '../../checks/lib/shared/roles.ts'
+import { argvValue } from '../../checks/lib/shared/cli-entry.ts'
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..')
 const argv = process.argv.slice(2)
-const argOf = (name: string, fallback: string | null = null): string | null => {
-  const i = argv.indexOf(`--${name}`)
-  if (i === -1) return fallback
-  return argv[i + 1] ?? null
-};
 const DRY = argv.includes('--dry-run')
-const SCENE_ONLY = argOf('scene')
-const repoRoot = resolve(argOf('repo-root') ?? ROOT)
-const dshHome = resolve(argOf('dsh-home') ?? process.env.DSH_HOME ?? join(repoRoot, 'runtime', 'harness-home'))
-const cwd = resolve(argOf('cwd') ?? join(repoRoot, 'research-workspace'))
-const portArg = argOf('port')
+const SCENE_ONLY = argvValue('scene', null)
+const repoRoot = resolve(argvValue('repo-root', null) ?? ROOT)
+const dshHome = resolve(argvValue('dsh-home', null) ?? process.env.DSH_HOME ?? join(repoRoot, 'runtime', 'harness-home'))
+const cwd = resolve(argvValue('cwd', null) ?? join(repoRoot, 'research-workspace'))
+const portArg = argvValue('port', null)
 const port = portArg === null ? null : Number(portArg)
 
 /** fail-loud 的唯一出口（函数声明 + `never` 返回，守卫后的收窄在 TS 里才成立）。 */

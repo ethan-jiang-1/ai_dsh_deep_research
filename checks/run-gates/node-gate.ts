@@ -36,76 +36,32 @@
 // .jsonl 夹具直调（fixtures/node-gate/，先红后绿的永久反证记录）。
 // 用法：node checks/run-gates/node-gate.ts <run-bundle-dir> [--sessions <会话根>] [--write]
 //       node checks/run-gates/node-gate.ts --latest
-import { existsSync, readFileSync, writeFileSync } from 'node:fs'
+import { writeFileSync } from 'node:fs'
 import { basename, dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { listRuns } from '../../packages/deep-research-pack/src/lib/run/run-context.ts'
 import { gateBundle } from '../lib/gates/node-gate-core.ts'
-import { nodeRunSource } from '../lib/gates/run-source-node.ts'
-import { workspaceRoot } from '../lib/shared/workspace-root.ts'
-import { readZstdText } from '../lib/shared/zstd-read.ts'
-import { cliArgsOf, isMain } from '../lib/shared/cli-entry.ts'
+import { createSessionLogReader, resolveRunGateTarget } from '../lib/gates/run-gate-cli.ts'
+import { isMain } from '../lib/shared/cli-entry.ts'
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..')
 
 /** 读一个会话日志文件（.jsonl 直读 / .jsonl.zstd 走 zstd CLI——多帧拼接 CLI 可解全帧）。
  *  解压失败 stderr 报文件名后按空语料继续——语料缺失偏假红方向，但红必须带线索（fail-loud
- *  最低义务）。注入给 gateBundle 的 opts.readLog（lib 默认纯 reader 不解压 .zstd）。 */
-function readLog(p: string): string {
-  if (p.endsWith('.zstd')) {
-    const r = readZstdText(p) // 解压段正本 = lib/zstd-read.mjs（多帧拼接靠 zstd CLI）
-    if (!r.ok) {
-      // 本壳失败契约：**按空语料继续**（''）——缺失偏假红方向，但红必须带线索（fail-loud 最低义务）
-      console.error(`node-gate: 日志解压失败（按空语料继续，判据偏红方向）：${p}`)
-      return ''
-    }
-    const text = r.text
-    return typeof text === 'string' ? text : ''
-  }
-  return readFileSync(p, 'utf8')
-}
+ *  最低义务）。注入给 gateBundle 的 opts.readLog（lib 默认纯 reader 不解压 .zstd）；失败契约 = 本壳声明。 */
+const readLog = createSessionLogReader({ gate: 'node-gate', onDecompressFailure: 'empty' })
 
 // ── CLI ──
 if (isMain(import.meta.url)) {
   const argv = process.argv.slice(2)
-  const latest = argv.includes('--latest')
-  // 位置参数与带值选项分离（BUG-406）：--sessions 的值不得漏进 bundleArg；缺值 exit 2。
-  const parsed = cliArgsOf(argv, { valueFlags: ['--sessions'] })
-  if (parsed.error !== null) {
-    console.error(`node-gate: ${parsed.error}——用法 node checks/run-gates/node-gate.ts <run-bundle-dir> [--sessions <dir>] [--write]`)
-    process.exit(2)
-  }
-  const sessionsValue = parsed.values.get('--sessions')
-  // 会话根解析（同 evidence-audit 纪律）：默认锚定本仓 dev home；DSH_HOME 指向别处先自拒。
-  const repoHome = join(ROOT, 'runtime', 'harness-home')
-  const envHome = process.env.DSH_HOME ? resolve(process.env.DSH_HOME) : null
-  if (sessionsValue === undefined && envHome !== null && envHome !== repoHome) {
-    console.error(`node-gate: DSH_HOME=${envHome} 不是本仓 dev home（${repoHome}）——先 \`source tools/env.sh\`，或显式 --sessions <dir>`)
-    process.exit(2)
-  }
-  const sessionsRoot = sessionsValue !== undefined ? resolve(sessionsValue) : join(repoHome, 'sessions')
-  const bundleArg = parsed.positionals[0]
-  let bundleDir = null
-  if (latest) {
-    // 自动审计只在根 + archive 里选最新；_abandoned 是停放桶，要审请显式点名 bundle。
-    // 范围是显式参数（不再各写一份目录循环）；枚举规则归 run-context。
-    const ws = workspaceRoot({ argv: process.argv.slice(2), env: process.env, defaultRoot: join(ROOT, 'research-workspace') }).root
-    const runs = await listRuns(nodeRunSource(ws), { buckets: ['root', 'archive'] })
-    if (runs.ok && runs.warnings !== undefined && runs.warnings.length > 0) {
-      console.error(`node-gate: 无法枚举 run bundle（部分桶不可读：${runs.warnings.join('；')}）`)
-      process.exit(2)
-    }
-    if (!runs.ok) {
-      console.error(`node-gate: 无法枚举 run bundle（${runs.reason}${runs.detail === undefined ? '' : `：${runs.detail}`}）`)
-      process.exit(2)
-    }
-    const newest = runs.value[0]
-    bundleDir = newest === undefined ? null : join(ws, newest.dir)
-  } else if (bundleArg) bundleDir = resolve(bundleArg)
-  if (bundleDir === null || !existsSync(bundleDir)) {
-    console.error('node-gate: 用法 node checks/run-gates/node-gate.ts <run-bundle-dir> | --latest（bundle 不存在）')
-    process.exit(2)
-  }
+  // 前言（参数 / 会话根 / bundle 定位）正本 = lib/gates/run-gate-cli.ts；失败一律 exit 2。
+  // 自动审计只在根 + archive 里选最新；_abandoned 是停放桶，要审请显式点名 bundle。
+  const { bundleDir, sessionsRoot } = await resolveRunGateTarget({
+    gate: 'node-gate',
+    root: ROOT,
+    argv,
+    usage: '<run-bundle-dir> [--sessions <dir>] [--write]',
+    buckets: ['root', 'archive'],
+  })
   const noWrite = !argv.includes('--write') || argv.includes('--no-write')
   const requireReview = !argv.includes('--no-review')
   const { gates, red, unattested } = gateBundle(bundleDir, sessionsRoot, { readLog, requireReview })

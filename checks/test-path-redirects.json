@@ -5332,6 +5332,26 @@
       "from": "tools/test/src-coverage.mjs",
       "to": "tools/test/src-coverage.ts",
       "reason": "2026-12-08 ts-03 维护脚本收敛严格 TS"
+    },
+    {
+      "from": "_backlog/issues/2026-12-07-ts-03-scripts-tsx-convergence-and-closure.md",
+      "to": "_backlog/_archived/settled_issues/2026-12-07-ts-03-scripts-tsx-convergence-and-closure.md"
+    },
+    {
+      "from": "_backlog/research/typescript-alignment-with-vendor-dsh/README.md",
+      "to": "_backlog/_archived/research/typescript-alignment-with-vendor-dsh/README.md"
+    },
+    {
+      "from": "_backlog/research/typescript-alignment-with-vendor-dsh/2026-12-07-deep-research-language-and-gap-audit.md",
+      "to": "_backlog/_archived/research/typescript-alignment-with-vendor-dsh/2026-12-07-deep-research-language-and-gap-audit.md"
+    },
+    {
+      "from": "_backlog/research/typescript-alignment-with-vendor-dsh/2026-12-07-client-topology-and-refactor-blueprint.md",
+      "to": "_backlog/_archived/research/typescript-alignment-with-vendor-dsh/2026-12-07-client-topology-and-refactor-blueprint.md"
+    },
+    {
+      "from": "_backlog/research/typescript-alignment-with-vendor-dsh/2026-12-07-oxlint-jscpd-and-coupling-inventory.md",
+      "to": "_backlog/_archived/research/typescript-alignment-with-vendor-dsh/2026-12-07-oxlint-jscpd-and-coupling-inventory.md"
     }
   ]
 }

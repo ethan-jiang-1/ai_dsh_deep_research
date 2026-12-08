@@ -110,3 +110,48 @@ export function hasCliFlag(argv: readonly string[], name: string): boolean {
   const key = name.startsWith('--') ? name : `--${name}`
   return Array.isArray(argv) && argv.some(item => item === key || (typeof item === 'string' && item.startsWith(`${key}=`)))
 }
+
+/** 带 fallback 的读取：命中 `--name value` / `--name=value` → string；否则原样返回 fallback。 */
+export function argvValue<T extends string | null | undefined>(name: string, fallback: T): string | T
+/** 无 fallback 的读取：未命中 → undefined。 */
+export function argvValue(name: string): string | undefined
+/**
+ * 从 `process.argv` 读一个 CLI 选项值（脚本面唯一正本；`--name value` 与 `--name=value` 两种写法都认）。
+ *
+ * 为什么（jscpd 克隆族收口）：探针/冒烟/录制入口各自抄了 `process.argv.indexOf(\`--${name}\`)` 的
+ * `arg` / `opt` / `optOr` / `argOf`（20+ 份副本），语义逐份漂移——有的末尾无值回落 fallback、
+ * 有的把 undefined 当值返回，有的只认 `--name value`。副本漂移的后果是**同一选项在不同入口读到
+ * 不同的值**（静默错配置），所以收成一份。调用点只留 import，不再就地抄。
+ *
+ * 口径（改这里 = 改全部脚本入口的选项语义，先想清楚）：
+ * - 命中 `--name=<value>` → `<value>`（空串也算给定值，原样返回）。
+ * - 命中 `--name` 且**下一个 token 在场** → 原样返回该 token（不按 `--` 前缀过滤：既有
+ *   `indexOf` 版把任何下一 token 当值，正本保持该行为；值是否合法由调用点自己判）。
+ * - 未命中，或命中但已到 `argv` 末尾（值缺席）→ 原样返回 fallback（省略 = `undefined`）。
+ *   fallback 不做归一：`undefined` / `null` / `''` 三态按调用点原样透传（有些调用点靠它区分
+ *   "未指定"与"指定为空"）。
+ * @param name 选项名（可带或不带 `--`）。
+ * @param fallback 未命中时的返回值。
+ */
+export function argvValue<T extends string | null | undefined>(name: string, fallback?: T): string | T | undefined {
+  const key = name.startsWith('--') ? name : `--${name}`
+  const argv: readonly string[] = process.argv
+  for (let i = 0; i < argv.length; i += 1) {
+    const item = argv[i]
+    if (typeof item !== 'string') continue
+    if (item.startsWith(`${key}=`)) return item.slice(key.length + 1)
+    if (item !== key) continue
+    const next = argv[i + 1]
+    return typeof next === 'string' ? next : fallback
+  }
+  return fallback
+}
+
+/** `session/create` 返回的会话 id（历史两种形态：`id` / `sessionId`；非字符串 = null）。 */
+export function sessionIdOfCreated(value: unknown): string | null {
+  const record = typeof value === 'object' && value !== null ? value as Record<string, unknown> : null
+  const id = record?.['id']
+  if (typeof id === 'string') return id
+  const sessionId = record?.['sessionId']
+  return typeof sessionId === 'string' ? sessionId : null
+}

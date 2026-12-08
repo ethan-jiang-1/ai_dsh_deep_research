@@ -9,10 +9,14 @@
     "tsx"
   ],
   "path": [
-    "packages/deep-research-pack/src"
+    "packages/deep-research-pack/src",
+    "checks",
+    "probes",
+    "tools"
   ],
   "ignore": [
-    "packages/deep-research-pack/lib/**"
+    "packages/deep-research-pack/lib/**",
+    "checks/smoke/registry.json"
   ],
   "ignorePattern": [
     "(?s)/\\* jscpd:ignore-start \\*/.*?/\\* jscpd:ignore-end \\*/"

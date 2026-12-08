@@ -10,7 +10,8 @@ import { basename, isAbsolute, resolve, sep } from 'node:path'
 const HOME_PATH = /(?:^|[\s"'(（:：=`]|file:\/\/\/?)(?:\/Users\/|\/home\/|[A-Za-z]:\\Users\\)/
 const EVIDENCE_FILE_RE = /(?:^|\/)evidence\/[^/]+\.md$/
 
-/** unknown → 文本：字符串原样，其余走 JSON 序列化（不做 Object 默认 `[object Object]` 隐式转换）。 */
+/** unknown → 文本：字符串原样，其余走 JSON 序列化（不做 Object 默认 `[object Object]` 隐式转换）。
+ *  非 shared textOf：null → `'null'`（shared 版给空串），保持既有输出。 */
 const textOf = (value: unknown): string => (typeof value === 'string' ? value : JSON.stringify(value) || '')
 
 /** 一条本机 home 路径命中（`line` 1-based；`text` 已 trim）。 */

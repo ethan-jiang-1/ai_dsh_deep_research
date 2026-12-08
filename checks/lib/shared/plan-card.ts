@@ -11,6 +11,7 @@
 
 // 入参解析正本 = pack `journal-wire.ts` 的 argsObjectOf（2026-11-03 卫生审计 D2-4）。
 import { argsObjectOf } from '../../../packages/deep-research-pack/src/lib/events/journal-wire.ts'
+import { textOfStrict } from './unknown-readers.ts'
 
 /** 计划卡的签名标签（HITL1 第二段卡的固定选项之一）——比"正文含计划字样"稳。 */
 export const PLAN_CARD_MARK = '按计划开跑'
@@ -27,16 +28,9 @@ export interface PlanCard {
   overLimit: boolean
 }
 
-/** JSON 值 → 文本：字符串原样；原始值走 `String`；null/undefined 空串；对象显式 JSON 序列化
- *  （`String({})` 会静默给 `[object Object]`，问题全文长度不能这么吞）。 */
-const textOf = (value: unknown): string => {
-  if (typeof value === 'string') return value
-  if (typeof value === 'number' || typeof value === 'boolean' || typeof value === 'bigint') return String(value)
-  if (value === null || value === undefined) return ''
-  return JSON.stringify(value)
-}
-
-/** 把 JSON 值收窄成可按键读取的对象（字符串/数字/数组外的原始值不算）。 */
+/** 把 JSON 值收窄成可按键读取的对象（字符串/数字/数组外的原始值不算）。
+ *  保留本件实现（不复用 canonical `isRecord`）：这里数组也算，`rawData` 为数组时选中数组而非事件对象，
+ *  canonical 会判 false 改用事件。 */
 const asRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null
 
@@ -45,7 +39,7 @@ const isPlanCardQuestion = (q: unknown): boolean => {
   const options: unknown[] = Array.isArray(q.options) ? q.options : []
   return options.some((option) => {
     if (!asRecord(option)) return false
-    return textOf(option.label).includes(PLAN_CARD_MARK)
+    return textOfStrict(option.label).includes(PLAN_CARD_MARK)
   })
 }
 
@@ -73,7 +67,7 @@ export function planCardsOf(logText: unknown): PlanCard[] {
     const questions: unknown[] = Array.isArray(payload.questions) ? payload.questions : []
     for (const q of questions) {
       if (!asRecord(q) || !isPlanCardQuestion(q)) continue
-      const chars = textOf(q.question).length
+      const chars = textOfStrict(q.question).length
       out.push({
         seq: typeof event.seq === 'number' ? event.seq : null,
         id: typeof q.id === 'string' ? q.id : null,

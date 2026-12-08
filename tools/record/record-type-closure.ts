@@ -7,26 +7,23 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { typeClosureOf } from '../../checks/lib/repo/shipped-surface.ts'
+import { isRecord } from '../../checks/lib/shared/unknown-readers.ts'
 import type { PackManifest } from '../../checks/lib/repo/shipped-surface.ts'
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..')
 const PACK = join(ROOT, 'packages', 'deep-research-pack')
 const OUT = join(ROOT, 'tests', 'fixtures', 'shipped', 'type-closure.json')
 
-/** 宽松记录判定（`JSON.parse` 边界的收窄；数组/原始值/null → false）。 */
-function isPlainRecord(value: unknown): value is Readonly<Record<string, unknown>> {
-  return value !== null && typeof value === 'object' && !Array.isArray(value)
-}
-
 /** `JSON.parse(package.json)` → 清单视图（typeClosureOf 只读 `exports`；形态不符 → fail-loud）。 */
 function manifestOf(value: unknown): PackManifest {
-  if (!isPlainRecord(value)) throw new TypeError('package.json 顶层不是对象')
+  if (!isRecord(value)) throw new TypeError('package.json 顶层不是对象')
   const exportsField: unknown = Reflect.get(value, 'exports')
   if (exportsField === undefined) return {}
-  if (!isPlainRecord(exportsField)) throw new TypeError('package.json 的 exports 不是对象')
+  if (!isRecord(exportsField)) throw new TypeError('package.json 的 exports 不是对象')
   return { exports: exportsField }
 }
 
+// 保留本地 fieldOf（不迁 canonical）：本版以 `key in value` + Reflect.get 读取，数组索引键分支不同。
 /** 读记录的单个字段（非对象/字段缺席 → undefined；只用于比对夹具形状）。 */
 const fieldOf = (value: unknown, key: string): unknown =>
   value !== null && typeof value === 'object' && key in value ? Reflect.get(value, key) : undefined

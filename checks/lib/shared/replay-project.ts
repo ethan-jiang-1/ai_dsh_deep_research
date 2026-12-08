@@ -20,6 +20,7 @@
 //
 // 边界（必须一起读）：投影只改**存储形状**，不证明侧车内容正确——那一层由 B 层对着真 replay 的实得请求逐字全等承担。
 // 本件不触碰 `{{system}}`/`{{tools}}` pin（形态 = shared/replay-pins，两层正交：pin 动两个登记面，投影动其余全部）。
+import { isRecord } from './unknown-readers.ts'
 
 /** 位置令牌（字面量与 vendor 同名者保持同名；改名即与上游形态脱钩）。 */
 export const POSITION_TOKENS = Object.freeze({
@@ -41,8 +42,6 @@ function fail(rule: string): never { throw new Error(`replay-project: ${rule}`) 
 const UUID_FRAGMENT_RE = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i
 const CANONICAL_TOKEN_RE = /^\{\{(session|message|id):([1-9]\d*)\}\}$/
 const ID_KEY_RE = /(?:^id$|Id$|Ids$)/
-const isRecord = (value: unknown): value is Record<string, unknown> => value !== null && typeof value === 'object' && !Array.isArray(value)
-
 /** 事件 `data` 槽 → 记录（非对象 = 空，同 `?? {}` 口径）。 */
 const dataOf = (value: unknown): Record<string, unknown> => {
   const data = isRecord(value) ? value.data : undefined

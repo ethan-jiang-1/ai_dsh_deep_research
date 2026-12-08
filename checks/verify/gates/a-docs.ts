@@ -13,14 +13,7 @@ import { COUNT_NOUNS, countFraudTokens } from '../../lib/repo/doc-counts.ts'
 import { commandsDocProblems, packageCatalogProblems } from '../../lib/repo/docs-reference.ts'
 import { MAX_REDIRECT_DEPTH, indexRedirects, resolveRedirect } from '../../lib/repo/redirect-ledger.ts'
 import { scanMarkdownFences } from '../../../packages/deep-research-pack/src/lib/shared/markdown-mask.ts'
-
-/** 值树 → 记录（非对象 = false）：读外部 JSON 的嵌套槽前先收口。 */
-const isRecord = (value: unknown): value is Record<string, unknown> => (
-  value !== null && typeof value === 'object' && !Array.isArray(value)
-)
-
-/** 字段读：非对象/字段缺席 → undefined（逐层收窄，不 cast）。 */
-const fieldOf = (value: unknown, key: string): unknown => (isRecord(value) ? value[key] : undefined)
+import { fieldOf, isRecord } from '../../lib/shared/unknown-readers.ts'
 
 /** 搬家登记簿 → 条目表（非法 JSON = 本门禁先红；非数组 = 红后按空表，不静默空转）。 */
 const registryEntriesOf = (gate: string, registryPath: string): readonly unknown[] => {
@@ -34,6 +27,18 @@ const registryEntriesOf = (gate: string, registryPath: string): readonly unknown
   const items: readonly unknown[] = Array.isArray(raw) ? raw : []
   if (!Array.isArray(raw) && raw !== undefined) fail(gate, 'test-path-redirects.json 的 redirects 不是数组——账本形态不可判')
   return items
+}
+
+/** 读一篇 tracked Markdown，返回绝对路径与**围栏外**的逐行文本（文件缺席 = null，稀疏态由调用方跳过）。 */
+const liveMarkdownLinesOf = (rel: string): { file: string, lines: string[] } | null => {
+  const file = join(ROOT, rel)
+  if (!existsSync(file)) return null
+  const text = readFileSync(file, 'utf8').replace(/\r\n?/g, '\n')
+  const fences = scanMarkdownFences(text)
+  return {
+    file,
+    lines: text.split('\n').filter((_line, lineIdx) => !(fences[lineIdx]?.inFence || fences[lineIdx]?.isFenceBoundary)),
+  }
 }
 
 export function runA() {
@@ -211,18 +216,15 @@ export function runA() {
   else {
       for (const rel of r.stdout.split('\n').filter(Boolean)) {
         if (rel.startsWith('notes/archived/') && rel !== 'notes/archived/AGENTS.md') continue // 冻结归档免扫出链（README 宪章除外）
-      const f = join(ROOT, rel)
-      if (!existsSync(f)) continue
-      const text = readFileSync(f, 'utf8').replace(/\r\n?/g, '\n')
-      const fences = scanMarkdownFences(text)
-      for (const [lineIdx, line] of text.split('\n').entries()) {
-          if (fences[lineIdx]?.inFence || fences[lineIdx]?.isFenceBoundary) continue
+        const page = liveMarkdownLinesOf(rel)
+        if (page === null) continue
+        for (const line of page.lines) {
         for (const m of line.matchAll(/\[[^\]]*\]\(([^)\s]+)\)/g)) {
             const rawLink = m[1]
           if (rawLink === undefined) continue
             const [target = '', frag] = rawLink.split('#')
           if (!frag || /^[a-z]+:\/\//i.test(rawLink) || rawLink.startsWith('mailto:')) continue
-          const abs = target === '' ? f : resolve(dirname(f), target)
+          const abs = target === '' ? page.file : resolve(dirname(page.file), target)
           if (!existsSync(abs)) continue // 文件缺席归 md-links（单一失败源）
           if (!anchorsFor(abs).has(decodeURIComponent(frag))) {
               fail(gate, `${rel}: 锚点不可解析 → ${m[1]}（目标文件无此标题或 a-id）`)
@@ -353,18 +355,15 @@ export function runA() {
       // 观测集：活面 Markdown 链接解析进 archived 的 (源, 目标) 对（代码围栏外；README 豁免）
       const observed = new Map<string, number>()
     for (const rel of live) {
-        const f = join(ROOT, rel)
-      if (!existsSync(f)) continue // 稀疏态防御
-      const text = readFileSync(f, 'utf8').replace(/\r\n?/g, '\n')
-      const fences = scanMarkdownFences(text)
-      for (const [lineIdx, line] of text.split('\n').entries()) {
-          if (fences[lineIdx]?.inFence || fences[lineIdx]?.isFenceBoundary) continue
+        const page = liveMarkdownLinesOf(rel)
+      if (page === null) continue // 稀疏态防御
+        for (const line of page.lines) {
         for (const m of line.matchAll(/\[[^\]]*\]\(<?([^)\s]+?)>?(?:\s+"[^"]*")?\)/g)) {
             let t = m[1] ?? ''
           if (/^[a-z]+:/i.test(t)) continue // URL / mailto
           t = t.split('#')[0] ?? ''
           if (!t) continue // 纯锚
-          const relTarget = relative(ROOT, resolve(dirname(f), t)).split(sep).join('/')
+          const relTarget = relative(ROOT, resolve(dirname(page.file), t)).split(sep).join('/')
           if (relTarget.startsWith('..')) continue // 仓外目标不判
           if (!relTarget.startsWith('notes/archived/') || !relTarget.endsWith('.md') || /\/(?:README|AGENTS)\.md$/.test(relTarget)) continue
           const key = `${rel}\u0000${relTarget}`

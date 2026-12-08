@@ -5,13 +5,7 @@
 // 发布包不需要 devDependencies：导出时在 staging 副本里剥离，tarball 的 manifest 因此干净。
 // 纯函数、零 fs；调用方（export-dist）负责复制目录与写盘，pack.e2e 在真 tarball 上复核。
 
-/** 宽松记录视图：manifest / publint 消息是自由形态 JSON，读取时按对象形态防御。 */
-type LooseRecord = { readonly [key: string]: unknown }
-
-/** unknown → 可读记录；非对象（含数组）→ null。 */
-function asLooseRecord(value: unknown): LooseRecord | null {
-  return value !== null && typeof value === 'object' && !Array.isArray(value) ? value as LooseRecord : null
-}
+import { recordOf } from '../shared/unknown-readers.ts'
 
 /** 返回剥离 devDependencies 的副本（不改入参）；其余字段顺序保持不变。 */
 export function stripDevDependencies(manifest: Record<string, unknown>): Record<string, unknown> {
@@ -27,9 +21,9 @@ export function stripScripts(manifest: Record<string, unknown>): Record<string, 
 
 /** 发布 manifest 的 scripts 判据：必须缺席或为空（任何键 = 开发命令随包，红）。 */
 export function scriptIssues(manifest: unknown): string[] {
-  const scripts = asLooseRecord(manifest)?.scripts
+  const scripts = recordOf(manifest)?.scripts
   if (scripts === undefined) return []
-  const scriptRecord = asLooseRecord(scripts)
+  const scriptRecord = recordOf(scripts)
   if (scriptRecord === null || Object.keys(scriptRecord).length === 0) return []
   return [`发布 manifest 带 scripts：${Object.keys(scriptRecord).join(', ')}——构建/发布命令是开发动作，发布包不需要`]
 }
@@ -37,9 +31,9 @@ export function scriptIssues(manifest: unknown): string[] {
 /** 发布 manifest 的协议检查：不得出现 workspace 协议（dependencies/peer/dev 任一字段）。 */
 export function workspaceProtocolIssues(manifest: unknown): string[] {
   const issues: string[] = []
-  const root = asLooseRecord(manifest)
+  const root = recordOf(manifest)
   for (const field of ['dependencies', 'peerDependencies', 'devDependencies', 'optionalDependencies']) {
-    const deps = asLooseRecord(root?.[field])
+    const deps = recordOf(root?.[field])
     if (deps === null) continue
     for (const [name, range] of Object.entries(deps)) {
       if (typeof range === 'string' && range.startsWith('workspace:')) issues.push(`${field}.${name} 仍是 workspace 协议（${range}）`)
@@ -62,7 +56,7 @@ export interface PublintMessageLike {
  */
 export function isBrowserBundleFormatFalsePositive(message: PublintMessageLike | null | undefined): boolean {
   if (message?.code !== 'FILE_INVALID_FORMAT') return false
-  const rawPath = asLooseRecord(message.args)?.actualFilePath
+  const rawPath = recordOf(message.args)?.actualFilePath
   const filePath = typeof rawPath === 'string' ? rawPath : ''
   const exportKey = Array.isArray(message.path) ? message.path.join('/') : ''
   return /(^|\/)lib\/(?:client(?:\.browser)?|worker)\.js$/.test(filePath)

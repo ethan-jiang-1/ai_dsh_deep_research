@@ -6,6 +6,8 @@
 // 外发），两者都是纯函数，默认回归直接钉住。壳对判据的消费 = require（Node 22.12+
 // require(esm)；壳是 CJS 预载形态，与 tools/channel/llm-socket-isolation.cjs 同构）。
 
+import { isRecord } from '../shared/unknown-readers.ts'
+
 /**
  * 捕获目标判定：URL 含主机子串 → 抄写。
  * 子串语义（与 session-log.findGroup 同款）而非 host 解析——仪器宁可多抄（透明，不改
@@ -38,11 +40,6 @@ interface HeaderEntrySource {
 
 function isHeaderEntrySource(value: unknown): value is HeaderEntrySource {
   return value !== null && typeof value === 'object' && 'entries' in value && typeof value.entries === 'function'
-}
-
-/** plain object 守卫（数组不算：头的抄写面只认字符串键值对）。 */
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return value !== null && typeof value === 'object' && !Array.isArray(value)
 }
 
 /** 头值 → 文本：字符串原样，其余走 JSON 序列化（返回类型声明 `Record<string, string>` 的诚实化）。 */

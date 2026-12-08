@@ -17,6 +17,8 @@ import { fileURLToPath } from 'node:url'
 import { scrubbedEnv } from '../lib/shared/env.ts'
 import { projectionOf } from '../lib/gates/protocol-audit-core.ts'
 import { claimReviewFixture } from '../lib/harness/run-accept-fixture.ts'
+import { isRecord } from '../lib/shared/unknown-readers.ts'
+import { createSmokeChecks } from '../lib/harness/smoke-checks.ts'
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..')
 const CLI = join(ROOT, 'checks', 'run-gates', 'run-accept.ts')
@@ -27,16 +29,7 @@ const VERDICT = join(ROOT, 'checks', 'run-gates', 'verdict-audit.ts')
 const TEMP = join(ROOT, 'runtime', 'smoke-workspace', `run-accept.e2e-${String(process.pid)}`)
 const HOME = join(TEMP, 'home')
 const WS = join(TEMP, 'ws')
-const failures: string[] = []
-const check = (ok: boolean, label: string, detail = ''): void => {
-  console.log(`${ok ? 'PASS' : 'FAIL'}  ${label}${ok || !detail ? '' : ` — ${detail}`}`)
-  if (!ok) failures.push(label)
-}
-/** JSON 记录守卫（夹具/回执 JSON 形状不可信：只判顶层对象形态，字段由调用方按需读）。 */
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return value !== null && typeof value === 'object' && !Array.isArray(value)
-}
-
+const { check, failures, finish } = createSmokeChecks({ label: 'run-accept.e2e', order: 'ok-first', blankLineOnFail: true, blankLineOnPass: true })
 /** 读 JSON 文件并收窄为记录（本件自己写的夹具；形态不符 = 本件 bug，fail-loud）。 */
 function readJsonRecord(path: string): Record<string, unknown> {
   const value: unknown = JSON.parse(readFileSync(path, 'utf8'))
@@ -44,7 +37,7 @@ function readJsonRecord(path: string): Record<string, unknown> {
   return value
 }
 
-/** 记录字段（非对象/字段缺席 → undefined）。 */
+/** 记录字段（非对象/字段缺席 → undefined）。非 shared fieldOf：数组也按对象读、用 `key in` 判存在，shared 版排除数组。 */
 const fieldOf = (value: unknown, key: string): unknown =>
   value !== null && typeof value === 'object' && key in value ? Reflect.get(value, key) : undefined
 
@@ -344,9 +337,4 @@ try {
   else console.error(`run-accept.e2e: 失败现场保留：${TEMP}`)
 }
 
-if (failures.length > 0) {
-  console.error(`\nrun-accept.e2e: ${String(failures.length)} 项失败`)
-  process.exit(1)
-}
-console.log('\nrun-accept.e2e: ALL PASS（回执归一/幂等/外部 present/秘密/repair/整数契约 + schema-scan CLI + claim 契约绿/覆盖缺口红/--require 强制 + protocol 绿/缺工件红）')
-process.exit(0)
+finish('（回执归一/幂等/外部 present/秘密/repair/整数契约 + schema-scan CLI + claim 契约绿/覆盖缺口红/--require 强制 + protocol 绿/缺工件红）')

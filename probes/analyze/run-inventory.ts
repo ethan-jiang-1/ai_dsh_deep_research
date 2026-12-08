@@ -16,13 +16,10 @@
 import { existsSync, lstatSync, readdirSync, statSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { formatAge, formatBytes, summarizeRuns } from '../../checks/lib/analyze/run-inventory-core.ts'
+import { argvValue } from '../../checks/lib/shared/cli-entry.ts'
 
 const argv = process.argv.slice(2)
-const value = (name: string, fallback: string | null = null): string | null => {
-  const i = argv.indexOf(name)
-  return i >= 0 && argv[i + 1] !== undefined ? argv[i + 1] ?? fallback : fallback
-}
-const workspace = value('--workspace')
+const workspace = argvValue('--workspace', null)
 const asJson = argv.includes('--json')
 if (workspace === null) {
   console.error('run-inventory: 用法 node probes/analyze/run-inventory.ts --workspace <研究工作区> [--json]')

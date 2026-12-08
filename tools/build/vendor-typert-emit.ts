@@ -15,6 +15,7 @@ import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import type { TypertFace } from '../../vendor/dsh/packages/typert/generator/lib/types/model.js'
 import { WorkspaceTypertGenerator } from '../../vendor/dsh/packages/typert/generator/lib/types/workspace.js'
+import { isRecord } from '../../checks/lib/shared/unknown-readers.ts'
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..')
 const VENDOR = join(ROOT, 'vendor', 'dsh')
@@ -28,10 +29,6 @@ const parseFaces = (requested: readonly string[]): readonly TypertFace[] => requ
 })
 const ARGV_FACES = process.argv.slice(2)
 const FACES: readonly TypertFace[] = ARGV_FACES.length > 0 ? parseFaces(ARGV_FACES) : ['host', 'client']
-
-/** 非对象值 → false（JSON.parse 返回 any，先收口成 unknown 再按对象形态收窄）。 */
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  value !== null && typeof value === 'object' && !Array.isArray(value)
 
 const readManifest = (packageDir: string): Record<string, unknown> => {
   const parsed: unknown = JSON.parse(readFileSync(join(packageDir, 'package.json'), 'utf8'))

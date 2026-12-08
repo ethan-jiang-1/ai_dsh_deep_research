@@ -8,7 +8,7 @@
 // 门禁自身的反证是一次性人工实录（evaluation §L0 反证列），本 smoke 是它们的常驻回归。
 //
 // 档位：keyless（子进程 = git + node；无模型/浏览器/网络——故住 smoke 道，layering 禁默认
-// 回归 spawn；静态契约钉子 = tests/verify-gates.spec.mjs，经 checks/lib/harness/gates-cases.ts
+// 回归 spawn；静态契约钉子 = tests/checks/harness/verify-gates.test.ts，经 checks/lib/harness/gates-cases.ts
 // 消费案例表——本脚本是纯 fs 案例的驱动壳 [2026-10-09 layering 二代拆分]）。
 // verdict 契约（checks/AGENTS.md）：exit 0 = 全绿 / 1 = 断言红 / 2 = 未跑（前置缺席）。
 // 失败时保留临时目录并打印路径（语料 verify.spec.mjs 先例）；全绿即清理。
@@ -342,5 +342,5 @@ async function main() {
   }
 }
 
-// 直跑守卫：tests/verify-gates.spec.mjs 经 lib/gates-cases.ts 静态对账案例表，import 不触发执行
+// 直跑守卫：tests/checks/harness/verify-gates.test.ts 经 lib/gates-cases.ts 静态对账案例表，import 不触发执行
 if (isMain(import.meta.url)) await main()

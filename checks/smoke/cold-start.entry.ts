@@ -17,6 +17,7 @@ import type { ChildProcess } from 'node:child_process'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { authenticate, readLatestStartupLogTail } from '../lib/shared/web-harness.ts'
+import { isRecord } from '../lib/shared/unknown-readers.ts'
 import { pickFreePort, reclaimPort } from '../lib/harness/port-reclaim.ts'
 import {
   cleanHome, engineIssues, initWebProfile, installTarball, moduleLeakOf, pinnedDshBin, startWeb, stopWeb,
@@ -35,9 +36,6 @@ let PORT = EXPLICIT_PORT === null ? await pickFreePort() : EXPLICIT_PORT
 if (PORT === null) { console.error('cold-start.entry: 找不到空闲端口'); process.exit(2) }
 const PROFILE = 'cold-start'
 
-/** `unknown` → 普通对象（`JSON.parse` 的 any 在边界收窄）。 */
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  value !== null && typeof value === 'object' && !Array.isArray(value)
 /** pack package.json 的构建消费面（version/engines.dsh 是干净室判据的输入，缺一即 NOT-RUN）。 */
 interface PackManifest {
   version: string

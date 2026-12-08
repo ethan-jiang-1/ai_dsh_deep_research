@@ -28,20 +28,10 @@ import {
 import { findGroup, readSessionEvents, resolveSessionLog, sessionLogsInGroup } from '../../checks/lib/shared/session-log.ts'
 import { defaultGroupSubstring } from '../../checks/lib/shared/workspace-root.ts'
 import { readZstdText } from '../../checks/lib/shared/zstd-read.ts'
+import { argvValue } from '../../checks/lib/shared/cli-entry.ts'
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..')
 const argv = process.argv.slice(2)
-/** 取 `--name <value>` 的下一个 argv；缺席 → undefined。 */
-const opt = (name: string): string | undefined => {
-  const i = argv.indexOf(name)
-  return i >= 0 ? argv[i + 1] : undefined
-}
-/** 同 `opt`，但缺席时用 fallback（**空串** `<value>` 仍算给定——与旧重载行为逐字一致）。 */
-const optOr = (name: string, fallback: string): string => {
-  const i = argv.indexOf(name)
-  const value = i >= 0 ? argv[i + 1] : undefined
-  return value !== undefined ? value : fallback
-}
 const flag = (name: string): boolean => argv.includes(name)
 /** 会话日志事件 → 类型化视图（只保留对象行；解码面已保证非对象即整体 unreadable）。 */
 const trajectoryEventsOf = (events: readonly unknown[]): TrajectoryEvent[] =>
@@ -57,7 +47,7 @@ const isSessionMarkdownFn = (value: unknown): value is (events: readonly Traject
 const VALUE_FLAGS = new Set(['--dir', '--bundle', '--web-log', '--sessions', '--group'])
 const positional = argv.find((a, idx) => !a.startsWith('--') && !VALUE_FLAGS.has(argv[idx - 1] ?? ''))
 
-const dirArg = opt('--dir')
+const dirArg = argvValue('--dir')
 
 if (flag('--help') || (positional === undefined && dirArg === undefined)) {
   console.error('run-trajectory: 用法 node probes/analyze/run-trajectory.ts <bundle|leadSessionId> [--web-log <path>] [--sessions <dir>] [--group <子串>] [--json|--markdown] | --dir <export-dir> [--bundle <dir>] [--json|--markdown]')
@@ -126,7 +116,7 @@ function collectLogsInDir(dir: string): Array<{ sessionId: string; logPath: stri
   return out
 }
 
-const bundleArg = opt('--bundle')
+const bundleArg = argvValue('--bundle')
 let bundleDir = bundleArg ? resolve(bundleArg) : null
 let rootSessionId = null
 let candidateLogs: Array<{ sessionId: string; logPath: string }> = []
@@ -147,8 +137,8 @@ if (dirArg !== undefined) {
 } else {
   if (positional === undefined) process.exit(2)
   const home = process.env.DSH_HOME ? resolve(process.env.DSH_HOME) : join(ROOT, 'runtime', 'harness-home')
-  const sessionsRoot = resolve(optOr('--sessions', join(home, 'sessions')))
-  const groupSub = optOr('--group', defaultGroupSubstring() ?? 'research-workspace')
+  const sessionsRoot = resolve(argvValue('--sessions', join(home, 'sessions')))
+  const groupSub = argvValue('--group', defaultGroupSubstring() ?? 'research-workspace')
   const group = findGroup(sessionsRoot, groupSub)
   if (group === undefined) {
     console.error(`run-trajectory: --group ${groupSub} 无命中会话组（根 ${sessionsRoot}）`)
@@ -296,7 +286,7 @@ while (queue.length > 0) {
   }
 }
 
-const webLogPath = opt('--web-log')
+const webLogPath = argvValue('--web-log')
 const webLog = webLogPath === undefined
   ? { status: 'not-requested' } as const
   : existsSync(resolve(webLogPath))

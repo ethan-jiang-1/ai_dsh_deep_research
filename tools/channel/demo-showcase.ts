@@ -15,17 +15,13 @@ import { createServer } from 'node:net'
 import { dirname, extname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import * as zlib from 'node:zlib'
+import { isRecord } from '../../checks/lib/shared/unknown-readers.ts'
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..')
 const TEXT_EXTS = new Set(['.md', '.json', '.jsonl', '.yml', '.yaml', '.txt', '.js', '.mjs', '.ts'])
 const COLD_MS = 2 * 60 * 60_000
 const BOOT_TIMEOUT_MS = 120_000
 const KEY_ENVS = ['DEEPSEEK_API_KEY', 'OPENAI_API_KEY', 'ANTHROPIC_API_KEY', 'DSH_API_KEY']
-
-/** JSON 形状守卫（HTTP 载荷不可信：只做结构判定，不猜字段类型）。 */
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return value !== null && typeof value === 'object' && !Array.isArray(value)
-}
 
 /** 首个非空字符串候选（非字符串/空串跳过；全缺 → ''）。 */
 function firstStringOf(...values: readonly unknown[]): string {

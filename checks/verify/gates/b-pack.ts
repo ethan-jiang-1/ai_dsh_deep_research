@@ -10,29 +10,14 @@ import { satisfiesVersion } from '../../../packages/deep-research-pack/src/lib/s
 import { displayMetaTargetsOf, packSpecifiersOf, readmeUserSectionIssues, type PackManifest } from '../../lib/repo/shipped-surface.ts'
 import { cockpitRegistryProblems } from '../../lib/repo/docs-reference.ts'
 import { ROOT, PACK, PRESETS, VENDOR_TAG, fail, walk, walkMany, trackedFiles } from '../context.ts'
-
-/** 值树 → 记录（非对象 = false）：读外部 JSON 的嵌套槽前先收口。 */
-const isPlainRecord = (value: unknown): value is Record<string, unknown> => (
-  value !== null && typeof value === 'object' && !Array.isArray(value)
-)
 import { runPackLint } from './b-pack-lint.ts'
 import { runPackDeps } from './b-pack-deps.ts'
-
-/** 字段读：非对象/字段缺席 → undefined（逐层收窄，不 cast）。 */
-const fieldOf = (value: unknown, key: string): unknown => (isPlainRecord(value) ? value[key] : undefined)
-
-/** 未类型化值的标量读法：字符串直取，标量按字面量，其余按 JSON（绝不落 `[object Object]`）。 */
-const textOf = (value: unknown): string => {
-  if (typeof value === 'string') return value
-  if (value === null || value === undefined) return ''
-  if (typeof value === 'number' || typeof value === 'boolean' || typeof value === 'bigint') return String(value)
-  return JSON.stringify(value)
-}
+import { fieldOf, isRecord, textOfStrict } from '../../lib/shared/unknown-readers.ts'
 
 /** 读 JSON 文件并收口成记录（畸形 = fail-loud 抛出，不静默当成空清单）。 */
 const readJsonRecord = (path: string): Record<string, unknown> => {
   const parsed: unknown = JSON.parse(readFileSync(path, 'utf8'))
-  if (!isPlainRecord(parsed)) throw new TypeError(`${path} 不是 JSON 对象`)
+  if (!isRecord(parsed)) throw new TypeError(`${path} 不是 JSON 对象`)
   return parsed
 }
 
@@ -42,7 +27,7 @@ const packManifestOf = (pkg: Record<string, unknown>): PackManifest => {
   const exportsRaw = fieldOf(pkg, 'exports')
   const manifest: PackManifest = {}
   if (Array.isArray(filesRaw)) manifest.files = filesRaw.filter((f): f is string => typeof f === 'string')
-  if (isPlainRecord(exportsRaw)) manifest.exports = exportsRaw
+  if (isRecord(exportsRaw)) manifest.exports = exportsRaw
   return manifest
 }
 
@@ -102,7 +87,7 @@ export function runB() {
         const list: readonly unknown[] = Array.isArray(patch) ? patch : [patch]
       if (list.length === 0) fail(gate, 'dsh.bundle.patch 为空')
       for (const rel0 of list) {
-          if (typeof rel0 !== 'string' || !existsSync(join(PACK, rel0))) fail(gate, `dsh.bundle.patch 指向的文件不存在: ${textOf(rel0)}`)
+          if (typeof rel0 !== 'string' || !existsSync(join(PACK, rel0))) fail(gate, `dsh.bundle.patch 指向的文件不存在: ${textOfStrict(rel0)}`)
       }
         // 0.1.7：preset 即行，bundle 必须随包携带自己的 preset patch（否则角色根本没被声明）
         const presetPatches = list.filter(x => typeof x === 'string' && /presets\/[a-z0-9-]+\.patch\.yml$/.test(x))
@@ -181,7 +166,7 @@ export function runB() {
     const gate = 'row-deps'
   const pkg = readJsonRecord(join(PACK, 'package.json'))
   const peerDepsRaw = fieldOf(pkg, 'peerDependencies')
-  const peers = new Set(Object.keys(isPlainRecord(peerDepsRaw) ? peerDepsRaw : {}))
+  const peers = new Set(Object.keys(isRecord(peerDepsRaw) ? peerDepsRaw : {}))
   const WORKERS = join(PACK, 'workers')
   const declFiles = [
       ...readdirSync(PRESETS).filter(f => f.endsWith('.patch.yml')).map(f => join(PRESETS, f)),
@@ -396,8 +381,8 @@ export function runB() {
   else {
       const pkg = readJsonRecord(pkgPath)
     const dshField = fieldOf(pkg, 'dsh')
-    if (dshField !== undefined && dshField !== null && !isPlainRecord(dshField)) fail(gate, 'package.json 的 dsh 必须是对象（自造键/畸形形态由版本合同拦）')
-    const allKeys = Object.keys(isPlainRecord(dshField) ? dshField : {}).sort()
+    if (dshField !== undefined && dshField !== null && !isRecord(dshField)) fail(gate, 'package.json 的 dsh 必须是对象（自造键/畸形形态由版本合同拦）')
+    const allKeys = Object.keys(isRecord(dshField) ? dshField : {}).sort()
     const unknown = allKeys.filter(k => k !== 'bundle' && k !== 'client')
     if (unknown.length > 0) fail(gate, `dsh.* 出现 DSH 不读的键：${unknown.join(', ')}——版本合同只在 engines.dsh，显示面只在 locale/icon`)
     const enginesDsh = fieldOf(fieldOf(pkg, 'engines'), 'dsh')
@@ -433,7 +418,7 @@ export function runB() {
     }
       // 显示面：随包 YAML 点名的每个本包 specifier 都必须有 en+zh 的 title/description 与对应 exports（子路径不读 package.json）。
       const exportsRaw = fieldOf(pkg, 'exports')
-      const exportsMap: Record<string, unknown> = isPlainRecord(exportsRaw) ? exportsRaw : {}
+      const exportsMap: Record<string, unknown> = isRecord(exportsRaw) ? exportsRaw : {}
     for (const { localeDir, localeKey, iconKey } of metaTargets) {
         for (const lang of ['en', 'zh']) {
           const file = join(PACK, localeDir, `${lang}.json`)
@@ -474,12 +459,12 @@ export function runB() {
     try { doc = JSON.parse(readFileSync(indexPath, 'utf8')) } catch (error) { fail(gate, `market.json 不是合法 JSON：${String(error)}`) }
       if (doc !== undefined) {
         const format = fieldOf(doc, 'format')
-        if (format !== 1) fail(gate, `format 必须是 1（当前 ${textOf(format)}）`)
-      const localized = (value: unknown): boolean => typeof value === 'string' || (isPlainRecord(value) && typeof value.en === 'string')
+        if (format !== 1) fail(gate, `format 必须是 1（当前 ${textOfStrict(format)}）`)
+      const localized = (value: unknown): boolean => typeof value === 'string' || (isRecord(value) && typeof value.en === 'string')
       const titleField = fieldOf(doc, 'title')
       if (!localized(titleField)) fail(gate, '索引缺 title（LocalizedText，必须含 en）')
       const descriptionField = fieldOf(doc, 'description')
-      const descriptionEn = typeof descriptionField === 'string' ? '' : textOf(fieldOf(descriptionField, 'en'))
+      const descriptionEn = typeof descriptionField === 'string' ? '' : textOfStrict(fieldOf(descriptionField, 'en'))
       if (!localized(descriptionField) || !/staged/i.test(descriptionEn)) {
           fail(gate, 'staged 索引必须在 description.en 写明 staged（未发布 npm，本地 tarball 交付）')
       }

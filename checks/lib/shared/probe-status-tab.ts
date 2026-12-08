@@ -20,6 +20,8 @@
 //
 // 消费方 = probes/browser/cdp-probe.ts（`--open-status`）、tools/channel/run-driver.ts（浏览器面 verdict）。
 
+import { fieldOf } from './unknown-readers.ts'
+
 /** 页签按钮签名里允许出现的最长子串：标题 span 的精确文本。 */
 const TITLE_SPAN_CHARS = 80
 
@@ -30,20 +32,6 @@ export interface StatusTabButton {
   title: string
   guideEntry: string | null
   testId?: string | null
-}
-
-/** 宽松记录视图：页面只读表是 evaluate 产物，按对象形态防御取字段。 */
-type LooseRecord = { readonly [key: string]: unknown }
-
-/** unknown → 可读记录；非对象（含数组）→ null。 */
-function asLooseRecord(value: unknown): LooseRecord | null {
-  return value !== null && typeof value === 'object' && !Array.isArray(value) ? value as LooseRecord : null
-}
-
-/** 取记录字段；非对象或字段缺席 → undefined（不抛）。 */
-function fieldOf(value: unknown, key: string): unknown {
-  const record = asLooseRecord(value)
-  return record === null ? undefined : record[key]
 }
 
 /** 字符串候选归一：单串或数组 → 去空串/非字符串后的列表。 */

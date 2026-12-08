@@ -24,6 +24,7 @@ import { launchCdpBrowser } from '../../checks/lib/shared/cdp-driver.ts'
 import { authenticate } from '../../checks/lib/shared/web-harness.ts'
 import { exportSessionZip, listScenePacks, readScenePack, PACK_FILES } from '../../checks/lib/analyze/scene-pack.ts'
 import type { ScenePackSummary } from '../../checks/lib/analyze/scene-pack.ts'
+import { argvValue } from '../../checks/lib/shared/cli-entry.ts'
 
 /** meta.json 的读取视图（非对象 → 空表；缺字段按 undefined 处理）。 */
 function sceneMetaOf(pack: ScenePackSummary): Record<string, unknown> {
@@ -34,16 +35,9 @@ function sceneMetaOf(pack: ScenePackSummary): Record<string, unknown> {
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..')
 const argv = process.argv.slice(2)
-/** 取 `--name <value>` 的值（缺席 = fallback；无 fallback 时 = undefined）。 */
-function opt(name: string, fallback: string): string
-function opt(name: string, fallback?: string): string | undefined
-function opt(name: string, fallback?: string): string | undefined {
-  const i = argv.indexOf(name)
-  return i >= 0 && argv[i + 1] !== undefined ? argv[i + 1] : fallback
-}
 
 // ── 读取子命令（不连浏览器；纯读盘，判据与列示 = lib/scene-pack.ts）──
-const scenesRoot = resolve(opt('--scenes-dir', join(ROOT, 'runtime', 'scenes')))
+const scenesRoot = resolve(argvValue('--scenes-dir', join(ROOT, 'runtime', 'scenes')))
 if (argv.includes('--list')) {
   const packs = listScenePacks(scenesRoot)
   if (packs.length === 0) {
@@ -60,7 +54,7 @@ if (argv.includes('--list')) {
   process.exit(0)
 }
 if (argv.includes('--show')) {
-  const name = opt('--show')
+  const name = argvValue('--show')
   if (name === undefined) {
     console.error('scene-capture: --show 需要 <场景包名>（先 --list 看在场的包）')
     process.exit(2)
@@ -127,9 +121,9 @@ if (url === undefined || !/^(https?|data):/.test(url)) {
   process.exit(2)
 }
 
-const waitMs = Number(opt('--wait-ms', '2000'))
+const waitMs = Number(argvValue('--wait-ms', '2000'))
 const stamp = new Date().toISOString().replace(/[:.]/g, '-')
-const out = resolve(opt('--out', join(ROOT, 'runtime', 'scenes', `scene-${stamp}`)))
+const out = resolve(argvValue('--out', join(ROOT, 'runtime', 'scenes', `scene-${stamp}`)))
 mkdirSync(out, { recursive: true })
 const handle = await launchCdpBrowser({ url, windowSize: '1600,1000' })
 let exitCode = 0

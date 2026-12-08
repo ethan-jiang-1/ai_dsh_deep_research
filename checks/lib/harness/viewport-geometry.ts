@@ -196,41 +196,35 @@ function parseColorToken(token: string, pctScale: number, numScale: number): num
 }
 
 /**
+ * 把一层颜色正则的捕获组（r/g/b + 可选 alpha）收成 `RgbColor`；任一通道非法 → null。
+ * @param match 捕获组：`[1..3]` = 通道令牌，`[4]` = 可选 alpha 令牌
+ * @param numScale 纯数值通道的缩放基准（`rgb/rgba` = 1，`color(srgb ...)` = 255）
+ */
+function rgbFromMatch(match: RegExpExecArray, numScale: number): RgbColor | null {
+  const r = parseColorToken(match[1] ?? '', 255, numScale)
+  const g = parseColorToken(match[2] ?? '', 255, numScale)
+  const b = parseColorToken(match[3] ?? '', 255, numScale)
+  const aToken: string | undefined = match[4]
+  const a = aToken === undefined ? 1 : parseColorToken(aToken, 1, 1)
+  if (r === null || g === null || b === null || a === null) return null
+  return {
+    r: Math.max(0, Math.min(255, r)),
+    g: Math.max(0, Math.min(255, g)),
+    b: Math.max(0, Math.min(255, b)),
+    a: Math.max(0, Math.min(1, a)),
+  }
+}
+
+/**
  * 解析 CSS `rgb(...)` / `rgba(...)` 与 CSS Color 4 `color(srgb ...)` 颜色字符串
  * （Chromium 对 `color-mix(in srgb, ...)` 序列化为 `color(srgb r g b [/ a])`）。
  */
 export function parseRgbColor(cssColor: unknown): RgbColor | null {
   const raw = colorText(cssColor).trim()
   const rgbMatch = /^rgba?\(\s*([^\s,/]+)\s*[,\s]\s*([^\s,/]+)\s*[,\s]\s*([^\s,/)]+)(?:\s*[,/]\s*([^\s)]+))?\s*\)$/i.exec(raw)
-  if (rgbMatch !== null) {
-    const r = parseColorToken(rgbMatch[1] ?? '', 255, 1)
-    const g = parseColorToken(rgbMatch[2] ?? '', 255, 1)
-    const b = parseColorToken(rgbMatch[3] ?? '', 255, 1)
-    const aToken: string | undefined = rgbMatch[4]
-    const a = aToken === undefined ? 1 : parseColorToken(aToken, 1, 1)
-    if (r === null || g === null || b === null || a === null) return null
-    return {
-      r: Math.max(0, Math.min(255, r)),
-      g: Math.max(0, Math.min(255, g)),
-      b: Math.max(0, Math.min(255, b)),
-      a: Math.max(0, Math.min(1, a)),
-    }
-  }
+  if (rgbMatch !== null) return rgbFromMatch(rgbMatch, 1)
   const srgbMatch = /^color\(\s*srgb\s+([^\s/]+)\s+([^\s/]+)\s+([^\s/)]+)(?:\s*\/\s*([^\s)]+))?\s*\)$/i.exec(raw)
-  if (srgbMatch !== null) {
-    const r = parseColorToken(srgbMatch[1] ?? '', 255, 255)
-    const g = parseColorToken(srgbMatch[2] ?? '', 255, 255)
-    const b = parseColorToken(srgbMatch[3] ?? '', 255, 255)
-    const aToken: string | undefined = srgbMatch[4]
-    const a = aToken === undefined ? 1 : parseColorToken(aToken, 1, 1)
-    if (r === null || g === null || b === null || a === null) return null
-    return {
-      r: Math.max(0, Math.min(255, r)),
-      g: Math.max(0, Math.min(255, g)),
-      b: Math.max(0, Math.min(255, b)),
-      a: Math.max(0, Math.min(1, a)),
-    }
-  }
+  if (srgbMatch !== null) return rgbFromMatch(srgbMatch, 255)
   return null
 }
 

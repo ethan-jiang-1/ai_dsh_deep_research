@@ -22,24 +22,21 @@ import { requireCredentials, requireDevHome, withModelKey } from '../../checks/l
 import { authenticate, bootWeb, makeRpc } from '../../checks/lib/shared/web-harness.ts'
 import { readSessionTextOf } from '../../checks/lib/shared/session-log.ts'
 import { randomUUID } from 'node:crypto'
-import { existsSync, writeFileSync } from 'node:fs'
+import { writeFileSync } from 'node:fs'
 import { join, resolve, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { assertVendorArtifacts, ARTIFACT_REMEDY } from '../../checks/lib/harness/vendor-artifacts.ts'
+import { requireVendorArtifacts, requireVendorBin } from '../../checks/lib/harness/vendor-artifacts.ts'
 import { directAuthorizationBoundaryPasses, rfcBoundaryPasses } from '../../checks/lib/probes/direct-authorization-boundary.ts'
 import { cleanupBootedProbe, prepareProbePort } from '../../checks/lib/harness/port-reclaim.ts'
 import { digestEvalParts, finalizeProbeRunSummary, parseProbeRunOptions, resolvePackGitSha, runMultiTrialProbe } from '../../checks/lib/probes/probe-runs.ts'
+import { argvValue } from '../../checks/lib/shared/cli-entry.ts'
+import { textOfOrNull } from '../../checks/lib/shared/unknown-readers.ts'
 
 /** catch 到的任意 throw 值 → 诊断文本。 */
 const messageOf = (error: unknown): string => error instanceof Error ? error.message : String(error)
 
-/** `--<name> <value>` 的值（缺席 → fallback；无值 → undefined）。 */
-const arg = (name: string, fallback: string): string | undefined => {
-  const i = process.argv.indexOf(`--${name}`)
-  return i === -1 ? fallback : process.argv[i + 1]
-};
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..')
-let PORT = Number(arg('port', '3114'))
+let PORT = Number(argvValue('port', '3114'))
 let runOpts: ReturnType<typeof parseProbeRunOptions>
 try { runOpts = parseProbeRunOptions(process.argv) }
 catch (err) { console.error(`entry-chain-probe: ${messageOf(err)}`); process.exit(2) }
@@ -53,19 +50,14 @@ if (!home) { console.error('probe: 需要 DSH_HOME（先 source tools/env.sh）'
 requireDevHome('entry-chain-probe', { home, root: ROOT })
 requireCredentials('entry-chain-probe', { home })
 const dshSrc = process.env.DSH_SRC ?? ROOT // 本仓根 = 安装锚（vendor/dsh submodule）
-const bin = join(dshSrc, 'vendor', 'dsh', 'apps', 'cli', 'src', 'bin.ts')
-if (!existsSync(bin)) { console.error(`probe: 机制基线不在位（${bin}）——git submodule update --init`); process.exit(2) }
+const bin = requireVendorBin(join(dshSrc, 'vendor', 'dsh', 'apps', 'cli', 'src', 'bin.ts'), {
+  label: 'probe', note: '——git submodule update --init',
+})
 
 // ── DSH 会话面（照抄 l4-lite 实证骨架）──────────────────────────────────────
 const sleep = (ms: number): Promise<void> => new Promise(r => setTimeout(r, ms))
 // RPC 正本 = lib/web-harness.makeRpc（原值：前缀 `probe-`、无 AbortSignal 预算、
 // 失败文案与 200 字符截断逐字保形）
-/** 未类型化正文的字符串面（对象按 JSON 序列化，不落 `[object Object]`）。 */
-const textOf = (value: unknown): string => {
-  if (typeof value === 'string') return value
-  if (typeof value === 'number' || typeof value === 'boolean' || typeof value === 'bigint') return String(value)
-  return JSON.stringify(value)
-}
 /** RPC 失败体的 `result.error.message`（非该形状 → null，由调用方 JSON 兜底）。 */
 const rpcErrorMessageOf = (body: unknown): string | null => {
   if (body === null || typeof body !== 'object' || !('result' in body)) return null
@@ -73,7 +65,7 @@ const rpcErrorMessageOf = (body: unknown): string | null => {
   if (result === null || typeof result !== 'object' || !('error' in result)) return null
   const error = result.error
   if (error === null || typeof error !== 'object' || !('message' in error)) return null
-  return error.message === undefined || error.message === null ? null : textOf(error.message)
+  return error.message === undefined || error.message === null ? null : textOfOrNull(error.message)
 }
 
 const rpc = makeRpc({
@@ -88,7 +80,6 @@ const boot = async () => bootWeb({
   env: withModelKey({ DSH_HOME: home }), timeoutMs: BOOT_TIMEOUT_MS, tailChars: 600,
   detached: true,
 })
-
 
 // 会话日志读取：目录发现/代际选择/解压全归 canonical session-log（node zlib，无子进程）。
 const sessionsRoot = join(home, 'sessions')
@@ -156,14 +147,7 @@ Q3: 开工与收尾程序在哪个文件？`
 console.log('probe: 真值——本仓不设仓级 queue 当前项，授权范围与 guides/dev-loop.md 是判断依据')
 // boot 前自检（RFC vendor-build-guard）：0.1.7 起启动依赖构建产物，缺失时报错隐晦——
 // 提前拦成一行 remedy。exit 2 = 环境前置缺失（与"未 source env"同档）。
-{
-  const va = assertVendorArtifacts(dshSrc)
-  if (!va.ok) {
-    console.error(`boot 前自检红：vendor 构建产物缺失（${va.missing.join('、')}）`)
-    console.error(ARTIFACT_REMEDY)
-    process.exit(2)
-  }
-}
+requireVendorArtifacts(dshSrc)
 async function runSingleTrial(runIndex: number) {
   PORT = await prepareProbePort(PORT, `entry-chain-probe#r${runIndex}`)
   const booted = await boot()

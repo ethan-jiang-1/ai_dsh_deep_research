@@ -8,13 +8,7 @@ import { join, relative } from 'node:path'
 import { spawnSync } from 'node:child_process'
 import { ROOT, fail, note, allFiles, gitOnce, trackedFiles, matchSimpleGlob } from '../context.ts'
 import { isPinAgreementExcluded } from '../../lib/harness/gates-cases.ts'
-
-/** 非对象（含数组）→ false。 */
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  value !== null && typeof value === 'object' && !Array.isArray(value)
-
-/** 未类型化 JSON 的字段读：非对象/字段缺席 → undefined（逐层收窄，不 cast）。 */
-const fieldOf = (value: unknown, key: string): unknown => (isRecord(value) ? value[key] : undefined)
+import { fieldOf, isRecord } from '../../lib/shared/unknown-readers.ts'
 
 /** spawnSync 的 stdout 在 spawn 失败时为 null（TS 声明不含该形态）：按可空面收口为文本。 */
 const outTextOf = (value: string | null): string => value ?? ''

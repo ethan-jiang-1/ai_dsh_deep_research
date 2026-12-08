@@ -9,12 +9,9 @@
 import { createHash } from 'node:crypto'
 import { existsSync, lstatSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs'
 import { join, relative, sep } from 'node:path'
+import { isRecord } from './unknown-readers.ts'
 
 const SKIP = new Set(['node_modules', '.git', '_tmp'])
-
-/** 普通对象收窄（清单 JSON 边界；数组/原始值不算）。 */
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === 'object' && value !== null && !Array.isArray(value)
 
 /** 打包输入根（相对 pack 根）：tarball 的 `files` 面 + 构建产物；缺席的根自动跳过。 */
 const PACK_INPUTS = [
@@ -54,10 +51,10 @@ export interface MtimePoint {
 }
 
 /**
- * 文件/目录树的最新 mtime（目录本身也算；symlink 不跟随——避免环）。
+ * 深度遍历 roots 的普通文件（symlink 不跟随——避免环；SKIP / .tsbuildinfo / .map 跳过），
+ * 每命中一个文件回调一次（`mtimeMs` = 该文件 lstat 的 mtime）。缺席的根跳过；是否 fail-closed 由调用方决定。
  */
-export function newestMtimeIn(roots: readonly string[]): MtimePoint | null {
-  let newest: MtimePoint | null = null
+function walkFiles(roots: readonly string[], visitFile: (path: string, mtimeMs: number) => void): void {
   const visit = (path: string): void => {
     const stat = lstatSync(path)
     if (stat.isSymbolicLink()) return
@@ -68,32 +65,28 @@ export function newestMtimeIn(roots: readonly string[]): MtimePoint | null {
       }
       return
     }
-    if (newest === null || stat.mtimeMs > newest.mtimeMs) newest = { mtimeMs: stat.mtimeMs, path }
+    visitFile(path, stat.mtimeMs)
   }
   for (const root of roots) {
-    try { visit(root) } catch { /* 缺席的根跳过；由调用方决定是否 fail-closed */ }
+    try { visit(root) } catch { /* 缺席的根跳过 */ }
   }
+}
+
+/**
+ * 文件/目录树的最新 mtime（目录本身也算；symlink 不跟随——避免环）。
+ */
+export function newestMtimeIn(roots: readonly string[]): MtimePoint | null {
+  let newest: MtimePoint | null = null
+  walkFiles(roots, (path, mtimeMs) => {
+    if (newest === null || mtimeMs > newest.mtimeMs) newest = { mtimeMs, path }
+  })
   return newest
 }
 
 /** 源文件列表（绝对路径，排序）；symlink 不跟随，node_modules/.git/_tmp 跳过。 */
 export function sourceFiles(roots: readonly string[]): string[] {
   const out: string[] = []
-  const visit = (path: string): void => {
-    const stat = lstatSync(path)
-    if (stat.isSymbolicLink()) return
-    if (stat.isDirectory()) {
-      for (const name of readdirSync(path)) {
-        if (SKIP.has(name) || name.endsWith('.tsbuildinfo') || name.endsWith('.map')) continue
-        visit(join(path, name))
-      }
-      return
-    }
-    out.push(path)
-  }
-  for (const root of roots) {
-    try { visit(root) } catch { /* 缺席的根跳过 */ }
-  }
+  walkFiles(roots, (path) => { out.push(path) })
   return out.sort()
 }
 

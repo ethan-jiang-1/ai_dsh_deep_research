@@ -7,16 +7,14 @@
 // 用 DSH fixed-density estimator 计价；绝对总数含时钟注入运行期变量，稳定面 = 工具 schema
 // 与手册占比。README Model Experience 的数字以本冒烟为生成命令，不写死易漂的绝对总数。
 import assert from 'node:assert/strict'
-import { mkdir, lstat, symlink } from 'node:fs/promises'
-import { join, dirname, resolve } from 'node:path'
+import { join, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { runLoaderSmoke } from '@deepseek-ai/dsh-loader-smoke'
+import { runPackLoaderSmoke } from './loader-smoke.support.ts'
 import { presetRoles } from '../lib/shared/roles.ts'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '../..')
 const DRIVER = join(ROOT, 'tests/fixtures/model-experience/driver.ts')
 const PATCH = join(ROOT, 'tests/fixtures/model-experience/cordis.patch.yml')
-const packDirectory = resolve(ROOT, 'packages/deep-research-pack')
 
 /** 逐角色计价（driver 末行 JSON 的单条；缺失/类型漂移 = 本冒烟 red）。 */
 interface RolePricing {
@@ -60,30 +58,13 @@ function isModelExperienceResult(value: unknown): value is ModelExperienceResult
   const rows: readonly unknown[] = roles
   return rows.every(entry => isRolePricing(entry))
 }
-const { stdout, stderr } = await runLoaderSmoke({
+// 装配正本 = checks/smoke/loader-smoke.support.ts（隔离 profile 链接本包 + src 模式启动）。
+const { stdout, stderr } = await runPackLoaderSmoke({
+  root: ROOT,
   label: 'model-experience',
-  tempDirPrefix: 'model-experience.e2e-',
-  binScript: DRIVER,
-  libBinScript: DRIVER,
-  configPath: PATCH,
-  binArgs: [PATCH],
-  mode: 'src',
-  sourceImport: 'tsx/esm',
-  tsconfigPath: join(ROOT, 'tsconfig.json'),
+  driver: DRIVER,
+  patch: PATCH,
   processTimeoutMs: 90_000,
-  prepare: async (cwd) => {
-    const profileModules = join(cwd, '.dsh', 'profiles', 'headless', 'node_modules')
-    const linkPath = join(profileModules, 'dsh-deep-research-pack')
-    await mkdir(profileModules, { recursive: true })
-    try {
-      await lstat(linkPath)
-      throw new Error(`unexpected package link already exists in isolated profile: ${linkPath}`)
-    } catch (cause) {
-      if (cause instanceof Error && 'code' in cause && cause.code !== 'ENOENT') throw cause
-      if (cause instanceof Error && !('code' in cause)) throw cause
-    }
-    await symlink(packDirectory, linkPath, 'dir')
-  },
 })
 assert.equal(stderr, '', `model-experience smoke wrote stderr: ${stderr}`)
 const lines = stdout.trim().split('\n')

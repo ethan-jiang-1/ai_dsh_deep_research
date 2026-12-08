@@ -13,11 +13,11 @@ opened: 2026-12-07
 
 ### 总图定位与前置依赖（3 卡有序推进 · 第 1/3 张 · 独立可交付）
 
-本卡源自已定性调研 [typescript-alignment-with-vendor-dsh](../../research/typescript-alignment-with-vendor-dsh/README.md)（[主报告](../../research/typescript-alignment-with-vendor-dsh/2026-12-07-deep-research-language-and-gap-audit.md) · [重构蓝图](../../research/typescript-alignment-with-vendor-dsh/2026-12-07-client-topology-and-refactor-blueprint.md) · [原始取证附卷](../../research/typescript-alignment-with-vendor-dsh/2026-12-07-oxlint-jscpd-and-coupling-inventory.md)），是本仓对照 `vendor/dsh`（`dsh-v0.2.2-rc.5` @ `9c2670d3bce5275e0d1610272958121af87787bb`）工程宪法的**首发地基与产品面全对齐卡**（预计 **2.5–4 人日**），且本身即可独立闭环：
+本卡源自已定性调研 [typescript-alignment-with-vendor-dsh](../research/typescript-alignment-with-vendor-dsh/README.md)（[主报告](../research/typescript-alignment-with-vendor-dsh/2026-12-07-deep-research-language-and-gap-audit.md) · [重构蓝图](../research/typescript-alignment-with-vendor-dsh/2026-12-07-client-topology-and-refactor-blueprint.md) · [原始取证附卷](../research/typescript-alignment-with-vendor-dsh/2026-12-07-oxlint-jscpd-and-coupling-inventory.md)），是本仓对照 `vendor/dsh`（`dsh-v0.2.2-rc.5` @ `9c2670d3bce5275e0d1610272958121af87787bb`）工程宪法的**首发地基与产品面全对齐卡**（预计 **2.5–4 人日**），且本身即可独立闭环：
 
 1. **本卡（1/3 · Phase 0+1）**：[2026-12-07-ts-01-oxlint-domain-graph-and-stop-bleeding](2026-12-07-ts-01-oxlint-domain-graph-and-stop-bleeding.md) —— 补齐 Oxlint 类型感知/sonarjs/@stylistic 全家桶与 `pre-commit`/CI 双速分层、清零 `pack/src` 1,232 告警与 15 克隆、将 `src/client/` 113 模块重构为三层单向域拓扑并废除 500L 悬崖、收口 `doctor` TS 化与最后 2 组入口债、补齐 `NodeNext` 编译/`export-jsdoc` 门禁、落地常驻语言纪律与全仓「零新增 `.mjs`」停血线。
 2. **下游第 2 张（2/3 · Phase 2）**：[2026-12-07-ts-02-tests-vitest-convergence](./2026-12-07-ts-02-tests-vitest-convergence.md) —— 全仓 `354` 份 `node:test` 测试迁至 Vitest 4 + 严格 `.ts`/`.tsx`、拔除人工 CSS hook 与清零 `2,116` 条历史 `checkJs` 债。
-3. **下游第 3 张（3/3 · Phase 3）**：[2026-12-07-ts-03-scripts-tsx-convergence-and-closure](../../issues/2026-12-07-ts-03-scripts-tsx-convergence-and-closure.md) —— `checks/`/`tools/`/`probes/` 共 `245` 份维护脚本迁入严格 `.ts` + `tsx`、废除 550L 悬崖、核销临时例外并闭环 Tier A。
+3. **下游第 3 张（3/3 · Phase 3）**：[2026-12-07-ts-03-scripts-tsx-convergence-and-closure](./2026-12-07-ts-03-scripts-tsx-convergence-and-closure.md) —— `checks/`/`tools/`/`probes/` 共 `245` 份维护脚本迁入严格 `.ts` + `tsx`、废除 550L 悬崖、核销临时例外并闭环 Tier A。
 
 ### 核心问题（4 类实盘缺口）
 
@@ -83,7 +83,7 @@ opened: 2026-12-07
 
 ### 步骤 3 · 分双 Commit 清零 `pack/src` `1,232` 告警与 `15` 处克隆
 
-按 [原始取证附卷](../../research/typescript-alignment-with-vendor-dsh/2026-12-07-oxlint-jscpd-and-coupling-inventory.md) §1 与 §2 精确逐条销账：
+按 [原始取证附卷](../research/typescript-alignment-with-vendor-dsh/2026-12-07-oxlint-jscpd-and-coupling-inventory.md) §1 与 §2 精确逐条销账：
 1. **Commit A（纯样式自动修复 + blame 忽略登记）**：运行 `oxlint --fix` 一次性消除 **`748` 条**可自动修复 `@stylistic` 诊断（`arrow-parens` 425、`indent` 309、`member-delimiter-style` 10、`quotes` 4），单独提交为 `style:` Commit，并将该 Commit SHA 登记进仓库根 `.git-blame-ignore-revs`（如尚未建则创建）。
 2. **Commit B（高危类型感知、sonarjs、`max-len` 与克隆清零）**：
    - 清理 **`2` 处 `sonarjs`**（`CitationHoverLayer.tsx:177`、`method-of-question.ts:69`）；
@@ -97,7 +97,7 @@ opened: 2026-12-07
 
 ### 步骤 4 · 分双 Commit 重构 `src/client/` 三层域拓扑 + 6 处同步改账
 
-严格照 [重构蓝图](../../research/typescript-alignment-with-vendor-dsh/2026-12-07-client-topology-and-refactor-blueprint.md) §3 与 §4 执行：
+严格照 [重构蓝图](../research/typescript-alignment-with-vendor-dsh/2026-12-07-client-topology-and-refactor-blueprint.md) §3 与 §4 执行：
 1. **Commit C（纯目录归位与相对 import 修正，保留 git rename 历史）**：
    - 建立 `src/client/contract/`，迁入蓝图 §3.3 所列 23 个共享基础设施文件（`keys.ts`、`dsh-seam.ts`、`cross-panel-state.ts`、`styles.ts`、`BrandMark.tsx`、`rightbar-nav.ts`、`startup.ts` 等）；
    - 建立 `src/client/research-evidence/`、`src/client/sidebar/`、`src/client/start-and-chrome/`，并将原散落顶层的全部业务组件与 wiring 迁入各自所属 `<domain>/`（含 `MethodLibraryView.tsx` → `method-library/`、`ResearchFinalTab.tsx` → `research-final/`、`ResearchGraphTab.tsx` → `research-graph/`、`ResearchStatusTab.tsx` → `research-status/`、`ResearchHubPanel.tsx` → `research-hub/` 等）；

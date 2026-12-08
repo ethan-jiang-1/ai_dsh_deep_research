@@ -22,13 +22,9 @@ import type { ProtocolDoc, ProtocolFinding, ProtocolSnapshotEntry } from '../lib
 import { parseJsonNoBom, splitFrontmatter } from '../lib/shared/frontmatter.ts'
 import { finalTextFromBundle } from '../lib/shared/final-version.ts'
 import { isMain } from '../lib/shared/cli-entry.ts'
+import { isRecord } from '../lib/shared/unknown-readers.ts'
 import { isEvidenceCardName } from '../../packages/deep-research-pack/src/lib/run/artifact-content.ts'
 import { stripBom } from '../../packages/deep-research-pack/src/lib/shared/text-fold.ts'
-
-/** 解析后的对象守卫（claims.json 形状不可信：只做结构判定，不猜）。 */
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value)
-}
 
 const readIf = (path: string): string => (existsSync(path) ? stripBom(readFileSync(path, 'utf8')) : '')
 

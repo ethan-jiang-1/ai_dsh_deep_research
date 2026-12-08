@@ -24,7 +24,8 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..')
 const PACK = join(ROOT, 'packages', 'deep-research-pack')
 const DIST = join(ROOT, '_dist')
 const sha256 = (buf: Buffer): string => createHash('sha256').update(buf).digest('hex')
-/** 外部 JSON 边界：只认对象，其余（null/原始值）= 缺席。 */
+/** 外部 JSON 边界：只认对象，其余（null/原始值）= 缺席。
+ *  保留本件实现（不复用 canonical `isRecord`）：这里数组也算对象，canonical 把数组判为 false。 */
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null
 /** 读 `package.json` 的 version（缺 version 字符串 = fail-loud，不静默降级）。 */
 const readJsonVersion = (rel: string): string => {

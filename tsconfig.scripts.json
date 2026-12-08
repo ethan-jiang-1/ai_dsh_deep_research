@@ -27,6 +27,9 @@
     "probes/**/*.ts",
     "tools/**/*.ts"
   ],
+  // 这 3 份冒烟直接以相对路径 import vendor/dsh 源码；vendor 的 `declare module '@deepseek-ai/cordis'`
+  // 服务增强只在 vendor `paths` 下成立，脱离后 `ctx.web` 等一律是 error type。因此它们不进本类型面
+  // （仍受 .oxlintrc.staged.json 极速档与真跑覆盖）。故本面实际纳管 = 248 − 3 = 245 份。
   "exclude": [
     "checks/smoke/fetch-fallback.e2e.ts",
     "checks/smoke/stream-fault.e2e.ts",

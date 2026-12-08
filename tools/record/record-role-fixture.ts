@@ -28,30 +28,14 @@ import { requireCredentials, scrubbedEnv, withModelKey } from '../../checks/lib/
 import { sentinelInAssistantText } from '../../checks/lib/shared/replay-request.ts'
 import { PIN_FILES, pinLog, serializeSystemPin, serializeToolsPin } from '../../checks/lib/shared/replay-pins.ts'
 import { fixedPointViolations, positionRoots, projectLog } from '../../checks/lib/shared/replay-project.ts'
+import { fieldOf, textOfStrict } from '../../checks/lib/shared/unknown-readers.ts'
+import { argvValue } from '../../checks/lib/shared/cli-entry.ts'
+import { postClientRequest } from '../../checks/lib/shared/web-harness.ts'
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..')
-const argv = process.argv.slice(2)
 
-/** 非对象（含数组）→ false。 */
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  value !== null && typeof value === 'object' && !Array.isArray(value)
-
-/** 未类型化 RPC 响应的字段读：非对象/字段缺席 → undefined（逐层收窄，不 cast）。 */
-const fieldOf = (value: unknown, key: string): unknown => (isRecord(value) ? value[key] : undefined)
-
-/** 未类型化文本的字符串面：字符串直取；标量显式 String；对象按 JSON 序列化（不落 `[object Object]`）。 */
-const textOf = (value: unknown): string => {
-  if (typeof value === 'string') return value
-  if (value === null || value === undefined) return ''
-  if (typeof value === 'number' || typeof value === 'boolean' || typeof value === 'bigint') return String(value)
-  return JSON.stringify(value)
-}
-const argOf = (name: string, fallback: string | null = null): string | null => {
-  const i = argv.indexOf(`--${name}`)
-  return i === -1 ? fallback : argv[i + 1] ?? null
-}
-const ROLE_ARG = argOf('role')
-const PORT = Number(argOf('port', '3105'))
+const ROLE_ARG = argvValue('role', null)
+const PORT = Number(argvValue('port', '3105'))
 const SENTINEL = '探针完成'
 const BOOT_TIMEOUT_MS = 120_000
 const TURN_TIMEOUT_MS = 240_000
@@ -139,11 +123,7 @@ const recordOnce = async () => {
     const cookie = response0.headers.getSetCookie().map(c => c.split(';')[0]).join('; ')
     let rpcId = 0
     const rpc = async (endpoint: string, args: unknown) => {
-      const response = await fetch(`${base}/api/${endpoint}`, {
-        method: 'POST', headers: { 'content-type': 'application/json', cookie },
-        body: JSON.stringify({ type: 'client-request', rpcId: `rec-${++rpcId}`, method: endpoint, payload: { args } }),
-      })
-      const body: unknown = await response.json()
+      const body = await postClientRequest({ base, cookie, rpcId: ++rpcId, idPrefix: 'rec', endpoint, args })
       const result = fieldOf(body, 'result')
       if (fieldOf(result, 'ok') !== true) {
         const errorMessage = fieldOf(fieldOf(result, 'error'), 'message')
@@ -155,7 +135,7 @@ const recordOnce = async () => {
     const ws = await rpc('workspace/create', { request: { path: join(ROOT, 'research-workspace') } })
     const workspaceId = fieldOf(fieldOf(ws, 'workspace'), 'workspaceId') ?? fieldOf(ws, 'workspaceId')
     const created = await rpc('session/create', { request: { workspaceId, agentPreset: ROLE } })
-    const sessionId = textOf(fieldOf(created, 'id') ?? fieldOf(created, 'sessionId'))
+    const sessionId = textOfStrict(fieldOf(created, 'id') ?? fieldOf(created, 'sessionId'))
     console.log(`  会话已建（preset=${ROLE}，id=${sessionId}）——发探针 prompt…`)
     await rpc('session/prompt', { request: { requestId: randomUUID(), sessionId, mode: 'queue', content: [{ type: 'text', text: ROLE_PROMPTS[ROLE] }] } })
 

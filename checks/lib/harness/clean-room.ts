@@ -71,6 +71,22 @@ export function engineIssues(
   return engineVersionIssues(dshVersionOfOutput(output), pkg?.engines?.dsh)
 }
 
+/**
+ * 干净室里跑一次 dsh 子进程：home 隔离（DSH_HOME + 独立 npm cache）、统一超时，输出取尾部 4000 字符
+ * （stdout + stderr 合并；超长只留尾部，判据看结局不看全量日志）。
+ */
+function runDshInCleanRoom(bin: string, args: readonly string[], { home, cwd, timeoutMs }: {
+  home: string
+  cwd: string | undefined
+  timeoutMs: number
+}): { status: number | null, output: string } {
+  const result = spawnSync(bin, args, {
+    encoding: 'utf8', cwd, timeout: timeoutMs,
+    env: scrubbedEnv({ DSH_HOME: home, npm_config_cache: join(home, '.npm-cache') }),
+  })
+  return { status: result.status, output: `${result.stdout}${result.stderr}`.slice(-4000) }
+}
+
 /** 建 web 模板 profile（自定义 profile 名默认只有 base，起不了 web——先补 web-app）。 */
 export function initWebProfile({ bin, home, profile, cwd, timeoutMs = 180_000 }: {
   bin: string
@@ -79,11 +95,7 @@ export function initWebProfile({ bin, home, profile, cwd, timeoutMs = 180_000 }:
   cwd?: string | undefined
   timeoutMs?: number
 }): { status: number | null, output: string } {
-  const result = spawnSync(bin, ['--profile', profile, '--from-default-profile', 'web', '--dump-config'], {
-    encoding: 'utf8', cwd, timeout: timeoutMs,
-    env: scrubbedEnv({ DSH_HOME: home, npm_config_cache: join(home, '.npm-cache') }),
-  })
-  return { status: result.status, output: `${result.stdout}${result.stderr}`.slice(-4000) }
+  return runDshInCleanRoom(bin, ['--profile', profile, '--from-default-profile', 'web', '--dump-config'], { home, cwd, timeoutMs })
 }
 
 /** 真实安装：`dsh plugin --profile <profile> add file:<tarball>`，home = 干净 home。 */
@@ -95,11 +107,7 @@ export function installTarball({ bin, home, profile, tarball, cwd, timeoutMs = 1
   cwd?: string | undefined
   timeoutMs?: number
 }): { status: number | null, output: string } {
-  const result = spawnSync(bin, ['plugin', '--profile', profile, 'add', `file:${tarball}`], {
-    encoding: 'utf8', cwd, timeout: timeoutMs,
-    env: scrubbedEnv({ DSH_HOME: home, npm_config_cache: join(home, '.npm-cache') }),
-  })
-  return { status: result.status, output: `${result.stdout}${result.stderr}`.slice(-4000) }
+  return runDshInCleanRoom(bin, ['plugin', '--profile', profile, 'add', `file:${tarball}`], { home, cwd, timeoutMs })
 }
 
 /**

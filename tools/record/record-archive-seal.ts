@@ -13,7 +13,7 @@ import { existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
 import { dirname, join, relative } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-/** 外部 JSON 边界：只认对象（null/原始值 = 否）。 */
+/** 外部 JSON 边界：只认对象（null/原始值 = 否；数组也算对象）。非 shared isRecord：shared 版排除数组。 */
 const isRecord = (value: unknown): value is Record<string, unknown> => value !== null && typeof value === 'object'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..')

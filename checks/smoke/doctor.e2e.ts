@@ -11,6 +11,7 @@ import { scrubbedEnv } from '../lib/shared/env.ts'
 import { displayMetaTargetsOf, packSpecifiersOf, runtimeJsPathsOf } from '../lib/repo/shipped-surface.ts'
 import type { PackManifest } from '../lib/repo/shipped-surface.ts'
 import { fileURLToPath } from 'node:url'
+import { createSmokeChecks } from '../lib/harness/smoke-checks.ts'
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..')
 const PACK = join(ROOT, 'packages', 'deep-research-pack')
@@ -18,11 +19,7 @@ const DOCTOR = join(PACK, 'scripts', 'doctor.mjs')
 const TEMP = join(ROOT, 'runtime', 'smoke-workspace', `doctor.e2e-${process.pid}`)
 const ANCHOR_VERSION = '0.2.2-rc.5'
 
-const failures: string[] = []
-const check = (name: string, ok: boolean, detail = ''): void => {
-  console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${ok || detail === '' ? '' : `\n      → ${detail}`}`)
-  if (!ok) failures.push(name)
-}
+const { check, finish } = createSmokeChecks({ label: 'doctor.e2e', order: 'name-first' })
 /** pack `package.json` 的读取面（本脚本 + shipped-surface 判据实际消费的字段）。 */
 interface PackPackageJson extends PackManifest {
   version: string
@@ -197,5 +194,4 @@ try {
   rmSync(TEMP, { recursive: true, force: true })
 }
 
-console.log(`\ndoctor.e2e: ${failures.length === 0 ? 'ALL PASS' : `${failures.length} FAIL`}`)
-process.exit(failures.length === 0 ? 0 : 1)
+finish()

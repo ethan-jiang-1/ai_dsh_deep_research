@@ -10,26 +10,21 @@
 //   · `tests/inject-reconcile.spec.mjs`（keyless 契约测试；用例即负例留证）
 // 取日志与"日志读不出来"的策略留在消费方（探针把 log-unreadable 与 not-landed 分开报）。
 
+import { recordOf } from '../shared/unknown-readers.ts'
+
 /** 默认只认用户注入事件：模型自己的输出（assistant/message）含同文不算"落盘"。 */
 const INJECT_EVENT_TYPES = ['user/message']
 
-/** 宽松记录视图：会话事件是非结构化 JSON，读取时按对象形态 defensively 取字段。 */
-type LooseRecord = { readonly [key: string]: unknown }
-
-/** unknown → 可读记录；非对象（含数组）→ null。 */
-function asLooseRecord(value: unknown): LooseRecord | null {
-  return value !== null && typeof value === 'object' && !Array.isArray(value) ? value as LooseRecord : null
-}
-
-/** 从一条事件的 `data` 里抽出全部文本段（多段 content 拼接；兼容 `data.text` 直挂形态）。 */
+/** 从一条事件的 `data` 里抽出全部文本段（多段 content 拼接；兼容 `data.text` 直挂形态）。
+ *  保留本地实现（不换 unknown-readers.textOf）：这是 content 段提取，非「unknown → 文本」的标量/JSON 序列化。 */
 function textOf(data: unknown): string {
-  const record = asLooseRecord(data)
+  const record = recordOf(data)
   if (record === null) return ''
   if (Array.isArray(record.content)) {
     const parts: readonly unknown[] = record.content
     const texts: string[] = []
     for (const part of parts) {
-      const partRecord = asLooseRecord(part)
+      const partRecord = recordOf(part)
       if (partRecord === null || partRecord.type !== 'text' || typeof partRecord.text !== 'string') continue
       texts.push(partRecord.text)
     }
@@ -82,7 +77,7 @@ export function reconcileInjectedMessage({
   const wanted = new Set(types)
   const list: readonly unknown[] = events
   for (const event of list) {
-    const record = asLooseRecord(event)
+    const record = recordOf(event)
     if (record === null) continue
     if (typeof record.type !== 'string' || !wanted.has(record.type)) continue
     if (typeof record.time !== 'number' || record.time < sinceMs) continue

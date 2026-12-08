@@ -110,6 +110,7 @@ if (canonicalHome === personalHome || canonicalHome.startsWith(`${personalHome}$
   process.exit(2)
 }
 
+// 保留本地版（不迁 canonical `recordOf`）：本版把数组也当记录（canonical `isRecord` 排除数组），数组分支不同。
 /** JSON 载荷的对象视图（控制面响应不可信，收窄只此一处）。 */
 const asRecord = (value: unknown): Record<string, unknown> | null =>
   value !== null && typeof value === 'object' ? value as Record<string, unknown> : null

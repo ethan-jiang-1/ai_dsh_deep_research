@@ -5,6 +5,7 @@
 // 分子（按 P0/P1/P2 严重级与失效归因拆解）、并与盘上 _backlog 缺陷卡实名样本对齐。
 import { readdirSync as fsReaddirSync } from 'node:fs'
 import { join } from 'node:path'
+import { isRecord } from '../shared/unknown-readers.ts'
 
 const SEVERITIES = ['P0', 'P1', 'P2']
 const DRIFT_BUCKETS = ['runtime-boundary-gap', 'self-referential-or-mock', 'stale-sync-or-wiring', 'parser-or-edge-case']
@@ -46,11 +47,6 @@ export interface EscapeLedgerSummary {
   totalDenominator: number
   totalEscaped: number
   overallRate: number
-}
-
-/** 解析后的对象守卫（台账 JSON 形状不可信：逐字段判类型，不猜）。 */
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
 
 /** 本轮缺陷卡是否盘上在场（`<id>-*.md`；池目录缺席按「不在」处理，不抛）。 */

@@ -94,7 +94,8 @@ const errorDetailOf = (error: unknown): string => (error instanceof Error ? Stri
 const isPrerequisiteError = (error: unknown): boolean =>
   typeof error === 'object' && error !== null && 'prerequisite' in error && error.prerequisite === true
 
-/** External JSON boundary: only objects count (null/primitive = no). */
+/** External JSON boundary: only objects count (null/primitive = no).
+ *  Kept local (not canonical `isRecord`): arrays also count here; canonical rejects arrays. */
 const isRecord = (value: unknown): value is Record<string, unknown> => value !== null && typeof value === 'object'
 
 let archive = ''

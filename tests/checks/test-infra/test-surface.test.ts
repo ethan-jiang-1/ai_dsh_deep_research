@@ -31,6 +31,8 @@ const PACK_LIB = join(ROOT, 'packages', 'deep-research-pack', 'src', 'lib')
 
 /** 只能由 smoke/probe 或 vm 沙箱行为测试覆盖的模块（keyless 回归禁真实浏览器/子进程/端口，见 layering 五件套）。 */
 const SMOKE_ONLY: Record<string, string> = {
+  'gates/run-gate-cli': 'run-gate 三壳（evidence-audit / node-gate / silent-zone-audit）共用前置：DSH_HOME dev-home 判定、run bundle 枚举失败与用法报错——只在真进程档有对象，keyless 回归禁 spawn；行为证据 = 三个 run-gate 入口的真跑与各自 smoke',
+  'harness/smoke-checks': 'smoke verdict 累加器（`createSmokeChecks`：PASS/FAIL 行 + failures 名册 + finish 收尾/退出码）：只在 smoke 主壳内被消费，纯壳无独立判据；行为证据 = doctor / lifecycle / product-boot / handoff / pack / run-accept / workspace-isolation 七支冒烟的真跑',
   'harness/port-reclaim': '端口收割：需要真监听端口与系统进程，回归禁；身份纯判据 port-reclaim-policy 有直测',
   'harness/session-lock-probe': 'session.lock 与 TCP 监听扫描器：调用 lsof 子进程，回归禁；纯解析与冲突判据 session-lock-scan 有直测',
   'harness/playwright': 'chromium 定位与启动（纯件 browser-cache 有直测；launch 本身真浏览器档）',

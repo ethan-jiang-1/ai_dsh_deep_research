@@ -7,6 +7,7 @@ import { lstatSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join, relative, resolve, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import ts from 'typescript'
+import { isRecord } from '../shared/unknown-readers.ts'
 
 export const UNKNOWN_CASTS_BASELINE_PATH = 'checks/no-unknown-casts-baseline.json'
 
@@ -96,10 +97,6 @@ export function scanUnknownCasts(repoRoot: string): UnknownCast[] {
     throw new Error('no-unknown-casts: 未在 tests/ 下发现任何 .ts/.tsx 源码（防空语料假绿）')
   }
   return files.sort().flatMap(file => findUnknownCasts(file, readFileSync(resolve(repoRoot, file), 'utf8')))
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
 
 function readBaseline(repoRoot: string): UnknownCastBaseline {

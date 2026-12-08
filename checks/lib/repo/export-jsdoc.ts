@@ -8,6 +8,7 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { dirname, join, relative, resolve, sep } from 'node:path'
 import ts from 'typescript'
 import { checkScope, declarationName } from './export-jsdoc-scan.ts'
+import { isRecord } from '../shared/unknown-readers.ts'
 
 function exportedTargets(value: unknown): string[] {
   if (typeof value === 'string') return [value]
@@ -17,11 +18,6 @@ function exportedTargets(value: unknown): string[] {
   }
   if (!isRecord(value)) return []
   return Object.values(value).flatMap(exportedTargets)
-}
-
-/** 解析后的对象守卫（package.json 形状不可信：逐字段判类型，不猜、不 cast）。 */
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
 
 /** `exports` 字段的目标串：对象取 values、数组取元素（其余形态 → 空表，仍按受限包处理）。 */

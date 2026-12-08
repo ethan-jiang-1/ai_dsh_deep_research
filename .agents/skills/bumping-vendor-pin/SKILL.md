@@ -51,7 +51,7 @@ build-time externals 会把新 host 半的改动静默稀释（020rc2 轮实证�
   `tests/pack/contract/package-contract.spec.ts` 的「replace 行不得丢键」会红；
 - client build-time externals / 模块表变化：跑 `client-load.entry`（020rc2 的漏网就是只跑 L0/L1）；
 - 被删除/改名的 vendor API 或 package：`discipline-matrix.md` 三态结论与 `row-deps` 会现形。
-- 上游补偿退出契约：`pnpm test:vendor`（`bundle-composition.vendor.spec.mjs` ④）会复核 `shortcuts`（`session.new` 接管）、`ui-conversation`（Hero 槽位补丁）与 `session-projection-cache`（冷会话补偿）的前置是否仍在；一旦上游提供官方 API 并导致该例报红，即删包内补偿并迁回上游原语。
+- 上游补偿退出契约：`pnpm test:vendor`（`bundle-composition.vendor.spec.ts` ④）会复核 `shortcuts`（`session.new` 接管）、`ui-conversation`（Hero 槽位补丁）与 `session-projection-cache`（冷会话补偿）的前置是否仍在；一旦上游提供官方 API 并导致该例报红，即删包内补偿并迁回上游原语。
 
 ## 4. 全档证据（漏一档 = 有实证的漏网形态）
 

@@ -6,7 +6,6 @@
 
 | 卡 | 状态 | 一句话 |
 |---|---|---|
-| [2026-12-07-ts-03-scripts-tsx-convergence-and-closure.md](2026-12-07-ts-03-scripts-tsx-convergence-and-closure.md) | 待落地 | `[3/3 · Phase 3]` 仓内 245 份维护脚本收敛至严格 `.ts` + `tsx`、废 550L 悬崖、核销临时例外并闭环 Tier A |
 
 已结卡见 [_archived/settled_issues](../_archived/settled_issues/README.md)。
 

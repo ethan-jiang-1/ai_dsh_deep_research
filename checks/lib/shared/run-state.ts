@@ -28,6 +28,7 @@ export { readSessionEvents }
 // 放在本模块会把 pack .ts 拖进它的 import 闭包。这里原样再导出，消费者不变。
 export { turnOpenOf }
 
+// 保留本地版（不迁 canonical `recordOf`）：本版把数组也当记录（canonical `isRecord` 排除数组），数组分支不同。
 /** 事件最小可读视图：pack 侧同样以 `readonly unknown[]` 收事件，本模块集中收窄一次。 */
 const asRecord = (value: unknown): Record<string, unknown> | null =>
   value !== null && typeof value === 'object' ? value as Record<string, unknown> : null

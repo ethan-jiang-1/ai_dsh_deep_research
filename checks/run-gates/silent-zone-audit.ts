@@ -13,73 +13,35 @@
 //
 // 用法：source tools/env.sh && node checks/run-gates/silent-zone-audit.ts <run-bundle-dir> [--sessions <dir>] [--require]
 //       node checks/run-gates/silent-zone-audit.ts --latest [--require]
-import { existsSync, readFileSync } from 'node:fs'
-import { basename, dirname, join, resolve } from 'node:path'
+import { basename, dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { listRuns } from '../../packages/deep-research-pack/src/lib/run/run-context.ts'
 import { auditSilentZone, SILENT_ZONE_CONTRACT_DATE } from '../lib/gates/silent-zone-core.ts'
-import { nodeRunSource } from '../lib/gates/run-source-node.ts'
-import { workspaceRoot } from '../lib/shared/workspace-root.ts'
-import { readZstdText } from '../lib/shared/zstd-read.ts'
-import { cliArgsOf, isMain } from '../lib/shared/cli-entry.ts'
+import { createSessionLogReader, resolveRunGateTarget } from '../lib/gates/run-gate-cli.ts'
+import { isMain } from '../lib/shared/cli-entry.ts'
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..')
 
 /** 读一个会话日志文件（.jsonl 直读 / .jsonl.zstd 走 zstd CLI）。
  *  解压失败 stderr 报文件名后按空语料继续——语料缺失偏假红方向，但红必须带线索（fail-loud
- *  最低义务；与 node-gate 壳同款失败契约）。 */
-function readLog(p: string): string {
-  if (p.endsWith('.zstd')) {
-    const r = readZstdText(p)
-    if (!r.ok) {
-      console.error(`silent-zone-audit: 日志解压失败（按空语料继续，判据偏红方向）：${p}`)
-      return ''
-    }
-    const text = r.text
-    return typeof text === 'string' ? text : ''
-  }
-  try { return readFileSync(p, 'utf8') } catch { return '' }
-}
+ *  最低义务；与 node-gate 壳同款失败契约）；非 zstd 日志读失败同样按空语料继续。 */
+const readLog = createSessionLogReader({
+  gate: 'silent-zone-audit',
+  onDecompressFailure: 'empty',
+  onUnreadable: 'empty',
+})
 
 // ── CLI ──
 if (isMain(import.meta.url)) {
   const argv = process.argv.slice(2)
-  const latest = argv.includes('--latest')
   const requireAll = argv.includes('--require')
-  const parsed = cliArgsOf(argv, { valueFlags: ['--sessions'] })
-  if (parsed.error !== null) {
-    console.error(`silent-zone-audit: ${parsed.error}——用法 node checks/run-gates/silent-zone-audit.ts <run-bundle-dir> | --latest [--sessions <dir>] [--require]`)
-    process.exit(2)
-  }
-  const sessionsValue = parsed.values.get('--sessions')
-  // 会话根解析（同 node-gate 纪律）：默认锚定本仓 dev home；DSH_HOME 指向别处先自拒。
-  const repoHome = join(ROOT, 'runtime', 'harness-home')
-  const envHome = process.env.DSH_HOME ? resolve(process.env.DSH_HOME) : null
-  if (sessionsValue === undefined && envHome !== null && envHome !== repoHome) {
-    console.error(`silent-zone-audit: DSH_HOME=${envHome} 不是本仓 dev home（${repoHome}）——先 \`source tools/env.sh\`，或显式 --sessions <dir>`)
-    process.exit(2)
-  }
-  const sessionsRoot = sessionsValue !== undefined ? resolve(sessionsValue) : join(repoHome, 'sessions')
-  const bundleArg = parsed.positionals[0]
-  let bundleDir = null
-  if (latest) {
-    const ws = workspaceRoot({ argv: process.argv.slice(2), env: process.env, defaultRoot: join(ROOT, 'research-workspace') }).root
-    const runs = await listRuns(nodeRunSource(ws), { buckets: ['root', 'archive'] })
-    if (runs.ok && runs.warnings !== undefined && runs.warnings.length > 0) {
-      console.error(`silent-zone-audit: 无法枚举 run bundle（部分桶不可读：${runs.warnings.join('；')}）`)
-      process.exit(2)
-    }
-    if (!runs.ok) {
-      console.error(`silent-zone-audit: 无法枚举 run bundle（${runs.reason}${runs.detail === undefined ? '' : `：${runs.detail}`}）`)
-      process.exit(2)
-    }
-    const newest = runs.value[0]
-    bundleDir = newest === undefined ? null : join(ws, newest.dir)
-  } else if (bundleArg) bundleDir = resolve(bundleArg)
-  if (bundleDir === null || !existsSync(bundleDir)) {
-    console.error('silent-zone-audit: 用法 node checks/run-gates/silent-zone-audit.ts <run-bundle-dir> | --latest（bundle 不存在）')
-    process.exit(2)
-  }
+  // 前言（参数 / 会话根 / bundle 定位）正本 = lib/gates/run-gate-cli.ts；失败一律 exit 2。
+  const { bundleDir, sessionsRoot } = await resolveRunGateTarget({
+    gate: 'silent-zone-audit',
+    root: ROOT,
+    argv,
+    usage: '<run-bundle-dir> | --latest [--sessions <dir>] [--require]',
+    buckets: ['root', 'archive'],
+  })
   const result = auditSilentZone(sessionsRoot, basename(bundleDir), {
     readLog,
     contract: requireAll ? null : SILENT_ZONE_CONTRACT_DATE,

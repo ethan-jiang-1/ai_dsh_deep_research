@@ -20,6 +20,7 @@ import { copyFileSync, chmodSync, existsSync, mkdirSync, readFileSync, writeFile
 import { dirname, isAbsolute, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { scrubbedEnv } from '../../checks/lib/shared/env.ts'
+import { fieldOf } from '../../checks/lib/shared/unknown-readers.ts'
 import { hasCliFlag, readCliFlag } from '../../checks/lib/shared/cli-entry.ts'
 import { listenersOn } from '../../checks/lib/harness/port-reclaim.ts'
 import { runStateOf } from '../../checks/lib/shared/run-state.ts'
@@ -220,11 +221,6 @@ function sessionState(): { readable: boolean; events: readonly unknown[] } {
   const logPath = resolveSessionLog(join(root, group, summary.sessionId))
   if (logPath === null) return { readable: false, events: [] }
   return readSessionEvents(logPath)
-}
-
-/** 松取对象字段（会话事件是非结构化 JSON）。 */
-function fieldOf(value: unknown, key: string): unknown {
-  return value !== null && typeof value === 'object' && !Array.isArray(value) ? (value as Record<string, unknown>)[key] : undefined
 }
 
 function lastAskIsDelivery(events: readonly unknown[]): boolean {

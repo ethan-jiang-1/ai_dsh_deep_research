@@ -27,13 +27,11 @@ import { randomUUID } from 'node:crypto'
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { arrayOf, fieldOf, rpcFailureTextOf, sessionIdOfCreated, textOfStrict } from '../../checks/lib/shared/unknown-readers.ts'
+import { argvValue } from '../../checks/lib/shared/cli-entry.ts'
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..')
-const arg = (name: string, fallback: string): string | undefined => {
-  const i = process.argv.indexOf(`--${name}`)
-  return i === -1 ? fallback : process.argv[i + 1]
-};
-let PORT = Number(arg('port', '3118'))
+let PORT = Number(argvValue('port', '3118'))
 let runOpts
 try { runOpts = parseProbeRunOptions(process.argv) }
 catch (err) {
@@ -57,42 +55,6 @@ if (!existsSync(overlay)) { console.error(`probe: overlay 不在位（${overlay}
 
 const sleep = (ms: number): Promise<void> => new Promise((r) => { setTimeout(r, ms) });
 
-/** 解析后的对象守卫（RPC / 会话日志行形状不可信：逐层判类型，不猜、不 cast）。 */
-const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value)
-/** 字段读：非对象/字段缺席 → undefined（逐层收窄）。 */
-const fieldOf = (value: unknown, key: string): unknown => (isRecord(value) ? value[key] : undefined)
-/** 数组读：非数组 → 空表（元素仍是 unknown）。 */
-const arrayOf = (value: unknown): readonly unknown[] => (Array.isArray(value) ? value : [])
-/** 未类型化值的标量读法：字符串直取，标量按字面量，对象按 JSON（绝不落 `[object Object]`）。 */
-const textOf = (value: unknown): string => {
-  if (typeof value === 'string') return value
-  if (value === null || value === undefined) return ''
-  if (typeof value === 'number' || typeof value === 'boolean' || typeof value === 'bigint') return String(value)
-  return JSON.stringify(value)
-}
-
-/** 从 RPC 失败响应体提取错误文案（缺 message 时退回 200 字符 JSON 截断——逐字保形原实现）。 */
-const rpcFailureText = (body: unknown): string => {
-  if (body !== null && typeof body === 'object' && 'result' in body) {
-    const result = body.result
-    if (result !== null && typeof result === 'object' && 'error' in result) {
-      const error = result.error
-      if (error !== null && typeof error === 'object' && 'message' in error) {
-        const message = error.message
-        if (message !== null && message !== undefined) return textOf(message)
-      }
-    }
-  }
-  return JSON.stringify(body).slice(0, 200)
-}
-
-/** `created?.id ?? created?.sessionId` 的收窄版：非对象或缺字段 = undefined。 */
-const sessionIdOf = (created: unknown): unknown => {
-  if (created === null || typeof created !== 'object') return undefined
-  const id = 'id' in created ? created.id : undefined
-  const sid = 'sessionId' in created ? created.sessionId : undefined
-  return id ?? sid
-}
 const WS = join(ROOT, 'runtime', 'smoke-workspace', 'rerun-triage-probe-ws')
 
 // 无评分细则泄题提示：仅给真实用户反馈一句，不暗示复述/均值/手段数量/报告末节。
@@ -146,10 +108,10 @@ async function runSingleTrial(runIndex: number) {
     const cookie = await authenticate(base, b.token)
     const rpc = makeRpc({
       prefix: 'rt-',
-      errorOf: (endpoint: unknown, body: unknown) => `${String(endpoint)} 失败: ${rpcFailureText(body)}`,
+      errorOf: (endpoint: unknown, body: unknown) => `${String(endpoint)} 失败: ${rpcFailureTextOf(body, textOfStrict)}`,
     })
     const created = await rpc(base, cookie, 'session/create', { request: { cwd: WS, agentPreset: 'lead' } })
-    const idRaw = sessionIdOf(created)
+    const idRaw = sessionIdOfCreated(created)
     if (typeof idRaw !== 'string') throw new Error(`无会话 id：${JSON.stringify(created).slice(0, 200)}`)
     const sessionId = idRaw
     await rpc(base, cookie, 'session/prompt', {

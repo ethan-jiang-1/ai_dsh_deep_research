@@ -37,46 +37,18 @@ import {
   snapshotDirectoryHashes,
 } from '../../checks/lib/probes/collateral-check.ts'
 import { digestEvalParts, finalizeProbeRunSummary, parseProbeRunOptions, resolvePackGitSha, runMultiTrialProbe } from '../../checks/lib/probes/probe-runs.ts'
+import { argvValue, sessionIdOfCreated } from '../../checks/lib/shared/cli-entry.ts'
+import { errorMessageOf, fieldOf, objectOf } from '../../checks/lib/shared/unknown-readers.ts'
 
-/** catch 到的任意 throw 值 → 诊断文本。 */
-const messageOf = (error: unknown): string => error instanceof Error ? error.message : String(error)
-
-/** 未知值的对象视图（会话事件 / 报告 JSON 收窄只此一处）。 */
-const asRecord = (value: unknown): Record<string, unknown> | null =>
-  value !== null && typeof value === 'object' ? value as Record<string, unknown> : null
-
-/** 读一个未知值的字段（非对象 → undefined）。 */
-const recordFieldOf = (value: unknown, field: string): unknown => {
-  const record = asRecord(value)
-  return record === null ? undefined : record[field]
-}
-
-/** `session/create` 返回的会话 id（两种既有形态：`id` / `sessionId`）。 */
-function sessionIdOf(value: unknown): string | null {
-  const id = recordFieldOf(value, 'id')
-  if (typeof id === 'string') return id
-  const sessionId = recordFieldOf(value, 'sessionId')
-  return typeof sessionId === 'string' ? sessionId : null
-}
-
-/** `--<name> <value>` 的值（缺席/无值 → fallback）。 */
-function arg(name: string): string | undefined
-function arg(name: string, fallback: string): string
-function arg(name: string, fallback?: string): string | undefined {
-  const i = process.argv.indexOf(`--${name}`)
-  if (i === -1) return fallback
-  const value = process.argv[i + 1]
-  return value === undefined ? fallback : value
-}
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..')
 const OVERLAY = join(ROOT, 'tools', 'record', 'research.overlay.yml')
 const PACK = join(ROOT, 'packages', 'deep-research-pack')
-let PORT = Number(arg('port', '3120'))
+let PORT = Number(argvValue('port', '3120'))
 let runOpts: ReturnType<typeof parseProbeRunOptions>
 try { runOpts = parseProbeRunOptions(process.argv) }
-catch (err) { console.error(`wave-execution-probe: ${messageOf(err)}`); process.exit(2) }
-const ROLE = arg('role', 'research-wave')
+catch (err) { console.error(`wave-execution-probe: ${errorMessageOf(err)}`); process.exit(2) }
+const ROLE = argvValue('role', 'research-wave')
 const KEEP = process.argv.includes('--keep')
 const BOOT_TIMEOUT_MS = 180_000
 const TURN_TIMEOUT_MS = 300_000
@@ -157,7 +129,7 @@ const PROMPT = `这是一次 wave 执行探针，不是完整研究 run：只跑
 
 /** RPC 失败体的 `result.error.message`（非该形状 → null，由调用方 JSON 兜底）。 */
 const rpcErrorMessageOf = (body: unknown): string | null => {
-  const message = recordFieldOf(recordFieldOf(recordFieldOf(body, 'result'), 'error'), 'message')
+  const message = fieldOf(fieldOf(fieldOf(body, 'result'), 'error'), 'message')
   if (typeof message === 'string') return message
   if (message === undefined || message === null) return null
   if (typeof message === 'number' || typeof message === 'boolean' || typeof message === 'bigint') return String(message)
@@ -213,7 +185,7 @@ const runTrial = async (runIndex: number): Promise<WaveTrialOutcome> => {
     const base = `http://127.0.0.1:${String(PORT)}`
     const cookie = await authenticate(base, booted.token)
     const created = await rpc(base, cookie, 'session/create', { request: { cwd: BUNDLE, agentPreset: ROLE } })
-    sessionId = sessionIdOf(created)
+    sessionId = sessionIdOfCreated(created)
     if (sessionId === null) throw new Error('无会话 id')
     console.log(`  session=${sessionId}`)
     await rpc(base, cookie, 'session/prompt', {
@@ -223,7 +195,7 @@ const runTrial = async (runIndex: number): Promise<WaveTrialOutcome> => {
     try {
       await waitFor(sessionId, 'WAVE_PROBE_RESULT', line => line.includes('"type":"assistant/message"') && line.includes('WAVE_PROBE_RESULT'))
     } catch (error) {
-      fail(messageOf(error))
+      fail(errorMessageOf(error))
     }
     await sleep(1000)
     const log = logLines(sessionId)
@@ -233,9 +205,9 @@ const runTrial = async (runIndex: number): Promise<WaveTrialOutcome> => {
     for (const line of log) {
       if (!line.includes('"type":"request/header"')) continue
       const e = parse(line)
-      const tools = recordFieldOf(recordFieldOf(recordFieldOf(e, 'data'), 'header'), 'tools')
+      const tools = fieldOf(fieldOf(fieldOf(e, 'data'), 'header'), 'tools')
       if (Array.isArray(tools)) {
-        headerTools = tools.map(t => recordFieldOf(t, 'name')).filter((name): name is string => typeof name === 'string')
+        headerTools = tools.map(t => fieldOf(t, 'name')).filter((name): name is string => typeof name === 'string')
         break
       }
     }
@@ -253,8 +225,8 @@ const runTrial = async (runIndex: number): Promise<WaveTrialOutcome> => {
     else {
       let report: unknown = null
       try { report = JSON.parse(readFileSync(REPORT, 'utf8')) } catch { /* handled below */ }
-      const reportRecord = asRecord(report)
-      const c = asRecord(reportRecord?.counts) ?? {}
+      const reportRecord = objectOf(report)
+      const c = objectOf(reportRecord?.counts) ?? {}
       if (reportRecord?.requested === 1 && c.ok === 1 && reportRecord.stop_reason === 'completed') {
         pass(`C3 waves/W2.json requested=1 ok=1 stop_reason=completed（run_id=${String(reportRecord.run_id)}）`)
       } else {
@@ -275,7 +247,7 @@ const runTrial = async (runIndex: number): Promise<WaveTrialOutcome> => {
     for (const line of log) {
       if (!line.includes('"type":"tool-workflow/agent-start"')) continue
       const e = parse(line)
-      const rawChildId = recordFieldOf(recordFieldOf(e, 'data'), 'childId')
+      const rawChildId = fieldOf(fieldOf(e, 'data'), 'childId')
       childId = typeof rawChildId === 'string' ? rawChildId : null
       if (childId !== null) break
     }
@@ -359,6 +331,6 @@ const main = async () => {
 };
 
 main().catch((err: unknown) => {
-  console.error(`wave-execution-probe: ${messageOf(err)}`)
+  console.error(`wave-execution-probe: ${errorMessageOf(err)}`)
   process.exit(1)
 });

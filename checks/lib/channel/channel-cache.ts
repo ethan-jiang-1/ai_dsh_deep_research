@@ -15,6 +15,7 @@ import { createHash } from 'node:crypto'
 import { existsSync, mkdirSync, readdirSync, readFileSync, readlinkSync, renameSync, statSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { isMain } from '../shared/cli-entry.ts'
+import { isRecord } from '../shared/unknown-readers.ts'
 
 /** 目录遍历时跳过的噪声（不属于 pack 源内容）。 */
 const SKIP_DIRS = new Set(['node_modules', '.git'])
@@ -31,8 +32,6 @@ export interface PackEntry {
   link?: string
 }
 
-/** 值树 → 记录（非对象 = null）：缓存条目等外部 JSON 的收口。 */
-const isRecord = (value: unknown): value is Record<string, unknown> => value !== null && typeof value === 'object' && !Array.isArray(value)
 /** `unknown` 数组边界（避免 `Array.isArray` 的 `any[]` 收窄泄漏到返回值）。 */
 const isUnknownArray = (value: unknown): value is unknown[] => Array.isArray(value)
 

@@ -21,6 +21,7 @@
 // 纯函数：零 fs / 零子进程（存在性解析归消费门禁）。
 
 import { scanMarkdownFences } from '../../../packages/deep-research-pack/src/lib/shared/markdown-mask.ts'
+import { textOfStrict } from '../shared/unknown-readers.ts'
 
 /** 扫描 token：`kind` 决定消费面（doc-paths 收 path/label，call-surface 收 command）。 */
 export interface DocToken {
@@ -74,14 +75,6 @@ export const ASSERTION_CASES = Object.freeze([
   { case: 'doc-paths-note-retired-unregistered', owner: 'doc-paths', note: 'Note 现在时段引用退役根文件且簿未登记 → 红（搬家未登记与引用失效同一条红灯）' },
 ])
 
-/** 未类型化正文的字符串面：字符串直取；标量显式 String；对象按 JSON 序列化（不落 `[object Object]`）。 */
-function textOf(value: unknown): string {
-  if (typeof value === 'string') return value
-  if (value === null || value === undefined) return ''
-  if (typeof value === 'number' || typeof value === 'boolean' || typeof value === 'bigint') return String(value)
-  return JSON.stringify(value)
-}
-
 /** 行首缩进宽度（`match` 的 null 只可能来自非字符串行，按 0 处理）。 */
 function leadingIndentOf(line: string): number {
   const m = line.match(/^\s*/)
@@ -100,7 +93,7 @@ const HISTORY_DATELIKE = /\d{4}-\d{2}-\d{2}|实施记录|毕业记录|执行记�
  */
 export function presentTenseLines(text: unknown): Set<number> {
   const keep = new Set<number>()
-  const raw = textOf(text).replace(/\r\n?/g, '\n')
+  const raw = textOfStrict(text).replace(/\r\n?/g, '\n')
   const fences = scanMarkdownFences(raw)
   let inHistory = false
   for (const [i, line] of raw.split('\n').entries()) {
@@ -175,7 +168,7 @@ export function retiredRootHint(path: string): string {
 
 /** shell 围栏判定：无语言标记或 shell 系语言才算调用/路径清单面（json/text/yaml 是示例面）。 */
 export function isShellFence(info: unknown): boolean {
-  const lang = textOf(info).trim().toLowerCase().split(/\s+/)[0] ?? ''
+  const lang = textOfStrict(info).trim().toLowerCase().split(/\s+/)[0] ?? ''
   return lang === '' || ['sh', 'bash', 'shell', 'zsh', 'console', 'shell-session', 'fish'].includes(lang)
 }
 
@@ -207,7 +200,7 @@ export function commandPathsOf(line: unknown): { command: string, paths: string[
  * 只认「命令词 + 后续 token」的形态，不要求行首。
  */
 export function commandPathsAnywhere(text: unknown): string[] {
-  const line = textOf(text)
+  const line = textOfStrict(text)
   const hasCommand = new RegExp(`(?:^|[\\s：:，,（(\\x60])(?:${COMMAND_WORDS})\\s+`).test(line)
   if (!hasCommand) return []
   return [...line.matchAll(PATH_IN_TEXT)].map(m => cleanPath(m[1] ?? ''))
@@ -228,7 +221,7 @@ const isPurePathLine = (line: string): string | null => {
  */
 export function scanDocument(text: unknown): DocToken[] {
   const out: DocToken[] = []
-  const raw = textOf(text).replace(/\r\n?/g, '\n')
+  const raw = textOfStrict(text).replace(/\r\n?/g, '\n')
   const lines = raw.split('\n')
   const fences = scanMarkdownFences(raw)
   for (const [index, line] of lines.entries()) {
@@ -303,7 +296,7 @@ export function scanDocument(text: unknown): DocToken[] {
  */
 export function scanCiCommands(text: unknown): DocToken[] {
   const out: DocToken[] = []
-  const lines = textOf(text).split('\n')
+  const lines = textOfStrict(text).split('\n')
   let blockIndent = null
   for (const [index, line] of lines.entries()) {
     const at = index + 1

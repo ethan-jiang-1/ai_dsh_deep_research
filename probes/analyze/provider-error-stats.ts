@@ -17,32 +17,25 @@
 //
 // 用法：source tools/env.sh && node probes/analyze/provider-error-stats.ts [--days 30] [--group <子串>] [--json]
 // 退出码：0 = 正常输出（有没有错不是本工具的判据）/ 2 = 用法或前置错
-import { join, resolve } from 'node:path'
+import { join } from 'node:path'
+import { requireEnvHome } from '../../checks/lib/shared/env.ts'
 import { readSessionText, sessionLogsSince } from '../../checks/lib/shared/session-log.ts'
 import { defaultGroupSubstring } from '../../checks/lib/shared/workspace-root.ts'
 import { turnEndErrorsOf, tallyTurnEndErrors, retryEventsOf, type TurnEndError, type RetryEvent } from '../../checks/lib/analyze/provider-errors.ts'
+import { argvValue } from '../../checks/lib/shared/cli-entry.ts'
 
-const arg = (name: string, fallback: string): string | undefined => {
-  const i = process.argv.indexOf(`--${name}`)
-  return i === -1 ? fallback : process.argv[i + 1]
-};
-const DAYS = Number(arg('days', '30'))
-const GROUP = arg('group', defaultGroupSubstring() ?? 'research-workspace')
+const DAYS = Number(argvValue('days', '30'))
+const GROUP = argvValue('group', defaultGroupSubstring() ?? 'research-workspace')
 const JSON_OUT = process.argv.includes('--json')
 
-const home = process.env.DSH_HOME ? resolve(process.env.DSH_HOME) : null
-if (home === null) {
-  console.error('provider-error-stats: 未 source tools/env.sh（DSH_HOME 缺席）——先 source 再跑')
-  process.exit(2)
-}
+const home = requireEnvHome('provider-error-stats')
 const sessionsRoot = join(home, 'sessions')
 
 const perSession: Array<{ sessionId: string, when: string, errors: TurnEndError[] }> = []
 const unreadable: string[] = []
 const allRetries: Array<RetryEvent & { sessionId: string, when: string }> = []
-// exactOptionalPropertyTypes：`group` 缺省（flag 无值）时按“不筛”处理，与旧行为一致。
-const sinceOpts: { days?: number, group?: string } = { days: DAYS }
-if (GROUP !== undefined) sinceOpts.group = GROUP
+// `--group` 缺省值 = research-workspace（argvValue 保证非 undefined），直接进筛选项。
+const sinceOpts: { days?: number, group?: string } = { days: DAYS, group: GROUP }
 for (const { sessionId, logPath, mtimeMs } of sessionLogsSince(sessionsRoot, sinceOpts)) {
   const text = readSessionText(logPath)
   // 不可读 ≠ 无错误：坏帧显式记档（偏"数据缺失"方向，不静默当 0 次）

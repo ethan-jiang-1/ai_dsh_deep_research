@@ -6,6 +6,8 @@
 // 上游只读、本仓修不了（BUG-022）：能做的是**可复跑地数**它、并让恢复程序有据可依。
 // 消费方 = `probes/analyze/provider-error-stats.ts`（跨场分布）与 keyless 契约测试。
 
+import { isRecord } from '../shared/unknown-readers.ts'
+
 /** 被错误终结的回合（`turn/end` + `reason.kind === 'error'`），按出现序。 */
 export interface TurnEndError {
   seq: number | null
@@ -27,11 +29,6 @@ export interface RetryEvent {
 export interface ErrorTallyRow {
   key: string
   count: number
-}
-
-/** 日志行解析后的对象守卫：JSON 行形状不可信，只做结构判定，不猜字段。 */
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
 
 /**

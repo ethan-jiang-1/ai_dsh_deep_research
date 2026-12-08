@@ -28,14 +28,10 @@ import { claimPolicyOf } from '../lib/gates/protocol-core.ts'
 import { lightClaimsProblems } from '../lib/gates/verdict-audit-core.ts'
 import { buildDelivered, buildManifest, corpusRootLabel, renderAcceptance, repairReceiptPaths, sha256Text, shouldWriteReceipts, withManualEvidence } from '../lib/shared/run-receipt.ts'
 import { readZstdText } from '../lib/shared/zstd-read.ts'
+import { objectOf, textOfStringOrEmpty } from '../lib/shared/unknown-readers.ts'
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..')
 const argv = process.argv.slice(2)
-/** 外部 JSON 边界：只认对象，其余（null/原始值）= 缺席。 */
-const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null
-const recordOf = (value: unknown): Record<string, unknown> | null => (isRecord(value) ? value : null)
-/** 单值取字符串（非字符串 = 空串）。 */
-const textOf = (value: unknown): string => (typeof value === 'string' ? value : '')
 const opt = (name: string, fallback?: string): string | undefined => {
   const i = argv.indexOf(name)
   return i >= 0 && argv[i + 1] !== undefined ? argv[i + 1] : fallback
@@ -109,8 +105,8 @@ const readLog = (p: string): string => {
 // 协议 gates 策略（BUG-273）：claim_verification=off 或 critic ∉ {claim,both} 时跳过 claim 裁决，
 // 但必须有显式 approval_basis 解释豁免；否则 fail-loud。
 let protocolGates: Record<string, unknown> | null = null
-try { protocolGates = recordOf(JSON.parse(readFileSync(join(bundle, 'protocol.json'), 'utf8'))) } catch { protocolGates = null }
-const protocolGatesDecl = recordOf(protocolGates?.gates)
+try { protocolGates = objectOf(JSON.parse(readFileSync(join(bundle, 'protocol.json'), 'utf8'))) } catch { protocolGates = null }
+const protocolGatesDecl = objectOf(protocolGates?.gates)
 const claimPolicy = protocolGates === null ? 'full' : claimPolicyOf(protocolGates.gates)
 const verifyClaims = claimPolicy === 'full'
 const claimsRequired = claimPolicy === 'claims'
@@ -135,7 +131,7 @@ if (claimsRequired) {
   }
 }
 if (!verifyClaims || !requireReview) {
-  const basis = textOf(protocolGates?.approval_basis).trim()
+  const basis = textOfStringOrEmpty(protocolGates?.approval_basis).trim()
   if (basis === '') {
     console.error('run-accept: RED——protocol.gates 声明跳过 claim 验证（claim_verification=off 或 critic ∉ {claim,both}），但 approval_basis 为空；补批准依据再跑')
     process.exit(1)

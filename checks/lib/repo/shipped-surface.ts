@@ -23,6 +23,7 @@
 // 是显式维护者语境，只约束用户段。
 
 import { posix } from 'node:path'
+import { textOfStrict } from '../shared/unknown-readers.ts'
 
 /** 无自然语言歧义的开发根：出现 `<root>/`（含裸根）即 dev 引用。 */
 export const FREE_DEV_ROOTS = Object.freeze(['checks', 'tests', 'tools', 'probes', '_backlog', '_dist', '.agents', 'src', 'packages'])
@@ -82,18 +83,10 @@ const tokenIsDevRef = (token: string): boolean => {
   return (ambiguous !== undefined && ambiguous.test(rest)) || /^[A-Za-z0-9_-]+\.(?:md|json|mjs|ts|sh)$/.test(rest)
 }
 
-/** 未类型化正文的字符串读法：字符串直取，标量按字面量，对象按 JSON（绝不落 `[object Object]`）。 */
-function textOf(value: unknown): string {
-  if (typeof value === 'string') return value
-  if (value === null || value === undefined) return ''
-  if (typeof value === 'number' || typeof value === 'boolean' || typeof value === 'bigint') return String(value)
-  return JSON.stringify(value)
-}
-
 /** 一段随包文本里的 dev 引用（[{ line: 1-based, ref }]，ref 已归一）。 */
 export function devRefsOf(text: unknown): Array<{ line: number, ref: string }> {
   const out: Array<{ line: number, ref: string }> = []
-  for (const [index, line0] of textOf(text).split('\n').entries()) {
+  for (const [index, line0] of textOfStrict(text).split('\n').entries()) {
     // 绝对 URL 是外部导航（模型/用户点开的是浏览器），不按包内路径判。
     const line = line0.replace(/https?:\/\/\S+/g, ' ').replace(/\\/g, '/')
     const seen = new Set<string>()
@@ -124,7 +117,7 @@ export function shippedTextIssues(files: readonly ShippedTextFile[]): string[] {
 
 /** README 用户段（`<details>` 折叠区之外）不得出现开发命令；维护者折叠段是显式例外。 */
 export function readmeUserSectionIssues(text: unknown): string[] {
-  const withoutFolds = textOf(text).replace(/<details>[\s\S]*?<\/details>/g, block => block.replace(/[^\n]/g, ' '))
+  const withoutFolds = textOfStrict(text).replace(/<details>[\s\S]*?<\/details>/g, block => block.replace(/[^\n]/g, ' '))
   const issues: string[] = []
   for (const { line, ref } of devRefsOf(withoutFolds)) issues.push(`README 用户段引用开发面 ${ref}（第 ${line} 行）`)
   const COMMAND = /(?:^|[\s`(（])(?:pnpm\s+(?:install|add|remove|exec|dlx|run|test|verify|build|pack|publish|link|unlink|update|why|list|outdated|store|env|config|setup)\b|npm\s+pack\b|node\s+(?:checks|tests|tools)\/|source\s+tools\/)/

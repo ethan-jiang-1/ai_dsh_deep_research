@@ -22,6 +22,8 @@ import { fileURLToPath } from 'node:url'
 import { presetRoles, workerPresets } from '../lib/shared/roles.ts'
 import { reclaimPort } from '../lib/harness/port-reclaim.ts'
 import { assertVendorArtifacts, ARTIFACT_REMEDY } from '../lib/harness/vendor-artifacts.ts'
+import { arrayOf } from '../lib/shared/unknown-readers.ts'
+import { argvValue } from '../lib/shared/cli-entry.ts'
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..')
 const PACK = join(ROOT, 'packages', 'deep-research-pack')
@@ -31,34 +33,30 @@ const ROLES = presetRoles(ROOT)
 const WORKERS = workerPresets(ROOT)
 const OVERLAY = join(ROOT, 'tools', 'record', 'research.overlay.yml')
 
-/** 值树 → 记录（非对象 = null）：读 RPC 失败体等外部 JSON 用。 */
+/** 值树 → 记录（非对象 = null）：读 RPC 失败体等外部 JSON 用。
+ *  保留本地实现（不换 unknown-readers.recordOf）：返回 `Object.fromEntries` 浅拷贝而非原对象引用，换正本会改对象身份。 */
 const asRecord = (value: unknown): Record<string, unknown> | null => (
   value !== null && typeof value === 'object' && !Array.isArray(value) ? Object.fromEntries(Object.entries(value)) : null
 )
 
-/** unknown → 文本：字符串原样，其余走 JSON 序列化（不用 `[object Object]` 隐式转换）。 */
+/** unknown → 文本：字符串原样，其余走 JSON 序列化（不用 `[object Object]` 隐式转换）。
+ *  保留本地实现（不换 unknown-readers.textOf）：JSON null 落成 `'null'`（正本 null → 空串），换正本会改输出。 */
 const textOf = (value: unknown): string => (typeof value === 'string' ? value : JSON.stringify(value) || '')
 
-/** 外部 JSON 字段读取（非对象 / 缺键 = undefined；对 unknown 与 `{}` 同判）。 */
+/** 外部 JSON 字段读取（非对象 / 缺键 = undefined；对 unknown 与 `{}` 同判）。
+ *  保留本地实现（不换 unknown-readers.fieldOf）：本地允许数组作 holder（`key in` 判定），正本对数组一律 undefined。 */
 const fieldOf = (value: unknown, key: string): unknown => (
   value !== null && typeof value === 'object' && key in value ? Reflect.get(value, key) : undefined
 )
 
-/** 数组字段收口（非数组 = 空数组，同 `?? []` 的读法）。 */
-const arrayOf = (value: unknown): unknown[] => (Array.isArray(value) ? value : [])
 
 /** 严格 true 判据（非 boolean 或 false 一律 false——JSON 里的 "true"/1 不算）。 */
 const isTrue = (value: unknown): boolean => typeof value === 'boolean' && value
 
-/** 取 `--<name> <value>` 的值（缺席 / 位于 argv 末尾 = fallback）。 */
-const arg = (name: string, fallback: string): string => {
-  const i = process.argv.indexOf(`--${name}`)
-  return i === -1 ? fallback : process.argv[i + 1] ?? fallback
-};
-const PORT = Number(arg('port', '3099'))
+const PORT = Number(argvValue('port', '3099'))
 // 双通道：默认 = 源码域（web 出厂 profile + overlay 指向本仓 presets 源码）；
 // --profile <name> --no-patch = 安装域（plugin add 过的 profile，走已装 pack 的正式路径）。
-const PROFILE = arg('profile', 'web')
+const PROFILE = argvValue('profile', 'web')
 const NO_PATCH = process.argv.includes('--no-patch')
 const BOOT_TIMEOUT_MS = 120_000
 // 请求预算（company@59551f2 release.entry 实证值）：RPC/boot 页 fetch 挂死不拖垮整个冒烟。

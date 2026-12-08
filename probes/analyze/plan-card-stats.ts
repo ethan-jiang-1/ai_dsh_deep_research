@@ -18,26 +18,18 @@
 //
 // 用法：source tools/env.sh && node probes/analyze/plan-card-stats.ts [--days 30] [--group <子串>] [--json]
 // 退出码：0 = 正常输出（超限与否不是本工具的判据）/ 2 = 用法或前置错（未 source tools/env.sh）
-import { join, resolve } from 'node:path'
+import { join } from 'node:path'
+import { requireEnvHome } from '../../checks/lib/shared/env.ts'
 import { readSessionText, sessionLogsSince } from '../../checks/lib/shared/session-log.ts'
 import { defaultGroupSubstring } from '../../checks/lib/shared/workspace-root.ts'
 import { planCardsOf, PLAN_CARD_LIMIT } from '../../checks/lib/shared/plan-card.ts'
+import { argvValue } from '../../checks/lib/shared/cli-entry.ts'
 
-function arg(name: string, fallback: string): string
-function arg(name: string, fallback?: string): string | undefined
-function arg(name: string, fallback?: string): string | undefined {
-  const i = process.argv.indexOf(`--${name}`)
-  return i === -1 ? fallback : process.argv[i + 1]
-}
-const DAYS = Number(arg('days', '30'))
-const GROUP = arg('group', defaultGroupSubstring() ?? 'research-workspace')
+const DAYS = Number(argvValue('days', '30'))
+const GROUP = argvValue('group', defaultGroupSubstring() ?? 'research-workspace')
 const JSON_OUT = process.argv.includes('--json')
 
-const home = process.env.DSH_HOME ? resolve(process.env.DSH_HOME) : null
-if (home === null) {
-  console.error('plan-card-stats: 未 source tools/env.sh（DSH_HOME 缺席）——先 source 再跑')
-  process.exit(2)
-}
+const home = requireEnvHome('plan-card-stats')
 const sessionsRoot = join(home, 'sessions')
 
 const rows = []

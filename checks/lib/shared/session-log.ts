@@ -26,7 +26,8 @@ function errorCodeOf(error: unknown): string | undefined {
   return typeof error.code === 'string' ? error.code : undefined
 }
 
-/** 事件最小可读视图：JSONL 解析结果按 unknown 收口，消费者各自一次形状收窄。 */
+/** 事件最小可读视图：JSONL 解析结果按 unknown 收口，消费者各自一次形状收窄。
+ *  非 shared recordOf：数组也按记录收（只判 `typeof object`），shared 版排除数组。 */
 const asRecord = (value: unknown): Record<string, unknown> | null =>
   value !== null && typeof value === 'object' ? value as Record<string, unknown> : null
 
@@ -89,6 +90,78 @@ export function readSessionTextOf(sessionsRoot: string, sessionId: string): stri
   if (dir === null) return ''
   const logPath = resolveSessionLog(dir)
   return logPath === null ? '' : (readSessionText(logPath) ?? '')
+}
+
+/** `waitForSessionLine` 的入参：谓词 + 轮询节奏 + 各壳诊断（超时消息逐字保形，不在此发明口径）。 */
+export interface WaitForSessionLineOptions {
+  /** 按会话 id 读日志（`readSessionTextOf` 绑定 sessionsRoot 后的函数；每次轮询重读）。 */
+  readonly readLog: (sessionId: string) => string
+  readonly sessionId: string
+  readonly predicate: (line: string) => boolean
+  /** 轮询总预算（毫秒）。 */
+  readonly timeoutMs: number
+  /** 轮询间隔（毫秒）。 */
+  readonly pollMs: number
+  /** 超时抛出的错误消息（逐壳保形：l4-lite 与 discipline-probe 的留档提示不同）。 */
+  readonly timeoutMessage: string
+  /** 命中行 → 返回给调用方的值；缺省原行（l4-lite 用 label+seq 播报，discipline-probe 原文留档）。 */
+  readonly hitOf?: ((line: string) => string) | undefined
+}
+
+/**
+ * 轮询一场会话的日志直到谓词命中一行（会话日志即真相：append-only，重读即自动等待新事件）。
+ * 收敛自 l4-lite 与 discipline-probe 逐行相同的轮询循环；超时抛错由调用方收口成断言红。
+ * 为什么放这里：目录发现/代际选择/解码/会话读取的正本都在本模块，轮询只是同一条读链的节奏包装。
+ * @param options reader / 会话 id / 谓词 / 轮询节奏 / 超时消息 / 命中格式。
+ * @returns 命中行，或 `hitOf` 加工后的值。
+ */
+export async function waitForSessionLine(options: WaitForSessionLineOptions): Promise<string> {
+  const { readLog, sessionId, predicate, timeoutMs, pollMs, timeoutMessage, hitOf } = options
+  const deadline = Date.now() + timeoutMs
+  while (Date.now() < deadline) {
+    await new Promise<void>(done => { setTimeout(done, pollMs) })
+    for (const line of readLog(sessionId).split('\n')) {
+      if (predicate(line)) return hitOf === undefined ? line : hitOf(line)
+    }
+  }
+  throw new Error(timeoutMessage)
+}
+
+/** `createSessionLogWaiter` 的入参：等待节奏 + 各壳诊断（文案/播报格式逐壳注入，不在此发明口径）。 */
+export interface SessionLogWaiterOptions {
+  /** 轮询总预算（毫秒）。 */
+  readonly timeoutMs: number
+  /** 轮询间隔（毫秒）。 */
+  readonly pollMs: number
+  /** label → 超时消息（l4-lite 与 discipline-probe 的文案不同，逐字保形）。 */
+  readonly timeoutMessageOf: (label: string) => string
+  /** `(label, 命中行)` → 返回给调用方的值；缺省原行。 */
+  readonly hitOf?: ((label: string, line: string) => string) | undefined
+}
+
+/**
+ * 绑定一场会话日志的 waiter：`<sessionsRoot>/<sessionId>` 的 canonical 日志 + 轮询节奏一次绑好，
+ * 调用方只剩 `(sessionId, label, predicate)`。收敛 l4-lite 与 discipline-probe 的同一段外层
+ * （会话日志读取 + 等待节奏），超时文案与命中播报格式仍按壳注入。
+ * @param sessionsRoot `$DSH_HOME/sessions`。
+ * @param options 轮询节奏 + 消息/格式工厂。
+ * @returns `waitFor(sessionId, label, predicate)`。
+ */
+export function createSessionLogWaiter(
+  sessionsRoot: string,
+  options: SessionLogWaiterOptions,
+): (sessionId: string, label: string, predicate: (line: string) => boolean) => Promise<string> {
+  const readLog = (sessionId: string): string => readSessionTextOf(sessionsRoot, sessionId)
+  const hitOf = options.hitOf
+  return (sessionId, label, predicate) => waitForSessionLine({
+    readLog,
+    sessionId,
+    predicate,
+    timeoutMs: options.timeoutMs,
+    pollMs: options.pollMs,
+    timeoutMessage: options.timeoutMessageOf(label),
+    hitOf: hitOf === undefined ? undefined : (line: string) => hitOf(label, line),
+  })
 }
 
 /** 一场会话的物理日志落点（`logPath` 已解析到 canonical 代际）。 */

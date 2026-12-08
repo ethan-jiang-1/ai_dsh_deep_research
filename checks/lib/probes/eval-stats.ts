@@ -7,6 +7,8 @@
 //   4. 条件负翻转率 `computeConditionalNfr(baselineCases, candidateCases)`——分母严格锁死 M_old，
 //      强校验 case_id 全集一致且零重复（单实例 M_old=1 翻转 → 1.0，不准用总题数稀释）。
 
+import { isRecord } from '../shared/unknown-readers.ts'
+
 /**
  * 严格校验非负安全整数（拒绝布尔值、NaN、Infinity、小数与负数）。
  */
@@ -154,10 +156,6 @@ export interface EvalCaseOutcome {
   readonly case_id?: unknown
   readonly pass?: unknown
 }
-
-/** 用例行形状守卫（数组外一律判非对象：渲染期 JSON 不可信）。 */
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  value !== null && typeof value === 'object' && !Array.isArray(value)
 
 /**
  * 校验单组 case 列表并归一化 `{ case_id -> boolean }` 映射（拒绝空 case_id、重复与非布尔）。

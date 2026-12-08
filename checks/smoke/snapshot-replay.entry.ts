@@ -15,7 +15,8 @@ import { tmpdir } from 'node:os'
 import { fileURLToPath } from 'node:url'
 import { randomUUID } from 'node:crypto'
 import { scrubbedEnv } from '../lib/shared/env.ts'
-import { authenticate, bootWeb } from '../lib/shared/web-harness.ts'
+import { fieldOf, isRecord, textOfString } from '../lib/shared/unknown-readers.ts'
+import { authenticate, bootWeb, postClientRequest } from '../lib/shared/web-harness.ts'
 import { presetRoles } from '../lib/shared/roles.ts'
 import { loadReplayScene, discoverReplayFaces } from '../lib/harness/replay-scene.ts'
 import { researchWorkspaceGroup, projectKey } from '../lib/shared/session-log.ts'
@@ -31,6 +32,7 @@ import { resolveSnapshotMode } from '../lib/harness/snapshot-mode.ts'
 import { pickFreePort } from '../lib/harness/port-reclaim.ts'
 import { bootOnFreePort, type PortRetryInfo } from '../lib/shared/boot-port.ts'
 import { parsePort } from '../lib/shared/port.ts'
+import { argvValue } from '../lib/shared/cli-entry.ts'
 
 /** fixture/live 事件行（JSON 行；读入口只认对象，字段按需收窄）。 */
 type FixtureLine = Record<string, unknown>
@@ -64,12 +66,6 @@ interface ConsoleMessageLike {
   text(): string
 }
 
-/** JSON 形状守卫（页面事件/日志载荷都不可信：只做结构判定）。 */
-const isRecord = (value: unknown): value is Record<string, unknown> => value !== null && typeof value === 'object' && !Array.isArray(value)
-/** 外部 JSON 字段读取（非对象 / 缺键 = undefined；逐层收窄，不 cast）。 */
-const fieldOf = (value: unknown, key: string): unknown => (isRecord(value) ? value[key] : undefined)
-/** 字符串面（非字符串 = undefined）。 */
-const textOf = (value: unknown): string | undefined => (typeof value === 'string' ? value : undefined)
 /** 内容块数组里的 text 段拼接（非数组 = 空串；只认 `{type:'text', text:string}` 块）。 */
 const textBlocksOf = (blocks: unknown): string => {
   if (!Array.isArray(blocks)) return ''
@@ -101,24 +97,19 @@ interface PageLike {
 }
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..')
-const argvOf = (i: number): string | undefined => process.argv[i + 1]
-const arg = (name: string, fallback?: string | null): string | null | undefined => {
-  const i = process.argv.indexOf(`--${name}`)
-  return i === -1 ? fallback : argvOf(i)
-};
-const PORT_ARG = arg('port', null)
+const PORT_ARG = argvValue('port', null)
 const parsedPort = PORT_ARG === null ? null : parsePort(PORT_ARG)
 if (parsedPort !== null && !parsedPort.ok) { console.error(`snapshot-replay.entry: --port ${parsedPort.error}`); process.exit(2) }
 const EXPLICIT_PORT = parsedPort === null ? null : parsedPort.port
 let PORT = EXPLICIT_PORT === null ? await pickFreePort() : EXPLICIT_PORT
 if (PORT === null) { console.error('snapshot-replay.entry: 找不到空闲端口'); process.exit(2) }
-const ONLY = arg('scenario') // --scenario <id> 单场景跑（红证定向/迭代用；缺省全场景）
-const FACE_ONLY = arg('face') // --face <name> 定向单场景集（全名）；缺省 = 发现全部场景集逐场景跑
+const ONLY = argvValue('scenario') // --scenario <id> 单场景跑（红证定向/迭代用；缺省全场景）
+const FACE_ONLY = argvValue('face') // --face <name> 定向单场景集（全名）；缺省 = 发现全部场景集逐场景跑
 let snapshotMode
 try { snapshotMode = resolveSnapshotMode({ argv: process.argv, env: process.env }) }
 catch (error) { console.error(`snapshot-replay.entry: ${errorMessageOf(error)}`); process.exit(2) }
 const { updateExpected: UPDATE_EXPECTED, updateWorkspaceExpected: UPDATE_WORKSPACE, refreshSidecars: REFRESH_SIDECARS, why: WHY }: { updateExpected: boolean, updateWorkspaceExpected: boolean, refreshSidecars: boolean, why: string | null } = snapshotMode
-const LAYERS = (arg('layers', 'a,b,c') ?? '').split(',').map(item => item.trim().toLowerCase()).filter(item => item !== '')
+const LAYERS = argvValue('layers', 'a,b,c').split(',').map(item => item.trim().toLowerCase()).filter(item => item !== '')
 if (LAYERS.length === 0 || LAYERS.some(layer => !['a', 'b', 'c'].includes(layer))) {
   console.error('snapshot-replay.entry: --layers 只接受 a,b,c 的非空子集（CI 用 a,b 砍掉 chromium 渲染层）')
   process.exit(2)
@@ -148,9 +139,9 @@ if (!existsSync(OFFLINE_PRELOAD)) {
 // 发现 + 全部场景集声明先校验后跑（坏声明 = 前置缺席 = exit 2，不在半路上才爆）。
 // exactOptionalPropertyTypes：缺省值不进对象字面量（`{ only: undefined }` 不等于"未指定"）。
 const faceOptions: { only?: string } = {}
-if (FACE_ONLY !== null && FACE_ONLY !== undefined) faceOptions.only = FACE_ONLY
+if (FACE_ONLY !== undefined) faceOptions.only = FACE_ONLY
 const sceneOptions: { only?: string } = {}
-if (ONLY !== null && ONLY !== undefined) sceneOptions.only = ONLY
+if (ONLY !== undefined) sceneOptions.only = ONLY
 let SCENES: Array<{ face: string, scene: ReturnType<typeof loadReplayScene> }>
 try {
   const faces = discoverReplayFaces(REPLAY_ROOT, faceOptions)
@@ -359,15 +350,10 @@ for (const { face, scene } of SCENES) {
     const cookie = await authenticate(base, token)
     let rpcId = 0
     const rpc = async (endpoint: string, args: unknown) => {
-        const response = await fetch(`${base}/api/${endpoint}`, {
-          method: 'POST',
-          headers: { 'content-type': 'application/json', cookie },
-          body: JSON.stringify({ type: 'client-request', rpcId: `snap-${++rpcId}`, method: endpoint, payload: { args } }),
-        })
-      const body: unknown = await response.json()
+      const body = await postClientRequest({ base, cookie, rpcId: ++rpcId, idPrefix: 'snap', endpoint, args })
       const result = fieldOf(body, 'result')
       if (fieldOf(result, 'ok') !== true) {
-        const message = textOf(fieldOf(fieldOf(result, 'error'), 'message')) ?? JSON.stringify(body).slice(0, 200)
+        const message = textOfString(fieldOf(fieldOf(result, 'error'), 'message')) ?? JSON.stringify(body).slice(0, 200)
         throw new Error(`${endpoint} 失败: ${message}`)
       }
       return fieldOf(result, 'value')

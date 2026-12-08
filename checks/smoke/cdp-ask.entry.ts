@@ -32,21 +32,15 @@ import { requireCredentials, scrubbedEnv } from '../lib/shared/env.ts'
 import { assertVendorArtifacts, ARTIFACT_REMEDY } from '../lib/harness/vendor-artifacts.ts'
 import { runStateOf } from '../lib/shared/run-state.ts'
 import { resolveSessionLog } from '../lib/shared/session-log.ts'
+import { isRecord } from '../lib/shared/unknown-readers.ts'
+import { argvValue } from '../lib/shared/cli-entry.ts'
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..')
-const arg = (name: string, fallback: string): string | undefined => {
-  const i = process.argv.indexOf(`--${name}`)
-  return i === -1 ? fallback : process.argv[i + 1]
-};
-const PORT = Number(arg('port', '3115'))
+const PORT = Number(argvValue('port', '3115'))
 const KEEP = process.argv.includes('--keep')
 const BASE = `http://127.0.0.1:${PORT}`
 const HOME = process.env.DSH_HOME ? resolve(process.env.DSH_HOME) : null
 const sleep = (ms: number) => new Promise<void>(done => { setTimeout(done, ms) })
-
-/** 普通对象收窄（HTTP 响应 / 探针 stdout 都是不可信 JSON）。 */
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === 'object' && value !== null && !Array.isArray(value)
 
 /** 不可信 JSON 的点路径读取：任一层不是对象 → undefined。 */
 const pathOf = (value: unknown, ...keys: string[]): unknown => {

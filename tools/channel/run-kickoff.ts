@@ -20,6 +20,7 @@ import { resolve, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { randomUUID } from 'node:crypto'
 import { resumeKickoff } from '../../checks/lib/channel/resume-kickoff.ts'
+import { fieldOf } from '../../checks/lib/shared/unknown-readers.ts'
 import { usageError } from '../../checks/lib/shared/cli-exit.ts'
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..')
@@ -48,10 +49,6 @@ const authRes = await fetch(`${base}/?token=${token}`, { redirect: 'manual' })
 const cookies = [...authRes.headers.getSetCookie()]
 if (cookies.length === 0) throw new Error('token 交换没拿到 cookie')
 const cookie = cookies.map(c => c.split(';')[0]).join('; ')
-
-/** 松取对象字段（RPC 载荷是 unknown；非对象 → undefined）。 */
-const fieldOf = (value: unknown, key: string): unknown =>
-  value !== null && typeof value === 'object' && !Array.isArray(value) ? (value as Record<string, unknown>)[key] : undefined
 
 let rpcId = 0
 const rpc = async (endpoint: string, args_: unknown) => {

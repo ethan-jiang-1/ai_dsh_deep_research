@@ -27,6 +27,8 @@ import { artifactFreshness, packInputRoots, packagedInputEntries } from '../lib/
 import { engineIssues, moduleLeakOf, pinnedDshBin } from '../lib/harness/clean-room.ts'
 import { peerNamesOf } from '../lib/harness/clean-room-policy.ts'
 import { insertedRowIdsOf, packSpecifiersOf } from '../lib/repo/shipped-surface.ts'
+import { isRecord } from '../lib/shared/unknown-readers.ts'
+import { createSmokeChecks } from '../lib/harness/smoke-checks.ts'
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..')
 const PACK = join(ROOT, 'packages', 'deep-research-pack')
@@ -39,11 +41,6 @@ interface LifecycleManifest {
   peerDependencies?: Readonly<Record<string, string>>
 }
 
-/** JSON 记录守卫（package.json / 探针输出不可信：只判顶层对象，字段逐项判）。 */
-function isRecordValue(value: unknown): value is Record<string, unknown> {
-  return value !== null && typeof value === 'object' && !Array.isArray(value)
-}
-
 /** 字符串数组判定（非数组/含非字符串元素 → false）。 */
 function isStringArray(value: unknown): value is readonly string[] {
   if (!Array.isArray(value)) return false
@@ -53,23 +50,23 @@ function isStringArray(value: unknown): value is readonly string[] {
 
 /** `JSON.parse(package.json)` → 生命周期面；形态不符 → null（调用方 NOT-RUN，fail-loud）。 */
 function lifecycleManifestOf(value: unknown): LifecycleManifest | null {
-  if (!isRecordValue(value)) return null
+  if (!isRecord(value)) return null
   const version: unknown = value.version
   if (typeof version !== 'string') return null
   const manifest: LifecycleManifest = { version }
   const engines: unknown = value.engines
   if (engines !== undefined) {
-    if (!isRecordValue(engines)) return null
+    if (!isRecord(engines)) return null
     const dshVersion: unknown = engines.dsh
     if (dshVersion !== undefined && typeof dshVersion !== 'string') return null
     manifest.engines = dshVersion === undefined ? {} : { dsh: dshVersion }
   }
   const dshSection: unknown = value.dsh
   if (dshSection !== undefined) {
-    if (!isRecordValue(dshSection)) return null
+    if (!isRecord(dshSection)) return null
     const bundle: unknown = dshSection.bundle
     if (bundle !== undefined) {
-      if (!isRecordValue(bundle)) return null
+      if (!isRecord(bundle)) return null
       const patch: unknown = bundle.patch
       if (patch === undefined) manifest.dsh = { bundle: {} }
       else if (isStringArray(patch)) manifest.dsh = { bundle: { patch } }
@@ -78,7 +75,7 @@ function lifecycleManifestOf(value: unknown): LifecycleManifest | null {
   }
   const peerDependencies: unknown = value.peerDependencies
   if (peerDependencies !== undefined) {
-    if (!isRecordValue(peerDependencies)) return null
+    if (!isRecord(peerDependencies)) return null
     const peers: Record<string, string> = {}
     for (const key of Object.keys(peerDependencies)) {
       const peerVersion: unknown = peerDependencies[key]
@@ -99,22 +96,18 @@ const EXPECTED_ROWS = insertedRowIdsOf(PACK_YAMLS)
 const globalDsh = process.argv.includes('--global-dsh')
 const dsh = process.env.DSH_BIN ?? (globalDsh ? 'dsh' : pinnedDshBin(ROOT))
 if (dsh === null) { console.error('lifecycle.entry: NOT-RUN — vendor 钉版 dsh 缺席（vendor/dsh 未初始化）；或用 --global-dsh / DSH_BIN 显式指定'); process.exit(2) }
-const failures: string[] = []
-const check = (name: string, ok: boolean, detail = ''): void => {
-  console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${ok || detail === '' ? '' : `\n      → ${detail}`}`)
-  if (!ok) failures.push(name)
-}
+const { check, finish } = createSmokeChecks({ label: 'lifecycle.entry', order: 'name-first' })
 const notRun = (reason: string): never => { console.error(`lifecycle.entry: NOT-RUN — ${reason}`); process.exit(2) }
 const tail = (r: { stdout?: string | null; stderr?: string | null }): string => `${r.stdout ?? ''}${r.stderr ?? ''}`.trim().split('\n').slice(-6).join('\n')
 
-/** 记录字段（非对象/字段缺席 → undefined）。 */
+/** 记录字段（非对象/字段缺席 → undefined）。非 shared fieldOf：数组也按对象读、用 `key in` 判存在，shared 版排除数组。 */
 const fieldOf = (value: unknown, key: string): unknown =>
   value !== null && typeof value === 'object' && key in value ? Reflect.get(value, key) : undefined
 
 /** 读 JSON 文件并收窄为记录（探针/清单 JSON；顶层非对象 = 本件 bug，fail-loud）。 */
 function readJsonRecord(path: string): Record<string, unknown> {
   const value: unknown = JSON.parse(readFileSync(path, 'utf8'))
-  if (!isRecordValue(value)) throw new TypeError(`lifecycle.entry: ${path} 顶层不是 JSON 对象`)
+  if (!isRecord(value)) throw new TypeError(`lifecycle.entry: ${path} 顶层不是 JSON 对象`)
   return value
 }
 
@@ -134,7 +127,7 @@ interface ApplyObservation {
 
 /** 观察记录守卫（calls 全字符串 + disposers 数字）。 */
 function isApplyObservation(value: unknown): value is ApplyObservation {
-  if (!isRecordValue(value)) return false
+  if (!isRecord(value)) return false
   const calls: unknown = value.calls
   const disposers: unknown = value.disposers
   if (!Array.isArray(calls)) return false
@@ -455,5 +448,4 @@ try {
   rmSync(probeDir, { recursive: true, force: true })
 }
 
-console.log(`\nlifecycle.entry: ${failures.length === 0 ? 'ALL PASS' : `${failures.length} FAIL`}`)
-process.exit(failures.length === 0 ? 0 : 1)
+finish()

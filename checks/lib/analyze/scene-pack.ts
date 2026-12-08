@@ -54,14 +54,17 @@ export type ExportSessionZipResult =
   | { ok: true, file: string, sessionId: string, bytes: number }
   | { ok: false, reason: string, sessionId?: string, status?: number }
 
-/** 未知值的对象视图（JSON 载荷收窄只此一处）。 */
+/** 未知值的对象视图（JSON 载荷收窄只此一处）。
+ *  保留本件实现（不复用 canonical `isRecord`）：这里数组也按对象视图返回，canonical 把数组判为 false。 */
 const asRecord = (value: unknown): Record<string, unknown> | null =>
   value !== null && typeof value === 'object' ? value as Record<string, unknown> : null
 
 /** catch 到的任意 throw 值 → 诊断文本。 */
 const messageOf = (error: unknown): string => error instanceof Error ? error.message : String(error)
 
-/** 未知 JSON 值 → 诊断文本（string 原样；其余 JSON 序列化，不可序列化退空串）。 */
+/** 未知 JSON 值 → 诊断文本（string 原样；其余 JSON 序列化，不可序列化退空串）。
+ *  保留本件实现（不复用 canonical `textOf`）：`null` 这里得到 `"null"`、不可序列化形态直接抛，
+ *  canonical 分别退空串与吞掉。 */
 const textOf = (value: unknown): string => {
   if (typeof value === 'string') return value
   const serialized: unknown = JSON.stringify(value)

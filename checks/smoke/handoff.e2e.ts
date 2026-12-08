@@ -17,14 +17,11 @@ import {
   REQUIRED_ENTRIES,
   SUBMODULE_PATH,
 } from '../../tools/release/export-handoff.ts'
+import { createSmokeChecks } from '../lib/harness/smoke-checks.ts'
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..')
 const OUT = mkdtempSync(join(tmpdir(), 'handoff.e2e-'))
-const failures: string[] = []
-const check = (ok: boolean, label: string, detail = ''): void => {
-  console.log(`${ok ? 'PASS' : 'FAIL'}  ${label}${ok || !detail ? '' : ` — ${detail}`}`)
-  if (!ok) failures.push(label)
-}
+const { check, finish } = createSmokeChecks({ label: 'handoff.e2e', order: 'ok-first' })
 
 try {
   // 边界判据的两向自检：runtime/ 一律禁入，fixtures 内同名样本放行。
@@ -73,9 +70,4 @@ try {
   rmSync(OUT, { recursive: true, force: true })
 }
 
-if (failures.length > 0) {
-  console.error(`handoff.e2e: ${failures.length} 项失败`)
-  process.exit(1)
-}
-console.log('handoff.e2e: ALL PASS')
-process.exit(0)
+finish()

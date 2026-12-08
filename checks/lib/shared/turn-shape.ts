@@ -7,7 +7,8 @@
 // 放在 run-state 里会把 pack .ts 的 import 闭包拖进 ②，把 run-driver 变成必须 tsx 才能跑；
 // 各写一份又违反"同一判据一个家"。故本文件只持有这一个零依赖谓词，run-state 原样再导出。
 
-/** 事件最小可读视图：JSONL 事件按 unknown 收口，这里只读 `type`。 */
+/** 事件最小可读视图：JSONL 事件按 unknown 收口，这里只读 `type`。
+ *  保留本件实现（不复用 canonical `isRecord`）：数组也按对象视图返回，canonical 把数组判为 false。 */
 const asRecord = (value: unknown): Record<string, unknown> | null =>
   value !== null && typeof value === 'object' ? value as Record<string, unknown> : null
 

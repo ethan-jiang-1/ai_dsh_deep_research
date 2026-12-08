@@ -50,6 +50,7 @@ import { clientArtifactRel } from '../../checks/lib/channel/mirror-sync.ts'
 import { collectPackEntries, packFingerprint, probeCacheHit, probeCacheKeyOf, probeSourceFingerprint, writeJsonAtomic } from '../../checks/lib/channel/channel-cache.ts'
 import { authenticate } from '../../checks/lib/shared/web-harness.ts'
 import { parsePort } from '../../checks/lib/shared/port.ts'
+import { isRecord } from '../../checks/lib/shared/unknown-readers.ts'
 
 
 export { guiUrlFromWebLog, runDriverVerdict }
@@ -57,9 +58,6 @@ export { guiUrlFromWebLog, runDriverVerdict }
 const errorMessageOf = (error: unknown): string => (error instanceof Error ? error.message : String(error))
 /** 依赖返回面的空值收窄（`string | null | undefined` 一网打尽，且不因依赖收紧成 `string | null` 而报无交集）。 */
 const isNil = (value: unknown): value is null | undefined => value === null || value === undefined
-/** plain object 守卫（JSON 面收窄用）。 */
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  value !== null && typeof value === 'object' && !Array.isArray(value)
 
 const ROOT = resolvePath(dirname(fileURLToPath(import.meta.url)), '../..')
 // 实例状态根：默认 runtime/smoke-workspace；多实例用 DSH_RUN_STATE_DIR 指向各自目录。
@@ -462,6 +460,17 @@ function persistVerdict(kind: 'up' | 'probe', payload: Record<string, unknown>, 
   return { dir, file, legacy }
 }
 
+/**
+ * NOT-RUN（漂移自愈未完成）：先落 verdict 现场，再打处方并按统一契约 exit 2。
+ * 两个自愈入口共用（复用分支与冷启动分支），文案差异由 head/tail 参数承担。
+ */
+function exitDriftNotRun(payload: Record<string, unknown>, message: { head: string, tail?: string }): never {
+  const saved = persistVerdict('up', payload)
+  console.error(`run-driver: NOT-RUN——${message.head}（${saved.dir}）${message.tail ?? ''}`)
+  console.log(JSON.stringify(payload, null, 2))
+  process.exit(2)
+}
+
 // ── 子命令 ─────────────────────────────────────────────────────────────────
 
 const ARGV = process.argv.slice(2)
@@ -612,10 +621,7 @@ if (state.alive) {
     if (!healed.ok) {
         const v = runDriverVerdict({ probe: {}, expectFace, drift })
       const payload = { url: state.url, port: state.port, ...v, driftDetail: drift.detail, rebuild: healed.blocked ? 'in-flight' : 'failed' }
-      const saved = persistVerdict('up', payload)
-      console.error(`run-driver: NOT-RUN——通道镜像漂移，自愈未完成（${saved.dir}）；当前页面不是当前代码。`)
-      console.log(JSON.stringify(payload, null, 2))
-      process.exit(2)
+      exitDriftNotRun(payload, { head: '通道镜像漂移，自愈未完成', tail: '；当前页面不是当前代码。' })
     }
       state = { url: healed.url, port: portOf(healed.url), pids: [], listening: true, alive: true }
     drift = { clean: true, detail: 'host 漂移自愈重建后 boot 漂移门绿（重建时已验）' }
@@ -649,10 +655,7 @@ if (state.alive) {
         const stale = { clean: false, detail: '通道已死 + 镜像漂移（自愈未完成）' }
       const v = runDriverVerdict({ probe: {}, expectFace, drift: stale })
       const payload = { url: null, port: Number(port), ...v, driftDetail: stale.detail }
-      const saved = persistVerdict('up', payload)
-      console.error(`run-driver: NOT-RUN——镜像漂移，自愈未完成（${saved.dir}）`)
-      console.log(JSON.stringify(payload, null, 2))
-      process.exit(2)
+      exitDriftNotRun(payload, { head: '镜像漂移，自愈未完成' })
     }
       state = { url: healed.url, port: portOf(healed.url), pids: [], listening: true, alive: true }
     drift = { clean: true, detail: 'host 漂移自愈重建后 boot 漂移门绿（重建时已验）' }

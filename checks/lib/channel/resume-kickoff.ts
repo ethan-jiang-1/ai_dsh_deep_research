@@ -18,6 +18,7 @@ import { parseAskQuestions, isDeliveryReviewCard } from './ask-drive.ts'
 import { attributionBundleOf, closingProvenanceRow, appendDecisionsRow } from '../shared/hitl-provenance.ts'
 import { askIndefiniteOf, bundleDirOf } from '../shared/run-state.ts'
 import { localDateStr } from '../shared/local-date.ts'
+import { isRecord } from '../shared/unknown-readers.ts'
 
 export const RESUME_POLL_ATTEMPTS = 8
 export const RESUME_POLL_MS = 3000
@@ -49,11 +50,6 @@ export interface ResumeKickoffResult {
   refused: boolean
   closing: { cardKey: string, bundleDir: string, slug: string } | null
   notices: string[]
-}
-
-/** 解析后的对象守卫（事件形状不可信：只做结构判定，不猜字段）。 */
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
 
 /** 缺省等待：真运行时 3s，测试注入 0。 */

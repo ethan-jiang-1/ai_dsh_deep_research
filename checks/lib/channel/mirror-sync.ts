@@ -15,6 +15,7 @@ import { isMain } from '../shared/cli-entry.ts'
 /** 非运行时文档文件（漂移只提示，不判红；同步无害）。 */
 const DOC_FILES = new Set(['README.md', 'README.zh.md', 'LICENSE'])
 
+// 保留本地版（不迁 `shared/unknown-readers.ts`）：本版把数组也当记录（canonical `recordOf` 排除数组），数组分支不同。
 /** JSON 载荷的最小可读视图（package.json 是 unknown，收窄只此处一次）。 */
 const asRecord = (value: unknown): Record<string, unknown> | null =>
   value !== null && typeof value === 'object' ? value as Record<string, unknown> : null

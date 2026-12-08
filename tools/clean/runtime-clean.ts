@@ -28,6 +28,7 @@ import {
   pruneDanglingWorkspaces,
   pruneOrphanSessionIds,
 } from '../../checks/lib/channel/runtime-clean-core.ts'
+import { fieldOf, isRecord } from '../../checks/lib/shared/unknown-readers.ts'
 
 /** 清理规划行（remove/keep 同形：路径 + 尺寸 + 最近 mtime + 判定理由）。 */
 type PlannedEntry = ReturnType<typeof planRuntimeCleanup>['remove'][number]
@@ -73,14 +74,6 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..')
 const RUNTIME = join(ROOT, 'runtime')
 const HARNESS_HOME = join(RUNTIME, 'harness-home')
 const REPO_ROOT_GROUP = projectKey(ROOT)
-
-/** 解析后的对象守卫（盘上 JSON 形状不可信：逐层判类型，不猜、不 cast）。 */
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value)
-}
-
-/** 字段读：非对象/字段缺席 → undefined（逐层收窄）。 */
-const fieldOf = (value: unknown, key: string): unknown => (isRecord(value) ? value[key] : undefined)
 
 /** projcache 的 live-blank 标记：`record.rows.sessionListMetadata.val.blank === true`（逐层判类型，不 cast）。 */
 function isLiveBlankProjcache(parsed: unknown): boolean {

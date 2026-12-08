@@ -211,6 +211,17 @@
     "sunset": "当发布面退役或与 release.entry 合并时",
     "lane": "entry"
   },
+  "loader-smoke.support.ts": {
+    "tier": "dev-only",
+    "reason": "method-library-tool.e2e / model-experience.e2e 的真 Loader 装配支援件，无独立 CI 入口",
+    "cost": "fast",
+    "uniqueClaim": "真 Loader 冒烟共享装配：src 模式 + tsx 源导入 + 隔离 headless profile 里链接本包",
+    "oracle": [
+      "none: 支援件；装配正确性由两个消费冒烟的真跑通过证明"
+    ],
+    "sunset": "两个消费冒烟合并、或 runLoaderSmoke 上游提供本仓装配原语时退役",
+    "lane": "support"
+  },
   "method-library-tool.e2e.ts": {
     "tier": "nightly",
     "job": "deploy",

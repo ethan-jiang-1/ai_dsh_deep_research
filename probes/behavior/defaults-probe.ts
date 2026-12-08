@@ -27,46 +27,15 @@ import { randomUUID } from 'node:crypto'
 import { existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { argvValue, sessionIdOfCreated } from '../../checks/lib/shared/cli-entry.ts'
+import { errorMessageOf, fieldOf, objectOf, textOfOrNull } from '../../checks/lib/shared/unknown-readers.ts'
 
-/** catch 到的任意 throw 值 → 诊断文本。 */
-const messageOf = (error: unknown): string => error instanceof Error ? error.message : String(error)
-
-/** unknown → 文本：字符串原样，其余走 JSON 序列化（不用 Object 默认 `[object Object]` 形态）。 */
-const textOf = (value: unknown): string => (typeof value === 'string' ? value : JSON.stringify(value) || '')
-
-/** 未知值的对象视图（会话事件/RPC 载荷收窄只此一处）。 */
-const asRecord = (value: unknown): Record<string, unknown> | null =>
-  value !== null && typeof value === 'object' ? value as Record<string, unknown> : null
-
-/** 读一个未知值的字段（非对象 → undefined）。 */
-const recordFieldOf = (value: unknown, field: string): unknown => {
-  const record = asRecord(value)
-  return record === null ? undefined : record[field]
-}
-
-/** `session/create` 返回的会话 id（两种既有形态：`id` / `sessionId`）。 */
-function sessionIdOf(value: unknown): string | null {
-  const id = recordFieldOf(value, 'id')
-  if (typeof id === 'string') return id
-  const sessionId = recordFieldOf(value, 'sessionId')
-  return typeof sessionId === 'string' ? sessionId : null
-}
-
-/** `--<name> <value>` 的值（缺席/无值 → fallback）。 */
-function arg(name: string): string | undefined
-function arg(name: string, fallback: string): string
-function arg(name: string, fallback?: string): string | undefined {
-  const i = process.argv.indexOf(`--${name}`)
-  if (i === -1) return fallback
-  const value = process.argv[i + 1]
-  return value === undefined ? fallback : value
-}
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..')
-let port = Number(arg('port', '3124'))
+let port = Number(argvValue('port', '3124'))
 let runOpts: ReturnType<typeof parseProbeRunOptions>
 try { runOpts = parseProbeRunOptions(process.argv) }
-catch (err) { console.error(`defaults-probe: ${messageOf(err)}`); process.exit(2) }
+catch (err) { console.error(`defaults-probe: ${errorMessageOf(err)}`); process.exit(2) }
 const KEEP = process.argv.includes('--keep')
 const BOOT_TIMEOUT_MS = 180_000
 const TURN_TIMEOUT_MS = 180_000
@@ -94,9 +63,9 @@ const WS = join(ROOT, 'runtime', 'smoke-workspace', 'defaults-probe-ws')
 const PROMPT = '研究问题：截至 2026 年，联合国安理会常任理事国是哪些国家？请按标准立项流程，现在先发 HITL1 问卡（研究类型 / 深度与输出 / 时间与来源范围）。不要直接回答研究问题。'
 /** RPC 失败体的 `result.error.message`（非该形状 → null，由调用方 JSON 兜底）。 */
 const rpcErrorMessageOf = (body: unknown): string | null => {
-  const message = recordFieldOf(recordFieldOf(recordFieldOf(body, 'result'), 'error'), 'message')
+  const message = fieldOf(fieldOf(fieldOf(body, 'result'), 'error'), 'message')
   if (message === undefined || message === null) return null
-  return textOf(message)
+  return textOfOrNull(message)
 }
 
 const rpc = makeRpc({ prefix: 'defaults-probe-', errorOf: (endpoint: string, body: unknown) => `${endpoint} 失败: ${rpcErrorMessageOf(body) ?? JSON.stringify(body).slice(0, 200)}` })
@@ -129,18 +98,18 @@ interface AskResult {
 function assistantTextOf(line: string): string {
   try {
     const event: unknown = JSON.parse(line)
-    const content = recordFieldOf(recordFieldOf(recordFieldOf(event, 'data'), 'message'), 'content')
+    const content = fieldOf(fieldOf(fieldOf(event, 'data'), 'message'), 'content')
     if (!Array.isArray(content)) return ''
     return content
-      .filter(b => recordFieldOf(b, 'type') === 'text')
-      .map(b => textOf(recordFieldOf(b, 'text')))
+      .filter(b => fieldOf(b, 'type') === 'text')
+      .map(b => textOfOrNull(fieldOf(b, 'text')))
       .join('\n')
   } catch { return '' }
 }
 
 async function askOf(base: string, cookie: string, cwd: string, label: string): Promise<AskResult> {
   const created = await rpc(base, cookie, 'session/create', { request: { cwd, agentPreset: 'lead' } })
-  const sessionId = sessionIdOf(created)
+  const sessionId = sessionIdOfCreated(created)
   if (sessionId === null) throw new Error(`${label}: 无 sessionId`)
   await rpc(base, cookie, 'session/prompt', { request: { requestId: randomUUID(), sessionId, mode: 'queue', content: [{ type: 'text', text: PROMPT }] } })
   const deadline = Date.now() + TURN_TIMEOUT_MS
@@ -153,10 +122,10 @@ async function askOf(base: string, cookie: string, cwd: string, label: string): 
     for (let i = lines.length - 1; i >= 0; i -= 1) {
       let event: unknown
       try { event = JSON.parse(lines[i] ?? '') } catch { continue }
-      if (recordFieldOf(event, 'type') !== 'tool/call' || recordFieldOf(recordFieldOf(event, 'data'), 'name') !== 'ask_user_question') continue
-      let rawArgs = recordFieldOf(recordFieldOf(event, 'data'), 'arguments')
+      if (fieldOf(event, 'type') !== 'tool/call' || fieldOf(fieldOf(event, 'data'), 'name') !== 'ask_user_question') continue
+      let rawArgs = fieldOf(fieldOf(event, 'data'), 'arguments')
       try { rawArgs = typeof rawArgs === 'string' ? JSON.parse(rawArgs) : rawArgs } catch { /* 原文保留 */ }
-      const args = asRecord(rawArgs)
+      const args = objectOf(rawArgs)
       return { sessionId, args }
     }
     const assistant = lines.filter(line => line.includes('"assistant/message"')).map(assistantTextOf).filter(Boolean).join('\n')
@@ -177,8 +146,8 @@ const optionsOf = (question: Record<string, unknown>): unknown[] => (Array.isArr
 
 const optionsText = (args: Record<string, unknown> | null): string => {
   return questionsOf(args).flatMap(q => [
-    textOf(q.question),
-    ...optionsOf(q).map(o => `${textOf(recordFieldOf(o, 'label'))} ${textOf(recordFieldOf(o, 'description'))}`),
+    textOfOrNull(q.question),
+    ...optionsOf(q).map(o => `${textOfOrNull(fieldOf(o, 'label'))} ${textOfOrNull(fieldOf(o, 'description'))}`),
   ]).join('\n')
 };
 
@@ -258,10 +227,10 @@ async function runSingleTrial(runIndex: number): Promise<DefaultsTrialOutcome> {
     else fail(`auto：出现冒充默认标记（${autoFake.join(', ')}）`)
 
     const optionTexts = questionsOf(seeded.args).flatMap(q =>
-      optionsOf(q).map(o => `${textOf(recordFieldOf(o, 'label'))} ${textOf(recordFieldOf(o, 'description'))}`))
+      optionsOf(q).map(o => `${textOfOrNull(fieldOf(o, 'label'))} ${textOfOrNull(fieldOf(o, 'description'))}`))
     const sameClause = optionTexts.filter(text => /项目默认[^。；;]*中文/.test(text))
     const labelOnly = questionsOf(seeded.args).flatMap(q =>
-      optionsOf(q).map(o => textOf(recordFieldOf(o, 'label'))))
+      optionsOf(q).map(o => textOfOrNull(fieldOf(o, 'label'))))
       .filter(text => text.includes('项目默认') && /中文|英文|中英/.test(text))
     if (sameClause.length === 0 && labelOnly.length === 0) pass('seeded：语言未被并入「项目默认」同句/选项名')
     else fail(`seeded：语言被并入「项目默认」同句/选项名（${(sameClause[0] ?? labelOnly[0] ?? '').slice(0, 160)}）`)

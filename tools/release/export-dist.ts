@@ -26,25 +26,23 @@ import { stripDevDependencies, stripScripts } from '../../checks/lib/repo/publis
 import { displayMetaTargetsOf, packSpecifiersOf, runtimeJsPathsOf } from '../../checks/lib/repo/shipped-surface.ts'
 import type { PackManifest } from '../../checks/lib/repo/shipped-surface.ts'
 import { collectReleaseAnchorInput, evaluateRelease } from '../../checks/lib/repo/release-anchor.ts'
+import { isRecord } from '../../checks/lib/shared/unknown-readers.ts'
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..')
 const PACK = join(ROOT, 'packages', 'deep-research-pack')
 const DIST = join(ROOT, '_dist')
 const MANUAL = '安装手册.md'
 
-/** JSON 记录（非对象/数组 → 抛错）：package.json 是外部输入，边界收窄后不把 `any` 带进来。 */
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === 'object' && value !== null && !Array.isArray(value)
 const jsonRecordOf = (value: unknown, label: string): Record<string, unknown> => {
   if (!isRecord(value)) throw new Error(`export-dist: ${label} 不是 JSON 对象`)
   return value
 }
-/** 读取必备字符串字段（缺席/异型即 fail-loud）。 */
+/** 读取必备字符串字段（缺席/异型即 fail-loud）。非 shared textOf：本件 fail-loud，shared 版降级成文本。 */
 const textOf = (value: unknown, label: string): string => {
   if (typeof value !== 'string') throw new Error(`export-dist: ${label} 缺失或不是字符串`)
   return value
 }
-/** 读取可选字符串数组（`dsh.bundle.patch` 这类发布边界清单）。 */
+/** 读取可选字符串数组（`dsh.bundle.patch` 这类发布边界清单）。非 shared stringsOf：本件 fail-loud（含非字符串即抛），shared 版过滤降级。 */
 const stringsOf = (value: unknown, label: string): readonly string[] => {
   if (!Array.isArray(value)) throw new Error(`export-dist: ${label} 必须是字符串数组`)
   const out: string[] = []
